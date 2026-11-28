@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.340";
+const APP_VERSION = "v90.363";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -13942,12 +13942,6 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
               + "。⚠️上面这些只是让你知道哪几张是你、挑得准——发的时候直接发，跟发别的表情一样，话里不用提「这是我的表情包」「我自己画的」「用我的脸」「Q 版的我」这类话，她问起或者正聊到这件事才说。";
           })());
       }
-      if (char.npc ? char.npcMoments : _s.autoMoment) openCaps.push("moment");
-      if (!char.npc && storyRoomFor(charId)) openCaps.push("story");
-      if (!char.npc && window.Stories && window.Stories.activeFor("me", charId).some(s0 => s0.sticker && s0.sticker.type === "poll" && (s0.sticker.votes || {})[charId] == null)) openCaps.push("storyVote");
-      if (!char.npc && storyOnFor(charId) && window.Stories && window.Stories.activeFor("me", charId).some(s0 => !window.Stories.all().some(x => x.repostOf === s0.id && x.by === charId))) openCaps.push("storyRepost");
-      if (!char.npc && window.Stories && window.Stories.activeFor("me", charId).some(s0 => !(s0.reacts || {})[charId])) openCaps.push("storyReact");
-      if (isCouple) openCaps.push("whisper");
       // ── 刻一首歌进你俩的唱片（她 2026-09-03 点的，「言秋也给」）────────────
       // 【四处一样喂 · 差异登记】(施工规则/four-surfaces-same-context.md)
       //   单聊线上 ✅ 就是这里（普通角色走 openCaps，言秋走TA自己那条 hint，见下）。
@@ -15921,7 +15915,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             if (_q && String(x.content || "").includes(_q)) { at = k; break; }
           }
           if (at < 0) return p;
-          return p.map((x, k) => k === at ? { ...x, theirStick: { ..._st, ts: Date.now() } } : x);
+          return p.map((x, k) => k === at ? { ...x, theirStick: { ..._st, ts: Date.now(), turnId } } : x);
         });
       }
       // 他拍一拍她（她 2026-10-25）：跟她拍他那行同一个样子，居中灰字；后缀用她在他聊天设置里填的那半句
@@ -16662,7 +16656,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 正常回合：删掉这一轮 AI 回复（保留用户最后一条）重生成
         pChat(threadKey, p => {
           const liveBranch=window.RerollBranch&&window.RerollBranch.truncateChatBranch?window.RerollBranch.truncateChatBranch(p,idx,turnId):branch;
-          const next=_keepAlt ? rerollStash(liveBranch.after, _keepAlt) : liveBranch.after;
+          // 这一轮他往她气泡上贴的表情跟着一起撤（她 2026-11-28「重roll的时候贴过表情的不会去掉」）：贴纸挂在她那条上、不在被删的那段里，
+          //   认它是哪一轮贴的；早先没记轮次的，按贴的时间不早于被删那段的第一条来认
+          const _unStick = x => x && x.theirStick && (removedTurns.includes(x.theirStick.turnId) || (!x.theirStick.turnId && Number(x.theirStick.ts) >= firstTs - 1000)) ? (({ theirStick, ...r }) => r)(x) : x;
+          const next=(_keepAlt ? rerollStash(liveBranch.after, _keepAlt) : liveBranch.after).map(_unStick);
           try { window.MessageBranchShadow && window.MessageBranchShadow.observeMutation({ kind: "reroll",surface:"private", charId: activeChar.id, before: p, after: next, targetIndex: liveBranch.start, turnId }); } catch (e) {}
           return next;
         });
@@ -18376,7 +18373,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
                 if (String(x.content || "").includes(_q)) { at = k; break; }
               }
               if (at < 0) return p;
-              return p.map((x, k) => k === at ? { ...x, gSticks: (x.gSticks || []).filter(g => g.by !== spk.id).concat([{ ..._gs, by: spk.id, name: spk.name }]).slice(-6) } : x);
+              return p.map((x, k) => k === at ? { ...x, gSticks: (x.gSticks || []).filter(g => g.by !== spk.id).concat([{ ..._gs, by: spk.id, name: spk.name, ts: Date.now() }]).slice(-6) } : x);
             });
           }
           // 拍一拍：拍她（她得在群里）或者拍群里另一个人
@@ -18519,7 +18516,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 留版：回滚之前拍下全体成员此刻的状态
       const _gKeep = gsFor(groupId).keepRerolls === true && rerollKeepable(removed) ? { msgs: removed, st: statesSnapMany(groupStateIds(groupId)) } : null;
       byChar.forEach((rec, charId) => rollbackCharTurns(charId, rec.turns, !rec.turns.length && !!(statesRef.current[charId] && rec.legacyThoughts.includes(statesRef.current[charId].thought))));
-      pGChat(groupId,p=>{const next=_gKeep?rerollStash(p.slice(0,start),_gKeep):p.slice(0,start);try{window.MessageBranchShadow&&window.MessageBranchShadow.observeMutation({kind:"reroll",surface:"group",charId:"g_"+groupId,before:p,after:next,targetIndex:start,turnId:m.turnId});}catch(e){}return next;});
+      // 被删那段里贴上去的表情一起撤（她 2026-11-28）：按贴的时间不早于被删那段的第一条来认
+      const _gFirst = Math.min(...removed.map(x => Number(x && x.ts) || Date.now())), _gUnStick = x => x && Array.isArray(x.gSticks) && x.gSticks.some(g => Number(g.ts) >= _gFirst - 1000) ? { ...x, gSticks: x.gSticks.filter(g => !(Number(g.ts) >= _gFirst - 1000)) } : x;
+      pGChat(groupId,p=>{const next=(_gKeep?rerollStash(p.slice(0,start),_gKeep):p.slice(0,start)).map(_gUnStick);try{window.MessageBranchShadow&&window.MessageBranchShadow.observeMutation({kind:"reroll",surface:"group",charId:"g_"+groupId,before:p,after:next,targetIndex:start,turnId:m.turnId});}catch(e){}return next;});
       const rerollAvoid = removed.filter(x => x && x.senderId && x.content && !x.recalled).map(x => (x.senderName ? x.senderName + "：" : "") + String(x.content)).join("\n");
       setTimeout(() => replyGroup(groupId, { rerollAvoid }), 200);
     }

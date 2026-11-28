@@ -2239,7 +2239,8 @@ function ReadingView({ d, char, t, onBack, onRefresh, refreshing, onPeek, drive 
         // 所以下一次刷新如果没动它，点自己就灭了，不用另存一份「看过没」。
         (b._upd && b._upd === lastUpd) ? h("span", { "aria-hidden": "true", style: { width: 7, height: 7, borderRadius: 99, background: "#d9705f", flexShrink: 0, alignSelf: "center" } }) : null,
         h("div", { style: { flex: 1, minWidth: 0, fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", lineHeight: 1.5, color: READ_INK, wordBreak: "break-word" } }, PTX(b.title || "无题")),
-        b.author ? h("div", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: READ_DIM } }, PTX(b.author)) : null),
+        // 作者最多占四成宽、长了自己折行（她 2026-11-28 截图：英文作者名带着中文译名不肯缩，把英文书名挤成一列一个词）
+        b.author ? h("div", { style: { flexShrink: 1, minWidth: 0, maxWidth: "42%", textAlign: "right", wordBreak: "break-word", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: READ_DIM } }, PTX(b.author)) : null),
       b.readAt ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.7, color: cold ? pal.accent : READ_DIM, marginTop: 5 } }, PTX(b.readAt)) : null,
       // 走了多远：有百分比就画那么长，认不出来的不画——不画比画错强
       pct != null ? h("div", { "aria-hidden": "true", style: { height: 2, borderRadius: 2, background: READ_LINE, marginTop: 9, overflow: "hidden" } },
@@ -3725,7 +3726,9 @@ function PlazaView({ d, char, t, onBack, onRefresh, refreshing, onPeek, drive })
   // 它有正文、标签、点赞、还有一颗转发按钮，半窗先扣掉一半屏幕纯属白扣。
   // 整页照【去处】那两页的做法：顶栏 shrink-0、正文 flex-1 min-h-0 overflow-y-auto，
   // 上一层那张封面糊开压暗当底衬——接得住上一层，又不抢正文。
-  const detailPage = open ? h("div", { className: "h-full min-h-0 flex flex-col", "data-wk": "pdetail", style: { background: PLAZA_BG } },
+  // key 跟列表分开（她 2026-11-28「查手机的小红书每次都会返回最上面」）：两边外框都是 div，不分开 React 就把列表那格滚动框
+  //   原样拿来装详情——内容一缩短，记着的位置被冲成 0；回来时又认它是同一格、不再放回去
+  const detailPage = open ? h("div", { key: "pdetail", className: "h-full min-h-0 flex flex-col", "data-wk": "pdetail", style: { background: PLAZA_BG } },
     h(Head, { zh: open._draft ? T("他没发出去的") : (open.act === "收藏" ? T("他收藏的") : T("他赞过的")),
       bg: "#fff", ink: PLAZA_INK, lineInk: "#eeeef1", onBack: () => setOpen(null) }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto" },
@@ -3847,7 +3850,7 @@ function PlazaView({ d, char, t, onBack, onRefresh, refreshing, onPeek, drive })
   // ⚠️整页要【顶掉】列表，不是浮在它上面——所以在这儿 return，
   // 而且必须排在所有 hook 后面（提前 return 的组件里 hook 一律排最前，见 #310 那次教训）。
   if (detailPage) return detailPage;
-  return h("div", { className: "h-full min-h-0 flex flex-col relative", "data-wk": "papp", "data-app": "liked", style: { background: PLAZA_BG } }, topBar,
+  return h("div", { key: "plist", className: "h-full min-h-0 flex flex-col relative", "data-wk": "papp", "data-app": "liked", style: { background: PLAZA_BG } }, topBar,
     h("div", { ref: keepScroll("phone:liked:" + (char && char.id) + ":" + tab, scrollRef), className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "10px 12px 20px" } }, PTX(page.body)),
     h("div", { className: "shrink-0 grid grid-cols-3", style: { padding: "5px 16px", paddingBottom: COMPOSER_PAD_BOTTOM, background: "#fff", borderTop: "1px solid #eeeef1" } },
       PAGES.map(pg => h("button", {

@@ -67,9 +67,20 @@
   }
   // iPhone 只放【一开始就静音】的视频自己播：React 的 muted 是挂上以后才设的，iOS 当它有声、autoPlay 被拦，卡面就一动不动
   //   （她 2026-10-29：扣了钱、视频也存好了，「完全没动」）。跟番茄钟那段 LoopVideo 一样：挂上就补静音、自己叫一次 play()
-  const kickVid = v => { if (!v) return; v.muted = true; v.defaultMuted = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+  // 地址等静音设好以后再给（她 2026-11-28「点进去音乐就卡没了」）：原来 src 跟着元素一起上，静音是挂上以后才补的，
+  //   中间那一下 iOS 把它当成有声视频，把正在放的歌掐了——有时候掐、有时候不掐，看谁先。现在先静音、再给地址、再叫它放
+  const kickVid = (v, url) => { if (!v) return; v.muted = true; v.defaultMuted = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    if (url && v.__vurl !== url) { v.__vurl = url; v.src = url; } else if (v.__kicked) return;
+    v.__kicked = true;
     const go = () => { const p = v.play(); if (p && p.catch) p.catch(() => {}); }; if (v.readyState >= 2) go(); else v.addEventListener("loadeddata", go, { once: true }); };
-  const loopVid = (url, extra) => h("video", { ref: kickVid, src: url, autoPlay: true, muted: true, loop: true, playsInline: true, "webkit-playsinline": "true", preload: "auto", style: Object.assign({ position: "absolute", objectFit: "cover", pointerEvents: "none" }, extra) });
+  // 拿掉的时候把视频彻底放掉（她 2026-11-28「来回点开不同的卡几次也会闪退」）：iPhone 上 <video> 从页面上拿掉以后，解码器和缓冲不会马上还，
+  //   来回点几次，册子那几格动卡每回都新开一份，攒着攒着页面就被系统杀掉。拿掉时先停、清掉地址、load() 一下，当场还回去
+  function LoopVid({ url, extra }) {
+    const r = useRef(null);
+    useEffect(() => { const v = r.current; kickVid(v, url); return () => { if (!v) return; try { v.pause(); v.removeAttribute("src"); v.__vurl = null; v.__kicked = false; v.load(); } catch (e) {} }; }, [url]);
+    return h("video", { ref: r, muted: true, loop: true, playsInline: true, "webkit-playsinline": "true", preload: "auto", style: Object.assign({ position: "absolute", objectFit: "cover", pointerEvents: "none" }, extra) });
+  }
+  const loopVid = (url, extra) => h(LoopVid, { key: url, url, extra });
   // 册子里那一格只要小图（群里 2026-10-28：邮票多了刷着刷着全部消失）：原图 1024×1536，一屏几十张全解码，手机网页内存顶不住就把图全丢了。
   //   这里每张只解一次原图、缩成 300 宽的小图存进 IDB（th_ 开头），以后都用小图；还没滑到附近的先不加载
   const THUMB_MEM = new Map();
@@ -81,11 +92,16 @@
       const w = Math.min(300, g.width), hh = Math.round(g.height * w / g.width);
       const src = document.createElement("canvas"); src.width = g.width; src.height = g.height; const sg = src.getContext("2d");
       const cv = document.createElement("canvas"); cv.width = w; cv.height = hh; const c2 = cv.getContext("2d");
-      const frames = g.frames.map(f => { sg.putImageData(new ImageData(f.rgba, g.width, g.height), 0, 0); c2.clearRect(0, 0, w, hh); c2.drawImage(src, 0, 0, w, hh); return { rgba: c2.getImageData(0, 0, w, hh).data, delay: f.delay }; });
+      // 一帧一帧缩，每帧之间让一下（她 2026-11-28「点进去音乐就卡没了」）：一口气缩完十几帧，这段时间页面和声音都卡住
+      const frames = [];
+      for (const f of g.frames) { sg.putImageData(new ImageData(f.rgba, g.width, g.height), 0, 0); c2.clearRect(0, 0, w, hh); c2.drawImage(src, 0, 0, w, hh); frames.push({ rgba: c2.getImageData(0, 0, w, hh).data, delay: f.delay }); await new Promise(r => setTimeout(r, 0)); }
       return new Blob([GifCodec.encode({ width: w, height: hh, frames })], { type: "image/gif" });
     } catch (e) { return null; }
   };
-  const makeThumb = async blob => {
+  // 一次只缩一张（她 2026-11-28「翻着有时候会闪退」）：动图卡要把每一帧都解开，几张一起解，手机网页内存一下就顶穿了
+  let THUMB_Q = Promise.resolve();
+  const makeThumb = blob => { const job = THUMB_Q.then(() => makeThumb1(blob)); THUMB_Q = job.catch(() => null); return job; };
+  const makeThumb1 = async blob => {
     if (blob && blob.type === "image/gif") return await makeGifThumb(blob);
     try { if (typeof createImageBitmap === "function") { const bm = await createImageBitmap(blob); const w = 300, hh = Math.round(bm.height * w / bm.width);
       const cv = document.createElement("canvas"); cv.width = w; cv.height = hh; cv.getContext("2d").drawImage(bm, 0, 0, w, hh); bm.close && bm.close();
@@ -111,13 +127,20 @@
   }
   window.StampThumbnails = { url: stampThumbUrl, use: (...a) => useStampThumb(...a) };   // use：别处画自己卡面时也走这一份缩略图
   function useStampThumb(ref) {
-    const [url, setUrl] = useState(() => (ref && THUMB_MEM.get(ref)) || null), [near, setNear] = useState(false), el = useRef(null);
-    useEffect(() => { const n = el.current; if (!n || typeof IntersectionObserver !== "function") { setNear(true); return; }
-      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { setNear(true); io.disconnect(); } }, { rootMargin: "400px" }); io.observe(n); return () => io.disconnect(); }, []);
+    const [url, setUrl] = useState(() => (ref && THUMB_MEM.get(ref)) || null), [near, setNear] = useState(false), [vis, setVis] = useState(false), [keep, setKeep] = useState(false), el = useRef(null);
+    useEffect(() => { const n = el.current; if (!n || typeof IntersectionObserver !== "function") { setNear(true); setVis(true); return; }
+      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { setNear(true); io.disconnect(); } }, { rootMargin: "400px" }); io.observe(n);
+      // 这一格此刻在不在屏幕上（进出都认）：动起来的卡面只在看得见时放，滑走就收（她 2026-11-28「下滑看其他卡会闪、会闪退」——
+      //   原来滑到附近就放、之后一直放着，往下滑得越多，同时转着的视频越多，内存顶穿）
+      const io2 = new IntersectionObserver(es => { const e = es[es.length - 1]; if (e) setVis(e.isIntersecting); }, { rootMargin: "80px" }); io2.observe(n);
+      // 离屏幕一大截的卡把图放掉（她 2026-11-28：刚打开直接点不会，往下滑多了再点开就闪、声音没了——滑过的图一张张全留在页面上，攒到顶就整页重开）。
+      //   上下各留 900 像素：慢慢滑看不出空白；缩略图地址还在内存表里，滑回来立刻挂上
+      const io3 = new IntersectionObserver(es => { const e = es[es.length - 1]; if (e) setKeep(e.isIntersecting); }, { rootMargin: "900px 0px" }); io3.observe(n);
+      return () => { io.disconnect(); io2.disconnect(); io3.disconnect(); }; }, []);
     useEffect(() => { if (!ref) { setUrl(null); return; } if (THUMB_MEM.has(ref)) { setUrl(THUMB_MEM.get(ref)); return; } if (!near) return; let alive = true;
       stampThumbUrl(ref).then(u => { if (alive && u) setUrl(u); }).catch(() => {});
       return () => { alive = false; }; }, [ref, near]);
-    return [url, el, near];
+    return [url, el, near, vis, keep];
   }
   // 限定卡的标记（她 2026-11-06：「还是想要限时 if 特别一点」）：一圈这一期颜色的内框，左下角一条「限定」，大图上带这一期的名字
   const LIM_MARK_TONE = { halloween: ["#2a1a2e", "#e8893a"] };
@@ -129,10 +152,10 @@
     // 她 2026-11-07「算了把框去掉吧好丑」：一圈细线也不要了。挂点留着（stamplimmark，透明），想自己画框的写 CSS 就能接上
     return h("span", { "data-wk": "stamplimmark", "data-tone": tone[1], style: { position: "absolute", inset: 5, zIndex: 3, pointerEvents: "none", borderRadius: 2 } });
   }
-  function StampFace({ t, card, onClick, size, back }) { const ref0 = card && (card.cover || card.face), [url, el, near] = useStampThumb(ref0 && !(card.hiddenImgs || []).includes(ref0) ? ref0 : null);
+  function StampFace({ t, card, onClick, size, back }) { const ref0 = card && (card.cover || card.face), [url, el, near, vis, keep] = useStampThumb(ref0 && !(card.hiddenImgs || []).includes(ref0) ? ref0 : null);
     // 卡面动起来了的 SSR：册子里那一格也在动（滑到附近才放，没封面换过别的图时才用）
-    const vurl = useStampVideo(card && !back ? coverVideo(card) : null, near);
-    return h("span", { ref: el, style: { display: "inline-block", lineHeight: 0, position: "relative" } }, h(Stamp, { t, card, face: url, onClick, size, back }), back ? null : h(LimMark, { card }),
+    const vurl = useStampVideo(card && !back ? coverVideo(card) : null, vis);
+    return h("span", { ref: el, style: { display: "inline-block", lineHeight: 0, position: "relative" } }, h(Stamp, { t, card, face: keep ? url : null, onClick, size, back }), back ? null : h(LimMark, { card }),
       vurl ? loopVid(vurl, { left: 5, top: 5, width: "calc(100% - 10px)", height: "calc(100% - 10px)", borderRadius: 2 }) : null); }
 
   // 抽卡动画：信封落下 → 邮戳颜色预告 → 撕开一版
@@ -840,7 +863,11 @@
       .concat((props.myBdays || []).map(m => { const w = m.birthday ? C().bdayWindow(m.birthday, Date.now(), "me_" + m.id) : null; return w ? { id: "me_" + m.id, name: "你（" + (m.name || "你") + "）", year: w.year } : null; }).filter(Boolean)),
       (() => { const lp = ((C().load().opt || {}).limPick || []).filter(id => characters.some(c => c.id === id)); return lp.length || characters.length; })()); if (got.length) { setGotNote(got); setSt(C().load()); } }, []);
     // 测试券开着：把下一期还没开的限定池也摆出来，先试味道（不送它的券，抽的时候走测试券）
-    const lims = C().activeLimited(Date.now()).concat((() => { const nx = st.opt && st.opt.testInf && C().nextLimited ? C().nextLimited(Date.now()) : null; return nx && !C().activeLimited(Date.now()).some(L => L.id === nx.id) ? [nx] : []; })());
+    // 测试模式里每一期都能挑来试（她 2026-11-28「开了测试再选以前哪个池子」）：往期、这一期、往后的，照日子排；平时照旧只有正开着的那几期
+    // 测试模式里挑几期来试（她 2026-11-28「在设置里选，可以多选，不然全摆出来不好找」）：设置里勾的那几期＋正开着的，照日子排
+    const lims = st.opt && st.opt.testInf && C().allLimited
+      ? C().allLimited().filter(L => (st.opt.testLims || []).indexOf(L.id) >= 0 || C().activeLimited(Date.now()).some(x => x.id === L.id)).sort((a, b) => Date.parse(a.from) - Date.parse(b.from))
+      : C().activeLimited(Date.now());
     // 生日池：他生日前 14 天出现，生日后留 7 天；保底和求情按「这个人这一年」单独记
     const bds = characters.map(c => { const w = c.birthday ? C().bdayWindow(c.birthday, Date.now(), c.id) : null; return w ? { char: c, win: w, key: c.id + "_" + w.year } : null; }).filter(Boolean)
       // 她自己的生日池：每张面具一个，抽的是认这张面具的那几个人；卡都是你们俩的
@@ -1039,7 +1066,7 @@
             backgroundImage: regular ? "repeating-linear-gradient(0deg, transparent 0 5px, rgba(227,182,92,.13) 5px 6px)" : "none", border: (deco ? "2px dashed #e08a3a" : fall ? "2px dashed #d9a25a" : cur.lim && LIM_TONE[cur.lim.deco] ? "2px dashed " + LIM_TONE[cur.lim.deco][1] : regular ? "1.5px double " + GOLD : bd ? "2px double " + acc + "" : "2px solid " + GOLD), outline: deco ? "1px solid #e08a3a66" : bd ? "1px dashed " + acc + "88" : "none", outlineOffset: 3, color: deco ? "#f0a24f" : bd ? acc : GOLD, transform: regular ? "rotate(-5deg)" : "rotate(-12deg)",
             display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, textAlign: "center", lineHeight: 1.25 } },
             cur.bd ? h(React.Fragment, null, h("div", { style: { fontSize: "calc(9.5px * var(--app-fs, 1))" } }, cur.bd.anniv ? "纪念邮戳" : "生日邮戳"), h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))" } }, (d => (d.getMonth() + 1) + "." + d.getDate())(new Date(cur.bd.win.day))), h("div", { style: { fontSize: "calc(9px * var(--app-fs, 1))" } }, String(cur.bd.win.year)))
-            : cur.lim ? h(React.Fragment, null, h("div", { style: { fontSize: "calc(9.5px * var(--app-fs, 1))" } }, deco ? "万圣夜限定" : fall ? "深秋限定" : steam ? "温泉限定" : xmas ? "圣诞限定" : cur.lim.deco === "newyear" ? "新年限定" : cur.lim.deco === "spring" ? "年前限定" : "限定"), h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))" } }, new Date(Date.parse(cur.lim.to) - 1).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" }) + " 止"), h("div", { style: { fontSize: "calc(9px * var(--app-fs, 1))" } }, "还剩 " + leftText(Date.parse(cur.lim.to) - Date.now())))
+            : cur.lim ? h(React.Fragment, null, h("div", { style: { fontSize: "calc(9.5px * var(--app-fs, 1))" } }, deco ? "万圣夜限定" : fall ? "深秋限定" : steam ? "温泉限定" : xmas ? "圣诞限定" : cur.lim.deco === "newyear" ? "新年限定" : cur.lim.deco === "spring" ? "年前限定" : "限定"), h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))" } }, new Date(Date.parse(cur.lim.to) - 1).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" }) + " 止"), h("div", { style: { fontSize: "calc(9px * var(--app-fs, 1))" } }, (Date.now() >= Date.parse(cur.lim.to) ? "已结束 · 测试" : Date.now() < Date.parse(cur.lim.from) ? "还没开 · 测试" : "还剩 " + leftText(Date.parse(cur.lim.to) - Date.now()))))
               : h(React.Fragment, null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", letterSpacing: ".15em" } }, "常驻发行"), h("div", { style: { fontSize: "calc(9px * var(--app-fs, 1))", opacity: .85 } }, "已收录 " + (st.cards || []).length + " 枚"))),
           h("div", { style: { order: 1, minWidth: 0, paddingBottom: 4, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.6, color: "rgba(244,236,218,.6)" } },
             bd ? h("span", { style: { whiteSpace: "nowrap", color: acc } }, (bd.anniv ? "纪念日限定" : "生日限定") + " · 距结束 " + leftText(bd.win.close - Date.now())) : pool === "mix" ? "" : pool === "char" ? "IF 卡 · 衣服照主题来" : "IF 卡 · 每人只有一张限定 SSR"))),
@@ -1148,7 +1175,15 @@
             blk("他寄来的信（在私聊里点「领取」）", [["今天的信：每天一个人寄一张", "单抽券"], ["限时池上新：每两个人一张，最多五张", "十连券＋同样多番外券"], ["他的生日池出现", "1 张十连券"], ["你的生日", "10 张生日券"], ["在一起的纪念日", "5 张纪念日券"],
               ["在一起了、满 100 / 520 / 1000 天，甜蜜值 10 / 30 / 50 / 100", "十连券，一辈子一次"], ["每张十连都配", C().INK_PER_TEN + " 印泥"]]),
             blk("盖印升满一张", [["R", F.R + " 印泥"], ["SR", F.SR + " 印泥"], ["SSR", F.SSR + " 印泥"]])); })(),
-        testInf ? h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: RC.SSR } }, "测试券开着：抽卡不花邮资和券、盖印不花印泥（连点七下「规则」关掉）") : null));
+        testInf ? h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: RC.SSR } }, "测试券开着：抽卡不花邮资和券、盖印不花印泥（连点七下「规则」关掉）") : null,
+        testInf && C().allLimited ? h("div", { "data-wk": "stamptestlims", style: { marginTop: 10 } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "#827C6F", marginBottom: 6 } }, "测试哪几期（可多选，勾上的会摆进卡池那一排；正开着的一直在）"),
+          h("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 } }, C().allLimited().slice().sort((a, b) => Date.parse(a.from) - Date.parse(b.from)).map(L => {
+            const sel = (opt.testLims || []).indexOf(L.id) >= 0, now = Date.now(), live = now >= Date.parse(L.from) && now < Date.parse(L.to);
+            return h("button", { key: L.id, "data-on": sel || live ? "1" : "0", disabled: live, onClick: () => setOpt({ testLims: sel ? (opt.testLims || []).filter(x => x !== L.id) : (opt.testLims || []).concat([L.id]) }),
+              style: { padding: "6px 10px", borderRadius: 999, border: "1px solid " + (sel || live ? "#3c7a60" : "rgba(0,0,0,.15)"), background: sel || live ? "#3c7a60" : "transparent", color: sel || live ? "#fff" : "#4a4438", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", opacity: live ? .7 : 1 } },
+              L.name + (live ? " · 正开着" : now >= Date.parse(L.to) ? " · 往期" : " · 还没开"));
+          }))) : null));
     const meltBar = meltSel != null ? (() => { const S0 = C().load(), picked = (S0.cards || []).filter(c => meltSel.includes(c.id)), ink = picked.reduce((a, c) => a + C().meltValue(c), 0);
       return h("div", { "data-wk": "stampmeltbar", style: { position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 40, padding: "10px 16px calc(env(safe-area-inset-bottom) + 12px)", background: "#FFF8E9", borderTop: "1px solid rgba(47,42,34,.15)", boxShadow: "0 -4px 14px rgba(40,30,20,.1)" } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "#2f2a22" } }, "挑了 " + picked.length + " 张 · 熔掉得 " + ink + " 印泥"),

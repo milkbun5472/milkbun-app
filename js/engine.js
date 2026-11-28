@@ -3675,7 +3675,8 @@ const AFFINITY_DELTA_SPEC = "整数 -5~5：这一轮 TA 对用户的感觉往哪
 const THOUGHT_MEANING = "他此刻心里正转着、没说出口的那一句，第一人称，照他脑子里真冒出来的样子写——可以是半截念头、一句嘀咕、一个闪过的画面，不用交代前因，也不用落到接下来要做什么。";
 // 普通角色那一份（她 2026-10-22：心声还被「那一句」「一句嘀咕」压着短）。言秋照旧用上面那份，一字不动。
 // 她 2026-11-20「这个句式好八股」：群心声一水儿收在「明天非得…」「看他明天怎么办」——念头被写成了往后的盘算。说清它停在眼下这一刻。
-const THOUGHT_MEANING_CHAR = "他此刻心里正转着、没说出口的念头，第一人称，照他脑子里真冒出来的样子写。它就停在眼下这一刻：不用交代前因，也不往后去盘算回头怎么样。";
+// 她 2026-11-28「3.8 心声还是容易『等会非得 xxx』」：「也不往后去盘算回头怎么样」那半句是禁令，反把「往后盘算」塞进了提示里，删掉，只正着说
+const THOUGHT_MEANING_CHAR = "他此刻心里正转着、没说出口的念头，第一人称，照他脑子里真冒出来的样子写。它就停在眼下这一刻。";
 // 心声的腔调和落点（她 2026-10-21）：只接在普通角色那几处；言秋那边一字不动（她：「言秋的不要动」），
 //   所以不并进 THOUGHT_MEANING——言秋在通话等处也吃 THOUGHT_MEANING。
 // 她 2026-10-23（亲密场面截图）：心声把她刚做的事复述一遍、再堆一串身上的反应，最后一句「招架不住」——
@@ -3814,7 +3815,8 @@ const BUBBLE_DANGLE = /(只要|哪怕|如果|因为|虽然|即使|就算|除非|
 const BUBBLE_INTERJ = /^[好嗯哎唉啊哦噢嘿喂行对是诶呃欸算靠切哼呵哈呀嗷喔唔]+$/;
 // 自己就能成一句、常单发一条起下一句的那几个（她 2026-11-25 截图：「煎出来汁水多／怎么／嫌我买太勤了？」被粘成「煎出来汁水多怎么」）：
 //   ① 那一条不往上一句尾巴上粘
-const BUBBLE_ALONE = /^(怎么|咋了|咋啦|干嘛|干吗|真的|是吗|对吧|好吧|行吧|不是|算了|没事|是啊|对啊|好啊|知道|晓得|明白|懂了|然后|所以|哈哈|嘿嘿|呵呵|乖|笨|傻|喂|诶|欸|哦|噢|嗯|好|行|对|是|啊|哎|唉)$/;
+const BUBBLE_ALONE = /^(怎么|咋了|咋啦|干嘛|干吗|真的|是吗|对吧|好吧|行吧|不是|算了|没事|是啊|对啊|好啊|知道|晓得|明白|懂了|然后|所以|哈哈|嘿嘿|呵呵|乖|笨|傻|喂|诶|欸|哦|噢|嗯|好|行|对|是|啊|哎|唉|[看走来吃睡去说听等拿试玩]吧|你看|看看|快看|喏|给你|拿着|收着)$/;
+// ↑ 末尾那几个（她 2026-11-28 截图：「随便找一张都挑不出毛病」「看吧」被粘成「……毛病看吧」）：递东西、叫人看的那一声，自己就是一句
 const BUBBLE_CONJ = /^(还是|但是|可是|不过|所以|然后|而且|或者|因为|就是|而是|要么|如果|虽然|于是|结果)$/;
 function bubbleGlueBrokenLines(list) {
   const isStr = x => typeof x === "string";
@@ -6357,7 +6359,10 @@ function photoCapLine(uName, o) {
     + "脸在画面里（哪怕只是侧脸）→ true；kind 填 none 时一律 false。\n"
     + "⚠️**别拿 kind 回答脸的事**：一只手的照片当然也是你自己的照片，kind 填 self 没错，"
     + "但那一次 face 必须是 false。**填错了会硬把你的脸画进一张本来看不见脸的图里。**\n"
-    + "· scene 只写画面：在哪、在做什么、什么神情、穿什么。镜头角度和举不举手机不用写，出图那头会定；只有 " + uName + " 点名要某个角度或姿势，才把它写进 scene。不能在 word 里用文字假装发图。";
+    + "· scene 只写画面：在哪、在做什么、什么神情、穿什么。镜头角度和举不举手机不用写，出图那头会定；只有 " + uName + " 点名要某个角度或姿势，才把它写进 scene。不能在 word 里用文字假装发图。\n"
+    // 旧照片（她 2026-11-28「频道里我叫他们发小时候的照片一直不发」，单聊也不发）：上面几档读着全是「现在拍一张」，
+    //   翻相册找出来的老照片没处落脚。出图那头认 scene 里的「小时候／几岁」，按那个年纪画（photoYoungerOf）
+    + "· 照片也可以是从相册里翻出来的旧照：小时候的、上学时的、以前某一年的；也可以是想象中以后的样子：几年后、几十年后、老了以后。kind 照画面里是谁填，scene 开头写明是几岁、什么时候的照片，画面就按那个年纪出。";
 }
 const SCENE_ONLY_WORDS = /风景|景色|空镜|窗景|街景|夜景|全景|远景|无人|没有人|不要有人|没有人物|没有出镜|不出镜/;
 const SCENE_PERSON_WORDS = /[我你她]|TA|Ta|自拍|合照|入镜|出镜|镜头前|脸|笑|表情|眼神|手里|头发|侧脸|背影|半身|全身|穿着|坐着|站着|躺着|靠在|怀里|肩上/;
@@ -6494,11 +6499,11 @@ async function remoteMediaGet(bucket, k) {
 async function remoteMediaDel(bucket, k) {
   try { if (window.Cloud && typeof window.Cloud.mediaDel === "function") await window.Cloud.mediaDel(bucket, k); } catch (e) {}
 }
-async function idbImgPutOnly(k, blob) { const db = await idbImgOpen(); return new Promise((res, rej) => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+async function idbImgPutOnly(k, blob) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} const db = await idbImgOpen(); return new Promise((res, rej) => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
 async function idbImgPut(k, blob) { await idbImgPutOnly(k, blob); await nativeMediaPut("selfies", k, blob); mediaQueueAdd("selfies", k); mediaDrain(4); }
 async function idbImgGetOnly(k) { const db = await idbImgOpen(); return new Promise((res, rej) => { const tx = db.transaction("img", "readonly"); const rq = tx.objectStore("img").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); }); }
 async function idbImgGet(k) { const own = await idbImgGetOnly(k).catch(() => null); if (own) return own; const native = await nativeMediaGet("selfies", k); if (native) { try { await idbImgPutOnly(k, native); } catch (e) {} return native; } const far = await remoteMediaGet("selfies", k); if (far && far.size) { try { await idbImgPutOnly(k, far); } catch (e) {} return far; } return null; }
-async function idbImgDel(k) { const db = await idbImgOpen(); await new Promise(res => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); await nativeMediaDel("selfies", k); await remoteMediaDel("selfies", k); }
+async function idbImgDel(k) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} const db = await idbImgOpen(); await new Promise(res => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); await nativeMediaDel("selfies", k); await remoteMediaDel("selfies", k); }
 // 只要键不要图（「TA 们拍的照片」按人数张数用；整仓连图读出来太重）
 async function idbImgKeys() { const db = await idbImgOpen(); return new Promise(res => { const tx = db.transaction("img", "readonly"); const rq = tx.objectStore("img").getAllKeys(); rq.onsuccess = () => res((rq.result || []).map(String)); rq.onerror = () => res([]); }); }
 // 自拍整仓遍历（备份 v3 用）：[[key, blob], ...]
@@ -6636,12 +6641,41 @@ const PHOTO_POV_MARK = "【这张是拍照那个人眼里的她】";
 function photoYoungerOf(scene) {
   const t = String(scene || "");
   const n = "(?:[一二三四五六七八九十两]{1,3}|\\d{1,2})";
-  const age = new RegExp("(?:大约|大概|才)?" + n + "(?:[、到至-]" + n + ")?(?:多)?(?:周)?岁(?:左右)?(?:的|时|那年|的时候)").exec(t);
+  // 「约莫十一二岁光景」「八九岁模样」这一类（她 2026-11-28 截图：写了十一二岁，出来还是现在的他）：说的就是人那会儿多大，单凭它就算
+  const age = new RegExp("(?:大约|大概|约莫|约|才|不过)?" + n + "(?:[、到至-]" + n + ")?(?:多)?(?:周)?岁(?:左右|上下|出头)?(?:的|时|那年|的时候|光景|模样|样子|年纪|那会儿?)").exec(t);
   const num = age ? age[0] : "";
   const small = num && !/(?:1[89]|[2-9]\d|十[八九]|[二三四五六七八九]十)/.test(num);
-  if (/小时候|童年|儿时|幼儿园|上小学|小学(?:时|的时候|那会)|婴儿时|还是个?小(?:孩|不点|团子)/.test(t) || (small && /照片|老照|旧照|扫描|相册|小时|小[\u4e00-\u9fff]{1,3}(?:，|,|穿|抱|蹲|站|坐)/.test(t)))
-    return { age: small ? num.replace(/(?:的|时|那年|的时候)$/, "") : "" };
+  const plainAge = small && /(?:光景|模样|样子|年纪|那会儿?)$/.test(num);
+  // 少年那几年（她 2026-11-28「十三岁但是看起来还是有点大」）：初中、上中学、十几岁也认；年纪落在 12～17 的按少年画，不按小孩
+  const teenWord = /初中|初[一二三](?:时|的时候|那年|那会|运动会|开学|军训)?|上中学|中学(?:时|的时候|那会)|高[一二三](?:时|的时候|那年|那会)|高中(?:时|的时候|那会)|少年时|十几岁|十[二三四五六七]岁/.test(t);
+  if (/小时候|童年|儿时|幼儿园|上小学|小学(?:时|的时候|那会)|婴儿时|还是个?小(?:孩|不点|团子)/.test(t) || (small && /照片|老照|旧照|扫描|相册|小时|小[\u4e00-\u9fff]{1,3}(?:，|,|穿|抱|蹲|站|坐)/.test(t)) || plainAge || teenWord) {
+    const ageTxt = small ? num.replace(/(?:的|时|那年|的时候|光景|模样|样子|年纪|那会儿?)$/, "") : "";
+    const zh = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }, m = /(\d{1,2})|(十)?([一二两三四五六七八九])?(十)?/.exec(ageTxt.replace(/^(?:大约|大概|约莫|约|才|不过)/, ""));
+    const n0 = m && m[1] ? Number(m[1]) : m && (m[2] || m[3] || m[4]) ? (m[2] ? 10 + (zh[m[3]] || 0) : (zh[m[3]] || 1) * (m[4] ? 10 : 1)) : 0;
+    const teen = n0 ? n0 >= 12 && n0 <= 17 : teenWord;
+    return { age: ageTxt, teen };
+  }
   return null;
+}
+// 以后的样子（她 2026-11-28「十八岁的角色，生成他十年后三十年后五十年后」「字要对男女都适用」「我的照片也要可以」）：
+//   跟小时候那张同一个道理——身份锁把人钉在现在的年纪，往老里画永远画回现在。认出来就换一套：年纪照描述，参考照只用来认人。
+//   「我」的照片也是拿 photoMe 当主角走 buildPhotoPrompt，所以她的照片一样有
+const PHOTO_OLDER_MARK = "【这张是以后的样子】";
+function photoOlderOf(scene, nowAge) {
+  const t = String(scene || "");
+  const zh = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 几: 0 };
+  const num = x => { x = String(x || ""); if (/^\d+$/.test(x)) return Number(x); const m = /^([一二两三四五六七八九])?(十)?([一二三四五六七八九])?$/.exec(x); if (!m || !(m[1] || m[2] || m[3])) return 0; return m[2] ? (m[1] ? zh[m[1]] : 1) * 10 + (m[3] ? zh[m[3]] : 0) : zh[m[1]] || 0; };
+  let years = 0, age = 0;
+  const ym = /(\d{1,2}|[一二两三四五六七八九十]{1,3})\s*年(?:以|之)?后/.exec(t);
+  if (ym) years = num(ym[1]);
+  const am = /(\d{2}|[二三四五六七八九]十[一二三四五六七八九]?)(?:多)?岁(?:的|时|那年|的时候|左右)/.exec(t);
+  if (am) age = num(am[1]);
+  const word = /中年|老年|晚年|老了(?:以后|之后)?|变老|年迈|白发苍苍|满头白发|退休(?:以后|之后|了)|当了?(?:爷爷|奶奶|外公|外婆)|很多年(?:以|之)?后|几十年(?:以|之)?后/.test(t);
+  const n0 = Number(nowAge) || 0;
+  if (!years && !word && !(age && (n0 ? age >= n0 + 8 : age >= 35))) return null;
+  if (!age && years && n0) age = n0 + years;
+  const band = age ? (age >= 60 ? "old" : age >= 40 ? "mid" : "adult") : /老年|晚年|老了|变老|年迈|白发苍苍|满头白发|爷爷|奶奶|外公|外婆|几十年/.test(t) ? "old" : /中年|退休/.test(t) ? "mid" : years >= 30 ? "old" : years >= 15 ? "mid" : "adult";
+  return { years, age, band };
 }
 // 合照得是画面里真有两个人（群友 2026-10-27：「为什么让 char 发照片自动生成我们的合照，描述词里也没有」）：
 //   模型 kind 填了 duo、画面描述却只写了他一个人，原来照样拿两张参考照画成合照。
@@ -6852,22 +6886,33 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   const younger = _y0 ? Object.assign({}, _y0, { names: _yNamed.length ? _yNamed : _yNames }) : null;
   // 小时候也要认得出是谁（她 2026-10-27：「像同一个人小时候嘛」——发型对上了，脸成了一张通用的可爱小孩）：
   //   外貌写了就把那段当线索；没写就叫它自己看参考照挑。表情照描述（描述写板着脸，别画成甜笑）。
+  const _yKid = younger && younger.teen ? "中学生" : "孩子";
   const _yLook = younger ? "【小时候也要认得出是谁】" + (String(char.appearance || "").trim() ? "TA 长大后的外貌是：" + String(char.appearance).trim().slice(0, 300) + "。从里面挑最认得出的几样（眼型和眼尾走向、眉形、鼻梁、嘴型、痣这类长在脸上的），" : "")
     + (char.refPhoto || _yNames.length > 1 ? "看参考照，找出这个人脸上最认得出的几样（眼型和眼尾走向、眉形、鼻梁、嘴型和嘴角、痣），" : "")
-    + "按孩子的比例缩小、柔和一点，长在孩子脸上；不要画成一张谁都像的可爱小孩脸。神情照描述来，描述写的是板着脸、严肃、发呆，就别画成甜甜地笑。" : "";
-  const isMinor = !!younger || _minorWord || (_minorAge && !_adultAge);
+    + "" + (younger.teen ? "按那个年纪中学生的样子长，脸比现在嫩、骨架还没长开；不要画成一张谁都像的中学生脸。" : "按孩子的比例缩小、柔和一点，长在孩子脸上；不要画成一张谁都像的可爱小孩脸。") + "神情照描述来，描述写的是板着脸、严肃、发呆，就别画成甜甜地笑。" : "";
+  const _nowAge = (() => { const m = /(?<![0-9０-９])(1[89]|[2-9][0-9])\s*周?岁(?!那|时|的时候|起|以前|之前|前|后)/.exec(identityText); return m ? Number(m[1]) : 0; })();
+  const older = !younger && char !== "__shots" && !(opts && opts.notYounger) && typeof photoOlderOf === "function" ? photoOlderOf(sceneDesc, _nowAge) : null;
+  const isMinor = !!younger || _minorWord || (_minorAge && !_adultAge && !older);
   const isBoy = /(?:小男孩|男童|男孩|少年|男性儿童|\bboy\b)/i.test(identityText);
   const parts = [];
   if (younger && _yNames.length > 1) parts.push(PHOTO_YOUNGER_MARK + "这张合照里，" + younger.names.map(n => "「" + n + "」").join("、") + "是" + (younger.age ? younger.age : "小时候") + "的样子，不是现在的："
-    + "照画面描述把" + (younger.names.length > 1 ? "他们" : "TA") + "画成那个年纪的孩子——孩子的脸型、五官比例、身高和身体比例，衣服照描述来，不穿现在的衣服。"
+    + "照画面描述把" + (younger.names.length > 1 ? "他们" : "TA") + "画成那个年纪的" + _yKid + "——" + _yKid + "的脸型、五官比例、身高和身体比例" + (younger.teen ? "：还在长个子的初高中生，脸上带着青涩、肩背还单薄，一眼看得出不是成年人" : "") + "，衣服照描述来，不穿现在的衣服。"
     + (younger.names.length < _yNames.length ? _yNames.filter(n => younger.names.indexOf(n) < 0).map(n => "「" + n + "」").join("、") + "照现在的样子画，长相照参考图。" : "")
     + "参考照和外貌写的是长大以后的样子，对画小的人只用来认得出是同一个人：发色、眼型、标志性的痣或特征留着，不照搬成年的脸、身材和打扮；下面凡是说「年龄不得改变」「保住参考图的脸和身体」的，对画小的人都按小时候来。"
-    + "画面里有小孩：两个人怎么待在一起照小孩之间、或者大人带着小孩的样子来（并排站、一起玩、牵着走、各自看镜头），不摆恋人的姿势。"
+    + "画面里有" + (younger.teen ? "中学生" : "小孩") + "：两个人怎么待在一起照" + (younger.teen ? "同学之间" : "小孩之间、或者大人带着小孩") + "的样子来（并排站、一起玩、牵着走、各自看镜头），不摆恋人的姿势。"
     + (/老照片|旧照|扫描|相册|胶片/.test(String(sceneDesc || "")) ? "照片本身是那个年代的老照片：颜色发旧、有颗粒和一点褪色，像从相册里扫出来的。" : "") + _yLook);
-  else if (younger) parts.push(PHOTO_YOUNGER_MARK + "画面里是「" + cName + "」" + (younger.age ? younger.age : "小时候") + "的样子，不是现在的" + cName + "：照画面描述把 TA 画成那个年纪的孩子——孩子的脸型、五官比例、身高和身体比例，衣服照描述来，不穿 TA 现在的衣服。"
+  else if (younger) parts.push(PHOTO_YOUNGER_MARK + "画面里是「" + cName + "」" + (younger.age ? younger.age : "小时候") + "的样子，不是现在的" + cName + "：照画面描述把 TA 画成那个年纪的" + _yKid + "——" + _yKid + "的脸型、五官比例、身高和身体比例" + (younger.teen ? "：还在长个子的初高中生，脸上带着青涩、肩背还单薄，一眼看得出不是成年人" : "") + "，衣服照描述来，不穿 TA 现在的衣服。"
     + "参考照和下面写的外貌是 TA 长大以后的样子，只用来让人认得出是同一个人：发色、眼型、标志性的痣或特征这些留着，像一个人小时候和长大后那种像；不要照搬成年的脸、身材和打扮，下面凡是说「年龄不得改变」「保住参考图的脸和身体」的，这一张都按小时候来。"
     + (/老照片|旧照|扫描|相册|胶片/.test(String(sceneDesc || "")) ? "照片本身是那个年代的老照片：颜色发旧、有颗粒和一点褪色，像从相册里扫出来的。" : "") + _yLook);
-  if (!younger && (multi || kind === "duo" || char.refPhoto)) parts.push("【首要任务：人物身份】所有人物参考图都是硬性身份来源。可改变姿势、表情、服装与背景，但不得重画、混合、平均化或替换任何参考人物的脸；无法保留全部身份时应失败，而不是生成陌生人。");
+  if (older) {
+    const _oLook = older.band === "old" ? "上了年纪的样子：脸上有深一些的皱纹和松下来的皮肤，可以有老年斑，头发花白或全白、也可能稀了，身形比年轻时单薄或发福、背可能微微弯了，眼神里是这些年攒下来的东西"
+      : older.band === "mid" ? "人到中年的样子：眼角和法令纹出来了，脸上的肉往下走了一点，发际线、发量和体型跟着岁数变，鬓角可能有几根白头发，整个人比现在沉稳"
+      : "照这个岁数该有的样子长：比现在大多少就长开多少，脸上的稚气退掉、轮廓更分明，皮肤、身形、打扮和气质都是那个年纪的人";
+    const _oWho = _yNames.length > 1 ? _yNames.map(n => "「" + n + "」").join("、") : "「" + cName + "」";
+    parts.push(PHOTO_OLDER_MARK + "画面里" + (_yNames.length > 1 ? "的" + _oWho + "都是" + (older.years ? older.years + "年后" : "以后") : "是" + _oWho + (older.age ? older.age + "岁" : older.years ? older.years + "年后" : "以后")) + "的样子，不是现在的：" + _oLook + "。衣服照描述来，不穿现在的衣服。"
+      + "参考照和下面写的外貌是现在的样子，只用来让人认得出是同一个人：眼型和眼尾走向、眉形、鼻梁、嘴型、痣这些长在脸上的留着，像一个人年轻时和这个年纪那种像；不要照搬现在的年纪，下面凡是说「年龄不得改变」「保住参考图的脸和身体」的，这一张都按这个年纪来。");
+  }
+  if (!younger && !older && (multi || kind === "duo" || char.refPhoto)) parts.push("【首要任务：人物身份】所有人物参考图都是硬性身份来源。可改变姿势、表情、服装与背景，但不得重画、混合、平均化或替换任何参考人物的脸；无法保留全部身份时应失败，而不是生成陌生人。");
   // 每个角色独立控制画风；旧角色无字段时继续沿用写实，避免升级后突然变画风。
   // 照相馆拍之前挑了画风（opts.paint）：那就不是照片——写实总纲整段不发，不然「手机随手拍的生活照、真实皮肤纹理」那一大段
   //   会压过开头那句画风，挑了日系动画照样出真人（群友 2026-10-17）
@@ -6889,7 +6934,10 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 世界书·生图紧跟画风那一句（群里 2026-11-08：「加了提示词世界书，生出来还是 GPT 原生感，同一段在别处用有效」）：
   //   原来它排在手、体态、身体锁、人设、身份锁那一长串后面，提示词一长就被稀释；画风、质感本来就该跟画风那句挨着说。
   //   身份锁和未成年锁照旧在后面压着，跟它冲突时以那两样为准（那句写在 imgLorePart 里）
-  const _imgLore = typeof imgLorePart !== "function" ? "" : imgLorePart([char && char.id].concat((opts && opts.cast || []).map(c => c && c.id)).filter(Boolean), sceneDesc);
+  // 画面里有她（她自己是主角、合照里的她、两人照）就把「me」也算进在场：世界书「谁能拿到」挑了「我」的那几条生图设定这时才带（2026-11-28）
+  const _imgIds = [char && char.id].concat((opts && opts.cast || []).map(c => c && c.id)).filter(Boolean).map(x => x === "__me" ? "me" : x);
+  if ((opts && opts.kind === "duo" && opts.me) && _imgIds.indexOf("me") < 0) _imgIds.push("me");
+  const _imgLore = typeof imgLorePart !== "function" ? "" : imgLorePart(_imgIds, sceneDesc);
   if (_imgLore) parts.push(_imgLore);
   // 外貌提前（她 2026-10-05：「要不要把外貌移前一点」）：原来单人照的外貌排在手、体态、身体锁、人设那一长串后面，
   //   提示词一长就被稀释。单人照挪到画风后面第一句；双人／多人照按名字对应参考图，仍在下面各自那一段里写。
@@ -6909,11 +6957,11 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 数手：拿手机的那只也算（她 2026-10-01 对镜自拍截图：镜里两只手在掀衣服，画面边上又伸进来一只举手机的）
   parts.push("【数一数手】画面里每个人一共只有两条胳膊、两只手——举手机的那只也算在这两只里；画面边缘不许再伸进一只多出来、不属于任何人的手。");
   // 身体也属于人物身份。旧版曾要求“凌驾于参考图身体”，会造成脸没变、肩宽体型却被职业刻板印象重画。
-  if (!younger) parts.push("【身体身份锁，与脸同等重要】若提供人物参考图，必须保留同一个人的原始骨架与身体轮廓：肩宽、颈肩比例、躯干厚度、胸廓、腰线、四肢粗细、身高观感和整体体型都不得改变；不要增肌、加宽肩膀、加厚胸背，也不要因为『骑士／战士／军人』等职业词自动生成壮汉体格。只修复明显的解剖错误，不得以『更健康／更强壮』为理由重塑身体。若没有参考图，则严格服从身份锁和外貌设定；设定未写体型时使用普通自然体型，不做职业刻板补全。");
+  if (!younger && !older) parts.push("【身体身份锁，与脸同等重要】若提供人物参考图，必须保留同一个人的原始骨架与身体轮廓：肩宽、颈肩比例、躯干厚度、胸廓、腰线、四肢粗细、身高观感和整体体型都不得改变；不要增肌、加宽肩膀、加厚胸背，也不要因为『骑士／战士／军人』等职业词自动生成壮汉体格。只修复明显的解剖错误，不得以『更健康／更强壮』为理由重塑身体。若没有参考图，则严格服从身份锁和外貌设定；设定未写体型时使用普通自然体型，不做职业刻板补全。");
   // 体态·治「驼背」和「偷感」（v48.52）：抓拍质感不等于畏缩——人要挺拔松弛
   parts.push("【体态自然挺拔，别驼背别『偷感』】good posture, upright relaxed natural stance, straight back, shoulders relaxed and open, confident at ease——脊背基本挺直、肩膀自然打开别缩着、脖子别前伸、下巴别往里缩；**绝不许含胸驼背、缩肩弓背、佝偻畏缩**。神态松弛自在、大方自然，像很自在地在自拍/被拍，**绝不要躲闪、拘谨、猥琐、鬼鬼祟祟、偷拍似的那种『偷感』**。哪怕是随手抓拍，人也站得/坐得舒展从容。");
   // 参考照负责像谁；角色卡负责是谁、什么年龄与穿什么。两路约束必须同时生效。
-  if (!younger) parts.push("【参考照与角色设定同时锁定】参考照用于固定脸、五官、" + (opts && opts.hairFree ? "发色" : "发型") + "和人物身份" + (photoStyle === "reference" ? "，并锁定参考图的视觉媒介与画风" : "") + "；角色档案与人设用于固定年龄、性别表达、种族、体型、时代" + (fixedOutfit ? "" : "和服装") + "。不得只参考脸而忽略文字设定，也不得让参考照中冲突的身体或服装覆盖角色设定。场景和姿势可以变化，人物身份事实绝不能变化。"
+  if (!younger && !older) parts.push("【参考照与角色设定同时锁定】参考照用于固定脸、五官、" + (opts && opts.hairFree ? "发色" : "发型") + "和人物身份" + (photoStyle === "reference" ? "，并锁定参考图的视觉媒介与画风" : "") + "；角色档案与人设用于固定年龄、性别表达、种族、体型、时代" + (fixedOutfit ? "" : "和服装") + "。不得只参考脸而忽略文字设定，也不得让参考照中冲突的身体或服装覆盖角色设定。场景和姿势可以变化，人物身份事实绝不能变化。"
     // 这一张锁了衣服（比如邮票限时池的节日装）：衣服只听服装锁，人设和参考照里平时那身都不算（她 2026-11-04：万圣夜卡张张穿着参考照那件黑羽绒服）
     + (fixedOutfit ? "这一张的衣服只看后面的服装锁：人设、外貌里写的常穿衣物和参考照里那身衣服都不算，别把它们穿到这张图上。" : ""));
   // IF 卡（她 2026-11-08：群里古风想要长发，有的画得出有的画不出）：发型跟着这一张的主题走，发色、五官照旧锁
@@ -7972,6 +8020,7 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
         // 「没收到图」，立刻用出事前验证过的老形状（ref.png + 不带 input_fidelity）重试。
         // 小时候的照片：参考照只是认人用的，不要求原样保脸（不然永远画回现在的年纪）
         if (!legacyShape && !(typeof PHOTO_YOUNGER_MARK === "string" && String(promptText || "").indexOf(PHOTO_YOUNGER_MARK) >= 0)
+          && !(typeof PHOTO_OLDER_MARK === "string" && String(promptText || "").indexOf(PHOTO_OLDER_MARK) >= 0)
           && !(typeof PHOTO_POV_MARK === "string" && String(promptText || "").indexOf(PHOTO_POV_MARK) >= 0)) fd.append("input_fidelity", "high");
         const refFilename = (blob, i) => {
           if (legacyShape) return "ref" + (i == null ? "" : i) + ".png";
@@ -8789,7 +8838,9 @@ async function saveFile(file, opt) {
   if (!(opt && opt.noShare) && typeof navigator !== "undefined" && navigator.share && !_isAndroid() && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
     const t0 = Date.now();
     try {
-      await navigator.share({ files: [file], title: file.name });
+      // 图片只交文件、不带 title（她 2026-11-28：分享面板里没有「存储图像」）：iOS 见到文件以外还跟着一段字，就当成「分享一条带图的内容」，
+      //   相册那一项不出；别的文件照旧带名字
+      await navigator.share(/^image\//.test(file.type || "") ? { files: [file] } : { files: [file], title: file.name });
       return "share";
     } catch (e) {
       if (e && (e.name === "AbortError" || /abort|cancel/i.test(String(e.message || ""))) && Date.now() - t0 > 1000) return "cancel";
