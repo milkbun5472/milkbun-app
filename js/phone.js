@@ -438,7 +438,8 @@ const PHONE_GROW = {
   bili: { items: 34 },
   latenight: { items: 34 },
   // 剪贴板多存一些（群友 2026-11-26「有一条特别喜欢的，还没翻过去就被挤没了」）
-  clipboard: { items: 80 },
+  // 没发出去的另有一份上限（PHONE_CLIP_HELD），这里放宽让两种都进得来，phoneClipKeep 再各自收口
+  clipboard: { items: 400 },
   // 账本这几栏都是【长期挂着】的东西：欠着的没还、放过的话没收回、舍不得的一直舍不得。
   // 所以一律累积——它本来就不是「最近怎么样」，是「一直以来欠着什么」。
   tally: { debts: 14, policies: 10, statements: 22, treasures: 18, appraisals: 16 },
@@ -935,7 +936,17 @@ function phoneGrowMerge(appKey, oldData, newData, nowTs) {
     phoneSetPath(out, field, list);
   });
   delete out.retired;    // 它是一条指令，不是要存下来的内容
+  // 剪贴板：没发出去的那几张单独留着（群友 2026-11-28「没发出去那部分可以多存一点，每次最喜欢看的部分」）：
+  //   原来两种混在一个上限里，每刷一次进来的多半是复制过的，把最早几张没发出去的挤掉；现在各算各的，复制过的挤不掉它们
+  if (appKey === "clipboard" && out.items) out.items = phoneClipKeep(out.items);
   return appKey === "album" ? phoneAlbumTidy(out, now) : out;
+}
+const PHONE_CLIP_HELD = 80;
+function phoneClipKeep(list) {
+  const A = Array.isArray(list) ? list : [];
+  const cap = 80;   // 复制过的照旧留 80 张（PHONE_GROW 那一格放大只是为了先别在并的时候砍掉没发出去的）
+  let held = 0, sent = 0;
+  return A.filter(x => x && (x.sent === false ? held++ < PHONE_CLIP_HELD : sent++ < cap));
 }
 // ── 走乙：TA自己刷出来的那几行，周刷不许凭空重编（她 2026-09-10 选的「乙」）──
 // 「看TA玩」之后，这个 app 就变成【有底稿的 app】。可它写进去的那几栏偏偏是 ♻️：
@@ -1872,7 +1883,7 @@ function phoneProbeSpec(key, char, rel, actualWechat, avoidLines, known, money, 
       schemaHint: characterText(char, "{\"visits\":[{\"date\":\"2026-08-21\",\"who\":\"这位大夫在他世界里怎么被称呼\",\"chief\":\"他自己说哪儿不舒服，用他的原话\",\"exam\":\"身体实际显示出什么，带读数\",\"impression\":\"大夫据此判断什么\",\"orders\":\"让他去做什么\",\"followup\":\"上次约好的事他做到没有\"}],\"since\":\"自那次之后身上发生了什么\",\"cards\":[{\"slot\":\"上面那个英文key原样照抄\",\"name\":\"这个角色对这一项的叫法\",\"value\":\"6.2\",\"unit\":\"h\",\"num\":62,\"tag\":\"欠佳\",\"note\":\"一段观测叙述\",\"stats\":[{\"k\":\"角色专属项\",\"v\":\"02:15\"},{\"k\":\"角色专属项\",\"v\":\"1.1h\"},{\"k\":\"角色专属项\",\"v\":\"3次\"}],\"quote\":\"他自己的一句话\"}],\"timeline\":[{\"time\":\"02:34\",\"tag\":\"两三个字的类别\",\"text\":\"一句\"}],\"tail\":\"最后一句\"}")
     },
     clipboard: {
-      instruction: "推演「" + char.name + characterText(char, "」手机剪贴板里最近躺着的东西（5-7 条）。每条给 text（复制的原文）、from（从哪个 app 复制的）、time、sent（true=后来发出去了；false=复制了但一直没发）。\n**必须至少有一条 sent=false，而且是他打给某个具体的人、却始终没发出去的话。**这是「差一点就说了」的物证，是这个 app 唯一重要的东西。它不必长，可以只有半句，可以很难看、很没出息、说到一半停住。\n其余的可以很杂很无聊：验证码、快递单号、店铺地址、一个人名、一句歌词、一个链接。别每条都深情。") + relHint,
+      instruction: "推演「" + char.name + characterText(char, "」手机剪贴板里最近躺着的东西（5-7 条）。每条给 text（复制的原文）、from（从哪个 app 复制的）、time、sent（true=后来发出去了；false=复制了但一直没发）。\n**必须至少有一条 sent=false，而且是他打给某个具体的人、却始终没发出去的话；这几天心里压着的不止一件，就不止一条。**这是「差一点就说了」的物证，是这个 app 唯一重要的东西。它不必长，可以只有半句，可以很难看、很没出息、说到一半停住。\n其余的可以很杂很无聊：验证码、快递单号、店铺地址、一个人名、一句歌词、一个链接。别每条都深情。") + relHint,
       schemaHint: "{\"items\":[{\"text\":\"复制的原文\",\"from\":\"从哪个 app 复制的\",\"time\":\"昨天 02:11\",\"sent\":false}]}"
     },
     takeout: {
