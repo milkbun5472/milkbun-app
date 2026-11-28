@@ -5,7 +5,7 @@ const fs = require("fs");
 const st = fs.readFileSync(__dirname + "/../js/study.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
 const eng = fs.readFileSync(__dirname + "/../js/engine.js", "utf8");
-const b0 = st.indexOf("function buildStudyPrompt(");
+const b0 = st.indexOf("function studyPersonLayers(");
 assert(b0 > 0);
 const b = st.slice(b0, st.indexOf("\n  }\n", b0));
 assert(/grownSelfBlock\(ctx\.grown, ctx\.grownEvolve\)/.test(b));
