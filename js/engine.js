@@ -3192,8 +3192,25 @@ const QUESTION_TAIL_HINT = "\n【收尾】你上一轮是拿一个问句收尾�
 const SEE_THROUGH_TAIL_HINT = "\n【上一轮】你上一轮在翻她以前的事来堵她、替她下定论。这一轮回应她此刻说的这件事。";
 // 按轮提醒（狠话收尾／替她安排收尾／翻旧账看穿她）只此一份：单聊、线下、群聊都问它（她 2026-11-02：「线下群聊都接上」）。
 //   tail：上一轮他说出口的最后一句；turnText：上一轮他说的全部，一句一行。只给方向（换个收法），不加禁令
-function tailHintsFor(tail, turnText) {
-  const threat = endsOnThreat(tail) ? THREAT_TAIL_HINT : "";
+// 狠话成了口头禅（她 2026-11-28「会放狠话看我怎么跟你算账」——她是审计，「算账」又是狠话又是拿她的工作打趣）：
+//   原来只看上一轮最后一句，夹在中间的、隔一轮来一次的都认不出。现在看上一轮整轮；再往回数几轮，反复出现就点明是口头禅；
+//   她资料里写了工作的，顺带点一句工作不是放狠话的梗——职业从她资料里认，不写死哪一行
+function herJobOf(persona) {
+  const t = String(persona || "");
+  const m = /(?:职业|工作|身份|行业)\s*[:：]\s*([^\n，。；,;、]{1,14})/.exec(t) || /(?:是|当|做)(?:一名|一个|个)?([\u4e00-\u9fff]{1,6}(?:师|员|计|生|家|官|手|工|长|管|编|医|警|律))/.exec(t);
+  return m ? m[1].trim() : "";
+}
+function threatIn(turnText) { return String(turnText || "").split("\n").some(endsOnThreat); }
+function tailHintsFor(tail, turnText, opts) {
+  opts = opts || {};
+  const recent = (Array.isArray(opts.recent) ? opts.recent : []).slice(0, 4);   // 再往前几轮他说的（新的在前）
+  const threatNow = endsOnThreat(tail) || threatIn(turnText);
+  const threatTurns = threatNow ? 1 + recent.filter(threatIn).length : 0;
+  const job = threatNow ? herJobOf(opts.herPersona) : "";
+  const threat = !threatNow ? "" : (threatTurns >= 2
+    ? "\n【狠话】最近 " + (recent.length + 1) + " 轮里有 " + threatTurns + " 轮你在放狠话，已经成了你的口头禅。这一轮换一种方式回她。"
+    : (endsOnThreat(tail) ? THREAT_TAIL_HINT : "\n【狠话】你上一轮放了句狠话。这一轮怎么说由你，别落在同一个说法上。"))
+    + (job ? "她资料里写的工作（" + job + "）是她白天做的事，不是拿来放狠话、打趣她的梗。" : "");
   const boss = !threat && endsOnBossing(tail) ? BOSSING_TAIL_HINT : "";
   const ask = !threat && !boss && endsOnQuestion(tail) ? QUESTION_TAIL_HINT : "";
   const see = String(turnText || "").split("\n").some(seeThroughLast) ? SEE_THROUGH_TAIL_HINT : "";
@@ -11269,7 +11286,9 @@ async function generateOffline(p, ctx, session) {
   // 按轮提醒（她 2026-11-02「线下还是这么爱这个句式」）：看他上一拍说出口的那几句（引号里的）
   const _lastCharBeat = [...(session.msgs || [])].reverse().find(m => m && m.role === "char" && !isOocMsg(m));
   const _said = _lastCharBeat ? spokenLinesOf(_lastCharBeat.content) : [];
-  const sayTail = !isDigital && _said.length ? tailHintsFor(_said[_said.length - 1], _said.join("\n")) : "";
+  // 再往前几拍他说出口的（狠话成了口头禅那条要数）
+  const _olderSaid = (session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m) && m !== _lastCharBeat).slice(-4).reverse().map(m => spokenLinesOf(m.content).join("\n")).filter(Boolean);
+  const sayTail = !isDigital && _said.length ? tailHintsFor(_said[_said.length - 1], _said.join("\n"), { recent: _olderSaid, herPersona: ctx.profile && ctx.profile.persona }) : "";
   const propTail = isDigital ? "" : propTailFor([char.persona, char.appearance].join("\n"), (session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m) && m.kind !== "selfie").map(m => m.content));
   const finalNudge = tailNudge + (isDigital ? "" : userActionTail) + characterSupplyTail + intimatePaceTail + flashbackTail + personTail + sayTail + propTail + (isDigital ? "" : profTailFor((session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m) && m.kind !== "selfie").map(m => m.content))) + (isDigital ? "" : beatEchoTail((session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m) && m.kind !== "selfie").map(m => m.content))) + (isDigital ? "" : thoughtEchoTail((session.msgs || []).filter(m => m && m.role === "char" && m.thought).map(m => m.thought))) + offlineWordAimTail(minimumSceneChars) + directorTail + styleTail;
   if (hist.length && hist[hist.length - 1].role === "user") hist[hist.length - 1] = { role: "user", content: hist[hist.length - 1].content + finalNudge };
@@ -12037,7 +12056,8 @@ async function generateOfflineGroup(p, ctx, session) {
   const gCharacterTail = offlineRegisterTransition(session).active ? offlineCharacterSupplyLine(true) + offlineIntimatePaceLine(true) : "";
   const _gLastBeat = [...(session.msgs || [])].reverse().find(m => m && m.role === "char" && !isOocMsg(m));
   const _gSaid = _gLastBeat ? spokenLinesOf(_gLastBeat.content) : [];
-  const gSayTail = _gSaid.length ? tailHintsFor(_gSaid[_gSaid.length - 1], _gSaid.join("\n")) : "";
+  const _gOlderSaid = (session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m) && m !== _gLastBeat).slice(-4).reverse().map(m => spokenLinesOf(m.content).join("\n")).filter(Boolean);
+  const gSayTail = _gSaid.length ? tailHintsFor(_gSaid[_gSaid.length - 1], _gSaid.join("\n"), { recent: _gOlderSaid, herPersona: ctx.profile && ctx.profile.persona }) : "";
   const gProfTail = profTailFor((session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m)).map(m => m.content || m.scene));
   const gBeatEchoTail = beatEchoTail((session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m)).map(m => m.content || m.scene));
   const gThoughtTail = members.map(c => c && thoughtEchoTail((session.msgs || []).filter(m => m && m.role === "char" && m.senderId === c.id && m.thought).map(m => m.thought), c.name)).join("");
