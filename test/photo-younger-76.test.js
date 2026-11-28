@@ -41,3 +41,10 @@ test("少年那几年按中学生画（她 2026-11-28「十三岁但是看起来
   assert.equal(f.photoYoungerOf("十八岁生日那天切蛋糕"), null);
   assert.match(s, /const _yKid = younger && younger\.teen \? "中学生" : "孩子";/);
 });
+test("「约莫十一二岁光景」「八九岁模样」单凭年纪就认（她 2026-11-28 截图）", () => {
+  assert.equal(f.photoYoungerOf("约莫十一二岁光景，在西北老王府的演武场边，身形还未完全抽条").age, "约莫十一二岁");
+  assert.ok(f.photoYoungerOf("八九岁模样的他蹲在河边"));
+  assert.ok(f.photoYoungerOf("十五岁那会儿在学堂").teen);
+  assert.equal(f.photoYoungerOf("二十岁光景的他"), null);
+  assert.equal(f.photoYoungerOf("抱着一只三岁的猫"), null);
+});
