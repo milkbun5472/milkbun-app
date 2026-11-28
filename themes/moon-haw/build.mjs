@@ -18,9 +18,6 @@ const TWIG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 16'><path 
 const MOON = (stroke, fill = "none", sw = 1.1) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M12.5 2.2 A8 8 0 1 0 17.8 13.8 A6.4 6.4 0 1 1 12.5 2.2Z' fill='${fill}' stroke='${stroke}' stroke-width='${sw}' stroke-linejoin='round'/></svg>`;
 // 顶栏下沿：两条细线夹一弯月牙，月牙尖上一粒金
 const HEADORN = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 22'><path d='M8 12 H74 M106 12 H172' stroke='${C.line}' stroke-width='.7' opacity='.8'/><circle cx='4' cy='12' r='1.3' fill='${C.line}'/><circle cx='176' cy='12' r='1.3' fill='${C.line}'/><path d='M91.5 3 A9 9 0 1 0 97.5 18.6 A7.2 7.2 0 1 1 91.5 3Z' fill='none' stroke='#E7E2E5' stroke-width='.9'/><circle cx='97.5' cy='5.5' r='1.2' fill='${C.gold}'/></svg>`;
-// 一对金猫眼（已读）／两个空心小圈（已送达）
-const EYES = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 8'><ellipse cx='5' cy='4' rx='3.6' ry='2' fill='${C.eye}'/><ellipse cx='17' cy='4' rx='3.6' ry='2' fill='${C.eye}'/><rect x='4.5' y='2.2' width='1' height='3.6' rx='.5' fill='#1a1612'/><rect x='16.5' y='2.2' width='1' height='3.6' rx='.5' fill='#1a1612'/></svg>`;
-const SHUT = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 8'><path d='M1.5 4 Q5 6 8.5 4 M13.5 4 Q17 6 20.5 4' stroke='${C.fog}' stroke-width='1' fill='none' stroke-linecap='round'/></svg>`;
 // 按键：加号＝一张描线塔罗牌；回复＝金眼睛的猫；发送＝一支斜插的木簪；房子＝一扇拱门、门上一弯月；更多＝三相月
 const I_TAROT = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 30' fill='none' stroke='${C.line}' stroke-width='1.1'><rect x='5' y='2' width='16' height='26' rx='1'/><rect x='7.5' y='4.5' width='11' height='21' stroke-width='.6' opacity='.6'/><path d='M13 9.5 L14.2 13 L17.8 13.2 L15 15.4 L16 18.8 L13 16.8 L10 18.8 L11 15.4 L8.2 13.2 L11.8 13Z' stroke-width='.8' stroke-linejoin='round'/><path d='M13 21.5 V23.5 M12 22.5 H14' stroke-width='.8'/></svg>`;
 const I_CAT = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30' fill='none' stroke='${C.line}' stroke-width='1.1' stroke-linejoin='round'><path d='M6 25 C5 18 6.5 13 8.5 10.5 L7.5 3.5 L12.5 8 Q15 7.2 17.5 8 L22.5 3.5 L21.5 10.5 C23.5 13 25 18 24 25 Z'/><ellipse cx='11.6' cy='15.4' rx='1.9' ry='1.2' fill='${C.eye}' stroke='none'/><ellipse cx='18.4' cy='15.4' rx='1.9' ry='1.2' fill='${C.eye}' stroke='none'/><path d='M14.2 19 L15 19.8 L15.8 19 M4 21 L9 20.5 M4.5 23.5 L9 22.4 M26 21 L21 20.5 M25.5 23.5 L21 22.4' stroke-width='.7'/></svg>`;
@@ -32,6 +29,7 @@ const I_HINT = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill
 // 火漆换成一枚月牙金印（转账收下）
 const SEAL = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><circle cx='20' cy='20' r='17' fill='none' stroke='${C.gold}' stroke-width='1.2'/><circle cx='20' cy='20' r='13.5' fill='none' stroke='${C.gold}' stroke-width='.5' opacity='.7'/><path d='M22 10 A10 10 0 1 0 29.4 24.6 A8 8 0 1 1 22 10Z' fill='${C.gold}'/></svg>`;
 // 好感：一轮会被灌满的月亮（遮罩）＋外圈
+const BITE = "radial-gradient(circle at 91% 9%,transparent 17%,#000 calc(17% + .5px))";
 const MOONMASK = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'><circle cx='30' cy='30' r='29' fill='#000'/></svg>`;
 
 const bubble = { myBg: C.solidMe, myText: C.ink, myBorder: "none", charBg: C.solid, charText: C.ink, charBorder: "none", radius: 0, shadow: "none", myAlpha: 100, charAlpha: 100 };
@@ -64,14 +62,12 @@ const css = `
 [data-wk="chathead"] [data-wk="sameroom"]{width:24px !important;min-width:24px !important;height:28px !important}
 [data-wk="chathead"] [data-wk="chatmore"]{width:34px !important;min-width:34px !important;height:14px !important;margin-left:2px !important}
 
-/* 头像：圆，一圈淡银线；右上角挂一弯月牙——她那颗金、我的银 */
-button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:0 0 0 1px rgba(205,200,204,.55),0 0 0 3.5px rgba(13,11,13,.6),0 0 0 4.2px rgba(205,200,204,.22) !important}
+/* 头像：圆，一圈淡银线；右上角被月亮咬掉一口（她 2026-11-28：要示例图那种小缺口，不要月亮图，每个头像都有）。
+   缺口用 mask 挖：mask 会连框外的 box-shadow 一起裁掉，所以那圈线画在元素里面（border），跟着一起被咬 */
+button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:none !important;border:1px solid rgba(205,200,204,.6) !important;box-sizing:border-box !important;-webkit-mask:${BITE} !important;mask:${BITE} !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
-[data-wk="msg"] button[data-wk="avatar"],[data-wk="msg"] span[data-wk="avatar"],[data-wk="cardrow"] button[data-wk="avatar"],[data-wk="cardrow"] span[data-wk="avatar"],[data-wk="rpsingle"] > [data-wk="avatar"]{position:relative !important;overflow:visible !important}
-[data-wk="msg"] [data-wk="avatar"] > *,[data-wk="cardrow"] [data-wk="avatar"] > *{overflow:hidden !important}
-[data-wk="msg"] [data-wk="avatar"]::after,[data-wk="cardrow"] [data-wk="avatar"]::after,[data-wk="rpsingle"] > [data-wk="avatar"]::after{content:"" !important;position:absolute !important;right:-6px !important;top:-6px !important;width:15px !important;height:15px !important;background:${svg(MOON(C.line, C.solid))} center/contain no-repeat !important;z-index:3 !important;pointer-events:none !important}
-[data-wk="msg"][data-me="0"] [data-wk="avatar"]::after,[data-wk="cardrow"][data-me="0"] [data-wk="avatar"]::after,[data-wk="rpsingle"] > [data-wk="avatar"]:first-child::after{background:${svg(MOON(C.gold, C.gold, .6))} center/contain no-repeat !important;filter:drop-shadow(0 0 3px rgba(201,162,79,.6)) !important}
-[data-first="0"] [data-wk="avatar"]::after{content:none !important}
+[data-wk="msg"][data-me="0"] [data-wk="avatar"],[data-wk="cardrow"][data-me="0"] [data-wk="avatar"],[data-wk="rpsingle"] > [data-wk="avatar"]:first-child,[data-wk="chathead"] [data-wk="headname"] img[data-wk="avatar"]{border-color:rgba(201,162,79,.75) !important}
+[data-wk="msg"] [data-wk="avatar"]::before,[data-wk="msg"] [data-wk="avatar"]::after,[data-wk="cardrow"] [data-wk="avatar"]::after,[data-wk="rpsingle"] > [data-wk="avatar"]::after{content:none !important}
 [data-wk="chathead"] [data-wk="headme"]{display:inline-flex !important;position:relative !important;overflow:visible !important;flex-shrink:0 !important}
 [data-wk="chathead"] [data-wk="headme"] > *,[data-wk="chathead"] [data-wk="headme"] img,[data-wk="chathead"] img[data-wk="avatar"]{width:30px !important;min-width:30px !important;height:30px !important;aspect-ratio:1 !important;object-fit:cover !important;border-radius:50% !important}
 
@@ -81,6 +77,10 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="bubble"][data-kind="text"]::before,[data-wk="bubble"][data-kind="text"]::after{content:none !important}
 /* 她那串话的第一条：顶上横一截山楂枝 */
 [data-first="1"] [data-wk="bubble"][data-kind="text"][data-me="0"]::after,[data-wk="msg"]:not([data-first]) [data-wk="bubble"][data-kind="text"][data-me="0"]::after{content:"" !important;position:absolute !important;left:14px !important;top:-12px !important;width:76px !important;height:17px !important;background:${svg(TWIG)} left center/76px 17px no-repeat !important;border:none !important;transform:none !important;z-index:2 !important;pointer-events:none !important}
+[data-wk="translatebody"]{border-top:1px solid ${C.dim} !important}
+[data-wk="translatebody"],[data-wk="translatebody"] *{color:#CFC9CC !important;opacity:1 !important}
+[data-wk="translatebody"] > span:first-child{color:${C.fog} !important;letter-spacing:.2em !important}
+[data-wk="translatebutton"]{color:${C.fog} !important;border-color:${C.dim} !important;opacity:1 !important;border-radius:0 !important}
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:1px solid ${C.gold} !important;padding-left:8px !important;opacity:.72 !important}
 
 /* 时间：两弯月牙夹一行小字 */
@@ -89,10 +89,8 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="time"] > span::before,[data-wk="time"] > span::after{content:"" !important;width:30px !important;height:1px !important;background:linear-gradient(90deg,transparent,${C.dim}) !important}
 [data-wk="time"] > span::after{background:linear-gradient(90deg,${C.dim},transparent) !important}
 
-/* 已读：黑里一对金猫眼；已送达：猫闭着眼 */
+/* 已读：只留一行小字（她 2026-11-28：不要眼睛） */
 [data-wk="meta"]{color:${C.fog} !important;font-size:10.5px !important;letter-spacing:.18em !important;display:inline-flex !important;align-items:center !important;gap:6px !important}
-[data-wk="meta"]::after{content:"" !important;width:26px !important;height:10px !important;background:${svg(SHUT)} center/contain no-repeat !important}
-[data-wk="meta"][data-read="1"]::after{background:${svg(EYES)} center/contain no-repeat !important;filter:drop-shadow(0 0 3px rgba(221,178,74,.7)) !important}
 [data-wk="msg"][data-last="0"] [data-wk="meta"]{display:none !important}
 [data-run][data-last="1"] + [data-wk="cardmeta"]{display:block !important;font-size:10.5px !important;color:${C.fog} !important;padding:2px 0 0 62px !important;letter-spacing:.18em !important}
 [data-run][data-last="1"] + [data-wk="cardmeta"][data-me="1"]{text-align:right !important;padding:2px 62px 0 0 !important}
