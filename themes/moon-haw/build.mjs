@@ -76,11 +76,20 @@ img[data-wk="avatar"],[data-wk="msg"] [data-wk="avatar"]:not(img) > *,[data-wk="
 [data-wk="msg"] [data-wk="avatar"]:not(img)::after,[data-wk="cardrow"] [data-wk="avatar"]:not(img)::after,[data-wk="rpsingle"] > [data-wk="avatar"]:not(img)::after{content:none !important}
 [data-wk="msg"][data-me="0"] [data-wk="avatar"]:not(img)::after,[data-wk="cardrow"][data-me="0"] [data-wk="avatar"]:not(img)::after,[data-wk="rpsingle"] > [data-wk="avatar"]:first-child:not(img)::after{content:"" !important;position:absolute !important;right:2px !important;top:2px !important;left:auto !important;width:4px !important;height:4px !important;border-radius:50% !important;background:${C.gold} !important;box-shadow:0 0 5px rgba(201,162,79,.8) !important;pointer-events:none !important;border:none !important;transform:none !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
+/* 我的：整圆，不缺口（她 2026-11-28） */
+[data-wk="msg"][data-me="1"] [data-wk="avatar"],[data-wk="msg"][data-me="1"] [data-wk="avatar"] > *,[data-wk="cardrow"][data-me="1"] [data-wk="avatar"],[data-wk="cardrow"][data-me="1"] [data-wk="avatar"] > *,[data-wk="msg"][data-me="1"] [data-wk="avatar"]:not(img)::before,[data-wk="cardrow"][data-me="1"] [data-wk="avatar"]:not(img)::before,[data-wk="rpsingle"] > [data-wk="rpcard"] + [data-wk="avatar"],[data-wk="rpsingle"] > [data-wk="rpcard"] + [data-wk="avatar"] > *,[data-wk="rpsingle"] > [data-wk="rpcard"] + [data-wk="avatar"]::before{-webkit-mask:none !important;mask:none !important}
 
 
 /* 顶栏只留她一个（她 2026-11-28）：我的那颗藏掉；她那颗大一点，黑圈、右上一口月牙缺口；名字衬线、字距拉开 */
 [data-wk="chathead"] [data-wk="headme"]{display:none !important}
-[data-wk="chathead"] img[data-wk="avatar"]{width:40px !important;min-width:40px !important;height:40px !important;aspect-ratio:1 !important;object-fit:cover !important;border-radius:50% !important;margin-right:4px !important}
+/* 顶栏她那颗跟聊天里一样：照片缺一口、外面隔一圈淡金细线也缺同一口、缺口里一粒金。
+   顶栏头像是 img 本身，没有外层能挂伪元素，所以全靠 mask 叠：线＝border、空隙＝padding，(照片圈 ∪ 外圈线) ∩ 缺口。
+   金点放不进去：img 的照片铺满整个内容方框，缺口那块不管写什么底色都被照片盖着 */
+[data-wk="chathead"] img[data-wk="avatar"]{width:46px !important;min-width:46px !important;height:46px !important;aspect-ratio:1 !important;box-sizing:border-box !important;padding:5px !important;border:1px solid rgba(201,162,79,.38) !important;border-radius:50% !important;object-fit:cover !important;margin-right:4px !important;
+ -webkit-mask:radial-gradient(circle at 80% 20%,transparent 6px,#000 6.5px),radial-gradient(closest-side,#000 calc(100% - 6px),transparent calc(100% - 5.5px)),radial-gradient(closest-side,transparent calc(100% - 1.5px),#000 calc(100% - 1.2px)) !important;
+ -webkit-mask-composite:source-in,source-over !important;
+ mask:radial-gradient(circle at 80% 20%,transparent 6px,#000 6.5px),radial-gradient(closest-side,#000 calc(100% - 6px),transparent calc(100% - 5.5px)),radial-gradient(closest-side,transparent calc(100% - 1.5px),#000 calc(100% - 1.2px)) !important;
+ mask-composite:intersect,add !important}
 [data-wk="chat"] [data-wk="headname"] > [data-wk="headink"]{font-size:18px !important;letter-spacing:.28em !important;font-weight:400 !important}
 [data-wk="chat"] [data-wk="headname"] > div:last-child{font-size:10px !important;letter-spacing:.2em !important;margin-top:2px !important}
 
