@@ -33,7 +33,7 @@ const BITE = "radial-gradient(circle at 91% 9%,transparent 17%,#000 calc(17% + .
 const MOONMASK = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'><circle cx='30' cy='30' r='29' fill='#000'/></svg>`;
 
 const bubble = { myBg: C.solidMe, myText: C.ink, myBorder: "none", charBg: C.solid, charText: C.ink, charBorder: "none", radius: 0, shadow: "none", myAlpha: 100, charAlpha: 100 };
-const layout = { bubble: "bubble", avatar: "all", name: false, gap: "normal", time: "show" };
+const layout = { bubble: "bubble", avatar: "all", name: true, gap: "normal", time: "show" };
 // 牌：上下两条银线 + 里面两根淡竖线
 const CARD = (bg) => `background:linear-gradient(${C.dim},${C.dim}) 6px 0/1px 100% no-repeat,linear-gradient(${C.dim},${C.dim}) calc(100% - 6px) 0/1px 100% no-repeat,${bg} !important;border:none !important;border-top:${L1} !important;border-bottom:${L1} !important;border-radius:0 !important`;
 const SERIF = `font-family:Georgia,"Songti SC","Noto Serif CJK SC",serif !important`;
@@ -87,6 +87,9 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="translatebutton"]{color:${C.fog} !important;border-color:${C.dim} !important;opacity:1 !important;border-radius:0 !important}
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:1px solid ${C.gold} !important;padding-left:8px !important;opacity:.72 !important}
 
+/* 名字：每串第一条上面一行小字，衬线、字距拉开；她的名字淡金 */
+[data-wk="name"]{color:${C.fog} !important;${SERIF};font-size:11px !important;letter-spacing:.22em !important;margin-bottom:12px !important}
+[data-wk="msg"][data-me="0"] [data-wk="name"]{color:#BFA46A !important}
 /* 时间：两弯月牙夹一行小字 */
 [data-wk="time"]{position:relative !important}
 [data-wk="time"] > span{display:inline-flex !important;align-items:center !important;justify-content:center !important;gap:10px !important;min-width:150px !important;background:transparent !important;border:none !important;color:${C.fog} !important;${SERIF};letter-spacing:.24em !important;font-size:11px !important}
