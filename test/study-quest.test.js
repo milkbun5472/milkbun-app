@@ -47,3 +47,12 @@ test("哪天学过只记一处：updateCurriculumReview 记，面板、这周、
   assert.match(s, /studyDayKeys\(cur, sessions\)\.forEach\(function \(k\)/);
   assert.equal((s.match(/cursor\.setDate\(cursor\.getDate\(\) - 1\)/g) || []).length, 2, "只有 streakOf 那一处在往回数");
 });
+test("第三步：岔口、他接话、课页直接进、旧账", () => {
+  assert.match(s, /"data-wk": "questchoices"/); assert.match(s, /nq\.nodes\[clear\]\.pick = c;/);
+  assert.match(s, /q\.nodes\[k - 1\]\.pick \? "\\n她在上一关结尾选了：「"/);
+  assert.match(s, /对她上一关答得怎么样说一两句/);
+  assert.match(s, /"data-wk": "threadquest"/); assert.match(s, /setQuestFrom\(\{ sessionId: s0\.id, fromUnit:/);
+  assert.match(s, /if \(opt\.fromUnit\) \{ const at = units\.findIndex/);
+  assert.match(s, /title: "旧账", beat: "以前栽过的那几道，当初那个对手又找上门了"/);
+  assert.match(s, /const fixed = q\.src !== "lesson" \|\| \(n\.keys && n\.keys\.length\);/);
+});
