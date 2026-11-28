@@ -705,7 +705,7 @@
     };
     if (oldIdx >= 0) items[oldIdx] = item; else items.push(item);
     mem.review_items = items.slice(-120);
-    all[idx] = Object.assign({}, cur, { memory: mem, updated_at: Date.now() });
+    all[idx] = Object.assign({}, cur, { memory: mem, studyDays: addStudyDay(cur.studyDays, outcome.ts), updated_at: Date.now() });
     saveCurricula(all);
     return item;
   }
@@ -1285,14 +1285,32 @@
   //   · transcript 里她自己说话的那些时间（按本地日期数「学了几天」）
   // 同一个要点在好几节课里都出现过：取最后更新那一节的掌握度（新的覆盖旧的）。
   // 同一次答错可能同时记在 mistakes 和那张复习卡上：两边取大的，不相加，免得一道题算两次。
+  // 哪天学过（她 2026-11-28 剧情闯关第二步「火苗」）：复习卡的 updatedAt 每答一次就被盖掉，过去哪天学过留不住，连着几天算不出来。
+  //   所以单记一份日子：任何一处答题都走 updateCurriculumReview，就在那儿记一天；「这周」和火苗都从 studyDayKeys 读这一份
+  const studyDayKey = function (ts) { const d = new Date(ts); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+  function addStudyDay(list, ts) { const k = studyDayKey(ts || Date.now()), a = Array.isArray(list) ? list : []; return a.indexOf(k) >= 0 ? a : a.concat([k]).slice(-400); }
+  function studyDayKeys(cur, sessions) {
+    const days = new Set((cur && Array.isArray(cur.studyDays)) ? cur.studyDays : []);
+    (Array.isArray(sessions) ? sessions : []).forEach(function (x) { if (x && cur && x.curriculum_id === cur.id) (x.transcript || []).forEach(function (m) { if (m && m.role === "user" && m.ts) days.add(studyDayKey(m.ts)); }); });
+    ((cur && cur.memory && cur.memory.review_items) || []).forEach(function (x) { if (x && x.updatedAt) days.add(studyDayKey(x.updatedAt)); });
+    return days;
+  }
+  // 连着学了几天：今天还没学也不断，从昨天往回数（学习面板和火苗共用这一个）
+  function streakOf(days, now) {
+    const cursor = new Date(now || Date.now()); cursor.setHours(12, 0, 0, 0);
+    if (!days.has(studyDayKey(cursor.getTime()))) cursor.setDate(cursor.getDate() - 1);
+    let n = 0; while (days.has(studyDayKey(cursor.getTime()))) { n++; cursor.setDate(cursor.getDate() - 1); }
+    return n;
+  }
+  function studyStreak(cur, sessions, now) { return streakOf(studyDayKeys(cur, sessions), now); }
   function studyDashboard(cur, sessions, now) {
     const t = now || Date.now();
     const sess = (Array.isArray(sessions) ? sessions : []).filter(function (x) { return x && (!cur || x.curriculum_id === cur.id); })
       .slice().sort(function (a, b) { return Number(a.updated_at || 0) - Number(b.updated_at || 0); });
     const label = {}, level = {}, miss = {};
-    const days = new Set();
+    const days = new Set(cur && Array.isArray(cur.studyDays) ? cur.studyDays : []);   // 单记的那份日子（studyDayKeys 同一份）
     let first = 0;
-    const dayKey = function (ts) { const d = new Date(ts); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+    const dayKey = studyDayKey;
     sess.forEach(function (x) {
       ((x.outline && x.outline.units) || []).forEach(function (u) {
         (u.grammar || []).forEach(function (g) { if (g && g.id != null && !label[g.id]) label[g.id] = g.label || String(g.id); });
@@ -1326,10 +1344,7 @@
     // 复习卡上有她当天的动作（答题、翻闪卡）也算那天学过——不一定每次都在课页里开口
     items.forEach(function (x) { const ts = Number(x && x.updatedAt); if (ts > 0) { days.add(dayKey(ts)); if (!first || ts < first) first = ts; } });
     // 连续打卡：从今天往回数；今天还没学就从昨天数起（今天还没过完，不算断）
-    let streak = 0;
-    const cursor = new Date(t); cursor.setHours(12, 0, 0, 0);
-    if (!days.has(dayKey(cursor.getTime()))) cursor.setDate(cursor.getDate() - 1);
-    while (days.has(dayKey(cursor.getTime()))) { streak++; cursor.setDate(cursor.getDate() - 1); }
+    const streak = streakOf(days, t);
     const studiedToday = days.has(dayKey(t));
     return { days: days.size, since: first || null, sessions: sess.length, points: Object.keys(level).length,
       dist: { steady: dist[3], ok: dist[2], review: dist[1], fresh: dist[0] }, pits: pits, dueToday: dueToday, dueNow: dueNow,
@@ -1650,7 +1665,7 @@
       ((x.progress && x.progress.evidence) || []).forEach(function (e) { if (e && e.pointId != null) ev.push(e); });
     });
     const items = (cur && cur.memory && cur.memory.review_items) || [];
-    items.forEach(function (x) { if (x && inWeek(x.updatedAt)) days.add(dayKey(x.updatedAt)); });
+    studyDayKeys(cur, sessions).forEach(function (k) { const p = k.split("-"), ts = new Date(+p[0], +p[1] - 1, +p[2], 12).getTime(); if (inWeek(ts)) days.add(k); });
     ev.sort(function (a, b) { return Number(a.ts || 0) - Number(b.ts || 0); });
     // 每个点：这周之前最后一次的档、这周最后一次的档
     const before = {}, after = {};
@@ -2660,7 +2675,7 @@
       return "第" + (k - Math.min(3, k) + i + 1) + "关「" + n.title + "」：" + String(n.intro || "").replace(/\s+/g, " ").slice(0, 160) + "（她答对 " + ok + "/" + n.res.length + (n.res.some(function (r) { return !r.ok; }) ? "，错在：" + n.res.filter(function (r) { return !r.ok; }).map(function (r) { return r.p; }).join("／") : "") + "）";
     }).join("\n");
   }
-  async function buildQuestNode(api, cur, teacher, q, k) {
+  async function buildQuestNode(api, cur, teacher, q, k, gold) {
     const n = q.nodes[k], sess = q.sessionId ? loadSessions().find(function (s) { return s.id === q.sessionId; }) : null;
     const units = sess && sess.outline && sess.outline.units || [];
     const items = (cur.memory && cur.memory.review_items) || [];
@@ -2668,14 +2683,15 @@
     if (q.src === "lesson") {
       const us = n.boss ? units : units.filter(function (u) { return u.id === n.unitId; });
       material = (n.boss ? "关底：前面这几小节混在一起考\n" : "") + us.map(unitLines).join("\n");
-      task = "出 " + (n.boss ? 5 : 3) + " 道题，每道题放进剧情里问出来，题干就是剧情里那一问。题型只用 choice / true_false / fill_blank；point_id 原样用上面方括号里的。";
+      task = "出 " + (n.boss ? 5 : 3) + " 道题，每道题放进剧情里问出来，题干就是剧情里那一问。题型只用 choice / true_false / fill_blank；point_id 原样用上面方括号里的。"
+        + (gold ? "\n这是金冠关：她这一关已经过了一遍，这回出得更难——换说法、换角度、把几个点绕在一起用。上一遍问过的：" + (n.res || []).map(function (r) { return r.p; }).join("／") + "。" : "");
     } else {
       material = n.keys.map(function (key) { return items.find(function (x) { return x.key === key; }); }).filter(Boolean).map(itemLine).join("\n");
-      task = "这一关考的就是上面这几道，题目原样不改；你只写剧情，把它们引出来。";
+      task = "这一关考的就是上面这几道，题目原样不改；你只写剧情，把它们引出来。" + (gold ? "这是金冠关：她已经过了这一关一遍，这回剧情更紧、对手更难缠。" : "");
     }
     const sys = questSelf(cur, teacher) + "\n\n【这段剧情】「" + q.title + "」" + (q.genre ? "（" + q.genre + "）" : "") + "\n" + q.premise + (q.you ? "\n你在剧情里是：" + q.you : "")
       + (k ? "\n\n【前面几关】\n" + questSoFar(q, k) : "")
-      + "\n\n【这一关】第 " + (k + 1) + " 关「" + n.title + "」" + (n.boss ? "（关底）" : "") + "：" + n.beat + "\n要考的：\n" + material
+      + "\n\n【这一关】第 " + (k + 1) + " 关「" + n.title + "」" + (n.boss ? "（关底）" : "") + (gold ? "（金冠，再闯一遍）" : "") + "：" + n.beat + "\n要考的：\n" + material
       + "\n\n写这一关：先写一段剧情，第二人称对她说，你这个人在场，" + (k ? "开头接住上一关的结局，" : "") + "把这一关要考的东西自然地引出来。" + task
       + "\n只输出 JSON：{\"intro\":\"剧情\"" + (q.src === "lesson" ? ",\"quizzes\":[{\"type\":\"choice\",\"prompt\":\"题干\",\"point_id\":\"…\",\"options\":[{\"id\":\"A\",\"label\":\"…\"}],\"answer\":\"A\",\"explanation\":\"为什么\"}]" : "") + "}";
     const raw = await callAI(api, sys, [{ role: "user", content: "开始。" }], { maxTokens: TOK.plan, logLabel: "一起学·剧情闯关·关卡" });
@@ -2714,9 +2730,11 @@
     const [draft, setDraft] = useState("");
     const [last, setLast] = useState(null);
     const [imgBusy, setImgBusy] = useState(false);
-    const [heal, setHeal] = useState(null);           // 练错题回血：正在答的那张复习卡的 key
+    const [heal, setHeal] = useState(null);
+    const [clear, setClear] = useState(null);         // 刚过的那一关：结算页           // 练错题回血：正在答的那张复习卡的 key
     const [setup, setSetup] = useState(function () { return { sessionId: props.sessionId || "", genre: "", hearts: true, img: false }; });
     const quests = questsOf(cur).slice().reverse();
+    const streak = studyStreak(cur, props.sessions);
     const q = openId ? questsOf(cur).find(function (x) { return x.id === openId; }) : null;
     const put = function (nq) { saveQuest(cur.id, nq); refresh(); };
     const paper = { padding: "15px 16px", background: STUDY_SKIN.paper, border: "1px solid " + STUDY_SKIN.line, borderRadius: "4px 14px 14px 4px", boxShadow: "0 4px 12px " + STUDY_SKIN.shadow };
@@ -2727,7 +2745,7 @@
     const heartsTag = q && q.heartsOn ? h("span", { "data-wk": "questhearts", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.red } }, "♥ " + q.hearts + "/" + QUEST_HEARTS) : null;
     const page = function (title, kids, foot) {
       return h("div", { "data-wk": "studypage", "data-part": "quest", className: "h-full flex flex-col", style: { background: STUDY_SKIN.desk } },
-        h(StudyHead, { zh: title, en: cur.subject, mode: cur.mode, onBack: function () { if (heal) { setHeal(null); setLast(null); } else if (node != null) { setNode(null); setLast(null); } else if (openId) setOpenId(null); else props.onBack(); }, right: heartsTag || undefined }),
+        h(StudyHead, { zh: title, en: cur.subject, mode: cur.mode, onBack: function () { if (clear != null) { setClear(null); } else if (heal) { setHeal(null); setLast(null); } else if (node != null) { setNode(null); setLast(null); } else if (openId) setOpenId(null); else props.onBack(); }, right: heartsTag || undefined }),
         h("div", { className: "flex-1 min-h-0 overflow-y-auto px-4 pb-6" }, kids), foot ? h(StudyFooter, null, foot) : null);
     };
     function needApi() { if (!api) { props.toast && props.toast("请先到设置配置 API"); return true; } return false; }
@@ -2749,15 +2767,15 @@
       catch (e) { props.toast && props.toast(e.message || "没编出来，再试一次"); }
       finally { setBusy(""); }
     }
-    async function enter(k) {
+    async function enter(k, gold) {
       if (!q || q.nodes[k].state === "locked") return;
       setLast(null); setDraft("");
-      if (q.nodes[k].intro) { setNode(k); return; }
+      if (q.nodes[k].intro && !gold) { setNode(k); return; }
       if (busy || needApi()) return;
       setBusy("在写这一关…");
       try {
-        const r = await buildQuestNode(api, cur, teacher, q, k);
-        const nq = JSON.parse(JSON.stringify(q)); Object.assign(nq.nodes[k], { intro: r.intro, qs: r.qs, qi: 0, res: [] }); nq.at = k;
+        const r = await buildQuestNode(api, cur, teacher, q, k, gold);
+        const nq = JSON.parse(JSON.stringify(q)); Object.assign(nq.nodes[k], { intro: r.intro, qs: r.qs, qi: 0, res: [], goldRun: !!gold, best: 0 }); if (!gold) nq.at = k;
         put(nq); setNode(k); drawNode(nq, k);
       } catch (e) { props.toast && props.toast(e.message || "没接上，再试一次"); }
       finally { setBusy(""); }
@@ -2780,9 +2798,15 @@
         const ok = result === "correct";
         // 练错题回血（多邻国的「练习补心」）：答对回一颗，答错不扣
         if (heal) { if (ok) nq.hearts = Math.min(QUEST_HEARTS, nq.hearts + 1); put(nq); setLast({ ok: ok, partial: result === "partial", answer: v, key: key, heal: true }); return; }
-        nq.nodes[node].res.push({ ok: ok, p: String(x.prompt || "").replace(/\s+/g, " ").slice(0, 60), a: quizAnswerText(x, x.answer), e: String(x.explanation || "").slice(0, 200) });
+        nq.nodes[node].res.push({ ok: ok, k: key, p: String(x.prompt || "").replace(/\s+/g, " ").slice(0, 60), a: quizAnswerText(x, x.answer), e: String(x.explanation || "").slice(0, 200) });
         if (!ok && nq.heartsOn) nq.hearts = Math.max(0, nq.hearts - 1);
-        put(nq); setLast({ ok: ok, partial: result === "partial", answer: v, key: key });
+        // 连对（多邻国的连击）：每连对 5 道回一颗心；错一道清零
+        nq.combo = ok ? (nq.combo || 0) + 1 : 0;
+        nq.nodes[node].best = Math.max(nq.nodes[node].best || 0, nq.combo);
+        let bonus = "";
+        if (ok && nq.combo % 5 === 0) { if (nq.heartsOn && nq.hearts < QUEST_HEARTS) { nq.hearts += 1; bonus = "连对 " + nq.combo + " 道 · ♥ +1"; } else bonus = "连对 " + nq.combo + " 道"; }
+        else if (ok && nq.combo >= 3) bonus = "连对 " + nq.combo;
+        put(nq); setLast({ ok: ok, partial: result === "partial", answer: v, key: key, bonus: bonus });
       } finally { setBusy(""); }
     }
     async function next() {
@@ -2791,12 +2815,15 @@
       cn.qi += 1;
       const cleared = cn.qi >= cn.qs.length;
       if (cleared) {
+        const wasGold = cn.goldRun;
+        if (cn.goldRun) { cn.gold = true; cn.goldRun = false; }
         cn.state = "done";
-        if (nq.nodes[node + 1]) { if (nq.nodes[node + 1].state === "locked") nq.nodes[node + 1].state = "open"; nq.at = node + 1; } else nq.status = "done";
+        if (wasGold) {} else if (nq.nodes[node + 1]) { if (nq.nodes[node + 1].state === "locked") nq.nodes[node + 1].state = "open"; nq.at = node + 1; } else nq.status = "done";
       }
       // 心扣完了：先被救回来，回满血再接着这一关（这一关刚好打完的，救完回地图）
       if (nq.heartsOn && nq.hearts <= 0) nq.rescue = { node: node, text: "" };
       put(nq);
+      if (cleared && !nq.rescue) setClear(node);
       if (cleared || nq.rescue) setNode(null);
     }
     async function writeRescue() {
@@ -2838,6 +2865,7 @@
       };
       const canImg = typeof imgApiReady === "function" && imgApiReady();
       return page("剧情闯关", h(React.Fragment, null,
+        streak ? h("div", { "data-wk": "queststreak", style: Object.assign({ marginTop: 12, color: "#d9705f" }, small) }, "🔥 连着学了 " + streak + " 天") : null,
         quests.length ? h("section", { style: { marginTop: 12 } },
           h("div", { style: small }, "接着闯"),
           quests.map(function (x) {
@@ -2868,6 +2896,19 @@
         h("button", { "data-wk": "queststart", disabled: !!busy, onClick: start, className: "active:opacity-70", style: btn(true) }, busy || "开始编剧情"));
     }
 
+    // ── 过关结算（多邻国那一页）：对了几道、用了几颗心、最长连对、错在哪几类、记进了哪儿 ──
+    if (clear != null && !q.rescue) {
+      const m = q.nodes[clear], okN = m.res.filter(function (r) { return r.ok; }).length, wrongs = m.res.filter(function (r) { return !r.ok; });
+      const causes = {}; wrongs.forEach(function (r) { const it = items.find(function (y) { return y.key === r.k; }); const c = it && it.cause; if (c && MISTAKE_CAUSE[c]) causes[MISTAKE_CAUSE[c].zh] = (causes[MISTAKE_CAUSE[c].zh] || 0) + 1; });
+      const stat = function (big, label) { return h("div", { className: "flex-1", style: { textAlign: "center" } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(28px * var(--app-fs, 1))", color: STUDY_SKIN.ink } }, big), h("div", { style: small }, label)); };
+      return page("过关", h("section", { "data-wk": "questclear", style: Object.assign({ marginTop: 14 }, paper) },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: accent } }, "第 " + (clear + 1) + " 关 · " + m.title + (m.gold ? " · 金冠" : "")),
+          h("div", { className: "flex", style: { marginTop: 12 } }, stat(okN + "/" + m.res.length, "答对"), q.heartsOn ? stat(String(wrongs.length), "用掉的心") : null, stat(String(m.best || 0), "最长连对")),
+          wrongs.length ? h("div", { style: Object.assign({ marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + STUDY_SKIN.line }, small) },
+            "错在：" + (Object.keys(causes).length ? Object.keys(causes).map(function (c) { return c + " " + causes[c]; }).join("、") : "还没标原因（错题本里能标）")) : null,
+          h("div", { style: Object.assign({ marginTop: 8 }, small) }, "这关 " + m.res.length + " 道都记进了复习时间表" + (wrongs.length ? "，错的 " + wrongs.length + " 道进了错题本" : "") + "。")),
+        h("button", { "data-wk": "questcleardone", onClick: function () { setClear(null); }, className: "active:opacity-70", style: btn(true) }, q.status === "done" && clear === q.nodes.length - 1 ? "看看结局" : "回地图"));
+    }
     // ── 练一道错题回一颗心 ──
     if (heal && x) {
       return page("练错题回血", h(React.Fragment, null,
@@ -2902,14 +2943,16 @@
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: accent } }, (n.qi + 1) + " / " + n.qs.length + (n.boss ? " · 关底" : "")),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.6, color: STUDY_SKIN.ink, marginTop: 6, whiteSpace: "pre-wrap" } }, x.prompt),
           last ? h("div", { style: { marginTop: 10, paddingTop: 10, borderTop: "1px dashed " + STUDY_SKIN.line } },
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 600, color: last.ok ? accent : STUDY_SKIN.red } }, last.ok ? "对了" : (last.partial ? "半对" : "不对") + (q.heartsOn ? " · ♥ -1" : "")),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 600, color: last.ok ? accent : STUDY_SKIN.red } }, last.ok ? "对了" + (last.bonus ? " · " + last.bonus : "") : (last.partial ? "半对" : "不对") + (q.heartsOn ? " · ♥ -1" : "")),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, marginTop: 4 } }, "答案：" + quizAnswerText(x, x.answer)),
             x.explanation ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: STUDY_SKIN.sub, lineHeight: 1.7, marginTop: 4 } }, x.explanation) : null,
             !last.ok && last.key ? h(CauseChips, { curId: cur.id, itemKey: last.key, value: null }) : null) : null)
           : h("section", { style: Object.assign({ marginTop: 10 }, paper) }, h("div", { style: small }, "这一关的题都答完了：对了 " + ok + " / " + n.res.length))),
         x ? (last ? h("button", { "data-wk": "questnext", onClick: next, className: "active:opacity-70", style: btn(true) }, q.heartsOn && q.hearts <= 0 ? "心用完了……" : n.qi + 1 < n.qs.length ? "下一题" : "过关")
           : h(QuizAnswerPad, { x: x, busy: !!busy, draft: draft, setDraft: setDraft, onAnswer: answer, btn: btn, accent: accent }))
-          : h("button", { onClick: function () { setNode(null); }, className: "active:opacity-70", style: btn(true) }, "回地图"));
+          : h("div", { className: "flex", style: { gap: 8 } },
+              h("button", { onClick: function () { setNode(null); }, className: "active:opacity-70", style: btn(false) }, "回地图"),
+              h("button", { "data-wk": "questgold", disabled: !!busy, onClick: function () { const k = node; setNode(null); enter(k, true); }, className: "active:opacity-70", style: btn(true) }, busy || (n.gold ? "再打一遍金冠" : "打金冠 · 更难一档"))));
     }
 
     // ── 地图：一条往上走的路，一关一个点 ──
@@ -2926,9 +2969,9 @@
             h("button", { "data-wk": "questnode", "data-state": st, disabled: st === "locked" || !!busy, onClick: function () { enter(i); }, className: "active:opacity-70",
               style: { width: size, height: size, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center",
                 fontFamily: F_DISPLAY, fontSize: m.boss ? "calc(15px * var(--app-fs, 1))" : "calc(18px * var(--app-fs, 1))",
-                background: st === "done" ? accent : here ? STUDY_SKIN.paper : STUDY_SKIN.line, color: st === "done" ? STUDY_SKIN.paper : here ? accent : STUDY_SKIN.fog,
+                background: st === "done" ? (m.gold ? "#c9a24a" : accent) : here ? STUDY_SKIN.paper : STUDY_SKIN.line, color: st === "done" ? STUDY_SKIN.paper : here ? accent : STUDY_SKIN.fog,
                 border: (here ? 3 : 1) + "px solid " + (st === "locked" ? STUDY_SKIN.line : accent), boxShadow: st === "locked" ? "none" : "0 5px 0 " + (st === "done" ? STUDY_SKIN.ink : accent) + "33" } },
-              st === "done" ? "✓" : m.boss ? "关底" : String(i + 1)),
+              st === "done" ? (m.gold ? "♛" : "✓") : m.boss ? "关底" : String(i + 1)),
             h("div", { style: { marginTop: 7, maxWidth: 170, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: st === "locked" ? STUDY_SKIN.fog : STUDY_SKIN.ink } }, m.title));
         })),
       doneAll ? h("section", { "data-wk": "questend", style: Object.assign({ marginTop: 14 }, paper) },
@@ -3483,7 +3526,7 @@
               cell("test", "单元测", nTests ? "测过 " + nTests + " 次 ›" : "闭卷做一套 ›")),
             h("div", { className: "flex", style: { gap: 8, marginTop: 8 } },
               cell("drill", "快刷", dueNow ? dueNow + " 张到点了，刷一摞 ›" : "现在没有到点的 ›"),
-              cell("week", "这周", "学了 " + wk.days + " 天" + (wk.learned.length ? " · 新会 " + wk.learned.length + " 个" : "") + " ›")),
+              cell("week", "这周", "学了 " + wk.days + " 天" + (studyStreak(cur, props.sessions) > 1 ? " · 🔥" + studyStreak(cur, props.sessions) : "") + (wk.learned.length ? " · 新会 " + wk.learned.length + " 个" : "") + " ›")),
             // 学习计划（群里 2026-10-22）：今天那格写在入口上，点进去看整份
             (function () { const td = planToday(cur);
               return h("div", { className: "flex", style: { gap: 8, marginTop: 8 } },

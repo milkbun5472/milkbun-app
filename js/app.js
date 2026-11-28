@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.363";
+const APP_VERSION = "v90.365";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -27215,8 +27215,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         voice: true,
         instruction: "【谁能看见这一条】跟真微信一样，发之前可以设范围：visible.to 写 all（所有人）、her（仅" + userName(profileFor(char.id) || profile) + "可见）、only（只给 names 里这几个人看）、hide（names 里这几个人看不见）。范围照这条内容和他的心思来：大多数时候就是所有人，有些话只想给某个人看、或者不想被某个人看到，才设。\n" + "完全代入「" + char.name + "」。你就是他，此刻拿着自己的手机在发一条朋友圈——不是在替他写一条，是你自己想发。" + (_zyPost ? "\n\n【这一条发的是什么】你刚做完一套照影小测「" + _zyPost.testName + "」，测出来是「" + _zyPost.title + "」" + (_zyPost.line && _zyPost.line !== _zyPost.title ? "（" + _zyPost.line + "）" : "") + "。这条朋友圈会挂着这张结果卡，你写的是配在卡上面的那几句——你自己对这个结果怎么看，照你平时发朋友圈的样子。\n" : _momAxes) + "1-4句，不暴露隐藏剧情。优先从你真正参与的近期相处里自然长出内容，但不要逐句复述或把私密细节直接公开。那些相处每句都带着时间：这条是现在发的，隔了一夜、半天的事是那时候的事，回头提一句可以，今天别的事也一样能发。" + (_momImgOpen ? "**配不配图你自己定**：看这一条本身，也看你这个人平时发朋友圈的习惯——有的人几乎条条带图，有的人一年配不了几张，别为了配而配。" + _momImgHabit + "要配就在 image 里写一句这张图的画面描述（如「窗台上的多肉，逆光」「深夜便利店的关东煮」），再在 imageWho 里说清楚画面里有没有你：none＝画面里没有人（拍的是东西、吃的、风景）；part＝只拍到你的手、背影这类局部、看不见脸；self＝你本人入镜、看得见脸。不配图 image 填 null。" : "这一条只发文字，不配图，image 填 null。") + "再生成认识的其他角色对这条的评论（0-6 条，多少看这一条本身招不招人说话、你这个人人缘怎么样，每条都不一样，冷清的一条没有、热闹的能有五六条），和点了赞的人（likers，0-8 个名字：刷到了、顺手点个赞的人；评论的人也可以点赞，只点赞不说话的也算）。" + (peerNames.length ? "TA 已经建立关系的人有：" + peerNames.join("、") + "——这些是【优先】人选，谁真会关心这条谁才出现，不必都出现。" : "") + "评论者也【不限于】这些人：人设里合理存在、只是还没单独建卡的人（同学、舍友、同事、下属、邻居、旧友…）照样可以来评论，那正是朋友圈该有的样子；只要名字和口吻贴这个世界、这个身份就行，别让明显不搭的人冒出来。**绝对不要替用户本人（" + meName + "）生成任何评论或回复——用户会自己去评论。**" + (livedMaterial ? "\n\n【你最近亲历的共同相处（含私聊、群聊与线上/线下）】\n" + livedMaterial : "") + noRepeat + _momBiSpec,
         schemaHint: _momImgOpen
-          ? "{\"content\":\"朋友圈正文\",\"image\":\"配图描述或null\",\"imageWho\":\"none｜part｜self\",\"comments\":[{\"author\":\"评论者名\",\"text\":\"评论\"" + (_momBi ? ProbeZh.field("zh", "这条评论") : "") + "}],\"visible\":{\"to\":\"all｜her｜only｜hide\",\"names\":[\"名字\"]},\"likers\":[\"点赞的人名\"]" + (_momBi ? ProbeZh.field("zh", "正文") : "") + _momPinSpec + "}"
-          : "{\"content\":\"朋友圈正文\",\"image\":null,\"comments\":[{\"author\":\"评论者名\",\"text\":\"评论\"" + (_momBi ? ProbeZh.field("zh", "这条评论") : "") + "}],\"visible\":{\"to\":\"all｜her｜only｜hide\",\"names\":[\"名字\"]},\"likers\":[\"点赞的人名\"]" + (_momBi ? ProbeZh.field("zh", "正文") : "") + _momPinSpec + "}"
+          ? "{\"content\":\"朋友圈正文\",\"image\":\"配图描述或null\",\"imageWho\":\"none｜part｜self\",\"comments\":[{\"author\":\"评论者名\",\"text\":\"评论\",\"replyTo\":\"这条是回上面哪一条评论的人就填那人的名字；回这条朋友圈本身就不填\"" + (_momBi ? ProbeZh.field("zh", "这条评论") : "") + "}],\"visible\":{\"to\":\"all｜her｜only｜hide\",\"names\":[\"名字\"]},\"likers\":[\"点赞的人名\"]" + (_momBi ? ProbeZh.field("zh", "正文") : "") + _momPinSpec + "}"
+          : "{\"content\":\"朋友圈正文\",\"image\":null,\"comments\":[{\"author\":\"评论者名\",\"text\":\"评论\",\"replyTo\":\"这条是回上面哪一条评论的人就填那人的名字；回这条朋友圈本身就不填\"" + (_momBi ? ProbeZh.field("zh", "这条评论") : "") + "}],\"visible\":{\"to\":\"all｜her｜only｜hide\",\"names\":[\"名字\"]},\"likers\":[\"点赞的人名\"]" + (_momBi ? ProbeZh.field("zh", "正文") : "") + _momPinSpec + "}"
       });
       const content = String(d && d.content || "").trim();
       if (!content) throw new Error("模型没有返回朋友圈正文");
@@ -27246,7 +27246,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         liked: false,
         likeCount: 0,
         // 跟发帖人不认识的角色不来评论（群友 2026-10-22：三个角色互不相干，评论区里却称兄道弟）
-        comments: (d.comments || []).filter(c => c && c.author && _visOk(String(c.author).trim()) && c.author !== meName && c.author !== "我" && c.author !== "用户" && !momStrangerTo(char, c.author)).map(c => ({ ...c, author: momentWho(c.author) })),
+        comments: (d.comments || []).filter(c => c && c.author && _visOk(String(c.author).trim()) && c.author !== meName && c.author !== "我" && c.author !== "用户" && !momStrangerTo(char, c.author)).map(c => ({ ...c, author: momentWho(c.author) }))
+          // 评论区里互相接话的，照聊天那套前缀写上「回复 谁：」（她 2026-11-28：齐周回陆衍却没显示）
+          .map((c, i, arr) => { const to = c.replyTo ? momReplyName(c.replyTo, arr.slice(0, i).map(x => x.author).concat([momentWho(char.name)])) : ""; const { replyTo: _rt, ...rest } = c; return to && to !== c.author && !/^回复 /.test(String(c.text || "")) ? { ...rest, text: "回复 " + to + "：" + c.text } : rest; }),
         // 别人点的赞（她 2026-11-15「好像都没见过其他人的朋友圈有点赞」）：原来只要评论，赞那一行永远空着。同一道闸：不认识发帖人的不算、她自己不算
         likers: [...new Set((Array.isArray(d.likers) ? d.likers : []).map(x => String(x || "").trim()).filter(x => x && x !== meName && x !== "我" && x !== "用户" && x !== char.name && !momStrangerTo(char, x) && _visOk(x)).map(momentWho))].slice(0, 8)
       }, ...(_pinNew ? (() => { const mineTop = p.filter(m => m && m.characterId === char.id && !m.mine && m.top).sort((x, y) => (y.topTs || y.ts || 0) - (x.topTs || x.ts || 0)); const drop = new Set(mineTop.slice(2).map(m => m.id)); return p.map(m => drop.has(m.id) ? { ...m, top: false } : m); })() : p)]);
@@ -27380,6 +27382,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const hit = (characters || []).find(c => c && (norm(c.name) === raw || norm(c.remark) === raw));
     return hit ? (hit.remark || hit.name) : raw;   // 认不出来（旁人、NPC、路人）就原样留着
   };
+  // 模型填的「回复谁」认成评论区里真有的那个名字（她 2026-11-28 截图：齐周回陆衍，却没显示「回复 陆衍」）：
+  //   先认全名／备注；认不出再看谁的名字包含它或被它包含（「齐周」↔「齐周（正牌男友…）」）；再认同姓只有一个人的（「陆医生」→ 陆衍）。都不中就当没填
+  const momReplyName = (raw, cands) => {
+    const r = String(raw == null ? "" : raw).trim(); if (!r || !cands || !cands.length) return "";
+    const w = momentWho(r); if (cands.includes(w)) return w;
+    const part = cands.filter(c => c && r.length >= 2 && (c.includes(r) || r.includes(c.replace(/（.*$|\(.*$/, "").trim() || "\u0000")));
+    if (part.length === 1) return part[0];
+    const same = cands.filter(c => c && c.charAt(0) === r.charAt(0));
+    return same.length === 1 ? same[0] : "";
+  };
   // 朋友圈评论区那套回复逻辑，只此一份。
   // 她 2026-09-29 要「朋友圈也能 AI 补评论、像论坛那样刷更多」，并且点明：
   //   **「现在生成的回复逻辑就很好，回复就是继续这个逻辑」** ——
@@ -27509,8 +27521,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   大家是在评论区一起聊，不是排队只回我一个（群友 2026-10-20：「他好像只能接我说的那句」）
       const batchNames = reps.map(r => momentWho(r.author)).filter(Boolean);
       const prefixFor = (r, i) => {
-        const to = momentWho(r.replyTo);
-        const okTo = to && to !== momentWho(r.author) && (inThreadNames.includes(to) || batchNames.slice(0, i).includes(to));
+        const to = momReplyName(r.replyTo, inThreadNames.concat(batchNames.slice(0, i)));
+        const okTo = to && to !== momentWho(r.author);
         if (!more) return "回复 " + (okTo && to !== meName ? to : meName) + "：";
         return okTo ? "回复 " + to + "：" : "";
       };
@@ -27758,9 +27770,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (mom.poll) (d.reactions || []).forEach(r => { const v = Number(r && r.vote); if (r && r.name && v >= 1 && v <= mom.poll.options.length) votes[momentWho(r.name)] = v - 1; });
         (d.replies || []).forEach(r => {
           if (r && r.replyTo && momReplyToStranger(r.name, r.replyTo)) return;
+          const _to = r && r.replyTo ? momReplyName(r.replyTo, [meName].concat(comments.map(c => c.author)).concat((mom.comments || []).map(c => momentWho(c && c.author)).filter(Boolean))) : "";
           if (r.text) comments.push({
             author: momentWho(r.name),
-            text: (r.replyTo ? "回复 " + momentWho(r.replyTo) + "：" : "") + r.text
+            text: (_to && _to !== momentWho(r.name) ? "回复 " + _to + "：" : "") + r.text
           });
         });
         pMom(p => p.map(m => m.id === mom.id ? {
