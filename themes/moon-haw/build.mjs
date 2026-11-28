@@ -1,4 +1,4 @@
-// 月咬山楂（给闻玄做的，她 2026-11-28 定稿）：暗、细线、留白；背景图她自己配，这套只管底色兜底。
+// 旧约新月（给闻玄做的，她 2026-11-28 定稿）：暗、细线、留白；背景图她自己配，这套只管底色兜底。
 // 气泡是一张窄长的牌（只有上下两条银线，里面两根淡竖线收边）；她那串话第一条顶上横一截山楂枝、两粒红果；
 // 头像圆，右上角挂一弯月牙（她那颗是金的）；已读是黑里一对金猫眼（煤球）；顶栏一弯描线月牙。
 // 用法：node themes/moon-haw/build.mjs
@@ -10,7 +10,7 @@ const svg = s => "url(\"data:image/svg+xml;base64," + Buffer.from(s.replace(/>\s
 const C = { bg: "#161417", bar: "rgba(13,11,13,.78)", card: "rgba(14,12,14,.84)", me: "rgba(50,22,30,.86)", line: "#CDC8CC", dim: "rgba(205,200,204,.26)",
   ink: "#ECE8EA", fog: "#9E999C", gold: "#C9A24F", eye: "#DDB24A", berry: "#A3202D", berry2: "#7C1821", leaf: "#7E8A74", solid: "#141214", solidMe: "#2E151C" };
 const L1 = "1px solid " + C.line;
-const NAME = "月咬山楂";
+const NAME = "旧约新月";
 
 // 山楂枝：一截细枝、两粒红果、一片叶
 const TWIG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 16'><path d='M1 11 C14 9,25 12,37 8 S58 6,69 3' stroke='#B9B2AD' stroke-width='1' fill='none' stroke-linecap='round'/><path d='M21 10 L25 3.5 M41 7 L43 12 M52 6 L55 2.5' stroke='#B9B2AD' stroke-width='.8' stroke-linecap='round'/><circle cx='25' cy='3.4' r='2.3' fill='${C.berry}'/><circle cx='28.4' cy='5.2' r='1.8' fill='${C.berry2}'/><circle cx='24.4' cy='2.6' r='.6' fill='#fff' opacity='.5'/><path d='M46 3.2 Q49.5 0 53 2.6 Q49.5 5.4 46 3.2Z' fill='${C.leaf}'/></svg>`;
