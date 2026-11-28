@@ -38905,6 +38905,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     relFor: (a, b) => ({ mine: ((rels[a + "->" + b] || {}).label || "").trim(), theirs: ((rels[b + "->" + a] || {}).label || "").trim() }),
     toast: toast,
     entry: studyEntry,
+    // 剧情闯关关底那张（她 2026-11-28「关底画他」）：跟电影海报同一条 castShotBlob，穿这段剧情里这个身份的衣服
+    drawRole: async (charId, scene) => { const c = (characters || []).find(x => x.id === charId); if (!c) throw new Error("找不到这个人");
+      return castShotBlob([{ ...c, closet: "", outfit: "", photoOutfit: "" }], scene + "。他穿的是这段剧情里这个身份的衣服。", { kind: "other", costume: true, popts: { closet: "" } }); },
     // 「一起做件事」那种房：一起学默认开着，别的开关建房那一页自己拨
     onNewRoom: charId => openPresetRoomFor(charId, "focused", "先定好这间房的设定，建好就进去", "study"),
     // 从房里那条横幅进来的，返回就回那间房

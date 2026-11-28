@@ -63,3 +63,11 @@ test("每日任务和面板合成一份、通关章", () => {
   assert.match(s, /if \(cleared && nq\.status === "done"\) stampTrophy\(cur\.id, nq\);/);
   assert.match(s, /"data-wk": "questtrophies"/); assert.match(s, /"data-wk": "questdaily"/);
 });
+test("第三批：双人闯关、关底画他", () => {
+  assert.match(s, /"data-wk": "questpeerpick"/); assert.match(s, /"data-wk": "questpeer"/);
+  assert.match(s, /if \(nq\.peerId\) \{ nq\.score = nq\.score \|\| \{ me: 0, peer: 0 \}; if \(ok\) nq\.score\.me \+= 1; if \(peerOk\) nq\.score\.peer \+= 1; \}/);
+  assert.match(s, /async function buildQuestNode\(api, cur, teacher, q, k, gold, peer\)/);
+  assert.match(s, /if \(n\.boss && props\.drawRole && teacher\) \{ try \{ blob = await props\.drawRole\(teacher\.id,/);
+  const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
+  assert.match(app, /drawRole: async \(charId, scene\) => \{ const c = \(characters \|\| \[\]\)\.find\(x => x\.id === charId\);/);
+});
