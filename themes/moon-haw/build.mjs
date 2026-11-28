@@ -66,7 +66,7 @@ const css = `
    缺口用 mask 挖：mask 会连框外的 box-shadow 一起裁掉，所以那圈线画在元素里面（border），跟着一起被咬 */
 button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:none !important;border:1px solid rgba(205,200,204,.6) !important;box-sizing:border-box !important;-webkit-mask:${BITE} !important;mask:${BITE} !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
-[data-wk="msg"][data-me="0"] [data-wk="avatar"],[data-wk="cardrow"][data-me="0"] [data-wk="avatar"],[data-wk="rpsingle"] > [data-wk="avatar"]:first-child,[data-wk="chathead"] [data-wk="headname"] img[data-wk="avatar"]{border-color:rgba(201,162,79,.75) !important}
+[data-wk="msg"][data-me="0"] [data-wk="avatar"],[data-wk="cardrow"][data-me="0"] [data-wk="avatar"],[data-wk="rpsingle"] > [data-wk="avatar"]:first-child,[data-wk="chathead"] [data-wk="headname"] img[data-wk="avatar"]{border-color:#000 !important}
 [data-wk="msg"] [data-wk="avatar"]::before,[data-wk="msg"] [data-wk="avatar"]::after,[data-wk="cardrow"] [data-wk="avatar"]::after,[data-wk="rpsingle"] > [data-wk="avatar"]::after{content:none !important}
 [data-wk="chathead"] [data-wk="headme"]{display:inline-flex !important;position:relative !important;overflow:visible !important;flex-shrink:0 !important}
 [data-wk="chathead"] [data-wk="headme"] > *,[data-wk="chathead"] [data-wk="headme"] img,[data-wk="chathead"] img[data-wk="avatar"]{width:30px !important;min-width:30px !important;height:30px !important;aspect-ratio:1 !important;object-fit:cover !important;border-radius:50% !important}
