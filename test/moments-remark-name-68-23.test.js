@@ -43,7 +43,7 @@ test("写入那一头也收成一处：三条来路都过同一个函数", () =>
   // 模型报回来的点赞/评论/回复
   assert.match(app, /\.filter\(r => r\.liked\)\.map\(r => momentWho\(r\.name\)\)/);
   assert.equal((app.match(/author: momentWho\(r\.name\)/g) || []).length, 2, "评论和回复两处");
-  assert.match(app, /"回复 " \+ momentWho\(r\.replyTo\) \+ "："/, "「回复 XX」里那个名字也得跟着变");
+  assert.match(app, /const _to = r && r\.replyTo \? momReplyName\(r\.replyTo,/, "「回复 XX」里那个名字也得跟着变（认成评论区里真有的那个名字）");
   // 代码直接写的 char.name（聊天里顺手评论那一条）
   assert.match(app, /author: momentWho\(char\.name\), text: String\(parsed\.momentComment\)/);
   // 兜底那一赞
