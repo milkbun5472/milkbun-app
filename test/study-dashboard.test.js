@@ -7,7 +7,9 @@ const src = fs.readFileSync(path.join(__dirname, "..", "js", "study.js"), "utf8"
 const i = src.indexOf("  function studyDashboard("), j = src.indexOf("  // ── 知识地图（", i);
 assert.ok(i > 0 && j > i, "抠不出 studyDashboard");
 const causeSrc = (() => { const a = src.indexOf("  const MISTAKE_CAUSE = {"), b = src.indexOf("  // ── 答一张复习卡", a); assert.ok(a > 0 && b > a, "抠不出错因"); return src.slice(a, b).replace(/  function setMistakeCause[\s\S]*?\n  }\n/, ""); })();
-const dash = new Function(causeSrc + src.slice(i, j) + "\nreturn studyDashboard;")();
+const dayHelpers = (() => { const a = src.indexOf("  const studyDayKey = "), b = src.indexOf("  function studyDashboard(", a); assert.ok(a > 0 && b > a, "抠不出日子那几个"); return src.slice(a, b); })();
+const DAY_MS = 86400000;
+const dash = new Function("DAY_MS", causeSrc + dayHelpers + src.slice(i, j) + "\nreturn studyDashboard;")(DAY_MS);
 
 // 桩照写存档那几段来（stub-from-the-writer）：
 //   mastery 由答题/结课写成 { [pointId]: level }；mistakes 是 { pointId, note, resolved }；
@@ -147,7 +149,7 @@ const H2 = (() => {
   const rd = src.slice(src.indexOf("const REVIEW_DAYS = "), src.indexOf("\n", src.indexOf("const REVIEW_DAYS = ")));
   // findCurriculum / saveCurriculum 是一行的函数，按「到下一个 }」抠会抠过头——照写存档那一对的意思直接给
   vm.runInContext("const DAY_MS = 86400000;\nfunction findCurriculum(id) { return loadCurricula().find(function (c) { return c.id === id; }) || null; }\n"
-    + "function saveCurriculum(c) { saveCurricula(loadCurricula().map(function (x) { return x.id === c.id ? c : x; })); }\n" + rd + "\n" + src.slice(src.indexOf("  const MISTAKE_CAUSE = {"), src.indexOf("  // ── 答一张复习卡"))
+    + "function saveCurriculum(c) { saveCurricula(loadCurricula().map(function (x) { return x.id === c.id ? c : x; })); }\n" + rd + "\n" + dayHelpers + "\n" + src.slice(src.indexOf("  const MISTAKE_CAUSE = {"), src.indexOf("  // ── 答一张复习卡"))
     + ["updateCurriculumReview", "inMistakeBook", "quizAnswerText", "reviewStageText", "upcomingReviewDays", "weekStart", "examCountdown", "setExam", "studyTime", "minutesText", "pointLabels", "fileSafe", "todayStr", "ankiExport", "mistakeBookHtml", "weeklyReport", "saveWeeklyNote", "mistakeBookItems", "mistakeBookText", "curriculumMemoryText"].map(one).join("\n")
     + asy("answerReviewItem")
     + "\nconst STUDY_GAP_MS = 10 * 60000;\nthis.api = { updateCurriculumReview, setMistakeCause, answerReviewItem, weeklyReport, saveWeeklyNote, mistakeBookText, weekStart, examCountdown, setExam, studyTime, curriculumMemoryText, ankiExport, mistakeBookHtml };", ctx);

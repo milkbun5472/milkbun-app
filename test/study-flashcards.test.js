@@ -17,7 +17,7 @@ function harness() {
     extractJSON: raw => { try { return JSON.parse(raw); } catch (e) { return null; } },
     loadCurricula: () => JSON.parse(JSON.stringify(store)), saveCurricula: a => { store = JSON.parse(JSON.stringify(a)); } };
   vm.createContext(ctx);
-  vm.runInContext("const DAY_MS = 86400000;\n" + cst("REVIEW_DAYS") + cst("FLASH_CAP") + cst("FLASH_RATE")
+  vm.runInContext("const DAY_MS = 86400000;\n" + src.slice(src.indexOf("  const studyDayKey = "), src.indexOf("  function studyDashboard(")) + "\n" + cst("REVIEW_DAYS") + cst("FLASH_CAP") + cst("FLASH_RATE")
     + ["findCurriculum", "saveCurriculum", "updateCurriculumReview", "inMistakeBook", "mistakeBookItems", "curriculumPoints", "flashReviewKey", "flashItemOf",
        "rateFlashcard", "flashQueue", "parseFlashcards", "addFlashcards", "removeFlashcard", "dueReviewCards"].map(fn).join("\n")
     + "\nObject.assign(this, { rate: rateFlashcard, queue: flashQueue, parse: parseFlashcards, add: addFlashcards, del: removeFlashcard, points: curriculumPoints, book: mistakeBookItems, dueCards: dueReviewCards });", ctx);

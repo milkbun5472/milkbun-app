@@ -21,7 +21,7 @@ test("血量：扣、救、回满、练错题回血", () => {
   assert.match(s, /if \(heal\) \{ if \(ok\) nq\.hearts = Math\.min\(QUEST_HEARTS, nq\.hearts \+ 1\);/);
 });
 test("配图存 img_ 键、用 useIdbImgUrl 读", () => {
-  assert.match(s, /const key = "img_quest_" \+ nq\.id \+ "_" \+ k; await idbImgPut\(key, out\.blob\);/);
+  assert.match(s, /const key = "img_quest_" \+ nq\.id \+ "_" \+ k; await idbImgPut\(key, blob\);/);
   assert.match(s, /function QuestImg\(props\) \{\s*const url = typeof useIdbImgUrl === "function" \? useIdbImgUrl\(props\.k\)/);
 });
 test("调用 maxTokens 不低于 8000、带日志名", () => {
@@ -31,4 +31,43 @@ test("调用 maxTokens 不低于 8000、带日志名", () => {
 test("挂点登记、攻略写了", () => {
   for (const k of ["questentry", "sessquest", "questhearts", "questnode", "questintro", "questimg", "questheal", "questrevive", "questend"]) assert.ok(ts.includes('["' + k + '"'), k);
   assert.match(man, /### 剧情闯关/);
+});
+test("第二步：连对回血、过关结算、金冠、火苗", () => {
+  assert.match(s, /if \(ok && nq\.combo % 5 === 0\) \{ if \(nq\.heartsOn && nq\.hearts < QUEST_HEARTS\) \{ nq\.hearts \+= 1;/);
+  assert.match(s, /if \(cleared && !nq\.rescue\) setClear\(node\);/);
+  assert.match(s, /"data-wk": "questclear"/); assert.match(s, /"data-wk": "questgold"/);
+  assert.match(s, /async function buildQuestNode\(api, cur, teacher, q, k, gold, peer\)/);
+  assert.match(s, /if \(wasGold\) \{\} else if \(nq\.nodes\[node \+ 1\]\)/);
+  assert.match(s, /const streak = studyStreak\(cur, props\.sessions\);/);
+});
+test("哪天学过只记一处：updateCurriculumReview 记，面板、这周、火苗都从它读", () => {
+  assert.match(s, /studyDays: addStudyDay\(cur\.studyDays, outcome\.ts\)/);
+  assert.match(s, /const streak = streakOf\(days, t\);/);
+  assert.match(s, /function studyStreak\(cur, sessions, now\) \{ return streakOf\(studyDayKeys\(cur, sessions\), now\); \}/);
+  assert.match(s, /studyDayKeys\(cur, sessions\)\.forEach\(function \(k\)/);
+  assert.equal((s.match(/cursor\.setDate\(cursor\.getDate\(\) - 1\)/g) || []).length, 2, "只有 streakOf 那一处在往回数");
+});
+test("第三步：岔口、他接话、课页直接进、旧账", () => {
+  assert.match(s, /"data-wk": "questchoices"/); assert.match(s, /nq\.nodes\[clear\]\.pick = c;/);
+  assert.match(s, /q\.nodes\[k - 1\]\.pick \? "\\n她在上一关结尾选了：「"/);
+  assert.match(s, /对她上一关答得怎么样说一两句/);
+  assert.match(s, /"data-wk": "threadquest"/); assert.match(s, /setQuestFrom\(\{ sessionId: s0\.id, fromUnit:/);
+  assert.match(s, /if \(opt\.fromUnit\) \{ const at = units\.findIndex/);
+  assert.match(s, /title: "旧账", beat: "以前栽过的那几道，当初那个对手又找上门了"/);
+  assert.match(s, /const fixed = q\.src !== "lesson" \|\| \(n\.keys && n\.keys\.length\);/);
+});
+test("每日任务和面板合成一份、通关章", () => {
+  assert.match(s, /function dailyTasks\(cur, goal\)/);
+  assert.match(s, /dailyTasks\(props\.curriculum \|\| props\.cur \|\| null, d\.goal\)/);
+  assert.match(s, /if \(cleared\) bumpQuestDaily\(cur\.id, function \(d\) \{ d\.cleared \+= 1; \}\);/);
+  assert.match(s, /if \(cleared && nq\.status === "done"\) stampTrophy\(cur\.id, nq\);/);
+  assert.match(s, /"data-wk": "questtrophies"/); assert.match(s, /"data-wk": "questdaily"/);
+});
+test("第三批：双人闯关、关底画他", () => {
+  assert.match(s, /"data-wk": "questpeerpick"/); assert.match(s, /"data-wk": "questpeer"/);
+  assert.match(s, /if \(nq\.peerId\) \{ nq\.score = nq\.score \|\| \{ me: 0, peer: 0 \}; if \(ok\) nq\.score\.me \+= 1; if \(peerOk\) nq\.score\.peer \+= 1; \}/);
+  assert.match(s, /async function buildQuestNode\(api, cur, teacher, q, k, gold, peer\)/);
+  assert.match(s, /if \(n\.boss && props\.drawRole && teacher\) \{ try \{ blob = await props\.drawRole\(teacher\.id,/);
+  const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
+  assert.match(app, /drawRole: async \(charId, scene\) => \{ const c = \(characters \|\| \[\]\)\.find\(x => x\.id === charId\);/);
 });
