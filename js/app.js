@@ -14505,7 +14505,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           if (m.role === "assistant") { cur.unshift(String(m.content || "")); continue; }
           if (cur.length) { if (seenFirst) out.push(cur.join("\n")); seenFirst = true; cur = []; } }
         if (cur.length && seenFirst) out.push(cur.join("\n")); return out; })();
-      const _seeThroughHint = !_body && typeof tailHintsFor === "function" ? tailHintsFor(_prevTail, _prevTurnText, { recent: _olderTurns, herPersona: ((typeof profileFor === "function" ? profileFor(char.id) : null) || profile || {}).persona }) : "";
+      const _seeThroughHint = !_body && typeof tailHintsFor === "function" ? tailHintsFor(_prevTail, _prevTurnText, { recent: _olderTurns }) : "";
       // ⚠️这是提示词层的引导，不是保证——思考链是模型自己的，我们只能改它最后读到什么。
       // ⚠️v56.86 我在这儿加过一句「不许比较措辞、列备选说法」，当天就撤了：
       //   她那条「『又学了一天』なら、さらっと言うなら…とか…」不是模型漏话，是那个角色的人设
@@ -17267,7 +17267,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 上一轮成员说的话收在哪：和单聊/线下同一份 tailHintsFor（威胁、使唤、看穿收尾别再接着用）
       const gSayHint = (() => { const ms = groupChatsRef.current[groupId] || []; let i = ms.length - 1; while (i >= 0 && ms[i] && ms[i].role === "user") i--; const out = []; while (i >= 0 && ms[i] && ms[i].role !== "user") { if (ms[i].role === "char" && typeof ms[i].content === "string" && ms[i].content.trim()) out.unshift(ms[i].content); i--; } // 再往前几轮（她说一句算一轮）：狠话成了口头禅那条要数
         const older = []; let cur = []; for (; i >= 0 && older.length < 4; i--) { const m = ms[i]; if (!m) continue; if (m.role === "user") { if (cur.length) older.push(cur.join("\n")); cur = []; } else if (m.role === "char" && typeof m.content === "string") cur.unshift(m.content); }
-        return out.length && typeof tailHintsFor === "function" ? tailHintsFor(out[out.length - 1], out.join("\n"), { recent: older, herPersona: ((typeof meOfGroup === "function" ? meOfGroup(groupId) : null) || profile || {}).persona }) : ""; })();
+        return out.length && typeof tailHintsFor === "function" ? tailHintsFor(out[out.length - 1], out.join("\n"), { recent: older }) : ""; })();
       const npcStateHint = (!gs.memoryInterop && _gHasNpc) ? "\n【配角的状态卡】这个群里有配角（" + members.filter(c => c && c.npc).map(c => c.name).join("、") + "）。"
         + "本轮真正发言的【配角】各给一份：\"thought\"（此刻没说出口的心声，第一人称『我』就是这个配角本人）、"
         + "\"mood\"（中文心情词）、\"wearing\"、\"action\"。这四样只更新后台状态，绝不写进 text 气泡。"
