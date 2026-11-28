@@ -968,7 +968,7 @@
       const src = String(txt || "");
       if (!src) return src;
       // 按中文句读切开，逐句看：句里有不许出现的配对就整句丢掉
-      const parts = src.split(/(?<=[。！？；，、])/);
+      const parts = src.split((globalThis.reLB || RegExp)(String.raw`(?<=[。！？；，、])`));
       const kept = parts.filter(function (seg) {
         re.lastIndex = 0;
         let m, bad = false;
@@ -1042,7 +1042,7 @@
       + cpRuleBlock(okCPs)
       + "【输出】只输出合法 JSON 数组，恰好 " + cnt + " 个元素，无 markdown：\n"
       + "[{\"name\":\"\",\"sign\":\"\",\"bio\":\"\",\"style\":\"\",\"sore\":\"\",\"temper\":\"\"}]";
-    const raw = await callAI(active, sys, [{ role: "user", content: "请 " + cnt + " 位。" }], { maxTokens: 12000, timeout: 180000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "请 " + cnt + " 位。" }], { logLabel: "同人文·招作者", maxTokens: 12000, timeout: 180000 });
     const d = parseJSONLoose(raw);
     const arr = Array.isArray(d) ? d : (d && Array.isArray(d.items) ? d.items : []);
     const out = [];
@@ -1162,7 +1162,7 @@
       ? "\n\n【这一批每篇分别要写什么（作者点的梗，优先满足）】\n"
         + Array.from({ length: n }, function (_, i) {
             const b = String(briefs[i] || "").trim();
-            return "第" + (i + 1) + "篇：" + (b ? b.slice(0, 600) : "（没点，自由发挥——别去套上面那几条，这一篇要有自己的走向）");
+            return "第" + (i + 1) + "篇：" + (b ? b : "（没点，自由发挥——别去套上面那几条，这一篇要有自己的走向）");
           }).join("\n")
         + "\n点了梗的那几篇：把它当成【这一篇的地基】写足，不是在结尾提一句就算数；\n"
         + "但也别把她那句话原样抄进正文当台词或标题。"
@@ -1193,6 +1193,11 @@
     const oneShotBlock = one ? "\n\n【" + (n > 1 ? "这 " + n + " 篇每一篇都是" : "这一篇是") + "写完的短篇，不是连载开头——这条压过上面所有写法要求】把每篇的剧情在这一篇里完整写完：有起有落，结尾落在故事真正结束的地方，读完不需要下一章。不留给下一章的悬念、不写「未完待续」、不在最后抛一个新的问题或新的人物。"
       + "\n上面说的「结尾可以停在余波里」只管最后那一笔的手法，不是许你把事情写到一半：这篇最要紧的那件事（这段关系、这场冲突、这桩事）在正文里必须已经有了结果。停在一个正要发生的动作、一场正要开始的对峙、一个刚抛出来的问题上，都算没写完。"
       + "\n先在 ending 里写定这篇的结局，再写正文；正文要一直写到那个结局真的发生。字数不够就把前面写紧，不许砍掉结局。" : "";
+    // 点了梗的再在最后念一遍（她 2026-11-28「给同人文写梗它会听吗」）：原来梗只在前面说过一次，
+    //   最后那句「冷暖虐甜各来一点」和「【板块】世界观下」离动笔最近，反把梗的基调和世界压下去
+    const briefIdx = Array.from({ length: n }, function (_, i) { return String(briefs[i] || "").trim() ? i + 1 : 0; }).filter(Boolean);
+    const allBriefed = briefIdx.length === n;
+    const briefTail = briefIdx.length ? "\n\n【动笔前再看一眼】" + (allBriefed ? "每一篇" : "第" + briefIdx.join("、") + "篇") + "都点了梗：照前面写的那条梗来写，梗里说了的世界、时代、关系和基调压过板块的世界观和别的写法要求；梗里没说的再按板块和上面的路数补。" : "";
     const fillAvoid = opts.fillAvoid && opts.fillAvoid.length ? "\n\n【这一批已经写好了这几篇，这一篇要跟它们不一样】" + opts.fillAvoid.map(function (t) { return "《" + t + "》"; }).join("、") : "";
     const sys = buildGenSystem(tab, cpChars, userName, worldbook, opts) + briefBlock + fillAvoid
       + ficAvoidBlock(tab, loadFics()) + ficAxesBlock(n, angleNonce(), one) + byBlock + authorCPRule + "\n\n" +
@@ -1200,11 +1205,14 @@
       "【输出】只输出一个合法 JSON 数组，无 markdown 无多余文字。数组恰好 " + n + " 个元素（务必凑满 " + n + " 篇）：\n" +
       "[{\"title\":\"标题\",\"author\":\"作者笔名（同人圈作者马甲/太太笔名，别用真名别带@）\",\"tags\":[\"标签\",\"标签\"]," + (one ? "\"ending\":\"这篇的结局，一句话：最要紧的那件事最后落成了什么样（先定好，正文写到这儿）\"," : "") + "\"premise\":\"本篇核心设定一句话：他俩是什么关系（谁欠谁、见面为什么别扭、这段关系卡在哪儿）+各自的身份+这个世界观里最要紧的那条规矩——这是全篇不许变的地基\",\"body\":\"正文（成篇散文，务必写足、有剧情，约 " + minWords + " 字以上，分段用\\n\\n）\",\"endHook\":\"" + (one ? "这篇在哪儿收的尾：一句话写它结束时人物落在什么处境（它已经写完了，不是悬念）" : "结尾锚点：一句话描述这篇结束在什么处境/悬念，供日后续写接续") + "\"" + authorFields + "}]\n" +
       "每篇 title 别重复、别都一个套路；禁止只是换背景与人名却复用同一情节拍（开局位置、时间跨度、叙述距离、收尾形状那几样，上面已经按篇分好了，照各自那一条来）。" + (by ? "author 每篇都是同一位（见上）；" : "author 每篇各不同；") + "tags 2-4 个：站在读者角度，这几个标签要能让人一眼判断【要不要点进去】——结局走向、雷点预警、题材形状各占一个方向，别几篇共用同一套万能标签。别为了凑数量把正文压短——宁可写满。" +
- (opts.style && opts.style.trim() ? fanficStyleTail(opts.style) : FANFIC_ANTI_CLICHE_TAIL) + oneShotBlock;
-    const user = (one ? "写 " + n + " 篇完结短篇，每篇都一次写完、" : "写 " + n + " 篇") + (tab.mixed ? "（世界观每篇随机挑）" : "【" + tab.name + "】世界观下") + "的同人文。别都同一个梗、同一种基调，冷暖虐甜各来一点，每篇都要写出剧情别烂尾。";
+ (opts.style && opts.style.trim() ? fanficStyleTail(opts.style) : FANFIC_ANTI_CLICHE_TAIL) + oneShotBlock + briefTail;
+    const user = (one ? "写 " + n + " 篇完结短篇，每篇都一次写完、" : "写 " + n + " 篇") + (tab.mixed ? "（世界观每篇随机挑）" : "【" + tab.name + "】世界观下") + "的同人文。"
+      + (allBriefed ? (n > 1 ? "每篇照各自点的梗写，" : "照点的梗写，") + (briefIdx.length && tab.mixed ? "" : "梗里写了别的世界就照梗，") + "每篇都要写出剧情别烂尾。"
+        : briefIdx.length ? "点了梗的照梗写；没点的那几篇别都同一个梗、同一种基调，冷暖虐甜各来一点。每篇都要写出剧情别烂尾。"
+        : "别都同一个梗、同一种基调，冷暖虐甜各来一点，每篇都要写出剧情别烂尾。");
     let batchCot = null;
     async function once(extra) {
-      const raw = await callAI(active, sys + posTail(cpChars, opts) + (extra || ""), [{ role: "user", content: user }], { maxTokens: ficOutCap(n, perFic, minWords), ...FIC_WRITE_OPTS });
+      const raw = await callAI(active, sys + posTail(cpChars, opts) + (extra || ""), [{ role: "user", content: user }], { logLabel: "同人文·写文", maxTokens: ficOutCap(n, perFic, minWords), ...FIC_WRITE_OPTS });
       const sp = (typeof splitCot === "function") ? splitCot(raw, !!cotT) : { cot: null, clean: raw };
       if (sp.cot) batchCot = sp.cot; // 整批一次思考，挂到第一篇
       const d = parseJSONLoose(sp.clean);
@@ -1926,7 +1934,7 @@
       // ⚠️天花板要跟着地板走：她把最少字数调到 5000 字，而天花板还按 perFic 算，
       //   就会写到一半被截断——那才是真多花一次调用（施工规则/max-tokens-floor.md）。
       const raw = await callAI(active, sys + posTail(cpChars, ficOpts(fic, opts)) + (extra || ""), [{ role: "user", content: userMsg }],
-        { maxTokens: ficOutCap(1, clampPerFic(opts.perFic), minWords), ...FIC_WRITE_OPTS });
+        { logLabel: "同人文·写下一章", maxTokens: ficOutCap(1, clampPerFic(opts.perFic), minWords), ...FIC_WRITE_OPTS });
       const sp = (typeof splitCot === "function") ? splitCot(raw, !!cotT) : { cot: null, clean: raw };
       const d = parseJSONLoose(sp.clean);
       if (d && d.content) return { content: String(d.content).trim(), endHook: String(d.endHook || "").trim(),
@@ -1982,7 +1990,7 @@
       (!byChar && opts.style && opts.style.trim() ? fanficStyleTail(opts.style) : FANFIC_ANTI_CLICHE_TAIL)
       + (byChar ? charVoiceTail(byChar, opts.style) : "");
     const raw = await callAI(active, sys + posTail(cpChars, ficOpts(fic, opts)), [{ role: "user", content: "接着把这一章写完，至少再写 " + Math.max(200, missing) + " 字。" }],
-      { maxTokens: ficOutCap(1, clampPerFic(opts.perFic), minWords), ...FIC_WRITE_OPTS });
+      { logLabel: "同人文·把这章写完", maxTokens: ficOutCap(1, clampPerFic(opts.perFic), minWords), ...FIC_WRITE_OPTS });
     const d = parseJSONLoose(raw);
     let add = d && d.add ? String(d.add).trim() : "";
     if (!add) {
@@ -2016,7 +2024,7 @@
           : "【这一次你没答应】怎么回绝、说得软还是硬、给不给台阶，照你自己的脾气来。\n") +
       "【输出】只输出一个合法 JSON 对象，无 markdown：\n{\"say\":\"你回的那段话（一两句，就是你打字发出去的样子）\"}" +
       (opts.style && opts.style.trim() ? fanficStyleTail(opts.style) : FANFIC_ANTI_CLICHE_TAIL);
-    const raw = await callAI(active, sys, [{ role: "user", content: "回一句。" }], { maxTokens: 12000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "回一句。" }], { logLabel: "同人文·作者回话", maxTokens: 12000 });
     const d = parseJSONLoose(raw);
     const say = String((d && d.say) || "").trim();
     if (!say) throw new Error("她没回话。这一枪回的是：\n" + String(raw || "").replace(/\s+/g, " ").trim().slice(0, 180));
@@ -2133,7 +2141,7 @@
       "【输出】只输出合法 JSON 数组，5-8 条书评：\n" +
       "[{\"author\":\"读者马甲（同人圈网名，别用真名，别带@）\",\"content\":\"书评正文\",\"replies\":[{\"author\":\"另一读者马甲\",\"content\":\"楼中楼回复\",\"isAuthor\":false}]}]\n" +
       "**其中必须至少有一条**（某条书评本身、或某条楼中楼回复）是作者「" + authorName + "」本人下场回复读者的——署名就写「" + authorName + "」、把那条的 isAuthor 设为 true，像作者回评那样（道谢/回应读者的梗/害羞解释/回怼黑评，符合太太本人语气）。其余 replies 大多留空，只 1-2 条带楼中楼。语气各异别雷同。";
-    const raw = await callAI(active, sys, [{ role: "user", content: "给《" + fic.title + "》写书评，记得作者「" + authorName + "」要下场至少回一句。" }], { maxTokens: 11200 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "给《" + fic.title + "》写书评，记得作者「" + authorName + "」要下场至少回一句。" }], { logLabel: "同人文·书评", maxTokens: 11200 });
     const d = parseJSONLoose(raw);
     const arr = Array.isArray(d) ? d : (d && Array.isArray(d.items) ? d.items : []);
     // 名册里那几位：只认【真在名册里】的笔名，模型现编的一律当普通读者
@@ -2185,7 +2193,7 @@
       "【输出】只输出合法 JSON 数组，2-4 条回复这条评论的话（自然接话/共鸣/抬杠/补充/玩梗）：\n" +
       "[{\"author\":\"马甲\",\"content\":\"回复\",\"isAuthor\":false}]\n" +
       "**其中让作者「" + authorName + "」本人至少回一条**（那条 author 写「" + authorName + "」、isAuthor 设 true）。别都一个腔调，别客服腔。";
-    const raw = await callAI(active, sys, [{ role: "user", content: "针对这条评论生成回复。" }], { maxTokens: 12000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "针对这条评论生成回复。" }], { logLabel: "同人文·回你的评论", maxTokens: 12000 });
     const d = parseJSONLoose(raw);
     const arr = Array.isArray(d) ? d : (d && Array.isArray(d.items) ? d.items : []);
     return arr.filter(function (x) { return x && x.content; }).slice(0, 5).map(function (x) {
@@ -2611,7 +2619,7 @@
       "· 几件之间不许是同一件事的几个阶段，要落在故事的不同处。\n" +
       "\n\n【输出格式】只输出一个合法 JSON 对象：\n" +
       "{\"beats\":[{\"label\":\"这一页叫什么，≤10字，用原著里的说法\",\"page\":\"原著这一页本来写的是什么：谁、在哪、做了什么、结果怎样，40-80字，把话说完整\",\"cue\":\"什么时候算走到了这一页——那个当口的信号，一句话，供引擎自己判定\"}]}";
-    const raw = await callAI(active, sys, [{ role: "user", content: "抽骨架。" }], { maxTokens: Math.max(14000, Math.min(22000, (perFic || 3000) + 10000)) });
+    const raw = await callAI(active, sys, [{ role: "user", content: "抽骨架。" }], { logLabel: "同人文·穿书开场", maxTokens: Math.max(14000, Math.min(22000, (perFic || 3000) + 10000)) });
     const txt = String(raw || "").trim();
     const d = rpJSON(txt);
     const arr = (d && Array.isArray(d.beats)) ? d.beats : [];
@@ -2675,7 +2683,7 @@
       task + "\n" + rpAnchorLine(cpChars, userName) + "（切记：别把玩家换成原著里的谁，也别把这一场写成她在旁边看。）" +
       "\n\n" + rpTurnShape(fic, session, !!o.wantNote) +
       (cotT && typeof cotSystemBlock === "function" ? cotSystemBlock(cotT) : "");
-    const raw = await callAI(active, sys, rpMessages(session, userAction), { maxTokens: Math.max(12000, Math.min(22000, (perFic || 2400) + 10000)) });
+    const raw = await callAI(active, sys, rpMessages(session, userAction), { logLabel: "同人文·穿书互动", maxTokens: Math.max(12000, Math.min(22000, (perFic || 2400) + 10000)) });
     const sp = (typeof splitCot === "function") ? splitCot(raw, !!cotT) : { cot: null, clean: raw };
     const out = rpParseTurn(sp.clean);
     out.cot = sp.cot || null;
@@ -2711,7 +2719,7 @@
       + "· 原作者那条的口气照她此刻的态度来（见上面那一段），别写成客气的场面话。\n" +
       rpAuthorBlock(fic, session) +
       "\nverdict 就按上面这个人格写，只是这一次她看的是【整本】不是一拍：她认不认这一版、认到什么程度。不超过 40 字。";
-    const raw = await callAI(active, sys, rpMessages(session, null), { maxTokens: Math.max(12000, Math.min(22000, (perFic || 2400) + 10000)) });
+    const raw = await callAI(active, sys, rpMessages(session, null), { logLabel: "同人文·穿书结局", maxTokens: Math.max(12000, Math.min(22000, (perFic || 2400) + 10000)) });
     const txt = String(raw || "").trim();
     const d = rpJSON(txt);
     const rvs = (d && Array.isArray(d.reviews)) ? d.reviews : [];
@@ -2788,7 +2796,7 @@
       + "scene＝要画的画面（中文，80~160 字）：谁在哪儿、在做什么、几个人之间什么距离和姿态、光和天气、这一刻的情绪。只写画面里看得见的，不写心理活动，不写对白。画面里的人只用 CP 里的名字。\n"
       + "只输出 JSON：" + (kind === "fanart" ? "{\"name\":\"\",\"style\":\"\",\"say\":\"\",\"scene\":\"\"}" : kind === "book" ? "{\"scene\":\"\",\"tagline\":\"\",\"genre\":\"\",\"mood\":\"\"}" : "{\"scene\":\"\"}");
     const user = "《" + (fic.title || "") + "》\nCP：" + cpText + (tags ? "\n标签：" + tags : "") + (fic.groupWay ? "\n关系：" + fic.groupWay : "") + "\n\n" + ficArtText(fic, chapIdx);
-    const raw = await callAI(active, sys, [{ role: "user", content: user }], { maxTokens: 8000, timeout: 120000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: user }], { logLabel: "同人文·挑画面", maxTokens: 8000, timeout: 120000 });
     const d = parseJSONLoose(raw) || {};
     if (!String(d.scene || "").trim()) throw new Error("没想好画什么，再点一次");
     return d;

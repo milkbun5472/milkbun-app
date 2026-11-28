@@ -313,7 +313,7 @@
     const hist = T.foldHist(c.msgs.slice(c.sumCount || 0)).slice(-40), tail = tableTail(st, c, o);
     if (hist.length && hist[hist.length - 1].role === "user") hist[hist.length - 1] = { role: "user", content: hist[hist.length - 1].content + tail };
     else hist.push({ role: "user", content: "(继续)" + tail });
-    const raw = await root.callAI(ctx.hostApi, sys, hist, { maxTokens: T.TOK_MAX, timeout: 300000 });
+    const raw = await root.callAI(ctx.hostApi, sys, hist, { logLabel: "联机跑团·守密人", maxTokens: T.TOK_MAX, timeout: 300000 });
     return T.parseTurnPayload(raw);
   }
   function gmLand(c, p, o) {
@@ -426,7 +426,7 @@
     // 前情账本：超过 48 条把最老的压进账本（单机那一份），失败就下回再试
     const uName = playersOf(st).join("、") || "各位玩家";
     const job = T.summaryJob ? T.summaryJob(out.c, uName) : null;
-    if (job) { try { const raw = await root.callAI(ctx.hostApi, T.SUMMARY_SYS, [{ role: "user", content: T.summaryUser(job) }], { maxTokens: T.TOK_MAX, timeout: 120000 }); const patch = T.summaryPatch(job, raw); if (patch) out.c = Object.assign({}, out.c, patch); } catch (e) { /* 下回再试 */ } }
+    if (job) { try { const raw = await root.callAI(ctx.hostApi, T.SUMMARY_SYS, [{ role: "user", content: T.summaryUser(job) }], { logLabel: "联机跑团·小结", maxTokens: T.TOK_MAX, timeout: 120000 }); const patch = T.summaryPatch(job, raw); if (patch) out.c = Object.assign({}, out.c, patch); } catch (e) { /* 下回再试 */ } }
     n.apartWho = (split || []).slice();
     n.camp = out.c; n.members = out.c.party; n.beat = st.beat + 1; n.pend = null; n.mid = null; n.busy = false; n.ck = null; n.cks = []; n.ckRes = {};
     n.phase = out.c.ended ? "done" : "act"; n.actAt = Date.now();
@@ -454,7 +454,7 @@
     const c = Object.assign({ dossier: { truth: "", twist: "" } }, st.camp, { party: st.members.map((m, i) => Object.assign({}, m, st.seatKinds[i] !== "char" ? { key: "user" } : {})) });
     const { sys, user } = T.epilogueAsk(c, playersOf(st).join("、") || "各位玩家", !c.pendingEnd && (c.stageIdx || 0) < (c.stages || []).length, cut(mv.finalAct, 400), personasOf(st, ctx.prep));
     let p = null;
-    try { p = T.parseObj(await root.callAI(ctx.hostApi, sys, [{ role: "user", content: user }], { maxTokens: T.TOK_MAX, timeout: 300000 })); } catch (e) { p = null; }
+    try { p = T.parseObj(await root.callAI(ctx.hostApi, sys, [{ role: "user", content: user }], { logLabel: "联机跑团·结局", maxTokens: T.TOK_MAX, timeout: 300000 })); } catch (e) { p = null; }
     if (!p || !Array.isArray(p.paras) || !p.paras.length) return { st: Object.assign({}, st, { busy: false, err: "终章没写出来,再点一次" }) };
     const gr = growthOf(st, c);
     const n = Object.assign({}, st, { camp: Object.assign({}, c, { ended: true, pendingEnd: false, epilogue: T.epilogueRec(p, gr.team) }), guestGrowth: gr.guests, phase: "done", busy: false, err: "" });
@@ -613,7 +613,7 @@
       const hist = T.foldHist((view.log || []).map(x => ({ role: x.role === "gm" ? "gm" : x.role === "user" ? "user" : "sys", content: x.text, who: x.who }))).slice(-16);
       if (!hist.length || hist[hist.length - 1].role !== "user") hist.push({ role: "user", content: "轮到你了。" });
       let p = null;
-      try { const raw = await root.callAI(ctx.api, sys, hist, { maxTokens: 12000, timeout: 180000 }); p = typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : JSON.parse(raw); } catch (e) { p = null; }
+      try { const raw = await root.callAI(ctx.api, sys, hist, { logLabel: "联机跑团·角色行动", maxTokens: 12000, timeout: 180000 }); p = typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : JSON.parse(raw); } catch (e) { p = null; }
       return p && typeof p === "object" && (p.say || p.do || p.try) ? { decl: { say: p.say || "", do: p.do || "", try: p.try || "" } } : { pass: true };
     },
     // NPC／掉线托管：掷数值、这一拍跟着大家
@@ -674,13 +674,16 @@
   const h = React.createElement;
   const { useState, useEffect } = React;
   const fs = px => "calc(" + px + "px * var(--app-fs, 1))";
-  const pill = (t, on) => ({ minHeight: 40, padding: "0 16px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : t.bg2, color: on ? t.bg : t.ink, fontFamily: F_BODY, fontSize: fs(13) });
-  const box = t => ({ width: "100%", resize: "none", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, color: t.ink, padding: "9px 12px", fontFamily: F_BODY, fontSize: fs(14) });
+  // 桌上的键、框、纸卡照单机跑团那张桌（她 11-26）：坐标纸上透明的键会糊进去，都垫一层纸
+  const pill = (t, on) => ({ minHeight: 40, padding: "0 16px", borderRadius: 12, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "rgba(255,255,255,.62)", color: on ? t.bg : t.ink, fontFamily: F_BODY, fontSize: fs(13) });
+  const paperCard = t => ({ padding: 13, borderRadius: 16, background: "rgba(255,255,255,.58)", border: "1px solid " + t.line, boxShadow: "0 1px 2px rgba(46,38,29,.05), 0 8px 18px -10px rgba(46,38,29,.18)" });
+  const box = t => ({ width: "100%", resize: "none", borderRadius: 12, border: "1px solid " + t.line, background: "rgba(255,255,255,.55)", color: t.ink, padding: "9px 12px", fontFamily: F_BODY, fontSize: fs(14) });
   const fit = e => { if (typeof fitTextarea === "function") fitTextarea(e.target, 160); };
   const small = t => ({ fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, lineHeight: 1.6 });
 
   function Log({ t, log }) {
-    return h("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, (log || []).map((x, i) => h("div", { key: i, "data-wk": "nrtrpgline", "data-role": x.role,
+    if (!(log || []).length) return null;
+    return h("div", { "data-wk": "nrtrpglog", style: Object.assign(paperCard(t), { display: "flex", flexDirection: "column", gap: 8 }) }, (log || []).map((x, i) => h("div", { key: i, "data-wk": "nrtrpgline", "data-role": x.role,
       style: x.role === "gm" ? { fontFamily: F_BODY, fontSize: fs(14), color: t.ink, lineHeight: 1.75, whiteSpace: "pre-wrap" }
         : x.role === "apart" ? { border: "1px dashed " + t.line, borderRadius: 10, padding: "6px 10px", fontFamily: F_BODY, fontSize: fs(13), color: t.ink, lineHeight: 1.6 }
         : Object.assign(small(t), { whiteSpace: "pre-wrap" }) },
@@ -688,8 +691,9 @@
   }
   function Board({ t, v, inv, mine }) {
     const p = v.pace;
-    return h("div", { "data-wk": "nrtrpgboard", style: { display: "flex", flexDirection: "column", gap: 6 } },
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, "「" + v.title + "」", h("span", { style: Object.assign(small(t), { marginLeft: 6 }) }, v.place + (v.time ? " · " + v.time : "") + " · 第 " + (v.beat + 1) + " 拍")),
+    return h("div", { "data-wk": "nrtrpgboard", style: Object.assign(paperCard(t), { display: "flex", flexDirection: "column", gap: 6, padding: 0, overflow: "hidden" }) },
+      h("div", { style: { display: "flex", alignItems: "center", gap: 6, padding: "7px 11px", borderBottom: "1px solid " + t.line, background: "rgba(46,38,29,.04)", fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, "🗺 「" + v.title + "」", h("span", { style: Object.assign(small(t), { marginLeft: 6 }) }, v.place + (v.time ? " · " + v.time : "") + " · 第 " + (v.beat + 1) + " 拍")),
+      h("div", { style: { padding: "2px 11px 11px", display: "flex", flexDirection: "column", gap: 6 } },
       v.pov ? h("div", { style: small(t) }, "这一拍镜头在 " + v.pov + " 身上：下面几条是 TA 的选择，你们替 TA 拿主意") : null,
       v.goal ? h("div", { style: small(t) }, "这一章：" + v.goal + (p ? "　这一场 " + p.beat + "/" + p.total + " 拍 · 线索 " + p.got + "/" + p.clues : "")) : null,
       v.objective ? h("div", { style: small(t) }, "眼下：" + v.objective + (v.stakes ? "　代价：" + v.stakes : "")) : null,
@@ -697,7 +701,7 @@
       h("div", { "data-wk": "nrtrpgparty", className: "flex flex-wrap", style: { gap: 6 } }, (v.party || []).map((m, i) => h("span", { key: i, "data-done": v.done[i] ? "1" : "0",
         style: Object.assign(small(t), { border: "1px solid " + (mine.indexOf(i) >= 0 ? t.ink : t.line), borderRadius: 10, padding: "2px 8px", color: t.ink }) },
         m.name + (inv.seats[i] && inv.seats[i].kind === "char" ? "（角色）" : "") + " HP" + m.hp + ((v.fate || [])[i] ? " ✦×" + v.fate[i] : "") + ((v.phase === "act" || v.phase === "roll") ? (v.done[i] ? " ✓" : " …") : "")))),
-      v.clues ? h("div", { style: small(t) }, "线索 " + v.clues + " 条：" + (v.clueList || []).join("；")) : null);
+      v.clues ? h("div", { style: small(t) }, "线索 " + v.clues + " 条：" + (v.clueList || []).join("；")) : null));
   }
   const SIDE_ICON = { talk: "💬 ", look: "🔍 ", site: "◇ ", search: "🔍 ", go: "? ", rest: "🏕 ", pov: "👁 ", night: "🌙 " };
   function Act({ t, v, seat, isHost, onMove }) {
@@ -708,7 +712,8 @@
     const sideOn = x => side && side.kind === x.kind && side.arg === x.arg;
     return h("div", { "data-wk": "nrtrpgact", style: { display: "flex", flexDirection: "column", gap: 8 } },
       v.choices.map((c, k) => h("button", { key: k, "data-wk": "nrtrpgchoice", onClick: () => { setSide(null); setPick(pick === k ? -1 : k); },
-        style: { textAlign: "left", borderRadius: 12, border: "1px solid " + (pick === k ? t.ink : t.line), background: pick === k ? t.bg : t.bg2, color: t.ink, padding: "8px 12px", fontFamily: F_BODY, fontSize: fs(13.5) } },
+        // 单机跑团那种选项卡：左边一道色条（稳妥绿、要检定的褐、有风险的红），字用标题体
+        style: (tone => ({ textAlign: "left", borderRadius: 12, border: "1px solid " + (pick === k ? t.ink : tone + "66"), borderLeft: "3px solid " + tone, background: pick === k ? "rgba(255,255,255,.9)" : "rgba(255,255,255,.62)", boxShadow: pick === k ? "0 4px 12px -6px rgba(46,38,29,.35)" : "none", color: t.ink, padding: "9px 11px", fontFamily: F_DISPLAY, fontSize: fs(13.5), lineHeight: 1.45 }))(c.safe ? "#557269" : c.risk ? "#a4442e" : c.stat ? "#7b6949" : "#6c728c") },
         c.text, h("div", { style: small(t) }, [c.safe ? "稳妥" : "", c.stat ? "要过「" + STAT_ZH[c.stat] + "」检定" + (c.who ? "（" + c.who + "）" : "") : "", c.payoff ? "换来：" + c.payoff : "", c.risk ? "风险：" + c.risk : "", c.cost ? "代价：" + c.cost : ""].filter(Boolean).join("　")))),
       (v.side || []).length ? h("div", { style: small(t) }, "别的能做的事（挑的人比挑上面那几条的多，这一拍就整桌一起做它；不然只算你自己的——找人说话就是私下说，回话只有你看得到）") : null,
       (v.side || []).length ? h("div", { "data-wk": "nrtrpgside", className: "flex flex-wrap", style: { gap: 6 } }, v.side.map((x, k) => h("button", { key: k, "data-wk": "nrtrpgsidebtn", "data-kind": x.kind, onClick: () => { setPick(-1); setApart(false); setSide(sideOn(x) ? null : x); },
@@ -858,7 +863,10 @@
     const fresh = p.how === "new";
     const camp = fresh ? null : (camps || []).find(c => c.id === p.campId);
     const inParty = id => !!(camp && (camp.party || []).some(m => m.key === id));
-    const label = s => h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, margin: "4px 0 2px" } }, s);
+    // 长相照单机跑团「新开跑团」（她 11-26「参考一下他们原本的页面」）：坐标纸桌面上压几张半透明纸卡，键都垫一层纸
+    const label = s => h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, margin: "2px 0 0" } }, s);
+    const pill = (t, on) => ({ minHeight: 36, padding: "0 14px", borderRadius: 12, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "rgba(255,255,255,.62)", color: on ? t.bg : t.ink, fontFamily: F_BODY, fontSize: fs(12.5) });
+    const card = (...kids) => h("div", { "data-wk": "nrtrpgcard", style: { padding: 13, borderRadius: 16, background: "rgba(255,255,255,.58)", border: "1px solid " + t.line, boxShadow: "0 1px 2px rgba(46,38,29,.05), 0 8px 18px -10px rgba(46,38,29,.18)", display: "flex", flexDirection: "column", gap: 8 } }, ...kids);
     const partyChars = camp ? (camp.party || []).filter(m => m.key && m.key !== "user").map(m => (allChars || []).find(c => c.id === m.key)).filter(Boolean) : [];
     const roomIds = new Set((myChars || []).map(c => c.id));
     const partyOn = c => (p.party || {})[c.id] !== false;
@@ -872,10 +880,10 @@
     const go = () => onSend({ total: Math.max(1, total), mode: "normal", npcFill: false, picks },
       fresh ? { mode: "new", kw: p.kw.trim(), style: p.style, limits: p.limits.trim(), personas, timeout: p.timeout } : { campId: p.campId, personas, timeout: p.timeout });
     const input = (k, ph, rows) => h("textarea", { "data-wk": k === "kw" ? "nrtrpgkw" : "nrtrpglimits", value: p[k], rows: rows || 1, maxLength: k === "kw" ? 200 : 400, onChange: e => set({ [k]: e.target.value }), placeholder: ph,
-      style: { width: "100%", resize: "none", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, color: t.ink, padding: "9px 12px", fontFamily: F_BODY, fontSize: fs(13.5) } });
-    return h("div", { "data-wk": "nrtrpgprep", style: { display: "flex", flexDirection: "column", gap: 8 } },
+      style: { width: "100%", resize: "none", borderRadius: 10, border: "1px solid " + t.line, background: "rgba(255,255,255,.55)", color: t.ink, padding: "9px 12px", fontFamily: F_BODY, fontSize: fs(13.5) } });
+    return h("div", { "data-wk": "nrtrpgprep", style: { display: "flex", flexDirection: "column", gap: 12 } },
       h("div", { style: small(t) }, "你开团、你当庄：守密人用你的线下线路，骰子在你这台掷，团存在你这台的跑团里，之后单机也能接着跑。别人在邀请卡上报名：自己上桌，和／或派带来的角色当队友（人设留在各自手机）。"),
-      h("div", { "data-wk": "nrtrpghow", className: "flex flex-wrap", style: { gap: 6 } }, [["new", "新开一团"], ["old", "接着跑我的一个团"]].map(([k, zh]) =>
+      card(h("div", { "data-wk": "nrtrpghow", className: "flex flex-wrap", style: { gap: 6 } }, [["new", "新开一团"], ["old", "接着跑我的一个团"]].map(([k, zh]) =>
         h("button", { key: k, onClick: () => set({ how: k }), style: Object.assign(pill(t, p.how === k), { minHeight: 36 }) }, zh))),
       fresh ? h(React.Fragment, null,
         h("div", { style: small(t) }, "大家坐好、你点开始以后，每个人先各自掷数值；掷齐了，守密人照这一桌的人搭世界、地图和开场（会花你一两次线下线路的调用，要等一会儿）。"),
@@ -888,9 +896,9 @@
         camps == null ? h("div", { style: small(t) }, "在读你的团…")
           : !camps.length ? h("div", { style: small(t) }, "你还没有在演的团，选上面「新开一团」。")
           : h("div", { "data-wk": "nrtrpgcamps", style: { display: "flex", flexDirection: "column", gap: 6 } }, camps.map(c => h("button", { key: c.id, onClick: () => set({ campId: c.id }),
-            style: { textAlign: "left", borderRadius: 12, border: "1px solid " + (p.campId === c.id ? t.ink : t.line), background: t.bg2, color: t.ink, padding: "8px 12px", fontFamily: F_BODY, fontSize: fs(13.5) } },
-            (p.campId === c.id ? "✓ " : "") + (c.title || "无题"), h("div", { style: small(t) }, (c.party || []).map(m => m.name).join("、") + " · " + (c.msgs || []).filter(m => m.role === "gm").length + " 拍"))))),
-      label("你自己"),
+            style: { textAlign: "left", borderRadius: 12, border: "1px solid " + (p.campId === c.id ? t.ink : t.line), background: "rgba(255,255,255,.62)", color: t.ink, padding: "8px 12px", fontFamily: F_BODY, fontSize: fs(13.5) } },
+            (p.campId === c.id ? "✓ " : "") + (c.title || "无题"), h("div", { style: small(t) }, (c.party || []).map(m => m.name).join("、") + " · " + (c.msgs || []).filter(m => m.role === "gm").length + " 拍"))))),),
+      card(label("你自己"),
       h("div", { className: "flex", style: { gap: 6 } }, [[true, "我上桌"], [false, "我只当守密人那一边（不上桌）"]].map(([k, zh]) => h("button", { key: String(k), onClick: () => set({ me: k }), style: Object.assign(pill(t, p.me === k), { minHeight: 34 }) }, zh))),
       (myChars || []).length ? label(fresh ? "你带来的角色（勾上的上桌，开团前各自掷数值）" : "你带来的角色（本来在这支队里的照队里的数值；不在队里的这一晚临时入队、开局现掷）") : null,
       (myChars || []).map(c => h("button", { key: c.id, "data-wk": "nrtrpgchar", onClick: () => set({ chars: Object.assign({}, p.chars, { [c.id]: !p.chars[c.id] }) }), style: Object.assign(pill(t, !!p.chars[c.id]), { alignSelf: "flex-start", minHeight: 34 }) },
@@ -898,13 +906,20 @@
       partyChars.filter(c => !roomIds.has(c.id)).length ? label("这个团原来的队员（没带进房间也能上：由你这台替 TA 们出手，照队里的数值）") : null,
       partyChars.filter(c => !roomIds.has(c.id)).map(c => h("button", { key: "pt" + c.id, "data-wk": "nrtrpgpartymate", onClick: () => set({ party: Object.assign({}, p.party, { [c.id]: !partyOn(c) }) }), style: Object.assign(pill(t, partyOn(c)), { alignSelf: "flex-start", minHeight: 34 }) },
         (c.remark || c.name) + " · 队里的")),
-      picks.length > 5 ? h("div", { style: small(t) }, "上桌的已经 " + picks.length + " 位了，一桌最多 5 人：多出来的坐不上，先点掉几位。") : null,
-      label("给别人留几个座位（整桌最多 5 人）"),
+      picks.length > 5 ? h("div", { style: small(t) }, "上桌的已经 " + picks.length + " 位了，一桌最多 5 人：多出来的坐不上，先点掉几位。") : null,),
+      card(label("给别人留几个座位（整桌最多 5 人）"),
       h("div", { className: "flex", style: { gap: 6 } }, [0, 1, 2, 3, 4].map(n => h("button", { key: n, onClick: () => set({ open: n }), style: Object.assign(pill(t, p.open === n), { minHeight: 34, padding: "0 12px" }) }, String(n)))),
       label("这一拍几分钟没交，庄按「稳妥」那条替她交（掉线的照常由庄托管）"),
-      h("div", { "data-wk": "nrtrpgtimeout", className: "flex", style: { gap: 6 } }, TIMEOUTS.map(n => h("button", { key: n, onClick: () => set({ timeout: n }), style: Object.assign(pill(t, p.timeout === n), { minHeight: 34, padding: "0 12px" }) }, n ? n + " 分钟" : "不替交"))),
+      h("div", { "data-wk": "nrtrpgtimeout", className: "flex", style: { gap: 6 } }, TIMEOUTS.map(n => h("button", { key: n, onClick: () => set({ timeout: n }), style: Object.assign(pill(t, p.timeout === n), { minHeight: 34, padding: "0 12px" }) }, n ? n + " 分钟" : "不替交"))),),
       !can ? h("div", { style: small(t) }, !fresh && !camp ? "先在上面点一个团。" : "至少要有一个人上桌：你自己上桌，或者带一位角色，或者给别人留座位。") : null,
-      h("button", { "data-wk": "nrtrpggo", disabled: !can, onClick: go, style: Object.assign(pill(t, true), { opacity: can ? 1 : 0.4, marginTop: 6 }) }, "发邀请卡"));
+      h("button", { "data-wk": "nrtrpggo", disabled: !can, onClick: go, style: Object.assign(pill(t, true), { opacity: can ? 1 : 0.4, marginTop: 4, minHeight: 46, borderRadius: 14, fontSize: fs(14) }) }, "发邀请卡"));
   }
   A.Table = TrpgTable; A.Replay = TrpgReplay; A.Prep = TrpgPrep;
+  // 开局页那一整页的地面：单机跑团那张桌（白天那盏灯、GM 的方格坐标纸、羊皮纸底）
+  A.prepFloor = () => ({ background: [
+    "radial-gradient(88% 52% at 12% -6%, rgba(232,196,120,.22), transparent 62%)",
+    "radial-gradient(124% 82% at 50% 40%, rgba(46,38,28,0) 38%, rgba(46,38,28,.12) 100%)",
+    "repeating-linear-gradient(0deg, rgba(70,56,38,.026) 0px, rgba(70,56,38,.026) 1px, transparent 1px, transparent 24px)",
+    "repeating-linear-gradient(90deg, rgba(70,56,38,.026) 0px, rgba(70,56,38,.026) 1px, transparent 1px, transparent 24px)",
+    "linear-gradient(168deg, #f2ece0 0%, #eae3d5 48%, #ded6c6 100%)"].join(", ") });
 })(typeof window !== "undefined" ? window : globalThis);

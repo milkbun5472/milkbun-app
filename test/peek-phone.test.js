@@ -10,7 +10,7 @@ test("能翻的几样是一张表，记账（现实的钱）不在里面", () =>
   const m = a.match(/const PEEK_PHONE_SECTIONS = (\[[\s\S]*?\]\]);/);
   assert.ok(m);
   const list = new Function("return " + m[1])();
-  assert.deepStrictEqual(list.map(x => x[0]), ["chats", "offline", "calendar", "health", "money", "shop", "pics", "moments", "daily"]);
+  assert.deepStrictEqual(list.map(x => x[0]), ["chats", "offline", "calendar", "health", "money", "shop", "pics", "moments", "forum", "music", "memo", "journal", "daily"]);
   assert.ok(!list.some(x => /记账/.test(x[1])));
 });
 
@@ -47,7 +47,7 @@ test("在她真的 app 上播：照屏幕上的字找、照返回键退，翻完
   assert.match(p, /function findByText\(text, minTop, exact\)/);
   assert.match(a, /document\.querySelector\('#root \[data-watch="back"\]'\)/);
   assert.match(a, /peekPlay && window\.PeekPhone && h\(window\.PeekPhone\.PeekPlayer, \{/);
-  assert.match(a, /thoughts: thoughts \|\| \[\]/);
+  assert.match(a, /thoughts: _qt && _qt\.length \? _qt : \(thoughts \|\| \[\]\)/);
   assert.match(a, /你刚才翻的时候心里闪过这几句/);
   assert.match(fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"), /<script src="js\/peek-phone\.js\?v=[\d.]+"><\/script>\n<script src="js\/app\.js/);
 });
@@ -106,13 +106,13 @@ test("消息列表也是一处看点；退出来才想的那句挪回退出之�
   assert.match(a, /【她的消息列表（一打开「信息」就看得到，从上往下）】/);
   assert.match(a, /saveJSON\("x_peekLast", all\)/);
   assert.match(a, /你上次翻她手机已经看过：/);
-  assert.match(a, /ms\.slice\(-16\)\.map\(m => line\(x, m\)\)/);
+  assert.match(a, /pw\.win\.map\(m => line\(x, m\)\)/);
 });
 
 test("写上日子、整段聊天的来龙去脉、至少翻 4 样（上次没翻的先去），记住上次开过哪些 app", () => {
   assert.match(a, /今天是" \+ \(d\.getMonth\(\) \+ 1\) \+ "月"/);
-  assert.match(a, /聊起，一共 " \+ n \+ " 条；往上翻得到的是最近这些/);
-  assert.match(a, /ms\.slice\(-16\)\.map\(m => line\(x, m\)\)/, "只给屏幕上翻得到的那一截");
+  assert.match(a, /聊起，一共 " \+ n \+ " 条；这回翻得到的是/);
+  assert.match(a, /pw\.win\.map\(m => line\(x, m\)\)/, "只给屏幕上翻得到的那一截");
   assert.match(a, /md\(e\.ts\) \+ "写的"/);
   assert.doesNotMatch(a, /const COLD = /, "查岗不硬塞冷门 app（她 2026-10-01）");
   assert.match(a, /单聊至少看 3 个人/);
@@ -437,4 +437,24 @@ test("递手机一按下去先摆出播放层，再去编日常联系人", () =>
   const a = app.indexOf('if (!sneak) setPeekPlay({ charId, allow, seen: "", hidden: [], script: null });', i);
   const b = app.indexOf("await peekDailyEnsure(charId, c0)", i);
   assert.ok(a > i && b > a, "播放层要在等日常联系人之前摆出来");
+});
+test("论坛加回能翻的几样（她 2026-11-27），默认不勾", () => {
+  const c = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.match(a, /\["forum", "论坛（我发的帖和底下的评论）"\]/);
+  assert.match(c, /return all\.filter\(k => \["daily", "forum", "music", "memo", "journal"\]\.indexOf\(k\) < 0\);/);
+  for (const k of ["forum", "listen", "memo", "diary"]) assert.ok(a.includes('apps.includes("' + k + '") ? "；' + k + '（'), "能打开的里写着 " + k);
+});
+test("认人：一字不差优先，再挑最接近的；他自己的名字不往别人身上靠（群友 2026-11-27 自设角色和他认混）", () => {
+  const P = loadPeek();
+  const who = ["沈默言", "沈默", "许咏安"];
+  const s = P.cleanScript({ steps: [{ do: "open", app: "chat", who: "沈默" }, { do: "think", text: "嗯" }] }, ["chat", "messages"], { who });
+  assert.deepStrictEqual(s.filter(x => x.do === "open").map(x => x.who), ["沈默"], "一字不差的那个优先");
+  const s2 = P.cleanScript({ steps: [{ do: "impersonate", who: "沈既白", text: "想你了" }] }, ["chat", "messages"], { who: ["沈既白言"], self: "既白", selfNames: ["既白", "沈既白"] });
+  assert.deepStrictEqual(s2.filter(x => x.do === "impersonate").map(x => x.who), ["沈既白"], "写的是他自己，就是他自己");
+  const s3 = P.cleanScript({ steps: [{ do: "open", app: "chat", who: "沈既白" }, { do: "think", text: "嗯" }] }, ["chat", "messages"], { who: ["沈既白言"], self: "既白", selfNames: ["既白", "沈既白"] });
+  assert.ok(!s3.some(x => x.do === "open" && x.who === "沈既白言"), "打开自己那栏不演成别人");
+  assert.match(a, /\|\| \(step\.do === "impersonate" && v && \(v\.remark === step\.who \|\| v\.name === step\.who\) \? v : null\)/, "只有替她发一句认他自己，拉黑删好友不会落到自己头上");
+  assert.match(a, /if \(tgt\.id !== viewerId\) peekFollowRef\.current\.push\(tgt\.id\);/, "发给自己的不引他回");
+  assert.match(a, /上面这些都不是你：你自己在她手机里存的是/);
+  assert.match(a, /selfNames: \[c\.remark, c\.name\]\.filter\(Boolean\)/);
 });

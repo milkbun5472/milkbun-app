@@ -1333,14 +1333,15 @@ function msgStickEl(m, isU, outside) {
   if (gs.length) {
     const mine = !isU && m.stick ? [m.stick] : [];
     return h("span", { "data-wk": "msgstick", "data-multi": "1", ref: msgStickFit, "data-out": outside ? "1" : undefined, style: { position: "absolute", top: -14, [isU ? "left" : "right"]: -10, height: 26, padding: "0 6px", borderRadius: 13, display: "flex", alignItems: "center", gap: 2, fontSize: 15, lineHeight: 1, background: "rgba(255,255,255,.92)", boxShadow: "0 1px 3px rgba(0,0,0,.18)", pointerEvents: "none", zIndex: 40, whiteSpace: "nowrap" } },
-      gs.concat(mine).slice(-5).map((x, k) => x.emoji ? h("span", { key: k }, x.emoji) : h("img", { key: k, src: x.url, alt: "", style: { width: 18, height: 18, objectFit: "contain" } })));
+      gs.concat(mine).slice(-5).map((x, k) => x.emoji ? h("span", { key: k }, x.emoji) : h("img", { key: k, src: stickerSrc(x.url), referrerPolicy: "no-referrer", alt: "", style: { width: 18, height: 18, objectFit: "contain" } })));
   }
   // 她贴在TA气泡上的是 stick；TA贴在她气泡上的是 theirStick（同一个画法）
+  // 表情包地址要过 stickerSrc（她 2026-11-28 截图贴上去是个裂图「?」）：从相册加的表情存在本机，存的是占位引用，直接塞 src 就裂
   const st = m && (isU ? m.theirStick : m.stick);
   if (!st || (!st.url && !st.emoji)) return null;
   // 小黄脸 emoji（她 2026-10-31：QQ 那种贴的其实是 emoji）：一个字，叠在角上
   if (st.emoji) return h("span", { "data-wk": "msgstick", "data-emoji": "1", ref: msgStickFit, "data-out": outside ? "1" : undefined, style: { position: "absolute", top: -14, [isU ? "left" : "right"]: -10, minWidth: 26, height: 26, padding: "0 3px", borderRadius: 13, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, lineHeight: 1, background: "rgba(255,255,255,.92)", boxShadow: "0 1px 3px rgba(0,0,0,.18)", pointerEvents: "none", zIndex: 40 } }, st.emoji);
-  return h("img", { "data-wk": "msgstick", ref: msgStickFit, "data-out": outside ? "1" : undefined, src: st.url, alt: st.keyword || "", style: { position: "absolute", top: -16, [isU ? "left" : "right"]: -12, width: 30, height: 30, objectFit: "contain", pointerEvents: "none", zIndex: 40, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.18))" } });
+  return h("img", { "data-wk": "msgstick", ref: msgStickFit, "data-out": outside ? "1" : undefined, src: stickerSrc(st.url), referrerPolicy: "no-referrer", alt: st.keyword || "", style: { position: "absolute", top: -16, [isU ? "left" : "right"]: -12, width: 30, height: 30, objectFit: "contain", pointerEvents: "none", zIndex: 40, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.18))" } });
 }
 function bubbleSticker(isU) {
   const S = bubbleSkinNow();
@@ -1504,10 +1505,11 @@ function PhoneLockScreen({ lock, character, wallpaper, onGoChat, onForce }) {
   const ago = (() => { const m = Math.max(0, Math.round((Date.now() - ((lock && lock.ts) || Date.now())) / 60000)); return m < 1 ? "刚刚" : m < 60 ? m + " 分钟前" : m < 1440 ? Math.floor(m / 60) + " 小时前" : Math.floor(m / 1440) + " 天前"; })();
   const glass = { background: "rgba(255,255,255,.16)", border: "1px solid rgba(255,255,255,.22)", backdropFilter: "blur(18px) saturate(1.3)", WebkitBackdropFilter: "blur(18px) saturate(1.3)" };
   const white = "#fff", soft = "rgba(255,255,255,.72)";
-  return h("div", { "data-wk": "phonelock", style: { position: "relative", minHeight: "100dvh", overflow: "hidden", background: "#1c1a1f", color: white, boxSizing: "border-box" } },
+  return h("div", { "data-wk": "phonelock", className: "h-full", style: { position: "relative", height: "100%", minHeight: "100%", overflow: "hidden", background: "#1c1a1f", color: white, boxSizing: "border-box" } },
     h("div", { "data-wk": "phonelockbg", "aria-hidden": true, style: { position: "absolute", inset: -40, background: wp ? "center/cover no-repeat url(" + wp + ")" : "radial-gradient(120% 80% at 20% 10%, #4a3f52 0%, #241f2a 55%, #141216 100%)", filter: wp ? "blur(22px) brightness(.62) saturate(1.1)" : "none", transform: "scale(1.06)" } }),
     h("div", { "aria-hidden": true, style: { position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,.18) 0%, rgba(0,0,0,0) 35%, rgba(0,0,0,.35) 100%)" } }),
-    h("div", { className: "flex flex-col items-center", style: { position: "relative", height: "100dvh", padding: "calc(env(safe-area-inset-top, 0px) + 34px) 22px calc(env(safe-area-inset-bottom, 0px) + 28px)", boxSizing: "border-box" } },
+    // 高度跟外壳走（h-full），不写 100dvh：iOS 壳里 dvh 比整屏矮一截，底下会露出一条浅色（她 2026-11-26 转群友截图）
+    h("div", { className: "flex flex-col items-center", style: { position: "relative", height: "100%", padding: "calc(env(safe-area-inset-top, 0px) + 34px) 22px calc(env(safe-area-inset-bottom, 0px) + 28px)", boxSizing: "border-box" } },
       h("svg", { "data-wk": "phonelockicon", width: 22, height: 26, viewBox: "0 0 44 52", fill: "none", stroke: white, strokeWidth: 3.2, strokeLinecap: "round" },
         h("path", { d: "M11 23V15a11 11 0 0 1 22 0v8" }), h("rect", { x: 4, y: 23, width: 36, height: 26, rx: 7, fill: white })),
       h("div", { "data-wk": "phonelockdate", style: { marginTop: 14, fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: soft, letterSpacing: ".04em" } }, date),
@@ -2318,6 +2320,7 @@ function fitFont(text, base, fits, min) {
 // ── 用到才加载的那几个功能，主屏图标留在这儿（她 2026-10-18 瘦身：脚本点进去才加载，图标得开机就画得出来）──
 if (typeof window !== "undefined") {
   // 小剧场：两片小幕布 + 星
+  window.GCamera = p => h(Svg, p, h("path", { d: "M4 8h3l1.6-2.2h6.8L17 8h3v11H4z" }), h("circle", { cx: 12, cy: 13.3, r: 3.6 }));
   window.GTheater = p => h(Svg, p, h("path", { d: "M3 4c3 2 15 2 18 0v5a9 9 0 01-18 0z" }), h("path", { d: "M7.5 13.5v4M12 14.5v5M16.5 13.5v4" }), h("path", { d: "M12 6.2l.4 1.2 1.2.4-1.2.4-.4 1.2-.4-1.2-1.2-.4 1.2-.4z" }));
   // 秋秋小窝的主屏图标：一个小屋檐底下三格格子（js/nest.js 点进去才加载，2026-10-18 瘦身第八批搬来）
   window.GNest = p => h(Svg, p,
@@ -2393,7 +2396,7 @@ function lazyScreen(name, group, zh) {
   window[name] = Stub;
 }
 [["Games", "games", "小游戏"], ["WeeklyApp", "weekly", "周刊"], ["Debate", "debate", "擂台"], ["ReadTogether", "read", "一起读"],
- ["Dream", "dream", "梦境"], ["DreamJournalApp", "dreamjournal", "解梦馆"], ["TheaterApp", "theater", "小剧场"], ["StudyApp", "study", "一起学"], ["Ledger", "ledger", "记账"], ["PhoneCarry", "phone", "查手机"], ["FanficApp", "fanfic", "同人文"], ["FairyGardenApp", "garden", "小世界"],
+ ["Dream", "dream", "梦境"], ["DreamJournalApp", "dreamjournal", "解梦馆"], ["TheaterApp", "theater", "小剧场"], ["CameraApp", "camera", "相机"], ["StudyApp", "study", "一起学"], ["Ledger", "ledger", "记账"], ["PhoneCarry", "phone", "查手机"], ["FanficApp", "fanfic", "同人文"], ["FairyGardenApp", "garden", "小世界"],
  // 下面这一排都在 screens-ui.js（screens.js 的页面那一半，2026-10-18 拆出来）：点开其中哪一页，整组一起装上
  // 瘦身第八批：秋秋小窝整份；跑团、片刻、番茄钟的页面那半（开机那半在 trpg-core.js / shua-core.js / pomodoro-core.js）
  // 瘦身第九批：健康、星测、时刻、月度印象、同居、一起看的页面那半（开机那半在各自的 *-core.js）
@@ -4238,12 +4241,24 @@ function WheelWidget({ editMode, onReact }) {
     open ? h(WheelFull, { data: data, items: items, onSave: save, onReact: onReact, onClose: () => { setOpen(false); setData(loadJSON("x_wheel", data)); } }) : null);
 }
 // 电子木鱼小组件：点一下功德+1（纯本地零 API），飘 +1、右下角连击数（2 秒不敲就断）。点不进任何页面，只为敲。
-function MuyuWidget({ editMode, imageRef }) {
+// 功德怎么清零（群友 2026-11-28「功德要是不会重置就好了」——有人想留、有人想自己挑时候清）：
+//   idle＝停手 5 秒清零（原来那样，默认）；day＝当天一直攒、过零点从头；keep＝一直攒，自己点「清零」。
+//   另记一个「累计」只涨不清，清零只清这一轮
+const MUYU_MODES = [["idle", "停手就清零"], ["day", "每天清零"], ["keep", "一直攒着"]];
+function muyuToday() { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+function MuyuWidget({ editMode, imageRef, mode }) {
+  mode = mode === "day" || mode === "keep" ? mode : "idle";
   const t = useTheme();
   const customImage = imageRef && (typeof resolveImg === "function" ? resolveImg(imageRef) : imageRef);
   // 5 秒不敲就清零、功德重新积——她要的「过期作废」型木鱼（v47.73 从 5 分钟收紧到 5 秒，停手当场看着归零）
   const MUYU_IDLE = 5000;
-  const [total, setTotal] = useState(() => { try { const v = JSON.parse(localStorage.getItem("x_muyu") || "{}"); return (v.last && Date.now() - v.last > MUYU_IDLE) ? 0 : (v.total || 0); } catch (e) { return 0; } });
+  const readMuyu = () => { try { return JSON.parse(localStorage.getItem("x_muyu") || "{}") || {}; } catch (e) { return {}; } };
+  const writeMuyu = (total, all) => { try { localStorage.setItem("x_muyu", JSON.stringify({ total, all, last: Date.now(), day: muyuToday() })); } catch (e) {} };
+  const fresh = v => mode === "idle" ? (v.last && Date.now() - v.last > MUYU_IDLE) : mode === "day" ? (v.day && v.day !== muyuToday()) : false;
+  const [total, setTotal] = useState(() => { const v = readMuyu(); return fresh(v) ? 0 : (v.total || 0); });
+  const [all, setAll] = useState(() => { const v = readMuyu(); return Math.max(Number(v.all) || 0, Number(v.total) || 0); });
+  // 换了清零方式、或者过了零点再看：照新的规矩重算一遍这一轮
+  useEffect(() => { const v = readMuyu(); if (fresh(v)) { setTotal(0); writeMuyu(0, Math.max(Number(v.all) || 0, Number(v.total) || 0)); } }, [mode]);
   const [combo, setCombo] = useState(0);
   const [pops, setPops] = useState([]);
   const [pressed, setPressed] = useState(false);
@@ -4260,9 +4275,10 @@ function MuyuWidget({ editMode, imageRef }) {
   const knock = () => {
     if (editMode) return;
     if (idleT.current) clearTimeout(idleT.current);
-    idleT.current = setTimeout(() => { setTotal(0); try { localStorage.setItem("x_muyu", JSON.stringify({ total: 0, last: Date.now() })); } catch (e) {} }, MUYU_IDLE);
+    if (mode === "idle") idleT.current = setTimeout(() => { setTotal(0); writeMuyu(0, readMuyu().all || 0); }, MUYU_IDLE);
     // 函数式更新：快速连敲会在同一渲染批次里触发多次，读闭包旧值会丢计数
-    setTotal(prev => { const nt = prev + 1; try { localStorage.setItem("x_muyu", JSON.stringify({ total: nt, last: Date.now() })); } catch (e) {} return nt; });
+    const v0 = readMuyu(), base = mode === "day" && v0.day && v0.day !== muyuToday();
+    setTotal(prev => { const v1 = readMuyu(), nt = (base ? 0 : prev) + 1, na = Math.max(Number(v1.all) || 0, Number(v1.total) || 0) + 1; writeMuyu(nt, na); setAll(na); return nt; });
     setCombo(c => c + 1);
     if (comboT.current) clearTimeout(comboT.current);
     comboT.current = setTimeout(() => setCombo(0), 2000);
@@ -4313,7 +4329,12 @@ function MuyuWidget({ editMode, imageRef }) {
     pops.map(pid => h("span", { key: pid, "data-wk": "wpop", style: { position: "absolute", left: "50%", top: 3, zIndex: 2, fontFamily: F_BODY, fontSize: 11, fontWeight: 700, letterSpacing: ".04em", color: "#83552f", background: "rgba(250,246,238,.9)", border: "1px solid rgba(142,103,67,.2)", borderRadius: 999, padding: "3px 8px", boxShadow: "0 3px 10px rgba(70,48,28,.1)", pointerEvents: "none", whiteSpace: "nowrap", animation: "wk-pop .65s ease-out forwards" } }, "+1 功德")),
     h("div", { style: { display: "flex", alignItems: "baseline", gap: 6, marginTop: 1 } },
       h("span", { "data-wk": "wtitle", style: { fontFamily: F_DISPLAY, fontSize: total > 0 ? 18 : 15, lineHeight: 1, color: t.ink } }, total > 0 ? shownTotal : "敲一敲"),
-      total > 0 ? h("span", { "data-wk": "wlabel", style: { fontFamily: F_BODY, fontSize: 9.5, letterSpacing: ".12em", color: t.fog } }, "功德") : null),
+      total > 0 ? h("span", { "data-wk": "wlabel", style: { fontFamily: F_BODY, fontSize: 9.5, letterSpacing: ".12em", color: t.fog } }, mode === "day" ? "今日功德" : "功德") : null),
+    mode !== "idle" && all > total ? h("span", { "data-wk": "wsub", "data-part": "muyuall", style: { fontFamily: F_BODY, fontSize: 9, letterSpacing: ".08em", color: t.fog, marginTop: 1 } }, "累计 " + (all > 99999 ? Math.floor(all / 1000) + "k" : all)) : null,
+    mode === "keep" && total > 0 && !editMode ? h("button", { "data-wk": "wbtn", "data-part": "muyureset", onClick: e => { e.stopPropagation();
+        const go = () => { setTotal(0); writeMuyu(0, readMuyu().all || all); };
+        if (typeof requestAppConfirm === "function") requestAppConfirm("功德清零？", "这一轮的 " + total + " 清掉从头敲，累计的照样留着。", go, "清零"); else go(); },
+      style: { position: "absolute", left: 4, top: 6, zIndex: 2, padding: "2px 5px", border: "none", background: "transparent", fontFamily: F_BODY, fontSize: 9.5, color: t.fog } }, "清零") : null,
     combo > 1 ? h("span", { "data-wk": "wnum", "data-part": "combo", style: { position: "absolute", right: 4, top: 9, zIndex: 2, fontFamily: "'Archivo',sans-serif", fontSize: 9.5, fontWeight: 700, letterSpacing: ".04em", color: "#91633d", background: "rgba(255,255,255,.72)", border: "1px solid rgba(145,99,61,.2)", borderRadius: 999, padding: "3px 6px", boxShadow: "0 3px 10px rgba(70,48,28,.08)" } }, combo + " COMBO") : null);
 }
 // 情侣空间轮播组件：多位正式在一起的 TA 轮流展示（每 6s 换一位），显示在一起天数+甜蜜值；点开进情侣空间
@@ -4825,6 +4846,17 @@ function MiniPlayer({ song, playing, loading, onOpen, onToggle, onNext, onPrev, 
 // 全屏月历
 // 经期预测
 function pKeyDate(k) { return window.ScheduleClock.parseDayKey(k); }
+// 这一天还算不算在「这次」里（群友 2026-11-27：周期短、一个月来两次，第二次只能记成「上一次的最后一天」）：
+//   原来是「之前随便哪一次没记结束」就当还开着——几个月前漏记结束的那次也算，新的一次永远开不了头。
+//   现在只看【最近的那一次】：它没记结束、而且离这天不超过两周，才算这次还在；不然这天就是新的一次。
+//   月事本那颗按钮、健康页「今天来了／走了」、真记下去的 recordPeriodStart 都问这一处。
+const PERIOD_OPEN_MAX_DAYS = 14;
+function periodOpenAt(list, key) {
+  const dt = pKeyDate(key);
+  const prev = (list || []).filter(function (x) { return x && x.start && pKeyDate(x.start) < dt; }).sort(function (a, b) { return pKeyDate(b.start) - pKeyDate(a.start); })[0];
+  if (!prev || prev.end) return null;
+  return (dt - pKeyDate(prev.start)) / 86400000 <= PERIOD_OPEN_MAX_DAYS ? prev : null;
+}
 function pDK(d) { return window.ScheduleClock.deviceDayKey(d, true); }
 const PERIOD_COLORS = { period: "#c25a4a", fertile: "#a98bbf", ov: "#7a5aa0", safe: "#7faf7a" };
 const PERIOD_LABELS = { period: "经期", fertile: "排卵期", ov: "排卵日", safe: "安全期" };
@@ -5015,9 +5047,14 @@ function PeriodBook({ period, chars, daySel, onSave, onRecord, onBack }) {
           (function () {
             if (list.some(function (x) { return x.start === key; })) return "取消：" + key.slice(5) + " 不是开始那天";
             if (list.some(function (x) { return x.end === key; })) return "取消：" + key.slice(5) + " 不是结束那天";
-            const open = list.filter(function (x) { return !x.end && pKeyDate(x.start) < pKeyDate(key); })[0];
-            return open ? ("把 " + key.slice(5) + " 记为这次的最后一天") : ("把 " + key.slice(5) + " 记为这次的第一天");
-          })())),
+            return periodOpenAt(list, key) ? ("把 " + key.slice(5) + " 记为这次的最后一天") : ("把 " + key.slice(5) + " 记为这次的第一天");
+          })()),
+        // 还开着的那次其实早结束了、这天是新来的：给一条另起的路
+        periodOpenAt(list, key) && !list.some(function (x) { return x.start === key || x.end === key; })
+          ? h("button", { "data-wk": "periodnewstart", onClick: function () { onRecord(key, "start"); }, className: "w-full active:opacity-70",
+              style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: ACC, background: "transparent", border: "1px solid " + ACC, borderRadius: 12, padding: "9px 0" } },
+              "不是，" + key.slice(5) + " 是新的一次开始")
+          : null),
       // ── 今天这一页 ──
       sec("记在 " + key.slice(5) + " 这一页"),
       // ⚠️右边留一截：选中的那天永远是最右一个，不留白就被裁在屏幕边上
@@ -7273,7 +7310,7 @@ const DEFAULT_FOLDERS = {
   f_def_daily: { name: "每日看", keys: ["cwallet", "tarot", "shop", "takeout", "astro", "health"] },
   f_def_ties:  { name: "角色关系", keys: ["ties", "cast", "lore"] },
   f_def_play:  { name: "一起玩", keys: ["games", "theater", "trpg", "shua", "netroom"] },
-  f_def_do:    { name: "一起做", keys: ["study", "read", "watch", "pomodoro"] },
+  f_def_do:    { name: "一起做", keys: ["study", "read", "watch", "pomodoro", "camera"] },
   // ⚠️id 里带上「脑洞」的拼音不是随手起的：文件夹的颜色是【按 key 哈希】出来的，
   //   f_def_mind 那个名字算出来的色相和它左边的匿名问答只差 24，
   //   撞色那道闸（home-tone-58-45）当场就红。换个 id ＝换个色。
@@ -7403,7 +7440,8 @@ function Home({
   const [editMode, setEditMode] = useState(false);
   const [dragKey, setDragKey] = useState(null);
   // ⚠️不替老用户挪图标（她 2026-11-15「只给第一次开的人」）：joinAppOnce 留着备用，这里不调；第一次开的人走 DEFAULT_FOLDERS（外卖本来就跟购物在「每日看」）
-  const [layout, setLayout] = useState(function () { return loadJSON("x_homeLayout", {}); });
+  // 相机（她 2026-11-26「放在一起做的文件夹里面」）：挪进「一起做」，挨着一起学；先改存档再读布局，只挪一次
+  const [layout, setLayout] = useState(function () { joinAppOnce("camera", "study", "x_cameraJoined"); return loadJSON("x_homeLayout", {}); });
   // 一页能放几行，是【量出来的】不是拍的。行高钉死成 82 之后这个数就算得准了：
   // 原来写死 6 行，在高屏上底下白白空掉一大截、还放不进东西（她 2026-09-03 截图）。
   // 第一页顶上有时钟，所以比别的页少一行。
@@ -7603,6 +7641,8 @@ function Home({
     vpscodex: { kind: "app", zh: "值班室", G: GDuty },
     loungeapp: { kind: "app", zh: "三席会客", G: FG("loungeapp", GLounge) },
     theater: { kind: "app", zh: "小剧场", G: FG("theater", () => window.GTheater || GDream) },
+    // 相机：在「一起做」文件夹里（她 2026-11-26 改的）
+    camera: { kind: "app", zh: "相机", G: FG("camera", () => window.GCamera || GGame) },
     trpg: { kind: "app", zh: "跑团", G: FG("trpg", () => window.GTrpg || GGame) },
     impression: { kind: "app", zh: "月度印象", G: FG("impression", () => window.GImpression || GDream) },
     shike: { kind: "app", zh: "时刻", G: FG("shike", () => window.GShike || GDream) },
@@ -7879,7 +7919,7 @@ function Home({
       else if (it.which === "pets") inner = h(PetsWidget, { characters: characters, now: now, homeSize: homeSize, editMode: editMode });
       else if (it.which === "memo") inner = h(MemoWidget, { homeSize: homeSize, onOpen: function () { return onOpenApp("memo"); } });
       else if (it.which === "recent") inner = (window.RecentWidget ? h(window.RecentWidget.Widget, { characters: characters, groups: groups, chats: chats, groupChats: groupChats, unreadMap: unreadMap, now: now, editMode: editMode, onOpenChat: onOpenChat }) : null);
-      else if (it.which === "muyu") inner = h(MuyuWidget, { editMode: editMode, imageRef: lookOf(key).tapImageRef });
+      else if (it.which === "muyu") inner = h(MuyuWidget, { editMode: editMode, imageRef: lookOf(key).tapImageRef, mode: lookOf(key).muyuReset });
       else if (it.which === "weather") inner = h(WeatherWidget, { userGeo: userGeo, characters: characters, worlds: worlds, onOpen: function () { return onOpenApp("map"); } });
       else if (it.which === "ledger") inner = h(LedgerWidget, { onOpen: function () { return onOpenApp("ledger"); } });
       else if (it.which === "wheel") inner = h(WheelWidget, { editMode: editMode, onReact: onWheelReact });
@@ -7895,7 +7935,7 @@ function Home({
       var n = Object.assign({}, prev), cur = Object.assign({}, n[key] || {}, patch || {});
       // 全都是默认值就把这一栏删掉，别留一堆空壳攒成坟场（贴纸那一处同一个写法）
       var empty = (!cur.surface || cur.surface === "paper") && (!cur.borderMode || cur.borderMode === "line")
-        && !cur.accent && !cur.ground && !cur.tapImageRef && !cur.pin && !normalizeHomeDecorTilt(cur.tilt) && !String(cur.badge || "").trim();
+        && !cur.accent && !cur.ground && !cur.tapImageRef && !cur.muyuReset && !cur.pin && !normalizeHomeDecorTilt(cur.tilt) && !String(cur.badge || "").trim();
       if (empty) delete n[key]; else n[key] = cur;
       saveJSON("x_homeWidgetLooks", n); return n;
     });
@@ -9096,6 +9136,13 @@ function Home({
               h("label", { style: { padding: "10px 12px", borderRadius: 12, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: 13, opacity: decorBusy ? .5 : 1 } }, "替换敲击物",
                 h("input", { type: "file", accept: "image/*", disabled: decorBusy, "aria-label": "替换敲击物图片", style: { display: "none" }, onChange: function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) takeDecorGround(f, A.target, function (ref) { setWidgetLook(A.key, { tapImageRef: ref }); }, true); } })),
               lookOf(A.key).tapImageRef ? h("button", { onClick: function () { setWidgetLook(A.key, { tapImageRef: null }); }, disabled: decorBusy, style: { padding: 10, color: t.sub, fontFamily: F_BODY, fontSize: 13 } }, "恢复木鱼") : null) : null,
+            A.isWidget && A.type === "muyu" ? h("div", { style: { marginTop: 14 } },
+              h("div", { style: { fontFamily: F_BODY, fontSize: 11, letterSpacing: ".14em", color: t.fog, marginBottom: 9 } }, "功德怎么清零"),
+              h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } }, MUYU_MODES.map(function (m) { var on = (lookOf(A.key).muyuReset || "idle") === m[0];
+                return h("button", { key: m[0], "data-wk": "muyumode", "data-on": on ? "1" : "0", onClick: function () { setWidgetLook(A.key, { muyuReset: m[0] === "idle" ? null : m[0] }); },
+                  style: { padding: "9px 12px", borderRadius: 12, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: 13 } }, m[1]); })),
+              h("div", { style: { fontFamily: F_BODY, fontSize: 11.5, color: t.sub, lineHeight: 1.6, marginTop: 8 } },
+                (lookOf(A.key).muyuReset || "idle") === "idle" ? "停手 5 秒，这一轮的功德就归零。" : lookOf(A.key).muyuReset === "day" ? "当天一直攒，过了零点从头敲；底下另记一个累计。" : "一直攒着不清；想重来就点木鱼左上角的「清零」，累计的照样留着。")) : null,
             // TA在干嘛：跟谁。默认轮换（像情侣空间），也可以钉住一位
             A.isWidget && A.type === "taday" ? h("div", { style: { marginTop: 14 } },
               h("div", { style: { fontFamily: F_BODY, fontSize: 11, letterSpacing: ".14em", color: t.fog, marginBottom: 9 } }, "看谁"),
@@ -11304,12 +11351,13 @@ function MomentsFeed({
       , "data-wk": "motime"
     }, typeof timeAgoOn === "function" ? timeAgoOn(m.ts, isMine ? null : m.characterId) : timeAgo(m.ts)),
       // 只给部分人看的那条：时间后面一把小锁，点开看给谁看、不给谁看（她 2026-11-14）
-      isMine && ((m.visibleTo || []).length || (m.hiddenFrom || []).length) ? h("button", { "data-wk": "molock", onClick: () => setLockFor(v => v === m.id ? null : m.id), "aria-label": "谁可以看", style: { marginLeft: 6, fontSize: 11, opacity: .7 } }, "🔒") : null,
+      // 他们设了范围的那条也挂同一把锁（她 2026-11-26「角色能发仅我可见或者范围可见吗」）
+      ((m.visibleTo || []).length || (m.hiddenFrom || []).length) ? h("button", { "data-wk": "molock", onClick: () => setLockFor(v => v === m.id ? null : m.id), "aria-label": "谁可以看", style: { marginLeft: 6, fontSize: 11, opacity: .7 } }, "🔒") : null,
       h("span", { className: "flex-1" }), h(MomentActions, { m, open: moreFor === m.id, setOpen: v => setMoreFor(v ? m.id : null),
       onLike: () => onLike(m.id), onComment: () => { setCommenting(m.id); setCReply(null); setCText(""); },
       onPin: null, onTop: onTop && isMine ? () => onTop(m.id) : null, onDelete: onDelete ? () => setDelId(m.id) : null,
       onShare: onShare ? () => setShareM(m) : null })), lockFor === m.id ? h("div", { "data-wk": "molockline", style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6 } },
-      (m.visibleTo || []).length ? "只给这些人看：" + m.visibleTo.map(id => momentDisplayName(characters, ((characters || []).find(c => c.id === id) || {}).name || "")).filter(Boolean).join("、") : "",
+      (m.visibleTo || []).length ? (!isMine && m.visibleTo.length === 1 && m.visibleTo[0] === "me" ? "仅你可见" : "只给这些人看：" + m.visibleTo.map(id => id === "me" ? "你" : momentDisplayName(characters, ((characters || []).find(c => c.id === id) || {}).name || "")).filter(Boolean).join("、")) : "",
       (m.hiddenFrom || []).length ? ((m.visibleTo || []).length ? "；" : "") + "不给这些人看：" + m.hiddenFrom.map(id => momentDisplayName(characters, ((characters || []).find(c => String(c.id) === String(id)) || {}).name || "")).filter(Boolean).join("、") : "") : null,
     // 刷到了没吭声的那几位（只有她自己看得到）：赞过评论过的不再列
     isMine && (m.seenBy || []).length ? (() => { const done = new Set([...(m.likers || []), ...(m.comments || []).map(cm => cm.author)]);
@@ -12226,7 +12274,7 @@ function ChatThread({
   const [peekAllow, setPeekAllow] = useState(() => {   // 日常联系人默认不编，要了才勾；上回递手机时勾成什么样，这回照旧（x_peekAllow，按人记）
     const all = (window.PEEK_PHONE_SECTIONS || []).map(s => s[0]);
     try { const was = (loadJSON("x_peekAllow", {}) || {})[character && character.id]; if (Array.isArray(was)) return was.filter(k => all.includes(k)); } catch (e) {}
-    return all.filter(k => k !== "daily");
+    return all.filter(k => ["daily", "forum", "music", "memo", "journal"].indexOf(k) < 0);   // 论坛、一起听、备忘录、手记默认不勾（她 2026-11-27 加回来的，要给看自己勾）
   });
   // 上回递手机时藏了谁，这回照样勾着（群友 2026-10-31）；偷偷翻那一路也认这份
   const [peekHide, setPeekHide] = useState(() => { try { return ((loadJSON("x_peekHide", {}) || {})[character && character.id] || []).slice(); } catch (e) { return []; } });
@@ -13107,6 +13155,8 @@ function ChatThread({
     if (m.kind === "callinvite") return h(CallReceipt, { key: i, m: m, isU: m.role === "user", who: cName,
       avatar: charAvEl(), onCallBack: onCallBack });
     // 她自己的自拍（role user）靠右、配她的头像
+    if (m.kind === "peekshot" && m.shot) return h("div", { key: i, "data-wk": "cardrow", "data-me": "0", "data-kind": "peekshot", className: "py-1 flex items-start gap-2 justify-start" },
+      charAvEl(), h(PeekShotCard, { shot: m.shot }));
     if (m.kind === "selfie") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role === "user" ? null : charAvEl(),
       h("div", {
@@ -17341,6 +17391,20 @@ function DateInviteCard({ m, character, onGo, onGoMine, onAnswer, avatar, myAvat
   return h("div", { className: "py-1 flex items-start gap-2 " + (mine ? "justify-end" : "justify-start") }, !mine && avatar, open ? inside : cover, mine && myAvatar);
 }
 // TA趁她不注意偷偷翻过（她 2026-10-02）：回放看TA翻了什么、想了什么；当面问；装没看见
+// 他翻你手机时截下的那张图，后来拿出来跟你对质（她 2026-11-26「带着截图去找用户算帐」）：做成一张手机截图的样子——
+//   顶上一条小状态栏、「‹ 名字」，下面那几句气泡，她的在右、对方的在左，原话一字不改
+function PeekShotCard({ shot }) {
+  const t = useTheme(), sh = shot || {}, d = sh.ts ? new Date(sh.ts) : new Date();
+  const clock = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  return h("div", { "data-wk": "peekshot", style: { width: 230, borderRadius: 18, overflow: "hidden", background: t.bg, border: "1px solid " + t.line, boxShadow: "0 6px 18px rgba(0,0,0,.12)" } },
+    h("div", { "data-wk": "peekshotbar", style: { display: "flex", justifyContent: "space-between", padding: "6px 12px 2px", fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: t.sub } }, h("span", null, clock), h("span", null, "截图")),
+    h("div", { "data-wk": "peekshothead", style: { padding: "2px 12px 7px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, borderBottom: "1px solid " + t.line } }, "‹ " + (sh.who || "聊天")),
+    h("div", { style: { padding: "8px 10px 10px", display: "flex", flexDirection: "column", gap: 6 } },
+      (sh.lines || []).map((l, k) => h("div", { key: k, "data-wk": "peekshotline", "data-me": l.me ? "1" : "0", style: { display: "flex", flexDirection: "column", alignItems: l.me ? "flex-end" : "flex-start" } },
+        sh.group && !l.me && l.name ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, l.name) : null,
+        h("span", { style: { maxWidth: "86%", padding: "6px 9px", borderRadius: 11, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, wordBreak: "break-word",
+          background: l.me ? (t.accent || t.ink) : t.bg2, color: l.me ? "#fff" : t.ink, border: l.me ? "none" : "1px solid " + t.line } }, l.text)))));
+}
 function PeekSneakCard({ m, character, onPick }) {
   const t = useTheme();
   const st = m.state || "pending";
@@ -18442,6 +18506,8 @@ function CGlyph({ k, size = 24, color = "#1b1a17" }) {
     rerollOne: [P("M19.2 12a7.2 7.2 0 11-2.1-5.1"), P("M19.4 4.6v3.6h-3.6"), C(12, 10.4, 1.7), P("M8.9 16c.7-1.5 1.8-2.3 3.1-2.3s2.4.8 3.1 2.3")],
     // 跑团：一颗二十面骰（六边形外轮廓＋里面一个三角）
     d20: [P("M12 2.8l7.8 4.5v9.4L12 21.2l-7.8-4.5V7.3z"), P("M12 7l4.6 8H7.4z"), P("M12 2.8V7M19.8 7.3L16.6 15M4.2 7.3L7.4 15M7.4 15L4.2 16.7M16.6 15l3.2 1.7M12 21.2V15")],
+    // 集邮社：一枚齿边邮票，里头一座小山
+    stampEdge: [P("M5 4h14v16H5z"), P("M5 7h-1M5 10h-1M5 13h-1M5 16h-1M19 7h1M19 10h1M19 13h1M19 16h1M8 4V3M11 4V3M14 4V3M17 4V3M8 20v1M11 20v1M14 20v1M17 20v1"), P("M7.5 16.5l3-4 2 2.5 1.5-1.8 2.5 3.3z"), C(14.6, 8.6, 1.3)],
     // 擂台：两边各一个讲台，中间一道分隔
     podium: [P("M3.5 20.5h17"), R(4.5, 12.5, 5, 8, .8), R(14.5, 12.5, 5, 8, .8), P("M12 4.5v15"), P("M7 9.5a2 2 0 100-4 2 2 0 000 4zM17 9.5a2 2 0 100-4 2 2 0 000 4z")],
     pin: [P("M12 21.5s-6.6-6.2-6.6-10.6a6.6 6.6 0 1113.2 0c0 4.4-6.6 10.6-6.6 10.6z"), C(12, 10.9, 2.3)],
@@ -18745,6 +18811,8 @@ const MSG_MENU = {
   edit: ["编辑", "pencil"], reroll: ["重Roll", "redo"], speak: ["念出来", "wave"],
   // 只重拍这张图（她 2026-10-01）：TA 那一轮的话留着，只把这张照片重新画一遍
   reshoot: ["只重拍这张图", "picture"],
+  // 联机房里的照片（合照）存进手机相册（她 2026-11-26「还有可以保存的吧合照」）
+  saveimg: ["保存图片", "picture"],
   multi: ["多选", "checklist"], recall: ["撤回", "undo"],
   // 单独删一条（群里读者 2026-10-02：「有时候不需要多选，只需要删除这条就行」）。
   // 跟撤回不一样：撤回是TA看得见的「撤回了一条消息」，删除只是从你这边的记录里抹掉。
@@ -20381,15 +20449,31 @@ async function saveChatSelImgs(messages, ids, who, done) {
   if (r.via === "download") say("存好了 " + r.n + " 张，在「下载」里");
   if (done) done();
 }
+// 最近用过的几张留着（她 2026-11-28「邮票册翻着会闪一下」）：原来每次换一张都先清空、再从 IDB 读一遍，翻回去也一样——一清一读就是一闪。
+//   现在同一把键再出现时直接拿上次那个地址；最多留 24 张，挤出去、而且没人在用的才收回。用的人一多一少由 refs 记着
+const IDB_URL_CACHE = new Map();   // key -> { url, refs }
+const IDB_URL_MAX = 24;
+function idbUrlTrim() {
+  if (IDB_URL_CACHE.size <= IDB_URL_MAX) return;
+  for (const [k, v] of IDB_URL_CACHE) { if (IDB_URL_CACHE.size <= IDB_URL_MAX) break; if (!v.refs) { URL.revokeObjectURL(v.url); IDB_URL_CACHE.delete(k); } }
+}
+// 同一把键写进了新图、或者删了：缓存里那张作废，下次照新的读
+if (typeof window !== "undefined") window.__idbUrlDrop = k => { const v = IDB_URL_CACHE.get(k); if (!v) return; IDB_URL_CACHE.delete(k); if (!v.refs) URL.revokeObjectURL(v.url); };
 function useIdbImgUrl(imgKey) {
-  const [url, setUrl] = useState(null);
+  const [url, setUrl] = useState(() => (imgKey && IDB_URL_CACHE.has(imgKey) ? IDB_URL_CACHE.get(imgKey).url : null));
   useEffect(() => {
-    let alive = true, obj = null;
-    setUrl(null);
-    if (imgKey && typeof idbImgGet === "function") {
-      idbImgGet(imgKey).then(b => { if (alive && b && b.size > 0) { obj = URL.createObjectURL(b); setUrl(obj); } }).catch(() => {});
+    let alive = true, held = null;
+    const hold = k => { const v = IDB_URL_CACHE.get(k); if (!v) return; v.refs++; held = k; IDB_URL_CACHE.delete(k); IDB_URL_CACHE.set(k, v); setUrl(v.url); };   // 挪到最新
+    if (imgKey && IDB_URL_CACHE.has(imgKey)) hold(imgKey);
+    else {
+      setUrl(null);
+      if (imgKey && typeof idbImgGet === "function") {
+        idbImgGet(imgKey).then(b => { if (!alive || !(b && b.size > 0)) return;
+          if (!IDB_URL_CACHE.has(imgKey)) IDB_URL_CACHE.set(imgKey, { url: URL.createObjectURL(b), refs: 0 });
+          hold(imgKey); idbUrlTrim(); }).catch(() => {});
+      }
     }
-    return () => { alive = false; if (obj) URL.revokeObjectURL(obj); };
+    return () => { alive = false; if (held) { const v = IDB_URL_CACHE.get(held); if (v) v.refs = Math.max(0, v.refs - 1); idbUrlTrim(); } };
   }, [imgKey]);
   return url;
 }
@@ -26690,4 +26774,40 @@ function ChatSettings({
       fontSize: "calc(15px * var(--app-fs, 1))"
     }
   }, "从对话提取"))))))), document.body);
+}
+
+// ── 整页存图（她 2026-11-20；2026-11-27 从 phone-ui.js 搬来——日记、情书也能存长图，群友「ios 不好截图」）：「一个个弄了，合适的话；相册论坛这种不用」）─────────────
+//   查手机里那些页（邮件、账本、购物、外卖、日历、便签……）顶栏刷新键左边一颗「存图」：把这一页能往下翻的整段内容
+//   一次画成一张长图，进相册。只此一份：每个 app 只是摆这颗按钮，怎么截、怎么存都在这儿。
+//   截图库 vendor/modern-screenshot.js（MIT）点了才去载，平时不占开机。健康那一档档化验单另有自己的单张存法。
+let _shotLib = null;
+function loadShotLib() {
+  if (window.modernScreenshot) return Promise.resolve(window.modernScreenshot);
+  if (_shotLib) return _shotLib;
+  _shotLib = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "vendor/modern-screenshot.js"; sc.onload = () => window.modernScreenshot ? ok(window.modernScreenshot) : no(new Error("截图组件没载上")); sc.onerror = () => { _shotLib = null; no(new Error("截图组件没载上，网不好再点一次")); }; document.head.appendChild(sc); });
+  return _shotLib;
+}
+// 从按钮往上找这一页，再在页里挑能滚的那一块里最长的那个——那就是这一页的正文
+function phoneShotTarget(btn) {
+  let page = btn; for (let i = 0; i < 8 && page && page.parentElement; i++) page = page.parentElement;
+  const all = page ? Array.from(page.querySelectorAll("*")) : [];
+  let best = null;
+  all.forEach(el => { const st = getComputedStyle(el); if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > 40 && (!best || el.scrollHeight > best.scrollHeight)) best = el; });
+  return best;
+}
+async function savePhoneScreen(btn, name) {
+  const el = phoneShotTarget(btn);
+  if (!el) throw new Error("这一页没找到能存的内容");
+  const lib = await loadShotLib();
+  let bg = "#ffffff"; for (let n = el; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) { bg = c; break; } }
+  const url = await lib.domToPng(el, { width: el.clientWidth, height: el.scrollHeight, scale: 2, backgroundColor: bg,
+    style: { height: el.scrollHeight + "px", maxHeight: "none", overflow: "visible" } });
+  const ok = window.saveImgOriginal && await window.saveImgOriginal(url, name);
+  if (!ok) throw new Error("没存下来，再点一次");
+}
+function PhoneShotBtn({ color, name }) {
+  const [busy, setBusy] = useState(false);
+  return h("button", { "data-wk": "phoneshot", "aria-label": "这一页存成图", disabled: busy, className: "active:opacity-50 disabled:opacity-40 flex items-center justify-center",
+    onClick: async e => { const b = e.currentTarget; setBusy(true); try { await savePhoneScreen(b, name); } catch (er) { if (typeof window.__toast === "function") window.__toast("存图失败：" + ((er && er.message) || er)); } finally { setBusy(false); } },
+    style: { minWidth: 36, height: 36, padding: "0 4px", background: "transparent", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: color } }, busy ? "…" : "存图");
 }

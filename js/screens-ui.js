@@ -1794,7 +1794,11 @@ function loreBulkPatch(kind, v) {
   if (kind === "scope") return x => { const sc = Object.assign({ chat: true }, x.scope); LORE_SCOPE_UI.forEach(([k]) => { sc[k] = !!(v && v[k]); }); return { ...x, scope: sc, ensemble: false }; };
   return null;
 }
-function WorldBook({ entries, characters, onBack, onSave, onDelete, trash, onRestore, onImportMany, onBulk, onBulkDelete }) {
+// 「谁能拿到」里的「我」（群友 2026-11-28 许愿：生图提示词想跟角色分开用）：绑给「我」的那几条，画面里有你的时候才带；
+//   聊天、线下这些文字的地方不带（那里拿世界书的都是角色）。id 就叫 "me"，跟合照、相机那几处认「她」的写法一样
+const LORE_ME = { id: "me", name: "我", remark: "我（画到我时）", avatarEmoji: "🙋" };
+function WorldBook({ entries, characters: chars0, onBack, onSave, onDelete, trash, onRestore, onImportMany, onBulk, onBulkDelete }) {
+  const characters = [LORE_ME].concat(chars0 || []);
   const t = useTheme();
   const [trashOpen, setTrashOpen] = useState(false);
   const [editing, setEditing] = useState(null); // null | {__new, charIds} | entry
@@ -2067,7 +2071,7 @@ function WorldBook({ entries, characters, onBack, onSave, onDelete, trash, onRes
     editing && h(WorldBookEntryPage, {
       entry: editing.__new ? { charIds: editing.charIds } : editing, characters: characters, folders: folders, onClose: () => setEditing(null),
       onSave: data => { onSave(data); setEditing(null); },
-      onImportMany: onImportMany ? (list, bookName) => { onImportMany(list, editing.charIds || [], bookName); setEditing(null); } : null,
+      onImportMany: onImportMany ? (list, bookName, ids) => { onImportMany(list, ids || editing.charIds || [], bookName); setEditing(null); } : null,
       onDelete: editing.__new ? null : () => { onDelete(editing.id); setEditing(null); }
     }));
 }
@@ -2084,11 +2088,35 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
   const [error, setError] = useState("");
   const importRef = useRef(null), importLock = useRef(false);
   const [importing, setImporting] = useState(false);
+  // 一次导进好几条（json 多条、批量选好几份）：先停在这一页，下面那套「给谁看·分类·去哪儿」照单条一样挑，
+  //   挑好了对这几条一次生效（她 2026-11-27：原来默默存成谁都看得到，开两个世界的设定互相串）
+  const [many, setMany] = useState(null);   // { list, name }
+  const askMany = (list, name) => { setMany({ list, name }); setF(x => Object.assign({}, x, { folder: String(name || "").replace(/\.json$/i, "").trim().slice(0, 30) })); setError(""); };
   const [importError, setImportError] = useState("");
   const importDocument = async e => {
-    const input = e.target, file = input.files && input.files[0];
+    const input = e.target, files = Array.from((input.files) || []), file = files[0];
     input.value = "";
     if (!file || importLock.current) return;
+    // 一次选好几份（2026-11-26「世界书能不能批量导入」）：每份 .docx/.txt 一条、每份 .json 里有几条收几条，全部收进世界书
+    if (files.length > 1 && onImportMany) {
+      importLock.current = true; setImporting(true); setImportError("");
+      try {
+        const all = [], bad = [];
+        for (const f0 of files) {
+          try {
+            if (f0.size > 20 * 1024 * 1024 || !/\.(docx|txt|json|md)$/i.test(f0.name || "")) { bad.push(f0.name); continue; }
+            if (/\.json$/i.test(f0.name)) { const d = JSON.parse(await f0.text()); const ls = typeof loreEntriesFromJson === "function" ? loreEntriesFromJson(d) : []; if (ls.length) all.push(...ls); else bad.push(f0.name); continue; }
+            const tx = String(await readOfflineStyleDocument(f0) || "").trim(); if (!tx) { bad.push(f0.name); continue; }
+            all.push({ title: f0.name.replace(/\.(docx|txt|md)$/i, "").trim() || "导入设定", payload: tx, keyword: "", alwaysOn: true });
+          } catch (x) { bad.push(f0.name); }
+        }
+        if (!all.length) throw new Error("这几份里一条都没认出来");
+        askMany(all, "批量导入");
+        if (bad.length && typeof window !== "undefined" && window.__toast) window.__toast("有 " + bad.length + " 份没认出来：" + bad.slice(0, 3).join("、"));
+      } catch (err) { setImportError(String(err && err.message || "文件读取失败，请重新选择")); }
+      finally { importLock.current = false; setImporting(false); }
+      return;
+    }
     importLock.current = true; setImporting(true); setImportError("");
     try {
       if (!/\.(docx|txt|json)$/i.test(file.name || "")) throw new Error("请选择 .json、.docx 或 .txt 文件");
@@ -2099,7 +2127,7 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
         const list = typeof loreEntriesFromJson === "function" ? loreEntriesFromJson(d) : [];
         if (!list.length) throw new Error("这份 json 里没认出世界书词条");
         if (list.length === 1) { const one = list[0]; setF(current => ({ ...current, title: one.title, payload: one.payload, keyword: one.keyword || "", alwaysOn: !!one.alwaysOn })); return; }
-        if (onImportMany) { onImportMany(list, file.name); return; }
+        if (onImportMany) { askMany(list, file.name); return; }
         throw new Error("这份里有 " + list.length + " 条，这一页只收得下一条");
       }
       const payload = await readOfflineStyleDocument(file);
@@ -2111,7 +2139,14 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
   };
   const set = p => setF(x => Object.assign({}, x, p));
   const setScope = k => setF(x => Object.assign({}, x, { scope: Object.assign({ chat: true }, x.scope, { [k]: !(x.scope && x.scope[k]) }) }));
+  const saveMany = () => {
+    if (!LORE_SCOPE_UI.some(x => loreScopeEnabled(f, x[0]))) { setError("至少选择一个去向，否则这些永远不会被使用"); return; }
+    // 每条自己的标题、正文、关键词、常驻与否照文件里的；分类、给谁、去哪儿、顺序、启用照这一页挑的
+    const list = many.list.map(e => Object.assign({}, e, { category: f.category, scope: Object.assign({}, f.scope), priority: f.priority, enabled: f.enabled !== false }));
+    onImportMany(list, f.folder || "", (f.charIds || []).slice());
+  };
   const save = () => {
+    if (many) { saveMany(); return; }
     const payload = String(f.payload || "").trim();
     const keyword = String(f.keyword || "").trim();
     const hasScope = LORE_SCOPE_UI.some(x => loreScopeEnabled(f, x[0]));
@@ -2134,11 +2169,16 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
   return h("div", { "data-wk": "loreedit", className: "absolute inset-0 z-50 h-full flex flex-col", style: binderSkin(t) },
     h(Head, { zh: isNew ? "新建设定" : "编辑设定", sub: "给谁看、什么时候翻出来、去哪几处", bg: "transparent", onBack: onClose,
       right: isNew ? h("button", { onClick: () => importRef.current && importRef.current.click(), disabled: importing, className: "active:opacity-60 disabled:opacity-40", style: { minWidth: 40, minHeight: 40, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, importing ? "读取中" : "导入") : onDelete ? h("button", { onClick: onDelete, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.accent } }, "删除") : null }),
-    h("input", { ref: importRef, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: importDocument }),
+    h("input", { ref: importRef, type: "file", multiple: true, accept: ANY_FILE, style: { display: "none" }, onChange: importDocument }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5", style: { paddingBottom: "calc(env(safe-area-inset-bottom) * 0.4 + 30px)" } },
     importError && h("div", { role: "alert", style: { color: t.accent, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", marginTop: 8 } }, importError),
-    lbl("这条是什么", "标题是给你看的索引；分类帮助以后检索。只有「照做」「生图」会改变它怎么被用"),
-    h("input", { "data-wk": "input", value: f.title, onChange: e => { set({ title: e.target.value }); setError(""); }, placeholder: "例如：港口城的宵禁", style: field }),
+    many ? h("div", { "data-wk": "loremany", style: { marginTop: 14, padding: "12px 12px", background: t.bg2, border: "1px solid " + t.line } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, "一次导入 " + many.list.length + " 条"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, marginTop: 5 } }, "下面挑的文件夹、分类、给谁、去哪儿、顺序，对这 " + many.list.length + " 条一起生效；每条的标题、正文、关键词照文件里的。导进去以后还能一条条改。"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 6 } }, many.list.slice(0, 6).map(e => e.title || "未命名").join("、") + (many.list.length > 6 ? " 等" : "")),
+      h("button", { onClick: () => { setMany(null); setError(""); }, className: "active:opacity-60", style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "不导了")) : null,
+    lbl(many ? "放进哪里、算什么" : "这条是什么", many ? "文件夹不填就不放；分类对这几条一起生效" : "标题是给你看的索引；分类帮助以后检索。只有「照做」「生图」会改变它怎么被用"),
+    many ? null : h("input", { "data-wk": "input", value: f.title, onChange: e => { set({ title: e.target.value }); setError(""); }, placeholder: "例如：港口城的宵禁", style: field }),
     h("div", { "data-wk": "lorefolderfield", style: { display: "flex", alignItems: "center", gap: 8, marginTop: 9 } },
       h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, flexShrink: 0 } }, "文件夹"),
       h("input", { "data-wk": "input", list: "lore-folder-names", value: f.folder || "", onChange: e => set({ folder: e.target.value.slice(0, 30) }), placeholder: "不放就空着", style: Object.assign({}, field, { flex: 1, marginTop: 0 }) }),
@@ -2148,14 +2188,14 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
       "「照做」不是设定，是给 TA 的输出指令：这条被翻出来的那一轮，TA 会照着正文去做。适合「提到冰箱就发一张冰箱小卡」这种——把 HTML 模板和怎么填写进正文，配上关键词触发。") : null,
     f.category === "生图" ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, marginTop: 8 } },
       "「生图」只在画图时用：拼进发给图像接口的画面要求，聊天、线下这些地方一个字都不带。适合画风、配色、这个世界的服装建筑。选「每次常驻」就张张都带；选「按话题触发」时关键词对的是这张图的画面描述。下面「去哪几处」对它不起作用。") : null,
-    lbl("交给模型的正文", f.category === "照做" ? "写清楚什么时候、发什么、照什么格式；网页小卡的模板整块贴进来" : "只写事实、背景或规则；模型看到的是这里，不是标题"),
-    h("textarea", { "data-wk": "textarea", value: f.payload, onChange: e => { set({ payload: e.target.value }); setError(""); }, rows: 6, placeholder: "例如：港口城每晚十一点宵禁，钟声后只有持银色通行证的人可以上街。", style: Object.assign({}, field, { resize: "vertical", minHeight: 132, lineHeight: 1.65 }) }),
+    many ? null : lbl("交给模型的正文", f.category === "照做" ? "写清楚什么时候、发什么、照什么格式；网页小卡的模板整块贴进来" : "只写事实、背景或规则；模型看到的是这里，不是标题"),
+    many ? null : h("textarea", { "data-wk": "textarea", value: f.payload, onChange: e => { set({ payload: e.target.value }); setError(""); }, rows: 6, placeholder: "例如：港口城每晚十一点宵禁，钟声后只有持银色通行证的人可以上街。", style: Object.assign({}, field, { resize: "vertical", minHeight: 132, lineHeight: 1.65 }) }),
     lbl("谁能拿到", "不选角色就是公共设定；绑定后只有该角色本人或有 Ta 在场的群聊能拿到"),
     h(LoreWhoPick, { charIds: f.charIds, characters: characters, onChange: ids => set({ charIds: ids }) }),
-    lbl("什么时候出现", "常驻适合核心世界规则；触发适合只在谈到某件事时才需要的背景"),
-    h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } },
+    many ? null : lbl("什么时候出现", "常驻适合核心世界规则；触发适合只在谈到某件事时才需要的背景"),
+    many ? null : h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } },
       [[true, "每次常驻", "不等关键词"], [false, "按话题触发", "命中才注入"]].map(x => h("button", { key: String(x[0]), onClick: () => { set({ alwaysOn: x[0] }); setError(""); }, className: "active:opacity-70 text-left", style: { border: "1px solid " + (!!f.alwaysOn === x[0] ? t.ink : t.line), background: !!f.alwaysOn === x[0] ? t.ink : "transparent", color: !!f.alwaysOn === x[0] ? t.bg : t.ink, padding: "11px" } }, h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, x[1]), h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", opacity: .65, marginTop: 3 } }, x[2])))),
-    !f.alwaysOn ? h("div", { style: { marginTop: 9 } },
+    !many && !f.alwaysOn ? h("div", { style: { marginTop: 9 } },
       h("input", { "data-wk": "input", value: f.keyword, onChange: e => { set({ keyword: e.target.value }); setError(""); }, placeholder: "关键词用逗号、顿号或竖线隔开，全角半角都行", style: field }),
       toggle("把关键词当正则", "仅在你确实需要表达式匹配时打开", !!f.regex, () => set({ regex: !f.regex }))) : null,
     lbl("会去哪些地方", "只有勾中的功能可以取到这条；角色绑定和触发条件仍然继续生效"),
@@ -2175,10 +2215,10 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".06em", color: t.fog } }, "这条会怎么送出去"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, marginTop: 6 } },
         (f.charIds || []).length ? "只给：" + (f.charIds || []).map(id => { const c = (characters || []).find(x => x.id === id); return c && (c.remark || c.name); }).filter(Boolean).join("、") : "给所有角色",
-        " · ", f.alwaysOn ? "每次常驻" : "话题触发",
+        " · ", many ? "常驻或触发照各条自己的" : f.alwaysOn ? "每次常驻" : "话题触发",
         " · 去往 ", loreScopeNames(f).join(" / ") || "无")),
     error ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.accent, lineHeight: 1.5, marginTop: 12 } }, error) : null,
-    h("button", { "data-wk": "loresave", onClick: save, className: "w-full active:opacity-80", style: { marginTop: 14, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.bg2, background: t.ink, border: "none", padding: "14px" } }, "保存并交给筛选器")));
+    h("button", { "data-wk": "loresave", onClick: save, className: "w-full active:opacity-80", style: { marginTop: 14, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.bg2, background: t.ink, border: "none", padding: "14px" } }, many ? "全部导入（" + many.list.length + " 条）" : "保存并交给筛选器")));
 }
 function charWorldsSave(d) { try { localStorage.setItem(CHAR_WORLDS_KEY, JSON.stringify({ worlds: d.worlds || [], of: d.of || {} })); } catch (e) {} }
 function forumSetWorld(w) { try { localStorage.setItem(FORUM_WORLD_KEY, w || ""); } catch (e) {} try { window.dispatchEvent(new CustomEvent("lisa-forum-world")); } catch (e) {} }
@@ -2415,6 +2455,26 @@ function ForumAnonWrap(props) {
   }, [props.posts, props.comments, wRev]);
   return h(Forum, Object.assign({}, props, { posts: _av.posts, comments: _av.comments }));
 }
+// 帖子里的投票（群友 2026-11-27 许愿「论坛发帖的时候可以投票」）：票从楼里现数——来回帖的人那一楼记着投了哪项，
+//   她自己那票记在帖子上；只数已经露面的楼（还在排队的那几楼到点了才算进来）
+function ForumPoll({ post, floors, onVote }) {
+  const opts = post.poll.options, now = Date.now(), cnt = opts.map(() => 0), who = opts.map(() => []);
+  (floors || []).forEach(f => { if (!f || (f.visibleAt && f.visibleAt > now)) return;
+    [f].concat(f.replies || []).forEach(x => { if (x && x.vote != null && cnt[x.vote] != null) { cnt[x.vote]++; if (x.authorName) who[x.vote].push(x.authorName); } }); });
+  const mine = post.poll.mine;
+  if (mine != null && cnt[mine] != null) cnt[mine]++;
+  const total = cnt.reduce((a, b) => a + b, 0), max = Math.max(1, ...cnt);
+  return h("div", { "data-wk": "forumpoll", style: { marginTop: 12, border: "1px solid " + FORUM_SKIN.line, borderRadius: 12, padding: "10px 12px", background: FORUM_SKIN.paper } },
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: FORUM_SKIN.fog, marginBottom: 8 } }, "投票 · " + total + " 人投了" + (onVote ? (mine != null ? " · 再点一次你那项可以撤回" : " · 点一项投一票") : "")),
+    opts.map((o, i) => { const pct = total ? Math.round(cnt[i] * 100 / total) : 0, me = mine === i;
+      return h("button", { key: i, "data-wk": "forumpollopt", "data-on": me ? "1" : "0", disabled: !onVote, onClick: () => onVote && onVote(i), className: "w-full active:opacity-70 text-left",
+        style: { position: "relative", display: "block", overflow: "hidden", borderRadius: 8, marginBottom: 6, padding: "8px 10px", border: "1px solid " + (me ? FORUM_SKIN.accent : FORUM_SKIN.line), background: "transparent" } },
+        h("span", { style: { position: "absolute", left: 0, top: 0, bottom: 0, width: (total ? cnt[i] * 100 / total : 0) + "%", background: FORUM_SKIN.accent, opacity: cnt[i] === max && total ? .2 : .1 } }),
+        h("span", { className: "flex items-center justify-between", style: { position: "relative", gap: 8 } },
+          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: FORUM_SKIN.ink } }, (me ? "✓ " : "") + o),
+          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: FORUM_SKIN.fog, flexShrink: 0 } }, cnt[i] + " 票 · " + pct + "%")),
+        who[i].length ? h("span", { style: { position: "relative", display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: FORUM_SKIN.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, who[i].slice(0, 6).join("、") + (who[i].length > 6 ? " 等" : "")) : null); }));
+}
 function Forum({
   characters, profile, posts, comments, follows, followBack, followingOf, pms, groups, gen, forumMe, charMetaOf, forumOff, forumMasks, forumMaskNow,
   onBack, onGenBoard, onGenSearch, onLoadComments, onMoreComments, onRegenFloors, onReplyFloor, onReplySub,
@@ -2423,6 +2483,7 @@ function Forum({
   onRefreshPMs, onSendPM, onDelPMMsg, onForwardToPM, onAskWechat, onOpenWechat, onMarkPMRead, onEditMe, onEditCharMeta, onEnsureCharMeta, onToggleForumChar, onRenameCharAlt, onRegenCharAlt,
   onEditPost, onPinFloor, onDeletePost, onDeletePosts, onDeleteFloor, onClearBoard, onRenameBoard, onDropBoard,  // 删帖（她 2026-09-19）：一条一条删，或者整版清空；onDeletePosts 多选一起删
   onGenCharPosts,              // 请角色来发帖（她 2026-09-23）
+  onVotePoll,                  // 帖子里的投票（2026-11-27）
   toast
 }) {
   const t = useTheme();
@@ -2531,6 +2592,7 @@ function Forum({
   const [composer, setComposer] = useState(false);   // 我发帖
   const [cbBoard, setCbBoard] = useState("日常吧");
   const [cbTitle, setCbTitle] = useState("");
+  const [cbPoll, setCbPoll] = useState(null);   // 发帖带投票（群友 2026-11-27）：null＝不带；数组＝几个选项
   const [cbBody, setCbBody] = useState("");
   const [rTxt, setRtxt] = useState("");
   // @ 人、贴帖子（她 2026-11-21）：发帖正文、回楼、楼中楼三个框都能用；名单和认名字走 screens.js 那几个 forumAt*/forumLink*
@@ -3209,6 +3271,7 @@ function Forum({
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", lineHeight: 1.35, color: FORUM_SKIN.ink, marginTop: 11 } }, STX(p.title)),
           xhs ? xhsBody(p) : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.78, color: FORUM_SKIN.sub, marginTop: 8, whiteSpace: "pre-wrap" } }, rich(p, p.body)),
           xhsPhotos(p),   // 好几张就左右滑：贴吧样子也一样（群友 2026-10-27）
+          p.poll && (p.poll.options || []).length >= 2 ? h(ForumPoll, { post: p, floors: (comments || {})[p.id] || [], onVote: onVotePoll ? i => onVotePoll(p.id, i) : null }) : null,
           xhs ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 10 } }, forumTag(p.board) + "　编辑于 " + timeAgo(p.ts) + " " + forumIpOf(p, ipCharOf(p), p)) : h("div", { className: "mt-3 flex items-center flex-wrap", style: { gap: 8 } }, tag(p.board), h("span", { "data-wk": "forumip", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "IP属地：" + forumIpOf(p, ipCharOf(p), p))),
           xhs ? xhsBar(p) : actBar(p),
           p.authorType === "me" && onEditPost && h("button", { "data-wk": "foeditpost", onClick: () => setEditPost({ id: p.id, title: p.title || "", body: p.body || "" }), className: "active:opacity-60",
@@ -3774,9 +3837,19 @@ function Forum({
       cbAtPicker,
       h("div", { className: "flex items-center gap-2 mt-2 flex-wrap" }, linkBtn("cb"),
         h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "正文里打「@」可以点名，被点到的人下一波会来回你")),
+      // 投票：点「＋投票」展开几个选项框，两项起、最多六项；空着的那几项发帖时不算
+      cbPoll ? h("div", { "data-wk": "forumpolledit", className: "mt-3", style: { border: "1px solid " + t.line, borderRadius: 10, padding: "10px 10px 6px" } },
+        h("div", { className: "flex items-center justify-between", style: { marginBottom: 6 } },
+          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "投票 · 来回帖的人会顺手投一票"),
+          h("button", { onClick: () => setCbPoll(null), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, "不要投票了")),
+        cbPoll.map((o, i) => h("div", { key: i, className: "flex items-center gap-1.5", style: { marginBottom: 6 } },
+          h("input", { "data-wk": "input", value: o, maxLength: 30, onChange: e => setCbPoll(cbPoll.map((x, j) => j === i ? e.target.value : x)), placeholder: "选项 " + (i + 1), className: "flex-1 outline-none px-3 py-2 rounded-lg", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, background: t.bg, minWidth: 0 } }),
+          cbPoll.length > 2 ? h("button", { onClick: () => setCbPoll(cbPoll.filter((_, j) => j !== i)), "aria-label": "删掉这个选项", className: "active:opacity-60", style: { width: 28, fontSize: "calc(15px * var(--app-fs, 1))", color: t.fog } }, "×") : null)),
+        cbPoll.length < 6 ? h("button", { onClick: () => setCbPoll(cbPoll.concat([""])), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent || t.ink, padding: "2px 0 4px" } }, "＋ 再加一项") : null)
+        : h("button", { "data-wk": "forumpolladd", onClick: () => setCbPoll(["", ""]), className: "mt-2 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent || t.ink } }, "＋ 投票"),
       cardLayout ? h("div", { "data-wk": "foxhstopics", className: "flex gap-1.5 mt-2 flex-wrap" }, forumBoardsAll().map(b => chip(forumTag(b), cbBoard === b, () => setCbBoard(b))))
         : h("div", { className: "mt-2" }, cbPhotos()),
-      h("button", { onClick: () => { if (cbTitle.trim()) { onPostMine(cbBoard, cbTitle.trim(), cbBody.trim(), photoAttachValue(cbPhoto), cbAs, cbMore.map(photoAttachValue).filter(Boolean), forumMentionIds(cbBody, atCands)); setCbTitle(""); setCbBody(""); setCbPhoto(null); setCbMore([]); setComposer(false); setNav("home"); setTab(cbBoard); } }, className: "w-full mt-3 py-2.5 active:opacity-70", style: { borderRadius: 8, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, cardLayout ? "发布笔记" : "发布")),
+      h("button", { onClick: () => { if (cbTitle.trim()) { onPostMine(cbBoard, cbTitle.trim(), cbBody.trim(), photoAttachValue(cbPhoto), cbAs, cbMore.map(photoAttachValue).filter(Boolean), forumMentionIds(cbBody, atCands), (cbPoll || []).map(x => String(x || "").trim()).filter(Boolean)); setCbTitle(""); setCbBody(""); setCbPoll(null); setCbPhoto(null); setCbMore([]); setComposer(false); setNav("home"); setTab(cbBoard); } }, className: "w-full mt-3 py-2.5 active:opacity-70", style: { borderRadius: 8, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, cardLayout ? "发布笔记" : "发布")),
     // 编辑我的资料
     editPost && typeof CenterCard === "function" && h(CenterCard, { onClose: () => setEditPost(null), maxWidth: 360, wk: "centercard" },
       h("div", { style: { padding: "16px 17px 17px" } },
@@ -3973,7 +4046,25 @@ function searchTopBar({ onBack, search, setSearch, onGo, busy, placeholder, acce
       busy ? h(IPulse, { size: 19, color: iconInk }) : h(IRefresh, { size: 19, color: sub })));
   return topBar;
 }
-function Shop({ goodsImgOf, onDrawGoods, drawingGoods, onSetCartQty, payAs, initialNav, wallet, cart, orders, inventory, wish, characters, groups, kinshipCards, feed, busy, onBack, onGen, onAddCart, onRemoveCart, onCheckout, onReceiveUse, onReceiveGift, onReturn, onAskChar, onToggleWish, onUseUp, onToggleOnMe, onGiftInv, onClosetInv, onLeaveAtHis, payMasks, walletOf, toast }) {
+// 商品／菜那张图的相机键（她 2026-11-27「换成相机图标，跟朋友圈一样点开可以自己上传图或者生图」）：购物和外卖共用
+//   点开两样：从相册传一张、让 AI 画一张；传的和画的存在同一处，送礼、拿给TA看时TA都看得见
+function GoodsCamBtn({ name, desc, kind, onDraw, onUpload, busy, has, ink, small }) {
+  const [open, setOpen] = useState(null);   // 打开时记着按钮在屏幕上的位置：菜单挂到页面最上层（外卖那格小图是裁边的，挂在里面会被切掉）
+  const fileRef = useRef(null);
+  const sz = small ? 24 : 32;
+  const item = (label, fn, part) => h("button", { "data-wk": "goodscamitem", "data-part": part, onClick: e => { e.stopPropagation(); setOpen(null); fn(); }, className: "active:opacity-60",
+    style: { display: "block", width: "100%", textAlign: "left", whiteSpace: "nowrap", padding: "8px 12px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "#2b2b2b" } }, label);
+  return h("span", { style: { position: "relative", display: "inline-block" }, onClick: e => e.stopPropagation() },
+    h("button", { "data-wk": "goodsdraw", "aria-label": has ? "换一张图" : "给它配一张图", disabled: !!busy, onClick: e => { const r = e.currentTarget.getBoundingClientRect(); setOpen(v => v ? null : { top: r.bottom + 4, left: Math.max(8, Math.min(window.innerWidth - 150, r.left)) }); }, className: "active:opacity-70 flex items-center justify-center",
+      style: { width: sz, height: sz, borderRadius: 999, background: "rgba(255,255,255,.88)", boxShadow: "0 2px 6px rgba(0,0,0,.12)", opacity: busy ? .6 : 1 } },
+      busy ? h("span", { style: { fontSize: "calc(10px * var(--app-fs, 1))", color: ink } }, "…") : h(ICamera, { size: small ? 13 : 17, color: ink })),
+    open ? ReactDOM.createPortal(h("div", { onClick: e => { e.stopPropagation(); setOpen(null); }, style: { position: "fixed", inset: 0, zIndex: 9998 } },
+      h("div", { "data-wk": "goodscammenu", onClick: e => e.stopPropagation(), style: { position: "fixed", top: open.top, left: open.left, zIndex: 9999, background: "#fff", borderRadius: 12, boxShadow: "0 8px 22px rgba(0,0,0,.18)", overflow: "hidden", minWidth: 140 } },
+        onUpload ? item("从相册传一张", () => fileRef.current && fileRef.current.click(), "upload") : null,
+        onDraw ? item(has ? "让 AI 重画一张" : "让 AI 画一张", () => onDraw(name, desc, kind), "draw") : null)), document.body) : null,
+    h("input", { ref: fileRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f && onUpload) onUpload(name, f); } }));
+}
+function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQty, payAs, initialNav, wallet, cart, orders, inventory, wish, characters, groups, kinshipCards, feed, busy, onBack, onGen, onAddCart, onRemoveCart, onCheckout, onReceiveUse, onReceiveGift, onReturn, onAskChar, onToggleWish, onUseUp, onToggleOnMe, onGiftInv, onClosetInv, onLeaveAtHis, payMasks, walletOf, toast }) {
   const t = useTheme();
   const [nav, setNav] = useState(initialNav || "home"); // home | cart | my
   const [cat, setCat] = useState("recommend");
@@ -4239,9 +4330,8 @@ function Shop({ goodsImgOf, onDrawGoods, drawingGoods, onSetCartQty, payAs, init
       },
         h("div", { "data-wk": "shopdetailhero", style: { position: "relative", height: goodsImgOf && goodsImgOf(detail.name) ? 260 : 180, overflow: "hidden", background: "linear-gradient(150deg," + c.light + " 0%," + c.base + " 58%," + c.dark + " 100%)", borderRadius: "18px 18px 0 0" } },
           goodsImgOf && goodsImgOf(detail.name) ? h(GoodsPic, { imgKey: goodsImgOf(detail.name), style: { position: "absolute", inset: 0, width: "100%", height: "100%", borderRadius: "18px 18px 0 0" } }) : null,
-          onDrawGoods ? h("button", { "data-wk": "goodsdraw", onClick: () => onDrawGoods(detail.name, detail.desc, "shop"), disabled: !!drawingGoods, className: "active:opacity-70",
-            style: { position: "absolute", right: 12, top: 12, zIndex: 2, minHeight: 30, padding: "0 12px", borderRadius: 999, background: "rgba(255,255,255,.88)", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: MSHOP.ink, opacity: drawingGoods ? .6 : 1 } },
-            drawingGoods ? "在画…" : goodsImgOf(detail.name) ? "重画" : "画一张") : null,
+          onDrawGoods || onUploadGoods ? h("div", { style: { position: "absolute", right: 12, top: 12, zIndex: 2 } },
+            h(GoodsCamBtn, { name: detail.name, desc: detail.desc, kind: "shop", onDraw: onDrawGoods, onUpload: onUploadGoods, busy: !!drawingGoods, has: !!(goodsImgOf && goodsImgOf(detail.name)), ink: MSHOP.ink })) : null,
           h("div", { style: { position: "absolute", inset: 0, borderRadius: "18px 18px 0 0", background: "repeating-linear-gradient(58deg,rgba(255,255,255,.07) 0px,rgba(255,255,255,.07) 1px,rgba(255,255,255,0) 1px,rgba(255,255,255,0) 7px)" } }),
           c.word ? h("div", { style: { position: "absolute", right: 12, bottom: 12, padding: "3px 10px", borderRadius: 999, background: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: c.ink } }, c.word) : null,
           h("button", { "data-wk": "shopdetailclose", onClick: () => setDetail(null), "aria-label": "关闭", className: "active:opacity-70", style: { position: "absolute", left: 12, top: 12, width: 30, height: 30, borderRadius: 999, background: "rgba(255,255,255,.85)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: MSHOP.ink } }, "✕")),
@@ -4549,7 +4639,7 @@ function TakeoutSlotRuler({ slot, onPick, now }) {
           at != null ? h("span", { "data-wk": "tkoslotnow", "aria-label": "现在", style: { position: "absolute", left: at + "%", top: 0, width: 8, height: 8, marginLeft: -4, borderRadius: 999, background: MTAKE.deep, boxShadow: "0 0 0 2px " + MTAKE.card } }) : null));
     }));
 }
-function Takeout({ goodsImgOf, onDrawGoods, drawingGoods, payAs, wallet, orders, log, characters, groups, kinshipCards, feed, busy, onBack, onGen, onOrder, onEat, onDelOrder, onDelLog, toast, initialNav, payMasks, walletOf }) {
+function Takeout({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, payAs, wallet, orders, log, characters, groups, kinshipCards, feed, busy, onBack, onGen, onOrder, onEat, onDelOrder, onDelLog, toast, initialNav, payMasks, walletOf }) {
   // 用哪张面具点（她 2026-10-29「来我们慢慢开始分吧」，跟购物结算那一排同一个规矩）：""＝主面具
   const [payMask, setPayMask] = useState("");
   const t = useTheme();
@@ -4708,9 +4798,8 @@ function Takeout({ goodsImgOf, onDrawGoods, drawingGoods, payAs, wallet, orders,
             return h("div", { "data-wk": "tkodish", "data-on": n > 0 ? "1" : "0", key: x.uid, className: "flex", style: Object.assign({}, cardStyle, { padding: 10, marginBottom: 9, gap: 11 }) },
               toneSwatch(c, { width: 76, height: 76, borderRadius: 9, flexShrink: 0, overflow: "hidden" },
                 goodsImgOf && goodsImgOf(x.name) ? h(GoodsPic, { imgKey: goodsImgOf(x.name), style: { position: "absolute", inset: 0, width: "100%", height: "100%" } }) : null,
-                onDrawGoods ? h("button", { "data-wk": "goodsdraw", onClick: () => onDrawGoods(x.name, x.desc, "food"), disabled: !!drawingGoods, "aria-label": "给这道菜画一张", className: "active:opacity-70",
-                  style: { position: "absolute", left: 4, top: 4, zIndex: 2, minHeight: 22, padding: "0 7px", borderRadius: 999, background: "rgba(255,255,255,.86)", fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: MTAKE.ink, opacity: drawingGoods ? .6 : 1 } },
-                  drawingGoods ? "画…" : goodsImgOf(x.name) ? "重画" : "画") : null,
+                onDrawGoods || onUploadGoods ? h("div", { style: { position: "absolute", left: 4, top: 4, zIndex: 2 } },
+                  h(GoodsCamBtn, { name: x.name, desc: x.desc, kind: "food", onDraw: onDrawGoods, onUpload: onUploadGoods, busy: !!drawingGoods, has: !!(goodsImgOf && goodsImgOf(x.name)), ink: MTAKE.ink, small: true })) : null,
                 c.word && !(goodsImgOf && goodsImgOf(x.name)) ? h("div", { "data-wk": "tkodishword", style: { position: "absolute", right: 5, bottom: 5, padding: "1px 6px", borderRadius: 999, background: "rgba(255,255,255,.82)", fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: c.ink } }, c.word) : null),
               h("div", { className: "flex-1 min-w-0 flex flex-col" },
                 h("div", { "data-wk": "tkodishname", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", fontWeight: 600, color: MTAKE.ink, lineHeight: 1.35, wordBreak: "break-word" } }, x.name),
@@ -5305,7 +5394,9 @@ function ListenTogether({ profile, active, ctxFor, toast, onToChat, onListenStat
         : h("div", { style: { width: 48, height: 48, borderRadius: 999, border: "1.5px dashed " + t.fog, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, ic("note", t.fog, 20)),
       h("div", { className: "flex-1 min-w-0" },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", color: t.ink } }, partner ? "和 " + partner.name + " 一起听" : "自己听"),
-        !partner ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.55 } }, "点一下，挑个人一起听") : null),
+        !partner ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.55 } }, "点一下，挑个人一起听") : null,
+        partner && Number(data.togetherMs) >= 60000 ? h("div", { "data-wk": "listentogether", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3 } },
+          "已经一起听了 " + (() => { const m = Math.floor(Number(data.togetherMs) / 60000), hh = Math.floor(m / 60); return (hh ? hh + " 小时 " : "") + (m % 60) + " 分钟"; })()) : null),
       h("span", { "aria-hidden": "true", style: { flexShrink: 0, color: t.fog, transform: pickWho ? "rotate(90deg)" : "none", transition: "transform .15s" } }, ic("next", t.fog, 14))),
     // ⚠️这儿原来还有一行开关「让 TA 在聊天里聊这首歌」——撤掉了（她 2026-09-06：
     //   「一起听这一句不会在偷偷调用吧，能不能不要了」）。它确实在偷偷调用：
@@ -11456,7 +11547,9 @@ function DiaryEntryView({ entry, char, isMe, chars, onBack, onDelete, onSetDate,
   return h("div", { "data-wk": "dibg", "data-paper": paper, className: "h-full flex flex-col", style: pageSkin(paper, t, { corner: false }) },
     h(Head, { zh: char ? (char.remark || char.name) : "日记", sub: isMe ? "我的手记" : characterText(char, "他写的"),
       bg: "transparent", noLine: true, onBack,
-      right: h("button", { onClick: onDelete, "aria-label": "删掉", className: "active:opacity-50 flex items-center justify-center", style: { width: 34, height: 38 } }, h(ITrash, { size: 17, color: t.fog })) }),
+      // 整篇存成一张长图（群友 2026-11-27「保存他写的情书或者日记的长图，ios 不好截图」）
+      right: h("span", { className: "flex items-center" }, h(PhoneShotBtn, { color: t.sub, name: ((char ? (char.remark || char.name) : "我") + "的日记-" + String((entry && entry.title) || "").slice(0, 12)).replace(/[\\/:*?"<>|]/g, "") }),
+        h("button", { onClick: onDelete, "aria-label": "删掉", className: "active:opacity-50 flex items-center justify-center", style: { width: 34, height: 38 } }, h(ITrash, { size: 17, color: t.fog }))) }),
     h("div", { "data-copyable": "1", className: "flex-1 min-h-0 overflow-y-auto px-7 pb-16" },
       h("div", { className: "flex items-baseline", style: { gap: 9, marginTop: 10 } },
         h(DateTap, { ts: entry.ts, onPick: onSetDate, wk: "didatetap" },
@@ -13225,7 +13318,7 @@ function clothFigure(o) {
 // 标题栏、分节标题和跳转——两份渲染各画一遍的话，改一处就必然忘掉另一处。
 function CarryAll(props) {
   const t = useTheme();
-  const { char, data, gifts, busyKey, giftBusy, carryPins, onTogglePin, onDeleteItem, onEditItem, onPeek, onGen, onGenAll, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, scrollTo } = props;
+  const { char, data, gifts, busyKey, giftBusy, carryPins, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenAll, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, scrollTo } = props;
   const scRef = useRef(null);
   const secRefs = useRef({});
   const busyAll = busyKey === "__all__";
@@ -13308,11 +13401,24 @@ function CarryAll(props) {
           closetData: data.outfit,
           busyKey: busyAll ? x.key : busyKey, giftBusy,
           pinned: ((carryPins || {})[char.id] || {})[x.key] || [],
-          onTogglePin, onDeleteItem, onEditItem, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack
+          onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack
         })))));
 }
 // 版块详情：打开即自动生成，失败退回上一级；点条目看角色想法/批注
-function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, giftBusy, pinned, onTogglePin, onDeleteItem, onEditItem, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, embedded }) {
+// 衣柜场合名：点名字就地改（群友 2026-11-27 许愿「可以改衣柜里的场合名字」）；我的衣柜和TA的衣柜共用这一份
+//   改成已经有的那个名字，两组并成一组（closetRenameOcc 管）
+function OccName({ t, name, onRename, wk, style }) {
+  const [ed, setEd] = useState(null);
+  if (!onRename) return h("span", { "data-wk": wk, style }, name);
+  if (ed != null) return h("span", { className: "inline-flex items-center", style: { gap: 6 } },
+    h("input", { "data-wk": "occrenameinput", autoFocus: true, value: ed, maxLength: 8, onChange: e => setEd(e.target.value), onKeyDown: e => { if (e.key === "Enter") { onRename(ed); setEd(null); } else if (e.key === "Escape") setEd(null); },
+      style: Object.assign({}, style, { width: "7em", border: "1px solid " + t.line, borderRadius: 8, padding: "2px 7px", background: t.bg2, outline: "none" }) }),
+    h("button", { "data-wk": "occrenameok", onClick: () => { onRename(ed); setEd(null); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent || t.ink } }, "好"),
+    h("button", { onClick: () => setEd(null), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "算了"));
+  return h("button", { "data-wk": wk, onClick: () => setEd(name || ""), className: "active:opacity-60 inline-flex items-baseline", "aria-label": "改场合名", style: Object.assign({ gap: 4, textAlign: "left" }, style) },
+    name, h("span", { style: { fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, fontFamily: F_BODY } }, "✎"));
+}
+function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, giftBusy, pinned, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, embedded }) {
   const [closetKw, setClosetKw] = useState(""), [hangOpen, setHangOpen] = useState(false), [hang, setHang] = useState({ occ: "", name: "", note: "" });
   const t = useTheme();
   const sec = CARRY_SECTIONS.find(s => s.key === sectionKey) || {};
@@ -13491,7 +13597,7 @@ function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, gift
             "喜欢的那身点开 →「留着」（标 \u25c6），刷新时就不会被换掉；没留的一次最多换两身。想让 TA 穿哪身，点开点「让他换上这一身」。") : null,
           groups.map((g, gi) => h("div", { "data-wk": "carryoccasion", key: gi, style: { marginBottom: 20 } },
             g.occasion ? h("div", { className: "flex items-baseline gap-2", style: { marginBottom: 7 } },
-              h("span", { "data-wk": "carryoccasionname", style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, letterSpacing: "0.02em" } }, g.occasion),
+              h(OccName, { t, name: g.occasion, wk: "carryoccasionname", onRename: onRenameOcc ? v => onRenameOcc(char.id, g.occasion, v) : null, style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, letterSpacing: "0.02em" } }),
               h("span", { "data-wk": "carryoccasioncount", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, g.sets.length + " 套")) : null,
             bay(g.sets.map((it, si) => hanger(it, g, gi, si))))),
           addBox);
@@ -13750,7 +13856,7 @@ function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, gift
     sheetNode,
     giftNode);
 }
-function Carry({ characters, onOpenMine, onOpenMyCloset, carry, carryGifts, carryPins, selId, busyKey, giftBusy, closetBusy, onBack, onSel, onGen, onGenAll, onGenClosetMore, onGenGiftThought, onClosetGift, onClosetHang, onWear, onTogglePin, onDeleteItem, onEditItem, onPeek }) {
+function Carry({ characters, onOpenMine, onOpenMyCloset, carry, carryGifts, carryPins, selId, busyKey, giftBusy, closetBusy, onBack, onSel, onGen, onGenAll, onGenClosetMore, onGenGiftThought, onClosetGift, onClosetHang, onWear, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek }) {
   const t = useTheme();
   const [pick, setPick] = useState(false);
   const [open, setOpen] = useState(null);
@@ -13840,7 +13946,7 @@ function Carry({ characters, onOpenMine, onOpenMyCloset, carry, carryGifts, carr
   // 以前是一格一页、各自一次生成；现在整页共用一次调用。
   if (open) return h(CarryAll, {
     char, data, gifts, busyKey, giftBusy, closetBusy, carryPins,
-    onTogglePin, onDeleteItem, onEditItem, onPeek, onGen, onGenAll, onGenClosetMore, onGenGiftThought, onClosetGift, onClosetHang, onWear,
+    onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenAll, onGenClosetMore, onGenGiftThought, onClosetGift, onClosetHang, onWear,
     scrollTo: open, onBack: () => setOpen(null)
   });
   // 一格一格的抽屉，摞成一个立着的柜子——她 2026-08-29 之前那版是五个白方块
@@ -13959,7 +14065,7 @@ function Carry({ characters, onOpenMine, onOpenMyCloset, carry, carryGifts, carr
 // 在这之前压根没有正门——只能在情侣空间→照相馆里点「配一身约会装」，一次一身、
 // 还绑着某个角色。这一页是它的正门：关键词生成一次四身，也能自己挂。
 // 整页，不用半窗（施工规则/no-half-sheet.md）。
-function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onPin, onBack, masks, maskKey, onMask, hasIn, onToggleMask }) {
+function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameOcc, onPin, onBack, masks, maskKey, onMask, hasIn, onToggleMask }) {
   // 钉住的那一身：写的是「名字：说明」这一句，跟出图常服那把锁同一格
   const pinText = x => String(x.name || "").trim() + (x.note ? "：" + String(x.note).trim() : "");
   const pinned = String((profile && profile.photoOutfit) || "").trim();
@@ -14024,7 +14130,7 @@ function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onPin, on
             groups.map((g, gi) => h("div", { "data-wk": "closetgroup", key: gi, style: { marginTop: gi ? 18 : 0 } },
               h("div", { "data-wk": "closetgrouphead", className: "flex items-center", style: { gap: 8, marginBottom: 8 } },
                 h("span", { "data-wk": "closetgroupbar", style: { width: 3, height: 14, borderRadius: 3, background: t.accent || t.ink } }),
-                h("div", { "data-wk": "closetgroupname", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, g.occasion || "平常")),
+                h(OccName, { t, name: g.occasion || "平常", wk: "closetgroupname", onRename: onRenameOcc ? v => onRenameOcc(g.occasion || "", v) : null, style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } })),
               (g.sets || []).map((x, i) => h("div", { "data-wk": "closetset", key: i, style: { borderRadius: 13, border: "1px solid " + t.line, background: t.bg2, padding: "12px 13px", marginTop: i ? 8 : 0 } },
                 h("div", { className: "flex items-start", style: { gap: 10 } },
                   h("div", { "data-wk": "closetsetname", className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: 1.5, color: t.ink, wordBreak: "break-word" } }, x.name),
@@ -15080,7 +15186,8 @@ function CoupleLetters({ partner, letters, cfg, onGen, onAddMy, onReply, onRead,
         h("div", { "data-wk": "head", className: "shrink-0 flex items-center px-3 pb-1", style: { paddingTop: safeTop(8), minHeight: 50 } },
           h("button", { onClick: () => { setOpen(null); setReply(""); }, "aria-label": "返回", "data-wk": "headink", className: "active:opacity-50 flex items-center justify-center", style: { width: 40, height: 40 } }, h(IArrow, { size: 19, color: pp.ink, wk: "headink" })),
           h("div", { "data-wk": "headdim", className: "flex-1 min-w-0 text-center", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", letterSpacing: 2, color: inkA(0.42) } }, mineL ? "寄给 " + partner.name : partner.name + " 寄来"),
-          h("div", { style: { width: 40 } })),
+          // 右边原来是空着的占位：放「存图」，这封信连又及整封存成长图（群友 2026-11-27）
+          h("div", { className: "flex items-center justify-end", style: { width: 40 } }, h(PhoneShotBtn, { color: inkA(0.55), name: "情书-" + String(l.title || "给你的信").slice(0, 12).replace(/[\\/:*?\"<>|]/g, "") }))),
         h("div", { key: "lread:" + l.id, className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "6px 26px 30px", overscrollBehavior: "contain" } },
           h("div", { className: "flex items-start", style: { gap: 14, marginBottom: 16 } },
             h("div", { style: { flex: 1, minWidth: 0, paddingTop: 6 } },

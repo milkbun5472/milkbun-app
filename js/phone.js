@@ -437,7 +437,8 @@ const PHONE_GROW = {
   liked: { items: 36, mine: 16, drafts: 12, follows: 20 },
   bili: { items: 34 },
   latenight: { items: 34 },
-  clipboard: { items: 24 },
+  // 剪贴板多存一些（群友 2026-11-26「有一条特别喜欢的，还没翻过去就被挤没了」）
+  clipboard: { items: 80 },
   // 账本这几栏都是【长期挂着】的东西：欠着的没还、放过的话没收回、舍不得的一直舍不得。
   // 所以一律累积——它本来就不是「最近怎么样」，是「一直以来欠着什么」。
   tally: { debts: 14, policies: 10, statements: 22, treasures: 18, appraisals: 16 },
