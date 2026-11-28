@@ -17,7 +17,7 @@ const TWIG = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 16'><path 
 // 一弯月牙（头像角上、顶栏、时间两侧都用它）
 const MOON = (stroke, fill = "none", sw = 1.1) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M12.5 2.2 A8 8 0 1 0 17.8 13.8 A6.4 6.4 0 1 1 12.5 2.2Z' fill='${fill}' stroke='${stroke}' stroke-width='${sw}' stroke-linejoin='round'/></svg>`;
 // 顶栏下沿：两条细线夹一弯月牙，月牙尖上一粒金
-const HEADORN = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 22'><path d='M8 12 H74 M106 12 H172' stroke='${C.line}' stroke-width='.7' opacity='.8'/><circle cx='4' cy='12' r='1.3' fill='${C.line}'/><circle cx='176' cy='12' r='1.3' fill='${C.line}'/><path d='M91.5 3 A9 9 0 1 0 97.5 18.6 A7.2 7.2 0 1 1 91.5 3Z' fill='none' stroke='#E7E2E5' stroke-width='.9'/><circle cx='97.5' cy='5.5' r='1.2' fill='${C.gold}'/></svg>`;
+const HEADORN = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 34'><path d='M8 10 H74 M106 10 H172' stroke='${C.line}' stroke-width='.7' opacity='.8'/><circle cx='4' cy='10' r='1.3' fill='${C.line}'/><circle cx='176' cy='10' r='1.3' fill='${C.line}'/><path d='M91.5 1.5 A8.4 8.4 0 1 0 97.2 16.2 A6.7 6.7 0 1 1 91.5 1.5Z' fill='none' stroke='#E7E2E5' stroke-width='.9'/><circle cx='97.2' cy='3.8' r='1.1' fill='${C.gold}'/><text x='90' y='31' text-anchor='middle' font-family='Georgia,serif' font-size='7.5' letter-spacing='5' fill='${C.fog}'>W Y N N</text></svg>`;
 // 按键：加号＝一张描线塔罗牌；回复＝金眼睛的猫；发送＝一支斜插的木簪；房子＝一扇拱门、门上一弯月；更多＝三相月
 const I_TAROT = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 30' fill='none' stroke='${C.line}' stroke-width='1.1'><rect x='5' y='2' width='16' height='26' rx='1'/><rect x='7.5' y='4.5' width='11' height='21' stroke-width='.6' opacity='.6'/><path d='M13 9.5 L14.2 13 L17.8 13.2 L15 15.4 L16 18.8 L13 16.8 L10 18.8 L11 15.4 L8.2 13.2 L11.8 13Z' stroke-width='.8' stroke-linejoin='round'/><path d='M13 21.5 V23.5 M12 22.5 H14' stroke-width='.8'/></svg>`;
 const I_CAT = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='4 7 23 22'><path d='M11 27 C7.5 27 6.6 23.5 7.6 20.6 C8.6 17.6 10.8 16.3 11.4 13.6 L10.6 9.4 L12.6 11.2 C13.4 10.9 14.4 10.9 15.2 11.2 L17.2 9.4 L16.6 13.8 C17.6 16.2 19.6 18.2 19.8 21.6 C20 24.6 18.6 27 15.6 27 Z' fill='${C.solid}' stroke='${C.line}' stroke-width='.9' stroke-linejoin='round'/><path d='M19.2 25.6 C23.6 26.4 26.2 24 24.6 20.8 C23.6 18.8 21.4 19.6 22.2 21.2' fill='none' stroke='${C.line}' stroke-width='.9' stroke-linecap='round'/><ellipse cx='12.4' cy='14.2' rx='.9' ry='.55' fill='${C.eye}'/><ellipse cx='15.2' cy='14.2' rx='.9' ry='.55' fill='${C.eye}'/></svg>`;
@@ -46,10 +46,10 @@ const css = `
 
 /* 顶栏：半透明深色，不画下沿实线；名字下面一行描线月牙 */
 [data-wk="chathead"]{background:${C.bar} !important;border-bottom:none !important;box-shadow:none !important;position:relative !important;overflow:visible !important;z-index:5 !important;-webkit-backdrop-filter:blur(6px) !important;backdrop-filter:blur(6px) !important}
-[data-wk="chathead"]::after{content:"" !important;position:absolute !important;left:calc(50% - 70px) !important;top:calc(100% - 9px) !important;width:140px !important;height:17px !important;background:${svg(HEADORN)} center/contain no-repeat !important;pointer-events:none !important}
+[data-wk="chathead"]::after{content:"" !important;position:absolute !important;left:calc(50% - 80px) !important;top:calc(100% - 9px) !important;width:160px !important;height:30px !important;background:${svg(HEADORN)} center/contain no-repeat !important;pointer-events:none !important}
 [data-wk="headink"],[data-wk="headink"] *{color:${C.ink} !important}
 /* 日程条：紧贴顶栏下面（她 2026-11-28：「日程太矮了放高一点」），跟顶栏同一层半透明深色；顶上留一点给那弯月牙 */
-[data-wk="now"][data-dev="0"]{background:${C.bar} !important;border-bottom:1px solid ${C.dim} !important;padding-top:10px !important;margin-top:0 !important}
+[data-wk="now"][data-dev="0"]{background:${C.bar} !important;border-bottom:1px solid ${C.dim} !important;padding-top:26px !important;margin-top:0 !important}
 [data-wk="now"]{border-bottom-color:${C.dim} !important}
 [data-wk="now"] [data-wk="headink"]{${SERIF};letter-spacing:.06em !important}
 [data-wk="nowdot"]{background:${C.gold} !important}
@@ -81,10 +81,7 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 /* 顶栏只留她一个（她 2026-11-28）：我的那颗藏掉；她那颗大一点，黑圈、右上一口月牙缺口；名字衬线、字距拉开 */
 [data-wk="chathead"] [data-wk="headme"]{display:none !important}
 [data-wk="chathead"] img[data-wk="avatar"]{width:40px !important;min-width:40px !important;height:40px !important;aspect-ratio:1 !important;object-fit:cover !important;border-radius:50% !important;margin-right:4px !important}
-/* 顶栏名字写成 W Y N N（她的本名，示例图那样）：原名字藏起来，用 ::before 写 */
-[data-wk="chat"] [data-wk="headname"] > [data-wk="headink"]{font-size:0 !important;letter-spacing:0 !important}
-[data-wk="chat"] [data-wk="headname"] > [data-wk="headink"] > *:not(svg){display:none !important}
-[data-wk="chat"] [data-wk="headname"] > [data-wk="headink"]::before{content:"WYNN" !important;font:400 15px/1.2 Georgia,"Songti SC",serif !important;letter-spacing:.55em !important;color:${C.ink} !important;white-space:pre !important}
+[data-wk="chat"] [data-wk="headname"] > [data-wk="headink"]{font-size:18px !important;letter-spacing:.28em !important;font-weight:400 !important}
 [data-wk="chat"] [data-wk="headname"] > div:last-child{font-size:10px !important;letter-spacing:.2em !important;margin-top:2px !important}
 
 /* ───── 气泡：一张窄长的牌 ───── */
