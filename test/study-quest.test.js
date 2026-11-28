@@ -32,3 +32,18 @@ test("挂点登记、攻略写了", () => {
   for (const k of ["questentry", "sessquest", "questhearts", "questnode", "questintro", "questimg", "questheal", "questrevive", "questend"]) assert.ok(ts.includes('["' + k + '"'), k);
   assert.match(man, /### 剧情闯关/);
 });
+test("第二步：连对回血、过关结算、金冠、火苗", () => {
+  assert.match(s, /if \(ok && nq\.combo % 5 === 0\) \{ if \(nq\.heartsOn && nq\.hearts < QUEST_HEARTS\) \{ nq\.hearts \+= 1;/);
+  assert.match(s, /if \(cleared && !nq\.rescue\) setClear\(node\);/);
+  assert.match(s, /"data-wk": "questclear"/); assert.match(s, /"data-wk": "questgold"/);
+  assert.match(s, /async function buildQuestNode\(api, cur, teacher, q, k, gold\)/);
+  assert.match(s, /if \(wasGold\) \{\} else if \(nq\.nodes\[node \+ 1\]\)/);
+  assert.match(s, /const streak = studyStreak\(cur, props\.sessions\);/);
+});
+test("哪天学过只记一处：updateCurriculumReview 记，面板、这周、火苗都从它读", () => {
+  assert.match(s, /studyDays: addStudyDay\(cur\.studyDays, outcome\.ts\)/);
+  assert.match(s, /const streak = streakOf\(days, t\);/);
+  assert.match(s, /function studyStreak\(cur, sessions, now\) \{ return streakOf\(studyDayKeys\(cur, sessions\), now\); \}/);
+  assert.match(s, /studyDayKeys\(cur, sessions\)\.forEach\(function \(k\)/);
+  assert.equal((s.match(/cursor\.setDate\(cursor\.getDate\(\) - 1\)/g) || []).length, 2, "只有 streakOf 那一处在往回数");
+});
