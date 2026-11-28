@@ -2742,11 +2742,15 @@
       background: primary ? accent : STUDY_SKIN.paper, color: primary ? STUDY_SKIN.paper : STUDY_SKIN.ink, border: "1px solid " + (primary ? accent : STUDY_SKIN.line) }; };
     const small = { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: STUDY_SKIN.fog };
     const body = { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: 1.85, whiteSpace: "pre-wrap" };
-    const heartsTag = q && q.heartsOn ? h("span", { "data-wk": "questhearts", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.red } }, "♥ " + q.hearts + "/" + QUEST_HEARTS) : null;
+    const A = function (c, a) { return typeof paletteAlpha === "function" ? paletteAlpha(c, a) : c; };
+    const GOLD = "#c9a24a";
+    const kf = h("style", null, "@keyframes qPulse{0%{box-shadow:0 0 0 0 " + A(accent, "55") + "}70%{box-shadow:0 0 0 14px " + A(accent, "00") + "}100%{box-shadow:0 0 0 0 " + A(accent, "00") + "}}@keyframes qBob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-4px)}}@keyframes qPop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}");
+    const heartsTag = q && q.heartsOn ? h("span", { "data-wk": "questhearts", style: { display: "inline-flex", alignItems: "center", gap: 2, padding: "3px 9px", borderRadius: 999, background: A(STUDY_SKIN.red, "1c"), fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.red, letterSpacing: "-.5px" } },
+      Array.from({ length: QUEST_HEARTS }).map(function (_, i) { return h("span", { key: i, style: { opacity: i < q.hearts ? 1 : .22 } }, "♥"); })) : null;
     const page = function (title, kids, foot) {
       return h("div", { "data-wk": "studypage", "data-part": "quest", className: "h-full flex flex-col", style: { background: STUDY_SKIN.desk } },
         h(StudyHead, { zh: title, en: cur.subject, mode: cur.mode, onBack: function () { if (clear != null) { setClear(null); } else if (heal) { setHeal(null); setLast(null); } else if (node != null) { setNode(null); setLast(null); } else if (openId) setOpenId(null); else props.onBack(); }, right: heartsTag || undefined }),
-        h("div", { className: "flex-1 min-h-0 overflow-y-auto px-4 pb-6" }, kids), foot ? h(StudyFooter, null, foot) : null);
+        h("div", { className: "flex-1 min-h-0 overflow-y-auto px-4 pb-6" }, kf, kids), foot ? h(StudyFooter, null, foot) : null);
     };
     function needApi() { if (!api) { props.toast && props.toast("请先到设置配置 API"); return true; } return false; }
     async function drawNode(nq, k) {
@@ -2900,11 +2904,19 @@
     if (clear != null && !q.rescue) {
       const m = q.nodes[clear], okN = m.res.filter(function (r) { return r.ok; }).length, wrongs = m.res.filter(function (r) { return !r.ok; });
       const causes = {}; wrongs.forEach(function (r) { const it = items.find(function (y) { return y.key === r.k; }); const c = it && it.cause; if (c && MISTAKE_CAUSE[c]) causes[MISTAKE_CAUSE[c].zh] = (causes[MISTAKE_CAUSE[c].zh] || 0) + 1; });
-      const stat = function (big, label) { return h("div", { className: "flex-1", style: { textAlign: "center" } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(28px * var(--app-fs, 1))", color: STUDY_SKIN.ink } }, big), h("div", { style: small }, label)); };
-      return page("过关", h("section", { "data-wk": "questclear", style: Object.assign({ marginTop: 14 }, paper) },
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: accent } }, "第 " + (clear + 1) + " 关 · " + m.title + (m.gold ? " · 金冠" : "")),
-          h("div", { className: "flex", style: { marginTop: 12 } }, stat(okN + "/" + m.res.length, "答对"), q.heartsOn ? stat(String(wrongs.length), "用掉的心") : null, stat(String(m.best || 0), "最长连对")),
-          wrongs.length ? h("div", { style: Object.assign({ marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + STUDY_SKIN.line }, small) },
+      const tone = m.gold ? GOLD : accent;
+      const stat = function (big, label, c) { return h("div", { className: "flex-1", style: { textAlign: "center", padding: "10px 4px 9px", borderRadius: 12, border: "2px solid " + A(c, "55"), background: A(c, "12") } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: c, fontWeight: 600 } }, label),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(24px * var(--app-fs, 1))", color: STUDY_SKIN.ink, marginTop: 2 } }, big)); };
+      return page("过关", h("section", { "data-wk": "questclear", style: { marginTop: 18, textAlign: "center" } },
+          h("div", { style: { width: 112, height: 112, margin: "0 auto", borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column",
+            background: "radial-gradient(circle at 35% 30%," + A(tone, "cc") + "," + tone + ")", color: STUDY_SKIN.paper, border: "4px solid " + STUDY_SKIN.paper, boxShadow: "0 8px 0 " + A(tone, "77") + ", 0 14px 30px " + A(tone, "33"), animation: "qPop .35s ease-out" } },
+            h("div", { style: { fontSize: "calc(34px * var(--app-fs, 1))", lineHeight: 1 } }, m.gold ? "♛" : "✓"),
+            h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", marginTop: 4 } }, "过关")),
+          h("div", { style: { marginTop: 18, fontFamily: F_DISPLAY, fontSize: "calc(18px * var(--app-fs, 1))", color: STUDY_SKIN.ink } }, m.title),
+          h("div", { style: Object.assign({ marginTop: 3 }, small) }, "第 " + (clear + 1) + " 关" + (m.gold ? " · 金冠" : "") + (m.boss ? " · 关底" : "")),
+          h("div", { className: "flex", style: { gap: 8, marginTop: 18 } }, stat(okN + "/" + m.res.length, "答对", accent), q.heartsOn ? stat(String(wrongs.length), "用掉的心", STUDY_SKIN.red) : null, stat(String(m.best || 0), "最长连对", GOLD)),
+          wrongs.length ? h("div", { style: Object.assign({ marginTop: 14, textAlign: "left", padding: "10px 12px", borderRadius: 12, background: STUDY_SKIN.paper }, small) },
             "错在：" + (Object.keys(causes).length ? Object.keys(causes).map(function (c) { return c + " " + causes[c]; }).join("、") : "还没标原因（错题本里能标）")) : null,
           h("div", { style: Object.assign({ marginTop: 8 }, small) }, "这关 " + m.res.length + " 道都记进了复习时间表" + (wrongs.length ? "，错的 " + wrongs.length + " 道进了错题本" : "") + "。")),
         h("button", { "data-wk": "questcleardone", onClick: function () { setClear(null); }, className: "active:opacity-70", style: btn(true) }, q.status === "done" && clear === q.nodes.length - 1 ? "看看结局" : "回地图"));
@@ -2915,7 +2927,7 @@
         h("section", { "data-wk": "studycard", style: Object.assign({ marginTop: 14 }, paper) },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: accent } }, "错题本里的一道 · 答对回一颗心"),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.6, color: STUDY_SKIN.ink, marginTop: 6, whiteSpace: "pre-wrap" } }, x.prompt),
-          last ? h("div", { style: { marginTop: 10, paddingTop: 10, borderTop: "1px dashed " + STUDY_SKIN.line } },
+          last ? h("div", { "data-wk": "questfeedback", "data-ok": last.ok ? "1" : "0", style: { marginTop: 12, padding: "11px 13px", borderRadius: 12, background: A(last.ok ? accent : STUDY_SKIN.red, "1a"), border: "1px solid " + A(last.ok ? accent : STUDY_SKIN.red, "44"), animation: "qPop .22s ease-out" } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 600, color: last.ok ? accent : STUDY_SKIN.red } }, last.ok ? "对了 · ♥ +1" : "还不对，心不扣"),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, marginTop: 4 } }, "答案：" + quizAnswerText(x, x.answer)),
             x.explanation ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: STUDY_SKIN.sub, lineHeight: 1.7, marginTop: 4 } }, x.explanation) : null) : null),
@@ -2936,13 +2948,19 @@
     if (n) {
       const ok = n.res.filter(function (r) { return r.ok; }).length;
       return page("第 " + (node + 1) + " 关 · " + n.title, h(React.Fragment, null,
-        h("section", { "data-wk": "questintro", style: Object.assign({ marginTop: 14 }, paper) },
+        // 这一关走到哪儿：一条进度
+        h("div", { className: "flex items-center", style: { gap: 8, marginTop: 12 } },
+          h("div", { className: "flex-1", style: { height: 10, borderRadius: 99, background: A(accent, "22"), overflow: "hidden" } },
+            h("div", { style: { width: Math.round(Math.min(n.qi, n.qs.length) / Math.max(1, n.qs.length) * 100) + "%", height: "100%", borderRadius: 99, background: n.goldRun ? GOLD : accent, transition: "width .35s" } })),
+          h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12px * var(--app-fs, 1))", color: n.goldRun ? GOLD : accent } }, n.goldRun ? "♛ 金冠" : n.boss ? "关底" : "第 " + (node + 1) + " 关")),
+        h("section", { "data-wk": "questintro", style: Object.assign({}, paper, { marginTop: 12, borderLeft: "4px solid " + (n.goldRun ? GOLD : accent), borderRadius: "6px 16px 16px 6px" }) },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: STUDY_SKIN.ink, marginBottom: 6 } }, n.title),
           h("div", { style: body }, n.intro),
           q.img ? h(QuestImg, { k: n.img || null, pending: imgBusy && !n.img }) : null),
         x ? h("section", { "data-wk": "studycard", style: Object.assign({ marginTop: 10 }, paper) },
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: accent } }, (n.qi + 1) + " / " + n.qs.length + (n.boss ? " · 关底" : "")),
+          h("span", { style: { display: "inline-block", padding: "2px 9px", borderRadius: 999, background: A(accent, "1c"), fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: accent } }, "第 " + (n.qi + 1) + " 问 · 共 " + n.qs.length),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.6, color: STUDY_SKIN.ink, marginTop: 6, whiteSpace: "pre-wrap" } }, x.prompt),
-          last ? h("div", { style: { marginTop: 10, paddingTop: 10, borderTop: "1px dashed " + STUDY_SKIN.line } },
+          last ? h("div", { "data-wk": "questfeedback", "data-ok": last.ok ? "1" : "0", style: { marginTop: 12, padding: "11px 13px", borderRadius: 12, background: A(last.ok ? accent : STUDY_SKIN.red, "1a"), border: "1px solid " + A(last.ok ? accent : STUDY_SKIN.red, "44"), animation: "qPop .22s ease-out" } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 600, color: last.ok ? accent : STUDY_SKIN.red } }, last.ok ? "对了" + (last.bonus ? " · " + last.bonus : "") : (last.partial ? "半对" : "不对") + (q.heartsOn ? " · ♥ -1" : "")),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, marginTop: 4 } }, "答案：" + quizAnswerText(x, x.answer)),
             x.explanation ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: STUDY_SKIN.sub, lineHeight: 1.7, marginTop: 4 } }, x.explanation) : null,
@@ -2957,22 +2975,43 @@
 
     // ── 地图：一条往上走的路，一关一个点 ──
     const doneAll = q.status === "done";
+    const nDone = q.nodes.filter(function (m) { return m.state === "done"; }).length;
+    const GAP = 104, W = 300, cx = function (i) { return W / 2 + [0, 52, 74, 52, 0, -52, -74, -52][i % 8]; }, cy = function (i) { return 48 + i * GAP; };
+    const H = cy(q.nodes.length - 1) + 70;
+    const seg = function (i) { const x0 = cx(i), y0 = cy(i), x1 = cx(i + 1), y1 = cy(i + 1); return "M" + x0 + " " + y0 + " C" + x0 + " " + (y0 + GAP / 2) + " " + x1 + " " + (y1 - GAP / 2) + " " + x1 + " " + y1; };
     return page(q.title, h(React.Fragment, null,
-      h("section", { style: Object.assign({ marginTop: 14 }, paper) },
-        h("div", { style: body }, q.premise),
-        h("div", { style: Object.assign({ marginTop: 6 }, small) }, (q.genre ? q.genre + " · " : "") + (q.src === "lesson" ? "按这节课的大纲" : "到点的复习和错题") + (q.you ? " · " + (teacher ? teacher.name : "TA") + "是" + q.you : ""))),
-      h("div", { "data-wk": "questmap", style: { position: "relative", padding: "18px 0 6px" } },
+      // 开场那张：题材签、剧情名、开场、走到第几关
+      h("section", { "data-wk": "questbanner", style: { marginTop: 14, padding: "16px 16px 14px", borderRadius: 16, background: "linear-gradient(150deg," + A(accent, "2e") + "," + A(accent, "0c") + ")", border: "1px solid " + A(accent, "40"), position: "relative", overflow: "hidden" } },
+        h("div", { className: "flex items-center", style: { gap: 6 } },
+          q.genre ? h("span", { style: { padding: "2px 9px", borderRadius: 999, background: accent, color: STUDY_SKIN.paper, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))" } }, q.genre) : null,
+          h("span", { style: small }, q.src === "lesson" ? "按这节课的大纲" : "到点的复习和错题")),
+        h("div", { style: { marginTop: 8, fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: STUDY_SKIN.ink, letterSpacing: ".02em" } }, q.title),
+        h("div", { style: Object.assign({ marginTop: 6 }, body, { fontSize: "calc(13.5px * var(--app-fs, 1))", color: STUDY_SKIN.sub }) }, q.premise),
+        q.you ? h("div", { style: Object.assign({ marginTop: 6 }, small) }, (teacher ? teacher.name : "TA") + "在这段剧情里是" + q.you) : null,
+        h("div", { className: "flex items-center", style: { gap: 8, marginTop: 12 } },
+          h("div", { className: "flex-1", style: { height: 8, borderRadius: 99, background: A(accent, "22"), overflow: "hidden" } },
+            h("div", { style: { width: Math.round(nDone / q.nodes.length * 100) + "%", height: "100%", borderRadius: 99, background: accent, transition: "width .4s" } })),
+          h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12px * var(--app-fs, 1))", color: accent } }, nDone + " / " + q.nodes.length))),
+      // 地图：一条弯着往下走的路，走过的那段实线、没走的虚线；一关一个按得下去的圆钮
+      h("div", { "data-wk": "questmap", style: { position: "relative", width: W, height: H, margin: "44px auto 6px" } },
+        h("svg", { width: W, height: H, style: { position: "absolute", left: 0, top: 0, overflow: "visible" }, "aria-hidden": "true" },
+          q.nodes.slice(0, -1).map(function (m, i) { const walked = m.state === "done";
+            return h("path", { key: i, d: seg(i), fill: "none", stroke: walked ? A(accent, "aa") : A(accent, "40"), strokeWidth: 7, strokeLinecap: "round", strokeDasharray: walked ? "none" : "0.1 14" }); })),
         q.nodes.map(function (m, i) {
-          const off = [0, 46, 66, 46, 0, -46, -66, -46][i % 8], st = m.state, here = st === "open";
-          const size = m.boss ? 76 : 62;
-          return h("div", { key: m.id, className: "flex flex-col items-center", style: { marginTop: i ? 14 : 0, transform: "translateX(" + off + "px)" } },
-            h("button", { "data-wk": "questnode", "data-state": st, disabled: st === "locked" || !!busy, onClick: function () { enter(i); }, className: "active:opacity-70",
-              style: { width: size, height: size, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center",
-                fontFamily: F_DISPLAY, fontSize: m.boss ? "calc(15px * var(--app-fs, 1))" : "calc(18px * var(--app-fs, 1))",
-                background: st === "done" ? (m.gold ? "#c9a24a" : accent) : here ? STUDY_SKIN.paper : STUDY_SKIN.line, color: st === "done" ? STUDY_SKIN.paper : here ? accent : STUDY_SKIN.fog,
-                border: (here ? 3 : 1) + "px solid " + (st === "locked" ? STUDY_SKIN.line : accent), boxShadow: st === "locked" ? "none" : "0 5px 0 " + (st === "done" ? STUDY_SKIN.ink : accent) + "33" } },
-              st === "done" ? (m.gold ? "♛" : "✓") : m.boss ? "关底" : String(i + 1)),
-            h("div", { style: { marginTop: 7, maxWidth: 170, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: st === "locked" ? STUDY_SKIN.fog : STUDY_SKIN.ink } }, m.title));
+          const st = m.state, here = st === "open", size = m.boss ? 78 : 64;
+          const face = st === "done" ? (m.gold ? GOLD : accent) : here ? accent : STUDY_SKIN.paper2;
+          return h("div", { key: m.id, style: { position: "absolute", left: cx(i), top: cy(i), transform: "translate(-50%,-50%)", display: "flex", flexDirection: "column", alignItems: "center" } },
+            here && !busy ? h("div", { style: { position: "absolute", left: "50%", top: -40, transform: "translateX(-50%)", whiteSpace: "nowrap", padding: "4px 10px", borderRadius: 9, background: STUDY_SKIN.paper, border: "2px solid " + accent, color: accent, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", fontWeight: 600, animation: "qBob 1.6s ease-in-out infinite" } }, m.intro ? "接着打" : "从这里开始") : null,
+            h("button", { "data-wk": "questnode", "data-state": st, disabled: st === "locked" || !!busy, onClick: function () { enter(i); }, className: "active:translate-y-1",
+              style: { width: size, height: size, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", position: "relative",
+                fontFamily: F_DISPLAY, fontSize: m.boss ? "calc(15px * var(--app-fs, 1))" : "calc(20px * var(--app-fs, 1))", fontWeight: 600,
+                background: st === "locked" ? STUDY_SKIN.paper2 : "radial-gradient(circle at 35% 30%," + A(face, "cc") + "," + face + ")",
+                color: st === "locked" ? STUDY_SKIN.fog : STUDY_SKIN.paper,
+                border: "3px solid " + (st === "locked" ? STUDY_SKIN.line : STUDY_SKIN.paper),
+                boxShadow: (st === "locked" ? "0 5px 0 " + STUDY_SKIN.line : "0 6px 0 " + A(face === GOLD ? GOLD : accent, "88")) + (here ? ", 0 0 0 0 " + A(accent, "55") : ""),
+                animation: here ? "qPulse 1.8s ease-out infinite" : "none" } },
+              st === "done" ? (m.gold ? "♛" : "✓") : st === "locked" ? (m.boss ? "关底" : "🔒") : m.boss ? "关底" : String(i + 1)),
+            h("div", { style: { marginTop: 9, maxWidth: 150, textAlign: "center", padding: "1px 8px", borderRadius: 8, background: A(STUDY_SKIN.paper, "d9"), position: "relative", zIndex: 1, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.35, color: st === "locked" ? STUDY_SKIN.fog : STUDY_SKIN.ink, fontWeight: here ? 600 : 400 } }, m.title));
         })),
       doneAll ? h("section", { "data-wk": "questend", style: Object.assign({ marginTop: 14 }, paper) },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: accent } }, "通关"),
