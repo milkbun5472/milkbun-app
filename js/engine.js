@@ -8838,7 +8838,9 @@ async function saveFile(file, opt) {
   if (!(opt && opt.noShare) && typeof navigator !== "undefined" && navigator.share && !_isAndroid() && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
     const t0 = Date.now();
     try {
-      await navigator.share({ files: [file], title: file.name });
+      // 图片只交文件、不带 title（她 2026-11-28：分享面板里没有「存储图像」）：iOS 见到文件以外还跟着一段字，就当成「分享一条带图的内容」，
+      //   相册那一项不出；别的文件照旧带名字
+      await navigator.share(/^image\//.test(file.type || "") ? { files: [file] } : { files: [file], title: file.name });
       return "share";
     } catch (e) {
       if (e && (e.name === "AbortError" || /abort|cancel/i.test(String(e.message || ""))) && Date.now() - t0 > 1000) return "cancel";
