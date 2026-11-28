@@ -72,8 +72,11 @@ button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-rad
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
 [data-wk="msg"][data-me="0"] [data-wk="avatar"],[data-wk="cardrow"][data-me="0"] [data-wk="avatar"],[data-wk="rpsingle"] > [data-wk="avatar"]:first-child,[data-wk="chathead"] [data-wk="headname"] img[data-wk="avatar"]{border-color:#000 !important}
 [data-wk="msg"] [data-wk="avatar"]::before,[data-wk="msg"] [data-wk="avatar"]::after,[data-wk="cardrow"] [data-wk="avatar"]::after,[data-wk="rpsingle"] > [data-wk="avatar"]::after{content:none !important}
-[data-wk="chathead"] [data-wk="headme"]{display:inline-flex !important;position:relative !important;overflow:visible !important;flex-shrink:0 !important}
-[data-wk="chathead"] [data-wk="headme"] > *,[data-wk="chathead"] [data-wk="headme"] img,[data-wk="chathead"] img[data-wk="avatar"]{width:30px !important;min-width:30px !important;height:30px !important;aspect-ratio:1 !important;object-fit:cover !important;border-radius:50% !important}
+/* 顶栏只留她一个（她 2026-11-28）：我的那颗藏掉；她那颗大一点，黑圈、右上一口月牙缺口；名字衬线、字距拉开 */
+[data-wk="chathead"] [data-wk="headme"]{display:none !important}
+[data-wk="chathead"] img[data-wk="avatar"]{width:40px !important;min-width:40px !important;height:40px !important;aspect-ratio:1 !important;object-fit:cover !important;border-radius:50% !important;border:1px solid #000 !important;margin-right:4px !important}
+[data-wk="chat"] [data-wk="headname"] > [data-wk="headink"]{font-size:18px !important;letter-spacing:.28em !important;font-weight:400 !important}
+[data-wk="chat"] [data-wk="headname"] > div:last-child{font-size:10px !important;letter-spacing:.2em !important;margin-top:2px !important}
 
 /* ───── 气泡：一张窄长的牌 ───── */
 [data-wk="bubble"][data-kind="text"]{position:relative !important;overflow:visible !important;${CARD(C.card)};box-shadow:0 6px 14px rgba(0,0,0,.45) !important;color:${C.ink} !important;${SERIF};letter-spacing:.09em !important;padding:10px 18px !important}
