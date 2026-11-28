@@ -45,7 +45,7 @@ test('② 刷更多不许伪造「回复我」，失败就是这一轮没人说�
   const pre = src.slice(src.indexOf('const prefixFor ='), src.indexOf('reps.forEach('));
   // 原档默认回我；2026-10-20 起可以回评论区里真说过话的别人（大家一起聊）
   assert.ok(pre.includes('if (!more) return "回复 " + (okTo && to !== meName ? to : meName)'), '原档默认回我、只认真说过话的人');
-  assert.ok(pre.includes('inThreadNames.includes(to)'),
+  assert.ok(pre.includes('momReplyName(r.replyTo, inThreadNames.concat(batchNames.slice(0, i)))'),
     'more 档的「回复谁」只许认评论区里真出现过的名字');
 });
 
