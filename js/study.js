@@ -2420,7 +2420,7 @@
       h(StudyCalendar, { dayKeys: d.dayKeys, goalDone: d.goal.done, accent: accent }),
       // 今天的目标：两件小事，都齐了日历上今天那格打勾
       h("div", { className: "flex flex-wrap", style: { gap: "4px 14px", marginTop: 9 } },
-        [[d.goal.studied, "今天学过一会儿"], [d.goal.reviewsClear, "到点的复习清零"]].map(function (g) {
+        dailyTasks(props.curriculum || props.cur || null, d.goal).map(function (t) { return [t.done, t.zh]; }).map(function (g) {
           return h("span", { key: g[1], className: "flex items-center", style: { gap: 5, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: g[0] ? accent : STUDY_SKIN.fog } },
             h("span", { style: { width: 14, height: 14, borderRadius: 4, border: "1.5px solid " + (g[0] ? accent : STUDY_SKIN.line), background: g[0] ? accent : "transparent",
               color: STUDY_SKIN.paper, fontSize: "calc(10px * var(--app-fs, 1))", lineHeight: "11px", textAlign: "center" } }, g[0] ? "✓" : ""), g[1]);
@@ -2612,6 +2612,24 @@
   //   复习卡走 answerReviewItem。闯一局就算复习过一次，不另记一份。存档挂在这门课上（cur.quests），每答一题存一次。
   const QUEST_CAP = 6, QUEST_HEARTS = 5;
   const QUEST_GENRES = ["悬疑破案", "修仙", "末日逃生", "校园", "冒险寻宝", "宫廷"];
+  // 每日任务（她 2026-11-28「每日任务」，跟学习面板那两件每日目标合成一份）：
+  //   前两件就是面板原来那两件（今天学过、到点的复习清零），日历那格打勾仍只看这两件；
+  //   后三件是闯关的，记在课程上 questDaily（只记今天，换一天自己清零）
+  function questDailyOf(cur) { const d = cur && cur.questDaily; return d && d.day === studyDayKey(Date.now()) ? d : { day: studyDayKey(Date.now()), cleared: 0, combo: 0, healed: 0 }; }
+  function bumpQuestDaily(curId, fn) { const f = findCurriculum(curId); if (!f) return; const d = Object.assign({}, questDailyOf(f)); fn(d); saveCurriculum(Object.assign({}, f, { questDaily: d })); }
+  function dailyTasks(cur, goal) {
+    const qd = questDailyOf(cur);
+    return [{ k: "studied", zh: "今天学过一会儿", done: !!(goal && goal.studied) }, { k: "reviews", zh: "到点的复习清零", done: !!(goal && goal.reviewsClear) },
+      { k: "clear", zh: "闯过一关", done: qd.cleared >= 1, quest: true }, { k: "combo", zh: "连对 5 道", done: qd.combo >= 5, quest: true }, { k: "heal", zh: "练一道错题", done: qd.healed >= 1, quest: true }];
+  }
+  // 奖杯墙：通关一局留一枚章（存档最多 6 局会挤掉，章单独存，最多 60 枚）；后来补打的金冠也记到章上
+  function stampTrophy(curId, q) {
+    const f = findCurriculum(curId); if (!f) return;
+    const gold = q.nodes.filter(function (m) { return m.gold; }).length;
+    const list = (Array.isArray(f.questTrophies) ? f.questTrophies : []).filter(function (t) { return t.id !== q.id; });
+    const old = (f.questTrophies || []).find(function (t) { return t.id === q.id; });
+    saveCurriculum(Object.assign({}, f, { questTrophies: list.concat([{ id: q.id, title: q.title, genre: q.genre || "", ts: old ? old.ts : Date.now(), nodes: q.nodes.length, gold: gold }]).slice(-60) }));
+  }
   function questsOf(cur) { return Array.isArray(cur && cur.quests) ? cur.quests : []; }
   function saveQuest(curId, q) {
     const f = findCurriculum(curId); if (!f) return;
@@ -2746,7 +2764,6 @@
     const [clear, setClear] = useState(null);         // 刚过的那一关：结算页           // 练错题回血：正在答的那张复习卡的 key
     const [setup, setSetup] = useState(function () { return { sessionId: props.sessionId || "", fromUnit: props.fromUnit || "", genre: "", hearts: true, img: false }; });
     const quests = questsOf(cur).slice().reverse();
-    const streak = studyStreak(cur, props.sessions);
     const q = openId ? questsOf(cur).find(function (x) { return x.id === openId; }) : null;
     const put = function (nq) { saveQuest(cur.id, nq); refresh(); };
     const paper = { padding: "15px 16px", background: STUDY_SKIN.paper, border: "1px solid " + STUDY_SKIN.line, borderRadius: "4px 14px 14px 4px", boxShadow: "0 4px 12px " + STUDY_SKIN.shadow };
@@ -2759,6 +2776,17 @@
     const kf = h("style", null, "@keyframes qPulse{0%{box-shadow:0 0 0 0 " + A(accent, "55") + "}70%{box-shadow:0 0 0 14px " + A(accent, "00") + "}100%{box-shadow:0 0 0 0 " + A(accent, "00") + "}}@keyframes qBob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-4px)}}@keyframes qPop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}");
     const heartsTag = q && q.heartsOn ? h("span", { "data-wk": "questhearts", style: { display: "inline-flex", alignItems: "center", gap: 2, padding: "3px 9px", borderRadius: 999, background: A(STUDY_SKIN.red, "1c"), fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.red, letterSpacing: "-.5px" } },
       Array.from({ length: QUEST_HEARTS }).map(function (_, i) { return h("span", { key: i, style: { opacity: i < q.hearts ? 1 : .22 } }, "♥"); })) : null;
+    const streak = studyStreak(cur, props.sessions);
+    const tasks = dailyTasks(cur, studyDashboard(cur, props.sessions).goal);
+    const dailyRow = h("section", { "data-wk": "questdaily", style: { marginTop: 12, padding: "10px 12px", borderRadius: 14, background: STUDY_SKIN.paper, border: "1px solid " + STUDY_SKIN.line } },
+      h("div", { className: "flex items-center", style: { gap: 6 } },
+        h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink } }, "今日任务"),
+        h("span", { style: small }, tasks.filter(function (t) { return t.done; }).length + " / " + tasks.length),
+        streak ? h("span", { "data-wk": "queststreak", style: Object.assign({ marginLeft: "auto", color: "#d9705f" }, small) }, "🔥 连着学了 " + streak + " 天") : null),
+      h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } }, tasks.map(function (t) {
+        return h("span", { key: t.k, "data-done": t.done ? "1" : "0", style: { display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 9px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))",
+          background: t.done ? A(accent, "1f") : "transparent", border: "1px solid " + (t.done ? A(accent, "66") : STUDY_SKIN.line), color: t.done ? accent : STUDY_SKIN.sub } }, (t.done ? "✓ " : "") + t.zh);
+      })));
     const page = function (title, kids, foot) {
       return h("div", { "data-wk": "studypage", "data-part": "quest", className: "h-full flex flex-col", style: { background: STUDY_SKIN.desk } },
         h(StudyHead, { zh: title, en: cur.subject, mode: cur.mode, onBack: function () { if (clear != null) { setClear(null); } else if (heal) { setHeal(null); setLast(null); } else if (node != null) { setNode(null); setLast(null); } else if (openId) setOpenId(null); else props.onBack(); }, right: heartsTag || undefined }),
@@ -2813,7 +2841,7 @@
         const nq = JSON.parse(JSON.stringify(questsOf(findCurriculum(cur.id)).find(function (y) { return y.id === q.id; }) || q));
         const ok = result === "correct";
         // 练错题回血（多邻国的「练习补心」）：答对回一颗，答错不扣
-        if (heal) { if (ok) nq.hearts = Math.min(QUEST_HEARTS, nq.hearts + 1); put(nq); setLast({ ok: ok, partial: result === "partial", answer: v, key: key, heal: true }); return; }
+        if (heal) { if (ok) nq.hearts = Math.min(QUEST_HEARTS, nq.hearts + 1); put(nq); bumpQuestDaily(cur.id, function (d) { d.healed += 1; }); setLast({ ok: ok, partial: result === "partial", answer: v, key: key, heal: true }); return; }
         nq.nodes[node].res.push({ ok: ok, k: key, p: String(x.prompt || "").replace(/\s+/g, " ").slice(0, 60), a: quizAnswerText(x, x.answer), e: String(x.explanation || "").slice(0, 200) });
         if (!ok && nq.heartsOn) nq.hearts = Math.max(0, nq.hearts - 1);
         // 连对（多邻国的连击）：每连对 5 道回一颗心；错一道清零
@@ -2823,6 +2851,7 @@
         if (ok && nq.combo % 5 === 0) { if (nq.heartsOn && nq.hearts < QUEST_HEARTS) { nq.hearts += 1; bonus = "连对 " + nq.combo + " 道 · ♥ +1"; } else bonus = "连对 " + nq.combo + " 道"; }
         else if (ok && nq.combo >= 3) bonus = "连对 " + nq.combo;
         put(nq); setLast({ ok: ok, partial: result === "partial", answer: v, key: key, bonus: bonus });
+        if (nq.combo >= 5) bumpQuestDaily(cur.id, function (d) { d.combo = Math.max(d.combo, nq.combo); });
       } finally { setBusy(""); }
     }
     async function next() {
@@ -2839,6 +2868,9 @@
       // 心扣完了：先被救回来，回满血再接着这一关（这一关刚好打完的，救完回地图）
       if (nq.heartsOn && nq.hearts <= 0) nq.rescue = { node: node, text: "" };
       put(nq);
+      if (cleared) bumpQuestDaily(cur.id, function (d) { d.cleared += 1; });
+      if (cleared && nq.status === "done") stampTrophy(cur.id, nq);
+      if (cleared) refresh();
       if (cleared && !nq.rescue) setClear(node);
       if (cleared || nq.rescue) setNode(null);
     }
@@ -2881,7 +2913,18 @@
       };
       const canImg = typeof imgApiReady === "function" && imgApiReady();
       return page("剧情闯关", h(React.Fragment, null,
-        streak ? h("div", { "data-wk": "queststreak", style: Object.assign({ marginTop: 12, color: "#d9705f" }, small) }, "🔥 连着学了 " + streak + " 天") : null,
+        dailyRow,
+        // 奖杯墙：通关一局一枚章
+        (cur.questTrophies || []).length ? h("section", { "data-wk": "questtrophies", style: { marginTop: 14 } },
+          h("div", { style: small }, "通关章 · " + cur.questTrophies.length + " 枚"),
+          h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 8, paddingBottom: 4, marginRight: -16, paddingRight: 16 } }, cur.questTrophies.slice().reverse().map(function (t) {
+            const full = t.gold && t.gold >= t.nodes, tone = full ? GOLD : accent;
+            return h("div", { key: t.id, "data-wk": "questtrophy", className: "shrink-0 flex flex-col items-center", style: { width: 84 } },
+              h("div", { style: { width: 64, height: 64, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", background: "radial-gradient(circle at 35% 30%," + A(tone, "cc") + "," + tone + ")",
+                border: "3px solid " + STUDY_SKIN.paper, boxShadow: "0 4px 0 " + A(tone, "77"), color: STUDY_SKIN.paper, fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))" } }, full ? "♛" : "✦"),
+              h("div", { className: "truncate", style: { width: "100%", textAlign: "center", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink } }, t.title),
+              h("div", { style: Object.assign({ fontSize: "calc(10px * var(--app-fs, 1))" }, small) }, (function (d) { return (d.getMonth() + 1) + "." + d.getDate(); })(new Date(t.ts)) + (t.gold ? " · ♛" + t.gold : "")));
+          }))) : null,
         quests.length ? h("section", { style: { marginTop: 12 } },
           h("div", { style: small }, "接着闯"),
           quests.map(function (x) {
@@ -3012,6 +3055,7 @@
           h("div", { className: "flex-1", style: { height: 8, borderRadius: 99, background: A(accent, "22"), overflow: "hidden" } },
             h("div", { style: { width: Math.round(nDone / q.nodes.length * 100) + "%", height: "100%", borderRadius: 99, background: accent, transition: "width .4s" } })),
           h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12px * var(--app-fs, 1))", color: accent } }, nDone + " / " + q.nodes.length))),
+      dailyRow,
       // 地图：一条弯着往下走的路，走过的那段实线、没走的虚线；一关一个按得下去的圆钮
       h("div", { "data-wk": "questmap", style: { position: "relative", width: W, height: H, margin: "44px auto 6px" } },
         h("svg", { width: W, height: H, style: { position: "absolute", left: 0, top: 0, overflow: "visible" }, "aria-hidden": "true" },

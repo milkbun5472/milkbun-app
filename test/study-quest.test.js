@@ -56,3 +56,10 @@ test("第三步：岔口、他接话、课页直接进、旧账", () => {
   assert.match(s, /title: "旧账", beat: "以前栽过的那几道，当初那个对手又找上门了"/);
   assert.match(s, /const fixed = q\.src !== "lesson" \|\| \(n\.keys && n\.keys\.length\);/);
 });
+test("每日任务和面板合成一份、通关章", () => {
+  assert.match(s, /function dailyTasks\(cur, goal\)/);
+  assert.match(s, /dailyTasks\(props\.curriculum \|\| props\.cur \|\| null, d\.goal\)/);
+  assert.match(s, /if \(cleared\) bumpQuestDaily\(cur\.id, function \(d\) \{ d\.cleared \+= 1; \}\);/);
+  assert.match(s, /if \(cleared && nq\.status === "done"\) stampTrophy\(cur\.id, nq\);/);
+  assert.match(s, /"data-wk": "questtrophies"/); assert.match(s, /"data-wk": "questdaily"/);
+});
