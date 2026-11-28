@@ -66,16 +66,25 @@ const css = `
 [data-wk="chathead"] [data-wk="sameroom"]{width:24px !important;min-width:24px !important;height:28px !important}
 [data-wk="chathead"] [data-wk="chatmore"]{width:34px !important;min-width:34px !important;height:14px !important;margin-left:2px !important}
 
-/* 头像：圆，一圈淡银线；右上角被月亮咬掉一口（她 2026-11-28：要示例图那种小缺口，不要月亮图，每个头像都有）。
-   缺口用 mask 挖：mask 会连框外的 box-shadow 一起裁掉，所以那圈线画在元素里面（border），跟着一起被咬 */
-button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:none !important;border:1px solid rgba(205,200,204,.6) !important;box-sizing:border-box !important;-webkit-mask:${BITE} !important;mask:${BITE} !important}
+/* 头像：照片右上角被月亮咬掉一口；外面隔开一圈极淡的细线，也缺同一口（她 2026-11-28：黑框银框太实，不高级）。
+   缺口只挖在照片上（mask 写在里面那层），外圈画在 ::before 上、自己再挖一次，她那颗缺口里亮一粒金 */
+button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:none !important;border:none !important}
+img[data-wk="avatar"],[data-wk="msg"] [data-wk="avatar"]:not(img) > *,[data-wk="cardrow"] [data-wk="avatar"]:not(img) > *,[data-wk="rpsingle"] > [data-wk="avatar"]:not(img) > *{-webkit-mask:${BITE} !important;mask:${BITE} !important;border-radius:50% !important}
+[data-wk="msg"] [data-wk="avatar"]:not(img),[data-wk="cardrow"] [data-wk="avatar"]:not(img),[data-wk="rpsingle"] > [data-wk="avatar"]:not(img){position:relative !important;overflow:visible !important;background:transparent !important}
+[data-wk="msg"] [data-wk="avatar"]:not(img)::before,[data-wk="cardrow"] [data-wk="avatar"]:not(img)::before,[data-wk="rpsingle"] > [data-wk="avatar"]:not(img)::before{content:"" !important;position:absolute !important;inset:-4px !important;border-radius:50% !important;border:1px solid rgba(205,200,204,.26) !important;-webkit-mask:${BITE} !important;mask:${BITE} !important;pointer-events:none !important;background:none !important;transform:none !important;width:auto !important;height:auto !important}
+[data-wk="msg"][data-me="0"] [data-wk="avatar"]:not(img)::before,[data-wk="cardrow"][data-me="0"] [data-wk="avatar"]:not(img)::before,[data-wk="rpsingle"] > [data-wk="avatar"]:first-child:not(img)::before{border-color:rgba(201,162,79,.32) !important}
+[data-wk="msg"] [data-wk="avatar"]:not(img)::after,[data-wk="cardrow"] [data-wk="avatar"]:not(img)::after,[data-wk="rpsingle"] > [data-wk="avatar"]:not(img)::after{content:none !important}
+[data-wk="msg"][data-me="0"] [data-wk="avatar"]:not(img)::after,[data-wk="cardrow"][data-me="0"] [data-wk="avatar"]:not(img)::after,[data-wk="rpsingle"] > [data-wk="avatar"]:first-child:not(img)::after{content:"" !important;position:absolute !important;right:2px !important;top:2px !important;left:auto !important;width:4px !important;height:4px !important;border-radius:50% !important;background:${C.gold} !important;box-shadow:0 0 5px rgba(201,162,79,.8) !important;pointer-events:none !important;border:none !important;transform:none !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
-[data-wk="msg"][data-me="0"] [data-wk="avatar"],[data-wk="cardrow"][data-me="0"] [data-wk="avatar"],[data-wk="rpsingle"] > [data-wk="avatar"]:first-child,[data-wk="chathead"] [data-wk="headname"] img[data-wk="avatar"]{border-color:#000 !important}
-[data-wk="msg"] [data-wk="avatar"]::before,[data-wk="msg"] [data-wk="avatar"]::after,[data-wk="cardrow"] [data-wk="avatar"]::after,[data-wk="rpsingle"] > [data-wk="avatar"]::after{content:none !important}
+
+
 /* 顶栏只留她一个（她 2026-11-28）：我的那颗藏掉；她那颗大一点，黑圈、右上一口月牙缺口；名字衬线、字距拉开 */
 [data-wk="chathead"] [data-wk="headme"]{display:none !important}
-[data-wk="chathead"] img[data-wk="avatar"]{width:40px !important;min-width:40px !important;height:40px !important;aspect-ratio:1 !important;object-fit:cover !important;border-radius:50% !important;border:1px solid #000 !important;margin-right:4px !important}
-[data-wk="chat"] [data-wk="headname"] > [data-wk="headink"]{font-size:18px !important;letter-spacing:.28em !important;font-weight:400 !important}
+[data-wk="chathead"] img[data-wk="avatar"]{width:40px !important;min-width:40px !important;height:40px !important;aspect-ratio:1 !important;object-fit:cover !important;border-radius:50% !important;margin-right:4px !important}
+/* 顶栏名字写成 W Y N N（她的本名，示例图那样）：原名字藏起来，用 ::before 写 */
+[data-wk="chat"] [data-wk="headname"] > [data-wk="headink"]{font-size:0 !important;letter-spacing:0 !important}
+[data-wk="chat"] [data-wk="headname"] > [data-wk="headink"] > *:not(svg){display:none !important}
+[data-wk="chat"] [data-wk="headname"] > [data-wk="headink"]::before{content:"WYNN" !important;font:400 15px/1.2 Georgia,"Songti SC",serif !important;letter-spacing:.55em !important;color:${C.ink} !important;white-space:pre !important}
 [data-wk="chat"] [data-wk="headname"] > div:last-child{font-size:10px !important;letter-spacing:.2em !important;margin-top:2px !important}
 
 /* ───── 气泡：一张窄长的牌 ───── */
