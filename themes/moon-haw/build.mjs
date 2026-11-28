@@ -46,9 +46,13 @@ const css = `
 
 /* 顶栏：半透明深色，不画下沿实线；名字下面一行描线月牙 */
 [data-wk="chathead"]{background:${C.bar} !important;border-bottom:none !important;box-shadow:none !important;position:relative !important;overflow:visible !important;z-index:5 !important;-webkit-backdrop-filter:blur(6px) !important;backdrop-filter:blur(6px) !important}
-[data-wk="chathead"]::after{content:"" !important;position:absolute !important;left:calc(50% - 90px) !important;top:calc(100% - 4px) !important;width:180px !important;height:22px !important;background:${svg(HEADORN)} center/contain no-repeat !important;pointer-events:none !important}
-[data-wk="chathead"] + *:not([data-wk="body"]){margin-top:14px !important}
+[data-wk="chathead"]::after{content:"" !important;position:absolute !important;left:calc(50% - 70px) !important;top:calc(100% - 9px) !important;width:140px !important;height:17px !important;background:${svg(HEADORN)} center/contain no-repeat !important;pointer-events:none !important}
 [data-wk="headink"],[data-wk="headink"] *{color:${C.ink} !important}
+/* 日程条：紧贴顶栏下面（她 2026-11-28：「日程太矮了放高一点」），跟顶栏同一层半透明深色；顶上留一点给那弯月牙 */
+[data-wk="now"][data-dev="0"]{background:${C.bar} !important;border-bottom:1px solid ${C.dim} !important;padding-top:10px !important;margin-top:0 !important}
+[data-wk="now"]{border-bottom-color:${C.dim} !important}
+[data-wk="now"] [data-wk="headink"]{${SERIF};letter-spacing:.06em !important}
+[data-wk="nowdot"]{background:${C.gold} !important}
 [data-wk="headname"] > [data-wk="headink"]{${SERIF};letter-spacing:.16em !important;font-weight:500 !important}
 [data-wk="headdim"],[data-wk="headname"] > div:last-child{color:${C.fog} !important;letter-spacing:.12em !important}
 [data-wk="chatback"] svg{stroke:${C.ink} !important}
