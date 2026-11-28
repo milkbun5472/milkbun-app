@@ -80,3 +80,11 @@ test("闯关跟课上同一套「这个人是谁」", () => {
   const i = s.indexOf("function studyPersonLayers("), seg = s.slice(i, s.indexOf("function studyCharCtx(", i));
   for (const k of ["ANTI_CLICHE", "grownSelfBlock", "PERSONA_REGISTER_ANCHOR", "WHOLE_CARD_RULE", "voiceGuards", "VOICE()", "BESIDE_TAIL", "【世界书】"]) assert.ok(seg.includes(k), k);
 });
+test("剧情加厚：配角和赌注、每题前后的剧情、关末收尾、前情带全", () => {
+  assert.match(s, /\\"stakes\\":\\"输了会怎样\\",\\"cast\\":\[/);
+  assert.match(s, /function questHeader\(q\)/);
+  assert.match(s, /function beatOf\(x\)/);
+  assert.match(s, /return q\.nodes\.slice\(0, k\)\.map\(function \(n, i\) \{/);
+  assert.match(s, /intro: r\.intro, outro: r\.outro, qs: r\.qs/);
+  for (const k of ["questlead", "queststory", "questoutro"]) assert.match(s, new RegExp('"data-wk": "' + k + '"'));
+});
