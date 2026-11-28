@@ -21,7 +21,7 @@ test("血量：扣、救、回满、练错题回血", () => {
   assert.match(s, /if \(heal\) \{ if \(ok\) nq\.hearts = Math\.min\(QUEST_HEARTS, nq\.hearts \+ 1\);/);
 });
 test("配图存 img_ 键、用 useIdbImgUrl 读", () => {
-  assert.match(s, /const key = "img_quest_" \+ nq\.id \+ "_" \+ k; await idbImgPut\(key, out\.blob\);/);
+  assert.match(s, /const key = "img_quest_" \+ nq\.id \+ "_" \+ k; await idbImgPut\(key, blob\);/);
   assert.match(s, /function QuestImg\(props\) \{\s*const url = typeof useIdbImgUrl === "function" \? useIdbImgUrl\(props\.k\)/);
 });
 test("调用 maxTokens 不低于 8000、带日志名", () => {
@@ -36,7 +36,7 @@ test("第二步：连对回血、过关结算、金冠、火苗", () => {
   assert.match(s, /if \(ok && nq\.combo % 5 === 0\) \{ if \(nq\.heartsOn && nq\.hearts < QUEST_HEARTS\) \{ nq\.hearts \+= 1;/);
   assert.match(s, /if \(cleared && !nq\.rescue\) setClear\(node\);/);
   assert.match(s, /"data-wk": "questclear"/); assert.match(s, /"data-wk": "questgold"/);
-  assert.match(s, /async function buildQuestNode\(api, cur, teacher, q, k, gold\)/);
+  assert.match(s, /async function buildQuestNode\(api, cur, teacher, q, k, gold, peer\)/);
   assert.match(s, /if \(wasGold\) \{\} else if \(nq\.nodes\[node \+ 1\]\)/);
   assert.match(s, /const streak = studyStreak\(cur, props\.sessions\);/);
 });
