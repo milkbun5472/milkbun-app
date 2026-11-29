@@ -22318,7 +22318,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const prevEssays = prev.map(e => (e.titleZh || e.titleEn || "") + "｜" + (e.paras || []).map(p => p.text).join(" ").slice(0, 80)).join("\n");
       const ctx = diaryCtxFor(char, { ...ctxFor(char), moodLabel: mood && (mood.label || mood) || null });
       if (typeof vclockUse === "function") vclockUse(charId);
-      const d = await generateEssay(offlineApiFor(charId), ctx, { prevEssays, sayZh: !!settingsFor(charId).bilingual && !settingsFor(charId).engineerEyes });
+      // 体裁掷一次（她 2026-11-29「这个随记怎么感觉跟日记差不多」：全交给模型，它回回挑最顺手的「今天早上……」）：掷的是形状，写什么还是 TA 的
+      const ESSAY_FORMS = ["散文", "札记，几则互不相连的短条", "一段片段，没头没尾", "短诗", "一封不打算寄出的信", "一张清单", "对着一样东西写", "一段旧事", "一个说给自己听的道理，和它不成立的地方", "一段跟自己的对话"];
+      const form = ESSAY_FORMS[Math.floor(Math.random() * ESSAY_FORMS.length)];
+      const d = await generateEssay(offlineApiFor(charId), ctx, { prevEssays, form, sayZh: !!settingsFor(charId).bilingual && !settingsFor(charId).engineerEyes });
       const entry = { id: "d_" + Date.now() + "_" + Math.floor(Math.random() * 1000), kind: "essay", unread: true, ts: Date.now(), no: Math.floor(Math.random() * 9000) + 1000,
         titleEn: d.titleEn || "", titleZh: d.titleZh || "", location: d.location || "", coords: null, weather: "", timeStr: d.timeStr || "",
         paras: Array.isArray(d.paras) ? d.paras.filter(p => p && p.text).map(p => ({ text: String(p.text), secret: !!p.secret, struck: !!p.struck, pasted: !!p.pasted,
