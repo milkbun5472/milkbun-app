@@ -22,7 +22,8 @@ test("主动开场允许普通，撤掉逐句独特性与强制新鲜事", () =>
 test("规则只降概率：他自己说过的开口原样发回去", () => {
   // 存
   const save = cut(app, "      if (opts.proactive && words.length) {", "\n      }");
-  assert.match(save, /words\.filter\(w => voiceSlotOf\(w\) == null\)/, "记的不是开口那一句（跳过就地语音的占位，v74.392）");
+  // 就地语音、动作的占位都跳过，记的是整轮真说出口的话（整轮都记：头一句换了第二句原样又来也认得出）
+  assert.match(save, /words\.filter\(w => voiceSlotOf\(w\) == null && actSlotOf\(w\) == null\)/, "记的不是开口那几句（要跳过就地语音／动作的占位）");
   assert.match(save, /\.slice\(0, 6\)/, "没有上限，会越攒越长");
   assert.match(save, /cur\.filter\(x => x !== first\)/, "同一句会在名单里堆好几遍");
   assert.match(app, /saveJSON\("x_openers", n\)/, "只在内存里，重开就没了");

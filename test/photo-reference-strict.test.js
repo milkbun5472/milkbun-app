@@ -53,7 +53,8 @@ test("聊天与小剧场共用经典锁脸管线，IF 人设不借用主线职�
   assert.match(app, /const prompt = isView \? buildScenePrompt\(char, photoScene, \{ forText: false[^}]*\}\) : isPart \? buildScenePrompt\(char, photoScene, \{ body: true \}\) : buildPhotoPrompt\(char, sceneForPhoto, st, photoOpts\)/);
   assert.match(app, /const prompt = gIsView \? buildScenePrompt\(spk, gPhotoScene, \{ forText: false \}\) : gIsPart \? buildScenePrompt\(spk, gPhotoScene, \{ body: true \}\) : buildPhotoPrompt\((?:spk|sub), gPhotoScene, st, gPhotoOpts\)/);
   assert.match(app, /generateSelfieImage\(prompt, refs\.length \? refs : null/);
-  assert.match(app, /generateSelfieImage\(prompt, refs\.length \? refs : null, gNoFace \? \{\} : \{ minimalPrompt: gMinimal \}\)/);
+  // 群聊那条后来带上了宠物参考图（_petRef）：仍是同一管线、同一个 minimalPrompt
+  assert.match(app, /generateSelfieImage\(prompt \+ _petAdd, \(refs\.length \|\| _petRef\) \? refs\.concat\(_petRef \? \[_petRef\] : \[\]\) : null, gNoFace \? \{\} : \{ minimalPrompt: gMinimal \}\)/);
   assert.doesNotMatch(theater, /buildReferencePhotoPrompt/);
   assert.match(theater, /buildPhotoPrompt/);
   assert.match(theater, /const ifVisualPersona = \[l\.world \|\| l\.setting, l\.charRole\]/);

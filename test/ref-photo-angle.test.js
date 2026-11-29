@@ -12,7 +12,9 @@ function grab(name) {
     else if (engine[j] === "}") { d--; if (!d) { j++; break; } }
   }
   const stubs = "const freshPhotoWearing=()=>\"\";const freshLiveStateValue=()=>\"\";const charAge=()=>25;";
-  return new Function(stubs + engine.slice(i, j) + "\nreturn " + name + ";")();
+  // 稀有长相那一段（RARE_LOOK_RE + rareLookLine）照 engine.js 原文整段抠进来
+  const rare = engine.slice(engine.indexOf("const RARE_LOOK_RE ="), engine.indexOf("function buildPhotoPrompt"));
+  return new Function(stubs + rare + engine.slice(i, j) + "\nreturn " + name + ";")();
 }
 
 // 她 2026-08-25：「为啥生出来的图都是参考图那个角度」——一个角色参考照微微仰头看镜头，
