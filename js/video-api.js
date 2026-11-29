@@ -378,7 +378,7 @@
     const input = { width: "100%", minWidth: 0, minHeight: 42, padding: "9px 12px", borderRadius: 6, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" };
     const row = (label, child) => h("div", { style: { display: "block", marginTop: 14, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub } }, h("span", { style: { display: "block", marginBottom: 6 } }, label), child);
     const sites = (list, cur, pick) => h("div", { style: { display: "grid", gap: 6 } }, list.map(([name, url]) => h("button", { key: url, "aria-label": name, type: "button", onClick: () => pick(url), "aria-pressed": cur === url, style: Object.assign({}, input, { textAlign: "left", borderLeft: (cur === url ? "5px" : "1px") + " solid " + (cur === url ? t.accent : t.line) }) }, name)));
-    const note = text => h("p", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.7 } }, text);
+    const note = text => h("p", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.7 } }, (typeof transShow === "function" ? transShow(text) : text));
     // 型号：常用的放进候选，也能手填（两家上新很快，控制台里开通的是哪个就填哪个）
     const modelField = (label, value, list, onSet, id) => h(React.Fragment, null,
       row(label, h("input", { "data-wk": "input", "aria-label": label, list: id, value, onChange: e => onSet(e.target.value), style: input })),
@@ -521,7 +521,7 @@
     const importLocal = e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) run(async () => { await importVideo(id, f, imageRef); onSaved(); toast && toast("视频已导入并设为陪伴图"); onBack(); }); };
     const btn = { minHeight: 44, padding: "10px 12px", border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", borderRadius: 3 };
     const input = { width: "100%", minWidth: 0, padding: 12, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.7, borderRadius: 3 };
-    const heading = text => h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, margin: "18px 0 8px" } }, text);
+    const heading = text => h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, margin: "18px 0 8px" } }, (typeof transShow === "function" ? transShow(text) : text));
     const paper = { backgroundImage: "repeating-linear-gradient(96deg,rgba(120,96,58,.035) 0 2px,transparent 2px 26px),linear-gradient(163deg," + t.bg + "," + t.bg2 + ")" };
     if (configOpen) return h("div", { "data-wk": "pompage", "data-part": "pomodorovideoeditor", className: "h-full flex flex-col", style: paper }, h(Head, { zh: "视频 API", bg: "transparent", onBack: () => setConfigOpen(false) }), h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5", style: { paddingBottom: "calc(env(safe-area-inset-bottom) * 0.4 + 24px)" } }, h(VideoApiConfig)));
     const showRef = record && record.draftRef || existing && existing.imageRef === imageRef && existing.videoRef;

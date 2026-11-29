@@ -289,7 +289,7 @@
         "by " + author + "　·　",
         h("span", { style: { color: t.accent } }, cpLabel(f.cp, characters, props.userName)),
         "　·　" + fmtNum(words) + " 字"),
-      h("div", { className: "line-clamp-3", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7, marginTop: 8 } }, summary),
+      h("div", { className: "line-clamp-3", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7, marginTop: 8 } }, (typeof transShow === "function" ? transShow(summary) : summary)),
       tagRow(10), statRow(9));
 
     return h("button", {
@@ -311,7 +311,7 @@
           "by " + author + "　·　",
           h("span", { style: { color: t.accent } }, cpLabel(f.cp, characters, props.userName)),
           mine ? h("span", { style: { color: t.accent } }, "　·　我写的") : null),
-        h("div", { className: "line-clamp-2", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, marginTop: 5 } }, summary),
+        h("div", { className: "line-clamp-2", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, marginTop: 5 } }, (typeof transShow === "function" ? transShow(summary) : summary)),
         tagRow(7), statRow(7)),
       thumb ? h("div", { style: { width: 46, height: 64, flexShrink: 0, alignSelf: "center", borderRadius: 2, overflow: "hidden", boxShadow: "0 2px 5px " + hexA(t.ink, .25) } },
         h(FicImg, { k: thumb, style: { height: 64, objectFit: "cover" } })) : null);
@@ -508,7 +508,7 @@
           style: { display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "0 13px", background: "transparent", border: "none" }, "data-wk": "ficgensheetbtn", "data-part": "1", "data-on": on ? "1" : "0" },
           h("span", { style: { flex: 1, minWidth: 0 } },
             h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, title),
-            h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, summary)),
+            h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(summary) : summary))),
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, flexShrink: 0 } }, on ? "收起 ▾" : "展开 ▸")),
         on ? h.apply(null, [ "div", { style: { padding: "2px 13px 13px" } } ].concat(body)) : null);
     }
@@ -1400,7 +1400,7 @@
           on ? h(ICheck, { size: 10, color: t.ink }) : null),
         h("span", { style: { minWidth: 0 } },
           h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: on ? 600 : 400, color: on ? t.ink : t.sub } }, title),
-          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.55 } }, note)));
+          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.55 } }, (typeof transShow === "function" ? transShow(note) : note))));
     };
     return h("div", { className: "fixed inset-0 z-50 h-full flex flex-col", style: pageSkin("paper", t, { corner: true }), "data-wk": "ficghostpageoptrow", "data-part": "r2" },
       h(Head, { bg: "transparent", zh: "请谁接着写", sub: "《" + f.title + "》第 " + ((f.chapters || []).length + 1) + " 章", onBack: props.onClose }),
@@ -1622,7 +1622,7 @@
       return h("button", { "data-wk": "block", onClick: onClick, className: "w-full flex items-center justify-between rounded-2xl px-4 py-3.5 mb-2.5 active:opacity-70", style: { background: t.bg2, border: "1px solid " + t.line }, "data-wk": "ficminerow" },
         h("div", { className: "text-left" },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, label),
-          desc ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, desc) : null),
+          desc ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, (typeof transShow === "function" ? transShow(desc) : desc)) : null),
         h(IChevR, { size: 16, color: t.fog }));
     };
     const stat = function (num, lab) {
