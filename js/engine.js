@@ -8467,6 +8467,9 @@ const lsRaw = (function () {
     del: k => { const o = ls(); if (!o) return; return r ? r.call(o, k) : o.removeItem(k); }
   };
 })();
+// 「这台手机上有谁」这一层：角色名单、群名单、每个人的聊天设置、她自己的资料。
+// 只写在这一处，下面的保险仓名单和云恢复那一段都引它（施工规则/one-public-mechanism.md）。
+const ROSTER_KEYS = ["x_characters", "x_groups", "x_chatSettings", "x_profile"];
 const DURABLE_TEXT_KEYS = new Set([
   // 已有的大文本仓
   "x_weekly_issues", "x_study_sessions", "x_read_books", "x_live", "x_shua", "x_debate_saves", "x_dream_saves", "x_tarot_saves", "x_ledger",
@@ -8486,7 +8489,13 @@ const DURABLE_TEXT_KEYS = new Set([
   // API 线路和「哪件事走哪条」（群里 2026-10-31：「API 设置老是重置，把后台关了就会重置」，只她一人）：
   //   普通键只在小仓库垫一份、再异步写 IDB；小仓库满了垫不进去、IDB 那一笔又没落稳，重开就读回旧的。
   //   这几把一丢就整个 app 用不了，走保险仓（WAL 读回核对 + 开机回收）
-  "x_api", "x_activeApi", "x_offlineApi", "x_bgApi"
+  "x_api", "x_activeApi", "x_offlineApi", "x_bgApi",
+  // 名单（群友 2026-11-29：一台手机的聊天、记忆、日记、朋友圈全在，人却一个都不剩）：
+  //   这四把合起来就是「这台手机上有谁」。它们本身只有几 KB，可是一丢，
+  //   别的东西全在也等于一台空手机——所有聊天、记忆都认不回主人（只能照旧 id 把人重建回去才接得上）。
+  //   和上面那几把 API 一样属于「丢了整个 app 就用不了」，所以同样走保险仓：
+  //   写的时候 WAL 读回核对，开机 IDB 缺了就从 WAL 补齐。
+  ...ROSTER_KEYS
 ]);
 // ⚠️"x_fairyGarden" 同时罩住名册 x_fairyGardenSaves 与每一档 x_fairyGarden[:id]：
 //   一档庭院（日子、背包、碎片、聊过的话）实测就能到零点几 MB，几档下来 localStorage
@@ -8577,6 +8586,11 @@ function idbTxtAll() { return idbTxtRun(db => new Promise((res, rej) => { const 
 async function idbTxtApplySnapshot(data, preserveKeys) {
   const src = data && typeof data === "object" ? data : {};
   const keep = new Set(Array.isArray(preserveKeys) ? preserveKeys : []);
+  // ⚠️快照里没有名单：几乎一定是那份快照残了（上云那一刻镜像没灌完、或者是台半残的旧设备），
+  //   不是她真把所有人都删了——真删人走的是删除那条路，不是「从云端恢复」。
+  //   所以这几把只许被【带着名单的快照】覆盖，空快照一律原样保留本机那份
+  //   （群友 2026-11-29：恢复完聊天记忆都在、人一个不剩）。
+  for (const k of ROSTER_KEYS) if (src[k] == null) keep.add(k);
   const desired = new Map(Object.entries(src).filter(([k, v]) => isIdbTextKey(k) && v != null && !keep.has(k)).map(([k, v]) => [k, String(v)]));
   const current = await idbTxtAll();
   for (const [k] of current) if (isIdbTextKey(k) && !keep.has(k) && !desired.has(k)) { await idbTxtDel(k); _txtMirror().delete(k); }
