@@ -33,10 +33,13 @@ export async function captureShopProbe(source,fixture,reply={lines:[]}){
  g.runProbe=async(_api,ctx,probe)=>(captured={ctx,probe}, structuredClone(reply));
  const fn=vm.runInNewContext('(()=>{'+extractShopFunction(source)+';return stampShopChat;})()',g);const rows=await fn(fixture.charId,structuredClone(fixture.data));if(!captured)throw Error('No probe captured');return {...structuredClone(captured),rows:structuredClone(rows)};
 }
+function tplConst(src,name){const a=src.indexOf('const '+name+' = `');if(a<0)throw Error('Missing '+name+' in engine.js');const b=src.indexOf('`;',a+name.length+10);return vm.runInNewContext(src.slice(a+('const '+name+' = ').length,b+1));}
 export function probeMessages(capture){
  const source=read('js/engine.js'),a=source.indexOf('async function runProbeInner('),b=source.indexOf('const want =',a);if(a<0||b<=a)throw Error('Missing shared runProbeInner code anchors');
  // Use the real common system builder. Only buildBundle is an explicit fictional context.
  const make=vm.runInNewContext('('+source.slice(a,b)+'return system;})',{
+  // 亲口说话那几处加的两层（语气锚、整张卡），照 engine.js 原文抠出来
+  PERSONA_REGISTER_ANCHOR:tplConst(source,'PERSONA_REGISTER_ANCHOR'),WHOLE_CARD_RULE:tplConst(source,'WHOLE_CARD_RULE'),
   buildBundle:()=>['【测试上下文】','用户是玩家。此处没有聊天历史、世界书或记忆。',...people.map(p=>p.name+'：'+p.persona)].join('\n'),probeBiLine:()=>''
  });
  return Promise.resolve(make({},capture.ctx,capture.probe)).then(system=>[{role:'system',content:system},{role:'user',content:'开始。'}]);

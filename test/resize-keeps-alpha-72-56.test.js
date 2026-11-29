@@ -58,7 +58,9 @@ test("缩图只有这一个核，两条路都从它长出来", () => {
   assert.match(engine, /function resizeImageAlpha\(file, maxDim = 360\) \{ return _resizeImageCore\(file, maxDim, 1, true\); \}/);
   assert.match(engine, /function resizeImageFile\(file, maxDim = 400, q = 0\.85\) \{ return _resizeImageCore\(file, maxDim, q, false\); \}/);
   // gifFirstFramePng 是把动图第一帧原尺寸拆成 PNG 给视觉输入用，不缩图，不算第二个核
-  const notGif = engine.replace(fn("gifFirstFramePng"), "");
+  // refWithAngles 是把几张不同角度的参考照并排拼成一张给生图接口看，也不是缩图
+  const notGif = engine.replace(fn("gifFirstFramePng"), "").replace(fn("refWithAngles"), "");
+  assert.match(fn("refWithAngles"), /cv\.toDataURL\("image\/jpeg", 0\.9\)/);
   assert.match(fn("gifFirstFramePng"), /cv\.toDataURL\("image\/png"\)/);
   assert.equal((notGif.match(/toDataURL\(/g) || []).length, 1, "又有第二处自己编码了");
   assert.ok(!/fillStyle|fillRect/.test(fn("_resizeImageCore")), "铺了底色＝自己把透明去掉了");

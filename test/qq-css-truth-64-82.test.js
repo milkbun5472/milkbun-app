@@ -49,6 +49,12 @@ test("清单上的每个钩子，源码里都真的挂着", () => {
   const boardHooks = new Set(boardKeys.flatMap(k => [k, ...boardSufs.map(x => k + x)]));
   // 第十三种：周刊的 h(PhotoActs, { …, wk: "wklycover" })——帮手自己拼出 wk+"acts" / wk+"save" / wk+"redraw"
   const photoActHooks = new Set([...src.matchAll(/h\(PhotoActs, \{[^\n]*?wk: "([a-z]+)"/g)].flatMap(m => ["acts", "save", "redraw"].map(x => m[1] + x)));
+  // 第十四种：相机那三页（旅行／电影／世界）共用 camera-trip.js 的 makeUI({ page, card, btn })——
+  //   帮手里写着 "data-wk": wk.page / wk.card / wk.btn，顶上那块是 wk.page.replace("page", "hero")
+  const uiHooks = new Set([...src.matchAll(/makeUI\(\{ page: "([a-z]+)", card: "([a-z]+)", btn: "([a-z]+)" \}/g)].flatMap(m => [m[1], m[2], m[3], m[1].replace("page", "hero")]));
+  // 第十五种：联机首页那几颗帮手——rowBtn(key, "nrhist", …)、guideFold(key, "nrsupaguide", …)（正文挂 wk + "body"）、
+  //   墙上的 tap("撕掉", fn, "nrnotetear")、相机列表的 item(key, "tripitem", …)：都是把挂点当参数，帮手里写着 "data-wk": wk
+  const foldHooks = new Set([...src.matchAll(/guideFold\("[a-z]+", "([a-z]+)"/g)].flatMap(m => [m[1], m[1] + "body"]));
   const hung = n => new RegExp('"data-wk":[^\n]*"' + n + '"').test(src) || new RegExp("'data-wk':\\s*'" + n + "'").test(src)
     || src.indexOf('wk: "' + n + '"') >= 0 || src.indexOf('wk="' + n + '"') >= 0
     // 第四种：当参数传给本页自己的小帮手，帮手里写着 "data-wk": wk（screens.js 的 actBtn("listensqreply", …)、row(…, "quietpro")）
@@ -72,7 +78,9 @@ test("清单上的每个钩子，源码里都真的挂着", () => {
     // 第十二种：关系页的 relSwitch("relseenow", on, 标题, 说明, flip)——第一个参数就是挂点，帮手里写着 "data-wk": wk
     || new RegExp('relSwitch\\("' + n + '"').test(src)
     || photoActHooks.has(n)
-    || boardHooks.has(n);
+    || boardHooks.has(n) || uiHooks.has(n) || foldHooks.has(n)
+    || new RegExp('(rowBtn|item)\\([^,\n]+, "' + n + '"').test(src)
+    || new RegExp('tap\\([\\s\\S]{0,300}?, "' + n + '"\\)').test(src);
   const missing = names.filter(n => !hung(n));
   assert.deepEqual(missing, [], "清单上有、源码里没挂：" + missing.join("、"));
 });

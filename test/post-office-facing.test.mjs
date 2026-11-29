@@ -28,8 +28,9 @@ test('explicit ordinary dialogue rotates in place and preserves a seated listene
 test('a visit without a bench meets at the visitor instead of talking across the counter',async()=>{
  const {projection}=await writtenVisit([{speakerId:'c',text:'这封信交给你了。'},{speakerId:'a',text:'好，已经收到了。'}],{bench:false}),f=createShopFlow();f.reconcile(projection);until(f,()=>f.meeting?.phase==='talk');const[a,b]=pair(f),p=visible(a),q=visible(b);assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<1.2);tick(f);facing(a,b);facing(b,a);
 });
+// 来访碰上的店员按客人和日子定（js/stamp-shop.js，她 2026-11-15），这组固定数据落在看店的丁身上
 test('a seated visit can laugh and exchange the same letter, then finish and return to the original places',async()=>{
- const rows=[{speakerId:'c',text:'丙笑了起来，接着把话说完。'},{speakerId:'a',text:'甲把信递给丙。'},{speakerId:'c',text:'谢谢，下一次再来。'}],{projection}=await writtenVisit(rows),f=createShopFlow();f.reconcile(projection);until(f,()=>f.meeting?.phase==='talk');const[a,b]=pair(f);assert.equal(f.performance.action,'laugh');for(let i=0;i<18;i++)tick(f);assert.ok(b.seated);facing(a,b);facing(b,a);
+ const rows=[{speakerId:'c',text:'丙笑了起来，接着把话说完。'},{speakerId:'d',text:'丁把信递给丙。'},{speakerId:'c',text:'谢谢，下一次再来。'}],{projection}=await writtenVisit(rows),f=createShopFlow();f.reconcile(projection);until(f,()=>f.meeting?.phase==='talk');const[a,b]=pair(f);assert.equal(f.performance.action,'laugh');for(let i=0;i<18;i++)tick(f);assert.ok(b.seated);facing(a,b);facing(b,a);
  f.nextBeat();until(f,()=>f.performance?.action==='hand'&&f.performance.progress>=.58);assert.ok(b.seated);assert.ok(b.letter);assert.ok(!a.letter);facing(a,b);facing(b,a);
  f.nextBeat();until(f,()=>!f.meeting);until(f,()=>a.arrived&&b.arrived);assert.equal(a.phase,'working');assert.deepEqual(a.position,a.home);assert.equal(a.heading,a.yaw);assert.ok(b.seated);
 });

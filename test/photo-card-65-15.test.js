@@ -37,7 +37,7 @@ test("点开都看得到描述：三处各有自己的开关，但开的是同�
 
 test("存到手机走公共那一条 saveImgOriginal，不另写一条下载", () => {
   // 自拍那一层也补上了（她说的「他们发的照片」就是这些）
-  const selfie = cut("function SelfieBubble({ m })", "// ---- 线下这一层的纸与光");
+  const selfie = cut("function SelfieBubble({ m", "// ---- 线下这一层的纸与光");
   assert.match(selfie, /window\.saveImgOriginal\(m\.imgKey, "照片"\)/);
   // ⚠️外面那层点哪儿都关，按钮不拦住就是点了就关、存不成
   assert.match(selfie, /h\(ImageViewer, \{ onClose: \(\) => setZoom\(false\)/);

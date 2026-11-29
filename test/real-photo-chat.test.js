@@ -37,7 +37,9 @@ test("真照片只把 iv_ 引用写进聊天，像素住 IndexedDB", () => {
   assert.match(components, /resizeImageFile\(f, 1600, 0\.86\)/);
   assert.match(components, /imageRef = await imgToVault\(src\)/);
   assert.match(components, /kind: "photo", imageRef/);
-  assert.match(components, /src: resolveImg\(m\.imageRef\)/);
+  // 照片卡改走 ChfImg（img_ 读本机图库，iv_ 仍走 resolveImg 从 IndexedDB 取像素）
+  assert.match(components, /h\(ChfImg, \{ k: m\.imageRef/);
+  assert.match(components, /const u = isIdb \? u0 : \(typeof resolveImg === "function" \? resolveImg\(k\) : k\);/);
   assert.doesNotMatch(components, /saveJSON\([^\n]*specialImg/);
 });
 
@@ -64,7 +66,9 @@ test("Anthropic、Gemini、OpenAI 三种视觉协议都有明确翻译", () => {
 test("线上群聊也发送真图，并让本轮所有成员看到同一份视觉输入", () => {
   assert.match(components, /const \[groupPhotoImgs, setGroupPhotoImgs\]/);
   assert.match(components, /imageRef = await imgToVault\(_gAll\[k\]\)/);
-  assert.match(components, /src: resolveImg\(m\.imageRef\)/);
+  // 照片卡改走 ChfImg（img_ 读本机图库，iv_ 仍走 resolveImg 从 IndexedDB 取像素）
+  assert.match(components, /h\(ChfImg, \{ k: m\.imageRef/);
+  assert.match(components, /const u = isIdb \? u0 : \(typeof resolveImg === "function" \? resolveImg\(k\) : k\);/);
   assert.match(app, /const groupImageRefs = _gPick\.refs;/);
   assert.match(app, /groupImageDataUrls\.length \? \{ imageDataUrls: groupImageDataUrls \}/);
   assert.match(app, /请所有在场成员直接看图后自然回应/);
@@ -126,7 +130,9 @@ test("合照必须说明哪张参考图是谁，且锁脸前置", () => {
   const start = eng.indexOf("function buildPhotoPrompt(char, sceneDesc, st, opts) {");
   const end = eng.indexOf("function buildScenePrompt(", start);
   assert.ok(start >= 0 && end > start);
-  const build = new Function('const freshPhotoWearing=()=>"";const freshLiveStateValue=()=>"";const charAge=()=>25;\n' + eng.slice(start, end) + '\nreturn buildPhotoPrompt;')();
+  const build = new Function('const freshPhotoWearing=()=>"";const freshLiveStateValue=()=>"";const charAge=()=>25;\n'
+    // 稀有长相那一段（RARE_LOOK_RE + rareLookLine）照 engine.js 原文抠进来
+    + eng.slice(eng.indexOf("const RARE_LOOK_RE ="), start) + eng.slice(start, end) + '\nreturn buildPhotoPrompt;')();
   const prompt = build({ name: "角色甲", refPhoto: "iv_actor" }, "庭院合照", null,
     { kind: "duo", cinematic: true, me: { name: "用户乙", refPhoto: "iv_user" } });
   assert.ok(prompt.startsWith("【首要任务：人物身份】"), "真正送出的提示词必须身份前置");

@@ -65,7 +65,8 @@ test("每一步各自兜底——原来一条 .then 链，中间抛了后面全�
   assert.match(app, /const wakeSweeps = async \(\) => \{/);
   // v74.88 起外面那层只管「别同时跑两串」，每一步在 wakeSweepsOnce 里
   const i = app.indexOf("  const sweepRunOnce = async () => {");
-  const seg = app.slice(i, i + 900);
+  // 前面陆续挂上了邮局那几封信的补寄，固定 900 字会把 steps 挤出窗外：切到函数结尾
+  const seg = app.slice(i, app.indexOf("\n  };", i));
   assert.match(seg, /for \(const step of steps\) \{ try \{ await step\(\); \} catch \(e\) \{/, "还是一步失手拖垮后面几步");
   ["schedGenAllToday", "schedMaybeSelfRevise", "walletCatchAllToday",
    "desireMuseAllToday", "desireTendAllToday", "phoneWeeklySweep"].forEach(f =>
@@ -95,7 +96,7 @@ test("主 app 的朋友圈走的是聊天轮数，跟查手机的每周刷新是
   const seg = app.slice(i, i + 1500);
   // ⚠️只钉【按什么触发】，别把整行冻死：前面还挂着 autoRefreshOn 那道开关，
   // 以后再多一道条件也照样该过——这条测的是「按轮数」，不是这一行长什么样
-  assert.match(seg, /n\.moment >= 30\) due\.push\("moment"\)/, "朋友圈按轮数");
+  assert.match(seg, /n\.moment >= 30(?: && [^;\n]*)?\) due\.push\("moment"\)/, "朋友圈按轮数");
   assert.match(seg, /isCouple && n\.whisper >= 15/, "悄悄话按轮数");
   assert.match(seg, /n\.forum >= 50 \|\| Date\.now\(\) - \(n\.lastForumTs \|\| Date\.now\(\)\) >= 3 \* 86400000/, "论坛按轮数或满三天");
   // 这一支跟 phoneAuto 没有任何关系

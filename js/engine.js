@@ -6899,7 +6899,7 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   const _yLook = younger ? "【小时候也要认得出是谁】" + (String(char.appearance || "").trim() ? "TA 长大后的外貌是：" + String(char.appearance).trim().slice(0, 300) + "。从里面挑最认得出的几样（眼型和眼尾走向、眉形、鼻梁、嘴型、痣这类长在脸上的），" : "")
     + (char.refPhoto || _yNames.length > 1 ? "看参考照，找出这个人脸上最认得出的几样（眼型和眼尾走向、眉形、鼻梁、嘴型和嘴角、痣），" : "")
     + "" + (younger.teen ? "按那个年纪中学生的样子长，脸比现在嫩、骨架还没长开；不要画成一张谁都像的中学生脸。" : "按孩子的比例缩小、柔和一点，长在孩子脸上；不要画成一张谁都像的可爱小孩脸。") + "神情照描述来，描述写的是板着脸、严肃、发呆，就别画成甜甜地笑。" : "";
-  const _nowAge = (() => { const m = /(?<![0-9０-９])(1[89]|[2-9][0-9])\s*周?岁(?!那|时|的时候|起|以前|之前|前|后)/.exec(identityText); return m ? Number(m[1]) : 0; })();
+  const _nowAge = (() => { const m = /(^|[^0-9０-９])(1[89]|[2-9][0-9])\s*周?岁(?!那|时|的时候|起|以前|之前|前|后)/.exec(identityText); return m ? Number(m[2]) : 0; })();
   const older = !younger && char !== "__shots" && !(opts && opts.notYounger) && typeof photoOlderOf === "function" ? photoOlderOf(sceneDesc, _nowAge) : null;
   const isMinor = !!younger || _minorWord || (_minorAge && !_adultAge && !older);
   const isBoy = /(?:小男孩|男童|男孩|少年|男性儿童|\bboy\b)/i.test(identityText);
