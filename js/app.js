@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.389";
+const APP_VERSION = "v90.392";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -3020,7 +3020,11 @@ function App() {
       //   原来照样在前面再套一层 offline，变成「offline 里面的 offline」，一条都对不上，顶栏就没了（群里 2026-10-17）。
       //   先用占位当 scope，再把「占位 + offline」并成一层。
       const SENT = "html[data-lisa-offscope-x]";
+      // 弹窗（dialogmask）是挂到 body 上的，不在 offline 这一层里面：写给它的规则限到「这个人的线下开着」就够了，
+      //   不然套上 offline 前缀一条都对不上（群友 2026-11-29：「写了好几个代码都没应用到」）
+      const onPage = 'html[data-lisa-offchar="' + String(offlineChar.id).replace(/[^A-Za-z0-9_:-]/g, "") + '"]';
       const css = raw ? window.ThemeStudio.resolveCSSImages(window.ThemeStudio.scopeCSS(raw, SENT)
+        .split(SENT + " [data-wk=\"dialogmask\"]").join(onPage + " [data-wk=\"dialogmask\"]").split(SENT + " [data-wk='dialogmask']").join(onPage + " [data-wk='dialogmask']").split(SENT + " [data-wk=dialogmask]").join(onPage + " [data-wk=dialogmask]")
         .split(SENT + " [data-wk=\"offline\"]").join(scope).split(SENT + " [data-wk='offline']").join(scope).split(SENT + " [data-wk=offline]").join(scope)
         .split(SENT).join(scope)) : "";
       // 这个人线下的字（她 2026-11-08）：跟「只给 TA 换字」同一套 FontChoice，只是限在线下这一层
@@ -15918,12 +15922,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (parsed.keepMoment && typeof parsed.keepMoment === "object" && !sideRoom && !char.npc && String(parsed.keepMoment.title || "").trim()) {
         try {
           const all = loadJSON("x_shikePins", {}) || {};
-          all[charId] = [{ id: "pin_" + Date.now(), ts: Date.now(), byChar: true, role: "char", title: String(parsed.keepMoment.title).trim().slice(0, 30),
-            text: String(parsed.keepMoment.why || "").trim().slice(0, 300) }].concat(all[charId] || []).slice(0, 300);
+          all[charId] = [{ id: "pin_" + Date.now(), ts: Date.now(), byChar: true, role: "char", title: String(parsed.keepMoment.title).trim().slice(0, 90),
+            text: String(parsed.keepMoment.why || "").trim().slice(0, 600) }].concat(all[charId] || []).slice(0, 300);
           saveJSON("x_shikePins", all);
           // 聊天里落一张小卡（她 2026-10-06：「存进时刻也要做小卡」）——跟「发给 TA」那张是同一个 ShikeShareCard，
           //   只是从 TA 那一侧来、卡上标「TA 存的」；content 照样留一整段字，模型读历史读的是它。
-          const _kt = String(parsed.keepMoment.title).trim().slice(0, 30), _kw = String(parsed.keepMoment.why || "").trim().slice(0, 300);
+          const _kt = String(parsed.keepMoment.title).trim().slice(0, 90), _kw = String(parsed.keepMoment.why || "").trim().slice(0, 600);
           pChat(chatKey, p => [...p, { role: "assistant", kind: "shikeshare", content: "〔把这一刻存进了时刻〕「" + _kt + "」" + (_kw ? "\n" + _kw : ""),
             ts: Date.now(), turnId, shike: { title: _kt, ts: Date.now(), byChar: true, lines: _kw ? [_kw] : [] } }]);
         } catch (e) {}
@@ -35076,7 +35080,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!char || !name) return;
     const price = giftPrice(charId, name, rawPrice);
     const meName = userName(profile);
-    const note = String(rawNote == null ? "" : rawNote).replace(/\s+/g, " ").trim().slice(0, 80);
+    const note = String(rawNote == null ? "" : rawNote).replace(/\s+/g, " ").trim().slice(0, 240);   // 外语附言带「| 中文」会长一截，别把译文截掉
     walletSpend(charId, price, "给 " + meName + " 买的 " + name, "gift");
     // opened:false＝盒子还封着（她 2026-09-19）。⚠️名字【也】进不了吊牌，拆开才露——
     //   原来盒子是合着的、名字却印在吊牌上，等于既没拆的动作也没藏住东西，两头不靠。

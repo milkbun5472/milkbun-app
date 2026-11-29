@@ -6,6 +6,9 @@
 (function () {
   const h = React.createElement, useState = React.useState;
   const K = () => (window.CameraTrip && window.CameraTrip.kit) || {};
+  // TA 写的字出屏一律过公共翻译出口（她 2026-11-29「每次都会有漏」）：外语带译文、中文原样；画进图里的用 flat（原文后面括号带中文）
+  const TX = v => typeof transShow === "function" ? transShow(v) : v;
+  const flat = v => { const s = String(v == null ? "" : v), sp = typeof splitBilingual === "function" ? splitBilingual(s) : null; return sp ? sp.text + (sp.zh ? "（" + sp.zh + "）" : "") : s; };
   const loadL = key => { try { return (typeof loadJSON === "function" ? loadJSON(key, []) : []) || []; } catch (e) { return []; } };
   const storeL = (key, list) => { try { if (typeof saveJSON === "function") saveJSON(key, list); } catch (e) {} };
   const putImg = async (prefix, blob) => { const k = prefix + Date.now().toString(36); if (typeof idbImgPut === "function") await idbImgPut(k, blob); return k; };
@@ -31,7 +34,7 @@
     const u = URL.createObjectURL(blob), im = await k.loadImg(u); URL.revokeObjectURL(u); if (!im) return blob;
     const W = im.naturalWidth, H = im.naturalHeight, fs = Math.round(W * 0.034), pad = Math.round(W * 0.05);
     const cv = document.createElement("canvas"), ctx = cv.getContext("2d"); ctx.font = fs + "px 'PingFang SC','Noto Sans SC',sans-serif";
-    const rows = []; (lines || []).forEach(l => k.wrap(ctx, (l.who ? l.who + "：" : "") + l.line, W - pad * 2).forEach(r => rows.push(r)));
+    const rows = []; (lines || []).forEach(l => k.wrap(ctx, (l.who ? l.who + "：" : "") + flat(l.line), W - pad * 2).forEach(r => rows.push(r)));
     const tall = rows.length ? Math.round(rows.length * fs * 1.5 + pad * 1.2) : 0;
     cv.width = W; cv.height = H + (overlay ? 0 : tall); ctx.fillStyle = "#0d0b0e"; ctx.fillRect(0, 0, W, cv.height); ctx.drawImage(im, 0, 0);
     const top = overlay ? H - tall : H;
@@ -45,7 +48,7 @@
   function StillCard({ imgKey, lines, overlay, th }) {
     const k = K(), [n, setN] = useState(0), L = lines || [];
     React.useEffect(() => { if (!overlay || L.length < 2) return; const t = setInterval(() => setN(x => (x + 1) % L.length), 2600); return () => clearInterval(t); }, [overlay, L.length]);
-    const sub = l => h("span", null, l.who ? h("span", { style: { opacity: .65 } }, l.who + "：") : null, l.line);
+    const sub = l => h("span", null, l.who ? h("span", { style: { opacity: .65 } }, l.who + "：") : null, TX(l.line));
     return h("div", { style: { position: "relative", background: "#0d0b0e", borderRadius: 12, overflow: "hidden" } },
       h(Img, { k: imgKey }),
       overlay && L.length ? h("div", { "data-wk": "moviesubs", "data-part": "overlay", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "34px 16px 14px", background: "linear-gradient(transparent, rgba(0,0,0,.62))", color: "#f4efe6", fontSize: k.FS(14), lineHeight: 1.6, textAlign: "center", textShadow: "0 1px 4px rgba(0,0,0,.8)" } },
@@ -74,12 +77,12 @@
     React.useEffect(() => { if (i >= frames.length) return; const t = setTimeout(() => setI(x => x + 1), frames[i].ms); return () => clearTimeout(t); }, [i, frames]);
     const fr = frames[Math.min(i, frames.length - 1)];
     const sub = l => l ? h("div", { key: i, style: { position: "absolute", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom, 0px) + 40px)", padding: "0 22px", textAlign: "center", color: "#f4efe6", fontSize: k.FS(16), lineHeight: 1.6, textShadow: "0 1px 6px rgba(0,0,0,.9)", animation: "qqIn .35s ease both" } },
-      l.who ? h("span", { style: { opacity: .7 } }, l.who + "：") : null, l.line) : null;
+      l.who ? h("span", { style: { opacity: .7 } }, l.who + "：") : null, TX(l.line)) : null;
     const full = key => h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" } }, h(Img, { k: key, style: { width: "100%", height: "100%", objectFit: "contain" } }));
     let body;
     if (fr.kind === "poster") body = full(mv.posterKey);
     else if (fr.kind === "title") body = h("div", { style: { color: "#f4efe6", textAlign: "center" } }, h("div", { style: { fontSize: k.FS(28), fontWeight: 700, letterSpacing: ".2em" } }, mv.title), h("div", { style: { fontSize: k.FS(13), opacity: .7, marginTop: 10 } }, mv.tagline));
-    else if (fr.kind === "slug") body = h("div", { style: { color: "#f4efe6", fontSize: k.FS(15), letterSpacing: ".3em", opacity: .85, animation: "qqIn .6s ease both" } }, fr.text);
+    else if (fr.kind === "slug") body = h("div", { style: { color: "#f4efe6", fontSize: k.FS(15), letterSpacing: ".3em", opacity: .85, animation: "qqIn .6s ease both" } }, (typeof transShow === "function" ? transShow(fr.text) : fr.text));
     else if (fr.kind === "still") body = h(React.Fragment, null, full(fr.s.shot.imgKey), sub(fr.line));
     else if (fr.kind === "egg") body = h(React.Fragment, null, full(mv.premiere.eggKey), sub(fr.line));
     else if (fr.kind === "credits") body = h("div", { style: { position: "absolute", inset: 0, overflow: "hidden" } },
@@ -222,10 +225,10 @@
             sh.script ? ghost(openScript === si ? "收起剧本" : "看剧本", () => setOpenScript(openScript === si ? -1 : si), "script") : null,
             h("span", { style: { flex: 1 } }),
             ghost("存到手机", async () => { try { await saveBlob(await stillWithSubs(sh.imgKey, sh.lines, overlay), mv.title + "-" + s.name); } catch (e) { toast(String(e && e.message || e)); } }, "savestill", true)),
-          openScript === si && sh.script ? h("div", { "data-wk": "moviescript", style: { marginTop: 8, padding: "2px 6px", fontFamily: "'Courier New','Songti SC',serif", fontSize: k.FS(12.5), lineHeight: 1.85, whiteSpace: "pre-wrap", color: th.ink } }, (sh.slug ? sh.slug + "\n\n" : "") + sh.script) : null,
+          openScript === si && sh.script ? h("div", { "data-wk": "moviescript", style: { marginTop: 8, padding: "2px 6px", fontFamily: "'Courier New','Songti SC',serif", fontSize: k.FS(12.5), lineHeight: 1.85, whiteSpace: "pre-wrap", color: th.ink } }, TX((sh.slug ? sh.slug + "\n\n" : "") + sh.script)) : null,
           (sh.bts || []).length ? h("div", { "data-wk": "moviebts", style: { marginTop: 8, padding: "0 6px", fontStyle: "italic", fontSize: k.FS(11.5), lineHeight: 1.7, color: th.sub } },
             h("div", { style: { fontSize: k.FS(10.5), letterSpacing: ".15em", marginBottom: 2, color: th.accent } }, "幕后花絮"),
-            sh.bts.map((b, j) => h("div", { key: j }, b.who ? h("span", { style: { color: th.ink } }, b.who + "　") : null, b.text))) : null); }),
+            sh.bts.map((b, j) => h("div", { key: j }, b.who ? h("span", { style: { color: th.ink } }, b.who + "　") : null, (typeof transShow === "function" ? transShow(b.text) : b.text)))) : null); }),
         // 下一场开拍之前：导演说戏
         sc ? h("div", { key: "note", "data-wk": "movienote", style: { marginTop: 8, marginBottom: 14 } },
           h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginBottom: 6 } }, "导演说戏 · 第 " + (next + 1) + " 场「" + sc.name + "」（选填，拍的时候照这句来）"),
@@ -240,15 +243,15 @@
             h("div", null, h("div", { style: { color: th.accent, letterSpacing: 2 } }, "★★★★★".slice(0, Math.round(pm.rating / 2)) + "☆☆☆☆☆".slice(0, 5 - Math.round(pm.rating / 2))),
               h("div", { style: { fontSize: k.FS(11), color: th.sub } }, (pm.shorts || []).length + " 条短评 · 首映"))),
           (pm.shorts || []).map((x, j) => h("div", { key: j, style: { padding: "8px 2px", borderBottom: "1px solid " + th.line, fontSize: k.FS(12.5), lineHeight: 1.65 } },
-            h("div", { style: { fontSize: k.FS(11), color: th.sub } }, x.who + "　" + "★".repeat(x.stars)), x.text)),
+            h("div", { style: { fontSize: k.FS(11), color: th.sub } }, x.who + "　" + "★".repeat(x.stars)), (typeof transShow === "function" ? transShow(x.text) : x.text))),
           pm.review && pm.review.text ? h("div", { style: { marginTop: 18, padding: "0 2px" } },
-            h("div", { style: { fontSize: k.FS(14), fontWeight: 600, marginBottom: 6 } }, pm.review.title || "长评"),
-            h("div", { style: { fontSize: k.FS(12.5), lineHeight: 1.8, whiteSpace: "pre-wrap", color: th.ink } }, pm.review.text)) : null,
+            h("div", { style: { fontSize: k.FS(14), fontWeight: 600, marginBottom: 6 } }, TX(pm.review.title || "长评")),
+            h("div", { style: { fontSize: k.FS(12.5), lineHeight: 1.8, whiteSpace: "pre-wrap", color: th.ink } }, (typeof transShow === "function" ? transShow(pm.review.text) : pm.review.text))) : null,
           (pm.interviews || []).length ? h("div", { style: { marginTop: 16 } },
             h("div", { style: { fontSize: k.FS(11.5), color: th.sub, letterSpacing: ".15em", margin: "0 2px 8px" } }, "映后采访"),
             pm.interviews.map((x, j) => h("div", { key: j, style: { marginBottom: 12, padding: "0 2px", fontSize: k.FS(12.5), lineHeight: 1.7 } },
-              x.q ? h("div", { style: { color: th.sub } }, "问：" + x.q) : null,
-              h("div", null, h("span", { style: { color: th.accent, fontWeight: 600 } }, (x.who || "演员") + "："), x.a)))) : null,
+              x.q ? h("div", { style: { color: th.sub } }, "问：", TX(x.q)) : null,
+              h("div", null, h("span", { style: { color: th.accent, fontWeight: 600 } }, (x.who || "演员") + "："), TX(x.a))))) : null,
           h("div", { style: { marginTop: 6 } }, ghost(busy === "premiere" ? "在重办…" : "重办一场首映", premiere, "repremiere", false, busy)))
           : null) : null,
         sec("场记", "SLATE", "secslate"),
@@ -276,7 +279,7 @@
     const u = URL.createObjectURL(blob), im = await k.loadImg(u); URL.revokeObjectURL(u); if (!im) return blob;
     const W = 1200, ph = Math.round(W * im.naturalHeight / im.naturalWidth), m = 60, fs = 44;
     const cv = document.createElement("canvas"), ctx = cv.getContext("2d"); ctx.font = fs + "px " + k.HAND;
-    const rows = k.wrap(ctx, c.letter, W - m * 2), backH = Math.max(500, rows.length * fs * 1.5 + m * 3 + 60);
+    const rows = k.wrap(ctx, flat(c.letter), W - m * 2), backH = Math.max(500, rows.length * fs * 1.5 + m * 3 + 60);
     cv.width = W; cv.height = ph + backH; ctx.drawImage(im, 0, 0, W, ph);
     ctx.fillStyle = "#fbf7f1"; ctx.fillRect(0, ph, W, backH);
     ctx.fillStyle = "#9a8592"; ctx.font = "30px 'PingFang SC',sans-serif"; ctx.fillText("「" + w.world + "」里的 " + name, m, ph + m + 20);
@@ -291,28 +294,28 @@
     const k = K(), c = w.card, [tab, setTab] = useState(""), [msg, setMsg] = useState(""), [pick, setPick] = useState(-1);
     const b = busy && busy.indexOf(":" + idx) > 0 ? busy.split(":")[0] : "", pf = c.profile || {};
     const tabs = [["file", "档案"], ["mail", "通信" + ((c.thread || []).length ? " " + c.thread.length : "")], ["day", "那个世界的一天"]].concat(others.length ? [["meet", "见另一个TA"]] : []);
-    const row = (label, v) => v ? h("div", { style: { display: "flex", gap: 10, padding: "3px 0" } }, h("span", { style: { width: 64, flexShrink: 0, color: th.sub } }, label), h("span", null, v)) : null;
+    const row = (label, v) => v ? h("div", { style: { display: "flex", gap: 10, padding: "3px 0" } }, h("span", { style: { width: 64, flexShrink: 0, color: th.sub } }, label), h("span", null, TX(v))) : null;
     return h("div", { "data-wk": "worldmore", style: { marginTop: 4 } },
       h("div", { style: { display: "flex", gap: 16, flexWrap: "wrap", borderBottom: "1px solid " + th.line } }, tabs.map(([key, label]) => h("button", { key, "data-wk": "worldbtn", "data-part": "tab" + key, "data-on": tab === key ? "1" : "0", onClick: () => setTab(tab === key ? "" : key), style: { border: "none", background: "transparent", padding: "8px 0", marginBottom: -1, fontSize: k.FS(12), color: tab === key ? th.ink : th.sub, fontWeight: tab === key ? 600 : 400, borderBottom: "2px solid " + (tab === key ? th.accent : "transparent") } }, label))),
       tab === "file" ? h("div", { "data-wk": "worldfile", style: { padding: "12px 2px 4px", fontSize: k.FS(12.5), lineHeight: 1.7, color: th.ink } },
         row("名字", pf.name), row("年纪", pf.age), row("做什么", pf.job), row("身边的人", pf.people), row("小习惯", pf.habit), row("那儿的你", c.her),
-        c.secret ? h("div", { "data-wk": "worldsecret", style: { marginTop: 10, fontFamily: k.HAND, fontSize: k.FS(15), color: th.accent } }, "TA 说不清从哪来、却一直记着：" + c.secret) : null,
+        c.secret ? h("div", { "data-wk": "worldsecret", style: { marginTop: 10, fontFamily: k.HAND, fontSize: k.FS(15), color: th.accent } }, "TA 说不清从哪来、却一直记着：", TX(c.secret)) : null,
         !pf.name && !c.her ? h("div", { style: { color: th.sub } }, "这一张是之前去的，没有档案；点「重来这一张」会一起写上") : null) : null,
       tab === "mail" ? h("div", { "data-wk": "worldmail", style: { padding: "12px 2px 4px" } },
-        (c.thread || []).map((x, j) => h("div", { key: j, style: { marginBottom: 12, fontFamily: x.from === "me" ? "inherit" : k.HAND, fontSize: k.FS(x.from === "me" ? 12.5 : 15.5), lineHeight: 1.7, whiteSpace: "pre-wrap", color: x.from === "me" ? th.sub : th.ink, textAlign: x.from === "me" ? "right" : "left" } }, x.text)),
+        (c.thread || []).map((x, j) => h("div", { key: j, style: { marginBottom: 12, fontFamily: x.from === "me" ? "inherit" : k.HAND, fontSize: k.FS(x.from === "me" ? 12.5 : 15.5), lineHeight: 1.7, whiteSpace: "pre-wrap", color: x.from === "me" ? th.sub : th.ink, textAlign: x.from === "me" ? "right" : "left" } }, TX(x.text))),
         h("textarea", { "data-wk": "worldreply", value: msg, onChange: e => setMsg(e.target.value), placeholder: "给「" + w.world + "」里的 " + name + " 回一封", rows: 3, style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid " + th.line, background: "transparent", color: th.ink, fontSize: k.FS(13), padding: "6px 0", resize: "none", outline: "none", fontFamily: "inherit" } }),
         h("div", { style: { textAlign: "right" } }, lnk(th, k, b === "reply" ? "信在路上…" : "寄出去", async () => { const t = msg.trim(); if (!t) return; if (await onAct("reply", t)) setMsg(""); }, "sendreply", true, !!busy || !msg.trim()))) : null,
       tab === "day" ? h("div", { "data-wk": "worldday", style: { padding: "12px 0 4px" } },
         (c.day || []).length ? h("div", { style: { display: "flex", gap: 10, overflowX: "auto", paddingBottom: 6, scrollSnapType: "x mandatory" } }, c.day.map((x, j) => h("div", { key: j, style: { flex: "0 0 72%", scrollSnapAlign: "start" } },
           h(Img, { k: x.imgKey, style: { borderRadius: 10 } }),
           h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".15em", marginTop: 6 } }, x.time),
-          h("div", { style: { fontFamily: k.HAND, fontSize: k.FS(14.5), color: th.ink, lineHeight: 1.5 } }, x.caption)))) : h("div", { style: { fontSize: k.FS(12), color: th.sub, lineHeight: 1.7 } }, "拍「" + w.world + "」里的 " + name + " 从早到晚怎么过：几张照片，每张一调用画图"),
+          h("div", { style: { fontFamily: k.HAND, fontSize: k.FS(14.5), color: th.ink, lineHeight: 1.5 } }, TX(x.caption))))) : h("div", { style: { fontSize: k.FS(12), color: th.sub, lineHeight: 1.7 } }, "拍「" + w.world + "」里的 " + name + " 从早到晚怎么过：几张照片，每张一调用画图"),
         h("div", null, lnk(th, k, b === "day" ? "在跟拍一整天…" : (c.day || []).length ? "重拍这一天" : "跟拍一天", () => onAct("day"), "day", true, !!busy))) : null,
       tab === "meet" ? h("div", { "data-wk": "worldmeet", style: { padding: "12px 2px 4px" } },
         c.meet ? h("div", { style: { marginBottom: 12 } },
           h("div", { style: { fontSize: k.FS(11), color: th.sub, marginBottom: 6 } }, "跟「" + c.meet.with + "」里的 TA"),
           h(Img, { k: c.meet.imgKey, style: { borderRadius: 10 } }),
-          (c.meet.talk || []).map((x, j) => h("div", { key: j, style: { fontSize: k.FS(12.5), lineHeight: 1.7, marginTop: 6 } }, h("span", { style: { color: th.accent } }, x.who + "　"), x.line))) : null,
+          (c.meet.talk || []).map((x, j) => h("div", { key: j, style: { fontSize: k.FS(12.5), lineHeight: 1.7, marginTop: 6 } }, h("span", { style: { color: th.accent } }, x.who + "　"), TX(x.line)))) : null,
         h("div", { style: { fontSize: k.FS(12), color: th.sub, marginBottom: 4 } }, "让这个 TA 去见："),
         h("div", { style: { display: "flex", gap: 14, flexWrap: "wrap" } }, others.map(o => h("button", { key: o.i, "data-wk": "worldbtn", "data-part": "meetwho", "data-on": pick === o.i ? "1" : "0", onClick: () => setPick(o.i), style: { border: "none", background: "transparent", padding: "4px 0", fontSize: k.FS(12.5), color: pick === o.i ? th.ink : th.sub, fontWeight: pick === o.i ? 600 : 400, textDecoration: pick === o.i ? "underline" : "none", textUnderlineOffset: 4 } }, o.world))),
         h("div", { style: { textAlign: "right" } }, lnk(th, k, b === "meet" ? "两个TA撞上了…" : "让他们见面", () => onAct("meet", pick), "meet", true, !!busy || pick < 0))) : null);
@@ -323,11 +326,11 @@
       h("div", { style: { margin: "0 2px 12px", color: th.ink, textAlign: "center" } },
         n ? h("div", { style: { fontSize: k.FS(10), color: th.accent, letterSpacing: ".4em", marginBottom: 4 } }, "WORLD " + String(n).padStart(2, "0")) : null,
         h("div", { style: { fontSize: k.FS(19), fontWeight: 600, letterSpacing: ".08em", fontFamily: "'Songti SC','Noto Serif SC',serif" } }, w.world),
-        w.who ? h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 6, lineHeight: 1.6, padding: "0 12px" } }, w.who) : null),
+        w.who ? h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 6, lineHeight: 1.6, padding: "0 12px" } }, TX(w.who)) : null),
       h("div", { "data-wk": "worldflip", onClick: () => setBack(b => !b), style: { position: "relative", borderRadius: 14, overflow: "hidden", boxShadow: "0 16px 34px -18px rgba(80,30,60,.6)", cursor: "pointer", background: "#fbf7f1" } },
         h("div", { style: { visibility: back ? "hidden" : "visible" } }, h(Img, { k: w.card.imgKey, wk: "worldphoto" })),
         back ? h("div", { "data-wk": "worldletter", style: { position: "absolute", inset: 0, overflowY: "auto", padding: "22px 20px", fontFamily: k.HAND, fontSize: k.FS(17), lineHeight: 1.6, color: "#3a3340", whiteSpace: "pre-wrap", background: "#fbf7f1" } },
-          w.card.letter, h("div", { style: { textAlign: "right", marginTop: 12 } }, "—— 「" + w.world + "」里的 " + name)) : null),
+          TX(w.card.letter), h("div", { style: { textAlign: "right", marginTop: 12 } }, "—— 「" + w.world + "」里的 " + name)) : null),
       h("div", { style: { display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: k.FS(11), color: th.sub } },
         h("span", null, back ? "点一下看照片" : "点一下看TA写的信"),
         onRedo ? h("button", { "data-wk": "worldbtn", "data-part": "redoworld", disabled: !!redoing, onClick: onRedo, style: { border: "none", background: "transparent", color: th.sub, fontSize: k.FS(12), marginLeft: "auto", marginRight: 14 } }, redoing === true ? "在重来…" : "重来这一张") : null,
@@ -411,7 +414,7 @@
         // 都去过以后：回到现在，现在的TA读完这些信写一封
         pw.finale ? h("div", { key: "fin", "data-wk": "worldfinale", style: { margin: "10px 0 22px", padding: "26px 22px", background: "#fbf7f1", borderRadius: 4, boxShadow: "0 16px 34px -20px rgba(80,30,60,.55)", fontFamily: k.HAND, fontSize: k.FS(17), lineHeight: 1.65, color: "#3a3340", whiteSpace: "pre-wrap" } },
           h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#9a8592", letterSpacing: ".2em", marginBottom: 12 } }, "回到现在"),
-          pw.finale.letter, h("div", { style: { textAlign: "right", marginTop: 14 } }, "—— " + name),
+          TX(pw.finale.letter), h("div", { style: { textAlign: "right", marginTop: 14 } }, "—— " + name),
           h("div", { style: { textAlign: "right", fontFamily: "system-ui", marginTop: 8 } }, lnk(th, k, busy === "finale" ? "在重写…" : "让TA重写", finale, "refinale", false, !!busy))) : null,
         h("div", { key: "left", "data-wk": "worldroute", style: { textAlign: "center", fontSize: k.FS(11.5), lineHeight: 2, padding: "0 8px" } }, pw.worlds.map((w, i) => h("span", { key: i, style: { color: w.card ? th.sub : i === next ? th.accent : th.line, fontWeight: i === next ? 600 : 400 } }, (i ? "  ·  " : "") + w.world))),
         h("div", { key: "del", style: { textAlign: "center", marginTop: 26 } }, h("button", { "data-wk": "worldbtn", "data-part": "delpw", onClick: del, style: { border: "none", background: "transparent", color: th.sub, opacity: .7, fontSize: k.FS(11.5) } }, "删掉这一组"))

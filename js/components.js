@@ -1055,7 +1055,7 @@ function FileCard({ m, actions }) {
         h("div", { "data-wk": "filename", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.35, overflowWrap: "anywhere" } }, m.name || "文件"),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3 } }, [kb, (m.chars || 0) + " 字", m.cut ? "只给了前 " + (m.max || FILE_MAX) + " 字" : ""].filter(Boolean).join(" · "))),
       h("div", { style: { flexShrink: 0, width: 38, height: 46, borderRadius: 4, border: "1px solid " + t.line, background: t.bg, display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: 6, fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".04em", color: t.tint } }, ext)),
-    open ? h("div", { "data-wk": "filebody", style: { borderTop: "1px solid " + t.line, maxHeight: 320, overflowY: "auto", padding: "10px 12px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, m.text || "")
+    open ? h("div", { "data-wk": "filebody", style: { borderTop: "1px solid " + t.line, maxHeight: 320, overflowY: "auto", padding: "10px 12px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, transShow(m.text || ""))
       : h("div", { style: { borderTop: "1px solid " + t.line, padding: "6px 12px", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "点开看内容"),
     actions && actions.length ? h("div", { className: "flex", style: { borderTop: "1px solid " + t.line } },
       actions.map((a, k) => h("button", { key: k, onClick: a[1], className: "active:opacity-60",
@@ -13215,7 +13215,7 @@ function ChatThread({
           !done && m.sessionTitle ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 5 } }, m.sessionTitle) : null,
           m.say ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, whiteSpace: "pre-wrap" } }, h(TransText, { text: m.say, zhReady: m.sayZh })) : null,
           // 写好的那张只放开头两百字，全文在同人文里——房间里不放第二份正文
-          done && m.content ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.85, marginTop: 8, paddingTop: 8, borderTop: "1px solid " + t.line, whiteSpace: "pre-wrap" } }, m.content + "…") : null,
+          done && m.content ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.85, marginTop: 8, paddingTop: 8, borderTop: "1px solid " + t.line, whiteSpace: "pre-wrap" } }, transShow(m.content), "…") : null,
           // ⚠️这一行原来是【死字】：写好了还得她自己翻去同人文里找
           //   （她 2026-09-12：「从房间到同人文有点慢，能不能搞个快捷键」）。
           //   现在点一下就翻到这一章。卡上没写是哪一篇的老卡照旧只是一行字。
@@ -13238,7 +13238,7 @@ function ChatThread({
           (isGame || isRead || isTarot) && m.sessionTitle ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 5 } }, m.sessionTitle) : null,
           // TA觉得该问的那件事（可空）——点开之后这句会替她填进问题那一栏
           isTarot && m.ask ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 5, lineHeight: 1.6 } },
-            (m.asker === "me" ? characterText(character, "他自己想问的：") : "想替你问的：") + m.ask) : null,
+            (m.asker === "me" ? characterText(character, "他自己想问的：") : "想替你问的："), transShow(m.ask)) : null,
           m.say ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, whiteSpace: "pre-wrap" } }, h(TransText, { text: m.say, zhReady: m.sayZh })) : null,
           h("button", { onClick: function () { if (isTarot) { onOpenTarotInvite && onOpenTarotInvite(m); } else if (isRead) { onOpenReadInvite && onOpenReadInvite(m); } else if (isGame) { onOpenGameInvite && onOpenGameInvite(m); } else { onOpenStudyInvite && onOpenStudyInvite(m); } }, className: "active:opacity-70", style: { marginTop: 9, width: "100%", padding: "8px 10px", borderRadius: 10, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, go)));
     }
@@ -17040,7 +17040,7 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
             display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, canOpen ? "给你的" : name),
           // 寄语＝随盒子附的那张小卡片。拆开才有，而且只在他寄来的那一路上
           (open && note) ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.65, color: "#6d5f4b", marginTop: 6,
-            paddingTop: 6, borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, note) : null,
+            paddingTop: 6, borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, transShow(note)) : null,
           // 吊牌上打的那个孔
           h("div", { style: { position: "absolute", left: 6, top: "50%", marginTop: -2.5, width: 5, height: 5, borderRadius: 999, background: "rgba(70,52,28,.22)" } }))),
       h("div", { style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: "0.04em", color: t.fog, textAlign: isU ? "right" : "left" } }, footer)),
@@ -17077,7 +17077,7 @@ function TakeoutCard({ m, isU, now, avatar, myAvatar, character, onOpen }) {
         d.remark ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: SUB, marginTop: 5, wordBreak: "break-word" } }, "备注：" + d.remark) : null,
         // 写在单子上给对方的那句话：像拿笔在小票空白处添的一行
         d.note ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: "#6d5f4b", marginTop: 7, paddingTop: 7,
-          borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, "「" + d.note + "」") : null,
+          borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, "「", transShow(d.note), "」") : null,
         // 骑手那一格
         h("div", { style: { marginTop: 9 } },
           h("div", { style: { height: 4, borderRadius: 999, background: "rgba(70,52,28,.10)", overflow: "hidden" } },
@@ -17137,7 +17137,7 @@ function KinshipCardFace({ character, limit, used, note, width }) {
       borderTop: "1px solid rgba(0,0,0,.10)"
     } },
       note
-        ? h("div", { style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.45, color: t.ink } }, "「" + note + "」")
+        ? h("div", { style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.45, color: t.ink } }, "「", transShow(note), "」")
         : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "刷这张卡花的是" + (c.name || "TA") + "的钱")));
 }
 // 被TA删掉／拉黑的那一栏：聊天记录一条不动，只是盖上一张空白页，点一下就加回来（她 2026-10-02）
@@ -17313,13 +17313,13 @@ function DuelChatCard({ m, character, avatar, onGo }) {
           h("div", { style: { fontSize: fz(10.5), color: SUB, letterSpacing: ".15em" } }, "邮票对局 · 邀请"),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(15), margin: "3px 44px 6px 0", lineHeight: 1.4 } }, who + " 约你用邮票册的卡打一把"),
           m.say ? h("div", { style: { fontSize: fz(12.5), lineHeight: 1.6, marginBottom: 6 } }, h(TransText, { text: m.say, zhReady: m.sayZh })) : null,
-          m.wager ? h("div", { style: { fontSize: fz(11.5), color: RED, marginBottom: 6 } }, "赌：" + m.wager) : null)
+          m.wager ? h("div", { style: { fontSize: fz(11.5), color: RED, marginBottom: 6 } }, "赌：", transShow(m.wager)) : null)
         : h(React.Fragment, null,
           h("div", { style: { fontSize: fz(10.5), color: SUB, letterSpacing: ".15em" } }, "邮票对局 · 战报"),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(17), margin: "3px 44px 4px 0", color: won ? GREEN : lost ? RED : INK } }, won ? "我赢了 " + who : lost ? who + " 赢了" : "跟 " + who + " 打平了"),
           h("div", { style: { fontSize: fz(11.5), color: SUB, lineHeight: 1.6 } }, (m.turn || "?") + " 回合 · 信封剩 " + (m.meHp != null ? m.meHp : "?") + " : " + (m.foeHp != null ? m.foeHp : "?") + (m.games > 1 ? " · 这一串 " + m.games + " 把" : "")),
           m.mvp ? h("div", { style: { fontSize: fz(12), marginTop: 4 } }, "这把最争气：「" + m.mvp + "」") : null,
-          m.wager ? h("div", { style: { fontSize: fz(11.5), color: RED, marginTop: 2 } }, "彩头：" + m.wager) : null),
+          m.wager ? h("div", { style: { fontSize: fz(11.5), color: RED, marginTop: 2 } }, "彩头：", transShow(m.wager)) : null),
       onGo ? h("button", { "data-wk": "duelchatgo", onClick: onGo, disabled: ask && m.state === "accepted", className: "w-full active:opacity-80 disabled:opacity-50",
         style: { marginTop: 8, padding: "7px 0", borderRadius: 4, background: ask ? RED : INK, color: "#fff", fontSize: fz(12.5) } }, ask ? (m.state === "accepted" ? "已经接了" : "接受，开打") : "再打一把") : null));
   return h("div", { "data-wk": "msg", "data-me": ask ? "0" : "1", className: "flex " + (ask ? "items-start gap-2" : "justify-end"), style: { margin: "6px 0" } }, ask ? avatar : null, card);
@@ -17374,7 +17374,7 @@ function DateInviteCard({ m, character, onGo, onGoMine, onAnswer, avatar, myAvat
     h("div", { key: "bot", style: { padding: "6px 14px 10px" } },
       row(I.pin, pl.name || "某处"),
       (m.invitees || []).length ? row(I.ppl, m.invitees.map(x => x.name + (rep[x.id] === "yes" ? " 去" : rep[x.id] === "no" ? " 不去" : " 还没回")).join(" · ")) : null,
-      w.now ? row(I.clk, "现在，说走就走") : w.date ? row(I.cal, dateLabel(w.date)) : w.text ? row(I.cal, w.text) : null,
+      w.now ? row(I.clk, "现在，说走就走") : w.date ? row(I.cal, dateLabel(w.date)) : w.text ? row(I.cal, transShow(w.text)) : null,
       !w.now && w.time ? row(I.clk, w.time) : null,
       // 只写她（或TA）亲口说的那句；没写就空着，不拿地点备注顶上——架空世界的地点备注是地图上那段描述（她 2026-10-02）
       m.say ? row(I.pen, h(TransText, { text: m.say, zhReady: m.sayZh }), true) : null,
@@ -17458,7 +17458,7 @@ function LoveLetterCard({ m, character, onOpen, onAnswer }) {
       h("div", { style: { padding: "16px 18px 14px" } },
         h("div", { "data-wk": "letterbody", "data-copyable": "1", style: { fontFamily: serif, fontSize: "calc(14.5px * var(--app-fs, 1))", color: "#3a2f27", lineHeight: "28px", whiteSpace: "pre-wrap",
           userSelect: "text", WebkitUserSelect: "text",
-          backgroundImage: "linear-gradient(to bottom, transparent 27px, " + paperLine + " 27px, " + paperLine + " 28px)", backgroundSize: "100% 28px" } }, m.content || ""),
+          backgroundImage: "linear-gradient(to bottom, transparent 27px, " + paperLine + " 27px, " + paperLine + " 28px)", backgroundSize: "100% 28px" } }, transShow(m.content || "")),
         h("div", { style: { fontFamily: serif, fontSize: "calc(13px * var(--app-fs, 1))", color: "#6b5a4c", textAlign: "right", marginTop: 10 } }, "—— " + nm),
         // 不是恋人那种的申请信（她 2026-10-16）：信底下写清 TA 想开的是什么空间，答应了开的就是它
         m.rel && m.rel !== "lover" && window.spaceRel ? h("div", { "data-wk": "letterrel", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "#8a7560", textAlign: "right", marginTop: 4 } }, "想跟你开一个" + window.spaceRel(m.rel).space) : null,
@@ -17475,7 +17475,7 @@ function PhoneAskCard({ m, character, onGive, onRefuse }) {
   return h("div", { className: "py-1 flex justify-start" },
     h("div", { "data-wk": "block", style: { width: 252, background: t.bg2, border: "1px solid " + t.line, borderRadius: 14, padding: "12px 14px" } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginBottom: 4 } }, (c.remark || c.name || "TA") + "想看你的手机"),
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.6 } }, m.content || "手机给我看看。"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.6 } }, transShow(m.content || "手机给我看看。")),
       st === "pending"
         ? h("div", { className: "flex gap-2", style: { marginTop: 10 } },
             h("button", { onClick: onRefuse, className: "flex-1 active:opacity-70", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, "不给"),
@@ -20181,7 +20181,10 @@ function OfflineMode({
 
   // ---- live ----
   const msgs = activeSession ? activeSession.msgs : [];
-  return h("div", { "data-wk": "offline", className: "absolute inset-0 z-20 flex flex-col", style: os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) },
+  // 线下设置那一页挂在 offline 这一层【外面】（同一个父层里的兄弟，z-30 盖在 z-20 上面）：
+  //   「只给这个人的线下写 CSS」限在 [data-wk="offline"] 里面，设置页原来也长在里面，
+  //   写的样式就把设置页自己一起刷了（群友 2026-11-29：「结果都在聊天设置这里渲染了」）。
+  return h(React.Fragment, null, h("div", { "data-wk": "offline", className: "absolute inset-0 z-20 flex flex-col", style: os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) },
     h("div", { "data-wk": "chathead", className: "flex items-center gap-3 px-4 py-3 shrink-0", style: { paddingTop: safeTop(12), position: "relative", zIndex: 3, borderBottom: `1px solid ${t.line}`, background: os.bg ? "rgba(255,255,255,0.5)" : "transparent", backdropFilter: os.bg ? "blur(8px)" : "none", WebkitBackdropFilter: os.bg ? "blur(8px)" : "none" } },
       h("button", { "data-wk": "chatback", onClick: exit, className: "active:opacity-50 flex items-center gap-1" }, h(IArrow, { size: 20, color: t.ink }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "离开")),
       h("button", { "data-wk": "headname", onClick: () => setModeOpen(true), className: "flex-1 text-center active:opacity-60", style: { minWidth: 0 } },
@@ -20215,7 +20218,6 @@ function OfflineMode({
         h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: on ? t.sub : t.fog } },
           usingPreset ? presetName + "（预设台）" : on ? (named ? named.name : "自定义") + (named && named.custom ? "（自定义）" : "") : "未设文风 · 走通用叙事"));
     })(),
-    offlineSetSheet(),
     // 线下这张「切换」原来还是老样子：一排 emoji + 一行字 + 一个勾。
     // 换成和输入档位同一张单子（v60.69 那套：左边一小片就是这一档长什么样，
     // 选中的自己上墨、纸色垫起来、左边立一道墨条），省得同一件事两种长相。
@@ -20308,7 +20310,7 @@ function OfflineMode({
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginBottom: 14 } }, "结束后会把这段经过总结进记忆库，记录也会保存下来供回看。"),
       h("div", { className: "flex gap-3" },
         h("button", { onClick: () => setEndConfirm(false), className: "flex-1 py-3", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", border: `1px solid ${t.line}`, color: t.ink, borderRadius: 8 } }, "继续相处"),
-        h("button", { onClick: () => { setEndConfirm(false); onEnd(); }, disabled: sending, className: "flex-1 py-3", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", background: t.accent, color: "#fff", borderRadius: 8 } }, sending ? "总结中…" : "结束并总结")))));
+        h("button", { onClick: () => { setEndConfirm(false); onEnd(); }, disabled: sending, className: "flex-1 py-3", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", background: t.accent, color: "#fff", borderRadius: 8 } }, sending ? "总结中…" : "结束并总结"))))), offlineSetSheet());
 }
 // 线下卡片：char/user/narration 都做成带头像的卡，右上角 编辑/重写/删除；留白多，便于后续美化
 // 思维链「看TA怎么想的」：一个低调的可展开小入口，全局复用（线下/同人文/梦境）
@@ -22801,7 +22803,7 @@ function RedPacketCard({ rp, onClick, foot, dim: dimIn }) {
         color: RED_D, background: GOLD, borderRadius: 999, padding: "1.5px 8px", marginBottom: 5 } }, "只给 " + only) : null,
       h("div", { "data-wk": "rpmsg", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.45, color: "#fff",
         display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", wordBreak: "break-word" } },
-        rp.message || "恭喜发财，大吉大利"),
+        transShow(rp.message || "恭喜发财，大吉大利")),
       h("div", { "data-wk": "rpfoot", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.82)", marginTop: 5 } },
         foot != null ? foot : done ? "已被领完" : locked ? "不是给你的" : "领取红包")));
 }
@@ -22966,7 +22968,7 @@ function RedPacketEnvelope({ who, whoChar, message, canOpen, onOpen, amountText,
     h("div", { style: { position: "relative", display: "flex", flexDirection: "column", alignItems: "center", paddingTop: "18%" } },
       avatar(46),
       h("div", { "data-wk": "rpfrom", style: { marginTop: 10, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: "#fbe6c3" } }, (who || "某人") + " 发出的红包"),
-      h("div", { "data-wk": "rpwish", style: { marginTop: 16, padding: "0 26px", textAlign: "center", fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", lineHeight: 1.45, color: "#fff3dc" } }, message || "恭喜发财，大吉大利")),
+      h("div", { "data-wk": "rpwish", style: { marginTop: 16, padding: "0 26px", textAlign: "center", fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", lineHeight: 1.45, color: "#fff3dc" } }, transShow(message || "恭喜发财，大吉大利"))),
     h("button", { "data-wk": "rpopenbtn", onClick: press, "aria-label": "開", className: "active:opacity-90",
       style: { position: "absolute", left: "50%", top: "62%", width: 84, height: 84, marginLeft: -42, marginTop: -42, borderRadius: 999, background: GOLD, color: "#4a2b12",
         fontFamily: F_DISPLAY, fontSize: 30, boxShadow: "0 4px 12px rgba(60,10,6,.35)", border: "none", animation: spin ? "rpflip .65s linear infinite" : "none" } }, "開"));
@@ -22976,7 +22978,7 @@ function RedPacketEnvelope({ who, whoChar, message, canOpen, onOpen, amountText,
     h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", marginTop: -26, padding: "0 18px 18px" } },
       h("div", { style: { border: "3px solid " + (t.bg2 || "#fff"), borderRadius: 999 } }, avatar(48)),
       h("div", { "data-wk": "rpfrom", style: { marginTop: 8, fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, (who || "某人") + " 的红包"),
-      h("div", { "data-wk": "rpwish", style: { marginTop: 4, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, textAlign: "center" } }, message || "恭喜发财，大吉大利"),
+      h("div", { "data-wk": "rpwish", style: { marginTop: 4, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, textAlign: "center" } }, transShow(message || "恭喜发财，大吉大利")),
       got ? h("div", { "data-wk": "rpamount", style: { marginTop: 16, fontFamily: F_DISPLAY, fontSize: "calc(38px * var(--app-fs, 1))", color: "#c49a4a", lineHeight: 1 } }, got) : null,
       status ? h("div", { "data-wk": "rpstatus", style: { marginTop: got ? 8 : 16, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, textAlign: "center" } }, status) : null,
       Array.isArray(claims) ? h("div", { "data-wk": "rpclaims", style: { alignSelf: "stretch", marginTop: 16, borderTop: "1px solid " + t.line, paddingTop: 10 } },
