@@ -105,14 +105,16 @@ test("预览截图：上传带上压好的图和第一张做的小图；纸条�
   assert.match(up, /images: shots\.map\(x => x\.full\), thumb: shots\.length \? shots\[0\]\.thumb : undefined/);
   assert.match(up, /accept: "image\/\*", multiple: true/);
   const slip = nest.slice(nest.indexOf("function Slip("), nest.indexOf("const Wall ="));
-  assert.match(slip, /!big && it\.thumb \? h\("div", \{ "data-wk": "nestpolaroid"/);
+  // 2026-11-29：Slip 只剩墙上那一种了，不再有放大版那条岔路
+  assert.match(slip, /it\.thumb \? h\("div", \{ "data-wk": "nestpolaroid"/);
   assert.match(slip, /NEST \+ "\/img\/" \+ it\.id \+ "\/t"/);
   const shots = nest.slice(nest.indexOf("function Shots("), nest.indexOf("function Guestbook("));
   assert.match(shots, /NEST \+ "\/img\/" \+ it\.id \+ "\/" \+ k/);
 });
 
 test("导入次数只给作者本人：后端没带这个数就整句不显示，不显示成「导入 0 次」", () => {
-  const det = nest.slice(nest.indexOf("function Detail("), nest.indexOf("function Shots("));
+  // 2026-11-29 起这一句住在点进去那一页顶上的横幅里
+  const det = nest.slice(nest.indexOf("function DetailHead("), nest.indexOf("function Shots("));
   assert.match(det, /it\.imports != null \? h\("span", \{ "data-wk": "nestimports"/);
   assert.ok(!/"导入 " \+ \(it\.imports \|\| 0\)/.test(nest), "还会给别人显示成导入 0 次");
 });

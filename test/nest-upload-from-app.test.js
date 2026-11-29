@@ -88,10 +88,13 @@ test("留言板：最后一格、写帖子就是一段字、没有导入和复�
   assert.match(nest, /isPost && admin \?/);
 });
 
-test("首页格子柜收着：只剩一行，挑完自己收回去；传东西那页照旧整格摊开", () => {
-  assert.match(nest, /h\(Cubbies, \{ t, kind, onPick: setKind, fold: true \}\)/);
-  assert.match(nest, /onPick = fold \? \(k => \{ setOpen\(false\); pick0\(k\); \}\)/);
+// 2026-11-29 墙那一页换成横着滑的一条（KindStrip），格子柜只剩传东西、放哪儿、我的小窝在用，
+// 「收起来 / 换一格 ▾」那条岔路跟着拆了。
+test("传东西那页照旧整格摊开，没有「全部」那一格", () => {
   assert.match(nest, /h\(Cubbies, \{ t, kind, noAll: true, onPick: setKind \}\)/);
+  // 「收起来 / 换一格 ▾」那条岔路没了（墙上那个「还连着贴了 N 件」的折叠是另一回事，还在）
+  assert.doesNotMatch(nest, /nestcubbyfold/);
+  assert.doesNotMatch(nest.match(/function Cubbies\([\s\S]*?\n  \}/)[0], /\bfold\b/);
 });
 
 test("编辑：同一页改；没碰内容就不发；截图原来的用 keep；图地址带改过的时间不吃旧缓存", () => {
