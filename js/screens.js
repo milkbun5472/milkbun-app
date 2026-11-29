@@ -1259,7 +1259,7 @@ function CtxDebug({ characters, getBundle, lockedCharId, compact }) {
         h("summary", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.ink, cursor: "pointer" } }, "最近两次最终 body：" + wireDiff.length + " 个字段差异"),
         h("div", { style: { marginTop: 6, maxHeight: 240, overflow: "auto", fontFamily: "monospace", fontSize: "calc(9.5px * var(--app-fs, 1))", lineHeight: 1.55, color: t.sub } },
           wireDiff.length ? wireDiff.slice(0, 120).map((d, i) => h("div", { key: i, style: { padding: "4px 0", borderTop: i ? "1px solid " + t.line : "none" } },
-            h("div", { style: { color: t.tint } }, d.path),
+            h("div", { style: { color: t.tint } }, (typeof transShow === "function" ? transShow(d.path) : d.path)),
             d.lines ? h("div", { style: { marginTop: 3 } },
               d.lines.length ? d.lines.slice(0, 160).map((x, n) => h("div", { key: n, style: { color: x.op === "+" ? "#4a7a4a" : "#b0503f", whiteSpace: "pre-wrap" } }, x.op + " " + (x.text || "（空行）"))) : h("div", null, "仅行内字符变化"))
             : h(React.Fragment, null,

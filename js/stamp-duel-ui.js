@@ -267,7 +267,7 @@
         !url ? h("div", { style: { position: "absolute", inset: "18% 6% 30%", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontFamily: FD, fontSize: fz(small ? 10 : 10.5), color: "#6a5f4e", lineHeight: 1.25, overflow: "hidden" } }, u.name) : null,
         // 左上稀有度、右上作用
         h("span", { style: { position: "absolute", left: 3, top: 3, padding: "0 4px", borderRadius: 3, background: col, color: "#fff", fontFamily: F, fontSize: fz(8.5), fontWeight: 700 } }, u.rarity),
-        h("span", { "data-wk": "duelrole", style: { position: "absolute", right: 3, top: 3, padding: "0 4px", borderRadius: 3, background: ROLE_COLOR[u.role], color: "#fff", fontFamily: F, fontSize: fz(8.5) } }, u.role),
+        h("span", { "data-wk": "duelrole", style: { position: "absolute", right: 3, top: 3, padding: "0 4px", borderRadius: 3, background: ROLE_COLOR[u.role], color: "#fff", fontFamily: F, fontSize: fz(8.5) } }, (typeof transShow === "function" ? transShow(u.role) : u.role)),
         // 手里的票：右上角下面印面值，像真邮票的面额
         small ? h("span", { style: { position: "absolute", right: 4, top: 19, fontFamily: FD, fontSize: fz(15), fontWeight: 700, color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,.6)" } }, u.face) : null,
         marks.length ? h("div", { style: { position: "absolute", left: 3, top: 20, display: "flex", flexDirection: "column", gap: 2 } }, marks.map(m => h("span", { key: m, style: { padding: "0 3px", borderRadius: 999, border: "1px solid " + RED, color: RED, background: "rgba(251,246,234,.92)", fontSize: fz(8) } }, m))) : null,
@@ -281,9 +281,9 @@
             u.charge != null ? h("span", { className: "flex", style: { marginLeft: "auto", gap: 2 } }, Array.from({ length: u.need }, (_, k) => h("i", { key: k, style: { width: 5, height: 5, borderRadius: 999, background: k < u.charge ? (ready ? "#ffcf6b" : "#fff") : "rgba(255,255,255,.3)" } }))) : null)),
         ready ? h("div", { style: { position: "absolute", inset: 0, boxShadow: "inset 0 0 0 2px #ffcf6b", pointerEvents: "none" } }) : null,
         fx && fx.kind === "hit" ? h("div", { style: { position: "absolute", inset: 0, background: "rgba(178,58,46,.38)", pointerEvents: "none" } }) : null,
-        fx && fx.kind === "ink" ? h("div", { style: { position: "absolute", left: "22%", top: "22%", width: "56%", height: "56%", borderRadius: 999, border: "3px double " + FX_COLOR.ink, color: FX_COLOR.ink, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FD, fontSize: fz(11), background: "rgba(251,246,234,.7)", animation: "duelInk .5s forwards", pointerEvents: "none" } }, fx.ink || "戳") : null),
+        fx && fx.kind === "ink" ? h("div", { style: { position: "absolute", left: "22%", top: "22%", width: "56%", height: "56%", borderRadius: 999, border: "3px double " + FX_COLOR.ink, color: FX_COLOR.ink, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FD, fontSize: fz(11), background: "rgba(251,246,234,.7)", animation: "duelInk .5s forwards", pointerEvents: "none" } }, (typeof transShow === "function" ? transShow(fx.ink || "戳") : fx.ink || "戳")) : null),
       fx && (fx.kind === "wake" || fx.kind === "stamp") ? h("div", { style: { position: "absolute", inset: 2, borderRadius: 3, animation: "duelGlow .9s", pointerEvents: "none" } }) : null,
-      fx && fx.txt ? h("span", { "data-wk": "duelfloat", style: { position: "absolute", left: "50%", top: "30%", fontFamily: FD, fontWeight: 700, fontSize: fz(16), color: FX_COLOR[fx.kind] || INK, textShadow: "0 1px 0 #fff, 0 0 4px #fff", animation: "duelFloat .8s forwards", pointerEvents: "none", zIndex: 2 } }, fx.txt) : null,
+      fx && fx.txt ? h("span", { "data-wk": "duelfloat", style: { position: "absolute", left: "50%", top: "30%", fontFamily: FD, fontWeight: 700, fontSize: fz(16), color: FX_COLOR[fx.kind] || INK, textShadow: "0 1px 0 #fff, 0 0 4px #fff", animation: "duelFloat .8s forwards", pointerEvents: "none", zIndex: 2 } }, (typeof transShow === "function" ? transShow(fx.txt) : fx.txt)) : null,
       terrain ? h("span", { style: { position: "absolute", left: "50%", bottom: -8, transform: "translateX(-50%)", padding: "0 4px", borderRadius: 3, background: PAPER, color: GREEN, fontFamily: F, fontSize: fz(8) } }, terrain) : null);
   }
   function EmptySlot({ terrain, onTap, armed }) {
@@ -388,7 +388,7 @@
                   h("div", { style: { fontFamily: FD, fontSize: fz(18), lineHeight: 1.3, margin: "2px 0 6px" } }, u.name),
                   h("div", { className: "flex flex-wrap", style: { gap: 5 } },
                     h("span", { style: { padding: "1px 7px", borderRadius: 3, background: col, color: "#fff", fontSize: fz(10.5) } }, u.rarity),
-                    h("span", { style: { padding: "1px 7px", borderRadius: 3, background: ROLE_COLOR[u.role], color: "#fff", fontSize: fz(10.5) } }, u.role),
+                    h("span", { style: { padding: "1px 7px", borderRadius: 3, background: ROLE_COLOR[u.role], color: "#fff", fontSize: fz(10.5) } }, (typeof transShow === "function" ? transShow(u.role) : u.role)),
                     h("span", { style: { padding: "1px 7px", borderRadius: 3, border: "1px solid rgba(47,42,34,.3)", fontSize: fz(10.5) } }, ownerOf(u.charId) || "通用票")),
                   // 面额：右下角一个圆章
                   h("div", { style: { marginTop: 10, display: "inline-flex", alignItems: "center", gap: 6, fontSize: fz(11), color: SUB } },
@@ -836,7 +836,7 @@
                 c.done ? h("span", { style: { fontSize: fz(11), color: SUB } }, c.tough && !c.won ? "没打过" : c.miss ? "没有，走了" : "+" + (c.got || 0)) : c.tough ? h("button", { "data-wk": "duelshopfight", onClick: () => fight(c), style: btn(RED, "#fff") }, "打一局") : h("button", { "data-wk": "duelshopserve", onClick: () => serve(c), style: btn(c.wantChar && !winHas(c.wantChar) ? "transparent" : C, c.wantChar && !winHas(c.wantChar) ? SUB : "#fff", c.wantChar && !winHas(c.wantChar) ? "rgba(47,42,34,.3)" : null) }, c.wantChar ? (winHas(c.wantChar) ? "卖明信片" : "送客") : "招待")),
               !c.done && (c.hint || c.need) ? h("div", { "data-wk": "duelshopneed", style: { fontSize: fz(11.5), color: "#3f6fb0", marginTop: 3, fontStyle: c.hint ? "italic" : "normal" } }, c.hint ? "「" + c.hint + "」" : D().shopNeedZh(c.need)) : null,
               c.done && c.need && c.hint ? h("div", { style: { fontSize: fz(10.5), color: SUB, marginTop: 2 } }, "原来是" + D().shopNeedZh(c.need)) : null,
-              c.done && c.priceSay ? h("div", { style: { fontSize: fz(11), color: c.left ? RED : "#9a6a4a", marginTop: 2 } }, c.priceSay) : null,
+              c.done && c.priceSay ? h("div", { style: { fontSize: fz(11), color: c.left ? RED : "#9a6a4a", marginTop: 2 } }, (typeof transShow === "function" ? transShow(c.priceSay) : c.priceSay)) : null,
               c.done && c.match ? h("div", { style: { fontSize: fz(11), color: GREEN, marginTop: 3 } }, "对上了 ×1.3" + (c.thanks ? " · " + c.thanks : "")) : null,
               c.done && (c.story || c.gift) ? h("div", { style: { fontSize: fz(11), color: "#9a6a4a", marginTop: 3 } }, [c.story ? "这回 TA " + c.story : "", c.gift ? "还留下 " + c.gift + " 枚邮花当谢礼" : ""].filter(Boolean).join("，")) : null,
               servePicker(c),
@@ -901,13 +901,13 @@
                   h("div", { style: { fontSize: fz(12), opacity: .8, lineHeight: 1.8 } }, (book.hook.indexOf("由你来起") === 0 ? who + " 起的头" : "从「" + book.hook + "」开始"), h("br"), date))
               : pg.kind === "ch" ? h(React.Fragment, null,
                   h("div", { style: { fontSize: fz(11), color: SUB, letterSpacing: ".2em" } }, "第 " + (pg.i + 1) + " 章"),
-                  h("div", { style: { fontFamily: FD, fontSize: fz(18), color: C, margin: "4px 0 14px" } }, pg.c.title || ""),
+                  h("div", { style: { fontFamily: FD, fontSize: fz(18), color: C, margin: "4px 0 14px" } }, (typeof transShow === "function" ? transShow(pg.c.title || "") : pg.c.title || "")),
                   (pg.c.lines || []).map(P),
                   pg.c.foe && pg.c.foe.name ? h("div", { style: { margin: "8px 0", padding: "7px 11px", borderLeft: "3px solid " + RED, background: "rgba(178,58,46,.06)", fontFamily: FD, fontSize: fz(13) } }, BT(pg.c.foe.name + (pg.c.foe.say ? "：" + pg.c.foe.say : ""))) : null,
                   pg.c.won != null || pg.c.pick ? h("div", { style: { marginTop: 12, fontSize: fz(12), color: pg.c.won ? GREEN : RED } }, (pg.c.won ? "闯过去了" : pg.c.won === false ? "没闯过去" : "") + (pg.c.pick ? (pg.c.won != null ? "，" : "") + "选了「" + pg.c.pick + "」" : "")) : null)
               : h(React.Fragment, null,
                   h("div", { style: { fontSize: fz(11), color: SUB, letterSpacing: ".2em" } }, "结局"),
-                  h("div", { style: { fontFamily: FD, fontSize: fz(19), color: C, margin: "4px 0 14px" } }, book.ending.title || ""),
+                  h("div", { style: { fontFamily: FD, fontSize: fz(19), color: C, margin: "4px 0 14px" } }, (typeof transShow === "function" ? transShow(book.ending.title || "") : book.ending.title || "")),
                   (book.ending.lines || []).map(P),
                   h("div", { style: { textAlign: "center", marginTop: 16, color: C, letterSpacing: ".4em" } }, "— 完 —"))),
             at === 0 ? h("div", { "data-wk": "duelstorycover", style: { marginTop: 12 } },
@@ -1019,7 +1019,7 @@
           shown ? h("div", { "data-wk": "dueldispatchreport", style: { marginBottom: 14, padding: "14px 16px", borderRadius: 4, background: PAPER, boxShadow: "0 3px 10px rgba(47,42,34,.15)", borderTop: "4px solid " + C } },
             h("div", { style: { fontSize: fz(10.5), color: SUB, letterSpacing: ".15em" } }, shown.place + " · " + shown.hours + " 小时 · " + (nameOf(shown.report.who) || "TA") + " 写的"),
             shown.report.pay ? h("div", { "data-wk": "dueldispatchpay", style: { margin: "4px 0 2px", fontSize: fz(11.5), color: "#9a6a4a" } }, "这一趟带回 " + shown.report.pay.postage + " 邮资、" + shown.report.pay.ink + " 印泥" + (shown.report.pay.first ? "（今天第一趟，双份）" : "")) : null,
-            h("div", { style: { fontFamily: FD, fontSize: fz(16), margin: "4px 0 8px", color: C } }, shown.report.title || "这一趟"),
+            h("div", { style: { fontFamily: FD, fontSize: fz(16), margin: "4px 0 8px", color: C } }, (typeof transShow === "function" ? transShow(shown.report.title || "这一趟") : shown.report.title || "这一趟")),
             shown.report.lines.map((t2, k) => h("p", { key: k, style: { fontFamily: FD, fontSize: fz(13.5), lineHeight: 1.85, margin: "0 0 8px", whiteSpace: "pre-wrap" } }, BT(t2))),
             shown.report.item ? h("div", { style: { marginTop: 6, padding: "8px 11px", borderLeft: "3px solid #9a6a4a", background: "rgba(154,106,74,.07)", fontSize: fz(12.5), lineHeight: 1.7 } }, h("b", { style: { fontFamily: FD, fontWeight: 400 } }, "带回来：" + shown.report.item.name), h("div", null, BT(shown.report.item.story)), shown.report.item.say ? h("div", { style: { fontFamily: FD, color: "#5a4030" } }, (nameOf(shown.report.who) || "TA") + "：", BT(shown.report.item.say)) : null) : null,
             h("button", { onClick: () => setDpShow(""), style: Object.assign(btn("transparent", SUB, "rgba(47,42,34,.25)"), { marginTop: 8 }) }, "收起来")) : null,

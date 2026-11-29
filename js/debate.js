@@ -707,7 +707,7 @@
             // 这一栏才是她看完会记住的东西——把两边话里那个没说破的分歧点点出来。
             v.crux ? h("div", { style: { marginTop: 15, paddingTop: 13, borderTop: "1px dashed rgba(255,255,255,.16)" } },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: 3, color: "#6f6a5f", marginBottom: 7 } }, "他们其实在吵的是"),
-              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.85, color: "#d8d3c8" } }, v.crux)) : null,
+              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.85, color: "#d8d3c8" } }, (typeof transShow === "function" ? transShow(v.crux) : v.crux))) : null,
             // 「最狠的那一句」：从实录里逐字挑出来的原句（对不上就整块不显示，见 genResult）。
             // 引号压在左边，跟上面那两段一眼分得开——它是【谁说过的话】，不是裁判的话。
             (v.best && v.best.quote) ? h("div", { style: { position: "relative", marginTop: 15, paddingTop: 13, borderTop: "1px dashed rgba(255,255,255,.16)" } },

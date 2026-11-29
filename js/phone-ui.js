@@ -679,7 +679,7 @@ function TallyView({ d, char, t, onBack, onRefresh, refreshing, onPeek, drive })
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", lineHeight: 1.7, color: TALLY_INK, wordBreak: "break-word" } }, PTX(e.lead))),
         (e.heat || e.who) ? h("div", { key: "m", style: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 7, marginTop: 11 } },
           whoPill(e),
-          e.heat ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", padding: "3px 9px", borderRadius: 4, border: "1px solid " + TALLY_RED, color: TALLY_RED } }, e.heat) : null) : null
+          e.heat ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", padding: "3px 9px", borderRadius: 4, border: "1px solid " + TALLY_RED, color: TALLY_RED } }, (typeof transShow === "function" ? transShow(e.heat) : e.heat)) : null) : null
       ];
     }
     if (e.kind === "treasures") {
@@ -1657,7 +1657,7 @@ function WeChatViewFull({ d, char, t, profile, onBack, onRefresh, refreshing, dr
             h("span", { style: { width: 36, height: 36, borderRadius: 8, background: "#e8e8e8", color: "#666", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: "calc(18px * var(--app-fs, 1))", flexShrink: 0 } }, "#"),
             h("div", { className: "flex-1 min-w-0" },
               h("div", { className: "flex justify-between gap-2" }, h("span", { "data-wk": "ptitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: "#191919" } }, h(React.Fragment, null, "#", PTX(c.chName))), h("span", { "data-wk": "ptime", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#aaa", flexShrink: 0 } }, phoneChatWhen(c, phoneNow(char && char.id)))),
-              h("div", { "data-wk": "ptext", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "#999", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, c.last || "")))),
+              h("div", { "data-wk": "ptext", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "#999", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(c.last || "") : c.last || ""))))),
           files.length ? h("div", { style: { padding: "12px 14px 6px", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#888" } }, "频道文件 · " + files.length) : null,
           files.map((f, i) => h("button", { key: "f" + i, "data-wk": "pitem", "data-kind": "file", onClick: () => setChfOpen(f), className: "w-full text-left flex items-center gap-3 active:opacity-60", style: { background: "#fff", padding: "10px 14px", borderBottom: "1px solid #eee" } },
             h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: "#191919", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (f.kind === "image" ? "🖼 " : "📄 ") + f.name),
@@ -2893,7 +2893,7 @@ function TakeoutView({ d, char, t, onBack, onRefresh, refreshing, onPeek, monthS
       shops.map((sp, i) => h("div", { "data-wk": "block", key: i, style: { width: 196, flexShrink: 0, background: "#fff", borderRadius: 15, overflow: "hidden" } },
         h("div", { style: { height: 76, position: "relative", background: "linear-gradient(150deg," + cov(sp.cover != null ? sp.cover : i)[0] + "," + cov(sp.cover != null ? sp.cover : i)[1] + ")", display: "flex", alignItems: "center", justifyContent: "center" } },
           h("div", { style: { width: 40, height: 40, borderRadius: 12, background: "rgba(255,255,255,.82)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: "#5a5148" } }, initial(sp.name)),
-          sp.times ? h("span", { style: { position: "absolute", right: 7, top: 7, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#fff", background: "rgba(0,0,0,.35)", borderRadius: 7, padding: "3px 8px" } }, sp.times) : null),
+          sp.times ? h("span", { style: { position: "absolute", right: 7, top: 7, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#fff", background: "rgba(0,0,0,.35)", borderRadius: 7, padding: "3px 8px" } }, (typeof transShow === "function" ? transShow(sp.times) : sp.times)) : null),
         h("div", { style: { padding: "11px 12px 13px" } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: TAKE_INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, PTX(sp.name || "")),
           sp.usual ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: TAKE_DIM, marginTop: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "常点 · " + sp.usual) : null,
@@ -2911,7 +2911,7 @@ function TakeoutView({ d, char, t, onBack, onRefresh, refreshing, onPeek, monthS
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: TAKE_DIM } }, it.eta || "")),
         h("div", { style: { padding: "15px 16px 17px" } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: TAKE_INK } }, PTX(it.shop || "")),
-          it.items ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.7, color: "#6b665e", marginTop: 7 } }, it.items) : null,
+          it.items ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.7, color: "#6b665e", marginTop: 7 } }, (typeof transShow === "function" ? transShow(it.items) : it.items)) : null,
           // 四段进度条和骑手名是平台的部件——TA等的是一顿饭，不是等一个进度条走完。
           // 只留一行「等到几点」。
           h("div", { className: "flex items-baseline justify-between", style: { marginTop: 13 } },
@@ -2941,7 +2941,7 @@ function TakeoutView({ d, char, t, onBack, onRefresh, refreshing, onPeek, monthS
           A(o.items).map((x, j) => h("div", { key: j, className: "flex", style: { gap: 9, marginTop: j ? 9 : 0, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: TAKE_BODY } },
             h("span", { className: "flex-1 min-w-0" }, PTX(x.name || "")), h("span", { style: { color: TAKE_DIM } }, "×" + (x.qty || 1)), h("span", null, fmtMoney(x.price, char.id)))),
           // 星星不画：那是给平台看的刻度。TA亲口写的那句评价才是TA说的话。
-          o.rating ? h("div", { style: { marginTop: 11, paddingTop: 10, borderTop: "1px solid " + TAKE_LINE, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: TAKE_BODY } }, o.rating) : null,
+          o.rating ? h("div", { style: { marginTop: 11, paddingTop: 10, borderTop: "1px solid " + TAKE_LINE, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: TAKE_BODY } }, (typeof transShow === "function" ? transShow(o.rating) : o.rating)) : null,
           o.addr ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: TAKE_DIM, marginTop: 9 } }, "到 · " + o.addr) : null,
           o.note ? noteLine(o.note) : null,
           o.reason ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: TAKE_BODY, marginTop: 9 } }, PTX(o.reason)) : null,
@@ -3627,7 +3627,7 @@ function LateNightView({ d, char, t, onBack, onRefresh, refreshing, onPeek, driv
     h("div", { className: "flex flex-wrap gap-1.5", style: { marginTop: 8 } }, A(v.tags).slice(0, 4).map((tg, j) => h("span", {
       key: j, style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: DIM, border: "1px solid rgba(232,227,230,.16)", borderRadius: 999, padding: "2px 8px" }
     }, tg))),
-    v.views ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: DIM, marginTop: 7 } }, v.views) : null));
+    v.views ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: DIM, marginTop: 7 } }, (typeof transShow === "function" ? transShow(v.views) : v.views)) : null));
   const detail = open ? h(PhoneSubPage, {
     bg: { background: BG }, ink: INK, title: "深夜台", onClose: () => setOpen(null)
   },
@@ -4311,7 +4311,7 @@ function BrowserView({ d, char, t, onBack, onRefresh, refreshing, onPeek, drive 
       border: x.pinned ? "1.5px solid " + BR_BLUE : "1px solid " + (isPriv ? "#33333a" : "#e8e8ed") }
   }, h("div", { style: { height: 84, position: "relative", background: isPriv ? "linear-gradient(150deg,#33333c,#22222a)" : "linear-gradient(150deg," + cov(x.cover != null ? x.cover : i)[0] + "," + cov(x.cover != null ? x.cover : i)[1] + ")" } },
     x.pinned ? h("span", { style: { position: "absolute", left: 7, top: 7, fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "#fff", background: BR_BLUE, borderRadius: 5, padding: "2px 7px" } }, "钉住") : null,
-    x.age ? h("span", { style: { position: "absolute", right: 7, bottom: 7, fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: isPriv ? "rgba(255,255,255,.7)" : "rgba(40,40,50,.6)", background: isPriv ? "rgba(0,0,0,.4)" : "rgba(255,255,255,.72)", borderRadius: 5, padding: "2px 7px" } }, x.age) : null),
+    x.age ? h("span", { style: { position: "absolute", right: 7, bottom: 7, fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: isPriv ? "rgba(255,255,255,.7)" : "rgba(40,40,50,.6)", background: isPriv ? "rgba(0,0,0,.4)" : "rgba(255,255,255,.72)", borderRadius: 5, padding: "2px 7px" } }, (typeof transShow === "function" ? transShow(x.age) : x.age)) : null),
   h("div", { style: { padding: "9px 10px 11px" } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.5, color: isPriv ? "#e6e6ea" : BR_INK, display: "-webkit-box", WebkitLineClamp: phoneTextClamp(x.title, 2), WebkitBoxOrient: "vertical", overflow: "hidden" } }, PTX(x.title)),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: isPriv ? "rgba(230,230,234,.5)" : BR_DIM, marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, PTX(x.site || ""))));
@@ -4943,8 +4943,8 @@ function PhoneForumView({ accounts, char, onBack, onPeek, tab, onTab, drive }) {
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: skin.dim, marginTop: 2 } }, [acc.handle, identityCount + " 条足迹"].filter(Boolean).join(" · ")))),
         acc.bio ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: skin.ink, marginTop: 12 } }, PTX(acc.bio)) : null,
         (acc.followers != null || acc.following != null) ? h("div", { className: "flex items-center gap-4", style: { marginTop: 10, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: skin.dim } },
-          acc.following != null ? h("span", null, h("b", { style: { color: skin.ink } }, acc.following), " 关注") : null,
-          acc.followers != null ? h("span", null, h("b", { style: { color: skin.ink } }, acc.followers), " 关注者") : null,
+          acc.following != null ? h("span", null, h("b", { style: { color: skin.ink } }, (typeof transShow === "function" ? transShow(acc.following) : acc.following)), " 关注") : null,
+          acc.followers != null ? h("span", null, h("b", { style: { color: skin.ink } }, (typeof transShow === "function" ? transShow(acc.followers) : acc.followers)), " 关注者") : null,
           acc.joinTs ? h("span", null, fmtTs(acc.joinTs).slice(0, -6) + " 注册") : null) : null),
       A(acc.posts).length ? h("section", { style: { marginTop: 19 } },
         h("div", { className: "flex items-center justify-between px-1" }, h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: skin.ink } }, "发过的帖"), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: skin.dim } }, A(acc.posts).length + " 篇")), A(acc.posts).map(postCard)) : null,

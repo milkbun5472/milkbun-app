@@ -280,7 +280,7 @@
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", letterSpacing: 3, color: "rgba(255,255,255,.72)" } }, KIND_ZH[m.kind] + " · 第 " + (i + 1) + " 个时刻"),
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(44px * var(--app-fs, 1))", lineHeight: 1.05, marginTop: 14 } }, (d.getMonth() + 1) + "." + d.getDate()),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "rgba(255,255,255,.75)", marginTop: 4 } }, d.getFullYear() + " 年"),
-            h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(24px * var(--app-fs, 1))", lineHeight: 1.3, marginTop: 18 } }, m.title),
+            h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(24px * var(--app-fs, 1))", lineHeight: 1.3, marginTop: 18 } }, (typeof transShow === "function" ? transShow(m.title) : m.title)),
             m.with && m.with.length ? h("div", { "data-wk": "shikewith", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.8)", marginTop: 6 } }, "一起的还有：" + m.with.join("、")) : null,
             // 底框压矮、沉到卡底（她 2026-10-03：「底框可以再矮一点」）：上面留给画，字只占一小截，多了就在框里滚
             h("div", { style: { flex: 1, minHeight: 12 } }),

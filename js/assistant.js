@@ -1807,7 +1807,7 @@
     return h("div", { "data-wk": "qqpatch", style: { marginTop: 10, borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, overflow: "hidden" } },
       h("div", { style: { padding: sm ? "7px 10px" : "9px 12px", borderBottom: "1px solid " + t.line } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".05em" } }, A.labelOf(p, ctx)),
-        h("div", { "data-wk": "qqpatchtitle", style: { fontFamily: F_DISPLAY, fontSize: sm ? 12.5 : 13.5, color: t.ink, marginTop: 2 } }, p.title),
+        h("div", { "data-wk": "qqpatchtitle", style: { fontFamily: F_DISPLAY, fontSize: sm ? 12.5 : 13.5, color: t.ink, marginTop: 2 } }, (typeof transShow === "function" ? transShow(p.title) : p.title)),
         p.why ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 4, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(p.why) : p.why)) : null),
       // 只改一小段的时候，摆的就是那一小段——不许把整份原文和整份新文摆出来让她自己找。
       // 那是这个改法的意义所在：她一眼看得清动了哪儿，也一眼看得出别处没动。
@@ -1817,7 +1817,7 @@
       : p.find
         ? h("div", { style: { padding: sm ? "8px 10px" : "10px 12px" } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 3 } }, "原文这一段"),
-            h("div", { style: { fontFamily: F_BODY, fontSize: sm ? 11.5 : 12.5, color: t.fog, lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word", textDecoration: "line-through", opacity: .8 } }, p.find),
+            h("div", { style: { fontFamily: F_BODY, fontSize: sm ? 11.5 : 12.5, color: t.fog, lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word", textDecoration: "line-through", opacity: .8 } }, (typeof transShow === "function" ? transShow(p.find) : p.find)),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "8px 0 3px" } }, "换成"),
             h("div", { style: { fontFamily: F_BODY, fontSize: sm ? 11.5 : 12.5, color: t.ink, lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(p.text || "（删掉这一段）") : p.text || "（删掉这一段）")),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 7 } },

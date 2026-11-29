@@ -813,7 +813,7 @@
             return h("button", { "data-wk": "tarotspread", "data-on": on ? "1" : "0", key: k, onClick: () => setSpreadKey(k), className: "active:opacity-70",
               style: { minHeight: 62, padding: "9px 10px", textAlign: "left", background: on ? "rgba(74,63,107,0.1)" : N.bg2, border: "1px solid " + (on ? N.accent : N.line), borderRadius: 11 } },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: N.ink, fontWeight: on ? 700 : 500 } }, sp.zh),
-              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: N.fog, marginTop: 3, lineHeight: 1.4 } }, sp.hint));
+              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: N.fog, marginTop: 3, lineHeight: 1.4 } }, (typeof transShow === "function" ? transShow(sp.hint) : sp.hint)));
           }),
           h("button", { "data-wk": "tarotspreadnew", onClick: () => setSpreadEditor(v => !v), className: "active:opacity-70", style: { minHeight: 62, padding: "9px 10px", textAlign: "left", background: N.bg2, border: "1px dashed " + N.accent, borderRadius: 11 } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: N.accent, fontWeight: 700 } }, "＋ 自定义牌阵"),
@@ -1043,7 +1043,7 @@
         h("div", { style: { display: "flex", alignItems: "center", gap: 6, marginBottom: 4 } },
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: N.tint, fontWeight: 700 } }, m.icon),
           h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: N.ink } }, subject)),
-        s.shopMoment ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: N.fog, lineHeight: 1.6, margin: "5px 0 12px", paddingLeft: 9, borderLeft: "2px solid " + N.tint } }, s.shopMoment) : null,
+        s.shopMoment ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: N.fog, lineHeight: 1.6, margin: "5px 0 12px", paddingLeft: 9, borderLeft: "2px solid " + N.tint } }, (typeof transShow === "function" ? transShow(s.shopMoment) : s.shopMoment)) : null,
         s.consent && s.consent.line ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: N.sub, marginBottom: 10 } }, s.charName + "入座前说：『" + s.consent.line + "』") : null,
         s.mode !== "daily" && s.question ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: N.sub, fontStyle: "italic", marginBottom: 16 } }, "「" + s.question + "」") : h("div", { style: { height: 12 } }),
         // 「给角色算一卦」的主动作必须在牌面之前看得见，不能埋到整篇解读和追问区之后。
@@ -1083,7 +1083,7 @@
         // 角色本人对这几张牌的想法
         allRevealed && s.charThought ? h("div", { "data-wk": "tarotthought", style: { marginTop: 12, display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", background: N.bg2, border: "1px solid " + N.line, borderRadius: 13 } },
           h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: N.tint, flexShrink: 0 } }, s.charName + "："),
-          h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.75, color: N.ink, fontStyle: "italic" } }, s.charThought),
+          h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.75, color: N.ink, fontStyle: "italic" } }, (typeof transShow === "function" ? transShow(s.charThought) : s.charThought)),
           dot("tct", s.charThought, char)) : null,
         allRevealed && char ? h("div", { "data-wk": "tarotfollow", style: { marginTop: 20, paddingTop: 17, borderTop: "1px solid " + N.line } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: N.ink, marginBottom: 3 } }, "小桌边继续聊"),

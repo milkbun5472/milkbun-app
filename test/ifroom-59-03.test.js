@@ -289,8 +289,8 @@ test("避重也认「同一个关系点」", () => {
   assert.match(app, /about: String\(\(d && d\.about\) \|\| ""\)/, "about 没存下来，下次就避不了");
   assert.match(app, /dim: x\.dim, about: x\.about \}\)\)\)/, "存了却没发回去");
   // 界面上也要看得见——那是最值得看的一行
-  assert.match(scr, /"探的是：" \+ x\.about/, "列表上看不到探的是什么");
-  assert.match(scr, /"探的是：" \+ line\.about/, "侧栏里看不到探的是什么");
+  assert.match(scr, /"探的是：", \(typeof transShow === "function" \? transShow\(x\.about\)/, "列表上看不到探的是什么");
+  assert.match(scr, /"探的是：", \(typeof transShow === "function" \? transShow\(line\.about\)/, "侧栏里看不到探的是什么");
 });
 
 // 她 2026-08-31：「删不掉宝宝删除没反应只能点旁边的算了」。

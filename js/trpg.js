@@ -2795,7 +2795,7 @@
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.8, padding: "20px 20px 18px" } }, transShow(ask.text)),
         h("div", { style: { display: "flex", borderTop: "1px solid " + t.line } },
           h("button", { "data-wk": "block", onClick: () => setAsk(null), style: { flex: 1, padding: "13px 0", background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "取消"),
-          h("button", { onClick: () => { const f = ask.onYes; setAsk(null); if (f) f(); }, style: { flex: 1, padding: "13px 0", background: "none", border: "none", borderLeft: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: "#a4442e" } }, ask.yes))));
+          h("button", { onClick: () => { const f = ask.onYes; setAsk(null); if (f) f(); }, style: { flex: 1, padding: "13px 0", background: "none", border: "none", borderLeft: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: "#a4442e" } }, (typeof transShow === "function" ? transShow(ask.yes) : ask.yes)))));
     // 面板里的一块(她 2026-08-30:「线索和目标那块要不要也做信息分块这样容易看」)。
     // 原来八段东西共用同一种灰色小标题、连着往下淌,扫一眼分不出哪儿到哪儿。
     // 一块 = 图标 + 标题 + 右侧操作位 + 一条细线 + 压在浅一档纸上的正文。
@@ -2840,7 +2840,7 @@
     if (view === "create") {
 
       const preview = draft && h("div", { style: S.card },
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 8 } }, draft.title),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 8 } }, (typeof transShow === "function" ? transShow(draft.title) : draft.title)),
         [["这一局你是", draft.hero || null], ["世界", draft.world], ["开局处境", draft.hook], ["剧本事件", (draft.eventPool || []).length ? draft.eventPool.length + " 件,剧情骰掷中时从里面抽" : null],
          ["地图", draft.mapRegions ? draft.mapRegions.length + " 个区域 · " + draft.mapRegions.reduce((n, r) => n + r.nodes.length, 0) + " 个地点,开局在「" + (draft.pos || "?") + "」(迷雾里的走近了才亮)" : "这一版没长出地图(不影响开团,按纯叙事走)"],
          ["专属状态条", draft.gauge ? draft.gauge.name + " " + draft.gauge.val + "/" + draft.gauge.max + "(" + (draft.gauge.bad === "high" ? "涨满出事" : "见底出事") + (draft.gauge.rule ? ";" + draft.gauge.rule : "") + ")" : null],
@@ -3046,7 +3046,7 @@
                 h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, width: 14, flexShrink: 0 } }, "·"),
                 h("span", { style: Object.assign({}, S.txt, { fontSize: "calc(12.5px * var(--app-fs, 1))", flex: 1, minWidth: 0 }) }, it.name),
                 it.n > 1 ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub, flexShrink: 0 } }, "×" + it.n) : null,
-                it.holder && it.holder !== "队伍" ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, border: "1px solid " + t.line, borderRadius: 999, padding: "1px 7px", flexShrink: 0 } }, it.holder) : null)))
+                it.holder && it.holder !== "队伍" ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, border: "1px solid " + t.line, borderRadius: 999, padding: "1px 7px", flexShrink: 0 } }, (typeof transShow === "function" ? transShow(it.holder) : it.holder)) : null)))
             : h("div", { style: Object.assign({}, S.txt, { fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog }) }, "空空如也")),
         ),
         sect("🔎", "线索", null,
@@ -3241,7 +3241,7 @@
             m.chips && m.chips.length ? h("div", { style: { display: "flex", flexWrap: "wrap", gap: 5, marginTop: 6 } },
               m.chips.map((ch, i) => {
                 const col = ch.k === "hp" ? "#a4442e" : ch.k === "hpup" ? "#5a7d5a" : ch.k === "clue" ? "#8a6d3b" : ch.k === "lose" ? t.fog : t.ink;
-                return h("span", { key: i, style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: col, border: "1px solid " + col + "55", background: t.bg2, borderRadius: 999, padding: "2px 8px" } }, ch.txt);
+                return h("span", { key: i, style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: col, border: "1px solid " + col + "55", background: t.bg2, borderRadius: 999, padding: "2px 8px" } }, (typeof transShow === "function" ? transShow(ch.txt) : ch.txt));
               })) : null));
       const msgSheet = msgMenu && h("div", { onClick: () => setMsgMenu(null), style: { position: "fixed", inset: 0, zIndex: 140, background: "rgba(30,28,24,.4)", display: "flex", alignItems: "flex-end" } },
         h("div", { "data-wk": "block", onClick: e => e.stopPropagation(), style: { width: "100%", background: t.bg2, borderRadius: "18px 18px 0 0", padding: "14px 16px calc(env(safe-area-inset-bottom, 0px) + 14px)" } },
@@ -3392,7 +3392,7 @@
       const sceneRibbon = h("div", { "data-wk": "block", style: { flexShrink: 0, margin: "5px 14px 3px", padding: "8px 10px", borderRadius: 12, background: "rgba(255,255,255,.43)", border: "1px solid " + t.line, boxShadow: "0 2px 7px rgba(46,38,29,.045)" } },
         h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
           h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: 2, color: sceneTone, border: "1px solid " + sceneTone + "66", borderRadius: 999, padding: "2px 7px" } }, SCENE_TYPE_ZH[sceneMeta.type] || "场景"),
-          h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_DISPLAY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, sceneMeta.objective),
+          h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_DISPLAY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, (typeof transShow === "function" ? transShow(sceneMeta.objective) : sceneMeta.objective)),
           paceTag,
           liveClock ? h("span", { title: liveClock.name, style: { flexShrink: 0, fontFamily: "monospace", fontSize: "calc(9.5px * var(--app-fs, 1))", color: liveClock.filled >= liveClock.max ? "#a4442e" : t.fog } }, "⏰" + "●".repeat(liveClock.filled) + "○".repeat(Math.max(0, liveClock.max - liveClock.filled))) : null),
         sceneMeta.stakes ? h("div", { style: { marginTop: 4, paddingLeft: 2, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.sub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, "若失手 · " + sceneMeta.stakes) : null);
@@ -3570,7 +3570,7 @@
               h("path", { d: "M4 11l16 9 16-9M20 20v22", fill: "none", stroke: seal, strokeWidth: .8, opacity: .28 })),
             h("span", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", fontWeight: 600, color: seal } }, String(cur))),
           h("div", { style: { flex: 1, minWidth: 0, paddingRight: 26 } },
-            h("div", { "data-wk": "trpgcamptitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, c.title),
+            h("div", { "data-wk": "trpgcamptitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, (typeof transShow === "function" ? transShow(c.title) : c.title)),
             c.branchedFrom ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, "⑂ 分支自「" + (c.branchedFrom.title || "原团") + "」第 " + (c.branchedFrom.at || 0) + " 拍") : null,
             h("div", { "data-wk": "trpgcampsub", style: Object.assign({}, S.txt, { color: t.sub, fontSize: "calc(12px * var(--app-fs, 1))", marginTop: 4, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }) }, c.world))),
         // 章节点：走过的实心、正在的空心大一圈、还不知道的虚线

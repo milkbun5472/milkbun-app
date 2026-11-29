@@ -39,7 +39,7 @@
         h("div", { style: { flex: 1, minWidth: 0, padding: "6px 8px 7px" } },
           h("div", { className: "flex items-center", style: { gap: 5, fontSize: fz(9.5) } },
             h("span", { style: { padding: "0 4px", borderRadius: 2, background: RC[s.rarity] || RC.R, color: "#fff", fontWeight: 700 } }, s.rarity),
-            h("span", { style: { color: rc } }, s.role),
+            h("span", { style: { color: rc } }, (typeof transShow === "function" ? transShow(s.role) : s.role)),
             h("span", { style: { marginLeft: "auto", fontFamily: FD, fontSize: fz(13), color: RC[s.rarity] || RC.R } }, s.face)),
           h("div", { style: { fontFamily: FD, fontSize: fz(12.5), lineHeight: 1.3, margin: "3px 0 2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, s.name),
           h("div", { style: { fontSize: fz(10), color: SUB, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "⚔" + s.pow + " ♥" + s.maxHp + " · " + s.trait + (sub ? " · " + sub : ""))))));
@@ -100,7 +100,7 @@
         h("div", { style: { flex: 1, minWidth: 0, padding: "6px 10px", borderRadius: 6, background: "#fffdf7", boxShadow: "0 1px 4px rgba(47,42,34,.12)" } },
           h("div", { className: "flex", style: { justifyContent: "space-between", fontSize: fz(11), color: SUB } }, h("span", null, "✉ 信封"), h("span", { style: { fontFamily: FD, color: INK } }, run.hp + " / " + run.max)),
           h("div", { style: { height: 5, marginTop: 4, borderRadius: 3, background: "rgba(47,42,34,.1)", overflow: "hidden" } }, h("div", { style: { width: Math.max(0, 100 * run.hp / run.max) + "%", height: "100%", background: run.hp / run.max < 0.35 ? RED : GREEN, transition: "width .4s" } }))),
-        h("div", { style: { padding: "6px 10px", borderRadius: 6, background: "#fffdf7", boxShadow: "0 1px 4px rgba(47,42,34,.12)", textAlign: "center", minWidth: 56 } }, h("div", { style: { fontSize: fz(10), color: SUB } }, "邮花"), h("div", { style: { fontFamily: FD, fontSize: fz(14), color: GOLD } }, run.coins)),
+        h("div", { style: { padding: "6px 10px", borderRadius: 6, background: "#fffdf7", boxShadow: "0 1px 4px rgba(47,42,34,.12)", textAlign: "center", minWidth: 56 } }, h("div", { style: { fontSize: fz(10), color: SUB } }, "邮花"), h("div", { style: { fontFamily: FD, fontSize: fz(14), color: GOLD } }, (typeof transShow === "function" ? transShow(run.coins) : run.coins))),
         h("div", { style: { padding: "6px 10px", borderRadius: 6, background: "#fffdf7", boxShadow: "0 1px 4px rgba(47,42,34,.12)", textAlign: "center", minWidth: 50 } }, h("div", { style: { fontSize: fz(10), color: SUB } }, "卡组"), h("div", { style: { fontFamily: FD, fontSize: fz(14) } }, run.deck.length))),
       run.relics.length ? h("div", { "data-wk": "runrelics", className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } }, run.relics.map(k => h("button", { key: k, onClick: () => toast && toast(k + "：" + D().RELICS[k]),
         style: { display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 9px 2px 3px", borderRadius: 999, background: "#fffdf7", border: "1px solid " + GOLD + "88", color: "#8a6420", fontSize: fz(11) } },
@@ -429,7 +429,7 @@
       const body = lv.done ? [lv.img ? h("img", { key: "img", "data-wk": "runpostcardimg", src: imgUrl(lv.img), style: { display: "block", width: "100%", borderRadius: 4, border: "6px solid #fff", boxShadow: "0 4px 14px rgba(47,42,34,.2)", marginBottom: 10, transform: "rotate(.8deg)" } }) : null,
           paper(lv.lines, ev.letter === "future"),
           ev.letter === "postcard" && onPhoto && !lv.img ? h("button", { key: "ph", "data-wk": "runpostcardphoto", onClick: photo, disabled: busy, className: "w-full disabled:opacity-50", style: Object.assign(btn("transparent", INK, "rgba(47,42,34,.35)"), { marginBottom: 8 }) }, busy ? "在拍…" : "翻到正面看看照片（花一次生图）") : null,
-          h("div", { key: "rw", style: { fontSize: fz(12.5), color: GREEN, marginBottom: 10 } }, lv.done), h("button", { key: "go", onClick: () => commit(run, { at: "map" }), className: "w-full", style: btn(INK, PAPER) }, "收好，接着走")]
+          h("div", { key: "rw", style: { fontSize: fz(12.5), color: GREEN, marginBottom: 10 } }, (typeof transShow === "function" ? transShow(lv.done) : lv.done)), h("button", { key: "go", onClick: () => commit(run, { at: "map" }), className: "w-full", style: btn(INK, PAPER) }, "收好，接着走")]
         : ev.letter === "postcard" ? [btnBig("翻过来看", () => call("postcard", {}, l => finish(l)))]
         : ev.letter === "memory" ? [btnBig("投一枚邮花（" + cost + "）", () => { if (run.coins < cost) return toast && toast("邮花不够"); run.coins -= cost; call("memory", {}, l => finish(l)); })]
         : ev.letter === "future" ? [btnBig("让 " + wr + " 写", () => call("future", {}, l => finish(l)))]
@@ -455,7 +455,7 @@
       if (ev.letter) return letterEvent(ev, who);
       return page("岔路 · " + who(ev.zh), [
         Paper("say", null, h("div", { style: { fontFamily: FD, fontSize: fz(14.5), lineHeight: 1.9 } }, who(ev.say)), "#3f6fb0"),
-        view.result ? h("div", { key: "res" }, h("div", { style: { padding: "9px 12px", borderRadius: 4, background: "#fff", fontSize: fz(13), marginBottom: 10 } }, view.result),
+        view.result ? h("div", { key: "res" }, h("div", { style: { padding: "9px 12px", borderRadius: 4, background: "#fff", fontSize: fz(13), marginBottom: 10 } }, (typeof transShow === "function" ? transShow(view.result) : view.result)),
             h("button", { onClick: () => commit(run, { at: "map" }), className: "w-full", style: btn(INK, PAPER) }, "接着走"))
           : ev.opts.map((op, i) => h("button", { key: i, "data-wk": "runeventopt", onClick: () => { const msg = RN().doEvent(run, ev, i, cards); commit(run, Object.assign({}, view, { result: msg })); }, className: "w-full text-left", style: Object.assign(btn("#fff", INK, "rgba(47,42,34,.25)"), { marginBottom: 8, display: "block" }) }, who(op.zh)))]);
     }
@@ -477,7 +477,7 @@
     // ── 驿站 ──
     if (view.at === "rest") {
       return page("驿站", [
-        view.result ? Paper("r", null, [h("div", { key: "t", style: { fontFamily: FD, fontSize: fz(14), lineHeight: 1.8, marginBottom: 12 } }, view.result), h("button", { key: "b", onClick: () => commit(run, { at: "map" }), className: "w-full", style: btn(INK, PAPER) }, "接着走")], GREEN)
+        view.result ? Paper("r", null, [h("div", { key: "t", style: { fontFamily: FD, fontSize: fz(14), lineHeight: 1.8, marginBottom: 12 } }, (typeof transShow === "function" ? transShow(view.result) : view.result)), h("button", { key: "b", onClick: () => commit(run, { at: "map" }), className: "w-full", style: btn(INK, PAPER) }, "接着走")], GREEN)
           : [Paper("heal", "歇一会儿", [h("div", { key: "t", style: { fontSize: fz(12), color: SUB, marginBottom: 8 } }, "喝口热茶，信封回三成" + (run.relics.includes("旅伴的伞") ? "，再多回 10" : "") + "。"),
               h("button", { key: "b", "data-wk": "runrestheal", onClick: () => commit(run, Object.assign({}, view, { result: RN().rest(run, "heal") })), className: "w-full", style: btn(GREEN, "#fff") }, "歇一会儿")], GREEN),
             Paper("up", "或者给一张票升阶", [h("div", { key: "t", style: { fontSize: fz(11.5), color: SUB, marginBottom: 8 } }, "攻击 +2、血 +3、章少攒一格。点要升的那张。"),

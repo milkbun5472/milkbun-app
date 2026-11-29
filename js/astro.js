@@ -512,7 +512,7 @@
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: S.fog, marginTop: 6 } }, meChart ? "按今天天上的行星和你的星盘挑；同一天同一个问题，答案不会变" : "没有带年份的生日，只按星座的日运来")),
       lastAsk ? h(Panel, { S: S, title: "星星说" },
         h("div", { "data-wk": "astroask", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: S.fog } }, "「" + lastAsk.q + "」 · 问的是" + lastAsk.area),
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(24px * var(--app-fs, 1))", color: S.tint, marginTop: 6 } }, lastAsk.verdict),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(24px * var(--app-fs, 1))", color: S.tint, marginTop: 6 } }, (typeof transShow === "function" ? transShow(lastAsk.verdict) : lastAsk.verdict)),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: S.sub, lineHeight: 1.7, marginTop: 4 } }, (typeof transShow === "function" ? transShow(lastAsk.line) : lastAsk.line)),
         chars.length ? h("div", { style: { marginTop: 10 } }, pickRow(people.filter(p => p.char), commenter, setCommenter, "让谁看看")) : null,
         (() => { const c = (byId(commenter) || {}).char; if (!c) return null;
@@ -520,7 +520,7 @@
           const ins = meName + "拿一件事问了星星：「" + lastAsk.q + "」。按今天的行运抽出来的是「" + lastAsk.verdict + "」（" + lastAsk.line + "）。这是算出来的，不是你编的。\n她把这个拿给你看。说说你怎么想——问的是什么事、你信不信、要不要接她这个话，全由你这个人决定。";
           return h("div", null, noteBox(key, c), askBtn(key, c, ins)); })()) : null,
       asks.filter(x => x !== lastAsk).length ? h(Panel, { S: S, title: "问过的" }, asks.filter(x => x !== lastAsk).slice(0, 8).map((x, i) => h("div", { key: i, style: { padding: "7px 0", borderBottom: "1px solid " + S.line } },
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: S.ink } }, x.q),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: S.ink } }, (typeof transShow === "function" ? transShow(x.q) : x.q)),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: S.fog, marginTop: 2 } }, x.day.replace(/-/g, ".") + " · " + x.verdict)))) : null);
 
     if (editing) return h(BirthPage, { S: S, person: byId(editing), value: birth[editing] || {}, onBack: () => setEditing(""),

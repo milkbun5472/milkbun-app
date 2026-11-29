@@ -264,7 +264,7 @@ function ToyConfig({ toast }) {
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.5 } },
               "\u00b7 \u6307\u4ee4\u91cc\u542b toy \u5b57\u6bb5\uff1a" + (p.toyInTask ? "\u6709 \u2713" : "\u6ca1\u6709 \u2717")
               + "\u3000\u00b7 \u7ebf\u4e0b\u672a\u6563\u573a\u5e72\u6270\uff1a" + (p.offlineBleed ? "\u6709\uff08\u4f1a\u76d6\u8fc7\u7ebf\u4e0a\u80fd\u529b\uff0c\u5efa\u8bae\u5148\u7ed3\u675f\u7ebf\u4e0b\uff09" : "\u65e0")),
-            showTail ? h("div", { "data-wk": "block", style: { marginTop: 6, maxHeight: 200, overflowY: "auto", padding: "8px 10px", borderRadius: 8, background: t.bg2, border: "1px solid " + t.line, fontFamily: "monospace", fontSize: "calc(10px * var(--app-fs, 1))", lineHeight: 1.55, color: t.sub, whiteSpace: "pre-wrap", wordBreak: "break-all" } }, p.tail) : null);
+            showTail ? h("div", { "data-wk": "block", style: { marginTop: 6, maxHeight: 200, overflowY: "auto", padding: "8px 10px", borderRadius: 8, background: t.bg2, border: "1px solid " + t.line, fontFamily: "monospace", fontSize: "calc(10px * var(--app-fs, 1))", lineHeight: 1.55, color: t.sub, whiteSpace: "pre-wrap", wordBreak: "break-all" } }, (typeof transShow === "function" ? transShow(p.tail) : p.tail)) : null);
         })(),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 6, lineHeight: 1.5 } },
           "③ 是【一次会话】的授权：刷新页面或重开 app 会自动解除，需要重点一次——这是当初定的安全设计，不是坏了。三关全绿，TA 的选项才会出现。"));

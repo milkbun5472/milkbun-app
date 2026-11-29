@@ -302,7 +302,7 @@
     const card2 = (val, list, on, wk) => h("div", { "data-wk": wk, style: { display: "flex", gap: 8 } }, list.map(o => h("button", { key: o.k, onClick: () => on(o.k), className: "active:opacity-70 flex-1", "data-on": val === o.k ? "1" : "0",
       style: { textAlign: "left", padding: "11px 13px", borderRadius: 11, border: "1.5px solid " + (val === o.k ? t.accent : t.line), background: val === o.k ? t.accent + "12" : t.bg2 } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), fontWeight: 700, color: val === o.k ? t.accent : t.ink } }, o.zh),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: t.fog, marginTop: 2 } }, o.sub))));
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: t.fog, marginTop: 2 } }, (typeof transShow === "function" ? transShow(o.sub) : o.sub)))));
     const ME = [{ k: "pro", zh: "我上台 · 正方" }, { k: "con", zh: "我上台 · 反方" }, { k: "any", zh: "我上台 · 都行" }, { k: "off", zh: "我坐观众席" }];
     const CH = [{ k: "", zh: "不上" }, { k: "auto", zh: "随人设" }, { k: "pro", zh: "正方" }, { k: "con", zh: "反方" }];
     const draw = async () => {

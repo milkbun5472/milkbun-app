@@ -557,7 +557,7 @@
           h(Eyebrow, { style: { marginBottom: 7 } }, characterText(char, "他刚放下一件事 · ") + fmtDay(fresh.gradTs, char.id)),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.6 } }, "「", (typeof transShow === "function" ? transShow(fresh.text) : fresh.text), characterText(char, "」长成了他的一部分。")),
           fresh.poem
-            ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.9, marginTop: 9, whiteSpace: "pre-wrap" } }, fresh.poem)
+            ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.9, marginTop: 9, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(fresh.poem) : fresh.poem))
             : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 7 } }, characterText(char, "这次他没留下话。")),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 8 } }, characterText(char, "他自己写的 · 攒了 ") + Math.max(1, Math.round((fresh.gradTs - fresh.born) / 86400000)) + " 天 · 被想起 " + (fresh.touches || 0) + " 次"));
       })(),
@@ -580,7 +580,7 @@
           h("div", { className: "flex items-start gap-8", style: { justifyContent: "space-between" } },
             h("div", { style: { flex: 1, minWidth: 0 } },
               h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.6 } }, transShow(p.text)),
-              p.poem ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontStyle: "italic", fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 6, lineHeight: 1.7, whiteSpace: "pre-wrap" } }, p.poem) : null,
+              p.poem ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontStyle: "italic", fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 6, lineHeight: 1.7, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(p.poem) : p.poem)) : null,
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 5 } }, (p.from ? "由「" + p.from + "」长成 · " : "") + fmtDay(p.ts, char.id))),
             confirmId === p.id
               ? h("button", { onClick: () => { onRemovePersona && onRemovePersona(p.id); setConfirmId(null); }, className: "shrink-0 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#c25a4a" } }, "确定拿走")
@@ -621,7 +621,7 @@
                 h("div", { style: { flex: 1, minWidth: 0 } },
                   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.55 } },
                     e.text, statusTag(e) ? h("span", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, statusTag(e)) : null),
-                  e.status === "graduated" && e.poem ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontStyle: "italic", fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 5, lineHeight: 1.7, whiteSpace: "pre-wrap" } }, e.poem) : null,
+                  e.status === "graduated" && e.poem ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontStyle: "italic", fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 5, lineHeight: 1.7, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(e.poem) : e.poem)) : null,
                   e.root ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 4, lineHeight: 1.5 } }, "打哪儿来：" + e.root) : null,
                   e.tracks && e.tracks.length ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub, marginTop: 4, lineHeight: 1.5 } }, "做过的：" + e.tracks[0].text + (e.tracks.length > 1 ? "（共 " + e.tracks.length + " 道）" : "")) : null,
                   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 5 } },

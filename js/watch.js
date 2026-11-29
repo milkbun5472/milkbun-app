@@ -200,7 +200,7 @@
           h("div", { style: { width: 46, height: 3, borderRadius: 2, background: "rgba(255,255,255,.1)", overflow: "hidden" } },
             h("div", { style: { width: pct + "%", height: "100%", background: W.amber } }))),
         h("div", { style: { flex: 1, minWidth: 0, padding: "14px 14px 12px" } },
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", lineHeight: 1.35, color: W.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, f.title || "未命名的片子"),
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", lineHeight: 1.35, color: W.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(f.title || "未命名的片子") : f.title || "未命名的片子")),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: W.sub, marginTop: 5 } },
             (f.pos ? "看到 " + clock(f.pos) : "还没开场") + (f.duration ? " / " + clock(f.duration) : "") + (f.cueCount ? " · " + (f.inband ? "自带字幕 " : "字幕 ") + f.cueCount + " 句" : " · 没有字幕")),
           h("div", { className: "flex items-center gap-2", style: { marginTop: 9 } },

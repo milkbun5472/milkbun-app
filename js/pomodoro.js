@@ -104,7 +104,7 @@
         // TA报一下自己那边的进度（开场那一次就写好了，不另调模型）
         rec.hisDone ? h("div", { "data-wk": "block", style: { marginTop: 16, padding: "12px 14px", background: "rgba(255,253,247,.7)", border: "1px dashed rgba(120,96,58,.35)", borderRadius: 3 } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#a3925f", marginBottom: 4 } }, (rec.charName || (char && char.name) || "TA") + " 那边"),
-          h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.8, color: "#3a3024" } }, rec.hisDone)) : null,
+          h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.8, color: "#3a3024" } }, (typeof transShow === "function" ? transShow(rec.hisDone) : rec.hisDone))) : null,
         // 「这一轮只做」那件，做完没？——她答了，TA回一句（也是开场就写好的）
         rec.task && onGoal ? h("div", { "data-wk": "pomgoal", style: { marginTop: 16, padding: "14px 14px 12px", background: "#fdf6d8", borderRadius: 2, boxShadow: "0 6px 14px rgba(80,60,25,.14)", transform: "rotate(.4deg)" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#8a7a5e" } }, (rec.charName || (char && char.name) || "TA") + " 问：「" + rec.task + "」做完了吗？"),
@@ -665,7 +665,7 @@
               showSubtitle({ ...choices[index], label: "对座多说几句 · 1/" + sess.extraLines.length });
             }, style: { minHeight: 40, padding: "0 3px", border: "none", background: "transparent", color: dim, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))" } }, "已留 " + sess.extraLines.length + " 句 · 翻一翻") : h("span", { style: { color: dim, fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))" } }, "点了才准备新话")),
           sess.moreError ? h("div", { role: "alert", style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: dim } }, "这次没续上，原来的纸条还在。",
-            h("details", null, h("summary", { style: { paddingTop: 5, cursor: "pointer" } }, "查看原因"), h("div", { style: { maxHeight: 65, overflowY: "auto", overflowWrap: "anywhere", paddingTop: 5 } }, sess.moreError))) : null),
+            h("details", null, h("summary", { style: { paddingTop: 5, cursor: "pointer" } }, "查看原因"), h("div", { style: { maxHeight: 65, overflowY: "auto", overflowWrap: "anywhere", paddingTop: 5 } }, (typeof transShow === "function" ? transShow(sess.moreError) : sess.moreError)))) : null),
         ambOpen ? h("div", { role: "dialog", "aria-modal": "true", "aria-label": "背景音", className: "absolute inset-0 flex flex-col", style: { zIndex: 20, background: "#eee6d6", color: "#3c382e" } },
           h(Head, { zh: "背景音", onBack: () => setAmbOpen(false), bg: "transparent", ink: "#3c382e" }),
           h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "16px 24px calc(env(safe-area-inset-bottom) * 0.4 + 24px)" } },
@@ -711,7 +711,7 @@
           boxShadow: on ? "0 5px 13px rgba(60,45,25,.16)" : "none",
           transform: on ? "translateY(-2px)" : "none", transition: "transform .16s ease" } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: "#3a3024" } }, x.name),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "#8a7a5e", lineHeight: 1.55, marginTop: 4 } }, x.desc)); };
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "#8a7a5e", lineHeight: 1.55, marginTop: 4 } }, (typeof transShow === "function" ? transShow(x.desc) : x.desc))); };
     return h("div", { "data-wk": "pompage", "data-part": "pomodoro", className: "h-full flex flex-col", style: { background: DESK,
       backgroundImage: "repeating-linear-gradient(96deg,rgba(120,96,58,.03) 0 2px,transparent 2px 26px)," + DESK,
       boxShadow: "inset 0 0 60px rgba(96,72,40,.16)" } },
@@ -736,7 +736,7 @@
             h("div", { className: "flex flex-wrap", style: { gap: 6 } }, memoTodos.map(r => { const on = memoId === r.id;
               return h("button", { key: r.id, className: "active:opacity-70", onClick: () => { if (on) { setMemoId(""); } else { setMemoId(r.id); setTask(String(r.title).slice(0, 24)); } },
                 style: { minHeight: 30, padding: "3px 11px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                  border: "1px solid " + (on ? "#8c743c" : "rgba(140,116,60,.3)"), background: on ? "#8c743c" : "transparent", color: on ? "#fdf6d8" : "#6b5a36" } }, r.title); }))) : null,
+                  border: "1px solid " + (on ? "#8c743c" : "rgba(140,116,60,.3)"), background: on ? "#8c743c" : "transparent", color: on ? "#fdf6d8" : "#6b5a36" } }, (typeof transShow === "function" ? transShow(r.title) : r.title)); }))) : null,
           // 算进哪门课：一起学里开过课才出现。点一门就挂上，再点一下取消；空着的便签顺手填上课名
           courses.length ? h("div", { style: { marginTop: 11 } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".12em", color: "#a3925f", marginBottom: 6 } }, "算进哪门课"),
@@ -747,7 +747,7 @@
                   if (!on && (!task.trim() || task === "一起看书" || task === "专注")) setTask(c.subject);
                 },
                 style: { minHeight: 30, padding: "3px 11px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))",
-                  border: "1px solid " + (on ? "#8c743c" : "rgba(140,116,60,.3)"), background: on ? "#8c743c" : "transparent", color: on ? "#fdf6d8" : "#6b5a36" } }, c.subject);
+                  border: "1px solid " + (on ? "#8c743c" : "rgba(140,116,60,.3)"), background: on ? "#8c743c" : "transparent", color: on ? "#fdf6d8" : "#6b5a36" } }, (typeof transShow === "function" ? transShow(c.subject) : c.subject));
             }))) : null),
         // ② 怎么计时：倒计时 / 正计时 / 循环番茄（她 2026-10-07）
         h("div", { "data-wk": "pomkind", className: "flex", style: { gap: 6, marginTop: 22, padding: 3, borderRadius: 999, background: "rgba(255,253,246,.5)", border: "1px solid rgba(90,72,44,.16)" } },

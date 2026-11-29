@@ -545,7 +545,7 @@
                 h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 6 } },
                   // 徽标换成一颗点 + 两个字：色块 badge 是标签组件，星点才是这一页的话
                   h("span", { "aria-hidden": "true", style: { width: 5, height: 5, borderRadius: 999, background: mark.c, boxShadow: "0 0 7px " + mark.c } }),
-                  h("span", { "data-wk": "drmsavemark", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", letterSpacing: ".14em", color: mark.c } }, mark.txt),
+                  h("span", { "data-wk": "drmsavemark", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", letterSpacing: ".14em", color: mark.c } }, (typeof transShow === "function" ? transShow(mark.txt) : mark.txt)),
                   h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "第 " + ((s.scenes || []).length || 1) + " 幕")),
                 h("div", { "data-wk": "drmsavetitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", lineHeight: 1.35, color: t.ink, marginBottom: 5 } }, s.charName + " 的梦" + (s.recur ? "（" + String(s.nightKey || "").slice(5).replace("-", "/") + " 夜又做了一次）" : s.fromLoop ? "（" + String(s.nightKey || "").slice(5).replace("-", "/") + " 夜真做的）" : "")),
                 h("div", { "data-wk": "drmsavesub", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
@@ -871,12 +871,12 @@
         s.status === "fulfilled"
           ? h("div", { "data-wk": "drmending", "data-part": "good", style: { marginTop: 4, marginBottom: 20 } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", fontWeight: 700, letterSpacing: 1, color: GOOD_LIT, marginBottom: 8 } }, "梦　核"),
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.85, color: t.ink, whiteSpace: "pre-wrap" } }, s.ending),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.85, color: t.ink, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(s.ending) : s.ending)),
             (s.endCot && typeof CotReveal === "function") ? h(CotReveal, { cot: s.endCot }) : null,
             s.dreamCore
               ? h("div", { "data-wk": "block", style: { marginTop: 14, padding: "12px 14px", background: "rgba(127,192,160,0.10)", border: "1px solid rgba(127,192,160,0.30)", borderRadius: 12 } },
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", fontWeight: 700, letterSpacing: .5, color: GOOD_LIT, marginBottom: 6 } }, "这场梦其实是关于"),
-                h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink } }, s.dreamCore))
+                h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink } }, (typeof transShow === "function" ? transShow(s.dreamCore) : s.dreamCore)))
               : null,
             h(KeepsakeCard, { keepsake: s.keepsake, onKeep: keep }),
             h("div", { "data-wk": "drmendmark", style: { marginTop: 16, textAlign: "center", fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog } }, "你走到了梦的尽头，它温柔地合上。"),
@@ -886,13 +886,13 @@
           : s.status === "faced"
           ? h("div", { "data-wk": "drmending", "data-part": "true", style: { marginTop: 4, marginBottom: 20 } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", fontWeight: 700, letterSpacing: 1, color: GOOD_LIT, marginBottom: 8 } }, "直　面"),
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.85, color: t.ink, whiteSpace: "pre-wrap" } }, s.ending),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.85, color: t.ink, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(s.ending) : s.ending)),
             (s.endCot && typeof CotReveal === "function") ? h(CotReveal, { cot: s.endCot }) : null,
             s.dreamCore
               ? h("div", { "data-wk": "block", style: { marginTop: 14, padding: "12px 14px", background: "rgba(127,192,160,0.10)", border: "1px solid rgba(127,192,160,0.30)", borderRadius: 12 } },
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", fontWeight: 700, letterSpacing: .5, color: GOOD_LIT, marginBottom: 6 } }, "Ta 一直绕开的是"),
                 s.wrongText ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 6, fontStyle: "italic" } }, "踩到它的那一步：「" + s.wrongText + "」") : null,
-                h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink } }, s.dreamCore))
+                h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink } }, (typeof transShow === "function" ? transShow(s.dreamCore) : s.dreamCore)))
               : null,
             h(KeepsakeCard, { keepsake: s.keepsake, onKeep: keep }),
             h("div", { "data-wk": "drmendmark", style: { marginTop: 16, textAlign: "center", fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog } }, "你没有退开，也没有把它戳破。它被看见了。"),
@@ -902,14 +902,14 @@
           : s.status === "broken"
           ? h("div", { "data-wk": "drmending", "data-part": "bad", style: { marginTop: 4, marginBottom: 20 } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", fontWeight: 700, letterSpacing: 1, color: BAD_LIT, marginBottom: 8 } }, "梦　碎"),
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.85, color: t.ink, whiteSpace: "pre-wrap" } }, s.ending),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.85, color: t.ink, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(s.ending) : s.ending)),
             (s.endCot && typeof CotReveal === "function") ? h(CotReveal, { cot: s.endCot }) : null,
             // 为什么这个选项是错的
             s.whyWrong
               ? h("div", { "data-wk": "block", style: { marginTop: 14, padding: "12px 14px", background: "rgba(217,138,138,0.10)", border: "1px solid rgba(217,138,138,0.30)", borderRadius: 12 } },
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", fontWeight: 700, letterSpacing: .5, color: BAD_LIT, marginBottom: 6 } }, "为什么这条路走不通"),
                 s.wrongText ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 6, fontStyle: "italic" } }, "「" + s.wrongText + "」") : null,
-                h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink } }, s.whyWrong))
+                h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink } }, (typeof transShow === "function" ? transShow(s.whyWrong) : s.whyWrong)))
               : null,
             h("div", { "data-wk": "drmendmark", style: { marginTop: 16, textAlign: "center", fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog } }, "你被赶出了这场梦。"),
             // 梦碎后回到那个决策点重来

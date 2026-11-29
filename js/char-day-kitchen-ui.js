@@ -15,7 +15,7 @@
    h('label',{style:{display:'block',fontSize:12}},'今天想吃什么',h('textarea',{"data-wk":"cdaykitchenmenuwish",value:wish,onChange:e=>setWish(e.target.value),disabled:busy||request.busy,placeholder:'写下这一桌的想法，也可以直接按你们的人设来选。',style:{...btn,width:'100%',display:'block',minHeight:78,fontSize:16,marginTop:6,resize:'vertical'}})),
    button({"data-wk":"cdaykitchenmenugen"},request.busy?'TA正在想菜单…':request.answer?'保存这批菜单':'按人设一起想三份菜单',generate),
    h('p',{style:{fontSize:11,color:soft,lineHeight:1.8}},'自己挑菜也可以。生成的先留在这里，采用后仍能改菜、换料和调味。'),
-   request.error&&h('div',{role:'status',style:{fontSize:12,color:'#9b674d'}},request.error,request.detail&&h('details',null,h('summary',null,'看看原因'),h('pre',{style:{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}},request.detail))),
+   request.error&&h('div',{role:'status',style:{fontSize:12,color:'#9b674d'}},request.error,request.detail&&h('details',null,h('summary',null,'看看原因'),h('pre',{style:{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}},(typeof transShow === "function" ? transShow(request.detail) : request.detail)))),
    ...state.menuSuggestions.map((m,i)=>h('article',{key:m.id,"data-wk":"cdaykitchenmenusuggestion",'data-part':m.id,style:{marginTop:16,borderTop:'1px dashed #bdb8a2',paddingTop:12}},h('strong',{style:{fontSize:14,fontWeight:500}},m.name),h('p',{style:{fontSize:12,lineHeight:1.8,color:soft}},(typeof transShow === "function" ? transShow(m.note) : m.note)),...m.dishes.map(d=>h('p',{key:d.recipeId,style:{fontSize:12,lineHeight:1.8}},root.CharDayKitchen.dishName(d)+' · '+root.CharDayKitchen.tasteDescription(d.variation)+(d.note?'\n'+d.note:''))),button({"data-wk":"cdaykitchenmenuadopt"},'采用这份菜单',()=>action({kind:'menu-set',menu:m})))));
  }
  function Kitchen({state,view,setView,detail,setDetail,busy,homeVisiting,status,action,resume,share,uniqueId,btn,ink,soft,section,persona='',character,profile,apiFor,active,onHomes}){
@@ -56,7 +56,7 @@
  }
  function DishResult({dish,preferences,persona='',compact=false}){
   const K=root.CharDayKitchen,h=root.React.createElement,r=K.dishResult(dish),feedback=preferences?K.mealFeedback({...dish,variation:dish.variation||dish.cooking?.variation},preferences,persona):null;
-  return h('div',{'data-wk':'cdaykitchenresult',style:{padding:'8px 0',fontSize:12,lineHeight:1.7}},h('strong',{style:{fontWeight:500}},r.label+' · '+r.taste),h('div',null,r.texture),!compact&&h('div',{style:{fontSize:11,color:'#827d69'}},r.appearance),feedback&&h('div',{style:{fontSize:11,color:'#827d69'}},(typeof transShow === "function" ? transShow(feedback.text) : feedback.text)));
+  return h('div',{'data-wk':'cdaykitchenresult',style:{padding:'8px 0',fontSize:12,lineHeight:1.7}},h('strong',{style:{fontWeight:500}},r.label+' · '+r.taste),h('div',null,r.texture),!compact&&h('div',{style:{fontSize:11,color:'#827d69'}},(typeof transShow === "function" ? transShow(r.appearance) : r.appearance)),feedback&&h('div',{style:{fontSize:11,color:'#827d69'}},(typeof transShow === "function" ? transShow(feedback.text) : feedback.text)));
  }
  function KitchenGuide({job,status,station,input,notice,busy=false}){
   const K=root.CharDayKitchen,h=root.React.createElement;if(!job?.cooking)return null;const guide=K.cookingGuide(job,status?.progress,station);

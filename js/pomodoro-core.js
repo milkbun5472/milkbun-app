@@ -162,7 +162,7 @@
       h("div", { style: { padding: "10px 12px 11px" } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 2, color: t.fog } }, "一起专注 · " + (done ? "坐住了" : "先收桌")),
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: t.ink, marginTop: 3 } }, minutesText(r.focusedMinutes != null ? r.focusedMinutes : r.minutes)),
-        r.annotation ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink, marginTop: 6 } }, r.annotation) : null,
+        r.annotation ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink, marginTop: 6 } }, (typeof transShow === "function" ? transShow(r.annotation) : r.annotation)) : null,
         open ? h("div", { style: { marginTop: 8, paddingTop: 6, borderTop: "1px dashed " + t.line } },
           r.task ? row("做的事", r.task) : null,
           row("停下来", (r.pauseCount || 0) + " 次"),

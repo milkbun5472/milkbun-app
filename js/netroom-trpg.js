@@ -733,7 +733,7 @@
     return h("div", { "data-wk": "nrtrpgepi", style: { display: "flex", flexDirection: "column", gap: 8 } },
       (growth || []).length ? h("div", { "data-wk": "nrtrpggrowth", style: small(t) }, "成长骰（房主队里的写回那支小分队；客串的只记在这一晚）：" + growth.join("、")) : null,
       (e.paras || []).map((x, i) => h("div", { key: i, style: { fontFamily: F_BODY, fontSize: fs(14), color: t.ink, lineHeight: 1.75 } }, x)),
-      e.closing ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(14.5), color: t.ink, textAlign: "center" } }, e.closing) : null,
+      e.closing ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(14.5), color: t.ink, textAlign: "center" } }, (typeof transShow === "function" ? transShow(e.closing) : e.closing)) : null,
       (e.after || []).length ? h("div", { "data-wk": "nrtrpgafter", style: { display: "flex", flexDirection: "column", gap: 4, borderTop: "1px dashed " + t.line, paddingTop: 8 } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(13.5), color: t.ink } }, "后日谈"),
         e.after.map((x, i) => h("div", { key: i, style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink, lineHeight: 1.7 } }, x.name + "：" + x.say))) : null,

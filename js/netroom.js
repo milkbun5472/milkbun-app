@@ -1530,7 +1530,7 @@
       x.cover ? h("img", { src: x.cover, alt: "", style: { width: 44, height: 44, borderRadius: 8, objectFit: "cover", flexShrink: 0 } })
         : h("div", { style: { width: 44, height: 44, borderRadius: 8, background: t.bg, border: "1px solid " + t.line, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, h(CGlyph, { k: "note", size: 22, color: t.sub })),
       h("div", { style: { minWidth: 0, flex: 1 } },
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(14), color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, x.title),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(14), color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(x.title) : x.title)),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (x.artist || "") + (x.artist ? " · " : "") + "点一下在你这台放")));
     if (m.type === "topic") return h("div", { "data-wk": "nrtopic", style: { padding: "10px 12px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line, maxWidth: 240 } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), letterSpacing: 1.2, color: t.fog, marginBottom: 4 } }, "话题卡"),

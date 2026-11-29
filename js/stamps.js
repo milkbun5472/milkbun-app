@@ -671,7 +671,7 @@
                 return h("button", { key: l.id, "data-wk": "stamptheaterline", onClick: () => onTheaterLine && onTheaterLine(l.id), className: "shrink-0 text-left active:opacity-80",
                   style: { position: "relative", width: 150, minHeight: 168, borderRadius: 12, overflow: "hidden", border: "1px solid " + FRAME, background: cv ? "#222 center/cover no-repeat url(" + cv + ")" : "#FFF8E9", display: "flex", flexDirection: "column", justifyContent: "flex-end" } },
                   h("div", { style: { padding: "26px 12px 10px", background: cv ? "linear-gradient(transparent, rgba(0,0,0,.65))" : "none", color: cv ? "#FFF8E9" : P } },
-                    h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(13.5) } }, l.title || "小剧场"),
+                    h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(13.5) } }, (typeof transShow === "function" ? transShow(l.title || "小剧场") : l.title || "小剧场")),
                     // 谢幕卡：他留的那一句印在剧照上，像一张明信片
                     l.ended && l.endCard && l.endCard.quote ? h("div", { "data-wk": "stamptheaterquote", style: { marginTop: 4, fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: fs(11), lineHeight: 1.5, opacity: .95 } }, "「", (typeof transShow === "function" ? transShow(l.endCard.quote) : l.endCard.quote), "」") : null,
                     h("div", { style: { marginTop: 2, fontFamily: F_BODY, fontSize: fs(10.5), opacity: .75 } }, (l.ended ? "谢幕了" : "演到第 " + (l.rounds || []).length + " 轮") + " · " + n + " 拍"))); }),
@@ -688,7 +688,7 @@
               h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(18), color: GOLD } }, String(i + 1).padStart(2, "0")),
               x.text ? h(React.Fragment, null,
                 h("button", { "data-wk": "stampextrarow", onClick: () => setExOpen(x.id), className: "text-left active:opacity-70", style: { flex: 1 } },
-                  h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(13.5), color: P } }, x.title || "番外"),
+                  h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(13.5), color: P } }, (typeof transShow === "function" ? transShow(x.title || "番外") : x.title || "番外")),
                   h("div", { style: { marginTop: 4, fontFamily: F_BODY, fontSize: fs(11), lineHeight: 1.55, color: P7, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical" } }, String(x.text).replace(/\s+/g, " ").slice(0, 80))),
                 h(ExtraActs, { x, char, onSend: () => onExtraSend && onExtraSend(card, x), onRewrite: () => { onExtra && onExtra(card.id, x.id); toast("在重写这段番外，不扣券"); } }))
               : x.writing ? h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: fs(12), color: P5 } }, PT("他在写这段番外…"))
@@ -1290,13 +1290,13 @@
                     h("div", { style: { minWidth: 0, flex: 1 } },
                       h("div", { style: { fontFamily: F_BODY, fontSize: fz(9.5), letterSpacing: ".15em", color: col } }, "R · " + tag(c)),
                       h("div", { style: { marginTop: 1, fontFamily: F_DISPLAY, fontSize: fz(16), fontWeight: 600, color: INK } }, c.text.name || ""),
-                      h("div", { style: { marginTop: 2, fontFamily: F_BODY, fontSize: fz(12.5), lineHeight: 1.6, color: SUB, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, c.text.narration || ""),
+                      h("div", { style: { marginTop: 2, fontFamily: F_BODY, fontSize: fz(12.5), lineHeight: 1.6, color: SUB, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(c.text.narration || "") : c.text.narration || "")),
                       c.text.thought ? h("div", { style: { marginTop: 5, padding: "1px 0 1px 10px", borderLeft: "2px solid rgba(40,92,75,.35)", fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: fz(13.5), lineHeight: 1.6, color: "#2f5d4a" } }, "「", (typeof transShow === "function" ? transShow(c.text.thought) : c.text.thought), "」") : null))),
                   others.length ? h("div", { style: { marginLeft: 50, marginTop: 4 } },
                     h("button", { "data-wk": "stampweekmore", onClick: () => setWkOpen(openD ? "" : c._day), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fz(11), color: CU, padding: "2px 0" } }, (openD ? "收起" : "这天还有 " + others.length + " 张") + (openD ? " ▴" : " ▾")),
                     openD ? h("div", { className: "flex flex-col", style: { gap: 6, marginTop: 4 } }, others.map(x => h("div", { key: x.id, className: "flex items-center", style: { gap: 10, padding: "6px 10px", borderRadius: 4, background: "rgba(255,248,233,.7)", border: "1px dashed rgba(87,119,103,.35)" } },
                       h("button", { onClick: () => { setWeek(false); setOpen(x.id); }, className: "flex items-center flex-1 text-left active:opacity-70", style: { gap: 10, minWidth: 0 } }, h(WeekThumb, { card: x, size: 30 }),
-                        h("div", { style: { minWidth: 0 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(13.5), color: INK } }, x.text.name || ""), h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), color: SUB, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, x.text.narration || ""))),
+                        h("div", { style: { minWidth: 0 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(13.5), color: INK } }, x.text.name || ""), h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), color: SUB, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, (typeof transShow === "function" ? transShow(x.text.narration || "") : x.text.narration || "")))),
                       h("button", { "data-wk": "stampweekswap", onClick: () => pickIt(x), className: "shrink-0 active:opacity-70", style: { padding: "3px 9px", borderRadius: 999, border: "1px solid " + GR, color: GR, fontFamily: F_BODY, fontSize: fz(10.5) } }, "换它当这天的一刻")))) : null) : null); })),
             // 这一周的集邮页：七个格子，攒到的贴上邮票，没攒到的留空位
             h("div", { "data-wk": "stampweeksheet", style: { position: "relative", margin: "26px 16px 0", padding: "16px 14px 14px", borderRadius: 6, background: "#FFF8E9", border: "1px solid rgba(87,119,103,.3)", boxShadow: "0 6px 18px rgba(57,56,47,.08)" } },

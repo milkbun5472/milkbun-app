@@ -108,7 +108,7 @@
           // 图钉钉在纸顶正中
           h("div", { style: { position: "absolute", top: -7, left: "50%", marginLeft: -7 } }, h(Pin, { color: t.ink })),
           // 纸角的心情戳
-          m.mood ? h("div", { "data-wk": "yqmood", style: { position: "absolute", top: 9, right: 10, transform: "rotate(-7deg)", fontFamily: SERIF, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1, color: tint, border: "1.5px solid " + tint, borderRadius: 3, padding: "1px 5px", opacity: .85 } }, m.mood) : null,
+          m.mood ? h("div", { "data-wk": "yqmood", style: { position: "absolute", top: 9, right: 10, transform: "rotate(-7deg)", fontFamily: SERIF, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1, color: tint, border: "1.5px solid " + tint, borderRadius: 3, padding: "1px 5px", opacity: .85 } }, (typeof transShow === "function" ? transShow(m.mood) : m.mood)) : null,
           // 抬头：谁写的，铅笔小字
           h("div", { "data-wk": "yqauthor", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1.5, color: t.fog, marginBottom: 6 } }, "许言秋"),
           // 正文

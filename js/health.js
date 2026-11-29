@@ -449,7 +449,7 @@
             h("button", { "data-wk": "block", onClick: () => toggleHabit(x.id), "aria-pressed": on, className: "flex items-center", style: { flex: 1, minHeight: 44, gap: 10, background: "transparent", border: "none", padding: 0, textAlign: "left" } },
               h("span", { style: { width: 22, height: 22, borderRadius: 7, border: "1.5px solid " + (on ? S.accent : A(S.ink, "33")), background: on ? S.accent : "transparent", color: S.bg, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: "19px", textAlign: "center", flexShrink: 0 } }, on ? "✓" : ""),
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: on ? S.sub : S.ink, textDecoration: on ? "line-through" : "none" } }, x.name),
-              x.at ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: S.fog } }, x.at) : null),
+              x.at ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: S.fog } }, (typeof transShow === "function" ? transShow(x.at) : x.at)) : null),
             h("button", { "data-wk": "block", onClick: () => delHabit(x.id), "aria-label": "删掉这个习惯", style: { width: 32, height: 32, background: "transparent", border: "none", color: S.fog, fontSize: "calc(15px * var(--app-fs, 1))" } }, "×")); }),
         h("div", { className: "flex items-center", style: { gap: 8, marginTop: 10 } },
           h("input", { "data-wk": "input", value: habIn, onChange: e => setHabIn(e.target.value.slice(0, 16)), placeholder: "吃维生素、护肤……", style: inputS(S), onKeyDown: e => { if (e.key === "Enter") addHabit(); } }),

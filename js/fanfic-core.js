@@ -195,7 +195,7 @@
       }, "data-wk": "ficpaperswatch", "data-on": on ? "1" : "0"
     },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: pp.ink, lineHeight: 1.2 } }, pp.label),
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: pp.fog, marginTop: 2 } }, pp.hint),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: pp.fog, marginTop: 2 } }, (typeof transShow === "function" ? transShow(pp.hint) : pp.hint)),
       h("div", { style: { height: 1, background: pp.line, margin: "7px 0 5px" } }),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: pp.sub, lineHeight: 1.35 } }, "灯芯爆了一下。"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: pp.accent, marginTop: 3 } }, "A × B"));

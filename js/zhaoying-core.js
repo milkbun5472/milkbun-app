@@ -1461,7 +1461,7 @@
             h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
               done && guessing ? h("button", { "data-wk": "zylieq", onClick: () => { setLieG(i); p.onLieGuess && p.onLieGuess(i); }, style: { flexShrink: 0, minWidth: 44, minHeight: 40, borderRadius: 999, border: "1.5px solid " + ACC, background: "transparent", color: ACC, fontSize: 12 } }, "Q" + (i + 1) + " ?")
                 : h("span", { style: { fontSize: 12, color: ACC, flexShrink: 0 } }, "Q" + (i + 1)),
-              h("span", { style: { fontSize: 14, color: INK, lineHeight: 1.65 } }, q.q),
+              h("span", { style: { fontSize: 14, color: INK, lineHeight: 1.65 } }, (typeof transShow === "function" ? transShow(q.q) : q.q)),
               null),
             optsView(test, q, i, { on: lit(i), ref: j => el => { optRefs.current[i + ":" + j] = el; }, col: { INK, FOG, LINE, ACC }, gone: usedBefore(i),
               amt: test.bid ? (bids ? bids[i] : [0, 5, 17, 35, 60][lit(i)] || 0) : null, fill: (rec.fills || [])[i] || "" }),
@@ -1487,11 +1487,11 @@
           // 放完了：结果和评语摆在题目最下面（她 2026-10-22），放完自己滚过去
           done ? h("div", { "data-wk": "zyresult", ref: el => { if (el && !resRef.current) { resRef.current = 1; try { el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} } }, style: { margin: "18px 0 8px", padding: "16px 14px 14px", borderRadius: 12, background: "#fffaf3", border: "1px solid " + LINE, boxShadow: "inset 0 0 0 4px #fffaf3, inset 0 0 0 5px " + LINE, animation: "wkpop .35s ease-out both" } },
             h("div", { style: { fontSize: 11, letterSpacing: ".2em", color: FOG } }, (p.name || "他") + (res.free ? " 做完说" : " 测出来是")),
-            h("div", { style: { fontSize: 21, color: INK, marginTop: 4 } }, res.title),
+            h("div", { style: { fontSize: 21, color: INK, marginTop: 4 } }, (typeof transShow === "function" ? transShow(res.title) : res.title)),
             test.bid && bids ? bidBars(test, bids, { INK, FOG, LINE, ACC }) : res.line && res.line !== res.title ? h("div", { style: { fontSize: 13, color: "#6d6255", marginTop: 4, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(res.line) : res.line)) : null,
             guessLine(test, rec) ? h("div", { "data-wk": "zyguess", style: { fontSize: 12.5, color: ACC, marginTop: 8 } }, guessLine(test, rec)) : null,
             guessing ? h("div", { style: { marginTop: 10, fontSize: 12.5, color: ACC } }, "他这次有一题撒了谎——往上翻，点题号前的「Q?」猜一猜") : null,
-            rec.review ? h("div", { "data-wk": "zyreview", style: { fontSize: 13, color: "#5d5246", marginTop: 10, paddingTop: 10, borderTop: "1px dashed " + LINE, lineHeight: 1.75 } }, rec.review) : null,
+            rec.review ? h("div", { "data-wk": "zyreview", style: { fontSize: 13, color: "#5d5246", marginTop: 10, paddingTop: 10, borderTop: "1px dashed " + LINE, lineHeight: 1.75 } }, (typeof transShow === "function" ? transShow(rec.review) : rec.review)) : null,
             rec.react ? h("div", { "data-wk": "zyreact", style: { marginTop: 10, padding: "8px 12px", borderLeft: "2px solid " + ACC, background: "rgba(176,118,74,.06)", borderRadius: "0 8px 8px 0" } },
               h("div", { style: { fontSize: 11, color: ACC, letterSpacing: ".1em" } }, (p.name || "他") + " 看完说"), h("div", { style: { fontSize: 14, color: INK, lineHeight: 1.7, marginTop: 2 } }, "「" + rec.react + "」")) : null,
             // 存成图／收进时刻：看完就在这儿点（她 2026-10-22）

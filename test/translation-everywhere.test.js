@@ -8,7 +8,10 @@
 //   新加一处没套的，这条就红：是角色／别人写给她看的字 → 套 transShow；真不是（数字、id、系统自己的标签）→ 写进下面 ALLOW 并写清为什么。
 const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path");
 const dir = path.join(__dirname, "..", "js");
-const RE = /\}\s*\}\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+(?:text|note|say|letter|reply|content|caption|message|summary|why|line|ask|wager|reason|what|secret|story|body|about|quote|said|words|answer|plea|comment))(?:\s*\|\|\s*"[^"]*")?\s*\)/g;
+// 她 2026-11-29「怎么又漏」：按字段名点名的办法永远点不全，改成反过来——凡是直接塞进卡片的 x.字段 一律要过 transShow，
+//   只有下面 SYS 里这些「系统字段」（名字、标签、数字、时间、id、图标……）放行。新字段默认就得带翻译。
+const SYS = new Set("name label zh _zh en id emoji icon time t n g s k l r v a length duration price kcal score number date eta unit code symbol glyph rarity model kind category badge mark level days progress value children error err saveError voteError charName authorName who from by artist genre style pos day dow avatar avatarEmoji chIcon seal face sign state meta slug tag cardTag affinityLabel backLabel goLabel eyebrow species terrain location place where when with for char his full raw origText current board sales shop meal item task prompt winner keyword topic tone ambient cond CLOUD_SETUP_SQL".split(" "));
+const RE = /\}\s*\}\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+([a-zA-Z_$][\w$]*))(?:\s*\|\|\s*"[^"]*")?\s*\)/g;
 // 不走 transShow 的几处（给自定义组件当参数、不是直接出屏的那几格）：文件 + 表达式
 const ALLOW = new Set([
   // 例："xxx.js item.text" —— 写清为什么不是写给她看的字
@@ -17,7 +20,7 @@ test("出屏：像是人写的字一律过 transShow", () => {
   const raw = [];
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".js"))) {
     const s = fs.readFileSync(path.join(dir, f), "utf8"); let m;
-    while ((m = RE.exec(s))) { const k = f + " " + m[1]; if (!ALLOW.has(k)) raw.push(k + "（第 " + s.slice(0, m.index).split("\n").length + " 行）"); }
+    while ((m = RE.exec(s))) { if (SYS.has(m[2])) continue; const k = f + " " + m[1]; if (!ALLOW.has(k)) raw.push(k + "（第 " + s.slice(0, m.index).split("\n").length + " 行）"); }
   }
   assert.deepStrictEqual(raw, [], "这几处直接把字塞进卡片、没过翻译出口：是写给她看的就套 transShow，不是就加进 ALLOW 写清为什么");
 });

@@ -3890,7 +3890,7 @@ function MemoWidget({ onOpen, homeSize }) {
       ? h("div", { className: "flex flex-col", style: { gap: 4 } }, items.map((it, i) =>
           h("div", { key: i, "data-wk": "wrow", "data-late": it.days < 0 ? "1" : "0", className: "flex items-center gap-2" },
             h("span", { style: { fontFamily: F_BODY, fontSize: 11, color: it.days < 0 ? "#c25a4a" : (it.days === 0 ? t.accent : t.fog), fontWeight: it.days <= 0 ? 700 : 400, flexShrink: 0, minWidth: 52 } }, lbl(it.days)),
-            h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_BODY, fontSize: 12.5, color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, it.title))))
+            h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_BODY, fontSize: 12.5, color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(it.title) : it.title)))))
       : h("div", { "data-wk": "wempty", style: { fontFamily: F_BODY, fontSize: 11.5, color: t.fog, marginTop: 2 } }, "没有待办提醒，记一条？"));
 }
 // TA在干嘛：主屏上一眼看TA此刻在做什么（只读日程，不调模型）。一次一位：默认像情侣空间那样每 6 秒换下一位，
@@ -4172,7 +4172,7 @@ function WheelFull({ data, items, onSave, onReact, onClose }) {
       h("button", { onClick: onClose, className: "active:opacity-60", style: { color: "rgba(255,255,255,0.85)", fontSize: 24, lineHeight: 1, padding: "12px 16px", whiteSpace: "nowrap" } }, "✕"),
       h("button", { onClick: openEdit, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: 14.5, color: "rgba(255,255,255,0.8)", padding: "12px 16px", whiteSpace: "nowrap" } }, "✎ 编辑")),
     h("div", { className: "flex-1 min-h-0 w-full overflow-y-auto flex flex-col items-center", style: { padding: "0 24px 30px" } },
-      h("div", { "data-wk": "wheeltitle", style: { fontFamily: F_DISPLAY, fontSize: 22, color: "#fff", marginTop: 6 } }, data.title || "命运转盘"),
+      h("div", { "data-wk": "wheeltitle", style: { fontFamily: F_DISPLAY, fontSize: 22, color: "#fff", marginTop: 6 } }, (typeof transShow === "function" ? transShow(data.title || "命运转盘") : data.title || "命运转盘")),
       h("div", { style: { fontFamily: F_BODY, fontSize: 11, color: "rgba(255,255,255,0.45)", marginTop: 3, letterSpacing: "0.15em" } }, "转一下 · 让它替你定"),
       // 大转盘
       h("div", { "data-wk": "wheeldisc", onClick: spin, style: { position: "relative", width: 300, height: 300, marginTop: 26, cursor: "pointer", filter: "drop-shadow(0 14px 34px rgba(0,0,0,0.45))" } },
@@ -4825,7 +4825,7 @@ function MiniPlayer({ song, playing, loading, onOpen, onToggle, onNext, onPrev, 
         h("div", { "data-wk": "block", style: { width: 3, height: 3, borderRadius: 999, background: "#f7f1e5", boxShadow: "0 0 0 1px rgba(0,0,0,.35)" } }))),
     // 歌名至少留 64px（她 2026-11-02：加了「上一首」就看不到歌名了——原来 minWidth:0，按钮一多先把它挤成零宽）
     !folded && h(React.Fragment, null, h("div", { "data-wk": "miniplayertitle", style: { flex: "1 1 auto", minWidth: 64, maxWidth: 118, marginLeft: 3 } },
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, song.title),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(song.title) : song.title)),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog || skinAlpha(ink, "8a"), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, song.artist || "")),
     // 上一首（群里 2026-11-02「能不能加一个上一首」）：跟下一首一个样子，镜过来
     onPrev ? h("button", { "aria-label": "上一首", onPointerDown: e => e.stopPropagation(), onClick: e => btnStop(e, onPrev), className: "active:opacity-60 shrink-0 flex items-center justify-center", style: { width: 28, height: 30 } },
@@ -10202,7 +10202,7 @@ tab === "moments" && /*#__PURE__*/React.createElement(MomentsFeed, { onStoryRepl
       color: t.fog,
       marginTop: 3
     }
-  }, profile.tagline || "编辑你的面具、昵称与人设")), h(IChevR, {
+  }, (typeof transShow === "function" ? transShow(profile.tagline || "编辑你的面具、昵称与人设") : profile.tagline || "编辑你的面具、昵称与人设"))), h(IChevR, {
     size: 16,
     color: t.line
   })), h("button", {
@@ -10491,7 +10491,7 @@ function MomentZy({ zy }) {
     style: { display: "block", textAlign: "left", padding: "12px 14px", borderRadius: 12, background: "linear-gradient(135deg, " + (t.bg || "#f6f4ef") + ", " + (t.bg2 || "#fff") + ")", border: "1px solid " + t.line } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".15em" } }, "照影 · " + (zy.who && zy.who !== "我" ? zy.who + " 做的" : "我做的")),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginTop: 4 } }, "「" + zy.testName + "」"),
-    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: t.ink, marginTop: 4, lineHeight: 1.3 } }, zy.title),
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: t.ink, marginTop: 4, lineHeight: 1.3 } }, (typeof transShow === "function" ? transShow(zy.title) : zy.title)),
     zy.line && zy.line !== zy.title ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginTop: 4, lineHeight: 1.55 } }, (typeof transShow === "function" ? transShow(zy.line) : zy.line)) : null);
 }
 // 朋友圈里那张聊天记录截图（群里 2026-11-19 许愿）：像手机截的一小段——顶上对方名字，左右两边的气泡，不用真截图
@@ -10526,7 +10526,7 @@ function MomentMusic({ music }) {
     h("span", { style: { width: 34, height: 34, borderRadius: 8, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: t.ink, color: t.bg2, fontSize: 15,
       backgroundImage: music.song && music.song.cover ? "url(" + music.song.cover + ")" : "none", backgroundSize: "cover", backgroundPosition: "center" } }, music.song && music.song.cover ? "" : "♪"),
     h("span", { className: "flex-1 min-w-0" },
-      h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, music.title),
+      h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, (typeof transShow === "function" ? transShow(music.title) : music.title)),
       music.artist ? h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, music.artist) : null),
     h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, flexShrink: 0 } }, "▶ 听"));
 }
@@ -11796,7 +11796,7 @@ function OfflineLogCard({ m, t, sel, onResummarize, onRestore, onUndo }) {
     onResummarize ? h("button", { "data-wk": "offlogredo", onClick: redo, disabled: busy, className: "active:opacity-60 disabled:opacity-40", style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, busy ? "正在重新总结…" : "⟳ 重新总结这一场") : null,
     (onUndo && m.prevSummary && !busy) ? h("button", { "data-wk": "offlogundo", onClick: e => { e.stopPropagation(); requestAppConfirm("换回上一版总结？", "这次重新总结写的卡和它新记下的记忆会撤掉。", onUndo, "换回"); }, className: "active:opacity-60", style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "↶ 换回上一版总结") : null,
     (onRestore && m.transcript) ? h("button", { "data-wk": "offlogrestore", onClick: e => { e.stopPropagation(); onRestore(); }, className: "active:opacity-60", style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "往期里找不到这一场？放回往期") : null,
-    (open && m.transcript) ? h("div", { "data-wk": "offlogtranscript", style: { marginTop: 8, paddingTop: 8, borderTop: "1px dashed " + t.line, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, whiteSpace: "pre-wrap", lineHeight: 1.75 } }, m.transcript) : null);
+    (open && m.transcript) ? h("div", { "data-wk": "offlogtranscript", style: { marginTop: 8, paddingTop: 8, borderTop: "1px dashed " + t.line, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, whiteSpace: "pre-wrap", lineHeight: 1.75 } }, (typeof transShow === "function" ? transShow(m.transcript) : m.transcript)) : null);
 }
 // ── 照片：一张卡，四处共用（她 2026-09-07）─────────────────────────────
 // 她原话：「群聊线上线下我发假图片，都改成一样的好看的卡吧，点开可以看到描述，
@@ -11922,7 +11922,7 @@ function PhotoSheet({ m, onClose, toast, onGen, onRegen }) {
           onRegen ? h(DescEditRedraw, { initial: cap, run: d => onRegen(d), onDone: onClose, wk: "descedit" }) : null)
       : h("div", null,
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".12em", color: t.fog, marginBottom: 8 } }, "这张只有描述，没有真的图"),
-          m.noDrawWhy ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.6, color: t.fog, marginBottom: 10 } }, m.noDrawWhy) : null,
+          m.noDrawWhy ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.6, color: t.fog, marginBottom: 10 } }, (typeof transShow === "function" ? transShow(m.noDrawWhy) : m.noDrawWhy)) : null,
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.85, color: t.ink, whiteSpace: "pre-wrap" } }, cap || "（什么都没写）"),
           onGen && cap ? h(DescGenImageButton, { run: onGen, onDone: onClose }) : null,
           onRegen ? h(DescEditRedraw, { initial: cap, run: d => onRegen(d), onDone: onClose, wk: "descedit" }) : null));
@@ -13211,8 +13211,8 @@ function ChatThread({
         h(Avatar, { character: character, size: 34, radius: 10 }),
         h("div", { "data-wk": "block", style: { maxWidth: "82%", background: t.bg2, border: "1px solid " + t.line, borderRadius: 14, padding: "11px 12px" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".12em", color: t.fog, marginBottom: 5 } }, done ? characterText(character, "他写好了") : "一起写"),
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 4 } }, m.subject || "接着写一章"),
-          !done && m.sessionTitle ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 5 } }, m.sessionTitle) : null,
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 4 } }, (typeof transShow === "function" ? transShow(m.subject || "接着写一章") : m.subject || "接着写一章")),
+          !done && m.sessionTitle ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 5 } }, (typeof transShow === "function" ? transShow(m.sessionTitle) : m.sessionTitle)) : null,
           m.say ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, whiteSpace: "pre-wrap" } }, h(TransText, { text: m.say, zhReady: m.sayZh })) : null,
           // 写好的那张只放开头两百字，全文在同人文里——房间里不放第二份正文
           done && m.content ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.85, marginTop: 8, paddingTop: 8, borderTop: "1px solid " + t.line, whiteSpace: "pre-wrap" } }, transShow(m.content), "…") : null,
@@ -13235,7 +13235,7 @@ function ChatThread({
         h("div", { "data-wk": "block", style: { maxWidth: "82%", background: t.bg2, border: "1px solid " + t.line, borderRadius: 14, padding: "11px 12px" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".12em", color: t.fog, marginBottom: 5 } }, eyebrow),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 4 } }, m.subject || m.sessionTitle || (isGame ? "玩一局" : isRead ? "接着读" : "一起学点什么")),
-          (isGame || isRead || isTarot) && m.sessionTitle ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 5 } }, m.sessionTitle) : null,
+          (isGame || isRead || isTarot) && m.sessionTitle ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 5 } }, (typeof transShow === "function" ? transShow(m.sessionTitle) : m.sessionTitle)) : null,
           // TA觉得该问的那件事（可空）——点开之后这句会替她填进问题那一栏
           isTarot && m.ask ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 5, lineHeight: 1.6 } },
             (m.asker === "me" ? characterText(character, "他自己想问的：") : "想替你问的："), transShow(m.ask)) : null,
@@ -14818,7 +14818,7 @@ function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, 
               h("div", { "data-wk": "anoncardname", style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, row.d.netname || row.char.remark || row.char.name),
               h("div", { "data-wk": "anoncardcount", style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", opacity: .76, marginTop: 2 } }, row.records.length + " 则问答"))),
           h("div", { style: { padding: "12px 12px 13px", flex: 1, display: "flex", flexDirection: "column" } },
-            h("div", { "data-wk": "anoncardbio", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.45, color: A.fog, minHeight: 31, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, row.d.bio || "点开生成 Ta 的匿名马甲"),
+            h("div", { "data-wk": "anoncardbio", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.45, color: A.fog, minHeight: 31, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(row.d.bio || "点开生成 Ta 的匿名马甲") : row.d.bio || "点开生成 Ta 的匿名马甲")),
             h("div", { "data-wk": "anoncardlatest", style: { marginTop: "auto", paddingTop: 9, borderTop: `1px solid ${A.line}`, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.45, color: r ? A.sub : A.fog, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, r ? r.q : busy ? "正在准备…" : "还没有人问过 Ta")));
       })),
       // 还没有角色时也不是空页——她自己那张卡一直在上面
@@ -14878,7 +14878,7 @@ function AnonMeBox({ mask, box, busy, characters, onGenMask, onSaveMask, onAsk, 
                   r.revealed ? ((who && (who.remark || who.name)) || "已经不在了的谁") + " 问的" : (r.maskName || "一个陌生人")),
                 h("button", { "data-wk": "anmebtn", "data-part": "drop", onClick: () => onDrop && onDrop(r.id), className: "active:opacity-60 shrink-0",
                   style: { ...line, fontSize: "calc(11px * var(--app-fs, 1))", padding: "0 2px" } }, "撕了")),
-              h("div", { "data-wk": "anmeq", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: A.ink, lineHeight: 1.75 } }, r.q),
+              h("div", { "data-wk": "anmeq", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: A.ink, lineHeight: 1.75 } }, (typeof transShow === "function" ? transShow(r.q) : r.q)),
               r.a
                 ? h("div", { "data-wk": "anmea", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: A.sub, lineHeight: 1.8, marginTop: 9, paddingTop: 9, borderTop: "1px solid " + A.line, whiteSpace: "pre-wrap" } }, r.a)
                 : h("div", { style: { marginTop: 9 } },
@@ -15021,12 +15021,12 @@ function AnonBox({
   // TA看完箱子之后心里冒出来的那句猜测（第 7 条：我也有马甲，TA会猜这马甲是谁）
   data && data.guess ? h("div", { "data-wk": "anonguess", className: "mx-5 mt-3 px-3 py-2.5", style: { borderRadius: 10, background: "rgba(143,164,224,.12)", border: `1px dashed ${A.line}` } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: A.fog, marginBottom: 3 } }, "Ta 好像在猜你是谁"),
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6, color: A.cool } }, data.guess)) : null,
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6, color: A.cool } }, (typeof transShow === "function" ? transShow(data.guess) : data.guess))) : null,
   // 我的马甲：TA答的时候对着这个身份说话
   h("div", { className: "px-5 pt-4 pb-1 flex items-center gap-2" },
     h("span", { "data-wk": "anonmasklabel", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: A.fog, flexShrink: 0 } }, "你的马甲"),
     h("span", { "data-wk": "anonmaskname", style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: myMask ? A.ink : A.fog, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, myMask ? myMask.name : "还没有"),
-    myMask && myMask.bio ? h("span", { "data-wk": "anonmaskbio", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: A.fog, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, myMask.bio) : h("span", { style: { flex: 1 } }),
+    myMask && myMask.bio ? h("span", { "data-wk": "anonmaskbio", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: A.fog, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(myMask.bio) : myMask.bio)) : h("span", { style: { flex: 1 } }),
     h("button", { "data-wk": "anonbtn", "data-part": "genmask", onClick: onGenMask, disabled: busy, className: "active:opacity-60 disabled:opacity-40", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: A.cool, background: "none", border: `1px solid ${A.line}`, borderRadius: 8, padding: "2px 9px", flexShrink: 0 } }, myMask ? "换一个" : "生成"),
     h(AnonMaskFill, { mask: myMask, onSave: onSaveMask, A: A })),
   h("div", { "data-wk": "anonactions",
@@ -15131,7 +15131,7 @@ function AnonBox({
         h("span", { "data-wk": "anontime", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: A.fog } }, dayOf(r.ts) + " · " + timeAgo(r.ts)),
         onDelRecord && h("button", { "data-wk": "anonbtn", "data-part": "delete", onClick: () => onDelRecord(r.id || r.ts), className: "active:opacity-50", style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: A.hot } }, "删除")),
       src ? h("div", { "data-wk": "anonfollowsrc", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: A.fog, marginBottom: 4, paddingLeft: 10, borderLeft: `2px dashed ${A.line}` } }, "追问 · 「" + String(src.a || src.q || "").slice(0, 30) + "…」") : null,
-      h("div", { "data-wk": "anonq", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: A.ink, marginBottom: 6 } }, r.q),
+      h("div", { "data-wk": "anonq", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: A.ink, marginBottom: 6 } }, (typeof transShow === "function" ? transShow(r.q) : r.q)),
       // 三种收场：还没看 / 看了不答 / 答了
       r.pending
         ? h("div", { "data-wk": "anona", "data-part": "pending", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: A.fog, paddingLeft: 10, borderLeft: `2px dashed ${A.line}` } }, "还在箱子里，等 Ta 打开")
@@ -16643,7 +16643,7 @@ function GameShareCard({ m, isU }) {
       // 彩头：盖一枚章，写清谁欠谁
       g.stake ? h("div", { style: { marginTop: 9, padding: "7px 10px", borderRadius: 10, border: "1.5px dashed " + (t.accent || t.tint), color: t.accent || t.tint } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: 2, opacity: .85 } }, "彩头" + (g.owes === "ta" ? " · 你欠我的" : g.owes === "me" ? " · 我欠你的" : "")),
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", marginTop: 2 } }, g.stake)) : null));
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", marginTop: 2 } }, (typeof transShow === "function" ? transShow(g.stake) : g.stake))) : null));
 }
 function shareCardOf(kind) {
   if (kind === "forumshare") return ForumShareCard;
@@ -16706,7 +16706,7 @@ function ForumShareCard({ m, isU }) {
     h("div", { "data-wk": "card", style: { width: 242, borderRadius: 14, overflow: "hidden", background: t.bg2, border: `1px solid ${t.line}` } },
       h("div", { className: "px-3.5 pt-3 pb-3" },
         h("div", { style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: "0.16em", color: t.fog } }, "贴吧 · " + (p.board || "")),
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: 1.3, color: t.ink, marginTop: 5 } }, p.title || ""),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: 1.3, color: t.ink, marginTop: 5 } }, (typeof transShow === "function" ? transShow(p.title || "") : p.title || "")),
         p.body && h("div", { className: "line-clamp-2", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.5, color: t.sub, marginTop: 4 } }, transShow(p.body)),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 6 } }, p.anon ? "匿名 · " + (p.authorName || "") : (p.authorName || "")))));
 }
@@ -16744,7 +16744,7 @@ function CarvedCard({ m, onOpen }) {
       boxShadow: "0 2px 8px rgba(20,18,15,.10)" } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: "0.16em", color: t.fog } }, "刻了一首给你"),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, marginTop: 4, lineHeight: 1.3,
-        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: 4 } }, m.title || "（这首）"),
+        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: 4 } }, (typeof transShow === "function" ? transShow(m.title || "（这首）") : m.title || "（这首）")),
       m.artist ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2,
         overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, m.artist) : null,
       // B 面刻字：TA为什么送这一首。没写就不占那一行。
@@ -16769,10 +16769,10 @@ function LedgerTicketCard({ m }) {
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: sub, textAlign: "center", marginTop: 16 } }, m.kind === "ledgershare" ? "拿给你看的这笔账" : "已记进账本"),
       mt ? h("div", { style: { textAlign: "center", marginTop: 4, fontFamily: F_DISPLAY, fontWeight: 800, color: ink, lineHeight: 1.1 } },
           h("span", { style: { fontSize: "calc(15px * var(--app-fs, 1))" } }, (mt[1] === "+" ? "+" : "−") + mt[2]), h("span", { style: { fontSize: "calc(26px * var(--app-fs, 1))" } }, mt[3]))
-        : h("div", { style: { textAlign: "center", marginTop: 4, fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", fontWeight: 800, color: ink } }, m.title || ""),
+        : h("div", { style: { textAlign: "center", marginTop: 4, fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", fontWeight: 800, color: ink } }, (typeof transShow === "function" ? transShow(m.title || "") : m.title || "")),
       mt && mt[4] ? h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: 700, color: ink, marginTop: 2 } }, mt[4]) : null,
       h("div", { style: { borderTop: "1px dashed rgba(160,150,220,.6)", margin: "10px 0 8px" } }),
-      m.sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: sub, textAlign: "center" } }, m.sub) : null,
+      m.sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: sub, textAlign: "center" } }, (typeof transShow === "function" ? transShow(m.sub) : m.sub)) : null,
       m.note ? h("div", { style: { fontFamily: "'Kaiti SC','STKaiti','KaiTi',cursive", fontSize: "calc(13px * var(--app-fs, 1))", color: ink, lineHeight: 1.5, marginTop: 6, textAlign: "center", paddingRight: 30 } }, "“", h(TransText, { text: m.note, inline: true }), "”") : null,
       h("div", { "aria-hidden": "true", style: { height: 16, margin: "10px 34px 0 12px", opacity: .55, background: "repeating-linear-gradient(90deg," + ink + " 0 1px,transparent 1px 3px," + ink + " 3px 5px,transparent 5px 6px," + ink + " 6px 7px,transparent 7px 10px)" } }),
       h("img", { src: A + "rc-stamp.webp" + V, alt: "RECORDED", draggable: false, style: { position: "absolute", right: -34, bottom: -30, width: 66, height: "auto", transform: "rotate(-12deg)", opacity: .92, pointerEvents: "none" } })));
@@ -16822,7 +16822,7 @@ function HealthNoteCard({ m }) {
       onClick: () => { try { window.healthGoApp && window.healthGoApp(); } catch (e) {} },
       style: { display: "block", width: 228, borderRadius: 16, overflow: "hidden", background: C.bg, border: "1px solid " + C.line, boxShadow: "0 2px 8px rgba(39,51,44,.07)", padding: "10px 13px 12px" } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".12em", color: C.sub } }, pact ? "我们约好的 · 到期了" : "上一周 · 小结"),
-    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: C.ink, marginTop: 4, lineHeight: 1.35 } }, m.title || ""),
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: C.ink, marginTop: 4, lineHeight: 1.35 } }, (typeof transShow === "function" ? transShow(m.title || "") : m.title || "")),
     pact ? h(React.Fragment, null,
       h("div", { style: { display: "flex", gap: 4, flexWrap: "wrap", marginTop: 9 } }, dots.map((st, i) => h("span", { key: i,
         style: { width: 20, height: 20, borderRadius: 99, display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))",
@@ -16855,8 +16855,8 @@ function RecordedCard({ m }) {
   },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: "0.14em", color: "rgba(" + tone + ",0.95)", marginBottom: 4 } },
       m.kind === "impshare" ? "你写我的那张月度印象" : m.kind === "petshare" ? "拿给你看看它" : m.kind === "ledgershare" ? "拿给你看的这笔账" : isMemo ? "已记进备忘录" : isHealth ? "已记进健康" : "已记进账本"),
-    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.3 } }, m.title || ""),
-    m.sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 3 } }, m.sub) : null,
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.3 } }, (typeof transShow === "function" ? transShow(m.title || "") : m.title || "")),
+    m.sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 3 } }, (typeof transShow === "function" ? transShow(m.sub) : m.sub)) : null,
     m.note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4, lineHeight: 1.5 } }, transShow(m.note)) : null);
 }
 function ShopAskCard({ m }) {
@@ -16868,7 +16868,7 @@ function ShopAskCard({ m }) {
     h("div", { style: { padding: "10px 12px 11px" } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".06em", color: "#ff5000" } }, "购物"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#20202a", lineHeight: 1.45, marginTop: 5 } }, a.name || ""),
-      a.desc ? h("div", { "data-wk": "block", className: "inline-block", style: { marginTop: 5, padding: "1.5px 6px", fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "#ff5000", background: "#fff2ea", borderRadius: 3 } }, a.desc) : null,
+      a.desc ? h("div", { "data-wk": "block", className: "inline-block", style: { marginTop: 5, padding: "1.5px 6px", fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "#ff5000", background: "#fff2ea", borderRadius: 3 } }, (typeof transShow === "function" ? transShow(a.desc) : a.desc)) : null,
       h("div", { className: "flex items-end justify-between", style: { marginTop: 7 } },
         a.price != null ? h("div", { style: { lineHeight: 1 } },
           h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(11px * var(--app-fs, 1))", fontWeight: 700, color: "#ff4000" } }, "¥"),
@@ -16887,7 +16887,7 @@ function PhonePeekCard({ m, isU, character }) {
         //   写成「翻他东西」等于当着她的面把这件事说反了。
         h("div", { style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: "0.16em", color: hid ? "#b6473c" : t.fog } },
           (p.tier === "given" ? characterText(character, "他给的") : characterText(character, "翻他") + (p.what || "手机")) + " · " + (p.label || "")),
-        p.title && h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: 1.3, color: t.ink, marginTop: 5 } }, p.title),
+        p.title && h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: 1.3, color: t.ink, marginTop: 5 } }, (typeof transShow === "function" ? transShow(p.title) : p.title)),
         p.text && h("div", { className: "line-clamp-3", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.55, color: t.sub, marginTop: 4 } }, transShow(p.text)),
         hid && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#b6473c", marginTop: 7 } }, characterText(character, "这是他藏起来的")))));
 }
@@ -16929,7 +16929,7 @@ function TarotShareCard({ m, isU }) {
         h("div", { style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: "0.16em", color: N.tint,
           whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", opacity: .92 } },
           "塔罗" + (d.spreadName ? " · " + d.spreadName : "") + (d.note ? " · " + d.note : "")),
-        d.q ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.4, color: N.ink, marginTop: 5 } }, d.q) : null,
+        d.q ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.4, color: N.ink, marginTop: 5 } }, (typeof transShow === "function" ? transShow(d.q) : d.q)) : null,
         // ── 摊开的那几张牌 ──
         cards.length ? h("div", { style: { display: "flex", justifyContent: "center", alignItems: "flex-start",
           gap: cards.length >= 5 ? 2 : 5, marginTop: d.q ? 10 : 8, paddingTop: 2 } },
@@ -16973,8 +16973,8 @@ function FicShareCard({ m, isU }) {
         h("div", { style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: "0.16em", color: t.fog,
           whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
           "同人文" + (f.cpText ? " · " + f.cpText : "") + (f.note ? " · " + f.note : "")),
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: 1.3, color: t.ink, marginTop: 5 } }, f.title || ""),
-        f.excerpt && h("div", { className: "line-clamp-2", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.5, color: t.sub, marginTop: 4 } }, f.excerpt),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: 1.3, color: t.ink, marginTop: 5 } }, (typeof transShow === "function" ? transShow(f.title || "") : f.title || "")),
+        f.excerpt && h("div", { className: "line-clamp-2", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.5, color: t.sub, marginTop: 4 } }, (typeof transShow === "function" ? transShow(f.excerpt) : f.excerpt)),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 6 } }, "文 / " + (f.author || "佚名")))));
 }
 // 她 2026-09-03：「礼物卡还是差点意思，能不能做个礼物盒之类的」。
@@ -17252,7 +17252,7 @@ function BdayLetterCard({ m, character }) {
     h("div", { "data-wk": "bdayletter", role: "button", onClick: () => setOpen(o => !o), className: "active:opacity-90",
       style: { width: open ? "86%" : 230, minHeight: 40, padding: "16px 16px 14px", background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, boxShadow: "0 6px 16px rgba(0,0,0,.07)", cursor: "pointer", textAlign: open ? "left" : "center" } },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(8.5px * var(--app-fs, 1))", letterSpacing: ".28em", color: t.fog, textAlign: "center" } }, "生日快乐"),
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, marginTop: 8, lineHeight: 1.35, wordBreak: "break-word", textAlign: "center" } }, m.title || "生日信"),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, marginTop: 8, lineHeight: 1.35, wordBreak: "break-word", textAlign: "center" } }, (typeof transShow === "function" ? transShow(m.title || "生日信") : m.title || "生日信")),
       open ? h("div", { style: { fontFamily: F_HAND, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub, marginTop: 12, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(m.content || "") : m.content || ""))
         : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.tint, marginTop: 10, letterSpacing: ".15em" } }, "点开看信"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 10, textAlign: open ? "right" : "center" } }, "—— " + (character.remark || character.name || "TA"))));
@@ -17876,7 +17876,7 @@ function TopicCardsSheet({ charId, onClose, onUse }) {
           onMouseDown: () => startPress(x), onMouseUp: endPress, onMouseLeave: endPress, onContextMenu: e => e.preventDefault(),
           style: Object.assign({ textAlign: "left" }, delSel ? { paddingLeft: 30, position: "relative" } : {}) },
           delSel ? h("span", { style: { position: "absolute", left: 0, top: 2, width: 20, height: 20, borderRadius: 999, border: "1.5px solid " + (delSel.includes(x.id) ? "#c0503f" : t.line), background: delSel.includes(x.id) ? "#c0503f" : "transparent", color: "#fff", fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center" } }, delSel.includes(x.id) ? "✓" : "") : null,
-          x.title && x.title !== x.text ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 3 } }, x.title) : null,
+          x.title && x.title !== x.text ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 3 } }, (typeof transShow === "function" ? transShow(x.title) : x.title)) : null,
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.65, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, transShow(x.text))),
         h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
           h("button", { "data-wk": "topiccardshareto", onClick: () => { setSharing(x); setPick([]); }, className: "active:opacity-60", style: small }, "也给别人"),
@@ -18438,7 +18438,7 @@ function CoupleInviteCard({
     h("div", { style: { padding: "15px 15px 13px" } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: "0.18em", color: "#c99aa8" } }, m.letter ? "想复合" : "第一封"),
       h("div", { style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(21px * var(--app-fs, 1))", lineHeight: 1.25, color: "#2a2721", marginTop: 5, paddingRight: 26 } },
-        rl.invite),
+        (typeof transShow === "function" ? transShow(rl.invite) : rl.invite)),
       // 冷静期里写的那封复合信（她 2026-10-17）：信写在卡上，TA 拆开读的就是这几句
       m.letter ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.75, color: "#4a453c", marginTop: 9, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(m.letter) : m.letter)) : null),
     // 折痕：一道压出来的线（上面一丝暗、下面一丝亮），不是普通分隔线
@@ -19287,8 +19287,8 @@ function StateCard({
         !hideWearAction && (s2.wearing || s2.action) ? h("div", { "data-wk": "statehistmeta" },
           h(ClampText, { lines: 2, text: [s2.action, s2.wearing].filter(Boolean).join(" · "), style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } }),
           // 动作、穿着分开的两行（默认藏着）：主题想一行一样、各配个小图标时 display 出来，上面那行合着的就藏掉
-          s2.action ? h("div", { "data-wk": "statehistact", style: { display: "none" } }, s2.action) : null,
-          s2.wearing ? h("div", { "data-wk": "statehistwear", style: { display: "none" } }, s2.wearing) : null) : null))),
+          s2.action ? h("div", { "data-wk": "statehistact", style: { display: "none" } }, (typeof transShow === "function" ? transShow(s2.action) : s2.action)) : null,
+          s2.wearing ? h("div", { "data-wk": "statehistwear", style: { display: "none" } }, (typeof transShow === "function" ? transShow(s2.wearing) : s2.wearing)) : null) : null))),
       // 翻到底那一句（默认藏着）
       h("div", { "data-wk": "statehistend", style: { display: "none" } }, "没有更早的了"))
     : h(Fragment, null,
@@ -19757,7 +19757,7 @@ function ClosetPick({ t, sets, empty, onPick, init }) {
         style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.bg2, background: t.ink, borderRadius: 10, padding: "0 14px", whiteSpace: "nowrap" } }, "就写这个")),
     all.length ? (shown.length ? h("div", { className: "flex flex-wrap", style: { gap: 6, maxHeight: 200, overflowY: "auto", marginTop: 8 } },
         shown.map((x, i) => h("button", { key: i, onClick: () => onPick(closetSetText(x)), className: "active:opacity-70 text-left", style: chip },
-          x.name, x.occasion ? h("span", { style: { fontSize: "calc(10px * var(--app-fs, 1))", opacity: 0.55, marginLeft: 4 } }, x.occasion) : null)))
+          x.name, x.occasion ? h("span", { style: { fontSize: "calc(10px * var(--app-fs, 1))", opacity: 0.55, marginLeft: 4 } }, (typeof transShow === "function" ? transShow(x.occasion) : x.occasion)) : null)))
       : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 8 } }, "衣柜里没有带这几个字的，按「就写这个」照你打的写进去"))
     : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 8 } }, empty || "衣柜还是空的，先自己写一身"));
 }
@@ -20107,7 +20107,7 @@ function OfflineMode({
                 "ops K/R/D: " + (registerTelemetry.rewriteOpCounts.KEEP || 0) + "/" + (registerTelemetry.rewriteOpCounts.REWRITE || 0) + "/" + (registerTelemetry.rewriteOpCounts.DELETE || 0)) : null,
               registerTelemetry.rewriteDraft ? h("details", { style: { marginTop: 5 } },
                 h("summary", { style: { cursor: "pointer" } }, "查看首遍草稿（不入 history）"),
-                h("div", { style: { whiteSpace: "pre-wrap", marginTop: 4, maxHeight: 180, overflow: "auto" } }, registerTelemetry.rewriteDraft)) : null) : null))
+                h("div", { style: { whiteSpace: "pre-wrap", marginTop: 4, maxHeight: 180, overflow: "auto" } }, (typeof transShow === "function" ? transShow(registerTelemetry.rewriteDraft) : registerTelemetry.rewriteDraft))) : null) : null))
         : h("div", null, "还没有本轮记录")))));
   const scroller = useRef(null);
   const [pick, setPick] = useState(null);   // 线下多选收进时刻：null＝没在选
@@ -23059,7 +23059,7 @@ function LuckyCharsPanel({ lucky, clockId, onDrawLucky, onPickLucky, busy, setBu
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "收藏本 · " + book.length + " 个 · 点一个挂在名字旁边" + (lk.word ? "，再点一下换回正在点的「" + lk.word + "」" : "")),
             h("div", { className: "flex flex-wrap", style: { gap: 6 } }, book.slice().reverse().map((b, i) => { const on = lk.wear === b.word && !lk.hideBadge;
               return h("button", { key: i, "data-wk": "gluckywear", "data-on": on ? "1" : "0", title: (typeof vDate === "function" ? vDate(b.ts, clockId) : new Date(b.ts)).toLocaleDateString(), onClick: () => onPickLucky && onPickLucky({ wear: b.word }), className: "active:opacity-70",
-              style: { padding: "4px 10px", borderRadius: 999, background: on ? "#d9902b" : "#f6d38a44", color: on ? "#fff" : "#a8641a", border: "1.5px solid " + (on ? "#a8641a" : "transparent"), fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))" } }, b.word); }))) : null);
+              style: { padding: "4px 10px", borderRadius: 999, background: on ? "#d9902b" : "#f6d38a44", color: on ? "#fff" : "#a8641a", border: "1.5px solid " + (on ? "#a8641a" : "transparent"), fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))" } }, (typeof transShow === "function" ? transShow(b.word) : b.word)); }))) : null);
 }
 // 顶栏名字旁边那枚：点亮的字是实的，没点亮的是虚的；面板里关了「挂在名字旁边」就不挂（进度照算）
 function luckyBadge(t, lucky) {
@@ -23230,7 +23230,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
         style: { gap: 12, padding: "11px 13px 11px 11px", textAlign: "left", background: on ? meta.tint + "12" : "transparent" } },
         h("span", { style: { flexShrink: 0, width: 34, height: 34, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: meta.tint + "1f", color: meta.tint, fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))" } }, meta.char),
         h("span", { className: "flex-1 min-w-0" },
-          h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, meta.title),
+          h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, (typeof transShow === "function" ? transShow(meta.title) : meta.title)),
           h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, meta.state)),
         h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: on ? meta.tint : t.line, display: "inline-block", transition: "transform .2s", transform: on ? "rotate(90deg)" : "none" } }, "›")),
       on ? h("div", { style: { padding: "0 14px 16px", borderTop: "1px dashed " + meta.tint + "44" } },
@@ -23780,7 +23780,7 @@ function SongShelf({ rows, now, nowIn, lib, libIn, onAdd, extra, onPlayAll, note
       h("div", { className: "flex-1 min-w-0" },
         h("div", { className: "truncate", style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, "《" + x.title + "》" + (x.artist ? " - " + x.artist : "")),
         h("div", { className: "truncate", style: { ...small, marginTop: 2 } }, x.by),
-        x.warn ? h("div", { style: { ...small, color: t.tint } }, x.warn) : null),
+        x.warn ? h("div", { style: { ...small, color: t.tint } }, (typeof transShow === "function" ? transShow(x.warn) : x.warn)) : null),
       h("span", { className: "flex items-center", style: { gap: 12, flexShrink: 0 } }, ...(x.actions || []).filter(Boolean).map(([txt, on], k) => tap(txt, on, k)))))
       : h("div", { style: small }, "歌单还是空的。"));
 }
@@ -24014,8 +24014,8 @@ function ChfImagePage({ file, clockId, nameOf, onRename, onDesc, onDelete, onClo
   return h(PageSheet, { onClose, zh: file.name, sub: nameOf(file.createdBy) + " · " + chfWhen(file.createdTs, clockId),
     right: h("button", { "data-wk": "chfsaveimg", onClick: async () => { const ok = window.saveImgOriginal && await window.saveImgOriginal(file.imgKey, file.name); if (!ok && window.__toast) window.__toast("没存下来，再点一次"); }, className: "active:opacity-60", style: { minHeight: 40, padding: "0 6px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "存到相册") },
     h(ChfImg, { k: file.imgKey, style: { width: "100%", borderRadius: 12, display: "block", minHeight: 120, objectFit: "contain" } }),
-    !onDesc ? (file.desc ? h("div", { "data-wk": "chfdesc", style: { marginTop: 12, padding: "10px 12px", borderRadius: 10, background: t.bg2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6 } }, file.desc) : null) :
-    h("button", { "data-wk": "chfdesc", onClick: () => requestAppPrompt("这张图是什么", "写一句，频道里的人看得懂图里是什么就靠这句。", file.desc || "", v => onDesc(String(v || "").trim().slice(0, 200)), "好", { multiline: true }), className: "w-full text-left active:opacity-60", style: { marginTop: 12, padding: "10px 12px", borderRadius: 10, background: t.bg2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: file.desc ? t.ink : t.fog } }, file.desc || "写一句图里是什么（大家靠这句知道）"),
+    !onDesc ? (file.desc ? h("div", { "data-wk": "chfdesc", style: { marginTop: 12, padding: "10px 12px", borderRadius: 10, background: t.bg2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(file.desc) : file.desc)) : null) :
+    h("button", { "data-wk": "chfdesc", onClick: () => requestAppPrompt("这张图是什么", "写一句，频道里的人看得懂图里是什么就靠这句。", file.desc || "", v => onDesc(String(v || "").trim().slice(0, 200)), "好", { multiline: true }), className: "w-full text-left active:opacity-60", style: { marginTop: 12, padding: "10px 12px", borderRadius: 10, background: t.bg2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: file.desc ? t.ink : t.fog } }, (typeof transShow === "function" ? transShow(file.desc || "写一句图里是什么（大家靠这句知道）") : file.desc || "写一句图里是什么（大家靠这句知道）")),
     !onDelete ? null : h("div", { className: "flex gap-2", style: { marginTop: 18 } },
       h("button", { "data-wk": "chfrename", onClick: () => requestAppPrompt("改名字", "", file.name, v => { const n = String(v || "").trim(); if (n) onRename(n); }, "好"), className: "flex-1 active:opacity-60", style: { minHeight: 42, borderRadius: 10, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub } }, "改名"),
       onRecall ? h("button", { "data-wk": "chfgalrecall", onClick: onRecall, className: "flex-1 active:opacity-60", style: { minHeight: 42, borderRadius: 10, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, background: t.bg } }, "拿到聊天里") : null,
@@ -24177,7 +24177,7 @@ function SpaceEditPage({ space, pool, onSave, onDelete, nChannels, onClose, onSu
       sugg ? h("div", { "data-wk": "ctitlesugg", style: { marginTop: 8, background: t.bg2, borderRadius: 10, padding: "6px 10px" } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "4px 0" } }, "点一个加进去，想好了再点右上「保存」"),
         sugg.map((x, k) => h("button", { key: k, "data-wk": "ctitlepick", onClick: () => { setCtitles(a => a.concat([x])); setSugg(s0 => (s0 || []).filter((y, j) => j !== k)); }, className: "w-full text-left active:opacity-60", style: { padding: "7px 0", borderBottom: "1px solid " + t.line, fontFamily: F_BODY } },
-          h("div", { style: { fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, "＋ " + x.name), h("div", { style: { fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub } }, x.how)))) : null,
+          h("div", { style: { fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, "＋ " + x.name), h("div", { style: { fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub } }, (typeof transShow === "function" ? transShow(x.how) : x.how))))) : null,
       ctitles.length ? h("div", { className: "flex items-center justify-between gap-3", style: { marginTop: 10, padding: "10px 12px", background: t.bg2, borderRadius: 10 } },
         h("div", { className: "min-w-0" },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, "每周用 AI 评自定义称号"),
@@ -24317,7 +24317,7 @@ function SpacePlansPage({ space, plans, people, onSave, onClose }) {
   const row = p => h("div", { key: p.id, "data-wk": "spaceplanrow", "data-done": p.done ? "1" : "0", style: { padding: "10px 0", borderBottom: "1px solid " + t.line, opacity: p.done ? .55 : 1 } },
     h("div", { className: "flex items-baseline", style: { gap: 8 } },
       h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, flexShrink: 0 } }, planWhenZh(p)),
-      h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, textDecoration: p.done ? "line-through" : "none", wordBreak: "break-word" } }, p.title)),
+      h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, textDecoration: p.done ? "line-through" : "none", wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(p.title) : p.title))),
     h("div", { className: "flex items-center", style: { gap: 12, marginTop: 4, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } },
       h("span", { className: "flex-1 min-w-0 truncate" }, (p.who && p.who.length ? p.who.map(nm).join("、") + " · " : "") + nm(p.by) + " 定的"),
       h("button", { onClick: () => onSave((plans || []).map(x => x.id === p.id ? { ...x, done: !x.done } : x)), className: "active:opacity-60", style: { color: t.sub } }, p.done ? "没做完" : "做完了"),
@@ -24373,7 +24373,7 @@ function SpaceView({ space, channels, groupChats, unreadMap, allChars, pickPool,
                   // 静音、只在 @我 时：自己的条数照写，灰的（不算进空间那一行）
                   un > 0 ? h("span", { "data-wk": "mlbadge", "data-part": "channel", "data-quiet": g.chNotify === "mute" || g.chNotify === "mention" ? "1" : "0", style: { minWidth: 18, height: 18, padding: "0 5px", borderRadius: 999, background: g.chNotify === "mute" || g.chNotify === "mention" ? t.fog : t.accent, color: "#fff", fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, un > 99 ? "99+" : un) : null,
                   last ? h("span", { style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, flexShrink: 0 } }, typeof fmtStamp === "function" ? fmtStamp(last.ts, "g:" + g.id) : "") : null),
-                g.chAbout ? h("span", { "data-wk": "chabout", className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 2 } }, g.chAbout) : null,
+                g.chAbout ? h("span", { "data-wk": "chabout", className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 2 } }, (typeof transShow === "function" ? transShow(g.chAbout) : g.chAbout)) : null,
                 h("span", { "data-wk": "mllast", "data-part": "channel", className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 3 } }, last ? (last.who ? last.who + "：" : "") + last.text : "还没人说话"))),
             h("button", { "data-wk": "chmore", "aria-label": "改这个频道", onClick: () => setEdit(g), className: "active:opacity-50 flex items-center justify-center", style: { width: 40, color: t.fog, fontSize: 18 } }, "⋯")); };
   return h("div", { "data-wk": "mlpage", "data-part": "space", className: "h-full flex flex-col", style: msgAppBg(t) },
@@ -24644,7 +24644,7 @@ function ContactDetail({
       fontSize: "calc(12px * var(--app-fs, 1))",
       color: t.fog
     }
-  }, character.tagline || "—"), (function () {
+  }, (typeof transShow === "function" ? transShow(character.tagline || "—") : character.tagline || "—")), (function () {
     // 年龄现算不存盘：生日一过自己就长一岁，不用她进来手动改（她 2026-08-24）
     const age = typeof charAgeNow === "function" ? charAgeNow(character, Date.now()) : null;
     const bd = String(character.birthday || "").trim();
@@ -24762,7 +24762,7 @@ function SettingCatalog({ pages, onOpen, note }) {
     },
       h("span", { "data-wk": "setcardicon", style: { flexShrink: 0, width: 34, height: 34, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: page.tint + "1f", color: page.tint, fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))" } }, page.char),
       h("span", { className: "flex-1 min-w-0" },
-        h("span", { "data-wk": "setcardtitle", style: { display: "block", fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, page.title),
+        h("span", { "data-wk": "setcardtitle", style: { display: "block", fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, (typeof transShow === "function" ? transShow(page.title) : page.title)),
         h("span", { "data-wk": "setcardsub", style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, page.state())),
       h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.line } }, "\u203a")
     ))),
@@ -24822,8 +24822,8 @@ function SettingsSearchHits({ hits, q, onPick, empty }) {
   return h("div", { "data-wk": "setsearchhits" }, hits.map((x, i) => h("button", { key: i, "data-wk": "setsearchhit", onClick: () => onPick(x), className: "w-full text-left active:opacity-70",
     style: { display: "block", padding: "11px 4px", borderBottom: "1px solid " + t.line } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, x.where),
-    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, marginTop: 2 } }, x.title),
-    x.snippet ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginTop: 3, lineHeight: 1.55 } }, x.snippet) : null)));
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, marginTop: 2 } }, (typeof transShow === "function" ? transShow(x.title) : x.title)),
+    x.snippet ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginTop: 3, lineHeight: 1.55 } }, (typeof transShow === "function" ? transShow(x.snippet) : x.snippet)) : null)));
 }
 function SettingSection({ title, open, onToggle, danger, children }) {
   const t = useTheme();
@@ -25416,7 +25416,7 @@ function ResetChooser({ character, preset, onClose, onRun }) {
       CATS.map(c => h("div", { key: c.id, "data-reset-cat": c.id, className: "flex items-center justify-between", style: { padding: "12px 0", borderTop: "1px solid " + t.line, gap: 12 } },
         h("div", { style: { flex: 1, minWidth: 0 } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: on.has(c.id) ? t.ink : t.fog } }, c.zh + (on.has(c.id) ? " · 清掉" : " · 留着")),
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.5 } }, c.desc)),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(c.desc) : c.desc))),
         h(Toggle, { on: on.has(c.id), onChange: () => flip(c.id) }))),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 14 } },
         "清掉的撤不回来。要紧的话先去 设置 → 数据 → 导入与导出 → 导出全部数据，存一份在自己手上。")),
@@ -25473,7 +25473,7 @@ function ChatLorePicker({ character, entries, onBulk, groupId }) {
         closed ? null : items.map(e => h("button", { key: e.id, "data-wk": "chatloreitem", "data-on": uses(e) ? "1" : "0", onClick: () => turn([e], !uses(e)), className: "w-full flex items-center active:opacity-60",
           style: { gap: 10, padding: "7px 0 7px 22px", background: "transparent", border: "none", textAlign: "left" } },
           box(uses(e)),
-          h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: uses(e) ? t.ink : t.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, e.title || "未命名设定"),
+          h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: uses(e) ? t.ink : t.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(e.title || "未命名设定") : e.title || "未命名设定")),
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, flexShrink: 0 } }, (e.groupIds || []).length ? ((e.groupIds || []).includes(groupId) ? "只在这里" : "绑在别的群") : (e.charIds || []).length ? "绑人" : "所有人"))));
     }));
 }
@@ -26070,7 +26070,7 @@ function ChatSettings({
       "下面这几样，此刻真的在影响 " + cNm + " 怎么说话、什么时候来找你。"),
     innerLifeImpact.live.map(item => h("div", { key: item.key, style: { marginTop: 10, padding: "11px 12px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2 } },
       h("div", { className: "flex items-center justify-between", style: { gap: 10 } },
-        h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, item.title),
+        h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, (typeof transShow === "function" ? transShow(item.title) : item.title)),
         h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "#4a8b68", border: "1px solid #4a8b68", borderRadius: 999, padding: "2px 7px" } }, item.tone)),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7, marginTop: 6, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(item.text) : item.text)))),
     renderDongnianGauge(),

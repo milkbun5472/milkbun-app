@@ -1547,7 +1547,7 @@
               // ⚠️原来这儿还挂一行小字英文（版面的洋名）压在中文标题上面。
               //   号码 + 横线已经给足编辑部的节奏，那一段是多余的（no-english-titles）。
               null),
-            h("div", { style: { position: "relative", zIndex: 1, fontFamily: L.face, fontWeight: L.weight, fontSize: L.size, lineHeight: 1.13, letterSpacing: c.kind === "hero" ? "-.02em" : 0, color: titleInk, wordBreak: "keep-all", overflowWrap: "break-word", display: "-webkit-box", WebkitLineClamp: c.kind === "hero" ? 3 : 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, L.it.title),
+            h("div", { style: { position: "relative", zIndex: 1, fontFamily: L.face, fontWeight: L.weight, fontSize: L.size, lineHeight: 1.13, letterSpacing: c.kind === "hero" ? "-.02em" : 0, color: titleInk, wordBreak: "keep-all", overflowWrap: "break-word", display: "-webkit-box", WebkitLineClamp: c.kind === "hero" ? 3 : 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(L.it.title) : L.it.title)),
             L.it.meta ? h("div", { style: { position: "relative", zIndex: 1, fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: metaInk, marginTop: 7, letterSpacing: ".05em", wordBreak: "keep-all" } }, L.it.meta) : null);
         })),
       additions.length ? h("section", { "data-weekly-cover-additions": "true", style: { marginTop: 22, borderTop: "1px solid " + progressTrack, paddingTop: 13 } },
@@ -1566,7 +1566,7 @@
                 h("span", { style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(7px * var(--app-fs, 1))", letterSpacing: ".16em", color: titleInk } }, String(A.index + 1).padStart(2, "0")),
                 h("span", { style: { width: wide ? 30 : 16, height: 1, background: titleInk, opacity: .65 } }),
                 h("span", { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: F_BODY, fontSize: "calc(7px * var(--app-fs, 1))", letterSpacing: ".08em", color: metaInk } }, A.it.en || "副刊")),
-              h("div", { style: { fontFamily: wide ? F_DISPLAY : F_BODY, fontSize: wide ? 22 : 17, fontWeight: wide ? 500 : 600, lineHeight: 1.15, color: titleInk, wordBreak: "keep-all", overflowWrap: "break-word", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, A.it.title),
+              h("div", { style: { fontFamily: wide ? F_DISPLAY : F_BODY, fontSize: wide ? 22 : 17, fontWeight: wide ? 500 : 600, lineHeight: 1.15, color: titleInk, wordBreak: "keep-all", overflowWrap: "break-word", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(A.it.title) : A.it.title)),
               A.it.meta ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: metaInk, marginTop: 7, letterSpacing: ".04em" } }, A.it.meta) : null);
           }))) : null,
       h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginTop: 15 } },
@@ -1643,17 +1643,17 @@
             h("div", { className: "flex items-center justify-between", style: { marginBottom: 8 } },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(8px * var(--app-fs, 1))", letterSpacing: ".08em", color: L.tint } }, "头条 · 01"),
               h(PhotoActs, { photo: props.photo, saveName: "周刊封面", onShoot: props.onShoot, shooting: props.shooting, color: L.tint, wk: "wklycover" })),
-            h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(25px * var(--app-fs, 1))", fontWeight: 600, lineHeight: 1.18, letterSpacing: "-.02em" } }, c.headline)))
+            h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(25px * var(--app-fs, 1))", fontWeight: 600, lineHeight: 1.18, letterSpacing: "-.02em" } }, (typeof transShow === "function" ? transShow(c.headline) : c.headline))))
       : h("div", { style: { margin: "0 -10px 22px", padding: "24px 18px 22px", background: L.tint, color: "#fffaf3" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(8px * var(--app-fs, 1))", letterSpacing: ".08em", opacity: .72, marginBottom: 15 } }, "头条 · 01"),
-          h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(31px * var(--app-fs, 1))", fontWeight: 600, lineHeight: 1.13, letterSpacing: "-.02em" } }, c.headline));
+          h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(31px * var(--app-fs, 1))", fontWeight: 600, lineHeight: 1.13, letterSpacing: "-.02em" } }, (typeof transShow === "function" ? transShow(c.headline) : c.headline)));
     return h("div", { "data-wk": "wklycoversection" },
       props.photo ? headBlock : null,
       h("div", { className: "flex items-center justify-between", style: { gap: 10, marginBottom: 14, color: L.tint } },
         props.onShoot && !props.photo ? h(ShootBtn, { busy: props.shooting, onClick: props.onShoot, label: "拍这期封面（本期受访的人上封面）" }) : h("span"),
         h(RegenBtn, { busy: props.busy, onClick: props.onRegen })),
       props.photo ? null : headBlock,
-      c.lead ? h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(15.5px * var(--app-fs, 1))", lineHeight: 1.95, color: L.ink, marginBottom: 20, whiteSpace: "pre-wrap", columnCount: c.lead.length > 230 || (props.photo && c.lead.length > 120) ? 2 : 1, columnGap: 22 } }, c.lead) : null,
+      c.lead ? h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(15.5px * var(--app-fs, 1))", lineHeight: 1.95, color: L.ink, marginBottom: 20, whiteSpace: "pre-wrap", columnCount: c.lead.length > 230 || (props.photo && c.lead.length > 120) ? 2 : 1, columnGap: 22 } }, (typeof transShow === "function" ? transShow(c.lead) : c.lead)) : null,
       (c.highlights || []).length ? h("div", { style: { borderTop: "5px solid " + L.tint, padding: "15px 0 4px", marginBottom: 8 } },
         h("div", { style: { fontFamily: F_BODY, letterSpacing: ".05em", fontSize: "calc(10.5px * var(--app-fs, 1))", color: L.tint, marginBottom: 12 } }, "本期看点"),
         (c.highlights || []).map(function (hl, i) {
@@ -1684,12 +1684,12 @@
           h("div", { style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "70px 22px 18px", background: "linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62))", color: "#fffaf3" } },
             kicker,
             h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(34px * var(--app-fs, 1))", fontWeight: 600, lineHeight: 1.02 } }, e.charName),
-            ivx.headline ? h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(15px * var(--app-fs, 1))", marginTop: 8, lineHeight: 1.45, opacity: .95 } }, ivx.headline) : null))
+            ivx.headline ? h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(15px * var(--app-fs, 1))", marginTop: 8, lineHeight: 1.45, opacity: .95 } }, (typeof transShow === "function" ? transShow(ivx.headline) : ivx.headline)) : null))
       : h("div", { "data-wk": "wklyivopener", "data-part": "type", style: { display: "grid", gridTemplateColumns: "64px minmax(0,1fr)", gap: 14, alignItems: "end", margin: "0 -10px", padding: "20px 16px 18px", background: L.tint, color: "#fffaf3" } },
           h(Avatar, { character: props.spk || { name: e.charName }, size: 64, radius: 0 }),
           h("div", { style: { minWidth: 0 } }, kicker,
             h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(31px * var(--app-fs, 1))", fontWeight: 600, lineHeight: 1.04 } }, e.charName),
-            ivx.headline ? h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(14px * var(--app-fs, 1))", marginTop: 6, lineHeight: 1.45, opacity: .92 } }, ivx.headline) : null));
+            ivx.headline ? h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(14px * var(--app-fs, 1))", marginTop: 6, lineHeight: 1.45, opacity: .92 } }, (typeof transShow === "function" ? transShow(ivx.headline) : ivx.headline)) : null));
     const bigQuote = function (q, mid) { return q ? h("div", { "data-wk": "wklyivquote", style: { margin: mid ? "4px 0 26px" : "20px 0 16px", padding: mid ? "14px 0" : 0, borderTop: mid ? "3px solid " + L.tint : "none", borderBottom: mid ? "1px solid " + L.tint : "none",
       fontFamily: "'Songti SC',Georgia,serif", fontSize: mid ? 19 : 22, fontWeight: 600, lineHeight: 1.45, color: L.tint } }, "「" + q + "」") : null; };
     return h("div", { style: { position: "relative" }, "data-wk": "wklyinterviewentry" },
@@ -1699,12 +1699,12 @@
           : props.onShoot ? h(ShootBtn, { busy: props.shooting, onClick: props.onShoot, label: "拍一张专访照" }) : h("span"),
         h(RegenBtn, { busy: props.busy, onClick: props.onRegen })),
       bigQuote(pullTop, false),
-      ivx.lead ? h("div", { "data-wk": "wklyivlead", style: { fontFamily: "'STKaiti','KaiTi',serif", fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.85, color: L.muted, margin: "0 0 24px", paddingBottom: 18, borderBottom: "7px solid " + L.tint } }, ivx.lead)
+      ivx.lead ? h("div", { "data-wk": "wklyivlead", style: { fontFamily: "'STKaiti','KaiTi',serif", fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.85, color: L.muted, margin: "0 0 24px", paddingBottom: 18, borderBottom: "7px solid " + L.tint } }, (typeof transShow === "function" ? transShow(ivx.lead) : ivx.lead))
         : h("div", { style: { borderBottom: "7px solid " + L.tint, margin: "0 0 22px" } }),
       (e.interview && e.interview.qa || []).map(function (qa, i) {
         return h(React.Fragment, { key: i }, i === midAt && i > 0 ? bigQuote(pullMid, true) : null, h("div", { key: i, style: { display: "grid", gridTemplateColumns: i % 2 ? "1fr 37px" : "37px 1fr", gap: 13, marginBottom: 24, paddingBottom: 20, borderBottom: "1px solid " + pageColor("weekly", "line", paletteAlpha(L.tint, "33")) }, "data-wk": "wklyinterviewentry", "data-part": "r2" },
           i % 2 ? null : h("span", { style: { gridColumn: 1, gridRow: "1 / 3", fontFamily: "Georgia,serif", fontStyle: "italic", fontSize: "calc(30px * var(--app-fs, 1))", color: L.tint, lineHeight: 1 } }, "Q"),
-          h("div", { style: { gridColumn: i % 2 ? 1 : 2, fontFamily: "'STKaiti','KaiTi',serif", fontSize: "calc(14px * var(--app-fs, 1))", color: L.muted, lineHeight: 1.7 } }, qa.q),
+          h("div", { style: { gridColumn: i % 2 ? 1 : 2, fontFamily: "'STKaiti','KaiTi',serif", fontSize: "calc(14px * var(--app-fs, 1))", color: L.muted, lineHeight: 1.7 } }, (typeof transShow === "function" ? transShow(qa.q) : qa.q)),
           h("div", { style: { gridColumn: i % 2 ? 1 : 2, marginTop: 7, fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(15.5px * var(--app-fs, 1))", color: L.ink, lineHeight: 1.82 } },
               // 括号动作现在夹在回答【里面】（v60.03）：按括号切开，括号那几段换个字换个色，
               // 其余照旧。这样动作留在它真的发生的那一处，不再被挤到整段的最后。
@@ -1721,7 +1721,7 @@
       }),
       e.paparazzi && (e.paparazzi.title || e.paparazzi.body) ? h("div", { style: { margin: "26px -10px 0 36px", padding: "17px 18px", background: L.tint, color: "#fff" } },
         h("div", { style: { fontFamily: F_BODY, letterSpacing: ".08em", fontSize: "calc(8px * var(--app-fs, 1))", opacity: .7, marginBottom: 8 } }, "边角闲话"),
-        e.paparazzi.title ? h("div", { style: { fontFamily: "'Heiti SC','PingFang SC',sans-serif", fontSize: "calc(18px * var(--app-fs, 1))", fontWeight: 700, lineHeight: 1.28, marginBottom: 7 } }, e.paparazzi.title) : null,
+        e.paparazzi.title ? h("div", { style: { fontFamily: "'Heiti SC','PingFang SC',sans-serif", fontSize: "calc(18px * var(--app-fs, 1))", fontWeight: 700, lineHeight: 1.28, marginBottom: 7 } }, (typeof transShow === "function" ? transShow(e.paparazzi.title) : e.paparazzi.title)) : null,
         h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.75, opacity: .94 } }, (typeof transShow === "function" ? transShow(e.paparazzi.body) : e.paparazzi.body))) : null);
   }
 
@@ -1768,16 +1768,16 @@
     function pairedArticle(a, i, side) {
       const filled = side === "left";
       return h("article", { key: i, style: { minWidth: 0, alignSelf: "stretch", padding: filled ? "14px 13px 16px" : "14px 0 16px 13px", background: filled ? L.pale : "transparent", borderTop: "6px solid " + L.tint, color: L.ink }, "data-wk": "wklymediadetailpairedarticle" },
-        h("div", { style: { fontFamily: L.titleFace, fontSize: "calc(16px * var(--app-fs, 1))", fontWeight: L.face === "mono" || s.voiceId === "tabloid" ? 700 : 600, color: L.ink, lineHeight: 1.24, marginBottom: 12, wordBreak: "keep-all", overflowWrap: "break-word" } }, a.title),
+        h("div", { style: { fontFamily: L.titleFace, fontSize: "calc(16px * var(--app-fs, 1))", fontWeight: L.face === "mono" || s.voiceId === "tabloid" ? 700 : 600, color: L.ink, lineHeight: 1.24, marginBottom: 12, wordBreak: "keep-all", overflowWrap: "break-word" } }, (typeof transShow === "function" ? transShow(a.title) : a.title)),
         articleBody(a, true));
     }
     function wideArticle(a, i) {
       const decoFirst = i % 2 === 1;
       const deco = h("div", { style: { minHeight: 154, background: L.tint, color: s.voiceId === "cyberpunk" || s.voiceId === "noir" ? L.paper : "#fffaf4", padding: "13px 9px", display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "center" } },
-        h("span", { style: { fontFamily: L.titleFace, fontSize: "calc(25px * var(--app-fs, 1))", lineHeight: 1 } }, L.deco),
+        h("span", { style: { fontFamily: L.titleFace, fontSize: "calc(25px * var(--app-fs, 1))", lineHeight: 1 } }, (typeof transShow === "function" ? transShow(L.deco) : L.deco)),
         h("span", { style: { width: 1, height: 42, background: "currentColor", opacity: .42 } }));
       const copy = h("div", { style: { minWidth: 0, padding: decoFirst ? "3px 0 2px 17px" : "3px 17px 2px 0" } },
-        h("div", { style: { fontFamily: L.titleFace, fontSize: s.voiceId === "tabloid" ? 25 : 21, fontWeight: L.face === "mono" || s.voiceId === "tabloid" ? 700 : 600, color: L.ink, lineHeight: 1.2, marginBottom: 13, wordBreak: "keep-all", overflowWrap: "break-word" } }, a.title),
+        h("div", { style: { fontFamily: L.titleFace, fontSize: s.voiceId === "tabloid" ? 25 : 21, fontWeight: L.face === "mono" || s.voiceId === "tabloid" ? 700 : 600, color: L.ink, lineHeight: 1.2, marginBottom: 13, wordBreak: "keep-all", overflowWrap: "break-word" } }, (typeof transShow === "function" ? transShow(a.title) : a.title)),
         articleBody(a, false));
       return h("article", { key: i, style: { display: "grid", gridTemplateColumns: decoFirst ? "66px minmax(0,1fr)" : "minmax(0,1fr) 66px", alignItems: "start", margin: "0 18px 32px", paddingBottom: 24, borderBottom: "1px solid " + pageColor("weekly", "line", paletteAlpha(L.tint, "55")) }, "data-wk": "wklymediadetailwidearticle" }, decoFirst ? deco : copy, decoFirst ? copy : deco);
     }
@@ -1802,7 +1802,7 @@
           return h("article", { key: i, style: { display: dense ? "block" : "grid", gridTemplateColumns: cyber ? "42px 1fr" : (stableVariant && i % 2 ? "1fr 64px" : "64px 1fr"), gap: 13, padding: "17px 0", borderBottom: "1px solid " + pageColor("weekly", "line", paletteAlpha(L.tint, "66")), alignItems: "start", minWidth: 0 }, "data-wk": "wklymediadetail", "data-part": "r3" },
             cyber ? h("div", { style: { fontFamily: L.bodyFace, fontSize: "calc(9px * var(--app-fs, 1))", color: L.tint } }, "[0" + (i + 2) + "]") : null,
             h("div", { style: { gridColumn: cyber ? 2 : "auto" } },
-              h("div", { style: { fontFamily: L.titleFace, fontSize: dense ? 16 : (cyber ? 19 : 25), fontWeight: 700, lineHeight: 1.05, marginBottom: 9, overflowWrap: "break-word" } }, a.title), articleBody(a, true)),
+              h("div", { style: { fontFamily: L.titleFace, fontSize: dense ? 16 : (cyber ? 19 : 25), fontWeight: 700, lineHeight: 1.05, marginBottom: 9, overflowWrap: "break-word" } }, (typeof transShow === "function" ? transShow(a.title) : a.title)), articleBody(a, true)),
             cyber || dense ? null : h("div", { style: { minHeight: 76, background: L.tint, color: "#fff", display: "grid", placeItems: "center", fontFamily: L.titleFace, fontSize: "calc(26px * var(--app-fs, 1))" } }, "0" + (i + 2)));
         })));
     }
@@ -1815,7 +1815,7 @@
               h("b", { style: { fontFamily: "Georgia,serif", fontSize: "calc(24px * var(--app-fs, 1))", color: L.muted } }, "A"), h("div", { style: { paddingLeft: i % 2 ? 16 : 0 } }, articleBody(a, false))));
           if (s.voiceId === "markets") return h("article", { key: i, style: { padding: "13px 0 17px", borderBottom: "1px solid " + pageColor("weekly", "line", paletteAlpha(L.tint, "66")) }, "data-wk": "wklymediadetail", "data-part": "r5" },
             h("div", { style: { display: "grid", gridTemplateColumns: "42px 1fr auto", gap: 9, alignItems: "baseline", padding: "7px 9px", background: i % 2 ? "transparent" : L.pale } },
-              h("b", { style: { fontFamily: L.bodyFace, color: L.tint } }, String(i + 1).padStart(2, "0")), h("div", { style: { fontFamily: L.titleFace, fontSize: "calc(15px * var(--app-fs, 1))", fontWeight: 700 } }, a.title), h("span", { style: { fontFamily: L.bodyFace, color: i % 2 ? L.muted : L.tint } }, i % 2 ? "→" : "↗")),
+              h("b", { style: { fontFamily: L.bodyFace, color: L.tint } }, String(i + 1).padStart(2, "0")), h("div", { style: { fontFamily: L.titleFace, fontSize: "calc(15px * var(--app-fs, 1))", fontWeight: 700 } }, (typeof transShow === "function" ? transShow(a.title) : a.title)), h("span", { style: { fontFamily: L.bodyFace, color: i % 2 ? L.muted : L.tint } }, i % 2 ? "→" : "↗")),
             h("div", { style: { padding: "11px 9px 0" } }, articleBody(a, true)));
           // ⚠️原来三篇长得一模一样：同一个方框、同一道投影、右上角还都写着一样的「WEEKLY LOG」。
           //   方框＋投影读起来是【三张卡片】，不是【一版】；一版报纸上的稿子从来不等重，
@@ -1826,7 +1826,7 @@
           const lead = i === 0;
           return h("article", { key: i, style: { marginBottom: lead ? 24 : 20, paddingTop: 0, borderTop: (lead ? "5px solid " : "1px solid ") + L.tint }, "data-wk": "wklymediadetail", "data-part": "r6" },
             h("div", { style: { display: "inline-block", fontFamily: L.bodyFace, fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: ".14em", color: L.paper, background: L.tint, padding: "3px 9px 4px", marginBottom: lead ? 13 : 10 } }, "物证 " + String.fromCharCode(65 + i)),
-            h("div", { style: { fontFamily: L.titleFace, fontSize: lead ? 26 : 17, fontWeight: 700, lineHeight: 1.2, marginBottom: lead ? 12 : 9 } }, a.title),
+            h("div", { style: { fontFamily: L.titleFace, fontSize: lead ? 26 : 17, fontWeight: 700, lineHeight: 1.2, marginBottom: lead ? 12 : 9 } }, (typeof transShow === "function" ? transShow(a.title) : a.title)),
             articleBody(a, !lead));
         })));
     }
@@ -1837,7 +1837,7 @@
         h(RegenRow, { busy: props.busy, onRegen: props.onRegen }),
         h("div", { style: { width: "78%", margin: "0 auto" } }, arts.map(function (a, i) {
           return h("article", { key: i, style: { textAlign: "center" }, "data-wk": "wklymediadetail", "data-part": "r7" }, i ? h("div", { style: { color: L.tint, fontSize: "calc(18px * var(--app-fs, 1))", margin: "18px 0" } }, "❦") : null,
-            h("div", { style: { borderTop: "1px solid " + pageColor("weekly", "line", paletteAlpha(L.tint, "88")), borderBottom: "1px solid " + pageColor("weekly", "line", paletteAlpha(L.tint, "88")), padding: "9px 4px", fontFamily: L.titleFace, fontSize: i ? 18 : 27, fontWeight: 600, lineHeight: 1.25, marginBottom: 14 } }, a.title),
+            h("div", { style: { borderTop: "1px solid " + pageColor("weekly", "line", paletteAlpha(L.tint, "88")), borderBottom: "1px solid " + pageColor("weekly", "line", paletteAlpha(L.tint, "88")), padding: "9px 4px", fontFamily: L.titleFace, fontSize: i ? 18 : 27, fontWeight: 600, lineHeight: 1.25, marginBottom: 14 } }, (typeof transShow === "function" ? transShow(a.title) : a.title)),
             h("div", { style: { textAlign: "left" } }, articleBody(a, false)));
         })));
     }
@@ -1846,7 +1846,7 @@
         h("div", { style: { margin: "0 16px" } }, arts.map(function (a, i) {
           return h("article", { key: i, style: { display: "grid", gridTemplateColumns: stableVariant ? "1fr 58px" : "58px 1fr", gap: 14, padding: "18px 0", borderBottom: "1px solid " + pageColor("weekly", "line", paletteAlpha(L.tint, "55")) }, "data-wk": "wklymediadetail", "data-part": "r8" },
             stableVariant ? null : h("aside", { style: { borderRight: "1px solid " + L.tint, paddingRight: 8, writingMode: "vertical-rl", fontFamily: L.bodyFace, fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: ".14em", color: L.muted } }, "随记 · " + String(i + 1).padStart(2, "0")),
-            h("div", null, h("div", { style: { fontFamily: L.titleFace, fontSize: i ? 18 : 26, fontWeight: 600, lineHeight: 1.2, marginBottom: 12 } }, a.title), articleBody(a, false)),
+            h("div", null, h("div", { style: { fontFamily: L.titleFace, fontSize: i ? 18 : 26, fontWeight: 600, lineHeight: 1.2, marginBottom: 12 } }, (typeof transShow === "function" ? transShow(a.title) : a.title)), articleBody(a, false)),
             stableVariant ? h("aside", { style: { borderLeft: "1px solid " + L.tint, paddingLeft: 8, writingMode: "vertical-rl", fontFamily: L.bodyFace, fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: ".14em", color: L.muted } }, "观察 · " + String(i + 1).padStart(2, "0")) : null);
         })));
     }
@@ -1858,7 +1858,7 @@
     }
     function scoreboardLayout() {
       return h("div", { "data-layout-dna": "scoreboard", "data-formation": formation, style: { color: L.ink, background: L.paper, paddingBottom: 18 }, "data-wk": "wklymediadetailscoreboardlayout" }, masthead(), h(RegenRow, { busy: props.busy, onRegen: props.onRegen }),
-        h("div", { style: { margin: "0 18px", display: "grid", gridTemplateColumns: arts.length >= 3 ? "1fr 1fr" : "1fr", gap: 12 } }, arts.map(function (a, i) { return h("article", { key: i, style: { gridColumn: i === 0 ? "1 / -1" : "auto", padding: i === 0 ? "18px" : "13px", background: i === 0 ? L.tint : L.pale, color: i === 0 ? "#fff" : L.ink }, "data-wk": "wklymediadetail", "data-part": "r9" }, h("div", { style: { fontFamily: L.bodyFace, fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: ".16em", opacity: .72, marginBottom: 8 } }, "战报 " + String(i + 1).padStart(2, "0")), h("div", { style: { fontFamily: L.titleFace, fontSize: i === 0 ? 29 : 17, fontWeight: 700, lineHeight: 1.12, marginBottom: 11 } }, a.title), articleBody(a, i > 0)); })));
+        h("div", { style: { margin: "0 18px", display: "grid", gridTemplateColumns: arts.length >= 3 ? "1fr 1fr" : "1fr", gap: 12 } }, arts.map(function (a, i) { return h("article", { key: i, style: { gridColumn: i === 0 ? "1 / -1" : "auto", padding: i === 0 ? "18px" : "13px", background: i === 0 ? L.tint : L.pale, color: i === 0 ? "#fff" : L.ink }, "data-wk": "wklymediadetail", "data-part": "r9" }, h("div", { style: { fontFamily: L.bodyFace, fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: ".16em", opacity: .72, marginBottom: 8 } }, "战报 " + String(i + 1).padStart(2, "0")), h("div", { style: { fontFamily: L.titleFace, fontSize: i === 0 ? 29 : 17, fontWeight: 700, lineHeight: 1.12, marginBottom: 11 } }, (typeof transShow === "function" ? transShow(a.title) : a.title)), articleBody(a, i > 0)); })));
     }
     const renderer = layoutDNA === "manifesto" ? manifestoLayout : layoutDNA === "dossier" ? dossierLayout : layoutDNA === "classic" ? classicLayout : layoutDNA === "notes" ? notesLayout : layoutDNA === "scoreboard" ? scoreboardLayout : standardLayout;
     return h("div", { style: { margin: "0 -10px" }, "data-wk": "wklymediadetail", "data-part": "r10" }, renderer());
@@ -2050,7 +2050,7 @@
           })) : null,
         // 数据版：细横线分隔的边栏条目，数字放大、点评压小
         dk.rows && dk.rows.length ? h("div", { style: { margin: "0 18px", borderTop: "7px solid " + DL.tint, paddingTop: 14 } },
-          h("div", { style: { fontFamily: "'Heiti SC','PingFang SC',sans-serif", fontSize: "calc(20px * var(--app-fs, 1))", fontWeight: 700, color: DL.ink, marginBottom: 2 } }, dk.title),
+          h("div", { style: { fontFamily: "'Heiti SC','PingFang SC',sans-serif", fontSize: "calc(20px * var(--app-fs, 1))", fontWeight: 700, color: DL.ink, marginBottom: 2 } }, (typeof transShow === "function" ? transShow(dk.title) : dk.title)),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: ".1em", color: t.fog, marginBottom: 14 } }, "数字上看"),
           dk.rows.map(function (r, i) {
             return h("div", { key: i, style: { padding: "11px 0", borderBottom: "1px solid " + t.line }, "data-wk": "wklyissueview", "data-part": "r3" },
@@ -2061,7 +2061,7 @@
         // 更正启事：报纸角落里那种小字方框
         deskSec.correction ? h("div", { style: { marginTop: 26, padding: "10px 12px", border: "1px solid " + t.line, background: t.bg2 } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".05em", color: t.fog, marginBottom: 5 } }, "更正"),
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub } }, deskSec.correction)) : null,
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub } }, (typeof transShow === "function" ? transShow(deskSec.correction) : deskSec.correction))) : null,
         // 分类广告：中缝一句话广告，竖排堆叠、字很小
         (deskSec.ads || []).length ? h("div", { style: { marginTop: 22, borderTop: "1px solid " + t.line, paddingTop: 12 } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".05em", color: t.fog, marginBottom: 8 } }, "中缝"),
@@ -2214,7 +2214,7 @@
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "4px 0 10px" } }, "只列出有当周聊天素材、但尚未出刊的完整周；补刊严格使用那一周的记录。"),
           props.missed.map(function (win) {
             const on = props.busyKey === win.key;
-            const makeupNo = window.Weekly.issueNo({ weekOf: { start: win.start } }, props.issues);
+            const makeupNo = window.Weekly.issueNo({ weekOf: { start: win.start } }, (typeof transShow === "function" ? transShow(props.issues) : props.issues));
             const progressText = on && props.progress
               ? "补第 " + makeupNo + " 期 · " + props.progress.label + (props.progress.total ? " " + props.progress.done + "/" + props.progress.total : "")
               : "";

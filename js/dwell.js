@@ -286,7 +286,7 @@
           item.note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.9, color: "rgba(244,241,233,.78)", marginTop: 12 } }, (typeof transShow === "function" ? transShow(item.note) : item.note)) : null,
           item.thought ? h("div", { style: { position: "relative", marginTop: 26, background: FIELD_PAPER, color: FIELD_INK, borderRadius: 4, padding: "26px 20px 20px", overflow: "hidden", boxShadow: "0 16px 34px rgba(0,0,0,.42)" } },
             h("span", { "aria-hidden": "true", style: { position: "absolute", left: 13, top: 2, fontFamily: F_DISPLAY, fontSize: "calc(62px * var(--app-fs, 1))", lineHeight: 1, color: FIELD_INK, opacity: .12, pointerEvents: "none" } }, "\u201c"),
-            h("div", { style: { position: "relative", fontFamily: "'Noto Serif SC',serif", fontSize: "calc(17px * var(--app-fs, 1))", lineHeight: 2 } }, item.thought),
+            h("div", { style: { position: "relative", fontFamily: "'Noto Serif SC',serif", fontSize: "calc(17px * var(--app-fs, 1))", lineHeight: 2 } }, (typeof transShow === "function" ? transShow(item.thought) : item.thought)),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: FIELD_SUB, marginTop: 16, textAlign: "right" } }, "—— " + (char ? char.name : characterText(char, "他")) + " 没说出口"))
             : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.9, color: OVER_SUB, marginTop: 24, paddingTop: 16, borderTop: "1px solid " + OVER_LINE } }, characterText(char, "这样东西他没往心里去。")))),
       fullShot);

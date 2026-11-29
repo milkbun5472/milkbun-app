@@ -415,7 +415,7 @@
           // ⚠️不关掉 iOS 自己那套长按行为，系统菜单会盖在确认框前面
           style: Object.assign({ WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }, { width: "100%", aspectRatio: "3/4.3", borderRadius: "3px 9px 9px 3px", background: "linear-gradient(105deg," + spineColor(b.id) + " 0 10%, " + spineColor(b.id) + "cc 10% 100%)", boxShadow: "0 3px 10px rgba(0,0,0,.18)", borderLeft: "3px solid rgba(0,0,0,.22)", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "10px 9px", textAlign: "left" }), "data-wk": "readpagebtn", "data-part": "1"
         },
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.3, color: "#f3efe6", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" } }, b.title),
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.3, color: "#f3efe6", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(b.title) : b.title)),
           h("div", null,
             (b.annotations && b.annotations.length) ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.75)" } }, "批注 " + b.annotations.length) : null,
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.6)" } }, (b.page || 0) > 0 ? pct + "%" : "未读"))
@@ -1107,8 +1107,8 @@
           return h("button", { key: i, onClick: function () { props.onGoto(r.page); }, className: "w-full text-left active:opacity-60", "data-wk": "readtocrow", "data-on": on ? "1" : "0",
             style: { display: "flex", alignItems: "baseline", gap: 10, padding: "12px 2px", borderTop: i ? "1px solid " + t.line : "none" } },
             h("div", { style: { flex: 1, minWidth: 0 } },
-              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: on ? t.tint : t.ink, lineHeight: 1.5, wordBreak: "break-word" } }, r.title),
-              r.sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, r.sub) : null),
+              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: on ? t.tint : t.ink, lineHeight: 1.5, wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(r.title) : r.title)),
+              r.sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(r.sub) : r.sub)) : null),
             h("div", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: on ? t.tint : t.fog } }, (on ? "读到这儿 · " : "") + "第 " + (r.page + 1) + " 页"));
         })));
   }
@@ -1261,7 +1261,7 @@
                 h(Avatar, { character: c, size: 34, radius: 10 }),
                 h("div", { style: { flex: 1 } },
                   h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, c.name),
-                  h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, c.tagline || "")),
+                  h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, (typeof transShow === "function" ? transShow(c.tagline || "") : c.tagline || ""))),
                 c.id === props.currentId ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.tint } }, "当前") : null);
             }),
         // ── 这本算哪间房的（她 2026-09-12：「我就是想在某个房间开一起读的开关」）──

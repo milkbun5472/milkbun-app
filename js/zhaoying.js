@@ -105,7 +105,7 @@
         h("span", { "aria-hidden": true, style: { position: "absolute", right: -6, top: big ? -18 : -14, fontSize: big ? 120 : 92, lineHeight: 1, color: "rgba(255,255,255,.45)", fontFamily: F_DISPLAY, pointerEvents: "none" } }, c.g),
         h("div", { style: { position: "relative", fontFamily: F_BODY, fontSize: 11, letterSpacing: ".25em", color: c.deep } }, tt.qs.length + " 题 · 约 " + Math.max(1, Math.round(tt.qs.length / 4)) + " 分钟"),
         h("div", { style: { position: "relative", fontFamily: F_DISPLAY, fontSize: big ? "calc(26px * var(--app-fs, 1))" : "calc(21px * var(--app-fs, 1))", color: "#2e261e", marginTop: 6 } }, tt.name),
-        h("div", { style: { position: "relative", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "rgba(46,38,30,.72)", marginTop: 5, lineHeight: 1.6, maxWidth: "82%" } }, tt.sub),
+        h("div", { style: { position: "relative", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "rgba(46,38,30,.72)", marginTop: 5, lineHeight: 1.6, maxWidth: "82%" } }, (typeof transShow === "function" ? transShow(tt.sub) : tt.sub)),
         tt.by ? h("div", { "data-wk": "zyby", style: { position: "relative", fontFamily: F_BODY, fontSize: 11.5, color: c.deep, marginTop: 4 } }, "—— " + nameOf(tt.by) + (tt.open ? " 出的" : " 给你出的")) : null,
         h("div", { style: { position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: big ? 14 : 12 } },
           h("span", { style: { fontFamily: F_BODY, fontSize: 11.5, color: c.deep, background: "rgba(255,255,255,.6)", padding: "3px 10px", borderRadius: 999 } }, done.length ? done.length + " 人测过" : "还没人测过"),
@@ -117,13 +117,13 @@
       return h("div", { key: i, "data-wk": "zyq", style: { padding: "12px 0", borderBottom: "1px dashed " + LINE } },
         h("div", { style: { display: "flex", gap: 8, alignItems: "baseline" } },
           h("span", { style: { fontFamily: F_DISPLAY, fontSize: 12, color: ACC, letterSpacing: ".05em", flexShrink: 0 } }, "Q" + (i + 1)),
-          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: INK, lineHeight: 1.65 } }, q.q)),
+          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: INK, lineHeight: 1.65 } }, (typeof transShow === "function" ? transShow(q.q) : q.q))),
         Z.optsView(tt, q, i, { on: tt.bid && e.amt == null ? -1 : pick, col: { INK, FOG, LINE, ACC }, amt: e.amt, fill: e.fill }),
         why ? h("div", { "data-wk": "zywhy", style: whyStyle(live) }, why) : null);
     };
     const resultBox = (res, whoId) => h("div", { "data-wk": "zyresult", style: { position: "relative", flex: 1, minWidth: 0, margin: "14px 0", padding: "16px 14px 14px", borderRadius: 12, background: "#fffaf3", border: "1px solid " + LINE, boxShadow: "inset 0 0 0 4px #fffaf3, inset 0 0 0 5px " + LINE } },
       h("div", { style: { fontFamily: F_BODY, fontSize: 11, letterSpacing: ".2em", color: FOG } }, nameOf(whoId) + (res.free ? " 做完说" : " 测出来是")),
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: INK, marginTop: 4 } }, res.title),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: INK, marginTop: 4 } }, (typeof transShow === "function" ? transShow(res.title) : res.title)),
       res.line && res.line !== res.title ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#6d6255", marginTop: 4, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(res.line) : res.line)) : null);
     const page = (title, back, kids) => h("div", { "data-wk": "zypage", className: "h-full flex flex-col", style: { background: PAPER } },
       h(Head, { zh: title, sub: "照影", onBack: back, bg: "transparent" }),
@@ -325,7 +325,7 @@
             return h("div", { "data-wk": "zybidme" },
               h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: left ? ACC : INK, margin: "6px 0 10px" } }, "手里还剩 " + left + " 枚"),
               tt.qs.map((q, i) => h("div", { key: i, style: { display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderBottom: "1px dashed " + LINE } },
-                h("span", { style: { flex: 1, fontFamily: F_BODY, fontSize: 14, color: INK } }, q.q),
+                h("span", { style: { flex: 1, fontFamily: F_BODY, fontSize: 14, color: INK } }, (typeof transShow === "function" ? transShow(q.q) : q.q)),
                 stepBtn("−", () => set(i, -5), !run.bids[i]),
                 h("span", { style: { width: 36, textAlign: "center", fontFamily: F_BODY, fontSize: 14, color: INK } }, run.bids[i]),
                 stepBtn("＋", () => set(i, 5), !left))),
@@ -478,7 +478,7 @@
           recs.map(r => h("div", { key: r.id, "data-wk": "zyrec", "data-rec": r.id, style: { borderTop: "1px solid " + LINE, padding: "10px 0" } },
             h("button", { onClick: () => setOpenRec(openRec === r.id ? null : r.id), className: "w-full text-left active:opacity-70", style: { display: "flex", alignItems: "center", gap: 8 } },
               h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: INK, flex: 1 } }, r.title,
-                r.scene ? h("span", { "data-wk": "zyscenetag", style: { marginLeft: 6, fontFamily: F_BODY, fontSize: 11, color: ACC, border: "1px solid " + ACC, borderRadius: 999, padding: "1px 7px" } }, r.scene) : null,
+                r.scene ? h("span", { "data-wk": "zyscenetag", style: { marginLeft: 6, fontFamily: F_BODY, fontSize: 11, color: ACC, border: "1px solid " + ACC, borderRadius: 999, padding: "1px 7px" } }, (typeof transShow === "function" ? transShow(r.scene) : r.scene)) : null,
                 r.group ? h("span", { style: { marginLeft: 6, fontFamily: F_BODY, fontSize: 11, color: FOG } }, "群里一起做的") : null),
               h("span", { style: { fontFamily: F_BODY, fontSize: 11.5, color: FOG } }, Z.dateZh(r.ts) + (openRec === r.id ? " ▴" : " ▾"))),
             openRec === r.id ? h("div", null,
@@ -504,11 +504,11 @@
               // 结果和评语压在题目最下面（她 2026-10-22）
               h("div", { "data-wk": "zyresult", style: { margin: "14px 0 6px", padding: "14px 14px 12px", borderRadius: 12, background: "#fffaf3", border: "1px solid " + LINE } },
                 h("div", { style: { fontFamily: F_BODY, fontSize: 11, letterSpacing: ".2em", color: FOG } }, nameOf(who) + (r.free ? " 做完说" : " 测出来是")),
-                h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: INK, marginTop: 4 } }, r.title),
+                h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: INK, marginTop: 4 } }, (typeof transShow === "function" ? transShow(r.title) : r.title)),
                 test.bid && r.bids ? Z.bidBars(test, r.bids, { INK, FOG, LINE, ACC }) : r.line && r.line !== r.title ? h("div", { style: { fontFamily: F_BODY, fontSize: 12.5, color: "#6d6255", marginTop: 4, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(r.line) : r.line)) : null,
                 Z.guessLine(test, r) ? h("div", { "data-wk": "zyguess", style: { fontFamily: F_BODY, fontSize: 12.5, color: ACC, marginTop: 8 } }, Z.guessLine(test, r)) : null,
                 (r.revs || []).length ? h("div", { "data-wk": "zyrev", style: { fontFamily: F_BODY, fontSize: 12, color: "#6f5f4d", marginTop: 8, lineHeight: 1.7 } }, r.revs.map((x, k) => h("div", { key: k }, "回头改了第 " + (x.i + 1) + " 题：「" + Z.optText(test, x.i, x.from).slice(0, 12) + "」→「" + Z.optText(test, x.i, x.to).slice(0, 12) + "」" + (x.why ? "——" + x.why : "")))) : null,
-                r.review ? h("div", { "data-wk": "zyreview", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#5d5246", marginTop: 10, paddingTop: 10, borderTop: "1px dashed " + LINE, lineHeight: 1.75 } }, r.review) : null,
+                r.review ? h("div", { "data-wk": "zyreview", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#5d5246", marginTop: 10, paddingTop: 10, borderTop: "1px dashed " + LINE, lineHeight: 1.75 } }, (typeof transShow === "function" ? transShow(r.review) : r.review)) : null,
                 r.react ? h("div", { "data-wk": "zyreact", style: { marginTop: 10, padding: "8px 12px", borderLeft: "2px solid " + ACC, background: "rgba(176,118,74,.06)", borderRadius: "0 8px 8px 0", fontFamily: F_BODY } },
                   h("div", { style: { fontSize: 11, color: ACC, letterSpacing: ".1em" } }, nameOf(who) + " 看完说"), h("div", { style: { fontSize: 14, color: INK, lineHeight: 1.7, marginTop: 2 } }, "「" + r.react + "」")) : null),
               h("button", { onClick: () => requestAppConfirm("删掉这一次？", characterText(char, "这次的结果和每题选了什么一起删掉，他也就不记得做过这一次了。"), () => { Z.delRecord(who, r.id); setOpenRec(null); bump(x => x + 1); }, "删掉"),
@@ -536,7 +536,7 @@
                   c ? h(Avatar, { character: c, size: 22, radius: 999 }) : h("span", { style: { display: "flex", width: 22, height: 22, borderRadius: 999, alignItems: "center", justifyContent: "center", background: INK, color: PAPER, fontFamily: F_DISPLAY, fontSize: 11 } }, "我"),
                   h("span", { style: { fontFamily: F_BODY, fontSize: 11.5, color: FOG, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, nameOf(r.who) + " · " + Z.dateZh(r.ts))),
                 h("div", { style: { fontFamily: F_BODY, fontSize: 12, color: FOG, marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, tt.name),
-                h("div", { style: { fontFamily: F_DISPLAY, fontSize: 14, color: INK, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, r.title || ""));
+                h("div", { style: { fontFamily: F_DISPLAY, fontSize: 14, color: INK, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(r.title || "") : r.title || "")));
             })));
         })(),
         // 分类是一排小圆镜（照影本来就是一面镜子）：照着的那面大一圈、镜面亮着、描一道边，名字在底下；没照的那几面小一号、蒙着

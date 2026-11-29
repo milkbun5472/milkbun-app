@@ -574,9 +574,9 @@
       // 改备注的假框：照「设置备注」那种样子，居中一张卡
       renameBox ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,.28)", pointerEvents: "none" } },
         h("div", { "data-wk": "block", style: { width: 280, borderRadius: 16, background: bg2, color: ink, padding: "16px 16px 12px", boxShadow: "0 12px 32px rgba(0,0,0,.28)" } },
-          h("div", { style: { fontSize: "calc(15px * var(--app-fs, 1))", fontWeight: 600, textAlign: "center", marginBottom: 12 } }, renameBox.title || "设置备注"),
+          h("div", { style: { fontSize: "calc(15px * var(--app-fs, 1))", fontWeight: 600, textAlign: "center", marginBottom: 12 } }, (typeof transShow === "function" ? transShow(renameBox.title || "设置备注") : renameBox.title || "设置备注")),
           h("div", { style: { minHeight: 40, borderRadius: 10, border: "1px solid rgba(0,0,0,.18)", padding: "9px 12px", fontSize: "calc(15px * var(--app-fs, 1))" } }, renameBox.typed, renameBox.noCaret ? null : h("span", { style: { opacity: .6 } }, "｜")),
-          h("div", { style: { marginTop: 12, textAlign: "right", fontSize: "calc(14px * var(--app-fs, 1))", opacity: .8 } }, renameBox.ok || "完成"))) : null,
+          h("div", { style: { marginTop: 12, textAlign: "right", fontSize: "calc(14px * var(--app-fs, 1))", opacity: .8 } }, (typeof transShow === "function" ? transShow(renameBox.ok || "完成") : renameBox.ok || "完成")))) : null,
       // 心声：浮在屏幕下半，第一人称一句
       thought ? h("div", { style: { position: "absolute", left: 20, right: 20, bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)", display: "flex", justifyContent: "center", pointerEvents: "none" } },
         h("div", { style: { maxWidth: 320, padding: "10px 14px", borderRadius: 14, background: bg2, color: ink, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.6,

@@ -689,7 +689,7 @@ function mapSubSkin(t) {
               h("button", { onClick: function () { setRegEdit(null); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#7a6a54", minHeight: 36, padding: "0 6px" }, "data-wk": "mapworldmapbtn", "data-part": "7" }, "取消"),
               h("button", { onClick: function () { if (onEditRegion(sel.region, regEdit)) setRegEdit(null); }, className: "active:opacity-70",
                 style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff", background: "#3b3227", borderRadius: 10, minHeight: 36, padding: "0 16px" }, "data-wk": "mapworldmapbtn", "data-part": "8" }, "存"))) : null,
-          sel.hook ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: "#4a3f31", lineHeight: 1.85, marginTop: 12, borderTop: "1px dashed rgba(120,104,80,0.35)", paddingTop: 12 } }, sel.hook) : null),
+          sel.hook ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: "#4a3f31", lineHeight: 1.85, marginTop: 12, borderTop: "1px dashed rgba(120,104,80,0.35)", paddingTop: 12 } }, (typeof transShow === "function" ? transShow(sel.hook) : sel.hook)) : null),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "18px 2px 7px" } }, "从这里可以去"),
         h("div", { style: { display: "flex", flexWrap: "wrap", gap: 7 } },
           (window.TrpgMap.mapAdjacent(built.edges, sel.name) || []).map(function (n) {

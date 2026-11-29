@@ -1045,9 +1045,9 @@
         h("div", { className: "flex items-baseline", style: { gap: 10 } },
           h("div", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: dim } }, pg.site || p.fallbackSite || "网页"),
           price != null ? h("div", { style: { flexShrink: 0, fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: sk.mark || ink } }, "¥" + price) : null),
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", lineHeight: 1.35, color: ink, marginTop: 5 } }, pg.title || "")),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", lineHeight: 1.35, color: ink, marginTop: 5 } }, (typeof transShow === "function" ? transShow(pg.title || "") : pg.title || ""))),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "18px 16px 30px" } },
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.95, color: body, whiteSpace: "pre-wrap" } }, pg.gist || "")));
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.95, color: body, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(pg.gist || "") : pg.gist || ""))));
   }
 
   // ── 搜索条：TA在这个 app 里搜新东西的那一下 ────────────────────

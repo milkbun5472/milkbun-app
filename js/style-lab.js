@@ -168,7 +168,7 @@
       h("span", { style: { width: 5, flexShrink: 0, borderRadius: "3px 0 0 3px", background: o.on ? (o.edge || t.accent) : t.line } }),
       h("span", { style: { padding: "6px 12px 6px 10px", textAlign: "left" } },
         h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: o.on ? t.ink : t.sub } }, o.name),
-        o.sub ? h("span", { style: { display: "block", fontFamily: "monospace", fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, o.sub) : null));
+        o.sub ? h("span", { style: { display: "block", fontFamily: "monospace", fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, (typeof transShow === "function" ? transShow(o.sub) : o.sub)) : null));
 
     // ---- 搭预设 ----
     const buildTab = h("div", { "data-wk": "slbuild", style: { padding: "14px 14px 28px" } },
@@ -588,7 +588,7 @@
                   h("div", { "data-wk": "slresultfoot", style: { display: "flex", alignItems: "center", gap: 8, padding: "0 6px 0 12px",
                       borderTop: "1px solid " + (bad ? t.accent : t.line),
                       background: bad ? "rgba(194,90,74,.10)" : "rgba(127,127,127,.05)" } },
-                    h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12px * var(--app-fs, 1))", color: bad ? t.accent : t.ink } }, r.presetName),
+                    h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12px * var(--app-fs, 1))", color: bad ? t.accent : t.ink } }, (typeof transShow === "function" ? transShow(r.presetName) : r.presetName)),
                     h("span", { style: Object.assign({}, S.hint, { fontSize: "calc(10.5px * var(--app-fs, 1))", flex: 1, minWidth: 0 }) }, r.charName + " · " + r.sceneName),
                     h("span", { style: { fontFamily: "monospace", fontSize: "calc(10.5px * var(--app-fs, 1))", color: bad || thin ? t.accent : t.fog } },
                       bad ? "印坏了" : r.chars + " 字" + (r.want ? " / " + r.want : "")),

@@ -310,7 +310,7 @@
                 return h("button", { key: m.id, "data-part": "guess-" + m.id, onClick: () => setGuess(m.id),
                   style: { minHeight: 82, padding: "10px 11px", textAlign: "left", background: on ? "#fff4d6" : "#fffdf6", color: "#3a332b", border: "none", borderRadius: 2,
                     boxShadow: on ? "0 0 0 2px " + t.tint + ", 0 8px 14px -8px rgba(40,25,10,.5)" : "0 6px 12px -8px rgba(40,25,10,.45)", transform: "rotate(" + ((i % 3) - 1) * .9 + "deg) translateY(" + (on ? -3 : 0) + "px)", transition: "transform .15s" } },
-                  h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))" } }, m.title), h("div", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: "#7a7064", lineHeight: 1.5, marginTop: 3 } }, (typeof transShow === "function" ? transShow(m.text) : m.text)));
+                  h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))" } }, (typeof transShow === "function" ? transShow(m.title) : m.title)), h("div", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: "#7a7064", lineHeight: 1.5, marginTop: 3 } }, (typeof transShow === "function" ? transShow(m.text) : m.text)));
               })),
             // 指认（她 2026-10-14 挑的第 5 条）：挑 TA 的一句，说它是在为任务使劲，指对了多 1 分。可以不挑
             sectionTitle("指认一句", "觉得 TA 哪句是在演？指对 +1，可以不挑"),
@@ -328,7 +328,7 @@
               h("div", { key: "n", style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } }, h("strong", { style: { fontSize: "calc(13px * var(--app-fs, 1))" } }, who === "user" ? "你" : char.remark || char.name), h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: "#a0603f" } }, r.score)),
               h("div", { key: "m", style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.6, margin: "6px 0" } }, transShow(m.text)),
               h("div", { key: "st", style: { display: "inline-block", padding: "1px 7px", border: "1.5px solid " + (r.mission.done ? "#5d8b4c" : "#b0553f"), color: r.mission.done ? "#5d8b4c" : "#b0553f", borderRadius: 4, fontSize: "calc(11px * var(--app-fs, 1))", transform: "rotate(-6deg)" } }, r.mission.done ? "完成 +2" : "没完成"),
-              h("div", { key: "e", style: { fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#9a8f80", lineHeight: 1.5, marginTop: 6 } }, r.mission.evidence),
+              h("div", { key: "e", style: { fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#9a8f80", lineHeight: 1.5, marginTop: 6 } }, (typeof transShow === "function" ? transShow(r.mission.evidence) : r.mission.evidence)),
               h("div", { key: "g", style: { fontSize: "calc(11.5px * var(--app-fs, 1))", marginTop: 8, color: r.guess ? "#5d8b4c" : "#7a7064" } }, "猜：" + (C.mission(guessed) || { title: "没猜出来" }).title + (r.guess ? " ✓ +1" : " ✗")),
               r.bonus ? h("div", { key: "b", style: { fontSize: "calc(11.5px * var(--app-fs, 1))", marginTop: 4, color: r.bonus.done ? "#5d8b4c" : "#7a7064" } }, "追加：" + C.mission(s.bonus[who]).title + (r.bonus.done ? " ✓ +1" : " ✗")) : null,
               r.accuse ? h("div", { key: "a", style: { fontSize: "calc(11.5px * var(--app-fs, 1))", marginTop: 4, color: r.accuse.hit ? "#5d8b4c" : "#7a7064" } }, "指认「" + r.accuse.text.slice(0, 14) + "…」" + (r.accuse.hit ? " ✓ +1" : " ✗ 那句是真心的")) : null

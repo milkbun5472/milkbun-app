@@ -29,7 +29,7 @@
     const g = !!props.glass;
     return h("div", { className: "absolute inset-0 z-[60] flex items-center justify-center", style: { background: g ? "rgba(120,110,170,.28)" : pageColor("ledger", "bg2", "rgba(20,19,15,0.5)"), backdropFilter: g ? "blur(6px)" : "blur(3px)", padding: 24 }, onClick: props.onCancel, "data-wk": "ldgfielddialogsubmit" },
       h("div", { "data-wk": "block", onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 320, background: g ? "linear-gradient(150deg, rgba(255,255,255,.82), rgba(246,242,255,.72))" : t.bg2, border: g ? "1px solid rgba(255,255,255,.9)" : "none", boxShadow: g ? "0 0 0 1px rgba(160,155,210,.3), inset 1.5px 1.5px 0 #fff, 0 14px 34px rgba(110,100,180,.25)" : "none", backdropFilter: g ? "blur(16px) saturate(1.3)" : "none", borderRadius: 20, padding: "20px 18px 16px", animation: "qqIn .2s ease both", transform: lift ? "translateY(-" + Math.round(lift / 2) + "px)" : "none", transition: "transform .18s ease" }, "data-wk": "ldgfielddialogtap", "data-part": "1" },
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(18px * var(--app-fs, 1))", color: t.ink, marginBottom: 16, textAlign: "center" } }, props.title),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(18px * var(--app-fs, 1))", color: t.ink, marginBottom: 16, textAlign: "center" } }, (typeof transShow === "function" ? transShow(props.title) : props.title)),
         (props.fields || []).map(f => h("div", { key: f.key, style: { marginBottom: 12 } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginBottom: 5 } }, f.label),
           // 图标：从画好的那一套里挑一个（不再让她填 emoji）
@@ -1455,7 +1455,7 @@
                 on ? h("span", { style: { position: "absolute", right: 6, top: 6, zIndex: 1, fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", fontWeight: 700, color: "#fff", background: sk.pink, borderRadius: 999, padding: "1px 6px" } }, "✓ 当前使用") : null,
                 h("img", { src: LA + PREV[x.id] + ".webp" + LV, alt: "", draggable: false, style: { display: "block", width: "118%", maxWidth: "none", height: "auto", margin: "2px -9% -2px" } }),
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", fontWeight: 800, color: sk.ink, lineHeight: 1.3 } }, x.zh),
-                h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: sk.fog, marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, x.sub)); })),
+                h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: sk.fog, marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, (typeof transShow === "function" ? transShow(x.sub) : x.sub))); })),
           grow(1, "acct", "账户", "ACCOUNTS", (settings.accounts || []).length ? (settings.accounts || []).length + " 个" : "还没加", () => props.onSettings("acct")),
           grow(2, "piggy", "每月预算", "BUDGET", (settings.budgets || {})[code] ? fmtMoney(settings.budgets[code], cur) : "没设", props.onEditBudget),
           grow(3, "lock", "谁能看到我的账", "PRIVACY", vis ? vis + " 位" : "谁都看不到", () => props.onSettings("visible")),
@@ -1478,7 +1478,7 @@
               h("div", { style: Object.assign({ height: 26, marginBottom: 6 }, pv.shell, { borderRadius: 10 }) }),
               h("div", { style: Object.assign({ height: 16, marginBottom: 8 }, pv.screen, { borderRadius: 6 }) }),
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 800, color: pv.ink } }, x.zh + (on ? " ✓" : "")),
-              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: pv.fog, marginTop: 2 } }, x.sub)); }))),
+              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: pv.fog, marginTop: 2 } }, (typeof transShow === "function" ? transShow(x.sub) : x.sub))); }))),
       h("div", { style: Object.assign({ overflow: "hidden" }, sk.shell) },
         row("账户", (settings.accounts || []).length ? (settings.accounts || []).length + " 个" : "还没加", () => props.onSettings("acct"), true),
         row("每月预算", (settings.budgets || {})[code] ? fmtMoney(settings.budgets[code], cur) : "没设", props.onEditBudget),

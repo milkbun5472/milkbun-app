@@ -502,7 +502,7 @@
               h("rect", { x: 1, y: 2.5, width: 12, height: 10.5, rx: 1.6, fill: "none", stroke: t.fog, strokeWidth: 1.1 }),
               h("path", { d: "M1 5.6h12M4.2 1v2.6M9.8 1v2.6", stroke: t.fog, strokeWidth: 1.1, strokeLinecap: "round" })),
         h("div", { style: { flex: 1, minWidth: 0 } },
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, e.title),
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(e.title) : e.title)),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } },
             e.date.slice(5).replace("-", "月") + "日" + (e.time ? " " + e.time : " 全天") + (e.location ? " · " + e.location : ""))),
         h("span", { className: "shrink-0", style: { fontFamily: F_DISPLAY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, e.days === 0 ? "今天" : e.days === 1 ? "明天" : e.days + " 天后"))))) : null;
@@ -513,7 +513,7 @@
       return h("button", { key: r.id, onClick: () => setDetail({ kind: "reminder", id: r.id }), className: "w-full active:opacity-70 flex items-center gap-3", style: { textAlign: "left", background: t.bg2, border: "1px solid " + t.line, borderRadius: 16, padding: "12px 14px", opacity: done ? 0.55 : 1 }, "data-wk": "memopage" },
         h("button", { onClick: e => { e.stopPropagation(); autoReactDone(r); upReminder(r.id, { done: !r.done }); }, className: "shrink-0 active:opacity-60", style: { width: 24, height: 24, borderRadius: 999, border: "2px solid " + (done ? ACCENT : t.line), background: done ? ACCENT : "transparent", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: "calc(13px * var(--app-fs, 1))" }, "data-wk": "memopagebtn", "data-part": "4" }, done ? "✓" : ""),
         h("div", { style: { flex: 1, minWidth: 0 } },
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, textDecoration: done ? "line-through" : "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, r.title),
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, textDecoration: done ? "line-through" : "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(r.title) : r.title)),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, reminderDateText(r) + (r.startTime ? " " + r.startTime + (r.endTime ? "–" + r.endTime : "") : "") + " · " + repeatLabel(r.repeat) + ((r.comments || []).length ? " · 批注 " + r.comments.length : "") + ((r.visibleTo || []).length ? " · 给 " + r.visibleTo.length + " 人看" : ""))),
         !done && days != null && h("span", { className: "shrink-0", style: { fontFamily: F_DISPLAY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: cdColor(days, t), background: cdColor(days, t) + "18", borderRadius: 999, padding: "3px 10px" } }, cdLabel(days)));
     };
@@ -523,7 +523,7 @@
         // 📌 在她机器上会渲成豆腐块（Unicode 当图标一律换成 SVG）
         n.pinned && h("svg", { width: 11, height: 12, viewBox: "0 0 11 12", "aria-hidden": "true", style: { flexShrink: 0 } },
           h("path", { d: "M4 1h3l-.5 3.4 2.2 1.9v1H5.9V11l-.4 .6-.4-.6V7.3H1.3v-1L3.5 4.4z", fill: t.fog })),
-        h("div", { style: { flex: 1, fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, n.title || "（无标题）")),
+        h("div", { style: { flex: 1, fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(n.title || "（无标题）") : n.title || "（无标题）"))),
       n.body && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.5, maxHeight: 34, overflow: "hidden" } }, (typeof transShow === "function" ? transShow(n.body) : n.body)),
       ((n.comments || []).length || (n.visibleTo || []).length) && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 5 } }, ((n.comments || []).length ? "批注 " + n.comments.length + "  " : "") + ((n.visibleTo || []).length ? "给谁看 " + n.visibleTo.length : "")));
 
@@ -557,7 +557,7 @@
       curReminder && h(PageSheet, { onClose: closeDetail, tall: true },
         h("div", { className: "flex items-start justify-between", style: { marginBottom: 4 } },
           h("div", { style: { flex: 1 } },
-            h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: t.ink, textDecoration: curReminder.done ? "line-through" : "none" } }, curReminder.title),
+            h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: t.ink, textDecoration: curReminder.done ? "line-through" : "none" } }, (typeof transShow === "function" ? transShow(curReminder.title) : curReminder.title)),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3 } }, reminderDateText(curReminder) + " · " + repeatLabel(curReminder.repeat) + (window.memoNextDays(curReminder) != null && !curReminder.done ? " · " + cdLabel(window.memoNextDays(curReminder)) : ""))),
           h("button", { onClick: () => { setForm({ kind: "reminder", item: curReminder }); setDetail(null); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.tint }, "data-wk": "memopagebtn", "data-part": "7" }, "编辑")),
         curReminder.note && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub, marginTop: 8, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(curReminder.note) : curReminder.note)),
@@ -572,7 +572,7 @@
       // 备忘详情
       curNote && h(PageSheet, { onClose: () => setDetail(null), tall: true },
         h("div", { className: "flex items-start justify-between", style: { marginBottom: 6 } },
-          h("div", { style: { flex: 1, fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: t.ink } }, curNote.title || "（无标题）"),
+          h("div", { style: { flex: 1, fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: t.ink } }, (typeof transShow === "function" ? transShow(curNote.title || "（无标题）") : curNote.title || "（无标题）")),
           h("button", { onClick: () => { setForm({ kind: "note", item: curNote }); setDetail(null); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.tint }, "data-wk": "memopagebtn", "data-part": "10" }, "编辑")),
         curNote.body && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.7, whiteSpace: "pre-wrap", marginTop: 4 } }, (typeof transShow === "function" ? transShow(curNote.body) : curNote.body)),
         h("div", { className: "flex gap-2", style: { marginTop: 14 } },

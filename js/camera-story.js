@@ -81,13 +81,13 @@
     const full = key => h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" } }, h(Img, { k: key, style: { width: "100%", height: "100%", objectFit: "contain" } }));
     let body;
     if (fr.kind === "poster") body = full(mv.posterKey);
-    else if (fr.kind === "title") body = h("div", { style: { color: "#f4efe6", textAlign: "center" } }, h("div", { style: { fontSize: k.FS(28), fontWeight: 700, letterSpacing: ".2em" } }, mv.title), h("div", { style: { fontSize: k.FS(13), opacity: .7, marginTop: 10 } }, mv.tagline));
+    else if (fr.kind === "title") body = h("div", { style: { color: "#f4efe6", textAlign: "center" } }, h("div", { style: { fontSize: k.FS(28), fontWeight: 700, letterSpacing: ".2em" } }, (typeof transShow === "function" ? transShow(mv.title) : mv.title)), h("div", { style: { fontSize: k.FS(13), opacity: .7, marginTop: 10 } }, (typeof transShow === "function" ? transShow(mv.tagline) : mv.tagline)));
     else if (fr.kind === "slug") body = h("div", { style: { color: "#f4efe6", fontSize: k.FS(15), letterSpacing: ".3em", opacity: .85, animation: "qqIn .6s ease both" } }, (typeof transShow === "function" ? transShow(fr.text) : fr.text));
     else if (fr.kind === "still") body = h(React.Fragment, null, full(fr.s.shot.imgKey), sub(fr.line));
     else if (fr.kind === "egg") body = h(React.Fragment, null, full(mv.premiere.eggKey), sub(fr.line));
     else if (fr.kind === "credits") body = h("div", { style: { position: "absolute", inset: 0, overflow: "hidden" } },
       h("div", { style: { position: "absolute", left: 0, right: 0, top: "100%", textAlign: "center", color: "#f4efe6", animation: "movieCredits " + (fr.ms / 1000) + "s linear both", lineHeight: 2.2, fontSize: k.FS(14) } },
-        h("div", { style: { fontSize: k.FS(22), fontWeight: 700, letterSpacing: ".2em", marginBottom: 24 } }, mv.title),
+        h("div", { style: { fontSize: k.FS(22), fontWeight: 700, letterSpacing: ".2em", marginBottom: 24 } }, (typeof transShow === "function" ? transShow(mv.title) : mv.title)),
         h("div", { style: { opacity: .6, fontSize: k.FS(12) } }, "导演"), h("div", { style: { marginBottom: 18 } }, nameOf("me")),
         h("div", { style: { opacity: .6, fontSize: k.FS(12) } }, "主演"),
         mv.roles.map((r, j) => h("div", { key: j }, r.who + "　饰　" + String(r.role).split(/[，,。（(]/)[0])),
@@ -191,8 +191,8 @@
         h("div", { key: "poster", "data-wk": "movieposter", style: { borderRadius: 14, overflow: "hidden", boxShadow: "0 18px 36px -18px rgba(40,10,30,.7)", marginBottom: 10, background: "#1a1418" } },
           mv.posterKey ? h(Img, { k: mv.posterKey, wk: "movieposterimg" })
             : h("div", { style: { aspectRatio: "2 / 3", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: "#f4efe6", gap: 10, padding: 20, textAlign: "center" } },
-              h("div", { style: { fontSize: k.FS(22), fontWeight: 700, letterSpacing: ".1em" } }, mv.title),
-              h("div", { style: { fontSize: k.FS(12), opacity: .7 } }, mv.tagline),
+              h("div", { style: { fontSize: k.FS(22), fontWeight: 700, letterSpacing: ".1em" } }, (typeof transShow === "function" ? transShow(mv.title) : mv.title)),
+              h("div", { style: { fontSize: k.FS(12), opacity: .7 } }, (typeof transShow === "function" ? transShow(mv.tagline) : mv.tagline)),
               h("button", { "data-wk": "moviebtn", "data-part": "poster", onClick: doPoster, style: { marginTop: 8, height: 36, padding: "0 18px", borderRadius: 18, border: "none", background: th.grad, color: "#fff", fontSize: k.FS(13), fontWeight: 600, opacity: busy ? .6 : 1 } }, busy === "poster" ? "在拍海报…" : "出海报"))),
         mv.posterKey ? h("div", { key: "pact", style: { display: "flex", justifyContent: "space-between", fontSize: k.FS(11.5), marginBottom: 14 } },
           h("button", { "data-wk": "moviebtn", "data-part": "reposter", onClick: doPoster, style: { border: "none", background: "transparent", color: th.sub } }, busy === "poster" ? "在拍…" : "重拍海报"),
@@ -202,7 +202,7 @@
           mv.tagline ? h("div", { style: { fontSize: k.FS(14), fontWeight: 600, marginBottom: 8, fontFamily: "'Songti SC','Noto Serif SC',serif" } }, "「" + mv.tagline + "」") : null,
           h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginBottom: mv.synopsis ? 10 : 0 } },
             (mv.roles.length ? mv.roles : mv.ids.map(i => ({ who: nameOf(i), role: "" }))).map((r, j) => h("span", { key: j }, j ? "　·　" : "", h("span", { style: { color: th.ink } }, r.who), r.role ? " 饰 " + r.role.split(/[，,。（(]/)[0] : " 主演"))),
-          mv.synopsis ? h("div", { style: { color: th.sub, textAlign: "left" } }, mv.synopsis) : null),
+          mv.synopsis ? h("div", { style: { color: th.sub, textAlign: "left" } }, (typeof transShow === "function" ? transShow(mv.synopsis) : mv.synopsis)) : null),
         got.length ? sec("片场", "secstill") : null,
         got.length ? h("div", { key: "tools", style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 16 } },
           ghost("▶ 开始放映", () => setScreening(true), "screen", true),
@@ -316,7 +316,7 @@
           h(Img, { k: c.meet.imgKey, style: { borderRadius: 10 } }),
           (c.meet.talk || []).map((x, j) => h("div", { key: j, style: { fontSize: k.FS(12.5), lineHeight: 1.7, marginTop: 6 } }, h("span", { style: { color: th.accent } }, x.who + "　"), TX(x.line)))) : null,
         h("div", { style: { fontSize: k.FS(12), color: th.sub, marginBottom: 4 } }, "让这个 TA 去见："),
-        h("div", { style: { display: "flex", gap: 14, flexWrap: "wrap" } }, others.map(o => h("button", { key: o.i, "data-wk": "worldbtn", "data-part": "meetwho", "data-on": pick === o.i ? "1" : "0", onClick: () => setPick(o.i), style: { border: "none", background: "transparent", padding: "4px 0", fontSize: k.FS(12.5), color: pick === o.i ? th.ink : th.sub, fontWeight: pick === o.i ? 600 : 400, textDecoration: pick === o.i ? "underline" : "none", textUnderlineOffset: 4 } }, o.world))),
+        h("div", { style: { display: "flex", gap: 14, flexWrap: "wrap" } }, others.map(o => h("button", { key: o.i, "data-wk": "worldbtn", "data-part": "meetwho", "data-on": pick === o.i ? "1" : "0", onClick: () => setPick(o.i), style: { border: "none", background: "transparent", padding: "4px 0", fontSize: k.FS(12.5), color: pick === o.i ? th.ink : th.sub, fontWeight: pick === o.i ? 600 : 400, textDecoration: pick === o.i ? "underline" : "none", textUnderlineOffset: 4 } }, (typeof transShow === "function" ? transShow(o.world) : o.world)))),
         h("div", { style: { textAlign: "right" } }, lnk(th, k, b === "meet" ? "两个TA撞上了…" : "让他们见面", () => onAct("meet", pick), "meet", true, !!busy || pick < 0))) : null);
   }
   function WorldCard({ w, n, name, onSave, onRedo, redoing, th }) {
@@ -324,7 +324,7 @@
     return h("div", { "data-wk": "worldpost", style: { marginBottom: 8 } },
       h("div", { style: { margin: "0 2px 12px", color: th.ink, textAlign: "center" } },
         n ? h("div", { style: { fontSize: k.FS(10), color: th.accent, letterSpacing: ".4em", marginBottom: 4 } }, "第 " + n + " 个世界") : null,
-        h("div", { style: { fontSize: k.FS(19), fontWeight: 600, letterSpacing: ".08em", fontFamily: "'Songti SC','Noto Serif SC',serif" } }, w.world),
+        h("div", { style: { fontSize: k.FS(19), fontWeight: 600, letterSpacing: ".08em", fontFamily: "'Songti SC','Noto Serif SC',serif" } }, (typeof transShow === "function" ? transShow(w.world) : w.world)),
         w.who ? h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 6, lineHeight: 1.6, padding: "0 12px" } }, TX(w.who)) : null),
       h("div", { "data-wk": "worldflip", onClick: () => setBack(b => !b), style: { position: "relative", borderRadius: 14, overflow: "hidden", boxShadow: "0 16px 34px -18px rgba(80,30,60,.6)", cursor: "pointer", background: "#fbf7f1" } },
         h("div", { style: { visibility: back ? "hidden" : "visible" } }, h(Img, { k: w.card.imgKey, wk: "worldphoto" })),

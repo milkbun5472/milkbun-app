@@ -222,7 +222,7 @@
         }, h(IHeart, { size: 11, color: f.liked ? t.accent : t.fog, filled: f.liked }), fmtNum(heat.kudos + (f.liked ? 1 : 0))),
         (f.reviews || []).length ? dot("评 " + (f.reviews || []).length, "r") : null,
         h("span", { style: { flex: 1 } }),
-        props.readAt ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.accent } }, props.readAt) : null,
+        props.readAt ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.accent } }, (typeof transShow === "function" ? transShow(props.readAt) : props.readAt)) : null,
         f.onShelf ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.accent } }, "★") : null,
         // 单篇删除（她 2026-09-20：「为啥清空不了，能不能搞个强制单个删除」）。
         // 「清空」只清没被留下的那些，所以她那一版【一篇都清不掉】——全是追过/赞过/收藏的。
@@ -280,11 +280,11 @@
     },
       binding, staple("28%"), staple("62%"), foreEdge, ribbon,
       h("div", { className: "flex items-center", style: { gap: 8, paddingBottom: 8, marginBottom: 9, borderBottom: "1px solid " + hexA(t.ink, .12) } },
-        h("span", { style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(8.5px * var(--app-fs, 1))", fontWeight: 700, letterSpacing: "0.2em", color: t.fog } }, props.leadLabel || "圈子里最上面那一篇"),
+        h("span", { style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(8.5px * var(--app-fs, 1))", fontWeight: 700, letterSpacing: "0.2em", color: t.fog } }, (typeof transShow === "function" ? transShow(props.leadLabel || "圈子里最上面那一篇") : props.leadLabel || "圈子里最上面那一篇")),
         h("span", { style: { flex: 1 } }),
         h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: hasMe ? t.accent : t.fog } }, no)),
       thumb ? h("div", { style: { margin: "0 0 10px", borderRadius: 2, overflow: "hidden", height: 150 } }, h(FicImg, { k: thumb, style: { height: 150, objectFit: "cover" } })) : null,
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(24px * var(--app-fs, 1))", lineHeight: 1.18, color: t.ink, fontWeight: 500 } }, f.title),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(24px * var(--app-fs, 1))", lineHeight: 1.18, color: t.ink, fontWeight: 500 } }, (typeof transShow === "function" ? transShow(f.title) : f.title)),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 5 } },
         "by " + author + "　·　",
         h("span", { style: { color: t.accent } }, cpLabel(f.cp, characters, props.userName)),
@@ -304,7 +304,7 @@
       h("div", { className: "min-w-0", style: { flex: 1 } },
         // 封面上那一行：篇名 …………… 字数（目录里页码的位置）
         h("div", { className: "flex items-baseline", style: { gap: 0 } },
-          h("div", { className: "truncate", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.35, color: t.ink, fontWeight: 500, maxWidth: "76%" } }, f.title),
+          h("div", { className: "truncate", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.35, color: t.ink, fontWeight: 500, maxWidth: "76%" } }, (typeof transShow === "function" ? transShow(f.title) : f.title)),
           leader, pageNo),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } },
           // ⚠️子节点要传数组，不能拿 + 去拼——元素被字符串拼接就成了 [object Object]
@@ -1033,7 +1033,7 @@
         h("div", { className: "flex items-start", style: { gap: 9 } },
           h("div", { style: { width: 3.5, alignSelf: "stretch", borderRadius: 2, background: _hasMe ? t.accent : t.line, marginTop: 5 } }),
           h("div", { className: "flex-1 min-w-0" },
-            h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(23px * var(--app-fs, 1))", lineHeight: 1.28, color: t.ink, fontWeight: 500 } }, f.title),
+            h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(23px * var(--app-fs, 1))", lineHeight: 1.28, color: t.ink, fontWeight: 500 } }, (typeof transShow === "function" ? transShow(f.title) : f.title)),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } }, "by " + authorName))),
         // 头图：有就挂在篇名底下，点开能放大、能存；没有就一颗小键
         (f.art && f.art.head) ? h("div", { style: { margin: "12px 0 2px", borderRadius: 6, overflow: "hidden" } },
@@ -1640,7 +1640,7 @@
             h(Avatar, { character: { name: me.name, avatarImage: me.avatar, color: t.tint }, size: 56, radius: 16 }),
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: t.ink, marginTop: 8 } }, me.name),
             me.handle ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, "@" + me.handle) : null,
-            me.bio ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, marginTop: 6, lineHeight: 1.5 } }, me.bio) : null,
+            me.bio ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, marginTop: 6, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(me.bio) : me.bio)) : null,
             h("div", { className: "flex items-center gap-6 mt-3 pt-3", style: { borderTop: "1px solid " + t.line } },
               stat(heat, "热度"), stat(me.fans || 0, "粉丝"), stat(me.following || 0, "关注")))),
 
@@ -2023,7 +2023,7 @@
           pickable.length ? pickable.map(function (f) {
             return h("button", { key: f.id, onClick: function () { startSession(f); }, className: "w-full text-left active:opacity-80 rounded-xl px-4 py-3 mb-2", style: { background: t.bg2, border: "1px solid " + t.line }, "data-wk": "ficrpapp", "data-part": "r2" },
               h("div", { className: "flex items-center", style: { gap: 6 } },
-                h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, f.title),
+                h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(f.title) : f.title)),
                 f.onShelf ? h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog } }, "在书架") : null),
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.accent } }, cpLabel(f.cp, props.characters, props.userName) + " · " + rpAuthorName(f)));
           }) : h(Empty, { text: "还没有文", sub: "先去 feed 生成几篇" })));
@@ -2041,7 +2041,7 @@
         sorted.length ? sorted.map(function (s) {
           return h("div", { "data-wk": "block", key: s.id, className: "flex items-center rounded-xl px-4 py-3 mb-2", style: { background: t.bg2, border: "1px solid " + t.line }, "data-wk": "ficrpapp", "data-part": "r4" },
             h("button", { onClick: function () { setOpenId(s.id); setView("thread"); }, className: "text-left flex-1 active:opacity-70", "data-wk": "ficrpappbtn", "data-part": "2" },
-              h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink } }, s.ficTitle),
+              h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink } }, (typeof transShow === "function" ? transShow(s.ficTitle) : s.ficTitle)),
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, [window.Fanfic.rpKnowLabel(s.know), ((s.transcript || []).filter(function (e) { return e.who === "me"; }).length) + " 步"].filter(Boolean).join(" · ")),
               (function () {
                 const bs = s.beats || [], br = bs.filter(function (b) { return b.state === "broken"; }).length, kp = bs.filter(function (b) { return b.state === "kept" || b.state === "bent"; }).length;
@@ -2421,7 +2421,7 @@
         ? h("div", { "data-wk": "block", className: "shrink-0 mx-4 mb-3 mt-1", style: { background: t.bg2, border: "1px solid " + t.line, borderTop: "2px dashed " + t.fog, borderRadius: "2px 2px 12px 12px", padding: "12px 14px 13px" } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: "0.16em", color: t.fog, marginBottom: 5 } }, "原著这一页本来写的是"),
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, marginBottom: 4 } }, hitBeat.label),
-            h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub, marginBottom: 11 } }, hitBeat.page),
+            h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub, marginBottom: 11 } }, (typeof transShow === "function" ? transShow(hitBeat.page) : hitBeat.page)),
             h("div", { className: "flex gap-2" },
               h("button", { onClick: function () { resolve(hitBeat, true); }, className: "flex-1 active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.bg2, background: t.ink, padding: "10px 4px", borderRadius: 10, minHeight: 40 }, "data-wk": "ficrpthreadbtn", "data-part": "5" }, "照原样发生"),
               // 第三条路（她 2026-09-27）：事还是成，但顺着她改出来的局面变个样子
@@ -2572,7 +2572,7 @@
               h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: t.ink, letterSpacing: ".04em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, a.name),
               h("div", { style: { fontFamily: "monospace", fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3 } }, "@" + ficPenId(a.name))),
             window.Fanfic.authorSeal(a.name, 34)),
-          a.bio ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.9, color: t.ink, marginTop: 12, paddingTop: 11, borderTop: "1px solid " + t.line } }, a.bio) : null,
+          a.bio ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.9, color: t.ink, marginTop: 12, paddingTop: 11, borderTop: "1px solid " + t.line } }, (typeof transShow === "function" ? transShow(a.bio) : a.bio)) : null,
           // 那一行数：小字排成一行，不是五个并排的大数字（那是社交 app 的长相）
           h("div", { className: "flex", style: { gap: 13, marginTop: 11, flexWrap: "wrap" } },
             stat("作品", st.works), stat("字", st.words), stat("被喜欢", st.kudos), stat("粉丝", st.fans), stat("关注", st.following))),
@@ -2587,11 +2587,11 @@
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub } }, a.style)) : null,
         a.sore ? h("div", { className: "flex items-start", style: { gap: 7, marginTop: 9 } },
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "#fff", background: "#a8392f", borderRadius: 2, padding: "1.5px 6px", flexShrink: 0, marginTop: 2, whiteSpace: "nowrap" } }, "碰不得"),
-          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog } }, a.sore)) : null,
+          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog } }, (typeof transShow === "function" ? transShow(a.sore) : a.sore))) : null,
         // 有人改她的文时她是哪一路——加笔那边整场就跟着这一句走，所以这儿要看得见
         a.temper ? h("div", { className: "flex items-start", style: { gap: 7, marginTop: 7 } },
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: t.bg, background: t.ink, borderRadius: 2, padding: "1.5px 6px", flexShrink: 0, marginTop: 2, whiteSpace: "nowrap" } }, "你动她的文"),
-          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog } }, a.temper)) : null,
+          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog } }, (typeof transShow === "function" ? transShow(a.temper) : a.temper))) : null,
         // 热度：名册那一页只看得见数，看不见是为哪一篇气的——这儿把那一篇也写上
         (function () {
           const hb = window.Fanfic.authorHeatOf(a.name, props.fics);
@@ -3050,7 +3050,7 @@
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "跨版搜「" + q.trim() + "」· " + list.length + " 篇")) : null,
         // 板块简介收进固定高度的滚动框（简介写长后曾占掉三分之一屏挡文）：默认露两三行，框内下滑看全部
         view === "feed" && curTab && curTab.desc ? h("div", { className: "px-5 pb-2" },
-          h("div", { "data-wk": "block", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, whiteSpace: "pre-line", maxHeight: 62, overflowY: "auto", WebkitOverflowScrolling: "touch", background: t.bg2, border: "1px solid " + t.line, borderRadius: 10, padding: "7px 10px" } }, curTab.desc)) : null,
+          h("div", { "data-wk": "block", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, whiteSpace: "pre-line", maxHeight: 62, overflowY: "auto", WebkitOverflowScrolling: "touch", background: t.bg2, border: "1px solid " + t.line, borderRadius: 10, padding: "7px 10px" } }, (typeof transShow === "function" ? transShow(curTab.desc) : curTab.desc))) : null,
         h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-6" },
           busy ? h(Spinner, { label: genProg && genProg.total ? ("后台生成中 " + genProg.done + "/" + genProg.total + "…可以离开本页") : "后台生成中…可以离开本页，回来会自动接上" }) : null,
           list.length ? list.map(function (f, i) {

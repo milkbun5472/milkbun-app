@@ -2140,7 +2140,7 @@
               crew.rows.map(n => h("div", { "data-wk": "fgitem", "data-part": "crew", key: n.charId, style: { borderRadius: 14, border: "1px solid " + G.line, background: "rgba(255,255,255,.6)", padding: "11px 13px" } },
                 h("div", { className: "flex items-baseline justify-between", style: { gap: 8 } },
                   h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: G.ink } }, n.name),
-                  h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#93a188" } }, n.houseLabel)),
+                  h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#93a188" } }, (typeof transShow === "function" ? transShow(n.houseLabel) : n.houseLabel))),
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: G.soft, marginTop: 5 } },
                   n.here ? "这会儿在" + (n.where || n.map) : "这会儿在" + n.map),
                 // 碰见：走在村里照过几次面。⚠️这个数只数【她自己碰见的】，
@@ -2237,7 +2237,7 @@
               ((museum && museum.recipes) || []).filter(r => (museum.made || []).indexOf(r.key) > -1).map(r =>
                 h("div", { key: r.key, style: { display: "flex", alignItems: "baseline", gap: 8, padding: "6px 0", borderBottom: "1px solid rgba(209,218,194,.55)" } },
                   h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: G.ink, flex: 1 } }, r.name),
-                  h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#93a188" } }, r.how)))),
+                  h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#93a188" } }, (typeof transShow === "function" ? transShow(r.how) : r.how))))),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#93a188", marginTop: 12, lineHeight: 1.9 } },
               "还没做出来的：" + ((museum && museum.recipes) || []).filter(r => (museum.made || []).indexOf(r.key) < 0)
                 .map(r => r.how).join("、")))

@@ -420,7 +420,7 @@
           boxShadow: on ? "0 5px 14px -9px rgba(0,0,0,.6)" : "none" } },
         h("div", { style: { fontFamily: f.stack || (kind === "display" ? "'Fraunces',serif" : "'Archivo','Noto Serif SC',system-ui,sans-serif"), fontSize: "calc(19px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.35 } }, f.zh),
         h("div", { style: { fontFamily: f.stack || "'Archivo','Noto Serif SC',system-ui,sans-serif", fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 5, lineHeight: 1.5 } }, "今天也想你 · 0123"),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 5 } }, f.hint));
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 5 } }, (typeof transShow === "function" ? transShow(f.hint) : f.hint)));
     };
     const [slots, setSlots] = useState(() => studio.pageSlots(page));
     useEffect(() => { setSlots(studio.pageSlots(page)); }, [page]);

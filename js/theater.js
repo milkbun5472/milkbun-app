@@ -1051,7 +1051,7 @@
         h("div", { className: "flex items-center", style: Object.assign({ padding: "calc(env(safe-area-inset-top) + 10px) 14px 8px", background: "linear-gradient(rgba(0,0,0,.6), transparent)" }, hid) },
           h("button", { onClick: back, style: { flexShrink: 0, color: "#fff", fontFamily: F_BODY, fontSize: fs(13), whiteSpace: "nowrap" } }, "‹ 收起"),
           h("div", { className: "flex-1 text-center", style: { minWidth: 0, margin: "0 6px", color: "#fff" } },
-            h("div", { style: { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: F_DISPLAY, fontSize: fs(14) } }, line.title),
+            h("div", { style: { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: F_DISPLAY, fontSize: fs(14) } }, (typeof transShow === "function" ? transShow(line.title) : line.title)),
             round ? h("div", { "data-wk": "thrvngoal", onClick: e => { e.stopPropagation(); setGoalOpen(v => !v); }, style: { marginTop: 1, whiteSpace: goalOpen ? "normal" : "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: F_BODY, fontSize: fs(10), opacity: .7 } }, actName(line.rounds.length - 1) + (round.goalDone ? " ✓ " : round.failed ? " ✗ " : " · ") + (round.goal || "自由演")) : null),
           h("button", { "data-wk": "thrvnact", onClick: e => { e.stopPropagation(); setVnAct(true); }, "aria-label": "更多", style: pill(false) }, "⋯")),
         // 目标确认、失败确认：跟原版同一套
@@ -1257,7 +1257,7 @@
       return h("div", { "data-wk": "thrpresets", style: S.wrap }, badges(), header((c.name || "?") + " · 收藏的设定"),
         h("div", { style: { flex: 1, overflowY: "auto", paddingBottom: 30 } },
           mine.length ? [h("div", { key: "tip", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.8, margin: "12px 16px 0" } }, "基线只留身份与世界。每次开新局都会另起一个全新的处境——同样这两个人,可能是失忆、政变、多年后重逢,不会再演同一个时刻。")].concat(mine.map(ps => h("div", { key: ps.id, style: S.card }, staples(),
-            h("div", { "data-wk": "thrpresettitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, ps.title),
+            h("div", { "data-wk": "thrpresettitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, (typeof transShow === "function" ? transShow(ps.title) : ps.title)),
             [["Ta 的身份", ps.charRole], [uName + " 的身份", ps.userRole], ["世界与长期张力", ps.world || ps.setting]].map(([k, v]) => v ? h("div", { key: k, style: { marginTop: 6 } }, h("div", { style: S.lbl }, k), h("div", { style: S.txt }, v)) : null),
             h("div", { style: { display: "flex", gap: 8, marginTop: 9, flexWrap: "wrap" } },
               h("button", { onClick: () => genFromPreset(ps), disabled: busy, style: S.btn(true) }, busy ? "在想…" : "用它开新局"),
@@ -1338,7 +1338,7 @@
       const stamp = r => r.goalDone ? ["达成", t.ink] : r.failed ? ["走不通", "#a4442e"] : null;
       const flow = line.rounds.flatMap((r, i) => [h("div", { "data-wk": "thract", key: "rd" + r.id, style: { textAlign: "center", margin: i ? "30px 18px 10px" : "14px 18px 10px" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", letterSpacing: 6, color: t.ink } }, actName(i)),
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 4, textDecoration: r.failed ? "line-through" : "none" } }, r.goal),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 4, textDecoration: r.failed ? "line-through" : "none" } }, (typeof transShow === "function" ? transShow(r.goal) : r.goal)),
           stamp(r) ? h("span", { style: { display: "inline-block", marginTop: 6, padding: "1px 8px", border: "1.5px solid " + stamp(r)[1], color: stamp(r)[1], borderRadius: 3, fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: 2, transform: "rotate(-4deg)" } }, stamp(r)[0]) : null)]
         .concat(r.msgs.map(m => m.role === "photo"
           ? h("div", { "data-wk": "thrmsg", "data-part": "narration", key: m.id, onPointerDown: () => pressStart(m), onPointerUp: pressEnd, onPointerMove: pressEnd, onPointerLeave: pressEnd, onContextMenu: e => e.preventDefault(), style: { margin: "10px 14px", textAlign: "center" } }, h("img", { src: imgSrc(m.img), style: { maxWidth: "86%", borderRadius: 10, boxShadow: "0 6px 20px rgba(0,0,0,.18)" } }))

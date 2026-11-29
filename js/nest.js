@@ -467,7 +467,7 @@
           h(StatusChip, { st: it.status }),
           it.returned ? h("span", { "data-wk": "nestreturnedchip", style: { fontFamily: F_BODY, fontSize: 11, color: "#a0383f", border: "1px solid #a0383f", borderRadius: 4, padding: "0 5px" } }, "退回了") : null,
           (KZH[it.kind] || "") + " · " + fmtDay(it.created) + (it.edited ? " · 改于 " + fmtDay(it.edited) : ""))),
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: wide ? 17 : 15, lineHeight: 1.35, color: t.ink, marginTop: 8, wordBreak: "break-word" } }, it.title),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: wide ? 17 : 15, lineHeight: 1.35, color: t.ink, marginTop: 8, wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(it.title) : it.title)),
       // 有小图就贴一张拍立得（白边、反着歪一点），没有就只有字
       it.thumb ? h("div", { "data-wk": "nestpolaroid", style: { margin: "8px 2px 2px", padding: "5px 5px 14px", background: "#fff", boxShadow: "0 2px 6px -3px rgba(0,0,0,.35)", transform: "rotate(" + (-tilt(it.id) * 1.6) + "deg)" } },
         // ⚠️墙上这张只是个预览，不许按原图比例长（她 2026-11-29：竖图一张就占掉一整屏，很难刷）。
@@ -476,7 +476,7 @@
         //   （她 2026-11-29 截图）。两列的小卡只有一百六十几宽，照旧用缩略图，省流量。
         h("img", { src: NEST + "/img/" + it.id + "/" + (wide ? "0" : "t") + (it.edited ? "?v=" + it.edited : ""), alt: "", loading: "lazy",
           style: { display: "block", width: "100%", height: "auto", maxHeight: wide ? 200 : 150, objectFit: "cover", objectPosition: "center top", background: t.bg } })) : null,
-      it.intro ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 6, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, it.intro) : null,
+      it.intro ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 6, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(it.intro) : it.intro)) : null,
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub || t.fog, marginTop: 6 } }, "by " + (it.nick || "无名"), h(Badge, { b: it.badge })),
       h("div", { className: "flex items-center", style: { gap: 10, marginTop: 8, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } },
         h("span", { className: "inline-flex items-center", style: { gap: 3, color: it.liked ? "#c0717f" : t.fog } }, h(IHeart, { size: 13, color: it.liked ? "#c0717f" : t.fog, filled: it.liked }), it.likes || 0),
@@ -551,8 +551,8 @@
           h("div", { className: "flex items-center", style: { gap: 6, marginLeft: "auto", flexShrink: 0 } },
             h(StatusChip, { st: it.status, big: true }),
             it.returned ? h("span", { "data-wk": "nestreturnedchip", style: { fontFamily: F_BODY, fontSize: 12, color: "#a0383f", border: "1px solid #a0383f", borderRadius: 4, padding: "0 5px" } }, "退回了") : null)),
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(21px * var(--app-fs, 1))", lineHeight: 1.35, color: t.ink, marginTop: 10, wordBreak: "break-word" } }, it.title),
-        it.intro ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub || t.ink, lineHeight: 1.8, marginTop: 8, whiteSpace: "pre-wrap" } }, it.intro) : null,
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(21px * var(--app-fs, 1))", lineHeight: 1.35, color: t.ink, marginTop: 10, wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(it.title) : it.title)),
+        it.intro ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub || t.ink, lineHeight: 1.8, marginTop: 8, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(it.intro) : it.intro)) : null,
         h("div", { className: "flex items-center", style: { gap: 10, marginTop: 14, paddingTop: 11, borderTop: "1px solid " + t.line } },
           h("button", { "data-wk": "nestsign", onClick: () => it.uid && onUser(it.uid), className: "active:opacity-60 min-w-0 truncate",
             style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, textAlign: "left" } }, it.nick || "无名", h(Badge, { b: it.badge })),
@@ -1435,7 +1435,7 @@
               h("span", { style: { flexShrink: 0, marginTop: 2, width: 18, height: 18, borderRadius: multi ? 5 : 999, border: "1.5px solid " + (pick[r.id] ? k.color : t.line), background: pick[r.id] ? k.color : "transparent", color: "#fff", fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: "15px", textAlign: "center" } }, pick[r.id] ? "✓" : ""),
               h("span", { className: "min-w-0" },
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, r.name),
-                r.sub ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, r.sub) : null)))
+                r.sub ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, (typeof transShow === "function" ? transShow(r.sub) : r.sub)) : null)))
               : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog, padding: "14px 0" } }, "手上还没有能传的" + k.zh))) : null,
         isPost ? h("div", { "data-wk": "nestpostwrite" }, label(t, "想说什么（最多 4000 字）"),
           h("textarea", { "data-wk": "textarea", value: text, maxLength: 4000, rows: 8, placeholder: "哪里不好用、想要什么、遇到了什么，都可以写；配一张截图更好懂",
