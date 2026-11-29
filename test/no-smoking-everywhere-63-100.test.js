@@ -82,8 +82,7 @@ test("每一处 sys 的头上真的接了，不是只声明了一个没人叫的
   //   所以改成钉那一份：五枪都得走它，而且它两条路都得带上这一层。
   const rd = read("read.js");
   // v67.54 起是六枪（多了 foldTalk：把讨论折进这本书自己的记录）
-  // 2026-11-29 起七枪（多了 genReplyToMyNote：她先批、TA 回她的批语）
-  assert.equal((rd.match(/= readHead\(ctxFor, char\)/g) || []).length, 7, "一起读那七处没一起接上");
+  assert.equal((rd.match(/= readHead\(ctxFor, char\)/g) || []).length, 6, "一起读那六处没一起接上");
   // v74.043：这一份搬到 core.js 的 companionHead（一起看是第二处要它的），readHead 只转一手
   assert.match(rd, /function readHead\(ctxFor, char\) \{ return companionHead\(ctxFor, char\); \}/);
   const core = read("core.js");

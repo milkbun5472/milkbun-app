@@ -13071,7 +13071,7 @@ async function generateDiary(p, ctx, opts = {}) {
 //   她点了才写；跟日记同一本，另一页。声纹、人设、世界书走日记那一套（同一个 ctx），只是不给「那一天」的料。
 async function generateEssay(p, ctx, opts = {}) {
   const char = ctx.char;
-  const uName = "她";   // 她在这个人面前叫什么，buildBundle 里那份档案已经写了；这里只是指代
+  const uName = (ctx.profile && ctx.profile.name) || "她";
   const parts = ["你现在完全代入这个角色，用 TA 自己的手写一篇随记。", "", buildBundle(ctx)].concat(ctx.notRoleplay ? [] : ["", PERSONA_REGISTER_ANCHOR]);
   if (char.diaryStyle && char.diaryStyle.trim()) parts.push("【这个角色专属的文风偏好（最高优先）】\n" + char.diaryStyle.trim());
   parts.push("【随记是什么·跟日记分开】日记写的是「今天／此刻我在干什么、发生了什么」；随记写的是【一个题】："
@@ -13089,7 +13089,7 @@ async function generateEssay(p, ctx, opts = {}) {
   if (opts.sayZh) parts.push("【zh·paras 每一段的追加项】用户开着「外语消息自带中译」：哪一段正文不是普通话中文（外语、粤语等方言都算），那一段另交一个 \"zh\"：按这一段的意思和口气写成简体普通话；本来就是普通话中文的段不交。");
   const tail = "\n\n〔落笔守则〕用「" + (char.name || "本人") + "」自己的写法写：句子长短、标点多少、爱用的词、这辈子不会写的词、情绪上来是直说还是绕开——全照 TA 本人。"
     + "写完遮住名字，也该认得出是 TA 写的。不要写成通用的文艺腔，不要为了收尾而升华。";
-  const raw = await callAI(p, parts.join("\n\n"), [{ role: "user", content: "写一篇随记。" + tail }], { maxTokens: opts.maxTokens || 14000, tag: "随记", ...LONG_WRITE });
+  const raw = await callAI(p, parts.join("\n\n"), [{ role: "user", content: "写一篇随记。" + tail }], { maxTokens: opts.maxTokens || 14000, ...LONG_WRITE });
   return diaryFromRaw(raw);
 }
 if (typeof window !== "undefined") window.generateEssay = generateEssay;

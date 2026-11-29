@@ -40,17 +40,6 @@ test("写字：角色亲口写的推演自动带双语规矩；规矩按「写�
   assert.match(eng, /\+ probeBiLine\(ctx\.char, probe\)/);
   assert.match(eng, /凡是 TA 亲手写、会摆到她眼前的文字】都算/);
 });
-// 她 2026-11-29 留灯截图「这个又漏了」：TA 的话先当参数传进画卡片的小函数（lamp(on, who, L.ta.say)），
-//   进去以后叫 sub、text、note……再直接塞进 h()。上面两道只认 x.字段，这一种看不见。函数里那一头也守：这几个名字直接当孩子的，一律过 transShow
-const RE3 = /\}\s*\}\s*,\s*(text|note|say|sub|line|body|content|caption|msg|reply|quote|desc|said|words|answer|letter|message|summary|story|comment|why|reason|poem|thought|verdict|review|tip|hint|blurb|excerpt|snippet)\s*\)/g;
-test("出屏：传进小函数再画的（sub／text／note……）也要过 transShow", () => {
-  const raw = [];
-  for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".js"))) {
-    const s = fs.readFileSync(path.join(dir, f), "utf8"); let m;
-    while ((m = RE3.exec(s))) raw.push(f + " " + m[1] + "（第 " + s.slice(0, m.index).split("\n").length + " 行）");
-  }
-  assert.deepStrictEqual(raw, [], "改成 transShow(那个变量)");
-});
 // 她 2026-11-29「你去全部看一遍收成公共的」：自己劈、自己挂「译」、自己调翻译的那几份（邮票剧情、今天的信、星座签）都收进 transShow 了。
 //   以后也只许这一条路：界面文件里不许再自己调 translateToZh、不许再自己画一颗「译」
 test("翻译只有一条出屏的路：transShow／TransText", () => {

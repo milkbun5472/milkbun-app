@@ -161,7 +161,7 @@
     const [on,setOn]=useState(read);
     const flip=()=>{const next=!on;setOn(next);try{localStorage.setItem(storeKey,next?"1":"0");}catch(e){}onChange&&onChange(next);};
     return h("div",{style:{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",borderRadius:12,border:"1px solid "+G.line,background:"rgba(255,255,255,.5)"}},
-      h("div",{style:{flex:1,minWidth:0}},h("div",{style:{fontFamily:F_BODY,fontSize:13.5,color:G.ink}},label),h("div",{style:{fontFamily:F_BODY,fontSize:11.5,color:G.soft,lineHeight:1.7,marginTop:3}},(typeof transShow === "function" ? transShow(note) : note))),
+      h("div",{style:{flex:1,minWidth:0}},h("div",{style:{fontFamily:F_BODY,fontSize:13.5,color:G.ink}},label),h("div",{style:{fontFamily:F_BODY,fontSize:11.5,color:G.soft,lineHeight:1.7,marginTop:3}},note)),
       h("button",{ "data-wk": "fgswitch", "data-on": on ? "1" : "0", type:"button",role:"switch","aria-checked":on,"aria-label":label,onClick:flip,style:{flexShrink:0,width:52,height:40,display:"flex",alignItems:"center",justifyContent:"center",background:"transparent"}},
         h("span",{style:{width:44,height:26,borderRadius:13,background:on?G.deep:"#cfd6c3",position:"relative",transition:"background .15s"}},h("span",{style:{position:"absolute",top:3,left:on?21:3,width:20,height:20,borderRadius:10,background:"#fff",transition:"left .15s"}}))));
   }
@@ -186,7 +186,7 @@
       back?h('div',{'data-frame-back':true,style:{padding:'20px 16px',background:'#e9dfc7',border:'8px solid #765b3e',borderRadius:7,color:'#534733',lineHeight:1.9,overflowWrap:'anywhere'}},
         h('strong',{style:{fontSize:14,fontWeight:500}},lines.length?'这幅拼图的纪念':'这张照片的背面'),
         info&&(info.date||info.day)&&h('p',{'data-back-date':true,style:{margin:'8px 0',fontSize:13}},[info.date,info.day?'旅途第 '+info.day+' 天':''].filter(Boolean).join(' · ')),
-        lines.map((line,i)=>h('p',{key:i,style:{margin:'8px 0',fontSize:13}},(typeof transShow === "function" ? transShow(line) : line))),
+        lines.map((line,i)=>h('p',{key:i,style:{margin:'8px 0',fontSize:13}},line)),
         info&&info.you&&say('你写',info.you),
         info&&info.companion&&say(info.companionName+' 写',info.companion))
       :h('button',{type:'button','aria-label':'看大图',onClick:()=>{setFull(false);setBig(true);},style:{display:'block',width:'100%',padding:0,background:'transparent',border:0}},h('img',{src,alt:label,loading:'lazy',style:{display:'block',width:'100%',height:'auto',borderRadius:7}})),
@@ -241,7 +241,7 @@
           h('p',{style:{fontSize:11,lineHeight:1.8,color:G.soft}},'相册属于这一档，庭院和列车都能翻看。手机也可以长按上面的图片保存。')):
           h(React.Fragment,null,onExchange&&h('button',{style:{...button,width:'100%',marginBottom:12},disabled:busy||!(archive.worlds?.train?.companionPhotos||[]).length,onClick:()=>action(async()=>{await onExchange();setMessage('交换好了，TA拍的照片也可以拿来拼图或带回庭院。');})},'交换相册 · '+(archive.worlds?.train?.companionPhotos||[]).length+' 张待翻开'),h('p',{style:{fontSize:12,lineHeight:1.8,color:G.soft}},'TA会在沿途拍下窗景，每趟最多六张。交换相册后可以看见TA拍的照片，也能用来拼图、导出或带回庭院。'),
           kit.promiseSummaries(archive.worlds?.train||{}).slice().reverse().map(p=>h('section',{key:p.id,style:{borderBottom:'1px solid '+G.line,padding:'8px 0',marginBottom:12}},h('h3',{style:{fontSize:14,fontWeight:500}},'第 '+p.trip+' 趟 · 拍照约定'),h('p',{style:{fontSize:12}},'你：'+p.you.theme+' · '+p.you.status),p.companion&&h('p',{style:{fontSize:12}},p.companion.name+'：'+p.companion.theme+' · '+p.companion.status))),rows.length?['puzzle','photo'].map(kind=>{const group=rows.filter(x=>x.kind===kind);return group.length?h('section',{key:kind,style:{marginBottom:22}},h('h3',{style:{fontFamily:F_BODY,fontSize:14,fontWeight:500}},kind==='puzzle'?'拼好的风景':'旅途照片'),h('div',{style:{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:10}},group.map(x=>h('button',{key:x.id,onClick:()=>{scrollAt.current=scroll.current?.scrollTop||0;setSelected(x.id);setMessage('');},style:{padding:6,border:'1px solid '+G.line,borderRadius:9,background:'#fffaf0',textAlign:'left',color:G.ink}},h('img',{src:x.src,alt:x.label,loading:'lazy',style:{display:'block',width:'100%',aspectRatio:'3/2',objectFit:'contain'}}),h('span',{style:{display:'block',fontSize:11,lineHeight:1.6,padding:5}},x.label),x.kind==='photo'&&h('span',{style:{fontSize:11,color:G.soft,padding:5}},kit.photographerLabel(x)))))):null;}):h('p',null,'还没有照片，坐上列车，用取景器留下一张风景吧。')),
-        message&&h('p',{role:'status',style:{fontSize:12,lineHeight:1.8,color:G.deep,marginTop:14}},(typeof transShow === "function" ? transShow(message) : message))));
+        message&&h('p',{role:'status',style:{fontSize:12,lineHeight:1.8,color:G.deep,marginTop:14}},message)));
   }
   const worldRecord=(p,key,world,d)=>{
     const raw=p.record||(p.recordFor?p.recordFor(key):null);if(!raw)return null;
@@ -769,7 +769,7 @@
                 [["", "不戴"], ...Object.entries(choices)].map(([value, text]) => {
                   const on = style === value;
                   return h("button", { key: value || "none", "data-wk": "piercechip", "data-on": on ? "1" : "0", "aria-pressed": on, onClick: () => pushLook({ [slot]: value }), className: "active:opacity-70",
-                    style: { minHeight: 36, padding: "6px 11px", borderRadius: 11, border: "1px solid " + (on ? G.deep : G.line), background: on ? "rgba(85,112,79,.12)" : "rgba(255,255,255,.55)", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: on ? G.ink : G.soft } }, (typeof transShow === "function" ? transShow(text) : text));
+                    style: { minHeight: 36, padding: "6px 11px", borderRadius: 11, border: "1px solid " + (on ? G.deep : G.line), background: on ? "rgba(85,112,79,.12)" : "rgba(255,255,255,.55)", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: on ? G.ink : G.soft } }, text);
                 })),
               style ? h("div", { style: { marginTop: 8 } }, h(DyeControl, { key: who + slot, label: short + "颜色", value: api.piercingColor(current, slot), onChange: hex => pushLook({ [slot + "Color"]: hex }) })) : null);
           }));
@@ -2105,7 +2105,7 @@
                   style: { padding: "11px 0", borderBottom: "1px solid " + G.line, gap: 12 } },
                   h("div", null,
                     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: G.ink } }, label),
-                    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: G.soft, marginTop: 2, lineHeight: 1.45 } }, (typeof transShow === "function" ? transShow(note) : note))),
+                    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: G.soft, marginTop: 2, lineHeight: 1.45 } }, note)),
                   h("button", { "data-wk": "fgdoor", "data-on": invite.door[k] ? "1" : "0", onClick: () => flip(k), className: "active:opacity-70", "aria-pressed": !!invite.door[k],
                     style: { flexShrink: 0, width: 46, height: 27, borderRadius: 999, border: "1px solid " + G.line,
                       background: invite.door[k] ? G.deep : "rgba(255,255,255,.6)", padding: 2, display: "flex",
@@ -2561,7 +2561,7 @@
     //   进了某个世界以后那几处 Head 仍旧是那个世界自己的名字（GardenSession 里那三处别动）。
     const shell = (sub, onBack, body) => h("div", { "data-wk": "fgpage", className: "h-full flex flex-col", style: { background: "#e4e9d7", color: G.ink } },
       h(Head, { zh: "小世界", sub: sub, bg: "transparent", ink: G.ink, onBack: onBack }),
-      h("div", { "data-wk": "fgbody", ref:scrollNode,onScroll:e=>{scrolls.current[world?.id||"worlds"]=e.currentTarget.scrollTop;},className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "6px 18px 36px" } }, (typeof transShow === "function" ? transShow(body) : body)));
+      h("div", { "data-wk": "fgbody", ref:scrollNode,onScroll:e=>{scrolls.current[world?.id||"worlds"]=e.currentTarget.scrollTop;},className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "6px 18px 36px" } }, body));
 
     // 仓没打开时名册也读不全：这时候让她建新档，会把一份残缺的名册写回去（名字、时间都没了）。
     const stall = vaultStalled(INDEX_KEY);

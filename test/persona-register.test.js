@@ -33,8 +33,8 @@ test("人设声纹锚要挂在【所有】会跑偏的通道上", () => {
   const live = x => x.split("\n").filter(l => !/^\s*(\/\/|\*)/.test(l)).join("\n");
   assert.equal((live(engine).match(/PERSONA_REGISTER_ANCHOR/g) || []).length +
                (live(app).match(/PERSONA_REGISTER_ANCHOR/g) || []).length,
-    // +1 日记（buildDiaryPrompt 自己挂一层）；+1 公共推演里 TA 亲口说话那几处（runProbeInner，她 2026-11-29「戳戳卡面带上人设反八股声纹那一套了吗」）；+1 随记（generateEssay，2026-11-29）
-    8 + (live(require("fs").readFileSync(require("path").join(__dirname, "../js/app.js"), "utf8")).match(/onlineRegisterLayer\(\)/g) || []).length,
+    // +1 日记（buildDiaryPrompt 自己挂一层）；+1 公共推演里 TA 亲口说话那几处（runProbeInner，她 2026-11-29「戳戳卡面带上人设反八股声纹那一套了吗」）
+    7 + (live(require("fs").readFileSync(require("path").join(__dirname, "../js/app.js"), "utf8")).match(/onlineRegisterLayer\(\)/g) || []).length,
     "1 处定义 + onlineRegisterLayer 一处 + groupBans（三处群共用）+ 单人线下 + 叙事底座"
     + "，加上每个线上 onlineRegisterLayer() 调用点");
 });

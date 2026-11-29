@@ -287,7 +287,7 @@
 
   // ---- 模型：她先在一句上写了批语，TA 就着她的批语回一句（群里 2026-11-29 许愿：「自己选一句，我先批语，然后角色再评论我的批语」）----
   async function genReplyToMyNote(active, char, profile, worldbook, anchor, myNote, context, synopsis, ctxFor, talk) {
-    const uName = "她";   // 她在这个人面前叫什么，readHead 那份整卷里已经有了
+    const uName = (profile && profile.name) || "对方";
     const sys = readHead(ctxFor, char) +
       "你在和「" + uName + "」一起读书。" + uName + " 划了下面这句，在旁边写了一句自己的批语。你是在读【她的批语】：就着她写的这句回她——同意、抬杠、被她说中、笑她、接着她的话往下想、说出你自己的读法都行，照你这个人会怎么回。别复述她的话，别讲解原文，别给她打分，别写成读后感。长短照你这个人来。" +
       (worldbook && worldbook.trim() ? "\n\n【世界书】\n" + worldbook.trim() : "") +
@@ -1313,7 +1313,7 @@
             return h("button", { key: id, onClick: function () { props.onPickRoom && props.onPickRoom(id); },
               style: { width: "100%", textAlign: "left", padding: "9px 10px", marginTop: 6, borderRadius: 10, background: on ? t.bg2 : "transparent", border: "1px solid " + (on ? t.tint : t.line) }, "data-wk": "readpartnerpicker", "data-part": "r3", "data-on": on ? "1" : "0" },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: on ? t.ink : t.sub } }, name),
-              note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, (typeof transShow === "function" ? transShow(note) : note)) : null);
+              note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, note) : null);
           };
           return h("div", { style: { marginTop: 16, paddingTop: 14, borderTop: "1px solid " + t.line }, "data-wk": "readpartnerpicker", "data-part": "r4" },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", letterSpacing: ".1em", color: t.fog, marginBottom: 2 } }, "这本算哪间房的"),

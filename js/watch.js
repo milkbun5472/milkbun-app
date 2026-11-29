@@ -634,7 +634,7 @@
           h("a", { href: "https://www.bilibili.com/video/" + film.vid + ((film.page || 1) > 1 ? "?p=" + film.page : ""), target: "_blank", rel: "noopener", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: W.sub, textDecoration: "underline", minHeight: 40, display: "inline-flex", alignItems: "center", padding: "0 4px", whiteSpace: "nowrap" } }, "黑屏？去 B 站放"),
           h("span", { style: { flex: 1, minWidth: 0, textAlign: "right", fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: clkRun ? W.amber : W.sub, whiteSpace: "nowrap" } }, clock(now || clk.current.base))) : null,
         // 台词条：现在银幕上这一句。没有字幕的片子整条不出现（她 2026-09-25：「没有字幕的提示也删了省空间」）
-        cues.length ? h("div", { style: { flexShrink: 0, minHeight: 36, padding: "7px 18px", textAlign: "center", fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.5, color: W.ink, borderBottom: "1px solid " + W.line } }, (typeof transShow === "function" ? transShow(line) : line)) : null,
+        cues.length ? h("div", { style: { flexShrink: 0, minHeight: 36, padding: "7px 18px", textAlign: "center", fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.5, color: W.ink, borderBottom: "1px solid " + W.line } }, line) : null,
         // 你们说的话
         h("div", { ref: listRef, className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "6px 14px 12px" } },
           !talk.length && h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: W.fog, padding: "22px 10px", lineHeight: 1.8 } }, "片子放起来，想说什么就说。\nTA 看到有感觉的地方也会自己冒一句。"),

@@ -349,7 +349,7 @@
         // 拉手：抽屉面正中那一道横杠
         h("span", { "aria-hidden": "true", style: { position: "absolute", left: "50%", top: 6, marginLeft: -13, width: 26, height: 3, borderRadius: 3, background: on ? t.tint : t.line } }),
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))" } }, title),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", opacity: .65, marginTop: 4 } }, (typeof transShow === "function" ? transShow(sub) : sub)));
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", opacity: .65, marginTop: 4 } }, sub));
     };
     // ── 字体（v71.03，她 2026-09-18 转小红书里读者问「怎么换字体」）──────────
     // 全 App 的字体只有正文和标题两支，都在 core.js 里写成了 CSS 变量，
