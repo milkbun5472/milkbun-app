@@ -8068,7 +8068,7 @@ function ApiConfig({
       h("div", { className: "flex items-center justify-between", style: { gap: 14 } },
         h("div", null,
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, "生成中可以手动断掉"),
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.45 } }, "单聊、群聊、线下、群线下正在生成的「…」旁边多一个叉，点了就不等这一轮了。已经发出去的请求照样会计费。")),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.45 } }, "单聊、群聊、线下、群线下正在生成的「…」旁边，联机房里「某某正在想…」后面，都多一个叉，点了就不等这一轮了，还没发完的也不再发。已经发出去的请求照样会计费。")),
         h(Toggle, { on: genStopOn, onChange: () => { const n = !genStopOn; setGenStopOn(n); saveJSON("x_genStopOn", n); } }))),
     onSetModelFloat && h(ConfigPanel, null,
       h("div", { className: "flex items-center justify-between", style: { gap: 14 } },

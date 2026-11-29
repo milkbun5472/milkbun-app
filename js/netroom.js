@@ -1730,6 +1730,10 @@
     const [room, setRoom] = useState(null);
     const [picked, setPicked] = useState({});
     const [busy, setBusy] = useState({});
+    // 中途掐断（群里 2026-11-29 许愿「可以中断回复」）：跟单聊同一个开关 x_genStopOn——开着，「X 正在想…」后面多一个叉，
+    //   点了这一轮当场放手：在飞的那次调用回来的结果丢掉，还没发完的气泡不再发。一起说那一批共用一把
+    const stopRef = useRef({});
+    const stopSpeak = id => { const c = stopRef.current[id]; if (c) try { c.abort(); } catch (e) {} };
     const busyRef = useRef({}); busyRef.current = busy;
     // 前情小卡：show＝这次连回来要不要摆；fold＝收起成一条；busy＝正在写
     const [knownTick, setKnownTick] = useState(0);   // 删了一条「认识的人」以后重画
@@ -2566,6 +2570,7 @@
       const p = props.apiFor ? props.apiFor(char.id) : null;
       if (!p) { props.toast && props.toast("先去 设置·API 配一条线路"); return; }
       setBusy(b => Object.assign({}, b, { [c.id]: true }));
+      const ac = new AbortController(); stopRef.current[c.id] = ac;
       // 别人看得到「X 正在输入…」：开始想就亮，说完或没说成就灭
       const typing = on => send({ t: "typing", id: c.id, name: char.remark || char.name, on });
       typing(true);
@@ -2581,7 +2586,8 @@
         const d = await runProbe(p, ctx, { voice: true, tag: "netroom",
           instruction: Core.lineInstruction(cur, { id: char.id, name: char.remark || char.name, you: props.youFor ? props.youFor(char.id) : "" },
             { stamp: props.stampFor ? ts => props.stampFor(char.id, ts) : null, now: Date.now(), game: gameStateFor(char.id), presence: presence(), watch: watchNow(), known: Core.knownLine(Core.loadKnown(), char.id, cur, Date.now()), emotes: emotes.map(e => e.keyword), targets: talkTargets(cur), acts: Object.assign(actPrompt([char.id]), { photo: actPrompt([char.id]).photo.length > 0 }), listen: listenNow(), boardText: boardText(cur) }),
-          schemaHint: "{\"say\":[\"气泡1\",\"气泡2\"],\"quote\":\"（可选）Q编号\",\"emote\":\"（可选）\",\"pat\":\"（可选）\",\"vote\":\"（可选）\",\"pollNew\":\"（可选）\",\"askNew\":\"（可选）\",\"redpacket\":\"（可选）\",\"location\":\"（可选）\",\"voice\":\"（可选）\",\"namecard\":\"（可选）\",\"topic\":\"（可选）\",\"song\":\"（可选）\",\"photo\":\"（可选）\"}", maxTokens: 12000 });
+          schemaHint: "{\"say\":[\"气泡1\",\"气泡2\"],\"quote\":\"（可选）Q编号\",\"emote\":\"（可选）\",\"pat\":\"（可选）\",\"vote\":\"（可选）\",\"pollNew\":\"（可选）\",\"askNew\":\"（可选）\",\"redpacket\":\"（可选）\",\"location\":\"（可选）\",\"voice\":\"（可选）\",\"namecard\":\"（可选）\",\"topic\":\"（可选）\",\"song\":\"（可选）\",\"photo\":\"（可选）\"}", maxTokens: 12000, signal: ac.signal });
+        if (ac.signal.aborted) return;
         // 一次连发几条（她 2026-11-22：「为啥角色一次只会说一句话」）；老格式 text 也认
         const lines = Core.sayLines(d);
         const turnId = rerollId || mid("t"), nm = char.remark || char.name;
@@ -2613,12 +2619,13 @@
         } else {
           for (let i = 0; i < list.length; i++) {
             if (i) await new Promise(r => setTimeout(r, Math.min(2200, 500 + String(list[i].text || "").length * 60)));
+            if (ac.signal.aborted) break;   // 发到一半她点了叉：剩下的不发
             post(Object.assign({}, list[i], { ts: Date.now() }));
           }
         }
-        later.forEach(f => f());
-      } catch (e) { props.toast && props.toast("没说出来：" + ((e && e.message) || e)); }
-      finally { typing(false); setBusy(b => Object.assign({}, b, { [c.id]: false })); }
+        if (!ac.signal.aborted) later.forEach(f => f());
+      } catch (e) { if (!ac.signal.aborted) props.toast && props.toast("没说出来：" + ((e && e.message) || e)); }
+      finally { if (stopRef.current[c.id] === ac) delete stopRef.current[c.id]; typing(false); setBusy(b => Object.assign({}, b, { [c.id]: false })); }
     };
     // ── 一起说：自己带来的几个人一次调用、照群聊那样轮流接话；整次一个 turnId，重新说整批重来 ──
     //   线路用第一个人自己的 apiFor（没有群，就照「没有群就用第一个人的」），费用算这台手机。
@@ -2631,6 +2638,7 @@
       if (!p) { props.toast && props.toast("先去 设置·API 配一条线路"); return; }
       const setAll = v => setBusy(b => Object.assign({}, b, ...mine.map(c => ({ [c.id]: v }))));
       setAll(true);
+      const ac = new AbortController(); mine.forEach(c => { stopRef.current[c.id] = ac; });
       const typing = on => mine.forEach(c => send({ t: "typing", id: c.id, name: c.name, on }));
       typing(true);
       try {
@@ -2643,7 +2651,8 @@
           { stamp: props.stampFor ? ts => props.stampFor(lead.id, ts) : null, now: Date.now(), known: (K => mine.map(c => Core.knownLine(K, c.id, cur, Date.now(), c.name)).join(""))(Core.loadKnown()),
             presence: presence(), watch: watchNow(), targets, cast, game: gameStateFor(null), acts: actPrompt(mine.map(c => c.id)), listen: listenNow(), boardText: boardText(cur) });
         // 料全在 system，user 只留一句触发（prompt-send-shape）；几个人各说几条，按人数给足
-        const raw = await callAI(p, sys, [{ role: "user", content: "接着房里的话往下说。" }], { use: "chat", logLabel: "联机·一起说", maxTokens: Math.min(32000, 12000 + 4000 * mine.length) });
+        const raw = await callAI(p, sys, [{ role: "user", content: "接着房里的话往下说。" }], { use: "chat", logLabel: "联机·一起说", maxTokens: Math.min(32000, 12000 + 4000 * mine.length), signal: ac.signal });
+        if (ac.signal.aborted) return;
         const people = mine.map(c => charsById[c.id]);
         const got = Core.jointLines(raw, people, myNick());
         const turnId = rerollId || mid("t"), list = [], later = [];
@@ -2674,12 +2683,13 @@
           commit(Core.patchRoom(roomRef.current, { joints }));
           for (let i = 0; i < list.length; i++) {
             if (i) await new Promise(r => setTimeout(r, Math.min(2200, 500 + String(list[i].text || "").length * 60)));
+            if (ac.signal.aborted) break;
             post(Object.assign({}, list[i], { ts: Date.now() }));
           }
         }
-        later.forEach(f => f());
-      } catch (e) { props.toast && props.toast("没说出来：" + ((e && e.message) || e)); }
-      finally { typing(false); setAll(false); }
+        if (!ac.signal.aborted) later.forEach(f => f());
+      } catch (e) { if (!ac.signal.aborted) props.toast && props.toast("没说出来：" + ((e && e.message) || e)); }
+      finally { mine.forEach(c => { if (stopRef.current[c.id] === ac) delete stopRef.current[c.id]; }); typing(false); setAll(false); }
     };
     // 这一轮是谁说的：一起说那一轮整批重来，单人那一轮照旧只叫那一个人
     const redo = m => { const r = roomRef.current || {}, j = (r.joints || {})[m.turnId];
@@ -2983,7 +2993,9 @@ h("div", { key: "cp", "data-wk": "nrcomposer", className: "shrink-0", style: { b
       const myChars = (room.myChars || []);
       const alone = !mesh.current || net.reach.length === 0;
       const online = 1 + net.reach.length;
-      const tail = Object.keys(busy).filter(k => busy[k]).map(k => h(Note, { key: "b" + k }, ((charsById[k] && (charsById[k].remark || charsById[k].name)) || "TA") + " 正在想…"))
+      const stopOn = !!loadJSON("x_genStopOn", false) && typeof GenStopX === "function";
+      const tail = Object.keys(busy).filter(k => busy[k]).map(k => h("div", { key: "b" + k, "data-wk": "nrthinking", className: "flex items-center gap-2" },
+          h(Note, null, ((charsById[k] && (charsById[k].remark || charsById[k].name)) || "TA") + " 正在想…"), stopOn && stopRef.current[k] ? h(GenStopX, { onStop: () => stopSpeak(k) }) : null))
         .concat(Object.keys(peerTyping).map(k => h(Note, { key: "p" + k }, peerTyping[k] + " 正在输入…")));
       // 房里每个人一格：在线 / 直连不上（别人在转）/ 连不上 / 离开了
       const stateOf = id => net.open.indexOf(id) >= 0 ? "on" : net.reach.indexOf(id) >= 0 ? "relay" : net.fail.indexOf(id) >= 0 ? "fail" : "off";

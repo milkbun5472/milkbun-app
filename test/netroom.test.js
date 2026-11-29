@@ -132,7 +132,7 @@ test("带上最近单聊只在勾了的人身上；对面看得到正在输入",
   assert.ok(/c\.recent \? ctx0 : Object\.assign\(\{\}, ctx0, \{ recentChat: "", pastOffline: "" \}\)/.test(src), "没勾的不带单聊");
   assert.ok(/recent: !!withChat\[c\.id\]/.test(src), "勾选记在 myChars 上");
   assert.ok(/t: "typing"/.test(src) && /e\.t === "typing"/.test(src), "收发正在输入");
-  assert.ok(/finally \{ typing\(false\)/.test(src), "说完或失败都熄灭");
+  assert.ok(/finally \{ (?:[^\n]*?; )?typing\(false\)/.test(src), "说完或失败都熄灭");
 });
 
 test("重新连上：对面补发的话缺的补上、有的不重复、按时间排；等对方时不计时", () => {
