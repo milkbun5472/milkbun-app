@@ -50,7 +50,11 @@ test("删帖那颗在卡片右上角，不进那一排数字", () => {
 // ⚠️她 2026-09-19 两次定：先说「长按删除也要二次确认」，隔一句又
 //   「算了长按删除去掉不要了，就留叉」。最终就是【只有那颗 ✕ 一条路】。
 test("删帖只有那颗 ✕ 一条路，而且绕不过确认", () => {
-  assert.ok(!/startForumPress|useLongPressMenu/.test(screens), "长按那一版又回来了——她明确说了不要");
+  // 只查论坛这一屏：表情包矩阵另有自己的长按排序（useLongPressMenu），跟删帖无关
+  const fi = screens.indexOf("function Forum({"), fj = screens.indexOf("\nfunction ", fi + 1);
+  assert.ok(fi > 0 && fj > fi, "抠不出 Forum");
+  assert.ok(!/startForumPress/.test(screens), "长按那一版又回来了——她明确说了不要");
+  assert.ok(!/useLongPressMenu|onTouchStart/.test(screens.slice(fi, fj)), "长按那一版又回来了——她明确说了不要");
   // ⚠️谁也不许绕过确认直接删：全库调 onDeletePost 的地方都该在确认回调里
   const calls = (screens.match(/onDeletePost\(p\.id\)/g) || []).length;
   assert.equal(calls, 2, "有人绕过 askDelPost 直接删了（两处都该在确认回调里）");

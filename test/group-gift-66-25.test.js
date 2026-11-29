@@ -27,7 +27,8 @@ test("结算这一头：收礼人只认一次，送完不替她开口", () => {
   const ck = app.slice(app.indexOf('} else if (mode === "gift") {'), app.indexOf('} else if (mode === "paylater") {'));
   assert.match(ck, /const toId = target && \(inGroup \? target\.toId : target\.type === "char" \? target\.id : null\);/, "收礼人不是一处算出来的");
   assert.match(ck, /if \(!toId\) \{ toast\(inGroup \? "请选择送给群里的谁" : "请选择送礼对象"\); return; \}/, "没挑人也放行了");
-  assert.match(ck, /items\.forEach\(it => sendGiftToChar\(toId, it\.name, it\.cat, false, inGroup \? target\.id : null\)\)/, "群那一路没把群 id 传下去");
+  // 礼物名可以带上自定义描述（custom && desc），但收礼人和群 id 那两格不许丢
+  assert.match(ck, /items\.forEach\(it => sendGiftToChar\(toId, [^\n]*?it\.name[^\n]*?, it\.cat, false, inGroup \? target\.id : null\)\)/, "群那一路没把群 id 传下去");
   // ⚠️她 2026-09-10：「送完等我说完话再点回复，不要送了就回复」。
   //   跟买东西那条（v60.45）、跟 promoteGifts 那条是同一条：送完她还要接着说自己的话，
   //   这时候替她开一次群聊＝把她的下半句堵在门外，还多花一次钱。
@@ -87,7 +88,7 @@ test("礼物往来那两行别说反：carryGifts 是【他收到的】", () => 
 test("旁观群不进选人名单，送礼和代付一起滤", () => {
   assert.match(app, /const imInGroup = g => !!g && g\.roomKind !== "spectate" && !gsFor\(g\.id\)\.spectate;/,
     "判据没归成一处，或只问了一头");
-  assert.match(app, /groups: groups\.filter\(imInGroup\),/, "购物那一屏还在拿全部的群");
+  assert.match(app, /groups: pickGroupsOf\(groups\.filter\(imInGroup\)\),/, "购物那一屏还在拿全部的群");
   // ⚠️两头都要问：roomKind 记在群自己身上，spectate 记在另一份设置里，后者在老数据里丢过
   assert.ok(app.indexOf("const imInGroup") > app.indexOf("const gsFor = id =>"), "排在 gsFor 前面会踩 TDZ");
   // 挑人那两屏自己不许再滤第二遍（滤两处＝以后改一处漏一处）

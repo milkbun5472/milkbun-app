@@ -3,7 +3,8 @@ const test = require("node:test"), assert = require("node:assert");
 const fs = require("fs"), path = require("path");
 const src = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
 test("+面板有这一格，点了开对话框", () => {
-  assert.match(src, /\["poll", "投票", "bars"\], \["luck", "骰子 · 抽签", "dice"\],/);
+  // 投票后面还会插接龙、悄悄话这些（旁观群不给），骰子那一格不受旁观开关管，永远在
+  assert.match(src, /const PANEL = \[[^\n]*\["poll", "投票", "bars"\], [^\n]*?\]\] : \[\]\), \["luck", "骰子 · 抽签", "dice"\],/);
   assert.match(src, /else if \(k === "luck"\) setSheet\("luck"\);/);
   assert.match(src, /sheet === "luck" && h\(GroupLuckDialog,/);
 });

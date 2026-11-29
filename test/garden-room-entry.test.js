@@ -17,7 +17,9 @@ test("庭院房先是一间普通聊天，按了才开存档", () => {
 // 她本来就在这间房里
 test("从庭院退出来是回这间房的聊天，不是回消息列表", () => {
   assert.match(app, /onBack: \(\) => setGardenOpen\(""\)/);
-  const seg = app.slice(app.indexOf('storeKey: "x_fairyGarden::"'), app.indexOf('else if (screen === "thread" && activeChar) body'));
+  const a = app.indexOf('storeKey: "x_fairyGarden::"'), b = app.indexOf('else if (screen === ', a);
+  assert.ok(a > 0 && b > a, "抠不出庭院房那一段");
+  const seg = app.slice(a, b);
   assert.doesNotMatch(seg, /setScreen\("messages"\)/, "庭院房退出来不许跳回消息列表");
 });
 

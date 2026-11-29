@@ -88,5 +88,9 @@ test("群聊那一格拼出来，说的跟单聊是同一件事", () => {
 // v67.18 那道代码闸还在（定义改对了，闸也得在——规则只降概率）
 test("「没变就别刷屏」那道闸没被顺手动掉", () => {
   assert.match(E, /function sameActLine\(a, b\)/);
-  assert.equal((A.match(/sameActLine\(/g) || []).length, 2, "单聊和群聊两处都要走它");
+  // 单聊开头那一行、单聊话中间换动作那一行、群聊那一行：三处都要走它
+  assert.equal((A.match(/sameActLine\(/g) || []).length, 3, "单聊（开头＋话中间）和群聊三处都要走它");
+  assert.match(A, /!sameActLine\(_line, _prevAct\)/);
+  assert.match(A, /_n < ACT_LINES_PER_TURN && !sameActLine\(_line, _prev\)/);
+  assert.match(A, /!sameActLine\(gActionNow, _gprevAct\)/);
 });
