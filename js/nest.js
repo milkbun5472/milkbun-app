@@ -264,6 +264,22 @@
   //   接在那一格原有内容的后面，不顶掉；写入口就是聊天设置自己用的那几个（app.js 递进来），不另开一条路。
   //   这三格都记着「↶ 回到上一版」（engine.js 的 LookHist 在落盘那一刻自己记），不满意在那一页退回去。
   const CSS_SLOTS = { chat: "这个人的聊天窗", group: "这个群", offline: "这个人的线下" };
+  // 这段 CSS 原来放在哪一格（她 2026-11-29：「导入选聊天窗可以知道是线上还是线下」）。
+  //   不另开一个类别、也不动 payload 的格式（CSS 还是纯文本）：上传时在第一行写一句 CSS 注释带着走。
+  //   贴到别处也无害，是一句注释而已。导入那头照它把「放哪儿」默认挪到对的那一格，
+  //   但三格都照旧开着——线下的 CSS 想放进聊天窗，她自己点一下就行。
+  //   老纸条上没有这句，就看它钩的是哪几个挂点猜；猜不出来就照旧让她自己挑，不瞎标。
+  const CSS_FROM_MARK = "秋秋小窝·来处";
+  const CSS_FROM_ZH = { chat: "聊天窗", group: "群聊", offline: "线下", all: "全 App" };
+  const cssFromLine = slot => CSS_FROM_ZH[slot] ? "/* " + CSS_FROM_MARK + "：" + CSS_FROM_ZH[slot] + " */\n" : "";
+  function cssSlotOf(css) {
+    const s = String(css || "");
+    const m = new RegExp(CSS_FROM_MARK + "[：:]\\s*(聊天窗|群聊|线下|全 ?App)").exec(s);
+    if (m) return m[1] === "聊天窗" ? "chat" : m[1] === "群聊" ? "group" : m[1] === "线下" ? "offline" : "all";
+    if (/data-wk=["\']?(offcard|offline)\b/.test(s)) return "offline";
+    if (/data-wk=["\']?(bubble|msg|chatinput|chathead)\b/.test(s)) return "chat";
+    return "";
+  }
   function cssInto(where, id, css, title, props) {
     const TS = window.ThemeStudio;
     const bad = TS && TS.unsafeReason ? TS.unsafeReason(css) : "";
@@ -378,7 +394,7 @@
 
   // ── 放哪儿：全 App，或者某一个人的聊天窗／某一个群／某一个人的线下 ─────
   //   CSS 三处都能放；整套聊天美化只有聊天窗和群（线下没有那一套皮）。
-  function Place({ t, props, busy, slots, onPick, onAll, onCancel, note, extra }) {
+  function Place({ t, props, busy, slots, onPick, onAll, onCancel, note, extra, from }) {
     const [tab, setTab] = useState(slots[0]);
     const [sel, setSel] = useState([]);   // 勾上的那几个；换标签就清空，免得人和群混着放
     useEffect(() => { setSel([]); }, [tab]);
@@ -389,6 +405,8 @@
     const zh = { chat: "聊天窗", group: "群聊", offline: "线下" };
     return h("div", { "data-wk": "nestplace", style: Object.assign({ marginTop: 16, padding: 14 }, card(t)) },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", fontWeight: 600, color: t.ink } }, "放哪儿"),
+      // 来处：传的人原来把它放在哪一格。已经替她先翻到那一格了，想放别处照样点得动。
+      from && zh[from] ? h("div", { "data-wk": "nestplacefrom", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, marginTop: 6, lineHeight: 1.6 } }, "传的人是从「" + zh[from] + "」那一格传出来的，已经先翻到这一格。想放到别处也行，点上面另一格就是。") : null,
       onAll ? h(React.Fragment, null,
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4, lineHeight: 1.6 } }, "全 App：接在全局 CSS 草稿后面，预览满意再保存。只给一处：放进那个人或那个群自己的 CSS，直接生效。"),
         h("div", { className: "flex", style: { gap: 8, marginTop: 12 } },
@@ -489,6 +507,12 @@
     const admin = !!adminToken();
     const isChatLook = !!(it && it.kind === "look" && (tryJSON(it.payload) || {}).kind === "chat-look");
     const needsPlace = !!(it && (it.kind === "css" || isChatLook));
+    // CSS：这段原来放在哪一格（上传时写在第一行的那句注释，老纸条靠挂点猜）。
+    //   只用来把「放哪儿」默认挪到对的那一格、并在上面说一句来处；三格照旧都能放。
+    const cssFrom = it && it.kind === "css" ? cssSlotOf(it.payload) : "";
+    const cssSlots = ["chat", "group", "offline"];
+    const placeSlots = cssFrom && cssSlots.indexOf(cssFrom) >= 0
+      ? [cssFrom].concat(cssSlots.filter(k => k !== cssFrom)) : cssSlots;
     const doImport = async () => {
       if (needsPlace && !placing) { setPlacing(true); return; }
       setBusy(true);
@@ -644,7 +668,8 @@
           // 她（管理口令）给帖子打标：别人只看得到标记，看不到这一排
           isPost && admin ? h("div", { "data-wk": "nestpostmark", className: "flex", style: { gap: 8, marginTop: 8 } },
             ["got", "fixed", ""].map(st => h(Btn, { key: st || "none", t, solid: (it.status || "") === st, onClick: () => setStatus(st), wk: "nestmark" }, st ? "标「" + STATUS[st].zh + "」" : "不标"))) : null,
-          placing ? h(Place, { t, props, busy, slots: it.kind === "css" ? ["chat", "group", "offline"] : it.kind === "topic" ? ["chat"] : ["chat", "group"],
+          placing ? h(Place, { t, props, busy, slots: it.kind === "css" ? placeSlots : it.kind === "topic" ? ["chat"] : ["chat", "group"],
+            from: it.kind === "css" ? cssFrom : "",
             onPick: placeMany, onAll: it.kind === "css" ? doImport : null, note: it.kind === "topic" ? "勾几个人：放进 TA 们聊天 ＋ 面板的「话题卡」里，想用的时候点一张填进输入框，自己改了再发。" : "", extra: it.kind === "topic" && typeof window.PairPick === "function" ? h(window.PairPick, { wk: "nesttopicrow", value: topicBoth, onPick: setTopicBoth, t, options: window.TOPIC_ROWS }) : null,
             onCancel: () => setPlacing(false) }) : null,
           h(Shots, { t, it, props }),
@@ -1131,14 +1156,14 @@
   function cssSources(chars) {
     const out = [], S = window.ThemeStudio, cs = loadJSON("x_chatSettings", {}) || {}, os = loadJSON("x_offlineSettings", {}) || {};
     const zh = {}; ((S && S.PAGES) || []).forEach(x => { zh[x[0]] = x[1]; });
-    const put = (id, name, sub, css) => { css = String(css || "").trim(); if (css) out.push({ id, name, sub: sub + " · " + css.length + " 字", css }); };
+    const put = (id, name, sub, css, slot) => { css = String(css || "").trim(); if (css) out.push({ id, name, sub: sub + " · " + css.length + " 字", css, slot: slot || "all" }); };
     const p = S ? S.normalize(S.load()) : {};
     put("t:all", "全 App 的 CSS", "主题工作台", p.globalCSS);
     Object.keys(p.pageCSS || {}).forEach(k => put("t:" + k, (zh[k] || k) + "那一页的 CSS", "主题工作台", p.pageCSS[k]));
     chars.forEach(c => { const nm = (cs[c.id] && cs[c.id].remark) || c.name;
-      put("c:" + c.id, nm + "的聊天窗", "只给 TA 写的 CSS", cs[c.id] && cs[c.id].customCSS);
-      put("o:" + c.id, nm + "的线下", "线下自己写的 CSS", os[c.id] && os[c.id].customCSS); });
-    (loadJSON("x_groups", []) || []).forEach(g => g && put("g:" + g.id, (g.name || "群聊") + "（群）", "群里自己写的 CSS", g.customCSS));
+      put("c:" + c.id, nm + "的聊天窗", "只给 TA 写的 CSS", cs[c.id] && cs[c.id].customCSS, "chat");
+      put("o:" + c.id, nm + "的线下", "线下自己写的 CSS", os[c.id] && os[c.id].customCSS, "offline"); });
+    (loadJSON("x_groups", []) || []).forEach(g => g && put("g:" + g.id, (g.name || "群聊") + "（群）", "群里自己写的 CSS", g.customCSS, "group"));
     return out;
   }
   // CSS 里 url(iv_…) 是本机图库的门牌，别人手机上没有：换成图本身嵌进去（上传前再统一压小）
@@ -1150,7 +1175,7 @@
       if (!blob) throw new Error("CSS 里有一张图在这台手机的图库里找不到了（" + ref + "）");
       css = css.split(ref).join(await blobToData(blob));
     }
-    return css;
+    return cssFromLine(src.slot) + css;
   }
   // 整套美化：头像框、挂件、背景这些自己传的图一起打进包（跟聊天设置里「导出」同一份 packChatLook）
   async function packLook(src) {
@@ -1334,7 +1359,7 @@
           file ? h("div", { "data-wk": "nestfilechip", style: { marginTop: 10, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, padding: "8px 10px", borderRadius: 10, background: tint(k.color, "14") } },
             "已选 " + file.name + " · 读到" + file.note) : null),
         // ② 从 app 里直接挑（七类都能挑）；主题／美化／CSS 还能整份贴
-        rows ? h("div", { style: { marginTop: 14 } }, label(t, (kind === "theme" ? "或者直接用手机上正用着的" : kind === "look" ? "或者直接挑一套正用着的、存过的" : kind === "css" ? "或者直接挑一段手机上写着的" : "或者从 app 里挑") + (multi ? "（可以挑好几条）" : "")),
+        rows ? h("div", { style: { marginTop: 14 } }, label(t, (kind === "theme" ? "或者直接用手机上正用着的" : kind === "look" ? "或者直接挑一套正用着的、存过的" : kind === "css" ? "或者直接挑一段手机上写着的（挑哪一格，纸条上就记着是哪一格的，别人导的时候直接翻到那儿）" : "或者从 app 里挑") + (multi ? "（可以挑好几条）" : "")),
           h("div", { style: Object.assign({ padding: "2px 12px" }, card(t)) },
             rows.length ? rows.map((r, i) => h("button", { key: r.id, onClick: () => toggle(r.id), className: "w-full flex items-start active:opacity-70",
               style: { gap: 10, minHeight: 46, padding: "10px 0", textAlign: "left", borderTop: i ? "1px solid " + t.line : "none" } },
@@ -1480,5 +1505,5 @@
   }
 
   window.NestApp = NestApp;
-  window.Nest = { KINDS, embeddedImages, imgProblem, shrinkImages, packCurrentTheme, lookSources, packLook, cssSources, packCss, importInto, cssInto, lookInto, fromFile, unWord, CSS_SLOTS, packLore, packStyle, packPreset, packPersona, api, setSession, clearSession, sessionTok, cachedMe, tilt, foldRuns };
+  window.Nest = { KINDS, embeddedImages, imgProblem, shrinkImages, packCurrentTheme, lookSources, packLook, cssSources, packCss, importInto, cssInto, lookInto, fromFile, unWord, CSS_SLOTS, cssSlotOf, packLore, packStyle, packPreset, packPersona, api, setSession, clearSession, sessionTok, cachedMe, tilt, foldRuns };
 })();
