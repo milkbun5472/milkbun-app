@@ -53,3 +53,10 @@ test("正文和预览块左边一道这一类的色：card 先铺、自己的后
 test("留言簿跟上面隔开", () => {
   assert.match(nest, /borderTop: "1px dashed " \+ t\.line \} \},\s*\n\s*h\(Guestbook/);
 });
+
+test("墙上那张预览图高度封顶：竖图不许占掉一整屏", () => {
+  // 她 2026-11-29：「有图的一个就占了一整屏很难刷」
+  const slip = nest.match(/function Slip\([\s\S]*?\n  \}/)[0];
+  assert.match(slip, /maxHeight: wide \? 200 : 150/);
+  assert.match(slip, /objectFit: "cover"/);
+});
