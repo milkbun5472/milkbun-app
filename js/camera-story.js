@@ -415,8 +415,9 @@
           h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#9a8592", letterSpacing: ".2em", marginBottom: 12 } }, "回到现在"),
           TX(pw.finale.letter), h("div", { style: { textAlign: "right", marginTop: 14 } }, "—— " + name),
           h("div", { style: { textAlign: "right", fontFamily: "system-ui", marginTop: 8 } }, lnk(th, k, busy === "finale" ? "在重写…" : "让TA重写", finale, "refinale", false, !!busy))) : null,
-        h("div", { key: "left", "data-wk": "worldroute", style: { textAlign: "center", fontSize: k.FS(11.5), lineHeight: 2, padding: "0 8px" } }, pw.worlds.map((w, i) => h("span", { key: i, style: { color: w.card ? th.sub : i === next ? th.accent : th.line, fontWeight: i === next ? 600 : 400 } }, (i ? "  ·  " : "") + w.world))),
-        h("div", { key: "del", style: { textAlign: "center", marginTop: 26 } }, h("button", { "data-wk": "worldbtn", "data-part": "delpw", onClick: del, style: { border: "none", background: "transparent", color: th.sub, opacity: .7, fontSize: k.FS(11.5) } }, "删掉这一组"))
+        // 没去过的原来用分隔线那个色，几乎看不见（她 2026-11-29 截图「字看不清」）：一律用次要字色，去过的打勾，下一个主色加粗
+        h("div", { key: "left", "data-wk": "worldroute", style: { textAlign: "center", fontSize: k.FS(13), lineHeight: 2, padding: "0 8px" } }, pw.worlds.map((w, i) => h("span", { key: i, "data-state": w.card ? "done" : i === next ? "next" : "todo", style: { color: i === next ? th.accent : th.sub, fontWeight: i === next ? 600 : 400 } }, (i ? "  ·  " : "") + (w.card ? "✓ " : "") + w.world))),
+        h("div", { key: "del", style: { textAlign: "center", marginTop: 26 } }, h("button", { "data-wk": "worldbtn", "data-part": "delpw", onClick: del, style: { border: "none", background: "transparent", color: th.sub, fontSize: k.FS(12.5) } }, "删掉这一组"))
       ], w0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "go:" + next ? "TA在那个世界里写信、拍照…要等半分钟左右" : "下一个世界：" + w0.world),
         big(busy === "go:" + next ? "在路上…" : "去这个世界", visit, "visit", !!busy))
         : !pw.finale && props.onWorldMore ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "finale" ? "现在的 " + name + " 在读那些信…" : "几个世界都去过了：让现在的 " + name + " 读完这些信，写一封给你"),
