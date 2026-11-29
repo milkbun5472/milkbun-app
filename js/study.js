@@ -1308,6 +1308,7 @@
   // 同一次答错可能同时记在 mistakes 和那张复习卡上：两边取大的，不相加，免得一道题算两次。
   // 哪天学过（她 2026-11-28 剧情闯关第二步「火苗」）：复习卡的 updatedAt 每答一次就被盖掉，过去哪天学过留不住，连着几天算不出来。
   //   所以单记一份日子：任何一处答题都走 updateCurriculumReview，就在那儿记一天；「这周」和火苗都从 studyDayKeys 读这一份
+  // 现实时间：学习是她自己现实里哪天学过（连着几天的火苗），不跟角色的虚拟钟
   const studyDayKey = function (ts) { const d = new Date(ts); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
   function addStudyDay(list, ts) { const k = studyDayKey(ts || Date.now()), a = Array.isArray(list) ? list : []; return a.indexOf(k) >= 0 ? a : a.concat([k]).slice(-400); }
   function studyDayKeys(cur, sessions) {

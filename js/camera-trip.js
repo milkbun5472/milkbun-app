@@ -270,7 +270,7 @@
         return page("旅行手账", () => setJournal(false), [
           h("div", { key: "jr", "data-wk": "tripjournal", style: { position: "relative", background: "#fbf8f2", margin: "14px -4px 0", padding: "30px 20px 34px", borderRadius: 2, boxShadow: "0 1px 2px rgba(60,50,30,.15), 0 18px 36px -24px rgba(60,50,30,.5)", color: INK, borderTop: "3px double rgba(38,48,61,.35)", borderBottom: "3px double rgba(38,48,61,.35)" } },
             h("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: -14 } }, typeof PhoneShotBtn === "function" ? h(PhoneShotBtn, { color: SUB, name: "旅行手账-" + (j.title || trip.title).slice(0, 12).replace(/[\\/:*?"<>|]/g, "") }) : null),
-            h("div", { style: { textAlign: "center", fontSize: FS(10.5), letterSpacing: ".35em", color: PINK } }, "TRAVEL JOURNAL · 旅行手账"),
+            h("div", { style: { textAlign: "center", fontSize: FS(10.5), letterSpacing: ".35em", color: PINK } }, "旅行手账"),
             h("div", { style: { textAlign: "center", fontSize: FS(22), fontWeight: 600, letterSpacing: ".1em", margin: "6px 0 4px", fontFamily: "'Songti SC','Noto Serif SC',serif" } }, j.title || trip.title),
             h("div", { style: { textAlign: "center", fontSize: FS(11.5), color: SUB } }, trip.ids.map(id => names[id]).filter(Boolean).join("、") + (trip.meGo ? " 和你" : "")),
             // 路线：几站串成一条虚线
@@ -293,7 +293,7 @@
       }
       return page(trip.title, () => setOpenId(null), [
         h("div", { key: "meta", "data-wk": "triphead", style: { textAlign: "center", padding: "18px 4px 22px", marginBottom: 18, borderBottom: "1px dashed rgba(38,48,61,.25)" } },
-          h("div", { style: { fontSize: FS(10), letterSpacing: ".4em", color: PINK } }, "BON VOYAGE · 旅途"),
+          h("div", { style: { fontSize: FS(10), letterSpacing: ".4em", color: PINK } }, "旅途"),
           h("div", { style: { fontSize: FS(24), fontWeight: 600, fontFamily: SERIF, letterSpacing: ".1em", margin: "8px 0 10px", color: INK } }, trip.title),
           h("div", { style: { fontSize: FS(12), color: INK, lineHeight: 1.9 } }, trip.stops.map((s, i) => h("span", { key: i, style: { color: s.card ? INK : i === next ? PINK : "#b9b1a3", fontWeight: i === next ? 600 : 400 } }, (i ? "  ✈  " : "") + s.place))),
           h("div", { style: { fontSize: FS(11), color: SUB, marginTop: 6 } }, trip.ids.map(id => names[id]).filter(Boolean).join("、") + (trip.meGo ? " 和你" : "") + "　·　" + (trip.remember ? "记进记忆" : "不记进记忆"))),

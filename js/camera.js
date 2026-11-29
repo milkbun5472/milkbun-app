@@ -758,19 +758,21 @@
     // 回看：一起逛时他说过的每一段，按天排，最新的在下面；整页，不是半窗
     if (talkView) {
       const nm = pid => ((people.find(x => x.id === pid) || {}).name) || "TA";
-      const day = ts => { const d = new Date(ts); return (d.getMonth() + 1) + "月" + d.getDate() + "日"; };
-      const hm = ts => { const d = new Date(ts); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+      // 回看的日子和钟点照说话那个人的那只钟（开了虚拟时间就是那边的时间）
+      const vd = (ts, pid) => typeof vDate === "function" ? vDate(ts, pid) : new Date(ts);
+      const day = (ts, pid) => { const d = vd(ts, pid); return (d.getMonth() + 1) + "月" + d.getDate() + "日"; };
+      const hm = (ts, pid) => { const d = vd(ts, pid); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
       let lastDay = "";
       return h("div", { "data-wk": "campage", "data-part": "talklog", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg,#ffe3ee 0%,#fff6f9 38%,#fdfbfc 100%)", color: "#2b2230" } },
         typeof Head === "function" ? h(Head, { zh: "一起逛时说过的", bg: "transparent", onBack: () => setTalkView(false) }) : null,
         h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 16px 24px" } },
-          talkLog.map((x, i) => { const d0 = day(x.ts), head = d0 !== lastDay; lastDay = d0;
+          talkLog.map((x, i) => { const d0 = day(x.ts, x.pid), head = d0 !== lastDay; lastDay = d0;
             return h(React.Fragment, { key: i },
               head ? h("div", { style: { textAlign: "center", fontSize: FS(11), color: "#9a8592", margin: "14px 0 8px" } }, d0) : null,
               h("div", { "data-wk": "camtalkrow", style: { display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 12 } },
                 h("div", { style: { flexShrink: 0 } }, typeof Avatar === "function" ? h(Avatar, { character: people.find(p => p.id === x.pid) || { name: nm(x.pid) }, size: 34 }) : null),
                 h("div", { style: { flex: 1, minWidth: 0 } },
-                  h("div", { style: { fontSize: FS(11), color: "#9a8592", marginBottom: 3 } }, nm(x.pid) + " · " + hm(x.ts)),
+                  h("div", { style: { fontSize: FS(11), color: "#9a8592", marginBottom: 3 } }, nm(x.pid) + " · " + hm(x.ts, x.pid)),
                   x.lines.map((l, j) => h("div", { key: j, style: { display: "table", maxWidth: "100%", background: "#fff", borderRadius: 14, padding: "7px 11px", marginBottom: 4, fontSize: FS(13.5), lineHeight: 1.5, boxShadow: "0 4px 12px -8px rgba(160,60,110,.5)" } }, l))))); })),
         h("div", { style: { flexShrink: 0, padding: "8px 16px 14px", paddingBottom: "calc(14px + " + COMPOSER_PAD_BOTTOM + ")", textAlign: "center" } },
           h("button", { "data-wk": "cambtn", "data-part": "talkclear", onClick: () => { const go = () => { setTalkLog([]); try { saveJSON("x_camTalkLog", []); } catch (e) {} setTalkView(false); };
