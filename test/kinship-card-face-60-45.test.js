@@ -38,7 +38,7 @@ test("这张卡换个角色就整个变样——搬不去别的 app", () => {
   assert.ok(!face.includes("SUPPLEMENTARY"), "旧那半英文还在");
   // 签名条：真卡背面那条，他的话签在上面
   assert.match(face, /repeating-linear-gradient/, "签名条的斜纹没了，就又是一张普通卡片");
-  assert.match(face, /"「" \+ note \+ "」"/, "他开卡时说的那句话得签在条上");
+  assert.match(face, /"「", transShow\(note\), "」"/, "他开卡时说的那句话得签在条上");
 });
 
 test("三处共用同一张卡面，不许各画各的", () => {

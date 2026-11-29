@@ -82,7 +82,7 @@ test("app 侧不再有「查漏后重打一枪」那一套", () => {
   assert.ok(live.indexOf("privSegs") < 0 && live.indexOf("privBlob") < 0, "收集代码也要一起撤干净");
   // 撤的只是「事后重打」；铁律和身份串线那道闸照旧
   assert.match(app, /隐私边界铁律/);
-  assert.match(app, /window\.GroupIdentityGuard\.sanitize\(arr, members, userName\(profile\)\)/);
+  assert.match(app, /window\.GroupIdentityGuard\.sanitize\(arr, members, herNameIn\(groupId\)\)/);
 });
 
 test("同处一室那一层补上了缺的半句：人在一起≠看得见她手机上的事", () => {

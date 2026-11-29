@@ -12,7 +12,7 @@ test('TA在干嘛小组件：放在最后一页，一次一位，默认轮换可
   assert.match(src,/w_taday: \{ kind: "widget", which: "taday", tail: true \}/);
   assert.match(src,/var dp = REG\[key\]\.tail \? Math\.max\(0, out\.length - 1\) :/);
   assert.match(src,/pin: lookOf\(key\)\.pin, onOpen:/);
-  assert.match(src,/!cur\.tapImageRef && !cur\.pin &&/);
+  assert.match(src,/!cur\.tapImageRef && !cur\.muyuReset && !cur\.pin &&/);
   assert.match(src,/A\.isWidget && A\.type === "taday" \?/);
   assert.match(src,/setWidgetLook\(A\.key, \{ pin: o\.id \|\| null \}\)/);
   assert.match(app,/onOpenDay: id => \{ setGardenEntryWorld\("day"\); setGardenDayCharId\(String\(id \|\| ""\)\); setScreen\("fairyGarden"\); \}/);
