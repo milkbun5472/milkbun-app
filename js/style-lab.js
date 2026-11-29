@@ -579,7 +579,7 @@
                     bad
                       ? h("div", { style: Object.assign({}, S.hint, { color: t.accent }) }, r.err)
                       : h("div", { style: { position: "relative", maxHeight: openRun[r.id] ? "none" : 132, overflow: "hidden" } },
-                          h("div", { "data-wk": "slresulttext", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.85, color: t.sub, whiteSpace: "pre-wrap" } }, r.text),
+                          h("div", { "data-wk": "slresulttext", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.85, color: t.sub, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(r.text) : r.text)),
                           !openRun[r.id]
                             ? h("span", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, bottom: 0, height: 30,
                                 background: "linear-gradient(180deg, rgba(255,255,255,0) 0%, " + t.bg2 + " 92%)" } })

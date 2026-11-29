@@ -401,7 +401,7 @@
     }, [capKey, voiceC ? voiceC.voiceId : ""]);
     const lineEl = (l, i) => {
       if (l.kind === "gift") return h("div", { "data-wk": "livemsg", "data-kind": "gift", key: i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#f6c76b", padding: "3px 0" } }, l.name + " 送出了「" + l.gift + "」 ¥" + l.amount);
-      if (l.kind === "enter") return h("div", { "data-wk": "livemsg", "data-kind": "enter", key: i, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: LIVE_DIM, padding: "3px 0" } }, l.text);
+      if (l.kind === "enter") return h("div", { "data-wk": "livemsg", "data-kind": "enter", key: i, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: LIVE_DIM, padding: "3px 0" } }, (typeof transShow === "function" ? transShow(l.text) : l.text));
       if (l.kind === "event") return h("div", { "data-wk": "livemsg", "data-kind": "event", key: i, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "#f6c76b", padding: "4px 0", opacity: .9 } }, "〔" + l.text + "〕");
       if (l.kind === "private") return h("div", { "data-wk": "livemsg", "data-kind": "private", key: i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#cdbdf0", padding: "4px 0" } }, "私信 · " + l.name + "：" + l.text);
       const isHost = l.kind === "host";
@@ -1257,7 +1257,7 @@
       h("div", { style: { padding: "8px 13px 10px" } },
         (open ? rows : rows.slice(-3)).map((l, i) => h("div", { "data-wk": "livecardline", key: i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.5, color: LIVE_INK, padding: "1px 0" } },
           l.kind === "gift" ? h("span", { style: { color: "#f6c76b" } }, l.name + " 送了「" + l.gift + "」")
-            : l.kind === "enter" ? h("span", { style: { color: LIVE_DIM } }, l.text)
+            : l.kind === "enter" ? h("span", { style: { color: LIVE_DIM } }, (typeof transShow === "function" ? transShow(l.text) : l.text))
             : h(Fragment, null, h("span", { style: { color: l.kind === "host" ? LIVE_RED : "#d6c7ff", marginRight: 5 } }, l.name), l.text))),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: LIVE_DIM, marginTop: 6 } }, open ? "收起" : (rows.length > 3 ? "点开看最后 " + rows.length + " 行" : ""))));
   }

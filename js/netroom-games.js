@@ -1684,7 +1684,7 @@
     return h("button", { "data-wk": "nrgamerec", onClick: onOpen, className: "active:opacity-70", style: { width: 248, textAlign: "left", border: "1px solid " + t.line, borderRadius: 14, background: t.bg2, padding: 12, display: "flex", flexDirection: "column", gap: 6 } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog } }, "战绩"),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(16), color: t.ink } }, x.zh + (win.length ? " · " + win.join("、") + " 赢了" : "")),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.ink, lineHeight: 1.6 } }, x.text),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.ink, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(x.text) : x.text)),
       x.replay && h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog } }, "点开回看这一局"));
   }
 

@@ -148,7 +148,7 @@ function AskReceipt({ r, meName, charName, money, onJump }) {
       color: SEAL, display: "flex", alignItems: "center", justifyContent: "center", transform: "rotate(-12deg)", fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fs(r.status === "paid" ? 11 : 16) } }, AskSlip.VERDICT[r.status] || ""),
     h("div", { style: { flex: 1, minWidth: 0 } },
       h("div", { style: Object.assign({}, small, { fontSize: fs(9.5), letterSpacing: "0.05em" }) }, "批复 · No." + AskSlip.no(r.aid)),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, r.what || ""),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(r.what || "") : r.what || "")),
       r.group ? h("div", { style: small }, "准 " + r.yes + " : 驳 " + r.no) : null,
       r.note ? h("div", { style: Object.assign({}, small, { color: t.ink, fontStyle: "italic", wordBreak: "break-word" }) }, "「" + r.note + "」") : null,
       r.cond ? h("div", { style: Object.assign({}, small, { color: SEAL, wordBreak: "break-word" }) }, "条件：" + r.cond) : null,

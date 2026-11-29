@@ -81,7 +81,7 @@
         sets.slice(0, 40).map((x, i) => h("button", { key: i, "data-wk": "camoutfitone", "data-on": on(x.name) ? "1" : "0", onClick: () => onToggle(x.name),
           style: { flexShrink: 0, maxWidth: 170, textAlign: "left", padding: "6px 10px", borderRadius: 12, border: "1.5px solid " + (on(x.name) ? PINK : dark ? "rgba(255,255,255,.18)" : "#f1e4ea"), background: on(x.name) ? (dark ? "rgba(255,95,158,.25)" : "#fff1f6") : dark ? "rgba(255,255,255,.06)" : "#fff", color: ink } },
           h("div", { style: { fontSize: FS(11.5), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: on(x.name) ? 600 : 400 } }, (x.occasion ? x.occasion + " · " : "") + x.name),
-          x.note ? h("div", { style: { fontSize: FS(10), color: sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 1 } }, x.note) : null))));
+          x.note ? h("div", { style: { fontSize: FS(10), color: sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 1 } }, (typeof transShow === "function" ? transShow(x.note) : x.note)) : null))));
   }
   const FRAMES = [["", "不指定"], ["full", "全身"], ["half", "半身"], ["bust", "到胸"]];
   const STYLES = [["round", "圆头像"], ["card", "小卡"], ["plain", "原图"]];
@@ -579,7 +579,7 @@
       const lookRow = props.onLook && chars.length ? h("div", { "data-wk": "camlook", style: { padding: "0 18px 6px" } },
         lk && !lk.busy && lk.say ? h("div", { "data-wk": "camlooksay", style: { background: "rgba(255,255,255,.96)", color: "#2b2230", borderRadius: 16, padding: "10px 12px", marginBottom: 10, fontSize: FS(13.5), lineHeight: 1.6, boxShadow: "0 10px 24px -14px rgba(0,0,0,.7)" } },
           h("div", { style: { fontSize: FS(11), color: "#9a8a96", marginBottom: 2 } }, (lp && lp.name) || "TA"),
-          h("div", { style: { whiteSpace: "pre-wrap" } }, lk.say),
+          h("div", { style: { whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(lk.say) : lk.say)),
           props.onShare ? h("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: 6 } },
             h("button", { "data-wk": "cambtn", "data-part": "sendto", onClick: sendTo, style: { height: 30, padding: "0 14px", borderRadius: 15, border: "none", background: GRAD, color: "#fff", fontSize: FS(12), fontWeight: 600 } }, "发给" + ((lp && lp.name) || "TA"))) : null) : null,
         h("div", { style: { display: "flex", alignItems: "center", gap: 10 } },

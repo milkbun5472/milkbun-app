@@ -254,7 +254,7 @@
         s.phase === "activity" ? h("div", { "data-wk": "dateactivity" }, h("div", null,
           h("div", { "data-part": "scene", style: { display: "flex", alignItems: "center", gap: 12, margin: "2px 2px 14px" } },
             h("span", { style: { fontSize: "calc(40px * var(--app-fs, 1))", lineHeight: 1, filter: "drop-shadow(0 4px 6px rgba(0,0,0,.18))" } }, iconOf(current.id)),
-            h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: t.ink } }, current.name), h("div", { style: { fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, current.note))),
+            h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: t.ink } }, current.name), h("div", { style: { fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, (typeof transShow === "function" ? transShow(current.note) : current.note)))),
           h("div", null,
             s.prepared.hint && (current.kind === "photo" || current.kind === "claw") ? h("p", { style: { fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7, margin: "0 4px 14px" } }, "💬 " + (char.remark || char.name) + "：" + s.prepared.hint) : null,
             // 路上的小意外有两条路时，先挑一条再做这一站（她 2026-10-14）
@@ -284,7 +284,7 @@
           // TA 出的小题（她 2026-10-14）：三句里猜一句假的，或者回 TA 一个小要求；答上了多 10 分钟、TA 心情 +5
           s.challenge ? h("div", { "data-part": "challenge" }, slip([
             h("div", { key: "h", style: { color: "#a0603f", fontSize: "calc(11.5px * var(--app-fs, 1))", letterSpacing: 1 } }, (char.remark || char.name) + " 出了道题"),
-            h("div", { key: "t", style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", lineHeight: 1.7, marginTop: 4 } }, s.challenge.text),
+            h("div", { key: "t", style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", lineHeight: 1.7, marginTop: 4 } }, (typeof transShow === "function" ? transShow(s.challenge.text) : s.challenge.text)),
             s.challenge.kind === "lie" ? h("div", { key: "o", style: { display: "flex", flexDirection: "column", gap: 7, marginTop: 9 } }, s.challenge.options.map((o, i) => {
               const done = s.challenge.done, isFake = done && i === s.challenge.answer, picked = done && i === s.challenge.picked;
               return h("button", { key: i, "data-part": "lie-" + i, disabled: done || busy, onClick: () => act(x => C.answerLie(x, i)),
@@ -310,7 +310,7 @@
                 return h("button", { key: m.id, "data-part": "guess-" + m.id, onClick: () => setGuess(m.id),
                   style: { minHeight: 82, padding: "10px 11px", textAlign: "left", background: on ? "#fff4d6" : "#fffdf6", color: "#3a332b", border: "none", borderRadius: 2,
                     boxShadow: on ? "0 0 0 2px " + t.tint + ", 0 8px 14px -8px rgba(40,25,10,.5)" : "0 6px 12px -8px rgba(40,25,10,.45)", transform: "rotate(" + ((i % 3) - 1) * .9 + "deg) translateY(" + (on ? -3 : 0) + "px)", transition: "transform .15s" } },
-                  h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))" } }, m.title), h("div", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: "#7a7064", lineHeight: 1.5, marginTop: 3 } }, m.text));
+                  h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))" } }, m.title), h("div", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: "#7a7064", lineHeight: 1.5, marginTop: 3 } }, (typeof transShow === "function" ? transShow(m.text) : m.text)));
               })),
             // 指认（她 2026-10-14 挑的第 5 条）：挑 TA 的一句，说它是在为任务使劲，指对了多 1 分。可以不挑
             sectionTitle("指认一句", "觉得 TA 哪句是在演？指对 +1，可以不挑"),

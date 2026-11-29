@@ -1119,7 +1119,7 @@
             h("div", { style: { marginTop: 14, textAlign: "center", fontFamily: F_BODY, fontSize: fs(11), opacity: .45 } }, "长按某一句，可以从那里分支出另一条路")),
           logPick ? h("div", { "data-wk": "thrvnbranch", onClick: e => { e.stopPropagation(); if (Date.now() - logPickAt.current < 600) return; setLogPick(null); }, className: "fixed inset-0 flex items-end", style: { zIndex: 3, background: "rgba(0,0,0,.4)" } },
             h("div", { onClick: e => e.stopPropagation(), style: { width: "100%", padding: "14px 16px calc(env(safe-area-inset-bottom) + 14px)", background: "#1c1924", borderTop: "1px solid rgba(255,255,255,.15)" } },
-              h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), opacity: .7, marginBottom: 10, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" } }, logPick.text),
+              h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), opacity: .7, marginBottom: 10, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" } }, (typeof transShow === "function" ? transShow(logPick.text) : logPick.text)),
               h("button", { "data-wk": "thrvnbranchgo", onClick: () => { const m = allMsgs(line).find(y => y.id === logPick.mid); setLogPick(null); setVnLog(false); if (m) { vnLen.current = 0; branchFrom(m); } }, style: { width: "100%", padding: "10px 0", borderRadius: 10, background: "#B58C55", color: "#fff", fontFamily: F_BODY, fontSize: fs(13.5) } }, "⑂ 从这一拍分支"),
               h("button", { onClick: () => setLogPick(null), style: { width: "100%", marginTop: 8, padding: "8px 0", color: "rgba(255,255,255,.6)", fontFamily: F_BODY, fontSize: fs(12.5) } }, "取消"))) : null) : null);
     };
@@ -1345,7 +1345,7 @@
           : m.role === "user"
           // 你的那一拍写成剧本里的舞台提示:不套聊天气泡,左边一道细线、小一号、淡一点,
           // 和角色的正文同在一张纸上,读起来是一台戏而不是聊天框里夹了篇小说
-          ? h("div", { "data-wk": "thrmsg", "data-part": "user", "data-me": "1", key: m.id, style: { margin: "12px 14px 12px 22px", padding: "2px 0 2px 11px", borderLeft: "2px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub, whiteSpace: "pre-wrap" } }, m.content)
+          ? h("div", { "data-wk": "thrmsg", "data-part": "user", "data-me": "1", key: m.id, style: { margin: "12px 14px 12px 22px", padding: "2px 0 2px 11px", borderLeft: "2px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(m.content) : m.content))
           : h("div", { "data-wk": "thrmsg", "data-part": "char", "data-me": "0", key: m.id, onPointerDown: () => pressMsg(m), onPointerUp: pressEnd, onPointerMove: pressEnd, onPointerLeave: pressEnd, onContextMenu: e => e.preventDefault(),
               style: Object.assign({ margin: "10px 14px" }, S.txt) }, m.content,
               // 这一拍的创作小稿（跟线下、同人文、穿书同一个展开）

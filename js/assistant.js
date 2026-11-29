@@ -1808,7 +1808,7 @@
       h("div", { style: { padding: sm ? "7px 10px" : "9px 12px", borderBottom: "1px solid " + t.line } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".05em" } }, A.labelOf(p, ctx)),
         h("div", { "data-wk": "qqpatchtitle", style: { fontFamily: F_DISPLAY, fontSize: sm ? 12.5 : 13.5, color: t.ink, marginTop: 2 } }, p.title),
-        p.why ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 4, lineHeight: 1.6 } }, p.why) : null),
+        p.why ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 4, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(p.why) : p.why)) : null),
       // 只改一小段的时候，摆的就是那一小段——不许把整份原文和整份新文摆出来让她自己找。
       // 那是这个改法的意义所在：她一眼看得清动了哪儿，也一眼看得出别处没动。
       // 跳转卡没有改前改后：只说要去哪儿（她 2026-10-16）
@@ -1819,7 +1819,7 @@
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 3 } }, "原文这一段"),
             h("div", { style: { fontFamily: F_BODY, fontSize: sm ? 11.5 : 12.5, color: t.fog, lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word", textDecoration: "line-through", opacity: .8 } }, p.find),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "8px 0 3px" } }, "换成"),
-            h("div", { style: { fontFamily: F_BODY, fontSize: sm ? 11.5 : 12.5, color: t.ink, lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, p.text || "（删掉这一段）"),
+            h("div", { style: { fontFamily: F_BODY, fontSize: sm ? 11.5 : 12.5, color: t.ink, lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(p.text || "（删掉这一段）") : p.text || "（删掉这一段）")),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 7 } },
               was ? "这一栏一共 " + was.length + " 字，别处一个字都不动" : "别处一个字都不动"))
         : h("div", { style: { padding: sm ? "8px 10px" : "10px 12px" } },
@@ -1983,7 +1983,7 @@
               ? h("div", { style: { display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 4, maxWidth: sm ? 160 : 220 } }, m.pics.map((u, k) => h("img", { key: k, src: u, alt: "", style: { width: sm ? 50 : 70, height: sm ? 50 : 70, borderRadius: 8, border: "1px solid " + t.line, objectFit: "cover", display: "block" } })))
               : m.pic ? h("img", { src: m.pic, alt: "", style: { maxWidth: sm ? 120 : 170, maxHeight: sm ? 120 : 170, borderRadius: 10, border: "1px solid " + t.line, objectFit: "cover", display: "block" } }) : null,
             m.file && typeof FileCard === "function" ? h(FileCard, { m: m.file }) : null,
-            m.text ? h("div", { "data-wk": "qqbubble", "data-me": "1", style: { padding: sm ? "6px 10px" : "8px 12px", borderRadius: 12, background: t.accent, color: "#fff", fontFamily: F_BODY, fontSize: sm ? 12 : 13, lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, m.text) : null,
+            m.text ? h("div", { "data-wk": "qqbubble", "data-me": "1", style: { padding: sm ? "6px 10px" : "8px 12px", borderRadius: 12, background: t.accent, color: "#fff", fontFamily: F_BODY, fontSize: sm ? 12 : 13, lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(m.text) : m.text)) : null,
             // 她这侧也给一颗（群里 2026-10-09：「退出去截断了想把我的指令再发一遍，得自己重打」）
             m.text ? h("button", { "data-wk": "qqcopy", "data-me": "1", onClick: async () => { const ok = typeof copyText === "function" && await copyText(m.text); props.toast && props.toast(ok ? "复制好了" : "没复制上"); },
               style: { background: "none", border: "none", padding: "0 0 2px", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "复制") : null),

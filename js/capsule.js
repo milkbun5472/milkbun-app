@@ -171,7 +171,7 @@
             boxShadow: "0 7px 18px rgba(90,70,40,.11)",
             backgroundImage: "repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 26px,rgba(120,100,60,.14) 26px 27px)", backgroundPosition: "0 38px" } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: "0.15em", color: "#9b8a6c", height: 20 } }, cap.dir === "fromChar" ? "TA 当时写下的" : "当时写下的"),
-            h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: "27px", color: "#4b3f2e", whiteSpace: "pre-wrap" } }, cap.text)),
+            h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: "27px", color: "#4b3f2e", whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(cap.text) : cap.text))),
           cap.dir === "toChar" ? (
             cap.reply
               ? h("div", { "data-wk": "block", style: { background: "#eef1f6", border: "1px solid #ccd6e4", borderRadius: 2, padding: "18px 17px",

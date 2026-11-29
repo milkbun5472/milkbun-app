@@ -674,7 +674,7 @@
           h(Avatar, { character: props.av || { name: tn.name }, size: 15, radius: 999 }), tn.name),
         tn.at ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog } }, "冲着 " + tn.at) : null,
         props.extra || null),
-      h("div", { "data-wk": "block", style: { background: t.bg2, border: "1px solid " + t.line, borderTop: "1px solid " + tn.color + "55", borderRadius: "0 11px 11px 11px", padding: "11px 13px", fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.75, color: t.ink, whiteSpace: "pre-wrap" } }, tn.text),
+      h("div", { "data-wk": "block", style: { background: t.bg2, border: "1px solid " + t.line, borderTop: "1px solid " + tn.color + "55", borderRadius: "0 11px 11px 11px", padding: "11px 13px", fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.75, color: t.ink, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(tn.text) : tn.text)),
       // 被说动：松口认下一点／整个换了边——整场最值得看的那一下，挂在TA这段话下面
       (tn.yield || tn.newStance) ? h("div", { "data-wk": "debyield", "data-on": tn.newStance ? "1" : "0", style: { marginTop: 5, paddingLeft: 10, borderLeft: "2px solid " + tn.color, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.65, color: t.sub } },
         tn.newStance ? h("span", { style: { fontWeight: 700, color: tn.color } }, "换边了 → " + tn.newStance + (tn.yield ? "　" : "")) : h("span", { style: { color: t.fog } }, "松口："),
@@ -702,7 +702,7 @@
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: 3, color: "#6f6a5f" } }, "判 了"),
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(25px * var(--app-fs, 1))", lineHeight: 1.25, color: "#f0c67a", margin: "6px 0 10px" } }, v.winner),
             h("div", { style: { height: 1, background: "rgba(255,255,255,.13)", marginBottom: 10 } }),
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.85, color: "#d8d3c8", whiteSpace: "pre-wrap" } }, v.reason),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.85, color: "#d8d3c8", whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(v.reason) : v.reason)),
             // 「他们其实在吵的是」：只写「谁赢了」的话，这一场吵完什么都没留下。
             // 这一栏才是她看完会记住的东西——把两边话里那个没说破的分歧点点出来。
             v.crux ? h("div", { style: { marginTop: 15, paddingTop: 13, borderTop: "1px dashed rgba(255,255,255,.16)" } },
@@ -727,7 +727,7 @@
           c.av ? h(Avatar, { character: c.av, size: 26, radius: 999 }) : h("div", { style: { width: 26 } }),
           h("div", { style: { flex: 1 } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", fontWeight: 700, color: c.color || t.ink, marginBottom: 2 } }, c.name),
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink } }, c.text)));
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink } }, (typeof transShow === "function" ? transShow(c.text) : c.text))));
       }));
   }
   // 别处（比如几个人各在各的手机上一起开一场）借用这几样：单机这边自己也用的同一份
@@ -1354,7 +1354,7 @@
     const slipBlock = function (slip, k) {
       if (!slip || !slip.text) return null;
       return h("div", { key: "slip" + k, "data-wk": "debslip", style: { margin: "0 2px 14px", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.65, color: t.fog } },
-        "你这一轮递给 " + slip.to + " 的纸条：", h("span", { style: { color: t.sub } }, slip.text));
+        "你这一轮递给 " + slip.to + " 的纸条：", h("span", { style: { color: t.sub } }, (typeof transShow === "function" ? transShow(slip.text) : slip.text)));
     };
     // 递纸条：开吵前写给台上某一位
     const stageNames = (s.parts || []).filter(function (p) { return p.kind === "char"; }).map(function (p) { return p.name; });

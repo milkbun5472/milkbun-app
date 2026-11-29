@@ -50,6 +50,6 @@ test("占位那一站不许变成又一张空头支票", () => {
   assert.ok(stop.length > 200, "抠不出 stop");
   assert.match(stop, /return w\s*\?\s*h\("button"/, "能进的那一站不是按钮了");
   assert.match(stop, /:\s*h\("div", \{ key: "soon"/, "空圈变成点得进去的了");
-  assert.match(stop, /w \? h\("div"[^]*?w\.note\) : null/, "空圈也发了介绍");
+  assert.match(stop, /w \? h\("div"[^]*?w\.note\)\)? : null/, "空圈也发了介绍");
   assert.match(stop, /w \? h\("span"[^]*?"可以进"\) : null/, "空圈也挂了「可以进」");
 });
