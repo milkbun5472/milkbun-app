@@ -428,6 +428,25 @@
         : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog, padding: "14px 4px" } }, tab === "group" ? "还没有群" : "还没有角色")));
   }
 
+  // ── 墙顶上那条分类：横着滑过去，选中的那一格下面上墨（她 2026-11-29 要的论坛样子）──────
+  //   不再是一整块方阵：方阵十格要占掉三行高，首屏剩不下几件东西。
+  //   横条一行高，十一格滑得过去，选中的那格带这一类的色。
+  function KindStrip({ t, kind, onPick }) {
+    const all = [{ key: "", zh: "全部" }].concat(KINDS);
+    return h("div", { "data-wk": "neststrip", className: "shrink-0 flex items-end overflow-x-auto",
+      style: { gap: 2, padding: "0 10px 0", borderBottom: "1px solid " + t.line, WebkitOverflowScrolling: "touch", scrollbarWidth: "none" } },
+      all.map(k => { const on = k.key === kind, kc = (KIND[k.key] || {}).color;
+        return h("button", { key: k.key || "all", "data-wk": "neststriptab", "data-on": on ? "1" : "0", onClick: () => onPick(k.key),
+          className: "shrink-0 active:opacity-70",
+          style: { minHeight: 40, padding: "0 10px", background: "transparent", fontFamily: F_BODY,
+            fontSize: "calc(" + (on ? 15 : 13.5) + "px * var(--app-fs, 1))", fontWeight: on ? 700 : 400,
+            color: on ? t.ink : t.fog, whiteSpace: "nowrap", position: "relative", transition: "all .15s" } },
+          k.zh,
+          h("span", { "aria-hidden": true, style: { position: "absolute", left: "50%", bottom: 0, marginLeft: on ? -11 : 0, width: on ? 22 : 0, height: 3,
+            borderRadius: 2, background: kc || t.ink, transition: "all .15s" } }));
+      }));
+  }
+
   // ── 账号那几样小图标（铃铛、书签、回形针）：跟上面 GNest 一样只画线 ──────────
   const IBell = p => h(Svg, p, h("path", { d: "M6 16V11a6 6 0 0112 0v5l1.5 2h-15z" }), h("path", { d: "M10 20a2 2 0 004 0" }));
   const IBookmark = p => h(Svg, p, h("path", { d: "M7 4h10v16l-5-3.5L7 20z" }));
@@ -440,12 +459,12 @@
 
   // ── 一张纸条（她 2026-10-16 定的 A：布告栏剪贴，跟「我们的空间」里的本子、票根一家）──────
   //   顶上一截胶带（这一类的颜色），左上角盖这一类的章，标题用衬线，底下「by 谁」和赞、留言数。
-  function Slip({ t, it, onOpen, big, foot }) {
+  function Slip({ t, it, onOpen, big, foot, wide }) {
     const K = KIND[it.kind] || { color: t.fog, seal: "?" };
     return h(big ? "div" : "button", { "data-wk": big ? "nestslipbig" : "nestslip", "data-kind": it.kind, onClick: big ? undefined : () => onOpen(it.id),
       className: big ? "" : "active:opacity-70",
       style: { position: "relative", display: big ? "block" : "inline-block", width: "100%", breakInside: "avoid", textAlign: "left",
-        margin: big ? "8px 0 0" : "0 0 16px", padding: big ? "20px 16px 14px" : "14px 11px 11px",
+        margin: big ? "8px 0 0" : "0 0 14px", padding: big ? "20px 16px 14px" : wide ? "14px 14px 12px" : "13px 11px 11px",
         background: t.bg2, border: "1px solid " + t.line, transform: "rotate(" + tilt(it.id) * (big ? .5 : 1) + "deg)",
         boxShadow: "0 1px 0 " + t.line + ", 0 6px 12px -10px rgba(0,0,0,.35)" } },
       h("span", { "aria-hidden": true, style: { position: "absolute", top: big ? -9 : -7, left: "50%", marginLeft: big ? -30 : -22, width: big ? 60 : 44, height: big ? 16 : 13,
@@ -454,12 +473,12 @@
         h("span", { "aria-hidden": true, style: { width: big ? 32 : 26, height: big ? 32 : 26, borderRadius: 999, border: "1.5px solid " + K.color, color: K.color,
           display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: big ? 14 : 12, fontWeight: 700, transform: "rotate(-8deg)" } }, K.seal),
         h("span", { className: "inline-flex items-center", style: { gap: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, h(StatusChip, { st: it.status, big }), it.returned ? h("span", { "data-wk": "nestreturnedchip", style: { fontFamily: F_BODY, fontSize: big ? 12.5 : 11, color: "#a0383f", border: "1px solid #a0383f", borderRadius: 4, padding: "0 5px" } }, "退回了") : null, (KZH[it.kind] || "") + " · " + fmtDay(it.created) + (it.edited ? " · 改于 " + fmtDay(it.edited) : ""))),
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: big ? 20 : 15, lineHeight: 1.35, color: t.ink, marginTop: 8, wordBreak: "break-word" } }, it.title),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: big ? 20 : wide ? 17 : 15, lineHeight: 1.35, color: t.ink, marginTop: 8, wordBreak: "break-word" } }, it.title),
       // 墙上那张：有小图就别一张拍立得（白边、反着歪一点），没有就只有字
       !big && it.thumb ? h("div", { "data-wk": "nestpolaroid", style: { margin: "8px 2px 2px", padding: "5px 5px 14px", background: "#fff", boxShadow: "0 2px 6px -3px rgba(0,0,0,.35)", transform: "rotate(" + (-tilt(it.id) * 1.6) + "deg)" } },
         h("img", { src: NEST + "/img/" + it.id + "/t" + (it.edited ? "?v=" + it.edited : ""), alt: "", loading: "lazy", style: { display: "block", width: "100%", height: "auto", background: t.bg } })) : null,
       big && it.intro ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub || t.ink, lineHeight: 1.75, marginTop: 8, whiteSpace: "pre-wrap" } }, it.intro) : null,
-      !big && it.intro ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, it.intro) : null,
+      !big && it.intro ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 6, display: "-webkit-box", WebkitLineClamp: wide ? 2 : 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, it.intro) : null,
       big && foot ? h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } }, foot) : null,
       big ? null : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub || t.fog, marginTop: 6 } }, "by " + (it.nick || "无名"), h(Badge, { b: it.badge })),
       big ? null : h("div", { className: "flex items-center", style: { gap: 10, marginTop: 8, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } },
@@ -489,10 +508,29 @@
     style: { display: "block", width: "100%", margin: "0 0 16px", padding: "14px 11px", textAlign: "center", background: "transparent", border: "1px dashed " + t.line, borderRadius: 4,
       fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6 } },
     (it.nick || "无名") + " 还连着贴了 " + it.n + " 件", h("br"), "去 TA 的小窝看全 ›");
+  // 有图的铺满一整行、没图的照旧两列并排（她 2026-11-29：「混着来：有图的占整行，没图的两列」）。
+  //   原来是硬分左右两列：一张 160 宽的小纸条上要叠六行，图又小又挤。
+  //   现在按顺序往下走，碰到有图的就自己占一行（图放大），只有字的两张凑一对。
+  //   顺序不乱：攒到两张就摆出去，碰到整行的先把手上那张摆完。
+  function wallRows(list) {
+    const rows = []; let buf = [];
+    const flush = () => { if (buf.length) { rows.push({ k: "pair", pair: buf, id: buf[0].id }); buf = []; } };
+    list.forEach(it => {
+      if (it.fold) { flush(); rows.push({ k: "fold", it, id: it.id }); return; }
+      if (it.thumb) { flush(); rows.push({ k: "wide", it, id: it.id }); return; }
+      buf.push(it); if (buf.length === 2) flush();
+    });
+    flush();
+    return rows;
+  }
   const Wall = ({ t, items, onOpen, onUser, fold }) => { const list = fold ? foldRuns(items) : items;
-    return h("div", { "data-wk": "nestwall", className: "flex items-start", style: { gap: 14, paddingTop: 10 } },
-    [0, 1].map(col => h("div", { key: col, className: "flex-1 min-w-0" },
-      list.filter((_, i) => i % 2 === col).map(it => it.fold ? h(FoldSlip, { key: it.id, t, it, onUser }) : h(Slip, { key: it.id, t, it, onOpen }))))); };
+    return h("div", { "data-wk": "nestwall", style: { paddingTop: 10 } },
+      wallRows(list).map(r => r.k === "fold" ? h(FoldSlip, { key: r.id, t, it: r.it, onUser })
+        : r.k === "wide" ? h("div", { key: r.id, "data-wk": "nestwallwide" }, h(Slip, { t, it: r.it, onOpen, wide: true }))
+        : h("div", { key: r.id, "data-wk": "nestwallpair", className: "flex items-start", style: { gap: 12 } },
+            r.pair.map(it => h("div", { key: it.id, className: "flex-1 min-w-0" }, h(Slip, { t, it, onOpen }))),
+            // 落单的那一张不许撑满整行：补一个空格子，宽度跟旁边一样
+            r.pair.length === 1 ? h("div", { className: "flex-1 min-w-0" }) : null))); };
 
   // ── 一条东西点进去（她 2026-10-16 定的 B：揭下来的那张纸条 + 一本留言簿）──────────
   function Detail({ t, id, props, me, onClose, onGone, onUser, onLogin, onEdit }) {
@@ -1478,18 +1516,25 @@
           h("button", { "data-wk": "nestupbtn", onClick: () => me ? push({ v: "upload" }) : needLogin({ v: "upload" }), className: "active:opacity-60",
             style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: 600, color: t.bg, background: t.ink, borderRadius: 999, minHeight: 30, padding: "0 11px" } }, kind === "post" ? "＋ 写一帖" : "＋ 传一个")) }),
       adminToken() ? h(WatchLine, { t, onGate: () => push({ v: "gate" }), onVerify: () => push({ v: "verify" }) }) : null,
-      h(Cubbies, { t, kind, onPick: setKind, fold: true }),
-      h("div", { className: "shrink-0 flex items-center px-4 pb-3", style: { gap: 8 } },
-        h("div", { "data-wk": "nestsearch", className: "flex-1 min-w-0 flex items-center", style: { gap: 6, background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, padding: "0 11px" } },
+      // 搜索那一行瘦身（她 2026-11-29：「现在看着有点挤」）：原来一行并排三件，
+      //   搜索框被挤到只剩一点宽，三件还长得一模一样、看不出主次。
+      //   现在搜索框自己占这一行，排序和「我」收成两枚跟它一样高的小圆按钮。
+      h("div", { className: "shrink-0 flex items-center px-4 pt-2 pb-3", style: { gap: 8 } },
+        h("div", { "data-wk": "nestsearch", className: "flex-1 min-w-0 flex items-center", style: { gap: 6, background: t.bg2, border: "1px solid " + t.line, borderRadius: 999, padding: "0 13px" } },
           h(ISearch, { size: 15, color: t.fog }),
           h("input", { "data-wk": "input", value: q, onChange: e => setQ(e.target.value), placeholder: "搜东西，也搜人", maxLength: 40, className: "flex-1 min-w-0 outline-none",
             style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, background: "transparent", border: "none", padding: "9px 0" } })),
-        h("button", { "data-wk": "nestme", onClick: () => me ? openUser(me.id) : needLogin(), className: "active:opacity-60 truncate",
-          style: { flexShrink: 0, maxWidth: 96, minHeight: 40, padding: "0 12px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } },
-          me ? me.name : "登录"),
-        h("button", { "data-wk": "nestsort", onClick: () => setSort(s => s === "new" ? "old" : "new"), className: "active:opacity-60",
-          style: { flexShrink: 0, minHeight: 40, padding: "0 10px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } },
-          sort === "new" ? "新↓" : "旧↑")),
+        h("button", { "data-wk": "nestsort", "aria-label": sort === "new" ? "现在新的在前，点一下换成旧的在前" : "现在旧的在前，点一下换成新的在前",
+          onClick: () => setSort(s => s === "new" ? "old" : "new"), className: "active:opacity-60 shrink-0",
+          style: { width: 38, height: 38, borderRadius: 999, border: "1px solid " + t.line, background: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } },
+          sort === "new" ? "新↓" : "旧↑"),
+        h("button", { "data-wk": "nestme", "aria-label": me ? "我的小窝" : "登录", onClick: () => me ? openUser(me.id) : needLogin(), className: "active:opacity-60 shrink-0",
+          // 登进来了就是一枚名字头一个字的小圆章；没登的时候「登录」两个字塞不进圆里，给它正常宽度
+          style: { width: me ? 38 : "auto", minWidth: 38, height: 38, padding: me ? 0 : "0 12px", borderRadius: 999, border: "1px solid " + t.line,
+            background: me ? t.ink : t.bg2, color: me ? t.bg : t.ink,
+            fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 600, overflow: "hidden" } },
+          me ? String(me.name || "我").slice(0, 1) : "登录")),
+      h(KindStrip, { t, kind, onPick: setKind }),
       h("div", { ref: keepScroll("nest:wall", listRef), className: "flex-1 min-h-0 overflow-y-auto px-4 pb-8" },
         people.length ? h("div", { "data-wk": "nestpeople", className: "flex flex-wrap", style: { gap: 8, padding: "4px 0 10px" } },
           people.map(u => h("button", { key: u.id, onClick: () => openUser(u.id), className: "active:opacity-60",
