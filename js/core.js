@@ -1149,5 +1149,8 @@ function keepScroll(key, also) {
     el.addEventListener("scroll", () => { if (el.__ksKey === key && (!restoring || touched)) _keepScrollMem[key] = el.scrollTop; }, { passive: true });
   };
 }
+// 线下线路选「跟随全局线下」存的值（群友 2026-11-29：线上给这个人单挑了一条以后，线下「跟上面一样」就回不到设置里的全局线下那条）。
+//   单人和群的线下设置都存它；认它的只有 app.js 的 offlineApiFor / groupOfflineApiFor
+const OFFLINE_ROUTE_GLOBAL = "__globalOffline";
 // 要它下次从顶上开始（比如换了一批内容）：忘掉这一格记着的位置
 keepScroll.forget = key => { delete _keepScrollMem[key]; };

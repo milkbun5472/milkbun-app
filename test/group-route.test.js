@@ -5,7 +5,7 @@ const R = f => require("fs").readFileSync(require("path").join(__dirname, "..", 
 const a = R("app.js"), c = R("components.js");
 test("选路：群自己那格，没挑落回全局", () => {
   assert.match(a, /const groupApiFor = gid => pickRoute\(gsFor\(gid\)\.apiId, active\);/);
-  assert.match(a, /const groupOfflineApiFor = gid => pickRoute\(gsFor\(gid\)\.offlineApiId \|\| gsFor\(gid\)\.apiId, offlineActive\);/);
+  assert.match(a, /const groupOfflineApiFor = gid => \{ const s = gsFor\(gid\); return s\.offlineApiId === OFFLINE_ROUTE_GLOBAL \? offlineActive : pickRoute\(s\.offlineApiId \|\| s\.apiId, offlineActive\); \};/);
 });
 test("六处都换过去了", () => {
   assert.match(a, /callAI\(groupApiFor\(groupId\), system \+ mcpToolHint/);

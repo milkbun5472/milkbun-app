@@ -23424,9 +23424,9 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
           h("button", { key: "g" + String(o.v), "data-wk": "gsroute", "data-on": gApiId === o.v ? "1" : "0", onClick: () => setGApiId(o.v), className: "active:opacity-70",
             style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", padding: "6px 12px", borderRadius: 999, background: gApiId === o.v ? t.ink : "transparent", color: gApiId === o.v ? t.bg2 : t.fog, border: "1px solid " + (gApiId === o.v ? t.ink : t.line) } }, o.t))),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.sub, marginTop: 16 } }, "群线下单独走"),
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 2 } }, "只管这个群的群线下。选「跟上面一样」：上面挑了就走上面那条，没挑走全局线下。"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 2 } }, "只管这个群的群线下。选「跟上面一样」：上面挑了就走上面那条，没挑走全局线下；「跟随全局线下」不管上面挑了什么，都走设置里的全局线下。"),
       h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
-        [{ v: null, t: "跟上面一样" }].concat(apiProfiles.map(p => ({ v: p.id, t: p.name || p.model || "未命名" }))).map(o =>
+        [{ v: null, t: "跟上面一样" }, { v: OFFLINE_ROUTE_GLOBAL, t: "跟随全局线下" }].concat(apiProfiles.map(p => ({ v: p.id, t: p.name || p.model || "未命名" }))).map(o =>
           h("button", { key: "go" + String(o.v), "data-wk": "gsrouteoff", "data-on": gOffApiId === o.v ? "1" : "0", onClick: () => setGOffApiId(o.v), className: "active:opacity-70",
             style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", padding: "6px 12px", borderRadius: 999, background: gOffApiId === o.v ? t.ink : "transparent", color: gOffApiId === o.v ? t.bg2 : t.fog, border: "1px solid " + (gOffApiId === o.v ? t.ink : t.line) } }, o.t)))) : null,
     ),
@@ -25892,7 +25892,7 @@ function ChatSettings({
       state: () => (roomNow && roomNow.name) || "主线" },
     { key: "route", char: "线", title: "走哪条线路", tint: "#6693c7",
       state: () => { const nm = id => { const p = (apiProfiles || []).find(x => x.id === id); return p ? (p.name || p.model || "未命名") : ""; };
-        const on = nm(apiId) || "跟随全局", off = nm(offlineApiId); return off && offlineApiId !== apiId ? on + " · 线下 " + off : on; } },
+        const on = nm(apiId) || "跟随全局", off = offlineApiId === OFFLINE_ROUTE_GLOBAL ? "跟随全局线下" : nm(offlineApiId); return off && offlineApiId !== apiId ? on + " · 线下 " + off : on; } },
     { key: "danger", char: "清", title: "拉黑与清空", tint: "#a8564a",
       state: () => iBlocked ? "已拉黑 " + cNm : "未拉黑 · 也可以清空这段记录" }
   ];
@@ -26124,9 +26124,9 @@ function ChatSettings({
         h("button", { key: String(o.v), onClick: () => setApiId(o.v), className: "active:opacity-70",
           style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", padding: "6px 12px", borderRadius: 999, background: apiId === o.v ? t.ink : "transparent", color: apiId === o.v ? t.bg2 : t.fog, border: "1px solid " + (apiId === o.v ? t.ink : t.line) } }, o.t))),
     h(Eyebrow, { style: { marginTop: 16, marginBottom: 2 } }, "线下见面单独走"),
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 4 } }, "只管跟 " + cNm + " 的单人线下见面。选「跟上面一样」就是线上线下同一条。"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 4 } }, "只管跟 " + cNm + " 的单人线下见面。选「跟上面一样」就是线上线下同一条；「跟随全局线下」走设置里「线下与创作模型」那条，不管上面挑了什么。"),
     h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
-      [{ v: null, t: "跟上面一样" }].concat(apiProfiles.map(p => ({ v: p.id, t: p.name || p.model || "未命名" }))).map(o =>
+      [{ v: null, t: "跟上面一样" }, { v: OFFLINE_ROUTE_GLOBAL, t: "跟随全局线下" }].concat(apiProfiles.map(p => ({ v: p.id, t: p.name || p.model || "未命名" }))).map(o =>
         h("button", { key: "off" + String(o.v), "data-wk": "csrouteoff", "data-on": offlineApiId === o.v ? "1" : "0", onClick: () => setOfflineApiId(o.v), className: "active:opacity-70",
           style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", padding: "6px 12px", borderRadius: 999, background: offlineApiId === o.v ? t.ink : "transparent", color: offlineApiId === o.v ? t.bg2 : t.fog, border: "1px solid " + (offlineApiId === o.v ? t.ink : t.line) } }, o.t))))
     // ⚠️只配了一条线路时，上面整块是 null——原来这一格就是空的，点进来什么都没有，
