@@ -15702,7 +15702,7 @@ function CouplePacts({ partner, pacts, onClose, onSetDue, onAdd, onBack }) {
         h(Eyebrow, null, characterText(partner, "他说好要来找你的")),
         due.filter(x => !x.memId).map(x => h("div", { key: x.id, className: "flex items-center", style: { gap: 10, padding: "9px 0", borderBottom: "1px solid rgba(140,115,70,.18)" } },
           h("span", { "aria-hidden": "true", style: { width: 4, height: 4, borderRadius: 999, background: "#a83c30", flexShrink: 0 } }),
-          h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.8 } }, x.about),
+          h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.8 } }, (typeof transShow === "function" ? transShow(x.about) : x.about)),
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.tint, flexShrink: 0 } }, leftOf(x.dueTs))))) : null));
 }
 // 我们的存钱罐（她 2026-10-10 转群友：「情侣空间能不能开个共同账户，那种互相往里放钱的」）。
@@ -19062,7 +19062,7 @@ function IfRoom({ partner, lines, uName, busy, bgBusy, shotBusy, photos, onOpen,
                     h("div", { className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: "calc(16.5px * var(--app-fs, 1))", color: IF_INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, STX(x.title)),
                     h("span", { style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(9.5px * var(--app-fs, 1))", color: IF_DIM } }, (x.beats || []).length + " 拍")),
                   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: IF_DIM, lineHeight: 1.6, marginTop: 4 } }, x.premise),
-                  x.about ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#a99ccb", marginTop: 5, lineHeight: 1.6 } }, "探的是：" + x.about) : null,
+                  x.about ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#a99ccb", marginTop: 5, lineHeight: 1.6 } }, "探的是：", (typeof transShow === "function" ? transShow(x.about) : x.about)) : null,
                   x.dim && (window.IfKit || {}).dimZh ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: IF_DIM, marginTop: 3, opacity: .75 } }, "动的是：" + window.IfKit.dimZh(x.dim)) : null,
                   x.endedAt ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: IF_DIM, marginTop: 5 } },
                     "已收 · " + (x.outcome === "mem" ? "记进了记忆库" : x.outcome === "seed" ? "留成了一个念头" : "只留在馆里")) : null),
@@ -19216,7 +19216,7 @@ function IfRoom({ partner, lines, uName, busy, bgBusy, shotBusy, photos, onOpen,
             h("button", { onClick: () => setSide(false), className: "active:opacity-60 shrink-0", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: IF_DIM, marginLeft: 10 } }, "收起")),
           // 侧栏里也要看得见这条线是什么——她 2026-08-31：「一进去一脸懵」
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: IF_DIM, lineHeight: 1.7, marginTop: 4 } }, line.premise),
-          line.about ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#a99ccb", lineHeight: 1.7, marginTop: 5 } }, "探的是：" + line.about) : null,
+          line.about ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#a99ccb", lineHeight: 1.7, marginTop: 5 } }, "探的是：", (typeof transShow === "function" ? transShow(line.about) : line.about)) : null,
           line.dim && (window.IfKit || {}).dimZh ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: IF_DIM, marginTop: 4, opacity: .8 } },
             "这条动的是：" + window.IfKit.dimZh(line.dim)) : null,
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: IF_DIM, letterSpacing: ".05em", marginTop: 8 } }, "前面说过的")),

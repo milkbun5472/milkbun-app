@@ -712,7 +712,7 @@
             // 引号压在左边，跟上面那两段一眼分得开——它是【谁说过的话】，不是裁判的话。
             (v.best && v.best.quote) ? h("div", { style: { position: "relative", marginTop: 15, paddingTop: 13, borderTop: "1px dashed rgba(255,255,255,.16)" } },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: 3, color: "#6f6a5f", marginBottom: 9 } }, "最狠的那一句"),
-              h("div", { style: { borderLeft: "2px solid #f0c67a", paddingLeft: 11, fontFamily: "'Noto Serif SC',serif", fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.9, color: "#f4f1e9" } }, v.best.quote),
+              h("div", { style: { borderLeft: "2px solid #f0c67a", paddingLeft: 11, fontFamily: "'Noto Serif SC',serif", fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.9, color: "#f4f1e9" } }, (typeof transShow === "function" ? transShow(v.best.quote) : v.best.quote)),
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#8d877a", marginTop: 8 } },
                 "—— " + (v.best.name || "台上") + (v.best.why ? "　" + v.best.why : ""))) : null);
   }

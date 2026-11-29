@@ -3317,7 +3317,7 @@ function HealthView({ d, char, t, onBack, onRefresh, refreshing, onPeek, vitals,
         c.tag ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: alert ? HEALTH_ALERT : HEALTH_DIM } }, PTX(c.tag)) : null) : null,
       c.note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.8, color: HEALTH_BODY, marginTop: 7, paddingLeft: 9 } }, PTX(c.note)) : null,
       statGrid(c.stats),
-      c.quote ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.8, color: HEALTH_DIM, marginTop: 9, paddingLeft: 9, fontStyle: "italic" } }, "「" + c.quote + "」") : null);
+      c.quote ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.8, color: HEALTH_DIM, marginTop: 9, paddingLeft: 9, fontStyle: "italic" } }, "「", (typeof transShow === "function" ? transShow(c.quote) : c.quote), "」") : null);
   };
   // 一整档＝一张化验单：白纸、上下两道横杠夹着一行表头、里面一行一项。
   // 表头那两道杠是化验单最认得出来的那个记号（上粗下细），比什么图标都管用。

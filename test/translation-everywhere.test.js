@@ -1,3 +1,4 @@
+// 以后新功能都要记得带上翻译（她 2026-11-29 又问「我们说好的那里也有译文吗」：约定那一句 .about 漏了，字段名单补上 about/quote/said/words/answer/plea/comment）
 // 以后新功能都要记得带上翻译（她 2026-11-29：「我已经来来回回无数次让你把所有翻译都接上了 但是每次都会有漏」「加个测试」）
 //
 // 守两头：
@@ -7,7 +8,7 @@
 //   新加一处没套的，这条就红：是角色／别人写给她看的字 → 套 transShow；真不是（数字、id、系统自己的标签）→ 写进下面 ALLOW 并写清为什么。
 const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path");
 const dir = path.join(__dirname, "..", "js");
-const RE = /\}\s*\}\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+(?:text|note|say|letter|reply|content|caption|message|summary|why|line|ask|wager|reason|what|secret|story|body))(?:\s*\|\|\s*"[^"]*")?\s*\)/g;
+const RE = /\}\s*\}\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+(?:text|note|say|letter|reply|content|caption|message|summary|why|line|ask|wager|reason|what|secret|story|body|about|quote|said|words|answer|plea|comment))(?:\s*\|\|\s*"[^"]*")?\s*\)/g;
 // 不走 transShow 的几处（给自定义组件当参数、不是直接出屏的那几格）：文件 + 表达式
 const ALLOW = new Set([
   // 例："xxx.js item.text" —— 写清为什么不是写给她看的字
@@ -21,7 +22,7 @@ test("出屏：像是人写的字一律过 transShow", () => {
   assert.deepStrictEqual(raw, [], "这几处直接把字塞进卡片、没过翻译出口：是写给她看的就套 transShow，不是就加进 ALLOW 写清为什么");
 });
 // 前面挂一截标签再拼上去的（「批：」+ x.text、「「」+ x.note + 「」」）也算：标签照写，那一截过 transShow
-const RE2 = /\} \}, "[^"]{0,12}" \+ ((?:[\w$]+\.)+(?:text|note|say|letter|reply|content|caption|message|summary|why|line|ask|wager|reason|what|secret|story|body))\b(?![.\w(])/g;
+const RE2 = /\} \}, "[^"]{0,12}" \+ ((?:[\w$]+\.)+(?:text|note|say|letter|reply|content|caption|message|summary|why|line|ask|wager|reason|what|secret|story|body|about|quote|said|words|answer|plea|comment))\b(?![.\w(])/g;
 test("出屏：「标签 + 人写的字」那种拼法也要过 transShow", () => {
   const raw = [];
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".js"))) {
