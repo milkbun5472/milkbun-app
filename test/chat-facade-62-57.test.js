@@ -26,8 +26,10 @@ test("消息列表：灰地白格，顶栏走公共 Head，24px 自写大标题�
   assert.ok(!/fontSize: "calc\(24px \* var\(--app-fs, 1\)\)"/.test(seg), "24px 的自写大标题还在");
   // 建群的 ＋ 还在（挪进了 Head 右槽），可点区不缩水
   // 2026-11-14 加号左边多了一颗限时动态的小头像，＋ 还是那颗
-  assert.match(seg, /tab === "chats" \? h\("div"[\s\S]{0,1200}h\("button", \{\s*onClick: onNewGroup/, "聊天 tab 右上的 ＋ 丢了");
-  assert.match(cut(seg, "onClick: onNewGroup", "IPlus"), /height: 34/, "＋ 的可点高度没了");
+  // 2026-11-20 ＋ 点开是个小菜单（新建群聊／创建频道），没有频道入口时还是直接建群
+  assert.match(seg, /tab === "chats" \? h\("div"[\s\S]{0,1200}h\("button", \{\s*"data-wk": "mlplus",\s*onClick: \(\) => onNewSpace \? setPlusMenu\(v => !v\) : onNewGroup\(\)/, "聊天 tab 右上的 ＋ 丢了");
+  assert.match(seg, /\["新建群聊", "[^"]*", \(\) => onNewGroup\(\)\]/, "＋ 菜单里没有新建群聊");
+  assert.match(cut(seg, '"data-wk": "mlplus"', "IPlus"), /height: 34/, "＋ 的可点高度没了");
   // 「我」那页的卡片跟着翻过来：白卡压灰地（原来是 t.bg 卡压 t.bg2 壳，翻壳必须翻卡）
   const me = cut(seg, 'tab === "me"', 'tab === "contacts"');
   assert.ok(!/background: t\.bg,/.test(me), "「我」那页还有随旧壳配色的灰卡");

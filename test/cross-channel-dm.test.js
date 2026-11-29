@@ -77,7 +77,8 @@ test("模型仍给字符串时也要拆开，不能退回一整段", () => {
 
 // v54.32：① 一发群聊顾朝就私聊 ② 封闭群不该开放互通
 test("封闭群不许牵线到私聊——记忆不进也不出", () => {
-  assert.match(app, /const gDmMembers = gs\.memoryInterop\s*\n?\s*\? members\.filter/,
+  // 2026-11-21 树洞也不许牵线（私聊找上门＝掀了她的马甲），挂在同一道闸上
+  assert.match(app, /const gDmMembers = gs\.memoryInterop(?: && !\(group && group\.chKind === "treehole"\))?\s*\n?\s*\? members\.filter/,
     "群→私聊要先看这个群开没开记忆互通");
   assert.match(app, /封闭群（没开记忆互通）是密封空间：记忆不进也不出/);
   // 反方向同理：私聊里的话不许投进封闭群

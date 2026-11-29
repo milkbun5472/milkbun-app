@@ -26,7 +26,7 @@ test("本体模式：申请信写进手机通道，条件跟普通角色一样",
 // 她 2026-10-10 转群友：「本体还是不填，ooc 让他填答应了不改」「思考链有，正文没有」「好感度也要动」
 test("本体模式：开了「每轮都留」就三样都写进示例、不再说不留也行；默认关", () => {
   assert.match(app, /const _bodyFill = _bodyOnly && _s\.bodyFillState === true;/);
-  assert.match(app, /\(_bodyFill \? ",\\"mood\\":\{\\"label\\":\\"此刻中文心情词\\"\},\\"thought\\":\\"一句没说出口的念头\\",\\"affinityDelta\\":0"/);
+  assert.match(app, /\(_bodyFill \? ",\\"mood\\":\{\\"label\\":\\"此刻中文心情词\\"\},\\"thought\\":\\"没说出口的念头\\",\\"affinityDelta\\":0"/);
   assert.match(app, /\(_bodyFill \? "mood、thought、affinityDelta 每轮都写：/);
   assert.match(app, /bodyFillState: s\.bodyFillState === true,/);
   const comp = fs.readFileSync(__dirname + "/../js/components.js", "utf8");

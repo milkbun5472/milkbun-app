@@ -61,7 +61,11 @@ test('公共手动播放器：停止或卸载后，迟到的合成不能播放',
   const i = src.indexOf('function useTtsPlayer('), body = src.slice(i, src.indexOf('\n}\n', i) + 3);
   for (const unmount of [false, true]) {
     let resolve, urls = 0, plays = 0, done = 0; const cleanup = [];
-    const player = new Function('useState', 'useRef', 'useEffect', 'Audio', 'ttsSpeak', 'markTtsCached', 'URL', body + ';return useTtsPlayer();')(
+    // 播放器现在把合成交给 engine.js 的 ttsPlayStream（长文边放边合成），用那一份真身，不另编
+    const eng = fs.readFileSync('js/engine.js', 'utf8'), si = eng.indexOf('async function ttsPlayStream(');
+    const stream = eng.slice(si, eng.indexOf('\n}\n', si) + 3);
+    const player = new Function('useState', 'useRef', 'useEffect', 'Audio', 'ttsSpeak', 'markTtsCached', 'URL',
+      'const ttsMarkForSynth = s => s, ttsSplitLong = s => [s];\n' + stream + body + ';return useTtsPlayer();')(
       v => [v, () => {}], v => ({ current: v }), f => cleanup.push(f()),
       class { play() { plays++; return Promise.resolve(); } pause() {} },
       () => new Promise(r => resolve = r), () => {}, { createObjectURL() { urls++; return 'fixture'; }, revokeObjectURL() {} });

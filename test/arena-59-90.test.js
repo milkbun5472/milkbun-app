@@ -80,8 +80,9 @@ test("连点两下不许白花两次钱（她按次计费）", () => {
 });
 
 test("发言卡里不许再套一层滚动（mobile-ui-layout §3：一个区域只留一个主滚动容器）", () => {
-  const i = dbt.indexOf("const turnCard = function (tn, k) {");
-  const src = dbt.slice(i, dbt.indexOf("\n    };", i));
+  // 发言卡搬进了公共的 DebTurnCard（别处摆同一个擂台共用这一份），turnCard 只是转手
+  const i = dbt.indexOf("function DebTurnCard(props) {");
+  const src = dbt.slice(i, dbt.indexOf("\n  }\n", i));
   assert.ok(src.indexOf("maxHeight: 300") < 0 && src.indexOf("overflowY") < 0, "卡片里又套了个小滚动区，会跟整页抢手势");
   assert.match(src, /whiteSpace: "pre-wrap"/, "换行丢了");
 });
@@ -95,11 +96,12 @@ test("底栏只吃 0.4 条安全区（mobile-ui-layout §2：不许 env + Npx �
 // 判据（tabs-not-plain-pills.md）：一排头像＋一列左边带色条的卡片＋一个深色评论区，
 // 原样搬进任何一个 app 都成立——那就是没设计。
 test("台子：台面那条线横过所有人，立场牌挂在台前的台裙上", () => {
-  const i = dbt.indexOf("const stage = h(");
-  const src = dbt.slice(i, dbt.indexOf("\n    // ── 发言", i));
+  // 台子搬成了公共的 DebStage（她 2026-11-22：哪儿摆擂台都用这一个），stage 只是转手
+  assert.match(dbt, /const stage = h\(DebStage, /, "单机这边没用公共那一块台子");
+  const src = dbt.slice(dbt.indexOf("function DebStage(props) {"), dbt.indexOf("\n  }\n", dbt.indexOf("function DebStage(props) {")));
   // ⚠️冻的是「所有人共用同一个高度」，不是某个数字：v59.97 起它随收/放两档变
   // v73.19 挂了台下票数就整体往下让一行（她 2026-09-23 的投票）——仍是所有人共用的那一个数
-  assert.match(dbt, /const HEAD_H = \(stageOpen \? \d+ : \d+\) \+ \(anyVotes \? \d+ : 0\);/, "台面那条线没有一个固定的高度，几个人就会各站各的高度");
+  assert.match(dbt, /const HEAD_H = \(stageOpen \? \d+ : \d+\) \+ \(anyVotes \? \d+ : 0\)[,;]/, "台面那条线没有一个固定的高度，几个人就会各站各的高度");
   assert.match(src, /top: HEAD_H, bottom: 0[\s\S]{0,360}borderTop: "3px solid " \+ t\.ink/, "没有台面那条线／台裙");
   assert.match(src, /boxShadow: "0 5px 9px -6px rgba\(38,34,28,\.85\)"/, "台面底下没有影子，就只是一条分割线");
   assert.match(src, /width: 1, height: stageOpen \? 7 : 4, background: p\.color/, "立场牌没有挂绳，它是浮着的不是挂着的");
@@ -112,8 +114,9 @@ test("台子：台面那条线横过所有人，立场牌挂在台前的台裙�
 });
 
 test("发言：台上那个人面前那块名牌，不是左边一条色边的通用卡片", () => {
-  const i = dbt.indexOf("const turnCard = function (tn, k) {");
-  const src = dbt.slice(i, dbt.indexOf("\n    };", i));
+  // 发言卡搬进了公共的 DebTurnCard（别处摆同一个擂台共用这一份），turnCard 只是转手
+  const i = dbt.indexOf("function DebTurnCard(props) {");
+  const src = dbt.slice(i, dbt.indexOf("\n  }\n", i));
   assert.match(src, /borderRadius: "5px 5px 0 0", borderBottom: "3px solid " \+ tn\.color/, "名牌不是名牌");
   assert.match(src, /borderRadius: "0 11px 11px 11px"/, "卡片左上角没有被名牌压住，两块就接不上");
   assert.ok(src.indexOf('borderLeft: "3px solid " + tn.color') < 0, "又变回左边一条色边的通用卡片了");
@@ -164,10 +167,11 @@ test("台下可以有路人，但弹幕那一套不许回来：路人开场就�
 });
 
 test("场边那一声长在台边上，不是又一列气泡；分歧只是一行注脚", () => {
-  const i = dbt.indexOf("const sideBlock = function");
-  const side = dbt.slice(i, dbt.indexOf("const focusBlock = function", i));
+  // 场边那一声搬进了公共的 DebSideBlock，sideBlock 只是转手
+  assert.match(dbt, /const sideBlock = function \(side, k\) \{ return h\(DebSideBlock, /);
+  const side = dbt.slice(dbt.indexOf("function DebSideBlock(props) {"), dbt.indexOf("\n  }\n", dbt.indexOf("function DebSideBlock(props) {")));
   assert.match(side, /borderLeft: "2px solid " \+ t\.line/, "台子那条边没了，它就成了又一列气泡");
-  assert.match(side, /"台边 · "/);
+  assert.match(side, /props\.label \|\| "台边 · "/);
   assert.match(side, /fontSize: "calc\(12px \* var\(--app-fs, 1\)\)"/, "比台上还大就喧宾夺主了");
   // 分歧从「一张带字距标签的卡」降成一行小字
   const fb = dbt.slice(dbt.indexOf("const focusBlock = function"), dbt.indexOf("// 旧存档不删数据"));
@@ -191,9 +195,12 @@ test("判定：吊在台子上方那块记分牌", () => {
   const src = dbt.slice(i, i + 1600);
   assert.match(src, /left: "26%", top: -18, width: 1, height: 18/, "少了吊绳，牌子就不是吊着的");
   assert.match(src, /right: "26%", top: -18, width: 1, height: 18/);
-  assert.match(src, /background: "#1e1d1b"[\s\S]{0,400}boxShadow: "0 12px 26px rgba\(0,0,0,\.3\)"/, "记分牌不是牌子");
-  assert.match(src, /color: "#f0c67a"/, "胜者名字没有单独立起来");
-  assert.ok(src.indexOf("⚖ 裁判判定") < 0 && src.indexOf("胜者：") < 0, "还是原来那张通用卡片");
+  // 牌子本身搬进了公共的 DebVerdictBoard（吊绳留在台子这一边）
+  assert.match(src, /h\(DebVerdictBoard, \{ t: t, v: s\.verdict \}\)/, "吊绳下面挂的不是那块记分牌");
+  const board = dbt.slice(dbt.indexOf("function DebVerdictBoard(props) {"), dbt.indexOf("\n  }\n", dbt.indexOf("function DebVerdictBoard(props) {")));
+  assert.match(board, /background: "#1e1d1b"[\s\S]{0,400}boxShadow: "0 12px 26px rgba\(0,0,0,\.3\)"/, "记分牌不是牌子");
+  assert.match(board, /color: "#f0c67a"/, "胜者名字没有单独立起来");
+  assert.ok(src.indexOf("⚖ 裁判判定") < 0 && src.indexOf("胜者：") < 0 && board.indexOf("⚖ 裁判判定") < 0 && board.indexOf("胜者：") < 0, "还是原来那张通用卡片");
 });
 
 test("落地页：一场是一张场次单，判完的盖一枚歪着的章", () => {
@@ -239,7 +246,7 @@ test("三处的 maxTokens 都放开了，而且写在一个地方、写清了为
   });
   // 论坛十处全部改用那份表，一个散落的小数字都不许留
   assert.equal((app.match(/maxTokens: FTOK\./g) || []).length, 13, "论坛还有没接上那份表的");  // v75.678：论坛私信加微信那一枪是第 13 处  // v74.909：小号私信角色那一枪是第 12 处  // v74.041：刷私信那一枪原来压根没写 maxTokens，接上表是第 11 处
-  assert.equal((stu.match(/maxTokens: TOK\./g) || []).length, 16, "一起学还有没接上那份表的");   // v76.38x 自习室开口那一枪是第 16 处  // v76.252 学习计划（死线+学习量）那一枪是第 15 处  // v74.664 我来教：开课／回合／出题／答题／评教卡 五处
+  assert.equal((stu.match(/maxTokens: TOK\./g) || []).length, 19, "一起学还有没接上那份表的");   // 自习室／小测那几枪新接的三处，到 19 处   // v76.38x 自习室开口那一枪是第 16 处  // v76.252 学习计划（死线+学习量）那一枪是第 15 处  // v74.664 我来教：开课／回合／出题／答题／评教卡 五处
   // 擂台两处按人数算的，底要够厚
   assert.match(dbt, /const budget = Math\.min\(32000, 12000 \+ chars\.length \* 3000\);/, "台上那一轮是全场最长的一次输出，底给薄了会写一半停住");
   assert.match(dbt, /maxTokens: Math\.min\(24000, 10000 \+ chars\.length \* 1500\)/, "判词加每人一段感言，一次出，给紧了会断在感言中间");
@@ -264,7 +271,7 @@ test("字数：人设不许再按固定字数砍，照群聊那套按在场人�
   assert.match(dbt, /const personaFor = \(persona, n\) => \(typeof groupPersonaBudget === "function" && typeof groupPersonaText === "function"\)\s*\? groupPersonaText\(persona, groupPersonaBudget\(n\)\)/,
     "没有复用群聊那份预算表，又自己拍了一个数");
   // 三处吃人设的都要走它：分立场、上台发言、赛后感言
-  assert.equal((dbt.match(/personaFor\(/g) || []).length, 7, "吃人设的七处（抽题／分立场／上台发言／场边／裁判×2／赛后感言）没都走它");
+  assert.equal((dbt.match(/personaFor\(/g) || []).length, 10, "吃人设的十处（抽题×2／分立场／上台发言／场边／裁判×2／赛后感言，加上给别处摆台子用的挑边／台下一声／感言三处）没都走它");
   assert.ok(!/persona \|\| "（无设定）"\)\.slice\(0, 400\)/.test(dbt), "分立场那一处还在砍到 400 字");
   assert.ok(!/\.slice\(0, 500\) \+/.test(dbt), "上台发言那一处还在砍到 500 字");
   assert.ok(!/\.slice\(0, 120\) \+ "）"/.test(dbt), "赛后感言那一处还在砍到 120 字");
@@ -301,7 +308,7 @@ test("裁判多答两栏：他们其实在吵的是什么、最狠的那一句",
   // 记分牌上要显示，而且那一句要看得出是【谁说过的话】不是裁判的话
   assert.match(dbt, /"他们其实在吵的是"/);
   assert.match(dbt, /"最狠的那一句"/);
-  assert.match(dbt, /borderLeft: "2px solid #f0c67a"[\s\S]{0,280}s\.verdict\.best\.quote/, "那一句没跟裁判自己的话分开");
+  assert.match(dbt, /borderLeft: "2px solid #f0c67a"[\s\S]{0,280}v\.best\.quote/, "那一句没跟裁判自己的话分开");
 });
 
 // v73.318 起分享走「聊天记录」那张现成的转发卡（她 2026-09-23：「擂台分享也做成卡吧不然太长了」）；
@@ -372,7 +379,7 @@ test("每一颗收台键的字都要一样（v59.99 起有三颗：旁观局那�
 // 牌子开场放下来给你看一眼，看完就收上去，你才好看戏。
 test("立场牌会收起来：放下来时不锁行数，收起来时只占一条", () => {
   const i = dbt.indexOf("const HEAD_H = ");
-  const j = dbt.indexOf("\n\n    // ── 发言", i);
+  const j = dbt.indexOf("\n  }\n", i);   // 台子搬进了公共的 DebStage
   assert.ok(i > 0 && j > i, "抠不出台子那一段");   // anchor-on-code：切空了会一路切到文件末尾
   const st = dbt.slice(i, j);
   // ⚠️放下来的时候【不许锁行数】——锁了就是「看不全」
@@ -381,7 +388,7 @@ test("立场牌会收起来：放下来时不锁行数，收起来时只占一�
     "收起来那一档没有收成一条");
   // 台子整体跟着缩：头像那一段和挂绳都要变矮，不然「收起来」省不下多少
   assert.match(dbt, /const HEAD_H = \(stageOpen \? 50 : 42\)/);
-  assert.match(dbt, /const AV = stageOpen \? 29 : 24;/);
+  assert.match(dbt, /[ ,]AV = stageOpen \? 29 : 24;/);
   assert.match(st, /height: stageOpen \? 7 : 4/);
   // 人一多要能挤：写死 width 的话四个人就撑出屏幕
   assert.match(st, /flex: "1 1 0", minWidth: 0, maxWidth: 104/, "列宽写死了，人一多就撑出去");

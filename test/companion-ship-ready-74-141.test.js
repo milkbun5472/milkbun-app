@@ -11,14 +11,18 @@ const pet = R("apps/companion/pet.mjs"), shell = R("js/companion.js"), app = R("
 
 test("看不见就真的停：它是全 app 唯一常驻的 WebGL", () => {
   assert.match(pet, /document\.addEventListener\('visibilitychange'/);
-  assert.match(pet, /if\(document\.hidden\)\{(?:cancelTouch\(\);interactions\.reset\(\);)?r\.setAnimationLoop\(null\);return;\}/, "切后台要真停，不是只跳过一帧");
+  // 悬浮那只改成自己掐表（setTimeout 按 FRAME 排下一帧），不走 rAF：切后台时把那只表清掉才算真停
+  assert.match(pet, /if\(document\.hidden\)\{(?:cancelTouch\(\);interactions\.reset\(\);)?if\(mode==='float'\)syncFloatLoop\(\);else r\.setAnimationLoop\(null\);return;\}/, "切后台要真停，不是只跳过一帧");
+  assert.match(pet, /if\(document\.hidden\|\|[^\n]*\)\{\n\s*clearTimeout\(floatTimer\);floatTimer=null;return;/, "悬浮那只切后台还在排下一帧");
   // 回到前台不许从半个动作里接着演
-  assert.match(pet, /act=null;[^\n]*lastT=clock\.getElapsedTime\(\);nextAt=lastT\+1;lastDraw=-1;r\.setAnimationLoop\(frame\)/);
+  assert.match(pet, /act=null;[^\n]*lastT=clock\.getElapsedTime\(\);nextAt=lastT\+1;lastDraw=-1;if\(mode==='float'\)syncFloatLoop\(\);else r\.setAnimationLoop\(frame\)/);
 });
 
 test("悬浮那只按 12 帧画（指甲盖大小；她 2026-11-18 嫌发热，从 24 再降一半）", () => {
   assert.match(pet, /const FRAME=mode==='float'\?1\/12:1\/40;/);
-  assert.match(pet, /if\(t-lastDraw<FRAME\)return;/);
+  // 悬浮那只按 FRAME 掐表排下一帧；陪伴页那只照旧在 rAF 里按 FRAME 跳帧
+  assert.match(pet, /const delay=Math\.max\(0,\(FRAME-clock\.getElapsedTime\(\)\+lastDraw\)\*1000\);/);
+  assert.match(pet, /if\(mode!=='float'&&t-lastDraw<FRAME\)return;lastDraw=t;/);
 });
 
 test("小人下不来要说人话、要能重试——不许永远挂在「来的路上」", () => {
@@ -33,7 +37,9 @@ test("小人下不来要说人话、要能重试——不许永远挂在「来�
 
 test("5MB 的小人第一次要下：有进度，别让人猜是不是坏了", () => {
   assert.match(pet, /type:'pet-progress'/);
-  assert.match(pet, /Math\.round\(e\.loaded\/e\.total\*100\)/);
+  // 下载进度在公共的 loadTravelerSource 里算（小家、邮局、火车共用），pet 只转成百分比
+  assert.match(R("apps/fairy-garden/traveler.mjs"), /if\(e\?\.total\)onProgress\?\.\([.\d]*\*?e\.loaded\/e\.total\)/);
+  assert.match(pet, /loadTravelerSource\(progress=>parent\.postMessage\(\{type:'pet-progress',pct:Math\.min\(99,Math\.round\(progress\*100\)\)\}/);
   assert.match(shell, /小人在来的路上… " \+ \(petState\.pct \|\| 0\) \+ "%/);
 });
 

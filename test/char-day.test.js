@@ -172,7 +172,7 @@ test('虚拟纪元零点与半小时时区可读；缺钟或异常钟退回现�
  f.env.vclockMap=()=>{throw Error('bad clock');};const frame=f.C.characterFrame(f.c,real);assert.equal(frame.virtual,false);assert.equal(frame.at,real);assert.equal(W.active,'c2');
 });
 test('未指定角色时区时，跳到冬季仍与设备角色钟的当地小时一致',()=>{
- const previous=process.env.TZ;process.env.TZ='America/Winnipeg';
+ const previous=process.env.TZ;process.env.TZ='America/Chicago';   // 要一个还在换夏令时的时区（新 tzdata 里 Winnipeg 已全年不换，测不出季节跳变）
  try{const f=setup(),real=Date.parse('2026-10-09T15:30:00Z'),base=Date.parse('2026-11-21T16:30:00Z');roleClock(f,{main:{on:true,base,at:real,speed:0}});
  const char={id:'c1'},frame=f.C.characterFrame(char,real);assert.equal(frame.minute,630);assert.equal(frame.offset,-360);const s=f.K.dayState(char,f.plans().c1,real);assert.equal(s.time,'10:30');assert.equal(s.slot.title,'核对军报');assert.equal(s.slot.startAt,Date.parse('2026-11-21T16:00:00Z'));assert.equal(s.sourceDay,'2026-10-09');
  }finally{if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous;}
