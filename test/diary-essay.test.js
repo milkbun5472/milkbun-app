@@ -21,3 +21,9 @@ test("日记页分两页：日记／随记，各翻各的", () => {
   const ts = R("js/theme-studio.js");
   ["dibooktabs", "dibooktab", "diessaynote", "diessaypen"].forEach(k => assert.ok(ts.includes('["' + k + '", "'), k + " 没登记"));
 });
+test("随记全文：题目在上，日子收成小字", () => {
+  const scr = R("js/screens-ui.js");
+  assert.match(scr, /const essay = entry\.kind === "essay";/);
+  assert.match(scr, /"data-wk": "diessayhead"/);
+  assert.ok(R("js/theme-studio.js").includes('["diessayhead", "'));
+});
