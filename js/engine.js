@@ -9795,7 +9795,20 @@ function accountCount(x) {
   const mul = { 万: 1e4, w: 1e4, W: 1e4, 千: 1e3, k: 1e3, K: 1e3, 亿: 1e8 }[m[2]] || 1;
   return Math.round(parseFloat(m[1]) * mul);
 }
+// 表情标记写进了中译那半句（群友 2026-11-29 截图：粤语那句干干净净，「| 这次真的分开两下按，bb你再看看[表情] 奴才知错了~」——
+//   译文是另存的字幕、不进认表情那一步，表情就成了译文里的两个字，图一张都没发）。
+//   劈完把译文里的「[表情] 关键词」摘出来放进 emote：拆泡那两处（单聊、群聊）把它当原文后面单独一泡，照常被认成表情发出去，译文只留说的话。原文里已经有的就不再摘
 function splitBilingual(text, hanLang) {
+  const BI_EMOTE_RE = /\s*[\u3010\[\uff3b]\s*\u8868\u60c5(?:\u5305)?\s*[\u3011\]\uff3d]\s*[:\uff1a]?\s*([\s\S]*)$/;
+  function liftBilingualEmote(r) {
+    if (!r || typeof r.zh !== "string") return r;
+    const m = BI_EMOTE_RE.exec(r.zh); if (!m) return r;
+    const kw = m[1].trim(), zh = r.zh.slice(0, m.index).trim();
+    const hasTag = BI_EMOTE_RE.test(String(r.text || ""));
+    return Object.assign({}, r, { zh: zh, emote: hasTag || !kw ? "" : "[表情] " + kw.split("\n")[0].trim() });
+  }
+  return liftBilingualEmote(splitBilingualRaw(text, hanLang));
+  function splitBilingualRaw(text, hanLang) {
   // 全角竖线也是那根竖线（群友 2026-11-03：「加竖线为啥没被识别成翻译」——全角 ｜ 没认）。下面 joinBilingualLines 同一句
   const t = String(text == null ? "" : text).replace(/[｜│︱┃]/g, "|");
   const br = typeof bracketBilingual === "function" ? bracketBilingual(t) : null;
@@ -9819,6 +9832,7 @@ function splitBilingual(text, hanLang) {
   // 译文那半截剥掉念给语音听的停顿记号（她 2026-11-04：「全部翻译的地方都弄了吧」）——原文留着，TTS 还要照它停。
   //   劈双语只有这一处，所有译文（气泡、心声、通话字幕、线下、查手机……）都从这儿出来
   return { text: orig, zh: zh.indexOf("<#") >= 0 && typeof stripPauseMarks === "function" ? stripPauseMarks(zh).trim() : zh };
+  }
 }
 // 一段里好几对「原文 | 中文」接着写（群友 2026-11-10 论坛截图：韩文帖子「…무죄임? ——|不过要是…也算无罪吧? ——…」）：
 //   两根竖线中间那截是【上一句的中译 + 下一句的原文】，拿最后一个汉字劈开。只认原文里一个汉字都没有的外语（韩、英、俄这些）；

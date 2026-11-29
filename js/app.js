@@ -15246,7 +15246,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const parts = _splitOn ? splitLongBubble(bi ? bi.text : w, bi ? false : _commaOk) : [bi ? bi.text : w];
         // 键要归一化：②.5 那一步会削掉句尾那个句号，原样存就对不上了
         if (bi && parts.length) bilingualSpread(parts, bi.zh, _commaOk).forEach((z, k) => { if (z) _biZh.set(bilingualKey(parts[k]), z); else _biCovered.add(bilingualKey(parts[k])); });
-        return acc.concat(parts);
+        return acc.concat(parts, bi && bi.emote ? [bi.emote] : []);
       }, []);
       // 「第一：」挂在上一泡尾巴上的，挪到下一泡开头（2026-11-01）
       if (typeof moveDanglingLeads === "function") words = moveDanglingLeads(words);
@@ -18005,7 +18005,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
                 const bi = gBiOn ? splitBilingual(x, hanLangOf(spk)) : null;
                 const parts = splitLongBubble(bi ? bi.text : x, bi ? false : gAllowComma);   // 带译文的不按逗号拆，跟单聊同一条
                 if (bi && parts.length) bilingualSpread(parts, bi.zh, gAllowComma).forEach((z, k) => { if (z) gBiZh.set(bilingualKey(parts[k]), z); else gBiCovered.add(bilingualKey(parts[k])); });
-                return acc.concat(parts);
+                return acc.concat(parts, bi && bi.emote ? [bi.emote] : []);   // 写进译文里的表情摘出来单独一泡（engine.js liftBilingualEmote）
               }, []);
             let gBubbles = gLines.length ? gLines : [stripAiStamp(item.text || "")].filter(Boolean);
             // 最后兜一道（跟单聊同一条）：又长又只靠空格断句的，再拆一次；带译文的不动
