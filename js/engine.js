@@ -2092,7 +2092,7 @@ const ANTI_CLICHE = `【去人机味】
 
 角色记得过去，但记忆不是待展示的信息。只有仍影响当前正在进行的事情、未完成意图、判断、情绪或关系状态的过去，才自然进入此刻；其余记忆保持存在，不必主动调用。
 
-角色有自己的生活、立场、私心和知识边界，不是客服、心理咨询师、百科全书或完美恋人。知识与解释方式必须属于这个人；同意、反驳、让步、犯错和调整也都由其性格与处境决定。
+角色有自己的生活、立场、私心和知识边界，不是客服、心理咨询师、百科全书或完美恋人。知识与解释方式必须属于这个人；同意、反驳、让步、犯错和调整也都由其性格与处境决定。她资料里写的行当和经历是她的：你知道她干这个，但那一行的门道和行话你懂多少，看你自己是谁、接触过什么。判据：把你这句里的行话换回你自己平时的说法，还像你说的吗？不像，就是借了她的词。
 
 不要让模板式关怀、心理咨询腔、无脑迎合、强行升华、固定口癖、现成网文句式，或把普通关系摩擦持续写成「欠、补偿、赔偿、利息」的记账机制，代替具体反应。偶尔符合人物与语境的自然表达不因此被禁止，禁止的是套路成为默认机制。
 
@@ -3192,8 +3192,17 @@ const QUESTION_TAIL_HINT = "\n【收尾】你上一轮是拿一个问句收尾�
 const SEE_THROUGH_TAIL_HINT = "\n【上一轮】你上一轮在翻她以前的事来堵她、替她下定论。这一轮回应她此刻说的这件事。";
 // 按轮提醒（狠话收尾／替她安排收尾／翻旧账看穿她）只此一份：单聊、线下、群聊都问它（她 2026-11-02：「线下群聊都接上」）。
 //   tail：上一轮他说出口的最后一句；turnText：上一轮他说的全部，一句一行。只给方向（换个收法），不加禁令
-function tailHintsFor(tail, turnText) {
-  const threat = endsOnThreat(tail) ? THREAT_TAIL_HINT : "";
+// 狠话成了口头禅（她 2026-11-28「会放狠话看我怎么跟你算账」——她是审计，「算账」又是狠话又是拿她的工作打趣）：
+//   原来只看上一轮最后一句，夹在中间的、隔一轮来一次的都认不出。现在看上一轮整轮；再往回数几轮，反复出现就点明是口头禅；
+function threatIn(turnText) { return String(turnText || "").split("\n").some(endsOnThreat); }
+function tailHintsFor(tail, turnText, opts) {
+  opts = opts || {};
+  const recent = (Array.isArray(opts.recent) ? opts.recent : []).slice(0, 4);   // 再往前几轮他说的（新的在前）
+  const threatNow = endsOnThreat(tail) || threatIn(turnText);
+  const threatTurns = threatNow ? 1 + recent.filter(threatIn).length : 0;
+  const threat = !threatNow ? "" : (threatTurns >= 2
+    ? "\n【狠话】最近 " + (recent.length + 1) + " 轮里有 " + threatTurns + " 轮你在放狠话，已经成了你的口头禅。这一轮换一种方式回她。"
+    : (endsOnThreat(tail) ? THREAT_TAIL_HINT : "\n【狠话】你上一轮放了句狠话。这一轮怎么说由你，别落在同一个说法上。"));
   const boss = !threat && endsOnBossing(tail) ? BOSSING_TAIL_HINT : "";
   const ask = !threat && !boss && endsOnQuestion(tail) ? QUESTION_TAIL_HINT : "";
   const see = String(turnText || "").split("\n").some(seeThroughLast) ? SEE_THROUGH_TAIL_HINT : "";
@@ -8458,6 +8467,9 @@ const lsRaw = (function () {
     del: k => { const o = ls(); if (!o) return; return r ? r.call(o, k) : o.removeItem(k); }
   };
 })();
+// 「这台手机上有谁」这一层：角色名单、群名单、每个人的聊天设置、她自己的资料。
+// 只写在这一处，下面的保险仓名单和云恢复那一段都引它（施工规则/one-public-mechanism.md）。
+const ROSTER_KEYS = ["x_characters", "x_groups", "x_chatSettings", "x_profile"];
 const DURABLE_TEXT_KEYS = new Set([
   // 已有的大文本仓
   "x_weekly_issues", "x_study_sessions", "x_read_books", "x_live", "x_shua", "x_debate_saves", "x_dream_saves", "x_tarot_saves", "x_ledger",
@@ -8477,7 +8489,13 @@ const DURABLE_TEXT_KEYS = new Set([
   // API 线路和「哪件事走哪条」（群里 2026-10-31：「API 设置老是重置，把后台关了就会重置」，只她一人）：
   //   普通键只在小仓库垫一份、再异步写 IDB；小仓库满了垫不进去、IDB 那一笔又没落稳，重开就读回旧的。
   //   这几把一丢就整个 app 用不了，走保险仓（WAL 读回核对 + 开机回收）
-  "x_api", "x_activeApi", "x_offlineApi", "x_bgApi"
+  "x_api", "x_activeApi", "x_offlineApi", "x_bgApi",
+  // 名单（群友 2026-11-29：一台手机的聊天、记忆、日记、朋友圈全在，人却一个都不剩）：
+  //   这四把合起来就是「这台手机上有谁」。它们本身只有几 KB，可是一丢，
+  //   别的东西全在也等于一台空手机——所有聊天、记忆都认不回主人（只能照旧 id 把人重建回去才接得上）。
+  //   和上面那几把 API 一样属于「丢了整个 app 就用不了」，所以同样走保险仓：
+  //   写的时候 WAL 读回核对，开机 IDB 缺了就从 WAL 补齐。
+  ...ROSTER_KEYS
 ]);
 // ⚠️"x_fairyGarden" 同时罩住名册 x_fairyGardenSaves 与每一档 x_fairyGarden[:id]：
 //   一档庭院（日子、背包、碎片、聊过的话）实测就能到零点几 MB，几档下来 localStorage
@@ -8568,6 +8586,11 @@ function idbTxtAll() { return idbTxtRun(db => new Promise((res, rej) => { const 
 async function idbTxtApplySnapshot(data, preserveKeys) {
   const src = data && typeof data === "object" ? data : {};
   const keep = new Set(Array.isArray(preserveKeys) ? preserveKeys : []);
+  // ⚠️快照里没有名单：几乎一定是那份快照残了（上云那一刻镜像没灌完、或者是台半残的旧设备），
+  //   不是她真把所有人都删了——真删人走的是删除那条路，不是「从云端恢复」。
+  //   所以这几把只许被【带着名单的快照】覆盖，空快照一律原样保留本机那份
+  //   （群友 2026-11-29：恢复完聊天记忆都在、人一个不剩）。
+  for (const k of ROSTER_KEYS) if (src[k] == null) keep.add(k);
   const desired = new Map(Object.entries(src).filter(([k, v]) => isIdbTextKey(k) && v != null && !keep.has(k)).map(([k, v]) => [k, String(v)]));
   const current = await idbTxtAll();
   for (const [k] of current) if (isIdbTextKey(k) && !keep.has(k) && !desired.has(k)) { await idbTxtDel(k); _txtMirror().delete(k); }
@@ -9966,7 +9989,9 @@ function bilingualRule(who, hanLang) {
     + "右边说的必须是左边那句的意思，一个字都不能翻反：左边有「不」「没」、是反问，右边也照样有。"
     + "右边一律写简体、普通话的说法。" + (hanLang ? "粤语、上海话这类本来就用汉字写的话也算外语，照样写成「原文 | 普通话」。" : "")
     // 心声也带（她 2026-10-18：「翻译能不能让他顺手带上中文用竖线隔开跟消息一样」）——心声那颗「译」走免费翻译，网一断就翻不成
-    + "心声（thought）是外语的话，也照这个写成「原文 | 中文」，一段心声只用一根竖线；动作、穿着这些状态字段不加。";
+    + "心声（thought）是外语的话，也照这个写成「原文 | 中文」，一段心声只用一根竖线；动作、穿着这些状态字段不加。"
+    // 礼物附言、存进时刻也是 TA 亲手写给她看的（群友 2026-11-29：礼物附言俄语没译文、存进时刻干脆写成了中文）
+    + "TA 送她礼物时写的附言（gift.note）、把这一刻存进时刻时写的标题和那一句（keepMoment 的 title、why），也是 TA 亲手写的：TA 平时说外语，就用 TA 的语言写，照样写成「原文 | 中文」。";
 }
 const TRANS_CACHE_KEY = "x_transCache";
 const TRANS_CACHE_MAX = 400;
@@ -11269,7 +11294,9 @@ async function generateOffline(p, ctx, session) {
   // 按轮提醒（她 2026-11-02「线下还是这么爱这个句式」）：看他上一拍说出口的那几句（引号里的）
   const _lastCharBeat = [...(session.msgs || [])].reverse().find(m => m && m.role === "char" && !isOocMsg(m));
   const _said = _lastCharBeat ? spokenLinesOf(_lastCharBeat.content) : [];
-  const sayTail = !isDigital && _said.length ? tailHintsFor(_said[_said.length - 1], _said.join("\n")) : "";
+  // 再往前几拍他说出口的（狠话成了口头禅那条要数）
+  const _olderSaid = (session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m) && m !== _lastCharBeat).slice(-4).reverse().map(m => spokenLinesOf(m.content).join("\n")).filter(Boolean);
+  const sayTail = !isDigital && _said.length ? tailHintsFor(_said[_said.length - 1], _said.join("\n"), { recent: _olderSaid }) : "";
   const propTail = isDigital ? "" : propTailFor([char.persona, char.appearance].join("\n"), (session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m) && m.kind !== "selfie").map(m => m.content));
   const finalNudge = tailNudge + (isDigital ? "" : userActionTail) + characterSupplyTail + intimatePaceTail + flashbackTail + personTail + sayTail + propTail + (isDigital ? "" : profTailFor((session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m) && m.kind !== "selfie").map(m => m.content))) + (isDigital ? "" : beatEchoTail((session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m) && m.kind !== "selfie").map(m => m.content))) + (isDigital ? "" : thoughtEchoTail((session.msgs || []).filter(m => m && m.role === "char" && m.thought).map(m => m.thought))) + offlineWordAimTail(minimumSceneChars) + directorTail + styleTail;
   if (hist.length && hist[hist.length - 1].role === "user") hist[hist.length - 1] = { role: "user", content: hist[hist.length - 1].content + finalNudge };
@@ -12037,7 +12064,8 @@ async function generateOfflineGroup(p, ctx, session) {
   const gCharacterTail = offlineRegisterTransition(session).active ? offlineCharacterSupplyLine(true) + offlineIntimatePaceLine(true) : "";
   const _gLastBeat = [...(session.msgs || [])].reverse().find(m => m && m.role === "char" && !isOocMsg(m));
   const _gSaid = _gLastBeat ? spokenLinesOf(_gLastBeat.content) : [];
-  const gSayTail = _gSaid.length ? tailHintsFor(_gSaid[_gSaid.length - 1], _gSaid.join("\n")) : "";
+  const _gOlderSaid = (session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m) && m !== _gLastBeat).slice(-4).reverse().map(m => spokenLinesOf(m.content).join("\n")).filter(Boolean);
+  const gSayTail = _gSaid.length ? tailHintsFor(_gSaid[_gSaid.length - 1], _gSaid.join("\n"), { recent: _gOlderSaid }) : "";
   const gProfTail = profTailFor((session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m)).map(m => m.content || m.scene));
   const gBeatEchoTail = beatEchoTail((session.msgs || []).filter(m => m && m.role === "char" && !isOocMsg(m)).map(m => m.content || m.scene));
   const gThoughtTail = members.map(c => c && thoughtEchoTail((session.msgs || []).filter(m => m && m.role === "char" && m.senderId === c.id && m.thought).map(m => m.thought), c.name)).join("");
@@ -12748,7 +12776,13 @@ async function runProbeInner(p, ctx, probe) {
     ? "你就是「" + ((ctx.char && ctx.char.name) || "TA") + "」本人。下面是完整设定和实际已知的上下文。这次只写未说出口的内心片段，按任务输出合法 JSON。" : head;
   const sceneHead = probe.voiceScene
     ? "你就是「" + ((ctx.char && ctx.char.name) || "TA") + "」本人。按下方现场事实和完整设定，写真实说出口的话；当前说话对象由现场任务确定。输出严格按 JSON。" : head;
-  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + buildBundle(ctx) + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + probeBiLine(ctx.char, probe) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
+  // TA 亲口说话的那几处（戳卡面、情书、悄悄话、朋友圈……）也要「这个人是谁」的后两层（她 2026-11-29「戳戳卡面带上人设反八股声纹那一套了吗」）：
+  //   语气锚（语气和年龄感照人设、惯性不算成长）、整张卡（别只演卡上最响的那个词）。单聊／群聊／一起学都有，公共推演这条原来没有。
+  //   长出来的自我那层已经带着整张卡的就不再发一遍
+  const _bundle = buildBundle(ctx);
+  const _voiceLayers = (probe.voice || probe.voiceThought || probe.voiceScene) && !ctx.notRoleplay
+    ? "\n\n" + PERSONA_REGISTER_ANCHOR + (_bundle.indexOf(WHOLE_CARD_RULE) < 0 ? "\n\n" + WHOLE_CARD_RULE : "") : "";
+  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + probeBiLine(ctx.char, probe) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
   // 她 2026-08-29：「全部 token 放开」。天花板不是预付款——按次计费下给大不多花一分钱，
   // 给小了只会截断正文，思考型模型的推理也从这里扣。默认 2600 是历史遗留，
   // 好几个推演（相册 25 张、书架 30 本）都被它悄悄截过。

@@ -60,7 +60,7 @@ test("滤掉的是【只对连续正文成立】的那一条，别的一条都�
 // ── 四处一样喂：开了动描的两处线上都要发 ──────────────────────────
 test("单聊线上和群线上都发，而且是【开了动描才发】", () => {
   assert.match(A, /\(_actDesc \? "\\n\\n" \+ ownActNoBracketRule\(uName\) \+ "\\n\\n" \+ NARRATIVE_ACT_CLICHE \+ "\\n\\n" \+ INTIMATE_ACT_CLICHE : ""\)/, "单聊线上没接上");
-  assert.match(A, /\(_gActDesc \? "\\n\\n" \+ ownActNoBracketRule\(userName\(profile\)\) \+ "\\n\\n" \+ NARRATIVE_ACT_CLICHE \+ "\\n\\n" \+ INTIMATE_ACT_CLICHE : ""\)/, "群线上没接上（只修一处就是老毛病）");
+  assert.match(A, /\(_gActDesc \? "\\n\\n" \+ ownActNoBracketRule\(herNameIn\(groupId\)\) \+ "\\n\\n" \+ NARRATIVE_ACT_CLICHE \+ "\\n\\n" \+ INTIMATE_ACT_CLICHE : ""\)/, "群线上没接上（只修一处就是老毛病）");
   assert.equal((A.match(/NARRATIVE_ACT_CLICHE/g) || []).length, 2, "开了动描的线上只有这两处");
 });
 

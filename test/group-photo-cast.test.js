@@ -18,7 +18,7 @@ const grabFn = (src, name) => {
   return src.slice(i, j);
 };
 const build = new Function(
-  "function freshPhotoWearing(){return '';}" +
+  "function freshPhotoWearing(){return '';} var RARE_LOOK_RE = /(?!)/; function rareLookLine(){return '';}" +
   grabFn(engine, "buildPhotoPrompt") + "\nreturn buildPhotoPrompt;")();
 
 const 朝 = { name: "顾朝", appearance: "白发红瞳" };
