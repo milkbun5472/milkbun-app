@@ -1474,7 +1474,7 @@
     diary: "diary", lore: "lore", memlib: "memlib", anon: "anon", anonme: "anon",
     study: "study", fanfic: "fanfic", read: "read", watch: "watch", weekly: "weekly", debate: "debate", live: "shua", shua: "shua",
     dream: "dream", dreamjournal: "dreamjournal", tarot: "tarot", astro: "astro", zhaoying: "zhaoying", netroom: "netroom", stamps: "stamps", health: "health", pomodoro: "pomodoro", companion: "companion",
-    games: "games", fairyGarden: "fairyGarden", trpg: "trpg", theater: "theater", impression: "impression", shike: "shike",
+    games: "games", fairyGarden: "fairyGarden", trpg: "trpg", theater: "theater", camera: "camera", impression: "impression", shike: "shike",
     yanqiu: "yanqiu", loungeapp: "lounge", rescue: "rescue", vpscodex: "vpscodex",
     forum: "forum", momprofile: "moments", us: "couple",
     favorites: "favorites", emotes: "emotes", stylelab: "stylelab", nest: "nest",

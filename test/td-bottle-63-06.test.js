@@ -14,7 +14,7 @@ test("瓶子是画出来的，不是 emoji", () => {
   assert.match(bottle, /props\.spin \? \{ animation: "tdspin/, "转起来那口没了");
   // 三处都用它：错误屏、加载屏、转动动画（转动那只带 spin）
   assert.equal((src.match(/h\(TDBottle, \{ size: 52 \}\)/g) || []).length, 2, "错误/加载屏不是画的瓶");
-  assert.match(src, /h\(TDBottle, \{ size: 44, spin: true \}\)/, "转动动画不是画的瓶");
+  assert.match(src, /h\(TDBottle, \{ size: 44, spin: props\.spin !== false \}\)/, "转动动画不是画的瓶");
   assert.match(src, /@keyframes tdspin\{to\{transform:rotate\(360deg\)\}\}/, "旋转的 keyframes 没了");
   // 按钮回归纯文字
   assert.match(src, /spun \? "转下一轮" : "转瓶子"/, "按钮上还挂着别的东西");

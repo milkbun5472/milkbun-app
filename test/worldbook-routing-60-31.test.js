@@ -76,7 +76,8 @@ assert.match(app, /loreForContext\("social", canSee\.map/, "动态生成应按�
 assert.match(app, /forumWorldCtx = \(text, world\) =>[^\n]+loreForContext\("social", \[\], text\)/, "论坛生成应把当前话题交给公开世界路由");
 
 assert.match(study, /props\.worldbookFor\(chars\[i\]\.id, subject\.trim\(\)\)/, "能力判定应按候选角色取设定");
-assert.match(study, /props\.worldbookFor\(char\.id, \[sessRef\.current\.subject, recent\]/, "学习对话应按说话角色和近期课堂触发设定");
+assert.match(study, /worldbook: props\.worldbookFor && char \? props\.worldbookFor\(char\.id, text \|\| ""\)/, "学习对话应按说话角色取设定（studyCharCtx 一处）");
+assert.match(study, /studyCharCtx\(props, char, \[sessRef\.current\.subject, recent\]/, "学习对话应按说话角色和近期课堂触发设定");
 assert.match(read, /props\.worldbookFor\(partner\.id, String\(text \|\| ""\)\)/, "共读应按搭档与当前页触发设定");
 assert.match(pomodoro, /props\.worldbookFor\(c\.id, state\.task/, "番茄钟应按陪伴角色与任务触发设定");
 assert.match(debate, /props\.worldbookFor\(ids, \[s\.topic, prevTranscript\(s\)/, "擂台每轮应按台上角色与完整争论触发设定");

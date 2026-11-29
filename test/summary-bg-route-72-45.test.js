@@ -14,7 +14,7 @@ const screens = (fs.readFileSync(path.join(root, "js", "screens.js"), "utf8") + 
 test("选路只有一份，九处总结都问它要", () => {
   assert.equal((app.match(/const sumRoute = /g) || []).length, 1, "选路不许有第二份");
   // v75.172：心上那两枪（发呆、盘一盘）也能挑走后台，desireApiFor 里问一次
-  assert.equal((app.match(/sumRoute\(/g) || []).length, 11, "十一枪各问一次（v74.667 加了时刻的「总结成一段」，v75.172 加了心上）（闸和调用共用一个局部变量，别调两遍）");
+  assert.equal((app.match(/sumRoute\(/g) || []).length, 12, "十二枪各问一次（v74.667 加了时刻的「总结成一段」，v75.172 加了心上，「上次聊到哪」前情卡 recapApi 也走它）（闸和调用共用一个局部变量，别调两遍）");
 });
 
 // ⚠️没挑过后台线路时 bgActive 就是主模型，直接顶上去会把原来走角色专线/线下线路的
@@ -40,7 +40,8 @@ test("九枪一个都不许落下", () => {
     [/const gSumP = sumRoute\(offlineActive\);/g, 1, "群线下收尾"],
     [/const route = sumRoute\(isG \? offlineActive : offlineApiFor\(ownerId\)\);/g, 1, "重新总结这一场"],
     [/summarizeChatBlock\(sumRoute\(/g, 2, "单聊线上：侧房 digest + 滚动浓缩"],
-    [/summarizeGroup\(sumRoute\(active\)/g, 2, "群聊线上：手动总结 + 自动滚动"]
+    [/summarizeGroup\(sumRoute\(active\)/g, 2, "群聊线上：手动总结 + 自动滚动"],
+    [/recapApi: auto => \(auto && bgOff\(\)\) \? null : sumRoute\(active\)/g, 1, "前情卡"]
   ].forEach(([re, n, who]) => assert.equal((app.match(re) || []).length, n, who + " 没接上"));
 });
 
