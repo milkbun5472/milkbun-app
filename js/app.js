@@ -19324,7 +19324,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     + "写卡的先后：先是你这个人对不对，再是跟你的世界、你们现在的关系对不对，再是写的是不是一件具体的事，再是跟别的卡是不是不一样，最后才是好不好看。戏剧效果跟你会怎么做对不上时，照你会怎么做；没有冲突、没有告白、没有高潮也可以。\n\n";
   // 限时池的主题说明照这一期【现在】写的那份走，不照抽到那会儿存在卡上的旧字（她 2026-11-03：改了万圣夜的要求，重写还是常服）
   // 限时池画卡面时，分镜里写的那身衣服拿掉，只留衣服那一格的过节装（她 2026-11-04：分镜里写的是常服，图像站照着分镜画）
-  const stampLim = card => { const L = card && card.limited && window.StampsCore && window.StampsCore.LIMITED; const x = L && L.find(e => e.id === card.limited); return x ? Object.assign({}, card, { themeLine: x.line || card.themeLine, themeLook: x.look || "", fit: x.fit || "" }) : card; };
+  const stampLim = card => { const L = card && card.limited && window.StampsCore && window.StampsCore.LIMITED; const x = L && L.find(e => e.id === card.limited); return x ? Object.assign({}, card, { themeLine: x.line || card.themeLine, themeLook: x.look || "" }) : card; };
   // 限时池画卡面那一格「锁死的那身」（两处画图共用）。光说「过节那一身」图像端会照参考照穿常服、再加一件小头饰交差
   //   （她 2026-11-04：沈屿白万圣夜卡还是那件黑羽绒服，头上多了只蜘蛛）——写明是整套换、小配件不算数
   // 分镜里写了这张穿什么，就锁那一身（她 2026-11-17：深秋几张都画成同一身）；没写的，扮装期照 gist 里扮的那个（2026-11-18：一排吸血鬼斗篷）
@@ -19332,16 +19332,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const stampShotFit = card => (() => { const m = /(?:outfit|穿着|衣着|服装)\s*[＝=：:]\s*([^；;。\n]+)/i.exec(String((card.text || {}).shot || "")); if (m && m[1].trim()) return "这一张穿的就是：" + m[1].trim().slice(0, 160) + "。";
       // 分镜没写衣服（SSR 满级那一面、老卡）：万圣夜这种扮装期，gist 里记着这张扮的是什么，照它扮，不落回最常见的那一身（她 2026-11-18：一排吸血鬼斗篷）
       const g = String((card.text || {}).gist || "").trim(); return g && /扮|变装|cos/i.test(g) ? "这一张扮的是 gist 里写的那个：「" + g.slice(0, 120) + "」，照这个扮，不换成别的怪物。" : ""; })();
-  // 这一期写了自己的衣服说法（fit）就用它，分镜里写的那身也不锁（温泉：分镜常写浴袍）；没写的照旧整套换
-  const stampLimFit = card => { const L = stampLim(card);
-    // 分镜里写了衣服、又不是浴袍浴衣和服那一族的，照写的那身（她 2026-11-29 截图：写了斗篷配长衫，画成了滑下肩的袍子）
-    if (L.fit) { const shot = stampShotFit(card);
-      if (shot && !/浴袍|浴衣|和服|bathrobe|yukata|kimono/i.test(shot)) return "这一张不穿平时的衣服。" + shot + "参考照里他穿的那件外套和上衣这张都不出现。";
-      return "这一张不穿平时的衣服。" + L.fit + "参考照里他穿的那件外套和上衣这张都不出现。"; }
-    return "这一张不穿平时的衣服：穿合「" + (card.theme || "") + "」这一期的那一身，一眼看得出是这一期。"
+  const stampLimFit = card => "这一张不穿平时的衣服：穿合「" + (card.theme || "") + "」这一期的那一身，一眼看得出是这一期。"
     + "是从外套、上衣到下装整套换成这一身，不是平时那身衣服上加一个头饰、一件小配件；参考照里他穿的那件外套和上衣这张都不出现。"
-    + (L.themeLook ? L.themeLook : "")
-    + stampShotFit(card); };
+    + (stampLim(card).themeLook ? stampLim(card).themeLook : "")
+    + stampShotFit(card);
   // 生日、她的生日、纪念日卡（她 2026-11-04「要为这一天准备的特别版」）：跟限时池同一格服装锁，图像端最认这一格；
   //   不锁的话画图那头会把人设里的常穿衣服当设定、照抄参考照那身。who＝锁的是谁（他／她：两个人那几张她也特意打扮）
   const STAMP_DAY_KINDS = { bday: "他的生日", mybday: "她的生日", anniv: "你们的纪念日" };
