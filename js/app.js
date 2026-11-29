@@ -31056,6 +31056,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 随机会让「已经很久没出现」这件事失去意义。
       const _pick = (outletHungry(char.id)[0] || { k: "thing" }).k;
       const _pickZh = (OUTLET_KINDS.find(x => x[0] === _pick) || [])[1] || _pick;
+      // 她放进抽屉、TA还没回的纸条（她 2026-11-29「思念满了去抽屉留东西的话顺手检测一下有没有新的留言，一次调用也回了」）：
+      //   人都走到抽屉跟前了，顺手看见、顺手回，跟她点「让他看看」回的是同一个 reply 字段
+      const _mine = (coupleDrawerRef.current || []).filter(x => x && x.characterId === char.id && x.kind === "mine" && !x.reply && String(x.text || "").trim()).slice(0, 3);
       const d = await runProbe(apiFor(char.id), ctxFor(char), {
         voice: true,
         instruction: relSay(char) + "。此刻你想着 " + (profile.name || "她") + "，但你没有发消息——"
@@ -31074,9 +31077,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "⚠️但**绝不许为了填这个格子硬造一件**：此刻你要是真没有这样一样东西可留（今天没经手过什么、"
           + "脑子里没有半句话、没画过、想不起该补的那一天、心里没有一个真想问她的问题），"
           + "就把 skip 填 true、text 留空——这次什么都不留，等下次。空一次没关系，编一件才糟。\n"
-          + "写你此刻真的想说的那句，不是留言模板。她不在场，所以不用问她好、不用等她回。",
-        schemaHint: "{\"skip\":\"此刻真没有这样一样东西可留就填 true，否则 false\",\"question\":\"" + (_pick === "qa" ? "你出的那道题" : "这一档用不上，留空") + "\",\"text\":\"留下的内容" + (_pick === "qa" ? "（＝你自己那半答案）" : "") + "\",\"title\":\"" + (_pick === "timeline" ? "一个短标题" : "这一档【不要标题】，留空——她拆开之前封面上什么都不显示") + "\"" + (_pick === "draw" ? ",\"svg\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" viewBox=\\\"0 0 300 300\\\">…你画的…</svg>（只用 path/line/circle/ellipse/rect/polyline/text 这些，不写脚本、不引外部图片）\"" : "") + "}"
+          + "写你此刻真的想说的那句，不是留言模板。她不在场，所以不用问她好、不用等她回。"
+          + (_mine.length ? "\n【抽屉里还有她放给你的纸条，你还没回】你拉开抽屉时看到了：\n" + _mine.map((x, i) => (i + 1) + ".「" + String(x.text).slice(0, 400) + "」").join("\n")
+            + "\nreplies 里给每一张回一张小纸条，贴在她那张底下（n 写第几张，reply 写你回的）：长短跟她那张差不多，只接她那张说的事，语气照你此刻的心情，不先复述她的原话。上面要不要留东西、skip 填什么，都不影响这几张回不回。" : ""),
+        schemaHint: "{\"skip\":\"此刻真没有这样一样东西可留就填 true，否则 false\",\"question\":\"" + (_pick === "qa" ? "你出的那道题" : "这一档用不上，留空") + "\",\"text\":\"留下的内容" + (_pick === "qa" ? "（＝你自己那半答案）" : "") + "\",\"title\":\"" + (_pick === "timeline" ? "一个短标题" : "这一档【不要标题】，留空——她拆开之前封面上什么都不显示") + "\"" + (_pick === "draw" ? ",\"svg\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" viewBox=\\\"0 0 300 300\\\">…你画的…</svg>（只用 path/line/circle/ellipse/rect/polyline/text 这些，不写脚本、不引外部图片）\"" : "") + (_mine.length ? ",\"replies\":[{\"n\":1,\"reply\":\"你回她那张的\"}]" : "") + "}"
       });
+      // 先落回信：留不留东西（skip）都不影响
+      if (_mine.length && d && Array.isArray(d.replies)) {
+        const uN = (profile && profile.name) || "她", got = {};
+        d.replies.forEach(x => { const it = _mine[Number(x && x.n) - 1], r = String((x && x.reply) || "").trim(); if (it && r && !got[it.id]) got[it.id] = r; });
+        if (Object.keys(got).length) {
+          setCoupleDrawer(p => { const n = p.map(x => got[x.id] && !x.reply ? { ...x, reply: got[x.id], replyTs: Date.now() } : x); coupleDrawerRef.current = n; saveJSON("x_coupleDrawer", n); return n; });
+          _mine.filter(x => got[x.id]).forEach(x => coupleKeep(char.id, uN + "往抽屉里给" + char.name + "留了张纸条：「" + cSnip(x.text, 80) + "」；" + char.name + "回了一张：「" + cSnip(got[x.id], 80) + "」", "抽屉纸条"));
+        }
+      }
       const txt = String((d && d.text) || "").trim();
       // TA自己说这一档写不出来：什么都不留，闸还回去，下一轮再来。
       // ⚠️空一次没关系，编一件才糟——这正是「硬指定会造出为了填格子而生的画」那条顾虑的出口。
