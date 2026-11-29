@@ -407,6 +407,18 @@
       return () => clearInterval(timerRef.current);
     }, [view, sess && sess.startTs]);
 
+    // 专注时屏幕不自己熄（群里 2026-11-29「挂着番茄钟页面想听歌，但是要隔一段时间切进音乐页面才能继续播放」）：
+    //   挂着不动，手机到点自动锁屏，App 就进了后台——歌、背景音、计时字幕都跟着被系统管住。开着这一页、没暂停的时候要一把常亮锁；
+    //   切出去系统会自己收回，回到这一页再要一次。浏览器不给就算了，不挡专注
+    useEffect(() => {
+      if (view !== "focus" || !sess || sess.pausedAt || typeof navigator === "undefined" || !navigator.wakeLock) return;
+      let lock = null, dead = false;
+      const grab = () => { if (dead || document.visibilityState !== "visible" || lock) return;
+        navigator.wakeLock.request("screen").then(l => { if (dead) { l.release().catch(() => {}); return; } lock = l; l.addEventListener("release", () => { lock = null; }); }).catch(() => {}); };
+      grab(); document.addEventListener("visibilitychange", grab);
+      return () => { dead = true; document.removeEventListener("visibilitychange", grab); if (lock) lock.release().catch(() => {}); };
+    }, [view, sess && sess.startTs, sess && sess.pausedAt]);
+
     const start = async () => {
       const c = charOf(charId);
       const duration = kind === "up" ? UP_CAP : Number(min);
