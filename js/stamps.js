@@ -627,7 +627,7 @@
             h("div", { style: { width: Math.max(4, pct) + "%", height: "100%", borderRadius: 999, background: "#39836B", boxShadow: "none", transition: "width .5s" } }),
             h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: fs(9.5), color: P, textShadow: "none" } }, lv + " / " + nextGate)),
           lv < cap ? h(React.Fragment, null,
-            blockNow ? h("div", { style: { marginTop: 8, fontFamily: F_BODY, fontSize: fs(12), color: "#9db8ef" } }, blockNow) : null,
+            blockNow ? h("div", { style: { marginTop: 8, fontFamily: F_BODY, fontSize: fs(12), color: "#9db8ef" } }, PT(blockNow)) : null,
             h("div", { "data-wk": "stamplevel", className: "flex", style: { gap: 8, marginTop: 12 } },
               h("button", { onClick: () => up(1), disabled: !!blockNow, className: "flex-1 flex flex-col items-center justify-center active:opacity-70 disabled:opacity-40", style: { minHeight: 50, borderRadius: 16, background: "#285C4B", color: "#f6efe0", boxShadow: "0 4px 16px rgba(47,93,74,.35)" } },
                 h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(15) } }, "盖一枚印"), h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), opacity: .7 } }, "消耗印泥 " + cost1)),
