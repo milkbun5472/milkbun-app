@@ -34041,7 +34041,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const i = Math.max(0, q.indexOf(currentId));
     return q[(i + 1 + q.length) % q.length];
   };
+  // 群里 2026-11-29「不在播放页面过一段时间就断开，切回来才继续」：第一首换第二首靠的是开头那次预取；
+  //   换完以后的预取原来挂在 setTimeout 上，App 在后台时计时器常常不跑——第二首就没备下一首，放完卡住。
+  //   现在后台照样会来的只有 <audio> 自己的事件：放着歌时 timeupdate 一直在发，没备好就借它再备一次（preloadBusyRef 防连发）
+  const preloadBusyRef = useRef(false);
   const preloadNext = async () => {
+    if (preloadBusyRef.current) return;
     const fromId = playerSongIdRef.current || player.songId;
     const id = computeNextId();
     if (!id) { nextUpRef.current = { id: null, url: null, song: null }; return; }
@@ -34049,7 +34054,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const song = resolveSong(id);
     if (!song) return;
     let url;
-    try { url = await resolvePlayUrl(song); } catch (_) { return; }
+    preloadBusyRef.current = true;
+    try { url = await resolvePlayUrl(song); } catch (_) { return; } finally { preloadBusyRef.current = false; }
     // 切歌/换队列期间旧请求即使晚回来，也不准覆盖新曲目的下一首。
     if ((playerSongIdRef.current || player.songId) !== fromId || computeNextId() !== id) return;
     if (url) nextUpRef.current = { id, url, song };
@@ -34067,7 +34073,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       playerSongIdRef.current = songId;
       if (song.source === "local") { if (playUrlRef.current) URL.revokeObjectURL(playUrlRef.current); playUrlRef.current = nu.url; }
       el.src = nu.url;
-      const pr = el.play(); if (pr && pr.then) pr.then(() => setPlayer(p => ({ ...p, playing: true, loading: false }))).catch(() => setPlayer(p => ({ ...p, loading: false })));
+      // 后台被拒了也记成「被打断」：她一回到 App 就接着放这首（见上面 resume）
+      const pr = el.play(); if (pr && pr.then) pr.then(() => setPlayer(p => ({ ...p, playing: true, loading: false }))).catch(() => { interruptedRef.current = true; setPlayer(p => ({ ...p, loading: false })); });
       setPlayer(p => ({ ...p, songId, playing: true, loading: false, err: null, t: 0 }));
       saveListen(p => {
         const hist = [{ id: song.id, title: song.title, artist: song.artist || "", partnerId: p.partnerId || null, ts: Date.now() }, ...(p.history || []).filter(x => x.id !== song.id)].slice(0, 30);
@@ -34076,7 +34083,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       nextUpRef.current = { id: null, url: null, song: null };
       fetchLyrics(song);
       backfillSongMeta(song);
-      setTimeout(preloadNext, 400);
+      preloadNext();   // 不挂计时器：后台时计时器可能不跑（timeupdate 那边还会兜一次）
       return;
     }
     stepSong(1);
@@ -40826,7 +40833,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   })(), /*#__PURE__*/React.createElement("audio", {
     ref: audioElRef,
     style: { display: "none" },
-    onTimeUpdate: e => setPlayer(p => ({ ...p, t: e.target.currentTime || 0, dur: e.target.duration || 0 })),
+    onTimeUpdate: e => { setPlayer(p => ({ ...p, t: e.target.currentTime || 0, dur: e.target.duration || 0 }));
+      if (!nextUpRef.current.url && !e.target.paused && (e.target.currentTime || 0) > 2) preloadNext(); },   // 后台也会来的事件：下一首没备好就补备
     onEnded: advanceSong,
     onPlay: () => { userPauseRef.current = false; interruptedRef.current = false; },
     // 系统替她停的：播放器上也显示停了（原来还显示在放，她一点反而变成暂停）
