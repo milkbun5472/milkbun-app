@@ -67,7 +67,12 @@ test("CSS 也能直接挑：全 App、每一页、聊天窗、线下、群；空
     x_groups: [{ id: "g1", name: "宿舍", customCSS: ".g{}" }] }, { ThemeStudio: TS, __vault: { iv_x: "PNG" } });
   const rows = N.cssSources([{ id: "a", name: "明" }]);
   assert.deepEqual(rows.map(r => r.id), ["t:all", "t:thread", "c:a", "g:g1"]);
-  assert.equal(await N.packCss(rows[2]), ".c{}");
+  // 挑的是聊天窗那一格：第一行记着来处，导入那头照它先翻到聊天窗（她 2026-11-29）
+  assert.equal(await N.packCss(rows[2]), "/* \u79cb\u79cb\u5c0f\u7a9d\u00b7\u6765\u5904\uff1a\u804a\u5929\u7a97 */\n.c{}");
+  assert.equal(N.cssSlotOf(await N.packCss(rows[2])), "chat");
+  assert.equal(N.cssSlotOf(await N.packCss(rows[0])), "all");
+  // 贴进来的那种没有来处，不瞎标
+  assert.equal(N.cssSlotOf(".c{}"), "");
   assert.match(await N.packCss({ css: "a{background:url(iv_x)}" }), /url\(data:image\/png;base64,/);
   await assert.rejects(() => N.packCss({ css: "a{background:url(iv_gone)}" }), /图库里找不到/);
 });
