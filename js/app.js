@@ -36691,27 +36691,41 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (refs && !rows.some(x => x.src === "vault")) return { broken: true };
     let album = [];
     try { if (typeof idbAlbumEntries === "function") album = await idbAlbumEntries(); } catch (e) {}
-    const parts = []; let cur = [], size = 0;
-    rows.forEach(x => {
-      const n = (x.b && x.b.size) || 0;
-      if (cur.length && size + n > MEDIA_PART) { parts.push(cur); cur = []; size = 0; }
-      cur.push(x); size += n;
-    });
-    if (cur.length) parts.push(cur);
-    return { id: "m" + Date.now().toString(36), parts, album, done: {} };
+    const pack = list => { const parts = []; let cur = [], size = 0;
+      list.forEach(x => {
+        const n = (x.b && x.b.size) || 0;
+        if (cur.length && size + n > MEDIA_PART) { parts.push(cur); cur = []; size = 0; }
+        cur.push(x); size += n;
+      });
+      if (cur.length) parts.push(cur);
+      return parts; };
+    // 只存新加的（群友 2026-11-29「下次是不是只要接着存后面新增的包」——分包每次现分，第几包不对应固定的图，所以单记一份存过哪些）
+    const saved = mediaSavedSet(), fresh = rows.filter(x => !saved.has(x.src + ":" + x.k));
+    return { id: "m" + Date.now().toString(36), parts: pack(rows), newParts: pack(fresh), newCount: fresh.length, everSaved: saved.size > 0, mode: "all", album, done: {} };
   };
+  // 存过哪些图（只记在这台手机上，不进存档、不上云）：每存好一包就把那一包里的记上
+  const MEDIA_SAVED_KEY = "qq_mediaSaved";
+  const mediaSavedSet = () => { try { return new Set(JSON.parse(localStorage.getItem(MEDIA_SAVED_KEY) || "[]")); } catch (e) { return new Set(); } };
+  const markMediaSaved = list => { try { const st = mediaSavedSet(); list.forEach(x => st.add(x.src + ":" + x.k)); localStorage.setItem(MEDIA_SAVED_KEY, JSON.stringify(Array.from(st))); } catch (e) {} };
+  const mediaPartsOf = box => box.mode === "new" ? (box.newParts || []) : box.parts;
+  // 界面看到的那一份（设置页、搬家页共用这一个）
+  const mediaView = box => box ? { n: mediaPartsOf(box).length, done: box.done, mode: box.mode, allN: box.parts.length, newN: (box.newParts || []).length, newCount: box.newCount || 0, everSaved: !!box.everSaved } : null;
+  const setMediaMode = mode => setMediaParts(b => b ? Object.assign({}, b, { mode: mode === "new" ? "new" : "all", done: {} }) : b);
   const doExportMedia = async (partNo, boxIn) => {
     const box = boxIn || mediaParts;
-    if (!box || !box.parts[partNo - 1]) return;
-    const out = { __archive: 1, kind: "media", version: 1, id: box.id, part: partNo, parts: box.parts.length, exportedAt: Date.now(),
+    const parts = box ? mediaPartsOf(box) : [];
+    if (!box || !parts[partNo - 1]) return;
+    const isNew = box.mode === "new";
+    const out = { __archive: 1, kind: "media", version: 1, id: box.id, part: partNo, parts: parts.length, exportedAt: Date.now(),
       vault: {}, selfies: {}, videos: {}, album: partNo === 1 ? box.album : [] };
-    for (const x of box.parts[partNo - 1]) { try { out[x.src][x.k] = await blobToDataUrl(x.b); } catch (e) {} }
-    const name = "archive-media-" + new Date().toISOString().slice(0, 10) + "-" + partNo + "of" + box.parts.length + ".json";
+    for (const x of parts[partNo - 1]) { try { out[x.src][x.k] = await blobToDataUrl(x.b); } catch (e) {} }
+    const name = "archive-media-" + new Date().toISOString().slice(0, 10) + (isNew ? "-new" : "") + "-" + partNo + "of" + parts.length + ".json";
     try {
       const via = await saveTextFile(name, JSON.stringify(out), "application/json");
       if (via === "cancel") { toast("这一包取消了，什么都没存"); return; }
+      markMediaSaved(parts[partNo - 1]);
       setMediaParts(Object.assign({}, box, { done: Object.assign({}, box.done, { [partNo]: true }) }));
-      toast("图片和视频第 " + partNo + "/" + box.parts.length + " 包" + savedWhere(via));
+      toast((isNew ? "新加的图片第 " : "图片和视频第 ") + partNo + "/" + parts.length + " 包" + savedWhere(via));
     } catch (e) {
       toast("这一包没导成：" + (e && e.message || e) + "——数据还在，没有丢");
     }
@@ -40457,7 +40471,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onExport: doExport,
     onExportChars: doExportChars,
     onCopyExport: doCopyExport,
-    mediaParts: mediaParts ? { n: mediaParts.parts.length, done: mediaParts.done } : null,
+    mediaParts: mediaView(mediaParts), onMediaMode: setMediaMode,
     onExportMedia: doExportMedia,
     onImportText: doImportPasted,
     copyParts: copyParts,
@@ -40629,7 +40643,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const _mv = typeof window !== "undefined" ? window.QQ_MOVE : null;
   // MoveShell 在 screens 那一组（用到才加载），走 LazyGate 等它到位再画
   if (_mv && _mv.host === location.hostname && Date.now() >= _mv.at) {
-    body = h(LazyGate, { key: "lazy-move", group: "screens", zh: "秋秋搬家了", render: () => h(window.MoveShell, { dataProps: { characters, onExport: doExport, onExportChars: doExportChars, mediaParts: mediaParts ? { n: mediaParts.parts.length, done: mediaParts.done } : null,
+    body = h(LazyGate, { key: "lazy-move", group: "screens", zh: "秋秋搬家了", render: () => h(window.MoveShell, { dataProps: { characters, onExport: doExport, onExportChars: doExportChars, mediaParts: mediaView(mediaParts), onMediaMode: setMediaMode,
       onExportMedia: doExportMedia, onCopyExport: doCopyExport, copyParts, onImportText: doImportPasted, inAppBrowser: inAppBrowser(), onImport: doImport, toast } }) });
   }
   // 他锁着她的手机：主屏、消息列表、跟他的聊天以外，哪一页都换成锁屏（他翻手机放录像时不挡）
