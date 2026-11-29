@@ -41392,6 +41392,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onSend: txt => { gachaEarnGroup(offlineGroup.id, "offline"); groupOfflineSend(offlineGroup.id, txt); },
     onSendPhoto: photo => groupOfflineSendPhoto(offlineGroup.id, photo),
     onShoot: k => groupOfflineShotNow(offlineGroup.id, k === "scene" ? "scene" : k === "them" ? "them" : false),
+    shootSpectate: groupSpectating(offlineGroup),
     // 换衣服：跟单聊同一段、同一个函数，只是在场的人不止一个（这一场只认答应来了的）
     wardrobe: wardrobeFor({ groupId: offlineGroup.id }, (() => {
       const _s = (groupOfflines[offlineGroup.id] || []).find(x => !x.endTs);

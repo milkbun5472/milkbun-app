@@ -23,3 +23,9 @@ test("旁观群线下拍照不带她（她 2026-11-29 群友）", () => {
   assert.match(app, /const herIn = !_spect && \(kind === "me" \|\| kind === "duo"\)/);
   assert.match(app, /if \(groupId && \(kind === "me" \|\| kind === "duo"\) && groupSpectating\(/);
 });
+test("旁观群里按钮的字说清只有他们", () => {
+  const comp = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
+  assert.match(comp, /shootSpectate \? "给他们拍张合照" : "拍张合影"/);
+  assert.match(comp, /shootSpectate \? "拍下他们这一幕（远镜头）" : "拍这一幕（旁观视角）"/);
+  assert.match(app, /shootSpectate: groupSpectating\(offlineGroup\),/);
+});
