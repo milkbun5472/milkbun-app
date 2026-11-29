@@ -442,7 +442,8 @@ const PHONE_GROW = {
   clipboard: { items: 400 },
   // 账本这几栏都是【长期挂着】的东西：欠着的没还、放过的话没收回、舍不得的一直舍不得。
   // 所以一律累积——它本来就不是「最近怎么样」，是「一直以来欠着什么」。
-  tally: { debts: 14, policies: 10, statements: 22, treasures: 18, appraisals: 16 },
+  // 每栏放到 30（群友 2026-11-29「账本能不能多存点」）
+  tally: { debts: 30, policies: 30, statements: 30, treasures: 30, appraisals: 30 },
   mail: { inbox: 30, sent: 20, drafts: 10 }
 };
 // ── 每周自动刷一次（她 2026-08-29 定：像周刊，抓上一周的素材）──
