@@ -9,3 +9,9 @@ test("画面里点到名的人有参考照就拉进点名单（她 2026-11-29 �
   assert.match(seg, /: \(soloOf \|\| char\);/);
   assert.match(seg, /!arg\.reuseSid/);                                                  // 重拍照原来那份点名单
 });
+test("群线下「只拍他们（我不入镜）」：点名单里没有她", () => {
+  assert.match(app, /const gMe = them \? null : meOfGroup\(groupId\);/);
+  assert.match(app, /onShoot: k => groupOfflineShotNow\(offlineGroup\.id, k === "scene" \? "scene" : k === "them" \? "them" : false\)/);
+  const comp = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
+  assert.match(comp, /"data-part": "them"/); assert.match(comp, /"只拍他们（我不入镜）"/);
+});

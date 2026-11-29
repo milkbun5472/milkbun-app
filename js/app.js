@@ -9735,19 +9735,21 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   //   上限只是「最多能上几个」，不是每张都上满（她 2026-11-02「干脆就 10 呗，反正上限又不是必用到」）：人多了脸容易串、有的接口收不了那么多张，那是少拍几个人的事
   const GROUP_SHOT_MAX = 10;
   // 群线下当场拍一张合影：点名单＝在场有参考照的成员（第一位当拍照的那个）+ 用户。
-  const groupOfflineShotNow = async (groupId, third) => {
+  // mode：true / "scene"＝这一幕（旁观视角，她也在）；"them"＝只拍他们（她 2026-11-29「只给他们拍」：镜头在旁边，她不入镜）
+  const groupOfflineShotNow = async (groupId, mode) => {
     const group = groups.find(g => String(g.id) === String(groupId));
     if (!group) return;
+    const them = mode === "them", third = !!mode;
     const withRef = groupMembers(group).filter(c => c && c.refPhoto);
-    const gMe = meOfGroup(groupId);
+    const gMe = them ? null : meOfGroup(groupId);
     const cast = withRef.slice(0, (gMe && gMe.refPhoto) ? GROUP_SHOT_MAX - 1 : GROUP_SHOT_MAX)
       .map(c => ({ id: c.id, name: c.name, appearance: c.appearance, refPhoto: c.refPhoto }));
     if (gMe && gMe.refPhoto) cast.push({ id: "__me", name: gMe.name || "我", appearance: gMe.appearance, refPhoto: gMe.refPhoto, outfit: sceneMeOutfit({ groupId }), closet: myClosetText("g:" + groupId) });
-    if (cast.length < 2 || !withRef.length) { toast("合影要在场至少两个人有参考照，才能把脸都锁住——去给他们（或你自己）各传一张", 9000); return; }
+    if (cast.length < 2 || !withRef.length) { toast(them ? "只拍他们要至少两个人有参考照，才能把脸都锁住——去给他们各传一张" : "合影要在场至少两个人有参考照，才能把脸都锁住——去给他们（或你自己）各传一张", 9000); return; }
     const shooter = withRef[0];
     const st = statesRef.current[shooter.id] || {};
     const bits = [freshLiveStateValue(st, "action"), freshLiveStateValue(st, "place")].map(x => String(x || "").trim()).filter(Boolean);
-    await runOfflineShot({ char: shooter, groupId, kind: "group", scene: bits.length ? bits.join("，") : (third ? "大家此刻在一起的样子，平静的自然光" : "几个人凑在一起，平静的自然光"), cast, third: !!third });
+    await runOfflineShot({ char: shooter, groupId, kind: "group", scene: (them ? "只有他们几个，她不在画面里。" : "") + (bits.length ? bits.join("，") : (third ? (them ? "他们此刻在一起的样子" : "大家此刻在一起的样子") + "，平静的自然光" : "几个人凑在一起，平静的自然光")), cast, third });
   };
   const groupOfflineCanShoot = group => {
     if (!group || !((typeof imgApiReady === "function") && imgApiReady())) return false;
@@ -41384,7 +41386,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onStart: opts => startGroupOffline(offlineGroup.id, opts),
     onSend: txt => { gachaEarnGroup(offlineGroup.id, "offline"); groupOfflineSend(offlineGroup.id, txt); },
     onSendPhoto: photo => groupOfflineSendPhoto(offlineGroup.id, photo),
-    onShoot: k => groupOfflineShotNow(offlineGroup.id, k === "scene"),
+    onShoot: k => groupOfflineShotNow(offlineGroup.id, k === "scene" ? "scene" : k === "them" ? "them" : false),
     // 换衣服：跟单聊同一段、同一个函数，只是在场的人不止一个（这一场只认答应来了的）
     wardrobe: wardrobeFor({ groupId: offlineGroup.id }, (() => {
       const _s = (groupOfflines[offlineGroup.id] || []).find(x => !x.endTs);

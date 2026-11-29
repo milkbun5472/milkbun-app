@@ -21406,6 +21406,13 @@ function GroupOfflineMode({
           className: "w-full py-2.5 active:opacity-70 disabled:opacity-30",
           style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, background: t.bg, border: "1px solid " + t.line, borderRadius: 10 }
         }, "拍这一幕（旁观视角）"),
+        // 只拍他们（她 2026-11-29）：跟这一幕一样是旁边的镜头，但你不入镜
+        h("button", {
+          onClick: () => { if (!canShoot) return; setPhotoOpen(false); onShoot("them"); },
+          disabled: !canShoot, "data-wk": "offshotkind", "data-part": "them",
+          className: "w-full py-2.5 active:opacity-70 disabled:opacity-30",
+          style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, background: t.bg, border: "1px solid " + t.line, borderRadius: 10 }
+        }, "只拍他们（我不入镜）"),
         h("div", { style: { height: 1, background: t.line, margin: "14px 0 12px" } }),
         null) : null,
       h(OffPhotoFold, { title: "给大家看你手机里的一张" }, h(OfflinePhotoPicker, { t, photoFileRef, photoImg, setPhotoImg, photoDesc, setPhotoDesc, sendPhoto, sending })),
