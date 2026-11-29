@@ -507,7 +507,7 @@ function AvatarDecoRow({ who, k, layout, setLayout, note }) {
       h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, width: 38, textAlign: "right" } }, (Number(d[sizeKey]) || def) + "%")) : null);
   return h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, who + " 的头像框 · 挂件",
-      note ? h("span", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, (typeof transShow === "function" ? transShow(note) : note)) : null),
+      note ? h("span", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, note) : null),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.6 } }, "用透明底的 png：框会整张盖在头像上、比头像大一圈；挂件是挂在一个角上的小图。可以从相册选，也可以贴网上的图片地址。"),
     slot("frame", "头像框", "frameSize", 100, 200, 140),
     slot("pend", "挂件", "pendSize", 20, 100, 45),
@@ -1151,7 +1151,7 @@ function NarrLine({ i, m, text, selMode, selected, onBg, startPress, endPress, t
     h("span", { "data-wk": "myactink", style: { maxWidth: "78%", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontStyle: "italic", lineHeight: 1.65, color: selected ? t.ink : t.sub,
       ...(actFrameStyle() === "none"
         ? (onBg ? { background: narrPadBg(), backdropFilter: narrPadBlur(), WebkitBackdropFilter: narrPadBlur(), borderRadius: 10, padding: "5px 12px", color: selected ? t.ink : "#5a5550" } : { padding: "2px 2px", color: selected ? t.ink : t.fog, fontSize: "calc(12.5px * var(--app-fs, 1))" })
-        : { border: "1px " + actFrameStyle() + " " + t.line, borderRadius: 12, padding: "6px 12px", background: onBg ? narrPadBg() : "transparent" }) } }, (typeof transShow === "function" ? transShow(text) : text)));
+        : { border: "1px " + actFrameStyle() + " " + t.line, borderRadius: 12, padding: "6px 12px", background: onBg ? narrPadBg() : "transparent" }) } }, text));
   return h("div", {
     "data-wk": "narr",
     "data-me": m.who === "char" ? "0" : "1",
@@ -1190,7 +1190,7 @@ function SysNote({ label, text, tone, onClose, title, kind, copyable }) {
         borderRadius: "2px 8px 8px 2px" } },
       h("div", { style: { minWidth: 0, flex: 1 } },
         label ? h("div", { "data-wk": "sysnotelabel", style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".16em", color: col, opacity: .85, marginBottom: 3 } }, label) : null,
-        h("div", { "data-wk": "sysnotetext", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontStyle: "italic", lineHeight: 1.7, color: tone === "warn" ? t.sub : t.fog, whiteSpace: "pre-wrap", wordBreak: "break-word", ...(copyable ? { userSelect: "text", WebkitUserSelect: "text" } : {}) } }, (typeof transShow === "function" ? transShow(text) : text))),
+        h("div", { "data-wk": "sysnotetext", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontStyle: "italic", lineHeight: 1.7, color: tone === "warn" ? t.sub : t.fog, whiteSpace: "pre-wrap", wordBreak: "break-word", ...(copyable ? { userSelect: "text", WebkitUserSelect: "text" } : {}) } }, text)),
       copyable ? h("button", { "data-wk": "sysnotecopy", onClick: function (e) { e.preventDefault(); e.stopPropagation(); copyText(text).then(function (ok) { setCopied(ok ? "ok" : "fail"); setTimeout(function () { setCopied(false); }, 1600); }); },
         className: "active:opacity-50", title: "复制这一段",
         style: { position: "absolute", right: onClose ? 28 : 4, top: 3, height: 24, padding: "0 6px", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1, color: copied === "ok" ? t.accent : t.fog, background: "transparent", border: "none" } },
@@ -1479,13 +1479,13 @@ function Empty({
       fontSize: "calc(16px * var(--app-fs, 1))",
       color: t.fog
     }
-  }, (typeof transShow === "function" ? transShow(text) : text)), sub && /*#__PURE__*/React.createElement("div", {
+  }, text), sub && /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: F_BODY,
       fontSize: "calc(12px * var(--app-fs, 1))",
       color: t.line
     }
-  }, (typeof transShow === "function" ? transShow(sub) : sub)));
+  }, sub));
 }
 // 他锁了她的手机（她 2026-11-24）：锁着时点进别的页都落到这一页。只留一条路——去找他；最底下一行小字能强行解开，要留一句给他
 //   样子照真手机的锁屏（她 2026-11-24「能不能做好看点」）：她的壁纸糊开压暗当底（没设壁纸用一片深色），大钟、日期，
@@ -1719,7 +1719,7 @@ function Head({
       textOverflow: "ellipsis",
       whiteSpace: "nowrap"
     }
-  }, (typeof transShow === "function" ? transShow(line) : line)) : null), /*#__PURE__*/React.createElement("div", {
+  }, line) : null), /*#__PURE__*/React.createElement("div", {
     "data-wk": "headink",
     className: "shrink-0 flex items-center justify-end",
     // ⚠️右边用 minWidth 不用 width：没东西时它和左边等宽、标题正居中；
@@ -2566,7 +2566,7 @@ function PromptDialog({ title, body, value, placeholder, okLabel, multiline, max
   return appDialogPortal(
     h("div", { "data-wk": "block", "data-part": "dialog", onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 320, background: t.bg2, borderRadius: 20, padding: "22px 20px 18px", animation: "qqIn .2s ease both" } },
       h("div", { "data-wk": "dialogtitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: t.ink, marginBottom: body ? 8 : 14, textAlign: "center" } }, title),
-      body ? h("div", { "data-wk": "dialogbody", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, textAlign: "center", marginBottom: 14, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(body) : body)) : null,
+      body ? h("div", { "data-wk": "dialogbody", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, textAlign: "center", marginBottom: 14, whiteSpace: "pre-wrap" } }, body) : null,
       multiline
         ? h("textarea", { "data-wk": "textarea", "data-part": "dialog", ref: ref, value: v, placeholder: placeholder || "", rows: 6, maxLength: maxLength || undefined,
             onChange: e => setV(e.target.value), style: Object.assign({}, box, { resize: "vertical", minHeight: 120 }) })
@@ -2688,7 +2688,7 @@ function ConfirmDialog({ title, body, confirmLabel, cancelLabel, danger, onConfi
       // ⚠️正文左对齐：删除这一类的说明常常是两三句（什么会没、什么还留着），
       //   居中的长段落每一行起头都在动，读起来最累。
       body ? h("div", { "data-wk": "dialogbody", style: { position: "relative", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.85, textAlign: "left", marginBottom: 18,
-        padding: "11px 13px", borderRadius: 12, background: "rgba(46,38,29,.035)", border: "1px solid " + t.line, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(body) : body)) : null,
+        padding: "11px 13px", borderRadius: 12, background: "rgba(46,38,29,.035)", border: "1px solid " + t.line, whiteSpace: "pre-wrap" } }, body) : null,
       h("div", { className: "flex gap-3", style: { position: "relative" } },
         h("button", { "data-wk": "dialogcancel", onClick: onCancel, className: "flex-1 active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub, padding: "11px 0", borderRadius: 12, border: "1px solid " + t.line, background: "rgba(46,38,29,.03)" } }, cancelLabel || "取消"),
         // ⚠️字色是 t.bg2 不是 #fff：深色主题里 t.ink 本身是浅色，白字压上去就是白底白字
@@ -2721,7 +2721,7 @@ function Toast({
       whiteSpace: "pre-wrap",
       wordBreak: "break-word"
     }
-  }, (typeof transShow === "function" ? transShow(msg) : msg))), document.body);
+  }, msg)), document.body);
 }
 // ── 新消息提示音（群友 2026-10-26 许愿）──────────────────────────────
 // 几种自带的是现场合成的（不带音频文件，不占地方）；也能传一段自己的（≤400KB，存在这台设备上）。
@@ -3631,7 +3631,7 @@ function WxShareBox({ userGeo, characters, worlds }) {
   const cs = (characters || []).filter(function (c) { return c && !c.npc; });
   const sw = function (on, fn, hook) { return h(Toggle, Object.assign({ on, onChange: () => fn() }, hook)); };
   const row = function (title, sub, on, fn, wk) { return h("div", { className: "flex items-center", style: { gap: 12, padding: "11px 0" } },
-    h("div", { className: "flex-1 min-w-0" }, h("div", { style: { fontFamily: F_BODY, fontSize: 14, color: t.ink } }, title), sub ? h("div", { style: { fontFamily: F_BODY, fontSize: 11, color: t.fog, marginTop: 2, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(sub) : sub)) : null),
+    h("div", { className: "flex-1 min-w-0" }, h("div", { style: { fontFamily: F_BODY, fontSize: 14, color: t.ink } }, title), sub ? h("div", { style: { fontFamily: F_BODY, fontSize: 11, color: t.fog, marginTop: 2, lineHeight: 1.5 } }, sub) : null),
     sw(on, fn, wk)); };
   return h("div", { "data-wk": "wxshare", style: { marginTop: 22, paddingTop: 6, borderTop: "1px solid " + t.line } },
     row("让他们知道我这边的天气", userGeo && typeof userGeo.lat === "number" ? "按你的真实位置（" + String(userGeo.label || "").slice(0, 12) + "）。想知道天气时问他，他会发一张天气卡片给你" : "还没有你的位置：先去 设置 → 知 打开位置感知，或手填一个地方", !!cfg.on, function () { save({ on: !cfg.on }); }, { wk: "wxshareon" }),
@@ -6902,7 +6902,7 @@ function HomeDecorItem({ item, preset, now }) {
     if (gnd && body && body.props) body = React.cloneElement(body, { style: Object.assign({}, body.props.style, gnd) });
     else if (bareBoard && body && body.props) body = React.cloneElement(body, { style: unBoard(body.props.style) });
     return h("div", { style: { width: "100%", height: "100%", position: "relative", minWidth: 0, overflow: "hidden" } }, body,
-      caption && frame !== "magazine3" ? h("div", { "data-wk": "wsub", "data-part": "caption", style: { position: "absolute", left: 8, right: 8, bottom: 7, color: "#fff", fontFamily: F_DISPLAY, fontSize: 12, textShadow: "0 1px 6px rgba(0,0,0,.75)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", zIndex: 4 } }, (typeof transShow === "function" ? transShow(caption) : caption)) : null);
+      caption && frame !== "magazine3" ? h("div", { "data-wk": "wsub", "data-part": "caption", style: { position: "absolute", left: 8, right: 8, bottom: 7, color: "#fff", fontFamily: F_DISPLAY, fontSize: 12, textShadow: "0 1px 6px rgba(0,0,0,.75)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", zIndex: 4 } }, caption) : null);
   }
   var meta = homeDecorMeta(item.type);
   var title = item.text || meta.text;
@@ -9041,8 +9041,8 @@ function Home({
           h("span", { style: { width: 20, height: 20, borderRadius: 6, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
             border: "1px solid " + (open ? "rgba(255,255,255,.5)" : t.line), fontFamily: F_BODY, fontSize: 10.5 } }, no),
           h("span", { style: { fontFamily: F_DISPLAY, fontSize: 14.5, flexShrink: 0 } }, name),
-          h("span", { style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: 11, opacity: .68, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 } }, (typeof transShow === "function" ? transShow(summary) : summary))),
-        open ? h("div", { style: { padding: "4px 13px 14px" } }, (typeof transShow === "function" ? transShow(body) : body)) : null);
+          h("span", { style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: 11, opacity: .68, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 } }, summary)),
+        open ? h("div", { style: { padding: "4px 13px 14px" } }, body) : null);
     };
     return ReactDOM.createPortal(h("div", { className: "flex flex-col", "data-home-decor-editor": true,
       "data-page": "1", ref: pageShellPin, style: pageShellStyle(240, Object.assign({}, (typeof pageSkin === "function" ? pageSkin("paper", t) : { background: t.bg2 }), { overflow: "hidden" })) },
@@ -9949,7 +9949,7 @@ function Messages({
       [["新建群聊", "一群人在一个群里聊", () => onNewGroup()], ["创建频道", "一个地方分好几个频道，各聊各的", () => onNewSpace && onNewSpace()]].map(([zh, sub, go], i) =>
         h("button", { key: zh, "data-wk": "mlplusitem", onClick: () => { setPlusMenu(false); go(); }, className: "w-full text-left active:bg-black/5", style: { display: "block", padding: "11px 16px", borderTop: i ? "1px solid " + t.line : "none" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink } }, zh),
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, (typeof transShow === "function" ? transShow(sub) : sub)))))) : null,
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, sub))))) : null,
   // ── 备份坏了要看得见：固定横幅读取 Cloud 的公共状态与标题。
   h(BackupBanner, { onOpenSettings }),
   h("div", { className: "flex-1 min-h-0", style: { position: "relative" } }, /*#__PURE__*/React.createElement("div", {
@@ -9976,7 +9976,7 @@ function Messages({
         onStoryNow ? ["让 TA 发", "挑一个人，TA 马上发一条（不占 TA 的名额，花一次调用）", () => setStAsk(true), "storynow"] : null].filter(Boolean)
         .map(([zh, note, fn, wk]) => h("button", { key: wk, "data-wk": wk === "mystoryview" ? "mystoryview" : wk === "mystorypast" ? "mystorypast" : wk === "mystorynew" ? "mystorynew" : "storynow", onClick: () => { setStMenu(false); fn(); }, className: "w-full text-left active:opacity-60", style: { display: "block", padding: "11px 4px", borderTop: "1px solid " + t.line } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, zh),
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, (typeof transShow === "function" ? transShow(note) : note))))) : null,
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, note)))) : null,
     // 「让 TA 发」（她 2026-11-14「放一个更容易找到的入口」）：挑一个人，TA 马上排一张；这一条不占 TA 24 小时的名额，花一次调用
     stAsk ? h(Sheet, { onClose: () => setStAsk(false) },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "让谁现在发一条限时动态"),
@@ -10071,7 +10071,7 @@ function Messages({
         h("span", { className: "flex items-center justify-center shrink-0", style: { width: 34, height: 34, borderRadius: 9, background: colors } },
           h(Svg, { size: 19, color: "#fff", sw: 1.9 }, icon)),
         h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, label),
-        sub ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, (typeof transShow === "function" ? transShow(sub) : sub)) : null),
+        sub ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, sub) : null),
       h(IChevR, { size: 15, color: t.line }));
     // ⚠️v60.74 撤掉了上一版的「名册纸感」（装订线 / 页口竖线 / 字母做成纸舌头）。
     // 她 2026-09-03：「这是手机上的通讯录，倒也不用做跟纸一样」——对的：
@@ -12081,7 +12081,7 @@ function NarrBar({ kinds, kind, setKind, dirLong, setDirLong, dirNotes, onDelDir
       faces.map(c => h("button", { key: c.id, "data-wk": "asface", "data-on": asId === c.id ? "1" : "0", onClick: () => setAsId(c.id), className: "active:opacity-70 shrink-0 flex items-center gap-1",
         style: { minHeight: 32, padding: "2px 9px 2px 2px", borderRadius: 999, border: "1px solid " + (asId === c.id ? t.ink : t.line), background: asId === c.id ? t.bg : "transparent", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: asId === c.id ? t.ink : t.fog } },
         h(Avatar, { character: c, size: 26, radius: 999 }), c.name))) : null,
-    hint ? h("div", { style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.45, color: t.fog } }, (typeof transShow === "function" ? transShow(hint) : hint)) : null,
+    hint ? h("div", { style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.45, color: t.fog } }, hint) : null,
     (dirNotes || []).filter(n => n && (n.long || Number(n.remaining) > 0)).map(n => h("div", { key: n.id, "data-wk": "dirnote", className: "flex items-center gap-2", style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.5 } },
       h("span", { style: { flexShrink: 0, color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" } }, n.long ? "整场" : "还剩 " + n.remaining + " 轮"),
       h("span", { className: "flex-1 min-w-0", style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(n.text) : n.text)),
@@ -13653,7 +13653,7 @@ function ChatThread({
             const mine = m.role === "user";
             const body = m.content != null && String(m.content) !== "" ? gameChatText(m) : (m.kind ? "[" + m.kind + "]" : "");
             return h("div", { key: i, style: { display: "flex", justifyContent: mine ? "flex-end" : "flex-start" } },
-              h("div", { "data-wk": "block", style: { maxWidth: "82%", padding: "7px 11px", borderRadius: 12, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.55, whiteSpace: "pre-wrap", wordBreak: "break-word", background: mine ? t.tint : t.bg2, color: mine ? "#fff" : t.ink, border: mine ? "none" : "1px solid " + t.line } }, (typeof transShow === "function" ? transShow(body) : body)));
+              h("div", { "data-wk": "block", style: { maxWidth: "82%", padding: "7px 11px", borderRadius: 12, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.55, whiteSpace: "pre-wrap", wordBreak: "break-word", background: mine ? t.tint : t.bg2, color: mine ? "#fff" : t.ink, border: mine ? "none" : "1px solid " + t.line } }, body));
           }))), descView && h(PhotoSheet, { m: typeof descView === "object" ? descView : { desc: descView }, toast: toast, onClose: () => setDescView(null) }), transferOpen && h(TransferComposeSheet, {
     cName: cName,
     charId: character && character.id,
@@ -15837,7 +15837,7 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
   const MONO = "'Archivo','SF Mono',ui-monospace,monospace";
   const tap = e => { e.stopPropagation(); setOpen(v => !v); };
   return h("span", { "data-wk": "translation" },
-    h("span", { onClick: tap, style: { cursor: "pointer" } }, (typeof transShow === "function" ? transShow(text) : text)),
+    h("span", { onClick: tap, style: { cursor: "pointer" } }, text),
     h("span", {
       "data-wk": "translatebutton", onClick: tap, className: "active:opacity-60",
       style: { display: "inline-block", marginLeft: 6, verticalAlign: "middle", cursor: "pointer",
@@ -17356,7 +17356,7 @@ function DateInviteCard({ m, character, onGo, onGoMine, onAnswer, avatar, myAvat
   ], { onClick: () => setOpen(true), className: "active:opacity-90", role: "button" });
   const row = (icon, text, last) => h("div", { className: "flex items-center", style: { gap: 10, padding: "8px 0", borderBottom: last ? "none" : "1px solid " + line } },
     h("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: ink, strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round", style: { flexShrink: 0 } }, icon),
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.5, minWidth: 0, wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(text) : text)));
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.5, minWidth: 0, wordBreak: "break-word" } }, text));
   const I = {
     pin: [h("path", { key: 1, d: "M12 21s-6-5.6-6-11a6 6 0 0112 0c0 5.4-6 11-6 11z" }), h("circle", { key: 2, cx: 12, cy: 10, r: 2.2 })],
     cal: [h("rect", { key: 1, x: 4, y: 5, width: 16, height: 15, rx: 2 }), h("path", { key: 2, d: "M4 10h16M8 3v4M16 3v4" })],
@@ -18119,7 +18119,7 @@ function ModeRoomsRow({ sub, onOpen }) {
     h("div", { style: { width: 54, display: "flex", justifyContent: "center", opacity: 0.42 } }, h(IChevR, { size: 20, color: t.ink })),
     h("div", { className: "flex-1 min-w-0" },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16.5px * var(--app-fs, 1))", color: t.ink } }, "小房间"),
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.45 } }, (typeof transShow === "function" ? transShow(sub) : sub))));
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.45 } }, sub)));
 }
 
 // 代付请求卡
@@ -18283,7 +18283,7 @@ function WallFxRows({ t, fx, onMove, onCommit, veilHint, blurHint, rec }) {
       onChange: e => move(Object.assign({}, f, { [k]: Number(e.target.value) })),
       // 原来只有细细一条，手指按不准（群友：「这个按钮好像调起来好困难」）：整条加高到 40，按哪儿都算
       style: { width: "100%", height: 40, margin: 0, accentColor: t.ink, touchAction: "pan-y" } }),
-    hint ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 2 } }, (typeof transShow === "function" ? transShow(hint) : hint)) : null);
+    hint ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 2 } }, hint) : null);
   return h("div", null,
     row("veil", "面纱", 60, veilHint),
     row("blur", "虚化", 20, blurHint),
@@ -18468,7 +18468,7 @@ function UnblockReqCard({ m, character, onRespond, onRetry, busy }) {
         h("div", { "data-wk": "unblockcard", "data-from": "me", "data-state": "failed" },
           h("div", { className: "px-4 pt-3.5 pb-3" },
             h("div", { "data-wk": "unblocktitle", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: "0.12em", color: t.accent, marginBottom: 4 } }, "解除拉黑申请"),
-            h("div", { "data-wk": "unblockbody", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.ink } }, (typeof transShow === "function" ? transShow(body) : body))),
+            h("div", { "data-wk": "unblockbody", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.ink } }, body)),
           h("div", { "data-wk": "unblockbtns", className: "flex items-center", style: { borderTop: "1px solid " + t.line } },
             h("div", { "data-wk": "unblockstatus", className: "flex-1 px-4 py-2.5", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "没送到 " + nm + " 那儿"),
             onRetry ? h("button", { onClick: () => onRetry(m), className: "px-4 py-2.5 active:opacity-60", style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, borderLeft: "1px solid " + t.line } }, "再试一次") : null))));
@@ -18480,7 +18480,7 @@ function UnblockReqCard({ m, character, onRespond, onRetry, busy }) {
       h("div", { "data-wk": "unblockcard", "data-from": fromChar ? "char" : "me", "data-state": m.status || "pending" },
       h("div", { className: "px-4 pt-3.5 pb-3" },
         h("div", { "data-wk": "unblocktitle", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: "0.12em", color: t.accent, marginBottom: 4 } }, "解除拉黑申请"),
-        h("div", { "data-wk": "unblockbody", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.ink } }, (typeof transShow === "function" ? transShow(body) : body))),
+        h("div", { "data-wk": "unblockbody", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.ink } }, body)),
       fromChar && pending
         ? h("div", { "data-wk": "unblockbtns", className: "flex", style: { borderTop: "1px solid " + t.line } },
             h("button", { onClick: () => onRespond(m.cid, false), className: "flex-1 py-2.5 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, borderRight: "1px solid " + t.line } }, "拒绝"),
@@ -21911,7 +21911,7 @@ function GroupThread({
           h("button", { key: k, "data-wk": "groomkind", "data-on": roomForm.kind === k ? "1" : "0", onClick: () => setRoomForm({ ...roomForm, kind: k }), className: "w-full text-left active:opacity-70",
             style: { display: "block", marginTop: 6, padding: "7px 10px", borderRadius: 10, border: "1px solid " + (roomForm.kind === k ? t.ink : t.line) } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, (roomForm.kind === k ? "● " : "○ ") + lb),
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(note) : note)))),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5 } }, note))),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "6px 0", lineHeight: 1.5 } }, "成员照主群现在的抄一份，之后两边加人踢人各管各的。改名、删掉在这间的群设置里。"),
         h("button", { "data-wk": "groomopen", disabled: !roomForm.name.trim(), onClick: () => { if (!roomForm.name.trim()) return; onNewRoom && onNewRoom(roomForm.name.trim(), roomForm.kind); setRoomForm(null); setRoomSheet(false); }, className: "active:opacity-70",
           style: { minHeight: 34, padding: "0 18px", borderRadius: 999, border: "1px solid " + t.ink, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", opacity: roomForm.name.trim() ? 1 : .45 } }, "开")) : null);
@@ -22046,7 +22046,7 @@ function GroupThread({
             const body = m.content != null && String(m.content) !== "" ? gameChatText(m) : (m.kind ? "[" + m.kind + "]" : "");
             return h("div", { key: i, style: { display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start" } },
               who ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 1px" } }, who) : null,
-              h("div", { "data-wk": "block", style: { maxWidth: "82%", padding: "7px 11px", borderRadius: 12, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.55, whiteSpace: "pre-wrap", wordBreak: "break-word", background: mine ? t.tint : t.bg2, color: mine ? "#fff" : t.ink, border: mine ? "none" : "1px solid " + t.line } }, (typeof transShow === "function" ? transShow(body) : body)));
+              h("div", { "data-wk": "block", style: { maxWidth: "82%", padding: "7px 11px", borderRadius: 12, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.55, whiteSpace: "pre-wrap", wordBreak: "break-word", background: mine ? t.tint : t.bg2, color: mine ? "#fff" : t.ink, border: mine ? "none" : "1px solid " + t.line } }, body));
           }))),
   messages.length === 0 && h(Empty, {
     text: "群聊已创建",
@@ -23178,14 +23178,14 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
   const row = (label, note, val, set) => h("div", { className: "flex items-center justify-between pt-5" },
     h("div", { className: "pr-3" },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.sub } }, label),
-      note && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, (typeof transShow === "function" ? transShow(note) : note))),
+      note && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, note)),
     h(Toggle, { on: !!val, onChange: v => set(v), color: t.tint }));
 
   const sliderRow = (label, note, val, set, min, max, step, unit) => h("div", { className: "pt-6" },
     h("div", { className: "flex items-baseline justify-between mb-1" },
       h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, label),
       h("span", { style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, val + (unit || ""))),
-    note && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 10 } }, (typeof transShow === "function" ? transShow(note) : note)),
+    note && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 10 } }, note),
     h(Slider, { value: val, min: min, max: max, step: step, onChange: set }));
 
   // 一个框：一类设置装一格，框里原来那些行一个字没改（跟单聊设置那叠卡片同一个分寸：底 t.bg2、一道细边）
@@ -23218,7 +23218,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
           h("span", { style: { flexShrink: 0, width: 34, height: 34, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: tint + "1f", color: tint, fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))" } }, mk[0]),
           h("span", { className: "flex-1 min-w-0" },
             h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, title),
-            h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(sub) : sub))),
+            h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, sub)),
           h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: on ? tint : t.line, display: "inline-block", transition: "transform .2s", transform: on ? "rotate(90deg)" : "none" } }, "›"))),
       // 展开的那几张卡往里缩一点、挂一条同色的线，看得出是这一组底下的
       on ? h("div", { style: { marginLeft: 10, paddingLeft: 10, borderLeft: "2px solid " + tint + "33" } }, ...kids) : null);
@@ -23234,7 +23234,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
           h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, meta.state)),
         h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: on ? meta.tint : t.line, display: "inline-block", transition: "transform .2s", transform: on ? "rotate(90deg)" : "none" } }, "›")),
       on ? h("div", { style: { padding: "0 14px 16px", borderTop: "1px dashed " + meta.tint + "44" } },
-        note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 10 } }, (typeof transShow === "function" ? transShow(note) : note)) : null,
+        note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 10 } }, note) : null,
         ...kids) : null);
   };
   if (gPeek) return h(ThemePeekBar, { zh: ((group && group.name) || "这个群") + " 的长相（还没保存）", onBack: gPeekEnd });
@@ -23750,7 +23750,7 @@ function NoteWall({ notes, nameOf, nameOfNote, mineOf, onAdd, actionsOf, note })
   const t = useTheme(), small = shelfNote(t), list = notes || [];
   return h(React.Fragment, null,
     onAdd ? h("button", { "data-wk": "chnoteadd", onClick: () => requestAppPrompt("贴一张便利贴", "写什么都行，几个字也算。", "", v => { const x = String(v || "").trim(); if (x) onAdd(x); }, "贴上"), className: "active:opacity-60", style: { ...shelfBtn(t), marginBottom: 10 } }, "贴一张") : null,
-    note ? h("div", { style: { ...small, marginBottom: 10 } }, (typeof transShow === "function" ? transShow(note) : note)) : null,
+    note ? h("div", { style: { ...small, marginBottom: 10 } }, note) : null,
     list.length ? h("div", { "data-wk": "chnotes", style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "14px 10px", paddingTop: 6 } },
       list.slice().reverse().map((n, i) => h(StickyNote, { key: n.id, n, i, nameOf: nameOfNote ? by => nameOfNote(n, by) : nameOf, mine: !!(mineOf && mineOf(n)), actions: actionsOf ? actionsOf(n) : [] })))
       : h("div", { style: small }, "墙上还空着。"));
@@ -23774,7 +23774,7 @@ function SongShelf({ rows, now, nowIn, lib, libIn, onAdd, extra, onPlayAll, note
       const inList = !!(libIn && libIn(x));
       return h("button", { key: (x.id || x.title) + "_" + i, disabled: inList, onClick: () => onAdd(x), className: "w-full text-left active:opacity-60 disabled:opacity-40", style: { display: "block", padding: "8px 2px", borderBottom: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } },
         "《" + x.title + "》" + (x.artist ? " - " + x.artist : "") + (inList ? "　已在歌单" : "")); })) : null,
-    note ? h("div", { style: { ...small, marginBottom: 6 } }, (typeof transShow === "function" ? transShow(note) : note)) : null,
+    note ? h("div", { style: { ...small, marginBottom: 6 } }, note) : null,
     list.length ? list.slice().reverse().map((x, i) => h("div", { key: x.key || i, "data-wk": "chsong", className: "flex items-center", style: { gap: 12, padding: "10px 2px", borderBottom: "1px solid " + t.line } },
       h("span", { "aria-hidden": "true", style: { width: 22, flexShrink: 0, textAlign: "right", fontFamily: F_DISPLAY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, String(i + 1)),
       h("div", { className: "flex-1 min-w-0" },
@@ -24766,7 +24766,7 @@ function SettingCatalog({ pages, onOpen, note }) {
         h("span", { "data-wk": "setcardsub", style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, page.state())),
       h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.line } }, "\u203a")
     ))),
-    note ? h("div", { "data-wk": "setnote", style: { marginTop: 14, padding: "13px 15px", borderRadius: 16, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(note) : note)) : null);
+    note ? h("div", { "data-wk": "setnote", style: { marginTop: 14, padding: "13px 15px", borderRadius: 16, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6 } }, note) : null);
 }
 // ── 设置页搜索（她 2026-10-25：「这些设置页面能不能加搜索」）──────────────
 //   搜的是页面上真写着的字（标题、说明、选项），不另抄一份目录：设置怎么改，搜得到的就跟着变。
@@ -24953,9 +24953,9 @@ function ChatRoomSheet({ character, activeRoomId, sourceMessages, onCreateRoom, 
   });
   const group = (key, title, desc) => h("div", { style: { marginTop: 18 } },
     h(Eyebrow, null, title),
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "5px 0 8px", lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(desc) : desc)),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "5px 0 8px", lineHeight: 1.6 } }, desc),
     Kit.GROUPS[key].filter(([k]) => !(key === "writeback" && k === "roomHistory") && !(draft.main && key === "cognition" && k === "schedule") && !(draft.main && k === "pastMemory")).map(([k, label, note]) => h("div", { key: k, className: "flex items-center justify-between", style: { padding: "10px 0", borderBottom: "1px solid " + t.line, gap: 12 } },
-      h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, label), h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.45 } }, (typeof transShow === "function" ? transShow(note) : note))),
+      h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, label), h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.45 } }, note)),
       h(Toggle, {
         on: (key === "cognition" && Kit.allows ? Kit.allows(draft, k) : !!draft[key][k]),
         onChange: () => { const cur = (key === "cognition" && Kit.allows) ? Kit.allows(draft, k) : !!draft[key][k];
@@ -25173,7 +25173,7 @@ function ChatRoomSheet({ character, activeRoomId, sourceMessages, onCreateRoom, 
     soloCreate ? null : h(Eyebrow, { style: { marginTop: 22, marginBottom: 8 } }, "新留一间"),
     soloCreate ? null : h("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, purposeChoices.map(([preset, title, note]) => h("button", { key: preset, onClick: () => add(preset), className: "w-full active:opacity-70 text-left", style: { padding: "11px 13px", borderRadius: 14, border: "1px dashed " + (creating && draft.preset === preset ? t.ink : t.line), background: creating && draft.preset === preset ? t.bg : "transparent" } },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, "＋ " + title),
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 3 } }, (typeof transShow === "function" ? transShow(note) : note))))),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 3 } }, note)))),
     creating && h("div", { style: { marginTop: 10, padding: "13px", borderRadius: 15, border: "1px solid " + t.line, background: t.bg2 } },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 8 } }, "给它留块门牌"),
       h("input", { "data-wk": "input", value: draft.name, onChange: e => patch({ name: e.target.value }), placeholder: "房间名字", style: { width: "100%", padding: "10px 11px", borderRadius: 11, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", outline: "none" } }),
@@ -25305,7 +25305,7 @@ function ChatRoomSheet({ character, activeRoomId, sourceMessages, onCreateRoom, 
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, label),
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.accent } }, (draft[k] || (k === "carryCount" ? 4 : 600)) + unit)),
           h(Slider, { value: Number(draft[k] || (k === "carryCount" ? 4 : 600)), min: mn, max: mx, step: st, onChange: v => patch({ [k]: v }) }),
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 5, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(note) : note))))),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 5, lineHeight: 1.5 } }, note)))),
     !draft.main && draft.writeback && draft.writeback.mainSummary && h("div", { style: { marginTop: 18, padding: "14px 13px", borderRadius: 14, border: "1px solid " + t.line, background: t.bg2 } },
       h(Eyebrow, null, "带回主聊天"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "6px 0 9px" } }, "只整理上次摘要以后新增的内容。开头既是交接语气，也是主聊天理解这段经历的框。"),
@@ -26442,7 +26442,7 @@ function ChatSettings({
     .map(([zh, note, on, set, wk]) => h("div", { key: wk, "data-wk": wk === "storyauto" ? "storyauto" : "storyphoto", className: "flex items-center justify-between pt-5" },
       h("div", { style: { paddingRight: 12 } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, zh),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(note) : note))),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.5 } }, note)),
       h(Toggle, { on, onChange: v => set(v), color: t.tint }))),
   autoStory ? h("div", { "data-wk": "storymax", className: "flex items-center justify-between pt-5" },
     h("div", { style: { paddingRight: 12 } },

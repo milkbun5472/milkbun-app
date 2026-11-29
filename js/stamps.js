@@ -16,10 +16,8 @@
     const w = size || 96, hgt = Math.round(w * 1.32), col = RC[card ? card.rarity : "R"];
     const perf = "radial-gradient(circle at 4px 4px, transparent 3.2px, " + "#fbf6ea" + " 3.4px) -4px -4px / 8px 8px";
     return h("button", { "data-wk": "stampitem", "data-rarity": card ? card.rarity : "", "data-back": back ? "1" : "0", onClick, className: "active:opacity-80",
-      // 小邮票不套阴影滤镜（她 2026-11-29 苹果壳「邮票册一直在崩」，空白卡也崩）：iPhone 上每个 filter 元素单独占一块图层，
-      //   册子里几十张就是几十块，进卡出卡每次全重建，内存来不及收就整页被杀。大卡一张照旧；小的阴影挪到里面那块纸上（box-shadow 不另开图层）
-      style: { width: w, height: hgt, padding: 5, background: perf, filter: w >= 180 ? "drop-shadow(0 2px 3px rgba(0,0,0,.18))" : "none", flexShrink: 0, border: "none" } },
-      h("div", { style: { width: "100%", height: "100%", position: "relative", overflow: "hidden", borderRadius: 2, boxShadow: w >= 180 ? "none" : "0 1px 2px rgba(0,0,0,.16)",
+      style: { width: w, height: hgt, padding: 5, background: perf, filter: "drop-shadow(0 2px 3px rgba(0,0,0,.18))", flexShrink: 0, border: "none" } },
+      h("div", { style: { width: "100%", height: "100%", position: "relative", overflow: "hidden", borderRadius: 2,
         background: back ? "repeating-linear-gradient(45deg," + col + "22," + col + "22 5px,transparent 5px,transparent 10px), #f3ead6" : (face ? "#222 center/cover no-repeat url(" + face + ")" : "#efe6d2"),
         border: "1px solid " + col + "66" } },
         back ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: col } }, card && card.rarity !== "R" ? "★" : "")
@@ -533,7 +531,7 @@
           onPointerDown: e => { swipe.current = { x: e.clientX, y: e.clientY }; },
           onPointerUp: e => { const s0 = swipe.current; swipe.current = null; if (!s0 || !onSwipe) return; const dx = e.clientX - s0.x, dy = e.clientY - s0.y;
             if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped.current = Date.now(); onSwipe(dx < 0 ? 1 : -1); } } },
-          h("div", { style: { position: "absolute", top: 0, left: "50%", width: 320, height: 380, marginLeft: -160, borderRadius: 999, background: "radial-gradient(closest-side, " + (card.rarity === "R" ? "rgba(47,42,34,.16)" : RC[card.rarity] + "44") + ", transparent)", animation: "stHalo 4s ease-in-out 1", pointerEvents: "none" } }),
+          h("div", { style: { position: "absolute", top: 0, left: "50%", width: 320, height: 380, marginLeft: -160, borderRadius: 999, background: "radial-gradient(closest-side, " + (card.rarity === "R" ? "rgba(47,42,34,.16)" : RC[card.rarity] + "44") + ", transparent)", animation: "stHalo 4s ease-in-out infinite", pointerEvents: "none" } }),
           h("div", { key: pop, style: { position: "relative", boxShadow: ring, animation: pop ? "stFloat .9s ease-out" : "none" } },
             h(Stamp, { t, card, face: url, size: 236 }),
             h(LimMark, { card, big: true }),

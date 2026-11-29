@@ -1972,7 +1972,7 @@
         + "对了对了！主屏上还有个「秋秋小窝」，是本小鸟开的小集市：大家捏的主题、美化、世界书、人设都摆在那儿，看中了点一下就搬回来；自己的宝贝也能摆上去，有话想说就去留言板写一帖，啾！";
     return h("div", { "data-wk": "qqmsg", "data-me": "0", "data-part": "first", style: { display: "flex", alignItems: "flex-start", gap: 7, marginBottom: sm ? 11 : 14, marginTop: sm ? 0 : 6 } },
       h(QiuFace, { cfg: cfg, size: av, radius: 9 }),
-      h("div", { "data-wk": "qqbubble", "data-me": "0", style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: sm ? 12 : 13, color: t.ink, lineHeight: 1.75, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(text) : text)));
+      h("div", { "data-wk": "qqbubble", "data-me": "0", style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: sm ? 12 : 13, color: t.ink, lineHeight: 1.75, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, text));
   }
   function Bubbles(props) {
     const t = useTheme(), sm = !!props.compact, C = props.C, av = sm ? 24 : 30;
@@ -2063,7 +2063,7 @@
               width: "100%", textAlign: "left", padding: "9px 11px", marginTop: 6, borderRadius: 11,
               border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : t.bg2 } },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: on ? t.bg2 : t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, title),
-              sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", marginTop: 2, color: on ? t.bg2 : t.fog, opacity: on ? .75 : 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(sub) : sub)) : null);
+              sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", marginTop: 2, color: on ? t.bg2 : t.fog, opacity: on ? .75 : 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, sub) : null);
           };
           return h("div", { style: { padding: "14px 14px 4px", borderBottom: "1px solid " + t.line } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, "秋秋走哪条线路"),

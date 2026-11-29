@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.422";
+const APP_VERSION = "v90.415";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -1954,11 +1954,6 @@ function App() {
   const [configBack, setConfigBack] = useState(null);
   useEffect(() => { if (screen !== "config" && configBack) setConfigBack(null); }, [screen]);
   const [loaded, setLoaded] = useState(false);
-  // 开机读存档卡住（她 2026-11-29 苹果壳：点进开屏一直「加载中…」）：读存档那一大段中间哪儿一报错，就永远走不到 setLoaded，
-  //   原来只会一直转。现在报错就把原文摆出来、给急救台的门；读得慢也给门。⚠️不硬进去：没读到的会被当成空的写回去盖掉真数据
-  const [loadErr, setLoadErr] = useState("");
-  const [loadSlow, setLoadSlow] = useState(false);
-  useEffect(() => { if (loaded) return; const tm = setTimeout(() => setLoadSlow(true), 20000); return () => clearTimeout(tm); }, [loaded]);
   // 周期账单一打开就补（她 2026-10-15）：开机读完存档补一次，切回前台（可能隔了一夜）再补一次
   useEffect(() => {
     if (!loaded) return;
@@ -2120,7 +2115,6 @@ function App() {
     document.body.style.background = theme.bg;
   }, [theme.bg]);
   useEffect(() => {
-    try {
     // 手填岁数的老角色补一次起算日（v64.17）：以前存的是光秃秃一个数，
     // 没有「这是哪天写的」就没法知道该长几岁。宁可从今天起算，也绝不凭空补几岁——
     // 那等于替她改了角色。ageFrozen 的不补（她已经说了要停）。
@@ -2488,10 +2482,6 @@ function App() {
     setChats(cm);
     setGroupChats(gm);
     setLoaded(true);
-    } catch (e) {
-      try { console.error("[boot] 读存档出错", e); } catch (e2) {}
-      setLoadErr(String((e && (e.stack || e.message)) || e).slice(0, 1200));
-    }
   }, []);
   // ⭐图片迁 IndexedDB：头像/壁纸/参考照的 base64 挪进图库，localStorage 只留 iv_ 键（腾 5MB）。
   // refPhoto 使用时由 generateSelfieImage 直接从 vault 取 Blob；云 push 会临时还原 base64，跨设备备份不丢。
@@ -37618,13 +37608,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onBack: onBack
   });
   let body = null;
-  if (!loaded && (loadErr || loadSlow)) body = React.createElement("div", { "data-wk": "bootstuck", style: { padding: "80px 24px 24px", fontFamily: F_BODY, color: "#444", textAlign: "center" } },
-    React.createElement("div", { style: { fontSize: "calc(15px * var(--app-fs, 1))", marginBottom: 10 } }, loadErr ? "读存档时出了错，先没进去" : "存档读得特别慢"),
-    React.createElement("div", { style: { fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.8, color: "#777" } }, "数据都还在，这一步什么都没改。点下面进急救台，先「存成文件」把原始存档存一份，再把这页截图发到群里。"),
-    loadErr ? React.createElement("pre", { style: { marginTop: 12, textAlign: "left", whiteSpace: "pre-wrap", wordBreak: "break-all", fontSize: 11, lineHeight: 1.5, padding: 10, borderRadius: 8, background: "rgba(0,0,0,.05)", maxHeight: 220, overflow: "auto" } }, loadErr) : null,
-    React.createElement("a", { href: "rescue.html", style: { display: "inline-block", marginTop: 16, padding: "10px 22px", borderRadius: 999, background: "#333", color: "#fff", fontSize: "calc(14px * var(--app-fs, 1))", textDecoration: "none" } }, "进急救台"),
-    loadErr ? null : React.createElement("div", { style: { marginTop: 10, fontSize: 12, color: "#999" } }, "也可以再等一会儿，读完了会自己进去"));
-  else if (!loaded) body = /*#__PURE__*/React.createElement(Empty, {
+  if (!loaded) body = /*#__PURE__*/React.createElement(Empty, {
     text: "加载中…"
   });else if (screen === "home") body = /*#__PURE__*/React.createElement(OnWallpaperCtx.Provider, {
     // 铺了照片壁纸时，主屏那几块玻璃要厚一档，不然日历的细线和小号数字会没掉

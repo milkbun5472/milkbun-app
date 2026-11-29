@@ -1559,12 +1559,7 @@
     // 永远没有自动上云的资格——防「空壳以本地权威身份盖掉云端真存档」（2026-07-12 事故：
     // Mac 上近乎空白的 github.io 标签页 bootHadLocal=true 触发 autoPush，清掉了手机刚备份的云档）
     localMeaningful() {
-      // ⚠️必须跟【写它的那段】读同一个仓库（施工规则/stub-from-the-writer.md）：
-      //   x_characters 从 v90.389 起进了大仓库（engine.js 的 ROSTER_KEYS），localStorage 里不再有它。
-      //   直接 getItem 永远拿到 null → 这台手机永远判「没有角色」：autoPush 一声不吭地停摆，
-      //   autoPull 把她当成全新设备，每次开机都拿云端那份盖下来再 reload——开屏→加载中→闪回开屏，
-      //   进都进不去（她 2026-11-29 苹果壳）。loadJSON 读的才是真正存着它的那一层。
-      try { const cs = loadJSON("x_characters", []); return Array.isArray(cs) && cs.length > 0; } catch (e) { return false; }
+      try { return JSON.parse(localStorage.getItem("x_characters") || "[]").length > 0; } catch (e) { return false; }
     },
 
     // 本机是不是【一份过期很久的存档】：云端那行比本机最后一次同步【新出一天以上】，
@@ -1735,28 +1730,12 @@
           this.autoPush();
           return { applied: false };
         }
-        // ⚠️一次开机最多自动恢复一回（她 2026-11-29：开屏→加载中→闪一下又回开屏，进不去）。
-        //   这一支的收尾是 apply + location.reload()，而重开之后判据要是还成立，就又走一遍——
-        //   无限循环，人连门都进不去，每转一圈还拿云端那份盖一次本机。
-        //   判据算错过一次（v90.389 名单搬了仓库、这儿还在翻旧仓库），往后也可能再算错；
-        //   所以这道闸不管判据对不对都要在：自动恢复只许隔十分钟一次，循环就不可能成立。
-        //   ⚠️这一条只能住小仓库（施工规则/no-small-warehouse.md 的例外）：它要在大仓库灌起来之前就读得到，
-        //     而「大仓库打不开」正是会把人推进这个循环的情形之一。跟 qq_vaultHasData 同一类的开机标记，不带 x_、不上云。
-        const PULL_MARK = "qq_autoPullAt";
-        try {
-          const last = Number(lsRaw.get(PULL_MARK)) || 0;
-          if (last && Date.now() - last < 600000) {
-            try { window.__autoPullLooped = true; } catch (e) {}
-            return { applied: false };
-          }
-        } catch (e) {}
         // 本地空 = 真·新设备/首次登录：安全地拉云端恢复
         const row = await this.pull();
         if (!row || !row.data) {
           await this.autoPush(); // 云端也空：先把本机（空）占位备份
           return { applied: false };
         }
-        try { lsRaw.set(PULL_MARK, String(Date.now())); } catch (e) {}
         await this.apply(row.data);
         this.markSynced(row.updated_at);
         return { applied: true };

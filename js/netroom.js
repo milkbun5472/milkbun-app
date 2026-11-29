@@ -1561,7 +1561,7 @@
     const press = onPress ? { onTouchStart: () => onPress(idx), onTouchEnd: onRelease, onMouseDown: () => onPress(idx), onMouseUp: onRelease, onMouseLeave: onRelease,
       onContextMenu: e => { e.preventDefault(); onPress(idx, true); } } : {};
     const center = (part, text) => h("div", Object.assign({ "data-wk": "nrmsg", "data-side": m.side, "data-nri": idx, "data-part": part, style: { textAlign: "center" } }, press),
-      h("span", { "data-wk": "note", "data-part": part, style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog } }, (typeof transShow === "function" ? transShow(text) : text)));
+      h("span", { "data-wk": "note", "data-part": part, style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog } }, text));
     if (m.sys) return center("sys", m.text);
     const who = m.kind === "char" ? m.name : owner;
     if (m.recalled) return center("recalled", (mine && m.kind !== "char" ? "你" : who) + " 撤回了一条消息");

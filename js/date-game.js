@@ -2,7 +2,7 @@
 (function (root) {
   const h = React.createElement, { useState, useRef, useEffect } = React, C = root.DateGameCore;
   function button(t, text, fn, disabled, part, hot) {
-    return h("button", { "data-part": part, disabled: !!disabled, onClick: fn, style: { minHeight: 44, padding: "9px 12px", borderRadius: 12, border: "1px solid " + (hot ? t.tint : t.line), background: hot ? t.tint : t.bg2, color: hot ? "#fff" : t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", opacity: disabled ? .45 : 1, cursor: disabled ? "default" : "pointer" } }, (typeof transShow === "function" ? transShow(text) : text));
+    return h("button", { "data-part": part, disabled: !!disabled, onClick: fn, style: { minHeight: 44, padding: "9px 12px", borderRadius: 12, border: "1px solid " + (hot ? t.tint : t.line), background: hot ? t.tint : t.bg2, color: hot ? "#fff" : t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", opacity: disabled ? .45 : 1, cursor: disabled ? "default" : "pointer" } }, text);
   }
   function card(t, children, extra) {
     return h("div", { style: Object.assign({ padding: 15, borderRadius: 16, marginBottom: 14, background: t.bg2, border: "1px solid " + t.line, boxShadow: "0 4px 12px rgba(30,20,10,.06)" }, extra || {}) }, children);
@@ -197,7 +197,7 @@
       return out;
     })();
     const sectionTitle = (label, sub) => h("div", { style: { margin: "4px 2px 10px", display: "flex", alignItems: "baseline", gap: 8 } },
-      h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", color: t.ink } }, label), sub ? h("span", { style: { fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, (typeof transShow === "function" ? transShow(sub) : sub)) : null);
+      h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", color: t.ink } }, label), sub ? h("span", { style: { fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, sub) : null);
     if (!char || (props.isEngineer && props.isEngineer(char.id))) return h("div", { "data-wk": "dategamepage", "data-part": "run", className: "h-full flex flex-col" }, h(Head, { zh: "各怀心思的约会", onBack: props.onBack }), card(t, "这一局的角色不可用。存档还留着，可以返回重新选人。"));
     // TA 的心情条（她 2026-10-14）：座位卡上一颗心＋数，最近一次涨跌跟在后面
     const mood = C.moodOf(s), lastMood = (s.moodLog || []).slice(-1)[0];
