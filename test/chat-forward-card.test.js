@@ -75,7 +75,10 @@ test("转发时把每条的原始时刻一起带上", () => {
   // 只看两个 onForward 里的 items 组装，别把别处同名的写法算进来
   const blocks = app2.split(/onForward: (?:async )?\(msgs, destination, mode\) => \{/)   /* 2026-10-26 合并转发要先取图，改成 async */.slice(1);
   assert.equal(blocks.length, 2, "单聊、群聊各一个转发出口");
-  blocks.forEach((b, i) => assert.match(b.slice(0, 1200), /ts: m\.ts \|\| null/, "第 " + (i + 1) + " 个转发出口没带时刻"));
+  // 两个出口都把合并转发交给公共那一份 forwardMergeTo（线下也用它），时刻在那一份里带
+  blocks.forEach((b, i) => assert.match(b.slice(0, 1200), /await forwardMergeTo\(msgs, destination, \{/, "第 " + (i + 1) + " 个转发出口没走公共的合并转发"));
+  const merge = app2.slice(app2.indexOf("const forwardMergeTo = async (msgs, destination, src) => {"));
+  assert.match(merge.slice(0, 900), /const items = \(msgs \|\| \[\]\)\.map\([\s\S]{0,300}ts: m\.ts \|\| null/, "合并转发没带时刻");
 });
 
 // 她 2026-08-26：「卡片旁边没带头像」——群聊那支当初写成了 flex-col，把头像整个漏了

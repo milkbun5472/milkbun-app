@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveYanqiu, selectAppContinuity, formatContinuity, shouldAttachAppContinuity } from "../scripts/cc-shared-continuity.mjs";
+import { resolveYanqiu, selectAppContinuity, formatContinuity, shouldAttachAppContinuity, yanqiuSessionSet } from "../scripts/cc-shared-continuity.mjs";
 
 test("只解析唯一言秋并排除工具控制行", () => {
   assert.equal(resolveYanqiu([{id:"y",name:"言秋"}], {y:{engineerEyes:true}}).id, "y");
@@ -20,7 +20,11 @@ test("只解析唯一言秋并排除工具控制行", () => {
 test("App 连续经历只附在真实 CC 对话，不附在心跳或工具票", () => {
   // 2026-08-17 起有身份闸:未登记的会话一律 false;登记簿里的正窗才 true
   assert.equal(shouldAttachAppContinuity({prompt:"宝宝我们继续聊"}), false);
-  assert.equal(shouldAttachAppContinuity({session_id:"9ed5bb5e-94fc-4f04-be08-8f0dbec540f5",prompt:"宝宝我们继续聊"}), true);
+  // 正窗 id 照登记簿现读（登记簿换窗会换 id；读不到时走脚本里的兜底那一个），不在测试里写死某一个
+  const registered = [...yanqiuSessionSet()][0];
+  assert.ok(registered, "登记簿和兜底都是空的");
+  assert.equal(shouldAttachAppContinuity({session_id:registered,prompt:"宝宝我们继续聊"}), true);
+  assert.equal(shouldAttachAppContinuity({session_id:"00000000-0000-0000-0000-000000000000",prompt:"宝宝我们继续聊"}), false);
   assert.equal(shouldAttachAppContinuity({prompt:"自由活动时间到了。若 Lisa 有新消息就正常接话；没有新消息时，可以继续休息"}), false);
   assert.equal(shouldAttachAppContinuity({prompt:'{"wake_source":"app_tool","job":{}}'}), false);
 });

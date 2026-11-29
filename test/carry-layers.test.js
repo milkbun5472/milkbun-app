@@ -173,10 +173,17 @@ test("衣柜驱动出图，但不抢锁死的行头和此刻真穿着", () => {
   //   「走 buildPhotoPrompt(kind:"duo")」也会被算成一处出图口，那是假红
   //   （v68.45 就这么红过一次）。所以先把注释行剔掉再数。
   const noCmt = app.split("\n").filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
-  const shotSites = (noCmt.match(/buildPhotoPrompt\(/g) || []).length;
+  // 联机合照（drawCast）画的是各家手机带来的角色，id 是房里临时编的 nr_0…，本机没有TA们的衣柜可读——
+  //   跟小剧场一样不算进来；但只许豁免这一处，别的出图口照样要带衣柜
+  const castSite = /const prompt = buildPhotoPrompt\(lead, scene, null, \{ kind: "group", cast: list \}\);/;
+  assert.match(noCmt, /drawCast: async \(cast, scene\) => \{[\s\S]{0,900}const prompt = buildPhotoPrompt\(lead, scene, null, \{ kind: "group", cast: list \}\);/, "联机合照那一处豁免对不上了");
+  const shotSites = (noCmt.replace(castSite, "").match(/buildPhotoPrompt\(/g) || []).length;
   // 衣柜可以是「挑好了就不发整柜」那种三元式，所以认 closet: 这一栏本身
   const withCloset = (noCmt.match(/closet: (?:closetTextFor\(|[^,}]*closetTextFor\()/g) || []).length;
-  assert.ok(shotSites > 0 && withCloset >= shotSites,
+  // 明写一句 { closet: "" } 的＝这一处【有意】不带衣柜（番外贴纸那张：行头被那一天锁死了，photoOutfit 已经定了），
+  //   算它表过态；没写的照样算漏
+  const saidNo = (noCmt.match(/\{ closet: "" \}/g) || []).length;
+  assert.ok(shotSites > 0 && withCloset + saidNo >= shotSites,
     "有出图的地方没带上衣柜（出图 " + shotSites + " 处，带衣柜 " + withCloset + " 处）");
   const theater = R("theater.js");
   assert.doesNotMatch(theater, /closetTextFor|carryClosetText/, "小剧场是平行时空，不读主线衣柜");

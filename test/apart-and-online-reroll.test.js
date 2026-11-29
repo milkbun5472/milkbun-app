@@ -5,8 +5,8 @@ const eng = fs.readFileSync(__dirname + "/../js/engine.js", "utf8");
 const app = require("./_online-layer.js").expand(fs.readFileSync(__dirname + "/../js/app.js", "utf8"));
 test("not same room → apart line in single and group, cohabit escape kept", () => {
   assert.match(eng, /function apartPresence\(uName, group\)[\s\S]{0,400}除非对话里明确说过/);
-  assert.match(app, /offlineActiveFor\(char\.id\) \|\| \(sameRoomFor\(char\.id\) \? "" : apartPresence\(userName\(profile\)\)\)/);
-  assert.match(app, /apartPresence\(userName\(profile\), true\) : ""/);
+  assert.match(app, /offlineActiveFor\(char\.id\) \|\| \(sameRoomFor\(char\.id\) \? "" : apartPresence\(userName\(profileFor\(char\.id\) \|\| profile\)\)\)\)/);
+  assert.match(app, /apartPresence\(herNameIn\(groupId\), true\) : ""/);
 });
 test("online reroll feeds the removed version as avoid, single and group", () => {
   assert.match(eng, /function onlineRerollHint\(avoid\)/);

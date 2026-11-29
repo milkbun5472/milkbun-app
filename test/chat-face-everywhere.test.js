@@ -5,7 +5,8 @@ const fs = require("fs"), path = require("path");
 const comp = fs.readFileSync(path.join(__dirname, "..", "js/components.js"), "utf8");
 const app = fs.readFileSync(path.join(__dirname, "..", "js/app.js"), "utf8");
 test("状态卡用聊天头像", () => { assert.match(app, /character: chatFace\(scc\),/); });
-test("群里成员头像用 chatAvatar", () => { assert.match(comp, /const memberById = id => chatFace\(/); });
+// 树洞群（th: 开头的匿名位）先拦下来给个匿名身份，其余真人照旧走 chatFace
+test("群里成员头像用 chatAvatar", () => { assert.match(comp, /const memberById = id => \{[^\n]*"th:"[^\n]*\n\s*return chatFace\(\(allChars \|\| characters\)\.find\(x => x\.id === id\)\); \};/); });
 // 她 2026-10-05：「消息通知这里头像没更新成聊天里的，又是没做成公共的地方」
 test("顶上消息通知、通话也走同一张聊天脸；不许再手写一份", () => {
   assert.match(app, /avatarImage: g\.avatarImage \|\| g\.avatar \|\| "" \} : chatFace\(c\),/, "消息通知还用档案头像");

@@ -9943,7 +9943,6 @@ function Messages({
     }))) : tab === "moments" ? h("button", { "data-wk": "mocam", "aria-label": "发朋友圈", onClick: () => setMomCam(v => !v), className: "active:opacity-50 flex items-center justify-center", style: { width: 46, height: 34 } },
       h(ICamera, { size: 21, color: t.ink })) : null
   }),
-  // ── 备份坏了要看得见：固定横幅读取 Cloud 的公共状态与标题。
   // ＋ 点开是一个小菜单：新建群聊／创建频道（她 2026-11-20「放聊天右上角＋里面」）
   plusMenu ? h("div", { "data-wk": "mlplusmask", onClick: () => setPlusMenu(false), style: { position: "fixed", inset: 0, zIndex: 900 } },   /* 不写死 60：那是全屏 app 壳的层级，会撞 */
     h("div", { "data-wk": "mlplusmenu", onClick: e => e.stopPropagation(), style: { position: "absolute", right: 10, top: "calc(env(safe-area-inset-top, 0px) + 52px)", background: momPaper(t), borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,.16)", overflow: "hidden", minWidth: 168 } },
@@ -9951,6 +9950,7 @@ function Messages({
         h("button", { key: zh, "data-wk": "mlplusitem", onClick: () => { setPlusMenu(false); go(); }, className: "w-full text-left active:bg-black/5", style: { display: "block", padding: "11px 16px", borderTop: i ? "1px solid " + t.line : "none" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink } }, zh),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, sub))))) : null,
+  // ── 备份坏了要看得见：固定横幅读取 Cloud 的公共状态与标题。
   h(BackupBanner, { onOpenSettings }),
   h("div", { className: "flex-1 min-h-0", style: { position: "relative" } }, /*#__PURE__*/React.createElement("div", {
     ref: listRef,
