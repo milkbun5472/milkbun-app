@@ -19334,7 +19334,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const g = String((card.text || {}).gist || "").trim(); return g && /扮|变装|cos/i.test(g) ? "这一张扮的是 gist 里写的那个：「" + g.slice(0, 120) + "」，照这个扮，不换成别的怪物。" : ""; })();
   // 这一期写了自己的衣服说法（fit）就用它，分镜里写的那身也不锁（温泉：分镜常写浴袍）；没写的照旧整套换
   const stampLimFit = card => { const L = stampLim(card);
-    if (L.fit) return "这一张不穿平时的衣服。" + L.fit + "参考照里他穿的那件外套和上衣这张都不出现。";
+    // 分镜里写了衣服、又不是浴袍浴衣和服那一族的，照写的那身（她 2026-11-29 截图：写了斗篷配长衫，画成了滑下肩的袍子）
+    if (L.fit) { const shot = stampShotFit(card);
+      if (shot && !/浴袍|浴衣|和服|bathrobe|yukata|kimono/i.test(shot)) return "这一张不穿平时的衣服。" + shot + "参考照里他穿的那件外套和上衣这张都不出现。";
+      return "这一张不穿平时的衣服。" + L.fit + "参考照里他穿的那件外套和上衣这张都不出现。"; }
     return "这一张不穿平时的衣服：穿合「" + (card.theme || "") + "」这一期的那一身，一眼看得出是这一期。"
     + "是从外套、上衣到下装整套换成这一身，不是平时那身衣服上加一个头饰、一件小配件；参考照里他穿的那件外套和上衣这张都不出现。"
     + (L.themeLook ? L.themeLook : "")
