@@ -187,7 +187,7 @@
         display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, n),
       h("div", { style: { flex: 1, fontFamily: F_BODY } },
         h("div", { style: { fontSize: "calc(14.5px * var(--app-fs, 1))", color: S.ink, fontWeight: 600 } }, title),
-        h("div", { style: { fontSize: "calc(12.5px * var(--app-fs, 1))", color: S.sub, marginTop: 4, lineHeight: 1.7, whiteSpace: "pre-wrap" } }, body)));
+        h("div", { style: { fontSize: "calc(12.5px * var(--app-fs, 1))", color: S.sub, marginTop: 4, lineHeight: 1.7, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(body) : body))));
     const tryPaste = () => { if (!onImport(txt)) toast && toast("没认出来：第一行要是「" + SHORTCUT_MARK + "」，后面每行「名字：数」"); };
     return h("div", { "data-wk": "healthpage", "data-part": "importpage", className: "h-full flex flex-col", style: { background: S.bg, backgroundImage: GRID(S.ink), backgroundSize: "22px 22px" } },
       h(Head, { zh: "从手机健康导入", onBack, ink: S.ink, bg: "transparent", noLine: true }),
@@ -220,7 +220,7 @@
         display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, n),
       h("div", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY } },
         h("div", { style: { fontSize: "calc(14.5px * var(--app-fs, 1))", color: S.ink, fontWeight: 600 } }, title),
-        h("div", { style: { fontSize: "calc(12.5px * var(--app-fs, 1))", color: S.sub, marginTop: 4, lineHeight: 1.7, whiteSpace: "pre-wrap" } }, body),
+        h("div", { style: { fontSize: "calc(12.5px * var(--app-fs, 1))", color: S.sub, marginTop: 4, lineHeight: 1.7, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(body) : body)),
         extra || null));
     const code = (s, label) => h("div", { style: { marginTop: 8 } },
       h("div", { style: { padding: "10px 12px", borderRadius: 12, background: A(S.ink, "08"), fontFamily: "ui-monospace, Menlo, monospace", fontSize: "calc(11px * var(--app-fs, 1))", color: S.ink,
@@ -267,7 +267,7 @@
       style: { width: "100%", minHeight: 56, background: "transparent", border: "none", borderBottom: "1px dashed " + S.line, padding: "8px 0", textAlign: "left", fontFamily: F_BODY } },
       h("div", { style: { flex: 1 } },
         h("div", { style: { fontSize: "calc(14.5px * var(--app-fs, 1))", color: S.ink } }, label),
-        desc ? h("div", { style: { fontSize: "calc(11.5px * var(--app-fs, 1))", color: S.sub, marginTop: 3, lineHeight: 1.5 } }, desc) : null),
+        desc ? h("div", { style: { fontSize: "calc(11.5px * var(--app-fs, 1))", color: S.sub, marginTop: 3, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(desc) : desc)) : null),
       h("span", { onClick: e => e.stopPropagation(), style: { flexShrink: 0, display: "inline-flex" } }, h(Toggle, { on: !!on, onChange: () => onClick(), color: S.accent, offColor: S.bg2, label })));
     const num = (label, k, unit, step) => h("div", { className: "flex items-center", style: { minHeight: 52, borderBottom: "1px dashed " + S.line, fontFamily: F_BODY } },
       h("span", { style: { flex: 1, fontSize: "calc(14px * var(--app-fs, 1))", color: S.ink } }, label),

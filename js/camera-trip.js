@@ -123,7 +123,7 @@
     const th = THEMES[themeId] || THEMES.trip;
     const card = (part, title, hint, kid) => h("div", { "data-wk": wk.card, "data-part": part, style: { padding: "14px 2px 20px", borderBottom: "1px solid " + th.line } },
       h("div", { style: { display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 } },
-        h("span", { style: { fontSize: FS(14.5), fontWeight: 600, color: th.ink, fontFamily: th.flat ? SERIF : undefined, letterSpacing: th.flat ? ".08em" : undefined } }, title), hint ? h("span", { style: { fontSize: FS(11), color: th.sub } }, hint) : null), kid);
+        h("span", { style: { fontSize: FS(14.5), fontWeight: 600, color: th.ink, fontFamily: th.flat ? SERIF : undefined, letterSpacing: th.flat ? ".08em" : undefined } }, title), hint ? h("span", { style: { fontSize: FS(11), color: th.sub } }, (typeof transShow === "function" ? transShow(hint) : hint)) : null), kid);
     const pill = (label, on, onClick, part) => h("button", { "data-wk": wk.btn, "data-part": part || "", "data-on": on ? "1" : "0", onClick,
       style: { flexShrink: 0, padding: "4px 0", marginRight: 6, border: "none", background: "transparent", color: on ? th.ink : th.sub, fontSize: FS(12.5), fontWeight: on ? 600 : 400, textDecoration: on ? "underline" : "none", textDecorationColor: th.accent, textDecorationThickness: 2, textUnderlineOffset: 5 } }, label);
     const big = (label, onClick, part, dim) => h("button", { "data-wk": wk.btn, "data-part": part, onClick, disabled: !!dim,
@@ -133,7 +133,7 @@
       style: { padding: "4px 0", border: "none", background: "transparent", color: th.accent, fontSize: FS(13), fontWeight: 600, opacity: busy ? .6 : 1, whiteSpace: "nowrap" } }, "→ " + label);
     const page = (title, onBack, body, foot) => h("div", { "data-wk": wk.page, "data-theme": themeId || "trip", className: "h-full flex flex-col", style: { background: th.bg, color: th.ink } },
       typeof Head === "function" ? h(Head, { zh: title, bg: "transparent", onBack, ...(th.dark ? { ink: th.ink, lineInk: th.line } : {}) }) : null,
-      h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 16px 18px" } }, body),
+      h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 16px 18px" } }, (typeof transShow === "function" ? transShow(body) : body)),
       foot ? h("div", { style: { flexShrink: 0, padding: "10px 16px 14px", paddingBottom: "calc(14px + " + (typeof COMPOSER_PAD_BOTTOM !== "undefined" ? COMPOSER_PAD_BOTTOM : "0px") + ")" } }, foot) : null);
     const inp = (v, on, ph, part, rows) => h(rows ? "textarea" : "input", { value: v, placeholder: ph, rows, "data-part": part, onChange: e => on(e.target.value),
       style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid " + th.line, borderRadius: 0, padding: "8px 2px", fontSize: FS(13.5), color: th.ink, background: "transparent", outline: "none", resize: "none", lineHeight: 1.6 } });
@@ -141,16 +141,16 @@
     const hero = (title, line, cost) => h("div", { key: "hero", "data-wk": wk.page.replace("page", "hero"), style: { textAlign: "center", padding: "18px 12px 22px", marginBottom: 8, color: th.ink } },
       h("div", { style: { display: "inline-block", opacity: .9 } }, icon(ICONS[themeId] || ICONS.trip, 34, th.accent)),
       h("div", { style: { fontSize: FS(22), fontWeight: 600, letterSpacing: ".12em", marginTop: 6, fontFamily: "'Songti SC','Noto Serif SC',serif" } }, title),
-      h("div", { style: { fontSize: FS(12.5), lineHeight: 1.75, marginTop: 8, color: th.sub } }, line),
+      h("div", { style: { fontSize: FS(12.5), lineHeight: 1.75, marginTop: 8, color: th.sub } }, (typeof transShow === "function" ? transShow(line) : line)),
       cost ? h("div", { style: { marginTop: 8, fontSize: FS(10.5), color: th.accent, letterSpacing: ".08em" } }, cost) : null);
     const empty = text => h("div", { key: "empty", style: { textAlign: "center", padding: "44px 0 20px", color: th.sub } },
       h("div", { style: { display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: 10, opacity: .6 } }, icon(ICONS[themeId] || ICONS.trip, 28, th.accent)),
-      h("div", { style: { fontSize: FS(13) } }, text));
+      h("div", { style: { fontSize: FS(13) } }, (typeof transShow === "function" ? transShow(text) : text)));
     const item = (key, wkName, onClick, thumb, title, sub, note) => h("button", { key, "data-wk": wkName, onClick, style: { width: "100%", display: "flex", gap: 14, alignItems: "center", textAlign: "left", border: "none", borderBottom: "1px solid " + th.line, background: "transparent", borderRadius: 0, padding: "12px 2px", color: th.ink } },
       thumb, h("div", { style: { flex: 1, minWidth: 0 } },
         h("div", { style: { fontSize: FS(14.5), fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, title),
-        h("div", { style: { fontSize: FS(11.5), color: th.sub, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, sub),
-        h("div", { style: { fontSize: FS(11), color: th.accent, marginTop: 3, fontWeight: 600 } }, note)),
+        h("div", { style: { fontSize: FS(11.5), color: th.sub, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(sub) : sub)),
+        h("div", { style: { fontSize: FS(11), color: th.accent, marginTop: 3, fontWeight: 600 } }, (typeof transShow === "function" ? transShow(note) : note))),
       h("span", { style: { color: th.sub, fontSize: FS(16) } }, "›"));
     return { card, pill, big, small, page, inp, hero, empty, item, th };
   }
