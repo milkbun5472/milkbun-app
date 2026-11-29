@@ -114,9 +114,28 @@ self.addEventListener("fetch", (event) => {
 });
 
 // ===== 主壳：旧版先进、新版后台下 =====
+// 开机就要的那几块（<script src> / <link href>）。
+// ⚠️前面那个 \s 是要紧的：没有它，`data-src="…"` 也会被当成开机就要的块
+//   （`data-src="` 的结尾正好是 `src="`）。那样一来 60 多个【点进那个功能才加载】的文件
+//   也被算进「这一代壳齐没齐」，后台要先把十几兆全下完才肯换新版——网慢的人永远下不完，
+//   于是壳一直停在某一天那一版（2026-11-29 群友：刷新一下只剩 27 号的更新日志）。
 function shellAssets(html) {
   const out = new Set();
-  const re = /(?:src|href)="([^"]+[?&]v=[^"]+)"/g;
+  const re = /\s(?:src|href)="([^"]+[?&]v=[^"]+)"/g;
+  let m;
+  while ((m = re.exec(html))) {
+    try {
+      const u = new URL(m[1].replace(/&amp;/g, "&"), self.registration.scope);
+      if (u.origin === self.location.origin) out.add(u.href);
+    } catch (e) {}
+  }
+  return [...out];
+}
+// 延后加载的那几十个：点进那个功能才拿。不算进「齐没齐」、也不预先下，
+// 但【不许清掉】——还在跑的旧壳点进那个功能时要按它自己那版的地址去拿。
+function lazyAssets(html) {
+  const out = new Set();
+  const re = /data-src="([^"]+[?&]v=[^"]+)"/g;
   let m;
   while ((m = re.exec(html))) {
     try {
@@ -142,13 +161,23 @@ async function installShell(html, headers, urls) {
     if (!res.ok || looksLikeFallback(new URL(u), res)) throw new Error("shell asset " + res.status + " " + u);
     await cache.put(u, res);
   }
+  // ⚠️下完了先回头看一眼：线上还是这一版吗（2026-11-29 她转来「刷新后只能看到 27 号的更新日志」）？
+  //   这一炉可能下了好几天。期间她开过的那几次用的是【当时最新】那份 html（缓存里没有完整旧壳时走的那条路），
+  //   这时候再把这份下完的旧 html 装成 __index__，下次开机就拿它开门——看着就是版本往回退。
+  //   线上已经换版 → 块留着（下一轮接着用），但不装；让下一轮冲着新的那版下。
+  //   ⚠️只认【真的是 app 那一页】的回复：公共版门口那张敲门页也是 200 + 一整张网页，
+  //     把它当成「换版了」的话，没进门的那几秒就能让所有人永远装不上新版。
+  try {
+    const now = await fetch(new URL("./", self.registration.scope).href, { cache: "no-store" });
+    if (now.ok) { const t = await now.text(); if (t.includes("id=\"root\"") && t !== html) return false; }
+  } catch (e) {}   // 拿不到就别拦着：断网时装上这一份也比没有强
   // 块全齐 → 换 index → 清掉同路径的更老版本。
   //   ⚠️上一代（被换下来的那份 index 点名的）留着：还开着的旧标签页要用它们，删了它就去网上拿到新内容。
   //   再上一代才清——每个文件最多留两份。
   const prevHtml = await (async () => { try { const r = await cache.match("__index__"); return r ? await r.text() : ""; } catch (e) { return ""; } })();
   await cache.put("__index__", new Response(html, { headers }));
   _kept = null;
-  const keep = new Set(urls.concat(shellAssets(prevHtml)));
+  const keep = new Set(urls.concat(shellAssets(prevHtml), lazyAssets(html), lazyAssets(prevHtml)));
   const paths = new Set(urls.map(u => new URL(u).pathname));
   for (const k of await cache.keys()) {
     try {
@@ -156,12 +185,22 @@ async function installShell(html, headers, urls) {
       if (ku.origin === self.location.origin && paths.has(ku.pathname) && ku.search && !keep.has(ku.href)) await cache.delete(k);
     } catch (e) {}
   }
+  // 新版已经躺在缓存里了，可开着的这一页还是旧的。不说一声的话，她得把 app 关掉重开才换。
+  try {
+    const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    cs.forEach(c => { try { c.postMessage({ type: "SHELL_READY" }); } catch (e) {} });
+  } catch (e) {}
+  return true;
 }
 // 缓存里那份 index 点名的文件（按 index 内容记一份，换 index 时清掉重算）
 let _kept = null;
 async function keptAssets(cache) {
   if (_kept) return _kept;
-  try { const r = await cache.match("__index__"); _kept = new Set(r ? shellAssets(await r.text()) : []); }
+  try {
+    const r = await cache.match("__index__");
+    const h = r ? await r.text() : "";
+    _kept = new Set(h ? shellAssets(h).concat(lazyAssets(h)) : []);
+  }
   catch (e) { _kept = new Set(); }
   return _kept;
 }
