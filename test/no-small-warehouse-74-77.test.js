@@ -14,7 +14,8 @@ function grab(name, end) {
 }
 // 把路由那一段原样跑起来：桩照写存档的那段（lsRaw 只认一张 Map）
 function router(pinned) {
-  const src = grab("const DURABLE_TEXT_KEYS", "function isDurableTextKey");
+  // 保险仓名单引着上面那行 ROSTER_KEYS（名单那四把只写一处），所以从它抠起
+  const src = grab("const ROSTER_KEYS", "function isDurableTextKey");
   const store = new Map(pinned ? [["qq_lsPinned", JSON.stringify(pinned)]] : []);
   const lsRaw = { get: k => store.has(k) ? store.get(k) : null, set: (k, v) => store.set(k, String(v)), del: k => store.delete(k) };
   const _txtGate = { done: false };

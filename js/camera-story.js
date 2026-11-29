@@ -183,9 +183,8 @@
       const del = () => confirmDo("删掉这部电影？", "海报和剧照都会删掉（已经存到手机的不受影响）", async () => { await delImgs([mv.posterKey, mv.premiere && mv.premiere.eggKey].concat(mv.scenes.map(s => s.shot && s.shot.imgKey))); put(loadL(KEY).filter(m => m.id !== mv.id)); setOpenId(null); });
       const got = mv.scenes.filter(s => s.shot);
       // 页面上的小部件：分段标题、描边小按钮（她 2026-11-27「页面弄好看点」）
-      const sec = (zh, en, key) => h("div", { key, "data-wk": "moviesec", style: { display: "flex", alignItems: "center", gap: 10, margin: "22px 2px 12px" } },
+      const sec = (zh, key) => h("div", { key, "data-wk": "moviesec", style: { display: "flex", alignItems: "center", gap: 10, margin: "22px 2px 12px" } },
         h("span", { style: { fontSize: k.FS(13.5), fontWeight: 700, color: th.ink, letterSpacing: ".08em" } }, zh),
-        h("span", { style: { fontSize: k.FS(9.5), color: th.accent, letterSpacing: ".3em", opacity: .8 } }, en),
         h("span", { style: { flex: 1, height: 1, background: "linear-gradient(90deg, " + th.line + ", transparent)" } }));
       const ghost = (label, on, part, accent, dis) => h("button", { "data-wk": "moviebtn", "data-part": part, disabled: !!dis, onClick: on, style: { padding: "4px 0", border: "none", background: "transparent", color: accent ? th.accent : th.sub, fontSize: k.FS(12), fontWeight: accent ? 600 : 400, letterSpacing: ".04em", opacity: dis ? .5 : 1 } }, label);
       return h(React.Fragment, null, screening ? h(Screening, { mv, nameOf, onClose: () => setScreening(false) }) : null, page(mv.title, () => setOpenId(null), [
@@ -204,7 +203,7 @@
           h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginBottom: mv.synopsis ? 10 : 0 } },
             (mv.roles.length ? mv.roles : mv.ids.map(i => ({ who: nameOf(i), role: "" }))).map((r, j) => h("span", { key: j }, j ? "　·　" : "", h("span", { style: { color: th.ink } }, r.who), r.role ? " 饰 " + r.role.split(/[，,。（(]/)[0] : " 主演"))),
           mv.synopsis ? h("div", { style: { color: th.sub, textAlign: "left" } }, mv.synopsis) : null),
-        got.length ? sec("片场", "STILLS", "secstill") : null,
+        got.length ? sec("片场", "secstill") : null,
         got.length ? h("div", { key: "tools", style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 16 } },
           ghost("▶ 开始放映", () => setScreening(true), "screen", true),
           h("span", { style: { flex: 1 } }),
@@ -234,7 +233,7 @@
           h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginBottom: 6 } }, "导演说戏 · 第 " + (next + 1) + " 场「" + sc.name + "」（选填，拍的时候照这句来）"),
           inp(sc.note || "", v => setNote(next, v), "比如：这场要更凶一点／让他哭", "scenenote")) : null,
         // 杀青以后：首映——彩蛋、评分、短评、长评、映后采访
-        !sc && got.length && pm ? sec("首映礼", "PREMIERE", "secpm") : null,
+        !sc && got.length && pm ? sec("首映礼", "secpm") : null,
         !sc && got.length ? (pm ? h("div", { key: "pm", "data-wk": "moviepremiere", style: { marginBottom: 14 } },
           h("div", { style: { fontSize: k.FS(11.5), color: th.sub, letterSpacing: ".15em", margin: "0 2px 8px" } }, "片尾彩蛋"),
           h(StillCard, { imgKey: pm.eggKey, lines: (pm.egg && pm.egg.lines) || [], overlay, th }),
@@ -254,7 +253,7 @@
               h("div", null, h("span", { style: { color: th.accent, fontWeight: 600 } }, (x.who || "演员") + "："), TX(x.a))))) : null,
           h("div", { style: { marginTop: 6 } }, ghost(busy === "premiere" ? "在重办…" : "重办一场首映", premiere, "repremiere", false, busy)))
           : null) : null,
-        sec("场记", "SLATE", "secslate"),
+        sec("场记", "secslate"),
         h("div", { key: "left", "data-wk": "movieslate", style: { lineHeight: 2, padding: "0 2px" } }, mv.scenes.map((s, i) => h("span", { key: i, style: { fontSize: k.FS(11.5), color: s.shot ? th.sub : i === next ? th.accent : th.line } }, (i ? "　" : "") + (s.shot ? "✓ " : "") + (i + 1) + " " + s.name))),
         h("div", { key: "del", style: { textAlign: "center", marginTop: 26 } }, h("button", { "data-wk": "moviebtn", "data-part": "delmovie", onClick: del, style: { border: "none", background: "transparent", color: th.sub, opacity: .7, fontSize: k.FS(11.5) } }, "删掉这部电影"))
       ], sc ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "scene:" + next ? "在写台词、在拍…要等半分钟左右" : "下一场：" + sc.name),
@@ -324,7 +323,7 @@
     const k = K(), [back, setBack] = useState(false);
     return h("div", { "data-wk": "worldpost", style: { marginBottom: 8 } },
       h("div", { style: { margin: "0 2px 12px", color: th.ink, textAlign: "center" } },
-        n ? h("div", { style: { fontSize: k.FS(10), color: th.accent, letterSpacing: ".4em", marginBottom: 4 } }, "WORLD " + String(n).padStart(2, "0")) : null,
+        n ? h("div", { style: { fontSize: k.FS(10), color: th.accent, letterSpacing: ".4em", marginBottom: 4 } }, "第 " + n + " 个世界") : null,
         h("div", { style: { fontSize: k.FS(19), fontWeight: 600, letterSpacing: ".08em", fontFamily: "'Songti SC','Noto Serif SC',serif" } }, w.world),
         w.who ? h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 6, lineHeight: 1.6, padding: "0 12px" } }, TX(w.who)) : null),
       h("div", { "data-wk": "worldflip", onClick: () => setBack(b => !b), style: { position: "relative", borderRadius: 14, overflow: "hidden", boxShadow: "0 16px 34px -18px rgba(80,30,60,.6)", cursor: "pointer", background: "#fbf7f1" } },

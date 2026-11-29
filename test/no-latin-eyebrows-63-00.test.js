@@ -48,6 +48,10 @@ const ALLOW = {
   "js/stamps.js": ["R / SR / SSR", "R · "],
   // 房间递名片走 Supabase 实时频道时，频道回报的状态值（SUBSCRIBED／CLOSED）——跟后台比对用，不是给人看的字
   "js/netroom.js": ["SUBSCRIBED", "CLOSED"],
+  // 抠图模型的运行模式枚举（MediaPipe ImageSegmenter 的 runningMode），传给库的参数，不是给人看的字
+  "js/camera.js": ["IMAGE"],
+  // DOM 的 tagName 比较值，不是给人看的字
+  "js/zip-in.js": ["INPUT"],
   // 测量字宽用的那串字母
   "js/weekly.js": ["ABCDEFGHIJKL"]
 };

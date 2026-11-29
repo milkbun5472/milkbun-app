@@ -2861,7 +2861,7 @@
     const copySig = async (sg, cd) => {
       const s1 = Core.packJoin(sg, cd); if (!s1) return;
       try { await navigator.clipboard.writeText(s1); props.toast && props.toast("连接码复制好了：整串发给要来的人"); }
-      catch (e) { try { window.prompt("长按全选复制这串连接码", s1); } catch (_) {} }
+      catch (e) { requestAppPrompt("复制连接码", "剪贴板不让写：长按框里那串全选复制，整串发给要来的人。", s1, () => {}, "好了"); }
     };
     const sigCard = (sg, cd, key) => h("div", { key, "data-wk": "nrsigcard", style: { border: "1px solid " + t.line, borderRadius: 14, background: t.bg2, padding: 14, display: "flex", flexDirection: "column", gap: 8 } },
       h(Note, null, "这个房间用你自己的 Supabase 递名片：别人要用连接码进来，只有房间号进不来。"),

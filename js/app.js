@@ -9619,7 +9619,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (!cast && kind !== "view" && kind !== "part" && !arg.reuseSid) {
       const sc = String(scene || ""), said = c => [c.name, c.remark].some(n => n && String(n).length >= 2 && sc.indexOf(n) >= 0);
       const pool = groupId ? ((groups.find(g => String(g.id) === String(groupId)) || {}).memberIds || []).map(id => characters.find(c => c.id === id)).filter(Boolean)
-        : characters.filter(o => o && o.npc && String(o.ownerId) === String(char.id));
+        : npcsOf(char.id);
       const named = pool.filter(c => c && c.id !== char.id && c.refPhoto && said(c));
       if (named.length) {
         const meW = groupId ? "g:" + groupId : char.id, meC = meOf(meW) || {};
@@ -35079,7 +35079,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const char = characters.find(c => c.id === charId);
     if (!char || !name) return;
     const price = giftPrice(charId, name, rawPrice);
-    const meName = userName(profile);
+    const meName = userName(profileFor(charId));   // TA 给她买的：记账写 TA 那边看到的她
     const note = String(rawNote == null ? "" : rawNote).replace(/\s+/g, " ").trim().slice(0, 240);   // 外语附言带「| 中文」会长一截，别把译文截掉
     walletSpend(charId, price, "给 " + meName + " 买的 " + name, "gift");
     // opened:false＝盒子还封着（她 2026-09-19）。⚠️名字【也】进不了吊牌，拆开才露——
@@ -41398,7 +41398,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onPinShike: ms => pinToShike(offlineChar.id, ms, x => x.role === "user" ? (profile.name || "我") : x.role === "narration" ? "旁白" : offlineChar.name),
     ...((() => { window.__offToChat = m => forwardEachTo([m], { type: "char", id: offlineChar.id }); return {}; })()),
     // 线下多选 → 转发（她 2026-11-22）：跟线上多选同一张 ForwardPickSheet、同一套逐条／合并；照片原图原样带过去，不重画
-    fwdChars: [offlineChar].concat(characters.filter(c => c.id !== offlineChar.id)), fwdGroups: groups,
+    fwdChars: [offlineChar].concat(liveChars.filter(c => c.id !== offlineChar.id)), fwdGroups: groups,
     onForward: (ms, d, mode) => forwardOfflineTo(ms, d, mode, { from: offlineChar.name + " · 线下", sourceId: offlineChar.id, nameOf: x => x.role === "user" ? (profileFor(offlineChar.id).name || "我") : x.role === "narration" ? "旁白" : (x.senderName || offlineChar.name) }),
     onDeleteExample: id => deleteOfflineStyleExample(offlineChar.id, id),
     onEditMsg: (mid, txt) => reshootOffShot({ scopeKey: activeOfflineScopeKey, mid, desc: txt }) || offlineEditMsg(activeOfflineScopeKey, mid, txt),
@@ -41449,7 +41449,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onChangeStyle: patch => groupOfflineSetStyle(offlineGroup.id, patch),
     onSaveExample: (m, spk) => { const cid = (m && m.senderId) || (spk && spk.id); if (cid) saveOfflineStyleExample(cid, m && m.content); },
     onPinShike: ms => pinGroupToShike(offlineGroup, ms),
-    fwdChars: (offlineGroup.memberIds || []).map(id => characters.find(c => c.id === id)).filter(Boolean).concat(characters.filter(c => !(offlineGroup.memberIds || []).includes(c.id))),
+    fwdChars: (offlineGroup.memberIds || []).map(id => characters.find(c => c.id === id)).filter(Boolean).concat(liveChars.filter(c => !(offlineGroup.memberIds || []).includes(c.id))),
     fwdGroups: [offlineGroup].concat(groups.filter(g => g.id !== offlineGroup.id)),
     onForward: (ms, d, mode) => forwardOfflineTo(ms, d, mode, { from: offlineGroup.name + " · 线下", sourceId: offlineGroup.id, nameOf: x => x.role === "user" ? (groupProfileFor(offlineGroup.id).name || profile.name || "我") : x.role === "narration" ? "旁白" : (x.senderName || "群成员") }),
     ...((() => { window.__offToChat = m => forwardEachTo([m], { type: "group", id: offlineGroup.id }); return {}; })()),

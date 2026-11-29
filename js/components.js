@@ -17743,6 +17743,7 @@ window.topicCardsOf = topicCardsOf; window.topicCardsPut = topicCardsPut;
 //   ② 否则在代码里掷：25%；同一个人一天最多 3 次（数当天 offeredTs 落在今天的卡）；一张卡被带过以后歇 3 天。
 //   掷骰和计数都在这儿，提示词里只有那一行。
 const TOPIC_TA_P = 0.25, TOPIC_TA_DAY_CAP = 3, TOPIC_TA_REST_MS = 3 * 86400e3;
+// 现实时间：只拿来数「今天带过几次卡」的配额，不上屏
 const topicDayOf = ts => { const d = new Date(ts); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
 function topicCardPick(list, now, rand) {
   const both = (Array.isArray(list) ? list : []).filter(x => x && x.both && String(x.text || "").trim());
@@ -23575,7 +23576,7 @@ function NewSpacePage({ characters, allChars, onCreate, onClose }) {
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 8 } }, "谁在这儿（" + sel.length + "）"),
     pool.map(c => { const on = sel.includes(c.id); return h("button", { key: c.id, "data-wk": "spacepick", "data-on": on ? "1" : "0", onClick: () => toggle(c.id), className: "w-full flex items-center gap-3 active:opacity-70", style: { padding: "9px 0", borderBottom: "1px solid " + t.line } },
       h(Avatar, { character: c, size: 38, radius: 9 }),
-      h("span", { className: "flex-1 text-left truncate", style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink } }, (c.remark || c.name) + (c.npc ? "（配角）" : "")),
+      h("span", { className: "flex-1 text-left truncate", style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink } }, c.remark || c.name),
       h("span", { style: { width: 21, height: 21, borderRadius: 999, border: "1.5px solid " + (on ? t.accent : t.line), background: on ? t.accent : "transparent", display: "flex", alignItems: "center", justifyContent: "center" } }, on ? h(ICheck, { size: 13, color: "#fff" }) : null)); }));
 }
 // 开新频道／改一个频道：名字、这里聊什么、谁在里面（默认整个空间的人）

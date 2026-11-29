@@ -4,7 +4,7 @@ const seg = app.slice(app.indexOf("const runOfflineShot = async"), app.indexOf("
 test("画面里点到名的人有参考照就拉进点名单（她 2026-11-29 群友：npc 锁脸照不锁）", () => {
   assert.match(seg, /const named = pool\.filter\(c => c && c\.id !== char\.id && c\.refPhoto && said\(c\)\);/);
   assert.match(seg, /groupId \? \(\(groups\.find/);                                  // 群里：群成员
-  assert.match(seg, /characters\.filter\(o => o && o\.npc && String\(o\.ownerId\) === String\(char\.id\)\)/);   // 单人线下：他的配角
+  assert.match(seg, /: npcsOf\(char\.id\);/);   // 单人线下：他的配角
   assert.match(seg, /if \(people\.every\(c => c\.refPhoto\)\)/);                       // 有人没参考照就不改，免得错位
   assert.match(seg, /: \(soloOf \|\| char\);/);
   assert.match(seg, /!arg\.reuseSid/);                                                  // 重拍照原来那份点名单
