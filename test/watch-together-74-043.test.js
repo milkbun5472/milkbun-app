@@ -47,7 +47,7 @@ assert.match(src, /电影文件只存在这台手机上，删了要重新导入/
 
 // 5. 接进 app：主屏图标、「一起做」文件夹、路由、记忆
 assert.match(cmp, /watch: \{ kind: "app", zh: "一起看", G: IFilm \}/);
-assert.match(cmp, /keys: \["study", "read", "watch", "pomodoro"\]/);
+assert.match(cmp, /keys: \["study", "read", "watch", "pomodoro"(, "[a-z]+")*\]/);
 assert.match(app, /screen === "watch"\) body = h\(WatchTogether, \{/);
 assert.match(app, /entry: \{ source: "watch", tags: \["一起看"\] \}/);
 assert.match(html, /<script src="js\/watch-core\.js\?v=[\d.]+"><\/script>/);

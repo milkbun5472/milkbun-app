@@ -72,7 +72,8 @@ test("查手机：TA 翻我的手机时「今天是哪天」、TA 手机的锁�
   assert.match(app, /if \(typeof vclockCfg === "function" && vclockCfg\(charId\)\) return "\\n今天是" \+ vclockLabel\(Date\.now\(\), charId\)/);
   assert.equal((phone.match(/const now = new Date\(char && typeof vclockMap === "function" \? vclockMap\(Date\.now\(\), char\.id\) : Date\.now\(\)\);/g) || []).length, 2);
   // TA 手机里的内容走 runProbe → buildBundle，那一处本来就照这只钟报时
-  assert.match(engine, /buildBundle\(ctx\) \+ "\\n\\n【" \+ \(probe\.voice/);
+  assert.match(engine, /const _bundle = buildBundle\(ctx\);/);
+  assert.match(engine, /_bundle \+ _voiceLayers \+ "\\n\\n【" \+ \(probe\.voice/);
 });
 
 // 她 2026-10-11：「往前拨和流逝速度不能自定义吗」

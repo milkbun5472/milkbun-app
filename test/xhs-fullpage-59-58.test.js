@@ -12,7 +12,7 @@ test("点开一条笔记是整页，不是从底下掀起来的半窗", () => {
   assert.ok(view.indexOf('flex flex-col justify-end') < 0, "半窗还在（从底下掀起来的那种）");
   assert.ok(view.indexOf('maxHeight: "84%"') < 0, "还扣着一半屏幕");
   assert.ok(view.indexOf('rgba(20,18,20,.44)') < 0, "上面那层压暗的糊底还在");
-  assert.match(view, /const detailPage = open \? h\("div", \{ className: "h-full min-h-0 flex flex-col"/, "不是整页");
+  assert.match(view, /const detailPage = open \? h\("div", \{ key: "pdetail", className: "h-full min-h-0 flex flex-col"/, "不是整页");
   // 照移动端铁律：顶栏 shrink-0、正文 flex-1 min-h-0 overflow-y-auto
   const i = view.indexOf("const detailPage = open ?");
   const seg = view.slice(i, view.indexOf("const followPage", i));

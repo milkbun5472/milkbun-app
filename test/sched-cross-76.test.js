@@ -10,7 +10,7 @@ test("谁算有关、叫什么只有一份，配角和备注都认", () => {
 test("抄过去、参照、此刻核对三处都走这一份", () => {
   const m = s.slice(s.indexOf("const schedMirrorPeers"), s.indexOf("const schedMirrorPeers") + 900);
   assert.match(m, /schedPeersOf\(char\)\.forEach/);
-  assert.match(s, /const peers = schedPeersOf\(char\)\.filter/);
+  assert.match(s, /const has = schedPeersOf\(char\)\.filter/);
   assert.match(s.slice(s.indexOf("const schedCrossFor"), s.indexOf("const schedCrossFor") + 900), /schedPeersOf\(char\)\.forEach/);
 });
 test("聊天里改的、TA 自己回头改的，也往对方那边抄", () => {
