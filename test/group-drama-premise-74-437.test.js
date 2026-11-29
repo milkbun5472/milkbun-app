@@ -36,7 +36,11 @@ test("线上群聊和群线下都走这一份", () => {
 });
 
 test("修罗场开着时，在群聊历史【后面】、输出要求前面再摆一次局面", () => {
-  assert.match(app, /\+ gQuoteCatalogText \+ gDramaTail \+ (gSayHint \+ )?"\\n\\n【输出】/);
+  // 历史之后紧跟着摆局面；后面还可以再挂别的提示（投票、串门、状态），但都在【输出】之前
+  assert.match(app, /"\\n\\n【近期群聊】\\n" \+ hist \+ [^\n]*?\+ gQuoteCatalogText \+ gDramaTail \+ /);
+  const at = app.indexOf("+ gQuoteCatalogText + gDramaTail + "), out = app.indexOf('"\\n\\n【输出】', at);
+  assert.ok(at > 0 && out > at, "局面没摆在【输出】前面");
+  assert.ok(!app.slice(at, out).includes("【近期群聊】"), "局面跑到群聊历史前面去了");
   assert.match(app, /const gDramaTail = gsFor\(groupId\)\.drama\n/);
   assert.ok(app.indexOf("const gDramaTail = ") < app.indexOf("+ gDramaTail + "), "用在声明之前了（TDZ）");
   assert.match(tail, /按你自己那张卡来/);

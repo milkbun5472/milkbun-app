@@ -30,7 +30,7 @@ test("他也能删她：拉黑那一套照用，标 cut:del；求的是好友申
 });
 test("有一方删了好友，朋友圈互相看不到", () => {
   assert.match(app, /const friendCut = id => \{ const b = \(blocksRef\.current \|\| \{\}\)\[id\] \|\| \{\}; return !!\(b\.deleted \|\| \(b\.theyBlocked && b\.cut === "del"\)\); \};/);
-  assert.match(app, /const momSeen = \(m, charId\) => !!m && !!m\.mine && !friendCut\(charId\) &&/);
+  assert.match(app, /const momSeen = \(m, charId\) => !!m && !!m\.mine && (?:momInRange\(m\) && )?!friendCut\(charId\) &&/);
   assert.equal((app.match(/moments: moments\.filter\(m => !m\.characterId \|\| !friendCut\(m\.characterId\)\)/g) || []).length, 2);
 });
 test("她自己加回来，他记得", () => {

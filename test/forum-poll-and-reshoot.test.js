@@ -15,7 +15,7 @@ assert.match(ui, /if \(!f \|\| \(f\.visibleAt && f\.visibleAt > now\)\) return;/
 assert.match(ui, /\(cbPoll \|\| \[\]\)\.map\(x => String\(x \|\| ""\)\.trim\(\)\)\.filter\(Boolean\)\); setCbTitle\(""\); setCbBody\(""\); setCbPoll\(null\);/);
 // 重拍：新的成了才换掉旧图
 assert.match(st, /const shootAt = async idx =>/);
-assert.match(st, /"data-part": "reshoot"/);
+assert.match(st, /"data-part": part/); assert.match(st, /\(\) => shootAt\(si\), "reshoot"/);
 assert.match(st, /const visitAt = async idx =>/);
 assert.match(st, /"data-part": "redoworld"/);
 console.log("ok");

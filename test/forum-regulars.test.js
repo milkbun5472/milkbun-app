@@ -70,7 +70,7 @@ test("角色能认出自己用小号或匿名身份留下的论坛足迹", () =>
 test("角色主动论坛帖：匿名由代码掷、仍是少数；掷中匿名的一半去匿名吧", () => {
   assert.match(app, /: idRoll < 0\.82 \? "alt" : "anonymous";/);
   assert.match(app, /const forceAnon = rolledId === "anonymous" && Math\.random\(\) < 0\.5;/);
-  assert.match(app, /const board = fixedBoard \|\| \(forceAnon \? "匿名吧"/);
+  assert.match(app, /const board = fixedBoard \|\| \(forceAnon && okBoard\("匿名吧"\) \? "匿名吧"/);
   assert.match(app, /"兴趣": "兴趣吧", "脑洞": "脑洞吧", "匿名": "匿名吧"/);
 });
 

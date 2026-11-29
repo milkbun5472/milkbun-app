@@ -75,7 +75,7 @@ test("同一份配方，四处共用，没人自己另配一套", () => {
 });
 
 test("图标磁贴的尺寸和圆角一个都没动", () => {
-  const icon = grab("function GlassIcon({", "// 文件夹磁贴", 2600);
+  const icon = grab("function GlassIcon({", "// 文件夹磁贴", 3200);
   assert.match(icon, /radius: 17/);
   assert.match(icon, /width: 62, height: 62/);
 });

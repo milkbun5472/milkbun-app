@@ -63,7 +63,7 @@ test("集市摊面：货和摊主在场景里，点货走过去买，摊位几�
   assert.match(game, /const good=marketView\.pick\(ray\);if\(good\)\{buyGood\(good\);return;\}/);
   assert.match(game, /if\(go\(front,\{kind:'buy',id\}\)\)/);
   assert.match(game, /if\(kind==='buy'\)\{const id=acting\.id;acting=null;\$\('progress'\)\.hidden=true;const food=!!\(foodOf\(id\)\|\|recipeOf\(id\)\);const err=food\?foodError\(data,id\):marketError\(data,id\);if\(err\)\{say\(err\);ui\(\);return;\}data=food\?buyFood\(data,id\):buy\(data,id\);marketView\.fly\(id,/);
-  assert.match(game, /dollSource=a\.scene;marketView\.setDoll\(dollSource\);/);
+  assert.match(game, /dollSource=source;marketView\.setDoll\(dollSource\);/);
   assert.match(game, /marketView\.update\(data,clock,dt\);/);
 });
 
