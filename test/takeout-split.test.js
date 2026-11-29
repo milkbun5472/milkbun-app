@@ -14,7 +14,7 @@ function makeTakeout() {
   const st = { w: { c1: { init: true, balance: 500, ledger: [] } }, chat: [], orders: [] };
   const ref = { current: st.w };
   const api = new Function("charWalletRef", "characters", "profile", "setCharWallet", "saveJSON", "numClean", "r2", "pChat", "addOrder", "Date", "userName", "deliverMsForCat", "ordersRef", "loadJSON", "chatsRef",
-    src + "\nreturn { postCharGift, postCharTakeout };")(
+    "var profileFor = () => profile;\n" + src + "\nreturn { postCharGift, postCharTakeout };")(
     ref, [{ id: "c1", name: "江识" }], { name: "Lisa" },
     fn => { const n = fn(ref.current); if (n) { ref.current = n; st.w = n; } },
     () => {},

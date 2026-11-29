@@ -58,7 +58,8 @@ const INNER = {
   "vps-codex.js|px-4 pt-2 shrink-0": "底部输入行，让的是下边",
   "phone-ui.js|shrink-0 flex items-center gap-3 px-5 pt-6 pb-4": "接在 Head 底下的一行，不是顶栏（2026-10-18 起查手机页面那半在 phone-ui.js）",
   "phone.js|shrink-0 px-5 pt-1 pb-2 flex items-end justify-between": "角色手机状态栏下面的桌面标题行，不是顶栏",
-  "nest.js|shrink-0 px-4 pt-2 pb-3": "小窝的分类格子柜，接在 Head 底下，不是顶栏"
+  "nest.js|shrink-0 px-4 pt-2 pb-3": "小窝的分类格子柜，接在 Head 底下，不是顶栏",
+  "nest.js|shrink-0 flex items-center px-4 pt-2 pb-3": "小窝的搜索那一行（她 2026-11-29 瘦身后单独一行），接在 Head 底下，不是顶栏"
 };
 
 test("逐个顶栏查：谁没让开刘海就报谁的名字", () => {

@@ -16,7 +16,7 @@ function makeGift(store) {
   return {
     st,
     api: new Function("charWalletRef", "characters", "profile", "setCharWallet", "saveJSON", "numClean", "r2", "pChat", "addOrder", "Date", "userName",
-      src + "\nreturn { giftPrice, walletSpend, postCharGift };")(
+      "var profileFor = () => profile;\n" + src + "\nreturn { giftPrice, walletSpend, postCharGift };")(
       ref, [{ id: "c1", name: "江识" }], { name: "Lisa" },
       fn => { const n = fn(ref.current); if (n) { ref.current = n; st.w = n; } },
       () => {},
