@@ -238,7 +238,7 @@
         src ? h("img", { src, alt: "", style: { width: 46, height: 46, borderRadius: 12, objectFit: "cover", flexShrink: 0 } }) : null,
         h("div", { style: { minWidth: 0 } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", letterSpacing: 2, color: t.fog } }, (item.years === 1 ? "一年前" : item.years + " 年前") + "的今天 · " + (c.remark || c.name)),
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "「" + item.m.title + "」"),
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "「" + ((typeof splitBilingual === "function" && splitBilingual(item.m.title || "") || {}).text || item.m.title) + "」"),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 1 } }, "去时刻里看看 ›"))),
       h("button", { "data-wk": "block", onClick: onClose, className: "active:opacity-60", "aria-label": "收起", style: { fontFamily: F_BODY, fontSize: "calc(18px * var(--app-fs, 1))", color: t.fog, background: "transparent", border: "none", padding: "4px 6px" } }, "×"));
   }
@@ -312,7 +312,7 @@
       const mm = /^(.{1,8}?)[：:]\s*(.+)$/.exec(String(ln));
       return h("div", { key: k, style: { display: "flex", gap: 8, alignItems: "baseline", minHeight: 26 } },
         mm ? h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: 1, color: ribbon, padding: "1px 6px", borderRadius: 999, border: "1px solid " + ribbon, opacity: .8 } }, mm[1]) : null,
-        h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: "26px", color: t.ink, opacity: .82, whiteSpace: "pre-wrap", minWidth: 0 } }, mm ? mm[2] : ln));
+        h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: "26px", color: t.ink, opacity: .82, whiteSpace: "pre-wrap", minWidth: 0 } }, typeof BiLine === "function" ? h(BiLine, { text: mm ? mm[2] : ln, zhStyle: { lineHeight: "22px" } }) : (mm ? mm[2] : ln)));
     };
     const notch = side => h("div", { "aria-hidden": "true", style: { position: "absolute", [side]: -8, top: -8, width: 16, height: 16, borderRadius: 999, background: t.bg, border: "1px solid " + t.line } });
     return h("div", { "data-wk": "shikeshare", "data-open": open ? "1" : "0",
@@ -338,7 +338,7 @@
           // 标题：底下压一道荧光笔
           h("div", { style: { marginTop: 10, paddingRight: 50 } },
             h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", lineHeight: 1.4, color: t.ink,
-                backgroundImage: "linear-gradient(transparent 62%, " + ribbon + "33 62%)", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", padding: "0 2px" } }, sk.title || "")),
+                backgroundImage: "linear-gradient(transparent 62%, " + ribbon + "33 62%)", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", padding: "0 2px" } }, typeof BiLine === "function" ? h(BiLine, { text: sk.title || "", zhStyle: { fontSize: "0.62em" } }) : (sk.title || ""))),
           // 横格纸上的对话
           lines.length ? h("div", { style: Object.assign({ position: "relative", marginTop: 10, paddingTop: 2,
               backgroundImage: "repeating-linear-gradient(transparent 0, transparent 25px, " + t.line + " 25px, " + t.line + " 26px)" }, open || !long ? {} : { maxHeight: 80, overflow: "hidden" }) },

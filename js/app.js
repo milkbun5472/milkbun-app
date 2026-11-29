@@ -15918,12 +15918,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (parsed.keepMoment && typeof parsed.keepMoment === "object" && !sideRoom && !char.npc && String(parsed.keepMoment.title || "").trim()) {
         try {
           const all = loadJSON("x_shikePins", {}) || {};
-          all[charId] = [{ id: "pin_" + Date.now(), ts: Date.now(), byChar: true, role: "char", title: String(parsed.keepMoment.title).trim().slice(0, 30),
-            text: String(parsed.keepMoment.why || "").trim().slice(0, 300) }].concat(all[charId] || []).slice(0, 300);
+          all[charId] = [{ id: "pin_" + Date.now(), ts: Date.now(), byChar: true, role: "char", title: String(parsed.keepMoment.title).trim().slice(0, 90),
+            text: String(parsed.keepMoment.why || "").trim().slice(0, 600) }].concat(all[charId] || []).slice(0, 300);
           saveJSON("x_shikePins", all);
           // 聊天里落一张小卡（她 2026-10-06：「存进时刻也要做小卡」）——跟「发给 TA」那张是同一个 ShikeShareCard，
           //   只是从 TA 那一侧来、卡上标「TA 存的」；content 照样留一整段字，模型读历史读的是它。
-          const _kt = String(parsed.keepMoment.title).trim().slice(0, 30), _kw = String(parsed.keepMoment.why || "").trim().slice(0, 300);
+          const _kt = String(parsed.keepMoment.title).trim().slice(0, 90), _kw = String(parsed.keepMoment.why || "").trim().slice(0, 600);
           pChat(chatKey, p => [...p, { role: "assistant", kind: "shikeshare", content: "〔把这一刻存进了时刻〕「" + _kt + "」" + (_kw ? "\n" + _kw : ""),
             ts: Date.now(), turnId, shike: { title: _kt, ts: Date.now(), byChar: true, lines: _kw ? [_kw] : [] } }]);
         } catch (e) {}
@@ -35076,7 +35076,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!char || !name) return;
     const price = giftPrice(charId, name, rawPrice);
     const meName = userName(profile);
-    const note = String(rawNote == null ? "" : rawNote).replace(/\s+/g, " ").trim().slice(0, 80);
+    const note = String(rawNote == null ? "" : rawNote).replace(/\s+/g, " ").trim().slice(0, 240);   // 外语附言带「| 中文」会长一截，别把译文截掉
     walletSpend(charId, price, "给 " + meName + " 买的 " + name, "gift");
     // opened:false＝盒子还封着（她 2026-09-19）。⚠️名字【也】进不了吊牌，拆开才露——
     //   原来盒子是合着的、名字却印在吊牌上，等于既没拆的动作也没藏住东西，两头不靠。

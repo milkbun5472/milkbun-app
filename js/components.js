@@ -16988,6 +16988,19 @@ function FicShareCard({ m, isU }) {
 //   他送她的那一路是【盖子一直合着，可名字已经印在吊牌上】——既没有拆的动作，
 //   也没藏住东西，两头不靠。这次就是把那一路接上已有的掀盖，不是新做一个动画。
 // ⚠️拆过就一直是开的（opened 存在消息上）。每次进来重新合上，它就从惊喜变成烦。
+// 卡片上 TA 写的一句外语带中译（群友 2026-11-29：礼物附言、存进时刻没有译文）：「原文 | 中文」劈开，中文小一号挂在下面；
+//   老卡上只有外语没竖线的，挂一颗「译」点了现翻（免费优先那条链，跟气泡同一个 translateToZh）
+function BiLine({ text, zhStyle, as }) {
+  const [zh, setZh] = useState("");
+  const raw = String(text == null ? "" : text);
+  const sp = typeof splitBilingual === "function" ? splitBilingual(raw) : null;
+  const orig = sp ? sp.text : raw, z = (sp && sp.zh) || zh;
+  const foreign = !z && !/[\u4e00-\u9fff]/.test(orig) && /[\u0400-\u04ffA-Za-z\u00c0-\u024f\uac00-\ud7af\u3040-\u30ff]{2,}/.test(orig);
+  const zs = Object.assign({ display: "block", fontSize: "0.86em", opacity: .62, marginTop: 2 }, zhStyle || {});
+  return h(as || "span", null, orig,
+    z ? h("span", { "data-wk": "bizh", style: zs }, z)
+      : foreign && typeof translateToZh === "function" ? h("span", { role: "button", "data-wk": "bizh", onClick: e => { e.stopPropagation(); translateToZh(orig).then(r => setZh((r && r.zh) || "")).catch(() => {}); }, style: Object.assign({}, zs, { display: "inline-block", marginLeft: 6, cursor: "pointer", textDecoration: "underline" }) }, "译") : null);
+}
 function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
   const t = useTheme();
   const name = (m.item && m.item.name) || m.name || "礼物";
@@ -17040,7 +17053,7 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
             display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, canOpen ? "给你的" : name),
           // 寄语＝随盒子附的那张小卡片。拆开才有，而且只在他寄来的那一路上
           (open && note) ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.65, color: "#6d5f4b", marginTop: 6,
-            paddingTop: 6, borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, note) : null,
+            paddingTop: 6, borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, h(BiLine, { text: note })) : null,
           // 吊牌上打的那个孔
           h("div", { style: { position: "absolute", left: 6, top: "50%", marginTop: -2.5, width: 5, height: 5, borderRadius: 999, background: "rgba(70,52,28,.22)" } }))),
       h("div", { style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: "0.04em", color: t.fog, textAlign: isU ? "right" : "left" } }, footer)),
@@ -17077,7 +17090,7 @@ function TakeoutCard({ m, isU, now, avatar, myAvatar, character, onOpen }) {
         d.remark ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: SUB, marginTop: 5, wordBreak: "break-word" } }, "备注：" + d.remark) : null,
         // 写在单子上给对方的那句话：像拿笔在小票空白处添的一行
         d.note ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: "#6d5f4b", marginTop: 7, paddingTop: 7,
-          borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, "「" + d.note + "」") : null,
+          borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, "「", h(BiLine, { text: d.note }), "」") : null,
         // 骑手那一格
         h("div", { style: { marginTop: 9 } },
           h("div", { style: { height: 4, borderRadius: 999, background: "rgba(70,52,28,.10)", overflow: "hidden" } },
