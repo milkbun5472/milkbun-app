@@ -167,3 +167,19 @@ test("导入小窝人设：包里没带世界书就现场从正文里拆", () =>
   assert.match(seg, /!lore\.length && typeof parseCharCard/, "旧包没有补拆这一步");
   assert.match(seg, /!re\.allLore/, "整篇都是世界书的包不该被掏空人设");
 });
+
+// 她 2026-11-29：「你就不能把小窝支持一下吗」——从 app 里挑的人设，原来不带 TA 自己的世界书，
+//   她手搭的角色得再传一条、对面还要自己绑；从文件读的角色卡那条路早就带了。
+test("从 app 里挑人设：绑着 TA 的世界书一起走，长期记忆照旧不带", () => {
+  const i = nest.indexOf("const build = async () => {");
+  const j = nest.indexOf("const send = async () => {", i);
+  assert.ok(i > 0 && j > i, "抠不出 build");
+  const seg = nest.slice(i, j);
+  assert.match(seg, /packPersonaCard\(\{ name: who\.name/, "还在走只带正文的 packPersona");
+  assert.match(seg, /lore: personaLore\(who\)/, "没把绑着 TA 的世界书带上");
+  assert.doesNotMatch(seg, /longMem: who|seeds: who/, "长期记忆和记忆种子是 TA 的私事，不许传出去");
+  assert.match(nest, /const personaLore = c => c \? lore\.filter\(e => e && \(e\.charIds \|\| \[\]\)\.indexOf\(c\.id\) >= 0\) : \[\];/,
+    "挑的是「绑着这个角色」的那几条");
+  // 挑之前就看得见会带几条（施工规则/explain-in-place）
+  assert.match(nest, /"连 " \+ n \+ " 条世界书一起传"/);
+});

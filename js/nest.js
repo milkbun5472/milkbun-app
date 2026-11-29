@@ -1178,6 +1178,9 @@
     const presets = window.StylePresets ? window.StylePresets.list() : [];
     const chars = (props.characters || []).filter(c => c && !c.npc && c.persona);
     const lore = props.loreEntries || [];
+    // 从 app 里挑人设时，把【只绑着这个角色】的世界书一起带上（她 2026-11-29：「你就不能把小窝支持一下吗」）。
+    //   原来只有从文件读的角色卡才带，于是她自己手搭的角色得再传一条、对面还要自己绑。
+    const personaLore = c => c ? lore.filter(e => e && (e.charIds || []).indexOf(c.id) >= 0) : [];
     const looks = kind === "look" ? lookSources((props.characters || []).filter(c => c && !c.npc)) : [];
     const csses = kind === "css" ? cssSources((props.characters || []).filter(c => c && !c.npc)) : [];
     const rows = kind === "css" ? csses.map(x => ({ id: x.id, name: x.name, sub: x.sub }))
@@ -1186,7 +1189,10 @@
       : kind === "lore" ? lore.map(e => ({ id: e.id, name: e.title || "未命名", sub: String(e.payload || "").slice(0, 40) }))
       : kind === "style" ? styles.map(s => ({ id: s.key, name: s.name, sub: String(s.prompt).slice(0, 40) }))
       : kind === "preset" ? presets.map(p => ({ id: p.id, name: p.name, sub: (p.mods || []).length + " 个模块" }))
-      : kind === "persona" ? chars.map(c => ({ id: c.id, name: c.name, sub: c.tagline || "" })) : null;
+      : kind === "persona" ? chars.map(c => {
+          const n = personaLore(c).length;
+          return { id: c.id, name: c.name, sub: (c.tagline || "") + (n ? (c.tagline ? " · " : "") + "连 " + n + " 条世界书一起传" : "") };
+        }) : null;
     const multi = kind === "lore";
     const toggle = id => { setFile(null); setText(""); setPick(p => multi ? Object.assign({}, p, { [id]: !p[id] }) : { [id]: true }); };
     const chosen = Object.keys(pick).filter(k => pick[k]);
@@ -1261,7 +1267,9 @@
       if (kind === "lore") return packLore(lore.filter(e => pick[e.id]));
       if (kind === "style") return packStyle(styles.find(s => s.key === chosen[0]));
       if (kind === "preset") return packPreset(presets.find(p => p.id === chosen[0]));
-      return packPersona(chars.find(c => c.id === chosen[0]));
+      const who = chars.find(c => c.id === chosen[0]);
+      // 长期记忆、记忆种子是 TA 的私事，照旧不带；带走的只有世界书设定本身
+      return packPersonaCard({ name: who.name, tagline: who.tagline, persona: who.persona, lore: personaLore(who) });
     };
     const send = async () => {
       let payload;
