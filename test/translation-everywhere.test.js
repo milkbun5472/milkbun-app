@@ -20,9 +20,32 @@ test("出屏：像是人写的字一律过 transShow", () => {
   }
   assert.deepStrictEqual(raw, [], "这几处直接把字塞进卡片、没过翻译出口：是写给她看的就套 transShow，不是就加进 ALLOW 写清为什么");
 });
+// 前面挂一截标签再拼上去的（「批：」+ x.text、「「」+ x.note + 「」」）也算：标签照写，那一截过 transShow
+const RE2 = /\} \}, "[^"]{0,12}" \+ ((?:[\w$]+\.)+(?:text|note|say|letter|reply|content|caption|message|summary|why|line|ask|wager|reason|what|secret|story|body))\b(?![.\w(])/g;
+test("出屏：「标签 + 人写的字」那种拼法也要过 transShow", () => {
+  const raw = [];
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".js"))) {
+    const s = fs.readFileSync(path.join(dir, f), "utf8"); let m;
+    while ((m = RE2.exec(s))) if (!ALLOW.has(f + " " + m[1])) raw.push(f + " " + m[1] + "（第 " + s.slice(0, m.index).split("\n").length + " 行）");
+  }
+  assert.deepStrictEqual(raw, [], "改成 \"标签\", transShow(那一截)");
+});
 test("写字：角色亲口写的推演自动带双语规矩；规矩按「写给她看的」判", () => {
   const eng = fs.readFileSync(path.join(dir, "engine.js"), "utf8");
   assert.match(eng, /function probeBiLine\(char, probe\)/);
   assert.match(eng, /\+ probeBiLine\(ctx\.char, probe\)/);
   assert.match(eng, /凡是 TA 亲手写、会摆到她眼前的文字】都算/);
+});
+// 她 2026-11-29「你去全部看一遍收成公共的」：自己劈、自己挂「译」、自己调翻译的那几份（邮票剧情、今天的信、星座签）都收进 transShow 了。
+//   以后也只许这一条路：界面文件里不许再自己调 translateToZh、不许再自己画一颗「译」
+test("翻译只有一条出屏的路：transShow／TransText", () => {
+  const OK = new Set(["engine.js", "components.js", "app.js"]);   // engine：翻译本体；components：TransText 本体；app：发消息那一刻补粤语译文（写进数据，不出屏）
+  const own = [];
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".js"))) {
+    if (OK.has(f)) continue;
+    const s = fs.readFileSync(path.join(dir, f), "utf8");
+    if (/translateToZh\(/.test(s)) own.push(f + " 自己调 translateToZh");
+    if (/["'>]译["'<]/.test(s)) own.push(f + " 自己画「译」");
+  }
+  assert.deepStrictEqual(own, [], "改成 transShow(文字)，别另写一份翻译显示");
 });

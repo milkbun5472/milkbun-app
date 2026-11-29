@@ -545,7 +545,7 @@
             h("span", null, "这周 " + Math.round(thisWeek) + " 分钟"),
             h("span", null, lastWeek || thisWeek ? (diff >= 0 ? "比上周多 " + diff + " 分钟" : "比上周少 " + (-diff) + " 分钟") : "最近八周")),
           note ? h("div", { "data-wk": "pomcalnote", style: { marginTop: 10, paddingTop: 10, borderTop: "1px dashed " + line } },
-            h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.85, color: ink } }, "“" + note.text + "”"),
+            h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.85, color: ink } }, "“", (typeof transShow === "function" ? transShow(note.text) : note.text), "”"),
             h("div", { style: { textAlign: "right", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: fog, marginTop: 4 } }, "—— " + critic.name + " · " + fmtDate(note.ts))) : null,
           critic ? h("button", { "data-wk": "pomcalask", onClick: askReview, disabled: calBusy, className: "w-full active:opacity-70 disabled:opacity-50",
             style: { marginTop: 10, minHeight: 40, border: "1px solid " + line, borderRadius: 3, background: "transparent", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: ink } },

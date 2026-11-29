@@ -481,9 +481,8 @@
   }
   // 签上那一行：「原文 | 中文」劈开，中文小一号挂在底下
   function signLine(v, style, zhSize) {
-    const b = typeof splitBilingual === "function" ? splitBilingual(String(v || ""), false) : null;
-    if (!b || !b.zh) return h("div", { style: style }, b ? b.text : v);
-    return h("div", { style: style }, b.text, h("div", { "data-wk": "astrosignzh", style: { fontSize: zhSize, opacity: 0.7, marginTop: 3, lineHeight: 1.6 } }, b.zh));
+    // 收进公共翻译出口（她 2026-11-29「全部看一遍收成公共的」）：劈开、挂译文、老数据的「译」都在 transShow 里
+    return h("div", { style: style }, typeof transShow === "function" ? transShow(String(v || "")) : v);
   }
   function todayFacts(profile, birth, dk) {
     const info = birthInfo((profile || {}).birthday); if (!info || info.sign < 0) return "";

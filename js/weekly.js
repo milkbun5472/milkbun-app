@@ -2023,7 +2023,7 @@
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(8px * var(--app-fs, 1))", letterSpacing: ".08em", opacity: featured ? .72 : 1, color: featured ? "inherit" : LL.tint } }, "来信 " + String(i + 1).padStart(2, "0")),
               h("span", { style: { fontFamily: "'STKaiti','KaiTi',serif", fontSize: "calc(13px * var(--app-fs, 1))", opacity: .76 } }, "—— " + letter.from)),
             h("div", { style: { fontFamily: "'STKaiti','KaiTi',serif", fontSize: featured ? 16 : 15, lineHeight: 1.95, whiteSpace: "pre-wrap", textAlign: "justify" } }, (typeof transShow === "function" ? transShow(letter.body) : letter.body)),
-            letter.reply ? h("div", { style: { width: featured ? "94%" : "86%", margin: "15px 0 0 auto", padding: "10px 12px", background: featured ? "rgba(255,255,255,.14)" : LL.pale, borderLeft: "4px solid " + (featured ? "rgba(255,255,255,.75)" : LL.tint), fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.72, color: "inherit" } }, "编者按 · " + letter.reply) : null);
+            letter.reply ? h("div", { style: { width: featured ? "94%" : "86%", margin: "15px 0 0 auto", padding: "10px 12px", background: featured ? "rgba(255,255,255,.14)" : LL.pale, borderLeft: "4px solid " + (featured ? "rgba(255,255,255,.75)" : LL.tint), fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.72, color: "inherit" } }, "编者按 · ", (typeof transShow === "function" ? transShow(letter.reply) : letter.reply)) : null);
         }));
     } else if (sub && sub.kind === "desk" && deskSec) {
       headZh = "资料室"; headEn = "";

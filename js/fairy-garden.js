@@ -2338,7 +2338,7 @@
                 h("div", { "data-wk": "fgitem", "data-part": "note", "data-on": nt.pinned ? "1" : "0", key: nt.id, style: { borderRadius: 14, border: "1px solid " + (nt.pinned ? G.deep : G.line), background: "rgba(255,255,255,.6)", padding: "11px 13px" } },
                   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#93a188" } },
                     "第 " + nt.day + " 天 ·〔" + ((garden.kinds && garden.kinds[nt.kind]) || "今天") + "〕"),
-                  nt.ask ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: G.soft, marginTop: 4, lineHeight: 1.6 } }, "你问：" + nt.ask) : null,
+                  nt.ask ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: G.soft, marginTop: 4, lineHeight: 1.6 } }, "你问：", (typeof transShow === "function" ? transShow(nt.ask) : nt.ask)) : null,
                   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: G.ink, marginTop: 6, lineHeight: 1.85, whiteSpace: "pre-wrap" } }, transShow(nt.reply)),
                   h("button", { "data-wk": "fgpin", onClick: () => { const g = game(); if (g && g.pinNote) { g.pinNote(nt.id); pullGarden(); } }, className: "active:opacity-60",
                     style: { marginTop: 7, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: nt.pinned ? G.deep : "#93a188", background: "transparent" } },

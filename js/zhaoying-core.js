@@ -1483,7 +1483,7 @@
                 // 他为什么偏挑这题撒谎：是他自己的话，单独亮出来
                 rec.lie.why ? h("div", { "data-wk": "zyliewhy", style: { marginTop: 10, paddingTop: 10, borderTop: "1px dashed " + LINE } },
                   h("div", { style: { fontSize: 11, color: ACC, letterSpacing: ".1em", marginBottom: 2 } }, (p.name || "他") + " 说"),
-                  h("div", { style: { fontSize: 14, color: INK, lineHeight: 1.75 } }, "「" + rec.lie.why + "」")) : null)) : null,
+                  h("div", { style: { fontSize: 14, color: INK, lineHeight: 1.75 } }, "「", (typeof transShow === "function" ? transShow(rec.lie.why) : rec.lie.why), "」")) : null)) : null,
           // 放完了：结果和评语摆在题目最下面（她 2026-10-22），放完自己滚过去
           done ? h("div", { "data-wk": "zyresult", ref: el => { if (el && !resRef.current) { resRef.current = 1; try { el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} } }, style: { margin: "18px 0 8px", padding: "16px 14px 14px", borderRadius: 12, background: "#fffaf3", border: "1px solid " + LINE, boxShadow: "inset 0 0 0 4px #fffaf3, inset 0 0 0 5px " + LINE, animation: "wkpop .35s ease-out both" } },
             h("div", { style: { fontSize: 11, letterSpacing: ".2em", color: FOG } }, (p.name || "他") + (res.free ? " 做完说" : " 测出来是")),

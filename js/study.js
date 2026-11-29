@@ -3728,7 +3728,7 @@
           ? h("div", { "data-wk": "studycard", style: { padding: "13px 14px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: STUDY_SKIN.fog, lineHeight: 1.7, background: STUDY_SKIN.paper, border: "1px dashed " + STUDY_SKIN.line, borderRadius: 10 } }, "还没有记录。开一节课，聊完它会自动记住进度，下一节接着走。")
           : h("div", { "data-wk": "block", className: "mb-2", style: { padding: "10px 14px 11px", background: "repeating-linear-gradient(to bottom," + STUDY_SKIN.paper + " 0," + STUDY_SKIN.paper + " 27px,rgba(92,112,126,.12) 28px)", border: "1px solid " + STUDY_SKIN.line, borderLeft: "3px solid " + STUDY_SKIN.red, borderRadius: "4px 12px 12px 4px" } },
               summaries.slice().reverse().slice(0, 8).map(function (sm, i) {
-                return h("div", { key: sm.sessionId || i, style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: "28px" } }, "· " + sm.text);
+                return h("div", { key: sm.sessionId || i, style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: "28px" } }, "· ", (typeof transShow === "function" ? transShow(sm.text) : sm.text));
               })),
         // 历次 session
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".04em", color: accent, margin: "19px 2px 8px" } }, "历次课 " + sess.length),
@@ -5228,7 +5228,7 @@
                 border: mine ? "none" : "1px solid " + STUDY_SKIN.line, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.55, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, docShow(m, "content")) : null));
         }),
         busy ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.fog, paddingLeft: 40 } }, "…") : null,
-        over && sess.summary ? h("div", { "data-wk": "selfsummary", style: { marginTop: 8, padding: "10px 12px", borderRadius: 10, background: skin.soft, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: 1.6 } }, "自习小结：" + sess.summary) : null),
+        over && sess.summary ? h("div", { "data-wk": "selfsummary", style: { marginTop: 8, padding: "10px 12px", borderRadius: 10, background: skin.soft, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: 1.6 } }, "自习小结：", (typeof transShow === "function" ? transShow(sess.summary) : sess.summary)) : null),
       !over ? h("div", { className: "shrink-0 flex items-end", style: { gap: 8, padding: "9px 12px 0", paddingBottom: COMPOSER_PAD_BOTTOM, borderTop: "1px solid " + STUDY_SKIN.line, background: STUDY_SKIN.paper } },
         h("input", { ref: photoRef, type: "file", accept: "image/*," + ANY_FILE, style: { display: "none" }, onChange: function (e) { const f = e.target.files && e.target.files[0]; e.target.value = ""; sendPhoto(f); } }),
         h("button", { "data-wk": "selfphoto", onClick: function () { photoRef.current && photoRef.current.click(); }, className: "active:opacity-70", style: { flexShrink: 0, width: 40, height: 40, borderRadius: 999, border: "1px solid " + STUDY_SKIN.line, background: STUDY_SKIN.paper, color: STUDY_SKIN.sub, fontSize: 18 } }, "＋"),
@@ -5582,7 +5582,7 @@
         // 下课才揭晓：没挖出来的那几条（下次可以专门冲着它讲）
         left.length ? h("div", { "data-wk": "tbleft", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + skin.accent + "66" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: skin.accent, marginBottom: 4 } }, "还没挖出来的——" + c.name + " 到现在都以为："),
-          left.map(function (m) { return h("div", { key: m.id, style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: 1.6 } }, "「" + m.text + "」"); })) : null);
+          left.map(function (m) { return h("div", { key: m.id, style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: 1.6 } }, "「", (typeof transShow === "function" ? transShow(m.text) : m.text), "」"); })) : null);
     }) : null;
     return h("div", { "data-wk": "studypage", "data-part": "tbthread", className: "h-full flex flex-col", style: { background: STUDY_SKIN.desk, position: "relative" } },
       h(StudyHead, { zh: s.subject, en: stus.map(function (c) { return c.name; }).join("、") + " 当学生", mode: "tb", onBack: props.onBack,
@@ -5605,7 +5605,7 @@
       flash ? h("div", { "data-wk": "tbflash", style: { position: "absolute", left: 16, right: 16, top: 120, zIndex: 5, padding: "14px 16px", borderRadius: 14, background: skin.accent, color: STUDY_SKIN.paper, boxShadow: "0 10px 30px rgba(0,0,0,.18)" } },
         flash.map(function (m) { return h("div", { key: m.id, style: { marginTop: 4 } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", letterSpacing: ".12em", opacity: .85 } }, "挖出来了！" + nameOf(m.who || stus[0].id) + " 原来一直以为——"),
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", marginTop: 4, lineHeight: 1.5 } }, "「" + m.text + "」")); })) : null,
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", marginTop: 4, lineHeight: 1.5 } }, "「", (typeof transShow === "function" ? transShow(m.text) : m.text), "」")); })) : null,
       h("div", { className: "flex-1 min-h-0 overflow-y-auto px-4", style: { paddingTop: 8, paddingBottom: 10 } },
         (s.transcript || []).map(bubble), quizUi, reviewUi,
         busy ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: STUDY_SKIN.fog, padding: "6px 4px" } }, busy) : null,

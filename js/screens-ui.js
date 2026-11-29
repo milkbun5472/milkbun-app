@@ -10583,7 +10583,7 @@ function MemoryDuplicatePreviewSheet({ groups, stats, onConfirm, onClose, mode }
           !routineMode ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#4f7b61", marginBottom: 4 } }, eventMode ? "保留结果条继续召回" : "保留信息最多的一条") : null,
           !routineMode ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.55, color: t.ink } }, (typeof transShow === "function" ? transShow(g.keep.text) : g.keep.text)) : null,
           h("div", { style: { borderTop: routineMode ? "none" : "1px dashed " + t.line, marginTop: routineMode ? 0 : 8, paddingTop: routineMode ? 0 : 7, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#a06455" } }, routineMode ? "确认后软归档" : (eventMode ? "事件过程 · 确认后软归档" : "软归档")),
-          (g.archive || []).map(x => h("div", { key: x.id, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.5, color: t.sub, marginTop: 4 } }, "· " + x.text)))),
+          (g.archive || []).map(x => h("div", { key: x.id, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.5, color: t.sub, marginTop: 4 } }, "· ", (typeof transShow === "function" ? transShow(x.text) : x.text))))),
         h("button", { disabled: !picked.length, onClick: () => { if (!picked.length) return; requestAppConfirm((eventMode ? "收拢已勾选的 " : "软归档已勾选的 ") + picked.length + " 组？", "不会删除正文，可从已精炼归档区恢复。", () => { onConfirm(picked); onClose(); }, eventMode ? "收拢" : "归档"); }, className: "w-full rounded-xl py-3 mt-2 disabled:opacity-35", style: { background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, picked.length ? (eventMode ? "确认收拢 " : "确认软归档 ") + picked.length + " 组" : "先勾选要处理的组"))));
 }
 
@@ -16197,7 +16197,7 @@ function CoupleTrip({ partner, trips, gen, onPlan, onBook, onBookPick, onBookPay
             backgroundImage: "repeating-linear-gradient(transparent 0 25px, rgba(190,170,120,.14) 25px 26px)" } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".12em", color: "#a3987e" } }, l.when || "到时候再说"),
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: "#3a3226", marginTop: 3 } }, l.where),
-            l.note ? h("div", { style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.65, color: "#93707c", marginTop: 5 } }, "「" + l.note + "」") : null)))
+            l.note ? h("div", { style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.65, color: "#93707c", marginTop: 5 } }, "「", (typeof transShow === "function" ? transShow(l.note) : l.note), "」") : null)))
           : h("button", { onClick: onPlan, disabled: gen, className: "w-full active:opacity-70 disabled:opacity-40",
             style: { marginTop: 16, background: t.bg2, border: "1px dashed " + t.line, borderRadius: 12, padding: "13px 0", fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.tint } },
             gen ? partner.name + " 排着行程…" : "让 " + partner.name + " 来排这趟的行程"),
@@ -18277,7 +18277,7 @@ function SpaceBook({ partner, book, entries, busy, onAdd, onReply, onRemove, onT
           h("div", { style: { position: "relative", transition: "transform .5s", transformStyle: "preserve-3d", transform: f ? "rotateY(180deg)" : "none", minHeight: wide ? 300 : 170 } },
             h("button", { onClick: () => setFlip(o => Object.assign({}, o, { [e.id]: true })), className: "text-left", style: { position: "absolute", inset: 0, backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", background: "#fff", border: "1px solid #ddd5ea", borderRadius: 12, padding: "14px 12px", boxShadow: "0 3px 8px rgba(60,40,90,.1)", display: "flex", flexDirection: "column" } },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: book.band } }, (ws || "谁") + " 说过"),
-              h("div", { className: "flex-1", style: { fontFamily: F_HAND, fontSize: "calc(19px * var(--app-fs, 1))", lineHeight: 1.4, color: INK, marginTop: 6, overflow: "hidden" } }, "「" + e.body + "」"),
+              h("div", { className: "flex-1", style: { fontFamily: F_HAND, fontSize: "calc(19px * var(--app-fs, 1))", lineHeight: 1.4, color: INK, marginTop: 6, overflow: "hidden" } }, "「", (typeof transShow === "function" ? transShow(e.body) : e.body), "」"),
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#a99fb5", textAlign: "right" } }, "翻过来看 ↻")),
             h("div", { "data-wk": "block", style: { position: "absolute", inset: 0, backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "rotateY(180deg)", background: "#efe9f6", border: "1px solid #ddd5ea", borderRadius: 12, padding: "14px 14px", overflowY: "auto" } },
               h("div", { className: "flex justify-between" }, h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: book.band } }, "后来"), h("button", { onClick: () => setFlip(o => Object.assign({}, o, { [e.id]: false })), style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#8a7fa0", background: "transparent" } }, "翻回去 ↻")),
@@ -18319,7 +18319,7 @@ function SpaceBook({ partner, book, entries, busy, onAdd, onReply, onRemove, onT
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#a88c94" } }, dateOf(e.ts) + " · 关于"),
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", color: INK, marginTop: 2 } }, STX(e.title || "一件事")),
             h("div", { style: { fontFamily: F_HAND, fontSize: "calc(17px * var(--app-fs, 1))", lineHeight: "28px", color: INK, marginTop: 4, whiteSpace: "pre-wrap", maxHeight: open ? "none" : 84, overflow: "hidden" } }, STX(e.body)),
-            last && !open ? h("div", { style: { marginTop: 6, fontFamily: F_HAND, fontSize: "calc(17px * var(--app-fs, 1))", color: book.band, transform: "rotate(-1.2deg)", borderLeft: "2px solid " + book.band, paddingLeft: 8 } }, "批：" + last.text) : null),
+            last && !open ? h("div", { style: { marginTop: 6, fontFamily: F_HAND, fontSize: "calc(17px * var(--app-fs, 1))", color: book.band, transform: "rotate(-1.2deg)", borderLeft: "2px solid " + book.band, paddingLeft: 8 } }, "批：", (typeof transShow === "function" ? transShow(last.text) : last.text)) : null),
           open ? h("div", null, threadOf(e, true), replyBar(e, "line")) : null);
       }));
     }
@@ -18338,7 +18338,7 @@ function SpaceBook({ partner, book, entries, busy, onAdd, onReply, onRemove, onT
               (opts.length ? opts : [e.body]).map((o, i) => h("div", { key: i, style: { position: "relative", padding: "5px 0" } },
                 h("span", { "aria-hidden": "true", style: { position: "absolute", left: -16, top: 14, width: 14, height: 2, background: lit(o) ? book.band : "#c3d0d6" } }),
                 h("span", { style: { display: "inline-block", padding: "4px 10px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.5, border: "1px solid " + (lit(o) ? book.band : "#d3dde2"), background: lit(o) ? book.band : "#fff", color: lit(o) ? "#fff" : INK } }, o)))),
-            res ? h("div", { style: { marginTop: 8, marginLeft: 22, padding: "6px 10px", background: "#eef3f5", borderLeft: "3px solid " + book.band, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: INK } }, "后来：" + res.text)
+            res ? h("div", { style: { marginTop: 8, marginLeft: 22, padding: "6px 10px", background: "#eef3f5", borderLeft: "3px solid " + book.band, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: INK } }, "后来：", (typeof transShow === "function" ? transShow(res.text) : res.text))
               : lean ? h("div", { style: { marginTop: 6, marginLeft: 22, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#8a9aa2" } }, "当时倾向：" + lean) : null),
           open ? h("div", null, threadOf(e), e.closed ? null : replyBar(e, "line")) : null);
       }));
@@ -18442,7 +18442,7 @@ function SpaceBook({ partner, book, entries, busy, onAdd, onReply, onRemove, onT
           h("div", { key: "t", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: ink, paddingRight: 64 } }, STX(e.title || "对照卡")),
           whoTxt ? h("div", { key: "w", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: book.band, marginTop: 2 } }, whoTxt + " 嘴硬") : null,
           h("div", { key: "c", className: "flex", style: { gap: 0, marginTop: 10, borderRadius: 10, overflow: "hidden", border: "1px solid #ddd2bd" } },
-            h("div", { style: { flex: 1, padding: "9px 10px", background: "#fff", borderRight: "1px dashed #ccbfa6" } }, h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#8a7f70", marginBottom: 4 } }, "当时说的"), h("div", { style: { fontFamily: F_HAND, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.5, color: ink, whiteSpace: "pre-wrap" } }, "「" + e.body + "」")),
+            h("div", { style: { flex: 1, padding: "9px 10px", background: "#fff", borderRight: "1px dashed #ccbfa6" } }, h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#8a7f70", marginBottom: 4 } }, "当时说的"), h("div", { style: { fontFamily: F_HAND, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.5, color: ink, whiteSpace: "pre-wrap" } }, "「", (typeof transShow === "function" ? transShow(e.body) : e.body), "」")),
             h("div", { style: { flex: 1, padding: "9px 10px", background: "#efe9f6" } }, h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: book.band, marginBottom: 4 } }, "后来做的"), h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: e.after ? ink : "#a99f90", whiteSpace: "pre-wrap" } }, e.after || "还没对上"))),
           (e.thread || []).some(x => x.kind === "认领") ? stamp("认了", book.band) : null];
         else if (book.key === "choices") {
@@ -18520,7 +18520,7 @@ function CoupleFirstsBook({ partner, items, onSetAt, onBack }) {
             vDate(x.ts, partner.id).toLocaleDateString("zh-CN", { year: "numeric", month: "numeric", day: "numeric" })
             + (days(x.ts) ? " · " + days(x.ts) : "") + (onSetAt && !/^day/.test(x.key) ? " ✎" : "")),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", color: t.ink, marginTop: 2 } }, x.zh),
-          x.note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.65, color: t.sub, marginTop: 3 } }, "「" + x.note + "」") : null))) : null));
+          x.note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.65, color: t.sub, marginTop: 3 } }, "「", (typeof transShow === "function" ? transShow(x.note) : x.note), "」") : null))) : null));
 }
 // ═══ 情侣空间·照相馆（她 2026-08-31）═══
 // 「合照可以单独做一项情侣空间页面叫照相馆。可以引进角色随身物里的衣柜，
