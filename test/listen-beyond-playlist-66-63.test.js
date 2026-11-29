@@ -18,7 +18,7 @@ test("① 那句多余的禁令删掉了，不是留着再补一句", () => {
   assert.ok(app.indexOf("先接住他们刚说的那句") < 0);
   // 真正治病的那一条还得在：卡末尾那段守则不许再被腰斩
   const seg = app.slice(app.indexOf("  const gazeFor ="), app.indexOf("  const wishFor ="));
-  assert.match(seg, /window\.Gaze\.text\(charId, userName\(profile\)\)/);
+  assert.match(seg, /window\.Gaze\.text\(charId, userName\(profileFor\(charId\) \|\| profile\)\)/);   // 按角色各自的「我」（多人设）取名
   assert.doesNotMatch(seg, /\.slice\(/, "完整卡片与末尾守则都应保留");
   assert.doesNotMatch(app, /gzSeg/, "群人物段不再额外发送第二份");
 });

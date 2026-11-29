@@ -24,7 +24,7 @@ test('两格式同时存在保留原优先级，空字段不偷偷替换', () =>
 });
 test('业务入口接公共映射，存档 ID 和候选回退仍由调用方决定', () => {
   const app = read('app.js'), screens = (read('screens.js') + "\n" + read('screens-ui.js'));
-  assert.equal((app.match(/neteaseTrackInfo\(/g) || []).length, 6);   // v75.909 音乐广场点歌是第六处
+  assert.equal((app.match(/neteaseTrackInfo\(/g) || []).length, 8);   // v75.909 音乐广场点歌是第六处；之后一起听搜歌、歌单导入又各接了一处，共八处
   assert.match(screens, /neteaseTrackInfo\(s, \{ preferShort: true \}\)/);
   assert.doesNotMatch(app, /\(\w+\.artists \|\| \w+\.ar \|\| \[\]\)\.map/);
   assert.match(app, /const artist = info.artist \|\| \(w.artist \|\| ""\)/);

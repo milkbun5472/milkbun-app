@@ -23,9 +23,11 @@ test("签名和封面在 🌱 那一档：默认沿用，有理由才变；不�
 test("查手机生成时真的问了这两栏，封面是文字描述不是图", () => {
   assert.match(phone, /\\"cover\\":\\"朋友圈封面的一句画面描述\\"/, "schemaHint 里要有 cover");
   assert.match(phone, /一句画面描述.*不是图片/, "要说清楚封面是描述不是图");
-  // 只问 updates 那一路：签名封面基本不动，不写＝照旧
-  assert.match(phone, /me 这一栏【基本不要动】/);
-  assert.match(phone, /\*\*不写就是照旧\*\*/);
+  // 只问 updates 那一路（她 2026-11-24 改）：不再叫他整个 me 别动——换得勤不勤照人设，
+  // 告诉他现在挂的是哪句、挂了多久；不写＝照旧
+  assert.ok(phone.indexOf("me 这一栏【基本不要动】") < 0, "整个 me 都别动那句又回来了，文章签名会永远不变");
+  assert.match(phone, /朋友圈签名 signature 换得勤不勤照他这个人来.*不写就是照旧/);
+  assert.match(phone, /"他现在挂的签名是「" \+ String\(_sg\)/);
 });
 
 test("接到聊天这边的朋友圈：签名读微信那份，不再读匿名信箱", () => {

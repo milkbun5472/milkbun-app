@@ -224,7 +224,7 @@ test("prompt 长度不是病根，别再往「改短」的方向使劲", () => {
     if (engine[j] === "{") { d++; started = true; }
     else if (engine[j] === "}") { d--; if (started && !d) { j++; break; } }
   }
-  const build = new Function("freshPhotoWearing", engine.slice(i, j) + "\nreturn buildPhotoPrompt;")(() => "");
+  const build = new Function("freshPhotoWearing", "RARE_LOOK_RE", engine.slice(i, j) + "\nreturn buildPhotoPrompt;")(() => "", /(?!)/);   // 2026-11 buildPhotoPrompt 读全局 RARE_LOOK_RE
   const p = build({ name: "某人", photoStyle: "realistic", refPhoto: "iv_x", appearance: "墨发束起" },
     "窗边逆光，只拍了半张脸", null, { kind: "self" });
   assert.ok(p.length < 4000, "整份 prompt 应远低于接口上限，实测 " + p.length + " 字");
