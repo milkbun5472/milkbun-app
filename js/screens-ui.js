@@ -17985,7 +17985,7 @@ function CoupleDrawer({ partner, items, onOpen, onDrop, onEdit, onForward, ledge
   //   长按十次有八次被当成滚动。抽屉正是这种列表，所以照那次的结论来：一颗看得见的 ✕。
   const askDrop = function (x) {
     const what = x.openedTs
-      ? "「" + String(x.title || x.text || "").replace(/\s+/g, " ").slice(0, 24) + "…」"
+      ? "「" + String(((typeof splitBilingual === "function" && splitBilingual(String(x.title || x.text || ""))) || {}).text || x.title || x.text || "").replace(/\s+/g, " ").slice(0, 24) + "…」"
       : "这样还没拆的东西";
     requestAppConfirm("从抽屉里拿掉" + what + "？",
       x.openedTs ? "拿掉之后就没有了。" : "它还封着——拿掉就再也不知道里面是什么了。",

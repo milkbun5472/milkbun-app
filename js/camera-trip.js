@@ -5,6 +5,9 @@
 (function () {
   const h = React.createElement, useState = React.useState, useEffect = React.useEffect;
   const FS = n => "calc(" + n + "px * var(--app-fs, 1))";
+  // TA 写的字出屏一律过公共翻译出口（她 2026-11-29「每次都会有漏」）；画进明信片图里的用 flat
+  const TX = v => typeof transShow === "function" ? transShow(v) : v;
+  const flat = v => { const s = String(v == null ? "" : v), sp = typeof splitBilingual === "function" ? splitBilingual(s) : null; return sp ? sp.text + (sp.zh ? "（" + sp.zh + "）" : "") : s; };
   const KEY = "x_camTrips";
   const GRAD = "#2f4a6d";
   // 红蓝斜纹不用在旅行页上（她 2026-11-28「跟邮票册撞了」），只留着给别处取用
@@ -58,7 +61,7 @@
     // 左半写字
     ctx.textAlign = "left"; ctx.fillStyle = st.ink;
     let fs = 46, lines; const maxW = W * 0.62 - 140;
-    const body = () => { const out = []; ctx.font = fs + "px " + HAND; (card.texts || []).forEach(t => { wrap(ctx, t.text, maxW).forEach(l => out.push([l, 0])); if ((card.texts || []).length > 1 || names[t.pid]) out.push(["—— " + (names[t.pid] || ""), 1]); }); return out; };
+    const body = () => { const out = []; ctx.font = fs + "px " + HAND; (card.texts || []).forEach(t => { wrap(ctx, flat(t.text), maxW).forEach(l => out.push([l, 0])); if ((card.texts || []).length > 1 || names[t.pid]) out.push(["—— " + (names[t.pid] || ""), 1]); }); return out; };
     lines = body(); while (lines.length * fs * 1.35 > backH - 140 && fs > 24) { fs -= 3; lines = body(); }
     let y = y0 + 80 + fs;
     lines.forEach(([l, sign]) => { ctx.textAlign = sign ? "right" : "left"; ctx.fillText(l, sign ? W * 0.62 - 50 : 70, y); y += fs * 1.35; });
@@ -88,7 +91,7 @@
           h("div", { "data-wk": "tripback", style: Object.assign({}, face, { transform: "rotateY(180deg)", background: st.paper, color: st.ink, display: "flex", padding: "14px 12px 12px 16px" }) },
             deco,
             h("div", { style: { flex: 1.6, minWidth: 0, overflowY: "auto", fontFamily: HAND, fontSize: FS(16), lineHeight: 1.45, paddingRight: 10, borderRight: "1.5px solid " + st.line } },
-              (card.texts || []).map((t, i) => h("div", { key: i, style: { marginBottom: 8 } }, h("div", { style: { whiteSpace: "pre-wrap" } }, t.text),
+              (card.texts || []).map((t, i) => h("div", { key: i, style: { marginBottom: 8 } }, h("div", { style: { whiteSpace: "pre-wrap" } }, TX(t.text)),
                 (card.texts || []).length > 1 ? h("div", { style: { textAlign: "right", fontSize: FS(13), opacity: .8 } }, "—— " + (names[t.pid] || "")) : null))),
             h("div", { style: { flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-end", paddingLeft: 10 } },
               h("div", { style: { width: 54, height: 64, border: "1.5px dashed " + st.line, borderRadius: 3, display: "flex", alignItems: "center", justifyContent: "center", fontSize: FS(10.5), fontWeight: 600, textAlign: "center", padding: 3, lineHeight: 1.2 } }, String(stop.place || "").slice(0, 6)),
@@ -280,11 +283,11 @@
             souv.length ? h("div", { "data-wk": "tripjsouvenir", style: { marginTop: 24 } },
               h("div", { style: { fontSize: FS(11), letterSpacing: ".25em", color: PINK, marginBottom: 6 } }, "带回来的"),
               souv.map((s, i) => h("div", { key: i, style: { fontSize: FS(12.5), lineHeight: 1.7 } }, "· " + s.card.souvenir.name, h("span", { style: { color: SUB, fontSize: FS(11) } }, "　" + s.place + "　" + (names[s.card.souvenir.pid] || ""))))) : null,
-            j.summary ? h("div", { "data-wk": "tripjsummary", style: { marginTop: 24, fontFamily: HAND, fontSize: FS(16.5), lineHeight: 1.7, whiteSpace: "pre-wrap" } }, j.summary, h("div", { style: { textAlign: "right", marginTop: 10 } }, "—— " + (names[j.pid] || ""))) : null),
+            j.summary ? h("div", { "data-wk": "tripjsummary", style: { marginTop: 24, fontFamily: HAND, fontSize: FS(16.5), lineHeight: 1.7, whiteSpace: "pre-wrap" } }, TX(j.summary), h("div", { style: { textAlign: "right", marginTop: 10 } }, "—— " + (names[j.pid] || ""))) : null),
           j.next ? h("div", { key: "nx", "data-wk": "tripnext", style: { textAlign: "center", margin: "30px 8px 10px" } },
             h("div", { style: { fontSize: FS(11), letterSpacing: ".25em", color: PINK } }, "下一站"),
             h("div", { style: { fontSize: FS(18), fontWeight: 600, margin: "6px 0", fontFamily: "'Songti SC','Noto Serif SC',serif" } }, j.next.place),
-            j.next.why ? h("div", { style: { fontSize: FS(12.5), color: SUB, lineHeight: 1.7 } }, (names[j.next.pid] || "TA") + "：" + j.next.why) : null) : null,
+            j.next.why ? h("div", { style: { fontSize: FS(12.5), color: SUB, lineHeight: 1.7 } }, (names[j.next.pid] || "TA") + "：", TX(j.next.why)) : null) : null,
           h("div", { key: "redo", style: { textAlign: "center", marginTop: 14 } }, h("button", { "data-wk": "tripbtn", "data-part": "rejournal", disabled: !!busy, onClick: makeJournal, style: { border: "none", background: "transparent", color: SUB, fontSize: FS(12) } }, busy === "journal" ? "在重贴…" : "重做这页手账"))
         ], j.next ? big("就去" + j.next.place, nextTrip, "nexttrip") : null);
       }
@@ -297,9 +300,9 @@
         got.length ? null : h("div", { key: "empty", style: { textAlign: "center", color: SUB, fontSize: FS(12.5), padding: "30px 0" } }, "还没寄出第一张"),
         got.map((s, i) => { const si = trip.stops.indexOf(s), c = s.card;
           return h("div", { key: i, style: { marginBottom: 30 } }, h(Postcard, { card: c, stop: s, names, onSave: () => save(c, s) }),
-            c.mishap ? h("div", { "data-wk": "tripmishap", style: { fontSize: FS(12), color: SUB, lineHeight: 1.7, margin: "10px 4px 0" } }, h("span", { style: { color: PINK, marginRight: 6 } }, "路上"), c.mishap) : null,
-            c.souvenir ? h("div", { "data-wk": "tripsouvenir", style: { fontSize: FS(12), color: SUB, lineHeight: 1.7, margin: "4px 4px 0" } }, h("span", { style: { color: PINK, marginRight: 6 } }, "带给你"), h("span", { style: { color: INK } }, c.souvenir.name), c.souvenir.why ? "　" + c.souvenir.why : "") : null,
-            (c.thread || []).length ? h("div", { "data-wk": "tripthread", style: { margin: "10px 4px 0" } }, c.thread.map((x, j) => h("div", { key: j, style: { textAlign: x.from === "me" ? "right" : "left", fontFamily: x.from === "me" ? "inherit" : HAND, fontSize: FS(x.from === "me" ? 12.5 : 15), color: x.from === "me" ? SUB : INK, lineHeight: 1.6, marginTop: 6, whiteSpace: "pre-wrap" } }, x.text))) : null,
+            c.mishap ? h("div", { "data-wk": "tripmishap", style: { fontSize: FS(12), color: SUB, lineHeight: 1.7, margin: "10px 4px 0" } }, h("span", { style: { color: PINK, marginRight: 6 } }, "路上"), TX(c.mishap)) : null,
+            c.souvenir ? h("div", { "data-wk": "tripsouvenir", style: { fontSize: FS(12), color: SUB, lineHeight: 1.7, margin: "4px 4px 0" } }, h("span", { style: { color: PINK, marginRight: 6 } }, "带给你"), h("span", { style: { color: INK } }, TX(c.souvenir.name)), c.souvenir.why ? h("span", null, "　", TX(c.souvenir.why)) : "") : null,
+            (c.thread || []).length ? h("div", { "data-wk": "tripthread", style: { margin: "10px 4px 0" } }, c.thread.map((x, j) => h("div", { key: j, style: { textAlign: x.from === "me" ? "right" : "left", fontFamily: x.from === "me" ? "inherit" : HAND, fontSize: FS(x.from === "me" ? 12.5 : 15), color: x.from === "me" ? SUB : INK, lineHeight: 1.6, marginTop: 6, whiteSpace: "pre-wrap" } }, TX(x.text)))) : null,
             props.onTripMore ? (replyAt === si ? h("div", { style: { margin: "8px 4px 0" } },
               h("textarea", { "data-wk": "tripreply", value: replyTx, rows: 2, placeholder: "回一句给寄明信片的人", onChange: e => setReplyTx(e.target.value), style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid rgba(38,48,61,.18)", background: "transparent", color: INK, fontSize: FS(13), padding: "6px 0", resize: "none", outline: "none", fontFamily: "inherit" } }),
               h("div", { style: { textAlign: "right" } }, h("button", { "data-wk": "tripbtn", "data-part": "sendreply", disabled: !!busy || !replyTx.trim(), onClick: () => reply(si), style: { border: "none", background: "transparent", color: GRAD, fontWeight: 600, fontSize: FS(12.5), padding: "4px 0", opacity: busy || !replyTx.trim() ? .5 : 1 } }, busy === "reply" ? "寄过去了…" : "寄回去")))
