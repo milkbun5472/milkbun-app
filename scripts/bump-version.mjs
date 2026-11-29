@@ -19,7 +19,6 @@ const push = t => String(t || "").replace(/v?(\d{2,3})\.(\d{2,3})/g, (_, a, b) =
 push(readFileSync("js/app.js", "utf8").match(/APP_VERSION\s*=\s*"v([\d.]+)"/)?.[1]);
 push(readFileSync("index.html", "utf8").match(/\?v=[\d.]+/g)?.join(" "));
 push(readFileSync("rescue.html", "utf8").match(/TARGET="([\d.]+)"/)?.[1]);
-push(readFileSync("index.html", "utf8").match(/name="app-version" content="([\d.]+)"/)?.[1]);
 push(readFileSync("manifest.json", "utf8").match(/launch=([\d.]+)/)?.[1]);
 // 提交历史：别人刚发的版本可能已经被我本地覆盖掉了，只有历史记得
 try { push(execSync("git log --format=%s -60", { encoding: "utf8" })); } catch (_) {}
@@ -112,7 +111,6 @@ const extra = [...new Set(touched)].filter(f => !CORE.includes(f));
 extra.forEach(f => { html = html.replace(new RegExp(f + "\\.js\\?v=[\\d.]+", "g"), f + ".js?v=" + next); });
 if (extra.length) console.log("顺带换指纹（改了但不在 CORE 里）：" + extra.join("、"));
 html = html.replace(/manifest\.json\?v=[\d.]+/, "manifest.json?v=" + next);
-html = html.replace(/(name="app-version" content=")[\d.]+/, "$1" + next);
 writeFileSync("index.html", html);
 writeFileSync("js/app.js", readFileSync("js/app.js", "utf8").replace(/APP_VERSION\s*=\s*"v[\d.]+"/, 'APP_VERSION = "v' + next + '"'));
 writeFileSync("rescue.html", readFileSync("rescue.html", "utf8").replace(/TARGET="[\d.]+"/, 'TARGET="' + next + '"'));
