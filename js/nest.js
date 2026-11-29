@@ -472,7 +472,9 @@
       it.thumb ? h("div", { "data-wk": "nestpolaroid", style: { margin: "8px 2px 2px", padding: "5px 5px 14px", background: "#fff", boxShadow: "0 2px 6px -3px rgba(0,0,0,.35)", transform: "rotate(" + (-tilt(it.id) * 1.6) + "deg)" } },
         // ⚠️墙上这张只是个预览，不许按原图比例长（她 2026-11-29：竖图一张就占掉一整屏，很难刷）。
         //   高度封顶、裁成一条，整张图在点进去那一页看。
-        h("img", { src: NEST + "/img/" + it.id + "/t" + (it.edited ? "?v=" + it.edited : ""), alt: "", loading: "lazy",
+        // ⚠️铺整行的那张用第一张预览图（900 宽），不用 320 的缩略图——拿它放大到整屏宽就是糊的
+        //   （她 2026-11-29 截图）。两列的小卡只有一百六十几宽，照旧用缩略图，省流量。
+        h("img", { src: NEST + "/img/" + it.id + "/" + (wide ? "0" : "t") + (it.edited ? "?v=" + it.edited : ""), alt: "", loading: "lazy",
           style: { display: "block", width: "100%", height: "auto", maxHeight: wide ? 200 : 150, objectFit: "cover", objectPosition: "center top", background: t.bg } })) : null,
       it.intro ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 6, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, it.intro) : null,
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub || t.fog, marginTop: 6 } }, "by " + (it.nick || "无名"), h(Badge, { b: it.badge })),
@@ -1327,7 +1329,7 @@
         try {
           let full = await resizeImageFile(f, 900, 0.78);
           if (dataBytes(full) > 250 * 1024) full = await resizeImageFile(f, 720, 0.62);
-          const thumb = await resizeImageFile(f, 320, 0.7);
+          const thumb = await resizeImageFile(f, 640, 0.72);
           if (dataBytes(full) > 250 * 1024 || dataBytes(thumb) > 46 * 1024) { props.toast("有一张图压完还是太大，换一张试试"); continue; }
           got.push({ full, thumb });
         } catch (err) { props.toast("有一张图读不出来"); }
