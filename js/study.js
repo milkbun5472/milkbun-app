@@ -342,17 +342,17 @@
   }
 
   // ---- 组 prompt（隔离：只注入被允许的几块） --------------------------
-  function buildStudyPrompt(session, char, ctx, role) {
+  // 「这个人是谁」那几层（她 2026-11-28「剧情闯关也都带上人设反八股声纹了吧」）：反八股、边界、人设卡规矩、人设、双语、长出来的自我、
+  //   语气锚、整张卡、她立的准则和学习准则、平时说话的口气、你俩的关系和最近几句、面具、世界书。课上和剧情闯关都从这一处拿（one-public-mechanism）
+  function studyPersonLayers(char, ctx) {
     const worldbook = ctx.worldbook || "";
     const profile = ctx.profile || {};
-    const cur = session.curriculum_id ? findCurriculum(session.curriculum_id) : null;
     const parts = [];
     parts.push(ANTI_CLICHE);
     if (typeof ContentBoundaries !== "undefined" && ContentBoundaries.prompt) parts.push(ContentBoundaries.prompt);
     if (worldbook && worldbook.trim()) parts.push(WORLDBOOK_RULE);
     parts.push(CHARCARD_RULE);
     parts.push(USER_SLOT_PROTECT);
-    parts.push(RETEACH_RULE);
     parts.push("【角色人设】\n" + (char.persona || "（暂无设定）") + (typeof charLangLine === "function" ? charLangLine(char) : ""));
     // 一起学也认「外语消息自带中译」（群里 2026-10-18：日男老师说日文，叫他自己加中文，翻没几条就不见了）——
     //   跟单聊同一段规矩：每一泡外语写成「原文 | 中文」，屏幕上原文照常、中文挂进「译」
@@ -369,6 +369,27 @@
     else if (profile.name || profile.persona)
       parts.push("【和你一起学的人 · " + userName(profile) + "】\n" + (profile.persona || "（未填写）"));
     if (worldbook && worldbook.trim()) parts.push("【世界书】\n" + worldbook.trim());
+    return parts;
+  }
+  // 课上、闯关拼这一层要的料：跟这位绑的面具、关系、长出来的自我、准则、世界书。只此一处从 StudyApp 的 props 里取
+  function studyCharCtx(props, char, text) {
+    const me = props.selfFor && char ? props.selfFor(char) : null;
+    return {
+      characters: props.characters,
+      profile: (props.profileFor && char ? props.profileFor(char.id) : null) || props.profile,
+      beside: props.besideFor && char ? props.besideFor(char) : "",
+      grown: me && me.grown || "", grownEvolve: !!(me && me.evolve), relFor: props.relFor,
+      directives: props.directivesFor && char ? props.directivesFor(char) : [],
+      studyRules: props.studyRulesFor && char ? props.studyRulesFor(char) : null,
+      worldbook: props.worldbookFor && char ? props.worldbookFor(char.id, text || "") : props.worldbook
+    };
+  }
+  function buildStudyPrompt(session, char, ctx, role) {
+    const worldbook = ctx.worldbook || "";
+    const profile = ctx.profile || {};
+    const cur = session.curriculum_id ? findCurriculum(session.curriculum_id) : null;
+    const parts = studyPersonLayers(char, ctx);
+    parts.splice(parts.indexOf(USER_SLOT_PROTECT) + 1, 0, RETEACH_RULE);
 
     const mode = role || session.mode;
     // 场景 + 大纲切片 + 进度（costudy 无大纲，改注入 running_summary）
@@ -2644,9 +2665,10 @@
     const id = cur.teacher_id || (cur.character_ids || [])[0];
     return (characters || []).find(function (c) { return c.id === id; }) || null;
   }
-  function questSelf(cur, teacher) {
-    return CB() + "你是「" + (teacher && teacher.name || "老师") + "」，在教她『" + cur.subject + "』。\n【角色人设】\n" + (teacher && teacher.persona || "（暂无）")
-      + (typeof charLangLine === "function" ? charLangLine(teacher) : "");
+  // 闯关这几枪的开头：跟课上同一套「这个人是谁」（studyPersonLayers），再说一句在教她哪门课
+  function questSelf(cur, teacher, pctx) {
+    const lay = teacher && pctx ? studyPersonLayers(teacher, pctx).join("\n\n") + "\n\n" : CB();
+    return lay + "你是「" + (teacher && teacher.name || "老师") + "」，在教她『" + cur.subject + "』。" + (pctx ? "" : "\n【角色人设】\n" + (teacher && teacher.persona || "（暂无）") + (typeof charLangLine === "function" ? charLangLine(teacher) : ""));
   }
   function unitLines(u) {
     return "[" + u.id + "] " + (u.title || "") + (u.grammar && u.grammar.length ? "\n  要点（方括号里是 point_id，原样用）：" + u.grammar.map(function (g) { return "[" + g.id + "] " + g.label + (g.note ? "（" + g.note + "）" : ""); }).join("；") : "")
@@ -2669,10 +2691,11 @@
     if (!sess && !pool.length) throw new Error("现在没有到点的复习题，也没有错题");
     const material = sess ? "这节课的大纲：\n" + units.map(unitLines).join("\n") : "到点该复习的题和错题：\n" + pool.map(itemLine).join("\n");
     const peer = opt.peer || null;
-    const sys = questSelf(cur, teacher) + (peer ? "\n\n【一起闯的同学】「" + peer.name + "」\n" + (peer.persona || "") + "\n这一局他跟她一起闯、跟她比谁答对得多。" : "") + "\n\n她想用一段剧情来闯关，把下面这些巩固一遍。剧情题材：" + (opt.genre ? opt.genre : "你按你俩的关系和这门课自己定") + "。\n\n【要巩固的东西】\n" + material
+    const sys = questSelf(cur, teacher, opt.pctx) + (peer ? "\n\n【一起闯的同学】「" + peer.name + "」\n" + (peer.persona || "") + "\n这一局他跟她一起闯、跟她比谁答对得多。" : "") + "\n\n她想用一段剧情来闯关，把下面这些巩固一遍。剧情题材：" + (opt.genre ? opt.genre : "你按你俩的关系和这门课自己定") + "。\n\n【要巩固的东西】\n" + material
       + "\n\n把它编成一条闯关路线：一关管一块内容，往后越来越难，最后一关是关底，把前面的东西混在一起考。关数按内容多少定，4 到 8 关。你在剧情里是谁，按你这个人来定。"
       + (sess ? "每关的 unit_id 从大纲方括号里原样抄；关底那一关 unit_id 写 \"boss\"。" : "")
-      + "\n只输出 JSON：{\"title\":\"剧情名\",\"premise\":\"开场两三句\",\"you\":\"你在剧情里的身份\",\"nodes\":[{\"title\":\"关名\",\"beat\":\"这一关剧情上发生什么，一句\"" + (sess ? ",\"unit_id\":\"…\"" : "") + "}]}";
+      + "\n开场写足：她身在什么地方、为什么非闯不可、输了会怎样；再定两三个会在这一路反复出现的配角（名字、身份、跟她和你是什么关系）。"
+      + "\n只输出 JSON：{\"title\":\"剧情名\",\"premise\":\"开场\",\"stakes\":\"输了会怎样\",\"cast\":[{\"name\":\"…\",\"who\":\"身份和关系\"}],\"you\":\"你在剧情里的身份\",\"nodes\":[{\"title\":\"关名\",\"beat\":\"这一关剧情上发生什么，一句\"" + (sess ? ",\"unit_id\":\"…\"" : "") + "}]}";
     const raw = await callAI(api, sys, [{ role: "user", content: "开始。" }], { maxTokens: TOK.plan, logLabel: "一起学·剧情闯关·地图" });
     const d = extractJSON(raw) || {};
     let nodes = (Array.isArray(d.nodes) ? d.nodes : []).filter(function (n) { return n && n.title; }).slice(0, 8);
@@ -2693,16 +2716,22 @@
     if (revenge.length) nodes.splice(nodes.length - 1, 0, { id: "nr", title: "旧账", beat: "以前栽过的那几道，当初那个对手又找上门了", boss: false, unitId: null, keys: revenge, revenge: true });
     nodes.forEach(function (n, i) { n.id = "n" + i; });
     return { id: "q" + Date.now().toString(36), src: sess ? "lesson" : "review", sessionId: sess ? sess.id : null, genre: opt.genre || "", peerId: peer ? peer.id : null, score: { me: 0, peer: 0 }, img: !!opt.img, heartsOn: opt.hearts !== false,
-      hearts: QUEST_HEARTS, title: String(d.title || "剧情闯关").slice(0, 30), premise: String(d.premise || "").slice(0, 400), you: String(d.you || "").slice(0, 80),
+      hearts: QUEST_HEARTS, title: String(d.title || "剧情闯关").slice(0, 30), premise: String(d.premise || "").slice(0, 900), you: String(d.you || "").slice(0, 80),
+      stakes: String(d.stakes || "").slice(0, 200), cast: (Array.isArray(d.cast) ? d.cast : []).map(function (c) { return { name: String(c && c.name || "").slice(0, 20), who: String(c && c.who || "").slice(0, 80) }; }).filter(function (c) { return c.name; }).slice(0, 4),
       nodes: nodes.map(function (n, i) { return Object.assign(n, { state: i === 0 ? "open" : "locked", intro: "", qs: [], qi: 0, res: [] }); }), at: 0, status: "playing", rescue: null, ending: "" };
   }
+  function questHeader(q) {
+    return q.premise + (q.stakes ? "\n输了会怎样：" + q.stakes : "") + (q.you ? "\n你在剧情里是：" + q.you : "")
+      + ((q.cast || []).length ? "\n这一路的配角：" + q.cast.map(function (c) { return c.name + "（" + c.who + "）"; }).join("；") : "");
+  }
   function questSoFar(q, k) {
-    return q.nodes.slice(Math.max(0, k - 3), k).map(function (n, i) {
-      const ok = n.res.filter(function (r) { return r.ok; }).length;
-      return "第" + (k - Math.min(3, k) + i + 1) + "关「" + n.title + "」：" + String(n.intro || "").replace(/\s+/g, " ").slice(0, 160) + "（她答对 " + ok + "/" + n.res.length + (n.res.some(function (r) { return !r.ok; }) ? "，错在：" + n.res.filter(function (r) { return !r.ok; }).map(function (r) { return r.p; }).join("／") : "") + "）";
+    // 前情：每一关怎么收的尾、她选了哪条路都带上；最近两关多给一点，更早的只留收尾
+    return q.nodes.slice(0, k).map(function (n, i) {
+      const ok = n.res.filter(function (r) { return r.ok; }).length, near = i >= k - 2;
+      return "第" + (i + 1) + "关「" + n.title + "」：" + (near ? String(n.intro || "").replace(/\s+/g, " ").slice(0, 400) + " …… " : "") + String(n.outro || "").replace(/\s+/g, " ").slice(0, near ? 300 : 160) + (n.pick ? "（她选了：" + n.pick + "）" : "") + "（她答对 " + ok + "/" + n.res.length + (n.res.some(function (r) { return !r.ok; }) ? "，错在：" + n.res.filter(function (r) { return !r.ok; }).map(function (r) { return r.p; }).join("／") : "") + "）";
     }).join("\n");
   }
-  async function buildQuestNode(api, cur, teacher, q, k, gold, peer) {
+  async function buildQuestNode(api, cur, teacher, q, k, gold, peer, pctx) {
     const n = q.nodes[k], sess = q.sessionId ? loadSessions().find(function (s) { return s.id === q.sessionId; }) : null;
     const units = sess && sess.outline && sess.outline.units || [];
     const items = (cur.memory && cur.memory.review_items) || [];
@@ -2717,33 +2746,37 @@
       material = n.keys.map(function (key) { return items.find(function (x) { return x.key === key; }); }).filter(Boolean).map(itemLine).join("\n");
       task = (n.revenge ? "这一关是旧账：这几道她以前在闯关里栽过，当初难住她的那个对手又找上门了。" : "") + "这一关考的就是上面这几道，题目原样不改；你只写剧情，把它们引出来。" + (gold ? "这是金冠关：她已经过了这一关一遍，这回剧情更紧、对手更难缠。" : "");
     }
-    const sys = questSelf(cur, teacher) + "\n\n【这段剧情】「" + q.title + "」" + (q.genre ? "（" + q.genre + "）" : "") + "\n" + q.premise + (q.you ? "\n你在剧情里是：" + q.you : "")
+    const sys = questSelf(cur, teacher, pctx) + "\n\n【这段剧情】「" + q.title + "」" + (q.genre ? "（" + q.genre + "）" : "") + "\n" + questHeader(q)
       + (k ? "\n\n【前面几关】\n" + questSoFar(q, k) : "")
       + "\n\n【这一关】第 " + (k + 1) + " 关「" + n.title + "」" + (n.boss ? "（关底）" : "") + (gold ? "（金冠，再闯一遍）" : "") + "：" + n.beat + "\n要考的：\n" + material
       + (k && q.nodes[k - 1].pick ? "\n她在上一关结尾选了：「" + q.nodes[k - 1].pick + "」——这一关照她的选择往下走。" : "")
-      + "\n\n写这一关：先写一段剧情，第二人称对她说，你这个人在场，" + (k ? "开头先照你这个人的样子，对她上一关答得怎么样说一两句（错在哪就冲着哪说），再接住上一关的结局，" : "") + "把这一关要考的东西自然地引出来。" + task
+      + "\n\n写这一关，第二人称对她说，你这个人在场。题和剧情是缠在一起的，不是剧情讲完再考卷子：\n"
+      + "· intro：这一关开头写足一场戏——在哪、谁在场、出了什么事、你怎么说怎么做，配角该出场就出场。" + (k ? "开头先照你这个人的样子，对她上一关答得怎么样说一两句（错在哪就冲着哪说），再接住上一关的收尾和她选的那条路。" : "") + "\n"
+      + "· 每道题前面一段 lead：剧情走到这一问的那一下；答对了 right、答错了 wrong，各写一小段剧情怎么接着走（答错那段里顺手把这一点为什么错说清楚）。\n"
+      + "· outro：答完以后这一关怎么收尾，留个钩子给下一关。\n" + task
       + (n.boss ? "" : "\n这一关结束时剧情走到一个岔口：给她两三个往下走的选项，每个一句话，选哪个都说得通。")
       + (peer ? "\n\n【一起闯的同学】「" + peer.name + "」\n" + (peer.persona || "") + "\n他也在剧情里，跟她一起答每一道题、比谁答对得多（现在 她 " + ((q.score || {}).me || 0) + " : " + ((q.score || {}).peer || 0) + " 他）。他每道题会怎么答，照他这个人的水平和性子来：会的答对，不会的、粗心的、想歪了的就答错。"
         + (fixed ? "按上面题目的顺序，把他的答案写进 peer 数组。" : "把他的答案写进每道题的 peer_answer。") + "选择题写选项 id，判断题写 true 或 false，填空写他填的字。" : "")
-      + "\n只输出 JSON：{\"intro\":\"剧情\"" + (n.boss ? "" : ",\"choices\":[\"选项\",\"选项\"]") + (peer && fixed ? ",\"peer\":[\"他的答案\"]" : "") + (!fixed ? ",\"quizzes\":[{\"type\":\"choice\",\"prompt\":\"题干\",\"point_id\":\"…\",\"options\":[{\"id\":\"A\",\"label\":\"…\"}],\"answer\":\"A\",\"explanation\":\"为什么\"" + (peer ? ",\"peer_answer\":\"他的答案\"" : "") + "}]" : "") + "}";
+      + "\n只输出 JSON：{\"intro\":\"剧情\",\"outro\":\"收尾\"" + (n.boss ? "" : ",\"choices\":[\"选项\",\"选项\"]") + (peer && fixed ? ",\"peer\":[\"他的答案\"]" : "") + (fixed ? ",\"beats\":[{\"lead\":\"…\",\"right\":\"…\",\"wrong\":\"…\"}]" : "") + (!fixed ? ",\"quizzes\":[{\"type\":\"choice\",\"prompt\":\"题干\",\"point_id\":\"…\",\"options\":[{\"id\":\"A\",\"label\":\"…\"}],\"answer\":\"A\",\"explanation\":\"为什么\",\"lead\":\"…\",\"right\":\"…\",\"wrong\":\"…\"" + (peer ? ",\"peer_answer\":\"他的答案\"" : "") + "}]" : "") + "}";
     const raw = await callAI(api, sys, [{ role: "user", content: "开始。" }], { maxTokens: TOK.plan, logLabel: "一起学·剧情闯关·关卡" });
     const d = extractJSON(raw) || {};
     const intro = String(d.intro || "").trim();
     if (!intro) throw new Error("这一关没写出来，再试一次");
     let qs;
     if (!fixed) {
-      qs = (Array.isArray(d.quizzes) ? d.quizzes : []).map(function (x) { const z = parseQuiz(JSON.stringify({ quiz: x })); if (z && peer && x && x.peer_answer != null) z.peerAns = String(x.peer_answer).slice(0, 80); return z; }).filter(Boolean).slice(0, 6);
+      qs = (Array.isArray(d.quizzes) ? d.quizzes : []).map(function (x) { const z = parseQuiz(JSON.stringify({ quiz: x })); if (z && peer && x && x.peer_answer != null) z.peerAns = String(x.peer_answer).slice(0, 80); if (z) Object.assign(z, beatOf(x)); return z; }).filter(Boolean).slice(0, 6);
       if (!qs.length) throw new Error("这一关的题没出好，再试一次");
-    } else qs = n.keys.map(function (key, i) { return { reviewKey: key, peerAns: peer && Array.isArray(d.peer) && d.peer[i] != null ? String(d.peer[i]).slice(0, 80) : undefined }; });
+    } else qs = n.keys.map(function (key, i) { return Object.assign({ reviewKey: key, peerAns: peer && Array.isArray(d.peer) && d.peer[i] != null ? String(d.peer[i]).slice(0, 80) : undefined }, beatOf(Array.isArray(d.beats) ? d.beats[i] : null)); });
     const choices = (Array.isArray(d.choices) ? d.choices : []).map(function (c) { return String(c || "").trim().slice(0, 40); }).filter(Boolean).slice(0, 3);
-    return { intro: intro.slice(0, 1500), qs: qs, choices: choices };
+    return { intro: intro.slice(0, 4000), outro: String(d.outro || "").trim().slice(0, 1500), qs: qs, choices: choices };
   }
-  async function questStory(api, cur, teacher, q, what) {
-    const sys = questSelf(cur, teacher) + "\n\n【这段剧情】「" + q.title + "」\n" + q.premise + (q.you ? "\n你在剧情里是：" + q.you : "") + "\n\n【到现在】\n" + questSoFar(q, q.nodes.length) + "\n\n" + what + "\n只输出 JSON：{\"text\":\"…\"}";
+  function beatOf(x) { const t = function (v) { return String(v || "").trim().slice(0, 800); }; return x ? { lead: t(x.lead), right: t(x.right), wrong: t(x.wrong) } : {}; }
+  async function questStory(api, cur, teacher, q, what, pctx) {
+    const sys = questSelf(cur, teacher, pctx) + "\n\n【这段剧情】「" + q.title + "」\n" + questHeader(q) + "\n\n【到现在】\n" + questSoFar(q, q.nodes.length) + "\n\n" + what + "\n只输出 JSON：{\"text\":\"…\"}";
     const d = extractJSON(await callAI(api, sys, [{ role: "user", content: "开始。" }], { maxTokens: TOK.turn, logLabel: "一起学·剧情闯关" })) || {};
     const t = String(d.text || "").trim();
     if (!t) throw new Error("这回没接上，再试一次");
-    return t.slice(0, 1500);
+    return t.slice(0, 3000);
   }
   function QuestImg(props) {
     const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(props.k) : null;
@@ -2754,6 +2787,7 @@
     const cur = findCurriculum(props.curriculum.id) || props.curriculum;
     const accent = studyModeSkin(cur.mode).accent;
     const teacher = questTeacher(cur, props.characters);
+    const pctx = props.charCtxFor && teacher ? props.charCtxFor(teacher, cur.subject) : null;   // 课上同一套「这个人是谁」
     const peerOf = function (qq) { return qq && qq.peerId ? (props.characters || []).find(function (c) { return c.id === qq.peerId; }) || null : null; };
     const api = props.active || props.bgActive;
     const [, setTick] = useState(0);
@@ -2815,7 +2849,7 @@
     async function start() {
       if (busy || needApi()) return;
       setBusy("在编剧情…");
-      try { const nq = await buildQuest(api, cur, teacher, Object.assign({}, setup, { peer: setup.peerId ? (props.characters || []).find(function (c) { return c.id === setup.peerId; }) : null })); saveQuest(cur.id, nq); setOpenId(nq.id); refresh(); }
+      try { const nq = await buildQuest(api, cur, teacher, Object.assign({}, setup, { pctx: pctx, peer: setup.peerId ? (props.characters || []).find(function (c) { return c.id === setup.peerId; }) : null })); saveQuest(cur.id, nq); setOpenId(nq.id); refresh(); }
       catch (e) { props.toast && props.toast(e.message || "没编出来，再试一次"); }
       finally { setBusy(""); }
     }
@@ -2826,8 +2860,8 @@
       if (busy || needApi()) return;
       setBusy("在写这一关…");
       try {
-        const r = await buildQuestNode(api, cur, teacher, q, k, gold, peerOf(q));
-        const nq = JSON.parse(JSON.stringify(q)); Object.assign(nq.nodes[k], { intro: r.intro, qs: r.qs, choices: r.choices, qi: 0, res: [], goldRun: !!gold, best: 0 }); if (!gold) nq.at = k;
+        const r = await buildQuestNode(api, cur, teacher, q, k, gold, peerOf(q), pctx);
+        const nq = JSON.parse(JSON.stringify(q)); Object.assign(nq.nodes[k], { intro: r.intro, outro: r.outro, qs: r.qs, choices: r.choices, qi: 0, res: [], goldRun: !!gold, best: 0 }); if (!gold) nq.at = k;
         put(nq); setNode(k); drawNode(nq, k);
       } catch (e) { props.toast && props.toast(e.message || "没接上，再试一次"); }
       finally { setBusy(""); }
@@ -2891,7 +2925,7 @@
       try {
         const wrong = [].concat.apply([], q.nodes.map(function (m) { return m.res.filter(function (r) { return !r.ok; }); })).slice(-6);
         const t = await questStory(api, cur, teacher, q, "她在第 " + (q.rescue.node + 1) + " 关「" + q.nodes[q.rescue.node].title + "」把血量用完了。她错的这几道：\n" + wrong.map(function (r) { return "· " + r.p + "（正确：" + r.a + "）" + (r.e ? " " + r.e : ""); }).join("\n")
-          + "\n写一段：剧情里你把她救回来，按你这个人和这段剧情来；借着这一段，把她错的那几个点重新讲清楚。");
+          + "\n写一段：剧情里你把她救回来，按你这个人和这段剧情来；借着这一段，把她错的那几个点重新讲清楚。", pctx);
         const nq = JSON.parse(JSON.stringify(q)); nq.rescue.text = t; put(nq);
       } catch (e) { props.toast && props.toast(e.message || "没接上，再试一次"); }
       finally { setBusy(""); }
@@ -2900,7 +2934,7 @@
     async function writeEnding() {
       if (busy || needApi()) return;
       setBusy("……");
-      try { const t = await questStory(api, cur, teacher, q, "她把最后一关也过了。" + (peerOf(q) ? "跟她一起闯的「" + peerOf(q).name + "」，比分 她 " + ((q.score || {}).me || 0) + " : " + ((q.score || {}).peer || 0) + " 他。" : "") + "写结局：这段剧情怎么收尾，按你这个人来；顺手说一句她这一路哪块最稳、哪块还要再看。");
+      try { const t = await questStory(api, cur, teacher, q, "她把最后一关也过了。" + (peerOf(q) ? "跟她一起闯的「" + peerOf(q).name + "」，比分 她 " + ((q.score || {}).me || 0) + " : " + ((q.score || {}).peer || 0) + " 他。" : "") + "写结局：这段剧情怎么收尾，按你这个人来；顺手说一句她这一路哪块最稳、哪块还要再看。", pctx);
         const nq = JSON.parse(JSON.stringify(q)); nq.ending = t; put(nq); }
       catch (e) { props.toast && props.toast(e.message || "没接上，再试一次"); }
       finally { setBusy(""); }
@@ -2989,6 +3023,7 @@
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", marginTop: 4 } }, "过关")),
           h("div", { style: { marginTop: 18, fontFamily: F_DISPLAY, fontSize: "calc(18px * var(--app-fs, 1))", color: STUDY_SKIN.ink } }, m.title),
           h("div", { style: Object.assign({ marginTop: 3 }, small) }, "第 " + (clear + 1) + " 关" + (m.gold ? " · 金冠" : "") + (m.boss ? " · 关底" : "")),
+          m.outro ? h("div", { "data-wk": "questoutro", style: Object.assign({}, paper, body, { marginTop: 14, textAlign: "left", borderLeft: "4px solid " + tone, borderRadius: "6px 16px 16px 6px" }) }, m.outro) : null,
           h("div", { className: "flex", style: { gap: 8, marginTop: 18 } }, stat(okN + "/" + m.res.length, "答对", accent), q.heartsOn ? stat(String(wrongs.length), "用掉的心", STUDY_SKIN.red) : null, stat(String(m.best || 0), "最长连对", GOLD)),
           peerOf(q) ? h("div", { "data-wk": "questscore", style: Object.assign({ marginTop: 12 }, small) }, "这关 " + peerOf(q).name + " 答对 " + m.res.filter(function (r) { return r.peerOk; }).length + " 道 · 总比分 你 " + ((q.score || {}).me || 0) + " : " + ((q.score || {}).peer || 0) + " " + peerOf(q).name) : null,
           wrongs.length ? h("div", { style: Object.assign({ marginTop: 14, textAlign: "left", padding: "10px 12px", borderRadius: 12, background: STUDY_SKIN.paper }, small) },
@@ -3042,9 +3077,11 @@
           q.img ? h(QuestImg, { k: n.img || null, pending: imgBusy && !n.img }) : null),
         x ? h("section", { "data-wk": "studycard", style: Object.assign({ marginTop: 10 }, paper) },
           h("span", { style: { display: "inline-block", padding: "2px 9px", borderRadius: 999, background: A(accent, "1c"), fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: accent } }, "第 " + (n.qi + 1) + " 问 · 共 " + n.qs.length),
+          slot && slot.lead ? h("div", { "data-wk": "questlead", style: Object.assign({ marginTop: 8 }, body, { fontSize: "calc(13.5px * var(--app-fs, 1))", color: STUDY_SKIN.sub }) }, slot.lead) : null,
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.6, color: STUDY_SKIN.ink, marginTop: 6, whiteSpace: "pre-wrap" } }, x.prompt),
           last ? h("div", { "data-wk": "questfeedback", "data-ok": last.ok ? "1" : "0", style: { marginTop: 12, padding: "11px 13px", borderRadius: 12, background: A(last.ok ? accent : STUDY_SKIN.red, "1a"), border: "1px solid " + A(last.ok ? accent : STUDY_SKIN.red, "44"), animation: "qPop .22s ease-out" } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 600, color: last.ok ? accent : STUDY_SKIN.red } }, last.ok ? "对了" + (last.bonus ? " · " + last.bonus : "") : (last.partial ? "半对" : "不对") + (q.heartsOn ? " · ♥ -1" : "")),
+            slot && (last.ok ? slot.right : slot.wrong) ? h("div", { "data-wk": "queststory", style: Object.assign({ marginTop: 6 }, body, { fontSize: "calc(13.5px * var(--app-fs, 1))" }) }, last.ok ? slot.right : slot.wrong) : null,
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, marginTop: 4 } }, "答案：" + quizAnswerText(x, x.answer)),
             last.peerAns != null && peerOf(q) ? h("div", { "data-wk": "questpeer", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: last.peerOk ? accent : STUDY_SKIN.red, marginTop: 4 } }, peerOf(q).name + " 答的：" + quizAnswerText(x, last.peerAns) + (last.peerOk ? " · 对" : " · 错")) : null,
             x.explanation ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: STUDY_SKIN.sub, lineHeight: 1.7, marginTop: 4 } }, x.explanation) : null,
@@ -3071,7 +3108,11 @@
           h("span", { style: small }, q.src === "lesson" ? "按这节课的大纲" : "到点的复习和错题")),
         h("div", { style: { marginTop: 8, fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: STUDY_SKIN.ink, letterSpacing: ".02em" } }, q.title),
         h("div", { style: Object.assign({ marginTop: 6 }, body, { fontSize: "calc(13.5px * var(--app-fs, 1))", color: STUDY_SKIN.sub }) }, q.premise),
-        q.you ? h("div", { style: Object.assign({ marginTop: 6 }, small) }, (teacher ? teacher.name : "TA") + "在这段剧情里是" + q.you) : null,
+        q.stakes ? h("div", { style: Object.assign({ marginTop: 6 }, small, { color: STUDY_SKIN.red }) }, "输了：" + q.stakes) : null,
+        q.you || (q.cast || []).length ? h("div", { className: "flex flex-wrap", style: { gap: 5, marginTop: 8 } },
+          (q.you ? [{ name: teacher ? teacher.name : "TA", who: q.you }] : []).concat(q.cast || []).map(function (c, ci) {
+            return h("span", { key: ci, style: { padding: "2px 8px", borderRadius: 999, background: STUDY_SKIN.paper, border: "1px solid " + A(accent, "33"), fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: STUDY_SKIN.sub } }, c.name + " · " + c.who);
+          })) : null,
         peerOf(q) ? h("div", { "data-wk": "questscore", className: "flex items-center", style: { gap: 8, marginTop: 10, fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: STUDY_SKIN.ink } },
           h("span", null, "你 " + ((q.score || {}).me || 0)), h("span", { style: small }, ":"), h("span", null, ((q.score || {}).peer || 0) + " " + peerOf(q).name)) : null,
         h("div", { className: "flex items-center", style: { gap: 8, marginTop: 12 } },
@@ -3548,7 +3589,7 @@
       return u ? u.title + ((s.outline.units.length > 1) ? " 等 " + s.outline.units.length + " 小节" : "") : "自由练习";
     }
     if (bookOpen === "quest") return h(QuestPage, { curriculum: cur, sessions: props.sessions, characters: props.characters, active: props.active, bgActive: props.bgActive, toast: props.toast,
-      sessionId: questSess, fromUnit: questUnit, drawRole: props.drawRole, onRefresh: props.onRefresh, onBack: function () { setBookOpen(false); setQuestSess(""); props.onRefresh && props.onRefresh(); } });
+      sessionId: questSess, fromUnit: questUnit, drawRole: props.drawRole, charCtxFor: props.charCtxFor, onRefresh: props.onRefresh, onBack: function () { setBookOpen(false); setQuestSess(""); props.onRefresh && props.onRefresh(); } });
     if (bookOpen === "drill") return h(QuickDrill, { curriculum: cur, characters: props.characters, active: props.active, bgActive: props.bgActive, toast: props.toast,
       onRefresh: props.onRefresh, onBack: function () { setBookOpen(false); props.onRefresh && props.onRefresh(); } });
     if (bookOpen === "week") return h(WeeklyPage, { curriculum: cur, sessions: props.sessions, characters: props.characters, active: props.active, bgActive: props.bgActive,
@@ -4050,15 +4091,7 @@
     const ctx = { worldbook: props.worldbook, profile: myFace, characters: props.characters };
     function contextFor(char) {
       const recent = (sessRef.current.transcript || []).slice(-16).map(function (m) { return String(m.content || ""); }).join("\n");
-      const me = props.selfFor && char ? props.selfFor(char) : null;
-      return Object.assign({}, ctx, {
-        profile: (props.profileFor && char ? props.profileFor(char.id) : null) || props.profile,
-        beside: props.besideFor && char ? props.besideFor(char) : "",
-        grown: me && me.grown || "", grownEvolve: !!(me && me.evolve), relFor: props.relFor,
-        directives: props.directivesFor && char ? props.directivesFor(char) : [],
-        studyRules: props.studyRulesFor && char ? props.studyRulesFor(char) : null,
-        worldbook: props.worldbookFor && char ? props.worldbookFor(char.id, [sessRef.current.subject, recent].filter(Boolean).join("\n")) : props.worldbook
-      });
+      return Object.assign({}, ctx, studyCharCtx(props, char, [sessRef.current.subject, recent].filter(Boolean).join("\n")));
     }
 
     // 持久化：改 transcript / progress 后存库并回写列表
@@ -4810,6 +4843,7 @@
         scrollRef: keepScroll("study:console:" + (cur && cur.id), consoleScrollRef),
         onRefresh: refresh, toast: props.toast,
         questFrom: questFrom, onQuestTaken: function () { setQuestFrom(null); }, drawRole: props.drawRole,
+        charCtxFor: function (c, text) { return studyCharCtx(props, c, text); },
         // 从房里那条「在学」横幅直接落到这门课的：返回一下就回那间房，不先绕一趟一起学首页
         onBack: function () { refresh(); if (fromRoomAt(cur.id)) return props.onBack(); setView("home"); },
         onOpenSession: function (id) { setOpenId(id); setView("thread"); },

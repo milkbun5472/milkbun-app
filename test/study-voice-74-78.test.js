@@ -8,7 +8,7 @@ const study = R("study.js"), app = R("app.js"), eng = R("engine.js");
 
 test("线上说话那一层跟单聊同一份", () => {
   assert.match(study, /const VOICE = \(\) => \(typeof onlineRegisterLayer === "function" \? onlineRegisterLayer\(\) : ""\);/);
-  const bp = study.slice(study.indexOf("function buildStudyPrompt("), study.indexOf("function stripName("));
+  const bp = study.slice(study.indexOf("function studyPersonLayers("), study.indexOf("function stripName("));
   assert.match(bp, /if \(VOICE\(\)\) parts\.push\(VOICE\(\)\);/);
   const tb = study.slice(study.indexOf("function tbPersonas("), study.indexOf("function tbU("));
   assert.match(tb, /if \(VOICE\(\)\) parts\.push\(VOICE\(\)\);/, "当学生那一种没接上");

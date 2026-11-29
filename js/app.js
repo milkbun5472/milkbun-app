@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.370";
+const APP_VERSION = "v90.382";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -9602,9 +9602,32 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 合照必须两张参考照都在，否则降级成「她替TA拍的单人照」——绝不一张真一张编。
     let kind = wantMe ? "me" : ["other", "duo", "group"].includes(arg.kind) ? arg.kind : "self";
     if (kind === "duo" && !offlinePhotoCanDuo(char)) kind = "other";
+    // 旁观群她不在场：拍她、跟她合照一律不成立，照他自己那张拍
+    if (groupId && (kind === "me" || kind === "duo") && groupSpectating(groups.find(g => String(g.id) === String(groupId)))) kind = "self";
     // 「两个人都在」只是给他自己说要拍照时用来判的；她亲手点的「我俩合照」就是合照（群友 2026-11-25：点合照每次都出自拍——现拍的场景描述里没写她的名字，被这一句降成了自拍）
     if (kind === "duo" && !arg.third && !arg.explicit && typeof photoDuoSaid === "function" && !photoDuoSaid(scene, userName(profileFor(char.id) || profile))) kind = "self";
     let cast = kind === "group" ? (arg.cast || []) : null;
+    // 画面里点到名的别人也要锁脸（她 2026-11-29 群友：「npc 我都发了锁脸照，生成的图完全不锁脸和发型」）：
+    //   原来只有合影／这一幕才带上每个人的参考照，A 拍 B、拍「我和 B」都只带 A 的那张，B 画成陌生人。
+    //   描述里点到名的（群里＝群成员；单人线下＝他的配角）有参考照就拉进点名单；有一个人没参考照就不改，免得参考图错位串脸
+    let soloOf = null;
+    if (!cast && kind !== "view" && kind !== "part" && !arg.reuseSid) {
+      const sc = String(scene || ""), said = c => [c.name, c.remark].some(n => n && String(n).length >= 2 && sc.indexOf(n) >= 0);
+      const pool = groupId ? ((groups.find(g => String(g.id) === String(groupId)) || {}).memberIds || []).map(id => characters.find(c => c.id === id)).filter(Boolean)
+        : characters.filter(o => o && o.npc && String(o.ownerId) === String(char.id));
+      const named = pool.filter(c => c && c.id !== char.id && c.refPhoto && said(c));
+      if (named.length) {
+        const meW = groupId ? "g:" + groupId : char.id, meC = meOf(meW) || {};
+        const meRow = { id: "__me", name: meC.name || "我", appearance: meC.appearance, refPhoto: meC.refPhoto, outfit: sceneMeOutfit(groupId ? { groupId } : { scopeKey }), closet: myClosetText(meW) };
+        const _spect = groupId && groupSpectating(groups.find(g => String(g.id) === String(groupId)));
+        const herIn = !_spect && (kind === "me" || kind === "duo"), himIn = kind === "self" || kind === "duo" || said(char);
+        const people = (himIn ? [char] : []).concat(named).concat(herIn ? [meRow] : []);
+        if (people.every(c => c.refPhoto)) {
+          if (people.length >= 2) { kind = "group"; cast = people.map(c => c.id === "__me" ? c : { id: c.id, name: c.name, appearance: c.appearance, refPhoto: c.refPhoto }); }
+          else if (people.length === 1 && people[0] !== char) { soloOf = people[0]; kind = "other"; }
+        }
+      }
+    }
     if (kind === "group" && (!cast || cast.length < 2)) { kind = "other"; cast = null; }
     // reuseSid：重拍 / 改描述重拍（她 2026-10-02：「线下的图不能编辑重roll」）——就地换这一格的像素，不另挂一张。
     const reuse = arg && arg.reuseSid;
@@ -9646,7 +9669,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           && ((m.photoKind === "me" || m.photoKind === "myself" || m.photoKind === "myshot") === (kind === "me"))
           && (Date.now() - (Number(m.ts) || 0)) < 6 * 3600000);
       // me：画面里是她——照「别人拍的」那一档画她（meSubject），这一场她挑的那身照样顶上
-      const sub = kind === "me" ? { ...meSubject(char, "我", meWho), photoOutfit: me.outfit || "" } : char;
+      const sub = kind === "me" ? { ...meSubject(char, "我", meWho), photoOutfit: me.outfit || "" } : (soloOf || char);
       const drawKind = kind === "me" ? "other" : kind;
       const refs = cast ? cast.map(x => x.refPhoto).filter(Boolean)
         : kind === "duo" ? [char.refPhoto, meP0 && meP0.refPhoto].filter(Boolean)
@@ -9715,19 +9738,21 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   //   上限只是「最多能上几个」，不是每张都上满（她 2026-11-02「干脆就 10 呗，反正上限又不是必用到」）：人多了脸容易串、有的接口收不了那么多张，那是少拍几个人的事
   const GROUP_SHOT_MAX = 10;
   // 群线下当场拍一张合影：点名单＝在场有参考照的成员（第一位当拍照的那个）+ 用户。
-  const groupOfflineShotNow = async (groupId, third) => {
+  // mode：true / "scene"＝这一幕（旁观视角，她也在）；"them"＝只拍他们（她 2026-11-29「只给他们拍」：镜头在旁边，她不入镜）
+  const groupOfflineShotNow = async (groupId, mode) => {
     const group = groups.find(g => String(g.id) === String(groupId));
     if (!group) return;
+    const them = mode === "them" || groupSpectating(group), third = !!mode || groupSpectating(group);   // 旁观群她本来就不在场：怎么拍都不带她
     const withRef = groupMembers(group).filter(c => c && c.refPhoto);
-    const gMe = meOfGroup(groupId);
+    const gMe = them ? null : meOfGroup(groupId);
     const cast = withRef.slice(0, (gMe && gMe.refPhoto) ? GROUP_SHOT_MAX - 1 : GROUP_SHOT_MAX)
       .map(c => ({ id: c.id, name: c.name, appearance: c.appearance, refPhoto: c.refPhoto }));
     if (gMe && gMe.refPhoto) cast.push({ id: "__me", name: gMe.name || "我", appearance: gMe.appearance, refPhoto: gMe.refPhoto, outfit: sceneMeOutfit({ groupId }), closet: myClosetText("g:" + groupId) });
-    if (cast.length < 2 || !withRef.length) { toast("合影要在场至少两个人有参考照，才能把脸都锁住——去给他们（或你自己）各传一张", 9000); return; }
+    if (cast.length < 2 || !withRef.length) { toast(them ? "只拍他们要至少两个人有参考照，才能把脸都锁住——去给他们各传一张" : "合影要在场至少两个人有参考照，才能把脸都锁住——去给他们（或你自己）各传一张", 9000); return; }
     const shooter = withRef[0];
     const st = statesRef.current[shooter.id] || {};
     const bits = [freshLiveStateValue(st, "action"), freshLiveStateValue(st, "place")].map(x => String(x || "").trim()).filter(Boolean);
-    await runOfflineShot({ char: shooter, groupId, kind: "group", scene: bits.length ? bits.join("，") : (third ? "大家此刻在一起的样子，平静的自然光" : "几个人凑在一起，平静的自然光"), cast, third: !!third });
+    await runOfflineShot({ char: shooter, groupId, kind: "group", scene: (them ? "只有他们几个，她不在画面里。" : "") + (bits.length ? bits.join("，") : (third ? (them ? "他们此刻在一起的样子" : "大家此刻在一起的样子") + "，平静的自然光" : "几个人凑在一起，平静的自然光")), cast, third });
   };
   const groupOfflineCanShoot = group => {
     if (!group || !((typeof imgApiReady === "function") && imgApiReady())) return false;
@@ -10812,11 +10837,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // 合照另要两张参考照都在；多人合影要凑得齐两个人的参考照。
       const _gShooters = ((typeof imgApiReady === "function") && imgApiReady()) && !osFor("g_" + group.id).noAutoShot   // 群线下设置里关了「他们会自己拍照」
         ? (gCtx.members || []).filter(c => c && (c.appearance || c.refPhoto) && !photoCooldownState(_gWindow, c.id).cooling) : [];
-      const _gMe = meOfGroup(group.id) || {};
+      // 旁观群她不在场（她 2026-11-29 群友：旁观群拍的照片里还是有她）：拍照这一格里不给「拍她／跟她合照」，合影也不算她
+      const _gSpect = groupSpectating(group);
+      const _gMe = _gSpect ? {} : (meOfGroup(group.id) || {});
       const _gDuo = _gShooters.filter(c => c.refPhoto && _gMe.refPhoto);
       const _gGroupOk = _gShooters.filter(c => c.refPhoto).length + (_gMe.refPhoto ? 1 : 0) >= 2;
       const beats = await generateOfflineGroup(groupOfflineApiFor(group.id), { ...gCtx, clockId: "g:" + group.id }, { ...effectiveSess, sayZhNames: (gCtx.members || []).filter(c => c && !c.npc && (settingsFor(c.id) || {}).bilingual).map(c => (typeof memberLabel === "function" ? memberLabel(gCtx.members, c) : c.name)), signal: _abort.signal, msgs: _gWindow, imageDataUrls: gOffImageDataUrls,
-        photoMembers: _gShooters.map(c => c.name), photoDuoMembers: _gDuo.map(c => c.name), photoMe: _gShooters.length > 0 && canShootMe("g:" + group.id), photoGroupOk: _gGroupOk, priorSummary: effectiveSess.summary || "", narr: osNarr("g_" + group.id), taste: effectiveSess.taste || osTaste("g_" + group.id), lengthMode: osFor("g_" + group.id).lengthMode || "natural", looseOld: osFor("g_" + group.id).looseOld, writeMode: osFor("g_" + group.id).writeMode === "novel" ? "novel" : "beats", maxTokens: osFor("g_" + group.id).maxTokens || 3200, minWords: osFor("g_" + group.id).minWords, rerollAvoid: effectiveSess.rerollAvoid || "" });
+        photoMembers: _gShooters.map(c => c.name), photoDuoMembers: _gDuo.map(c => c.name), photoMe: !_gSpect && _gShooters.length > 0 && canShootMe("g:" + group.id), photoGroupOk: _gGroupOk, priorSummary: effectiveSess.summary || "", narr: osNarr("g_" + group.id), taste: effectiveSess.taste || osTaste("g_" + group.id), lengthMode: osFor("g_" + group.id).lengthMode || "natural", looseOld: osFor("g_" + group.id).looseOld, writeMode: osFor("g_" + group.id).writeMode === "novel" ? "novel" : "beats", maxTokens: osFor("g_" + group.id).maxTokens || 3200, minWords: osFor("g_" + group.id).minWords, rerollAvoid: effectiveSess.rerollAvoid || "" });
       if (beats && !(effectiveSess && effectiveSess.rerollAvoid) && typeof stampGain === "function") stampGain("beat");   // 邮票册：群线下一拍
       if (_abort.signal.aborted) return;             // 她点叉断掉了：回来的这几拍不落地
       // 只重写一个人那一段：拿他那几段并成一段，原地换掉那一条，前后别人的都不动
@@ -10863,7 +10890,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           let _cast = null;
           if (_shooter && b.photo.kind === "group") {
             const withRef = [_shooter].concat((gCtx.members || []).filter(c => c.id !== _shooter.id)).filter(c => c && c.refPhoto);
-            const _gm = meOfGroup(group.id) || {};
+            const _gm = groupSpectating(group) ? {} : (meOfGroup(group.id) || {});
             _cast = withRef.slice(0, _gm.refPhoto ? GROUP_SHOT_MAX - 1 : GROUP_SHOT_MAX).map(c => ({ id: c.id, name: c.name, appearance: c.appearance, refPhoto: c.refPhoto }));
             if (_gm.refPhoto) _cast.push({ id: "__me", name: _gm.name || "我", appearance: _gm.appearance, refPhoto: _gm.refPhoto, outfit: sceneMeOutfit({ groupId: group.id }), closet: myClosetText("g:" + group.id) });
           }
@@ -14499,7 +14526,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 上一轮整轮（不只最后一条）有没有翻旧账、看穿她（她 2026-10-23）
       const _prevTurnText = (() => { const h = history || []; let i = h.length - 1; while (i >= 0 && (!h[i] || h[i].role !== "assistant")) i--; const out = []; while (i >= 0 && h[i] && h[i].role === "assistant") { out.unshift(String(h[i].content || "")); i--; } return out.join("\n"); })();
       // 三句按轮提醒走公共那一份（engine.js tailHintsFor，线下、群聊也用它）
-      const _seeThroughHint = !_body && typeof tailHintsFor === "function" ? tailHintsFor(_prevTail, _prevTurnText) : "";
+      // 再往前几轮他说的（狠话成了口头禅那条要数，新的在前）
+      const _olderTurns = (() => { const h = history || [], out = []; let i = h.length - 1, cur = [], seenFirst = false;
+        for (; i >= 0 && out.length < 5; i--) { const m = h[i]; if (!m) continue;
+          if (m.role === "assistant") { cur.unshift(String(m.content || "")); continue; }
+          if (cur.length) { if (seenFirst) out.push(cur.join("\n")); seenFirst = true; cur = []; } }
+        if (cur.length && seenFirst) out.push(cur.join("\n")); return out; })();
+      const _seeThroughHint = !_body && typeof tailHintsFor === "function" ? tailHintsFor(_prevTail, _prevTurnText, { recent: _olderTurns }) : "";
       // ⚠️这是提示词层的引导，不是保证——思考链是模型自己的，我们只能改它最后读到什么。
       // ⚠️v56.86 我在这儿加过一句「不许比较措辞、列备选说法」，当天就撤了：
       //   她那条「『又学了一天』なら、さらっと言うなら…とか…」不是模型漏话，是那个角色的人设
@@ -17259,7 +17292,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   （她：「反正他们也不会互通其他群聊记忆」）。互通群走上面那一份，本来就带着这四样。
       const _gHasNpc = members.some(c => c && c.npc);
       // 上一轮成员说的话收在哪：和单聊/线下同一份 tailHintsFor（威胁、使唤、看穿收尾别再接着用）
-      const gSayHint = (() => { const ms = groupChatsRef.current[groupId] || []; let i = ms.length - 1; while (i >= 0 && ms[i] && ms[i].role === "user") i--; const out = []; while (i >= 0 && ms[i] && ms[i].role !== "user") { if (ms[i].role === "char" && typeof ms[i].content === "string" && ms[i].content.trim()) out.unshift(ms[i].content); i--; } return out.length && typeof tailHintsFor === "function" ? tailHintsFor(out[out.length - 1], out.join("\n")) : ""; })();
+      const gSayHint = (() => { const ms = groupChatsRef.current[groupId] || []; let i = ms.length - 1; while (i >= 0 && ms[i] && ms[i].role === "user") i--; const out = []; while (i >= 0 && ms[i] && ms[i].role !== "user") { if (ms[i].role === "char" && typeof ms[i].content === "string" && ms[i].content.trim()) out.unshift(ms[i].content); i--; } // 再往前几轮（她说一句算一轮）：狠话成了口头禅那条要数
+        const older = []; let cur = []; for (; i >= 0 && older.length < 4; i--) { const m = ms[i]; if (!m) continue; if (m.role === "user") { if (cur.length) older.push(cur.join("\n")); cur = []; } else if (m.role === "char" && typeof m.content === "string") cur.unshift(m.content); }
+        return out.length && typeof tailHintsFor === "function" ? tailHintsFor(out[out.length - 1], out.join("\n"), { recent: older }) : ""; })();
       const npcStateHint = (!gs.memoryInterop && _gHasNpc) ? "\n【配角的状态卡】这个群里有配角（" + members.filter(c => c && c.npc).map(c => c.name).join("、") + "）。"
         + "本轮真正发言的【配角】各给一份：\"thought\"（此刻没说出口的心声，第一人称『我』就是这个配角本人）、"
         + "\"mood\"（中文心情词）、\"wearing\"、\"action\"。这四样只更新后台状态，绝不写进 text 气泡。"
@@ -39838,7 +39873,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, groupMax: GROUP_SHOT_MAX, characters: liveChars, meName: userName(profile), meAvatar: profile && profile.avatarImage, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+     meName: userName(profile), meAvatar: profile && profile.avatarImage, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,
     characters: playChars,
@@ -41356,7 +41392,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onStart: opts => startGroupOffline(offlineGroup.id, opts),
     onSend: txt => { gachaEarnGroup(offlineGroup.id, "offline"); groupOfflineSend(offlineGroup.id, txt); },
     onSendPhoto: photo => groupOfflineSendPhoto(offlineGroup.id, photo),
-    onShoot: k => groupOfflineShotNow(offlineGroup.id, k === "scene"),
+    onShoot: k => groupOfflineShotNow(offlineGroup.id, k === "scene" ? "scene" : k === "them" ? "them" : false),
+    shootSpectate: groupSpectating(offlineGroup),
     // 换衣服：跟单聊同一段、同一个函数，只是在场的人不止一个（这一场只认答应来了的）
     wardrobe: wardrobeFor({ groupId: offlineGroup.id }, (() => {
       const _s = (groupOfflines[offlineGroup.id] || []).find(x => !x.endTs);

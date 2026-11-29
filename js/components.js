@@ -21067,6 +21067,7 @@ function GroupOfflineMode({
   onSendPhoto,
   onShoot,
   canShoot,
+  shootSpectate,
   onReply,
   onAddNote,
   onDeleteNote,
@@ -21392,20 +21393,29 @@ function GroupOfflineMode({
       // 当场拍一张合影：大家此刻真在同一个地方。零模型调用，只花一次出图。
       onShoot ? h("div", { className: "mb-4" },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 8, lineHeight: 1.5 } },
-          canShoot ? "当场拍一张合影（每个人的脸都拿各自参考照锁住）" : "合影要在场至少两个人有参考照，才能把脸都锁住"),
+          // 旁观群她不在场（她 2026-11-29「你这个叫合影谁知道是没有自己啊」）：几个按钮的字都说清画面里只有他们
+          shootSpectate ? (canShoot ? "当场给他们拍一张（你不在场，画面里只有他们；每个人的脸拿各自参考照锁住）" : "要他们里至少两个人有参考照，才能把脸都锁住")
+            : canShoot ? "当场拍一张合影（每个人的脸都拿各自参考照锁住）" : "合影要在场至少两个人有参考照，才能把脸都锁住"),
         h("button", {
           onClick: () => { if (!canShoot) return; setPhotoOpen(false); onShoot("group"); },
           disabled: !canShoot,
           className: "w-full py-2.5 active:opacity-70 disabled:opacity-30",
           style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, background: t.bg, border: "1px solid " + t.line, borderRadius: 10 }
-        }, "拍张合影"),
+        }, shootSpectate ? "给他们拍张合照" : "拍张合影"),
         // 这一幕（她 2026-11-24）：旁边的视角拍下大家此刻的样子，不是谁举着手机
         h("button", {
           onClick: () => { if (!canShoot) return; setPhotoOpen(false); onShoot("scene"); },
           disabled: !canShoot, "data-wk": "offshotkind", "data-part": "scene",
           className: "w-full py-2.5 active:opacity-70 disabled:opacity-30",
           style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, background: t.bg, border: "1px solid " + t.line, borderRadius: 10 }
-        }, "拍这一幕（旁观视角）"),
+        }, shootSpectate ? "拍下他们这一幕（远镜头）" : "拍这一幕（旁观视角）"),
+        // 只拍他们（她 2026-11-29）：跟这一幕一样是旁边的镜头，但你不入镜；旁观群里上面两个本来就只有他们，这个不再摆
+        shootSpectate ? null : h("button", {
+          onClick: () => { if (!canShoot) return; setPhotoOpen(false); onShoot("them"); },
+          disabled: !canShoot, "data-wk": "offshotkind", "data-part": "them",
+          className: "w-full py-2.5 active:opacity-70 disabled:opacity-30",
+          style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, background: t.bg, border: "1px solid " + t.line, borderRadius: 10 }
+        }, "只拍他们（我不入镜）"),
         h("div", { style: { height: 1, background: t.line, margin: "14px 0 12px" } }),
         null) : null,
       h(OffPhotoFold, { title: "给大家看你手机里的一张" }, h(OfflinePhotoPicker, { t, photoFileRef, photoImg, setPhotoImg, photoDesc, setPhotoDesc, sendPhoto, sending })),
