@@ -52,3 +52,13 @@ test("她删他时把最后那几句留给他：他知道是因为什么", () =>
   assert.match(app, /setBlockFor\(charId, \{ deleted: true, deletedTs: Date\.now\(\), reqs: \[\], lastWords \}\);/);
   assert.match(app, /她删你之前，你们最后说的是：/);
 });
+
+// 群友 2026-11-29「删除了但他一直不发加好友消息，主动找你调的高频」：被她删了、想她想满了来加，不再给「这一次也可以不发」的台阶
+test("被她删了：想满了就来加，不许回 send:false 了事；没加成留一句为什么", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "app.js"), "utf8");
+  const f = src.slice(src.indexOf("const sendFriendReq = async"), src.indexOf("const answerFriendReq ="));
+  assert.ok(!/这一次也可以不发/.test(f));
+  assert.match(f, /所以这一次要来加她/);
+  assert.match(f, /if \(!d \|\| \(mine && d\.send === false\)\)/);
+  assert.match(f, /pWhy\(charId, "想来加你，可这次没写出验证语"\)/);
+});

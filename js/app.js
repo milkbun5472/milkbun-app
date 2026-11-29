@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.387";
+const APP_VERSION = "v90.388";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -20957,12 +20957,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
               + (hist ? "\n你之前发过的申请：\n" + hist : "") + "\n这一次加不加照你这个人来；不加就 send:false。"
             : "【此刻】" + uName + " 把你删了好友，你们现在不是好友，你发不了消息给她。你想她了，能做的是发一条好友申请：写一句验证语（她在「新的朋友」里看到的就是这一句），她点通过才能接着聊。"
               + (hist ? "\n你之前发过的申请：\n" + hist : "")
-              + "\n用自己的号发，还是换一个小号（新网名，她一开始不一定认得出是你）来加，照你这个人和这几次的情形来定；这一次也可以不发。")
+              + "\n你是想她想到忍不住了才走到这一步的，所以这一次要来加她（群友 2026-11-29「删了他一直不发加好友消息」）：怎么加由你——用自己的号，还是换一个小号（新网名，她一开始不一定认得出是你），验证语怎么写，照你这个人和这几次的情形来定。")
           + "用小号的话 alt 写那个小号的网名，验证语也照小号的口吻写；用自己的号 alt 留空。",
         schemaHint: "{\"send\":true,\"alt\":\"\",\"note\":\"验证语\"}", maxTokens: 8000 });
-      if (!d || d.send === false) return false;
+      if (!d || (mine && d.send === false)) { if (typeof pWhy === "function") pWhy(charId, mine ? "想过要不要回头加你，这一次没加" : "想来加你，可这次没写出验证语"); return false; }
       const note = String(d.note || "").trim().slice(0, 60);
-      if (!note) return false;
+      if (!note) { if (typeof pWhy === "function") pWhy(charId, "想来加你，可这次没写出验证语"); return false; }
       const alt = mine ? "" : String(d.alt || "").trim().slice(0, 16);
       const req = { id: "fr_" + Date.now(), ts: Date.now(), note, alt: alt || "", status: "pending" };
       setBlockFor(charId, { reqs: [...(blocksRef.current[charId] || {}).reqs || [], req].slice(-12) });
