@@ -36972,6 +36972,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         toast("格式不对，这不像是这个 app 的备份");
         return false;
       }
+      // ⚠️这份备份里一个人都没有、而这台手机上有人：拦下来，不许清仓（群友 2026-11-29，
+      //   导完聊天记忆日记全在、人一个不剩）。整机导入是先清空再写回，所以一份残备份
+      //   （导出那一刻大仓库还没灌完）会把名单清掉又补不回来，而聊天和记忆都认不回主人。
+      //   真要把人全删掉走的是删除那条路，不是导入，所以这儿一律当成「备份残了」。
+      try {
+        const roster = (typeof ROSTER_KEYS !== "undefined" ? ROSTER_KEYS : ["x_characters", "x_groups", "x_chatSettings", "x_profile"]);
+        const has = src => roster.some(k => { const v = src ? src[k] : null; return v != null && String(v) !== "" && String(v) !== "[]" && String(v) !== "{}"; });
+        const mineNow = {};
+        roster.forEach(k => { try { const v = loadJSON(k, null); mineNow[k] = v == null ? null : JSON.stringify(v); } catch (e) { mineNow[k] = null; } });
+        if (!has(parsed.data) && has(mineNow)) {
+          toast("这份备份里一个角色都没有，没敢往下导——先把这台手机上的数据导出一份留着，再找一份完整的备份");
+          return false;
+        }
+      } catch (e) {}
       // 从按下导入起就暂停本页正在跑的灾后补账；否则它可能在清仓与重载之间
       // 把刚被权威备份删掉的旧消息又写回来。
       window.__authoritativeImportBusy = true;
