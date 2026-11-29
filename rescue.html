@@ -15,10 +15,16 @@
     #logopen{display:inline-block;margin-top:22px;font-size:12px;color:#8a7f74}
     /* display:inline-block 会压过浏览器自带的 [hidden]{display:none}，摊开记录后那行入口得自己藏 */
     #logopen[hidden]{display:none}
+    #rawbox{margin-top:18px;text-align:left}#rawtext{white-space:pre-wrap;word-break:break-all;font:11px/1.6 ui-monospace,Menlo,monospace;background:#fff;border:1px solid #e3dcd2;border-radius:10px;padding:10px;max-height:50vh;overflow:auto}
   </style>
 </head>
 <body><main><h1>正在安全刷新 ARCHIVE</h1><p id="status">只清理旧版程序缓存，不会删除聊天、图片、登录或本机资料。</p><button id="retry" hidden>再试一次</button>
 <a id="logopen" href="?log=1">看出错记录</a>
+<section id="rawbox" hidden>
+  <p id="rawsum"></p>
+  <pre id="rawtext"></pre>
+  <button id="rawsave">存成文件</button>
+</section>
 <section id="logbox" hidden>
   <h2>出错记录</h2>
   <p>这台手机最近记下来的出错（最多 30 条）。复制下来发群里，就能看出是卡在哪一步，不用猜。</p>
@@ -120,9 +126,51 @@ function showErrLog() {
     }
   };
 }
+function rawOpen(name){
+  return new Promise(res=>{
+    let req; try{ req=indexedDB.open(name); }catch(e){ return res(null); }
+    req.onupgradeneeded=e=>{ try{ e.target.transaction.abort(); }catch(x){} };
+    req.onsuccess=()=>res(req.result); req.onerror=()=>res(null); req.onblocked=()=>res(null);
+  });
+}
+function rawAll(db,store){
+  return new Promise(res=>{
+    if(!db||!db.objectStoreNames.contains(store)) return res({});
+    try{
+      const st=db.transaction(store,"readonly").objectStore(store), kq=st.getAllKeys(), vq=st.getAll(), out={};
+      let ks=null,vs=null; const done=()=>{ if(ks&&vs){ ks.forEach((k,i)=>{ const v=vs[i]; out[String(k)]=typeof v==="string"?v:JSON.stringify(v); }); res(out); } };
+      kq.onsuccess=()=>{ks=kq.result||[];done();}; vq.onsuccess=()=>{vs=vq.result||[];done();}; kq.onerror=vq.onerror=()=>res({});
+    }catch(e){ res({}); }
+  });
+}
+async function showRaw(){
+  const box=document.getElementById("rawbox"); box.hidden=false; document.getElementById("logopen").hidden=true;
+  const txt=await rawAll(await rawOpen("x_txtvault"),"txt"), wal=await rawAll(await rawOpen("lisa_wal_v1"),"wal"), ls={};
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k!=="x_neteaseCookie") ls[k]=localStorage.getItem(k); } }catch(e){}
+  const kb=v=>(String(v||"").length/1024).toFixed(1)+" KB";
+  const lines=[], dump=(tag,o)=>Object.keys(o).sort().forEach(k=>lines.push(tag+"  "+k+"  "+kb(o[k])));
+  dump("大仓库",txt); dump("保险仓",wal); dump("小仓库",ls);
+  document.getElementById("rawsum").textContent="大仓库 "+Object.keys(txt).length+" 项、保险仓 "+Object.keys(wal).length+" 项、小仓库 "+Object.keys(ls).length+" 项。";
+  document.getElementById("rawtext").textContent=lines.join("\n");
+  document.getElementById("rawsave").onclick=()=>{
+    const blob=new Blob([JSON.stringify({__raw:1,at:Date.now(),ua:navigator.userAgent,txt,wal,ls})],{type:"application/json"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="仓库原样-"+new Date().toISOString().slice(0,10)+".json";
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },3000);
+  };
+}
 (async function rescue(){
   const status=document.getElementById("status"), retry=document.getElementById("retry");
   // ?log=1：只看记录，不刷新。刷新成功会在 0.9 秒后跳回首页，记录还没看完就没了。
+  // ?raw=1：把手机里两个仓库的原样底子摊出来、能存成文件（2026-11-29 群友整份角色名单读不出来）。
+  //   app 自己读存档要过好几道关（钉回小仓库、开机前写过、救出来的旧 journal、聊天变短的备份），
+  //   哪一道认错了，界面和导出就都看不见那一份——可它还躺在仓库里。这一页绕开那几道关，照仓库里有什么列什么。
+  //   ⚠️只读：开库不带版本号，库不存在时当场撤销创建（不然会建出一个没有表的空库，app 再也开不了它）。
+  if (/[?&]raw=1/.test(location.search)) {
+    document.querySelector("h1").textContent="仓库原样";
+    status.textContent="这一页只读，不改任何东西。看完点「存成文件」，把文件发给作者。";
+    showRaw();
+    return;
+  }
   if (/[?&]log=1/.test(location.search)) {
     document.querySelector("h1").textContent="出错记录";
     status.textContent="这一页没有动任何东西。看完记录可以直接关掉，或者点下面重新安全刷新。";
