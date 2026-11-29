@@ -17,7 +17,7 @@ function harness(innerHeight=844){
     useEffect:fn=>{const off=fn();void off;},
     useRef:init=>{const i=ri++;return refs[i]||(refs[i]={current:init});},
     localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
-    skinAlpha:(s,a)=>s+a,MINI_PLAYER_Z:45,F_BODY:'',F_DISPLAY:'',innerHeight,
+    skinAlpha:(s,a)=>s+a,MINI_PLAYER_Z:45,isClassicLook:()=>false,F_BODY:'',F_DISPLAY:'',innerHeight,
     // 真的把订阅接起来：不接的话 useFloatKeepClear 永远停在初值，
     // 测出来的就是桩的行为，不是那一层的行为。
     window:{innerWidth:390,innerHeight,

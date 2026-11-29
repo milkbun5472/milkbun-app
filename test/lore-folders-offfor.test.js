@@ -22,7 +22,10 @@ test("世界书页有按文件夹、长按多选；导入的 json 整本收进�
   const ui = R("js/screens-ui.js"), app = R("js/app.js");
   assert.match(ui, /\["folder", "按文件夹"\]/);
   assert.match(ui, /data-wk": "loreselbar"/);
-  assert.match(ui, /onImportMany\(list, file\.name\)/);
+  // 多条 json 先进确认页（文件夹默认取文件名，可改），点存才整本收进去
+  assert.match(ui, /askMany\(list, file\.name\)/);
+  assert.match(ui, /const askMany = \(list, name\) => \{[^\n]*folder: String\(name \|\| ""\)\.replace\(\/\\\.json\$\/i, ""\)/);
+  assert.match(ui, /onImportMany\(list, f\.folder \|\| "", /);
   assert.match(app, /onImportMany: \(list, charIds, bookName\) =>/);
   assert.match(app, /onBulkDelete: ids =>/);
 });

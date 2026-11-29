@@ -15,8 +15,11 @@ test("只挂在 bumpUnread 这一处：单聊、群聊、旁观群、线下冒�
   // ⚠️五个来处早就各自算过「来了新消息、而且她没在看这一屏」，在那五处各挂一次
   //   就是同一层规则活在五个地方（施工规则/one-public-mechanism.md）。
   // v75.86x 起多带一个 roomId（侧房来的那条，点了进那间房），还是只挂在这一处
-  assert.match(ap, /const bumpUnread = \(id, k, roomId\) => \{\s*\n\s*pushBanner\(id, k, roomId\);/,
-    "没挂在 bumpUnread 上");
+  // 2026-11-20 频道通知等级：静音／只 @我 的频道先过 chNotifyCount 那一道闸，横幅还是只在这一处弹
+  const bu = ap.slice(ap.indexOf("const bumpUnread = (id, k, roomId) => {"), ap.indexOf("const hideChat ="));
+  assert.match(bu, /const _loud = !_ng \|\| chNotifyCount\(_ng, k, /, "没挂在 bumpUnread 上");
+  assert.match(bu, /if \(_loud\) pushBanner\(id, k, roomId\);/, "没挂在 bumpUnread 上");
+  assert.equal((ap.match(/pushBanner\(id, k, roomId\)/g) || []).length, 1, "横幅又在别处挂了第二次");
   const pb = ap.slice(ap.indexOf("const pushBanner = (id, count, roomId)"), ap.indexOf("// 未读小红点 +k"));
   assert.ok(pb.length > 400, "找不到 pushBanner");
   // 群和单聊各认各的那份消息；旁观群标出来（她本来就不在场）

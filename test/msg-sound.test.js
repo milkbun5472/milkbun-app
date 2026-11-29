@@ -6,7 +6,8 @@ test("新消息提示音：几种自带的、能传自己的、在 bumpUnread �
   assert.ok(n >= 6, "自带的不够几种：" + n);
   assert.match(c, /if \(id === "custom"\) \{\s*const src = loadJSON\("x_msgSoundFile", null\);/);
   const i = app.indexOf("const bumpUnread = (id, k, roomId) => {");
-  assert.ok(app.slice(i, i + 500).includes("playMsgSound(_ps.msgSound, _ps.msgSoundVol)"));
+  const bu = app.slice(i, app.indexOf("const hideChat =", i));
+  assert.ok(bu.includes("if (_loud && _ps.msgSound && typeof playMsgSound === \"function\") playMsgSound(_ps.msgSound, _ps.msgSoundVol)"), "提示音没挂在 bumpUnread 上，或不听频道通知等级");
   assert.match(ui, /h\(MsgSoundPick, \{ p, save, toast \}\)/);
   assert.match(ui, /f\.size > 400 \* 1024/);
   assert.match(ui, /type: "range", "data-wk": "msgsoundvol", min: 0\.1, max: 3/);
