@@ -20181,7 +20181,10 @@ function OfflineMode({
 
   // ---- live ----
   const msgs = activeSession ? activeSession.msgs : [];
-  return h("div", { "data-wk": "offline", className: "absolute inset-0 z-20 flex flex-col", style: os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) },
+  // 线下设置那一页挂在 offline 这一层【外面】（同一个父层里的兄弟，z-30 盖在 z-20 上面）：
+  //   「只给这个人的线下写 CSS」限在 [data-wk="offline"] 里面，设置页原来也长在里面，
+  //   写的样式就把设置页自己一起刷了（群友 2026-11-29：「结果都在聊天设置这里渲染了」）。
+  return h(React.Fragment, null, h("div", { "data-wk": "offline", className: "absolute inset-0 z-20 flex flex-col", style: os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) },
     h("div", { "data-wk": "chathead", className: "flex items-center gap-3 px-4 py-3 shrink-0", style: { paddingTop: safeTop(12), position: "relative", zIndex: 3, borderBottom: `1px solid ${t.line}`, background: os.bg ? "rgba(255,255,255,0.5)" : "transparent", backdropFilter: os.bg ? "blur(8px)" : "none", WebkitBackdropFilter: os.bg ? "blur(8px)" : "none" } },
       h("button", { "data-wk": "chatback", onClick: exit, className: "active:opacity-50 flex items-center gap-1" }, h(IArrow, { size: 20, color: t.ink }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "离开")),
       h("button", { "data-wk": "headname", onClick: () => setModeOpen(true), className: "flex-1 text-center active:opacity-60", style: { minWidth: 0 } },
@@ -20215,7 +20218,6 @@ function OfflineMode({
         h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: on ? t.sub : t.fog } },
           usingPreset ? presetName + "（预设台）" : on ? (named ? named.name : "自定义") + (named && named.custom ? "（自定义）" : "") : "未设文风 · 走通用叙事"));
     })(),
-    offlineSetSheet(),
     // 线下这张「切换」原来还是老样子：一排 emoji + 一行字 + 一个勾。
     // 换成和输入档位同一张单子（v60.69 那套：左边一小片就是这一档长什么样，
     // 选中的自己上墨、纸色垫起来、左边立一道墨条），省得同一件事两种长相。
@@ -20308,7 +20310,7 @@ function OfflineMode({
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginBottom: 14 } }, "结束后会把这段经过总结进记忆库，记录也会保存下来供回看。"),
       h("div", { className: "flex gap-3" },
         h("button", { onClick: () => setEndConfirm(false), className: "flex-1 py-3", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", border: `1px solid ${t.line}`, color: t.ink, borderRadius: 8 } }, "继续相处"),
-        h("button", { onClick: () => { setEndConfirm(false); onEnd(); }, disabled: sending, className: "flex-1 py-3", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", background: t.accent, color: "#fff", borderRadius: 8 } }, sending ? "总结中…" : "结束并总结")))));
+        h("button", { onClick: () => { setEndConfirm(false); onEnd(); }, disabled: sending, className: "flex-1 py-3", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", background: t.accent, color: "#fff", borderRadius: 8 } }, sending ? "总结中…" : "结束并总结"))))), offlineSetSheet());
 }
 // 线下卡片：char/user/narration 都做成带头像的卡，右上角 编辑/重写/删除；留白多，便于后续美化
 // 思维链「看TA怎么想的」：一个低调的可展开小入口，全局复用（线下/同人文/梦境）

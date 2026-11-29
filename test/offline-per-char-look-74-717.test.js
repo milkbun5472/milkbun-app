@@ -69,3 +69,13 @@ test("⑤ 编辑器是聊天那一份，存在这个人的线下设置里", () =
   const offSel = eval("(id => " + off + ")")("c1") + ' [data-wk="chathead"]';
   const onSel = 'html[data-lisa-char="c1"]:is([data-lisa-screen="thread"]) [data-wk="chathead"]';
   assert.ok(spec(offSel) > spec(onSel), "线下的选择器不比线上重，线上那份排在后面就把线下的顶栏盖了"); }
+
+// 群友 2026-11-29：线下 CSS 刷到了线下设置页、写给弹窗的规则对不上
+test("线下 CSS：设置页挂在 offline 外面；弹窗规则只限到这个人的线下开着", () => {
+  const fs = require("fs"), path = require("path");
+  const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.match(comp, /return h\(React\.Fragment, null, h\("div", \{ "data-wk": "offline"/);
+  assert.match(comp, /, offlineSetSheet\(\)\)/);
+  assert.match(app, /\.split\(SENT \+ " \[data-wk=\\"dialogmask\\"\]"\)\.join\(onPage \+ " \[data-wk=\\"dialogmask\\"\]"\)/);
+});

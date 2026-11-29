@@ -3020,7 +3020,11 @@ function App() {
       //   原来照样在前面再套一层 offline，变成「offline 里面的 offline」，一条都对不上，顶栏就没了（群里 2026-10-17）。
       //   先用占位当 scope，再把「占位 + offline」并成一层。
       const SENT = "html[data-lisa-offscope-x]";
+      // 弹窗（dialogmask）是挂到 body 上的，不在 offline 这一层里面：写给它的规则限到「这个人的线下开着」就够了，
+      //   不然套上 offline 前缀一条都对不上（群友 2026-11-29：「写了好几个代码都没应用到」）
+      const onPage = 'html[data-lisa-offchar="' + String(offlineChar.id).replace(/[^A-Za-z0-9_:-]/g, "") + '"]';
       const css = raw ? window.ThemeStudio.resolveCSSImages(window.ThemeStudio.scopeCSS(raw, SENT)
+        .split(SENT + " [data-wk=\"dialogmask\"]").join(onPage + " [data-wk=\"dialogmask\"]").split(SENT + " [data-wk='dialogmask']").join(onPage + " [data-wk='dialogmask']").split(SENT + " [data-wk=dialogmask]").join(onPage + " [data-wk=dialogmask]")
         .split(SENT + " [data-wk=\"offline\"]").join(scope).split(SENT + " [data-wk='offline']").join(scope).split(SENT + " [data-wk=offline]").join(scope)
         .split(SENT).join(scope)) : "";
       // 这个人线下的字（她 2026-11-08）：跟「只给 TA 换字」同一套 FontChoice，只是限在线下这一层
