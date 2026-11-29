@@ -7773,7 +7773,7 @@ function Config(props) {
       page === "bubble" && section(h(BubbleSkinConfig, { toast: props.toast })),
       page === "auto" && h(QuietHoursBox, { t: t, toast: props.toast }),
       page === "auto" && h(AutoRefreshConfig, { characters: props.autoCharacters || props.characters, policy: props.autoRefreshPolicy, onSetGlobal: props.onSetAutoRefreshGlobal, onSetRate: props.onSetAutoRefreshRate, onSetChar: props.onSetAutoRefreshChar, toast: props.toast }),
-      page === "data" && section(h(DataConfig, { characters: props.characters, onExport: props.onExport, onExportChars: props.onExportChars, mediaParts: props.mediaParts, onExportMedia: props.onExportMedia, onCopyExport: props.onCopyExport, copyParts: props.copyParts, onImportText: props.onImportText, inAppBrowser: props.inAppBrowser, onImport: props.onImport, onOffloadChats: props.onOffloadChats, onPruneOld: props.onPruneOld, onClearAll: props.onClearAll, onRescueChar: props.onRescueChar, toast: props.toast })),
+      page === "data" && section(h(DataConfig, { characters: props.characters, onExport: props.onExport, onExportChars: props.onExportChars, mediaParts: props.mediaParts, onMediaMode: props.onMediaMode, onExportMedia: props.onExportMedia, onCopyExport: props.onCopyExport, copyParts: props.copyParts, onImportText: props.onImportText, inAppBrowser: props.inAppBrowser, onImport: props.onImport, onOffloadChats: props.onOffloadChats, onPruneOld: props.onPruneOld, onClearAll: props.onClearAll, onRescueChar: props.onRescueChar, toast: props.toast })),
       page === "log" && h(ChangelogView, { list: clList }),
       page === "debug" && section(h(CtxDebug, { characters: props.characters, getBundle: props.debugBundleFor })),
       page === "toy" && toyUnlocked && typeof ToyConfig === "function" && section(h(ToyConfig, { toast: props.toast }))));
@@ -9699,6 +9699,7 @@ function DataConfig({
   onExport,
   onExportChars,
   mediaParts,
+  onMediaMode,
   onExportMedia,
   onCopyExport,
   copyParts,
@@ -9767,10 +9768,17 @@ function DataConfig({
         }, (on ? "✓ " : "") + (ch.name || "未命名")); })),
       button(picked.length ? "导出这 " + picked.length + " 个人" : "先勾人", () => { if (picked.length) onExportChars(picked); }, !!picked.length)) : null,
     // 图片和视频另按包存（群里 2026-10-16「备份不下来了」）：文字那份存好后这儿才冒出来
-    mediaParts && mediaParts.n
+    mediaParts && (mediaParts.n || mediaParts.allN)
       ? h("div", { "data-wk": "block", ref: mediaBoxRef, style: { marginTop: 8, padding: "10px 12px", borderRadius: 10, background: t.bg2, border: "1px solid " + t.ink } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink } },
-            "还没存完：文字那份好了，头像、照片和视频在下面这 " + mediaParts.n + " 包里，不存它们，换了手机图就一张都没有。按顺序一包一包点着存；恢复时点「导入备份恢复」，把文字那份和每一包都导进去就行，顺序不用管。"),
+            mediaParts.mode === "new"
+              ? (mediaParts.newCount ? "只存上次之后新加的：" + mediaParts.newCount + " 张，分 " + mediaParts.n + " 包。之前存过的那些包要留着，恢复时新旧包一起选上。" : "上次存过以后没有新加的图，这次不用存图片。之前存过的那些包要留着。")
+              : "还没存完：文字那份好了，头像、照片和视频在下面这 " + mediaParts.n + " 包里，不存它们，换了手机图就一张都没有。按顺序一包一包点着存；恢复时点「导入备份恢复」，把文字那份和每一包都导进去就行，顺序不用管。"),
+          // 只存新加的（群友 2026-11-29）：存过一次以后才有这个选项；每存好一包就记上那一包里有哪些图（只记在这台手机上）
+          mediaParts.everSaved && onMediaMode ? h("div", { "data-wk": "mediamode", className: "flex", style: { gap: 6, marginTop: 8 } },
+            [["all", "全部 " + mediaParts.allN + " 包"], ["new", "只存新加的 · " + mediaParts.newCount + " 张"]].map(([k, zh]) => { const on = (mediaParts.mode || "all") === k;
+              return h("button", { key: k, onClick: () => onMediaMode(k), className: "flex-1 active:opacity-70",
+                style: { minHeight: 36, borderRadius: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink } }, zh); })) : null,
           h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
             Array.from({ length: mediaParts.n }, (_, k) => h("button", {
               key: k, onClick: () => onExportMedia(k + 1), className: "active:opacity-70",
@@ -9778,7 +9786,7 @@ function DataConfig({
                 border: "1px solid " + (mediaParts.done[k + 1] ? t.ink : t.line),
                 background: mediaParts.done[k + 1] ? t.ink : "transparent",
                 color: mediaParts.done[k + 1] ? t.bg2 : t.ink }
-            }, (mediaParts.done[k + 1] ? "✓ " : "") + "图片第 " + (k + 1) + " 包"))))
+            }, (mediaParts.done[k + 1] ? "✓ " : "") + (mediaParts.mode === "new" ? "新图第 " : "图片第 ") + (k + 1) + " 包"))))
       : null,
     // ⚠️「导出全部数据」这个名字是句半真话：有五个 IndexedDB 库根本不在里面（审计 P1）。
     //   以前唯一提到这件事的地方，是【导入失败之后】那个 alert——那时候已经晚了。
