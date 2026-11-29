@@ -1710,7 +1710,7 @@
               // 其余照旧。这样动作留在它真的发生的那一处，不再被挤到整段的最后。
               splitAct(qa.a).map(function (seg, k) {
                 return seg.act
-                  ? h("span", { key: k, style: { fontFamily: "'STKaiti','KaiTi',serif", fontStyle: "italic", color: L.muted } }, seg.text)
+                  ? h("span", { key: k, style: { fontFamily: "'STKaiti','KaiTi',serif", fontStyle: "italic", color: L.muted } }, (typeof transShow === "function" ? transShow(seg.text) : seg.text))
                   : h("span", { key: k }, seg.text);
               }),
               // 老存档里那些接在句尾的 action 照旧显示得出来（新的一律夹在 a 里）
@@ -1722,7 +1722,7 @@
       e.paparazzi && (e.paparazzi.title || e.paparazzi.body) ? h("div", { style: { margin: "26px -10px 0 36px", padding: "17px 18px", background: L.tint, color: "#fff" } },
         h("div", { style: { fontFamily: F_BODY, letterSpacing: ".08em", fontSize: "calc(8px * var(--app-fs, 1))", opacity: .7, marginBottom: 8 } }, "边角闲话"),
         e.paparazzi.title ? h("div", { style: { fontFamily: "'Heiti SC','PingFang SC',sans-serif", fontSize: "calc(18px * var(--app-fs, 1))", fontWeight: 700, lineHeight: 1.28, marginBottom: 7 } }, e.paparazzi.title) : null,
-        h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.75, opacity: .94 } }, e.paparazzi.body)) : null);
+        h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.75, opacity: .94 } }, (typeof transShow === "function" ? transShow(e.paparazzi.body) : e.paparazzi.body))) : null);
   }
 
   // 一个媒体腔版块详情：3~4 篇小报
@@ -2022,8 +2022,8 @@
             h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 11 } },
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(8px * var(--app-fs, 1))", letterSpacing: ".08em", opacity: featured ? .72 : 1, color: featured ? "inherit" : LL.tint } }, "来信 " + String(i + 1).padStart(2, "0")),
               h("span", { style: { fontFamily: "'STKaiti','KaiTi',serif", fontSize: "calc(13px * var(--app-fs, 1))", opacity: .76 } }, "—— " + letter.from)),
-            h("div", { style: { fontFamily: "'STKaiti','KaiTi',serif", fontSize: featured ? 16 : 15, lineHeight: 1.95, whiteSpace: "pre-wrap", textAlign: "justify" } }, letter.body),
-            letter.reply ? h("div", { style: { width: featured ? "94%" : "86%", margin: "15px 0 0 auto", padding: "10px 12px", background: featured ? "rgba(255,255,255,.14)" : LL.pale, borderLeft: "4px solid " + (featured ? "rgba(255,255,255,.75)" : LL.tint), fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.72, color: "inherit" } }, "编者按 · " + letter.reply) : null);
+            h("div", { style: { fontFamily: "'STKaiti','KaiTi',serif", fontSize: featured ? 16 : 15, lineHeight: 1.95, whiteSpace: "pre-wrap", textAlign: "justify" } }, (typeof transShow === "function" ? transShow(letter.body) : letter.body)),
+            letter.reply ? h("div", { style: { width: featured ? "94%" : "86%", margin: "15px 0 0 auto", padding: "10px 12px", background: featured ? "rgba(255,255,255,.14)" : LL.pale, borderLeft: "4px solid " + (featured ? "rgba(255,255,255,.75)" : LL.tint), fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.72, color: "inherit" } }, "编者按 · ", (typeof transShow === "function" ? transShow(letter.reply) : letter.reply)) : null);
         }));
     } else if (sub && sub.kind === "desk" && deskSec) {
       headZh = "资料室"; headEn = "";
@@ -2043,10 +2043,10 @@
             return h("div", { key: i, style: { display: "flex", gap: 12, margin: "0 18px 22px" }, "data-wk": "wklyissueview", "data-part": "r2" },
               h("div", { style: { fontFamily: "Georgia,serif", fontSize: "calc(40px * var(--app-fs, 1))", lineHeight: .8, color: DL.tint, flexShrink: 0, marginTop: 4 } }, "\u201C"),
               h("div", { style: { flex: 1, minWidth: 0 } },
-                h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(17px * var(--app-fs, 1))", lineHeight: 1.75, color: DL.ink } }, q.text),
+                h("div", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(17px * var(--app-fs, 1))", lineHeight: 1.75, color: DL.ink } }, (typeof transShow === "function" ? transShow(q.text) : q.text)),
                 h("div", { style: { display: "flex", alignItems: "baseline", gap: 8, marginTop: 6 } },
                   h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, letterSpacing: .5 } }, "— " + q.who),
-                  q.note ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, fontStyle: "italic" } }, q.note) : null)));
+                  q.note ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, fontStyle: "italic" } }, (typeof transShow === "function" ? transShow(q.note) : q.note)) : null)));
           })) : null,
         // 数据版：细横线分隔的边栏条目，数字放大、点评压小
         dk.rows && dk.rows.length ? h("div", { style: { margin: "0 18px", borderTop: "7px solid " + DL.tint, paddingTop: 14 } },
@@ -2054,8 +2054,8 @@
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: ".1em", color: t.fog, marginBottom: 14 } }, "数字上看"),
           dk.rows.map(function (r, i) {
             return h("div", { key: i, style: { padding: "11px 0", borderBottom: "1px solid " + t.line }, "data-wk": "wklyissueview", "data-part": "r3" },
-              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.7 } }, r.line),
-              r.note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, fontStyle: "italic" } }, r.note) : null);
+              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.7 } }, (typeof transShow === "function" ? transShow(r.line) : r.line)),
+              r.note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, fontStyle: "italic" } }, (typeof transShow === "function" ? transShow(r.note) : r.note)) : null);
           }),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.line, marginTop: 12, textAlign: "right" } }, "数字由本刊自行统计，未经润色")) : null,
         // 更正启事：报纸角落里那种小字方框

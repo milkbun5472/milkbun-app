@@ -112,7 +112,7 @@
           // 抬头：谁写的，铅笔小字
           h("div", { "data-wk": "yqauthor", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1.5, color: t.fog, marginBottom: 6 } }, "许言秋"),
           // 正文
-          h("div", { "data-wk": "yqtext", style: { fontFamily: SERIF, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.85, whiteSpace: "pre-wrap" } }, m.content),
+          h("div", { "data-wk": "yqtext", style: { fontFamily: SERIF, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.85, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(m.content) : m.content)),
           // 纸脚：左边是她压的叶（可点，热区 40），右边是铅笔日期
           h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 } },
             h("button", { "data-wk": "yqlike", "data-on": liked ? "1" : "0", onClick: () => like(m), "aria-label": liked ? "取走这片叶" : "压一片叶", className: "active:opacity-60", style: { display: "flex", alignItems: "center", gap: 6, minHeight: 40, marginLeft: -6, padding: "0 6px", background: "transparent", border: "none" } },

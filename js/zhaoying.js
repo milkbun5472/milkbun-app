@@ -124,7 +124,7 @@
     const resultBox = (res, whoId) => h("div", { "data-wk": "zyresult", style: { position: "relative", flex: 1, minWidth: 0, margin: "14px 0", padding: "16px 14px 14px", borderRadius: 12, background: "#fffaf3", border: "1px solid " + LINE, boxShadow: "inset 0 0 0 4px #fffaf3, inset 0 0 0 5px " + LINE } },
       h("div", { style: { fontFamily: F_BODY, fontSize: 11, letterSpacing: ".2em", color: FOG } }, nameOf(whoId) + (res.free ? " 做完说" : " 测出来是")),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: INK, marginTop: 4 } }, res.title),
-      res.line && res.line !== res.title ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#6d6255", marginTop: 4, lineHeight: 1.6 } }, res.line) : null);
+      res.line && res.line !== res.title ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#6d6255", marginTop: 4, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(res.line) : res.line)) : null);
     const page = (title, back, kids) => h("div", { "data-wk": "zypage", className: "h-full flex flex-col", style: { background: PAPER } },
       h(Head, { zh: title, sub: "照影", onBack: back, bg: "transparent" }),
       h("div", { className: "flex-1 overflow-y-auto", style: { padding: "4px 18px 40px" } }, kids));
@@ -505,7 +505,7 @@
               h("div", { "data-wk": "zyresult", style: { margin: "14px 0 6px", padding: "14px 14px 12px", borderRadius: 12, background: "#fffaf3", border: "1px solid " + LINE } },
                 h("div", { style: { fontFamily: F_BODY, fontSize: 11, letterSpacing: ".2em", color: FOG } }, nameOf(who) + (r.free ? " 做完说" : " 测出来是")),
                 h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: INK, marginTop: 4 } }, r.title),
-                test.bid && r.bids ? Z.bidBars(test, r.bids, { INK, FOG, LINE, ACC }) : r.line && r.line !== r.title ? h("div", { style: { fontFamily: F_BODY, fontSize: 12.5, color: "#6d6255", marginTop: 4, lineHeight: 1.6 } }, r.line) : null,
+                test.bid && r.bids ? Z.bidBars(test, r.bids, { INK, FOG, LINE, ACC }) : r.line && r.line !== r.title ? h("div", { style: { fontFamily: F_BODY, fontSize: 12.5, color: "#6d6255", marginTop: 4, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(r.line) : r.line)) : null,
                 Z.guessLine(test, r) ? h("div", { "data-wk": "zyguess", style: { fontFamily: F_BODY, fontSize: 12.5, color: ACC, marginTop: 8 } }, Z.guessLine(test, r)) : null,
                 (r.revs || []).length ? h("div", { "data-wk": "zyrev", style: { fontFamily: F_BODY, fontSize: 12, color: "#6f5f4d", marginTop: 8, lineHeight: 1.7 } }, r.revs.map((x, k) => h("div", { key: k }, "回头改了第 " + (x.i + 1) + " 题：「" + Z.optText(test, x.i, x.from).slice(0, 12) + "」→「" + Z.optText(test, x.i, x.to).slice(0, 12) + "」" + (x.why ? "——" + x.why : "")))) : null,
                 r.review ? h("div", { "data-wk": "zyreview", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#5d5246", marginTop: 10, paddingTop: 10, borderTop: "1px dashed " + LINE, lineHeight: 1.75 } }, r.review) : null,

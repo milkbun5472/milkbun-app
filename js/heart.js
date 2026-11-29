@@ -555,7 +555,7 @@
         return h("div", { style: { marginTop: 16, padding: "13px 15px", borderRadius: "2px 15px 15px 2px",
           background: skinAlpha(ACCENT, "16"), borderLeft: "3px solid " + skinAlpha(ACCENT, "cc") } },
           h(Eyebrow, { style: { marginBottom: 7 } }, characterText(char, "他刚放下一件事 · ") + fmtDay(fresh.gradTs, char.id)),
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.6 } }, "「" + fresh.text + characterText(char, "」长成了他的一部分。")),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.6 } }, "「", (typeof transShow === "function" ? transShow(fresh.text) : fresh.text), characterText(char, "」长成了他的一部分。")),
           fresh.poem
             ? h("div", { style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.9, marginTop: 9, whiteSpace: "pre-wrap" } }, fresh.poem)
             : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 7 } }, characterText(char, "这次他没留下话。")),
@@ -667,7 +667,7 @@
             Object.entries(card.typeCounts).filter(([, n]) => n).map(([k, n]) => k + " " + n).join(" · ")) : null,
           card.hasConflict ? h("div", { style: { marginTop: 6, padding: "5px 7px", borderRadius: 7, background: "#b54b3d14", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#b54b3d", lineHeight: 1.5 } },
             "出现过相反证据：保留两边，不具备成熟资格") : null,
-          card.note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.6, marginTop: 5 } }, card.note) : null,
+          card.note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.6, marginTop: 5 } }, (typeof transShow === "function" ? transShow(card.note) : card.note)) : null,
           (card.evidence || []).map((ev, i) => h("div", { key: i, style: { marginTop: 5, paddingLeft: 8, borderLeft: "2px solid " + t.line, fontFamily: "'Noto Serif SC',serif", fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.55 } },
             (ev.role === "角色" ? "TA：" : "对方：") + "“" + ev.quote + "”")),
           card.type === "对不上" ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: card.eligibleAfterTenDays ? ACCENT : t.fog, marginTop: 6 } },

@@ -1125,7 +1125,7 @@ function CtxDebug({ characters, getBundle, lockedCharId, compact }) {
     (missed ? recallReasonLabel(row.reason) + " · " : (i + 1) + ". ") +
     String(row.text || "（空）").replace(/\s+/g, " ").slice(0, missed ? 42 : 54) +
     (String(row.text || "").length > (missed ? 42 : 54) ? "…" : "")),
-  h("div", { style: { marginTop: 5, whiteSpace: "pre-wrap", wordBreak: "break-word", fontFamily: F_BODY, fontSize: missed ? 10.5 : 11, color: t.sub, lineHeight: 1.65 } }, row.text || "（空）"),
+  h("div", { style: { marginTop: 5, whiteSpace: "pre-wrap", wordBreak: "break-word", fontFamily: F_BODY, fontSize: missed ? 10.5 : 11, color: t.sub, lineHeight: 1.65 } }, (typeof transShow === "function" ? transShow(row.text || "（空）") : row.text || "（空）")),
   h("div", { style: { marginTop: 4, fontFamily: "monospace", fontSize: "calc(9.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55 } },
     recallLaneLabel(row.recallKind) + (row.pinned ? "" : " · " + (row.vectorScored ? "向量参与打分" : "关键词打分") + " · 总分 " + row.score) + (row.tags && row.tags.length ? " · " + row.tags.join(" / ") : "")),
   row.scoreParts ? h("div", { style: { marginTop: 3, fontFamily: "monospace", fontSize: "calc(9.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55 } }, recallPartsText(row)) : null);
@@ -1239,7 +1239,7 @@ function CtxDebug({ characters, getBundle, lockedCharId, compact }) {
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: pct >= 20 ? "#c25a4a" : t.fog, flexShrink: 0 } }, x.body.length + " 字 · " + pct + "% " + (open[k] ? "▾" : "▸"))),
             h("div", { style: { height: 3, borderRadius: 999, background: t.bg, marginTop: 6, overflow: "hidden" } },
               h("div", { style: { height: "100%", width: Math.max(2, pct) + "%", borderRadius: 999, background: barColor(pct) } }))),
-          open[k] ? h("div", { style: { padding: "10px 12px", fontFamily: "monospace", fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub, whiteSpace: "pre-wrap", wordBreak: "break-all", maxHeight: 300, overflowY: "auto", background: t.bg } }, x.body) : null);
+          open[k] ? h("div", { style: { padding: "10px 12px", fontFamily: "monospace", fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub, whiteSpace: "pre-wrap", wordBreak: "break-all", maxHeight: 300, overflowY: "auto", background: t.bg } }, (typeof transShow === "function" ? transShow(x.body) : x.body)) : null);
       }));
   };
   return h("div", { style: { marginTop: compact ? 2 : 10 } },
@@ -1302,7 +1302,7 @@ function CtxDebug({ characters, getBundle, lockedCharId, compact }) {
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 8 } },
         new Date(roomRecall.ts).toLocaleString() + " · 这间房共 " + roomRecall.candidateCount + " 条 · 送进去 " + (roomRecall.picked || []).length + " 条"),
       (roomRecall.picked || []).length
-        ? h("div", { style: { marginTop: 7 } }, roomRecall.picked.map((row, i) => h("div", { key: row.id || i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, padding: "6px 0", borderTop: i ? "1px dashed " + t.line : "none" } }, "· " + row.text)))
+        ? h("div", { style: { marginTop: 7 } }, roomRecall.picked.map((row, i) => h("div", { key: row.id || i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, padding: "6px 0", borderTop: i ? "1px dashed " + t.line : "none" } }, "· ", (typeof transShow === "function" ? transShow(row.text) : row.text))))
         : h("div", { style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "这一轮这间房里没有记忆可送。")) : null,
     // 上一轮发过去的聊天记录：它不在 system 那段里，是一条条单独发的，所以单独摆一张（她 2026-11-02）
     cid && window.__histReceipt && window.__histReceipt[cid] ? (() => { const r = window.__histReceipt[cid];

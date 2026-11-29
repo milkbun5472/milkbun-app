@@ -513,7 +513,7 @@
       lastAsk ? h(Panel, { S: S, title: "星星说" },
         h("div", { "data-wk": "astroask", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: S.fog } }, "「" + lastAsk.q + "」 · 问的是" + lastAsk.area),
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(24px * var(--app-fs, 1))", color: S.tint, marginTop: 6 } }, lastAsk.verdict),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: S.sub, lineHeight: 1.7, marginTop: 4 } }, lastAsk.line),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: S.sub, lineHeight: 1.7, marginTop: 4 } }, (typeof transShow === "function" ? transShow(lastAsk.line) : lastAsk.line)),
         chars.length ? h("div", { style: { marginTop: 10 } }, pickRow(people.filter(p => p.char), commenter, setCommenter, "让谁看看")) : null,
         (() => { const c = (byId(commenter) || {}).char; if (!c) return null;
           const key = "ask|" + today + "|" + lastAsk.q.slice(0, 40) + "|" + c.id;

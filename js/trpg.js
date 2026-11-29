@@ -1603,7 +1603,7 @@
         btn("✦ 重掷(花1枚,新结果必须认)", a.reroll, "#e8c76a"),
         c.grade.tier === "fumble" ? btn("✦ 以失败论(花1枚)", a.soften, "#e8c76a") : null,
         btn("认了", a.accept)) : null,
-      a.note ? h("div", { "data-wk": "trpgceremonynote", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#8a8378", textAlign: "center", maxWidth: 320 } }, a.note) : null,
+      a.note ? h("div", { "data-wk": "trpgceremonynote", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#8a8378", textAlign: "center", maxWidth: 320 } }, (typeof transShow === "function" ? transShow(a.note) : a.note)) : null,
       a.close ? h("button", { onClick: a.close, style: { padding: "6px 12px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#8a8378", background: "transparent", border: "none" } }, "收起") : null);
   };
   const buildGmSys = (c, o) => {
@@ -3091,7 +3091,7 @@
           return rolls.length ? [
             board ? sect("🎯", "欧非榜", null, "随掷随动", board) : null,
             sect("🎲", "骰子账", null, rolls.length + " 次",
-              rolls.slice(-30).reverse().map(r => h("div", { key: r.id, style: { fontFamily: "monospace", fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 2, lineHeight: 1.5 } }, r.content)))
+              rolls.slice(-30).reverse().map(r => h("div", { key: r.id, style: { fontFamily: "monospace", fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 2, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(r.content) : r.content))))
           ] : null;
         })(),
         h("div", { style: { display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" } },
@@ -3203,14 +3203,14 @@
             h("div", { onClick: () => update(list => list.map(c => c.id !== camp.id ? c : Object.assign({}, c, { msgs: c.msgs.map(x => x.id !== m.id ? x : Object.assign({}, x, { fold: !x.fold })) }))), style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 12px", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } },
               h("span", null, "💬 闲聊 · " + (m.lines || []).length + " 句"), h("span", null, m.fold ? "展开 ▾" : "收起 ▴")),
             !m.fold ? h("div", { style: { padding: "0 10px 10px" } }, (m.lines || []).map((l, i) => l.name === uName
-              ? h("div", { "data-wk": "trpgchatline", "data-me": "1", key: i, style: { textAlign: "right", margin: "6px 0" } }, h("span", { "data-wk": "trpgbubble", "data-me": "1", style: { display: "inline-block", maxWidth: "82%", textAlign: "left", padding: "7px 11px", borderRadius: 13, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6, whiteSpace: "pre-wrap" } }, l.text))
+              ? h("div", { "data-wk": "trpgchatline", "data-me": "1", key: i, style: { textAlign: "right", margin: "6px 0" } }, h("span", { "data-wk": "trpgbubble", "data-me": "1", style: { display: "inline-block", maxWidth: "82%", textAlign: "left", padding: "7px 11px", borderRadius: 13, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(l.text) : l.text)))
               : h("div", { "data-wk": "trpgchatline", "data-me": "0", key: i, style: { margin: "6px 0" } },
                   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginBottom: 2 } }, l.name + (l.act ? " （" + l.act + "）" : "")),
                   h("span", { style: { display: "inline-block", maxWidth: "82%", padding: "7px 11px", borderRadius: 13, background: t.bg, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6, whiteSpace: "pre-wrap" } }, transShow(l.text))))) : null)
         : m.role === "user"
-        ? h("div", { "data-wk": "trpgmsg", "data-kind": "user", "data-me": "1", key: m.id, style: { margin: "10px 14px", textAlign: "right" } }, h("span", { "data-wk": "trpgbubble", "data-me": "1", style: { display: "inline-block", maxWidth: "82%", textAlign: "left", padding: "9px 13px", borderRadius: 15, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.7, whiteSpace: "pre-wrap" } }, m.content))
+        ? h("div", { "data-wk": "trpgmsg", "data-kind": "user", "data-me": "1", key: m.id, style: { margin: "10px 14px", textAlign: "right" } }, h("span", { "data-wk": "trpgbubble", "data-me": "1", style: { display: "inline-block", maxWidth: "82%", textAlign: "left", padding: "9px 13px", borderRadius: 15, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.7, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(m.content) : m.content)))
         : m.role === "roll"
-        ? h("div", { "data-wk": "trpgmsg", "data-kind": "roll", key: m.id, style: { margin: "8px 20px", textAlign: "center", fontFamily: "monospace", fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, background: t.bg2, border: "1px dashed " + t.line, borderRadius: 10, padding: "6px 10px" } }, "🎲 " + m.content)
+        ? h("div", { "data-wk": "trpgmsg", "data-kind": "roll", key: m.id, style: { margin: "8px 20px", textAlign: "center", fontFamily: "monospace", fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, background: t.bg2, border: "1px dashed " + t.line, borderRadius: 10, padding: "6px 10px" } }, "🎲 ", (typeof transShow === "function" ? transShow(m.content) : m.content))
         // 场终结算卡:得到/失去/关系/各方盘算/高光/钩子,一章一张
         : m.role === "sys" && m.card
         ? h("div", { "data-wk": "trpgmsg", "data-kind": "card", key: m.id, style: { margin: "12px 18px", padding: "11px 14px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2 } },
@@ -3219,7 +3219,7 @@
             (m.card.lit || []).length ? h("div", { style: Object.assign({}, S.txt, { fontSize: "calc(12px * var(--app-fs, 1))", marginBottom: 3 }) }, h("span", { style: { color: t.fog } }, "高光 "), m.card.lit.map(x => x.who + "的" + STAT_ZH[x.stat]).join("、"), h("span", { style: { color: t.fog } }, "(落幕的成长骰,这几项多掷一颗取高的)")) : null,
             m.card.hook ? h("div", { style: Object.assign({}, S.txt, { fontSize: "calc(12px * var(--app-fs, 1))", marginTop: 4, fontStyle: "italic" }) }, "→ " + m.card.hook) : null)
         : m.role === "sys"
-        ? h("div", { "data-wk": "trpgmsg", "data-kind": "sys", key: m.id, style: { margin: "6px 20px", textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, m.content)
+        ? h("div", { "data-wk": "trpgmsg", "data-kind": "sys", key: m.id, style: { margin: "6px 20px", textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, (typeof transShow === "function" ? transShow(m.content) : m.content))
         // 另一路回来的说法:他们说的版本;落幕之后底下才亮出真正发生了什么
         : m.role === "apart"
         ? h("div", { "data-wk": "trpgmsg", "data-kind": "apart", key: m.id, style: { margin: "10px 14px", padding: "10px 13px", borderRadius: 14, border: "1px dashed " + t.line, background: "rgba(255,255,255,.4)" } },

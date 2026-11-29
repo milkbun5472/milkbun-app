@@ -200,20 +200,8 @@
   // 剧情：乙游对话框。背景是卡面，一句一句点着走；锁着的那节写着要盖到第几枚
   // 外语那句：写成「原文 | 中文」的，原文大字、中文一行小字；没带中文的外语，旁边一颗「译」，点了用免费翻译当场翻（不花模型）
   // 翻过的句子记在这儿（按原文），翻回来还在；换了一句不再挂着上一句的译文（群里 2026-10-27：旁白点过一次翻译，后面每句底下都是那一句的）
-  const BI_ZH = new Map();
-  function BiText({ text, small, color, sub }) {
-    const sp = typeof splitBilingual === "function" ? splitBilingual(String(text || "")) : null;
-    const orig = sp ? sp.text : String(text || "");
-    const [zhOf, setZhOf] = useState(null), [busy, setBusy] = useState(false);
-    const zh = zhOf && zhOf.o === orig ? zhOf.zh : (BI_ZH.get(orig) || ""), cn = sp ? sp.zh : zh;
-    // 中文里夹着一整句外语（比如「名字：Tu perds la tête ou quoi ?! 谁是…」）也给翻译键：挑出最长那段外文认语种（她 2026-11-11「这个翻译没跟上」）
-    const run = (orig.match(/[A-Za-zÀ-ÿ'’][A-Za-zÀ-ÿ'’,.!?;:\s-]{10,}/g) || []).sort((a, b) => b.length - a.length)[0] || "";
-    const can = !sp && !zh && typeof translatableLang === "function" && (translatableLang(orig) || (run.trim().split(/\s+/).length >= 3 ? translatableLang(run) : ""));
-    const go = async e => { e && e.stopPropagation(); if (busy) return; setBusy(true); try { const r = await translateToZh(orig, can); if (r && r.zh) { BI_ZH.set(orig, r.zh); setZhOf({ o: orig, zh: r.zh }); } } catch (er) {} setBusy(false); };
-    return h(React.Fragment, null, orig,
-      can ? h("button", { "data-wk": "stamptrans", onClick: go, style: { marginLeft: 6, padding: "0 6px", borderRadius: 6, border: "1px solid currentColor", fontSize: "0.72em", opacity: .7, fontStyle: "normal", verticalAlign: "middle" } }, busy ? "…" : "译") : null,
-      cn ? h("div", { "data-wk": "stampzh", style: { marginTop: 3, fontSize: "0.8em", fontStyle: "normal", opacity: .72, color: sub || color } }, cn) : null);
-  }
+  // 收进公共翻译出口（她 2026-11-29「全部看一遍收成公共的」）：原来这里自己劈、自己挂「译」、自己记翻过的；现在一律交给 transShow
+  function BiText({ text }) { return typeof transShow === "function" ? transShow(String(text || "")) : String(text || ""); }
   window.StampBiText = BiText;   // 集邮社那几页也用这一个（她 2026-11-09「没做翻译键」）
   // 番外那一行底下的一排小按钮：插图（画了显示一张小缩略图，点开看大图）、发给他看、设成封面、重写（点两下，不扣券）
   function ExtraActs({ x, char, onSend, onRewrite }) {
@@ -1303,7 +1291,7 @@
                       h("div", { style: { fontFamily: F_BODY, fontSize: fz(9.5), letterSpacing: ".15em", color: col } }, "R · " + tag(c)),
                       h("div", { style: { marginTop: 1, fontFamily: F_DISPLAY, fontSize: fz(16), fontWeight: 600, color: INK } }, c.text.name || ""),
                       h("div", { style: { marginTop: 2, fontFamily: F_BODY, fontSize: fz(12.5), lineHeight: 1.6, color: SUB, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, c.text.narration || ""),
-                      c.text.thought ? h("div", { style: { marginTop: 5, padding: "1px 0 1px 10px", borderLeft: "2px solid rgba(40,92,75,.35)", fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: fz(13.5), lineHeight: 1.6, color: "#2f5d4a" } }, "「" + c.text.thought + "」") : null))),
+                      c.text.thought ? h("div", { style: { marginTop: 5, padding: "1px 0 1px 10px", borderLeft: "2px solid rgba(40,92,75,.35)", fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: fz(13.5), lineHeight: 1.6, color: "#2f5d4a" } }, "「", (typeof transShow === "function" ? transShow(c.text.thought) : c.text.thought), "」") : null))),
                   others.length ? h("div", { style: { marginLeft: 50, marginTop: 4 } },
                     h("button", { "data-wk": "stampweekmore", onClick: () => setWkOpen(openD ? "" : c._day), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fz(11), color: CU, padding: "2px 0" } }, (openD ? "收起" : "这天还有 " + others.length + " 张") + (openD ? " ▴" : " ▾")),
                     openD ? h("div", { className: "flex flex-col", style: { gap: 6, marginTop: 4 } }, others.map(x => h("div", { key: x.id, className: "flex items-center", style: { gap: 10, padding: "6px 10px", borderRadius: 4, background: "rgba(255,248,233,.7)", border: "1px dashed rgba(87,119,103,.35)" } },

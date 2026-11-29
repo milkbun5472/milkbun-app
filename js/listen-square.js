@@ -80,7 +80,7 @@
             h("div", { style: { fontFamily: FD, fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, S(sg.title) || "一首歌"),
             h("div", { style: { fontFamily: FB, fontSize: "calc(11px * var(--app-fs, 1))", opacity: .8, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, S(sg.artist)))),
         h("div", { style: { padding: "10px 13px 11px" } },
-          p.text ? h("div", { style: { fontFamily: FB, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.65, color: t.ink, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } }, "「" + p.text + "」") : null,
+          p.text ? h("div", { style: { fontFamily: FB, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.65, color: t.ink, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } }, "「", (typeof transShow === "function" ? transShow(p.text) : p.text), "」") : null,
           h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: FB, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 7, letterSpacing: 1 } },
             h("span", null, p.id ? "—— " + (p.name || "") : ""), h("span", null, p.id ? "一起听 · 广场" : "一起听")))));
   }

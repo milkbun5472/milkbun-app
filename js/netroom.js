@@ -1439,7 +1439,7 @@
     const t = useTheme(), G = root.GameShared;
     return h("div", { "data-wk": "nrgamepause", style: { margin: "8px 16px 0", padding: "12px 14px", borderRadius: 13, border: "1px solid " + t.tint + "55", background: t.tint + "10", textAlign: "center" } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), letterSpacing: 1, color: t.tint, marginBottom: 4 } }, "这一轮完了"),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink, lineHeight: 1.6, marginBottom: 10 } }, pause.line),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink, lineHeight: 1.6, marginBottom: 10 } }, (typeof transShow === "function" ? transShow(pause.line) : pause.line)),
       isHost && G && G.GameNextBtn ? h(G.GameNextBtn, { t, wk: "nrgameresume", onClick: onGo }, "接着来")
         : h("div", { "data-wk": "nrgameheld", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.ink } }, "这一轮停着，等 " + (hostName || "开局的人") + " 点「接着来」"),
       isHost ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginTop: 8 } }, "停着的时候谁都不出手，角色照样能开口；聊够了点「接着来」。") : null);
@@ -1534,7 +1534,7 @@
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (x.artist || "") + (x.artist ? " · " : "") + "点一下在你这台放")));
     if (m.type === "topic") return h("div", { "data-wk": "nrtopic", style: { padding: "10px 12px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line, maxWidth: 240 } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), letterSpacing: 1.2, color: t.fog, marginBottom: 4 } }, "话题卡"),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(14), color: t.ink, lineHeight: 1.55 } }, x.text));
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(14), color: t.ink, lineHeight: 1.55 } }, (typeof transShow === "function" ? transShow(x.text) : x.text)));
     if (m.type === "file") return h(FileCard, { m: x, actions: typeof fileCardActions === "function" ? fileCardActions(x) : null });
     return null;
   }
@@ -3181,7 +3181,7 @@ h("div", { key: "cp", "data-wk": "nrcomposer", className: "shrink-0", style: { b
             return h("div", { key, "data-wk": "nrknown", className: "flex items-start", style: { gap: 10 } },
               h("div", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(13), color: t.ink, lineHeight: 1.6 } },
                 (k.name || "TA") + (k.owner ? "（" + k.owner + " 带来的）" : ""),
-                k.note && h("div", { style: { fontSize: fs(12), color: t.fog } }, k.note),
+                k.note && h("div", { style: { fontSize: fs(12), color: t.fog } }, (typeof transShow === "function" ? transShow(k.note) : k.note)),
                 h("div", { style: { fontSize: fs(11), color: t.fog } }, "一起玩过 " + (k.times || 1) + " 次 · 上次 " + fmt(k.lastTs))),
               h("button", { "data-wk": "nrknowndel", onClick: () => del(cid, key), style: { flexShrink: 0, minHeight: 36, padding: "0 8px", fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, "删掉"));
           })

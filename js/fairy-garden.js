@@ -216,7 +216,7 @@
       h(Head,{zh:thing.name||'旅行相框',bg:'transparent',ink:G.ink,onBack:onClose}),
       h('div',{className:'flex-1 min-h-0 overflow-y-auto',style:{padding:16}},
         h(TravelFramePreview,{src:thing.image,label:thing.name,memory:thing.memory,back:{back:thing.back}}),
-        thing.note&&h('p',{style:{fontFamily:F_BODY,fontSize:13,lineHeight:1.8,margin:'4px 0 12px'}},thing.note),
+        thing.note&&h('p',{style:{fontFamily:F_BODY,fontSize:13,lineHeight:1.8,margin:'4px 0 12px'}},(typeof transShow === "function" ? transShow(thing.note) : thing.note)),
         h(BackNotes,{item,busy,onNote,onAsk})));
   }
   function TravelAlbum({getArchive,onDelete,onCarry,onExchange,onClose,onNote,onAskNote}){
@@ -2051,7 +2051,7 @@
                     h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: G.ink } }, f.label),
                     h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: f.stance === "love" || f.stance === "like" ? G.deep : "#93a188" } },
                       f.stance ? bond.gifts.stances[f.stance] + (f.count > 1 ? " · 递过 " + f.count + " 次" : "") : f.count ? "他没说" : "？")),
-                  h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#93a188", marginTop: 3, lineHeight: 1.6 } }, f.what),
+                  h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#93a188", marginTop: 3, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(f.what) : f.what)),
                   // ⚠️同一类里【一样一样】各自一行（她 2026-09-18：「每一档都单独吧」）：
                   //   一样是花，月光花和星铃花未必一个待遇；他说的话也各是各的。
                   (f.items || []).length ? h("div", { style: { display: "grid", gap: 6, marginTop: 7 } },
@@ -2338,7 +2338,7 @@
                 h("div", { "data-wk": "fgitem", "data-part": "note", "data-on": nt.pinned ? "1" : "0", key: nt.id, style: { borderRadius: 14, border: "1px solid " + (nt.pinned ? G.deep : G.line), background: "rgba(255,255,255,.6)", padding: "11px 13px" } },
                   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#93a188" } },
                     "第 " + nt.day + " 天 ·〔" + ((garden.kinds && garden.kinds[nt.kind]) || "今天") + "〕"),
-                  nt.ask ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: G.soft, marginTop: 4, lineHeight: 1.6 } }, "你问：" + nt.ask) : null,
+                  nt.ask ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: G.soft, marginTop: 4, lineHeight: 1.6 } }, "你问：", (typeof transShow === "function" ? transShow(nt.ask) : nt.ask)) : null,
                   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: G.ink, marginTop: 6, lineHeight: 1.85, whiteSpace: "pre-wrap" } }, transShow(nt.reply)),
                   h("button", { "data-wk": "fgpin", onClick: () => { const g = game(); if (g && g.pinNote) { g.pinNote(nt.id); pullGarden(); } }, className: "active:opacity-60",
                     style: { marginTop: 7, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: nt.pinned ? G.deep : "#93a188", background: "transparent" } },
@@ -2575,7 +2575,7 @@
         const label = h("div", { style: { flex: 1, minWidth: 0, textAlign: left ? "left" : "right" } },
           h("div", { "data-wk": "fgworldname", style: { fontFamily: F_DISPLAY, fontSize: w ? 16.5 : 13.5, color: w ? G.ink : G.soft } },
             w ? w.name : "还没有下一个"),
-          w ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: G.soft, marginTop: 5, lineHeight: 1.65 } }, w.note) : null,
+          w ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: G.soft, marginTop: 5, lineHeight: 1.65 } }, (typeof transShow === "function" ? transShow(w.note) : w.note)) : null,
           w ? h("span", { style: { display: "inline-block", marginTop: 10, padding: "3.5px 10px", borderRadius: 999,
             border: "1px solid " + G.line, background: "rgba(255,255,255,.55)",
             fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: G.deep } }, "可以进") : null);
