@@ -9605,6 +9605,26 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 「两个人都在」只是给他自己说要拍照时用来判的；她亲手点的「我俩合照」就是合照（群友 2026-11-25：点合照每次都出自拍——现拍的场景描述里没写她的名字，被这一句降成了自拍）
     if (kind === "duo" && !arg.third && !arg.explicit && typeof photoDuoSaid === "function" && !photoDuoSaid(scene, userName(profileFor(char.id) || profile))) kind = "self";
     let cast = kind === "group" ? (arg.cast || []) : null;
+    // 画面里点到名的别人也要锁脸（她 2026-11-29 群友：「npc 我都发了锁脸照，生成的图完全不锁脸和发型」）：
+    //   原来只有合影／这一幕才带上每个人的参考照，A 拍 B、拍「我和 B」都只带 A 的那张，B 画成陌生人。
+    //   描述里点到名的（群里＝群成员；单人线下＝他的配角）有参考照就拉进点名单；有一个人没参考照就不改，免得参考图错位串脸
+    let soloOf = null;
+    if (!cast && kind !== "view" && kind !== "part" && !arg.reuseSid) {
+      const sc = String(scene || ""), said = c => [c.name, c.remark].some(n => n && String(n).length >= 2 && sc.indexOf(n) >= 0);
+      const pool = groupId ? ((groups.find(g => String(g.id) === String(groupId)) || {}).memberIds || []).map(id => characters.find(c => c.id === id)).filter(Boolean)
+        : characters.filter(o => o && o.npc && String(o.ownerId) === String(char.id));
+      const named = pool.filter(c => c && c.id !== char.id && c.refPhoto && said(c));
+      if (named.length) {
+        const meW = groupId ? "g:" + groupId : char.id, meC = meOf(meW) || {};
+        const meRow = { id: "__me", name: meC.name || "我", appearance: meC.appearance, refPhoto: meC.refPhoto, outfit: sceneMeOutfit(groupId ? { groupId } : { scopeKey }), closet: myClosetText(meW) };
+        const herIn = kind === "me" || kind === "duo", himIn = kind === "self" || kind === "duo" || said(char);
+        const people = (himIn ? [char] : []).concat(named).concat(herIn ? [meRow] : []);
+        if (people.every(c => c.refPhoto)) {
+          if (people.length >= 2) { kind = "group"; cast = people.map(c => c.id === "__me" ? c : { id: c.id, name: c.name, appearance: c.appearance, refPhoto: c.refPhoto }); }
+          else if (people.length === 1 && people[0] !== char) { soloOf = people[0]; kind = "other"; }
+        }
+      }
+    }
     if (kind === "group" && (!cast || cast.length < 2)) { kind = "other"; cast = null; }
     // reuseSid：重拍 / 改描述重拍（她 2026-10-02：「线下的图不能编辑重roll」）——就地换这一格的像素，不另挂一张。
     const reuse = arg && arg.reuseSid;
@@ -9646,7 +9666,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           && ((m.photoKind === "me" || m.photoKind === "myself" || m.photoKind === "myshot") === (kind === "me"))
           && (Date.now() - (Number(m.ts) || 0)) < 6 * 3600000);
       // me：画面里是她——照「别人拍的」那一档画她（meSubject），这一场她挑的那身照样顶上
-      const sub = kind === "me" ? { ...meSubject(char, "我", meWho), photoOutfit: me.outfit || "" } : char;
+      const sub = kind === "me" ? { ...meSubject(char, "我", meWho), photoOutfit: me.outfit || "" } : (soloOf || char);
       const drawKind = kind === "me" ? "other" : kind;
       const refs = cast ? cast.map(x => x.refPhoto).filter(Boolean)
         : kind === "duo" ? [char.refPhoto, meP0 && meP0.refPhoto].filter(Boolean)
