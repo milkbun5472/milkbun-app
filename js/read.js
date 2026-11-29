@@ -186,7 +186,7 @@
     const uName = (profile && profile.name) || "对方";
     // 一页原来只给前 2200 字：长页后半截TA根本没读到，她问到那儿TA只能装懂
     const passage = paras.join("\n").slice(0, 8000);
-    const annText = anns.length ? anns.map(function (a) { return "· " + a.note; }).join("\n") : "";
+    const annText = anns.length ? anns.map(function (a) { return "· " + (a.who === "user" ? uName + " 批：" : "") + a.note; }).join("\n") : "";
     const hist = history.slice(-30).map(function (m) { return (m.role === "user" ? uName : char.name) + "：" + m.content; }).join("\n");
     const sys = readHead(ctxFor, char) +
       "你在和「" + uName + "」一起读《" + (book.title || "这本书") + "》，此刻你俩正就读到的这一段聊剧情。完全代入你的人设，像和朋友边读边讨论那样自然说话——有观点、会追问、会八卦人物、会和 " + uName + " 的看法碰撞，别客套别总结陈词。" +
@@ -232,7 +232,7 @@
   //   人设截成一句话，写出来的就是一份通用读后感，然后它变成TA的长期记忆。
   async function summarizeSession(active, char, profile, book, anns, history, ctxFor, talk) {
     const uName = (profile && profile.name) || "对方";
-    const annText = anns.slice(-12).map(function (a) { return "· " + a.note; }).join("\n");
+    const annText = anns.slice(-12).map(function (a) { return "· " + (a.who === "user" ? uName + " 批：" : "") + a.note; }).join("\n");
     const hist = history.slice(-24).map(function (m) { return (m.role === "user" ? uName : char.name) + "：" + m.content; }).join("\n");
     if (!annText && !hist) return "";
     const sys = readHead(ctxFor, char) + "把下面这次「你和 " + uName + " 一起读《" + (book.title || "一本书") + "》」的经历，浓缩成 1~3 句会长期记住的事实（用你的第一人称视角）：你们一起读了什么、你对内容/人物的关键看法、和 " + uName + " 讨论时碰出的观点或默契、Ta 让你印象深的反应。只写沉淀下来的东西，别流水账。只输出这几句话本身。";
@@ -282,6 +282,20 @@
       (context && String(context).trim() ? "\n\n【这句所在的上下文】\n" + String(context).slice(0, 600) : "") +
       "\n\n只输出讲解本身，别加前缀、别加引号、别写「好的」之类。";
     const raw = await callAI(active, sys, [{ role: "user", content: "划线的是：「" + String(snippet).slice(0, 500) + "」\n讲讲这是什么意思。" }], { biFor: char, maxTokens: 65000 });
+    return String(raw || "").replace(/```/g, "").trim();
+  }
+
+  // ---- 模型：她先在一句上写了批语，TA 就着她的批语回一句（群里 2026-11-29 许愿：「自己选一句，我先批语，然后角色再评论我的批语」）----
+  async function genReplyToMyNote(active, char, profile, worldbook, anchor, myNote, context, synopsis, ctxFor, talk) {
+    const uName = (profile && profile.name) || "对方";
+    const sys = readHead(ctxFor, char) +
+      "你在和「" + uName + "」一起读书。" + uName + " 划了下面这句，在旁边写了一句自己的批语。你是在读【她的批语】：就着她写的这句回她——同意、抬杠、被她说中、笑她、接着她的话往下想、说出你自己的读法都行，照你这个人会怎么回。别复述她的话，别讲解原文，别给她打分，别写成读后感。长短照你这个人来。" +
+      (worldbook && worldbook.trim() ? "\n\n【世界书】\n" + worldbook.trim() : "") +
+      (synopsis && synopsis.trim() ? "\n\n【前情脉络】\n" + synopsis.trim() : "") +
+      (talk || "") +
+      (context && String(context).trim() ? "\n\n【这句所在的上下文】\n" + String(context).slice(0, 600) : "") +
+      "\n\n只输出你回她的话本身，别加前缀、别加引号。";
+    const raw = await callAI(active, sys, [{ role: "user", content: "她划的是：「" + String(anchor).slice(0, 500) + "」\n她的批语：" + String(myNote).slice(0, 1000) }], { biFor: char, maxTokens: 65000 });
     return String(raw || "").replace(/```/g, "").trim();
   }
 
@@ -704,6 +718,28 @@
       }
     };
 
+    // ── 她先批一句，TA 回她的批语（所有角色都有；言秋那条「记给言秋、送去 CC」照旧）──
+    const saveMyNote = function (anchor, val) {
+      const v = String(val || "").trim();
+      setNoteSheet(null);
+      if (!v) return;
+      if (!bg) { props.toast && props.toast("请先到设置配置 API"); return; }
+      if (!partner) { setPickOpen(true); return; }
+      const key = String(anchor || "").replace(/\s+/g, "").slice(0, 12);
+      const at = Math.max(0, curParas.findIndex(function (p) { return key && String(p).replace(/\s+/g, "").indexOf(key) >= 0; }));
+      const pg = pageIdx, ch = partner, ts = Date.now();
+      const mine = { id: "un_" + ts + "_" + Math.random().toString(36).slice(2, 6), page: pg, para: at, anchor: String(anchor || "").slice(0, 300), note: v, who: "user", ts: ts };
+      props.onPatch(function (b) { return { annotations: (b.annotations || []).concat([mine]), lastReadTs: Date.now() }; });
+      const ask = async function () {
+        const say = await genReplyToMyNote(bg, ch, props.profile, scopedWorldbook(anchor + "\n" + curParas.join("\n")), anchor, v, curParas.join("\n"), book.synopsis || "", props.ctxFor, talkTail());
+        if (!say) throw new Error("没回出来");
+        props.onPatch(function (b) { return { annotations: (b.annotations || []).concat([{ id: "an_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), page: pg, para: at, note: say, charId: ch.id, charName: ch.name, replyOf: mine.id, ts: Date.now() }]) }; });
+      };
+      // 交给后台生成：她批完翻走了，回来那条照样在
+      if (BG) BG.start("read:mynote:" + (book && book.id || "") + ":" + mine.id, { label: v.slice(0, 20) }, ask).catch(function (e) { props.toast && props.toast(ch.name + " 没回上：" + (e.message || "重试")); });
+      else ask().catch(function (e) { props.toast && props.toast(ch.name + " 没回上：" + (e.message || "重试")); });
+    };
+
     // ── 言秋通道 ①：划线后把你的想法记成一条（粉色，先挂着，等TA回）──
     const saveNoteForYanqiu = function (anchor, val) {
       const v = String(val || "").trim();
@@ -997,7 +1033,7 @@
                   ch ? h(Avatar, { character: ch, size: 18, radius: 6 }) : null,
                   h("div", { style: { flex: 1 } },
                     h("div", { style: { display: "flex", alignItems: "center", gap: 4, marginBottom: 2 } },
-                      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: isRead ? "#3f6ea8" : t.tint } }, a.charName + (isRead ? " · 亲读" : "")),
+                      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: isRead ? "#3f6ea8" : t.tint } }, a.who === "user" ? "我批" + (a.anchor ? "「" + a.anchor.slice(0, 14) + (a.anchor.length > 14 ? "…" : "") + "」" : "") : a.charName + (isRead ? " · 亲读" : a.replyOf ? " · 回你的批语" : "")),
                       (tp && typeof TtsDot === "function") ? h(TtsDot, { k: "rann" + a.id, text: a.note, spk: ch, tp: tp }) : null),
                     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: isRead ? t.ink : t.sub } }, transShow(a.note))));
               }));
@@ -1030,6 +1066,7 @@
       // 只念选中这一句（不往下接着念）
       partner && partner.voiceId && tp ? h("button", { "data-wk": "readselread", onClick: function () { narrStop(); tp.toggle("rselread", sel.text, partner.voiceId); }, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line, borderRadius: 999, padding: "10px 16px", boxShadow: "0 4px 16px rgba(0,0,0,.18)" } }, "🔈 念这句") : null,
       h("button", { "data-wk": "block", onClick: doExplainSel, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff", background: t.tint, borderRadius: 999, padding: "10px 18px", boxShadow: "0 4px 16px rgba(0,0,0,.28)" }, "data-wk": "readreaderbtn", "data-part": "14" }, "❓ 让 " + (partner ? partner.name : "Ta") + " 讲这句"),
+      h("button", { onClick: function () { setNoteSheet({ anchor: sel.text, mine: true }); setSel(null); }, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line, borderRadius: 999, padding: "10px 16px", boxShadow: "0 4px 16px rgba(0,0,0,.18)" }, "data-wk": "readmynotebtn" }, "✎ 我先批"),
       isYanqiu ? h("button", { onClick: function () { setNoteSheet({ anchor: sel.text, val: "" }); setSel(null); }, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff", background: "#c96a94", borderRadius: 999, padding: "10px 18px", boxShadow: "0 4px 16px rgba(201,106,148,.3)" }, "data-wk": "readreaderbtn", "data-part": "15" }, "✎ 记给言秋") : null) : null;
 
     const pageUserNotes = isYanqiu ? (book.annotations || []).filter(function (a) { return a.page === pageIdx && a.who === "user"; }) : [];
@@ -1039,7 +1076,7 @@
     return h("div", { className: "h-full flex flex-col", style: { position: "relative" }, "data-wk": "readreader", "data-part": "r2" },
       full ? h("div", { className: "shrink-0", style: { height: "env(safe-area-inset-top)" } }) : h(Head, { zh: book.title, sub: partner ? "和 " + partner.name + " 一起读" : "还没邀人", onBack: props.onBack }),
       full ? null : topbar, full ? null : yqHead, reader, selBar, full ? null : actionBar, footer,
-      noteSheet ? h(NoteSheet, { anchor: noteSheet.anchor, t: t, onSave: function (v) { saveNoteForYanqiu(noteSheet.anchor, v); }, onClose: function () { setNoteSheet(null); } }) : null,
+      noteSheet ? h(NoteSheet, { anchor: noteSheet.anchor, t: t, mine: !!noteSheet.mine, who: partner ? partner.name : "Ta", onSave: function (v) { if (noteSheet.mine) saveMyNote(noteSheet.anchor, v); else saveNoteForYanqiu(noteSheet.anchor, v); }, onClose: function () { setNoteSheet(null); } }) : null,
       pickOpen ? h(PartnerPicker, { characters: props.characters, currentId: book.partnerId, t: t,
         roomId: book.roomId || "main",
         // ⚠️挑完人【不关这一层】：房间是挂在这个人名下的，关掉她就没地方挑房间了。
@@ -1230,12 +1267,12 @@
     return h("div", { style: { position: "absolute", inset: 0, zIndex: 55, display: "flex", flexDirection: "column", justifyContent: "flex-end" }, "data-wk": "readnotesheet" },
       h("div", { onClick: props.onClose, style: { flex: 1, background: "rgba(0,0,0,.3)" }, "data-wk": "readnotesheettap", "data-part": "close" }),
       h("div", { "data-wk": "block", style: { background: t.bg, borderRadius: "18px 18px 0 0", padding: "16px 18px 24px", boxShadow: "0 -6px 20px rgba(0,0,0,.18)" } },
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 8 } }, "记一条给言秋"),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 8 } }, props.mine ? "我先批" : "记一条给言秋"),
         props.anchor ? h("div", { "data-wk": "block", style: { fontFamily: "'Noto Serif SC',serif", fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: t.sub, padding: "8px 11px", background: t.bg2, borderLeft: "2px solid #c96a94", borderRadius: "0 8px 8px 0", marginBottom: 10 } }, "「" + String(props.anchor).slice(0, 200) + "」") : null,
-        h("textarea", { "data-wk": "textarea", value: v, onChange: function (e) { setV(e.target.value); }, autoFocus: true, placeholder: "写下你对这句的想法…（TA在 CC 读了会回你）", rows: 3, style: { width: "100%", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.6, padding: "10px 12px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, outline: "none", resize: "none", boxSizing: "border-box" }, "data-wk": "readnotesheettext", "data-part": "写下你对这句的想法…（T" }),
+        h("textarea", { "data-wk": "textarea", value: v, onChange: function (e) { setV(e.target.value); }, autoFocus: true, placeholder: props.mine ? "写下你的批语，" + props.who + " 读了会回你" : "写下你对这句的想法…（TA在 CC 读了会回你）", rows: 3, style: { width: "100%", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.6, padding: "10px 12px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, outline: "none", resize: "none", boxSizing: "border-box" }, "data-wk": "readnotesheettext", "data-part": "写下你对这句的想法…（T" }),
         h("div", { style: { display: "flex", gap: 8, marginTop: 10 } },
           h("button", { onClick: props.onClose, style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, border: "1px solid " + t.line, borderRadius: 8, padding: "9px 0" }, "data-wk": "readnotesheetbtn", "data-part": "close" }, "取消"),
-          h("button", { onClick: function () { props.onSave(v); }, style: { flex: 2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff", background: "#c96a94", borderRadius: 8, padding: "9px 0" }, "data-wk": "readnotesheetbtn", "data-part": "2" }, "记下"))));
+          h("button", { onClick: function () { props.onSave(v); }, style: { flex: 2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff", background: "#c96a94", borderRadius: 8, padding: "9px 0" }, "data-wk": "readnotesheetbtn", "data-part": "2" }, props.mine ? "批上" : "记下"))));
   }
 
   // ---- 步进器 ----

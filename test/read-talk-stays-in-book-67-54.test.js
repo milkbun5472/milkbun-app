@@ -59,7 +59,7 @@ test("灌回去的那一块：记下来的 + 最近几句，而且说明白它�
 });
 
 test("六处提示词都吃到这一块（四处一样喂：批注／讲这页／讲这段／讲这句／讨论／记住这本）", () => {
-  assert.equal((code.match(/talkTail\(\)\)/g) || []).length, 6, "有一处没灌回去——那一处他就会突然失忆");
+  assert.equal((code.match(/talkTail\(\)\)/g) || []).length, 7, "有一处没灌回去——那一处他就会突然失忆");
   // 批注和讲解那几支得真把它拼进 sys，不是收了参数不用
   ["genAnnotations", "genExplains", "genExplainSnippet", "discussReply"].forEach(fn => {
     const seg = code.slice(code.indexOf("async function " + fn + "("), code.indexOf("const raw = await callAI", code.indexOf("async function " + fn + "(")));

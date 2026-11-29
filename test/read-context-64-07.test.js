@@ -24,7 +24,7 @@ test("上下文这条线真的接进来了——一路从 App 传到 Reader", ()
   // 七处调用都得接上：批注 / 讲这页 / 讲这段 / 讲这句 / 讨论 / 把这本记住 / 折进这本书
   // ⚠️v67.54 起这几处后面还跟着 talkTail()，所以别再钉「ctxFor 是最后一个参数」——
   //   钉的是【每一处都把它传进去了】（8＝七处调用 + 一处往下传的 props）。
-  assert.equal((code.match(/props\.ctxFor/g) || []).length, 8, "有调用点没把 ctxFor 传进去");
+  assert.equal((code.match(/props\.ctxFor/g) || []).length, 9, "有调用点没把 ctxFor 传进去");
 });
 
 test("readHead 只此一份：接得上就发整份 bundle，接不上才退回老两条", () => {
@@ -45,7 +45,7 @@ test("readHead 只此一份：接得上就发整份 bundle，接不上才退回�
     "buildBundle 现在也带回声禁令了，这儿就该撤掉，别发两遍");
   // 五枪共用这一份，没人再自己拼 ANTI_CLICHE + CB()
   // v67.54 起是六枪（多了 foldTalk：把讨论折进这本书自己的记录）
-  assert.equal((code.match(/= readHead\(ctxFor, char\)/g) || []).length, 6, "六枪没都走这一份");
+  assert.equal((code.match(/= readHead\(ctxFor, char\)/g) || []).length, 7, "六枪没都走这一份");
   assert.ok(!/const sys = \(typeof ANTI_CLICHE !== "undefined"/.test(code), "还有人自己拼那两条");
 });
 
