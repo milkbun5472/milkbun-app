@@ -7161,7 +7161,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   //   日子从这两处来、不靠关键词去撞，两天都说到同一样东西时也不会认错；最多两天，每段标清是几号写的
   const diaryRecallFor = (char, memRows, focus) => {
     try {
-      const list = ((diariesRef.current || {})[char.id] || []).filter(e => e && e.ts && Array.isArray(e.paras) && e.paras.length);
+      const list = ((diariesRef.current || {})[char.id] || []).filter(e => e && e.kind !== "essay" && e.ts && Array.isArray(e.paras) && e.paras.length);
       if (!list.length || typeof diarySameDay !== "function") return "";
       const now = Date.now(), DAY = 86400000, days = [];
       const add = (ts, why) => { if (!ts || days.some(d => diarySameDay(d.ts, ts))) return; days.push({ ts, why }); };
@@ -22172,7 +22172,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 日记写的是【昨天】——那天已经过完，角色在【那天晚上睡前】写下当天的日记（对写的人来说那天就是"今天"）。
   // 时刻定在那晚 22:xx，别沿用手动刷新的当前时刻（否则会显示成 6号7:20 这种刷新时间）。一天一篇，按目标日去重。
   const diaryTargetTs = () => { const d = new Date(); d.setDate(d.getDate() - 1); d.setHours(22, Math.floor(Math.random() * 50), 0, 0); return d.getTime(); };
-  const diaryWroteFor = (id, dayTs) => (diariesRef.current[id] || []).some(e => diarySameDay(e.ts, dayTs));
+  const diaryWroteFor = (id, dayTs) => (diariesRef.current[id] || []).some(e => e.kind !== "essay" && diarySameDay(e.ts, dayTs));   // 随记不按天，不占日记那一天
   const genDiary = async (charId, opts = {}) => {
     const char = characters.find(c => c.id === charId);
     if (!char) return;
@@ -22230,7 +22230,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 只取本人、不混用户和群友；封顶 12 条避免贵线 prompt 膨胀。
       const diaryVoiceSamples = dayRows.filter(r => String(r.speaker || "") === String(char.name || "") && String(r.text || "").trim()).slice(-12).map(r => String(r.text).trim());
       // 上一篇日记（目标日之前最近的一篇）——喂给模型当「别重复」参照
-      const prevDs = (diariesRef.current[charId] || []).filter(e => (e.ts || 0) < targetTs).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 5);
+      const prevDs = (diariesRef.current[charId] || []).filter(e => e.kind !== "essay" && (e.ts || 0) < targetTs).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 5);
       const prevD = prevDs[0];
       // 不止上一篇（她 2026-10-26 去重那一轮）：上一篇照旧多给点字，前面四篇各给一行标题和开头，同样的感慨隔几天不再冒回来
       const prevDiary = prevD ? ((prevD.titleZh || prevD.titleEn || "") + "｜" + (prevD.paras || []).map(p => p.text).join(" ").slice(0, 220))
@@ -22289,7 +22289,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (!entry.paras.length) throw new Error("内容为空");
       setDiaries(p => {
         // 最终落库再查一次：防止生成期间云恢复/另一个入口已经补进同日文章。
-        if ((p[charId] || []).some(e => diarySameDay(e.ts, targetTs))) return p;
+        if ((p[charId] || []).some(e => e.kind !== "essay" && diarySameDay(e.ts, targetTs))) return p;
         const n = { ...p, [charId]: sortDiaryList([entry, ...(p[charId] || [])]) };
         diariesRef.current = n; // 下一条自动任务无需等 React 下一次 render 才能看见
         saveJSON("x_diaries", n);
@@ -22303,6 +22303,31 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       diaryFlightRef.current.delete(charId);
       setDiaryBusy(b => ({ ...b, [charId]: false }));
     }
+  };
+  // 随记（群里 2026-11-29 许愿「像是随笔一样，想看 cc 写点文艺的小东西」）：跟日记同一本、另一页，kind:"essay"。
+  //   她点了才写，不按天、不补齐；声纹、人设、世界书、记忆跟日记同一套 ctx
+  const [essayBusy, setEssayBusy] = useState({});
+  const genEssay = async charId => {
+    const char = characters.find(c => c.id === charId);
+    if (!char || essayBusy[charId]) return;
+    if (!active) { toast("请先到设置配置 API"); return; }
+    setEssayBusy(b => ({ ...b, [charId]: true }));
+    try {
+      const mood = moods[charId];
+      const prev = (diariesRef.current[charId] || []).filter(e => e.kind === "essay").sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 6);
+      const prevEssays = prev.map(e => (e.titleZh || e.titleEn || "") + "｜" + (e.paras || []).map(p => p.text).join(" ").slice(0, 80)).join("\n");
+      const ctx = diaryCtxFor(char, { ...ctxFor(char), moodLabel: mood && (mood.label || mood) || null });
+      if (typeof vclockUse === "function") vclockUse(charId);
+      const d = await generateEssay(offlineApiFor(charId), ctx, { prevEssays, sayZh: !!settingsFor(charId).bilingual && !settingsFor(charId).engineerEyes });
+      const entry = { id: "d_" + Date.now() + "_" + Math.floor(Math.random() * 1000), kind: "essay", unread: true, ts: Date.now(), no: Math.floor(Math.random() * 9000) + 1000,
+        titleEn: d.titleEn || "", titleZh: d.titleZh || "", location: d.location || "", coords: null, weather: "", timeStr: d.timeStr || "",
+        paras: Array.isArray(d.paras) ? d.paras.filter(p => p && p.text).map(p => ({ text: String(p.text), secret: !!p.secret, struck: !!p.struck, pasted: !!p.pasted,
+          ...(p.zh && String(p.zh).trim() && String(p.zh).trim() !== String(p.text).trim() ? { zh: String(p.zh).trim().slice(0, 2000) } : {}) })) : [],
+        signature: d.signature || "", mood: d.mood || "", source: "manual" };
+      if (!entry.paras.length) throw new Error("内容为空");
+      setDiaries(p => { const n = { ...p, [charId]: sortDiaryList([entry, ...(p[charId] || [])]) }; diariesRef.current = n; saveJSON("x_diaries", n); return n; });
+    } catch (e) { toast("随记没写成：" + String(e.message || e).split("\n")[0].slice(0, 80)); }
+    finally { setEssayBusy(b => ({ ...b, [charId]: false })); }
   };
   // 日记按【日记那天的日期】倒序排，最新的在最上面（v53.86）。
   // 补齐漏记的日子时，条目是后写的、日期却是旧的；以前一律 [新条目, ...旧的] 怼到最前面，
@@ -40233,7 +40258,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     genBusy: diaryBusy,
     commentingId: diaryCommenting,
     onBack: () => setScreen("home"),
-    onGen: genDiary,
+    onGen: genDiary, onGenEssay: genEssay, essayBusy: essayBusy,
     onBackfill: (id, opts) => backfillDiary(id, opts),  // opts.days=[ts] 只补那一天
     onDelEntry: delDiaryEntry,
     onSetEntryDate: setDiaryEntryDate,

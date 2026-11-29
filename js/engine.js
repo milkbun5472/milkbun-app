@@ -13037,6 +13037,31 @@ async function generateDiary(p, ctx, opts = {}) {
   const raw = await callAI(p, system, [{ role: "user", content: (retro ? "现在是今晚睡前，把今天这一整天写成一篇日记。" : "开始写今天的日记。") + voiceTail }], { maxTokens: opts.maxTokens || 14000, ...LONG_WRITE });
   return diaryFromRaw(raw);
 }
+// 随记（群里 2026-11-29 许愿：「日记可以多分出来一个 char 的随记，像是随笔一样，想看 cc 写点文艺的小东西」）
+//   日记是「今天过了什么」，随记不按天：TA 心里转着的一个念头、一样东西、一句没地方说的话，写成一小篇。
+//   她点了才写；跟日记同一本，另一页。声纹、人设、世界书走日记那一套（同一个 ctx），只是不给「那一天」的料。
+async function generateEssay(p, ctx, opts = {}) {
+  const char = ctx.char;
+  const uName = (ctx.profile && ctx.profile.name) || "她";
+  const parts = ["你现在完全代入这个角色，用 TA 自己的手写一篇随记。", "", buildBundle(ctx)].concat(ctx.notRoleplay ? [] : ["", PERSONA_REGISTER_ANCHOR]);
+  if (char.diaryStyle && char.diaryStyle.trim()) parts.push("【这个角色专属的文风偏好（最高优先）】\n" + char.diaryStyle.trim());
+  parts.push("【随记是什么】不是日记：不记今天几点做了什么，不按时间顺序回顾一天。它是 TA 自己想落笔的那一小篇——"
+    + "一个反复转着的念头、一样东西、一个画面、一段旧事、一句没地方说的话、对某件事的看法，写成散文、札记、片段、短诗、不寄出的信、清单……什么体裁都行，"
+    + "写什么、写多长、用什么体裁，全由 TA 这个人决定。文艺不是辞藻堆起来的：是 TA 用自己的眼睛看见了别人看不见的那一点。");
+  parts.push("【至少有一处只有TA会写】通篇必须有一个地方换个角色就不会出现：TA 才会留意的细节、TA 独有的判断、只属于 TA 的私人参照物。谁都能写出来的句子，就是失败。");
+  parts.push("【和她有没有关系】可以写到 " + uName + "，也可以一个字不提——看 TA 此刻心里真在想什么。写到她时用 TA 平时真的叫她的那个称呼。");
+  if (ctx.moodLabel) parts.push("【此刻心情】" + ctx.moodLabel);
+  if (opts.prevEssays && opts.prevEssays.trim()) parts.push("【TA 之前写过的随记（只用来避开重复）】\n" + opts.prevEssays.trim() + "\n——这一篇换一个题、换一个角度，别再写上面写过的东西；里面的措辞和腔调不作数，别照着学。");
+  { const now = new Date(); parts.push("【现在】" + (typeof vclockCfg === "function" && vclockCfg(char.id) ? vclockLabel(Date.now(), char.id) : now.toLocaleString("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "long", hour: "2-digit", minute: "2-digit" }))); }
+  parts.push("【输出容器·字段不是文章模板】只输出一个合法 JSON，无 markdown 无多余文字。不适合本人的字段允许为空；paras 的段数和长短照这一篇本身的需要，不要为了整齐而平均：\n" +
+    "{\"titleEn\":\"英文题或空字符串\",\"titleZh\":\"题目或空字符串\",\"location\":\"在哪儿写的或空字符串\",\"coords\":null,\"weather\":null,\"timeStr\":\"HH:MM 写这篇的时刻\",\"paras\":[{\"text\":\"正文\",\"secret\":false,\"struck\":false,\"pasted\":false}],\"signature\":\"本人会落款才写，否则空字符串\",\"mood\":\"此刻中文心情词\"}");
+  if (opts.sayZh) parts.push("【zh·paras 每一段的追加项】用户开着「外语消息自带中译」：哪一段正文不是普通话中文（外语、粤语等方言都算），那一段另交一个 \"zh\"：按这一段的意思和口气写成简体普通话；本来就是普通话中文的段不交。");
+  const tail = "\n\n〔落笔守则〕用「" + (char.name || "本人") + "」自己的写法写：句子长短、标点多少、爱用的词、这辈子不会写的词、情绪上来是直说还是绕开——全照 TA 本人。"
+    + "写完遮住名字，也该认得出是 TA 写的。不要写成通用的文艺腔，不要为了收尾而升华。";
+  const raw = await callAI(p, parts.join("\n\n"), [{ role: "user", content: "写一篇随记。" + tail }], { maxTokens: opts.maxTokens || 14000, ...LONG_WRITE });
+  return diaryFromRaw(raw);
+}
+if (typeof window !== "undefined") window.generateEssay = generateEssay;
 // WMO 天气码 → 简短英文（配合日记元数据卡的编辑感）
 function wmoToText(code) {
   const c = Number(code);

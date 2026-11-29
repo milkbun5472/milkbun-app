@@ -50,7 +50,7 @@ test("三个入口都走排序：加载、角色日记、我的日记", () => {
 test("显示层自己排一次，不依赖存储顺序", () => {
   const screens = (fs.readFileSync(path.join(__dirname, "..", "js/screens.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "..", "js/screens-ui.js"), "utf8"));
   assert.match(screens, /const sortByDay = list => \(list \|\| \[\]\)\.slice\(\)\.sort/);
-  assert.match(screens, /const entriesOf = id => sortByDay\(diaries\[id\]\);/);
+  assert.match(screens, /const entriesOf = \(id, which\) => sortByDay\(/);
   assert.doesNotMatch(screens, /const entriesOf = id => diaries\[id\] \|\| \[\];/, "不许再有裸取");
   assert.doesNotMatch(screens, /const list = diaries\[char\.id\] \|\| \[\];/, "翻阅页也要排");
   // 行为：乱序进去，倒序出来

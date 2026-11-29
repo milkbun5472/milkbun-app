@@ -11632,7 +11632,7 @@ function DiaryArchive({ characters, curId, setCurId, diaries, onOpen, onBack, on
   const idx = Math.max(0, characters.findIndex(c => c.id === curId));
   const char = characters[idx] || characters[0];
   if (!char) return null;
-  const list = (diaries[char.id] || []).slice().sort((a, b) => Number((b && b.ts) || 0) - Number((a && a.ts) || 0));
+  const list = (diaries[char.id] || []).filter(e => e && e.kind !== "essay").slice().sort((a, b) => Number((b && b.ts) || 0) - Number((a && a.ts) || 0));   // 封面只数日记，随记在本子里另一页
   const last = list[0]; // 排过序，last 就是真正最新的一篇
   const go = dir => {
     const ni = idx + dir;
@@ -11790,7 +11790,7 @@ function DiaryCommentPickSheet({ characters, onConfirm, onClose }) {
     h("button", { onClick: () => { if (sel.length) onConfirm(sel); }, disabled: !sel.length, className: "w-full mt-5 active:opacity-70 disabled:opacity-40", style: { background: t.ink, color: t.bg2, borderRadius: 14, padding: "13px 0", fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))" } }, sel.length ? "让这 " + sel.length + " 位评论" : "先选角色"));
 }
 
-function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, onGen, onBackfill, onDelEntry, onSetEntryDate, onAddEntries, onSaveFields, onAddMyEntry, onGenComments, onPhotoDiary, onDelPhotoDiary, photoDiaryBusy, onMarkRead, toast }) {
+function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, onGen, onBackfill, onDelEntry, onSetEntryDate, onAddEntries, onSaveFields, onAddMyEntry, onGenComments, onPhotoDiary, onDelPhotoDiary, photoDiaryBusy, onMarkRead, onGenEssay, essayBusy, toast }) {
   const t = useTheme();
   // 「我」也是一个作者（No.00），放在最前
   const meAuthor = { id: "__me", name: profile.name || "我", avatarImage: profile.avatarImage, color: profile.color || t.accent, motto: profile.tagline || "", isMe: true };
@@ -11819,7 +11819,9 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
   // app.js 那边写入与加载时也排了，但显示不该依赖存储顺序——云恢复、老数据、
   // 以后新加的写入口都可能绕过它。排在这里，只要能显示出来就一定是对的顺序。
   const sortByDay = list => (list || []).slice().sort((a, b) => Number((b && b.ts) || 0) - Number((a && a.ts) || 0));
-  const entriesOf = id => sortByDay(diaries[id]);
+  // 随记（kind:"essay"）跟日记同一本、另一页：book 是现在翻的是哪一页，日记那边的按天、补齐、目录只认日记
+  const [book, setBook] = useState("diary");
+  const entriesOf = (id, which) => sortByDay((diaries[id] || []).filter(e => (which || "diary") === "essay" ? e.kind === "essay" : e.kind !== "essay"));
   // 日记写的是【昨天】的，所以按钮/去重都按昨天判定
   const wroteToday = id => entriesOf(id).some(e => diarySameDay(e.ts, Date.now() - 86400000));
 
@@ -11847,7 +11849,7 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
 
   // ---- 全文 ----
   if (view === "entry" && curEntry) {
-    const all = entriesOf(curId);
+    const all = entriesOf(curId, book);
     const at = Math.max(0, all.findIndex(x => x.id === curEntry));
     const e = all[at] || (all.find(x => x.id === curEntry) || curEntry);
     // ── 翻页（她 2026-08-30 点的 A）──────────────────────────
@@ -11882,7 +11884,7 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
         onBack: () => { setCurEntry(null); setView("entries"); },
         onDelete: () => { onDelEntry(curId, entry.id); setCurEntry(null); setView("entries"); },
         onSetDate: onSetEntryDate ? ts => onSetEntryDate(curId, entry.id, ts) : null,
-        onPhotoDiary: onPhotoDiary ? (en, wish) => onPhotoDiary(curId, en, wish) : null, onDelPhoto: onDelPhotoDiary ? en => onDelPhotoDiary(curId, en) : null, photoBusy: photoDiaryBusy === entry.id
+        onPhotoDiary: onPhotoDiary && book !== "essay" ? (en, wish) => onPhotoDiary(curId, en, wish) : null, onDelPhoto: onDelPhotoDiary ? en => onDelPhotoDiary(curId, en) : null, photoBusy: photoDiaryBusy === entry.id
       }));
     return h(Fragment, null,
       h("div", { className: "h-full relative", style: { perspective: 1500, perspectiveOrigin: "0% 50%", overflow: "hidden", touchAction: "pan-y" }, onTouchStart: onTS, onTouchEnd: onTE },
@@ -11938,7 +11940,9 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
 
   // ---- 某作者的日记列表 ----
   if (view === "entries") {
-    const list = entriesOf(curId);
+    const essay = book === "essay" && !isMe;
+    const list = entriesOf(curId, essay ? "essay" : "diary");
+    const eb = !!(essayBusy || {})[curId];
     const idx = Math.max(0, authors.findIndex(c => c.id === curId));
     const onTS = ev => { tx.current = ev.touches[0].clientX; };
     const onTE = ev => {
@@ -12004,6 +12008,8 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
         onBack: () => setView("archive"),
         right: isMe
           ? h("button", { onClick: () => setView("compose"), "data-wk": "dipen", className: "active:opacity-50" }, h(IPencil, { size: 18, color: t.ink }))
+          : essay ? h("button", { "data-wk": "diessaypen", onClick: () => { if (!eb && onGenEssay) onGenEssay(curId); }, disabled: eb, className: "active:opacity-50 disabled:opacity-40" },
+              eb ? h(IPulse, { size: 18, color: t.ink }) : h(IPencil, { size: 18, color: t.ink }))
           : h("div", { className: "flex items-center gap-3" },
               // 补齐漏记的那几天：逐天写，写一天存一天
               h("button", {
@@ -12018,8 +12024,18 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
               }, gb ? h(IPulse, { size: 18, color: t.ink }) : h(IPencil, { size: 18, color: t.ink })))
       }),
       h("div", { className: "flex-1 overflow-y-auto px-6 pb-10", onTouchStart: onTS, onTouchEnd: onTE },
-        gb && h(Spinner, { label: curAuthor.name + " 正在记录昨天…" }),
-        !gb && !list.length && h(Empty, { text: "还没有日记", sub: isMe ? "点右上角铅笔写一篇" : "点右上角，或等 Ta 自己写" }),
+        // 两页像本子边上伸出来的两张索引签：翻着的那张长进底下这页纸里，另一张缩短、压在后面
+        !isMe ? h("div", { "data-wk": "dibooktabs", className: "flex", style: { gap: 6, marginTop: 6, borderBottom: "1px solid " + t.line } },
+          [["diary", "日记"], ["essay", "随记"]].map(([k, zh]) => { const on = (essay ? "essay" : "diary") === k;
+            return h("button", { key: k, "data-wk": "dibooktab", "data-on": on ? "1" : "0", onClick: () => setBook(k), className: "active:opacity-60",
+              style: { padding: on ? "9px 16px 8px" : "6px 14px 5px", marginTop: on ? 0 : 5, marginBottom: -1, borderRadius: "10px 10px 0 0", border: "1px solid " + t.line, borderBottom: on ? "1px solid transparent" : "1px solid " + t.line,
+                background: on ? "rgba(255,255,255,.35)" : "rgba(0,0,0,.035)", fontFamily: on ? F_DISPLAY : F_BODY, fontSize: "calc(" + (on ? 14 : 12.5) + "px * var(--app-fs, 1))", color: on ? t.ink : t.fog } }, zh); })) : null,
+        essay ? h("div", { "data-wk": "diessaynote", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.7, marginTop: 10 } },
+          "不记哪一天过了什么：TA 心里转着的一个念头、一样东西、一句没地方说的话，写成一小篇。点右上角铅笔 TA 才写，一次一篇。") : null,
+        essay && eb && h(Spinner, { label: curAuthor.name + " 正在写…" }),
+        !essay && gb && h(Spinner, { label: curAuthor.name + " 正在记录昨天…" }),
+        essay ? (!eb && !list.length && h(Empty, { text: "还没有随记", sub: "点右上角铅笔，让 Ta 写一篇" }))
+          : (!gb && !list.length && h(Empty, { text: "还没有日记", sub: isMe ? "点右上角铅笔写一篇" : "点右上角，或等 Ta 自己写" })),
         // 这一本里有没看的，顶上就摆一颗（她 2026-10-18：「一键已读在哪儿啊」——只放在目录页，翻开这一本根本看不见）
         (!isMe && onMarkRead && list.some(e => e.unread)) ? h("button", { "data-wk": "diallread", "data-part": "book",
             onClick: () => onMarkRead(curId, list.filter(e => e.unread).map(e => e.id)), className: "active:opacity-60",
