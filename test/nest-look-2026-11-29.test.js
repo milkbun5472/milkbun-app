@@ -32,7 +32,9 @@ test("墙：有图的占整行、没图的两列，落单那张不撑满", () =>
   const fn = nest.match(/function wallRows\([\s\S]*?\n  \}/)[0];
   assert.match(fn, /if \(it\.thumb\) \{ flush\(\); rows\.push\(\{ k: "wide"/);
   assert.match(fn, /buf\.push\(it\); if \(buf\.length === 2\) flush\(\);/);
-  assert.match(nest, /r\.pair\.length === 1 \? h\("div", \{ className: "flex-1 min-w-0" \}\)/);
+  // 落单那张自己铺满整行，不留半行空白（她 2026-11-29 第二张截图）
+  assert.match(fn, /buf\.length === 1 \? \{ k: "wide", it: buf\[0\]/);
+  assert.doesNotMatch(nest, /r\.pair\.length === 1/);
 });
 
 test("点进去那一页：横幅不再是放大的纸条", () => {

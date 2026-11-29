@@ -511,7 +511,13 @@
   //   顺序不乱：攒到两张就摆出去，碰到整行的先把手上那张摆完。
   function wallRows(list) {
     const rows = []; let buf = [];
-    const flush = () => { if (buf.length) { rows.push({ k: "pair", pair: buf, id: buf[0].id }); buf = []; } };
+    // 只攒到一张就要摆了（下一张有图，或者走到头）：让它自己铺满一整行。
+    //   原来是补一个空格子，于是右边空着半屏、标题还被挤成三四行（她 2026-11-29 截图）。
+    const flush = () => {
+      if (!buf.length) return;
+      rows.push(buf.length === 1 ? { k: "wide", it: buf[0], id: buf[0].id } : { k: "pair", pair: buf, id: buf[0].id });
+      buf = [];
+    };
     list.forEach(it => {
       if (it.fold) { flush(); rows.push({ k: "fold", it, id: it.id }); return; }
       if (it.thumb) { flush(); rows.push({ k: "wide", it, id: it.id }); return; }
@@ -525,9 +531,7 @@
       wallRows(list).map(r => r.k === "fold" ? h(FoldSlip, { key: r.id, t, it: r.it, onUser })
         : r.k === "wide" ? h("div", { key: r.id, "data-wk": "nestwallwide" }, h(Slip, { t, it: r.it, onOpen, wide: true }))
         : h("div", { key: r.id, "data-wk": "nestwallpair", className: "flex items-start", style: { gap: 12 } },
-            r.pair.map(it => h("div", { key: it.id, className: "flex-1 min-w-0" }, h(Slip, { t, it, onOpen }))),
-            // 落单的那一张不许撑满整行：补一个空格子，宽度跟旁边一样
-            r.pair.length === 1 ? h("div", { className: "flex-1 min-w-0" }) : null))); };
+            r.pair.map(it => h("div", { key: it.id, className: "flex-1 min-w-0" }, h(Slip, { t, it, onOpen })))))); };
 
   // ── 点进去那一页顶上的横幅（她 2026-11-29：「点进去的页面也弄好看点」）────────────
   //   原来是把墙上那张纸条放大、照旧歪着摆：标题、署名、关注、日期散在四角，
