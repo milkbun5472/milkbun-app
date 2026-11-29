@@ -12760,7 +12760,13 @@ async function runProbeInner(p, ctx, probe) {
     ? "你就是「" + ((ctx.char && ctx.char.name) || "TA") + "」本人。下面是完整设定和实际已知的上下文。这次只写未说出口的内心片段，按任务输出合法 JSON。" : head;
   const sceneHead = probe.voiceScene
     ? "你就是「" + ((ctx.char && ctx.char.name) || "TA") + "」本人。按下方现场事实和完整设定，写真实说出口的话；当前说话对象由现场任务确定。输出严格按 JSON。" : head;
-  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + buildBundle(ctx) + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + probeBiLine(ctx.char, probe) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
+  // TA 亲口说话的那几处（戳卡面、情书、悄悄话、朋友圈……）也要「这个人是谁」的后两层（她 2026-11-29「戳戳卡面带上人设反八股声纹那一套了吗」）：
+  //   语气锚（语气和年龄感照人设、惯性不算成长）、整张卡（别只演卡上最响的那个词）。单聊／群聊／一起学都有，公共推演这条原来没有。
+  //   长出来的自我那层已经带着整张卡的就不再发一遍
+  const _bundle = buildBundle(ctx);
+  const _voiceLayers = (probe.voice || probe.voiceThought || probe.voiceScene) && !ctx.notRoleplay
+    ? "\n\n" + PERSONA_REGISTER_ANCHOR + (_bundle.indexOf(WHOLE_CARD_RULE) < 0 ? "\n\n" + WHOLE_CARD_RULE : "") : "";
+  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + probeBiLine(ctx.char, probe) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
   // 她 2026-08-29：「全部 token 放开」。天花板不是预付款——按次计费下给大不多花一分钱，
   // 给小了只会截断正文，思考型模型的推理也从这里扣。默认 2600 是历史遗留，
   // 好几个推演（相册 25 张、书架 30 本）都被它悄悄截过。

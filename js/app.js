@@ -6081,7 +6081,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 按角色 + 适用范围检索世界书注入文本（scope: chat/subjects/debate/lifestyle/diary）
   // 画图那一口拿「生图」世界书（engine.js imgLorePart 读它）。只此一处挂
   window.__loreImg = (charIds, sceneText) => loreImgText(loreRef.current, charIds, sceneText);
-  const loreFor = (char, scope) => loreForContext(scope || "chat", char ? [char.id] : [], char ? recentChatText(char) : "");
+  // extra：除了最近聊天，再拿这段去对按话题触发的条目（邮票卡、番外这类：卡面写的事也该翻得出相关的世界书，她 2026-11-29「还有世界书」）
+  const loreFor = (char, scope, extra) => loreForContext(scope || "chat", char ? [char.id] : [], (char ? recentChatText(char) : "") + (extra ? "\n" + extra : ""));
   const yanqiuWallFor = (char, ctxOpts) => {
     const y = ledgerYanqiu();
     if (!y || !char || String(y.id) !== String(char.id) || !window.YanqiuContinuity) return "";
@@ -7228,7 +7229,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     nickname: ((charTitleRef.current || {})[char.id] || {}).text || "",
     coupleArchive: coupleArchiveFor(char.id),
     // 世界书：按当前角色 + 近期对话做关键词/绑定/范围/优先级检索式注入（第2步引擎），不再是一整团
-    worldbook: loreFor(char, (ctxOpts && ctxOpts.loreScope) || "chat"),   // 邮票册写卡递 offline：读线下那半（她 2026-10-26）
+    worldbook: loreFor(char, (ctxOpts && ctxOpts.loreScope) || "chat", ctxOpts && ctxOpts.loreText),   // 邮票册写卡递 offline：读线下那半（她 2026-10-26）
     // 长出来的自我（心上毕业念想凝成的自我认知，她拍板常驻当人设活体延伸）：多数角色为空=零成本，引擎里封顶400字
     personaGrown: (window.HeartKit && desiresRef.current[char.id]) ? HeartKit.personaText(desiresRef.current[char.id]) : "",
     personaEvolve: PERSONA_EVOLVE_IDS.includes(char.id), // B：这个角色是否开启软层成长（白名单）
@@ -19430,7 +19431,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 写卡的上下文：IF、生日、纪念日这几种衣服不从衣柜挑——上下文里那段「你的衣柜」会叫他「穿什么只从衣柜里真有的挑」，
   //   跟「照这个节穿」打架，写出来全是常服（她 2026-11-04）。这几种就不带衣柜那段
   const STAMP_FREE_FIT = c => c && (c.kind === "if" || c.kind === "bday" || c.kind === "mybday" || c.kind === "anniv");
-  const stampCtx = (char, cards) => { const x = ctxFor(char, { loreScope: "offline" }); return (cards || []).every(STAMP_FREE_FIT) ? Object.assign({}, x, { carryLog: "" }) : x; };
+  // 卡上写的事一起拿去对世界书的关键词（标题、主题、开头、结局那几句）
+  const stampLoreText = cards => (cards || []).map(c => c && [c.theme, c.text && c.text.name, c.text && (c.text.highlight || c.text.line || c.text.open || c.text.narration)].filter(Boolean).join(" ")).join("\n").slice(0, 2000);
+  const stampCtx = (char, cards) => { const x = ctxFor(char, { loreScope: "offline", loreText: stampLoreText(cards) }); return (cards || []).every(STAMP_FREE_FIT) ? Object.assign({}, x, { carryLog: "" }) : x; };
   // 写卡的 JSON 坏了多半是正文里带了没转义的英文引号或换行（她 2026-11-05：「解析失败：{"cards":[{"name":"月圆夜的狼爪"…」）：
   //   逐字走一遍，在字符串里碰到的引号后面不是 , } ] : 的，就当成正文里的引号转义掉；换行转成 \n
   const stampLooseJSON = (raw, noSplit) => {
@@ -19565,7 +19568,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const tx = card0.text, me = userName(meOf(char.id));
       const ends = (tx.sections || []).filter(x => x && (x.end || x.hidden)).map(x => "「" + (x.title || "") + "」" + (x.beats || []).filter(b => b && b.who !== "pick").slice(-3).map(b => String(b.text || "").slice(0, 80)).join(" / ")).join("\n");
       const had = (card0.extras || []).filter(x => x.text && x.id !== xid).map(x => "「" + (x.title || "") + "」" + (x.gist || "")).slice(-10);
-      const d = await runProbe(offlineApiFor(char.id), ctxFor(char, { loreScope: "offline" }), { voice: true,
+      const d = await runProbe(offlineApiFor(char.id), stampCtx(char, [card0]), { voice: true,
         logFrom: "邮票册·写剧情", instruction: STAMP_CORE() + stampVoice(char) + stampBi(char) + "她想给你这张" + card0.rarity + "「" + (tx.name || "") + "」写一段番外。" + stampKindLine(card0, char)
           + "\n这张卡写的是：" + String(tx.gist || tx.highlight || "").slice(0, 200) + (ends ? "\n它的几个结局：\n" + ends.slice(0, 900) : card0.rarity === "SR" ? "\n那件事：\n" + [tx.open, tx.rest, tx.sequel].filter(Boolean).join("\n").slice(0, 900) : "")
           + (wish0 ? "\n她点了题，想看的是：「" + wish0 + "」。就写这个，落到这张卡的故事和你们真实的关系里；她说得不细的地方由你补。" : "")
@@ -19617,7 +19620,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const stampReshot = async card => {
     const char = characters.find(x => x.id === card.charId), tx = card.text; if (!char || !tx) return false;
     const what = card.rarity === "R" ? [tx.narration, tx.thought].filter(Boolean).join("\n") : card.rarity === "SSR" ? (tx.highlight || tx.line || tx.gist || "") : [tx.open, tx.line].filter(Boolean).join("\n");
-    const d = await runProbe(offlineApiFor(char.id), ctxFor(char, { loreScope: "offline" }), { voice: true,
+    const d = await runProbe(offlineApiFor(char.id), stampCtx(char, [card]), { voice: true,
       instruction: "邮票册里你这张" + card.rarity + "「" + (tx.name || "") + "」的卡面要重画，只重写画卡面用的那段分镜，卡上的字不动。这张卡写的那一刻：\n" + String(what).slice(0, 600)
         + (tx.shot ? "\n原来的分镜：" + String(tx.shot).slice(0, 400) + "\n换一种写法，别照抄。" : "")
         + (card.drawErr && /safety|policy|审核|违规|内容|sensitive|reject/i.test(card.drawErr) ? "\n上次画的时候被图像站的审核拒了：画面写得含蓄一点，不写血、伤口、武器、裸露、过于亲密的身体接触这类容易被拦的东西，换成别的方式表达同一个意思。" : "")
@@ -19629,7 +19632,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const stampPoke = async (card, side) => {
     const char = characters.find(x => x.id === card.charId); if (!char || !card.text) return null;
-    const d = await runProbe(apiFor(char.id), ctxFor(char), { voice: true,
+    const d = await runProbe(apiFor(char.id), stampCtx(char, [card]), { voice: true,
       instruction: "她在「邮票册」里有一张你的 SSR 卡「" + (card.text.name || "") + "」，已经陪你升满了。现在她拿手指戳卡面上的你。"
         + (side === "duo" ? "这一面是满级的双人卡面，画里是你们俩。" : side === "solo" ? "这一面是满级的卡面，画的是这段剧情结局那一刻的你。" : "")
         + "写她戳你头、戳你胸口、戳你手的时候，卡面上的你会说的话，每处四句，各不一样，短，照你的性子、你此刻和她的关系。"
