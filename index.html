@@ -775,7 +775,24 @@
           window.__pendingNotif = e.data;
           if (window.__openFromNotif) window.__openFromNotif(e.data.charId, e.data.screen, e.data.roomId);
         }
+        // 新版在后台下齐了（sw.js）。不说一声的话，开着的这一页还是旧的，她得把 app 关掉重开才换——
+        //   主屏图标打开的那种连地址栏都没有，很多人就一直停在老版本上（她 2026-11-29 转来群里那条）。
+        if (e.data && e.data.type === "SHELL_READY") showNewVersionBar();
       });
+      function showNewVersionBar() {
+        if (document.getElementById("__nv")) return;
+        var d = document.createElement("div");
+        d.id = "__nv";
+        d.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:2147483646;"
+          + "display:flex;align-items:center;gap:10px;background:#1f2937;color:#f3f4f6;padding:11px 12px;border-radius:12px;"
+          + "font:13px/1.5 -apple-system,system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.3)";
+        d.innerHTML = '<div style="flex:1">新版已经下好了<div style="font-size:11px;opacity:.7;margin-top:2px">现在换过去不会动到你的任何东西</div></div>'
+          + '<button id="__nv_go" style="min-height:34px;padding:0 14px;border:0;border-radius:9px;background:#f3f4f6;color:#1f2937;font:13px -apple-system,system-ui,sans-serif">换</button>'
+          + '<button id="__nv_x" aria-label="先不换" style="min-height:34px;width:34px;border:0;border-radius:9px;background:transparent;color:#f3f4f6;font-size:16px;opacity:.6">×</button>';
+        document.body.appendChild(d);
+        document.getElementById("__nv_go").onclick = function () { location.reload(); };
+        document.getElementById("__nv_x").onclick = function () { d.remove(); };
+      }
     });
   }
 </script>
