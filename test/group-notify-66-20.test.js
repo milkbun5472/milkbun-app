@@ -15,7 +15,7 @@ test("群里那几条真的报出去了，旁观群走同一条路", () => {
   assert.ok(i > 0, "群那一路没报");
   const seg = app.slice(i, i + 500);
   assert.match(seg, /title: \(group && group\.name\) \|\| "群聊"/, "标题不是群名，锁屏上认不出是哪个群");
-  assert.match(seg, /body: \(spk\.name \? spk\.name \+ "：" : ""\) \+ gBubbles\[j\]/, "正文没带是谁说的");
+  assert.match(seg, /body: \(spk\.name \? chAnonName\(group, groupChatsRef\.current\[groupId\], spk\.id, spk\.name\) \+ "：" : ""\) \+ gBubbles\[j\]/, "正文没带是谁说的");
   assert.match(seg, /groupId: groupId/, "没带群 id，点开落不到那个群");
   // ⚠️它必须挂在【逐泡真的冒出来】那一处，不是攒完一起报
   assert.ok(app.indexOf("ReactDOM.flushSync(reveal); else reveal();") < i, "没挂在逐泡提交之后");

@@ -68,7 +68,7 @@ test("旁观群和她旁观的两人私聊不发这一段（她本来就不在�
 // ── 那道闸写在代码里，就得真拦得住 ──────────────────────────────
 test("「没变就别刷屏」那道闸不再被换个标点骗过去", () => {
   assert.match(E, /function sameActLine\(a, b\)/, "闸抽成了公共的一份");
-  assert.equal((A.match(/sameActLine\(/g) || []).length, 2, "单聊和群聊两处都走它");
+  assert.equal((A.match(/sameActLine\(/g) || []).length, 3, "单聊（首行＋逐条动作行）和群聊三处都走它");
   assert.ok(A.indexOf("if (_line !== _prevAct)") < 0, "单聊那处的裸比较要撤掉");
   assert.ok(A.indexOf("if (gActionNow !== _gprevAct)") < 0, "群聊那处的裸比较要撤掉");
 });

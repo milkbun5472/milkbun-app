@@ -21,7 +21,7 @@ test('敲击图片独立保存并能恢复木鱼，实际敲击仍写原计数',
   c.setWidgetLook('muyu',{tapImageRef:'iv_fixture'});assert.equal(saved.muyu.tapImageRef,'iv_fixture');
   c.setWidgetLook('muyu',{tapImageRef:null});assert.equal(saved.muyu,undefined);
   let stored,idx=0;const values=[];
-  Object.assign(c,{useTheme:()=>({}),resolveImg:()=>'/fixture.png',useState:init=>{const i=idx++;values[i]=typeof init==='function'?init():init;return[values[i],v=>values[i]=typeof v==='function'?v(values[i]):v]},useRef:()=>({current:null}),useEffect:()=>{},localStorage:{getItem:()=>null,setItem:(key,value)=>{assert.equal(key,'x_muyu');stored=JSON.parse(value)}},setTimeout:()=>1,clearTimeout:()=>{},navigator:{},h:(tag,props,...children)=>({tag,props,children}),F_BODY:'serif',F_MONO:'monospace'});
+  Object.assign(c,{useTheme:()=>({}),resolveImg:()=>'/fixture.png',useState:init=>{const i=idx++;values[i]=typeof init==='function'?init():init;return[values[i],v=>values[i]=typeof v==='function'?v(values[i]):v]},useRef:()=>({current:null}),useEffect:()=>{},localStorage:{getItem:()=>null,setItem:(key,value)=>{assert.equal(key,'x_muyu');stored=JSON.parse(value)}},setTimeout:()=>1,clearTimeout:()=>{},navigator:{},h:(tag,props,...children)=>({tag,props,children}),F_BODY:'serif',F_MONO:'monospace',muyuToday:()=>'2026-01-01'});
   c.F_DISPLAY='serif';vm.runInContext(fn('MuyuWidget'),c);
   const tree=c.MuyuWidget({imageRef:'iv_fixture'});
   const nodes=[];const walk=n=>{if(!n||typeof n!=='object')return;if(Array.isArray(n))return n.forEach(walk);nodes.push(n);walk(n.children)};walk(tree);

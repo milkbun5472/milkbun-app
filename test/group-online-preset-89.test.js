@@ -11,5 +11,5 @@ test("群聊线上也能挑文风预设：同一段话、同一个挑选块，�
   assert.match(a, /gs\.onlinePresetOn && gs\.onlinePresetId && window\.StylePresets \? "\\n\\n" \+ onlinePresetBlock\(/);
   assert.match(c, /onSave\(\{ apiId: gApiId, offlineApiId: gOffApiId, onlinePresetOn: gPresetOn, onlinePresetId: gPresetId,/);
   assert.match(c, /gCard\(\{ title: "线上也用文风预设"[^\n]*\}, null,\n\s*h\(OfflineStylePresetSection, \{ t, presetOn: gPresetOn/);
-  assert.match(a, /body = h\(GroupThread, \{\n\s*onOpenStyleLab: goStyleLab,/);
+  assert.match(a, /body = h\(GroupThread, \{\n(?:[^\n]*\n){0,40}?    onOpenStyleLab: goStyleLab,/);
 });

@@ -105,8 +105,8 @@ test("哑弹修好了：七个游戏引擎真的拿得到 keepGameMemory", () =>
 });
 
 test("这一局是从哪间房邀出来的：自己从架上挑的一律算主线", () => {
-  assert.match(games, /fromRoom\.current = \{ roomId: entry\.roomId \|\| "", personId: entry\.characterId \|\| "" \}/);
-  assert.match(games, /onClick: function \(\) \{ fromRoom\.current = null; setGame\(g\); \}/, "自己挑一局的时候没把上一次那间房清掉");
+  assert.match(games, /setSession\(null\); fromRoom\.current = \{ roomId: entry\.roomId \|\| "", personId: entry\.characterId \|\| "" \}/);
+  assert.match(games, /onClick: function \(\) \{ if \(g\.onPick\) return g\.onPick\(\); fromRoom\.current = null; setGame\(g\); \}/, "自己挑一局的时候没把上一次那间房清掉");
   // ⚠️那一戳也要写进 config：存档存的是 config，从架上「继续上一局」回来时 session 是新造的
   assert.match(games, /const cfg = Object\.assign\(\{\}, config, \{ room: fromRoom\.current \|\| null \}\);/);
   assert.match(app, /setGameEntry\(\{ key: "game_" \+ Date\.now\(\), gameKey: m\.gameKey \|\| "", characterId: activeChar\.id, roomId: activeRoomId \|\| "main" \}\)/,
