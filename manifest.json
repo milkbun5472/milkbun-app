@@ -1,7 +1,7 @@
 {
   "name": "ARCHIVE",
   "short_name": "ARCHIVE",
-  "start_url": "./index.html?launch=90.381",
+  "start_url": "./index.html?launch=90.382",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
