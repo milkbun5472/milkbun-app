@@ -25,7 +25,7 @@ test("四处都告诉模型有 me 这一档；她资料里没外貌也没参考�
   assert.match(engine, /\.concat\(o\.me \? \["me（你给 " \+ uName \+ " 拍的照片/);
   assert.equal((app.match(/photoCapLine\([^\n]*me: canShootMe\([^)]+\)/g) || []).length, 2, "单聊、群聊的 photoCapLine 都要传");
   assert.match(app, /photoMe: _offPhotoOn && canShootMe\(char\.id\) \? \(\(povFor\(char\) \|\| \{\}\)\.tier \|\| true\) : false,/);
-  assert.match(app, /photoMe: _gShooters\.length > 0 && canShootMe\("g:" \+ group\.id\)/);
+  assert.match(app, /photoMe: !_gSpect && _gShooters\.length > 0 && canShootMe\("g:" \+ group\.id\)/);
   assert.match(engine, /if \(canMe\) kinds\.push\("\*\*me\*\*="/);
   assert.match(engine, /\(session\.photoMe \? "｜me" : ""\)/);
   assert.match(app, /kind === "me" && !canShootMe\(char && char\.id\)\n      \? "TA 帮你拍的这张画的是你/);

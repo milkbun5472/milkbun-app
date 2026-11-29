@@ -9602,6 +9602,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 合照必须两张参考照都在，否则降级成「她替TA拍的单人照」——绝不一张真一张编。
     let kind = wantMe ? "me" : ["other", "duo", "group"].includes(arg.kind) ? arg.kind : "self";
     if (kind === "duo" && !offlinePhotoCanDuo(char)) kind = "other";
+    // 旁观群她不在场：拍她、跟她合照一律不成立，照他自己那张拍
+    if (groupId && (kind === "me" || kind === "duo") && groupSpectating(groups.find(g => String(g.id) === String(groupId)))) kind = "self";
     // 「两个人都在」只是给他自己说要拍照时用来判的；她亲手点的「我俩合照」就是合照（群友 2026-11-25：点合照每次都出自拍——现拍的场景描述里没写她的名字，被这一句降成了自拍）
     if (kind === "duo" && !arg.third && !arg.explicit && typeof photoDuoSaid === "function" && !photoDuoSaid(scene, userName(profileFor(char.id) || profile))) kind = "self";
     let cast = kind === "group" ? (arg.cast || []) : null;
@@ -9617,7 +9619,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (named.length) {
         const meW = groupId ? "g:" + groupId : char.id, meC = meOf(meW) || {};
         const meRow = { id: "__me", name: meC.name || "我", appearance: meC.appearance, refPhoto: meC.refPhoto, outfit: sceneMeOutfit(groupId ? { groupId } : { scopeKey }), closet: myClosetText(meW) };
-        const herIn = kind === "me" || kind === "duo", himIn = kind === "self" || kind === "duo" || said(char);
+        const _spect = groupId && groupSpectating(groups.find(g => String(g.id) === String(groupId)));
+        const herIn = !_spect && (kind === "me" || kind === "duo"), himIn = kind === "self" || kind === "duo" || said(char);
         const people = (himIn ? [char] : []).concat(named).concat(herIn ? [meRow] : []);
         if (people.every(c => c.refPhoto)) {
           if (people.length >= 2) { kind = "group"; cast = people.map(c => c.id === "__me" ? c : { id: c.id, name: c.name, appearance: c.appearance, refPhoto: c.refPhoto }); }
@@ -9739,7 +9742,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const groupOfflineShotNow = async (groupId, mode) => {
     const group = groups.find(g => String(g.id) === String(groupId));
     if (!group) return;
-    const them = mode === "them", third = !!mode;
+    const them = mode === "them" || groupSpectating(group), third = !!mode || groupSpectating(group);   // 旁观群她本来就不在场：怎么拍都不带她
     const withRef = groupMembers(group).filter(c => c && c.refPhoto);
     const gMe = them ? null : meOfGroup(groupId);
     const cast = withRef.slice(0, (gMe && gMe.refPhoto) ? GROUP_SHOT_MAX - 1 : GROUP_SHOT_MAX)
@@ -10834,11 +10837,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // 合照另要两张参考照都在；多人合影要凑得齐两个人的参考照。
       const _gShooters = ((typeof imgApiReady === "function") && imgApiReady()) && !osFor("g_" + group.id).noAutoShot   // 群线下设置里关了「他们会自己拍照」
         ? (gCtx.members || []).filter(c => c && (c.appearance || c.refPhoto) && !photoCooldownState(_gWindow, c.id).cooling) : [];
-      const _gMe = meOfGroup(group.id) || {};
+      // 旁观群她不在场（她 2026-11-29 群友：旁观群拍的照片里还是有她）：拍照这一格里不给「拍她／跟她合照」，合影也不算她
+      const _gSpect = groupSpectating(group);
+      const _gMe = _gSpect ? {} : (meOfGroup(group.id) || {});
       const _gDuo = _gShooters.filter(c => c.refPhoto && _gMe.refPhoto);
       const _gGroupOk = _gShooters.filter(c => c.refPhoto).length + (_gMe.refPhoto ? 1 : 0) >= 2;
       const beats = await generateOfflineGroup(groupOfflineApiFor(group.id), { ...gCtx, clockId: "g:" + group.id }, { ...effectiveSess, sayZhNames: (gCtx.members || []).filter(c => c && !c.npc && (settingsFor(c.id) || {}).bilingual).map(c => (typeof memberLabel === "function" ? memberLabel(gCtx.members, c) : c.name)), signal: _abort.signal, msgs: _gWindow, imageDataUrls: gOffImageDataUrls,
-        photoMembers: _gShooters.map(c => c.name), photoDuoMembers: _gDuo.map(c => c.name), photoMe: _gShooters.length > 0 && canShootMe("g:" + group.id), photoGroupOk: _gGroupOk, priorSummary: effectiveSess.summary || "", narr: osNarr("g_" + group.id), taste: effectiveSess.taste || osTaste("g_" + group.id), lengthMode: osFor("g_" + group.id).lengthMode || "natural", looseOld: osFor("g_" + group.id).looseOld, writeMode: osFor("g_" + group.id).writeMode === "novel" ? "novel" : "beats", maxTokens: osFor("g_" + group.id).maxTokens || 3200, minWords: osFor("g_" + group.id).minWords, rerollAvoid: effectiveSess.rerollAvoid || "" });
+        photoMembers: _gShooters.map(c => c.name), photoDuoMembers: _gDuo.map(c => c.name), photoMe: !_gSpect && _gShooters.length > 0 && canShootMe("g:" + group.id), photoGroupOk: _gGroupOk, priorSummary: effectiveSess.summary || "", narr: osNarr("g_" + group.id), taste: effectiveSess.taste || osTaste("g_" + group.id), lengthMode: osFor("g_" + group.id).lengthMode || "natural", looseOld: osFor("g_" + group.id).looseOld, writeMode: osFor("g_" + group.id).writeMode === "novel" ? "novel" : "beats", maxTokens: osFor("g_" + group.id).maxTokens || 3200, minWords: osFor("g_" + group.id).minWords, rerollAvoid: effectiveSess.rerollAvoid || "" });
       if (beats && !(effectiveSess && effectiveSess.rerollAvoid) && typeof stampGain === "function") stampGain("beat");   // 邮票册：群线下一拍
       if (_abort.signal.aborted) return;             // 她点叉断掉了：回来的这几拍不落地
       // 只重写一个人那一段：拿他那几段并成一段，原地换掉那一条，前后别人的都不动
@@ -10885,7 +10890,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           let _cast = null;
           if (_shooter && b.photo.kind === "group") {
             const withRef = [_shooter].concat((gCtx.members || []).filter(c => c.id !== _shooter.id)).filter(c => c && c.refPhoto);
-            const _gm = meOfGroup(group.id) || {};
+            const _gm = groupSpectating(group) ? {} : (meOfGroup(group.id) || {});
             _cast = withRef.slice(0, _gm.refPhoto ? GROUP_SHOT_MAX - 1 : GROUP_SHOT_MAX).map(c => ({ id: c.id, name: c.name, appearance: c.appearance, refPhoto: c.refPhoto }));
             if (_gm.refPhoto) _cast.push({ id: "__me", name: _gm.name || "我", appearance: _gm.appearance, refPhoto: _gm.refPhoto, outfit: sceneMeOutfit({ groupId: group.id }), closet: myClosetText("g:" + group.id) });
           }

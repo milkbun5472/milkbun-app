@@ -15,3 +15,11 @@ test("群线下「只拍他们（我不入镜）」：点名单里没有她", ()
   const comp = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
   assert.match(comp, /"data-part": "them"/); assert.match(comp, /"只拍他们（我不入镜）"/);
 });
+test("旁观群线下拍照不带她（她 2026-11-29 群友）", () => {
+  assert.match(app, /const _gMe = _gSpect \? \{\} : \(meOfGroup\(group\.id\) \|\| \{\}\);/);
+  assert.match(app, /photoMe: !_gSpect && _gShooters\.length > 0/);
+  assert.match(app, /const _gm = groupSpectating\(group\) \? \{\} : \(meOfGroup\(group\.id\) \|\| \{\}\);/);
+  assert.match(app, /const them = mode === "them" \|\| groupSpectating\(group\)/);
+  assert.match(app, /const herIn = !_spect && \(kind === "me" \|\| kind === "duo"\)/);
+  assert.match(app, /if \(groupId && \(kind === "me" \|\| kind === "duo"\) && groupSpectating\(/);
+});
