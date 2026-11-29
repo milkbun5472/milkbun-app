@@ -49,8 +49,9 @@ test("模型调用只临时展开这一批新发的真照片（封顶 FRESH_IMG_
   assert.ok(i > 0 && j > i, "公共那一份不见了");
   const ex = engine.slice(i, j);
   assert.match(ex, /const pick = freshImageRefs\(list,/);
-  assert.match(ex, /await imgVaultFetchBlob\(ref\)/);
-  assert.match(ex, /await blobToDataUrl\(blob\)/);
+  assert.match(ex, /await imageRefToDataUrl\(ref\)/);   // 取图收进公共那一处（2026-11-29）
+  assert.match(engine, /let blob = await imgVaultFetchBlob\(r\);/);
+  assert.match(engine, /if \(blob\) return await blobToDataUrl\(blob\);/);
   assert.match(ex, /\{ imageDataUrls \}/);
   assert.match(app, /const aiMessages = await expandMessageImages\(g\.map\(m => \(\{ role: m\.role, content: m\.content, _imageRefs: m\._imageRefs \}\)\), FRESH_IMG_CAP, _imgMeta\);/);
   assert.match(app, /真实照片已作为视觉输入附在本条消息上/);
@@ -69,7 +70,7 @@ test("线上群聊也发送真图，并让本轮所有成员看到同一份视�
   // 照片卡改走 ChfImg（img_ 读本机图库，iv_ 仍走 resolveImg 从 IndexedDB 取像素）
   assert.match(components, /h\(ChfImg, \{ k: m\.imageRef/);
   assert.match(components, /const u = isIdb \? u0 : \(typeof resolveImg === "function" \? resolveImg\(k\) : k\);/);
-  assert.match(app, /const groupImageRefs = _gPick\.refs;/);
+  assert.match(app, /const groupImageDataUrls = await freshImageDataUrls\(tail,/);
   assert.match(app, /groupImageDataUrls\.length \? \{ imageDataUrls: groupImageDataUrls \}/);
   assert.match(app, /请所有在场成员直接看图后自然回应/);
 });
@@ -83,7 +84,7 @@ test("单人和群线下都能展示真图，临时附这一批新发的给模�
   assert.equal((components.match(/onClick: sendPhoto, disabled: !photoImg \|\| sending/g) || []).length, 1, "发送按钮实现只保留一份");
   assert.match(app, /const offImageDataUrls = \[\]/);
   assert.match(app, /const gOffImageDataUrls = \[\]/);
-  assert.equal((app.match(/= freshImageRefs\(_g?[wW]indowMsgs|= freshImageRefs\(_gWindow/g) || []).length, 2, "两处线下都走 freshImageRefs");
+  assert.equal((app.match(/await freshImageDataUrls\((_windowMsgs|_gWindow),/g) || []).length, 2, "两处线下都走公共的 freshImageDataUrls");
   assert.match(engine, /用户刚展示了真实照片/);
   assert.match(engine, /用户刚给在场所有人展示了真实照片/);
 });

@@ -8946,6 +8946,32 @@ function freshImageRefs(list, refsOf, isReply, cap) {
   }
   return { refs: old.reverse(), dropped: 0 };
 }
+// 一张图从存的地方取出来、变成发给模型看的 data URL（她 2026-11-29「做公共的跟聊天读图一起」）：
+//   data: 原样；iv_ 图库双路取、取不到等一拍再取（吞图案）；img_ 照片仓。单聊、群聊、线下、群线下、联机房都走这一个
+async function imageRefToDataUrl(ref) {
+  const r = String(ref || "");
+  if (!r) return null;
+  if (r.indexOf("data:") === 0) return r;
+  try {
+    if (r.indexOf("iv_") === 0 && typeof imgVaultFetchBlob === "function") {
+      let blob = await imgVaultFetchBlob(r);
+      if (!blob) { await new Promise(rs => setTimeout(rs, 450)); blob = await imgVaultFetchBlob(r); }
+      if (blob) return await blobToDataUrl(blob);
+      console.warn("[img] vault miss after retries:", r); return null;
+    }
+    if (typeof idbImgGet === "function") { const blob = await idbImgGet(r); return blob ? await blobToDataUrl(blob) : null; }
+  } catch (e) { console.warn("[img] expand failed:", r, e); }
+  return null;
+}
+// 这一轮该给 TA 看的那几张（freshImageRefs 挑）→ data URL 一串；onDropped(n)：一次发太多、只给看了最后几张
+async function freshImageDataUrls(list, refsOf, isReply, onDropped) {
+  const pick = freshImageRefs(list || [], refsOf, isReply);
+  if (pick.dropped && onDropped) onDropped(pick.dropped);
+  const out = [];
+  for (const ref of pick.refs) { const u = await imageRefToDataUrl(ref); if (u) out.push(u); }
+  return out;
+}
+if (typeof window !== "undefined") { window.imageRefToDataUrl = imageRefToDataUrl; window.freshImageDataUrls = freshImageDataUrls; }
 async function expandMessageImages(msgs, budget, meta) {
   const list = Array.isArray(msgs) ? msgs : [];
   const pick = freshImageRefs(list, m => (m && Array.isArray(m._imageRefs)) ? m._imageRefs : [], m => !!m && m.role === "assistant", budget);
@@ -8957,21 +8983,8 @@ async function expandMessageImages(msgs, budget, meta) {
     const imageDataUrls = [];
     for (const ref of (Array.isArray(_imageRefs) ? _imageRefs : [])) {
       if (!allowed.has(ref)) continue;
-      try {
-        if (String(ref).indexOf("data:") === 0) imageDataUrls.push(ref);
-        else if (String(ref).indexOf("iv_") === 0) {
-          // 吞图案根治(单11):IDB+内存缓存双路取图,仓库写后立读装聋也拿得到本会话新图;
-          // 仍留一拍重试兜跨会话冷读
-          let blob = await imgVaultFetchBlob(ref);
-          if (!blob) { await new Promise(rs => setTimeout(rs, 450)); blob = await imgVaultFetchBlob(ref); }
-          if (blob) imageDataUrls.push(await blobToDataUrl(blob));
-          else console.warn("[img] vault miss after retries:", ref);
-        } else if (typeof idbImgGet === "function") {
-          // 照片仓（自拍、他发的照片、商品图 img_…）：原来这一类一律跳过——他发出去的照片、她的自拍，模型从来没真看到过
-          const blob = await idbImgGet(ref);
-          if (blob) imageDataUrls.push(await blobToDataUrl(blob));
-        }
-      } catch (e) { console.warn("[img] expand failed:", ref, e); }
+      // 取图只此一处（imageRefToDataUrl）：图库 iv_ 双路取＋重试，照片仓 img_ 也认
+      const u = await imageRefToDataUrl(ref); if (u) imageDataUrls.push(u);
     }
     return { ...rest, ...(imageDataUrls.length ? { imageDataUrls } : {}) };
   }));

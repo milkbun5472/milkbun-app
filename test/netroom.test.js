@@ -435,7 +435,7 @@ test("一起说：房间那一层照单人那份（几方、面具、记录）�
   assert.match(s, /只能是 甲 \/ 乙 之一/);
   assert.match(s, /你认识的 小莉 在这个房间里用的名字是「莉莎」/);
   assert.match(s, /甲：开心/);
-  assert.ok(src.includes('[{ role: "user", content: "接着房里的话往下说。" }]'));
+  assert.ok(src.includes('[Object.assign({ role: "user", content: "接着房里的话往下说。" }, images.length ? { imageDataUrls: images } : {})]'));   // 料全在 system，user 只留一句触发（房里有新图就挂在这一句上）
 });
 
 test("一起说：整次一个 turnId，重新说整批重来", () => {

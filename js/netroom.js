@@ -2564,6 +2564,11 @@
       let ref = ""; try { ref = await imgToVault(img); } catch (e) {}
       post(Object.assign(base(), { ts: Date.now(), type: "photo", x: { desc: ph.scene, img, imageRef: ref } }));
     };
+    // 读图（群里 2026-11-29 许愿「联机的时候 char 可以读图」）：跟单聊群聊同一处挑图取图（engine.js freshImageDataUrls）——
+    //   这几位上次开口之后房里新发的照片（谁发的都算），一次太多只看最后几张；照片带的是压过的 data:，别人发的也看得到
+    const roomImages = (msgs, ids) => typeof freshImageDataUrls === "function"
+      ? freshImageDataUrls((msgs || []).filter(m => !m.sys && !m.recalled), m => (m && m.type === "photo" && m.x && (m.x.img || m.x.imageRef)) ? [m.x.img || m.x.imageRef] : [], m => !!m && m.kind === "char" && ids.indexOf(m.charId) >= 0,
+          () => props.toast && props.toast("房里一次发的图太多，这一轮只看了最后几张")) : Promise.resolve([]);
     const speak = async (c, rerollId) => {
       const char = charsById[c.id];
       if (!char || busy[c.id]) return;
@@ -2583,7 +2588,8 @@
         const ctx0 = props.ctxFor(char, { chat: true, roomText }), ctx = c.recent ? ctx0 : Object.assign({}, ctx0, { recentChat: "", pastOffline: "" });
         ctx.roomEcho = "";   // 房间自己的记录已经整份在下面了，不再带一遍
         const emotes = props.emotesFor ? props.emotesFor(char.id) : [];
-        const d = await runProbe(p, ctx, { voice: true, tag: "netroom",
+        const images = await roomImages(cur.msgs, [char.id]);
+        const d = await runProbe(p, ctx, { voice: true, tag: "netroom", images,
           instruction: Core.lineInstruction(cur, { id: char.id, name: char.remark || char.name, you: props.youFor ? props.youFor(char.id) : "" },
             { stamp: props.stampFor ? ts => props.stampFor(char.id, ts) : null, now: Date.now(), game: gameStateFor(char.id), presence: presence(), watch: watchNow(), known: Core.knownLine(Core.loadKnown(), char.id, cur, Date.now()), emotes: emotes.map(e => e.keyword), targets: talkTargets(cur), acts: Object.assign(actPrompt([char.id]), { photo: actPrompt([char.id]).photo.length > 0 }), listen: listenNow(), boardText: boardText(cur) }),
           schemaHint: "{\"say\":[\"气泡1\",\"气泡2\"],\"quote\":\"（可选）Q编号\",\"emote\":\"（可选）\",\"pat\":\"（可选）\",\"vote\":\"（可选）\",\"pollNew\":\"（可选）\",\"askNew\":\"（可选）\",\"redpacket\":\"（可选）\",\"location\":\"（可选）\",\"voice\":\"（可选）\",\"namecard\":\"（可选）\",\"topic\":\"（可选）\",\"song\":\"（可选）\",\"photo\":\"（可选）\"}", maxTokens: 12000, signal: ac.signal });
@@ -2651,7 +2657,8 @@
           { stamp: props.stampFor ? ts => props.stampFor(lead.id, ts) : null, now: Date.now(), known: (K => mine.map(c => Core.knownLine(K, c.id, cur, Date.now(), c.name)).join(""))(Core.loadKnown()),
             presence: presence(), watch: watchNow(), targets, cast, game: gameStateFor(null), acts: actPrompt(mine.map(c => c.id)), listen: listenNow(), boardText: boardText(cur) });
         // 料全在 system，user 只留一句触发（prompt-send-shape）；几个人各说几条，按人数给足
-        const raw = await callAI(p, sys, [{ role: "user", content: "接着房里的话往下说。" }], { use: "chat", logLabel: "联机·一起说", maxTokens: Math.min(32000, 12000 + 4000 * mine.length), signal: ac.signal });
+        const images = await roomImages(cur.msgs, mine.map(c => c.id));
+        const raw = await callAI(p, sys, [Object.assign({ role: "user", content: "接着房里的话往下说。" }, images.length ? { imageDataUrls: images } : {})], { use: "chat", logLabel: "联机·一起说", maxTokens: Math.min(32000, 12000 + 4000 * mine.length), signal: ac.signal });
         if (ac.signal.aborted) return;
         const people = mine.map(c => charsById[c.id]);
         const got = Core.jointLines(raw, people, myNick());

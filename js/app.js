@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.414";
+const APP_VERSION = "v90.415";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -9895,11 +9895,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _timelineMsgs = _windowMsgs.concat(_onlineInterlude).concat(_onlineInterlude.length ? _offMarks.filter(m => m.ts > _firstOnline) : [])
         .sort((a, b) => (a.ts || 0) - (b.ts || 0));
       const offImageDataUrls = [];
-      const _oPick = freshImageRefs(_windowMsgs, m => (m && m.kind === "photo" && m.imageRef) ? [m.imageRef] : [], m => !!m && m.role === "char");
-      if (_oPick.dropped) toast("一次发的图太多，这一轮只给 TA 看了最后 " + FRESH_IMG_CAP + " 张", 4000);
-      for (const ref of _oPick.refs) {
-        try { const blob = await imgVaultFetchBlob(ref); if (blob) offImageDataUrls.push(await blobToDataUrl(blob)); } catch (e) {}
-      }
+      offImageDataUrls.push(...await freshImageDataUrls(_windowMsgs, m => (m && m.kind === "photo" && m.imageRef) ? [m.imageRef] : [], m => !!m && m.role === "char",
+        () => toast("一次发的图太多，这一轮只给 TA 看了最后 " + FRESH_IMG_CAP + " 张", 4000)));
       // 线下拍照：接了图像 API、这个人有外貌或参考照、没在冷却里才把 photo 这个能力给TA。
       // 冷却和线上共用一份 photoCooldownState（它认 role 是 char 还是 assistant）。
       const _offPhotoCool = photoCooldownState(workSess.msgs || [], null);
@@ -10823,11 +10820,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _gLastSum = Math.min(effectiveSess.lastSummarizedCount || 0, (effectiveSess.msgs || []).length);
       const _gWindow = _gLastSum > 0 ? (effectiveSess.msgs || []).slice(_gLastSum) : (effectiveSess.msgs || []); // 长群线下防失忆：早段用前情提要，只喂近窗明细
       const gOffImageDataUrls = [];
-      const _goPick = freshImageRefs(_gWindow, m => (m && m.kind === "photo" && m.imageRef) ? [m.imageRef] : [], m => !!m && m.role === "char");
-      if (_goPick.dropped) toast("一次发的图太多，这一轮只给大家看了最后 " + FRESH_IMG_CAP + " 张", 4000);
-      for (const ref of _goPick.refs) {
-        try { const blob = await imgVaultFetchBlob(ref); if (blob) gOffImageDataUrls.push(await blobToDataUrl(blob)); } catch (e) {}
-      }
+      gOffImageDataUrls.push(...await freshImageDataUrls(_gWindow, m => (m && m.kind === "photo" && m.imageRef) ? [m.imageRef] : [], m => !!m && m.role === "char",
+        () => toast("一次发的图太多，这一轮只给大家看了最后 " + FRESH_IMG_CAP + " 张", 4000)));
       const gCtx = ctxForGroupOffline(group);
       gCtx.dramaRule = groupDramaRule(group.id);
       // 思考链（v56.75）：群线下是一次调用写完所有人，谁的开关都算数——
@@ -17644,24 +17638,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const urgeNames = members.filter(c => rgOpts.urgeCharIds.includes(c.id)).map(c => c.name);
         if (urgeNames.length) userContent += "\n\n【这轮自然动念】" + urgeNames.join("、") + " 此刻先想在群里说点什么：由 TA 自然先开口，其他人可顺势接话。就当是自己想发了，系统触发、『想念值』这些都不存在。";
       }
-      const groupImageDataUrls = [];
-      // tail 就是上次有人开口之后她新发的那一批
-      const _gPick = freshImageRefs(tail, m => ((m.kind === "photo" || (m.kind === "selfie" && m.role === "user")) && m.imageRef) ? [m.imageRef] : (m.kind === "poll" && m.ask && m.ask.imageRef) ? [m.ask.imageRef] : [], () => false);
-      const groupImageRefs = _gPick.refs;
-      if (_gPick.dropped) toast("一次发的图太多，这一轮只给大家看了最后 " + FRESH_IMG_CAP + " 张", 4000);
-      for (const ref of groupImageRefs) {
-        try {
-          if (String(ref).indexOf("data:") === 0) groupImageDataUrls.push(ref);
-          // 本机图库的图（频道里上传的 img_chf_、通话画面 img_call_）拿回聊天里时也要真给大家看（她 2026-11-20 图片栏召回）
-          else if (String(ref).indexOf("img_") === 0 && typeof idbImgGet === "function" && typeof blobToDataUrl === "function") { const blob = await idbImgGet(ref); if (blob) groupImageDataUrls.push(await blobToDataUrl(blob)); }
-          else if (String(ref).indexOf("iv_") === 0 && typeof imgVaultFetchBlob === "function" && typeof blobToDataUrl === "function") {
-            // 群聊同装吞图案兜底(单11):双路取图+一拍重试,和私聊一致
-            let blob = await imgVaultFetchBlob(ref);
-            if (!blob) { await new Promise(rs => setTimeout(rs, 450)); blob = await imgVaultFetchBlob(ref); }
-            if (blob) groupImageDataUrls.push(await blobToDataUrl(blob));
-          }
-        } catch (e) {}
-      }
+      // tail 就是上次有人开口之后她新发的那一批；取图走公共那一处（imageRefToDataUrl：data:／iv_／img_ 都认）
+      const groupImageDataUrls = await freshImageDataUrls(tail, m => ((m.kind === "photo" || (m.kind === "selfie" && m.role === "user")) && m.imageRef) ? [m.imageRef] : (m.kind === "poll" && m.ask && m.ask.imageRef) ? [m.ask.imageRef] : [], () => false,
+        () => toast("一次发的图太多，这一轮只给大家看了最后 " + FRESH_IMG_CAP + " 张", 4000));
       phase = "等模型回复";
       // 思考链（v56.75）：群聊一次调用写完所有人，谁的开关都算数——
       // 在场任一成员开着就要（言秋那条线除外）。挂在这一轮最先冒出来的那条气泡上。
