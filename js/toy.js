@@ -225,8 +225,9 @@ function ToyConfig({ toast }) {
     (() => {
       let unlocked = false, chars = [], cs = {};
       try { unlocked = localStorage.getItem("x_toyUnlocked") === "1"; } catch (e) {}
-      try { chars = JSON.parse(localStorage.getItem("x_characters") || "[]"); } catch (e) {}
-      try { cs = JSON.parse(localStorage.getItem("x_chatSettings") || "{}"); } catch (e) {}
+      // 名单那几个键住在大仓库里（engine.js 的 ROSTER_KEYS），只能走 loadJSON
+      try { chars = loadJSON("x_characters", []); } catch (e) {}
+      try { cs = loadJSON("x_chatSettings", {}); } catch (e) {}
       const optIn = chars.filter(x => cs[x.id] && cs[x.id].toyEnabled).map(x => x.remark || x.name);
       const ai = (typeof window !== "undefined" && window.__toyArmed) || {};
       const armedName = ai.armed && ai.forId ? (((chars.find(x => x.id === ai.forId) || {}).remark) || ((chars.find(x => x.id === ai.forId) || {}).name) || "某位") : "";

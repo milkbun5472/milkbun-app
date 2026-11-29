@@ -1559,7 +1559,12 @@
     // 永远没有自动上云的资格——防「空壳以本地权威身份盖掉云端真存档」（2026-07-12 事故：
     // Mac 上近乎空白的 github.io 标签页 bootHadLocal=true 触发 autoPush，清掉了手机刚备份的云档）
     localMeaningful() {
-      try { return JSON.parse(localStorage.getItem("x_characters") || "[]").length > 0; } catch (e) { return false; }
+      // ⚠️必须跟【写它的那段】读同一个仓库（施工规则/stub-from-the-writer.md）：
+      //   x_characters 从 v90.389 起进了大仓库（engine.js 的 ROSTER_KEYS），localStorage 里不再有它。
+      //   直接 getItem 永远拿到 null → 这台手机永远判「没有角色」：autoPush 一声不吭地停摆，
+      //   autoPull 把她当成全新设备，每次开机都拿云端那份盖下来再 reload——开屏→加载中→闪回开屏，
+      //   进都进不去（她 2026-11-29 苹果壳）。loadJSON 读的才是真正存着它的那一层。
+      try { const cs = loadJSON("x_characters", []); return Array.isArray(cs) && cs.length > 0; } catch (e) { return false; }
     },
 
     // 本机是不是【一份过期很久的存档】：云端那行比本机最后一次同步【新出一天以上】，
