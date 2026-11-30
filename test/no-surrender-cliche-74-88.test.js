@@ -22,5 +22,6 @@ test("身体投降那一族：三处都只给判据、不点原句（线上反�
   assert.match(src, /身体整个投降了（身体哪一处一下子酥了、软了、麻了、化了，都是这一个模子）/);
   assert.match(src, /· 【被她打动的那一下】写她刚才具体做了什么、他那一下实际怎么了/);
   const line = src.slice(src.indexOf("const THOUGHT_VOICE ="), src.indexOf("\n", src.indexOf("const THOUGHT_VOICE =")));
-  assert.match(line, /不是报一个身体投降了的结果（身体哪一处一下子酥了、软了、麻了、化了，都是这一个模子）/);
+  // 心声这一格那半句 2026-11-30 删了（它教出「先把她那句话拎出来定个性」的固定开头）；线上、线下那两处照旧管着
+  assert.doesNotMatch(line, /被她打动的那一下/);
 });
