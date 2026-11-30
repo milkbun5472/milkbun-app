@@ -223,6 +223,21 @@
     const s = (list || [])[i];
     const url = useBlobUrl(s && ((all().find(x => x.id === s.id) || s).imgKey));   // 补了图换了键，现读一次才跟得上
     const rawUrl = useBlobUrl(s && (all().find(x => x.id === s.id) || s).photoKey);
+    // 存图（群友 2026-11-30「限时快拍里的图存不了」）：原来点了才去取图、再叫分享面板，iPhone 已经不认那是她点的那一下，面板不出；
+    //   而且失败了也照样说「存好了」。现在图一出来就先把文件备好，点下去当场交给分享面板，存没存成照实说
+    const fileOf = React.useRef({});
+    React.useEffect(() => { [[url, "限时动态"], [rawUrl, "照片"]].forEach(([u, nm]) => { if (!u || fileOf.current[u]) return;
+      fetch(u).then(r => r.blob()).then(b => { const ext = /png/.test(b.type) ? "png" : /webp/.test(b.type) ? "webp" : "jpg"; fileOf.current[u] = new File([b], nm + "." + ext, { type: b.type || "image/jpeg" }); }).catch(() => {}); }); }, [url, rawUrl]);
+    const saveNow = async (u, nm, after) => {
+      try {
+        let f = fileOf.current[u];
+        if (!f) { const b = await (await fetch(u)).blob(); f = new File([b], nm + ".jpg", { type: b.type || "image/jpeg" }); }
+        const via = typeof saveFile === "function" ? await saveFile(f) : "none";
+        if (via === "cancel") { window.__toast && window.__toast("取消了，没存"); return; }
+        if (after) after();
+        window.__toast && window.__toast(via === "share" ? "在分享面板里选「存储图像」就进相册了" : typeof savedWhere === "function" ? savedWhere(via) : "存好了");
+      } catch (e) { window.__toast && window.__toast("没存成：" + ((e && e.message) || e)); }
+    };
     React.useEffect(() => { if (s && viewer && String(s.by) !== String(viewer)) markSeen(s.id, viewer); }, [s && s.id]);
     // 有歌的那一条：一打开就放，翻走、关掉就停（她 2026-11-14「听能不能自动播放然后放顶上做横幅」）
     React.useEffect(() => {
@@ -312,7 +327,7 @@
             h("span", { style: { width: 4, height: 4, borderRadius: 999, background: "#fff" } }), h("span", { style: { width: 4, height: 4, borderRadius: 999, background: "#fff" } })),
           pMenu ? h("div", { "data-wk": "storyphotomenu", style: { position: "absolute", right: 0, bottom: "calc(100% + 6px)", minWidth: 112, padding: "4px 0", borderRadius: 10, background: "rgba(30,30,30,.92)", display: "flex", flexDirection: "column", zIndex: 5 } },
         cur.photoKey ? h("button", { "data-wk": "storybare", onClick: () => { setBare(v => !v); setPMenu(false); }, style: MI }, bare ? "显示字" : "隐藏字") : null,
-          cur.photoKey && rawUrl ? h("button", { "data-wk": "storyphotosave", onClick: async () => { try { const b = await (await fetch(rawUrl)).blob(); if (typeof saveFile === "function") await saveFile(new File([b], "照片.jpg", { type: "image/jpeg" })); window.__toast && window.__toast("存好了"); } catch (e) {} },
+          cur.photoKey && rawUrl ? h("button", { "data-wk": "storyphotosave", onClick: () => saveNow(rawUrl, "照片"),
             style: MI }, "存照片") : null,
           // 重画（她 2026-11-15）：照同一句描述再拍一张，卡照原稿重排；只给 TA 排过原稿的那种（没有原稿的再画会叠在旧图上）
           cur.photoKey && cur.raw && cur.photoDesc && window.__storyGenPhoto ? h("button", { "data-wk": "storyphotoredo", disabled: genBusy, onClick: async () => { setGenBusy(true); try { await window.__storyGenPhoto(cur); bump(x => x + 1); } finally { setGenBusy(false); } },
@@ -335,7 +350,7 @@
           h("div", { "data-wk": "storyreacts", className: "flex", style: { gap: 10, marginBottom: 8 } },
             ["❤️", "😂", "😮", "😢", "🔥", "👏"].map(e => h("button", { key: e, onClick: () => { react(s.id, viewer, e); onReply && onReply(s, e, "react"); onClose(); }, style: { fontSize: 24, opacity: ((cur.reacts || {})[viewer] && cur.reacts[viewer] !== e) ? .45 : 1 } }, e)),
             h("span", { style: { flex: 1 } }),
-            url ? h("button", { "data-wk": "storysave", onClick: async () => { try { const b = await (await fetch(url)).blob(); if (typeof saveFile === "function") await saveFile(new File([b], "限时动态.jpg", { type: "image/jpeg" })); markSaved(s.id, viewer); window.__toast && window.__toast("存好了"); } catch (e) {} },
+            url ? h("button", { "data-wk": "storysave", onClick: () => saveNow(url, "限时动态", () => markSaved(s.id, viewer)),
               style: { color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", opacity: .85 } }, "存图") : null),
           h("div", { className: "flex items-center", style: { gap: 8 } },
             h("input", { "data-wk": "storyreply", value: draft, onChange: e => setDraft(e.target.value), onKeyDown: e => { if (e.key === "Enter") send(); }, onFocus: () => setTyping(true), onBlur: () => setTyping(false), placeholder: "回复 " + nameOf(s.by) + "…",

@@ -8893,6 +8893,15 @@ async function saveFile(file, opt) {
       return "share";
     } catch (e) {
       if (e && (e.name === "AbortError" || /abort|cancel/i.test(String(e.message || ""))) && Date.now() - t0 > 1000) return "cancel";
+      // 「不是她刚点的那一下」（她 2026-11-30：限时动态、长图存不了）：先取图／画图花了时间，iPhone 不认这是点击换来的，分享面板不出。
+      //   这里统一兜：弹一下「准备好了」，她点「存」的那一下再开分享面板。全 app 存图都从 saveFile 过，一处管全部
+      if (e && e.name === "NotAllowedError" && !(opt && opt.retried) && typeof requestAppConfirm === "function") {
+        return await new Promise(res => {
+          const ok = requestAppConfirm("准备好了", "点「存」打开分享面板" + (/^image\//.test(file.type || "") ? "，在里面选「存储图像」就进相册了。" : "。"),
+            () => saveFile(file, Object.assign({}, opt || {}, { retried: true })).then(res, () => res("none")), "存", () => res("cancel"), { danger: false });
+          if (!ok) res("none");
+        });
+      }
       // 分享面板不吃这个文件（体积过大等），继续往下试普通下载
     }
   }

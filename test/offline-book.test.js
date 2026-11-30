@@ -18,3 +18,8 @@ test('长图画好先问一声再存：分享面板在她点「存」那一下�
   assert.match(l,/function askThenShare\(/); assert.match(l,/return askThenShare\(files\)/); assert.match(l,/const r = await askThenShare\(\[new File/);
   assert.match(l,/requestAppConfirm\("长图排好了"[^\n]*\{ danger: false \}\)/);
 });
+test('saveFile：分享面板因为「不是刚点的」被拒，就弹一下让她再点「存」',()=>{
+  const e=fs.readFileSync(__dirname+'/../js/engine.js','utf8'),i=e.indexOf('async function saveFile('),b=e.slice(i,i+2500);
+  assert.match(b,/e\.name === "NotAllowedError" && !\(opt && opt\.retried\)/); assert.match(b,/requestAppConfirm\("准备好了"/);
+  const st=fs.readFileSync(__dirname+'/../js/stories.js','utf8'); assert.match(st,/onClick: \(\) => saveNow\(url, "限时动态"/);
+});
