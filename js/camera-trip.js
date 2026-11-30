@@ -111,12 +111,22 @@
     movie: { bg: "radial-gradient(120% 60% at 50% 0%, #5a2333 0%, #2e1019 55%, #1c0a10 100%)", card: "rgba(255,255,255,.06)", ink: "#f7ece8", sub: "rgba(247,236,232,.58)", accent: "#f2c4b8", grad: "linear-gradient(135deg,#fbe3d8 0%,#e3a3a8 100%)", line: "rgba(255,255,255,.12)", soft: "rgba(242,196,184,.14)", inputBg: "rgba(255,255,255,.05)", glow: "rgba(227,163,168,.5)", shadow: "rgba(0,0,0,.6)", dark: true,
       hero: "linear-gradient(135deg,#3d2c3e 0%,#6b4258 55%,#b4775a 100%)" },
     worlds: { bg: "linear-gradient(180deg,#e6ecff 0%,#f3eeff 45%,#fbfaff 100%)", card: "#fff", ink: "#2c2a44", sub: "#8b88a8", accent: "#7b74f0", grad: "linear-gradient(135deg,#7fb4ff 0%,#a98bff 100%)", line: "#e7e4f7", soft: "#f1efff", inputBg: "#fbfaff", glow: "rgba(120,110,255,.6)", shadow: "rgba(90,80,180,.4)", dark: false,
-      hero: "linear-gradient(135deg,#7fb4ff 0%,#a98bff 60%,#e6a7f0 100%)" }
+      hero: "linear-gradient(135deg,#7fb4ff 0%,#a98bff 60%,#e6a7f0 100%)" },
+    // 漂流相机：牛皮纸和冲洗店的暖橙；巡演：后台暗场里一束紫光；真人秀：综艺花字的亮粉亮黄
+    drift: { bg: "#efe6d6", card: "#f8f2e7", ink: "#3b2f25", sub: "#8c7a66", accent: "#c8642a", grad: "linear-gradient(135deg,#e8873e 0%,#f2b45c 100%)", line: "rgba(59,47,37,.14)", soft: "rgba(200,100,42,.08)", inputBg: "transparent", glow: "rgba(200,100,42,.3)", shadow: "rgba(70,45,20,.35)", flat: true, dark: false,
+      hero: "linear-gradient(135deg,#b8562a 0%,#e8873e 55%,#f2c46c 100%)" },
+    tour: { bg: "radial-gradient(120% 60% at 50% 0%, #3a1f5c 0%, #1a0f2e 55%, #0c0716 100%)", card: "rgba(255,255,255,.06)", ink: "#f1ecff", sub: "rgba(241,236,255,.6)", accent: "#c9a6ff", grad: "linear-gradient(135deg,#a77bff 0%,#ff7ad9 100%)", line: "rgba(255,255,255,.12)", soft: "rgba(201,166,255,.14)", inputBg: "rgba(255,255,255,.05)", glow: "rgba(167,123,255,.5)", shadow: "rgba(0,0,0,.6)", dark: true,
+      hero: "linear-gradient(135deg,#2a1747 0%,#6a3fb5 55%,#ff7ad9 100%)" },
+    show: { bg: "linear-gradient(180deg,#fff0f6 0%,#fff8e8 60%,#fffdf8 100%)", card: "#fff", ink: "#3a2433", sub: "#9a7d8c", accent: "#ff4f8b", grad: "linear-gradient(135deg,#ff5f9e 0%,#ffc24b 100%)", line: "#f4e3ea", soft: "#fff0f5", inputBg: "#fffafc", glow: "rgba(255,79,139,.3)", shadow: "rgba(120,40,80,.3)", flat: true, dark: false,
+      hero: "linear-gradient(135deg,#ff5f9e 0%,#ff8f6b 55%,#ffc24b 100%)" }
   };
   const ICONS = {
     trip: ["M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2z", "M9 4.5v13", "M15 6.5v13"],
     movie: ["M4 8h16v11H4z", "M4 8l3-4h3l-3 4", "M10 8l3-4h3l-3 4", "M16 8l3-4h1"],
-    worlds: ["M12 3a9 9 0 100 18 9 9 0 100-18", "M3.5 9h17", "M3.5 15h17", "M12 3c-3 3-3 15 0 18", "M12 3c3 3 3 15 0 18"]
+    worlds: ["M12 3a9 9 0 100 18 9 9 0 100-18", "M3.5 9h17", "M3.5 15h17", "M12 3c-3 3-3 15 0 18", "M12 3c3 3 3 15 0 18"],
+    drift: ["M3 8h18v11H3z", "M8 8l1.5-3h5L16 8", "M12 11a2.5 2.5 0 100 5 2.5 2.5 0 100-5", "M17.5 10.5h1"],
+    tour: ["M12 3v10", "M9 13a3 3 0 106 0", "M5 21l3-6", "M19 21l-3-6", "M8 6l-3-2", "M16 6l3-2"],
+    show: ["M4 7h16v11H4z", "M8 3l4 4 4-4", "M8 12h3", "M8 15h6", "M16 11.5h1"]
   };
   const icon = (d, size, color) => h("svg", { viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: color || "#fff", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }, d.map((x, i) => h("path", { key: i, d: x })));
   function makeUI(wk, themeId) {
