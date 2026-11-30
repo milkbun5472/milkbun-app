@@ -89,3 +89,13 @@ test("界面：一次全存那一颗接上了，且写清了代价", () => {
   assert.ok(/一次把剩下 " \+ left \+ " 包都存了/.test(seg), "没有一次全存那一颗");
   assert.ok(/下载多个文件/.test(seg), "没说浏览器会问一句");
 });
+
+// 2026-11-30 她和群友都看不见那几颗：设置那一页把属性一个一个手抄给 DataConfig，
+// 新加的三个没抄进去。两头（设置页、搬家壳）都要有。
+test("设置页转交 DataConfig 时带上换包大小和接着存", () => {
+  const call = ui.slice(ui.indexOf("h(DataConfig, { characters: props.characters"));
+  const head = call.slice(0, call.indexOf("toast: props.toast"));
+  for (const k of ["onMediaSize: props.onMediaSize", "onExportMediaNext: props.onExportMediaNext", "onExportMediaAll: props.onExportMediaAll"]) {
+    assert.ok(head.includes(k), "设置页漏了 " + k);
+  }
+});
