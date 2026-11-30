@@ -3866,6 +3866,7 @@ function splitCardsAndLines(s) {
 //   模型换行时把「第一：」写在了上一行末尾，照换行一切，「第一」就跟着前一句走了。
 //   一泡的结尾是「第一／第二…／首先／其次／再者／最后」（后面可带：，）、而且后面还有下一泡，就挪到下一泡开头。
 const DANGLING_LEAD = /^([\s\S]*?[^\s，,：:])[\s，,]*((?:第[一二三四五六七八九十]+|首先|其次|再者|再次|最后|其一|其二|其三|此外|况且|何况|另外|还有|对了|怎么|为什么|难道|所以|但是|可是|不过|然后|而且|结果|行了|好了|算了|得了)[：:，,]?)\s*$/;
+const DANGLING_CLAUSE = /^([\s\S]*?[^\s，,])([\s，,]+)([\u4e00-\u9fff]{1,8}(?:的话|的时候))[，,]?\s*$/;
 const LEAD_NUMS = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
 function listGoesOn(lead, before) {
   const m = /^第([一二三四五六七八九十])/.exec(String(lead || ""));
@@ -3876,6 +3877,10 @@ function moveDanglingLeads(list) {
   const out = (Array.isArray(list) ? list : []).slice();
   for (let i = 0; i < out.length - 1; i++) {
     if (typeof out[i] !== "string" || typeof out[i + 1] !== "string") continue;
+    // 「……的话／……的时候」这种半句挂在上一泡尾巴（她 2026-11-30 截图：「还能让你看出曼妙来了 真要看的话」「本人不就在你面前站着呢么」）：
+    //   它是下一句的前提，跟着下一泡走；前面得隔着空格或逗号，原来用什么隔的，挪过去还用什么接
+    const cm = DANGLING_CLAUSE.exec(out[i]);
+    if (cm && cm[1].length >= 4) { out[i] = cm[1]; out[i + 1] = cm[3] + (/[，,]/.test(cm[2]) ? "，" : " ") + out[i + 1].replace(/^\s+/, ""); continue; }
     const m = DANGLING_LEAD.exec(out[i]);
     if (!m || m[1].length < 2) continue;
     // 得看得出是在列点：前面隔着逗号／空格，或者后面跟着冒号。「这是第一」「到最后」不挪。
