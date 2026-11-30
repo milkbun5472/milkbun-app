@@ -37,7 +37,7 @@ test("出屏：「标签 + 人写的字」那种拼法也要过 transShow", () =
 test("写字：角色亲口写的推演自动带双语规矩；规矩按「写给她看的」判", () => {
   const eng = fs.readFileSync(path.join(dir, "engine.js"), "utf8");
   assert.match(eng, /function probeBiLine\(char, probe\)/);
-  assert.match(eng, /\+ probeBiLine\(ctx\.char, probe\)/);
+  assert.match(eng, /probeBiLine\(ctx\.char, probe\)/);   // 推演那一类也接（她 2026-11-30 钱包流水），不是角色的（notRoleplay）不接
   assert.match(eng, /凡是 TA 亲手写、会摆到她眼前的文字】都算/);
 });
 // 她 2026-11-29「你去全部看一遍收成公共的」：自己劈、自己挂「译」、自己调翻译的那几份（邮票剧情、今天的信、星座签）都收进 transShow 了。
@@ -52,4 +52,12 @@ test("翻译只有一条出屏的路：transShow／TransText", () => {
     if (/["'>]译["'<]/.test(s)) own.push(f + " 自己画「译」");
   }
   assert.deepStrictEqual(own, [], "改成 transShow(文字)，别另写一份翻译显示");
+});
+test("推演那一类（钱包、网购单）也带双语规矩；钱包页出屏走 transShow", () => {
+  const eng = fs.readFileSync(path.join(dir, "engine.js"), "utf8");
+  const i = eng.indexOf("function probeBiLine("), b = eng.slice(i, i + 1500);
+  assert.doesNotMatch(b, /if \(!\(probe\.voice \|\| probe\.voiceThought \|\| probe\.voiceScene\)\) return ""/);
+  assert.match(eng, /ctx\.notRoleplay \? "" : probeBiLine\(ctx\.char, probe\)/);
+  const ui = fs.readFileSync(path.join(dir, "screens-ui.js"), "utf8"), j = ui.indexOf("function CharWallet("), w = ui.slice(j, ui.indexOf("\nfunction ", j + 10));
+  assert.ok((w.match(/transShow\(/g) || []).length >= 7);
 });
