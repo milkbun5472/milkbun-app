@@ -3873,6 +3873,8 @@ function listGoesOn(lead, before) {
   return k > 0 && String(before || "").indexOf("第" + LEAD_NUMS[k - 1]) >= 0;
 }
 function moveDanglingLeads(list) {
+  const DANGLING_IF = /^([\s\S]*?[^\s，,])([\s，,]+)((?:[照按依][你我他她这那](?:么|样|这么|那么|这样|那样)?[\u4e00-\u9fff]{1,4}|(?:要是|如果|假如|万一|既然)[\u4e00-\u9fff]{1,8}))[，,]?\s*$/;
+  const DANGLING_OK = /^([\s\S]*?[^\s，,])([\s，,]+)(行吧|好吧)[，,]?\s*$/;
   const DANGLING_CLAUSE = /^([\s\S]*?[^\s，,])([\s，,]+)([\u4e00-\u9fff]{1,8}(?:的话|的时候))[，,]?\s*$/;
   const out = (Array.isArray(list) ? list : []).slice();
   for (let i = 0; i < out.length - 1; i++) {
@@ -3880,6 +3882,10 @@ function moveDanglingLeads(list) {
     // 「……的话／……的时候」这种半句挂在上一泡尾巴（她 2026-11-30 截图：「还能让你看出曼妙来了 真要看的话」「本人不就在你面前站着呢么」）：
     //   它是下一句的前提，跟着下一泡走；前面得隔着空格或逗号，原来用什么隔的，挪过去还用什么接
     const cm = DANGLING_CLAUSE.exec(out[i]);
+    // 「照你这么夸／按他那样说／要是…／万一…」也是下一句的前提（她 2026-11-30 第二张截图：「…从哪儿翻出来的 照你这么夸」「等真哪天去了温泉」）
+    //   「行吧／好吧」隔着空格挂在句尾、下一泡从「反正／那／不过／但／可／既然」接着说的，是转到下一句的起头（同一张：「挪不开了 行吧」「反正现在人就在你眼前」）
+    const cm2 = !cm && (DANGLING_IF.exec(out[i]) || (/^\s*(反正|那|不过|但|可|既然)/.test(out[i + 1]) ? DANGLING_OK.exec(out[i]) : null));
+    if (cm2 && cm2[1].length >= 4) { out[i] = cm2[1]; out[i + 1] = cm2[3] + (/[，,]/.test(cm2[2]) ? "，" : " ") + out[i + 1].replace(/^\s+/, ""); continue; }
     if (cm && cm[1].length >= 4) { out[i] = cm[1]; out[i + 1] = cm[3] + (/[，,]/.test(cm[2]) ? "，" : " ") + out[i + 1].replace(/^\s+/, ""); continue; }
     const m = DANGLING_LEAD.exec(out[i]);
     if (!m || m[1].length < 2) continue;
