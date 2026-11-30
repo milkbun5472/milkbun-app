@@ -956,6 +956,45 @@ function onlinePresetBlock(text) {
 //   stream：边写边收，一直有字进来就不掐（连着 90 秒没字才算断，总时限 10 分钟，见 pumpSSE）；
 //   timeout：线路关了流式时只能干等整篇，等足 10 分钟。线下那两路自己管要不要流式，只借这个等待时间
 const LONG_WRITE = Object.freeze({ timeout: 600000, stream: true });
+// 按 App 单独指定线路（设置 → 模 → 文字模型 → 最底下收起来那一格）：x_appRoutes = { app 的 key: 线路 id }。
+//   认 App 只看这一枪记账用的名字（logLabel／调用栈认出来的／tag），跟调用记录里「干嘛」那一栏是同一个名字。
+//   角色、群单独挑过的专线优先：只有这一枪走的是全局那几条（主模型、线下、后台、小游戏）时才换。
+//   全局那几条的 id 和线路表由 app.js 每次渲染挂在 window.__routeCtx。
+const APP_ROUTE_APPS = Object.freeze([
+  { key: "moments", zh: "朋友圈", pre: ["朋友圈", "回你的朋友圈"] },
+  { key: "stories", zh: "限时动态", pre: ["限时动态"] },
+  { key: "forum", zh: "论坛", pre: ["论坛"] },
+  { key: "stamps", zh: "邮票册", pre: ["集邮"] },
+  { key: "camera", zh: "相机", pre: ["相机", "旅行", "照相馆"] },
+  { key: "fanfic", zh: "同人文", pre: ["同人"] },
+  { key: "theater", zh: "小剧场", pre: ["小剧场"] },
+  { key: "trpg", zh: "跑团", pre: ["跑团", "联机·跑团"] },
+  { key: "study", zh: "一起学", pre: ["一起学"] },
+  { key: "together", zh: "一起读／看／听", pre: ["一起读", "一起看", "一起听"] },
+  { key: "peek", zh: "查手机", pre: ["查手机", "给TA看手机"] },
+  { key: "diary", zh: "日记", pre: ["日记", "交换日记"] },
+  { key: "weekly", zh: "周刊", pre: ["周刊"] },
+  { key: "couple", zh: "情侣空间", pre: ["情侣", "情书"] },
+  { key: "tarot", zh: "塔罗／星盘", pre: ["塔罗", "星盘"] },
+  { key: "memory", zh: "记忆与总结", pre: ["记忆", "总结", "回忆卡"] },
+  { key: "assistant", zh: "秋秋", pre: ["秋秋"] }
+]);
+function appRouteKeyOf(label) {
+  const l = String(label || "").replace(/^同时在跑：/, "");
+  if (!l) return "";
+  const a = APP_ROUTE_APPS.find(x => x.pre.some(pp => l.indexOf(pp) === 0));
+  return a ? a.key : "";
+}
+function appRouteSwap(p, label, use) {
+  if (!p || use === "chat" || use === "offline" || use === "call") return p;
+  const key = appRouteKeyOf(label); if (!key) return p;
+  let map = {}; try { map = JSON.parse(localStorage.getItem("x_appRoutes") || "{}") || {}; } catch (e) { return p; }
+  const want = map[key]; if (!want) return p;
+  const ctx = (typeof window !== "undefined" && window.__routeCtx) || null;
+  if (!ctx || !Array.isArray(ctx.defaults) || ctx.defaults.indexOf(p.id) < 0) return p;
+  const q = (ctx.list || []).find(x => x && x.id === want);
+  return q || p;
+}
 async function callAI(p, system, messages, opts) {
   // opts.biFor：这一次写字的是谁（一个角色或几个）——开着双语的，system 末尾加上「原文 | 中文」那条（probeBiLine 那一份）
   if (opts && opts.biFor && typeof system === "string" && typeof probeBiLine === "function" && !/【双语】/.test(system)) {
@@ -969,6 +1008,8 @@ async function callAI(p, system, messages, opts) {
   if (!logFrom && !(opts && (opts.logLabel || opts.use || opts.tag)) && typeof callerFnOf === "function") { try { const _fn = callerFnOf(new Error().stack); if (_fn) logFrom = "其他·" + _fn; } catch (e) {} }
   // 没有线路就当场报，不进重试那一层（跟 callAIOnce 头一句同一个说法）
   if (!p) throw new Error("没有可用的文字模型，请到设置检查主模型或已选择的后台模型");
+  if (typeof appRouteSwap === "function") { try { const o1 = opts || {}, gate = typeof window !== "undefined" && window.AutoGate && window.AutoGate.currentShow ? window.AutoGate.currentShow() : "";
+    p = appRouteSwap(p, o1.logLabel || logFrom || gate || (typeof callTagLabel === "function" ? callTagLabel(o1.tag) : ""), String(o1.use || "")); } catch (e) {} }
   // ⚠️这两张表写在函数里面：好几条测试会把 callAI 单独抠出来跑，放外面就抠不到
   const TRANSIENT_ERR = /\b(502|503|504|520|521|522|523|524|529)\b|bad gateway|service unavailable|gateway time-?out|overloaded|too many requests|rate.?limit|temporarily unavailable|服务繁忙|负载|限流|unexpected token '?<|is not valid json|<!doctype|<html/i;
   // 配置问题（没填密钥、地址不对）不算「生成失败」要提醒的那种——后台活每分钟一次提醒只会刷屏

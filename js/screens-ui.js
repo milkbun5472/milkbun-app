@@ -7972,6 +7972,31 @@ function ModelFloatImgRow({ t, toast }) {
     img ? h("button", { onClick: () => put(""), style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, "换回旋钮") : null,
     img && window.ImgShapePick ? h(window.ImgShapePick, { value: shape, onChange: v => { setShape(v); saveJSON("x_modelFloatShape", v); try { window.dispatchEvent(new Event("lisa-modelfloatimg")); } catch (e) {} } }) : null);
 }
+// 按 App 单独指定线路：平时收着一行，点开才列各个 App。存 x_appRoutes，调用时在 js/engine.js appRouteSwap 换线路
+function AppRoutesBox({ t, profiles }) {
+  const [open, setOpen] = useState(false);
+  const [map, setMap] = useState(() => loadJSON("x_appRoutes", {}) || {});
+  const apps = typeof APP_ROUTE_APPS !== "undefined" ? APP_ROUTE_APPS : [];
+  const list = profiles || [];
+  const live = apps.filter(a => map[a.key] && list.some(p => p.id === map[a.key]));
+  const set = (k, id) => { const m = Object.assign({}, map); if (id) m[k] = id; else delete m[k]; setMap(m); saveJSON("x_appRoutes", m); };
+  const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+  return h("div", { "data-wk": "approutes", style: { marginTop: 16, border: "1px solid " + t.line, borderRadius: 10, background: t.bg2 } },
+    h("button", { "data-wk": "approuteshead", onClick: () => setOpen(!open), className: "w-full flex items-center justify-between active:opacity-70", style: { padding: "12px 14px", textAlign: "left" } },
+      h("span", null,
+        h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: fs(14), color: t.ink } }, "按 App 单独指定线路"),
+        h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(10.5), color: t.fog, marginTop: 2 } }, live.length ? live.length + " 个 App 单独指定了：" + live.map(a => a.zh).join("、") : "没单独指定，都跟着上面那几条走")),
+      h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub } }, open ? "收起" : "展开")),
+    open && h("div", { style: { padding: "0 14px 12px" } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: t.fog, lineHeight: 1.6, marginBottom: 8 } },
+        "给某个 App 挑一条线路，它自己跑、你点它的时候都走这条。角色或群在自己设置里单独挑过线路的，那个角色、那个群还是走它自己那条。单聊、群聊、线下、通话不归这里管。"),
+      apps.map(a => h("div", { key: a.key, "data-wk": "approuterow", className: "flex items-center justify-between", style: { gap: 10, padding: "7px 0", borderTop: "1px solid " + t.line } },
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.ink, flexShrink: 0 } }, a.zh),
+        h("select", { value: map[a.key] && list.some(p => p.id === map[a.key]) ? map[a.key] : "", onChange: e => set(a.key, e.target.value),
+          style: { minWidth: 0, maxWidth: "62%", fontFamily: F_BODY, fontSize: fs(12), color: t.ink, background: t.bg, border: "1px solid " + t.line, borderRadius: 6, padding: "5px 6px" } },
+          h("option", { value: "" }, "跟随原来的"),
+          list.map(p => h("option", { key: p.id, value: p.id }, (p.name || "未命名") + (p.model ? " · " + p.model : ""))))))));
+}
 function ApiConfig({
   profiles = [],
   activeId,
@@ -8170,7 +8195,8 @@ function ApiConfig({
       bgApiId, onSetBgApi, "跟随主模型", "无（记忆、日程这些后台活不跑）"),
     routeBox("翻译模型", "点「译」、外语消息自动摆中文时用哪条线路翻。不选就只走免费翻译；"
       + "选了一条，就先让它翻，翻不成再退回免费的。每翻一段调用一次这条线路，按它的价钱算，挑便宜的模型就行。",
-      transApiId, id => { saveJSON("x_transApi", id || null); setTransApiId(id || null); }, "不用（只走免费翻译）"));
+      transApiId, id => { saveJSON("x_transApi", id || null); setTransApiId(id || null); }, "不用（只走免费翻译）"),
+    h(AppRoutesBox, { t, profiles: list }));
     // 免打扰搬去「谁会自己动」（她 2026-11-24「从文字api那里移出来 放别的地方不放接哪些模型」）：它管的是谁什么时候不动，跟接哪条线路无关
     // MCP 搬去「接哪些模型」里单独一格（她 2026-11-23「从文字api里面移出来做一个单独格子，这个不好找」）：搬＝这儿删掉
   return /*#__PURE__*/React.createElement("div", null,

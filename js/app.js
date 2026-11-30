@@ -2638,6 +2638,8 @@ function App() {
   // 和设置页同一契约：不选跟随主模型，选了走独立线路；失效的显式选择不偷偷换线路。
   const bgActive = pickRoute(bgApiId, active);
   const bgActiveRef = useRef(bgActive); bgActiveRef.current = bgActive;
+  // 按 App 单独指定线路（js/engine.js appRouteSwap）：只换全局这几条，角色／群的专线不动
+  if (typeof window !== "undefined") window.__routeCtx = { defaults: [active, offlineActive, gameActive, bgActive].filter(Boolean).map(x => x.id), list: apiProfiles };
 
   const aShadowOwnerId = async () => {
     try { const user = window.Cloud && window.Cloud.getSessionUser && await window.Cloud.getSessionUser(); if (user && user.id) return user.id; } catch (e) {}
