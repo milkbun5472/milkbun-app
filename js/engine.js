@@ -12790,6 +12790,9 @@ function flatSchemaSalvage(raw, hint) {
 async function runProbe(p, ctx, probe) {
   let _from = ""; try { _from = callerLabelOf(new Error().stack); } catch (e) {}
   // 两张表都认不出、又没起 tag 的：拿它要干的那件事开头几个字当名字（她 2026-10-18 群里截图：一排「其他」看不出是什么）
+  // 调用点自己写了 logLabel 的就照它记（她 2026-11-30 截图：限时动态明明写了名字，记录里还是「其他·你们是恋人。你要发一条限时动…」）
+  if (probe && typeof probe === "object" && probe.logLabel && !probe.logFrom) probe = Object.assign({}, probe, { logFrom: String(probe.logLabel) });
+  // ⚠️iPhone 上调用栈过了 await 就断了（看不到是谁叫的），认人那张表只在电脑上灵：常跑的活自己写 logLabel 最稳
   if (!_from && probe && typeof probe === "object" && !probe.logFrom && !(typeof callTagLabel === "function" && callTagLabel(probe.tag))) {
     // 开头是日期、钟点的（她 2026-11-20 截图「其他·2026年11月20日周五2…」）：跳过去，拿后面真正要干的事起名
     const _ins = String(probe.instruction || "").replace(/【[^】]*】/g, "")   // 长的【】也去掉（2026-11-26：提示里一整段准则被当成名字弹了出来）
