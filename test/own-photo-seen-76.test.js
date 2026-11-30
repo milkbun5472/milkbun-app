@@ -15,5 +15,5 @@ test("只给他最近那一轮发的照片，挂到紧跟着的她的消息上�
   assert.match(app, /是你上一轮自己发出去的那张照片实际生成出来的样子/);
 });
 test("她的自拍也给他看（自拍存在 imgKey 上）", () => {
-  assert.match(app, /m\.imageRef \|\| \(m\.kind === "selfie" \? m\.imgKey : null\)/);
+  assert.match(app, /herImageRefsOf/);
 });

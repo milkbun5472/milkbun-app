@@ -8931,6 +8931,22 @@ async function imgVaultFetchBlob(ref) {
 //   ② 这一轮她没新发图：照旧只带最近 2 张旧的，TA 还能接着聊刚才那张，又不反复吞上下文。
 //   单聊、群聊、线下三处共用这一份（one-public-mechanism）。
 const FRESH_IMG_CAP = 6;
+// 她发进来、该给 TA 看的那几张图（她 2026-11-30「全部能发图回去的都抽成公共的」）：
+//   单聊、群聊、线下、群线下原来各认各的几种，邮票、商品图、请示图在有的地方认、有的地方不认。新增能带图的消息只加这一处
+function herImageRefsOf(m) {
+  if (!m || m.recalled) return [];
+  const his = m.role === "assistant" || m.role === "char";
+  const out = [];
+  if ((m.kind === "photo" || m.kind === "image") && m.imageRef) out.push(m.imageRef);
+  else if (!his) {
+    if (m.kind === "selfie" && (m.imageRef || m.imgKey)) out.push(m.imageRef || m.imgKey);
+    else if ((m.kind === "ask" || m.goodsImg || m.storyImg || m.kind === "takeout") && m.imageRef) out.push(m.imageRef);
+    else if (m.kind === "stampshare" && m.stamp && m.stamp.face) out.push(m.stamp.face);
+  }
+  if (!his && m.kind === "poll" && m.ask && m.ask.imageRef) out.push(m.ask.imageRef);
+  return out;
+}
+if (typeof window !== "undefined") window.herImageRefsOf = herImageRefsOf;
 function freshImageRefs(list, refsOf, isReply, cap) {
   const max = cap || FRESH_IMG_CAP, fresh = [];
   for (let i = list.length - 1; i >= 0; i--) {

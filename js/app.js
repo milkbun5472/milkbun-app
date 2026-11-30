@@ -9895,7 +9895,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _timelineMsgs = _windowMsgs.concat(_onlineInterlude).concat(_onlineInterlude.length ? _offMarks.filter(m => m.ts > _firstOnline) : [])
         .sort((a, b) => (a.ts || 0) - (b.ts || 0));
       const offImageDataUrls = [];
-      offImageDataUrls.push(...await freshImageDataUrls(_windowMsgs, m => (m && m.kind === "photo" && m.imageRef) ? [m.imageRef] : [], m => !!m && m.role === "char",
+      offImageDataUrls.push(...await freshImageDataUrls(_windowMsgs, herImageRefsOf, m => !!m && m.role === "char",
         () => toast("一次发的图太多，这一轮只给 TA 看了最后 " + FRESH_IMG_CAP + " 张", 4000)));
       // 线下拍照：接了图像 API、这个人有外貌或参考照、没在冷却里才把 photo 这个能力给TA。
       // 冷却和线上共用一份 photoCooldownState（它认 role 是 char 还是 assistant）。
@@ -10820,7 +10820,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _gLastSum = Math.min(effectiveSess.lastSummarizedCount || 0, (effectiveSess.msgs || []).length);
       const _gWindow = _gLastSum > 0 ? (effectiveSess.msgs || []).slice(_gLastSum) : (effectiveSess.msgs || []); // 长群线下防失忆：早段用前情提要，只喂近窗明细
       const gOffImageDataUrls = [];
-      gOffImageDataUrls.push(...await freshImageDataUrls(_gWindow, m => (m && m.kind === "photo" && m.imageRef) ? [m.imageRef] : [], m => !!m && m.role === "char",
+      gOffImageDataUrls.push(...await freshImageDataUrls(_gWindow, herImageRefsOf, m => !!m && m.role === "char",
         () => toast("一次发的图太多，这一轮只给大家看了最后 " + FRESH_IMG_CAP + " 张", 4000)));
       const gCtx = ctxForGroupOffline(group);
       gCtx.dramaRule = groupDramaRule(group.id);
@@ -14754,8 +14754,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             + (m.theirStick && (m.theirStick.emoji || m.theirStick.keyword) ? "\n【你往她这句上贴过一个 " + (m.theirStick.emoji || "表情包「" + m.theirStick.keyword + "」") + "；这是你做过的、真实发生过的事，不是谁说的话】" : "");
           // 合并连发的多条用户消息，兼容 Anthropic 等不允许连续同角色的接口
           // 她的图：照片/请示/商品图走 imageRef，她的自拍走 imgKey
-          const _uRef = (m.kind === "photo" || m.kind === "selfie" || m.kind === "ask" || m.goodsImg || m.storyImg) ? (m.imageRef || (m.kind === "selfie" ? m.imgKey : null))
-            : m.kind === "stampshare" && m.stamp && m.stamp.face ? m.stamp.face : null;   // 寄来的邮票：她寄的那一面卡面也给他看（她 2026-11-30「邮票册发回去他看得到图的吧」）
+          const _uRef = herImageRefsOf(m)[0] || null;   // 公共的一份：照片、自拍、请示、商品图、邮票卡面……   // 寄来的邮票：她寄的那一面卡面也给他看（她 2026-11-30「邮票册发回去他看得到图的吧」）
           // 他上一轮自己发出去的那张（她 2026-10-31：「他生图下一轮回复后能不能让他也看到实际生出来的画面」）：
           //   助手那一侧挂不了图（很多接口不收），挂到紧跟着的这一条她的消息上，写明是他自己发的那张
           const _own = _ownPicNext; _ownPicNext = null;
@@ -17640,7 +17639,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (urgeNames.length) userContent += "\n\n【这轮自然动念】" + urgeNames.join("、") + " 此刻先想在群里说点什么：由 TA 自然先开口，其他人可顺势接话。就当是自己想发了，系统触发、『想念值』这些都不存在。";
       }
       // tail 就是上次有人开口之后她新发的那一批；取图走公共那一处（imageRefToDataUrl：data:／iv_／img_ 都认）
-      const groupImageDataUrls = await freshImageDataUrls(tail, m => ((m.kind === "photo" || (m.kind === "selfie" && m.role === "user")) && m.imageRef) ? [m.imageRef] : (m.kind === "poll" && m.ask && m.ask.imageRef) ? [m.ask.imageRef] : [], () => false,
+      const groupImageDataUrls = await freshImageDataUrls(tail, herImageRefsOf, () => false,
         () => toast("一次发的图太多，这一轮只给大家看了最后 " + FRESH_IMG_CAP + " 张", 4000));
       phase = "等模型回复";
       // 思考链（v56.75）：群聊一次调用写完所有人，谁的开关都算数——

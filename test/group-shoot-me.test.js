@@ -12,7 +12,7 @@ test("app 里照这个群的面具画、走 drawGroupSelfie、画好挂进图片
   assert.match(app, /canShootMe\("g:" \+ groupId\)/);
   assert.match(app, /const mySelf = gPhotoKind === "myself" \|\| gPhotoKind === "myshot";/);
   assert.match(app, /if \(mySelf\) \{ try \{ const ref = await imgToVault\(await blobToDataUrl\(out\.blob\)\); if \(String\(ref \|\| ""\)\.indexOf\("iv_"\) === 0\) pGChat\(/);
-  assert.match(app, /\(m\.kind === "photo" \|\| \(m\.kind === "selfie" && m\.role === "user"\)\) && m\.imageRef/);
+  assert.match(app, /herImageRefsOf/);
 });
 test("群里她的那张靠右、挂她的头像", () => {
   assert.match(cmp, /"data-me": m\.role === "user" \? "1" : "0", "data-kind": m\.kind \|\| "", className: "py-1 flex items-start gap-2 " \+ \(m\.role === "user" \? "justify-end" : "justify-start"\)/);
