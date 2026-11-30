@@ -7,15 +7,21 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const svg = s => "url(\"data:image/svg+xml;base64," + Buffer.from(s.replace(/>\s+</g, "><")).toString("base64") + "\")";
-const NAME = "液态玻璃";
 const C = { ink: "#1C1C1E", sub: "rgba(28,28,30,.62)", fog: "rgba(60,60,67,.6)", blue: "#0A84FF", bg: "#EEF1F6" };
 
 // 玻璃三种：清（我的气泡）、蓝（他的气泡）、亮（按键、顶栏胶囊、卡片）
 const BLUR = (b, s = 1.5, l = 1.06) => `-webkit-backdrop-filter:blur(${b}px) saturate(${s}) brightness(${l}) !important;backdrop-filter:blur(${b}px) saturate(${s}) brightness(${l}) !important`;
 // 只留上沿一道亮光、下沿一道淡光，不再一圈白边（她 2026-11-30：「外面的 border 不好看」）
 const RIM = (c = "255,255,255", o = .95) => `inset 0 1px 1px rgba(255,255,255,${o}),inset 0 -1px 1.5px rgba(${c},.45)`;
-const G_CLEAR = `background:rgba(255,255,255,.03) !important;${BLUR(2.5)};box-shadow:${RIM()} !important;border:none !important`;
-const G_BLUE = `background:linear-gradient(180deg,rgba(90,160,255,.44),rgba(40,120,250,.52)) !important;${BLUR(2.5, 1.6, 1.04)};box-shadow:inset 0 1px 1px rgba(255,255,255,.55) !important;border:none !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,50,150,.3) !important`;
+// 两套：透（原来那套）／晴（她 2026-11-30 第二张参考图：我的是实一点的亮蓝、他的是奶白玻璃带一道细灰边）
+const VARIANTS = {
+  "液态玻璃": { clear: `background:rgba(255,255,255,.03) !important;${BLUR(2.5)};box-shadow:${RIM()} !important;border:none !important`,
+    blue: `background:linear-gradient(180deg,rgba(90,160,255,.44),rgba(40,120,250,.52)) !important;${BLUR(2.5, 1.6, 1.04)};box-shadow:inset 0 1px 1px rgba(255,255,255,.55) !important;border:none !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,50,150,.3) !important`,
+    tailMe: "rgba(40,120,250,.52)", tailTa: "rgba(255,255,255,.32)" },
+  "晴空玻璃": { clear: `background:rgba(255,255,255,.80) !important;${BLUR(6, 1.4, 1.03)};box-shadow:inset 0 1px 1px #fff,0 0 0 .6px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.05) !important;border:none !important`,
+    blue: `background:linear-gradient(180deg,rgba(60,160,255,.94),rgba(24,132,255,.94)) !important;${BLUR(6, 1.4, 1.03)};box-shadow:inset 0 1px 1px rgba(255,255,255,.45) !important;border:none !important;color:#fff !important;text-shadow:none !important`,
+    tailMe: "rgba(24,132,255,.94)", tailTa: "rgba(255,255,255,.80)" },
+};
 const G_BTN = `background:rgba(255,255,255,.55) !important;${BLUR(14, 1.8, 1.05)};box-shadow:${RIM()},0 3px 10px rgba(0,0,0,.10) !important;border:none !important`;
 const G_PANEL = `background:rgba(255,255,255,.62) !important;${BLUR(20, 1.8, 1.04)};box-shadow:${RIM()},0 8px 26px rgba(0,0,0,.12) !important;border:none !important`;
 const FONT = `font-family:-apple-system,"SF Pro Text","PingFang SC","Noto Sans CJK SC",sans-serif !important`;
@@ -37,6 +43,7 @@ const bubble = { myBg: "rgba(40,120,250,.48)", myText: "#fff", myBorder: "none",
 const layout = { bubble: "bubble", avatar: "all", name: false, gap: "normal", time: "show" };
 const CIRC = (w) => `width:${w}px !important;min-width:${w}px !important;height:${w}px !important;border-radius:50% !important;padding:0 !important;font-size:0 !important;color:transparent !important`;
 
+const build = (NAME, V) => { const G_CLEAR = V.clear, G_BLUE = V.blue;
 const css = `
 /* ───── ${NAME} · 底 ───── */
 /* 背景图她自己配：只给底色兜底，不写 background-image，不然盖掉她的图 */
@@ -82,8 +89,8 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 /* 尾巴那一侧的下角收成小圆角，尾巴只画在气泡外面那一截，不跟气泡叠出一块深色 */
 [data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="1"]{border-bottom-right-radius:4px !important}
 [data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]{border-bottom-left-radius:4px !important}
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="1"]::after{right:-10px !important;left:auto !important;background:rgba(40,120,250,.52) !important}
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]::after{left:-10px !important;right:auto !important;background:rgba(255,255,255,.32) !important;-webkit-mask:${svg(TAIL_L)} center/100% 100% no-repeat !important;mask:${svg(TAIL_L)} center/100% 100% no-repeat !important}
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="1"]::after{right:-10px !important;left:auto !important;background:${V.tailMe} !important}
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]::after{left:-10px !important;right:auto !important;background:${V.tailTa} !important;-webkit-mask:${svg(TAIL_L)} center/100% 100% no-repeat !important;mask:${svg(TAIL_L)} center/100% 100% no-repeat !important}
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:2px solid rgba(255,255,255,.7) !important;padding-left:8px !important;opacity:.8 !important}
 [data-wk="translatebody"]{border-top:1px solid rgba(255,255,255,.4) !important}
 [data-wk="translatebutton"]{border-radius:6px !important}
@@ -223,4 +230,6 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 
 const pack = { kind: "chat-look", v: 1, name: NAME, look: { bubble, layout, customCSS: css.trim() }, assets: {} };
 writeFileSync(join(here, NAME + "-美化.json"), JSON.stringify(pack));
-console.log("ok", css.length);
+console.log("ok", NAME, css.length);
+};
+Object.entries(VARIANTS).forEach(([n, v]) => build(n, v));
