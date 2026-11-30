@@ -10534,11 +10534,15 @@ async function ttsSynthOther(a, txt, vid, spd) {
       body: JSON.stringify({ text: body, model_id: a.elModel || "eleven_multilingual_v2", voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: Math.max(0.7, spd || 1) } })
     }, 60000);
   } else if (a.provider === "openai") {
-    r = await fetchT(ttsOaUrl(a), {
+    // 同一个 OpenAI 格式的语音口，别家托管的模型也走这儿（群友 2026-11-30 问 MOSS：硅基流动、Novita 都是 /v1/audio/speech）。
+    //   有的只出 wav 不出 mp3（Novita 的 MOSS）：mp3 被打回来（4xx）就改要 wav 再试一次，其余照旧
+    const oaReq = fmt => fetchT(ttsOaUrl(a), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.oaKey },
-      body: JSON.stringify({ model: a.oaModel || "gpt-4o-mini-tts", input: txt.replace(TTS_MARK_PAUSE, "…"), voice: vid || a.oaVoice || "alloy", response_format: "mp3", speed: Math.max(0.25, Math.min(4, spd || 1)) })
+      body: JSON.stringify({ model: a.oaModel || "gpt-4o-mini-tts", input: txt.replace(TTS_MARK_PAUSE, "…"), voice: vid || a.oaVoice || "alloy", response_format: fmt, speed: Math.max(0.25, Math.min(4, spd || 1)) })
     }, 60000);
+    r = await oaReq("mp3");
+    if (!r.ok && r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 403 && r.status !== 429) { const r2 = await oaReq("wav"); if (r2.ok) { r = r2; r._wav = true; } }
   } else {
     const body = txt.replace(TTS_MARK_PAUSE, "…");
     r = await fetchT((a.fishBase || "https://api.fish.audio") + "/v1/tts", {
@@ -10565,7 +10569,7 @@ async function ttsSynthOther(a, txt, vid, spd) {
   if (!blob || blob.size < 200) throw new Error("返回的音频是空的");
   // 中转常回 application/octet-stream：iPhone 认不出是声音，play() 既不响也不报错（她 2026-10-12 试 Fish：「没声音也没报错」）。
   //   两家要的都是 mp3，不是 audio/ 开头的一律当 mp3。
-  return /^audio\//i.test(blob.type || "") ? blob : new Blob([blob], { type: "audio/mpeg" });
+  return /^audio\//i.test(blob.type || "") ? blob : new Blob([blob], { type: r._wav ? "audio/wav" : "audio/mpeg" });
 }
 // 克隆音色：①上传一段干净人声（10s~5min，mp3/wav/m4a）→ file_id ②/v1/voice_clone 绑到自定 voice_id
 // 克隆成功后把 voice_id 填进角色档案「音色」即可用（按 MiniMax 规则克隆按次收费，具体看你账户计费页）
