@@ -33,7 +33,7 @@ test("调用记录里的名字都归进了某个 App（聊天、线下、通话�
   const G = JSON.parse(eng.match(/const CALL_FILE_LABEL = Object\.freeze\((\{[^\n]*\})\)/)[1]);
   const T = [...eng.match(/const CALL_TAG_LABEL = Object\.freeze\(\{([^\n]*)\}\)/)[1].matchAll(/:\s*"([^"]*)"/g)].map(m => m[1]);
   const s = make({}, ctx);
-  const NOT_APP = ["拍一拍后缀", "群线下", "场外问一句", "群里场外问一句", "通话", "问TA答不答应", "聊天回复", "重试", "群聊", "群投票", "拉黑反应", "页面配色", "线下照片", "线下小结", "线下改写", "生图标签", "日文注音", "翻译", "时刻", "加好友", "测试通知"];
+  const NOT_APP = ["拍一拍后缀", "群线下", "场外问一句", "群里场外问一句", "通话", "问TA答不答应", "聊天回复", "重试", "群聊", "群投票", "拉黑反应", "页面配色", "线下照片", "线下小结", "线下改写", "生图标签", "日文注音", "翻译", "时刻", "加好友", "测试通知", "电台"];
   const left = [...new Set([...Object.values(F), ...Object.values(G), ...T])].filter(x => !s.appRouteKeyOf(x) && !NOT_APP.includes(x));
   assert.deepStrictEqual(left, [], "这些调用没归进任何 App：加进 js/engine.js APP_ROUTE_APPS，或者确实是聊天本身的就加进上面 NOT_APP");
 });
