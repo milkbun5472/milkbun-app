@@ -6,3 +6,6 @@ assert.match(eng, /const LONG_WRITE = Object\.freeze\(\{ timeout: 600000, stream
 assert.match(eng, /grace != null \? grace : \(gotBytes > 2048 \? SILENCE_MS : FIRST_SILENCE_MS\)/);
 assert.match(eng, /gotBytes \+= \(chunk\.value && chunk\.value\.length\) \|\| 0;/);
 console.log("ok");
+// 写长文那几枪流起来以后中途停顿给 3 分钟；邮票册同时两路写（她 2026-11-30「重写好几张卡就容易被掐」）
+assert.match(eng, /\(opts && opts\.timeout >= 300000 \? 180000 : 90000\)/);
+assert.match(fs.readFileSync("js/app.js", "utf8"), /await Promise\.all\(\[lane\(\), lane\(\)\]\);/);
