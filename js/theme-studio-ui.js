@@ -509,11 +509,18 @@
         h("input", { ref: iconFiles, type: "file", accept: "image/*", multiple: true, onChange: chooseIcons, style: { display: "none" } })),
       section === "css" && h("div", null,
         h("div", { className: "flex items-center", style: { gap: 8, marginBottom: 10 } },
-          h("select", { value: page, onChange: e => setPage(e.target.value), style: { flex: 1, minWidth: 0, padding: "11px 12px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY } }, studio.PAGES.map(([k,l]) => h("option", { key: k, value: k }, l))),
+          h("select", { value: page, onChange: e => setPage(e.target.value), style: { flex: 1, minWidth: 0, padding: "11px 12px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY } }, studio.PAGES.map(([k,l]) => h("option", { key: k, value: k }, l + (String(k === "all" ? draft.globalCSS || "" : (draft.pageCSS || {})[k] || "").trim() ? " · 有 CSS" : "")))),
           h("button", { onClick: peek, disabled: page === "all", className: "shrink-0 active:opacity-70 disabled:opacity-35",
             style: { minHeight: 44, padding: "0 14px", borderRadius: 12, border: "1px solid " + t.ink, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", whiteSpace: "nowrap" } }, "去这一页看看")),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.fog, marginTop: -4, marginBottom: 10 } },
           page === "all" ? "「全 App」不是某一页——挑一页再点右边那颗。" : "点右边那颗直接跳到这一页看真的样子，底下会浮一条「回去改」送你回来。"),
+        // 哪几页还留着 CSS、一次清掉（群友 2026-11-30：导入的美化清了「全 App」那格，聊天页那格还在，对方气泡一直带着黑边）
+        (() => { const has = studio.PAGES.filter(([k]) => String(k === "all" ? draft.globalCSS || "" : (draft.pageCSS || {})[k] || "").trim());
+          if (!has.length) return null;
+          return h("div", { "data-wk": "csspagesleft", className: "flex flex-wrap items-center", style: { gap: 6, marginBottom: 10, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } },
+            "还有 CSS 的：", has.map(([k, l]) => h("button", { key: k, onClick: () => setPage(k), className: "active:opacity-70", style: { padding: "3px 9px", borderRadius: 999, border: "1px solid " + (page === k ? t.ink : t.line), color: t.ink, background: "transparent", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))" } }, l)),
+            h("button", { "data-wk": "cssclearall", onClick: () => { if (typeof requestAppConfirm === "function") requestAppConfirm("清空全部 CSS？", "「全 App」和每一页的 CSS 都清掉（只是草稿，点「保存」才生效）。图标、字体、壁纸、气泡不动。", () => patchDraft({ globalCSS: "", pageCSS: {} }), "清空", null, { danger: false }); else patchDraft({ globalCSS: "", pageCSS: {} }); },
+              className: "active:opacity-70", style: { marginLeft: "auto", padding: "3px 10px", borderRadius: 999, border: "1px dashed " + t.accent, color: t.accent, background: "transparent", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))" } }, "清空全部 CSS")); })(),
         // ── 这一页多大（v72.32，她 2026-09-20：「做拉条选大小」）──────────
         // ⚠️它放大的是整页（字、头像、间距一起按比例变），不是只有字——
         //   原因写在 theme-studio.js 的 cleanZoom 上面：这个 App 的字号全是内联 px，
