@@ -29609,7 +29609,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     toast("已转发到群聊");
   };
   // ficshare 卡片的 content：让这篇文的 title/CP/作者/节选落进聊天历史，角色以后回看/重roll 才认得出是同一篇
-  const ficShareContent = (s, note) => "[分享了一篇同人文]《" + s.title + "》｜CP：" + (s.cpText || "原创") + "｜作者：" + (s.author || "佚名") + (note ? "｜" + note : "") + (s.excerpt ? "｜开头：" + s.excerpt : "");
+  // 转发同人文时给 TA 读的那一截（群里 2026-11-30「只能看标题和前两句话」，她：「多一点点不用很多」）：
+  //   卡上照旧露开头一小截（excerpt）；content 里给开头六百来字，够看出写的是什么、什么味道，每轮也不多背一大段。私聊、群、追更新章三处同一份
+  const ficReadPart = text => { const t = String(text || ""); return t.slice(0, 600) + (t.length > 600 ? "……" : ""); };
+  const ficShareContent = (s, note) => "[分享了一篇同人文]《" + s.title + "》｜CP：" + (s.cpText || "原创") + "｜作者：" + (s.author || "佚名") + (note ? "｜" + note : "") + (s.read || s.excerpt ? "｜开头：" + (s.read || s.excerpt) : "");
   // 转发同人文到私聊：push 一张 ficshare 卡片 + 角色随口读后感（Phase 2 才把新章 context 喂给角色）
   const forwardLedgerToChat = (txnId, charId) => {
     const c = liveChars.find(x => x.id === charId);
@@ -29627,7 +29630,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 元认知：这篇是不是以 TA 为主角写的；TA 认不认识文里配对的另一位
     const cpIds = fic.cp || [];
     const isStar = cpIds.indexOf(toChar.id) >= 0;
-    pChat(toChar.id, p => [...p, { role: "user", kind: "ficshare", fic: share, content: ficShareContent(share, isStar ? "这篇是写你的" : ""), ts: Date.now(), read: false }]);
+    pChat(toChar.id, p => [...p, { role: "user", kind: "ficshare", fic: share, content: ficShareContent(Object.assign({}, share, { read: ficReadPart(excerpt) }), isStar ? "这篇是写你的" : ""), ts: Date.now(), read: false }]);
     toast("已转发给 " + (toChar.remark || toChar.name));
     // 【不自动回复】她要转完接着说话，说完按「回复」TA 再反应；是不是写 TA 的、配对认不认识，
     // content 里带了「这篇是写你的」标记 + 关系网本来就在 bundle 里，正常回复时 TA 演得出来。
@@ -29757,15 +29760,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const excerpt = ((fic.chapters || [])[0] || {}).content || fic.body || "";
     const cpNames = (fic.cp || []).map(id => { const c = characters.find(x => x.id === id); return c ? c.name : null; }).filter(Boolean);
     const share = { title: fic.title, author: fic.author || "佚名", tags: fic.tags || [], excerpt: String(excerpt).slice(0, 120), cpText: cpNames.length ? cpNames.join(" × ") : "原创" };
-    pGChat(group.id, p => [...p, { role: "user", kind: "ficshare", senderName: profile.name || "我", fic: share, content: ficShareContent(share), ts: Date.now() }]);
+    pGChat(group.id, p => [...p, { role: "user", kind: "ficshare", senderName: profile.name || "我", fic: share, content: ficShareContent(Object.assign({}, share, { read: ficReadPart(excerpt) })), ts: Date.now() }]);
     toast("已转发到群聊");
   };
   // 追更：把新章推给曾被转发看过这篇的角色，让 Ta 读后随口反应
   const notifyChapterToChars = async (fic, chapter, chapNo, charIds) => {
     const chs = (charIds || []).map(id => characters.find(c => c.id === id)).filter(Boolean);
     if (!chs.length) return;
-    const excerpt = String((chapter && chapter.content) || "").slice(0, 120);
-    chs.forEach(ch => { const ufShare = { title: fic.title + "（更新·第" + chapNo + "章）", author: fic.author || "佚名", excerpt: excerpt, cpText: "" }; pChat(ch.id, p => [...p, { role: "user", kind: "ficshare", fic: ufShare, content: ficShareContent(ufShare, "你之前看过这篇"), ts: Date.now(), read: false }]); });
+    const full = String((chapter && chapter.content) || ""), excerpt = full.slice(0, 120);
+    chs.forEach(ch => { const ufShare = { title: fic.title + "（更新·第" + chapNo + "章）", author: fic.author || "佚名", excerpt: excerpt, cpText: "" }; pChat(ch.id, p => [...p, { role: "user", kind: "ficshare", fic: ufShare, content: ficShareContent(Object.assign({}, ufShare, { read: ficReadPart(full) }), "你之前看过这篇"), ts: Date.now(), read: false }]); });
     toast("新章已同步给读过的角色");
     if (!active) return;
     const starIds = fic.cp || [];
