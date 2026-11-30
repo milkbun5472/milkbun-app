@@ -3866,7 +3866,6 @@ function splitCardsAndLines(s) {
 //   模型换行时把「第一：」写在了上一行末尾，照换行一切，「第一」就跟着前一句走了。
 //   一泡的结尾是「第一／第二…／首先／其次／再者／最后」（后面可带：，）、而且后面还有下一泡，就挪到下一泡开头。
 const DANGLING_LEAD = /^([\s\S]*?[^\s，,：:])[\s，,]*((?:第[一二三四五六七八九十]+|首先|其次|再者|再次|最后|其一|其二|其三|此外|况且|何况|另外|还有|对了|怎么|为什么|难道|所以|但是|可是|不过|然后|而且|结果|行了|好了|算了|得了)[：:，,]?)\s*$/;
-const DANGLING_CLAUSE = /^([\s\S]*?[^\s，,])([\s，,]+)([\u4e00-\u9fff]{1,8}(?:的话|的时候))[，,]?\s*$/;
 const LEAD_NUMS = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
 function listGoesOn(lead, before) {
   const m = /^第([一二三四五六七八九十])/.exec(String(lead || ""));
@@ -3874,6 +3873,7 @@ function listGoesOn(lead, before) {
   return k > 0 && String(before || "").indexOf("第" + LEAD_NUMS[k - 1]) >= 0;
 }
 function moveDanglingLeads(list) {
+  const DANGLING_CLAUSE = /^([\s\S]*?[^\s，,])([\s，,]+)([\u4e00-\u9fff]{1,8}(?:的话|的时候))[，,]?\s*$/;
   const out = (Array.isArray(list) ? list : []).slice();
   for (let i = 0; i < out.length - 1; i++) {
     if (typeof out[i] !== "string" || typeof out[i + 1] !== "string") continue;
