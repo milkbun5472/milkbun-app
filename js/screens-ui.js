@@ -6483,6 +6483,22 @@ function TtsApiConfig({ toast, characters, onAssignVoice }) {
   const set = patch => setC(saveTtsApi(patch));
   const [testing, setTesting] = useState(false);
   const [testErr, setTestErr] = useState(null);
+  // 「OpenAI 格式」也能拉模型列表（群友 2026-11-30「可以拉取模型吗」）：走文字模型那一支 fetchModelList，同一段报错
+  const [oaList, setOaList] = useState([]), [oaFetching, setOaFetching] = useState(false);
+  const pullOaModels = async () => {
+    if (oaFetching) return;
+    if (!c.oaKey) { window.__toast && window.__toast("先填密钥再拉"); return; }
+    setOaFetching(true);
+    try {
+      const all = await fetchModelList({ baseUrl: c.oaBase || "https://api.openai.com", apiKey: c.oaKey });
+      // 语音模型名里多半带 tts／speech／audio／voice；挑得出就只摆这些，挑不出（有的站名字不带）就全摆
+      const voiceish = (all || []).filter(m => /tts|speech|audio|voice|sound|moss|cosy|fish|index/i.test(m));
+      const show = voiceish.length ? voiceish : (all || []);
+      setOaList(show);
+      window.__toast && window.__toast(show.length ? "拉到 " + show.length + " 个" + (voiceish.length ? "语音模型" : "模型（这家没标哪些是语音的，全摆出来了）") + "，点模型框挑" : "这家没给模型列表，照文档自己填");
+    } catch (e) { window.__toast && window.__toast("没拉到：" + String((e && e.message) || e).slice(0, 120)); }
+    finally { setOaFetching(false); }
+  };
   const testAudRef = useRef(null);
   const testUrlRef = useRef(null);
   const testEpoch = useRef(0);
@@ -6599,7 +6615,10 @@ function TtsApiConfig({ toast, characters, onAssignVoice }) {
       c.provider === "openai" ? h("div", null,
         row("接口地址（官方或中转站给的地址，带不带 /v1 都行）", h("input", { "data-wk": "input", value: c.oaBase || "", onChange: e => set({ oaBase: e.target.value }), placeholder: "https://api.openai.com", style: inSt })),
         row("密钥 API Key", h("input", { "data-wk": "input", value: c.oaKey || "", onChange: e => set({ oaKey: e.target.value }), placeholder: "sk-…", type: "password", style: inSt })),
-        row("模型（可以自己填，照这家文档上的模型名）", voiceModelInput(c.oaModel, "gpt-4o-mini-tts", "oa-tts-models", [["gpt-4o-mini-tts", "推荐"], ["tts-1-hd", ""], ["tts-1", "快"]], v => set({ oaModel: v }), inSt)),
+        row("模型（可以自己填，照这家文档上的模型名；或者先拉一下列表）", h("div", null,
+          voiceModelInput(c.oaModel, "gpt-4o-mini-tts", "oa-tts-models", (oaList.length ? oaList.map(m => [m, ""]) : [["gpt-4o-mini-tts", "推荐"], ["tts-1-hd", ""], ["tts-1", "快"]]), v => set({ oaModel: v }), inSt),
+          h("button", { "data-wk": "ttsoapull", onClick: pullOaModels, disabled: oaFetching, className: "active:opacity-70 disabled:opacity-40", style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint, background: "transparent", border: "none", padding: 0 } }, oaFetching ? "拉取中…" : "拉取模型列表"),
+          oaList.length ? h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 6 } }, oaList.slice(0, 40).map(m => h("button", { key: m, "data-wk": "ttsoamodel", onClick: () => set({ oaModel: m }), className: "active:opacity-70", style: { padding: "4px 9px", borderRadius: 999, border: "1px solid " + (c.oaModel === m ? t.ink : t.line), color: t.ink, background: "transparent", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, m))) : null)),
         row("默认声音（试听和音色库里没写的地方用它）", h("input", { "data-wk": "input", value: c.oaVoice || "", onChange: e => set({ oaVoice: e.target.value }), placeholder: "alloy", style: inSt }))) : null,
       c.provider !== "minimax" ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 4, lineHeight: 1.5 } }, "声音 ID 去这家官网的声音库里挑或自己克隆，复制下来填进角色档案的「音色」。下面音色库里的「语速」对这家也管用；情绪模式和语气标记只有 MiniMax 认。") : null,
       c.provider === "minimax" ? h("div", null,
