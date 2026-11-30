@@ -21149,7 +21149,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             //   （她 2026-10-03 贴的那两张）。往前走≠退场：同一件事上更豁出去一层也是往前走。
             + "往前走不等于走开：同一件事上更深一层，一样是往前走——话越说越直、越说越软、从讲道理变成只剩一句求你、"
             + "从站着到坐下到不想动了、把原来不肯说的那句说出来。要紧的是【这一轮比上一轮多了点什么】，不是【换了个话题】。"
-            + "时间过去了、你做了点别的、想法变了、你决定不说了，当然也算——由你这个人决定走哪条，别挑一条省事的。"
+            + "时间过去了、你做了点别的、想法变了、想算了，当然也算——由你这个人决定走哪条，别挑一条省事的。"
         : "";
       // ⚠️这一处是【自己拼 system 的第二处】：buildBundle 那一份（人设全文/心情/好感/反八股）
       //   是白得的，可【单聊线上那一整套 ONLINE_CHAT_RULE_V2】是在聊天那个调用点另外 push 的——
@@ -21179,7 +21179,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }) : "";
       const raw = await callAI(apiFor(charId), blockBundleFor(char, chatKey) + "\n\n" + onlineRegisterLayer() + (freed
         ? "\n\n【场景】你之前被用户拉黑了，你发了解除申请，她刚刚同意、把你放出来了——从这一刻起你说的话她都收得到。按你这个人和刚才闹的那件事，说你这会儿真会说的话；也可以什么都不说（say 给空数组）。mode 填 mutter。"
-        : "\n\n【场景】用户把你拉黑了——你发的消息 Ta 暂时收不到，而你知道自己被拉黑了。" + progress + herLine + _blkAxes) + onlineRerollHint(rerollAvoid) + "\n完全代入「" + char.name + "」，按人设、此刻心情、对用户的好感说话。说完之后给这一轮归个档填进 mode：mutter=你只是自己在说话；angry=你是冲着她发火；appeal=你决定低头，想和好（填了它会真的给她发出一张『解除拉黑申请』，所以只有真想和好才填）。\n【输出】只输出 JSON：{\"mode\":\"mutter|angry|appeal\",\"say\":[\"气泡1\",\"气泡2\"],\"reason\":\"appeal 时的申请理由，否则 null\"" + BLOCK_STATE_SHAPE + "}" + BLOCK_STATE_SPEC, [{ role: "user", content: freed ? "（她解除了拉黑）" : "（你被拉黑了）" }], { maxTokens: 65000 });
+        : "\n\n【场景】用户把你拉黑了——你发的消息 Ta 暂时收不到，而你知道自己被拉黑了。" + progress + herLine + _blkAxes
+          // 她按了「回复」就是想看你说点什么（她 2026-11-30「不能强制它说话吗」）：不想多说，也是说出口的那一句（「算了」「……」都算）
+          + "\n这一轮 say 里至少有一句你发出去的话，长短、说什么随你；不想多说，说出口的就是那一句「不想说」本身。") + onlineRerollHint(rerollAvoid) + "\n完全代入「" + char.name + "」，按人设、此刻心情、对用户的好感说话。说完之后给这一轮归个档填进 mode：mutter=你只是自己在说话；angry=你是冲着她发火；appeal=你决定低头，想和好（填了它会真的给她发出一张『解除拉黑申请』，所以只有真想和好才填）。\n【输出】只输出 JSON：{\"mode\":\"mutter|angry|appeal\",\"say\":[\"气泡1\",\"气泡2\"],\"reason\":\"appeal 时的申请理由，否则 null\"" + BLOCK_STATE_SHAPE + "}" + BLOCK_STATE_SPEC, [{ role: "user", content: freed ? "（她解除了拉黑）" : "（你被拉黑了）" }], { maxTokens: 65000 });
       const d = extractJSON(raw) || {};
       // 没按格式交（她 2026-11-30「拉黑后他发不了消息」）：原来 say 那一格没有就当一句没说——不显示、不报错。
       //   认几个常见的别名；还是没有、而模型实打实写了一段话，就把那段话拆成气泡照发；真一个字都没有才说
