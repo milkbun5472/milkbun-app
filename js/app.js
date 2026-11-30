@@ -20263,6 +20263,139 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       review: { title: T(d && d.review && d.review.title), text: T(d && d.review && d.review.text) },
       interviews: (Array.isArray(d && d.interviews) ? d.interviews : []).map(x => ({ q: T(x && x.q), who: T(x && x.who), a: T(x && x.a) })).filter(x => x.a) };
   };
+  // ── 相机·漂流相机／巡演／真人秀（她 2026-11-30「做吧宝宝 漂流相机和巡演 还有真人秀」）──
+  //   跟电影、平行人生同一套：runProbe 写字（料在 system，带 CAM_SHOT_SPEC 分镜），castShotBlob 出图；入镜名单照 inFrame 认人
+  const camT = x => String(x == null ? "" : x).trim();
+  const camInFrame = (ids, names) => { const want = (Array.isArray(names) ? names : []).map(String);
+    return storyCast(ids).filter(x => want.some(n => n && (n.indexOf(x.name) >= 0 || x.name.indexOf(n) >= 0))); };
+  const camNeedImg = () => { if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下"); };
+  // 漂流相机：一台一次性相机按顺序在几个人手里传，每人轮到一张；拍的人看得到前面几张（还没冲洗，只知道谁拍了什么、贴了哪句）
+  const driftShot = async (roll, idx) => {
+    camNeedImg();
+    const holderId = roll.ids[idx % roll.ids.length], { c: holder, r } = storyLead([holderId]), uName = (profileFor(holder.id) || {}).name || "她";
+    const names = tripNames(roll.ids), done = (roll.frames || []).filter(Boolean);
+    const d = await runProbe(r, ctxFor(holder), {
+      voice: true,
+      instruction: "一台一次性胶片相机在 " + names.join("、") + " 之间按顺序传着拍，拍完一整卷才一起冲洗。" + (camT(roll.brief) ? "这一卷的主题：「" + camT(roll.brief) + "」。" : "")
+        + "现在相机在你手里，这是这一卷的第 " + (idx + 1) + " 张，一共 " + roll.total + " 张。\n"
+        + (done.length ? "【前面的人拍了这些】（还没冲洗，你只知道谁拍了什么、背面贴了哪句）\n" + done.map((f, i) => "- 第" + (i + 1) + "张，" + f.byName + " 拍的：" + f.photo + (f.caption ? "；背面贴着「" + f.caption + "」" : "")).join("\n") + "\n" : "")
+        + "拍什么、拍谁由你定：可以拍自己、拍同一卷里的别人、拍手边的东西，也可以接着前面哪一张往下拍、回敬一张。"
+        + "photo 写这张拍的是什么画面；inFrame 是画面里的人（名字数组，没人就空数组）；caption 是你贴在这张背面的一句，后面拿到相机的人和冲洗后看的人都看得到。\n"
+        + CAM_SHOT_SPEC + camRecentShots(done.map(f => f.shot)) + "\n" + tripCastLines(roll.ids, false, uName),
+      schemaHint: "{\"photo\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caption\":\"背面那句\"}",
+      maxTokens: 12000
+    });
+    const cast = camInFrame(roll.ids, d && d.inFrame), film = "一次性胶片相机拍的一张：" + camT(d && d.photo) + "。胶片颗粒、闪光灯直打、颜色偏暖，像冲洗店洗出来的照片。";
+    let blob;
+    if (cast.length) blob = await castShotBlob(cast, camShotScene(film, d && d.shot), { kind: cast.length > 1 ? "group" : cast[0].id === holder.id ? "self" : "other", popts: camShotOpts(d && d.shot) });
+    else { const o = await generateSelfieImage(buildScenePrompt(holder, film, { body: false }), null, { size: "1024x1536" }); blob = await imgOutBlob(o); if (!blob) throw new Error((o && o.err) || "没出图"); }
+    return { blob, by: holder.id, byName: holder.name, photo: camT(d && d.photo), shot: camT(d && d.shot), caption: camT(d && d.caption), inFrame: cast.map(x => x.name) };
+  };
+  // 冲洗：整卷一起看，每个人对这一卷说一句（看到自己被拍成什么样、看到别人回敬的那张），再给这一卷起个名字
+  const driftDevelop = async (roll) => {
+    const { c: lead, r } = storyLead(roll.ids), uName = (profileFor(lead.id) || {}).name || "她";
+    const d = await runProbe(r, ctxFor(lead), {
+      voice: true,
+      instruction: "一卷在 " + tripNames(roll.ids).join("、") + " 之间传着拍的一次性相机冲洗出来了，大家第一次一起看到全部照片：\n"
+        + roll.frames.map((f, i) => "- 第" + (i + 1) + "张，" + f.byName + " 拍的：" + f.photo + (f.inFrame && f.inFrame.length ? "（画面里：" + f.inFrame.join("、") + "）" : "") + (f.caption ? "；背面「" + f.caption + "」" : "")).join("\n")
+        + "\ntitle 给这一卷起个名字；notes 是每个人看完这一卷各说一句（who 名字，text 说的话），照各自的性子和彼此的关系：看到自己被拍成什么样、看到别人回敬的那张、最喜欢哪张。\n"
+        + tripCastLines(roll.ids, false, uName),
+      schemaHint: "{\"title\":\"这一卷的名字\",\"notes\":[{\"who\":\"名字\",\"text\":\"一句\"}]}",
+      maxTokens: 12000
+    });
+    return { title: camT(d && d.title), notes: (Array.isArray(d && d.notes) ? d.notes : []).map(x => ({ who: camT(x && x.who), text: camT(x && x.text) })).filter(x => x.text) };
+  };
+  // 巡演：TA 是明星开一轮巡演；一站一张台上（营业）一张后台（私下），后台那几句是写给她的；她每站可以递一句应援，下一站TA接得到
+  const tourPlan = async (charId, brief) => {
+    const { c, r } = storyLead([charId]);
+    const d = await runProbe(r, ctxFor(c), {
+      instruction: "你要开一轮巡演，你是台上那个人。" + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "演什么、在哪几座城，照你的性子和你会的东西来想。")
+        + "title 巡演的名字；kind 演的是什么（演唱会、签售、话剧、脱口秀……一两个词）；stops 是一站接一站的几站，每站 city 城市、venue 场馆（短）。",
+      schemaHint: "{\"title\":\"巡演名\",\"kind\":\"演什么\",\"stops\":[{\"city\":\"城市\",\"venue\":\"场馆\"}]}",
+      maxTokens: 12000
+    });
+    return { title: camT(d && d.title), kind: camT(d && d.kind), stops: (Array.isArray(d && d.stops) ? d.stops : []).map(x => ({ city: camT(x && x.city), venue: camT(x && x.venue) })).filter(x => x.city) };
+  };
+  const tourStop = async (tour, idx) => {
+    camNeedImg();
+    const { c, r } = storyLead([tour.charId]), uName = (profileFor(c.id) || {}).name || "她", st = tour.stops[idx];
+    const before = tour.stops.slice(0, idx).filter(x => x.done).map((x, i) => "- " + x.city + "：台上说「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她递来的应援「" + x.cheer + "」" : "")).join("\n");
+    const cheer = idx > 0 ? camT((tour.stops[idx - 1] || {}).cheer) : "";
+    const d = await runProbe(r, ctxFor(c), {
+      voice: true,
+      instruction: "你的巡演「" + tour.title + "」（" + tour.kind + "），这一站是第 " + (idx + 1) + " 站：" + st.city + " · " + st.venue + "，一共 " + tour.stops.length + " 站。\n"
+        + (before ? "【前面几站】\n" + before + "\n" : "")
+        + (cheer ? "上一站散场后 " + uName + " 递给你一句应援：「" + cheer + "」。\n" : "")
+        + "stage 是这一站台上的一张照片（舞台、灯、观众席、你在台上正在做什么），stageShot 是它的分镜；mc 是你这一站在台上对全场说的话；"
+        + "back 是散场后后台的一张自拍（卸了一半的妆、累瘫、换下的演出服、手边的东西），backShot 是它的分镜；note 是你在后台写给 " + uName + " 的话——台上对所有人，这几句只对她"
+        + (cheer ? "，接得住她递来的那句应援" : "") + "。台上和后台是同一个你的两面，照你的性子来分。\n" + CAM_SHOT_SPEC,
+      schemaHint: "{\"stage\":\"台上画面\",\"stageShot\":\"分镜\",\"mc\":\"台上说的话\",\"back\":\"后台画面\",\"backShot\":\"分镜\",\"note\":\"写给她的\"}",
+      maxTokens: 16000
+    });
+    const bare = { ...c, closet: "", outfit: "", photoOutfit: "" };
+    const stageBlob = await castShotBlob([bare], camShotScene("巡演「" + tour.title + "」" + st.city + "站的舞台照：" + camT(d && d.stage) + "。现场摄影师在台下拍的，舞台灯光、观众席的光，穿的是这场演出的舞台服装。", d && d.stageShot), { kind: "other", costume: true, popts: { cinematic: true, closet: "", ...camShotOpts(d && d.stageShot) } });
+    const backBlob = await castShotBlob([c], camShotScene("巡演" + st.city + "站散场后，后台的一张自拍：" + camT(d && d.back), d && d.backShot), { kind: "self", popts: camShotOpts(d && d.backShot) });
+    return { stageBlob, backBlob, stage: camT(d && d.stage), back: camT(d && d.back), mc: camT(d && d.mc), note: camT(d && d.note), stageShot: camT(d && d.stageShot) };
+  };
+  // 最后一场谢幕：TA 在台上点了她的名，散场后再写一封
+  const tourFinale = async (tour) => {
+    const { c, r } = storyLead([tour.charId]), uName = (profileFor(c.id) || {}).name || "她";
+    const d = await runProbe(r, ctxFor(c), {
+      voice: true,
+      instruction: "巡演「" + tour.title + "」最后一场谢幕了。这一路：\n" + tour.stops.filter(x => x.done).map(x => "- " + x.city + "：台上「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她的应援「" + x.cheer + "」" : "")).join("\n")
+        + "\nspeech 是你谢幕时在台上说的最后一段话，当着全场点了 " + uName + " 的名；letter 是散场以后你写给她的，这一整轮巡演下来想对她说的。",
+      schemaHint: "{\"speech\":\"谢幕的话\",\"letter\":\"写给她的\"}",
+      maxTokens: 12000
+    });
+    return { speech: camT(d && d.speech), letter: camT(d && d.letter) };
+  };
+  // 真人秀：几个角色（她也可以上）录一季恋综；一期一张剧照＋节目组花字＋弹幕＋每个人的内心采访，最后告白夜各自选人
+  const showPlan = async (ids, brief) => {
+    const { c: lead, r } = storyLead(ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0;
+    const d = await runProbe(r, ctxFor(lead), {
+      instruction: tripNames(ids.filter(i => i !== "me")).concat(meIn ? [uName] : []).join("、") + " 要一起上一档恋爱真人秀。" + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "")
+        + "title 节目名；concept 一句话说这档节目怎么玩、在哪儿录；episodes 是这一季的几期，每期 name 这一期的名字，task 节目组这一期给嘉宾的任务或者安排。最后一期是告白夜，不用写进来。\n"
+        + tripCastLines(ids.filter(i => i !== "me"), meIn, uName),
+      schemaHint: "{\"title\":\"节目名\",\"concept\":\"怎么玩\",\"episodes\":[{\"name\":\"期名\",\"task\":\"任务\"}]}",
+      maxTokens: 12000
+    });
+    return { title: camT(d && d.title), concept: camT(d && d.concept), episodes: (Array.isArray(d && d.episodes) ? d.episodes : []).map(x => ({ name: camT(x && x.name), task: camT(x && x.task) })).filter(x => x.name || x.task) };
+  };
+  const showEp = async (show, idx) => {
+    camNeedImg();
+    const { c: lead, r } = storyLead(show.ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = show.ids.indexOf("me") >= 0, ep = show.episodes[idx];
+    const before = show.episodes.slice(0, idx).filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "期「" + x.name + "」：" + camT(x.done.still).slice(0, 80) + (x.done.talks || []).map(t => " " + t.who + "：" + camT(t.text).slice(0, 40)).join("")).join("\n");
+    const d = await runProbe(r, ctxFor(lead), {
+      voice: true,
+      instruction: "恋爱真人秀「" + show.title + "」：" + show.concept + "\n" + (before ? "【前几期】\n" + before + "\n" : "")
+        + "这一期是第 " + (idx + 1) + " 期「" + ep.name + "」，节目组的安排：" + ep.task + "\n"
+        + "still 是这一期最出圈的一张剧照（谁和谁、在哪、在干嘛、什么气氛）；inFrame 是剧照里的人（名字数组）；caps 是节目组压在这一期画面上的几句花字（综艺字幕那种，会起哄、会拱火）；"
+        + "danmaku 是观众刷的几条弹幕（磕 CP 的、站队的、吐槽的，口味各不相同）；talks 是每个嘉宾这一期的内心采访（who 名字，text 对着镜头单独说的话），照各自的性子和彼此真实的关系来，前几期发生的事接得上。\n"
+        + CAM_SHOT_SPEC + camRecentShots(show.episodes.map(x => x.done && x.done.shot)) + "\n" + tripCastLines(show.ids.filter(i => i !== "me"), meIn, uName),
+      schemaHint: "{\"still\":\"剧照画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caps\":[\"花字\"],\"danmaku\":[\"弹幕\"],\"talks\":[{\"who\":\"名字\",\"text\":\"内心采访\"}]}",
+      maxTokens: 16000
+    });
+    let cast = camInFrame(show.ids, d && d.inFrame); if (!cast.length) cast = [lead];
+    const blob = await castShotBlob(cast, camShotScene("恋爱真人秀「" + show.title + "」第 " + (idx + 1) + " 期的节目剧照：" + camT(d && d.still) + "。综艺跟拍摄像机拍的，画面里不要出现任何文字。", d && d.shot), { kind: cast.length > 1 ? "group" : "other", popts: camShotOpts(d && d.shot) });
+    const arr = v => (Array.isArray(v) ? v : []).map(camT).filter(Boolean);
+    return { blob, still: camT(d && d.still), shot: camT(d && d.shot), caps: arr(d && d.caps), danmaku: arr(d && d.danmaku),
+      talks: (Array.isArray(d && d.talks) ? d.talks : []).map(x => ({ who: camT(x && x.who), text: camT(x && x.text) })).filter(x => x.text) };
+  };
+  // 告白夜：每个角色选一个人、说为什么；她上了节目的话，她选的那个也算进去，被她选的那个人知道
+  const showFinale = async (show, myPick) => {
+    const { c: lead, r } = storyLead(show.ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = show.ids.indexOf("me") >= 0;
+    const pickName = myPick ? (myPick === "none" ? "谁都没选" : tripNames([myPick])[0] || "") : "";
+    const d = await runProbe(r, ctxFor(lead), {
+      voice: true,
+      instruction: "恋爱真人秀「" + show.title + "」到了最后的告白夜。这一季：\n" + show.episodes.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "期「" + x.name + "」：" + camT(x.done.still).slice(0, 80) + (x.done.talks || []).map(t => " " + t.who + "：" + camT(t.text).slice(0, 40)).join("")).join("\n")
+        + (meIn && pickName ? "\n" + uName + " 的选择：" + pickName + "。" : "")
+        + "\npicks 是每个角色嘉宾的选择（who 名字，pick 选了谁、可以谁都不选，why 当着镜头说的话），照这一季真实发生过的事和各自的性子来；ending 是节目最后一段旁白，收这一季。\n"
+        + tripCastLines(show.ids.filter(i => i !== "me"), meIn, uName),
+      schemaHint: "{\"picks\":[{\"who\":\"名字\",\"pick\":\"选了谁\",\"why\":\"说的话\"}],\"ending\":\"旁白\"}",
+      maxTokens: 12000
+    });
+    return { picks: (Array.isArray(d && d.picks) ? d.picks : []).map(x => ({ who: camT(x && x.who), pick: camT(x && x.pick), why: camT(x && x.why) })).filter(x => x.who), ending: camT(d && d.ending), mine: pickName };
+  };
   const worldsPlan = async (charId, brief) => {
     const { c, r } = storyLead([charId]), uName = (profileFor(c.id) || {}).name || "她";
     const d = await runProbe(r, ctxFor(c), {
@@ -40154,7 +40287,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourFinale: tourFinale, onShowPlan: showPlan, onShowEp: showEp, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
      meName: userName(profile), meAvatar: profile && profile.avatarImage, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,
