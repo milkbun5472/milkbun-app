@@ -33,7 +33,7 @@ test("保险箱每个读写都走 walWith，出错丢连接重开再试一次", 
 
 // 开机 idbTxtAll 失败一次，界面上就是一台空手机——这一下尤其要重试。
 test("文字仓的读写也要开不成就重开再试一次", () => {
-  assert.match(engine, /function idbTxtRun\(run\) \{[\s\S]*idbTxtOpen\(\)\.then\(run\)[\s\S]*idbTxtOpen\(\)\.then\(run\)/);
+  assert.match(engine, /function idbTxtRun\(run\) \{ return idbWith\("x_txtvault"/);   // 重开再试那一层收进公共的 idbWith（死连接还会先丢掉）
   for (const fn of ["idbTxtPut", "idbTxtGet", "idbTxtDel", "idbTxtAll"]) {
     const body = engine.match(new RegExp("function " + fn + "\\([^)]*\\) \\{([\\s\\S]*)"));
     assert.ok(body, fn + " 要留着");

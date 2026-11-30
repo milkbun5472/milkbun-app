@@ -28,18 +28,23 @@
     });
     return dbPromise;
   }
+  // 连接被系统掐断（切后台回来）时 transaction 会抛「connection is closing」：丢掉缓存的连接重开一次（她 2026-11-30 那句英文报错）
+  async function txOf(stores, mode) {
+    try { return (await open()).transaction(stores, mode); }
+    catch (e) { dbPromise = null; return (await open()).transaction(stores, mode); }
+  }
   const keyOf = (ownerId, charId) => String(ownerId || "local-device") + ":" + String(charId || "");
   async function get(ownerId, charId) {
-    const db = await open(), tx = db.transaction("states", "readonly");
+    const tx = await txOf("states", "readonly");
     return (await request(tx.objectStore("states").get(keyOf(ownerId, charId)))) || null;
   }
   async function put(ownerId, charId, state) {
-    const db = await open(), tx = db.transaction("states", "readwrite");
+    const tx = await txOf("states", "readwrite");
     tx.objectStore("states").put({ ...state, key: keyOf(ownerId, charId), ownerId: String(ownerId || "local-device"), charId: String(charId) });
     await done(tx); return state;
   }
   async function diagnostic(row) {
-    const db = await open(), tx = db.transaction("diagnostics", "readwrite"), store = tx.objectStore("diagnostics");
+    const tx = await txOf("diagnostics", "readwrite"), store = tx.objectStore("diagnostics");
     store.add(row);
     const count = await request(store.count());
     if (count > DIAG_CAP) {
@@ -93,8 +98,8 @@
     return state && Core() ? Core().snapshot(state, Number(now) || Date.now()) : { state: null, active: {}, count: 0 };
   }
   async function report(ownerId, charId, now) {
-    const db = await open(), charKey = keyOf(ownerId, charId);
-    const tx = db.transaction("diagnostics", "readonly");
+    const charKey = keyOf(ownerId, charId);
+    const tx = await txOf("diagnostics", "readonly");
     const rows = await request(tx.objectStore("diagnostics").index("charKey").getAll(charKey));
     const snap = await status(ownerId, charId, now);
     const channels = {}, surfaces = {};
