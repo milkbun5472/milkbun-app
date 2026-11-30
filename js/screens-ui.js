@@ -7501,6 +7501,9 @@ function AutoRefreshConfig(props) {
   const policy = window.AutoRefreshPolicy.normalize(props.policy);
   const chars = props.characters || [];
   const [open, setOpen] = useState("");
+  const [, setDailyTick] = useState(0);   // 「每天至少几条」改完重画一下
+  const ARP = window.AutoRefreshPolicy;
+  const isDaily = f => (ARP.DAILY_KINDS || []).indexOf(f.id) >= 0;
   // 后台跑完提示我（她 2026-10-04）：下面这些自己跑的活儿，每一枪成没成都弹一句、说清是谁的什么
   const [bgToast, setBgToast] = useState(() => loadJSON("x_bgToast", true) !== false);
   const groups = [
@@ -7547,12 +7550,29 @@ function AutoRefreshConfig(props) {
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 6, lineHeight: 1.6 } },
               ((f.rates.find(r => r.id === (cfg.rate || f.rateDefault)) || {}).note) ? f.rates.find(r => r.id === (cfg.rate || f.rateDefault)).note :
               (cfg.rate || "mid") === "low" ? "想念攒得慢一些（四分之三的速度），刚找过你之后也多等一会儿才会再找" : (cfg.rate || "mid") === "high" ? "想念攒得快一倍，刚找过你之后再找的间隔也减半" : "原来那套节奏")) : null,
+          // 每天至少发几条（她 2026-11-30）：朋友圈、论坛一个全局数；底下每个人那行还能单独改
+          isDaily(f) && cfg.global ? h("div", { "data-wk": "dailypost", style: { padding: "0 15px 13px" } },
+            h("div", { className: "flex items-center", style: { gap: 8 } },
+              h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, whiteSpace: "nowrap" } }, "每人每天至少"),
+              h("div", { className: "flex flex-1", style: { border: "1px solid " + t.line, borderRadius: 3, overflow: "hidden" } },
+                ARP.DAILY_STEPS.map(n => { const on = ARP.dailyTarget(f.id) === n;
+                  return h("button", { key: n, onClick: () => { ARP.setDaily(f.id, n); setDailyTick(x => x + 1); }, className: "flex-1 active:opacity-70",
+                    style: { minHeight: 32, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: on ? t.bg2 : t.sub, background: on ? t.ink : "transparent" } }, n ? n + " 条" : "不强求"); }))),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 6, lineHeight: 1.6 } },
+              ARP.dailyTarget(f.id) ? "App 开着时，今天还没发够的人会在醒着的时段里分开补发，聊天里已经发了的也算；每补一条花一次调用。App 关着补不了，下次打开只补今天还差的。展开底下的名单能给某个人单独定。"
+                : "不强求：照原来那样，聊天里带出来、聊够一阵子才发。")) : null,
           isOpen && !f.noChars ? h("div", { style: { borderTop: "1px solid " + t.line, padding: "5px 15px 9px" } },
             !chars.length ? h("div", { style: { padding: "12px 0", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "还没有可设置的角色") : chars.map(c => h("div", { key: c.id, className: "flex items-center justify-between", style: { minHeight: 54, borderBottom: "1px solid " + t.line + "88", gap: 10 } },
               h("div", { className: "flex items-center", style: { gap: 10, minWidth: 0 } },
                 c.avatarImage ? h("img", { src: typeof resolveImg === "function" ? resolveImg(c.avatarImage) : c.avatarImage, alt: "", style: { width: 30, height: 30, borderRadius: 10, objectFit: "cover" } }) : h("div", { style: { width: 30, height: 30, borderRadius: 10, background: t.line } }),
                 h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, c.remark || c.name)),
-              h(Toggle, { on: charOn(f, c), onChange: on => props.onSetChar(f.id, c.id, on) })))) : null);
+              h("div", { className: "flex items-center", style: { gap: 8, flexShrink: 0 } },
+                // 这个人单独定每天几条：点一下换下一档，转一圈回到「跟全局」
+                isDaily(f) && cfg.global ? (() => { const own = ARP.dailyOwn(f.id, c.id), steps = [null].concat(ARP.DAILY_STEPS), k = steps.indexOf(own);
+                  return h("button", { "data-wk": "dailypostchar", onClick: () => { ARP.setDailyChar(f.id, c.id, steps[(k + 1) % steps.length]); setDailyTick(x => x + 1); }, className: "active:opacity-70",
+                    style: { padding: "3px 8px", borderRadius: 999, border: "1px " + (own == null ? "dashed " : "solid ") + t.line, color: own == null ? t.fog : t.ink, background: "transparent", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", whiteSpace: "nowrap" } },
+                    own == null ? "每天跟全局" : own ? "每天 " + own + " 条" : "不强求"); })() : null,
+                h(Toggle, { on: charOn(f, c), onChange: on => props.onSetChar(f.id, c.id, on) }))))) : null);
       })))
   );
 }

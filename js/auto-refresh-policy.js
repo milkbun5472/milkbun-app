@@ -134,6 +134,25 @@
     const n = normalize(policy), cur = n.features[id];
     n.features[id] = { ...cur, chars: { ...cur.chars, [charId]: !!on } }; return n;
   }
-  root.AutoRefreshPolicy = { KEY, FEATURES, normalize, enabled, setGlobal, setRate, setCharRate, rateOf, rateX, setChar, absorbLegacy, turnOnFor, charOn };
+  // 每天至少发几条（她 2026-11-30 转群友：「每天刷不到论坛和朋友圈只能靠自己手动点」）：朋友圈、论坛各一个全局数，每个人可以单独覆盖。
+  //   存在 x_dailyPost：{ moments: N, forum: N, chars: { 角色id: { moments: N, forum: N } } }；角色那格没写＝跟全局。0＝不强求（跟原来一样）
+  const DAILY_KINDS = ["moments", "forum"], DAILY_KEY = "x_dailyPost", DAILY_STEPS = [0, 1, 2, 3, 5];
+  const dailyLoad = () => { try { const v = typeof loadJSON === "function" ? loadJSON(DAILY_KEY, null) : null; return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
+  const dailySave = v => { try { if (typeof saveJSON === "function") saveJSON(DAILY_KEY, v); } catch (e) {} return v; };
+  const dailyNum = n => Math.max(0, Math.min(10, Math.round(Number(n) || 0)));
+  function dailyTarget(kind, charId) {
+    const d = dailyLoad(), own = charId && d.chars && d.chars[charId] && d.chars[charId][kind];
+    return own != null ? dailyNum(own) : dailyNum(d[kind]);
+  }
+  function dailyOwn(kind, charId) { const d = dailyLoad(), own = d.chars && d.chars[charId] && d.chars[charId][kind]; return own == null ? null : dailyNum(own); }
+  function setDaily(kind, n) { const d = dailyLoad(); d[kind] = dailyNum(n); return dailySave(d); }
+  function setDailyChar(kind, charId, n) {
+    const d = dailyLoad(), chars = Object.assign({}, d.chars || {}), mine = Object.assign({}, chars[charId] || {});
+    if (n == null) delete mine[kind]; else mine[kind] = dailyNum(n);
+    if (Object.keys(mine).length) chars[charId] = mine; else delete chars[charId];
+    d.chars = chars; return dailySave(d);
+  }
+  root.AutoRefreshPolicy = { KEY, FEATURES, normalize, enabled, setGlobal, setRate, setCharRate, rateOf, rateX, setChar, absorbLegacy, turnOnFor, charOn,
+    DAILY_KINDS, DAILY_STEPS, dailyTarget, dailyOwn, setDaily, setDailyChar };
   if (typeof module !== "undefined" && module.exports) module.exports = root.AutoRefreshPolicy;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -8336,6 +8336,39 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         });
         if (segDirty && typeof saveJSON === "function") saveJSON("x_storySeg", segSeen);
       } catch (e) {}
+      // —— 每天至少发几条朋友圈／论坛（她 2026-11-30：「给角色设一个每天必须发至少几条……我想让他们主动发，热闹起来」）——
+      //   数一个全局、每人可覆盖（AutoRefreshPolicy.dailyTarget）。按 TA 自己的钟，醒着的 9 点到 23 点平均切几段，到了下一段还没发够就补一条；
+      //   聊天里顺手发了的也算进今天。同一个人两条之间至少隔 40 分钟，一轮只补一条，补失败的晾 30 分钟。睡着、免打扰、开关关着的照旧不发
+      try {
+        const ARP = window.AutoRefreshPolicy, busy = window.__dailyBusy = window.__dailyBusy || {}, failAt = window.__dailyFail = window.__dailyFail || {};
+        if (ARP && ARP.dailyTarget && !quietNow("pro") && !Object.keys(busy).length) {
+          const nowMs = Date.now();
+          const pick = [];
+          (characters || []).forEach(c => {
+            if (!c || c.npc) return;
+            const sg = typeof schedNowSegFor === "function" ? schedNowSegFor(c) : null;
+            if (sg && sg.cur && sg.cur.type === "sleep") return;
+            const loc = new Date(typeof vclockMap === "function" ? vclockMap(nowMs, c.id) : nowMs), hr = loc.getHours() + loc.getMinutes() / 60;
+            if (hr < 9 || hr >= 23) return;
+            const dayStart = nowMs - (hr * 3600000) - loc.getSeconds() * 1000;   // TA 那边今天 0 点（换成真实时间戳）
+            [["moments", () => autoRefreshOn("moments", c.id) && momRoomFor(c.id), () => (momentsRef.current || []).filter(m => m && !m.mine && m.characterId === c.id && (m.ts || 0) >= dayStart).map(m => m.ts || 0)],
+             ["forum", () => autoRefreshOn("forum", c.id) && !isBody(c.id) && !(forumOffRef.current || []).includes(c.id), () => (forumPostsRef.current || []).filter(p => p && p.authorId === c.id && (p.ts || 0) >= dayStart).map(p => p.ts || 0)]
+            ].forEach(([kind, allowed, stamps]) => {
+              const want = ARP.dailyTarget(kind, c.id); if (!want) return;
+              if (nowMs - (failAt[kind + c.id] || 0) < 30 * 60000 || !allowed()) return;
+              const ts = stamps(), done = ts.length; if (done >= want) return;
+              if (hr < 9 + 14 * (done + 1) / (want + 1)) return;
+              if (ts.length && nowMs - Math.max.apply(null, ts) < 40 * 60000) return;
+              pick.push({ c, kind });
+            });
+          });
+          const one = pick[Math.floor(Math.random() * pick.length)];
+          if (one) {
+            const k = one.kind + one.c.id; busy[k] = 1; failAt[k] = nowMs;
+            Promise.resolve(one.kind === "moments" ? genMoment(one.c) : autoForumForChar(one.c)).catch(() => {}).finally(() => { delete busy[k]; });   // 成没成都晾 30 分钟：发不出去时不会每 45 秒重打一次花钱
+          }
+        }
+      } catch (e) {}
       // —— 生日主动祝福：今天是用户生日 → 能看到你日历、真在聊的角色主动祝一次（每年每人一次，只白天发）——
       const nowD = new Date();
       // 「今天是几号」照这个人那只虚拟钟（2026-10-31 全 app 排查）；几点才发这种时机照旧看现实
