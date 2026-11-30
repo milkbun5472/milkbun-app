@@ -21186,7 +21186,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const sayRaw = d.say != null ? d.say : (d.word != null ? d.word : (d.words != null ? d.words : (d.messages != null ? d.messages : d.text)));
       let says = (Array.isArray(sayRaw) ? sayRaw : (sayRaw ? [sayRaw] : [])).map(x => typeof x === "string" ? x : (x && (x.text || x.content)) || "").filter(x => String(x).trim());
       if (!says.length && !extractJSON(raw)) { const plain = String(raw || "").replace(/```[a-z]*|```/gi, "").trim(); if (plain) says = plain.split(/\n+/).map(x => x.trim()).filter(Boolean); }
-      if (!says.length && !d.mode) { toast((char.remark || char.name) + " 这一轮没说出话来，再点一次"); return; }   // 只递了解除申请、没说话（mode=appeal）是正常的一轮
+      // 这一轮没开口：提示里本来就允许「决定不说了」——那也说一声，别让她看着「输入中」几秒就没了、以为坏了（她 2026-11-30）。
+      //   只递了解除申请（appeal）的照常往下走、不提示；连格式都没交回来的才收工
+      if (!says.length && d.mode !== "appeal") toast((char.remark || char.name) + (d.mode ? " 这一轮没开口，就那么看着手机" : " 这一轮没说出话来，再点一次"));
+      if (!says.length && !d.mode) return;
       queueUnblockSpeech(chatKey, says.filter(x => typeof x === "string" && x.trim()), 250, charId, !freed);
       applyBlockTurnState(charId, chatKey, d);
       // 日程也跟着场景走（她 2026-10-03：拉黑了他还站在门口淋雨，顶上 NOW 却写着「搂在身上摩挲她手臂」）——
