@@ -46,13 +46,19 @@ const css = `
 [data-wk="chatback"]{${G_BTN};${CIRC(40)};display:flex !important;align-items:center !important;justify-content:center !important;flex-shrink:0 !important}
 [data-wk="chatback"] svg{stroke:${C.ink} !important}
 [data-wk="chatback"] > *:not(svg){font-size:12px !important;color:${C.ink} !important}
-[data-wk="chat"] [data-wk="headname"]{${G_BTN};border-radius:24px !important;padding:4px 14px 4px 5px !important;flex:0 1 auto !important;min-width:0 !important;margin:0 auto !important}
+/* 中间那颗：头像在上、名字一颗小胶囊垫在头像下面（照 iMessage）；「说话 · 轻触切换」那行藏掉，切换点头像 */
+[data-wk="chat"] [data-wk="chathead"]{position:relative !important;padding-bottom:30px !important;overflow:visible !important}
+[data-wk="chat"] [data-wk="chathead"] > button:has(> [data-wk="headname"]){position:absolute !important;left:50% !important;bottom:2px !important;transform:translateX(-50%) !important;flex:0 0 auto !important;flex-direction:column !important;align-items:center !important;justify-content:center !important;gap:0 !important;min-width:0 !important}
+[data-wk="chat"] [data-wk="headname"]{${G_BTN};border-radius:14px !important;padding:3px 12px !important;margin-top:-7px !important;position:relative !important;z-index:1 !important;text-align:center !important;max-width:70vw !important}
+[data-wk="chat"] [data-wk="headname"] > div:last-child{display:none !important}
+[data-wk="chat"] [data-wk="headname"] > [data-wk="headink"]{font-size:13px !important;justify-content:center !important}
 [data-wk="headink"],[data-wk="headink"] *{color:${C.ink} !important}
 [data-wk="headname"] > [data-wk="headink"]{${FONT};font-weight:600 !important;letter-spacing:0 !important}
 [data-wk="headdim"],[data-wk="headname"] > div:last-child{color:${C.fog} !important;white-space:nowrap !important}
 [data-wk="chathead"] [data-wk="headme"]{display:none !important}
-[data-wk="chathead"] img[data-wk="avatar"]{width:32px !important;min-width:32px !important;height:32px !important;border-radius:50% !important;object-fit:cover !important;box-shadow:none !important}
+[data-wk="chathead"] img[data-wk="avatar"]{width:46px !important;min-width:46px !important;height:46px !important;border-radius:50% !important;object-fit:cover !important;box-shadow:none !important}
 [data-wk="sameroom"],[data-wk="chatmore"]{${G_BTN};${CIRC(40)};flex-shrink:0 !important}
+[data-wk="chat"] [data-wk="chathead"] [data-wk="sameroom"]{margin-left:auto !important}
 [data-wk="sameroom"]{background-image:${svg(I_HOUSE)} !important;background-position:center !important;background-size:20px 20px !important;background-repeat:no-repeat !important}
 [data-wk="chatmore"]{background-image:${svg(I_MORE)} !important;background-position:center !important;background-size:20px 20px !important;background-repeat:no-repeat !important;margin-left:0 !important}
 [data-wk="chatmore"] *,[data-wk="sameroom"] *{opacity:0 !important}
