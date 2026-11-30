@@ -9721,6 +9721,7 @@ function DataConfig({
   onMediaMode,
   onMediaSize,
   onExportMediaNext,
+  onExportMediaAll,
   onExportMedia,
   onCopyExport,
   copyParts,
@@ -9811,9 +9812,18 @@ function DataConfig({
           // 不用在几十颗里找下一颗是哪颗
           onExportMediaNext && mediaParts.n ? (() => { let next = 0, left = 0;
             for (let i = 1; i <= mediaParts.n; i++) if (!mediaParts.done[i]) { left++; if (!next) next = i; }
-            return next ? h("button", { onClick: onExportMediaNext, className: "w-full py-3 active:opacity-70",
-              style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7, color: t.bg2, background: t.ink, border: "none" } },
-              "接着存第 " + next + " 包（还剩 " + left + " 包）")
+            const batch = !!(mediaParts.canAll && onExportMediaAll && left > 1);
+            return next ? h(React.Fragment, null,
+              // 安卓、电脑是普通下载，一包接一包自己存得完；苹果每一个都要她亲手点面板，所以那边不给这一颗
+              batch ? h("button", { onClick: onExportMediaAll, className: "w-full py-3 active:opacity-70",
+                style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7, color: t.bg2, background: t.ink, border: "none" } },
+                "一次把剩下 " + left + " 包都存了") : null,
+              batch ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
+                "一包接一包自己存完，全落进「下载」文件夹；这中间别关这一页。浏览器问「要下载多个文件吗」选允许。") : null,
+              h("button", { onClick: onExportMediaNext, className: "w-full py-3 active:opacity-70",
+                style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7,
+                  color: batch ? t.ink : t.bg2, background: batch ? "transparent" : t.ink, border: batch ? "1px solid " + t.line : "none" } },
+                "接着存第 " + next + " 包（还剩 " + left + " 包）"))
               : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink, marginTop: 8 } }, "✓ 这 " + mediaParts.n + " 包都存好了"); })() : null,
           h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
             Array.from({ length: mediaParts.n }, (_, k) => h("button", {

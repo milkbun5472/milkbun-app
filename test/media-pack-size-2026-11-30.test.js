@@ -54,3 +54,38 @@ test("界面上有包大小那一排和「接着存」那一颗", () => {
   assert.ok(/接着存第 " \+ next \+ " 包（还剩 " \+ left \+ " 包）/.test(seg), "没有「接着存」那一颗");
   assert.ok(/包越大要点的次数越少/.test(seg), "没在旁边说清大包是什么代价");
 });
+
+test("一次全存：只在走普通下载那条路的平台给", () => {
+  const i = app.indexOf("const canBatchMedia = () => {");
+  const j = app.indexOf("const doExportMediaAll = ", i);
+  assert.ok(i > 0 && j > i, "抠不出 canBatchMedia");
+  const seg = app.slice(i, j);
+  assert.ok(/nativeExport\) return false/.test(seg), "苹果原生壳没排除");
+  assert.ok(/android/i.test(seg), "安卓没放行");
+  assert.ok(/navigator\.share/.test(seg), "没按分享面板那条路判");
+});
+
+test("一次全存：一包一包接着存，哪包没成就停", () => {
+  const i = app.indexOf("const doExportMediaAll = ");
+  const j = app.indexOf("const doExportMediaNext = ", i);
+  assert.ok(i > 0 && j > i, "抠不出 doExportMediaAll");
+  const seg = app.slice(i, j);
+  assert.ok(/await doExportMedia\(no\)/.test(seg), "没一包一包存");
+  assert.ok(/if \(ok === false\)/.test(seg), "没成也不停");
+});
+
+test("doExportMedia 回报成败（给一次全存当依据）", () => {
+  const i = app.indexOf("const doExportMedia = async (partNo, boxIn) => {");
+  const j = app.indexOf("const doExportChars = ", i);
+  assert.ok(i > 0 && j > i, "抠不出 doExportMedia");
+  const seg = app.slice(i, j);
+  assert.ok(/return true;/.test(seg) && /return false;/.test(seg), "没回报成败");
+});
+
+test("界面：一次全存那一颗接上了，且写清了代价", () => {
+  const i = ui.indexOf("function DataConfig(");
+  const seg = ui.slice(i, ui.indexOf("function StorageMeter(", i));
+  assert.ok(/const batch = !!\(mediaParts\.canAll && onExportMediaAll && left > 1\)/.test(seg), "没判能不能一次全存");
+  assert.ok(/一次把剩下 " \+ left \+ " 包都存了/.test(seg), "没有一次全存那一颗");
+  assert.ok(/下载多个文件/.test(seg), "没说浏览器会问一句");
+});
