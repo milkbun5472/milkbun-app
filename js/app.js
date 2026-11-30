@@ -19336,7 +19336,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const stampLimFit = card => "这一张不穿平时的衣服：穿合「" + (card.theme || "") + "」这一期的那一身，一眼看得出是这一期。"
     + (stampLim(card).themeFit ? stampLim(card).themeFit + "参考照里他穿的那身这张不出现。" : "是从外套、上衣到下装整套换成这一身，不是平时那身衣服上加一个头饰、一件小配件；参考照里他穿的那件外套和上衣这张都不出现。")
     + (stampLim(card).themeLook ? stampLim(card).themeLook : "")
-    + stampShotFit(card);
+    // 这一期自己写了穿法（温泉）：只认那一句，分镜里写的 outfit 不再加回来——不然旧卡分镜里的厚马甲毛衣又把它盖回去（她 2026-11-30 截图）
+    + (stampLim(card).themeFit ? "" : stampShotFit(card));
   // 生日、她的生日、纪念日卡（她 2026-11-04「要为这一天准备的特别版」）：跟限时池同一格服装锁，图像端最认这一格；
   //   不锁的话画图那头会把人设里的常穿衣服当设定、照抄参考照那身。who＝锁的是谁（他／她：两个人那几张她也特意打扮）
   const STAMP_DAY_KINDS = { bday: "他的生日", mybday: "她的生日", anniv: "你们的纪念日" };

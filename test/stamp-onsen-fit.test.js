@@ -4,3 +4,6 @@ test('温泉这一期自己写穿成什么样（fit）：写卡、画卡都用�
   const i=c.indexOf('id: "onsen26"');assert.match(c.slice(i,i+1500),/fit: "这一期身上是轻便、敞开的一身/);
   assert.match(a,/themeFit: x\.fit \|\| ""/); assert.match(a,/stampLim\(card\)\.themeFit \? stampLim\(card\)\.themeFit/); assert.match(a,/\(lim\.themeFit \|\| ""\) \+ \(lim\.themeLook \|\| ""\)/);
 });
+test('温泉画卡：有 themeFit 就不再加分镜里的 outfit（旧卡重画也变轻便）',()=>{
+  const a=fs.readFileSync(__dirname+'/../js/app.js','utf8'); assert.match(a,/\+ \(stampLim\(card\)\.themeFit \? "" : stampShotFit\(card\)\);/);
+});
