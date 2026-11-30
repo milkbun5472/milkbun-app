@@ -8367,7 +8367,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const one = pick[Math.floor(Math.random() * pick.length)];
           if (one) {
             const k = one.kind + one.c.id; busy[k] = 1; failAt[k] = nowMs;
-            Promise.resolve(one.kind === "moments" ? genMoment(one.c) : autoForumForChar(one.c)).catch(() => {}).finally(() => { delete busy[k]; });   // 成没成都晾 30 分钟：发不出去时不会每 45 秒重打一次花钱
+            Promise.resolve(one.kind === "moments" ? genMoment(one.c).then(ok => { if (!ok) return; notifyApp("moments"); if (window.Notify) window.Notify.push({ title: one.c.name + " 发了条朋友圈", body: "去朋友圈看看吧", tag: "mom-" + one.c.id, charId: one.c.id }); }) : autoForumForChar(one.c)).catch(() => {}).finally(() => { delete busy[k]; });   // 成没成都晾 30 分钟：发不出去时不会每 45 秒重打一次花钱
           }
         }
       } catch (e) {}
