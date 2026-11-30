@@ -19540,7 +19540,7 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
     const msgs = session.msgs || [];
     const [book, setBook] = useState(offBookLoad);
     const setBookCfg = patch => setBook(prev => { const n = Object.assign({}, prev, patch); try { saveJSON(OFFBOOK_KEY, n); } catch (e) {} return n; });
-    const bookName = m => m.role === "narration" ? "" : m.role === "user" ? ((profile && profile.name) || "我") : (((members && m.senderId ? members.find(x => x && x.id === m.senderId) : null) || char || {}).name || "");
+    const bookName = m => m.role === "narration" ? "" : m.role === "user" ? ((profile || {}).name || "我") :   /* profile 是这一页传进来的那张面具 */ (((members && m.senderId ? members.find(x => x && x.id === m.senderId) : null) || char || {}).name || "");
     return h("div", { className: "absolute inset-0 z-20 flex flex-col", style: offlineSubSkin(t) },
       h("div", { className: "flex items-center gap-3 px-4 py-3 shrink-0", style: { borderBottom: `1px solid ${t.line}` } },
         h("button", { onClick: () => onClose(), className: "active:opacity-50" }, h(IArrow, { size: 22, color: t.ink })),

@@ -27371,7 +27371,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     let char = characters.find(c => c.id === mom.characterId);
     if (!char && mom.mine) {
       const mk = mom.mask ? (masks || []).find(m => m && m.id === mom.mask) : null;
-      char = meSubject(null, userName(profile), mk ? "mk:" + mk.id : undefined);
+      char = meSubject(null, "", mk ? "mk:" + mk.id : undefined);   // 名字 photoMe 自己从这张面具取
       if (mk) char = { ...char, name: mk.name || char.name, appearance: mk.appearance || char.appearance, refPhoto: mk.refPhoto || char.refPhoto };
     }
     if (!char) { if (!quiet) toast("找不到发这条的角色"); return false; }
@@ -31094,7 +31094,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       });
       // 先落回信：留不留东西（skip）都不影响
       if (_mine.length && d && Array.isArray(d.replies)) {
-        const uN = (profile && profile.name) || "她", got = {};
+        const uN = userName(profileFor(char.id)) || "她", got = {};   // 照 TA 认的那张面具叫她
         d.replies.forEach(x => { const it = _mine[Number(x && x.n) - 1], r = String((x && x.reply) || "").trim(); if (it && r && !got[it.id]) got[it.id] = r; });
         if (Object.keys(got).length) {
           setCoupleDrawer(p => { const n = p.map(x => got[x.id] && !x.reply ? { ...x, reply: got[x.id], replyTs: Date.now() } : x); coupleDrawerRef.current = n; saveJSON("x_coupleDrawer", n); return n; });
