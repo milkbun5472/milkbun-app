@@ -12562,7 +12562,7 @@ function CharWallet({ characters, charWallet, profile, selId, busyKey, hasApi, o
   };
   const AV = ["#f2b134", "#3f6d8c", "#8a8f7a", "#c25a4a"];
   const secTitle = s => h("div", { "data-wk": "cwsec", style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, marginBottom: 10, paddingBottom: 7, borderBottom: "1px solid " + t.line } }, s);
-  const note = s => s ? h("div", { "data-wk": "cwnote", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, fontStyle: "italic", lineHeight: 1.7, marginTop: 10 } }, s) : null;
+  const note = s => s ? h("div", { "data-wk": "cwnote", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, fontStyle: "italic", lineHeight: 1.7, marginTop: 10 } }, (typeof transShow === "function" ? transShow(s) : s)) : null;
   // 每一块是从卷筒上撕下来的一张单据（顶边一排撕口），不是一张圆角卡
   const cardBox = kids => h("div", { "data-wk": "cwbox", className: "mx-5 mb-4", style: Object.assign({ borderRadius: 2, padding: "14px 16px 16px" }, slipSkin(t)) }, kids);
   // 本月收支（从流水分类算）
@@ -12702,13 +12702,13 @@ function CharWallet({ characters, charWallet, profile, selId, busyKey, hasApi, o
             }, done ? "已了" : mine ? characterText(char, "他欠") : characterText(char, "欠他")),
             h("div", { className: "flex-1 min-w-0" },
               h("div", { className: "flex items-baseline", style: { gap: 7, flexWrap: "wrap" } },
-                h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, textDecoration: done ? "line-through" : "none", wordBreak: "break-word" } }, d.who),
+                h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, textDecoration: done ? "line-through" : "none", wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(d.who) : d.who)),
                 // 对上她人格档案馆里另一个角色：结清时两边一起动
                 peer ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: peer.ready ? t.tint : t.fog, border: "1px solid " + (peer.ready ? t.tint : t.line), borderRadius: 2, padding: "1px 6px", whiteSpace: "nowrap" } },
                   peer.ready ? "和 " + peer.name + " 两边对账" : peer.name + " 还没开通钱包") : null),
               d.why ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginTop: 3, lineHeight: 1.6, wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(d.why) : d.why)) : null,
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } },
-                done ? "已结清 · " + schedDateParts(schedDayKey(new Date(d.settledTs))).md : (d.since || ""))),
+                done ? "已结清 · " + schedDateParts(schedDayKey(new Date(d.settledTs))).md : (typeof transShow === "function" ? transShow(d.since || "") : d.since || ""))),
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: done ? t.fog : mine ? "#b6473c" : "#3f8a54", flexShrink: 0, paddingTop: 1 } },
               (mine ? "−" : "+") + fmtMoney(d.amount, char.id))),
           !done && onSettleDebt ? h("button", {
@@ -12741,7 +12741,7 @@ function CharWallet({ characters, charWallet, profile, selId, busyKey, hasApi, o
         forHerOpen ? h("div", { key: "fb", className: "space-y-1" }, forHer.slice(0, 30).map((e, i) => h("div", {
           key: e.id || i, "data-wk": "cwitem", style: { display: "flex", gap: 10, alignItems: "baseline", padding: "7px 0", borderTop: i ? "1px solid " + t.line : "none" }
         },
-        h("div", { className: "flex-1 min-w-0", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, wordBreak: "break-word" } }, e.label),
+        h("div", { className: "flex-1 min-w-0", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(e.label) : e.label)),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, flexShrink: 0 } }, schedDateParts(schedDayKey(new Date(e.ts))).md),
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, flexShrink: 0 } }, fmtMoney(Math.abs(e.delta), char.id)),
         // 扣错了／扣重了：撤销这一笔，钱退回他钱包
@@ -12792,7 +12792,7 @@ function CharWallet({ characters, charWallet, profile, selId, busyKey, hasApi, o
                   e.kind === "order" ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, border: "1px solid " + t.line, borderRadius: 4, padding: "1px 5px", flexShrink: 0 } },
                     /外卖$/.test(e.label || "") ? "外卖" : "网购") : null,
                   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: e.delta > 0 ? "#3f8a54" : t.ink, lineHeight: 1.5 } },
-                    (e.label || "").replace(/^日常消费 · /, "").replace(/ · (外卖|网购)$/, "")))))
+                    (s => (typeof transShow === "function" ? transShow(s) : s))((e.label || "").replace(/^日常消费 · /, "").replace(/ · (外卖|网购)$/, ""))))))
         ) : null,
         dailyOpen ? note(notes.spending) : null
       ]),
@@ -12803,7 +12803,7 @@ function CharWallet({ characters, charWallet, profile, selId, busyKey, hasApi, o
           ? h("div", { key: "e", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, textAlign: "center", padding: "10px 0" } }, "还没有礼物和转账记录")
           : flowEntries.map((e, i) => h("div", { key: e.id, "data-wk": "cwline", "data-kind": "flow", className: "flex items-center justify-between py-3", style: i > 0 ? { borderTop: "1px solid " + t.line } : null },
             h("div", { className: "min-w-0 flex-1" },
-              h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, e.label),
+              h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, (typeof transShow === "function" ? transShow(e.label) : e.label)),
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, fmtStamp(e.ts) + " · 余 " + fmtMoney(e.after, char.id))),
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: e.delta > 0 ? "#3f8a54" : t.accent, marginLeft: 12, whiteSpace: "nowrap" } }, (e.delta > 0 ? "+" : "−") + fmtMoney(Math.abs(e.delta), char.id))))
       ])));
