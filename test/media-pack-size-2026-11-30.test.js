@@ -55,13 +55,15 @@ test("界面上有包大小那一排和「接着存」那一颗", () => {
   assert.ok(/包越大要点的次数越少/.test(seg), "没在旁边说清大包是什么代价");
 });
 
-test("一次全存：只在走普通下载那条路的平台给", () => {
+test("一次全存只给电脑：手机上会被浏览器悄悄拦掉，一律不给这颗", () => {
   const i = app.indexOf("const canBatchMedia = () => {");
   const j = app.indexOf("const doExportMediaAll = ", i);
   assert.ok(i > 0 && j > i, "抠不出 canBatchMedia");
   const seg = app.slice(i, j);
   assert.ok(/nativeExport\) return false/.test(seg), "苹果原生壳没排除");
-  assert.ok(/android/i.test(seg), "安卓没放行");
+  assert.ok(/android\|iphone\|ipad\|ipod\|mobile/i.test(seg), "手机没全挡住");
+  assert.ok(!/return true;/.test(seg.split("const ua")[1] || seg), "还有平台被直接放行");
+  assert.ok(/maxTouchPoints/.test(seg), "装成电脑的 iPad 没挡");
   assert.ok(/navigator\.share/.test(seg), "没按分享面板那条路判");
 });
 

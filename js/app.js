@@ -36853,10 +36853,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 能不能一次全存：存一个文件要么走分享面板（苹果，每一个都得她亲手点一下），
   //   要么走普通下载（安卓、电脑：直接落进「下载」文件夹，可以一包接一包自己存完）。
   //   只有走下载那条路才给「一次全存」——苹果上给了也只会卡在第二个面板弹不出来。
+  // 一次全存只给电脑（群友 2026-11-30：安卓上点了「存全部」，等了十来分钟一个文件都没出来）。
+  //   手机浏览器只认【她手指点的那一下】换来的下载：循环里第二包往后都不是点出来的，
+  //   Chrome 一律静默拦掉（或者弹「允许多个下载吗」，没点就全丢）。而 <a download> 这条路
+  //   拿不到任何结果——点完就返回「存好了」，于是格子照样打勾，人看着全绿、手机里一个都没有。
+  //   拿不准的一律不给这颗按钮：手机上留「接着存第 N 包」，每一包都是她亲手点的，一定落得下来。
   const canBatchMedia = () => {
     try {
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeExport) return false;
-      if (/android/i.test(navigator.userAgent || "")) return true;
+      const ua = navigator.userAgent || "";
+      if (/android|iphone|ipad|ipod|mobile/i.test(ua)) return false;
+      if (navigator.maxTouchPoints > 1 && /macintosh/i.test(ua)) return false;   // 装成电脑的 iPad
       return !(navigator.share && (!navigator.canShare || navigator.canShare({ files: [new File([""], "a.json", { type: "application/json" })] })));
     } catch (e) { return false; }
   };
