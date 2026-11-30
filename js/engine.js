@@ -579,7 +579,9 @@ async function pumpSSE(r, opts, consume, hooks) {
   const stop = (hooks && hooks.stop) || (() => false);
   const tail = (hooks && hooks.tail) || (() => null);
   const cancelReader = () => { try { Promise.resolve(reader.cancel()).catch(() => {}); } catch (e) {} };
-  const SILENCE_MS = (opts && opts.streamSilenceMs) || 90000;
+  // 写长文那几枪（timeout ≥ 5 分钟）流起来以后中途停顿也多给一点：几路一起写时中转慢下来，停个一两分钟很常见（她 2026-11-30「重写好几张卡就容易被掐」）；
+  //   平时聊天回一句照旧 90 秒
+  const SILENCE_MS = (opts && opts.streamSilenceMs) || (opts && opts.timeout >= 300000 ? 180000 : 90000);
   // 正文还没开始流之前可以多等（群友 2026-11-27 同人文「流式回复中途静默超过 90 秒」）：思考型模型先在心里想，
   //   有的中转那段时间一个字节都不发，长文想上两三分钟很常见——那不是断线。开头只来几个小包（role、空 delta）也还算没开始；
   //   真流起来（收过 2KB 以上）以后照旧 90 秒判断线
