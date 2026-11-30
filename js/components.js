@@ -19474,10 +19474,73 @@ function OfflineTastePanel({ t, pace, setPace, focus, setFocus, density, setDens
     row("文字", density, setDensity, [{ v: "auto", t: "自然疏密" }, { v: "airy", t: "多留白" }, { v: "rich", t: "更饱满" }]));
 }
 // 往期只读详情；群聊用显式参数保留导演便签与成员状态入口。
+// 往期线下的「书页」（她 2026-11-30 转群友：「生成文章之后可以选择那种背景字体，比如说纸质的」「导出长图保存」）：
+//   像读小说那样一段段排，纸张、字体、字号、行距自己挑，也能拿自己的图当底；存长图走 OfflineBook.saveBook，跟屏幕上同一张纸
+const OFFBOOK_KEY = "x_offBook";
+const offBookLoad = () => Object.assign({ on: false, paper: "cream", font: "song", fs: 17, lh: 1.9, bgKey: "", bgDark: false }, (typeof loadJSON === "function" ? loadJSON(OFFBOOK_KEY, {}) : {}) || {});
+function OfflineBookView({ msgs, nameOf, cfg, setCfg, title, sub, foot }) {
+  const OB = window.OfflineBook;
+  const [panel, setPanel] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const bgUrl = useIdbImgUrl(cfg.bgKey || null);
+  const fileRef = useRef(null);
+  if (!OB) return null;
+  const p = cfg.bgKey ? OB.customPaper(cfg.bgDark) : OB.paperOf(cfg.paper), f = OB.fontOf(cfg.font);
+  const lhCss = "calc(" + Math.round(cfg.fs * cfg.lh) + "px * var(--app-fs, 1))";
+  const paras = OB.bookParas(msgs, nameOf);
+  const page = Object.assign({}, OB.paperCss(p, lhCss), cfg.bgKey && bgUrl ? { backgroundImage: "linear-gradient(" + p.veil + ", " + p.veil + "), url(" + bgUrl + ")", backgroundSize: "100% auto", backgroundRepeat: "repeat-y" } : {});
+  const chip = (on, label, fn, key, extra) => h("button", { key, onClick: fn, className: "active:opacity-60", "data-wk": "offbookopt", style: Object.assign({ padding: "6px 12px", borderRadius: 999, border: "1px solid " + (on ? p.ink : "rgba(0,0,0,.12)"), background: on ? p.ink : "transparent", color: on ? p.bg : p.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", whiteSpace: "nowrap" }, extra || {}) }, label);
+  const lab = s => h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: p.sub, margin: "12px 0 6px" } }, s);
+  const pickBg = async e => {
+    const file = e.target.files && e.target.files[0]; e.target.value = "";
+    if (!file) return;
+    const k = "img_offbook_bg_" + Date.now().toString(36);
+    try { await idbImgPut(k, file); setCfg({ bgKey: k }); } catch (er) { window.__toast && window.__toast("没存上这张图"); }
+  };
+  const saveLong = async () => {
+    if (saving) return; setSaving(true);
+    window.__toast && window.__toast("在排长图…");
+    try {
+      const r = await OB.saveBook({ paras, paper: p, font: f, fs: cfg.fs, lh: cfg.lh, bgSrc: cfg.bgKey ? bgUrl : "", title, sub, foot });
+      window.__toast && window.__toast(r.via === "cancel" ? "取消了，没存" : r.via === "share" ? "在分享面板里选「存储图像」" + (r.n > 1 ? "（一共 " + r.n + " 张）" : "") : r.n > 1 ? "存了 " + r.n + " 张" : "长图存下来了");
+    } catch (er) { window.__toast && window.__toast("没存成：" + ((er && er.message) || er)); }
+    finally { setSaving(false); }
+  };
+  return h("div", { "data-wk": "offbook", className: "flex-1 overflow-y-auto", style: page },
+    h("div", { className: "flex items-center justify-end gap-2", style: { padding: "10px 16px 0" } },
+      chip(panel, panel ? "收起" : "纸张和字", () => setPanel(v => !v), "p"),
+      chip(false, saving ? "在排…" : "存长图", saveLong, "s", { opacity: saving ? .5 : 1 })),
+    panel ? h("div", { "data-wk": "offbookpanel", style: { margin: "8px 16px 0", padding: "4px 14px 14px", borderRadius: 14, background: p.veil || "rgba(255,255,255,.45)", border: "1px solid rgba(0,0,0,.08)" } },
+      lab("纸张"),
+      h("div", { className: "flex flex-wrap gap-2" }, OB.PAPERS.map(x => h("button", { key: x.id, "data-wk": "offbookpaper", onClick: () => setCfg({ paper: x.id, bgKey: "" }), className: "active:opacity-60 flex flex-col items-center", style: { width: 54 } },
+        h("span", { style: Object.assign({ width: 40, height: 40, borderRadius: 8, display: "block", border: (!cfg.bgKey && cfg.paper === x.id) ? "2px solid " + p.ink : "1px solid rgba(0,0,0,.15)" }, OB.paperCss(x, "10px")) }),
+        h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: p.ink, marginTop: 3 } }, x.zh)))),
+      lab("自己的图当底（铺满宽度往下接，上面罩一层纱，字才看得清）"),
+      h("div", { className: "flex flex-wrap gap-2 items-center" },
+        chip(false, cfg.bgKey ? "换一张" : "挑一张图", () => fileRef.current && fileRef.current.click(), "up"),
+        cfg.bgKey ? chip(!cfg.bgDark, "浅底深字", () => setCfg({ bgDark: false }), "l") : null,
+        cfg.bgKey ? chip(cfg.bgDark, "深底浅字", () => setCfg({ bgDark: true }), "d") : null,
+        cfg.bgKey ? chip(false, "不用了", () => setCfg({ bgKey: "" }), "x") : null,
+        h("input", { ref: fileRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: pickBg })),
+      lab("字体"),
+      h("div", { className: "flex flex-wrap gap-2" }, OB.FONTS.map(x => chip(cfg.font === x.id, x.zh, () => setCfg({ font: x.id }), x.id, { fontFamily: x.css }))),
+      lab("字号 " + cfg.fs),
+      h("div", { className: "flex gap-2" }, chip(false, "小一点", () => setCfg({ fs: Math.max(13, cfg.fs - 1) }), "a"), chip(false, "大一点", () => setCfg({ fs: Math.min(26, cfg.fs + 1) }), "b")),
+      lab("行距"),
+      h("div", { className: "flex gap-2" }, [[1.6, "紧"], [1.9, "适中"], [2.3, "松"]].map(([v, zh]) => chip(cfg.lh === v, zh, () => setCfg({ lh: v }), zh)))) : null,
+    h("div", { style: { padding: "22px 22px 60px", fontFamily: f.css, fontSize: "calc(" + cfg.fs + "px * var(--app-fs, 1))", lineHeight: lhCss, color: p.ink } },
+      h("div", { style: { textAlign: "center", fontSize: "calc(" + (cfg.fs + 3) + "px * var(--app-fs, 1))", fontWeight: 600, marginBottom: 4 } }, title),
+      sub ? h("div", { style: { textAlign: "center", fontSize: "calc(12px * var(--app-fs, 1))", color: p.sub, marginBottom: 18 } }, sub) : null,
+      paras.length ? paras.map((x, i) => h("p", { key: i, "data-wk": "offbookpara", "data-me": x.me ? "1" : "0", style: { textIndent: "2em", margin: 0, marginBottom: p.pat === "lines" ? 0 : "0.45em", color: x.me || x.photo ? p.sub : p.ink, overflowWrap: "anywhere" } }, x.me || x.photo ? x.text : transShow(x.text)))
+        : h("div", { style: { textAlign: "center", color: p.sub } }, "这一场没有内容")));
+}
 function OfflineSessionReader({ session, sessions, t, profile, char, members, onOpenState, canOpenState, showNotes = false, onClose, onDelSession, fmtStamp, onPinShike }) {
     // 往期也能补收进时刻（她 2026-10-13）：跟进行中的线下同一套挑选（offPickCard + OffPickBar），挑完交给同一个 onPinShike
     const [pick, setPick] = useState(null);
     const msgs = session.msgs || [];
+    const [book, setBook] = useState(offBookLoad);
+    const setBookCfg = patch => setBook(prev => { const n = Object.assign({}, prev, patch); try { saveJSON(OFFBOOK_KEY, n); } catch (e) {} return n; });
+    const bookName = m => m.role === "narration" ? "" : m.role === "user" ? ((profile && profile.name) || "我") : (((members && m.senderId ? members.find(x => x && x.id === m.senderId) : null) || char || {}).name || "");
     return h("div", { className: "absolute inset-0 z-20 flex flex-col", style: offlineSubSkin(t) },
       h("div", { className: "flex items-center gap-3 px-4 py-3 shrink-0", style: { borderBottom: `1px solid ${t.line}` } },
         h("button", { onClick: () => onClose(), className: "active:opacity-50" }, h(IArrow, { size: 22, color: t.ink })),
@@ -19490,8 +19553,11 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
         }, className: "active:opacity-60 shrink-0", title: "导出这一场",
           style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint, marginRight: 10 } }, "导出"),
         onDelSession && h("button", { onClick: () => { const id = session.id, idx = sessions.indexOf(session); onClose(); onDelSession(id, idx); }, className: "active:opacity-50 shrink-0", title: "删除这条记录" }, h(ITrash, { size: 18, color: t.fog })),
-        onPinShike && !pick ? h("button", { "data-wk": "offreadpin", onClick: () => setPick([]), className: "active:opacity-60 shrink-0", title: "挑几段收进时刻",
+        !pick ? h("button", { "data-wk": "offbooktoggle", onClick: () => setBookCfg({ on: !book.on }), className: "active:opacity-60 shrink-0", title: book.on ? "回到卡片" : "像书一样读",
+          style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint, marginRight: 10 } }, book.on ? "卡片" : "书页") : null,
+        onPinShike && !pick && !book.on ? h("button", { "data-wk": "offreadpin", onClick: () => setPick([]), className: "active:opacity-60 shrink-0", title: "挑几段收进时刻",
           style: { display: "flex", alignItems: "center", gap: 3, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint, marginRight: 10 } }, h(CGlyph, { k: "shikeStar", size: 13, color: t.tint }), "收进时刻") : null),
+      book.on && !pick ? h(OfflineBookView, { msgs, nameOf: bookName, cfg: book, setCfg: setBookCfg, title: (char && (char.remark || char.name)) || "线下", sub: fmtStamp(session.startTs, char ? char.id : undefined), foot: (() => { const d = new Date(); return (d.getMonth() + 1) + "月" + d.getDate() + "日"; })() }) :
       h("div", { className: "flex-1 overflow-y-auto px-5 py-5" },
         session.summary && h("div", { "data-wk": "block", className: "mb-4 p-3", style: { background: t.bg2, borderRadius: 10, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub } }, "【当时总结】", (typeof transShow === "function" ? transShow(session.summary) : session.summary)),
         showNotes && (session.customNotes || []).length > 0 && h("div", { "data-wk": "block", className: "mb-4 p-3", style: { background: t.bg2, borderRadius: 10, border: "1px solid " + t.line } },

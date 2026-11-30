@@ -115,5 +115,135 @@
     const file = new File([b], "chat-" + Date.now() + ".png", { type: "image/png" });
     return typeof g.saveFile === "function" ? g.saveFile(file) : "none";
   }
+
+  // ── 线下往期的「书页」（她 2026-11-30「就往期吧 然后纸多搞点然后也可以自定义背景」）──
+  //   屏幕上那一页（components.js OfflineBookView）和这儿存出来的长图用同一张纸单：颜色、纹样、墨色只写在这里
+  const PAPERS = [
+    { id: "white", zh: "素白", bg: "#fbfaf7", ink: "#2b2723", sub: "#8f877d" },
+    { id: "cream", zh: "米黄", bg: "#f5ecd7", ink: "#3a3024", sub: "#94846b" },
+    { id: "sheep", zh: "羊皮纸", bg: "#efe0bd", ink: "#3d2f1c", sub: "#8e7a57", pat: "fiber" },
+    { id: "kraft", zh: "牛皮纸", bg: "#d8c19c", ink: "#33271a", sub: "#76634a", pat: "fiber" },
+    { id: "rice", zh: "宣纸", bg: "#f3efe3", ink: "#2f2b25", sub: "#8c8577", pat: "fiber" },
+    { id: "old", zh: "旧书页", bg: "#eadcc0", ink: "#3a2e20", sub: "#8a7558", pat: "vignette" },
+    { id: "lined", zh: "横线本", bg: "#fdfcf7", ink: "#2b2a2f", sub: "#8d8b94", pat: "lines", line: "#d6e0ee" },
+    { id: "grid", zh: "方格本", bg: "#fbfbf8", ink: "#2c2c2c", sub: "#8b8b8b", pat: "grid", line: "#e3e6ea" },
+    { id: "dots", zh: "点点纸", bg: "#fcfaf6", ink: "#2d2a26", sub: "#8e877e", pat: "dots", line: "#d9d2c6" },
+    { id: "green", zh: "护眼绿", bg: "#d7e8d0", ink: "#263325", sub: "#6b7d68" },
+    { id: "blue", zh: "雾蓝", bg: "#e2eaf3", ink: "#25303d", sub: "#6f7d8d" },
+    { id: "pink", zh: "樱粉", bg: "#f8e7e8", ink: "#3b2a2c", sub: "#9a7f82" },
+    { id: "lilac", zh: "淡紫", bg: "#ece6f5", ink: "#2f2a3b", sub: "#857d96" },
+    { id: "night", zh: "夜间", bg: "#1f2023", ink: "#cfcbc3", sub: "#7f7b74" },
+    { id: "navy", zh: "墨蓝夜", bg: "#1b2433", ink: "#c9d3e1", sub: "#76839a" },
+    { id: "ink", zh: "炭黑", bg: "#2b2926", ink: "#d8d1c4", sub: "#8a8276", pat: "fiber" }
+  ];
+  const FONTS = [
+    { id: "song", zh: "宋体", css: "'Songti SC','Noto Serif SC','STSong',serif" },
+    { id: "hei", zh: "黑体", css: "-apple-system,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" },
+    { id: "kai", zh: "楷体", css: "'Kaiti SC','STKaiti','KaiTi','Songti SC','Noto Serif SC',serif" }
+  ];
+  const paperOf = id => PAPERS.find(x => x.id === id) || PAPERS[1];
+  const fontOf = id => FONTS.find(x => x.id === id) || FONTS[0];
+  // 自定义背景：墨色跟着「浅底／深底」走，上面再罩一层同色的纱，字才看得清
+  const customPaper = dark => dark ? { id: "custom", bg: "#1f1f22", ink: "#ece8e0", sub: "#a39d93", veil: "rgba(20,20,22,.55)" }
+    : { id: "custom", bg: "#faf8f3", ink: "#2a2622", sub: "#7d756b", veil: "rgba(252,250,246,.62)" };
+  // 屏幕上那一页的底：纹样用 CSS 渐变画，跟 drawPaper 画的是同一种
+  function paperCss(p, lh) {
+    const L = lh || "32px", L1 = "calc(" + L + " - 1px)", st = { backgroundColor: p.bg, color: p.ink };
+    if (p.pat === "lines") st.backgroundImage = "repeating-linear-gradient(to bottom, transparent 0, transparent " + L1 + ", " + p.line + " " + L1 + ", " + p.line + " " + L + ")";
+    else if (p.pat === "grid") { st.backgroundImage = "linear-gradient(" + p.line + " 1px, transparent 1px), linear-gradient(90deg, " + p.line + " 1px, transparent 1px)"; st.backgroundSize = "22px 22px"; }
+    else if (p.pat === "dots") { st.backgroundImage = "radial-gradient(" + p.line + " 1.2px, transparent 1.4px)"; st.backgroundSize = "18px 18px"; }
+    else if (p.pat === "fiber") st.backgroundImage = "radial-gradient(ellipse at 20% 30%, rgba(255,255,255,.18), transparent 60%), radial-gradient(ellipse at 80% 70%, rgba(0,0,0,.06), transparent 55%), repeating-linear-gradient(37deg, rgba(0,0,0,.025) 0 2px, transparent 2px 7px)";
+    else if (p.pat === "vignette") st.backgroundImage = "radial-gradient(ellipse at center, transparent 55%, rgba(90,60,20,.18) 100%)";
+    return st;
+  }
+  function drawPaper(ctx, p, W, H, lh, bgImg) {
+    ctx.fillStyle = p.bg; ctx.fillRect(0, 0, W, H);
+    if (bgImg) {
+      // 自定义背景：按宽铺满、竖着一张接一张往下排，再罩纱
+      const sc = W / bgImg.width, th = bgImg.height * sc;
+      for (let y = 0; y < H; y += th) ctx.drawImage(bgImg, 0, y, W, th);
+      if (p.veil) { ctx.fillStyle = p.veil; ctx.fillRect(0, 0, W, H); }
+      return;
+    }
+    ctx.save();
+    if (p.pat === "lines") { ctx.fillStyle = p.line; for (let y = lh - 2; y < H; y += lh) ctx.fillRect(0, y, W, 2); }
+    else if (p.pat === "grid") { ctx.fillStyle = p.line; for (let x = 0; x < W; x += 44) ctx.fillRect(x, 0, 2, H); for (let y = 0; y < H; y += 44) ctx.fillRect(0, y, W, 2); }
+    else if (p.pat === "dots") { ctx.fillStyle = p.line; for (let y = 18; y < H; y += 36) for (let x = 18; x < W; x += 36) { ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill(); } }
+    else if (p.pat === "fiber") {
+      let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+      ctx.globalAlpha = .05; ctx.strokeStyle = "#000"; ctx.lineWidth = 1;
+      for (let i = 0; i < H / 6; i++) { const x = rnd() * W, y = rnd() * H, a = rnd() * Math.PI, l = 6 + rnd() * 22; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke(); }
+    } else if (p.pat === "vignette") {
+      ctx.fillStyle = "rgba(90,60,20,.14)"; ctx.fillRect(0, 0, 26, H); ctx.fillRect(W - 26, 0, 26, H);
+    }
+    ctx.restore();
+  }
+  // 一场线下 → 一段段（旁白、TA、她）。OOC 不进书；照片写一行「（照片：…）」
+  function bookParas(msgs, nameOf) {
+    const out = [];
+    (msgs || []).forEach(m => {
+      if (!m || m.recalled || m.kind === "ooc") return;
+      const me = m.role === "user";
+      if (m.kind === "selfie" || m.kind === "photo") { const d = String(m.desc || "").trim(); out.push({ me, photo: true, text: "（照片" + (d ? "：" + d : "") + "）" }); return; }
+      const raw = typeof g.showClean === "function" ? g.showClean(String(m.content || ""), me) : String(m.content || "");   // 停顿记号、声音标签这类不上纸（屏幕上那一份再走 transShow 带译文）
+      String(raw).split(/\n+/).map(x => x.trim()).filter(Boolean).forEach((x, i) => out.push({ me, text: x, who: i === 0 && nameOf ? nameOf(m) : "" }));
+    });
+    return out;
+  }
+  // 存成长图：一张画不下就分几张（手机上一张 canvas 太高会画不出来），一起交给分享面板
+  async function renderBook(opt) {
+    const W = 750, PADX = 64, top = 150, MAXH = 15000;
+    const p = opt.paper, f = opt.font, fs = Math.round((opt.fs || 17) * 1.75), lh = Math.round(fs * (opt.lh || 1.9));
+    try { if (document.fonts && document.fonts.load) await document.fonts.load(fs + "px " + f.css, "汉字"); } catch (e) {}
+    const bgImg = opt.bgSrc ? await safeImg(opt.bgSrc) : null;
+    const cv0 = document.createElement("canvas"), cx = cv0.getContext("2d");
+    cx.font = fs + "px " + f.css;
+    const lines = [];   // { text, me, gap }
+    (opt.paras || []).forEach(pa => {
+      wrap(cx, "　　" + pa.text, W - PADX * 2).forEach((l, i) => lines.push({ text: l, me: pa.me, photo: pa.photo }));
+      lines.push({ gap: true });
+    });
+    if (!lines.length) throw new Error("这一场没有内容");
+    const gapH = Math.round(lh * .45);
+    // 按 MAXH 切页
+    const pages = []; let cur = [], h = top;
+    lines.forEach(l => { const lh2 = l.gap ? gapH : lh; if (h + lh2 > MAXH - 90 && cur.length) { pages.push(cur); cur = []; h = 80; } cur.push(l); h += lh2; });
+    if (cur.length) pages.push(cur);
+    const blobs = [];
+    for (let pi = 0; pi < pages.length; pi++) {
+      const pg = pages[pi], head = pi === 0 ? top : 80;
+      const H = head + pg.reduce((a, l) => a + (l.gap ? gapH : lh), 0) + 90;
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const ctx = cv.getContext("2d");
+      drawPaper(ctx, p, W, H, lh, bgImg);
+      ctx.textBaseline = "top";
+      if (pi === 0) {
+        ctx.fillStyle = p.ink; ctx.textAlign = "center"; ctx.font = "600 34px " + f.css; ctx.fillText(String(opt.title || "").slice(0, 22), W / 2, 50);
+        if (opt.sub) { ctx.fillStyle = p.sub; ctx.font = "20px " + f.css; ctx.fillText(String(opt.sub).slice(0, 40), W / 2, 98); }
+        ctx.textAlign = "left";
+      }
+      let y = head;
+      pg.forEach(l => {
+        if (l.gap) { y += gapH; return; }
+        ctx.fillStyle = l.me || l.photo ? p.sub : p.ink; ctx.font = fs + "px " + f.css;
+        ctx.fillText(l.text, PADX, y + (lh - fs) / 2); y += lh;
+      });
+      ctx.fillStyle = p.sub; ctx.font = "18px " + f.css; ctx.textAlign = "center";
+      ctx.fillText(pages.length > 1 ? "—— " + (pi + 1) + " / " + pages.length + " ——" : "—— " + (opt.foot || "") + " ——", W / 2, H - 56);
+      blobs.push(await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("没画出来")), "image/png")));
+    }
+    return blobs;
+  }
+  async function saveBook(opt) {
+    const blobs = await renderBook(opt), ts = Date.now();
+    const files = blobs.map((b, i) => new File([b], "book-" + ts + (blobs.length > 1 ? "-" + (i + 1) : "") + ".png", { type: "image/png" }));
+    if (files.length > 1 && typeof navigator !== "undefined" && navigator.share && (!navigator.canShare || navigator.canShare({ files }))) {
+      try { await navigator.share({ files }); return { via: "share", n: files.length }; } catch (e) { if (e && e.name === "AbortError") return { via: "cancel", n: files.length }; }
+    }
+    let via = "none";
+    for (let i = 0; i < files.length; i++) via = typeof g.saveFile === "function" ? await g.saveFile(files[i], i ? { noShare: true } : undefined) : "none";
+    return { via, n: files.length };
+  }
+  g.OfflineBook = { PAPERS, FONTS, paperOf, fontOf, customPaper, paperCss, drawPaper, bookParas, renderBook, saveBook };
   g.ChatLongShot = { render, save, shape };
 })(typeof window !== "undefined" ? window : globalThis);
