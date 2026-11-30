@@ -9856,7 +9856,7 @@ function DataConfig({
                 return h("button", { key: mb, onClick: () => onMediaSize(mb), className: "flex-1 active:opacity-70",
                   style: { minHeight: 36, borderRadius: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink } }, "一包 " + mb + "MB"); })),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
-              "包越大要点的次数越少；大包老手机可能拼不出来，拼不出来只是这一包没存成，换回小包再存就行。换了大小要重新分包，上面打的勾会清掉（真正存过哪些图另外记着，不受影响）。")) : null,
+              "包越大要点的次数越少。大包备起来要等久一点，真备不出来也只是这一包没存成，换回小包再存就行。换了大小要重新分包，上面打的勾会清掉（真正存过哪些图另外记着，不受影响）。")) : null,
           // 不用在几十颗里找下一颗是哪颗
           onExportMediaNext && mediaParts.n ? (() => { let next = 0, left = 0;
             for (let i = 1; i <= mediaParts.n; i++) if (!mediaParts.done[i]) { left++; if (!next) next = i; }

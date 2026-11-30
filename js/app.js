@@ -36945,27 +36945,43 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     for (let i = 1; i <= parts.length; i++) if (!box.done[i]) return doExportMedia(i);
   };
   // 一包的名字和正文：一包一包存、一次交好几包，两边都照这一份做（one-public-mechanism）
-  const buildMediaPack = async (partNo, box) => {
+  // 一包的名字和正文。⚠️不许把整包先拼成一条 JS 字符串（她 2026-11-30 点「一包 300MB」当场崩）：
+  //   300MB 的图 base64 之后约 400MB，再 JSON.stringify 一次又是一份，手机的 JS 堆当场没气。
+  //   改成一块一块攒进数组、最后交给 Blob：每一块落在磁盘上，堆里任何时候只有一张图那么大。
+  const buildMediaChunks = async (partNo, box) => {
     const parts = mediaPartsOf(box);
     const isNew = box.mode === "new";
-    const out = { __archive: 1, kind: "media", version: 1, id: box.id, part: partNo, parts: parts.length, exportedAt: Date.now(),
-      vault: {}, selfies: {}, videos: {}, album: partNo === 1 ? box.album : [] };
-    for (const x of parts[partNo - 1]) { try { out[x.src][x.k] = await blobToDataUrl(x.b); } catch (e) {} }
+    const head = { __archive: 1, kind: "media", version: 1, id: box.id, part: partNo, parts: parts.length, exportedAt: Date.now(),
+      album: partNo === 1 ? box.album : [] };
+    const chunks = [JSON.stringify(head).slice(0, -1)];   // 去掉收尾的 }，后面接着往里写
+    const bags = { vault: [], selfies: [], videos: [] };
+    for (const x of parts[partNo - 1]) { try { bags[x.src].push([x.k, await blobToDataUrl(x.b)]); } catch (e) {} }
+    for (const src of ["vault", "selfies", "videos"]) {
+      chunks.push(',' + JSON.stringify(src) + ':{');
+      const rows = bags[src];
+      for (let i = 0; i < rows.length; i++) {
+        chunks.push((i ? ',' : '') + JSON.stringify(rows[i][0]) + ':' + JSON.stringify(rows[i][1]));
+        rows[i][1] = null;   // 这一张已经进了 chunks，堆里不再留第二份
+      }
+      chunks.push('}');
+    }
+    chunks.push('}');
     return { name: "archive-media-" + new Date().toISOString().slice(0, 10) + (isNew ? "-new" : "") + "-" + partNo + "of" + parts.length + ".json",
-      text: JSON.stringify(out) };
+      chunks: chunks };
   };
   const buildMediaFile = async (partNo, box) => {
-    const { name, text } = await buildMediaPack(partNo, box);
-    try { return new File([text], name, { type: "application/json" }); } catch (e) { return null; }
+    const { name, chunks } = await buildMediaChunks(partNo, box);
+    try { return new File(chunks, name, { type: "application/json" }); } catch (e) { return null; }
   };
   const doExportMedia = async (partNo, boxIn) => {
     const box = boxIn || mediaParts;
     const parts = box ? mediaPartsOf(box) : [];
     if (!box || !parts[partNo - 1]) return false;
     const isNew = box.mode === "new";
-    const { name, text } = await buildMediaPack(partNo, box);
+    const file = await buildMediaFile(partNo, box);
+    if (!file) { toast("这一包备不出来——先把一包换小一点再试"); return false; }
     try {
-      const via = await saveTextFile(name, text, "application/json");
+      const via = await (window.saveBigFile ? window.saveBigFile(file) : saveFile(file));
       if (via === "cancel") { toast("这一包取消了，什么都没存"); return false; }
       markMediaSaved(parts[partNo - 1]);
       setMediaParts(b => b ? Object.assign({}, b, { done: Object.assign({}, b.done, { [partNo]: true }) }) : b);

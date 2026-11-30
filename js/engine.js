@@ -8972,6 +8972,34 @@ async function saveFile(file, opt) {
   setTimeout(function () { URL.revokeObjectURL(href); }, 10000);
   return "download";
 }
+// 一份【很大】的文件落到本地：跟 saveTextFile 走同一条路（原生桥 → 分享面板 → 普通下载），
+// 区别只在于来的是 File 不是字符串——几百 MB 的备份包绝不能先拼成一条 JS 字符串
+// （她 2026-11-30 点「一包 300MB」当场崩）。原生桥那一段按 3MB 切片，切片是从文件上读的，
+// 堆里任何时候只有 3MB。
+async function saveBigFile(file) {
+  const bridge = typeof window !== "undefined" && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeExport;
+  if (bridge && typeof bridge.postMessage === "function") {
+    const CHUNK = 3 * 1024 * 1024;
+    const begun = await bridge.postMessage({ op: "begin", filename: file.name });
+    if (!begun || begun.ok !== true || !begun.id) throw new Error("原生导出没接活（begin 失败）");
+    const id = begun.id;
+    try {
+      for (let i = 0; i < file.size; i += CHUNK) {
+        const piece = await file.slice(i, Math.min(i + CHUNK, file.size)).text();
+        const r = await bridge.postMessage({ op: "chunk", id: id, text: piece });
+        if (!r || r.ok !== true) throw new Error("传到第 " + (Math.floor(i / CHUNK) + 1) + " 片断了");
+      }
+      const done = await bridge.postMessage({ op: "end", id: id, filename: file.name });
+      if (!done || done.ok !== true) throw new Error("原生保存面板没有打开");
+      return "native";
+    } catch (e) {
+      try { bridge.postMessage({ op: "abort", id: id }); } catch (_) {}
+      throw e;
+    }
+  }
+  return saveFile(file);
+}
+if (typeof window !== "undefined") window.saveBigFile = saveBigFile;
 // 一个面板里一次交出好几个文件（群友 2026-11-30：「就是懒得一次次点」）。
 // 手机上连着自动下载是行不通的——浏览器只认她亲手点的那一下，后面的会被悄悄拦掉。
 // 分享面板不受这条管：它一次就能收下一整组文件，在里面点一次「存储到文件」就全落下去。

@@ -136,7 +136,7 @@ test("一次交几包：按内存卡预算，成了才打勾", () => {
   assert.ok(/const SHARE_BATCH_BYTES = /.test(app), "没有预算");
   assert.ok(/const canShareBatch = /.test(app) && /const shareBatchCount = /.test(app), "没算这回能交几包");
   const i = app.indexOf("const doExportMediaShareBatch = ");
-  const j = app.indexOf("const buildMediaPack = ", i);
+  const j = app.indexOf("const buildMediaChunks = ", i);
   assert.ok(i > 0 && j > i, "抠不出 doExportMediaShareBatch");
   const seg = app.slice(i, j);
   assert.ok(/if \(via !== "shared"\)/.test(seg), "面板没收下也当成存好了");
@@ -144,11 +144,22 @@ test("一次交几包：按内存卡预算，成了才打勾", () => {
   assert.ok(/shareN: canShareBatch\(\) \? shareBatchCount\(box\) : 0/.test(app), "界面拿不到这回能交几包");
 });
 
-test("做一包的名字和正文只有一份，两条路都照它来", () => {
-  assert.ok(/const buildMediaPack = async \(partNo, box\) => \{/.test(app), "没抠成公共的一份");
-  assert.ok(/const \{ name, text \} = await buildMediaPack\(partNo, box\)/.test(app), "一包一包存那条没照它来");
-  assert.ok(/const buildMediaFile = async \(partNo, box\)/.test(app), "一次交好几包没有做文件那一步");
+// 她 2026-11-30：「我点存 300mb 的直接 crash 了」——整包拼成一条 JS 字符串，堆扛不住
+test("大包不许先拼成一条字符串，一块一块交给 Blob", () => {
+  assert.ok(/const buildMediaChunks = async \(partNo, box\) => \{/.test(app), "没有一块一块攒的那一份");
+  assert.ok(/const chunks = \[JSON\.stringify\(head\)\.slice\(0, -1\)\]/.test(app), "没把包头和图分开写");
+  assert.ok(/rows\[i\]\[1\] = null;/.test(app), "攒完不放手，堆里留着第二份");
+  assert.ok(!/JSON\.stringify\(out\)/.test(app), "还在整包 stringify");
+  assert.ok(/new File\(chunks, name/.test(app), "没交给 Blob 拼");
   assert.ok((app.match(/kind: "media", version: 1/g) || []).length === 1, "做包的写法又抄了第二份");
+});
+
+test("大文件落地走 saveBigFile：原生桥按切片喂，切片从文件上读", () => {
+  assert.ok(/async function saveBigFile\(file\)/.test(engine), "没有存大文件那一份");
+  assert.ok(/await file\.slice\(i, Math\.min\(i \+ CHUNK, file\.size\)\)\.text\(\)/.test(engine), "切片不是从文件上读的");
+  assert.ok(/return saveFile\(file\)/.test(engine), "没有退回分享面板／普通下载那条");
+  assert.ok(/window\.saveBigFile = saveBigFile/.test(engine), "没挂出去");
+  assert.ok(/window\.saveBigFile \? window\.saveBigFile\(file\)/.test(app), "一包一包存没走它");
 });
 
 test("手机上「一次交几包」是主按钮，「接着存」退成次要", () => {
