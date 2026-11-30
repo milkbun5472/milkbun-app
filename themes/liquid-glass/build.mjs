@@ -12,9 +12,10 @@ const C = { ink: "#1C1C1E", sub: "rgba(28,28,30,.62)", fog: "rgba(60,60,67,.6)",
 
 // 玻璃三种：清（我的气泡）、蓝（他的气泡）、亮（按键、顶栏胶囊、卡片）
 const BLUR = (b, s = 1.5, l = 1.06) => `-webkit-backdrop-filter:blur(${b}px) saturate(${s}) brightness(${l}) !important;backdrop-filter:blur(${b}px) saturate(${s}) brightness(${l}) !important`;
-const RIM = (c = "255,255,255", o = .95) => `inset 0 0 4px 1px rgba(${c},${o}),inset 0 1.5px 1px rgba(255,255,255,1),inset 0 -1.5px 2px rgba(${c},.8)`;
-const G_CLEAR = `background:rgba(255,255,255,.03) !important;${BLUR(2.5)};box-shadow:${RIM()},0 3px 10px rgba(60,40,80,.14) !important;border:none !important`;
-const G_BLUE = `background:linear-gradient(180deg,rgba(90,160,255,.44),rgba(40,120,250,.52)) !important;${BLUR(2.5, 1.6, 1.04)};box-shadow:${RIM("220,240,255")},0 3px 12px rgba(20,90,230,.26) !important;border:none !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,50,150,.3) !important`;
+// 只留上沿一道亮光、下沿一道淡光，不再一圈白边（她 2026-11-30：「外面的 border 不好看」）
+const RIM = (c = "255,255,255", o = .95) => `inset 0 1px 1px rgba(255,255,255,${o}),inset 0 -1px 1.5px rgba(${c},.45)`;
+const G_CLEAR = `background:rgba(255,255,255,.03) !important;${BLUR(2.5)};box-shadow:${RIM()} !important;border:none !important`;
+const G_BLUE = `background:linear-gradient(180deg,rgba(90,160,255,.44),rgba(40,120,250,.52)) !important;${BLUR(2.5, 1.6, 1.04)};box-shadow:${RIM("220,240,255")},0 2px 8px rgba(20,90,230,.16) !important;border:none !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,50,150,.3) !important`;
 const G_BTN = `background:rgba(255,255,255,.55) !important;${BLUR(14, 1.8, 1.05)};box-shadow:${RIM()},0 3px 10px rgba(0,0,0,.10) !important;border:none !important`;
 const G_PANEL = `background:rgba(255,255,255,.62) !important;${BLUR(20, 1.8, 1.04)};box-shadow:${RIM()},0 8px 26px rgba(0,0,0,.12) !important;border:none !important`;
 const FONT = `font-family:-apple-system,"SF Pro Text","PingFang SC","Noto Sans CJK SC",sans-serif !important`;
@@ -60,7 +61,7 @@ const css = `
 [data-wk="now"][data-dev="0"]{${G_BTN}}
 
 /* 头像：圆，一圈细白边 */
-button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:0 0 0 1.5px rgba(255,255,255,.85),0 2px 6px rgba(0,0,0,.12) !important}
+button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:none !important;border:none !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
 
 /* ───── 气泡：他的深蓝玻璃、我的清玻璃 ───── */
