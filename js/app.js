@@ -21181,7 +21181,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ? "\n\n【场景】你之前被用户拉黑了，你发了解除申请，她刚刚同意、把你放出来了——从这一刻起你说的话她都收得到。按你这个人和刚才闹的那件事，说你这会儿真会说的话；也可以什么都不说（say 给空数组）。mode 填 mutter。"
         : "\n\n【场景】用户把你拉黑了——你发的消息 Ta 暂时收不到，而你知道自己被拉黑了。" + progress + herLine + _blkAxes) + onlineRerollHint(rerollAvoid) + "\n完全代入「" + char.name + "」，按人设、此刻心情、对用户的好感说话。说完之后给这一轮归个档填进 mode：mutter=你只是自己在说话；angry=你是冲着她发火；appeal=你决定低头，想和好（填了它会真的给她发出一张『解除拉黑申请』，所以只有真想和好才填）。\n【输出】只输出 JSON：{\"mode\":\"mutter|angry|appeal\",\"say\":[\"气泡1\",\"气泡2\"],\"reason\":\"appeal 时的申请理由，否则 null\"" + BLOCK_STATE_SHAPE + "}" + BLOCK_STATE_SPEC, [{ role: "user", content: freed ? "（她解除了拉黑）" : "（你被拉黑了）" }], { maxTokens: 65000 });
       const d = extractJSON(raw) || {};
-      const says = Array.isArray(d.say) ? d.say : (d.say ? [d.say] : []);
+      // 没按格式交（她 2026-11-30「拉黑后他发不了消息」）：原来 say 那一格没有就当一句没说——不显示、不报错。
+      //   认几个常见的别名；还是没有、而模型实打实写了一段话，就把那段话拆成气泡照发；真一个字都没有才说
+      const sayRaw = d.say != null ? d.say : (d.word != null ? d.word : (d.words != null ? d.words : (d.messages != null ? d.messages : d.text)));
+      let says = (Array.isArray(sayRaw) ? sayRaw : (sayRaw ? [sayRaw] : [])).map(x => typeof x === "string" ? x : (x && (x.text || x.content)) || "").filter(x => String(x).trim());
+      if (!says.length && !extractJSON(raw)) { const plain = String(raw || "").replace(/```[a-z]*|```/gi, "").trim(); if (plain) says = plain.split(/\n+/).map(x => x.trim()).filter(Boolean); }
+      if (!says.length) { toast((char.remark || char.name) + " 这一轮没说出话来，再点一次"); return; }
       queueUnblockSpeech(chatKey, says.filter(x => typeof x === "string" && x.trim()), 250, charId, !freed);
       applyBlockTurnState(charId, chatKey, d);
       // 日程也跟着场景走（她 2026-10-03：拉黑了他还站在门口淋雨，顶上 NOW 却写着「搂在身上摩挲她手臂」）——
