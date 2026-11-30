@@ -8,7 +8,7 @@ test('她自己发的朋友圈：只写画面描述就当场画，画的是她',
 });
 test('她拼的限时动态：拼进去的第一张照片单独留一份（photoKey），能「存照片」',()=>{
   const st=fs.readFileSync(__dirname+'/../js/stories.js','utf8'),co=fs.readFileSync(__dirname+'/../js/collage.js','utf8'),c=fs.readFileSync(__dirname+'/../js/components.js','utf8');
-  assert.match(st,/if \(rawPhoto && rawPhoto\.size\) \{ photoKey = "img_" \+ id \+ "_raw"/);
+  assert.match(st,/const keepRaw = \(rawPhoto && rawPhoto\.size\) \? rawPhoto : \(photoBlob && photoBlob\.size\) \? photoBlob : null;/);   // TA 当场配图的也留
   assert.match(co,/mine: await toBlob\(full\), rawPhoto,/);
   assert.match(c,/SK\.add\(\{ by: "me", blob: p0\.blob, rawPhoto: p0\.rawPhoto/);
 });

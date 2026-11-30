@@ -94,7 +94,9 @@
     await idbImgPut(imgKey, img);
     // 她自己在拼壁纸里拼的那张：里面用到的照片也单独留一份（她 2026-11-30「这种没有三个点单独存图」），跟 TA 画的那种一样能「存照片」「隐藏字」
     let photoKey = "";
-    if (rawPhoto && rawPhoto.size) { photoKey = "img_" + id + "_raw"; try { await idbImgPut(photoKey, rawPhoto); } catch (e) { photoKey = ""; } }
+    //   TA 发的时候当场就配好照片的那种（photoBlob）也一样留（群友 2026-11-30：「只能存他拼完的一整个」）——原来只有先发后补图（addPhoto）那种才留
+    const keepRaw = (rawPhoto && rawPhoto.size) ? rawPhoto : (photoBlob && photoBlob.size) ? photoBlob : null;
+    if (keepRaw) { photoKey = "img_" + id + "_raw"; try { await idbImgPut(photoKey, keepRaw); } catch (e) { photoKey = ""; } }
     const row = { id, by: String(by), ts: Date.now(), imgKey, text: String(text || "").slice(0, 200), desc: String(desc || "").slice(0, 400), seen: {}, replies: [], ...(manual ? { manual: true } : {}),
       ...(normSticker(sticker) ? { sticker: normSticker(sticker) } : {}),
       // 这张卡还能补一张图（她 2026-11-14）：留着排版原稿和「这张图会画什么」，点生图就照它画了重排
