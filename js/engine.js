@@ -1002,7 +1002,7 @@ function appRouteKeyOf(label) {
 function appRouteSwap(p, label, use) {
   if (!p || use === "chat" || use === "offline" || use === "call") return p;
   const key = appRouteKeyOf(label); if (!key) return p;
-  let map = {}; try { map = JSON.parse(localStorage.getItem("x_appRoutes") || "{}") || {}; } catch (e) { return p; }
+  let map = {}; try { map = (typeof loadJSON === "function" ? loadJSON("x_appRoutes", {}) : null) || {}; } catch (e) { return p; }
   const want = map[key]; if (!want) return p;
   const ctx = (typeof window !== "undefined" && window.__routeCtx) || null;
   if (!ctx || !Array.isArray(ctx.defaults) || ctx.defaults.indexOf(p.id) < 0) return p;

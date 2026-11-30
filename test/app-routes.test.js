@@ -4,7 +4,7 @@ process.chdir(path.join(__dirname, ".."));
 const eng = fs.readFileSync("js/engine.js", "utf8");
 const a = eng.indexOf("const APP_ROUTE_APPS"), b = eng.indexOf("async function callAI(");
 function make(store, ctx) {
-  const sb = { localStorage: { getItem: k => store[k] || null }, window: { __routeCtx: ctx } };
+  const sb = { loadJSON: (k, fb) => (store[k] ? JSON.parse(store[k]) : fb), window: { __routeCtx: ctx } };
   vm.createContext(sb); vm.runInContext(eng.slice(a, b) + ";this.appRouteSwap=appRouteSwap;this.appRouteKeyOf=appRouteKeyOf;", sb); return sb;
 }
 const main = { id: "m" }, cheap = { id: "c" }, own = { id: "o" };

@@ -159,9 +159,9 @@
   //   再点新建就接着这一版（loadDraft 返回它），出发／开拍了才 clearDraft。ok 说这一版有没有写过东西，空的不算
   function useDraft(key, ok) {
     const [draft, setDraft] = useState(null);
-    const loadDraft = () => { try { const v = JSON.parse(localStorage.getItem(key) || "null"); return v && typeof v === "object" && ok(v) ? v : null; } catch (e) { return null; } };
-    const clearDraft = () => { try { localStorage.removeItem(key); } catch (e) {} };
-    useEffect(() => { if (!draft) return; try { localStorage.setItem(key, JSON.stringify(draft)); } catch (e) {} }, [draft]);
+    const loadDraft = () => { try { const v = typeof loadJSON === "function" ? loadJSON(key, null) : null; return v && typeof v === "object" && ok(v) ? v : null; } catch (e) { return null; } };
+    const clearDraft = () => { try { if (typeof saveJSON === "function") saveJSON(key, null); } catch (e) {} };
+    useEffect(() => { if (!draft) return; try { if (typeof saveJSON === "function") saveJSON(key, draft); } catch (e) {} }, [draft]);
     return [draft, setDraft, loadDraft, clearDraft];
   }
 
