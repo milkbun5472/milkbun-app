@@ -1,0 +1,6 @@
+const test=require('node:test'),assert=require('node:assert'),fs=require('fs');
+test('温泉这一期自己写穿成什么样（fit）：写卡、画卡都用它，不再说「外套、上衣到下装整套换」',()=>{
+  const c=fs.readFileSync(__dirname+'/../js/stamps-core.js','utf8'),a=fs.readFileSync(__dirname+'/../js/app.js','utf8');
+  const i=c.indexOf('id: "onsen26"');assert.match(c.slice(i,i+1500),/fit: "这一期身上是泡汤前后那种轻便/);
+  assert.match(a,/themeFit: x\.fit \|\| ""/); assert.match(a,/stampLim\(card\)\.themeFit \? stampLim\(card\)\.themeFit/); assert.match(a,/\(lim\.themeFit \|\| ""\) \+ \(lim\.themeLook \|\| ""\)/);
+});
