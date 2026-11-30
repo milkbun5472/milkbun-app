@@ -471,7 +471,9 @@
   // char：抽签的那个人。他开着「外语消息自带中译」的话，签名和签上的话也写成「原文 | 中文」（群里 2026-11-04：日文角色的签只有日文）
   function signInstruction(meName, facts, char) {
     const bi = char && typeof window !== "undefined" && window.__charBiOn && window.__charBiOn(char.id) && typeof bilingualRule === "function";
-    return "你替" + meName + "抽一张今天的签。下面是按她的星座和今天的日子算出来的（不是你编的）：\n" + facts + "\n"
+    // 幸运数字不喂（她 2026-11-30：每个人的签都拿那个数字写「抱够四次」「亲三下」）：写签用不到它，运势页上照旧显示
+    const f2 = String(facts || "").replace(/、幸运数字\s*\d+/, "");
+    return "你替" + meName + "抽一张今天的签。下面是按她的星座和今天的日子算出来的（不是你编的）：\n" + f2 + "\n"
       + "签上写什么、怎么写、当不当真，全由你这个人决定——可以照着运势写，也可以完全不信、写你自己想对她说的。title 是签名，text 是签上的话。"
       + (bi ? "\n" + bilingualRule(char.name, typeof hanLangOf === "function" && hanLangOf(char)) + "签上也照这个：title、text 是外语的话，各自写成「原文 | 中文」。" : "");
   }
