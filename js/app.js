@@ -21186,7 +21186,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const sayRaw = d.say != null ? d.say : (d.word != null ? d.word : (d.words != null ? d.words : (d.messages != null ? d.messages : d.text)));
       let says = (Array.isArray(sayRaw) ? sayRaw : (sayRaw ? [sayRaw] : [])).map(x => typeof x === "string" ? x : (x && (x.text || x.content)) || "").filter(x => String(x).trim());
       if (!says.length && !extractJSON(raw)) { const plain = String(raw || "").replace(/```[a-z]*|```/gi, "").trim(); if (plain) says = plain.split(/\n+/).map(x => x.trim()).filter(Boolean); }
-      if (!says.length) { toast((char.remark || char.name) + " 这一轮没说出话来，再点一次"); return; }
+      if (!says.length && !d.mode) { toast((char.remark || char.name) + " 这一轮没说出话来，再点一次"); return; }   // 只递了解除申请、没说话（mode=appeal）是正常的一轮
       queueUnblockSpeech(chatKey, says.filter(x => typeof x === "string" && x.trim()), 250, charId, !freed);
       applyBlockTurnState(charId, chatKey, d);
       // 日程也跟着场景走（她 2026-10-03：拉黑了他还站在门口淋雨，顶上 NOW 却写着「搂在身上摩挲她手臂」）——
