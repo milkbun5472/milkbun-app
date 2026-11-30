@@ -1,5 +1,5 @@
 // 液态玻璃（她 2026-11-30，照 iMessage 那种做）：底是她自己配的图；气泡、按键都是玻璃——
-// 他的是深蓝玻璃（白字），我的是几乎无色的清玻璃；玻璃靠「轻糊 + 提亮 + 一圈白色内光、上沿最亮」做出鼓起来的厚度。
+// 我的是蓝玻璃（白字），他的是几乎无色的清玻璃（她 2026-11-30：「反了，他的白色我的蓝色，再透一点」）；玻璃靠「轻糊 + 提亮 + 一圈白色内光、上沿最亮」做出鼓起来的厚度。
 // 按键照 iMessage：顶栏左一颗圆返回、中间头像名字一颗胶囊、右边圆键；底栏左一颗圆加号、一条输入胶囊、蓝色圆发送。
 // 网页做不出真机边缘那种折射，只能用内光模仿。用法：node themes/liquid-glass/build.mjs
 import { writeFileSync } from "node:fs";
@@ -13,8 +13,8 @@ const C = { ink: "#1C1C1E", sub: "rgba(28,28,30,.62)", fog: "rgba(60,60,67,.6)",
 // 玻璃三种：清（我的气泡）、蓝（他的气泡）、亮（按键、顶栏胶囊、卡片）
 const BLUR = (b, s = 1.5, l = 1.06) => `-webkit-backdrop-filter:blur(${b}px) saturate(${s}) brightness(${l}) !important;backdrop-filter:blur(${b}px) saturate(${s}) brightness(${l}) !important`;
 const RIM = (c = "255,255,255", o = .95) => `inset 0 0 4px 1px rgba(${c},${o}),inset 0 1.5px 1px rgba(255,255,255,1),inset 0 -1.5px 2px rgba(${c},.8)`;
-const G_CLEAR = `background:rgba(255,255,255,.07) !important;${BLUR(3.5)};box-shadow:${RIM()},0 3px 10px rgba(60,40,80,.14) !important;border:none !important`;
-const G_BLUE = `background:linear-gradient(180deg,rgba(90,160,255,.62),rgba(40,120,250,.70)) !important;${BLUR(3.5, 1.6, 1.04)};box-shadow:${RIM("220,240,255")},0 3px 12px rgba(20,90,230,.26) !important;border:none !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,50,150,.3) !important`;
+const G_CLEAR = `background:rgba(255,255,255,.03) !important;${BLUR(2.5)};box-shadow:${RIM()},0 3px 10px rgba(60,40,80,.14) !important;border:none !important`;
+const G_BLUE = `background:linear-gradient(180deg,rgba(90,160,255,.44),rgba(40,120,250,.52)) !important;${BLUR(2.5, 1.6, 1.04)};box-shadow:${RIM("220,240,255")},0 3px 12px rgba(20,90,230,.26) !important;border:none !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,50,150,.3) !important`;
 const G_BTN = `background:rgba(255,255,255,.55) !important;${BLUR(14, 1.8, 1.05)};box-shadow:${RIM()},0 3px 10px rgba(0,0,0,.10) !important;border:none !important`;
 const G_PANEL = `background:rgba(255,255,255,.62) !important;${BLUR(20, 1.8, 1.04)};box-shadow:${RIM()},0 8px 26px rgba(0,0,0,.12) !important;border:none !important`;
 const FONT = `font-family:-apple-system,"SF Pro Text","PingFang SC","Noto Sans CJK SC",sans-serif !important`;
@@ -30,7 +30,7 @@ const I_SEND = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><cir
 const I_PIC = ICON(`<rect x='3.5' y='5.5' width='17' height='13' rx='2.5'/><circle cx='9' cy='10' r='1.6'/><path d='M4 17 L9.5 12.5 L13 15.5 L15.5 13.5 L20 17.5'/>`);
 const I_HINT = ICON(`<path d='M12 4 L13.6 10.4 L20 12 L13.6 13.6 L12 20 L10.4 13.6 L4 12 L10.4 10.4Z'/>`);
 
-const bubble = { myBg: "rgba(255,255,255,.07)", myText: C.ink, myBorder: "none", charBg: "rgba(40,120,250,.66)", charText: "#fff", charBorder: "none", radius: 22, shadow: "none", myAlpha: 100, charAlpha: 100 };
+const bubble = { myBg: "rgba(40,120,250,.48)", myText: "#fff", myBorder: "none", charBg: "rgba(255,255,255,.03)", charText: C.ink, charBorder: "none", radius: 22, shadow: "none", myAlpha: 100, charAlpha: 100 };
 const layout = { bubble: "bubble", avatar: "all", name: false, gap: "normal", time: "show" };
 const CIRC = (w) => `width:${w}px !important;min-width:${w}px !important;height:${w}px !important;border-radius:50% !important;padding:0 !important;font-size:0 !important;color:transparent !important`;
 
@@ -65,8 +65,8 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 
 /* ───── 气泡：他的深蓝玻璃、我的清玻璃 ───── */
 [data-wk="bubble"][data-kind="text"]{position:relative !important;overflow:visible !important;border-radius:22px !important;padding:10px 16px !important;${FONT};font-size:15.5px !important;line-height:1.38 !important}
-[data-wk="bubble"][data-kind="text"][data-me="0"]{${G_BLUE}}
-[data-wk="bubble"][data-kind="text"][data-me="1"]{${G_CLEAR};color:${C.ink} !important}
+[data-wk="bubble"][data-kind="text"][data-me="1"]{${G_BLUE}}
+[data-wk="bubble"][data-kind="text"][data-me="0"]{${G_CLEAR};color:${C.ink} !important}
 [data-wk="bubble"][data-kind="text"]::before,[data-wk="bubble"][data-kind="text"]::after{content:none !important}
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:2px solid rgba(255,255,255,.7) !important;padding-left:8px !important;opacity:.8 !important}
 [data-wk="translatebody"]{border-top:1px solid rgba(255,255,255,.4) !important}
@@ -79,9 +79,9 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="msg"][data-last="0"] [data-wk="meta"]{display:none !important}
 [data-run][data-last="1"] + [data-wk="cardmeta"]{display:block !important;font-size:11px !important;color:${C.sub} !important;padding:2px 0 0 62px !important}
 [data-run][data-last="1"] + [data-wk="cardmeta"][data-me="1"]{text-align:right !important;padding:2px 62px 0 0 !important}
-[data-wk="bubble"][data-kind="typing"]{${G_BLUE};border-radius:22px !important}
+[data-wk="bubble"][data-kind="typing"]{${G_CLEAR};border-radius:22px !important}
 [data-wk="bubble"][data-kind="typing"]::before,[data-wk="bubble"][data-kind="typing"]::after{content:none !important}
-[data-wk="typingdot"]{background:#fff !important}
+[data-wk="typingdot"]{background:${C.ink} !important}
 
 /* 动描、系统提示：不进玻璃，一行小字 */
 [data-wk="narr"]{background:transparent !important;border:none !important;box-shadow:none !important}
@@ -128,11 +128,11 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="rpamount"]{color:${C.blue} !important}
 [data-wk="photoface"]{border-radius:16px !important;background:rgba(255,255,255,.4) !important;border:none !important}
 [data-wk="voice"][data-me]{${G_CLEAR};border-radius:22px !important}
-[data-wk="voice"][data-me="0"]{${G_BLUE};border-radius:22px !important}
+[data-wk="voice"][data-me="1"]{${G_BLUE};border-radius:22px !important}
 [data-wk="voice"] > *{background:transparent !important;border:none !important;box-shadow:none !important}
-[data-wk="voice"][data-me="0"] *{color:#fff !important}
-[data-wk="voice"][data-me="0"] [data-wk="voicewave"] span{background:#fff !important}
-[data-wk="voice"][data-me="1"] [data-wk="voicewave"] span{background:${C.ink} !important}
+[data-wk="voice"][data-me="1"] *{color:#fff !important}
+[data-wk="voice"][data-me="1"] [data-wk="voicewave"] span{background:#fff !important}
+[data-wk="voice"][data-me="0"] [data-wk="voicewave"] span{background:${C.ink} !important}
 [data-wk="wxcardsky"] span[style*="999"],[data-wk="wxcardrain"]{background:rgba(255,255,255,.4) !important;border:none !important}
 [data-wk="wxcardsay"]{background:transparent !important}
 [data-wk="note"][data-part="pat"],[data-wk="note"][data-part="call"]{background:transparent !important;border:none !important;box-shadow:none !important;color:${C.sub} !important;font-size:11.5px !important;text-shadow:0 0 4px rgba(255,255,255,.95) !important}
@@ -158,9 +158,9 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="statecard"] button[aria-pressed]{color:${C.ink} !important;border:none !important;border-radius:10px !important;background:transparent !important}
 [data-wk="statecard"] button[aria-pressed="true"]{background:#fff !important;box-shadow:0 2px 6px rgba(0,0,0,.12) !important}
 [data-wk="stateseen"],[data-wk="statevoice"]{${G_BTN};border-radius:20px !important;margin:14px 16px 10px !important;color:${C.ink} !important}
-[data-wk="statevoice"]{${G_BLUE};border-radius:20px !important}
+[data-wk="statevoice"]{${G_CLEAR};border-radius:20px !important}
 [data-wk="stateseen"] *{color:${C.ink} !important}
-[data-wk="statevoice"] *{color:#fff !important}
+[data-wk="statevoice"] *{color:${C.ink} !important}
 [data-wk="stateseen"] > span[aria-hidden],[data-wk="statevoice"] > span[aria-hidden]{display:none !important}
 [data-wk="statewear"],[data-wk="statewear"] > span{background:rgba(255,255,255,.5) !important;border:none !important;border-radius:10px !important}
 [data-wk="stateaff"]{background:transparent !important;border-top:1px solid rgba(60,60,67,.12) !important}
@@ -189,17 +189,17 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="offcomposer"] button[title="给 Ta 看真实照片"] *{opacity:0 !important}
 [data-wk="offcomposer"] button:not([title]):not([data-wk]){${CIRC(34)};border:none !important;box-shadow:0 2px 8px rgba(10,132,255,.35) !important;background:${svg(I_SEND)} center/contain no-repeat !important}
 [data-wk="offcomposer"] button:not([title]):not([data-wk]) *{opacity:0 !important}
-[data-wk="offcard"]{${G_BLUE};border-radius:24px !important}
-[data-wk="offcard"] *{color:#fff !important}
-[data-wk="offcard"][data-me="1"]{${G_CLEAR};border-radius:24px !important;color:${C.ink} !important;text-shadow:none !important}
-[data-wk="offcard"][data-me="1"] *{color:${C.ink} !important}
+[data-wk="offcard"]{${G_CLEAR};border-radius:24px !important;color:${C.ink} !important}
+[data-wk="offcard"] *{color:${C.ink} !important}
+[data-wk="offcard"][data-me="1"]{${G_BLUE};border-radius:24px !important}
+[data-wk="offcard"][data-me="1"] *{color:#fff !important}
 [data-wk="offthought"]{background:transparent !important;border:none !important;font-style:italic !important;opacity:.85 !important}
 [data-wk="offsay"]{background:transparent !important;border:none !important;font-weight:600 !important}
 [data-wk="offreplyopt"]{${G_BTN};border-radius:18px !important;color:${C.ink} !important}
 
 /* ───── 通话 ───── */
 [data-wk="callbubble"]{${G_CLEAR};border-radius:22px !important;color:${C.ink} !important}
-[data-wk="callmsg"][data-me="0"] [data-wk="callbubble"]{${G_BLUE};border-radius:22px !important}
+[data-wk="callmsg"][data-me="1"] [data-wk="callbubble"]{${G_BLUE};border-radius:22px !important}
 [data-wk="callbubble"]::before,[data-wk="callbubble"]::after{content:none !important}
 [data-wk="callbtns"] button > span:first-child{${G_BTN};border-radius:50% !important}
 [data-wk="callbtns"] button:nth-child(2) > span:first-child{background:#FF3B30 !important;box-shadow:0 4px 14px rgba(255,59,48,.4) !important}
