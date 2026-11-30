@@ -19544,19 +19544,22 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
     return h("div", { className: "absolute inset-0 z-20 flex flex-col", style: offlineSubSkin(t) },
       h("div", { className: "flex items-center gap-3 px-4 py-3 shrink-0", style: { borderBottom: `1px solid ${t.line}` } },
         h("button", { onClick: () => onClose(), className: "active:opacity-50" }, h(IArrow, { size: 22, color: t.ink })),
-        h("div", { className: "flex-1", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "线下记录 · " + fmtStamp(session.startTs, char ? char.id : undefined)),
+        // 标题一行、日期一行，都不折（她 2026-11-30 截图：「线下记录 · 10/14 19:37」挤成四行，顶栏撑得很松）
+        h("div", { className: "flex-1", style: { minWidth: 0 } },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, "线下记录"),
+          h("div", { "data-wk": "offreaddate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 1 } }, fmtStamp(session.startTs, char ? char.id : undefined))),
         // 读着读着想留一份：这一页也给一颗（跟往期那一行同一支，喂它这一场）
         h("button", { onClick: () => {
           const one = offlineSessionsText([session], fmtStamp, (char && (char.remark || char.name)) || "线下", members);
           if (!one.trim()) { window.__toast && window.__toast("这一场没有内容"); return; }
           if (typeof saveTextFile === "function") saveTextFile(((char && (char.remark || char.name)) || "线下") + "-" + stampSlug(session.startTs) + ".txt", one, "text/plain");
         }, className: "active:opacity-60 shrink-0", title: "导出这一场",
-          style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint, marginRight: 10 } }, "导出"),
+          style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.tint, whiteSpace: "nowrap" } }, "导出"),
         onDelSession && h("button", { onClick: () => { const id = session.id, idx = sessions.indexOf(session); onClose(); onDelSession(id, idx); }, className: "active:opacity-50 shrink-0", title: "删除这条记录" }, h(ITrash, { size: 18, color: t.fog })),
         !pick ? h("button", { "data-wk": "offbooktoggle", onClick: () => setBookCfg({ on: !book.on }), className: "active:opacity-60 shrink-0", title: book.on ? "回到卡片" : "像书一样读",
-          style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint, marginRight: 10 } }, book.on ? "卡片" : "书页") : null,
+          style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.tint, whiteSpace: "nowrap" } }, book.on ? "卡片" : "书页") : null,
         onPinShike && !pick && !book.on ? h("button", { "data-wk": "offreadpin", onClick: () => setPick([]), className: "active:opacity-60 shrink-0", title: "挑几段收进时刻",
-          style: { display: "flex", alignItems: "center", gap: 3, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint, marginRight: 10 } }, h(CGlyph, { k: "shikeStar", size: 13, color: t.tint }), "收进时刻") : null),
+          style: { display: "flex", alignItems: "center", padding: 2 } }, h(CGlyph, { k: "shikeStar", size: 17, color: t.tint })) : null),
       book.on && !pick ? h(OfflineBookView, { msgs, nameOf: bookName, cfg: book, setCfg: setBookCfg, title: (char && (char.remark || char.name)) || "线下", sub: fmtStamp(session.startTs, char ? char.id : undefined), foot: (() => { const d = new Date(); return (d.getMonth() + 1) + "月" + d.getDate() + "日"; })() }) :
       h("div", { className: "flex-1 overflow-y-auto px-5 py-5" },
         session.summary && h("div", { "data-wk": "block", className: "mb-4 p-3", style: { background: t.bg2, borderRadius: 10, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub } }, "【当时总结】", (typeof transShow === "function" ? transShow(session.summary) : session.summary)),
