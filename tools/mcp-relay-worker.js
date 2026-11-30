@@ -27,9 +27,16 @@ export default {
     if (key && req.headers.get("X-Relay-Key") !== key) return reply({ error: "转接口令不对" }, 403);
     let b;
     try { b = await req.json(); } catch (e) { return reply({ error: "发给转接的不是 JSON" }, 400); }
-    if (!/^https?:\/\//i.test(String((b && b.url) || ""))) return reply({ error: "MCP 地址不对" }, 400);
+    if (!/^https?:\/\//i.test(String((b && b.url) || ""))) return reply({ error: "要转去的地址不对" }, 400);
     try {
       if (b.mode === "sse") return reply(await sseCall(b));
+      // bin：语音这种回来是二进制（音频）的，原样转发、用 base64 带回去（2026-11-30 语音接口不让网页直连时也借这一个转接）
+      if (b.mode === "bin") {
+        const r = await fetch(b.url, { method: b.method || "POST", headers: b.headers || {}, body: b.body || undefined });
+        const buf = new Uint8Array(await r.arrayBuffer());
+        let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+        return reply({ status: r.status, type: r.headers.get("content-type") || "", b64: btoa(bin) });
+      }
       const r = await fetch(b.url, { method: "POST", headers: b.headers || {}, body: b.body || "" });
       return reply({ status: r.status, sid: r.headers.get("Mcp-Session-Id") || "", type: r.headers.get("content-type") || "", body: await r.text() });
     } catch (e) {

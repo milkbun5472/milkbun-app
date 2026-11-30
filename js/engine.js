@@ -10527,10 +10527,27 @@ async function ttsSynthOther(a, txt, vid, spd) {
   const ttsOaUrl = a => (a.oaBase || "https://api.openai.com") + "/v1/audio/speech";
   const ttsProvName = a => a.provider === "fish" ? "Fish Audio" : a.provider === "openai" ? "语音接口（OpenAI 格式）" : "ElevenLabs";
   let r;
+  // 这家不让网页直连（跨域）时，借 MCP 那一个「转接」（她自己的 Cloudflare Worker）替手机去连，音频用 base64 带回来（群友 2026-11-30：MOSS 的 api.mosi.cn「Failed to fetch」）。
+  //   没搭转接就照旧报连不上；搭的是旧版转接（不会带音频）就说清楚去重新复制代码
+  const viaFetch = async (url, init, ms) => {
+    try { return await fetchT(url, init, ms); }
+    catch (e) {
+      const rl = typeof window !== "undefined" && window.MCP && window.MCP.relay && window.MCP.relay();
+      if (!rl || /超时/.test(String(e && e.message))) throw e;
+      const rr = await fetchT(rl.url, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, rl.key ? { "X-Relay-Key": rl.key } : {}),
+        body: JSON.stringify({ mode: "bin", url, method: init.method || "POST", headers: init.headers || {}, body: init.body || "" }) }, ms);
+      let j = null; try { j = await rr.json(); } catch (_) {}
+      if (!j) throw e;
+      if (j.error) throw new Error("经转接去连也没成：" + j.error);
+      if (!j.b64) throw new Error("你搭的转接是旧版，不会带音频回来：去 设置 → MCP →「转接」重新「复制转接代码」，贴进那个 Worker 再部署一次");
+      const bin = atob(j.b64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Response(bytes, { status: j.status || 200, headers: { "content-type": j.type || "audio/mpeg" } });
+    }
+  };
   try {
   if (a.provider === "elevenlabs") {
     const body = txt.replace(TTS_MARK_PAUSE, m => ' <break time="' + Math.min(3, parseFloat(m.replace(/[^\d.]/g, "")) || 0.5) + 's" /> ');
-    r = await fetchT("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(vid) + "?output_format=mp3_44100_128", {
+    r = await viaFetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(vid) + "?output_format=mp3_44100_128", {
       method: "POST",
       headers: { "Content-Type": "application/json", "xi-api-key": a.elKey, Accept: "audio/mpeg" },
       body: JSON.stringify({ text: body, model_id: a.elModel || "eleven_multilingual_v2", voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: Math.max(0.7, spd || 1) } })
@@ -10538,7 +10555,7 @@ async function ttsSynthOther(a, txt, vid, spd) {
   } else if (a.provider === "openai") {
     // 同一个 OpenAI 格式的语音口，别家托管的模型也走这儿（群友 2026-11-30 问 MOSS：硅基流动、Novita 都是 /v1/audio/speech）。
     //   有的只出 wav 不出 mp3（Novita 的 MOSS）：mp3 被打回来（4xx）就改要 wav 再试一次，其余照旧
-    const oaReq = fmt => fetchT(ttsOaUrl(a), {
+    const oaReq = fmt => viaFetch(ttsOaUrl(a), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.oaKey },
       body: JSON.stringify({ model: a.oaModel || "gpt-4o-mini-tts", input: txt.replace(TTS_MARK_PAUSE, "…"), voice: vid || a.oaVoice || "alloy", ...(/moss/i.test(String(a.oaModel || "")) ? { voice_id: vid || a.oaVoice || "" } : {}), response_format: fmt, /* MOSI 自家平台（音色在 Mossland）认的是 voice_id；只给 moss 模型加，OpenAI 官方不收多余字段 */ speed: Math.max(0.25, Math.min(4, spd || 1)) })
@@ -10547,7 +10564,7 @@ async function ttsSynthOther(a, txt, vid, spd) {
     if (!r.ok && r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 403 && r.status !== 429) { const r2 = await oaReq("wav"); if (r2.ok) { r = r2; r._wav = true; } }
   } else {
     const body = txt.replace(TTS_MARK_PAUSE, "…");
-    r = await fetchT((a.fishBase || "https://api.fish.audio") + "/v1/tts", {
+    r = await viaFetch((a.fishBase || "https://api.fish.audio") + "/v1/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.fishKey, model: a.fishModel || "s1" },
       body: JSON.stringify({ text: body, reference_id: vid, format: "mp3", mp3_bitrate: 128, normalize: true, latency: "normal", prosody: { speed: spd || 1, volume: 0 } })
@@ -10556,7 +10573,7 @@ async function ttsSynthOther(a, txt, vid, spd) {
   } catch (e) {
     // 跨域被挡在浏览器里只报「Load failed / Failed to fetch」，fetchT 会把它说成「写太长被掐断」——这里不是那回事
     if (/超时/.test(String(e && e.message))) throw e;
-    throw new Error("连不上 " + ttsProvName(a) + "：网络不通，或者这家不让网页直接调用（跨域）。"
+    throw new Error("连不上 " + ttsProvName(a) + "：网络不通，或者这家不让网页直接调用（跨域）。跨域的话，去 设置 → MCP 搭一个「转接」（免费的 Cloudflare Worker），语音会自动经它去连；"
       + (a.provider === "fish" ? "可以在「接口地址」换成一个转发到 api.fish.audio 的中转地址。" : a.provider === "openai" ? "检查接口地址；官方地址国内网络要能连上，或者换成中转站给的地址。" : "国内网络要能连上 elevenlabs.io。")
       + "\n请求地址：" + (a.provider === "fish" ? (a.fishBase || "https://api.fish.audio") + "/v1/tts" : a.provider === "openai" ? ttsOaUrl(a) : "api.elevenlabs.io")
       + "\n原始报错：" + String((e && e.message) || e).replace(/^连接中断了（Load failed）。[\s\S]*原始报错：/, "").slice(0, 120));
