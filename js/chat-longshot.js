@@ -190,6 +190,17 @@
     });
     return out;
   }
+  // 不是聊天消息的长文（同人文一章章、别处的整篇）：{ head } 是居中的小标题，{ text, me } 是正文
+  function textParas(blocks) {
+    const out = [];
+    (blocks || []).forEach(b => {
+      if (!b) return;
+      if (b.head) { out.push({ head: true, text: String(b.head).trim() }); return; }
+      const raw = typeof g.showClean === "function" ? g.showClean(String(b.text || ""), !!b.me) : String(b.text || "");
+      raw.split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(x => out.push({ me: !!b.me, text: x }));
+    });
+    return out;
+  }
   // 存成长图：一张画不下就分几张（手机上一张 canvas 太高会画不出来），一起交给分享面板
   async function renderBook(opt) {
     const W = 750, PADX = 64, top = 150, MAXH = 15000;
@@ -200,6 +211,7 @@
     cx.font = fs + "px " + f.css;
     const lines = [];   // { text, me, gap }
     (opt.paras || []).forEach(pa => {
+      if (pa.head) { cx.font = "600 " + Math.round(fs * 1.1) + "px " + f.css; lines.push({ gap: true }); wrap(cx, pa.text, W - PADX * 2).forEach(l => lines.push({ text: l, head: true })); cx.font = fs + "px " + f.css; lines.push({ gap: true }); return; }
       wrap(cx, "　　" + pa.text, W - PADX * 2).forEach((l, i) => lines.push({ text: l, me: pa.me, photo: pa.photo }));
       lines.push({ gap: true });
     });
@@ -225,6 +237,7 @@
       let y = head;
       pg.forEach(l => {
         if (l.gap) { y += gapH; return; }
+        if (l.head) { ctx.fillStyle = p.ink; ctx.font = "600 " + Math.round(fs * 1.1) + "px " + f.css; ctx.textAlign = "center"; ctx.fillText(l.text, W / 2, y + (lh - fs) / 2); ctx.textAlign = "left"; y += lh; return; }
         ctx.fillStyle = l.me || l.photo ? p.sub : p.ink; ctx.font = fs + "px " + f.css;
         ctx.fillText(l.text, PADX, y + (lh - fs) / 2); y += lh;
       });
@@ -244,6 +257,8 @@
     for (let i = 0; i < files.length; i++) via = typeof g.saveFile === "function" ? await g.saveFile(files[i], i ? { noShare: true } : undefined) : "none";
     return { via, n: files.length };
   }
-  g.OfflineBook = { PAPERS, FONTS, paperOf, fontOf, customPaper, paperCss, drawPaper, bookParas, renderBook, saveBook };
+  // 存完给她的那一句：几处共用
+  const toastOf = r => r.via === "cancel" ? "取消了，没存" : r.via === "share" ? "在分享面板里选「存储图像」" + (r.n > 1 ? "（一共 " + r.n + " 张）" : "") : r.n > 1 ? "存了 " + r.n + " 张" : "长图存下来了";
+  g.OfflineBook = { PAPERS, FONTS, paperOf, fontOf, customPaper, paperCss, drawPaper, bookParas, textParas, renderBook, saveBook, toastOf };
   g.ChatLongShot = { render, save, shape };
 })(typeof window !== "undefined" ? window : globalThis);

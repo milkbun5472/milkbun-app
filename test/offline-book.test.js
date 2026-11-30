@@ -7,3 +7,10 @@ test('往期线下书页：屏幕和长图用同一张纸单（OfflineBook）',(
   assert.deepEqual(ps.map(x=>x.text),['一段','两段','我说','（照片：雨里）']);
   assert.match(c,/OB\.paperCss\(p, lhCss\)/); assert.match(c,/OB\.saveBook\(/); assert.match(c,/h\(OfflineBookView,/);
 });
+test('同人文、小剧场的导出接同一支 OfflineBook',()=>{
+  const f=fs.readFileSync(__dirname+'/../js/fanfic.js','utf8'),th=fs.readFileSync(__dirname+'/../js/theater.js','utf8');
+  assert.match(f,/OB\.saveBook\(\{ paras: OB\.textParas\(ficBlocks\(\)\)/); assert.match(f,/saveTextFile\(/);
+  assert.match(th,/OB\.saveBook\(\{ paras: OB\.textParas\(/);
+  const g={};new Function('window','document',l)(g,{});
+  assert.deepEqual(g.OfflineBook.textParas([{head:'第 1 章'},{text:'一\n二'},{text:'我',me:true}]).map(x=>(x.head?'#':'')+x.text+(x.me?'*':'')),['#第 1 章','一','二','我*']);
+});

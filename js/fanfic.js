@@ -687,6 +687,23 @@
     const _paper = props.paper || ficPaper(loadCfg());
     const [paperOpen, setPaperOpen] = useState(false);
     const f = props.fic;
+    // 导出这一篇（她 2026-11-30「同人文之类的能不能也顺手弄了导出」）：长图走往期线下书页那一支（OfflineBook），纸就是这一篇的纸
+    const [expOpen, setExpOpen] = useState(false), [expBusy, setExpBusy] = useState(false);
+    const ficBlocks = function () { const chs = f.chapters || []; return [].concat.apply([], chs.map(function (c, i) { return [chs.length > 1 ? { head: "第 " + (i + 1) + " 章" } : null, { text: c.content || "" }]; })); };
+    const expLong = async function () {
+      const OB = window.OfflineBook; if (!OB || expBusy) return;
+      setExpBusy(true); props.toast && props.toast("在排长图…");
+      try { const r = await OB.saveBook({ paras: OB.textParas(ficBlocks()), paper: _paper, font: OB.fontOf("song"), fs: 17, lh: 1.9, title: f.title, sub: "by " + (authorName || ""), foot: props.tab && props.tab.name || "" });
+        props.toast && props.toast(OB.toastOf(r)); }
+      catch (er) { props.toast && props.toast("没存成：" + ((er && er.message) || er)); }
+      finally { setExpBusy(false); setExpOpen(false); }
+    };
+    const expTxt = function () {
+      const chs = f.chapters || [];
+      const txt = [f.title, "by " + (authorName || ""), ""].concat(chs.map(function (c, i) { return (chs.length > 1 ? "第 " + (i + 1) + " 章\n\n" : "") + String(c.content || "").trim(); })).join("\n\n");
+      if (typeof saveTextFile === "function") saveTextFile(String(f.title || "同人文").slice(0, 40) + ".txt", txt, "text/plain");
+      setExpOpen(false);
+    };
     const [busy, setBusy] = useState("");         // 内联小操作（发书评/回复）
     const chapterTaskKey = "fanfic:chapter:" + f.id;
     const [busyChap, setBusyChap] = useState(function () { return !!(window.BackgroundGeneration && window.BackgroundGeneration.state(chapterTaskKey).busy); }); // 追更（离开阅读页仍继续）
@@ -1028,7 +1045,12 @@
           h("button", { onClick: function () { setPaperOpen(true); }, className: "active:opacity-60", "aria-label": "换书页",
             style: { width: 20, height: 20, borderRadius: 5, background: _paper.bg, border: "1.5px solid " + t.line, display: "flex", alignItems: "center", justifyContent: "center" }, "data-wk": "ficreaderbtn", "data-part": "换书页" },
             h("span", { style: { width: 8, height: 1.5, background: _paper.ink, borderRadius: 1 } })),
+          h("button", { onClick: function () { setExpOpen(function (v) { return !v; }); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: expOpen ? t.accent : t.fog }, "data-wk": "ficreaderbtn", "data-part": "导出" }, "导出"),
           h("button", { onClick: function () { props.onToggleShelf(f.id); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: f.onShelf ? t.accent : t.fog }, "data-wk": "ficreaderbtn", "data-part": "2" }, f.onShelf ? "★" : "☆")) }),
+      expOpen ? h("div", { className: "flex items-center justify-end px-6", style: { gap: 8, paddingBottom: 6 }, "data-wk": "ficexport" },
+        h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginRight: "auto" } }, "整篇（全部 " + (f.chapters || []).length + " 章）"),
+        [["存成长图", expLong], ["存成 txt", expTxt]].map(function (x) { return h("button", { key: x[0], onClick: x[1], disabled: expBusy, className: "active:opacity-60 disabled:opacity-40", "data-wk": "ficexportbtn",
+          style: { padding: "5px 12px", borderRadius: 999, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, x[0] === "存成长图" && expBusy ? "在排…" : x[0]); })) : null,
       h("div", { className: "flex-1 min-h-0 overflow-y-auto px-6 pb-10" },
         h("div", { className: "flex items-start", style: { gap: 9 } },
           h("div", { style: { width: 3.5, alignSelf: "stretch", borderRadius: 2, background: _hasMe ? t.accent : t.line, marginTop: 5 } }),

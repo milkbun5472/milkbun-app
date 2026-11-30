@@ -1365,6 +1365,11 @@
            ["复制这一幕全文", async () => { setMsgMenu(null); const r = line.rounds.find(x => x.msgs.some(m => m.id === msgMenu.id)) || round;
              const txt = r.msgs.filter(m => m.role === "char" || m.role === "user").map(m => m.role === "user" ? "【" + uName + "】" + m.content : m.content).join("\n\n");
              props.toast(await copyText(txt) ? "整幕复制好了" : "没复制上，长按正文自己选一下"); }],
+           // 存成长图（她 2026-11-30「同人文之类的能不能也顺手弄了导出」）：跟往期线下书页同一支，你的那几拍淡一点
+           ["这一幕存成长图", async () => { setMsgMenu(null); const r = line.rounds.find(x => x.msgs.some(m => m.id === msgMenu.id)) || round, OB = window.OfflineBook; if (!OB) return;
+             props.toast("在排长图…");
+             try { const res = await OB.saveBook({ paras: OB.textParas(r.msgs.filter(m => m.role === "char" || m.role === "user").map(m => ({ text: m.content, me: m.role === "user" }))), paper: OB.paperOf("cream"), font: OB.fontOf("song"), fs: 17, lh: 1.9, title: (line.title || line.name || "小剧场"), sub: "", foot: "小剧场" });
+               props.toast(OB.toastOf(res)); } catch (e) { props.toast("没存成：" + ((e && e.message) || e)); } }],
            ["⑂ 从这里分支", () => branchFrom(msgMenu)],
            ["取消", () => setMsgMenu(null)]].map(([label, fn], i, arr) => h("button", { "data-wk": "thrsheetbtn", key: label, onClick: fn, style: { width: "100%", padding: "13px 0", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: i < arr.length - 1 ? t.ink : t.sub, background: "none", border: "none", borderTop: i ? "1px solid " + t.line : "none" } }, label))));
       return h("div", { "data-wk": "thrplay", style: S.wrap }, badges(),

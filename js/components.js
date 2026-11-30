@@ -19502,7 +19502,7 @@ function OfflineBookView({ msgs, nameOf, cfg, setCfg, title, sub, foot }) {
     window.__toast && window.__toast("在排长图…");
     try {
       const r = await OB.saveBook({ paras, paper: p, font: f, fs: cfg.fs, lh: cfg.lh, bgSrc: cfg.bgKey ? bgUrl : "", title, sub, foot });
-      window.__toast && window.__toast(r.via === "cancel" ? "取消了，没存" : r.via === "share" ? "在分享面板里选「存储图像」" + (r.n > 1 ? "（一共 " + r.n + " 张）" : "") : r.n > 1 ? "存了 " + r.n + " 张" : "长图存下来了");
+      window.__toast && window.__toast(OB.toastOf(r));
     } catch (er) { window.__toast && window.__toast("没存成：" + ((er && er.message) || er)); }
     finally { setSaving(false); }
   };
