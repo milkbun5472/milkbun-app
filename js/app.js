@@ -27367,7 +27367,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const nd = String(newDesc || "").trim();
     if (already && !nd && !String(mom.imageDesc || "").trim()) { if (!quiet) toast("这张没留着画面描述，重拍不了"); return false; }
     if (!imgApiReady()) { if (!quiet) toast("先去 设置·图像API 配好再生图"); return false; }
-    const char = characters.find(c => c.id === mom.characterId);
+    // 她自己发的那条也能画（她 2026-11-30「朋友圈能不能我发的时候也可以生图」）：画的是她——用那条朋友圈挂的面具（没挂就主面具）的外貌、参考照、衣柜
+    let char = characters.find(c => c.id === mom.characterId);
+    if (!char && mom.mine) {
+      const mk = mom.mask ? (masks || []).find(m => m && m.id === mom.mask) : null;
+      char = meSubject(null, userName(profile), mk ? "mk:" + mk.id : undefined);
+      if (mk) char = { ...char, name: mk.name || char.name, appearance: mk.appearance || char.appearance, refPhoto: mk.refPhoto || char.refPhoto };
+    }
     if (!char) { if (!quiet) toast("找不到发这条的角色"); return false; }
     const desc = nd || (already ? String(mom.imageDesc) : String(mom.image));
     try {
@@ -27692,6 +27698,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       comments: []
     };
     pMom(p => [mom, ...p]);
+    // 只写了画面描述、没挑真图：配好了图像 API 就照这句当场画出来（她 2026-11-30）；画好之前先显示描述，画不出来也还是那句描述
+    if (mom.image && !isImgRef(mom.image) && !pics.length && imgApiReady()) setTimeout(() => momentGenImage(id), 60);
     reactToUserMoment(mom); // 自动生成点赞/评论
   };
   // 可见角色自动对我的朋友圈做真实反应：可能只赞/只评/已读不理/又赞又评，并会互相回复

@@ -10703,7 +10703,7 @@ function MomentCompose({
       : h("input", {
     value: img,
     onChange: e => setImg(e.target.value),
-    placeholder: "描述这张图（点开会看到），或点上面从相册选真图",
+    placeholder: "写一句画面（配了图像 API 会照这句画出来），或者点上面从相册选真图",
     className: "w-full outline-none px-3 py-2 mb-2 rounded-lg",
     style: {
       fontFamily: F_BODY,
