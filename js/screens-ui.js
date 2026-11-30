@@ -9719,6 +9719,8 @@ function DataConfig({
   onExportChars,
   mediaParts,
   onMediaMode,
+  onMediaSize,
+  onExportMediaNext,
   onExportMedia,
   onCopyExport,
   copyParts,
@@ -9798,6 +9800,21 @@ function DataConfig({
             [["all", "全部 " + mediaParts.allN + " 包"], ["new", "只存新加的 · " + mediaParts.newCount + " 张"]].map(([k, zh]) => { const on = (mediaParts.mode || "all") === k;
               return h("button", { key: k, onClick: () => onMediaMode(k), className: "flex-1 active:opacity-70",
                 style: { minHeight: 36, borderRadius: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink } }, zh); })) : null,
+          // 一包多大（群友 2026-11-30：六十多包一直点到厌倦）：换大包，包数直接少下来
+          onMediaSize && mediaParts.sizes ? h("div", { "data-wk": "mediasize", style: { marginTop: 8 } },
+            h("div", { className: "flex", style: { gap: 6 } },
+              mediaParts.sizes.map(mb => { const on = (mediaParts.partMB || 30) === mb;
+                return h("button", { key: mb, onClick: () => onMediaSize(mb), className: "flex-1 active:opacity-70",
+                  style: { minHeight: 36, borderRadius: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink } }, "一包 " + mb + "MB"); })),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
+              "包越大要点的次数越少；大包老手机可能拼不出来，拼不出来只是这一包没存成，换回小包再存就行。换了大小要重新分包，上面打的勾会清掉（真正存过哪些图另外记着，不受影响）。")) : null,
+          // 不用在几十颗里找下一颗是哪颗
+          onExportMediaNext && mediaParts.n ? (() => { let next = 0, left = 0;
+            for (let i = 1; i <= mediaParts.n; i++) if (!mediaParts.done[i]) { left++; if (!next) next = i; }
+            return next ? h("button", { onClick: onExportMediaNext, className: "w-full py-3 active:opacity-70",
+              style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7, color: t.bg2, background: t.ink, border: "none" } },
+              "接着存第 " + next + " 包（还剩 " + left + " 包）")
+              : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink, marginTop: 8 } }, "✓ 这 " + mediaParts.n + " 包都存好了"); })() : null,
           h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
             Array.from({ length: mediaParts.n }, (_, k) => h("button", {
               key: k, onClick: () => onExportMedia(k + 1), className: "active:opacity-70",
