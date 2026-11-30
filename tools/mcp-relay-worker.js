@@ -7,6 +7,7 @@
 // 两种连法（秋秋会自己选，不用管）：
 //   http：新的 Streamable HTTP（地址多半以 /mcp 结尾），原样转发，会话号一起带回。
 //   sse ：旧的 /sse，在这一次请求里连上、握手、提问、拿到答案后断开。
+//   bin ：语音接口不让网页直连时，秋秋也经这里去连，音频原样带回。
 //
 // 加口令（可选）：在这个 Worker 的「设置 → 变量」里加一个 RELAY_KEY，秋秋那边填一样的。
 //   不加也能用，只是别人知道这个地址也能借它转发。
@@ -30,7 +31,7 @@ export default {
     if (!/^https?:\/\//i.test(String((b && b.url) || ""))) return reply({ error: "要转去的地址不对" }, 400);
     try {
       if (b.mode === "sse") return reply(await sseCall(b));
-      // bin：语音这种回来是二进制（音频）的，原样转发、用 base64 带回去（2026-11-30 语音接口不让网页直连时也借这一个转接）
+      // bin：语音这种回来是二进制（音频）的，原样转发、用 base64 带回去（语音接口不让网页直连时，秋秋也借这一个转接）
       if (b.mode === "bin") {
         const r = await fetch(b.url, { method: b.method || "POST", headers: b.headers || {}, body: b.body || undefined });
         const buf = new Uint8Array(await r.arrayBuffer());
