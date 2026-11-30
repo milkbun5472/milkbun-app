@@ -12,8 +12,8 @@ test("导出全部数据：先存文字那份，图片和视频按包另存", ()
   assert.match(ex, /buildExportPack\(\{ noImages: true \}\)/);
   assert.match(ex, /const box = await planMedia\(\);/);
   assert.ok(ex.indexOf("planMedia") > ex.indexOf("saveTextFile"), "文字那份要先存");
-  const plan = cut(app, "const planMedia = async () => {", "\n  };");
-  assert.match(plan, /size \+ n > MEDIA_PART/, "没切包");
+  const plan = cut(app, "const planMedia = async (mb) => {", "\n  };");
+  assert.match(plan, /size \+ n > LIMIT/, "没切包");
   assert.match(plan, /return \{ broken: true \}/, "图库读失败那道闸没跟过来");
   assert.match(app, /kind: "media"/);
 });
