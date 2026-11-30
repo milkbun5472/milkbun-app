@@ -246,10 +246,11 @@ function embApiReady() { const c = loadEmbApi(); return !!(c.enabled && c.baseUr
 function memVecHash(s) { let h = 5381; s = String(s || ""); for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + s.length; }
 function idbVecUp(db) { if (!db.objectStoreNames.contains("vec")) db.createObjectStore("vec"); }
 function idbVecOpen() { return idbKeep("x_memvec", 1, idbVecUp); }
-async function idbVecPut(k, val) { const db = await idbVecOpen(); return new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
-async function idbVecDel(k) { const db = await idbVecOpen(); return new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); }
-async function idbVecClear() { const db = await idbVecOpen(); return new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").clear(); tx.oncomplete = () => res(); tx.onerror = () => res(); }); }
-async function idbVecEntries() { const db = await idbVecOpen(); return new Promise(res => { const tx = db.transaction("vec", "readonly"); const st = tx.objectStore("vec"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => res([]); }); }
+function idbVecWith(run) { return idbWith("x_memvec", 1, idbVecUp, run); }
+async function idbVecPut(k, val) { return idbVecWith(db => new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
+async function idbVecDel(k) { return idbVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
+async function idbVecClear() { return idbVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").clear(); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
+async function idbVecEntries() { return idbVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readonly"); const st = tx.objectStore("vec"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => res([]); })); }
 // 内存缓存：记忆条目 id -> {h:文本hash, m:模型名, v:Float32Array}（挂 window 跨脚本共享）
 function _memVecCache() { if (typeof window === "undefined") return new Map(); return window.__memVecCache || (window.__memVecCache = new Map()); }
 async function hydrateMemVecs() {
@@ -433,9 +434,10 @@ function cosSim(a, b) {
 // ============================================================
 function loreEntryEmbedText(e) { return (((e.title || "") + " " + ((e.keyword || "").split(/[,，、|]/).join(" ")) + " " + String(e.payload || "")).trim()).slice(0, 420); }
 function idbLoreVecOpen() { return idbKeep("x_lorevec", 1, idbVecUp); }
-async function idbLoreVecPut(k, val) { const db = await idbLoreVecOpen(); return new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
-async function idbLoreVecDel(k) { const db = await idbLoreVecOpen(); return new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); }
-async function idbLoreVecEntries() { const db = await idbLoreVecOpen(); return new Promise(res => { const tx = db.transaction("vec", "readonly"); const st = tx.objectStore("vec"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => res([]); }); }
+function idbLoreVecWith(run) { return idbWith("x_lorevec", 1, idbVecUp, run); }
+async function idbLoreVecPut(k, val) { return idbLoreVecWith(db => new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
+async function idbLoreVecDel(k) { return idbLoreVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
+async function idbLoreVecEntries() { return idbLoreVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readonly"); const st = tx.objectStore("vec"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => res([]); })); }
 function _loreVecCache() { if (typeof window === "undefined") return new Map(); return window.__loreVecCache || (window.__loreVecCache = new Map()); }
 async function hydrateLoreVecs() {
   if (typeof window !== "undefined" && window.__loreVecHydrated) return _loreVecCache().size;
@@ -3873,9 +3875,20 @@ function listGoesOn(lead, before) {
   return k > 0 && String(before || "").indexOf("第" + LEAD_NUMS[k - 1]) >= 0;
 }
 function moveDanglingLeads(list) {
+  const DANGLING_IF = /^([\s\S]*?[^\s，,])([\s，,]+)((?:[照按依][你我他她这那](?:么|样|这么|那么|这样|那样)?[\u4e00-\u9fff]{1,4}|(?:要是|如果|假如|万一|既然)[\u4e00-\u9fff]{1,8}))[，,]?\s*$/;
+  const DANGLING_OK = /^([\s\S]*?[^\s，,])([\s，,]+)(行吧|好吧)[，,]?\s*$/;
+  const DANGLING_CLAUSE = /^([\s\S]*?[^\s，,])([\s，,]+)([\u4e00-\u9fff]{1,8}(?:的话|的时候))[，,]?\s*$/;
   const out = (Array.isArray(list) ? list : []).slice();
   for (let i = 0; i < out.length - 1; i++) {
     if (typeof out[i] !== "string" || typeof out[i + 1] !== "string") continue;
+    // 「……的话／……的时候」这种半句挂在上一泡尾巴（她 2026-11-30 截图：「还能让你看出曼妙来了 真要看的话」「本人不就在你面前站着呢么」）：
+    //   它是下一句的前提，跟着下一泡走；前面得隔着空格或逗号，原来用什么隔的，挪过去还用什么接
+    const cm = DANGLING_CLAUSE.exec(out[i]);
+    // 「照你这么夸／按他那样说／要是…／万一…」也是下一句的前提（她 2026-11-30 第二张截图：「…从哪儿翻出来的 照你这么夸」「等真哪天去了温泉」）
+    //   「行吧／好吧」隔着空格挂在句尾、下一泡从「反正／那／不过／但／可／既然」接着说的，是转到下一句的起头（同一张：「挪不开了 行吧」「反正现在人就在你眼前」）
+    const cm2 = !cm && (DANGLING_IF.exec(out[i]) || (/^\s*(反正|那|不过|但|可|既然)/.test(out[i + 1]) ? DANGLING_OK.exec(out[i]) : null));
+    if (cm2 && cm2[1].length >= 4) { out[i] = cm2[1]; out[i + 1] = cm2[3] + (/[，,]/.test(cm2[2]) ? "，" : " ") + out[i + 1].replace(/^\s+/, ""); continue; }
+    if (cm && cm[1].length >= 4) { out[i] = cm[1]; out[i + 1] = cm[3] + (/[，,]/.test(cm[2]) ? "，" : " ") + out[i + 1].replace(/^\s+/, ""); continue; }
     const m = DANGLING_LEAD.exec(out[i]);
     if (!m || m[1].length < 2) continue;
     // 得看得出是在列点：前面隔着逗号／空格，或者后面跟着冒号。「这是第一」「到最后」不挪。
@@ -6225,6 +6238,9 @@ function b64ToBlob(b64, mime) {
 }
 // ---- 自拍图存 IndexedDB（base64 大图不能进 localStorage/云同步）----
 function idbImgOpen() { return idbKeep("x_selfies", 1, db => { if (!db.objectStoreNames.contains("img")) db.createObjectStore("img"); }); }
+// 照片仓也走「连接死在手里就丢掉重开、再跑一次」那一层（她 2026-11-30：弹了一长句英文报错，「Failed to execute 'transaction'…connection is closing」那一种）：
+//   图库、保险箱早就走 idbWith 了，只有这一仓还拿着可能已经被系统掐断的旧连接
+function idbImgWith(run) { return idbWith("x_selfies", 1, db => { if (!db.objectStoreNames.contains("img")) db.createObjectStore("img"); }, run); }
 // 原生壳有一层 Application Support 文件保险仓。WKWebView 的 IndexedDB 偶发被 iOS
 // 清空时从这里自愈；普通 Safari/PWA 没这个 bridge，仍按原来的 IDB 路径工作。
 function nativeMediaHandler() { try { return window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeMedia; } catch (e) { return null; } }
@@ -6508,15 +6524,15 @@ async function remoteMediaGet(bucket, k) {
 async function remoteMediaDel(bucket, k) {
   try { if (window.Cloud && typeof window.Cloud.mediaDel === "function") await window.Cloud.mediaDel(bucket, k); } catch (e) {}
 }
-async function idbImgPutOnly(k, blob) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} const db = await idbImgOpen(); return new Promise((res, rej) => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+async function idbImgPutOnly(k, blob) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} return idbImgWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
 async function idbImgPut(k, blob) { await idbImgPutOnly(k, blob); await nativeMediaPut("selfies", k, blob); mediaQueueAdd("selfies", k); mediaDrain(4); }
-async function idbImgGetOnly(k) { const db = await idbImgOpen(); return new Promise((res, rej) => { const tx = db.transaction("img", "readonly"); const rq = tx.objectStore("img").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); }); }
+async function idbImgGetOnly(k) { return idbImgWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readonly"); const rq = tx.objectStore("img").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); })); }
 async function idbImgGet(k) { const own = await idbImgGetOnly(k).catch(() => null); if (own) return own; const native = await nativeMediaGet("selfies", k); if (native) { try { await idbImgPutOnly(k, native); } catch (e) {} return native; } const far = await remoteMediaGet("selfies", k); if (far && far.size) { try { await idbImgPutOnly(k, far); } catch (e) {} return far; } return null; }
-async function idbImgDel(k) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} const db = await idbImgOpen(); await new Promise(res => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); await nativeMediaDel("selfies", k); await remoteMediaDel("selfies", k); }
+async function idbImgDel(k) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} await idbImgWith(db => new Promise(res => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); await nativeMediaDel("selfies", k); await remoteMediaDel("selfies", k); }
 // 只要键不要图（「TA 们拍的照片」按人数张数用；整仓连图读出来太重）
-async function idbImgKeys() { const db = await idbImgOpen(); return new Promise(res => { const tx = db.transaction("img", "readonly"); const rq = tx.objectStore("img").getAllKeys(); rq.onsuccess = () => res((rq.result || []).map(String)); rq.onerror = () => res([]); }); }
+async function idbImgKeys() { return idbImgWith(db => new Promise(res => { const tx = db.transaction("img", "readonly"); const rq = tx.objectStore("img").getAllKeys(); rq.onsuccess = () => res((rq.result || []).map(String)); rq.onerror = () => res([]); })); }
 // 自拍整仓遍历（备份 v3 用）：[[key, blob], ...]
-async function idbImgEntries() { const db = await idbImgOpen(); return new Promise(res => { const tx = db.transaction("img", "readonly"); const st = tx.objectStore("img"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => res([]); }); }
+async function idbImgEntries() { return idbImgWith(db => new Promise(res => { const tx = db.transaction("img", "readonly"); const st = tx.objectStore("img"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => res([]); })); }
 async function hydrateNativeSelfies() {
   if (!nativeMediaHandler()) return 0;
   const nativeKeys = await nativeMediaKeys("selfies"), nativeSet = new Set(nativeKeys);
@@ -8403,8 +8419,9 @@ const TTS_VOICES = [
 ];
 // ---- 音频缓存 IndexedDB（大二进制不进 localStorage/云同步）----
 function idbAudOpen() { return idbKeep("x_tts", 1, db => { if (!db.objectStoreNames.contains("aud")) db.createObjectStore("aud"); }); }
-async function idbAudPut(k, blob) { const db = await idbAudOpen(); return new Promise((res, rej) => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
-async function idbAudGet(k) { const db = await idbAudOpen(); return new Promise((res, rej) => { const tx = db.transaction("aud", "readonly"); const rq = tx.objectStore("aud").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); }); }
+function idbAudWith(run) { return idbWith("x_tts", 1, db => { if (!db.objectStoreNames.contains("aud")) db.createObjectStore("aud"); }, run); }
+async function idbAudPut(k, blob) { return idbAudWith(db => new Promise((res, rej) => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
+async function idbAudGet(k) { return idbAudWith(db => new Promise((res, rej) => { const tx = db.transaction("aud", "readonly"); const rq = tx.objectStore("aud").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); })); }
 function ttsCacheKey(voiceId, text) { let hsh = 5381; const s = voiceId + "|" + text; for (let i = 0; i < s.length; i++) hsh = (hsh * 33 + s.charCodeAt(i)) >>> 0; return "tts_" + voiceId + "_" + hsh.toString(36) + "_" + s.length; }
 
 // ============================================================
@@ -8425,18 +8442,18 @@ function idbVaultPutOnly(k, blob) { return idbVaultWith(db => new Promise((res, 
 async function idbVaultPut(k, blob) { await idbVaultPutOnly(k, blob); await nativeMediaPut("vault", k, blob); mediaQueueAdd("vault", k); mediaDrain(4); }
 function idbVaultGetOnly(k) { return idbVaultWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readonly"); const rq = tx.objectStore("img").get(k); rq.onsuccess = () => res(rq.result || null); tx.onabort = rq.onerror = () => rej(rq.error || new Error("vault get abort")); })); }
 async function idbVaultGet(k) { const own = await idbVaultGetOnly(k).catch(() => null); if (own) return own; const native = await nativeMediaGet("vault", k); if (native && native.size) { try { await idbVaultPutOnly(k, native); } catch (e) {} return native; } const far = await remoteMediaGet("vault", k); if (far && far.size) { try { await idbVaultPutOnly(k, far); } catch (e) {} return far; } return null; }
-async function idbVaultDel(k) { const db = await idbVaultOpen(); await new Promise(res => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); await nativeMediaDel("vault", k); await remoteMediaDel("vault", k); }
+async function idbVaultDel(k) { await idbVaultWith(db => new Promise(res => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); await nativeMediaDel("vault", k); await remoteMediaDel("vault", k); }
 // 清空图库（导入 v2+ 备份前用：旧机器攒的孤儿 blob 不再带进新档，防止越导越大）
-async function idbVaultClear() { const db = await idbVaultOpen(); return new Promise(res => { const tx = db.transaction(["img", "album"], "readwrite"); tx.objectStore("img").clear(); tx.objectStore("album").clear(); tx.oncomplete = () => res(); tx.onerror = () => res(); }); }
-async function idbVaultEntries() { const db = await idbVaultOpen(); return new Promise(res => { const tx = db.transaction("img", "readonly"); const st = tx.objectStore("img"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => res([]); }); }
+async function idbVaultClear() { return idbVaultWith(db => new Promise(res => { const tx = db.transaction(["img", "album"], "readwrite"); tx.objectStore("img").clear(); tx.objectStore("album").clear(); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
+async function idbVaultEntries() { return idbVaultWith(db => new Promise(res => { const tx = db.transaction("img", "readonly"); const st = tx.objectStore("img"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => res([]); })); }
 // 真照片目录只存轻量索引，像素仍在 img store。删除目录项不删像素，避免误伤仍被聊天引用的照片。
-async function idbAlbumPut(meta) { if (!meta || !meta.imageRef) return; const db = await idbVaultOpen(); const old = await idbAlbumGet(meta.imageRef); const row = Object.assign({ imageRef: meta.imageRef, caption: "", source: "chat", createdAt: Date.now() }, old || {}, meta); return new Promise((res, rej) => { const tx = db.transaction("album", "readwrite"); tx.objectStore("album").put(row, row.imageRef); tx.oncomplete = () => res(row); tx.onerror = () => rej(tx.error); }); }
-async function idbAlbumGet(k) { const db = await idbVaultOpen(); return new Promise(res => { const tx = db.transaction("album", "readonly"); const rq = tx.objectStore("album").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null); }); }
-async function idbAlbumEntries() { const db = await idbVaultOpen(); return new Promise(res => { const tx = db.transaction("album", "readonly"); const rq = tx.objectStore("album").getAll(); rq.onsuccess = () => res((rq.result || []).filter(r => r && !r.gone).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))); rq.onerror = () => res([]); }); }
+async function idbAlbumPut(meta) { if (!meta || !meta.imageRef) return; const old = await idbAlbumGet(meta.imageRef); const row = Object.assign({ imageRef: meta.imageRef, caption: "", source: "chat", createdAt: Date.now() }, old || {}, meta); return idbVaultWith(db => new Promise((res, rej) => { const tx = db.transaction("album", "readwrite"); tx.objectStore("album").put(row, row.imageRef); tx.oncomplete = () => res(row); tx.onerror = () => rej(tx.error); })); }
+async function idbAlbumGet(k) { return idbVaultWith(db => new Promise(res => { const tx = db.transaction("album", "readonly"); const rq = tx.objectStore("album").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null); })); }
+async function idbAlbumEntries() { return idbVaultWith(db => new Promise(res => { const tx = db.transaction("album", "readonly"); const rq = tx.objectStore("album").getAll(); rq.onsuccess = () => res((rq.result || []).filter(r => r && !r.gone).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))); rq.onerror = () => res([]); })); }
 // 移出时在同一张表里留一张「移出过」的条子（gone:键）：「把以前聊天里的照片找回来」认得它，不再把她亲手移出的收回去
 //   （她 2026-11-01 群友：「移除照片之后，然后再刷新就还能移回来」）。条子不进列表、不占像素。
-async function idbAlbumGoneSet() { const db = await idbVaultOpen(); return new Promise(res => { const tx = db.transaction("album", "readonly"); const rq = tx.objectStore("album").getAllKeys(); rq.onsuccess = () => res(new Set((rq.result || []).map(String).filter(k => k.indexOf("gone:") === 0).map(k => k.slice(5)))); rq.onerror = () => res(new Set()); }); }
-async function idbAlbumDel(k) { const db = await idbVaultOpen(); return new Promise(res => { const tx = db.transaction("album", "readwrite"); const st = tx.objectStore("album"); st.delete(k); if (String(k).indexOf("gone:") !== 0) st.put({ imageRef: "gone:" + k, gone: true, at: Date.now() }, "gone:" + k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); }
+async function idbAlbumGoneSet() { return idbVaultWith(db => new Promise(res => { const tx = db.transaction("album", "readonly"); const rq = tx.objectStore("album").getAllKeys(); rq.onsuccess = () => res(new Set((rq.result || []).map(String).filter(k => k.indexOf("gone:") === 0).map(k => k.slice(5)))); rq.onerror = () => res(new Set()); })); }
+async function idbAlbumDel(k) { return idbVaultWith(db => new Promise(res => { const tx = db.transaction("album", "readwrite"); const st = tx.objectStore("album"); st.delete(k); if (String(k).indexOf("gone:") !== 0) st.put({ imageRef: "gone:" + k, gone: true, at: Date.now() }, "gone:" + k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
 async function rememberRealPhoto(imageRef, caption, source) { if (!imageRef || String(imageRef).indexOf("iv_") !== 0) return; try { await idbAlbumPut({ imageRef, caption: String(caption || "").trim(), source: source || "chat", createdAt: Date.now() }); } catch (e) {} }
 // data:URL → Blob（base64 或 URI 编码都支持）
 function dataUrlToBlob(dataUrl) { const m = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(String(dataUrl || "")); if (!m) return null; const mime = m[1] || "image/png"; if (m[2]) { const bin = atob(m[3]); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new Blob([arr], { type: mime }); } return new Blob([decodeURIComponent(m[3])], { type: mime }); }
@@ -8574,11 +8591,11 @@ function idbTxtOpen() { return idbKeep("x_txtvault", 1, db => { if (!db.objectSt
 // 大仓库这一下没开成／事务被系统掐断（切后台回来最常见）：再开一次重跑，两次都不成才算真失败。
 //   跟保险箱那层（walWith）是同一个形状、同一个病根；最吃紧的是开机 idbTxtAll 那一下——
 //   它失败一次，界面上就是一台空手机（群友 2026-11-02：「只剩第 28 天，人全没了」）。
-function idbTxtRun(run) { return idbTxtOpen().then(run).catch(e => idbTxtOpen().then(run)); }
+function idbTxtRun(run) { return idbWith("x_txtvault", 1, db => { if (!db.objectStoreNames.contains("txt")) db.createObjectStore("txt"); }, run); }
 function idbTxtPut(k, v) { return idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readwrite"); tx.objectStore("txt").put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
 function idbTxtGet(k) { return idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readonly"); const rq = tx.objectStore("txt").get(k); rq.onsuccess = () => res(rq.result == null ? null : rq.result); rq.onerror = () => rej(rq.error); })); }
 function idbTxtDel(k) { return idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readwrite"); tx.objectStore("txt").delete(k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
-async function idbTxtClear() { try { const db = await idbTxtOpen(); await new Promise((res, rej) => { const tx = db.transaction("txt", "readwrite"); tx.objectStore("txt").clear(); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); } catch (e) {} try { _txtMirror().clear(); } catch (e) {} try { await walDeleteDurableTextKeys(); } catch (e) {} }
+async function idbTxtClear() { try { await idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readwrite"); tx.objectStore("txt").clear(); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); } catch (e) {} try { _txtMirror().clear(); } catch (e) {} try { await walDeleteDurableTextKeys(); } catch (e) {} }
 // ⚠️读失败必须抛，不能当成「空的」：存档几乎全在这里，读失败当空 = 开机看见一台空手机。
 function idbTxtAll() { return idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readonly"); const st = tx.objectStore("txt"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => rej(tx.error || new Error("文字库读不出来")); })); }
 // 云恢复用：只替换备份里归文字仓管理的键；preserveKeys（如行表权威的 x_memLib）原样保留。
@@ -8931,6 +8948,22 @@ async function imgVaultFetchBlob(ref) {
 //   ② 这一轮她没新发图：照旧只带最近 2 张旧的，TA 还能接着聊刚才那张，又不反复吞上下文。
 //   单聊、群聊、线下三处共用这一份（one-public-mechanism）。
 const FRESH_IMG_CAP = 6;
+// 她发进来、该给 TA 看的那几张图（她 2026-11-30「全部能发图回去的都抽成公共的」）：
+//   单聊、群聊、线下、群线下原来各认各的几种，邮票、商品图、请示图在有的地方认、有的地方不认。新增能带图的消息只加这一处
+function herImageRefsOf(m) {
+  if (!m || m.recalled) return [];
+  const his = m.role === "assistant" || m.role === "char";
+  const out = [];
+  if ((m.kind === "photo" || m.kind === "image") && m.imageRef) out.push(m.imageRef);
+  else if (!his) {
+    if (m.kind === "selfie" && (m.imageRef || m.imgKey)) out.push(m.imageRef || m.imgKey);
+    else if ((m.kind === "ask" || m.goodsImg || m.storyImg || m.kind === "takeout") && m.imageRef) out.push(m.imageRef);
+    else if (m.kind === "stampshare" && m.stamp && m.stamp.face) out.push(m.stamp.face);
+  }
+  if (!his && m.kind === "poll" && m.ask && m.ask.imageRef) out.push(m.ask.imageRef);
+  return out;
+}
+if (typeof window !== "undefined") window.herImageRefsOf = herImageRefsOf;
 function freshImageRefs(list, refsOf, isReply, cap) {
   const max = cap || FRESH_IMG_CAP, fresh = [];
   for (let i = list.length - 1; i >= 0; i--) {
@@ -13071,7 +13104,7 @@ async function generateDiary(p, ctx, opts = {}) {
 //   她点了才写；跟日记同一本，另一页。声纹、人设、世界书走日记那一套（同一个 ctx），只是不给「那一天」的料。
 async function generateEssay(p, ctx, opts = {}) {
   const char = ctx.char;
-  const uName = "她";   // 她在这个人面前叫什么，buildBundle 里那份档案已经写了；这里只是指代
+  const uName = (ctx.profile && ctx.profile.name) || "她";
   const parts = ["你现在完全代入这个角色，用 TA 自己的手写一篇随记。", "", buildBundle(ctx)].concat(ctx.notRoleplay ? [] : ["", PERSONA_REGISTER_ANCHOR]);
   if (char.diaryStyle && char.diaryStyle.trim()) parts.push("【这个角色专属的文风偏好（最高优先）】\n" + char.diaryStyle.trim());
   parts.push("【随记是什么·跟日记分开】日记写的是「今天／此刻我在干什么、发生了什么」；随记写的是【一个题】："
@@ -13089,7 +13122,7 @@ async function generateEssay(p, ctx, opts = {}) {
   if (opts.sayZh) parts.push("【zh·paras 每一段的追加项】用户开着「外语消息自带中译」：哪一段正文不是普通话中文（外语、粤语等方言都算），那一段另交一个 \"zh\"：按这一段的意思和口气写成简体普通话；本来就是普通话中文的段不交。");
   const tail = "\n\n〔落笔守则〕用「" + (char.name || "本人") + "」自己的写法写：句子长短、标点多少、爱用的词、这辈子不会写的词、情绪上来是直说还是绕开——全照 TA 本人。"
     + "写完遮住名字，也该认得出是 TA 写的。不要写成通用的文艺腔，不要为了收尾而升华。";
-  const raw = await callAI(p, parts.join("\n\n"), [{ role: "user", content: "写一篇随记。" + tail }], { maxTokens: opts.maxTokens || 14000, tag: "随记", ...LONG_WRITE });
+  const raw = await callAI(p, parts.join("\n\n"), [{ role: "user", content: "写一篇随记。" + tail }], { maxTokens: opts.maxTokens || 14000, ...LONG_WRITE });
   return diaryFromRaw(raw);
 }
 if (typeof window !== "undefined") window.generateEssay = generateEssay;

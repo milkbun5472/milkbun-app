@@ -165,7 +165,7 @@
       const shootAt = async idx => {
         const s0 = mv.scenes[idx]; if (busy || !s0) return; setBusy("scene:" + idx);
         try { const r = await props.onMovieScene(mv, idx, s0.note || ""); const key = await putImg("img_movie_", r.blob); const old = s0.shot && s0.shot.imgKey;
-          patchMv(mv.id, m => Object.assign({}, m, { scenes: m.scenes.map((s, i) => i === idx ? Object.assign({}, s, { shot: { imgKey: key, still: r.still, lines: r.lines, slug: r.slug || "", script: r.script || "", bts: r.bts || [], ts: Date.now() } }) : s) }));
+          patchMv(mv.id, m => Object.assign({}, m, { scenes: m.scenes.map((s, i) => i === idx ? Object.assign({}, s, { shot: { imgKey: key, still: r.still, shotTx: r.shotTx || "", lines: r.lines, slug: r.slug || "", script: r.script || "", bts: r.bts || [], ts: Date.now() } }) : s) }));
           if (old) delImgs([old]); }
         catch (e) { toast("没拍成：" + String(e && e.message || e).slice(0, 80)); } finally { setBusy(""); }
       };
@@ -383,7 +383,7 @@
         const wi = pw.worlds[idx]; if (busy || !wi) return; setBusy("go:" + idx);
         try { const r = await props.onWorldCard(pw.charId, wi, pw.worlds.filter((w, i) => w.card && i !== idx).map(w => w.world + "：" + String(w.card.letter || "").slice(0, 80)));
           const key = await putImg("img_world_", r.blob);
-          put(loadL(KEY).map(t => t.id === pw.id ? Object.assign({}, t, { worlds: t.worlds.map((w, i) => i === idx ? Object.assign({}, w, { card: { imgKey: key, photo: r.photo, letter: r.letter, profile: r.profile || null, her: r.her || "", secret: r.secret || "", ts: Date.now() } }) : w) }) : t));
+          put(loadL(KEY).map(t => t.id === pw.id ? Object.assign({}, t, { worlds: t.worlds.map((w, i) => i === idx ? Object.assign({}, w, { card: { imgKey: key, photo: r.photo, shot: r.shot || "", letter: r.letter, profile: r.profile || null, her: r.her || "", secret: r.secret || "", ts: Date.now() } }) : w) }) : t));
           if (wi.card) delImgs(cardKeys(wi.card)); }
         catch (e) { toast("没去成：" + String(e && e.message || e).slice(0, 80)); } finally { setBusy(""); }
       };
@@ -415,8 +415,9 @@
           h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#9a8592", letterSpacing: ".2em", marginBottom: 12 } }, "回到现在"),
           TX(pw.finale.letter), h("div", { style: { textAlign: "right", marginTop: 14 } }, "—— " + name),
           h("div", { style: { textAlign: "right", fontFamily: "system-ui", marginTop: 8 } }, lnk(th, k, busy === "finale" ? "在重写…" : "让TA重写", finale, "refinale", false, !!busy))) : null,
-        h("div", { key: "left", "data-wk": "worldroute", style: { textAlign: "center", fontSize: k.FS(11.5), lineHeight: 2, padding: "0 8px" } }, pw.worlds.map((w, i) => h("span", { key: i, style: { color: w.card ? th.sub : i === next ? th.accent : th.line, fontWeight: i === next ? 600 : 400 } }, (i ? "  ·  " : "") + w.world))),
-        h("div", { key: "del", style: { textAlign: "center", marginTop: 26 } }, h("button", { "data-wk": "worldbtn", "data-part": "delpw", onClick: del, style: { border: "none", background: "transparent", color: th.sub, opacity: .7, fontSize: k.FS(11.5) } }, "删掉这一组"))
+        // 没去过的原来用分隔线那个色，几乎看不见（她 2026-11-29 截图「字看不清」）：一律用次要字色，去过的打勾，下一个主色加粗
+        h("div", { key: "left", "data-wk": "worldroute", style: { textAlign: "center", fontSize: k.FS(13), lineHeight: 2, padding: "0 8px" } }, pw.worlds.map((w, i) => h("span", { key: i, "data-state": w.card ? "done" : i === next ? "next" : "todo", style: { color: i === next ? th.accent : th.sub, fontWeight: i === next ? 600 : 400 } }, (i ? "  ·  " : "") + (w.card ? "✓ " : "") + w.world))),
+        h("div", { key: "del", style: { textAlign: "center", marginTop: 26 } }, h("button", { "data-wk": "worldbtn", "data-part": "delpw", onClick: del, style: { border: "none", background: "transparent", color: th.sub, fontSize: k.FS(12.5) } }, "删掉这一组"))
       ], w0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "go:" + next ? "TA在那个世界里写信、拍照…要等半分钟左右" : "下一个世界：" + w0.world),
         big(busy === "go:" + next ? "在路上…" : "去这个世界", visit, "visit", !!busy))
         : !pw.finale && props.onWorldMore ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "finale" ? "现在的 " + name + " 在读那些信…" : "几个世界都去过了：让现在的 " + name + " 读完这些信，写一封给你"),

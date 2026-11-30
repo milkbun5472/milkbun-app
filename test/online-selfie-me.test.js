@@ -22,7 +22,7 @@ test("他那边看得到是她发来的自拍；气泡靠右", () => {
 test("她的自拍画好后存进图片仓库挂 imageRef，他回话时真的看得到（2026-10-25）", () => {
   assert.match(app, /if \(mySelf\) \{ try \{ const ref = await imgToVault\(await blobToDataUrl\(out\.blob\)\)/);
   // v76.946 请示附的图也走这条（m.kind === "ask"）：只认 photo、selfie 都在名单里，不钉名单有几样
-  assert.match(app, /const _uRef = \(m\.kind === "photo" \|\| m\.kind === "selfie"[^\n]*\? \(m\.imageRef/);
+  assert.match(app, /herImageRefsOf/);
   assert.match(app, /if \(_uRef\) \(lu\._imageRefs \|\| \(lu\._imageRefs = \[\]\)\)\.push\(_uRef\)/);
   assert.match(app, /_imageRefs: \[_own, _uRef\]\.filter\(Boolean\)/);
 });

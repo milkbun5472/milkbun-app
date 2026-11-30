@@ -11,7 +11,9 @@ const ctx = { h: (type, props, ...children) => ({ type, props, children }), F_BO
   offlineSessionsText: () => '一场', stampSlug: () => '戳',
   saveTextFile: (name, text) => saved.push([name, text]), window: {},
   // 往期补收进时刻那一套（她 2026-10-13）：挑选态、包卡、底栏、那颗星
-  useState: v => [v, () => {}], offPickCard: card => card, OffPickBar: 'pickbar', CGlyph: 'glyph' };
+  useState: v => [typeof v === 'function' ? v() : v, () => {}], offPickCard: card => card, OffPickBar: 'pickbar', CGlyph: 'glyph',
+  // 书页（她 2026-11-30）：读设置、切换、那一页
+  offBookLoad: () => ({ on: false }), OFFBOOK_KEY: 'x_offBook', OfflineBookView: 'book', saveJSON: () => {} };
 vm.createContext(ctx);
 vm.runInContext(src.slice(src.indexOf('function OfflineSessionReader('), src.indexOf('function OfflinePastSessions(')), ctx);
 function fixture(extra = {}) {

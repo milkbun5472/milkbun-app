@@ -34,9 +34,7 @@ test("入群答案：管理里能设、能看，设了才在门上给", () => {
   assert.ok(V.includes('"设答案"'), "管理面上没有那颗");
 });
 
-// 门那一页在她 Mac 的 yanqiu-den 里（不进仓库）：别的机器上没有这份就跳过，有就照查
-const DOOR_SKIP = { skip: !fs.existsSync(path.join(process.env.HOME || "", "yanqiu-den/qiuqiu-door/public/index.html")) && "门那一页不在这台机器上（只在她的 Mac）" };
-test("门那一页：答案单独一块、能单独复制，群主没设就不出现", DOOR_SKIP, () => {
+test("门那一页：答案单独一块、能单独复制，群主没设就不出现", () => {
   const door = fs.readFileSync(path.join(process.env.HOME, "yanqiu-den/qiuqiu-door/public/index.html"), "utf8");
   assert.match(door, /if \(v\.answer\) \{/, "没接住 answer");
   assert.ok(door.includes('$("ansBox").style.display = "none"'), "没设答案时那一块没藏起来");
@@ -54,7 +52,7 @@ test("验证记录：模型抄出来的那句话摆出来，站子和模型不�
 });
 
 // 画图的模型挡在门外（她 2026-11-04：有人填了 gpt-image-2.5，一个多小时挂了十几次）
-test("门那一页：填了画图的模型，点之前就说清楚", DOOR_SKIP, () => {
+test("门那一页：填了画图的模型，点之前就说清楚", () => {
   const door = fs.readFileSync(path.join(process.env.HOME, "yanqiu-den/qiuqiu-door/public/index.html"), "utf8");
   assert.match(door, /var DRAW_MODEL = /, "没有那道闸");
   assert.ok(door.includes("是画图的模型，它不会看图"), "没说清为什么不行");
@@ -69,7 +67,7 @@ test("门那一页：填了画图的模型，点之前就说清楚", DOOR_SKIP, 
 
 // ⚠️她 2026-11-05 群里连着两个人「填什么站子都是 503」：QQ 内置浏览器不让网页直连外部接口。
 //   报错只会说「这个站那头出错了」，谁都查不出是浏览器的事，得在她动手之前先点破。
-test("门那一页：在 QQ 里点开的，一进来就先说清楚", DOOR_SKIP, () => {
+test("门那一页：在 QQ 里点开的，一进来就先说清楚", () => {
   const door = fs.readFileSync(path.join(process.env.HOME, "yanqiu-den/qiuqiu-door/public/index.html"), "utf8");
   assert.match(door, /id="inapp"/, "没有那条横幅");
   const re = door.match(/if \((\/[^\n]+?\/i)\.test\(UA\)\)/);

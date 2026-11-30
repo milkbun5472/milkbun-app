@@ -690,7 +690,7 @@
             h("p", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.9, color: "#7d725d" } }, "已经坐住的时间会留下。给这一轮留个原因，下次回来接着做。"),
             // 正计时、循环番茄本来就没有「到点」：收桌就是坐完了，算坐满
             sess.kind === "up" || sess.kind === "cycle" ? h("button", { "data-wk": "block", onClick: () => finish("done"), style: { width: "100%", minHeight: 52, marginTop: 22, background: "#3c382e", color: cream, border: "none", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, "坐完了，收桌") : null,
-            h("div", { style: { display: "grid", gap: 10, marginTop: 26 } }, ["临时有事", "状态不对", "任务已完成", "今天先到这里"].map(reason => h("button", { key: reason, onClick: () => finish("left", reason), style: { minHeight: 50, padding: "12px 16px", textAlign: "left", border: "1px solid #c9bea7", background: "rgba(255,253,247,.5)", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, (typeof transShow === "function" ? transShow(reason) : reason)))),
+            h("div", { style: { display: "grid", gap: 10, marginTop: 26 } }, ["临时有事", "状态不对", "任务已完成", "今天先到这里"].map(reason => h("button", { key: reason, onClick: () => finish("left", reason), style: { minHeight: 50, padding: "12px 16px", textAlign: "left", border: "1px solid #c9bea7", background: "rgba(255,253,247,.5)", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, reason))),
             h("button", { "data-wk": "block", onClick: () => setEndOpen(false), style: { width: "100%", minHeight: 48, marginTop: 22, background: "#3c382e", color: cream, border: "none", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "继续这一轮"))) : null);
     }
 

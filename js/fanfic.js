@@ -289,7 +289,7 @@
         "by " + author + "　·　",
         h("span", { style: { color: t.accent } }, cpLabel(f.cp, characters, props.userName)),
         "　·　" + fmtNum(words) + " 字"),
-      h("div", { className: "line-clamp-3", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7, marginTop: 8 } }, (typeof transShow === "function" ? transShow(summary) : summary)),
+      h("div", { className: "line-clamp-3", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7, marginTop: 8 } }, summary),
       tagRow(10), statRow(9));
 
     return h("button", {
@@ -311,7 +311,7 @@
           "by " + author + "　·　",
           h("span", { style: { color: t.accent } }, cpLabel(f.cp, characters, props.userName)),
           mine ? h("span", { style: { color: t.accent } }, "　·　我写的") : null),
-        h("div", { className: "line-clamp-2", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, marginTop: 5 } }, (typeof transShow === "function" ? transShow(summary) : summary)),
+        h("div", { className: "line-clamp-2", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, marginTop: 5 } }, summary),
         tagRow(7), statRow(7)),
       thumb ? h("div", { style: { width: 46, height: 64, flexShrink: 0, alignSelf: "center", borderRadius: 2, overflow: "hidden", boxShadow: "0 2px 5px " + hexA(t.ink, .25) } },
         h(FicImg, { k: thumb, style: { height: 64, objectFit: "cover" } })) : null);
@@ -508,7 +508,7 @@
           style: { display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "0 13px", background: "transparent", border: "none" }, "data-wk": "ficgensheetbtn", "data-part": "1", "data-on": on ? "1" : "0" },
           h("span", { style: { flex: 1, minWidth: 0 } },
             h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, title),
-            h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(summary) : summary))),
+            h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, summary)),
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, flexShrink: 0 } }, on ? "收起 ▾" : "展开 ▸")),
         on ? h.apply(null, [ "div", { style: { padding: "2px 13px 13px" } } ].concat(body)) : null);
     }
@@ -687,6 +687,23 @@
     const _paper = props.paper || ficPaper(loadCfg());
     const [paperOpen, setPaperOpen] = useState(false);
     const f = props.fic;
+    // 导出这一篇（她 2026-11-30「同人文之类的能不能也顺手弄了导出」）：长图走往期线下书页那一支（OfflineBook），纸就是这一篇的纸
+    const [expOpen, setExpOpen] = useState(false), [expBusy, setExpBusy] = useState(false);
+    const ficBlocks = function () { const chs = f.chapters || []; return [].concat.apply([], chs.map(function (c, i) { return [chs.length > 1 ? { head: "第 " + (i + 1) + " 章" } : null, { text: c.content || "" }]; })); };
+    const expLong = async function () {
+      const OB = window.OfflineBook; if (!OB || expBusy) return;
+      setExpBusy(true); props.toast && props.toast("在排长图…");
+      try { const r = await OB.saveBook({ paras: OB.textParas(ficBlocks()), paper: _paper, font: OB.fontOf("song"), fs: 17, lh: 1.9, title: f.title, sub: "by " + (authorName || ""), foot: props.tab && props.tab.name || "" });
+        props.toast && props.toast(OB.toastOf(r)); }
+      catch (er) { props.toast && props.toast("没存成：" + ((er && er.message) || er)); }
+      finally { setExpBusy(false); setExpOpen(false); }
+    };
+    const expTxt = function () {
+      const chs = f.chapters || [];
+      const txt = [f.title, "by " + (authorName || ""), ""].concat(chs.map(function (c, i) { return (chs.length > 1 ? "第 " + (i + 1) + " 章\n\n" : "") + String(c.content || "").trim(); })).join("\n\n");
+      if (typeof saveTextFile === "function") saveTextFile(String(f.title || "同人文").slice(0, 40) + ".txt", txt, "text/plain");
+      setExpOpen(false);
+    };
     const [busy, setBusy] = useState("");         // 内联小操作（发书评/回复）
     const chapterTaskKey = "fanfic:chapter:" + f.id;
     const [busyChap, setBusyChap] = useState(function () { return !!(window.BackgroundGeneration && window.BackgroundGeneration.state(chapterTaskKey).busy); }); // 追更（离开阅读页仍继续）
@@ -1028,7 +1045,12 @@
           h("button", { onClick: function () { setPaperOpen(true); }, className: "active:opacity-60", "aria-label": "换书页",
             style: { width: 20, height: 20, borderRadius: 5, background: _paper.bg, border: "1.5px solid " + t.line, display: "flex", alignItems: "center", justifyContent: "center" }, "data-wk": "ficreaderbtn", "data-part": "换书页" },
             h("span", { style: { width: 8, height: 1.5, background: _paper.ink, borderRadius: 1 } })),
+          h("button", { onClick: function () { setExpOpen(function (v) { return !v; }); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: expOpen ? t.accent : t.fog }, "data-wk": "ficreaderbtn", "data-part": "导出" }, "导出"),
           h("button", { onClick: function () { props.onToggleShelf(f.id); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: f.onShelf ? t.accent : t.fog }, "data-wk": "ficreaderbtn", "data-part": "2" }, f.onShelf ? "★" : "☆")) }),
+      expOpen ? h("div", { className: "flex items-center justify-end px-6", style: { gap: 8, paddingBottom: 6 }, "data-wk": "ficexport" },
+        h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginRight: "auto" } }, "整篇（全部 " + (f.chapters || []).length + " 章）"),
+        [["存成长图", expLong], ["存成 txt", expTxt]].map(function (x) { return h("button", { key: x[0], onClick: x[1], disabled: expBusy, className: "active:opacity-60 disabled:opacity-40", "data-wk": "ficexportbtn",
+          style: { padding: "5px 12px", borderRadius: 999, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, x[0] === "存成长图" && expBusy ? "在排…" : x[0]); })) : null,
       h("div", { className: "flex-1 min-h-0 overflow-y-auto px-6 pb-10" },
         h("div", { className: "flex items-start", style: { gap: 9 } },
           h("div", { style: { width: 3.5, alignSelf: "stretch", borderRadius: 2, background: _hasMe ? t.accent : t.line, marginTop: 5 } }),
@@ -1400,7 +1422,7 @@
           on ? h(ICheck, { size: 10, color: t.ink }) : null),
         h("span", { style: { minWidth: 0 } },
           h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: on ? 600 : 400, color: on ? t.ink : t.sub } }, title),
-          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.55 } }, (typeof transShow === "function" ? transShow(note) : note))));
+          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.55 } }, note)));
     };
     return h("div", { className: "fixed inset-0 z-50 h-full flex flex-col", style: pageSkin("paper", t, { corner: true }), "data-wk": "ficghostpageoptrow", "data-part": "r2" },
       h(Head, { bg: "transparent", zh: "请谁接着写", sub: "《" + f.title + "》第 " + ((f.chapters || []).length + 1) + " 章", onBack: props.onClose }),
@@ -1622,7 +1644,7 @@
       return h("button", { "data-wk": "block", onClick: onClick, className: "w-full flex items-center justify-between rounded-2xl px-4 py-3.5 mb-2.5 active:opacity-70", style: { background: t.bg2, border: "1px solid " + t.line }, "data-wk": "ficminerow" },
         h("div", { className: "text-left" },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, label),
-          desc ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, (typeof transShow === "function" ? transShow(desc) : desc)) : null),
+          desc ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, desc) : null),
         h(IChevR, { size: 16, color: t.fog }));
     };
     const stat = function (num, lab) {

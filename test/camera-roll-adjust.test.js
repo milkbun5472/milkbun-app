@@ -53,7 +53,7 @@ test("旅行的照片每张都有脸：没有 view 那一种", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const body = app.slice(app.indexOf("const tripCard = async"), app.indexOf("const cameraGenShot = async"));
   assert.ok(!/\bview\b|buildScenePrompt/.test(body));
-  assert.match(body, /const blob = await castShotBlob\(cast, scene,/);
+  assert.match(body, /const blob = await castShotBlob\(cast, camShotScene\(scene,/);
 });
 test("旅行：入镜的人按性格拍，多人看得出关系（同行各人设定＋彼此关系给到挑怎么拍那一枪）", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
@@ -71,7 +71,7 @@ test("电影和平行人生：入口、存档、出图接上；界面跟旅行�
   assert.match(app, /onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard/);
   assert.match(app, /popts: \{ closet: "", editorial: "movie"/);
   assert.match(app, /演员不一定演跟自己一样的人/); assert.match(app, /那个世界里的你可以是另一个年纪、另一种身份/); assert.match(app, /穿的是那个世界里他会穿的衣服/); assert.match(app, /const st = o\.costume \? \{ ...st0, wearing: "", wearingUpdatedAt: 0 \} : st0;/);
-  assert.match(app, /popts: \{ cinematic: true, closet: "" \}/);
+  assert.match(app, /popts: \{ cinematic: true, closet: "", \.\.\.camShotOpts\(/);
   assert.match(app, /\.\.\.\(o\.popts \|\| \{\}\)/);
   assert.match(html, /data-lazy="camera" data-src="js\/camera-story\.js\?v=/);
   assert.match(st, /k\.makeUI\(\{ page: "moviepage"/);

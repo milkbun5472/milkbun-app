@@ -67,7 +67,7 @@
     { key: "apiId", zh: "他走哪条线路（线上）", where: "动／记 页里的线路那一格", type: "route", def: "",
       what: "这个人线上聊天走哪条线路。填线路的名字；填「跟随全局」就是不单独挑、跟主模型走。" },
     { key: "offlineApiId", zh: "他线下走哪条线路", where: "线下设置", type: "route", def: "",
-      what: "跟这个人线下见面时走哪条线路。填线路名字或「跟随全局」。" },
+      what: "跟这个人线下见面时走哪条线路。填线路名字；「跟随全局」是跟他线上那条一样；「跟随全局线下」走设置里的全局线下模型。" },
     { key: "maskId", zh: "他认你哪张面具", where: "记 · 他知道什么", type: "mask", def: "",
       what: "他把你当成哪一张面具：名字、头像、人设、在哪个世界都照这一张。填面具名字，填「主面具」回到主面具。" },
     { key: "bodyMode", zh: "本体模式", where: "性 · 他是什么脾气（最上面）", type: "bool", def: false,
@@ -75,7 +75,7 @@
   ];
   const SET_BY = Object.fromEntries(SETTINGS.map(x => [x.key, x]));
   const showVal = (def, v, ctx) => {
-    if (def.type === "route") { const r = ((ctx && ctx.apiProfiles) || []).find(p => p && p.id === v); return r ? (r.name || "（没起名的线路）") : "跟随全局"; }
+    if (def.type === "route") { if (typeof OFFLINE_ROUTE_GLOBAL !== "undefined" && v === OFFLINE_ROUTE_GLOBAL) return "跟随全局线下"; const r = ((ctx && ctx.apiProfiles) || []).find(p => p && p.id === v); return r ? (r.name || "（没起名的线路）") : "跟随全局"; }
     if (def.type === "mask") { const m = ((ctx && ctx.masks && ctx.masks()) || []).find(x => x && x.id === v); return m ? (S(m.label).trim() || m.name) : "主面具"; }
     if (v == null) return def.type === "bool" ? (def.def == null ? "跟着总开关" : (def.def ? "开" : "关")) : def.type === "pick" ? def.opts[def.def] : String(def.def);
     if (def.inv && def.type === "bool") v = !v;
@@ -85,6 +85,7 @@
   function parseVal(def, raw, ctx) {
     const t = S(raw).trim();
     if (def.type === "route") {
+      if (def.key === "offlineApiId" && /^(跟随全局线下|全局线下)$/.test(t) && typeof OFFLINE_ROUTE_GLOBAL !== "undefined") return OFFLINE_ROUTE_GLOBAL;
       if (/^(跟随全局|跟随主模型|全局|默认|不单独挑)$/.test(t)) return null;
       const r = ((ctx && ctx.apiProfiles) || []).find(p => p && (S(p.name).trim() === t || S(p.id) === t));
       if (!r) throw new Error("没有叫「" + t + "」的线路；现有的：" + (((ctx && ctx.apiProfiles) || []).map(p => p.name).filter(Boolean).join("、") || "一条都没配"));

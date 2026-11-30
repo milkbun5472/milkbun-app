@@ -17,7 +17,7 @@
       return h("button", { key: id || "follow", "data-wk": "gameapirow", "data-on": on ? "1" : "0", onClick: function () { props.onSet(id); setOpen(false); }, className: "w-full flex items-center active:opacity-60", style: { minHeight: 44, gap: 10, padding: "6px 2px", borderBottom: "1px solid " + t.line, textAlign: "left" } },
         h("div", { style: { flex: 1, minWidth: 0 } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, label),
-          sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(sub) : sub)) : null),
+          sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, sub) : null),
         on ? h("span", { style: { color: t.ink, fontSize: "calc(13px * var(--app-fs, 1))" } }, "✓") : null); };
     return h(React.Fragment, null,
       h("button", { "data-wk": "gameapi", onClick: function () { setOpen(true); }, className: "active:opacity-60", style: { maxWidth: 120, minHeight: 32, padding: "4px 10px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, cur ? nm(cur) : "跟线下"),
@@ -900,7 +900,7 @@
               const desc = { plain: "就是出去逛逛。", first: "第一次单独出来，有点拘谨、互相试探。", anniv: "纪念日，会想起以前，想过得特别一点。", makeup: "前几天闹过别扭，今天出来和好。" }[k] || "";
               return h("button", { key: k, "data-on": on ? "1" : "0", onClick: function () { setDateTheme(k); }, style: { textAlign: "left", borderRadius: 14, padding: "11px 11px", background: on ? t.tint + "16" : t.bg2, border: "1px solid " + (on ? t.tint : t.line) } },
                 h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, th.zh),
-                h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 4 } }, (typeof transShow === "function" ? transShow(desc) : desc)));
+                h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 4 } }, desc));
             })),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 6 } }, "TA 的态度会跟着变；除了「随便逛逛」，任务池还会多一张这种约会才有的任务。")) : null,
         // 牌手水平（公共的一档）：手机替人出牌的那几桌都在这儿挑；俄罗斯方块那档还摆在它自己的模式下面（同一个值）
@@ -5807,7 +5807,7 @@
             last.hit ? null : h("button", { "data-wk": "lingxisame", "data-on": last.manual ? "1" : "0", disabled: busy, onClick: function () { toggle(last.n); }, className: "active:opacity-70", style: { minHeight: 40, padding: "0 12px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + t.tint, background: last.manual ? "transparent" : t.tint + "14", color: t.tint } }, last.manual ? "撤回" : "算我们一样")) : null,
           thought ? h("div", { "data-wk": "lingxithought", style: { marginTop: 8, borderTop: "1px dashed " + t.line } },
             h("button", { onClick: function () { setOpenThought(!openThought); }, style: { minHeight: 40, width: "100%", textAlign: "left", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, background: "transparent" } }, (openThought ? "▾ " : "▸ ") + PT("他是怎么想的")),
-            openThought ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7, whiteSpace: "pre-wrap", paddingBottom: 4 } }, (typeof transShow === "function" ? transShow(thought) : thought)) : null) : null) : null,
+            openThought ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7, whiteSpace: "pre-wrap", paddingBottom: 4 } }, thought) : null) : null) : null,
         h(GameTalkLog, { t: t, lines: lines.map(function (l) {
           if (l.rn == null) return l;
           const r = l.rn ? state.rounds.find(function (x) { return x.n === l.rn; }) : null;
