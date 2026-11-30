@@ -109,11 +109,29 @@
     return await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("没画出来")), "image/png"));
   }
 
-  // 画好了交给公共那条 saveFile（分享面板优先，不行再下载）
+  // 画好了先问一声再存（她 2026-11-30「为啥不能存图」）：画图要一两秒，画完再叫分享面板，
+  //   iPhone 已经不认那是她刚点的那一下，面板不出、什么都没存。排好以后让她再点一下「存」，那一下直接开分享面板。
+  //   聊天长图、书页长图（往期线下、同人文、小剧场）都走这一处
+  async function shareFiles(files) {
+    if (files.length > 1 && typeof navigator !== "undefined" && navigator.share && (!navigator.canShare || navigator.canShare({ files }))) {
+      try { await navigator.share({ files }); return "share"; } catch (e) { if (e && e.name === "AbortError") return "cancel"; }
+    }
+    let via = "none";
+    for (let i = 0; i < files.length; i++) via = typeof g.saveFile === "function" ? await g.saveFile(files[i], i ? { noShare: true } : undefined) : "none";
+    return via;
+  }
+  function askThenShare(files) {
+    const n = files.length;
+    return new Promise(res => {
+      const go = () => shareFiles(files).then(via => res({ via, n }), () => res({ via: "none", n }));
+      const ok = typeof g.requestAppConfirm === "function" && g.requestAppConfirm("长图排好了", (n > 1 ? "一共 " + n + " 张。" : "") + "点「存」打开分享面板，在里面选「存储图像」。", go, "存", () => res({ via: "cancel", n }), { danger: false });
+      if (!ok) go();
+    });
+  }
   async function save(opt) {
     const b = await render(opt);
-    const file = new File([b], "chat-" + Date.now() + ".png", { type: "image/png" });
-    return typeof g.saveFile === "function" ? g.saveFile(file) : "none";
+    const r = await askThenShare([new File([b], "chat-" + Date.now() + ".png", { type: "image/png" })]);
+    return r.via;
   }
 
   // ── 线下往期的「书页」（她 2026-11-30「就往期吧 然后纸多搞点然后也可以自定义背景」）──
@@ -250,15 +268,10 @@
   async function saveBook(opt) {
     const blobs = await renderBook(opt), ts = Date.now();
     const files = blobs.map((b, i) => new File([b], "book-" + ts + (blobs.length > 1 ? "-" + (i + 1) : "") + ".png", { type: "image/png" }));
-    if (files.length > 1 && typeof navigator !== "undefined" && navigator.share && (!navigator.canShare || navigator.canShare({ files }))) {
-      try { await navigator.share({ files }); return { via: "share", n: files.length }; } catch (e) { if (e && e.name === "AbortError") return { via: "cancel", n: files.length }; }
-    }
-    let via = "none";
-    for (let i = 0; i < files.length; i++) via = typeof g.saveFile === "function" ? await g.saveFile(files[i], i ? { noShare: true } : undefined) : "none";
-    return { via, n: files.length };
+    return askThenShare(files);
   }
   // 存完给她的那一句：几处共用
-  const toastOf = r => r.via === "cancel" ? "取消了，没存" : r.via === "share" ? "在分享面板里选「存储图像」" + (r.n > 1 ? "（一共 " + r.n + " 张）" : "") : r.n > 1 ? "存了 " + r.n + " 张" : "长图存下来了";
+  const toastOf = r => r.via === "cancel" ? "取消了，没存" : r.via === "share" ? "存好了" : r.via === "none" ? "这台设备存不了图" : r.n > 1 ? "存了 " + r.n + " 张" : "长图存下来了";
   g.OfflineBook = { PAPERS, FONTS, paperOf, fontOf, customPaper, paperCss, drawPaper, bookParas, textParas, renderBook, saveBook, toastOf };
   g.ChatLongShot = { render, save, shape };
 })(typeof window !== "undefined" ? window : globalThis);
