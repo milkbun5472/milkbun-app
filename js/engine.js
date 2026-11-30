@@ -10539,7 +10539,7 @@ async function ttsSynthOther(a, txt, vid, spd) {
     const oaReq = fmt => fetchT(ttsOaUrl(a), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.oaKey },
-      body: JSON.stringify({ model: a.oaModel || "gpt-4o-mini-tts", input: txt.replace(TTS_MARK_PAUSE, "…"), voice: vid || a.oaVoice || "alloy", response_format: fmt, speed: Math.max(0.25, Math.min(4, spd || 1)) })
+      body: JSON.stringify({ model: a.oaModel || "gpt-4o-mini-tts", input: txt.replace(TTS_MARK_PAUSE, "…"), voice: vid || a.oaVoice || "alloy", ...(/moss/i.test(String(a.oaModel || "")) ? { voice_id: vid || a.oaVoice || "" } : {}), response_format: fmt,   // MOSI 自家平台（音色在 Mossland）认的是 voice_id；只给 moss 模型加，OpenAI 官方不收多余字段 speed: Math.max(0.25, Math.min(4, spd || 1)) })
     }, 60000);
     r = await oaReq("mp3");
     if (!r.ok && r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 403 && r.status !== 429) { const r2 = await oaReq("wav"); if (r2.ok) { r = r2; r._wav = true; } }
