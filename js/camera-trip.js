@@ -135,7 +135,7 @@
       typeof Head === "function" ? h(Head, { zh: title, bg: "transparent", onBack, ...(th.dark ? { ink: th.ink, lineInk: th.line } : {}) }) : null,
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 16px 18px" } }, body),
       foot ? h("div", { style: { flexShrink: 0, padding: "10px 16px 14px", paddingBottom: "calc(14px + " + (typeof COMPOSER_PAD_BOTTOM !== "undefined" ? COMPOSER_PAD_BOTTOM : "0px") + ")" } }, foot) : null);
-    const inp = (v, on, ph, part, rows) => h(rows ? "textarea" : "input", { value: v, placeholder: ph, rows, "data-part": part, onChange: e => on(e.target.value),
+    const inp = (v, on, ph, part, rows) => h(rows ? "textarea" : "input", { value: v, placeholder: ph, rows: rows ? Math.max(rows, Math.ceil(String(v || "").length / 18)) : undefined, "data-part": part, onChange: e => on(e.target.value),
       style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid " + th.line, borderRadius: 0, padding: "8px 2px", fontSize: FS(13.5), color: th.ink, background: "transparent", outline: "none", resize: "none", lineHeight: 1.6 } });
     // 列表页顶上那块：大图标＋一句这是什么＋要花几次调用
     const hero = (title, line, cost) => h("div", { key: "hero", "data-wk": wk.page.replace("page", "hero"), style: { textAlign: "center", padding: "18px 12px 22px", marginBottom: 8, color: th.ink } },
@@ -155,15 +155,22 @@
     return { card, pill, big, small, page, inp, hero, empty, item, th };
   }
 
+  // 新建那一页没按出发就退出去，那一版留着（她 2026-11-30「排好地点没按出发后退了就没有了」）：旅行、电影、平行人生共用这一个。
+  //   再点新建就接着这一版（loadDraft 返回它），出发／开拍了才 clearDraft。ok 说这一版有没有写过东西，空的不算
+  function useDraft(key, ok) {
+    const [draft, setDraft] = useState(null);
+    const loadDraft = () => { try { const v = JSON.parse(localStorage.getItem(key) || "null"); return v && typeof v === "object" && ok(v) ? v : null; } catch (e) { return null; } };
+    const clearDraft = () => { try { localStorage.removeItem(key); } catch (e) {} };
+    useEffect(() => { if (!draft) return; try { localStorage.setItem(key, JSON.stringify(draft)); } catch (e) {} }, [draft]);
+    return [draft, setDraft, loadDraft, clearDraft];
+  }
+
   function CameraTrip(props) {
     const chars = props.characters || [];
     const [trips, setTrips] = useState(load);
     const [openId, setOpenId] = useState(null);
-    const [draft, setDraft] = useState(null);     // 新建：{ids, meGo, remember, place, stops}
-    // 没按出发就退出去的那一版留着（她 2026-11-30「排好地点没按出发后退了就没有了」）：再点「新的旅行」接着这一版，出发了才清
-    const DRAFT_KEY = "x_tripDraft";
-    const loadDraft = () => { try { const v = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); return v && Array.isArray(v.ids) && Array.isArray(v.stops) && (v.stops.length || String(v.place || "").trim()) ? v : null; } catch (e) { return null; } };
-    useEffect(() => { if (!draft) return; try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch (e) {} }, [draft]);
+    // 新建：{ids, meGo, remember, place, stops}；没按出发就退出去的那一版留着（useDraft，三样共用）
+    const [draft, setDraft, loadDraft, clearDraft] = useDraft("x_tripDraft", v => Array.isArray(v.ids) && Array.isArray(v.stops) && (v.stops.length || String(v.place || "").trim()));
     const [busy, setBusy] = useState("");
     const [journal, setJournal] = useState(false);   // 走完以后的旅行手账（她 2026-11-28「都做吧」）
     const [replyAt, setReplyAt] = useState(-1), [replyTx, setReplyTx] = useState("");
@@ -189,7 +196,7 @@
         const stops = d.stops.filter(s => String(s.place || "").trim()).map(s => Object.assign({}, s, { sender: s.sender === "all" ? (d.ids.length > 1 ? "all" : d.ids[0]) : (d.ids.indexOf(s.sender) >= 0 ? s.sender : defSender()) }));
         if (!d.ids.length || !stops.length) { toast("至少一个人、一站"); return; }
         const t = { id: "trip_" + Date.now().toString(36), ts: Date.now(), title: String(d.place || "").trim().slice(0, 20) || stops[0].place, ids: d.ids, meGo: !!d.meGo, remember: !!d.remember, stops: stops.map(s => Object.assign({}, s, { card: null })) };
-        put([t].concat(trips)); try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} setDraft(null); setOpenId(t.id);
+        put([t].concat(trips)); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       return page("新的旅行", () => setDraft(null), [
         card("who", "谁去", "可以多选", h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: "12px 6px" } },
@@ -207,7 +214,7 @@
           inp(d.place, v => set({ place: v }), "写一个地方（空着＝TA 们自己挑）", "place", 2),
           h("button", { "data-wk": "tripbtn", "data-part": "plan", onClick: plan, style: { marginTop: 8, padding: "4px 0", border: "none", background: "transparent", color: GRAD, fontSize: FS(13), fontWeight: 600, opacity: busy ? .6 : 1, whiteSpace: "nowrap" } }, busy === "plan" ? "在排…" : "→ " + (d.stops.length ? "重新排一版" : "让 AI 排一版")),
           h("span", { style: { fontSize: FS(10.5), color: SUB, marginLeft: 8 } }, "排完都能改，也能自己加"),
-          d.stops.length ? h("button", { "data-wk": "tripbtn", "data-part": "cleardraft", onClick: () => { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} setDraft({ ids: d.ids, meGo: d.meGo, remember: d.remember, place: "", stops: [] }); }, style: { display: "block", marginTop: 6, padding: "4px 0", border: "none", background: "transparent", color: SUB, fontSize: FS(11.5) } }, "清空这一版，从头写") : null)),
+          d.stops.length ? h("button", { "data-wk": "tripbtn", "data-part": "cleardraft", onClick: () => { clearDraft(); setDraft({ ids: d.ids, meGo: d.meGo, remember: d.remember, place: "", stops: [] }); }, style: { display: "block", marginTop: 6, padding: "4px 0", border: "none", background: "transparent", color: SUB, fontSize: FS(11.5) } }, "清空这一版，从头写") : null)),
         card("stops", "路线", d.stops.length ? d.stops.length + " 站，一站寄一张" : "还没有站", h("div", null,
           d.stops.map((s, i) => h("div", { key: i, "data-wk": "tripstop", style: { padding: "2px 0", marginBottom: 18 } },
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", marginBottom: 6 } },
@@ -215,7 +222,7 @@
               h("div", { style: { flex: 1 } }, inp(s.place, v => setStop(i, { place: v }), "地名", "stopplace")),
               i > 0 ? h("button", { "data-wk": "tripbtn", "data-part": "up", onClick: () => { const a = d.stops.slice(); [a[i - 1], a[i]] = [a[i], a[i - 1]]; set({ stops: a }); }, style: { border: "none", background: "transparent", color: SUB, fontSize: FS(14), padding: "0 4px" } }, "↑") : null,
               h("button", { "data-wk": "tripbtn", "data-part": "delstop", onClick: () => set({ stops: d.stops.filter((_, j) => j !== i) }), style: { border: "none", background: "transparent", color: SUB, fontSize: FS(16), padding: "0 4px" } }, "×")),
-            inp(s.plan, v => setStop(i, { plan: v }), "在那儿做什么（可空）", "stopplan", Math.max(2, Math.ceil(String(s.plan || "").length / 18))),
+            inp(s.plan, v => setStop(i, { plan: v }), "在那儿做什么（可空）", "stopplan", 2),
             h("div", { style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 8, alignItems: "center" } }, h("span", { style: { fontSize: FS(11), color: SUB, flexShrink: 0 } }, "谁寄"),
               (d.ids.length > 1 ? [["all", "大家一起"]] : []).concat(d.ids.map(id => [id, names[id] || "?"])).map(([k, zh]) => h(React.Fragment, { key: k }, pill(zh, s.sender === k, () => setStop(i, { sender: k }), "sender")))),
             h("div", { style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 6, alignItems: "center" } }, h("span", { style: { fontSize: FS(11), color: SUB, flexShrink: 0 } }, "样子"),
@@ -341,5 +348,5 @@
   }
   window.CameraTrip = CameraTrip;
   window.CameraTrip.STYLES = STYLES;
-  window.CameraTrip.kit = { makeUI, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
+  window.CameraTrip.kit = { makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
 })();

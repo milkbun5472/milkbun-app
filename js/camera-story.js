@@ -104,7 +104,7 @@
     const k = K(), chars = props.characters || [], KEY = "x_camMovies";
     const [list, setList] = useState(() => loadL(KEY));
     const [openId, setOpenId] = useState(null);
-    const [draft, setDraft] = useState(null);
+    const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_movieDraft", v => Array.isArray(v.ids) && (String(v.brief || v.title || "").trim() || (v.scenes || []).length));
     const [busy, setBusy] = useState("");
     const [screening, setScreening] = useState(false);
     const [openScript, setOpenScript] = useState(-1);
@@ -127,7 +127,7 @@
         const scenes = (d.scenes || []).filter(s => String(s.name || s.beat || "").trim());
         if (!d.title || !scenes.length) { toast("先写好片名和至少一场戏"); return; }
         const m = { id: "mv_" + Date.now().toString(36), ts: Date.now(), ids: d.ids, brief: d.brief, title: d.title, genre: d.genre || "", mood: d.mood || "", tagline: d.tagline || "", synopsis: d.synopsis || "", poster: d.poster || "", roles: d.roles || [], scenes: scenes.map(s => ({ name: s.name, beat: s.beat, shot: null })), posterKey: "" };
-        put([m].concat(loadL(KEY))); setDraft(null); setOpenId(m.id);
+        put([m].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(m.id);
       };
       const setScene = (i, p) => set({ scenes: d.scenes.map((s, j) => j === i ? Object.assign({}, s, p) : s) });
       return page("新电影", () => setDraft(null), [
@@ -139,7 +139,7 @@
             h("span", { style: { fontSize: k.FS(10.5), color: th.sub } }, "片名、角色、几场戏，写完都能改")))),
         d.planned ? card("plan", "这部片", null, h("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
           inp(d.title, v => set({ title: v, titleLock: true }), "片名", "title"),
-          inp(d.tagline, v => set({ tagline: v }), "海报上的一句", "tagline"),
+          inp(d.tagline, v => set({ tagline: v }), "海报上的一句", "tagline", 1),
           inp(d.synopsis, v => set({ synopsis: v }), "剧情简介", "synopsis", 4),
           (d.roles || []).map((r, i) => h("div", { key: i, style: { display: "flex", gap: 6, alignItems: "center" } }, h("span", { style: { fontSize: k.FS(12), width: 64, flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, r.who), h("div", { style: { flex: 1 } }, inp(r.role, v => set({ roles: d.roles.map((x, j) => j === i ? Object.assign({}, x, { role: v }) : x) }), "演谁", "role")))))) : null,
         d.planned ? card("scenes", "几场戏", (d.scenes || []).length + " 场，一场拍一张剧照", h("div", null,
@@ -269,7 +269,7 @@
         return item(m.id, "movieitem", () => setOpenId(m.id), h("div", { style: { width: 54, height: 80, borderRadius: 8, overflow: "hidden", flexShrink: 0, background: "#1a1418", boxShadow: "0 6px 14px -6px rgba(0,0,0,.6)" } }, m.posterKey ? h(Img, { k: m.posterKey, style: { height: "100%", objectFit: "cover" } }) : null),
           "《" + m.title + "》", m.ids.map(nameOf).filter(Boolean).join("、") + " 主演", n >= m.scenes.length ? "杀青 · " + n + " 场" : "拍了 " + n + " / " + m.scenes.length + " 场"); })
         : empty("还没拍过，点下面开一部")
-    ], big("新电影", () => setDraft({ ids: chars[0] ? [chars[0].id] : [], brief: "", title: "", scenes: [], roles: [] }), "new"));
+    ], big(loadDraft() ? "接着写上次没开拍的电影" : "新电影", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], brief: "", title: "", scenes: [], roles: [] }), "new"));
   }
 
   // ── 平行人生：一个世界一张，正面写真、背面那个世界的TA写给她的信 ──
@@ -339,7 +339,7 @@
     const k = K(), chars = props.characters || [], KEY = "x_camWorlds";
     const [list, setList] = useState(() => loadL(KEY));
     const [openId, setOpenId] = useState(null);
-    const [draft, setDraft] = useState(null);
+    const [draft, setDraft, loadDraft, clearDraft] = K().useDraft("x_worldsDraft", v => String(v.brief || "").trim() || (v.worlds || []).length);
     const [busy, setBusy] = useState("");
     const toast = m => props.toast && props.toast(m);
     const put = l => { setList(l); storeL(KEY, l); };
@@ -357,7 +357,7 @@
       const go = () => {
         const ws = d.worlds.filter(w => String(w.world || "").trim()); if (!d.charId || !ws.length) { toast("至少一个世界"); return; }
         const t = { id: "pw_" + Date.now().toString(36), ts: Date.now(), charId: d.charId, brief: d.brief, worlds: ws.map(w => ({ world: w.world, who: w.who || "", card: null })) };
-        put([t].concat(loadL(KEY))); setDraft(null); setOpenId(t.id);
+        put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       const setW = (i, p) => set({ worlds: d.worlds.map((w, j) => j === i ? Object.assign({}, w, p) : w) });
       return page("平行人生", () => setDraft(null), [
@@ -368,7 +368,7 @@
         card("worlds", "几个世界", d.worlds.length ? d.worlds.length + " 个，一个一张写真一封信" : "还没有", h("div", null,
           d.worlds.map((w, i) => h("div", { key: i, "data-wk": "worldrow", style: { padding: "2px 0", marginBottom: 18 } },
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", marginBottom: 6 } },
-              h("div", { style: { flex: 1 } }, inp(w.world, v => setW(i, { world: v }), "什么世界", "world")),
+              h("div", { style: { flex: 1 } }, inp(w.world, v => setW(i, { world: v }), "什么世界", "world", 1)),
               h("button", { "data-wk": "worldbtn", "data-part": "delworld", onClick: () => set({ worlds: d.worlds.filter((_, j) => j !== i) }), style: { border: "none", background: "transparent", color: th.sub, fontSize: k.FS(16), padding: "0 4px" } }, "×")),
             inp(w.who, v => setW(i, { who: v }), "那个世界的TA是什么人（可空）", "whoami", 2))),
           h("button", { "data-wk": "worldbtn", "data-part": "addworld", onClick: () => set({ worlds: d.worlds.concat([{ world: "", who: "" }]) }), style: { width: "100%", padding: "8px 0", border: "none", background: "transparent", color: th.accent, fontSize: k.FS(12.5), fontWeight: 600 } }, "＋ 加一个世界")))
@@ -431,7 +431,7 @@
         return item(t.id, "worlditem", () => setOpenId(t.id), h("div", { style: { width: 60, height: 80, borderRadius: 10, overflow: "hidden", flexShrink: 0, background: th.grad } }, c0 ? h(Img, { k: c0.imgKey, style: { height: "100%", objectFit: "cover" } }) : null),
           nameOf(t.charId), t.worlds.map(w => w.world).join(" · "), "去过 " + n + " / " + t.worlds.length); })
         : empty("还没有，点下面开始")
-    ], big("新的一组", () => setDraft({ charId: chars[0] ? chars[0].id : "", brief: "", worlds: [] }), "new"));
+    ], big(loadDraft() ? "接着想上次没出发的那一组" : "新的一组", () => setDraft(loadDraft() || { charId: chars[0] ? chars[0].id : "", brief: "", worlds: [] }), "new"));
   }
   window.CameraMovie = CameraMovie;
   window.CameraWorlds = CameraWorlds;
