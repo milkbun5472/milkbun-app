@@ -23524,7 +23524,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
     h(ChatLayoutFields, { layout: gLayout, setLayout: setGLayout, taName: "群成员", group: true, meNote: "（上面要打开「显示我的头像」才看得见）", onPeek: gPeekGo }),
     h(ChatLookPack, { group: true, fileBase: (group && group.name) || "群聊",
       getLook: () => ({ chatBg, layout: gLayout, customCSS: gCss }),
-      onApply: L => { if (L.chatBg != null) setChatBg(L.chatBg); if (L.layout) setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout)); if (L.customCSS != null) setGCss(L.customCSS); } }),
+      onApply: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || ""); } }),   // 整套替换，同单聊
     h(ChatCssFields, { css: gCss, setCSS: setGCss, fileBase: (group && group.name) || "群聊", onPeek: gPeekGo, page: "gthread", title: "只给这个群写 CSS" }),
     group ? h(LookUndoRow, { count: () => (window.__lookCount ? window.__lookCount("group", group.id) : {}),
       step: dir => (window.__lookStep ? window.__lookStep("group", group.id, dir) : null),
@@ -26443,8 +26443,10 @@ function ChatSettings({
   show("dress", { title: "自己写 CSS · 心声卡 · 整套导出导入", ...sec("look-css") },
     h(ChatLookPack, { fileBase: (settings.remark || (character && character.name) || "TA"),
       getLook: () => ({ skin, bubble, font, chatBg, layout, customCSS }),
-      onApply: L => { if (L.skin != null) setSkin(L.skin); if (L.bubble != null) setBubble(L.bubble); if (L.font != null) setFont(L.font);
-        if (L.chatBg != null) setChatBg(L.chatBg); if (L.layout) setLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout)); if (L.customCSS != null) setCustomCSS(L.customCSS); } }),
+      // 换一整套就是整套替换（群友 2026-11-30：导入过一套带「只给 TA 的气泡」的，再换别的套，对方气泡的黑边一直留着）：
+      //   原来只换新那套里写了的几样，没写的就留着上一套的。现在没写的回到默认
+      onApply: L => { setSkin(L.skin || ""); setBubble(L.bubble && typeof L.bubble === "object" ? L.bubble : null); setFont(L.font && typeof L.font === "object" ? L.font : { body: "", display: "" });
+        setChatBg(L.chatBg || ""); setLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setCustomCSS(L.customCSS || ""); } }),
     h(ChatCssFields, { css: customCSS, setCSS: setCustomCSS, fileBase: (settings.remark || (character && character.name) || "TA"), seedName: skin,
       seedCSS: skin && window.ThemeStudio ? (((window.ThemeStudio.CSS_BUILTINS || {}).thread || []).find(x => x && x[0] === skin) || [])[1] : "", onPeek: peekLook, page: "thread", title: "只给 TA 写 CSS" }),
     // 改错了退一步（她 2026-10-05）：这一个人聊天窗的皮肤、气泡、字体、背景、排版、CSS 一起退；秋秋改的也算
