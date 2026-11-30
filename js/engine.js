@@ -6798,7 +6798,8 @@ function momCharSees(m, viewerId) {
 }
 function photoDuoSaid(scene, uName) {
   const t = String(scene || "");
-  if (/合照|合影|两个人|两人|俩人|我们|我俩|咱们|一起|并肩|挽着|搂着|牵着|靠在.{0,4}(?:肩|怀)|抱着(?:她|你)|她|你/.test(t)) return true;
+  // 挽着／搂着／牵着 后面得是个人（她 2026-11-30 截图：「另一手挽着装了玉米和牛柳的购物篮」被当成两人照，把她画进了超市）
+  if (/合照|合影|两个人|两人|俩人|我们|我俩|咱们|一起|并肩|(?:挽|搂|牵)着(?:她|你|我|对方|手|胳膊|腰)|靠在.{0,4}(?:肩|怀)|抱着(?:她|你)|她|你/.test(t)) return true;
   const n = String(uName || "").trim();
   return !!n && n.length >= 1 && t.indexOf(n) >= 0;
 }
