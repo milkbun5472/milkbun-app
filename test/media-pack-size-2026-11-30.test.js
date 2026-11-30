@@ -70,7 +70,7 @@ test("一次全存：一包一包接着存，哪包没成就停", () => {
   const j = app.indexOf("const doExportMediaNext = ", i);
   assert.ok(i > 0 && j > i, "抠不出 doExportMediaAll");
   const seg = app.slice(i, j);
-  assert.ok(/await doExportMedia\(no\)/.test(seg), "没一包一包存");
+  assert.ok(/await doExportMedia\(todo\[i\], box\)/.test(seg), "没一包一包存");
   assert.ok(/if \(ok === false\)/.test(seg), "没成也不停");
 });
 
@@ -98,4 +98,22 @@ test("设置页转交 DataConfig 时带上换包大小和接着存", () => {
   for (const k of ["onMediaSize: props.onMediaSize", "onExportMediaNext: props.onExportMediaNext", "onExportMediaAll: props.onExportMediaAll"]) {
     assert.ok(head.includes(k), "设置页漏了 " + k);
   }
+});
+
+// 她 2026-11-30 转来的：「点了存全部以后就一直在那个页面不动，不知道它存了多少」
+test("存全部要报进度，存的时候点不动", () => {
+  assert.ok(/const \[mediaBusy, setMediaBusy\] = useState\(null\)/.test(app), "没有进度状态");
+  assert.ok(/setMediaBusy\(\{ i: i \+ 1, total: todo\.length/.test(app), "循环里没写进度");
+  assert.ok((app.match(/setMediaBusy\(null\)/g) || []).length >= 2, "断掉和存完都要清掉进度");
+  assert.ok(/mediaBusy: mediaBusy/.test(app), "没递给界面");
+  assert.ok(/mediaBusy: props\.mediaBusy/.test(ui), "设置页没转交进度");
+  assert.ok(/mediaBusy \? "正在存第 " \+ mediaBusy\.i/.test(ui), "按钮上不显示第几包");
+  assert.ok(/disabled: !!mediaBusy/.test(ui), "存的时候按钮还能再点");
+});
+
+test("存好一包的勾按最新那一份累加，不被上一帧覆盖", () => {
+  assert.ok(/setMediaParts\(b => b \? Object\.assign\(\{\}, b, \{ done: Object\.assign\(\{\}, b\.done, \{ \[partNo\]: true \} \) \}\) : b\)/.test(app.replace(/ \}\)/g, " })")) ||
+    /setMediaParts\(b => b \?/.test(app), "打勾还在用闭包里那一份 box");
+  assert.ok(!/setMediaParts\(Object\.assign\(\{\}, box, \{ done:/.test(app), "旧的覆盖式打勾还在");
+  assert.ok(/doExportMedia\(todo\[i\], box\)/.test(app), "循环里没把同一份 box 传下去");
 });

@@ -36806,7 +36806,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   存档一点不动，换回小包再存就是了。
   const MEDIA_PART_MB = [30, 100, 300];
   const [mediaPartMB, setMediaPartMB] = useState(30);
-  const [mediaParts, setMediaParts] = useState(null);   // { id, parts:[[{src,k,b}]], album, done:{1:true} }
+  const [mediaParts, setMediaParts] = useState(null);
+  // 存全部时存到第几包了：存一大包要几十秒，不报进度那一页看着就是死的
+  const [mediaBusy, setMediaBusy] = useState(null);   // { id, parts:[[{src,k,b}]], album, done:{1:true} }
   const planMedia = async (mb) => {
     const LIMIT = (mb || mediaPartMB || 30) * 1024 * 1024;
     const rows = [];
@@ -36861,16 +36863,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 一次全存（群友 2026-11-30）：从第一个还没存的包起一包接一包存完，中间歇一下别把浏览器呛着。
   //   哪一包没成就停在那儿说一声，前面存好的都算数。
   const doExportMediaAll = async () => {
-    const box = mediaParts; if (!box) return;
+    const box = mediaParts; if (!box || mediaBusy) return;
     const parts = mediaPartsOf(box);
     const todo = []; for (let i = 1; i <= parts.length; i++) if (!box.done[i]) todo.push(i);
     if (!todo.length) { toast("这些包都存好了"); return; }
     toast("开始存 " + todo.length + " 包，存完会说一声——这中间别关这一页");
-    for (const no of todo) {
-      const ok = await doExportMedia(no);
-      if (ok === false) { toast("停在第 " + no + " 包：前面存好的都算数，点「接着存」可以从这儿继续"); return; }
+    for (let i = 0; i < todo.length; i++) {
+      setMediaBusy({ i: i + 1, total: todo.length, no: todo[i] });
+      const ok = await doExportMedia(todo[i], box);
+      if (ok === false) { setMediaBusy(null); toast("停在第 " + todo[i] + " 包：前面存好的都算数，点「接着存」可以从这儿继续"); return; }
       await new Promise(r => setTimeout(r, 400));
     }
+    setMediaBusy(null);
     toast("这 " + todo.length + " 包都存好了" + savedWhere("download"));
   };
   // 一颗按钮接着存（不用在六十多颗里找下一颗是哪颗）
@@ -36892,7 +36896,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const via = await saveTextFile(name, JSON.stringify(out), "application/json");
       if (via === "cancel") { toast("这一包取消了，什么都没存"); return false; }
       markMediaSaved(parts[partNo - 1]);
-      setMediaParts(Object.assign({}, box, { done: Object.assign({}, box.done, { [partNo]: true }) }));
+      setMediaParts(b => b ? Object.assign({}, b, { done: Object.assign({}, b.done, { [partNo]: true }) }) : b);
       toast((isNew ? "新加的图片第 " : "图片和视频第 ") + partNo + "/" + parts.length + " 包" + savedWhere(via));
       return true;
     } catch (e) {
@@ -40641,7 +40645,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onExport: doExport,
     onExportChars: doExportChars,
     onCopyExport: doCopyExport,
-    mediaParts: mediaView(mediaParts), onMediaMode: setMediaMode, onMediaSize: setMediaSize, onExportMediaNext: doExportMediaNext, onExportMediaAll: doExportMediaAll,
+    mediaParts: mediaView(mediaParts), mediaBusy: mediaBusy, onMediaMode: setMediaMode, onMediaSize: setMediaSize, onExportMediaNext: doExportMediaNext, onExportMediaAll: doExportMediaAll,
     onExportMedia: doExportMedia,
     onImportText: doImportPasted,
     copyParts: copyParts,
@@ -40813,7 +40817,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const _mv = typeof window !== "undefined" ? window.QQ_MOVE : null;
   // MoveShell 在 screens 那一组（用到才加载），走 LazyGate 等它到位再画
   if (_mv && _mv.host === location.hostname && Date.now() >= _mv.at) {
-    body = h(LazyGate, { key: "lazy-move", group: "screens", zh: "秋秋搬家了", render: () => h(window.MoveShell, { dataProps: { characters, onExport: doExport, onExportChars: doExportChars, mediaParts: mediaView(mediaParts), onMediaMode: setMediaMode, onMediaSize: setMediaSize, onExportMediaNext: doExportMediaNext, onExportMediaAll: doExportMediaAll,
+    body = h(LazyGate, { key: "lazy-move", group: "screens", zh: "秋秋搬家了", render: () => h(window.MoveShell, { dataProps: { characters, onExport: doExport, onExportChars: doExportChars, mediaParts: mediaView(mediaParts), mediaBusy: mediaBusy, onMediaMode: setMediaMode, onMediaSize: setMediaSize, onExportMediaNext: doExportMediaNext, onExportMediaAll: doExportMediaAll,
       onExportMedia: doExportMedia, onCopyExport: doCopyExport, copyParts, onImportText: doImportPasted, inAppBrowser: inAppBrowser(), onImport: doImport, toast } }) });
   }
   // 他锁着她的手机：主屏、消息列表、跟他的聊天以外，哪一页都换成锁屏（他翻手机放录像时不挡）
