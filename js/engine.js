@@ -3706,6 +3706,9 @@ const THOUGHT_EACH_OWN = "几个人同一轮各有心声时，各想各的：长
 // 心声从哪儿来（她 2026-10-28 群里先加、10-29「统一」）：线上群聊、线下单人、线下群像共用这一句。
 //   线上单聊开头那段「先以TA第一人称把眼前这件事想一遍」是同一个意思，不再另加
 const THOUGHT_ORIGIN = "心声从TA在这一轮里最在意的那一点长出来：刚才谁说的哪句话、谁做的哪件事，在TA看来是什么意思，TA的脾气让TA怎么想它；话多、心思多的人就想得多。";
+// 心声先写（她 2026-11-30「先挪吧」）：原来 thought 排在说出口的话后面，台词写完了心声就成了回头总结，
+//   收在一句「明明……还……」「等会儿得……」上。挪到最前面：心里转着的先落下来，开口和动作再写。单聊、单人线下共用这一句
+const THOUGHT_FIRST = "JSON 里 thought 排在最前面先写：这一刻心里正转着的先落下来，再写说出口的话和做的事。";
 const ACT_TAIL = /[了着过呢吧啊呀嘛哦噢的]+$/;
 function sameActLine(a, b) {
   const norm = x => String(x == null ? "" : x).trim()
@@ -4706,10 +4709,10 @@ const OFFLINE_PROTOCOL_V2 = `【线下生成与输出】
 你就是 TA 本人。落笔之前先以 TA 的第一人称把此刻这一幕想一遍：眼前发生的事在 TA 看来是什么、TA 此刻真正在意的是哪一点、TA 的处境和脾气让 TA 怎么看它——scene 从那个判断里长出来，不是先想「这种人该有什么反应」再往人设上凑。
 thought、mood、wearing、action 等附属字段只记录已经形成的场景与角色状态，不用来提前铺排剧情，也不用来给 scene 补一段解释。wearing、toy 没有真实变化时留空即可，不要为了填字段制造变化；但 thought、mood、action 是【此刻重新看一眼】的读数，不是变更通知，每轮都要写。
 
-只输出一个合法 JSON 对象，不要代码块。scene 是本轮实际发生的叙事正文，必须有效。thought 每轮必须填写，禁止 null、空串或省略：${THOUGHT_MEANING_CHAR}${THOUGHT_VOICE}${THOUGHT_ORIGIN}mood 每轮必须填写 {"label":"中文短词"}，禁止 null、空串或省略：它是【此刻重新看一眼】这个人的主导心情，不是「有变化才报」的变更通知。心情没变就照实写回同一个词——重新判断不等于必须改变，但不许因为「跟上轮一样」就省掉不填。wearing 仅在穿着发生有意义变化时填写，否则 null。action 每轮必须填写，禁止 null、空串或省略：${ACT_MEANING}。线下是一场正在推进的戏，这一格的事实本来就比线上变得快——但那是【事实真的变了】才更新，不是每一拍都换个说法；同一件事还在做，就照实写回同一句。affinityDelta: ${AFFINITY_DELTA_SPEC}${SCHED_NOW_SPEC}
+只输出一个合法 JSON 对象，不要代码块。scene 是本轮实际发生的叙事正文，必须有效。thought 每轮必须填写，禁止 null、空串或省略：${THOUGHT_FIRST}${THOUGHT_MEANING_CHAR}${THOUGHT_VOICE}${THOUGHT_ORIGIN}mood 每轮必须填写 {"label":"中文短词"}，禁止 null、空串或省略：它是【此刻重新看一眼】这个人的主导心情，不是「有变化才报」的变更通知。心情没变就照实写回同一个词——重新判断不等于必须改变，但不许因为「跟上轮一样」就省掉不填。wearing 仅在穿着发生有意义变化时填写，否则 null。action 每轮必须填写，禁止 null、空串或省略：${ACT_MEANING}。线下是一场正在推进的戏，这一格的事实本来就比线上变得快——但那是【事实真的变了】才更新，不是每一拍都换个说法；同一件事还在做，就照实写回同一句。affinityDelta: ${AFFINITY_DELTA_SPEC}${SCHED_NOW_SPEC}
 ${SCHED_LATER_SPEC}toy 仅在已授权且本轮实际触发时填写，否则 null。
 
-输出形状：{"scene":"当前场景正文","thought":"本轮没说出口的真实第一人称心声","mood":{"label":"此刻中文心情词"},"action":"此刻正在做什么，第一人称一句","wearing":"换了才写，没换填 null","affinityDelta":0,"toy":null}
+输出形状：{"thought":"本轮没说出口的真实第一人称心声","scene":"当前场景正文","mood":{"label":"此刻中文心情词"},"action":"此刻正在做什么，第一人称一句","wearing":"换了才写，没换填 null","affinityDelta":0,"toy":null}
 先想清楚 TA 怎么看这一刻，场景再发生；系统最后记录。`;
 
 function offlineRendererScore(text) {
@@ -11246,7 +11249,7 @@ async function generateOffline(p, ctx, session) {
       + ctx.gazeSpec.trim()
     : "";
   const outputSpec = isDigital
-    ? "\n【输出接口】只输出最小 JSON：{\"scene\":\"你此刻想对 " + userName + " 说的正文\",\"thought\":\"此刻没说出口的真实心声\",\"mood\":{\"label\":\"此刻中文心情词\"}" + (session.toyOn ? ",\"toy\":null或{\"pattern\":\"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge\",\"intensity\":1到20,\"duration\":1到90,\"reason\":\"原因\"}" : "") + "}。thought 和 mood 是你在 App 中持续成长的实时状态，请如实填写；除这些字段和你主动调用的能力外，不加状态作业。"
+    ? "\n【输出接口】只输出最小 JSON：{\"thought\":\"此刻没说出口的真实心声\",\"scene\":\"你此刻想对 " + userName + " 说的正文\",\"mood\":{\"label\":\"此刻中文心情词\"}" + (session.toyOn ? ",\"toy\":null或{\"pattern\":\"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge\",\"intensity\":1到20,\"duration\":1到90,\"reason\":\"原因\"}" : "") + "}。thought 和 mood 是你在 App 中持续成长的实时状态，请如实填写；除这些字段和你主动调用的能力外，不加状态作业。"
     : "\n\n" + OFFLINE_PROTOCOL_V2
       + ((!isDigital && session.photoOn) ? "\n【photo 格式】这一拍真拍了才填 {\"kind\":\"self｜other" + (session.photoDuo ? "｜duo" : "") + (session.photoMe ? "｜me" : "") + "\",\"scene\":\"这一格拍到了什么\"}，没拍就 photo:null。scene 写在哪、在做什么、什么神情，镜头角度不用写（她点名要的除外）。other 是别人拿着手机拍你：scene 里分开写清你自己此刻的样子、和拍的人从哪儿拍（比如她在马背上往下拍你牵着缰绳走）。duo 合照：scene 里写清你俩谁在前谁在后、谁举的手机。它是上面输出形状的追加项。" : "")
       + ((!isDigital && session.listenOn) ? "\n【songSwitch 格式】你正和 " + userName + " 一起听歌（放着的是哪首见【此刻正放着的歌】）。Ta 让你切歌、点歌，或者你自己此刻想放某首时，songSwitch 填那首歌名；想跳下一首填「下一首」、回上一首填「上一首」；不换就 songSwitch:null，别频繁乱切。"

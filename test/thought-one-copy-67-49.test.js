@@ -53,7 +53,7 @@ test("线下独有的那半句留着，但口径跟公共那份对得上", () =>
 
 test("线上那两格一个字没改坏（它们本来就是对的）", () => {
   // 双语开关在说明前插一段 ${_biThoughtSpec}（开着才有字），后面仍取公共定义
-  assert.match(A, /thought: string，【每轮必须写，禁止 null、空串或省略】。(?:\$\{_biThoughtSpec\})?\$\{THOUGHT_MEANING_CHAR\}/);
+  assert.match(A, /thought: string，【每轮必须写，禁止 null、空串或省略】。(?:\$\{_biThoughtSpec\})?(?:\$\{THOUGHT_FIRST\})?\$\{THOUGHT_MEANING_CHAR\}/);
   // v72.94：尾巴从「或在 word 中报备。」换成「这一格是它唯一的去处…」——
   // 这条守的是【线上那一行仍从公共定义取】，不钉尾巴的措辞
   assert.match(A, /action: string，每轮回复完成后\$\{ACT_MEANING\}/);
