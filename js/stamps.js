@@ -23,7 +23,7 @@
         back ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: col } }, card && card.rarity !== "R" ? "★" : "")
           : h(React.Fragment, null,
             !face ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: 6, textAlign: "center",
-              fontFamily: F_DISPLAY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "#6a5f4e", lineHeight: 1.4 } }, card && card.text ? card.text.name : card && card.writing && Date.now() - Number(card.writingTs || 0) < (card.queued ? 1800000 : 180000) ? "还在写…" : "没写好 · 点开重写") : null,
+              fontFamily: F_DISPLAY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "#6a5f4e", lineHeight: 1.4 } }, card && card.text ? card.text.name : card && card.writing && Date.now() - Number(card.writingTs || 0) < (card.queued ? 1800000 : 180000) ? "还在写…" : card && card.held ? "还没写" : "没写好 · 点开重写") : null,
             h("span", { style: { position: "absolute", left: 4, top: 3, fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", fontWeight: 700, color: "#fff", background: col, borderRadius: 3, padding: "0 4px" } }, RZH[card.rarity]),
             face && card.text ? h("span", { style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "10px 5px 4px", background: "linear-gradient(transparent, rgba(0,0,0,.6))", color: "#fff",
               fontFamily: F_DISPLAY, fontSize: "calc(10.5px * var(--app-fs, 1))", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, card.text.name) : null)));
@@ -932,7 +932,9 @@
       if (cards.length > fresh.length) { toast("有 " + (cards.length - fresh.length) + " 枚重复的限定 SSR，折成了 " + (cards.length - fresh.length) * C().DUPE_INK + " 印泥，原来那张多一段番外");
         cards.filter(c => c.dupe && c.dupeOf).forEach(c => props.onExtra && props.onExtra(c.dupeOf)); }
       // 动画放着的时候就开始写；挑了「抽到就画」的，写完接着画
-      if (fresh.length) Promise.resolve(onWrite(fresh)).then(() => {
+      // 「抽完再写」开着：先空着，标一下是攒着的（卡册那颗键就说「一起写」不说「重写」）
+      if (fresh.length && opt.holdWrite) { const ids = new Set(fresh.map(c => c.id)); const s2 = C().load(); s2.cards = s2.cards.map(c => ids.has(c.id) ? Object.assign({}, c, { held: true }) : c); C().save(s2); setSt(s2); toast("先不写，抽完回卡册点「一起写」"); }
+      else if (fresh.length) Promise.resolve(onWrite(fresh)).then(() => {
         if (!opt.autoDraw) return;
         fresh.reduce((p, c) => p.then(() => onDraw(c.id)), Promise.resolve());
       });
@@ -1142,6 +1144,12 @@
           h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: "#2f2a22" } }, "剧情里你少开口"),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, opt.meQuiet ? "开着：SSR 正文里你基本不说话，你的部分都在选项里，剧情由他往前推" : "关着：正文里你也会说几句")),
           h(Toggle, { on: !!opt.meQuiet, onChange: () => setOpt({ meQuiet: !opt.meQuiet }) })),
+        // 抽完再写（她 2026-11-30：混池十连一次要六七个人各写一次，想抽完了让他们一次写十张）：
+        //   开着时抽到的卡先空着，回卡册点「一起写」；同一个人攒下来的卡每十张并成一次调用，抽几次十连都一样
+        h("div", { className: "flex items-center justify-between", style: { marginTop: 18 } },
+          h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: "#2f2a22" } }, "抽完再写"),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, opt.holdWrite ? "开着：抽到的卡先空着，抽完回卡册点「一起写」。同一个人攒下来的卡每十张写一次，连抽几次比抽一次写一次省；SSR 照旧一张一次" : "关着：抽到就写，每抽一次，抽到的每个人各写一次")),
+          h(Toggle, { on: !!opt.holdWrite, onChange: () => setOpt({ holdWrite: !opt.holdWrite }) })),
         h("button", { onClick: () => { const r = testTap.current, now = Date.now(); r.n = now - r.t < 900 ? r.n + 1 : 1; r.t = now; if (r.n >= 7) { r.n = 0; setOpt({ testInf: !testInf }); toast(testInf ? "测试券关了" : "测试券开了：抽卡不花邮资和券，盖印不花印泥"); } },
           style: { display: "block", marginTop: 22, fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: "#2f2a22", background: "transparent", border: "none", padding: 0 } }, "规则"),
         // 规则（她 2026-10-27：写好看点）：分几块，一块一个小标题；数字从 StampsCore 里取，改了常量这儿跟着变
@@ -1241,8 +1249,9 @@
             h("button", { "data-wk": "stamporphanhide", onClick: hide, "aria-label": "收起", className: "active:opacity-60", style: { padding: "0 4px", fontSize: "calc(13px * var(--app-fs, 1))", color: "rgba(47,42,34,.4)" } }, "×")); })(),
         // 写失败的（或者写了三分钟还没回来的）一起重写：同一个人的 R、SR 还是并成一次调用，SSR 各一次
         (() => { const bad = (st.cards || []).filter(c => !c.text && (!c.writing || Date.now() - Number(c.writingTs || 0) > (c.queued ? 1800000 : 180000)));
-          return bad.length ? h("button", { "data-wk": "stamprewriteall", onClick: () => { onWrite(bad); toast("在重写 " + bad.length + " 张"); }, className: "w-full active:opacity-70",
-            style: { marginTop: 12, minHeight: 40, borderRadius: 10, border: "1px dashed #b23a2e", color: "#b23a2e", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "有 " + bad.length + " 张没写好 · 一起重写") : null; })(),
+          const held = bad.filter(c => c.held).length;
+          return bad.length ? h("button", { "data-wk": "stamprewriteall", onClick: () => { onWrite(bad); toast((held === bad.length ? "在写 " : "在重写 ") + bad.length + " 张"); }, className: "w-full active:opacity-70",
+            style: { marginTop: 12, minHeight: 40, borderRadius: 10, border: "1px dashed #b23a2e", color: "#b23a2e", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, held === bad.length ? "攒了 " + bad.length + " 张还没写 · 一起写" : "有 " + bad.length + " 张没写好 · 一起" + (held ? "写" : "重写")) : null; })(),
         album.length ? h("div", { "data-wk": "stampalbum", className: "grid", style: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 14, justifyItems: "center" } },
           album.map(c => { const ch = albumChar === "all" ? charOf(c.charId) : null;   // 「全部」时每枚下面写是谁的
             return h("div", { key: c.id, className: "flex flex-col items-center", style: { gap: 3, minWidth: 0 } }, h("div", Object.assign({}, meltSel == null && reSel == null ? imgPick.press(c.id) : null, { style: Object.assign({}, meltSel == null && reSel == null ? imgPick.press(c.id).style : null, { position: "relative", opacity: (meltSel != null && !C().meltable(c)) || (reSel != null && !reOk(c)) ? .35 : 1 }) }), h(ImgPickMark, { pick: imgPick, id: c.id }), h(StampFace, { t, card: c, size: 88, onClick: imgPick.click(c.id, () => { if (reSel != null) { if (!reOk(c)) return; setReAllArm(false); return setReSel(s0 => s0.includes(c.id) ? s0.filter(x => x !== c.id) : s0.concat([c.id])); } if (meltSel == null) return setOpen(c.id); if (!C().meltable(c)) return; setMeltArm(false); setMeltSel(s0 => s0.includes(c.id) ? s0.filter(x => x !== c.id) : s0.concat([c.id])); }) }),

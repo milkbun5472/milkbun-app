@@ -1,0 +1,6 @@
+const test=require('node:test'),assert=require('node:assert'),fs=require('fs');
+test('邮票册「抽完再写」：开着时抽到先空着，卡册那颗键「一起写」走同一个 onWrite',()=>{
+  const s=fs.readFileSync(__dirname+'/../js/stamps.js','utf8');
+  assert.match(s,/if \(fresh\.length && opt\.holdWrite\)/); assert.match(s,/else if \(fresh\.length\) Promise\.resolve\(onWrite\(fresh\)\)/);
+  assert.match(s,/setOpt\(\{ holdWrite: !opt\.holdWrite \}\)/); assert.match(s,/一起写/);
+});
