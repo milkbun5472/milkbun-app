@@ -20091,7 +20091,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const route = apiFor(lead.id); if (!route) throw new Error("请先到设置配置 API");
     const uName = (profileFor(lead.id) || {}).name || "她", names = tripNames(ids);
     const d = await runProbe(route, ctxFor(lead), {
-      instruction: "要出门旅行：" + names.join("、") + (meGo ? "，还有 " + uName + " 一起" : "（" + uName + " 这趟没来，在家等明信片）") + "。她写的目的地是：「" + String(place || "").trim() + "」。"
+      instruction: "要出门旅行：" + names.join("、") + (meGo ? "，还有 " + uName + " 一起" : "（" + uName + " 这趟没来，在家等明信片）") + "。" + (String(place || "").trim() ? "她写的目的地是：「" + String(place || "").trim() + "」。" : "她没说去哪儿，交给你们挑：照这几个人的性格、彼此的关系和最近聊过的事，挑一个这一趟想去的地方。")
         + "排一条" + (n ? n + " 站" : "") + "的路线，一站接一站顺着走得通。去的是真实存在的地方，就排那里真有的景点、街区、店；去的是一种地方或者一句话，就照这一句和这几个人的世界去想这几站。"
         + "每站 place 写地名（短），plan 写他们在那儿做什么。",
       schemaHint: "{\"stops\":[{\"place\":\"地名\",\"plan\":\"在那儿做什么\"}]}",
