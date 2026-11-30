@@ -19820,8 +19820,9 @@ function ClosetPick({ t, sets, empty, onPick, init }) {
   const chip = { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "7px 12px", borderRadius: 999, minHeight: 36, color: t.ink, background: t.bg, border: "1px solid " + t.line };
   return h("div", { "data-wk": "closetpick" },
     h("div", { className: "flex gap-2" },
-      h("input", { "data-wk": "input", value: q, onChange: e => setQ(e.target.value.slice(0, 80)), placeholder: all.length ? "打字筛衣柜，或者直接写一身" : "写一身：白衬衫、牛仔外套…", className: "flex-1 outline-none",
-        style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, background: "#fff", border: "1px solid " + t.line, borderRadius: 10, padding: "8px 11px", minWidth: 0 } }),
+      // 原来是一行、80 个字封顶（群友 2026-11-30：「线下穿什么那里字数好少，每次写到一半就写不了了」）：改成会长高的框，放到 600 字
+      h("textarea", { "data-wk": "input", rows: 1, value: q, onChange: e => { setQ(e.target.value.slice(0, 600)); if (typeof fitTextarea === "function") fitTextarea(e.target, 160); }, placeholder: all.length ? "打字筛衣柜，或者直接写一身" : "写一身：白衬衫、牛仔外套…", className: "flex-1 outline-none",
+        style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, background: "#fff", border: "1px solid " + t.line, borderRadius: 10, padding: "8px 11px", minWidth: 0, resize: "none", lineHeight: 1.5 } }),
       h("button", { onClick: () => { if (q.trim()) onPick(q.trim()); }, disabled: !q.trim(), className: "active:opacity-70 disabled:opacity-30",
         style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.bg2, background: t.ink, borderRadius: 10, padding: "0 14px", whiteSpace: "nowrap" } }, "就写这个")),
     all.length ? (shown.length ? h("div", { className: "flex flex-wrap", style: { gap: 6, maxHeight: 200, overflowY: "auto", marginTop: 8 } },
@@ -19855,7 +19856,7 @@ function OfflineWardrobe({ t, wardrobe, onPick, onMatch, matchBusy }) {
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 6 } },
           "配一身：" + (people.some(p => p.now) ? "照着" + people.filter(p => p.now).map(p => p.name).join("、") + "现在穿的来配套，" : "") + "配好挂进你的衣柜，直接换上"),
         h("div", { className: "flex gap-2" },
-          h("input", { "data-wk": "input", value: kw, onChange: e => setKw(e.target.value.slice(0, 80)), placeholder: "关键词（可空）：白色、复古、方便走路…", className: "flex-1 outline-none",
+          h("input", { "data-wk": "input", value: kw, onChange: e => setKw(e.target.value.slice(0, 200)), placeholder: "关键词（可空）：白色、复古、方便走路…", className: "flex-1 outline-none",
             style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, background: "#fff", border: "1px solid " + t.line, borderRadius: 10, padding: "8px 11px", minWidth: 0 } }),
           h("button", { onClick: async () => { const ok = await onMatch(kw.trim()); if (ok) { setKw(""); setWho(null); } }, disabled: !!matchBusy, className: "active:opacity-70 disabled:opacity-40",
             style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, border: "1px solid " + t.ink, borderRadius: 10, padding: "0 12px", whiteSpace: "nowrap" } }, matchBusy ? "配着…" : "配一身"))) : null,

@@ -9520,7 +9520,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const sceneSessOf = scope => scope.groupId ? (groupOfflinesRef.current[scope.groupId] || []).find(x => !x.endTs) : (offlinesRef.current[scope.scopeKey] || []).find(x => !x.endTs);
   const sceneMeOutfit = scope => ((sceneSessOf(scope) || {}).meOutfit) || (profile && profile.photoOutfit) || "";
   const wearScene = (scope, who, text, forever) => {
-    const v = String(text || "").trim().slice(0, 80);
+    const v = String(text || "").trim().slice(0, 600);   // 原来 80（群友 2026-11-30 写到一半被截），跟输入框一起放到 600
     if (!v || !who) return;
     const now = Date.now();
     const char = who === "me" ? null : characters.find(c => c.id === who);
