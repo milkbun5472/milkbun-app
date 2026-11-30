@@ -15,7 +15,7 @@ test("群线上两支心声都只用 THOUGHT_MEANING，旧禁令清掉", () => {
 test("群心声从TA这一轮最在意的那一点长出来", () => {
   const src = require("fs").readFileSync(require("path").join(__dirname, "..", "js/app.js"), "utf8");
   const eng = require("fs").readFileSync(require("path").join(__dirname, "..", "js/engine.js"), "utf8");
-  assert.match(eng, /const THOUGHT_ORIGIN = "心声从TA在这一轮里最在意的那一点长出来/, "一句公用的");
+  assert.match(eng, /const THOUGHT_ORIGIN = "心声从TA自己这一刻心里转着的东西长出来/, "一句公用的");   // 2026-11-30 不再点名「她刚才那句话」
   assert.match(src, /\+ \(typeof THOUGHT_ORIGIN === "string" \? THOUGHT_ORIGIN : ""\);/, "线上群聊引它");
   // 她 2026-10-29「统一」：线下单人、线下群像也引同一句
   assert.match(eng, /thought 每轮必须填写，禁止 null、空串或省略：(?:\$\{THOUGHT_FIRST\})?\$\{THOUGHT_MEANING_CHAR\}\$\{THOUGHT_VOICE\}\$\{THOUGHT_ORIGIN\}/);
