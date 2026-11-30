@@ -866,9 +866,13 @@
         const half = k => { const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(full, k * W, 0, W, H, 0, 0, W, H); return toBlob(c); };
         const used = (layout.picks || []).filter(p => p >= 0).map(p => list[p] && list[p].desc).filter(Boolean);
         const story = history().split("\n").filter(Boolean).slice(-8);   // 怎么拼出来的：带去聊天，TA 之后提起来记得
+        // 拼进去的第一张照片原图（她 2026-11-30）：发限时动态时单独留一份，看的时候能只存这张
+        const firstIdx = (layout.picks || []).concat((layout.free || []).filter(f => f.type === "photo").map(f => f.p)).find(p => p >= 0 && imgs.current[p]);
+        const rawPhoto = firstIdx != null ? await (async () => { try { const im = imgs.current[firstIdx], sc = Math.min(1, 2048 / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height));
+          const c = document.createElement("canvas"); c.width = Math.round((im.naturalWidth || im.width) * sc); c.height = Math.round((im.naturalHeight || im.height) * sc); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); return await toBlob(c); } catch (e) { return null; } })() : null;
         await onSave(layout.split
           ? { mine: await half(0), his: await half(1), tpl: layout.tpl, words: layout.words, used, story }
-          : { mine: await toBlob(full), tpl: layout.tpl, words: layout.words, texts: (layout.free || []).filter(f => f.type === "text").map(f => f.text).filter(Boolean), used, story });
+          : { mine: await toBlob(full), rawPhoto, tpl: layout.tpl, words: layout.words, texts: (layout.free || []).filter(f => f.type === "text").map(f => f.text).filter(Boolean), used, story });
       } finally { setBusy(""); }
     };
     const def = TPL[layout.tpl];

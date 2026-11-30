@@ -86,16 +86,19 @@
     return await new Promise(ok => cv.toBlob(b => ok(b), "image/jpeg", 0.88));
   }
   // 存一条。blob 有了就直接存（她在拼壁纸编辑器里存的），没有就照 layout 画
-  async function add({ by, layout, photoBlob, blob, text, desc, manual, sticker, audience, raw, photoDesc, photoKind, deleteAt, co, night, repostOf, music }) {
+  async function add({ by, layout, photoBlob, blob, text, desc, manual, sticker, audience, raw, photoDesc, photoKind, deleteAt, co, night, repostOf, music, rawPhoto }) {
     const id = "st_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const img = blob || await renderCard(layout, photoBlob);
     if (!img || !img.size) throw new Error("卡没画出来");
     const imgKey = "img_" + id;
     await idbImgPut(imgKey, img);
+    // 她自己在拼壁纸里拼的那张：里面用到的照片也单独留一份（她 2026-11-30「这种没有三个点单独存图」），跟 TA 画的那种一样能「存照片」「隐藏字」
+    let photoKey = "";
+    if (rawPhoto && rawPhoto.size) { photoKey = "img_" + id + "_raw"; try { await idbImgPut(photoKey, rawPhoto); } catch (e) { photoKey = ""; } }
     const row = { id, by: String(by), ts: Date.now(), imgKey, text: String(text || "").slice(0, 200), desc: String(desc || "").slice(0, 400), seen: {}, replies: [], ...(manual ? { manual: true } : {}),
       ...(normSticker(sticker) ? { sticker: normSticker(sticker) } : {}),
       // 这张卡还能补一张图（她 2026-11-14）：留着排版原稿和「这张图会画什么」，点生图就照它画了重排
-      ...(raw ? { raw } : {}), ...(deleteAt ? { deleteAt } : {}), ...(co ? { co: String(co) } : {}), ...(night ? { night: true } : {}), ...(repostOf ? { repostOf } : {}), ...(music && music.id ? { music } : {}), ...(photoDesc ? { photoDesc: String(photoDesc).slice(0, 200), photoKind: ["self", "view", "thing"].indexOf(photoKind) >= 0 ? photoKind : "self" } : {}), ...(photoBlob ? { photo: true } : {}), ...(Array.isArray(audience) && audience.length ? { audience: audience.map(String) } : {}) };
+      ...(raw ? { raw } : {}), ...(deleteAt ? { deleteAt } : {}), ...(co ? { co: String(co) } : {}), ...(night ? { night: true } : {}), ...(repostOf ? { repostOf } : {}), ...(music && music.id ? { music } : {}), ...(photoKey ? { photoKey, photo: true } : {}), ...(photoDesc ? { photoDesc: String(photoDesc).slice(0, 200), photoKind: ["self", "view", "thing"].indexOf(photoKind) >= 0 ? photoKind : "self" } : {}), ...(photoBlob ? { photo: true } : {}), ...(Array.isArray(audience) && audience.length ? { audience: audience.map(String) } : {}) };
     save(all().concat([row]));
     return row;
   }
@@ -319,7 +322,7 @@
           return rows.length && !bare ? h("div", { "data-wk": "storytrans", style: { marginBottom: 8, padding: "6px 10px", borderRadius: 10, background: "rgba(0,0,0,.45)", color: "#eee", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6 } }, rows) : null; })(),
         (cur.photoDesc && !cur.photo) || cur.photoKey ? h("div", { "data-wk": "storyphotoline", className: "flex items-center", style: { gap: 8, padding: "0 0 8px", textShadow: "0 1px 3px rgba(0,0,0,.7)", color: "#ddd", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5 } },
         h("button", { "data-wk": "storyphototoggle", onClick: () => setPhotoOpen(v => !v), className: "flex-1 min-w-0 text-left", style: { color: "#ddd", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: photoOpen ? "normal" : "nowrap" } },
-          "📷 " + ({ self: "自拍", view: "随手拍的", thing: "手边的东西", her: "拍的你", duo: "你俩的合照" }[cur.photoKind] || "照片") + (photoOpen ? "：" + cur.photoDesc + " ︿" : " · 这张图会画什么 ﹀")),
+          "📷 " + ({ self: "自拍", view: "随手拍的", thing: "手边的东西", her: "拍的你", duo: "你俩的合照" }[cur.photoKind] || "照片") + (!cur.photoDesc ? "" : photoOpen ? "：" + cur.photoDesc + " ︿" : " · 这张图会画什么 ﹀")),   // 她自己拼的那种没有画面描述，只摆「照片」两个字
         // 画好了：藏字只看照片、单独存这张
         // 隐藏字、存照片、重画收进「··」（她 2026-11-15「能不能收进一个三个点里面」）：点开往上弹一小列
         cur.photoKey ? h("div", { "data-wk": "storyphotomore", style: { position: "relative", flexShrink: 0 } },

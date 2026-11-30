@@ -9990,7 +9990,7 @@ function Messages({
     // 她自己发：拼壁纸那个编辑器，从「自己摆」那张空纸开始；存下来就是一条
     stMake && SK && window.Collage ? h("div", { style: { position: "fixed", inset: 0, zIndex: 115, background: t.bg, overflowY: "auto" } },
       h(window.Collage.CollageMaker, { partner: { id: "me", name: "我" }, photos: [], startTpl: "blank", story: true, onBack: () => setStMake(false),
-        onSave: async r => { setStMake(false); setStPend({ blob: r.mine, desc: [].concat(r.words || [], r.texts || []).filter(Boolean).join(" / "), aud: [], stk: "", q: "", a: "", b: "", days: 3 }); } })) : null,
+        onSave: async r => { setStMake(false); setStPend({ blob: r.mine, rawPhoto: r.rawPhoto || null, desc: [].concat(r.words || [], r.texts || []).filter(Boolean).join(" / "), aud: [], stk: "", q: "", a: "", b: "", days: 3 }); } })) : null,
     // 发出去前（第二版）：只给谁看、加不加一个互动贴纸
     stPend && SK ? h(Sheet, { onClose: () => setStPend(null) },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "发出去之前"),
@@ -10027,7 +10027,7 @@ function Messages({
       h("button", { "data-wk": "storypost", onClick: async () => {
         const p0 = stPend, sticker = p0.stk ? { type: p0.stk, q: p0.q, opts: [p0.a, p0.b], days: p0.days } : null;
         if (p0.stk && !SK.normSticker(sticker)) { window.__toast && window.__toast(p0.stk === "poll" ? "投票要写问题和两个选项" : "贴纸上写点字"); return; }
-        try { await SK.add({ by: "me", blob: p0.blob, desc: p0.desc, audience: p0.aud.length && p0.co && p0.aud.indexOf(p0.co) < 0 ? p0.aud.concat([p0.co]) : p0.aud, sticker, co: p0.co || "", music: p0.music || null }); setStPend(null); window.__toast && window.__toast("发出去了，挂 24 小时"); }
+        try { await SK.add({ by: "me", blob: p0.blob, rawPhoto: p0.rawPhoto || null, desc: p0.desc, audience: p0.aud.length && p0.co && p0.aud.indexOf(p0.co) < 0 ? p0.aud.concat([p0.co]) : p0.aud, sticker, co: p0.co || "", music: p0.music || null }); setStPend(null); window.__toast && window.__toast("发出去了，挂 24 小时"); }
         catch (e) { window.__toast && window.__toast("没发出去：" + ((e && e.message) || "")); } }, className: "w-full active:opacity-80",
         style: { marginTop: 16, minHeight: 44, borderRadius: 12, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, "发出去")) : null,
     characters.length === 0 && groups.length === 0 && h(Empty, { text: "还没有对话", sub: "先去通讯录或人格档案馆录入角色" }),
