@@ -8972,6 +8972,35 @@ async function saveFile(file, opt) {
   setTimeout(function () { URL.revokeObjectURL(href); }, 10000);
   return "download";
 }
+// 一个面板里一次交出好几个文件（群友 2026-11-30：「就是懒得一次次点」）。
+// 手机上连着自动下载是行不通的——浏览器只认她亲手点的那一下，后面的会被悄悄拦掉。
+// 分享面板不受这条管：它一次就能收下一整组文件，在里面点一次「存储到文件」就全落下去。
+// 备好这几份文件要几秒，iPhone 会说「这不是点击换来的」（NotAllowedError），所以跟 saveFile 一样，
+// 先弹一下「准备好了」，她点「存」的那一下再开面板。
+// 回报：shared（面板收下了）／cancel（她自己取消）／null（这条路走不通，叫的人自己退回一个一个存）。
+async function shareFilesBatch(files, opt) {
+  try {
+    if (!files || !files.length) return null;
+    if (typeof navigator === "undefined" || !navigator.share) return null;
+    if (navigator.canShare && !navigator.canShare({ files: files })) return null;
+    const t0 = Date.now();
+    try {
+      await navigator.share({ files: files });
+      return "shared";
+    } catch (e) {
+      if (e && (e.name === "AbortError" || /abort|cancel/i.test(String(e.message || "")))) return Date.now() - t0 > 1000 ? "cancel" : null;
+      if (e && e.name === "NotAllowedError" && !(opt && opt.retried) && typeof requestAppConfirm === "function") {
+        return await new Promise(res => {
+          const ok = requestAppConfirm("这 " + files.length + " 包备好了", "点「存」打开分享面板，在里面选一次「存储到文件」就全存下去了。",
+            () => shareFilesBatch(files, { retried: true }).then(res, () => res(null)), "存", () => res("cancel"), { danger: false });
+          if (!ok) res(null);
+        });
+      }
+      return null;
+    }
+  } catch (e) { return null; }
+}
+if (typeof window !== "undefined") window.shareFilesBatch = shareFilesBatch;
 // 存完了那句话里的「存到哪儿了」（群里 2026-10-28：「谷歌浏览器导出的文档从哪导入」）。
 //   安卓的浏览器走的是普通下载，文件会落进系统的【下载】文件夹；原来只说一句「已导出」，
 //   于是回头要导入时在选择器里到处找。只此一份：各处导出完都问它要这半句。

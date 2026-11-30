@@ -119,3 +119,41 @@ test("存好一包的勾按最新那一份累加，不被上一帧覆盖", () =>
   assert.ok(!/setMediaParts\(Object\.assign\(\{\}, box, \{ done:/.test(app), "旧的覆盖式打勾还在");
   assert.ok(/doExportMedia\(todo\[i\], box\)/.test(app), "循环里没把同一份 box 传下去");
 });
+
+// 她 2026-11-30：「我们是想一次性多存来着，就是懒得一次次弄」。
+// 手机上连着自动下载走不通，但分享面板一次能收下一整组文件。
+const engine = fs.readFileSync(path.join(root, "js/engine.js"), "utf8");
+
+test("一次交好几包：分享面板收一整组，不是连着下载", () => {
+  assert.ok(/async function shareFilesBatch\(files, opt\)/.test(engine), "没有一次交好几个的公共那一份");
+  assert.ok(/navigator\.share\(\{ files: files \}\)/.test(engine), "没把一整组交给面板");
+  assert.ok(/canShare\(\{ files: files \}\)/.test(engine), "没先问面板收不收这一组");
+  assert.ok(/NotAllowedError/.test(engine), "备文件花了时间之后那一下没兜住");
+  assert.ok(/window\.shareFilesBatch = shareFilesBatch/.test(engine), "没挂出去");
+});
+
+test("一次交几包：按内存卡预算，成了才打勾", () => {
+  assert.ok(/const SHARE_BATCH_BYTES = /.test(app), "没有预算");
+  assert.ok(/const canShareBatch = /.test(app) && /const shareBatchCount = /.test(app), "没算这回能交几包");
+  const i = app.indexOf("const doExportMediaShareBatch = ");
+  const j = app.indexOf("const buildMediaPack = ", i);
+  assert.ok(i > 0 && j > i, "抠不出 doExportMediaShareBatch");
+  const seg = app.slice(i, j);
+  assert.ok(/if \(via !== "shared"\)/.test(seg), "面板没收下也当成存好了");
+  assert.ok(seg.indexOf("markMediaSaved") > seg.indexOf('via !== "shared"'), "没等面板收下就记上存过");
+  assert.ok(/shareN: canShareBatch\(\) \? shareBatchCount\(box\) : 0/.test(app), "界面拿不到这回能交几包");
+});
+
+test("做一包的名字和正文只有一份，两条路都照它来", () => {
+  assert.ok(/const buildMediaPack = async \(partNo, box\) => \{/.test(app), "没抠成公共的一份");
+  assert.ok(/const \{ name, text \} = await buildMediaPack\(partNo, box\)/.test(app), "一包一包存那条没照它来");
+  assert.ok(/const buildMediaFile = async \(partNo, box\)/.test(app), "一次交好几包没有做文件那一步");
+  assert.ok((app.match(/kind: "media", version: 1/g) || []).length === 1, "做包的写法又抄了第二份");
+});
+
+test("手机上「一次交几包」是主按钮，「接着存」退成次要", () => {
+  assert.ok(/onExportMediaShare: props\.onExportMediaShare/.test(ui), "设置页没转交");
+  assert.ok(/const shareN = !batch && onExportMediaShare && mediaParts\.shareN > 1/.test(ui), "没按能不能交一组来给按钮");
+  assert.ok(/"一次交 " \+ shareN \+ " 包（还剩 " \+ left \+ " 包）"/.test(ui), "按钮上不写这回交几包");
+  assert.ok(/\(batch \|\| shareN\) \? t\.ink : t\.bg2/.test(ui), "「接着存」没退成次要");
+});

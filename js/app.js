@@ -36839,7 +36839,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const markMediaSaved = list => { try { const st = mediaSavedSet(); list.forEach(x => st.add(x.src + ":" + x.k)); localStorage.setItem(MEDIA_SAVED_KEY, JSON.stringify(Array.from(st))); } catch (e) {} };
   const mediaPartsOf = box => box.mode === "new" ? (box.newParts || []) : box.parts;
   // 界面看到的那一份（设置页、搬家页共用这一个）
-  const mediaView = box => box ? { n: mediaPartsOf(box).length, done: box.done, mode: box.mode, allN: box.parts.length, newN: (box.newParts || []).length, newCount: box.newCount || 0, everSaved: !!box.everSaved, partMB: box.partMB || 30, sizes: MEDIA_PART_MB, canAll: canBatchMedia() } : null;
+  const mediaView = box => box ? { n: mediaPartsOf(box).length, done: box.done, mode: box.mode, allN: box.parts.length, newN: (box.newParts || []).length, newCount: box.newCount || 0, everSaved: !!box.everSaved, partMB: box.partMB || 30, sizes: MEDIA_PART_MB, canAll: canBatchMedia(), shareN: canShareBatch() ? shareBatchCount(box) : 0 } : null;
   const setMediaMode = mode => setMediaParts(b => b ? Object.assign({}, b, { mode: mode === "new" ? "new" : "all", done: {} }) : b);
   // 换一包多大：重新分一次包（第几包不对应固定的图，所以勾过的「存好了」要跟着清；
   //   真正存过哪些图记在 qq_mediaSaved 里，不受换包影响）
@@ -36867,6 +36867,60 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       return !(navigator.share && (!navigator.canShare || navigator.canShare({ files: [new File([""], "a.json", { type: "application/json" })] })));
     } catch (e) { return false; }
   };
+  // 手机上一次交几包（群友 2026-11-30：「就是懒得一次次点」）。连着自动下载在手机上是死路，
+  //   但分享面板一次能收下一整组文件——在面板里点一次「存储到文件」，这几包就全落下去了。
+  //   一次备多少受内存管：每一包在内存里会胀成 base64（约 ×1.33），备太多会当场把页面挤爆，
+  //   所以按总字节卡一个预算，到了就收手，剩下的下一次再交。
+  const SHARE_BATCH_BYTES = 150 * 1024 * 1024;
+  const canShareBatch = () => {
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeExport) return false;
+      if (!navigator.share) return false;
+      const probe = [new File([""], "a.json", { type: "application/json" }), new File([""], "b.json", { type: "application/json" })];
+      return !navigator.canShare || navigator.canShare({ files: probe });
+    } catch (e) { return false; }
+  };
+  // 这一次能一起交几包：从第一个没存的起往后数，直到够一包都塞不下为止（至少一包）
+  const shareBatchCount = box => {
+    if (!box) return 0;
+    const parts = mediaPartsOf(box);
+    let n = 0, bytes = 0;
+    for (let i = 1; i <= parts.length; i++) {
+      if (box.done[i]) continue;
+      const size = parts[i - 1].reduce((a, x) => a + ((x.b && x.b.size) || 0), 0) * 1.4;
+      if (n && bytes + size > SHARE_BATCH_BYTES) break;
+      bytes += size; n++;
+    }
+    return n;
+  };
+  const doExportMediaShareBatch = async () => {
+    const box = mediaParts; if (!box || mediaBusy) return;
+    const parts = mediaPartsOf(box);
+    const todo = []; let bytes = 0;
+    for (let i = 1; i <= parts.length; i++) {
+      if (box.done[i]) continue;
+      const size = parts[i - 1].reduce((a, x) => a + ((x.b && x.b.size) || 0), 0) * 1.4;
+      if (todo.length && bytes + size > SHARE_BATCH_BYTES) break;
+      bytes += size; todo.push(i);
+    }
+    if (!todo.length) { toast("这些包都存好了"); return; }
+    const files = [];
+    try {
+      for (let k = 0; k < todo.length; k++) {
+        setMediaBusy({ i: k + 1, total: todo.length, no: todo[k], prep: true });
+        const f = await buildMediaFile(todo[k], box);
+        if (!f) { setMediaBusy(null); toast("第 " + todo[k] + " 包备不出来，先点「接着存」一包一包试"); return; }
+        files.push(f);
+      }
+    } catch (e) { setMediaBusy(null); toast("备到一半没气了：" + ((e && e.message) || e) + "——先把一包换小一点再试"); return; }
+    setMediaBusy(null);
+    const via = await (window.shareFilesBatch ? window.shareFilesBatch(files) : null);
+    if (via === "cancel") { toast("取消了，这几包都没存"); return; }
+    if (via !== "shared") { toast("这个浏览器不接一次交好几个，先点「接着存第 N 包」一包一包存"); return; }
+    for (const no of todo) markMediaSaved(parts[no - 1]);
+    setMediaParts(b => { if (!b) return b; const done = Object.assign({}, b.done); todo.forEach(no => { done[no] = true; }); return Object.assign({}, b, { done: done }); });
+    toast("这 " + todo.length + " 包交给分享面板了——在里面选「存储到文件」");
+  };
   // 一次全存（群友 2026-11-30）：从第一个还没存的包起一包接一包存完，中间歇一下别把浏览器呛着。
   //   哪一包没成就停在那儿说一声，前面存好的都算数。
   const doExportMediaAll = async () => {
@@ -36890,17 +36944,28 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const parts = mediaPartsOf(box);
     for (let i = 1; i <= parts.length; i++) if (!box.done[i]) return doExportMedia(i);
   };
+  // 一包的名字和正文：一包一包存、一次交好几包，两边都照这一份做（one-public-mechanism）
+  const buildMediaPack = async (partNo, box) => {
+    const parts = mediaPartsOf(box);
+    const isNew = box.mode === "new";
+    const out = { __archive: 1, kind: "media", version: 1, id: box.id, part: partNo, parts: parts.length, exportedAt: Date.now(),
+      vault: {}, selfies: {}, videos: {}, album: partNo === 1 ? box.album : [] };
+    for (const x of parts[partNo - 1]) { try { out[x.src][x.k] = await blobToDataUrl(x.b); } catch (e) {} }
+    return { name: "archive-media-" + new Date().toISOString().slice(0, 10) + (isNew ? "-new" : "") + "-" + partNo + "of" + parts.length + ".json",
+      text: JSON.stringify(out) };
+  };
+  const buildMediaFile = async (partNo, box) => {
+    const { name, text } = await buildMediaPack(partNo, box);
+    try { return new File([text], name, { type: "application/json" }); } catch (e) { return null; }
+  };
   const doExportMedia = async (partNo, boxIn) => {
     const box = boxIn || mediaParts;
     const parts = box ? mediaPartsOf(box) : [];
     if (!box || !parts[partNo - 1]) return false;
     const isNew = box.mode === "new";
-    const out = { __archive: 1, kind: "media", version: 1, id: box.id, part: partNo, parts: parts.length, exportedAt: Date.now(),
-      vault: {}, selfies: {}, videos: {}, album: partNo === 1 ? box.album : [] };
-    for (const x of parts[partNo - 1]) { try { out[x.src][x.k] = await blobToDataUrl(x.b); } catch (e) {} }
-    const name = "archive-media-" + new Date().toISOString().slice(0, 10) + (isNew ? "-new" : "") + "-" + partNo + "of" + parts.length + ".json";
+    const { name, text } = await buildMediaPack(partNo, box);
     try {
-      const via = await saveTextFile(name, JSON.stringify(out), "application/json");
+      const via = await saveTextFile(name, text, "application/json");
       if (via === "cancel") { toast("这一包取消了，什么都没存"); return false; }
       markMediaSaved(parts[partNo - 1]);
       setMediaParts(b => b ? Object.assign({}, b, { done: Object.assign({}, b.done, { [partNo]: true }) }) : b);
@@ -36930,7 +36995,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const out = { __archive: 1, kind: "chars", version: 1, exportedAt: Date.now(), names: p.names, ids: p.ids, groups: p.groups, data: p.data, vault, selfies };
     const name = "chars-" + p.names.filter(Boolean).slice(0, 3).join("_").replace(/[\\/:*?"<>|\s]/g, "") + "-" + new Date().toISOString().slice(0, 10) + ".json";
     try {
-      const via = await saveTextFile(name, JSON.stringify(out), "application/json");
+      const via = await saveTextFile(name, text, "application/json");
       if (via === "cancel") { toast("取消了，什么都没存"); return; }
       toast(p.names.join("、") + " 打包好了" + savedWhere(via) + "。去另一份秋秋机里点「导入备份恢复」选它，会合并进去，不动那边原来的人");
     } catch (e) { toast("没导成：" + ((e && e.message) || e) + "——数据还在，没有丢"); }
@@ -40652,7 +40717,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onExport: doExport,
     onExportChars: doExportChars,
     onCopyExport: doCopyExport,
-    mediaParts: mediaView(mediaParts), mediaBusy: mediaBusy, onMediaMode: setMediaMode, onMediaSize: setMediaSize, onExportMediaNext: doExportMediaNext, onExportMediaAll: doExportMediaAll,
+    mediaParts: mediaView(mediaParts), mediaBusy: mediaBusy, onMediaMode: setMediaMode, onExportMediaShare: doExportMediaShareBatch, onMediaSize: setMediaSize, onExportMediaNext: doExportMediaNext, onExportMediaAll: doExportMediaAll,
     onExportMedia: doExportMedia,
     onImportText: doImportPasted,
     copyParts: copyParts,
@@ -40824,7 +40889,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const _mv = typeof window !== "undefined" ? window.QQ_MOVE : null;
   // MoveShell 在 screens 那一组（用到才加载），走 LazyGate 等它到位再画
   if (_mv && _mv.host === location.hostname && Date.now() >= _mv.at) {
-    body = h(LazyGate, { key: "lazy-move", group: "screens", zh: "秋秋搬家了", render: () => h(window.MoveShell, { dataProps: { characters, onExport: doExport, onExportChars: doExportChars, mediaParts: mediaView(mediaParts), mediaBusy: mediaBusy, onMediaMode: setMediaMode, onMediaSize: setMediaSize, onExportMediaNext: doExportMediaNext, onExportMediaAll: doExportMediaAll,
+    body = h(LazyGate, { key: "lazy-move", group: "screens", zh: "秋秋搬家了", render: () => h(window.MoveShell, { dataProps: { characters, onExport: doExport, onExportChars: doExportChars, mediaParts: mediaView(mediaParts), mediaBusy: mediaBusy, onMediaMode: setMediaMode, onExportMediaShare: doExportMediaShareBatch, onMediaSize: setMediaSize, onExportMediaNext: doExportMediaNext, onExportMediaAll: doExportMediaAll,
       onExportMedia: doExportMedia, onCopyExport: doCopyExport, copyParts, onImportText: doImportPasted, inAppBrowser: inAppBrowser(), onImport: doImport, toast } }) });
   }
   // 他锁着她的手机：主屏、消息列表、跟他的聊天以外，哪一页都换成锁屏（他翻手机放录像时不挡）

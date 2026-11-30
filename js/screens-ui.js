@@ -7812,7 +7812,7 @@ function Config(props) {
       page === "bubble" && section(h(BubbleSkinConfig, { toast: props.toast })),
       page === "auto" && h(QuietHoursBox, { t: t, toast: props.toast }),
       page === "auto" && h(AutoRefreshConfig, { characters: props.autoCharacters || props.characters, policy: props.autoRefreshPolicy, onSetGlobal: props.onSetAutoRefreshGlobal, onSetRate: props.onSetAutoRefreshRate, onSetChar: props.onSetAutoRefreshChar, toast: props.toast }),
-      page === "data" && section(h(DataConfig, { characters: props.characters, onExport: props.onExport, onExportChars: props.onExportChars, mediaParts: props.mediaParts, mediaBusy: props.mediaBusy, onMediaMode: props.onMediaMode, onMediaSize: props.onMediaSize, onExportMediaNext: props.onExportMediaNext, onExportMediaAll: props.onExportMediaAll, onExportMedia: props.onExportMedia, onCopyExport: props.onCopyExport, copyParts: props.copyParts, onImportText: props.onImportText, inAppBrowser: props.inAppBrowser, onImport: props.onImport, onOffloadChats: props.onOffloadChats, onPruneOld: props.onPruneOld, onClearAll: props.onClearAll, onRescueChar: props.onRescueChar, toast: props.toast })),
+      page === "data" && section(h(DataConfig, { characters: props.characters, onExport: props.onExport, onExportChars: props.onExportChars, mediaParts: props.mediaParts, mediaBusy: props.mediaBusy, onExportMediaShare: props.onExportMediaShare, onMediaMode: props.onMediaMode, onMediaSize: props.onMediaSize, onExportMediaNext: props.onExportMediaNext, onExportMediaAll: props.onExportMediaAll, onExportMedia: props.onExportMedia, onCopyExport: props.onCopyExport, copyParts: props.copyParts, onImportText: props.onImportText, inAppBrowser: props.inAppBrowser, onImport: props.onImport, onOffloadChats: props.onOffloadChats, onPruneOld: props.onPruneOld, onClearAll: props.onClearAll, onRescueChar: props.onRescueChar, toast: props.toast })),
       page === "log" && h(ChangelogView, { list: clList }),
       page === "debug" && section(h(CtxDebug, { characters: props.characters, getBundle: props.debugBundleFor })),
       page === "toy" && toyUnlocked && typeof ToyConfig === "function" && section(h(ToyConfig, { toast: props.toast }))));
@@ -9767,6 +9767,7 @@ function DataConfig({
   onMediaMode,
   onMediaSize,
   mediaBusy,
+  onExportMediaShare,
   onExportMediaNext,
   onExportMediaAll,
   onExportMedia,
@@ -9860,6 +9861,9 @@ function DataConfig({
           onExportMediaNext && mediaParts.n ? (() => { let next = 0, left = 0;
             for (let i = 1; i <= mediaParts.n; i++) if (!mediaParts.done[i]) { left++; if (!next) next = i; }
             const batch = !!(mediaParts.canAll && onExportMediaAll && left > 1);
+            // 手机上一次交几包（群友 2026-11-30「就是懒得一次次点」）：一个分享面板收下好几份，
+            //   在里面点一次「存储到文件」就全落下去；一次交多少由内存定，按钮上写着这回是几包
+            const shareN = !batch && onExportMediaShare && mediaParts.shareN > 1 ? Math.min(mediaParts.shareN, left) : 0;
             return next ? h(React.Fragment, null,
               // 只有电脑给这一颗：手机上第二包往后不是点出来的，浏览器会拦，而且拦了我们也看不出来（见 canBatchMedia）
               batch ? h("button", { onClick: mediaBusy ? null : onExportMediaAll, disabled: !!mediaBusy, className: "w-full py-3 active:opacity-70",
@@ -9869,9 +9873,14 @@ function DataConfig({
                 mediaBusy
                   ? "一大包要几十秒，上面的格子存好一个亮一个；别关这一页。真关了也不白存，回来点「接着存」从没存的那包继续。"
                   : "一包接一包自己存完，全落进「下载」文件夹；这中间别关这一页。浏览器问「要下载多个文件吗」选允许。（手机上没有这一颗：手机浏览器只认你亲手点的那一下，剩下的会被悄悄拦掉。）") : null,
+              shareN ? h("button", { onClick: mediaBusy ? null : onExportMediaShare, disabled: !!mediaBusy, className: "w-full py-3 active:opacity-70",
+                style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7, color: t.bg2, background: t.ink, border: "none", opacity: mediaBusy ? 0.6 : 1 } },
+                mediaBusy ? "正在备第 " + mediaBusy.i + " / " + mediaBusy.total + " 包…" : "一次交 " + shareN + " 包（还剩 " + left + " 包）") : null,
+              shareN ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
+                "这 " + shareN + " 包一起交给分享面板，在面板里点一次「存储到文件」就全存下去，不用一包一包点。一次能交几包看手机内存，剩下的再点一次。备的时候要等十几秒，别关这一页。") : null,
               h("button", { onClick: onExportMediaNext, className: "w-full py-3 active:opacity-70",
                 style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7,
-                  color: batch ? t.ink : t.bg2, background: batch ? "transparent" : t.ink, border: batch ? "1px solid " + t.line : "none" } },
+                  color: (batch || shareN) ? t.ink : t.bg2, background: (batch || shareN) ? "transparent" : t.ink, border: (batch || shareN) ? "1px solid " + t.line : "none" } },
                 "接着存第 " + next + " 包（还剩 " + left + " 包）"))
               : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink, marginTop: 8 } }, "✓ 这 " + mediaParts.n + " 包都存好了"); })() : null,
           h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
