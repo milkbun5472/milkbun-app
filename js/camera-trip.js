@@ -160,6 +160,10 @@
     const [trips, setTrips] = useState(load);
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft] = useState(null);     // 新建：{ids, meGo, remember, place, stops}
+    // 没按出发就退出去的那一版留着（她 2026-11-30「排好地点没按出发后退了就没有了」）：再点「新的旅行」接着这一版，出发了才清
+    const DRAFT_KEY = "x_tripDraft";
+    const loadDraft = () => { try { const v = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); return v && Array.isArray(v.ids) && Array.isArray(v.stops) && (v.stops.length || String(v.place || "").trim()) ? v : null; } catch (e) { return null; } };
+    useEffect(() => { if (!draft) return; try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch (e) {} }, [draft]);
     const [busy, setBusy] = useState("");
     const [journal, setJournal] = useState(false);   // 走完以后的旅行手账（她 2026-11-28「都做吧」）
     const [replyAt, setReplyAt] = useState(-1), [replyTx, setReplyTx] = useState("");
@@ -175,7 +179,7 @@
       const tog = id => set({ ids: d.ids.indexOf(id) >= 0 ? d.ids.filter(x => x !== id) : d.ids.concat([id]) });
       const defSender = () => d.ids.length > 1 ? "all" : d.ids[0] || "";
       const plan = async () => {
-        if (busy) return; if (!d.ids.length) { toast("先挑谁去"); return; } if (!String(d.place || "").trim()) { toast("先写去哪儿"); return; }
+        if (busy) return; if (!d.ids.length) { toast("先挑谁去"); return; }
         setBusy("plan");
         try { const st = await props.onTripPlan(d.ids, d.place, d.meGo); if (!st.length) throw new Error("没排出来，再试一次");
           set({ stops: st.map((x, i) => ({ place: x.place, plan: x.plan, sender: d.ids.length > 1 ? d.ids[i % d.ids.length] : d.ids[0], style: "auto" })) }); }
@@ -185,7 +189,7 @@
         const stops = d.stops.filter(s => String(s.place || "").trim()).map(s => Object.assign({}, s, { sender: s.sender === "all" ? (d.ids.length > 1 ? "all" : d.ids[0]) : (d.ids.indexOf(s.sender) >= 0 ? s.sender : defSender()) }));
         if (!d.ids.length || !stops.length) { toast("至少一个人、一站"); return; }
         const t = { id: "trip_" + Date.now().toString(36), ts: Date.now(), title: String(d.place || "").trim().slice(0, 20) || stops[0].place, ids: d.ids, meGo: !!d.meGo, remember: !!d.remember, stops: stops.map(s => Object.assign({}, s, { card: null })) };
-        put([t].concat(trips)); setDraft(null); setOpenId(t.id);
+        put([t].concat(trips)); try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} setDraft(null); setOpenId(t.id);
       };
       return page("新的旅行", () => setDraft(null), [
         card("who", "谁去", "可以多选", h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: "12px 6px" } },
@@ -199,10 +203,11 @@
           h("div", { style: { display: "flex", gap: 8, alignItems: "center" } }, h("span", { style: { fontSize: FS(12.5), width: 56, flexShrink: 0 } }, "记忆"),
             pill("记进记忆", d.remember, () => set({ remember: true }), "remember"), pill("不记", !d.remember, () => set({ remember: false }), "noremember")),
           h("div", { style: { fontSize: FS(10.5), color: SUB, marginTop: 8, lineHeight: 1.6 } }, "一起去：合照里有你，话是写给同行的你；记进记忆：每寄一站记一条，以后聊天TA记得去过。"))),
-        card("where", "去哪儿", "景点、城市，或者随便一句", h("div", null,
-          inp(d.place, v => set({ place: v }), "写一个地方", "place", 2),
+        card("where", "去哪儿", "景点、城市、随便一句，或者空着让 TA 们自己挑", h("div", null,
+          inp(d.place, v => set({ place: v }), "写一个地方（空着＝TA 们自己挑）", "place", 2),
           h("button", { "data-wk": "tripbtn", "data-part": "plan", onClick: plan, style: { marginTop: 8, padding: "4px 0", border: "none", background: "transparent", color: GRAD, fontSize: FS(13), fontWeight: 600, opacity: busy ? .6 : 1, whiteSpace: "nowrap" } }, busy === "plan" ? "在排…" : "→ " + (d.stops.length ? "重新排一版" : "让 AI 排一版")),
-          h("span", { style: { fontSize: FS(10.5), color: SUB, marginLeft: 8 } }, "排完都能改，也能自己加"))),
+          h("span", { style: { fontSize: FS(10.5), color: SUB, marginLeft: 8 } }, "排完都能改，也能自己加"),
+          d.stops.length ? h("button", { "data-wk": "tripbtn", "data-part": "cleardraft", onClick: () => { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} setDraft({ ids: d.ids, meGo: d.meGo, remember: d.remember, place: "", stops: [] }); }, style: { display: "block", marginTop: 6, padding: "4px 0", border: "none", background: "transparent", color: SUB, fontSize: FS(11.5) } }, "清空这一版，从头写") : null)),
         card("stops", "路线", d.stops.length ? d.stops.length + " 站，一站寄一张" : "还没有站", h("div", null,
           d.stops.map((s, i) => h("div", { key: i, "data-wk": "tripstop", style: { padding: "2px 0", marginBottom: 18 } },
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", marginBottom: 6 } },
@@ -210,7 +215,7 @@
               h("div", { style: { flex: 1 } }, inp(s.place, v => setStop(i, { place: v }), "地名", "stopplace")),
               i > 0 ? h("button", { "data-wk": "tripbtn", "data-part": "up", onClick: () => { const a = d.stops.slice(); [a[i - 1], a[i]] = [a[i], a[i - 1]]; set({ stops: a }); }, style: { border: "none", background: "transparent", color: SUB, fontSize: FS(14), padding: "0 4px" } }, "↑") : null,
               h("button", { "data-wk": "tripbtn", "data-part": "delstop", onClick: () => set({ stops: d.stops.filter((_, j) => j !== i) }), style: { border: "none", background: "transparent", color: SUB, fontSize: FS(16), padding: "0 4px" } }, "×")),
-            inp(s.plan, v => setStop(i, { plan: v }), "在那儿做什么（可空）", "stopplan"),
+            inp(s.plan, v => setStop(i, { plan: v }), "在那儿做什么（可空）", "stopplan", Math.max(2, Math.ceil(String(s.plan || "").length / 18))),
             h("div", { style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 8, alignItems: "center" } }, h("span", { style: { fontSize: FS(11), color: SUB, flexShrink: 0 } }, "谁寄"),
               (d.ids.length > 1 ? [["all", "大家一起"]] : []).concat(d.ids.map(id => [id, names[id] || "?"])).map(([k, zh]) => h(React.Fragment, { key: k }, pill(zh, s.sender === k, () => setStop(i, { sender: k }), "sender")))),
             h("div", { style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 6, alignItems: "center" } }, h("span", { style: { fontSize: FS(11), color: SUB, flexShrink: 0 } }, "样子"),
@@ -326,7 +331,7 @@
           t.ids.map(id => names[id]).filter(Boolean).join("、") + (t.meGo ? " 和你" : ""),
           n >= t.stops.length ? "走完了 · " + n + " 张明信片" : "收到 " + n + " / " + t.stops.length); })
         : empty("还没出过门，点下面开始第一趟")
-    ], big("新的旅行", () => setDraft({ ids: chars[0] ? [chars[0].id] : [], meGo: false, remember: true, place: "", stops: [] }), "new"));
+    ], big(loadDraft() ? "接着排上次没出发的旅行" : "新的旅行", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], meGo: false, remember: true, place: "", stops: [] }), "new"));
   }
   function JImg({ k }) { const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null; return url ? h("img", { src: url, style: { display: "block", width: "100%", aspectRatio: "1", objectFit: "cover" } }) : h("div", { style: { aspectRatio: "1", background: "#f1e4ea" } }); }
   function TripThumb({ k }) {
