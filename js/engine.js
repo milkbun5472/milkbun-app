@@ -3895,6 +3895,9 @@ const BUBBLE_INTERJ = /^[好嗯哎唉啊哦噢嘿喂行对是诶呃欸算靠切�
 // 自己就能成一句、常单发一条起下一句的那几个（她 2026-11-25 截图：「煎出来汁水多／怎么／嫌我买太勤了？」被粘成「煎出来汁水多怎么」）：
 //   ① 那一条不往上一句尾巴上粘
 const BUBBLE_ALONE = /^(怎么|咋了|咋啦|干嘛|干吗|真的|是吗|对吧|好吧|行吧|不是|算了|没事|是啊|对啊|好啊|知道|晓得|明白|懂了|然后|所以|哈哈|嘿嘿|呵呵|乖|笨|傻|喂|诶|欸|哦|噢|嗯|好|行|对|是|啊|哎|唉|[看走来吃睡去说听等拿试玩]吧|你看|看看|快看|喏|给你|拿着|收着)$/;
+// 按样子认、不按词认（她 2026-12-01「爱么断句，每次找到新的词加入放行不行」）：一两个字、最后一个字是语气词的，
+//   本身就是一句问话或感叹（爱么、好吗、走啦、睡了），单独成一泡；被断在词中间的半截（训练、咖啡）不以语气词结尾，照旧粘回去
+const BUBBLE_TAIL_PARTICLE = /[么吗嘛呢吧啊呀哦噢啦了哈呗咯嘞喽]$/;
 // ↑ 末尾那几个（她 2026-11-28 截图：「随便找一张都挑不出毛病」「看吧」被粘成「……毛病看吧」）：递东西、叫人看的那一声，自己就是一句
 const BUBBLE_CONJ = /^(还是|但是|可是|不过|所以|然后|而且|或者|因为|就是|而是|要么|如果|虽然|于是|结果)$/;
 function bubbleGlueBrokenLines(list) {
@@ -3906,7 +3909,7 @@ function bubbleGlueBrokenLines(list) {
     const cur = x.trim(), prev = out.length ? out[out.length - 1] : null;
     // 模型把句尾的「!」「?!」单交成一条（她 2026-10-28 法语那句）：粘回上一句
     if (isStr(prev) && /^[!?！？。…~～]+$/.test(cur)) { out[out.length - 1] = prev.trim() + (/^[!?]/.test(cur) && /[!?]$/.test(prev.trim()) ? " " : "") + cur; continue; }
-    if (isStr(prev) && /^[\u4e00-\u9fff]{1,2}$/.test(cur) && !BUBBLE_ALONE.test(cur) && prev.trim().length >= 6 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev + cur; continue; }
+    if (isStr(prev) && /^[\u4e00-\u9fff]{1,2}$/.test(cur) && !BUBBLE_ALONE.test(cur) && !BUBBLE_TAIL_PARTICLE.test(cur) && prev.trim().length >= 6 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev + cur; continue; }
     if (isStr(prev) && /^[\u4e00-\u9fff]/.test(cur) && prev.trim().length >= 6 && BUBBLE_DANGLE.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; }
     { const m = /^([\u4e00-\u9fff]{1,2})[，,]/.exec(cur);
       if (m && !BUBBLE_INTERJ.test(m[1]) && isStr(prev) && prev.trim().length >= 10 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; } }
