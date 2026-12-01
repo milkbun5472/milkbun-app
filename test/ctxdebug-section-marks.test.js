@@ -62,12 +62,15 @@ test("内置规矩那几段带第二个记号，且只在一处登记", () => {
   assert.ok(eng.includes("rulePart.has(x) ? BUNDLE_RULE_MARK"));
 });
 
-test("公共版：内置那几段不列、抓请求不给；家里照旧全看", () => {
+test("公共版：内置那几段不列、抓请求不给；家里照旧全看", t => {
   assert.ok(scr.includes("const PUB = typeof window !== \"undefined\" && !!window.PUBLIC_BUILD"));
   assert.ok(scr.includes("filter(x => !(PUB && x.rule))"), "公共版没把内置段滤掉");
   assert.ok(scr.includes("PUB ? null : h(\"div\""), "公共版没关掉抓请求那一块");
   assert.ok(scr.includes("PUB ? sumLen(secs) : text.length"), "藏了段却还拿整份算占比");
-  const rel = fs.readFileSync("/Users/lisa/yanqiu-den/qiuqiu-release/patches/patch-public-tweaks.py", "utf8");
+  // 出货补丁只在她那台 Mac 上（yanqiu-den 不进仓库）：别的机器上跑到这儿，仓库里这一半照查，补丁那一半跳过
+  const RELP = "/Users/lisa/yanqiu-den/qiuqiu-release/patches/patch-public-tweaks.py";
+  if (!fs.existsSync(RELP)) return t.skip("出货补丁不在这台机器上（只在她的 Mac）");
+  const rel = fs.readFileSync(RELP, "utf8");
   assert.ok(rel.includes('s.replace("const PUBLIC_BUILD = false;", "const PUBLIC_BUILD = true;", 1)'), "出货补丁没翻开关");
   const eng = fs.readFileSync(__dirname + "/../js/engine.js", "utf8");
   assert.ok(eng.includes("const PUBLIC_BUILD = false;"), "家里那份必须是 false");
@@ -75,7 +78,7 @@ test("公共版：内置那几段不列、抓请求不给；家里照旧全看",
 
 // 出货补丁里那张【可见标题白名单】2026-11-13 退役（它把【世界书 · 常驻设定】算成过内置）：
 // 脱敏搬回源码之后，补丁不许再自己改透视页，锚也得跟上 PUB 那一道闸。
-test("出货补丁不再自己猜哪几段是内置的", () => {
+test("出货补丁不再自己猜哪几段是内置的", { skip: !fs.existsSync("/Users/lisa/yanqiu-den/qiuqiu-release/patches/patch-features.py") && "出货补丁不在这台机器上（只在她的 Mac）" }, () => {
   const f = fs.readFileSync("/Users/lisa/yanqiu-den/qiuqiu-release/patches/patch-features.py", "utf8");
   assert.ok(!f.includes('"【系统内置提示词 · "'), "那张字数收据卡还在补丁里");
   assert.ok(!f.includes("concealed"), "那张卡的几刀还在补丁里");

@@ -12,7 +12,8 @@ const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
 test("双语说法只有 probeBiLine 一份：runProbe 的 voice 那一路自动加，callAI 传 biFor 就加", () => {
   const eng = readFileSync(new URL("../js/engine.js", import.meta.url), "utf8");
   assert.match(eng, /function probeBiLine\(char, probe\)/);
-  assert.match(eng, /probe\.instruction \+ probeBiLine\(ctx\.char, probe\)/);
+  // 不是角色扮演的推演（notRoleplay）不加双语那句（2026-11-30）
+  assert.match(eng, /probe\.instruction \+ \(ctx\.notRoleplay \? "" : probeBiLine\(ctx\.char, probe\)\)/);
   assert.match(eng, /if \(opts && opts\.biFor && typeof system === "string"/);
   assert.doesNotMatch(app, /anonBiOn|anonBiSpec/, "匿名箱又自己写了一份");
   const r = f => readFileSync(new URL("../js/" + f, import.meta.url), "utf8");

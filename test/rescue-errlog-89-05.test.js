@@ -57,20 +57,21 @@ test("核验认得出 app.js 和 bundle.js 两种首页，正文判定容得下�
   const src = rescue.slice(rescue.indexOf("(async function rescue("));
   assert.ok(!/["']app\.js\?v=["']\s*\+/.test(src) && !src.includes('"app.js?v="'),
     "还在写死 app.js，装订过的首页会被判成刷新失败");
-  const m = src.match(/indexText\.match\((\/[^\n]+?\/)\)/);
-  assert.ok(m, "没有从首页里认主脚本那一步");
-  const re = new RegExp(m[1].slice(1, -1));
+  // 2026-11-30 起认版本只认首页那一行 <meta name="app-version">（装订后每块的 ?v= 是内容哈希，不带版本号）；
+  //   主脚本另外一块块点名，看是不是真发上去了。两种首页都要认得出
+  assert.match(src, /indexText\.match\(\/name="app-version" content="\(\[\\d\.\]\+\)"\/\)/, "没有认首页里的版本标记");
+  assert.match(src, /mark\[1\]!==TARGET/, "版本标记没跟 TARGET 比");
+  const mm = src.match(/indexText\.match\((\/js[^\n]+?\/g)\)/);
+  assert.ok(mm, "没有从首页里点名主脚本那一步");
+  const re = new RegExp(mm[1].slice(1, -2), "g");
   for (const [tag, line] of [
     ["源码", 'src="js/app.js?v=' + TARGET + '"'],
-    ["出炉", 'src="js/bundle.js?v=' + TARGET + '-807b4fa1dc783d69"'],
-  ]) {
-    const hit = line.match(re);
-    assert.ok(hit && hit[1].indexOf(TARGET) === 0, tag + "那种首页认不出来：" + line);
-  }
+    ["出炉", 'src="js/bundle-core.js?v=807b4fa1dc783d69"'],
+  ]) assert.ok((line.match(re) || []).length === 1, tag + "那种首页认不出来：" + line);
+  // 首页那行标记跟 TARGET 对不对得上，归 rescue-version-mark.test.js 管
   // 压过的正文没有空格：APP_VERSION="v89.065"
-  const body = src.slice(src.indexOf("appText"));
-  assert.ok(body.includes("APP_VERSION\\\\s*=\\\\s*") || body.includes('APP_VERSION\\s*=\\s*'),
-    "正文判定还在认死空格，minify 过的 bundle 会判失败");
+  //   现在根本不读正文了（认首页标记＋逐块问文件在不在），只守住别回去按带空格的写法认
+  assert.ok(!/APP_VERSION = "/.test(src) && !/APP_VERSION = \\"/.test(src), "正文判定还在认死空格，minify 过的 bundle 会判失败");
 });
 
 // 2026-11-15：救援页能打开、app 进不去时，「测一下下载」把开机脚本挨个拉一遍量网速。

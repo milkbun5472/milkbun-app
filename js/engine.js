@@ -245,7 +245,6 @@ function embApiReady() { const c = loadEmbApi(); return !!(c.enabled && c.baseUr
 // ============================================================
 function memVecHash(s) { let h = 5381; s = String(s || ""); for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + s.length; }
 function idbVecUp(db) { if (!db.objectStoreNames.contains("vec")) db.createObjectStore("vec"); }
-function idbVecOpen() { return idbKeep("x_memvec", 1, idbVecUp); }
 function idbVecWith(run) { return idbWith("x_memvec", 1, idbVecUp, run); }
 async function idbVecPut(k, val) { return idbVecWith(db => new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
 async function idbVecDel(k) { return idbVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
@@ -433,7 +432,6 @@ function cosSim(a, b) {
 // 没预热/没开 embedding → 行为与旧版完全一致。正则词条不参与语义召回（正则是刻意的精确扳机）。
 // ============================================================
 function loreEntryEmbedText(e) { return (((e.title || "") + " " + ((e.keyword || "").split(/[,，、|]/).join(" ")) + " " + String(e.payload || "")).trim()).slice(0, 420); }
-function idbLoreVecOpen() { return idbKeep("x_lorevec", 1, idbVecUp); }
 function idbLoreVecWith(run) { return idbWith("x_lorevec", 1, idbVecUp, run); }
 async function idbLoreVecPut(k, val) { return idbLoreVecWith(db => new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
 async function idbLoreVecDel(k) { return idbLoreVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
@@ -8492,7 +8490,6 @@ const TTS_VOICES = [
   { id: "audiobook_female_1", name: "温柔叙述·女" }, { id: "presenter_female", name: "女主播" }, { id: "lovely_girl", name: "俏皮女孩" }
 ];
 // ---- 音频缓存 IndexedDB（大二进制不进 localStorage/云同步）----
-function idbAudOpen() { return idbKeep("x_tts", 1, db => { if (!db.objectStoreNames.contains("aud")) db.createObjectStore("aud"); }); }
 function idbAudWith(run) { return idbWith("x_tts", 1, db => { if (!db.objectStoreNames.contains("aud")) db.createObjectStore("aud"); }, run); }
 async function idbAudPut(k, blob) { return idbAudWith(db => new Promise((res, rej) => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
 async function idbAudGet(k) { return idbAudWith(db => new Promise((res, rej) => { const tx = db.transaction("aud", "readonly"); const rq = tx.objectStore("aud").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); })); }
@@ -8661,7 +8658,6 @@ function durableTextNeedsLocalJournal(k) {
     && BIG.indexOf(k) < 0;
 }
 function _txtMirror() { const g = (typeof window !== "undefined") ? window : globalThis; if (!g.__txtMirror) g.__txtMirror = new Map(); return g.__txtMirror; }
-function idbTxtOpen() { return idbKeep("x_txtvault", 1, db => { if (!db.objectStoreNames.contains("txt")) db.createObjectStore("txt"); }); }
 // 大仓库这一下没开成／事务被系统掐断（切后台回来最常见）：再开一次重跑，两次都不成才算真失败。
 //   跟保险箱那层（walWith）是同一个形状、同一个病根；最吃紧的是开机 idbTxtAll 那一下——
 //   它失败一次，界面上就是一台空手机（群友 2026-11-02：「只剩第 28 天，人全没了」）。
