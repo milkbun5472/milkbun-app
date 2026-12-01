@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.580";
+const APP_VERSION = "v90.581";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -27885,7 +27885,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const thread = (mom.comments || []).map(c => (c.author || "某人") + "：" + String(c.text || "")).join("\n");
       const scene = author
         ? "这是「" + author.name + "」发的朋友圈：「" + mom.content + "」。"
-        : "这是用户「" + meName + "」自己发的朋友圈：「" + mom.content + "」" + (mom.image ? (typeof isImgRef === "function" && isImgRef(mom.image) ? (Array.isArray(mom.images) && mom.images.length > 1 ? "（配了 " + mom.images.length + " 张图片）" : "（配了一张图片）") : "（配图：" + mom.image + "）") : "") + "。"
+        : "这是用户「" + meName + "」自己发的朋友圈：「" + mom.content + "」" + (mom.image ? (typeof isImgRef === "function" && isImgRef(mom.image) ? (Array.isArray(mom.images) && mom.images.length > 1 ? "（配了 " + mom.images.length + " 张图片，图随这条附上了，看着图说）" : "（配了一张图片，图随这条附上了，看着图说）") : "（配图：" + mom.image + "）") : "") + "。"
           + (mom.poll ? "这条带了投票：" + mom.poll.options.map((o, i) => (i + 1) + ". " + o + "（" + Object.keys(mom.poll.votes || {}).filter(n => mom.poll.votes[n] === i).join("、") + "投了）").join("　") + "。" : "");
       // ⚠️这三句是她 2026-09-29 之前就有的那一档，一个字没改。
       //   多出来的 more 那一支是【没有用户新评论】时走的：刷更多评论。
@@ -27928,7 +27928,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const dmChar = !more && !isMine && mom.characterId ? (characters || []).find(c => c && c.id === mom.characterId && !c.npc) : null;
       const dmOk = !!(dmChar && (settingsFor(dmChar.id) || {}).proactive && !quietNow("pro") && autoRefreshOn("proactive", dmChar.id) && !(typeof sleepPhaseOf === "function" && sleepPhaseOf(dmChar) === "asleep"));
       const dmAsk = dmOk ? "\n【顺手私聊（可空）】发帖的「" + (dmChar.remark || dmChar.name) + "」看了她这条评论，如果他会想再跑回私聊跟她说几句——评论区里大家都看得见、不方便说的，或者想接着往下聊的——就在 JSON 里加一个 dm 字段：字符串数组，是他私聊发给她的一两句，照他这个人；别重复评论区里那句，也别解释为什么来私聊。多数时候不用私聊，那就填 null。" : "";
-      const raw = await callAI(policyApiFor("moments", primary.id), system + dmAsk, [{ role: "user", content: more ? "生成这一轮新评论 JSON" : "针对用户评论「" + text + "」生成回复 JSON" }], { logFrom: "朋友圈评论" });
+      const raw = await callAI(policyApiFor("moments", primary.id), system + dmAsk, author ? [{ role: "user", content: more ? "生成这一轮新评论 JSON" : "针对用户评论「" + text + "」生成回复 JSON" }] : await momUserMsg(mom, more ? "生成这一轮新评论 JSON" : "针对用户评论「" + text + "」生成回复 JSON"), { logFrom: "朋友圈评论" });
       const d = extractJSON(raw) || {};
       try {
         const dm = dmOk && Array.isArray(d.dm) ? d.dm.map(x => String(x || "").trim()).filter(x => x && x.toLowerCase() !== "null").slice(0, 3) : [];
@@ -28019,6 +28019,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 我发一条朋友圈（可带图描述、可选可见范围）
   // 别处点了「发朋友圈」、还没发出去的那张卡：{ zy }＝照影结果、{ tarot }＝塔罗这一卦（她 2026-11-18）
   const [momCardDraft, setMomCardDraft] = useState(null);
+  // 她朋友圈里配的真图，评论的人要真看得见（她 2026-12-01「我们不是说了他能回复的地方全部都要送图吗」）：
+  //   跟单聊、群聊同一个读图口 expandMessageImages——iv_／img_／data: 都认，读不出来就只剩文字，不让整轮崩；模型不会看图时 callAI 自己退回不带图
+  const momUserMsg = async (mom, content) => {
+    const refs = (Array.isArray(mom && mom.images) && mom.images.length ? mom.images : [mom && mom.image]).filter(x => x && ((typeof isImgRef === "function" && isImgRef(x)) || /^data:image/.test(String(x)))).slice(0, 4);
+    if (!refs.length || mom.characterId) return [{ role: "user", content }];
+    try { return await expandMessageImages([{ role: "user", content, _imageRefs: refs }], refs.length); } catch (e) { return [{ role: "user", content }]; }
+  };
   const postUserMoment = async ({
     content,
     image,
@@ -28176,11 +28183,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const pollAsk = mom.poll ? "\n\n【这条朋友圈带了投票】她拿不定主意，让大家选：" + mom.poll.options.map((o, i) => (i + 1) + ". " + o).join("　")
         + "\n每个人想投就在 vote 里填选项编号（只能一个），不想投就填 null。投哪个要从 TA 自己出发：TA 的喜好、TA 对她的了解、TA 心里希望她怎么选；不必大家都投同一个，也不必故意分散。"
         + "投了的人可以在评论里顺口说一句为什么，也可以一声不吭只投票。" : "";
-      const system = "你在模拟朋友圈互动。「" + meName + "」发了一条朋友圈：「" + mom.content + "」" + momMusicLine(mom) + (mom.image ? (typeof isImgRef === "function" && isImgRef(mom.image) ? (Array.isArray(mom.images) && mom.images.length > 1 ? "（配了 " + mom.images.length + " 张图片）" : "（配了一张图片）") : "（配图：" + mom.image + "）") : "") + "\n\n能看到的好友及其状态：\n" + lines + (socialLore ? "\n\n【世界书 · 公开世界】" + socialLore.slice(0, 1400) : "") + remindAsk + "\n\n请根据每个人的性格、心情、好感度和这条内容，真实地决定 Ta 的反应：可能只点赞、只评论、又赞又评、或已读不理——不要所有人都反应，也不要千篇一律。**保底：至少要有一位好友留下评论互动（通常是好感度较高的那位），不要出现全部已读不理、无人评论的情况。**评论要符合各自人设与关系。有的人还会顺手回复别的好友的评论（replyTo 填被回复者名）。" + pollAsk + "\n" + MOMENT_TAKEOUT_ASK + momentCartAsk() + "\n只输出 JSON：{\"reactions\":[{\"name\":\"名字\",\"liked\":true或false,\"comment\":\"评论或null\"" + (mom.poll ? ",\"vote\":选项编号或null" : "") + ",\"takeout\":\"可省略\"}],\"replies\":[{\"name\":\"名字\",\"replyTo\":\"被回复的评论者\",\"text\":\"回复\"}]}" + momStrangerPairs(canSee);
-      const raw = await callAI(policyApiFor("moments", null, active), system, [{
-        role: "user",
-        content: "开始"
-      }], {
+      const system = "你在模拟朋友圈互动。「" + meName + "」发了一条朋友圈：「" + mom.content + "」" + momMusicLine(mom) + (mom.image ? (typeof isImgRef === "function" && isImgRef(mom.image) ? (Array.isArray(mom.images) && mom.images.length > 1 ? "（配了 " + mom.images.length + " 张图片，图随这条附上了，看着图说）" : "（配了一张图片，图随这条附上了，看着图说）") : "（配图：" + mom.image + "）") : "") + "\n\n能看到的好友及其状态：\n" + lines + (socialLore ? "\n\n【世界书 · 公开世界】" + socialLore.slice(0, 1400) : "") + remindAsk + "\n\n请根据每个人的性格、心情、好感度和这条内容，真实地决定 Ta 的反应：可能只点赞、只评论、又赞又评、或已读不理——不要所有人都反应，也不要千篇一律。**保底：至少要有一位好友留下评论互动（通常是好感度较高的那位），不要出现全部已读不理、无人评论的情况。**评论要符合各自人设与关系。有的人还会顺手回复别的好友的评论（replyTo 填被回复者名）。" + pollAsk + "\n" + MOMENT_TAKEOUT_ASK + momentCartAsk() + "\n只输出 JSON：{\"reactions\":[{\"name\":\"名字\",\"liked\":true或false,\"comment\":\"评论或null\"" + (mom.poll ? ",\"vote\":选项编号或null" : "") + ",\"takeout\":\"可省略\"}],\"replies\":[{\"name\":\"名字\",\"replyTo\":\"被回复的评论者\",\"text\":\"回复\"}]}" + momStrangerPairs(canSee);
+      const raw = await callAI(policyApiFor("moments", null, active), system, await momUserMsg(mom, "开始"), {
         // 思考型模型「思考」也吃这个额度，3000 还是会截半：按次计费输出免费，直接放到 8000
         logFrom: "回你的朋友圈"
       });
@@ -29426,7 +29430,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     forumCInflightRef.current[post.id] = true;
     setGen(g => ({ ...g, forumC: post.id }));
     try {
-      const d = await runProbeRetry(active, forumWorldCtx((post.title || "") + "\n" + (post.body || ""), forumThreadWorld(post)), Object.assign({ logFrom: "论坛评论" }, forumCommentProbe(post, "12-18")));
+      const d = await runProbeRetry(active, forumWorldCtx((post.title || "") + "\n" + (post.body || ""), forumThreadWorld(post)), Object.assign({ logFrom: "论坛评论" }, forumCommentProbe(post, "12-18"), (post.authorId === "me" ? await forumHerImgs(post) : {})));
       if (!forumCommentsRef.current[post.id]) { // 等待期间别处已写入 → 保留先到的，绝不覆盖
         let cs = forumRawComments(d);
         if (!cs.length) cs = [{ authorName: "沙发", content: FORUM_EMPTY_FLOOR, replies: [] }];
@@ -29480,7 +29484,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         });
       }
       const repliedChars = forumRepliedCharCells(existing);
-      const d = await runProbeRetry(active, forumWorldCtx((post.title || "") + "\n" + (post.body || ""), forumThreadWorld(post)), Object.assign({ logFrom: "论坛评论" }, forumCommentProbe(post, "10-16", { round2: true, existingFloors: existing, repliedChars })));
+      const d = await runProbeRetry(active, forumWorldCtx((post.title || "") + "\n" + (post.body || ""), forumThreadWorld(post)), Object.assign({ logFrom: "论坛评论" }, (post.authorId === "me" ? await forumHerImgs(post) : {}), forumCommentProbe(post, "10-16", { round2: true, existingFloors: existing, repliedChars })));
       forumPinFromModel(post, d, existing);
       let cs = forumRawComments(d);
       if (!cs.length) throw new Error("没有更多");
@@ -30531,7 +30535,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 轮到它时前面那些都已经放完。以前只给看已露面的，模型不知道自己排着一条，就又写一遍
       // （她 2026-09-25：「就算是没放出来不应该是写好了的等到时间放吗」）。
       const d = await runProbeRetry(p, forumWorldCtx((post.title || "") + "\n" + (post.body || ""), forumThreadWorld(post)),
-        Object.assign({ logFrom: "论坛" }, forumCommentProbe(post, "1-2", { round2: true, existingFloors: existing, repliedChars: forumRepliedCharCells(existing) })));
+        Object.assign({ logFrom: "论坛" }, (post.authorId === "me" ? await forumHerImgs(post) : {}), forumCommentProbe(post, "1-2", { round2: true, existingFloors: existing, repliedChars: forumRepliedCharCells(existing) })));
       forumPinFromModel(post, d, existing);
       // 被点名的人这一波一定要来：模型多写的那几条留着，不被「一波一两条」截掉（forumMentionsDue）
       const cs = (d && Array.isArray(d.comments) ? d.comments : (Array.isArray(d) ? d : [])).filter(x => x && x.content).slice(0, 2 + forumMentionsDue(post, existing).length);
@@ -30668,6 +30672,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + ths.map(t => "· 「" + t.npcName + "」：" + t.messages.slice(-6).map(m => (m.from === "me" ? me : t.npcName) + "：" + String(m.text || "").slice(0, 60)).join(" / ")).join("\n")
       + "\n私信里的事是你们两个人之间的，评论区是公开的：认得她、语气接得上就行，私信里的具体内容别当众说出来。\n";
   };
+  // 她在论坛配的真图，回的人要真看得见（她 2026-12-01「他能回复的地方全部都要送图」）：她发的帖、她开的楼里的图，
+  //   跟单聊同一个读图口 imageRefToDataUrl；读不出来就只剩〔配图：…〕那行字。别人的帖不送——那是文字写出来的图，本来就只有描述
+  const forumHerImgs = async (post, floor) => {
+    const of = x => x && x.authorId === "me" ? [forumPhotoOf(x)].concat(forumMorePhotos(x)).filter(q => q && q.imageRef).map(q => q.imageRef) : [];
+    const refs = of(post).concat(of(floor)).slice(0, 4), images = [];
+    for (const ref of refs) { try { const u = await imageRefToDataUrl(ref); if (u) images.push(u); } catch (e) {} }
+    return images.length ? { images } : {};
+  };
   const genRepliesToMe = async (post, floorId, myText, toName, knownFloor, mentionNow) => {
     if (!active) return;
     setGen(g => ({ ...g, forumReplyMe: floorId }));
@@ -30718,7 +30730,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         //    不然接得上话、细节全是编的（她 2026-09-20 报的就是这条路）。
         + (isSearch ? "" : forumActiveChars().filter(c => !groundedR.has(c.id) && forumInWorld(c, post))
             .map(c => forumCharGrounding(c, post, "这层楼里可能开口的", myText)).join(""));
+      const _herImgs = await forumHerImgs(post, knownFloor);
       const d = await runProbeRetry(active, forumWorldCtx((post.title || "") + "\n" + (post.body || "") + "\n" + myText, forumThreadWorld(post)), {
+        ..._herImgs,
         instruction: forumPostVoice(post) + forumNpcRule(post.board) + " 帖子：标题「" + post.title + "」正文「" + forumWithPhoto(post.body, post) + "」。" + opDesc + "。\n" + (typeof forumTimeLine === "function" ? forumTimeLine(post) : "") + relBlockR + opGroundR
           + forumPmKnow(post, [resp.name, floor.authorName, post.authorName].concat((floor.replies || []).map(r => r && r.authorName))) + "【这层楼的现场】\n" + priorLines.join("\n") +
           "\n现在〔" + (typeof fmtStampAI === "function" ? fmtStampAI(Date.now()) : "刚刚") + "〕有人（网名「" + meNow + "」" + (usingAlt(post) ? "，一个没什么人见过的号，在场谁都不认识、也没人知道背后是谁" : "") + "）刚"
@@ -39732,11 +39746,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       characters: liveProps.characters, profile: profile, toast: toast,
       probeAs: liveProps.probeAs, briefFor: liveProps.briefFor,
       // 路人那一批 / 她发的那条底下认识的人评论：料全放 system，user 只留一句触发
-      ask: async (system, schemaHint, charId) => {
+      // imgRef：她自己发的那条配的真图（她 2026-12-01「他能回复的地方全部都要送图」）——跟单聊同一个读图口，读不出来就只剩文字
+      ask: async (system, schemaHint, charId, imgRef) => {
         if (!active) throw new Error("请先到设置配置 API");
         // 这一路都是旁支（路人那一批、熟人评论、小号被刷到）：她选过后台线路就走那条便宜的（她 2026-10-07：「这个费用没法减吗」）
         const route = (routePicked(bgApiId) && bgActive) ? bgActive : (charId ? apiFor(charId) : active);
-        const raw = await callAI(route, system + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, [{ role: "user", content: "开始。" }], { tag: "shua" });
+        const raw = await callAI(route, system + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, imgRef ? await expandMessageImages([{ role: "user", content: "开始。（她配的图随这条附上了，看着图说）", _imageRefs: [imgRef] }], 1) : [{ role: "user", content: "开始。" }], { tag: "shua" });
         const d = extractJSON(raw);
         if (!d) throw new Error("这一批没写出来，再点一次" + (typeof rawWhy === "function" ? rawWhy(raw) : ""));
         return d;

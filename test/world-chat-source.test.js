@@ -32,7 +32,7 @@ test('rolling, cumulative, group and memory summaries receive every source, pres
  assert.ok(c.calls[3].sys.includes('[消息ID ts_'+rows[0].ts+']'));assert.ok(c.calls[1].sys.includes('原记忆'));
 });
 test('real room handoff source formatting respects its cursor/recalled gate and writes the existing summary record',async()=>{
- const c=setup();c.characters=[];c.chatsRef={current:c.chats};c.loadJSON=()=>[];c.toast=()=>{};c.profile={name:'你'};c.userName=p=>p.name;c.apiFor=id=>({id});c.added=[];c.window.ChatRooms={chatKey:()=> 'room',addSummary:r=>c.added.push(r),save:(_id,r)=>r};
+ const c=setup();c.characters=[];c.chatsRef={current:c.chats};c.loadJSON=()=>[];c.toast=()=>{};c.profile={name:'你'};c.profileFor=()=>c.profile;/* 没挑过副面具＝主面具，照 app.js profileFor */c.userName=p=>p.name;c.apiFor=id=>({id});c.added=[];c.window.ChatRooms={chatKey:()=> 'room',addSummary:r=>c.added.push(r),save:(_id,r)=>r};
  vm.runInContext(between(app,'  const summarizeChatRoom =','  const createChatRoomFromStart =')+';this.run=summarizeChatRoom;',c);
  const cursor=c.chats.room[0].ts;c.chats.room.push({role:'user',kind:'garden',gameWorld:'train',gameArchiveId:'archive-source',content:'撤回测试',recalled:true,ts:cursor+20});
  await c.run({id:'test',name:'同行者'},{id:'room',name:'测试房',summaryCursorTs:cursor},'');
