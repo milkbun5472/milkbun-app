@@ -163,7 +163,7 @@
           const relationship = (window.spaceLover ? window.spaceLover(cp) : cp && cp.status === "together") ? "你和她现实中已正式在一起，可以使用现实已有的恋人称谓" : cp && cp.status === "pending" && (!window.spaceRelKey || window.spaceRelKey(cp) === "lover") ? "你向她表达过关系意愿，但现实中尚未确认成为恋人" : "你和她现实中没有已确认的恋人关系";
           const allowedNames = [char.name, char.remark, props.profile && props.profile.name].filter(Boolean).map(String).filter((x, i, a) => a.indexOf(x) === i).join("、") || "无";
           const prevDreams = (theirs || []).filter(d => d && d.charId === char.id && d.key !== row.key && d.narrative);
-          const raw = await callAI(p, dreamGenSys(char, row, excerpts, { relationship, allowedNames }, prevDreams.slice(0, 6)), [{ role: "user", content: "开始做梦。" }], { biFor: char, maxTokens: 14400, logFrom: "梦境日记" });
+          const raw = await callAI(p, dreamGenSys(char, row, excerpts, { relationship, allowedNames }, prevDreams.slice(0, 6)), [{ role: "user", content: "开始做梦。" }], { biFor: char, maxTokens: 14400 });
           const gen = parseDreamJSON(raw);
           if (!gen) throw new Error("梦没成形，再试一次");
           // 开头跟前几场差不多：这场先不存，梦还在原处等下一次
@@ -206,14 +206,14 @@
               instruction: interpretInstruction(char, entry, motifs, uName)
                 + "\n\n【她讲的梦】\n" + body,
               schemaHint: "{\"text\":\"解梦正文\",\"sign\":\"今日梦签（一句短的，可空）\"}",
-              maxTokens: 14400, logFrom: "梦境日记"
+              maxTokens: 14400
             });
             clean = String((d && d.text) || "").trim();
             sign = String((d && d.sign) || "").trim();
           } else {
             // 没拿到 ctx（老调用方）也别整个坏掉：退回原来那条直发的路
             const raw = await callAI(p, interpretInstruction(char, entry, motifs, uName),
-              [{ role: "user", content: "【她的梦】\n" + body }], { maxTokens: 14400, logFrom: "梦境日记" });
+              [{ role: "user", content: "【她的梦】\n" + body }], { maxTokens: 14400 });
             clean = String(raw || "").trim();
           }
           if (!clean) throw new Error("解梦人走神了，再试一次");

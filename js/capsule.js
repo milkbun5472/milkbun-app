@@ -95,7 +95,7 @@
           instruction: uName + " 刚埋下一颗写给你的时光胶囊（内容保密），约定 " + fmtD(openTs, char.id) + " 才能拆。你心里一动，也悄悄把一封【现在写下、到期才送达】的信埋给 Ta。"
             + sealGuide(openTs) + "第一人称，贴你的人设与此刻心情；别客套、别落款。",
           schemaHint: "{\"letter\":\"信的正文\"}",
-          maxTokens: 20000, logFrom: "时光胶囊"   // 一封长信＝「一整章」那一档（max-tokens-floor）；放宽字数之后 12000 会截在半句
+          maxTokens: 20000   // 一封长信＝「一整章」那一档（max-tokens-floor）；放宽字数之后 12000 会截在半句
         });
         if (!d || !d.letter) { props.toast && props.toast(char.name + " 想回埋一颗但没写成，回头再说～"); return; }
         const entry = { id: uid(), dir: "fromChar", source: "reciprocal", charId: char.id, charName: char.name, text: String(d.letter).trim(), createdTs: Date.now(), openTs, opened: false, reply: null };
@@ -130,7 +130,7 @@
               + "以你此刻的人设与心情写回信：直接回应信里最具体、最让你有反应的地方，联系你真正知道的共同经历。"
               + "写 4-6 个自然段，**至少 400 个汉字、别超过 900**；第一人称，动真格，别客套、别复述原文、别落款。",
             schemaHint: "{\"reply\":\"回信正文\"}",
-            maxTokens: 20000, logFrom: "时光胶囊"
+            maxTokens: 20000
           });
           if (d && d.reply) upd({ reply: String(d.reply).trim() });
           keepOpened(cap, c, d && d.reply ? String(d.reply).trim() : "");

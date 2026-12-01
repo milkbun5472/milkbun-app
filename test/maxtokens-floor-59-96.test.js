@@ -92,8 +92,7 @@ test("算出来的那几个上限也抬过了，别留一个 min(4000, …) 在�
   //   上限是【天花板】不是【花销】——模型写多少就是多少，给宽了一分钱也多花不到。
   //   所以这里不再钉那个算式，改成钉「这个文件里没有一处低于开满值」。
   // v67.54 起多一枪：把讨论折进这本书自己的记录（foldTalk）
-  // 2026-11-29 多一枪：她先批一句、TA 回她的批语（genReplyToMyNote）
-  assert.equal((rd.match(/maxTokens: 65000/g) || []).length, 7, "一起读那七处没都开满");
+  assert.equal((rd.match(/maxTokens: 65000/g) || []).length, 6, "一起读那六处没都开满");
   //   （注释里写着那个被换掉的老算式、就是为了说明它为什么坏，先把整行注释剥掉再搜）
   const rdCode = rd.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
   assert.ok(!/maxTokens: Math\.min\(/.test(rdCode), "一起读里又出现了算出来的预算");
@@ -130,7 +129,7 @@ test("位置传参那一类也算数：weekly 的 genJSON 六处都过线，而�
   const wk = fs.readFileSync(path.join(root, "js", "weekly.js"), "utf8");
   assert.match(wk, /const tok = Math\.max\(8000, Number\(maxTokens\) \|\| 0\);/,
     "genJSON 里没有兜底——以后有人再传个 2000 进来，谁也拦不住");
-  assert.match(wk, /\{ maxTokens: tok(?:, \.\.\.\(typeof LONG_WRITE === "object" \? LONG_WRITE : \{\}\))?(?:, logFrom: "[^"]*")? \}/);
+  assert.match(wk, /\{ maxTokens: tok(?:, \.\.\.\(typeof LONG_WRITE === "object" \? LONG_WRITE : \{\}\))? \}/);
   const calls = (wk.match(/genJSON\([^;]*?, (\d+)\)/g) || []).map(x => Number(x.match(/(\d+)\)$/)[1]));
   assert.equal(calls.length, 6, "genJSON 的调用处不是六处了，核对一下");
   calls.forEach(function (n) { assert.ok(n >= 8000, "还有一处位置传参低于 8000：" + n); });

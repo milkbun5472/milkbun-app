@@ -40,13 +40,3 @@ test("漂流相机每张都有人：没有不带人的那一枝", () => {
   assert.ok(!/buildScenePrompt/.test(body));
   assert.match(body, /if \(!cast\.length\) cast = \[holder\];/);
 });
-test("TX 出来的可能是一块显示件，不能拿去跟字拼（她 2026-12-01 截图「背面：[object Object]」）：拼字的地方用 flat", () => {
-  const bad = story.split("\n").filter(l => /" \+ TX\(|TX\([^()]*\) \+ "/.test(l));
-  assert.deepStrictEqual(bad, []);
-});
-test("一次写好几个人的话：每个人用自己的声音（tripCastLines 末尾带 castVoiceLines），电影台词和映后采访带上本人那几层", () => {
-  assert.match(app, /\+ castVoiceLines\(cs\);\n  \};/);
-  assert.match(app, /const castVoiceLines = cs =>/);
-  for (const f of ["movieScene", "moviePremiere"]) { const a = app.indexOf("  const " + f + " = async"), b = app.indexOf("\n  const ", a + 10); assert.match(app.slice(a, b), /voiceScene: true/); }
-  for (const f of ["driftShot", "driftDevelop", "tourStop", "tourFinale", "showEp", "showFinale", "worldCard"]) { const a = app.indexOf("  const " + f + " = async"), b = app.indexOf("\n  const ", a + 10); assert.match(app.slice(a, b), /voice: true/, f); }
-});

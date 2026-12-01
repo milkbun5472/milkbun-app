@@ -357,7 +357,7 @@
     // 字段换了名、tags 给成一串字也认（salvageShape）；silhouette 仍是截断哨兵，缺了照样报错
     const IMPRESSION_SHAPE = { str: { quote: ["quote", "line", "sentence"], silhouette: ["silhouette", "image", "picture"], title: ["title"], moment: ["moment"], shift: ["shift"], him: ["him"] },
       arr: { tags: { from: ["tags", "keywords", "words"], split: /[\n、，,；;／/|#\s]+/ } } };
-    const raw = await callAI(active, sys, [{ role: "user", content: "开始写这个月的印象。" }], { maxTokens: 13000, ...(typeof LONG_WRITE === "object" ? LONG_WRITE : { timeout: 120000 }), logFrom: "印象卡" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "开始写这个月的印象。" }], { maxTokens: 13000, ...(typeof LONG_WRITE === "object" ? LONG_WRITE : { timeout: 120000 }) });
     const d = (typeof salvageShape === "function" ? salvageShape(raw, IMPRESSION_SHAPE) : null) || (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {};
     const tags = (Array.isArray(d.tags) ? d.tags : []).map(x => String(x || "").trim()).filter(Boolean).slice(0, 3);
     const quote = String(d.quote || "").trim();

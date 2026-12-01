@@ -508,7 +508,7 @@
               h("div", { style: { height: 8, margin: "0 8px 10px", background: "repeating-linear-gradient(90deg,#efe6d6 0 6px,transparent 6px 16px)", opacity: .55 } }),
               h("div", { style: { margin: "0 18px", aspectRatio: "3 / 2", background: "linear-gradient(135deg,#5a3a22,#8a5a32 60%,#3b2616)", display: "flex", alignItems: "center", justifyContent: "center", color: "#f2c9a0", fontSize: k.FS(12.5), letterSpacing: ".3em", filter: "saturate(.8)" } }, "还没冲洗"),
               h("div", { style: { height: 8, margin: "10px 8px 0", background: "repeating-linear-gradient(90deg,#efe6d6 0 6px,transparent 6px 16px)", opacity: .55 } }),
-              f.caption ? h("div", { "data-wk": "driftcaption", style: { fontFamily: k.HAND, fontSize: k.FS(15), color: "#f2dcc0", padding: "12px 18px 0", lineHeight: 1.5 } }, "背面：" + flat(f.caption)) : null),
+              f.caption ? h("div", { "data-wk": "driftcaption", style: { fontFamily: k.HAND, fontSize: k.FS(15), color: "#f2dcc0", padding: "12px 18px 0", lineHeight: 1.5 } }, "背面：" + TX(f.caption)) : null),
           dev ? h("div", { style: { margin: "10px 6px 0" } }, lnk(th, k, "存到手机", () => saveKey(f.imgKey, "漂流相机-" + (i + 1), toast), "savedrift", true)) : null)),
         // 冲洗以后：一张一张便利贴贴在墙上
         dev ? h("div", { key: "notes", "data-wk": "driftnotes", style: { margin: "8px 0 24px" } },
@@ -584,7 +584,7 @@
         card("brief", "演什么", "演唱会、签售、话剧……也可以空着让TA自己想", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在排…" : d.stops.length ? "重新排一版" : "让TA排巡演", plan, "plan", busy)))),
-        d.stops.length ? card("stops", d.title ? flat(d.title) : "几站", d.stops.length + " 站" + (d.kind ? " · " + flat(d.kind) : ""), h("div", null,
+        d.stops.length ? card("stops", d.title ? TX(d.title) : "几站", d.stops.length + " 站" + (d.kind ? " · " + TX(d.kind) : ""), h("div", null,
           inp(d.title, v => set({ title: v }), "巡演名", "title", 1),
           d.stops.map((s, i) => h("div", { key: i, "data-wk": "tourrow", style: { display: "flex", gap: 6, alignItems: "center", marginTop: 10 } },
             h("div", { style: { flex: 1 } }, inp(s.city, v => setStop(i, { city: v }), "城市", "city", 1)),
@@ -624,11 +624,11 @@
               h("div", { style: { fontSize: k.FS(10), letterSpacing: ".2em", opacity: .85 } }, "站")),
             h("div", { style: { flex: 1, minWidth: 0, padding: "12px 14px", borderLeft: "2px dashed " + th.line } },
               h("div", { style: { fontSize: k.FS(19), fontWeight: 700 } }, TX(s.city)),
-              h("div", { style: { fontSize: k.FS(12), color: th.sub, marginTop: 2 } }, (s.venue ? flat(s.venue) + " · " : "") + flat(tour.kind || "巡演")))),
+              h("div", { style: { fontSize: k.FS(12), color: th.sub, marginTop: 2 } }, (s.venue ? TX(s.venue) + " · " : "") + TX(tour.kind || "巡演")))),
           h("div", { style: { position: "relative", borderRadius: 14, overflow: "hidden", boxShadow: "0 20px 40px -24px " + th.glow } }, h(Img, { k: s.done.stageKey, wk: "tourstage" }),
             h("div", { "data-wk": "tourmc", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "48px 16px 16px", background: "linear-gradient(180deg,rgba(12,7,22,0) 0%,rgba(12,7,22,.85) 70%)" } },
               h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 4 } }, "台上 · " + name),
-              h("div", { style: { fontSize: k.FS(15.5), fontWeight: 600, lineHeight: 1.55, color: "#fff" } }, "「" + flat(s.done.mc) + "」"))),
+              h("div", { style: { fontSize: k.FS(15.5), fontWeight: 600, lineHeight: 1.55, color: "#fff" } }, "「" + TX(s.done.mc) + "」"))),
           s.done.encore || s.done.fan ? h("div", { style: { display: "grid", gridTemplateColumns: s.done.encore && s.done.fan ? "1fr 1fr" : "1fr", gap: 10, marginTop: 10 } },
             s.done.encore ? h("div", { "data-wk": "tourencore", style: { padding: "11px 12px", borderRadius: 12, background: th.soft } },
               h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 4 } }, "安可"), h("div", { style: { fontSize: k.FS(12.5), lineHeight: 1.6 } }, TX(s.done.encore))) : null,
@@ -655,14 +655,14 @@
         tour.finale ? h("div", { key: "fin", "data-wk": "tourfinale", style: { margin: "10px 0 26px" } },
           h("div", { style: { position: "relative", padding: "34px 20px 26px", borderRadius: 18, overflow: "hidden", textAlign: "center", background: "radial-gradient(60% 70% at 50% 0%, rgba(255,240,210,.32) 0%, rgba(255,240,210,.08) 45%, rgba(0,0,0,0) 70%), linear-gradient(180deg,#1a0f2e 0%,#0c0716 100%)", border: "1px solid " + th.line } },
             h("div", { style: { fontSize: k.FS(11), color: th.accent, letterSpacing: ".4em", marginBottom: 10 } }, "谢 幕"),
-            h("div", { "data-wk": "tourspeech", style: { fontSize: k.FS(16), lineHeight: 1.8, color: "#fff", fontWeight: 500, whiteSpace: "pre-wrap" } }, "「" + flat(tour.finale.speech) + "」"),
+            h("div", { "data-wk": "tourspeech", style: { fontSize: k.FS(16), lineHeight: 1.8, color: "#fff", fontWeight: 500, whiteSpace: "pre-wrap" } }, "「" + TX(tour.finale.speech) + "」"),
             h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 12 } }, "—— " + name + "，在台上")),
           h("div", { style: { margin: "22px 4px 0", padding: "26px 22px 22px", background: "#fbf7f1", color: "#3a3340", borderRadius: 3, transform: "rotate(-0.6deg)", boxShadow: "0 18px 34px -18px rgba(0,0,0,.8)", fontFamily: k.HAND, fontSize: k.FS(16.5), lineHeight: 1.75, whiteSpace: "pre-wrap" } },
             h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#9a8fa8", letterSpacing: ".2em", marginBottom: 12 } }, "散场以后"),
             TX(tour.finale.letter), h("div", { style: { textAlign: "right", marginTop: 14 } }, "—— " + name))) : null,
         tour.stops.some(s => s.done) ? null : empty(name + " 在后台准备，点下面开第一场"),
         h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, lnk(th, k, "删掉这一轮巡演", del, "deltour"))
-      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "stop:" + next ? "在演…台上台下两张照片，要等一会儿" : "下一站：" + flat(tour.stops[next].city)),
+      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "stop:" + next ? "在演…台上台下两张照片，要等一会儿" : "下一站：" + TX(tour.stops[next].city)),
           big(busy === "stop:" + next ? "在演…" : "开这一场", goStop, "stop", !!busy))
         : !tour.finale ? big(busy === "fin" ? "在谢幕…" : "最后一场谢幕", finale, "finale", !!busy)
         : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一轮巡演结束了"));
@@ -672,7 +672,7 @@
       hero("TA 开巡演", "TA（或者几个人组个组合）是台上那个人。一站一张台上的照片、一张后台的照片，还有安可和台下的一件小事：台上的话对全场说，后台那几句只写给你；你可以跟着巡演走，每站递一句应援，最后一场谢幕会点你的名。", "排巡演一次，每站一次（两张图），谢幕一次"),
       list.length ? list.map(t => { const s0 = t.stops.find(s => s.done);
         return item(t.id, "touritem", () => setOpenId(t.id), h("div", { style: { width: 60, height: 80, borderRadius: 8, overflow: "hidden", flexShrink: 0, background: th.grad } }, s0 ? h(Img, { k: s0.done.stageKey, style: { height: "100%", objectFit: "cover" } }) : null),
-          flat(t.title), idsOf(t).map(nameOf).join("、") + (t.kind ? " · " + flat(t.kind) : ""), t.finale ? "谢幕了" : t.stops.filter(s => s.done).length + " / " + t.stops.length + " 站"); })
+          TX(t.title), idsOf(t).map(nameOf).join("、") + (t.kind ? " · " + TX(t.kind) : ""), t.finale ? "谢幕了" : t.stops.filter(s => s.done).length + " / " + t.stops.length + " 站"); })
         : empty("还没有，点下面开始")
     ], big(loadDraft() ? "接着排上次没开演的巡演" : "新的巡演", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], meGo: false, brief: "", title: "", kind: "", stops: [] }), "new"));
   }
@@ -766,7 +766,7 @@
               e.done.caps.map((c, j) => h("span", { key: j, style: { padding: "4px 11px", borderRadius: 8, background: CAP[j % CAP.length], color: "#fff", fontSize: k.FS(15), fontWeight: 900, transform: "rotate(" + (j % 2 ? 3 : -3) + "deg)", boxShadow: "0 4px 0 rgba(0,0,0,.2)", textShadow: "0 2px 0 rgba(0,0,0,.18)", WebkitTextStroke: "0.5px rgba(0,0,0,.15)" } }, TX(c))))),
           e.done.hot ? h("div", { "data-wk": "showhot", style: { display: "flex", alignItems: "center", gap: 8, marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "#fff", border: "1px solid " + th.line } },
             h("span", { style: { flexShrink: 0, padding: "1px 6px", borderRadius: 4, background: "#ff3b30", color: "#fff", fontSize: k.FS(11), fontWeight: 800 } }, "热"),
-            h("span", { style: { fontSize: k.FS(13), fontWeight: 600, minWidth: 0 } }, "#" + flat(e.done.hot) + "#")) : null,
+            h("span", { style: { fontSize: k.FS(13), fontWeight: 600, minWidth: 0 } }, "#" + TX(e.done.hot) + "#")) : null,
           e.done.move ? h("div", { "data-wk": "showmove", style: { marginTop: 10, padding: "10px 12px", borderRadius: 12, border: "1.5px dashed " + th.accent, fontSize: k.FS(12.5), lineHeight: 1.6 } },
             h("span", { style: { color: th.accent, fontWeight: 700, marginRight: 6 } }, "你这期"), TX(e.done.move)) : null,
           e.done.talks.map((x, j) => h("div", { key: j, "data-wk": "showtalk", style: { display: "flex", gap: 10, marginTop: 12, alignItems: "flex-start" } },
@@ -812,14 +812,14 @@
               h("span", { style: { fontSize: k.FS(14), fontWeight: 800 } }, p.who),
               h("span", { style: { color: th.accent, fontSize: k.FS(14) } }, love && !/不选|没选/.test(p.pick) ? "♥ →" : "·"),
               h("span", { style: { padding: "2px 10px", borderRadius: 999, background: love ? th.grad : th.soft, color: love ? "#fff" : th.accent, fontSize: k.FS(12.5), fontWeight: 700 } }, TX(p.pick))),
-            h("div", { style: { fontSize: k.FS(13.5), lineHeight: 1.65 } }, "「" + flat(p.why) + "」"))),
+            h("div", { style: { fontSize: k.FS(13.5), lineHeight: 1.65 } }, "「" + TX(p.why) + "」"))),
           show.finale.reveal ? h("div", { "data-wk": "showreveal", style: { margin: "16px 0 0", padding: "12px 14px", borderRadius: 18, background: "#f2f2f7" } },
             h("div", { style: { fontSize: k.FS(10.5), color: "#8e8e93", textAlign: "center", marginBottom: 6 } }, "匿名短信 · 发件人揭晓"),
             h("div", { style: { fontSize: k.FS(13.5), lineHeight: 1.6, color: "#1c1c1e" } }, TX(show.finale.reveal))) : null,
           show.finale.ending ? h("div", { style: { margin: "24px 6px 0", padding: "18px 0", borderTop: "1px solid " + th.line, borderBottom: "1px solid " + th.line, textAlign: "center", fontSize: k.FS(13.5), color: th.ink, lineHeight: 1.9, fontStyle: "italic", whiteSpace: "pre-wrap" } }, TX(show.finale.ending)) : null) : null,
         show.episodes.some(e => e.done) ? null : empty("嘉宾都到齐了，点下面录第一期"),
         h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, lnk(th, k, "删掉这一季", del, "delshow"))
-      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "ep:" + next ? "在录…要等半分钟左右" : "下一期：" + flat(show.episodes[next].name || "第 " + (next + 1) + " 期")),
+      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "ep:" + next ? "在录…要等半分钟左右" : "下一期：" + TX(show.episodes[next].name || "第 " + (next + 1) + " 期")),
           big(busy === "ep:" + next ? "在录…" : "录这一期", record, "record", !!busy))
         : !show.finale ? big(busy === "fin" ? "在录…" : love ? "录告白夜" : "录收官那一期", finale, "finale", !!busy || (love && meIn && !myPick))
         : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一季录完了"));

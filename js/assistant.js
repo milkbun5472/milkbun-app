@@ -1309,13 +1309,13 @@
     // 写长人设（她 2026-10-06：「可以写完整长文人设，边写边改」）：一篇几千字的人设 180 秒常常写不完——
     //   走流式（边写边收，连接不会因为久没动静被断）、给 10 分钟
     let sysText = buildSystem(ctx, text, history);
-    let raw = await callAI(active, sysText, msgs, { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined, logFrom: "秋秋" });
+    let raw = await callAI(active, sysText, msgs, { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined });
     let d = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {};
     // 它说要翻攻略（lookup）：把那几条正文递给它，再问一次——只有字面挑偏的时候才多花这一枪
     const M0 = MAN(), want = Array.isArray(d.lookup) ? d.lookup.map(x => String(x || "").replace(/[\[\]]/g, "").trim()).filter(id => M0 && M0.byId(id)).slice(0, 3) : [];
     if (want.length && !(Array.isArray(d.patches) && d.patches.length) && !(signal && signal.aborted)) {
       sysText = buildSystem(ctx, text, history, want);
-      raw = await callAI(active, sysText, msgs, { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined, logFrom: "秋秋" });
+      raw = await callAI(active, sysText, msgs, { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined });
       d = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {};
       d.looked = want;
     }
@@ -1334,7 +1334,7 @@
         const raw2 = await callAI(active, sysText, msgs.concat([{ role: "assistant", content: String(raw).slice(0, 60000) },
           { role: "user", content: "（系统：你上一条说有改动卡，但卡没写出来或者格式坏了，她那边一张都没收到。别重复说话，只把这一轮的改动稿重新发一遍："
             + "只输出 {\"reply\":\"\",\"patches\":[...]}。text 里的双引号一律写成 \\\"，换行写成 \\n。）" }]),
-          { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined, logFrom: "秋秋" });
+          { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined });
         let d2 = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw2) : extractJSON(raw2)) || {};
         if (!listOf(d2).length && /"target"\s*:/.test(raw2)) d2 = { patches: salvagePatches(raw2) };
         if (listOf(d2).length) d = Object.assign({}, d, { patches: listOf(d2), reply: d.reply || salvageField(raw, "reply") || "" });
@@ -1397,7 +1397,7 @@
         const raw3 = await callAI(active, sysText, msgs.concat([{ role: "assistant", content: String(raw).slice(0, 60000) },
           { role: "user", content: "（系统：你上一条说给了她一份文件，但文件没写出来或者格式坏了，她那边什么都没收到。别重复说话，只把这份文件完整地发一遍："
             + "只输出 {\"reply\":\"\",\"file\":{\"name\":\"…\",\"text\":\"…\"}}。text 里的双引号一律写成 \\\"，换行写成 \\n。）" }]),
-          { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined, logFrom: "秋秋" });
+          { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined });
         let d3 = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw3) : extractJSON(raw3)) || {};
         let f3 = fileOf(d3);
         if (!f3 && /"text"\s*:/.test(raw3)) { const t = salvageField(raw3, "text"); if (t.trim()) f3 = { name: salvageField(raw3, "name"), text: t }; }
@@ -1972,7 +1972,7 @@
         + "对了对了！主屏上还有个「秋秋小窝」，是本小鸟开的小集市：大家捏的主题、美化、世界书、人设都摆在那儿，看中了点一下就搬回来；自己的宝贝也能摆上去，有话想说就去留言板写一帖，啾！";
     return h("div", { "data-wk": "qqmsg", "data-me": "0", "data-part": "first", style: { display: "flex", alignItems: "flex-start", gap: 7, marginBottom: sm ? 11 : 14, marginTop: sm ? 0 : 6 } },
       h(QiuFace, { cfg: cfg, size: av, radius: 9 }),
-      h("div", { "data-wk": "qqbubble", "data-me": "0", style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: sm ? 12 : 13, color: t.ink, lineHeight: 1.75, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(text) : text)));
+      h("div", { "data-wk": "qqbubble", "data-me": "0", style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: sm ? 12 : 13, color: t.ink, lineHeight: 1.75, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, text));
   }
   function Bubbles(props) {
     const t = useTheme(), sm = !!props.compact, C = props.C, av = sm ? 24 : 30;
@@ -2063,7 +2063,7 @@
               width: "100%", textAlign: "left", padding: "9px 11px", marginTop: 6, borderRadius: 11,
               border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : t.bg2 } },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: on ? t.bg2 : t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, title),
-              sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", marginTop: 2, color: on ? t.bg2 : t.fog, opacity: on ? .75 : 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(sub) : sub)) : null);
+              sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", marginTop: 2, color: on ? t.bg2 : t.fog, opacity: on ? .75 : 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, sub) : null);
           };
           return h("div", { style: { padding: "14px 14px 4px", borderBottom: "1px solid " + t.line } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, "秋秋走哪条线路"),

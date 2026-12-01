@@ -5,7 +5,7 @@ const src = require("node:fs").readFileSync(require.resolve("../js/assistant.js"
 
 test("ask 带着放手信号进 callAI", () => {
   assert.match(src, /async function ask\(active, ctx, history, text, pic, signal\)/);
-  assert.match(src, /stream: true, signal: signal \|\| undefined(?:, logFrom: "[^"]*")? \}\)/);
+  assert.match(src, /stream: true, signal: signal \|\| undefined \}\)/);
 });
 test("叉掉的不算「没答上来」，留一颗重新生成", () => {
   assert.match(src, /cancelled: true, q: q,/);

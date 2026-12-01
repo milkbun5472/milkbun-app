@@ -45,17 +45,3 @@ test("兜底起名不从递过去的料里抠", () => {
   assert.match(eng, /filter\(l => !\/\^\\s\*【\/\.test\(l\) && !\/\^\\s\*\[·•\\-\]\\s\/\.test\(l\)\)/);
   assert.match(fs.readFileSync("js/app.js", "utf8"), /logLabel: "情侣空间·悄悄话"/);
 });
-// 她 2026-12-01「要」：iPhone 上调用栈认不出是谁叫的，所有调用都在调用处自己报名字（logFrom/logLabel/tag/use），
-//   不再靠「所在函数在 CALL_FN_LABEL 里」——那张表只在电脑上灵。转手的包装（runProbeRetry）除外：名字跟着叫它的人走
-test("每一处调用都在调用处自己报名字", () => {
-  const res = [];
-  for (const file of fs.readdirSync("js").filter(f => f.endsWith(".js"))) {
-    const L = fs.readFileSync("js/" + file, "utf8").split("\n");
-    L.forEach((ln, i) => { if (/^\s*\/\//.test(ln)) return; if (!/\b(runProbe|runProbeRetry|callAI)\(/.test(ln) || /function (runProbe|runProbeRetry|callAI)\b/.test(ln)) return;
-      // 提示词长、选项写在十几行之后的也算（看到下一处调用为止）
-      let j = i + 1; while (j < L.length && j < i + 60 && !/\b(runProbe|runProbeRetry|callAI)\(/.test(L[j])) j++;
-      if (/logFrom|logLabel|\btag:|\buse:/.test(L.slice(i, j).join(" "))) return;
-      res.push(file + ":" + (i + 1)); });
-  }
-  assert.deepStrictEqual(res, [], "这几处没自己报名字：选项里加 logFrom: \"功能·哪一步\"");
-});

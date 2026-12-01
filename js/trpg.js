@@ -1832,7 +1832,7 @@
       + "\n【主线各章】" + base.stages.map((x, i) => "第" + (i + 1) + "章:" + x.goal + (x.place ? "@" + x.place : "")).join(";")
       + (crew.length ? "\n\n" + crew.map(x => "【队友·" + x.name + " 人设】\n" + (x.persona || x.name)).join("\n\n") : "");
     let p = null;
-    try { p = parseObj(await callAI(api, sys, [{ role: "user", content: user }], { maxTokens: TOK_MAX, timeout: 300000, logFrom: "跑团" })); } catch (e) { p = null; }
+    try { p = parseObj(await callAI(api, sys, [{ role: "user", content: user }], { maxTokens: TOK_MAX, timeout: 300000 })); } catch (e) { p = null; }
     if (!p) return null;
     const party = base.party.map(m => Object.assign({}, m));
     (Array.isArray(p.feats) ? p.feats : []).forEach(f => {
@@ -1903,12 +1903,12 @@
             + (script.opening ? "\n剧本自带的开场:\n" + script.opening : "")
             + (hero ? "\n\n【这一局玩家扮演的主角(从主角池里抽中的)】" + hero : "")
             : (prior ? "\n\n【已经开过的团(务必避开,换皮重来也算重复)】" + prior : ""));
-        const raw = await callAI(api, sys, [{ role: "user", content: user }], { maxTokens: TOK_MAX, timeout: 300000, logFrom: "跑团" });
+        const raw = await callAI(api, sys, [{ role: "user", content: user }], { maxTokens: TOK_MAX, timeout: 300000 });
         let p = parseObj(raw);
         if (!p && (typeof failRetryOn !== "function" || failRetryOn())) {
           // 内容多半已经写出来了,只是没按 JSON——花一次小调用原样归类,不整局重烧
           const sys2 = "下面是一段已写好的内容,但没按要求输出 JSON。把它【原样整理】成这个形状:\n" + SHAPE_A + "\n【铁律】只搬运归类,一个字不改写;原文没有的字段留空。只输出 JSON,不要代码块。";
-          try { p = parseObj(await callAI(api, sys2, [{ role: "user", content: String(raw || "").slice(0, 10000) }], { maxTokens: TOK_MAX, timeout: 150000, logFrom: "跑团" })); } catch (e) { p = null; }
+          try { p = parseObj(await callAI(api, sys2, [{ role: "user", content: String(raw || "").slice(0, 10000) }], { maxTokens: TOK_MAX, timeout: 150000 })); } catch (e) { p = null; }
         }
         if (!p) throw new Error("模型没按 JSON 输出,也整理不回来" + rawHint(raw));
         const stages = (Array.isArray(p.stages) ? p.stages : []).map(s => typeof s === "string" ? { goal: s, hint: "" } : s && s.goal ? { goal: String(s.goal), hint: String(s.hint || ""), place: String(s.place || "").trim() } : null).filter(Boolean).slice(0, 6);
@@ -2151,7 +2151,7 @@
         const past = camps.filter(c => c.world === w.world).slice(0, 6).map(c => String(c.hook || "").slice(0, 40)).join(";");
         const sys = "基于下面这套【固定的世界与地图】开一局全新的跑团:世界观与区域节点一个字不许改,但主线、开局处境、开场全部另起——换时间点、换事件、换队伍被卷入的理由都行,幅度要大到一眼是另一个故事。主线 4-5 章分布在【不同区域】的节点上,每章两道坎(steps):要达成这章目标必须先过的两件具体、能失败的事,两道不是同一种。绝不复述以往开过的局。开场 choices 要给稳妥 safe、冒险 bold、队友主导 ally(单人团则 clever)三种真正不同的办法,写清 risk/payoff;siteActions 是开局地点独有的 2-3 件事。\n" + ABILITY_RULE + "\n只输出 JSON:" + SHAPE_W;
         const user = "【固定世界】" + w.world + "\n【固定地图】\n" + (w.regions || []).map(r => r.name + "(" + r.terrain + ")·节点:" + r.nodes.map(n => n.name).join("/")).join("\n") + "\n【玩家】" + uName + (members.length ? "\n" + members.map(ch => "【队友·" + ch.name + " 人设】\n" + personaOf(ch)).join("\n\n") : "") + (past ? "\n【这个世界已开过的局(务必避开)】" + past : "");
-        const p2 = parseObj(await callAI(props.active, sys, [{ role: "user", content: user }], { maxTokens: TOK_MAX, timeout: 300000, logFrom: "跑团" }));
+        const p2 = parseObj(await callAI(props.active, sys, [{ role: "user", content: user }], { maxTokens: TOK_MAX, timeout: 300000 }));
         if (!p2 || !String(p2.opening || "").trim()) throw new Error("这个世界的新故事没生成出来");
         const stages = (Array.isArray(p2.stages) ? p2.stages : []).map(x => x && x.goal ? { goal: String(x.goal), hint: String(x.hint || ""), place: String(x.place || "").trim() } : null).filter(Boolean).slice(0, 6);
         if (stages.length < 2) throw new Error("章节没生成够,再试一次");
@@ -2304,7 +2304,7 @@
       if (!job) return;
       sumBusyRef.current = true;
       try {
-        const raw = await callAI(props.active, SUMMARY_SYS, [{ role: "user", content: summaryUser(job) }], { maxTokens: TOK_MAX, timeout: 120000, logFrom: "跑团" });
+        const raw = await callAI(props.active, SUMMARY_SYS, [{ role: "user", content: summaryUser(job) }], { maxTokens: TOK_MAX, timeout: 120000 });
         const patch = summaryPatch(job, raw);
         if (!patch) return;
         update(list => list.map(x => x.id !== campId ? x : Object.assign({}, x, patch)));
@@ -2394,7 +2394,7 @@
         const tail = modeTail(camp, mode, { uName, extra, note, dice, scriptEv, wantLull, burst: burstNow, pressure: pressNow, ccTry });
         if (hist.length && hist[hist.length - 1].role === "user") hist[hist.length - 1] = { role: "user", content: hist[hist.length - 1].content + tail };
         else hist.push({ role: "user", content: "(继续)" + tail });
-        const raw = await callAI(props.active, sys, hist, { maxTokens: TOK_MAX, timeout: 300000, logFrom: "跑团" });
+        const raw = await callAI(props.active, sys, hist, { maxTokens: TOK_MAX, timeout: 300000 });
         const p = parseTurnPayload(raw);
         if (!p) throw new Error("守密人的话没能解析成剧情,已拦住协议原文;再按一次重试");
         update(list => list.map(c => {
@@ -2517,7 +2517,7 @@
         const hist = foldHist(camp.msgs.slice(camp.sumCount || 0)).slice(-24);
         if (text) hist.push({ role: "user", content: text });
         else if (!hist.length || hist[hist.length - 1].role !== "user") hist.push({ role: "user", content: "(就此刻补一笔)" });
-        const raw = await callAI(props.active, sys, hist, { maxTokens: TOK_MAX, ...LONG_WRITE, logFrom: "跑团" });
+        const raw = await callAI(props.active, sys, hist, { maxTokens: TOK_MAX, ...LONG_WRITE });
         if (text) {
           // 闲聊簇:她那句 + 队友接话,合成一条可折叠的气泡消息;失败就把话还给输入框,史里不留残尾
           const p = parseObj(raw);
@@ -2556,7 +2556,7 @@
       try {
         const sys = "你是这场跑团的守密人。玩家把手头线索拼成了一条推测。你【只】判断一件事:顺着它去查值不值得花功夫——绝不透露推测对错,绝不剧透真相与伏笔,note 里一个字的秘典内容都不许漏。只输出 JSON:{\"verdict\":\"worth 或 shaky(worth=值得验证;shaky=根基还不稳)\",\"note\":\"一句不剧透的点评(≤30字)\"}";
         const user = "【秘典(仅供你判断,绝不外泄)】真相:" + camp.dossier.truth + "\n翻转:" + camp.dossier.twist + "\n【已亮出的线索】" + (camp.clues.join(";") || "无") + "\n【玩家的推测】" + g.text;
-        const raw = await callAI(props.active, sys, [{ role: "user", content: user }], { maxTokens: TOK_MAX, timeout: 90000, logFrom: "跑团" });
+        const raw = await callAI(props.active, sys, [{ role: "user", content: user }], { maxTokens: TOK_MAX, timeout: 90000 });
         const p = parseObj(raw);
         if (!p || !p.verdict) throw new Error("守密人没给出判定" + rawHint(raw));
         const verdict = /worth|值得/.test(String(p.verdict)) ? "worth" : "shaky";
@@ -2572,7 +2572,7 @@
       setBusy(true); setBusyWhat("守密人在写终章…");
       try {
         const { sys, user } = epilogueAsk(camp, uName, forced, finalAct, personaBlocks(camp));   // 后日谈要照各人的口气说，人设和平时说话的样子跟每一拍同一份
-        const raw = await callAI(props.active, sys, [{ role: "user", content: user }], { maxTokens: TOK_MAX, timeout: 300000, logFrom: "跑团" });
+        const raw = await callAI(props.active, sys, [{ role: "user", content: user }], { maxTokens: TOK_MAX, timeout: 300000 });
         const p = parseObj(raw);
         if (!p || !Array.isArray(p.paras) || !p.paras.length) throw new Error("终章没写出来" + rawHint(raw));
         // 落幕成长骰(COC 式):这团用过且成功过的属性掷 d100,高于现值才 +5;
@@ -2806,7 +2806,7 @@
         h("div", { onClick: () => togglePanelSect(title), style: { display: "flex", alignItems: "center", gap: 6, padding: "7px 11px", borderBottom: shut ? "none" : "1px solid " + t.line, background: "rgba(46,38,29,.04)", cursor: "pointer" } },
           h("span", { style: { fontSize: "calc(11.5px * var(--app-fs, 1))", opacity: .85 } }, icon),
           h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, title),
-          hint ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(hint) : hint)) : h("span", { style: { flex: 1 } }),
+          hint ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, hint) : h("span", { style: { flex: 1 } }),
           right ? h("span", { onClick: e => e.stopPropagation() }, right) : null,
           h("span", { style: { fontSize: "calc(9px * var(--app-fs, 1))", color: t.fog, marginLeft: 4, display: "inline-block", transform: shut ? "rotate(-90deg)" : "none", transition: "transform .18s" } }, "▼")),
         shut ? null : h.apply(null, ["div", { style: { padding: "9px 11px 10px" } }].concat(kids)));

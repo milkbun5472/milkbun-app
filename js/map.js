@@ -804,7 +804,7 @@ function mapSubSkin(t) {
         }
         return h("div", { style: mapSubSkin(t), "data-wk": "mapworldpanel", "data-part": panel },
           h(Head, { zh: title, en: world.name, bg: "transparent", onBack: back }),
-          h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "2px 16px 30px" } }, (typeof transShow === "function" ? transShow(body) : body)));
+          h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "2px 16px 30px" } }, body));
       })() : null,
       adding ? h(NodeAdd, { world: world, characters: characters, busy: busy, onBack: function () { setAdding(false); },
         onAdd: function (r, nd) { return onAdd(r, nd); }, onGen: function (r, hint, fid) { onGen(r, hint, fid); } }) : null,

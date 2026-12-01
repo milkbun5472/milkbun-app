@@ -1769,7 +1769,7 @@
         h("button", { "data-wk": "nrsouppass", onClick: () => go("pass"), style: pill(t, false) }, "这轮不问")),
       isHost && !view.done && h("button", { "data-wk": "nrsoupgiveup", onClick: onReveal, style: Object.assign(pill(t, false), { alignSelf: "flex-start" }) }, soup ? "揭晓汤底（结束这一锅）" : "揭晓答案（结束这一局）"));
   }
-  function Note0({ t, text }) { return h("div", { "data-wk": "nrsetterpriv", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(text) : text)); }
+  function Note0({ t, text }) { return h("div", { "data-wk": "nrsetterpriv", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, lineHeight: 1.6 } }, text); }
   function GuessReplay({ rec }) {
     const t = useTheme(), G = GS(), r = rec.replay || {}, soup = rec.key === "haigui";
     return h("div", { style: { padding: "8px 16px", display: "flex", flexDirection: "column", gap: 10 } },
