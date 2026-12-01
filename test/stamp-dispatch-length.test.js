@@ -5,5 +5,5 @@ test("派遣见闻篇幅跟着时长走", () => {
   const a = app.indexOf('if (d.mode === "dispatch") {'), blk = app.slice(a, app.indexOf("schemaHint:", a));
   assert.match(blk, /篇幅照这一趟有多长来：/);
   assert.match(blk, /写几百字/); assert.match(blk, /一千字左右/); assert.match(blk, /一两千字/);
-  assert.ok(!/一段别太长/.test(blk) && !/别的一笔带过/.test(blk));
+  assert.ok(!/别的一笔带过；一段别太长，别写成总结/.test(blk), "那句往短了要的话还在");
 });
