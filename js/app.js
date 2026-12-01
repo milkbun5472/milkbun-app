@@ -42105,6 +42105,25 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     bar.appendChild(txt); bar.appendChild(btn);
     document.body.appendChild(bar);
   }
+  // 「这不是一台新手机」：一个角色都没有，但这台设备以前存过东西。赖着不走，要自己点掉。
+  function showNotNewBanner(fresh) {
+    if (document.getElementById("notNewBar") || document.getElementById("vaultDownBar")) return;
+    const bar = document.createElement("div");
+    bar.id = "notNewBar";
+    bar.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99999;background:#7f1d1d;color:#fff;" +
+      "padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;font-size:13px;line-height:1.7;box-shadow:0 2px 12px rgba(0,0,0,.3)";
+    const txt = document.createElement("div");
+    txt.textContent = "⚠️ 这里看着像一个新档，但这台设备以前是存过东西的。" +
+      (fresh ? "多半是打开的地址跟原来那个不一样，或者这个浏览器的网站数据被清掉过。" : "东西大概率还在，只是这一次读不出来。") +
+      " 现在千万别建角色、别导入、别点从云端恢复、别退出登录——在这个状态下动手才会把还活着的那份盖掉。" +
+      " 先对一下地址栏是不是原来那个，再把 app 彻底关掉（不是切后台）重开一次；开过云同步的，云上那份是安全的，你不手动推就盖不掉。";
+    const btn = document.createElement("button");
+    btn.textContent = "我知道了";
+    btn.style.cssText = "margin-top:8px;padding:6px 14px;border:0;border-radius:999px;background:#fff;color:#7f1d1d;font-size:13px";
+    btn.onclick = () => bar.remove();
+    bar.appendChild(txt); bar.appendChild(btn);
+    document.body.appendChild(bar);
+  }
   // 挂载之后再说——太早说的话 toast 还没挂起来
   setTimeout(() => {
     // 存档几乎全在本机 IDB：打不开时这台手机看起来是空的，而这段时间写的东西一律只留在内存里不落盘——必须说出来
@@ -42112,6 +42131,26 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   接着建角色、导入、点云端恢复——那几下才是真把还活着的那份盖掉的时刻
     //   （群友 2026-11-02：只剩「来这儿第 28 天」，人全没了）。改成赖着不走、要自己点掉。
     try { const st = typeof txtVaultState === "function" ? txtVaultState() : null; if (st && st.done && !st.ok) showVaultDownBanner(st.err); } catch (e) {}
+    // 「看着就是一台新手机」那一种（她 2026-12-01 群里：卡了一下之后存档、线路、API 全没了，
+    //   「直接开了一个新档一样」）。仓库【打开成功但读回来是空的】时上面那条红条一个字都不弹，
+    //   人看到的是一台正常的空手机，接着建角色、导入、点云端恢复——那几下才真把还活着的那份盖掉。
+    // 怎么分辨「真·第一次用」和「用过但读不出来」：x_txtvault 这个库是不是这一次开机才建出来的
+    //   （core.js 的 window.__idbFresh）；库是新的但本机那个戳还在＝换了地址或者网站数据被清过。
+    try {
+      const st2 = typeof txtVaultState === "function" ? txtVaultState() : null;
+      const vaultOk = !!(st2 && st2.done && st2.ok);
+      const empty = vaultOk && !(window.Cloud && window.Cloud.localMeaningful && window.Cloud.localMeaningful());
+      let stamped = false;
+      try { stamped = localStorage.getItem("qq_hadData") === "1"; } catch (e) {}
+      // ⚠️这个戳【只能住 localStorage】，不能进 IDB（no-small-warehouse 的例外，理由写在这儿）：
+      //   它要回答的正是「IDB 这会儿是空的／是新建的」，住进 IDB 就跟着一起空，等于没有。
+      //   它是本机游标（qq_ 前缀那一族），不进云、不进导出。
+      if (vaultOk && !empty) { try { localStorage.setItem("qq_hadData", "1"); } catch (e) {} }
+      if (empty) {
+        const fresh = !!(window.__idbFresh && window.__idbFresh.x_txtvault);
+        if (!fresh || stamped) showNotNewBanner(fresh);
+      }
+    } catch (e) {}
     // 自动落盘：她挑过文件夹才会动，没挑就什么都不做。只读存档、只写那个文件夹。
     try { if (window.AutoBackup) window.AutoBackup.start(); } catch (e) {}
     if (!window.__credentialVaultError) return;
