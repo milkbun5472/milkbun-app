@@ -20,7 +20,7 @@ const VARIANTS = {
     tailMe: "rgba(40,120,250,.52)", tailTa: "rgba(255,255,255,.32)", off: "-7.6px" },
   "晴空玻璃": { clear: `background:rgba(255,255,255,.80) !important;${BLUR(6, 1.4, 1.03)};box-shadow:inset 0 1px 1px #fff,0 0 0 .6px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.05) !important;border:none !important`,
     blue: `background:linear-gradient(180deg,rgba(60,160,255,.94),rgba(24,132,255,.94)) !important;${BLUR(6, 1.4, 1.03)};box-shadow:inset 0 1px 1px rgba(255,255,255,.45) !important;border:none !important;color:#fff !important;text-shadow:none !important`,
-    tailMe: "rgba(24,132,255,.94)", tailTa: "rgba(255,255,255,.80)", off: "-7px", tailBlur: true },
+    tailMe: "rgba(24,132,255,.94)", tailTa: "rgba(255,255,255,.80)", off: "-7px", tailBlur: true, tailEdge: true },
 };
 const G_BTN = `background:rgba(255,255,255,.55) !important;${BLUR(14, 1.8, 1.05)};box-shadow:${RIM()},0 3px 10px rgba(0,0,0,.10) !important;border:none !important`;
 const G_PANEL = `background:rgba(255,255,255,.62) !important;${BLUR(20, 1.8, 1.04)};box-shadow:${RIM()},0 8px 26px rgba(0,0,0,.12) !important;border:none !important`;
@@ -39,6 +39,8 @@ const I_HINT = ICON(`<path d='M12 4 L13.6 10.4 L20 12 L13.6 13.6 L12 20 L10.4 13
 
 const TAIL = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M 26 0 C 26 9 22 13 17.5 15 C 15 16.2 14.5 20 15.4 23 C 15.8 24.4 16.4 25.3 16.8 25.8 C 11.5 25.6 6 22 0.5 18 L 8 18 A18 18 0 0 0 26 0 Z'/></svg>`;
 const TAIL_L = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M 0 0 C 0 9 4 13 8.5 15 C 11 16.2 11.5 20 10.6 23 C 10.2 24.4 9.6 25.3 9.2 25.8 C 14.5 25.6 20 22 25.5 18 L 18 18 A18 18 0 0 1 0 0 Z'/></svg>`;
+const TAIL_EDGE = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M 26 0 C 26 9 22 13 17.5 15 C 15 16.2 14.5 20 15.4 23 C 15.8 24.4 16.4 25.3 16.8 25.8 C 11.5 25.6 6 22 0.5 18' fill='none' stroke='rgba(0,0,0,.13)' stroke-width='.7'/></svg>`;
+const TAIL_EDGE_L = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M 0 0 C 0 9 4 13 8.5 15 C 11 16.2 11.5 20 10.6 23 C 10.2 24.4 9.6 25.3 9.2 25.8 C 14.5 25.6 20 22 25.5 18' fill='none' stroke='rgba(0,0,0,.13)' stroke-width='.7'/></svg>`;
 const bubble = { myBg: "rgba(40,120,250,.48)", myText: "#fff", myBorder: "none", charBg: "rgba(255,255,255,.03)", charText: C.ink, charBorder: "none", radius: 18, shadow: "none", myAlpha: 100, charAlpha: 100 };
 const layout = { bubble: "bubble", avatar: "all", name: false, gap: "normal", time: "show" };
 const CIRC = (w) => `width:${w}px !important;min-width:${w}px !important;height:${w}px !important;border-radius:50% !important;padding:0 !important;font-size:0 !important;color:transparent !important`;
@@ -91,6 +93,10 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="1"]::after{right:0 !important;left:auto !important;background:${V.tailMe} !important;-webkit-mask:${svg(TAIL)} center/100% 100% no-repeat !important;mask:${svg(TAIL)} center/100% 100% no-repeat !important}
 [data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]::after{left:0 !important;right:auto !important;background:${V.tailTa} !important;-webkit-mask:${svg(TAIL_L)} center/100% 100% no-repeat !important;mask:${svg(TAIL_L)} center/100% 100% no-repeat !important}
 [data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"]{margin-bottom:8px !important}
+/* 尾巴也描那道浅边（她 2026-12-01）：只描外沿那条线，挨着气泡的那截不描；画在尾巴上面一层 */
+${V.tailEdge ? `[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"]::before{content:"" !important;position:absolute !important;bottom:-8px !important;width:26px !important;height:26px !important;z-index:2 !important;pointer-events:none !important;border:none !important;box-shadow:none !important;transform:none !important}
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]::before{left:0 !important;right:auto !important;background:${svg(TAIL_EDGE_L)} center/100% 100% no-repeat !important}
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="1"]::before{content:none !important}` : ""}
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:2px solid rgba(255,255,255,.7) !important;padding-left:8px !important;opacity:.8 !important}
 [data-wk="translatebody"]{border-top:1px solid rgba(255,255,255,.4) !important}
 [data-wk="translatebutton"]{border-radius:6px !important}
