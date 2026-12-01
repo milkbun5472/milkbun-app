@@ -4825,7 +4825,7 @@ function MiniPlayer({ song, playing, loading, onOpen, onToggle, onNext, onPrev, 
         h("div", { "data-wk": "block", style: { width: 3, height: 3, borderRadius: 999, background: "#f7f1e5", boxShadow: "0 0 0 1px rgba(0,0,0,.35)" } }))),
     // 歌名至少留 64px（她 2026-11-02：加了「上一首」就看不到歌名了——原来 minWidth:0，按钮一多先把它挤成零宽）
     !folded && h(React.Fragment, null, h("div", { "data-wk": "miniplayertitle", style: { flex: "1 1 auto", minWidth: 64, maxWidth: 118, marginLeft: 3 } },
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(song.title) : song.title)),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, song.title),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog || skinAlpha(ink, "8a"), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, song.artist || "")),
     // 上一首（群里 2026-11-02「能不能加一个上一首」）：跟下一首一个样子，镜过来
     onPrev ? h("button", { "aria-label": "上一首", onPointerDown: e => e.stopPropagation(), onClick: e => btnStop(e, onPrev), className: "active:opacity-60 shrink-0 flex items-center justify-center", style: { width: 28, height: 30 } },
@@ -10528,7 +10528,7 @@ function MomentMusic({ music }) {
     h("span", { style: { width: 34, height: 34, borderRadius: 8, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: t.ink, color: t.bg2, fontSize: 15,
       backgroundImage: music.song && music.song.cover ? "url(" + music.song.cover + ")" : "none", backgroundSize: "cover", backgroundPosition: "center" } }, music.song && music.song.cover ? "" : "♪"),
     h("span", { className: "flex-1 min-w-0" },
-      h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, (typeof transShow === "function" ? transShow(music.title) : music.title)),
+      h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, music.title),
       music.artist ? h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, music.artist) : null),
     h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, flexShrink: 0 } }, "▶ 听"));
 }
@@ -16775,7 +16775,7 @@ function CarvedCard({ m, onOpen }) {
       boxShadow: "0 2px 8px rgba(20,18,15,.10)" } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: "0.16em", color: t.fog } }, "刻了一首给你"),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, marginTop: 4, lineHeight: 1.3,
-        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: 4 } }, (typeof transShow === "function" ? transShow(m.title || "（这首）") : m.title || "（这首）")),
+        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: 4 } }, (m.title || "（这首）")),
       m.artist ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2,
         overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, m.artist) : null,
       // B 面刻字：TA为什么送这一首。没写就不占那一行。
