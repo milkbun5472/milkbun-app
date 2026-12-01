@@ -95,3 +95,10 @@ test("巡演、真人秀详情有路线图翻页：一站／一期一页，共�
   assert.match(story, /s\.done && i === page0 \? h\("div", \{ key: i, "data-wk": "tourstop"/);
   assert.match(story, /e\.done && i === page0 \? h\("div", \{ key: i, "data-wk": "showep"/);
 });
+test("巡演一站分三步各存一次：先写字落下，再拍台上、再拍后台；断了能补拍", () => {
+  const a = app.indexOf("  const tourStop = async"), b = app.indexOf("\n  const ", a + 10), body = app.slice(a, b);
+  assert.ok(!/tourDraw\(/.test(body), "开这一场那一枪只写字");
+  assert.match(story, /const shootInto = async \(at, which, tourNow\) =>/);
+  assert.match(story, /await shootInto\(at, "stage", fresh\(\)\);[\s\S]{0,120}await shootInto\(at, "back", fresh\(\)\);/);
+  assert.match(story, /"补拍台上这张"/); assert.match(story, /"补拍后台这张"/);
+});

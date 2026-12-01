@@ -20408,11 +20408,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       maxTokens: 16000, logFrom: "相机·巡演一站"
     });
     const stageIn = camInFrame(ids, d && d.stageIn).map(x => x.name), backIn = camInFrame(ids.concat(tour.meGo ? ["me"] : []), d && d.backIn).map(x => x.name);
-    const stageBlob = await tourDraw(tour, idx, "stage", camT(d && d.stage), camT(d && d.stageShot), stageIn);
-    const backBlob = await tourDraw(tour, idx, "back", camT(d && d.back), camT(d && d.backShot), backIn);
+    // 只写字（她 2026-12-01「巡演一次两张太慢了……写好存一次，拍第一张存一下，然后第二张」）：两张图由页面那头接着一张一张拍（tourReshoot），每一步各存一次
     const mcs = (Array.isArray(d && d.mcs) ? d.mcs : []).map(x => ({ who: camT(x && x.who) || c.name, line: camT(x && x.line) })).filter(x => x.line);
     const notes = (Array.isArray(d && d.notes) ? d.notes : []).map(x => ({ who: camT(x && x.who), text: camT(x && x.text) })).filter(x => x.text);
-    return { stageBlob, backBlob, stage: camT(d && d.stage), back: camT(d && d.back), mcs, mc: mcs.map(x => (many ? x.who + "：" : "") + x.line).join("\n"), encore: camT(d && d.encore), fan: camT(d && d.fan), notes, note: notes.map(x => x.text).join("\n"), stageShot: camT(d && d.stageShot), backShot: camT(d && d.backShot), stageIn, backIn };
+    return { stage: camT(d && d.stage), back: camT(d && d.back), mcs, mc: mcs.map(x => (many ? x.who + "：" : "") + x.line).join("\n"), encore: camT(d && d.encore), fan: camT(d && d.fan), notes, note: notes.map(x => x.text).join("\n"), stageShot: camT(d && d.stageShot), backShot: camT(d && d.backShot), stageIn, backIn };
   };
   // 巡演一站的一张照片：开这一场和「台上／后台单独重拍」（她 2026-12-01「能不能分开台上台下重拍」）共用
   //   台上：现场摄影师在台下或台侧拍的演出照，机位钉住（她 2026-12-01「巡演为啥还是自拍」：通用机位轮盘会掷到怼脸特写，一贴脸就读成了自拍）；没认出谁在台上就整组都上
