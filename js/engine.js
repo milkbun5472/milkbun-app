@@ -6032,8 +6032,10 @@ function gameChatSummaryContext(msgs) {
 }
 // 把一段群聊浓缩成一条群体记忆（第三人称，供存入记忆库）
 async function summarizeGroup(p, ctx, msgs) {
-  const text = msgs.map(m => (m.role === "user" ? ((ctx.profile && ctx.profile.name) || "用户") : m.role === "narration" ? "【旁白】" : m.senderName || "某人") + ": " + gameChatText(m)).join("\n");
-  const system = "把下面这段群聊浓缩成一句到几句第三人称的记忆，抓住关键事件、谁和谁的互动、达成的约定或情绪转折。简洁、具体、可复用。只输出正文。";
+  // 频道里干过的事（贴便利贴、置顶、记账……）是一行提示，不是谁说的话：标成【频道里】，里面的「你」是她
+  const uN = (ctx.profile && ctx.profile.name) || "用户";
+  const text = msgs.map(m => m.role === "system" && (m.kind === "chlink" || m.kind === "chfile") ? "【频道里】" + String(m.content || "").replace(/^你/, uN) : (m.role === "user" ? uN : m.role === "narration" ? "【旁白】" : m.senderName || "某人") + ": " + gameChatText(m)).join("\n");
+  const system = "把下面这段群聊浓缩成一句到几句第三人称的记忆，抓住关键事件、谁和谁的互动、达成的约定或情绪转折；【频道里】那几行是大家在这儿干过的事（贴了什么便利贴、置顶了什么、记了什么账、约了什么、建了改了哪份文件），值得记的一起写进去。简洁、具体、可复用。只输出正文。";
   return await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【群聊】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "总结群聊" });
 }
 // 从一段对话里抽取结构化记忆条目（自动生成，用户可再编辑/删除）

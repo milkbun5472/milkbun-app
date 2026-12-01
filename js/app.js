@@ -18204,14 +18204,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
                 if (nn && nn !== g0.chName) { renameGroup(groupId, channelGroupName(_sp, nn), spk.id); updateGroup(groupId, { chName: nn }); _say(spk.name + " 把频道名改成了 #" + nn); chpBump(_st, "rename"); }
                 if (ab && ab !== g0.chAbout) { updateGroup(groupId, { chAbout: ab }); _say(spk.name + " 把这里聊什么改成了「" + ab + "」"); if (!nn) chpBump(_st, "rename"); }
               }
-              if (item.pin && typeof item.pin === "object") { const k = chpFindMsg(_ms, item.pin.quote, 40); if (k >= 0) { chpPin(_st, _ms[k], spk.id); _say(spk.name + " 置顶了一句"); } }
+              if (item.pin && typeof item.pin === "object") { const k = chpFindMsg(_ms, item.pin.quote, 40); if (k >= 0) { chpPin(_st, _ms[k], spk.id); _say(spk.name + " 置顶了一句：「" + String(_ms[k].content || "").replace(/\s+/g, " ").slice(0, 40) + "」"); } }
               if (item.unpin && typeof item.unpin === "object") { const q = String(item.unpin.quote || "").trim(), pp = q && _st.pins.find(x => x.text.indexOf(q) >= 0); if (pp) { chpUnpin(_st, pp.key); _say(spk.name + " 取消了一条置顶"); } }
-              if (item.note && typeof item.note === "object" && chpCount(_st, "note") < CHP_CAP.note && String(item.note.text || "").trim()) { chpNoteAdd(_st, chpNoSelfName(item.note.text, spk.name), spk.id); chpBump(_st, "note"); _say(spk.name + " 往墙上贴了张便利贴"); }
+              if (item.note && typeof item.note === "object" && chpCount(_st, "note") < CHP_CAP.note && String(item.note.text || "").trim()) { chpNoteAdd(_st, chpNoSelfName(item.note.text, spk.name), spk.id); chpBump(_st, "note"); _say(spk.name + " 往墙上贴了张便利贴：「" + String(item.note.text).trim().slice(0, 40) + "」"); }
               // 在自己那张上「写一句」＝想再贴一张（她 2026-11-27：一个人好几天都往自己那张上续，墙上一直只有那一张）：今天还能贴就另贴一张新的
               let _scrib = item.scribble && typeof item.scribble === "object" ? item.scribble : null;
               if (_scrib) { const _own = chpNoteFind(_st, _scrib.on), _tx = String(_scrib.text || "").trim();
-                if (_own && _own.by === spk.id && _tx && chpCount(_st, "note") < CHP_CAP.note) { chpNoteAdd(_st, chpNoSelfName(_tx, spk.name), spk.id); chpBump(_st, "note"); _say(spk.name + " 往墙上贴了张便利贴"); _scrib = null; } }
-              if (_scrib) { const _nb = JSON.stringify(_st.notes); chpScribble(_st, _scrib.on, chpNoSelfName(_scrib.text, spk.name), spk.id); if (JSON.stringify(_st.notes) !== _nb) _say(spk.name + " 在墙上一张便利贴上写了一句"); }
+                if (_own && _own.by === spk.id && _tx && chpCount(_st, "note") < CHP_CAP.note) { chpNoteAdd(_st, chpNoSelfName(_tx, spk.name), spk.id); chpBump(_st, "note"); _say(spk.name + " 往墙上贴了张便利贴：「" + _tx.slice(0, 40) + "」"); _scrib = null; } }
+              if (_scrib) { const _nb = JSON.stringify(_st.notes); chpScribble(_st, _scrib.on, chpNoSelfName(_scrib.text, spk.name), spk.id); if (JSON.stringify(_st.notes) !== _nb) _say(spk.name + " 在墙上一张便利贴上写了一句：「" + String(_scrib.text || "").trim().slice(0, 30) + "」"); }
               if (item.tear && typeof item.tear === "object") { const n0 = _st.notes.length; chpTear(_st, item.tear.quote, spk.id, Date.now()); if (_st.notes.length < n0) _say(spk.name + " 撕掉了一张便利贴"); }
               if (item.song && typeof item.song === "object" && chpCount(_st, "song") < CHP_CAP.song) { const n0 = _st.playlist.length; chpSongAdd(_st, item.song.title, item.song.artist, spk.id); if (_st.playlist.length > n0) { chpBump(_st, "song"); _say(spk.name + " 往歌单里加了《" + String(item.song.title).slice(0, 30) + "》"); } }
               if (item.skip) { const tt = typeof item.skip === "object" ? item.skip.title : ""; chpSkipVote(_st, tt || (((chListenOf(groupId) || {}).song) || {}).title, spk.id); }
@@ -21046,8 +21046,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (msgs.length - lastSum < thresh) return;
     const toSum = msgs.slice(lastSum, msgs.length - buffer).filter(m => !isOocMsg(m) && contextAllowsMessage(m)); // OOC/失败诊断不进群记忆（计数窗口不变）
     if (!toSum.length || !active) return;
+    // 频道里干过的事也记（她 2026-12-01「自动总结记忆库记的时候要可以记他们便签文件之类的干过啥」）：
+    //   贴便利贴、置顶、记账、歌单、照顾小家伙、记下约定、建文件改文件……这些在聊天里是一行 chlink／chfile 提示；按时间夹进这一段一起总结。计数窗口照旧只数说的话
+    const _t0 = Number(toSum[0].ts || 0), _t1 = Number(toSum[toSum.length - 1].ts || 0);
+    const _acts = (groupChatsRef.current[groupId] || []).filter(m => m && m.role === "system" && (m.kind === "chlink" || m.kind === "chfile") && m.content && Number(m.ts || 0) >= _t0 && Number(m.ts || 0) <= _t1);
+    const _sumIn = _acts.length ? toSum.concat(_acts).sort((a, b) => Number(a.ts || 0) - Number(b.ts || 0)) : toSum;
     try {
-      const summary = await summarizeGroup(sumRoute(active), { profile }, toSum);
+      const summary = await summarizeGroup(sumRoute(active), { profile }, _sumIn);
       if (summary && summary.trim()) addMemEntry({ text: summary.trim(), tags: gTags(g), charIds: memOwners(g.memberIds), knownBy: (g.memberIds || []).slice(), source: "auto", groupId: g.id });
       saveGroupSettings(groupId, { lastSummarizedCount: msgs.length - buffer });
       toast("群聊已存入记忆库");
