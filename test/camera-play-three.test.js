@@ -110,3 +110,10 @@ test("巡演后台单人照不总是领头：前几站拍过谁告诉模型，�
   assert.match(app, /cast = storyCast\(\[ids\[idx % ids\.length\]\]\)/);
   assert.match(app, /这一站后台照里的人换一换，几个人轮着来/);
 });
+test("巡演谢幕后的信一人一段各自过翻译；早先合成一段的照「名字：」拆开", () => {
+  assert.match(app, /letters 是散场以后写给她的/);
+  const a = story.indexOf("  const splitByWho"), b = story.indexOf("  const scrollTopOf");
+  const f = new Function(story.slice(a, b) + ";return splitByWho;")();
+  assert.deepStrictEqual(f("裴照川：\nBonjour | 你好\n\n顾朝：\n宝宝", ["裴照川", "顾朝"], "X"), [{ who: "裴照川", text: "Bonjour | 你好" }, { who: "顾朝", text: "宝宝" }]);
+  assert.deepStrictEqual(f("一整段", ["裴照川"], "X"), [{ who: "X", text: "一整段" }]);
+});

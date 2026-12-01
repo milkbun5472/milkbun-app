@@ -456,6 +456,15 @@
       lnk(th, k, i > 0 ? "← 上一页" : "", () => i > 0 && onPick(keys[i - 1]), "prevpage", true, i <= 0),
       h("span", { style: { fontSize: k.FS(11.5), color: th.sub, alignSelf: "center" } }, (i + 1) + " / " + keys.length),
       lnk(th, k, i < keys.length - 1 ? "下一页 →" : "", () => i < keys.length - 1 && onPick(keys[i + 1]), "nextpage", true, i >= keys.length - 1)); };
+  // 早先几个人写在一整段里的（「某某：」开头一段一段），照名字拆回一人一段，各自过翻译；拆不出来就整段算一个人
+  const splitByWho = (text, names, fallback) => {
+    const t = String(text || ""), ns = (names || []).filter(Boolean).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    if (!ns.length) return [{ who: fallback, text: t }];
+    const re = new RegExp("(?:^|\\n)\\s*(" + ns.join("|") + ")\\s*[：:]\\s*", "g"), out = []; let m, last = null, idx = 0;
+    while ((m = re.exec(t))) { if (last) out.push({ who: last, text: t.slice(idx, m.index).trim() }); else if (t.slice(0, m.index).trim()) out.push({ who: fallback, text: t.slice(0, m.index).trim() }); last = m[1]; idx = re.lastIndex; }
+    if (last) out.push({ who: last, text: t.slice(idx).trim() });
+    return out.filter(x => x.text).length ? out.filter(x => x.text) : [{ who: fallback, text: t }];
+  };
   const scrollTopOf = wk => { try { const el = document.querySelector('[data-wk="' + wk + '"] .overflow-y-auto'); if (el) el.scrollTop = 0; } catch (e) {} };
 
   // 漂流相机：一台一次性相机按挑人的顺序传，每人轮流拍；没冲洗之前只看得到背面那句，冲洗了整卷一起亮出来
@@ -689,7 +698,7 @@
       const sendCheer = () => { const v = cheer.trim(); if (!v || last < 0) return; patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === last ? Object.assign({}, s, { cheer: v }) : s) })); setCheer(""); toast(next >= 0 ? "递过去了，下一站TA接得到" : "递过去了"); };
       const finale = async () => {
         if (busy) return; setBusy("fin");
-        try { const r = await props.onTourFinale(tour); setView("fin"); scrollTopOf("tourpage"); patch(t => Object.assign({}, t, { finale: { speeches: r.speeches || [], speech: r.speech, letter: r.letter, ts: Date.now() } })); }
+        try { const r = await props.onTourFinale(tour); setView("fin"); scrollTopOf("tourpage"); patch(t => Object.assign({}, t, { finale: { speeches: r.speeches || [], speech: r.speech, letters: r.letters || [], letter: r.letter, ts: Date.now() } })); }
         catch (e) { busyErr(toast, "没谢成幕")(e); } finally { setBusy(""); }
       };
       const del = () => confirmDo("删掉这一轮巡演？", "照片都会删掉（已经存到手机的不受影响）", async () => { await delImgs([].concat.apply([], tour.stops.map(s => s.done ? [s.done.stageKey, s.done.backKey] : []))); put(loadL(KEY).filter(t => t.id !== tour.id)); setOpenId(null); });
@@ -747,7 +756,9 @@
               h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 6 } }, "—— " + x.who)))),
           h("div", { style: { margin: "22px 4px 0", padding: "26px 22px 22px", background: "#fbf7f1", color: "#3a3340", borderRadius: 3, transform: "rotate(-0.6deg)", boxShadow: "0 18px 34px -18px rgba(0,0,0,.8)", fontFamily: k.HAND, fontSize: k.FS(16.5), lineHeight: 1.75, whiteSpace: "pre-wrap" } },
             h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#a08a76", letterSpacing: ".2em", marginBottom: 12 } }, "散场以后"),
-            TX(tour.finale.letter), h("div", { style: { textAlign: "right", marginTop: 14 } }, "—— " + name))) : null,
+            // 一人一段、各自过翻译（她 2026-12-01：合成一段时前一个人的译文把后一个人的话包了进去）；早先只有一整段的照旧
+            (tour.finale.letters && tour.finale.letters.length ? tour.finale.letters : splitByWho(tour.finale.letter, idsOf(tour).map(nameOf), name)).map((x, j) => h("div", { key: j, style: { marginTop: j ? 22 : 0 } },
+              TX(x.text), h("div", { style: { textAlign: "right", marginTop: 10 } }, "—— " + x.who))))) : null,
         tour.stops.some(s => s.done) ? null : empty(name + " 在后台准备，点下面开第一场"),
         pageNav(th, k, pages, page0, go, "tourpagenav"),
         h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, lnk(th, k, "删掉这一轮巡演", del, "deltour"))
