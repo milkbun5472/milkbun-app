@@ -54,3 +54,9 @@ test("漂流相机能提前冲洗：拍到两张以上就有按钮，冲洗时�
   assert.match(story, /!full && !dev && n >= 2 \? h\("div", \{ key: "early"/);
   assert.match(story, /onDriftDevelop\(Object\.assign\(\{\}, roll, \{ total: roll\.frames\.length \}\)\)/);
 });
+test("漂流相机冲洗后能重拍一张：只重新出图、跟拍照那一枪共用 driftDraw", () => {
+  assert.match(app, /const driftDraw = async \(roll, holder, photo, shot, inFrame\) =>/);
+  assert.match(app, /const driftReshoot = async \(roll, idx\) =>/);
+  assert.match(app, /const shot = await driftDraw\(roll, holder,/);
+  assert.match(story, /const reshoot = async i =>/);
+});

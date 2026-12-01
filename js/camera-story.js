@@ -488,6 +488,13 @@
           setMyFile(null); setMyCap(""); }
         catch (e) { busyErr(toast, "没放进去")(e); } finally { setBusy(""); }
       };
+      // 这张重拍（她 2026-12-01）：画面和背面那句不变，只重新出图；新的成了才删旧图
+      const reshoot = async i => {
+        if (busy) return; const old = roll.frames[i]; if (!old) return; setBusy("re:" + i);
+        try { const r = await props.onDriftReshoot(roll, i), key = await putImg("img_drift_", r.blob);
+          patch(t => Object.assign({}, t, { frames: t.frames.map((f, j) => j === i ? Object.assign({}, f, { imgKey: key, inFrame: r.inFrame }) : f) })); delImgs([old.imgKey]); }
+        catch (e) { busyErr(toast, "没重拍成")(e); } finally { setBusy(""); }
+      };
       const develop = async () => {
         if (busy) return; setBusy("dev");
         // 提前冲洗（她 2026-12-01「能不能搞可以提前结束」）：没拍满也能冲，这一卷就到已经拍的那几张为止
@@ -510,7 +517,9 @@
               h("div", { style: { margin: "0 18px", aspectRatio: "3 / 2", background: "linear-gradient(135deg,#5a3a22,#8a5a32 60%,#3b2616)", display: "flex", alignItems: "center", justifyContent: "center", color: "#f2c9a0", fontSize: k.FS(12.5), letterSpacing: ".3em", filter: "saturate(.8)" } }, "还没冲洗"),
               h("div", { style: { height: 8, margin: "10px 8px 0", background: "repeating-linear-gradient(90deg,#efe6d6 0 6px,transparent 6px 16px)", opacity: .55 } }),
               f.caption ? h("div", { "data-wk": "driftcaption", style: { fontFamily: k.HAND, fontSize: k.FS(15), color: "#f2dcc0", padding: "12px 18px 0", lineHeight: 1.5 } }, "背面：" + flat(f.caption)) : null),
-          dev ? h("div", { style: { margin: "10px 6px 0" } }, lnk(th, k, "存到手机", () => saveKey(f.imgKey, "漂流相机-" + (i + 1), toast), "savedrift", true)) : null)),
+          dev ? h("div", { style: { margin: "10px 6px 0", display: "flex", gap: 16 } },
+            f.by !== "me" && props.onDriftReshoot ? lnk(th, k, busy === "re:" + i ? "在重拍…" : "这张重拍", () => reshoot(i), "reshoot", false, !!busy) : null,
+            lnk(th, k, "存到手机", () => saveKey(f.imgKey, "漂流相机-" + (i + 1), toast), "savedrift", true)) : null)),
         // 冲洗以后：一张一张便利贴贴在墙上
         dev ? h("div", { key: "notes", "data-wk": "driftnotes", style: { margin: "8px 0 24px" } },
           h("div", { style: { textAlign: "center", fontSize: k.FS(12), color: th.sub, letterSpacing: ".3em", marginBottom: 14 } }, "— 冲洗出来以后 —"),

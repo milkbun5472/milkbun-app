@@ -20309,11 +20309,24 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       schemaHint: "{\"photo\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caption\":\"背面那句\"}",
       maxTokens: 12000, logFrom: "相机·漂流相机"
     });
-    // 没认出入镜的人就当拍的人自拍：每张都得有脸
-    let cast = camInFrame(roll.ids, d && d.inFrame); if (!cast.length) cast = [holder];
-    const film = "一次性胶片相机拍的一张：" + camT(d && d.photo) + "。胶片颗粒、闪光灯直打、颜色偏暖，像冲洗店洗出来的照片。";
-    const blob = await castShotBlob(cast, camShotScene(film, d && d.shot), { kind: cast.length > 1 ? "group" : cast[0].id === holder.id ? "self" : "other", popts: camShotOpts(d && d.shot) });
-    return { blob, by: holder.id, byName: holder.name, photo: camT(d && d.photo), shot: camT(d && d.shot), caption: camT(d && d.caption), inFrame: cast.map(x => x.name) };
+    const shot = await driftDraw(roll, holder, camT(d && d.photo), camT(d && d.shot), d && d.inFrame);
+    return { blob: shot.blob, by: holder.id, byName: holder.name, photo: camT(d && d.photo), shot: camT(d && d.shot), caption: camT(d && d.caption), inFrame: shot.inFrame };
+  };
+  // 照一张漂流相机的照片：拍照那一枪和「这张重拍」（她 2026-12-01「冲洗完能不能重拍啊为啥有些拍的那么丑」）共用
+  //   原来写的是「颗粒、闪光灯直打」，生图照字面去做，脸常被打得发白、发糊；现在写成冲洗店那种好看的胶片：颗粒细、闪光柔、脸清楚
+  //   没认出入镜的人就当拍的人自拍：每张都得有脸
+  const driftDraw = async (roll, holder, photo, shot, inFrame) => {
+    let cast = camInFrame(roll.ids, inFrame); if (!cast.length) cast = [holder];
+    const film = "一次性胶片相机拍的一张：" + photo + "。冲洗店洗出来的胶片照片：细细的颗粒、偏暖柔和的颜色，近处的人被闪光灯柔柔地照亮、背景稍暗；每个人照各自的长相拍，脸清楚、好看。";
+    const blob = await castShotBlob(cast, camShotScene(film, shot), { kind: cast.length > 1 ? "group" : cast[0].id === holder.id ? "self" : "other", popts: camShotOpts(shot) });
+    return { blob, inFrame: cast.map(x => x.name) };
+  };
+  // 重拍某一张：画面、背面那句都不动，只重新出图（不写字，只花一次生图）
+  const driftReshoot = async (roll, idx) => {
+    camNeedImg();
+    const f = roll.frames[idx]; if (!f) throw new Error("这一张找不到了");
+    const holder = (characters || []).find(c => c.id === f.by); if (!holder) throw new Error("你自己传的那张换一张就行");
+    return await driftDraw(roll, holder, camT(f.photo), camT(f.shot), f.inFrame);
   };
   // 冲洗：整卷一起看，每个人对这一卷说一句（看到自己被拍成什么样、看到别人回敬的那张），再给这一卷起个名字
   const driftDevelop = async (roll) => {
@@ -40375,7 +40388,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourFinale: tourFinale, onShowPlan: showPlan, onShowEp: showEp, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourFinale: tourFinale, onShowPlan: showPlan, onShowEp: showEp, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
      meName: userName(profile), meAvatar: profile && profile.avatarImage, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,
