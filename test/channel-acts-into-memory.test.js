@@ -20,3 +20,8 @@ test("他们贴便利贴、写一句、置顶时，提示行带上写了什么",
   assert.match(app, /_say\(spk\.name \+ " 置顶了一句：「"/);
   assert.match(app, /_say\(spk\.name \+ " 在墙上一张便利贴上写了一句：「"/);
 });
+test("主屏贴纸上她写的字原样摆，不挂译文", () => {
+  const c = fs.readFileSync(path.join(__dirname, "../js/components.js"), "utf8");
+  const a = c.indexOf("function HomeSticker({ s, t, preview })"), blk = c.slice(a, c.indexOf("function HomeStickerLayer(", a));
+  assert.ok(a > 0 && !/transShow/.test(blk));
+});

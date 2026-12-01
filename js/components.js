@@ -6160,6 +6160,7 @@ function stkTapeBg(type, tone) {
 // 胶带和自传图的宽度是【格子的百分比】，摆进 34px 的小方块里就只剩十几像素——
 // 看着不像胶带像一小段渣。预览里把它们撑满，画的还是同一个组件、同一份样式。
 function HomeSticker({ s, t, preview }) {
+  // 贴纸上的字是她自己写的，原样摆、不挂译文（她 2026-12-01「我的 my life 怎么又好了」：桌面装饰那次没把贴纸一起收）
   const k = homeStickerScale(s), tone = s.tone || "#8a6f52";
   // 一条长胶带歪几度，占的纵向高度就多出 宽×sinθ ——照 5px 的边距摆，上沿会被切平一道。
   // 这跟 v63.84 拍立得被切掉角是同一件事：**转过角的东西要按转完之后的框来留位置**。
@@ -6213,14 +6214,14 @@ function HomeSticker({ s, t, preview }) {
       padding: Math.round(3 * k) + "px " + Math.round(8 * k) + "px", background: stkA("#f6f1e6", .9),
       fontFamily: F_BODY, fontSize: Math.round(9 * k), lineHeight: 1.45, color: stkA(tone, 1), letterSpacing: ".08em",
       whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
-      (typeof transShow === "function" ? transShow(s.text || "第 01 号") : s.text || "第 01 号")), { maxWidth: preview ? "98%" : "86%" });
+      (s.text || "第 01 号")), { maxWidth: preview ? "98%" : "86%" });
   }
   if (s.type === "strip") {                       // 撕边纸条：上下两边是撕的，字随她写
     return wrap(h("div", { style: { background: stkA("#f2ebdd", .94), color: stkA(tone, 1),
       clipPath: "polygon(0 8%,6% 0,32% 6%,58% 0,84% 6%,100% 0,100% 92%,88% 100%,62% 94%,36% 100%,12% 94%,0 100%)",
       padding: Math.round(6 * k) + "px " + Math.round(9 * k) + "px", fontFamily: F_BODY,
       fontSize: Math.round(9.5 * k), lineHeight: 1.4, letterSpacing: ".03em", whiteSpace: "nowrap",
-      overflow: "hidden", textOverflow: "ellipsis" } }, (typeof transShow === "function" ? transShow(s.text || "　") : s.text || "　")), { maxWidth: preview ? "98%" : "88%" });
+      overflow: "hidden", textOverflow: "ellipsis" } }, (s.text || "　")), { maxWidth: preview ? "98%" : "88%" });
   }
   if (String(s.type).slice(0, 4) === "ico_") {
     const g = String(s.type).slice(4), d = HOME_STICKER_GLYPH[g], fill = HOME_STICKER_FILLED[g];
