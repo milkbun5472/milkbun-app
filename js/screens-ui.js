@@ -6469,6 +6469,8 @@ function NeteaseApiHelp({ toast }) {
       h("div", { style: p }, "③ 先验一下：浏览器打开 ", h("span", { style: mono }, "你的地址/search?keywords=周杰伦"), "，看到一大堆 JSON 就是通了；404 或报错就是没部署好，回第②步。"),
       h("div", { style: p }, "④ 回到这里点「配网易云搜索接口」，填到 .vercel.app 为止，后面什么都不加，保存。搜一首歌，搜得出来就接好了。"),
       h("div", { style: p }, "⑤ 接好以后这一块会多出「扫码登录」：用手机网易云 App 扫一扫，在手机上点确认，Cookie 就自动存好了（只存在这台设备）。过期了重扫一次。"),
+      // 手贴那条路也写在这儿（她 2026-12-01「这个攻略没写好，没说怎么弄 cookies」）：原来只藏在点开 Cookie 那一栏之后的折叠里
+      h("div", { style: p }, "⑥ 扫不了就手贴，要一台电脑：浏览器打开 music.163.com 登录 → 按 F12 → 上面一排点「应用」（Application；Safari、Firefox 叫「存储」，挤不下点最右边的「»」）→ 左边「Cookie」→ music.163.com → 找名字是 MUSIC_U 的那一行，双击「值」那一格整串复制。回到这里点「配账号 Cookie」粘进去，只粘那串值就行，前面会自动补上 MUSIC_U=；保存后点「测登录」，显示你的昵称就连上了。贴完别在网页上点退出登录，一退这串就作废，关掉网页就好。"),
       h("div", { style: Object.assign({}, p, { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", marginTop: 6 }) }, "别用别人现成的公共接口：Cookie 就是你网易云账号的钥匙。搜得到放不了多半是没登录或 Cookie 过期；有些歌是版权下架，会员也放不了。Vercel 的地址常被网易云封，哪天突然全不行了，删掉重新部署一次换个地址。"),
       h("div", { style: Object.assign({}, p, { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" }) }, "嫌麻烦：上面音乐源直接选「GD 音乐台 · 免 Cookie 试用」，不用接口也不用登录。")) : null);
 }
