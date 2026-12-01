@@ -10578,6 +10578,8 @@ function MomentCompose({
   // pics0：从聊天多选「发到朋友圈」带过来的那几张（已经是存好的图引用），一进来就配上
   const [withImg, setWithImg] = useState(!!(pics0 && pics0.length));
   const [img, setImg] = useState("");
+  // 没挑真图时，那句画面是当假图片发，还是照它画出来（跟聊天里「只发文字描述／生成我的自拍」同一个分法）
+  const [imgMode, setImgMode] = useState("describe");
   // 从相册选的真图，一次最多 9 张；只有一张时照旧走 image 那一格
   const [pics, setPics] = useState(() => (pics0 || []).slice(0, 9));
   const [vis, setVis] = useState("all");
@@ -10620,6 +10622,7 @@ function MomentCompose({
     onPost({
       content: body,
       image,
+      genImage: !realPics.length && imgMode === "gen",
       images: realPics.length > 1 ? realPics : null,
       visibleTo: vis === "pick" ? [...new Set([...sel, ...remind])] : null,   // 提醒了谁，谁就得看得见
       hiddenFrom: vis === "hide" ? sel.filter(id => !remind.includes(id)) : null,
@@ -10701,10 +10704,14 @@ function MomentCompose({
           pics.map((d, i) => h("div", { key: i, className: "relative", style: { width: 72, height: 72 } },
             h("img", { src: typeof resolveImg === "function" ? resolveImg(d) : d, style: { width: 72, height: 72, objectFit: "cover", borderRadius: 8, display: "block" } }),
             h("button", { "aria-label": "去掉这张", onClick: () => setPics(p => p.filter((_, j) => j !== i)), className: "absolute active:opacity-70", style: { top: -8, right: -8, width: 24, height: 24, borderRadius: 999, background: t.ink, color: "#fff", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", display: "flex", alignItems: "center", justifyContent: "center" } }, "×"))))
-      : h("input", {
+      : h("div", null,
+    h("div", { "data-wk": "mocomposeimgmode", className: "flex gap-2 mb-2", style: { background: t.bg, borderRadius: 11, padding: 4 } },
+      [["describe", "只发文字描述"], ["gen", "照这句画出来"]].map(([id, label]) => h("button", { key: id, "data-on": imgMode === id ? "1" : "0", onClick: () => setImgMode(id), className: "flex-1 active:opacity-75",
+        style: { padding: "8px 5px", borderRadius: 8, border: "none", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: imgMode === id ? 700 : 400, color: imgMode === id ? t.bg2 : t.fog, background: imgMode === id ? t.ink : "transparent" } }, label))),
+    h("input", {
     value: img,
     onChange: e => setImg(e.target.value),
-    placeholder: "写一句画面（配了图像 API 会照这句画出来），或者点上面从相册选真图",
+    placeholder: imgMode === "gen" ? "写一句画面，发出去就照这句画（要配好图像 API）" : "这张图里拍到了什么（发出去是一张只有描述的照片）",
     className: "w-full outline-none px-3 py-2 mb-2 rounded-lg",
     style: {
       fontFamily: F_BODY,
@@ -10713,7 +10720,7 @@ function MomentCompose({
       color: t.ink,
       border: `1px solid ${t.line}`
     }
-  })),
+  }))),
   withLoc && h("div", { "data-wk": "molocpick", className: "mb-2 flex items-center gap-2" },
     h("span", null, "📍"),
     h("input", { value: loc, onChange: e => setLoc(e.target.value), maxLength: 40, placeholder: locBusy ? "在找你在哪…" : "写个地方，比如「家楼下的咖啡店」", className: "flex-1 outline-none px-3 py-2 rounded-lg",
@@ -11238,7 +11245,7 @@ function MomentsFeed({
             h("div", { className: "flex", style: { gap: 6, overflowX: "auto", overscrollBehaviorX: "contain", WebkitOverflowScrolling: "touch", scrollbarWidth: "none", paddingBottom: 2 } },
               [{ id: null, name: "全部" }].concat(ms).map(mk => { const on = maskView === mk.id;
                 return h("button", { key: String(mk.id), "data-on": on ? "1" : "0", onClick: () => { setMaskView(mk.id); setCamOpen(false); }, style: { padding: "4px 10px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flexShrink: 0 } }, mk.id === null ? "全部" : mk.name); }))); })(),
-        h("div", { style: { padding: "6px 14px 8px", borderTop: "1px solid " + t.line } }, h(MomentAutoImgSwitch, null), h(MyMomentAutoImgSwitch, null))) : null,
+        h("div", { style: { padding: "6px 14px 8px", borderTop: "1px solid " + t.line } }, h(MomentAutoImgSwitch, null))) : null,
       maskView !== null ? h("button", { "data-wk": "momaskchip", onClick: () => setMaskView(null), style: { position: "absolute", top: 16, left: 14, padding: "5px 11px", borderRadius: 999, background: "rgba(0,0,0,.35)", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } },
         "只看「" + (((window.__momentMasks ? window.__momentMasks() : []).find(x => x.id === maskView) || {}).name || "这张面具") + "」 ×") : null,
       h("div", { className: "flex items-end", style: { position: "absolute", right: 16, bottom: -30, gap: 12 } },
@@ -11550,9 +11557,8 @@ function MomMuteToggle({ id }) {
       style: { minHeight: 40, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, background: "transparent", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: on ? t.accent : t.sub } },
       on ? "已不看 · 点一下恢复" : "不看 TA 的朋友圈"));
 }
-// 角色发的、她自己发的分两个开关（群友 2026-12-01「我和角色的能不能分开，只想看他们自己生图，不想我自己的」）
+// 这颗只管角色发的；她自己发的那条画不画，发的时候在编辑框里挑（群友 2026-12-01「我和角色的能不能分开」）
 function MomentAutoImgSwitch() { return h(AutoImgSwitch, { storeKey: "x_momentAutoImg", label: "TA 们发的自动配图" }); }
-function MyMomentAutoImgSwitch() { return h(AutoImgSwitch, { storeKey: "x_myMomentAutoImg", label: "我发的自动配图", def: true }); }
 // 「不看 TA 的朋友圈」（群友 2026-10-31）：她这边刷朋友圈时把这几位的藏起来；TA 照常发，TA 那头什么都不知道。
 function momMutedIds() { try { const v = loadJSON("x_momMute", []); return Array.isArray(v) ? v.map(String) : []; } catch (e) { return []; } }
 // 朋友圈个人页（仿微信「我的相册/TA 的朋友圈」）：封面 + 头像 + 签名 + 此人所有动态；me 可发/删/换封面
