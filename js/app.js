@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.532";
+const APP_VERSION = "v90.533";
 // 半新半旧那种坏（她 2026-11-30：「531 又突然能打开了，不知道是不是其实部分拿到了 532」）：
 //   index.html 带一个版本号、这里带一个，壳里拿到的可能是两个版本的组合——
 //   新页面去调旧脚本里还不存在的东西，表现就是主屏画着、什么都点不动；
