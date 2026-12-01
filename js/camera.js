@@ -672,7 +672,7 @@
            props.onMoviePlan && ["movie", "电影", "主演一部片：海报、剧照、台词", "linear-gradient(135deg,#2b2030 0%,#5a3a4c 60%,#a8705a 100%)", I.movie, "#f4ede3"],
            props.onWorldsPlan && ["worlds", "平行人生", "换个世界的TA，一张写真一封信", "linear-gradient(135deg,#7fb4ff 0%,#a98bff 60%,#e6a7f0 100%)", I.worlds, "#fff"],
            props.onDriftShot && ["drift", "漂流相机", "一台胶片机在几个人手里传，拍完一起冲洗", "linear-gradient(135deg,#b8562a 0%,#e8873e 55%,#f2c46c 100%)", I.drift, "#fff"],
-           props.onTourPlan && ["tour", "巡演", "TA 当明星：台上一张，后台一张写给你", "linear-gradient(135deg,#2a0c12 0%,#8e1f2c 55%,#c9925a 100%)", I.tour, "#fff"],
+           props.onTourPlan && ["tour", "巡演", "TA 当明星：台上一张，后台一张写给你", "#6e1a26", I.tour, "#fff"],
            props.onShowPlan && ["show", "真人秀", "录一季综艺，题材自己挑：剧照、花字、弹幕", "linear-gradient(135deg,#ff5f9e 0%,#ff8f6b 55%,#ffc24b 100%)", I.show, "#fff"]
           ].filter(Boolean).map(([part, zh, sub, g, ic, ink]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
             style: { width: "100%", position: "relative", overflow: "hidden", border: "none", borderRadius: 22, padding: "16px 18px", marginBottom: 10, textAlign: "left", color: ink, background: g, boxShadow: "0 12px 26px -16px rgba(80,30,60,.6)", display: "flex", alignItems: "center", gap: 14 } },
