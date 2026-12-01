@@ -35,3 +35,8 @@ test("真人秀：题材自己挑、每期重录、她写这期行动、匿名�
   assert.match(story, /发件人：" \+ \(show\.finale \? e\.done\.sms\.from : "收官那期揭晓"\)/);
   assert.match(app, /const showLove = show =>/);
 });
+test("漂流相机每张都有人：没有不带人的那一枝", () => {
+  const body = app.slice(app.indexOf("const driftShot = async"), app.indexOf("const driftDevelop = async"));
+  assert.ok(!/buildScenePrompt/.test(body));
+  assert.match(body, /if \(!cast\.length\) cast = \[holder\];/);
+});

@@ -20280,16 +20280,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       instruction: "一台一次性胶片相机在 " + names.join("、") + " 之间按顺序传着拍，拍完一整卷才一起冲洗。" + (camT(roll.brief) ? "这一卷的主题：「" + camT(roll.brief) + "」。" : "")
         + "现在相机在你手里，这是这一卷的第 " + (idx + 1) + " 张，一共 " + roll.total + " 张。\n"
         + (done.length ? "【前面的人拍了这些】（还没冲洗，你只知道谁拍了什么、背面贴了哪句）\n" + done.map((f, i) => "- 第" + (i + 1) + "张，" + f.byName + " 拍的：" + f.photo + (f.caption ? "；背面贴着「" + f.caption + "」" : "")).join("\n") + "\n" : "")
-        + "拍什么、拍谁由你定：可以拍自己、拍同一卷里的别人、拍手边的东西，也可以接着前面哪一张往下拍、回敬一张。"
-        + "photo 写这张拍的是什么画面；inFrame 是画面里的人（名字数组，没人就空数组）；caption 是你贴在这张背面的一句，后面拿到相机的人和冲洗后看的人都看得到。\n"
+        + "这一卷拍的全是人（她 2026-11-30「必须要有人，不准风景照」）：每张至少有一个人入镜——自拍、偷拍同一卷里的别人、拉着谁合照都行，也可以接着前面哪一张往下拍、回敬一张。"
+        + "photo 写这张拍的是什么画面；inFrame 是画面里的人（名字数组，至少一个）；caption 是你贴在这张背面的一句，后面拿到相机的人和冲洗后看的人都看得到。\n"
         + CAM_SHOT_SPEC + camRecentShots(done.map(f => f.shot)) + "\n" + tripCastLines(roll.ids.filter(i => i !== "me"), roll.ids.indexOf("me") >= 0, uName),
       schemaHint: "{\"photo\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caption\":\"背面那句\"}",
       maxTokens: 12000
     });
-    const cast = camInFrame(roll.ids, d && d.inFrame), film = "一次性胶片相机拍的一张：" + camT(d && d.photo) + "。胶片颗粒、闪光灯直打、颜色偏暖，像冲洗店洗出来的照片。";
-    let blob;
-    if (cast.length) blob = await castShotBlob(cast, camShotScene(film, d && d.shot), { kind: cast.length > 1 ? "group" : cast[0].id === holder.id ? "self" : "other", popts: camShotOpts(d && d.shot) });
-    else { const o = await generateSelfieImage(buildScenePrompt(holder, film, { body: false }), null, { size: "1024x1536" }); blob = await imgOutBlob(o); if (!blob) throw new Error((o && o.err) || "没出图"); }
+    // 没认出入镜的人就当拍的人自拍：每张都得有脸
+    let cast = camInFrame(roll.ids, d && d.inFrame); if (!cast.length) cast = [holder];
+    const film = "一次性胶片相机拍的一张：" + camT(d && d.photo) + "。胶片颗粒、闪光灯直打、颜色偏暖，像冲洗店洗出来的照片。";
+    const blob = await castShotBlob(cast, camShotScene(film, d && d.shot), { kind: cast.length > 1 ? "group" : cast[0].id === holder.id ? "self" : "other", popts: camShotOpts(d && d.shot) });
     return { blob, by: holder.id, byName: holder.name, photo: camT(d && d.photo), shot: camT(d && d.shot), caption: camT(d && d.caption), inFrame: cast.map(x => x.name) };
   };
   // 冲洗：整卷一起看，每个人对这一卷说一句（看到自己被拍成什么样、看到别人回敬的那张），再给这一卷起个名字
