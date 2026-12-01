@@ -2087,12 +2087,16 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
   });
   const [error, setError] = useState("");
   const importRef = useRef(null), importLock = useRef(false);
+  // 正文框跟着字长高、不在框里自己滚（她 2026-12-01「编辑页里光标多选，每次都跳回最前面」）：
+  //   iOS 在会自己滚的小框里拖选区，选区一动框就弹回第一行；框长到全文那么高，滚的是整页，选区就稳了
+  const payloadRef = useRef(null);
   const [importing, setImporting] = useState(false);
   // 一次导进好几条（json 多条、批量选好几份）：先停在这一页，下面那套「给谁看·分类·去哪儿」照单条一样挑，
   //   挑好了对这几条一次生效（她 2026-11-27：原来默默存成谁都看得到，开两个世界的设定互相串）
   const [many, setMany] = useState(null);   // { list, name }
   const askMany = (list, name) => { setMany({ list, name }); setF(x => Object.assign({}, x, { folder: String(name || "").replace(/\.json$/i, "").trim().slice(0, 30) })); setError(""); };
   const [importError, setImportError] = useState("");
+  useEffect(() => { if (payloadRef.current && typeof fitTextarea === "function") fitTextarea(payloadRef.current, 100000); }, [many, importing]);
   const importDocument = async e => {
     const input = e.target, files = Array.from((input.files) || []), file = files[0];
     input.value = "";
@@ -2189,7 +2193,7 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
     f.category === "生图" ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, marginTop: 8 } },
       "「生图」只在画图时用：拼进发给图像接口的画面要求，聊天、线下这些地方一个字都不带。适合画风、配色、这个世界的服装建筑。选「每次常驻」就张张都带；选「按话题触发」时关键词对的是这张图的画面描述。下面「去哪几处」对它不起作用。") : null,
     many ? null : lbl("交给模型的正文", f.category === "照做" ? "写清楚什么时候、发什么、照什么格式；网页小卡的模板整块贴进来" : "只写事实、背景或规则；模型看到的是这里，不是标题"),
-    many ? null : h("textarea", { "data-wk": "textarea", value: f.payload, onChange: e => { set({ payload: e.target.value }); setError(""); }, rows: 6, placeholder: "例如：港口城每晚十一点宵禁，钟声后只有持银色通行证的人可以上街。", style: Object.assign({}, field, { resize: "vertical", minHeight: 132, lineHeight: 1.65 }) }),
+    many ? null : h("textarea", { ref: payloadRef, "data-wk": "textarea", value: f.payload, onChange: e => { set({ payload: e.target.value }); setError(""); if (typeof fitTextarea === "function") fitTextarea(e.target, 100000); }, rows: 6, placeholder: "例如：港口城每晚十一点宵禁，钟声后只有持银色通行证的人可以上街。", style: Object.assign({}, field, { resize: "none", minHeight: 132, lineHeight: 1.65 }) }),
     lbl("谁能拿到", "不选角色就是公共设定；绑定后只有该角色本人或有 Ta 在场的群聊能拿到"),
     h(LoreWhoPick, { charIds: f.charIds, characters: characters, onChange: ids => set({ charIds: ids }) }),
     many ? null : lbl("什么时候出现", "常驻适合核心世界规则；触发适合只在谈到某件事时才需要的背景"),
