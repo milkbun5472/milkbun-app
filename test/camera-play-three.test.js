@@ -13,7 +13,7 @@ test("三样都留草稿（跟旅行同一个 useDraft）", () => {
   for (const k of ["x_driftDraft", "x_tourDraft", "x_showDraft"]) assert.match(story, new RegExp('useDraft\\("' + k + '"'));
 });
 test("漂流相机没冲洗之前照片盖着", () => {
-  assert.match(story, /dev \? h\("div", \{ style: \{ padding: 10/);
+  assert.match(story, /dev \? h\("div", \{ style: \{ position: "relative", width: "84%"/);
   assert.match(story, /"data-wk": "driftunseen"/);
 });
 test("巡演：好几个人、她跟着去、每站重拍、安可和台下", () => {
@@ -32,7 +32,7 @@ test("真人秀：题材自己挑、每期重录、她写这期行动、匿名�
   assert.match(story, /const GENRES = \[/);
   assert.match(app, /const showEp = async \(show, idx, move\) =>/);
   assert.match(story, /"redoep"/);
-  assert.match(story, /发件人：" \+ \(show\.finale \? e\.done\.sms\.from : "收官那期揭晓"\)/);
+  assert.match(story, /show\.finale \? "发件人：" \+ e\.done\.sms\.from : "发件人收官那期揭晓"/);
   assert.match(app, /const showLove = show =>/);
 });
 test("漂流相机每张都有人：没有不带人的那一枝", () => {
