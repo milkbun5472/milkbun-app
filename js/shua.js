@@ -238,7 +238,7 @@
     const toggle = id => setPick(p => p.indexOf(id) >= 0 ? p.filter(x => x !== id) : p.concat([id]).slice(0, PICK_MAX));
     // ⚠️按不了的时候字色跟着皮走（2026-10-07 群友截图：横着看那套底是白的，白字压白底，「正在刷…」整个看不见，像卡死了）
     const big = (title, sub, fn, dis) => h("button", { "data-wk": "shuabig", onClick: fn, disabled: dis, className: "w-full text-left active:opacity-80", style: { borderRadius: 16, padding: "16px 18px", background: dis ? P.field : "linear-gradient(120deg,#fe2c55,#7a3cff)", color: dis ? P.ink : "#fff", border: "1px solid " + (dis ? P.line : "transparent"), opacity: dis ? .75 : 1 } },
-      h("div", { "data-wk": "shuabigtitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))" } }, title), h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", opacity: .85, marginTop: 4 } }, sub));
+      h("div", { "data-wk": "shuabigtitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))" } }, title), h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", opacity: .85, marginTop: 4 } }, (typeof transShow === "function" ? transShow(sub) : sub)));
     return h("div", { "data-wk": "shuarefresh", className: "h-full flex flex-col", style: { background: "radial-gradient(120% 60% at 50% -10%," + P.glow + ",rgba(0,0,0,0) 60%)," + P.bg } },
       h(Head, { zh: "刷新", bg: "transparent", ink: P.ink, onBack: onBack }),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5", style: { paddingBottom: 30 } },

@@ -521,7 +521,7 @@ function MailView({ d, char, t, onBack, onRefresh, refreshing, onPeek, drive }) 
           }, x.zh + (n ? " " + n : ""));
         })),
       null),
-    h("div", { className: "flex-1 min-h-0 overflow-y-auto px-4", style: { paddingBottom: COMPOSER_PAD_BOTTOM, background: "#fff" } }, body),
+    h("div", { className: "flex-1 min-h-0 overflow-y-auto px-4", style: { paddingBottom: COMPOSER_PAD_BOTTOM, background: "#fff" } }, (typeof transShow === "function" ? transShow(body) : body)),
     detail);
 }
 
@@ -1189,7 +1189,7 @@ function PhoneLookSettings({ char, look, onPatch, onBack, t }) {
       })),
       h("div", { className: "flex-1 min-w-0" },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, title),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.fog, marginTop: 4 } }, sub),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.fog, marginTop: 4 } }, (typeof transShow === "function" ? transShow(sub) : sub)),
         h("div", { className: "flex items-center", style: { gap: 12, marginTop: 10 } },
           h("label", { className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: tone.glyph, cursor: "pointer" } }, ref ? "更换" : "选一张图",
             h("input", { type: "file", accept: "image/*", style: { display: "none" }, onChange: e => { const el = e.target; phonePickLookImage(e.target.files && e.target.files[0], v => openWallPreview({ src: phoneImage(v) || v, kind: kind === "lockWallpaper" ? "phonelock" : "phonehome", onUse: () => onPatch({ [kind]: v }), onRepick: () => el.click() })); } })),
@@ -1436,7 +1436,7 @@ function WeChatViewFull({ d, char, t, profile, onBack, onRefresh, refreshing, dr
     // 本尊那根细尖角照旧，但它得是画出来的，而且要有 40px 可点区
     // （mobile-ui-layout §1；原来是一个 26px 的「‹」字符，点击区只有那几个像素）
     h("svg", { width: 11, height: 20, viewBox: "0 0 11 20", "aria-hidden": "true" },
-      h("path", { d: "M9 1.5 2 10l7 8.5", fill: "none", stroke: t.ink, strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }))), h("div", { className: "flex-1 min-w-0 text-center", style: { paddingRight: 24 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" } }, title), sub && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: t.fog } }, sub)));
+      h("path", { d: "M9 1.5 2 10l7 8.5", fill: "none", stroke: t.ink, strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }))), h("div", { className: "flex-1 min-w-0 text-center", style: { paddingRight: 24 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" } }, title), sub && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: t.fog } }, (typeof transShow === "function" ? transShow(sub) : sub))));
   // 「看TA玩」里TA刚打出去的那几条：先挂在这一屏上，落盘那一头照旧走 savePhoneApp
   // ⚠️认名字必须走公共那份（watchSame）。这两行原来是严格等号：模型把会话名写成
   //   「《长夜》」而聊天叫「长夜」时，上面那个 effect 会正常打开聊天（它用的是 watchSame），
@@ -1984,7 +1984,7 @@ function AlbumView({ d, char, t, onBack, onRefresh, refreshing, onPeek, onDrawPh
   const grid = (list, rounded, cols) => h("div", { className: `grid ${cols === 2 ? "grid-cols-2 gap-2" : "grid-cols-3 gap-0.5"}` }, list.map((x, i) => tile(x, i, rounded)));
   const chrome = (title, sub, back) => h("div", { "data-wk": "head", className: "shrink-0 flex items-center", style: { padding: `${safeTop(10)} 13px 8px`, minHeight: 56, background: "rgba(255,255,255,.97)", borderBottom: "1px solid #e5e5ea" } },
     h("button", { onClick: back || onBack, "aria-label": "返回", "data-watch": "back", className: "active:opacity-50", style: { width: 36, fontSize: "calc(29px * var(--app-fs, 1))", lineHeight: 1, color: "#111" } }, "‹"),
-    h("div", { className: "flex-1 min-w-0 text-center" }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(18px * var(--app-fs, 1))", fontWeight: 700, lineHeight: 1.15, color: "#111" } }, title), sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "#8e8e93", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, sub) : null),
+    h("div", { className: "flex-1 min-w-0 text-center" }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(18px * var(--app-fs, 1))", fontWeight: 700, lineHeight: 1.15, color: "#111" } }, title), sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "#8e8e93", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(sub) : sub)) : null),
     h("button", { onClick: onRefresh, disabled: refreshing, "aria-label": "刷新相册", className: "active:opacity-50 disabled:opacity-35", style: { width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center" } }, h(IRefresh, { size: 18, color: "#333" })));
   // 高度以主聊天输入栏为标尺：只吃 0.4 条底部安全区，不再 +4px、也不用 minHeight 垫高
   // （施工规则/mobile-ui-layout.md §2）
@@ -4815,7 +4815,7 @@ function MusicView({ pl, char, t: appT, onGen, busy, onPlay, onPeek, onBack, dri
             note ? h("div", { style: {
               fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.accent, marginTop: 7,
               paddingLeft: 9, borderLeft: "2px solid " + t.accent, opacity: .92, wordBreak: "break-word"
-            } }, note) : null,
+            } }, (typeof transShow === "function" ? transShow(note) : note)) : null,
             // 点开就在原地摊开，不掀半窗（施工规则/no-half-sheet.md）。
             // 一首歌要说的就这两个动作，为它另开一层页面反而更重。
             on ? h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 11 } },

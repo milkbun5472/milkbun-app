@@ -13266,7 +13266,7 @@ async function generateDiary(p, ctx, opts = {}) {
 //   她点了才写；跟日记同一本，另一页。声纹、人设、世界书走日记那一套（同一个 ctx），只是不给「那一天」的料。
 async function generateEssay(p, ctx, opts = {}) {
   const char = ctx.char;
-  const uName = (ctx.profile && ctx.profile.name) || "她";
+  const uName = "她";   // 她在这个人面前叫什么，buildBundle 里那份档案已经写了；这里只是指代
   const parts = ["你现在完全代入这个角色，用 TA 自己的手写一篇随记。", "", buildBundle(ctx)].concat(ctx.notRoleplay ? [] : ["", PERSONA_REGISTER_ANCHOR]);
   if (char.diaryStyle && char.diaryStyle.trim()) parts.push("【这个角色专属的文风偏好（最高优先）】\n" + char.diaryStyle.trim());
   parts.push("【随记是什么·跟日记分开】日记写的是「今天／此刻我在干什么、发生了什么」；随记写的是【一个题】："

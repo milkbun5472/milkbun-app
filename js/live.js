@@ -1072,7 +1072,7 @@
       style: { position: "relative", borderRadius: 18, padding: "18px 18px", minHeight: 96, overflow: "hidden", background: "radial-gradient(130% 120% at 0% 0%,rgba(226,85,107,.85),rgba(70,50,110,.95))", color: "#fff" } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", opacity: .85 } }, h(GlyphDot), "直播"),
       h("div", { "data-wk": "livedoortitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", marginTop: 6 } }, title),
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", opacity: .85, marginTop: 4, lineHeight: 1.5 } }, sub));
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", opacity: .85, marginTop: 4, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(sub) : sub)));
     const nameOf = s => s.mode === "watch" ? ((characters.find(c => c.id === s.charId) || {}).name || s.host || "") : uName;
     const cfg = props.liveCfg || {};
     const now = Date.now();

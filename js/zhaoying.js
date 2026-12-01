@@ -159,7 +159,7 @@
       const addRow = (t, fn) => h("button", { onClick: fn, className: "w-full active:opacity-60", style: { minHeight: 44, marginTop: 6, borderRadius: 10, border: "1.5px dashed " + LINE, fontFamily: F_BODY, fontSize: 13, color: c.deep, background: "transparent" } }, t);
       const sec = (t, sub) => h("div", { style: { display: "flex", alignItems: "baseline", gap: 8, margin: "22px 0 8px", paddingBottom: 6, borderBottom: "2px solid " + INK } },
         h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: INK, letterSpacing: ".12em" } }, t),
-        sub ? h("span", { style: { fontFamily: F_BODY, fontSize: 11.5, color: FOG } }, sub) : null);
+        sub ? h("span", { style: { fontFamily: F_BODY, fontSize: 11.5, color: FOG } }, (typeof transShow === "function" ? transShow(sub) : sub)) : null);
       // 题型卡上那幅小画：一眼看出这种答法长什么样
       const mini = k => {
         const ink = "rgba(46,38,30,.55)", bar = (w, o) => h("span", { style: Object.assign({ display: "block", height: 3, width: w, borderRadius: 2, background: ink }, o || {}) });

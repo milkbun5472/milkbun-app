@@ -6,7 +6,7 @@ assert.ok(i > 0 && j > i, "抠不出 genRound");
 const g = d.slice(i, j);
 // 抽题
 assert.match(d, /async function drawTopics\(active, chars, uName\)/);
-assert.match(d, /maxTokens: 8000 \}\);\n    const p = extractJSON\(raw\) \|\| \{\};\n    return \(Array\.isArray\(p\.topics\)/);
+assert.match(d, /maxTokens: 8000(?:, logFrom: "[^"]*")? \}\);\n    const p = extractJSON\(raw\) \|\| \{\};\n    return \(Array\.isArray\(p\.topics\)/);
 assert.match(d, /"data-wk": "debdrawbtn"/);
 // 纸条：只有收纸条的那位知道
 assert.match(g, /只有「" \+ o\.slip\.to \+ "」看得到的纸条/);
