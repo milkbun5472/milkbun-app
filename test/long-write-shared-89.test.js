@@ -8,11 +8,11 @@ test("写长文的那几枪都用 engine 里那一份 LONG_WRITE", () => {
   const e = R("js/engine.js");
   assert.match(e, /const LONG_WRITE = Object\.freeze\(\{ timeout: 600000, stream: true \}\);/);
   assert.equal((e.match(/timeout: LONG_WRITE\.timeout/g) || []).length, 4, "单人线下两枪、群线下两枪");
-  assert.match(e, /"【线下经过】\\n" \+ body \}\], \{ maxTokens: 65000, \.\.\.LONG_WRITE(?:, logFrom: "[^"]*")? \}/);
-  assert.match(e, /maxTokens: opts\.maxTokens \|\| 65000, \.\.\.LONG_WRITE(?:, logFrom: "[^"]*")? \}/);
+  assert.match(e, /"【线下经过】\\n" \+ body \}\], \{ \.\.\.LONG_WRITE(?:, logFrom: "[^"]*")? \}/);
+  assert.match(e, /\{ maxTokens: opts\.maxTokens, \.\.\.LONG_WRITE(?:, logFrom: "[^"]*")? \}/);
   assert.equal((R("js/theater.js").match(/\.\.\.LONG_WRITE \}/g) || []).length, 4);
-  assert.match(R("js/trpg.js"), /maxTokens: TOK_MAX, \.\.\.LONG_WRITE \}/);
-  assert.match(R("js/weekly.js"), /maxTokens: tok, \.\.\.\(typeof LONG_WRITE === "object" \? LONG_WRITE : \{\}\)/);
+  assert.match(R("js/trpg.js"), /\{ \.\.\.LONG_WRITE \}/);
+  assert.match(R("js/weekly.js"), /\{ \.\.\.\(typeof LONG_WRITE === "object" \? LONG_WRITE : \{\}\)/);
   assert.match(R("js/impression-core.js"), /\.\.\.\(typeof LONG_WRITE === "object" \? LONG_WRITE/);
   assert.match(R("js/fanfic-core.js"), /const FIC_WRITE_OPTS = typeof LONG_WRITE === "object" \? LONG_WRITE/);
 });

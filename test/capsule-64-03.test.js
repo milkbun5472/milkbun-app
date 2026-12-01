@@ -29,11 +29,11 @@ test("字数放开了，而且下限说死", () => {
 });
 
 test("字数放长了，maxTokens 得跟着抬", () => {
-  assert.equal((cap.match(/maxTokens: 65000/g) || []).length, 2, "胶囊那两处没抬——会截在半句");
+  assert.ok(!/maxTokens:\s*\d/.test(cap), "调用处又自己写了上限：一律用公共值 MAX_OUT（施工规则/max-tokens-floor.md）");
   const letter = app.slice(app.indexOf("const genCoupleLetter"), app.indexOf("const maybeAutoLetters"));
-  assert.match(letter, /maxTokens: 65000/, "情书没抬");
+  assert.match(letter, /^(?![\s\S]*maxTokens:\s*\d)/, "情书没抬");
   const auto = app.slice(app.indexOf("const autoBuryCapsuleForChar"), app.indexOf("const forceAmbient"));
-  assert.match(auto, /maxTokens: 65000/, "后台主动埋没抬");
+  assert.match(auto, /^(?![\s\S]*maxTokens:\s*\d)/, "后台主动埋没抬");
 });
 
 test("拆开之后记一笔，走的是情侣空间现成的那条路", () => {

@@ -97,5 +97,5 @@ test("建卡和复看那两枪开满 65000", () => {
   //   缩的是【料】，不是【写多少】：每一级都拿同一个上限。
   const call = cut(app, "  const gazeCall = async (p, levels, onFallback)", "  const [gazeReviewBusy");
   const all = [...call.matchAll(/maxTokens:\s*(\d+)/g)].map(m => m[1]);
-  assert.deepEqual(all, ["65000"], "那两枪的 maxTokens 被往下压了：" + all.join(","));
+  assert.deepEqual(all, [], "那两枪又自己写了上限：一律用公共值 MAX_OUT");
 });

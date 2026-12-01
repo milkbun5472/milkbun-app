@@ -394,7 +394,7 @@
     { key: "showRead", zh: "显示已读", type: "bool", def: false, what: "我发的消息底下显示已读。" }
   ];
   const OFFLINE_SETTINGS = [
-    { key: "maxTokens", zh: "单次输出上限", type: "num", min: 1000, max: 65000, def: 4000, what: "一拍最多能写多长。思考型模型写长场景容易截断掉格式，就往上拉；太大不会更长，只是不会被截。" },
+    { key: "maxTokens", zh: "单次输出上限", type: "num", min: 1000, max: (typeof MAX_OUT !== "undefined" ? MAX_OUT : 65000), def: (typeof MAX_OUT !== "undefined" ? MAX_OUT : 65000), what: "一拍最多能写多长。思考型模型写长场景容易截断掉格式，就往上拉；太大不会更长，只是不会被截。" },
     { key: "minWords", zh: "最低字数目标", type: "num", min: 0, max: 20000, def: 0, what: "希望每拍至少写这么多字。0＝不要求。上限给够（大概字数×2）才写得出来。" },
     { key: "lengthMode", zh: "长度", type: "pick", opts: { natural: "自然长度", immersive: "沉浸长文" }, def: "natural", what: "自然＝该短就短；沉浸＝每拍都往长了铺。" },
     { key: "memN", zh: "带几条记忆", type: "num", min: 0, max: 20, def: 6, what: "每拍带几条相关的长期记忆。" },

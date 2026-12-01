@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
 
 test("公共那句管到「别人也认不出」；回谁那栏不写真名", () => {
-  const i = app.indexOf("  const FORUM_ID_VOICE = "), j = app.indexOf("  const FTOK = {", i);
+  const i = app.indexOf("  const FORUM_ID_VOICE = "), j = app.indexOf("  // 论坛每一枪的输出上限", i);
   assert.ok(i > 0 && j > i);
   assert.match(app.slice(i, j), /小号和匿名【别人也认不出】/);
   assert.doesNotMatch(app, /网名或角色名/, "to 那栏又允许写真名了");

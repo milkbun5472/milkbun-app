@@ -70,9 +70,8 @@ test("天花板敢给大，是因为那一枪的 token 预算够", () => {
   const i = A.indexOf("const _gShoot = ");
   assert.ok(i > 0, "群那一枪的调用点变了");
   const blk = A.slice(i, i + 1500);
-  const m = blk.match(/maxTokens: (\d+)/);
-  assert.ok(m, "群那一枪没写 maxTokens：" + blk.slice(0, 200));
-  assert.ok(Number(m[1]) >= 32000, "token 预算只有 " + m[1] + "＝条数放开之后，长一轮会被截成坏 JSON，白烧一次钱");
+  // 2026-12-01：不写数，拿公共值 MAX_OUT（engine.js），给足
+  assert.ok(!/maxTokens:\s*\d/.test(blk), "群那一枪又自己写了上限");
 });
 
 // 自发那一段预算紧的时候，下限不许把上限顶穿

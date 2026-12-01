@@ -35,7 +35,7 @@ assert.match(src, /const sys = companionHead\(p\.ctxFor, char\)/);
 // 分条说（2026-11-04）：reply 时她连着说的几句（不含截帧）一起摘掉；frame 只摘那一帧
 assert.match(src, /if \(mode === "reply"\) \{ while \(past\.length && past\[past\.length - 1\]\.role === "user" && !past\[past\.length - 1\]\.frame\) past\.pop\(\); \}/);
 assert.match(src, /else if \(mode === "frame" && past\.length && past\[past\.length - 1\]\.role === "user"\) past\.pop\(\);/);
-assert.ok((src.match(/maxTokens: 65000/g) || []).length >= 2);
+assert.ok(!/maxTokens:\s*\d/.test(src), "调用处又自己写了上限：一律用公共值 MAX_OUT（施工规则/max-tokens-floor.md）");
 assert.match(src, /imageDataUrls: frameUrl \? \[frameUrl\] : undefined/, "截的那一帧没发出去");
 // 自己开口可以不开口（不强制）
 assert.match(src, /没什么想说的就给空数组/);

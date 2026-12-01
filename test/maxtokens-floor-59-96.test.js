@@ -55,7 +55,10 @@ test("全 app 没有一处 maxTokens 低于 " + FLOOR + "（trpg 除外）", () 
 //   查缺别顺着「这条规则写没写」找，先问【这一处是靠什么把配额拿到手的】。
 test("没传 maxTokens 时的兜底默认值也不许低于地板", () => {
   const engine = fs.readFileSync(path.join(root, "js", "engine.js"), "utf8");
-  const m = /const maxTokens = opts\.maxTokens \|\| (\d+);/.exec(engine);
+  // 2026-12-01：兜底就是公共值 MAX_OUT（engine.js），数只在 style-presets.js 的 OUT_CEILING
+  assert.match(engine, /const MAX_OUT = \(typeof window !== "undefined" && window\.StylePresets && window\.StylePresets\.OUT_CEILING\) \|\| (\d+);/);
+  assert.match(engine, /const maxTokens = opts\.maxTokens \|\| MAX_OUT;/);
+  const m = /const OUT_CEILING = (\d+);/.exec(fs.readFileSync(path.join(root, "js", "style-presets.js"), "utf8"));
   assert.ok(m, "传输层那个兜底默认值找不到了——它改了名字，这条断言就落单了");
   assert.ok(Number(m[1]) >= FLOOR, "忘了传 maxTokens 的调用点会拿到 " + m[1] + "，低于地板 " + FLOOR);
 });
@@ -68,9 +71,9 @@ test("算出来的那几个上限也抬过了，别留一个 min(4000, …) 在�
   const rd = fs.readFileSync(path.join(root, "js", "read.js"), "utf8");
   const scr = (fs.readFileSync(path.join(root, "js", "screens.js"), "utf8") + "\n" + fs.readFileSync(path.join(root, "js", "screens-ui.js"), "utf8"));
   // 2026-12-01 她「你给我全改了」：记忆补情绪那一枪也开满，不再按条数算
-  assert.match(app, /maxTokens: 65000, logFrom: "记忆补情绪"/);
+  assert.match(app, /logFrom: "记忆补情绪"/);
   const groupReply = app.slice(app.indexOf('const replyGroup ='), app.indexOf('const oocGroup ='));
-  assert.match(groupReply, /maxTokens: 65000/);
+  assert.match(groupReply, /^(?![\s\S]*maxTokens:\s*\d)/);
   // 原来这儿查的是 refineMemories 那个 min(20000, 8800 + …)——那段「旧版月度精炼」2026-11 有意删了。
   //   照样守住同一件事：engine 里任何算出来的上限，起步那一份都不许低于地板。
   assert.ok(!/function refineMemories\(/.test(eng), "refineMemories 回来了——回来就得把它那个算出来的上限一起查");
@@ -84,7 +87,7 @@ test("算出来的那几个上限也抬过了，别留一个 min(4000, …) 在�
   const fml = [...fic.matchAll(/maxTokens: Math\.max\((\d+), Math\.min\((\d+), \(perFic \|\| (\d+)\) \+ (\d+)\)\)/g)]
     .map(m => m.slice(1).map(Number));
   // 2026-12-01 她「你给我全改了」：穿书那几枪也开满成 65000，不再按每章字数算；还留着算式的照旧按判据查
-  assert.ok(fml.length >= 2 || /logLabel: "同人文·穿书开场", maxTokens: 65000/.test(fic), "同人文那两处的上限找不到了");
+  assert.ok(fml.length >= 2 || /logLabel: "同人文·穿书开场"/.test(fic), "同人文那两处的上限找不到了");
   fml.forEach(([floor, cap, base, add]) => {
     assert.ok(floor >= 11000, "地板掉到 " + floor + " 了");
     assert.ok(cap >= 20000, "上限掉到 " + cap + " 了");
@@ -95,11 +98,11 @@ test("算出来的那几个上限也抬过了，别留一个 min(4000, …) 在�
   //   所以这里不再钉那个算式，改成钉「这个文件里没有一处低于开满值」。
   // v67.54 起多一枪：把讨论折进这本书自己的记录（foldTalk）
   // 2026-11-29 多一枪：她先批一句、TA 回她的批语（genReplyToMyNote）
-  assert.equal((rd.match(/maxTokens: 65000/g) || []).length, 7, "一起读那七处没都开满");
+  assert.ok(!/maxTokens:\s*\d/.test(rd), "调用处又自己写了上限：一律用公共值 MAX_OUT（施工规则/max-tokens-floor.md）");
   //   （注释里写着那个被换掉的老算式、就是为了说明它为什么坏，先把整行注释剥掉再搜）
   const rdCode = rd.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
   assert.ok(!/maxTokens: Math\.min\(/.test(rdCode), "一起读里又出现了算出来的预算");
-  assert.match(scr, /maxTokens: 65000/);
+  assert.match(scr, /^(?![\s\S]*maxTokens:\s*\d)/);
 });
 
 test("规矩写下来了，而且写清了为什么省不到钱", () => {
@@ -120,7 +123,7 @@ test("规矩写下来了，而且写清了为什么省不到钱", () => {
 test("主聊天两处都给足，不再分言秋一支和普通角色一支", () => {
   const app = fs.readFileSync(path.join(root, "js", "app.js"), "utf8");
   assert.ok(app.indexOf("_engineerChat ? 3000") < 0, "言秋那一支还卡在 3000");
-  assert.equal((app.match(/maxTokens: 65000, cacheHistory: _shape\.histCache/g) || []).length, 2,
+  assert.equal((app.match(/cacheHistory: _shape\.histCache/g) || []).length, 2,
     "首发和重试两处没都给足");
 });
 
@@ -130,10 +133,7 @@ test("主聊天两处都给足，不再分言秋一支和普通角色一支", ()
 //   所以这一条不只钉数字，还钉那道兜底：进了 genJSON 也得过同一条线。
 test("位置传参那一类也算数：weekly 的 genJSON 六处都过线，而且函数里兜了底", () => {
   const wk = fs.readFileSync(path.join(root, "js", "weekly.js"), "utf8");
-  assert.match(wk, /const tok = Math\.max\(8000, Number\(maxTokens\) \|\| 0\);/,
-    "genJSON 里没有兜底——以后有人再传个 2000 进来，谁也拦不住");
-  assert.match(wk, /\{ maxTokens: tok(?:, \.\.\.\(typeof LONG_WRITE === "object" \? LONG_WRITE : \{\}\))?(?:, logFrom: "[^"]*")? \}/);
-  const calls = (wk.match(/genJSON\([^;]*?, (\d+)\)/g) || []).map(x => Number(x.match(/(\d+)\)$/)[1]));
-  assert.equal(calls.length, 6, "genJSON 的调用处不是六处了，核对一下");
-  calls.forEach(function (n) { assert.ok(n >= 8000, "还有一处位置传参低于 8000：" + n); });
+  // 2026-12-01：周刊不再自己垫地板，genJSON 不传上限，拿公共值
+  assert.ok(!/const tok = /.test(wk) && !/maxTokens: tok/.test(wk));
+  assert.deepEqual(wk.match(/genJSON\([^;]*?, (\d+)\)/g) || [], [], "genJSON 又按位置传了上限");
 });
