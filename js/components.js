@@ -1526,7 +1526,7 @@ function PhoneLockScreen({ lock, character, wallpaper, onGoChat, onForce }) {
               h("div", { className: "flex items-center justify-between", style: { gap: 8 } },
                 h("span", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", fontWeight: 600, color: white } }, nm),
                 h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: soft, flexShrink: 0 } }, ago)),
-              h("div", { "data-wk": "phonelocktext", style: { marginTop: 3, fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.55, color: white, wordBreak: "break-word" } }, ln))))),
+              h("div", { "data-wk": "phonelocktext", style: { marginTop: 3, fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.55, color: white, wordBreak: "break-word" } }, transShow(ln)))))),
       h("div", { "data-wk": "phonelocksub", style: { flexShrink: 0, marginTop: 8, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: soft, textAlign: "center", lineHeight: 1.7 } }, "只有跟" + nm + "的聊天进得去，哄好了TA会自己解开"),
       h("div", { style: { height: 18, flexShrink: 0 } }),
       sure ? h("div", { "data-wk": "phonelockleave", style: { ...glass, width: "100%", maxWidth: 360, borderRadius: 20, padding: 14, boxSizing: "border-box", marginBottom: 14 } },
