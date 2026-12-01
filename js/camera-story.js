@@ -443,16 +443,16 @@
   // 路线图翻页（她 2026-12-01「巡演真人秀之类的比较长的能不能做个线路图可以翻页这样不用每次下滑」）：巡演、真人秀共用
   //   顶上一条可以横着滑的路线（一站／一期一颗），点哪颗看哪一页；底下上一页／下一页。没演到的那几颗灰着、点不动
   //   items：[{ key, label, done }]，key 是这一页的编号（站的序号，或者 "fin"）
-  const routeBar = (th, k, items, cur, onPick, wk) => h("div", { key: "route", "data-wk": wk, style: { position: "sticky", top: -4, zIndex: 3, margin: "-4px -16px 18px", padding: "10px 16px 12px", overflowX: "auto", whiteSpace: "nowrap", WebkitOverflowScrolling: "touch",
+  const routeBar = (th, k, items, cur, onPick, hk) => h("div", { key: "route", "data-wk": hk.wk, style: { position: "sticky", top: -4, zIndex: 3, margin: "-4px -16px 18px", padding: "10px 16px 12px", overflowX: "auto", whiteSpace: "nowrap", WebkitOverflowScrolling: "touch",
       background: th.dark ? "rgba(22,9,12,.92)" : "rgba(255,250,252,.92)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", borderBottom: "1px solid " + th.line } },
     items.map((x, j) => { const on = x.key === cur;
       return h(React.Fragment, { key: x.key },
         j ? h("span", { style: { display: "inline-block", width: 14, height: 2, margin: "0 2px", verticalAlign: "middle", background: x.done ? th.accent : th.line, opacity: x.done ? .7 : 1 } }) : null,
-        h("button", { "data-wk": wk + "dot", "data-on": on ? "1" : "0", "data-done": x.done ? "1" : "0", disabled: !x.done, onClick: () => onPick(x.key),
+        h("button", { "data-wk": hk.dot_wk, "data-on": on ? "1" : "0", "data-done": x.done ? "1" : "0", disabled: !x.done, onClick: () => onPick(x.key),
           style: { display: "inline-flex", alignItems: "center", gap: 5, verticalAlign: "middle", padding: "5px 11px", borderRadius: 999, border: "1px solid " + (on ? "transparent" : x.done ? th.accent : th.line),
             background: on ? th.grad : "transparent", color: on ? "#fff" : x.done ? th.ink : th.sub, opacity: x.done ? 1 : .55, fontSize: k.FS(12), fontWeight: on ? 700 : 500 } }, x.label)); }));
-  const pageNav = (th, k, keys, cur, onPick, wk) => { const i = keys.indexOf(cur); if (keys.length < 2 || i < 0) return null;
-    return h("div", { key: "pagenav", "data-wk": wk, style: { display: "flex", justifyContent: "space-between", margin: "4px 0 22px" } },
+  const pageNav = (th, k, keys, cur, onPick, hk) => { const i = keys.indexOf(cur); if (keys.length < 2 || i < 0) return null;
+    return h("div", { key: "pagenav", "data-wk": hk.wk, style: { display: "flex", justifyContent: "space-between", margin: "4px 0 22px" } },
       lnk(th, k, i > 0 ? "← 上一页" : "", () => i > 0 && onPick(keys[i - 1]), "prevpage", true, i <= 0),
       h("span", { style: { fontSize: k.FS(11.5), color: th.sub, alignSelf: "center" } }, (i + 1) + " / " + keys.length),
       lnk(th, k, i < keys.length - 1 ? "下一页 →" : "", () => i < keys.length - 1 && onPick(keys[i + 1]), "nextpage", true, i >= keys.length - 1)); };
@@ -704,7 +704,7 @@
       const del = () => confirmDo("删掉这一轮巡演？", "照片都会删掉（已经存到手机的不受影响）", async () => { await delImgs([].concat.apply([], tour.stops.map(s => s.done ? [s.done.stageKey, s.done.backKey] : []))); put(loadL(KEY).filter(t => t.id !== tour.id)); setOpenId(null); });
       return page(TX(tour.title), () => setOpenId(null), [
         // 一站像一张票根：上面城市和场馆，台上那张照片铺满、台上那句压在照片底下；后台是一张贴歪的拍立得和几张手写字条
-        pages.length > 1 || next >= 0 ? routeBar(th, k, tour.stops.map((s, i) => ({ key: i, label: (i + 1) + " " + flat(s.city), done: !!s.done })).concat([{ key: "fin", label: "谢幕", done: !!tour.finale }]), page0, go, "tourroute") : null,
+        pages.length > 1 || next >= 0 ? routeBar(th, k, tour.stops.map((s, i) => ({ key: i, label: (i + 1) + " " + flat(s.city), done: !!s.done })).concat([{ key: "fin", label: "谢幕", done: !!tour.finale }]), page0, go, { wk: "tourroute", dot_wk: "tourroutedot" }) : null,
         tour.stops.map((s, i) => s.done && i === page0 ? h("div", { key: i, "data-wk": "tourstop", style: { marginBottom: 40 } },
           h("div", { style: { display: "flex", alignItems: "stretch", marginBottom: 12, borderRadius: 12, overflow: "hidden", background: "rgba(255,255,255,.06)", border: "1px solid " + th.line } },
             h("div", { style: { width: 64, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: th.grad, color: "#fff" } },
@@ -760,7 +760,7 @@
             (tour.finale.letters && tour.finale.letters.length ? tour.finale.letters : splitByWho(tour.finale.letter, idsOf(tour).map(nameOf), name)).map((x, j) => h("div", { key: j, style: { marginTop: j ? 22 : 0 } },
               TX(x.text), h("div", { style: { textAlign: "right", marginTop: 10 } }, "—— " + x.who))))) : null,
         tour.stops.some(s => s.done) ? null : empty(name + " 在后台准备，点下面开第一场"),
-        pageNav(th, k, pages, page0, go, "tourpagenav"),
+        pageNav(th, k, pages, page0, go, { wk: "tourpagenav" }),
         h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, lnk(th, k, "删掉这一轮巡演", del, "deltour"))
       ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, String(busy).indexOf("stop:") === 0 ? ({ text: "在写这一站…（写好先存）", stage: "字存好了，在拍台上那张…", back: "台上那张存好了，在拍后台那张…" })[String(busy).split(":")[2]] : "下一站：" + flat(tour.stops[next].city)),
           big(String(busy).indexOf("stop:") === 0 ? "在演…" : "开这一场", goStop, "stop", !!busy))
@@ -892,7 +892,7 @@
           h("div", { style: conceptOpen ? {} : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, flat(show.concept)),
           h("div", { style: { fontSize: k.FS(11), color: th.accent, marginTop: 2 } }, conceptOpen ? "收起" : "展开简介")) : null,
         // 一期像一张节目片头卡：期数、期名；剧照上面飘着弹幕、底下压着花字；内心采访是对着镜头单独坐着的那种字幕卡
-        pages.length > 1 || next >= 0 ? routeBar(th, k, show.episodes.map((e, i) => ({ key: i, label: "第" + (i + 1) + "期", done: !!e.done })).concat([{ key: "fin", label: love ? "告白夜" : "收官", done: !!show.finale }]), page0, go, "showroute") : null,
+        pages.length > 1 || next >= 0 ? routeBar(th, k, show.episodes.map((e, i) => ({ key: i, label: "第" + (i + 1) + "期", done: !!e.done })).concat([{ key: "fin", label: love ? "告白夜" : "收官", done: !!show.finale }]), page0, go, { wk: "showroute", dot_wk: "showroutedot" }) : null,
         show.episodes.map((e, i) => e.done && i === page0 ? h("div", { key: i, "data-wk": "showep", style: { marginBottom: 40 } },
           h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 12 } },
             h("div", { style: { padding: "6px 10px", borderRadius: 10, background: th.grad, color: "#fff", fontSize: k.FS(13), fontWeight: 800, letterSpacing: ".08em", boxShadow: "0 6px 14px -8px " + th.glow, transform: "rotate(-3deg)" } }, "第 " + (i + 1) + " 期"),
@@ -963,7 +963,7 @@
             h("div", { style: { fontSize: k.FS(13.5), lineHeight: 1.6, color: "#1c1c1e" } }, TX(show.finale.reveal))) : null,
           show.finale.ending ? h("div", { style: { margin: "24px 6px 0", padding: "18px 0", borderTop: "1px solid " + th.line, borderBottom: "1px solid " + th.line, textAlign: "center", fontSize: k.FS(13.5), color: th.ink, lineHeight: 1.9, fontStyle: "italic", whiteSpace: "pre-wrap" } }, TX(show.finale.ending)) : null) : null,
         show.episodes.some(e => e.done) ? null : empty("嘉宾都到齐了，点下面录第一期"),
-        pageNav(th, k, pages, page0, go, "showpagenav"),
+        pageNav(th, k, pages, page0, go, { wk: "showpagenav" }),
         h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, lnk(th, k, "删掉这一季", del, "delshow"))
       ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "ep:" + next ? "在录…要等半分钟左右" : "下一期：" + flat(show.episodes[next].name || "第 " + (next + 1) + " 期")),
           big(busy === "ep:" + next ? "在录…" : "录这一期", record, "record", !!busy))

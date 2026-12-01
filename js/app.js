@@ -1751,11 +1751,11 @@ function App() {
   const [offlineRegisterTelemetry, setOfflineRegisterTelemetry] = useState({}); // v52.68 实验诊断：只驻内存，不进剧情历史/模型
   // 线下模式设置 { [charId 或 "g_"+groupId]: {selfP,userP,describeMe,maxTokens} }
   const [offlineSettings, setOfflineSettings] = useState({});
-  const osFor = id => offlineSettings[id] || { maxTokens: String(id).startsWith("g_") ? 3200 : 4000 }; // 单人线下默认 1400→4000（1400 太紧、思考型模型长场景会截断掉格式）；想更长拉条到 10000
+  const osFor = id => offlineSettings[id] || { maxTokens: 65000 }; // 单人线下默认 1400→4000（1400 太紧、思考型模型长场景会截断掉格式）；想更长拉条到 10000
   const osNarr = id => { const s = osFor(id); return { selfP: s.selfP, userP: s.userP, describeMe: s.describeMe }; };
   const osTaste = id => { const s = osFor(id); return { pace: s.tastePace || "auto", focus: s.tasteFocus || "auto", density: s.tasteDensity || "auto" }; };
   const saveOfflineSettings = (id, patch) => setOfflineSettings(p => {
-    const current = p[id] || { maxTokens: id.startsWith("g_") ? 3200 : 4000 };
+    const current = p[id] || { maxTokens: 65000 };
     const n = { ...p, [id]: { ...current, ...patch } };
     saveJSON("x_offlineSettings", n);
     return n;
@@ -2165,7 +2165,7 @@ function App() {
       const os = loadJSON("x_offlineSettings", {});
       if (localStorage.getItem("x_offMaxMig") === "1") { setOfflineSettings(os); return; }
       let changed = false;
-      Object.keys(os).forEach(k => { const e = os[k]; if (e && !String(k).startsWith("g_") && typeof e.maxTokens === "number" && e.maxTokens > 0 && e.maxTokens <= 1400) { os[k] = { ...e, maxTokens: 12000 }; changed = true; } });
+      Object.keys(os).forEach(k => { const e = os[k]; if (e && !String(k).startsWith("g_") && typeof e.maxTokens === "number" && e.maxTokens > 0 && e.maxTokens <= 1400) { os[k] = { ...e, maxTokens: 65000 }; changed = true; } });
       if (changed) saveJSON("x_offlineSettings", os);
       try { localStorage.setItem("x_offMaxMig", "1"); } catch (e) {}
       setOfflineSettings(os);
@@ -2702,7 +2702,7 @@ function App() {
       const knownWords = window.DongnianEmotionA.temperamentWordHint ? window.DongnianEmotionA.temperamentWordHint() : "";
       const sys = `你只做角色性情词提取，不评价、不续写、不扮演。根据角色设定提炼 3~6 个短性情锚点，每个 2~6 个汉字。只返回 JSON：{"anchors":["词1","词2"]}。不要输出数字，不要把外貌、职业、技能、经历当性情。`
         + (knownWords ? characterText(activeChar, "\n下面这些说法本地认得，认得的词才会真的改变他的脾气。贴切就优先从里面挑（同一族里挑一个就够，也可以在它前后加字）：") + knownWords + characterText(activeChar, "。这个人身上最要紧的那一面这里找不到，就照你自己的话写，别为了凑进表里写一个不像他的词。") : "");
-      const raw = await callAI(bgActive, sys, [{ role: "user", content: "【角色设定】\n" + String(activeChar.persona || activeChar.prompt || "") + (anchorsNow && anchorsNow.length ? "\n【" + userName(profile) + " 当前保留的词】\n" + anchorsNow.join("、") : "") }], { maxTokens: 14000, logFrom: "写性格" });
+      const raw = await callAI(bgActive, sys, [{ role: "user", content: "【角色设定】\n" + String(activeChar.persona || activeChar.prompt || "") + (anchorsNow && anchorsNow.length ? "\n【" + userName(profile) + " 当前保留的词】\n" + anchorsNow.join("、") : "") }], { maxTokens: 65000, logFrom: "写性格" });
       const parsed = (typeof salvageShape === "function" ? salvageShape(raw, { arr: { anchors: { from: ["anchors", "words", "temperament", "traits", "tags"], split: /[\n、，,；;／/|]+/ } }, root: "anchors", need: ["anchors"] }) : extractJSON(raw)) || {}, words = Array.isArray(parsed.anchors) ? parsed.anchors : [];
       const next = window.DongnianEmotionA.temperamentFromAnchors(words, false);
       if (!next.anchors.length) throw new Error("没有提取到可用的性情词" + (typeof rawWhy === "function" ? rawWhy(raw) : ""));
@@ -2805,7 +2805,7 @@ function App() {
         try {
           const ownerId = await aShadowOwnerId();
           await window.InnerLifeBShadow.observe({ ownerId, char, messages, runDetector: async spec => {
-            const raw = await callAI(bg, spec.system, spec.messages, { maxTokens: spec.maxTokens || 14000, logFrom: "关系观察" });
+            const raw = await callAI(bg, spec.system, spec.messages, { maxTokens: spec.maxTokens || 65000, logFrom: "关系观察" });
             return extractJSON(raw) || {};
           }});
           if (activeChar && activeChar.id === char.id) { const bReport = await window.InnerLifeBShadow.report(ownerId, char); setAShadowPanel(p => ({ ...(p || {}), bReport })); }
@@ -5240,7 +5240,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const batch = todo.slice(0, 60); // 一次最多 60 条，多的再点一次
       const listText = batch.map((e, i) => (i + 1) + ". " + String(e.text || "").replace(/\s+/g, " ").slice(0, 90)).join("\n");
       const sys = "下面是一批记忆条目，给每条标注情绪与状态：v=愉悦度(整数-5~5，负=难过/生气/难堪，0=中性事实，正=开心/温暖/心动)；a=情绪强度(整数0~5，0=平淡事实，5=强烈动情/激烈冲突/刻骨)；open=是不是【还没了结且值得持续惦记的开环】。只有明确答应对方/共同约好尚未兑现、没和好的争执、悬着的关系心事、在等的重要结果才是 true；普通未来安排（吃饭、洗澡、上班、健身等）一律 false。\n【输出】只输出 JSON 数组，按序号每条一个对象：[{\"i\":1,\"v\":0,\"a\":1,\"open\":false}]，i 对应上面的序号。";
-      const raw = await callAI(bgActive, sys, [{ role: "user", content: listText }], { maxTokens: Math.min(20000, 8500 + batch.length * 60), logFrom: "记忆补情绪" });
+      const raw = await callAI(bgActive, sys, [{ role: "user", content: listText }], { maxTokens: 65000, logFrom: "记忆补情绪" });
       const arr = ((typeof salvageShape === "function" ? salvageShape(raw, { arr: { items: { from: ["items", "results", "list", "data", "memories"] } }, root: "items", need: ["items"] }) : extractJSON(raw)) || {}).items;
       if (!Array.isArray(arr)) throw new Error("解析失败，重试" + (typeof rawWhy === "function" ? rawWhy(raw) : ""));
       const byIdx = {};
@@ -6496,7 +6496,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           schemaHint: card.kind === "song"
             ? "{\"title\":\"一行小标题\",\"body\":\"正文\",\"song\":\"歌名 歌手\"}"
             : "{\"title\":\"一行小标题\",\"body\":\"正文\"}",
-          maxTokens: 11000, logFrom: "抽卡兑换"
+          maxTokens: 65000, logFrom: "抽卡兑换"
         });
         const got = { title: String(d.title || card.name).trim(), body: String(d.body || "").trim(),
           ...(card.kind === "song" ? { song: String(d.song || "").replace(/[《》"']/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) } : {}) };
@@ -6825,7 +6825,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           : card.act === "offline" ? "{\"title\":\"这场见面叫什么\",\"body\":\"开场旁白\"}"
           : card.act === "date" ? "{\"title\":\"券面上那件事\",\"body\":\"兑掉那一刻的开场旁白\"}"
           : "{\"title\":\"一行小标题\",\"body\":\"正文\"}",
-        maxTokens: 12000, logFrom: "抽卡兑换"
+        maxTokens: 65000, logFrom: "抽卡兑换"
       });
       const title = String(d.title || card.name).trim(), body = String(d.body || "").trim();
       if (!body) { toast("这次没写出东西来，卡还留着，可以再兑一次"); return; }
@@ -9606,7 +9606,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           + "写清：occasion（什么场合，四个字以内）、name（这身叫什么，别只写类目名）、note（版型、颜色、料子、鞋，一到两句）。\n"
           + "别用「知性优雅」「气场全开」这类换谁都贴得上的词，写这件衣服本身长什么样。"
           + "\n\n【输出】只输出合法 JSON，无 markdown：{\"occasion\":\"场合\",\"name\":\"这身叫什么\",\"note\":\"是什么衣服\"}",
-        [{ role: "user", content: "配吧。" }], { maxTokens: 8000, logFrom: "穿搭" })) || {};
+        [{ role: "user", content: "配吧。" }], { maxTokens: 65000, logFrom: "穿搭" })) || {};
       const name = String((d && d.name) || "").trim().slice(0, 24);
       if (!name) { toast("这次没配出来，再点一次"); return false; }
       const note = String((d && d.note) || "").trim();
@@ -10879,7 +10879,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _gDuo = _gShooters.filter(c => c.refPhoto && _gMe.refPhoto);
       const _gGroupOk = _gShooters.filter(c => c.refPhoto).length + (_gMe.refPhoto ? 1 : 0) >= 2;
       const beats = await generateOfflineGroup(groupOfflineApiFor(group.id), { ...gCtx, clockId: "g:" + group.id }, { ...effectiveSess, sayZhNames: (gCtx.members || []).filter(c => c && !c.npc && (settingsFor(c.id) || {}).bilingual).map(c => (typeof memberLabel === "function" ? memberLabel(gCtx.members, c) : c.name)), signal: _abort.signal, msgs: _gWindow, imageDataUrls: gOffImageDataUrls,
-        photoMembers: _gShooters.map(c => c.name), photoDuoMembers: _gDuo.map(c => c.name), photoMe: !_gSpect && _gShooters.length > 0 && canShootMe("g:" + group.id), photoGroupOk: _gGroupOk, priorSummary: effectiveSess.summary || "", narr: osNarr("g_" + group.id), taste: effectiveSess.taste || osTaste("g_" + group.id), lengthMode: osFor("g_" + group.id).lengthMode || "natural", looseOld: osFor("g_" + group.id).looseOld, writeMode: osFor("g_" + group.id).writeMode === "novel" ? "novel" : "beats", maxTokens: osFor("g_" + group.id).maxTokens || 3200, minWords: osFor("g_" + group.id).minWords, rerollAvoid: effectiveSess.rerollAvoid || "" });
+        photoMembers: _gShooters.map(c => c.name), photoDuoMembers: _gDuo.map(c => c.name), photoMe: !_gSpect && _gShooters.length > 0 && canShootMe("g:" + group.id), photoGroupOk: _gGroupOk, priorSummary: effectiveSess.summary || "", narr: osNarr("g_" + group.id), taste: effectiveSess.taste || osTaste("g_" + group.id), lengthMode: osFor("g_" + group.id).lengthMode || "natural", looseOld: osFor("g_" + group.id).looseOld, writeMode: osFor("g_" + group.id).writeMode === "novel" ? "novel" : "beats", maxTokens: osFor("g_" + group.id).maxTokens || 65000, minWords: osFor("g_" + group.id).minWords, rerollAvoid: effectiveSess.rerollAvoid || "" });
       if (beats && !(effectiveSess && effectiveSess.rerollAvoid) && typeof stampGain === "function") stampGain("beat");   // 邮票册：群线下一拍
       if (_abort.signal.aborted) return;             // 她点叉断掉了：回来的这几拍不落地
       // 只重写一个人那一段：拿他那几段并成一段，原地换掉那一条，前后别人的都不动
@@ -12580,7 +12580,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const api = bgActiveRef.current || active;
     if (!api || typeof runProbe !== "function") return;
     try {
-      const d = await runProbe(api, phoneCtx(c), { tag: "mydaily", maxTokens: 8000,
+      const d = await runProbe(api, phoneCtx(c), { tag: "mydaily", maxTokens: 65000,
         schemaHint: "{\"people\":[{\"name\":\"微信里显示的名字（可以是备注、网名、群名）\",\"sex\":\"男|女|群\",\"rel\":\"跟她什么关系\",\"lines\":[{\"me\":true,\"text\":\"她说的\"},{\"me\":false,\"text\":\"对方说的\"}]}]}",
         instruction: "这一步不是你在说话：替「" + (me.name || "她") + "」编她自己手机微信里的日常联系人。下面是她的人设：\n" + String(me.persona || "（没写人设——照一个普通人的日常来）").slice(0, 1500)
           + "\n编 5-7 个：她生活里真会有的人和群（同事、同学、家里人、朋友、工作群、家族群这类），照她的身份、年纪、在哪儿来定，别写成换谁都一样的那几个。"
@@ -12730,7 +12730,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
                 + "。看了想替她付，就在点开购物之后加一步 {\"do\":\"paycart\",\"items\":[\"要付的那几件，原样抄名字；全付就留空数组\"]}——真的从你钱包扣、东西送到她手上；看不看、付不付、付哪几件照你这个人和你钱包来。没点开购物就不知道车里有什么，也付不了。" : ""; })()
           + "\n重点是你心里怎么想：每个聊天边往上翻边想，每翻一屏就冒一句，一个聊天至少 2~3 句；心声只说这一屏上看得到的那几句话（上面列的就是翻得到的全部）。每个 open 都带上 thoughts（2~3 句），点开了就一定在想。一共 25~45 步。",
         schemaHint: "{\"steps\":[{\"do\":\"open\",\"app\":\"chat\",\"who\":\"名字\",\"thoughts\":[{\"at\":\"那条消息里照抄的几个字\",\"t\":\"看到它时心里冒出的一句\"},{\"at\":\"另一条消息里照抄的几个字\",\"t\":\"又一句\"}]},{\"do\":\"impersonate\",\"who\":\"名字\",\"text\":\"以她的名义发的那句\"},{\"do\":\"unfriend\",\"who\":\"名字\"},{\"do\":\"pin\"},{\"do\":\"open\",\"app\":\"messages\"},{\"do\":\"tap\",\"text\":\"屏幕上的字\"},{\"do\":\"scroll\",\"dir\":\"down\",\"n\":1},{\"do\":\"think\",\"text\":\"心里那一句\"},{\"do\":\"back\"}]}",
-        maxTokens: 8000
+        maxTokens: 65000
       });
       let d = await ask();
       const L = peekLastOf(charId), seenT = new Set(L.taps || []);
@@ -14903,7 +14903,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 这一轮有〔照做〕（多半是一整块 HTML 卡片）：回复会长得多。原来 180 秒一刀、不走流式，
         //   Claude 走中转写一张大卡常常写不完就被掐成「超时」（她 2026-10-06：「要么很快回复文字，要么卡住 time out」）。
         //   这一轮改走流式（边写边收，连接不会因为久没动静被断），总时限给 10 分钟，篇幅上限给满。
-        raw = await callAI(_route, system + mcpToolHint(_mcpT), aiMessages, { use: "chat", logWho: (char && char.name) || "", signal: _abort.signal, maxTokens: 14000, cacheHistory: _shape.histCache, stream: _engineerChat, timeout: 180000, wantReasoning: _wantReason, webSearch: _wantWeb, tools: _mcpT, runTool: (n, ar) => window.MCP.callTool(n, ar), meta: _callMeta, tag: "聊天", ...(_doTail ? { maxTokens: 65000, stream: true, timeout: 600000 } : {}) });
+        raw = await callAI(_route, system + mcpToolHint(_mcpT), aiMessages, { use: "chat", logWho: (char && char.name) || "", signal: _abort.signal, maxTokens: 65000, cacheHistory: _shape.histCache, stream: _engineerChat, timeout: 180000, wantReasoning: _wantReason, webSearch: _wantWeb, tools: _mcpT, runTool: (n, ar) => window.MCP.callTool(n, ar), meta: _callMeta, tag: "聊天", ...(_doTail ? { maxTokens: 65000, stream: true, timeout: 600000 } : {}) });
       } catch (firstErr) {
         // 有些推理线路偶尔把整次预算花在内部思考、最终不给正文。只对这个窄错误静默补试一次；
         // 不读取/展示隐藏思考，也不对超时和普通上游错误重复扣调用。
@@ -14913,7 +14913,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           retryMessages[i].content += "\n\n【空正文重试】上一次没有产生可展示正文。不要输出分析过程；现在直接完成本轮任务，只输出要求的 JSON 正文。";
           break;
         }
-        raw = await callAI(_route, system + mcpToolHint(_mcpT), retryMessages, { use: "chat", logRetry: true, logWho: (char && char.name) || "", signal: _abort.signal, maxTokens: 14000, cacheHistory: _shape.histCache, stream: _engineerChat, timeout: 180000, webSearch: _wantWeb, tools: _mcpT, runTool: (n, ar) => window.MCP.callTool(n, ar), tag: "聊天" });
+        raw = await callAI(_route, system + mcpToolHint(_mcpT), retryMessages, { use: "chat", logRetry: true, logWho: (char && char.name) || "", signal: _abort.signal, maxTokens: 65000, cacheHistory: _shape.histCache, stream: _engineerChat, timeout: 180000, webSearch: _wantWeb, tools: _mcpT, runTool: (n, ar) => window.MCP.callTool(n, ar), tag: "聊天" });
       }
       // 邮票册：她按一次回复、他回上来一轮，记一轮邮资印泥（他主动来的、重 roll 不算）
       if (raw && !(opts && (opts.proactive || opts.rerollAvoid)) && typeof stampGain === "function") { stampGain("round");
@@ -19144,7 +19144,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + (() => { const av = [...new Set((avoid || []).map(x => String(x || "").trim()).filter(Boolean))].slice(-12);
               return av.length ? "这个群以前叫过：" + av.map(x => "「" + x + "」").join("、") + "。起一个不一样的，别在这几个上换个字、换个词、换个后缀。" : ""; })(),
         schemaHint: "{\"name\":\"群名\",\"say\":\"一句\"}",
-        maxTokens: 8000, logFrom: "起群名"
+        maxTokens: 65000, logFrom: "起群名"
       });
       const nm = String((d && d.name) || "").replace(/[「」"“”]/g, "").trim().slice(0, 24);
       if (!nm) toast("没起出来，再试一次");
@@ -19220,7 +19220,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "照你们俩的关系、平时怎么聊、你们之间的梗来起，6 个各不一样：有好意头的、有好玩的、有只有你俩懂的。"
           + (had.length ? "以前抽到过：" + had.map(x => "「" + x + "」").join("、") + "，起不一样的。" : ""),
         schemaHint: "{\"cards\":[\"词1\",\"词2\",\"词3\",\"词4\",\"词5\",\"词6\"]}",
-        maxTokens: 8000, logFrom: "幸运字符"
+        maxTokens: 65000, logFrom: "幸运字符"
       });
       const cards = (Array.isArray(d && d.cards) ? d.cards : []).map(x => String(x || "").replace(/[「」"“”\s]/g, "").slice(0, 8)).filter(Boolean).slice(0, 6);
       if (cards.length < 2) throw new Error("没起出来");
@@ -19404,7 +19404,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(apiFor(char.id), ctxFor(char), {
       voice: true,
       instruction: "你生日快到了，她在「邮票册」的生日池里抽了二十多次，还没抽到你那张最珍贵的。现在她来跟你求情，要你把那一张给她。答不答应、怎么回，照你的性子、你此刻的状态和你们现在的关系，像你平时说话那样回她一句。",
-      schemaHint: "{\"reply\":\"你回她的话\"}", maxTokens: 8000, logFrom: "集邮·生日池讨卡" });
+      schemaHint: "{\"reply\":\"你回她的话\"}", maxTokens: 65000, logFrom: "集邮·生日池讨卡" });
     return String((d && d.reply) || "").trim().slice(0, 200);
   };
   // SSR 的 IF 线满级、发给他看过之后可以当真：跟他说一声，这件事从此算你们真的有过
@@ -19575,7 +19575,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(offlineApiFor(char.id), stampCtx(char, [card]), { ...LONG_WRITE, voice: true,
       logFrom: "邮票册·写剧情", instruction: STAMP_CORE() + stampVoice(char) + stampBi(char) + "她在「邮票册」里把你这张 SSR「" + (tx.name || "") + "」升满了，想换你的视角重读一遍。下面是这段剧情，每节每句前面有编号。"
         + "在你想说的地方插进你那时心里的话：那会儿你在想什么、注意到了什么、没说出口的是什么。照你这个人，有的地方多想、有的地方根本没想，不必每句都插；每节几处。at 是插在哪一句后面的编号。\n\n" + dump.slice(0, 24000),
-      schemaHint: "{\"inner\":{\"节的id\":[{\"at\":0,\"text\":\"\"}]}}", maxTokens: 30000 });
+      schemaHint: "{\"inner\":{\"节的id\":[{\"at\":0,\"text\":\"\"}]}}", maxTokens: 65000 });
     const inner = d && d.inner && typeof d.inner === "object" ? d.inner : null;
     if (!inner || !Object.keys(inner).length) return null;
     stampSaveCard(card.id, c0 => ({ ...c0, text: { ...c0.text, inner } }));
@@ -19600,7 +19600,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "\n番外是这段故事外面的一段：结局之后的某一天、故事里没写到的那一晚，或者同一件事里你那边没让她看到的部分" + (wish0 ? "。" : "，挑一个最想补上的。") + stampPov(char, "八百到一千二百字，一个完整的小场景，有开头有收尾。旁白里她是「你」，你是「他」。")
           + (had.length ? "\n这张卡已经有的番外：\n" + had.join("\n") + "\n这一段写别的。" : "")
           + "\n照乙游剧情那样一句一句写在 beats 里：who 是 he＝你说的话、me＝她说的话、narr＝旁白动作，text 是这一句；" + STAMP_NARR_POV(char) + ((StampsCoreSafe().opt || {}).meQuiet ? "她基本不开口，往前推的是你的话、你的动作和旁白。" : "她那句（me）照她平时的样子写，少一点。") + "\ntitle 是番外的名字（八个字以内）；gist 一句话记下写的是什么；shot 是给画卡面的人看的一句分镜（横版 CG，主要的人放正中间，画这段里最想留住的那一下：谁在、在干嘛、在哪、什么光）；duo 是这一下她在不在画里（true/false）。",
-        schemaHint: "{\"title\":\"\",\"beats\":[{\"who\":\"narr|he|me\",\"text\":\"\"}],\"gist\":\"\",\"shot\":\"\",\"duo\":false}", maxTokens: 30000 });
+        schemaHint: "{\"title\":\"\",\"beats\":[{\"who\":\"narr|he|me\",\"text\":\"\"}],\"gist\":\"\",\"shot\":\"\",\"duo\":false}", maxTokens: 65000 });
       const beats = Array.isArray(d && d.beats) ? d.beats.filter(b => b && b.text && /^(he|me|narr)$/.test(b.who)).map(b => ({ who: b.who, text: String(b.text) })) : [];
       const meN = userName(meOf(char.id)), plain = beats.length ? beats.map(b => b.who === "he" ? char.name + "：" + b.text : b.who === "me" ? meN + "：" + b.text : b.text).join("\n") : String((d && d.text) || "");
       if (!plain.trim()) throw new Error("没写出来");
@@ -19650,7 +19650,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (tx.shot ? "\n原来的分镜：" + String(tx.shot).slice(0, 400) + "\n换一种写法，别照抄。" : "")
         + (card.drawErr && /safety|policy|审核|违规|内容|sensitive|reject/i.test(card.drawErr) ? "\n上次画的时候被图像站的审核拒了：画面写得含蓄一点，不写血、伤口、武器、裸露、过于亲密的身体接触这类容易被拦的东西，换成别的方式表达同一个意思。" : "")
         + "\n" + stampShotSpecFor(card) + stampRecentPoses(char.id, [card.id]),
-      schemaHint: "{\"shot\":\"\"}", maxTokens: 8000, logFrom: "集邮·重拍" });
+      schemaHint: "{\"shot\":\"\"}", maxTokens: 65000, logFrom: "集邮·重拍" });
     const shot = String((d && d.shot) || "").trim(); if (!shot) return false;
     stampSaveCard(card.id, c0 => ({ ...c0, text: { ...c0.text, shot: shot.slice(0, 800) } }));
     return true;
@@ -19665,7 +19665,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (window.__charBiOn(char.id) && typeof bilingualRule === "function" ? "\n" + bilingualRule(char.name) : "")
         + (() => { const had = ["pokes", "pokesSolo", "pokesDuo"].filter(k => k !== (side === "duo" ? "pokesDuo" : side === "solo" ? "pokesSolo" : "pokes")).map(k => card[k]).filter(Boolean)
             .flatMap(pk => [].concat(pk.head || [], pk.heart || [], pk.hand || [])); return had.length ? "\n这张卡别的那几面你已经说过这些，这一面换成跟这一面画里那一刻有关的话，别再说一样的意思：\n" + had.slice(0, 40).join("\n") : ""; })() + (card.kind === "if" ? "卡面上是 IF「" + (card.theme || "") + "」里的你，说话也是那个你。" : ""),
-      schemaHint: "{\"head\":[\"\"],\"heart\":[\"\"],\"hand\":[\"\"]}", maxTokens: 8000, logFrom: "集邮·戳卡面" });
+      schemaHint: "{\"head\":[\"\"],\"heart\":[\"\"],\"hand\":[\"\"]}", maxTokens: 65000, logFrom: "集邮·戳卡面" });
     const clean = a => (Array.isArray(a) ? a : []).map(x => String(x || "").trim().slice(0, 200)).filter(Boolean).slice(0, 5);
     const pokes = { head: clean(d && d.head), heart: clean(d && d.heart), hand: clean(d && d.hand) };
     if (!pokes.head.length && !pokes.heart.length && !pokes.hand.length) return null;
@@ -20007,7 +20007,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       instruction: "她要给你拍一张照片" + (String(hint || "").trim() ? "，这一张是：" + String(hint).trim() : "") + "。给你自己配一身这次穿的衣服：写清是什么衣服（款式、颜色、料子），别只给一个名字；"
         + characterText(char, "要落在你这个时代和处境里，是你穿得出来的，") + "也要上镜好看。",
       schemaHint: "{\"occasion\":\"场合，四个字以内\",\"name\":\"这身叫什么\",\"note\":\"是什么衣服\"}",
-      maxTokens: 8000, logFrom: "相机·配一套衣服"
+      maxTokens: 65000, logFrom: "相机·配一套衣服"
     });
     const one = { name: String((d && d.name) || "").trim().slice(0, 24), note: String((d && d.note) || "").trim().slice(0, 120) };
     if (!one.name) throw new Error("没配出来");
@@ -20050,7 +20050,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + "她那一句里写了的照她的来，没写的照画面里这几个人和这一句补齐。"
       + "入镜的人照各自的性格来摆：怎么站、怎么看镜头、手往哪放、什么表情，都是这个人会有的样子；几个人一起时，站位、距离、谁挨着谁要看得出他们之间是什么关系。\n"
       + tripCastLines(cast.filter(c => c.id !== "me").map(c => c.id), cast.some(c => c.id === "me"), meName);
-    const d = await runProbe(apiFor(lead.id), ctxFor(lead), { instruction, schemaHint: "{" + keys.map(k => "\"" + k + "\":\"…\"").join(",") + "}", maxTokens: 8000, logFrom: "相机·写一版画面" });
+    const d = await runProbe(apiFor(lead.id), ctxFor(lead), { instruction, schemaHint: "{" + keys.map(k => "\"" + k + "\":\"…\"").join(",") + "}", maxTokens: 65000, logFrom: "相机·写一版画面" });
     const out = CAM_SHOT_ZH.filter(([k]) => keys.indexOf(k) >= 0 && String((d && d[k]) || "").trim()).map(([k, zh]) => zh + "：" + String(d[k]).trim()).join("\n");
     if (!out) throw new Error("没写出来，再点一次");
     return out;
@@ -20069,7 +20069,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ? uName + " 举着手机相机在外面，把你也放进了取景框里，像你们一起在逛（图里就是取景框此刻的样子，你也在画面里）。你看看画面里真有的东西，照你这个人的性子跟她说话：想说几句就几句，一句一条放进 lines，长短、多少跟着你此刻的心情和你平时说话的样子来；只写说出口的话。" + (Array.isArray(prior) && prior.length ? "\n【这一路你刚才说过的】\n" + prior.slice(-12).join("\n") + "\n接着往下说，画面变了就说新看到的，别把说过的再说一遍。" : "") + ""
         : uName + (kind === "gen" ? " 在相机里让人画了这张，拿给你看" : " 刚用相机拍了这张，拿给你看") + (inPhoto ? "（照片里也有你）" : "") + "，图里就是。say 是你看着这张想跟她说的话，长短跟着你此刻的心情和你平时说话的样子来。caption 是你想亲手写在这张拍立得白边上的一行字，写在照片上留着的那种，短。",
       schemaHint: live ? "{\"lines\":[\"一句\",\"又一句\"]}" : "{\"say\":\"你想跟她说的话\",\"caption\":\"写在白边上的一行字\"}",
-      maxTokens: 8000, logFrom: "相机·给TA看"
+      maxTokens: 65000, logFrom: "相机·给TA看"
     });
     if (live) { const ls = (Array.isArray(d && d.lines) ? d.lines : [d && d.say]).map(x => String(x || "").trim()).filter(Boolean); return { lines: ls, say: ls.join("\n"), caption: "" }; }
     return { say: String((d && d.say) || "").trim(), caption: String((d && d.caption) || "").trim() };
@@ -20654,7 +20654,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const nm = (sp.memberIds || []).map(id => ((characters || []).find(c => c.id === id) || {}).name).filter(Boolean);
     const chs = (groupsRef.current || []).filter(g => g && g.spaceId === sp.id && !g.chArchived).map(g => "#" + (g.chName || g.name) + (g.chAbout ? "（" + g.chAbout + "）" : ""));
     try {
-      const d = await runProbe(api, { char: { id: "__spacebot", name: SPACE_BOT_NAME, persona: "" }, chars: characters, rels, profile, timeAware: false }, { tag: "频道称号", logFrom: "频道·想称号", maxTokens: 8000,
+      const d = await runProbe(api, { char: { id: "__spacebot", name: SPACE_BOT_NAME, persona: "" }, chars: characters, rels, profile, timeAware: false }, { tag: "频道称号", logFrom: "频道·想称号", maxTokens: 65000,
         instruction: "「" + sp.name + "」这个地方的人有：" + nm.join("、") + "；频道有：" + chs.join("、") + "。想 3 到 5 个每周能评的称号，每个配一句怎么评——照这一周谁在聊天里做了什么来挑人，跟这群人、这些频道沾边。",
         schemaHint: "{\"titles\":[{\"name\":\"称号（12 字内）\",\"how\":\"怎么评，一句\"}]}" });
       return (Array.isArray(d && d.titles) ? d.titles : []).filter(x => x && x.name).slice(0, 5).map(x => ({ name: String(x.name).trim().slice(0, 12), how: String(x.how || "").trim().slice(0, 60) }));
@@ -20772,7 +20772,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           const _chs = (groupsRef.current || []).filter(g => g && g.spaceId === spId && g.chKind !== "treehole" && !channelNoMem(g.id));
           const _dig = typeof spaceWeekDigest === "function" ? spaceWeekDigest(_chs, id => groupChatsRef.current[id] || [], id => ((characters || []).find(c => c.id === id) || {}).name || "", Date.now(), 2, 1500) : "";
           const _past = (sp.askHist || []).slice(-10);
-          const d = await runProbe(api, { char: { id: "__spacebot", name: SPACE_BOT_NAME, persona: "" }, chars: characters, rels, profile, timeAware: false }, { tag: "频道每日一问", logFrom: "频道·每日一问", maxTokens: 8000, once: true,
+          const d = await runProbe(api, { char: { id: "__spacebot", name: SPACE_BOT_NAME, persona: "" }, chars: characters, rels, profile, timeAware: false }, { tag: "频道每日一问", logFrom: "频道·每日一问", maxTokens: 65000, once: true,
             instruction: "你是「" + sp.name + "」这个地方贴每日一问的小机器人，不是里面的哪个人。\n这里的人：\n" + _who + (_rel.length ? "\n他们之间：" + _rel.slice(0, 12).join("；") : "") + (_dig ? "\n\n这两天大家聊过的：\n" + _dig : "") + (_past.length ? "\n\n前几天问过的（今天换个方向）：" + _past.join("／") : "")
               + "\n\n出今天的一问。好的一问是这几个人一看就忍不住要接、会互相拆台起哄的那种：落在他们各自的人设、彼此的关系、最近真发生过的事上，或者是一个荒唐但答起来很见性格的假设。不是问卷题，不是人人都能用一句客套话答完的题。只出问题本身，一句。",
             schemaHint: "{\"q\":\"今天的问题\"}" });
@@ -20798,7 +20798,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           const dig = spaceWeekDigest(chs.filter(g => !groupSpectating(g) && !channelNoMem(g.id)), chatsOf, nameOf, Date.now(), 7, 6000);
           const nm = (sp.memberIds || []).map(nameOf).filter(Boolean);
           if (api && typeof runProbe === "function" && dig && nm.length) {
-            const d = await runProbe(api, { char: { id: "__spacebot", name: SPACE_BOT_NAME, persona: "" }, chars: characters, rels, profile, timeAware: false }, { tag: "频道称号", logFrom: "频道·每周自定义称号", maxTokens: 8000, once: true,
+            const d = await runProbe(api, { char: { id: "__spacebot", name: SPACE_BOT_NAME, persona: "" }, chars: characters, rels, profile, timeAware: false }, { tag: "频道称号", logFrom: "频道·每周自定义称号", maxTokens: 65000, once: true,
               instruction: "你是「" + sp.name + "」这个地方每周评称号的小机器人，不是里面的哪个人。下面是这一周这些人在各个频道里说过的话，人只有这几个：" + nm.join("、") + "。\n\n" + dig
                 + "\n\n要评的称号（名字＝怎么评）：\n" + customs.map(x => "· " + String(x.name).trim() + "＝" + String(x.how || "").trim()).join("\n")
                 + "\n\n每个称号照它的标准，从这几个人里挑这一周最配的那一个，理由是这一周真发生过的事，一句话。这一周的记录里看不出谁配，这个称号就不填。",
@@ -21264,7 +21264,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
               + (hist ? "\n你之前发过的申请：\n" + hist : "")
               + "\n你是想她想到忍不住了才走到这一步的，所以这一次要来加她：怎么加由你——用自己的号，还是换一个小号（新网名，她一开始不一定认得出是你），验证语怎么写，照你这个人和这几次的情形来定。")
           + "用小号的话 alt 写那个小号的网名，验证语也照小号的口吻写；用自己的号 alt 留空。",
-        schemaHint: "{\"send\":true,\"alt\":\"\",\"note\":\"验证语\"}", maxTokens: 8000 });
+        schemaHint: "{\"send\":true,\"alt\":\"\",\"note\":\"验证语\"}", maxTokens: 65000 });
       if (!d || (mine && d.send === false)) { if (typeof pWhy === "function") pWhy(charId, mine ? "想过要不要回头加你，这一次没加" : "想来加你，可这次没写出验证语"); return false; }
       const note = String(d.note || "").trim().slice(0, 60);
       if (!note) { if (typeof pWhy === "function") pWhy(charId, "想来加你，可这次没写出验证语"); return false; }
@@ -21633,7 +21633,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!p) { toast("先去 设置·API 配一条线路"); return null; }
     try {
       const raw = await callAI(p, CLASS_PARSE_SYS, [image ? { role: "user", content: "这是我的课表截图，帮我整理。", imageDataUrls: [image] } : { role: "user", content: "这是我的课表：\n" + String(text || "").slice(0, 12000) }],
-        { maxTokens: 8000, timeout: 120000, logLabel: "导入课表" });
+        { maxTokens: 65000, timeout: 120000, logLabel: "导入课表" });
       const rows = cleanClassRows(parseJSONLoose(raw));
       if (!rows.length) { toast("没认出课来，换张更清楚的图，或者把课表文字粘进来试试"); return null; }
       return rows;
@@ -21814,7 +21814,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const d = await runProbe(active, ctx, {
         instruction: "为 " + monthName + " 生成一整月的日历事件——" + who + "。**至少 4 条、8-15 条为宜**，分散在当月不同日期。每条：day(该月第几天，1-" + new Date(year, month + 1, 0).getDate() + " 的整数) / title(简短事件名) / note(一句补充，可空)。" + (promptText && promptText.trim() ? "特别要求：" + promptText.trim() + "。" : ""),
         schemaHint: "{\"items\":[{\"day\":8,\"title\":\"事件名\",\"note\":\"补充\"}]}",
-        maxTokens: 9500, logFrom: "日历"
+        maxTokens: 65000, logFrom: "日历"
       });
       const items = (d && Array.isArray(d.items) ? d.items : []).filter(x => x && x.title && Number(x.day) >= 1);
       if (!items.length) { toast("没有生成内容"); return; }
@@ -21859,7 +21859,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + (promptText && promptText.trim() ? "她自己说的要求：" + promptText.trim() + "。" : "她没说具体要求：照她的设定排，吃饭、休息都留出来，别排太满。")
           + "每天 3-6 条，时间不重叠。每条：date(YYYY-MM-DD，必须是上面这几天) / start(HH:MM) / end(HH:MM) / title(简短) / place(可空)。",
         schemaHint: "{\"items\":[{\"date\":\"2026-01-01\",\"start\":\"09:00\",\"end\":\"10:00\",\"title\":\"事项\",\"place\":\"\"}]}",
-        maxTokens: 9500, logFrom: "我的一周"
+        maxTokens: 65000, logFrom: "我的一周"
       });
       const hm = v => /^\d{1,2}:\d{2}$/.test(String(v || "").trim()) ? String(v).trim().padStart(5, "0") : "";
       const items = (d && Array.isArray(d.items) ? d.items : []).filter(x => x && String(x.title || "").trim() && days.indexOf(String(x.date || "").trim()) >= 0);
@@ -23010,7 +23010,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         instruction: "此刻你心里一动，想悄悄给 " + ((profileFor(char.id) || profile).name || "Ta") + " 埋一颗【现在写下、到期才送达】的时光胶囊。"
           + capsuleGuide + "第一人称，贴你的人设与此刻心情；别客套、别落款。" + avoid,
         schemaHint: "{\"letter\":\"信的正文\"}",
-        maxTokens: 20000, logFrom: "时光胶囊"
+        maxTokens: 65000, logFrom: "时光胶囊"
       });
       if (!d || !d.letter) return;
       const entry = { id: "cap_" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), dir: "fromChar", source: "ambient", charId: char.id, charName: char.name, text: String(d.letter).trim(), createdTs: Date.now(), openTs, opened: false, reply: null };
@@ -23174,7 +23174,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
                 instruction: "这一次要交两份互不相干的旁观记录，各写各的，放进同一个 JSON 的两格。\n\n【第一份 · observer】\n" + os.instruction
                   + "\n\n【第二份 · shadow】\n" + ss.instruction,
                 schemaHint: "{\"observer\":" + os.schemaHint + ",\"shadow\":" + ss.schemaHint + "}",
-                maxTokens: Math.max(os.maxTokens || 0, ss.maxTokens || 0, 20000)
+                maxTokens: 65000
               };
               const d = await bgJob("desire", c, () => runProbe(bgActive, leanWriteCtx(ctxFor(c)), Object.assign({ logFrom: "念头" }, spec)));
               const od = ss ? ((d && d.observer) || (d && d.briefs ? d : {})) : d;
@@ -24208,7 +24208,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         instruction: "推演「" + char.name + characterText(char, "」的财务档案。**收入来源与全部金额必须严格依据 TA 的人设、职业、身份和社会阶层来定，贴合 TA 真实的谋生方式。** incomes（1-3 项，name+category+amount 数字，category 从 TA 实际谋生方式来：工资/自由职业/接单/做生意/兼职/学生生活费/退休金/稿费/打赏 等；只有明确富家子弟/继承人/家境优渥时才可出现「家族供养/信托」，否则绝不默认套用家族收入，普通人就普通收入甚至拮据）；monthlyIncome 月收入合计；fixedMonthly 每月固定支出（房租水电话费这类【每月都要交的】，不含吃喝交通）；**这两栏要和底下 dailyPool 那些日常花销对得上账：一个人的月收入得覆盖得住「固定支出 + 一个月的吃喝交通」还余下一点，不然他每个月都在亏空、余额迟早是负的。拮据可以写成余得很少，但别写成月月填不上——那不是拮据，是这份档案自己跟自己打架。**baseBalance 当前存款余额（作为钱包初始余额）；investAssets 理财持有资产（普通人可能很少或为 0）；notes 各部分批注（income/savings/invest/spending，每条一句符合人设的旁白）；accounts（2-4 处，钱分几处放着：name 这一处叫什么、kind 是什么性质、tail 末四位或编号、hold 这一处放着多少、note 一句他自己为什么把钱放这儿——**一个人把钱分几处、各放多少，本身就在说他是什么人**：有人只有一个存钱的地方，有人分五处谁也不知道全貌。**其中必须【正好有一处】标 primary:true**，那是他随身可动用的那笔（日常花销都从这儿出），它的 hold 会被钱包余额覆盖，随便填；其余各处的 hold 是【另外存着的】，和 baseBalance 不重叠）；debts（0-4 笔，只写【真的是钱】的欠账，人情不算：who 谁、amount 数字、dir 填 owe（他欠人）或 owed（人欠他）、why 一句怎么欠上的、since 大概多久了）。所有金额纯数字不带符号，务必与身份匹配、不要人人都很有钱。**【币种铁律】这是微信钱包，全部金额一律用【人民币】计价，就算 TA 在国外留学/工作/生活也照人民币的量级来（普通留学生月生活费/打工收入换算成人民币通常几千，别写成几十万那种日元/韩元量级的数字）——当作全世界都用微信、一切都以人民币结算。**"),
         schemaHint: characterText(char, "{\"incomes\":[{\"name\":\"收入来源\",\"category\":\"类别\",\"amount\":11000}],\"monthlyIncome\":11000,\"fixedMonthly\":6800,\"baseBalance\":38400,\"investAssets\":15000,\"accounts\":[{\"name\":\"这一处叫什么\",\"kind\":\"什么性质\",\"tail\":\"末四位或编号\",\"hold\":12000,\"primary\":false,\"note\":\"他为什么把钱放这儿\"}],\"debts\":[{\"who\":\"跟谁\",\"amount\":800,\"dir\":\"owe\",\"why\":\"怎么欠上的\",\"since\":\"多久了\"}],\"notes\":{\"income\":\"...\",\"savings\":\"...\",\"invest\":\"...\",\"spending\":\"...\"}}"),
         // notes(4段批注)在 JSON 最后，思考型模型截断先丢它→放宽 token 防「刷新后批注没了」
-        maxTokens: 12000, logFrom: "钱包档案"
+        maxTokens: 65000, logFrom: "钱包档案"
       });
     } catch (e) {
       toast(char.name + " 资产生成失败：" + e.message);
@@ -24569,7 +24569,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           : "TA 卡里现在有 " + Math.round(bal) + " 元" + ((Number(rec.monthlyIncome) || 0) && bal < (Number(rec.monthlyIncome) || 0) * 0.3 ? "，手头很紧，这几天花钱明显收敛。" : "。") + "\n")
           + "推演「" + char.name + "」在 " + dp.md + "（" + dp.dowZh + "）这一天【实际买了哪些东西】，逐笔列出。" + (schedText ? "这天 TA 的行程是：" + schedText + "。行程里的活动要如实反映到消费上（出门的交通、约饭的饭钱、看展的门票……）。" : "") + "要求：① 每笔写【具体名目】（哪家的什么/什么东西），严禁写「日常开销」「杂费」这类糊弄话；② 买什么、去哪买要贴 TA 的人设、口味和消费水平——不同的人买的东西该完全不一样；③ 大多数日子就是吃喝交通几笔小额（1~4 笔）；④ 偶尔（心情好/发薪/行程特殊/路过被种草）会多一笔 TA 这种人会喜欢的非日常小东西（一本书/模型/植物/唱片/游戏内购……由人设决定），别天天买；⑤ 也允许是几乎不花钱的宅家日（给空数组或只有一笔）；⑥ **【币种铁律】amount 一律按【人民币】量级——TA 人在国外（日本/韩国/欧美）也把当地消费换算成人民币记（一杯咖啡二三十、一顿饭几十到一两百、地铁几块钱），绝不许写日元/韩元的几百上千那种原币数字**。" + _kinLine + doneBlock,
         schemaHint: _kinDay ? "{\"buys\":[{\"item\":\"具体买了什么\",\"amount\":18,\"card\":false}]}" : "{\"buys\":[{\"item\":\"具体买了什么\",\"amount\":18}]}",
-        maxTokens: 8800, logFrom: "每日消费"
+        maxTokens: 65000, logFrom: "每日消费"
       });
       const buys = (Array.isArray(d.buys) ? d.buys : []).map(b => ({ item: String((b && b.item) || "").slice(0, 30), amount: Math.abs(Number(b && b.amount) || 0), card: _kinDay && b && b.card === true })).filter(b => b.item && isFinite(b.amount) && b.amount > 0).slice(0, 6);
       // 代码侧封顶：透支的人一天花不出 40 块以上（模型有时不听）
@@ -25790,7 +25790,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           const sys = "把这通『" + uN + "』和" + cur.participants.map(c => c.name).join("、") + "的" + (cur.mode === "video" ? "视频" : "语音") + "通话做记忆归档。只输出 JSON：\n" +
             "{\"summary\":\"1~2句第三人称总结：聊了什么关键内容、情绪转折。具体、可复用\"," +
             "\"open\":[\"这通电话里【双方明确新约好或答应对方、尚未兑现且值得持续惦记】的事，每条一句；普通吃饭/洗澡/上班等生活安排不是开环，没有就 []\"]}";
-          const raw = await callAI(bgActiveRef.current, sys, [{ role: "user", content: "【通话内容】\n" + text }], { maxTokens: 10400, logFrom: "通话小结" });
+          const raw = await callAI(bgActiveRef.current, sys, [{ role: "user", content: "【通话内容】\n" + text }], { maxTokens: 65000, logFrom: "通话小结" });
           const d = extractJSON(raw);
           const sum = d && d.summary ? String(d.summary).trim() : String(raw || "").trim();
           const opens = d && Array.isArray(d.open) ? d.open.map(x => String(x).trim()).filter(Boolean).slice(0, 3) : [];
@@ -26150,7 +26150,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "【已经有的地方和地点】\n" + have + "\n\n" + block + "\n\n"
         + "每个人写TA住在哪个地点(home)，以及TA一天里那几段分别落在哪个地点(places)。doing 那一栏照着TA行程里的说法写，别另起一套说辞。地点名必须是上面写过的。\n"
         + "【输出】只输出合法 JSON，无 markdown 无多余文字：{\"cast\":[{\"name\":\"角色名(照抄)\",\"home\":\"地点名\",\"places\":[{\"doing\":\"TA行程里那一段的说法\",\"node\":\"地点名\"}]}]}";
-      const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], { maxTokens: 16000, logFrom: "地图路线" });
+      const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], { maxTokens: 65000, logFrom: "地图路线" });
       const d = extractJSON(raw) || {};
       const got = {};
       ((d && Array.isArray(d.cast)) ? d.cast : []).forEach(x => {
@@ -26416,7 +26416,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "\n【另外交一个 topic】用两到六个字说清这一问问的是【哪件事】（不是这句话的摘要，是它的题目）。"
           + "同一件事换十种说法，topic 也该是同一个；问的是另一件事，topic 就该不一样。",
         schemaHint: "{\"q\":\"你要投进去的那一问\",\"topic\":\"两到六个字，这一问问的是哪件事\"}",
-        maxTokens: 9000, logFrom: "匿名提问"
+        maxTokens: 65000, logFrom: "匿名提问"
       });
       let q = String((d && d.q) || "").replace(/\s+/g, " ").trim().slice(0, 120);
       // ⚠️提示词只能降概率，代码才保证（这仓库的老规矩）。她 2026-09-19 抓到的那两条
@@ -26443,7 +26443,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
                 + (hadTopics.length ? "你问过的是：" + hadTopics.join("、") + "。" : ""))
               + "\n还是只问一件事，一到两句，直接用「你」；另外交一个 topic（两到六个字，说清问的是哪件事）。",
             schemaHint: "{\"q\":\"重写后的那一问\",\"topic\":\"两到六个字\"}",
-            maxTokens: 9000, logFrom: "匿名提问"
+            maxTokens: 65000, logFrom: "匿名提问"
           });
           const q2 = String((d2 && d2.q) || "").replace(/\s+/g, " ").trim().slice(0, 120);
           const t2 = String((d2 && d2.topic) || "").replace(/\s+/g, "").trim().slice(0, 12);
@@ -27188,7 +27188,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     patch({ status: "doing" });
     try {
       const scene = (row.zy || {}).scene || "";
-      const d = await runProbe(apiFor(charId), ctxFor(c), { voice: true, tag: "zhaoying", instruction: Z.askInstruction(test, userName(profileFor(charId)), Z.recordsOf(charId, testId), scene, zyAuthor(test, charId), !!(row.zy || {}).lie, charId), schemaHint: Z.askSchema(test, !!(row.zy || {}).lie), maxTokens: 20000 });
+      const d = await runProbe(apiFor(charId), ctxFor(c), { voice: true, tag: "zhaoying", instruction: Z.askInstruction(test, userName(profileFor(charId)), Z.recordsOf(charId, testId), scene, zyAuthor(test, charId), !!(row.zy || {}).lie, charId), schemaHint: Z.askSchema(test, !!(row.zy || {}).lie), maxTokens: 65000 });
       const a = Z.readAnswers(test, d), res = Z.resultOf(testId, a.picks, a.bids);
       // 不算分的自定义题：结果就是他做完自己说的那句
       if (res.free) { res.title = a.feel || "做完了"; res.line = ""; }
@@ -27227,7 +27227,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     try {
       // 答法：有了他的偏好就照偏好抽（带保底）；还没有的第一次让他自己挑，顺便把偏好写出来（她 2026-10-23）
       const hasPref = !!Z.prefOf(charId), kind = hasPref ? Z.drawKind(charId) : null;
-      const d = await runProbe(apiFor(charId), ctxFor(c), { voice: true, tag: "zhaoying", instruction: Z.charTestInstruction(userName(profileFor(charId)), mode, charId, kind, !hasPref), schemaHint: Z.CHAR_TEST_SCHEMA, maxTokens: 12000 });
+      const d = await runProbe(apiFor(charId), ctxFor(c), { voice: true, tag: "zhaoying", instruction: Z.charTestInstruction(userName(profileFor(charId)), mode, charId, kind, !hasPref), schemaHint: Z.CHAR_TEST_SCHEMA, maxTokens: 65000 });
       const t = Z.saveCustom({ ...(d || {}), ...(kind != null ? { kind } : {}), id: "", scored: false, by: charId, ...(mode === "open" ? { open: true } : {}) });
       if (!hasPref && d && d.pref && typeof d.pref === "object") Z.setPref(charId, d.pref);
       if (t) Z.noteKind(charId, Z.kindOf(t));
@@ -27271,7 +27271,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (onStep) onStep(c);
       setRow(c.id, { state: "doing" });
       try {
-        const d = await runProbe(apiFor(c.id), ctxFor(c), { voice: true, tag: "zhaoying", instruction: Z.askInstruction(test, userName(profileFor(c.id)), Z.recordsOf(c.id, testId), "", zyAuthor(test, c.id), !!lie, c.id), schemaHint: Z.askSchema(test, !!lie), maxTokens: 20000 });
+        const d = await runProbe(apiFor(c.id), ctxFor(c), { voice: true, tag: "zhaoying", instruction: Z.askInstruction(test, userName(profileFor(c.id)), Z.recordsOf(c.id, testId), "", zyAuthor(test, c.id), !!lie, c.id), schemaHint: Z.askSchema(test, !!lie), maxTokens: 65000 });
         const a = Z.readAnswers(test, d), res = Z.resultOf(testId, a.picks, a.bids);
         if (res.free) { res.title = a.feel || "做完了"; res.line = ""; }
         Z.addRecord(c.id, { testId, ts: Date.now(), picks: a.picks, whys: a.whys, paths: a.paths, code: res.code, title: res.title, line: res.line, free: !!res.free, ...(a.review ? { review: a.review } : {}), ...(a.react ? { react: a.react } : {}), ...(a.bids ? { bids: a.bids } : {}), ...(a.revs ? { revs: a.revs } : {}), ...(a.fills ? { fills: a.fills } : {}), ...(a.lie ? { lie: a.lie } : {}), group: groupId });
@@ -27502,7 +27502,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         schemaHint: step.n === 3
           ? '{"say":"你心里那一句","wx":"你这会儿真想发给她的那条微信（不发就留空）","aff":"整数，通常 0"}'
           : '{"say":"你心里那一句","aff":"整数，通常 0"}',
-        maxTokens: 8000,
+        maxTokens: 65000,
         timeout: 25000   // 等 25 秒，到点真掐断请求（原来在外面赛跑，赛输了请求还在后台跑）
       });
       const say = String((out && out.say) || "").trim().slice(0, 60);
@@ -27901,7 +27901,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const dmChar = !more && !isMine && mom.characterId ? (characters || []).find(c => c && c.id === mom.characterId && !c.npc) : null;
       const dmOk = !!(dmChar && (settingsFor(dmChar.id) || {}).proactive && !quietNow("pro") && autoRefreshOn("proactive", dmChar.id) && !(typeof sleepPhaseOf === "function" && sleepPhaseOf(dmChar) === "asleep"));
       const dmAsk = dmOk ? "\n【顺手私聊（可空）】发帖的「" + (dmChar.remark || dmChar.name) + "」看了她这条评论，如果他会想再跑回私聊跟她说几句——评论区里大家都看得见、不方便说的，或者想接着往下聊的——就在 JSON 里加一个 dm 字段：字符串数组，是他私聊发给她的一两句，照他这个人；别重复评论区里那句，也别解释为什么来私聊。多数时候不用私聊，那就填 null。" : "";
-      const raw = await callAI(policyApiFor("moments", primary.id), system + dmAsk, [{ role: "user", content: more ? "生成这一轮新评论 JSON" : "针对用户评论「" + text + "」生成回复 JSON" }], { maxTokens: 10000, logFrom: "朋友圈评论" });
+      const raw = await callAI(policyApiFor("moments", primary.id), system + dmAsk, [{ role: "user", content: more ? "生成这一轮新评论 JSON" : "针对用户评论「" + text + "」生成回复 JSON" }], { maxTokens: 65000, logFrom: "朋友圈评论" });
       const d = extractJSON(raw) || {};
       try {
         const dm = dmOk && Array.isArray(d.dm) ? d.dm.map(x => String(x || "").trim()).filter(x => x && x.toLowerCase() !== "null").slice(0, 3) : [];
@@ -28155,7 +28155,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         content: "开始"
       }], {
         // 思考型模型「思考」也吃这个额度，3000 还是会截半：按次计费输出免费，直接放到 8000
-        maxTokens: 8000, logFrom: "回你的朋友圈"
+        maxTokens: 65000, logFrom: "回你的朋友圈"
       });
       let d = extractJSON(raw);
       if (!d && typeof repairJSON === "function") { try { d = JSON.parse(repairJSON(raw)); } catch (e) {} }
@@ -28430,7 +28430,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         instruction: "以你自己的身份，给你在论坛上的小号重新起个网名和账号 id。" + FORUM_ALT_NAME_RULE
           + (taken.length ? "\n【这些网名别人已经在用，别撞】" + taken.join("、") : ""),
         schemaHint: "{\"altName\":\"网名\",\"altHandle\":\"id\"}",
-        maxTokens: 8000, logFrom: "论坛·重起小号"
+        maxTokens: 65000, logFrom: "论坛·重起小号"
       })) || {};
       const nm = String(d.altName || "").trim();
       if (!nm) { toast("这次没起出来，再点一次"); return null; }
@@ -30125,7 +30125,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const react = await runProbe(apiFor(ch.id), ctxFor(ch), {
           voice: true,
           instruction: "你之前被分享看过的那篇同人文《" + fic.title + "》更新了第" + chapNo + "章，你刚读完，开头是「" + excerpt + "」。" + (isStar ? "（这篇是【以你为主角写的】，你清楚自己正被人当小说人物编排，读新章时带着这份被写的自觉——好气又好笑/在意剧情怎么写你/想知道后面被安排成什么样。）" : "") + "按你的人设和此刻心情随口说两句读后感/催更/吐槽（1-2 句，可多气泡），别复述剧情、别客服腔。",
-          schemaHint: "{\"say\":[\"气泡1\"]}", maxTokens: 8000, logFrom: "同人文通知" // 思考预算从这里扣，给紧了直接空返回
+          schemaHint: "{\"say\":[\"气泡1\"]}", maxTokens: 65000, logFrom: "同人文通知" // 思考预算从这里扣，给紧了直接空返回
         });
         const say = react && Array.isArray(react.say) ? react.say : (react && react.say ? [react.say] : []);
         if (say.length) pChat(ch.id, p => [...p, ...say.map(s => ({ role: "assistant", content: String(s), ts: Date.now(), read: false }))]);
@@ -30947,7 +30947,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           ? "你们最近有摩擦、正闹别扭甚至吵架，用户此刻赌气把你们的「情侣空间」解除了。依据你们最近的对话、你的人设和此刻心情，做出真实反应（可能生气、失望、想挽留、或冷淡），并给这次解除对好感的打击程度打一个分（deduct，整数 5~10，越是被伤到越高）。"
           : "用户上一秒还在和你聊别的、毫无预兆就把你们的「情侣空间」解除了。你有点错愕、受伤，**主动**开口问 TA 怎么了 / 是不是发生了什么 / 为什么突然这样。";
         const bundle = buildBundle(ctxFor(char));
-        const raw = await callAI(apiFor(char.id), bundle + "\n\n" + onlineRegisterLayer() + "\n\n【场景】" + scene + " 完全代入「" + char.name + "」，用即时通讯口吻回几句真心话（短句多气泡）。\n【输出】只输出 JSON：{\"deduct\":整数,\"say\":[\"气泡1\",\"气泡2\"]}", [{ role: "user", content: "（解除了情侣空间）" }], { maxTokens: 8600, logFrom: "解除情侣" });
+        const raw = await callAI(apiFor(char.id), bundle + "\n\n" + onlineRegisterLayer() + "\n\n【场景】" + scene + " 完全代入「" + char.name + "」，用即时通讯口吻回几句真心话（短句多气泡）。\n【输出】只输出 JSON：{\"deduct\":整数,\"say\":[\"气泡1\",\"气泡2\"]}", [{ role: "user", content: "（解除了情侣空间）" }], { maxTokens: 65000, logFrom: "解除情侣" });
         const d = extractJSON(raw) || {};
         if (mode === "fight" && typeof d.deduct === "number") deduct = Math.max(5, Math.min(10, Math.round(d.deduct)));
         const say = Array.isArray(d.say) && d.say.length ? d.say : ["……你把我们的情侣空间解除了？"];
@@ -31022,7 +31022,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (invM.letter ? "；这次 TA 写了一封信给你：\n「" + invM.letter + "」" : "")
         + "\n答不答应照你此刻的心情、被伤到多少、分开这些天、信里的话来——气还没消可以不答应，心软了也可以答应；好感度只是参考，不是门槛。" : "";
       const r = await askYesNo(apiFor(charId), bundle + "\n\n" + onlineRegisterLayer() + "\n\n【场景】" + ((rlI => rlI.space === "情侣空间" ? "用户向你发出「情侣邀请」，想和你正式在一起" : "用户想跟你开一个「" + rlI.space + "」：TA 说「" + rlI.invite + "」——这是" + rlI.zh + "那种关系，不是表白、不是要在一起；答不答应照你们现在的交情来")(spaceRel((couplesRef.current || {})[charId]))) + (after.length ? "；发出之后 TA 又说了下面这些话，一起听完再回应" : "") + "。完全代入「" + char.name + "」，依据你的人设、你们的关系、对用户的好感度，决定接受还是婉拒——好感高且关系贴合才接受，否则婉拒（不必强行答应）。" + rejoin + "用即时通讯口吻回几句真心话（短句多气泡）。\n【输出】只输出 JSON：{\"accept\":true或false,\"say\":[\"气泡1\",\"气泡2\"]}",
-        after.concat([{ role: "user", content: "（回应" + spaceRel((couplesRef.current || {})[charId]).space + "邀请）" }]), { maxTokens: 8500 });
+        after.concat([{ role: "user", content: "（回应" + spaceRel((couplesRef.current || {})[charId]).space + "邀请）" }]), { maxTokens: 65000 });
       // 读不出来【不算TA拒绝】：卡标成「没送到」，pending 留着，她可以再点一次。
       // 原来这儿是 !!d.accept —— 解析一失败就是不可逆的婉拒。
       if (!r.ok) {
@@ -31651,7 +31651,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
               + "（这一次是为什么又是它、这中间发生了什么、或者这回你想起的是另一件事）。\n" : "")
           + (axisText ? "\n" + axisText : ""),
         schemaHint: "{\"species\":\"花名\",\"why\":\"为什么是它——说给 Ta 听的一句\",\"color\":\"#RRGGBB\"}",
-        maxTokens: 8000, logFrom: "种花"
+        maxTokens: 65000, logFrom: "种花"
       });
       const sp = String((d && d.species) || "").replace(/\s+/g, " ").trim().slice(0, 16);
       if (!sp) throw new Error(characterText(char, "他没挑出来，重试下"));
@@ -31730,7 +31730,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "再写最多 " + wn + " 句手写在壁纸上的字（words，每句十四个字以内，中文英文都行）。"
           + "挑哪几张、写不写字、写什么，照你这个人来：话少的就少写，一句不写也行。why 是你摆完想跟她说的话（为什么挑这几张、或者别的），想说什么就说什么，长短跟着你此刻的心情和你这个人平时说话的样子来。" + (hist ? "\n\n【这一回拼壁纸到现在，你们俩的来回（「她」是 " + uName + "，「你」是你）】\n" + hist + "\n接着这些往下：记得自己刚才动过什么、说过什么，别把上一句话再说一遍，她刚改的地方你看得见也可以接一句。" : ""),
         schemaHint: "{\"picks\":[编号],\"captions\":[\"\"],\"words\":[\"\"],\"why\":\"你想跟她说的话\"}",
-        maxTokens: 12000, logFrom: "拼贴·TA 摆"
+        maxTokens: 65000, logFrom: "拼贴·TA 摆"
       });
       const max = Math.min(list.length, 40), picks = [];
       (Array.isArray(d && d.picks) ? d.picks : []).forEach(x => { const i = Math.round(Number(x)); if (i >= 0 && i < max && picks.indexOf(i) < 0 && picks.length < n) picks.push(i); });
@@ -31753,7 +31753,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "\n\n你看一眼，照你这个人的性子动几下：可以挪（to:[左右%,上下%]）、放大缩小（size，100 是原样）、转（angle，度）、拿掉（remove:true），可以给照片换滤镜（filter）、给字换样式（style）、给胶带涂鸦和字换颜色（color），可以加贴纸、胶带涂鸦（shape）或者写一句字（add），也可以换背景、颜色、字体。"
           + "想动多少动多少，觉得已经很好、一下都不想动也行。say 是你看着这张想跟她说的话，可以说你为什么这么动，想说什么就说什么，长短跟着你此刻的心情和你这个人平时说话的样子来。" + (hist ? "\n\n【这一回拼壁纸到现在，你们俩的来回（「她」是 " + uName + "，「你」是你）】\n" + hist + "\n接着这些往下：记得自己刚才动过什么、说过什么，别把上一句话再说一遍，她刚改的地方你看得见也可以接一句。" : ""),
         schemaHint: "{\"say\":\"你想跟她说的话\",\"ops\":[{\"id\":\"编号\",\"to\":[50,50],\"size\":100,\"angle\":0,\"filter\":\"\",\"style\":\"\",\"color\":\"\",\"remove\":false}],\"add\":[{\"sticker\":\"贴纸或我的贴纸N\",\"shape\":\"或者胶带涂鸦的名字\",\"text\":\"或者一句字\",\"at\":[50,50],\"size\":100,\"angle\":0,\"color\":\"#2b2b2b\"}],\"bg\":\"\",\"bgColor\":\"\",\"bgInk\":\"\",\"font\":\"\"}",
-        maxTokens: 12000, logFrom: "拼贴·TA 看看动几下"
+        maxTokens: 65000, logFrom: "拼贴·TA 看看动几下"
       });
     } catch (e) { toast("没看成：" + ((e && e.message) || "重试")); return null; }
   };
@@ -31770,7 +31770,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         instruction: uName + " 在拼你们的手机壁纸，拿了几样问你：" + what + "？\n" + (labels || []).join("\n")
           + "\n\n照你自己的喜好挑一个（pick 写编号），why 是你挑完想跟她说的话，想说什么就说什么，长短跟着你此刻的心情和你这个人平时说话的样子来。" + (hist ? "\n\n【这一回拼壁纸到现在，你们俩的来回（「她」是 " + uName + "，「你」是你）】\n" + hist + "\n接着这些往下：记得自己刚才动过什么、说过什么，别把上一句话再说一遍，她刚改的地方你看得见也可以接一句。" : ""),
         schemaHint: "{\"pick\":1,\"why\":\"你想跟她说的话\"}",
-        maxTokens: 12000, logFrom: "拼贴·TA 挑一个"
+        maxTokens: 65000, logFrom: "拼贴·TA 挑一个"
       });
       return { pick: Math.round(Number(d && d.pick)) || 0, why: String((d && d.why) || "").trim() };
     } catch (e) { toast("没挑成：" + ((e && e.message) || "重试")); return null; }
@@ -31789,7 +31789,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "add 里可以再加贴纸（sticker）、胶带涂鸦（shape）、一句字（text）、多一张照片（photo:编号），位置 at:[左右%,上下%]。照片里标着「你的」的是你自己的东西（你手机里存的、你画的），想放就放。"
           + "照你这个人的眼光和你们之间的事来挑，不用面面俱到。say 是你拼完想跟她说的话，想说什么就说什么，长短跟着你此刻的心情和你这个人平时说话的样子来。" + (hist ? "\n\n【这一回拼壁纸到现在，你们俩的来回（「她」是 " + uName + "，「你」是你）】\n" + hist + "\n接着这些往下：记得自己刚才动过什么、说过什么，别把上一句话再说一遍，她刚改的地方你看得见也可以接一句。" : ""),
         schemaHint: "{\"tpl\":\"样式名\",\"picks\":[编号],\"captions\":[\"\"],\"words\":[\"\"],\"bg\":\"背景名\",\"bgColor\":\"\",\"bgInk\":\"\",\"font\":\"字体名\",\"add\":[{\"sticker\":\"\",\"shape\":\"\",\"text\":\"\",\"photo\":null,\"at\":[50,50],\"size\":100,\"angle\":0,\"color\":\"\"}],\"say\":\"你想跟她说的话\"}",
-        maxTokens: 12000, logFrom: "拼贴·TA 起稿"
+        maxTokens: 65000, logFrom: "拼贴·TA 起稿"
       });
     } catch (e) { toast("没拼成：" + ((e && e.message) || "重试")); return null; }
   };
@@ -31990,7 +31990,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "想连着发一组（像小故事：出门→路上→到了）的话，more 写后面的一到两张，每张跟这张一样有 bg、texts、stickers，按顺序挂；一张就说完的就不写。"
           + "字是你会发出去的那几句，不是解说。想的话可以加一个互动贴纸 sticker（不加就不写这一格）：提问框 {\"type\":\"ask\",\"q\":\"问她什么\"}、投票 {\"type\":\"poll\",\"q\":\"问题\",\"opts\":[\"选项一\",\"选项二\"]}、倒计时 {\"type\":\"countdown\",\"q\":\"倒数什么\",\"days\":几天后}。",
         schemaHint: "{\"bg\":\"背景\",\"font\":\"字体\",\"texts\":[{\"t\":\"字\",\"x\":0.5,\"y\":0.3,\"size\":90,\"color\":\"#hex\",\"r\":0}],\"stickers\":[{\"ch\":\"emoji\",\"x\":0.8,\"y\":0.2,\"size\":120}]" + ",\"photo\":\"照片拍的是什么\",\"photoKind\":\"self|view|thing|her|duo\",\"photoY\":0.45" + (!_song && musicReady ? ",\"song\":\"歌名 歌手\"" : "") + (musicReady ? ",\"songAt\":60" : "") + ",\"chips\":[{\"type\":\"location|weather|mood|music\",\"x\":0.2,\"y\":0.1}],\"regret\":0,\"more\":[]" + ",\"who\":\"all|me" + (related.length ? "|close\",\"closeNames\":[\"名字\"]" : "\"") + (related.length ? ",\"crowd\":[{\"name\":\"谁\",\"vote\":0,\"answer\":\"\",\"reply\":\"\"}]" : "") + "}",
-        maxTokens: 8000
+        maxTokens: 65000
       });
       let photoBlob = null;
       if (canPhoto && d && d.photo) {
@@ -32049,7 +32049,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "别排成攻略网站那种从早满到晚——你们是去相处的，不是去打卡的。\n"
           + "· title 给这趟起个只有你们懂的名字，不是「某地几日游」那种。",
         schemaHint: "{\"title\":\"这趟旅行你起的名字\",\"legs\":[{\"when\":\"哪一天的什么时段\",\"where\":\"具体去哪儿\",\"note\":\"为什么带 Ta 去这儿——说给 Ta 听的一句\"}]}",
-        maxTokens: 12000, logFrom: "旅行行程"
+        maxTokens: 65000, logFrom: "旅行行程"
       });
       const legs = (Array.isArray(d && d.legs) ? d.legs : []).map(l => ({
         when: String((l && l.when) || "").slice(0, 24), where: String((l && l.where) || "").slice(0, 40),
@@ -32084,7 +32084,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "seat 是你想让 Ta 坐哪：window（靠窗）或 aisle（靠过道），seatWhy 一句为什么（照你这个人来：让 Ta 看窗外、自己要抢窗边、怕 Ta 起身不方便……）。"
           + "nights 是住几晚。",
         schemaHint: "{\"nights\":2,\"flights\":[{\"no\":\"班次号\",\"from\":\"出发地\",\"to\":\"到达地\",\"dep\":\"几点出发\",\"arr\":\"几点到\",\"price\":0,\"note\":\"一句短评\"}],\"hotels\":[{\"name\":\"酒店名\",\"area\":\"在哪一带\",\"room\":\"房型\",\"price\":0,\"note\":\"一句短评\"}],\"back\":[{\"no\":\"班次号\",\"from\":\"出发地\",\"to\":\"到达地\",\"dep\":\"几点出发\",\"arr\":\"几点到\",\"price\":0,\"note\":\"一句短评\"}],\"taPick\":{\"flight\":0,\"back\":0,\"hotel\":0,\"why\":\"你为什么这么挑\"},\"seat\":\"window或aisle\",\"seatWhy\":\"一句\"}",
-        maxTokens: 12000, logFrom: "旅行·查机票酒店"
+        maxTokens: 65000, logFrom: "旅行·查机票酒店"
       });
       const num = v => Math.max(0, Math.round(Number(String(v == null ? "" : v).replace(/[^\d.]/g, "")) || 0));
       const flightsOf = arr => (Array.isArray(arr) ? arr : []).map(f => ({
@@ -32634,7 +32634,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + K.openPrompt(char.name, profile.name || "我", hint,
             ifLinesRef.current.filter(x => x.charId === char.id).map(x => ({ title: x.title, premise: x.premise, dim: x.dim, about: x.about })))
         + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + K.OPEN_SHAPE,
-        [{ role: "user", content: "开这一条。" }], { maxTokens: 12000, logFrom: "另一种我们" })) || {};
+        [{ role: "user", content: "开这一条。" }], { maxTokens: 65000, logFrom: "另一种我们" })) || {};
       const boxes = K.normBoxes(d && d.boxes, char.name);
       if (!boxes.length) { toast("这一条没想出来，再点一次试试"); return null; }
       const line = {
@@ -32681,7 +32681,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "\n\n【到这儿为止发生了什么】\n" + ifTranscript(cur, char)
         + "\n\n" + K.beatPrompt(char.name, profile.name || "我")
         + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + K.BEAT_SHAPE,
-        [{ role: "user", content: "接着演。" }], { maxTokens: 12000, logFrom: "另一种我们" })) || {};
+        [{ role: "user", content: "接着演。" }], { maxTokens: 65000, logFrom: "另一种我们" })) || {};
       const boxes = K.normBoxes(d && d.boxes, char.name);
       if (!boxes.length) { toast("这一拍没写出来，再点一次"); return false; }
       const next = { ...cur, beats: [...(cur.beats || []), { id: "b_" + Date.now() + "_c", role: "char", boxes: boxes, ts: Date.now() }].slice(-IF_CAP) };
@@ -32960,7 +32960,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "写这一件衣服本身长什么样，以及它为什么是【她的】。"
         + "\n\n【输出】只输出合法 JSON，无 markdown：\n"
         + "{\"sets\":[{\"occasion\":\"场合\",\"name\":\"这身叫什么\",\"note\":\"是什么衣服 + 为什么留着\"}]}",
-        [{ role: "user", content: "配吧。" }], { maxTokens: 10600, logFrom: "我的衣柜" })) || {};
+        [{ role: "user", content: "配吧。" }], { maxTokens: 65000, logFrom: "我的衣柜" })) || {};
       const rows = Array.isArray(d && d.sets) ? d.sets : [];
       if (!rows.length) { toast("这次没配出来，再点一次"); return false; }
       let box = myBoxOf(closetWho());
@@ -32989,7 +32989,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + characterText(char, "必须落在【你们这个时代和处境】里：他穿得出来、她也穿得出去，")
           + "换个朝代、换个身份就不成立的才算写对。",
         schemaHint: "{\"occasion\":\"这次出门的场合，四个字以内\",\"his\":{\"name\":\"这身叫什么\",\"note\":\"是什么衣服 + 为什么挑它\"},\"hers\":{\"name\":\"这身叫什么\",\"note\":\"是什么衣服 + 为什么挑它\"}}",
-        maxTokens: 10500, logFrom: "约会穿搭"
+        maxTokens: 65000, logFrom: "约会穿搭"
       });
       const occ = String((d && d.occasion) || "约会").trim().slice(0, 8) || "约会";
       // ⚠️两边都只添不挤：我的走 myClosetPut，TA 的走 closetMerge（跟「再添几套」同一层，满了就不挂）
@@ -33056,7 +33056,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const d = await runProbe(apiFor(char.id), ctxFor(char), {
         instruction: "把下面这段你们的聊天改编成一则四格漫画。按时间顺序分成正好四格，每格给：scene＝这一格画什么（两个人在哪、在做什么、什么表情，一句话，不写台词；画面里" + char.name + "永远在左边、" + (profile.name || "我") + "永远在右边）；shot＝这一格的镜头（景别＋机位＋两个人的身体动作，比如「远景俯拍，他起身往门口走、我扭头看」）——四格的镜头和动作要一格一个样（景别轮换、有人站起来/走动/凑近/转身/伸手），别四格都是同一个坐姿同一个角度，聊天里没写动作就照情绪编一个合理的；bubbles＝这一格的对话气泡，0~2 个，每个 who＝ta（" + char.name + "说的）或 me（" + (profile.name || "我") + "说的），text＝气泡里的话（从聊天里挑或浓缩，14 字以内，不要写名字），shout＝是不是喊出来的；narr＝这一格的旁白框（交代时间地点那种，8 字以内，多数格不用，留空）；sfx＝拟声字（一到三个字，真有声响或动作才写，多数格不用，留空）。四格要有起承转合，第四格要有个收尾的小包袱或者情绪落点。\n聊天：\n" + log,
         schemaHint: "{\"panels\":[{\"scene\":\"\",\"shot\":\"\",\"bubbles\":[{\"who\":\"ta\",\"text\":\"\",\"shout\":false}],\"narr\":\"\",\"sfx\":\"\"}]}",
-        maxTokens: 8000, logFrom: "聊天变漫画"
+        maxTokens: 65000, logFrom: "聊天变漫画"
       });
       panels = (d && Array.isArray(d.panels) ? d.panels : []).slice(0, 4).map(p => ({ scene: (String((p && p.scene) || "").trim().slice(0, 120) + (p && p.shot ? "；镜头：" + String(p.shot).trim().slice(0, 60) : "")),
         bubbles: (Array.isArray(p && p.bubbles) ? p.bubbles : []).filter(b => b && String(b.text || "").trim()).slice(0, 2).map(b => ({ who: b.who === "me" ? "me" : "ta", text: String(b.text).trim().slice(0, 28), shout: !!b.shout })),
@@ -33224,7 +33224,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           ? "你们俩要上一本杂志的封面。照你们真实发生过的事（最近的聊天、记得的事），写这期封面上的字：mtype＝这是本什么杂志，从 时尚/八卦/文艺/潮流/生活 里挑一个（八卦字最多、文艺最少）；mast＝杂志刊名（2~4 字）；" + (title ? "" : "title＝主专题大标题（10 字以内）；") + "story＝主专题的引子 {kicker:4~8 字的栏目名，比如「本期封面」「独家专访」}；coverLines＝0~3 组封面栏目，每组 {kicker:4~6 字小引题, line:14 字以内的一句}——【每一组都必须是你们之间真发生过的一件具体的事】，要有人名、动作或原话，比如 {kicker:\"本刊独家\",line:\"某某拒绝洗碗事件始末\"}、{kicker:\"当事人回应\",line:\"『我只是想再坐五分钟。』\"}；不许写「独家揭秘」「甜蜜瞬间」「爱的告白」这种放进谁家都行的空话，想不出真事就少写几组、宁可空着；no＝期号（数字，可以挑一个对你们有意义的数）；en＝一小行英文（可以留空）；genre＝杂志风格一个词；mood＝这期封面的气质（两三个词）；" + shotAsk + persona
           : "你们俩要上一部电影的海报。照你们真实发生过的事，定这部电影是什么样的，再写海报上的字：" + (title ? "片名用「" + title + "」；" : "title＝片名（2~8 字）；") + "titleLines＝片名分成几行排（数组，拼起来要等于片名，按意思断，不拆开一个词；短片名就一行）；genre＝类型（照你们的事来定，不一定是爱情片，一两个词）；mood＝这部片的气质（两三个词）；tagline＝一句宣传语（16 字以内，要像电影海报，跟你们的事有关）；date＝上映日期（写成「X 月 X 日」，可以挑一个对你们有意义的日子）；en＝英文片名（可以留空）；" + shotAsk + persona,
         schemaHint: kind === "magazine" ? "{\"mtype\":\"\",\"mast\":\"\",\"title\":\"\",\"story\":{\"kicker\":\"\"},\"coverLines\":[{\"kicker\":\"\",\"line\":\"\"}],\"no\":\"\",\"en\":\"\",\"genre\":\"\",\"mood\":\"\",\"shot\":\"\",\"persona\":\"\",\"density\":\"\"}" : "{\"title\":\"\",\"titleLines\":[\"\"],\"genre\":\"\",\"mood\":\"\",\"tagline\":\"\",\"date\":\"\",\"en\":\"\",\"shot\":\"\",\"persona\":\"\",\"density\":\"\"}",
-        maxTokens: 8000, logFrom: "封面上的字"
+        maxTokens: 65000, logFrom: "封面上的字"
       });
       if (d && title) d.title = title;
       return d || (title ? { title } : null);
@@ -33364,7 +33364,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
 
         if (opt && opt.polaroid) {
           let cap = "";
-          try { const d = await runProbe(apiFor(char.id), ctxFor(char), { instruction: "你们刚用拍立得拍了一张合照：" + scene + "。你拿笔在相纸底下白边上写一行字（14 字以内，就是你此刻想写在这张照片上的话，像你自己的口气）。", schemaHint: "{\"line\":\"\"}", maxTokens: 8000, logFrom: "照相馆·拍" }); cap = String((d && d.line) || "").trim(); } catch (e) {}
+          try { const d = await runProbe(apiFor(char.id), ctxFor(char), { instruction: "你们刚用拍立得拍了一张合照：" + scene + "。你拿笔在相纸底下白边上写一行字（14 字以内，就是你此刻想写在这张照片上的话，像你自己的口气）。", schemaHint: "{\"line\":\"\"}", maxTokens: 65000, logFrom: "照相馆·拍" }); cap = String((d && d.line) || "").trim(); } catch (e) {}
           pol = await polaroidCompose(out.blob, cap); pol.cap = cap;
         }
         // 杂志封面／电影海报：构图和字记下来、不带字的那张也留一份——换画风时拿没字的去重画，画完照同一个构图再印一次（她 2026-10-13）
@@ -33589,7 +33589,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "她那一份已经封着了，你看不到，也不用去猜她会怎么写——就照你自己真实的想法答。"
           + "真挚、贴合人设，2-4 句，别喊口号，答完整别中途断。",
         schemaHint: "{\"answer\":\"你的回答\"}",
-        maxTokens: 9400, logFrom: "情侣问答"
+        maxTokens: 65000, logFrom: "情侣问答"
       });
       setCoupleQA(p => {
         // 封存过的那条就地揭晓，不再插一条新的（重写 reroll 走的也是这里）
@@ -33639,7 +33639,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "\n现在你们在这一页底下留言聊这题：\n" + thread + "\n\n以「" + char.name + "」的身份回她最新这句，可以说说看了她那份的感受、两份哪儿像哪儿不像。这是你在小本底下【打给她看的留言】，不是心里话、不是旁白；只回这一次，别替她接话。1-3 条短消息（气泡），贴人设，别复述题目。",
         salvage: raw => { const m = String(raw).match(/"bubbles"\s*:\s*\[([\s\S]*?)\]/); if (!m) return null; const arr = (m[1].match(/"((?:[^"\\]|\\.)*)"/g) || []).map(x => { try { return JSON.parse(x); } catch (e) { return ""; } }).filter(Boolean); return arr.length ? { bubbles: arr } : null; },
         schemaHint: "{\"bubbles\":[\"气泡1\",\"气泡2\"]}",
-        maxTokens: 9400, logFrom: "情侣问答·回答"
+        maxTokens: 65000, logFrom: "情侣问答·回答"
       });
       const bubbles = Array.isArray(d.bubbles) ? d.bubbles.filter(Boolean) : (d.bubbles ? [String(d.bubbles)] : []);
       const at = Date.now();
@@ -33693,7 +33693,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         voice: true,
         instruction: relSay(char) + "。用户在你俩的「情侣问答小本」里回答了一道题，请以「" + char.name + "」的身份重新回答同一道题——真挚、贴合人设、顺着用户的回答接话，2-4 句，别喊口号，答完整别中途断。\n【题目】" + entry.question + "\n【用户的回答】" + (entry.myAnswer || "（TA 没写）"),
         schemaHint: "{\"answer\":\"你的回答\"}",
-        maxTokens: 9400, logFrom: "情侣问答"
+        maxTokens: 65000, logFrom: "情侣问答"
       });
       setCoupleQA(p => {
         const n = p.map(e => e.id === entry.id ? { ...e, charAnswer: d.answer || "", answeredAt: Date.now() } : e);
@@ -33791,7 +33791,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         voice: true,
         instruction: exSeen + relSay(char) + "，共用一本【交换日记】——一人一页轮流写、只给彼此看，比聊天更松弛、更没防备。\n【" + uN + " 在 " + page.date + " 写给你的那页】" + (page.mood ? "（Ta 当时心情：" + page.mood + "）" : "") + "\n" + page.content + "\n\n现在轮到你写你这一页（今天是 " + ymd(new Date()) + (page.date !== ymd(new Date()) ? "，你隔了几天才提笔，可以自然提到为什么现在才回" : "") + "）。要求：\n· 以「" + char.name + "」第一人称手写日记的口吻，文风完全按你的人设来——可以写脆弱、别扭、矫情、只给 Ta 看的真心话。\n· 必须回应 Ta 那页写的东西（呼应、回答、心疼、反驳都行），再写你【今天】的真实处境（结合上面你今天的行程与心情），以及你们最近相处里【没说出口的潜台词】（比如「那天其实我…」）。\n· 不许写成聊天记录摘要或汇报体；不用括号动作；像手写的字，100~300 字。\n· mood 填你写这页时的心情短词；weather 按你那边今天的天气写个短语（上面行程里有真实天气就用它）。",
         schemaHint: "{\"content\":\"日记正文\",\"mood\":\"心情短词\",\"weather\":\"天气短语\"}",
-        maxTokens: 14000, logFrom: "交换日记"
+        maxTokens: 65000, logFrom: "交换日记"
       });
       if (d && d.content) {
         saveExDiary(p => [{ id: "exd_" + Date.now(), characterId: cid, author: cid, content: String(d.content).trim(), mood: String(d.mood || "").trim(), weather: String(d.weather || "").trim(), date: ymd(new Date(typeof vclockMap === "function" ? vclockMap(Date.now(), cid) : Date.now())), ts: Date.now(), replyToId: pageId, unread: true }, ...p.map(x => x.id === pageId ? { ...x, replied: true } : x)]);
@@ -33960,7 +33960,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "一个标题 + 一封完整的信：**至少 450 个汉字、别超过 1000**，4-7 个自然段，贴人设，可回顾你们的点滴、说心里话，结尾落款。"
           + "别喊口号、别写成流水账。⚠️长不等于绕：每一段都要有一件具体的事或一句真话，别用感慨和排比把篇幅填满。信要写完整，别中途断。" + PAST_LETTERS,
         schemaHint: "{\"title\":\"情书标题\",\"body\":\"信的正文\"}",
-        maxTokens: 20000, logFrom: "情书"   // 放宽字数之后 12000 会截在半句（max-tokens-floor：新 = min(24000, 旧+8000)）
+        maxTokens: 65000, logFrom: "情书"   // 放宽字数之后 12000 会截在半句（max-tokens-floor：新 = min(24000, 旧+8000)）
 
       });
       break;   // （她 2026-10-26：「不要悄悄不发或者收起来，花了钱的」——写出来的照样收，去重只靠提前给TA看已有的）
@@ -34036,7 +34036,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         voice: true,
         instruction: relSay(char) + "，在" + letterWord(char) + "里一来一回。" + letterTo(char) + (isNewLetter ? "用户刚给你写了一封" + letterWord(char) + "，你读完后回应" : "顺着下面的" + letterWord(char) + "往来，回应最新一句") + "。以「" + char.name + "」身份真挚回应，可以分成 2-4 条短消息（气泡），贴人设、别喊口号、别复述。" + LETTER_PERSON + "\n【情书往来】（「她：」是她写的，「" + char.name + "：」是你自己前面已经回过的）\n" + (context || "") + letterTail,
         schemaHint: "{\"bubbles\":[\"气泡1\",\"气泡2\"]}",
-        maxTokens: 12000, logFrom: "情书回信"
+        maxTokens: 65000, logFrom: "情书回信"
       });
       const bubbles = Array.isArray(d.bubbles) ? d.bubbles.filter(Boolean) : (d.bubbles ? [String(d.bubbles)] : []);
       setCoupleLetters(p => {
@@ -34930,7 +34930,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const sqSpread = (items, from) => { const now = Date.now(), a = Math.min(from || now, now); return items.map(x => ({ ...x, ts: a + Math.round(Math.random() * (now - a)) })).sort((x, y) => x.ts - y.ts); };
   // 广场上的人也活在这个世界里（2026-10-26 查一遍）；歌照旧得是现实里搜得到的真歌，世界只管人和说话的样子
   const sqWorld = () => { const w = window.ShuaKit ? window.ShuaKit.worldLine(loreForContext("social", [], "")) : ""; return w ? w + "⚠️歌名、歌手照旧写现实里真有、网易云搜得到的歌，这个世界只管谁在听、怎么说话。\n\n" : ""; };
-  const sqAsk = async (sys, tag) => { const raw = await callAI(active, sqWorld() + sys, [{ role: "user", content: "写。" }], { maxTokens: 8000, tag: tag }); return (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {}; };
+  const sqAsk = async (sys, tag) => { const raw = await callAI(active, sqWorld() + sys, [{ role: "user", content: "写。" }], { maxTokens: 65000, tag: tag }); return (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {}; };
   const sqReady = () => { if (!active) { toast("请先到设置配置 API"); return false; } return true; };
   // 熟面孔回了她（或者她回了熟面孔）才记一笔；路人、熟人不进这本账
   const sqTouch = (items, dir) => { const seen = new Set(); (items || []).forEach(x => { if (x && /^npc_regular_/.test(x.by) && !seen.has(x.by)) { seen.add(x.by); touchForumPublicTie(x.by, dir, x.tone); } }); };
@@ -35726,7 +35726,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             + "，那件东西是「" + it.name + "」。写一句你看见它时心里的话。\n"
             + "只写那一句：别复述它是什么、别道谢、别解释为什么它在这儿。",
           schemaHint: "{\"thought\":\"心里没说出口的念头，第一人称\"}",
-          maxTokens: 8000, logFrom: "去TA那儿留言"
+          maxTokens: 65000, logFrom: "去TA那儿留言"
         });
         thought = String((d && d.thought) || "").trim().slice(0, 160);
       }
@@ -36464,7 +36464,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(apiFor(char.id), ctxFor(char), {
       instruction: (_have.length ? "你的表情包里已经有这些了（名字和意思都别再重复，也别换个说法凑数）：" + _have.slice(-60).join("、") + "。\n" : "") + "你要出一套自己的表情包，九张。照你自己的性格和你们平时聊天的样子，挑九个你最常用、最像你的表情或小动作，各起一个短名字（2~6 字，就是发表情时的关键词，比如「翻白眼」「偷笑」「委屈」）；look＝这一张画什么（表情和动作，一句话）。九个要各不一样。",
       schemaHint: "{\"items\":[{\"name\":\"\",\"look\":\"\"}]}",
-      maxTokens: 8000, logFrom: "表情包·挑九宫格"
+      maxTokens: 65000, logFrom: "表情包·挑九宫格"
     });
     // 重名的照样留着（她 2026-10-13：「重复的照样留着吧都花了钱的」）——去重只靠上面把已有的告诉他、降低概率
     return emoteSetItems(d);
@@ -36570,7 +36570,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       "这个人叫「" + nm + "」。" + (me.persona ? "她的人设：" + String(me.persona).slice(0, 600) + "\n" : "")
       + (_have.length ? "她的表情包里已经有这些了（名字和意思都别再重复）：" + _have.slice(-60).join("、") + "\n" : "")
       + "照她的性子挑九个最像她、她最常用的表情或小动作，各起一个 2~6 字的短名字（发表情时的关键词）；look＝这一张画什么（表情和动作，一句话）。九个各不一样。\n只输出这个形状的 JSON：{\"items\":[{\"name\":\"\",\"look\":\"\"}]}" }],
-      { maxTokens: 8000, logFrom: "表情包·挑我的九宫格" });
+      { maxTokens: 65000, logFrom: "表情包·挑我的九宫格" });
     const d = typeof extractJSON === "function" ? extractJSON(raw) : null;
     const items = emoteSetItems(d);
     return items;
@@ -36793,7 +36793,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 防复读：Ta 给别的礼物写过的想法 → 这件必须换角度（读本地，零 API）
       const prevTh = (carryGiftsRef.current[charId] || []).filter(g => g.id !== giftId && g.thought).slice(-2).map(g => "「" + g.name + "」你写过：「" + String(g.thought).replace(/\s+/g, " ").slice(0, 44) + "」");
       const system = bundle + "\n\n【任务】用户之前送了你一份礼物「" + name + "」，你收下了、一直随身留着。完全代入「" + char.name + "」，写一段你对这份礼物的私人想法/批注：它对你意味着什么、你怎么看送礼的人、平时怎么对待它。1~3 句，真挚贴人设、贴这件东西本身（好感高的更珍视，好感淡的可以随意些），纯文本不要 JSON。" + (prevTh.length ? "\n【你对别的礼物写过】" + prevTh.join("；") + "——这件的想法必须是新的角度和写法，别和之前的句式、开头、梗重样。" : "");
-      const raw = await callAI(active, system, [{ role: "user", content: "[礼物：" + name + "]" }], { maxTokens: 8900, logFrom: "礼物心声" });
+      const raw = await callAI(active, system, [{ role: "user", content: "[礼物：" + name + "]" }], { maxTokens: 65000, logFrom: "礼物心声" });
       const thought = String(raw || "").replace(/^["'\s]+|["'\s]+$/g, "");
       if (thought) setCarryGifts(prev => {
         const list = (prev[charId] || []).map(g => g.id === giftId ? { ...g, thought } : g);
@@ -38211,7 +38211,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         voice: true, logFrom: "命运转盘·角色起哄",
         instruction: "用户选择困难，把决定交给了手机主屏上的「命运转盘」" + (title ? "（转盘主题：" + title + "）" : "") + "。转盘上的选项：" + items.join("、") + "。刚刚指针停在了【" + result + "】。以「" + c.name + "」的口吻对这个结果说一两句话——起哄、拍板、吐槽 Ta 的选择困难、或者对结果本身发表意见都行，按你的人设和此刻心情来，像随口说的，加起来别超过 40 字。",
         schemaHint: "{\"say\":\"一两句话\"}",
-        maxTokens: 14000   // cheap_required 线路已显式配置时仍保留完整思考预算
+        maxTokens: 65000   // cheap_required 线路已显式配置时仍保留完整思考预算
       });
       return d && d.say ? { name: c.remark || c.name, text: String(d.say).trim().slice(0, 120), char: c } : null;
     }
@@ -39300,7 +39300,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const ins = "给一个双人合照照相馆想 6 个拍照题材，彼此差得开、好看、好玩。" + (String(hint || "").trim() ? "她想要的方向：「" + String(hint).trim().slice(0, 80) + "」。" : "")
           + (have && have.length ? "这些已经有了，别重复：" + have.slice(0, 40).join("、") + "。" : "")
           + "每个给 zh（题材名，2~6 个字）和 line（一两句：这个题材里两个人在哪、穿什么、什么身份、什么氛围，给生图模型看的，60~120 字）。";
-        const raw = await callAI(p, ins + "\n只输出 JSON：{\"themes\":[{\"zh\":\"\",\"line\":\"\"}]}", [{ role: "user", content: "开始。" }], { logFrom: "照相馆·想题材", maxTokens: 8000 });
+        const raw = await callAI(p, ins + "\n只输出 JSON：{\"themes\":[{\"zh\":\"\",\"line\":\"\"}]}", [{ role: "user", content: "开始。" }], { logFrom: "照相馆·想题材", maxTokens: 65000 });
         const d = extractJSON(raw);
         return (d && Array.isArray(d.themes) ? d.themes : []).filter(x => x && String(x.zh || "").trim()).slice(0, 8)
           .map(x => ({ zh: String(x.zh).trim().slice(0, 12), line: String(x.line || "").trim().slice(0, 300) }));
@@ -39314,7 +39314,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const ins = "给一个照相馆想 6 种好看、彼此差得开的画风，拿来把两个人的合照画成插画/艺术风格。" + (String(hint || "").trim() ? "她想要的方向：「" + String(hint).trim().slice(0, 80) + "」。" : "")
             + (have && have.length ? "这些已经有了，别重复：" + have.slice(0, 40).join("、") + "。" : "")
             + "每种给 name（画风名，2~8 个字）和 desc（写给生图模型看的一段描述，60~140 字：线条、上色、质感、配色、像哪类作品，具体到能照着画）。";
-        const raw = await callAI(p, ins + "\n只输出 JSON：{\"styles\":[{\"name\":\"\",\"desc\":\"\"}]}", [{ role: "user", content: "开始。" }], { logFrom: "照相馆·想画风", maxTokens: 8000 });
+        const raw = await callAI(p, ins + "\n只输出 JSON：{\"styles\":[{\"name\":\"\",\"desc\":\"\"}]}", [{ role: "user", content: "开始。" }], { logFrom: "照相馆·想画风", maxTokens: 65000 });
         const d = extractJSON(raw);
         return (d && Array.isArray(d.styles) ? d.styles : []).filter(x => x && String(x.name || "").trim()).slice(0, 8)
           .map(x => ({ name: String(x.name).trim().slice(0, 20), desc: String(x.desc || "").trim().slice(0, 300) }));
@@ -39613,7 +39613,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 我来播：几个人一枪写完。料全放 system，user 只留一句触发（prompt-send-shape）
     probeMany: async (chars, instruction, schemaHint) => {
       if (!active) throw new Error("请先到设置配置 API");
-      const raw = await callAI(apiFor(chars[0].id), instruction + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, [{ role: "user", content: "开始。" }], { maxTokens: 12000, tag: "live" });
+      const raw = await callAI(apiFor(chars[0].id), instruction + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, [{ role: "user", content: "开始。" }], { maxTokens: 65000, tag: "live" });
       const d = extractJSON(raw);
       if (!d) throw new Error("这一拍没写出来，再发一次" + (typeof rawWhy === "function" ? rawWhy(raw) : ""));
       return d;
@@ -39658,7 +39658,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     askStranger: async (system, schemaHint) => {
       if (!active) throw new Error("请先到设置配置 API");
       const route = (routePicked(bgApiId) && bgActive) ? bgActive : active;
-      const raw = await callAI(route, system + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, [{ role: "user", content: "开始。" }], { maxTokens: 12000, tag: "live" });
+      const raw = await callAI(route, system + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, [{ role: "user", content: "开始。" }], { maxTokens: 65000, tag: "live" });
       const d = extractJSON(raw); if (!d) throw new Error("这一批没写出来"); return d;
     },
     probeStranger: async (st, instruction, schemaHint) => {
@@ -39666,7 +39666,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const sys = (typeof ANTI_CLICHE !== "undefined" ? ANTI_CLICHE + "\n\n" : "") + (window.ContentBoundaries && window.ContentBoundaries.prompt ? window.ContentBoundaries.prompt + "\n\n" : "")
         + "【你是谁】你是直播平台上的主播「" + st.name + "」，一个真实的人，不是谁的角色。" + (st.bio ? "主页简介：" + st.bio + "。" : "") + "现在有 " + (st.fans || 0) + " 个粉丝。\n" + st.persona
         + (st.look ? "\n镜头里的你：" + st.look : "") + "\n\n" + instruction;
-      const raw = await callAI(active, sys + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, [{ role: "user", content: "开始。" }], { maxTokens: 12000, tag: "live" });
+      const raw = await callAI(active, sys + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, [{ role: "user", content: "开始。" }], { maxTokens: 65000, tag: "live" });
       const d = extractJSON(raw); if (!d) throw new Error("这一拍没写出来，再发一次"); return d;
     },
     // 加好友同意了：进人格档案馆变成正式角色。私信记录成你们聊天的开头，他记得的那几场进他的记忆
@@ -39720,7 +39720,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (!active) throw new Error("请先到设置配置 API");
         // 这一路都是旁支（路人那一批、熟人评论、小号被刷到）：她选过后台线路就走那条便宜的（她 2026-10-07：「这个费用没法减吗」）
         const route = (routePicked(bgApiId) && bgActive) ? bgActive : (charId ? apiFor(charId) : active);
-        const raw = await callAI(route, system + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, [{ role: "user", content: "开始。" }], { maxTokens: 12000, tag: "shua" });
+        const raw = await callAI(route, system + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, [{ role: "user", content: "开始。" }], { maxTokens: 65000, tag: "shua" });
         const d = extractJSON(raw);
         if (!d) throw new Error("这一批没写出来，再点一次" + (typeof rawWhy === "function" ? rawWhy(raw) : ""));
         return d;
@@ -39901,7 +39901,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 剧情闯关（她 2026-11-08「1 和 3 都可以」）：TA 一章一章写一段故事，每章引出一场仗，章末给她两三个选项；第五章打完写结局
       if (d.mode === "storych" || d.mode === "storyend") {
         const end = d.mode === "storyend";
-        const r = await runProbe(apiFor(char.id), ctxFor(char), { ...LONG_WRITE, voice: true, tag: "stampstory", maxTokens: 8000,
+        const r = await runProbe(apiFor(char.id), ctxFor(char), { ...LONG_WRITE, voice: true, tag: "stampstory", maxTokens: 65000,
           instruction: "你和" + uN + "在邮票册里玩「剧情闯关」：你们俩一起走一段故事，故事的引子是「" + (d.hook || "") + "」，一共五章；每章里会遇上一个拦路的对手，她用邮票册的卡跟它打一场（打仗是游戏，故事里写成你们怎么闯过去或没闯过去）。\n"
             + (d.past ? "前面已经发生的：\n" + d.past + "\n" : "")
             + (typeof stampVoice === "function" ? stampVoice(char) + "\n" : "")
@@ -39921,7 +39921,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (d.mode === "dispatch") {
         const prevAll = [].concat(loadJSON("x_stampKeeps", []) || [], loadJSON("x_stampTrinkets", []) || []).filter(k => k && k.charId === char.id).sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-40);
         const prevLine = prevAll.length ? "你以前给她带回来、做过的东西（名字、写的是什么）：\n" + prevAll.map(k => "- 「" + k.name + "」" + (k.gist || k.story || "")).join("\n") + "\n这次带回来的别再是同一样东西、同一件事。\n" : "";
-        const r = await runProbe(apiFor(char.id), ctxFor(char), { ...LONG_WRITE, voice: true, tag: "stampdispatch", maxTokens: 8000,
+        const r = await runProbe(apiFor(char.id), ctxFor(char), { ...LONG_WRITE, voice: true, tag: "stampdispatch", maxTokens: 65000,
           instruction: "这是" + uN + "邮票册里的小游戏「派遣」：她把几张邮票派去「" + (d.place || "远方") + "」送信，在那儿待了 " + (d.hours || 1) + " 个小时，现在回来了。这几张票和票上那一刻：\n" + (d.cards || "") + "\n"
             + (d.with ? "一起去的人：" + d.with + "。\n" : "")
             + "这几张票里同一个人的，是这个人那几个时候的样子，不是几个不同的人：都是你的票，就写你自己这一趟；里面有别人的票，才写成你们几个一起去（你的那几张还是你一个人）。\n"
@@ -39938,7 +39938,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 巡查里 TA 的格子（她 2026-11-08「一句话会不会敷衍」→ 明信片、小剧场、回忆，写足）
       if (d.mode === "patrolta") {
         const k = d.kind;
-        const r = await runProbe(apiFor(char.id), ctxFor(char), { voice: true, tag: "stamppatrol", maxTokens: 8000,
+        const r = await runProbe(apiFor(char.id), ctxFor(char), { voice: true, tag: "stamppatrol", maxTokens: 65000,
           instruction: "你正陪" + uN + "玩邮票册里的「邮区巡查」：一张格子地图，她一格一格往前走、打路上的麻烦，你陪着她。\n眼下：" + d.board + "\n"
             + (typeof stampVoice === "function" ? stampVoice(char) + "\n" : "")
             + (k === "tpostcard"
@@ -39951,7 +39951,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         return (Array.isArray(r && r.lines) ? r.lines : [r && r.lines]).map(x => String(x || "").trim()).filter(Boolean).slice(0, 12);
       }
       if (d.mode === "coach" || d.mode === "coachreview") {
-        const r = await runProbe(apiFor(char.id), ctxFor(char), { voice: true, tag: "stampcoach", maxTokens: 8000,
+        const r = await runProbe(apiFor(char.id), ctxFor(char), { voice: true, tag: "stampcoach", maxTokens: 65000,
           instruction: "你正陪" + uN + "玩邮票册里的卡牌小游戏，她一个人打关卡，你坐在旁边看。对面是游戏里代码造的敌人，不是你，也不是你认识的谁。\n"
             + "眼下的局面：" + d.board + "\n"
             + (d.history ? "刚才你们说的：\n" + d.history + "\n" : "")
@@ -39970,7 +39970,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const keep = d.mode === "keep", fxList = (d.fxList || []).filter(Boolean); if (keep && !fxList.length) return null;
         const prevAll = [].concat(loadJSON("x_stampKeeps", []) || [], loadJSON("x_stampTrinkets", []) || []).filter(k => k && k.charId === char.id).sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-40);
         const prevLine = prevAll.length ? "你以前给她做过、送过的东西（名字、写的是什么、你说的那句）：\n" + prevAll.map(k => "- 「" + k.name + "」" + (k.gist || k.story || "") + (k.say ? "；你说：" + k.say : "")).join("\n") + "\n这一件别再是同一样东西、同一件事，你说的那句也别再是这几句的样子。\n" : "";
-        const r = await runProbe(apiFor(char.id), ctxFor(char), { voice: true, tag: keep ? "stampkeep" : "stamptrinket", maxTokens: 8000,
+        const r = await runProbe(apiFor(char.id), ctxFor(char), { voice: true, tag: keep ? "stampkeep" : "stamptrinket", maxTokens: 65000,
           instruction: (keep
               ? "你正和" + uN + "玩邮票册里的卡牌小游戏。她一路攒了几样材料：" + (d.mats || []).join("、") + "，交给你，请你用它们做一件只属于你们俩的信物，以后她打牌时带在身上。材料是做它的料，可以拆开、拼起来、变个样子，不必照字面用。\n"
               : d.pact ? "你和" + uN + "这周在邮票册的集邮社里约好了一件事：「" + d.pact + "」。她做到了。你给她留了一样跟你有关的小东西，夹着一封短信。story 写成这封短信，几句话，用你写信的样子；say 是你把它交给她时说的话。\n"
@@ -39992,7 +39992,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (!d.pact && window.StampChatLink && window.StampChatLink.of(char.id).know) try { addMemEntry({ text: keep ? char.name + "用" + uN + "攒的材料（" + (d.mats || []).join("、") + "）给她做了一件信物「" + name + "」：" + out.story : char.name + "留给" + uN + "一样小东西「" + name + "」，她在邮票对战里拆开了：" + out.story, tags: ["邮票对局", keep ? "信物" : "小物"], charIds: [char.id], knownBy: [char.id], source: "stamps" }); } catch (e) {}
         return out;
       }
-      const r = await runProbe(apiFor(char.id), ctxFor(char), { ...LONG_WRITE, voice: true, tag: "stampduel", maxTokens: 8000,
+      const r = await runProbe(apiFor(char.id), ctxFor(char), { ...LONG_WRITE, voice: true, tag: "stampduel", maxTokens: 65000,
         instruction: (["road", "letter", "postcard", "note", "memory", "oneline", "ask", "answer", "future", "swap"].includes(d.mode)
             // 远信（她 2026-11-08「路途也可以聊天」「终点要回信」）：她在邮票册里玩一趟送信的游戏，信是寄给你的，你一路陪着
             ? (d.toId && d.toId !== char.id
@@ -40576,7 +40576,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (!p) { toast("先到设置配置 API"); return null; }
       try {
         const raw = await callAI(p, "你在替她整理一张回忆卡。只根据下面这段原话，写一段第三人称的小结（三到六句）：那天发生了什么、两个人说了什么要紧的、情绪怎么走的。不编原话里没有的事，不加评价，不写标题。",
-          [{ role: "user", content: "卡片名：" + m.title + "\n原话：\n" + (m.raw || []).join("\n").slice(0, 12000) }], { logFrom: "回忆卡小结", maxTokens: 8000, timeout: 120000 });
+          [{ role: "user", content: "卡片名：" + m.title + "\n原话：\n" + (m.raw || []).join("\n").slice(0, 12000) }], { logFrom: "回忆卡小结", maxTokens: 65000, timeout: 120000 });
         const txt = String(raw || "").replace(/^```[^\n]*\n?|```$/g, "").trim();
         if (!txt) throw new Error("模型没有返回内容");
         return txt.slice(0, 1200);
@@ -41451,7 +41451,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       onDone: () => zyWatchDone(zyWatch), onClose: () => setZyWatch(null),
       // 敲一敲（她 2026-10-23）：她在旁边说一句，他停下来回；是她点出来的，当场答
       onTalk: c ? async st => { const Z = window.Zhaoying, test = Z.byId(zyWatch.testId);
-        const d = await runProbe(apiFor(c.id), ctxFor(c), { voice: true, tag: "zhaoying", instruction: Z.talkInstruction(test, userName(profileFor(c.id)), Object.assign({ scene: rec.scene }, st)), schemaHint: Z.TALK_SCHEMA, maxTokens: 8000 });
+        const d = await runProbe(apiFor(c.id), ctxFor(c), { voice: true, tag: "zhaoying", instruction: Z.talkInstruction(test, userName(profileFor(c.id)), Object.assign({ scene: rec.scene }, st)), schemaHint: Z.TALK_SCHEMA, maxTokens: 65000 });
         return Z.readTalk(test, d, st.upTo); } : null,
       // 说谎题：她猜是哪一题，记进这次记录（他下次聊天就知道她猜没猜中）
       onLieGuess: i => window.Zhaoying.patchRecord(zyWatch.charId, zyWatch.recId, { lieGuess: i }),

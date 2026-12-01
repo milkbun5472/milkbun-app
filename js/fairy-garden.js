@@ -1036,7 +1036,7 @@
         + "想象和「如果」要让人看得出那是想象。",
       '【输出格式】只输出 JSON 数组：[{"id":"上面那一行的编号","reply":"你的回应"}]，每株一条，不多不少。'
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{ role: "user", content: "回这几株。" }], { maxTokens: 20000, timeout: 180000, tag: "微光庭院花笺" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "回这几株。" }], { maxTokens: 65000, timeout: 180000, tag: "微光庭院花笺" });
     const parsed = extractJSON(raw);
     const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.notes) ? parsed.notes : null);
     if (!list) { const e = new Error("这次没读懂花笺，可以重试。"); e.detail = String(raw || "").slice(0, 1200); throw e; }
@@ -1077,7 +1077,7 @@
       '【输出格式】只输出 JSON 数组，' + n + ' 条：[{"kind":"echo｜dream｜sense｜relic","text":"这一片上写着什么","whole":false}]。'
         + 'whole 只有在这一件本身是完整一件事时才为 true。'
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{ role: "user", content: "刨开这一层。" }], { maxTokens: 20000, timeout: 180000, tag: "微光庭院碎片" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "刨开这一层。" }], { maxTokens: 65000, timeout: 180000, tag: "微光庭院碎片" });
     const parsed = extractJSON(raw);
     const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.shards) ? parsed.shards : null);
     if (!list) { const e = new Error("这次没读懂井里的东西，可以再下一次。"); e.detail = String(raw || "").slice(0, 1200); throw e; }
@@ -1355,7 +1355,7 @@
       '【输出格式】只输出 JSON：{"say":["你开口的第一句","接着说的第二句"]}。'
         + "一条一个意思，她那头是一个一个气泡冒出来的。想说几条由你，一句说得完就一条。"
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{ role: "user", content: "他开口。" }], { maxTokens: 12000, timeout: 180000, tag: "微光庭院找你" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "他开口。" }], { maxTokens: 65000, timeout: 180000, tag: "微光庭院找你" });
     const obj = extractJSON(raw);
     const parts = obj ? replyParts(obj.say) : [];
     if (!parts.length) { const e = new Error("这次他没说出口，明天再来。"); e.detail = String(raw || "").slice(0, 1200); throw e; }

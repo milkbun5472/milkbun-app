@@ -24,7 +24,7 @@ test("全 app 没有一处 maxTokens 低于 " + FLOOR + "（trpg 除外）", () 
     const lines = src.split("\n");
     lines.forEach((line, i) => {
       if (/^\s*\/\//.test(line)) return;              // 注释里写着历史值，不算
-      // ⚠️原来这个正则写死了【冒号后面一个空格】，于是 `maxTokens:6000` 这种压缩写法
+      // ⚠️原来这个正则写死了【冒号后面一个空格】，于是 `maxTokens:65000` 这种压缩写法
       //   一处都扫不到（js/inner-life-b-shadow.js 就那么写着 6000，闸绿着放它过去）。
       //   闸自己有盲区的时候，「全绿」什么都不证明。
       let m; const re = /maxTokens\s*:\s*(\d+)/g;
@@ -67,7 +67,8 @@ test("算出来的那几个上限也抬过了，别留一个 min(4000, …) 在�
   const fic = (fs.readFileSync(path.join(root, "js", "fanfic.js"), "utf8") + "\n" + fs.readFileSync(path.join(root, "js", "fanfic-core.js"), "utf8"));
   const rd = fs.readFileSync(path.join(root, "js", "read.js"), "utf8");
   const scr = (fs.readFileSync(path.join(root, "js", "screens.js"), "utf8") + "\n" + fs.readFileSync(path.join(root, "js", "screens-ui.js"), "utf8"));
-  assert.match(app, /maxTokens: Math\.min\(20000, 8500 \+ batch\.length \* 60\)/);
+  // 2026-12-01 她「你给我全改了」：记忆补情绪那一枪也开满，不再按条数算
+  assert.match(app, /maxTokens: 65000, logFrom: "记忆补情绪"/);
   const groupReply = app.slice(app.indexOf('const replyGroup ='), app.indexOf('const oocGroup ='));
   assert.match(groupReply, /maxTokens: 65000/);
   // 原来这儿查的是 refineMemories 那个 min(20000, 8800 + …)——那段「旧版月度精炼」2026-11 有意删了。
@@ -82,7 +83,8 @@ test("算出来的那几个上限也抬过了，别留一个 min(4000, …) 在�
   // 改成按判据：地板和上限都不许低于当初那个数。
   const fml = [...fic.matchAll(/maxTokens: Math\.max\((\d+), Math\.min\((\d+), \(perFic \|\| (\d+)\) \+ (\d+)\)\)/g)]
     .map(m => m.slice(1).map(Number));
-  assert.ok(fml.length >= 2, "同人文那两处算出来的上限找不到了");
+  // 2026-12-01 她「你给我全改了」：穿书那几枪也开满成 65000，不再按每章字数算；还留着算式的照旧按判据查
+  assert.ok(fml.length >= 2 || /logLabel: "同人文·穿书开场", maxTokens: 65000/.test(fic), "同人文那两处的上限找不到了");
   fml.forEach(([floor, cap, base, add]) => {
     assert.ok(floor >= 11000, "地板掉到 " + floor + " 了");
     assert.ok(cap >= 20000, "上限掉到 " + cap + " 了");
@@ -97,7 +99,7 @@ test("算出来的那几个上限也抬过了，别留一个 min(4000, …) 在�
   //   （注释里写着那个被换掉的老算式、就是为了说明它为什么坏，先把整行注释剥掉再搜）
   const rdCode = rd.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
   assert.ok(!/maxTokens: Math\.min\(/.test(rdCode), "一起读里又出现了算出来的预算");
-  assert.match(scr, /maxTokens: key === "outfit" \? 14000 : 12000/);
+  assert.match(scr, /maxTokens: 65000/);
 });
 
 test("规矩写下来了，而且写清了为什么省不到钱", () => {
@@ -118,7 +120,7 @@ test("规矩写下来了，而且写清了为什么省不到钱", () => {
 test("主聊天两处都给足，不再分言秋一支和普通角色一支", () => {
   const app = fs.readFileSync(path.join(root, "js", "app.js"), "utf8");
   assert.ok(app.indexOf("_engineerChat ? 3000") < 0, "言秋那一支还卡在 3000");
-  assert.equal((app.match(/maxTokens: 14000, cacheHistory: _shape\.histCache/g) || []).length, 2,
+  assert.equal((app.match(/maxTokens: 65000, cacheHistory: _shape\.histCache/g) || []).length, 2,
     "首发和重试两处没都给足");
 });
 

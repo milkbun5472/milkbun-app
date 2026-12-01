@@ -130,7 +130,7 @@ test("生成几篇就有几个框，没填的明说自由发挥", () => {
 
 // ── token 放开了写 ──
 test("token 直接填，且内部那两道天花板跟着抬起来", () => {
-  assert.match(fic, /const FIC_TOKEN_MAX = 60000;/);
+  assert.match(fic, /const FIC_TOKEN_MAX = 65000;/);
   assert.match(fic, /function clampPerFic\(v\)/);
   assert.doesNotMatch(fic, /type: "range", min: 2000, max: 8000/, "还是那把 2000–8000 的滑杆");
   assert.match(fic, /type: "number", inputMode: "numeric", min: 500, max: FIC_TOKEN_MAX/);

@@ -107,7 +107,7 @@
       ? "这次写的是【" + hintName + characterText(char, "】——他会去、会在那儿待上一阵的一个地方（可能是他行程里常去的，也可能是地图上的某处，或者被随口点到的一个角落）。")
       : characterText(char, "这次写他现在住的地方。");
     return {
-      maxTokens: 12000,
+      maxTokens: 65000,
       instruction: "推演「" + nm + "」的一处地方。" + which
         + "\n\n【一句氛围】进门第一感觉：气味、光线、声音，一句话，别写成风景描写。"
         + characterText(char, "\n\n【分 4~5 个区域】区域＝他真的会分开使用的那几块地方，按他的身份、处境、这地方有多大来分——")

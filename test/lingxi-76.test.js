@@ -59,7 +59,7 @@ test("TA 的话和心思只在亮词以后上屏", () => {
   assert.match(comp, /PT\("他是怎么想的"\)/);
   const thenIdx = comp.indexOf("ask(sys, \"心有灵犀\").then");
   assert.ok(comp.indexOf("L.reveal(n, mine, a.word, [], a.thought)", thenIdx) > thenIdx);
-  assert.match(comp, /maxTokens: 12000/);
+  assert.match(comp, /maxTokens: 65000/);
 });
 
 test("新挂点都是写死的字面量，并且登记在小游戏页", () => {

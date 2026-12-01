@@ -364,7 +364,7 @@
           + "旧账本里的条目除非已经被剧情推翻或了结,否则一律保留;了结了的从 openThreads 挪进 timeline 或 facts。不要写文风渲染,不要复述对白。\n"
           + "只输出 JSON:{\"timeline\":[],\"facts\":[],\"openThreads\":[],\"objects\":[]}";
         const user = (prev ? "【旧账本】\n" + JSON.stringify(prev) + "\n\n" : "") + "【新增剧情】\n" + seg;
-        const raw = await callAI(props.active, sys, [{ role: "user", content: user }], { maxTokens: 10200, timeout: 120000 });
+        const raw = await callAI(props.active, sys, [{ role: "user", content: user }], { maxTokens: 65000, timeout: 120000 });
         const p2 = extractJSON(raw) || {};
         const next = {};
         LEDGER_KEYS.forEach(k => { next[k] = (Array.isArray(p2[k]) ? p2[k] : []).map(x => String(x || "").trim()).filter(Boolean).slice(0, 14); });
@@ -390,7 +390,7 @@
       const sys = "下面是一段已经写好的内容,但它没有按要求输出 JSON。把它【原样整理】成这个形状:\n" + shape
         + "\n【铁律】只做搬运和归类:内容一个字都不许改写、不许润色、不许自己另编;原文里确实没写的字段就留空字符串。只输出 JSON,不要代码块。";
       try {
-        return parseSettingPayload(await callAI(props.active, sys, [{ role: "user", content: text.slice(0, 8000) }], { maxTokens: 11200, timeout: 120000 }), keys);
+        return parseSettingPayload(await callAI(props.active, sys, [{ role: "user", content: text.slice(0, 8000) }], { maxTokens: 65000, timeout: 120000 }), keys);
       } catch (e) { return null; }
     };
     // 认输时把模型到底回了什么带出来一小段——不然「没吐出 JSON」是个查不下去的死胡同。
@@ -712,7 +712,7 @@
         const spEnd = window.StylePresets.blockFor(line, "theater", { uName: uName, charName: char.name });
         const sys = narrativeCore({ intimate: true }) + (spEnd ? "\n\n" + window.StylePresets.wrap(spEnd) : "") + "\n\n【谢幕】为这条 if 线写终场戏:" + povRule(line, char) + ",顺着已发生的剧情把这条线收在一个有余味的落点——不强行大团圆、不总结陈词,最后一拍落在具体的动作或一句话上。只输出 JSON:{\"scene\":\"终场正文\",\"quote\":\"这条线留给她的一句话（一句，你的口吻，会印在谢幕卡上）\"}";
         const user = "【设定】" + line.setting + "\n【各轮目标】" + line.rounds.map(r => r.goal + (r.goalDone ? "(✓)" : r.failed ? "(✗失败)" : "")).join(";") + "\n【最近剧情】\n" + recent;
-        const raw = await callAI(props.active, sys, [{ role: "user", content: user }], { maxTokens: 10600, timeout: 150000 });
+        const raw = await callAI(props.active, sys, [{ role: "user", content: user }], { maxTokens: 65000, timeout: 150000 });
         const p = parseTheaterPayload(raw);
         if (!p || !p.scene) throw new Error("终场格式无法解析，已拦住协议原文；请再试一次");
         // 谢幕卡（她 2026-10-27）：挑最后一张剧照（没有就用背景、封面），配他留的一句，从邮票开的线会排进那张卡的小剧场里
@@ -1015,7 +1015,7 @@
       try {
         const char = charOf(l), recent = allMsgs(l).filter(x => x.role !== "photo").slice(-6).map(x => (x.role === "user" ? uName : char.name) + "：" + String(x.content || "").slice(0, 400)).join("\n");
         const raw = await callAI(props.active, "这是一场小剧场，" + uName + " 和 " + char.name + " 轮着演。设定：" + String(l.setting || "").slice(0, 400) + (((l.rounds[l.rounds.length - 1] || {}).goal) ? "\n这一幕的目标：" + l.rounds[l.rounds.length - 1].goal : "") + "\n给 " + uName + " 想两三个此刻可能会做或说的事，各一句、短，用 Ta 自己的口吻（动作直接写，说的话加引号），彼此方向不一样。只输出 JSON：{\"choices\":[\"\",\"\"]}",
-          [{ role: "user", content: recent || "开始。" }], { maxTokens: 8000, timeout: 60000 });
+          [{ role: "user", content: recent || "开始。" }], { maxTokens: 65000, timeout: 60000 });
         const d = typeof extractJSON === "function" ? extractJSON(raw) : null, cs = d && Array.isArray(d.choices) ? d.choices.map(x => String(x || "").trim()).filter(Boolean).slice(0, 3) : [];
         if (cs.length) update(list => list.map(x => x.id !== l.id ? x : { ...x, rounds: x.rounds.map(r => ({ ...r, msgs: r.msgs.map(y => y.id === m.id ? { ...y, choices: cs } : y) })) }));
       } catch (e) {}

@@ -1025,7 +1025,7 @@
       + (easy ? "这局让着大家，画得好认一点。" : "照你人设里的画画水平来，不会画的就画得歪。但得是真想让人猜到的画，不是乱涂。")
       + "画里不许写字、不许写这个词的任何一个字。say 是你画这段时顺口说的一句，别透露答案。觉得画完了就把 done 设成 true。"
       + G.draw.STROKE_FMT + "\n只输出 JSON：{\"strokes\":[...],\"say\":\"一句\",\"done\":false}";
-    const raw = await G.call(api, sys, [{ role: "user", content: "画下一段。" }], { maxTokens: 9000, tag: "联机·你画我猜·画" });
+    const raw = await G.call(api, sys, [{ role: "user", content: "画下一段。" }], { maxTokens: 65000, tag: "联机·你画我猜·画" });
     const p = (root.extractJSON ? root.extractJSON(String(raw || "")) : null) || {};
     const sg = cleanSeg({ strokes: p.strokes, say: p.say });
     return sg.strokes.length ? { strokes: sg.strokes, say: sg.say, done: !!p.done } : { giveup: true };
@@ -1038,7 +1038,7 @@
       + (view.guesses.length ? "\n【大家猜过的，都不对】" + view.guesses.slice(-10).map(g => g.name + "：" + (g.text || "（没猜）")).join("；") : "")
       + ((view.segs.slice(-1)[0] || {}).say ? "\n" + view.drawerName + "刚说：「" + view.segs.slice(-1)[0].say + "」" : "")
       + "\n照你自己的眼力和性子猜一个词（guess，别跟别人猜过的重复），再说一句（say）。看不出来也得猜。\n只输出 JSON：{\"guess\":\"一个词\",\"say\":\"一句\"}";
-    const ask = img => G.call(api, sys, [{ role: "user", content: "猜。", imageDataUrls: img ? [img] : undefined }], { maxTokens: 8000, tag: "联机·你画我猜·猜" });
+    const ask = img => G.call(api, sys, [{ role: "user", content: "猜。", imageDataUrls: img ? [img] : undefined }], { maxTokens: 65000, tag: "联机·你画我猜·猜" });
     // 真人画的（手指线写成文字太长看不出）先给图；线路不识图就退回只看文字
     const img = view.segs.some(sg => sg.hand) ? drawPng(view.segs) : "";
     let raw; try { raw = await ask(img); } catch (e) { if (!img) throw e; raw = await ask(""); }

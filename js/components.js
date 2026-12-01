@@ -19961,7 +19961,7 @@ function OfflineMode({
   //   offSetTab＝进了哪一类（""＝还在目录那一屏）；offSec＝这一类里展开的是哪一节。
   const [offSetTab, setOffSetTab] = useState("");
   const [offSec, setOffSec] = useState("");
-  const [sMax, setSMax] = useState(os.maxTokens || 4000);
+  const [sMax, setSMax] = useState(os.maxTokens || 65000);
   const [sMinW, setSMinW] = useState(os.minWords || 0);
   const [sLengthMode, setSLengthMode] = useState(os.lengthMode === "immersive" ? "immersive" : "natural");
   const [sLoose, setSLoose] = useState(os.looseOld !== false);
@@ -21197,7 +21197,7 @@ function GroupOfflineMode({
   const [sFace, setSFace] = useState(os.font && typeof os.font === "object" ? os.font : { body: "", display: "" });   // 这一场群见面的字
   // 群线下没设过时的默认（v73.01 从 3200 抬到 12000）：3200 写七个人的戏不够，
   // 四段就满了——她那边早拉满所以没事，别人一次都没进过这页（engine 那头同一个数）。
-  const [sMax, setSMax] = useState(os.maxTokens || 12000);
+  const [sMax, setSMax] = useState(os.maxTokens || 65000);
   const [sMinW, setSMinW] = useState(os.minWords || 0);
   // 篇幅模式（她 2026-09-26：单聊有的给群聊也加上），存档键和单聊同名 lengthMode
   const [sLengthMode, setSLengthMode] = useState(os.lengthMode === "immersive" ? "immersive" : "natural");

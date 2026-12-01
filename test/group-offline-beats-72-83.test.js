@@ -65,8 +65,8 @@ test("没改成每个人都必须开口", () => {
 
 // 「你可以、别人不行」的真凶：没设过输出上限时的默认值
 test("没设过输出上限时给足，别在第四段上卡住", () => {
-  assert.match(eng, /Number\(session\.maxTokens\) \|\| 12000/, "群线下默认预算又被调回那个写不下七个人的数");
+  assert.match(eng, /Number\(session\.maxTokens\) \|\| 65000/, "群线下默认预算又被调回那个写不下七个人的数");
   const comps = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
-  assert.match(comps, /useState\(os\.maxTokens \|\| 12000\)/, "设置页显示的默认跟真正用的那个数对不上");
+  assert.match(comps, /useState\(os\.maxTokens \|\| 65000\)/, "设置页显示的默认跟真正用的那个数对不上");
   assert.doesNotMatch(eng, /Number\(session\.maxTokens\) \|\| 1900/);
 });

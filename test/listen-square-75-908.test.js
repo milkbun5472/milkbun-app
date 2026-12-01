@@ -3,7 +3,7 @@ const app=fs.readFileSync(__dirname+'/../js/app.js','utf8'),sc=(fs.readFileSync(
 const seg=(src,a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
 test('广场与歌评：她点了才打、不进后台、每枪 8000',()=>{
   const g=seg(app,'const genSquare = async','const genCharPlaylist = async');
-  assert.match(app,/const sqAsk = async[^\n]*maxTokens: 8000/);
+  assert.match(app,/const sqAsk = async[^\n]*maxTokens: 65000/);
   assert.doesNotMatch(g,/bgJob\(/);
   assert.match(g,/sqResolveSong\(/);
 });
