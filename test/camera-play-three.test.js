@@ -88,3 +88,10 @@ test("巡演谢幕也轮着说（speeches）", () => {
   assert.match(app, /speeches 是谢幕时在台上说的最后的话/);
   assert.match(story, /tour\.finale\.speeches && tour\.finale\.speeches\.length/);
 });
+test("巡演、真人秀详情有路线图翻页：一站／一期一页，共用 routeBar／pageNav", () => {
+  assert.match(story, /const routeBar = \(th, k, items, cur, onPick, wk\) =>/);
+  assert.match(story, /routeBar\(th, k, tour\.stops\.map/);
+  assert.match(story, /routeBar\(th, k, show\.episodes\.map/);
+  assert.match(story, /s\.done && i === page0 \? h\("div", \{ key: i, "data-wk": "tourstop"/);
+  assert.match(story, /e\.done && i === page0 \? h\("div", \{ key: i, "data-wk": "showep"/);
+});
