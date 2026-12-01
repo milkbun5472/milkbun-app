@@ -518,28 +518,32 @@
     const [list, setList] = useState(() => loadL(KEY));
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_tourDraft", v => String(v.brief || "").trim() || (v.stops || []).length);
+    const idsOf = t => Array.isArray(t.ids) && t.ids.length ? t.ids : t.charId ? [t.charId] : [];   // 早先的巡演只有 charId
     const [busy, setBusy] = useState("");
     const [cheer, setCheer] = useState("");
     const toast = m => props.toast && props.toast(m);
     const put = l => { setList(l); storeL(KEY, l); };
-    const { card, big, small, page, inp, hero, empty, item, th } = k.makeUI({ page: "tourpage", card: "tourcard", btn: "tourbtn" }, "tour");
+    const { card, pill, big, small, page, inp, hero, empty, item, th } = k.makeUI({ page: "tourpage", card: "tourcard", btn: "tourbtn" }, "tour");
     const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
 
     if (draft) {
-      const d = draft, set = p => setDraft(x => Object.assign({}, x, p));
+      const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = idsOf(d);
+      const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]), charId: "" });
       const plan = async () => {
-        if (busy) return; if (!d.charId) { toast("先挑一个人"); return; } setBusy("plan");
-        try { const p = await props.onTourPlan(d.charId, d.brief); if (!p.stops.length) throw new Error("没排出来，再试一次"); set(p); }
+        if (busy) return; if (!ids.length) { toast("先挑谁上台"); return; } setBusy("plan");
+        try { const p = await props.onTourPlan(ids, d.brief); if (!p.stops.length) throw new Error("没排出来，再试一次"); set(p); }
         catch (e) { busyErr(toast, "没排成")(e); } finally { setBusy(""); }
       };
       const setStop = (i, p) => set({ stops: d.stops.map((s, j) => j === i ? Object.assign({}, s, p) : s) });
       const go = () => {
-        const stops = d.stops.filter(s => String(s.city || "").trim()); if (!d.charId || !stops.length) { toast("至少一站"); return; }
-        const t = { id: "tr_" + Date.now().toString(36), ts: Date.now(), charId: d.charId, brief: d.brief, title: String(d.title || "").trim() || nameOf(d.charId) + "巡演", kind: d.kind || "", stops: stops.map(s => ({ city: s.city, venue: s.venue || "", done: null, cheer: "" })), finale: null };
+        const stops = d.stops.filter(s => String(s.city || "").trim()); if (!ids.length || !stops.length) { toast("至少一个人、一站"); return; }
+        const t = { id: "tr_" + Date.now().toString(36), ts: Date.now(), ids, meGo: !!d.meGo, brief: d.brief, title: String(d.title || "").trim() || nameOf(ids[0]) + "巡演", kind: d.kind || "", stops: stops.map(s => ({ city: s.city, venue: s.venue || "", done: null, cheer: "" })), finale: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       return page("巡演", () => setDraft(null), [
-        card("who", "谁开巡演", "挑一个", h(PeoplePick, { th, chars, ids: d.charId ? [d.charId] : [], onToggle: id => set({ charId: id }), wk: "tourone" })),
+        card("who", "谁上台", "一个人，或者挑几个组成组合", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "tourone" })),
+        card("mego", "你去吗", null, h("div", { style: { display: "flex", gap: 8 } }, pill("跟着巡演走", !!d.meGo, () => set({ meGo: true }), "mego"), pill("在家看", !d.meGo, () => set({ meGo: false }), "mestay")),
+          h("div", { style: { fontSize: k.FS(10.5), color: th.sub, marginTop: 8, lineHeight: 1.6 } }, "跟着走：每站都在后台，后台那张照片里可以有你。")),
         card("brief", "演什么", "演唱会、签售、话剧……也可以空着让TA自己想", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在排…" : d.stops.length ? "重新排一版" : "让TA排巡演", plan, "plan", busy)))),
@@ -550,19 +554,22 @@
             h("div", { style: { flex: 1.4 } }, inp(s.venue, v => setStop(i, { venue: v }), "场馆", "venue", 1)),
             h("button", { "data-wk": "tourbtn", "data-part": "delstop", onClick: () => set({ stops: d.stops.filter((_, j) => j !== i) }), style: { border: "none", background: "transparent", color: th.sub, fontSize: k.FS(16), padding: "0 4px" } }, "×"))),
           h("button", { "data-wk": "tourbtn", "data-part": "addstop", onClick: () => set({ stops: d.stops.concat([{ city: "", venue: "" }]) }), style: { width: "100%", padding: "10px 0 0", border: "none", background: "transparent", color: th.accent, fontSize: k.FS(12.5), fontWeight: 600 } }, "＋ 加一站"))) : null
-      ], big("开演", go, "go", !d.charId || !d.stops.some(s => String(s.city || "").trim())));
+      ], big("开演", go, "go", !ids.length || !d.stops.some(s => String(s.city || "").trim())));
     }
 
     const tour = list.find(t => t.id === openId);
     if (tour) {
-      const name = nameOf(tour.charId), next = tour.stops.findIndex(s => !s.done), last = next < 0 ? tour.stops.length - 1 : next - 1;
+      const name = idsOf(tour).map(nameOf).join("、"), next = tour.stops.findIndex(s => !s.done), last = next < 0 ? tour.stops.length - 1 : next - 1;
       const patch = fn => put(loadL(KEY).map(t => t.id === tour.id ? fn(t) : t));
-      const goStop = async () => {
-        if (busy || next < 0) return; setBusy("stop");
-        try { const r = await props.onTourStop(tour, next), a = await putImg("img_tour_", r.stageBlob), b = await putImg("img_tour_", r.backBlob);
-          patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === next ? Object.assign({}, s, { done: { stageKey: a, backKey: b, stage: r.stage, back: r.back, mc: r.mc, note: r.note, ts: Date.now() } }) : s) })); }
+      // 演第 at 站；演过的就是重拍（台上、后台、写的话一起换），新的成了才删旧图
+      const playAt = async at => {
+        const old = tour.stops[at]; if (busy || !old) return; setBusy("stop:" + at);
+        try { const r = await props.onTourStop(Object.assign({}, tour, { ids: idsOf(tour) }), at), a = await putImg("img_tour_", r.stageBlob), b = await putImg("img_tour_", r.backBlob);
+          patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === at ? Object.assign({}, s, { done: { stageKey: a, backKey: b, stage: r.stage, back: r.back, mc: r.mc, encore: r.encore, fan: r.fan, notes: r.notes, note: r.note, ts: Date.now() } }) : s) }));
+          if (old.done) delImgs([old.done.stageKey, old.done.backKey]); }
         catch (e) { busyErr(toast, "这一站没演成")(e); } finally { setBusy(""); }
       };
+      const goStop = () => playAt(next);
       const sendCheer = () => { const v = cheer.trim(); if (!v || last < 0) return; patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === last ? Object.assign({}, s, { cheer: v }) : s) })); setCheer(""); toast(next >= 0 ? "递过去了，下一站TA接得到" : "递过去了"); };
       const finale = async () => {
         if (busy) return; setBusy("fin");
@@ -577,11 +584,15 @@
           h("div", { style: { fontSize: k.FS(11), color: th.sub, letterSpacing: ".15em", marginBottom: 6 } }, "台上"),
           h("div", { style: { borderRadius: 10, overflow: "hidden" } }, h(Img, { k: s.done.stageKey, wk: "tourstage" })),
           quote(th, k, s.done.mc, name + " 对全场说", "tourmc"),
+          s.done.encore ? quote(th, k, s.done.encore, "安可", "tourencore") : null,
+          s.done.fan ? quote(th, k, s.done.fan, "台下", "tourfan") : null,
           h("div", { style: { fontSize: k.FS(11), color: th.sub, letterSpacing: ".15em", margin: "18px 0 6px" } }, "散场以后 · 后台"),
           h("div", { style: { width: "72%", margin: "0 auto", padding: 8, background: "#fff", transform: "rotate(-1.5deg)", boxShadow: "0 12px 26px -14px rgba(0,0,0,.7)" } }, h(Img, { k: s.done.backKey, wk: "tourback" })),
-          h("div", { "data-wk": "tournote", style: { marginTop: 14, fontFamily: k.HAND, fontSize: k.FS(16), lineHeight: 1.7, whiteSpace: "pre-wrap" } }, TX(s.done.note)),
+          (s.done.notes && s.done.notes.length ? s.done.notes : [{ who: "", text: s.done.note }]).map((x, j) => h("div", { key: j, "data-wk": "tournote", style: { marginTop: 14, fontFamily: k.HAND, fontSize: k.FS(16), lineHeight: 1.7, whiteSpace: "pre-wrap" } },
+            TX(x.text), x.who && idsOf(tour).length > 1 ? h("div", { style: { textAlign: "right", fontSize: k.FS(13), marginTop: 2 } }, "—— " + x.who) : null)),
           s.cheer ? h("div", { style: { marginTop: 10, fontSize: k.FS(12), color: th.sub } }, "你递过去的应援：" + s.cheer) : null,
           h("div", { style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 6 } },
+            lnk(th, k, busy === "stop:" + i ? "在重拍…" : "这一站重拍", () => playAt(i), "redostop", false, !!busy),
             lnk(th, k, "存台上那张", () => saveKey(s.done.stageKey, "巡演-" + s.city + "-台上", toast), "savestage", true),
             lnk(th, k, "存后台那张", () => saveKey(s.done.backKey, "巡演-" + s.city + "-后台", toast), "saveback", true))) : null),
         last >= 0 && !tour.stops[last].cheer && !tour.finale ? h("div", { key: "cheer", "data-wk": "tourcheer", style: { margin: "0 0 20px" } },
@@ -594,19 +605,19 @@
           h("div", { style: { marginTop: 16, padding: "22px 20px", background: "#fbf7f1", color: "#3a3340", borderRadius: 4, fontFamily: k.HAND, fontSize: k.FS(16.5), lineHeight: 1.7, whiteSpace: "pre-wrap" } }, TX(tour.finale.letter), h("div", { style: { textAlign: "right", marginTop: 12 } }, "—— " + name))) : null,
         tour.stops.some(s => s.done) ? null : empty(name + " 在后台准备，点下面开第一场"),
         h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, lnk(th, k, "删掉这一轮巡演", del, "deltour"))
-      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "stop" ? "在演…台上台下两张照片，要等一会儿" : "下一站：" + TX(tour.stops[next].city)),
-          big(busy === "stop" ? "在演…" : "开这一场", goStop, "stop", !!busy))
+      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, busy === "stop:" + next ? "在演…台上台下两张照片，要等一会儿" : "下一站：" + TX(tour.stops[next].city)),
+          big(busy === "stop:" + next ? "在演…" : "开这一场", goStop, "stop", !!busy))
         : !tour.finale ? big(busy === "fin" ? "在谢幕…" : "最后一场谢幕", finale, "finale", !!busy)
         : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一轮巡演结束了"));
     }
 
     return page("巡演", props.onBack, [
-      hero("TA 开巡演", "TA 是台上那个人。一站一张台上的照片、一张后台的自拍：台上的话对全场说，后台那几句只写给你；你每站可以递一句应援，最后一场谢幕TA会点你的名。", "排巡演一次，每站一次（两张图），谢幕一次"),
+      hero("TA 开巡演", "TA（或者几个人组个组合）是台上那个人。一站一张台上的照片、一张后台的照片，还有安可和台下的一件小事：台上的话对全场说，后台那几句只写给你；你可以跟着巡演走，每站递一句应援，最后一场谢幕会点你的名。", "排巡演一次，每站一次（两张图），谢幕一次"),
       list.length ? list.map(t => { const s0 = t.stops.find(s => s.done);
         return item(t.id, "touritem", () => setOpenId(t.id), h("div", { style: { width: 60, height: 80, borderRadius: 8, overflow: "hidden", flexShrink: 0, background: th.grad } }, s0 ? h(Img, { k: s0.done.stageKey, style: { height: "100%", objectFit: "cover" } }) : null),
-          TX(t.title), nameOf(t.charId) + (t.kind ? " · " + TX(t.kind) : ""), t.finale ? "谢幕了" : t.stops.filter(s => s.done).length + " / " + t.stops.length + " 站"); })
+          TX(t.title), idsOf(t).map(nameOf).join("、") + (t.kind ? " · " + TX(t.kind) : ""), t.finale ? "谢幕了" : t.stops.filter(s => s.done).length + " / " + t.stops.length + " 站"); })
         : empty("还没有，点下面开始")
-    ], big(loadDraft() ? "接着排上次没开演的巡演" : "新的巡演", () => setDraft(loadDraft() || { charId: chars[0] ? chars[0].id : "", brief: "", title: "", kind: "", stops: [] }), "new"));
+    ], big(loadDraft() ? "接着排上次没开演的巡演" : "新的巡演", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], meGo: false, brief: "", title: "", kind: "", stops: [] }), "new"));
   }
 
   // 真人秀：几个角色（她可以上）录一季恋综；一期一张剧照＋花字＋弹幕＋内心采访，最后告白夜各自选人

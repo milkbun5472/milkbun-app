@@ -16,3 +16,10 @@ test("漂流相机没冲洗之前照片盖着", () => {
   assert.match(story, /dev \? h\("div", \{ style: \{ padding: 10/);
   assert.match(story, /"data-wk": "driftunseen"/);
 });
+test("巡演：好几个人、她跟着去、每站重拍、安可和台下", () => {
+  assert.match(app, /const tourIds = tour =>/);
+  assert.match(app, /const pool = ids\.concat\(tour\.meGo \? \["me"\] : \[\]\)/);
+  assert.match(story, /const playAt = async at =>/);
+  assert.match(story, /"data-part": "redostop"|"redostop"/);
+  assert.match(story, /"tourencore"/); assert.match(story, /"tourfan"/);
+});

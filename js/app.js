@@ -20305,12 +20305,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     });
     return { title: camT(d && d.title), notes: (Array.isArray(d && d.notes) ? d.notes : []).map(x => ({ who: camT(x && x.who), text: camT(x && x.text) })).filter(x => x.text) };
   };
-  // 巡演：TA 是明星开一轮巡演；一站一张台上（营业）一张后台（私下），后台那几句是写给她的；她每站可以递一句应援，下一站TA接得到
-  const tourPlan = async (charId, brief) => {
-    const { c, r } = storyLead([charId]);
+  // 巡演：TA（或者一个组合）开一轮巡演；一站一张台上（营业）一张后台（私下），后台那几句是写给她的；她每站可以递一句应援，下一站接得到
+  //   她 2026-11-30「巡演这种也要」→ 四样都要：好几个人一起演、她可以跟着去（后台照里有她）、每站能重拍、每站多安可和台下一件事
+  const tourIds = tour => Array.isArray(tour.ids) && tour.ids.length ? tour.ids : [tour.charId];
+  const tourPlan = async (ids, brief) => {
+    ids = Array.isArray(ids) ? ids : [ids];
+    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids);
     const d = await runProbe(r, ctxFor(c), {
-      instruction: "你要开一轮巡演，你是台上那个人。" + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "演什么、在哪几座城，照你的性子和你会的东西来想。")
-        + "title 巡演的名字；kind 演的是什么（演唱会、签售、话剧、脱口秀……一两个词）；stops 是一站接一站的几站，每站 city 城市、venue 场馆（短）。",
+      instruction: (who.length > 1 ? who.join("、") + " 要一起开一轮巡演，你们是台上那几个人。" : "你要开一轮巡演，你是台上那个人。")
+        + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "演什么、在哪几座城，照" + (who.length > 1 ? "你们各自" : "你") + "的性子和会的东西来想。")
+        + "title 巡演的名字；kind 演的是什么（一两个词）；stops 是一站接一站的几站，每站 city 城市、venue 场馆（短）。" + (who.length > 1 ? "\n" + tripCastLines(ids, false, uName) : ""),
       schemaHint: "{\"title\":\"巡演名\",\"kind\":\"演什么\",\"stops\":[{\"city\":\"城市\",\"venue\":\"场馆\"}]}",
       maxTokens: 12000
     });
@@ -20318,32 +20322,38 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const tourStop = async (tour, idx) => {
     camNeedImg();
-    const { c, r } = storyLead([tour.charId]), uName = (profileFor(c.id) || {}).name || "她", st = tour.stops[idx];
-    const before = tour.stops.slice(0, idx).filter(x => x.done).map((x, i) => "- " + x.city + "：台上说「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她递来的应援「" + x.cheer + "」" : "")).join("\n");
+    const ids = tourIds(tour), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", st = tour.stops[idx], who = tripNames(ids), many = who.length > 1;
+    const before = tour.stops.slice(0, idx).filter(x => x.done).map(x => "- " + x.city + "：台上说「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她递来的应援「" + x.cheer + "」" : "")).join("\n");
     const cheer = idx > 0 ? camT((tour.stops[idx - 1] || {}).cheer) : "";
     const d = await runProbe(r, ctxFor(c), {
       voice: true,
-      instruction: "你的巡演「" + tour.title + "」（" + tour.kind + "），这一站是第 " + (idx + 1) + " 站：" + st.city + " · " + st.venue + "，一共 " + tour.stops.length + " 站。\n"
+      instruction: "巡演「" + tour.title + "」（" + tour.kind + "），台上是 " + who.join("、") + "。这一站是第 " + (idx + 1) + " 站：" + st.city + " · " + st.venue + "，一共 " + tour.stops.length + " 站。"
+        + (tour.meGo ? uName + " 这一路跟着巡演走，每站都在后台。" : uName + " 没跟来，在别处看着。") + "\n"
         + (before ? "【前面几站】\n" + before + "\n" : "")
-        + (cheer ? "上一站散场后 " + uName + " 递给你一句应援：「" + cheer + "」。\n" : "")
-        + "stage 是这一站台上的一张照片（舞台、灯、观众席、你在台上正在做什么），stageShot 是它的分镜；mc 是你这一站在台上对全场说的话；"
-        + "back 是散场后后台的一张自拍（卸了一半的妆、累瘫、换下的演出服、手边的东西），backShot 是它的分镜；note 是你在后台写给 " + uName + " 的话——台上对所有人，这几句只对她"
-        + (cheer ? "，接得住她递来的那句应援" : "") + "。台上和后台是同一个你的两面，照你的性子来分。\n" + CAM_SHOT_SPEC,
-      schemaHint: "{\"stage\":\"台上画面\",\"stageShot\":\"分镜\",\"mc\":\"台上说的话\",\"back\":\"后台画面\",\"backShot\":\"分镜\",\"note\":\"写给她的\"}",
+        + (cheer ? "上一站散场后 " + uName + " 递来一句应援：「" + cheer + "」。\n" : "")
+        + "stage 是这一站台上的一张照片（舞台、灯、观众席、" + (many ? "台上的几个人" : "你") + "正在做什么），stageShot 是它的分镜；stageIn 是台上那张里入镜的人（名字数组）；mc 是这一站在台上对全场说的话（" + (many ? "谁说的写在前面" : "你说的") + "）；"
+        + "encore 是这一站的安可：唱了／演了什么、为什么是它（一两句）；fan 是台下发生的一件小事（一个观众、一块灯牌、一声喊）；"
+        + "back 是散场后后台的一张照片（卸了一半的妆、累瘫、换下的演出服、手边的东西" + (tour.meGo ? "，" + uName + " 也在后台，可以在照片里" : "") + "），backShot 是它的分镜；backIn 是后台那张里入镜的人（名字数组" + (tour.meGo ? "，" + uName + " 在就写上" : "") + "）；"
+        + "notes 是后台写给 " + uName + " 的话（who 名字，text 写的话" + (many ? "，几个人各写各的" : "") + "）——台上对所有人，这几句只对她" + (cheer ? "，接得住她递来的那句应援" : "") + "。台上和后台是同一个人的两面，照各自的性子来分。\n"
+        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, tour.meGo, uName) : ""),
+      schemaHint: "{\"stage\":\"台上画面\",\"stageShot\":\"分镜\",\"stageIn\":[\"名字\"],\"mc\":\"台上说的话\",\"encore\":\"安可\",\"fan\":\"台下的一件事\",\"back\":\"后台画面\",\"backShot\":\"分镜\",\"backIn\":[\"名字\"],\"notes\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
       maxTokens: 16000
     });
-    const bare = { ...c, closet: "", outfit: "", photoOutfit: "" };
-    const stageBlob = await castShotBlob([bare], camShotScene("巡演「" + tour.title + "」" + st.city + "站的舞台照：" + camT(d && d.stage) + "。现场摄影师在台下拍的，舞台灯光、观众席的光，穿的是这场演出的舞台服装。", d && d.stageShot), { kind: "other", costume: true, popts: { cinematic: true, closet: "", ...camShotOpts(d && d.stageShot) } });
-    const backBlob = await castShotBlob([c], camShotScene("巡演" + st.city + "站散场后，后台的一张自拍：" + camT(d && d.back), d && d.backShot), { kind: "self", popts: camShotOpts(d && d.backShot) });
-    return { stageBlob, backBlob, stage: camT(d && d.stage), back: camT(d && d.back), mc: camT(d && d.mc), note: camT(d && d.note), stageShot: camT(d && d.stageShot) };
+    const pool = ids.concat(tour.meGo ? ["me"] : []);
+    let onStage = camInFrame(ids, d && d.stageIn); if (!onStage.length) onStage = storyCast(ids);
+    let back = camInFrame(pool, d && d.backIn); if (!back.length) back = [c];
+    const stageBlob = await castShotBlob(onStage.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("巡演「" + tour.title + "」" + st.city + "站的舞台照：" + camT(d && d.stage) + "。现场摄影师在台下拍的，舞台灯光、观众席的光，穿的是这场演出的舞台服装。", d && d.stageShot), { kind: onStage.length > 1 ? "group" : "other", costume: true, popts: { cinematic: true, closet: "", ...camShotOpts(d && d.stageShot) } });
+    const backBlob = await castShotBlob(back, camShotScene("巡演" + st.city + "站散场后，后台的一张照片：" + camT(d && d.back), d && d.backShot), { kind: back.length > 1 ? "group" : "self", popts: camShotOpts(d && d.backShot) });
+    const notes = (Array.isArray(d && d.notes) ? d.notes : []).map(x => ({ who: camT(x && x.who), text: camT(x && x.text) })).filter(x => x.text);
+    return { stageBlob, backBlob, stage: camT(d && d.stage), back: camT(d && d.back), mc: camT(d && d.mc), encore: camT(d && d.encore), fan: camT(d && d.fan), notes, note: notes.map(x => x.text).join("\n"), stageShot: camT(d && d.stageShot) };
   };
-  // 最后一场谢幕：TA 在台上点了她的名，散场后再写一封
+  // 最后一场谢幕：台上点了她的名，散场后再写一封
   const tourFinale = async (tour) => {
-    const { c, r } = storyLead([tour.charId]), uName = (profileFor(c.id) || {}).name || "她";
+    const ids = tourIds(tour), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids);
     const d = await runProbe(r, ctxFor(c), {
       voice: true,
-      instruction: "巡演「" + tour.title + "」最后一场谢幕了。这一路：\n" + tour.stops.filter(x => x.done).map(x => "- " + x.city + "：台上「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她的应援「" + x.cheer + "」" : "")).join("\n")
-        + "\nspeech 是你谢幕时在台上说的最后一段话，当着全场点了 " + uName + " 的名；letter 是散场以后你写给她的，这一整轮巡演下来想对她说的。",
+      instruction: "巡演「" + tour.title + "」最后一场谢幕了，台上是 " + who.join("、") + "。" + (tour.meGo ? uName + " 这一路都跟着。" : "") + "这一路：\n" + tour.stops.filter(x => x.done).map(x => "- " + x.city + "：台上「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她的应援「" + x.cheer + "」" : "")).join("\n")
+        + "\nspeech 是谢幕时在台上说的最后一段话，当着全场点了 " + uName + " 的名；letter 是散场以后写给她的，这一整轮巡演下来想对她说的" + (who.length > 1 ? "（几个人一起写，谁说的话写在前面）" : "") + "。",
       schemaHint: "{\"speech\":\"谢幕的话\",\"letter\":\"写给她的\"}",
       maxTokens: 12000
     });
