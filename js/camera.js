@@ -673,7 +673,7 @@
            props.onWorldsPlan && ["worlds", "平行人生", "换个世界的TA，一张写真一封信", "linear-gradient(135deg,#7fb4ff 0%,#a98bff 60%,#e6a7f0 100%)", I.worlds, "#fff"],
            props.onDriftShot && ["drift", "漂流相机", "一台胶片机在几个人手里传，拍完一起冲洗", "linear-gradient(135deg,#b8562a 0%,#e8873e 55%,#f2c46c 100%)", I.drift, "#fff"],
            props.onTourPlan && ["tour", "巡演", "TA 当明星：台上一张，后台一张写给你", "linear-gradient(135deg,#2a1747 0%,#6a3fb5 55%,#ff7ad9 100%)", I.tour, "#fff"],
-           props.onShowPlan && ["show", "真人秀", "录一季恋综：剧照、花字、弹幕、告白夜", "linear-gradient(135deg,#ff5f9e 0%,#ff8f6b 55%,#ffc24b 100%)", I.show, "#fff"]
+           props.onShowPlan && ["show", "真人秀", "录一季综艺，题材自己挑：剧照、花字、弹幕", "linear-gradient(135deg,#ff5f9e 0%,#ff8f6b 55%,#ffc24b 100%)", I.show, "#fff"]
           ].filter(Boolean).map(([part, zh, sub, g, ic, ink]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
             style: { width: "100%", position: "relative", overflow: "hidden", border: "none", borderRadius: 22, padding: "16px 18px", marginBottom: 10, textAlign: "left", color: ink, background: g, boxShadow: "0 12px 26px -16px rgba(80,30,60,.6)", display: "flex", alignItems: "center", gap: 14 } },
             h("div", { style: { position: "absolute", right: -20, top: -30, width: 110, height: 110, borderRadius: 55, background: "rgba(255,255,255,.12)" } }),
@@ -688,7 +688,7 @@
     // 旅行（她 2026-11-26）：整页交给 camera-trip.js
     if (mode === "movie" && window.CameraMovie) return h(window.CameraMovie, { characters: chars, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onMoviePlan: props.onMoviePlan, onMoviePoster: props.onMoviePoster, onMovieScene: props.onMovieScene, onMoviePremiere: props.onMoviePremiere });
     if (mode === "worlds" && window.CameraWorlds) return h(window.CameraWorlds, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onWorldsPlan: props.onWorldsPlan, onWorldCard: props.onWorldCard, onWorldMore: props.onWorldMore });
-    if (mode === "drift" && window.CameraDrift) return h(window.CameraDrift, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onDriftShot: props.onDriftShot, onDriftDevelop: props.onDriftDevelop });
+    if (mode === "drift" && window.CameraDrift) return h(window.CameraDrift, { characters: chars, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onDriftShot: props.onDriftShot, onDriftDevelop: props.onDriftDevelop });
     if (mode === "tour" && window.CameraTour) return h(window.CameraTour, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onTourPlan: props.onTourPlan, onTourStop: props.onTourStop, onTourFinale: props.onTourFinale });
     if (mode === "show" && window.CameraShow) return h(window.CameraShow, { characters: chars, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onShowPlan: props.onShowPlan, onShowEp: props.onShowEp, onShowFinale: props.onShowFinale });
     if (mode === "trip" && window.CameraTrip) return h(window.CameraTrip, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onTripPlan: props.onTripPlan, onTripCard: props.onTripCard, onTripMore: props.onTripMore });

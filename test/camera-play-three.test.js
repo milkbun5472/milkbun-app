@@ -23,3 +23,15 @@ test("巡演：好几个人、她跟着去、每站重拍、安可和台下", ()
   assert.match(story, /"data-part": "redostop"|"redostop"/);
   assert.match(story, /"tourencore"/); assert.match(story, /"tourfan"/);
 });
+test("漂流相机：她也能传相机、冲洗后投最佳最丑", () => {
+  assert.match(story, /myTurn = holderId === "me" && !full/);
+  assert.match(story, /withMe: true, wk: "driftone"/);
+  assert.match(app, /best: no\(bs\.no\) \? \{ no: no\(bs\.no\), why: camT\(bs\.why\) \} : null/);
+});
+test("真人秀：题材自己挑、每期重录、她写这期行动、匿名短信到收官才揭晓", () => {
+  assert.match(story, /const GENRES = \[/);
+  assert.match(app, /const showEp = async \(show, idx, move\) =>/);
+  assert.match(story, /"redoep"/);
+  assert.match(story, /发件人：" \+ \(show\.finale \? e\.done\.sms\.from : "收官那期揭晓"\)/);
+  assert.match(app, /const showLove = show =>/);
+});
