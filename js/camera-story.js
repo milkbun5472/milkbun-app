@@ -609,24 +609,40 @@
       };
       return page("巡演", () => setDraft(null), [
         card("who", "谁上台", "一个人，或者挑几个组成组合", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "tourone" })),
-        card("mego", "你去吗", null, h("div", { style: { display: "flex", gap: 8 } }, pill("跟着巡演走", !!d.meGo, () => set({ meGo: true }), "mego"), pill("在家看", !d.meGo, () => set({ meGo: false }), "mestay")),
-          h("div", { style: { fontSize: k.FS(10.5), color: th.sub, marginTop: 8, lineHeight: 1.6 } }, "跟着走：每站都在后台，后台那张照片里可以有你。")),
+        // 你去吗：两张并排的选项卡，选中的那张亮起来
+        card("mego", "你去吗", null, h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } },
+          [[true, "跟着巡演走", "每站都在后台，后台照里可以有你", "mego"], [false, "在家看", "TA 在后台写字给你", "mestay"]].map(([v, t1, t2, part]) => { const on = !!d.meGo === v;
+            return h("button", { key: part, "data-wk": "tourbtn", "data-part": part, "data-on": on ? "1" : "0", onClick: () => set({ meGo: v }),
+              style: { padding: "12px 12px 11px", borderRadius: 14, textAlign: "left", border: "1px solid " + (on ? th.accent : th.line), background: on ? "linear-gradient(160deg,rgba(167,123,255,.3),rgba(255,122,217,.16))" : "rgba(255,255,255,.03)", boxShadow: on ? "0 0 18px -6px " + th.glow : "none", color: th.ink } },
+              h("div", { style: { fontSize: k.FS(14), fontWeight: 700, color: on ? "#fff" : th.ink } }, t1),
+              h("div", { style: { fontSize: k.FS(11), color: th.sub, marginTop: 4, lineHeight: 1.5 } }, t2)); }))),
         card("brief", "演什么", "演唱会、签售、话剧……也可以空着让TA自己想", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在排…" : d.stops.length ? "重新排一版" : "让TA排巡演", plan, "plan", busy)))),
-        d.stops.length ? card("stops", d.title ? TX(d.title) : "几站", d.stops.length + " 站" + (d.kind ? " · " + flat(d.kind) : ""), h("div", null,
-          inp(d.title, v => set({ title: v }), "巡演名", "title", 1),
-          d.stops.map((s, i) => h("div", { key: i, "data-wk": "tourrow", style: { display: "flex", gap: 6, alignItems: "center", marginTop: 10 } },
-            h("div", { style: { flex: 1 } }, inp(s.city, v => setStop(i, { city: v }), "城市", "city", 1)),
-            h("div", { style: { flex: 1.4 } }, inp(s.venue, v => setStop(i, { venue: v }), "场馆", "venue", 1)),
-            h("button", { "data-wk": "tourbtn", "data-part": "delstop", onClick: () => set({ stops: d.stops.filter((_, j) => j !== i) }), style: { border: "none", background: "transparent", color: th.sub, fontSize: k.FS(16), padding: "0 4px" } }, "×"))),
-          h("button", { "data-wk": "tourbtn", "data-part": "addstop", onClick: () => set({ stops: d.stops.concat([{ city: "", venue: "" }]) }), style: { width: "100%", padding: "10px 0 0", border: "none", background: "transparent", color: th.accent, fontSize: k.FS(12.5), fontWeight: 600 } }, "＋ 加一站"))) : null,
-        // 台上造型（她 2026-12-01）：排巡演时一人定一套，整轮台上都穿这套；能改
-        d.stops.length ? card("costumes", "台上造型", "整轮巡演台上都穿这套，后台是演完换了一半的样子", h("div", null,
-          ids.map(id => { const nm = nameOf(id), cs = d.costumes || [], j = cs.findIndex(x => x.who && (x.who.indexOf(nm) >= 0 || nm.indexOf(x.who) >= 0)), look = j >= 0 ? cs[j].look : "";
-            return h("div", { key: id, "data-wk": "tourcostume", style: { marginTop: 8 } },
-              h("div", { style: { fontSize: k.FS(12), color: th.sub } }, nm),
-              inp(look, v => set({ costumes: j >= 0 ? cs.map((x, q) => q === j ? Object.assign({}, x, { look: v }) : x) : cs.concat([{ who: nm, look: v }]) }), "这一轮台上穿什么（空着就照每场演出配）", "costume", 2)); }))) : null
+        // 排好的巡演像海报背面那张「巡演日程」：大标题、一站一行（序号、城市大字、场馆小字），最后一行是谢幕（她 2026-12-01「页面能不能弄好看点 先从巡演开始」）
+        d.stops.length ? h("div", { key: "sched", "data-wk": "tourcard", "data-part": "stops", style: { margin: "18px 0 6px", padding: "20px 16px 14px", borderRadius: 18, background: "linear-gradient(160deg,rgba(167,123,255,.22) 0%,rgba(255,122,217,.12) 55%,rgba(255,255,255,.03) 100%)", border: "1px solid " + th.line, boxShadow: "0 20px 40px -26px " + th.glow } },
+          h("div", { style: { textAlign: "center", fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".4em" } }, (d.kind ? flat(d.kind) : "巡演") + " · 巡演日程"),
+          h("input", { "data-wk": "tourtitle", value: d.title || "", placeholder: "巡演名", onChange: e => set({ title: e.target.value }),
+            style: { display: "block", width: "100%", boxSizing: "border-box", margin: "6px 0 2px", padding: "4px 0", border: "none", outline: "none", background: "transparent", textAlign: "center", color: "#fff", fontSize: k.FS(24), fontWeight: 800, letterSpacing: ".06em", textShadow: "0 0 18px " + th.glow } }),
+          h("div", { style: { textAlign: "center", fontSize: k.FS(11.5), color: th.sub, marginBottom: 14 } }, ids.map(nameOf).join(" · ") + (d.meGo ? "　你跟着走" : "")),
+          d.stops.map((s, i) => h("div", { key: i, "data-wk": "tourrow", style: { display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderTop: "1px dashed " + th.line } },
+            h("div", { style: { width: 30, flexShrink: 0, textAlign: "center", fontSize: k.FS(18), fontWeight: 800, color: th.accent, fontVariantNumeric: "tabular-nums" } }, String(i + 1).padStart(2, "0")),
+            h("div", { style: { flex: 1, minWidth: 0 } },
+              h("input", { "data-part": "city", value: s.city || "", placeholder: "城市", onChange: e => setStop(i, { city: e.target.value }), style: { display: "block", width: "100%", border: "none", outline: "none", background: "transparent", color: th.ink, fontSize: k.FS(16.5), fontWeight: 700, padding: 0 } }),
+              h("input", { "data-part": "venue", value: s.venue || "", placeholder: "场馆", onChange: e => setStop(i, { venue: e.target.value }), style: { display: "block", width: "100%", border: "none", outline: "none", background: "transparent", color: th.sub, fontSize: k.FS(12), padding: "2px 0 0" } })),
+            h("button", { "data-wk": "tourbtn", "data-part": "delstop", "aria-label": "删掉这一站", onClick: () => set({ stops: d.stops.filter((_, q) => q !== i) }), style: { flexShrink: 0, width: 28, height: 28, borderRadius: 14, border: "1px solid " + th.line, background: "transparent", color: th.sub, fontSize: k.FS(14), lineHeight: 1 } }, "×"))),
+          h("div", { style: { display: "flex", alignItems: "center", gap: 10, padding: "10px 0 4px", borderTop: "1px dashed " + th.line } },
+            h("div", { style: { width: 30, flexShrink: 0, textAlign: "center", fontSize: k.FS(15), color: th.accent } }, "★"),
+            h("div", { style: { flex: 1, fontSize: k.FS(14), fontWeight: 700, color: th.accent, letterSpacing: ".2em" } }, "谢幕"),
+            h("button", { "data-wk": "tourbtn", "data-part": "addstop", onClick: () => set({ stops: d.stops.concat([{ city: "", venue: "" }]) }), style: { flexShrink: 0, padding: "5px 12px", borderRadius: 999, border: "1px solid " + th.accent, background: "transparent", color: th.accent, fontSize: k.FS(12), fontWeight: 600 } }, "＋ 加一站"))) : null,
+        // 台上造型（她 2026-12-01）：排巡演时一人定一套，整轮台上都穿这套；能改。一人一张小卡
+        d.stops.length ? card("costumes", "台上造型", "整轮台上都穿这套，后台是演完换了一半的样子", h("div", { style: { display: "flex", flexDirection: "column", gap: 10, marginTop: 4 } },
+          ids.map(id => { const nm = nameOf(id), cs = d.costumes || [], q = cs.findIndex(x => x.who && (x.who.indexOf(nm) >= 0 || nm.indexOf(x.who) >= 0)), look = q >= 0 ? cs[q].look : "";
+            return h("div", { key: id, "data-wk": "tourcostume", style: { padding: "12px 14px 6px", borderRadius: 14, background: "rgba(255,255,255,.04)", border: "1px solid " + th.line } },
+              h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+                typeof Avatar === "function" ? h("div", { style: { borderRadius: "50%", padding: 2, background: th.grad, flexShrink: 0 } }, h(Avatar, { character: chars.find(c => c.id === id) || { name: nm }, size: 26 })) : null,
+                h("span", { style: { padding: "2px 10px", borderRadius: 999, background: th.grad, color: "#fff", fontSize: k.FS(12), fontWeight: 700 } }, nm)),
+              inp(look, v => set({ costumes: q >= 0 ? cs.map((x, z) => z === q ? Object.assign({}, x, { look: v }) : x) : cs.concat([{ who: nm, look: v }]) }), "这一轮台上穿什么（空着就照每场演出配）", "costume", 2)); }))) : null
       ], big("开演", go, "go", !ids.length || !d.stops.some(s => String(s.city || "").trim())));
     }
 
@@ -726,10 +742,27 @@
     }
 
     return page("巡演", props.onBack, [
-      hero("TA 开巡演", "TA（或者几个人组个组合）是台上那个人。一站一张台上的照片、一张后台的照片，还有安可和台下的一件小事：台上的话对全场说，后台那几句只写给你；你可以跟着巡演走，每站递一句应援，最后一场谢幕会点你的名。", "排巡演一次，每站一次（两张图），谢幕一次"),
-      list.length ? list.map(t => { const s0 = t.stops.find(s => s.done);
-        return item(t.id, "touritem", () => setOpenId(t.id), h("div", { style: { width: 60, height: 80, borderRadius: 8, overflow: "hidden", flexShrink: 0, background: th.grad } }, s0 ? h(Img, { k: s0.done.stageKey, style: { height: "100%", objectFit: "cover" } }) : null),
-          TX(t.title), idsOf(t).map(nameOf).join("、") + (t.kind ? " · " + flat(t.kind) : ""), t.finale ? "谢幕了" : t.stops.filter(s => s.done).length + " / " + t.stops.length + " 站"); })
+      // 首页：一块舞台追光的海报头，底下一张张演出票（她 2026-12-01「页面能不能弄好看点 先从巡演开始」）
+      h("div", { key: "hero", "data-wk": "tourhero", style: { position: "relative", margin: "4px 0 22px", padding: "34px 20px 24px", borderRadius: 22, overflow: "hidden", textAlign: "center",
+          background: "radial-gradient(70% 90% at 50% -10%, rgba(255,230,255,.35) 0%, rgba(167,123,255,.18) 40%, rgba(0,0,0,0) 72%), linear-gradient(160deg,#2a1747 0%,#4a2a86 55%,#8a3f9a 100%)", boxShadow: "0 24px 46px -26px " + th.glow } },
+        h("div", { style: { position: "absolute", left: "50%", top: -40, width: 2, height: 120, background: "linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0))", transform: "translateX(-50%) rotate(18deg)", transformOrigin: "top" } }),
+        h("div", { style: { position: "absolute", left: "50%", top: -40, width: 2, height: 120, background: "linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0))", transform: "translateX(-50%) rotate(-18deg)", transformOrigin: "top" } }),
+        h("div", { style: { fontSize: k.FS(11), color: "#e9dcff", letterSpacing: ".5em", marginBottom: 6 } }, "巡 回 演 出"),
+        h("div", { style: { fontSize: k.FS(30), fontWeight: 900, color: "#fff", letterSpacing: ".12em", textShadow: "0 0 12px #ff7ad9, 0 0 28px #a77bff" } }, "TA 开巡演"),
+        h("div", { style: { fontSize: k.FS(12.5), color: "rgba(255,255,255,.82)", lineHeight: 1.75, marginTop: 12 } }, "一个人，或者几个人组个组合站上台。", h("br"), "台上的话对全场说，后台那几句只写给你。"),
+        h("div", { style: { display: "inline-block", marginTop: 14, padding: "4px 12px", borderRadius: 999, background: "rgba(0,0,0,.25)", color: "#e9dcff", fontSize: k.FS(11) } }, "排巡演一次 · 每站一次（两张图） · 谢幕一次")),
+      list.length ? list.map(t => { const s0 = t.stops.find(s => s.done), n = t.stops.filter(s => s.done).length, tot = t.stops.length;
+        return h("button", { key: t.id, "data-wk": "touritem", onClick: () => setOpenId(t.id), className: "active:opacity-80",
+          style: { display: "flex", width: "100%", margin: "0 0 14px", padding: 0, border: "none", borderRadius: 16, overflow: "hidden", textAlign: "left", color: th.ink, background: "rgba(255,255,255,.06)", boxShadow: "0 14px 28px -20px rgba(0,0,0,.8)" } },
+          h("div", { style: { width: 78, flexShrink: 0, background: th.grad, position: "relative" } }, s0 ? h(Img, { k: s0.done.stageKey, style: { height: "100%", objectFit: "cover", position: "absolute", inset: 0 } }) : null),
+          h("div", { style: { flex: 1, minWidth: 0, padding: "14px 12px 12px" } },
+            h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 3 } }, t.kind ? flat(t.kind) : "巡演"),
+            h("div", { style: { fontSize: k.FS(16.5), fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, flat(t.title)),
+            h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, idsOf(t).map(nameOf).join(" · ") + " · " + t.stops.map(s => flat(s.city)).join("→")),
+            h("div", { style: { height: 4, borderRadius: 2, background: "rgba(255,255,255,.1)", marginTop: 10, overflow: "hidden" } }, h("div", { style: { width: (t.finale ? 100 : Math.round(n / Math.max(1, tot) * 100)) + "%", height: "100%", background: th.grad } }))),
+          h("div", { style: { width: 64, flexShrink: 0, borderLeft: "2px dashed " + th.line, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2 } },
+            t.finale ? h("div", { style: { fontSize: k.FS(13), fontWeight: 800, color: th.accent } }, "谢幕")
+              : [h("div", { key: "n", style: { fontSize: k.FS(20), fontWeight: 900, lineHeight: 1 } }, n), h("div", { key: "t", style: { fontSize: k.FS(10.5), color: th.sub } }, "/ " + tot + " 站")])); })
         : empty("还没有，点下面开始")
     ], big(loadDraft() ? "接着排上次没开演的巡演" : "新的巡演", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], meGo: false, brief: "", title: "", kind: "", stops: [] }), "new"));
   }
