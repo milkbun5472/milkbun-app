@@ -261,8 +261,8 @@ test("橱窗和派遣挑卡共用一套筛选：搜卡名、按人和稀有度�
 });
 
 test("谁能在聊天里提：默认全关；关着不给近况，开了只写跟 TA 有关的", () => {
-  assert.match(ui, /of: id => Object\.assign\(\{ know: false, invite: false \}/);
+  assert.match(ui, /of: id => \{ const raw = ChatLink\.all\(\)\[id\] \|\| \{\}; return Object\.assign\(\{ know: false, invite: false \}/);
   assert.match(ui, /if \(!ChatLink\.of\(id\)\.know\) return "";/);
   assert.match(app, /_askedDuel \|\| \(_stampLink\.invite &&/);
-  assert.match(app, /window\.StampChatLink\.of\(char\.id\)\.know\) try \{ addMemEntry/);
+  assert.match(app, /window\.StampChatLink\.of\(char\.id\)\.remember\) try \{ addMemEntry/);   // 2026-12-01 记忆单独一个开关
 });

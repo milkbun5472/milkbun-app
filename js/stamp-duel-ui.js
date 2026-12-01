@@ -109,11 +109,13 @@
   // 谁能在聊天里提集邮社（她 2026-11-08）：按人两个开关，默认全关。
   //   know：TA 聊天时知道一小段集邮社近况（不写记忆、每次现算；小包裹、信物也才进记忆）
   //   invite：TA 偶尔在私聊里发邀请卡（对局、护信、死信、巡查、邮局）
+  //   remember：集邮社里跟 TA 有关的事要不要记进 TA 的记忆库（派遣见闻、走完的故事、远信、小包裹、信物……）。
+  //     她 2026-12-01「那就俩开关吧」：原来跟着 know 走、说明又只写了两样。没单独设过的照旧跟 know 一样，老用户不变
   const LINK_KEY = "x_stampChatLink";
   const ChatLink = {
     all: () => ld(LINK_KEY, {}) || {},
-    of: id => Object.assign({ know: false, invite: false }, ChatLink.all()[id] || {}),
-    set: (id, k, v) => { const a = ChatLink.all(); a[id] = Object.assign({ know: false, invite: false }, a[id] || {}, { [k]: !!v }); sv(LINK_KEY, a); },
+    of: id => { const raw = ChatLink.all()[id] || {}; return Object.assign({ know: false, invite: false }, raw, { remember: raw.remember != null ? !!raw.remember : !!raw.know }); },
+    set: (id, k, v) => { const a = ChatLink.all(), cur = ChatLink.of(id); a[id] = Object.assign({ know: false, invite: false }, a[id] || {}, { remember: cur.remember }, { [k]: !!v }); sv(LINK_KEY, a); },
     // 只写跟 TA 本人有关的；没有的那行不出现
     brief: id => {
       if (!ChatLink.of(id).know) return "";
@@ -1190,7 +1192,8 @@
           h("div", { style: { fontSize: fz(11.5), color: SUB, lineHeight: 1.7, margin: "6px 0 12px" } }, "默认谁都不提，集邮社里的事只留在集邮社。给谁打开，TA 在你们的私聊里才会知道、才会来约。你自己点「把战报发到聊天里」「发给他看」不受这里管；你在聊天里说要打一把，TA 也照样能发邀请。"),
           (characters || []).filter(c => (cardsAll || []).some(k => k && k.charId === c.id)).map(c => h("div", { key: c.id, style: { marginBottom: 10, padding: "8px 12px", borderRadius: 6, background: "#fffdf7", boxShadow: "0 1px 4px rgba(47,42,34,.08)" } },
             h("div", { style: { fontFamily: FD, fontSize: fz(14), marginBottom: 2 } }, c.remark || c.name),
-            rowOf(c, "know", "聊天时知道", "TA 知道这周你们的约定、今天店里有没有排 TA、最近跟 TA 打的那把；想提才提。拆 TA 的小包裹、做的信物也会记进 TA 的记忆。", "duelchatlinkknow"),
+            rowOf(c, "know", "聊天时知道", "TA 知道这周你们的约定、今天店里有没有排 TA、最近跟 TA 打的那把；想提才提。只在聊天那一刻知道，不往记忆库写。", "duelchatlinkknow"),
+            rowOf(c, "remember", "记进记忆", "跟 TA 有关的这几样会各记一条进 TA 的记忆库，以后哪里都想得起：派遣带回来的见闻、一起走完的故事、远信、拆开的小包裹、做的信物。", "duelchatlinkremember"),
             rowOf(c, "invite", "会发邀请", "TA 偶尔在私聊里约你：打一把对局、守一回护信、解死信、去巡查、来邮局排班；几天最多一次，忙或睡着时不发。", "duelchatlinkinvite"))))
       ]);
     }
