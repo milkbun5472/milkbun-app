@@ -101,13 +101,17 @@
   // 在途请求的硬超时。supabase 的 builder 是 thenable，Promise.race 吃得下；
   // 超时之后那条请求还挂在那儿，但**我们这一侧一定会往下走**——要治的正是
   // 「既不成功也不失败」把 pushInFlight 永远钉住那个病。
-  const withTimeout = (p, ms) => {
+  const withTimeout = (p, ms, tag) => {
     let timer;
     return Promise.race([
       Promise.resolve(p),
-      new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("push_timeout")), ms); })
+      new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(tag || "push_timeout")), ms); })
     ]).finally(() => clearTimeout(timer));
   };
+  // 登录/注册也要有这道闸（她 2026-12-01 群里那位：「开梯子重新登陆，到现在还在登陆中」）。
+  //   原来登录只 await、没有超时：梯子把请求吞了既不成功也不失败，按钮就永远停在「登录中」，
+  //   一句话都不给，人只能干等。25 秒还没回音就当没连上说出来，手机上的东西一样不动。
+  const AUTH_TIMEOUT_MS = 25000;
   const loreNonEmpty = function (raw) {
     if (raw == null) return false;
     try { const a = JSON.parse(raw); return Array.isArray(a) && a.length > 0; } catch (e) { return false; }
@@ -600,6 +604,8 @@
       if (/rate limit|only request this after|too many requests/.test(m))
         return "试得太密了，等一两分钟再点一次。";
       if (/signups? (are )?(not allowed|disabled)/.test(m)) return "云端这会儿不收新注册，过一阵再试。";
+      if (/auth_timeout/.test(m))
+        return "等了 25 秒没有回音，多半是梯子把这条请求吞了：关掉梯子、或者换个节点、换成流量，再点一次（本机的东西一点没动）。";
       if (/failed to fetch|networkerror|load failed|timeout|aborted/.test(m))
         return "没连上云端，换个网络再试一次（本机的东西一点没动）。";
       return raw || "再试一次";
@@ -609,7 +615,7 @@
     async signUp(email, password) {
       if (!client) throw new Error("云服务未就绪");
       localStorage.removeItem("memory_table_authority_v1");
-      const { data, error } = await client.auth.signUp({ email, password });
+      const { data, error } = await withTimeout(client.auth.signUp({ email, password }), AUTH_TIMEOUT_MS, "auth_timeout");
       if (error) throw error;
       try { if (window.ChatLedgerShadow) window.ChatLedgerShadow.clearLocal(); } catch (e) {}
       return data;
@@ -621,16 +627,16 @@
       try { await vpsClient.auth.signOut(); } catch (e) {}
       // 已经迁移过的账号（包括新装原生壳）应直接登录 VPS。旧 Supabase 只给尚未迁移的账号兜底，
       // 不能让一次性的换证服务变成每台新设备永远绕不开的登录前置。
-      let direct = await vpsClient.auth.signInWithPassword({ email, password });
+      let direct = await withTimeout(vpsClient.auth.signInWithPassword({ email, password }), AUTH_TIMEOUT_MS, "auth_timeout");
       let data = direct.data;
       if (direct.error || !data || !data.session) {
         // 迁移期旧密码哈希无法从 Supabase 导出：向旧 Auth 验证一次，再换成同 UUID 的 VPS session。
-        const legacy = await legacyClient.auth.signInWithPassword({ email, password });
+        const legacy = await withTimeout(legacyClient.auth.signInWithPassword({ email, password }), AUTH_TIMEOUT_MS, "auth_timeout");
         if (legacy.error) throw direct.error || legacy.error;
         const migrated = await this.ensureVpsSession();
         if (!migrated.ok) throw new Error("账号换证失败，请稍后重试；本机数据没有被改动");
         // 用户亲自输过旧密码后，把同一密码写进新 Auth；以后旧云停服也能独立登录。
-        const updated = await vpsClient.auth.updateUser({ password });
+        const updated = await withTimeout(vpsClient.auth.updateUser({ password }), AUTH_TIMEOUT_MS, "auth_timeout");
         if (updated.error) throw updated.error;
         const current = await vpsClient.auth.getSession();
         data = { user: current.data && current.data.session && current.data.session.user, session: current.data && current.data.session };
@@ -1737,7 +1743,9 @@
     async autoPull() {
       if (!client) return { applied: false };
       try {
-        const user = await this.getUser();
+        // ⚠️这两处也要有硬超时：登录成功以后紧接着就走这一支，而梯子把请求吞了时它既不成功
+        //   也不失败——按钮会一直停在「登录中」。超时之后这里返回 applied:false，按钮一定放开。
+        const user = await withTimeout(this.getUser(), AUTH_TIMEOUT_MS, "auth_timeout");
         if (!user) return { applied: false };
         // 不阻塞旧云恢复，也不改任何数据写路；只提前备好停服后的新登录态。
         this.ensureVpsSession();
@@ -1774,7 +1782,7 @@
           }
         } catch (e) {}
         // 本地空 = 真·新设备/首次登录：安全地拉云端恢复
-        const row = await this.pull();
+        const row = await withTimeout(this.pull(), AUTH_TIMEOUT_MS, "auth_timeout");
         if (!row || !row.data) {
           await this.autoPush(); // 云端也空：先把本机（空）占位备份
           return { applied: false };

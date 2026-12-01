@@ -29,3 +29,18 @@ test("攻略里那一条按新说法写，不再钉英文原文", () => {
   assert.ok(m.includes("点登录一直说「登录失败」"), "攻略要有这一条");
   assert.ok(!m.includes("登录报「Invalid login credentials」"), "旧的英文那条要改掉，不是在后面再挂一句");
 });
+
+test("登录/注册/登录后那一拉都有硬超时，不许永远停在「登录中」", () => {
+  const src = R("js/cloud.js");
+  assert.match(src, /const AUTH_TIMEOUT_MS = \d+/);
+  for (const call of [
+    /withTimeout\(client\.auth\.signUp\(/,
+    /withTimeout\(vpsClient\.auth\.signInWithPassword\(/,
+    /withTimeout\(legacyClient\.auth\.signInWithPassword\(/,
+    /withTimeout\(this\.getUser\(\), AUTH_TIMEOUT_MS/,
+    /withTimeout\(this\.pull\(\), AUTH_TIMEOUT_MS/,
+  ]) assert.match(src, call, "这一处没套超时：" + call);
+  assert.ok(!/\bawait vpsClient\.auth\.signInWithPassword\(/.test(src), "不许再裸 await 登录");
+  const i = src.indexOf("authErrText(e) {");
+  assert.ok(src.slice(i, i + 1800).includes("auth_timeout"), "超时也要有一句人话");
+});
