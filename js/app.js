@@ -28037,7 +28037,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     };
     pMom(p => [mom, ...p]);
     // 只写了画面描述、没挑真图：配好了图像 API 就照这句当场画出来（她 2026-11-30）；画好之前先显示描述，画不出来也还是那句描述
-    if (mom.image && !isImgRef(mom.image) && !pics.length && imgApiReady()) setTimeout(() => momentGenImage(id), 60);
+    //   她自己发的那条另有一个开关 x_myMomentAutoImg（默认开；朋友圈右上菜单「我发的自动配图」）：关了就只留描述，想画再点那条底下的生图
+    if (mom.image && !isImgRef(mom.image) && !pics.length && imgApiReady() && loadJSON("x_myMomentAutoImg", true)) setTimeout(() => momentGenImage(id), 60);
     reactToUserMoment(mom); // 自动生成点赞/评论
   };
   // 可见角色自动对我的朋友圈做真实反应：可能只赞/只评/已读不理/又赞又评，并会互相回复
