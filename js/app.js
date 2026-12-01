@@ -20125,7 +20125,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!cs || cs.length < 2) return "";
     const lang = cs.map(c => typeof charLangLine === "function" ? charLangLine(c) : "").filter(Boolean).join("");
     const bi = cs.filter(c => typeof probeBiLine === "function" && probeBiLine(c));
-    return "\n【每个人用自己的声音】这一次里每一句话都是说话那个人自己的：照这个人自己的卡、语气、年龄感、话的长短和用词习惯来写，同一个场面不同的人注意到的、说出口的也不一样。" + lang
+    // 每个人最近跟她的日子（她 2026-12-01「角色说的话有点太贴人设了，不像最近聊的」→ A）：只有领头那个人的 bundle 里有最近的聊天，
+    //   别人只有一行人设，就只能照卡演。这里给每个人补上跟她最近聊的几句和此刻的心情，各说各的话时接得上
+    const uN = (profileFor(cs[0].id) || {}).name || "她";
+    const recent = cs.map(c => {
+      const msgs = (chatsRef.current[c.id] || []).filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m)).slice(-12)
+        .map(m => (m.role === "user" ? uN : c.name) + "：" + String(m.content).replace(/\s+/g, " ").slice(0, 80));
+      const mood = String(((statesRef.current || {})[c.id] || {}).mood || "").trim();
+      return msgs.length || mood ? "〔" + c.name + "〕" + (mood ? "此刻心情：" + mood + "\n" : "") + msgs.join("\n") : "";
+    }).filter(Boolean);
+    return (recent.length ? "\n【每个人最近跟 " + uN + " 聊到的】\n" + recent.join("\n\n") : "") + "\n【每个人用自己的声音】这一次里每一句话都是说话那个人自己的：照这个人自己的卡、语气、年龄感、话的长短和用词习惯来写，同一个场面不同的人注意到的、说出口的也不一样。" + lang
       + (bi.length ? probeBiLine(bi[0]) + "（只对开着双语的" + bi.map(c => "「" + c.name + "」").join("") + "说的话这样写，别人照常）" : "");
   };
   // ── 相机玩法里每个人穿什么（她 2026-12-01「这些他们的服饰！怎么选的」→ 三样都要）──
@@ -20396,6 +20405,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       voice: true,
       instruction: "巡演「" + tour.title + "」（" + tour.kind + "），台上是 " + who.join("、") + "。这一站是第 " + (idx + 1) + " 站：" + st.city + " · " + st.venue + "，一共 " + tour.stops.length + " 站。"
         + (tour.meGo ? uName + " 这一路跟着巡演走，每站都在后台。" : uName + " 没跟来，在别处看着。") + "\n"
+        + "这是一场巡演，台上的人是他们本人在演出：平时什么样，台上台下说话就是什么样，最近的日子也接得上。\n"
         + (before ? "【前面几站】\n" + before + "\n" : "")
         + (cheer ? "上一站散场后 " + uName + " 递来一句应援：「" + cheer + "」。\n" : "")
         + "stage 是这一站台上的一张照片，是现场摄影师在台下或台侧拍的演出照（舞台、灯、观众席、" + (many ? "台上的几个人" : "你") + "正在台上做什么），stageShot 是它的分镜，机位在台下或台侧、中景到全景；stageIn 是台上那张里入镜的人（名字数组）；mcs 是这一站在台上对全场说的话（who 名字，line 说的那几句）" + (many ? "：台上几个人轮着开口，这一站谁最有话说就让谁多说，前几站说得多的这站可以少说，每个人照自己说话的样子说" : "") + "；"
@@ -20443,7 +20453,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const ids = tourIds(tour), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids);
     const d = await runProbe(r, ctxFor(c), {
       voice: true,
-      instruction: "巡演「" + tour.title + "」最后一场谢幕了，台上是 " + who.join("、") + "。" + (tour.meGo ? uName + " 这一路都跟着。" : "") + "这一路：\n" + tour.stops.filter(x => x.done).map(x => "- " + x.city + "：台上「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她的应援「" + x.cheer + "」" : "")).join("\n")
+      instruction: "巡演「" + tour.title + "」最后一场谢幕了，台上是 " + who.join("、") + "，是他们本人在演出：平时什么样，说话就是什么样。" + (tour.meGo ? uName + " 这一路都跟着。" : "") + "这一路：\n" + tour.stops.filter(x => x.done).map(x => "- " + x.city + "：台上「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她的应援「" + x.cheer + "」" : "")).join("\n")
         + "\nspeeches 是谢幕时在台上说的最后的话（who 名字，line 说的那几句）" + (who.length > 1 ? "：几个人轮着开口，各说各的，照自己说话的样子；当着全场点 " + uName + " 名的那一句落在谁嘴里，照这一路谁最想说来定" : "，当着全场点了 " + uName + " 的名") + "；letter 是散场以后写给她的，这一整轮巡演下来想对她说的" + (who.length > 1 ? "（几个人一起写，谁说的话写在前面）" : "") + "。" + (who.length > 1 ? "\n" + tripCastLines(ids, tour.meGo, uName) : ""),
       schemaHint: "{\"speeches\":[{\"who\":\"名字\",\"line\":\"说的话\"}],\"letter\":\"写给她的\"}",
       maxTokens: 12000, logFrom: "相机·巡演谢幕"
@@ -20477,6 +20487,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       voice: true,
       instruction: showGenreOf(show) + "「" + show.title + "」：" + show.concept + "\n"
         + (past ? "【前几期】\n" + past + "\n" : "")
+        + "嘉宾是他们本人在录节目：平时什么样，镜头前后就是什么样，最近的日子也接得上。\n"
         + "这一期是第 " + (idx + 1) + " 期「" + ep.name + "」，节目组的安排：" + ep.task + "\n"
         + (meIn && camT(move) ? uName + " 这一期打算这么做：「" + camT(move) + "」——这期照她的行动往下演，别人怎么接、怎么反应，照各自的性子来。\n" : "")
         + "still 是这一期最出圈的一张剧照（谁和谁、在哪、在干嘛、什么气氛）；inFrame 是剧照里的人（名字数组）；caps 是节目组压在画面上的几句花字（综艺字幕那种，会起哄、会拱火）；"

@@ -101,3 +101,8 @@ test("巡演一站分三步各存一次：先写字落下，再拍台上、再�
   assert.match(story, /await shootInto\(at, "stage", fresh\(\)\);[\s\S]{0,120}await shootInto\(at, "back", fresh\(\)\);/);
   assert.match(story, /"补拍台上这张"/); assert.match(story, /"补拍后台这张"/);
 });
+test("一次写好几个人：每个人带上最近跟她聊的几句和心情；巡演、真人秀说明是本人在演", () => {
+  assert.match(app, /【每个人最近跟 " \+ uN \+ " 聊到的】/);
+  assert.match(app, /这是一场巡演，台上的人是他们本人在演出/);
+  assert.match(app, /嘉宾是他们本人在录节目/);
+});
