@@ -43,7 +43,7 @@ test("只用房间记录：提示词里是 transcript，不碰人设；makeRecap
   const mk = src.slice(src.indexOf("const makeRecap = async"), src.indexOf("const rejoin = r0 =>"));
   assert.ok(!/ctxFor|persona|castFor|runProbe/.test(mk), "前情只读房间记录");
   assert.match(mk, /props\.recapApi/);
-  assert.match(mk, /maxTokens: 65000/);
+  assert.match(mk, /^(?![\s\S]*maxTokens:\s*\d)/);
 });
 
 test("进提示词：前情放在记录前面；记录很长时只带前情没盖到的、至少最近 60 条", () => {

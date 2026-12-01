@@ -26,7 +26,7 @@ test("配图存 img_ 键、用 useIdbImgUrl 读", () => {
 });
 test("调用 maxTokens 不低于 8000、带日志名", () => {
   for (const m of s.matchAll(/logLabel: "一起学·剧情闯关[^"]*"/g)) assert.ok(m);
-  assert.match(s, /maxTokens: TOK\.plan, logLabel: "一起学·剧情闯关·地图"/);
+  assert.match(s, /logLabel: "一起学·剧情闯关·地图"/);
 });
 test("挂点登记、攻略写了", () => {
   for (const k of ["questentry", "sessquest", "questhearts", "questnode", "questintro", "questimg", "questheal", "questrevive", "questend"]) assert.ok(ts.includes('["' + k + '"'), k);

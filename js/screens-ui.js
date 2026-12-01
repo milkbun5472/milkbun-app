@@ -8100,7 +8100,7 @@ function ApiConfig({
     if (!cur || !cur.model) return;
     const t0 = Date.now(); setApiTest({ busy: true });
     try {
-      const raw = await callAI(cur, "这是一次连通测试。只回一个字：好", [{ role: "user", content: "测试" }], { maxTokens: 65000, timeout: 45000, logLabel: "测一下线路" });
+      const raw = await callAI(cur, "这是一次连通测试。只回一个字：好", [{ role: "user", content: "测试" }], { timeout: 45000, logLabel: "测一下线路" });
       const txt = String(raw || "").replace(/\s+/g, " ").trim();
       setApiTest({ ok: !!txt, sec: ((Date.now() - t0) / 1000).toFixed(1), text: txt ? txt.slice(0, 60) : "回来是空的（模型可能不支持这种调用，或者额度用完了）" });
     } catch (e) { setApiTest({ ok: false, text: String((e && e.message) || e).slice(0, 200) }); }

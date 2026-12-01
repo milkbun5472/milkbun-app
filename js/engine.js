@@ -960,6 +960,12 @@ const LONG_WRITE = Object.freeze({ timeout: 600000, stream: true });
 //   认 App 只看这一枪记账用的名字（logLabel／调用栈认出来的／tag），跟调用记录里「干嘛」那一栏是同一个名字。
 //   角色、群单独挑过的专线优先：只有这一枪走的是全局那几条（主模型、线下、后台、小游戏）时才换。
 //   全局那几条的 id 和线路表由 app.js 每次渲染挂在 window.__routeCtx。
+// 输出上限只有一个公共值（她 2026-12-01「为什么这个 maxtk 不是一个公共值而是每次自己新写的」→ 一次收干净）：
+//   数只写在 js/style-presets.js 的 OUT_CEILING 那一处；这里取它，调用处一律不写 maxTokens，没传就拿这个。
+//   只有两种调用处还带自己的数：她在设置里拉的那根条（线下、群线下），和按字数算出来的（同人文每章、写字数的那几处，且都不超过这个值）。
+//   style-presets.js 不在的场合（单独跑测试）才退回同一个数
+const MAX_OUT = (typeof window !== "undefined" && window.StylePresets && window.StylePresets.OUT_CEILING) || 65000;
+if (typeof window !== "undefined") window.MAX_OUT = MAX_OUT;
 const APP_ROUTE_APPS = Object.freeze([
   { key: "moments", zh: "朋友圈", pre: ["朋友圈", "回你的朋友圈"] },
   { key: "stories", zh: "限时动态", pre: ["限时动态"] },
@@ -1191,7 +1197,7 @@ async function callAIOnce(p, system, messages, opts) {
   //   maxtokens-floor 那道闸只扫 `maxTokens: 数字` 的写法，扫不到这个 `|| 数字` 的默认值。
   //   于是任何一个忘了传的调用点，都在悄悄拿 2400 跑：思考型模型想完就没配额写正文。
   //   上限是天花板不是花销，给宽了一分钱也多花不到（max-tokens-floor.md）。
-  const maxTokens = opts.maxTokens || 65000;
+  const maxTokens = opts.maxTokens || MAX_OUT;
   // App 内部统一用 imageDataUrls 携带真图；到这里才按各家协议翻译，避免聊天层绑定某一家 API。
   // 图片只在本次请求中展开成 base64，不写回 localStorage。
   const splitDataImage = v => {
@@ -4870,7 +4876,6 @@ async function offlineRewriteScene(p, charName, reference, draft, wireMeta) {
   const numbered = segments.map(s => `[${s.id}] ${s.text}`).join("\n\n");
   const user = `【语言参照·事件与本轮无关】\n${String(reference || "").trim()}\n\n【按编号编辑的唯一草稿】\n${numbered}`;
   const raw = await callAI({ ...p, temperature: 0.2 }, system, [{ role: "user", content: user }], {
-    maxTokens: 65000,
     timeout: 180000,
     wireScope: "offline",
     wireMeta: { ...(wireMeta || {}), rewriteStage: true }, logFrom: "线下改写"
@@ -6031,7 +6036,7 @@ function gameChatSummaryContext(msgs) {
 async function summarizeGroup(p, ctx, msgs) {
   const text = msgs.map(m => (m.role === "user" ? ((ctx.profile && ctx.profile.name) || "用户") : m.role === "narration" ? "【旁白】" : m.senderName || "某人") + ": " + gameChatText(m)).join("\n");
   const system = "把下面这段群聊浓缩成一句到几句第三人称的记忆，抓住关键事件、谁和谁的互动、达成的约定或情绪转折。简洁、具体、可复用。只输出正文。";
-  return await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【群聊】\n" + text, [{ role: "user", content: "整理这段记录。" }], { maxTokens: 65000, logFrom: "总结群聊" });
+  return await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【群聊】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "总结群聊" });
 }
 // 从一段对话里抽取结构化记忆条目（自动生成，用户可再编辑/删除）
 async function extractMemories(p, ctx, msgs, opts = {}) {
@@ -6055,7 +6060,7 @@ async function extractMemories(p, ctx, msgs, opts = {}) {
       ? "\n\n【当前还没了结的约定/心事（下面每条前有编号）】若下面对话显示某条确实【已经兑现/完成、问题得到实质解决、或双方明确决定不再继续】，就在输出数组里加一个 RepairGate 候选：{\"resolveOpen\":编号,\"repair_kind\":\"fulfilled|resolved|abandoned\",\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"]}。只道歉、暂时安静、时间过去、情绪缓和都不算修复；证据 ID/原话规则与上面相同。候选还会由本机逐字核验，通过后才软关闭旧条；正文和审计记录永远保留。能确定哪几条就各加一个，没完成的别加：\n" + opts.openList.slice(0, 30).map((s, i) => (i + 1) + ". " + s).join("\n")
       : "") +
     "【输出】只输出合法 JSON 数组，无 markdown：\n[{\"text\":\"一句话事实（开头带主语真名）\",\"tags\":[\"标签1\"],\"v\":0,\"a\":1,\"open\":false,\"ttl_days\":null,\"kind\":\"fact\",\"confidence\":0.9,\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"],\"proposed_action\":\"accept\"}]\n没有值得记的、或全都已记过，就输出 []。";
-  const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { maxTokens: 65000, logFrom: "记忆·提取" });
+  const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "记忆·提取" });
   const parsed = extractJSON(raw);
   // resolveOpen 没有 text；必须保留给 RepairGate 做逐字证据核验与软闭环。
   return Array.isArray(parsed) ? parsed.filter(x => x && (x.text || x.resolveOpen != null)) : [];
@@ -6082,7 +6087,7 @@ async function extractGroupMemories(p, ctx, msgs, members, opts = {}) {
       ? "\n【当前还没了结的约定/心事】若本段记录逐字证明某条已经兑现/实质解决/明确放弃，另加 RepairGate 候选：{\"resolveOpen\":编号,\"repair_kind\":\"fulfilled|resolved|abandoned\",\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"]}。道歉、暂时安静、时间过去或情绪缓和不算解决。本机还会逐字核验，通过后只软关闭、绝不删旧条：\n" + opts.openList.slice(0, 30).map((s, i) => (i + 1) + ". " + s).join("\n") + "\n"
       : "") +
     "【输出】只输出合法 JSON 数组，无 markdown：\n[{\"text\":\"一句话事实（带主语真名）\",\"who\":[\"名字\"],\"tags\":[\"标签\"],\"v\":0,\"a\":1,\"open\":false,\"ttl_days\":null,\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"]}]\n没有值得记的、或都已记过，就输出 []。";
-  const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【多人线下记录】\n" + text, [{ role: "user", content: "整理这段记录。" }], { maxTokens: 65000, logFrom: "记忆·群聊提取" });
+  const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【多人线下记录】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "记忆·群聊提取" });
   const parsed = extractJSON(raw);
   return Array.isArray(parsed) ? parsed.filter(x => x && (x.text || x.resolveOpen != null)) : [];
 }
@@ -6094,7 +6099,7 @@ async function splitMemoryToEntries(p, ctx, blob) {
     "· 每条一句话、具体；**开头用真名点明主语**（关于用户「" + uName + "」的 / 关于角色「" + charName + "」自己的 / 关于他俩之间的），别把用户的事写成角色自己的。\n" +
     "· 同一件事只留一条，别拆重复。为每条配 1~3 个中文标签。\n" +
     "【输出】只输出合法 JSON 数组：[{\"text\":\"一句话事实（带主语真名）\",\"tags\":[\"标签\"]}]，没有可拆的就 []。";
-  const raw = await callAI(p, system, [{ role: "user", content: "【长期记忆】\n" + String(blob).slice(0, 8000) }], { maxTokens: 65000, logFrom: "记忆·拆条" });
+  const raw = await callAI(p, system, [{ role: "user", content: "【长期记忆】\n" + String(blob).slice(0, 8000) }], { logFrom: "记忆·拆条" });
   const parsed = extractJSON(raw);
   return Array.isArray(parsed) ? parsed.filter(x => x && x.text) : [];
 }
@@ -7515,7 +7520,7 @@ const NAI_TAG_SYSTEM = "You convert a Chinese photo brief into a NovelAI (Danboo
 async function naiTagsFor(prompt) {
   const p = naiTagHelperProfile();
   if (!p) throw new Error("NAI 要先把描述翻成标签，但没有可用的文字模型");
-  const raw = await callAI(p, NAI_TAG_SYSTEM, [{ role: "user", content: "Brief:\n" + String(prompt || "").slice(0, 6000) }], { maxTokens: 65000, logFrom: "生图标签" });
+  const raw = await callAI(p, NAI_TAG_SYSTEM, [{ role: "user", content: "Brief:\n" + String(prompt || "").slice(0, 6000) }], { logFrom: "生图标签" });
   const d = extractJSON(raw) || {};
   const tags = String(d.prompt || "").trim();
   if (!tags || /[一-鿿]{4,}/.test(tags)) throw new Error("没能把描述翻成 NAI 标签：" + String(raw || "").slice(0, 120));
@@ -9670,7 +9675,7 @@ async function generateRelation(p, a, b, opts) {
     + "（例：「共事八年的老搭档，什么都交给他」）。别写小作文、别加评价。\n"
     + "\n【输出】只输出 JSON，不要代码块：\n"
     + '{"known":true或false（两人是否真认识）,"label":"两边共用的一行标签","aToB":"甲眼里乙是谁，一句","bToA":"乙眼里甲是谁，一句","why":"你判断的依据，一句，给用户看"}';
-  const raw = await callAI(p, sys, [{ role: "user", content: "拟这两个人的关系。" }], { maxTokens: 65000, timeout: 90000, logFrom: "生成关系" });
+  const raw = await callAI(p, sys, [{ role: "user", content: "拟这两个人的关系。" }], { timeout: 90000, logFrom: "生成关系" });
   const d = parseJSONLoose(raw);
   if (!d || (!d.label && !d.aToB && !d.bToA)) throw new Error("模型没按格式返回（它回的是：" + String(raw || "").replace(/\s+/g, " ").slice(0, 120) + "）");
   return {
@@ -9698,7 +9703,7 @@ async function generateMyNpc(p, me, ask, rel, takenNames) {
     + "· brief 写 300~500 字，第二人称写给这个人本人看（「你是…」）：做什么的、性格、说话什么调子、和" + meName + "怎么认识、平时怎么相处。给TA一两个只属于TA的习惯或在意的事，别写成履历。\n"
     + "· ⚠️只写TA和" + meName + "之间的事。" + meName + "跟别的什么人是什么关系、有没有感情线，一个字都别写；也别给这个人安排和谁的感情线。\n"
     + "\n【输出】只输出 JSON，不要代码块：{\"name\":\"名字（用户给了名字就用用户给的）\",\"brief\":\"300~500字的第二人称简介\"}";
-  const raw = await callAI(p, sys, [{ role: "user", content: "写这个人。" }], { maxTokens: 65000, timeout: 90000, logFrom: "生成我的配角" });
+  const raw = await callAI(p, sys, [{ role: "user", content: "写这个人。" }], { timeout: 90000, logFrom: "生成我的配角" });
   const d = parseJSONLoose(raw);
   if (!d || !d.name || !d.brief) throw new Error("模型没按格式返回（它回的是：" + String(raw || "").replace(/\s+/g, " ").slice(0, 120) + "）");
   return { name: String(d.name).trim().slice(0, 24), brief: String(d.brief).trim().slice(0, 4000) };
@@ -9713,7 +9718,7 @@ async function generateNpcs(p, hostChar, ask, takenNames, n, world) {
   const k = Math.max(1, Math.min(5, Math.round(Number(n) || 1)));
   if (k === 1) return [await generateNpc(p, hostChar, ask, takenNames, world)];
   const sys = npcSysOf(hostChar, ask, takenNames, k, world);
-  const raw = await callAI(p, sys, [{ role: "user", content: "生成这 " + k + " 位配角。" }], { maxTokens: 65000, timeout: 120000, logFrom: "生成配角" });
+  const raw = await callAI(p, sys, [{ role: "user", content: "生成这 " + k + " 位配角。" }], { timeout: 120000, logFrom: "生成配角" });
   const d = parseJSONLoose(raw);
   const arr = Array.isArray(d) ? d : d && Array.isArray(d.npcs) ? d.npcs : [];
   const out = arr.filter(x => x && x.name && x.brief).slice(0, k).map(x => ({
@@ -9758,7 +9763,7 @@ function npcSysOf(hostChar, ask, takenNames, n, world) {
 }
 async function generateNpc(p, hostChar, ask, takenNames, world) {
   const sys = npcSysOf(hostChar, ask, takenNames, 1, world);   // 说明只有一份（npcSysOf），一位和几位共用
-  const raw = await callAI(p, sys, [{ role: "user", content: "生成这位配角。" }], { maxTokens: 65000, timeout: 90000, logFrom: "生成配角" });   // 施工规则/max-tokens-floor.md
+  const raw = await callAI(p, sys, [{ role: "user", content: "生成这位配角。" }], { timeout: 90000, logFrom: "生成配角" });   // 施工规则/max-tokens-floor.md
   let d = parseJSONLoose(raw);
   // 兜底（群友 2026-10-03 一直掉格式：回的是 {"name":"裴鸣玉","brief":"你是……——正文里夹了没转义的英文引号，或者被截断）：
   //   按字段名把几段字硬抠出来；brief 取到下一个字段名或结尾为止
@@ -10307,7 +10312,7 @@ async function _transModel(text, prof) {
     + "· 保留原话的语气和口吻（撒娇、调侃、生气、正式都照搬），这是聊天消息不是公文。\n"
     + "· 人名、昵称、专有名词按通行译法；实在没有通行译法就保留原文。\n"
     + "· 原文有几句就译几句，换行位置保持一致。";
-  const raw = await callAI(p, sys, [{ role: "user", content: String(text || "") }], { maxTokens: 65000, timeout: 45000, logFrom: "翻译" });
+  const raw = await callAI(p, sys, [{ role: "user", content: String(text || "") }], { timeout: 45000, logFrom: "翻译" });
   const zh = String(raw || "").trim().replace(/^[「『"']|[」』"']$/g, "").trim();
   if (!zh) throw new Error("上游没有返回译文");
   return zh;
@@ -10428,7 +10433,7 @@ async function jpKanaReading(text) {
   const p = ttsHelperProfile();
   if (!p || !p.apiKey || !p.model) return text;
   const sys = "你是日语朗读注音助手。把下面这句日语【全部汉字】替换成它在这句话里的正确假名读音（ひらがな），送假名/助词/原有假名保持不变，语序不变。不要罗马音、不要空格、不要标注、不要解释，只输出替换后的整句假名文本。";
-  const raw = await callAI(p, sys, [{ role: "user", content: text }], { maxTokens: 65000, timeout: 30000, logFrom: "日文注音" });
+  const raw = await callAI(p, sys, [{ role: "user", content: text }], { timeout: 30000, logFrom: "日文注音" });
   let kana = String(raw || "").trim().replace(/^["「『]|["」』]$/g, "");
   // 校验：结果里不该再有汉字残留（宽松），且非空——否则用原文兜底
   if (!kana || /[一-鿿]/.test(kana)) return text;
@@ -11539,7 +11544,7 @@ async function generateOffline(p, ctx, session) {
   // 8000 是地板不是上限：她的拉条默认 4000，配上思考型模型，推理吃完就只剩几百字正文。
   // 拉条想往上拉照样有效（最高 24000），只是不许把天花板压到会截断的高度。
   const generationMaxTokens = Math.min(window.StylePresets.OUT_CEILING,
-    Math.max(Number(session.maxTokens) || 65000, 8000, minimumTokenBudget));
+    Math.max(Number(session.maxTokens) || MAX_OUT, 8000, minimumTokenBudget));
   // 能流式就流式：非流式的大请求两三分钟不吐一个字节，Cloudflare/网关会把它当死连接
   // 掐掉，浏览器只报一句 Load failed；流式一开始就有字节流出，连接活着。
   // ⚠️但发不出流式时【不再压 max_tokens】（v55.62）：压额度并不缩短生成时间——
@@ -11794,7 +11799,7 @@ function offlineSummaryQuota(len) {
 }
 async function offlineSummaryCall(p, system, body, quota) {
   const q = quota || {};
-  const raw = await callAI(p, system, [{ role: "user", content: "【线下经过】\n" + body }], { maxTokens: 65000, ...LONG_WRITE, logFrom: "线下小结" });
+  const raw = await callAI(p, system, [{ role: "user", content: "【线下经过】\n" + body }], { ...LONG_WRITE, logFrom: "线下小结" });
   const d = extractJSON(raw);
   const take = (v, n) => (Array.isArray(v) ? v : []).map(x => String(x).trim()).filter(Boolean).slice(0, n || 6);
   if (d && d.summary) return { summary: String(d.summary).trim(), details: take(d.details, q.details), open: take(d.open, q.open) };
@@ -12271,7 +12276,7 @@ async function generateOfflineGroup(p, ctx, session) {
   //   这是【天花板】不是花销，按次计费，给宽了一分钱也多花不到（施工规则/max-tokens-floor）。
   //   她自己存过的那个数照旧优先，这儿只换没设过时的默认。
   const gBudget = Math.min(window.StylePresets.OUT_CEILING,
-    Math.max(Number(session.maxTokens) || 65000, session.minWords ? window.StylePresets.outTokens(session.minWords) : 0));
+    Math.max(Number(session.maxTokens) || MAX_OUT, session.minWords ? window.StylePresets.outTokens(session.minWords) : 0));
   const gContinueCue = session.autonomousContinue && window.OfflineContinuation ? window.OfflineContinuation.cue(true, userName) : "";
   // 只重写某一个人这一段（群里 2026-11-11 留言板：「有时候只想要一个角色重新回复」）：前后别人那几段都不动，这一拍只出他一段
   const gOnlyTail = session.onlyName ? "\n\n〔这一拍只写「" + session.onlyName + "」一个人：beats 里只放他这一段（name 填「" + session.onlyName + "」），别人这一拍不出场。这一段接在上面最后一句后面；后面的事还没发生。〕" : "";
@@ -12346,7 +12351,7 @@ async function generateOfflineGroup(p, ctx, session) {
   if ((!beats || !beats.length) && failRetryOn()) {
     const repairSystem = "你是格式修复器。把输入原文原字重排成合法 JSON，不续写、不润色、不删内容。只输出 {\"beats\":[{\"name\":\"角色名或旁白\",\"scene\":\"对应原文段落\"}]}。角色名只能逐字选自：" + members.map(c => memberLabel(members, c)).join("、") + "；纯环境才用旁白。按原文中行动/说话的归属拆成 2~5 张卡，禁止整篇塞进一张旁白卡。";
     try {
-      const repairedRaw = await callAI(p, repairSystem, [{ role: "user", content: String(sp.clean || raw || "").slice(0, 12000) }], { maxTokens: 65000, timeout: 180000, logFrom: "群线下" });
+      const repairedRaw = await callAI(p, repairSystem, [{ role: "user", content: String(sp.clean || raw || "").slice(0, 12000) }], { timeout: 180000, logFrom: "群线下" });
       parsed = parseJSONLoose(repairedRaw);
       beats = offlineGroupBeatList(parsed);
     } catch (e) {}
@@ -12891,7 +12896,7 @@ async function oocAsk(p, ctx, question) {
   const existing = (ctx.directives || []).map(d => (typeof d === "string" ? d : d && d.text) || "").filter(s => s.trim());
   const system = "你现在跳出角色扮演，作为幕后的 AI 助手，用简体中文直接回答用户（OOC，越过角色本身）。你了解当前角色的人设、关系、此刻心情与剧情背景。\n\n用户这句 OOC 通常是两类之一：\n(A) 问角色此刻为什么这样 / 状态动机心理 / 剧情走向——就基于【角色人设 + 上文给你的此刻心情、好感度、近期对话】冷静分析讲给 Ta 听，别扮演。\n(B) 要求你调整角色接下来的说话或行为方式（想立一条长期规矩，如「以后对我别这么客气」「多主动关心我」）——你要判断这条要求和角色核心人设是否冲突：\n   · 合理（人设范围内做得到）：在 reply 里简短确认会照做，并把这条要求凝练成【一句、祈使句、对角色说的长期准则】填进 directive（例：『对用户更随意亲近，少用敬语』）。**只要你在 reply 里表示会照做，就【必须】同时把它填进 directive、绝不许留 null——reply 答应了却 directive 留空，这条准则就没被记下、角色下一轮又忘、等于骗用户，严禁。**\n   · 会严重崩人设、把角色变成另一个人：refused 填 true，directive 填 null，在 reply 里解释为什么这条你没法照做、它会怎样破坏这个角色，并可提议一个不崩人设的折中。\n(C) 不是长期规矩，而是【只管接下来几轮】的安排（让角色下一轮去做某件事、这几轮先别提某件事、接下来怎么接某段剧情）——这种别填 directive，改填 soon：text 写成一句对角色说的祈使句，turns 是管几轮（用户说「下一轮」就是 1；没说清就按这件事大概要几轮做完来估；用户说了数字就照它；最多 10，更长的就是长期规矩、走 B）。同样要先判断会不会崩人设，崩的话照 B 的办法拒绝。reply 里答应了就必须填上，别让角色下一轮又不知道。\n若只是 A 类提问，directive 和 soon 一律 null、refused 一律 false。" + (existing.length ? "\n\n【当前已生效的用户准则】\n" + existing.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" + OOC_REPLACE_RULE + "" : "") + "\n\n" + buildBundle(ctx, { ooc: true }) + "\n\n【输出】只输出一个 JSON，不要代码块：\n{\"reply\":\"给用户看的话（简洁直接）\",\"directive\":\"要新增/更新的一句长期准则，或 null\",\"replaces\":[被替换或取消的旧准则序号],\"soon\":{\"text\":\"只管接下来几轮的那句安排\",\"turns\":1}或 null,\"refused\":false}";
   // 放宽 token：gemini 等思考型模型思考也吃额度，900 太紧会把 reply(尤其A类分析)截在半句、或塞不完 JSON（输出免费）
-  const raw = await callAI(p, system, [...oocTurns(ctx.oocMsgs, question), { role: "user", content: oocWrap(question) }], { maxTokens: 65000, logFrom: "场外问一句" });
+  const raw = await callAI(p, system, [...oocTurns(ctx.oocMsgs, question), { role: "user", content: oocWrap(question) }], { logFrom: "场外问一句" });
   const parsed = extractJSONKey(raw, "reply");
   if (parsed && typeof parsed.reply === "string") {
     return oocResult(parsed, existing);
@@ -12910,7 +12915,7 @@ async function oocAskGroup(p, ctx, question) {
   const relLines = members.map(c => directedRelationLines(c, ctx.rels, ctx.chars, ctx.profile)).join("\n");
   const existing = (ctx.directives || []).map(d => (typeof d === "string" ? d : d && d.text) || "").filter(s => s.trim());
   const system = "你现在跳出角色扮演，作为幕后的 AI 助手，用简体中文直接回答用户（OOC，越过群里所有角色）。你了解这个群里每个角色的人设、彼此关系与当前对话进展。语气是助手而非角色，简洁直接、不扮演。\n\n用户这句 OOC 通常是两类之一：\n(A) 问某角色/群里此刻的状态动机心理、关系张力、剧情走向——冷静说明。\n(B) 要求你调整接下来这些角色的演绎方式，或立一条【群里的长期规矩】（如「别再纠结那件事了」「都对我随和点」「少斗嘴」）——在 reply 里简短确认会照做，并把它凝练成【一句、祈使句、对全群成员今后都生效的长期准则】填进 directive（例：『别再揪着那件已经翻篇的旧事、往前聊』）。⚠️例子里的措辞只是示范格式，绝不许把示范里的任何具体事物（食物/地点/物件）照抄进你的回复或当成真发生过的事。若这条会严重崩掉某个角色的核心人设，refused 填 true、directive 填 null，并在 reply 里说明。只是 A 类提问就 directive 一律 null、refused 一律 false。\n\n【群成员】\n" + memberDesc + "\n\n【成员间关系】\n" + relLines + (ctx.worldbook && ctx.worldbook.trim() ? "\n\n【世界书】\n" + ctx.worldbook.trim() : "") + (ctx.historyText && ctx.historyText.trim() ? "\n\n【近期对话】\n" + ctx.historyText.trim() : "") + (existing.length ? "\n\n【当前群里已生效的准则】\n" + existing.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" + OOC_REPLACE_RULE + "" : "") + "\n\n【输出】只输出一个 JSON，不要代码块：\n{\"reply\":\"给用户看的话（简洁直接）\",\"directive\":\"要新增/更新的一句群规矩，或 null\",\"replaces\":[被替换或取消的旧规矩序号],\"refused\":false}";
-  const raw = await callAI(p, system, [...oocTurns(ctx.oocMsgs, question), { role: "user", content: oocWrap(question) }], { maxTokens: 65000, logFrom: "群里场外问一句" });
+  const raw = await callAI(p, system, [...oocTurns(ctx.oocMsgs, question), { role: "user", content: oocWrap(question) }], { logFrom: "群里场外问一句" });
   const parsed = extractJSONKey(raw, "reply");
   if (parsed && typeof parsed.reply === "string") return oocResult(parsed, existing);
   return { reply: String(raw || "").trim(), directive: null, refused: false, replaced: [] };
@@ -13013,7 +13018,7 @@ async function runProbeInner(p, ctx, probe) {
   // 她 2026-08-29：「全部 token 放开」。天花板不是预付款——按次计费下给大不多花一分钱，
   // 给小了只会截断正文，思考型模型的推理也从这里扣。默认 2600 是历史遗留，
   // 好几个推演（相册 25 张、书架 30 本）都被它悄悄截过。
-  const want = probe.maxTokens || (window.StylePresets && window.StylePresets.OUT_CEILING) || 65000;
+  const want = probe.maxTokens || MAX_OUT;
   // 天花板给满是对的（给大了不多花钱，给小了会截断正文），但少数中转不 clamp、
   // 而是直接报 max_tokens 超模型上限。只为这一种错退一档重试，别为它给所有人降配
   //（形状照抄 StylePresets 里那个 tooBig）。
@@ -13031,7 +13036,7 @@ async function runProbeInner(p, ctx, probe) {
     if (_imgs.length && !tooBig(e) && !(e && e.name === "AbortError")) { _imgs.length = 0; raw = await callAI(p, system, _start(), { maxTokens: want, tag: _tag, logFrom: probe.logFrom, ..._probeWait }); }
     else {
       if (!tooBig(e) || want <= 8000) throw e;
-      raw = await callAI(p, system, _start(), { maxTokens: 65000, tag: _tag, logFrom: probe.logFrom, ..._probeWait });
+      raw = await callAI(p, system, _start(), { tag: _tag, logFrom: probe.logFrom, ..._probeWait });
     }
   }
   let parsed = extractJSON(raw);
@@ -13259,7 +13264,7 @@ async function generateDiary(p, ctx, opts = {}) {
     + "\n——但这不是要你原地不动：你和她相处的方式、黏不黏、敢不敢说，"
     + "只要已经沉淀进上文那段『你长出来的自我』，就照现在的你写，别退回原卡的旧样子。"
     + "分辨很简单：记进长出来的自我的是成长，只是最近几篇听起来那样的是惯性。";
-  const raw = await callAI(p, system, [{ role: "user", content: (retro ? "现在是今晚睡前，把今天这一整天写成一篇日记。" : "开始写今天的日记。") + voiceTail }], { maxTokens: opts.maxTokens || 65000, ...LONG_WRITE, logFrom: "日记" });
+  const raw = await callAI(p, system, [{ role: "user", content: (retro ? "现在是今晚睡前，把今天这一整天写成一篇日记。" : "开始写今天的日记。") + voiceTail }], { maxTokens: opts.maxTokens, ...LONG_WRITE, logFrom: "日记" });
   return diaryFromRaw(raw);
 }
 // 随记（群里 2026-11-29 许愿：「日记可以多分出来一个 char 的随记，像是随笔一样，想看 cc 写点文艺的小东西」）
@@ -13285,7 +13290,7 @@ async function generateEssay(p, ctx, opts = {}) {
   if (opts.sayZh) parts.push("【zh·paras 每一段的追加项】用户开着「外语消息自带中译」：哪一段正文不是普通话中文（外语、粤语等方言都算），那一段另交一个 \"zh\"：按这一段的意思和口气写成简体普通话；本来就是普通话中文的段不交。");
   const tail = "\n\n〔落笔守则〕用「" + (char.name || "本人") + "」自己的写法写：句子长短、标点多少、爱用的词、这辈子不会写的词、情绪上来是直说还是绕开——全照 TA 本人。"
     + "写完遮住名字，也该认得出是 TA 写的。不要写成通用的文艺腔，不要为了收尾而升华。";
-  const raw = await callAI(p, parts.join("\n\n"), [{ role: "user", content: "写一篇随记。" + tail }], { maxTokens: opts.maxTokens || 65000, ...LONG_WRITE, logFrom: "日记·随记" });
+  const raw = await callAI(p, parts.join("\n\n"), [{ role: "user", content: "写一篇随记。" + tail }], { maxTokens: opts.maxTokens, ...LONG_WRITE, logFrom: "日记·随记" });
   return diaryFromRaw(raw);
 }
 if (typeof window !== "undefined") window.generateEssay = generateEssay;
@@ -13373,7 +13378,7 @@ async function scenePhotoBrief(p, o) {
     + "③镜头的位置和距离；④人物姿势；⑤光线、时间和环境。\n"
     + "只输出这一句英文，不要解释、不要引号、不要写否定句（别用 no/not/without）。";
   try {
-    const raw = await callAI(p, system, [{ role: "user", content: scene }], { maxTokens: 65000, tag: "照片语义" });
+    const raw = await callAI(p, system, [{ role: "user", content: scene }], { tag: "照片语义" });
     return String(raw || "").replace(/[\r\n]+/g, " ").replace(/^["'\u300c\u300d]+|["'\u300c\u300d]+$/g, "").trim().slice(0, 420);
   } catch (e) { return ""; }
 }
@@ -13386,14 +13391,14 @@ async function generateDiaryComment(p, ctx, entryText, opts) {
   if (prev.length) parts.push("【你最近评论 Ta 别的日记时说过】" + prev.map(s => "「" + String(s).slice(0, 50) + "」").join("、") + "——这次必须换新的说法和角度：开头、句式、梗都不许和之前重样，别活成复读机。");
   parts.push("【" + userName(ctx.profile) + " 刚写下的这篇日记】\n" + entryText);
   const system = "你现在完全代入「" + ctx.char.name + "」。上面是 " + userName(ctx.profile) + " 写的私人日记，Ta 给你看了。请以你的口吻写**一条评论**——就像在对方日记/朋友圈底下留言。\n要求：依据你此刻的心情、你和 Ta 的关系与好感度来决定语气（可以心疼/调侃/吃醋/欲言又止/敷衍，符合人设；好感高的更上心，好感低的可以淡）；口语、自然、简短（1~2 句，最多一小段）；不要复述日记内容，不要加旁白或动作括号，不要@别人。只输出评论正文。\n\n" + parts.join("\n\n");
-  return (await callAI(p, system, [{ role: "user", content: "写评论。" }], { maxTokens: 65000, logFrom: "日记评论" })).trim();
+  return (await callAI(p, system, [{ role: "user", content: "写评论。" }], { logFrom: "日记评论" })).trim();
 }
 async function summarizeChat(p, ctx, olderMsgs) {
   const text = olderMsgs.map(m => (m.role === "user" ? ((ctx.profile && ctx.profile.name) || "用户") : ctx.char.name) + ": " + gameChatText(m)).join("\n");
   const system = "把下面这段对话融进第三人称的长期记忆里。抓住关键事件、情绪变化、承诺、约定、身份/背景信息、未完成的事、以及你俩关系的推进——**宁可写长一些、保留细节，也别丢掉任何重要的人、事、约定或情感转折**。已有记忆在前，请把新内容自然融合进去，输出一份完整的新记忆（保留旧记忆里仍然重要的部分，别为了简短而删掉过往）。可以分段。只输出记忆正文。\n\n【已有记忆】\n" + (ctx.memory || "（无）");
   return await callAI(p, system + gameChatSummaryContext(olderMsgs) + "\n\n【新对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], {
     // 累积记忆保留旧正文，并给思考与输出留足空间。
-    maxTokens: 65000, logFrom: "总结聊天"
+    logFrom: "总结聊天"
   });
 }
 // 止摘要漂移：只浓缩【这段新对话】成一小段，不重炼旧记忆（旧记忆由调用方原样保留、追加这段带日期的新段）
@@ -13401,7 +13406,7 @@ async function summarizeChatBlock(p, ctx, newMsgs) {
   const text = newMsgs.map(m => (m.role === "user" ? ((ctx.profile && ctx.profile.name) || "用户") : ctx.char.name) + ": " + gameChatText(m)).join("\n");
   // 七要素清单（v47.77 借 LNPhone conclusion 规范）：让浓缩段不只记事件、还留住氛围和悬着的事
   const system = "把下面这【一段新对话】浓缩成一小段第三人称记忆。这段要覆盖到（有则写、无则跳，别硬凑）：①发生的关键事件 ②聊的主题 ③两人此刻的关系氛围（如刚吵完在冷战/正在暧昧/和好如初）④用户显露的情绪与需求 ⑤角色的情绪与态度 ⑥未完成的事（答应了没做的、约好的、话说一半的）⑦红包转账礼物照片等功能事件。具体可回看、信息密度高。这是要【追加】到长期记忆末尾的一段，别逐字复述对话、别复述早前已知的旧事、别升华总结。只输出这一段正文，别加标题。";
-  return (await callAI(p, system + gameChatSummaryContext(newMsgs) + "\n\n【新对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { maxTokens: 65000, logFrom: "总结聊天" })).trim();
+  return (await callAI(p, system + gameChatSummaryContext(newMsgs) + "\n\n【新对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "总结聊天" })).trim();
 }
 // ============================================================
 // storage / utils / geo / mood

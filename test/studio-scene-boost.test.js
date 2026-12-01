@@ -11,7 +11,7 @@ test("照相馆场景加成：开关开着才写画面、带地点和场景图�
   assert.match(f, /const boost = !!\(opt && opt\.expand\) && !theme && !\(opt && \(opt\.restyle \|\| opt\.comic\)\);/);
   assert.match(f, /RESTYLE_LINE \+ sceneShot \+/);
   assert.match(f, /if \(wRefS && !firstRef\) refs\.push\(wRefS\.img\);/);
-  assert.match(f, /maxTokens: 65000/);
+  assert.match(f, /^(?![\s\S]*maxTokens:\s*\d)/);
   assert.match(scr, /paint, expand(, \.\.\.\(shotSize[^}]*\}[^}]*\}\))? \}\)/);
   assert.match(scr, /saveJSON\("x_studioExpand", v\)/);
 });

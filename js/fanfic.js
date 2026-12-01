@@ -1797,8 +1797,8 @@
         // 思考型模型会把内部思考也计入 maxTokens；1400 曾导致正文只剩几十字。
         // 与正式长文一样给足（v59.96 起是 14000，见 施工规则/max-tokens-floor.md）；
         // 她按次计费，在这里省预算省不到钱，只会换来一次写半截再重来。
-        const base = await callAI(props.active, FANFIC_ORGANIC_FORM + "\n\n" + FANFIC_ANTI_CLICHE, [{ role: "user", content: task }], { maxTokens: 65000, timeout: 300000 });
-        const styled = await callAI(props.active, FANFIC_ORGANIC_FORM + "\n\n【本次实验文风】\n" + style + "\n\n" + STYLE_FIDELITY_TAIL, [{ role: "user", content: task }], { maxTokens: 65000, timeout: 300000 });
+        const base = await callAI(props.active, FANFIC_ORGANIC_FORM + "\n\n" + FANFIC_ANTI_CLICHE, [{ role: "user", content: task }], { timeout: 300000 });
+        const styled = await callAI(props.active, FANFIC_ORGANIC_FORM + "\n\n【本次实验文风】\n" + style + "\n\n" + STYLE_FIDELITY_TAIL, [{ role: "user", content: task }], { timeout: 300000 });
         const cleanBase = String(base || "").trim(), cleanStyled = String(styled || "").trim();
         return { base: cleanBase, styled: cleanStyled, baseShort: cleanBase.length < 280, styledShort: cleanStyled.length < 280 };
       };

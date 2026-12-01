@@ -18,5 +18,4 @@ const r = app.slice(j, app.indexOf("const markPMRead", j));
 assert.match(r, /sourceBlock \+ baseRule \+ pmPeople/);
 assert.match(r, /Axes\.batch\(\[\{ axes: FORUM_PM_AXES \}\], pmN/);
 assert.ok(!/每条 opening 必须/.test(r), "又逼每个人都从「看到你那帖」开口");
-assert.match(r, /maxTokens: FTOK\.pm/);
 console.log("ok forum-pm-voices");

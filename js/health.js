@@ -527,7 +527,7 @@
       try {
         // 靠调用点补的那三层走公共那一份（跟星测、塔罗同一个）
         const tail = typeof probeVoiceTail === "function" ? probeVoiceTail() : "";
-        const r = await runProbe(p, ctx, { voice: true, maxTokens: 65000, tag: "health",
+        const r = await runProbe(p, ctx, { voice: true, tag: "health",
           instruction: "她把这一周的健康记录拿给你看。下面是记下来的数：\n" + weekFactsNow + "\n用你自己的口吻跟她说几句。" + tail,
           schemaHint: "{\"text\":\"你想对她说的话\"}" });
         const text = String(r && r.text || "").trim();

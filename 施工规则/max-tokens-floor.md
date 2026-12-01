@@ -15,6 +15,10 @@
 
 ## 规矩
 
+**2026-12-01 起：调用处一律不写 `maxTokens`。** 她：「为什么这个 maxtk 不是一个公共值而是每次自己新写的」。
+上限只有一个公共值：`style-presets.js` 的 `OUT_CEILING`，engine 里叫 `MAX_OUT`，`callAI`/`runProbe` 不传就用它。
+不许再建额度表、不许写字面量；拉条的 max 也用 `MAX_OUT`。下面的旧条目只作历史。
+
 **任何 `callAI` / `runProbe` 的 `maxTokens` 不许低于 8000。**
 
 （旧的仓库铁律写的是 ≥6000，那是「刚好够它想完」的线，写正文就没剩多少了。

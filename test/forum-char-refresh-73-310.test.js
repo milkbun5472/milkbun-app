@@ -42,7 +42,6 @@ test("角色发帖只剩一份：手动那条走自动那份（带着论坛习�
   const a = seg("const autoForumForChar = async (char, opts) => {", "\n  };\n");
   assert.match(a, /\(!manual && !autoRefreshOn\("forum", char\.id\)\)/, "手动按的还在看自动开关——关了自动就一条都按不出来");
   assert.match(a, /catch \(e\) \{ if \(manual\) throw e; return null; \}/, "手动按的失败了闷着不吭声");
-  assert.match(a, /maxTokens: FTOK\.post/, "并过来之后丢了额度");
 });
 
 test("普通刷新偶尔掉一条配角帖：掷在代码里，点名是谁，匿名吧不掉", () => {
