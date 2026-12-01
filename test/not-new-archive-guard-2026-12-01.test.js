@@ -19,7 +19,10 @@ test("开机闸：仓库好好的却一个角色都没有，摆一条赖着不�
   // 判据：读同一处「有没有角色」（cloud 的 localMeaningful），不另写一份
   assert.match(s, /Cloud\.localMeaningful/);
   assert.match(s, /__idbFresh && window\.__idbFresh\.x_txtvault/);
-  assert.match(s, /if \(!fresh \|\| stamped\) showNotNewBanner\(fresh\)/);
+  // ⚠️只认本机那个戳：新人第一次开机就把库建出来了，第二次开机「库早就在」照样成立，
+  //   拿它当判据会把红条拍在一个还没建过角色的人脸上（她 2026-12-01 抓到）。
+  assert.match(s, /if \(empty && stamped\) showNotNewBanner\(/);
+  assert.ok(!/!fresh \|\| stamped/.test(s), "不许再拿「库早就在」当判据");
 });
 
 test("横条说的话：先别动手，别建角色别导入别云端恢复别退出登录", () => {
@@ -35,4 +38,12 @@ test("戳住 localStorage：它要在 IDB 空的时候还活着，所以不许�
   const s = read("app.js");
   assert.match(s, /localStorage\.setItem\("qq_hadData", "1"\)/);
   assert.match(s, /localStorage\.getItem\("qq_hadData"\)/);
+});
+
+test("新人不许被拍：戳只在真有角色的那次开机才写", () => {
+  const s = read("app.js");
+  const i = s.indexOf("qq_hadData");
+  const body = s.slice(Math.max(0, i - 900), i + 400);
+  // 写戳的条件必须是【仓库好着且不空】
+  assert.match(body, /if \(vaultOk && !empty\) \{ try \{ localStorage\.setItem\("qq_hadData"/);
 });

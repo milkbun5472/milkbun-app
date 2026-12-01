@@ -42188,10 +42188,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   它要回答的正是「IDB 这会儿是空的／是新建的」，住进 IDB 就跟着一起空，等于没有。
       //   它是本机游标（qq_ 前缀那一族），不进云、不进导出。
       if (vaultOk && !empty) { try { localStorage.setItem("qq_hadData", "1"); } catch (e) {} }
-      if (empty) {
-        const fresh = !!(window.__idbFresh && window.__idbFresh.x_txtvault);
-        if (!fresh || stamped) showNotNewBanner(fresh);
-      }
+      // ⚠️判据【只认本机那个戳】，不许再加「库早就在」那一条（她 2026-12-01 当场抓到）：
+      //   新人第一次开机，app 自己就把 x_txtvault 建出来了；逛一圈没建角色就关掉，
+      //   第二次开机库已经在、角色还是零——「库早就在」当场成立，红条拍一个还没上手的人脸上。
+      //   戳只在【真有角色】的那次开机才写，所以它永远不会落在新人头上。
+      if (empty && stamped) showNotNewBanner(!!(window.__idbFresh && window.__idbFresh.x_txtvault));
     } catch (e) {}
     // 自动落盘：她挑过文件夹才会动，没挑就什么都不做。只读存档、只写那个文件夹。
     try { if (window.AutoBackup) window.AutoBackup.start(); } catch (e) {}
