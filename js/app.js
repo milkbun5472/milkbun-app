@@ -20116,7 +20116,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const pairs = [];
     cs.forEach(a => cs.forEach(b => { if (a.id !== b.id) { const r = (rels || {})[a.id + "->" + b.id]; if (r && r.label) pairs.push(a.name + " 对 " + b.name + "：" + r.label); } }));
     if (meGo) cs.forEach(c => { const cp = (couples || {})[c.id] || {}; if (cp.status === "together") pairs.push(c.name + " 和 " + uName + "：恋人"); });
-    return "【这几个人各自是什么样】\n" + who + (pairs.length ? "\n【彼此的关系】\n" + pairs.join("\n") : "");
+    return "【这几个人各自是什么样】\n" + who + (pairs.length ? "\n【彼此的关系】\n" + pairs.join("\n") : "") + castVoiceLines(cs);
+  };
+  // 一次写好几个人的话（冲洗后的感想、内心采访、告白、首映采访、花絮……）：runProbe 只给领头那个人整套 bundle，
+  //   别人只有上面那一行人设，声音就容易被写平、被领头的口吻带走（她 2026-12-01「角色声纹防八股那一套都带上了吧」→ 做吧）。
+  //   这里补上：每句话归说话的那个人自己的卡和声纹；平时说外语的照自己的语言说；开着双语的照双语写，没开的照常
+  const castVoiceLines = cs => {
+    if (!cs || cs.length < 2) return "";
+    const lang = cs.map(c => typeof charLangLine === "function" ? charLangLine(c) : "").filter(Boolean).join("");
+    const bi = cs.filter(c => typeof probeBiLine === "function" && probeBiLine(c));
+    return "\n【每个人用自己的声音】这一次里每一句话都是说话那个人自己的：照这个人自己的卡、语气、年龄感、话的长短和用词习惯来写，同一个场面不同的人注意到的、说出口的也不一样。" + lang
+      + (bi.length ? probeBiLine(bi[0]) + "（只对开着双语的" + bi.map(c => "「" + c.name + "」").join("") + "说的话这样写，别人照常）" : "");
   };
   const TRIP_KIND = { self: "自拍", other: "别人帮忙拍的", group: "大家一起的合照" };
   const tripCard = async (trip, idx, styles) => {
@@ -20228,6 +20238,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const sc = mv.scenes[idx];
     const before = mv.scenes.slice(0, idx).filter(x => x.shot).map(x => "- 「" + x.name + "」" + x.beat + (x.shot.lines || []).map(l => " " + l.who + "：「" + l.line + "」").join("")).join("\n");
     const d = await runProbe(r, ctxFor(lead), {
+      // 台词、花絮、映后采访都是人说的话：带上「这个人是谁」那几层（语气锚、整张卡），说话对象照现场任务（她 2026-12-01）
+      voiceScene: true,
       instruction: "电影《" + mv.title + "》（" + mv.genre + "）。剧情：" + mv.synopsis + "\n角色：" + mv.roles.map(x => x.who + " 演 " + x.role).join("；") + "\n"
         + (before ? "【前面拍好的几场】\n" + before + "\n" : "")
         + "现在拍第 " + (idx + 1) + " 场「" + sc.name + "」：" + sc.beat + "\n"
@@ -20252,6 +20264,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const { c: lead, r } = storyLead(mv.ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = mv.ids.indexOf("me") >= 0;
     const all = mv.scenes.filter(x => x.shot).map((x, i) => "- 第" + (i + 1) + "场「" + x.name + "」" + x.beat + (x.shot.lines || []).slice(0, 3).map(l => " " + l.who + "：「" + l.line + "」").join("")).join("\n");
     const d = await runProbe(r, ctxFor(lead), {
+      // 台词、花絮、映后采访都是人说的话：带上「这个人是谁」那几层（语气锚、整张卡），说话对象照现场任务（她 2026-12-01）
+      voiceScene: true,
       instruction: "电影《" + mv.title + "》（" + mv.genre + "）拍完了。剧情：" + mv.synopsis + "\n角色：" + mv.roles.map(x => x.who + " 演 " + x.role).join("；") + "\n导演是 " + uName + "。\n【拍完的几场】\n" + all + "\n"
         + "写杀青以后的这些：egg 是片尾彩蛋——演职员表滚完以后再放的那一小场（still 剧照画面、shot 这张剧照的分镜、inFrame 入镜的演员名、lines 台词），留个钩子或者让人会心一笑；"
         + "rating 是这部片的评分（满分 10，可以有一位小数，照这部片拍成什么样来给，不用捧）；shorts 是几条看过的人的短评（who 网名，stars 1～5 星，text 短评），口味各不相同、有夸有骂；"
@@ -20366,7 +20380,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(r, ctxFor(c), {
       voice: true,
       instruction: "巡演「" + tour.title + "」最后一场谢幕了，台上是 " + who.join("、") + "。" + (tour.meGo ? uName + " 这一路都跟着。" : "") + "这一路：\n" + tour.stops.filter(x => x.done).map(x => "- " + x.city + "：台上「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她的应援「" + x.cheer + "」" : "")).join("\n")
-        + "\nspeech 是谢幕时在台上说的最后一段话，当着全场点了 " + uName + " 的名；letter 是散场以后写给她的，这一整轮巡演下来想对她说的" + (who.length > 1 ? "（几个人一起写，谁说的话写在前面）" : "") + "。",
+        + "\nspeech 是谢幕时在台上说的最后一段话，当着全场点了 " + uName + " 的名；letter 是散场以后写给她的，这一整轮巡演下来想对她说的" + (who.length > 1 ? "（几个人一起写，谁说的话写在前面）" : "") + "。" + (who.length > 1 ? "\n" + tripCastLines(ids, tour.meGo, uName) : ""),
       schemaHint: "{\"speech\":\"谢幕的话\",\"letter\":\"写给她的\"}",
       maxTokens: 12000
     });
