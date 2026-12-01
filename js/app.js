@@ -20380,15 +20380,31 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       schemaHint: "{\"stage\":\"台上画面\",\"stageShot\":\"分镜\",\"stageIn\":[\"名字\"],\"mc\":\"台上说的话\",\"encore\":\"安可\",\"fan\":\"台下的一件事\",\"back\":\"后台画面\",\"backShot\":\"分镜\",\"backIn\":[\"名字\"],\"notes\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
       maxTokens: 16000, logFrom: "相机·巡演一站"
     });
-    const pool = ids.concat(tour.meGo ? ["me"] : []);
-    let onStage = camInFrame(ids, d && d.stageIn); if (!onStage.length) onStage = storyCast(ids);
-    let back = camInFrame(pool, d && d.backIn); if (!back.length) back = [c];
-    const stageBlob = await castShotBlob(onStage.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("巡演「" + tour.title + "」" + st.city + "站的舞台照：" + camT(d && d.stage) + "。现场摄影师在台下或台侧拍的演出照：台上的人在舞台上演，离镜头有一段距离，舞台、灯光和一部分观众席都在画面里；台上没有人拿手机，也没人对着镜头自拍。穿的是这场演出的舞台服装。", d && d.stageShot), { kind: onStage.length > 1 ? "group" : "other", costume: true,
-      // 机位钉住（她 2026-12-01「巡演为啥还是自拍，不是应该是舞台他拍吗」）：通用机位轮盘会掷到怼脸特写，台上那张一贴脸就读成了自拍
-      popts: { cinematic: true, closet: "", shotLine: "机位：现场摄影师在台下或台侧，中景到全景，人站在舞台上，前景可以有观众举起的手或灯牌。" } });
-    const backBlob = await castShotBlob(back, camShotScene("巡演" + st.city + "站散场后，后台的一张照片：" + camT(d && d.back), d && d.backShot), { kind: back.length > 1 ? "group" : "self", popts: camShotOpts(d && d.backShot) });
+    const stageIn = camInFrame(ids, d && d.stageIn).map(x => x.name), backIn = camInFrame(ids.concat(tour.meGo ? ["me"] : []), d && d.backIn).map(x => x.name);
+    const stageBlob = await tourDraw(tour, idx, "stage", camT(d && d.stage), camT(d && d.stageShot), stageIn);
+    const backBlob = await tourDraw(tour, idx, "back", camT(d && d.back), camT(d && d.backShot), backIn);
     const notes = (Array.isArray(d && d.notes) ? d.notes : []).map(x => ({ who: camT(x && x.who), text: camT(x && x.text) })).filter(x => x.text);
-    return { stageBlob, backBlob, stage: camT(d && d.stage), back: camT(d && d.back), mc: camT(d && d.mc), encore: camT(d && d.encore), fan: camT(d && d.fan), notes, note: notes.map(x => x.text).join("\n"), stageShot: camT(d && d.stageShot) };
+    return { stageBlob, backBlob, stage: camT(d && d.stage), back: camT(d && d.back), mc: camT(d && d.mc), encore: camT(d && d.encore), fan: camT(d && d.fan), notes, note: notes.map(x => x.text).join("\n"), stageShot: camT(d && d.stageShot), backShot: camT(d && d.backShot), stageIn, backIn };
+  };
+  // 巡演一站的一张照片：开这一场和「台上／后台单独重拍」（她 2026-12-01「能不能分开台上台下重拍」）共用
+  //   台上：现场摄影师在台下或台侧拍的演出照，机位钉住（她 2026-12-01「巡演为啥还是自拍」：通用机位轮盘会掷到怼脸特写，一贴脸就读成了自拍）；没认出谁在台上就整组都上
+  //   后台：散场后的照片，跟着巡演走的她也可能在；没认出谁就是领头那个人自己拍
+  const tourDraw = async (tour, idx, which, desc, shot, names) => {
+    const ids = tourIds(tour), st = tour.stops[idx], lead = storyLead(ids).c;
+    if (which === "stage") {
+      let cast = camInFrame(ids, names); if (!cast.length) cast = storyCast(ids);
+      return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("巡演「" + tour.title + "」" + st.city + "站的舞台照：" + desc + "。现场摄影师在台下或台侧拍的演出照：台上的人在舞台上演，离镜头有一段距离，舞台、灯光和一部分观众席都在画面里；台上没有人拿手机，也没人对着镜头自拍。穿的是这场演出的舞台服装。", shot),
+        { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { cinematic: true, closet: "", shotLine: "机位：现场摄影师在台下或台侧，中景到全景，人站在舞台上，前景可以有观众举起的手或灯牌。" } });
+    }
+    let cast = camInFrame(ids.concat(tour.meGo ? ["me"] : []), names); if (!cast.length) cast = [lead];
+    return await castShotBlob(cast, camShotScene("巡演" + st.city + "站散场后，后台的一张照片：" + desc, shot), { kind: cast.length > 1 ? "group" : "self", popts: camShotOpts(shot) });
+  };
+  // 只重拍台上或后台那一张：画面和写的话不动，只重新出图
+  const tourReshoot = async (tour, idx, which) => {
+    camNeedImg();
+    const dn = (tour.stops[idx] || {}).done; if (!dn) throw new Error("这一站还没演");
+    return which === "stage" ? await tourDraw(tour, idx, "stage", camT(dn.stage), camT(dn.stageShot), dn.stageIn)
+      : await tourDraw(tour, idx, "back", camT(dn.back), camT(dn.backShot), dn.backIn);
   };
   // 最后一场谢幕：台上点了她的名，散场后再写一封
   const tourFinale = async (tour) => {
@@ -40391,7 +40407,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourFinale: tourFinale, onShowPlan: showPlan, onShowEp: showEp, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onShowPlan: showPlan, onShowEp: showEp, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
      meName: userName(profile), meAvatar: profile && profile.avatarImage, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,

@@ -613,11 +613,19 @@
       const playAt = async at => {
         const old = tour.stops[at]; if (busy || !old) return; setBusy("stop:" + at);
         try { const r = await props.onTourStop(Object.assign({}, tour, { ids: idsOf(tour) }), at), a = await putImg("img_tour_", r.stageBlob), b = await putImg("img_tour_", r.backBlob);
-          patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === at ? Object.assign({}, s, { done: { stageKey: a, backKey: b, stage: r.stage, back: r.back, mc: r.mc, encore: r.encore, fan: r.fan, notes: r.notes, note: r.note, ts: Date.now() } }) : s) }));
+          patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === at ? Object.assign({}, s, { done: { stageKey: a, backKey: b, stage: r.stage, back: r.back, stageShot: r.stageShot || "", backShot: r.backShot || "", stageIn: r.stageIn || [], backIn: r.backIn || [], mc: r.mc, encore: r.encore, fan: r.fan, notes: r.notes, note: r.note, ts: Date.now() } }) : s) }));
           if (old.done) delImgs([old.done.stageKey, old.done.backKey]); }
         catch (e) { busyErr(toast, "这一站没演成")(e); } finally { setBusy(""); }
       };
       const goStop = () => playAt(next);
+      // 台上、后台分开重拍（她 2026-12-01「能不能分开台上台下重拍」）：写的话不动，只换那一张图；新的成了才删旧图
+      const reshootOne = async (at, which) => {
+        const dn = (tour.stops[at] || {}).done; if (busy || !dn || !props.onTourReshoot) return; setBusy(which + ":" + at);
+        const keyOf = which === "stage" ? "stageKey" : "backKey";
+        try { const blob = await props.onTourReshoot(Object.assign({}, tour, { ids: idsOf(tour) }), at, which), key = await putImg("img_tour_", blob), old = dn[keyOf];
+          patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === at && s.done ? Object.assign({}, s, { done: Object.assign({}, s.done, { [keyOf]: key }) }) : s) })); delImgs([old]); }
+        catch (e) { busyErr(toast, "没重拍成")(e); } finally { setBusy(""); }
+      };
       const sendCheer = () => { const v = cheer.trim(); if (!v || last < 0) return; patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === last ? Object.assign({}, s, { cheer: v }) : s) })); setCheer(""); toast(next >= 0 ? "递过去了，下一站TA接得到" : "递过去了"); };
       const finale = async () => {
         if (busy) return; setBusy("fin");
@@ -640,6 +648,7 @@
             h("div", { "data-wk": "tourmc", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "48px 16px 16px", background: "linear-gradient(180deg,rgba(12,7,22,0) 0%,rgba(12,7,22,.85) 70%)" } },
               h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 4 } }, "台上 · " + name),
               h("div", { style: { fontSize: k.FS(15.5), fontWeight: 600, lineHeight: 1.55, color: "#fff" } }, "「" + flat(s.done.mc) + "」"))),
+          props.onTourReshoot ? h("div", { style: { textAlign: "right", marginTop: 6 } }, lnk(th, k, busy === "stage:" + i ? "在重拍…" : "重拍台上这张", () => reshootOne(i, "stage"), "reshootstage", false, !!busy)) : null,
           s.done.encore || s.done.fan ? h("div", { style: { display: "grid", gridTemplateColumns: s.done.encore && s.done.fan ? "1fr 1fr" : "1fr", gap: 10, marginTop: 10 } },
             s.done.encore ? h("div", { "data-wk": "tourencore", style: { padding: "11px 12px", borderRadius: 12, background: th.soft } },
               h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 4 } }, "安可"), h("div", { style: { fontSize: k.FS(12.5), lineHeight: 1.6 } }, TX(s.done.encore))) : null,
@@ -647,11 +656,12 @@
               h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 4 } }, "台下"), h("div", { style: { fontSize: k.FS(12.5), lineHeight: 1.6 } }, TX(s.done.fan))) : null) : null,
           h("div", { style: { textAlign: "center", fontSize: k.FS(11), color: th.sub, letterSpacing: ".3em", margin: "26px 0 14px" } }, "— 散场以后 · 后台 —"),
           h("div", { style: { width: "70%", margin: "0 auto", padding: "8px 8px 26px", background: "#fff", transform: "rotate(-2deg)", boxShadow: "0 18px 30px -16px rgba(0,0,0,.75)" } }, h(Img, { k: s.done.backKey, wk: "tourback" })),
+          props.onTourReshoot ? h("div", { style: { textAlign: "center", marginTop: 10 } }, lnk(th, k, busy === "back:" + i ? "在重拍…" : "重拍后台这张", () => reshootOne(i, "back"), "reshootback", false, !!busy)) : null,
           (s.done.notes && s.done.notes.length ? s.done.notes : [{ who: "", text: s.done.note }]).map((x, j) => h("div", { key: j, "data-wk": "tournote", style: { margin: "16px 6px 0", padding: "16px 16px 14px", background: "#f6f0ff", color: "#2a2140", borderRadius: 3, transform: "rotate(" + (j % 2 ? 1 : -0.8) + "deg)", boxShadow: "0 12px 22px -16px rgba(0,0,0,.8)", fontFamily: k.HAND, fontSize: k.FS(16), lineHeight: 1.7, whiteSpace: "pre-wrap" } },
             TX(x.text), x.who && idsOf(tour).length > 1 ? h("div", { style: { textAlign: "right", fontSize: k.FS(13.5), marginTop: 4 } }, "—— " + x.who) : null)),
           s.cheer ? h("div", { style: { margin: "14px 6px 0", fontSize: k.FS(12), color: th.sub } }, "你递过去的应援：「" + s.cheer + "」") : null,
           h("div", { style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 10 } },
-            lnk(th, k, busy === "stop:" + i ? "在重拍…" : "这一站重拍", () => playAt(i), "redostop", false, !!busy),
+            lnk(th, k, busy === "stop:" + i ? "在重来…" : "这一站整站重来", () => playAt(i), "redostop", false, !!busy),
             lnk(th, k, "存台上那张", () => saveKey(s.done.stageKey, "巡演-" + s.city + "-台上", toast), "savestage", true),
             lnk(th, k, "存后台那张", () => saveKey(s.done.backKey, "巡演-" + s.city + "-后台", toast), "saveback", true))) : null),
         // 递应援：一根亮着的应援棒那种发光卡片
