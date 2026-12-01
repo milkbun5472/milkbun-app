@@ -2035,7 +2035,7 @@
       try {
         // 只给房间记录，不给任何人设（料全放 system，user 一句触发）
         const sys = Core.recapInstruction(r, { stamp: props.stampFor && (r.myChars || [])[0] ? ts => props.stampFor(r.myChars[0].id, ts) : null });
-        const raw = await callAI(p, sys, [{ role: "user", content: "开始。" }], { logLabel: "联机·前情", maxTokens: 12000 });
+        const raw = await callAI(p, sys, [{ role: "user", content: "开始。" }], { logLabel: "联机·前情" });
         const d = typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : JSON.parse(raw);
         const rc = Core.cleanRecap(d, Core.lastTalkTs(r), Date.now());
         if (!rc) throw new Error("没总结出来");
@@ -2592,7 +2592,7 @@
         const d = await runProbe(p, ctx, { voice: true, tag: "netroom", images,
           instruction: Core.lineInstruction(cur, { id: char.id, name: char.remark || char.name, you: props.youFor ? props.youFor(char.id) : "" },
             { stamp: props.stampFor ? ts => props.stampFor(char.id, ts) : null, now: Date.now(), game: gameStateFor(char.id), presence: presence(), watch: watchNow(), known: Core.knownLine(Core.loadKnown(), char.id, cur, Date.now()), emotes: emotes.map(e => e.keyword), targets: talkTargets(cur), acts: Object.assign(actPrompt([char.id]), { photo: actPrompt([char.id]).photo.length > 0 }), listen: listenNow(), boardText: boardText(cur) }),
-          schemaHint: "{\"say\":[\"气泡1\",\"气泡2\"],\"quote\":\"（可选）Q编号\",\"emote\":\"（可选）\",\"pat\":\"（可选）\",\"vote\":\"（可选）\",\"pollNew\":\"（可选）\",\"askNew\":\"（可选）\",\"redpacket\":\"（可选）\",\"location\":\"（可选）\",\"voice\":\"（可选）\",\"namecard\":\"（可选）\",\"topic\":\"（可选）\",\"song\":\"（可选）\",\"photo\":\"（可选）\"}", maxTokens: 12000, signal: ac.signal });
+          schemaHint: "{\"say\":[\"气泡1\",\"气泡2\"],\"quote\":\"（可选）Q编号\",\"emote\":\"（可选）\",\"pat\":\"（可选）\",\"vote\":\"（可选）\",\"pollNew\":\"（可选）\",\"askNew\":\"（可选）\",\"redpacket\":\"（可选）\",\"location\":\"（可选）\",\"voice\":\"（可选）\",\"namecard\":\"（可选）\",\"topic\":\"（可选）\",\"song\":\"（可选）\",\"photo\":\"（可选）\"}", signal: ac.signal });
         if (ac.signal.aborted) return;
         // 一次连发几条（她 2026-11-22：「为啥角色一次只会说一句话」）；老格式 text 也认
         const lines = Core.sayLines(d);
@@ -2658,7 +2658,7 @@
             presence: presence(), watch: watchNow(), targets, cast, game: gameStateFor(null), acts: actPrompt(mine.map(c => c.id)), listen: listenNow(), boardText: boardText(cur) });
         // 料全在 system，user 只留一句触发（prompt-send-shape）；几个人各说几条，按人数给足
         const images = await roomImages(cur.msgs, mine.map(c => c.id));
-        const raw = await callAI(p, sys, [Object.assign({ role: "user", content: "接着房里的话往下说。" }, images.length ? { imageDataUrls: images } : {})], { use: "chat", logLabel: "联机·一起说", maxTokens: Math.min(32000, 12000 + 4000 * mine.length), signal: ac.signal });
+        const raw = await callAI(p, sys, [Object.assign({ role: "user", content: "接着房里的话往下说。" }, images.length ? { imageDataUrls: images } : {})], { use: "chat", logLabel: "联机·一起说", signal: ac.signal });
         if (ac.signal.aborted) return;
         const people = mine.map(c => charsById[c.id]);
         const got = Core.jointLines(raw, people, myNick());
@@ -2841,7 +2841,7 @@
       if (!part.fresh.length) throw new Error("上次记过以后没有新的话");
       const ask = () => runProbe(p, props.ctxFor(char), { voice: true, tag: "netroom",
         instruction: Core.memoryInstruction(Object.assign({}, live, { msgs: part.fresh }), { id: char.id, name: char.remark || char.name, you: props.youFor ? props.youFor(char.id) : "" }, part.before),
-        schemaHint: "{\"memory\":\"一小段，第三人称\",\"people\":[{\"name\":\"别人带来的那位的名字\",\"note\":\"一两句印象，第三人称\"}]}", maxTokens: 12000 });
+        schemaHint: "{\"memory\":\"一小段，第三人称\",\"people\":[{\"name\":\"别人带来的那位的名字\",\"note\":\"一两句印象，第三人称\"}]}" });
       // 失败自动再试一次；还不行才报给她（她能在「以前的房间」里点重试）
       let d; try { d = await ask(); if (!String((d && d.memory) || "").trim()) d = await ask(); } catch (e) { d = await ask(); }
       const text = String((d && d.memory) || "").trim();

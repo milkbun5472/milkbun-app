@@ -25,6 +25,6 @@ test("格式里没有内容示范；一位时照旧一个对象", () => {
 });
 
 test("这两枪都给足 65000", () => {
-  assert.match(eng, /content: "生成这 " \+ k \+ " 位配角。" \}\], \{ maxTokens: 65000/);
-  assert.match(eng, /content: "生成这位配角。" \}\], \{ maxTokens: 65000/);
+  assert.match(eng, /content: "生成这 " \+ k \+ " 位配角。" \}\]/);
+  assert.match(eng, /content: "生成这位配角。" \}\]/);
 });

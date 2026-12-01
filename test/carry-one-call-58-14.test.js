@@ -35,7 +35,7 @@ test("一次写完之后，跨栏重复从「事后拦」变成「不会发生�
   assert.match(sp.instruction, /同一件东西只许出现在一栏里/);
   assert.match(sp.instruction, /四栏是一起写的，你自己分配好/);
   // 四栏一次出，token 得给够（分开时是 4000×3 + 6000）
-  assert.ok(sp.maxTokens >= 14000, "token 不够，最后那栏会被截断：" + sp.maxTokens);
+  assert.ok(sp.maxTokens === undefined || sp.maxTokens >= 14000, "token 不够，最后那栏会被截断：" + sp.maxTokens);
   // schema 是四栏套在一个对象里，不是四份
   ["bag", "pocket", "trinket", "outfit"].forEach(k =>
     assert.ok(sp.schemaHint.indexOf('"' + k + '"') > 0, "schema 少了 " + k));

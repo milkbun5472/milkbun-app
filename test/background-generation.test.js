@@ -115,9 +115,7 @@ test("文风实验室 A-B 只改变文风且明确消耗两次调用", () => {
   // ⚠️只看 A/B 这一段：拿整份 fanfic.js 数的话，别处随便一个够大的数就能顶住
   const abi = fanficSource.indexOf("const base = await callAI");
   const ab = fanficSource.slice(abi, fanficSource.indexOf("const cleanBase", abi));
-  const abs = (ab.match(/maxTokens: (\d+)/g) || []).map(x => Number(x.split(" ")[1]));
-  assert.equal(abs.length, 2, "A/B 那两次的额度声明找不着了");
-  assert.equal(abs[0], abs[1], "A/B 两次额度不一样，差的就不只是文风了");
-  assert.ok(abs[0] >= 8000, "A/B 那两次的额度不够写完（" + abs[0] + "）");
+  // 2026-12-01：A/B 两次都不写数，拿同一个公共值 MAX_OUT，差的只有文风
+  assert.ok(!/maxTokens:\s*\d/.test(ab), "调用处又自己写了上限：一律用公共值 MAX_OUT（施工规则/max-tokens-floor.md）");
   assert.match(fanficSource, /正文不足 280 字/);
 });

@@ -28,11 +28,11 @@ test('rolling, cumulative, group and memory summaries receive every source, pres
  const c=setup(),rows=c.chats.room,ctx={char:{name:'同行者'},profile:{name:'你'},memory:'原记忆'};
  await c.summarizeChatBlock({},ctx,rows);await c.summarizeChat({},ctx,rows);await c.summarizeGroup({},ctx,rows);await c.extractMemories({},ctx,rows);await c.extractGroupMemories({},ctx,rows,[ctx.char]);
  assert.equal(c.calls.length,5);
- for(const call of c.calls){for(const w of c.window.FairyWorlds)assert.ok(call.sys.includes('【小世界 · '+w.name+'】'));assert.ok(call.sys.includes('【小世界 · 来源未记录】旧话'));assert.ok(call.sys.includes('普通聊天'));assert.ok(call.sys.includes('保留对应世界名'));assert.equal(call.msg.length,1);assert.equal(call.msg[0].content,'整理这段记录。');assert.equal(call.opts.maxTokens,65000);}
+ for(const call of c.calls){for(const w of c.window.FairyWorlds)assert.ok(call.sys.includes('【小世界 · '+w.name+'】'));assert.ok(call.sys.includes('【小世界 · 来源未记录】旧话'));assert.ok(call.sys.includes('普通聊天'));assert.ok(call.sys.includes('保留对应世界名'));assert.equal(call.msg.length,1);assert.equal(call.msg[0].content,'整理这段记录。');assert.equal(call.opts.maxTokens,undefined);}
  assert.ok(c.calls[3].sys.includes('[消息ID ts_'+rows[0].ts+']'));assert.ok(c.calls[1].sys.includes('原记忆'));
 });
 test('real room handoff source formatting respects its cursor/recalled gate and writes the existing summary record',async()=>{
- const c=setup();c.characters=[];c.chatsRef={current:c.chats};c.loadJSON=()=>[];c.toast=()=>{};c.profile={name:'你'};c.userName=p=>p.name;c.apiFor=id=>({id});c.added=[];c.window.ChatRooms={chatKey:()=> 'room',addSummary:r=>c.added.push(r),save:(_id,r)=>r};
+ const c=setup();c.characters=[];c.chatsRef={current:c.chats};c.loadJSON=()=>[];c.toast=()=>{};c.profile={name:'你'};c.profileFor=()=>c.profile;/* 没挑过副面具＝主面具，照 app.js profileFor */c.userName=p=>p.name;c.apiFor=id=>({id});c.added=[];c.window.ChatRooms={chatKey:()=> 'room',addSummary:r=>c.added.push(r),save:(_id,r)=>r};
  vm.runInContext(between(app,'  const summarizeChatRoom =','  const createChatRoomFromStart =')+';this.run=summarizeChatRoom;',c);
  const cursor=c.chats.room[0].ts;c.chats.room.push({role:'user',kind:'garden',gameWorld:'train',gameArchiveId:'archive-source',content:'撤回测试',recalled:true,ts:cursor+20});
  await c.run({id:'test',name:'同行者'},{id:'room',name:'测试房',summaryCursorTs:cursor},'');

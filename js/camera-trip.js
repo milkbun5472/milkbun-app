@@ -111,12 +111,23 @@
     movie: { bg: "radial-gradient(120% 60% at 50% 0%, #5a2333 0%, #2e1019 55%, #1c0a10 100%)", card: "rgba(255,255,255,.06)", ink: "#f7ece8", sub: "rgba(247,236,232,.58)", accent: "#f2c4b8", grad: "linear-gradient(135deg,#fbe3d8 0%,#e3a3a8 100%)", line: "rgba(255,255,255,.12)", soft: "rgba(242,196,184,.14)", inputBg: "rgba(255,255,255,.05)", glow: "rgba(227,163,168,.5)", shadow: "rgba(0,0,0,.6)", dark: true,
       hero: "linear-gradient(135deg,#3d2c3e 0%,#6b4258 55%,#b4775a 100%)" },
     worlds: { bg: "linear-gradient(180deg,#e6ecff 0%,#f3eeff 45%,#fbfaff 100%)", card: "#fff", ink: "#2c2a44", sub: "#8b88a8", accent: "#7b74f0", grad: "linear-gradient(135deg,#7fb4ff 0%,#a98bff 100%)", line: "#e7e4f7", soft: "#f1efff", inputBg: "#fbfaff", glow: "rgba(120,110,255,.6)", shadow: "rgba(90,80,180,.4)", dark: false,
-      hero: "linear-gradient(135deg,#7fb4ff 0%,#a98bff 60%,#e6a7f0 100%)" }
+      hero: "linear-gradient(135deg,#7fb4ff 0%,#a98bff 60%,#e6a7f0 100%)" },
+    // 漂流相机：牛皮纸和冲洗店的暖橙；巡演：后台暗场里一束紫光；真人秀：综艺花字的亮粉亮黄
+    drift: { bg: "#efe6d6", card: "#f8f2e7", ink: "#3b2f25", sub: "#8c7a66", accent: "#c8642a", grad: "linear-gradient(135deg,#e8873e 0%,#f2b45c 100%)", line: "rgba(59,47,37,.14)", soft: "rgba(200,100,42,.08)", inputBg: "transparent", glow: "rgba(200,100,42,.3)", shadow: "rgba(70,45,20,.35)", flat: true, dark: false,
+      hero: "linear-gradient(135deg,#b8562a 0%,#e8873e 55%,#f2c46c 100%)" },
+    // 巡演：复古红丝绒——酒红丝绒幕布、老剧院的铜金色灯（她 2026-12-01「这个配色好土啊」→ 挑了复古红丝绒）
+    tour: { bg: "#170a0d", card: "rgba(255,255,255,.04)", ink: "#f2e6d8", sub: "rgba(242,230,216,.58)", accent: "#c9925a", grad: "#c9925a", line: "rgba(242,230,216,.12)", soft: "rgba(201,146,90,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
+      hero: "#5a1622" },
+    show: { bg: "linear-gradient(180deg,#fff0f6 0%,#fff8e8 60%,#fffdf8 100%)", card: "#fff", ink: "#3a2433", sub: "#9a7d8c", accent: "#ff4f8b", grad: "linear-gradient(135deg,#ff5f9e 0%,#ffc24b 100%)", line: "#f4e3ea", soft: "#fff0f5", inputBg: "#fffafc", glow: "rgba(255,79,139,.3)", shadow: "rgba(120,40,80,.3)", flat: true, dark: false,
+      hero: "linear-gradient(135deg,#ff5f9e 0%,#ff8f6b 55%,#ffc24b 100%)" }
   };
   const ICONS = {
     trip: ["M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2z", "M9 4.5v13", "M15 6.5v13"],
     movie: ["M4 8h16v11H4z", "M4 8l3-4h3l-3 4", "M10 8l3-4h3l-3 4", "M16 8l3-4h1"],
-    worlds: ["M12 3a9 9 0 100 18 9 9 0 100-18", "M3.5 9h17", "M3.5 15h17", "M12 3c-3 3-3 15 0 18", "M12 3c3 3 3 15 0 18"]
+    worlds: ["M12 3a9 9 0 100 18 9 9 0 100-18", "M3.5 9h17", "M3.5 15h17", "M12 3c-3 3-3 15 0 18", "M12 3c3 3 3 15 0 18"],
+    drift: ["M3 8h18v11H3z", "M8 8l1.5-3h5L16 8", "M12 11a2.5 2.5 0 100 5 2.5 2.5 0 100-5", "M17.5 10.5h1"],
+    tour: ["M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3z", "M6 11a6 6 0 0012 0", "M12 17v4", "M8.5 21h7"],
+    show: ["M4 7h16v11H4z", "M8 3l4 4 4-4", "M8 12h3", "M8 15h6", "M16 11.5h1"]
   };
   const icon = (d, size, color) => h("svg", { viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: color || "#fff", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }, d.map((x, i) => h("path", { key: i, d: x })));
   function makeUI(wk, themeId) {
@@ -135,7 +146,7 @@
       typeof Head === "function" ? h(Head, { zh: title, bg: "transparent", onBack, ...(th.dark ? { ink: th.ink, lineInk: th.line } : {}) }) : null,
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 16px 18px" } }, body),
       foot ? h("div", { style: { flexShrink: 0, padding: "10px 16px 14px", paddingBottom: "calc(14px + " + (typeof COMPOSER_PAD_BOTTOM !== "undefined" ? COMPOSER_PAD_BOTTOM : "0px") + ")" } }, foot) : null);
-    const inp = (v, on, ph, part, rows) => h(rows ? "textarea" : "input", { value: v, placeholder: ph, rows, "data-part": part, onChange: e => on(e.target.value),
+    const inp = (v, on, ph, part, rows) => h(rows ? "textarea" : "input", { value: v, placeholder: ph, rows: rows ? Math.max(rows, Math.ceil(String(v || "").length / 18)) : undefined, "data-part": part, onChange: e => on(e.target.value),
       style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid " + th.line, borderRadius: 0, padding: "8px 2px", fontSize: FS(13.5), color: th.ink, background: "transparent", outline: "none", resize: "none", lineHeight: 1.6 } });
     // 列表页顶上那块：大图标＋一句这是什么＋要花几次调用
     const hero = (title, line, cost) => h("div", { key: "hero", "data-wk": wk.page.replace("page", "hero"), style: { textAlign: "center", padding: "18px 12px 22px", marginBottom: 8, color: th.ink } },
@@ -155,11 +166,22 @@
     return { card, pill, big, small, page, inp, hero, empty, item, th };
   }
 
+  // 新建那一页没按出发就退出去，那一版留着（她 2026-11-30「排好地点没按出发后退了就没有了」）：旅行、电影、平行人生共用这一个。
+  //   再点新建就接着这一版（loadDraft 返回它），出发／开拍了才 clearDraft。ok 说这一版有没有写过东西，空的不算
+  function useDraft(key, ok) {
+    const [draft, setDraft] = useState(null);
+    const loadDraft = () => { try { const v = typeof loadJSON === "function" ? loadJSON(key, null) : null; return v && typeof v === "object" && ok(v) ? v : null; } catch (e) { return null; } };
+    const clearDraft = () => { try { if (typeof saveJSON === "function") saveJSON(key, null); } catch (e) {} };
+    useEffect(() => { if (!draft) return; try { if (typeof saveJSON === "function") saveJSON(key, draft); } catch (e) {} }, [draft]);
+    return [draft, setDraft, loadDraft, clearDraft];
+  }
+
   function CameraTrip(props) {
     const chars = props.characters || [];
     const [trips, setTrips] = useState(load);
     const [openId, setOpenId] = useState(null);
-    const [draft, setDraft] = useState(null);     // 新建：{ids, meGo, remember, place, stops}
+    // 新建：{ids, meGo, remember, place, stops}；没按出发就退出去的那一版留着（useDraft，三样共用）
+    const [draft, setDraft, loadDraft, clearDraft] = useDraft("x_tripDraft", v => Array.isArray(v.ids) && Array.isArray(v.stops) && (v.stops.length || String(v.place || "").trim()));
     const [busy, setBusy] = useState("");
     const [journal, setJournal] = useState(false);   // 走完以后的旅行手账（她 2026-11-28「都做吧」）
     const [replyAt, setReplyAt] = useState(-1), [replyTx, setReplyTx] = useState("");
@@ -175,7 +197,7 @@
       const tog = id => set({ ids: d.ids.indexOf(id) >= 0 ? d.ids.filter(x => x !== id) : d.ids.concat([id]) });
       const defSender = () => d.ids.length > 1 ? "all" : d.ids[0] || "";
       const plan = async () => {
-        if (busy) return; if (!d.ids.length) { toast("先挑谁去"); return; } if (!String(d.place || "").trim()) { toast("先写去哪儿"); return; }
+        if (busy) return; if (!d.ids.length) { toast("先挑谁去"); return; }
         setBusy("plan");
         try { const st = await props.onTripPlan(d.ids, d.place, d.meGo); if (!st.length) throw new Error("没排出来，再试一次");
           set({ stops: st.map((x, i) => ({ place: x.place, plan: x.plan, sender: d.ids.length > 1 ? d.ids[i % d.ids.length] : d.ids[0], style: "auto" })) }); }
@@ -185,7 +207,7 @@
         const stops = d.stops.filter(s => String(s.place || "").trim()).map(s => Object.assign({}, s, { sender: s.sender === "all" ? (d.ids.length > 1 ? "all" : d.ids[0]) : (d.ids.indexOf(s.sender) >= 0 ? s.sender : defSender()) }));
         if (!d.ids.length || !stops.length) { toast("至少一个人、一站"); return; }
         const t = { id: "trip_" + Date.now().toString(36), ts: Date.now(), title: String(d.place || "").trim().slice(0, 20) || stops[0].place, ids: d.ids, meGo: !!d.meGo, remember: !!d.remember, stops: stops.map(s => Object.assign({}, s, { card: null })) };
-        put([t].concat(trips)); setDraft(null); setOpenId(t.id);
+        put([t].concat(trips)); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       return page("新的旅行", () => setDraft(null), [
         card("who", "谁去", "可以多选", h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: "12px 6px" } },
@@ -199,10 +221,11 @@
           h("div", { style: { display: "flex", gap: 8, alignItems: "center" } }, h("span", { style: { fontSize: FS(12.5), width: 56, flexShrink: 0 } }, "记忆"),
             pill("记进记忆", d.remember, () => set({ remember: true }), "remember"), pill("不记", !d.remember, () => set({ remember: false }), "noremember")),
           h("div", { style: { fontSize: FS(10.5), color: SUB, marginTop: 8, lineHeight: 1.6 } }, "一起去：合照里有你，话是写给同行的你；记进记忆：每寄一站记一条，以后聊天TA记得去过。"))),
-        card("where", "去哪儿", "景点、城市，或者随便一句", h("div", null,
-          inp(d.place, v => set({ place: v }), "写一个地方", "place", 2),
+        card("where", "去哪儿", "景点、城市、随便一句，或者空着让 TA 们自己挑", h("div", null,
+          inp(d.place, v => set({ place: v }), "写一个地方（空着＝TA 们自己挑）", "place", 2),
           h("button", { "data-wk": "tripbtn", "data-part": "plan", onClick: plan, style: { marginTop: 8, padding: "4px 0", border: "none", background: "transparent", color: GRAD, fontSize: FS(13), fontWeight: 600, opacity: busy ? .6 : 1, whiteSpace: "nowrap" } }, busy === "plan" ? "在排…" : "→ " + (d.stops.length ? "重新排一版" : "让 AI 排一版")),
-          h("span", { style: { fontSize: FS(10.5), color: SUB, marginLeft: 8 } }, "排完都能改，也能自己加"))),
+          h("span", { style: { fontSize: FS(10.5), color: SUB, marginLeft: 8 } }, "排完都能改，也能自己加"),
+          d.stops.length ? h("button", { "data-wk": "tripbtn", "data-part": "cleardraft", onClick: () => { clearDraft(); setDraft({ ids: d.ids, meGo: d.meGo, remember: d.remember, place: "", stops: [] }); }, style: { display: "block", marginTop: 6, padding: "4px 0", border: "none", background: "transparent", color: SUB, fontSize: FS(11.5) } }, "清空这一版，从头写") : null)),
         card("stops", "路线", d.stops.length ? d.stops.length + " 站，一站寄一张" : "还没有站", h("div", null,
           d.stops.map((s, i) => h("div", { key: i, "data-wk": "tripstop", style: { padding: "2px 0", marginBottom: 18 } },
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", marginBottom: 6 } },
@@ -210,7 +233,7 @@
               h("div", { style: { flex: 1 } }, inp(s.place, v => setStop(i, { place: v }), "地名", "stopplace")),
               i > 0 ? h("button", { "data-wk": "tripbtn", "data-part": "up", onClick: () => { const a = d.stops.slice(); [a[i - 1], a[i]] = [a[i], a[i - 1]]; set({ stops: a }); }, style: { border: "none", background: "transparent", color: SUB, fontSize: FS(14), padding: "0 4px" } }, "↑") : null,
               h("button", { "data-wk": "tripbtn", "data-part": "delstop", onClick: () => set({ stops: d.stops.filter((_, j) => j !== i) }), style: { border: "none", background: "transparent", color: SUB, fontSize: FS(16), padding: "0 4px" } }, "×")),
-            inp(s.plan, v => setStop(i, { plan: v }), "在那儿做什么（可空）", "stopplan"),
+            inp(s.plan, v => setStop(i, { plan: v }), "在那儿做什么（可空）", "stopplan", 2),
             h("div", { style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 8, alignItems: "center" } }, h("span", { style: { fontSize: FS(11), color: SUB, flexShrink: 0 } }, "谁寄"),
               (d.ids.length > 1 ? [["all", "大家一起"]] : []).concat(d.ids.map(id => [id, names[id] || "?"])).map(([k, zh]) => h(React.Fragment, { key: k }, pill(zh, s.sender === k, () => setStop(i, { sender: k }), "sender")))),
             h("div", { style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 6, alignItems: "center" } }, h("span", { style: { fontSize: FS(11), color: SUB, flexShrink: 0 } }, "样子"),
@@ -231,7 +254,7 @@
           const k = "img_trip_" + Date.now().toString(36);
           if (typeof idbImgPut === "function") await idbImgPut(k, r.blob);
           const style = stop.style !== "auto" ? stop.style : (r.style || STYLES[Math.floor(Math.random() * STYLES.length)].id);
-          const c = { imgKey: k, kind: r.kind, kindZh: ({ self: "自拍", other: "别人帮拍", group: "合照" })[r.kind] || "", scene: r.scene, shot: r.shot || "", texts: r.texts, style, mishap: r.mishap || "", souvenir: r.souvenir || null, ts: Date.now() };
+          const c = { imgKey: k, kind: r.kind, kindZh: ({ self: "自拍", other: "别人帮拍", group: "合照" })[r.kind] || "", scene: r.scene, shot: r.shot || "", texts: r.texts, style, mishap: r.mishap || "", souvenir: r.souvenir || null, story: r.story || "", ts: Date.now() };
           const list = load().map(t => t.id === trip.id ? Object.assign({}, t, { stops: t.stops.map((s, i) => i === idx ? Object.assign({}, s, { card: c }) : s) }) : t);
           put(list);
           if (redo && stop.card.imgKey && typeof idbImgDel === "function") { try { await idbImgDel(stop.card.imgKey); } catch (e) {} }
@@ -300,6 +323,7 @@
         got.length ? null : h("div", { key: "empty", style: { textAlign: "center", color: SUB, fontSize: FS(12.5), padding: "30px 0" } }, "还没寄出第一张"),
         got.map((s, i) => { const si = trip.stops.indexOf(s), c = s.card;
           return h("div", { key: i, style: { marginBottom: 30 } }, h(Postcard, { card: c, stop: s, names, onSave: () => save(c, s) }),
+            h(StoryFold, { th: {}, text: c.story, label: "这一站", wk: "tripstory", bg: "rgba(38,48,61,.05)" }),
             c.mishap ? h("div", { "data-wk": "tripmishap", style: { fontSize: FS(12), color: SUB, lineHeight: 1.7, margin: "10px 4px 0" } }, h("span", { style: { color: PINK, marginRight: 6 } }, "路上"), TX(c.mishap)) : null,
             c.souvenir ? h("div", { "data-wk": "tripsouvenir", style: { fontSize: FS(12), color: SUB, lineHeight: 1.7, margin: "4px 4px 0" } }, h("span", { style: { color: PINK, marginRight: 6 } }, "带给你"), h("span", { style: { color: INK } }, TX(c.souvenir.name)), c.souvenir.why ? h("span", null, "　", TX(c.souvenir.why)) : "") : null,
             (c.thread || []).length ? h("div", { "data-wk": "tripthread", style: { margin: "10px 4px 0" } }, c.thread.map((x, j) => h("div", { key: j, style: { textAlign: x.from === "me" ? "right" : "left", fontFamily: x.from === "me" ? "inherit" : HAND, fontSize: FS(x.from === "me" ? 12.5 : 15), color: x.from === "me" ? SUB : INK, lineHeight: 1.6, marginTop: 6, whiteSpace: "pre-wrap" } }, TX(x.text)))) : null,
@@ -326,7 +350,7 @@
           t.ids.map(id => names[id]).filter(Boolean).join("、") + (t.meGo ? " 和你" : ""),
           n >= t.stops.length ? "走完了 · " + n + " 张明信片" : "收到 " + n + " / " + t.stops.length); })
         : empty("还没出过门，点下面开始第一趟")
-    ], big("新的旅行", () => setDraft({ ids: chars[0] ? [chars[0].id] : [], meGo: false, remember: true, place: "", stops: [] }), "new"));
+    ], big(loadDraft() ? "接着排上次没出发的旅行" : "新的旅行", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], meGo: false, remember: true, place: "", stops: [] }), "new"));
   }
   function JImg({ k }) { const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null; return url ? h("img", { src: url, style: { display: "block", width: "100%", aspectRatio: "1", objectFit: "cover" } }) : h("div", { style: { aspectRatio: "1", background: "#f1e4ea" } }); }
   function TripThumb({ k }) {
@@ -336,5 +360,16 @@
   }
   window.CameraTrip = CameraTrip;
   window.CameraTrip.STYLES = STYLES;
-  window.CameraTrip.kit = { makeUI, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
+  // 第三人称短篇（她 2026-12-01「能不能支撑多写点」）：旅行一站、巡演一站、真人秀一期、漂流相机一张各一段；平时只露前三行，点开看全文，不把照片挤下去
+  function StoryFold({ th, text, label, wk, ink, bg }) {
+    const [open, setOpen] = useState(false);
+    if (!String(text || "").trim()) return null;
+    return h("button", { "data-wk": wk, "data-on": open ? "1" : "0", onClick: () => setOpen(!open),
+      style: { display: "block", width: "100%", textAlign: "left", border: "none", margin: "12px 0 0", padding: "13px 14px 11px", borderRadius: 12, background: bg || "rgba(255,255,255,.06)", color: ink || th.ink || INK } },
+      h("div", { style: { fontSize: FS(10.5), color: (th.accent || PINK), letterSpacing: ".2em", marginBottom: 6 } }, label),
+      h("div", { style: Object.assign({ fontSize: FS(13.5), lineHeight: 1.75, whiteSpace: "pre-wrap" }, open ? {} : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, TX(text)),
+      h("div", { style: { fontSize: FS(11), color: (th.accent || PINK), marginTop: 6, textAlign: "right" } }, open ? "收起" : "展开全文"));
+  }
+
+  window.CameraTrip.kit = { StoryFold,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
 })();

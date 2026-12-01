@@ -91,7 +91,7 @@ test("四条线都接上了：格子、路由、主线上下文、回流", () =>
   assert.match(open, /runProbe\(bgActive \|\| active, ctxFor\(char\)/, "没吃主线上下文，或者没兜住 bgActive 为 null");
   // ⚠️runProbe 的第三个参数是 {instruction, schemaHint}，不是一整串提示词：
   // 传字符串的话 probe.instruction 是 undefined，请求照发、内容全丢，测试和 node --check 都不会说
-  assert.match(open, /\{\n\s*instruction: K\.hisPrompt\([\s\S]*?schemaHint: K\.HIS_SHAPE\n\s*\}\)/, "runProbe 的第三个参数形状不对");
+  assert.match(open, /\{\n\s*instruction: K\.hisPrompt\([\s\S]*?schemaHint: K\.HIS_SHAPE(?:, logFrom: "[^"]*")?\n\s*\}\)/, "runProbe 的第三个参数形状不对");
   // ④ 回流主线：和好本来就该算数，但只动一点点——不是刷分
   const close = cut(app, "  const makeupClose = (charId, how) => {", "\n  };");
   assert.match(close, /tags: \["和好"\]/, "过去了没写进记忆库");

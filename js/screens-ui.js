@@ -2087,12 +2087,16 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
   });
   const [error, setError] = useState("");
   const importRef = useRef(null), importLock = useRef(false);
+  // 正文框跟着字长高、不在框里自己滚（她 2026-12-01「编辑页里光标多选，每次都跳回最前面」）：
+  //   iOS 在会自己滚的小框里拖选区，选区一动框就弹回第一行；框长到全文那么高，滚的是整页，选区就稳了
+  const payloadRef = useRef(null);
   const [importing, setImporting] = useState(false);
   // 一次导进好几条（json 多条、批量选好几份）：先停在这一页，下面那套「给谁看·分类·去哪儿」照单条一样挑，
   //   挑好了对这几条一次生效（她 2026-11-27：原来默默存成谁都看得到，开两个世界的设定互相串）
   const [many, setMany] = useState(null);   // { list, name }
   const askMany = (list, name) => { setMany({ list, name }); setF(x => Object.assign({}, x, { folder: String(name || "").replace(/\.json$/i, "").trim().slice(0, 30) })); setError(""); };
   const [importError, setImportError] = useState("");
+  useEffect(() => { if (payloadRef.current && typeof fitTextarea === "function") fitTextarea(payloadRef.current, 100000); }, [many, importing]);
   const importDocument = async e => {
     const input = e.target, files = Array.from((input.files) || []), file = files[0];
     input.value = "";
@@ -2189,7 +2193,7 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
     f.category === "生图" ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, marginTop: 8 } },
       "「生图」只在画图时用：拼进发给图像接口的画面要求，聊天、线下这些地方一个字都不带。适合画风、配色、这个世界的服装建筑。选「每次常驻」就张张都带；选「按话题触发」时关键词对的是这张图的画面描述。下面「去哪几处」对它不起作用。") : null,
     many ? null : lbl("交给模型的正文", f.category === "照做" ? "写清楚什么时候、发什么、照什么格式；网页小卡的模板整块贴进来" : "只写事实、背景或规则；模型看到的是这里，不是标题"),
-    many ? null : h("textarea", { "data-wk": "textarea", value: f.payload, onChange: e => { set({ payload: e.target.value }); setError(""); }, rows: 6, placeholder: "例如：港口城每晚十一点宵禁，钟声后只有持银色通行证的人可以上街。", style: Object.assign({}, field, { resize: "vertical", minHeight: 132, lineHeight: 1.65 }) }),
+    many ? null : h("textarea", { ref: payloadRef, "data-wk": "textarea", value: f.payload, onChange: e => { set({ payload: e.target.value }); setError(""); if (typeof fitTextarea === "function") fitTextarea(e.target, 100000); }, rows: 6, placeholder: "例如：港口城每晚十一点宵禁，钟声后只有持银色通行证的人可以上街。", style: Object.assign({}, field, { resize: "none", minHeight: 132, lineHeight: 1.65 }) }),
     lbl("谁能拿到", "不选角色就是公共设定；绑定后只有该角色本人或有 Ta 在场的群聊能拿到"),
     h(LoreWhoPick, { charIds: f.charIds, characters: characters, onChange: ids => set({ charIds: ids }) }),
     many ? null : lbl("什么时候出现", "常驻适合核心世界规则；触发适合只在谈到某件事时才需要的背景"),
@@ -2890,16 +2894,23 @@ function Forum({
     return linkCard(lp, () => openPost(lp), "folinkcard", key);
   };
   // 正文／楼／楼中楼里的字：@ 名单里的人标成链接色、点了去TA的论坛主页；[[post:ID]] 画成小卡。两样都没有就照原样走
+  // 带主人的那一份翻译（她 2026-12-01）：帖子／楼／楼中楼自己身上有一张 trz（这一段字 → 中文），翻成了写回去，以后不重翻
+  const STXo = (who, v) => {
+    if (!who || !who.id || typeof v !== "string" || !v.trim() || typeof TransText !== "function" || typeof _transKey !== "function") return STX(v);
+    const k = _transKey(v);
+    return h(TransText, { text: v, zhReady: (who.trz || {})[k] || undefined, ink: "currentColor", inline: true,
+      zhSave: typeof window.__saveForumZh === "function" ? z => window.__saveForumZh(who.id, k, z) : null });
+  };
   const rich = (who, txt) => {
     const s0 = String(txt || "");
-    if (!richRe.test(s0)) return STW(who, STX(s0));
+    if (!richRe.test(s0)) return STW(who, STXo(who, s0));
     return STW(who, s0.split(richRe).map((x, k) => {
       if (!x) return null;
       const lm = /^\[\[post:([A-Za-z0-9_.:-]+)\]\]$/.exec(x);
       if (lm) return linkToken(lm[1], k);
       const mc = x[0] === "@" ? atCands.find(c => "@" + c.label === x) : null;
       if (mc) return h("span", { key: k, role: "button", "data-wk": "fomention", "data-part": mc.kind, onClick: e => { e.stopPropagation(); openMention(mc); }, style: { color: FORUM_SKIN.link || FORUM_SKIN.accent, cursor: "pointer" } }, x);
-      return h(Fragment, { key: k }, STX(x));
+      return h(Fragment, { key: k }, STXo(who, x));
     }));
   };
   const insertLink = p => {
@@ -6465,6 +6476,8 @@ function NeteaseApiHelp({ toast }) {
       h("div", { style: p }, "③ 先验一下：浏览器打开 ", h("span", { style: mono }, "你的地址/search?keywords=周杰伦"), "，看到一大堆 JSON 就是通了；404 或报错就是没部署好，回第②步。"),
       h("div", { style: p }, "④ 回到这里点「配网易云搜索接口」，填到 .vercel.app 为止，后面什么都不加，保存。搜一首歌，搜得出来就接好了。"),
       h("div", { style: p }, "⑤ 接好以后这一块会多出「扫码登录」：用手机网易云 App 扫一扫，在手机上点确认，Cookie 就自动存好了（只存在这台设备）。过期了重扫一次。"),
+      // 手贴那条路也写在这儿（她 2026-12-01「这个攻略没写好，没说怎么弄 cookies」）：原来只藏在点开 Cookie 那一栏之后的折叠里
+      h("div", { style: p }, "⑥ 扫不了就手贴，要一台电脑：浏览器打开 music.163.com 登录 → 按 F12 → 上面一排点「应用」（Application；Safari、Firefox 叫「存储」，挤不下点最右边的「»」）→ 左边「Cookie」→ music.163.com → 找名字是 MUSIC_U 的那一行，双击「值」那一格整串复制。回到这里点「配账号 Cookie」粘进去，只粘那串值就行，前面会自动补上 MUSIC_U=；保存后点「测登录」，显示你的昵称就连上了。贴完别在网页上点退出登录，一退这串就作废，关掉网页就好。"),
       h("div", { style: Object.assign({}, p, { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", marginTop: 6 }) }, "别用别人现成的公共接口：Cookie 就是你网易云账号的钥匙。搜得到放不了多半是没登录或 Cookie 过期；有些歌是版权下架，会员也放不了。Vercel 的地址常被网易云封，哪天突然全不行了，删掉重新部署一次换个地址。"),
       h("div", { style: Object.assign({}, p, { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" }) }, "嫌麻烦：上面音乐源直接选「GD 音乐台 · 免 Cookie 试用」，不用接口也不用登录。")) : null);
 }
@@ -7812,7 +7825,7 @@ function Config(props) {
       page === "bubble" && section(h(BubbleSkinConfig, { toast: props.toast })),
       page === "auto" && h(QuietHoursBox, { t: t, toast: props.toast }),
       page === "auto" && h(AutoRefreshConfig, { characters: props.autoCharacters || props.characters, policy: props.autoRefreshPolicy, onSetGlobal: props.onSetAutoRefreshGlobal, onSetRate: props.onSetAutoRefreshRate, onSetChar: props.onSetAutoRefreshChar, toast: props.toast }),
-      page === "data" && section(h(DataConfig, { characters: props.characters, onExport: props.onExport, onExportChars: props.onExportChars, mediaParts: props.mediaParts, onMediaMode: props.onMediaMode, onExportMedia: props.onExportMedia, onCopyExport: props.onCopyExport, copyParts: props.copyParts, onImportText: props.onImportText, inAppBrowser: props.inAppBrowser, onImport: props.onImport, onOffloadChats: props.onOffloadChats, onPruneOld: props.onPruneOld, onClearAll: props.onClearAll, onRescueChar: props.onRescueChar, toast: props.toast })),
+      page === "data" && section(h(DataConfig, { characters: props.characters, onExport: props.onExport, onExportChars: props.onExportChars, mediaParts: props.mediaParts, mediaBusy: props.mediaBusy, onExportMediaShare: props.onExportMediaShare, onMediaMode: props.onMediaMode, onMediaSize: props.onMediaSize, onExportMediaNext: props.onExportMediaNext, onExportMediaAll: props.onExportMediaAll, onExportMedia: props.onExportMedia, onCopyExport: props.onCopyExport, copyParts: props.copyParts, onImportText: props.onImportText, inAppBrowser: props.inAppBrowser, onImport: props.onImport, onOffloadChats: props.onOffloadChats, onPruneOld: props.onPruneOld, onClearAll: props.onClearAll, onRescueChar: props.onRescueChar, toast: props.toast })),
       page === "log" && h(ChangelogView, { list: clList }),
       page === "debug" && section(h(CtxDebug, { characters: props.characters, getBundle: props.debugBundleFor })),
       page === "toy" && toyUnlocked && typeof ToyConfig === "function" && section(h(ToyConfig, { toast: props.toast }))));
@@ -8096,7 +8109,7 @@ function ApiConfig({
     if (!cur || !cur.model) return;
     const t0 = Date.now(); setApiTest({ busy: true });
     try {
-      const raw = await callAI(cur, "这是一次连通测试。只回一个字：好", [{ role: "user", content: "测试" }], { maxTokens: 8000, timeout: 45000, logLabel: "测一下线路" });
+      const raw = await callAI(cur, "这是一次连通测试。只回一个字：好", [{ role: "user", content: "测试" }], { timeout: 45000, logLabel: "测一下线路" });
       const txt = String(raw || "").replace(/\s+/g, " ").trim();
       setApiTest({ ok: !!txt, sec: ((Date.now() - t0) / 1000).toFixed(1), text: txt ? txt.slice(0, 60) : "回来是空的（模型可能不支持这种调用，或者额度用完了）" });
     } catch (e) { setApiTest({ ok: false, text: String((e && e.message) || e).slice(0, 200) }); }
@@ -8967,7 +8980,7 @@ function CloudSync({ toast, onExport }) {
       if (res && res.applied) { setTimeout(() => location.reload(), 600); }
       else toast("已开启自动同步");
     } catch (e) {
-      toast("登录失败：" + (e.message || "请检查邮箱密码"));
+      toast("登录失败：" + window.Cloud.authErrText(e));
     } finally { setBusy(""); }
   };
   const doSignUp = async () => {
@@ -8986,7 +8999,7 @@ function CloudSync({ toast, onExport }) {
         toast("注册成功，请到邮箱确认后再登录");
       }
     } catch (e) {
-      toast("注册失败：" + (e.message || "请重试"));
+      toast("注册失败：" + window.Cloud.authErrText(e));
     } finally { setBusy(""); }
   };
   // ⚠️这两道闸是 2026-09-04 丢存档之后补的，绝不许再用 window.confirm 挂着：
@@ -9766,6 +9779,8 @@ function DataConfig({
   mediaParts,
   onMediaMode,
   onMediaSize,
+  mediaBusy,
+  onExportMediaShare,
   onExportMediaNext,
   onExportMediaAll,
   onExportMedia,
@@ -9852,23 +9867,35 @@ function DataConfig({
             h("div", { className: "flex", style: { gap: 6 } },
               mediaParts.sizes.map(mb => { const on = (mediaParts.partMB || 30) === mb;
                 return h("button", { key: mb, onClick: () => onMediaSize(mb), className: "flex-1 active:opacity-70",
-                  style: { minHeight: 36, borderRadius: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink } }, "一包 " + mb + "MB"); })),
+                  style: { minHeight: 36, borderRadius: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink } }, "一包 " + (mb >= 1024 ? (mb / 1024) + "GB" : mb + "MB")); })),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
-              "包越大要点的次数越少；大包老手机可能拼不出来，拼不出来只是这一包没存成，换回小包再存就行。换了大小要重新分包，上面打的勾会清掉（真正存过哪些图另外记着，不受影响）。")) : null,
+              "包越大要点的次数越少。大包备起来要等久一点，真备不出来也只是这一包没存成，换回小包再存就行。换了大小要重新分包，上面打的勾会清掉（真正存过哪些图另外记着，不受影响）。")) : null,
           // 不用在几十颗里找下一颗是哪颗
           onExportMediaNext && mediaParts.n ? (() => { let next = 0, left = 0;
             for (let i = 1; i <= mediaParts.n; i++) if (!mediaParts.done[i]) { left++; if (!next) next = i; }
             const batch = !!(mediaParts.canAll && onExportMediaAll && left > 1);
+            // 手机上一次交几包（群友 2026-11-30「就是懒得一次次点」）：一个分享面板收下好几份，
+            //   在里面点一次「存储到文件」就全落下去；一次交多少由内存定，按钮上写着这回是几包
+            const shareN = !batch && onExportMediaShare && mediaParts.shareN > 1 ? Math.min(mediaParts.shareN, left) : 0;
             return next ? h(React.Fragment, null,
-              // 安卓、电脑是普通下载，一包接一包自己存得完；苹果每一个都要她亲手点面板，所以那边不给这一颗
-              batch ? h("button", { onClick: onExportMediaAll, className: "w-full py-3 active:opacity-70",
-                style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7, color: t.bg2, background: t.ink, border: "none" } },
-                "一次把剩下 " + left + " 包都存了") : null,
+              // 只有电脑给这一颗：手机上第二包往后不是点出来的，浏览器会拦，而且拦了我们也看不出来（见 canBatchMedia）
+              batch ? h("button", { onClick: mediaBusy ? null : onExportMediaAll, disabled: !!mediaBusy, className: "w-full py-3 active:opacity-70",
+                style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7, color: t.bg2, background: t.ink, border: "none", opacity: mediaBusy ? 0.6 : 1 } },
+                mediaBusy ? "正在存第 " + mediaBusy.i + " / " + mediaBusy.total + " 包…" : "一次把剩下 " + left + " 包都存了") : null,
               batch ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
-                "一包接一包自己存完，全落进「下载」文件夹；这中间别关这一页。浏览器问「要下载多个文件吗」选允许。") : null,
+                mediaBusy
+                  ? "一大包要几十秒，上面的格子存好一个亮一个；别关这一页。真关了也不白存，回来点「接着存」从没存的那包继续。"
+                  : "一包接一包自己存完，全落进「下载」文件夹；这中间别关这一页。⚠️浏览器会问一句「要下载多个文件吗」——一定要点允许，没点的话后面几包会被悄悄拦掉，等半天一个文件都不出来。") : null,
+              shareN ? h("button", { onClick: mediaBusy ? null : onExportMediaShare, disabled: !!mediaBusy, className: "w-full py-3 active:opacity-70",
+                style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7, color: t.bg2, background: t.ink, border: "none", opacity: mediaBusy ? 0.6 : 1 } },
+                mediaBusy ? "正在备第 " + mediaBusy.i + " / " + mediaBusy.total + " 包…" : "一次交 " + shareN + " 包（还剩 " + left + " 包）") : null,
+              shareN ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
+                "这 " + shareN + " 包一起交给分享面板，在面板里点一次「存储到文件」就全存下去，不用一包一包点。一次能交几包看手机内存，剩下的再点一次。备的时候要等十几秒，别关这一页。") : null,
+              !batch && !shareN && left > 1 && onExportMediaShare ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
+                "这台手机的分享面板一次只收一个文件，所以没有「一次交好几包」。想少点几次，就把上面那一包调大——包数会直接少下来。") : null,
               h("button", { onClick: onExportMediaNext, className: "w-full py-3 active:opacity-70",
                 style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7,
-                  color: batch ? t.ink : t.bg2, background: batch ? "transparent" : t.ink, border: batch ? "1px solid " + t.line : "none" } },
+                  color: (batch || shareN) ? t.ink : t.bg2, background: (batch || shareN) ? "transparent" : t.ink, border: (batch || shareN) ? "1px solid " + t.line : "none" } },
                 "接着存第 " + next + " 包（还剩 " + left + " 包）"))
               : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink, marginTop: 8 } }, "✓ 这 " + mediaParts.n + " 包都存好了"); })() : null,
           h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },

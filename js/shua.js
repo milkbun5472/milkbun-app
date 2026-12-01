@@ -757,7 +757,7 @@
       const pool = characters.slice().sort(() => Math.random() - 0.5).slice(0, 2).filter(() => Math.random() < 0.45);
       if (!pool.length || !props.ask) return;
       try {
-        const r = await props.ask(spotSystem(v, alt, uName, pool, pool.map(props.briefFor)), SPOT_SHAPE, pool[0].id);
+        const r = await props.ask(spotSystem(v, alt, uName, pool, pool.map(props.briefFor)), SPOT_SHAPE, pool[0].id, v.img || "");
         arr(r && r.spots).forEach(d => {
           const c = d && pool.find(x => x.name === S(d.name)); if (!c) return;
           const cm = S(d.comment).slice(0, 300);
@@ -799,7 +799,7 @@
       if (!pool.length) { patchV(v.id, x => Object.assign({}, x, { likes: Math.floor(Math.random() * 40), plays: Math.floor(Math.random() * 400) })); return; }
       setBusy("post");
       try {
-        const r = await props.ask(mineSystem(v, uName, pool, pool.map(props.briefFor), co, cpChar ? { name: cpChar.name, handle: cps[cpId].handle } : null, sameChar && !onAlt ? { name: sameChar.name, scene: d.same.scene } : null), (co || cpChar) ? MINE_SHAPE.replace(/\}$/, ',"crowd":[{"name":"","text":""}]}') : MINE_SHAPE, pool[0].id);
+        const r = await props.ask(mineSystem(v, uName, pool, pool.map(props.briefFor), co, cpChar ? { name: cpChar.name, handle: cps[cpId].handle } : null, sameChar && !onAlt ? { name: sameChar.name, scene: d.same.scene } : null), (co || cpChar) ? MINE_SHAPE.replace(/\}$/, ',"crowd":[{"name":"","text":""}]}') : MINE_SHAPE, pool[0].id, v.img || "");
         const names = pool.map(c => c.name);
         const cms = arr(r && r.comments).filter(x => x && names.indexOf(S(x.name)) >= 0 && S(x.text))
           .map(x => { const c = pool.find(cc => cc.name === S(x.name)); return { id: uid("cm"), name: S(((dbRef.current.accounts || {})[c.id] || {}).handle) || c.name, text: S(x.text).slice(0, 300), by: "char", charId: c.id, ts: Date.now() }; });

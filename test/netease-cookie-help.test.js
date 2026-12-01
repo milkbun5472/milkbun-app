@@ -12,3 +12,10 @@ test("填 Cookie 那栏底下有怎么拿：先扫码，扫不了再从浏览器
   assert.match(seg, /找名字是 MUSIC_U 的那一行/);
   assert.match(seg, /粘进「配账号 Cookie」那一栏/);
 });
+
+// 她 2026-12-01「这个攻略没写好，没说怎么弄 cookies」：接口那块的步骤里也写手贴 Cookie
+require("node:test")("接口攻略里有手贴 Cookie 那一步", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "../js/screens-ui.js"), "utf8");
+  const a = src.indexOf("function NeteaseApiHelp"), body = src.slice(a, src.indexOf("\nfunction ", a + 10));
+  require("node:assert").match(body, /⑥ 扫不了就手贴[^"]*MUSIC_U/);
+});

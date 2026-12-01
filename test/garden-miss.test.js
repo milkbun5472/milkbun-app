@@ -74,7 +74,7 @@ test("记号是能点的，气泡不是——两个不能是同一个东西", ()
 test("他开口那一枪的形状跟别处一样", () => {
   const fn = host.slice(host.indexOf("async function missLine"), host.indexOf("root.FairyGardenService"));
   assert.match(fn, /\[\{ role: "user", content: "他开口。" \}\]/);
-  assert.match(fn, /maxTokens: 12000/, "不许低于 8000（施工规则/max-tokens-floor.md）");
+  assert.match(fn, /^(?![\s\S]*maxTokens:\s*\d)/, "不许低于 8000（施工规则/max-tokens-floor.md）");
   assert.match(fn, /roleContext\(character, profile, mainline\)/, "人设那一份走公共的，不在这儿另写");
   assert.match(fn, /sharedStyle\(\)/);
   // 报错要带上模型真回了什么，不然没法查

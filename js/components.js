@@ -1526,7 +1526,7 @@ function PhoneLockScreen({ lock, character, wallpaper, onGoChat, onForce }) {
               h("div", { className: "flex items-center justify-between", style: { gap: 8 } },
                 h("span", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", fontWeight: 600, color: white } }, nm),
                 h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: soft, flexShrink: 0 } }, ago)),
-              h("div", { "data-wk": "phonelocktext", style: { marginTop: 3, fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.55, color: white, wordBreak: "break-word" } }, ln))))),
+              h("div", { "data-wk": "phonelocktext", style: { marginTop: 3, fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.55, color: white, wordBreak: "break-word" } }, transShow(ln)))))),
       h("div", { "data-wk": "phonelocksub", style: { flexShrink: 0, marginTop: 8, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: soft, textAlign: "center", lineHeight: 1.7 } }, "只有跟" + nm + "的聊天进得去，哄好了TA会自己解开"),
       h("div", { style: { height: 18, flexShrink: 0 } }),
       sure ? h("div", { "data-wk": "phonelockleave", style: { ...glass, width: "100%", maxWidth: 360, borderRadius: 20, padding: 14, boxSizing: "border-box", marginBottom: 14 } },
@@ -4825,7 +4825,7 @@ function MiniPlayer({ song, playing, loading, onOpen, onToggle, onNext, onPrev, 
         h("div", { "data-wk": "block", style: { width: 3, height: 3, borderRadius: 999, background: "#f7f1e5", boxShadow: "0 0 0 1px rgba(0,0,0,.35)" } }))),
     // 歌名至少留 64px（她 2026-11-02：加了「上一首」就看不到歌名了——原来 minWidth:0，按钮一多先把它挤成零宽）
     !folded && h(React.Fragment, null, h("div", { "data-wk": "miniplayertitle", style: { flex: "1 1 auto", minWidth: 64, maxWidth: 118, marginLeft: 3 } },
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(song.title) : song.title)),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, song.title),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog || skinAlpha(ink, "8a"), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, song.artist || "")),
     // 上一首（群里 2026-11-02「能不能加一个上一首」）：跟下一首一个样子，镜过来
     onPrev ? h("button", { "aria-label": "上一首", onPointerDown: e => e.stopPropagation(), onClick: e => btnStop(e, onPrev), className: "active:opacity-60 shrink-0 flex items-center justify-center", style: { width: 28, height: 30 } },
@@ -6160,6 +6160,7 @@ function stkTapeBg(type, tone) {
 // 胶带和自传图的宽度是【格子的百分比】，摆进 34px 的小方块里就只剩十几像素——
 // 看着不像胶带像一小段渣。预览里把它们撑满，画的还是同一个组件、同一份样式。
 function HomeSticker({ s, t, preview }) {
+  // 贴纸上的字是她自己写的，原样摆、不挂译文（她 2026-12-01「我的 my life 怎么又好了」：桌面装饰那次没把贴纸一起收）
   const k = homeStickerScale(s), tone = s.tone || "#8a6f52";
   // 一条长胶带歪几度，占的纵向高度就多出 宽×sinθ ——照 5px 的边距摆，上沿会被切平一道。
   // 这跟 v63.84 拍立得被切掉角是同一件事：**转过角的东西要按转完之后的框来留位置**。
@@ -6213,14 +6214,14 @@ function HomeSticker({ s, t, preview }) {
       padding: Math.round(3 * k) + "px " + Math.round(8 * k) + "px", background: stkA("#f6f1e6", .9),
       fontFamily: F_BODY, fontSize: Math.round(9 * k), lineHeight: 1.45, color: stkA(tone, 1), letterSpacing: ".08em",
       whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
-      (typeof transShow === "function" ? transShow(s.text || "第 01 号") : s.text || "第 01 号")), { maxWidth: preview ? "98%" : "86%" });
+      (s.text || "第 01 号")), { maxWidth: preview ? "98%" : "86%" });
   }
   if (s.type === "strip") {                       // 撕边纸条：上下两边是撕的，字随她写
     return wrap(h("div", { style: { background: stkA("#f2ebdd", .94), color: stkA(tone, 1),
       clipPath: "polygon(0 8%,6% 0,32% 6%,58% 0,84% 6%,100% 0,100% 92%,88% 100%,62% 94%,36% 100%,12% 94%,0 100%)",
       padding: Math.round(6 * k) + "px " + Math.round(9 * k) + "px", fontFamily: F_BODY,
       fontSize: Math.round(9.5 * k), lineHeight: 1.4, letterSpacing: ".03em", whiteSpace: "nowrap",
-      overflow: "hidden", textOverflow: "ellipsis" } }, (typeof transShow === "function" ? transShow(s.text || "　") : s.text || "　")), { maxWidth: preview ? "98%" : "88%" });
+      overflow: "hidden", textOverflow: "ellipsis" } }, (s.text || "　")), { maxWidth: preview ? "98%" : "88%" });
   }
   if (String(s.type).slice(0, 4) === "ico_") {
     const g = String(s.type).slice(4), d = HOME_STICKER_GLYPH[g], fill = HOME_STICKER_FILLED[g];
@@ -6606,6 +6607,7 @@ function dmark(item, fallback) {
   var v = item && typeof item.mark === "string" ? item.mark.trim() : "";
   return v || fallback;
 }
+// 桌面上的字是她自己写的（标题、照片说明）：原样摆，不挂翻译（她 2026-12-01「我自己写的英文为啥也有译文 去掉吧」）
 function HomeDecorItem({ item, preset, now }) {
   const t = useTheme();
   // 底挑成深色（或放了一张图）之后，这一件就按深色画——ink / sub 全跟着走
@@ -7068,7 +7070,7 @@ function HomeDecorItem({ item, preset, now }) {
   }
   return h("div", { style: onGnd({ width: "100%", height: "100%", display: "flex", alignItems: "center", gap: 10, color: ink, minWidth: 0 }) },
     h("div", { style: { fontFamily: "Georgia,serif", fontSize: 35, lineHeight: .7, color: accent, alignSelf: "flex-start", paddingTop: 7 } }, "“"),
-    h("div", { "data-wk": "wtitle", style: { fontFamily: F_DISPLAY, fontSize: 13.5, lineHeight: 1.45, minWidth: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(item.text || "把喜欢的日子，慢慢摆在桌面上。") : item.text || "把喜欢的日子，慢慢摆在桌面上。")));
+    h("div", { "data-wk": "wtitle", style: { fontFamily: F_DISPLAY, fontSize: 13.5, lineHeight: 1.45, minWidth: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (item.text || "把喜欢的日子，慢慢摆在桌面上。")));
 }
 function HomePresetGrid({ value, onChange, allowNative }) {
   const t = useTheme();
@@ -10526,7 +10528,7 @@ function MomentMusic({ music }) {
     h("span", { style: { width: 34, height: 34, borderRadius: 8, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: t.ink, color: t.bg2, fontSize: 15,
       backgroundImage: music.song && music.song.cover ? "url(" + music.song.cover + ")" : "none", backgroundSize: "cover", backgroundPosition: "center" } }, music.song && music.song.cover ? "" : "♪"),
     h("span", { className: "flex-1 min-w-0" },
-      h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, (typeof transShow === "function" ? transShow(music.title) : music.title)),
+      h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, music.title),
       music.artist ? h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, music.artist) : null),
     h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, flexShrink: 0 } }, "▶ 听"));
 }
@@ -10577,6 +10579,8 @@ function MomentCompose({
   // pics0：从聊天多选「发到朋友圈」带过来的那几张（已经是存好的图引用），一进来就配上
   const [withImg, setWithImg] = useState(!!(pics0 && pics0.length));
   const [img, setImg] = useState("");
+  // 没挑真图时，那句画面是当假图片发，还是照它画出来（跟聊天里「只发文字描述／生成我的自拍」同一个分法）
+  const [imgMode, setImgMode] = useState("describe");
   // 从相册选的真图，一次最多 9 张；只有一张时照旧走 image 那一格
   const [pics, setPics] = useState(() => (pics0 || []).slice(0, 9));
   const [vis, setVis] = useState("all");
@@ -10619,6 +10623,7 @@ function MomentCompose({
     onPost({
       content: body,
       image,
+      genImage: !realPics.length && imgMode === "gen",
       images: realPics.length > 1 ? realPics : null,
       visibleTo: vis === "pick" ? [...new Set([...sel, ...remind])] : null,   // 提醒了谁，谁就得看得见
       hiddenFrom: vis === "hide" ? sel.filter(id => !remind.includes(id)) : null,
@@ -10700,10 +10705,14 @@ function MomentCompose({
           pics.map((d, i) => h("div", { key: i, className: "relative", style: { width: 72, height: 72 } },
             h("img", { src: typeof resolveImg === "function" ? resolveImg(d) : d, style: { width: 72, height: 72, objectFit: "cover", borderRadius: 8, display: "block" } }),
             h("button", { "aria-label": "去掉这张", onClick: () => setPics(p => p.filter((_, j) => j !== i)), className: "absolute active:opacity-70", style: { top: -8, right: -8, width: 24, height: 24, borderRadius: 999, background: t.ink, color: "#fff", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", display: "flex", alignItems: "center", justifyContent: "center" } }, "×"))))
-      : h("input", {
+      : h("div", null,
+    h("div", { "data-wk": "mocomposeimgmode", className: "flex gap-2 mb-2", style: { background: t.bg, borderRadius: 11, padding: 4 } },
+      [["describe", "只发文字描述"], ["gen", "照这句画出来"]].map(([id, label]) => h("button", { key: id, "data-on": imgMode === id ? "1" : "0", onClick: () => setImgMode(id), className: "flex-1 active:opacity-75",
+        style: { padding: "8px 5px", borderRadius: 8, border: "none", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: imgMode === id ? 700 : 400, color: imgMode === id ? t.bg2 : t.fog, background: imgMode === id ? t.ink : "transparent" } }, label))),
+    h("input", {
     value: img,
     onChange: e => setImg(e.target.value),
-    placeholder: "写一句画面（配了图像 API 会照这句画出来），或者点上面从相册选真图",
+    placeholder: imgMode === "gen" ? "写一句画面，发出去就照这句画（要配好图像 API）" : "这张图里拍到了什么（发出去是一张只有描述的照片）",
     className: "w-full outline-none px-3 py-2 mb-2 rounded-lg",
     style: {
       fontFamily: F_BODY,
@@ -10712,7 +10721,7 @@ function MomentCompose({
       color: t.ink,
       border: `1px solid ${t.line}`
     }
-  })),
+  }))),
   withLoc && h("div", { "data-wk": "molocpick", className: "mb-2 flex items-center gap-2" },
     h("span", null, "📍"),
     h("input", { value: loc, onChange: e => setLoc(e.target.value), maxLength: 40, placeholder: locBusy ? "在找你在哪…" : "写个地方，比如「家楼下的咖啡店」", className: "flex-1 outline-none px-3 py-2 rounded-lg",
@@ -11305,7 +11314,7 @@ function MomentsFeed({
       //   展开走免费优先那条链（Google → MyMemory → 后台线路）。
       //   zhReady＝生成那一轮模型随手给的译文（这个人的聊天设置开了「外语中译」才会有），
       //   有就直接显示、不再花一次翻译；没有也点得动。
-    }, h(TransWho, { id: m.characterId }, h(TransText, { text: m.content, zhReady: m.zh }))), Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image && (isImgRef(m.image) ? h("button", {
+    }, h(TransWho, { id: m.characterId }, h(TransText, { text: m.content, zhReady: m.zh, zhSave: m.id && typeof window.__saveMomZh === "function" ? z => window.__saveMomZh(m.id, null, z) : null }))), Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image && (isImgRef(m.image) ? h("button", {
       onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); },
       "data-wk": "mophoto", "data-kind": "img",
       className: "mt-2.5 block active:opacity-80"
@@ -11408,7 +11417,7 @@ function MomentsFeed({
       }
       // 评论也跟着翻（她 2026-10-03）：外语角色的评论原来只有正文能翻、
       //   评论一句一句躺在那儿读不懂。同一条 TransText，中文照旧零开销。
-    }, "：", h(TransWho, { id: ((characters || []).find(c => c && c.name === cm.author) || {}).id }, h(MomentCommentText, { cm: cm })))))), onMore && /*#__PURE__*/React.createElement("button", {
+    }, "：", h(TransWho, { id: ((characters || []).find(c => c && c.name === cm.author) || {}).id }, h(MomentCommentText, { cm: cm, momId: m.id })))))), onMore && /*#__PURE__*/React.createElement("button", {
       onClick: () => moreBusy !== m.id && onMore(m.id),
       disabled: moreBusy === m.id,
       className: "mt-2 active:opacity-60",
@@ -11534,11 +11543,11 @@ function MomentReshootButton({ momentId, hasDesc, onDone }) {
     onDone, run: () => window.momentGenImage(momentId, false, true) });
 }
 // 顶上的开关：角色发的时候要不要顺手把配图画出来（默认关）。朋友圈 x_momentAutoImg、贴吧 x_forumAutoImg。
-function AutoImgSwitch({ storeKey, color }) {
+function AutoImgSwitch({ storeKey, color, label, def }) {
   const t = useTheme();
-  const [on, setOn] = useState(() => !!loadJSON(storeKey, false));
+  const [on, setOn] = useState(() => !!loadJSON(storeKey, !!def));
   const c = color || (on ? t.ink : t.fog);
-  return h("button", { "data-auto-img": storeKey + ":" + (on ? "on" : "off"), onClick: () => { const n = !on; setOn(n); saveJSON(storeKey, n); }, className: "flex items-center gap-1.5", style: { minHeight: 40, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: on ? t.ink : t.fog } }, h(PGlyph, { k: "album", size: 13, color: on ? t.ink : t.fog }), on ? " 自动配图·开" : " 自动配图·关");
+  return h("button", { "data-auto-img": storeKey + ":" + (on ? "on" : "off"), onClick: () => { const n = !on; setOn(n); saveJSON(storeKey, n); }, className: "flex items-center gap-1.5", style: { minHeight: 40, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: on ? t.ink : t.fog } }, h(PGlyph, { k: "album", size: 13, color: on ? t.ink : t.fog }), " " + (label || "自动配图") + (on ? "·开" : "·关"));
 }
 function MomMuteToggle({ id }) {
   const t = useTheme();
@@ -11549,7 +11558,8 @@ function MomMuteToggle({ id }) {
       style: { minHeight: 40, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, background: "transparent", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: on ? t.accent : t.sub } },
       on ? "已不看 · 点一下恢复" : "不看 TA 的朋友圈"));
 }
-function MomentAutoImgSwitch() { return h(AutoImgSwitch, { storeKey: "x_momentAutoImg" }); }
+// 这颗只管角色发的；她自己发的那条画不画，发的时候在编辑框里挑（群友 2026-12-01「我和角色的能不能分开」）
+function MomentAutoImgSwitch() { return h(AutoImgSwitch, { storeKey: "x_momentAutoImg", label: "TA 们发的自动配图" }); }
 // 「不看 TA 的朋友圈」（群友 2026-10-31）：她这边刷朋友圈时把这几位的藏起来；TA 照常发，TA 那头什么都不知道。
 function momMutedIds() { try { const v = loadJSON("x_momMute", []); return Array.isArray(v) ? v.map(String) : []; } catch (e) { return []; } }
 // 朋友圈个人页（仿微信「我的相册/TA 的朋友圈」）：封面 + 头像 + 签名 + 此人所有动态；me 可发/删/换封面
@@ -11616,7 +11626,7 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
 
   const momentRow = m => h("div", { key: m.id, "data-wk": "moprofilepost", "data-top": m.top ? "1" : "0", className: "px-5 py-4", style: { borderBottom: "1px solid " + t.line } },
     m.top ? h("div", { "data-wk": "momtoptag", style: { display: "inline-block", marginBottom: 6, padding: "1px 7px", borderRadius: 4, border: "1px solid " + t.accent, color: t.accent, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))" } }, "置顶") : null,
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink, whiteSpace: "pre-wrap" } }, h(TransWho, { id: isMe ? null : m.characterId }, h(TransText, { text: m.content, zhReady: m.zh }))),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink, whiteSpace: "pre-wrap" } }, h(TransWho, { id: isMe ? null : m.characterId }, h(TransText, { text: m.content, zhReady: m.zh, zhSave: m.id && typeof window.__saveMomZh === "function" ? z => window.__saveMomZh(m.id, null, z) : null }))),
     Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image ? (isImgRef(m.image)
       ? h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2.5 block active:opacity-80" }, h("img", { src: resolveImg(m.image), style: { maxWidth: 160, maxHeight: 160, borderRadius: 10, display: "block" } }))
       : h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2 flex items-center gap-2 px-3 py-2 active:opacity-70", style: { background: wxGrey(t), borderRadius: 10, border: "1px solid " + t.line } }, h(PGlyph, { k: "album", size: 16, color: t.fog }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "[图片] 点开看描述"))) : null,
@@ -11635,7 +11645,7 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
     // 赞和评论收进同一个灰底框，跟微信一样：上面一行赞，一道细线，下面是评论（她 2026-11-15「回复做个框」）
     (momLikers(m, profile).length || (m.comments && m.comments.length)) ? h("div", { "data-wk": "mocomments", className: "mt-2.5 rounded-lg px-3 py-2", style: { background: wxGrey(t) } },
       momLikers(m, profile).length ? h("div", { className: "flex items-center gap-1.5", style: (m.comments && m.comments.length) ? { paddingBottom: 6, marginBottom: 4, borderBottom: "1px solid " + t.line } : undefined }, h(IHeart, { size: 12, color: t.accent, filled: true }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, momLikers(m, profile).map(x => momentDisplayName(characters, x)).join("、"))) : null,
-      (m.comments && m.comments.length) ? m.comments.map((cm, i) => h("div", { key: i, className: "active:opacity-60", onClick: () => { const me = (profile && profile.name) || "我"; if (cm.author && !cm.mine && cm.author !== me && cm.author !== "我") { setCommenting(m.id); setCReply(cm.author); setCText(""); } }, style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7 } }, h("span", { style: { color: t.tint, fontWeight: 500 } }, momentDisplayName(characters, cm.author)), h("span", { style: { color: t.ink } }, "：", h(MomentCommentText, { cm: cm })))) : null) : null,
+      (m.comments && m.comments.length) ? m.comments.map((cm, i) => h("div", { key: i, className: "active:opacity-60", onClick: () => { const me = (profile && profile.name) || "我"; if (cm.author && !cm.mine && cm.author !== me && cm.author !== "我") { setCommenting(m.id); setCReply(cm.author); setCText(""); } }, style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7 } }, h("span", { style: { color: t.tint, fontWeight: 500 } }, momentDisplayName(characters, cm.author)), h("span", { style: { color: t.ink } }, "：", h(MomentCommentText, { cm: cm, momId: m.id })))) : null) : null,
     commenting === m.id ? h("div", { className: "flex gap-2 mt-2" },
       h("input", { "data-wk": "input", value: cText, onChange: e => setCText(e.target.value), autoFocus: true, placeholder: cReply ? "回复 " + cReply + "…" : "评论…", onKeyDown: e => { if (e.key === "Enter") sendC(m); }, className: "flex-1 outline-none px-3 py-1.5 rounded-full", style: { minWidth: 0, width: 0, fontFamily: F_BODY, fontSize: 16, background: t.bg2, color: t.ink, border: "1px solid " + t.line } }),   // 16 号字：小于 16 苹果一点进去就把整页放大，看着像撑爆（她 2026-11-14）
       h("button", { onClick: () => sendC(m), className: "px-3 rounded-full", style: { flexShrink: 0, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "发")) : null);
@@ -11791,7 +11801,7 @@ function OfflineLogCard({ m, t, sel, onResummarize, onRestore, onUndo }) {
   // 挂点（她 2026-11-10「线下小结是不是没做美化」）：卡本身只挂着公用的 card，加一个 offlog 认出它；标题、正文、底下那几颗也各给一个
   return h("div", { "data-wk": "card", "data-part": "offlog", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub, background: t.bg2, border: "1px dashed " + t.line, borderRadius: 12, padding: "10px 13px", whiteSpace: "pre-wrap", outline: sel ? `2px solid ${t.tint}` : "none", outlineOffset: 2 } },
     h("div", { "data-wk": "offlogtitle", style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: "0.18em", color: t.fog, marginBottom: 5 } }, "线下经过"),
-    h("div", { "data-wk": "offlogtext" }, h(TransText, { text: m.content, zhReady: m.zh })),
+    h("div", { "data-wk": "offlogtext" }, h(TransText, { text: m.content, zhReady: m.zh, zhSave: m.id && typeof window.__saveMsgZh === "function" ? z => window.__saveMsgZh(m.id, null, z) : null })),
     m.transcript ? h("button", { "data-wk": "offlogopen", onClick: e => { e.stopPropagation(); setOpen(o => !o); }, className: "active:opacity-60", style: { display: "block", marginTop: 8, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.tint } }, open ? "▾ 收起完整经过" : "▸ 看完整经过（" + Math.round(String(m.transcript).length / 100) / 10 + "k 字）") : null,
     onResummarize ? h("button", { "data-wk": "offlogredo", onClick: redo, disabled: busy, className: "active:opacity-60 disabled:opacity-40", style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, busy ? "正在重新总结…" : "⟳ 重新总结这一场") : null,
     (onUndo && m.prevSummary && !busy) ? h("button", { "data-wk": "offlogundo", onClick: e => { e.stopPropagation(); requestAppConfirm("换回上一版总结？", "这次重新总结写的卡和它新记下的记忆会撤掉。", onUndo, "换回"); }, className: "active:opacity-60", style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "↶ 换回上一版总结") : null,
@@ -13379,7 +13389,7 @@ function ChatThread({
         fontSize: "calc(10.5px * var(--app-fs, 1))",
         opacity: 0.7
       }
-    }, m.dir === "toChar" ? "转账" : "转账给你"))) : (isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, langHint: m.lang || (!isU && typeof hanLangHintOf === "function" ? hanLangHintOf(character) : "") }))), msgStickOut(m, isU), msgFoot(i, m, !selMode && !m.kind && last && subLine(m))),
+    }, m.dir === "toChar" ? "转账" : "转账给你"))) : (isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && typeof hanLangHintOf === "function" ? hanLangHintOf(character) : "") }))), msgStickOut(m, isU), msgFoot(i, m, !selMode && !m.kind && last && subLine(m))),
     // 她自己那颗也包一层挂点壳：头像框/挂件要叠在壳上（头像本身裁成圆角，叠在里面会被裁掉）——跟 TA 那颗外面的按钮同一个位置
     isU && dsp.myAvatar && h("span", { onClick: meTap, "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 40, radius: 10 })), m.blocked && h(isU && bk.theyBlocked ? "button" : "div", {
       onClick: (isU && bk.theyBlocked) ? () => setUnblockDraft(String(m.content || "")) : undefined,
@@ -15561,12 +15571,14 @@ function HtmlCard({ html }) {
 // 朋友圈评论那一句（群友 2026-10-07：「朋友圈 char 在底下的评论好像翻译不了？只翻译了非 char 的」）：
 //   TA 回人时存的是「回复 某某：正文」——前面那几个汉字让整句被认成「夹了中文、她读得懂」，译键就不出来。
 //   把「回复 某某：」摘出来照原样摆着，只拿后面的正文去认语种、去翻。列表和详情两处共用这一份。
-function MomentCommentText({ cm }) {
+// momId：这条评论在哪条朋友圈下——翻成了把译文写回这条评论（cm.zh），以后不重翻（她 2026-12-01）
+function MomentCommentText({ cm, momId }) {
   const raw = String((cm && cm.text) || "");
+  const zhSave = momId && typeof window !== "undefined" && typeof window.__saveMomZh === "function" ? z => window.__saveMomZh(momId, raw, z) : null;
   // 名字里带括号、空格、符号也认（她 2026-10-21 截图：「回复 我：Who was…」没挂译键）：回复开头、40 字以内第一个冒号为界
   const m = raw.match(/^(\s*回复[^\n]{0,40}?[：:]\s*)([\s\S]*)$/);
-  if (!m || !m[2].trim()) return h(TransText, { text: raw, zhReady: cm && cm.zh });
-  return h(Fragment, null, m[1], h(TransText, { text: m[2], zhReady: cm.zh }));
+  if (!m || !m[2].trim()) return h(TransText, { text: raw, zhReady: cm && cm.zh, zhSave });
+  return h(Fragment, null, m[1], h(TransText, { text: m[2], zhReady: cm.zh, zhSave }));
 }
 // long：长文（思考链）按「英文为主、夹着中文也算」认语种；size：译文字号跟着那一处正文走
 // noModel：免费翻译翻不成就停，不去叫模型（心声那几处）
@@ -15634,7 +15646,7 @@ function transShow(v, zh) {
   return h(TransText, { text: s, zhReady: zh || undefined, ink: "currentColor", inline: true });
 }
 if (typeof window !== "undefined") window.transShow = transShow;
-function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langHint }) {
+function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langHint, zhSave, zhBy }) {
   const [autoShow] = useOnlineTranslationAuto();
   // <#0.4#> 这种停顿记号是念给语音听的，屏幕上一律不摆（群里 2026-10-10 截图：通话里漏了一串）。
   //   全库正文都从这一处画，剥在这儿，单聊、群聊、通话、引用一起管；原文照旧留着给 TTS。
@@ -15658,7 +15670,8 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
   // 重建内部状态；旧异步请求只会结束在旧实例，不能把结果写进新气泡。
   // 译文前头挂一串省略号、原文没有（群友 2026-10-26：模型卡顿时译文开头冒出「…」）：画的时候剥掉
   if (typeof zhReady === "string" && /^\s*(\.{2,}|…+|。{2,})\s*/.test(zhReady) && !/^\s*(\.{2,}|…)/.test(String(text || ""))) zhReady = zhReady.replace(/^\s*(\.{2,}|…+|。{2,})\s*/, "");
-  return h(TransTextState, { key: JSON.stringify([text, !!isU, zhReady || ""]), text, isU, zhReady, ink, autoShow, long, size, noModel, inline, langHint });
+  // key 不再带 zhReady：译文写回消息（zhSave）以后 zhReady 会变，带着它就整个重挂、刚点开的译文当场收起
+  return h(TransTextState, { key: JSON.stringify([text, !!isU]), text, isU, zhReady, ink, autoShow, long, size, noModel, inline, langHint, zhSave, zhBy });
 }
 // ── 长按出菜单：一份公共的（她 2026-09-17 立）─────────────────────────
 // 她原话：**「上下滑的时候很容易误触让那一堆状态栏跳出来然后误触到撤回」**。
@@ -15799,7 +15812,9 @@ function useLongPressMenu(onFire, opts) {
   const endPress = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
   return { startPress: startPress, endPress: endPress };
 }
-function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false, long, size, noModel, inline, langHint }) {
+// zhSave(zh, by)：翻成了就把译文写回那条消息自己身上（她 2026-12-01「做吧宝宝」）——消息在译文就在，不再靠全 app 共用的那份缓存，挤不掉、不重翻。
+//   传了 zhSave 的地方（单聊、群聊、线下台词）翻一次就落进存档；没传的零碎地方照旧只进缓存。zhBy：写回时记下是谁翻的
+function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false, long, size, noModel, inline, langHint, zhSave, zhBy }) {
   const t = useTheme();
   // 包在 TransWho 里、写的人开着「自带中译」：也当直接显示（她 2026-10-17）
   const _whoAuto = typeof transWhoAuto === "function" && transWhoAuto(isU), autoShow = autoShowAll || _whoAuto;
@@ -15816,17 +15831,30 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
   // 缓存里早先翻回来的那份可能是繁体，摆出来前换成简体
   // 译文那一行也剥掉念给语音听的停顿记号（她 2026-11-04 截图：「亲爱的 <#0.5#> 我已经…」）——原文那行 showClean 早剥了，这一行没跟上
   const [zh, setZh] = useState(() => { let z = zhReady || (cached && cached.zh) || ""; if (z && z.indexOf("<#") >= 0 && typeof stripPauseMarks === "function") z = stripPauseMarks(z); if (z && typeof fixGarbledText === "function") z = fixGarbledText(z); return z && typeof toSimplified === "function" ? toSimplified(z) : z; });
-  const [by, setBy] = useState(() => zhReady ? "随消息提供" : (cached && cached.by) || "");
+  const [by, setBy] = useState(() => zhReady ? (zhBy || "随消息提供") : (cached && cached.by) || "");
+  // 随消息来的那份后来才到（写回、模型补交）：接上，不重挂
+  useEffect(() => { if (zhReady) { let z = zhReady; if (typeof toSimplified === "function") z = toSimplified(z); setZh(z); if (zhBy) setBy(zhBy); } }, [zhReady]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   // ⚠️提前 return 必须排在所有 hook 之后：卡在 useEffect 前面就是条件调用 hook，
   // 同一条消息文字一变（编辑过）hook 数量就对不上，React 会当场炸。
   const run = async () => {
-    if (zh || busy) return;
+    // 缓存里翻过的、还没写回这条消息的：点开时顺手写回去（以后就不靠缓存了）
+    if (zh) { if (!zhReady && zhSave) { try { zhSave(zh, by); } catch (e) {} } return; }
+    if (busy) return;
     setBusy(true); setErr("");
     // 长消息走切块版：免费接口是 GET 带 query，整段太长会被截断或直接失败
     // 点「译」翻回来的也换成简体（群里 2026-10-11：「有时候翻译是繁体字」——免费接口翻粤语常回繁体，随消息来的那份上面已经换过）
-    try { const r = await translateLongToZh(text, lang, noModel ? { noModel: true } : undefined); const _z0 = typeof stripPauseMarks === "function" && String(r.zh || "").indexOf("<#") >= 0 ? stripPauseMarks(r.zh) : r.zh; const _z = typeof fixGarbledText === "function" ? fixGarbledText(_z0) : _z0; setZh(typeof toSimplified === "function" ? toSimplified(_z) : _z); setBy(r.by || ""); }
+    try { const r = await translateLongToZh(text, lang, noModel ? { noModel: true } : undefined); const _z0 = typeof stripPauseMarks === "function" && String(r.zh || "").indexOf("<#") >= 0 ? stripPauseMarks(r.zh) : r.zh; const _z = typeof fixGarbledText === "function" ? fixGarbledText(_z0) : _z0; const _zs = typeof toSimplified === "function" ? toSimplified(_z) : _z; setZh(_zs); setBy(r.by || ""); if (_zs && zhSave) { try { zhSave(_zs, r.by || ""); } catch (e) {} } }
+    catch (x) { setErr(String((x && x.message) || x)); }
+    finally { setBusy(false); }
+  };
+  // 重译（她 2026-12-01「配了翻译 api 没刷出来，能不能加个刷新翻译」）：旧译文先留着，不读缓存照现在的设置再翻一遍，翻成了才换掉
+  const redo = async e => {
+    if (e) e.stopPropagation();
+    if (busy) return;
+    setBusy(true); setErr("");
+    try { const r = await translateLongToZh(text, lang, Object.assign({ fresh: true }, noModel ? { noModel: true } : {})); let _z = r.zh || ""; if (_z.indexOf("<#") >= 0 && typeof stripPauseMarks === "function") _z = stripPauseMarks(_z); if (typeof toSimplified === "function") _z = toSimplified(_z); if (_z) { setZh(_z); setBy(r.by || ""); if (zhSave) { try { zhSave(_z, r.by || ""); } catch (e) {} } } }
     catch (x) { setErr(String((x && x.message) || x)); }
     finally { setBusy(false); }
   };
@@ -15847,9 +15875,12 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
     // 夹在一行里的那几处（线下台词、「某某：一句话」）：译文接在原文后面、跟着这一行走，不另起一块——
     //   原来这儿也是一整块，块落在台词那个带底色的 span 里，把这句和后面的字都盖住了（群里 2026-10-22 截图）
     open && inline && h("span", { "data-wk": "translatebody", "data-part": "inline", style: { fontWeight: 400, fontStyle: "normal", background: "none", color: fg, opacity: 0.72, fontSize: "0.92em", marginLeft: 4 } },
-      "（" + (busy ? "翻译中…" : err ? transErrZh(err) : (zh || "没有译文")) + "）"),
+      "（" + (busy ? "翻译中…" : err ? transErrZh(err) : (zh || "没有译文")) + "）",
+      busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译", style: { marginLeft: 3, opacity: 0.55, cursor: "pointer" } }, "↻")),
     open && !inline && h("span", { "data-wk": "translatebody", style: { display: "block", marginTop: 8, paddingTop: 7, borderTop: "1px solid " + (isU ? "rgba(0,0,0,0.13)" : t.line) } },
-      h("span", { style: { display: "block", fontFamily: MONO, fontSize: "calc(8.5px * var(--app-fs, 1))", letterSpacing: "0.25em", color: fg, opacity: 0.45, marginBottom: 4 } }, "译自" + lang + (by ? " · " + by : "")),
+      h("span", { style: { display: "block", fontFamily: MONO, fontSize: "calc(8.5px * var(--app-fs, 1))", letterSpacing: "0.25em", color: fg, opacity: 0.45, marginBottom: 4 } }, "译自" + lang + (by ? " · " + by : ""),
+        // 重译（她 2026-12-01「重译的按钮能不能不会太显眼太丑」）：一个小 ↻ 挂在「译自…」那行末尾，跟那行一样淡
+        busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译", style: { marginLeft: 6, letterSpacing: 0, cursor: "pointer" } }, "↻")),
       h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: size || 14, lineHeight: 1.55, color: fg, opacity: err ? 0.75 : 1, whiteSpace: "pre-wrap" } },
         busy ? "翻译中…" : err ? transErrZh(err) : (zh || "（没有译文）"))));
 }
@@ -16744,7 +16775,7 @@ function CarvedCard({ m, onOpen }) {
       boxShadow: "0 2px 8px rgba(20,18,15,.10)" } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: "0.16em", color: t.fog } }, "刻了一首给你"),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, marginTop: 4, lineHeight: 1.3,
-        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: 4 } }, (typeof transShow === "function" ? transShow(m.title || "（这首）") : m.title || "（这首）")),
+        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingRight: 4 } }, (m.title || "（这首）")),
       m.artist ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2,
         overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, m.artist) : null,
       // B 面刻字：TA为什么送这一首。没写就不占那一行。
@@ -19952,7 +19983,7 @@ function OfflineMode({
   //   offSetTab＝进了哪一类（""＝还在目录那一屏）；offSec＝这一类里展开的是哪一节。
   const [offSetTab, setOffSetTab] = useState("");
   const [offSec, setOffSec] = useState("");
-  const [sMax, setSMax] = useState(os.maxTokens || 4000);
+  const [sMax, setSMax] = useState(os.maxTokens || MAX_OUT);
   const [sMinW, setSMinW] = useState(os.minWords || 0);
   const [sLengthMode, setSLengthMode] = useState(os.lengthMode === "immersive" ? "immersive" : "natural");
   const [sLoose, setSLoose] = useState(os.looseOld !== false);
@@ -20049,7 +20080,7 @@ function OfflineMode({
       // 上限也不是硬性规定，给他们多点输出的机会」——拉到 OUT_CEILING（65535，
       // 中转会自行 clamp 到模型上限）。这是天花板不是花销：按次计费，
       // 给宽了一分钱也多花不到，给窄了才会写一半停住（施工规则/max-tokens-floor）。
-      h(Slider, { value: sMax, min: 1000, max: 65000, step: 1000, onChange: setSMax }))),
+      h(Slider, { value: sMax, min: 1000, max: MAX_OUT, step: 1000, onChange: setSMax }))),
       offShow("write", "once", "只写一遍",
     h("div", { className: "pt-3" },
       h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 } },
@@ -20886,7 +20917,7 @@ function offNovelPeople(chars, meChar, meAccent) {
   const out = (chars || []).filter(Boolean).map(c => ({ names: [c.name, c.remark].filter(n => n && String(n).trim().length >= 1).map(String), color: pick(c.color) }));
   return meC ? out.concat([{ names: [String(meChar.name)], color: meC }]) : out;
 }
-function offBody(t, text, accent, whoId, sayZh, people) {
+function offBody(t, text, accent, whoId, sayZh, people, msgId) {
   // <#0.5#> 停顿记号只给语音用，线下正文里不摆（群里 2026-10-10：「线下听说也会漏」）
   const segs = offSplit(typeof stripPauseMarks === "function" ? stripPauseMarks(text) : text);
   // 粤语台词里有的句子一个粤语专用字都没有（她 2026-10-30 截图：「陸啟架車下晝兩點幾到機場……」没有译键）：
@@ -20907,7 +20938,7 @@ function offBody(t, text, accent, whoId, sayZh, people) {
       color: ink, fontWeight: 600,
       background: "linear-gradient(180deg, transparent 12%, " + offA(ac || t.tint, d ? 0.16 : 0.13) + " 12%, " + offA(ac || t.tint, d ? 0.16 : 0.13) + " 92%, transparent 92%)",
       borderRadius: 2, padding: "0 1px", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone"
-    } }, typeof TransText === "function" ? offSaySentences(x.s).map((sen, k) => h(TransText, { key: k, text: sen, ink: ink, inline: true, size: 13, zhReady: offSayZhOf(sayZh, sen), langHint: _hintOf(sen) })) : x.s); }));
+    } }, typeof TransText === "function" ? offSaySentences(x.s).map((sen, k) => h(TransText, { key: k, text: sen, ink: ink, inline: true, size: 13, zhReady: offSayZhOf(sayZh, sen), zhSave: msgId && typeof window.__saveMsgZh === "function" ? z => window.__saveMsgZh(msgId, sen, z) : null, langHint: _hintOf(sen) })) : x.s); }));
   return whoId && typeof TransWho === "function" ? h(TransWho, { id: whoId }, out) : out;
   // ↑ 引号里那句话是外语时挂「译」（群友 2026-10-20：「线下外语不翻译」）：整段正文是中文叙述、只有台词是外语，
   //   按整段探语种永远探成中文，所以按一句句台词挂。中文台词原样返回、零开销；翻译走免费那条，跟线上气泡同一套。
@@ -21067,7 +21098,7 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
       editing ? editBox : (m.kind === "photo"
         ? h("div", { style: { maxWidth: 300 } }, h(PhotoCard, { m: m, mine: isUser, max: 300, onOpen: () => setPhotoView(m) }))
         : offBody(t, m.content, isUser ? (t.accent || meChar.color) : ((spk && spk.color) || t.tint), isUser ? null : (spk && spk.id), isUser ? null : m.sayZh,
-          isNovel && cast.length ? offNovelPeople(cast.map(o => o.c), meChar, t.accent) : null)),
+          isNovel && cast.length ? offNovelPeople(cast.map(o => o.c), meChar, t.accent) : null, isUser ? null : m.id)),
       photoView ? h(PhotoSheet, { m: photoView, toast: window.__toast, onClose: () => setPhotoView(null) }) : null,
       // 整段小说：头像框点开是一排在场的人，点谁就在下面露出谁的心声
       (isNovel && castOpen && cast.length) ? h("div", { "data-wk": "offcastpick", className: "flex flex-wrap gap-2 mt-3" },
@@ -21188,7 +21219,7 @@ function GroupOfflineMode({
   const [sFace, setSFace] = useState(os.font && typeof os.font === "object" ? os.font : { body: "", display: "" });   // 这一场群见面的字
   // 群线下没设过时的默认（v73.01 从 3200 抬到 12000）：3200 写七个人的戏不够，
   // 四段就满了——她那边早拉满所以没事，别人一次都没进过这页（engine 那头同一个数）。
-  const [sMax, setSMax] = useState(os.maxTokens || 12000);
+  const [sMax, setSMax] = useState(os.maxTokens || MAX_OUT);
   const [sMinW, setSMinW] = useState(os.minWords || 0);
   // 篇幅模式（她 2026-09-26：单聊有的给群聊也加上），存档键和单聊同名 lengthMode
   const [sLengthMode, setSLengthMode] = useState(os.lengthMode === "immersive" ? "immersive" : "natural");
@@ -21369,7 +21400,7 @@ function GroupOfflineMode({
         h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "单次输出上限"),
         h("span", { style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, sMax + " tok")),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 10 } }, "多人线下一次要写好几个人的戏，容易被截断——比单聊调高些（模型也要支持）。这是天花板不是硬性要求：给宽了不会逼着把简单场景写长，给窄了才会写一半停住。"),
-      h(Slider, { value: sMax, min: 1000, max: 65000, step: 1000, onChange: setSMax }))),
+      h(Slider, { value: sMax, min: 1000, max: MAX_OUT, step: 1000, onChange: setSMax }))),
       gShow("write", "floor", "输出下限（约字数）",
     h(WordFloorSection, { value: sMinW, onChange: setSMinW, title: "输出下限（约字数）",
       note: "让每次至少写这么多字（>0 生效）。" })),
@@ -22429,7 +22460,7 @@ function GroupThread({
         WebkitUserSelect: "none",
         WebkitTouchCallout: "none"
       }, (cardLayout(m.content) || {}).bubble)
-    }, cardLayout(m.content) ? null : bubbleSticker(isU), msgStickEl(m, isU), m.recalled ? m.content : isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, langHint: m.lang || (!isU && m.senderId && typeof hanLangHintOf === "function" ? hanLangHintOf(memberById(m.senderId)) : "") })), msgStickOut(m, isU), msgFoot(i, m, !m.recalled && subLine(m))), isU && gsp.showMyAvatar && h("span", { "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 34, radius: 8 }))));
+    }, cardLayout(m.content) ? null : bubbleSticker(isU), msgStickEl(m, isU), m.recalled ? m.content : isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && m.senderId && typeof hanLangHintOf === "function" ? hanLangHintOf(memberById(m.senderId)) : "") })), msgStickOut(m, isU), msgFoot(i, m, !m.recalled && subLine(m))), isU && gsp.showMyAvatar && h("span", { "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 34, radius: 8 }))));
   }).flatMap((row, i) => {
     // 思考链画在这一组回复的上方（和单聊、线下同一个组件、同一个位置）。
     // 群聊一次调用写完所有人，所以它挂在这一轮最先冒出来的那条上（v56.75）。
@@ -23735,7 +23766,7 @@ function ChannelEditPage({ space, channel, allChars, noMem: noMem0, spectate: sp
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, "只给这里的人知道"),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.5 } }, shareM
           ? "开着：这里的人去了别的频道，心里还记着这边最近聊了什么，当着别人不提；别的人看不到这里。几个人的话是一起写的，偶尔有人会表现得像是知道。"
-          : "关着：别的频道谁都不带这里的事。")),
+          : "关着：别的频道谁都不带这里的事（各人回到自己的单聊照样知道）。")),
       h(Toggle, { on: shareM, onChange: v => setShareM(v), color: t.accent })) : null,
     // 不影响记忆（她 2026-11-20）：就是这个群的「记忆互通」关着——不进记忆库、不改好感和状态、别处也看不到
     h("div", { "data-wk": "chnomem", "data-on": noMem ? "1" : "0", className: "flex items-center justify-between gap-3", style: { padding: "10px 12px", background: t.bg2, borderRadius: 10, marginBottom: 18 } },

@@ -933,7 +933,13 @@ function idbKeep(name, ver, upgrade) {
     const k = name + "@" + ver;
     if (_idbPool[k]) return res(_idbPool[k]);
     const rq = indexedDB.open(name, ver);
-    rq.onupgradeneeded = () => { try { if (upgrade) upgrade(rq.result); } catch (e) {} };
+    // oldVersion===0 ＝【这个库这台机器上原来没有】。开机那道「这不是新档」的闸就靠它分辨
+    //   「真·第一次用」和「用过、但东西读不出来了」（她 2026-12-01 群里那位：卡了一下之后
+    //   存档、线路、API 全空，看着跟新档一样）。只记一个布尔，不改这一层任何行为。
+    rq.onupgradeneeded = (ev) => {
+      try { if (!ev || ev.oldVersion === 0) { window.__idbFresh = window.__idbFresh || {}; window.__idbFresh[name] = true; } } catch (e) {}
+      try { if (upgrade) upgrade(rq.result); } catch (e) {}
+    };
     rq.onsuccess = () => {
       const db = rq.result;
       _idbPool[k] = db;

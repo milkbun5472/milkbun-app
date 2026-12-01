@@ -19,10 +19,12 @@ test("群 → 私聊：dm 能力要说清「别放空炮」，并真的落进私
   assert.match(app, /if \(gDmList\.length && spk && !\(blocksRef\.current\[spk\.id\] && \(blocksRef\.current\[spk\.id\]\.iBlocked \|\| blocksRef\.current\[spk\.id\]\.theyBlocked\)\)\)/);
 });
 
-test("私聊 → 群：只挑最近有动静的共同群，没共同群就不开这能力", () => {
+test("私聊 → 群：按最近有动静排出几个共同群（默认最近那个），没共同群就不开这能力", () => {
   const seg = app.slice(app.indexOf("const _myGroups"), app.indexOf("const capabilityHint"));
   assert.match(seg, /\(g\.memberIds \|\| \[\]\)\.includes\(char\.id\)/, "得是他真的在的群");
-  assert.match(seg, /\.sort\(\(a, b\) => _gLast\(b\) - _gLast\(a\)\)\[0\] \|\| null/, "挑最近有动静的那个");
+  // 2026-12-01：几个群都列给他挑（toGroupWhere），不填就是最近有动静的那个
+  assert.match(seg, /\.sort\(\(a, b\) => _gLast\(b\) - _gLast\(a\)\)\.slice\(0, 6\);/);
+  assert.match(seg, /const toGroupTarget = _gCands\[0\] \|\| null;/, "默认最近有动静的那个");
   assert.match(seg, /if \(toGroupTarget\) \{/, "没共同群就不开");
   // 公开发言，绝不能把私事带过去——这条是 knownBy 那套隐私工作的延续
   assert.match(seg, /只属于你和 " \+ uName \+ " 之间的私事、你俩的关系、TA 私下跟你说的话，一个字都不许写进去/);

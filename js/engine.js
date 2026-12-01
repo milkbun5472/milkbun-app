@@ -245,7 +245,6 @@ function embApiReady() { const c = loadEmbApi(); return !!(c.enabled && c.baseUr
 // ============================================================
 function memVecHash(s) { let h = 5381; s = String(s || ""); for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + s.length; }
 function idbVecUp(db) { if (!db.objectStoreNames.contains("vec")) db.createObjectStore("vec"); }
-function idbVecOpen() { return idbKeep("x_memvec", 1, idbVecUp); }
 function idbVecWith(run) { return idbWith("x_memvec", 1, idbVecUp, run); }
 async function idbVecPut(k, val) { return idbVecWith(db => new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
 async function idbVecDel(k) { return idbVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
@@ -433,7 +432,6 @@ function cosSim(a, b) {
 // 没预热/没开 embedding → 行为与旧版完全一致。正则词条不参与语义召回（正则是刻意的精确扳机）。
 // ============================================================
 function loreEntryEmbedText(e) { return (((e.title || "") + " " + ((e.keyword || "").split(/[,，、|]/).join(" ")) + " " + String(e.payload || "")).trim()).slice(0, 420); }
-function idbLoreVecOpen() { return idbKeep("x_lorevec", 1, idbVecUp); }
 function idbLoreVecWith(run) { return idbWith("x_lorevec", 1, idbVecUp, run); }
 async function idbLoreVecPut(k, val) { return idbLoreVecWith(db => new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
 async function idbLoreVecDel(k) { return idbLoreVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
@@ -877,7 +875,7 @@ if (typeof window !== "undefined") window.CallLog = CallLog;
 // 「在干嘛」认不出来时按【是谁叫的】认（她 2026-10-09：「其他的也来慢慢补吧」）：
 //   一百多处调用不一处处手写，在进 callAI／runProbe 那一刻看一眼调用栈——先认函数名，再认文件。
 //   新加一处调用、表里没有，就显示「其他」；看见哪个常出现就往这两张表里补一行。
-const CALL_FN_LABEL = Object.freeze({"generateEssay": "日记·随记", "saveTemperamentAnchors": "写性格·定锚", "onDuelChat": "集邮·对局时聊天", "cameraGenFit": "相机·配一套衣服", "cameraWriteShot": "相机·写一版画面", "cameraLook": "相机·给TA看", "cameraShare": "相机·发给TA", "tripPlan": "相机·旅行排行程", "tripCard": "相机·旅行明信片", "tripMore": "相机·旅行回信／手账", "moviePlan": "相机·电影剧本", "moviePoster": "相机·电影海报", "movieScene": "相机·电影剧照", "moviePremiere": "相机·电影首映", "worldsPlan": "相机·平行人生", "worldCard": "相机·平行人生写真", "worldMore": "相机·平行人生", "onGenAlt": "小号房·起小号", "onGenPatSig": "拍一拍后缀", "replyDrawerMine": "情侣空间·抽屉回信", "peekDailyEnsure": "查手机·日常联系人", "writeBdayLetter": "生日信", "openBdayPlan": "生日计划", "suggestGroupName": "起群名", "drawLuckyChat": "幸运字符", "stampBeg": "集邮·生日池讨卡", "stampWriteSmall": "集邮·写小卡", "stampWriteSSR": "集邮·写 SSR", "stampInner": "集邮·SSR 换他视角重读", "stampExtra": "集邮·加一面", "stampReshot": "集邮·重拍", "stampPoke": "集邮·戳卡面", "genMyWeek": "我的一周", "regenCharAlt": "论坛·重起小号", "askForumWechat": "论坛·要微信", "spaceHomeTa": "情侣空间·TA 动手", "spaceBookTa": "情侣空间·TA 动笔", "collageArrange": "拼贴·TA 摆", "collageLook": "拼贴·TA 看看动几下", "collageChoose": "拼贴·TA 挑一个", "collageDraft": "拼贴·TA 起稿", "tripBookSearch": "旅行·查机票酒店", "comicFromMessages": "聊天变漫画", "coverCopy": "封面上的字", "studioShoot": "照相馆·拍", "replyToQA": "情侣问答·回答", "pickEmoteNine": "表情包·挑九宫格", "pickMyEmoteNine": "表情包·挑我的九宫格", "extractMemories": "记忆·提取", "extractGroupMemories": "记忆·群聊提取", "splitMemoryToEntries": "记忆·拆条", "generateRelation": "生成关系", "generateMyNpc": "生成我的配角", "generateNpcs": "生成配角", "generateNpc": "生成配角", "generateOfflineGroup": "群线下", "oocAsk": "场外问一句", "oocAskGroup": "群里场外问一句", "generateDiary": "日记", "gachaRedeem": "抽卡兑换", "mkThread": "查手机·聊天记录", "desireTendAllToday": "念头", "sendForumPM": "论坛私信", "openAnon": "匿名提问", "makeupOpen": "和好间", "callSend": "通话", "askYesNo": "问TA答不答应", "askAnonMe": "匿名提问", "_replyTurn": "聊天回复", "wearMatch": "穿搭", "watchKnock": "一起看", "unlinkCouple": "解除情侣", "tripPlanGen": "旅行行程", "summarizeChatRoom": "小房间小结", "schedMaybeSelfRevise": "日程自己改", "runProbeRetry": "重试", "routeWorld": "地图路线", "rerollCoupleQA": "情侣问答", "requestKinshipRaise": "亲属卡加额度", "replyGroup": "群聊", "refreshAnonPersona": "匿名主页", "reactToUserMoment": "回你的朋友圈", "radioAsk": "电台", "pinWishAsChar": "愿望板", "openAnonBox": "匿名箱", "observeRelationshipBShadow": "关系观察", "notifyChapterToChars": "同人文通知", "myClosetGen": "我的衣柜", "momentReplies": "朋友圈评论", "makeupSay": "和好间", "leaveInCoupleSpace": "情侣空间留言", "leaveAtHis": "去TA那儿留言", "ifOpen": "另一种我们", "ifAdvance": "另一种我们", "handPhoneTo": "给TA看手机", "generateTemperamentDraft": "写性格", "genWorldNodes": "地图", "genWorld": "地图", "genWhisper": "悄悄话", "genWeekSpend": "一周消费", "genWatchSession": "一起看", "genWalletProfile": "钱包档案", "genTimelineMusing": "时光轴感慨", "genTakeout": "外卖", "genSnoop": "查手机", "genShop": "购物", "genScheduleWeek": "一周日程", "genScheduleDay": "日程", "genPollVotes": "群投票", "genPhoneApp": "查手机", "genPhoneAll": "查手机", "genNetizenQ": "网友提问", "genMoment": "朋友圈", "genLetterReply": "情书回信", "genGiftThought": "礼物心声", "genExDiaryReply": "交换日记", "genDwellPlace": "住处", "genDateOutfits": "约会穿搭", "genDailySpend": "每日消费", "genCoupleRecall": "情侣回忆", "genCoupleLetter": "情书", "genCoupleDisc": "情侣唱片", "genClosetMore": "衣柜", "genCharPlaylist": "TA的歌单", "genCarrySection": "随身物品", "genCarryAll": "随身物品", "genCalMonth": "日历", "genAnonMe": "匿名主页", "gazeCall": "Ta 眼里", "gardenPlantGen": "种花", "ensureCharForumMeta": "论坛主页", "endCall": "通话小结", "desireMuseFor": "念头", "decidePayLater": "代付", "decideGroupPayLater": "群代付", "charReceiveGiftReact": "收到礼物", "brewAnonPool": "匿名箱", "blockedReaction": "拉黑反应", "backfillMemEmotion": "记忆补情绪", "autoForumForChar": "论坛发帖", "autoBuryCapsuleForChar": "时光胶囊", "astroSignSweep": "星盘", "askAnon": "匿名提问", "answerCoupleQA": "情侣问答", "_pageTheme": "页面配色", "summarizeGroup": "总结群聊", "summarizeChatBlock": "总结聊天", "summarizeChat": "总结聊天", "scenePhotoBrief": "线下照片", "offlineSummaryCall": "线下小结", "offlineRewriteScene": "线下改写", "naiTagsFor": "生图标签", "jpKanaReading": "日文注音", "generateDiaryComment": "日记评论", "_transModel": "翻译", "probeAs": "直播", "probeMany": "直播", "askStranger": "刷视频", "probeStranger": "刷视频", "onSummarizePin": "回忆卡", "onRecall": "回忆卡", "onConnect": "电台", "onStudio": "电台", "onWheelReact": "转盘", "phoneCalendarFor": "查手机·日历", "genForumBoard": "论坛", "loadForumComments": "论坛评论", "genMoreComments": "论坛评论", "refreshForumPMs": "论坛私信", "startForumPM": "论坛私信", "forumMineTick": "论坛", "genRepliesToMe": "论坛回复", "genForumSearch": "论坛搜索"});
+const CALL_FN_LABEL = Object.freeze({"generateEssay": "日记·随记", "saveTemperamentAnchors": "写性格·定锚", "onDuelChat": "集邮·对局时聊天", "cameraGenFit": "相机·配一套衣服", "cameraWriteShot": "相机·写一版画面", "cameraLook": "相机·给TA看", "cameraShare": "相机·发给TA", "tripPlan": "相机·旅行排行程", "tripCard": "相机·旅行明信片", "tripMore": "相机·旅行回信／手账", "moviePlan": "相机·电影剧本", "moviePoster": "相机·电影海报", "movieScene": "相机·电影剧照", "moviePremiere": "相机·电影首映", "worldsPlan": "相机·平行人生", "worldCard": "相机·平行人生写真", "worldMore": "相机·平行人生", "driftShot": "相机·漂流相机", "driftReshoot": "相机·漂流相机重拍", "driftDevelop": "相机·漂流相机冲洗", "tourPlan": "相机·巡演排期", "tourStop": "相机·巡演一站", "tourFinale": "相机·巡演谢幕", "showPlan": "相机·真人秀策划", "showGenres": "相机·真人秀想题材", "showEp": "相机·真人秀一期", "showFinale": "相机·真人秀告白夜", "onGenAlt": "小号房·起小号", "onGenPatSig": "拍一拍后缀", "replyDrawerMine": "情侣空间·抽屉回信", "peekDailyEnsure": "查手机·日常联系人", "writeBdayLetter": "生日信", "openBdayPlan": "生日计划", "suggestGroupName": "起群名", "drawLuckyChat": "幸运字符", "stampBeg": "集邮·生日池讨卡", "stampWriteSmall": "集邮·写小卡", "stampWriteSSR": "集邮·写 SSR", "stampInner": "集邮·SSR 换他视角重读", "stampExtra": "集邮·加一面", "stampReshot": "集邮·重拍", "stampPoke": "集邮·戳卡面", "genMyWeek": "我的一周", "regenCharAlt": "论坛·重起小号", "askForumWechat": "论坛·要微信", "spaceHomeTa": "情侣空间·TA 动手", "spaceBookTa": "情侣空间·TA 动笔", "collageArrange": "拼贴·TA 摆", "collageLook": "拼贴·TA 看看动几下", "collageChoose": "拼贴·TA 挑一个", "collageDraft": "拼贴·TA 起稿", "tripBookSearch": "旅行·查机票酒店", "comicFromMessages": "聊天变漫画", "coverCopy": "封面上的字", "studioShoot": "照相馆·拍", "replyToQA": "情侣问答·回答", "pickEmoteNine": "表情包·挑九宫格", "pickMyEmoteNine": "表情包·挑我的九宫格", "extractMemories": "记忆·提取", "extractGroupMemories": "记忆·群聊提取", "splitMemoryToEntries": "记忆·拆条", "generateRelation": "生成关系", "generateMyNpc": "生成我的配角", "generateNpcs": "生成配角", "generateNpc": "生成配角", "generateOfflineGroup": "群线下", "oocAsk": "场外问一句", "oocAskGroup": "群里场外问一句", "generateDiary": "日记", "gachaRedeem": "抽卡兑换", "mkThread": "查手机·聊天记录", "desireTendAllToday": "念头", "sendForumPM": "论坛私信", "openAnon": "匿名提问", "makeupOpen": "和好间", "callSend": "通话", "askYesNo": "问TA答不答应", "askAnonMe": "匿名提问", "_replyTurn": "聊天回复", "wearMatch": "穿搭", "watchKnock": "一起看", "unlinkCouple": "解除情侣", "tripPlanGen": "旅行行程", "summarizeChatRoom": "小房间小结", "schedMaybeSelfRevise": "日程自己改", "runProbeRetry": "重试", "routeWorld": "地图路线", "rerollCoupleQA": "情侣问答", "requestKinshipRaise": "亲属卡加额度", "replyGroup": "群聊", "refreshAnonPersona": "匿名主页", "reactToUserMoment": "回你的朋友圈", "radioAsk": "电台", "pinWishAsChar": "愿望板", "openAnonBox": "匿名箱", "observeRelationshipBShadow": "关系观察", "notifyChapterToChars": "同人文通知", "myClosetGen": "我的衣柜", "momentReplies": "朋友圈评论", "makeupSay": "和好间", "leaveInCoupleSpace": "情侣空间留言", "leaveAtHis": "去TA那儿留言", "ifOpen": "另一种我们", "ifAdvance": "另一种我们", "handPhoneTo": "给TA看手机", "generateTemperamentDraft": "写性格", "genWorldNodes": "地图", "genWorld": "地图", "genWhisper": "悄悄话", "genWeekSpend": "一周消费", "genWatchSession": "一起看", "genWalletProfile": "钱包档案", "genTimelineMusing": "时光轴感慨", "genTakeout": "外卖", "genSnoop": "查手机", "genShop": "购物", "genScheduleWeek": "一周日程", "genScheduleDay": "日程", "genPollVotes": "群投票", "genPhoneApp": "查手机", "genPhoneAll": "查手机", "genNetizenQ": "网友提问", "genMoment": "朋友圈", "genLetterReply": "情书回信", "genGiftThought": "礼物心声", "genExDiaryReply": "交换日记", "genDwellPlace": "去处", "genDateOutfits": "约会穿搭", "genDailySpend": "每日消费", "genCoupleRecall": "情侣回忆", "genCoupleLetter": "情书", "genCoupleDisc": "情侣唱片", "genClosetMore": "衣柜", "genCharPlaylist": "TA的歌单", "genCarrySection": "随身物品", "genCarryAll": "随身物品", "genCalMonth": "日历", "genAnonMe": "匿名主页", "gazeCall": "Ta 眼里", "gardenPlantGen": "种花", "ensureCharForumMeta": "论坛主页", "endCall": "通话小结", "desireMuseFor": "念头", "decidePayLater": "代付", "decideGroupPayLater": "群代付", "charReceiveGiftReact": "收到礼物", "brewAnonPool": "匿名箱", "blockedReaction": "拉黑反应", "backfillMemEmotion": "记忆补情绪", "autoForumForChar": "论坛发帖", "autoBuryCapsuleForChar": "时光胶囊", "astroSignSweep": "星盘", "askAnon": "匿名提问", "answerCoupleQA": "情侣问答", "_pageTheme": "页面配色", "summarizeGroup": "总结群聊", "summarizeChatBlock": "总结聊天", "summarizeChat": "总结聊天", "scenePhotoBrief": "线下照片", "offlineSummaryCall": "线下小结", "offlineRewriteScene": "线下改写", "naiTagsFor": "生图标签", "jpKanaReading": "日文注音", "generateDiaryComment": "日记评论", "_transModel": "翻译", "probeAs": "直播", "probeMany": "直播", "askStranger": "刷视频", "probeStranger": "刷视频", "onSummarizePin": "回忆卡", "onRecall": "回忆卡", "onConnect": "电台", "onStudio": "电台", "onWheelReact": "转盘", "phoneCalendarFor": "查手机·日历", "genForumBoard": "论坛", "loadForumComments": "论坛评论", "genMoreComments": "论坛评论", "refreshForumPMs": "论坛私信", "startForumPM": "论坛私信", "forumMineTick": "论坛", "genRepliesToMe": "论坛回复", "genForumSearch": "论坛搜索"});
 const CALL_FILE_LABEL = Object.freeze({"health-core": "健康", "netroom": "联机", "netroom-trpg": "联机·跑团", "pomodoro-core": "番茄钟", "fanfic-core": "同人", "impression-core": "印象卡", "ledger-core": "记账", "zhaoying-core": "照影·性格小测", "assistant": "秋秋", "astro": "星盘", "capsule": "时光胶囊", "companion": "桌宠", "debate": "擂台", "dream": "梦境", "dreamjournal": "梦境日记", "fairy-garden": "小世界", "fanfic": "同人文", "games": "小游戏", "health": "健康", "impression": "月度印象", "ledger": "记账", "listen-talk": "一起听", "memo": "备忘录", "pomodoro": "番茄钟", "read": "一起读", "study": "一起学", "style-presets": "文风预设", "tarot": "塔罗", "theater": "小剧场", "trpg": "跑团", "watch": "一起看", "weekly": "周刊"});
 // tag 是调用点自己起的名字：中文直接用；英文那几个翻一下，认不出的不显示（落到「其他」），别把英文摆到她眼前
 const CALL_TAG_LABEL = Object.freeze({ netroom: "联机房间", zhaoying: "照影·性格小测", shike: "时刻", mydaily: "查手机·日常联系人", drawer: "情侣空间·抽屉回信", friendreq: "加好友", stamps: "集邮·信里附言", stampstory: "集邮·剧情闯关", stampshop: "集邮·小店", stamppatrol: "集邮·巡查", stampduel: "集邮·对局", stampdispatch: "集邮·派遣", stampcoach: "集邮·教练", live: "直播", shua: "刷视频", phoneWatch: "查手机", "notif-test": "测试通知", astro: "星盘", tarot: "塔罗", "wh-": "悄悄话", "mom-": "朋友圈", health: "健康" });
@@ -960,23 +958,43 @@ const LONG_WRITE = Object.freeze({ timeout: 600000, stream: true });
 //   认 App 只看这一枪记账用的名字（logLabel／调用栈认出来的／tag），跟调用记录里「干嘛」那一栏是同一个名字。
 //   角色、群单独挑过的专线优先：只有这一枪走的是全局那几条（主模型、线下、后台、小游戏）时才换。
 //   全局那几条的 id 和线路表由 app.js 每次渲染挂在 window.__routeCtx。
+// 输出上限只有一个公共值（她 2026-12-01「为什么这个 maxtk 不是一个公共值而是每次自己新写的」→ 一次收干净）：
+//   数只写在 js/style-presets.js 的 OUT_CEILING 那一处；这里取它，调用处一律不写 maxTokens，没传就拿这个。
+//   只有两种调用处还带自己的数：她在设置里拉的那根条（线下、群线下），和按字数算出来的（同人文每章、写字数的那几处，且都不超过这个值）。
+//   style-presets.js 不在的场合（单独跑测试）才退回同一个数
+const MAX_OUT = (typeof window !== "undefined" && window.StylePresets && window.StylePresets.OUT_CEILING) || 65000;
+if (typeof window !== "undefined") window.MAX_OUT = MAX_OUT;
 const APP_ROUTE_APPS = Object.freeze([
   { key: "moments", zh: "朋友圈", pre: ["朋友圈", "回你的朋友圈"] },
   { key: "stories", zh: "限时动态", pre: ["限时动态"] },
   { key: "forum", zh: "论坛", pre: ["论坛"] },
+  { key: "live", zh: "直播与刷视频", pre: ["直播", "刷视频", "网友提问"] },
+  { key: "anon", zh: "匿名箱", pre: ["匿名"] },
   { key: "stamps", zh: "邮票册", pre: ["集邮"] },
   { key: "camera", zh: "相机", pre: ["相机", "旅行", "照相馆"] },
+  { key: "collage", zh: "拼贴、漫画与表情包", pre: ["拼贴", "聊天变漫画", "封面上的字", "表情包"] },
   { key: "fanfic", zh: "同人文", pre: ["同人"] },
   { key: "theater", zh: "小剧场", pre: ["小剧场"] },
+  { key: "ifworld", zh: "另一种我们", pre: ["另一种我们"] },
   { key: "trpg", zh: "跑团", pre: ["跑团", "联机·跑团"] },
+  { key: "games", zh: "小游戏、擂台与联机", pre: ["小游戏", "擂台", "转盘", "联机", "幸运字符"] },
   { key: "study", zh: "一起学", pre: ["一起学"] },
-  { key: "together", zh: "一起读／看／听", pre: ["一起读", "一起看", "一起听"] },
-  { key: "peek", zh: "查手机", pre: ["查手机", "给TA看手机"] },
+  { key: "together", zh: "一起读／看／听", pre: ["一起读", "一起看", "一起听", "TA的歌单"] },
+  { key: "peek", zh: "查手机", pre: ["查手机", "给TA看手机", "随身物品"] },
+  { key: "dwell", zh: "去处", pre: ["住处", "去处"] },
+  { key: "schedule", zh: "日程与日历", pre: ["日程", "一周日程", "日历", "我的一周"] },
+  { key: "wallet", zh: "钱包、消费与记账", pre: ["钱包", "每日消费", "一周消费", "外卖", "购物", "代付", "群代付", "亲属卡", "记账", "抽卡兑换"] },
+  { key: "closet", zh: "衣柜与穿搭", pre: ["衣柜", "我的衣柜", "穿搭", "约会穿搭"] },
+  { key: "gift", zh: "礼物", pre: ["收到礼物", "礼物心声"] },
   { key: "diary", zh: "日记", pre: ["日记", "交换日记"] },
-  { key: "weekly", zh: "周刊", pre: ["周刊"] },
-  { key: "couple", zh: "情侣空间", pre: ["情侣", "情书"] },
-  { key: "tarot", zh: "塔罗／星盘", pre: ["塔罗", "星盘"] },
-  { key: "memory", zh: "记忆与总结", pre: ["记忆", "总结", "回忆卡"] },
+  { key: "dream", zh: "梦境", pre: ["梦境"] },
+  { key: "weekly", zh: "周刊与月度印象", pre: ["周刊", "月度印象", "印象卡"] },
+  { key: "couple", zh: "情侣空间", pre: ["情侣", "情书", "悄悄话", "时光胶囊", "去TA那儿留言", "愿望板", "和好间", "解除情侣", "生日信", "生日计划"] },
+  { key: "world", zh: "地图与小世界", pre: ["地图", "小世界", "种花", "桌宠"] },
+  { key: "tarot", zh: "塔罗、星盘与小测", pre: ["塔罗", "星盘", "照影"] },
+  { key: "tools", zh: "番茄钟、健康与备忘录", pre: ["番茄钟", "健康", "备忘录"] },
+  { key: "build", zh: "写性格、配角与关系", pre: ["写性格", "生成配角", "生成我的配角", "生成关系", "起群名", "小号房", "文风预设"] },
+  { key: "memory", zh: "记忆与总结", pre: ["记忆", "总结", "回忆卡", "小房间小结", "通话小结", "Ta 眼里", "关系观察", "时光轴感慨", "念头"] },
   { key: "assistant", zh: "秋秋", pre: ["秋秋"] }
 ]);
 function appRouteKeyOf(label) {
@@ -988,7 +1006,7 @@ function appRouteKeyOf(label) {
 function appRouteSwap(p, label, use) {
   if (!p || use === "chat" || use === "offline" || use === "call") return p;
   const key = appRouteKeyOf(label); if (!key) return p;
-  let map = {}; try { map = JSON.parse(localStorage.getItem("x_appRoutes") || "{}") || {}; } catch (e) { return p; }
+  let map = {}; try { map = (typeof loadJSON === "function" ? loadJSON("x_appRoutes", {}) : null) || {}; } catch (e) { return p; }
   const want = map[key]; if (!want) return p;
   const ctx = (typeof window !== "undefined" && window.__routeCtx) || null;
   if (!ctx || !Array.isArray(ctx.defaults) || ctx.defaults.indexOf(p.id) < 0) return p;
@@ -1177,7 +1195,7 @@ async function callAIOnce(p, system, messages, opts) {
   //   maxtokens-floor 那道闸只扫 `maxTokens: 数字` 的写法，扫不到这个 `|| 数字` 的默认值。
   //   于是任何一个忘了传的调用点，都在悄悄拿 2400 跑：思考型模型想完就没配额写正文。
   //   上限是天花板不是花销，给宽了一分钱也多花不到（max-tokens-floor.md）。
-  const maxTokens = opts.maxTokens || 8000;
+  const maxTokens = opts.maxTokens || MAX_OUT;
   // App 内部统一用 imageDataUrls 携带真图；到这里才按各家协议翻译，避免聊天层绑定某一家 API。
   // 图片只在本次请求中展开成 base64，不写回 localStorage。
   const splitDataImage = v => {
@@ -3952,6 +3970,9 @@ function moveDanglingLeads(list) {
       // 「怎么／为什么／难道」「所以／但是／不过……」挂在句尾（她 2026-11-19 截图：「是不是我哪儿弄疼你了怎么」「你突然想试试啊」）：
       //   前面那半句已经说完了（停在了／的／吧／啊／呢／吗这类语气词上），下一泡又是从「你我他她这那」起头的整句，这个词就是下一句的开头
       || (/^(怎么|为什么|难道|所以|但是|可是|不过|然后|而且|结果)/.test(m[2]) && /[了的吧啊呢吗嘛呀哦]$/.test(m[1]) && /^\s*[你我他她它这那咱]/.test(out[i + 1]))
+      // 「怎么」贴在句尾、下一泡是一句问话（她 2026-11-30 截图：「还不嫌弃我上午开不了摆的那种怎么」「问这个是打算按标准自我内卷一下吗」）：
+      //   是反问的起头「怎么，问这个……吗」。前面是「要／想／该／能／会／不知道／你我他」这些能接「怎么」的，才可能是这句自己的结尾，那几种不挪
+      || (/^怎么$/.test(m[2]) && m[1].length >= 4 && !/[要想该能会可知道你我他她它们又还再看说办样么]$/.test(m[1]) && /[吗呢？?]\s*$/.test(out[i + 1]))
       // 「行了／好了／算了／得了」挂在句尾（她 2026-11-28 截图：「这会儿又拿我小时候那张西瓜图来哄人行了」「过来吃饭吧」）：
       //   是下一句的起头，收住话头转到下一件事。前面是「就／也／都／不……」的（「这样就行了」「不用了算了」）是这句自己的结尾，不挪
       // 「好了／得了」紧贴在动词后面多半是补语（「把你哄好了」「做好了」，她 2026-11-28 又一张截图），不算起头；隔着逗号空格的才按起头挪（走下面那道通用的）
@@ -4853,10 +4874,9 @@ async function offlineRewriteScene(p, charName, reference, draft, wireMeta) {
   const numbered = segments.map(s => `[${s.id}] ${s.text}`).join("\n\n");
   const user = `【语言参照·事件与本轮无关】\n${String(reference || "").trim()}\n\n【按编号编辑的唯一草稿】\n${numbered}`;
   const raw = await callAI({ ...p, temperature: 0.2 }, system, [{ role: "user", content: user }], {
-    maxTokens: 12000,
     timeout: 180000,
     wireScope: "offline",
-    wireMeta: { ...(wireMeta || {}), rewriteStage: true }
+    wireMeta: { ...(wireMeta || {}), rewriteStage: true }, logFrom: "线下改写"
   });
   const parsed = extractJSON(raw);
   const items = parsed && Array.isArray(parsed.items) ? parsed.items : null;
@@ -6012,9 +6032,11 @@ function gameChatSummaryContext(msgs) {
 }
 // 把一段群聊浓缩成一条群体记忆（第三人称，供存入记忆库）
 async function summarizeGroup(p, ctx, msgs) {
-  const text = msgs.map(m => (m.role === "user" ? ((ctx.profile && ctx.profile.name) || "用户") : m.role === "narration" ? "【旁白】" : m.senderName || "某人") + ": " + gameChatText(m)).join("\n");
-  const system = "把下面这段群聊浓缩成一句到几句第三人称的记忆，抓住关键事件、谁和谁的互动、达成的约定或情绪转折。简洁、具体、可复用。只输出正文。";
-  return await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【群聊】\n" + text, [{ role: "user", content: "整理这段记录。" }], { maxTokens: 65000 });
+  // 频道里干过的事（贴便利贴、置顶、记账……）是一行提示，不是谁说的话：标成【频道里】，里面的「你」是她
+  const uN = (ctx.profile && ctx.profile.name) || "用户";
+  const text = msgs.map(m => m.role === "system" && (m.kind === "chlink" || m.kind === "chfile") ? "【频道里】" + String(m.content || "").replace(/^你/, uN) : (m.role === "user" ? uN : m.role === "narration" ? "【旁白】" : m.senderName || "某人") + ": " + gameChatText(m)).join("\n");
+  const system = "把下面这段群聊浓缩成一句到几句第三人称的记忆，抓住关键事件、谁和谁的互动、达成的约定或情绪转折；【频道里】那几行是大家在这儿干过的事（贴了什么便利贴、置顶了什么、记了什么账、约了什么、建了改了哪份文件），值得记的一起写进去。简洁、具体、可复用。只输出正文。";
+  return await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【群聊】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "总结群聊" });
 }
 // 从一段对话里抽取结构化记忆条目（自动生成，用户可再编辑/删除）
 async function extractMemories(p, ctx, msgs, opts = {}) {
@@ -6038,7 +6060,7 @@ async function extractMemories(p, ctx, msgs, opts = {}) {
       ? "\n\n【当前还没了结的约定/心事（下面每条前有编号）】若下面对话显示某条确实【已经兑现/完成、问题得到实质解决、或双方明确决定不再继续】，就在输出数组里加一个 RepairGate 候选：{\"resolveOpen\":编号,\"repair_kind\":\"fulfilled|resolved|abandoned\",\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"]}。只道歉、暂时安静、时间过去、情绪缓和都不算修复；证据 ID/原话规则与上面相同。候选还会由本机逐字核验，通过后才软关闭旧条；正文和审计记录永远保留。能确定哪几条就各加一个，没完成的别加：\n" + opts.openList.slice(0, 30).map((s, i) => (i + 1) + ". " + s).join("\n")
       : "") +
     "【输出】只输出合法 JSON 数组，无 markdown：\n[{\"text\":\"一句话事实（开头带主语真名）\",\"tags\":[\"标签1\"],\"v\":0,\"a\":1,\"open\":false,\"ttl_days\":null,\"kind\":\"fact\",\"confidence\":0.9,\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"],\"proposed_action\":\"accept\"}]\n没有值得记的、或全都已记过，就输出 []。";
-  const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { maxTokens: 65000 });
+  const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "记忆·提取" });
   const parsed = extractJSON(raw);
   // resolveOpen 没有 text；必须保留给 RepairGate 做逐字证据核验与软闭环。
   return Array.isArray(parsed) ? parsed.filter(x => x && (x.text || x.resolveOpen != null)) : [];
@@ -6065,7 +6087,7 @@ async function extractGroupMemories(p, ctx, msgs, members, opts = {}) {
       ? "\n【当前还没了结的约定/心事】若本段记录逐字证明某条已经兑现/实质解决/明确放弃，另加 RepairGate 候选：{\"resolveOpen\":编号,\"repair_kind\":\"fulfilled|resolved|abandoned\",\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"]}。道歉、暂时安静、时间过去或情绪缓和不算解决。本机还会逐字核验，通过后只软关闭、绝不删旧条：\n" + opts.openList.slice(0, 30).map((s, i) => (i + 1) + ". " + s).join("\n") + "\n"
       : "") +
     "【输出】只输出合法 JSON 数组，无 markdown：\n[{\"text\":\"一句话事实（带主语真名）\",\"who\":[\"名字\"],\"tags\":[\"标签\"],\"v\":0,\"a\":1,\"open\":false,\"ttl_days\":null,\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"]}]\n没有值得记的、或都已记过，就输出 []。";
-  const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【多人线下记录】\n" + text, [{ role: "user", content: "整理这段记录。" }], { maxTokens: 65000 });
+  const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【多人线下记录】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "记忆·群聊提取" });
   const parsed = extractJSON(raw);
   return Array.isArray(parsed) ? parsed.filter(x => x && (x.text || x.resolveOpen != null)) : [];
 }
@@ -6077,7 +6099,7 @@ async function splitMemoryToEntries(p, ctx, blob) {
     "· 每条一句话、具体；**开头用真名点明主语**（关于用户「" + uName + "」的 / 关于角色「" + charName + "」自己的 / 关于他俩之间的），别把用户的事写成角色自己的。\n" +
     "· 同一件事只留一条，别拆重复。为每条配 1~3 个中文标签。\n" +
     "【输出】只输出合法 JSON 数组：[{\"text\":\"一句话事实（带主语真名）\",\"tags\":[\"标签\"]}]，没有可拆的就 []。";
-  const raw = await callAI(p, system, [{ role: "user", content: "【长期记忆】\n" + String(blob).slice(0, 8000) }], { maxTokens: 12000 });
+  const raw = await callAI(p, system, [{ role: "user", content: "【长期记忆】\n" + String(blob).slice(0, 8000) }], { logFrom: "记忆·拆条" });
   const parsed = extractJSON(raw);
   return Array.isArray(parsed) ? parsed.filter(x => x && x.text) : [];
 }
@@ -6781,7 +6803,8 @@ function momCharSees(m, viewerId) {
 }
 function photoDuoSaid(scene, uName) {
   const t = String(scene || "");
-  if (/合照|合影|两个人|两人|俩人|我们|我俩|咱们|一起|并肩|挽着|搂着|牵着|靠在.{0,4}(?:肩|怀)|抱着(?:她|你)|她|你/.test(t)) return true;
+  // 挽着／搂着／牵着 后面得是个人（她 2026-11-30 截图：「另一手挽着装了玉米和牛柳的购物篮」被当成两人照，把她画进了超市）
+  if (/合照|合影|两个人|两人|俩人|我们|我俩|咱们|一起|并肩|(?:挽|搂|牵)着(?:她|你|我|对方|手|胳膊|腰)|靠在.{0,4}(?:肩|怀)|抱着(?:她|你)|她|你/.test(t)) return true;
   const n = String(uName || "").trim();
   return !!n && n.length >= 1 && t.indexOf(n) >= 0;
 }
@@ -7074,7 +7097,8 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
       if (ap) parts.push(names[i] + "的外貌（务必贴合）：" + ap + "。");
     });
     cast.forEach((x, i) => {
-      const of = String(x.outfit || "").trim();
+      // 多人照里每个人的衣服锁：outfit（这一张写好的）或 photoOutfit（角色设置里锁死的），跟单人照同一个字段（她 2026-12-01「这些他们的服饰！怎么选的」）
+      const of = String(x.outfit || x.photoOutfit || "").trim();
       // 名单里那个「我」（id 为 __me）也要能吃到自己的衣柜，别只有角色有
       const cl = of ? "" : String(x.closet || (x.id === "__me" ? meCloset : "")).trim();
       parts.push(of
@@ -7496,7 +7520,7 @@ const NAI_TAG_SYSTEM = "You convert a Chinese photo brief into a NovelAI (Danboo
 async function naiTagsFor(prompt) {
   const p = naiTagHelperProfile();
   if (!p) throw new Error("NAI 要先把描述翻成标签，但没有可用的文字模型");
-  const raw = await callAI(p, NAI_TAG_SYSTEM, [{ role: "user", content: "Brief:\n" + String(prompt || "").slice(0, 6000) }], { maxTokens: 8000 });
+  const raw = await callAI(p, NAI_TAG_SYSTEM, [{ role: "user", content: "Brief:\n" + String(prompt || "").slice(0, 6000) }], { logFrom: "生图标签" });
   const d = extractJSON(raw) || {};
   const tags = String(d.prompt || "").trim();
   if (!tags || /[一-鿿]{4,}/.test(tags)) throw new Error("没能把描述翻成 NAI 标签：" + String(raw || "").slice(0, 120));
@@ -8468,7 +8492,6 @@ const TTS_VOICES = [
   { id: "audiobook_female_1", name: "温柔叙述·女" }, { id: "presenter_female", name: "女主播" }, { id: "lovely_girl", name: "俏皮女孩" }
 ];
 // ---- 音频缓存 IndexedDB（大二进制不进 localStorage/云同步）----
-function idbAudOpen() { return idbKeep("x_tts", 1, db => { if (!db.objectStoreNames.contains("aud")) db.createObjectStore("aud"); }); }
 function idbAudWith(run) { return idbWith("x_tts", 1, db => { if (!db.objectStoreNames.contains("aud")) db.createObjectStore("aud"); }, run); }
 async function idbAudPut(k, blob) { return idbAudWith(db => new Promise((res, rej) => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
 async function idbAudGet(k) { return idbAudWith(db => new Promise((res, rej) => { const tx = db.transaction("aud", "readonly"); const rq = tx.objectStore("aud").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); })); }
@@ -8637,7 +8660,6 @@ function durableTextNeedsLocalJournal(k) {
     && BIG.indexOf(k) < 0;
 }
 function _txtMirror() { const g = (typeof window !== "undefined") ? window : globalThis; if (!g.__txtMirror) g.__txtMirror = new Map(); return g.__txtMirror; }
-function idbTxtOpen() { return idbKeep("x_txtvault", 1, db => { if (!db.objectStoreNames.contains("txt")) db.createObjectStore("txt"); }); }
 // 大仓库这一下没开成／事务被系统掐断（切后台回来最常见）：再开一次重跑，两次都不成才算真失败。
 //   跟保险箱那层（walWith）是同一个形状、同一个病根；最吃紧的是开机 idbTxtAll 那一下——
 //   它失败一次，界面上就是一台空手机（群友 2026-11-02：「只剩第 28 天，人全没了」）。
@@ -8954,6 +8976,63 @@ async function saveFile(file, opt) {
   setTimeout(function () { URL.revokeObjectURL(href); }, 10000);
   return "download";
 }
+// 一份【很大】的文件落到本地：跟 saveTextFile 走同一条路（原生桥 → 分享面板 → 普通下载），
+// 区别只在于来的是 File 不是字符串——几百 MB 的备份包绝不能先拼成一条 JS 字符串
+// （她 2026-11-30 点「一包 300MB」当场崩）。原生桥那一段按 3MB 切片，切片是从文件上读的，
+// 堆里任何时候只有 3MB。
+async function saveBigFile(file) {
+  const bridge = typeof window !== "undefined" && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeExport;
+  if (bridge && typeof bridge.postMessage === "function") {
+    const CHUNK = 3 * 1024 * 1024;
+    const begun = await bridge.postMessage({ op: "begin", filename: file.name });
+    if (!begun || begun.ok !== true || !begun.id) throw new Error("原生导出没接活（begin 失败）");
+    const id = begun.id;
+    try {
+      for (let i = 0; i < file.size; i += CHUNK) {
+        const piece = await file.slice(i, Math.min(i + CHUNK, file.size)).text();
+        const r = await bridge.postMessage({ op: "chunk", id: id, text: piece });
+        if (!r || r.ok !== true) throw new Error("传到第 " + (Math.floor(i / CHUNK) + 1) + " 片断了");
+      }
+      const done = await bridge.postMessage({ op: "end", id: id, filename: file.name });
+      if (!done || done.ok !== true) throw new Error("原生保存面板没有打开");
+      return "native";
+    } catch (e) {
+      try { bridge.postMessage({ op: "abort", id: id }); } catch (_) {}
+      throw e;
+    }
+  }
+  return saveFile(file);
+}
+if (typeof window !== "undefined") window.saveBigFile = saveBigFile;
+// 一个面板里一次交出好几个文件（群友 2026-11-30：「就是懒得一次次点」）。
+// 手机上连着自动下载是行不通的——浏览器只认她亲手点的那一下，后面的会被悄悄拦掉。
+// 分享面板不受这条管：它一次就能收下一整组文件，在里面点一次「存储到文件」就全落下去。
+// 备好这几份文件要几秒，iPhone 会说「这不是点击换来的」（NotAllowedError），所以跟 saveFile 一样，
+// 先弹一下「准备好了」，她点「存」的那一下再开面板。
+// 回报：shared（面板收下了）／cancel（她自己取消）／null（这条路走不通，叫的人自己退回一个一个存）。
+async function shareFilesBatch(files, opt) {
+  try {
+    if (!files || !files.length) return null;
+    if (typeof navigator === "undefined" || !navigator.share) return null;
+    if (navigator.canShare && !navigator.canShare({ files: files })) return null;
+    const t0 = Date.now();
+    try {
+      await navigator.share({ files: files });
+      return "shared";
+    } catch (e) {
+      if (e && (e.name === "AbortError" || /abort|cancel/i.test(String(e.message || "")))) return Date.now() - t0 > 1000 ? "cancel" : null;
+      if (e && e.name === "NotAllowedError" && !(opt && opt.retried) && typeof requestAppConfirm === "function") {
+        return await new Promise(res => {
+          const ok = requestAppConfirm("这 " + files.length + " 包备好了", "点「存」打开分享面板，在里面选一次「存储到文件」就全存下去了。",
+            () => shareFilesBatch(files, { retried: true }).then(res, () => res(null)), "存", () => res("cancel"), { danger: false });
+          if (!ok) res(null);
+        });
+      }
+      return null;
+    }
+  } catch (e) { return null; }
+}
+if (typeof window !== "undefined") window.shareFilesBatch = shareFilesBatch;
 // 存完了那句话里的「存到哪儿了」（群里 2026-10-28：「谷歌浏览器导出的文档从哪导入」）。
 //   安卓的浏览器走的是普通下载，文件会落进系统的【下载】文件夹；原来只说一句「已导出」，
 //   于是回头要导入时在选择器里到处找。只此一份：各处导出完都问它要这半句。
@@ -9594,7 +9673,7 @@ async function generateRelation(p, a, b, opts) {
     + "（例：「共事八年的老搭档，什么都交给他」）。别写小作文、别加评价。\n"
     + "\n【输出】只输出 JSON，不要代码块：\n"
     + '{"known":true或false（两人是否真认识）,"label":"两边共用的一行标签","aToB":"甲眼里乙是谁，一句","bToA":"乙眼里甲是谁，一句","why":"你判断的依据，一句，给用户看"}';
-  const raw = await callAI(p, sys, [{ role: "user", content: "拟这两个人的关系。" }], { maxTokens: 8000, timeout: 90000 });
+  const raw = await callAI(p, sys, [{ role: "user", content: "拟这两个人的关系。" }], { timeout: 90000, logFrom: "生成关系" });
   const d = parseJSONLoose(raw);
   if (!d || (!d.label && !d.aToB && !d.bToA)) throw new Error("模型没按格式返回（它回的是：" + String(raw || "").replace(/\s+/g, " ").slice(0, 120) + "）");
   return {
@@ -9622,7 +9701,7 @@ async function generateMyNpc(p, me, ask, rel, takenNames) {
     + "· brief 写 300~500 字，第二人称写给这个人本人看（「你是…」）：做什么的、性格、说话什么调子、和" + meName + "怎么认识、平时怎么相处。给TA一两个只属于TA的习惯或在意的事，别写成履历。\n"
     + "· ⚠️只写TA和" + meName + "之间的事。" + meName + "跟别的什么人是什么关系、有没有感情线，一个字都别写；也别给这个人安排和谁的感情线。\n"
     + "\n【输出】只输出 JSON，不要代码块：{\"name\":\"名字（用户给了名字就用用户给的）\",\"brief\":\"300~500字的第二人称简介\"}";
-  const raw = await callAI(p, sys, [{ role: "user", content: "写这个人。" }], { maxTokens: 8000, timeout: 90000 });
+  const raw = await callAI(p, sys, [{ role: "user", content: "写这个人。" }], { timeout: 90000, logFrom: "生成我的配角" });
   const d = parseJSONLoose(raw);
   if (!d || !d.name || !d.brief) throw new Error("模型没按格式返回（它回的是：" + String(raw || "").replace(/\s+/g, " ").slice(0, 120) + "）");
   return { name: String(d.name).trim().slice(0, 24), brief: String(d.brief).trim().slice(0, 4000) };
@@ -9637,7 +9716,7 @@ async function generateNpcs(p, hostChar, ask, takenNames, n, world) {
   const k = Math.max(1, Math.min(5, Math.round(Number(n) || 1)));
   if (k === 1) return [await generateNpc(p, hostChar, ask, takenNames, world)];
   const sys = npcSysOf(hostChar, ask, takenNames, k, world);
-  const raw = await callAI(p, sys, [{ role: "user", content: "生成这 " + k + " 位配角。" }], { maxTokens: 65000, timeout: 120000 });
+  const raw = await callAI(p, sys, [{ role: "user", content: "生成这 " + k + " 位配角。" }], { timeout: 120000, logFrom: "生成配角" });
   const d = parseJSONLoose(raw);
   const arr = Array.isArray(d) ? d : d && Array.isArray(d.npcs) ? d.npcs : [];
   const out = arr.filter(x => x && x.name && x.brief).slice(0, k).map(x => ({
@@ -9682,7 +9761,7 @@ function npcSysOf(hostChar, ask, takenNames, n, world) {
 }
 async function generateNpc(p, hostChar, ask, takenNames, world) {
   const sys = npcSysOf(hostChar, ask, takenNames, 1, world);   // 说明只有一份（npcSysOf），一位和几位共用
-  const raw = await callAI(p, sys, [{ role: "user", content: "生成这位配角。" }], { maxTokens: 65000, timeout: 90000 });   // 施工规则/max-tokens-floor.md
+  const raw = await callAI(p, sys, [{ role: "user", content: "生成这位配角。" }], { timeout: 90000, logFrom: "生成配角" });   // 施工规则/max-tokens-floor.md
   let d = parseJSONLoose(raw);
   // 兜底（群友 2026-10-03 一直掉格式：回的是 {"name":"裴鸣玉","brief":"你是……——正文里夹了没转义的英文引号，或者被截断）：
   //   按字段名把几段字硬抠出来；brief 取到下一个字段名或结尾为止
@@ -10117,7 +10196,16 @@ function bilingualRule(who, hanLang) {
     + "只有给系统看的那些不加：动作、穿着、心情标签、画面描述、地名、歌名书名、数字、id。";
 }
 const TRANS_CACHE_KEY = "x_transCache";
-const TRANS_CACHE_MAX = 400;
+// 400 → 3000（群友 2026-12-01：线下一进去译文又全部重新请求，一小时几十次）：线下台词是一句一句翻、一句一条，
+//   一场长线下就几百条，400 条一满前面的就被挤掉，回去再看又得重翻。现在住 IDB（loadJSON／saveJSON），3000 条也就一两 MB
+const TRANS_CACHE_MAX = 3000;
+// 内存里留一份，写盘攒一下再写：一屏几十句同时翻完，不必每句都把整份重写一遍
+let _transMem = null, _transSaveT = 0;
+function _transBox() { if (!_transMem) { try { _transMem = loadJSON(TRANS_CACHE_KEY, {}) || {}; } catch (e) { _transMem = {}; } } return _transMem; }
+function _transSaveSoon(ms) { clearTimeout(_transSaveT); _transSaveT = setTimeout(() => { try { saveJSON(TRANS_CACHE_KEY, _transBox()); } catch (e) {} }, ms || 800); }
+// 挤谁按「多久没人看了」，不按「哪条最早翻的」（她 2026-12-01「继续吧来都来了」）：日记、查手机、情侣空间这些零碎地方没法一处处把译文写回原处，
+//   就让最近还在看的那些永远留着——u 是这条最后一次被用到的时间，读到时顺手更新（一小时内不重复记，免得一翻页就写盘）
+const TRANS_TOUCH_GAP = 3600000;
 function _transKey(text) {
   const s = String(text || "");
   let h = 5381;
@@ -10127,9 +10215,11 @@ function _transKey(text) {
 // 缓存值有两种形状：v55.99 存的是裸字符串，现在存 {zh, by}。读的时候都认。
 function transCacheGet(text) {
   try {
-    const v = (JSON.parse(localStorage.getItem(TRANS_CACHE_KEY) || "{}") || {})[_transKey(text)];
+    const box = _transBox(), key = _transKey(text), v = box[key];
     if (!v) return null;
     const row = typeof v === "string" ? { zh: v, by: "" } : v;
+    const now = Date.now();
+    if (!(row.u > now - TRANS_TOUCH_GAP)) { box[key] = { ...row, u: now }; _transSaveSoon(5000); }
     // ⚠️存过的也要过同一道闸（她 2026-09-14：日文被翻成英文，而且【存下来了】，
     //   于是同一句下次点开还是那个英文）。坏的当作没有，下次自己会重翻一遍——
     //   不用她去手点「清缓存」，这一条自己就会愈合。
@@ -10139,15 +10229,20 @@ function transCacheGet(text) {
 }
 // 手动清：她想一次性把旧的坏译文全扫掉时用（设置 → 线上译文显示 那一行）
 function transCacheClear() {
-  try { localStorage.removeItem(TRANS_CACHE_KEY); return true; } catch (e) { return false; }
+  try { _transMem = {}; saveJSON(TRANS_CACHE_KEY, {}); try { localStorage.removeItem(TRANS_CACHE_KEY); } catch (e) {} return true; } catch (e) { return false; }
 }
 function transCachePut(text, zh, by) {
   try {
-    const m = JSON.parse(localStorage.getItem(TRANS_CACHE_KEY) || "{}") || {};
-    m[_transKey(text)] = { zh: zh, by: by || "" };
+    // 走 loadJSON／saveJSON、内存一份（2026-12-01）：真正的病是上面那个 400 条上限被线下一句一条挤爆，不是存的位置
+    const m = _transBox();
+    m[_transKey(text)] = { zh: zh, by: by || "", u: Date.now() };
     const keys = Object.keys(m);
-    if (keys.length > TRANS_CACHE_MAX) keys.slice(0, keys.length - TRANS_CACHE_MAX).forEach(k => delete m[k]);
-    localStorage.setItem(TRANS_CACHE_KEY, JSON.stringify(m));
+    if (keys.length > TRANS_CACHE_MAX) {
+      // 最久没被用到的先走；老的那几条没有 u，当作最久
+      const useOf = k => { const v = m[k]; return v && typeof v === "object" ? Number(v.u) || 0 : 0; };
+      keys.sort((a, b) => useOf(a) - useOf(b)).slice(0, keys.length - TRANS_CACHE_MAX).forEach(k => delete m[k]);
+    }
+    _transSaveSoon(800);
   } catch (e) {}
 }
 // translatableLang 已经判出语种了，直接给免费接口用（它们的 auto 检测都不太靠谱）
@@ -10231,7 +10326,7 @@ async function _transModel(text, prof) {
     + "· 保留原话的语气和口吻（撒娇、调侃、生气、正式都照搬），这是聊天消息不是公文。\n"
     + "· 人名、昵称、专有名词按通行译法；实在没有通行译法就保留原文。\n"
     + "· 原文有几句就译几句，换行位置保持一致。";
-  const raw = await callAI(p, sys, [{ role: "user", content: String(text || "") }], { maxTokens: 9200, timeout: 45000 });
+  const raw = await callAI(p, sys, [{ role: "user", content: String(text || "") }], { timeout: 45000, logFrom: "翻译" });
   const zh = String(raw || "").trim().replace(/^[「『"']|[」』"']$/g, "").trim();
   if (!zh) throw new Error("上游没有返回译文");
   return zh;
@@ -10315,7 +10410,8 @@ function transApiProfile() {
   } catch (e) { return null; }
 }
 async function translateToZh(text, lang, opts) {
-  const cached = transCacheGet(text);
+  // fresh：她点了「重译」——不读缓存，照现在的设置（比如刚配好的翻译线路）重新翻一遍，翻成了覆盖旧的那份
+  const cached = opts && opts.fresh ? null : transCacheGet(text);
   if (cached && cached.zh) return cached;
   const src = TRANS_LANG_CODE[lang] || "auto";
   // 挑了翻译线路就先走它（她点名要的，不算「偷偷叫模型」）；翻不成再退免费那几家
@@ -10352,7 +10448,7 @@ async function jpKanaReading(text) {
   const p = ttsHelperProfile();
   if (!p || !p.apiKey || !p.model) return text;
   const sys = "你是日语朗读注音助手。把下面这句日语【全部汉字】替换成它在这句话里的正确假名读音（ひらがな），送假名/助词/原有假名保持不变，语序不变。不要罗马音、不要空格、不要标注、不要解释，只输出替换后的整句假名文本。";
-  const raw = await callAI(p, sys, [{ role: "user", content: text }], { maxTokens: 8600, timeout: 30000 });
+  const raw = await callAI(p, sys, [{ role: "user", content: text }], { timeout: 30000, logFrom: "日文注音" });
   let kana = String(raw || "").trim().replace(/^["「『]|["」』]$/g, "");
   // 校验：结果里不该再有汉字残留（宽松），且非空——否则用原文兜底
   if (!kana || /[一-鿿]/.test(kana)) return text;
@@ -11463,7 +11559,7 @@ async function generateOffline(p, ctx, session) {
   // 8000 是地板不是上限：她的拉条默认 4000，配上思考型模型，推理吃完就只剩几百字正文。
   // 拉条想往上拉照样有效（最高 24000），只是不许把天花板压到会截断的高度。
   const generationMaxTokens = Math.min(window.StylePresets.OUT_CEILING,
-    Math.max(Number(session.maxTokens) || 4000, 8000, minimumTokenBudget));
+    Math.max(Number(session.maxTokens) || MAX_OUT, 8000, minimumTokenBudget));
   // 能流式就流式：非流式的大请求两三分钟不吐一个字节，Cloudflare/网关会把它当死连接
   // 掐掉，浏览器只报一句 Load failed；流式一开始就有字节流出，连接活着。
   // ⚠️但发不出流式时【不再压 max_tokens】（v55.62）：压额度并不缩短生成时间——
@@ -11718,7 +11814,7 @@ function offlineSummaryQuota(len) {
 }
 async function offlineSummaryCall(p, system, body, quota) {
   const q = quota || {};
-  const raw = await callAI(p, system, [{ role: "user", content: "【线下经过】\n" + body }], { maxTokens: 12000, ...LONG_WRITE });
+  const raw = await callAI(p, system, [{ role: "user", content: "【线下经过】\n" + body }], { ...LONG_WRITE, logFrom: "线下小结" });
   const d = extractJSON(raw);
   const take = (v, n) => (Array.isArray(v) ? v : []).map(x => String(x).trim()).filter(Boolean).slice(0, n || 6);
   if (d && d.summary) return { summary: String(d.summary).trim(), details: take(d.details, q.details), open: take(d.open, q.open) };
@@ -12195,7 +12291,7 @@ async function generateOfflineGroup(p, ctx, session) {
   //   这是【天花板】不是花销，按次计费，给宽了一分钱也多花不到（施工规则/max-tokens-floor）。
   //   她自己存过的那个数照旧优先，这儿只换没设过时的默认。
   const gBudget = Math.min(window.StylePresets.OUT_CEILING,
-    Math.max(Number(session.maxTokens) || 12000, session.minWords ? window.StylePresets.outTokens(session.minWords) : 0));
+    Math.max(Number(session.maxTokens) || MAX_OUT, session.minWords ? window.StylePresets.outTokens(session.minWords) : 0));
   const gContinueCue = session.autonomousContinue && window.OfflineContinuation ? window.OfflineContinuation.cue(true, userName) : "";
   // 只重写某一个人这一段（群里 2026-11-11 留言板：「有时候只想要一个角色重新回复」）：前后别人那几段都不动，这一拍只出他一段
   const gOnlyTail = session.onlyName ? "\n\n〔这一拍只写「" + session.onlyName + "」一个人：beats 里只放他这一段（name 填「" + session.onlyName + "」），别人这一拍不出场。这一段接在上面最后一句后面；后面的事还没发生。〕" : "";
@@ -12270,7 +12366,7 @@ async function generateOfflineGroup(p, ctx, session) {
   if ((!beats || !beats.length) && failRetryOn()) {
     const repairSystem = "你是格式修复器。把输入原文原字重排成合法 JSON，不续写、不润色、不删内容。只输出 {\"beats\":[{\"name\":\"角色名或旁白\",\"scene\":\"对应原文段落\"}]}。角色名只能逐字选自：" + members.map(c => memberLabel(members, c)).join("、") + "；纯环境才用旁白。按原文中行动/说话的归属拆成 2~5 张卡，禁止整篇塞进一张旁白卡。";
     try {
-      const repairedRaw = await callAI(p, repairSystem, [{ role: "user", content: String(sp.clean || raw || "").slice(0, 12000) }], { maxTokens: Math.min(session.maxTokens || 2200, 2200), timeout: 180000 });
+      const repairedRaw = await callAI(p, repairSystem, [{ role: "user", content: String(sp.clean || raw || "").slice(0, 12000) }], { timeout: 180000, logFrom: "群线下" });
       parsed = parseJSONLoose(repairedRaw);
       beats = offlineGroupBeatList(parsed);
     } catch (e) {}
@@ -12815,7 +12911,7 @@ async function oocAsk(p, ctx, question) {
   const existing = (ctx.directives || []).map(d => (typeof d === "string" ? d : d && d.text) || "").filter(s => s.trim());
   const system = "你现在跳出角色扮演，作为幕后的 AI 助手，用简体中文直接回答用户（OOC，越过角色本身）。你了解当前角色的人设、关系、此刻心情与剧情背景。\n\n用户这句 OOC 通常是两类之一：\n(A) 问角色此刻为什么这样 / 状态动机心理 / 剧情走向——就基于【角色人设 + 上文给你的此刻心情、好感度、近期对话】冷静分析讲给 Ta 听，别扮演。\n(B) 要求你调整角色接下来的说话或行为方式（想立一条长期规矩，如「以后对我别这么客气」「多主动关心我」）——你要判断这条要求和角色核心人设是否冲突：\n   · 合理（人设范围内做得到）：在 reply 里简短确认会照做，并把这条要求凝练成【一句、祈使句、对角色说的长期准则】填进 directive（例：『对用户更随意亲近，少用敬语』）。**只要你在 reply 里表示会照做，就【必须】同时把它填进 directive、绝不许留 null——reply 答应了却 directive 留空，这条准则就没被记下、角色下一轮又忘、等于骗用户，严禁。**\n   · 会严重崩人设、把角色变成另一个人：refused 填 true，directive 填 null，在 reply 里解释为什么这条你没法照做、它会怎样破坏这个角色，并可提议一个不崩人设的折中。\n(C) 不是长期规矩，而是【只管接下来几轮】的安排（让角色下一轮去做某件事、这几轮先别提某件事、接下来怎么接某段剧情）——这种别填 directive，改填 soon：text 写成一句对角色说的祈使句，turns 是管几轮（用户说「下一轮」就是 1；没说清就按这件事大概要几轮做完来估；用户说了数字就照它；最多 10，更长的就是长期规矩、走 B）。同样要先判断会不会崩人设，崩的话照 B 的办法拒绝。reply 里答应了就必须填上，别让角色下一轮又不知道。\n若只是 A 类提问，directive 和 soon 一律 null、refused 一律 false。" + (existing.length ? "\n\n【当前已生效的用户准则】\n" + existing.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" + OOC_REPLACE_RULE + "" : "") + "\n\n" + buildBundle(ctx, { ooc: true }) + "\n\n【输出】只输出一个 JSON，不要代码块：\n{\"reply\":\"给用户看的话（简洁直接）\",\"directive\":\"要新增/更新的一句长期准则，或 null\",\"replaces\":[被替换或取消的旧准则序号],\"soon\":{\"text\":\"只管接下来几轮的那句安排\",\"turns\":1}或 null,\"refused\":false}";
   // 放宽 token：gemini 等思考型模型思考也吃额度，900 太紧会把 reply(尤其A类分析)截在半句、或塞不完 JSON（输出免费）
-  const raw = await callAI(p, system, [...oocTurns(ctx.oocMsgs, question), { role: "user", content: oocWrap(question) }], { maxTokens: 14000 });
+  const raw = await callAI(p, system, [...oocTurns(ctx.oocMsgs, question), { role: "user", content: oocWrap(question) }], { logFrom: "场外问一句" });
   const parsed = extractJSONKey(raw, "reply");
   if (parsed && typeof parsed.reply === "string") {
     return oocResult(parsed, existing);
@@ -12834,7 +12930,7 @@ async function oocAskGroup(p, ctx, question) {
   const relLines = members.map(c => directedRelationLines(c, ctx.rels, ctx.chars, ctx.profile)).join("\n");
   const existing = (ctx.directives || []).map(d => (typeof d === "string" ? d : d && d.text) || "").filter(s => s.trim());
   const system = "你现在跳出角色扮演，作为幕后的 AI 助手，用简体中文直接回答用户（OOC，越过群里所有角色）。你了解这个群里每个角色的人设、彼此关系与当前对话进展。语气是助手而非角色，简洁直接、不扮演。\n\n用户这句 OOC 通常是两类之一：\n(A) 问某角色/群里此刻的状态动机心理、关系张力、剧情走向——冷静说明。\n(B) 要求你调整接下来这些角色的演绎方式，或立一条【群里的长期规矩】（如「别再纠结那件事了」「都对我随和点」「少斗嘴」）——在 reply 里简短确认会照做，并把它凝练成【一句、祈使句、对全群成员今后都生效的长期准则】填进 directive（例：『别再揪着那件已经翻篇的旧事、往前聊』）。⚠️例子里的措辞只是示范格式，绝不许把示范里的任何具体事物（食物/地点/物件）照抄进你的回复或当成真发生过的事。若这条会严重崩掉某个角色的核心人设，refused 填 true、directive 填 null，并在 reply 里说明。只是 A 类提问就 directive 一律 null、refused 一律 false。\n\n【群成员】\n" + memberDesc + "\n\n【成员间关系】\n" + relLines + (ctx.worldbook && ctx.worldbook.trim() ? "\n\n【世界书】\n" + ctx.worldbook.trim() : "") + (ctx.historyText && ctx.historyText.trim() ? "\n\n【近期对话】\n" + ctx.historyText.trim() : "") + (existing.length ? "\n\n【当前群里已生效的准则】\n" + existing.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" + OOC_REPLACE_RULE + "" : "") + "\n\n【输出】只输出一个 JSON，不要代码块：\n{\"reply\":\"给用户看的话（简洁直接）\",\"directive\":\"要新增/更新的一句群规矩，或 null\",\"replaces\":[被替换或取消的旧规矩序号],\"refused\":false}";
-  const raw = await callAI(p, system, [...oocTurns(ctx.oocMsgs, question), { role: "user", content: oocWrap(question) }], { maxTokens: 14000 });
+  const raw = await callAI(p, system, [...oocTurns(ctx.oocMsgs, question), { role: "user", content: oocWrap(question) }], { logFrom: "群里场外问一句" });
   const parsed = extractJSONKey(raw, "reply");
   if (parsed && typeof parsed.reply === "string") return oocResult(parsed, existing);
   return { reply: String(raw || "").trim(), directive: null, refused: false, replaced: [] };
@@ -12875,7 +12971,9 @@ async function runProbe(p, ctx, probe) {
   // ⚠️iPhone 上调用栈过了 await 就断了（看不到是谁叫的），认人那张表只在电脑上灵：常跑的活自己写 logLabel 最稳
   if (!_from && probe && typeof probe === "object" && !probe.logFrom && !(typeof callTagLabel === "function" && callTagLabel(probe.tag))) {
     // 开头是日期、钟点的（她 2026-11-20 截图「其他·2026年11月20日周五2…」）：跳过去，拿后面真正要干的事起名
-    const _ins = String(probe.instruction || "").replace(/【[^】]*】/g, "")   // 长的【】也去掉（2026-11-26：提示里一整段准则被当成名字弹了出来）
+    // 【】打头的那一整行、底下「· 」列的那几条都是递过去的料，不是要干的事（她 2026-12-01 截图「其他·别再留同一句话，换个说法也算…」——
+    //   悄悄话把「抽屉里已经留过的」那块料摆在最前头，名字就从那块里抠了出来）
+    const _ins = String(probe.instruction || "").split("\n").filter(l => !/^\s*【/.test(l) && !/^\s*[·•\-]\s/.test(l)).join("\n").replace(/【[^】]*】/g, "")   // 长的【】也去掉（2026-11-26：提示里一整段准则被当成名字弹了出来）
       .replace(/[\s「」"“”]+/g, "")
       .replace(/^(?:(?:现在是|今天是|此刻是|现在|今天)?(?:\d{4}年)?(?:\d{1,2}月\d{1,2}日)?(?:周[一二三四五六日天]|星期[一二三四五六日天])?(?:[上下]午|凌晨|早上|晚上|中午|傍晚)?(?:\d{1,2}[:：点]\d{0,2}分?)?[，,。；;：:、]?)+/, "").slice(0, 14);
     if (_ins) probe = Object.assign({}, probe, { logFrom: "其他·" + _ins + "…" });
@@ -12935,7 +13033,7 @@ async function runProbeInner(p, ctx, probe) {
   // 她 2026-08-29：「全部 token 放开」。天花板不是预付款——按次计费下给大不多花一分钱，
   // 给小了只会截断正文，思考型模型的推理也从这里扣。默认 2600 是历史遗留，
   // 好几个推演（相册 25 张、书架 30 本）都被它悄悄截过。
-  const want = probe.maxTokens || (window.StylePresets && window.StylePresets.OUT_CEILING) || 65000;
+  const want = probe.maxTokens || MAX_OUT;
   // 天花板给满是对的（给大了不多花钱，给小了会截断正文），但少数中转不 clamp、
   // 而是直接报 max_tokens 超模型上限。只为这一种错退一档重试，别为它给所有人降配
   //（形状照抄 StylePresets 里那个 tooBig）。
@@ -12953,7 +13051,7 @@ async function runProbeInner(p, ctx, probe) {
     if (_imgs.length && !tooBig(e) && !(e && e.name === "AbortError")) { _imgs.length = 0; raw = await callAI(p, system, _start(), { maxTokens: want, tag: _tag, logFrom: probe.logFrom, ..._probeWait }); }
     else {
       if (!tooBig(e) || want <= 8000) throw e;
-      raw = await callAI(p, system, _start(), { maxTokens: 8000, tag: _tag, logFrom: probe.logFrom, ..._probeWait });
+      raw = await callAI(p, system, _start(), { tag: _tag, logFrom: probe.logFrom, ..._probeWait });
     }
   }
   let parsed = extractJSON(raw);
@@ -13181,7 +13279,7 @@ async function generateDiary(p, ctx, opts = {}) {
     + "\n——但这不是要你原地不动：你和她相处的方式、黏不黏、敢不敢说，"
     + "只要已经沉淀进上文那段『你长出来的自我』，就照现在的你写，别退回原卡的旧样子。"
     + "分辨很简单：记进长出来的自我的是成长，只是最近几篇听起来那样的是惯性。";
-  const raw = await callAI(p, system, [{ role: "user", content: (retro ? "现在是今晚睡前，把今天这一整天写成一篇日记。" : "开始写今天的日记。") + voiceTail }], { maxTokens: opts.maxTokens || 14000, ...LONG_WRITE });
+  const raw = await callAI(p, system, [{ role: "user", content: (retro ? "现在是今晚睡前，把今天这一整天写成一篇日记。" : "开始写今天的日记。") + voiceTail }], { maxTokens: opts.maxTokens, ...LONG_WRITE, logFrom: "日记" });
   return diaryFromRaw(raw);
 }
 // 随记（群里 2026-11-29 许愿：「日记可以多分出来一个 char 的随记，像是随笔一样，想看 cc 写点文艺的小东西」）
@@ -13189,7 +13287,7 @@ async function generateDiary(p, ctx, opts = {}) {
 //   她点了才写；跟日记同一本，另一页。声纹、人设、世界书走日记那一套（同一个 ctx），只是不给「那一天」的料。
 async function generateEssay(p, ctx, opts = {}) {
   const char = ctx.char;
-  const uName = (ctx.profile && ctx.profile.name) || "她";
+  const uName = "她";   // 她在这个人面前叫什么，buildBundle 里那份档案已经写了；这里只是指代
   const parts = ["你现在完全代入这个角色，用 TA 自己的手写一篇随记。", "", buildBundle(ctx)].concat(ctx.notRoleplay ? [] : ["", PERSONA_REGISTER_ANCHOR]);
   if (char.diaryStyle && char.diaryStyle.trim()) parts.push("【这个角色专属的文风偏好（最高优先）】\n" + char.diaryStyle.trim());
   parts.push("【随记是什么·跟日记分开】日记写的是「今天／此刻我在干什么、发生了什么」；随记写的是【一个题】："
@@ -13207,7 +13305,7 @@ async function generateEssay(p, ctx, opts = {}) {
   if (opts.sayZh) parts.push("【zh·paras 每一段的追加项】用户开着「外语消息自带中译」：哪一段正文不是普通话中文（外语、粤语等方言都算），那一段另交一个 \"zh\"：按这一段的意思和口气写成简体普通话；本来就是普通话中文的段不交。");
   const tail = "\n\n〔落笔守则〕用「" + (char.name || "本人") + "」自己的写法写：句子长短、标点多少、爱用的词、这辈子不会写的词、情绪上来是直说还是绕开——全照 TA 本人。"
     + "写完遮住名字，也该认得出是 TA 写的。不要写成通用的文艺腔，不要为了收尾而升华。";
-  const raw = await callAI(p, parts.join("\n\n"), [{ role: "user", content: "写一篇随记。" + tail }], { maxTokens: opts.maxTokens || 14000, ...LONG_WRITE });
+  const raw = await callAI(p, parts.join("\n\n"), [{ role: "user", content: "写一篇随记。" + tail }], { maxTokens: opts.maxTokens, ...LONG_WRITE, logFrom: "日记·随记" });
   return diaryFromRaw(raw);
 }
 if (typeof window !== "undefined") window.generateEssay = generateEssay;
@@ -13295,7 +13393,7 @@ async function scenePhotoBrief(p, o) {
     + "③镜头的位置和距离；④人物姿势；⑤光线、时间和环境。\n"
     + "只输出这一句英文，不要解释、不要引号、不要写否定句（别用 no/not/without）。";
   try {
-    const raw = await callAI(p, system, [{ role: "user", content: scene }], { maxTokens: 8900, tag: "照片语义" });
+    const raw = await callAI(p, system, [{ role: "user", content: scene }], { tag: "照片语义" });
     return String(raw || "").replace(/[\r\n]+/g, " ").replace(/^["'\u300c\u300d]+|["'\u300c\u300d]+$/g, "").trim().slice(0, 420);
   } catch (e) { return ""; }
 }
@@ -13308,14 +13406,14 @@ async function generateDiaryComment(p, ctx, entryText, opts) {
   if (prev.length) parts.push("【你最近评论 Ta 别的日记时说过】" + prev.map(s => "「" + String(s).slice(0, 50) + "」").join("、") + "——这次必须换新的说法和角度：开头、句式、梗都不许和之前重样，别活成复读机。");
   parts.push("【" + userName(ctx.profile) + " 刚写下的这篇日记】\n" + entryText);
   const system = "你现在完全代入「" + ctx.char.name + "」。上面是 " + userName(ctx.profile) + " 写的私人日记，Ta 给你看了。请以你的口吻写**一条评论**——就像在对方日记/朋友圈底下留言。\n要求：依据你此刻的心情、你和 Ta 的关系与好感度来决定语气（可以心疼/调侃/吃醋/欲言又止/敷衍，符合人设；好感高的更上心，好感低的可以淡）；口语、自然、简短（1~2 句，最多一小段）；不要复述日记内容，不要加旁白或动作括号，不要@别人。只输出评论正文。\n\n" + parts.join("\n\n");
-  return (await callAI(p, system, [{ role: "user", content: "写评论。" }], { maxTokens: 8900 })).trim();
+  return (await callAI(p, system, [{ role: "user", content: "写评论。" }], { logFrom: "日记评论" })).trim();
 }
 async function summarizeChat(p, ctx, olderMsgs) {
   const text = olderMsgs.map(m => (m.role === "user" ? ((ctx.profile && ctx.profile.name) || "用户") : ctx.char.name) + ": " + gameChatText(m)).join("\n");
   const system = "把下面这段对话融进第三人称的长期记忆里。抓住关键事件、情绪变化、承诺、约定、身份/背景信息、未完成的事、以及你俩关系的推进——**宁可写长一些、保留细节，也别丢掉任何重要的人、事、约定或情感转折**。已有记忆在前，请把新内容自然融合进去，输出一份完整的新记忆（保留旧记忆里仍然重要的部分，别为了简短而删掉过往）。可以分段。只输出记忆正文。\n\n【已有记忆】\n" + (ctx.memory || "（无）");
   return await callAI(p, system + gameChatSummaryContext(olderMsgs) + "\n\n【新对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], {
     // 累积记忆保留旧正文，并给思考与输出留足空间。
-    maxTokens: 65000
+    logFrom: "总结聊天"
   });
 }
 // 止摘要漂移：只浓缩【这段新对话】成一小段，不重炼旧记忆（旧记忆由调用方原样保留、追加这段带日期的新段）
@@ -13323,7 +13421,7 @@ async function summarizeChatBlock(p, ctx, newMsgs) {
   const text = newMsgs.map(m => (m.role === "user" ? ((ctx.profile && ctx.profile.name) || "用户") : ctx.char.name) + ": " + gameChatText(m)).join("\n");
   // 七要素清单（v47.77 借 LNPhone conclusion 规范）：让浓缩段不只记事件、还留住氛围和悬着的事
   const system = "把下面这【一段新对话】浓缩成一小段第三人称记忆。这段要覆盖到（有则写、无则跳，别硬凑）：①发生的关键事件 ②聊的主题 ③两人此刻的关系氛围（如刚吵完在冷战/正在暧昧/和好如初）④用户显露的情绪与需求 ⑤角色的情绪与态度 ⑥未完成的事（答应了没做的、约好的、话说一半的）⑦红包转账礼物照片等功能事件。具体可回看、信息密度高。这是要【追加】到长期记忆末尾的一段，别逐字复述对话、别复述早前已知的旧事、别升华总结。只输出这一段正文，别加标题。";
-  return (await callAI(p, system + gameChatSummaryContext(newMsgs) + "\n\n【新对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { maxTokens: 65000 })).trim();
+  return (await callAI(p, system + gameChatSummaryContext(newMsgs) + "\n\n【新对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "总结聊天" })).trim();
 }
 // ============================================================
 // storage / utils / geo / mood

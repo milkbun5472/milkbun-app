@@ -288,7 +288,7 @@
       "\n\n这是开场第一幕：把梦的门推开，让 " + uName + " 落进 " + session.charName + " 的梦里。" +
       (session.material ? "这场梦 Ta 昨晚真的做过（材料在上面）——门推开之后落进去的，得是【那场梦】：同一个地方、同一些人、同一股情绪，只是这回她也在里面。" : "") +
       sceneRules(cotT, { stage: "open", charName: session.charName, familiarity: session.familiarity || 0 });
-    const raw = await callAI(active, sys, [{ role: "user", content: "开始做梦。" }], { maxTokens: 12000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "开始做梦。" }], {});
     const sp = (typeof splitCot === "function") ? splitCot(raw, !!cotT) : { cot: null, clean: raw };
     const p = (typeof salvageShape === "function" ? salvageShape(sp.clean, { str: { scene: ["scene", "content", "text", "narration", "story", "body"] }, arr: { options: { from: ["options", "choices", "replies"], wrap: "text" } } }) : extractJSON(sp.clean)) || {};
     const opts = normOptions(p.options);
@@ -311,7 +311,7 @@
       "\n\n【梦到目前为止】\n" + transcript(session, uName) +
       "\n\n接着上一幕 " + uName + " 的选择往下写新的一幕：推进新情节、让梦更贴近 " + session.charName + " 藏着的东西，别原地打转、别复读上一幕。" +
       sceneRules(cotT, { stage: stage, canFinal: canFinal && !forceFinal, forceFinal: forceFinal, charName: session.charName, familiarity: session.familiarity || 0 });
-    const raw = await callAI(active, sys, [{ role: "user", content: "继续做梦。" }], { maxTokens: 12000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "继续做梦。" }], {});
     const sp = (typeof splitCot === "function") ? splitCot(raw, !!cotT) : { cot: null, clean: raw };
     const p = (typeof salvageShape === "function" ? salvageShape(sp.clean, { str: { scene: ["scene", "content", "text", "narration", "story", "body"] }, arr: { options: { from: ["options", "choices", "replies"], wrap: "text" } } }) : extractJSON(sp.clean)) || {};
     const opts = normOptions(p.options);
@@ -342,7 +342,7 @@
       KEEPSAKE_ASK +
       (typeof cotSystemBlock === "function" ? cotSystemBlock(cotT) : "") +
       "【输出】只输出 JSON：{\"arrive\":\"抵达梦核的叙事\",\"core\":\"这场梦其实是关于什么\",\"keepsake\":{\"name\":\"东西的名字\",\"note\":\"它在梦里是什么\"}}。别加别的。";
-    const raw = await callAI(active, sys, [{ role: "user", content: "抵达梦核。" }], { maxTokens: 11500 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "抵达梦核。" }], {});
     const sp = (typeof splitCot === "function") ? splitCot(raw, !!cotT) : { cot: null, clean: raw };
     const p = extractJSON(sp.clean) || {};
     return { arrive: String(p.arrive || sp.clean || "梦走到了最深处，然后温柔地合上。你缓缓醒来，胸口还留着余温。").trim(), core: String(p.core || "").trim(), keepsake: normKeepsake(p.keepsake), cot: sp.cot };
@@ -377,7 +377,7 @@
       "【另外两个】看着体贴或合理，实际上会让 Ta 彻底关上门（kind:\"shatter\"）。三个字面上都像好选择，别露馅。哪一个是 face，得从 Ta 的人设、Ta 和你的关系、Ta 此刻的心结里长出来——换个人就不成立。\n" +
       (typeof cotSystemBlock === "function" ? cotSystemBlock(cotT) : "") +
       "\n【输出】只输出 JSON：{\"scene\":\"梦挣扎的叙事\",\"options\":[{\"text\":\"…\",\"kind\":\"face\"},{\"text\":\"…\",\"kind\":\"shatter\"},{\"text\":\"…\",\"kind\":\"shatter\"}]}。别加别的。";
-    const raw = await callAI(active, sys, [{ role: "user", content: "梦在挣扎。" }], { maxTokens: 12000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "梦在挣扎。" }], {});
     const sp = (typeof splitCot === "function") ? splitCot(raw, !!cotT) : { cot: null, clean: raw };
     const p = (typeof salvageShape === "function" ? salvageShape(sp.clean, { str: { scene: ["scene", "content", "text", "narration", "story", "body"] }, arr: { options: { from: ["options", "choices", "replies"], wrap: "text" } } }) : extractJSON(sp.clean)) || {};
     const opts = normStruggleOptions(p.options);
@@ -398,7 +398,7 @@
       KEEPSAKE_ASK +
       (typeof cotSystemBlock === "function" ? cotSystemBlock(cotT) : "") +
       "【输出】只输出 JSON：{\"face\":\"直面的叙事\",\"core\":\"被直面的是什么\",\"keepsake\":{\"name\":\"东西的名字\",\"note\":\"它在梦里是什么\"}}。别加别的。";
-    const raw = await callAI(active, sys, [{ role: "user", content: "直面。" }], { maxTokens: 11500 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "直面。" }], {});
     const sp = (typeof splitCot === "function") ? splitCot(raw, !!cotT) : { cot: null, clean: raw };
     const p = extractJSON(sp.clean) || {};
     return { face: String(p.face || sp.clean || "梦安静下来了。Ta 没有逃开，你也没有。你慢慢醒来，手心还是热的。").trim(), core: String(p.core || "").trim(), keepsake: normKeepsake(p.keepsake), cot: sp.cot };
@@ -415,7 +415,7 @@
       "② 再抽离出来，说清这个选择为什么是错的（why，40~90字，跳出梦、用旁白口吻）：「" + resistText + "」触到了 " + session.charName + " 的什么逆鳞/软肋/不愿面对的真相，为什么在 Ta 的梦里这条路走不通。要具体贴人设，别空泛。\n" + DREAM_PLAIN +
       (typeof cotSystemBlock === "function" ? cotSystemBlock(cotT) : "") +
       "【输出】只输出 JSON：{\"collapse\":\"梦碎叙事\",\"why\":\"为什么这个选择戳破了梦\"}。别加别的。";
-    const raw = await callAI(active, sys, [{ role: "user", content: "梦碎。" }], { maxTokens: 11000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "梦碎。" }], {});
     const sp = (typeof splitCot === "function") ? splitCot(raw, !!cotT) : { cot: null, clean: raw };
     const p = extractJSON(sp.clean) || {};
     return { collapse: String(p.collapse || sp.clean || "梦在你眼前碎成光斑，你猛地醒来。").trim(), why: String(p.why || "").trim(), cot: sp.cot };

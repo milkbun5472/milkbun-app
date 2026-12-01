@@ -115,7 +115,7 @@
       if (C.needsJudge(ref.current)) {
         busyRef.current = true; setJudging(true);
         try {
-          const raw = await props.call(props.active, buildJudge(props, char, ref.current), [{ role: "user", content: "判。" }], { maxTokens: 9000, logLabel: "各怀心思的约会·裁判", timeout: 90000 });
+          const raw = await props.call(props.active, buildJudge(props, char, ref.current), [{ role: "user", content: "判。" }], { logLabel: "各怀心思的约会·裁判", timeout: 90000 });
           judged = (typeof raw === "string" ? extractJSON(raw) : raw) || {};
         } catch (e) { setErr("裁判没读完聊天：" + String(e.message || e) + "。再按一次翻牌。"); busyRef.current = false; setJudging(false); return; }
         busyRef.current = false; setJudging(false);
@@ -126,7 +126,7 @@
       if (busyRef.current || !char || (props.isEngineer && props.isEngineer(char.id))) return;
       const seq = ++ticket.current; abortRef.current = new AbortController(); busyRef.current = true; setBusy(true); setErr(""); let raw = "";
       try {
-        raw = await props.call(props.active, buildPrompt(props, char, pendingState), [{ role: "user", content: "轮到你了。" }], { maxTokens: 65000, signal: abortRef.current.signal, logLabel: "各怀心思的约会", timeout: 90000 });
+        raw = await props.call(props.active, buildPrompt(props, char, pendingState), [{ role: "user", content: "轮到你了。" }], { signal: abortRef.current.signal, logLabel: "各怀心思的约会", timeout: 90000 });
         const reply = typeof raw === "string" ? extractJSON(raw) : raw;
         const n = C.receiveReply(pendingState, reply);
         if (!alive.current || seq !== ticket.current) return;
@@ -141,7 +141,7 @@
       if (busyRef.current || ref.current.prepped || !char) return;
       busyRef.current = true; setPrepping(true); const seq = ++ticket.current;
       try {
-        const raw = await props.call(props.active, buildPrep(props, char, ref.current), [{ role: "user", content: "备料。" }], { maxTokens: 12000, logLabel: "各怀心思的约会·备料", timeout: 90000 });
+        const raw = await props.call(props.active, buildPrep(props, char, ref.current), [{ role: "user", content: "备料。" }], { logLabel: "各怀心思的约会·备料", timeout: 90000 });
         if (alive.current && seq === ticket.current) put(C.applyCustom(ref.current, typeof raw === "string" ? extractJSON(raw) : raw));
       } catch (e) { if (alive.current && seq === ticket.current) put(C.skipPrep(ref.current)); }
       finally { if (seq === ticket.current) { busyRef.current = false; if (alive.current) setPrepping(false); } }

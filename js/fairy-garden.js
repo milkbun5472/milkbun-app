@@ -915,7 +915,7 @@
       "你决定这一季想怎样生活，各天如何变化、哪些日子想独处或一起待着。活动的想法、动机与观察可以自由写；活动标识使用上述清单。涉及尚未建成的事物时把它作为愿望，眼下的安排仍落在已有地点。已经过去的季内日期只列计划，不把计划当已发生的回忆。",
       '【输出格式】只输出 JSON：{"title":"你为这一季取的短标题","days":[{"day":1,"note":"这天想怎样过","activities":[{"id":"活动标识","note":"这个活动里你想做什么"}]}]}。days 完整包含第 1 到第 14 天，每天恰好三个 activities。'
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{role:"user",content:"安排这一季。"}], {maxTokens:65000,timeout:180000,tag:"微光庭院季节"});
+    const raw = await callAI(active, sys, [{role:"user",content:"安排这一季。"}], {timeout:180000,tag:"微光庭院季节"});
     try { return rules.normalizePlan(extractJSON(raw), world.day); } catch(e) { e.detail=String(raw||"").slice(0,1600);throw e; }
   }
   async function generatePetCase({active,world}){
@@ -932,7 +932,7 @@
     const world={map:'day-kitchen',preferences:kitchen.preferences,ingredients:kitchen.ingredients,currentMenu:K.menuChoices(kitchen),savedRecipes:kitchen.customRecipes,recentMeals:kitchen.cookingHistory?.slice(-12),wish};
     const catalog=K.RECIPES.map(r=>({id:r.id,name:r.name,method:r.method,ingredients:r.need,alternatives:K.alternatives(r.id)}));
     const sys=kitchenContext(character,profile,world)+'\n\n【现有可落实的做法】\n'+JSON.stringify(catalog)+'\n【可添加的食材】\n'+JSON.stringify(K.INGREDIENTS)+'\n请按你和对方的完整人设、明确口味、已做过的菜和本次想法，提出三份不同的两人菜单，每份一到三道。组合、名字和理由由你们自己的偏好生长；菜的recipeId使用现有做法，可以用合法替料、最多三种额外食材和调味形成新版本。已有手选口味优先。历史只是已经做过的菜，本次菜单是尚未采用的提议。每道说明为何想做、谁掌勺；名字可以自行取。只输出JSON：{"menus":[{"name":"这一桌的名字","note":"你的选择理由","dishes":[{"recipeId":"现有做法id","lead":"ta或me","note":"选择与分工理由","variation":{"name":"这道版本的名字","swaps":{"原食材id":"替料id"},"addins":{"额外食材id":1},"spice":"none或mild或hot","salt":"light或regular或rich","sweet":"light或regular或rich"}}]}]}。';
-    const raw=await callAI(active,sys,[{role:'user',content:'开始安排这一批菜单。'}],{maxTokens:65000,timeout:180000,tag:'小家厨房菜单'});
+    const raw=await callAI(active,sys,[{role:'user',content:'开始安排这一批菜单。'}],{timeout:180000,tag:'小家厨房菜单'});
     try{const menus=K.menuBatch(extractJSON(raw));if(!menus.length)throw Error('空菜单');return menus;}catch(e){const error=Error('这次菜单没有读完整，可以重试。');error.detail=String(raw||'').slice(0,1600);throw error;}
   }
   async function ask({ active, character, profile, world, history, text, mainline, destinations, event=false, engineer=false }) {
@@ -977,7 +977,7 @@
       + "想说几条由你，短就一条；动作描写跟着它所属的那一句走，别单独攒成一条。"
       + "本轮只选择一个能落实的动作，其余内容可以继续聊天。"
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{ role: "user", content: "回应眼前这一句。" }], { maxTokens: 65000, timeout: 180000, tag: kitchen?"小家厨房":"微光庭院" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "回应眼前这一句。" }], { timeout: 180000, tag: kitchen?"小家厨房":"微光庭院" });
     const out = normalizeReply(raw);
     if(kitchen){const proposal=extractJSON(raw)?.proposal,choice=world.availableCooperation?.find(q=>q.id===proposal?.kind);if(choice)out.proposal={kind:choice.id,label:choice.label,jobId:world.cooking?.id};}
     if(pets){const a=extractJSON(raw)?.action;out.workChoice=petWorkChoice(a,world);out.petAction=["feed","play","pet","snack"].includes(a?.kind)?a.kind:null;out.petId=typeof a?.petId==="string"?a.petId:null;}
@@ -1001,7 +1001,7 @@
       history&&history.length?"【你们最近在列车上的对话】\n"+history.map(m=>(m.role==="user"?userName(profile):character.name)+"："+m.content).join("\n"):"",
       "这幅要挂起来留着。你在它背面亲手写一句留给她的话：写你自己此刻真想留下的，长短、语气由你。共同经历以提供的事实为依据。署名和日期由程序填入。",
       '只输出 JSON：{"line":"写在背面的话"}。'].filter(Boolean).join("\n\n");
-    const raw=await callAI(active,sys,[{role:"user",content:"在背面写下这一句。"}],{maxTokens:65000,timeout:180000,tag:"旅行相框背面"});
+    const raw=await callAI(active,sys,[{role:"user",content:"在背面写下这一句。"}],{timeout:180000,tag:"旅行相框背面"});
     const r=extractJSON(raw);
     if(!r||typeof r.line!=="string"||!r.line.trim()){const e=new Error("这次没写成，可以再请 TA 写一次。");e.detail=String(raw||"").slice(0,1200);throw e;}
     return r.line.trim().slice(0,200);
@@ -1013,7 +1013,7 @@
       "【数日前放下水的原信】\n"+JSON.stringify({text:bottle.original,day:bottle.from}),
       "你在这个架空庭院里捡到了这封漂流瓶，隔了几天才把回应封回瓶里。以自己的口吻写一小段回信，回应原句；可从庭院日常生发具体感受。共同经历以提供的事实为依据，想象就以想象表达。署名由程序填入。",
       '只输出 JSON：{"reply":"回信正文"}。'].join("\n\n");
-    const raw=await callAI(active,sys,[{role:"user",content:"写这封回信。"}],{maxTokens:65000,timeout:180000,tag:"庭院漂流瓶回信"});
+    const raw=await callAI(active,sys,[{role:"user",content:"写这封回信。"}],{timeout:180000,tag:"庭院漂流瓶回信"});
     const result=extractJSON(raw);
     if(!result||typeof result.reply!=="string"||!result.reply.trim()){
       const e=new Error("这次没读懂回信，瓶子还留着，可以再试。");e.detail=String(raw||"").slice(0,1200);throw e;
@@ -1036,7 +1036,7 @@
         + "想象和「如果」要让人看得出那是想象。",
       '【输出格式】只输出 JSON 数组：[{"id":"上面那一行的编号","reply":"你的回应"}]，每株一条，不多不少。'
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{ role: "user", content: "回这几株。" }], { maxTokens: 20000, timeout: 180000, tag: "微光庭院花笺" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "回这几株。" }], { timeout: 180000, tag: "微光庭院花笺" });
     const parsed = extractJSON(raw);
     const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.notes) ? parsed.notes : null);
     if (!list) { const e = new Error("这次没读懂花笺，可以重试。"); e.detail = String(raw || "").slice(0, 1200); throw e; }
@@ -1077,7 +1077,7 @@
       '【输出格式】只输出 JSON 数组，' + n + ' 条：[{"kind":"echo｜dream｜sense｜relic","text":"这一片上写着什么","whole":false}]。'
         + 'whole 只有在这一件本身是完整一件事时才为 true。'
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{ role: "user", content: "刨开这一层。" }], { maxTokens: 20000, timeout: 180000, tag: "微光庭院碎片" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "刨开这一层。" }], { timeout: 180000, tag: "微光庭院碎片" });
     const parsed = extractJSON(raw);
     const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.shards) ? parsed.shards : null);
     if (!list) { const e = new Error("这次没读懂井里的东西，可以再下一次。"); e.detail = String(raw || "").slice(0, 1200); throw e; }
@@ -1151,7 +1151,7 @@
       "【要紧的】每一站只写你站在那儿、她走过来时说出口的那一句（可以两句）：说清这儿能做什么、为什么值得做，用你自己的口气。不编你们没发生过的往事，不替她安排接下来做什么。十句得看得出是同一个人说的。",
       '【输出格式】只输出 JSON：{"lines":[{"step":"站的标识","text":"你说的那句"}]}，十站都要有。'
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{ role: "user", content: "带路。" }], { maxTokens: 65000, timeout: 180000, tag: "微光庭院带路" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "带路。" }], { timeout: 180000, tag: "微光庭院带路" });
     return normalizeGuide(raw);
   }
   async function tastes({ active, character, profile, mainline, world, catalogue }) {
@@ -1172,7 +1172,7 @@
       '【输出格式】只输出 JSON：{"items":[{"key":"东西的标识","words":["接过时说的话"]}]}。'
         + "items 的【顺序就是你的先后】，从最想要排到最不想要，共 " + catalogue.length + " 条。words 没有就留空数组。"
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{ role: "user", content: "排下来。" }], { maxTokens: 65000, timeout: 180000, tag: "微光庭院喜好" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "排下来。" }], { timeout: 180000, tag: "微光庭院喜好" });
     void quota;
     return normalizeTastes(raw, catalogue);
   }
@@ -1197,7 +1197,7 @@
       "【要写的】你接过它那一刻说出口的一两句。⚠️只写这一刻：不编你们没发生过的往事，也不替她安排接下来做什么。",
       '【输出格式】只输出 JSON：{"words":["第一句","要是还有第二句"]}。'
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{ role: "user", content: "说一句。" }], { maxTokens: 65000, timeout: 180000, tag: "微光庭院喜好一样" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "说一句。" }], { timeout: 180000, tag: "微光庭院喜好一样" });
     const obj = extractJSON(raw), words = replyParts(obj && obj.words).slice(0, 2);
     if (!words.length) { const e = new Error("这次没听清他说什么。"); e.detail = String(raw || "").slice(0, 1200); throw e; }
     return words;
@@ -1222,7 +1222,7 @@
         + "⚠️只写你此刻应的那一句：不编你们没发生过的往事，也不替她安排接下来做什么。三句得看得出是同一个人在三种熟络程度下说的。",
       '【输出格式】只输出 JSON：{"lines":[{"tier":"刚搬来","text":"你应的那句"},{"tier":"脸熟了","text":"…"},{"tier":"处熟了","text":"…"}]}。'
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{ role: "user", content: "应一句。" }], { maxTokens: 65000, timeout: 180000, tag: "微光庭院邻居" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "应一句。" }], { timeout: 180000, tag: "微光庭院邻居" });
     return normalizeHello(raw);
   }
   // ── 走近了跟邻居说句话（她 2026-09-18：「Ab 都做吧」的 a）──────────────
@@ -1253,7 +1253,7 @@
         + "一条一个意思，她那头是一个一个气泡冒出来的；一句说得完就一条，最多三条。"
     ].filter(Boolean).join("\n\n");
     const raw = await callAI(active, sys, [{ role: "user", content: "说句话。" }],
-      { maxTokens: 65000, timeout: 180000, tag: "微光庭院邻居" });
+      { timeout: 180000, tag: "微光庭院邻居" });
     const obj = extractJSON(raw), rows = obj && Array.isArray(obj.lines) ? obj.lines : [];
     const out = rows.map(x => String(x || "").trim()).filter(Boolean).slice(0, 3);
     if (!out.length) { const e = new Error("这次没听清 TA 说什么，明天再找 TA 聊。"); e.detail = String(raw || "").slice(0, 1200); throw e; }
@@ -1291,7 +1291,7 @@
       '【输出格式】只输出 JSON：{"lines":[{"band":"档位标识","text":"你喊的那句"}]}，四种都要有。'
     ].join("\n\n");
     const raw = await callAI(active, sys, [{ role: "user", content: "报方向。" }],
-      { maxTokens: 65000, timeout: 180000, tag: "微光庭院对星" });
+      { timeout: 180000, tag: "微光庭院对星" });
     return normalizeStar(raw);
   }
   // ── 路上撞见：两位邻居站住说两句（她 2026-09-18 的 ②）──────────────────
@@ -1318,7 +1318,7 @@
       '【输出格式】只输出 JSON：{"lines":[{"who":"' + a.name + '","text":"第一句"},{"who":"' + b.name + '","text":"接的那句"}]}。'
     ].join("\n\n");
     const raw = await callAI(active, sys, [{ role: "user", content: "他们说了什么。" }],
-      { maxTokens: 65000, timeout: 180000, tag: "微光庭院邻里" });
+      { timeout: 180000, tag: "微光庭院邻里" });
     const obj = extractJSON(raw), rows = obj && Array.isArray(obj.lines) ? obj.lines : [];
     const out = rows.map(x => ({ who: String((x && x.who) || "").trim(), text: String((x && x.text) || "").trim() }))
       .filter(x => x.text).slice(0, 2);
@@ -1355,7 +1355,7 @@
       '【输出格式】只输出 JSON：{"say":["你开口的第一句","接着说的第二句"]}。'
         + "一条一个意思，她那头是一个一个气泡冒出来的。想说几条由你，一句说得完就一条。"
     ].join("\n\n");
-    const raw = await callAI(active, sys, [{ role: "user", content: "他开口。" }], { maxTokens: 12000, timeout: 180000, tag: "微光庭院找你" });
+    const raw = await callAI(active, sys, [{ role: "user", content: "他开口。" }], { timeout: 180000, tag: "微光庭院找你" });
     const obj = extractJSON(raw);
     const parts = obj ? replyParts(obj.say) : [];
     if (!parts.length) { const e = new Error("这次他没说出口，明天再来。"); e.detail = String(raw || "").slice(0, 1200); throw e; }

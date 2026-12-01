@@ -54,7 +54,9 @@ const recent = (() => {
   const i = app.indexOf("      const ctxN = Math.max(0, Number(settingsFor(char.id).ctxN ?? 50));");
   const j = app.indexOf("      lines.reverse();", i);
   assert.ok(i > 0 && j > i, "recentChat 那段没了");
-  const body = app.slice(i, j) + "      return { lines: lines.slice().reverse(), used, usedOff };";
+  // 切句、摘录是公共的一份（2026-12-01），照原样接进来
+  const k0 = app.indexOf("  const OFF_EXCERPT = 70;"), k1 = app.indexOf("  // msgs：按时间先后排好的线下拍子", k0);
+  const body = app.slice(k0, k1) + app.slice(i, j) + "      return { lines: lines.slice().reverse(), used, usedOff };";
   return (offline, cfg) => new Function(
     "online", "offline", "offSummary", "settingsFor", "char", "profile", "memCfgRef", "window", "thinOnline", "userName", "vAnchor", "charId", "roomClockOn", "profileFor",
     body)([], offline, "", () => ({}), { id: "c", name: "他" }, { name: "Lisa" },
@@ -113,5 +115,7 @@ test("拧一拧真的算数：回看几拍、几拍给原文，都跟着变", ()
   const scr = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "screens-ui.js"), "utf8");
   const app = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "app.js"), "utf8");
   assert.match(scr, /slider\("跨情境每段字符预算", c\.crossBudget != null \? c\.crossBudget : 800, 200, 20000, 200, " 字",/);
-  assert.match(app, /b\.who \+ "：" \+ b\.text\.replace\(\/\\s\+\/g, " "\)\.slice\(0, 200\);/);
+  // 聊天的话每句 200 字；单人线下的拍子走公共那份压法（2026-12-01）
+  assert.match(app, /: b\.text\.slice\(0, 200\);/);
+  assert.match(app, /offlineBeatDigest\(b\.text\)/);
 }

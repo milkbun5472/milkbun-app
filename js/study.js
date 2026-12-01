@@ -517,7 +517,7 @@
       "\n" + (HANDOUT_CRAFT[spec.kind] || HANDOUT_CRAFT.讲义) +
       "\n开头可以用你自己的口吻写一两句递给她的话；正文是给她看的资料，用简单的排版：大标题用 #，分节用 ##，列表用 -，重点用 **…**。" +
       "直接输出这份东西本身，不要 JSON，不要写成聊天气泡。";
-    const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], { maxTokens: 65000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], {});
     const body = String(raw || "").replace(/^\s*```[a-z]*\s*\n?/i, "").replace(/\n?```\s*$/, "").trim();
     if (!body) throw new Error("没写出东西来");
     return body;
@@ -567,7 +567,7 @@
 // 给紧了，它想完就没配额写正文——要么直接空返回，要么写一半停在半句。
 // 而她是按【次】计费、输出不另外收钱：省这几千 token 一分钱省不到，
 // 换来的是一次空返回、再重来一次，反而多花一次调用。仓库铁律：≥8000（施工规则/max-tokens-floor.md），能写多少就给多少。
-  const TOK = { turn: 12000, plan: 20000, quiz: 12000, small: 8000 };
+  // 上限不写：调用处一律用公共值 MAX_OUT（engine.js；数在 style-presets.js 的 OUT_CEILING）
   // ---- 一次生成 = 一个角色一个回合（§5）------------------------------
   // 返回 { says:[...], evidence:null|{} }——老师只能报告刚刚真实发生的作答证据，不能自行推进。
   // 老师把这一小节换成说定的材料：只换词和那一句说明，要点（point_id）不动——那是学习证据的外键
@@ -581,7 +581,7 @@
   async function genTurn(active, session, char, ctx, role) {
     const sys = buildStudyPrompt(session, char, ctx, role);
     const msgs = await withImages(toMessages(session.transcript, char.id, (ctx.profile && ctx.profile.name) || "用户"));
-    const raw = await callAI(active, sys, msgs, { maxTokens: TOK.turn });
+    const raw = await callAI(active, sys, msgs, {});
     const says = parseSay(raw);
     const d = extractJSON(raw) || {};
     const evidence = d.evidence && typeof d.evidence === "object" ? d.evidence : null;
@@ -618,7 +618,7 @@
     const sys = buildStudyPrompt(session, teacher, teacherCtx, teacherRole).replace(OUT_FMT, "")
       + "\n\n" + nv1JointTail(teacher, peer, teacherRole, peerCtx, focus, session.subject);
     const msgs = await withImages(toMessages(session.transcript, "__both__", (teacherCtx.profile && teacherCtx.profile.name) || "用户"));
-    const raw = await callAI(active, sys, msgs, { maxTokens: TOK.turn });
+    const raw = await callAI(active, sys, msgs, {});
     let turns = parseTurns(raw, teacher, peer);
     if (!turns.length) { const f = sayFallback(raw).map(guardOverspeak).filter(Boolean); if (f.length) turns = [{ char: teacher, says: f }]; }
     const d = extractJSON(raw) || {};
@@ -651,7 +651,7 @@
     const u = "题目：" + quiz.prompt + "\n标准答案：" + quiz.answer +
       ((quiz.aliases || []).length ? "\n可接受别名：" + quiz.aliases.join("；") : "") + "\n用户答案：" + String(userAnswer || "");
     try {
-      const raw = await callAI(active, sys, [{ role: "user", content: u }], { maxTokens: TOK.small }); // 判一道填空对不对，短；但思考照样吃额度
+      const raw = await callAI(active, sys, [{ role: "user", content: u }], {}); // 判一道填空对不对，短；但思考照样吃额度
       const d = extractJSON(raw) || {};
       const result = ["correct", "partial", "incorrect"].includes(d.result) ? d.result : "incorrect";
       return { result: result, feedback: String(d.feedback || (result === "correct" ? "意思对了" : "还需要再想想")).slice(0, 240), local: false };
@@ -883,7 +883,7 @@
       "她错题本里还留着的、她卡过的那些，优先做进去。" +
       "aside 是你在卡背面顺手写给她的一句，用你自己说话的样子；没什么想说的就留空。" +
       "\n只输出 JSON：{\"cards\":[{\"pointId\":\"要点 id\",\"front\":\"正面\",\"back\":\"背面答案\",\"aside\":\"你的一句或空\"}]}";
-    const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], { maxTokens: 65000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], {});
     const cards = parseFlashcards(raw, points, taken);
     if (!cards.length) throw new Error("没做出能用的卡。老师这回写的是：\n" + String(raw || "").slice(0, 320));
     return cards;
@@ -1155,7 +1155,7 @@
       // ⚠️原来判不出来（调用失败、输出被截、JSON 没认出来）一律当「教不了」——人设写得越长越容易撞上，
       //   于是一个通篇写着「极度精通考研英语」的老师被判成教不了英文（群友 2026-10-08）。
       //   判据本来就是「拿不准时倾向 true」，判不出来更该放行；真教不了才问她。
-      const raw = await callAI(active, sys, [{ role: "user", content: u }], { maxTokens: TOK.small });
+      const raw = await callAI(active, sys, [{ role: "user", content: u }], {});
       const d = extractJSON(raw);
       if (!d || d.canTeach == null) return { canTeach: true, level: "", posture: "" };
       const no = d.canTeach === false || String(d.canTeach).trim().toLowerCase() === "false";
@@ -1179,7 +1179,7 @@
       "grammar/要点数组[{id(英文小写),label(中文短标签),note(一句说明)}]、vocab(若适用,数组)、can_do(学完能做到,1~2条)。" +
       "level 填这一节的难度定位。只输出 JSON：{\"level\":\"…\",\"language\":\"中文\",\"units\":[...]}。不要 markdown。";
     const u = "课程目标：" + goal + (lv ? "\n我的基础：" + lv : "") + (priorCtx && priorCtx.trim() ? "\n\n【这门课之前的记录】\n" + priorCtx.trim() : "\n（这是第一节）");
-    const raw = await callAI(active, sys, [{ role: "user", content: u }], { maxTokens: TOK.plan });
+    const raw = await callAI(active, sys, [{ role: "user", content: u }], {});
     const d = extractJSON(raw) || {};
     // 稳健：模型常漏 id，别因缺 id 把小节整个丢掉——按序补 id（单元 & 要点都补）
     let units = Array.isArray(d.units) ? d.units.filter(function (x) { return x && x.title; }) : [];
@@ -1230,7 +1230,7 @@
     const sys = "把这一节『" + session.subject + "』的学习，浓缩成 1~2 句给下次上课的备忘：这次讲/练了什么、" + userName + "掌握得怎样、哪里还卡着/下次该接着做什么。具体、可复用。只输出正文。";
     try {
       const progress = progressText(outline.units || [], session.progress || {});
-      return (await callAI(active, sys, [{ role: "user", content: "【本节安排】" + covered + "\n" + progress + "\n【对话】\n" + conv }], { maxTokens: TOK.small })).trim();
+      return (await callAI(active, sys, [{ role: "user", content: "【本节安排】" + covered + "\n" + progress + "\n【对话】\n" + conv }], {})).trim();
     } catch (e) { return ""; }
   }
 
@@ -1245,7 +1245,7 @@
     }).join("\n");
     const sys = "把一段共同研究记录合并进已有摘要。只保留可继续研究所需的信息：研究问题、已确认事实、仍只是推测的内容、证据或例子、未解决问题、下一步验证办法和重要术语。" +
       "不能把推测写成事实，不能发明来源，也不要写聊天气氛或空泛评价。输出 JSON：{\"summary\":\"不超过1600字的结构化研究摘要\"}。";
-    const raw = await callAI(active, sys, [{ role: "user", content: (old ? "【已有摘要】\n" + old + "\n\n" : "") + "【需要并入的较早记录】\n" + fresh }], { maxTokens: TOK.small });
+    const raw = await callAI(active, sys, [{ role: "user", content: (old ? "【已有摘要】\n" + old + "\n\n" : "") + "【需要并入的较早记录】\n" + fresh }], {});
     const d = extractJSON(raw) || {};
     return String(d.summary || raw || old).trim().slice(0, 6400);
   }
@@ -1263,7 +1263,7 @@
       "\"weak\":\"还没稳的具体点，没有则写下一步挑战\",\"next\":\"下次开场先做什么\",\"note\":\"你以角色口吻留的一两句小纸条\"}。";
     const u = "【角色人设】\n" + (char && char.persona || "（暂无）") + (typeof charLangLine === "function" ? charLangLine(char) : "") + "\n\n" + progressText(outline.units || [], progress) +
       "\n\n【本节真实对话】\n" + conv;
-    const raw = await callAI(active, sys, [{ role: "user", content: u }], { maxTokens: TOK.small });
+    const raw = await callAI(active, sys, [{ role: "user", content: u }], {});
     const d = extractJSON(raw) || {};
     return {
       achieved: String(d.achieved || "完成了这一节的学习与作答").slice(0, 180),
@@ -1292,7 +1292,7 @@
       "mastery 的 key 必须是要点 id（不是中文标签），值 0~2：0答错、1需提示/部分正确、2独立答对；3只能留给未来隔时复习再次独立答对。" +
       "若没有看到小测后的真实用户答案，completed 必须 false。mistakes 只列本次暴露的薄弱点。" +
       "只输出扁平 JSON：{\"completed\":true或false,\"mastery\":{\"<id>\":0-2},\"mistakes\":[{\"point_id\":\"<id>\",\"note\":\"具体错因\"}],\"notes\":\"给下次的一句提醒\"}。";
-    const raw = await callAI(active, sys, [{ role: "user", content: "【教学对话】\n" + conv }], { maxTokens: TOK.quiz });
+    const raw = await callAI(active, sys, [{ role: "user", content: "【教学对话】\n" + conv }], {});
     const d = extractJSON(raw) || {};
     return { completed: !!d.completed, mastery: d.mastery && typeof d.mastery === "object" ? d.mastery : {}, mistakes: Array.isArray(d.mistakes) ? d.mistakes : [], notes: d.notes || "" };
   }
@@ -1438,7 +1438,7 @@
       "每道题只考一个点，题干自己说得清，不依赖前一道。explanation 是做完以后给她看的一句解析。" +
       "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"要点 id\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\"," +
       "\"options\":[{\"id\":\"A\",\"label\":\"选项\"}],\"answer\":\"choice 填选项 id（多选题填几个 id，逗号隔开，题面写明多选）/ true_false 填 true 或 false / fill_blank 填标准答案\",\"aliases\":[\"可接受的别的写法\"],\"explanation\":\"解析\"}]}";
-    const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], { maxTokens: 65000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], {});
     const quizzes = parseUnitTest(raw, ids);
     if (quizzes.length < 3) throw new Error("没出成一套能用的题。老师这回写的是：\n" + String(raw || "").slice(0, 320));
     return quizzes;
@@ -1761,7 +1761,7 @@
       "\n\n按这门课本来的难度和她实际能学的量来排：一天的量要具体到她打开书就知道今天学哪儿（第几章到第几章、多少道题、哪几个知识点），前面打底、后面留出复习和机动的日子；量排不下就照实说，别把不可能塞进去的硬塞。" +
       "\n每一天都要有一项，那天就是休息也写「休息／复习前面的」。say 是你排完对她说的一两句话，用你自己说话的样子，说清这份计划紧不紧、哪几天最要命。" +
       "\n只输出 JSON：{\"say\":\"…\",\"days\":[{\"date\":\"上面那些日子之一\",\"task\":\"那天学什么\"}]}";
-    const raw = await callAI(active, sys, [{ role: "user", content: "排吧。" }], { maxTokens: TOK.plan });
+    const raw = await callAI(active, sys, [{ role: "user", content: "排吧。" }], {});
     const d = (typeof salvageShape === "function" ? salvageShape(raw, { arr: { days: { from: ["days", "plan", "schedule", "items"], split: /$^/ } }, str: { say: ["say", "message", "comment", "note"] }, root: "days" }) : extractJSON(raw)) || {};
     const byDate = {}; (Array.isArray(d.days) ? d.days : []).forEach(function (x) { if (x && x.date && x.task) byDate[String(x.date)] = String(x.task).trim().slice(0, 80); });
     const keep = {}; prev.forEach(function (x) { if (x && x.date < todayK) keep[x.date] = x; });
@@ -1784,7 +1784,7 @@
       (report.exam && report.exam.days >= 0 ? "离「" + report.exam.name + "」还有 " + report.exam.days + " 天。" : "") +
       "\n\n写一段周报评语，两三句，用你自己说话的样子。说一件这周真的做到了的事，再说一件下周最该盯的事；数字只在有用时提。" +
       "这周要是几乎没学，就照你这个人会有的反应说，不用硬夸。只输出评语正文。";
-    const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], { maxTokens: 65000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], {});
     const text = String(raw || "").replace(/^["「\s]+|["」\s]+$/g, "").trim();
     if (!text) throw new Error("老师这回没写出来，再试一次");
     return text.slice(0, 600);
@@ -2557,8 +2557,8 @@
           "\n\n用你自己说话的样子跟她说一两句，只输出这一两句。";
         const api = props.bgActive || props.active;
         // 交给后台生成跑（2026-10-01「离开这页就白跑」）：走开再回来，老师那句话还在
-        if (BG) { BG.start(drillWordKey, { label: "老师在想…" }, async () => String((await callAI(api, sys, [{ role: "user", content: "开始。" }], { maxTokens: 65000 })) || "").trim().slice(0, 300)).catch(() => {}); return; }
-        const raw = await callAI(api, sys, [{ role: "user", content: "开始。" }], { maxTokens: 65000 });
+        if (BG) { BG.start(drillWordKey, { label: "老师在想…" }, async () => String((await callAI(api, sys, [{ role: "user", content: "开始。" }], {})) || "").trim().slice(0, 300)).catch(() => {}); return; }
+        const raw = await callAI(api, sys, [{ role: "user", content: "开始。" }], {});
         setWord(String(raw || "").trim().slice(0, 300));
       } catch (e) { props.toast && props.toast("老师这回没接上，稍后再试"); }
       finally { if (!BG) setWordBusy(false); }
@@ -2697,7 +2697,7 @@
       + (sess ? "每关的 unit_id 从大纲方括号里原样抄；关底那一关 unit_id 写 \"boss\"。" : "")
       + "\n开场写足：她身在什么地方、为什么非闯不可、输了会怎样；再定两三个会在这一路反复出现的配角（名字、身份、跟她和你是什么关系）。"
       + "\n只输出 JSON：{\"title\":\"剧情名\",\"premise\":\"开场\",\"stakes\":\"输了会怎样\",\"cast\":[{\"name\":\"…\",\"who\":\"身份和关系\"}],\"you\":\"你在剧情里的身份\",\"nodes\":[{\"title\":\"关名\",\"beat\":\"这一关剧情上发生什么，一句\"" + (sess ? ",\"unit_id\":\"…\"" : "") + "}]}";
-    const raw = await callAI(api, sys, [{ role: "user", content: "开始。" }], { maxTokens: TOK.plan, logLabel: "一起学·剧情闯关·地图" });
+    const raw = await callAI(api, sys, [{ role: "user", content: "开始。" }], { logLabel: "一起学·剧情闯关·地图" });
     const d = extractJSON(raw) || {};
     let nodes = (Array.isArray(d.nodes) ? d.nodes : []).filter(function (n) { return n && n.title; }).slice(0, 8);
     if (nodes.length < 2) throw new Error("这回没编出路线，再试一次");
@@ -2759,7 +2759,7 @@
       + (peer ? "\n\n【一起闯的同学】「" + peer.name + "」\n" + (peer.persona || "") + "\n他也在剧情里，跟她一起答每一道题、比谁答对得多（现在 她 " + ((q.score || {}).me || 0) + " : " + ((q.score || {}).peer || 0) + " 他）。他每道题会怎么答，照他这个人的水平和性子来：会的答对，不会的、粗心的、想歪了的就答错。"
         + (fixed ? "按上面题目的顺序，把他的答案写进 peer 数组。" : "把他的答案写进每道题的 peer_answer。") + "选择题写选项 id，判断题写 true 或 false，填空写他填的字。" : "")
       + "\n只输出 JSON：{\"intro\":\"剧情\",\"outro\":\"收尾\"" + (n.boss ? "" : ",\"choices\":[\"选项\",\"选项\"]") + (peer && fixed ? ",\"peer\":[\"他的答案\"]" : "") + (fixed ? ",\"beats\":[{\"lead\":\"…\",\"right\":\"…\",\"wrong\":\"…\"}]" : "") + (!fixed ? ",\"quizzes\":[{\"type\":\"choice\",\"prompt\":\"题干\",\"point_id\":\"…\",\"options\":[{\"id\":\"A\",\"label\":\"…\"}],\"answer\":\"A\",\"explanation\":\"为什么\",\"lead\":\"…\",\"right\":\"…\",\"wrong\":\"…\"" + (peer ? ",\"peer_answer\":\"他的答案\"" : "") + "}]" : "") + "}";
-    const raw = await callAI(api, sys, [{ role: "user", content: "开始。" }], { maxTokens: TOK.plan, logLabel: "一起学·剧情闯关·关卡" });
+    const raw = await callAI(api, sys, [{ role: "user", content: "开始。" }], { logLabel: "一起学·剧情闯关·关卡" });
     const d = extractJSON(raw) || {};
     const intro = String(d.intro || "").trim();
     if (!intro) throw new Error("这一关没写出来，再试一次");
@@ -2774,7 +2774,7 @@
   function beatOf(x) { const t = function (v) { return String(v || "").trim().slice(0, 800); }; return x ? { lead: t(x.lead), right: t(x.right), wrong: t(x.wrong) } : {}; }
   async function questStory(api, cur, teacher, q, what, pctx) {
     const sys = questSelf(cur, teacher, pctx) + "\n\n【这段剧情】「" + q.title + "」\n" + questHeader(q) + "\n\n【到现在】\n" + questSoFar(q, q.nodes.length) + "\n\n" + what + "\n只输出 JSON：{\"text\":\"…\"}";
-    const d = extractJSON(await callAI(api, sys, [{ role: "user", content: "开始。" }], { maxTokens: TOK.turn, logLabel: "一起学·剧情闯关" })) || {};
+    const d = extractJSON(await callAI(api, sys, [{ role: "user", content: "开始。" }], { logLabel: "一起学·剧情闯关" })) || {};
     const t = String(d.text || "").trim();
     if (!t) throw new Error("这回没接上，再试一次");
     return t.slice(0, 3000);
@@ -5008,7 +5008,7 @@
       + "\n只输出 JSON：{\"says\":[{\"name\":\"说话的人\",\"text\":\"一句\"}],\"desks\":[{\"name\":\"在场的人\",\"doing\":\"在做的事\",\"pct\":0}]" + (o.summary ? ",\"summary\":\"……\"" : "") + "}");
     const lastImg = (sess.transcript || []).slice().reverse().find(function (m) { return m.role === "user" && m.imageRef; });
     const msgs = [Object.assign({ role: "user", content: o.userLine || "开口吧。" }, o.withImage && lastImg ? { _imageRefs: [lastImg.imageRef] } : {})];
-    const raw = await callAI(active, parts.join("\n\n"), await withImages(msgs), { maxTokens: TOK.small, tag: "一起学·自习室" });
+    const raw = await callAI(active, parts.join("\n\n"), await withImages(msgs), { tag: "一起学·自习室" });
     const d = extractJSON(raw) || {};
     const says = (Array.isArray(d.says) ? d.says : []).map(function (x) {
       const c = chars.find(function (q) { return x && (x.name === q.name || x.name === (q.remark || q.name)); }) || (chars.length === 1 ? chars[0] : null);
@@ -5346,7 +5346,7 @@
       + "再写开课前" + (two ? "两人" : "你") + "会说的一两句（照性子：期待、紧张、嘴硬、走神都行）。"
       + (material && material.text ? "\n老师给的教案（误解要贴着这里面的内容设）：\n" + String(material.text).slice(0, 6000) : "")
       + "\n【输出】只输出 JSON：{\"students\":[" + stus.map(function (c) { return "{\"who\":\"" + c.name + "\",\"misconceptions\":[\"误解\"]}"; }).join(",") + "],\"turns\":[{\"who\":\"名字\",\"say\":\"开课前说的一句\"}]}";
-    const raw = await callAI(active, sys, [{ role: "user", content: "请按上面的要求开始生成，直接给出结果。" }], { maxTokens: TOK.turn });
+    const raw = await callAI(active, sys, [{ role: "user", content: "请按上面的要求开始生成，直接给出结果。" }], {});
     const d = tbJSON(raw);
     const mis = [];
     (Array.isArray(d.students) ? d.students : []).forEach(function (x, si) {
@@ -5364,7 +5364,7 @@
   async function tbTurn(active, s, stus, ctx) {
     const sys = tbPersonas(stus, Object.assign({}, ctx, { subject: s.subject })) + "\n\n" + tbScene(s, stus, tbU(stus, ctx))
       + "\n【现在的笔记】\n" + stus.map(function (c) { return "〔" + c.name + "〕\n" + (tbNote(s, c.id) || "（还没记）"); }).join("\n") + "\n\n" + tbFmt(stus);
-    const raw = await callAI(active, sys, tbTail(s, stus), { maxTokens: TOK.turn });
+    const raw = await callAI(active, sys, tbTail(s, stus), {});
     const d = tbJSON(raw);
     let turns = (Array.isArray(d.turns) ? d.turns : []).filter(function (t) { return t && t.say; }).map(function (t) { return { who: tbWho(stus, t.who).id, text: sayStr(t.say) }; });
     if (!turns.length && d.say) turns = [].concat(d.say).map(function (t) { return { who: stus[0].id, text: sayStr(t) }; });
@@ -5382,7 +5382,7 @@
   async function tbAutoQuiz(active, s, stus) {
     const conv = (s.transcript || []).map(function (m) { return (m.role === "user" ? "老师" : "学生" + (stus.length > 1 ? "（" + (stus.find(function (c) { return c.id === m.who; }) || stus[0]).name + "）" : "")) + "：" + m.text; }).join("\n").slice(-8000);
     const sys = "下面是一节课的对话（老师在教『" + s.subject + "』）。只按【老师这节课真讲过的内容】出 3 道小测题，能用一两句话作答，别出没讲过的。\n【输出】只输出 JSON：{\"questions\":[\"题1\",\"题2\",\"题3\"]}";
-    const raw = await callAI(active, sys, [{ role: "user", content: conv || "（这节课还没讲什么）" }], { maxTokens: TOK.small });
+    const raw = await callAI(active, sys, [{ role: "user", content: conv || "（这节课还没讲什么）" }], {});
     const d = tbJSON(raw);
     return (Array.isArray(d.questions) ? d.questions : []).map(String).filter(Boolean).slice(0, 5);
   }
@@ -5391,7 +5391,7 @@
       + "\n【笔记】\n" + stus.map(function (c) { return "〔" + c.name + "〕\n" + (tbNote(s, c.id) || "（没记什么）"); }).join("\n")
       + "\n\n【这一步】下课了，老师出了小测，" + (stus.length > 1 ? "两个人各自答（别抄对方的，要抄也只能抄得半对）" : "你来答") + "。照【这节课真学到的】来答：笔记里有、听懂了的就答对；没讲过的、还误解着的，就照自己以为的答（会答错就答错，别硬凑正确答案）。用自己的口气，一题一两句。"
       + "\n【输出】只输出 JSON：{\"answers\":{" + stus.map(function (c) { return "\"" + c.name + "\":[\"第1题\",\"第2题\"]"; }).join(",") + "}}";
-    const raw = await callAI(active, sys, [{ role: "user", content: qs.map(function (q, i) { return (i + 1) + ". " + q; }).join("\n") }], { maxTokens: TOK.turn });
+    const raw = await callAI(active, sys, [{ role: "user", content: qs.map(function (q, i) { return (i + 1) + ". " + q; }).join("\n") }], {});
     const d = tbJSON(raw), out = {};
     if (d.answers && !Array.isArray(d.answers)) Object.keys(d.answers).forEach(function (k) { out[tbWho(stus, k).id] = [].concat(d.answers[k] || []).map(String); });
     else if (Array.isArray(d.answers)) out[stus[0].id] = d.answers.map(String);
@@ -5407,7 +5407,7 @@
       }).join("\n")
       + "\n\n现在" + (stus.length > 1 ? "两个人各自" : "") + "给老师写一张评教卡：照自己的性子写，几句话就好——哪儿讲得好、哪儿还是没懂、想对老师说点什么，都可以；别写成客套的五星好评。"
       + "\n【输出】只输出 JSON：{\"cards\":[" + stus.map(function (c) { return "{\"who\":\"" + c.name + "\",\"card\":\"评教卡正文\",\"stars\":1到5的整数}"; }).join(",") + "]}";
-    const raw = await callAI(active, sys, [{ role: "user", content: "请按上面的要求开始生成，直接给出结果。" }], { maxTokens: TOK.small });
+    const raw = await callAI(active, sys, [{ role: "user", content: "请按上面的要求开始生成，直接给出结果。" }], {});
     const d = tbJSON(raw), out = {};
     const cards = Array.isArray(d.cards) ? d.cards : (d.card ? [{ who: stus[0].name, card: d.card, stars: d.stars }] : []);
     cards.forEach(function (x) { if (x && x.card) out[tbWho(stus, x.who).id] = { card: String(x.card).trim().slice(0, 600), stars: Math.max(1, Math.min(5, Number(x.stars) || 4)) }; });

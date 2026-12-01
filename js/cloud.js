@@ -101,13 +101,17 @@
   // 在途请求的硬超时。supabase 的 builder 是 thenable，Promise.race 吃得下；
   // 超时之后那条请求还挂在那儿，但**我们这一侧一定会往下走**——要治的正是
   // 「既不成功也不失败」把 pushInFlight 永远钉住那个病。
-  const withTimeout = (p, ms) => {
+  const withTimeout = (p, ms, tag) => {
     let timer;
     return Promise.race([
       Promise.resolve(p),
-      new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("push_timeout")), ms); })
+      new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(tag || "push_timeout")), ms); })
     ]).finally(() => clearTimeout(timer));
   };
+  // 登录/注册也要有这道闸（她 2026-12-01 群里那位：「开梯子重新登陆，到现在还在登陆中」）。
+  //   原来登录只 await、没有超时：梯子把请求吞了既不成功也不失败，按钮就永远停在「登录中」，
+  //   一句话都不给，人只能干等。25 秒还没回音就当没连上说出来，手机上的东西一样不动。
+  const AUTH_TIMEOUT_MS = 25000;
   const loreNonEmpty = function (raw) {
     if (raw == null) return false;
     try { const a = JSON.parse(raw); return Array.isArray(a) && a.length > 0; } catch (e) { return false; }
@@ -235,7 +239,7 @@
     //   换设备用不着，却一份就几 MB——她 2026-11-13 的存档 52 MB 超了云端上限，这两样占了 6.5 MB
     //   联机小游戏里我当庄的那几局（x_netGameHost）：带着别人的底牌和身份，只许留在这台（backup-pack.js 导出那一路同一条）
     collect() {
-      const LOCAL_ONLY = { x_neteaseCookie: 1, x_assistUndo: 1, x_look_hist: 1, x_netGameHost: 1 };
+      const LOCAL_ONLY = { x_neteaseCookie: 1, x_assistUndo: 1, x_look_hist: 1, x_netGameHost: 1, x_transCache: 1 };   // 译文缓存随时能重翻，不占云存档（2026-12-01 放到 3000 条）
       const dump = {};
       Object.keys(localStorage)
         .filter((k) => k.startsWith("x_") && !LOCAL_ONLY[k] && !(tableMemoryMode() && k === "x_memLib"))
@@ -582,11 +586,36 @@
       } catch { return null; }
     },
 
+    // 登录/注册报错一律从这一处翻成人话（她 2026-12-01 群里那位：「密码没有错，就一直显示
+    //   登录失败和登录失败的英文」）。原来是把 e.message 原样贴进 toast，而云端那一层只会说
+    //   英文，于是「密码错了」「注册了但没去邮箱点确认」「这个邮箱压根没注册过」三件完全不同
+    //   的事，在用户那儿长得一模一样，只能干等着。
+    //   ⚠️这一层【只换说法，不换判断】：原文认不出来时照旧把英文带出去，别猜。
+    authErrText(e) {
+      const raw = String((e && (e.message || e.error_description)) || "");
+      const m = raw.toLowerCase();
+      if (/invalid login credentials|invalid credentials/.test(m))
+        return "邮箱或密码对不上。也有可能是这个邮箱从来没在这儿注册过，那就先点「注册」。";
+      if (/email not confirmed|not confirmed/.test(m))
+        return "这个邮箱注册过了，但还没确认：去邮箱收一封确认信点一下（翻翻垃圾箱），再回来登录。";
+      if (/user already registered|already been registered/.test(m))
+        return "这个邮箱已经注册过了，直接点「登录」。";
+      if (/password should be at least/.test(m)) return "密码太短了，至少 6 位。";
+      if (/rate limit|only request this after|too many requests/.test(m))
+        return "试得太密了，等一两分钟再点一次。";
+      if (/signups? (are )?(not allowed|disabled)/.test(m)) return "云端这会儿不收新注册，过一阵再试。";
+      if (/auth_timeout/.test(m))
+        return "等了 25 秒没有回音，多半是梯子把这条请求吞了：关掉梯子、或者换个节点、换成流量，再点一次（本机的东西一点没动）。";
+      if (/failed to fetch|networkerror|load failed|timeout|aborted/.test(m))
+        return "没连上云端，换个网络再试一次（本机的东西一点没动）。";
+      return raw || "再试一次";
+    },
+
     // 返回 { user, session }。若开启了邮箱验证，session 可能为 null。
     async signUp(email, password) {
       if (!client) throw new Error("云服务未就绪");
       localStorage.removeItem("memory_table_authority_v1");
-      const { data, error } = await client.auth.signUp({ email, password });
+      const { data, error } = await withTimeout(client.auth.signUp({ email, password }), AUTH_TIMEOUT_MS, "auth_timeout");
       if (error) throw error;
       try { if (window.ChatLedgerShadow) window.ChatLedgerShadow.clearLocal(); } catch (e) {}
       return data;
@@ -598,16 +627,16 @@
       try { await vpsClient.auth.signOut(); } catch (e) {}
       // 已经迁移过的账号（包括新装原生壳）应直接登录 VPS。旧 Supabase 只给尚未迁移的账号兜底，
       // 不能让一次性的换证服务变成每台新设备永远绕不开的登录前置。
-      let direct = await vpsClient.auth.signInWithPassword({ email, password });
+      let direct = await withTimeout(vpsClient.auth.signInWithPassword({ email, password }), AUTH_TIMEOUT_MS, "auth_timeout");
       let data = direct.data;
       if (direct.error || !data || !data.session) {
         // 迁移期旧密码哈希无法从 Supabase 导出：向旧 Auth 验证一次，再换成同 UUID 的 VPS session。
-        const legacy = await legacyClient.auth.signInWithPassword({ email, password });
+        const legacy = await withTimeout(legacyClient.auth.signInWithPassword({ email, password }), AUTH_TIMEOUT_MS, "auth_timeout");
         if (legacy.error) throw direct.error || legacy.error;
         const migrated = await this.ensureVpsSession();
         if (!migrated.ok) throw new Error("账号换证失败，请稍后重试；本机数据没有被改动");
         // 用户亲自输过旧密码后，把同一密码写进新 Auth；以后旧云停服也能独立登录。
-        const updated = await vpsClient.auth.updateUser({ password });
+        const updated = await withTimeout(vpsClient.auth.updateUser({ password }), AUTH_TIMEOUT_MS, "auth_timeout");
         if (updated.error) throw updated.error;
         const current = await vpsClient.auth.getSession();
         data = { user: current.data && current.data.session && current.data.session.user, session: current.data && current.data.session };
@@ -1714,7 +1743,9 @@
     async autoPull() {
       if (!client) return { applied: false };
       try {
-        const user = await this.getUser();
+        // ⚠️这两处也要有硬超时：登录成功以后紧接着就走这一支，而梯子把请求吞了时它既不成功
+        //   也不失败——按钮会一直停在「登录中」。超时之后这里返回 applied:false，按钮一定放开。
+        const user = await withTimeout(this.getUser(), AUTH_TIMEOUT_MS, "auth_timeout");
         if (!user) return { applied: false };
         // 不阻塞旧云恢复，也不改任何数据写路；只提前备好停服后的新登录态。
         this.ensureVpsSession();
@@ -1751,7 +1782,7 @@
           }
         } catch (e) {}
         // 本地空 = 真·新设备/首次登录：安全地拉云端恢复
-        const row = await this.pull();
+        const row = await withTimeout(this.pull(), AUTH_TIMEOUT_MS, "auth_timeout");
         if (!row || !row.data) {
           await this.autoPush(); // 云端也空：先把本机（空）占位备份
           return { applied: false };

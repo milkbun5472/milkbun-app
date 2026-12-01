@@ -15,6 +15,8 @@ const RE = /\}\s*\}\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+([a-zA-Z_$][\w$]*))(?:\s*\|\|\
 // 不走 transShow 的几处（给自定义组件当参数、不是直接出屏的那几格）：文件 + 表达式
 const ALLOW = new Set([
   // 例："xxx.js item.text" —— 写清为什么不是写给她看的字
+  // 桌面装饰上的照片说明是她自己写的，原样摆、不挂翻译（她 2026-12-01「我自己写的英文为啥也有译文 去掉吧」）
+  "components.js caption",
 ]);
 test("出屏：像是人写的字一律过 transShow", () => {
   const raw = [];

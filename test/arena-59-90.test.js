@@ -238,18 +238,13 @@ test("梦境和塔罗那两份取材，用的是同一条过滤线", () => {
 const app = R("app.js"), stu = R("study.js");
 test("三处的 maxTokens 都放开了，而且写在一个地方、写清了为什么", () => {
   // ⚠️不许再有散落的小数字：改一处漏一处正是这个 app 反复犯的那一个
-  [["擂台", dbt, /const TOK = \{ stance: 8000 \};/],
-   ["一起学", stu, /const TOK = \{ turn: 12000, plan: 20000, quiz: 12000, small: 8000 \};/],
-   ["论坛", app, /const FTOK = \{[\s\S]{0,840}floors: 65000,/]].forEach(function (row) {
-    assert.match(row[1], row[2], row[0] + "：额度没有收在一个地方");
-    assert.match(row[1], /思考预算是从 maxTokens 里扣的/, row[0] + "：没写清为什么，下一个人又会把它调回去省钱");
-  });
-  // 论坛十处全部改用那份表，一个散落的小数字都不许留
-  assert.equal((app.match(/maxTokens: FTOK\./g) || []).length, 13, "论坛还有没接上那份表的");  // v75.678：论坛私信加微信那一枪是第 13 处  // v74.909：小号私信角色那一枪是第 12 处  // v74.041：刷私信那一枪原来压根没写 maxTokens，接上表是第 11 处
-  assert.equal((stu.match(/maxTokens: TOK\./g) || []).length, 19, "一起学还有没接上那份表的");   // 自习室／小测那几枪新接的三处，到 19 处   // v76.38x 自习室开口那一枪是第 16 处  // v76.252 学习计划（死线+学习量）那一枪是第 15 处  // v74.664 我来教：开课／回合／出题／答题／评教卡 五处
+  // 2026-12-01 她「为什么这个 maxtk 不是一个公共值」→ 三处的额度表都撤了，调用处一律不写数，拿公共值 MAX_OUT（engine.js；数在 style-presets.js）
+  assert.ok(!/const TOK = \{/.test(dbt) && !/const TOK = \{/.test(stu) && !/const FTOK = \{/.test(app), "额度表又回来了");
+  assert.ok(!/maxTokens: (?:FTOK|TOK)\./.test(app + stu + dbt), "还有调用接着那份表");
   // 擂台两处按人数算的，底要够厚
-  assert.match(dbt, /const budget = Math\.min\(32000, 12000 \+ chars\.length \* 3000\);/, "台上那一轮是全场最长的一次输出，底给薄了会写一半停住");
-  assert.match(dbt, /maxTokens: Math\.min\(24000, 10000 \+ chars\.length \* 1500\)/, "判词加每人一段感言，一次出，给紧了会断在感言中间");
+  // 2026-12-01 她「你给我全改了」：按人数算的那两处也开满
+  assert.ok(!/const budget = /.test(dbt), "台上那一轮又自己算了上限");
+  assert.ok(!/maxTokens: Math\.min\(/.test(dbt), "判词加每人一段感言，一次出，给紧了会断在感言中间");
   // 仓库铁律：这三个文件里不许再出现低于 6000 的 maxTokens
   [["擂台", dbt], ["一起学", stu]].forEach(function (row) {
     (row[1].match(/maxTokens: (\d+)/g) || []).forEach(function (m) {
@@ -287,7 +282,7 @@ test("字数：人设不许再按固定字数砍，照群聊那套按在场人�
   const tarot = app.slice(tarotStart, tarotEnd);
   // 2026-10-06：塔罗转发不再替他当场开口，那一枪整个拆了
   assert.doesNotMatch(tarot, /runProbe\(/);
-  assert.match(app, /schemaHint: "\{\\"say\\":\[\\"气泡1\\"\]\}", maxTokens: 8000/, "同人文新章那条反应还卡在 700");
+  assert.match(app, /schemaHint: "\{\\"say\\":\[\\"气泡1\\"\]\}"/, "同人文新章那条反应还卡在 700");
 });
 
 // 只写「谁赢了」的话，这一场吵完什么都没留下。
@@ -417,7 +412,7 @@ test("默认：还没人开口就放下来，台上一开口就自己收上去�
 test("言秋那一支也给足了（她亲口点名放开的）", () => {
   const app2 = R("app.js");
   assert.ok(app2.indexOf("_engineerChat ? 3000") < 0, "言秋那一支还卡在 3000，他想完就没配额说话");
-  assert.equal((app2.match(/maxTokens: 14000, cacheHistory: _shape\.histCache/g) || []).length, 2,
+  assert.equal((app2.match(/cacheHistory: _shape\.histCache/g) || []).length, 2,
     "主聊天首发和重试两处没都给足");
   const rule = ruleText("max-tokens-floor");
   assert.ok(rule.indexOf("那个 3000 是言秋本人的通道，一个字不许动") < 0,

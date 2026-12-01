@@ -24,7 +24,7 @@ test("一次只走一趟；攻略是全程唯一花调用的一步，prompt 只�
   assert.match(plan, /换一对情侣照样成立的那一句，就是排坏了/, "note 没给判据");
   assert.match(plan, /你们是去相处的，不是去打卡的/, "行程会被排成攻略网站那种");
   assert.ok(!/如「|例如|比如「/.test(plan), "提示词里塞了内容示范（prompt-no-content-samples）");
-  assert.match(plan, /maxTokens: 12000/, "一份行程是「一段正文」那档");
+  assert.match(plan, /^(?![\s\S]*maxTokens:\s*\d)/, "一份行程是「一段正文」那档");
   // 出发照抽卡兑线下那条先例：startOffline + setOfflineChar，绝不 openOffline（会盖掉刚开的场）
   const dep = cut(app, "const tripDepart = async char => {", "\n  const tripDone");
   assert.match(dep, /await startOffline\(char\.id, \{ autoGen: true, opening: opening \}\);/, "行程没带进线下");

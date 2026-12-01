@@ -101,7 +101,7 @@ test("他开口那一枪照样按条出，手上没有东西也得说得出话",
   assert.match(calls[0].sys, /那天你在楼下等我。/);
   assert.match(calls[0].sys, /已经 3 天没正经说过话/);
   assert.equal(calls[0].msgs.length, 1);
-  assert.ok(calls[0].opt.maxTokens >= 8000);
+  assert.ok(calls[0].opt.maxTokens === undefined || calls[0].opt.maxTokens >= 8000);
   // 手上真没东西的时候，不许硬塞一件进去
   await svc.missLine({ active: {}, character: { name: "甲" }, profile: {}, world: {}, material: { day: 1, quiet: 0, rows: [] } });
   assert.match(calls[1].sys, /【你手上什么都没有】/);

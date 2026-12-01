@@ -80,7 +80,7 @@ test("缓存要记住是谁翻的，而且认得旧格式", () => {
   const get = engine.slice(engine.indexOf("function transCacheGet"), engine.indexOf("function transCachePut"));
   assert.match(get, /typeof v === "string" \? \{ zh: v, by: "" \}/, "v55.99 存的是裸字符串，不能读崩");
   const put = engine.slice(engine.indexOf("function transCachePut"), engine.indexOf("const TRANS_LANG_CODE"));
-  assert.match(put, /\{ zh: zh, by: by \|\| "" \}/);
+  assert.match(put, /\{ zh: zh, by: by \|\| ""(?:, u: Date\.now\(\))? \}/);
   assert.match(put, /TRANS_CACHE_MAX/, "缓存要有上限，别把 localStorage 撑爆");
 });
 
@@ -101,7 +101,7 @@ test("中文消息零开销：不多包一层 DOM", () => {
 });
 
 test("单聊和群聊两处气泡都接上了", () => {
-  assert.equal((comp.match(/h\(TransText, \{ text: m\.content, isU: isU, zhReady: m\.zh(?:, langHint: [^\n]*?)? \}\)/g) || []).length, 2);   // 后来补了 langHint（汉字语种提示）
+  assert.equal((comp.match(/h\(TransText, \{ text: m\.content, isU: isU, zhReady: m\.zh(?:, zhBy: m\.zhBy, zhSave: [^\n]*?)?(?:, langHint: [^\n]*?)? \}\)/g) || []).length, 2);   // 后来补了 langHint（汉字语种提示）
   // 撤回的那条正文是「已撤回」占位，不该挂译按钮
   assert.match(comp, /m\.recalled \? m\.content : (isU && m\.parenAct \? h\(ParenActText, \{ text: m\.content \}\) : )?h\(TransText/);   // 她选了「括号算动作」的那句走 ParenActText（2026-10-31）
 });

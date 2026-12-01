@@ -104,7 +104,7 @@ test("发不出流式也不许压 max_tokens——那不省时间，只会截断
   assert.match(engine, /压额度并不缩短生成时间/, "为什么不压，得写在代码里");
   assert.match(engine, /max_tokens 是【天花板】不是预付款/);
   // 天花板照常见预设的量给，思考模型才有地方放推理
-  assert.match(engine, /Math\.max\(Number\(session\.maxTokens\) \|\| 4000, 8000, minimumTokenBudget\)/,
+  assert.match(engine, /Math\.max\(Number\(session\.maxTokens\) \|\| MAX_OUT, 8000, minimumTokenBudget\)/,
     "拉条默认 4000 配思考模型照样会截断，得有地板");
 });
 

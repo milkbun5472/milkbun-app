@@ -70,6 +70,5 @@ test('收花笺不走 perform，失败了花还在地里', () => {
 
 test('maxTokens 不许低于 8000（施工规则/max-tokens-floor.md）', () => {
   const call = host.slice(host.indexOf('tag: "微光庭院花笺"') - 200, host.indexOf('tag: "微光庭院花笺"') + 40);
-  const n = Number(call.match(/maxTokens: (\d+)/)[1]);
-  assert.ok(n >= 8000, '花笺那一枪给的额度太小：' + n);
+  assert.ok(!/maxTokens:\s*\d/.test(call), '花笺那一枪又自己写了上限');
 });

@@ -483,7 +483,7 @@
       const st = { rounds: (v.rounds || []).map(r => ({ n: r.n, pair: [r.pair[o], r.pair[i]], mine: r.w[o], yours: r.w[i], hit: r.hit, manual: false })), pair: v.pair ? [v.pair[o], v.pair[i]] : null, talk: [] };
       const whoTxt = "\n\n【你是】" + who.name + (who.persona ? "\n" + cut(who.persona, 1800) : "");
       const sys = GS().voiceRules() + (v.phase === "start" ? L.openPrompt({ uName: oName, who: whoTxt, sayFree }) : L.roundPrompt({ uName: oName, who: whoTxt, state: st, easy: inv.mode === "easy", sayFree }));
-      const raw = await GS().call(api, sys, [{ role: "user", content: "轮到你。" }], { maxTokens: 12000 });
+      const raw = await GS().call(api, sys, [{ role: "user", content: "轮到你。" }], {});
       const p = (root.extractJSON ? root.extractJSON(String(raw || "")) : null) || {};
       const w = L.cleanWord(p.word), say = who.withSay && GS().sayList ? GS().sayList(p.say).join(" ") : "";
       return w ? Object.assign({ word: w }, say ? { say } : {}) : { pass: true };

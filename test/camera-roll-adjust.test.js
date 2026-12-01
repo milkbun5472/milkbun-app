@@ -51,9 +51,9 @@ test("旅行：一站一站寄；样子可以定也可以让TA挑；出发前选
 });
 test("旅行的照片每张都有脸：没有 view 那一种", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  const body = app.slice(app.indexOf("const tripCard = async"), app.indexOf("const cameraGenShot = async"));
+  const body = app.slice(app.indexOf("const tripCard = async"), app.indexOf("const storyCast = "));
   assert.ok(!/\bview\b|buildScenePrompt/.test(body));
-  assert.match(body, /const blob = await castShotBlob\(cast, camShotScene\(scene,/);
+  assert.match(body, /const blob = await castShotBlob\(camApplyWear\(cast\.map\([\s\S]{0,80}\), camShotScene\(scene,/);
 });
 test("旅行：入镜的人按性格拍，多人看得出关系（同行各人设定＋彼此关系给到挑怎么拍那一枪）", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");

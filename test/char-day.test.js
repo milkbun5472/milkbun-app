@@ -370,7 +370,7 @@ test('今天的小相册：更多里能进，没拍时给「拍今天」，配�
   const heads=viewer.all(tree).filter(n=>n.tag==='Head').map(n=>n.props.zh);assert.ok(heads.includes('今天的小相册'),heads.join(','));
   const btns=viewer.all(tree).filter(n=>n.tag==='button').map(n=>n.children.filter(c=>typeof c==='string').join(''));assert.ok(btns.includes('拍今天'),btns.join('|'));
   const app=read('js/app.js'),i=app.indexOf('generateDiary: (c, photos, identity) =>'),seg=app.slice(i,i+900);assert.ok(i>0);
-  assert.match(seg,/ctxFor\(c,/);assert.match(seg,/maxTokens:65000/);assert.match(seg,/albumInstruction\(photos\)/);
+  assert.match(seg,/ctxFor\(c,/);assert.match(seg,/^(?![\s\S]*maxTokens:\s*\d)/);assert.match(seg,/albumInstruction\(photos\)/);
   const scene=read('apps/fairy-garden/day/scene.mjs');assert.match(scene,/function captureSolo\(\)\{/);assert.match(scene,/capturePhoto,captureSolo,/);
   const day=(read('js/char-day-core.js')+'\n'+read('js/char-day.js'));assert.match(day,/commitJSONDurable\("x_charDayAlbums",next\)/);assert.match(day,/slice\(-7\)/);
 });
