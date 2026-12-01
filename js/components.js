@@ -11314,7 +11314,7 @@ function MomentsFeed({
       //   展开走免费优先那条链（Google → MyMemory → 后台线路）。
       //   zhReady＝生成那一轮模型随手给的译文（这个人的聊天设置开了「外语中译」才会有），
       //   有就直接显示、不再花一次翻译；没有也点得动。
-    }, h(TransWho, { id: m.characterId }, h(TransText, { text: m.content, zhReady: m.zh }))), Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image && (isImgRef(m.image) ? h("button", {
+    }, h(TransWho, { id: m.characterId }, h(TransText, { text: m.content, zhReady: m.zh, zhSave: m.id && typeof window.__saveMomZh === "function" ? z => window.__saveMomZh(m.id, null, z) : null }))), Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image && (isImgRef(m.image) ? h("button", {
       onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); },
       "data-wk": "mophoto", "data-kind": "img",
       className: "mt-2.5 block active:opacity-80"
@@ -11417,7 +11417,7 @@ function MomentsFeed({
       }
       // 评论也跟着翻（她 2026-10-03）：外语角色的评论原来只有正文能翻、
       //   评论一句一句躺在那儿读不懂。同一条 TransText，中文照旧零开销。
-    }, "：", h(TransWho, { id: ((characters || []).find(c => c && c.name === cm.author) || {}).id }, h(MomentCommentText, { cm: cm })))))), onMore && /*#__PURE__*/React.createElement("button", {
+    }, "：", h(TransWho, { id: ((characters || []).find(c => c && c.name === cm.author) || {}).id }, h(MomentCommentText, { cm: cm, momId: m.id })))))), onMore && /*#__PURE__*/React.createElement("button", {
       onClick: () => moreBusy !== m.id && onMore(m.id),
       disabled: moreBusy === m.id,
       className: "mt-2 active:opacity-60",
@@ -11626,7 +11626,7 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
 
   const momentRow = m => h("div", { key: m.id, "data-wk": "moprofilepost", "data-top": m.top ? "1" : "0", className: "px-5 py-4", style: { borderBottom: "1px solid " + t.line } },
     m.top ? h("div", { "data-wk": "momtoptag", style: { display: "inline-block", marginBottom: 6, padding: "1px 7px", borderRadius: 4, border: "1px solid " + t.accent, color: t.accent, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))" } }, "置顶") : null,
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink, whiteSpace: "pre-wrap" } }, h(TransWho, { id: isMe ? null : m.characterId }, h(TransText, { text: m.content, zhReady: m.zh }))),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink, whiteSpace: "pre-wrap" } }, h(TransWho, { id: isMe ? null : m.characterId }, h(TransText, { text: m.content, zhReady: m.zh, zhSave: m.id && typeof window.__saveMomZh === "function" ? z => window.__saveMomZh(m.id, null, z) : null }))),
     Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image ? (isImgRef(m.image)
       ? h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2.5 block active:opacity-80" }, h("img", { src: resolveImg(m.image), style: { maxWidth: 160, maxHeight: 160, borderRadius: 10, display: "block" } }))
       : h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2 flex items-center gap-2 px-3 py-2 active:opacity-70", style: { background: wxGrey(t), borderRadius: 10, border: "1px solid " + t.line } }, h(PGlyph, { k: "album", size: 16, color: t.fog }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "[图片] 点开看描述"))) : null,
@@ -11645,7 +11645,7 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
     // 赞和评论收进同一个灰底框，跟微信一样：上面一行赞，一道细线，下面是评论（她 2026-11-15「回复做个框」）
     (momLikers(m, profile).length || (m.comments && m.comments.length)) ? h("div", { "data-wk": "mocomments", className: "mt-2.5 rounded-lg px-3 py-2", style: { background: wxGrey(t) } },
       momLikers(m, profile).length ? h("div", { className: "flex items-center gap-1.5", style: (m.comments && m.comments.length) ? { paddingBottom: 6, marginBottom: 4, borderBottom: "1px solid " + t.line } : undefined }, h(IHeart, { size: 12, color: t.accent, filled: true }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, momLikers(m, profile).map(x => momentDisplayName(characters, x)).join("、"))) : null,
-      (m.comments && m.comments.length) ? m.comments.map((cm, i) => h("div", { key: i, className: "active:opacity-60", onClick: () => { const me = (profile && profile.name) || "我"; if (cm.author && !cm.mine && cm.author !== me && cm.author !== "我") { setCommenting(m.id); setCReply(cm.author); setCText(""); } }, style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7 } }, h("span", { style: { color: t.tint, fontWeight: 500 } }, momentDisplayName(characters, cm.author)), h("span", { style: { color: t.ink } }, "：", h(MomentCommentText, { cm: cm })))) : null) : null,
+      (m.comments && m.comments.length) ? m.comments.map((cm, i) => h("div", { key: i, className: "active:opacity-60", onClick: () => { const me = (profile && profile.name) || "我"; if (cm.author && !cm.mine && cm.author !== me && cm.author !== "我") { setCommenting(m.id); setCReply(cm.author); setCText(""); } }, style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7 } }, h("span", { style: { color: t.tint, fontWeight: 500 } }, momentDisplayName(characters, cm.author)), h("span", { style: { color: t.ink } }, "：", h(MomentCommentText, { cm: cm, momId: m.id })))) : null) : null,
     commenting === m.id ? h("div", { className: "flex gap-2 mt-2" },
       h("input", { "data-wk": "input", value: cText, onChange: e => setCText(e.target.value), autoFocus: true, placeholder: cReply ? "回复 " + cReply + "…" : "评论…", onKeyDown: e => { if (e.key === "Enter") sendC(m); }, className: "flex-1 outline-none px-3 py-1.5 rounded-full", style: { minWidth: 0, width: 0, fontFamily: F_BODY, fontSize: 16, background: t.bg2, color: t.ink, border: "1px solid " + t.line } }),   // 16 号字：小于 16 苹果一点进去就把整页放大，看着像撑爆（她 2026-11-14）
       h("button", { onClick: () => sendC(m), className: "px-3 rounded-full", style: { flexShrink: 0, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "发")) : null);
@@ -11801,7 +11801,7 @@ function OfflineLogCard({ m, t, sel, onResummarize, onRestore, onUndo }) {
   // 挂点（她 2026-11-10「线下小结是不是没做美化」）：卡本身只挂着公用的 card，加一个 offlog 认出它；标题、正文、底下那几颗也各给一个
   return h("div", { "data-wk": "card", "data-part": "offlog", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub, background: t.bg2, border: "1px dashed " + t.line, borderRadius: 12, padding: "10px 13px", whiteSpace: "pre-wrap", outline: sel ? `2px solid ${t.tint}` : "none", outlineOffset: 2 } },
     h("div", { "data-wk": "offlogtitle", style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: "0.18em", color: t.fog, marginBottom: 5 } }, "线下经过"),
-    h("div", { "data-wk": "offlogtext" }, h(TransText, { text: m.content, zhReady: m.zh })),
+    h("div", { "data-wk": "offlogtext" }, h(TransText, { text: m.content, zhReady: m.zh, zhSave: m.id && typeof window.__saveMsgZh === "function" ? z => window.__saveMsgZh(m.id, null, z) : null })),
     m.transcript ? h("button", { "data-wk": "offlogopen", onClick: e => { e.stopPropagation(); setOpen(o => !o); }, className: "active:opacity-60", style: { display: "block", marginTop: 8, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.tint } }, open ? "▾ 收起完整经过" : "▸ 看完整经过（" + Math.round(String(m.transcript).length / 100) / 10 + "k 字）") : null,
     onResummarize ? h("button", { "data-wk": "offlogredo", onClick: redo, disabled: busy, className: "active:opacity-60 disabled:opacity-40", style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, busy ? "正在重新总结…" : "⟳ 重新总结这一场") : null,
     (onUndo && m.prevSummary && !busy) ? h("button", { "data-wk": "offlogundo", onClick: e => { e.stopPropagation(); requestAppConfirm("换回上一版总结？", "这次重新总结写的卡和它新记下的记忆会撤掉。", onUndo, "换回"); }, className: "active:opacity-60", style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "↶ 换回上一版总结") : null,
@@ -15571,12 +15571,14 @@ function HtmlCard({ html }) {
 // 朋友圈评论那一句（群友 2026-10-07：「朋友圈 char 在底下的评论好像翻译不了？只翻译了非 char 的」）：
 //   TA 回人时存的是「回复 某某：正文」——前面那几个汉字让整句被认成「夹了中文、她读得懂」，译键就不出来。
 //   把「回复 某某：」摘出来照原样摆着，只拿后面的正文去认语种、去翻。列表和详情两处共用这一份。
-function MomentCommentText({ cm }) {
+// momId：这条评论在哪条朋友圈下——翻成了把译文写回这条评论（cm.zh），以后不重翻（她 2026-12-01）
+function MomentCommentText({ cm, momId }) {
   const raw = String((cm && cm.text) || "");
+  const zhSave = momId && typeof window !== "undefined" && typeof window.__saveMomZh === "function" ? z => window.__saveMomZh(momId, raw, z) : null;
   // 名字里带括号、空格、符号也认（她 2026-10-21 截图：「回复 我：Who was…」没挂译键）：回复开头、40 字以内第一个冒号为界
   const m = raw.match(/^(\s*回复[^\n]{0,40}?[：:]\s*)([\s\S]*)$/);
-  if (!m || !m[2].trim()) return h(TransText, { text: raw, zhReady: cm && cm.zh });
-  return h(Fragment, null, m[1], h(TransText, { text: m[2], zhReady: cm.zh }));
+  if (!m || !m[2].trim()) return h(TransText, { text: raw, zhReady: cm && cm.zh, zhSave });
+  return h(Fragment, null, m[1], h(TransText, { text: m[2], zhReady: cm.zh, zhSave }));
 }
 // long：长文（思考链）按「英文为主、夹着中文也算」认语种；size：译文字号跟着那一处正文走
 // noModel：免费翻译翻不成就停，不去叫模型（心声那几处）

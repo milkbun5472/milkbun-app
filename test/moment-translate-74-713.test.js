@@ -53,8 +53,8 @@ test("③ 没给就不存那一格，存的也要是真有字的", () => {
 test("④ 三处朋友圈正文都走 TransText，免费兜底跟着一起来", () => {
   const feed = live(comp).slice(live(comp).indexOf("function MomentsFeed({"), live(comp).indexOf("function MomentsProfile("));
   const prof = live(comp).slice(live(comp).indexOf("function MomentsProfile("));
-  assert.match(feed, /h\(TransText, \{ text: m\.content, zhReady: m\.zh \}\)/, "列表那条没走");
-  assert.equal((prof.match(/h\(TransText, \{ text: m\.content, zhReady: m\.zh \}\)/g) || []).length, 2,
+  assert.match(feed, /h\(TransText, \{ text: m\.content, zhReady: m\.zh(?:, zhSave: [^\n]*?)? \}\)/, "列表那条没走");
+  assert.equal((prof.match(/h\(TransText, \{ text: m\.content, zhReady: m\.zh(?:, zhSave: [^\n]*?)? \}\)/g) || []).length, 2,
     "个人页那两处（正文 + 另一处）没都走");
   // 兜底链本身还在：译不出来别只报最后一条原因
   const eng = fs.readFileSync("js/engine.js", "utf8");

@@ -13,7 +13,7 @@ test("「回复 某某：」摘出来，只拿正文去认语种", () => {
   assert.ok(seg.includes("raw.match(/^(\\s*回复"), "前缀没摘");
   const m = "回复 Lisa：I miss you already".match(re);
   assert.equal(m[2], "I miss you already");
-  assert.equal((comp.match(/h\(MomentCommentText, \{ cm: cm \}\)/g) || []).length, 2, "列表和详情都要用");
+  assert.equal((comp.match(/h\(MomentCommentText, \{ cm: cm(?:, momId: m\.id)? \}\)/g) || []).length, 2, "列表和详情都要用");
 });
 test("夹了汉字的那句原本确实认不出（病根还在 translatableLang，所以得在评论这儿摘前缀）", () => {
   assert.match(eng, /function translatableLang\(text\)/);

@@ -37,7 +37,22 @@ test("译文写回消息自己：单聊群聊写 m.zh，线下台词写 m.sayZh�
   assert.equal(writes, 3, "单聊一次、群聊一次、线下一次");
 });
 test("单聊、群聊、线下台词三处都把 zhSave 传进去；译文到了不重挂", () => {
-  assert.equal((c.match(/zhSave: m\.id && typeof window\.__saveMsgZh === "function"/g) || []).length, 2);
+  assert.equal((c.match(/zhSave: m\.id && typeof window\.__saveMsgZh === "function"/g) || []).length, 3, "单聊、群聊、聊天里的线下记录卡");
   assert.match(c, /zhSave: msgId && typeof window\.__saveMsgZh === "function" \? z => window\.__saveMsgZh\(msgId, sen, z\)/);
   assert.match(c, /key: JSON\.stringify\(\[text, !!isU\]\)/);
+});
+test("朋友圈、论坛：翻成了写回自己身上，攒一下再写", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8"), ui = fs.readFileSync(path.join(__dirname, "../js/screens-ui.js"), "utf8");
+  const a = app.indexOf("  const saveSideZhNow = q =>"), body = app.slice(a, app.indexOf("  const zhLater = item =>", a));
+  const st = { mom: [{ id: "mo1", content: "Hi", comments: [{ author: "A", text: "回复 B：Nice" }] }], posts: [{ id: "fp1", body: "Hello" }], com: { fp1: [{ id: "fc1", content: "Yo", replies: [{ id: "fr1", content: "Sup" }] }] } };
+  const fn = new Function("pMom", "setForumPosts", "setForumComments", "forumPostsRef", "saveJSON", "saveForumComments", body + "\nreturn saveSideZhNow;")(
+    u => { st.mom = u(st.mom); }, u => { st.posts = u(st.posts); }, u => { st.com = u(st.com); }, { current: st.posts }, () => true, () => true);
+  fn([{ kind: "mom", id: "mo1", cmText: null, zh: "嗨" }, { kind: "mom", id: "mo1", cmText: "回复 B：Nice", zh: "不错" },
+      { kind: "forum", id: "fp1", k: "k1", zh: "你好" }, { kind: "forum", id: "fc1", k: "k2", zh: "哟" }, { kind: "forum", id: "fr1", k: "k3", zh: "咋样" }]);
+  assert.equal(st.mom[0].zh, "嗨"); assert.equal(st.mom[0].comments[0].zh, "不错");
+  assert.deepEqual(st.posts[0].trz, { k1: "你好" });
+  assert.deepEqual(st.com.fp1[0].trz, { k2: "哟" }); assert.deepEqual(st.com.fp1[0].replies[0].trz, { k3: "咋样" });
+  assert.match(ui, /const STXo = \(who, v\) =>/);
+  assert.equal((c.match(/h\(MomentCommentText, \{ cm: cm, momId: m\.id \}\)/g) || []).length, 2);
+  assert.equal((c.match(/window\.__saveMomZh\(m\.id, null, z\)/g) || []).length, 2);
 });

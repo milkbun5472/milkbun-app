@@ -2894,16 +2894,23 @@ function Forum({
     return linkCard(lp, () => openPost(lp), "folinkcard", key);
   };
   // 正文／楼／楼中楼里的字：@ 名单里的人标成链接色、点了去TA的论坛主页；[[post:ID]] 画成小卡。两样都没有就照原样走
+  // 带主人的那一份翻译（她 2026-12-01）：帖子／楼／楼中楼自己身上有一张 trz（这一段字 → 中文），翻成了写回去，以后不重翻
+  const STXo = (who, v) => {
+    if (!who || !who.id || typeof v !== "string" || !v.trim() || typeof TransText !== "function" || typeof _transKey !== "function") return STX(v);
+    const k = _transKey(v);
+    return h(TransText, { text: v, zhReady: (who.trz || {})[k] || undefined, ink: "currentColor", inline: true,
+      zhSave: typeof window.__saveForumZh === "function" ? z => window.__saveForumZh(who.id, k, z) : null });
+  };
   const rich = (who, txt) => {
     const s0 = String(txt || "");
-    if (!richRe.test(s0)) return STW(who, STX(s0));
+    if (!richRe.test(s0)) return STW(who, STXo(who, s0));
     return STW(who, s0.split(richRe).map((x, k) => {
       if (!x) return null;
       const lm = /^\[\[post:([A-Za-z0-9_.:-]+)\]\]$/.exec(x);
       if (lm) return linkToken(lm[1], k);
       const mc = x[0] === "@" ? atCands.find(c => "@" + c.label === x) : null;
       if (mc) return h("span", { key: k, role: "button", "data-wk": "fomention", "data-part": mc.kind, onClick: e => { e.stopPropagation(); openMention(mc); }, style: { color: FORUM_SKIN.link || FORUM_SKIN.accent, cursor: "pointer" } }, x);
-      return h(Fragment, { key: k }, STX(x));
+      return h(Fragment, { key: k }, STXo(who, x));
     }));
   };
   const insertLink = p => {

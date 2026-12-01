@@ -10233,7 +10233,31 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     clearTimeout(_zhT.current);
     _zhT.current = setTimeout(() => { const q = _zhQ.current; _zhQ.current = []; try { saveMsgZhNow(q); } catch (e) {} }, 400);
   };
-  useEffect(() => { window.__saveMsgZh = saveMsgZh; });
+  // 朋友圈、论坛也照这样写回（她 2026-12-01「继续做吧」）：朋友圈写 m.zh／那条评论的 cm.zh；论坛的帖、楼、楼中楼各自一张 trz（这一段字的指纹 → 中文）
+  const _zhQ2 = useRef([]), _zhT2 = useRef(0);
+  const saveSideZhNow = q => {
+    const mom = q.filter(x => x.kind === "mom"), fo = q.filter(x => x.kind === "forum");
+    if (mom.length) pMom(p => p.map(m => {
+      const xs = mom.filter(x => x.id === m.id); if (!xs.length) return m;
+      let n = m;
+      xs.forEach(x => { n = x.cmText == null ? { ...n, zh: x.zh } : { ...n, comments: (n.comments || []).map(c => c && c.text === x.cmText ? { ...c, zh: x.zh } : c) }; });
+      return n;
+    }));
+    if (fo.length) {
+      const put = o => { const xs = o && fo.filter(x => x.id === o.id); if (!xs || !xs.length) return o; const t = { ...(o.trz || {}) }; xs.forEach(x => { t[x.k] = x.zh; }); return { ...o, trz: t }; };
+      if (fo.some(x => (forumPostsRef.current || []).some(p => p && p.id === x.id))) setForumPosts(prev => { const n = (prev || []).map(put); saveJSON("x_forumPosts", n); return n; });
+      setForumComments(prev => {
+        let hit = false; const n = {};
+        for (const pid in (prev || {})) n[pid] = (prev[pid] || []).map(f => { const f2 = put(f), rs = (f2 && f2.replies) ? f2.replies.map(put) : null; const out = rs && rs.some((r0, i) => r0 !== f2.replies[i]) ? { ...f2, replies: rs } : f2; if (out !== f) hit = true; return out; });
+        if (!hit) return prev;
+        saveForumComments(n); return n;
+      });
+    }
+  };
+  const zhLater = item => { _zhQ2.current.push(item); clearTimeout(_zhT2.current); _zhT2.current = setTimeout(() => { const q = _zhQ2.current; _zhQ2.current = []; try { saveSideZhNow(q); } catch (e) {} }, 400); };
+  const saveMomZh = (momId, cmText, zh) => { const z = String(zh || "").trim(); if (momId && z) zhLater({ kind: "mom", id: momId, cmText: cmText == null ? null : String(cmText), zh: z }); };
+  const saveForumZh = (id, k, zh) => { const z = String(zh || "").trim(); if (id && k && z) zhLater({ kind: "forum", id, k, zh: z }); };
+  useEffect(() => { window.__saveMsgZh = saveMsgZh; window.__saveMomZh = saveMomZh; window.__saveForumZh = saveForumZh; });
   const offlineDelMsg = (scopeKey, msgId, fallbackIndex) => pOffline(scopeKey, list => list.map(s => {
     if (s.endTs) return s;
     const idx = recordIndexForDelete(s.msgs, msgId, fallbackIndex);
