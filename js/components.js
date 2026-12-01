@@ -15867,12 +15867,13 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
     //   原来这儿也是一整块，块落在台词那个带底色的 span 里，把这句和后面的字都盖住了（群里 2026-10-22 截图）
     open && inline && h("span", { "data-wk": "translatebody", "data-part": "inline", style: { fontWeight: 400, fontStyle: "normal", background: "none", color: fg, opacity: 0.72, fontSize: "0.92em", marginLeft: 4 } },
       "（" + (busy ? "翻译中…" : err ? transErrZh(err) : (zh || "没有译文")) + "）",
-      busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, style: { marginLeft: 4, textDecoration: "underline", cursor: "pointer" } }, "重译")),
+      busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译", style: { marginLeft: 3, opacity: 0.55, cursor: "pointer" } }, "↻")),
     open && !inline && h("span", { "data-wk": "translatebody", style: { display: "block", marginTop: 8, paddingTop: 7, borderTop: "1px solid " + (isU ? "rgba(0,0,0,0.13)" : t.line) } },
-      h("span", { style: { display: "block", fontFamily: MONO, fontSize: "calc(8.5px * var(--app-fs, 1))", letterSpacing: "0.25em", color: fg, opacity: 0.45, marginBottom: 4 } }, "译自" + lang + (by ? " · " + by : "")),
+      h("span", { style: { display: "block", fontFamily: MONO, fontSize: "calc(8.5px * var(--app-fs, 1))", letterSpacing: "0.25em", color: fg, opacity: 0.45, marginBottom: 4 } }, "译自" + lang + (by ? " · " + by : ""),
+        // 重译（她 2026-12-01「重译的按钮能不能不会太显眼太丑」）：一个小 ↻ 挂在「译自…」那行末尾，跟那行一样淡
+        busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译", style: { marginLeft: 6, letterSpacing: 0, cursor: "pointer" } }, "↻")),
       h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: size || 14, lineHeight: 1.55, color: fg, opacity: err ? 0.75 : 1, whiteSpace: "pre-wrap" } },
-        busy ? "翻译中…" : err ? transErrZh(err) : (zh || "（没有译文）")),
-      busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, className: "active:opacity-60", style: { display: "inline-block", marginTop: 4, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: fg, opacity: 0.5, textDecoration: "underline", cursor: "pointer" } }, "重译")));
+        busy ? "翻译中…" : err ? transErrZh(err) : (zh || "（没有译文）"))));
 }
 // 翻译失败给人看的那句：说人话，不把每家引擎的报错原样摊出来（她 2026-10-26：「日记翻译也写写中文吧」）
 function transErrZh(err) {

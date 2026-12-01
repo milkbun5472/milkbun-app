@@ -10206,7 +10206,7 @@ function _transKey(text) {
 // 缓存值有两种形状：v55.99 存的是裸字符串，现在存 {zh, by}。读的时候都认。
 function transCacheGet(text) {
   try {
-    const v = (JSON.parse(localStorage.getItem(TRANS_CACHE_KEY) || "{}") || {})[_transKey(text)];
+    const v = (loadJSON(TRANS_CACHE_KEY, {}) || {})[_transKey(text)];
     if (!v) return null;
     const row = typeof v === "string" ? { zh: v, by: "" } : v;
     // ⚠️存过的也要过同一道闸（她 2026-09-14：日文被翻成英文，而且【存下来了】，
@@ -10218,15 +10218,17 @@ function transCacheGet(text) {
 }
 // 手动清：她想一次性把旧的坏译文全扫掉时用（设置 → 线上译文显示 那一行）
 function transCacheClear() {
-  try { localStorage.removeItem(TRANS_CACHE_KEY); return true; } catch (e) { return false; }
+  try { saveJSON(TRANS_CACHE_KEY, {}); try { localStorage.removeItem(TRANS_CACHE_KEY); } catch (e) {} return true; } catch (e) { return false; }
 }
 function transCachePut(text, zh, by) {
   try {
-    const m = JSON.parse(localStorage.getItem(TRANS_CACHE_KEY) || "{}") || {};
+    // 走 loadJSON／saveJSON（她 2026-12-01 群友截图：线下一进去译文全部重新请求，一小时几十次）——
+    //   原来直接读写 localStorage，可 x_ 开头的键开机会被搬进 IDB，于是每次开机这里都读到空、全部重翻
+    const m = loadJSON(TRANS_CACHE_KEY, {}) || {};
     m[_transKey(text)] = { zh: zh, by: by || "" };
     const keys = Object.keys(m);
     if (keys.length > TRANS_CACHE_MAX) keys.slice(0, keys.length - TRANS_CACHE_MAX).forEach(k => delete m[k]);
-    localStorage.setItem(TRANS_CACHE_KEY, JSON.stringify(m));
+    saveJSON(TRANS_CACHE_KEY, m);
   } catch (e) {}
 }
 // translatableLang 已经判出语种了，直接给免费接口用（它们的 auto 检测都不太靠谱）

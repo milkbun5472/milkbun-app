@@ -5,9 +5,14 @@ const c = fs.readFileSync(path.join(__dirname, "../js/components.js"), "utf8"), 
 test("译文底下有「重译」：不读缓存，照现在的设置再翻", () => {
   assert.match(e, /const cached = opts && opts\.fresh \? null : transCacheGet\(text\);/);
   assert.match(c, /translateLongToZh\(text, lang, Object\.assign\(\{ fresh: true \}/);
-  assert.equal((c.match(/"data-wk": "translateredo", onClick: redo/g) || []).length, 2, "整块和夹在行里那两种都要有");
+  assert.equal((c.match(/"data-wk": "translateredo", onClick: redo/g) || []).length, 2, "整块和夹在行里那两种都要有"); assert.ok(!/"重译"\)/.test(c), "重译做成一个小 ↻，不摆两个字");
 });
 test("长文切块那条也把 fresh 往下传", () => {
   const a = e.indexOf("async function translateLongToZh"), b = e.slice(a, e.indexOf("\nasync function translateToZh", a));
   assert.match(b, /translateToZh\([^)]*, lang, opts\)/);
+});
+test("译文缓存走 loadJSON／saveJSON，不直接碰 localStorage（x_ 键开机会搬进 IDB）", () => {
+  const a = e.indexOf("function transCacheGet"), b = e.slice(a, e.indexOf("// translatableLang 已经判出语种了", a));
+  assert.ok(!/localStorage\.(getItem|setItem)\(TRANS_CACHE_KEY/.test(b));
+  assert.match(b, /loadJSON\(TRANS_CACHE_KEY, \{\}\)/); assert.match(b, /saveJSON\(TRANS_CACHE_KEY, m\)/);
 });
