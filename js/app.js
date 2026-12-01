@@ -10432,10 +10432,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   //   供群线下(每成员各注入自己那份、守 own-chat-only 隐私)等场景衔接刚在别处发生的细节。
   // 这个群的事能不能流到 viewer 那儿（审计 2026-11-20：不互通的频道、换了面具的群原来照样往单聊里漏，还带着她真名）。
   //   只此一处判：开着互通、不是不互通的频道（只给这里的人的那种只给里面的人）、不是平行房间、面具对得上、不是藏起来的见面群（除非他在里面）
-  const groupFlowsTo = (g, viewerId) => {
+  // intoGroup：要流去的是【别的群／频道】（群里那头拼上下文时）；不传＝流去这个人自己的单聊、单人线下
+  const groupFlowsTo = (g, viewerId, intoGroup) => {
     if (!g || !gsFor(g.id).memoryInterop || g.parallel) return false;
     const isMem = (g.memberIds || []).map(String).includes(String(viewerId));
-    if (g.chSolo && !(g.chShareMembers && isMem)) return false;
+    // 「跟别的频道互通」关着＝只挡别的频道；在场的人回到自己的单聊照样知道（群友 2026-12-01：「不想让频道之间知道，只想让和 char 单聊的时候知道」）。
+    //   连单聊也不带，用「不影响记忆」
+    if (g.chSolo && !(g.chShareMembers && isMem) && (intoGroup || !isMem)) return false;
     if (g.chHidden && !isMem) return false;
     // 树洞里说的话带着真名流去别处，单聊里一提「你在树洞说……」马甲就掉了（她 2026-11-21「树洞还在漏」）：树洞不往外流
     if (g.chKind === "treehole") return false;
@@ -10469,7 +10472,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 他在的、开着互通的群（她 2026-10-27：「群聊带的应该是按时间上下文，不是限制条数」）——跟上面两样同一个时间窗、同一份字数预算。
     //   闭群不外流；正在说话的那个群（excludeGroup）自己有完整记录，不重复带
     if (surfaces.includes("group")) (groups || []).forEach(g => {
-      if (!g || g.id === opts.excludeGroup || (opts.excludeGroups && opts.excludeGroups.includes(g.id)) || !groupFlowsTo(g, charId) || !(g.memberIds || []).includes(charId)) return;
+      if (!g || g.id === opts.excludeGroup || (opts.excludeGroups && opts.excludeGroups.includes(g.id)) || !groupFlowsTo(g, charId, "excludeGroup" in opts || !!opts.intoGroup) || !(g.memberIds || []).includes(charId)) return;
       const uNameG = herNameIn(g.id);
       // 她那时候在不在群里（她 2026-11-04：「之前在群里后来退出变旁观，或者反过来呢」）：照那几行「退出了群聊／拉进了群聊」逐条算，
       //   不是只看她现在在不在。没换过的群，就照现在的身份

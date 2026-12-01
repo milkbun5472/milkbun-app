@@ -23744,7 +23744,7 @@ function ChannelEditPage({ space, channel, allChars, noMem: noMem0, spectate: sp
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, "只给这里的人知道"),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.5 } }, shareM
           ? "开着：这里的人去了别的频道，心里还记着这边最近聊了什么，当着别人不提；别的人看不到这里。几个人的话是一起写的，偶尔有人会表现得像是知道。"
-          : "关着：别的频道谁都不带这里的事。")),
+          : "关着：别的频道谁都不带这里的事（各人回到自己的单聊照样知道）。")),
       h(Toggle, { on: shareM, onChange: v => setShareM(v), color: t.accent })) : null,
     // 不影响记忆（她 2026-11-20）：就是这个群的「记忆互通」关着——不进记忆库、不改好感和状态、别处也看不到
     h("div", { "data-wk": "chnomem", "data-on": noMem ? "1" : "0", className: "flex items-center justify-between gap-3", style: { padding: "10px 12px", background: t.bg2, borderRadius: 10, marginBottom: 18 } },
