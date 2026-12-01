@@ -14,5 +14,11 @@ test("长文切块那条也把 fresh 往下传", () => {
 test("译文缓存走 loadJSON／saveJSON，不直接碰 localStorage（x_ 键开机会搬进 IDB）", () => {
   const a = e.indexOf("function transCacheGet"), b = e.slice(a, e.indexOf("// translatableLang 已经判出语种了", a));
   assert.ok(!/localStorage\.(getItem|setItem)\(TRANS_CACHE_KEY/.test(b));
-  assert.match(b, /loadJSON\(TRANS_CACHE_KEY, \{\}\)/); assert.match(b, /saveJSON\(TRANS_CACHE_KEY, m\)/);
+  assert.match(e, /_transMem = loadJSON\(TRANS_CACHE_KEY, \{\}\)/); assert.match(b, /saveJSON\(TRANS_CACHE_KEY, _transBox\(\)\)/);
+});
+test("译文缓存放到 3000 条、内存一份攒着写；不进云存档", () => {
+  assert.match(e, /const TRANS_CACHE_MAX = 3000;/);
+  assert.match(e, /function _transBox\(\)/);
+  const cl = fs.readFileSync(path.join(__dirname, "../js/cloud.js"), "utf8");
+  assert.match(cl, /x_transCache: 1/);
 });

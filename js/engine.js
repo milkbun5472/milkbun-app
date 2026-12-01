@@ -10196,7 +10196,12 @@ function bilingualRule(who, hanLang) {
     + "只有给系统看的那些不加：动作、穿着、心情标签、画面描述、地名、歌名书名、数字、id。";
 }
 const TRANS_CACHE_KEY = "x_transCache";
-const TRANS_CACHE_MAX = 400;
+// 400 → 3000（群友 2026-12-01：线下一进去译文又全部重新请求，一小时几十次）：线下台词是一句一句翻、一句一条，
+//   一场长线下就几百条，400 条一满前面的就被挤掉，回去再看又得重翻。现在住 IDB（loadJSON／saveJSON），3000 条也就一两 MB
+const TRANS_CACHE_MAX = 3000;
+// 内存里留一份，写盘攒一下再写：一屏几十句同时翻完，不必每句都把整份重写一遍
+let _transMem = null, _transSaveT = 0;
+function _transBox() { if (!_transMem) { try { _transMem = loadJSON(TRANS_CACHE_KEY, {}) || {}; } catch (e) { _transMem = {}; } } return _transMem; }
 function _transKey(text) {
   const s = String(text || "");
   let h = 5381;
@@ -10206,7 +10211,7 @@ function _transKey(text) {
 // 缓存值有两种形状：v55.99 存的是裸字符串，现在存 {zh, by}。读的时候都认。
 function transCacheGet(text) {
   try {
-    const v = (loadJSON(TRANS_CACHE_KEY, {}) || {})[_transKey(text)];
+    const v = _transBox()[_transKey(text)];
     if (!v) return null;
     const row = typeof v === "string" ? { zh: v, by: "" } : v;
     // ⚠️存过的也要过同一道闸（她 2026-09-14：日文被翻成英文，而且【存下来了】，
@@ -10218,17 +10223,16 @@ function transCacheGet(text) {
 }
 // 手动清：她想一次性把旧的坏译文全扫掉时用（设置 → 线上译文显示 那一行）
 function transCacheClear() {
-  try { saveJSON(TRANS_CACHE_KEY, {}); try { localStorage.removeItem(TRANS_CACHE_KEY); } catch (e) {} return true; } catch (e) { return false; }
+  try { _transMem = {}; saveJSON(TRANS_CACHE_KEY, {}); try { localStorage.removeItem(TRANS_CACHE_KEY); } catch (e) {} return true; } catch (e) { return false; }
 }
 function transCachePut(text, zh, by) {
   try {
-    // 走 loadJSON／saveJSON（她 2026-12-01 群友截图：线下一进去译文全部重新请求，一小时几十次）——
-    //   原来直接读写 localStorage，可 x_ 开头的键开机会被搬进 IDB，于是每次开机这里都读到空、全部重翻
-    const m = loadJSON(TRANS_CACHE_KEY, {}) || {};
+    // 走 loadJSON／saveJSON、内存一份（2026-12-01）：真正的病是上面那个 400 条上限被线下一句一条挤爆，不是存的位置
+    const m = _transBox();
     m[_transKey(text)] = { zh: zh, by: by || "" };
     const keys = Object.keys(m);
     if (keys.length > TRANS_CACHE_MAX) keys.slice(0, keys.length - TRANS_CACHE_MAX).forEach(k => delete m[k]);
-    saveJSON(TRANS_CACHE_KEY, m);
+    clearTimeout(_transSaveT); _transSaveT = setTimeout(() => { try { saveJSON(TRANS_CACHE_KEY, _transBox()); } catch (e) {} }, 800);
   } catch (e) {}
 }
 // translatableLang 已经判出语种了，直接给免费接口用（它们的 auto 检测都不太靠谱）
