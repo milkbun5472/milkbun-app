@@ -84,7 +84,7 @@ test("巡演台上几个人轮着说（mcs），安可、台下写成散场后�
   assert.match(story, /s\.done\.mcs && s\.done\.mcs\.length \? s\.done\.mcs/);
 });
 test("巡演谢幕也轮着说（speeches）", () => {
-  assert.match(app, /speeches 是谢幕时在台上说的最后的话/);
+  assert.match(app, /speeches 是谢幕时在台上对全场说的最后的话/);
   assert.match(story, /tour\.finale\.speeches && tour\.finale\.speeches\.length/);
 });
 test("巡演、真人秀详情有路线图翻页：一站／一期一页，共用 routeBar／pageNav", () => {

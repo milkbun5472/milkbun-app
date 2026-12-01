@@ -20456,7 +20456,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(r, ctxFor(c), {
       voice: true,
       instruction: "巡演「" + tour.title + "」最后一场谢幕了，台上是 " + who.join("、") + "，是他们本人在演出：平时什么样，说话就是什么样。" + (tour.meGo ? uName + " 这一路都跟着。" : "") + "这一路：\n" + tour.stops.filter(x => x.done).map(x => "- " + x.city + "：台上「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她的应援「" + x.cheer + "」" : "")).join("\n")
-        + "\nspeeches 是谢幕时在台上说的最后的话（who 名字，line 说的那几句）" + (who.length > 1 ? "：几个人轮着开口，各说各的，照自己说话的样子；当着全场点 " + uName + " 名的那一句落在谁嘴里，照这一路谁最想说来定" : "，当着全场点了 " + uName + " 的名") + "；letters 是散场以后写给她的，这一整轮巡演下来想对她说的（who 名字，text 写的话）" + (who.length > 1 ? "：几个人各写各的一段" : "") + "。" + (who.length > 1 ? "\n" + tripCastLines(ids, tour.meGo, uName) : ""),
+        + "\nspeeches 是谢幕时在台上对全场说的最后的话（who 名字，line 说的那几句）" + (who.length > 1 ? "：几个人轮着开口，各说各的，照自己说话的样子" : "") + "。谢幕是对台下所有人" + (who.length > 1 ? "、对一起演的人" : "") + "说的：这一轮下来的感受、想谢谁、想说什么；台下有 " + uName + "，提不提她、怎么提，交给" + (who.length > 1 ? "他们各自" : "你") + "。"
+        // 谢幕对全场（她 2026-12-01「谢幕为什么都是对着我说话啊」→ 点不点她交给他们）：写给她的话留给散场后的信
+        + "letters 是散场以后写给她的，这一整轮巡演下来想对她说的（who 名字，text 写的话）" + (who.length > 1 ? "：几个人各写各的一段" : "") + "。" + (who.length > 1 ? "\n" + tripCastLines(ids, tour.meGo, uName) : ""),
       schemaHint: "{\"speeches\":[{\"who\":\"名字\",\"line\":\"说的话\"}],\"letters\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
       maxTokens: 12000, logFrom: "相机·巡演谢幕"
     });
