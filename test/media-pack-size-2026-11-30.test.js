@@ -50,7 +50,7 @@ test("界面上有包大小那一排和「接着存」那一颗", () => {
   assert.ok(i > 0, "抠不出 DataConfig");
   const seg = ui.slice(i, j > i ? j : undefined);
   assert.ok(/onMediaSize && mediaParts\.sizes/.test(seg), "没有包大小那一排");
-  assert.ok(/"一包 " \+ mb \+ "MB"/.test(seg), "包大小按钮没写清多大");
+  assert.ok(/"一包 " \+ \(mb >= 1024 \? \(mb \/ 1024\) \+ "GB" : mb \+ "MB"\)/.test(seg), "包大小按钮没写清多大");
   assert.ok(/接着存第 " \+ next \+ " 包（还剩 " \+ left \+ " 包）/.test(seg), "没有「接着存」那一颗");
   assert.ok(/包越大要点的次数越少/.test(seg), "没在旁边说清大包是什么代价");
 });
@@ -167,4 +167,12 @@ test("手机上「一次交几包」是主按钮，「接着存」退成次要",
   assert.ok(/const shareN = !batch && onExportMediaShare && mediaParts\.shareN > 1/.test(ui), "没按能不能交一组来给按钮");
   assert.ok(/"一次交 " \+ shareN \+ " 包（还剩 " \+ left \+ " 包）"/.test(ui), "按钮上不写这回交几包");
   assert.ok(/\(batch \|\| shareN\) \? t\.ink : t\.bg2/.test(ui), "「接着存」没退成次要");
+});
+
+// 她 2026-11-30：iPhone 的分享面板一次只收一个文件，「一次交几包」出不来——
+// 那边省点击次数只剩「包更大、包更少」，而且没有那颗按钮时要就地说清为什么
+test("iPhone 那条退路：包能开到 1GB，没有「一次交几包」时就地说清", () => {
+  assert.ok(/const MEDIA_PART_MB = \[30, 100, 300, 1024\]/.test(app), "包大小没开到 1GB");
+  assert.ok(/这台手机的分享面板一次只收一个文件/.test(ui), "没有那颗按钮时什么都不说");
+  assert.ok(/!batch && !shareN && left > 1 && onExportMediaShare/.test(ui), "这句话出现的条件不对");
 });

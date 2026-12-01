@@ -9854,7 +9854,7 @@ function DataConfig({
             h("div", { className: "flex", style: { gap: 6 } },
               mediaParts.sizes.map(mb => { const on = (mediaParts.partMB || 30) === mb;
                 return h("button", { key: mb, onClick: () => onMediaSize(mb), className: "flex-1 active:opacity-70",
-                  style: { minHeight: 36, borderRadius: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink } }, "一包 " + mb + "MB"); })),
+                  style: { minHeight: 36, borderRadius: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink } }, "一包 " + (mb >= 1024 ? (mb / 1024) + "GB" : mb + "MB")); })),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
               "包越大要点的次数越少。大包备起来要等久一点，真备不出来也只是这一包没存成，换回小包再存就行。换了大小要重新分包，上面打的勾会清掉（真正存过哪些图另外记着，不受影响）。")) : null,
           // 不用在几十颗里找下一颗是哪颗
@@ -9878,6 +9878,8 @@ function DataConfig({
                 mediaBusy ? "正在备第 " + mediaBusy.i + " / " + mediaBusy.total + " 包…" : "一次交 " + shareN + " 包（还剩 " + left + " 包）") : null,
               shareN ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
                 "这 " + shareN + " 包一起交给分享面板，在面板里点一次「存储到文件」就全存下去，不用一包一包点。一次能交几包看手机内存，剩下的再点一次。备的时候要等十几秒，别关这一页。") : null,
+              !batch && !shareN && left > 1 && onExportMediaShare ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
+                "这台手机的分享面板一次只收一个文件，所以没有「一次交好几包」。想少点几次，就把上面那一包调大——包数会直接少下来。") : null,
               h("button", { onClick: onExportMediaNext, className: "w-full py-3 active:opacity-70",
                 style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7,
                   color: (batch || shareN) ? t.ink : t.bg2, background: (batch || shareN) ? "transparent" : t.ink, border: (batch || shareN) ? "1px solid " + t.line : "none" } },
