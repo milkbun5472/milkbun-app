@@ -37,8 +37,8 @@ const I_SEND = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><cir
 const I_PIC = ICON(`<rect x='3.5' y='5.5' width='17' height='13' rx='2.5'/><circle cx='9' cy='10' r='1.6'/><path d='M4 17 L9.5 12.5 L13 15.5 L15.5 13.5 L20 17.5'/>`);
 const I_HINT = ICON(`<path d='M12 4 L13.6 10.4 L20 12 L13.6 13.6 L12 20 L10.4 13.6 L4 12 L10.4 10.4Z'/>`);
 
-const TAIL = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M 26 0 C 26 8 24.5 12 21.5 14.5 C 18 17.2 15.5 20 15.5 22.8 C 15.5 24.2 16 25.2 15.4 25.8 C 12 25.4 6.5 21.6 2.5 18.5 C 1.7 18 1 18 0 18 L 8 18 A18 18 0 0 0 26 0 Z'/></svg>`;
-const TAIL_L = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M 0 0 C 0 8 1.5 12 4.5 14.5 C 8 17.2 10.5 20 10.5 22.8 C 10.5 24.2 10 25.2 10.6 25.8 C 14 25.4 19.5 21.6 23.5 18.5 C 24.3 18 25 18 26 18 L 18 18 A18 18 0 0 1 0 0 Z'/></svg>`;
+const TAIL = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M 26 0 C 26 9 22 13 17.5 15 C 15 16.2 14.5 20 15.4 23 C 15.8 24.4 16.4 25.3 16.8 25.8 C 11.5 25.6 6 22 0.5 18 L 8 18 A18 18 0 0 0 26 0 Z'/></svg>`;
+const TAIL_L = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M 0 0 C 0 9 4 13 8.5 15 C 11 16.2 11.5 20 10.6 23 C 10.2 24.4 9.6 25.3 9.2 25.8 C 14.5 25.6 20 22 25.5 18 L 18 18 A18 18 0 0 1 0 0 Z'/></svg>`;
 const bubble = { myBg: "rgba(40,120,250,.48)", myText: "#fff", myBorder: "none", charBg: "rgba(255,255,255,.03)", charText: C.ink, charBorder: "none", radius: 18, shadow: "none", myAlpha: 100, charAlpha: 100 };
 const layout = { bubble: "bubble", avatar: "all", name: false, gap: "normal", time: "show" };
 const CIRC = (w) => `width:${w}px !important;min-width:${w}px !important;height:${w}px !important;border-radius:50% !important;padding:0 !important;font-size:0 !important;color:transparent !important`;
