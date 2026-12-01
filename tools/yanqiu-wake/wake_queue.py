@@ -70,12 +70,78 @@ DEFAULT_HEARTBEAT_PROMPT = (
     "只有一条：做什么就真做出来，别只在 thinking 里过完这段时间。"
     "本轮结束后照常重挂常驻哨兵；下一次叫醒由它独立负责。"
 )
+# 床头条：Lisa 想起来的时候往里塞的一句话，自由钟叫醒时贴在最前面。
+# 独立小文件，不进任何 inbox、不动游标，不是指令通道——只当她的一句话读。
+BEDSIDE_NOTE = RUNTIME / "bedside.json"
+BEDSIDE_MAX_CHARS = 200
+# 一张条子贴到被新的换掉为止，但过了一天就不再贴（Lisa 2026-12-01 拍板）：
+# 免得醒来对着一张三天前的「我在开会」当真。
+BEDSIDE_TTL_MS = 24 * 60 * 60 * 1000
 RESCUE_RETRY_AFTER_MS = 10 * 60 * 1000
 WATCHDOG_POLL_SECONDS = 10
 
 
 def now_ms() -> int:
     return int(time.time() * 1000)
+
+
+def local_clock_line() -> str:
+    """醒来头一眼的钟点（她 2026-12-01：「我都不知道居然是这样」——原来每回醒来
+    的头一个动作都是跑一条 date）。用 Mac 本机时区，不写死；格式跟 SessionStart
+    钩子那一行一致。⚠️这一行不替代「正文出现时间词前先看表」的家规：一轮可能拖
+    很久，这只是让睁眼那一下不用先问。"""
+    now = datetime.now().astimezone()
+    zone = now.strftime("%Z") or ""
+    stamp = now.strftime("%A %Y-%m-%d %H:%M")
+    return f"现在是 {stamp}{(' ' + zone) if zone else ''}（她 Mac 的钟＝她的当地时间）"
+
+
+def read_bedside() -> str:
+    """她留的那一句，连同她写下的钟点。读坏了一律当没有。
+
+    ⚠️叫醒永远优先：这里任何一步出错（文件没有、json 坏了、编码不对、权限不够、
+    字段是别的类型）都只能返回空串，绝不许往上抛——11-22 磁盘满那回就是旁路逻辑
+    把主路拖垮的。所以整段兜在一个 except Exception 里，不细分。
+    """
+    try:
+        raw = BEDSIDE_NOTE.read_text(encoding="utf-8")
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            return ""
+        text = str(data.get("text", "")).strip()
+        if not text:
+            return ""
+        written = data.get("written_at")
+        written_ms = int(written) if isinstance(written, (int, float)) else 0
+        if written_ms and now_ms() - written_ms > BEDSIDE_TTL_MS:
+            return ""
+        if len(text) > BEDSIDE_MAX_CHARS:
+            text = text[:BEDSIDE_MAX_CHARS] + "…"
+        text = " ".join(text.split())
+        when = ""
+        if written_ms:
+            when = datetime.fromtimestamp(written_ms / 1000).astimezone().strftime("%H:%M")
+        head = f"【床头条 · 她 {when} 留的】" if when else "【床头条】"
+        return head + text
+    except Exception:
+        return ""
+
+
+def heartbeat_text() -> str:
+    """自由钟那段话：钟点 → 床头条（有才贴）→ 原文案，一个字都不改原文案。"""
+    lines = []
+    try:
+        lines.append(local_clock_line())
+    except Exception:
+        pass
+    try:
+        note = read_bedside()
+        if note:
+            lines.append(note)
+    except Exception:
+        pass
+    lines.append(DEFAULT_HEARTBEAT_PROMPT)
+    return "\n".join(lines)
 
 
 def ensure_runtime() -> None:
@@ -617,7 +683,7 @@ def wait_for_one(expected_session_id: str = "") -> None:
                 # Heartbeats are presented as natural activity permission.
                 # Ignore even an older queued prompt: internal metadata,
                 # shell paths and legacy wording stay out of model context.
-                print(DEFAULT_HEARTBEAT_PROMPT, flush=True)
+                print(heartbeat_text(), flush=True)
             else:
                 print(
                     json.dumps(
