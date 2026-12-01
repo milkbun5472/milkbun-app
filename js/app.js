@@ -146,7 +146,16 @@ function DevBadges() {
   // 绝对定位浮层：不占布局高度（不再压缩顶部内容），pointerEvents:none 不挡点击
   const base = { position: "absolute", top: "calc(env(safe-area-inset-top) + 2px)", zIndex: 50, pointerEvents: "none" };
   return h(React.Fragment, null,
-    h("span", { style: Object.assign({ left: 8, fontFamily: "monospace", fontSize: 9, letterSpacing: 0.4, color: t.ink, opacity: 0.3 }, base) }, APP_VERSION),
+    // 她 2026-11-30：主屏点不进去，而装成 App 的壳里没有地址栏——救援页打不开、
+    //   主屏第三页的「互救台」也点不到，人等于被关在外面。版本号是主屏上永远在的一块，
+    //   给它配一把钥匙：长按一秒直接去救援页（那一页只注销 service worker、清壳缓存，不碰数据）。
+    //   只给这一块开 pointerEvents，别的照旧不挡点击；主屏布局一个字没动。
+    h("span", { onPointerDown: () => { const go = () => { try { location.href = "rescue.html"; } catch (x) {} };
+        const tm = setTimeout(go, 1000);
+        const off = () => { clearTimeout(tm); window.removeEventListener("pointerup", off); window.removeEventListener("pointercancel", off); };
+        window.addEventListener("pointerup", off); window.addEventListener("pointercancel", off); },
+      title: "长按进救援页",
+      style: Object.assign({ left: 8, fontFamily: "monospace", fontSize: 9, letterSpacing: 0.4, color: t.ink, opacity: 0.3 }, base, { pointerEvents: "auto", padding: "6px 8px", margin: "-6px -8px", touchAction: "manipulation" }) }, APP_VERSION),
     hideBat ? null : h("span", { style: Object.assign({ right: 8, display: "flex", alignItems: "center" }, base) }, h(BatteryBadge, null)));
 }
 // AssistiveTouch 风格模型切换器：只改全局线上/线下线路；角色专线仍由 apiFor/offlineApiFor 优先。
