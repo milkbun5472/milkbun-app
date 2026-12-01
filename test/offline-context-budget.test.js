@@ -49,7 +49,10 @@ const recent = (() => {
   const j = app.indexOf('      lines.reverse();', i);
   assert.ok(j > i, "收尾那几行变了");
   // lines 在函数里是【从新往旧】攒的，正式返回前才 reverse——这里对齐成正式顺序
-  const body = app.slice(i, j) + '      return { lines: lines.slice().reverse(), used, usedOff };';
+  // 2026-12-01：切句、摘录搬成公共的一份（单聊线下、群线下、群里的单人线下都走它），桩照原样把那一段接进来
+  const k0 = app.indexOf("  const OFF_EXCERPT = 70;"), k1 = app.indexOf("  // msgs：按时间先后排好的线下拍子", k0);
+  assert.ok(k0 > 0 && k1 > k0, "公共那份压法没了");
+  const body = app.slice(k0, k1) + app.slice(i, j) + '      return { lines: lines.slice().reverse(), used, usedOff };';
   // thinOnline 恒 false：这一组测的是【怎么挑】（预算/地板/摘录），
   // v60.49 那把瘦身刀只改【怎么渲染】，挑法一个字没动（渲染那半在
   // test/recent-chat-thin-60-49.test.js 里单独真跑）。
@@ -143,8 +146,8 @@ test("整拍一句对话都没有时只留首句——不整条丢掉，滚动�
 });
 
 test("切句不许切进引号里——台词里的句号是台词的", () => {
-  const i2 = app.indexOf("      const splitSents = t => {");
-  const j2 = app.indexOf("      const offlineBeatDigest = text => {", i2);
+  const i2 = app.indexOf("  const splitSents = t => {");
+  const j2 = app.indexOf("  const offlineBeatDigest = text => {", i2);
   const splitSents = new Function(app.slice(i2, j2) + "return splitSents;")();
   const got = splitSents("他敲了一下桌子。「拿友谊堵我，倒真亏你想得出来。」她没接。");
   assert.deepEqual(got, ["他敲了一下桌子。", "「拿友谊堵我，倒真亏你想得出来。」", "她没接。"]);

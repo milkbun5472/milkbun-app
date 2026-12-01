@@ -24,3 +24,28 @@ test("群线下近况跟线上同一条规矩：封闭群只带入群前私聊",
 test("频道里私密段不再重复带同空间别的频道", () => {
   assert.match(ap, /excludeGroups: \(\(\) => \{ if \(typeof groupsRef === "undefined"\) return null;/);
 });
+
+// 群友 2026-12-01「话都是断的」→ 她「群线下处理为什么不是跟单聊线下一种处理」：三处线下都走公共那份压法
+test("线下拍子只有一种压法：单聊线下、私聊里的群线下、群里的单人线下都走 offlineBeatDigest", () => {
+  const app = ap;
+  assert.equal((app.match(/const offlineBeatDigest = /g) || []).length, 1, "压法又写了第二份");
+  assert.equal((app.match(/const splitSents = /g) || []).length, 1);
+  assert.match(app, /const offlineBeatsText = \(msgs, budget, lineOf\) =>/);
+  const a = app.indexOf("groupOfflineEcho: (() =>"), blk = app.slice(a, app.indexOf("}).filter(Boolean).join", a));
+  assert.ok(a > 0 && !/\.slice\(0, 70\)/.test(blk));
+  assert.match(blk, /offlineBeatsText\(msgs,/); assert.match(blk, /s\.summary/);
+  const c = app.slice(app.indexOf("const crossRecentFor = "), app.indexOf("const groupNamedByNote"));
+  assert.match(c, /offlineBeatDigest\(b\.text\)/);
+  // 公共那份要排在 ctxFor 前面：渲染时被叫到也不撞先后
+  assert.ok(app.indexOf("const offlineBeatDigest = ") < app.indexOf("groupOfflineEcho: (() =>"));
+});
+test("公共压法真跑：最近几拍原文、更早的只留对话，预算装不下就停", () => {
+  const k0 = ap.indexOf("  const OFF_EXCERPT = 70;"), k1 = ap.indexOf("  const [memCfg", k0) > 0 ? -1 : ap.indexOf("  };\n", ap.indexOf("const offlineBeatsText = ")) + 5;
+  const fn = new Function("memCfgRef", ap.slice(k0, k1) + "return offlineBeatsText;")({ current: { offVerbatim: 2 } });
+  const beat = (i) => ({ role: "assistant", ts: i, content: "窗外下着雨，灯很暗。他把杯子推过去。「第" + i + "拍的话。」她没接。墙上的影子晃了一下。" });
+  const msgs = [1, 2, 3, 4, 5].map(beat), r = fn(msgs, 160, (m, t) => t);
+  const lines = r.text.split("\n");
+  assert.ok(lines[lines.length - 1].indexOf("窗外下着雨") >= 0 && lines[lines.length - 2].indexOf("窗外下着雨") >= 0, "最近两拍要原文");
+  assert.ok(lines.length < 2 || lines.slice(0, -2).every(l => l.indexOf("窗外下着雨") < 0 && l.indexOf("拍的话") >= 0), "更早的只留对话前后");
+  assert.ok(r.used <= 160);
+});

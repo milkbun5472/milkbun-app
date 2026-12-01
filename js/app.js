@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.576";
+const APP_VERSION = "v90.578";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -720,6 +720,55 @@ function App() {
   const MEM_CFG_DEFAULT = { topK: 5, autoExtract: false, extractInterval: 1, recentDays: 3, recentBudget: 8000, crossHours: 72, crossBudget: 800, offBeats: 40, offVerbatim: 3 };
   const [memCfg, setMemCfg] = useState(MEM_CFG_DEFAULT);
   const memCfgRef = useRef(memCfg); memCfgRef.current = memCfg;
+  // ── 线下拍子怎么压（公共的一份）：单聊线下进私聊、群线下进私聊、单人线下进群，都走这里（她 2026-12-01「群线下处理为什么不是跟单聊线下一种处理」）──
+  //   最近几拍给原文（「线下最近几拍给原文」那根拉条，只数TA们的拍子），更早的压成摘录：有对话留对话和前后各一句，没对话留句首。
+  //   这几拍原样就装得下预算的，一个字不摘。OFF_EXCERPT 是手艺不是旋钮，留在代码里。
+  const OFF_EXCERPT = 70;
+  const splitSents = t => {
+    const out = []; let cur = "", depth = 0;
+    for (const ch of t) {
+      if (ch === "「" || ch === "“") depth++;
+      else if (ch === "」" || ch === "”") depth = Math.max(0, depth - 1);
+      cur += ch;
+      if (!depth && (ch === "」" || ch === "”" || /[。！？…]/.test(ch))) { out.push(cur); cur = ""; }
+    }
+    if (cur.trim()) out.push(cur);
+    return out;
+  };
+  const offlineBeatDigest = text => {
+    const t = String(text || "").replace(/\s+/g, " ").trim();
+    if (!t) return "";
+    const sents = splitSents(t);
+    const hasQ = sents.map(x => /[「“]/.test(x));
+    // 整拍一句对话都没有：只留首句（动作和决定在句首），剩下的交给摘要。
+    // 不整条丢掉是因为滚动摘要总落后几拍（OFF_SUM_BUFFER），纯动作的拍子会直接断片。
+    if (!hasQ.some(Boolean)) {
+      const head = sents[0] || t;
+      return head.length > OFF_EXCERPT ? head.slice(0, OFF_EXCERPT) + "…" : head;
+    }
+    const keep = new Set();
+    hasQ.forEach((q, k) => { if (q) { keep.add(k - 1); keep.add(k); keep.add(k + 1); } });
+    const out = []; let gap = false;
+    sents.forEach((x, k) => {
+      if (!keep.has(k)) { gap = true; return; }
+      if (gap && out.length) out.push("…");
+      out.push(x.trim()); gap = false;
+    });
+    return out.join("");
+  };
+  // msgs：按时间先后排好的线下拍子；lineOf(m, text) 拼一行；从新往旧收，装满 budget 就停；最新那一拍比整份预算还长时留它的后半段
+  const offlineBeatsText = (msgs, budget, lineOf) => {
+    const verbatim = Math.max(1, Number(memCfgRef.current.offVerbatim ?? 3));
+    const needs = msgs.reduce((n, m) => n + String(m.content || "").length + 20, 0) > budget;
+    const picked = []; let used = 0, seen = 0;
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i]; if (m.role !== "user") seen++;
+      const ln = lineOf(m, (needs && m.role !== "user" && seen > verbatim ? offlineBeatDigest(m.content) : String(m.content || "")).replace(/\s+/g, " "));
+      if (used + ln.length > budget) { if (!picked.length && budget > 0) { picked.push("……" + ln.slice(-budget)); used = budget; } break; }
+      used += ln.length + 1; picked.push(ln);
+    }
+    return { text: picked.reverse().join("\n"), used };
+  };
   // 自动抽取的轮数计数（单聊／线下／群聊／群线下／小房间五处共用这一份）：原来只记在内存里，
   //   重开 app 就从 0 数起——间隔设大了、又常常聊几轮就关的人，可能永远轮不到抽（她 2026-10-09 一起查的）。存下来接着数。
   const extractCtrRef = useRef(null);
@@ -7789,16 +7838,19 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       return (groups || []).filter(g => g && (g.memberIds || []).includes(char.id) && groupFlowsTo(g, char.id) && !groupSpectating(g)).sort((a, b) => _lastOff(b) - _lastOff(a)).slice(0, 2).map(g => {
       const crossMs = (memCfgRef.current.crossHours || 72) * 3600000;
       const cutoff = Date.now() - crossMs;
+      // 跟单聊线下同一种压法（她 2026-12-01「做吧」）：每场先放那场的总结（结束了才有），后面是窗口里的拍子——最近几拍原文、更早的摘录
+      const sess = (groupOfflinesRef.current[g.id] || []).filter(s => s && ((s.msgs || []).some(m => m && (m.ts || 0) >= cutoff) || (s.endTs || 0) >= cutoff));
+      if (!sess.length || _left <= 0) return "";
       const msgs = [];
-      (groupOfflinesRef.current[g.id] || []).forEach(s => ((s && s.msgs) || []).forEach(m => { if (m && !isOocMsg(m) && m.content && m.role !== "system" && (m.ts || 0) >= cutoff) msgs.push(m); }));
-      if (!msgs.length) return "";
+      sess.forEach(s => ((s && s.msgs) || []).forEach(m => { if (m && !isOocMsg(m) && m.content && m.role !== "system" && (m.ts || 0) >= cutoff) msgs.push(m); }));
       msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
       const others = (g.memberIds || []).filter(id => id !== char.id).map(id => { const c = characters.find(x => x.id === id); return c ? c.name : null; }).filter(Boolean);
-      // 字符预算封顶（走 crossBudget 拉条）：从近往回收
-      const budget = _left; const picked = []; let used = 0;
-      for (let i = msgs.length - 1; i >= 0; i--) { const m = msgs[i]; const ln = (aiStampFor(char.id, m.ts) ? "[" + aiStampFor(char.id, m.ts) + "] " : "") + (m.role === "narration" ? "【场景】" : (m.role === "user" ? herNameIn(g.id) : (m.senderName || "某人")) + "：") + String(m.content).replace(/\s+/g, " ").slice(0, 70); if (used + ln.length > budget && picked.length) break; used += ln.length + 1; picked.push(ln); }
-      _left = Math.max(0, _left - used);
-      return "『群「" + g.name + "」多人线下" + (others.length ? "（在场还有 " + others.join("、") + "）" : "") + "』\n" + picked.reverse().join("\n");
+      const sums = sess.filter(s => String(s.summary || "").trim()).map(s => "（" + (aiStampFor(char.id, s.startTs || s.endTs) || "") + " 那场的总结）" + String(s.summary).trim()).join("\n");
+      const sumTxt = sums.length > _left ? "……" + sums.slice(-Math.round(_left / 2)) : sums;
+      const r = offlineBeatsText(msgs, Math.max(0, _left - sumTxt.length), (m, t) => (aiStampFor(char.id, m.ts) ? "[" + aiStampFor(char.id, m.ts) + "] " : "") + (m.role === "narration" ? "【场景】" : (m.role === "user" ? herNameIn(g.id) : (m.senderName || "某人")) + "：") + t);
+      _left = Math.max(0, _left - sumTxt.length - r.used);
+      const body = [sumTxt, r.text && (sumTxt ? "最近几拍：\n" : "") + r.text].filter(Boolean).join("\n");
+      return body ? "『群「" + g.name + "」多人线下" + (others.length ? "（在场还有 " + others.join("、") + "）" : "") + "』\n" + body : "";
     }).filter(Boolean).join("\n\n"); })(),
     // 单人线上 + 正在进行的单人线下，是同一条按真实时间排序的临时上下文。
     // 只在生成 prompt 时合流，不互相写入存档；已结束线下仍由 offlinelog/记忆承接。
@@ -7919,7 +7971,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //        ② 只有最近三拍给原文（衔接靠逐字），更早的压成摘录——有对话取对话，没有就取句首。
       // ⚠️OFF_VERBATIM 是拉条（她 2026-09-13 要的）；OFF_EXCERPT 不是——
       //   「摘录留多少字」跟「留几拍原文」不是一回事，那一条是手艺，留在代码里。
-      const OFF_VERBATIM = Math.max(1, Number(memCfgRef.current.offVerbatim ?? 3)), OFF_EXCERPT = 70;
+      const OFF_VERBATIM = Math.max(1, Number(memCfgRef.current.offVerbatim ?? 3));
       // ⚠️去掉写死那个 3000（她 2026-09-17：「能不能调大点宝宝预算」）。
       //   护住聊天不被描写挤掉的，本来就是【三成】这一条——它跟着预算按比例走，
       //   预算多大线下都只占三成。旁边那个 3000 是同一道闸的第二份，
@@ -7931,38 +7983,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // 老拍子里真正影响后面接话的是「谁说了什么、说这句之前之后在干什么」；写景和感官
       // 是这一刻的质感，过了这一刻就只剩占字数。
       // 切句时不能在引号里断开——「拿友谊堵我，倒真亏你想得出来。」里那个句号属于台词。
-      const splitSents = t => {
-        const out = []; let cur = "", depth = 0;
-        for (const ch of t) {
-          if (ch === "「" || ch === "“") depth++;
-          else if (ch === "」" || ch === "”") depth = Math.max(0, depth - 1);
-          cur += ch;
-          if (!depth && (ch === "」" || ch === "”" || /[。！？…]/.test(ch))) { out.push(cur); cur = ""; }
-        }
-        if (cur.trim()) out.push(cur);
-        return out;
-      };
-      const offlineBeatDigest = text => {
-        const t = String(text || "").replace(/\s+/g, " ").trim();
-        if (!t) return "";
-        const sents = splitSents(t);
-        const hasQ = sents.map(x => /[「“]/.test(x));
-        // 整拍一句对话都没有：只留首句（动作和决定在句首），剩下的交给摘要。
-        // 不整条丢掉是因为滚动摘要总落后几拍（OFF_SUM_BUFFER），纯动作的拍子会直接断片。
-        if (!hasQ.some(Boolean)) {
-          const head = sents[0] || t;
-          return head.length > OFF_EXCERPT ? head.slice(0, OFF_EXCERPT) + "…" : head;
-        }
-        const keep = new Set();
-        hasQ.forEach((q, k) => { if (q) { keep.add(k - 1); keep.add(k); keep.add(k + 1); } });
-        const out = []; let gap = false;
-        sents.forEach((x, k) => {
-          if (!keep.has(k)) { gap = true; return; }
-          if (gap && out.length) out.push("…");
-          out.push(x.trim()); gap = false;
-        });
-        return out.join("");
-      };
+      // 切句、摘录那两样搬去公共的 offlineBeatDigest（MEM_CFG_DEFAULT 旁边），群线下也走它
       // 短线下什么都不该丢：跑了六轮就切回线上时，那点字数根本占不满线下这份限额，
       // 却照样被摘掉了描写，而滚动摘要要攒够 50 条才跑、这时候一个字都没有（她 2026-08-28 问到）。
       // 所以先算一遍：这几拍原样带进去要是装得下，就全给原文，一个字不摘。
@@ -10443,7 +10464,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (surfaces.includes("offline")) (offlinesRef.current[charId] || []).forEach(s => ((s && s.msgs) || []).forEach(m => {
       if (!m || isOocMsg(m) || !m.content) return;
       if (sinceMs && (m.ts || 0) < sinceMs) return;
-      beats.push({ ts: m.ts || 0, surface: "单人线下", who: m.role === "user" ? uName : m.role === "narration" ? "【场景】" : cName, text: String(m.content) });
+      beats.push({ ts: m.ts || 0, surface: "单人线下", off: true, role: m.role, who: m.role === "user" ? uName : m.role === "narration" ? "【场景】" : cName, text: String(m.content) });
     }));
     // 他在的、开着互通的群（她 2026-10-27：「群聊带的应该是按时间上下文，不是限制条数」）——跟上面两样同一个时间窗、同一份字数预算。
     //   闭群不外流；正在说话的那个群（excludeGroup）自己有完整记录，不重复带
@@ -10469,10 +10490,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     });
     if (!beats.length) return "";
     beats.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-    const picked = [], pickedG = new Set(); let used = 0;
+    const picked = [], pickedG = new Set(); let used = 0, offSeen = 0;
+    // 单人线下的拍子跟单聊那头同一种压法（offlineBeatDigest）：最近几拍原文、更早的摘录；聊天的话每句最多 200 字
+    const offVerb = Math.max(1, Number(memCfgRef.current.offVerbatim ?? 3));
     for (let i = beats.length - 1; i >= 0; i--) {
       const b = beats[i];
-      const line = "[" + (aiStampFor(charId, b.ts) ? aiStampFor(charId, b.ts) + "·" : "") + b.surface + "] " + b.who + "：" + b.text.replace(/\s+/g, " ").slice(0, 200);   // 每句最多 200 字（2026-11-02 从 80 放宽：长句后半截总被切）
+      if (b.off && b.role !== "user") offSeen++;
+      const txt = b.off ? (b.role !== "user" && offSeen > offVerb ? offlineBeatDigest(b.text) : b.text) : b.text.slice(0, 200);
+      const line = "[" + (aiStampFor(charId, b.ts) ? aiStampFor(charId, b.ts) + "·" : "") + b.surface + "] " + b.who + "：" + txt.replace(/\s+/g, " ");   // 每句最多 200 字（2026-11-02 从 80 放宽：长句后半截总被切）
       if (used + line.length > budget && picked.length) break;
       used += line.length + 1; picked.push(line); if (b.gid) pickedG.add(b.gid);
     }
