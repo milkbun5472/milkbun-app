@@ -525,7 +525,7 @@
           h("div", { style: { textAlign: "center", fontSize: k.FS(12), color: th.sub, letterSpacing: ".3em", marginBottom: 14 } }, "— 冲洗出来以后 —"),
           h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 } },
             [dev.best ? { wk: "driftbestwhy", head: "最佳 · 第 " + dev.best.no + " 张", text: dev.best.why, bg: "#ffe7c2" } : null,
-             dev.worst ? { wk: "driftworstwhy", head: "最丑 · 第 " + dev.worst.no + " 张" + (dev.worst.who ? " · " + dev.worst.who + " 来算账" : ""), text: dev.worst.text, bg: "#e9ddd0" } : null]
+             dev.worst ? { wk: "driftworstwhy", head: "最丑 · 第 " + dev.worst.no + " 张" + (dev.worst.who ? " · " + dev.worst.who : ""), text: dev.worst.text, bg: "#e9ddd0" } : null]
               .concat(dev.notes.map(x => ({ wk: "driftnote", head: x.who, text: x.text, bg: "#fff6d8" }))).filter(Boolean).map((x, j) =>
               h("div", { key: j, "data-wk": x.wk, style: { padding: "12px 12px 14px", background: x.bg, color: "#3b2f25", transform: "rotate(" + [-1.5, 1.2, 0.8, -1][j % 4] + "deg)", boxShadow: "0 10px 18px -14px rgba(70,45,20,.6)" } },
                 h("div", { style: { fontSize: k.FS(10.5), color: "#8c7a66", marginBottom: 4 } }, TX(x.head)),
