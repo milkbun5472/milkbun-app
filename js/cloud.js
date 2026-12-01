@@ -582,6 +582,29 @@
       } catch { return null; }
     },
 
+    // 登录/注册报错一律从这一处翻成人话（她 2026-12-01 群里那位：「密码没有错，就一直显示
+    //   登录失败和登录失败的英文」）。原来是把 e.message 原样贴进 toast，而云端那一层只会说
+    //   英文，于是「密码错了」「注册了但没去邮箱点确认」「这个邮箱压根没注册过」三件完全不同
+    //   的事，在用户那儿长得一模一样，只能干等着。
+    //   ⚠️这一层【只换说法，不换判断】：原文认不出来时照旧把英文带出去，别猜。
+    authErrText(e) {
+      const raw = String((e && (e.message || e.error_description)) || "");
+      const m = raw.toLowerCase();
+      if (/invalid login credentials|invalid credentials/.test(m))
+        return "邮箱或密码对不上。也有可能是这个邮箱从来没在这儿注册过，那就先点「注册」。";
+      if (/email not confirmed|not confirmed/.test(m))
+        return "这个邮箱注册过了，但还没确认：去邮箱收一封确认信点一下（翻翻垃圾箱），再回来登录。";
+      if (/user already registered|already been registered/.test(m))
+        return "这个邮箱已经注册过了，直接点「登录」。";
+      if (/password should be at least/.test(m)) return "密码太短了，至少 6 位。";
+      if (/rate limit|only request this after|too many requests/.test(m))
+        return "试得太密了，等一两分钟再点一次。";
+      if (/signups? (are )?(not allowed|disabled)/.test(m)) return "云端这会儿不收新注册，过一阵再试。";
+      if (/failed to fetch|networkerror|load failed|timeout|aborted/.test(m))
+        return "没连上云端，换个网络再试一次（本机的东西一点没动）。";
+      return raw || "再试一次";
+    },
+
     // 返回 { user, session }。若开启了邮箱验证，session 可能为 null。
     async signUp(email, password) {
       if (!client) throw new Error("云服务未就绪");

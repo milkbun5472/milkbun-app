@@ -8973,7 +8973,7 @@ function CloudSync({ toast, onExport }) {
       if (res && res.applied) { setTimeout(() => location.reload(), 600); }
       else toast("已开启自动同步");
     } catch (e) {
-      toast("登录失败：" + (e.message || "请检查邮箱密码"));
+      toast("登录失败：" + window.Cloud.authErrText(e));
     } finally { setBusy(""); }
   };
   const doSignUp = async () => {
@@ -8992,7 +8992,7 @@ function CloudSync({ toast, onExport }) {
         toast("注册成功，请到邮箱确认后再登录");
       }
     } catch (e) {
-      toast("注册失败：" + (e.message || "请重试"));
+      toast("注册失败：" + window.Cloud.authErrText(e));
     } finally { setBusy(""); }
   };
   // ⚠️这两道闸是 2026-09-04 丢存档之后补的，绝不许再用 window.confirm 挂着：
