@@ -15840,6 +15840,15 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
     catch (x) { setErr(String((x && x.message) || x)); }
     finally { setBusy(false); }
   };
+  // 重译（她 2026-12-01「配了翻译 api 没刷出来，能不能加个刷新翻译」）：旧译文先留着，不读缓存照现在的设置再翻一遍，翻成了才换掉
+  const redo = async e => {
+    if (e) e.stopPropagation();
+    if (busy) return;
+    setBusy(true); setErr("");
+    try { const r = await translateLongToZh(text, lang, Object.assign({ fresh: true }, noModel ? { noModel: true } : {})); let _z = r.zh || ""; if (_z.indexOf("<#") >= 0 && typeof stripPauseMarks === "function") _z = stripPauseMarks(_z); if (typeof toSimplified === "function") _z = toSimplified(_z); if (_z) { setZh(_z); setBy(r.by || ""); } }
+    catch (x) { setErr(String((x && x.message) || x)); }
+    finally { setBusy(false); }
+  };
   useEffect(() => { setOpen(!!autoShow); }, [autoShow]);
   useEffect(() => { if (open && lang) run(); }, [open, lang]);
   if (!lang) return text;
@@ -15857,11 +15866,13 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
     // 夹在一行里的那几处（线下台词、「某某：一句话」）：译文接在原文后面、跟着这一行走，不另起一块——
     //   原来这儿也是一整块，块落在台词那个带底色的 span 里，把这句和后面的字都盖住了（群里 2026-10-22 截图）
     open && inline && h("span", { "data-wk": "translatebody", "data-part": "inline", style: { fontWeight: 400, fontStyle: "normal", background: "none", color: fg, opacity: 0.72, fontSize: "0.92em", marginLeft: 4 } },
-      "（" + (busy ? "翻译中…" : err ? transErrZh(err) : (zh || "没有译文")) + "）"),
+      "（" + (busy ? "翻译中…" : err ? transErrZh(err) : (zh || "没有译文")) + "）",
+      busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, style: { marginLeft: 4, textDecoration: "underline", cursor: "pointer" } }, "重译")),
     open && !inline && h("span", { "data-wk": "translatebody", style: { display: "block", marginTop: 8, paddingTop: 7, borderTop: "1px solid " + (isU ? "rgba(0,0,0,0.13)" : t.line) } },
       h("span", { style: { display: "block", fontFamily: MONO, fontSize: "calc(8.5px * var(--app-fs, 1))", letterSpacing: "0.25em", color: fg, opacity: 0.45, marginBottom: 4 } }, "译自" + lang + (by ? " · " + by : "")),
       h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: size || 14, lineHeight: 1.55, color: fg, opacity: err ? 0.75 : 1, whiteSpace: "pre-wrap" } },
-        busy ? "翻译中…" : err ? transErrZh(err) : (zh || "（没有译文）"))));
+        busy ? "翻译中…" : err ? transErrZh(err) : (zh || "（没有译文）")),
+      busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, className: "active:opacity-60", style: { display: "inline-block", marginTop: 4, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: fg, opacity: 0.5, textDecoration: "underline", cursor: "pointer" } }, "重译")));
 }
 // 翻译失败给人看的那句：说人话，不把每家引擎的报错原样摊出来（她 2026-10-26：「日记翻译也写写中文吧」）
 function transErrZh(err) {

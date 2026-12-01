@@ -10394,7 +10394,8 @@ function transApiProfile() {
   } catch (e) { return null; }
 }
 async function translateToZh(text, lang, opts) {
-  const cached = transCacheGet(text);
+  // fresh：她点了「重译」——不读缓存，照现在的设置（比如刚配好的翻译线路）重新翻一遍，翻成了覆盖旧的那份
+  const cached = opts && opts.fresh ? null : transCacheGet(text);
   if (cached && cached.zh) return cached;
   const src = TRANS_LANG_CODE[lang] || "auto";
   // 挑了翻译线路就先走它（她点名要的，不算「偷偷叫模型」）；翻不成再退免费那几家
