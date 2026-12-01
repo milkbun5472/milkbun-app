@@ -619,7 +619,7 @@
       const playAt = async at => {
         const old = tour.stops[at]; if (busy || !old) return; setBusy("stop:" + at);
         try { const r = await props.onTourStop(Object.assign({}, tour, { ids: idsOf(tour) }), at), a = await putImg("img_tour_", r.stageBlob), b = await putImg("img_tour_", r.backBlob);
-          patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === at ? Object.assign({}, s, { done: { stageKey: a, backKey: b, stage: r.stage, back: r.back, stageShot: r.stageShot || "", backShot: r.backShot || "", stageIn: r.stageIn || [], backIn: r.backIn || [], mc: r.mc, encore: r.encore, fan: r.fan, notes: r.notes, note: r.note, ts: Date.now() } }) : s) }));
+          patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === at ? Object.assign({}, s, { done: { stageKey: a, backKey: b, stage: r.stage, back: r.back, mcs: r.mcs || [], stageShot: r.stageShot || "", backShot: r.backShot || "", stageIn: r.stageIn || [], backIn: r.backIn || [], mc: r.mc, encore: r.encore, fan: r.fan, notes: r.notes, note: r.note, ts: Date.now() } }) : s) }));
           if (old.done) delImgs([old.done.stageKey, old.done.backKey]); }
         catch (e) { busyErr(toast, "这一站没演成")(e); } finally { setBusy(""); }
       };
@@ -652,8 +652,11 @@
               h("div", { style: { fontSize: k.FS(12), color: th.sub, marginTop: 2 } }, (s.venue ? flat(s.venue) + " · " : "") + flat(tour.kind || "巡演")))),
           h("div", { style: { position: "relative", borderRadius: 14, overflow: "hidden", boxShadow: "0 20px 40px -24px " + th.glow } }, h(Img, { k: s.done.stageKey, wk: "tourstage" }),
             h("div", { "data-wk": "tourmc", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "48px 16px 16px", background: "linear-gradient(180deg,rgba(12,7,22,0) 0%,rgba(12,7,22,.85) 70%)" } },
-              h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 4 } }, "台上 · " + name),
-              h("div", { style: { fontSize: k.FS(15.5), fontWeight: 600, lineHeight: 1.55, color: "#fff" } }, "「" + flat(s.done.mc) + "」"))),
+              h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 4 } }, idsOf(tour).length > 1 ? "台上" : "台上 · " + name),
+              // 台上几个人轮着说（她 2026-12-01「为啥台上一直都是领头说话」）：一人一段，名字标在前面；早先只有一整段 mc 的照旧整段摆
+              (s.done.mcs && s.done.mcs.length ? s.done.mcs : [{ who: "", line: s.done.mc }]).map((x, j) => h("div", { key: j, style: { marginTop: j ? 8 : 0 } },
+                x.who && idsOf(tour).length > 1 ? h("span", { style: { fontSize: k.FS(11.5), color: th.accent, marginRight: 6 } }, x.who) : null,
+                h("span", { style: { fontSize: k.FS(15.5), fontWeight: 600, lineHeight: 1.55, color: "#fff" } }, "「" + flat(x.line) + "」"))))),
           props.onTourReshoot ? h("div", { style: { textAlign: "right", marginTop: 6 } }, lnk(th, k, busy === "stage:" + i ? "在重拍…" : "重拍台上这张", () => reshootOne(i, "stage"), "reshootstage", false, !!busy)) : null,
           s.done.encore || s.done.fan ? h("div", { style: { display: "grid", gridTemplateColumns: s.done.encore && s.done.fan ? "1fr 1fr" : "1fr", gap: 10, marginTop: 10 } },
             s.done.encore ? h("div", { "data-wk": "tourencore", style: { padding: "11px 12px", borderRadius: 12, background: th.soft } },

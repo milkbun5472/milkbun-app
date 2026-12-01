@@ -20398,19 +20398,21 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (tour.meGo ? uName + " 这一路跟着巡演走，每站都在后台。" : uName + " 没跟来，在别处看着。") + "\n"
         + (before ? "【前面几站】\n" + before + "\n" : "")
         + (cheer ? "上一站散场后 " + uName + " 递来一句应援：「" + cheer + "」。\n" : "")
-        + "stage 是这一站台上的一张照片，是现场摄影师在台下或台侧拍的演出照（舞台、灯、观众席、" + (many ? "台上的几个人" : "你") + "正在台上做什么），stageShot 是它的分镜，机位在台下或台侧、中景到全景；stageIn 是台上那张里入镜的人（名字数组）；mc 是这一站在台上对全场说的话（" + (many ? "谁说的写在前面" : "你说的") + "）；"
-        + "encore 是这一站的安可：唱了／演了什么、为什么是它（一两句）；fan 是台下发生的一件小事（一个观众、一块灯牌、一声喊）；"
+        + "stage 是这一站台上的一张照片，是现场摄影师在台下或台侧拍的演出照（舞台、灯、观众席、" + (many ? "台上的几个人" : "你") + "正在台上做什么），stageShot 是它的分镜，机位在台下或台侧、中景到全景；stageIn 是台上那张里入镜的人（名字数组）；mcs 是这一站在台上对全场说的话（who 名字，line 说的那几句）" + (many ? "：台上几个人轮着开口，这一站谁最有话说就让谁多说，前几站说得多的这站可以少说，每个人照自己说话的样子说" : "") + "；"
+        // 安可、台下那两格写成散场后观众跟朋友讲起来的口气（她 2026-12-01「安可不说人话」：原来写成了一串节目说明书的术语）
+        + "encore 是散场后台下的观众跟朋友讲起这一站安可的那几句：返场演了什么、哪一刻最戳，用平常说话的口气讲；fan 是台下发生的一件小事（一个观众、一块灯牌、一声喊），也是在场的人讲起来的那种口气；"
         + "back 是散场后后台的一张照片（卸了一半的妆、累瘫、换下的演出服、手边的东西" + (tour.meGo ? "，" + uName + " 也在后台，可以在照片里" : "") + "），backShot 是它的分镜；backIn 是后台那张里入镜的人（名字数组" + (tour.meGo ? "，" + uName + " 在就写上" : "") + "）；"
         + "notes 是后台写给 " + uName + " 的话（who 名字，text 写的话" + (many ? "，几个人各写各的" : "") + "）——台上对所有人，这几句只对她" + (cheer ? "，接得住她递来的那句应援" : "") + "。台上和后台是同一个人的两面，照各自的性子来分。\n"
         + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, tour.meGo, uName) : ""),
-      schemaHint: "{\"stage\":\"台上画面\",\"stageShot\":\"分镜\",\"stageIn\":[\"名字\"],\"mc\":\"台上说的话\",\"encore\":\"安可\",\"fan\":\"台下的一件事\",\"back\":\"后台画面\",\"backShot\":\"分镜\",\"backIn\":[\"名字\"],\"notes\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
+      schemaHint: "{\"stage\":\"台上画面\",\"stageShot\":\"分镜\",\"stageIn\":[\"名字\"],\"mcs\":[{\"who\":\"名字\",\"line\":\"说的话\"}],\"encore\":\"安可\",\"fan\":\"台下的一件事\",\"back\":\"后台画面\",\"backShot\":\"分镜\",\"backIn\":[\"名字\"],\"notes\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
       maxTokens: 16000, logFrom: "相机·巡演一站"
     });
     const stageIn = camInFrame(ids, d && d.stageIn).map(x => x.name), backIn = camInFrame(ids.concat(tour.meGo ? ["me"] : []), d && d.backIn).map(x => x.name);
     const stageBlob = await tourDraw(tour, idx, "stage", camT(d && d.stage), camT(d && d.stageShot), stageIn);
     const backBlob = await tourDraw(tour, idx, "back", camT(d && d.back), camT(d && d.backShot), backIn);
+    const mcs = (Array.isArray(d && d.mcs) ? d.mcs : []).map(x => ({ who: camT(x && x.who) || c.name, line: camT(x && x.line) })).filter(x => x.line);
     const notes = (Array.isArray(d && d.notes) ? d.notes : []).map(x => ({ who: camT(x && x.who), text: camT(x && x.text) })).filter(x => x.text);
-    return { stageBlob, backBlob, stage: camT(d && d.stage), back: camT(d && d.back), mc: camT(d && d.mc), encore: camT(d && d.encore), fan: camT(d && d.fan), notes, note: notes.map(x => x.text).join("\n"), stageShot: camT(d && d.stageShot), backShot: camT(d && d.backShot), stageIn, backIn };
+    return { stageBlob, backBlob, stage: camT(d && d.stage), back: camT(d && d.back), mcs, mc: mcs.map(x => (many ? x.who + "：" : "") + x.line).join("\n"), encore: camT(d && d.encore), fan: camT(d && d.fan), notes, note: notes.map(x => x.text).join("\n"), stageShot: camT(d && d.stageShot), backShot: camT(d && d.backShot), stageIn, backIn };
   };
   // 巡演一站的一张照片：开这一场和「台上／后台单独重拍」（她 2026-12-01「能不能分开台上台下重拍」）共用
   //   台上：现场摄影师在台下或台侧拍的演出照，机位钉住（她 2026-12-01「巡演为啥还是自拍」：通用机位轮盘会掷到怼脸特写，一贴脸就读成了自拍）；没认出谁在台上就整组都上
