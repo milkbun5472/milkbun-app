@@ -24,3 +24,11 @@ test("群线下近况跟线上同一条规矩：封闭群只带入群前私聊",
 test("频道里私密段不再重复带同空间别的频道", () => {
   assert.match(ap, /excludeGroups: \(\(\) => \{ if \(typeof groupsRef === "undefined"\) return null;/);
 });
+
+// 群友 2026-12-01「话都是断的」：私聊里那块群线下回显，每一拍原来切在 70 字；现在整拍带，多少由预算管
+test("私聊里的群线下回显整拍带，不再每拍切 70 字", () => {
+  const app = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "app.js"), "utf8");
+  const a = app.indexOf("groupOfflineEcho: (() =>"), blk = app.slice(a, app.indexOf("}).filter(Boolean).join", a));
+  assert.ok(a > 0 && !/\.slice\(0, 70\)/.test(blk));
+  assert.match(blk, /ln\.slice\(-budget\)/);
+});

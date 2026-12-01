@@ -7796,7 +7796,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const others = (g.memberIds || []).filter(id => id !== char.id).map(id => { const c = characters.find(x => x.id === id); return c ? c.name : null; }).filter(Boolean);
       // 字符预算封顶（走 crossBudget 拉条）：从近往回收
       const budget = _left; const picked = []; let used = 0;
-      for (let i = msgs.length - 1; i >= 0; i--) { const m = msgs[i]; const ln = (aiStampFor(char.id, m.ts) ? "[" + aiStampFor(char.id, m.ts) + "] " : "") + (m.role === "narration" ? "【场景】" : (m.role === "user" ? herNameIn(g.id) : (m.senderName || "某人")) + "：") + String(m.content).replace(/\s+/g, " ").slice(0, 70); if (used + ln.length > budget && picked.length) break; used += ln.length + 1; picked.push(ln); }
+      // 每一拍整段带上（群友 2026-12-01「话都是断的」：原来每拍切在 70 字，线下一拍动辄几百字，切下来全是半句）；
+      //   多少由预算管：从近往回收整拍，装不下就停；最新那一拍比整份预算还长时，留它的后半段
+      for (let i = msgs.length - 1; i >= 0; i--) { const m = msgs[i]; const ln = (aiStampFor(char.id, m.ts) ? "[" + aiStampFor(char.id, m.ts) + "] " : "") + (m.role === "narration" ? "【场景】" : (m.role === "user" ? herNameIn(g.id) : (m.senderName || "某人")) + "：") + String(m.content).replace(/\s+/g, " ");
+        if (used + ln.length > budget) { if (!picked.length && budget > 0) { const t = "……" + ln.slice(-budget); used += t.length; picked.push(t); } break; }
+        used += ln.length + 1; picked.push(ln); }
       _left = Math.max(0, _left - used);
       return "『群「" + g.name + "」多人线下" + (others.length ? "（在场还有 " + others.join("、") + "）" : "") + "』\n" + picked.reverse().join("\n");
     }).filter(Boolean).join("\n\n"); })(),
