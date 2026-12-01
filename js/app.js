@@ -21,6 +21,27 @@ const clampFx = (v, dflt, max) => {
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
 const APP_VERSION = "v90.532";
+// 半新半旧那种坏（她 2026-11-30：「531 又突然能打开了，不知道是不是其实部分拿到了 532」）：
+//   index.html 带一个版本号、这里带一个，壳里拿到的可能是两个版本的组合——
+//   新页面去调旧脚本里还不存在的东西，表现就是主屏画着、什么都点不动；
+//   而且它随缓存状态飘忽，同一台手机一会儿好一会儿坏，查起来像闹鬼。
+//   所以开机先把这两个对一下：对不上就自己重来一次，再对不上就把壳缓存清掉重来
+//   （__hardReload 在 index.html 里，只注销 service worker、删 archive-* 缓存，不碰数据）。
+(function () {
+  try {
+    const m = document.querySelector('meta[name="app-version"]');
+    const want = m && m.content ? "v" + m.content : "";
+    if (!want || want === APP_VERSION) { try { sessionStorage.removeItem("qq_shellMix"); } catch (e) {} return; }
+    const tried = Number(sessionStorage.getItem("qq_shellMix") || 0);
+    sessionStorage.setItem("qq_shellMix", String(tried + 1));
+    console.warn("[壳装了一半] 页面 " + want + " / 脚本 " + APP_VERSION + "，第 " + (tried + 1) + " 次");
+    if (tried === 0) { location.reload(); return; }
+    if (tried === 1 && typeof window.__hardReload === "function") { window.__hardReload(); return; }
+    // 还是对不上：别再自己转圈了，把话摆出来让人看见
+    if (typeof window.__bootCard === "function") window.__bootCard("这一份装了一半",
+      "页面是 " + want + "、脚本是 " + APP_VERSION + "。点「清掉离线缓存再加载」；你的角色、聊天、图都不受影响。");
+  } catch (e) {}
+})();
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。

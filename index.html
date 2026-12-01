@@ -64,6 +64,8 @@
     Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
   }
   window.__hardReload = nuke;
+  // app.js 开机对版本号，对不上又修不好时要能把这张卡摆出来（见 js/app.js 顶上那一段）
+  window.__bootCard = function (t, b) { try { card(t, b); } catch (x) {} };
   // 一张卡两种病：文件没拉下来（下面 show）／开机卡在读本机存档（再下面那个 10 秒）
   function card(title, body) {
     shown = true;
