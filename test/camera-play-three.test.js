@@ -122,3 +122,7 @@ test("真人秀题材能让他们想几个：showGenres 接上，想出来的排
   assert.match(app, /onShowGenres: showGenres/);
   assert.match(story, /GENRES\.concat\(\(d\.aiGenres \|\| \[\]\)/);
 });
+test("真人秀花字底色模型定，字色按底色深浅换（深底白字、浅底深字）", () => {
+  assert.match(app, /color 是这句花字的底色，#六位色号/);
+  assert.match(story, /ink = lum > 160 \? "#2a1a20" : "#fff"/);
+});

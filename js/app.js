@@ -20508,18 +20508,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "嘉宾是他们本人在录节目：平时什么样，镜头前后就是什么样，最近的日子也接得上。\n"
         + "这一期是第 " + (idx + 1) + " 期「" + ep.name + "」，节目组的安排：" + ep.task + "\n"
         + (meIn && camT(move) ? uName + " 这一期打算这么做：「" + camT(move) + "」——这期照她的行动往下演，别人怎么接、怎么反应，照各自的性子来。\n" : "")
-        + "still 是这一期最出圈的一张剧照（谁和谁、在哪、在干嘛、什么气氛）；inFrame 是剧照里的人（名字数组）；caps 是节目组压在画面上的几句花字（综艺字幕那种，会起哄、会拱火）；"
+        + "still 是这一期最出圈的一张剧照（谁和谁、在哪、在干嘛、什么气氛）；inFrame 是剧照里的人（名字数组）；caps 是节目组压在画面上的几句花字（综艺字幕那种，会起哄、会拱火；text 是字，color 是这句花字的底色，#六位色号，照这档节目和这一期的气氛来配）；"
         + "danmaku 是观众刷的几条弹幕（站队的、磕的、吐槽的，口味各不相同）；talks 是每个角色嘉宾这一期的内心采访（who 名字，text 对着镜头单独说的话），照各自的性子和彼此真实的关系来，前几期发生的事接得上；"
         + "hot 是这期播出后上的一条热搜词条；sms 是这期录完以后节目组让每人发的一条匿名短信里最有看头的那一条（from 是谁发的、to 发给谁、text 内容），发件人观众和收件人都先不知道。\n"
         + CAM_SHOT_SPEC + camWearSpec(show.ids.filter(i => i !== "me"), "daily") + "这是录节目，穿什么也跟这一期节目组的安排走。" + camRecentShots(show.episodes.map(x => x.done && x.done.shot)) + "\n" + tripCastLines(show.ids.filter(i => i !== "me"), meIn, uName),
-      schemaHint: "{\"still\":\"剧照画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caps\":[\"花字\"],\"danmaku\":[\"弹幕\"],\"talks\":[{\"who\":\"名字\",\"text\":\"内心采访\"}],\"hot\":\"热搜词条\",\"sms\":{\"from\":\"名字\",\"to\":\"名字\",\"text\":\"短信\"},\"wear\":[{\"who\":\"名字\",\"outfit\":\"穿什么\"}]}",
+      schemaHint: "{\"still\":\"剧照画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caps\":[{\"text\":\"花字\",\"color\":\"#色号\"}],\"danmaku\":[\"弹幕\"],\"talks\":[{\"who\":\"名字\",\"text\":\"内心采访\"}],\"hot\":\"热搜词条\",\"sms\":{\"from\":\"名字\",\"to\":\"名字\",\"text\":\"短信\"},\"wear\":[{\"who\":\"名字\",\"outfit\":\"穿什么\"}]}",
       maxTokens: 16000, logFrom: "相机·真人秀一期"
     });
     let cast = camInFrame(show.ids, d && d.inFrame); if (!cast.length) cast = [lead];
     cast = camApplyWear(cast, camWearOf(d));
     const blob = await castShotBlob(cast, camShotScene(showGenreOf(show) + "「" + show.title + "」第 " + (idx + 1) + " 期的节目剧照：" + camT(d && d.still) + "。综艺跟拍摄像机拍的，画面里不要出现任何文字。", d && d.shot), { kind: cast.length > 1 ? "group" : "other", popts: camShotOpts(d && d.shot) });
     const arr = v => (Array.isArray(v) ? v : []).map(camT).filter(Boolean), sm = (d && d.sms) || {};
-    return { blob, still: camT(d && d.still), shot: camT(d && d.shot), caps: arr(d && d.caps), danmaku: arr(d && d.danmaku), hot: camT(d && d.hot), move: camT(move),
+    return { blob, still: camT(d && d.still), shot: camT(d && d.shot), caps: (Array.isArray(d && d.caps) ? d.caps : []).map(x => typeof x === "string" ? { text: camT(x), color: "" } : { text: camT(x && x.text), color: /^#[0-9a-fA-F]{6}$/.test(camT(x && x.color)) ? camT(x.color) : "" }).filter(x => x.text), danmaku: arr(d && d.danmaku), hot: camT(d && d.hot), move: camT(move),
       sms: camT(sm.text) ? { from: camT(sm.from), to: camT(sm.to), text: camT(sm.text) } : null,
       talks: (Array.isArray(d && d.talks) ? d.talks : []).map(x => ({ who: camT(x && x.who), text: camT(x && x.text) })).filter(x => x.text) };
   };

@@ -900,7 +900,10 @@
               e.done.danmaku.slice(0, 9).map((x, j) => h("span", { key: j, style: { position: "absolute", top: (j % 3) * 24, left: "100%", whiteSpace: "nowrap", color: "#fff", fontSize: k.FS(12.5), fontWeight: 600, opacity: .92,
                 textShadow: "0 0 2px rgba(0,0,0,.9), 0 1px 3px rgba(0,0,0,.7)", animation: "showDmFly " + (9 + (j * 37) % 5) + "s linear " + (j * 1.7) + "s infinite" } }, flat(x)))) : null,
             overlay ? h("div", { "data-wk": "showcaps", style: { position: "absolute", left: 10, right: 10, bottom: 12, display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" } },
-              e.done.caps.map((c, j) => h("span", { key: j, style: { padding: "4px 11px", borderRadius: 8, background: CAP[j % CAP.length], color: "#fff", fontSize: k.FS(15), fontWeight: 900, transform: "rotate(" + (j % 2 ? 3 : -3) + "deg)", boxShadow: "0 4px 0 rgba(0,0,0,.2)", textShadow: "0 2px 0 rgba(0,0,0,.18)", WebkitTextStroke: "0.5px rgba(0,0,0,.15)" } }, TX(c)))) : null),
+              e.done.caps.map((c0, j) => { const c = typeof c0 === "string" ? { text: c0, color: "" } : (c0 || {}), bg = c.color || CAP[j % CAP.length];
+                // 花字底色模型定（她 2026-12-01「模型决定吧，能看得清字就行」）：底色浅就用深字，深就用白字
+                const rgb = [1, 3, 5].map(q => parseInt(bg.slice(q, q + 2), 16)), lum = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000, ink = lum > 160 ? "#2a1a20" : "#fff";
+                return h("span", { key: j, style: { padding: "4px 11px", borderRadius: 8, background: bg, color: ink, fontSize: k.FS(15), fontWeight: 900, transform: "rotate(" + (j % 2 ? 3 : -3) + "deg)", boxShadow: "0 3px 0 rgba(0,0,0,.18)" } }, flat(c.text)); })) : null),
           e.done.hot ? h("div", { "data-wk": "showhot", style: { display: "flex", alignItems: "center", gap: 8, marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "#fff", border: "1px solid " + th.line } },
             h("span", { style: { flexShrink: 0, padding: "1px 6px", borderRadius: 4, background: "#ff3b30", color: "#fff", fontSize: k.FS(11), fontWeight: 800 } }, "热"),
             h("span", { style: { fontSize: k.FS(13), fontWeight: 600, minWidth: 0 } }, "#" + flat(e.done.hot) + "#")) : null,
