@@ -80,7 +80,7 @@ test("每个人穿什么：写画面时写 wear、按人送进生图；旅行不
 test("巡演台上几个人轮着说（mcs），安可、台下写成散场后观众讲起来的口气", () => {
   const a = app.indexOf("  const tourStop = async"), b = app.indexOf("\n  const ", a + 10), body = app.slice(a, b);
   assert.match(body, /mcs 是这一站在台上对全场说的话/);
-  assert.match(body, /encore 是散场后台下的观众跟朋友讲起这一站安可的那几句/);
+  assert.match(body, /encore 是散场后一个台下观众随手发到网上的一条/);
   assert.match(story, /s\.done\.mcs && s\.done\.mcs\.length \? s\.done\.mcs/);
 });
 test("巡演谢幕也轮着说（speeches）", () => {
