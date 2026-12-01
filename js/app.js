@@ -20128,6 +20128,28 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return "\n【每个人用自己的声音】这一次里每一句话都是说话那个人自己的：照这个人自己的卡、语气、年龄感、话的长短和用词习惯来写，同一个场面不同的人注意到的、说出口的也不一样。" + lang
       + (bi.length ? probeBiLine(bi[0]) + "（只对开着双语的" + bi.map(c => "「" + c.name + "」").join("") + "说的话这样写，别人照常）" : "");
   };
+  // ── 相机玩法里每个人穿什么（她 2026-12-01「这些他们的服饰！怎么选的」→ 三样都要）──
+  //   写画面那一枪顺手写 wear：入镜的每个人这一张穿什么，再按人送进生图（camApplyWear）。料按玩法分：
+  //   daily（漂流相机、真人秀）：角色设置里锁死的拍照服装照穿；没锁的，给此刻穿着和衣柜，配这一张的场合挑
+  //   trip（旅行）：出门旅行的衣服，照目的地、天气、在干嘛和各人的风格配，不从衣柜里拿（她：「旅行平行人生电影本来也不应该用自己的衣柜吧」）
+  //   锁死的拍照服装在哪种玩法里都照穿
+  const camWearInfo = (ids, how) => (ids || []).map(id => (characters || []).find(c => c && c.id === id)).filter(Boolean).map(c => {
+    const lock = String(c.photoOutfit || "").trim();
+    if (lock) return "- " + c.name + "：拍照服装锁死了，每张都穿「" + lock + "」";
+    if (how !== "daily") return "";
+    const now = String(((statesRef.current || {})[c.id] || {}).wearing || "").trim(), cl = closetTextFor(c.id, 400);
+    return now || cl ? "- " + c.name + "：" + (now ? "此刻身上是「" + now + "」" : "") + (cl ? (now ? "；" : "") + "衣柜里有：" + cl : "") : "";
+  }).filter(Boolean).join("\n");
+  const camWearSpec = (ids, how) => {
+    const info = camWearInfo(ids, how);
+    return "\nwear 是这一张里入镜的每个人穿什么（who 名字，outfit 一两句：款式、颜色、材质、怎么穿），给画画的人看，照片里每个人就穿这一身。"
+      + (how === "trip" ? "穿的是出门旅行的衣服：照目的地、季节天气、这一站在干嘛和各人自己的风格来配，这一路的衣服前后连得上。"
+        : "照这一张的场合、天气和各人自己的风格来穿；有衣柜的从里面挑最合这一刻的，此刻穿着跟这一张对得上就接着穿。")
+      + (info ? "\n【各人的衣服】\n" + info : "");
+  };
+  const camWearOf = d => (Array.isArray(d && d.wear) ? d.wear : []).map(x => ({ who: camT(x && x.who), outfit: camT(x && x.outfit) })).filter(x => x.who && x.outfit);
+  const camApplyWear = (cast, wear) => cast.map(x => { const w = (wear || []).find(y => y.who && x.name && (y.who.indexOf(x.name) >= 0 || x.name.indexOf(y.who) >= 0));
+    return w ? { ...x, outfit: w.outfit, photoOutfit: w.outfit, closet: "" } : x; });
   const TRIP_KIND = { self: "自拍", other: "别人帮忙拍的", group: "大家一起的合照" };
   const tripCard = async (trip, idx, styles) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
@@ -20148,12 +20170,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       voice: true,
       instruction: head(lead) + "\n正面是你在这一站拍的照片，你来挑怎么拍：kind 是 self（你自拍）、other（别人帮你拍）"
         + (ids.length > 1 || trip.meGo ? "、group（同行的人一起入镜的合照）" : "") + "；scene 写画面里是什么（在哪、在干嘛、穿什么、光线），给画画的人看。"
-        + "入镜的人照各自的性格来拍：谁会怎么站、怎么看镜头、手往哪放、什么表情，都是这个人会有的样子；几个人一起入镜时，站位、距离、谁挨着谁、有没有动作上的来往，要看得出他们之间是什么关系。\n" + CAM_SHOT_SPEC + "kind 是 self 时，镜头就是手里的手机，景别和机位照手臂够得着的来搭。" + camRecentShots(trip.stops.slice(0, idx).map(x => x.card && x.card.shot)) + "\n" + tripCastLines(ids, trip.meGo, uName)
+        + "入镜的人照各自的性格来拍：谁会怎么站、怎么看镜头、手往哪放、什么表情，都是这个人会有的样子；几个人一起入镜时，站位、距离、谁挨着谁、有没有动作上的来往，要看得出他们之间是什么关系。\n" + CAM_SHOT_SPEC + "kind 是 self 时，镜头就是手里的手机，景别和机位照手臂够得着的来搭。" + camWearSpec(ids, "trip") + camRecentShots(trip.stops.slice(0, idx).map(x => x.card && x.card.shot)) + "\n" + tripCastLines(ids, trip.meGo, uName)
         // 路上的小意外、带回来的纪念品（她 2026-11-28「都做吧」）
         + "\n出门在外总有计划外的事：mishap 写这一站路上碰上的一件计划外的小事（好事坏事都行，照这个地方、这天和同行的人来想），这一站的照片和明信片上的话都跟着这件事走；前几站碰上过的别再来一遍。"
         + "\nsouvenir 是你在这一站给 " + uName + " 带的一样东西：name 是什么，why 为什么挑它给她，照你的性子和你们的关系来。"
         + (pickStyle ? "\nstyle 是你挑的明信片样子，从这几种里挑一个写它的 id：" + styles.map(x => x.id + "＝" + x.zh).join("；") + "。" : ""),
-      schemaHint: "{" + (all ? "\"texts\":[{\"who\":\"名字\",\"text\":\"这个人写的\"}]" : "\"text\":\"写在背面的话\"") + ",\"kind\":\"self|other" + (ids.length > 1 || trip.meGo ? "|group" : "") + "\",\"scene\":\"画面\",\"shot\":\"分镜\"" + ",\"mishap\":\"计划外的事\",\"souvenir\":{\"name\":\"\",\"why\":\"\"}" + (pickStyle ? ",\"style\":\"样子的id\"" : "") + "}",
+      schemaHint: "{" + (all ? "\"texts\":[{\"who\":\"名字\",\"text\":\"这个人写的\"}]" : "\"text\":\"写在背面的话\"") + ",\"kind\":\"self|other" + (ids.length > 1 || trip.meGo ? "|group" : "") + "\",\"scene\":\"画面\",\"shot\":\"分镜\"" + ",\"mishap\":\"计划外的事\",\"souvenir\":{\"name\":\"\",\"why\":\"\"},\"wear\":[{\"who\":\"名字\",\"outfit\":\"穿什么\"}]" + (pickStyle ? ",\"style\":\"样子的id\"" : "") + "}",
       maxTokens: 12000, logFrom: "相机·旅行明信片"
     });
     // 大家一起寄的一次写完（她 2026-11-27「大家一起寄不能全部一次吗」）：每个人的完整人设和彼此关系都在 tripCastLines 里
@@ -20167,7 +20189,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const castIds = kind === "group" ? ids.concat(trip.meGo ? ["me"] : []) : [lead.id];
     const cast = castIds.map(id => id === "me" ? { ...meSubject(null, meName, null), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX);
     const shotTx = String((d && d.shot) || "").trim();
-    const blob = await castShotBlob(cast, camShotScene(scene, shotTx), { kind: kind === "other" ? "other" : "self", popts: camShotOpts(shotTx) });
+    // 旅行穿出门的衣服（她 2026-12-01「旅行平行人生电影本来也不应该用自己的衣柜吧」）：不拿衣柜、不套此刻穿着，穿这一站写好的那身
+    const blob = await castShotBlob(camApplyWear(cast.map(x => ({ ...x, closet: "" })), camWearOf(d)), camShotScene(scene, shotTx), { kind: kind === "other" ? "other" : "self", costume: true, popts: { closet: "", ...camShotOpts(shotTx) } });
     const style = pickStyle && styles.some(x => x.id === d.style) ? d.style : "";
     if (trip.remember) {
       const who = ids.slice();
@@ -20306,18 +20329,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 这一卷拍的全是人（她 2026-11-30「必须要有人，不准风景照」）
         + "这一卷拍的全是人：每张至少有一个人入镜——自拍、偷拍同一卷里的别人、拉着谁合照都行，也可以接着前面哪一张往下拍、回敬一张。"
         + "photo 写这张拍的是什么画面；inFrame 是画面里的人（名字数组，至少一个）；caption 是你写在这张相纸背面的话，后面拿到相机的人和冲洗后看的人都看得到；写什么、写多长，照你此刻想说的和你平时写字的样子来。\n"
-        + CAM_SHOT_SPEC + camRecentShots(done.map(f => f.shot)) + "\n" + tripCastLines(roll.ids.filter(i => i !== "me"), roll.ids.indexOf("me") >= 0, uName),
-      schemaHint: "{\"photo\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caption\":\"背面写的话\"}",
+        + CAM_SHOT_SPEC + camWearSpec(roll.ids.filter(i => i !== "me"), "daily") + camRecentShots(done.map(f => f.shot)) + "\n" + tripCastLines(roll.ids.filter(i => i !== "me"), roll.ids.indexOf("me") >= 0, uName),
+      schemaHint: "{\"photo\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caption\":\"背面写的话\",\"wear\":[{\"who\":\"名字\",\"outfit\":\"穿什么\"}]}",
       maxTokens: 12000, logFrom: "相机·漂流相机"
     });
-    const shot = await driftDraw(roll, holder, camT(d && d.photo), camT(d && d.shot), d && d.inFrame);
-    return { blob: shot.blob, by: holder.id, byName: holder.name, photo: camT(d && d.photo), shot: camT(d && d.shot), caption: camT(d && d.caption), inFrame: shot.inFrame };
+    const wear = camWearOf(d), shot = await driftDraw(roll, holder, camT(d && d.photo), camT(d && d.shot), d && d.inFrame, wear);
+    return { blob: shot.blob, by: holder.id, byName: holder.name, photo: camT(d && d.photo), shot: camT(d && d.shot), caption: camT(d && d.caption), inFrame: shot.inFrame, wear };
   };
   // 照一张漂流相机的照片：拍照那一枪和「这张重拍」（她 2026-12-01「冲洗完能不能重拍啊为啥有些拍的那么丑」）共用
   //   原来写的是「颗粒、闪光灯直打」，生图照字面去做，脸常被打得发白、发糊；现在写成冲洗店那种好看的胶片：颗粒细、闪光柔、脸清楚
   //   没认出入镜的人就当拍的人自拍：每张都得有脸
-  const driftDraw = async (roll, holder, photo, shot, inFrame) => {
+  const driftDraw = async (roll, holder, photo, shot, inFrame, wear) => {
     let cast = camInFrame(roll.ids, inFrame); if (!cast.length) cast = [holder];
+    cast = camApplyWear(cast, wear);
     const film = "一次性胶片相机拍的一张：" + photo + "。冲洗店洗出来的胶片照片：细细的颗粒、偏暖柔和的颜色，近处的人被闪光灯柔柔地照亮、背景稍暗；每个人照各自的长相拍，脸清楚、好看。";
     const blob = await castShotBlob(cast, camShotScene(film, shot), { kind: cast.length > 1 ? "group" : cast[0].id === holder.id ? "self" : "other", popts: camShotOpts(shot) });
     return { blob, inFrame: cast.map(x => x.name) };
@@ -20327,7 +20351,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     camNeedImg();
     const f = roll.frames[idx]; if (!f) throw new Error("这一张找不到了");
     const holder = (characters || []).find(c => c.id === f.by); if (!holder) throw new Error("你自己传的那张换一张就行");
-    return await driftDraw(roll, holder, camT(f.photo), camT(f.shot), f.inFrame);
+    return await driftDraw(roll, holder, camT(f.photo), camT(f.shot), f.inFrame, f.wear);
   };
   // 冲洗：整卷一起看，每个人对这一卷说一句（看到自己被拍成什么样、看到别人回敬的那张），再给这一卷起个名字
   const driftDevelop = async (roll) => {
@@ -20355,11 +20379,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(r, ctxFor(c), {
       instruction: (who.length > 1 ? who.join("、") + " 要一起开一轮巡演，你们是台上那几个人。" : "你要开一轮巡演，你是台上那个人。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "演什么、在哪几座城，照" + (who.length > 1 ? "你们各自" : "你") + "的性子和会的东西来想。")
-        + "title 巡演的名字；kind 演的是什么（一两个词）；stops 是一站接一站的几站，每站 city 城市、venue 场馆（短）。" + (who.length > 1 ? "\n" + tripCastLines(ids, false, uName) : ""),
-      schemaHint: "{\"title\":\"巡演名\",\"kind\":\"演什么\",\"stops\":[{\"city\":\"城市\",\"venue\":\"场馆\"}]}",
+        + "title 巡演的名字；kind 演的是什么（一两个词）；stops 是一站接一站的几站，每站 city 城市、venue 场馆（短）；"
+        + "costumes 是这一轮巡演台上的造型，每个上台的人一套（who 名字，look 一两句：款式、颜色、材质、配饰），照这轮演的东西和各人自己的风格来定，" + (who.length > 1 ? "几个人站在一起是一个组合的样子、又各有各的味道，" : "") + "整轮巡演台上都穿这套。" + (who.length > 1 ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"title\":\"巡演名\",\"kind\":\"演什么\",\"stops\":[{\"city\":\"城市\",\"venue\":\"场馆\"}],\"costumes\":[{\"who\":\"名字\",\"look\":\"舞台造型\"}]}",
       maxTokens: 12000, logFrom: "相机·巡演排期"
     });
-    return { title: camT(d && d.title), kind: camT(d && d.kind), stops: (Array.isArray(d && d.stops) ? d.stops : []).map(x => ({ city: camT(x && x.city), venue: camT(x && x.venue) })).filter(x => x.city) };
+    return { title: camT(d && d.title), kind: camT(d && d.kind), stops: (Array.isArray(d && d.stops) ? d.stops : []).map(x => ({ city: camT(x && x.city), venue: camT(x && x.venue) })).filter(x => x.city),
+      costumes: (Array.isArray(d && d.costumes) ? d.costumes : []).map(x => ({ who: camT(x && x.who), look: camT(x && x.look) })).filter(x => x.who && x.look) };
   };
   const tourStop = async (tour, idx) => {
     camNeedImg();
@@ -20393,10 +20419,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const ids = tourIds(tour), st = tour.stops[idx], lead = storyLead(ids).c;
     if (which === "stage") {
       let cast = camInFrame(ids, names); if (!cast.length) cast = storyCast(ids);
-      return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("巡演「" + tour.title + "」" + st.city + "站的舞台照：" + desc + "。现场摄影师在台下或台侧拍的演出照：台上的人在舞台上演，离镜头有一段距离，舞台、灯光和一部分观众席都在画面里；台上没有人拿手机，也没人对着镜头自拍。穿的是这场演出的舞台服装。", shot),
+      // 台上穿排巡演时定好的那套造型（整轮统一）；没定的照这场演出配舞台服装
+      cast = camApplyWear(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), (tour.costumes || []).map(x => ({ who: x.who, outfit: x.look })));
+      return await castShotBlob(cast, camShotScene("巡演「" + tour.title + "」" + st.city + "站的舞台照：" + desc + "。现场摄影师在台下或台侧拍的演出照：台上的人在舞台上演，离镜头有一段距离，舞台、灯光和一部分观众席都在画面里；台上没有人拿手机，也没人对着镜头自拍。穿的是这场演出的舞台服装。", shot),
         { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { cinematic: true, closet: "", shotLine: "机位：现场摄影师在台下或台侧，中景到全景，人站在舞台上，前景可以有观众举起的手或灯牌。" } });
     }
     let cast = camInFrame(ids.concat(tour.meGo ? ["me"] : []), names); if (!cast.length) cast = [lead];
+    // 后台：演完了，台上那套还在身上、换了一半（外套脱了、妆卸了一半、套了件自己的衣服）
+    cast = camApplyWear(cast, (tour.costumes || []).map(x => ({ who: x.who, outfit: "刚演完，台上那套「" + x.look + "」还没换完：外层脱了一半或者随手套了件自己的衣服，跟后台画面里写的对上" })));
     return await castShotBlob(cast, camShotScene("巡演" + st.city + "站散场后，后台的一张照片：" + desc, shot), { kind: cast.length > 1 ? "group" : "self", popts: camShotOpts(shot) });
   };
   // 只重拍台上或后台那一张：画面和写的话不动，只重新出图
@@ -20449,11 +20479,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "still 是这一期最出圈的一张剧照（谁和谁、在哪、在干嘛、什么气氛）；inFrame 是剧照里的人（名字数组）；caps 是节目组压在画面上的几句花字（综艺字幕那种，会起哄、会拱火）；"
         + "danmaku 是观众刷的几条弹幕（站队的、磕的、吐槽的，口味各不相同）；talks 是每个角色嘉宾这一期的内心采访（who 名字，text 对着镜头单独说的话），照各自的性子和彼此真实的关系来，前几期发生的事接得上；"
         + "hot 是这期播出后上的一条热搜词条；sms 是这期录完以后节目组让每人发的一条匿名短信里最有看头的那一条（from 是谁发的、to 发给谁、text 内容），发件人观众和收件人都先不知道。\n"
-        + CAM_SHOT_SPEC + camRecentShots(show.episodes.map(x => x.done && x.done.shot)) + "\n" + tripCastLines(show.ids.filter(i => i !== "me"), meIn, uName),
-      schemaHint: "{\"still\":\"剧照画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caps\":[\"花字\"],\"danmaku\":[\"弹幕\"],\"talks\":[{\"who\":\"名字\",\"text\":\"内心采访\"}],\"hot\":\"热搜词条\",\"sms\":{\"from\":\"名字\",\"to\":\"名字\",\"text\":\"短信\"}}",
+        + CAM_SHOT_SPEC + camWearSpec(show.ids.filter(i => i !== "me"), "daily") + "这是录节目，穿什么也跟这一期节目组的安排走。" + camRecentShots(show.episodes.map(x => x.done && x.done.shot)) + "\n" + tripCastLines(show.ids.filter(i => i !== "me"), meIn, uName),
+      schemaHint: "{\"still\":\"剧照画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caps\":[\"花字\"],\"danmaku\":[\"弹幕\"],\"talks\":[{\"who\":\"名字\",\"text\":\"内心采访\"}],\"hot\":\"热搜词条\",\"sms\":{\"from\":\"名字\",\"to\":\"名字\",\"text\":\"短信\"},\"wear\":[{\"who\":\"名字\",\"outfit\":\"穿什么\"}]}",
       maxTokens: 16000, logFrom: "相机·真人秀一期"
     });
     let cast = camInFrame(show.ids, d && d.inFrame); if (!cast.length) cast = [lead];
+    cast = camApplyWear(cast, camWearOf(d));
     const blob = await castShotBlob(cast, camShotScene(showGenreOf(show) + "「" + show.title + "」第 " + (idx + 1) + " 期的节目剧照：" + camT(d && d.still) + "。综艺跟拍摄像机拍的，画面里不要出现任何文字。", d && d.shot), { kind: cast.length > 1 ? "group" : "other", popts: camShotOpts(d && d.shot) });
     const arr = v => (Array.isArray(v) ? v : []).map(camT).filter(Boolean), sm = (d && d.sms) || {};
     return { blob, still: camT(d && d.still), shot: camT(d && d.shot), caps: arr(d && d.caps), danmaku: arr(d && d.danmaku), hot: camT(d && d.hot), move: camT(move),

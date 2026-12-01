@@ -7092,7 +7092,8 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
       if (ap) parts.push(names[i] + "的外貌（务必贴合）：" + ap + "。");
     });
     cast.forEach((x, i) => {
-      const of = String(x.outfit || "").trim();
+      // 多人照里每个人的衣服锁：outfit（这一张写好的）或 photoOutfit（角色设置里锁死的），跟单人照同一个字段（她 2026-12-01「这些他们的服饰！怎么选的」）
+      const of = String(x.outfit || x.photoOutfit || "").trim();
       // 名单里那个「我」（id 为 __me）也要能吃到自己的衣柜，别只有角色有
       const cl = of ? "" : String(x.closet || (x.id === "__me" ? meCloset : "")).trim();
       parts.push(of

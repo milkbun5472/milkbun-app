@@ -478,7 +478,7 @@
       const shoot = async () => {
         if (busy || full) return; setBusy("shoot");
         try { const r = await props.onDriftShot(roll, n), key = await putImg("img_drift_", r.blob);
-          patch(t => Object.assign({}, t, { frames: t.frames.concat([{ imgKey: key, by: r.by, byName: r.byName, photo: r.photo, shot: r.shot, caption: r.caption, inFrame: r.inFrame, ts: Date.now() }]) })); }
+          patch(t => Object.assign({}, t, { frames: t.frames.concat([{ imgKey: key, by: r.by, byName: r.byName, photo: r.photo, shot: r.shot, caption: r.caption, inFrame: r.inFrame, wear: r.wear || [], ts: Date.now() }]) })); }
         catch (e) { busyErr(toast, "没拍成")(e); } finally { setBusy(""); }
       };
       const mine = async () => {
@@ -585,7 +585,7 @@
       const setStop = (i, p) => set({ stops: d.stops.map((s, j) => j === i ? Object.assign({}, s, p) : s) });
       const go = () => {
         const stops = d.stops.filter(s => String(s.city || "").trim()); if (!ids.length || !stops.length) { toast("至少一个人、一站"); return; }
-        const t = { id: "tr_" + Date.now().toString(36), ts: Date.now(), ids, meGo: !!d.meGo, brief: d.brief, title: String(d.title || "").trim() || nameOf(ids[0]) + "巡演", kind: d.kind || "", stops: stops.map(s => ({ city: s.city, venue: s.venue || "", done: null, cheer: "" })), finale: null };
+        const t = { id: "tr_" + Date.now().toString(36), ts: Date.now(), ids, meGo: !!d.meGo, brief: d.brief, title: String(d.title || "").trim() || nameOf(ids[0]) + "巡演", kind: d.kind || "", stops: stops.map(s => ({ city: s.city, venue: s.venue || "", done: null, cheer: "" })), costumes: (d.costumes || []).filter(x => String(x.look || "").trim()), finale: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       return page("巡演", () => setDraft(null), [
@@ -601,7 +601,13 @@
             h("div", { style: { flex: 1 } }, inp(s.city, v => setStop(i, { city: v }), "城市", "city", 1)),
             h("div", { style: { flex: 1.4 } }, inp(s.venue, v => setStop(i, { venue: v }), "场馆", "venue", 1)),
             h("button", { "data-wk": "tourbtn", "data-part": "delstop", onClick: () => set({ stops: d.stops.filter((_, j) => j !== i) }), style: { border: "none", background: "transparent", color: th.sub, fontSize: k.FS(16), padding: "0 4px" } }, "×"))),
-          h("button", { "data-wk": "tourbtn", "data-part": "addstop", onClick: () => set({ stops: d.stops.concat([{ city: "", venue: "" }]) }), style: { width: "100%", padding: "10px 0 0", border: "none", background: "transparent", color: th.accent, fontSize: k.FS(12.5), fontWeight: 600 } }, "＋ 加一站"))) : null
+          h("button", { "data-wk": "tourbtn", "data-part": "addstop", onClick: () => set({ stops: d.stops.concat([{ city: "", venue: "" }]) }), style: { width: "100%", padding: "10px 0 0", border: "none", background: "transparent", color: th.accent, fontSize: k.FS(12.5), fontWeight: 600 } }, "＋ 加一站"))) : null,
+        // 台上造型（她 2026-12-01）：排巡演时一人定一套，整轮台上都穿这套；能改
+        d.stops.length ? card("costumes", "台上造型", "整轮巡演台上都穿这套，后台是演完换了一半的样子", h("div", null,
+          ids.map(id => { const nm = nameOf(id), cs = d.costumes || [], j = cs.findIndex(x => x.who && (x.who.indexOf(nm) >= 0 || nm.indexOf(x.who) >= 0)), look = j >= 0 ? cs[j].look : "";
+            return h("div", { key: id, "data-wk": "tourcostume", style: { marginTop: 8 } },
+              h("div", { style: { fontSize: k.FS(12), color: th.sub } }, nm),
+              inp(look, v => set({ costumes: j >= 0 ? cs.map((x, q) => q === j ? Object.assign({}, x, { look: v }) : x) : cs.concat([{ who: nm, look: v }]) }), "这一轮台上穿什么（空着就照每场演出配）", "costume", 2)); }))) : null
       ], big("开演", go, "go", !ids.length || !d.stops.some(s => String(s.city || "").trim())));
     }
 

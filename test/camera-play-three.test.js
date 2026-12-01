@@ -55,9 +55,9 @@ test("漂流相机能提前冲洗：拍到两张以上就有按钮，冲洗时�
   assert.match(story, /onDriftDevelop\(Object\.assign\(\{\}, roll, \{ total: roll\.frames\.length \}\)\)/);
 });
 test("漂流相机冲洗后能重拍一张：只重新出图、跟拍照那一枪共用 driftDraw", () => {
-  assert.match(app, /const driftDraw = async \(roll, holder, photo, shot, inFrame\) =>/);
+  assert.match(app, /const driftDraw = async \(roll, holder, photo, shot, inFrame, wear\) =>/);
   assert.match(app, /const driftReshoot = async \(roll, idx\) =>/);
-  assert.match(app, /const shot = await driftDraw\(roll, holder,/);
+  assert.match(app, /shot = await driftDraw\(roll, holder,/);
   assert.match(story, /const reshoot = async i =>/);
 });
 test("巡演台上那张是台下拍的演出照：机位钉在台下／台侧，不走通用机位轮盘", () => {
@@ -66,4 +66,15 @@ test("巡演台上那张是台下拍的演出照：机位钉在台下／台侧�
   assert.match(app, /const stageBlob = await tourDraw\(tour, idx, "stage"/);
   assert.match(app, /const tourReshoot = async \(tour, idx, which\) =>/);
   assert.match(story, /const reshootOne = async \(at, which\) =>/);
+});
+test("每个人穿什么：写画面时写 wear、按人送进生图；旅行不拿衣柜，巡演台上穿整轮那套", () => {
+  const eng = fs.readFileSync("js/engine.js", "utf8");
+  assert.match(eng, /const of = String\(x\.outfit \|\| x\.photoOutfit \|\| ""\)\.trim\(\);/);
+  for (const [f, how] of [["driftShot", "daily"], ["showEp", "daily"], ["tripCard", "trip"]]) {
+    const a = app.indexOf("  const " + f + " = async"), b = app.indexOf("\n  const ", a + 10), body = app.slice(a, b);
+    assert.ok(body.indexOf('camWearSpec(') >= 0 && body.indexOf('"' + how + '")') >= 0, f);
+  }
+  const t = app.slice(app.indexOf("  const tripCard = async")); assert.match(t.slice(0, 6000), /camApplyWear\(cast\.map\(x => \(\{ \.\.\.x, closet: "" \}\)\), camWearOf\(d\)\)[\s\S]{0,200}costume: true/);
+  assert.match(app, /tour\.costumes \|\| \[\]\)\.map\(x => \(\{ who: x\.who, outfit: x\.look \}\)\)/);
+  assert.match(story, /card\("costumes", "台上造型"/);
 });
