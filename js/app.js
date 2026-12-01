@@ -15923,7 +15923,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (parsed.toGroup && String(parsed.toGroup).toLowerCase() !== "null" && toGroupTarget) {
         const gText = String(parsed.toGroup).trim();
         const _wantG = String(parsed.toGroupWhere || "").replace(/[「」『』#]/g, "").trim();
-        const _gHit = (_wantG && (_gCands.find(g => g.name === _wantG) || _gCands.find(g => g.name && (g.name.indexOf(_wantG) >= 0 || _wantG.indexOf(g.name) >= 0)))) || toGroupTarget;
+        // 他没挑（她 2026-12-01「怎么还是发到综合了」）：看这句话里叫到了谁，发去有这些人、人最少的那个群；一个都没叫到才落回最近热闹的
+        const _byNames = () => {
+          const said = _gCands.map(g => ({ g, hit: (g.memberIds || []).filter(id => id !== char.id).map(id => (characters || []).find(x => x && x.id === id)).filter(c => c && [c.name, c.remark].some(n => n && gText.indexOf(n) >= 0)).length, size: (g.memberIds || []).length }));
+          const most = Math.max(0, ...said.map(x => x.hit)); if (!most) return null;
+          return said.filter(x => x.hit === most).sort((a, b) => a.size - b.size)[0].g;
+        };
+        const _gHit = (_wantG && (_gCands.find(g => g.name === _wantG) || _gCands.find(g => g.name && (g.name.indexOf(_wantG) >= 0 || _wantG.indexOf(g.name) >= 0)))) || _byNames() || toGroupTarget;
         if (gText) setTimeout(() => pGChat(_gHit.id, p => [...p, {
           role: "assistant", senderId: char.id, senderName: char.name, content: gText,
           ts: Date.now(), fromChat: char.id
