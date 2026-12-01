@@ -466,7 +466,7 @@
       };
       return page("漂流相机", () => setDraft(null), [
         card("who", "传给谁", d.ids.length ? "按点的先后传：" + d.ids.map(nameOf).join(" → ") : "至少两个人，点的先后就是传的顺序", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids: d.ids, onToggle: tog, withMe: true, wk: "driftone" })),
-        card("per", "每人拍几张", "一卷最多 12 张，现在这一卷 " + total + " 张", h("div", { style: { display: "flex", gap: 8 } }, [1, 2, 3].map(n => pill(n + " 张", (d.per || 2) === n, () => set({ per: n }), "per" + n)))),
+        card("per", "每人拍几张", "一卷最多 12 张，现在这一卷 " + total + " 张；拍到一半也能提前冲洗", h("div", { style: { display: "flex", gap: 8 } }, [1, 2, 3].map(n => pill(n + " 张", (d.per || 2) === n, () => set({ per: n }), "per" + n)))),
         card("brief", "这一卷的主题", "可以空着，让他们随便拍", inp(d.brief, v => set({ brief: v }), "比如：拍对方最丑的一面／这个周末", "brief", 2))
       ], big("开始传", go, "go", d.ids.length < 2));
     }
@@ -490,7 +490,8 @@
       };
       const develop = async () => {
         if (busy) return; setBusy("dev");
-        try { const r = await props.onDriftDevelop(roll); patch(t => Object.assign({}, t, { developed: { title: r.title, notes: r.notes, best: r.best || null, worst: r.worst || null, ts: Date.now() } })); }
+        // 提前冲洗（她 2026-12-01「能不能搞可以提前结束」）：没拍满也能冲，这一卷就到已经拍的那几张为止
+        try { const r = await props.onDriftDevelop(Object.assign({}, roll, { total: roll.frames.length })); patch(t => Object.assign({}, t, { total: t.frames.length, developed: { title: r.title, notes: r.notes, best: r.best || null, worst: r.worst || null, ts: Date.now() } })); }
         catch (e) { busyErr(toast, "没冲成")(e); } finally { setBusy(""); }
       };
       const del = () => confirmDo("删掉这一卷？", "照片都会删掉（已经存到手机的不受影响）", async () => { await delImgs(roll.frames.map(f => f.imgKey)); put(loadL(KEY).filter(t => t.id !== roll.id)); setOpenId(null); });
@@ -531,6 +532,7 @@
               style: { width: "100%", boxSizing: "border-box", border: "none", outline: "none", resize: "none", background: "transparent", fontFamily: k.HAND, fontSize: k.FS(15.5), lineHeight: 1.5, color: "#3b2f25", padding: "10px 4px 8px" } })),
           myUrl ? h("div", { style: { margin: "10px 6px 0" } }, lnk(th, k, "换一张", () => fileRef.current && fileRef.current.click(), "repickmine")) : null) : null,
         roll.frames.length || myTurn ? null : empty("相机在 " + holder + " 手里，点下面让TA拍第一张"),
+        !full && !dev && n >= 2 ? h("div", { key: "early", style: { textAlign: "center", marginTop: 10 } }, lnk(th, k, busy === "dev" ? "在冲洗…" : "不拍了，现在就冲洗（" + n + " 张）", develop, "earlydev", true, !!busy)) : null,
         h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, lnk(th, k, "删掉这一卷", del, "deldrift"))
       ], myTurn ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, "第 " + (n + 1) + " / " + roll.total + " 张，相机在你手里"),
           big(busy === "shoot" ? "在放…" : "拍好了，传下去", mine, "passmine", !!busy || !myFile))

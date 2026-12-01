@@ -50,3 +50,7 @@ test("一次写好几个人的话：每个人用自己的声音（tripCastLines 
   for (const f of ["movieScene", "moviePremiere"]) { const a = app.indexOf("  const " + f + " = async"), b = app.indexOf("\n  const ", a + 10); assert.match(app.slice(a, b), /voiceScene: true/); }
   for (const f of ["driftShot", "driftDevelop", "tourStop", "tourFinale", "showEp", "showFinale", "worldCard"]) { const a = app.indexOf("  const " + f + " = async"), b = app.indexOf("\n  const ", a + 10); assert.match(app.slice(a, b), /voice: true/, f); }
 });
+test("漂流相机能提前冲洗：拍到两张以上就有按钮，冲洗时这一卷到已拍的为止", () => {
+  assert.match(story, /!full && !dev && n >= 2 \? h\("div", \{ key: "early"/);
+  assert.match(story, /onDriftDevelop\(Object\.assign\(\{\}, roll, \{ total: roll\.frames\.length \}\)\)/);
+});
