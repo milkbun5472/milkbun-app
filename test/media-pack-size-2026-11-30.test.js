@@ -55,14 +55,16 @@ test("界面上有包大小那一排和「接着存」那一颗", () => {
   assert.ok(/包越大要点的次数越少/.test(seg), "没在旁边说清大包是什么代价");
 });
 
-test("一次全存只给电脑：手机上会被浏览器悄悄拦掉，一律不给这颗", () => {
+// 群友 2026-11-30 在公共版实测：安卓两个浏览器都一次存完了。另一位等十分钟没出文件，
+// 是浏览器问「要下载多个文件吗」没点允许 —— 所以安卓给按钮＋提醒，只有苹果不给。
+test("一次全存：苹果不给（每个都要亲手点面板），安卓和电脑给", () => {
   const i = app.indexOf("const canBatchMedia = () => {");
   const j = app.indexOf("const doExportMediaAll = ", i);
   assert.ok(i > 0 && j > i, "抠不出 canBatchMedia");
   const seg = app.slice(i, j);
   assert.ok(/nativeExport\) return false/.test(seg), "苹果原生壳没排除");
-  assert.ok(/android\|iphone\|ipad\|ipod\|mobile/i.test(seg), "手机没全挡住");
-  assert.ok(!/return true;/.test(seg.split("const ua")[1] || seg), "还有平台被直接放行");
+  assert.ok(/iphone\|ipad\|ipod/i.test(seg), "苹果没挡住");
+  assert.ok(!/android/i.test(seg.split("maxTouchPoints")[0]), "安卓又被挡了（它是能一次存完的）");
   assert.ok(/maxTouchPoints/.test(seg), "装成电脑的 iPad 没挡");
   assert.ok(/navigator\.share/.test(seg), "没按分享面板那条路判");
 });

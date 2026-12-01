@@ -37050,7 +37050,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     try {
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeExport) return false;
       const ua = navigator.userAgent || "";
-      if (/android|iphone|ipad|ipod|mobile/i.test(ua)) return false;
+      // 安卓放行（群友 2026-11-30 在公共版上实测：两个浏览器都一次存完了）。
+      //   同一天另一位在安卓上等了十分钟一个文件都没出来——那是浏览器问「要下载多个文件吗」
+      //   没点允许，不是这条路走不通。所以给的是按钮＋那句提醒，不是整个收走。
+      if (/iphone|ipad|ipod/i.test(ua)) return false;                            // 苹果：每存一个都要亲手点面板，连不起来
       if (navigator.maxTouchPoints > 1 && /macintosh/i.test(ua)) return false;   // 装成电脑的 iPad
       return !(navigator.share && (!navigator.canShare || navigator.canShare({ files: [new File([""], "a.json", { type: "application/json" })] })));
     } catch (e) { return false; }

@@ -9876,7 +9876,7 @@ function DataConfig({
               batch ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 5 } },
                 mediaBusy
                   ? "一大包要几十秒，上面的格子存好一个亮一个；别关这一页。真关了也不白存，回来点「接着存」从没存的那包继续。"
-                  : "一包接一包自己存完，全落进「下载」文件夹；这中间别关这一页。浏览器问「要下载多个文件吗」选允许。（手机上没有这一颗：手机浏览器只认你亲手点的那一下，剩下的会被悄悄拦掉。）") : null,
+                  : "一包接一包自己存完，全落进「下载」文件夹；这中间别关这一页。⚠️浏览器会问一句「要下载多个文件吗」——一定要点允许，没点的话后面几包会被悄悄拦掉，等半天一个文件都不出来。") : null,
               shareN ? h("button", { onClick: mediaBusy ? null : onExportMediaShare, disabled: !!mediaBusy, className: "w-full py-3 active:opacity-70",
                 style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", borderRadius: 7, color: t.bg2, background: t.ink, border: "none", opacity: mediaBusy ? 0.6 : 1 } },
                 mediaBusy ? "正在备第 " + mediaBusy.i + " / " + mediaBusy.total + " 包…" : "一次交 " + shareN + " 包（还剩 " + left + " 包）") : null,
