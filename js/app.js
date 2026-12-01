@@ -20407,8 +20407,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (tour.meGo ? uName + " 这一路跟着巡演走，每站都在后台。" : uName + " 没跟来，在别处看着。") + "\n"
         + "这是一场巡演，台上的人是他们本人在演出：平时什么样，台上台下说话就是什么样，最近的日子也接得上。\n"
         + (before ? "【前面几站】\n" + before + "\n" : "")
+        + (many ? (() => { const seen = tour.stops.slice(0, idx).filter(x => x.done && (x.done.backIn || []).length).map(x => x.city + "：" + x.done.backIn.join("、")); return seen.length ? "前几站后台那张拍的是——" + seen.join("；") + "。这一站后台照里的人换一换，几个人轮着来。\n" : "后台那张拍谁，几个人轮着来。\n"; })() : "")
         + (cheer ? "上一站散场后 " + uName + " 递来一句应援：「" + cheer + "」。\n" : "")
-        + "stage 是这一站台上的一张照片，是现场摄影师在台下或台侧拍的演出照（舞台、灯、观众席、" + (many ? "台上的几个人" : "你") + "正在台上做什么），stageShot 是它的分镜，机位在台下或台侧、中景到全景；stageIn 是台上那张里入镜的人（名字数组）；mcs 是这一站在台上对全场说的话（who 名字，line 说的那几句）" + (many ? "：台上几个人轮着开口，这一站谁最有话说就让谁多说，前几站说得多的这站可以少说，每个人照自己说话的样子说" : "") + "；"
+        + "stage 是这一站台上的一张照片，是现场摄影师在台下或台侧拍的演出照（舞台、灯、观众席、" + (many ? "台上的几个人" : "你") + "正在台上做什么），stageShot 是它的分镜，机位在台下前排或台侧、中景，脸看得清；stageIn 是台上那张里入镜的人（名字数组）；mcs 是这一站在台上对全场说的话（who 名字，line 说的那几句）" + (many ? "：台上几个人轮着开口，这一站谁最有话说就让谁多说，前几站说得多的这站可以少说，每个人照自己说话的样子说" : "") + "；"
         // 安可、台下那两格写成散场后观众跟朋友讲起来的口气（她 2026-12-01「安可不说人话」：原来写成了一串节目说明书的术语）
         + "encore 是散场后一个台下观众随手发到网上的一条，说返场那一段：TA 在现场看到了什么、听到了什么、当时是什么心情，就是普通人刚看完演出发的那种，口语、带情绪、想到哪说到哪，不是乐评也不是节目介绍；"
         + "fan 是另一个在场的人发的一条，讲台下发生的一件小事（一个观众、一块灯牌、一声喊），也是这种口气；"
@@ -20433,10 +20434,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       let cast = camInFrame(ids, names); if (!cast.length) cast = storyCast(ids);
       // 台上穿排巡演时定好的那套造型（整轮统一）；没定的照这场演出配舞台服装
       cast = camApplyWear(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), (tour.costumes || []).map(x => ({ who: x.who, outfit: x.look })));
-      return await castShotBlob(cast, camShotScene("巡演「" + tour.title + "」" + st.city + "站的舞台照：" + desc + "。现场摄影师在台下或台侧拍的演出照：台上的人在舞台上演，离镜头有一段距离，舞台、灯光和一部分观众席都在画面里；台上没有人拿手机，也没人对着镜头自拍。穿的是这场演出的舞台服装。", shot),
-        { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { cinematic: true, closet: "", shotLine: "机位：现场摄影师在台下或台侧，中景到全景，人站在舞台上，前景可以有观众举起的手或灯牌。" } });
+      return await castShotBlob(cast, camShotScene("巡演「" + tour.title + "」" + st.city + "站的舞台照：" + desc + "。现场摄影师在台下或台侧拍的演出照：台上的人在舞台上演，离镜头不远、脸看得清，背后是舞台和灯光；台上没有人拿手机，也没人对着镜头自拍。穿的是这场演出的舞台服装。", shot),
+        { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { cinematic: true, closet: "", shotLine: "机位：现场摄影师在台下前排或台侧，中景，台上的人占画面一大半、脸看得清，舞台灯光在背景里，前景可以有一点观众举起的手或灯牌。" } });
     }
-    let cast = camInFrame(ids.concat(tour.meGo ? ["me"] : []), names); if (!cast.length) cast = [lead];
+    // 没认出后台拍的是谁：按站轮着来，不总落在领头那个人身上（她 2026-12-01「台下如果是一个人的话感觉一直都是领头」）
+    let cast = camInFrame(ids.concat(tour.meGo ? ["me"] : []), names); if (!cast.length) cast = storyCast([ids[idx % ids.length]]);
     // 后台：演完了，台上那套还在身上、换了一半（外套脱了、妆卸了一半、套了件自己的衣服）
     cast = camApplyWear(cast, (tour.costumes || []).map(x => ({ who: x.who, outfit: "刚演完，台上那套「" + x.look + "」还没换完：外层脱了一半或者随手套了件自己的衣服，跟后台画面里写的对上" })));
     return await castShotBlob(cast, camShotScene("巡演" + st.city + "站散场后，后台的一张照片：" + desc, shot), { kind: cast.length > 1 ? "group" : "self", popts: camShotOpts(shot) });

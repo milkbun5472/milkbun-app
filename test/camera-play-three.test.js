@@ -62,7 +62,7 @@ test("漂流相机冲洗后能重拍一张：只重新出图、跟拍照那一�
 });
 test("巡演台上那张是台下拍的演出照：机位钉在台下／台侧，不走通用机位轮盘", () => {
   const a = app.indexOf("const tourDraw = async"), b = app.indexOf("\n  const ", a + 10), body = app.slice(a, b);
-  assert.match(body, /shotLine: "机位：现场摄影师在台下或台侧/);
+  assert.match(body, /shotLine: "机位：现场摄影师在台下前排或台侧/);
   assert.match(app, /const tourReshoot = async \(tour, idx, which\) =>/);
   assert.match(story, /const reshootOne = async \(at, which\) =>/);
 });
@@ -105,4 +105,8 @@ test("一次写好几个人：每个人带上最近跟她聊的几句和心情�
   assert.match(app, /【每个人最近跟 " \+ uN \+ " 聊到的】/);
   assert.match(app, /这是一场巡演，台上的人是他们本人在演出/);
   assert.match(app, /嘉宾是他们本人在录节目/);
+});
+test("巡演后台单人照不总是领头：前几站拍过谁告诉模型，没认出就按站轮着来", () => {
+  assert.match(app, /cast = storyCast\(\[ids\[idx % ids\.length\]\]\)/);
+  assert.match(app, /这一站后台照里的人换一换，几个人轮着来/);
 });
