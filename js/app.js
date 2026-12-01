@@ -14284,11 +14284,16 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _gsFor = gid => { try { return (loadJSON("x_groupSettings", {}) || {})[gid] || {}; } catch (e) { return {}; } };
       const _myGroups = (groups || []).filter(g => g && (g.memberIds || []).includes(char.id) && _gsFor(g.id).memoryInterop && groupFlowsTo(g, char.id) && !groupSpectating(g));
       const _gLast = g => { const arr = groupChatsRef.current[g.id] || []; return arr.length ? Number(arr[arr.length - 1].ts || 0) : 0; };
-      const toGroupTarget = _myGroups.slice().sort((a, b) => _gLast(b) - _gLast(a))[0] || null;
+      // 去哪个群由TA挑（她 2026-12-01：「让他去群里跟另一个角色说一声，他去了主频道的综合，可那个空间里还有我们单独的三人群」）：
+      //   原来只给最近有动静的那一个，TA 没得选。现在按最近排、最多六个连成员一起列出来，toGroupWhere 填群名；不填就是排第一的那个
+      const _gCands = _myGroups.slice().sort((a, b) => _gLast(b) - _gLast(a)).slice(0, 6);
+      const toGroupTarget = _gCands[0] || null;
+      const _gWho = g => (g.memberIds || []).filter(id => id !== char.id).map(id => { const c = (characters || []).find(x => x && x.id === id); return c ? (c.remark || c.name) : null; }).filter(Boolean).concat([uName]).join("、");
       const TOGROUP_ODDS = 1 / 3;
       if (toGroupTarget) {
-        openCaps.push("toGroup");
-        capState.push("toGroup：把一句话【公开发到群「" + toGroupTarget.name + "」里】——群里所有人都看得到。"
+        openCaps.push("toGroup"); if (_gCands.length > 1) openCaps.push("toGroupWhere");
+        capState.push("toGroup：把一句话【公开发到群里】——那个群里所有人都看得到。"
+          + (_gCands.length > 1 ? "你在这几个群里（最近有动静的排前面）：" + _gCands.map(g => "「" + g.name + "」（" + _gWho(g) + "）").join("；") + "。toGroupWhere 填发去哪个群，照上面的群名原样写：要跟谁说就去有谁的那个群，事情只关这几个人就去只有这几个人的那个；不填就发到「" + toGroupTarget.name + "」。" : "群是「" + toGroupTarget.name + "」。")
           + "用在你说了「我去群里说」「发群里」「群里问问他们」这类话的时候，说到做到。"
           + "⚠️它是公开发言：只属于你和 " + uName + " 之间的私事、你俩的关系、TA 私下跟你说的话，一个字都不许写进去。"
           // 反过来也掷一下（她 2026-10-05：「vice versa 的也基本没有触发过」）：只开门，不逼他说
@@ -15917,7 +15922,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 形状和群成员平时发言完全一致，所以群未读、群记录、周刊素材都照常吃到。
       if (parsed.toGroup && String(parsed.toGroup).toLowerCase() !== "null" && toGroupTarget) {
         const gText = String(parsed.toGroup).trim();
-        if (gText) setTimeout(() => pGChat(toGroupTarget.id, p => [...p, {
+        const _wantG = String(parsed.toGroupWhere || "").replace(/[「」『』#]/g, "").trim();
+        const _gHit = (_wantG && (_gCands.find(g => g.name === _wantG) || _gCands.find(g => g.name && (g.name.indexOf(_wantG) >= 0 || _wantG.indexOf(g.name) >= 0)))) || toGroupTarget;
+        if (gText) setTimeout(() => pGChat(_gHit.id, p => [...p, {
           role: "assistant", senderId: char.id, senderName: char.name, content: gText,
           ts: Date.now(), fromChat: char.id
         }]), 600);
