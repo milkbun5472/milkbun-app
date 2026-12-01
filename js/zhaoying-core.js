@@ -980,7 +980,7 @@
         // 别让一种结果白捡（她 2026-10-23「AI 出题能不能提示一下不出这种导向一种结果的」）
         + "配分要公平：每道题的几个选项各指向不同的结果；全部题算下来，每种结果被指向的次数一样多。指向同一种结果的选项，不要都是更体面、更讨喜、更像「好人」会选的那个——每种结果都要有让人愿意选它的选项。" : "这套不算分，不用写结果。")
       + "\n只输出 JSON，不要代码块：{\"name\":\"这套题的名字\",\"sub\":\"一句话说测什么\"," + (scored ? "\"results\":[{\"title\":\"\",\"line\":\"\"}]," : "") + "\"qs\":[{\"q\":\"\",\"opts\":[{\"t\":\"\"" + (scored ? ",\"r\":0" : "") + "}]}]}";
-    const raw = await callAI(route, sys, [{ role: "user", content: "出题。" }], { maxTokens: 12000, timeout: 120000 });
+    const raw = await callAI(route, sys, [{ role: "user", content: "出题。" }], { maxTokens: 12000, timeout: 120000, logFrom: "照影·性格小测" });
     const d = parseJSONLoose(raw) || {};
     const t = cleanTest(Object.assign({}, d, { id: "", scored, kind: kind || "" }));
     t.id = "";

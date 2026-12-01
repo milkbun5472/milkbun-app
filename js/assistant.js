@@ -1309,13 +1309,13 @@
     // 写长人设（她 2026-10-06：「可以写完整长文人设，边写边改」）：一篇几千字的人设 180 秒常常写不完——
     //   走流式（边写边收，连接不会因为久没动静被断）、给 10 分钟
     let sysText = buildSystem(ctx, text, history);
-    let raw = await callAI(active, sysText, msgs, { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined });
+    let raw = await callAI(active, sysText, msgs, { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined, logFrom: "秋秋" });
     let d = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {};
     // 它说要翻攻略（lookup）：把那几条正文递给它，再问一次——只有字面挑偏的时候才多花这一枪
     const M0 = MAN(), want = Array.isArray(d.lookup) ? d.lookup.map(x => String(x || "").replace(/[\[\]]/g, "").trim()).filter(id => M0 && M0.byId(id)).slice(0, 3) : [];
     if (want.length && !(Array.isArray(d.patches) && d.patches.length) && !(signal && signal.aborted)) {
       sysText = buildSystem(ctx, text, history, want);
-      raw = await callAI(active, sysText, msgs, { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined });
+      raw = await callAI(active, sysText, msgs, { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined, logFrom: "秋秋" });
       d = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {};
       d.looked = want;
     }
@@ -1334,7 +1334,7 @@
         const raw2 = await callAI(active, sysText, msgs.concat([{ role: "assistant", content: String(raw).slice(0, 60000) },
           { role: "user", content: "（系统：你上一条说有改动卡，但卡没写出来或者格式坏了，她那边一张都没收到。别重复说话，只把这一轮的改动稿重新发一遍："
             + "只输出 {\"reply\":\"\",\"patches\":[...]}。text 里的双引号一律写成 \\\"，换行写成 \\n。）" }]),
-          { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined });
+          { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined, logFrom: "秋秋" });
         let d2 = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw2) : extractJSON(raw2)) || {};
         if (!listOf(d2).length && /"target"\s*:/.test(raw2)) d2 = { patches: salvagePatches(raw2) };
         if (listOf(d2).length) d = Object.assign({}, d, { patches: listOf(d2), reply: d.reply || salvageField(raw, "reply") || "" });
@@ -1397,7 +1397,7 @@
         const raw3 = await callAI(active, sysText, msgs.concat([{ role: "assistant", content: String(raw).slice(0, 60000) },
           { role: "user", content: "（系统：你上一条说给了她一份文件，但文件没写出来或者格式坏了，她那边什么都没收到。别重复说话，只把这份文件完整地发一遍："
             + "只输出 {\"reply\":\"\",\"file\":{\"name\":\"…\",\"text\":\"…\"}}。text 里的双引号一律写成 \\\"，换行写成 \\n。）" }]),
-          { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined });
+          { maxTokens: 65000, timeout: 600000, stream: true, signal: signal || undefined, logFrom: "秋秋" });
         let d3 = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw3) : extractJSON(raw3)) || {};
         let f3 = fileOf(d3);
         if (!f3 && /"text"\s*:/.test(raw3)) { const t = salvageField(raw3, "text"); if (t.trim()) f3 = { name: salvageField(raw3, "name"), text: t }; }

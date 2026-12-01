@@ -186,7 +186,7 @@
       + "判据：题从【这几个人和 " + uName + " 之间真发生过、真在意的事】里长出来——最近聊天里的一件事、两人之间没说开的一个分歧、某个人的习惯或选择；"
       + "得是两边都站得住、这几个人一听就有话要说的；一句话，说人话，不要辩论赛腔。三道题从不同的事里出，别是同一件事换个说法。\n\n" + blocks
       + "\n\n【输出】只输出 JSON：{\"topics\":[\"题目\",\"题目\",\"题目\"]}";
-    const raw = await callAI(active, sys, [{ role: "user", content: "出题。" }], { maxTokens: 8000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "出题。" }], { maxTokens: 8000, logFrom: "擂台" });
     const p = extractJSON(raw) || {};
     return (Array.isArray(p.topics) ? p.topics : []).map(x => String(x || "").trim()).filter(Boolean).slice(0, 3);
   }
@@ -212,7 +212,7 @@
       "\n\n【输出】只输出 JSON：{\"stances\":[{\"name\":\"角色名\",\"stance\":\"一句话概括Ta的立场\"}],\"myOptions\":[\"我方可选立场1\",\"我方可选立场2\"]" +
       (crowdN ? ",\"crowd\":[{\"name\":\"路人的名字\",\"who\":\"一句话身份\",\"lean\":\"开场偏向\"}]" : "") + "}。" +
       "stances 每个角色一条；myOptions 给我 2~3 个可选立场（要包含和场上主要立场对立的那一个），短。" + (crowdN ? "crowd 正好 " + crowdN + " 个。" : "") + "别加解释。";
-    const raw = await callAI(active, sys, [{ role: "user", content: "分配立场。" }], { maxTokens: TOK.stance });
+    const raw = await callAI(active, sys, [{ role: "user", content: "分配立场。" }], { maxTokens: TOK.stance, logFrom: "擂台" });
     const p = extractJSON(raw) || {};
     const out = {};
     const list = Array.isArray(p.stances) ? p.stances : [];
@@ -434,7 +434,7 @@
       if (J && !callOf(out)) { const m = txt.match(/"call"\s*:\s*"((?:[^"\\]|\\.)*)"/); if (m) { try { out.call = JSON.parse('"' + m[1] + '"'); } catch (e) { out.call = m[1]; } } }
       return out;
     };
-    const raw0 = await callAI(active, sys, [{ role: "user", content: "开始：按序让各角色接话，最后只摘一张未决争点卡。" }], { biFor: chars, maxTokens: budget });
+    const raw0 = await callAI(active, sys, [{ role: "user", content: "开始：按序让各角色接话，最后只摘一张未决争点卡。" }], { biFor: chars, maxTokens: budget, logFrom: "擂台" });
     let p = salvage(raw0, extractJSON(raw0) || {});
     if (missing(p)) {
       try {
@@ -442,7 +442,7 @@
         const lack = chars.filter(c => !(p.turns || []).some(x => x && String(x.name || "").trim() === c.name && sayOf(x))).map(c => c.name);
         const ask2 = "这一轮" + (have ? "已经写好的发言：\n" + have + "\n\n" : "") + "还缺：" + (lack.length ? lack.join("、") + " 这一轮的发言" : "") + (J && !callOf(p) ? (lack.length ? "，以及" : "") + "裁判 " + J.name + " 的判语" : "")
           + "。只补缺的这几样，已经写好的别重写。只输出 JSON：{\"turns\":[{\"name\":\"角色名\",\"say\":\"发言\",\"at\":\"主要回应谁\"}]" + (J ? ",\"call\":\"裁判判语\"" : "") + "}";
-        const raw2 = await callAI(active, sys, [{ role: "user", content: ask2 }], { biFor: chars, maxTokens: budget });
+        const raw2 = await callAI(active, sys, [{ role: "user", content: ask2 }], { biFor: chars, maxTokens: budget, logFrom: "擂台" });
         const p2 = salvage(raw2, extractJSON(raw2) || {});
         const add = (p2.turns || []).filter(x => x && sayOf(x) && lack.indexOf(String(x.name || "").trim()) >= 0);
         p = Object.assign({}, p, { turns: (p.turns || []).filter(x => x && sayOf(x)).concat(add) });
@@ -526,7 +526,7 @@
       "4) 然后台上【每个角色】各发一句赛后感言，完全按各自人设反应赢/输（得意/谦逊/意犹未尽/不服/找补/摆烂…别一个腔调）。⚠只给下面这些角色写，【绝对不要】给玩家「" + uName + "」写感言。\n\n【台上角色】\n" + charRoster +
       "\n\n【输出】只输出 JSON：{\"crux\":\"他们其实在吵的那件事\",\"best\":{\"name\":\"说这句的人\",\"quote\":\"逐字照抄的原句\",\"why\":\"狠在哪，一句\"},\"winner\":\"胜者名字\",\"reason\":\"判词2~4句\",\"closings\":[{\"name\":\"角色名\",\"text\":\"感言1~3句\"}]}。closings 只含上面这些角色、每人一条。";
     // 判词 + 每个人一段感言一次出，别写一半被截断
-    const raw = await callAI(active, sys, [{ role: "user", content: "先说他们真正在吵什么、挑出全场最狠那一句，再宣布结果，最后让各角色各说一句赛后感言（别写玩家的）。" }], { maxTokens: Math.min(24000, 10000 + chars.length * 1500) });
+    const raw = await callAI(active, sys, [{ role: "user", content: "先说他们真正在吵什么、挑出全场最狠那一句，再宣布结果，最后让各角色各说一句赛后感言（别写玩家的）。" }], { maxTokens: Math.min(24000, 10000 + chars.length * 1500), logFrom: "擂台" });
     const p = extractJSON(raw) || {};
     const charNames = chars.map(c => c.name);
     const raws = (Array.isArray(p.closings) ? p.closings : [])
@@ -571,7 +571,7 @@
       (o.crowd ? "\n\n【台下刚才起的哄】\n" + String(o.crowd).slice(-1500) : "") +
       "\n\n" + PLAIN_TALK +
       "\n【输出】只输出 JSON：{\"say\":\"你这一段发言\",\"at\":\"主要回应谁（没有留空）\"}。别加旁白别 markdown。";
-    const raw = await callAI(active, sys, [{ role: "user", content: "轮到你了。" }], { maxTokens: 12000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "轮到你了。" }], { maxTokens: 12000, logFrom: "擂台" });
     const p = extractJSON(raw) || {};
     return { say: String(p.say || p.text || "").trim(), at: String(p.at || "").trim() };
   }
@@ -583,7 +583,7 @@
       "\n\n「" + who.name + "」的人设：" + personaFor(who.persona, 1) + (typeof charLangLine === "function" ? charLangLine(who) : "") +
       "\n\n" + WORLD_WORDS + "\n⚠️写立场那一句也照这条来：用【这个人自己会说的话】写。" +
       "\n\n【输出】只输出 JSON：{\"side\":\"pro|con\",\"stance\":\"一句话，TA自己的口气\"}";
-    const raw = await callAI(active, sys, [{ role: "user", content: "挑边。" }], { maxTokens: 8000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "挑边。" }], { maxTokens: 8000, logFrom: "擂台" });
     const p = extractJSON(raw) || {};
     return { side: p.side === "con" ? "con" : "pro", stance: String(p.stance || "").trim() };
   }
@@ -603,7 +603,7 @@
       (o.passerby ? "\n\n台下还坐着一个来凑热闹的路人（普通人，说话直接），顺手替 TA 也写一声，写进 passerby，没话就空。" : "") +
       "\n\n" + PLAIN_TALK +
       "\n【输出】只输出 JSON：{\"at\":\"冲着台上谁（本名）\",\"text\":\"一句，没话就空\"" + (o.passerby ? ",\"passerby\":\"路人那一声，可空\"" : "") + "}";
-    const raw = await callAI(active, sys, [{ role: "user", content: "台下。" }], { maxTokens: 8000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "台下。" }], { maxTokens: 8000, logFrom: "擂台" });
     const p = extractJSON(raw) || {};
     // passerby：同一次顺带的路人那一声（不另花调用）
     return { at: String(p.at || "").trim(), text: String(p.text || "").trim().slice(0, 120), passerby: o.passerby ? String(p.passerby || "").trim().slice(0, 120) : "" };
@@ -618,7 +618,7 @@
       (o.transcript ? "\n\n【全场实录】\n" + String(o.transcript).slice(-8000) : "") +
       "\n\n" + PLAIN_TALK +
       "\n【输出】只输出 JSON：{\"text\":\"感言1~3句\"}";
-    const raw = await callAI(active, sys, [{ role: "user", content: "说两句。" }], { maxTokens: 8000 });
+    const raw = await callAI(active, sys, [{ role: "user", content: "说两句。" }], { maxTokens: 8000, logFrom: "擂台" });
     const p = extractJSON(raw) || {};
     return String(p.text || "").trim().slice(0, 300);
   }

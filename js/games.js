@@ -74,7 +74,7 @@
   async function callRetry(api, sys, msgs, opts) {
     opts = Object.assign({ timeout: 90000 }, opts || {});
     let last;
-    for (let i = 0; i < 2; i++) { try { return await callAI(api, sys, msgs, opts); } catch (e) { if (opts.signal && opts.signal.aborted) throw e; last = e; } }
+    for (let i = 0; i < 2; i++) { try { return await callAI(api, sys, msgs, Object.assign({ logFrom: "小游戏" }, opts)); } catch (e) { if (opts.signal && opts.signal.aborted) throw e; last = e; } }
     throw last;
   }
   // 能力≠性格：所有游戏共用的反刻板铁律，焊进每次生成

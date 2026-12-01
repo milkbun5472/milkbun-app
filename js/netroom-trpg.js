@@ -480,7 +480,7 @@
         : "【眼下】" + (q.feat ? "你的专长「" + q.feat + "」用得上(+15,自动算)。" : "") + (q.mates.length ? "可以请人搭手(+10,对方要共担后果):" + q.mates.map(x => x.name).join("、") + "。" : "") + (q.bargain ? "守密人开了魔鬼交易:+15,代价无论成败都兑现——" + q.bargain + "。" : "")
           + "\n输出:{\"assist\":\"要请的人名,不请就空\",\"bargain\":true或false}"].join("\n\n");
     let p = null;
-    try { const raw = await root.callAI(ctx.api, sys, [{ role: "user", content: "拿主意吧。" }], { maxTokens: 12000, timeout: 120000 }); p = typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : JSON.parse(raw); } catch (e) { p = null; }
+    try { const raw = await root.callAI(ctx.api, sys, [{ role: "user", content: "拿主意吧。" }], { maxTokens: 12000, timeout: 120000, logFrom: "联机·跑团" }); p = typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : JSON.parse(raw); } catch (e) { p = null; }
     if (!p || typeof p !== "object") return dflt;
     if (q.stage === "fate") return { ck: "fate", use: ["reroll", "soften"].indexOf(p.use) >= 0 ? p.use : "no" };
     const mt = q.mates.find(x => x.name && String(p.assist || "").trim() && (x.name === String(p.assist).trim() || String(p.assist).indexOf(x.name) >= 0));
