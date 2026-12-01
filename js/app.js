@@ -20474,6 +20474,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const showPast = show => show.episodes.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "期「" + x.name + "」：" + camT(x.done.still).slice(0, 80)
     + (x.done.move ? "；她这期的行动：" + camT(x.done.move).slice(0, 60) : "") + (x.done.talks || []).map(t => " " + t.who + "：" + camT(t.text).slice(0, 40)).join("")
     + (x.done.sms ? "；匿名短信发给了 " + x.done.sms.to + "（发件人是 " + x.done.sms.from + "，还没揭晓）" : "")).join("\n");
+  // 题材让他们自己想（她 2026-12-01「真人秀题材能不能也让 ai 想几个」）：照这几个人的性格、关系和最近的事，想几档能录的节目类型
+  const showGenres = async (ids, brief) => {
+    const { c: lead, r } = storyLead(ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0;
+    const d = await runProbe(r, ctxFor(lead), {
+      instruction: tripNames(ids.filter(i => i !== "me")).concat(meIn ? [uName] : []).join("、") + " 要一起上一档真人秀。" + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "")
+        + "想几档适合这几个人一起录的真人秀题材，各不相同：照这几个人的性格、彼此的关系和最近的日子来想，哪种节目能让他们之间最有看头。genres 每个 name 题材名（几个字），why 一句为什么适合他们。\n"
+        + tripCastLines(ids.filter(i => i !== "me"), meIn, uName),
+      schemaHint: "{\"genres\":[{\"name\":\"题材\",\"why\":\"为什么适合\"}]}",
+      maxTokens: 8000, logFrom: "相机·真人秀想题材"
+    });
+    return (Array.isArray(d && d.genres) ? d.genres : []).map(x => ({ name: camT(x && x.name).slice(0, 16), why: camT(x && x.why) })).filter(x => x.name);
+  };
   const showPlan = async (ids, brief, genre) => {
     const { c: lead, r } = storyLead(ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0, g = camT(genre) || "恋爱真人秀";
     const d = await runProbe(r, ctxFor(lead), {
@@ -40458,7 +40470,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onShowPlan: showPlan, onShowEp: showEp, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onShowPlan: showPlan, onShowGenres: showGenres, onShowEp: showEp, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
      meName: userName(profile), meAvatar: profile && profile.avatarImage, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,

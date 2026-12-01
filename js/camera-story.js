@@ -828,9 +828,16 @@
       return page("真人秀", () => setDraft(null), [
         card("cast", "嘉宾", "可以多选，也可以带上你", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids: d.ids, onToggle: tog, withMe: true, wk: "showone" })),
         card("genre", "什么题材", "点一个，或者自己写", h("div", null,
-          h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 6 } }, GENRES.map(g => h("button", { key: g, "data-wk": "showbtn", "data-part": "genre", "data-on": genreOf(d) === g ? "1" : "0", onClick: () => set({ genre: g }),
+          h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 6 } }, GENRES.concat((d.aiGenres || []).map(x => x.name).filter(x => GENRES.indexOf(x) < 0)).map(g => h("button", { key: g, "data-wk": "showbtn", "data-part": "genre", "data-on": genreOf(d) === g ? "1" : "0", onClick: () => set({ genre: g }),
             style: { padding: "5px 12px", borderRadius: 999, border: "1px solid " + (genreOf(d) === g ? th.accent : th.line), background: genreOf(d) === g ? th.accent : "transparent", color: genreOf(d) === g ? "#fff" : th.ink, fontSize: k.FS(12) } }, g))),
-          inp(GENRES.indexOf(genreOf(d)) >= 0 ? "" : d.genre, v => set({ genre: v }), "自己写一个题材", "genremine", 1))),
+          // 他们想的那几个：理由摆在底下，点上面那排就选
+          (d.aiGenres || []).length ? h("div", { "data-wk": "showgenreai", style: { margin: "4px 0 6px", fontSize: k.FS(11.5), color: th.sub, lineHeight: 1.6 } },
+            d.aiGenres.map((x, j) => h("div", { key: j }, h("span", { style: { color: th.accent, fontWeight: 600 } }, flat(x.name)), "　", TX(x.why)))) : null,
+          props.onShowGenres ? h("div", { style: { margin: "2px 0 6px" } }, small(busy === "genres" ? "在想…" : (d.aiGenres || []).length ? "再想几个" : "让他们想几个题材", async () => {
+            if (busy) return; if (!d.ids.some(i => i !== "me")) { toast("先挑至少一个角色"); return; } setBusy("genres");
+            try { const g = await props.onShowGenres(d.ids, d.brief); if (!g.length) throw new Error("没想出来，再试一次"); set({ aiGenres: g }); }
+            catch (e) { busyErr(toast, "没想成")(e); } finally { setBusy(""); } }, "genresai", busy)) : null,
+          inp(GENRES.indexOf(genreOf(d)) >= 0 || (d.aiGenres || []).some(x => x.name === genreOf(d)) ? "" : d.genre, v => set({ genre: v }), "自己写一个题材", "genremine", 1))),
         card("brief", "什么样的节目", "在哪儿录、什么调调，也可以空着", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在策划…" : d.episodes.length ? "重新策划" : "让节目组策划一季", plan, "plan", busy)))),

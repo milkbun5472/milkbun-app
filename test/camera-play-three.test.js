@@ -117,3 +117,8 @@ test("巡演谢幕后的信一人一段各自过翻译；早先合成一段的�
   assert.deepStrictEqual(f("裴照川：\nBonjour | 你好\n\n顾朝：\n宝宝", ["裴照川", "顾朝"], "X"), [{ who: "裴照川", text: "Bonjour | 你好" }, { who: "顾朝", text: "宝宝" }]);
   assert.deepStrictEqual(f("一整段", ["裴照川"], "X"), [{ who: "X", text: "一整段" }]);
 });
+test("真人秀题材能让他们想几个：showGenres 接上，想出来的排进题材那排", () => {
+  assert.match(app, /const showGenres = async \(ids, brief\) =>/);
+  assert.match(app, /onShowGenres: showGenres/);
+  assert.match(story, /GENRES\.concat\(\(d\.aiGenres \|\| \[\]\)/);
+});
