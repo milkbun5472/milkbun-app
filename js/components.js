@@ -6606,6 +6606,7 @@ function dmark(item, fallback) {
   var v = item && typeof item.mark === "string" ? item.mark.trim() : "";
   return v || fallback;
 }
+// 桌面上的字是她自己写的（标题、照片说明）：原样摆，不挂翻译（她 2026-12-01「我自己写的英文为啥也有译文 去掉吧」）
 function HomeDecorItem({ item, preset, now }) {
   const t = useTheme();
   // 底挑成深色（或放了一张图）之后，这一件就按深色画——ink / sub 全跟着走
@@ -7068,7 +7069,7 @@ function HomeDecorItem({ item, preset, now }) {
   }
   return h("div", { style: onGnd({ width: "100%", height: "100%", display: "flex", alignItems: "center", gap: 10, color: ink, minWidth: 0 }) },
     h("div", { style: { fontFamily: "Georgia,serif", fontSize: 35, lineHeight: .7, color: accent, alignSelf: "flex-start", paddingTop: 7 } }, "“"),
-    h("div", { "data-wk": "wtitle", style: { fontFamily: F_DISPLAY, fontSize: 13.5, lineHeight: 1.45, minWidth: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(item.text || "把喜欢的日子，慢慢摆在桌面上。") : item.text || "把喜欢的日子，慢慢摆在桌面上。")));
+    h("div", { "data-wk": "wtitle", style: { fontFamily: F_DISPLAY, fontSize: 13.5, lineHeight: 1.45, minWidth: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (item.text || "把喜欢的日子，慢慢摆在桌面上。")));
 }
 function HomePresetGrid({ value, onChange, allowNative }) {
   const t = useTheme();
