@@ -17,6 +17,17 @@
   const saveBlob = async (blob, name) => { if (blob && typeof saveFile === "function") await saveFile(new File([blob], name + ".jpg", { type: "image/jpeg" })); };
   const Img = ({ k, style, wk }) => { const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null; return url ? h("img", { src: url, "data-wk": wk, style: Object.assign({ display: "block", width: "100%" }, style) }) : h("div", { style: Object.assign({ width: "100%", aspectRatio: "2 / 3", background: "#f1e4ea" }, style) }); };
 
+  // 第三人称短篇（她 2026-12-01「能不能支撑多写点」）：巡演一站、真人秀一期、漂流相机一张各一段；平时只露前三行，点开看全文，不把照片挤下去
+  function StoryFold({ th, k, text, label, wk, ink, bg }) {
+    const [open, setOpen] = useState(false);
+    if (!String(text || "").trim()) return null;
+    return h("button", { "data-wk": wk, "data-on": open ? "1" : "0", onClick: () => setOpen(!open),
+      style: { display: "block", width: "100%", textAlign: "left", border: "none", margin: "12px 0 0", padding: "13px 14px 11px", borderRadius: 12, background: bg || "rgba(255,255,255,.06)", color: ink || th.ink } },
+      h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 6 } }, label),
+      h("div", { style: Object.assign({ fontSize: k.FS(13.5), lineHeight: 1.75, whiteSpace: "pre-wrap" }, open ? {} : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, TX(text)),
+      h("div", { style: { fontSize: k.FS(11), color: th.accent, marginTop: 6, textAlign: "right" } }, open ? "收起" : "展开全文"));
+  }
+
   // 挑人：一排头像，可以多选／单选；withMe＝带上她自己
   function PeoplePick({ chars, meName, meAvatar, ids, onToggle, withMe, wk, th }) {
     const k = K(), list = (withMe ? [{ id: "me", name: meName || "我", avatarImage: meAvatar || "" }] : []).concat(chars);
@@ -504,9 +515,14 @@
       const patch = fn => put(loadL(KEY).map(t => t.id === roll.id ? fn(t) : t));
       const shoot = async () => {
         if (busy || full) return; setBusy("shoot");
-        try { const r = await props.onDriftShot(roll, n), key = await putImg("img_drift_", r.blob);
-          patch(t => Object.assign({}, t, { frames: t.frames.concat([{ imgKey: key, by: r.by, byName: r.byName, photo: r.photo, shot: r.shot, caption: r.caption, inFrame: r.inFrame, wear: r.wear || [], ts: Date.now() }]) })); }
-        catch (e) { busyErr(toast, "没拍成")(e); } finally { setBusy(""); }
+        // 先存字、再拍图（她 2026-12-01）：写好这张先落下，图拍成了再补上；图那步断了，冲洗后那张底下有「补拍」
+        let step = "写";
+        try { const r = await props.onDriftShot(roll, n);
+          patch(t => Object.assign({}, t, { frames: t.frames.concat([{ imgKey: "", by: r.by, byName: r.byName, photo: r.photo, shot: r.shot, caption: r.caption, story: r.story || "", inFrame: r.inFrame, wear: r.wear || [], ts: Date.now() }]) }));
+          step = "图"; const now = loadL(KEY).find(t => t.id === roll.id); if (!now || !props.onDriftReshoot) return;
+          const p = await props.onDriftReshoot(now, n), key = await putImg("img_drift_", p.blob);
+          patch(t => Object.assign({}, t, { frames: t.frames.map((f, j) => j === n ? Object.assign({}, f, { imgKey: key, inFrame: p.inFrame }) : f) })); }
+        catch (e) { busyErr(toast, step === "写" ? "没拍成" : "图没拍成，这张写的已经存好了，冲洗以后点那张底下的「补拍」")(e); } finally { setBusy(""); }
       };
       const mine = async () => {
         if (busy || !myFile) return; setBusy("shoot");
@@ -519,7 +535,7 @@
       const reshoot = async i => {
         if (busy) return; const old = roll.frames[i]; if (!old) return; setBusy("re:" + i);
         try { const r = await props.onDriftReshoot(roll, i), key = await putImg("img_drift_", r.blob);
-          patch(t => Object.assign({}, t, { frames: t.frames.map((f, j) => j === i ? Object.assign({}, f, { imgKey: key, inFrame: r.inFrame }) : f) })); delImgs([old.imgKey]); }
+          patch(t => Object.assign({}, t, { frames: t.frames.map((f, j) => j === i ? Object.assign({}, f, { imgKey: key, inFrame: r.inFrame }) : f) })); if (old.imgKey) delImgs([old.imgKey]); }
         catch (e) { busyErr(toast, "没重拍成")(e); } finally { setBusy(""); }
       };
       const develop = async () => {
@@ -545,8 +561,9 @@
               h("div", { style: { height: 8, margin: "10px 8px 0", background: "repeating-linear-gradient(90deg,#efe6d6 0 6px,transparent 6px 16px)", opacity: .55 } }),
               f.caption ? h("div", { "data-wk": "driftcaption", style: { fontFamily: k.HAND, fontSize: k.FS(15), color: "#f2dcc0", padding: "12px 18px 0", lineHeight: 1.5 } }, "背面：" + flat(f.caption)) : null),
           dev ? h("div", { style: { margin: "10px 6px 0", display: "flex", gap: 16 } },
-            f.by !== "me" && props.onDriftReshoot ? lnk(th, k, busy === "re:" + i ? "在重拍…" : "这张重拍", () => reshoot(i), "reshoot", false, !!busy) : null,
-            lnk(th, k, "存到手机", () => saveKey(f.imgKey, "漂流相机-" + (i + 1), toast), "savedrift", true)) : null)),
+            f.by !== "me" && props.onDriftReshoot ? lnk(th, k, busy === "re:" + i ? "在拍…" : f.imgKey ? "这张重拍" : "补拍这张", () => reshoot(i), "reshoot", false, !!busy) : null,
+            lnk(th, k, "存到手机", () => saveKey(f.imgKey, "漂流相机-" + (i + 1), toast), "savedrift", true)) : null,
+          f.story ? h("div", { style: { width: "84%" } }, h(StoryFold, { th, k, text: f.story, label: "这张是怎么拍下来的", wk: "driftstory" })) : null)),
         // 冲洗以后：一张一张便利贴贴在墙上
         dev ? h("div", { key: "notes", "data-wk": "driftnotes", style: { margin: "8px 0 24px" } },
           h("div", { style: { textAlign: "center", fontSize: k.FS(12), color: th.sub, letterSpacing: ".3em", marginBottom: 14 } }, "— 冲洗出来以后 —"),
@@ -675,7 +692,7 @@
         try {
           setBusy("stop:" + at + ":text");
           const r = await props.onTourStop(Object.assign({}, tour, { ids: idsOf(tour) }), at);
-          patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === at ? Object.assign({}, s, { done: { stageKey: "", backKey: "", stage: r.stage, back: r.back, mcs: r.mcs || [], stageShot: r.stageShot || "", backShot: r.backShot || "", stageIn: r.stageIn || [], backIn: r.backIn || [], mc: r.mc, encore: r.encore, fan: r.fan, notes: r.notes, note: r.note, ts: Date.now() } }) : s) }));
+          patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === at ? Object.assign({}, s, { done: { stageKey: "", backKey: "", stage: r.stage, back: r.back, mcs: r.mcs || [], stageShot: r.stageShot || "", backShot: r.backShot || "", stageIn: r.stageIn || [], backIn: r.backIn || [], mc: r.mc, encore: r.encore, fan: r.fan, story: r.story || "", notes: r.notes, note: r.note, ts: Date.now() } }) : s) }));
           if (old.done) delImgs([old.done.stageKey, old.done.backKey]);
           setView(at); scrollTopOf("tourpage");
           step = "台上那张"; setBusy("stop:" + at + ":stage"); await shootInto(at, "stage", fresh());
@@ -728,6 +745,7 @@
               h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 4 } }, "安可"), h("div", { style: { fontSize: k.FS(12.5), lineHeight: 1.6 } }, TX(s.done.encore))) : null,
             s.done.fan ? h("div", { "data-wk": "tourfan", style: { padding: "11px 12px", borderRadius: 12, background: th.soft } },
               h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 4 } }, "台下"), h("div", { style: { fontSize: k.FS(12.5), lineHeight: 1.6 } }, TX(s.done.fan))) : null) : null,
+          h(StoryFold, { th, k, text: s.done.story, label: "这一站", wk: "tourstory" }),
           h("div", { style: { textAlign: "center", fontSize: k.FS(11), color: th.sub, letterSpacing: ".3em", margin: "26px 0 14px" } }, "— 散场以后 · 后台 —"),
           h("div", { style: { width: "70%", margin: "0 auto", padding: "8px 8px 26px", background: "#fff", transform: "rotate(-2deg)", boxShadow: "0 18px 30px -16px rgba(0,0,0,.75)" } }, h(Img, { k: s.done.backKey, wk: "tourback" })),
           props.onTourReshoot ? h("div", { style: { textAlign: "center", marginTop: 10 } }, lnk(th, k, busy === "back:" + i || busy === "stop:" + i + ":back" ? "在拍…" : s.done.backKey ? "重拍后台这张" : "补拍后台这张", () => reshootOne(i, "back"), "reshootback", false, !!busy)) : null,
@@ -868,11 +886,23 @@
       const playAt = async at => {
         const old = show.episodes[at]; if (busy || !old) return; setBusy("ep:" + at);
         const move = old.done ? old.done.move || "" : myMove.trim();
-        try { const r = await props.onShowEp(show, at, move), key = await putImg("img_show_", r.blob);
-          patch(t => Object.assign({}, t, { episodes: t.episodes.map((e, i) => i === at ? Object.assign({}, e, { done: { imgKey: key, still: r.still, shot: r.shot, caps: r.caps, danmaku: r.danmaku, talks: r.talks, hot: r.hot, sms: r.sms, move: r.move, ts: Date.now() } }) : e) }));
-          if (!old.done) setMyMove(""); else delImgs([old.done.imgKey]); setView(at); scrollTopOf("showpage"); }
-        catch (e) { busyErr(toast, "这一期没录成")(e); } finally { setBusy(""); }
+        // 先存字、再拍剧照（她 2026-12-01）：这一期写好先落下，剧照拍成了再补上；剧照那步断了，底下有「补拍剧照」
+        let step = "写";
+        try { const r = await props.onShowEp(show, at, move);
+          patch(t => Object.assign({}, t, { episodes: t.episodes.map((e, i) => i === at ? Object.assign({}, e, { done: { imgKey: "", still: r.still, shot: r.shot, inFrame: r.inFrame || [], wear: r.wear || [], story: r.story || "", caps: r.caps, danmaku: r.danmaku, talks: r.talks, hot: r.hot, sms: r.sms, move: r.move, ts: Date.now() } }) : e) }));
+          if (!old.done) setMyMove(""); else delImgs([old.done.imgKey]); setView(at); scrollTopOf("showpage");
+          step = "剧照"; await drawStill(at); }
+        catch (e) { busyErr(toast, step === "写" ? "这一期没录成" : "剧照没拍成，这一期写的已经存好了，点「补拍剧照」再试")(e); } finally { setBusy(""); }
       };
+      // 只拍这一期的剧照：录完接着拍、剧照重拍／补拍共用；新的成了才删旧图
+      const drawStill = async at => {
+        if (!props.onShowDraw) return;
+        const now = loadL(KEY).find(t => t.id === show.id) || show, blob = await props.onShowDraw(now, at), key = await putImg("img_show_", blob);
+        let old = null;
+        patch(t => Object.assign({}, t, { episodes: t.episodes.map((e, i) => { if (i !== at || !e.done) return e; old = e.done.imgKey; return Object.assign({}, e, { done: Object.assign({}, e.done, { imgKey: key }) }); }) }));
+        if (old) delImgs([old]);
+      };
+      const redrawStill = async at => { if (busy) return; setBusy("still:" + at); try { await drawStill(at); } catch (e) { busyErr(toast, "剧照没拍成")(e); } finally { setBusy(""); } };
       const record = () => playAt(next);
       // 路线图：录过的每一期一页，收官再多一页
       const pages = show.episodes.map((e, i) => e.done ? i : null).filter(x => x !== null).concat(show.finale ? ["fin"] : []);
@@ -909,6 +939,8 @@
                 // 花字底色模型定（她 2026-12-01「模型决定吧，能看得清字就行」）：底色浅就用深字，深就用白字
                 const rgb = [1, 3, 5].map(q => parseInt(bg.slice(q, q + 2), 16)), lum = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000, ink = lum > 160 ? "#2a1a20" : "#fff";
                 return h("span", { key: j, style: { padding: "4px 11px", borderRadius: 8, background: bg, color: ink, fontSize: k.FS(15), fontWeight: 900, transform: "rotate(" + (j % 2 ? 3 : -3) + "deg)", boxShadow: "0 3px 0 rgba(0,0,0,.18)" } }, flat(c.text)); })) : null),
+          props.onShowDraw ? h("div", { style: { textAlign: "right", marginTop: 6 } }, lnk(th, k, busy === "still:" + i ? "在拍…" : e.done.imgKey ? "剧照重拍" : "补拍剧照", () => redrawStill(i), "reshootstill", false, !!busy)) : null,
+          h(StoryFold, { th, k, text: e.done.story, label: "正片", wk: "showstory", bg: "#fff" }),
           e.done.hot ? h("div", { "data-wk": "showhot", style: { display: "flex", alignItems: "center", gap: 8, marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "#fff", border: "1px solid " + th.line } },
             h("span", { style: { flexShrink: 0, padding: "1px 6px", borderRadius: 4, background: "#ff3b30", color: "#fff", fontSize: k.FS(11), fontWeight: 800 } }, "热"),
             h("span", { style: { fontSize: k.FS(13), fontWeight: 600, minWidth: 0 } }, "#" + flat(e.done.hot) + "#")) : null,

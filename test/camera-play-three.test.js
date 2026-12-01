@@ -57,8 +57,26 @@ test("漂流相机能提前冲洗：拍到两张以上就有按钮，冲洗时�
 test("漂流相机冲洗后能重拍一张：只重新出图、跟拍照那一枪共用 driftDraw", () => {
   assert.match(app, /const driftDraw = async \(roll, holder, photo, shot, inFrame, wear\) =>/);
   assert.match(app, /const driftReshoot = async \(roll, idx\) =>/);
-  assert.match(app, /shot = await driftDraw\(roll, holder,/);
+  assert.match(app, /return await driftDraw\(roll, holder,/);
   assert.match(story, /const reshoot = async i =>/);
+});
+// 2026-12-01 她「能不能支撑多写点」→ 三样各多一段第三人称短篇；漂流相机、真人秀跟巡演一样先存字、再拍图
+test("巡演一站、真人秀一期、漂流相机一张都多一段 story，页面折叠着放；漂流和真人秀先存字再拍图", () => {
+  assert.match(app, /const camStorySpec = what =>/);
+  ["相机·巡演一站", "相机·真人秀一期", "相机·漂流相机\""].forEach(lf => {
+    const i = app.indexOf('logFrom: "' + lf.replace('\\"', '') + (lf.endsWith('"') ? '' : '"'));
+    assert.ok(i > 0, lf); const blk = app.slice(Math.max(0, i - 6000), i);
+    assert.match(blk, /camStorySpec\(/, lf + " 没要短篇"); assert.match(blk, /\\"story\\":/, lf + " 的格子里没有 story");
+  });
+  assert.equal((story.match(/h\(StoryFold, \{/g) || []).length, 3);
+  assert.match(story, /function StoryFold\(/);
+  // 写字那一枪不再出图：图交给 driftReshoot / showDraw
+  const ds = app.slice(app.indexOf("const driftShot = async"), app.indexOf("const driftDraw = async"));
+  assert.ok(!/castShotBlob|driftDraw\(/.test(ds));
+  const se = app.slice(app.indexOf("const showEp = async"), app.indexOf("const showDraw = async"));
+  assert.ok(!/castShotBlob/.test(se));
+  assert.match(app, /onShowDraw: showDraw/);
+  assert.match(story, /const drawStill = async at =>/);
 });
 test("巡演台上那张是台下拍的演出照：机位钉在台下／台侧，不走通用机位轮盘", () => {
   const a = app.indexOf("const tourDraw = async"), b = app.indexOf("\n  const ", a + 10), body = app.slice(a, b);
