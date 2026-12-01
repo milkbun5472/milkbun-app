@@ -29430,7 +29430,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     forumCInflightRef.current[post.id] = true;
     setGen(g => ({ ...g, forumC: post.id }));
     try {
-      const d = await runProbeRetry(active, forumWorldCtx((post.title || "") + "\n" + (post.body || ""), forumThreadWorld(post)), Object.assign({ logFrom: "论坛评论" }, forumCommentProbe(post, "12-18")));
+      const d = await runProbeRetry(active, forumWorldCtx((post.title || "") + "\n" + (post.body || ""), forumThreadWorld(post)), Object.assign({ logFrom: "论坛评论" }, forumCommentProbe(post, "12-18"), (post.authorId === "me" ? await forumHerImgs(post) : {})));
       if (!forumCommentsRef.current[post.id]) { // 等待期间别处已写入 → 保留先到的，绝不覆盖
         let cs = forumRawComments(d);
         if (!cs.length) cs = [{ authorName: "沙发", content: FORUM_EMPTY_FLOOR, replies: [] }];
@@ -29484,7 +29484,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         });
       }
       const repliedChars = forumRepliedCharCells(existing);
-      const d = await runProbeRetry(active, forumWorldCtx((post.title || "") + "\n" + (post.body || ""), forumThreadWorld(post)), Object.assign({ logFrom: "论坛评论" }, forumCommentProbe(post, "10-16", { round2: true, existingFloors: existing, repliedChars })));
+      const d = await runProbeRetry(active, forumWorldCtx((post.title || "") + "\n" + (post.body || ""), forumThreadWorld(post)), Object.assign({ logFrom: "论坛评论" }, (post.authorId === "me" ? await forumHerImgs(post) : {}), forumCommentProbe(post, "10-16", { round2: true, existingFloors: existing, repliedChars })));
       forumPinFromModel(post, d, existing);
       let cs = forumRawComments(d);
       if (!cs.length) throw new Error("没有更多");
@@ -30535,7 +30535,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 轮到它时前面那些都已经放完。以前只给看已露面的，模型不知道自己排着一条，就又写一遍
       // （她 2026-09-25：「就算是没放出来不应该是写好了的等到时间放吗」）。
       const d = await runProbeRetry(p, forumWorldCtx((post.title || "") + "\n" + (post.body || ""), forumThreadWorld(post)),
-        Object.assign({ logFrom: "论坛" }, forumCommentProbe(post, "1-2", { round2: true, existingFloors: existing, repliedChars: forumRepliedCharCells(existing) })));
+        Object.assign({ logFrom: "论坛" }, (post.authorId === "me" ? await forumHerImgs(post) : {}), forumCommentProbe(post, "1-2", { round2: true, existingFloors: existing, repliedChars: forumRepliedCharCells(existing) })));
       forumPinFromModel(post, d, existing);
       // 被点名的人这一波一定要来：模型多写的那几条留着，不被「一波一两条」截掉（forumMentionsDue）
       const cs = (d && Array.isArray(d.comments) ? d.comments : (Array.isArray(d) ? d : [])).filter(x => x && x.content).slice(0, 2 + forumMentionsDue(post, existing).length);
@@ -30672,6 +30672,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + ths.map(t => "· 「" + t.npcName + "」：" + t.messages.slice(-6).map(m => (m.from === "me" ? me : t.npcName) + "：" + String(m.text || "").slice(0, 60)).join(" / ")).join("\n")
       + "\n私信里的事是你们两个人之间的，评论区是公开的：认得她、语气接得上就行，私信里的具体内容别当众说出来。\n";
   };
+  // 她在论坛配的真图，回的人要真看得见（她 2026-12-01「他能回复的地方全部都要送图」）：她发的帖、她开的楼里的图，
+  //   跟单聊同一个读图口 imageRefToDataUrl；读不出来就只剩〔配图：…〕那行字。别人的帖不送——那是文字写出来的图，本来就只有描述
+  const forumHerImgs = async (post, floor) => {
+    const of = x => x && x.authorId === "me" ? [forumPhotoOf(x)].concat(forumMorePhotos(x)).filter(q => q && q.imageRef).map(q => q.imageRef) : [];
+    const refs = of(post).concat(of(floor)).slice(0, 4), images = [];
+    for (const ref of refs) { try { const u = await imageRefToDataUrl(ref); if (u) images.push(u); } catch (e) {} }
+    return images.length ? { images } : {};
+  };
   const genRepliesToMe = async (post, floorId, myText, toName, knownFloor, mentionNow) => {
     if (!active) return;
     setGen(g => ({ ...g, forumReplyMe: floorId }));
@@ -30722,7 +30730,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         //    不然接得上话、细节全是编的（她 2026-09-20 报的就是这条路）。
         + (isSearch ? "" : forumActiveChars().filter(c => !groundedR.has(c.id) && forumInWorld(c, post))
             .map(c => forumCharGrounding(c, post, "这层楼里可能开口的", myText)).join(""));
+      const _herImgs = await forumHerImgs(post, knownFloor);
       const d = await runProbeRetry(active, forumWorldCtx((post.title || "") + "\n" + (post.body || "") + "\n" + myText, forumThreadWorld(post)), {
+        ..._herImgs,
         instruction: forumPostVoice(post) + forumNpcRule(post.board) + " 帖子：标题「" + post.title + "」正文「" + forumWithPhoto(post.body, post) + "」。" + opDesc + "。\n" + (typeof forumTimeLine === "function" ? forumTimeLine(post) : "") + relBlockR + opGroundR
           + forumPmKnow(post, [resp.name, floor.authorName, post.authorName].concat((floor.replies || []).map(r => r && r.authorName))) + "【这层楼的现场】\n" + priorLines.join("\n") +
           "\n现在〔" + (typeof fmtStampAI === "function" ? fmtStampAI(Date.now()) : "刚刚") + "〕有人（网名「" + meNow + "」" + (usingAlt(post) ? "，一个没什么人见过的号，在场谁都不认识、也没人知道背后是谁" : "") + "）刚"
@@ -39736,11 +39746,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       characters: liveProps.characters, profile: profile, toast: toast,
       probeAs: liveProps.probeAs, briefFor: liveProps.briefFor,
       // 路人那一批 / 她发的那条底下认识的人评论：料全放 system，user 只留一句触发
-      ask: async (system, schemaHint, charId) => {
+      // imgRef：她自己发的那条配的真图（她 2026-12-01「他能回复的地方全部都要送图」）——跟单聊同一个读图口，读不出来就只剩文字
+      ask: async (system, schemaHint, charId, imgRef) => {
         if (!active) throw new Error("请先到设置配置 API");
         // 这一路都是旁支（路人那一批、熟人评论、小号被刷到）：她选过后台线路就走那条便宜的（她 2026-10-07：「这个费用没法减吗」）
         const route = (routePicked(bgApiId) && bgActive) ? bgActive : (charId ? apiFor(charId) : active);
-        const raw = await callAI(route, system + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, [{ role: "user", content: "开始。" }], { tag: "shua" });
+        const raw = await callAI(route, system + "\n\n【输出】只输出合法 JSON，无 markdown：\n" + schemaHint, imgRef ? await expandMessageImages([{ role: "user", content: "开始。（她配的图随这条附上了，看着图说）", _imageRefs: [imgRef] }], 1) : [{ role: "user", content: "开始。" }], { tag: "shua" });
         const d = extractJSON(raw);
         if (!d) throw new Error("这一批没写出来，再点一次" + (typeof rawWhy === "function" ? rawWhy(raw) : ""));
         return d;
