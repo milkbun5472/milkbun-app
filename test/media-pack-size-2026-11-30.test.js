@@ -8,7 +8,7 @@ const app = fs.readFileSync(path.join(root, "js/app.js"), "utf8");
 const ui = fs.readFileSync(path.join(root, "js/screens-ui.js"), "utf8");
 
 test("分包大小是可选的，不再写死一个常量", () => {
-  assert.ok(/const MEDIA_PART_MB = \[/.test(app), "没有可选的包大小");
+  assert.ok(/const MEDIA_PART_MB_ALL = \[/.test(app), "没有可选的包大小");
   assert.ok(!/const MEDIA_PART = /.test(app), "写死的 MEDIA_PART 还在");
 });
 
@@ -177,7 +177,9 @@ test("手机上「一次交几包」是主按钮，「接着存」退成次要",
 // 她 2026-11-30：iPhone 的分享面板一次只收一个文件，「一次交几包」出不来——
 // 那边省点击次数只剩「包更大、包更少」，而且没有那颗按钮时要就地说清为什么
 test("iPhone 那条退路：包能开到 1GB，没有「一次交几包」时就地说清", () => {
-  assert.ok(/const MEDIA_PART_MB = \[30, 100, 300, 1024\]/.test(app), "包大小没开到 1GB");
+  // 她 2026-11-30 实测：300MB 存得下来，1GB 当场崩 → 手机封顶 300MB，1GB 只留给电脑
+  assert.ok(/const MEDIA_PART_MB_ALL = \[30, 100, 300, 1024\]/.test(app), "包大小没开到 1GB");
+  assert.ok(/phone \? MEDIA_PART_MB_ALL\.filter\(mb => mb <= 300\)/.test(app), "手机上没把 1GB 收掉");
   assert.ok(/这台手机的分享面板一次只收一个文件/.test(ui), "没有那颗按钮时什么都不说");
   assert.ok(/!batch && !shareN && left > 1 && onExportMediaShare/.test(ui), "这句话出现的条件不对");
 });

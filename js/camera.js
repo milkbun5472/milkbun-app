@@ -640,7 +640,7 @@
         movie: ["M4 8h16v11H4z", "M4 8l3-4h3l-3 4", "M10 8l3-4h3l-3 4", "M16 8l3-4h1"],
         worlds: ["M12 3a9 9 0 100 18 9 9 0 100-18", "M3.5 9h17", "M3.5 15h17", "M12 3c-3 3-3 15 0 18", "M12 3c3 3 3 15 0 18"],
         drift: ["M3 8h18v11H3z", "M8 8l1.5-3h5L16 8", "M12 11a2.5 2.5 0 100 5 2.5 2.5 0 100-5", "M17.5 10.5h1"],
-        tour: ["M12 3v10", "M9 13a3 3 0 106 0", "M5 21l3-6", "M19 21l-3-6", "M8 6l-3-2", "M16 6l3-2"],
+        tour: ["M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3z", "M6 11a6 6 0 0012 0", "M12 17v4", "M8.5 21h7"],
         show: ["M4 7h16v11H4z", "M8 3l4 4 4-4", "M8 12h3", "M8 15h6", "M16 11.5h1"]
       };
       const goGen = (who, multi) => { setGenWho(who); setGenMulti(multi); if (!multi && genIds.length > 1) setGenIds(genIds.slice(0, 1)); switchMode("gen"); };

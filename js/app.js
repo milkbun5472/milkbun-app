@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.513";
+const APP_VERSION = "v90.518";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -36962,7 +36962,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   30MB 是最稳的那一档；图多的人可以换大包，包数直接少一半到十分之一。
   //   大包是把更长的一串 base64 一次拼出来，老手机可能拼不动——拼不动只是这一包没存成，
   //   存档一点不动，换回小包再存就是了。
-  const MEDIA_PART_MB = [30, 100, 300, 1024];
+  const MEDIA_PART_MB_ALL = [30, 100, 300, 1024];
+  const MEDIA_PART_MB = (() => {
+    try {
+      const ua = navigator.userAgent || "";
+      const phone = /android|iphone|ipad|ipod|mobile/i.test(ua) || (navigator.maxTouchPoints > 1 && /macintosh/i.test(ua));
+      return phone ? MEDIA_PART_MB_ALL.filter(mb => mb <= 300) : MEDIA_PART_MB_ALL;
+    } catch (e) { return [30, 100, 300]; }
+  })();
   const [mediaPartMB, setMediaPartMB] = useState(30);
   const [mediaParts, setMediaParts] = useState(null);
   // 存全部时存到第几包了：存一大包要几十秒，不报进度那一页看着就是死的
