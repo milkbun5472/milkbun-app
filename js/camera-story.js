@@ -802,6 +802,7 @@
     const [myPick, setMyPick] = useState("");
     const [myMove, setMyMove] = useState("");
     const [conceptOpen, setConceptOpen] = useState(false);
+    const [overlay, setOverlay] = useState(true);   // 剧照上的弹幕和花字：点照片收起／摊开
     const [view, setView] = useState(null);   // 路线图上正在看的那一期
     // 题材她挑（她 2026-11-30「真人秀不一定只是恋综」）：几档常见的点一下，也可以自己写；没写的老存档当恋综
     const GENRES = ["恋爱真人秀", "竞技闯关", "荒野求生", "慢综艺", "旅行综艺", "职场真人秀", "选秀"];
@@ -891,12 +892,15 @@
           h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 12 } },
             h("div", { style: { padding: "6px 10px", borderRadius: 10, background: th.grad, color: "#fff", fontSize: k.FS(13), fontWeight: 800, letterSpacing: ".08em", boxShadow: "0 6px 14px -8px " + th.glow, transform: "rotate(-3deg)" } }, "第 " + (i + 1) + " 期"),
             h("div", { style: { fontSize: k.FS(19), fontWeight: 800, minWidth: 0 } }, TX(e.name))),
-          h("div", { style: { position: "relative", borderRadius: 16, overflow: "hidden", boxShadow: "0 18px 34px -22px " + th.shadow } }, h(Img, { k: e.done.imgKey, wk: "showimg" }),
-            e.done.danmaku.length ? h("div", { "data-wk": "showdanmaku", style: { position: "absolute", left: 0, right: 0, top: 10, pointerEvents: "none" } },
-              e.done.danmaku.slice(0, 6).map((x, j) => h("div", { key: j, style: { margin: "0 0 6px", paddingLeft: [14, 70, 30, 110, 50, 90][j % 6], whiteSpace: "nowrap", overflow: "hidden" } },
-                h("span", { style: { display: "inline-block", padding: "2px 9px", borderRadius: 999, background: "rgba(0,0,0,.28)", color: "#fff", fontSize: k.FS(12), textShadow: "0 1px 2px rgba(0,0,0,.5)" } }, TX(x))))) : null,
-            h("div", { "data-wk": "showcaps", style: { position: "absolute", left: 10, right: 10, bottom: 12, display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" } },
-              e.done.caps.map((c, j) => h("span", { key: j, style: { padding: "4px 11px", borderRadius: 8, background: CAP[j % CAP.length], color: "#fff", fontSize: k.FS(15), fontWeight: 900, transform: "rotate(" + (j % 2 ? 3 : -3) + "deg)", boxShadow: "0 4px 0 rgba(0,0,0,.2)", textShadow: "0 2px 0 rgba(0,0,0,.18)", WebkitTextStroke: "0.5px rgba(0,0,0,.15)" } }, TX(c))))),
+          // 弹幕从右往左飘（她 2026-12-01「弹幕有点挡着，能不能做动态弹幕可以滚动」）：只在照片上面三条道里飘，不垫底色只描边；点照片把弹幕和花字一起收起来
+          h("div", { "data-wk": "showstage", onClick: () => setOverlay(!overlay), style: { position: "relative", borderRadius: 16, overflow: "hidden", boxShadow: "0 18px 34px -22px " + th.shadow, cursor: "pointer" } }, h(Img, { k: e.done.imgKey, wk: "showimg" }),
+            h("span", { style: { position: "absolute", right: 10, bottom: overlay ? "auto" : 10, top: overlay ? 10 : "auto", zIndex: 2, padding: "2px 9px", borderRadius: 999, background: "rgba(0,0,0,.35)", color: "#fff", fontSize: k.FS(11) } }, overlay ? "弹幕 开" : "弹幕 关"),
+            overlay && e.done.danmaku.length ? h("div", { "data-wk": "showdanmaku", style: { position: "absolute", left: 0, right: 0, top: 34, height: 3 * 24, pointerEvents: "none", overflow: "hidden" } },
+              h("style", null, "@keyframes showDmFly { from { left: 100%; transform: translateX(0); } to { left: 0; transform: translateX(-100%); } }"),
+              e.done.danmaku.slice(0, 9).map((x, j) => h("span", { key: j, style: { position: "absolute", top: (j % 3) * 24, left: "100%", whiteSpace: "nowrap", color: "#fff", fontSize: k.FS(12.5), fontWeight: 600, opacity: .92,
+                textShadow: "0 0 2px rgba(0,0,0,.9), 0 1px 3px rgba(0,0,0,.7)", animation: "showDmFly " + (9 + (j * 37) % 5) + "s linear " + (j * 1.7) + "s infinite" } }, flat(x)))) : null,
+            overlay ? h("div", { "data-wk": "showcaps", style: { position: "absolute", left: 10, right: 10, bottom: 12, display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" } },
+              e.done.caps.map((c, j) => h("span", { key: j, style: { padding: "4px 11px", borderRadius: 8, background: CAP[j % CAP.length], color: "#fff", fontSize: k.FS(15), fontWeight: 900, transform: "rotate(" + (j % 2 ? 3 : -3) + "deg)", boxShadow: "0 4px 0 rgba(0,0,0,.2)", textShadow: "0 2px 0 rgba(0,0,0,.18)", WebkitTextStroke: "0.5px rgba(0,0,0,.15)" } }, TX(c)))) : null),
           e.done.hot ? h("div", { "data-wk": "showhot", style: { display: "flex", alignItems: "center", gap: 8, marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "#fff", border: "1px solid " + th.line } },
             h("span", { style: { flexShrink: 0, padding: "1px 6px", borderRadius: 4, background: "#ff3b30", color: "#fff", fontSize: k.FS(11), fontWeight: 800 } }, "热"),
             h("span", { style: { fontSize: k.FS(13), fontWeight: 600, minWidth: 0 } }, "#" + flat(e.done.hot) + "#")) : null,
