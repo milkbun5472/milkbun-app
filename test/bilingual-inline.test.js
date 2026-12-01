@@ -126,7 +126,7 @@ test("自带中译不再去调免费接口", () => {
   const i = compCode.indexOf("function TransTextState(");
   const seg = compCode.slice(i, compCode.indexOf("\n}\n", i));
   assert.ok(/lang && !zhReady && typeof transCacheGet/.test(seg), "有自带中译时不该再查翻译缓存");
-  assert.ok(/if \(zh \|\| busy\) return;/.test(seg), "run 得在已有译文时直接返回");
+  assert.ok(/if \(zh\) \{[^\n]*return; \}\s*\n\s*if \(busy\) return;/.test(seg), "run 得在已有译文时直接返回（2026-12-01 起顺手把缓存那份写回消息）");
 });
 
 // 她 2026-08-27 截图：一轮六条日文，只有第一条带了中译，后面五条全掉回免费接口

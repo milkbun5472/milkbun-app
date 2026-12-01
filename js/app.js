@@ -10203,6 +10203,37 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     try { window.MessageBranchShadow && window.MessageBranchShadow.observeMutation({ kind: "edit", charId: offlinePersonId(scopeKey), before: s.msgs, after: next, targetIndex: idx }); } catch (e) {}
     return { ...s, msgs: next };
   }));
+  // 译文写回那条消息自己身上（她 2026-12-01「做吧宝宝」：全 app 共用一份译文缓存会被挤掉、回头又重翻）：
+  //   点「译」翻成的、点 ↻ 重翻的，落进那条消息——单聊／群聊写 m.zh，线下台词一句一句写进 m.sayZh（跟模型随拍交的那份同一个格子）。
+  //   只认 id，挨着单聊、群聊、单人线下、群线下找；找不到就算了（缓存那份照旧在）。线下结束了的那几场也写，回头翻历史一样不重翻
+  //   自动显示译文时一打开聊天就可能几十句一起写回：先攒起来，四百毫秒后按「哪个聊天／哪场线下」各写一次，不一句一存
+  const _zhQ = useRef([]), _zhT = useRef(0);
+  const saveMsgZhNow = list => {
+    const byId = {}; list.forEach(x => { (byId[x.msgId] = byId[x.msgId] || []).push(x); });
+    const put = m => {
+      const xs = m && byId[m.id]; if (!xs) return m;
+      let n = m;
+      xs.forEach(x => {
+        if (x.sen) { const k = typeof offlineSayKey === "function" ? offlineSayKey(x.sen) : ""; if (k) n = { ...n, sayZh: { ...(n.sayZh || {}), [k]: x.zh } }; }
+        else n = { ...n, zh: x.zh, ...(x.by ? { zhBy: x.by } : {}) };
+      });
+      return n;
+    };
+    const has = a => Array.isArray(a) && a.some(m => m && byId[m.id]);
+    for (const k in (chatsRef.current || {})) if (has(chatsRef.current[k])) pChat(k, p => p.map(put));
+    for (const k in (groupChatsRef.current || {})) if (has(groupChatsRef.current[k])) pGChat(k, p => p.map(put));
+    const inSess = list => Array.isArray(list) && list.some(x => x && has(x.msgs));
+    const mapSess = list => list.map(x => x && has(x.msgs) ? { ...x, msgs: x.msgs.map(put) } : x);
+    for (const k in (offlinesRef.current || {})) if (inSess(offlinesRef.current[k])) pOffline(k, mapSess);
+    for (const k in (groupOfflinesRef.current || {})) if (inSess(groupOfflinesRef.current[k])) pGOffline(k, mapSess);
+  };
+  const saveMsgZh = (msgId, sen, zh, by) => {
+    const z = String(zh || "").trim(); if (!msgId || !z) return;
+    _zhQ.current.push({ msgId, sen: sen || "", zh: z, by: by || "" });
+    clearTimeout(_zhT.current);
+    _zhT.current = setTimeout(() => { const q = _zhQ.current; _zhQ.current = []; try { saveMsgZhNow(q); } catch (e) {} }, 400);
+  };
+  useEffect(() => { window.__saveMsgZh = saveMsgZh; });
   const offlineDelMsg = (scopeKey, msgId, fallbackIndex) => pOffline(scopeKey, list => list.map(s => {
     if (s.endTs) return s;
     const idx = recordIndexForDelete(s.msgs, msgId, fallbackIndex);

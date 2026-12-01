@@ -27,5 +27,8 @@ test('公共翻译的状态实例跟原文、说话方、自带译文绑定，�
  const props={text:'Hello',isU:false,zhReady:'你好',ink:'#222'};
  const key=p=>fn(p).props.key;
  assert.equal(key(props),key({...props,ink:'#fff'}));
- for(const delta of [{text:'Bye'},{isU:true},{zhReady:'您好'}])assert.notEqual(key(props),key({...props,...delta}));
+ for(const delta of [{text:'Bye'},{isU:true}])assert.notEqual(key(props),key({...props,...delta}));
+ // 2026-12-01：译文写回消息后 zhReady 会变，不再跟着重挂（重挂会把刚点开的译文收起）；接新译文交给 TransTextState 里那个 effect
+ assert.equal(key(props),key({...props,zhReady:'您好'}));
+ assert.match(src,/useEffect\(\(\) => \{ if \(zhReady\) \{[^\n]*setZh\(z\)/);
 });

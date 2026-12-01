@@ -13389,7 +13389,7 @@ function ChatThread({
         fontSize: "calc(10.5px * var(--app-fs, 1))",
         opacity: 0.7
       }
-    }, m.dir === "toChar" ? "转账" : "转账给你"))) : (isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, langHint: m.lang || (!isU && typeof hanLangHintOf === "function" ? hanLangHintOf(character) : "") }))), msgStickOut(m, isU), msgFoot(i, m, !selMode && !m.kind && last && subLine(m))),
+    }, m.dir === "toChar" ? "转账" : "转账给你"))) : (isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && typeof hanLangHintOf === "function" ? hanLangHintOf(character) : "") }))), msgStickOut(m, isU), msgFoot(i, m, !selMode && !m.kind && last && subLine(m))),
     // 她自己那颗也包一层挂点壳：头像框/挂件要叠在壳上（头像本身裁成圆角，叠在里面会被裁掉）——跟 TA 那颗外面的按钮同一个位置
     isU && dsp.myAvatar && h("span", { onClick: meTap, "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 40, radius: 10 })), m.blocked && h(isU && bk.theyBlocked ? "button" : "div", {
       onClick: (isU && bk.theyBlocked) ? () => setUnblockDraft(String(m.content || "")) : undefined,
@@ -15644,7 +15644,7 @@ function transShow(v, zh) {
   return h(TransText, { text: s, zhReady: zh || undefined, ink: "currentColor", inline: true });
 }
 if (typeof window !== "undefined") window.transShow = transShow;
-function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langHint }) {
+function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langHint, zhSave, zhBy }) {
   const [autoShow] = useOnlineTranslationAuto();
   // <#0.4#> 这种停顿记号是念给语音听的，屏幕上一律不摆（群里 2026-10-10 截图：通话里漏了一串）。
   //   全库正文都从这一处画，剥在这儿，单聊、群聊、通话、引用一起管；原文照旧留着给 TTS。
@@ -15668,7 +15668,8 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
   // 重建内部状态；旧异步请求只会结束在旧实例，不能把结果写进新气泡。
   // 译文前头挂一串省略号、原文没有（群友 2026-10-26：模型卡顿时译文开头冒出「…」）：画的时候剥掉
   if (typeof zhReady === "string" && /^\s*(\.{2,}|…+|。{2,})\s*/.test(zhReady) && !/^\s*(\.{2,}|…)/.test(String(text || ""))) zhReady = zhReady.replace(/^\s*(\.{2,}|…+|。{2,})\s*/, "");
-  return h(TransTextState, { key: JSON.stringify([text, !!isU, zhReady || ""]), text, isU, zhReady, ink, autoShow, long, size, noModel, inline, langHint });
+  // key 不再带 zhReady：译文写回消息（zhSave）以后 zhReady 会变，带着它就整个重挂、刚点开的译文当场收起
+  return h(TransTextState, { key: JSON.stringify([text, !!isU]), text, isU, zhReady, ink, autoShow, long, size, noModel, inline, langHint, zhSave, zhBy });
 }
 // ── 长按出菜单：一份公共的（她 2026-09-17 立）─────────────────────────
 // 她原话：**「上下滑的时候很容易误触让那一堆状态栏跳出来然后误触到撤回」**。
@@ -15809,7 +15810,9 @@ function useLongPressMenu(onFire, opts) {
   const endPress = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
   return { startPress: startPress, endPress: endPress };
 }
-function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false, long, size, noModel, inline, langHint }) {
+// zhSave(zh, by)：翻成了就把译文写回那条消息自己身上（她 2026-12-01「做吧宝宝」）——消息在译文就在，不再靠全 app 共用的那份缓存，挤不掉、不重翻。
+//   传了 zhSave 的地方（单聊、群聊、线下台词）翻一次就落进存档；没传的零碎地方照旧只进缓存。zhBy：写回时记下是谁翻的
+function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false, long, size, noModel, inline, langHint, zhSave, zhBy }) {
   const t = useTheme();
   // 包在 TransWho 里、写的人开着「自带中译」：也当直接显示（她 2026-10-17）
   const _whoAuto = typeof transWhoAuto === "function" && transWhoAuto(isU), autoShow = autoShowAll || _whoAuto;
@@ -15826,17 +15829,21 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
   // 缓存里早先翻回来的那份可能是繁体，摆出来前换成简体
   // 译文那一行也剥掉念给语音听的停顿记号（她 2026-11-04 截图：「亲爱的 <#0.5#> 我已经…」）——原文那行 showClean 早剥了，这一行没跟上
   const [zh, setZh] = useState(() => { let z = zhReady || (cached && cached.zh) || ""; if (z && z.indexOf("<#") >= 0 && typeof stripPauseMarks === "function") z = stripPauseMarks(z); if (z && typeof fixGarbledText === "function") z = fixGarbledText(z); return z && typeof toSimplified === "function" ? toSimplified(z) : z; });
-  const [by, setBy] = useState(() => zhReady ? "随消息提供" : (cached && cached.by) || "");
+  const [by, setBy] = useState(() => zhReady ? (zhBy || "随消息提供") : (cached && cached.by) || "");
+  // 随消息来的那份后来才到（写回、模型补交）：接上，不重挂
+  useEffect(() => { if (zhReady) { let z = zhReady; if (typeof toSimplified === "function") z = toSimplified(z); setZh(z); if (zhBy) setBy(zhBy); } }, [zhReady]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   // ⚠️提前 return 必须排在所有 hook 之后：卡在 useEffect 前面就是条件调用 hook，
   // 同一条消息文字一变（编辑过）hook 数量就对不上，React 会当场炸。
   const run = async () => {
-    if (zh || busy) return;
+    // 缓存里翻过的、还没写回这条消息的：点开时顺手写回去（以后就不靠缓存了）
+    if (zh) { if (!zhReady && zhSave) { try { zhSave(zh, by); } catch (e) {} } return; }
+    if (busy) return;
     setBusy(true); setErr("");
     // 长消息走切块版：免费接口是 GET 带 query，整段太长会被截断或直接失败
     // 点「译」翻回来的也换成简体（群里 2026-10-11：「有时候翻译是繁体字」——免费接口翻粤语常回繁体，随消息来的那份上面已经换过）
-    try { const r = await translateLongToZh(text, lang, noModel ? { noModel: true } : undefined); const _z0 = typeof stripPauseMarks === "function" && String(r.zh || "").indexOf("<#") >= 0 ? stripPauseMarks(r.zh) : r.zh; const _z = typeof fixGarbledText === "function" ? fixGarbledText(_z0) : _z0; setZh(typeof toSimplified === "function" ? toSimplified(_z) : _z); setBy(r.by || ""); }
+    try { const r = await translateLongToZh(text, lang, noModel ? { noModel: true } : undefined); const _z0 = typeof stripPauseMarks === "function" && String(r.zh || "").indexOf("<#") >= 0 ? stripPauseMarks(r.zh) : r.zh; const _z = typeof fixGarbledText === "function" ? fixGarbledText(_z0) : _z0; const _zs = typeof toSimplified === "function" ? toSimplified(_z) : _z; setZh(_zs); setBy(r.by || ""); if (_zs && zhSave) { try { zhSave(_zs, r.by || ""); } catch (e) {} } }
     catch (x) { setErr(String((x && x.message) || x)); }
     finally { setBusy(false); }
   };
@@ -15845,7 +15852,7 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
     if (e) e.stopPropagation();
     if (busy) return;
     setBusy(true); setErr("");
-    try { const r = await translateLongToZh(text, lang, Object.assign({ fresh: true }, noModel ? { noModel: true } : {})); let _z = r.zh || ""; if (_z.indexOf("<#") >= 0 && typeof stripPauseMarks === "function") _z = stripPauseMarks(_z); if (typeof toSimplified === "function") _z = toSimplified(_z); if (_z) { setZh(_z); setBy(r.by || ""); } }
+    try { const r = await translateLongToZh(text, lang, Object.assign({ fresh: true }, noModel ? { noModel: true } : {})); let _z = r.zh || ""; if (_z.indexOf("<#") >= 0 && typeof stripPauseMarks === "function") _z = stripPauseMarks(_z); if (typeof toSimplified === "function") _z = toSimplified(_z); if (_z) { setZh(_z); setBy(r.by || ""); if (zhSave) { try { zhSave(_z, r.by || ""); } catch (e) {} } } }
     catch (x) { setErr(String((x && x.message) || x)); }
     finally { setBusy(false); }
   };
@@ -20908,7 +20915,7 @@ function offNovelPeople(chars, meChar, meAccent) {
   const out = (chars || []).filter(Boolean).map(c => ({ names: [c.name, c.remark].filter(n => n && String(n).trim().length >= 1).map(String), color: pick(c.color) }));
   return meC ? out.concat([{ names: [String(meChar.name)], color: meC }]) : out;
 }
-function offBody(t, text, accent, whoId, sayZh, people) {
+function offBody(t, text, accent, whoId, sayZh, people, msgId) {
   // <#0.5#> 停顿记号只给语音用，线下正文里不摆（群里 2026-10-10：「线下听说也会漏」）
   const segs = offSplit(typeof stripPauseMarks === "function" ? stripPauseMarks(text) : text);
   // 粤语台词里有的句子一个粤语专用字都没有（她 2026-10-30 截图：「陸啟架車下晝兩點幾到機場……」没有译键）：
@@ -20929,7 +20936,7 @@ function offBody(t, text, accent, whoId, sayZh, people) {
       color: ink, fontWeight: 600,
       background: "linear-gradient(180deg, transparent 12%, " + offA(ac || t.tint, d ? 0.16 : 0.13) + " 12%, " + offA(ac || t.tint, d ? 0.16 : 0.13) + " 92%, transparent 92%)",
       borderRadius: 2, padding: "0 1px", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone"
-    } }, typeof TransText === "function" ? offSaySentences(x.s).map((sen, k) => h(TransText, { key: k, text: sen, ink: ink, inline: true, size: 13, zhReady: offSayZhOf(sayZh, sen), langHint: _hintOf(sen) })) : x.s); }));
+    } }, typeof TransText === "function" ? offSaySentences(x.s).map((sen, k) => h(TransText, { key: k, text: sen, ink: ink, inline: true, size: 13, zhReady: offSayZhOf(sayZh, sen), zhSave: msgId && typeof window.__saveMsgZh === "function" ? z => window.__saveMsgZh(msgId, sen, z) : null, langHint: _hintOf(sen) })) : x.s); }));
   return whoId && typeof TransWho === "function" ? h(TransWho, { id: whoId }, out) : out;
   // ↑ 引号里那句话是外语时挂「译」（群友 2026-10-20：「线下外语不翻译」）：整段正文是中文叙述、只有台词是外语，
   //   按整段探语种永远探成中文，所以按一句句台词挂。中文台词原样返回、零开销；翻译走免费那条，跟线上气泡同一套。
@@ -21089,7 +21096,7 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
       editing ? editBox : (m.kind === "photo"
         ? h("div", { style: { maxWidth: 300 } }, h(PhotoCard, { m: m, mine: isUser, max: 300, onOpen: () => setPhotoView(m) }))
         : offBody(t, m.content, isUser ? (t.accent || meChar.color) : ((spk && spk.color) || t.tint), isUser ? null : (spk && spk.id), isUser ? null : m.sayZh,
-          isNovel && cast.length ? offNovelPeople(cast.map(o => o.c), meChar, t.accent) : null)),
+          isNovel && cast.length ? offNovelPeople(cast.map(o => o.c), meChar, t.accent) : null, isUser ? null : m.id)),
       photoView ? h(PhotoSheet, { m: photoView, toast: window.__toast, onClose: () => setPhotoView(null) }) : null,
       // 整段小说：头像框点开是一排在场的人，点谁就在下面露出谁的心声
       (isNovel && castOpen && cast.length) ? h("div", { "data-wk": "offcastpick", className: "flex flex-wrap gap-2 mt-3" },
@@ -22451,7 +22458,7 @@ function GroupThread({
         WebkitUserSelect: "none",
         WebkitTouchCallout: "none"
       }, (cardLayout(m.content) || {}).bubble)
-    }, cardLayout(m.content) ? null : bubbleSticker(isU), msgStickEl(m, isU), m.recalled ? m.content : isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, langHint: m.lang || (!isU && m.senderId && typeof hanLangHintOf === "function" ? hanLangHintOf(memberById(m.senderId)) : "") })), msgStickOut(m, isU), msgFoot(i, m, !m.recalled && subLine(m))), isU && gsp.showMyAvatar && h("span", { "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 34, radius: 8 }))));
+    }, cardLayout(m.content) ? null : bubbleSticker(isU), msgStickEl(m, isU), m.recalled ? m.content : isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && m.senderId && typeof hanLangHintOf === "function" ? hanLangHintOf(memberById(m.senderId)) : "") })), msgStickOut(m, isU), msgFoot(i, m, !m.recalled && subLine(m))), isU && gsp.showMyAvatar && h("span", { "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 34, radius: 8 }))));
   }).flatMap((row, i) => {
     // 思考链画在这一组回复的上方（和单聊、线下同一个组件、同一个位置）。
     // 群聊一次调用写完所有人，所以它挂在这一轮最先冒出来的那条上（v56.75）。

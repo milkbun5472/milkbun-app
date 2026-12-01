@@ -22,3 +22,22 @@ test("译文缓存放到 3000 条、内存一份攒着写；不进云存档", ()
   const cl = fs.readFileSync(path.join(__dirname, "../js/cloud.js"), "utf8");
   assert.match(cl, /x_transCache: 1/);
 });
+test("译文写回消息自己：单聊群聊写 m.zh，线下台词写 m.sayZh；攒一下按容器各写一次", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8");
+  const a = app.indexOf("  const saveMsgZhNow = list =>"), body = app.slice(a, app.indexOf("  const saveMsgZh = (msgId", a));
+  const st = { chats: { c1: [{ id: "m1", content: "Hi" }, { id: "m3", content: "Ok" }] }, g: { g1: [{ id: "m2", content: "Yo" }] }, off: { c1: [{ msgs: [{ id: "b1", content: "「Bonjour」「Merci」" }] }] }, goff: {} };
+  let writes = 0;
+  const mk = obj => (k, u) => { writes++; obj[k] = u(obj[k]); };
+  const fn = new Function("chatsRef", "groupChatsRef", "offlinesRef", "groupOfflinesRef", "pChat", "pGChat", "pOffline", "pGOffline", "offlineSayKey", body + "\nreturn saveMsgZhNow;")(
+    { current: st.chats }, { current: st.g }, { current: st.off }, { current: st.goff }, mk(st.chats), mk(st.g), mk(st.off), mk(st.goff), s => s.replace(/[「」]/g, ""));
+  fn([{ msgId: "m1", zh: "嗨", by: "免费" }, { msgId: "m3", zh: "好" }, { msgId: "m2", zh: "哟" }, { msgId: "b1", sen: "「Bonjour」", zh: "你好" }, { msgId: "b1", sen: "「Merci」", zh: "谢谢" }]);
+  assert.equal(st.chats.c1[0].zh, "嗨"); assert.equal(st.chats.c1[0].zhBy, "免费"); assert.equal(st.chats.c1[1].zh, "好");
+  assert.equal(st.g.g1[0].zh, "哟");
+  assert.deepEqual(st.off.c1[0].msgs[0].sayZh, { Bonjour: "你好", Merci: "谢谢" });
+  assert.equal(writes, 3, "单聊一次、群聊一次、线下一次");
+});
+test("单聊、群聊、线下台词三处都把 zhSave 传进去；译文到了不重挂", () => {
+  assert.equal((c.match(/zhSave: m\.id && typeof window\.__saveMsgZh === "function"/g) || []).length, 2);
+  assert.match(c, /zhSave: msgId && typeof window\.__saveMsgZh === "function" \? z => window\.__saveMsgZh\(msgId, sen, z\)/);
+  assert.match(c, /key: JSON\.stringify\(\[text, !!isU\]\)/);
+});
