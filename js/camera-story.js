@@ -859,6 +859,11 @@
       const next = show.episodes.findIndex(e => !e.done), meIn = show.ids.indexOf("me") >= 0;
       const patch = fn => put(loadL(KEY).map(t => t.id === show.id ? fn(t) : t));
       const love = loveOf(show);
+      // 采访、短信发件人用档案头像（她 2026-12-01「采访头像能不能拿档案头像」）：照名字认人，她自己用她的头像；认不出才是首字圆片
+      const whoFace = (who, size, tint) => { const nm = String(who || "").trim(), meNm = props.meName || "我";
+        const c = nm && (show.ids.indexOf("me") >= 0 && (nm === meNm || nm.indexOf(meNm) >= 0) ? { id: "me", name: meNm, avatarImage: props.meAvatar || "" } : chars.find(x => x.name && (nm.indexOf(x.name) >= 0 || x.name.indexOf(nm) >= 0)));
+        return c && typeof Avatar === "function" ? h("div", { style: { flexShrink: 0, width: size, height: size } }, h(Avatar, { character: c, size }))
+          : h("div", { style: { width: size, height: size, borderRadius: "50%", flexShrink: 0, background: tint, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: k.FS(size * 0.4), fontWeight: 800 } }, (nm || "?").slice(0, 1)); };
       // 录第 at 期；录过的就是重录（她写过的行动照旧带上），新的成了才删旧图
       const playAt = async at => {
         const old = show.episodes[at]; if (busy || !old) return; setBusy("ep:" + at);
@@ -910,7 +915,7 @@
           e.done.move ? h("div", { "data-wk": "showmove", style: { marginTop: 10, padding: "10px 12px", borderRadius: 12, border: "1.5px dashed " + th.accent, fontSize: k.FS(12.5), lineHeight: 1.6 } },
             h("span", { style: { color: th.accent, fontWeight: 700, marginRight: 6 } }, "你这期"), TX(e.done.move)) : null,
           e.done.talks.map((x, j) => h("div", { key: j, "data-wk": "showtalk", style: { display: "flex", gap: 10, marginTop: 12, alignItems: "flex-start" } },
-            h("div", { style: { width: 34, height: 34, borderRadius: "50%", flexShrink: 0, background: CAP[j % CAP.length], color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: k.FS(14), fontWeight: 800 } }, String(x.who || "?").slice(0, 1)),
+            whoFace(x.who, 34, CAP[j % CAP.length]),
             h("div", { style: { flex: 1, minWidth: 0, padding: "10px 12px", borderRadius: "4px 14px 14px 14px", background: "#fff", boxShadow: "0 6px 16px -12px " + th.shadow } },
               h("div", { style: { fontSize: k.FS(10.5), color: th.sub, marginBottom: 3 } }, x.who + " · 内心采访"),
               h("div", { style: { fontSize: k.FS(13.5), lineHeight: 1.65 } }, TX(x.text))))),
@@ -918,7 +923,7 @@
           e.done.sms ? h("div", { "data-wk": "showsms", style: { marginTop: 14, padding: "12px 12px 14px", borderRadius: 18, background: "#f2f2f7" } },
             h("div", { style: { fontSize: k.FS(10.5), color: "#8e8e93", textAlign: "center", marginBottom: 8 } }, "匿名短信 · 发给 " + e.done.sms.to),
             h("div", { style: { display: "flex", gap: 8, alignItems: "flex-end" } },
-              h("div", { style: { width: 28, height: 28, borderRadius: "50%", flexShrink: 0, background: show.finale ? th.grad : "#c7c7cc", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: k.FS(12), fontWeight: 800 } }, show.finale ? String(e.done.sms.from || "?").slice(0, 1) : "?"),
+              show.finale ? whoFace(e.done.sms.from, 28, th.accent) : h("div", { style: { width: 28, height: 28, borderRadius: "50%", flexShrink: 0, background: "#c7c7cc", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: k.FS(12), fontWeight: 800 } }, "?"),
               h("div", { style: { maxWidth: "78%", padding: "9px 13px", borderRadius: "18px 18px 18px 4px", background: "#e5e5ea", color: "#1c1c1e", fontSize: k.FS(14), lineHeight: 1.5 } }, TX(e.done.sms.text))),
             h("div", { style: { fontSize: k.FS(10.5), color: "#8e8e93", marginTop: 6, paddingLeft: 36 } }, show.finale ? "发件人：" + e.done.sms.from : "发件人收官那期揭晓")) : null,
           h("div", { style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 6 } },
