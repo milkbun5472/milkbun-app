@@ -28,8 +28,10 @@ test("闭群也要心声：先想后说", () => {
 
 test("输出栏：闭群人人可写 thought；mood／wearing 仍只给配角", () => {
   assert.ok(fieldAt > 0, "抠不出 thoughtField");
-  const closed = bare(field.slice(field.indexOf(": \",\\\"thought\\\"")));
-  assert.match(closed, /\\"thought\\":\\"（这个人这一轮最后一条消息上挂一条）没说出口的心声/, "闭群的 thought 还写着「只有配角填」");
+  // 2026-12-01 心声先写：thought 单独抽成 thoughtFirstField，紧跟 name、开不开互通都给每个人；thoughtField 只剩 mood／wearing 那些
+  assert.match(app, /const thoughtFirstField = ",\\"thought\\":\\"（先写这一格[^"]*没说出口的心声/, "闭群的 thought 还写着「只有配角填」");
+  assert.ok(!/只有配角/.test(app.slice(app.indexOf("const thoughtFirstField"), app.indexOf("const thoughtField"))));
+  const closed = bare(field.slice(field.indexOf("        : \"\"")));
   assert.match(closed, /\\"mood\\":\\"（只有配角填）/, "mood 也放给主角色了 —— 那是往主线状态卡写的");
   assert.match(closed, /\\"wearing\\":\\"（只有配角填）/);
 });
