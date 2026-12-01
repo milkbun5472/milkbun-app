@@ -60,3 +60,8 @@ test("漂流相机冲洗后能重拍一张：只重新出图、跟拍照那一�
   assert.match(app, /const shot = await driftDraw\(roll, holder,/);
   assert.match(story, /const reshoot = async i =>/);
 });
+test("巡演台上那张是台下拍的演出照：机位钉在台下／台侧，不走通用机位轮盘", () => {
+  const a = app.indexOf("const tourStop = async"), b = app.indexOf("\n  const ", a + 10), body = app.slice(a, b);
+  assert.match(body, /shotLine: "机位：现场摄影师在台下或台侧/);
+  assert.ok(!/stageBlob = await castShotBlob\([\s\S]{0,600}camShotOpts\(d && d\.stageShot\)/.test(body));
+});
