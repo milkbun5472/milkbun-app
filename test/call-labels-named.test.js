@@ -39,3 +39,9 @@ test("认不出名字时不拿「$r」这种看不懂的函数名充数", () => 
   const fn = new Function(eng.slice(eng.indexOf("const CALL_SKIP_FN"), eng.indexOf("function callerLabelOf")) + "; return callerFnOf;")();
   assert.strictEqual(fn("Error\n    at $r (https://x/js/app.js:1:1)\n    at genThing (https://x/js/app.js:2:2)"), "genThing");
 });
+// 她 2026-12-01 截图「其他·别再留同一句话，换个说法也算…」：认不出是谁叫的时，起名跳过【】打头的整行和「· 」那几条料
+test("兜底起名不从递过去的料里抠", () => {
+  const eng = fs.readFileSync("js/engine.js", "utf8");
+  assert.match(eng, /filter\(l => !\/\^\\s\*【\/\.test\(l\) && !\/\^\\s\*\[·•\\-\]\\s\/\.test\(l\)\)/);
+  assert.match(fs.readFileSync("js/app.js", "utf8"), /logLabel: "情侣空间·悄悄话"/);
+});

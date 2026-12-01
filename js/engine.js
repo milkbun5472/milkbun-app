@@ -12950,7 +12950,9 @@ async function runProbe(p, ctx, probe) {
   // ⚠️iPhone 上调用栈过了 await 就断了（看不到是谁叫的），认人那张表只在电脑上灵：常跑的活自己写 logLabel 最稳
   if (!_from && probe && typeof probe === "object" && !probe.logFrom && !(typeof callTagLabel === "function" && callTagLabel(probe.tag))) {
     // 开头是日期、钟点的（她 2026-11-20 截图「其他·2026年11月20日周五2…」）：跳过去，拿后面真正要干的事起名
-    const _ins = String(probe.instruction || "").replace(/【[^】]*】/g, "")   // 长的【】也去掉（2026-11-26：提示里一整段准则被当成名字弹了出来）
+    // 【】打头的那一整行、底下「· 」列的那几条都是递过去的料，不是要干的事（她 2026-12-01 截图「其他·别再留同一句话，换个说法也算…」——
+    //   悄悄话把「抽屉里已经留过的」那块料摆在最前头，名字就从那块里抠了出来）
+    const _ins = String(probe.instruction || "").split("\n").filter(l => !/^\s*【/.test(l) && !/^\s*[·•\-]\s/.test(l)).join("\n").replace(/【[^】]*】/g, "")   // 长的【】也去掉（2026-11-26：提示里一整段准则被当成名字弹了出来）
       .replace(/[\s「」"“”]+/g, "")
       .replace(/^(?:(?:现在是|今天是|此刻是|现在|今天)?(?:\d{4}年)?(?:\d{1,2}月\d{1,2}日)?(?:周[一二三四五六日天]|星期[一二三四五六日天])?(?:[上下]午|凌晨|早上|晚上|中午|傍晚)?(?:\d{1,2}[:：点]\d{0,2}分?)?[，,。；;：:、]?)+/, "").slice(0, 14);
     if (_ins) probe = Object.assign({}, probe, { logFrom: "其他·" + _ins + "…" });

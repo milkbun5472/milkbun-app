@@ -31122,7 +31122,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const wPrev = (coupleDrawerRef.current || []).filter(x => x && x.characterId === char.id && x.kind === "whisper" && x.text).slice(0, 30).map(x => "· " + String(x.text).slice(0, 50));
       const wSeen = wPrev.length ? "\n【抽屉里你已经留过的悄悄话】别再留同一句话，换个说法也算留过：\n" + wPrev.join("\n") + "\n" : "";
       const d = await runProbe(apiFor(char.id), ctxFor(char), {
-        voice: true,
+        voice: true, logLabel: "情侣空间·悄悄话",   // iPhone 上认不出是谁叫的，自己报名字
         instruction: wSeen + "你们已是恋人。以「" + char.name + "」身份，往你俩私密的那个抽屉里放一张给用户的小纸条（她哪天想起来才会打开）——写一句恋爱向、藏着心意、想对 Ta 说却又没在聊天里直接说出口的悄悄话（不是脑内碎碎念的心声，是想让 Ta 悄悄收到的情话/在乎），真挚贴人设，1-2句、别太长。可以从你真正参与的近期相处里生长出来，但别照抄原话。" + (livedMaterial ? "\n\n【你最近亲历的共同相处（含私聊、群聊与线上/线下）】\n" + livedMaterial : ""),
         schemaHint: "{\"whisper\":\"给 Ta 的悄悄情话\"}"
       });
