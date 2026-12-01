@@ -801,6 +801,7 @@
     const [busy, setBusy] = useState("");
     const [myPick, setMyPick] = useState("");
     const [myMove, setMyMove] = useState("");
+    const [conceptOpen, setConceptOpen] = useState(false);
     const [view, setView] = useState(null);   // 路线图上正在看的那一期
     // 题材她挑（她 2026-11-30「真人秀不一定只是恋综」）：几档常见的点一下，也可以自己写；没写的老存档当恋综
     const GENRES = ["恋爱真人秀", "竞技闯关", "荒野求生", "慢综艺", "旅行综艺", "职场真人秀", "选秀"];
@@ -879,7 +880,11 @@
       const del = () => confirmDo("删掉这一季？", "剧照都会删掉（已经存到手机的不受影响）", async () => { await delImgs(show.episodes.map(e => e.done && e.done.imgKey)); put(loadL(KEY).filter(t => t.id !== show.id)); setOpenId(null); });
       const CAP = ["#ff4f8b", "#ffb21e", "#36b6ff", "#8a5cff"];
       return page(TX(show.title), () => setOpenId(null), [
-        show.concept ? h("div", { key: "concept", style: { fontSize: k.FS(12.5), color: th.sub, textAlign: "center", margin: "0 0 18px", lineHeight: 1.6 } }, TX(show.concept)) : null,
+        // 节目简介平时收成一行，点一下摊开（她 2026-12-01「这个简介能不能收起来，太长了」）
+        show.concept ? h("button", { key: "concept", "data-wk": "showconcept", "data-on": conceptOpen ? "1" : "0", onClick: () => setConceptOpen(!conceptOpen),
+          style: { display: "block", width: "100%", border: "none", background: "transparent", padding: 0, margin: "0 0 14px", textAlign: "center", color: th.sub, fontSize: k.FS(12.5), lineHeight: 1.6 } },
+          h("div", { style: conceptOpen ? {} : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, flat(show.concept)),
+          h("div", { style: { fontSize: k.FS(11), color: th.accent, marginTop: 2 } }, conceptOpen ? "收起" : "展开简介")) : null,
         // 一期像一张节目片头卡：期数、期名；剧照上面飘着弹幕、底下压着花字；内心采访是对着镜头单独坐着的那种字幕卡
         pages.length > 1 || next >= 0 ? routeBar(th, k, show.episodes.map((e, i) => ({ key: i, label: "第" + (i + 1) + "期", done: !!e.done })).concat([{ key: "fin", label: love ? "告白夜" : "收官", done: !!show.finale }]), page0, go, "showroute") : null,
         show.episodes.map((e, i) => e.done && i === page0 ? h("div", { key: i, "data-wk": "showep", style: { marginBottom: 40 } },
