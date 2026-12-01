@@ -37,8 +37,8 @@ const I_SEND = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><cir
 const I_PIC = ICON(`<rect x='3.5' y='5.5' width='17' height='13' rx='2.5'/><circle cx='9' cy='10' r='1.6'/><path d='M4 17 L9.5 12.5 L13 15.5 L15.5 13.5 L20 17.5'/>`);
 const I_HINT = ICON(`<path d='M12 4 L13.6 10.4 L20 12 L13.6 13.6 L12 20 L10.4 13.6 L4 12 L10.4 10.4Z'/>`);
 
-const TAIL = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 18'><path d='M0 4 C0.4 10 2.8 14.6 8 17.6 C8 17.9 7.8 18 7.4 18 H0 Z'/></svg>`;
-const TAIL_L = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 18'><path d='M8 4 C7.6 10 5.2 14.6 0 17.6 C0 17.9 .2 18 .6 18 H8 Z'/></svg>`;
+const TAIL = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M 26 0 C 26 8 24.5 12 21.5 14.5 C 18 17.2 15.5 20 15.5 22.8 C 15.5 24.2 16 25.2 15.4 25.8 C 12 25.4 6.5 21.6 2.5 18.5 C 1.7 18 1 18 0 18 L 8 18 A18 18 0 0 0 26 0 Z'/></svg>`;
+const TAIL_L = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M 0 0 C 0 8 1.5 12 4.5 14.5 C 8 17.2 10.5 20 10.5 22.8 C 10.5 24.2 10 25.2 10.6 25.8 C 14 25.4 19.5 21.6 23.5 18.5 C 24.3 18 25 18 26 18 L 18 18 A18 18 0 0 1 0 0 Z'/></svg>`;
 const bubble = { myBg: "rgba(40,120,250,.48)", myText: "#fff", myBorder: "none", charBg: "rgba(255,255,255,.03)", charText: C.ink, charBorder: "none", radius: 18, shadow: "none", myAlpha: 100, charAlpha: 100 };
 const layout = { bubble: "bubble", avatar: "all", name: false, gap: "normal", time: "show" };
 const CIRC = (w) => `width:${w}px !important;min-width:${w}px !important;height:${w}px !important;border-radius:50% !important;padding:0 !important;font-size:0 !important;color:transparent !important`;
@@ -84,14 +84,13 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="bubble"][data-kind="text"][data-me="1"]{${G_BLUE}}
 [data-wk="bubble"][data-kind="text"][data-me="0"]{${G_CLEAR};color:${C.ink} !important}
 [data-wk="bubble"][data-kind="text"]::before,[data-wk="bubble"][data-kind="text"]::after{content:none !important}
-/* 一串的最后一条带小尾巴（照 iMessage；她 2026-11-30：「尾巴拼的好敷衍」）：
-   尾巴那一侧的下角改成直角，尾巴只长在气泡【外面】那一条窄缝里——从侧边往下鼓出去、尖落在底线上，
-   跟气泡不重叠（半透明的两层叠在一起会深一块），侧边和底边都是一条线接过去，看不出拼缝 */
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="1"]{border-bottom-right-radius:0 !important}
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]{border-bottom-left-radius:0 !important}
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"]::after{content:"" !important;position:absolute !important;bottom:0 !important;width:8px !important;height:18px !important;pointer-events:none !important;border:none !important;box-shadow:none !important;transform:none !important;${V.tailBlur ? BLUR(2.5, 1.6, 1.04) : "-webkit-backdrop-filter:none !important;backdrop-filter:none !important"}}
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="1"]::after{right:${V.off} !important;left:auto !important;background:${V.tailMe} !important;-webkit-mask:${svg(TAIL)} center/100% 100% no-repeat !important;mask:${svg(TAIL)} center/100% 100% no-repeat !important}
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]::after{left:${V.off} !important;right:auto !important;background:${V.tailTa} !important;-webkit-mask:${svg(TAIL_L)} center/100% 100% no-repeat !important;mask:${svg(TAIL_L)} center/100% 100% no-repeat !important}
+/* 一串的最后一条带小尾巴（照 iOS 信息原样放大描的；她 2026-12-01：「尾巴还是丑，你看正经的」）：
+   气泡那个角照旧是 18 的圆角；尾巴从圆角起头，顺着往下、往外鼓出一个尖，尖落在底线下面一截，
+   内侧一道弧回到底边。尾巴只画在圆角【外面】（路径里沿着气泡的圆角弧收口），不跟气泡叠 */
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"]::after{content:"" !important;position:absolute !important;bottom:-8px !important;width:26px !important;height:26px !important;pointer-events:none !important;border:none !important;box-shadow:none !important;transform:none !important;${V.tailBlur ? BLUR(2.5, 1.6, 1.04) : "-webkit-backdrop-filter:none !important;backdrop-filter:none !important"}}
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="1"]::after{right:0 !important;left:auto !important;background:${V.tailMe} !important;-webkit-mask:${svg(TAIL)} center/100% 100% no-repeat !important;mask:${svg(TAIL)} center/100% 100% no-repeat !important}
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]::after{left:0 !important;right:auto !important;background:${V.tailTa} !important;-webkit-mask:${svg(TAIL_L)} center/100% 100% no-repeat !important;mask:${svg(TAIL_L)} center/100% 100% no-repeat !important}
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"]{margin-bottom:8px !important}
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:2px solid rgba(255,255,255,.7) !important;padding-left:8px !important;opacity:.8 !important}
 [data-wk="translatebody"]{border-top:1px solid rgba(255,255,255,.4) !important}
 [data-wk="translatebutton"]{border-radius:6px !important}
@@ -134,22 +133,21 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 /* ───── 卡片：都是亮玻璃，圆角跟气泡一样大 ───── */
 [data-wk="transfercard"],[data-wk="photocard"],[data-wk="wxcard"],[data-wk="geocard"] > [data-wk="card"],[data-wk="namecard"],[data-part="offlog"],[data-wk="callpill"] > [data-wk="block"],[data-wk="rpcard"]{${G_PANEL};border-radius:22px !important;overflow:hidden !important}
 [data-wk="transfercard"] *,[data-wk="namecard"] *,[data-part="offlog"] *,[data-wk="geocard"] *,[data-wk="callpill"] *,[data-wk="photocard"] *,[data-wk="wxcard"] *{color:${C.ink} !important;border-color:rgba(60,60,67,.14) !important}
-[data-wk="transferamount"],[data-wk="transfercur"]{color:${C.blue} !important}
+[data-wk="transferamount"],[data-wk="transfercur"]{color:${C.ink} !important}
 [data-wk="transfernotch"]{display:none !important}
 [data-wk="transferfoot"]{background:transparent !important}
 [data-wk="transferbtn"]{border-radius:16px !important}
-[data-wk="transferbtn"][data-part="take"]{background:${C.blue} !important;color:#fff !important;border:none !important}
+[data-wk="transferbtn"][data-part="take"]{${G_BTN};color:${C.ink} !important;font-weight:600 !important}
 [data-wk="transferbtn"][data-part="back"]{${G_BTN}}
 [data-wk="transfercard"][data-status="returned"]{opacity:.55 !important}
-[data-wk="rpcard"]{${G_BLUE};border-radius:22px !important}
-[data-wk="rpcard"] *{color:#fff !important}
+[data-wk="rpcard"] *{color:${C.ink} !important}
 [data-wk="rpflap"],[data-wk="rpseal"],[data-wk="rpcorner"]{display:none !important}
 [data-wk="rpcard"][data-status="done"]{opacity:.55 !important}
 [data-wk="rpenvelope"]{${G_PANEL};border-radius:28px !important}
 [data-wk="rpenvelope"] *{color:${C.ink} !important}
-[data-wk="rpopenbtn"]{background:${C.blue} !important;border:none !important;box-shadow:0 6px 18px rgba(10,132,255,.4) !important}
-[data-wk="rpopenbtn"] *{color:#fff !important}
-[data-wk="rpamount"]{color:${C.blue} !important}
+[data-wk="rpopenbtn"]{${G_BTN}}
+[data-wk="rpopenbtn"] *{color:${C.ink} !important}
+[data-wk="rpamount"]{color:${C.ink} !important}
 [data-wk="photoface"]{border-radius:16px !important;background:rgba(255,255,255,.4) !important;border:none !important}
 [data-wk="voice"][data-me]{${G_CLEAR};border-radius:22px !important}
 [data-wk="voice"][data-me="1"]{${G_BLUE};border-radius:22px !important}
