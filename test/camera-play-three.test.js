@@ -69,7 +69,11 @@ test("巡演一站、真人秀一期、漂流相机一张都多一段 story，�
     assert.match(blk, /camStorySpec\(/, lf + " 没要短篇"); assert.match(blk, /\\"story\\":/, lf + " 的格子里没有 story");
   });
   assert.equal((story.match(/h\(StoryFold, \{/g) || []).length, 3);
-  assert.match(story, /function StoryFold\(/);
+  const trip = fs.readFileSync("js/camera-trip.js", "utf8");
+  assert.match(trip, /function StoryFold\(/); assert.match(trip, /kit = \{ StoryFold,/);
+  assert.match(trip, /h\(StoryFold, \{ th: \{\}, text: c\.story/);
+  const tc = app.slice(app.indexOf("const tripCard = async"), app.indexOf("logFrom: \"相机·旅行明信片\""));
+  assert.match(tc, /camStorySpec\(/); assert.match(tc, /\\"story\\":/);
   // 写字那一枪不再出图：图交给 driftReshoot / showDraw
   const ds = app.slice(app.indexOf("const driftShot = async"), app.indexOf("const driftDraw = async"));
   assert.ok(!/castShotBlob|driftDraw\(/.test(ds));

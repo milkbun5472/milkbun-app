@@ -20171,8 +20171,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 路上的小意外、带回来的纪念品（她 2026-11-28「都做吧」）
         + "\n出门在外总有计划外的事：mishap 写这一站路上碰上的一件计划外的小事（好事坏事都行，照这个地方、这天和同行的人来想），这一站的照片和明信片上的话都跟着这件事走；前几站碰上过的别再来一遍。"
         + "\nsouvenir 是你在这一站给 " + uName + " 带的一样东西：name 是什么，why 为什么挑它给她，照你的性子和你们的关系来。"
+        // 旁观视角的这一站（她 2026-12-01「做吧宝宝 旅行加上」）：明信片是第一人称写给她的，这一段写明信片上不会写的
+        + "\n" + camStorySpec("这一站里最值得写的那一段——明信片上不会写的那些")
         + (pickStyle ? "\nstyle 是你挑的明信片样子，从这几种里挑一个写它的 id：" + styles.map(x => x.id + "＝" + x.zh).join("；") + "。" : ""),
-      schemaHint: "{" + (all ? "\"texts\":[{\"who\":\"名字\",\"text\":\"这个人写的\"}]" : "\"text\":\"写在背面的话\"") + ",\"kind\":\"self|other" + (ids.length > 1 || trip.meGo ? "|group" : "") + "\",\"scene\":\"画面\",\"shot\":\"分镜\"" + ",\"mishap\":\"计划外的事\",\"souvenir\":{\"name\":\"\",\"why\":\"\"},\"wear\":[{\"who\":\"名字\",\"outfit\":\"穿什么\"}]" + (pickStyle ? ",\"style\":\"样子的id\"" : "") + "}",
+      schemaHint: "{" + (all ? "\"texts\":[{\"who\":\"名字\",\"text\":\"这个人写的\"}]" : "\"text\":\"写在背面的话\"") + ",\"kind\":\"self|other" + (ids.length > 1 || trip.meGo ? "|group" : "") + "\",\"scene\":\"画面\",\"shot\":\"分镜\"" + ",\"mishap\":\"计划外的事\",\"souvenir\":{\"name\":\"\",\"why\":\"\"},\"story\":\"短篇\",\"wear\":[{\"who\":\"名字\",\"outfit\":\"穿什么\"}]" + (pickStyle ? ",\"style\":\"样子的id\"" : "") + "}",
       logFrom: "相机·旅行明信片"
     });
     // 大家一起寄的一次写完（她 2026-11-27「大家一起寄不能全部一次吗」）：每个人的完整人设和彼此关系都在 tripCastLines 里
@@ -20194,7 +20196,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       try { addMemEntry({ text: (trip.meGo ? "和" + uName + "、" : "") + names.join("、") + "一起旅行，到了「" + stop.place + "」" + (stop.plan ? "，" + stop.plan : "") + "。明信片上写：" + texts.map(t => (((characters || []).find(c => c.id === t.pid) || {}).name || "") + "「" + t.text + "」").join(" "), tags: ["旅行"], charIds: who, knownBy: who, source: "auto" }); } catch (e) {}
     }
     const sv = (d && d.souvenir) || {};
-    return { blob, kind, kindZh: TRIP_KIND[kind], scene, shot: shotTx, texts, style, castPids: kind === "group" ? ids : [lead.id], mishap: String((d && d.mishap) || "").trim(), souvenir: String(sv.name || "").trim() ? { name: String(sv.name).trim(), why: String(sv.why || "").trim(), pid: lead.id } : null };
+    return { blob, kind, kindZh: TRIP_KIND[kind], scene, shot: shotTx, texts, style, castPids: kind === "group" ? ids : [lead.id], mishap: String((d && d.mishap) || "").trim(), story: camT(d && d.story), souvenir: String(sv.name || "").trim() ? { name: String(sv.name).trim(), why: String(sv.why || "").trim(), pid: lead.id } : null };
   };
   // 旅行的后续（她 2026-11-28「都做吧」）：reply 回明信片／journal 走完以后的旅行手账（总结＋下一趟想带她去哪）
   const tripMore = async (kind, trip, idx, extra) => {

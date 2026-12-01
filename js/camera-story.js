@@ -17,16 +17,8 @@
   const saveBlob = async (blob, name) => { if (blob && typeof saveFile === "function") await saveFile(new File([blob], name + ".jpg", { type: "image/jpeg" })); };
   const Img = ({ k, style, wk }) => { const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null; return url ? h("img", { src: url, "data-wk": wk, style: Object.assign({ display: "block", width: "100%" }, style) }) : h("div", { style: Object.assign({ width: "100%", aspectRatio: "2 / 3", background: "#f1e4ea" }, style) }); };
 
-  // 第三人称短篇（她 2026-12-01「能不能支撑多写点」）：巡演一站、真人秀一期、漂流相机一张各一段；平时只露前三行，点开看全文，不把照片挤下去
-  function StoryFold({ th, k, text, label, wk, ink, bg }) {
-    const [open, setOpen] = useState(false);
-    if (!String(text || "").trim()) return null;
-    return h("button", { "data-wk": wk, "data-on": open ? "1" : "0", onClick: () => setOpen(!open),
-      style: { display: "block", width: "100%", textAlign: "left", border: "none", margin: "12px 0 0", padding: "13px 14px 11px", borderRadius: 12, background: bg || "rgba(255,255,255,.06)", color: ink || th.ink } },
-      h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 6 } }, label),
-      h("div", { style: Object.assign({ fontSize: k.FS(13.5), lineHeight: 1.75, whiteSpace: "pre-wrap" }, open ? {} : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, TX(text)),
-      h("div", { style: { fontSize: k.FS(11), color: th.accent, marginTop: 6, textAlign: "right" } }, open ? "收起" : "展开全文"));
-  }
+  // 第三人称短篇折叠那一格：公共的在 camera-trip.js 的 kit.StoryFold（旅行也用）
+  const StoryFold = p => h(K().StoryFold, p);
 
   // 挑人：一排头像，可以多选／单选；withMe＝带上她自己
   function PeoplePick({ chars, meName, meAvatar, ids, onToggle, withMe, wk, th }) {

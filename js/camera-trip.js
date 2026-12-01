@@ -254,7 +254,7 @@
           const k = "img_trip_" + Date.now().toString(36);
           if (typeof idbImgPut === "function") await idbImgPut(k, r.blob);
           const style = stop.style !== "auto" ? stop.style : (r.style || STYLES[Math.floor(Math.random() * STYLES.length)].id);
-          const c = { imgKey: k, kind: r.kind, kindZh: ({ self: "自拍", other: "别人帮拍", group: "合照" })[r.kind] || "", scene: r.scene, shot: r.shot || "", texts: r.texts, style, mishap: r.mishap || "", souvenir: r.souvenir || null, ts: Date.now() };
+          const c = { imgKey: k, kind: r.kind, kindZh: ({ self: "自拍", other: "别人帮拍", group: "合照" })[r.kind] || "", scene: r.scene, shot: r.shot || "", texts: r.texts, style, mishap: r.mishap || "", souvenir: r.souvenir || null, story: r.story || "", ts: Date.now() };
           const list = load().map(t => t.id === trip.id ? Object.assign({}, t, { stops: t.stops.map((s, i) => i === idx ? Object.assign({}, s, { card: c }) : s) }) : t);
           put(list);
           if (redo && stop.card.imgKey && typeof idbImgDel === "function") { try { await idbImgDel(stop.card.imgKey); } catch (e) {} }
@@ -323,6 +323,7 @@
         got.length ? null : h("div", { key: "empty", style: { textAlign: "center", color: SUB, fontSize: FS(12.5), padding: "30px 0" } }, "还没寄出第一张"),
         got.map((s, i) => { const si = trip.stops.indexOf(s), c = s.card;
           return h("div", { key: i, style: { marginBottom: 30 } }, h(Postcard, { card: c, stop: s, names, onSave: () => save(c, s) }),
+            h(StoryFold, { th: {}, text: c.story, label: "这一站", wk: "tripstory", bg: "rgba(38,48,61,.05)" }),
             c.mishap ? h("div", { "data-wk": "tripmishap", style: { fontSize: FS(12), color: SUB, lineHeight: 1.7, margin: "10px 4px 0" } }, h("span", { style: { color: PINK, marginRight: 6 } }, "路上"), TX(c.mishap)) : null,
             c.souvenir ? h("div", { "data-wk": "tripsouvenir", style: { fontSize: FS(12), color: SUB, lineHeight: 1.7, margin: "4px 4px 0" } }, h("span", { style: { color: PINK, marginRight: 6 } }, "带给你"), h("span", { style: { color: INK } }, TX(c.souvenir.name)), c.souvenir.why ? h("span", null, "　", TX(c.souvenir.why)) : "") : null,
             (c.thread || []).length ? h("div", { "data-wk": "tripthread", style: { margin: "10px 4px 0" } }, c.thread.map((x, j) => h("div", { key: j, style: { textAlign: x.from === "me" ? "right" : "left", fontFamily: x.from === "me" ? "inherit" : HAND, fontSize: FS(x.from === "me" ? 12.5 : 15), color: x.from === "me" ? SUB : INK, lineHeight: 1.6, marginTop: 6, whiteSpace: "pre-wrap" } }, TX(x.text)))) : null,
@@ -359,5 +360,16 @@
   }
   window.CameraTrip = CameraTrip;
   window.CameraTrip.STYLES = STYLES;
-  window.CameraTrip.kit = { makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
+  // 第三人称短篇（她 2026-12-01「能不能支撑多写点」）：旅行一站、巡演一站、真人秀一期、漂流相机一张各一段；平时只露前三行，点开看全文，不把照片挤下去
+  function StoryFold({ th, text, label, wk, ink, bg }) {
+    const [open, setOpen] = useState(false);
+    if (!String(text || "").trim()) return null;
+    return h("button", { "data-wk": wk, "data-on": open ? "1" : "0", onClick: () => setOpen(!open),
+      style: { display: "block", width: "100%", textAlign: "left", border: "none", margin: "12px 0 0", padding: "13px 14px 11px", borderRadius: 12, background: bg || "rgba(255,255,255,.06)", color: ink || th.ink || INK } },
+      h("div", { style: { fontSize: FS(10.5), color: (th.accent || PINK), letterSpacing: ".2em", marginBottom: 6 } }, label),
+      h("div", { style: Object.assign({ fontSize: FS(13.5), lineHeight: 1.75, whiteSpace: "pre-wrap" }, open ? {} : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, TX(text)),
+      h("div", { style: { fontSize: FS(11), color: (th.accent || PINK), marginTop: 6, textAlign: "right" } }, open ? "收起" : "展开全文"));
+  }
+
+  window.CameraTrip.kit = { StoryFold,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
 })();
