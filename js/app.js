@@ -20303,7 +20303,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       instruction: "一台一次性胶片相机在 " + names.join("、") + " 之间按顺序传着拍，拍完一整卷才一起冲洗。" + (camT(roll.brief) ? "这一卷的主题：「" + camT(roll.brief) + "」。" : "")
         + "现在相机在你手里，这是这一卷的第 " + (idx + 1) + " 张，一共 " + roll.total + " 张。\n"
         + (done.length ? "【前面的人拍了这些】（还没冲洗，你只知道谁拍了什么、背面贴了哪句）\n" + done.map((f, i) => "- 第" + (i + 1) + "张，" + f.byName + " 拍的：" + f.photo + (f.caption ? "；背面贴着「" + f.caption + "」" : "")).join("\n") + "\n" : "")
-        + "这一卷拍的全是人（她 2026-11-30「必须要有人，不准风景照」）：每张至少有一个人入镜——自拍、偷拍同一卷里的别人、拉着谁合照都行，也可以接着前面哪一张往下拍、回敬一张。"
+        // 这一卷拍的全是人（她 2026-11-30「必须要有人，不准风景照」）
+        + "这一卷拍的全是人：每张至少有一个人入镜——自拍、偷拍同一卷里的别人、拉着谁合照都行，也可以接着前面哪一张往下拍、回敬一张。"
         + "photo 写这张拍的是什么画面；inFrame 是画面里的人（名字数组，至少一个）；caption 是你贴在这张背面的一句，后面拿到相机的人和冲洗后看的人都看得到。\n"
         + CAM_SHOT_SPEC + camRecentShots(done.map(f => f.shot)) + "\n" + tripCastLines(roll.ids.filter(i => i !== "me"), roll.ids.indexOf("me") >= 0, uName),
       schemaHint: "{\"photo\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caption\":\"背面那句\"}",
