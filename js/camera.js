@@ -679,7 +679,7 @@
             h("div", { style: { position: "absolute", right: -20, top: -30, width: 110, height: 110, borderRadius: 55, background: "rgba(255,255,255,.12)" } }),
             h("div", { style: { flex: 1, minWidth: 0, position: "relative" } },
               h("div", { style: { fontSize: FS(17), fontWeight: 700, letterSpacing: ".06em" } }, zh),
-              h("div", { style: { fontSize: FS(11.5), opacity: .85, marginTop: 3 } }, sub)),
+              h("div", { style: { fontSize: FS(11.5), opacity: .85, marginTop: 3 } }, (typeof transShow === "function" ? transShow(sub) : sub))),
             h("div", { style: { width: 48, height: 48, borderRadius: 16, background: "rgba(255,255,255,.2)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, position: "relative" } }, ico(ic)))),
           roll.length ? rollSection(false) : null),
         h("input", { ref: hubFileRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; setBg(URL.createObjectURL(f)); setMode("live"); setPanel(""); } }));
@@ -703,10 +703,10 @@
       const card = (part, title, hint, kid) => h("div", { "data-wk": "camgencard", "data-part": part, style: { background: "#fff", borderRadius: 22, padding: "14px 14px 16px", marginBottom: 12, boxShadow: "0 10px 26px -18px rgba(160,60,110,.55)" } },
         h("div", { style: { display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 } },
           h("span", { style: { fontSize: FS(14.5), fontWeight: 600, color: INK, letterSpacing: ".04em" } }, title),
-          hint ? h("span", { style: { fontSize: FS(11), color: SUB } }, hint) : null), kid);
+          hint ? h("span", { style: { fontSize: FS(11), color: SUB } }, (typeof transShow === "function" ? transShow(hint) : hint)) : null), kid);
       const seg = (k, label, sub) => h("button", { key: k, "data-wk": "cambtn", "data-part": "who", "data-on": genWho === k ? "1" : "0", onClick: () => setGenWho(k),
         style: { flex: 1, padding: "10px 8px", borderRadius: 14, border: "1.5px solid " + (genWho === k ? PINK : "#f1e4ea"), background: genWho === k ? "#fff1f6" : "#fff", color: INK, textAlign: "center" } },
-        h("div", { style: { fontSize: FS(13.5), fontWeight: genWho === k ? 600 : 500 } }, label), h("div", { style: { fontSize: FS(10.5), color: SUB, marginTop: 2 } }, sub));
+        h("div", { style: { fontSize: FS(13.5), fontWeight: genWho === k ? 600 : 500 } }, label), h("div", { style: { fontSize: FS(10.5), color: SUB, marginTop: 2 } }, (typeof transShow === "function" ? transShow(sub) : sub)));
       return h("div", { "data-wk": "campage", "data-part": "gen", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg,#ffe3ee 0%,#fff6f9 38%,#fdfbfc 100%)", color: INK } },
         typeof Head === "function" ? h(Head, { zh: genMulti ? "多人合照" : "单人写真", bg: "transparent", onBack: () => switchMode("hub") }) : null,
         h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 16px 18px" } },

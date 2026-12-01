@@ -86,7 +86,7 @@ function AskSlipCard({ m, asker, clockId, money, onDecide, onVote, onResend, meN
   const day = m.ts ? (d => (d.getMonth() + 1) + "月" + d.getDate() + "日")(clockId !== undefined && typeof vDate === "function" ? vDate(m.ts, clockId) : new Date(m.ts)) : "";   // 聊天里的批条照这段聊天那只钟；网聊室没给 clockId，是现实
   const row = (label, body, key, extra) => h("div", { key, className: "flex", style: Object.assign({ borderTop: "1px solid " + t.line, padding: "7px 0", gap: 10, alignItems: "baseline" }, extra || {}) },
     h("span", { style: Object.assign({}, small, { width: 34, flexShrink: 0, letterSpacing: "0.15em" }) }, label),
-    h("div", { style: { flex: 1, minWidth: 0, wordBreak: "break-word" } }, body));
+    h("div", { style: { flex: 1, minWidth: 0, wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(body) : body)));
   const btn = (label, kind, onClick, key) => h("button", { key, onClick, className: "flex-1 active:opacity-70",
     style: { minHeight: 38, whiteSpace: "nowrap", padding: "0 4px", borderRadius: 4, fontFamily: F_DISPLAY, fontSize: fs(14), letterSpacing: "0.1em",
       color: kind === "solid" ? "#fff" : kind === "seal" ? SEAL : t.ink, background: kind === "solid" ? SEAL : "transparent",

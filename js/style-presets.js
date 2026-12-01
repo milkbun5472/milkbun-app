@@ -423,7 +423,7 @@
     const t0 = Date.now();
     try {
       text = String(await callAI(active, sys, [{ role: "user", content: scene.user }], {
-        maxTokens: want, stream: canStream, timeout: 300000
+        maxTokens: want, stream: canStream, timeout: 300000, logFrom: "文风预设"
       }) || "").trim();
     } catch (e) {
       const secs = Math.round((Date.now() - t0) / 1000);
@@ -432,7 +432,7 @@
       want = 8192;
       notes.push("这条线路不接受 " + tokensFor(minW || 600) + " 的 max_tokens，退到 " + want + " 重试");
       text = String(await callAI(active, sys, [{ role: "user", content: scene.user }], {
-        maxTokens: want, stream: canStream, timeout: 300000
+        maxTokens: want, stream: canStream, timeout: 300000, logFrom: "文风预设"
       }) || "").trim();
     }
 

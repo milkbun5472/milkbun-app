@@ -116,7 +116,8 @@ test("图片栏：聊天里的图只收引用、同一张只算一次、新的�
 test("图片拿回聊天里：照她发照片那样落一条同一个引用；本机图库的 img_ 图也真送去给大家看；旁观频道没有这颗", () => {
   const fs = require("fs"), ap = fs.readFileSync(__dirname + "/../js/app.js", "utf8"), cs = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
   assert.match(ap, /pushGroupRich\(_g\.id, \{ role: "user", kind: "photo", imageRef: g\.ref, photoMode: "real"/);
-  assert.match(ap, /String\(ref\)\.indexOf\("img_"\) === 0 && typeof idbImgGet === "function"/);
+  // 取图收进公共的 imageRefToDataUrl（2026-11-29）：img_ 走照片仓那一支
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "js", "engine.js"), "utf8"), /if \(typeof idbImgGet === "function"\) \{ const blob = await idbImgGet\(r\);/);
   assert.match(ap, /spectate: groupSpectating\(_g\)/);
   assert.match(cs, /!spectate \? h\("button", \{ "data-wk": "chfgalrecall"/);
   assert.match(cs, /function ChfGalleryPage\(/);

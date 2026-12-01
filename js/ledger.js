@@ -453,7 +453,7 @@
   // 整页壳：外壳铺底，顶栏透明（mobile-ui-layout §3.5）
   const ledgerPage = (sk, title, onBack, right, body, footer, extra) => h("div", { "data-wk": "ledgerpage", "data-part": "cells", className: "h-full flex flex-col", style: Object.assign({}, sk.page, extra || {}) },
     h(Head, { zh: title, onBack: onBack, ink: sk.ink, bg: "transparent", noLine: true, right: right || null }),
-    h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { overscrollBehavior: "contain" } }, body),
+    h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { overscrollBehavior: "contain" } }, (typeof transShow === "function" ? transShow(body) : body)),
     footer || null);
 
   // ============================================================
@@ -547,7 +547,7 @@
           "· 各角色以第一人称盘点。需要第三人称时，使用条目里的「应用称呼」或姓名。严禁『看了一眼没说什么』这类空话。\n\n" +
           "【上月账单】\n" + statLines.join("\n") + "\n\n【要盘点的角色】\n" + block +
           "\n\n【输出】只输出 JSON，comments 与角色顺序一一对应、数量一致：{\"comments\":[{\"name\":\"角色名\",\"text\":\"这位角色的月度盘点\"}]}。别加解释、别加代码块。";
-        const raw = await callAI(props.active, sys, [{ role: "user", content: "开始盘点。" }], { biFor: vis.map(id => props.characters.find(x => x.id === id)), maxTokens: 14000 });
+        const raw = await callAI(props.active, sys, [{ role: "user", content: "开始盘点。" }], { biFor: vis.map(id => props.characters.find(x => x.id === id)), maxTokens: 14000, logFrom: "记账" });
         const pd = extractJSON(raw) || {};
         const arr = Array.isArray(pd.comments) ? pd.comments : [];
         const cmts = list.map((it, i) => { const byName = arr.find(r => r && String(r.name || "").trim() === it.name); const r = byName || arr[i]; const txt = r && (r.text || r.comment) ? String(r.text || r.comment).trim() : ""; return { charId: it.id, charName: it.name, text: txt, ts: Date.now() }; }).filter(x => x.text);
@@ -593,7 +593,7 @@
           "· 各角色以第一人称说。需要第三人称时，使用条目里的「应用称呼」或姓名。\n\n" +
           "【这一年】\n" + stat + "\n\n【要说话的角色】\n" + block +
           "\n\n【输出】只输出 JSON，comments 与角色顺序一一对应、数量一致：{\"comments\":[{\"name\":\"角色名\",\"text\":\"这位角色说的话\"}]}。别加解释、别加代码块。";
-        const raw = await callAI(props.active, sys, [{ role: "user", content: "开始。" }], { biFor: vis.map(id => props.characters.find(x => x.id === id)), maxTokens: 14000 });
+        const raw = await callAI(props.active, sys, [{ role: "user", content: "开始。" }], { biFor: vis.map(id => props.characters.find(x => x.id === id)), maxTokens: 14000, logFrom: "记账" });
         const pd = extractJSON(raw) || {}, arr = Array.isArray(pd.comments) ? pd.comments : [];
         const cmts = list.map((it, i) => { const r = arr.find(x => x && String(x.name || "").trim() === it.name) || arr[i]; const txt = r && (r.text || r.comment) ? String(r.text || r.comment).trim() : ""; return { charId: it.id, charName: it.name, text: txt, ts: Date.now() }; }).filter(x => x.text);
         if (!cmts.length) { props.toast && props.toast("TA 们这次没说出来，等会儿再试"); return; }
@@ -1016,7 +1016,7 @@
       sk.id === "glass" ? null : teeth(true),
       h("div", { style: { background: PAPER, backgroundImage: "repeating-linear-gradient(180deg, rgba(0,0,0,.018) 0 1px, transparent 1px 3px)", padding: "14px 18px 14px" } },
         h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(16px * var(--app-fs, 1))", fontWeight: 800, letterSpacing: ".1em", color: "#2d2c36" } }, title),
-        sub ? h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#8f8c98", marginTop: 3, letterSpacing: ".12em" } }, sub) : null,
+        sub ? h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#8f8c98", marginTop: 3, letterSpacing: ".12em" } }, (typeof transShow === "function" ? transShow(sub) : sub)) : null,
         no ? h("div", { style: { textAlign: "center", fontFamily: DIGIT, fontSize: "calc(10px * var(--app-fs, 1))", color: "#a09daa", marginTop: 3, letterSpacing: ".1em" } }, "No." + String(no).toUpperCase().slice(-8)) : null,
         h("div", { style: { borderTop: "1px dashed rgba(60,60,80,.3)", margin: "12px 0 8px" } }),
         children,
@@ -1134,7 +1134,7 @@
         const row = (label, val, note, key, first) => h("div", { key, style: { flex: 1, textAlign: "center", padding: "2px 4px", borderLeft: first ? "none" : "1px solid " + LINE } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: sk.sub, marginBottom: 3 } }, label),
           h("div", { style: numStyle(sk, 14.5) }, fmtMoney(val, cur)),
-          note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: sk.sub, marginTop: 2 } }, note) : null);
+          note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: sk.sub, marginTop: 2 } }, (typeof transShow === "function" ? transShow(note) : note)) : null);
         return h("div", { "data-ledger-daily": true, className: pnlCls, style: Object.assign({ display: "flex", padding: "12px 6px", marginBottom: 14 }, pnl), "data-wk": "ldgcurview", "data-part": "r3" },
           todayExp != null ? row("今天花了", todayExp, "", "today", true) : null,
           row("日均支出", da.avg, "按 " + da.days + " 天算", "avg", todayExp == null),
@@ -1421,7 +1421,7 @@
     const vis = (settings.visibleTo || []).length;
     const row = (label, note, onClick, first) => h("button", { onClick, className: "w-full flex items-center active:opacity-70", style: { minHeight: 52, padding: "0 16px", borderTop: first ? "none" : "1px solid " + sk.line }, "data-wk": "ldgmeviewbtn", "data-part": "1" },
       h("span", { style: { flex: 1, textAlign: "left", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", fontWeight: 600, color: sk.ink } }, label),
-      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: sk.sub, marginRight: 6 } }, note),
+      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: sk.sub, marginRight: 6 } }, (typeof transShow === "function" ? transShow(note) : note)),
       h("span", { style: { color: sk.fog } }, "›"));
     // 第四页照她给的素材做（2026-09-29）：标题、两张皮肤预览、四个设置图标、右边一列书签都是她出的图；
     //   皮肤名、选中的粉框、编号和英文小字是代码印的
@@ -1437,7 +1437,7 @@
         h("span", { style: { flex: 1, minWidth: 0, textAlign: "left" } },
           h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", fontWeight: 700, color: sk.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, label),
           h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: "2px", color: sk.fog, marginTop: 2 } }, en)),
-        h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: sk.sub, marginRight: 4, whiteSpace: "nowrap", flexShrink: 0 } }, note),
+        h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: sk.sub, marginRight: 4, whiteSpace: "nowrap", flexShrink: 0 } }, (typeof transShow === "function" ? transShow(note) : note)),
         h("span", { style: { color: sk.fog } }, "›"));
       return h("div", { className: "px-5 pb-8 lg-me", style: { position: "relative", overflow: "clip" }, "data-wk": "ldgmeview" },
         h("style", null, PNL_CSS),

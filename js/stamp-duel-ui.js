@@ -211,7 +211,7 @@
   const secTitle = (c, glyph, title, note) => h("div", { className: "flex items-center", style: { gap: 9, marginBottom: 9 } },
     h("span", { style: { width: 24, height: 28, padding: 2, flexShrink: 0, background: perf(PAPER), transform: "rotate(-6deg)", filter: "drop-shadow(0 1px 2px rgba(47,42,34,.25))" } },
       h("span", { style: { display: "flex", width: "100%", height: "100%", alignItems: "center", justifyContent: "center", background: c, color: "#fff", fontFamily: FD, fontSize: fz(11) } }, glyph)),
-    h("span", { style: { fontFamily: FD, fontSize: fz(15), color: INK } }, title), note ? h("span", { style: { marginLeft: "auto", fontSize: fz(11), color: SUB } }, note) : null);
+    h("span", { style: { fontFamily: FD, fontSize: fz(15), color: INK } }, title), note ? h("span", { style: { marginLeft: "auto", fontSize: fz(11), color: SUB } }, (typeof transShow === "function" ? transShow(note) : note)) : null);
   // 顶上那一排数字格
   const statRow = (list, c) => h("div", { className: "flex", style: { gap: 8, marginBottom: 12 } }, list.map(([k, v, c2]) => h("div", { key: k, style: { flex: 1, minWidth: 0, padding: "7px 10px 6px", borderRadius: 6, background: "linear-gradient(#fffdf8, #f6eedc)", boxShadow: "0 1px 5px rgba(47,42,34,.12)", borderBottom: "2px solid " + (c2 || c) } },
     h("div", { style: { fontSize: fz(10), color: SUB, letterSpacing: ".1em" } }, k), h("div", { style: { fontFamily: FD, fontSize: fz(17), color: c2 || c, lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, v))));
@@ -360,7 +360,7 @@
   const Seal = (label, hp, max, color, sub) => h("div", { "data-wk": "duelhp", className: "flex items-center", style: { gap: 8, fontFamily: F, color: INK, margin: "4px 2px" } },
     h("div", { style: { width: 26, height: 26, borderRadius: 999, background: "radial-gradient(circle at 35% 30%, " + color + "dd, " + color + ")", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FD, fontSize: fz(11), boxShadow: "0 1px 3px rgba(0,0,0,.25)" } }, label.slice(0, 1)),
     h("div", { className: "flex-1 min-w-0" },
-      h("div", { className: "flex", style: { fontSize: fz(11.5), justifyContent: "space-between" } }, h("span", null, label, sub ? h("span", { style: { color: SUB, marginLeft: 6, fontSize: fz(10.5) } }, sub) : null), h("span", { style: { fontFamily: FD } }, Math.max(0, hp) + " / " + max)),
+      h("div", { className: "flex", style: { fontSize: fz(11.5), justifyContent: "space-between" } }, h("span", null, label, sub ? h("span", { style: { color: SUB, marginLeft: 6, fontSize: fz(10.5) } }, (typeof transShow === "function" ? transShow(sub) : sub)) : null), h("span", { style: { fontFamily: FD } }, Math.max(0, hp) + " / " + max)),
       h("div", { style: { height: 5, borderRadius: 3, marginTop: 3, background: "rgba(47,42,34,.12)", overflow: "hidden" } }, h("div", { style: { width: Math.max(0, 100 * hp / max) + "%", height: "100%", background: color, transition: "width .4s" } }))));
   const btn = (bg, fg, line) => ({ padding: "7px 14px", borderRadius: 4, background: bg, color: fg, border: line ? "1px solid " + line : "none", fontFamily: F, fontSize: fz(12.5) });
 
@@ -375,7 +375,7 @@
           h("div", { style: { fontFamily: FD, fontSize: fz(17), lineHeight: 1.1 } }, v), h("div", { style: { fontSize: fz(9.5), color: SUB, letterSpacing: ".1em" } }, k));
         const sec = (tag, c, title, body) => h("div", { style: { display: "flex", gap: 10, padding: "9px 0", borderTop: "1px dashed rgba(47,42,34,.16)" } },
           h("div", { style: { width: 34, flexShrink: 0, paddingTop: 1 } }, h("div", { style: { width: 34, height: 34, borderRadius: 999, border: "1.5px solid " + c, color: c, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FD, fontSize: fz(11), transform: "rotate(-8deg)", background: "rgba(255,255,255,.5)" } }, tag)),
-          h("div", { className: "min-w-0", style: { flex: 1 } }, title ? h("div", { style: { fontFamily: FD, fontSize: fz(13.5), color: c } }, title) : null, h("div", { style: { fontSize: fz(12), color: INK, lineHeight: 1.6 } }, body)));
+          h("div", { className: "min-w-0", style: { flex: 1 } }, title ? h("div", { style: { fontFamily: FD, fontSize: fz(13.5), color: c } }, title) : null, h("div", { style: { fontSize: fz(12), color: INK, lineHeight: 1.6 } }, (typeof transShow === "function" ? transShow(body) : body))));
         return h("div", { "data-wk": "duelinfo", onClick: () => setInfo(null), style: { position: "absolute", inset: 0, zIndex: 30, background: "rgba(30,24,18,.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 } },
           h("div", { onClick: e => e.stopPropagation(), style: { position: "relative", width: "100%", maxWidth: 350, maxHeight: "86%", display: "flex", flexDirection: "column", borderRadius: 6, background: PAPER, fontFamily: F, color: INK, boxShadow: "0 14px 36px rgba(0,0,0,.35)", overflow: "hidden" } },
             h("div", { style: { height: 7, flexShrink: 0, background: AIRMAIL } }),
@@ -728,7 +728,7 @@
         h("div", { style: { position: "absolute", left: 12, top: 12, width: 50, height: 58, padding: 3, background: perf(PAPER), transform: "rotate(-6deg)", filter: "drop-shadow(0 2px 3px rgba(47,42,34,.25))" } },
           h("div", { style: { width: "100%", height: "100%", background: color, color: "#fff", fontFamily: FD, fontSize: fz(24), display: "flex", alignItems: "center", justifyContent: "center" } }, glyph)),
         h("div", { style: { fontFamily: FD, fontSize: fz(17), color } }, title),
-        h("div", { style: { fontSize: fz(11.5), color: SUB, lineHeight: 1.7, marginTop: 3 } }, desc)));
+        h("div", { style: { fontSize: fz(11.5), color: SUB, lineHeight: 1.7, marginTop: 3 } }, (typeof transShow === "function" ? transShow(desc) : desc))));
     // 陪打的人帮你挑卡组（她 2026-11-08）：TA 自己 + 跟 TA 最近的一个人，再点名一张 TA 这周最想带的卡；不花调用
     const taDeck = () => {
       if (!coachId) return null;
@@ -753,9 +753,9 @@
       style: { display: "block", marginBottom: 14, padding: 0, borderRadius: 6, overflow: "hidden", background: PAPER, boxShadow: "0 3px 10px rgba(47,42,34,.18)", border: "1px solid " + color + "55", color: INK } },
       h("div", { style: { height: 6, background: AIRMAIL } }),
       h("div", { style: { position: "relative", padding: "14px 16px 14px" } },
-        h("div", { style: { position: "absolute", right: 14, top: 12, width: 42, height: 42, borderRadius: 999, background: "radial-gradient(circle at 35% 30%, " + color + "cc, " + color + ")", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FD, fontSize: fz(12), transform: "rotate(-8deg)", boxShadow: "0 2px 4px rgba(0,0,0,.25)" } }, sub),
+        h("div", { style: { position: "absolute", right: 14, top: 12, width: 42, height: 42, borderRadius: 999, background: "radial-gradient(circle at 35% 30%, " + color + "cc, " + color + ")", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FD, fontSize: fz(12), transform: "rotate(-8deg)", boxShadow: "0 2px 4px rgba(0,0,0,.25)" } }, (typeof transShow === "function" ? transShow(sub) : sub)),
         h("div", { style: { fontFamily: FD, fontSize: fz(18), color, marginRight: 52 } }, title),
-        h("div", { style: { fontSize: fz(12), color: SUB, lineHeight: 1.7, marginTop: 4, marginRight: 40 } }, desc)));
+        h("div", { style: { fontSize: fz(12), color: SUB, lineHeight: 1.7, marginTop: 4, marginRight: 40 } }, (typeof transShow === "function" ? transShow(desc) : desc))));
     // 守城挑档（她 2026-11-08「后面难度比我的卡都高我怎么赢」→ 固定难度档）
     // 小物册（她 2026-11-08）：按人分页；上面写攒了几个没拆的包裹，点「拆一个」花一次调用
     if (!st && mode === "shop") {
@@ -1182,7 +1182,7 @@
       const sw = (on, fn, wk) => h("button", { "data-wk": wk, "data-on": on ? "1" : "0", role: "switch", "aria-checked": on, onClick: fn, style: { flexShrink: 0, width: 46, height: 26, borderRadius: 999, background: on ? GREEN : "rgba(47,42,34,.2)", position: "relative", transition: "background .2s" } },
         h("span", { style: { position: "absolute", top: 3, left: on ? 23 : 3, width: 20, height: 20, borderRadius: 999, background: "#fff", transition: "left .2s", boxShadow: "0 1px 3px rgba(0,0,0,.25)" } }));
       const rowOf = (c, k, label, note, wk) => { const on = ChatLink.of(c.id)[k]; return h("div", { className: "flex items-center", style: { gap: 10, padding: "6px 0" } },
-        h("div", { className: "flex-1", style: { minWidth: 0 } }, h("div", { style: { fontSize: fz(12.5) } }, label), h("div", { style: { fontSize: fz(10.5), color: SUB, lineHeight: 1.5 } }, note)),
+        h("div", { className: "flex-1", style: { minWidth: 0 } }, h("div", { style: { fontSize: fz(12.5) } }, label), h("div", { style: { fontSize: fz(10.5), color: SUB, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(note) : note))),
         sw(on, () => { ChatLink.set(c.id, k, !on); tkBump(x => x + 1); }, wk)); };
       return shell([
         h(Head, { key: "hd", zh: "谁能在聊天里提", bg: "transparent", ink: INK, onBack: () => setMode("") }),
@@ -1325,7 +1325,7 @@
       const card = (m, title, desc, c) => { const b = raidBest(m);
         return h("button", { key: m, "data-wk": "duelraidgo", "data-mode": m, onClick: () => startRaid(m), className: "w-full text-left active:scale-[.99]", style: { display: "block", marginBottom: 12, padding: "14px 16px", borderRadius: 6, background: PAPER, boxShadow: "0 2px 8px rgba(47,42,34,.12)", borderLeft: "4px solid " + c, color: INK } },
           h("div", { style: { fontFamily: FD, fontSize: fz(17), color: c } }, title),
-          h("div", { style: { fontSize: fz(12), color: SUB, lineHeight: 1.7, marginTop: 4 } }, desc),
+          h("div", { style: { fontSize: fz(12), color: SUB, lineHeight: 1.7, marginTop: 4 } }, (typeof transShow === "function" ? transShow(desc) : desc)),
           h("div", { style: { fontSize: fz(11.5), marginTop: 6, color: b.dealt ? "#b8862a" : SUB } }, b.dealt ? "最高 " + b.dealt + " 伤害" + (m === "endless" ? "，撑了 " + b.turn + " 回合" : "") : "还没打过")); };
       return shell([
         h(Head, { key: "hd", zh: "积压件", bg: "transparent", ink: INK, onBack: () => setMode(""), right: guideBtn }),
@@ -1747,7 +1747,7 @@ h("div", { style: { transform: "skewX(12deg)", display: "flex", alignItems: "cen
             h("div", { style: { position: "absolute", left: "50%", top: -18, transform: "translateX(-50%) rotate(-6deg)", width: 40, height: 40, borderRadius: 999,
               background: "radial-gradient(circle at 35% 30%, " + c + "cc, " + c + ")", boxShadow: "0 2px 4px rgba(0,0,0,.3), inset 0 -2px 3px rgba(0,0,0,.25)", color: "#fff",
               display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FD, fontSize: fz(11) } }, tag),
-            sub ? h("div", { style: { fontFamily: F, fontSize: fz(10.5), color: SUB, letterSpacing: ".2em", marginBottom: 2 } }, sub) : null,
+            sub ? h("div", { style: { fontFamily: F, fontSize: fz(10.5), color: SUB, letterSpacing: ".2em", marginBottom: 2 } }, (typeof transShow === "function" ? transShow(sub) : sub)) : null,
             h("div", { style: { fontFamily: FD, fontSize: fz(kind === "event" ? 15 : 18), color: c, lineHeight: 1.45 } }, head),
             banner.line ? h("div", { style: { margin: "8px auto 0", maxWidth: "92%", paddingTop: 8, borderTop: "1px solid " + c + "33", fontFamily: FD, fontStyle: "italic", fontSize: fz(12.5), color: "#5a4f40", lineHeight: 1.7 } }, "「", (typeof transShow === "function" ? transShow(banner.line) : banner.line), "」") : null)); })() : null,
       over ? h("div", { key: "ft", "data-wk": "duelover", className: "shrink-0 px-4", style: { paddingTop: 12, paddingBottom: "calc(12px + env(safe-area-inset-bottom) * 0.4)", fontFamily: F, color: INK, borderTop: "1px solid rgba(47,42,34,.18)", background: "rgba(251,246,234,.92)" } },
@@ -1832,7 +1832,7 @@ h("div", { style: { transform: "skewX(12deg)", display: "flex", alignItems: "cen
             else if (bu) tip = bu.charge >= bu.need ? "「" + bu.name + "」章攒满了，点「盖章」放大招" : "「" + bu.name + "」章 " + bu.charge + "/" + bu.need + "，攒满才能盖；点旁边空格能挪过去";
             // 通用那句只在第一回合说，之后不再占地方
             else if (me.hand.length && st.turn <= 1) tip = "点一张手里的票，再点上面的空格贴上去；贴完点「寄出」，" + (st.blind ? "对面再动手" : "每张票底下写着它这回合干什么，红框是你要挨打的、绿框是你能打到的");
-            return tip ? h("div", { "data-wk": "dueltip", className: "px-3", style: { marginBottom: 5, fontSize: fz(11), color: GREEN, lineHeight: 1.5 } }, tip) : null; })(),
+            return tip ? h("div", { "data-wk": "dueltip", className: "px-3", style: { marginBottom: 5, fontSize: fz(11), color: GREEN, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(tip) : tip)) : null; })(),
           h("div", { className: "flex items-center px-3", style: { gap: 8, marginBottom: 6, fontSize: fz(12) } },
             h("span", { "data-wk": "duelglue", className: "flex items-center", style: { gap: 3 } }, "胶水", Array.from({ length: Math.max(me.postage, 0) }, (_, k) => h("i", { key: k, style: { width: 8, height: 10, borderRadius: "50% 50% 50% 50% / 60% 60% 40% 40%", background: "#d9a441" } })), me.postage ? null : h("span", { style: { color: SUB } }, " 0")),
             h("span", { className: "flex-1" }),
