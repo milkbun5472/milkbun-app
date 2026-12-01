@@ -10,5 +10,5 @@ test("SSR 一次写完：篇幅放在指令最后，节中小选择放后面", (
 });
 test("SSR 选项是她心里的念头，前面停在要她拿主意的情境里", () => {
   const a = app.indexOf("const stampWriteSSR = async"), b = app.indexOf("schemaHint:", a), ins = app.slice(a, b);
-  assert.match(ins, /【选项】[^"]*她心里冒出来的几个念头[^"]*由她自己从选项里挑/);
+  assert.match(ins, /【选项】[^"]*也可以是你真的问了她一句、选项就是她的几种回法[^"]*底下那几个选项留给她自己看/);
 });
