@@ -136,7 +136,7 @@ test("一次交几包：按内存卡预算，成了才打勾", () => {
   assert.ok(/const SHARE_BATCH_BYTES = /.test(app), "没有预算");
   assert.ok(/const canShareBatch = /.test(app) && /const shareBatchCount = /.test(app), "没算这回能交几包");
   const i = app.indexOf("const doExportMediaShareBatch = ");
-  const j = app.indexOf("const buildMediaChunks = ", i);
+  const j = app.indexOf("const MEDIA_FLUSH = ", i);
   assert.ok(i > 0 && j > i, "抠不出 doExportMediaShareBatch");
   const seg = app.slice(i, j);
   assert.ok(/if \(via !== "shared"\)/.test(seg), "面板没收下也当成存好了");
@@ -145,12 +145,17 @@ test("一次交几包：按内存卡预算，成了才打勾", () => {
 });
 
 // 她 2026-11-30：「我点存 300mb 的直接 crash 了」——整包拼成一条 JS 字符串，堆扛不住
-test("大包不许先拼成一条字符串，一块一块交给 Blob", () => {
-  assert.ok(/const buildMediaChunks = async \(partNo, box\) => \{/.test(app), "没有一块一块攒的那一份");
-  assert.ok(/const chunks = \[JSON\.stringify\(head\)\.slice\(0, -1\)\]/.test(app), "没把包头和图分开写");
-  assert.ok(/rows\[i\]\[1\] = null;/.test(app), "攒完不放手，堆里留着第二份");
+// 她 2026-11-30 连崩两次：先是整包 stringify，再是「一数组字符串」——
+// 数组里的字符串照样在堆上。只有边拼边甩成 Blob 才真的下得了内存。
+test("大包边拼边甩：一张图写一张丢一张，攒够就封成 Blob", () => {
+  assert.ok(/const MEDIA_FLUSH = /.test(app), "没有攒多少就落盘的闸");
+  assert.ok(/blobs\.push\(new Blob\(buf/.test(app), "攒够了没封成 Blob");
+  assert.ok(/bufLen >= MEDIA_FLUSH/.test(app), "攒多少没有上限");
+  assert.ok(/d = await blobToDataUrl\(x\.b\)/.test(app) && /\n\s*d = null;/.test(app), "读出来的那张没当场丢掉");
   assert.ok(!/JSON\.stringify\(out\)/.test(app), "还在整包 stringify");
-  assert.ok(/new File\(chunks, name/.test(app), "没交给 Blob 拼");
+  assert.ok(!/const chunks = \[JSON\.stringify\(head\)/.test(app), "还在攒一数组字符串");
+  assert.ok(!/bags\[x\.src\]\.push/.test(app), "还在先把整包的图全读出来");
+  assert.ok(/new File\(blobs, name/.test(app), "最后没拿这些 Blob 拼成文件");
   assert.ok((app.match(/kind: "media", version: 1/g) || []).length === 1, "做包的写法又抄了第二份");
 });
 

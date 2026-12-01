@@ -37106,30 +37106,44 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 一包的名字和正文。⚠️不许把整包先拼成一条 JS 字符串（她 2026-11-30 点「一包 300MB」当场崩）：
   //   300MB 的图 base64 之后约 400MB，再 JSON.stringify 一次又是一份，手机的 JS 堆当场没气。
   //   改成一块一块攒进数组、最后交给 Blob：每一块落在磁盘上，堆里任何时候只有一张图那么大。
-  const buildMediaChunks = async (partNo, box) => {
+  // 做出一包的文件。⚠️两条都踩过（她 2026-11-30，300MB 连崩两次）：
+  //   ① 整包 JSON.stringify 成一条字符串——堆里当场多出一份几百 MB；
+  //   ② 换成「一数组字符串」也一样：数组里的字符串还是在堆上，要等 new File 那一刻才落盘。
+  //   真正管用的是【边拼边甩】：一张图读一张、写一张、当场丢掉，攒够 4MB 就封成一小块 Blob。
+  //   Blob 是落在磁盘上的，所以不管这一包是 300MB 还是 1GB，堆里始终只有几 MB。
+  const MEDIA_FLUSH = 4 * 1024 * 1024;
+  const buildMediaFile = async (partNo, box) => {
     const parts = mediaPartsOf(box);
+    const rows = parts[partNo - 1];
+    if (!rows) return null;
     const isNew = box.mode === "new";
+    const blobs = []; let buf = [], bufLen = 0;
+    const put = str => {
+      buf.push(str); bufLen += str.length;
+      if (bufLen >= MEDIA_FLUSH) { blobs.push(new Blob(buf, { type: "application/json" })); buf = []; bufLen = 0; }
+    };
     const head = { __archive: 1, kind: "media", version: 1, id: box.id, part: partNo, parts: parts.length, exportedAt: Date.now(),
       album: partNo === 1 ? box.album : [] };
-    const chunks = [JSON.stringify(head).slice(0, -1)];   // 去掉收尾的 }，后面接着往里写
-    const bags = { vault: [], selfies: [], videos: [] };
-    for (const x of parts[partNo - 1]) { try { bags[x.src].push([x.k, await blobToDataUrl(x.b)]); } catch (e) {} }
+    put(JSON.stringify(head).slice(0, -1));           // 去掉收尾的 }，后面接着往里写
     for (const src of ["vault", "selfies", "videos"]) {
-      chunks.push(',' + JSON.stringify(src) + ':{');
-      const rows = bags[src];
-      for (let i = 0; i < rows.length; i++) {
-        chunks.push((i ? ',' : '') + JSON.stringify(rows[i][0]) + ':' + JSON.stringify(rows[i][1]));
-        rows[i][1] = null;   // 这一张已经进了 chunks，堆里不再留第二份
+      put("," + JSON.stringify(src) + ":{");
+      let first = true;
+      for (const x of rows) {
+        if (x.src !== src) continue;
+        let d = null;
+        try { d = await blobToDataUrl(x.b); } catch (e) { d = null; }
+        if (d == null) continue;
+        put((first ? "" : ",") + JSON.stringify(x.k) + ":" + JSON.stringify(d));
+        d = null;                                      // 这一张已经甩出去了，堆里不留第二份
+        first = false;
       }
-      chunks.push('}');
+      put("}");
     }
-    chunks.push('}');
-    return { name: "archive-media-" + new Date().toISOString().slice(0, 10) + (isNew ? "-new" : "") + "-" + partNo + "of" + parts.length + ".json",
-      chunks: chunks };
-  };
-  const buildMediaFile = async (partNo, box) => {
-    const { name, chunks } = await buildMediaChunks(partNo, box);
-    try { return new File(chunks, name, { type: "application/json" }); } catch (e) { return null; }
+    put("}");
+    if (buf.length) blobs.push(new Blob(buf, { type: "application/json" }));
+    buf = null;
+    const name = "archive-media-" + new Date().toISOString().slice(0, 10) + (isNew ? "-new" : "") + "-" + partNo + "of" + parts.length + ".json";
+    try { return new File(blobs, name, { type: "application/json" }); } catch (e) { return null; }
   };
   const doExportMedia = async (partNo, boxIn) => {
     const box = boxIn || mediaParts;
