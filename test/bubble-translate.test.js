@@ -80,7 +80,7 @@ test("缓存要记住是谁翻的，而且认得旧格式", () => {
   const get = engine.slice(engine.indexOf("function transCacheGet"), engine.indexOf("function transCachePut"));
   assert.match(get, /typeof v === "string" \? \{ zh: v, by: "" \}/, "v55.99 存的是裸字符串，不能读崩");
   const put = engine.slice(engine.indexOf("function transCachePut"), engine.indexOf("const TRANS_LANG_CODE"));
-  assert.match(put, /\{ zh: zh, by: by \|\| "" \}/);
+  assert.match(put, /\{ zh: zh, by: by \|\| ""(?:, u: Date\.now\(\))? \}/);
   assert.match(put, /TRANS_CACHE_MAX/, "缓存要有上限，别把 localStorage 撑爆");
 });
 

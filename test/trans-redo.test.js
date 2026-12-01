@@ -14,7 +14,7 @@ test("长文切块那条也把 fresh 往下传", () => {
 test("译文缓存走 loadJSON／saveJSON，不直接碰 localStorage（x_ 键开机会搬进 IDB）", () => {
   const a = e.indexOf("function transCacheGet"), b = e.slice(a, e.indexOf("// translatableLang 已经判出语种了", a));
   assert.ok(!/localStorage\.(getItem|setItem)\(TRANS_CACHE_KEY/.test(b));
-  assert.match(e, /_transMem = loadJSON\(TRANS_CACHE_KEY, \{\}\)/); assert.match(b, /saveJSON\(TRANS_CACHE_KEY, _transBox\(\)\)/);
+  assert.match(e, /_transMem = loadJSON\(TRANS_CACHE_KEY, \{\}\)/); assert.match(e, /saveJSON\(TRANS_CACHE_KEY, _transBox\(\)\)/);
 });
 test("译文缓存放到 3000 条、内存一份攒着写；不进云存档", () => {
   assert.match(e, /const TRANS_CACHE_MAX = 3000;/);
@@ -55,4 +55,15 @@ test("朋友圈、论坛：翻成了写回自己身上，攒一下再写", () =>
   assert.match(ui, /const STXo = \(who, v\) =>/);
   assert.equal((c.match(/h\(MomentCommentText, \{ cm: cm, momId: m\.id \}\)/g) || []).length, 2);
   assert.equal((c.match(/window\.__saveMomZh\(m\.id, null, z\)/g) || []).length, 2);
+});
+test("共用译文缓存按「多久没用」挤，最近看过的留着", () => {
+  const a = e.indexOf("const TRANS_CACHE_MAX"), b = e.indexOf("// translatableLang 已经判出语种了", a);
+  const store = {}; let now = 1000;
+  const fn = new Function("loadJSON", "saveJSON", "_looksChinese", "Date", "setTimeout", "clearTimeout", e.slice(a, b).replace("const TRANS_CACHE_MAX = 3000;", "const TRANS_CACHE_MAX = 3;") + "\nreturn { transCacheGet, transCachePut };")(
+    () => store, () => true, () => true, { now: () => now }, () => 0, () => {});
+  fn.transCachePut("a", "甲"); now += 10; fn.transCachePut("b", "乙"); now += 10; fn.transCachePut("c", "丙");
+  now += 4000000; assert.ok(fn.transCacheGet("a"), "看了一眼 a");
+  now += 10; fn.transCachePut("d", "丁");
+  assert.ok(fn.transCacheGet("a"), "最近看过的 a 不该被挤掉");
+  assert.equal(fn.transCacheGet("b"), null, "最久没用的 b 先走");
 });

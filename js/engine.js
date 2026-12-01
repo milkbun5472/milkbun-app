@@ -10202,6 +10202,10 @@ const TRANS_CACHE_MAX = 3000;
 // 内存里留一份，写盘攒一下再写：一屏几十句同时翻完，不必每句都把整份重写一遍
 let _transMem = null, _transSaveT = 0;
 function _transBox() { if (!_transMem) { try { _transMem = loadJSON(TRANS_CACHE_KEY, {}) || {}; } catch (e) { _transMem = {}; } } return _transMem; }
+function _transSaveSoon(ms) { clearTimeout(_transSaveT); _transSaveT = setTimeout(() => { try { saveJSON(TRANS_CACHE_KEY, _transBox()); } catch (e) {} }, ms || 800); }
+// 挤谁按「多久没人看了」，不按「哪条最早翻的」（她 2026-12-01「继续吧来都来了」）：日记、查手机、情侣空间这些零碎地方没法一处处把译文写回原处，
+//   就让最近还在看的那些永远留着——u 是这条最后一次被用到的时间，读到时顺手更新（一小时内不重复记，免得一翻页就写盘）
+const TRANS_TOUCH_GAP = 3600000;
 function _transKey(text) {
   const s = String(text || "");
   let h = 5381;
@@ -10211,9 +10215,11 @@ function _transKey(text) {
 // 缓存值有两种形状：v55.99 存的是裸字符串，现在存 {zh, by}。读的时候都认。
 function transCacheGet(text) {
   try {
-    const v = _transBox()[_transKey(text)];
+    const box = _transBox(), key = _transKey(text), v = box[key];
     if (!v) return null;
     const row = typeof v === "string" ? { zh: v, by: "" } : v;
+    const now = Date.now();
+    if (!(row.u > now - TRANS_TOUCH_GAP)) { box[key] = { ...row, u: now }; _transSaveSoon(5000); }
     // ⚠️存过的也要过同一道闸（她 2026-09-14：日文被翻成英文，而且【存下来了】，
     //   于是同一句下次点开还是那个英文）。坏的当作没有，下次自己会重翻一遍——
     //   不用她去手点「清缓存」，这一条自己就会愈合。
@@ -10229,10 +10235,14 @@ function transCachePut(text, zh, by) {
   try {
     // 走 loadJSON／saveJSON、内存一份（2026-12-01）：真正的病是上面那个 400 条上限被线下一句一条挤爆，不是存的位置
     const m = _transBox();
-    m[_transKey(text)] = { zh: zh, by: by || "" };
+    m[_transKey(text)] = { zh: zh, by: by || "", u: Date.now() };
     const keys = Object.keys(m);
-    if (keys.length > TRANS_CACHE_MAX) keys.slice(0, keys.length - TRANS_CACHE_MAX).forEach(k => delete m[k]);
-    clearTimeout(_transSaveT); _transSaveT = setTimeout(() => { try { saveJSON(TRANS_CACHE_KEY, _transBox()); } catch (e) {} }, 800);
+    if (keys.length > TRANS_CACHE_MAX) {
+      // 最久没被用到的先走；老的那几条没有 u，当作最久
+      const useOf = k => { const v = m[k]; return v && typeof v === "object" ? Number(v.u) || 0 : 0; };
+      keys.sort((a, b) => useOf(a) - useOf(b)).slice(0, keys.length - TRANS_CACHE_MAX).forEach(k => delete m[k]);
+    }
+    _transSaveSoon(800);
   } catch (e) {}
 }
 // translatableLang 已经判出语种了，直接给免费接口用（它们的 auto 检测都不太靠谱）
