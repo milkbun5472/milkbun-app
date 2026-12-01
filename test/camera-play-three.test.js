@@ -84,3 +84,7 @@ test("巡演台上几个人轮着说（mcs），安可、台下写成散场后�
   assert.match(body, /encore 是散场后台下的观众跟朋友讲起这一站安可的那几句/);
   assert.match(story, /s\.done\.mcs && s\.done\.mcs\.length \? s\.done\.mcs/);
 });
+test("巡演谢幕也轮着说（speeches）", () => {
+  assert.match(app, /speeches 是谢幕时在台上说的最后的话/);
+  assert.match(story, /tour\.finale\.speeches && tour\.finale\.speeches\.length/);
+});

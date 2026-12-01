@@ -635,7 +635,7 @@
       const sendCheer = () => { const v = cheer.trim(); if (!v || last < 0) return; patch(t => Object.assign({}, t, { stops: t.stops.map((s, i) => i === last ? Object.assign({}, s, { cheer: v }) : s) })); setCheer(""); toast(next >= 0 ? "递过去了，下一站TA接得到" : "递过去了"); };
       const finale = async () => {
         if (busy) return; setBusy("fin");
-        try { const r = await props.onTourFinale(tour); patch(t => Object.assign({}, t, { finale: { speech: r.speech, letter: r.letter, ts: Date.now() } })); }
+        try { const r = await props.onTourFinale(tour); patch(t => Object.assign({}, t, { finale: { speeches: r.speeches || [], speech: r.speech, letter: r.letter, ts: Date.now() } })); }
         catch (e) { busyErr(toast, "没谢成幕")(e); } finally { setBusy(""); }
       };
       const del = () => confirmDo("删掉这一轮巡演？", "照片都会删掉（已经存到手机的不受影响）", async () => { await delImgs([].concat.apply([], tour.stops.map(s => s.done ? [s.done.stageKey, s.done.backKey] : []))); put(loadL(KEY).filter(t => t.id !== tour.id)); setOpenId(null); });
@@ -685,8 +685,10 @@
         tour.finale ? h("div", { key: "fin", "data-wk": "tourfinale", style: { margin: "10px 0 26px" } },
           h("div", { style: { position: "relative", padding: "34px 20px 26px", borderRadius: 18, overflow: "hidden", textAlign: "center", background: "radial-gradient(60% 70% at 50% 0%, rgba(255,240,210,.32) 0%, rgba(255,240,210,.08) 45%, rgba(0,0,0,0) 70%), linear-gradient(180deg,#1a0f2e 0%,#0c0716 100%)", border: "1px solid " + th.line } },
             h("div", { style: { fontSize: k.FS(11), color: th.accent, letterSpacing: ".4em", marginBottom: 10 } }, "谢 幕"),
-            h("div", { "data-wk": "tourspeech", style: { fontSize: k.FS(16), lineHeight: 1.8, color: "#fff", fontWeight: 500, whiteSpace: "pre-wrap" } }, "「" + flat(tour.finale.speech) + "」"),
-            h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 12 } }, "—— " + name + "，在台上")),
+            // 谢幕也轮着说（她 2026-12-01）：一人一段；早先只有一整段的照旧整段摆
+            (tour.finale.speeches && tour.finale.speeches.length ? tour.finale.speeches : [{ who: name, line: tour.finale.speech }]).map((x, j) => h("div", { key: j, "data-wk": "tourspeech", style: { marginTop: j ? 16 : 0 } },
+              h("div", { style: { fontSize: k.FS(16), lineHeight: 1.8, color: "#fff", fontWeight: 500, whiteSpace: "pre-wrap" } }, "「" + flat(x.line) + "」"),
+              h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 6 } }, "—— " + x.who)))),
           h("div", { style: { margin: "22px 4px 0", padding: "26px 22px 22px", background: "#fbf7f1", color: "#3a3340", borderRadius: 3, transform: "rotate(-0.6deg)", boxShadow: "0 18px 34px -18px rgba(0,0,0,.8)", fontFamily: k.HAND, fontSize: k.FS(16.5), lineHeight: 1.75, whiteSpace: "pre-wrap" } },
             h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#9a8fa8", letterSpacing: ".2em", marginBottom: 12 } }, "散场以后"),
             TX(tour.finale.letter), h("div", { style: { textAlign: "right", marginTop: 14 } }, "—— " + name))) : null,

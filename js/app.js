@@ -20444,11 +20444,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(r, ctxFor(c), {
       voice: true,
       instruction: "巡演「" + tour.title + "」最后一场谢幕了，台上是 " + who.join("、") + "。" + (tour.meGo ? uName + " 这一路都跟着。" : "") + "这一路：\n" + tour.stops.filter(x => x.done).map(x => "- " + x.city + "：台上「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她的应援「" + x.cheer + "」" : "")).join("\n")
-        + "\nspeech 是谢幕时在台上说的最后一段话，当着全场点了 " + uName + " 的名；letter 是散场以后写给她的，这一整轮巡演下来想对她说的" + (who.length > 1 ? "（几个人一起写，谁说的话写在前面）" : "") + "。" + (who.length > 1 ? "\n" + tripCastLines(ids, tour.meGo, uName) : ""),
-      schemaHint: "{\"speech\":\"谢幕的话\",\"letter\":\"写给她的\"}",
+        + "\nspeeches 是谢幕时在台上说的最后的话（who 名字，line 说的那几句）" + (who.length > 1 ? "：几个人轮着开口，各说各的，照自己说话的样子；当着全场点 " + uName + " 名的那一句落在谁嘴里，照这一路谁最想说来定" : "，当着全场点了 " + uName + " 的名") + "；letter 是散场以后写给她的，这一整轮巡演下来想对她说的" + (who.length > 1 ? "（几个人一起写，谁说的话写在前面）" : "") + "。" + (who.length > 1 ? "\n" + tripCastLines(ids, tour.meGo, uName) : ""),
+      schemaHint: "{\"speeches\":[{\"who\":\"名字\",\"line\":\"说的话\"}],\"letter\":\"写给她的\"}",
       maxTokens: 12000, logFrom: "相机·巡演谢幕"
     });
-    return { speech: camT(d && d.speech), letter: camT(d && d.letter) };
+    const speeches = (Array.isArray(d && d.speeches) ? d.speeches : []).map(x => ({ who: camT(x && x.who) || c.name, line: camT(x && x.line) })).filter(x => x.line);
+    return { speeches, speech: speeches.map(x => (who.length > 1 ? x.who + "：" : "") + x.line).join("\n"), letter: camT(d && d.letter) };
   };
   // 真人秀：几个角色（她也可以上）录一季综艺；题材她挑（她 2026-11-30「真人秀不一定只是恋综，可以自己选题材」）
   //   一期一张剧照＋花字＋弹幕＋内心采访＋一条匿名短信（发件人到最后一期才揭晓）；她上了节目可以先写这期打算怎么做；最后一期照题材收（恋综是告白夜，别的是决赛／颁奖／散伙）
