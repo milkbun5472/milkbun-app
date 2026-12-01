@@ -40,3 +40,7 @@ test("漂流相机每张都有人：没有不带人的那一枝", () => {
   assert.ok(!/buildScenePrompt/.test(body));
   assert.match(body, /if \(!cast\.length\) cast = \[holder\];/);
 });
+test("TX 出来的可能是一块显示件，不能拿去跟字拼（她 2026-12-01 截图「背面：[object Object]」）：拼字的地方用 flat", () => {
+  const bad = story.split("\n").filter(l => /" \+ TX\(|TX\([^()]*\) \+ "/.test(l));
+  assert.deepStrictEqual(bad, []);
+});
