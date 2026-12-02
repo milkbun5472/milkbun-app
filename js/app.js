@@ -4493,6 +4493,17 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const day = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(), y = new Date(n.getTime() - 86400000);
     return day(d, n) ? "今天 " + hm : day(d, y) ? (d.getHours() >= 18 ? "昨晚 " : "昨天 ") + hm : (d.getMonth() + 1) + "月" + d.getDate() + "日 " + hm; };
   const offAgoWords = ms => { const m0 = Math.round(ms / 60000); return m0 < 60 ? m0 + " 分钟" : m0 < 48 * 60 ? Math.round(m0 / 60) + " 个小时" : Math.round(m0 / 1440) + " 天"; };
+  // 她攒着没让人回的那几条各是多久以前发的（单聊她 2026-11-15「几个小时前发的消息，几条以后才点回复，他以为是刚发的」；
+  //   群聊她 2026-12-02「群聊是不是没跟上单聊…三个小时前发了消息现在才让他们回复他们还是当刚发的」）：单聊、群聊共用这一句。
+  //   list 从后往前数她连着发的那几条，遇到别人开口就停；最早那条早过半小时才说
+  const herPendingAgoHint = (list, isHers, uName, nowLabel, whoNotReplied) => {
+    const mine = []; for (let i = (list || []).length - 1; i >= 0; i--) { const m0 = list[i]; if (!m0 || m0.role === "system") continue; if (!isHers(m0)) break; if (m0.ts) mine.unshift(m0.ts); }
+    if (!mine.length) return "";
+    const first = mine[0], last = mine[mine.length - 1], now = Date.now();
+    if (now - first < 30 * 60000) return "";
+    return "\n\n【她这几条不是刚发的】" + uName + "攒着的这 " + mine.length + " 条里，最早那条是 " + offAgoWords(now - first) + "前发的"
+      + (now - last > 10 * 60000 ? "，最后一条也是 " + offAgoWords(now - last) + "前" : "，最后一条是刚才") + "；这中间" + whoNotReplied + "一直没回。照真实的先后和时间来接（现在是 " + nowLabel + "）。";
+  };
   const offLiveMsgs = sessions => ((sessions || []).find(x => !x.endTs) || {}).msgs || [];
   const offWrite = (setter, key) => u => setter(key, list => list.map(x => !x.endTs ? { ...x, msgs: u(x.msgs || []) } : x));
   const rerollFlipOffline = (scopeKey, dir) => { const cid = offlinePersonId(scopeKey); rerollFlipIn(offLiveMsgs(offlinesRef.current[scopeKey]), offWrite(pOffline, scopeKey), () => charStateSnap(cid), st => charStateRestore(cid, st), dir); };
@@ -13800,15 +13811,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         : "";
       // 她攒着没让 TA 回的那几条（她 2026-11-15：「几个小时前发的消息，几条以后才点回复，他以为是刚发的」）：
       //   上面 gapHint 是从 TA 上回开口算的；这儿单说她这几条各是多久以前的——最早那条早过半小时才说
-      const pendHint = (() => {
-        if (!roomClockOn || opts.proactive) return "";
-        const mine = []; for (let i = history.length - 1; i >= 0; i--) { const m0 = history[i]; if (!m0 || m0.role === "assistant") break; if (m0.role === "user" && m0.ts) mine.unshift(m0.ts); }
-        if (!mine.length) return "";
-        const first = mine[0], last = mine[mine.length - 1], now = Date.now();
-        if (now - first < 30 * 60000) return "";
-        return "\n\n【她这几条不是刚发的】" + uName + "攒着的这 " + mine.length + " 条里，最早那条是 " + offAgoWords(now - first) + "前发的"
-          + (now - last > 10 * 60000 ? "，最后一条也是 " + offAgoWords(now - last) + "前" : "，最后一条是刚才") + "；这中间你一直没回。照真实的先后和时间来接（现在是 " + aiStampFor(charId, now) + "）。";
-      })();
+      const pendHint = (!roomClockOn || opts.proactive) ? "" : herPendingAgoHint(history, m0 => m0.role === "user", uName, aiStampFor(charId, Date.now()), "你");
       let lastPrivateUserTs = 0;
       for (let i = history.length - 1; i >= 0; i--) { if (history[i] && history[i].role === "user") { lastPrivateUserTs = Number(history[i].ts) || 0; break; } }
       const sharedUserTs = latestUserSharedInteractionTs(charId);
@@ -17101,9 +17104,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const _ggap = _glast ? (typeof vGap === "function" ? vGap(_glast, Date.now(), "g:" + groupId) : Date.now() - _glast) : 0;   // 按群挑的那只钟算，跟历史里的断档同一把尺
       const _crossDay = _glast && new Date(_glast).toDateString() !== new Date().toDateString();
       const _gClockNames = members.filter(c => !c.npc && timeAwareFor(c.id)).map(c => c.name);
+      const _gNowLabel = (typeof vclockLabel === "function" ? (vclockUse("g:" + groupId), vclockCfg() ? vclockLabel(Date.now()) : new Date().toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })) : new Date().toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }));
       const gTimeHint = _gClockNames.length
-        ? "\n\n【此刻时间】现在是 " + (typeof vclockLabel === "function" ? (vclockUse("g:" + groupId), vclockCfg() ? vclockLabel(Date.now()) : new Date().toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })) : new Date().toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })) + "。只有「" + _gClockNames.join("、") + "」开启了时间感知，可以据此理解现实日期、时段与间隔；其余成员不得根据这只钟调整自己的话。" + (_ggap > 3 * 3600000 ? "距群里上一轮对话已过去约 " + gapPhrase(_ggap) + (_crossDay ? "（已经是新的一天了）" : "") + "——上面聊的事已经翻篇，开启时间感知的成员从现在的状态接话，那个旧场景已经结束了。" : "")
+        ? "\n\n【此刻时间】现在是 " + _gNowLabel + "。只有「" + _gClockNames.join("、") + "」开启了时间感知，可以据此理解现实日期、时段与间隔；其余成员不得根据这只钟调整自己的话。" + (_ggap > 3 * 3600000 ? "距群里上一轮对话已过去约 " + gapPhrase(_ggap) + (_crossDay ? "（已经是新的一天了）" : "") + "——上面聊的事已经翻篇，开启时间感知的成员从现在的状态接话，那个旧场景已经结束了。" : "")
         : "";
+      // 她在群里攒着的那几条也说清是多久以前的（跟单聊同一句 herPendingAgoHint）；只在有人开着时间感知时说
+      const gPendHint = _gClockNames.length ? herPendingAgoHint(_graw, mm => mm.role === "user" || mm.role === "narration" || !!mm.byHer, herNameIn(groupId), _gNowLabel, "群里谁都") : "";
       // 隔了很久再聊，上一轮那件事就算翻篇了（她 2026-10-16：「群里自己聊过了上限没聊完，过了一天再接话还是强行从上次那里接」）。
       //   上面那句只在有人开着时间感知时才说；没开的群里谁都不知道隔了多久，就只会接着最后那几句往下演。
       //   这句不报钟点、不说几点几天，只说「上回那段已经停了很久」——这是聊天本身的事，不是看表。
@@ -17716,7 +17722,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 群里拍一拍（她 2026-10-25）：她在群里时能拍她或别的成员；旁观群里只能拍群里的人
       const gStickField = ",\"stick\":{\"quote\":\"（可选）群里某条消息里的原话，照抄几个字\",\"emoji\":\"一个 emoji\"}（想贴自己的表情包就把 emoji 换成 \"emote\":\"表情包关键词\"；往那条气泡上贴一个表情，像 QQ 的贴表情：群里谁的哪句话让你当下有了反应、这个反应一个表情就说得清的时候，就随手贴一个，贴了照样可以说话，也可以只贴不说；没有反应就整个省掉）";
       const gPatField = ",\"pat\":\"（可选）想用「拍一拍」戳谁一下就填那个人的名字（" + (imInGroup(group) ? gUName + " 或" : "") + "群里某位成员）；是一个动作，不是一句话，不用再在 text 里写「拍了拍」\"";
-      const system = groupBans({ echo: false, drama: !!gsFor(groupId).drama }) + "\n\n" + groupOnlineRuntime + "\n\n" + dir + commonTurn + gSameRoomHint + gBdayHint + gWhereHint + gTimeHint + gTopicHint + onlineRerollHint(rgOpts && rgOpts.rerollAvoid) + gNoticeHint + gFileHint + gHopHint + gNewChHint + gGemHint + gTreeHint + gChainStartHint + gWelcomeHint + gAtHint + gListenHint + gPlayHint + gStatusHint + gPlanHint + gDirHint + gEmoteHint + gSelfieHint + gDmHint + thoughtHint + npcStateHint + gBusyHint + gOfflineHint + gBiHint + gTfHint + gInviteHint + gPollHint + gRoleHint + gStoryHint + (() => { const _g0 = (groupsRef.current || []).find(x => x.id === groupId); const _n = groupNamedByNote(_g0, ""); return _n ? "\n【群名】" + _n + "（起名的那个人自己知道是自己起的）。" : ""; })() + gTitleHint + gLuckyHint + gWhisperHint + gKickInviteHint + (_gSchedNames.length ? "\n【改安排】" + _gSchedNames.map(n => "「" + n + "」").join("、") + "有今天的安排（写在各自那段里）。这一轮谁真的定下了从现在起要做的事跟自己的安排不一样，就在他自己那条发言对象里加 " + SCHED_NOW_SPEC + "只改他本人的；定下的是以后的事，就加 " + SCHED_LATER_SPEC + "同样只填他本人的；各人填各人的，没写安排的人不填。" : "") + gIdRule + "\n\n【成员】\n" + memberDesc + sameNameNote(members) + gGrowthHint + gMeBlock + gWishHint + gOnMeHint + gRelRule + (relLines ? "\n" + relLines : "") + (gWorld ? "\n\n【世界书】\n" + gWorld : "") + interop + preJoin + "\n\n【近期群聊】\n" + hist + rotateSpeakersNote(members, groupChatsRef.current[groupId]) + gQuoteCatalogText + gDramaTail + gSayHint + (() => { // 最近那张投票就摆在最后（她 2026-11-22「想改票他们只会口头说，也不改上一轮的、也不重开」）：
+      const system = groupBans({ echo: false, drama: !!gsFor(groupId).drama }) + "\n\n" + groupOnlineRuntime + "\n\n" + dir + commonTurn + gSameRoomHint + gBdayHint + gWhereHint + gTimeHint + gPendHint + gTopicHint + onlineRerollHint(rgOpts && rgOpts.rerollAvoid) + gNoticeHint + gFileHint + gHopHint + gNewChHint + gGemHint + gTreeHint + gChainStartHint + gWelcomeHint + gAtHint + gListenHint + gPlayHint + gStatusHint + gPlanHint + gDirHint + gEmoteHint + gSelfieHint + gDmHint + thoughtHint + npcStateHint + gBusyHint + gOfflineHint + gBiHint + gTfHint + gInviteHint + gPollHint + gRoleHint + gStoryHint + (() => { const _g0 = (groupsRef.current || []).find(x => x.id === groupId); const _n = groupNamedByNote(_g0, ""); return _n ? "\n【群名】" + _n + "（起名的那个人自己知道是自己起的）。" : ""; })() + gTitleHint + gLuckyHint + gWhisperHint + gKickInviteHint + (_gSchedNames.length ? "\n【改安排】" + _gSchedNames.map(n => "「" + n + "」").join("、") + "有今天的安排（写在各自那段里）。这一轮谁真的定下了从现在起要做的事跟自己的安排不一样，就在他自己那条发言对象里加 " + SCHED_NOW_SPEC + "只改他本人的；定下的是以后的事，就加 " + SCHED_LATER_SPEC + "同样只填他本人的；各人填各人的，没写安排的人不填。" : "") + gIdRule + "\n\n【成员】\n" + memberDesc + sameNameNote(members) + gGrowthHint + gMeBlock + gWishHint + gOnMeHint + gRelRule + (relLines ? "\n" + relLines : "") + (gWorld ? "\n\n【世界书】\n" + gWorld : "") + interop + preJoin + "\n\n【近期群聊】\n" + hist + rotateSpeakersNote(members, groupChatsRef.current[groupId]) + gQuoteCatalogText + gDramaTail + gSayHint + (() => { // 最近那张投票就摆在最后（她 2026-11-22「想改票他们只会口头说，也不改上一轮的、也不重开」）：
         //   投票卡在上文里离得远，pollVote 那句又夹在一长串里，嘴上说改了、票数没动。一天之内有一张非审批的投票就把它连票数摆出来
         // 人多的频道一轮就二三十条（她 2026-11-22「12个人一轮就20几条」）：不按条数，按时间——一天之内开的最近那张都算
         const _pl = (groupChatsRef.current[groupId] || []).slice(-400).filter(m => m && m.kind === "poll" && !m.ask && m.pollId && Date.now() - (m.ts || 0) < 86400000).pop();

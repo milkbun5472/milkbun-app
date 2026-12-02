@@ -247,7 +247,7 @@ test("论坛小号被她当面点破时有反应", () => { const a = fs.readFile
 
 test("限时动态可以只是 TA 自己的日子", () => { const a = fs.readFileSync("js/app.js", "utf8"); assert.ok(a.includes("限时动态是你自己日子的一角——照你今天的日程此刻在干嘛")); });
 
-test("她攒着没让 TA 回的几条，说清各是多久以前发的", () => { const a = fs.readFileSync("js/app.js", "utf8"); assert.ok(a.includes("const pendHint = (() =>") && a.includes("+ gapHint + pendHint + crossChannelHint")); });
+test("她攒着没让 TA 回的几条，说清各是多久以前发的", () => { const a = fs.readFileSync("js/app.js", "utf8"); assert.ok(a.includes("const herPendingAgoHint = ") && a.includes("const pendHint = (!roomClockOn || opts.proactive) ? \"\" : herPendingAgoHint(") && a.includes("+ gapHint + pendHint + crossChannelHint") && a.includes("const gPendHint = ") && a.includes("gTimeHint + gPendHint + ")); });
 
 test("线上话照带，中间隔着的前几场线下插一行", () => { const a = fs.readFileSync("js/app.js", "utf8"); assert.ok(a.includes('_surface: "offmark"') && !a.includes("_prevOffEnd") && fs.readFileSync("js/engine.js", "utf8").includes('m._surface === "offmark"')); });
 
