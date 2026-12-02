@@ -9873,8 +9873,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   它是线上聊天用的那份合流——线上私聊＋正在进行的这一场线下＋这场的前情提要，按「最近对话」预算收。
       //   线下这一枪自己已经把【这场线下的拍子＋按设置带的线上私聊】合成时间线当对话消息发了，前情提要也另有一格，
       //   再挂这一块就是同一批话发两遍，预算调得越大翻得越多。
-      //   只在真重复时拿：言秋那条线、「带入线上私聊」设成 0 的，时间线里没有线上那半，线上的话还得靠这一块
-      if (!settingsFor(charId).engineerEyes && Math.max(0, Number(osFor(charId).onlineCtxN ?? settingsFor(charId).ctxN ?? 50)) > 0) oCtx = { ...oCtx, recentChat: "" };
+      //   只在真重复时拿：
+      //   · 言秋那条线、「带入线上私聊」设成 0 的，时间线里没有线上那半，线上的话还得靠这一块；
+      //   · 这一场还一拍都没写（开场那一拍）时，这一块装的是【上一场刚收的线下】——「往期线下」默认 0 场，
+      //     上一场就只靠它接上，这一拍留着（只重复了一小段线上私聊，一次）。写起来以后它装的就是这一场本身，才拿掉
+      const _offStarted = (workSess.msgs || []).some(m => m && m.role === "char");
+      if (_offStarted && !settingsFor(charId).engineerEyes && Math.max(0, Number(osFor(charId).onlineCtxN ?? settingsFor(charId).ctxN ?? 50)) > 0) oCtx = { ...oCtx, recentChat: "", talkInMessages: true };   // 「别否认自己说过的话」那条照挂
       if (sideRoom) {
         // turns＝这间房自己已经有几条真对话：只决定【开场】那半是当指令发还是当往事发
         // 线下这份的查询字跟下面递进去的 queryText 是同一段——向量缓存按字对账
@@ -9951,10 +9955,19 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         .map(x => { const sum = ((chatsRef.current[sideRoom ? scopeKey : charId] || []).find(m => m && m.kind === "offlinelog" && m.ofs === x.id) || {}).content || x.summary || "";
           return { id: "offmark:" + x.id, role: "user", _surface: "offmark", ts: Number(x.endTs) || 0, content: "【这之间你们线下见过一面（" + fmtStampAI(x.startTs || x.endTs, char.id) + " 到 " + fmtStampAI(x.endTs, char.id) + "），已经结束了，不是现在这一场】" + (sum ? "那次的经过：" + String(sum).replace(/\s+/g, " ").slice(0, 300) : "") }; });
       const _onlineInterlude = (settingsFor(charId).engineerEyes || !_onlineCtxN) ? [] : (chatsRef.current[sideRoom ? scopeKey : charId] || [])
-        .filter(m => m && !m.recalled && m.content && !isOocMsg(m) && m.role !== "system" && m.kind !== "offlinelog")
+        .filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m) && (m.role !== "system" || m.kind === "callend") && m.kind !== "offlinelog")   // 通话回执是 system，单独放行；她设了「不进上下文」的跟线上一样不带
         .sort((a, b) => (a.ts || 0) - (b.ts || 0))
         .slice(-_onlineCtxN)
-        .map(m => ({ id: "online:" + (m.id || m.ts || Math.random()), role: m.role === "user" ? "user" : "char", content: String(m.content), ts: m.ts || 0, _surface: "online" }));
+        // 通话摊开成一句句（跟线上【最近对话】那份同一个做法）：原来这儿只拿通话那条回执，电话里说了什么一句都没有——
+        //   以前靠 system 里那份【最近对话】补上，那份线下写起来以后不再挂（见上面 oCtx），这里自己摊
+        .reduce((acc, m) => {
+          const log = m.kind === "callend" && Array.isArray(m.log) ? m.log.filter(x => x && x.content && String(x.content).trim()) : [];
+          if (!log.length) return acc.concat([{ id: "online:" + (m.id || m.ts || Math.random()), role: m.role === "user" ? "user" : "char", content: String(m.content), ts: m.ts || 0, _surface: "online" }]);
+          const zh = m.callMode === "video" ? "视频通话" : "语音通话", t0 = Number(log[0].ts || m.ts || 0);
+          return acc.concat([{ id: "online:callstart:" + (m.id || m.ts), role: "user", content: "（" + zh + "开始，到「" + zh + "结束」为止都是在电话里说的）", ts: t0, _surface: "online" }],
+            log.map((x, k) => ({ id: "online:call:" + (m.id || m.ts) + ":" + k, role: x.role === "user" ? "user" : "char", content: x.act ? "（" + String(x.content).trim() + "）" : String(x.content).trim(), ts: Number(x.ts || t0) || t0, _surface: "online" })),
+            [{ id: "online:callend:" + (m.id || m.ts), role: "user", content: "（" + zh + "结束" + (m.dur ? " · 时长 " + m.dur : "") + "）", ts: Number(m.ts || 0) || t0, _surface: "online" }]);
+        }, []);
       const _firstOnline = _onlineInterlude.length ? Math.min(..._onlineInterlude.map(m => m.ts || 0)) : 0;
       const _timelineMsgs = _windowMsgs.concat(_onlineInterlude).concat(_onlineInterlude.length ? _offMarks.filter(m => m.ts > _firstOnline) : [])
         .sort((a, b) => (a.ts || 0) - (b.ts || 0));
