@@ -10,7 +10,7 @@
   const TX = v => typeof transShow === "function" ? transShow(v) : v;
   const flat = v => { const s = String(v == null ? "" : v), sp = typeof splitBilingual === "function" ? splitBilingual(s) : null; return sp ? sp.text + (sp.zh ? "（" + sp.zh + "）" : "") : s; };
   const loadL = key => { try { return (typeof loadJSON === "function" ? loadJSON(key, []) : []) || []; } catch (e) { return []; } };
-  const storeL = (key, list) => { try { if (typeof saveJSON === "function") saveJSON(key, list); } catch (e) {} };
+  const storeL = (key, list) => K().saveLive ? K().saveLive(key, list) : (() => { try { if (typeof saveJSON === "function") saveJSON(key, list); } catch (e) {} })();
   const putImg = async (prefix, blob) => { const k = prefix + Date.now().toString(36); if (typeof idbImgPut === "function") await idbImgPut(k, blob); return k; };
   const delImgs = async keys => { for (const k of keys) if (k && typeof idbImgDel === "function") { try { await idbImgDel(k); } catch (e) {} } };
   const confirmDo = (title, body, go) => { if (typeof requestAppConfirm === "function") requestAppConfirm(title, body, go, "删掉"); else go(); };
@@ -105,10 +105,10 @@
 
   function CameraMovie(props) {
     const k = K(), chars = props.characters || [], KEY = "x_camMovies";
-    const [list, setList] = useState(() => loadL(KEY));
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_movieDraft", v => Array.isArray(v.ids) && (String(v.brief || v.title || "").trim() || (v.scenes || []).length));
-    const [busy, setBusy] = useState("");
+    const [busy, setBusy] = K().useBusy(KEY);
     const [screening, setScreening] = useState(false);
     const [openScript, setOpenScript] = useState(-1);
     const toast = m => props.toast && props.toast(m);
@@ -340,10 +340,10 @@
   }
   function CameraWorlds(props) {
     const k = K(), chars = props.characters || [], KEY = "x_camWorlds";
-    const [list, setList] = useState(() => loadL(KEY));
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft, loadDraft, clearDraft] = K().useDraft("x_worldsDraft", v => String(v.brief || "").trim() || (v.worlds || []).length);
-    const [busy, setBusy] = useState("");
+    const [busy, setBusy] = K().useBusy(KEY);
     const toast = m => props.toast && props.toast(m);
     const put = l => { setList(l); storeL(KEY, l); };
     const { card, big, small, page, inp, hero, empty, item, th } = k.makeUI({ page: "worldpage", card: "worldcard", btn: "worldbtn" }, "worlds");
@@ -473,10 +473,10 @@
   // 漂流相机：一台一次性相机按挑人的顺序传，每人轮流拍；没冲洗之前只看得到背面那句，冲洗了整卷一起亮出来
   function CameraDrift(props) {
     const k = K(), chars = props.characters || [], KEY = "x_camDrift";
-    const [list, setList] = useState(() => loadL(KEY));
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_driftDraft", v => Array.isArray(v.ids) && (v.ids.length > 1 || String(v.brief || "").trim()));
-    const [busy, setBusy] = useState("");
+    const [busy, setBusy] = K().useBusy(KEY);
     const toast = m => props.toast && props.toast(m);
     const put = l => { setList(l); storeL(KEY, l); };
     const { card, pill, big, page, inp, hero, empty, item, th } = k.makeUI({ page: "driftpage", card: "driftcard", btn: "driftbtn" }, "drift");
@@ -599,11 +599,11 @@
   // 巡演：TA 是台上那个人；一站一张台上一张后台，后台那几句只写给她；她每站可以递一句应援，下一站TA接得到；最后一场谢幕点她的名
   function CameraTour(props) {
     const k = K(), chars = props.characters || [], KEY = "x_camTour";
-    const [list, setList] = useState(() => loadL(KEY));
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_tourDraft", v => String(v.brief || "").trim() || (v.stops || []).length);
     const idsOf = t => Array.isArray(t.ids) && t.ids.length ? t.ids : t.charId ? [t.charId] : [];   // 早先的巡演只有 charId
-    const [busy, setBusy] = useState("");
+    const [busy, setBusy] = K().useBusy(KEY);
     const [cheer, setCheer] = useState("");
     const [view, setView] = useState(null);   // 路线图上正在看的那一页
     const toast = m => props.toast && props.toast(m);
@@ -805,10 +805,10 @@
   // 真人秀：几个角色（她可以上）录一季恋综；一期一张剧照＋花字＋弹幕＋内心采访，最后告白夜各自选人
   function CameraShow(props) {
     const k = K(), chars = props.characters || [], KEY = "x_camShow";
-    const [list, setList] = useState(() => loadL(KEY));
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_showDraft", v => Array.isArray(v.ids) && (String(v.brief || "").trim() || (v.episodes || []).length));
-    const [busy, setBusy] = useState("");
+    const [busy, setBusy] = K().useBusy(KEY);
     const [myPick, setMyPick] = useState("");
     const [myMove, setMyMove] = useState("");
     const [conceptOpen, setConceptOpen] = useState(false);

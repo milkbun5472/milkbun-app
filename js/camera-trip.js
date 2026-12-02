@@ -3,7 +3,7 @@
 //   存档：x_camTrips（loadJSON/saveJSON，进 IDB）；每张明信片的照片存本机图库 img_trip_ 键，删旅行时一起删。
 //   写字、挑怎么拍、出图都在 app.js 的 tripPlan / tripCard，这一页只管排、寄、翻、存。
 (function () {
-  const h = React.createElement, useState = React.useState, useEffect = React.useEffect;
+  const h = React.createElement, useState = React.useState, useEffect = React.useEffect, useRef = React.useRef;
   const FS = n => "calc(" + n + "px * var(--app-fs, 1))";
   // TA 写的字出屏一律过公共翻译出口（她 2026-11-29「每次都会有漏」）；画进明信片图里的用 flat
   const TX = v => typeof transShow === "function" ? transShow(v) : v;
@@ -25,7 +25,7 @@
   ];
   const styleOf = id => STYLES.find(x => x.id === id) || STYLES[0];
   const load = () => { try { return (typeof loadJSON === "function" ? loadJSON(KEY, []) : []) || []; } catch (e) { return []; } };
-  const store = list => { try { if (typeof saveJSON === "function") saveJSON(KEY, list); } catch (e) {} };
+  const store = list => saveLive(KEY, list);
   const dateZh = ts => { const d = new Date(ts || Date.now()); return d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate(); };
   const loadImg = src => new Promise(res => { if (!src) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
@@ -172,21 +172,46 @@
 
   // 新建那一页没按出发就退出去，那一版留着（她 2026-11-30「排好地点没按出发后退了就没有了」）：旅行、电影、平行人生共用这一个。
   //   再点新建就接着这一版（loadDraft 返回它），出发／开拍了才 clearDraft。ok 说这一版有没有写过东西，空的不算
+  // 退出页面也接着跑（她 2026-12-02「拍照这些不能退出页面等耶 退了就没了」）：
+  //   结果原来要等页面还开着才落盘（草稿靠 useEffect 存、在跑的标记是页面自己的 useState），一退出去，排好的行程、写好的策划就丢了，
+  //   回来也看不出还在跑，又点一次就是重花一遍。现在三样都挂在页面外面：草稿在结果回来那一刻就存，在跑的标记和列表存在这一份 LIVE 里，
+  //   谁回到这一页都看得到「在写…」，结果落下来就自己刷出来。旅行、电影、平行人生、漂流相机、巡演、真人秀共用这一份
+  const LIVE = { busy: {} };
+  const liveTick = key => { try { window.dispatchEvent(new CustomEvent("camlive", { detail: key })); } catch (e) {} };
+  function useLiveOn(key, fn) {
+    const ref = useRef(fn); ref.current = fn;
+    useEffect(() => { const on = e => { if (e.detail === key) ref.current(); }; window.addEventListener("camlive", on); return () => window.removeEventListener("camlive", on); }, [key]);
+  }
+  function useBusy(key) {
+    const [, bump] = useState(0);
+    useLiveOn(key + "#busy", () => bump(n => n + 1));
+    return [LIVE.busy[key] || "", v => { LIVE.busy[key] = v || ""; liveTick(key + "#busy"); }];
+  }
+  function useLiveList(key, load) {
+    const [list, setList] = useState(load);
+    useLiveOn(key, () => setList(load()));
+    return [list, setList];
+  }
+  const saveLive = (key, v) => { try { if (typeof saveJSON === "function") saveJSON(key, v); } catch (e) {} liveTick(key); };
   function useDraft(key, ok) {
-    const [draft, setDraft] = useState(null);
+    const [draft, setDraft0] = useState(null);
     const loadDraft = () => { try { const v = typeof loadJSON === "function" ? loadJSON(key, null) : null; return v && typeof v === "object" && ok(v) ? v : null; } catch (e) { return null; } };
     const clearDraft = () => { try { if (typeof saveJSON === "function") saveJSON(key, null); } catch (e) {} };
-    useEffect(() => { if (!draft) return; try { if (typeof saveJSON === "function") saveJSON(key, draft); } catch (e) {} }, [draft]);
+    // 当场算、当场存：页面已经退了，React 不会再跑 updater，所以不能靠 setState 回调或 useEffect 落盘
+    const cur = useRef(null); cur.current = draft;
+    const setDraft = upd => { const base = cur.current || loadDraft(); const next = typeof upd === "function" ? upd(base) : upd; cur.current = next;
+      if (next) saveLive(key, next); setDraft0(next); };
+    useLiveOn(key, () => { if (cur.current) { const v = loadDraft(); if (v) { cur.current = v; setDraft0(v); } } });
     return [draft, setDraft, loadDraft, clearDraft];
   }
 
   function CameraTrip(props) {
     const chars = props.characters || [];
-    const [trips, setTrips] = useState(load);
+    const [trips, setTrips] = useLiveList(KEY, load);
     const [openId, setOpenId] = useState(null);
     // 新建：{ids, meGo, remember, place, stops}；没按出发就退出去的那一版留着（useDraft，三样共用）
     const [draft, setDraft, loadDraft, clearDraft] = useDraft("x_tripDraft", v => Array.isArray(v.ids) && Array.isArray(v.stops) && (v.stops.length || String(v.place || "").trim()));
-    const [busy, setBusy] = useState("");
+    const [busy, setBusy] = useBusy(KEY);
     const [journal, setJournal] = useState(false);   // 走完以后的旅行手账（她 2026-11-28「都做吧」）
     const [replyAt, setReplyAt] = useState(-1), [replyTx, setReplyTx] = useState("");
     const toast = m => props.toast && props.toast(m);
@@ -375,5 +400,5 @@
       h("div", { style: { fontSize: FS(11), color: (th.accent || PINK), marginTop: 6, textAlign: "right" } }, open ? "收起" : "展开全文"));
   }
 
-  window.CameraTrip.kit = { StoryFold,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
+  window.CameraTrip.kit = { StoryFold, useBusy, useLiveList, saveLive,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
 })();
