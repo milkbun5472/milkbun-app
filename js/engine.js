@@ -10014,6 +10014,13 @@ function splitBilingual(text, hanLang) {
   if (i !== t.lastIndexOf("|")) return splitBilingualMany(t);
   const orig = t.slice(0, i).trim(), zh = t.slice(i + 1).trim();
   if (!orig || !zh) return null;
+  // 模型偶尔把顺序写反成「中文 | 外语」（她 2026-12-02「为啥有时候模型写翻译会 中文 | 外语」）：原来右边没汉字就整句认不出，
+  //   连竖线原样摆进气泡。左边是纯中文、右边是外语（一个汉字都没有，或者带假名的日文）＝写反了，对调过来照常劈
+  { const LAT = /[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ffA-Za-z\u00c0-\u024f]/, KANA = /[\u3040-\u30ff]/, HAN = /[\u4e00-\u9fff]/;
+    // 左边得像一句中文的话（带中文标点，或者至少四个汉字）：「日本語 | japanese」这种短词两边都说得通，不动
+    const looksZh = /[，。？！、：；…]/.test(orig) || (orig.match(/[\u4e00-\u9fff]/g) || []).length >= 4;
+    if (looksZh && HAN.test(orig) && !LAT.test(orig) && !KANA.test(orig) && (KANA.test(zh) || (!HAN.test(zh) && LAT.test(zh))))
+      return { text: zh, zh: zh.indexOf("<#") >= 0 || orig.indexOf("<#") < 0 ? orig : (typeof stripPauseMarks === "function" ? stripPauseMarks(orig).trim() : orig) }; }
   if (!/[\u4e00-\u9fff]/.test(zh)) return null;
   if (orig === zh) return null;
   // 竖线右边带假名＝那半截还是日文，不是中译（她 2026-11-04 截图：「うん、今起きたとこ」挂成了译文）——
