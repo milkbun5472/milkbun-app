@@ -568,17 +568,40 @@
   const K_SEED_EDITS = "x_fanfic_seedEdits";
   function seedTabs() {
     const ed = loadJSON(K_SEED_EDITS, {}) || {};
-    return SEED_TABS.filter(function (s) { return !(ed[s.id] && ed[s.id].gone); })
+    // 已经被拿掉、底下却还有文章的：照样露面（老存档里那几版就是这么把文章关在门外的）
+    return SEED_TABS.filter(function (s) { return !(ed[s.id] && ed[s.id].gone) || tabHasFics(s.id); })
       .map(function (s) { const e = ed[s.id]; return e ? Object.assign({}, s, e.name ? { name: e.name } : {}, typeof e.desc === "string" ? { desc: e.desc } : {}) : s; });
   }
   function loadTabs() {
     const stored = loadJSON(K_TABS, null);
-    if (!stored || !Array.isArray(stored) || !stored.length) return seedTabs().concat(livingRetired());
+    if (!stored || !Array.isArray(stored) || !stored.length) return withOrphanTab(seedTabs().concat(livingRetired()));
     // 预设永远来自代码，只把用户自定义项留在存储；旧档里的整套种子读到后会就地瘦身。
     const seedIds = SEED_TABS.map(function (s) { return s.id; });
     const custom = stored.filter(function (t) { return seedIds.indexOf(t.id) < 0 && !retiredId(t.id); });
     if (custom.length !== stored.length) saveJSON(K_TABS, custom);
-    return seedTabs().concat(custom).concat(livingRetired());
+    return withOrphanTab(seedTabs().concat(custom).concat(livingRetired()));
+  }
+  // 版块连名字都不在了、底下还有文章：给它们一个落脚的地方，不然那几篇哪一页都进不去。
+  //   （老存档里拿掉自定义世界观就是这么丢的；新存档走 saveTabs 那条，名字会留着。）
+  function withOrphanTab(list) {
+    const have = new Set((list || []).map(function (t) { return t && t.id; }));
+    const lost = [];
+    loadFics().forEach(function (f) {
+      const id = f && f.tabId;
+      if (id && !have.has(id) && lost.indexOf(id) < 0) lost.push(id);
+    });
+    return lost.length ? (list || []).concat(lost.map(function (id) {
+      return { id: id, name: "没处放的", desc: "原来那一版不在了，底下的文章先收在这儿。可以新建一版再把它们挪过去。" };
+    })) : (list || []);
+  }
+  // 撤一个版块【不是删她的文】：这条规矩原来只罩着退役的那两版，于是拿掉一个自己建的世界观、
+  //   或者拿掉一本预设，底下那几十篇当场从所有页面消失（feed 按 tabId 配版块、书架只收 ★ 的，
+  //   两头都找不着）——东西还在存储里，人却以为没了（群友 2026-12-02：「三十多篇同人文，还没看就没了」）。
+  //   所以改成一条通的：**底下还有文章的版块，不管是预设、退役的、还是自己建的，一律继续露面**，
+  //   等文章清空了它才真的走（施工规则/one-public-mechanism.md）。
+  function tabHasFics(id) {
+    const fics = loadFics();
+    return fics.some(function (f) { return f && f.tabId === id; });
   }
   function saveTabs(list) {
     const seedIds = new Set(SEED_TABS.map(function (s) { return s.id; }));
@@ -586,12 +609,19 @@
     const arr = Array.isArray(list) ? list : [], ed = {};
     SEED_TABS.forEach(function (s) {
       const now = arr.find(function (t) { return t && t.id === s.id; });
-      if (!now) ed[s.id] = { gone: true };
+      if (!now) { if (!tabHasFics(s.id)) ed[s.id] = { gone: true }; }
       else if (now.name !== s.name || now.desc !== s.desc) ed[s.id] = { name: now.name, desc: now.desc };
     });
     saveJSON(K_SEED_EDITS, ed);
+    // 自己建的那几版：被拿掉、底下却还有文章的，原样留在存储里（名字也留着，不然那几篇没处可去）
+    const kept = (Array.isArray(list) ? list : []).filter(function (t) { return t && !seedIds.has(t.id) && !retiredId(t.id); });
+    const keptIds = new Set(kept.map(function (t) { return t.id; }));
+    const before = loadJSON(K_TABS, null);
+    const orphans = (Array.isArray(before) ? before : []).filter(function (t) {
+      return t && t.id && !keptIds.has(t.id) && !seedIds.has(t.id) && !retiredId(t.id) && tabHasFics(t.id);
+    });
     // 退役版块同样不许写回存储：它露不露面只由「底下还有没有文章」决定
-    saveJSON(K_TABS, (Array.isArray(list) ? list : []).filter(function (t) { return t && !seedIds.has(t.id) && !retiredId(t.id); }));
+    saveJSON(K_TABS, kept.concat(orphans));
   }
   function loadFics() { return loadJSON(K_FICS, []); }
   // 📚 累积层：满了挤掉最旧的（施工规则/phone-data-layers.md）。

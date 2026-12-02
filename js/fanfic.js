@@ -2916,9 +2916,12 @@
       if (!id) props.toast && props.toast("已添加世界观");
     }
     function delTab(id) {
+      // 底下还有文章的版块拿不走（saveTabs 那头拦着，撤版块不是删文）：说清楚它为什么还在
+      const left = loadFics().filter(function (f) { return f && f.tabId === id; }).length;
       const next = tabs.filter(function (tb) { return tb.id !== id; });
-      setTabs(next); saveTabs(next); setTabSheet(null);
-      if (activeTab === id) setActiveTab(next[0] && next[0].id);
+      setTabs(loadTabs()); saveTabs(next); setTabSheet(null);
+      if (activeTab === id && left === 0) setActiveTab(next[0] && next[0].id);
+      if (left) props.toast && props.toast("这一版底下还有 " + left + " 篇，先给你留着；清空了它才会走");
     }
 
     function addCP(cp) { const next = cps.concat([cp]); setCps(next); saveCPs(next); }
