@@ -14,7 +14,7 @@ test("autoPull：盖本机之前先看上一次是什么时候，十分钟内不
   const i = cloud.indexOf("async autoPull()"), j = cloud.indexOf("\n    },", i);
   assert.ok(i > 0 && j > i, "抠不出 autoPull");
   const seg = cloud.slice(i, j);
-  const mark = seg.indexOf("PULL_MARK"), pull = seg.indexOf("await this.pull()"), apply = seg.indexOf("await this.apply(");
+  const mark = seg.indexOf("PULL_MARK"), pull = seg.indexOf("this.pull()")   /* 2026-12-01 起包了一层 withTimeout：梯子吞请求时别卡死 */, apply = seg.indexOf("await this.apply(");
   assert.ok(mark > 0 && pull > 0 && apply > pull, "顺序不对");
   assert.ok(mark < pull, "闸要立在真去拉云端之前");
   assert.match(seg, /Date\.now\(\) - last < 600000/);

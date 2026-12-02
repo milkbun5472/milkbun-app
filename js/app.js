@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.622";
+const APP_VERSION = "v90.635";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -9875,6 +9875,16 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   原来这里拿的是主聊天那份再被房门挡掉，这间房里聊过的、上一场线下收线留下的那张卡，一个字都进不来。
       //   跟这间房的线上同一支 roomContextFor（四处一样喂）。
       let oCtx = sideRoom ? roomContextFor(char, scopeKey, sideRoom, { queryText: (workSess.msgs || []).slice(-6).map(m => m.content || "").join("\n") }) : ctxFor(char);
+      // 【最近对话】这一块线下不要（群友 2026-12-02：平常 80k，有时冲到 150k 发不出去）：
+      //   它是线上聊天用的那份合流——线上私聊＋正在进行的这一场线下＋这场的前情提要，按「最近对话」预算收。
+      //   线下这一枪自己已经把【这场线下的拍子＋按设置带的线上私聊】合成时间线当对话消息发了，前情提要也另有一格，
+      //   再挂这一块就是同一批话发两遍，预算调得越大翻得越多。
+      //   只在真重复时拿：
+      //   · 言秋那条线、「带入线上私聊」设成 0 的，时间线里没有线上那半，线上的话还得靠这一块；
+      //   · 这一场还一拍都没写（开场那一拍）时，这一块装的是【上一场刚收的线下】——「往期线下」默认 0 场，
+      //     上一场就只靠它接上，这一拍留着（只重复了一小段线上私聊，一次）。写起来以后它装的就是这一场本身，才拿掉
+      const _offStarted = (workSess.msgs || []).some(m => m && m.role === "char");
+      if (_offStarted && !settingsFor(charId).engineerEyes && Math.max(0, Number(osFor(charId).onlineCtxN ?? settingsFor(charId).ctxN ?? 50)) > 0) oCtx = { ...oCtx, recentChat: "", talkInMessages: true };   // 「别否认自己说过的话」那条照挂
       if (sideRoom) {
         // turns＝这间房自己已经有几条真对话：只决定【开场】那半是当指令发还是当往事发
         // 线下这份的查询字跟下面递进去的 queryText 是同一段——向量缓存按字对账
@@ -9951,10 +9961,19 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         .map(x => { const sum = ((chatsRef.current[sideRoom ? scopeKey : charId] || []).find(m => m && m.kind === "offlinelog" && m.ofs === x.id) || {}).content || x.summary || "";
           return { id: "offmark:" + x.id, role: "user", _surface: "offmark", ts: Number(x.endTs) || 0, content: "【这之间你们线下见过一面（" + fmtStampAI(x.startTs || x.endTs, char.id) + " 到 " + fmtStampAI(x.endTs, char.id) + "），已经结束了，不是现在这一场】" + (sum ? "那次的经过：" + String(sum).replace(/\s+/g, " ").slice(0, 300) : "") }; });
       const _onlineInterlude = (settingsFor(charId).engineerEyes || !_onlineCtxN) ? [] : (chatsRef.current[sideRoom ? scopeKey : charId] || [])
-        .filter(m => m && !m.recalled && m.content && !isOocMsg(m) && m.role !== "system" && m.kind !== "offlinelog")
+        .filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m) && (m.role !== "system" || m.kind === "callend") && m.kind !== "offlinelog")   // 通话回执是 system，单独放行；她设了「不进上下文」的跟线上一样不带
         .sort((a, b) => (a.ts || 0) - (b.ts || 0))
         .slice(-_onlineCtxN)
-        .map(m => ({ id: "online:" + (m.id || m.ts || Math.random()), role: m.role === "user" ? "user" : "char", content: String(m.content), ts: m.ts || 0, _surface: "online" }));
+        // 通话摊开成一句句（跟线上【最近对话】那份同一个做法）：原来这儿只拿通话那条回执，电话里说了什么一句都没有——
+        //   以前靠 system 里那份【最近对话】补上，那份线下写起来以后不再挂（见上面 oCtx），这里自己摊
+        .reduce((acc, m) => {
+          const log = m.kind === "callend" && Array.isArray(m.log) ? m.log.filter(x => x && x.content && String(x.content).trim()) : [];
+          if (!log.length) return acc.concat([{ id: "online:" + (m.id || m.ts || Math.random()), role: m.role === "user" ? "user" : "char", content: String(m.content), ts: m.ts || 0, _surface: "online" }]);
+          const zh = m.callMode === "video" ? "视频通话" : "语音通话", t0 = Number(log[0].ts || m.ts || 0);
+          return acc.concat([{ id: "online:callstart:" + (m.id || m.ts), role: "user", content: "（" + zh + "开始，到「" + zh + "结束」为止都是在电话里说的）", ts: t0, _surface: "online" }],
+            log.map((x, k) => ({ id: "online:call:" + (m.id || m.ts) + ":" + k, role: x.role === "user" ? "user" : "char", content: x.act ? "（" + String(x.content).trim() + "）" : String(x.content).trim(), ts: Number(x.ts || t0) || t0, _surface: "online" })),
+            [{ id: "online:callend:" + (m.id || m.ts), role: "user", content: "（" + zh + "结束" + (m.dur ? " · 时长 " + m.dur : "") + "）", ts: Number(m.ts || 0) || t0, _surface: "online" }]);
+        }, []);
       const _firstOnline = _onlineInterlude.length ? Math.min(..._onlineInterlude.map(m => m.ts || 0)) : 0;
       const _timelineMsgs = _windowMsgs.concat(_onlineInterlude).concat(_onlineInterlude.length ? _offMarks.filter(m => m.ts > _firstOnline) : [])
         .sort((a, b) => (a.ts || 0) - (b.ts || 0));
@@ -29140,7 +29159,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 配角用一个固定的 id：同一个人跨帖子还是同一个人（点进主页、别的楼里认得出来）
         const npc = i === castIdx
           ? { id: "npc_guest_cast_" + cast.n.id, name: String(x.authorName || x.guestName || cast.n.name), handle: String(x.handle || x.guestHandle || "").replace(/^@/, "") || ("u_" + forumHash(cast.n.id).toString(36)) }
-          : forumPublicNpcOf(x, board, i);
+          : forumPublicNpcOf(forumHerSpeaks(x, null) ? { ...x, char: "", authorName: "", name: "", guestName: "" } : x, board, i);
         const stagger = FORUM_POST_STAGGER_MS[i] != null ? FORUM_POST_STAGGER_MS[i] : (150 + (i - 4) * 90) * 60000;
         const visibleAt = base + stagger;
         return ({
@@ -29170,6 +29189,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // ⚠️闸开在【生成出来的那一条】这儿，不能开在存的时候：她真写的那些楼层也是 "me"，
   //   在落盘那头一刀切会把她自己的话也删掉。
   const forumIsMine = r => !!(r && (r.authorType === "me" || r.authorId === "me"));
+  // 模型把她的网名直接写成路人的名字（群友 2026-12-02「论坛里会代替我生成回复，代替我的那个名字是灰色的」）：
+  //   原来的闸只认「楼主」「层主」和帖主标记，名字就是她网名的那条当成路人放过去了。
+  //   她在论坛里叫过的名字都算：大号、小号、每张面具的名字、她本名；匿名吧人人叫「匿名者」，不算
+  const forumHerNames = post => new Set([forumMe.handle, profile && profile.name, typeof myAltName === "function" ? myAltName() : forumMe.altName,
+    ...((masks || []).map(m => m && m.name)), post && post.authorType === "me" ? post.authorName : ""]
+    .map(x => String(x || "").trim()).filter(x => x && x !== "匿名者" && x !== "我"));
+  const forumHerSpeaks = (x, post) => { if (!x) return false; const names = forumHerNames(post);
+    return [x.char, x.authorName, x.name, x.guestName].some(n => n && names.has(String(n).trim())); };
   // 模型写的 to（回的是这层楼里哪个人）：只认真在这层出现过的名字，认不出就当没写——
   //   宁可不显示「回复 @」，也不显示一个楼里没有的人
   const forumValidTo = (raw, names) => {
@@ -29193,6 +29220,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (isOpOf(x)) return null;
     const cc = (characters || []).find(c => c.name === x.char && forumInWorld(c, post));
     const identity = cc ? forumCharIdentity(cc, x.identity, (post && post.board) || "日常吧") : null;
+    if (!cc && forumHerSpeaks(x, post)) return null;   // 署名是她：这一层是替她说的话，丢掉
     const npc = cc ? null : forumPublicNpcOf(x, (post && post.board) || "日常吧", idx);
     return {
       id: "fc_" + base + "_" + idx,
@@ -29211,6 +29239,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           return { authorName: opName || (post && post.authorName) || "楼主", authorHandle: (post && post.authorHandle) || opName || "lz", authorType: "npc", authorId: null, content: r.content, isOp: true, ts: base + idx, _to: r.to };
         }
         const rc = (characters || []).find(c => c.name === r.char && forumInWorld(c, post));
+        if (!rc && forumHerSpeaks(r, post)) return null;
         const rn = rc ? null : forumPublicNpcOf(r, (post && post.board) || "日常吧", idx + ":reply");
         const ri = rc ? forumCharIdentity(rc, r.identity, (post && post.board) || "日常吧") : null;
         return { authorName: rc ? ri.authorName : rn.name, authorHandle: rc ? ri.authorHandle : rn.handle, authorType: rc ? ri.authorType : "npc", authorId: rc ? rc.id : rn.id, content: r.content, ts: base + idx, _to: r.to, ...(TIE_TONES[r.meetTone] ? { meetTone: r.meetTone } : {}) };
@@ -29293,6 +29322,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     const cc = (characters || []).find(c => c.name === x.char && forumInWorld(c, post));
     if (cc) { const ci = forumCharIdentity(cc, x.identity, (post && post.board) || "日常吧"); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, ts: Date.now(), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}) }; }
+    if (forumHerSpeaks(x, post)) return null;
     const npc = forumPublicNpcOf(x, (post && post.board) || "日常吧", "reply");
     return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, content: x.content, ts: Date.now(), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}) };
   };
@@ -30794,7 +30824,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     try {
       const oc = isForumCharAuthor(post) ? (characters || []).find(c => c.id === post.authorId) : null;
       const opName = oc ? oc.name : post.authorName;
-      const opDesc = oc ? ("发这个帖的帖主是角色「" + opName + "」本人（Ta 会以自己的人设回应）") : ("发这个帖的帖主网名「" + opName + "」");
+      // 帖是她自己发的：说清帖主就是她本人、她的话只由她写（2026-12-02 治本那一轮：原来这里只给一个网名，模型当成路人替她续了一句）；
+      //   楼里的人认不认得出是她，照别处那几段说的来（小号、匿名、面具），这一句只管谁能写帖主的话
+      const opDesc = oc ? ("发这个帖的帖主是角色「" + opName + "」本人（Ta 会以自己的人设回应）")
+        : post.authorType === "me" ? ("发这个帖的帖主网名「" + opName + "」，就是她本人；帖主说什么只由她自己来写")
+        : ("发这个帖的帖主网名「" + opName + "」");
       // 这层楼的现场：层主是谁、楼里已经有谁说过什么（含帖主是否已回过）
       const floor = (forumCommentsRef.current[post.id] || []).find(f => f.id === floorId) || knownFloor || null;
       // 认不出这层楼是谁开的，就不生成——宁可这一轮没人回，也不让一个无名「层主」替她说话
@@ -30893,6 +30927,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const toName = forumValidTo(x.to, [meNow].concat((floor.replies || []).map(y => y && y.authorName)));
         const cc = forumActiveChars().find(c => c.name === x.char && forumInWorld(c, post));
         if (cc) { const ci = forumCharIdentity(cc, x.identity, post.board); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex }; }
+        if (forumHerSpeaks(x, post)) return null;
         const npc = forumPublicNpcOf(x, post.board, floorId + ":" + x.content);
         return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex };
       });

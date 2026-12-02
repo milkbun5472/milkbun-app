@@ -702,11 +702,13 @@ function upstreamErrorInContent(text) {
 // 秒回的那档要说清跟输出上限无关（她 2026-10-28 转群友：看见「输出上限 65000」就以为是上限把话拦了）
 function callDiag(model, promptChars, maxTokens, t0) {
   const secs = Math.round((Date.now() - t0) / 100) / 10;
+  // 发了多少字挪到最后、写明只是参考（群友 2026-12-02：看见「提示词约 158k 字」排在前头，当成了「提示词超了」，
+  //   其实是 2 秒就被打回来——原因在「等了几秒」那一格）
   return "〔" + (model || "未知模型")
-    + "｜提示词约 " + Math.round(promptChars / 1000) + "k 字"
-    + "｜输出上限 " + maxTokens + " tok"
     + "｜等了 " + secs + " 秒"
-    + (secs < 8 ? "＝上游直接打回来了（拦截／格式／配额），不是超时，也跟输出上限无关" : "＝等到一半才断，像超时或冷启动") + "〕";
+    + (secs < 8 ? "＝上游直接打回来了（多半是站子的审核拦了这一段，或者配额、格式），不是写太长超时，也跟输出上限无关" : "＝等到一半才断，像超时或冷启动")
+    + "｜输出上限 " + maxTokens + " tok"
+    + "｜这一轮发了约 " + Math.round(promptChars / 1000) + "k 字（只是列给你看，不是报错原因）" + "〕";
 }
 // 正文里漏出来的英文思考（她 2026-10-16 转群友：新站子「容易掉思维链」——**Refining the Draft** 那种小标题 + 「I'm now…」一段段，
 //   被当成回话拆成一串气泡）。有的中转把模型的思考摘要直接拼在正文前面、不放进 reasoning 字段，也不带 <think> 标记。
@@ -5515,7 +5517,8 @@ function buildBundle(ctx, opts) {
   if (ctx.roomEcho && String(ctx.roomEcho).trim()) parts.push(String(ctx.roomEcho).trim());
   if (recentChat && recentChat.trim()) parts.push("【最近对话】\n" + recentChat.trim());
   // 数字生命只需要最近对话作为事实，不再额外下达「不许否认/必须圆过去」的表演式行为命令。
-  if (!(opts && opts.ooc) && !ctx.notRoleplay && recentChat && recentChat.trim()) parts.push("【对话连贯·别否认自己说过的话】" + userName(profile) + " 这一句多半是【顺着你自己上一句、或你俩最近聊的】接下来的。回应前先认清【你自己刚说过什么、提过什么要求或建议】——绝不许把你自己说过的话/提过的要求当成对方凭空冒出来的，更别反问『什么X？』『我什么时候说的』来装不知道（那多半是你自己刚说的）。真记不清就顺着圆过去，别当场否认、打自己脸。同时把 Ta 这句里的人称对准：中文接话常省略主语，省掉的部分必须从【你上一句的结构】里继承，不许悄悄换人——比如你刚说『我去哪你都得跟着』，Ta 接『去厕所也要吗』，问的是【你去厕所时 Ta 要不要跟】，不是 Ta 自己要去厕所。回应前先想清这句里『你』『我』各指谁、谁做动作谁承受，以 Ta 的原话和你上一句的框架为准；主客一旦弄反，整条回复都会答非所问。");
+  // talkInMessages：最近的话没放在这一格、而是作为对话消息发的（线下写起来以后，见 app.js genOfflineFrom）——规矩照挂
+  if (!(opts && opts.ooc) && (!ctx.notRoleplay && recentChat && recentChat.trim() || !ctx.notRoleplay && ctx.talkInMessages)) parts.push("【对话连贯·别否认自己说过的话】" + userName(profile) + " 这一句多半是【顺着你自己上一句、或你俩最近聊的】接下来的。回应前先认清【你自己刚说过什么、提过什么要求或建议】——绝不许把你自己说过的话/提过的要求当成对方凭空冒出来的，更别反问『什么X？』『我什么时候说的』来装不知道（那多半是你自己刚说的）。真记不清就顺着圆过去，别当场否认、打自己脸。同时把 Ta 这句里的人称对准：中文接话常省略主语，省掉的部分必须从【你上一句的结构】里继承，不许悄悄换人——比如你刚说『我去哪你都得跟着』，Ta 接『去厕所也要吗』，问的是【你去厕所时 Ta 要不要跟】，不是 Ta 自己要去厕所。回应前先想清这句里『你』『我』各指谁、谁做动作谁承受，以 Ta 的原话和你上一句的框架为准；主客一旦弄反，整条回复都会答非所问。");
   // Experience Gate shadow：只看每块的标题/来源类别/长度和真假宣称风险，原 bundle 一个字不改。
   try { window.ExperienceGateShadow && window.ExperienceGateShadow.observeBundle({ charId: char && char.id, parts }); } catch (e) {}
   // 统一上下文预算 shadow：只留原 bundle 审计；按次计费渠道不裁实际 prompt。
@@ -10011,6 +10014,13 @@ function splitBilingual(text, hanLang) {
   if (i !== t.lastIndexOf("|")) return splitBilingualMany(t);
   const orig = t.slice(0, i).trim(), zh = t.slice(i + 1).trim();
   if (!orig || !zh) return null;
+  // 模型偶尔把顺序写反成「中文 | 外语」（她 2026-12-02「为啥有时候模型写翻译会 中文 | 外语」）：原来右边没汉字就整句认不出，
+  //   连竖线原样摆进气泡。左边是纯中文、右边是外语（一个汉字都没有，或者带假名的日文）＝写反了，对调过来照常劈
+  { const LAT = /[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ffA-Za-z\u00c0-\u024f]/, KANA = /[\u3040-\u30ff]/, HAN = /[\u4e00-\u9fff]/;
+    // 左边得像一句中文的话（带中文标点，或者至少四个汉字）：「日本語 | japanese」这种短词两边都说得通，不动
+    const looksZh = /[，。？！、：；…]/.test(orig) || (orig.match(/[\u4e00-\u9fff]/g) || []).length >= 4;
+    if (looksZh && HAN.test(orig) && !LAT.test(orig) && !KANA.test(orig) && (KANA.test(zh) || (!HAN.test(zh) && LAT.test(zh))))
+      return { text: zh, zh: zh.indexOf("<#") >= 0 || orig.indexOf("<#") < 0 ? orig : (typeof stripPauseMarks === "function" ? stripPauseMarks(orig).trim() : orig) }; }
   if (!/[\u4e00-\u9fff]/.test(zh)) return null;
   if (orig === zh) return null;
   // 竖线右边带假名＝那半截还是日文，不是中译（她 2026-11-04 截图：「うん、今起きたとこ」挂成了译文）——

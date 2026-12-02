@@ -10,7 +10,8 @@ assert.match(c, /images: realPics\.length > 1 \? realPics : null/);
 assert.match(a, /const pics = Array\.isArray\(images\) \? \(await Promise\.all\(images\.slice\(0, 9\)\.map\(toRef\)\)\)/, "每张先进图片保险箱");
 assert.match(a, /\.\.\.\(pics\.length > 1 \? \{ images: pics \} : \{\}\)/);
 assert.match(a, /if \(mo && Array\.isArray\(mo\.images\)\) for/, "开机搬图也搬多图");
-assert.equal((a.match(/"（配了 " \+ mom\.images\.length \+ " 张图片）"/g) || []).length, 2, "评论的人知道配了几张");
+// 2026-12-01 起图真的随这条发过去（momUserMsg），那句跟着说「图附上了，看着图说」
+assert.equal((a.match(/"（配了 " \+ mom\.images\.length \+ " 张图片，图随这条附上了，看着图说）"/g) || []).length, 2, "评论的人知道配了几张");
 console.log("ok");
 {
   const ts = require("fs").readFileSync(require("path").join(__dirname, "../js/theme-studio.js"), "utf8");

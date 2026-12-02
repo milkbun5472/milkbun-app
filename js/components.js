@@ -5325,7 +5325,10 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
     if (view !== "mine" && curChar && window.Astro && window.Astro.pairGoodDays) {
       try { if (window.Astro.pairGoodDays(profile && profile.birthday, curChar.id, curChar.birthday, new Date(), 40).some(x => x.day === dk)) out.push({ text: "✨ 星星点头的日子", kind: "sky" }); } catch (e) {}
     }
-    const bd = view === "mine" ? parseBd(profile && profile.birthday) : (curChar ? parseBd(curChar.birthday) : null);
+    // 农历生日也要落（群友 2026-12-02「生日写农历，日历不显示」）：按这一年换成公历，跟到日子提醒走同一个 birthdaySolarDate
+    const bdRaw = view === "mine" ? (profile && profile.birthday) : (curChar ? curChar.birthday : null);
+    const bdSd = bdRaw && typeof birthdaySolarDate === "function" ? birthdaySolarDate(bdRaw, a[0]) : null;
+    const bd = bdSd ? { mo: bdSd.getMonth() + 1, dd: bdSd.getDate() } : parseBd(bdRaw);
     if (bd && bd.mo === a[1] && bd.dd === a[2]) out.push({ text: "🎂 " + (view === "mine" ? "我的生日" : (curChar.remark || curChar.name) + " 生日"), kind: "bd" });
     if (view === "mine" && window.memoRemindersOnDay) (window.memoRemindersOnDay(a[0], a[1], a[2]) || []).forEach(r => {
       if (r && r.startTime) return;   // 有时刻的画成块，不再挤在顶部

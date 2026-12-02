@@ -12,6 +12,7 @@ function fixture() {
   const deps = {
     active: {}, characters: [], isForumCharAuthor: () => false,
     forumPublicNpcOf: x => ({id: x.authorName, name: x.authorName, handle: x.authorName}),
+    forumHerSpeaks: () => false,   // 2026-12-02 署名是她的那层丢掉；这份测放楼顺序，没人叫她的名字
     forumHash: () => 30, forumCommentsRef: ref, forumCInflightRef: lock,
     // ⚠️照【写的那一头】取，别在测试里另写一个数（施工规则/stub-from-the-writer.md）：
     //   v68.47 加了这个闸，漏进 deps 的那一版在这儿是 ReferenceError，

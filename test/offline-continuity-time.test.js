@@ -51,7 +51,9 @@ test("未结束单人线下按设置条数接入线上私聊并按真实时间�
   assert.match(app, /sort\(\(a, b\) => \(a\.ts \|\| 0\) - \(b\.ts \|\| 0\)\)/);
   assert.match(app, /msgs: _timelineMsgs, hasOnlineInterlude:/);
   assert.match(mergeBlock, /_onlineCtxN|onlineCtxN/);
-  assert.match(mergeBlock, /\.map\(m => \(\{[^;]+_surface: "online" \}\)\);/);
+  // 2026-12-02 起用 reduce：普通消息一条照旧一条，通话摊开成一句句（都标 _surface: "online"）
+  assert.match(mergeBlock, /\.reduce\(\(acc, m\) => \{/);
+  assert.match(mergeBlock, /content: String\(m\.content\), ts: m\.ts \|\| 0, _surface: "online" \}\]\);/);
   assert.match(singleSettings, /sOnlineN|onlineCtxN|带入线上私聊条数/);
   assert.match(singleSettings, /开场前和线下进行中后来发的消息都会参与/);
   assert.match(engine, /【线上私聊】/);

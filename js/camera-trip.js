@@ -70,7 +70,7 @@
 
   // ── 一张明信片：点一下翻面 ──
   function Postcard({ card, stop, names, onSave }) {
-    const [back, setBack] = useState(false);
+    const [back, setBack] = useState(false), [zoom, setZoom] = useState(false);
     const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(card.imgKey) : null;
     const st = styleOf(card.style);
     const face = { position: "absolute", inset: 0, backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", borderRadius: 3, overflow: "hidden", boxShadow: "0 1px 2px rgba(60,50,30,.18), 0 14px 26px -18px rgba(60,50,30,.5)" };
@@ -100,7 +100,11 @@
               [0, 1, 2].map(i => h("div", { key: i, style: { width: "100%", borderBottom: "1.5px solid " + st.line, height: 16 } })))))),
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6, fontSize: FS(11), color: SUB } },
         h("span", null, back ? "点一下翻回正面" : "点一下翻到背面"),
-        h("button", { "data-wk": "tripbtn", "data-part": "savecard", onClick: onSave, style: { border: "none", background: "transparent", color: GRAD, fontSize: FS(12), fontWeight: 600 } }, "存到手机")));
+        // 正面是 3:2 横框裁过的，脸可能被裁掉（她 2026-12-02「图片看不见脸」「明明可以点个显示原图的」）：点「看原图」整张看，走公共的 ImageViewer
+        h("span", { style: { display: "flex", gap: 16 } },
+          url && typeof ImageViewer === "function" ? h("button", { "data-wk": "tripbtn", "data-part": "viewfull", onClick: () => setZoom(true), style: { border: "none", background: "transparent", color: SUB, fontSize: FS(12) } }, "看原图") : null,
+          h("button", { "data-wk": "tripbtn", "data-part": "savecard", onClick: onSave, style: { border: "none", background: "transparent", color: GRAD, fontSize: FS(12), fontWeight: 600 } }, "存到手机"))),
+      zoom && url ? h(ImageViewer, { items: [{ src: url }], zoomable: true, onClose: () => setZoom(false) }) : null);
   }
 
   // 相机里「旅行／电影／平行人生」几页共用的一套（粉底白卡、药丸、底下那颗粉橙大按钮、输入框）：挂点名各页自己给
