@@ -232,7 +232,9 @@
       + "空块可写相处中已经形成的认识；已有块保留仍成立的内容，再融入本轮有依据的新认识。"
       + "没有新增或修正就省略 impression，保留原文，不必提交看过的回执，也不必换词刷新日期。"
       + "一轮每位角色至多更新一块，第一人称亲笔，锚在真实相处上，不为填字段编事或随情绪翻转。"
-      + NO_REPHRASE + VOICE + NOT_PROFILE(uName) + LONG_ANTI();
+      // 不挂 LONG_ANTI（她 2026-12-02「改吧」）：这是每轮聊天顺手补的一两句大白话，那份 2700 字是写成段叙事散文用的，
+      //   跟这句话不相干，却每轮单聊群聊都多背一遍。成段写卡、改卡、复看那几处照旧挂着
+      + NO_REPHRASE + VOICE + NOT_PROFILE(uName);
   }
   function spec(uName, charId, opts) {
     if (charId && recentlyTouched(charId)) return "";
