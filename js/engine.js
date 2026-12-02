@@ -2133,6 +2133,10 @@ const NARRATIVE_ANTI_CLICHE = NARRATIVE_ANTI_CLICHE_LEGACY_V1;
 //
 // ⚠️正文一个字不抄，就是把上面那一份滤一遍——以后往那份里加新的一条，这一份自动跟着有，
 //   不会又变成「一层写在两处」（INTIMATE_ACT_CLICHE 也是这么做的）。
+// 替她「排」的那些（电影、行程、题材、排期……）也要去八股（她 2026-12-02「每次让ai写一版有喂反八股那一套吗 好夸张的用词」「我说的是ai排的 比如排电影之类的」）：
+//   去人机味管的是说话，描写那份管的是成段叙事，排出来的片名、简介、理由两头都不沾，于是一放开就是宣传稿腔。只描述该是什么样，不列禁词
+const PLAN_PLAIN_RULE = `【排出来的东西用平常话】这一次是替她排一份东西——名字、简介、题材、行程、每一站为什么去。照真实世界里同类东西的样子来写：真电影的片名和梗概、真旅行攻略、真节目的策划案，通常短、具体、一眼看得出是什么。
+能指着画面说出来的词（地名、物件、动作、时间、人）比形容气氛的词管用；一句里形容词和四字词叠在一起、每句都往命运宏大处拔，读着就是宣传稿，不像一个人在跟她商量。好看靠具体，不靠用力；平一点、准一点的那个说法，通常就是对的那个。`;
 const NARRATIVE_ACT_CLICHE = "【这一行也是描写 · 反陈词滥调（动描那一行持续生效，优先级同去人机味）】\n"
   + NARRATIVE_ANTI_CLICHE.split("\n").slice(1)
       .filter(l => l.indexOf("台词要有人味") < 0).join("\n");
@@ -13046,7 +13050,9 @@ async function runProbeInner(p, ctx, probe) {
   const _bundle = buildBundle(ctx);
   const _voiceLayers = (probe.voice || probe.voiceThought || probe.voiceScene) && !ctx.notRoleplay
     ? "\n\n" + PERSONA_REGISTER_ANCHOR + (_bundle.indexOf(WHOLE_CARD_RULE) < 0 ? "\n\n" + WHOLE_CARD_RULE : "") : "";
-  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + (ctx.notRoleplay ? "" : probeBiLine(ctx.char, probe)) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
+  // probe.prose：这一次写的是成段的第三人称叙事（相机短篇、邮票卡面剧情……），带上描写那份反八股；probe.plan：替她排的东西，带上平常话那份。只在这一处接
+  const _proseLayers = (probe.prose && !ctx.notRoleplay ? "\n\n" + NARRATIVE_ANTI_CLICHE : "") + (probe.plan ? "\n\n" + PLAN_PLAIN_RULE : "");
+  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + _proseLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + (ctx.notRoleplay ? "" : probeBiLine(ctx.char, probe)) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
   // 她 2026-08-29：「全部 token 放开」。天花板不是预付款——按次计费下给大不多花一分钱，
   // 给小了只会截断正文，思考型模型的推理也从这里扣。默认 2600 是历史遗留，
   // 好几个推演（相册 25 张、书架 30 本）都被它悄悄截过。
