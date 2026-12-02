@@ -9869,6 +9869,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   原来这里拿的是主聊天那份再被房门挡掉，这间房里聊过的、上一场线下收线留下的那张卡，一个字都进不来。
       //   跟这间房的线上同一支 roomContextFor（四处一样喂）。
       let oCtx = sideRoom ? roomContextFor(char, scopeKey, sideRoom, { queryText: (workSess.msgs || []).slice(-6).map(m => m.content || "").join("\n") }) : ctxFor(char);
+      // 【最近对话】这一块线下不要（群友 2026-12-02：平常 80k，有时冲到 150k 发不出去）：
+      //   它是线上聊天用的那份合流——线上私聊＋正在进行的这一场线下＋这场的前情提要，按「最近对话」预算收。
+      //   线下这一枪自己已经把【这场线下的拍子＋按设置带的线上私聊】合成时间线当对话消息发了，前情提要也另有一格，
+      //   再挂这一块就是同一批话发两遍，预算调得越大翻得越多。
+      //   只在真重复时拿：言秋那条线、「带入线上私聊」设成 0 的，时间线里没有线上那半，线上的话还得靠这一块
+      if (!settingsFor(charId).engineerEyes && Math.max(0, Number(osFor(charId).onlineCtxN ?? settingsFor(charId).ctxN ?? 50)) > 0) oCtx = { ...oCtx, recentChat: "" };
       if (sideRoom) {
         // turns＝这间房自己已经有几条真对话：只决定【开场】那半是当指令发还是当往事发
         // 线下这份的查询字跟下面递进去的 queryText 是同一段——向量缓存按字对账
