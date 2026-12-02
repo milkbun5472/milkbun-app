@@ -21490,7 +21490,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   （她 2026-10-01：「拉黑的时候他发信息能不能加个红色感叹号」）。
   //   和好之后那句「谢谢你愿意听我说」也走这里，那句不挂。
   const queueUnblockSpeech = (chatKey, says, delay, charId, blocked, extra) => {
-    says.forEach((w, i) => setTimeout(() => pChat(chatKey, p => [...p, { role: "assistant", content: w, ts: Date.now(), read: false, ...(blocked ? { blocked: true } : {}), ...(extra || {}) }]), delay + i * 650));
+    // 表情照常认（她 2026-12-01 截图：拉黑期间气泡里冒出「[表情] 老公在哄宝宝」）：拉黑这条链绕开了平常回复那一路，
+    //   认表情那一步没跟上。跟单聊、群聊同一个 emoteSlotWords＋emoteMatch：认得出就发成表情，包里没有就不发（跟平常一样）
+    let items = says.map(w => ({ w }));
+    try {
+      const _em = charId && typeof emotesForChar === "function" ? emotesForChar(charId) : [];
+      if (_em.length && typeof emoteSlotWords === "function") {
+        const es = emoteSlotWords(says, _em, emoteNorm);
+        items = es.words.map(w => { const k = typeof emoteSlotOf === "function" ? emoteSlotOf(w) : null; if (k == null) return { w };
+          const e = es.kws[k], m = e ? emoteMatch(_em, e.kw) : null; return m ? { emote: m } : null; }).filter(Boolean);
+      }
+    } catch (e) { items = says.map(w => ({ w })); }
+    items.forEach((it, i) => setTimeout(() => pChat(chatKey, p => [...p, it.emote
+      ? { role: "assistant", kind: "emote", url: it.emote.url, keyword: it.emote.keyword, content: "[表情] " + it.emote.keyword, ts: Date.now(), read: false, ...(blocked ? { blocked: true } : {}), ...(extra || {}) }
+      : { role: "assistant", content: it.w, ts: Date.now(), read: false, ...(blocked ? { blocked: true } : {}), ...(extra || {}) }]), delay + i * 650));
     if (charId && String(chatKey) === String(charId)) {
       setTimeout(() => { try { maybeAutoExtract(charId); } catch (e) {} }, delay + says.length * 650 + 1200);
     }
