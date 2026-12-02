@@ -1118,6 +1118,7 @@ function Ties({
   const [view, setView] = useState(null); // null=关系板 / participant id=按条看的详情页
   const [walkAt, setMapAt] = useState(null); // 关系图那一页站在谁身上；null=没开
   const [board, setBoard] = useState("me"); // 现在看谁的板子（一人一页）
+  const [wipeAsk, setWipeAsk] = useState(false); // 「清空 TA 的关系」那张确认单
   const [maskPick, setMaskPick] = useState("");       // 「我」那页的面具筛子；""＝全部
   const me = profile.name || "我";
   const all = allChars || characters;   // 解析用全量（含 NPC）
@@ -1222,6 +1223,16 @@ function Ties({
       if (wasDouble) onSave((fwd ? B : A) + "->" + (fwd ? A : B), "", "");
     }
     setComp(null);
+  };
+  // 清空某个人的关系：只认真存着的那张表（relsRaw），画图时补上的「也认识我」虚线不是一条存下来的关系
+  const relKeysOf = ids => Object.keys(relsRaw || {}).filter(k => { const ab = k.split("->"); return ids.indexOf(ab[0]) >= 0 || ids.indexOf(ab[1]) >= 0; });
+  const myNpcs = id => (npcsOf ? npcsOf(id) : []) || [];
+  const wipeKeys = id => relKeysOf([id]);
+  const wipeBoard = (id, withNpc) => {
+    const npcs = withNpc ? myNpcs(id) : [];
+    relKeysOf([id].concat(npcs.map(n => n.id))).forEach(k => onSave(k, "", ""));
+    if (withNpc && onDeleteNpc) npcs.forEach(n => onDeleteNpc(n.id));
+    setWipeAsk(false);
   };
   const doDelete = () => {
     const c = comp;
@@ -1404,8 +1415,25 @@ function Ties({
           onCenter: id => setMapAt(id)
         }),
     // 配角的简介只有单人页能读全文、能改、能删（她 2026-08-25 定的），入口留在这儿
-    boardId !== "me" ? h("button", { "data-wk": "tiesdetailentry", onClick: () => setView(boardId), className: "shrink-0 active:opacity-60",
-      style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint, padding: "8px 0 12px" } }, "按条看 · 改配角简介 ›") : null,
+    // 一键清空这个人的关系（她 2026-12-02「关系里没有一键清空吗 就是某个人的关系网」「可以选配角一不一起」）：
+    //   和 TA 有关的每一条、两个方向都删；别人之间的不动。配角是另一份东西（人设、认不认识你），要不要一起清她自己选
+    boardId !== "me" ? h("div", { className: "shrink-0 flex items-center justify-center", style: { gap: 18, padding: "8px 0 12px" } },
+      h("button", { "data-wk": "tiesdetailentry", onClick: () => setView(boardId), className: "active:opacity-60",
+        style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint } }, "按条看 · 改配角简介 ›"),
+      (wipeKeys(boardId).length || myNpcs(boardId).length) ? h("button", { "data-wk": "tieswipebtn", onClick: () => setWipeAsk(true), className: "active:opacity-60",
+        style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "清空 TA 的关系") : null) : null,
+    wipeAsk && boardId !== "me" ? (() => { const nk = wipeKeys(boardId).length, npcs = myNpcs(boardId);
+      const btn = (wk, label, on, strong) => h("button", { "data-wk": "tieswipe", "data-part": wk, onClick: on, className: "w-full active:opacity-70",
+        style: { minHeight: 44, borderRadius: 12, marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", border: "1px solid " + t.line, background: strong ? t.ink : t.bg2, color: strong ? t.bg : t.ink } }, label);
+      return h("div", { "data-wk": "tieswipesheet", onClick: () => setWipeAsk(false), style: { position: "fixed", inset: 0, zIndex: 80, background: "rgba(0,0,0,.35)", display: "flex", alignItems: "flex-end" } },
+        h("div", { onClick: e => e.stopPropagation(), style: { width: "100%", background: t.bg, borderRadius: "18px 18px 0 0", padding: "18px 16px calc(16px + env(safe-area-inset-bottom))" } },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, marginBottom: 6 } }, "清空 " + nameOf(boardId) + " 的关系"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7 } },
+            "和 TA 有关的 " + nk + " 段关系会删掉（TA 对别人、别人对 TA 都算），别人之间的关系不动。删了回不来，想留底先去 设置 → 数据 → 导入与导出 → 导出全部数据。"),
+          btn("rels", "只清关系" + (npcs.length ? "，配角留着" : ""), () => wipeBoard(boardId, false), !npcs.length),
+          npcs.length ? btn("withnpc", "关系和 TA 的 " + npcs.length + " 个配角一起清", () => wipeBoard(boardId, true), true) : null,
+          btn("cancel", "算了", () => setWipeAsk(false), false)));
+    })() : null,
     comp && h(RelComposer, {
       comp, setComp, characters, profile, draftProfile: maskProfile, maskPick: maskPick, masks: masks, maskPrimary: maskPrimary, me, nameOf, onCreateNpc, onAddMyNpc, onDraftMyNpc, onDeleteNpc, onSaveNpcBrief, npcsOf, npcBusy, npcList, onSaveNpcKnows, onDraftRel, relBusy,
       valid: validComp(comp), onSave: doSave, onDelete: doDelete, onClose: () => setComp(null)
