@@ -13047,6 +13047,8 @@ async function runProbeInner(p, ctx, probe) {
   // TA 亲口说话的那几处（戳卡面、情书、悄悄话、朋友圈……）也要「这个人是谁」的后两层（她 2026-11-29「戳戳卡面带上人设反八股声纹那一套了吗」）：
   //   语气锚（语气和年龄感照人设、惯性不算成长）、整张卡（别只演卡上最响的那个词）。单聊／群聊／一起学都有，公共推演这条原来没有。
   //   长出来的自我那层已经带着整张卡的就不再发一遍
+  // probe.loreFromTask：世界书照这一次的任务原文再翻一遍（ctx.loreWith 由 App 那边给，读法只在那一处）
+  if (probe.loreFromTask && typeof ctx.loreWith === "function") { try { ctx = { ...ctx, worldbook: ctx.loreWith(probe.instruction) }; } catch (e) {} }
   const _bundle = buildBundle(ctx);
   const _voiceLayers = (probe.voice || probe.voiceThought || probe.voiceScene) && !ctx.notRoleplay
     ? "\n\n" + PERSONA_REGISTER_ANCHOR + (_bundle.indexOf(WHOLE_CARD_RULE) < 0 ? "\n\n" + WHOLE_CARD_RULE : "") : "";
