@@ -4035,7 +4035,7 @@ function App() {
         if (!dup) {
           const add = [];
           if (u) add.push({ role: "user", content: u, ts, read: true, deskTop: true });
-          if (a) add.push({ role: "assistant", content: a, ts: ts + 1, read: false, deskTop: true });
+          if (a) charLinesToMsgs(char.id, [a], { ts: ts + 1, read: false, deskTop: true }).forEach(m => add.push(m));
           if (add.length) pChat(char.id, p => [...p, ...add]);
         }
         done.push(R.id);
@@ -15930,10 +15930,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           return said.filter(x => x.hit === most).sort((a, b) => a.size - b.size)[0].g;
         };
         const _gHit = (_wantG && (_gCands.find(g => g.name === _wantG) || _gCands.find(g => g.name && (g.name.indexOf(_wantG) >= 0 || _wantG.indexOf(g.name) >= 0)))) || _byNames() || toGroupTarget;
-        if (gText) setTimeout(() => pGChat(_gHit.id, p => [...p, {
-          role: "assistant", senderId: char.id, senderName: char.name, content: gText,
-          ts: Date.now(), fromChat: char.id
-        }]), 600);
+        if (gText) setTimeout(() => pGChat(_gHit.id, p => [...p, ...charLinesToMsgs(char.id, [gText], { senderId: char.id, senderName: char.name, ts: Date.now(), fromChat: char.id })]), 600);
       }
       if (parsed.momentComment && String(parsed.momentComment).toLowerCase() !== "null") {
         const latest = (moments || []).find(m => momSeen(m, char.id));
@@ -18335,7 +18332,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           if (group && group.spaceId && !_subRoot && item.sub && typeof item.sub === "object" && spk) {
             try {
               const hitS = subRootHit(item.sub.root, groupChatsRef.current[groupId] || []), txS = String(item.sub.text || "").trim();
-              if (hitS && txS) pGChat(groupId, p => [...p, { role: "assistant", senderId: spk.id, senderName: spk.name, content: txS.slice(0, 500), replyRoot: subRootKey(hitS), ts: Date.now(), turnId: gTurnId }]);
+              if (hitS && txS) pGChat(groupId, p => [...p, ...charLinesToMsgs(spk.id, [txS.slice(0, 500)], { senderId: spk.id, senderName: spk.name, replyRoot: subRootKey(hitS), ts: Date.now(), turnId: gTurnId })]);
             } catch (e) {}
           }
           // 他赌气退出这个频道：真从名单里拿掉，记下为什么；三天里只退一回
@@ -18496,7 +18493,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             const pairList = gDmList; gDmList = [];
             for (let di = 0; di < pairList.length; di++) {
               await new Promise(r => setTimeout(r, di === 0 ? 500 : 420));
-              pGChat(gDmPair.g.id, p => [...p, { role: "assistant", senderId: spk.id, senderName: spk.name, content: pairList[di], ts: Date.now(), fromGroup: groupId }]);
+              pGChat(gDmPair.g.id, p => [...p, ...charLinesToMsgs(spk.id, [pairList[di]], { senderId: spk.id, senderName: spk.name, ts: Date.now(), fromGroup: groupId })]);
             }
           }
           if (gDmList.length && gDmCooling) gDmList = [];
@@ -18933,7 +18930,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const spk = pickMember(members, b.name), say = String(b.say || "").trim();
         if (!spk || !say) continue;
         await new Promise(r => setTimeout(r, 800 + Math.random() * 900));
-        pGChat(groupId, p => [...p, { role: "assistant", senderId: spk.id, senderName: spk.name, content: say, ts: Date.now() }]);
+        pGChat(groupId, p => [...p, ...charLinesToMsgs(spk.id, [say], { senderId: spk.id, senderName: spk.name, ts: Date.now() })]);
       }
       if (poll.ask) { pGChat(groupId, rows => rows.map(m => m.pollId === poll.pollId ? { ...m, askVoted: true } : m)); setTimeout(() => settleGroupAsk(groupId, poll.pollId), 300); }
     } catch (e) {
@@ -21489,21 +21486,27 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // ⚠️原来一律不挂——设置页写着「气泡旁带红色感叹号」，可TA那边一颗都没出现过
   //   （她 2026-10-01：「拉黑的时候他发信息能不能加个红色感叹号」）。
   //   和好之后那句「谢谢你愿意听我说」也走这里，那句不挂。
-  const queueUnblockSpeech = (chatKey, says, delay, charId, blocked, extra) => {
-    // 表情照常认（她 2026-12-01 截图：拉黑期间气泡里冒出「[表情] 老公在哄宝宝」）：拉黑这条链绕开了平常回复那一路，
-    //   认表情那一步没跟上。跟单聊、群聊同一个 emoteSlotWords＋emoteMatch：认得出就发成表情，包里没有就不发（跟平常一样）
-    let items = says.map(w => ({ w }));
+  // TA 的几句话 → 聊天里的几条消息，认表情（她 2026-12-01 截图：拉黑期间气泡里冒出「[表情] 老公在哄宝宝」→「你看看有没有别的问题」）：
+  //   平常回复那一路有认表情那一步，绕开它直接往聊天里塞字的几条旁路（拉黑、和好、情侣邀请回话、朋友圈私信、桌面那头送来的、跑团私聊）都没有。
+  //   收成这一处：跟单聊、群聊同一个 emoteSlotWords＋emoteMatch，认得出发成表情，包里没有的不发（跟平常一样）；base 是每条都带的字段
+  const charLinesToMsgs = (charId, lines, base) => {
+    const src = (lines || []).filter(x => typeof x === "string" && x.trim());
+    let items = src.map(w => ({ w }));
     try {
       const _em = charId && typeof emotesForChar === "function" ? emotesForChar(charId) : [];
       if (_em.length && typeof emoteSlotWords === "function") {
-        const es = emoteSlotWords(says, _em, emoteNorm);
-        items = es.words.map(w => { const k = typeof emoteSlotOf === "function" ? emoteSlotOf(w) : null; if (k == null) return { w };
+        const es = emoteSlotWords(src, _em, emoteNorm);
+        items = es.words.map(w => { const k = typeof emoteSlotOf === "function" ? emoteSlotOf(w) : null; if (k == null) return typeof w === "string" ? { w } : null;
           const e = es.kws[k], m = e ? emoteMatch(_em, e.kw) : null; return m ? { emote: m } : null; }).filter(Boolean);
       }
-    } catch (e) { items = says.map(w => ({ w })); }
-    items.forEach((it, i) => setTimeout(() => pChat(chatKey, p => [...p, it.emote
-      ? { role: "assistant", kind: "emote", url: it.emote.url, keyword: it.emote.keyword, content: "[表情] " + it.emote.keyword, ts: Date.now(), read: false, ...(blocked ? { blocked: true } : {}), ...(extra || {}) }
-      : { role: "assistant", content: it.w, ts: Date.now(), read: false, ...(blocked ? { blocked: true } : {}), ...(extra || {}) }]), delay + i * 650));
+    } catch (e) { items = src.map(w => ({ w })); }
+    return items.map(it => it.emote
+      ? { role: "assistant", kind: "emote", url: it.emote.url, keyword: it.emote.keyword, content: "[表情] " + it.emote.keyword, ...(base || {}) }
+      : { role: "assistant", content: it.w, ...(base || {}) });
+  };
+  const queueUnblockSpeech = (chatKey, says, delay, charId, blocked, extra) => {
+    charLinesToMsgs(charId, says, { read: false, ...(blocked ? { blocked: true } : {}), ...(extra || {}) })
+      .forEach((m, i) => setTimeout(() => pChat(chatKey, p => [...p, { ...m, ts: Date.now() }]), delay + i * 650));
     if (charId && String(chatKey) === String(charId)) {
       setTimeout(() => { try { maybeAutoExtract(charId); } catch (e) {} }, delay + says.length * 650 + 1200);
     }
@@ -28031,7 +28034,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const d = extractJSON(raw) || {};
       try {
         const dm = dmOk && Array.isArray(d.dm) ? d.dm.map(x => String(x || "").trim()).filter(x => x && x.toLowerCase() !== "null").slice(0, 3) : [];
-        if (dm.length) setTimeout(() => { pChat(dmChar.id, p => [...p, ...dm.map((x, k) => ({ role: "assistant", content: x, ts: Date.now() + k }))]);
+        if (dm.length) setTimeout(() => { pChat(dmChar.id, p => [...p, ...charLinesToMsgs(dmChar.id, dm).map((m, k) => ({ ...m, ts: Date.now() + k }))]);
           if (window.Notify) window.Notify.push({ title: dmChar.remark || dmChar.name, body: dm[0], tag: "momdm-" + dmChar.id, charId: dmChar.id }); }, 15000 + Math.random() * 30000);
       } catch (e) {}
       // 容错解析：{replies:[...]} / 裸数组 / {reply} / {text}
@@ -31174,8 +31177,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     pChat(charId, p => p.map(m => m.cid === cid ? { ...m, status: accept ? "accepted" : "declined" } : m));
     const char = characters.find(c => c.id === charId);
     // 角色回几句
-    (say && say.length ? say : [accept ? "好，我愿意。" : "对不起，现在还不行。"]).forEach((w, i) => {
-      setTimeout(() => pChat(charId, p => [...p, { role: "assistant", content: w, ts: Date.now(), read: false }]), 300 + i * 700);
+    charLinesToMsgs(charId, say && say.length ? say : [accept ? "好，我愿意。" : "对不起，现在还不行。"], { read: false }).forEach((m, i) => {
+      setTimeout(() => pChat(charId, p => [...p, { ...m, ts: Date.now() }]), 300 + i * 700);
     });
     if (accept) {
       beginCouple(charId);
@@ -39755,7 +39758,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     pay: (delta, label) => changeWallet(delta, label, "live", { where: "直播间" }),
     charPay: (charId, delta, label) => adjustCharBalance(charId, delta, label, "live"),
     remember: (charIds, text) => addMemEntry({ text, tags: ["直播"], charIds, knownBy: charIds, source: "auto" }),
-    onPrivate: (charId, text) => pChat(charId, p => [...p, { role: "assistant", content: text, ts: Date.now(), read: false }]),
+    onPrivate: (charId, text) => pChat(charId, p => [...p, ...charLinesToMsgs(charId, [text], { ts: Date.now(), read: false })]),
     // 回放发给 TA（她 2026-10-07）：跟论坛转帖同一个做法——只落一张卡，不让TA当场开口，等她说完按回复
     onShare: (ses, c, roomId) => {
       const K = window.LiveKit; if (!K || !c) return;
