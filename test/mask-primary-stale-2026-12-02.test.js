@@ -36,3 +36,19 @@ test("面板里找不到那张面具时，不许退回主面具那一份", () =>
   const line = comp.slice(i, comp.indexOf("\n", i));
   assert.ok(!/\|\|\s*profile\b/.test(line), "cur 不许 || profile：formOf 会拿它打底，把主面具抄进这张 id");
 });
+
+test("存的是当主的那一张：x_profile 这面镜子跟着改", () => {
+  const fn = app.slice(app.indexOf("const saveOneMask"), app.indexOf("const settingsFor"));
+  assert.ok(/m\.id === \(maskPrimaryRef\.current \|\| ""\)/.test(fn), "没认出存的就是主面具那一张");
+  assert.ok(/saveJSON\("x_profile", next\)/.test(fn), "镜子没跟着改");
+});
+
+test("记着是主的那一张不在库里：补回去，别什么都不写", () => {
+  const fn = app.slice(app.indexOf("const saveMainProfile"), app.indexOf("const saveOneMask"));
+  assert.ok(/lib\.concat\(\[one\]\)/.test(fn), "库里缺那一张时要补回去");
+});
+
+test("那一张不在库里时，面板上得有「主面具」那一格", () => {
+  assert.ok(/const primLost = /.test(comp));
+  assert.ok(/\(\(!primaryId \|\| primLost\) \? \[chip\(""/.test(comp), "按钮那一排没把主面具露出来");
+});

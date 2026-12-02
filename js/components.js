@@ -9472,7 +9472,10 @@ function ProfileSheet({
     if (onSaveMask) onSaveMask({ id: id, name: "", label: "", tagline: "", persona: "", avatarImage: null, color: AV_COLORS[0], birthday: "", appearance: "", refPhoto: null, photoOutfit: "", geoRealm: "" });
     setEditId(id); loadInto({});
   };
-  const isPrimary = editId ? (String(primaryId || "") === editId) : !primaryId;
+  // 记着是主的那一张不在库里（老存档、或者那张被删过）：那就还是「主面具」那一格在管事，
+  //   下面那排按钮也得把它露出来，不然她手上这一份在界面上连个落脚的按钮都没有。
+  const primLost = !!primaryId && !lib.some(m => m && m.id === primaryId);
+  const isPrimary = editId ? (String(primaryId || "") === editId) : (!primaryId || primLost);
   const chip = (id, label, on) => h("button", { key: id || "_main", onClick: () => switchTo(id),
     className: "active:opacity-70 shrink-0",
     style: { padding: "6px 12px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", whiteSpace: "nowrap",
@@ -9480,7 +9483,7 @@ function ProfileSheet({
     label);
   const maskBar = h("div", { style: { marginBottom: 10 } },
     h("div", { className: "flex items-center overflow-x-auto", style: { gap: 6, scrollbarWidth: "none", paddingBottom: 2 } },
-      (!primaryId ? [chip("", (profile.label || profile.name || "主面具") + " · 主", editId === "")] : []).concat(
+      ((!primaryId || primLost) ? [chip("", (profile.label || profile.name || "主面具") + " · 主", editId === "")] : []).concat(
         lib.map(m => chip(m.id, (m.label || m.name || "未命名") + (String(primaryId || "") === m.id ? " · 主" : ""), editId === m.id)))
         .concat([h("button", { key: "+", onClick: addMask, className: "active:opacity-70 shrink-0",
           style: { padding: "6px 12px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, border: "1px dashed " + t.line } }, "＋ 新面具")])),

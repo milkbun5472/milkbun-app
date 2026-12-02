@@ -2874,12 +2874,27 @@ function App() {
   const saveMainProfile = p => {
     profileRef.current = p; setProfile(p); saveJSON("x_profile", p);
     const prim = maskPrimaryRef.current || "";
-    if (prim) saveMasks((masksRef.current || []).map(x => x.id === prim ? Object.assign({}, p, { id: prim }) : x));
+    // ⚠️记着是主的那一张【不在库里】时，原来这一下什么都不写：x_profile 改了、库里那张还是旧的。
+    //   面具面板上那一排按钮读的是库，于是她改完按对勾、再进来看还是老样子（群友 2026-12-02：
+    //   「我点了顶上的对勾，但是在看的时候，我新编辑的那个话还是没有加进去」），
+    //   接着一来一回两份内容互相盖，两张脸就变成一样的。缺哪一张就把它补回库里。
+    if (prim) {
+      const lib = masksRef.current || [];
+      const one = Object.assign({}, p, { id: prim });
+      saveMasks(lib.some(x => x && x.id === prim) ? lib.map(x => x.id === prim ? one : x) : lib.concat([one]));
+    }
   };
   const saveOneMask = m => {
     if (!m || !m.id) return;
     const cur = masksRef.current || [];
     saveMasks(cur.some(x => x.id === m.id) ? cur.map(x => x.id === m.id ? m : x) : cur.concat([m]));
+    // ⚠️存的正好是【当主的那一张】：x_profile 这面镜子也得跟着改。
+    //   不跟的话，全库几十处读到的还是旧那份，下一次存主面具又拿旧的盖回库里——
+    //   她看见的就是「改了、按了对勾、过一会儿又变回去」。
+    if (m.id === (maskPrimaryRef.current || "")) {
+      const next = Object.assign({}, m); delete next.id;
+      profileRef.current = next; setProfile(next); saveJSON("x_profile", next);
+    }
   };
   const settingsFor = id => chatSettings[id] || {
     ctxN: 50,
