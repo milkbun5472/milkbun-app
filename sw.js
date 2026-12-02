@@ -25,7 +25,7 @@ const CACHEABLE_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"]; // 字体
 //   之后每次都命中它，换多少次服务器都不会好（2026-10-05 绒绒小镇就是这么卡住的：
 //   漏发的那几个 .mjs/.json 被缓存成了首页 HTML，模块一解析就炸）。
 //   所以：资源路径拿到 html＝兜底页，既不许存，命中了也要当没命中并就地删掉。
-const ASSET_EXT = /\.(m?js|json|glb|gltf|css|png|jpe?g|webp|svg|woff2?|ttf|mp3|wav|ogg|mp4)$/i;
+const ASSET_EXT = /\.(m?js|json|glb|gltf|wasm|bin|css|png|jpe?g|webp|svg|woff2?|ttf|mp3|wav|ogg|mp4)$/i;
 function looksLikeFallback(url, res) {
   try {
     if (!res || !ASSET_EXT.test(url.pathname)) return false;
@@ -38,7 +38,11 @@ function isVersionedAsset(url) {
 function isStaticSameOrigin(url) {
   // webp 是 v61.43 补的：秋秋的头像和图标是 webp（同一张画 png 要 80KB、webp 只要 15KB）。
   // 不写进来的话它俩每次都走网络，离线时秋秋就是两个空框。
-  return url.origin === self.location.origin && (/\.(js|css|png|webp|json|ico)$/.test(url.pathname) || (/\/(?:apps\/(?:fairy-garden|train|pets)|art\/(?:pet-career|pet-house|train-carriage))\//.test(url.pathname) && /\.(mjs|glb)$/.test(url.pathname)));
+  // wasm/bin 是 v90.644 补的（她 2026-12-02「每次点开陪伴 app 都要重新下一次小人，很慢很卡」）：
+  //   小人那一身里 three、doll.glb、GLTFLoader 都挂着 ?v= 存得住，只有 draco 的解码器
+  //   走 setDecoderPath 不带 ?v=，而这儿原来只认 js/css/png/webp/json/ico——188KB 每次重下，
+  //   而所有模型都得等它到了才解得开。相机那边的 14MB 视觉 wasm 同病。
+  return url.origin === self.location.origin && (/\.(js|css|png|webp|json|ico|wasm|bin)$/.test(url.pathname) || (/\/(?:apps\/(?:fairy-garden|train|pets)|art\/(?:pet-career|pet-house|train-carriage))\//.test(url.pathname) && /\.(mjs|glb)$/.test(url.pathname)));
 }
 self.addEventListener("fetch", (event) => {
   const req = event.request;
