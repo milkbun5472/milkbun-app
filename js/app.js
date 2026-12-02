@@ -29134,7 +29134,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 配角用一个固定的 id：同一个人跨帖子还是同一个人（点进主页、别的楼里认得出来）
         const npc = i === castIdx
           ? { id: "npc_guest_cast_" + cast.n.id, name: String(x.authorName || x.guestName || cast.n.name), handle: String(x.handle || x.guestHandle || "").replace(/^@/, "") || ("u_" + forumHash(cast.n.id).toString(36)) }
-          : forumPublicNpcOf(x, board, i);
+          : forumPublicNpcOf(forumHerSpeaks(x, null) ? { ...x, char: "", authorName: "", name: "", guestName: "" } : x, board, i);
         const stagger = FORUM_POST_STAGGER_MS[i] != null ? FORUM_POST_STAGGER_MS[i] : (150 + (i - 4) * 90) * 60000;
         const visibleAt = base + stagger;
         return ({
@@ -29164,6 +29164,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // ⚠️闸开在【生成出来的那一条】这儿，不能开在存的时候：她真写的那些楼层也是 "me"，
   //   在落盘那头一刀切会把她自己的话也删掉。
   const forumIsMine = r => !!(r && (r.authorType === "me" || r.authorId === "me"));
+  // 模型把她的网名直接写成路人的名字（群友 2026-12-02「论坛里会代替我生成回复，代替我的那个名字是灰色的」）：
+  //   原来的闸只认「楼主」「层主」和帖主标记，名字就是她网名的那条当成路人放过去了。
+  //   她在论坛里叫过的名字都算：大号、小号、每张面具的名字、她本名；匿名吧人人叫「匿名者」，不算
+  const forumHerNames = post => new Set([forumMe.handle, profile && profile.name, typeof myAltName === "function" ? myAltName() : forumMe.altName,
+    ...((masks || []).map(m => m && m.name)), post && post.authorType === "me" ? post.authorName : ""]
+    .map(x => String(x || "").trim()).filter(x => x && x !== "匿名者" && x !== "我"));
+  const forumHerSpeaks = (x, post) => { if (!x) return false; const names = forumHerNames(post);
+    return [x.char, x.authorName, x.name, x.guestName].some(n => n && names.has(String(n).trim())); };
   // 模型写的 to（回的是这层楼里哪个人）：只认真在这层出现过的名字，认不出就当没写——
   //   宁可不显示「回复 @」，也不显示一个楼里没有的人
   const forumValidTo = (raw, names) => {
@@ -29187,6 +29195,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (isOpOf(x)) return null;
     const cc = (characters || []).find(c => c.name === x.char && forumInWorld(c, post));
     const identity = cc ? forumCharIdentity(cc, x.identity, (post && post.board) || "日常吧") : null;
+    if (!cc && forumHerSpeaks(x, post)) return null;   // 署名是她：这一层是替她说的话，丢掉
     const npc = cc ? null : forumPublicNpcOf(x, (post && post.board) || "日常吧", idx);
     return {
       id: "fc_" + base + "_" + idx,
@@ -29205,6 +29214,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           return { authorName: opName || (post && post.authorName) || "楼主", authorHandle: (post && post.authorHandle) || opName || "lz", authorType: "npc", authorId: null, content: r.content, isOp: true, ts: base + idx, _to: r.to };
         }
         const rc = (characters || []).find(c => c.name === r.char && forumInWorld(c, post));
+        if (!rc && forumHerSpeaks(r, post)) return null;
         const rn = rc ? null : forumPublicNpcOf(r, (post && post.board) || "日常吧", idx + ":reply");
         const ri = rc ? forumCharIdentity(rc, r.identity, (post && post.board) || "日常吧") : null;
         return { authorName: rc ? ri.authorName : rn.name, authorHandle: rc ? ri.authorHandle : rn.handle, authorType: rc ? ri.authorType : "npc", authorId: rc ? rc.id : rn.id, content: r.content, ts: base + idx, _to: r.to, ...(TIE_TONES[r.meetTone] ? { meetTone: r.meetTone } : {}) };
@@ -29287,6 +29297,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     const cc = (characters || []).find(c => c.name === x.char && forumInWorld(c, post));
     if (cc) { const ci = forumCharIdentity(cc, x.identity, (post && post.board) || "日常吧"); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, ts: Date.now(), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}) }; }
+    if (forumHerSpeaks(x, post)) return null;
     const npc = forumPublicNpcOf(x, (post && post.board) || "日常吧", "reply");
     return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, content: x.content, ts: Date.now(), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}) };
   };
@@ -30887,6 +30898,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const toName = forumValidTo(x.to, [meNow].concat((floor.replies || []).map(y => y && y.authorName)));
         const cc = forumActiveChars().find(c => c.name === x.char && forumInWorld(c, post));
         if (cc) { const ci = forumCharIdentity(cc, x.identity, post.board); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex }; }
+        if (forumHerSpeaks(x, post)) return null;
         const npc = forumPublicNpcOf(x, post.board, floorId + ":" + x.content);
         return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex };
       });
