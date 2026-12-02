@@ -9420,7 +9420,9 @@ function ProfileSheet({
   const lib = Array.isArray(masks) ? masks : [];
   // "" = 正在编辑主面具那一份（老存档里它还不在库里）；否则是库里某一张的 id
   const [editId, setEditId] = useState("");
-  const cur = editId ? (lib.find(m => m && m.id === editId) || profile) : profile;
+  // ⚠️找不到那张时【不许退回主面具】：formOf 是拿 cur 打底的，退回去等于把主面具那一份
+  //   连头像带人设原样写进这张 id 里（又一条「两张脸变成一样」的路）。宁可当空的。
+  const cur = editId ? (lib.find(m => m && m.id === editId) || { id: editId }) : profile;
   const [name, setName] = useState(profile.name || "");
   // 面具名称：只给她自己在列表里认的（群里读者 2026-10-01：「两个面具都是同个人只是年龄段不一样，
   //   用一个名称容易搞错」）。TA 看不到它，TA 叫她的还是下面那个昵称。

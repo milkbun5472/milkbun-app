@@ -1219,6 +1219,11 @@ function App() {
   const [masks, setMasks] = useState([]);
   const masksRef = useRef([]);
   const [maskPrimary, setMaskPrimary] = useState("");
+  // ⚠️哪一张是主面具，state 之外再留一份 ref：saveMainProfile 要拿它去库里【挑一张覆盖】。
+  //   只读 state 的话，「设为主面具」那一下之后、重渲染之前跑的那次保存读到的还是【上一张】的 id，
+  //   于是新主面具的名字头像人设被原样写进旧那张里——两张脸从此一模一样，旧的那张没了
+  //   （群友 2026-12-02：「我有两个人设，突然之间两个人设变成一样的了」）。
+  const maskPrimaryRef = useRef("");
   // 世界书只保留结构化词条；所有消费端一律走 loreText 筛选器，不再维护一团绕过范围的全局字符串。
   const [loreEntries, setLoreEntries] = useState([]);
   const loreRef = useRef(loreEntries); loreRef.current = loreEntries;
@@ -2467,7 +2472,7 @@ function App() {
     setProfile(loadJSON("x_profile", {}));
     const ms = (loadJSON("x_masks", []) || []).filter(m => m && m.id);
     masksRef.current = ms; setMasks(ms);
-    setMaskPrimary(String(loadJSON("x_maskPrimary", "") || ""));
+    { const mp = String(loadJSON("x_maskPrimary", "") || ""); maskPrimaryRef.current = mp; setMaskPrimary(mp); }
     try { setComposerAuto(loadJSON("x_composerAuto", true) !== false); setComposerLift(loadJSON("x_composerLift", 0)); } catch (e) {}   // 输入栏往上抬＋自动适配底边（设置 → 外观与壁纸）
     // 名片的出厂预设（她 2026-09-06：「名片预设改一下就用我那张名片的签名和 tag，
     // 名字从 lisa 改成秋秋，默认图像塞秋秋那张胖鸟 png」）。
@@ -2868,7 +2873,8 @@ function App() {
   // 主面具也只有这一处写：x_profile 是给全库读的镜像，库里那张主面具跟着改，不然切走再切回来改的就没了
   const saveMainProfile = p => {
     profileRef.current = p; setProfile(p); saveJSON("x_profile", p);
-    if (maskPrimary) saveMasks((masksRef.current || []).map(x => x.id === maskPrimary ? Object.assign({}, p, { id: maskPrimary }) : x));
+    const prim = maskPrimaryRef.current || "";
+    if (prim) saveMasks((masksRef.current || []).map(x => x.id === prim ? Object.assign({}, p, { id: prim }) : x));
   };
   const saveOneMask = m => {
     if (!m || !m.id) return;
@@ -41944,8 +41950,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // ⚠️老存档里主面具【不在库里】（那时候只有 x_profile 一张）：先把它收进库，
       //   否则这一下换过去，原来那张脸就再也找不回来了。
       let lib = masksRef.current || [];
-      let keepId = maskPrimary || "";
-      if (!maskPrimary) {
+      let keepId = maskPrimaryRef.current || "";
+      if (!keepId) {
         const keep = Object.assign({}, profile, { id: "mk_" + Date.now() });
         keepId = keep.id;
         lib = lib.concat([keep]);
@@ -41963,7 +41969,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         walletRef.current = incoming; setWallet(incoming); saveJSON("x_wallet", incoming);
       }
       setProfile(next); saveJSON("x_profile", next);
-      setMaskPrimary(id); saveJSON("x_maskPrimary", id);
+      maskPrimaryRef.current = id; setMaskPrimary(id); saveJSON("x_maskPrimary", id);
       toast("「" + (m.name || "这张") + "」现在是主面具了");
     },
     onClose: () => setProfileOpen(false)
