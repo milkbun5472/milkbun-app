@@ -922,13 +922,14 @@
           // 弹幕从右往左飘（她 2026-12-01「弹幕有点挡着，能不能做动态弹幕可以滚动」）：只在照片上面三条道里飘，不垫底色只描边；点照片把弹幕和花字一起收起来
           h("div", { "data-wk": "showstage", onClick: () => setOverlay(!overlay), style: { position: "relative", borderRadius: 16, overflow: "hidden", boxShadow: "0 18px 34px -22px " + th.shadow, cursor: "pointer" } }, h(Img, { k: e.done.imgKey, wk: "showimg" }),
             h("span", { style: { position: "absolute", right: 10, bottom: overlay ? "auto" : 10, top: overlay ? 10 : "auto", zIndex: 2, padding: "2px 9px", borderRadius: 999, background: "rgba(0,0,0,.35)", color: "#fff", fontSize: k.FS(11) } }, overlay ? "弹幕 开" : "弹幕 关"),
-            overlay && e.done.danmaku.length ? h("div", { "data-wk": "showdanmaku", style: { position: "absolute", left: 0, right: 0, top: 34, height: 3 * 24, pointerEvents: "none", overflow: "hidden" } },
-              h("style", null, "@keyframes showDmFly { from { left: 100%; transform: translateX(0); } to { left: 0; transform: translateX(-100%); } }"),
-              // 一条道上的几句串成一整条一起飘（群友 2026-12-02「好几个都叠一起了看不清字」）：原来每句各飘各的、速度不一样，快的追上慢的就叠在一起
-              [0, 1, 2].map(L => { const row = e.done.danmaku.slice(0, 9).filter((_, j) => j % 3 === L); if (!row.length) return null;
-                const len = row.reduce((n, x) => n + String(flat(x) || "").length, 0);
-                return h("div", { key: L, style: { position: "absolute", top: L * 24, left: "100%", display: "flex", gap: 56, whiteSpace: "nowrap", animation: "showDmFly " + Math.round(8 + len * 0.32) + "s linear " + (L * 2.3) + "s infinite" } },
-                  row.map((x, j) => h("span", { key: j, style: { color: "#fff", fontSize: k.FS(12.5), fontWeight: 600, opacity: .92, textShadow: "0 0 2px rgba(0,0,0,.9), 0 1px 3px rgba(0,0,0,.7)" } }, flat(x)))); })) : null,
+            overlay && e.done.danmaku.length ? h("div", { "data-wk": "showdanmaku", style: { position: "absolute", left: 0, right: 0, top: 34, height: 4 * 22 + 4, pointerEvents: "none", overflow: "hidden" } },
+              h("style", null, "@keyframes showDmFly { from { left: 100%; } to { left: -110%; } }"),
+              // 不规则地飘，但不叠（群友 2026-12-02「好几个都叠一起了看不清字」；她「我喜欢不规则的飘」）：
+              //   叠字是因为同一条道上的几句各走各的速度，快的追上慢的。现在：四条道各有各的速度、各自错开起步，
+              //   每句上下再错几像素、字号大小不一，看着还是乱飘；但同一条道上的句子走同一段路、同样的时长，速度一模一样，永远追不上
+              e.done.danmaku.slice(0, 9).map((x, j) => { const L = j % 4, n = Math.ceil((Math.min(9, e.done.danmaku.length) - L) / 4), idx = Math.floor(j / 4), D = [10, 13, 8.5, 11.5][L];
+                return h("span", { key: j, style: { position: "absolute", top: L * 22 + ((j * 7) % 5) - 2, left: "100%", whiteSpace: "nowrap", color: "#fff", fontSize: k.FS([12.5, 11.5, 13.5, 12][(j * 3) % 4]), fontWeight: 600, opacity: .92,
+                  textShadow: "0 0 2px rgba(0,0,0,.9), 0 1px 3px rgba(0,0,0,.7)", animation: "showDmFly " + D + "s linear " + (L * 1.3 + idx * D / Math.max(1, n)).toFixed(2) + "s infinite" } }, flat(x)); })) : null,
             overlay ? h("div", { "data-wk": "showcaps", style: { position: "absolute", left: 10, right: 10, bottom: 12, display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" } },
               e.done.caps.map((c0, j) => { const c = typeof c0 === "string" ? { text: c0, color: "" } : (c0 || {}), bg = c.color || CAP[j % CAP.length];
                 // 花字底色模型定（她 2026-12-01「模型决定吧，能看得清字就行」）：底色浅就用深字，深就用白字
