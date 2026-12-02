@@ -35495,7 +35495,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // ⚠️老礼物没有 cat（存档里已经有了），所以认衣服那把尺子必须名字也能单独认（closetGiftLike）。
   const recordGiftReceived = (charId, g) => setCarryGifts(prev => {
     const list = prev[charId] || [];
-    const n = { ...prev, [charId]: [{ id: g.id, name: g.name, cat: g.cat || null, receivedTs: g.ts || Date.now() }, ...list] };
+    const n = { ...prev, [charId]: [{ id: g.id, name: g.name, cat: g.cat || null, ...(g.note ? { note: g.note } : {}), receivedTs: g.ts || Date.now() }, ...list] };
     carryGiftsRef.current = n; saveJSON("x_carryGifts", n);
     return n;
   });
@@ -36925,7 +36925,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const bundle = buildBundle(ctxFor(char));
       // 防复读：Ta 给别的礼物写过的想法 → 这件必须换角度（读本地，零 API）
       const prevTh = (carryGiftsRef.current[charId] || []).filter(g => g.id !== giftId && g.thought).slice(-2).map(g => "「" + g.name + "」你写过：「" + String(g.thought).replace(/\s+/g, " ").slice(0, 44) + "」");
-      const system = bundle + "\n\n【任务】用户之前送了你一份礼物「" + name + "」，你收下了、一直随身留着。完全代入「" + char.name + "」，写一段你对这份礼物的私人想法/批注：它对你意味着什么、你怎么看送礼的人、平时怎么对待它。1~3 句，真挚贴人设、贴这件东西本身（好感高的更珍视，好感淡的可以随意些），纯文本不要 JSON。" + (prevTh.length ? "\n【你对别的礼物写过】" + prevTh.join("；") + "——这件的想法必须是新的角度和写法，别和之前的句式、开头、梗重样。" : "");
+      // 她自己添的那件带着来历（怎么送的、哪天送的）：写想法时照着那一回
+      const _gNote = ((carryGiftsRef.current[charId] || []).find(g => g.id === giftId) || {}).note || "";
+      const system = bundle + "\n\n【任务】用户之前送了你一份礼物「" + name + "」" + (_gNote ? "（" + _gNote + "）" : "") + "，你收下了、一直随身留着。完全代入「" + char.name + "」，写一段你对这份礼物的私人想法/批注：它对你意味着什么、你怎么看送礼的人、平时怎么对待它。1~3 句，真挚贴人设、贴这件东西本身（好感高的更珍视，好感淡的可以随意些），纯文本不要 JSON。" + (prevTh.length ? "\n【你对别的礼物写过】" + prevTh.join("；") + "——这件的想法必须是新的角度和写法，别和之前的句式、开头、梗重样。" : "");
       const raw = await callAI(active, system, [{ role: "user", content: "[礼物：" + name + "]" }], { logFrom: "礼物心声" });
       const thought = String(raw || "").replace(/^["'\s]+|["'\s]+$/g, "");
       if (thought) setCarryGifts(prev => {
@@ -39101,6 +39103,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onGenAll: genCarryAll,
     onGenClosetMore: genClosetMore,
     onGenGiftThought: genGiftThought,
+    // 自己添一件他收到的（群友 2026-12-02）：跟购物送的同一处落盘（recordGiftReceived），来历写进 note，说想法、挂衣柜都接得上
+    onAddGift: (charId, name, note) => { recordGiftReceived(charId, { id: "gf_me_" + Date.now() + "_" + Math.floor(Math.random() * 1000), name: String(name).slice(0, 40), note: String(note || "").slice(0, 80), ts: Date.now() }); toast("放进去了"); },
     onClosetGift: closetGiftToChar, onClosetHang: closetHangToChar,
     onWear: wearFromCloset
   });else if (screen === "cwallet") body = h(CharWallet, {

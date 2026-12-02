@@ -13471,7 +13471,7 @@ function clothFigure(o) {
 // 标题栏、分节标题和跳转——两份渲染各画一遍的话，改一处就必然忘掉另一处。
 function CarryAll(props) {
   const t = useTheme();
-  const { char, data, gifts, busyKey, giftBusy, carryPins, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenAll, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, scrollTo } = props;
+  const { char, data, gifts, busyKey, giftBusy, carryPins, onAddGift, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenAll, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, scrollTo } = props;
   const scRef = useRef(null);
   const secRefs = useRef({});
   const busyAll = busyKey === "__all__";
@@ -13554,7 +13554,7 @@ function CarryAll(props) {
           closetData: data.outfit,
           busyKey: busyAll ? x.key : busyKey, giftBusy,
           pinned: ((carryPins || {})[char.id] || {})[x.key] || [],
-          onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack
+          onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onAddGift, onBack
         })))));
 }
 // 版块详情：打开即自动生成，失败退回上一级；点条目看角色想法/批注
@@ -13571,7 +13571,7 @@ function OccName({ t, name, onRename, wk, style }) {
   return h("button", { "data-wk": wk, onClick: () => setEd(name || ""), className: "active:opacity-60 inline-flex items-baseline", "aria-label": "改场合名", style: Object.assign({ gap: 4, textAlign: "left" }, style) },
     name, h("span", { style: { fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, fontFamily: F_BODY } }, "✎"));
 }
-function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, giftBusy, pinned, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, embedded }) {
+function CarrySection({ char, sectionKey, data, gifts, onAddGift, closetData, busyKey, giftBusy, pinned, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, embedded }) {
   const [closetKw, setClosetKw] = useState(""), [hangOpen, setHangOpen] = useState(false), [hang, setHang] = useState({ occ: "", name: "", note: "" });
   const t = useTheme();
   const sec = CARRY_SECTIONS.find(s => s.key === sectionKey) || {};
@@ -13581,6 +13581,7 @@ function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, gift
   const [sheetEdit, setSheetEdit] = useState(null);   // 正在改这一件：{ name, note }（群里 2026-11-19「衣柜里的衣服也可以编辑」）
   useEffect(() => { setSheetEdit(null); }, [sheet]);
   const [openGiftId, setOpenGiftId] = useState(null);
+  const [giftAdd, setGiftAdd] = useState(null);   // 自己添一件：{ name, note }（群友 2026-12-02「线下送了几样东西想加在上面」）
   const [giftOccOpen, setGiftOccOpen] = useState(false);   // 「不是衣服？也挂进去」展开了没
   // 打开非礼物版块：没内容就直接生成，失败退回上一级。
   // ⚠️嵌在整页里的时候不走这条——那一页是【四栏一次调用】一起生成的，
@@ -13663,6 +13664,22 @@ function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, gift
                 h(IChevR, { size: 14, color: t.line }));
             }))));
         })();
+    // 自己添一件（群友 2026-12-02「随身物的收到的礼物可以自己手动添加吗？在线下送了几样东西」）：
+    //   购物送的自动进来；线下剧情里递过去的、别处送的，在这儿写上名字和来历就算他收到了，跟购物送的同一格、同样能让他说说想法、挂进衣柜
+    if (onAddGift) content = h("div", null,
+      giftAdd
+        ? h("div", { "data-wk": "carrygiftadd", style: { background: t.bg2, borderRadius: 12, padding: "10px 12px", marginBottom: 12, border: "1px solid " + t.line } },
+            h("input", { value: giftAdd.name, onChange: e => setGiftAdd({ ...giftAdd, name: e.target.value }), placeholder: "送了什么（比如：一条织了三天的围巾）", maxLength: 40,
+              style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", padding: "6px 0", outline: "none" } }),
+            h("input", { value: giftAdd.note, onChange: e => setGiftAdd({ ...giftAdd, note: e.target.value }), placeholder: "怎么送的、哪天送的（选填，他会记得）", maxLength: 80,
+              style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "6px 0", outline: "none", marginTop: 4 } }),
+            h("div", { className: "flex justify-end", style: { gap: 16, marginTop: 8 } },
+              h("button", { onClick: () => setGiftAdd(null), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, "算了"),
+              h("button", { "data-wk": "carrygiftaddok", disabled: !giftAdd.name.trim(), onClick: () => { onAddGift(char.id, giftAdd.name.trim(), giftAdd.note.trim()); setGiftAdd(null); },
+                className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: 700, color: t.accent, opacity: giftAdd.name.trim() ? 1 : .4 } }, "放进去")))
+        : h("button", { "data-wk": "carrygiftaddbtn", onClick: () => setGiftAdd({ name: "", note: "" }), className: "w-full active:opacity-60",
+            style: { marginBottom: 12, padding: "9px 0", borderRadius: 12, border: "1px dashed " + t.line, background: "transparent", color: t.sub, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "＋ 添一件他收到的"),
+      content);
   } else if (loading || !data) {
     content = h(Spinner, { label: "正在翻看 " + sec.zh + "…" });
   } else if (sec.closet) {
@@ -14009,7 +14026,7 @@ function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, gift
     sheetNode,
     giftNode);
 }
-function Carry({ characters, onOpenMine, onOpenMyCloset, carry, carryGifts, carryPins, selId, busyKey, giftBusy, closetBusy, onBack, onSel, onGen, onGenAll, onGenClosetMore, onGenGiftThought, onClosetGift, onClosetHang, onWear, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek }) {
+function Carry({ onAddGift, characters, onOpenMine, onOpenMyCloset, carry, carryGifts, carryPins, selId, busyKey, giftBusy, closetBusy, onBack, onSel, onGen, onGenAll, onGenClosetMore, onGenGiftThought, onClosetGift, onClosetHang, onWear, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek }) {
   const t = useTheme();
   const [pick, setPick] = useState(false);
   const [open, setOpen] = useState(null);
@@ -14098,7 +14115,7 @@ function Carry({ characters, onOpenMine, onOpenMyCloset, carry, carryGifts, carr
   // 点开哪一格，进的都是【同一页】，只是先滚到那一栏（她 2026-08-30）。
   // 以前是一格一页、各自一次生成；现在整页共用一次调用。
   if (open) return h(CarryAll, {
-    char, data, gifts, busyKey, giftBusy, closetBusy, carryPins,
+    char, data, gifts, busyKey, giftBusy, closetBusy, carryPins, onAddGift,
     onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenAll, onGenClosetMore, onGenGiftThought, onClosetGift, onClosetHang, onWear,
     scrollTo: open, onBack: () => setOpen(null)
   });
