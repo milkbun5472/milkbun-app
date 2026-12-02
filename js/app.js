@@ -30799,7 +30799,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     try {
       const oc = isForumCharAuthor(post) ? (characters || []).find(c => c.id === post.authorId) : null;
       const opName = oc ? oc.name : post.authorName;
-      const opDesc = oc ? ("发这个帖的帖主是角色「" + opName + "」本人（Ta 会以自己的人设回应）") : ("发这个帖的帖主网名「" + opName + "」");
+      // 帖是她自己发的：说清帖主就是她本人、她的话只由她写（2026-12-02 治本那一轮：原来这里只给一个网名，模型当成路人替她续了一句）；
+      //   楼里的人认不认得出是她，照别处那几段说的来（小号、匿名、面具），这一句只管谁能写帖主的话
+      const opDesc = oc ? ("发这个帖的帖主是角色「" + opName + "」本人（Ta 会以自己的人设回应）")
+        : post.authorType === "me" ? ("发这个帖的帖主网名「" + opName + "」，就是她本人；帖主说什么只由她自己来写")
+        : ("发这个帖的帖主网名「" + opName + "」");
       // 这层楼的现场：层主是谁、楼里已经有谁说过什么（含帖主是否已回过）
       const floor = (forumCommentsRef.current[post.id] || []).find(f => f.id === floorId) || knownFloor || null;
       // 认不出这层楼是谁开的，就不生成——宁可这一轮没人回，也不让一个无名「层主」替她说话
