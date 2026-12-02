@@ -19830,6 +19830,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   文字模型给每张写 shot（姿势、镜头、光），镜头几栏从 SHOT_COMBO_SPEC 里搭；画的时候【分镜】紧跟画面，机位那句走 stampCam
   // 相机玩法里那段第三人称短篇（她 2026-12-01「能不能支撑多写点」）：巡演一站、真人秀一期、漂流相机一张各一段，跟照片和那几句话同一次写出来、前后对得上
   //   她 2026-12-01「不会流水账吧」：给的是一个焦点、不是一条时间线——写一场戏，不报经过
+  // story 漏写的补一枪（她 2026-12-02「为啥旅行有一站没写故事 重寄也没有」）：大 JSON 里模型偶尔整个不写 story，
+  //   重寄还是同一份长单子，照样漏。漏了就只为 story 再问一次，拿已经写好的这一份当底稿，不重画、不重写别的
+  const camStoryFill = async (d, r, ctx, what, logFrom) => {
+    if (!d || typeof d !== "object" || String(d.story == null ? "" : d.story).trim()) return d;
+    try {
+      const { wear, ...rest } = d;
+      const s = await runProbe(r, ctx, { voiceScene: true,
+        instruction: "这一段已经写好了：\n" + JSON.stringify(rest).slice(0, 2400) + "\n照这一份接着把短篇补上，人和事都照上面的来，不另起炉灶。\n" + camStorySpec(what),
+        schemaHint: "{\"story\":\"短篇\"}", logFrom: logFrom + "·补短篇" });
+      if (s && String(s.story || "").trim()) d.story = String(s.story).trim();
+    } catch (e) {}
+    return d;
+  };
   const camStorySpec = what => "story 是一段第三人称短篇，几百字，像小说里的一小章，写的是" + what + "：一场戏，不是一份经过。镜头停在这一小段时间里写透——他们具体在做什么、说了什么、彼此之间的小动作和没说出口的东西；这一段之外的事，用得上就一笔带过。站在旁观的位置写，在场的人都可以写进去，她在场就也是其中一个人。\n";
   const CAM_SHOT_SPEC = "shot 是给画这张照片的人看的分镜（中文，几句话）：pose＝这一刻身体正在做的动作——朝向、重心往哪边、两只手各在干嘛、视线落在哪，要有动势，不是对着镜头站着坐着摆好；camera＝景别、机位高低、镜头远近，人和场景一起讲这一刻；light＝主光从哪边来、是什么光、冷暖、阴影落在哪。"
     + SHOT_COMBO_SPEC + "怎么搭都以好看为先：脸要看得清、光要落在脸上，身形舒展、比例好看。";
@@ -20320,6 +20333,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       schemaHint: "{" + (all ? "\"texts\":[{\"who\":\"名字\",\"text\":\"这个人写的\"}]" : "\"text\":\"写在背面的话\"") + ",\"kind\":\"self|other" + (ids.length > 1 || trip.meGo ? "|group" : "") + "\",\"scene\":\"画面\",\"shot\":\"分镜\"" + ",\"mishap\":\"计划外的事\",\"souvenir\":{\"name\":\"\",\"why\":\"\"},\"story\":\"短篇\",\"wear\":[{\"who\":\"名字\",\"outfit\":\"穿什么\"}]" + (pickStyle ? ",\"style\":\"样子的id\"" : "") + "}",
       logFrom: "相机·旅行明信片"
     });
+    await camStoryFill(d, lr, ctxFor(lead), "这一站里最值得写的那一段——明信片上不会写的那些", "相机·旅行明信片");
     // 大家一起寄的一次写完（她 2026-11-27「大家一起寄不能全部一次吗」）：每个人的完整人设和彼此关系都在 tripCastLines 里
     const texts = all && writers.length > 1
       ? (Array.isArray(d && d.texts) ? d.texts : []).map(x => { const w = writers.find(c => String((x && x.who) || "").indexOf(c.name) >= 0 || c.name.indexOf(String((x && x.who) || "").trim() || "\u0000") >= 0); return w ? { pid: w.id, text: String((x && x.text) || "").trim() } : null; }).filter(x => x && x.text)
@@ -20476,6 +20490,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       schemaHint: "{\"photo\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caption\":\"背面写的话\",\"story\":\"短篇\",\"wear\":[{\"who\":\"名字\",\"outfit\":\"穿什么\"}]}",
       logFrom: "相机·漂流相机"
     });
+    await camStoryFill(d, r, ctxFor(holder), "按下这张快门前后的那一小会儿", "相机·漂流相机");
     // 只写字（她 2026-12-01：跟巡演一样先存字、再拍图）：图由页面那头接着用 driftReshoot 拍，每一步各存一次
     const wear = camWearOf(d), inFrame = camInFrame(roll.ids, d && d.inFrame).map(x => x.name);
     return { by: holder.id, byName: holder.name, photo: camT(d && d.photo), shot: camT(d && d.shot), caption: camT(d && d.caption), story: camT(d && d.story), inFrame: inFrame.length ? inFrame : [holder.name], wear };
@@ -20554,6 +20569,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       schemaHint: "{\"stage\":\"台上画面\",\"stageShot\":\"分镜\",\"stageIn\":[\"名字\"],\"mcs\":[{\"who\":\"名字\",\"line\":\"说的话\"}],\"encore\":\"安可\",\"fan\":\"台下的一件事\",\"back\":\"后台画面\",\"backShot\":\"分镜\",\"backIn\":[\"名字\"],\"notes\":[{\"who\":\"名字\",\"text\":\"写给她的\"}],\"story\":\"短篇\"}",
       logFrom: "相机·巡演一站"
     });
+    await camStoryFill(d, r, ctxFor(c), "这一站里最难忘的那一段——可能在台上，也可能在候场、返场或散场以后，哪段最有东西就写哪段", "相机·巡演一站");
     const stageIn = camInFrame(ids, d && d.stageIn).map(x => x.name), backIn = camInFrame(ids.concat(tour.meGo ? ["me"] : []), d && d.backIn).map(x => x.name);
     // 只写字（她 2026-12-01「巡演一次两张太慢了……写好存一次，拍第一张存一下，然后第二张」）：两张图由页面那头接着一张一张拍（tourReshoot），每一步各存一次
     const mcs = (Array.isArray(d && d.mcs) ? d.mcs : []).map(x => ({ who: camT(x && x.who) || c.name, line: camT(x && x.line) })).filter(x => x.line);
@@ -20651,6 +20667,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       schemaHint: "{\"still\":\"剧照画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"caps\":[{\"text\":\"花字\",\"color\":\"#色号\"}],\"danmaku\":[\"弹幕\"],\"talks\":[{\"who\":\"名字\",\"text\":\"内心采访\"}],\"hot\":\"热搜词条\",\"sms\":{\"from\":\"名字\",\"to\":\"名字\",\"text\":\"短信\"},\"story\":\"短篇\",\"wear\":[{\"who\":\"名字\",\"outfit\":\"穿什么\"}]}",
       logFrom: "相机·真人秀一期"
     });
+    await camStoryFill(d, r, ctxFor(lead), "这一期正片里最有看头的那一场，剧照那一刻就在这场里", "相机·真人秀一期");
     // 只写字（她 2026-12-01：先存字、再拍图）：剧照由页面那头接着用 showDraw 拍
     const arr = v => (Array.isArray(v) ? v : []).map(camT).filter(Boolean), sm = (d && d.sms) || {};
     return { inFrame: camInFrame(show.ids, d && d.inFrame).map(x => x.name), wear: camWearOf(d), story: camT(d && d.story), still: camT(d && d.still), shot: camT(d && d.shot), caps: (Array.isArray(d && d.caps) ? d.caps : []).map(x => typeof x === "string" ? { text: camT(x), color: "" } : { text: camT(x && x.text), color: /^#[0-9a-fA-F]{6}$/.test(camT(x && x.color)) ? camT(x.color) : "" }).filter(x => x.text), danmaku: arr(d && d.danmaku), hot: camT(d && d.hot), move: camT(move),

@@ -1,0 +1,14 @@
+import fs from "fs"; import assert from "assert";
+const s = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const i = s.indexOf("const camStoryFill = async"); assert(i > 0);
+const src = s.slice(i, s.indexOf("const camStorySpec", i)).replace("const camStoryFill =", "return");
+let calls = 0;
+const mk = reply => new Function("runProbe", "camStorySpec", src)(async () => { calls++; return reply; }, w => "spec:" + w);
+const fill = mk({ story: "补上的短篇" });
+const d1 = await fill({ text: "hi", story: "原来就有" }, {}, {}, "x", "相机·旅行明信片");
+assert.equal(d1.story, "原来就有"); assert.equal(calls, 0, "有 story 不多花一次调用");
+const d2 = await fill({ text: "hi", story: "" }, {}, {}, "x", "相机·旅行明信片");
+assert.equal(d2.story, "补上的短篇"); assert.equal(calls, 1);
+const d3 = await mk(null)({ text: "hi" }, {}, {}, "x", "l"); assert.equal(d3.text, "hi", "补不上也不坏原来那份");
+for (const lf of ["相机·旅行明信片", "相机·漂流相机", "相机·巡演一站", "相机·真人秀一期"]) assert(s.includes('"' + lf + '");') && s.includes("await camStoryFill(d,"), lf);
+console.log("ok cam-story-fill");
