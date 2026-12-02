@@ -1061,6 +1061,8 @@ async function callAI(p, system, messages, opts) {
   // 她按下去的那一枪成了（不是后台自己跑的、不是兜底重发）：广播一声，邮票册照这个记邮资印泥（js/stamps-core.js）
   const aiOkSay = () => {
     if (bgShow || (opts && opts.logRetry)) return;
+    // 她按了一下、模型真回来了：按调用名记邮资印泥（stamps-core 的 stampEarnFor 认是哪一档；聊天、线下各自记过的不在里面）
+    try { if (typeof window !== "undefined" && typeof window.stampEarnFor === "function") window.stampEarnFor(String(logFrom || (opts && (opts.logLabel || opts.tag)) || "")); } catch (e) {}
     try { if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new CustomEvent("ai-ok", { detail: { use: String((opts && opts.use) || ""), label: String((opts && opts.logLabel) || logFrom || ""), tag: String((opts && opts.tag) || "") } })); } catch (e) {}
   };
   const logIt = (ok, msg) => {
