@@ -134,6 +134,10 @@
     if (wasOld && !st.seenLimited[INK_MAKEUP.id]) { st.ink += INK_MAKEUP.ink; got.push("印泥补发：" + INK_MAKEUP.ink + " 印泥（之前只送了抽数）"); }
     else if (wasOld && !st.seenLimited[INK_MAKEUP.id + "b"]) { st.ink += 5000; got.push("印泥补发加码：再补 5000 印泥"); }   // 上一版只补了 5000 的，补齐到 10000
     st.seenLimited[INK_MAKEUP.id] = 1; st.seenLimited[INK_MAKEUP.id + "b"] = 1;
+    // 玩法漏记补发（她 2026-12-02「这么久才发现，是不是可以补发一点」）：论坛、朋友圈、两人之间那些、一起听看读、查手机、别的玩法、相机
+    //   一直写着会给、其实没记上（v90.620 才接上）。进过门的老用户一人一次：三张十连券（每张照例配 1000 印泥）、再加 5000 印泥
+    if (wasOld && !st.seenLimited.earn26) { st.tickets += 3; st.ink += 3 * INK_PER_TEN + 5000; got.push("玩法漏记补发：3 张十连券、" + (3 * INK_PER_TEN + 5000) + " 印泥（论坛、朋友圈、一起听、相机这些之前没记上）"); }
+    st.seenLimited.earn26 = 1;
     // 番外补发（她 2026-10-27）：番外上线前抽到重复的限定 SSR 只折了印泥、没留记录，认不出是谁——手上每有一张限定 SSR，就补一张番外券，自己挑卡写
     if (wasOld && !st.seenLimited.extra26) { const n = st.cards.filter(c => c.rarity === "SSR" && !c.dupe && (c.limited || c.pool === "bday" || c.pool === "mybday" || c.pool === "anniv")).length;
       if (n) { st.extraTickets = (st.extraTickets || 0) + n; got.push("番外上线补发：" + n + " 张番外券（手上每张限定 SSR 一张），在那张卡页里写"); } }

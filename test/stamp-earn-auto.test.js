@@ -16,3 +16,7 @@ test("engine 成功那一下递调用名；后台跑的、重发的在 aiOkSay �
   assert.match(blk, /if \(bgShow \|\| \(opts && opts\.logRetry\)\) return;[\s\S]*window\.stampEarnFor\(String\(logFrom/);
   assert.match(core, /g\.stampEarnFor = earnFor;/);
 });
+test("漏记补发：老用户一人一次，三张十连＋8000 印泥", () => {
+  assert.match(core, /if \(wasOld && !st\.seenLimited\.earn26\) \{ st\.tickets \+= 3; st\.ink \+= 3 \* INK_PER_TEN \+ 5000;/);
+  assert.match(core, /st\.seenLimited\.earn26 = 1;/);
+});

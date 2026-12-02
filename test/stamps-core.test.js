@@ -155,8 +155,9 @@ test("写回来的卡去掉 (R)/(SR) 占位、R 卡不留 SR 的栏", () => {
 test("老用户补发两张十连券只一次；聊天里那封今天的信只能领一次；单抽先用单抽券", () => {
   const C = fresh(); const st = C.load(); st.gifted = true; C.save(st);
   const d1 = Date.parse("2026-10-27T09:00:00+08:00");
-  C.grantOnOpen(d1, []); let s = C.load(); assert.equal(s.tickets, 2 + 1);
-  C.grantOnOpen(d1 + 86400000, []); s = C.load(); assert.equal(s.tickets, 3);
+  // 2026-12-02 加了玩法漏记补发（earn26，3 张）：老用户第一次打开一起到账，第二天不再给
+  C.grantOnOpen(d1, []); let s = C.load(); assert.equal(s.tickets, 2 + 1 + 3);
+  C.grantOnOpen(d1 + 86400000, []); s = C.load(); assert.equal(s.tickets, 6);
   assert.equal(C.claimLetter("sl_a"), true); assert.equal(C.claimLetter("sl_a"), false);
   s = C.load(); assert.equal(s.singles, 1); assert.equal(C.letterClaimed("sl_a"), true);
   assert.equal(C.pay(s, 1, false), "single"); assert.equal(s.singles, 0);
@@ -172,7 +173,7 @@ test("十连没券时单抽券顶上：9 张一个十连，不够的拿邮资补
 test("限时池上新按人数送十连：每两人一张，1～5 张", () => {
   const t0 = Date.parse("2026-10-27T12:00:00+08:00");
   for (const [n, want] of [[1, 1], [2, 1], [3, 2], [10, 5], [20, 5]]) {
-    const C = fresh(); const st = C.load(); st.gifted = true; st.seenLimited = { postage26: 1 }; C.save(st);
+    const C = fresh(); const st = C.load(); st.gifted = true; st.seenLimited = { postage26: 1, earn26: 1 }; C.save(st);
     C.grantOnOpen(t0, [], n); assert.equal(C.load().tickets, want, n + " 人");
   }
 });
@@ -188,7 +189,7 @@ test("日历：深秋 11-30 底下架、温泉 12-01 上、12-16 换圣诞、1-1
 });
 
 test("你的生日券不在邮票册直接到账（改成生日信），他的生日池照旧送一张十连；生日信领一次", () => {
-  const C = fresh(); const st = C.load(); st.gifted = true; st.seenLimited = { postage26: 1, halloween26: 1, halloween26_top: 1 }; C.save(st);
+  const C = fresh(); const st = C.load(); st.gifted = true; st.seenLimited = { postage26: 1, earn26: 1, halloween26: 1, halloween26_top: 1 }; C.save(st);
   C.grantOnOpen(Date.parse("2026-10-27T12:00:00+08:00"), [{ id: "me_main", name: "你", year: 2026 }, { id: "c1", name: "他", year: 2026 }]);
   let s = C.load(); assert.equal(s.tickets, 1); assert.equal(C.bdTicketCount(s), 0);
   assert.equal(C.claimBdLetter("bl_x", "me_main_2026", 10), true); assert.equal(C.claimBdLetter("bl_x", "me_main_2026", 10), false);
