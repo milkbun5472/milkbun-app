@@ -86,7 +86,8 @@
           h("div", { "data-wk": "tripfront", style: Object.assign({}, face, { background: st.edge, padding: st.deco === "film" ? "14px 10px" : 10 }) },
             st.deco === "film" ? h("div", { style: { position: "absolute", left: 0, right: 0, top: 3, height: 8, backgroundImage: "repeating-linear-gradient(90deg,#d9d2c6 0 8px,transparent 8px 18px)", opacity: .7 } }) : null,
             st.deco === "film" ? h("div", { style: { position: "absolute", left: 0, right: 0, bottom: 3, height: 8, backgroundImage: "repeating-linear-gradient(90deg,#d9d2c6 0 8px,transparent 8px 18px)", opacity: .7 } }) : null,
-            url ? h("img", { src: url, style: { width: "100%", height: "100%", objectFit: "cover", display: "block", borderRadius: 4 } }) : h("div", { style: { width: "100%", height: "100%", background: "#eee" } })),
+            // 照片多半是方的、竖的，塞进 3:2 横框从正中裁会把脸切掉（她 2026-12-02「图片看不见脸」）：裁的时候往上靠，脸一般在上三分之一
+            url ? h("img", { src: url, style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 20%", display: "block", borderRadius: 4 } }) : h("div", { style: { width: "100%", height: "100%", background: "#eee" } })),
           // 背面：字、邮票、邮戳
           h("div", { "data-wk": "tripback", style: Object.assign({}, face, { transform: "rotateY(180deg)", background: st.paper, color: st.ink, display: "flex", padding: "14px 12px 12px 16px" }) },
             deco,
