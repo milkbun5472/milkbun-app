@@ -70,7 +70,7 @@
 
   // ── 一张明信片：点一下翻面 ──
   function Postcard({ card, stop, names, onSave }) {
-    const [back, setBack] = useState(false);
+    const [back, setBack] = useState(false), [zoom, setZoom] = useState(false);
     const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(card.imgKey) : null;
     const st = styleOf(card.style);
     const face = { position: "absolute", inset: 0, backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", borderRadius: 3, overflow: "hidden", boxShadow: "0 1px 2px rgba(60,50,30,.18), 0 14px 26px -18px rgba(60,50,30,.5)" };
@@ -86,8 +86,7 @@
           h("div", { "data-wk": "tripfront", style: Object.assign({}, face, { background: st.edge, padding: st.deco === "film" ? "14px 10px" : 10 }) },
             st.deco === "film" ? h("div", { style: { position: "absolute", left: 0, right: 0, top: 3, height: 8, backgroundImage: "repeating-linear-gradient(90deg,#d9d2c6 0 8px,transparent 8px 18px)", opacity: .7 } }) : null,
             st.deco === "film" ? h("div", { style: { position: "absolute", left: 0, right: 0, bottom: 3, height: 8, backgroundImage: "repeating-linear-gradient(90deg,#d9d2c6 0 8px,transparent 8px 18px)", opacity: .7 } }) : null,
-            // 照片多半是方的、竖的，塞进 3:2 横框从正中裁会把脸切掉（她 2026-12-02「图片看不见脸」）：裁的时候往上靠，脸一般在上三分之一
-            url ? h("img", { src: url, style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 20%", display: "block", borderRadius: 4 } }) : h("div", { style: { width: "100%", height: "100%", background: "#eee" } })),
+            url ? h("img", { src: url, style: { width: "100%", height: "100%", objectFit: "cover", display: "block", borderRadius: 4 } }) : h("div", { style: { width: "100%", height: "100%", background: "#eee" } })),
           // 背面：字、邮票、邮戳
           h("div", { "data-wk": "tripback", style: Object.assign({}, face, { transform: "rotateY(180deg)", background: st.paper, color: st.ink, display: "flex", padding: "14px 12px 12px 16px" }) },
             deco,
@@ -101,7 +100,11 @@
               [0, 1, 2].map(i => h("div", { key: i, style: { width: "100%", borderBottom: "1.5px solid " + st.line, height: 16 } })))))),
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6, fontSize: FS(11), color: SUB } },
         h("span", null, back ? "点一下翻回正面" : "点一下翻到背面"),
-        h("button", { "data-wk": "tripbtn", "data-part": "savecard", onClick: onSave, style: { border: "none", background: "transparent", color: GRAD, fontSize: FS(12), fontWeight: 600 } }, "存到手机")));
+        // 正面是 3:2 横框裁过的，脸可能被裁掉（她 2026-12-02「图片看不见脸」「明明可以点个显示原图的」）：点「看原图」整张看，走公共的 ImageViewer
+        h("span", { style: { display: "flex", gap: 16 } },
+          url && typeof ImageViewer === "function" ? h("button", { "data-wk": "tripbtn", "data-part": "viewfull", onClick: () => setZoom(true), style: { border: "none", background: "transparent", color: SUB, fontSize: FS(12) } }, "看原图") : null,
+          h("button", { "data-wk": "tripbtn", "data-part": "savecard", onClick: onSave, style: { border: "none", background: "transparent", color: GRAD, fontSize: FS(12), fontWeight: 600 } }, "存到手机"))),
+      zoom && url ? h(ImageViewer, { items: [{ src: url }], zoomable: true, onClose: () => setZoom(false) }) : null);
   }
 
   // 相机里「旅行／电影／平行人生」几页共用的一套（粉底白卡、药丸、底下那颗粉橙大按钮、输入框）：挂点名各页自己给
