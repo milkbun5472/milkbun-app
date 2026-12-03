@@ -702,11 +702,13 @@ function upstreamErrorInContent(text) {
 // 秒回的那档要说清跟输出上限无关（她 2026-10-28 转群友：看见「输出上限 65000」就以为是上限把话拦了）
 function callDiag(model, promptChars, maxTokens, t0) {
   const secs = Math.round((Date.now() - t0) / 100) / 10;
+  // 发了多少字挪到最后、写明只是参考（群友 2026-12-02：看见「提示词约 158k 字」排在前头，当成了「提示词超了」，
+  //   其实是 2 秒就被打回来——原因在「等了几秒」那一格）
   return "〔" + (model || "未知模型")
-    + "｜提示词约 " + Math.round(promptChars / 1000) + "k 字"
-    + "｜输出上限 " + maxTokens + " tok"
     + "｜等了 " + secs + " 秒"
-    + (secs < 8 ? "＝上游直接打回来了（拦截／格式／配额），不是超时，也跟输出上限无关" : "＝等到一半才断，像超时或冷启动") + "〕";
+    + (secs < 8 ? "＝上游直接打回来了（多半是站子的审核拦了这一段，或者配额、格式），不是写太长超时，也跟输出上限无关" : "＝等到一半才断，像超时或冷启动")
+    + "｜输出上限 " + maxTokens + " tok"
+    + "｜这一轮发了约 " + Math.round(promptChars / 1000) + "k 字（只是列给你看，不是报错原因）" + "〕";
 }
 // 正文里漏出来的英文思考（她 2026-10-16 转群友：新站子「容易掉思维链」——**Refining the Draft** 那种小标题 + 「I'm now…」一段段，
 //   被当成回话拆成一串气泡）。有的中转把模型的思考摘要直接拼在正文前面、不放进 reasoning 字段，也不带 <think> 标记。
@@ -1061,6 +1063,8 @@ async function callAI(p, system, messages, opts) {
   // 她按下去的那一枪成了（不是后台自己跑的、不是兜底重发）：广播一声，邮票册照这个记邮资印泥（js/stamps-core.js）
   const aiOkSay = () => {
     if (bgShow || (opts && opts.logRetry)) return;
+    // 她按了一下、模型真回来了：按调用名记邮资印泥（stamps-core 的 stampEarnFor 认是哪一档；聊天、线下各自记过的不在里面）
+    try { if (typeof window !== "undefined" && typeof window.stampEarnFor === "function") window.stampEarnFor(String(logFrom || (opts && (opts.logLabel || opts.tag)) || "")); } catch (e) {}
     try { if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new CustomEvent("ai-ok", { detail: { use: String((opts && opts.use) || ""), label: String((opts && opts.logLabel) || logFrom || ""), tag: String((opts && opts.tag) || "") } })); } catch (e) {}
   };
   const logIt = (ok, msg) => {
@@ -2129,6 +2133,10 @@ const NARRATIVE_ANTI_CLICHE = NARRATIVE_ANTI_CLICHE_LEGACY_V1;
 //
 // ⚠️正文一个字不抄，就是把上面那一份滤一遍——以后往那份里加新的一条，这一份自动跟着有，
 //   不会又变成「一层写在两处」（INTIMATE_ACT_CLICHE 也是这么做的）。
+// 替她「排」的那些（电影、行程、题材、排期……）也要去八股（她 2026-12-02「每次让ai写一版有喂反八股那一套吗 好夸张的用词」「我说的是ai排的 比如排电影之类的」）：
+//   去人机味管的是说话，描写那份管的是成段叙事，排出来的片名、简介、理由两头都不沾，于是一放开就是宣传稿腔。只描述该是什么样，不列禁词
+const PLAN_PLAIN_RULE = `【排出来的东西用平常话】这一次是替她排一份东西——名字、简介、题材、行程、每一站为什么去。照真实世界里同类东西的样子来写：真电影的片名和梗概、真旅行攻略、真节目的策划案，通常短、具体、一眼看得出是什么。
+能指着画面说出来的词（地名、物件、动作、时间、人）比形容气氛的词管用；一句里形容词和四字词叠在一起、每句都往命运宏大处拔，读着就是宣传稿，不像一个人在跟她商量。好看靠具体，不靠用力；平一点、准一点的那个说法，通常就是对的那个。`;
 const NARRATIVE_ACT_CLICHE = "【这一行也是描写 · 反陈词滥调（动描那一行持续生效，优先级同去人机味）】\n"
   + NARRATIVE_ANTI_CLICHE.split("\n").slice(1)
       .filter(l => l.indexOf("台词要有人味") < 0).join("\n");
@@ -3771,7 +3779,9 @@ const THOUGHT_EACH_OWN = "几个人同一轮各有心声时，各想各的：长
 const THOUGHT_ORIGIN = "心声从TA自己这一刻心里转着的东西长出来，照TA的脾气去想；话多、心思多的人就想得多。";
 // 心声先写（她 2026-11-30「先挪吧」）：原来 thought 排在说出口的话后面，台词写完了心声就成了回头总结，
 //   收在一句「明明……还……」「等会儿得……」上。挪到最前面：心里转着的先落下来，开口和动作再写。单聊、单人线下共用这一句
-const THOUGHT_FIRST = "JSON 里 thought 排在最前面先写：这一刻心里正转着的先落下来，再写说出口的话和做的事。";
+// 心声是 TA 这个人心里的事（她 2026-12-01 截图：心声结尾冒出「回一条还是两条？控频，1-2条短气泡，别刷屏」——心声先写以后，模型把它当了草稿纸）：
+//   回几条、多长、什么语气是写字的人在排版，不在 TA 心里；说清心声是谁的、装的是什么，排版那些自然就不往里放
+const THOUGHT_FIRST = "JSON 里 thought 排在最前面先写：这一刻心里正转着的先落下来，再写说出口的话和做的事。thought 是 TA 这个人自己心里的声音——在想谁、在意什么、想做什么；这一轮回几条、写多长、用什么语气，是写字的人安排的事，TA 心里没有这些。";
 const ACT_TAIL = /[了着过呢吧啊呀嘛哦噢的]+$/;
 function sameActLine(a, b) {
   const norm = x => String(x == null ? "" : x).trim()
@@ -3895,6 +3905,9 @@ const BUBBLE_INTERJ = /^[好嗯哎唉啊哦噢嘿喂行对是诶呃欸算靠切�
 // 自己就能成一句、常单发一条起下一句的那几个（她 2026-11-25 截图：「煎出来汁水多／怎么／嫌我买太勤了？」被粘成「煎出来汁水多怎么」）：
 //   ① 那一条不往上一句尾巴上粘
 const BUBBLE_ALONE = /^(怎么|咋了|咋啦|干嘛|干吗|真的|是吗|对吧|好吧|行吧|不是|算了|没事|是啊|对啊|好啊|知道|晓得|明白|懂了|然后|所以|哈哈|嘿嘿|呵呵|乖|笨|傻|喂|诶|欸|哦|噢|嗯|好|行|对|是|啊|哎|唉|[看走来吃睡去说听等拿试玩]吧|你看|看看|快看|喏|给你|拿着|收着)$/;
+// 按样子认、不按词认（她 2026-12-01「爱么断句，每次找到新的词加入放行不行」）：一两个字、最后一个字是语气词的，
+//   本身就是一句问话或感叹（爱么、好吗、走啦、睡了），单独成一泡；被断在词中间的半截（训练、咖啡）不以语气词结尾，照旧粘回去
+const BUBBLE_TAIL_PARTICLE = /[么吗嘛呢吧啊呀哦噢啦了哈呗咯嘞喽]$/;
 // ↑ 末尾那几个（她 2026-11-28 截图：「随便找一张都挑不出毛病」「看吧」被粘成「……毛病看吧」）：递东西、叫人看的那一声，自己就是一句
 const BUBBLE_CONJ = /^(还是|但是|可是|不过|所以|然后|而且|或者|因为|就是|而是|要么|如果|虽然|于是|结果)$/;
 function bubbleGlueBrokenLines(list) {
@@ -3906,7 +3919,7 @@ function bubbleGlueBrokenLines(list) {
     const cur = x.trim(), prev = out.length ? out[out.length - 1] : null;
     // 模型把句尾的「!」「?!」单交成一条（她 2026-10-28 法语那句）：粘回上一句
     if (isStr(prev) && /^[!?！？。…~～]+$/.test(cur)) { out[out.length - 1] = prev.trim() + (/^[!?]/.test(cur) && /[!?]$/.test(prev.trim()) ? " " : "") + cur; continue; }
-    if (isStr(prev) && /^[\u4e00-\u9fff]{1,2}$/.test(cur) && !BUBBLE_ALONE.test(cur) && prev.trim().length >= 6 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev + cur; continue; }
+    if (isStr(prev) && /^[\u4e00-\u9fff]{1,2}$/.test(cur) && !BUBBLE_ALONE.test(cur) && !BUBBLE_TAIL_PARTICLE.test(cur) && prev.trim().length >= 6 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev + cur; continue; }
     if (isStr(prev) && /^[\u4e00-\u9fff]/.test(cur) && prev.trim().length >= 6 && BUBBLE_DANGLE.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; }
     { const m = /^([\u4e00-\u9fff]{1,2})[，,]/.exec(cur);
       if (m && !BUBBLE_INTERJ.test(m[1]) && isStr(prev) && prev.trim().length >= 10 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; } }
@@ -5508,7 +5521,8 @@ function buildBundle(ctx, opts) {
   if (ctx.roomEcho && String(ctx.roomEcho).trim()) parts.push(String(ctx.roomEcho).trim());
   if (recentChat && recentChat.trim()) parts.push("【最近对话】\n" + recentChat.trim());
   // 数字生命只需要最近对话作为事实，不再额外下达「不许否认/必须圆过去」的表演式行为命令。
-  if (!(opts && opts.ooc) && !ctx.notRoleplay && recentChat && recentChat.trim()) parts.push("【对话连贯·别否认自己说过的话】" + userName(profile) + " 这一句多半是【顺着你自己上一句、或你俩最近聊的】接下来的。回应前先认清【你自己刚说过什么、提过什么要求或建议】——绝不许把你自己说过的话/提过的要求当成对方凭空冒出来的，更别反问『什么X？』『我什么时候说的』来装不知道（那多半是你自己刚说的）。真记不清就顺着圆过去，别当场否认、打自己脸。同时把 Ta 这句里的人称对准：中文接话常省略主语，省掉的部分必须从【你上一句的结构】里继承，不许悄悄换人——比如你刚说『我去哪你都得跟着』，Ta 接『去厕所也要吗』，问的是【你去厕所时 Ta 要不要跟】，不是 Ta 自己要去厕所。回应前先想清这句里『你』『我』各指谁、谁做动作谁承受，以 Ta 的原话和你上一句的框架为准；主客一旦弄反，整条回复都会答非所问。");
+  // talkInMessages：最近的话没放在这一格、而是作为对话消息发的（线下写起来以后，见 app.js genOfflineFrom）——规矩照挂
+  if (!(opts && opts.ooc) && (!ctx.notRoleplay && recentChat && recentChat.trim() || !ctx.notRoleplay && ctx.talkInMessages)) parts.push("【对话连贯·别否认自己说过的话】" + userName(profile) + " 这一句多半是【顺着你自己上一句、或你俩最近聊的】接下来的。回应前先认清【你自己刚说过什么、提过什么要求或建议】——绝不许把你自己说过的话/提过的要求当成对方凭空冒出来的，更别反问『什么X？』『我什么时候说的』来装不知道（那多半是你自己刚说的）。真记不清就顺着圆过去，别当场否认、打自己脸。同时把 Ta 这句里的人称对准：中文接话常省略主语，省掉的部分必须从【你上一句的结构】里继承，不许悄悄换人——比如你刚说『我去哪你都得跟着』，Ta 接『去厕所也要吗』，问的是【你去厕所时 Ta 要不要跟】，不是 Ta 自己要去厕所。回应前先想清这句里『你』『我』各指谁、谁做动作谁承受，以 Ta 的原话和你上一句的框架为准；主客一旦弄反，整条回复都会答非所问。");
   // Experience Gate shadow：只看每块的标题/来源类别/长度和真假宣称风险，原 bundle 一个字不改。
   try { window.ExperienceGateShadow && window.ExperienceGateShadow.observeBundle({ charId: char && char.id, parts }); } catch (e) {}
   // 统一上下文预算 shadow：只留原 bundle 审计；按次计费渠道不裁实际 prompt。
@@ -10004,6 +10018,13 @@ function splitBilingual(text, hanLang) {
   if (i !== t.lastIndexOf("|")) return splitBilingualMany(t);
   const orig = t.slice(0, i).trim(), zh = t.slice(i + 1).trim();
   if (!orig || !zh) return null;
+  // 模型偶尔把顺序写反成「中文 | 外语」（她 2026-12-02「为啥有时候模型写翻译会 中文 | 外语」）：原来右边没汉字就整句认不出，
+  //   连竖线原样摆进气泡。左边是纯中文、右边是外语（一个汉字都没有，或者带假名的日文）＝写反了，对调过来照常劈
+  { const LAT = /[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ffA-Za-z\u00c0-\u024f]/, KANA = /[\u3040-\u30ff]/, HAN = /[\u4e00-\u9fff]/;
+    // 左边得像一句中文的话（带中文标点，或者至少四个汉字）：「日本語 | japanese」这种短词两边都说得通，不动
+    const looksZh = /[，。？！、：；…]/.test(orig) || (orig.match(/[\u4e00-\u9fff]/g) || []).length >= 4;
+    if (looksZh && HAN.test(orig) && !LAT.test(orig) && !KANA.test(orig) && (KANA.test(zh) || (!HAN.test(zh) && LAT.test(zh))))
+      return { text: zh, zh: zh.indexOf("<#") >= 0 || orig.indexOf("<#") < 0 ? orig : (typeof stripPauseMarks === "function" ? stripPauseMarks(orig).trim() : orig) }; }
   if (!/[\u4e00-\u9fff]/.test(zh)) return null;
   if (orig === zh) return null;
   // 竖线右边带假名＝那半截还是日文，不是中译（她 2026-11-04 截图：「うん、今起きたとこ」挂成了译文）——
@@ -10043,8 +10064,12 @@ function splitBilingualMany(t) {
 //   竖线那一行就落单了——原文那泡没有译文，竖线连着中文自己成了一泡，中文还被再拆成好几泡
 //   （她 2026-09-29 截图，群里江识那几条）。所以拆泡之前先把「竖线打头」的那一行接回上一行。
 //   上一行自己已经有竖线的不接：那是两条各自完整的双语，接上反而一条都劈不开。
+// 「中文 | 中文」那种不是双语（她 2026-12-03 群聊截图：「夜影对…清醒得多 | 倒入犬盆更不成立」一泡，前后又各有一泡单说这两句）：
+//   竖线两边都是纯中文、又不是同一句＝模型把两句话用双语那根竖线串在了一起。拆成两句，这一轮里已经单独说过的那句就不再摆一遍。
+//   粤语这类用汉字写外语的（hanLang）不动——那种「粤语 | 中文」是真双语
 function joinBilingualLines(lines, hanLang, opts) {
   lines = (lines || []).map(x => x == null ? x : String(x).replace(/[｜│︱┃]/g, "|"));   // 全角竖线，同 splitBilingual
+  const out = (() => {
   // 【 开了没合上、】落在下一行的（同一张截图：「頭髮都未吹好【刚刚…」换行「头发都还没吹好】」）：先接成一行再说
   const brJoined = (lines || []).reduce((acc, x) => {
     const line = String(x == null ? "" : x), prev = acc.length ? acc[acc.length - 1] : null;
@@ -10133,6 +10158,18 @@ function joinBilingualLines(lines, hanLang, opts) {
     else { pre.forEach(x => out.push(x)); out.push(origs[origs.length - 1] + " | " + zhs.join("")); }
   }
   return out;
+  })();
+  if (hanLang || !Array.isArray(out)) return out;
+  const FOREIGN = /[\u3040-\u30ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ffA-Za-z\u00c0-\u024f]/, HAN = /[\u4e00-\u9fff]/;
+  const bare = x => String(x || "").replace(/[\s，。？！、：；…,.!?~～【】\[\]（）()「」『』"“”'‘’]/g, "");
+  const zhPair = x => { if (x == null) return null; const t = String(x); if (t.indexOf("|") < 0 || t.indexOf("<#") >= 0) return null;
+    const parts = t.split("|").map(y => y.trim()).filter(Boolean);
+    return parts.length > 1 && parts.every(y => HAN.test(y) && !FOREIGN.test(y)) && new Set(parts.map(bare)).size === parts.length ? parts : null; };
+  const singles = new Set(out.filter(x => x != null && !zhPair(x) && String(x).indexOf("|") < 0).map(bare));
+  const res = [];
+  out.forEach(x => { const ps = zhPair(x); if (!ps) { res.push(x); return; }
+    ps.forEach(y => { if (!singles.has(bare(y))) { res.push(y); singles.add(bare(y)); } }); });
+  return res;
 }
 // 这一条的中译已经在文本里了、不必再跑接口时，拿它当 key 找回译文。
 // stripTypingPeriod 会在拆泡之后削掉句尾那个句号，所以 key 要把句尾句号和空白一起归一化。
@@ -13026,10 +13063,14 @@ async function runProbeInner(p, ctx, probe) {
   // TA 亲口说话的那几处（戳卡面、情书、悄悄话、朋友圈……）也要「这个人是谁」的后两层（她 2026-11-29「戳戳卡面带上人设反八股声纹那一套了吗」）：
   //   语气锚（语气和年龄感照人设、惯性不算成长）、整张卡（别只演卡上最响的那个词）。单聊／群聊／一起学都有，公共推演这条原来没有。
   //   长出来的自我那层已经带着整张卡的就不再发一遍
+  // probe.loreFromTask：世界书照这一次的任务原文再翻一遍（ctx.loreWith 由 App 那边给，读法只在那一处）
+  if (probe.loreFromTask && typeof ctx.loreWith === "function") { try { ctx = { ...ctx, worldbook: ctx.loreWith(probe.instruction) }; } catch (e) {} }
   const _bundle = buildBundle(ctx);
   const _voiceLayers = (probe.voice || probe.voiceThought || probe.voiceScene) && !ctx.notRoleplay
     ? "\n\n" + PERSONA_REGISTER_ANCHOR + (_bundle.indexOf(WHOLE_CARD_RULE) < 0 ? "\n\n" + WHOLE_CARD_RULE : "") : "";
-  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + (ctx.notRoleplay ? "" : probeBiLine(ctx.char, probe)) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
+  // probe.prose：这一次写的是成段的第三人称叙事（相机短篇、邮票卡面剧情……），带上描写那份反八股；probe.plan：替她排的东西，带上平常话那份。只在这一处接
+  const _proseLayers = (probe.prose && !ctx.notRoleplay ? "\n\n" + NARRATIVE_ANTI_CLICHE : "") + (probe.plan ? "\n\n" + PLAN_PLAIN_RULE : "");
+  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + _proseLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + (ctx.notRoleplay ? "" : probeBiLine(ctx.char, probe)) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
   // 她 2026-08-29：「全部 token 放开」。天花板不是预付款——按次计费下给大不多花一分钱，
   // 给小了只会截断正文，思考型模型的推理也从这里扣。默认 2600 是历史遗留，
   // 好几个推演（相册 25 张、书架 30 本）都被它悄悄截过。

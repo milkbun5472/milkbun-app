@@ -32,8 +32,25 @@
     play: [20, 40],     // 其他花调用的玩法：同人文、梦境、擂台、另一种我们、跑团、塔罗、星测、解梦、一起学
     nudge: [10, 0],     // 他主动发来一条（她没回也算）
     sweet: [20, 100],   // 情侣空间甜蜜打卡：每人每天一次（她 2026-10-26）
-    share: [0, 200]     // 她把邮票「发给他看」、他回了那一轮
+    share: [0, 200],    // 她把邮票「发给他看」、他回了那一轮
+    make: [80, 80]      // 相机那一堆（拍照、旅行、电影、平行人生、漂流相机、巡演、真人秀、照相馆、拼贴）：她 2026-12-02「多给点」
   };
+  // 按调用名自动记（她 2026-12-02「后来做的一堆新功能有送邮资印泥吗」→ 查出 public／duo／stay／play 四档写在表里、从没接上）：
+  //   engine 的 callAI 成功那一下（aiOkSay：后台自己跑的、失败重发的已经排除在外）把调用名递进来，这里认是哪一档。
+  //   单聊、群聊、通话、线下各自那一处已经记过 round／beat，这里不认它们，免得记两遍；写卡、翻译、记忆这些幕后的也不认
+  const EARN_SKIP = /^(邮票|集邮|抽卡|翻译|记忆|总结|生图|日文|其他·)|小结|提取|拆条|补情绪|通知/;
+  const EARN = [
+    ["make", /^(相机·|照相馆·拍|拼贴·)/],
+    ["stay", /^(一起听|一起看|一起读|查手机|看TA玩|看 TA 玩)/],
+    ["public", /^(论坛发帖|论坛回复|论坛评论|朋友圈评论|回你的朋友圈|片刻|广场)/],
+    ["duo", /^(匿名箱|匿名提问|情书|交换日记|情侣问答|情侣空间|去TA那儿留言|日记评论|礼物心声|收到礼物|外卖|代付|群代付|和好间|时光胶囊|情侣回忆|情侣唱片)/],
+    ["play", /同人|梦|擂台|另一种我们|跑团|塔罗|星测|一起学|命运转盘|剧场|真心话|你画我猜/]
+  ];
+  function earnKindOf(label) {
+    const s = String(label || "").trim(); if (!s || EARN_SKIP.test(s)) return "";
+    const hit = EARN.find(([, re]) => re.test(s)); return hit ? hit[0] : "";
+  }
+  function earnFor(label) { const k = earnKindOf(label); if (k) gain(k); return k; }
   const MAKEUP = { id: "postage26", tickets: 2 };
   // 印泥（她 2026-10-26：「一直发抽数没发印泥」）：送出去的每张十连券都配 1000 印泥；之前送过的一次补 5000
   const INK_PER_TEN = 1000, INK_MAKEUP = { id: "ink26", ink: 10000 };   // 她：「改成发 10000 吧大方点」   // 邮资改版补发：两张十连券，一人一次
@@ -117,6 +134,10 @@
     if (wasOld && !st.seenLimited[INK_MAKEUP.id]) { st.ink += INK_MAKEUP.ink; got.push("印泥补发：" + INK_MAKEUP.ink + " 印泥（之前只送了抽数）"); }
     else if (wasOld && !st.seenLimited[INK_MAKEUP.id + "b"]) { st.ink += 5000; got.push("印泥补发加码：再补 5000 印泥"); }   // 上一版只补了 5000 的，补齐到 10000
     st.seenLimited[INK_MAKEUP.id] = 1; st.seenLimited[INK_MAKEUP.id + "b"] = 1;
+    // 玩法漏记补发（她 2026-12-02「这么久才发现，是不是可以补发一点」）：论坛、朋友圈、两人之间那些、一起听看读、查手机、别的玩法、相机
+    //   一直写着会给、其实没记上（v90.620 才接上）。进过门的老用户一人一次：三张十连券（每张照例配 1000 印泥）、再加 5000 印泥
+    if (wasOld && !st.seenLimited.earn26) { st.tickets += 3; st.ink += 3 * INK_PER_TEN + 5000; got.push("玩法漏记补发：3 张十连券、" + (3 * INK_PER_TEN + 5000) + " 印泥（论坛、朋友圈、一起听、相机这些之前没记上）"); }
+    st.seenLimited.earn26 = 1;
     // 番外补发（她 2026-10-27）：番外上线前抽到重复的限定 SSR 只折了印泥、没留记录，认不出是谁——手上每有一张限定 SSR，就补一张番外券，自己挑卡写
     if (wasOld && !st.seenLimited.extra26) { const n = st.cards.filter(c => c.rarity === "SSR" && !c.dupe && (c.limited || c.pool === "bday" || c.pool === "mybday" || c.pool === "anniv")).length;
       if (n) { st.extraTickets = (st.extraTickets || 0) + n; got.push("番外上线补发：" + n + " 张番外券（手上每张限定 SSR 一张），在那张卡页里写"); } }
@@ -288,7 +309,7 @@
   g.StampsCore = { PRICE_ONE, PRICE_TEN, RATE, SOFT_FROM, HARD_AT, SR_EVERY, BDAY, CAP, FULL_COST, GIFT, GAIN, LIMITED,
     bdTicketCount, EXTRA_INK, buyExtra, MELT_R, MELT_SR, meltable, meltValue, melt, dropCards, INK_PER_TEN, claimLetter, claimBdLetter, letterClaimed, cleanText, nextLimited, allLimited, DUPE_INK, UNLOCK, levelUp, canBeg, markBeg, load, save, gain, grantOnOpen, activeLimited, bdayWindow, rollRarity, pay, levelCost, isGate, gateBlocked, ssrUnlocked };
   // 各处喊一声就记上
-  g.stampGain = gain;
+  g.stampGain = gain; g.stampEarnFor = earnFor; g.stampEarnKindOf = earnKindOf;
   // 别的玩法不一处处去挂：callAI 成功一枪（她按下去的、不是后台）会广播 ai-ok，这儿按它是干嘛的分进几档。
   //   单聊、群聊、线下在 app.js 里自己记（要排掉主动消息和重 roll），这儿跳过 use=chat/offline。
   const SORT = [

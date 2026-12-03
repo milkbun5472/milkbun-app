@@ -31,7 +31,7 @@ test("私聊 → 群：按最近有动静排出几个共同群（默认最近那
 });
 
 test("toGroup 落地形状和群成员平时发言一致", () => {
-  assert.match(app, /role: "assistant", senderId: char\.id, senderName: char\.name, content: gText/);
+  assert.match(app, /charLinesToMsgs\(char\.id, \[gText\], \{ senderId: char\.id, senderName: char\.name/);
   assert.match(app, /parsed\.toGroup && String\(parsed\.toGroup\)\.toLowerCase\(\) !== "null" && toGroupTarget/,
     "没目标群时不许发");
 });

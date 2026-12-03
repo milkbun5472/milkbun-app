@@ -1118,6 +1118,7 @@ function Ties({
   const [view, setView] = useState(null); // null=关系板 / participant id=按条看的详情页
   const [walkAt, setMapAt] = useState(null); // 关系图那一页站在谁身上；null=没开
   const [board, setBoard] = useState("me"); // 现在看谁的板子（一人一页）
+  const [wipeAsk, setWipeAsk] = useState(false); // 「清空 TA 的关系」那张确认单
   const [maskPick, setMaskPick] = useState("");       // 「我」那页的面具筛子；""＝全部
   const me = profile.name || "我";
   const all = allChars || characters;   // 解析用全量（含 NPC）
@@ -1222,6 +1223,16 @@ function Ties({
       if (wasDouble) onSave((fwd ? B : A) + "->" + (fwd ? A : B), "", "");
     }
     setComp(null);
+  };
+  // 清空某个人的关系：只认真存着的那张表（relsRaw），画图时补上的「也认识我」虚线不是一条存下来的关系
+  const relKeysOf = ids => Object.keys(relsRaw || {}).filter(k => { const ab = k.split("->"); return ids.indexOf(ab[0]) >= 0 || ids.indexOf(ab[1]) >= 0; });
+  const myNpcs = id => (npcsOf ? npcsOf(id) : []) || [];
+  const wipeKeys = id => relKeysOf([id]);
+  const wipeBoard = (id, withNpc) => {
+    const npcs = withNpc ? myNpcs(id) : [];
+    relKeysOf([id].concat(npcs.map(n => n.id))).forEach(k => onSave(k, "", ""));
+    if (withNpc && onDeleteNpc) npcs.forEach(n => onDeleteNpc(n.id));
+    setWipeAsk(false);
   };
   const doDelete = () => {
     const c = comp;
@@ -1404,8 +1415,25 @@ function Ties({
           onCenter: id => setMapAt(id)
         }),
     // 配角的简介只有单人页能读全文、能改、能删（她 2026-08-25 定的），入口留在这儿
-    boardId !== "me" ? h("button", { "data-wk": "tiesdetailentry", onClick: () => setView(boardId), className: "shrink-0 active:opacity-60",
-      style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint, padding: "8px 0 12px" } }, "按条看 · 改配角简介 ›") : null,
+    // 一键清空这个人的关系（她 2026-12-02「关系里没有一键清空吗 就是某个人的关系网」「可以选配角一不一起」）：
+    //   和 TA 有关的每一条、两个方向都删；别人之间的不动。配角是另一份东西（人设、认不认识你），要不要一起清她自己选
+    boardId !== "me" ? h("div", { className: "shrink-0 flex items-center justify-center", style: { gap: 18, padding: "8px 0 12px" } },
+      h("button", { "data-wk": "tiesdetailentry", onClick: () => setView(boardId), className: "active:opacity-60",
+        style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint } }, "按条看 · 改配角简介 ›"),
+      (wipeKeys(boardId).length || myNpcs(boardId).length) ? h("button", { "data-wk": "tieswipebtn", onClick: () => setWipeAsk(true), className: "active:opacity-60",
+        style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "清空 TA 的关系") : null) : null,
+    wipeAsk && boardId !== "me" ? (() => { const nk = wipeKeys(boardId).length, npcs = myNpcs(boardId);
+      const btn = (wk, label, on, strong) => h("button", { "data-wk": "tieswipe", "data-part": wk, onClick: on, className: "w-full active:opacity-70",
+        style: { minHeight: 44, borderRadius: 12, marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", border: "1px solid " + t.line, background: strong ? t.ink : t.bg2, color: strong ? t.bg : t.ink } }, label);
+      return h("div", { "data-wk": "tieswipesheet", onClick: () => setWipeAsk(false), style: { position: "fixed", inset: 0, zIndex: 80, background: "rgba(0,0,0,.35)", display: "flex", alignItems: "flex-end" } },
+        h("div", { onClick: e => e.stopPropagation(), style: { width: "100%", background: t.bg, borderRadius: "18px 18px 0 0", padding: "18px 16px calc(16px + env(safe-area-inset-bottom))" } },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, marginBottom: 6 } }, "清空 " + nameOf(boardId) + " 的关系"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7 } },
+            "和 TA 有关的 " + nk + " 段关系会删掉（TA 对别人、别人对 TA 都算），别人之间的关系不动。删了回不来，想留底先去 设置 → 数据 → 导入与导出 → 导出全部数据。"),
+          btn("rels", "只清关系" + (npcs.length ? "，配角留着" : ""), () => wipeBoard(boardId, false), !npcs.length),
+          npcs.length ? btn("withnpc", "关系和 TA 的 " + npcs.length + " 个配角一起清", () => wipeBoard(boardId, true), true) : null,
+          btn("cancel", "算了", () => setWipeAsk(false), false)));
+    })() : null,
     comp && h(RelComposer, {
       comp, setComp, characters, profile, draftProfile: maskProfile, maskPick: maskPick, masks: masks, maskPrimary: maskPrimary, me, nameOf, onCreateNpc, onAddMyNpc, onDraftMyNpc, onDeleteNpc, onSaveNpcBrief, npcsOf, npcBusy, npcList, onSaveNpcKnows, onDraftRel, relBusy,
       valid: validComp(comp), onSave: doSave, onDelete: doDelete, onClose: () => setComp(null)
@@ -13471,7 +13499,7 @@ function clothFigure(o) {
 // 标题栏、分节标题和跳转——两份渲染各画一遍的话，改一处就必然忘掉另一处。
 function CarryAll(props) {
   const t = useTheme();
-  const { char, data, gifts, busyKey, giftBusy, carryPins, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenAll, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, scrollTo } = props;
+  const { char, data, gifts, busyKey, giftBusy, carryPins, onAddGift, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenAll, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, scrollTo } = props;
   const scRef = useRef(null);
   const secRefs = useRef({});
   const busyAll = busyKey === "__all__";
@@ -13554,7 +13582,7 @@ function CarryAll(props) {
           closetData: data.outfit,
           busyKey: busyAll ? x.key : busyKey, giftBusy,
           pinned: ((carryPins || {})[char.id] || {})[x.key] || [],
-          onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack
+          onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onAddGift, onBack
         })))));
 }
 // 版块详情：打开即自动生成，失败退回上一级；点条目看角色想法/批注
@@ -13571,7 +13599,7 @@ function OccName({ t, name, onRename, wk, style }) {
   return h("button", { "data-wk": wk, onClick: () => setEd(name || ""), className: "active:opacity-60 inline-flex items-baseline", "aria-label": "改场合名", style: Object.assign({ gap: 4, textAlign: "left" }, style) },
     name, h("span", { style: { fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, fontFamily: F_BODY } }, "✎"));
 }
-function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, giftBusy, pinned, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, embedded }) {
+function CarrySection({ char, sectionKey, data, gifts, onAddGift, closetData, busyKey, giftBusy, pinned, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenClosetMore, closetBusy, onGenGiftThought, onClosetGift, onClosetHang, onWear, onBack, embedded }) {
   const [closetKw, setClosetKw] = useState(""), [hangOpen, setHangOpen] = useState(false), [hang, setHang] = useState({ occ: "", name: "", note: "" });
   const t = useTheme();
   const sec = CARRY_SECTIONS.find(s => s.key === sectionKey) || {};
@@ -13581,6 +13609,7 @@ function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, gift
   const [sheetEdit, setSheetEdit] = useState(null);   // 正在改这一件：{ name, note }（群里 2026-11-19「衣柜里的衣服也可以编辑」）
   useEffect(() => { setSheetEdit(null); }, [sheet]);
   const [openGiftId, setOpenGiftId] = useState(null);
+  const [giftAdd, setGiftAdd] = useState(null);   // 自己添一件：{ name, note }（群友 2026-12-02「线下送了几样东西想加在上面」）
   const [giftOccOpen, setGiftOccOpen] = useState(false);   // 「不是衣服？也挂进去」展开了没
   // 打开非礼物版块：没内容就直接生成，失败退回上一级。
   // ⚠️嵌在整页里的时候不走这条——那一页是【四栏一次调用】一起生成的，
@@ -13663,6 +13692,22 @@ function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, gift
                 h(IChevR, { size: 14, color: t.line }));
             }))));
         })();
+    // 自己添一件（群友 2026-12-02「随身物的收到的礼物可以自己手动添加吗？在线下送了几样东西」）：
+    //   购物送的自动进来；线下剧情里递过去的、别处送的，在这儿写上名字和来历就算他收到了，跟购物送的同一格、同样能让他说说想法、挂进衣柜
+    if (onAddGift) content = h("div", null,
+      giftAdd
+        ? h("div", { "data-wk": "carrygiftadd", style: { background: t.bg2, borderRadius: 12, padding: "10px 12px", marginBottom: 12, border: "1px solid " + t.line } },
+            h("input", { value: giftAdd.name, onChange: e => setGiftAdd({ ...giftAdd, name: e.target.value }), placeholder: "送了什么（比如：一条织了三天的围巾）", maxLength: 40,
+              style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", padding: "6px 0", outline: "none" } }),
+            h("input", { value: giftAdd.note, onChange: e => setGiftAdd({ ...giftAdd, note: e.target.value }), placeholder: "怎么送的、哪天送的（选填，他会记得）", maxLength: 80,
+              style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "6px 0", outline: "none", marginTop: 4 } }),
+            h("div", { className: "flex justify-end", style: { gap: 16, marginTop: 8 } },
+              h("button", { onClick: () => setGiftAdd(null), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, "算了"),
+              h("button", { "data-wk": "carrygiftaddok", disabled: !giftAdd.name.trim(), onClick: () => { onAddGift(char.id, giftAdd.name.trim(), giftAdd.note.trim()); setGiftAdd(null); },
+                className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: 700, color: t.accent, opacity: giftAdd.name.trim() ? 1 : .4 } }, "放进去")))
+        : h("button", { "data-wk": "carrygiftaddbtn", onClick: () => setGiftAdd({ name: "", note: "" }), className: "w-full active:opacity-60",
+            style: { marginBottom: 12, padding: "9px 0", borderRadius: 12, border: "1px dashed " + t.line, background: "transparent", color: t.sub, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "＋ 添一件他收到的"),
+      content);
   } else if (loading || !data) {
     content = h(Spinner, { label: "正在翻看 " + sec.zh + "…" });
   } else if (sec.closet) {
@@ -14009,7 +14054,7 @@ function CarrySection({ char, sectionKey, data, gifts, closetData, busyKey, gift
     sheetNode,
     giftNode);
 }
-function Carry({ characters, onOpenMine, onOpenMyCloset, carry, carryGifts, carryPins, selId, busyKey, giftBusy, closetBusy, onBack, onSel, onGen, onGenAll, onGenClosetMore, onGenGiftThought, onClosetGift, onClosetHang, onWear, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek }) {
+function Carry({ onAddGift, characters, onOpenMine, onOpenMyCloset, carry, carryGifts, carryPins, selId, busyKey, giftBusy, closetBusy, onBack, onSel, onGen, onGenAll, onGenClosetMore, onGenGiftThought, onClosetGift, onClosetHang, onWear, onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek }) {
   const t = useTheme();
   const [pick, setPick] = useState(false);
   const [open, setOpen] = useState(null);
@@ -14098,7 +14143,7 @@ function Carry({ characters, onOpenMine, onOpenMyCloset, carry, carryGifts, carr
   // 点开哪一格，进的都是【同一页】，只是先滚到那一栏（她 2026-08-30）。
   // 以前是一格一页、各自一次生成；现在整页共用一次调用。
   if (open) return h(CarryAll, {
-    char, data, gifts, busyKey, giftBusy, closetBusy, carryPins,
+    char, data, gifts, busyKey, giftBusy, closetBusy, carryPins, onAddGift,
     onTogglePin, onDeleteItem, onEditItem, onRenameOcc, onPeek, onGen, onGenAll, onGenClosetMore, onGenGiftThought, onClosetGift, onClosetHang, onWear,
     scrollTo: open, onBack: () => setOpen(null)
   });

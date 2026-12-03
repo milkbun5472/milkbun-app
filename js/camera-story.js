@@ -10,7 +10,7 @@
   const TX = v => typeof transShow === "function" ? transShow(v) : v;
   const flat = v => { const s = String(v == null ? "" : v), sp = typeof splitBilingual === "function" ? splitBilingual(s) : null; return sp ? sp.text + (sp.zh ? "（" + sp.zh + "）" : "") : s; };
   const loadL = key => { try { return (typeof loadJSON === "function" ? loadJSON(key, []) : []) || []; } catch (e) { return []; } };
-  const storeL = (key, list) => { try { if (typeof saveJSON === "function") saveJSON(key, list); } catch (e) {} };
+  const storeL = (key, list) => K().saveLive ? K().saveLive(key, list) : (() => { try { if (typeof saveJSON === "function") saveJSON(key, list); } catch (e) {} })();
   const putImg = async (prefix, blob) => { const k = prefix + Date.now().toString(36); if (typeof idbImgPut === "function") await idbImgPut(k, blob); return k; };
   const delImgs = async keys => { for (const k of keys) if (k && typeof idbImgDel === "function") { try { await idbImgDel(k); } catch (e) {} } };
   const confirmDo = (title, body, go) => { if (typeof requestAppConfirm === "function") requestAppConfirm(title, body, go, "删掉"); else go(); };
@@ -105,10 +105,10 @@
 
   function CameraMovie(props) {
     const k = K(), chars = props.characters || [], KEY = "x_camMovies";
-    const [list, setList] = useState(() => loadL(KEY));
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_movieDraft", v => Array.isArray(v.ids) && (String(v.brief || v.title || "").trim() || (v.scenes || []).length));
-    const [busy, setBusy] = useState("");
+    const [busy, setBusy] = K().useBusy(KEY);
     const [screening, setScreening] = useState(false);
     const [openScript, setOpenScript] = useState(-1);
     const toast = m => props.toast && props.toast(m);
@@ -340,10 +340,10 @@
   }
   function CameraWorlds(props) {
     const k = K(), chars = props.characters || [], KEY = "x_camWorlds";
-    const [list, setList] = useState(() => loadL(KEY));
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft, loadDraft, clearDraft] = K().useDraft("x_worldsDraft", v => String(v.brief || "").trim() || (v.worlds || []).length);
-    const [busy, setBusy] = useState("");
+    const [busy, setBusy] = K().useBusy(KEY);
     const toast = m => props.toast && props.toast(m);
     const put = l => { setList(l); storeL(KEY, l); };
     const { card, big, small, page, inp, hero, empty, item, th } = k.makeUI({ page: "worldpage", card: "worldcard", btn: "worldbtn" }, "worlds");
@@ -473,10 +473,10 @@
   // 漂流相机：一台一次性相机按挑人的顺序传，每人轮流拍；没冲洗之前只看得到背面那句，冲洗了整卷一起亮出来
   function CameraDrift(props) {
     const k = K(), chars = props.characters || [], KEY = "x_camDrift";
-    const [list, setList] = useState(() => loadL(KEY));
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_driftDraft", v => Array.isArray(v.ids) && (v.ids.length > 1 || String(v.brief || "").trim()));
-    const [busy, setBusy] = useState("");
+    const [busy, setBusy] = K().useBusy(KEY);
     const toast = m => props.toast && props.toast(m);
     const put = l => { setList(l); storeL(KEY, l); };
     const { card, pill, big, page, inp, hero, empty, item, th } = k.makeUI({ page: "driftpage", card: "driftcard", btn: "driftbtn" }, "drift");
@@ -599,11 +599,11 @@
   // 巡演：TA 是台上那个人；一站一张台上一张后台，后台那几句只写给她；她每站可以递一句应援，下一站TA接得到；最后一场谢幕点她的名
   function CameraTour(props) {
     const k = K(), chars = props.characters || [], KEY = "x_camTour";
-    const [list, setList] = useState(() => loadL(KEY));
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_tourDraft", v => String(v.brief || "").trim() || (v.stops || []).length);
     const idsOf = t => Array.isArray(t.ids) && t.ids.length ? t.ids : t.charId ? [t.charId] : [];   // 早先的巡演只有 charId
-    const [busy, setBusy] = useState("");
+    const [busy, setBusy] = K().useBusy(KEY);
     const [cheer, setCheer] = useState("");
     const [view, setView] = useState(null);   // 路线图上正在看的那一页
     const toast = m => props.toast && props.toast(m);
@@ -805,10 +805,10 @@
   // 真人秀：几个角色（她可以上）录一季恋综；一期一张剧照＋花字＋弹幕＋内心采访，最后告白夜各自选人
   function CameraShow(props) {
     const k = K(), chars = props.characters || [], KEY = "x_camShow";
-    const [list, setList] = useState(() => loadL(KEY));
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
     const [openId, setOpenId] = useState(null);
     const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_showDraft", v => Array.isArray(v.ids) && (String(v.brief || "").trim() || (v.episodes || []).length));
-    const [busy, setBusy] = useState("");
+    const [busy, setBusy] = K().useBusy(KEY);
     const [myPick, setMyPick] = useState("");
     const [myMove, setMyMove] = useState("");
     const [conceptOpen, setConceptOpen] = useState(false);
@@ -922,10 +922,14 @@
           // 弹幕从右往左飘（她 2026-12-01「弹幕有点挡着，能不能做动态弹幕可以滚动」）：只在照片上面三条道里飘，不垫底色只描边；点照片把弹幕和花字一起收起来
           h("div", { "data-wk": "showstage", onClick: () => setOverlay(!overlay), style: { position: "relative", borderRadius: 16, overflow: "hidden", boxShadow: "0 18px 34px -22px " + th.shadow, cursor: "pointer" } }, h(Img, { k: e.done.imgKey, wk: "showimg" }),
             h("span", { style: { position: "absolute", right: 10, bottom: overlay ? "auto" : 10, top: overlay ? 10 : "auto", zIndex: 2, padding: "2px 9px", borderRadius: 999, background: "rgba(0,0,0,.35)", color: "#fff", fontSize: k.FS(11) } }, overlay ? "弹幕 开" : "弹幕 关"),
-            overlay && e.done.danmaku.length ? h("div", { "data-wk": "showdanmaku", style: { position: "absolute", left: 0, right: 0, top: 34, height: 3 * 24, pointerEvents: "none", overflow: "hidden" } },
-              h("style", null, "@keyframes showDmFly { from { left: 100%; transform: translateX(0); } to { left: 0; transform: translateX(-100%); } }"),
-              e.done.danmaku.slice(0, 9).map((x, j) => h("span", { key: j, style: { position: "absolute", top: (j % 3) * 24, left: "100%", whiteSpace: "nowrap", color: "#fff", fontSize: k.FS(12.5), fontWeight: 600, opacity: .92,
-                textShadow: "0 0 2px rgba(0,0,0,.9), 0 1px 3px rgba(0,0,0,.7)", animation: "showDmFly " + (9 + (j * 37) % 5) + "s linear " + (j * 1.7) + "s infinite" } }, flat(x)))) : null,
+            overlay && e.done.danmaku.length ? h("div", { "data-wk": "showdanmaku", style: { position: "absolute", left: 0, right: 0, top: 34, height: 4 * 22 + 4, pointerEvents: "none", overflow: "hidden" } },
+              h("style", null, "@keyframes showDmFly { from { left: 100%; } to { left: -110%; } }"),
+              // 不规则地飘，但不叠（群友 2026-12-02「好几个都叠一起了看不清字」；她「我喜欢不规则的飘」）：
+              //   叠字是因为同一条道上的几句各走各的速度，快的追上慢的。现在：四条道各有各的速度、各自错开起步，
+              //   每句上下再错几像素、字号大小不一，看着还是乱飘；但同一条道上的句子走同一段路、同样的时长，速度一模一样，永远追不上
+              e.done.danmaku.slice(0, 9).map((x, j) => { const L = j % 4, n = Math.ceil((Math.min(9, e.done.danmaku.length) - L) / 4), idx = Math.floor(j / 4), D = [10, 13, 8.5, 11.5][L];
+                return h("span", { key: j, style: { position: "absolute", top: L * 22 + ((j * 7) % 5) - 2, left: "100%", whiteSpace: "nowrap", color: "#fff", fontSize: k.FS([12.5, 11.5, 13.5, 12][(j * 3) % 4]), fontWeight: 600, opacity: .92,
+                  textShadow: "0 0 2px rgba(0,0,0,.9), 0 1px 3px rgba(0,0,0,.7)", animation: "showDmFly " + D + "s linear " + (L * 1.3 + idx * D / Math.max(1, n)).toFixed(2) + "s infinite" } }, flat(x)); })) : null,
             overlay ? h("div", { "data-wk": "showcaps", style: { position: "absolute", left: 10, right: 10, bottom: 12, display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" } },
               e.done.caps.map((c0, j) => { const c = typeof c0 === "string" ? { text: c0, color: "" } : (c0 || {}), bg = c.color || CAP[j % CAP.length];
                 // 花字底色模型定（她 2026-12-01「模型决定吧，能看得清字就行」）：底色浅就用深字，深就用白字

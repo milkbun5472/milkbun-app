@@ -8,7 +8,9 @@ const cut = name => { const i = app.indexOf("const " + name + " = "); assert(i >
 const box = {
   characters: [], isForumCharAuthor: x => !!(x && String(x.authorType || "").startsWith("character")),
   forumCharIdentity: c => ({ authorName: c.name, authorHandle: c.name, authorType: "character" }),
-  forumPublicNpcOf: x => ({ name: x.authorName || "路人", handle: "h", id: "npc" })
+  forumPublicNpcOf: x => ({ name: x.authorName || "路人", handle: "h", id: "npc" }),
+  // 2026-12-02 署名是她的那条丢掉（forumHerSpeaks）：桩只认她在这份里的名字 Lisa
+  forumHerSpeaks: x => !!x && [x.char, x.authorName].includes("Lisa")
 };
 vm.createContext(box);
 // 2026-10-30 回帖带上碰面调子（v76.947）以后，buildForumReplyObj 要用 TIE_TONES：照原文那一行切进来，不另编一份

@@ -90,10 +90,14 @@ if (num(next) <= num(top)) { console.error("新版本 " + next + " 不高于现�
 // 它曾经没有 ?v=，iOS PWA 一旦把坏响应留在 HTTP/Service Worker 缓存里，后续发版
 // 仍会反复命中同一个 URL，主屏就会退化成一列普通块。让它跟核心壳一起换指纹，
 // Service Worker 也会按同 pathname 清掉上一版，既能自愈又不会逐版堆 398KB 旧副本。
-const CORE = ["app", "engine", "cloud", "screens", "components", "codex", "core", "theater", "fanfic", "assistant", "style-presets", "style-lab", "theme-studio", "theme-studio-ui", "phone", "tailwind", "memory-v2-shadow"];
+const CORE = ["app", "engine", "cloud", "screens", "components", "codex", "core", "theater", "fanfic", "assistant", "style-presets", "style-lab", "theme-studio", "theme-studio-ui", "phone", "memory-v2-shadow"];
 let html = readFileSync("index.html", "utf8");
 CORE.forEach(f => { html = html.replace(new RegExp(f + "\\.js\\?v=[\\d.]+", "g"), f + ".js?v=" + next); });
 
+// ⚠️vendor/ 也要扫（v90.642）：tailwind 原先钉在 CORE 里，于是它五个月没改过、
+//   却每发一版就换一次地址。它 398KB、在 <head> 里挡着开屏那一幕，等于每次更新后
+//   第一次打开都要先白屏把它重下一遍。拿出 CORE 之后指纹跟别的脚本同一个规矩：
+//   【这个文件这一版改没改过】——改了才换，没改就一直吃缓存。
 // ⚠️不在 CORE 里的模块也会被改动，改了却不换 ?v= 就等于没发出去——
 // 浏览器照旧吃缓存里那份旧的，用户拿到的是【新 app.js + 旧模块】的混合体，
 // 整页崩在最意想不到的地方（她 2026-08-29：查手机直接崩；phone.js 从 v57.43 起
@@ -104,9 +108,9 @@ try {
   // ⚠️还要算上【全新的、还没 git add 过】的文件：git diff 一个字都不会提它们
   //   （v66.16 加 phone-watch.js 时抓到的：新文件的指纹被漏在上一版上，
   //   等于新模块一发出去就吃着旧缓存）。闸自己有盲区的时候，全绿什么都不证明。
-  touched = execSync("git diff --name-only HEAD -- js/ && git diff --name-only --cached HEAD -- js/ && git ls-files --others --exclude-standard -- js/", { encoding: "utf8" })
+  touched = execSync("git diff --name-only HEAD -- js/ vendor/ && git diff --name-only --cached HEAD -- js/ vendor/ && git ls-files --others --exclude-standard -- js/ vendor/", { encoding: "utf8" })
     .split("\n").map(x => x.trim()).filter(x => x.endsWith(".js"))
-    .map(x => x.replace(/^js\//, "").replace(/\.js$/, ""));
+    .map(x => x.replace(/^(js|vendor)\//, "").replace(/\.js$/, ""));
 } catch (e) { touched = []; }
 const extra = [...new Set(touched)].filter(f => !CORE.includes(f));
 extra.forEach(f => { html = html.replace(new RegExp(f + "\\.js\\?v=[\\d.]+", "g"), f + ".js?v=" + next); });

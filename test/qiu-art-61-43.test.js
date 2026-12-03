@@ -18,7 +18,13 @@ test("两张图都在，而且都小得能跟着 PWA 一起装", () => {
 
 test("图得进 Service Worker 的静态缓存，否则离线就是两个空框", () => {
   const sw = fs.readFileSync("sw.js", "utf8");
-  assert.match(sw, /\(js\|css\|png\|webp\|json\|ico\)\$/);
+  // 只断言【这几样在不在名单里】，不抄整串：那一串还会往里加东西
+  //   （v90.644 加 wasm/bin 时这条就断过一次，而秋秋的图一个字都没动）。
+  const list = sw.match(/function isStaticSameOrigin\(url\) \{[\s\S]*?\n\}/);
+  assert.ok(list, "没找到 isStaticSameOrigin");
+  for (const ext of ["png", "webp", "js", "css", "json", "ico"]) {
+    assert.ok(new RegExp("\\b" + ext + "\\b").test(list[0]), "静态缓存名单里少了 ." + ext);
+  }
 });
 
 test("引用的路径和文件名对得上（拼错了页面上不会报错，只会不显示）", () => {

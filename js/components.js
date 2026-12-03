@@ -5325,7 +5325,10 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
     if (view !== "mine" && curChar && window.Astro && window.Astro.pairGoodDays) {
       try { if (window.Astro.pairGoodDays(profile && profile.birthday, curChar.id, curChar.birthday, new Date(), 40).some(x => x.day === dk)) out.push({ text: "✨ 星星点头的日子", kind: "sky" }); } catch (e) {}
     }
-    const bd = view === "mine" ? parseBd(profile && profile.birthday) : (curChar ? parseBd(curChar.birthday) : null);
+    // 农历生日也要落（群友 2026-12-02「生日写农历，日历不显示」）：按这一年换成公历，跟到日子提醒走同一个 birthdaySolarDate
+    const bdRaw = view === "mine" ? (profile && profile.birthday) : (curChar ? curChar.birthday : null);
+    const bdSd = bdRaw && typeof birthdaySolarDate === "function" ? birthdaySolarDate(bdRaw, a[0]) : null;
+    const bd = bdSd ? { mo: bdSd.getMonth() + 1, dd: bdSd.getDate() } : parseBd(bdRaw);
     if (bd && bd.mo === a[1] && bd.dd === a[2]) out.push({ text: "🎂 " + (view === "mine" ? "我的生日" : (curChar.remark || curChar.name) + " 生日"), kind: "bd" });
     if (view === "mine" && window.memoRemindersOnDay) (window.memoRemindersOnDay(a[0], a[1], a[2]) || []).forEach(r => {
       if (r && r.startTime) return;   // 有时刻的画成块，不再挤在顶部
@@ -9420,7 +9423,9 @@ function ProfileSheet({
   const lib = Array.isArray(masks) ? masks : [];
   // "" = 正在编辑主面具那一份（老存档里它还不在库里）；否则是库里某一张的 id
   const [editId, setEditId] = useState("");
-  const cur = editId ? (lib.find(m => m && m.id === editId) || profile) : profile;
+  // ⚠️找不到那张时【不许退回主面具】：formOf 是拿 cur 打底的，退回去等于把主面具那一份
+  //   连头像带人设原样写进这张 id 里（又一条「两张脸变成一样」的路）。宁可当空的。
+  const cur = editId ? (lib.find(m => m && m.id === editId) || { id: editId }) : profile;
   const [name, setName] = useState(profile.name || "");
   // 面具名称：只给她自己在列表里认的（群里读者 2026-10-01：「两个面具都是同个人只是年龄段不一样，
   //   用一个名称容易搞错」）。TA 看不到它，TA 叫她的还是下面那个昵称。
@@ -9467,7 +9472,10 @@ function ProfileSheet({
     if (onSaveMask) onSaveMask({ id: id, name: "", label: "", tagline: "", persona: "", avatarImage: null, color: AV_COLORS[0], birthday: "", appearance: "", refPhoto: null, photoOutfit: "", geoRealm: "" });
     setEditId(id); loadInto({});
   };
-  const isPrimary = editId ? (String(primaryId || "") === editId) : !primaryId;
+  // 记着是主的那一张不在库里（老存档、或者那张被删过）：那就还是「主面具」那一格在管事，
+  //   下面那排按钮也得把它露出来，不然她手上这一份在界面上连个落脚的按钮都没有。
+  const primLost = !!primaryId && !lib.some(m => m && m.id === primaryId);
+  const isPrimary = editId ? (String(primaryId || "") === editId) : (!primaryId || primLost);
   const chip = (id, label, on) => h("button", { key: id || "_main", onClick: () => switchTo(id),
     className: "active:opacity-70 shrink-0",
     style: { padding: "6px 12px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", whiteSpace: "nowrap",
@@ -9475,7 +9483,7 @@ function ProfileSheet({
     label);
   const maskBar = h("div", { style: { marginBottom: 10 } },
     h("div", { className: "flex items-center overflow-x-auto", style: { gap: 6, scrollbarWidth: "none", paddingBottom: 2 } },
-      (!primaryId ? [chip("", (profile.label || profile.name || "主面具") + " · 主", editId === "")] : []).concat(
+      ((!primaryId || primLost) ? [chip("", (profile.label || profile.name || "主面具") + " · 主", editId === "")] : []).concat(
         lib.map(m => chip(m.id, (m.label || m.name || "未命名") + (String(primaryId || "") === m.id ? " · 主" : ""), editId === m.id)))
         .concat([h("button", { key: "+", onClick: addMask, className: "active:opacity-70 shrink-0",
           style: { padding: "6px 12px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, border: "1px dashed " + t.line } }, "＋ 新面具")])),

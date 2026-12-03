@@ -91,7 +91,7 @@ test("在途 upsert 有硬超时，不然这个标签页会从此再也不备份
   assert.match(autoPush, /await withTimeout\(\n?\s*client\.from\("saves"\)\.upsert/);
   assert.match(cloud, /const PUSH_TIMEOUT_MS = 45000;/);
   assert.match(cloud, /return Promise\.race\(\[/);
-  assert.match(cloud, /rej\(new Error\("push_timeout"\)\)/);
+  assert.match(cloud, /rej\(new Error\((?:tag \|\| )?"push_timeout"\)\)/);   // 2026-12-01 起 withTimeout 也给登录用（带 tag），没给 tag 就是 push_timeout
   assert.match(autoPush, /=== "push_timeout" \? "timeout"/, "超时没被认出来，界面上会说成「云端拒绝」");
 });
 

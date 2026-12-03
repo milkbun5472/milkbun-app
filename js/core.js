@@ -42,11 +42,22 @@ function pagePalette(page, base, aliases = {}) {
   if (!studio || !studio.tokensFor) return base;
   const tokens = studio.tokensFor(page);
   if (!Object.keys(tokens).length) return base;
-  const out = { ...base };
+  const out = { ...base }, set = {};
   Object.keys(base).forEach(key => {
     const token = aliases[key] || key;
-    if (Object.prototype.hasOwnProperty.call(tokens, token)) out[key] = tokens[token];
+    if (Object.prototype.hasOwnProperty.call(tokens, token)) { out[key] = tokens[token]; set[key] = true; }
   });
+  // 底换了深浅、淡字没跟着换（她 2026-12-01 截图：梦境页换成白底，「踩到它的那一步」「已经带出来了」那几行白字贴在白底上看不见）：
+  //   自带夜色的页面，sub／fog／line 底稿是浅色；她只把底换白，这几支还是浅的。没被她单独换过、又跟底一样深浅的，就从正文色 ink 按比例调出来
+  const lum = c => { const t = String(c || "").trim(); let m = /^#([0-9a-f]{6})$/i.exec(t), r, g, b;
+    if (m) { r = parseInt(m[1].slice(0, 2), 16); g = parseInt(m[1].slice(2, 4), 16); b = parseInt(m[1].slice(4, 6), 16); }
+    else if ((m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(t))) { r = +m[1]; g = +m[2]; b = +m[3]; } else return null;
+    return (r * 299 + g * 587 + b * 114) / 1000; };
+  const bgL = lum(out.bg), inkL = lum(out.ink);
+  if ((set.bg || set.bg2) && bgL != null && inkL != null && Math.abs(bgL - inkL) > 90) {
+    const share = { sub: "b3", fog: "73", line: "24" };
+    Object.keys(share).forEach(k => { if (!(k in base) || set[k]) return; const l = lum(base[k]); if (l != null && Math.abs(l - bgL) < 90) out[k] = paletteAlpha(out.ink, share[k]); });
+  }
   return out;
 }
 

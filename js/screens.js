@@ -648,12 +648,18 @@ function forumTimeLine(post) {
   const ago = days >= 1 ? "，已经是 " + days + " 天前的帖了" : "";
   return "【时间】这帖发于〔" + fmtStampAI(ts) + "〕" + ago + "；现在是〔" + fmtStampAI(Date.now()) + "〕。楼里每条前面〔〕里是它发出来的时间——隔了多久就照多久来，旧帖里的事是那时候的事，别当成刚发生的。\n";
 }
+// 她的楼、她的楼中楼挂【她】（她 2026-12-02「你这治标不治本啊」：群友截图里路人顶着她的网名说话）：
+//   原来她那几条跟别人长得一模一样，只有一个网名——模型看见楼里有个叫「小熊软糖」的人，续写时就顺手再替这个人说一句。
+//   挂上【她】、再说一句她的话只有她自己写，模型才知道这个名字是谁（app.js 那道按名字丢的闸留着兜底）
 function forumFloorTranscript(floors) {
-  return (floors || []).filter(Boolean).map(f => {
-    const head = forumStamp(f.ts || f.visibleAt) + (f.floor != null ? f.floor + "楼 " : "") + (f.isOp ? "【楼主】" : "") + (f.authorName || "某人") + "：" + forumWithPhoto(f.content, f).replace(/\s+/g, " ");
-    const subs = (f.replies || []).filter(r => r && r.content).map(r => "  └ " + forumStamp(r.ts) + (r.isOp ? "【楼主】" : "") + (r.authorName || "某人") + (r.toName ? " 回 " + r.toName : "") + "：" + forumWithPhoto(r.content, r).replace(/\s+/g, " "));
+  let hasHer = false;
+  const her = x => (x && (x.authorType === "me" || x.authorId === "me")) ? (hasHer = true, "【她】") : "";
+  const body = (floors || []).filter(Boolean).map(f => {
+    const head = forumStamp(f.ts || f.visibleAt) + (f.floor != null ? f.floor + "楼 " : "") + (f.isOp ? "【楼主】" : "") + her(f) + (f.authorName || "某人") + "：" + forumWithPhoto(f.content, f).replace(/\s+/g, " ");
+    const subs = (f.replies || []).filter(r => r && r.content).map(r => "  └ " + forumStamp(r.ts) + (r.isOp ? "【楼主】" : "") + her(r) + (r.authorName || "某人") + (r.toName ? " 回 " + r.toName : "") + "：" + forumWithPhoto(r.content, r).replace(/\s+/g, " "));
     return [head].concat(subs).join("\n");
   }).join("\n");
+  return body + (hasHer ? "\n（标【她】的那几条是她本人发的；她说什么只由她自己来写，你写的是楼里别的人。）" : "");
 }
 // ── 论坛里的 @ 人和贴帖子（她 2026-11-21）────────────────────────────
 // 发帖、回楼、楼中楼都能 @ 她的角色和常驻熟面孔，也能贴一个别的帖子进来。
