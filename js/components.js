@@ -26363,7 +26363,7 @@ function ChatSettings({
     en: "Nudge",
     // 让他自己起（她 2026-10-25）：起好填进框里，不满意直接改
     right: onGenPatSig ? h("button", { "data-wk": "patsiggen", disabled: patGenBusy, onClick: async () => { if (patGenBusy) return; setPatGenBusy(true);
-      try { const v = await onGenPatSig(); if (v) setPatSig(v); else window.__toast && window.__toast(characterText(character, "他没想好，再点一次试试")); } catch (e) { window.__toast && window.__toast("没起好：" + (e.message || e)); } finally { setPatGenBusy(false); } },
+      try { const v = await onGenPatSig(); if (v && typeof v === "object" && (v.patSig || v.patVerb || v.myPatSig || v.myPatVerb)) { if (v.patVerb) setPatVerb(v.patVerb); if (v.patSig) setPatSig(v.patSig); if (v.myPatVerb) setMyPatVerb(v.myPatVerb); if (v.myPatSig) setMyPatSig(v.myPatSig); } else if (typeof v === "string" && v) setPatSig(v); else window.__toast && window.__toast(characterText(character, "他没想好，再点一次试试")); } catch (e) { window.__toast && window.__toast("没起好：" + (e.message || e)); } finally { setPatGenBusy(false); } },
       className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint || t.ink, opacity: patGenBusy ? .5 : 1 } }, patGenBusy ? "在想…" : characterText(character, "让他自己起")) : null
   }, /*#__PURE__*/React.createElement(LineInput, {
     value: patSig,

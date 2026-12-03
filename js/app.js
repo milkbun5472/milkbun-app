@@ -41753,9 +41753,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 拍一拍签名让他自己起（她 2026-10-25）：照他的性子起一个，填进框里她再改
     onGenPatSig: async () => {
       const d = await runProbe(apiFor(activeChar.id), ctxFor(activeChar), { voice: true,
-        instruction: "给你自己的微信「拍一拍」起一个后缀：别人拍你时，屏幕上显示「她拍了拍 " + (activeChar.remark || activeChar.name) + " ＋这半句」。照你自己会起的来，几个字。",
-        schemaHint: "{\"patSig\":\"后缀\"}", logFrom: "拍一拍后缀" });
-      return String(d && d.patSig || "").trim().slice(0, 20);
+        // 一次起全（她 2026-12-03「你不能弄方便点吗让他能一次性起」）：她拍你、你拍她，中间那个词和后缀四格一起
+        instruction: "给你们俩的微信「拍一拍」起好四样：她拍你时屏幕上显示「她 ＋verb＋ " + (activeChar.remark || activeChar.name) + " ＋sig」，你拍她时显示「" + (activeChar.remark || activeChar.name) + " ＋myVerb＋ 我 ＋mySig」。"
+          + "verb、myVerb 是中间那个动作（像「拍了拍」那样的几个字，可以就是拍了拍），sig、mySig 是跟在后面的半句，几个字。照你自己会起的来，你俩之间的样子。",
+        schemaHint: "{\"verb\":\"\",\"sig\":\"\",\"myVerb\":\"\",\"mySig\":\"\"}", logFrom: "拍一拍后缀" });
+      const T = (v, n) => String(v || "").trim().slice(0, n);
+      return d ? { patVerb: T(d.verb, 8), patSig: T(d.sig || d.patSig, 20), myPatVerb: T(d.myVerb, 8), myPatSig: T(d.mySig, 20) } : null;
     },
     // 「我在这儿的头像」那一格要显示我现在用的是哪张：跟聊天页同一个来源（这个人认的那张面具）
     meProfile: profileFor(activeChar.id),
