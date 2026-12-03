@@ -13003,11 +13003,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const relLinesShop=castChars.length>1&&typeof forumRelLines==="function"?forumRelLines(castChars,null):[];
     const cast=castChars.map(c=>{
       // 每个人最近跟她聊天时说的几句，只拿来学口气（她 2026-11-09「没有参考最近聊天的口气」）
-      const said=(chatsRef.current[c.id]||[]).filter(m=>m&&m.role==="assistant"&&!m.recalled&&!isOocMsg(m)&&contextAllowsMessage(m)&&typeof m.content==="string"&&m.content.trim()).slice(-6).map(m=>"- "+m.content.replace(/\s+/g," ").slice(0,140));
+      const said=(chatsRef.current[c.id]||[]).filter(m=>m&&m.role==="assistant"&&!m.recalled&&!isOocMsg(m)&&contextAllowsMessage(m)&&typeof m.content==="string"&&m.content.trim()).slice(-15).map(m=>"- "+m.content.replace(/\s+/g," ").slice(0,240));   // 一般就两个人说话：口气样本给足（她 2026-12-03「可以给多一点」）
       return c.id+" · "+(c.remark||c.name)+"\n"+[c.persona,c.description,c.desc,c.personality].filter(Boolean).join("\n")+(said.length?"\n下面是"+(c.remark||c.name)+"最近跟"+userName(meOf(c.id))+"聊天时说话的样子，只照着学口气，聊天里的事别搬进店里：\n"+said.join("\n"):"");
     }).join("\n\n");
         const close = d.mode === "shopclose";
-        const r = await runProbe(apiFor(char.id), ctxFor(char), { ...LONG_WRITE, voice: true, tag: "stampshop", instruction: "这是" + uN + "在邮票册里开的一家小邮局（游戏里的店，第 " + (d.day || 1) + " 天）。" + (d.clock ? "现在是" + (d.missed ? "那天晚上" : (d.period ? d.period + " " : "") + d.clock) + "，店是照现实的钟点开的，写到时间要对得上，别写已经过去的钟点。" : "") + "店里现在的样子：" + (d.decor || "刚开张，还空着") + "。\n"
+        const r = await runProbe(apiFor(char.id), ctxFor(char), { ...LONG_WRITE, voice: true, tag: "stampshop", prose: true, loreFromTask: true, instruction: "这是" + uN + "在邮票册里开的一家小邮局（游戏里的店，第 " + (d.day || 1) + " 天）。" + (d.clock ? "现在是" + (d.missed ? "那天晚上" : (d.period ? d.period + " " : "") + d.clock) + "，店是照现实的钟点开的，写到时间要对得上，别写已经过去的钟点。" : "") + "店里现在的样子：" + (d.decor || "刚开张，还空着") + "。\n"
             + (close
               ? "今天上班的：" + (d.staff || "") + "。今天来过的客人：" + (d.customers || "没什么人") + "。今天收了 " + (d.coins || 0) + " 枚邮花。\n"
                 + (d.window ? "橱窗里摆着她抽到的这几张卡：" + d.window + "。\n" : "") + (d.missed ? "这是那天晚上的事：她那天忘了来打烊，是店里上班的这几个人自己把店关了，她不在场。\n" : "") + (d.badges ? "店员挂着当工牌的卡：" + d.badges + "。\n" : "")
