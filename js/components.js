@@ -10543,7 +10543,8 @@ function MomentMusic({ music }) {
     h("span", { className: "flex-1 min-w-0" },
       h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.3 } }, music.title),
       music.artist ? h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.3 } }, music.artist) : null),
-    h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.accent, flexShrink: 0 } }, "▶"));
+    // 不用 ▶ 字符（她 2026-12-03「不要emoji」：iPhone 上它会画成一颗蓝色的方块表情）：画一个小三角
+    h("svg", { viewBox: "0 0 10 10", width: 10, height: 10, style: { flexShrink: 0, display: "block" } }, h("path", { d: "M2.5 1.5 L8.5 5 L2.5 8.5 Z", fill: t.accent })));
 }
 // 配角简介：读和改（通讯录配角页、关系页共用；她 2026-11-15 从 screens-ui.js 挪过来，那份要等用到才加载）
 function NpcBrief({ npc, onSave, compact, defaultOpen }) {
