@@ -7043,9 +7043,14 @@
   if (typeof window !== "undefined") window.GameTalkLog = GameTalkLog;   // 约会那盒（date-game.js）也用这一份气泡
   const DRAW_POOL_KEY = "x_drawWords";
   const DRAW_BUILTIN = ["猫", "雨伞", "西瓜", "自行车", "月亮", "眼镜", "蜗牛", "冰淇淋", "灯泡", "钥匙", "蝴蝶", "火锅", "风筝", "仙人掌", "企鹅", "吉他", "雪人", "闹钟", "彩虹", "热气球", "章鱼", "蛋糕", "帐篷", "鲨鱼", "向日葵", "牙刷", "火箭", "长颈鹿", "汉堡", "灯塔"];
-  const DRAW_INK = { k: "#2b2723", r: "#d0533f", b: "#3f6fb0", g: "#4f8a4a", y: "#e0a92e", p: "#9a5fb0" };
+  // 颜色多几支、还能自己调（她 2026-12-03「你画我猜能不能多选颜色自定义」）：一笔的 k 可以是下面这几个字母，也可以直接是 #rrggbb。
+  //   画的那几处（单机、联机、存成图）都走 drawInkOf 这一口，不再各自查表
+  const DRAW_INK = { k: "#2b2723", r: "#d0533f", o: "#e07a35", y: "#e0a92e", g: "#4f8a4a", c: "#3aa7b5", b: "#3f6fb0", p: "#9a5fb0", m: "#e27aa6", n: "#8a5a3b", a: "#9a9a9a", w: "#ffffff" };
+  const DRAW_INK_ZH = { k: "黑", r: "红", o: "橙", y: "黄", g: "绿", c: "青", b: "蓝", p: "紫", m: "粉", n: "棕", a: "灰", w: "白" };
+  function drawInkOk(k) { return !!DRAW_INK[k] || /^#[0-9a-f]{6}$/i.test(String(k || "")); }
+  function drawInkOf(k) { return DRAW_INK[k] || (/^#[0-9a-f]{6}$/i.test(String(k || "")) ? k : DRAW_INK.k); }
   const DRAW_ROUNDS = 3;
-  const DRAW_STROKE_FMT = "\n一笔的格式：{\"t\":\"line\",\"p\":[x1,y1,x2,y2,...]} 折线；{\"t\":\"curve\",\"p\":[起点x,y,控制点x,y,终点x,y,控制点x,y,终点x,y...]} 弧线；{\"t\":\"circle\",\"c\":[x,y,r]} 圆；可加 \"k\" 颜色（k 黑 r 红 b 蓝 g 绿 y 黄 p 紫）、\"f\":true 填色、\"close\":true 闭合。";
+  const DRAW_STROKE_FMT = "\n一笔的格式：{\"t\":\"line\",\"p\":[x1,y1,x2,y2,...]} 折线；{\"t\":\"curve\",\"p\":[起点x,y,控制点x,y,终点x,y,控制点x,y,终点x,y...]} 弧线；{\"t\":\"circle\",\"c\":[x,y,r]} 圆；可加 \"k\" 颜色（k 黑 r 红 o 橙 y 黄 g 绿 c 青 b 蓝 p 紫 m 粉 n 棕 a 灰 w 白）、\"f\":true 填色、\"close\":true 闭合。";
   function drawPool() { try { const v = loadJSON(DRAW_POOL_KEY, null); return v && Array.isArray(v.words) ? v : { words: [], theme: "" }; } catch (e) { return { words: [], theme: "" }; } }
   function saveDrawPool(v) { try { saveJSON(DRAW_POOL_KEY, v); } catch (e) {} }
   // 模型写的一笔 → 一条 svg path（坐标 0~100）。认不出的形状丢掉，不让一笔坏的毁了整幅
@@ -7176,7 +7181,7 @@
     const [stepDone, setStepDone] = useState(false);
     const parseStrokes = function (arr) {
       return (Array.isArray(arr) ? arr : []).slice(0, 40).map(function (st) {
-        const d = drawStrokePath(st); return d ? { d: d, k: DRAW_INK[st.k] ? st.k : "k", f: !!st.f, raw: st } : null;
+        const d = drawStrokePath(st); return d ? { d: d, k: drawInkOk(st.k) ? st.k : "k", f: !!st.f, raw: st } : null;
       }).filter(Boolean);
     };
     const STROKE_FMT = DRAW_STROKE_FMT;
@@ -7228,7 +7233,7 @@
         const p = extractJSON(raw) || {};
         const out = (Array.isArray(p.segments) ? p.segments : []).slice(0, 5).map(function (s) {
           const strokes = (Array.isArray(s && s.strokes) ? s.strokes : []).slice(0, 40).map(function (st) {
-            const d = drawStrokePath(st); return d ? { d: d, k: DRAW_INK[st.k] ? st.k : "k", f: !!st.f, raw: st } : null;
+            const d = drawStrokePath(st); return d ? { d: d, k: drawInkOk(st.k) ? st.k : "k", f: !!st.f, raw: st } : null;
           }).filter(Boolean);
           return { strokes: strokes, say: String((s && s.say) || "").trim().slice(0, 120) };
         }).filter(function (s) { return s.strokes.length; });
@@ -7334,7 +7339,7 @@
     const toPng = function () {
       const cv = document.createElement("canvas"); cv.width = 512; cv.height = 512;
       const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 512, 512); g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = 7;
-      myStrokes.filter(function (s) { return s && Array.isArray(s.pts) && s.pts.length; }).forEach(function (s) { g.strokeStyle = DRAW_INK[s.k] || "#000"; g.beginPath(); s.pts.forEach(function (p, i) { const x = p[0] * 5.12, y = p[1] * 5.12; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); if (s.pts.length === 1) g.lineTo(s.pts[0][0] * 5.12 + .1, s.pts[0][1] * 5.12); g.stroke(); });
+      myStrokes.filter(function (s) { return s && Array.isArray(s.pts) && s.pts.length; }).forEach(function (s) { g.strokeStyle = drawInkOf(s.k); g.beginPath(); s.pts.forEach(function (p, i) { const x = p[0] * 5.12, y = p[1] * 5.12; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); if (s.pts.length === 1) g.lineTo(s.pts[0][0] * 5.12 + .1, s.pts[0][1] * 5.12); g.stroke(); });
       return cv.toDataURL("image/png");
     };
     const showToTa = async function () {
@@ -7417,14 +7422,14 @@
           segs.slice(0, shown).map(function (sg, si) {
             const fresh = si === shown - 1 && drawing;
             return h("g", { key: si }, sg.strokes.map(function (st, i) {
-              return h("path", { key: i, d: st.d, pathLength: 1, fill: st.f ? DRAW_INK[st.k] : "none", fillOpacity: st.f ? .85 : 0, stroke: DRAW_INK[st.k], strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round",
+              return h("path", { key: i, d: st.d, pathLength: 1, fill: st.f ? drawInkOf(st.k) : "none", fillOpacity: st.f ? .85 : 0, stroke: drawInkOf(st.k), strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round",
                 style: fresh ? { strokeDasharray: 1, strokeDashoffset: 1, animation: "drawIn .34s ease forwards", animationDelay: (i * 0.38) + "s" } : null });
             }));
           }),
           result || (!shown && !busy) ? null : null)
       : h("svg", { "data-wk": "drawcanvas", ref: padRef, viewBox: "0 0 100 100", onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp,
           style: Object.assign({}, DRAW_PAPER, { touchAction: "none" }) },
-          myStrokes.filter(function (s) { return s && Array.isArray(s.pts) && s.pts.length; }).map(function (s, i) { return h("path", { key: i, d: ptsPath(s.pts) + (s.pts.length === 1 ? "l.1 0" : ""), fill: "none", stroke: DRAW_INK[s.k], strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" }); }));
+          myStrokes.filter(function (s) { return s && Array.isArray(s.pts) && s.pts.length; }).map(function (s, i) { return h("path", { key: i, d: ptsPath(s.pts) + (s.pts.length === 1 ? "l.1 0" : ""), fill: "none", stroke: drawInkOf(s.k), strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" }); }));
 
     const status = result
       ? (result.ok ? (result.by === "me" ? "你猜中了：「" + word + "」" : cName + " 猜中了：「" + word + "」") : "答案是「" + word + "」")
@@ -7446,7 +7451,10 @@
           !taDraws && !result ? h("div", { "data-wk": "drawword", style: { position: "absolute", right: 8, top: 8, zIndex: 1, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, background: "rgba(255,253,247,.92)", border: "1px dashed " + t.line, borderRadius: 8, padding: "3px 9px" } }, "你画：「" + word + "」") : null,
           svgCanvas),
         !taDraws && !result ? h("div", { "data-wk": "drawtools", style: { display: "flex", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 10, flexWrap: "wrap" } },
-          Object.keys(DRAW_INK).map(function (k) { return h("button", { key: k, "data-on": ink === k ? "1" : "0", onClick: function () { setInk(k); }, style: { width: 28, height: 28, borderRadius: 999, background: DRAW_INK[k], border: ink === k ? "3px solid " + t.tint : "2px solid #fff", boxShadow: "0 0 0 1px " + t.line } }); }),
+          Object.keys(DRAW_INK).map(function (k) { return h("button", { key: k, "aria-label": DRAW_INK_ZH[k], "data-on": ink === k ? "1" : "0", onClick: function () { setInk(k); }, style: { width: 28, height: 28, borderRadius: 999, background: DRAW_INK[k], border: ink === k ? "3px solid " + t.tint : "2px solid #fff", boxShadow: "0 0 0 1px " + t.line } }); }),
+          // 自己调一支：系统取色盘，挑完就用这支画
+          h("label", { "data-wk": "drawinkcustom", "data-on": DRAW_INK[ink] ? "0" : "1", "aria-label": "自己调颜色", style: { position: "relative", width: 28, height: 28, borderRadius: 999, overflow: "hidden", cursor: "pointer", background: DRAW_INK[ink] ? "conic-gradient(#d0533f,#e0a92e,#4f8a4a,#3aa7b5,#3f6fb0,#9a5fb0,#d0533f)" : ink, border: DRAW_INK[ink] ? "2px solid #fff" : "3px solid " + t.tint, boxShadow: "0 0 0 1px " + t.line } },
+            h("input", { type: "color", value: DRAW_INK[ink] ? "#d0533f" : ink, onChange: function (e) { setInk(e.target.value); }, style: { position: "absolute", inset: 0, opacity: 0, width: "100%", height: "100%", cursor: "pointer" } })),
           btn("撤销", function () { setMyStrokes(function (S) { return S.slice(0, -1); }); }),
           btn("清空", function () { setMyStrokes([]); })) : null,
         h("div", { "data-wk": "drawstatus", style: { textAlign: "center", fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, marginTop: 10 } }, status),
@@ -9745,7 +9753,7 @@
     avalon: { QUEST: AV_QUEST, EVIL: AV_EVIL, ROLE_ZH: AV_ROLE_ZH, side: avSide, failsReq: avFailsReq, board: avalonBoard, secretFor: avSecretFor, revealFor: avRevealFor, propose: genProposal, votes: genAvVotes, quest: genQuest, assassin: genAssassin },
     lingxi: { Chip: LingxiChip, RevCard: LingxiRevCard },
     // 你画我猜：一笔画成 svg 线、整幅画写成话、猜没猜中、颜色、自带词库和她生成的那批词（别处摆同一张桌也用这一份）
-    draw: { path: drawStrokePath, describe: drawDescribe, hit: drawHit, INK: DRAW_INK, BUILTIN: DRAW_BUILTIN, pool: drawPool, STROKE_FMT: DRAW_STROKE_FMT },
+    draw: { path: drawStrokePath, describe: drawDescribe, hit: drawHit, INK: DRAW_INK, INK_ZH: DRAW_INK_ZH, inkOf: drawInkOf, inkOk: drawInkOk, BUILTIN: DRAW_BUILTIN, pool: drawPool, STROKE_FMT: DRAW_STROKE_FMT },
     voiceRules: gameVoiceRules, call: callRetry, sayFree: GAME_SAY_FREE, sayList: sayList, seatTalk: seatTalk
   };
   if (typeof window !== "undefined") window.GameShared = GameShared;
