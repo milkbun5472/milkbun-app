@@ -28986,6 +28986,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if ((mode || m.identityBias) === "alt") return { authorType: "character_alt", authorName: m.altName, authorHandle: m.altHandle };
     return { authorType: "character", authorName: char.name, authorHandle: m.handle };
   };
+  // 模型写的「这条是谁说的」：认本名，也认他的论坛小号（她 2026-12-03 截图：齐周的小号「小狗巡逻日记」回的楼中楼被当成了路过网友）。
+  //   认的是小号就照小号的身份落（authorType character_alt），不当成本名说的
+  const forumCharNamed = (pool, name, post) => {
+    const n = String(name || "").trim(); if (!n) return null;
+    const list = (pool || []).filter(c => c && forumInWorld(c, post));
+    const c1 = list.find(c => c.name === n); if (c1) return { c: c1, alt: false };
+    const c2 = list.find(c => { const a = String(charForumMeta(c).altName || "").trim(); return !!a && a === n; });
+    return c2 ? { c: c2, alt: true } : null;
+  };
   const isForumCharAuthor = x => !!(x && String(x.authorType || "").startsWith("character"));
   // 查手机 · 论坛：接【真论坛】，不再另生成一份光有标题的假货（她 2026-08-29）。
   // 论坛界面里她只看得见「匿名用户」和一个不认识的小号——哪些是TA发的，
@@ -29311,8 +29320,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const isOpOf = obj => obj.is_op === true || (opName && obj.char === opName) || looksOp(obj.char) || looksOp(obj.authorName);
     // 顶楼若是楼主本人（自问自答）→ 丢弃，让别的楼补位
     if (isOpOf(x)) return null;
-    const cc = (characters || []).find(c => c.name === x.char && forumInWorld(c, post));
-    const identity = cc ? forumCharIdentity(cc, x.identity, (post && post.board) || "日常吧") : null;
+    const _cn = forumCharNamed(characters, x.char || x.authorName, post), cc = _cn && _cn.c;
+    const identity = cc ? forumCharIdentity(cc, _cn.alt ? "alt" : x.identity, (post && post.board) || "日常吧") : null;
     if (!cc && forumHerSpeaks(x, post)) return null;   // 署名是她：这一层是替她说的话，丢掉
     const npc = cc ? null : forumPublicNpcOf(x, (post && post.board) || "日常吧", idx);
     return {
@@ -29331,10 +29340,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           if (post && post.authorType === "me") return null;
           return { authorName: opName || (post && post.authorName) || "楼主", authorHandle: (post && post.authorHandle) || opName || "lz", authorType: "npc", authorId: null, content: r.content, isOp: true, ts: base + idx, _to: r.to };
         }
-        const rc = (characters || []).find(c => c.name === r.char && forumInWorld(c, post));
+        const _rn = forumCharNamed(characters, r.char || r.authorName, post), rc = _rn && _rn.c;
         if (!rc && forumHerSpeaks(r, post)) return null;
         const rn = rc ? null : forumPublicNpcOf(r, (post && post.board) || "日常吧", idx + ":reply");
-        const ri = rc ? forumCharIdentity(rc, r.identity, (post && post.board) || "日常吧") : null;
+        const ri = rc ? forumCharIdentity(rc, _rn.alt ? "alt" : r.identity, (post && post.board) || "日常吧") : null;
         return { authorName: rc ? ri.authorName : rn.name, authorHandle: rc ? ri.authorHandle : rn.handle, authorType: rc ? ri.authorType : "npc", authorId: rc ? rc.id : rn.id, content: r.content, ts: base + idx, _to: r.to, ...(TIE_TONES[r.meetTone] ? { meetTone: r.meetTone } : {}) };
       }).filter(r => r && !forumIsMine(r)).map((r, j, arr) => {
         // 「回复 @谁」：只认这层里【在它之前】出现过的人（层主不写——回层主是默认）
@@ -29413,8 +29422,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (post && post.authorType === "me") return null;
       return { authorName: opName || "楼主", authorHandle: (post && post.authorHandle) || opName || "lz", authorType: "npc", authorId: null, content: x.content, isOp: true, ts: Date.now() };
     }
-    const cc = (characters || []).find(c => c.name === x.char && forumInWorld(c, post));
-    if (cc) { const ci = forumCharIdentity(cc, x.identity, (post && post.board) || "日常吧"); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, ts: Date.now(), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}) }; }
+    const _cn = forumCharNamed(characters, x.char || x.authorName, post), cc = _cn && _cn.c;
+    if (cc) { const ci = forumCharIdentity(cc, _cn.alt ? "alt" : x.identity, (post && post.board) || "日常吧"); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, ts: Date.now(), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}) }; }
     if (forumHerSpeaks(x, post)) return null;
     const npc = forumPublicNpcOf(x, (post && post.board) || "日常吧", "reply");
     return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, content: x.content, ts: Date.now(), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}) };
@@ -31018,8 +31027,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         }
         // 「回复 @谁」：她、或者这层里已经说过话的人（她 2026-09-24）
         const toName = forumValidTo(x.to, [meNow].concat((floor.replies || []).map(y => y && y.authorName)));
-        const cc = forumActiveChars().find(c => c.name === x.char && forumInWorld(c, post));
-        if (cc) { const ci = forumCharIdentity(cc, x.identity, post.board); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex }; }
+        const _cn = forumCharNamed(forumActiveChars(), x.char || x.authorName, post), cc = _cn && _cn.c;
+        if (cc) { const ci = forumCharIdentity(cc, _cn.alt ? "alt" : x.identity, post.board); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex }; }
         if (forumHerSpeaks(x, post)) return null;
         const npc = forumPublicNpcOf(x, post.board, floorId + ":" + x.content);
         return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex };

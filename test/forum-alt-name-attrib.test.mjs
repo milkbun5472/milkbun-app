@@ -1,0 +1,10 @@
+import fs from "fs"; import assert from "assert";
+const a = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const i = a.indexOf("  const forumCharNamed = "), src = a.slice(i, a.indexOf("\n  };\n", i) + 5).replace("const forumCharNamed =", "return");
+const f = new Function("forumInWorld", "charForumMeta", src)(() => true, c => ({ altName: c.alt }));
+const pool = [{ id: "q", name: "齐周", alt: "小狗巡逻日记" }, { id: "j", name: "江识", alt: "" }];
+assert.deepEqual(f(pool, "小狗巡逻日记").c.id, "q"); assert.equal(f(pool, "小狗巡逻日记").alt, true);
+assert.equal(f(pool, "齐周").alt, false); assert.equal(f(pool, "后退半步"), null);
+assert.equal((a.match(/forumCharNamed\(/g) || []).length, 4, "四处认人都走这一口");
+assert.equal((a.match(/_[cr]n\.alt \? "alt"/g) || []).length, 4, "认出是小号就照小号身份落");
+console.log("ok forum-alt-name-attrib");
