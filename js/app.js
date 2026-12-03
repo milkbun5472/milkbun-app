@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.661";
+const APP_VERSION = "v90.663";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -25739,8 +25739,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             // 没套括号的动作描写（她 2026-12-03 视频截图：「指节收拢在前端磨了一圈」「呼吸沉沉地带了声极轻的笑」成了台词气泡、还会被念出来）：
             //   一句里没有你我、没有语气词和问号叹号，读着是在写身体／动作（身体部位、「…地」做什么）＝旁白，不是他说出口的
             const sp = stripName(t);
-            if (sp && sp.length >= 6 && !/[我你咱您俺吗呢吧啊呀嘛哦哈嗯哼喂诶欸～~？?！!「」『』“”]/.test(sp)
-              && (/(指节|指尖|手指|掌心|手掌|指腹|拇指|呼吸|喉结|喉咙|嗓音|目光|视线|眼神|眼尾|睫毛|嘴角|唇角|唇|指骨|手腕|肩膀|胸口|耳根|眉头|眉心|下颌|气息)/.test(sp) || /[^\s]{1,3}地[^\s]/.test(sp)) && /(着|了|过)/.test(sp)) { out.push({ act: sp }); return; }
+            // 一句开头几个分句是动作、后面才是话（她 2026-12-03：「……手收紧了，呼吸带了点短促的微喘看仔细了。」整泡当了台词）：逐个分句看，开头连着是动作的拎出去当旁白
+            const actLike = c => { const x = c.replace(/^[…\.。，,、\s]+|[，,。；;、\s]+$/g, "");
+              // 叫她做什么的话不算（她 2026-12-03「如果他说 手动快点之类的咋办」）：带了催、拦、要的字眼，或者以「点」收尾，就是在跟她说
+              if (/(快|别|再|一点|点儿|给我|不许|不准|不要|放好|拿开|手动|动作|乖)/.test(x) || /点$/.test(x)) return false;
+              return x.length >= 3 && !/[我你咱您俺吗呢吧啊呀嘛哦哈嗯哼喂诶欸～~？?！!「」『』“”]/.test(x)
+                && (/(指节|指尖|手指|掌心|手掌|指腹|拇指|呼吸|喉结|喉咙|嗓音|目光|视线|眼神|眼尾|睫毛|嘴角|唇角|唇|指骨|手腕|肩膀|胸口|耳根|眉头|眉心|下颌|气息|手(?!机|表|续|套|工|艺|段|里|上|下))/.test(x) || /[^\s]{1,3}地[^\s]/.test(x)) && /(着|了|过)/.test(x); };
+            if (sp) { const cls = sp.match(/[^，,。；;]+[，,。；;]?/g) || [sp]; let k = 0; while (k < cls.length && actLike(cls[k])) k++;
+              if (k > 0) { const act = cls.slice(0, k).join("").replace(/^[…\.\s]+|[，,。；;、\s]+$/g, ""), rest = cls.slice(k).join("").trim();
+                if (act) out.push({ act: act }); if (rest) out.push({ speech: rest }); return; } }
             if (sp) out.push({ speech: sp });
           });
         };
