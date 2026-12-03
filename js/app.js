@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.666";
+const APP_VERSION = "v90.667";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -38536,6 +38536,23 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onSave: saveChar,
     onDelete: delChar,
     onReset: resetChar,
+    // 转正过来的退回配角（她 2026-12-03「转正后退不回去配角吗」→ 做吧）：跟转正反着来，同一个 id 原地把 npc / ownerId 加回去，
+    //   聊天、记忆、关系、头像都不动；心情日程这些正式角色的料不删，再转正还接得上。原来算在谁身边记在 promotedFrom 上，那人不在了就问她挑谁
+    onDemote: editingChar && editingChar.promotedFrom != null && !editingChar.npc ? id => {
+      const c0 = characters.find(c => c && c.id === id && !c.npc); if (!c0) return;
+      const hosts = characters.filter(c => c && !c.npc && c.id !== id);
+      const go = host => requestAppConfirm("退回配角", "「" + (c0.remark || c0.name) + "」退回成「" + (host.remark || host.name) + "」身边的配角：聊天、记忆、关系都还在；心情、日程、后台这些正式角色才有的功能会停下（数据留着，再转正还能接上）。", () => {
+        pC(p => p.map(c => { if (c.id !== id) return c; const n = { ...c, npc: true, ownerId: host.id }; delete n.promotedFrom; return n; }));
+        toast("「" + (c0.remark || c0.name) + "」退回配角了"); setScreen("cast");
+      }, "退回");
+      const was = hosts.find(c => c.id === c0.promotedFrom);
+      if (was) return go(was);
+      if (!hosts.length) { toast("没有别的正式角色可以挂靠"); return; }
+      requestAppPrompt("算在谁身边", "原来那位不在了。写一个正式角色的名字：" + hosts.map(c => c.remark || c.name).join("、"), "", v => {
+        const k = String(v || "").trim(), host = hosts.find(c => c.name === k || c.remark === k) || hosts.find(c => k && ((c.remark || "").indexOf(k) >= 0 || c.name.indexOf(k) >= 0));
+        if (host) go(host); else toast("没找到「" + k + "」");
+      }, "下一步");
+    } : null,
     // 头像一键当参考照、当场生效（她 2026-10-17）：只改 refPhoto 这一栏，别的照旧
     onApplyRef: (id, ref) => { pC(p => p.map(c => c.id === id ? { ...c, refPhoto: ref } : c)); },
     // 生成头像（她 2026-08-25：「为啥别的小手机能生成真的像头像的图，我们只有 emoji」）。
