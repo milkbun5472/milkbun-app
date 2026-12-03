@@ -11140,6 +11140,17 @@ function peekMomentsView(list) {
       comments: (m.comments || []).filter(c => !c || !gone(c.charId || c.characterId || c.authorId, c.author))
     }));
 }
+// 滑到这儿就再接一批（朋友圈分批画用；别处要「滑到底加载更多」也用这一个）
+function LoadMoreSentinel({ onMore }) {
+  const ref = useRef(null), cb = useRef(onMore); cb.current = onMore;
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    if (typeof IntersectionObserver === "undefined") { cb.current(); return; }
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) cb.current(); }, { rootMargin: "600px 0px" });
+    io.observe(el); return () => io.disconnect();
+  });
+  return h("div", { ref, "data-wk": "momloadmore", style: { height: 1 } });
+}
 function MomentsFeed({
   onStoryReply,   // 在朋友圈里看 TA 的限时动态时回一句（跟聊天列表那边同一个出口）
   npcs,
@@ -11173,6 +11184,7 @@ function MomentsFeed({
   // 封面上那块名字和头像也跟着这张面具（她 2026-11-22「头像也换不了」）：用面具列表里它自己那份，没挑面具时照旧是主面具
   const _viewMe = maskView === null ? null : ((window.__momentMasks ? window.__momentMasks() : []).find(x => x.id === maskView) || null);
   const meShown = _viewMe ? { name: _viewMe.name, avatarImage: _viewMe.avatarImage, color: _viewMe.color } : { name: (profile && profile.name) || "我", avatarImage: profile && profile.avatarImage, color: profile && profile.color };
+  const [momShowN, setMomShowN] = useState(30), momTotalRef = useRef(0);
   const [moreFor, setMoreFor] = useState(null);     // 哪一条的「··」点开了
   // 长按一条评论删掉（群友 2026-11-02）：按住 600ms，挪开手指就算了；按出来之后那一下不算点
   const [delCm, setDelCm] = useState(null);
@@ -11272,6 +11284,7 @@ function MomentsFeed({
     (moments || []).filter(m => !m || m.mine || !momMutedIds().includes(String(m.characterId)))
       .filter(m => { if (maskView === null || !m) return true; if (m.mine) return String(m.mask || "") === maskView || (!m.mask && maskView === "");
         const cc = characters.find(x => x.id === m.characterId) || (npcs || []).find(x => x && x.id === m.characterId); return !!cc && window.__momMaskOf && window.__momMaskOf(cc) === maskView; })
+      .filter((m, i, arr) => { momTotalRef.current = arr.length; return i < momShowN; })
       .map(m => {
     const isMine = m.mine;
     // 开了「发朋友圈」的配角发的那条也摆出来（她 2026-10-22）
@@ -11481,7 +11494,9 @@ function MomentsFeed({
         whiteSpace: "nowrap"
       }
     }, "发送"))));
-  }), pick && /*#__PURE__*/React.createElement(Sheet, {
+  }),
+    // 朋友圈一次只画最新的 30 条，滑到底再接 30 条（她 2026-12-03「我点开朋友圈好卡」：原来几百条连评论带图一口气全画）
+    momTotalRef.current > momShowN && h(LoadMoreSentinel, { key: "more", onMore: () => setMomShowN(n => n + 30) }), pick && /*#__PURE__*/React.createElement(Sheet, {
     onClose: () => setPick(false)
   }, /*#__PURE__*/React.createElement(Eyebrow, {
     style: {
