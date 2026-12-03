@@ -20705,6 +20705,33 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     });
     return { title: camT(d && d.title), concept: camT(d && d.concept), episodes: (Array.isArray(d && d.episodes) ? d.episodes : []).map(x => ({ name: camT(x && x.name), task: camT(x && x.task) })).filter(x => x.name || x.task) };
   };
+  // 「加一…」也能让他们想（她 2026-12-03 群友许愿「综艺策划里的加一期也能让 ai 写」→「全部都可以吧，可以 ai 也可以自己」）：
+  //   电影的一场、平行人生的一个世界、巡演一站、真人秀一期、旅行一站，五处共用这一个；接着已经排好的往下想一个，不重复前面的
+  const PLAN_ONE = {
+    movie: { what: "这部电影再加一场戏", list: d => d.scenes, line: x => "「" + (x.name || "") + "」" + (x.beat || ""), keys: ["name", "beat"], hint: "{\"name\":\"场名\",\"beat\":\"这一场发生了什么\"}",
+      head: d => "电影《" + camT(d.title) + "》" + (camT(d.synopsis) ? "：" + camT(d.synopsis) : "") + (Array.isArray(d.roles) && d.roles.length ? "\n角色：" + d.roles.map(x => x.who + " 演 " + x.role).join("；") : "") },
+    worlds: { what: "再想一个平行世界里的TA", list: d => d.worlds, line: x => (x.world || "") + "：" + (x.who || ""), keys: ["world", "who"], hint: "{\"world\":\"什么样的世界\",\"who\":\"TA在那儿是谁\"}",
+      ids: d => [d.charId], head: d => "平行人生" + (camT(d.brief) ? "，她想看的是：「" + camT(d.brief) + "」" : "") },
+    tour: { what: "巡演再加一站", list: d => d.stops, line: x => (x.city || "") + " · " + (x.venue || ""), keys: ["city", "venue"], hint: "{\"city\":\"城市\",\"venue\":\"场馆\"}",
+      head: d => "一场巡演" + (camT(d.title) ? "《" + camT(d.title) + "》" : "") + (camT(d.brief) ? "，她想看的是：「" + camT(d.brief) + "」" : "") },
+    show: { what: "这一季再加一期", list: d => d.episodes, line: x => "「" + (x.name || "") + "」" + (x.task || ""), keys: ["name", "task"], hint: "{\"name\":\"期名\",\"task\":\"节目组这一期的安排或任务\"}",
+      head: d => (camT(d.title) ? "《" + camT(d.title) + "》，" : "") + "一档" + (camT(d.genre) || "真人秀") + (camT(d.concept) ? "：" + camT(d.concept) : "") },
+    trip: { what: "旅行再加一站", list: d => d.stops, line: x => (x.place || "") + "：" + (x.plan || ""), keys: ["place", "plan"], hint: "{\"place\":\"去哪儿\",\"plan\":\"在那儿打算干嘛\"}",
+      head: d => "一趟旅行" + (camT(d.place) ? "，目的地「" + camT(d.place) + "」" : "") }
+  };
+  const planOne = async (kind, d) => {
+    const P = PLAN_ONE[kind]; if (!P || !d) throw new Error("不认识这一类");
+    const ids = (P.ids ? P.ids(d) : (d.ids || [])).filter(Boolean);
+    const { c: lead, r } = storyLead(ids.length ? ids : ["me"]), uName = (profileFor(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0;
+    const had = (P.list(d) || []).filter(x => x && P.keys.some(k => camT(x[k])));
+    const res = await runProbe(r, ctxFor(lead), { loreFromTask: true, plan: true,
+      instruction: P.head(d) + "\n" + (had.length ? "已经排好的：\n" + had.map((x, i) => (i + 1) + ". " + P.line(x)).join("\n") + "\n" : "")
+        + P.what + "：接着上面往下排，跟前面的不重样、能接得上；只写这一个。\n" + tripCastLines(ids.filter(i => i !== "me"), meIn, uName),
+      schemaHint: P.hint, logFrom: "相机·加一个" });
+    const out = {}; P.keys.forEach(k => { out[k] = camT(res && res[k]); });
+    if (!P.keys.some(k => out[k])) throw new Error("没想出来，再试一次");
+    return out;
+  };
   const showEp = async (show, idx, move) => {
     camNeedImg();
     const { c: lead, r } = storyLead(show.ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = show.ids.indexOf("me") >= 0, ep = show.episodes[idx];
@@ -40795,7 +40822,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onShowPlan: showPlan, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onShowPlan: showPlan, onPlanOne: planOne, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
      meName: userName(profile), meAvatar: profile && profile.avatarImage, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,
