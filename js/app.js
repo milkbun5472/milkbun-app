@@ -19621,11 +19621,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     let next = 0;
     const lane = async () => { while (next < queues.length) { const q = queues[next++]; for (const t of q) { try { await t(); } catch (e) {} } } };
     // 写完说一声（她 2026-12-02「重写有时候会写完还是显示旧的…分不清到底有没有成功可能会多重试」）：成没成以存下来的为准，不看页面
-    await Promise.all([lane(), lane()]).then(() => {
+    await Promise.all([lane(), lane()]);   // 三路降到两路（她 2026-11-30「重写好几张卡就容易被掐」）：一起跑的多了中转每路都慢，中途停顿就被判断线
+    {
       const now = (cards || []).map(c => (StampsCoreSafe().cards || []).find(x => x.id === c.id)).filter(Boolean);
       const ok = now.filter(c => !c.writing && !c.err && c.text), bad = now.length - ok.length;
       if (now.length && (ok.length || bad)) toast(ok.length === 1 && !bad ? "「" + ((ok[0].text && ok[0].text.name) || "这张") + "」写好了" : "写好了 " + ok.length + " 张" + (bad ? "，" + bad + " 张没写成" : ""));
-    });   // 三路降到两路（她 2026-11-30「重写好几张卡就容易被掐」）：一起跑的多了中转每路都慢，中途停顿就被判断线
+    }
   };
   // 写卡是叙事正文，跟线下一样走线下线路（她 2026-10-25）；戳一戳、求情是他开口说话，照旧走聊天线路
   // 写卡的上下文：IF、生日、纪念日这几种衣服不从衣柜挑——上下文里那段「你的衣柜」会叫他「穿什么只从衣柜里真有的挑」，
