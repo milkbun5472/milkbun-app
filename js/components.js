@@ -10535,14 +10535,15 @@ function MomentTarot({ tarot }) {
 function MomentMusic({ music }) {
   const t = useTheme();
   if (!music || !music.title) return null;
-  return h("button", { "data-wk": "momusic", onClick: () => window.__storyPlay && window.__storyPlay(music, false, true), className: "w-full flex items-center active:opacity-70 mt-2",
-    style: { gap: 10, padding: "8px 10px", borderRadius: 10, background: t.bg, border: "1px solid " + t.line, textAlign: "left" } },
-    h("span", { style: { width: 34, height: 34, borderRadius: 8, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: t.ink, color: t.bg2, fontSize: 15,
+  return h("button", { "data-wk": "momusic", onClick: () => window.__storyPlay && window.__storyPlay(music, false, true), className: "flex items-center active:opacity-70 mt-2",
+    // 收小一号（她 2026-12-03「这个歌太大了」）：不铺满整行，像微信分享的那一小条
+    style: { display: "flex", width: "auto", maxWidth: 240, gap: 8, padding: "5px 9px 5px 5px", borderRadius: 8, background: t.bg, border: "1px solid " + t.line, textAlign: "left" } },
+    h("span", { style: { width: 26, height: 26, borderRadius: 6, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: t.ink, color: t.bg2, fontSize: 12,
       backgroundImage: music.song && music.song.cover ? "url(" + music.song.cover + ")" : "none", backgroundSize: "cover", backgroundPosition: "center" } }, music.song && music.song.cover ? "" : "♪"),
     h("span", { className: "flex-1 min-w-0" },
-      h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, music.title),
-      music.artist ? h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, music.artist) : null),
-    h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, flexShrink: 0 } }, "▶ 听"));
+      h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.3 } }, music.title),
+      music.artist ? h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.3 } }, music.artist) : null),
+    h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.accent, flexShrink: 0 } }, "▶"));
 }
 // 配角简介：读和改（通讯录配角页、关系页共用；她 2026-11-15 从 screens-ui.js 挪过来，那份要等用到才加载）
 function NpcBrief({ npc, onSave, compact, defaultOpen }) {
