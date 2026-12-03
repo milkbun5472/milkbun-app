@@ -7,3 +7,5 @@ assert.match(a, /patVerb: String\(s\.patVerb \|\| ""\)/); assert.match(c, /"data
 console.log("ok pat-verb");
 assert.match(a, /return d \? \{ patVerb: T\(d\.verb, 8\), patSig: T\(d\.sig \|\| d\.patSig, 20\), myPatVerb: T\(d\.myVerb, 8\), myPatSig: T\(d\.mySig, 20\) \} : null;/, "让他自己起：一次四格");
 assert.match(c, /if \(v\.patVerb\) setPatVerb\(v\.patVerb\); if \(v\.patSig\) setPatSig\(v\.patSig\); if \(v\.myPatVerb\) setMyPatVerb/);
+assert.match(c, /row\("patrowme", \[word\("我"\), inp\("patverbme"/, "两行：我拍他");
+assert.match(c, /row\("patrowta", \[word\(characterText\(character, "他"\)\), inp\("patverbta"/, "两行：他拍我");

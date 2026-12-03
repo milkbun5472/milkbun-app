@@ -26358,29 +26358,27 @@ function ChatSettings({
       h(AvatarPicker, { character: { name: (meProfile && meProfile.name) || "我", color: (meProfile && meProfile.color) || t.tint, avatarImage: myChatAvatar || (meProfile && meProfile.avatarImage) }, size: 48, radius: 10, onPick: setMyChatAvatar, onClear: myChatAvatar ? () => setMyChatAvatar(null) : null }),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6 } },
         myChatAvatar ? "只在跟 " + cNm + " 的这个聊天窗里用这张，你自己资料那张不动。点「移除照片」就用回原来那张。" : "没单独设就用你资料里那张。设了只在这个聊天窗里换，别处不变。"))),
-  /*#__PURE__*/React.createElement(LineField, {
-    zh: "拍一拍签名",
+  // 拍一拍两行（她 2026-12-03「界面太丑了 不能他的分两个我的分两个吗 就两行」）：一行是我拍他、一行是他拍我，
+  //   每行照屏幕上那句话的顺序摆：中间那个词一格、后面的半句一格；不填就是「拍了拍」、没有后缀
+  h(LineField, {
+    zh: "拍一拍",
     en: "Nudge",
-    // 让他自己起（她 2026-10-25）：起好填进框里，不满意直接改
+    // 让他自己起（她 2026-10-25）：四格一次起好填进框里，不满意直接改
     right: onGenPatSig ? h("button", { "data-wk": "patsiggen", disabled: patGenBusy, onClick: async () => { if (patGenBusy) return; setPatGenBusy(true);
       try { const v = await onGenPatSig(); if (v && typeof v === "object" && (v.patSig || v.patVerb || v.myPatSig || v.myPatVerb)) { if (v.patVerb) setPatVerb(v.patVerb); if (v.patSig) setPatSig(v.patSig); if (v.myPatVerb) setMyPatVerb(v.myPatVerb); if (v.myPatSig) setMyPatSig(v.myPatSig); } else if (typeof v === "string" && v) setPatSig(v); else window.__toast && window.__toast(characterText(character, "他没想好，再点一次试试")); } catch (e) { window.__toast && window.__toast("没起好：" + (e.message || e)); } finally { setPatGenBusy(false); } },
       className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint || t.ink, opacity: patGenBusy ? .5 : 1 } }, patGenBusy ? "在想…" : characterText(character, "让他自己起")) : null
-  }, /*#__PURE__*/React.createElement(LineInput, {
-    value: patSig,
-    onChange: e => setPatSig(e.target.value),
-    placeholder: "如：的脑袋、的猫耳朵"
-  }), h("div", { "data-wk": "pathint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 4 } },
-    characterText(character, "在聊天里双击他的头像就能拍他，群里双击成员头像也一样。"))),
-  // 他拍你的时候显示「他 拍了拍我 + 这半句」（她 2026-10-25：char 的拍一拍原来只能写成一句话）
-  h(LineField, { zh: characterText(character, "他拍我时的后缀"), en: "My Nudge" },
-    h(LineInput, { value: myPatSig, onChange: e => setMyPatSig(e.target.value.slice(0, 20)), placeholder: characterText(character, "他拍你时跟在「拍了拍我」后面，可以不填") })),
-  // 中间那个词（她 2026-12-03 群友许愿）：「拍了拍」换成「捏了捏」「亲了亲」……两边各一个，不填就是拍了拍
-  h(LineField, { zh: "中间那个词", en: "Verb" },
-    h("div", { "data-wk": "patverb", className: "flex items-center gap-2" },
-      h(LineInput, { value: patVerb, onChange: e => setPatVerb(e.target.value.slice(0, 8)), placeholder: "我拍他：拍了拍" }),
-      h(LineInput, { value: myPatVerb, onChange: e => setMyPatVerb(e.target.value.slice(0, 8)), placeholder: characterText(character, "他拍我：拍了拍") })),
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 4 } },
-      "显示成「我" + (patVerb.trim() || "拍了拍") + " " + cNm + (patSig ? " " + patSig : "") + "」「" + cNm + " " + (myPatVerb.trim() || "拍了拍") + "我" + (myPatSig ? " " + myPatSig : "") + "」。不填就是拍了拍。")))),
+  },
+    (() => {
+      const inp = (wk, value, set, n, ph, grow) => h("input", { "data-wk": wk, value, onChange: e => set(e.target.value.slice(0, n)), placeholder: ph,
+        style: { flex: grow ? "1 1 0" : "0 0 64px", minWidth: 0, width: grow ? "auto" : 64, background: "transparent", outline: "none", border: "none", borderBottom: "1px dashed " + t.line, padding: "4px 2px", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } });
+      const word = x => h("span", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub, whiteSpace: "nowrap" } }, x);
+      const row = (wk, kids) => h("div", { "data-wk": wk, style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "nowrap", padding: "6px 0" } }, kids);
+      return h("div", { "data-wk": "patverb" },
+        row("patrowme", [word("我"), inp("patverbme", patVerb, setPatVerb, 8, "拍了拍"), word(characterText(character, "他")), inp("patsigme", patSig, setPatSig, 20, "的脑袋", true)]),
+        row("patrowta", [word(characterText(character, "他")), inp("patverbta", myPatVerb, setMyPatVerb, 8, "拍了拍"), word("我"), inp("patsigta", myPatSig, setMyPatSig, 20, "可以不填", true)]),
+        h("div", { "data-wk": "pathint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 4 } },
+          characterText(character, "空着就是「拍了拍」。双击他的头像拍他，群里也一样。")));
+    })()))),
   show("look", { title: "气泡里显示什么", ...sec("look") }, h("div", { className: "pt-2" },
     h(Eyebrow, { style: { marginBottom: 2 } }, "气泡显示"),
     dispRow("显示我的头像", showMyAvatar, setShowMyAvatar),

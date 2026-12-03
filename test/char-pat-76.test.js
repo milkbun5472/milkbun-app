@@ -10,7 +10,7 @@ assert.match(app, /if \(m\.kind === "pat" && m\.role === "assistant"\) \{/, "他
 assert.match(app, /gCallField \+ gPatField \+ ""/);
 assert.match(app, /const groupHistLine = m => m\.kind === "pat" && m\.role === "assistant"/);
 assert.match(app, /myPatSig: String\(s\.myPatSig \|\| ""\)\.trim\(\)\.slice\(0, 20\)/);
-assert.match(cp, /zh: characterText\(character, "他拍我时的后缀"\)/);
+assert.match(cp, /inp\("patsigta", myPatSig, setMyPatSig, 20,/);   // 「他拍我时的后缀」现在是「拍一拍」两行里第二行那格
 console.log("ok");
 // 第二轮：他看得到两边的后缀、自己起签名、自己改后缀
 assert.match(app, /"laterPromise", "pat", "patSig"\];/);
@@ -22,4 +22,4 @@ assert.match(app, /onGenPatSig: async \(\) => \{/);
 assert.match(cp, /"data-wk": "patsiggen"/);
 assert.match(cp, /if \(m\.kind === "pat" \|\| m\.kind === "patsig"\) return h\("div", \{/);
 console.log("ok2");
-assert.match(cp, /"在聊天里双击他的头像就能拍他，群里双击成员头像也一样。"/); console.log("ok3");
+assert.match(cp, /"空着就是「拍了拍」。双击他的头像拍他，群里也一样。"/); console.log("ok3");

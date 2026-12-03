@@ -536,7 +536,7 @@
         ["rpclaims", "群红包拆开那页底下「谁领了多少」那一块"],
         ["rpclaim", "那一块里的一行；data-me＝1 是你自己"],
         ["rpreceipt", "红包被领／退回后那张领过的红包（跟转账单分开改；data-status＝accepted／returned）"],
-        ["patverb", "聊天设置「拍一拍中间那个词」两格"],["pathint", "聊天设置里拍一拍签名下面那行「双击头像就能拍他」"],
+        ["patverb", "聊天设置「拍一拍」两行整块"],["patrowme", "「我拍TA」那一行"],["patrowta", "「TA拍我」那一行"],["patverbme", "我拍TA的中间那个词"],["patsigme", "我拍TA的后缀"],["patverbta", "TA拍我的中间那个词"],["patsigta", "TA拍我的后缀"],["pathint", "聊天设置里拍一拍签名下面那行「双击头像就能拍他」"],
         ["messagesource", "游戏对话上方的世界来源（data-world区分世界；旧记录显示来源未记录）"],
         ["name", "气泡上面那行名字（单聊默认藏着，排版里能打开）"],
         ["meta", "气泡边上的时间/已读那一小行"], ["time", "中间那条日期分隔"],
