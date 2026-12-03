@@ -25736,7 +25736,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
               const a = clean(t.slice(lp + 1)); if (a) out.push({ act: a });
               return;
             }
-            const sp = stripName(t); if (sp) out.push({ speech: sp });
+            // 没套括号的动作描写（她 2026-12-03 视频截图：「指节收拢在前端磨了一圈」「呼吸沉沉地带了声极轻的笑」成了台词气泡、还会被念出来）：
+            //   一句里没有你我、没有语气词和问号叹号，读着是在写身体／动作（身体部位、「…地」做什么）＝旁白，不是他说出口的
+            const sp = stripName(t);
+            if (sp && sp.length >= 6 && !/[我你咱您俺吗呢吧啊呀嘛哦哈嗯哼喂诶欸～~？?！!「」『』“”]/.test(sp)
+              && (/(指节|指尖|手指|掌心|手掌|指腹|拇指|呼吸|喉结|喉咙|嗓音|目光|视线|眼神|眼尾|睫毛|嘴角|唇角|唇|指骨|手腕|肩膀|胸口|耳根|眉头|眉心|下颌|气息)/.test(sp) || /[^\s]{1,3}地[^\s]/.test(sp)) && /(着|了|过)/.test(sp)) { out.push({ act: sp }); return; }
+            if (sp) out.push({ speech: sp });
           });
         };
         while ((mm = re.exec(s))) { pushSpeech(s.slice(last, mm.index)); const a = mm[1].trim(); if (a) out.push({ act: a }); last = re.lastIndex; }
