@@ -18,9 +18,9 @@ const VARIANTS = {
   "液态玻璃": { clear: `background:rgba(255,255,255,.03) !important;${BLUR(2.5)};box-shadow:${RIM()} !important;border:none !important`,
     blue: `background:linear-gradient(180deg,rgba(90,160,255,.44),rgba(40,120,250,.52)) !important;${BLUR(2.5, 1.6, 1.04)};box-shadow:inset 0 1px 1px rgba(255,255,255,.55) !important;border:none !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,50,150,.3) !important`,
     tailMe: "rgba(40,120,250,.52)", tailTa: "rgba(255,255,255,.32)", off: "-7.6px" },
-  "晴空玻璃": { clear: `background:rgba(255,255,255,.80) !important;${BLUR(6, 1.4, 1.03)};box-shadow:inset 0 1px 1px #fff,0 0 0 .6px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.05) !important;border:none !important`,
-    blue: `background:linear-gradient(180deg,rgba(60,160,255,.94),rgba(24,132,255,.94)) !important;${BLUR(6, 1.4, 1.03)};box-shadow:inset 0 1px 1px rgba(255,255,255,.45) !important;border:none !important;color:#fff !important;text-shadow:none !important`,
-    tailMe: "rgba(24,132,255,.94)", tailTa: "rgba(255,255,255,.80)", off: "-7px", tailBlur: true, tailEdge: true },
+  "晴空玻璃": { clear: `background:rgba(255,255,255,.42) !important;${BLUR(3, 1.5, 1.05)};box-shadow:inset 0 1px 1px #fff,0 0 0 .6px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.05) !important;border:none !important`,
+    blue: `background:linear-gradient(180deg,rgba(60,160,255,.70),rgba(24,132,255,.74)) !important;${BLUR(3, 1.5, 1.05)};box-shadow:inset 0 1px 1px rgba(255,255,255,.45) !important;border:none !important;color:#fff !important;text-shadow:none !important`,
+    tailMe: "rgba(24,132,255,.74)", tailTa: "rgba(255,255,255,.42)", off: "-7px", tailBlur: true, tailEdge: true },
 };
 const G_BTN = `background:rgba(255,255,255,.55) !important;${BLUR(14, 1.8, 1.05)};box-shadow:${RIM()},0 3px 10px rgba(0,0,0,.10) !important;border:none !important`;
 const G_PANEL = `background:rgba(255,255,255,.62) !important;${BLUR(20, 1.8, 1.04)};box-shadow:${RIM()},0 8px 26px rgba(0,0,0,.12) !important;border:none !important`;
