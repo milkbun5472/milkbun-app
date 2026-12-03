@@ -278,6 +278,7 @@ function CastForm({
   onBack,
   onSave,
   onDelete,
+  onDemote,
   onGenAvatar,
   onApplyRef
 }) {
@@ -519,6 +520,8 @@ function CastForm({
             "TA 平时主要说什么话，跟你说话、发朋友圈都用它。什么时候冒别的话写在人设里。选了中文以外的，这个人的「外语消息自带中译」会帮你打开。"))),
         h(LineField, { zh: "音色 · 语音消息用", en: "Voice" }, voiceFields)),
       initial && onReset ? h("button", { "data-wk": "castfreset", onClick: () => onReset(initial.id), className: "mt-4 w-full flex items-center justify-center gap-2 py-3 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, minHeight: 40 } }, "↺ 完全重置（留下卷宗，清掉跟 TA 的一切）") : null,
+      // 转正过来的：能退回配角（她 2026-12-03）
+      initial && onDemote ? h("button", { "data-wk": "castfdemote", onClick: () => onDemote(initial.id), className: "mt-2 w-full flex items-center justify-center gap-2 py-3 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, minHeight: 40 } }, "↩ 退回配角") : null,
       initial ? h("button", { "data-wk": "castfdel", onClick: () => onDelete(initial.id), className: "mt-2 w-full flex items-center justify-center gap-2 py-3 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, h(ITrash, { size: 14 }), " 删除这位角色") : null));
 }
 
