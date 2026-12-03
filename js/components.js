@@ -117,6 +117,10 @@ function ColorDot({ value, onChange, label, palette, size, tone, hexField, place
 }
 // 贴纸那一栏可以是图片保险箱的 iv_ 门牌，也可以是 assets/xx.png 或 https 地址。
 // 换成真实地址只有这一处：聊天里那只气泡和设置里的试衣镜共用它。
+// 拍一拍中间那个词（她 2026-12-03 群友许愿「拍一拍中间的字也能自己改」）：她拍他用 patVerb，他拍她用 myPatVerb，没填就是「拍了拍」。
+//   单聊、群聊、他回拍、自己拍自己都从这一口取
+function patVerbOf(c, his) { const v = String(((c || {})[his ? "myPatVerb" : "patVerb"]) || "").trim(); return v || "拍了拍"; }
+if (typeof window !== "undefined") window.patVerbOf = patVerbOf;
 function stickerSrc(v) { return v ? (typeof resolveImg === "function" ? resolveImg(v) : v) : ""; }
 // ── 一条消息的「状态挂点」（她 2026-09-30：美化自由度 A 档）──────────────────────
 //   写 CSS 的人原来只分得清「她的 / TA 的」。这里再给 msg / bubble 挂上：
@@ -12403,7 +12407,7 @@ function ChatThread({
       // 拍一拍：交给 app 侧 onPat（追加消息 + 触发角色真反应）；没接就退回只显示一行
       setPanelOpen(false);
       if (onPat) onPat();
-      else sendRich({ role: "user", kind: "pat", content: "你拍了拍 " + cName + (character.patSig ? " " + character.patSig : "") });
+      else sendRich({ role: "user", kind: "pat", content: "你" + patVerbOf(character) + " " + cName + (character.patSig ? " " + character.patSig : "") });
     } else if (k === "halfwin") {
       setPanelOpen(false);
       onHalfWin && onHalfWin();
@@ -25648,6 +25652,7 @@ function ChatSettings({
   const [myChatAvatar, setMyChatAvatar] = useState(character.myChatAvatar || null);
   const [patSig, setPatSig] = useState(character.patSig || "");
   const [myPatSig, setMyPatSig] = useState(character.myPatSig || "");
+  const [patVerb, setPatVerb] = useState(character.patVerb || ""), [myPatVerb, setMyPatVerb] = useState(character.myPatVerb || "");
   const [patGenBusy, setPatGenBusy] = useState(false);   // 他拍你时，你那半句后缀（她 2026-10-25）
   const [ctxN, setCtxN] = useState(Math.max(80, settings.ctxN || 80));   // 回复时至少带 80 条（2026-10-31），拉条从 80 起
   const [pastOfflineN, setPastOfflineN] = useState(settings.pastOfflineN == null ? 0 : Number(settings.pastOfflineN) || 0);   // 带上最近几次线下（2026-10-31）
@@ -26056,6 +26061,8 @@ function ChatSettings({
       myChatAvatar,
       patSig,
       myPatSig,
+      patVerb,
+      myPatVerb,
       ctxN,
       pastOfflineN,
       sumThresh,
@@ -26366,7 +26373,14 @@ function ChatSettings({
     characterText(character, "在聊天里双击他的头像就能拍他，群里双击成员头像也一样。"))),
   // 他拍你的时候显示「他 拍了拍我 + 这半句」（她 2026-10-25：char 的拍一拍原来只能写成一句话）
   h(LineField, { zh: characterText(character, "他拍我时的后缀"), en: "My Nudge" },
-    h(LineInput, { value: myPatSig, onChange: e => setMyPatSig(e.target.value.slice(0, 20)), placeholder: characterText(character, "他拍你时跟在「拍了拍我」后面，可以不填") })))),
+    h(LineInput, { value: myPatSig, onChange: e => setMyPatSig(e.target.value.slice(0, 20)), placeholder: characterText(character, "他拍你时跟在「拍了拍我」后面，可以不填") })),
+  // 中间那个词（她 2026-12-03 群友许愿）：「拍了拍」换成「捏了捏」「亲了亲」……两边各一个，不填就是拍了拍
+  h(LineField, { zh: "中间那个词", en: "Verb" },
+    h("div", { "data-wk": "patverb", className: "flex items-center gap-2" },
+      h(LineInput, { value: patVerb, onChange: e => setPatVerb(e.target.value.slice(0, 8)), placeholder: "我拍他：拍了拍" }),
+      h(LineInput, { value: myPatVerb, onChange: e => setMyPatVerb(e.target.value.slice(0, 8)), placeholder: characterText(character, "他拍我：拍了拍") })),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 4 } },
+      "显示成「我" + (patVerb.trim() || "拍了拍") + " " + cNm + (patSig ? " " + patSig : "") + "」「" + cNm + " " + (myPatVerb.trim() || "拍了拍") + "我" + (myPatSig ? " " + myPatSig : "") + "」。不填就是拍了拍。")))),
   show("look", { title: "气泡里显示什么", ...sec("look") }, h("div", { className: "pt-2" },
     h(Eyebrow, { style: { marginBottom: 2 } }, "气泡显示"),
     dispRow("显示我的头像", showMyAvatar, setShowMyAvatar),

@@ -12084,13 +12084,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const patGroupMember = (groupId, charId) => {
     const char = characters.find(c => c.id === charId);
     if (!char) return;
-    pGChat(groupId, p => [...p, { role: "user", kind: "pat", patTo: charId, content: "你拍了拍 " + (char.remark || char.name) + (char.patSig ? " " + char.patSig : ""), ts: Date.now() }]);
+    pGChat(groupId, p => [...p, { role: "user", kind: "pat", patTo: charId, content: "你" + patVerbOf(char) + " " + (char.remark || char.name) + (char.patSig ? " " + char.patSig : ""), ts: Date.now() }]);
   };
   // 拍拍自己（她 2026-11-04）：单聊后缀用她在这个人聊天设置里填的那半句（他拍她时也是这半句）
   const patSelf = (charId, chatKey) => {
     const char = characters.find(c => c.id === charId); if (!char) return;
     const b = blocksRef.current[chatKey || charId] || {};
-    pChat(chatKey || charId, p => [...p, { role: "user", kind: "pat", patSelf: true, content: "你拍了拍自己" + (char.myPatSig ? " " + char.myPatSig : ""), ts: Date.now(), read: false, blocked: !!(b.iBlocked || b.theyBlocked) }]);
+    pChat(chatKey || charId, p => [...p, { role: "user", kind: "pat", patSelf: true, content: "你" + patVerbOf(char) + "自己" + (char.myPatSig ? " " + char.myPatSig : ""), ts: Date.now(), read: false, blocked: !!(b.iBlocked || b.theyBlocked) }]);
   };
   const patGroupSelf = groupId => {
     pGChat(groupId, p => [...p, { role: "user", kind: "pat", patSelf: true, content: "你拍了拍自己", ts: Date.now() }]);
@@ -12099,7 +12099,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const char = characters.find(c => c.id === charId);
     if (!char) return;
     const b = blocksRef.current[chatKey || charId] || {};
-    pChat(chatKey || charId, p => [...p, { role: "user", kind: "pat", content: "你拍了拍 " + (char.remark || char.name) + (char.patSig ? " " + char.patSig : ""), ts: Date.now(), read: false, blocked: !!(b.iBlocked || b.theyBlocked) }]);
+    pChat(chatKey || charId, p => [...p, { role: "user", kind: "pat", content: "你" + patVerbOf(char) + " " + (char.remark || char.name) + (char.patSig ? " " + char.patSig : ""), ts: Date.now(), read: false, blocked: !!(b.iBlocked || b.theyBlocked) }]);
   };
   // 让 AI 基于当前全部对话回复一次（可选把输入框里最后一条一起带上）
   // 连续几轮「要了却没拍」的计数，按角色分开（只用来判断要不要提示，不落库）
@@ -14924,8 +14924,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             : m.kind === "file" ? "【" + uName + "发来一个文件「" + (m.name || "文件") + "」（" + (m.chars || 0) + " 字" + (m.cut ? "，下面只有前 " + String((m.text || "").length) + " 字" : "") + "）。下面是文件里的原文，不是 Ta 打给你的话；读了再接，读到什么说什么，不用逐段复述】\n" + (m.text || "")
             : m.kind === "namecard" ? "【" + uName + "把「" + (m.cardName || "某人") + "」的名片推给了你" + (m.cardTag ? "（名片上写着：" + m.cardTag + "）" : "")
               + "——像微信里「推荐给朋友」。认不认识这个人、想不想加、会不会好奇或者吃醋，照你自己的人设和你俩的关系来；你们之间本来有什么交集，就照那层交集说】"
-            : m.kind === "pat" && m.patSelf ? "【对方（之前）用微信「拍一拍」拍了拍【她自己】，不是拍你（屏幕上那一行：「" + String(m.content || "").replace(/^你拍了拍/, uName + " 拍了拍") + "」）（自己逗自己的小动作，不是一句话）——看见了要不要接、怎么接，照你的人设和当下心情】"
-            : m.kind === "pat" ? "【对方（之前）用微信「拍一拍」戳了你一下（屏幕上那一行：「" + String(m.content || "").replace(/^你拍了拍\s*/, uName + " 拍了拍 ") + "」）（隔着屏幕逗你/求关注的小动作，不是一句话）——要不要理会、要不要提起，【完全看你的人设和当下心情】：爱闹/在意 Ta 的可以回拍、调侃、明知故问「戳我干嘛」；高冷、正忙、没在意的完全可以当没看见、根本不提也行。有反应就反应，自然就好】"
+            : m.kind === "pat" && m.patSelf ? "【对方（之前）用微信「拍一拍」拍了拍【她自己】，不是拍你（屏幕上那一行：「" + String(m.content || "").replace(/^你/, uName + " ") + "」）（自己逗自己的小动作，不是一句话）——看见了要不要接、怎么接，照你的人设和当下心情】"
+            : m.kind === "pat" ? "【对方（之前）用微信「拍一拍」戳了你一下（屏幕上那一行：「" + String(m.content || "").replace(/^你/, uName + " ") + "」）（隔着屏幕逗你/求关注的小动作，不是一句话）——要不要理会、要不要提起，【完全看你的人设和当下心情】：爱闹/在意 Ta 的可以回拍、调侃、明知故问「戳我干嘛」；高冷、正忙、没在意的完全可以当没看见、根本不提也行。有反应就反应，自然就好】"
             : qpfx + m.content) + (roomClockOn ? vAnchor(m.content, m.ts, charId) : "")
             + (m.theirStick && (m.theirStick.emoji || m.theirStick.keyword) ? "\n【你往她这句上贴过一个 " + (m.theirStick.emoji || "表情包「" + m.theirStick.keyword + "」") + "；这是你做过的、真实发生过的事，不是谁说的话】" : "");
           // 合并连发的多条用户消息，兼容 Anthropic 等不允许连续同角色的接口
@@ -16147,7 +16147,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 他拍一拍她（她 2026-10-25）：跟她拍他那行同一个样子，居中灰字；后缀用她在他聊天设置里填的那半句
       if (parsed.pat === true || parsed.pat === "true") {
         const _pn = char.remark || char.name, _ps = String(char.myPatSig || "").trim();
-        pChat(chatKey, p => [...p, { role: "assistant", kind: "pat", content: _pn + " 拍了拍我" + (_ps ? " " + _ps : ""), ts: Date.now(), turnId: "pat_" + Date.now(), read: false }]);
+        pChat(chatKey, p => [...p, { role: "assistant", kind: "pat", content: _pn + " " + patVerbOf(char, true) + "我" + (_ps ? " " + _ps : ""), ts: Date.now(), turnId: "pat_" + Date.now(), read: false }]);
         delivered = true;
       }
       // 被劝好了，回到之前赌气退出的那个频道（她 2026-11-20）
@@ -18607,7 +18607,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             const pt = String(item.pat).trim(), toMe = imInGroup(group) && (pt === gUName || pt === "我" || pt === "你" || pt === "用户");
             const toC = !toMe ? members.find(c => c && c.id !== spk.id && (c.name === pt || c.remark === pt)) : null;
             if (toMe || toC) pGChat(groupId, p => [...p, { role: "assistant", kind: "pat", senderId: spk.id, senderName: spk.name, patToName: toMe ? gUName : toC.name,
-              content: (spk.remark || spk.name) + " 拍了拍" + (toMe ? "我" + (spk.myPatSig ? " " + spk.myPatSig : "") : " " + (toC.remark || toC.name) + (toC.patSig ? " " + toC.patSig : "")), ts: Date.now() }]);
+              content: (spk.remark || spk.name) + " " + (toMe ? patVerbOf(spk, true) : "拍了拍") + (toMe ? "我" + (spk.myPatSig ? " " + spk.myPatSig : "") : " " + (toC.remark || toC.name) + (toC.patSig ? " " + toC.patSig : "")), ts: Date.now() }]);
           }
           const _gcWant = item.call && spk && gDmToHerOk(spk) && ["voice", "video"].includes(String(item.call).toLowerCase()) ? String(item.call).toLowerCase() : null;
           if (_gcWant && onCallNow() && !onCallWith(spk.id)) pGChat(groupId, p => [...p, busyCallCard(_gcWant, { senderId: spk.id, senderName: spk.name })]);
@@ -41860,7 +41860,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 我在【这个聊天窗】里的头像（群里读者 2026-10-02：「仅在这个聊天框里面是这个头像」）。
         //   存在角色身上，跟 chatAvatar 同一个待遇：只管这一个人的聊天页，我的资料那张不动。
         myChatAvatar: s.myChatAvatar || null,
-        myPatSig: String(s.myPatSig || "").trim().slice(0, 20)
+        myPatSig: String(s.myPatSig || "").trim().slice(0, 20),
+        // 拍一拍中间那个词（没填就是「拍了拍」，见 patVerbOf）
+        patVerb: String(s.patVerb || "").trim().slice(0, 8),
+        myPatVerb: String(s.myPatVerb || "").trim().slice(0, 8)
       } : c));
       setChatSettings(p => {
         const n = {
