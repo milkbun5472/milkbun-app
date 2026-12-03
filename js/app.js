@@ -13699,7 +13699,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             + "也可以完全无关，那是你的事；但**那段是发生过的**，开口是你想说的话，不是报备行程。";
         } catch (e) { return ""; }
       })();
-      const proactiveHint = opts.phoneAs ? phoneAsHint : opts.promise ? promiseHint : opts.eyesAlert ? eyesAlertHint : opts.remind ? remindHint : opts.health ? healthHint : opts.tripEve ? tripEveHint : opts.bdayPrep ? bdayPrepHint : opts.bday ? bdayHint : opts.anniv ? annivHint : opts.bloom ? bloomHint : opts.askFollow ? askFollowHint : opts.wx ? wxHint : (opts.proactive || contMode)
+      // 最后说话的是她、他还没回，这时候他主动拿起手机（她 2026-12-03 群友截图：「1 点多给他发我饿了，他现在主动发消息无视我发的，还说我好久没动静想我了」）：
+      //   下面「隔了一阵后主动开口」那段默认的是「他发过、她没回」，正好反过来。这里只说事实——最后几条是她的、你没回；回不回、怎么接照他自己
+      const _herWaiting = !!opts.proactive && (() => { for (let i = history.length - 1; i >= 0; i--) { const m0 = history[i]; if (!m0 || m0.recalled || m0.role === "system" || m0.role === "narration" || isOocMsg(m0)) continue; return m0.role === "user"; } return false; })();
+      const herWaitingHint = _herWaiting
+        ? "\n\n【此刻·你拿起手机】聊天记录最后那几条是 " + uName + " 发给你的，之后你一直没回——最后开口的是她，她没有很久没动静。现在是你自己拿起手机来找她。"
+          + "那几条接不接、怎么接、要不要先说一句刚才没回，照你这个人、照那几条在你心里的分量、照中间隔了多久来；也可以顺着说到别的，但她说过的话是摆在那儿的。"
+        : "";
+      const proactiveHint = opts.phoneAs ? phoneAsHint : opts.promise ? promiseHint : opts.eyesAlert ? eyesAlertHint : opts.remind ? remindHint : opts.health ? healthHint : opts.tripEve ? tripEveHint : opts.bdayPrep ? bdayPrepHint : opts.bday ? bdayHint : opts.anniv ? annivHint : opts.bloom ? bloomHint : opts.askFollow ? askFollowHint : opts.wx ? wxHint : _herWaiting ? herWaitingHint : (opts.proactive || contMode)
         ? (proactiveFreshStart
           // 新开场允许普通，具体事实仍须有来源与明确归属。
           // ⚠️这一段原来写的是「**不要默认续接聊天记录最后一句**」——一刀切。
@@ -13811,7 +13818,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         : "";
       // 她攒着没让 TA 回的那几条（她 2026-11-15：「几个小时前发的消息，几条以后才点回复，他以为是刚发的」）：
       //   上面 gapHint 是从 TA 上回开口算的；这儿单说她这几条各是多久以前的——最早那条早过半小时才说
-      const pendHint = (!roomClockOn || opts.proactive) ? "" : herPendingAgoHint(history, m0 => m0.role === "user", uName, aiStampFor(charId, Date.now()), "你");
+      const pendHint = (!roomClockOn || (opts.proactive && !_herWaiting)) ? "" : herPendingAgoHint(history, m0 => m0.role === "user", uName, aiStampFor(charId, Date.now()), "你");
       let lastPrivateUserTs = 0;
       for (let i = history.length - 1; i >= 0; i--) { if (history[i] && history[i].role === "user") { lastPrivateUserTs = Number(history[i].ts) || 0; break; } }
       const sharedUserTs = latestUserSharedInteractionTs(charId);
