@@ -2739,6 +2739,19 @@ function chfPatchText(cur, op) {
   if (add.length) { while (lines.length && !String(lines[lines.length - 1]).trim()) lines.pop(); lines = lines.concat(add); }
   return lines.join("\n");
 }
+// 频道文件改名（她 2026-12-03「频道他们改不了文件名吗」）：文件原来只认名字，写个新名字就成了新开一份。
+//   改名只换名字，正文、历史、谁建的都留着；新名字跟别的文件撞了就不改
+function chfRenameDoc(files, name, to, by, now) {
+  const list = Array.isArray(files) ? files.slice() : [], t = now || Date.now();
+  const clean = n => String(n || "").replace(/^[《「]|[》」]$/g, "").trim().slice(0, 40);
+  const from = clean(name), nm = clean(to);
+  const i = list.findIndex(f => f && f.kind === "doc" && chfNameKey(f.name) === chfNameKey(from));
+  if (i < 0 || !nm || chfNameKey(nm) === chfNameKey(list[i].name)) return { files: list, file: null, op: "" };
+  if (list.some((f, j) => j !== i && f && f.kind === "doc" && chfNameKey(f.name) === chfNameKey(nm))) return { files: list, file: null, op: "" };
+  const old = list[i], file = { ...old, name: nm, updatedTs: t, updatedBy: by, renamedFrom: old.name };
+  list[i] = file;
+  return { files: list, file, op: "rename", from: old.name };
+}
 function chfApplyDoc(files, name, text, by, now) {
   const list = Array.isArray(files) ? files.slice() : [], t = now || Date.now();
   const nm = String(name || "").replace(/^[《「]|[》」]$/g, "").trim().slice(0, 40), body = String(text == null ? "" : text).slice(0, 20000);

@@ -17515,7 +17515,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (() => { const _fs = loadJSON("x_chfiles:" + groupId, []), _canNew = chfCanCharCreate(_fs, ts => { const _d = new Date(typeof vclockMap === "function" ? vclockMap(ts) : ts); return _d.getFullYear() + "-" + _d.getMonth() + "-" + _d.getDate(); }, Date.now());
             return "\n【频道文件怎么动】文件是这里大家一起放东西的地方，跟聊天并排的另一块地方：可以是定下来的事，也可以是随手记的一句、写着玩的东西、一个人自己想留的小纸条；不用正式；长短照东西本身来——一句话的小纸条就几个字，清单、计划、故事、攻略这种要写全的，就一口气写全、写够。聊着聊着谁想往那儿放点什么、动一下别人放的，就去放、去动。"
               + (_canNew ? "写进一份已有的就是改那份，没有合适的就新开一份。" : "今天大家已经新开过好几份了，这会儿往已有的文件里写。")
-              + "写法是在他自己那条发言里加 \"file\":{\"name\":\"文档名\",\"add\":[\"往末尾添的一行\"],\"remove\":[\"要删掉的那一行原文\"]}——add 是添、remove 是把逐字对上的那几行删掉，两样可以只写一样；想整份重写就写 {\"name\",\"text\":\"整份全文\"}。名字跟已有的一样就是改那一份" + (_canNew ? "，没有就是新开" : "") + "。同一轮好几个人都可以各在自己那条里动同一份，按先后一个接一个写进去，谁也不会盖掉谁。"; })() : "";
+              + "写法是在他自己那条发言里加 \"file\":{\"name\":\"文档名\",\"add\":[\"往末尾添的一行\"],\"remove\":[\"要删掉的那一行原文\"]}——add 是添、remove 是把逐字对上的那几行删掉，两样可以只写一样；想整份重写就写 {\"name\",\"text\":\"整份全文\"}。名字跟已有的一样就是改那一份" + (_canNew ? "，没有就是新开" : "") + "；想给一份已有的文件换个名字，写 {\"name\":\"原来的名字\",\"rename\":\"新名字\"}，内容、历史都留着。同一轮好几个人都可以各在自己那条里动同一份，按先后一个接一个写进去，谁也不会盖掉谁。"; })() : "";
       // 换个频道接着说：每人能去哪几个频道，有地方可去才提这一格
       // 他们自己开频道（她 2026-11-20「想要他们也可以创建频道」）：空间还有地方、今天还没开满时才提；只说这个字段是什么
       const gNewChHint = group && group.spaceId && !channelNoMem(groupId) && !group.chSolo ? (() => {
@@ -18295,6 +18295,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
               const _fs0 = loadJSON("x_chfiles:" + groupId, []);
               const _isNew = !_fs0.some(f => f && f.kind === "doc" && String(f.name).trim() === String(item.file.name).trim());
               if (_isNew && !chfCanCharCreate(_fs0, ts => { const _d = new Date(typeof vclockMap === "function" ? vclockMap(ts) : ts); return _d.getFullYear() + "-" + _d.getMonth() + "-" + _d.getDate(); }, Date.now())) throw new Error("今天新建满了");
+              // 改名：{"name":"原名","rename":"新名"}；只改名就到此为止，同时还带了内容就接着按新名字写
+              if (String(item.file.rename || "").trim()) {
+                const rn = chfRenameDoc(_fs0, item.file.name, item.file.rename, spk.id);
+                if (rn.op) { saveJSON("x_chfiles:" + groupId, rn.files); setChFilesRev(v => v + 1); _fs0.splice(0, _fs0.length, ...rn.files);
+                  _gLuck.push({ role: "system", kind: "chfile", fileId: rn.file.id, senderId: spk.id, content: spk.name + " 把《" + rn.from + "》改名为《" + rn.file.name + "》" });
+                  item.file = { ...item.file, name: rn.file.name }; }
+                if (item.file.text == null && !(item.file.add || []).length && !(item.file.remove || []).length) throw 0;
+              }
               const _cur0 = (_fs0.find(f => f && f.kind === "doc" && String(f.name).trim() === String(item.file.name).trim()) || {}).text || "";
               const r0 = chfApplyDoc(_fs0, item.file.name, chfPatchText(_cur0, item.file), spk.id);
               if (r0.op) { saveJSON("x_chfiles:" + groupId, r0.files); setChFilesRev(v => v + 1);
