@@ -981,7 +981,7 @@
   // 一笔的白名单：只认折线／弧线／圆，坐标夹在 0~100，颜色只认那几种
   function cleanStroke(x) {
     if (!x || typeof x !== "object") return null;
-    const k = GS().draw.inkOk(x.k) ? x.k : "k", f = !!x.f;
+    const D = GS().draw, k = (D.inkOk ? D.inkOk(x.k) : !!(D.INK || {})[x.k]) ? x.k : "k", f = !!x.f;
     const n = v => { v = Number(v); return Number.isFinite(v) ? Math.max(0, Math.min(100, r1d(v))) : null; };
     if (x.t === "circle" && Array.isArray(x.c)) { const c = [n(x.c[0]), n(x.c[1]), Math.max(0.5, Math.min(50, r1d(x.c[2]) || 0))]; return c[0] == null || c[1] == null ? null : { t: "circle", c, k, f }; }
     let p = (Array.isArray(x.p) ? x.p : []).slice(0, DRAW_PTS * 2).map(n);
