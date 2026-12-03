@@ -20395,7 +20395,7 @@ function OfflineMode({
         inputStyle: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, background: "#fff", border: `1px solid ${oocMode ? t.accent : t.line}`, minWidth: 0 },
         onSubmit: send,
         after: (draft, fire, clear) => h(React.Fragment, null,
-          h("button", { onClick: fire, disabled: sending || !draft.trim(), className: "active:opacity-70 disabled:opacity-30 flex items-center justify-center shrink-0", style: { width: 40, height: 40, borderRadius: 999, background: oocMode ? t.accent : BUBBLE_SKIN.myBg } }, h(ISend, { size: 16, color: oocMode ? "#fff" : BUBBLE_SKIN.myText })),
+          h("button", { onMouseDown: e => e.preventDefault(), onClick: fire, disabled: sending || !draft.trim(), className: "active:opacity-70 disabled:opacity-30 flex items-center justify-center shrink-0", style: { width: 40, height: 40, borderRadius: 999, background: oocMode ? t.accent : BUBBLE_SKIN.myBg } }, h(ISend, { size: 16, color: oocMode ? "#fff" : BUBBLE_SKIN.myText })),
           !oocMode && h(ReplyKey, { sending: sending, disabled: sending, title: "让 Ta 演绎", onClick: () => { const v = draft.trim(); clear(); if (narrMode && v && onNarr) { onNarr(v); setTimeout(() => reply(""), 80); } else reply(v); } }))
       })),
     photoOpen && sheet("照片", h("div", null,
@@ -21520,7 +21520,7 @@ function GroupOfflineMode({
         inputStyle: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, background: "#fff", border: `1px solid ${oocMode ? t.accent : t.line}`, minWidth: 0 },
         onSubmit: send,
         after: (draft, fire, clear) => h(React.Fragment, null,
-          h("button", { onClick: fire, disabled: sending || !draft.trim(), className: "active:opacity-70 disabled:opacity-30 flex items-center justify-center shrink-0", style: { width: 40, height: 40, borderRadius: 999, background: BUBBLE_SKIN.myBg } }, h(ISend, { size: 16, color: BUBBLE_SKIN.myText })),
+          h("button", { onMouseDown: e => e.preventDefault(), onClick: fire, disabled: sending || !draft.trim(), className: "active:opacity-70 disabled:opacity-30 flex items-center justify-center shrink-0", style: { width: 40, height: 40, borderRadius: 999, background: BUBBLE_SKIN.myBg } }, h(ISend, { size: 16, color: BUBBLE_SKIN.myText })),
           !oocMode && h(ReplyKey, { sending: sending, disabled: sending, title: "让他们演绎", onClick: () => { const v = draft.trim(); clear(); if (narrMode && v && onNarr) { onNarr(v); setTimeout(() => reply(""), 80); } else reply(v); } }))
       })),
     photoOpen && sheet("照片", h("div", null,
