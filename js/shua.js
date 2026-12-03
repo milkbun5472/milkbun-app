@@ -154,8 +154,8 @@
       h("div", { "data-wk": "shuacaption", style: { position: "absolute", left: 14, right: 72, bottom: 22 } },
         h("div", { "data-wk": "shuaauthor", style: { fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: INK, fontWeight: 600, textShadow: "0 1px 3px rgba(0,0,0,.6)" } }, "@" + (v.author || "") + (v.withName ? "  与 @" + v.withName + " 合拍" : "")),
         src && v.scene ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: DIM, marginTop: 4, lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(v.scene) : v.scene)) : null,
-        (v.caption || arr(v.tags).length) ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: INK, marginTop: 6, lineHeight: 1.55, textShadow: "0 1px 3px rgba(0,0,0,.6)", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" } }, v.caption || "",
-          arr(v.tags).length ? h("span", { style: { fontWeight: 600 } }, (v.caption ? " " : "") + v.tags.map(x => "#" + x).join(" ")) : null) : null));
+        (v.caption || shuaTagsLeft(v).length) ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: INK, marginTop: 6, lineHeight: 1.55, textShadow: "0 1px 3px rgba(0,0,0,.6)", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" } }, v.caption || "",
+          shuaTagsLeft(v).length ? h("span", { style: { fontWeight: 600 } }, (v.caption ? " " : "") + shuaTagsLeft(v).map(x => "#" + x).join(" ")) : null) : null));
   }
 
   // ── 评论区（整页）──────────────────────────────────────
@@ -1268,3 +1268,10 @@
   let pendingPage = null;
   window.ShuaApp = ShuaApp;
 })();
+
+// 文案里已经写了 #话题，底下就不再挂一遍；同一个话题只挂一次（她 2026-12-03「我的tag写了两遍」）
+function shuaTagsLeft(v) {
+  const cap = String((v && v.caption) || ""), seen = new Set(), out = [];
+  (Array.isArray(v && v.tags) ? v.tags : []).forEach(x => { x = String(x || "").replace(/^#/, "").trim(); if (x && !seen.has(x) && cap.indexOf("#" + x) < 0) { seen.add(x); out.push(x); } });
+  return out;
+}
