@@ -491,13 +491,15 @@
       const total = Math.min(12, d.ids.length * (d.per || 2));
       const go = () => {
         if (d.ids.length < 2 || !d.ids.some(i => i !== "me")) { toast("至少两个人、里面至少一个角色，相机才传得起来"); return; }
-        const t = { id: "dr_" + Date.now().toString(36), ts: Date.now(), ids: d.ids, brief: String(d.brief || "").trim(), total, frames: [], developed: null };
+        const t = { id: "dr_" + Date.now().toString(36), ts: Date.now(), ids: d.ids, brief: String(d.brief || "").trim(), wearLock: k.lockOf(d, d.ids), total, frames: [], developed: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       return page("漂流相机", () => setDraft(null), [
         card("who", "传给谁", d.ids.length ? "按点的先后传：" + d.ids.map(nameOf).join(" → ") : "至少两个人，点的先后就是传的顺序", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids: d.ids, onToggle: tog, withMe: true, wk: "driftone" })),
         card("per", "每人拍几张", "一卷最多 12 张，现在这一卷 " + total + " 张；拍到一半也能提前冲洗", h("div", { style: { display: "flex", gap: 8 } }, [1, 2, 3].map(n => pill(n + " 张", (d.per || 2) === n, () => set({ per: n }), "per" + n)))),
-        card("brief", "这一卷的主题", "可以空着，让他们随便拍", inp(d.brief, v => set({ brief: v }), "比如：拍对方最丑的一面／这个周末", "brief", 2))
+        card("brief", "这一卷的主题", "可以空着，让他们随便拍", inp(d.brief, v => set({ brief: v }), "比如：拍对方最丑的一面／这个周末", "brief", 2)),
+        // 整趟一身（她 2026-12-03）
+        d.ids.length ? card("wear", "这一卷穿什么", "整卷一身；空着就照各人当时的样子配", h(k.WearLock, { ids: d.ids, nameOf, value: d.wearLock, onChange: v => set({ wearLock: v }), closetOf: props.closetOf, leadId: d.ids.find(i => i !== "me"), ink: th.ink, sub: th.sub, line: th.line })) : null
       ], big("开始传", go, "go", d.ids.length < 2));
     }
 
@@ -834,11 +836,13 @@
       const setEp = (i, p) => set({ episodes: d.episodes.map((s, j) => j === i ? Object.assign({}, s, p) : s) });
       const go = () => {
         const eps = d.episodes.filter(s => String(s.name || s.task || "").trim()); if (d.ids.length < 2 || !eps.length) { toast("至少两位嘉宾、一期"); return; }
-        const t = { id: "sh_" + Date.now().toString(36), ts: Date.now(), ids: d.ids, genre: genreOf(d), brief: d.brief, title: String(d.title || "").trim() || genreOf(d), concept: d.concept || "", episodes: eps.map(e => ({ name: e.name, task: e.task || "", done: null })), finale: null };
+        const t = { id: "sh_" + Date.now().toString(36), ts: Date.now(), ids: d.ids, wearLock: k.lockOf(d, d.ids), genre: genreOf(d), brief: d.brief, title: String(d.title || "").trim() || genreOf(d), concept: d.concept || "", episodes: eps.map(e => ({ name: e.name, task: e.task || "", done: null })), finale: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       return page("真人秀", () => setDraft(null), [
         card("cast", "嘉宾", "可以多选，也可以带上你", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids: d.ids, onToggle: tog, withMe: true, wk: "showone" })),
+        // 整趟一身（她 2026-12-03）：整季每期都穿这身；空着就照节目组的安排配
+        d.ids.length ? card("wear", "这一季穿什么", "整季一身；空着就照每期的安排配", h(k.WearLock, { ids: d.ids, nameOf: id => id === "me" ? (props.meName || "我") : ((chars.find(c => c.id === id) || {}).name || "TA"), value: d.wearLock, onChange: v => set({ wearLock: v }), closetOf: props.closetOf, leadId: d.ids.find(i => i !== "me"), ink: th.ink, sub: th.sub, line: th.line })) : null,
         card("genre", "什么题材", "点一个，或者自己写", h("div", null,
           h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 6 } }, GENRES.concat((d.aiGenres || []).map(x => x.name).filter(x => GENRES.indexOf(x) < 0)).map(g => h("button", { key: g, "data-wk": "showbtn", "data-part": "genre", "data-on": genreOf(d) === g ? "1" : "0", onClick: () => set({ genre: g }),
             style: { padding: "5px 12px", borderRadius: 999, border: "1px solid " + (genreOf(d) === g ? th.accent : th.line), background: genreOf(d) === g ? th.accent : "transparent", color: genreOf(d) === g ? "#fff" : th.ink, fontSize: k.FS(12) } }, g))),
