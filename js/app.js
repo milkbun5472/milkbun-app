@@ -10293,8 +10293,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const _zhQ2 = useRef([]), _zhT2 = useRef(0);
   const saveSideZhNow = q => {
     const mom = q.filter(x => x.kind === "mom"), fo = q.filter(x => x.kind === "forum");
-    if (mom.length) pMom(p => p.map(m => {
-      const xs = mom.filter(x => x.id === m.id); if (!xs.length) return m;
+    // 已经写过同一句译文的就不再动（她 2026-12-03「我点开朋友圈好卡」）：一次写回＝整份朋友圈重存一遍、整页重画一遍，
+    //   一条都没变时整批跳过，别为了「写回同样的字」把朋友圈再存再画
+    const momHit = mom.filter(x => { const m = (momentsRef.current || []).find(y => y && y.id === x.id); if (!m) return false;
+      return x.cmText == null ? m.zh !== x.zh : (m.comments || []).some(c => c && c.text === x.cmText && c.zh !== x.zh); });
+    if (momHit.length) pMom(p => p.map(m => {
+      const xs = momHit.filter(x => x.id === m.id); if (!xs.length) return m;
       let n = m;
       xs.forEach(x => { n = x.cmText == null ? { ...n, zh: x.zh } : { ...n, comments: (n.comments || []).map(c => c && c.text === x.cmText ? { ...c, zh: x.zh } : c) }; });
       return n;
