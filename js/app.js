@@ -28990,6 +28990,29 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 查手机 · 论坛：接【真论坛】，不再另生成一份光有标题的假货（她 2026-08-29）。
   // 论坛界面里她只看得见「匿名用户」和一个不认识的小号——哪些是TA发的，
   // 只有翻TA手机才知道。所以三个账号一起打包摆过去：查手机就是面具掉下来的地方。
+  // 查手机·片刻（她 2026-12-03「跟论坛一样」）：读 x_shua 真数据，零写入、零调用。
+  //   他自己的号、他往情侣号上发的（偷拍她的打标）、他在别人视频底下留的话。点赞没按人记，不编。
+  const phoneShuaFor = char => {
+    if (!char) return null;
+    const db = loadJSON("x_shua", null) || {}, id = char.id;
+    const vids = Array.isArray(db.videos) ? db.videos : [];
+    const acc = (db.accounts || {})[id] || null, cpA = (db.cps || {})[id] || null;
+    const slim = v => ({ id: v.id, caption: String(v.caption || ""), tags: Array.isArray(v.tags) ? v.tags : [], scene: String(v.scene || ""), likes: v.likes || 0,
+      ts: v.ts || 0, candid: !!v.candid, anniv: v.anniv || "", img: v.img || v.image || "", comments: (Array.isArray(v.comments) ? v.comments : []).slice(0, 30).map(c => ({ name: c.name, text: c.text, mine: c.by === "char" && c.charId === id, me: c.by === "me" })) });
+    const mine = vids.filter(v => v && v.by === "char" && v.charId === id && !v.cp).map(slim);
+    const cp = vids.filter(v => v && v.cp === id).map(slim);
+    const said = [];
+    vids.forEach(v => { if (!v || (v.by === "char" && v.charId === id)) return;
+      (Array.isArray(v.comments) ? v.comments : []).forEach(c => {
+        const where = { author: String(v.author || ""), caption: String(v.caption || "").slice(0, 60), hers: v.by === "me" };
+        if (c && c.by === "char" && c.charId === id) said.push(Object.assign({ text: String(c.text || ""), ts: c.ts || v.ts || 0 }, where));
+        (Array.isArray(c && c.replies) ? c.replies : []).forEach(r => { if (r && r.by === "char" && r.charId === id) said.push(Object.assign({ text: String(r.text || ""), ts: r.ts || v.ts || 0, to: String(c.name || "") }, where)); });
+      }); });
+    said.sort((a, b) => (b.hers - a.hers) || (b.ts - a.ts));
+    if (!acc && !mine.length && !cp.length && !said.length) return { empty: true };
+    return { handle: acc ? acc.handle || "" : "", bio: acc ? acc.bio || "" : "", followers: acc ? acc.followers || 0 : 0,
+      cpHandle: cpA ? cpA.handle || "" : "", mine, cp, said: said.slice(0, 80) };
+  };
   const phoneForumFor = char => {
     if (!char) return null;
     const meta = charForumMeta(char);
@@ -39140,6 +39163,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   永远只能显示歌单第一首」）。正在放哪一首是播放器说了算，递进去。
     nowSongId: player.songId,
     forumAccountsFor: phoneForumFor,
+    shuaFor: phoneShuaFor,
     playlistFor: cid => (listen.playlists || []).find(x => x.charId === cid) || null,
     calendarFor: phoneCalendarFor,
     archives: phoneArch,

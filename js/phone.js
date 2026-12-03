@@ -77,6 +77,10 @@ const PHONE_APPS = [{
   //   所以跟日历、论坛一样是 PHONE_LIVE_KEYS——日子取 TA 上一次真打开的那天（刷新或看TA玩时点开）。
   key: "astro",
   zh: "星测"
+}, {
+  // 片刻（她 2026-12-03「跟论坛一样」）：读 x_shua 真数据——他的号、情侣号（含偷拍）、他在别人视频下的话
+  key: "shua",
+  zh: "片刻"
 }];
 const PHONE_LABEL = PHONE_APPS.reduce((o, a) => (o[a.key] = a.zh, o), {});
 // 接真数据的 app：不调模型、不存进 phones，直接读 App 里那份真的。
@@ -87,7 +91,7 @@ const PHONE_LABEL = PHONE_APPS.reduce((o, a) => (o[a.key] = a.zh, o), {});
 // 输出上限：用公共值 MAX_OUT（engine.js；数在 style-presets.js 的 OUT_CEILING）;   // 同 StylePresets.OUT_CEILING；中转会自行 clamp 到模型上限
 // 日历接的是 App 里那份真的（x_calendar 里TA自己的那格 + 带时刻的日程 + TA答应过她的事），
 // 不再另生成一份假的——翻到角色日历上真的写着某一天有事，比生成出来的任何一条都重。
-const PHONE_LIVE_KEYS = ["forum", "music", "calendar", "anon", "timeline", "astro"];
+const PHONE_LIVE_KEYS = ["forum", "music", "calendar", "anon", "timeline", "astro", "shua"];
 // 桌面上那几个【不是 app 的动作格】：点了是干一件事，不是进一个 app。
 // ⚠️名单要有个名字，别在 deskWidget 和两个测试里各写死一个 "refresh"——
 //   v66.18 加「看TA玩」时，那三处正好一处不落地全红了一遍（一层写在三处的现成一例）。
@@ -1308,6 +1312,7 @@ function PGlyph({
     tally: [P("M5 3.2h14v17.6H5z"), P("M9 3.2v17.6"), P("M12 7.6h4.2M12 11.6h4.2M12 15.6h2.6"), P("M6.4 8.6l1.2 1.2 1.4-2.2")],
     anon: [P("M4 5.2h16v11.2H9l-5 4z"), P("M8.2 9.2h7.6M8.2 12.4h4.8"), P("M18.4 3.2l.5 1.1 1.1.5-1.1.5-.5 1.1-.5-1.1-1.1-.5 1.1-.5z")],
     mail: [R(2.6, 5, 18.8, 14, 2.6), P("M2.6 7.2l9.4 6.4 9.4-6.4")],
+    shua: [R(5, 2.5, 14, 19, 3), h("polygon", { points: "10,8.5 15.5,12 10,15.5", fill: color, stroke: "none" })],
     astro: [C(12, 12, 8.5), P("M12 5.5l1.3 3.9 4.1.1-3.3 2.4 1.2 3.9L12 13.5l-3.3 2.3 1.2-3.9-3.3-2.4 4.1-.1z")],
     settings: [C(12, 6, 2), C(12, 18, 2), C(6, 12, 2), P("M3 6h7M14 6h7M3 18h7M14 18h7M3 12h1M8 12h13")]
   };
