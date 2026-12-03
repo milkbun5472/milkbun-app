@@ -29356,6 +29356,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       floor: floorNo, content: x.content, ts: base + idx, likeCount: forumHash((x.content || "") + idx) % 300,
       ...(forumPhotoOf(x) ? { photo: forumPhotoOf(x) } : {}),
       replies: (Array.isArray(x.replies) ? x.replies : []).filter(r => r && r.content).map(r => {
+        // 层主在自己这层回别人（她 2026-12-03：齐周小号「水下也要摇尾巴」开的 3 楼，被人说像水军，回嘴那句被另起了一个路人网名）：
+        //   标了 is_owner、或者署名就是这层的层主（本名、小号名、「层主」都算）＝同一个人，照这层的署名落
+        const _own = r.is_owner === true || (r.char && (String(r.char).trim() === "层主" || (cc ? (r.char === cc.name || r.char === identity.authorName) : r.char === npc.name)));
+        if (_own && !isOpOf(r)) return { authorName: cc ? identity.authorName : npc.name, authorHandle: cc ? identity.authorHandle : npc.handle, authorType: cc ? identity.authorType : "npc", authorId: cc ? cc.id : npc.id, content: r.content, isOwner: true, ts: base + idx, _to: r.to };
         if (isOpOf(r)) {
           // 楼主本人回某条评论：正确署名（角色→真名，否则楼主网名），并打上「楼主」小标
           if (opChar) return { authorName: post.authorName, authorHandle: post.authorHandle, authorType: post.authorType, authorId: opChar.id, content: r.content, isOp: true, ts: base + idx, _to: r.to };
@@ -29613,6 +29617,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + "· 她要是在楼里当面点破这个小号就是你，你就不再只是一个陌生网友：认不认、怎么接，照你这个人此刻的性子和你们的关系来，换大号回她也行；不管怎么接，都是听见了她这句话的反应。\n");
     const opRule = "【楼主是" + (opChar ? "角色「" + opName + "」本人" : "网名「" + opName + "」") + "】楼里是【别人】来回复这个帖。" + meRule + (meOwn ? forumMaskNote(post, poolChars) : "") + forumMutualRule(meOwn, opKnowers) + forumMyCrowdRule(post, meOwn)
       + (opChar ? "楼主「" + opName + "」**绝对不要在这里另开一楼回复自己、更不要自问自答（很不合理）**；除非是回复楼里某条具体评论，那种情况放进那条楼层的 replies 里、并把 is_op 设 true。" : "楼主一般不再单独开楼。")
+      + "\n层主在自己这层的楼中楼里回别人时，那条 reply 填 \"is_owner\":true，就是层主本人在说话（角色用小号开的层，回的也还是那个小号），别给他另起一个网名。"
       + " **任何一条楼层或追评的 authorName 都不许写成『楼主』『lz』这类词——路人各有自己的网名。**" + opMineBan
       // 认识楼主的人照他的真实设定说话，路人才照帖子猜（群里 2026-10-18 那次是「知道他很富还说他穷」）。
       //   ⚠️只写这条通则，不点名哪一类事：她 2026-10-18「家境有问题就加家境，下次新问题再加新的，根本加不过来」

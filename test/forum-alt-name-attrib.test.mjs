@@ -8,3 +8,6 @@ assert.equal(f(pool, "齐周").alt, false); assert.equal(f(pool, "后退半步")
 assert.equal((a.match(/forumCharNamed\(/g) || []).length, 4, "四处认人都走这一口");
 assert.equal((a.match(/_[cr]n\.alt \? "alt"/g) || []).length, 4, "认出是小号就照小号身份落");
 console.log("ok forum-alt-name-attrib");
+assert.match(a, /const _own = r\.is_owner === true \|\| \(r\.char && /, "层主在自己那层回嘴：认成同一个人");
+assert.match(a, /if \(_own && !isOpOf\(r\)\) return \{ authorName: cc \? identity\.authorName : npc\.name/);
+assert.match(a, /层主在自己这层的楼中楼里回别人时，那条 reply 填/);
