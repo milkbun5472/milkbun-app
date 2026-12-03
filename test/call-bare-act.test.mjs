@@ -6,4 +6,7 @@ const r = split("（掌心一路捋至顶端，目光压得极沉）\n指节收�
 assert.deepEqual(r.map(x => x.act ? "A" : "S"), ["A", "A", "A", "S"], JSON.stringify(r));
 const k = split("今天下雪了\n快点睡觉\n眼睛别挪开\n呼吸放慢一点");
 assert(k.every(x => x.speech), "普通台词不动：" + JSON.stringify(k));
+const m = split("……手收紧了，呼吸带了点短促的微喘，看仔细了。");
+assert.deepEqual(m, [{ act: "手收紧了，呼吸带了点短促的微喘" }, { speech: "看仔细了。" }], JSON.stringify(m));
+assert(split("手机没电了")[0].speech, "手机不是手");
 console.log("ok call-bare-act");
