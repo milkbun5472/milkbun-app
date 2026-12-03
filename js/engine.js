@@ -10064,8 +10064,12 @@ function splitBilingualMany(t) {
 //   竖线那一行就落单了——原文那泡没有译文，竖线连着中文自己成了一泡，中文还被再拆成好几泡
 //   （她 2026-09-29 截图，群里江识那几条）。所以拆泡之前先把「竖线打头」的那一行接回上一行。
 //   上一行自己已经有竖线的不接：那是两条各自完整的双语，接上反而一条都劈不开。
+// 「中文 | 中文」那种不是双语（她 2026-12-03 群聊截图：「夜影对…清醒得多 | 倒入犬盆更不成立」一泡，前后又各有一泡单说这两句）：
+//   竖线两边都是纯中文、又不是同一句＝模型把两句话用双语那根竖线串在了一起。拆成两句，这一轮里已经单独说过的那句就不再摆一遍。
+//   粤语这类用汉字写外语的（hanLang）不动——那种「粤语 | 中文」是真双语
 function joinBilingualLines(lines, hanLang, opts) {
   lines = (lines || []).map(x => x == null ? x : String(x).replace(/[｜│︱┃]/g, "|"));   // 全角竖线，同 splitBilingual
+  const out = (() => {
   // 【 开了没合上、】落在下一行的（同一张截图：「頭髮都未吹好【刚刚…」换行「头发都还没吹好】」）：先接成一行再说
   const brJoined = (lines || []).reduce((acc, x) => {
     const line = String(x == null ? "" : x), prev = acc.length ? acc[acc.length - 1] : null;
@@ -10154,6 +10158,18 @@ function joinBilingualLines(lines, hanLang, opts) {
     else { pre.forEach(x => out.push(x)); out.push(origs[origs.length - 1] + " | " + zhs.join("")); }
   }
   return out;
+  })();
+  if (hanLang || !Array.isArray(out)) return out;
+  const FOREIGN = /[\u3040-\u30ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ffA-Za-z\u00c0-\u024f]/, HAN = /[\u4e00-\u9fff]/;
+  const bare = x => String(x || "").replace(/[\s，。？！、：；…,.!?~～【】\[\]（）()「」『』"“”'‘’]/g, "");
+  const zhPair = x => { if (x == null) return null; const t = String(x); if (t.indexOf("|") < 0 || t.indexOf("<#") >= 0) return null;
+    const parts = t.split("|").map(y => y.trim()).filter(Boolean);
+    return parts.length > 1 && parts.every(y => HAN.test(y) && !FOREIGN.test(y)) && new Set(parts.map(bare)).size === parts.length ? parts : null; };
+  const singles = new Set(out.filter(x => x != null && !zhPair(x) && String(x).indexOf("|") < 0).map(bare));
+  const res = [];
+  out.forEach(x => { const ps = zhPair(x); if (!ps) { res.push(x); return; }
+    ps.forEach(y => { if (!singles.has(bare(y))) { res.push(y); singles.add(bare(y)); } }); });
+  return res;
 }
 // 这一条的中译已经在文本里了、不必再跑接口时，拿它当 key 找回译文。
 // stripTypingPeriod 会在拆泡之后削掉句尾那个句号，所以 key 要把句尾句号和空白一起归一化。
