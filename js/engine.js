@@ -10042,7 +10042,9 @@ function splitBilingual(text, hanLang) {
   { const LAT = /[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ffA-Za-z\u00c0-\u024f]/, KANA = /[\u3040-\u30ff]/, HAN = /[\u4e00-\u9fff]/;
     // 左边得像一句中文的话（带中文标点，或者至少四个汉字）：「日本語 | japanese」这种短词两边都说得通，不动
     const looksZh = /[，。？！、：；…]/.test(orig) || (orig.match(/[\u4e00-\u9fff]/g) || []).length >= 4;
-    if (looksZh && HAN.test(orig) && !LAT.test(orig) && !KANA.test(orig) && (KANA.test(zh) || (!HAN.test(zh) && LAT.test(zh))))
+    // 中文那半截夹个名字、几个字母（她 2026-12-03 截图：「Lisa你糊弄鬼呢 | Tu te fous…」）也还是一句中文：汉字比字母多一倍就算
+    const hanN = (orig.match(/[\u4e00-\u9fff]/g) || []).length, latN = (orig.match(/[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ffA-Za-z\u00c0-\u024f]/g) || []).length;
+    if (looksZh && HAN.test(orig) && hanN >= 2 * latN && !KANA.test(orig) && (KANA.test(zh) || (!HAN.test(zh) && LAT.test(zh))))
       return { text: zh, zh: zh.indexOf("<#") >= 0 || orig.indexOf("<#") < 0 ? orig : (typeof stripPauseMarks === "function" ? stripPauseMarks(orig).trim() : orig) }; }
   if (!/[\u4e00-\u9fff]/.test(zh)) return null;
   if (orig === zh) return null;
