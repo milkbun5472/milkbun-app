@@ -11151,6 +11151,7 @@ function LoadMoreSentinel({ onMore }) {
   });
   return h("div", { ref, "data-wk": "momloadmore", style: { height: 1 } });
 }
+if (typeof window !== "undefined") window.LoadMoreSentinel = LoadMoreSentinel;
 function MomentsFeed({
   onStoryReply,   // 在朋友圈里看 TA 的限时动态时回一句（跟聊天列表那边同一个出口）
   npcs,
@@ -11626,6 +11627,7 @@ function useCoverAdj(cover, coverPos, onSetCoverPos) {
   return { adj, posNow, boxProps, overlay, btn, picked };
 }
 function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter, profile, characters: rawCharacters, moments, cover, coverPos, onSetCoverPos, coverText, gen, friendGroups, signature, onSetCover, onDelMoment, onTopMoment, onLikeMoment, onCommentMoment, onPostMoment, onBack }) {
+  const [pgN, setPgN] = useState(30);   // 分批画（她 2026-12-03「你看看别处有没有同样的问题」：跟朋友圈首页一样，几百条一口气画就卡）：先画 30，滑到底再接 30
   const [stArch, setStArch] = useState(null);   // 点开的那条过往限时动态（hook 放最前，下面有提前 return）
   const [moreFor, setMoreFor] = useState(null);   // 哪一条的「··」点开了
   const character = chatFace(rawCharacter), characters = (rawCharacters || []).map(chatFace);   // 主页上的头像也认聊天那张
@@ -11719,7 +11721,7 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
       isMe && h("div", { className: "px-5 pb-1 flex justify-end" }, h("button", { onClick: () => setCompose(true), className: "flex items-center gap-1.5 active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, h(PGlyph, { k: "album", size: 14, color: t.ink }), " 发一条")),
       gen && h(Spinner, { label: "正在发朋友圈…" }),
       list.length === 0 && !gen && h(Empty, { text: isMe ? "你还没发过朋友圈" : name + " 还没有朋友圈", sub: isMe ? "点右上「发一条」" : "" }),
-      list.map(momentRow)),
+      list.slice(0, pgN).map(momentRow), list.length > pgN ? h(LoadMoreSentinel, { key: "more", onMore: () => setPgN(n => n + 30) }) : null),
     delId && h(ConfirmDialog, { title: "删掉这条朋友圈？", body: "删掉后连同点赞评论一起没了。", confirmLabel: "删掉", danger: true, onConfirm: () => { onDelMoment(delId); setDelId(null); }, onCancel: () => setDelId(null) }),
     imgView && h(Sheet, { onClose: () => setImgView(null), tall: true }, h(Eyebrow, { style: { marginBottom: 8 } }, "图片"), isImgRef(imgView) && h(MomentReshootButton, { momentId: imgMid, hasDesc: !!((moments || []).find(x => x && x.id === imgMid) || {}).imageDesc, onDone: nextRef => { if (nextRef) setImgView(nextRef); } }), isImgRef(imgView) && h(MomentDescEdit, { momentId: imgMid, onDone: nextRef => { if (nextRef && isImgRef(nextRef)) setImgView(nextRef); } }), isImgRef(imgView) ? h("div", null, h("img", { src: resolveImg(imgView), style: { width: "100%", borderRadius: 12, display: "block" } }), h("button", { onClick: () => { window.saveImgOriginal && window.saveImgOriginal(imgView, "小手机原图").then(ok => { if (!ok && typeof toast === "function") toast("这张取不到原图"); }); }, className: "active:opacity-70", style: { marginTop: 10, width: "100%", padding: "10px 0", borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "⬇ 保存原图（无损）")) : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.8, color: t.ink, whiteSpace: "pre-wrap" } }, imgView), h(MomentGenImageButton, { momentId: imgMid, onDone: () => setImgView(null) }), h(MomentDescEdit, { momentId: imgMid, onDone: nextRef => { if (nextRef && isImgRef(nextRef)) setImgView(nextRef); } })),
     compose && h(MomentCompose, { friendGroups, characters, onPost: payload => { onPostMoment(payload); setCompose(false); }, onClose: () => setCompose(false) }));
@@ -19632,13 +19634,14 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
 
 // 往期列表只接当前会话的记录；筛选排序不修改原数组。
 function OfflinePastSessions({ sessions, t, onSelect, clockId }) {
+  const [pgN, setPgN] = useState(30);   // 往期分批画（她 2026-12-03「你看看别处有没有同样的问题」）：先画 30，滑到底再接 30
   const ended = (sessions || []).filter(s => s.endTs);
   return h("div", { className: "space-y-2", style: { maxHeight: "52vh", overflowY: "auto" } },
       ended.length === 0
         ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog, textAlign: "center", padding: "24px 0" } }, "还没有已结束的线下记录。")
-        : ended.sort((a, b) => (b.startTs || 0) - (a.startTs || 0)).map(s => h("button", { "data-wk": "block", key: s.id, onClick: () => onSelect(s), className: "w-full text-left active:opacity-70", style: { padding: "12px 13px", borderRadius: 12, background: t.bg2, border: "1px solid " + t.line, display: "block" } },
+        : ended.sort((a, b) => (b.startTs || 0) - (a.startTs || 0)).slice(0, pgN).map(s => h("button", { "data-wk": "block", key: s.id, onClick: () => onSelect(s), className: "w-full text-left active:opacity-70", style: { padding: "12px 13px", borderRadius: 12, background: t.bg2, border: "1px solid " + t.line, display: "block" } },
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, (s.startTs ? (typeof vDate === "function" ? vDate(s.startTs, clockId) : new Date(s.startTs)).toLocaleDateString() : "线下记录")),
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.5 } }, String(s.summary || (s.msgs && s.msgs.length ? s.msgs.length + " 段" : "")).replace(/\s+/g, " ").slice(0, 60) || "点开回看"))));
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.5 } }, String(s.summary || (s.msgs && s.msgs.length ? s.msgs.length + " 段" : "")).replace(/\s+/g, " ").slice(0, 60) || "点开回看"))), ended.length > pgN ? h(LoadMoreSentinel, { key: "more", onMore: () => setPgN(n => n + 30) }) : null);
 }
 
 // 两种线下会话共用选图表单；草稿与发送回调由各自会话持有。

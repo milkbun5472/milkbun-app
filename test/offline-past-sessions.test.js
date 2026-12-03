@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const src = fs.readFileSync(path.join(__dirname, '../js/components.js'), 'utf8');
 const ctx = { h: (type, props, ...children) => ({ type, props, children }), F_BODY: '', F_DISPLAY: '' };
+ctx.useState = v => [v, () => {}]; ctx.LoadMoreSentinel = () => null;   // 往期分批画（2026-12-03）：组件当普通函数调，hook 给个空壳
 vm.createContext(ctx);
 // 2026-10-19 起线下这几处的字号走 fsz（js/core.js，页面上比 components.js 先加载）：照写它的那一份装进沙盒
 { const core = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "core.js"), "utf8");

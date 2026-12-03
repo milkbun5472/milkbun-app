@@ -810,6 +810,7 @@
   const TIME_ZH = { before: "认识你之前", early: "刚认识那阵子", later1: "一年后", laterN: "几年后" };
   function StampBookApp(props) {
     const t = useTheme();
+    const [pgN, setPgN] = useState(30);   // 卡册分批画（她 2026-12-03「你看看别处有没有同样的问题」）：先画 30，滑到底再接 30
     const { characters, onBack, onWrite, onDraw, toast, meName } = props;
     const [st, setSt] = useState(() => C().load());
     // 从聊天里点「接受，开打」「再打一把」进来：直接开对局页，带着对手和彩头
@@ -1257,7 +1258,7 @@
           return bad.length ? h("button", { "data-wk": "stamprewriteall", onClick: () => { onWrite(bad); toast((held === bad.length ? "在写 " : "在重写 ") + bad.length + " 张"); }, className: "w-full active:opacity-70",
             style: { marginTop: 12, minHeight: 40, borderRadius: 10, border: "1px dashed #b23a2e", color: "#b23a2e", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, held === bad.length ? "攒了 " + bad.length + " 张还没写 · 一起写" : "有 " + bad.length + " 张没写好 · 一起" + (held ? "写" : "重写")) : null; })(),
         album.length ? h("div", { "data-wk": "stampalbum", className: "grid", style: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 14, justifyItems: "center" } },
-          album.map(c => { const ch = albumChar === "all" ? charOf(c.charId) : null;   // 「全部」时每枚下面写是谁的
+          album.slice(0, pgN).map(c => { const ch = albumChar === "all" ? charOf(c.charId) : null;   // 「全部」时每枚下面写是谁的
             return h("div", { key: c.id, className: "flex flex-col items-center", style: { gap: 3, minWidth: 0 } }, h("div", Object.assign({}, meltSel == null && reSel == null ? imgPick.press(c.id) : null, { style: Object.assign({}, meltSel == null && reSel == null ? imgPick.press(c.id).style : null, { position: "relative", opacity: (meltSel != null && !C().meltable(c)) || (reSel != null && !reOk(c)) ? .35 : 1 }) }), h(ImgPickMark, { pick: imgPick, id: c.id }), h(StampFace, { t, card: c, size: 88, onClick: imgPick.click(c.id, () => { if (reSel != null) { if (!reOk(c)) return; setReAllArm(false); return setReSel(s0 => s0.includes(c.id) ? s0.filter(x => x !== c.id) : s0.concat([c.id])); } if (meltSel == null) return setOpen(c.id); if (!C().meltable(c)) return; setMeltArm(false); setMeltSel(s0 => s0.includes(c.id) ? s0.filter(x => x !== c.id) : s0.concat([c.id])); }) }),
                 meltSel != null && meltSel.includes(c.id) ? h("span", { "data-wk": "stampmeltpick", style: { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 30, height: 30, borderRadius: 999, background: "rgba(178,58,46,.9)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, pointerEvents: "none" } }, "✓") : null,
                 reSel != null && reSel.includes(c.id) ? h("span", { "data-wk": "stamprepick", style: { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 30, height: 30, borderRadius: 999, background: "rgba(40,92,75,.9)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, pointerEvents: "none" } }, "✓") : null,
@@ -1271,7 +1272,7 @@
               (() => { const cp = C().CAP[c.rarity] || 30, all = Math.round(cp / 10), on = Math.min(all, Math.floor((c.lv || 1) / 10));
                 return h("div", { "data-wk": "stampstarsmini", style: { fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".1em", color: "#285C4B", lineHeight: 1 } }, Array.from({ length: all }, (_, k) => k < on ? "★" : "☆").join("")); })(),
               h("div", { "data-wk": "stampwho", style: { maxWidth: 92, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "rgba(47,42,34,.62)" } },
-                [ch ? (ch.remark || ch.name) : "", c.kind === "if" ? (c.theme || "IF") : c.kind === "bday" ? "生日" : c.kind === "mybday" ? "你的生日" : c.kind === "anniv" ? "纪念日" : c.kind === "time" ? (c.timeText || TIME_ZH[c.timeAt] || "别的时间") : "日常"].filter(Boolean).join(" · "))); }))
+                [ch ? (ch.remark || ch.name) : "", c.kind === "if" ? (c.theme || "IF") : c.kind === "bday" ? "生日" : c.kind === "mybday" ? "你的生日" : c.kind === "anniv" ? "纪念日" : c.kind === "time" ? (c.timeText || TIME_ZH[c.timeAt] || "别的时间") : "日常"].filter(Boolean).join(" · "))); }), album.length > pgN ? h(window.LoadMoreSentinel, { key: "more", onMore: () => setPgN(n => n + 30) }) : null)
           : h("div", { style: { padding: "48px 0", textAlign: "center", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "还没有邮票，去寄一封")),
       week ? (() => { const ch = charOf(albumChar); const all = byChar.filter(c => c.rarity === "R" && c.text).sort((x, y) => (x.ts || 0) - (y.ts || 0));
         const ds = weekDays(st, albumChar), weeks = Math.ceil(ds.length / 7), wk = Math.min(weeks, Math.max(1, Number(week) || 1));

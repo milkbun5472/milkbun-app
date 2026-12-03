@@ -11956,6 +11956,7 @@ function DiaryCommentPickSheet({ characters, onConfirm, onClose }) {
 }
 
 function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, onGen, onBackfill, onDelEntry, onSetEntryDate, onAddEntries, onSaveFields, onAddMyEntry, onGenComments, onPhotoDiary, onDelPhotoDiary, photoDiaryBusy, onMarkRead, onGenEssay, essayBusy, toast }) {
+  const [pgN, setPgN] = useState(30);   // 分批画（她 2026-12-03「你看看别处有没有同样的问题」：跟朋友圈首页一样，几百条一口气画就卡）：先画 30，滑到底再接 30
   const t = useTheme();
   // 「我」也是一个作者（No.00），放在最前
   const meAuthor = { id: "__me", name: profile.name || "我", avatarImage: profile.avatarImage, color: profile.color || t.accent, motto: profile.tagline || "", isMe: true };
@@ -12206,7 +12207,7 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
             onClick: () => onMarkRead(curId, list.filter(e => e.unread).map(e => e.id)), className: "active:opacity-60",
             style: { display: "block", marginLeft: "auto", marginTop: 10, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, border: "1px solid " + t.line, borderRadius: 999, padding: "5px 12px", minHeight: 32 } },
           list.filter(e => e.unread).length + " 篇没看 · 全部标为已读") : null,
-        list.map((e, i) => {
+        list.slice(0, pgN).map((e, i) => {
           const d = vDate(e.ts, isMe ? null : curId);
           const wd = "日一二三四五六"[d.getDay()];
           const titleMain = isMe ? (e.title || "") : (e.titleZh || e.titleEn || "");
@@ -12234,7 +12235,7 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
               (marks.length || (isMe && (e.comments || []).length)) ? h("div", { "data-wk": "dimarks", className: "flex items-center", style: { gap: 7, marginTop: 10 } },
                 marks,
                 (isMe && (e.comments || []).length) ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginLeft: marks.length ? 4 : 0 } }, (e.comments || []).length + " 人看过") : null) : null));
-        })));
+        }), list.length > pgN ? h(window.LoadMoreSentinel, { key: "more", onMore: () => setPgN(n => n + 30) }) : null));
   }
 
   // ---- 目录定位：角色列表（从大图右上角 INDEX 进入，点一个跳回该角色大图）----
