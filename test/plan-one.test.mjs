@@ -5,4 +5,6 @@ assert.match(a, /onPlanOne: planOne/);
 assert.equal((cam.match(/onPlanOne: props\.onPlanOne,/g) || []).length, 5, "五个玩法都递下去");
 for (const k of ["movie", "worlds", "tour", "show"]) assert(st.includes('props.onPlanOne("' + k + '"'), k);
 assert(tr.includes('props.onPlanOne("trip"'));
+assert.match(a, /一次想 3 个/); assert.match(a, /schemaHint: "\{\\"items\\":\[" \+ P\.hint \+ "\]\}"/);
+assert(st.includes("concat(Array.isArray(more) ? more : [more])") && tr.includes("concat(Array.isArray(more) ? more : [more])"), "一次排进好几个");
 console.log("ok plan-one");

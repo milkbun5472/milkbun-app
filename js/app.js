@@ -20726,10 +20726,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const had = (P.list(d) || []).filter(x => x && P.keys.some(k => camT(x[k])));
     const res = await runProbe(r, ctxFor(lead), { loreFromTask: true, plan: true,
       instruction: P.head(d) + "\n" + (had.length ? "已经排好的：\n" + had.map((x, i) => (i + 1) + ". " + P.line(x)).join("\n") + "\n" : "")
-        + P.what + "：接着上面往下排，跟前面的不重样、能接得上；只写这一个。\n" + tripCastLines(ids.filter(i => i !== "me"), meIn, uName),
-      schemaHint: P.hint, logFrom: "相机·加一个" });
-    const out = {}; P.keys.forEach(k => { out[k] = camT(res && res[k]); });
-    if (!P.keys.some(k => out[k])) throw new Error("没想出来，再试一次");
+        // 一次想三个（她 2026-12-03「能不能一次多加几期，不要的再自己删，这样省点调用」）
+        + P.what + "：一次想 3 个，接着上面往下排，跟前面的、彼此之间都不重样，能接得上。\n" + tripCastLines(ids.filter(i => i !== "me"), meIn, uName),
+      schemaHint: "{\"items\":[" + P.hint + "]}", logFrom: "相机·加一个" });
+    const raw = Array.isArray(res && res.items) ? res.items : Array.isArray(res) ? res : [res];
+    const out = raw.map(x => { const o = {}; P.keys.forEach(k => { o[k] = camT(x && x[k]); }); return o; }).filter(o => P.keys.some(k => o[k])).slice(0, 5);
+    if (!out.length) throw new Error("没想出来，再试一次");
     return out;
   };
   const showEp = async (show, idx, move) => {
