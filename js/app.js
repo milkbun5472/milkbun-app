@@ -15217,6 +15217,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 心声里漏进了 JSON 的收尾和后面的正文（她 2026-11-23 截图：心声末尾一个「}」，下面接着整段回复）：
       //   模型把 thought 的收尾引号写成了中文引号，解析一路吃到底。到那个单独成行的括号为止。
       if (typeof parsed.thought === "string") { const _cut = parsed.thought.search(/\n\s*[}\]]\s*(\n|$)/); if (_cut > 0) parsed.thought = parsed.thought.slice(0, _cut).trim(); }
+      // 动作／心声／穿着那一格吞进了后面的字段（她 2026-12-03 截图：动作那张便签后半截是「", "gift": {"name":…,"price":159,…}」，礼物也没送成）：
+      //   收尾引号写歪了，解析把后面几个字段当成了这一格的正文。在「", "键":」那儿切开；切下来的那截还能读就把字段捞回来，原来有的不覆盖
+      ["action", "thought", "wearing"].forEach(k => {
+        const v = parsed[k]; if (typeof v !== "string") return;
+        const m = /["“”]\s*[,，]\s*["“”]([A-Za-z_]\w*)["“”]\s*:/.exec(v); if (!m) return;
+        parsed[k] = v.slice(0, m.index).trim();
+        try {
+          const tail = "{" + v.slice(m.index + m[0].indexOf(m[1]) - 1).replace(/[“”]/g, '"').replace(/[}\s]*$/, "") + "}";
+          let obj = null; try { obj = JSON.parse(tail); } catch (e) { obj = typeof parseJSONLoose === "function" ? parseJSONLoose(tail) : null; }
+          if (!obj || typeof obj !== "object") { try { obj = JSON.parse(tail + "}"); } catch (e) {} }
+          if (obj && typeof obj === "object") Object.keys(obj).forEach(x => { if (parsed[x] == null) parsed[x] = obj[x]; });
+        } catch (e) {}
+      });
       // mood 兼容规范对象 {label,...}，也兼容模型偶发的简写字符串 "烦躁"。
       // 旧逻辑只认对象，字符串会整轮静默丢弃，状态卡看起来就像彻底冻住。
       if (typeof parsed.mood === "string" && parsed.mood.trim() && parsed.mood.toLowerCase() !== "null") parsed.mood = { label: parsed.mood.trim() };
