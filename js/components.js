@@ -18035,7 +18035,8 @@ function DraftInput({ placeholder, inputStyle, inputProps, onSubmit, after, keep
     const reset = keep && ANDROID;
     composing.current = false;
     setDraft(""); onSubmit && onSubmit(v);
-    if (reset) { try { el.blur(); } catch (e) {} setTimeout(() => { try { el.focus({ preventScroll: true }); } catch (e) {} }, 0); }
+    // 当场聚焦回来（还在这次点击里，安卓才肯留着键盘；放到下一拍有的安卓不认、键盘照收——群友 2026-12-03）；下一拍只兜底
+    if (reset) { try { el.blur(); el.focus({ preventScroll: true }); } catch (e) {} setTimeout(() => { try { if (document.activeElement !== el) el.focus({ preventScroll: true }); } catch (e) {} }, 0); }
     else if (keep) try { el.focus({ preventScroll: true }); } catch (e) {}
   };
   return h(React.Fragment, null,
