@@ -47,9 +47,14 @@ test("点进去那一页：横幅不再是放大的纸条", () => {
 });
 
 test("正文和预览块左边一道这一类的色：card 先铺、自己的后盖", () => {
-  // ⚠️card(t) 带 border 简写，放在后面会把 borderLeft 盖掉
-  const hits = nest.match(/card\(t\), \{ padding[\s\S]{0,160}?borderLeft: "3px solid "/g) || [];
-  assert.equal(hits.length, 2);
+  // ⚠️card(t) 带 border 简写，放在 borderLeft 后面会把那道色盖掉。
+  //   原来数的是「两处各写一份」；2026-12-02 起正文和预览共用 LongBody 一处，
+  //   所以改成钉那一处里的先后（施工规则/anchor-on-code：钉函数名，别钉当时的写法）。
+  const i = nest.indexOf("function LongBody("), j = nest.indexOf("function DetailHead(", i);
+  assert.ok(i > 0 && j > i, "抠不出 LongBody");
+  const seg = nest.slice(i, j);
+  const c = seg.indexOf("card(t)"), b = seg.indexOf('borderLeft: "3px solid "');
+  assert.ok(c > 0 && b > c, "card(t) 要排在 borderLeft 前面，不然左边那道色被 border 简写盖掉");
 });
 
 test("留言簿跟上面隔开", () => {

@@ -533,6 +533,34 @@
         : h("div", { key: r.id, "data-wk": "nestwallpair", className: "flex items-start", style: { gap: 12 } },
             r.pair.map(it => h("div", { key: it.id, className: "flex-1 min-w-0" }, h(Slip, { t, it, onOpen })))))); };
 
+  // ── 长文块：收着先露一截，点「展开全文」才看整份 ─────────────────────────
+  //   她 2026-12-02：「这种小窝文档复制能不能弄短点预览 然后再展开长文」——
+  //   一份玩法提示词动不动几千字，原来整份摊开摆在这儿，要一直滑到底才摸得到「复制全文」。
+  //   文档／帖子／梗那一整份正文，和「里面是什么」那块预览，共用这一处（施工规则/one-public-mechanism）。
+  //   短的照旧一眼看完、连按钮都不出；只有长的才收起来。
+  //   挂点名字和层级一个没动（外面包的是 Fragment，不落 DOM），只在后面多一颗按钮。
+  const LONG_ROWS = 8;                 // 收着的时候露这么多行
+  // 露几行按【排版之后】算：手机上一行中文大约 24 字，长句要算成好几行——
+  //   不然「八行超长句」会被当成短的，照旧糊成一整屏。
+  const textRows = txt => String(txt || "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 24)), 0);
+  // mono：CSS 用等宽 · fs/lh/pad：两处原来的字号行距内边距各自保留，公共这层不把它们抹平
+  // terse：上面已经写着多少字的那一处（「里面是什么」），按钮就不再报一遍
+  // mt：正文自己带上外边距——外面不许多包一层，不然别人照 [data-wk] 的子选择器写的美化会失效
+  function LongBody({ t, text, kind, wk, mono, fs, lh, pad, terse, mt }) {
+    const [open, setOpen] = useState(false);
+    const txt = String(text || ""), size = fs || 14.5, line = lh || 1.85;
+    const long = textRows(txt) > LONG_ROWS, shut = long && !open;
+    return h(React.Fragment, null,
+      h("div", { "data-wk": wk, "data-open": long ? (open ? "1" : "0") : undefined,
+        style: Object.assign({ marginTop: mt || 0, fontFamily: mono ? "ui-monospace,Menlo,monospace" : F_BODY, fontSize: "calc(" + size + "px * var(--app-fs, 1))", color: t.ink, lineHeight: line,
+          whiteSpace: "pre-wrap", wordBreak: "break-word" }, card(t),
+          { padding: pad || "16px 16px 16px 15px", borderLeft: "3px solid " + ((KIND[kind] || {}).color || t.line) },
+          shut ? { maxHeight: (LONG_ROWS * line).toFixed(1) + "em", overflow: "hidden" } : null) }, txt),
+      long ? h("button", { "data-wk": "nestlongmore", "data-on": open ? "1" : "0", onClick: () => setOpen(v => !v), className: "w-full active:opacity-60",
+        style: { marginTop: 8, minHeight: 44, borderRadius: 12, border: "1px dashed " + t.line, background: "transparent", color: t.sub, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } },
+        open ? "收起" : terse ? "展开全文" : "展开全文（" + txt.length + " 字）") : null);
+  }
+
   // ── 点进去那一页顶上的横幅（她 2026-11-29：「点进去的页面也弄好看点」）────────────
   //   原来是把墙上那张纸条放大、照旧歪着摆：标题、署名、关注、日期散在四角，
   //   一进去先看到一张歪的纸，正事（这是什么、谁写的、要不要导）得自己找。
@@ -638,7 +666,7 @@
     };
     const doCopy = async () => {
       const ok = await copyText(it.payload);
-      props.toast(ok ? (it.kind === "css" ? "CSS 已复制" : it.kind === "doc" ? "整份复制好了" : "已复制，可以贴进对应那一页的导入框") : "这台手机不让复制，长按预览里的字试试");
+      props.toast(ok ? (it.kind === "css" ? "CSS 已复制" : it.kind === "doc" ? "整份复制好了" : "已复制，可以贴进对应那一页的导入框") : "这台手机不让复制：把正文展开，长按那些字自己选");
     };
     const doDelete = () => requestAppConfirm("删掉这条？", "从小窝里撤下来，大家都看不到了，删了找不回来。", doDeleteNow, "删掉");
     const doDeleteNow = async () => {
@@ -704,10 +732,11 @@
             h("div", { style: { fontWeight: 600, color: "#a0383f" } }, "这件被退回了，先收起来，别人看不到"),
             h("div", { style: { whiteSpace: "pre-wrap", marginTop: 4 } }, "原因：" + it.returned),
             it.mine ? h("div", { style: { fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } }, "照着改一改，点「编辑」保存，就会重新摆回墙上原来的位置。") : null) : null,
-          // 帖子：正文就摆在纸条底下，整段读，不折叠
-          isPost || isDoc || isTopic ? h("div", { "data-wk": isDoc ? "nestdocbody" : isTopic ? "nesttopicbody" : "nestpostbody", style: Object.assign({ marginTop: 14, fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.85,
-            whiteSpace: "pre-wrap", wordBreak: "break-word" }, card(t), { padding: "16px 16px 16px 15px",
-            borderLeft: "3px solid " + ((KIND[it.kind] || {}).color || t.line) }) }, preview) : null,
+          // 帖子／文档／梗：正文就摆在纸条底下，短的整段读，长的先露八行（LongBody）
+          //   ⚠️挂点名要当成死字写在 wk 那一格里（施工规则/stub-from-the-writer）：
+          //     「清单上的挂点源码里都真的挂着」那条测试是按这个形状找的，塞进三元里就找不着了。
+          isPost || isDoc || isTopic ? h(LongBody, Object.assign({ t, text: preview, kind: it.kind, mt: 14 },
+            isDoc ? { wk: "nestdocbody" } : isTopic ? { wk: "nesttopicbody" } : { wk: "nestpostbody" })) : null,
           // 动作：导入最大，赞、收藏、复制、删
           h("div", { "data-wk": "nestactions", className: "flex flex-wrap", style: { gap: 8, marginTop: 16 } },
             // 不认得的类别（小窝那头新开了一类、这台还没更新）：别硬当成包去导，说一声去更新（她 2026-10-31 截图：梗被当 json 导，报 JSON Parse error）
@@ -741,9 +770,10 @@
           preview && !isPost && !isDoc && !isTopic ? h("div", { style: { marginTop: 18 } },
             h("div", { className: "flex items-baseline", style: { gap: 8 } }, label(t, "里面是什么"),
               h("span", { style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, preview.length + " 字" + (preview.length > 6000 ? " · 只看得到前 6000 字" : ""))),
-            h("div", { "data-wk": "nestpreview", style: Object.assign({ fontFamily: it.kind === "css" ? "ui-monospace,Menlo,monospace" : F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.7,
-              whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "46vh", overflowY: "auto" }, card(t), { padding: "14px 14px 14px 13px",
-              borderLeft: "3px solid " + ((KIND[it.kind] || {}).color || t.line) }) }, preview.slice(0, 6000))) : null,
+            // 原来是框里自己滚（maxHeight 46vh）：一页里套一个滚动框，手指在上面滑经常滑不动外面那层。
+            //   换成跟正文同一套折叠——收着八行，要看整份点「展开全文」。
+            h(LongBody, { t, text: preview.slice(0, 6000), kind: it.kind, wk: "nestpreview",
+              mono: it.kind === "css", fs: 12.5, lh: 1.7, pad: "14px 14px 14px 13px", terse: true })) : null,
           h("div", { style: { marginTop: 22, paddingTop: 18, borderTop: "1px dashed " + t.line } },
             h(Guestbook, { t, item: it, me, props, onUser, onLogin, onCount: n => setIt(x => Object.assign({}, x, { comments: n })) })))));
   }
