@@ -11377,7 +11377,10 @@ function MomentsFeed({
         fontSize: "calc(12px * var(--app-fs, 1))",
         color: t.fog
       }
-    }, "[图片] 点开看描述"))), m.location && h(MomentLoc, { place: m.location }), /*#__PURE__*/React.createElement("div", {
+    }, "[图片] 点开看描述"))),
+    // 分享的歌、聊天截图、塔罗这些挂件跟正文走，时间和「··」永远在最底下（她 2026-12-03 截图：聊天截图挂在了时间下面）
+h(MomentRemindLine, { m, characters }), m.music && h(MomentMusic, { music: m.music }), m.zy && h(MomentZy, { zy: m.zy }), m.tarot && h(MomentTarot, { tarot: m.tarot }), m.chatShot && h(MomentChatShot, { shot: m.chatShot }), m.poll && h(MomentPoll, { poll: m.poll, characters }),
+    m.location && h(MomentLoc, { place: m.location }), /*#__PURE__*/React.createElement("div", {
       className: "flex items-center gap-4 mt-2"
     },/*#__PURE__*/React.createElement("span", {
       style: {
@@ -11400,7 +11403,7 @@ function MomentsFeed({
     isMine && (m.seenBy || []).length ? (() => { const done = new Set([...(m.likers || []), ...(m.comments || []).map(cm => cm.author)]);
       const ns = m.seenBy.map(id => (characters || []).find(c => c.id === id)).filter(c => c && !done.has(c.name) && !done.has(c.remark));
       return ns.length ? h("div", { "data-wk": "moseen", style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "👀 " + ns.map(c => c.remark || c.name).join("、") + " 看过，没吭声") : null; })() : null,
-    h(MomentRemindLine, { m, characters }), m.music && h(MomentMusic, { music: m.music }), m.zy && h(MomentZy, { zy: m.zy }), m.tarot && h(MomentTarot, { tarot: m.tarot }), m.chatShot && h(MomentChatShot, { shot: m.chatShot }), m.poll && h(MomentPoll, { poll: m.poll, characters }), momLikers(m, profile).length > 0 && h("div", {
+momLikers(m, profile).length > 0 && h("div", {
       className: "flex items-center gap-1.5 mt-2",
       "data-wk": "molikers"
     }, h(IHeart, {
@@ -11661,18 +11664,19 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
     Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image ? (isImgRef(m.image)
       ? h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2.5 block active:opacity-80" }, h("img", { src: resolveImg(m.image), style: { maxWidth: 160, maxHeight: 160, borderRadius: 10, display: "block" } }))
       : h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2 flex items-center gap-2 px-3 py-2 active:opacity-70", style: { background: wxGrey(t), borderRadius: 10, border: "1px solid " + t.line } }, h(PGlyph, { k: "album", size: 16, color: t.fog }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "[图片] 点开看描述"))) : null,
-    m.location ? h(MomentLoc, { place: m.location }) : null,
-    h("div", { className: "flex items-center gap-4 mt-2" },
-      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, typeof timeAgoOn === "function" ? timeAgoOn(m.ts, m.mine ? null : m.characterId) : timeAgo(m.ts)),
-      h("span", { className: "flex-1" }),
-      h(MomentActions, { m, open: moreFor === m.id, setOpen: v => setMoreFor(v ? m.id : null), onLike: () => onLikeMoment(m.id), onComment: () => { setCommenting(m.id); setCReply(null); setCText(""); },
-        onTop: onTopMoment && m.mine ? () => onTopMoment(m.id) : null, onDelete: onDelMoment ? () => setDelId(m.id) : null })),
+    // 挂件在时间上面（同首页那份）
     h(MomentRemindLine, { m, characters }),
     m.music ? h(MomentMusic, { music: m.music }) : null,
     m.zy ? h(MomentZy, { zy: m.zy }) : null,
     m.tarot ? h(MomentTarot, { tarot: m.tarot }) : null,
     m.chatShot ? h(MomentChatShot, { shot: m.chatShot }) : null,
     m.poll ? h(MomentPoll, { poll: m.poll, characters }) : null,
+    m.location ? h(MomentLoc, { place: m.location }) : null,
+    h("div", { className: "flex items-center gap-4 mt-2" },
+      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, typeof timeAgoOn === "function" ? timeAgoOn(m.ts, m.mine ? null : m.characterId) : timeAgo(m.ts)),
+      h("span", { className: "flex-1" }),
+      h(MomentActions, { m, open: moreFor === m.id, setOpen: v => setMoreFor(v ? m.id : null), onLike: () => onLikeMoment(m.id), onComment: () => { setCommenting(m.id); setCReply(null); setCText(""); },
+        onTop: onTopMoment && m.mine ? () => onTopMoment(m.id) : null, onDelete: onDelMoment ? () => setDelId(m.id) : null })),
     // 赞和评论收进同一个灰底框，跟微信一样：上面一行赞，一道细线，下面是评论（她 2026-11-15「回复做个框」）
     (momLikers(m, profile).length || (m.comments && m.comments.length)) ? h("div", { "data-wk": "mocomments", className: "mt-2.5 rounded-lg px-3 py-2", style: { background: wxGrey(t) } },
       momLikers(m, profile).length ? h("div", { className: "flex items-center gap-1.5", style: (m.comments && m.comments.length) ? { paddingBottom: 6, marginBottom: 4, borderBottom: "1px solid " + t.line } : undefined }, h(IHeart, { size: 12, color: t.accent, filled: true }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, momLikers(m, profile).map(x => momentDisplayName(characters, x)).join("、"))) : null,
