@@ -1,4 +1,4 @@
-import {createBathroomVisual} from './bathroom-visual.mjs?v=fg-3eddbf35d67785d1';
+import {createBathroomVisual} from './bathroom-visual.mjs?v=fg-b9e0b36793432f20';
 import * as T from 'three';
 // Props and hands share the real placed surface; cancellation hides them in the same frame.
 export function createChoreVisual(avatar){

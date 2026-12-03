@@ -1,7 +1,7 @@
-import {deskWorkSurfaces} from '../work-contacts.mjs?v=fg-3eddbf35d67785d1';
-import {KEYBOARD} from '../work-contacts.mjs?v=fg-3eddbf35d67785d1';
-import {keyboard} from './work-room-kit.mjs?v=fg-3eddbf35d67785d1';
-import {createRoomKit,roomObstacles,roomSeat} from './room-kit.mjs?v=fg-3eddbf35d67785d1';
+import {deskWorkSurfaces} from '../work-contacts.mjs?v=fg-b9e0b36793432f20';
+import {KEYBOARD} from '../work-contacts.mjs?v=fg-b9e0b36793432f20';
+import {keyboard} from './work-room-kit.mjs?v=fg-b9e0b36793432f20';
+import {createRoomKit,roomObstacles,roomSeat} from './room-kit.mjs?v=fg-b9e0b36793432f20';
 
 const FLOOR=.08;
 // Footprints below also drive the rendered furniture, including its real chairs.

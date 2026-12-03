@@ -1,16 +1,16 @@
 import * as T from 'three';
-import './social.js?v=fg-3eddbf35d67785d1';
-import {findPath,walkable,segmentClear,floorHeight} from '../world.mjs?v=fg-3eddbf35d67785d1';
-import {stepRoute} from '../locomotion.mjs?v=fg-3eddbf35d67785d1';
-import {furniturePoint,furnitureSeat,HOME_PREP} from './home-catalog.mjs?v=fg-3eddbf35d67785d1';
-import {pairProgress} from './motion-profile.mjs?v=fg-3eddbf35d67785d1';
-import {dailyTaskAt} from './daily-workflow.mjs?v=fg-3eddbf35d67785d1';
-import {createKitchenPair} from './kitchen-pair.mjs?v=fg-3eddbf35d67785d1';
-import {INTIMATE,createIntimate} from './intimate.mjs?v=fg-3eddbf35d67785d1';
-import {REST_PAIRS,sofaPairs,restPlans,restKindFor,createRestPair} from './rest-pair.mjs?v=fg-3eddbf35d67785d1';
+import './social.js?v=fg-b9e0b36793432f20';
+import {findPath,walkable,segmentClear,floorHeight} from '../world.mjs?v=fg-b9e0b36793432f20';
+import {stepRoute} from '../locomotion.mjs?v=fg-b9e0b36793432f20';
+import {furniturePoint,furnitureSeat,HOME_PREP} from './home-catalog.mjs?v=fg-b9e0b36793432f20';
+import {pairProgress} from './motion-profile.mjs?v=fg-b9e0b36793432f20';
+import {dailyTaskAt} from './daily-workflow.mjs?v=fg-b9e0b36793432f20';
+import {createKitchenPair} from './kitchen-pair.mjs?v=fg-b9e0b36793432f20';
+import {INTIMATE,createIntimate} from './intimate.mjs?v=fg-b9e0b36793432f20';
+import {REST_PAIRS,sofaPairs,restPlans,restKindFor,createRestPair} from './rest-pair.mjs?v=fg-b9e0b36793432f20';
 
 
-import {pairSize,headPoint,pairSpacing,pairContact,nearHand,bonePoint,torsoPoint,shoulderPose,hugPose} from './pair-pose.mjs?v=fg-3eddbf35d67785d1';
+import {pairSize,headPoint,pairSpacing,pairContact,nearHand,bonePoint,torsoPoint,shoulderPose,hugPose} from './pair-pose.mjs?v=fg-b9e0b36793432f20';
 
 export const TOGETHER_LABELS=globalThis.CharDaySocial.labels;
 const mapId=m=>m.id||m.renderer;

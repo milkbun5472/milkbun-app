@@ -1,4 +1,4 @@
-import {createCovarianceRotation} from './covariance-rotation.mjs?v=fg-3eddbf35d67785d1';
+import {createCovarianceRotation} from './covariance-rotation.mjs?v=fg-b9e0b36793432f20';
 const rotation=createCovarianceRotation();
 export function fitRigid(rest,posed,ids){
  const x=[0,0,0],y=[0,0,0];for(const i of ids)for(let k=0;k<3;k++){x[k]+=rest[i*3+k]/ids.length;y[k]+=posed[i*3+k]/ids.length;}

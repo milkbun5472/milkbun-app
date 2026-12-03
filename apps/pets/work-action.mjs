@@ -1,5 +1,5 @@
-import {samplePetAction} from '../../art/pet-house/pet-action.mjs?v=fg-3eddbf35d67785d1';
-import {createParcelProp,disposeParcelProp} from './parcel-prop.mjs?v=fg-3eddbf35d67785d1';
+import {samplePetAction} from '../../art/pet-house/pet-action.mjs?v=fg-b9e0b36793432f20';
+import {createParcelProp,disposeParcelProp} from './parcel-prop.mjs?v=fg-b9e0b36793432f20';
 
 // Work facts own the clock and completion. This view only samples the current
 // stage; it never awards items, chooses a story, moves a pet or writes a save.

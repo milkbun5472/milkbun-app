@@ -1,8 +1,8 @@
-import {BASIN_USE} from './bathroom-layout.mjs?v=fg-3eddbf35d67785d1';
-import {findPath,walkable} from '../world.mjs?v=fg-3eddbf35d67785d1';
-import {furniturePoint} from './home-catalog.mjs?v=fg-3eddbf35d67785d1';
+import {BASIN_USE} from './bathroom-layout.mjs?v=fg-b9e0b36793432f20';
+import {findPath,walkable} from '../world.mjs?v=fg-b9e0b36793432f20';
+import {furniturePoint} from './home-catalog.mjs?v=fg-b9e0b36793432f20';
 
-import './social.js?v=fg-3eddbf35d67785d1';
+import './social.js?v=fg-b9e0b36793432f20';
 export const CHORES=globalThis.CharDaySocial.chores;
 export function choreIntent(slot){
  const text=String(slot?.deviation?.actual||slot?.title||'');

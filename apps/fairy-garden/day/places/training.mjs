@@ -1,6 +1,6 @@
-import {createRoomKit,roomObstacles,finishRoom} from './room-kit.mjs?v=fg-3eddbf35d67785d1';
-import {notebook} from './work-room-kit.mjs?v=fg-3eddbf35d67785d1';
-import {furnishRoom,seatedSpot,benchFlask} from './occupation-room-kit.mjs?v=fg-3eddbf35d67785d1';
+import {createRoomKit,roomObstacles,finishRoom} from './room-kit.mjs?v=fg-b9e0b36793432f20';
+import {notebook} from './work-room-kit.mjs?v=fg-b9e0b36793432f20';
+import {furnishRoom,seatedSpot,benchFlask} from './occupation-room-kit.mjs?v=fg-b9e0b36793432f20';
 const SIZE={w:16,d:14};
 const furniture=[
  {id:'gear-lockers',kind:'cabinet',x:-6.1,z:-5.2,w:2.7,d:.85,h:1.85,color:'#7f8f74',doors:4},

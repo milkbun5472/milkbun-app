@@ -1,4 +1,4 @@
-import {SHOP_CUSHIONS} from './furniture.mjs?v=fg-3eddbf35d67785d1';
+import {SHOP_CUSHIONS} from './furniture.mjs?v=fg-b9e0b36793432f20';
 import * as T from 'three';
 // Monthly names come from the text-shop catalogue. Small props occupy the shop's
 // left display shelves; all variants use generated geometry/text only.

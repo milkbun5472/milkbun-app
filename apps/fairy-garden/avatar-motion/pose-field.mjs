@@ -1,4 +1,4 @@
-import {evaluatePose} from './pose-weights.mjs?v=fg-3eddbf35d67785d1';
+import {evaluatePose} from './pose-weights.mjs?v=fg-b9e0b36793432f20';
 const attributesBySource=new WeakMap();
 export function install(q){
  const T=q.T,o=q.body,g=o.geometry,data=q.poseCurveData;

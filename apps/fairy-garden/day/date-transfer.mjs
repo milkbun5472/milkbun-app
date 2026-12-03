@@ -1,5 +1,5 @@
-import {findPath,walkable,segmentClear,floorHeight} from '../world.mjs?v=fg-3eddbf35d67785d1';
-import {stepRoute} from '../locomotion.mjs?v=fg-3eddbf35d67785d1';
+import {findPath,walkable,segmentClear,floorHeight} from '../world.mjs?v=fg-b9e0b36793432f20';
+import {stepRoute} from '../locomotion.mjs?v=fg-b9e0b36793432f20';
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function transferPlan(map,from){
  const id=map.id||map.renderer,a={...map.spawn},aRoute=findPath(from.a,a,id,[{...from.b,r:Math.min(.72,gap(from.a,from.b)*.85)}]);if(!aRoute)return null;

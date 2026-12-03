@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {emotionPose} from './emotion-pose.mjs?v=fg-3eddbf35d67785d1';
-import {dailyTaskPose} from './daily-motion.mjs?v=fg-3eddbf35d67785d1';
-import {pointToolAt} from './reach-hand.mjs?v=fg-3eddbf35d67785d1';
+import {emotionPose} from './emotion-pose.mjs?v=fg-b9e0b36793432f20';
+import {dailyTaskPose} from './daily-motion.mjs?v=fg-b9e0b36793432f20';
+import {pointToolAt} from './reach-hand.mjs?v=fg-b9e0b36793432f20';
 
 export const GUITAR_HOLD=[0,.14,0],GUITAR_STRUM=[.15,-.13,.093];
 
