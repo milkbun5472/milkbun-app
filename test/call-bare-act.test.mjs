@@ -9,4 +9,5 @@ assert(k.every(x => x.speech), "普通台词不动：" + JSON.stringify(k));
 const m = split("……手收紧了，呼吸带了点短促的微喘，看仔细了。");
 assert.deepEqual(m, [{ act: "手收紧了，呼吸带了点短促的微喘" }, { speech: "看仔细了。" }], JSON.stringify(m));
 assert(split("手机没电了")[0].speech, "手机不是手");
+for (const t of ["手动快点", "手拿开了", "手放好了，别乱动", "手别停着", "呼吸放慢了点", "指尖再往下一点", "眼神给我看着屏幕"]) assert(split(t).every(x => x.speech), "叫她做事的话是台词：" + t);
 console.log("ok call-bare-act");
