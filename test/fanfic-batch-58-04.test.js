@@ -42,12 +42,15 @@ test("两个累积层都封了顶（phone-data-layers：满了挤掉最旧的）
   //   这条守的是【闸还在】，不是那个数（见 no-space-caps-72-19）。
   assert.match(app, /const WALLET_LOG_KEEP = \d+;/);
   assert.match(app, /const nl = \[entry, \.\.\.log\]\.slice\(0, WALLET_LOG_KEEP\);/, "钱包流水还是只进不出");
-  assert.match(fic, /const FIC_KEEP = 150;/);
+  // ⚠️同人文这一摊 v90.67 起按【体积】封顶、不按篇数（她 2026-12-03）。
+  //   这条守的还是「闸还在」：真闸门是云同步那 50 MB，不是本机空间。
+  assert.match(fic, /const FIC_KEEP_BYTES = \d+ \* 1048576;/);
+  assert.match(fic, /const FIC_KEEP_MAX = \d+;/);
   // 受保护的不占额度
   const i = fic.indexOf("  function saveFics(list) {");
-  const seg = fic.slice(i, i + 700);
+  const seg = fic.slice(i, i + 900);
   assert.match(seg, /\(protectedFic\(f\) \? keep : pool\)\.push\(f\)/, "收藏的也被算进额度了");
-  assert.match(seg, /if \(pool\.length <= FIC_KEEP\) return saveJSON/);
+  assert.match(seg, /used \+= ficBytes\(f\)/, "没在按体积算");
   assert.match(seg, /return protectedFic\(f\) \|\| live\.has\(f\.id\)/);
 });
 

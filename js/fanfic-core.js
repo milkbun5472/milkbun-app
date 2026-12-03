@@ -328,7 +328,12 @@
   //   被改笔名，那个数就永远对不回来了（只进不出的老毛病）。
   const K_AUTHORS = "x_fanfic_authors";
   function loadAuthors() { const v = loadJSON(K_AUTHORS, []); return Array.isArray(v) ? v : []; }
-  function saveAuthors(list) { return saveJSON(K_AUTHORS, (Array.isArray(list) ? list : []).slice(0, 60)); }
+  // ⚠️这个数不是空间上限，是跑飞保险丝（她 2026-12-03：「都进 idb 了是不是可以不弄上限」）。
+  //   一位太太所有字段顶满也就五百字上下，一千位加起来还不到两兆；原来那个 60
+  //   省下的地方约等于零，换来的是她每写一批就悄悄少几位人——名册不只「＋ 请人」会涨，
+  //   存文那一步也会把新笔名落进来（upsertAuthor），所以写得多就填得快。
+  const AUTHOR_KEEP = 1000;
+  function saveAuthors(list) { return saveJSON(K_AUTHORS, (Array.isArray(list) ? list : []).slice(0, AUTHOR_KEEP)); }
   function authorName(a) { return String((a && a.name) || "").trim(); }
   // 落一位作者进库：已经有这个笔名就把空着的那几栏补上，不覆盖她原来的简介
   function upsertAuthor(a) {
@@ -625,17 +630,41 @@
   }
   function loadFics() { return loadJSON(K_FICS, []); }
   // 📚 累积层：满了挤掉最旧的（施工规则/phone-data-layers.md）。
-  // 每篇都带全文，不封顶的话几个月下来就是一座数据坟场。
+  // ⚠️按【体积】不按篇数（她 2026-12-03 问「都进 idb 了是不是可以不弄上限」）：
+  //   本机空间早就不是闸门了——x_fanfic_ 整摊在 IndexedDB 里。真闸门是云同步：
+  //   存档整坨当一行推上去，超过 50 MB 就连备份都断（js/cloud.js 那道门）。
+  //   所以这里守的是「同人文别把那点预算吃掉」；而一篇五百字的短篇和一篇二十章的
+  //   长连载按「篇」算一样重，本来就不对，原来那个 150 篇也因此又紧又不准。
   // 受保护的（收藏/自己写的/点过赞/在追的）一律不算进额度。
-  const FIC_KEEP = 150;
+  const FIC_KEEP_BYTES = 8 * 1048576;   // 不受保护的文留到这么多字节为止
+  const FIC_KEEP_MIN = 60;              // 哪怕全是长连载，也至少留这么多篇
+  const FIC_KEEP_MAX = 1200;            // 跑飞保险丝；正常走不到
+  function ficBytes(f) {
+    let n = String((f && f.title) || "").length;
+    ((f && f.chapters) || []).forEach(function (c) {
+      n += String((c && c.content) || "").length + String((c && c.endHook) || "").length;
+    });
+    return n * 2 + 400;                 // 中文一个字两字节，再给这一篇那些杂项字段留点
+  }
+  // ⚠️挤掉之前要出声（她 2026-12-03）：悄悄删掉她写的东西才是真毛病，不是那个数字。
+  //   这里只记一笔，由界面那一侧弹话；记完一次就取走，不会重复弹。
+  let _ficTrim = null;
+  function takeFicTrim() { const v = _ficTrim; _ficTrim = null; return v; }
   function saveFics(list) {
     const all = Array.isArray(list) ? list : [];
     const keep = [], pool = [];
     all.forEach(function (f) { (protectedFic(f) ? keep : pool).push(f); });
-    if (pool.length <= FIC_KEEP) return saveJSON(K_FICS, all);
-    const live = new Set(pool.slice().sort(function (a, b) {
+    const fresh = pool.slice().sort(function (a, b) {
       return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
-    }).slice(0, FIC_KEEP).map(function (f) { return f.id; }));
+    });
+    const live = new Set();
+    let used = 0;
+    fresh.forEach(function (f, i) {
+      used += ficBytes(f);
+      if (i < FIC_KEEP_MIN || (used <= FIC_KEEP_BYTES && live.size < FIC_KEEP_MAX)) live.add(f.id);
+    });
+    if (live.size === fresh.length) return saveJSON(K_FICS, all);
+    _ficTrim = { n: fresh.length - live.size };
     return saveJSON(K_FICS, all.filter(function (f) { return protectedFic(f) || live.has(f.id); }));
   }
   function loadCPs() { return loadJSON(K_CPS, []); }
@@ -3007,5 +3036,5 @@
     loadRP: loadRP, saveRP: saveRP, rpParas: rpParas, rpSentences: rpSentences, rpLeftPct: rpLeftPct, rpAuthorCardOf: rpAuthorCardOf, rpDevBand: rpDevBand, genRPStart: genRPStart, genRPTurn: genRPTurn, genRPEnding: genRPEnding, rpToFic: rpToFic, rpAuthorName: rpAuthorName, rpKnowLabel: rpKnowLabel
   };
   // 页面那一半（fanfic.js）要用的，原样递过去
-  window.FanficCore = { useState, FANFIC_ANTI_CLICHE, STYLE_FIDELITY_TAIL, FANFIC_ORGANIC_FORM, loadRead, markRead, K_SHARED_STYLES, FIC_TOKEN_MAX, FIC_PAPERS, FIC_PAPER_DEFAULT, ficPaper, PaperSwatch, ficPaperFor, ficPaperTheme, MIN_CHARS_MAX, minCharsFor, clampPerFic, loadCfg, saveCfg, labStylePresets, allStylePresets, styleTextForIds, activeStyleText, STYLE_LAB_AXES, STYLE_LAB_RECIPE, buildStyleLabPrompt, loadMe, saveMe, meProfile, loadAuthors, authorName, findAuthor, loadTabs, saveTabs, loadFics, saveFics, loadCPs, saveCPs, uid, exportFanficAudit, protectedFic, chatMaterialFor, stanceFor, loadCircle, circleFeud, rpAuthorName, ficHeat, ficHash, ficPenName, ficWords, cpLabel, ficMeProfile, cpChars, ficPenId, cnIndex, useEffect, setFicMe };
+  window.FanficCore = { useState, FANFIC_ANTI_CLICHE, STYLE_FIDELITY_TAIL, FANFIC_ORGANIC_FORM, loadRead, markRead, K_SHARED_STYLES, FIC_TOKEN_MAX, FIC_PAPERS, FIC_PAPER_DEFAULT, ficPaper, PaperSwatch, ficPaperFor, ficPaperTheme, MIN_CHARS_MAX, minCharsFor, clampPerFic, loadCfg, saveCfg, labStylePresets, allStylePresets, styleTextForIds, activeStyleText, STYLE_LAB_AXES, STYLE_LAB_RECIPE, buildStyleLabPrompt, loadMe, saveMe, meProfile, loadAuthors, authorName, findAuthor, loadTabs, saveTabs, loadFics, saveFics, takeFicTrim, loadCPs, saveCPs, uid, exportFanficAudit, protectedFic, chatMaterialFor, stanceFor, loadCircle, circleFeud, rpAuthorName, ficHeat, ficHash, ficPenName, ficWords, cpLabel, ficMeProfile, cpChars, ficPenId, cnIndex, useEffect, setFicMe };
 })();
