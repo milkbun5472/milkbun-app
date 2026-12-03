@@ -3334,6 +3334,11 @@ function Forum({
         !loadingC && waitingFloors > 0 && h("div", { "data-wk": "block", className: "mx-4 my-2 px-3 py-2", style: { borderRadius: 10, background: t.bg2, border: `1px dashed ${t.line}`, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, "还有 " + waitingFloors + (xhs ? " 条评论" : " 条回帖") + "会随着时间陆续出现"),
         !loadingC && list.length === 0 && h(Empty, { text: xhs ? "还没有评论" : "还没有楼层", sub: "点上面「更多回复」让大家来" }),
         list.map((cm, i) => floorRow(p, cm, i)),
+        // 楼底下也放一颗（她 2026-12-03「论坛看回复每次都要返回最上面才能继续生成很麻烦」）：跟顶上那颗是同一个动作、同一套字
+        list.length > 0 && !loadingC && h("div", { "data-wk": "fomorebottom", className: "flex justify-center", style: { padding: "14px 16px 18px" } },
+          h("button", { onClick: () => onMoreComments(p), disabled: moreC, className: "active:opacity-60 disabled:opacity-40",
+            style: { minHeight: 40, padding: "0 18px", borderRadius: 999, border: "1px solid " + (xhs ? FORUM_SKIN.line : t.line), background: "transparent", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: xhs ? FORUM_SKIN.link : t.tint } },
+            moreC ? "生成中…" : (waitingFloors > 0 ? (xhs ? "↻ 放出旧评论并生成" : "↻ 放出旧楼并生成") : (xhs ? "↻ 更多评论" : "↻ 更多回复")))),
         // 评论看完底下接「相关推荐」（她 2026-10-26）：同话题的其他笔记排成双列，点了就换到那一篇；不另花调用
         xhs ? (() => { const rel = (posts || []).filter(x => x && x.id !== p.id && x.fmt === "xhs" && forumVisible(x)).sort((a, b) => (b.board === p.board) - (a.board === p.board) || b.ts - a.ts).slice(0, 6);
           return rel.length ? h("div", { "data-wk": "foxhsrelated", style: { paddingBottom: 12 } }, h("div", { className: "px-4 pt-5" }, h(Eyebrow, null, "相关推荐")), xhsGrid(rel, "foxhsrelgrid")) : null; })() : null),
