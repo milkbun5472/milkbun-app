@@ -6045,6 +6045,12 @@ function gameChatSource(m) {
   return m.kind === "garden" || m.gameWorld ? "小世界 · 来源未记录" : "";
 }
 function gameChatText(m) {
+  // 拿给TA看的那件东西（shopask）：content 后半截是写给那个TA的提示（「她在问你的意见…别当客服念参数」），
+  //   卡片自己画、不露出来；转发、合并转发拿字的时候只要东西本身（她 2026-12-03 截图：转给别的角色，提示整段漏进气泡）
+  if (m && m.kind === "shopask" && m.ask && m.ask.name) {
+    const a = m.ask;
+    return "[分享了一件商品]《" + a.name + "》" + (a.desc ? "｜" + a.desc : "") + (a.price != null && isFinite(a.price) ? "｜¥" + a.price : "");
+  }
   const source = gameChatSource(m), text = String(m && m.content || "");
   return source ? "【" + source + "】" + text : text;
 }
