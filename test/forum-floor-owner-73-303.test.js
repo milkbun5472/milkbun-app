@@ -7,6 +7,7 @@ const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
 const cut = name => { const i = app.indexOf("const " + name + " = "); assert(i > 0, name); return app.slice(i, app.indexOf("\n  };", i) + 5).replace(/^const /, "var "); };
 const box = {
   characters: [], isForumCharAuthor: x => !!(x && String(x.authorType || "").startsWith("character")),
+  forumCharNamed: (pool, name) => { const c = (pool || []).find(x => x && x.name === name); return c ? { c, alt: false } : null; },   // 2026-12-03：认人也认小号，这里只认本名的简版
   forumCharIdentity: c => ({ authorName: c.name, authorHandle: c.name, authorType: "character" }),
   forumPublicNpcOf: x => ({ name: x.authorName || "路人", handle: "h", id: "npc" }),
   // 2026-12-02 署名是她的那条丢掉（forumHerSpeaks）：桩只认她在这份里的名字 Lisa
