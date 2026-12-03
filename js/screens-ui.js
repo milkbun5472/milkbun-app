@@ -2756,6 +2756,10 @@ function Forum({
   // 帖子正文里 @ 了她（角色、网友发的帖）
   (posts || []).forEach(p => { if (forumVisible(p) && p.authorType !== "me" && Array.isArray(p.mentions) && p.mentions.indexOf("me") >= 0 && Number(p.visibleAt || p.ts || 0) > forumNoticeEpoch)
     forumNotices.push({ id: "post:" + p.id, post: p, floorId: null, author: p, authorName: p.anon ? "匿名用户" : (p.authorName || "网友"), content: p.title || "", ts: Number(p.visibleAt || p.ts || 0), kind: "@了你" }); });
+  // 同一条只留一份（群友 2026-12-03：私信页顶上挂着一条「回复了你」，每切回去一次多一条一模一样的）：
+  //   同一个帖子在列表里出现了两份、或同一层里两条回复 id 一样，算出来的 id 就重了；React 遇到重复的 key，
+  //   切页时那一行删不掉，留在同一个滚动区里挂到了私信页上，切一次多一条
+  { const seenN = new Set(); for (let i = forumNotices.length - 1; i >= 0; i--) { if (seenN.has(forumNotices[i].id)) forumNotices.splice(i, 1); else seenN.add(forumNotices[i].id); } }
   forumNotices.sort((a, b) => b.ts - a.ts);
   // 「全部标为已读」记一道水位线（群友 2026-10-16：标完还剩 97 条）——原来一条一条记键、最多留 800 个，
   //   一口气标几百条时它们的时间戳全一样，裁到 800 是随手裁，剩下那截又成了没读。水位线以下的一律算读过。
@@ -3544,7 +3548,8 @@ function Forum({
   // ---- 私信列表 / 会话 ----
   function pmList() {
     const list = pms || [];
-    return h("div", { className: "flex-1 overflow-y-auto" },
+    // key 各挂各的：跟「回复我的」不共用同一个滚动区，那边的行切过来时整层换掉、带不过来（群友 2026-12-03）
+    return h("div", { key: "forum-pm", className: "flex-1 overflow-y-auto" },
       h("div", { className: "px-4 flex items-center gap-2 my-4" },
         h("button", { onClick: onRefreshPMs, disabled: gen && gen.forumPM === "refresh", className: "flex-1 py-2.5 active:opacity-70 disabled:opacity-40", style: { borderRadius: 8, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, gen && gen.forumPM === "refresh" ? "刷新中…" : "↻ 刷新 · 看看有没有人私信我"),
         // 清理（她 2026-09-01：「加一个清理可以清掉私信」）。
@@ -3596,8 +3601,8 @@ function Forum({
       h("button", { onClick: e => { e.stopPropagation(); if (!flw.includes(c.id)) onToggleFollow(c.id); }, className: "shrink-0 active:opacity-60", style: { minHeight: 32, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: flw.includes(c.id) ? t.fog : FORUM_SKIN.accent, border: "1px solid " + (flw.includes(c.id) ? t.line : FORUM_SKIN.accent), borderRadius: 999, padding: "4px 11px" } }, flw.includes(c.id) ? "互相关注" : "回关")));
   }
   function noticeList() {
-    if (cardLayout && noticeTab !== "cmt") return h("div", { className: "flex-1 overflow-y-auto" }, xhsNoticeTabs(), noticeTab === "like" ? xhsLikeList() : xhsFanList());
-    return h("div", { className: "flex-1 overflow-y-auto" },
+    if (cardLayout && noticeTab !== "cmt") return h("div", { key: "forum-notice-" + noticeTab, className: "flex-1 overflow-y-auto" }, xhsNoticeTabs(), noticeTab === "like" ? xhsLikeList() : xhsFanList());
+    return h("div", { key: "forum-notice", className: "flex-1 overflow-y-auto" },
       cardLayout && xhsNoticeTabs(),
       forumNotices.length === 0 && h(Empty, { text: "还没有人回复你", sub: "你发帖或在楼里说话后，新的直接回复会出现在这里" }),
       // 一键已读（群友 2026-10-11：「一边刷一边回已经都看过了，回复那边还显示都没看过」）
