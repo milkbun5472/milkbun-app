@@ -2096,7 +2096,7 @@
       ) : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6 } }, "本周无人露面——采访版空场。");
       // 没被抽中的人:列在下面，想看谁点谁，补出来的不占轮次
       const shown = (iv.entries || []).map(function (e) { return e.charId; });
-      const rest = (props.characters || []).filter(function (c) { return shown.indexOf(c.id) < 0; });
+      const rest = (props.autoCharacters || props.characters || []).filter(function (c) { return shown.indexOf(c.id) < 0; });
       if (rest.length) detail = h("div", null, detail,
         h("div", { style: { marginTop: 26, paddingTop: 14, borderTop: "1px solid " + t.line } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".05em", color: t.fog, marginBottom: 8 } }, "本期未采访"),
@@ -2142,7 +2142,7 @@
       return { voice: v, sec: ready ? raw : null, state: ready ? "ready" : (raw ? "broken" : "missing") };
     });
     const interviewedIds = new Set(((iv && iv.entries) || []).map(function (e) { return e.charId; }));
-    const missingInterviews = (props.characters || []).filter(function (c) { return !interviewedIds.has(c.id); });
+    const missingInterviews = (props.autoCharacters || props.characters || []).filter(function (c) { return !interviewedIds.has(c.id); });
     const pageIndex = pages.findIndex(function (p) { return p.key === currentPageKey; });
     if (detail && pageIndex >= 0) {
       const prev = pageIndex > 0 ? pages[pageIndex - 1] : null;
@@ -2338,7 +2338,8 @@
     function doGenerate() {
       if (!props.active) { props.toast("先在设置里配置好模型再出刊"); return; }
       window.Weekly.startGenerate({
-        active: props.active, characters: props.characters || [], groups: props.groups || [],
+        // 设置里关掉的人不进这一期（她 2026-12-03「周刊我关了测试宝但是采访还是有他」）：跟单独重写某一版同一份名单
+        active: props.active, characters: props.autoCharacters || props.characters || [], groups: props.groups || [],
         userName: userName, win: win, toast: props.toast
       });
     }
@@ -2347,7 +2348,8 @@
       if (!props.active) { props.toast("先在设置里配置好模型再补刊"); return; }
       if (window.Weekly.genState().busy) { props.toast("另一本还在装订，等它出刊后再补"); return; }
       window.Weekly.startGenerate({
-        active: props.active, characters: props.characters || [], groups: props.groups || [],
+        // 设置里关掉的人不进这一期（她 2026-12-03「周刊我关了测试宝但是采访还是有他」）：跟单独重写某一版同一份名单
+        active: props.active, characters: props.autoCharacters || props.characters || [], groups: props.groups || [],
         userName: userName, win: makeupWin, toast: props.toast
       });
     }
@@ -2355,7 +2357,7 @@
     if (view === "issue" && openId) {
       const iss = issues.find(function (x) { return x.id === openId; });
       if (iss) return h(IssueView, {
-        issue: iss, issues: issues, active: props.active, characters: props.characters || [], groups: props.groups || [],
+        issue: iss, issues: issues, active: props.active, characters: props.characters || [], autoCharacters: props.autoCharacters, groups: props.groups || [],
         userName: userName, toast: props.toast, onPatch: patchIssue, refreshBusy: gen.busy, onShoot: props.onShoot,
         onRefresh: doGenerate, onShelf: function () { setView("shelf"); },
         onBack: function () { setView(currentIssue && currentIssue.id === openId ? "cover" : "shelf"); }
