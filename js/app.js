@@ -24139,6 +24139,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             d = { ...d, userContact: { ...d.userContact, remark: was && String(was).trim() !== herForTa ? was : (d.userContact.name || userName(profile)) } };
           }
         } catch (e) {}
+        // 她给TA的备注漏进TA自己的手机（留言板 2026-12-03：「群聊里别人@char显示的是自己给他的备注 还有他自己微信名字也是备注」）：
+        //   备注只在她手机上。TA的微信名撞上它就换回本名；别人 @ 它的地方换成 @本名。她那一行（userContact）不动
+        try {
+          const herForTa = String(c0.remark || "").trim(), real = String(c0.name || "").trim();
+          if (d && herForTa && real && herForTa !== real) {
+            const { userContact: uc0, ...rest } = d;
+            let r = JSON.parse(JSON.stringify(rest).split("@" + herForTa).join("@" + real));
+            if (r.me && String(r.me.wechatName || "").trim() === herForTa) r.me = { ...r.me, wechatName: real };
+            d = uc0 !== undefined ? { ...r, userContact: uc0 } : r;
+          }
+        } catch (e) {}
       }
     }
     // ⚠️「看TA玩」那一路不归档：归档是为【整份覆盖】准备的（旧那份就此没了，先抽成时间线）。
