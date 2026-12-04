@@ -16230,7 +16230,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           const me = userName(meOf ? meOf(charId) : profile), norm = x => String(x || "").replace(/\s+/g, "");
           const out = [];
           parsed.momentChat.slice(0, 12).forEach(q => { const k = norm(q); if (k.length < 2) return; const m = rows.find(r => norm(r.content) === k) || rows.find(r => norm(r.content).indexOf(k) >= 0);
-            if (m && !out.some(o => o.text === m.content)) out.push({ me: m.role === "user", name: m.role === "user" ? me : (char.remark || char.name), text: String(m.content).slice(0, 200), ts: m.ts || 0 }); });
+            if (m && !out.some(o => o.text === m.content)) out.push({ me: m.role === "user", name: m.role === "user" ? me : (char.remark || char.name), text: String(m.content).slice(0, 200), ts: m.ts || 0, ...(m.kind === "emote" && m.url ? { emote: m.url, keyword: m.keyword || "" } : {}) }); });   // 表情包那一行带着图（群友 2026-12-04）
           return out.sort((a, b) => (a.ts || 0) - (b.ts || 0)).map(({ ts, ...x }) => x);
         })() : [];
         if (_mc.length >= 2) pMom(p => { const i = p.findIndex(x => x && x.characterId === charId && x.content === mo); if (i < 0) return p; const n = p.slice(); n[i] = { ...n[i], chatShot: { with: userName(meOf ? meOf(charId) : profile), lines: _mc } }; return n; });

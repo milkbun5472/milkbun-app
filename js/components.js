@@ -10549,8 +10549,15 @@ function MomentChatShot({ shot }) {
   return h("div", { "data-wk": "momchatshot", className: "w-full mt-2", style: { maxWidth: 260, borderRadius: 10, overflow: "hidden", border: "1px solid " + t.line, background: t.bg } },
     h("div", { style: { padding: "6px 10px", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.sub, textAlign: "center", borderBottom: "1px solid " + t.line, background: t.bg2 } }, shot.with || "聊天"),
     h("div", { style: { padding: "8px 8px 4px" } }, shot.lines.map((x, i) => h("div", { key: i, "data-wk": "momchatshotline", "data-me": x.me ? "0" : "1", className: "flex", style: { justifyContent: x.me ? "flex-start" : "flex-end", marginBottom: 5 } },
+      // 表情包那一行画成小图，不是一行「[表情] 摸摸」（群友 2026-12-04）
+      x.emote ? h(MomentChatShotEmote, { src: x.emote, alt: x.keyword || "" }) :
       h("div", { style: { maxWidth: "82%", padding: "5px 9px", borderRadius: 8, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, wordBreak: "break-word",
         background: x.me ? t.bg2 : (t.tint || t.accent), color: x.me ? t.ink : "#fff", border: x.me ? "1px solid " + t.line : "none" } }, (typeof transShow === "function" ? transShow(x.text) : x.text))))));
+}
+function MomentChatShotEmote({ src, alt }) {
+  const isKey = /^(img_|iv_)/.test(String(src || "")), kUrl = useIdbImgUrl(isKey ? src : null), url = isKey ? kUrl : src;
+  return url ? h("img", { "data-wk": "momchatshotemote", src: url, alt, loading: "lazy", style: { width: 64, height: 64, objectFit: "contain", borderRadius: 6 } })
+    : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#999" } }, "[表情] " + alt);
 }
 // 朋友圈里的塔罗卡（她 2026-11-18「把塔罗也可以分享朋友圈吧也做卡片」）：问的什么、几张牌（逆位倒着写）、收束一句；深色夜空底跟塔罗店一个调子
 function MomentTarot({ tarot }) {
