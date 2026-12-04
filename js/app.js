@@ -1892,15 +1892,27 @@ function App() {
   const maskRested = id => { try { if (!id) return false; const k = String(maskKeyOf(id) || "") || "main"; const c = (((prefsRef.current || {}).vclocks) || {})[k]; return !!(c && c.rest); } catch (e) { return false; } };
   // 收起来的人（她 2026-10-31：通讯录长按「收起来」）：档案、聊天都留着，但所有自己会动的活（主动私聊、朋友圈、日记、补账……）都停，安静待着
   const shelvedChar = id => !!(id && (characters || []).some(c => c && c.id === id && c.shelved));
+  // 还没跟他说过一句话：后台什么都不替他动（群友 2026-12-04：人设还在边写边存，一句没聊，日记日程就生成了一堆）。
+  //   单聊、线下、他在的群里，只要有一句是她说的就算聊过；配角不单聊、本来就活在群里，不归这一条
+  const neverTalked = id => {
+    if (!id) return false;
+    const c = (characters || []).find(x => x && x.id === id);
+    if (!c || c.npc) return false;
+    const mine = list => (Array.isArray(list) ? list : []).some(m => m && m.role === "user");
+    if (mine((chatsRef.current || {})[id])) return false;
+    if (((offlinesRef.current || {})[id] || []).some(s => s && mine(s.msgs))) return false;
+    return !(groupsRef.current || []).some(g => g && (g.memberIds || []).includes(id) && mine((groupChatsRef.current || {})[g.id]));
+  };
   // 「后台任务模型」选「无」只停走后台线路的那几样；主动私聊、日记、朋友圈这些是 TA 亲笔、走 TA 自己的线路，不归它管
   //   （她 2026-10-31「但是这俩都不是后台」）。免打扰里勾的「这段时间后台不跑」照旧全停——那一格自己写明了连日记朋友圈都停。
   const OWN_LINE_FEATURES = { proactive: 1, diary: 1, moments: 1, forum: 1, whisper: 1, capsule: 1, letter: 1, astroSign: 1, react: 1, groupChat: 1, listen: 1, watch: 1 };
-  const autoRefreshOn = (feature, charId) => !(OWN_LINE_FEATURES[feature] ? quietNow("bg") : bgOff()) && !maskRested(charId) && !shelvedChar(charId) && !(charId && BODY_NO_LIFE[feature] && (chatSettings[charId] || {}).bodyMode && !(chatSettings[charId] || {}).engineerEyes)
+  const autoRefreshOn = (feature, charId) => !(OWN_LINE_FEATURES[feature] ? quietNow("bg") : bgOff()) && !maskRested(charId) && !shelvedChar(charId) && !neverTalked(charId) && !(charId && BODY_NO_LIFE[feature] && (chatSettings[charId] || {}).bodyMode && !(chatSettings[charId] || {}).engineerEyes)
     && window.AutoRefreshPolicy.enabled(autoRefreshRef.current, feature, charId);
   // 后台活儿全停的那几道总闸，各是哪一道：说给人听的
   const autoBlockWhy = charId => quietNow("bg") ? "现在在「我的作息 · 免打扰」的时段里，勾了「这段时间后台不跑」：过了这段自己恢复"
     : maskRested(charId) ? "这个人认的那张面具在「先歇着」：后台什么都不动，时间也停着"
     : shelvedChar(charId) ? "这个人被收起来了：自己会动的活都停着，在通讯录里放出来就恢复"
+    : neverTalked(charId) ? "你还没跟 TA 说过一句话：后台先不替 TA 写日记、排日程这些，聊上第一句就开始"
     : "";
   const bgToastOn = () => loadJSON("x_bgToast", true) !== false;
   // AutoGate 的 key 里只有 id（"diary|c1"），名字每次渲染从角色表现取
