@@ -675,8 +675,8 @@
             ].map(([part, zh, g, ic, go]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: go, className: "active:opacity-70", style: { border: "none", background: "transparent", padding: "2px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#2b2230" } },
               h("span", { style: { width: 46, height: 46, borderRadius: 16, background: g, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 6px 14px -8px rgba(120,40,80,.6)" } }, ico(ic)),
               h("span", { style: { fontSize: FS(11.5), whiteSpace: "nowrap" } }, zh)))),
-          // 玩一玩（她 2026-12-04「既然都取了古风名字 界面要不要重做一下」→ 只改这一块）：一张宣纸底，跟上面粉色的拍照、小工具隔开；
-          //   分类是一排竖着挂的签条（选中那根长一截、顶上一枚朱印），玩法是两列竖长的书签：顶上一枚朱印一个字，竖排名字和一行小字，各用一种淡笺纸色
+          // 玩一玩（她 2026-12-04「既然都取了古风名字 界面要不要重做一下」→ 宣纸签条那版「有点不搭」→「换成现代古风元素」）：
+          //   新中式——跟上面小工具同一张白卡；分类横排，选中那个套一道细线月洞门；玩法两列，淡笺纸底、横排宋体名字、右上一枚描边小印、右下同一个字的大淡水印
           (() => {
             const PLAYS = [props.onTripCard && ["trip", "旅行", "排几站，每到一站收一张明信片", "旅", "#e6ecf1"],
               props.onMoviePlan && ["movie", "电影", "主演一部片：海报、剧照、台词", "影", "#ebe3e3"],
@@ -690,30 +690,26 @@
               props.onFashionPlan && ["fashion", "时装周", "走台、后台、街拍、上杂志", "裳", "#f1e2e3"],
               props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张", "历", "#e2e9ef"]].filter(Boolean);
             if (!PLAYS.length) return null;
-            const INK = "#3b3330", ZHU = "#b5453a", PAPER = "#f7f2e8";
-            // 竖排：一个字一行往下摞（不靠 writing-mode——有的字体没有竖排字形，字会叠在一起）
-            const vt = (str, st) => h("span", { style: Object.assign({ display: "inline-flex", flexDirection: "column", alignItems: "center", lineHeight: 1.12 }, st) }, Array.from(String(str)).map((c, q) => h("span", { key: q }, c)));
-            const seal = (ch, size) => h("span", { style: { display: "inline-flex", alignItems: "center", justifyContent: "center", width: size, height: size, borderRadius: 3, background: ZHU, color: "#fbf3ea", fontSize: FS(size * 0.55), fontWeight: 700, fontFamily: "'Songti SC','STSong','Noto Serif SC',serif", boxShadow: "inset 0 0 0 1.5px rgba(251,243,234,.55)" } }, ch);
+            const INK = "#3b3330", ZHU = "#b5574a", SERIF = "'Songti SC','STSong','Noto Serif SC',serif";
             const shown = PLAYS.filter(x => playTab === "all" || (PLAY_GROUP[x[0]] || "all") === playTab);
-            return h("div", { key: "play", "data-wk": "camplay", style: { margin: "20px 0 0", padding: "14px 12px 16px", borderRadius: 18, background: PAPER, border: "1px solid rgba(59,51,48,.1)", color: INK, fontFamily: "'Songti SC','STSong','Noto Serif SC',serif" } },
-              h("div", { style: { display: "flex", alignItems: "flex-start", gap: 10 } },
-                h("div", { style: { padding: "4px 0", color: INK } }, vt("玩一玩", { fontSize: FS(15), fontWeight: 700, lineHeight: 1.25 })),
-                // 签条：挂在一根细横杆上
-                h("div", { "data-wk": "camplaytabs", style: { flex: 1, display: "flex", justifyContent: "flex-end", gap: 8, borderTop: "1.5px solid rgba(59,51,48,.35)", paddingRight: 4 } },
+            return h("div", { key: "play", "data-wk": "camplay", style: { margin: "20px 0 0", padding: "14px 12px 14px", borderRadius: 22, background: "#fff", boxShadow: "0 10px 26px -18px rgba(160,60,110,.5)", color: INK } },
+              h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px" } },
+                h("div", { style: { fontSize: FS(15), fontWeight: 700, letterSpacing: ".2em", fontFamily: SERIF } }, "玩一玩"),
+                h("div", { "data-wk": "camplaytabs", style: { display: "flex", gap: 2 } },
                   PLAY_TABS.map(([id, zh]) => { const on = playTab === id;
+                    // 月洞门：上圆下方的细线门框，选中的才有
                     return h("button", { key: id, "data-wk": "camplaytab", "data-part": id, "data-on": on ? "1" : "0", onClick: () => setPlayTab(id), className: "active:opacity-70",
-                      style: { position: "relative", width: 36, height: on ? 84 : 64, padding: on ? "20px 0 6px" : "10px 0 6px", border: "1px solid " + (on ? "rgba(59,51,48,.4)" : "rgba(59,51,48,.15)"), borderTop: "none", borderRadius: "0 0 4px 4px", background: on ? "#fffdf7" : "rgba(255,255,255,.35)", color: on ? INK : "rgba(59,51,48,.45)", fontFamily: "inherit" } },
-                      on ? h("span", { style: { position: "absolute", top: 6, left: "50%", marginLeft: -4, width: 8, height: 8, borderRadius: 2, background: ZHU } }) : null,
-                      vt(zh, { width: "100%", fontSize: FS(14), fontWeight: on ? 700 : 400, lineHeight: 1.3 })); }))),
-              h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 14 } },
+                      style: { minWidth: 46, minHeight: 42, padding: "8px 8px 6px", border: on ? "1px solid rgba(181,87,74,.55)" : "1px solid transparent", borderRadius: "999px 999px 4px 4px", background: on ? "rgba(181,87,74,.06)" : "transparent", color: on ? ZHU : "rgba(59,51,48,.42)", fontSize: FS(on ? 14 : 13), fontWeight: on ? 700 : 400, letterSpacing: ".1em", fontFamily: SERIF } }, zh); }))),
+              h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 } },
                 shown.map(([part, zh, sub, ch, bg]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
-                  style: { position: "relative", padding: "12px 12px 11px", border: "1px solid rgba(59,51,48,.12)", borderRadius: 6, background: bg, color: INK, display: "flex", flexDirection: "column", gap: 10, textAlign: "left", fontFamily: "inherit", boxShadow: "0 6px 14px -12px rgba(59,51,48,.6)" } },
-                  // 上半：右边一枚朱印，朱印底下竖排名字；左边空着像书签的留白
-                  h("div", { style: { display: "flex", justifyContent: "flex-end", minHeight: 76 } },
-                    h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 6 } },
-                      seal(ch, 28),
-                      vt(zh, { fontSize: FS(15.5), fontWeight: 700, lineHeight: 1.18 }))),
-                  h("div", { style: { fontSize: FS(11), lineHeight: 1.55, color: "rgba(59,51,48,.62)", borderTop: "1px solid rgba(59,51,48,.12)", paddingTop: 7 } }, sub)))));
+                  style: { position: "relative", overflow: "hidden", minHeight: 104, padding: "14px 12px 12px", border: "none", borderRadius: 14, background: bg, color: INK, textAlign: "left", display: "flex", flexDirection: "column", justifyContent: "space-between" } },
+                  // 右下一个大淡水印字
+                  h("span", { "aria-hidden": "true", style: { position: "absolute", right: -6, bottom: -18, fontSize: FS(72), lineHeight: 1, fontFamily: SERIF, fontWeight: 700, color: "rgba(59,51,48,.07)", pointerEvents: "none" } }, ch),
+                  h("div", { style: { position: "relative", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 6 } },
+                    h("div", { style: { fontSize: FS(16.5), fontWeight: 700, letterSpacing: ".08em", fontFamily: SERIF } }, zh),
+                    // 描边小印
+                    h("span", { style: { flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", width: 22, height: 22, borderRadius: 3, border: "1.2px solid " + ZHU, color: ZHU, fontSize: FS(12), fontWeight: 700, fontFamily: SERIF } }, ch)),
+                  h("div", { style: { position: "relative", fontSize: FS(11), lineHeight: 1.55, color: "rgba(59,51,48,.6)", marginTop: 14, paddingRight: 18 } }, sub)))));
           })(),
           roll.length ? rollSection(false) : null),
         h("input", { ref: hubFileRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; setBg(URL.createObjectURL(f)); setMode("live"); setPanel(""); } }));
