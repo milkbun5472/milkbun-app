@@ -140,6 +140,13 @@
     // 舞会：象牙白底、玫瑰木色（实色）
     ball: { bg: "#f5f0ec", card: "#fff", ink: "#33282d", sub: "#958890", accent: "#8c5a6b", grad: "#8c5a6b", line: "rgba(51,40,45,.12)", soft: "rgba(140,90,107,.09)", inputBg: "transparent", glow: "rgba(80,40,55,.25)", shadow: "rgba(80,40,55,.3)", flat: true, dark: false,
       hero: "#5b3a48" },
+    // 一张接一张那几个玩法（寻物、觅食、打一天工、戏班、颁奖典礼、约拍）：浅底、一个灰调强调色（实色）
+    ser_hunt: { bg: "#f1f3f5", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#5c7385", grad: "#5c7385", line: "rgba(45,42,40,.12)", soft: "#5c738514", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#5c7385" },
+    ser_food: { bg: "#f7f1ea", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#a1734f", grad: "#a1734f", line: "rgba(45,42,40,.12)", soft: "#a1734f14", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#a1734f" },
+    ser_work: { bg: "#f2f4ee", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#6b7d5c", grad: "#6b7d5c", line: "rgba(45,42,40,.12)", soft: "#6b7d5c14", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#6b7d5c" },
+    ser_opera: { bg: "#f6efec", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#8a3f3f", grad: "#8a3f3f", line: "rgba(45,42,40,.12)", soft: "#8a3f3f14", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#8a3f3f" },
+    ser_award: { bg: "#f5f1e8", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#8a7140", grad: "#8a7140", line: "rgba(45,42,40,.12)", soft: "#8a714014", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#8a7140" },
+    ser_shoot: { bg: "#f1f1f3", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#4f4f5c", grad: "#4f4f5c", line: "rgba(45,42,40,.12)", soft: "#4f4f5c14", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#4f4f5c" },
     // 巡演：复古红丝绒——酒红丝绒幕布、老剧院的铜金色灯（她 2026-12-01「这个配色好土啊」→ 挑了复古红丝绒）
     tour: { bg: "#170a0d", card: "rgba(255,255,255,.04)", ink: "#f2e6d8", sub: "rgba(242,230,216,.58)", accent: "#c9925a", grad: "#c9925a", line: "rgba(242,230,216,.12)", soft: "rgba(201,146,90,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
       hero: "#5a1622" },

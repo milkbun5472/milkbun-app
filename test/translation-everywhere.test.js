@@ -19,6 +19,8 @@ const ALLOW = new Set([
   "components.js music.title",   // 聊天里那张歌曲卡
   // 进画／入书共用一页，页面上的固定说法放进了配置（PAINT_CFG / BOOK_CFG）：是界面自己的标签，不是谁写给她看的字（2026-12-04）
   "camera-story.js C.outTab", "camera-story.js C.wrapT", "camera-story.js C.heroK", "camera-story.js C.heroT", "camera-story.js C.cost", "camera-story.js C.doneT",
+  // 一张接一张那几个玩法共用一页，固定说法放在 SERIES_UI 里：界面自己的标签（2026-12-04）
+  "camera-story.js U.listT", "camera-story.js U.sideZh", "camera-story.js U.wrapT", "camera-story.js U.heroK", "camera-story.js U.heroT",
   // 例："xxx.js item.text" —— 写清为什么不是写给她看的字
   // 桌面装饰上的照片说明是她自己写的，原样摆、不挂翻译（她 2026-12-01「我自己写的英文为啥也有译文 去掉吧」）
   "components.js caption",
