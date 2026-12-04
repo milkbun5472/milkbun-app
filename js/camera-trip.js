@@ -134,6 +134,9 @@
     // 入书：旧书房的深棕木色、书页的米黄（实色）
     book: { bg: "#2e221c", card: "rgba(255,255,255,.04)", ink: "#f1e7d6", sub: "rgba(241,231,214,.6)", accent: "#d9b97a", grad: "#d9b97a", line: "rgba(241,231,214,.14)", soft: "rgba(217,185,122,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
       hero: "#4a3a31" },
+    // 漫展：浅藕紫底、深紫灰字（实色）
+    cos: { bg: "#f4f0f6", card: "#fff", ink: "#2f2a36", sub: "#8b8396", accent: "#8a6aa3", grad: "#8a6aa3", line: "rgba(47,42,54,.12)", soft: "rgba(138,106,163,.09)", inputBg: "transparent", glow: "rgba(60,40,80,.25)", shadow: "rgba(60,40,80,.3)", flat: true, dark: false,
+      hero: "#6f5a83" },
     // 巡演：复古红丝绒——酒红丝绒幕布、老剧院的铜金色灯（她 2026-12-01「这个配色好土啊」→ 挑了复古红丝绒）
     tour: { bg: "#170a0d", card: "rgba(255,255,255,.04)", ink: "#f2e6d8", sub: "rgba(242,230,216,.58)", accent: "#c9925a", grad: "#c9925a", line: "rgba(242,230,216,.12)", soft: "rgba(201,146,90,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
       hero: "#5a1622" },

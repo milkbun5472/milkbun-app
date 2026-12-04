@@ -11,6 +11,22 @@ function streamLearned(p) { try { const a = typeof loadJSON === "function" ? loa
 function streamOffFor(p) { return !!(p && (p.streamMode === "off" || streamLearned(p))); }
 function streamLearnOff(p) { try { const a = (typeof loadJSON === "function" && loadJSON("x_noStream", [])) || []; const k = streamKey(p); if (Array.isArray(a) && a.indexOf(k) < 0 && typeof saveJSON === "function") saveJSON("x_noStream", a.concat([k]).slice(-50)); } catch (e) {} }
 function streamForget(p) { try { const a = (typeof loadJSON === "function" && loadJSON("x_noStream", [])) || []; if (typeof saveJSON === "function") saveJSON("x_noStream", (Array.isArray(a) ? a : []).filter(k => k !== streamKey(p))); } catch (e) {} }
+// 流式当【传输方式】用，不只是为了打字机效果（她 2026-12-04：聊天回复一直「请求超时」，
+//   调用记录上耗时正好 180.0 秒——那是总时限闸门掐的，不是网断了）。
+//   「一次给完」要整段写完才回第一个字节，思考型模型先在心里想几分钟，想＋写必须全挤进那个
+//   总时限，所以输出短的来得及、长的次次挂，看着就是「有时候好有时候不好」。
+//   流式的判据是「多久没有新东西来」，中途一直有字就不算断，写多久都行——她那张调用记录里
+//   同一条线路同一个模型，走流式的日记 60.3 秒写完 14,358 字，一次给完的聊天顶满 180 秒挂掉。
+//   所以调用方没要增量也照走流式：引擎自己收完，再一次性把整段交回去，调用方拿到的东西一模一样。
+// ⚠️只在这一处判（施工规则/one-public-mechanism）：单聊、群聊、线下、通话、日记、情侣空间留言
+//   全部从 callAI 过；各写一份的话下次只改得动其中一处。
+//   想单独退回一次给完：线路上手动「关掉」流式，或 opts.streamTransport = false。
+function streamOk(p, opts) {
+  if (opts && opts.streamTransport === false) return false;
+  // ⚠️这里不许判 opts.stream === false：调用方传 false 的意思是「我不要增量回调」，
+  //   不是「不许走流式」。聊天那一枪就是 stream: _engineerChat，普通角色恒为 false。
+  return !!(opts && (opts.stream || opts.onDelta)) || routeCanStream(p);
+}
 function routeCanStream(p) {
   if (!p || typeof p !== "object") return false;
   if (typeof streamOffFor === "function" && streamOffFor(p)) return false;
@@ -584,7 +600,15 @@ async function pumpSSE(r, opts, consume, hooks) {
   //   有的中转那段时间一个字节都不发，长文想上两三分钟很常见——那不是断线。开头只来几个小包（role、空 delta）也还算没开始；
   //   真流起来（收过 2KB 以上）以后照旧 90 秒判断线
   //   ⚠️只给写长文的那几枪（LONG_WRITE，总时限给到 5 分钟以上的）；平时聊天回一句，中转真断了还是 90 秒就报，不让人干等 5 分钟
-  const FIRST_SILENCE_MS = (opts && opts.streamFirstSilenceMs) || (opts && opts.timeout >= 300000 ? 300000 : SILENCE_MS);
+  // 首字节这一段分两种人（她 2026-12-04）：通话那种边收边念的有人正听着，断了要早点说，照旧 90 秒；
+  //   缓冲着收、收完才一次性拼气泡的那几枪没人盯着增量，思考型模型想的那几分钟一个字都不吐，
+  //   90 秒会把「还在想」错判成「断线」——给到 3 分钟。真流起来（收过 2KB）以后两种都照旧 90 秒。
+  const _liveDelta = !!(opts && typeof opts.onDelta === "function");
+  // 调用方自己点了名多久算断（streamSilenceMs），就连首字节也听它的——不许在它头上再加一道下限。
+  const _saidSilence = !!(opts && opts.streamSilenceMs);
+  const FIRST_SILENCE_MS = (opts && opts.streamFirstSilenceMs)
+    || (opts && opts.timeout >= 300000 ? 300000
+      : (_liveDelta || _saidSilence ? SILENCE_MS : Math.max(SILENCE_MS, 180000)));
   let gotBytes = 0;
   const TOTAL_MS = (opts && opts.streamTotalMs) || 600000;
   const t0 = Date.now();
@@ -877,7 +901,7 @@ if (typeof window !== "undefined") window.CallLog = CallLog;
 // 「在干嘛」认不出来时按【是谁叫的】认（她 2026-10-09：「其他的也来慢慢补吧」）：
 //   一百多处调用不一处处手写，在进 callAI／runProbe 那一刻看一眼调用栈——先认函数名，再认文件。
 //   新加一处调用、表里没有，就显示「其他」；看见哪个常出现就往这两张表里补一行。
-const CALL_FN_LABEL = Object.freeze({"generateEssay": "日记·随记", "saveTemperamentAnchors": "写性格·定锚", "onDuelChat": "集邮·对局时聊天", "cameraGenFit": "相机·配一套衣服", "cameraWriteShot": "相机·写一版画面", "cameraLook": "相机·给TA看", "cameraShare": "相机·发给TA", "tripPlan": "相机·旅行排行程", "tripCard": "相机·旅行明信片", "tripMore": "相机·旅行回信／手账", "moviePlan": "相机·电影剧本", "moviePoster": "相机·电影海报", "movieScene": "相机·电影剧照", "moviePremiere": "相机·电影首映", "worldsPlan": "相机·平行人生", "worldCard": "相机·平行人生写真", "worldMore": "相机·平行人生", "driftShot": "相机·漂流相机", "driftReshoot": "相机·漂流相机重拍", "driftDevelop": "相机·漂流相机冲洗", "tourPlan": "相机·巡演排期", "adPlan": "相机·代言策划", "fashionPlan": "相机·时装周策划", "calPlan": "相机·月历策划", "paintPlan": "相机·进画策划", "paintRoom": "相机·进画一幅", "paintWrap": "相机·进画出画廊", "bookPlan": "相机·入书策划", "bookChapter": "相机·入书一章", "bookWrap": "相机·入书合上书", "calMonth": "相机·月历一页", "fashionStage": "相机·时装周一站", "adShot": "相机·代言一张", "adWrap": "相机·代言收工", "tourStop": "相机·巡演一站", "tourFinale": "相机·巡演谢幕", "showPlan": "相机·真人秀策划", "showGenres": "相机·真人秀想题材", "showEp": "相机·真人秀一期", "showFinale": "相机·真人秀告白夜", "onGenAlt": "小号房·起小号", "onGenPatSig": "拍一拍后缀", "replyDrawerMine": "情侣空间·抽屉回信", "peekDailyEnsure": "查手机·日常联系人", "writeBdayLetter": "生日信", "openBdayPlan": "生日计划", "suggestGroupName": "起群名", "drawLuckyChat": "幸运字符", "stampBeg": "集邮·生日池讨卡", "stampWriteSmall": "集邮·写小卡", "stampWriteSSR": "集邮·写 SSR", "stampInner": "集邮·SSR 换他视角重读", "stampExtra": "集邮·加一面", "stampReshot": "集邮·重拍", "stampPoke": "集邮·戳卡面", "genMyWeek": "我的一周", "regenCharAlt": "论坛·重起小号", "askForumWechat": "论坛·要微信", "spaceHomeTa": "情侣空间·TA 动手", "spaceBookTa": "情侣空间·TA 动笔", "collageArrange": "拼贴·TA 摆", "collageLook": "拼贴·TA 看看动几下", "collageChoose": "拼贴·TA 挑一个", "collageDraft": "拼贴·TA 起稿", "tripBookSearch": "旅行·查机票酒店", "comicFromMessages": "聊天变漫画", "coverCopy": "封面上的字", "studioShoot": "照相馆·拍", "replyToQA": "情侣问答·回答", "pickEmoteNine": "表情包·挑九宫格", "pickMyEmoteNine": "表情包·挑我的九宫格", "extractMemories": "记忆·提取", "extractGroupMemories": "记忆·群聊提取", "splitMemoryToEntries": "记忆·拆条", "generateRelation": "生成关系", "generateMyNpc": "生成我的配角", "generateNpcs": "生成配角", "generateNpc": "生成配角", "generateOfflineGroup": "群线下", "oocAsk": "场外问一句", "oocAskGroup": "群里场外问一句", "generateDiary": "日记", "gachaRedeem": "抽卡兑换", "mkThread": "查手机·聊天记录", "desireTendAllToday": "念头", "sendForumPM": "论坛私信", "openAnon": "匿名提问", "makeupOpen": "和好间", "callSend": "通话", "askYesNo": "问TA答不答应", "askAnonMe": "匿名提问", "_replyTurn": "聊天回复", "wearMatch": "穿搭", "watchKnock": "一起看", "unlinkCouple": "解除情侣", "tripPlanGen": "旅行行程", "summarizeChatRoom": "小房间小结", "schedMaybeSelfRevise": "日程自己改", "runProbeRetry": "重试", "routeWorld": "地图路线", "rerollCoupleQA": "情侣问答", "requestKinshipRaise": "亲属卡加额度", "replyGroup": "群聊", "refreshAnonPersona": "匿名主页", "reactToUserMoment": "回你的朋友圈", "radioAsk": "电台", "pinWishAsChar": "愿望板", "openAnonBox": "匿名箱", "observeRelationshipBShadow": "关系观察", "notifyChapterToChars": "同人文通知", "myClosetGen": "我的衣柜", "momentReplies": "朋友圈评论", "makeupSay": "和好间", "leaveInCoupleSpace": "情侣空间留言", "leaveAtHis": "去TA那儿留言", "ifOpen": "另一种我们", "ifAdvance": "另一种我们", "handPhoneTo": "给TA看手机", "generateTemperamentDraft": "写性格", "genWorldNodes": "地图", "genWorld": "地图", "genWhisper": "悄悄话", "genWeekSpend": "一周消费", "genWatchSession": "一起看", "genWalletProfile": "钱包档案", "genTimelineMusing": "时光轴感慨", "genTakeout": "外卖", "genSnoop": "查手机", "genShop": "购物", "genScheduleWeek": "一周日程", "genScheduleDay": "日程", "genPollVotes": "群投票", "genPhoneApp": "查手机", "genPhoneAll": "查手机", "genNetizenQ": "网友提问", "genMoment": "朋友圈", "genLetterReply": "情书回信", "genGiftThought": "礼物心声", "genExDiaryReply": "交换日记", "genDwellPlace": "去处", "genDateOutfits": "约会穿搭", "genDailySpend": "每日消费", "genCoupleRecall": "情侣回忆", "genCoupleLetter": "情书", "genCoupleDisc": "情侣唱片", "genClosetMore": "衣柜", "genCharPlaylist": "TA的歌单", "genCarrySection": "随身物品", "genCarryAll": "随身物品", "genCalMonth": "日历", "genAnonMe": "匿名主页", "gazeCall": "Ta 眼里", "gardenPlantGen": "种花", "ensureCharForumMeta": "论坛主页", "endCall": "通话小结", "desireMuseFor": "念头", "decidePayLater": "代付", "decideGroupPayLater": "群代付", "charReceiveGiftReact": "收到礼物", "brewAnonPool": "匿名箱", "blockedReaction": "拉黑反应", "backfillMemEmotion": "记忆补情绪", "autoForumForChar": "论坛发帖", "autoBuryCapsuleForChar": "时光胶囊", "astroSignSweep": "星盘", "askAnon": "匿名提问", "answerCoupleQA": "情侣问答", "_pageTheme": "页面配色", "summarizeGroup": "总结群聊", "summarizeChatBlock": "总结聊天", "summarizeChat": "总结聊天", "scenePhotoBrief": "线下照片", "offlineSummaryCall": "线下小结", "offlineRewriteScene": "线下改写", "naiTagsFor": "生图标签", "jpKanaReading": "日文注音", "generateDiaryComment": "日记评论", "_transModel": "翻译", "probeAs": "直播", "probeMany": "直播", "askStranger": "刷视频", "probeStranger": "刷视频", "onSummarizePin": "回忆卡", "onRecall": "回忆卡", "onConnect": "电台", "onStudio": "电台", "onWheelReact": "转盘", "phoneCalendarFor": "查手机·日历", "genForumBoard": "论坛", "loadForumComments": "论坛评论", "genMoreComments": "论坛评论", "refreshForumPMs": "论坛私信", "startForumPM": "论坛私信", "forumMineTick": "论坛", "genRepliesToMe": "论坛回复", "genForumSearch": "论坛搜索"});
+const CALL_FN_LABEL = Object.freeze({"generateEssay": "日记·随记", "saveTemperamentAnchors": "写性格·定锚", "onDuelChat": "集邮·对局时聊天", "cameraGenFit": "相机·配一套衣服", "cameraWriteShot": "相机·写一版画面", "cameraLook": "相机·给TA看", "cameraShare": "相机·发给TA", "tripPlan": "相机·旅行排行程", "tripCard": "相机·旅行明信片", "tripMore": "相机·旅行回信／手账", "moviePlan": "相机·电影剧本", "moviePoster": "相机·电影海报", "movieScene": "相机·电影剧照", "moviePremiere": "相机·电影首映", "worldsPlan": "相机·平行人生", "worldCard": "相机·平行人生写真", "worldMore": "相机·平行人生", "driftShot": "相机·漂流相机", "driftReshoot": "相机·漂流相机重拍", "driftDevelop": "相机·漂流相机冲洗", "tourPlan": "相机·巡演排期", "adPlan": "相机·代言策划", "fashionPlan": "相机·时装周策划", "calPlan": "相机·月历策划", "paintPlan": "相机·进画策划", "paintRoom": "相机·进画一幅", "paintWrap": "相机·进画出画廊", "cosPlan": "相机·漫展策划", "cosShot": "相机·漫展一张", "cosWrap": "相机·漫展散场", "bookPlan": "相机·入书策划", "bookChapter": "相机·入书一章", "bookWrap": "相机·入书合上书", "calMonth": "相机·月历一页", "fashionStage": "相机·时装周一站", "adShot": "相机·代言一张", "adWrap": "相机·代言收工", "tourStop": "相机·巡演一站", "tourFinale": "相机·巡演谢幕", "showPlan": "相机·真人秀策划", "showGenres": "相机·真人秀想题材", "showEp": "相机·真人秀一期", "showFinale": "相机·真人秀告白夜", "onGenAlt": "小号房·起小号", "onGenPatSig": "拍一拍后缀", "replyDrawerMine": "情侣空间·抽屉回信", "peekDailyEnsure": "查手机·日常联系人", "writeBdayLetter": "生日信", "openBdayPlan": "生日计划", "suggestGroupName": "起群名", "drawLuckyChat": "幸运字符", "stampBeg": "集邮·生日池讨卡", "stampWriteSmall": "集邮·写小卡", "stampWriteSSR": "集邮·写 SSR", "stampInner": "集邮·SSR 换他视角重读", "stampExtra": "集邮·加一面", "stampReshot": "集邮·重拍", "stampPoke": "集邮·戳卡面", "genMyWeek": "我的一周", "regenCharAlt": "论坛·重起小号", "askForumWechat": "论坛·要微信", "spaceHomeTa": "情侣空间·TA 动手", "spaceBookTa": "情侣空间·TA 动笔", "collageArrange": "拼贴·TA 摆", "collageLook": "拼贴·TA 看看动几下", "collageChoose": "拼贴·TA 挑一个", "collageDraft": "拼贴·TA 起稿", "tripBookSearch": "旅行·查机票酒店", "comicFromMessages": "聊天变漫画", "coverCopy": "封面上的字", "studioShoot": "照相馆·拍", "replyToQA": "情侣问答·回答", "pickEmoteNine": "表情包·挑九宫格", "pickMyEmoteNine": "表情包·挑我的九宫格", "extractMemories": "记忆·提取", "extractGroupMemories": "记忆·群聊提取", "splitMemoryToEntries": "记忆·拆条", "generateRelation": "生成关系", "generateMyNpc": "生成我的配角", "generateNpcs": "生成配角", "generateNpc": "生成配角", "generateOfflineGroup": "群线下", "oocAsk": "场外问一句", "oocAskGroup": "群里场外问一句", "generateDiary": "日记", "gachaRedeem": "抽卡兑换", "mkThread": "查手机·聊天记录", "desireTendAllToday": "念头", "sendForumPM": "论坛私信", "openAnon": "匿名提问", "makeupOpen": "和好间", "callSend": "通话", "askYesNo": "问TA答不答应", "askAnonMe": "匿名提问", "_replyTurn": "聊天回复", "wearMatch": "穿搭", "watchKnock": "一起看", "unlinkCouple": "解除情侣", "tripPlanGen": "旅行行程", "summarizeChatRoom": "小房间小结", "schedMaybeSelfRevise": "日程自己改", "runProbeRetry": "重试", "routeWorld": "地图路线", "rerollCoupleQA": "情侣问答", "requestKinshipRaise": "亲属卡加额度", "replyGroup": "群聊", "refreshAnonPersona": "匿名主页", "reactToUserMoment": "回你的朋友圈", "radioAsk": "电台", "pinWishAsChar": "愿望板", "openAnonBox": "匿名箱", "observeRelationshipBShadow": "关系观察", "notifyChapterToChars": "同人文通知", "myClosetGen": "我的衣柜", "momentReplies": "朋友圈评论", "makeupSay": "和好间", "leaveInCoupleSpace": "情侣空间留言", "leaveAtHis": "去TA那儿留言", "ifOpen": "另一种我们", "ifAdvance": "另一种我们", "handPhoneTo": "给TA看手机", "generateTemperamentDraft": "写性格", "genWorldNodes": "地图", "genWorld": "地图", "genWhisper": "悄悄话", "genWeekSpend": "一周消费", "genWatchSession": "一起看", "genWalletProfile": "钱包档案", "genTimelineMusing": "时光轴感慨", "genTakeout": "外卖", "genSnoop": "查手机", "genShop": "购物", "genScheduleWeek": "一周日程", "genScheduleDay": "日程", "genPollVotes": "群投票", "genPhoneApp": "查手机", "genPhoneAll": "查手机", "genNetizenQ": "网友提问", "genMoment": "朋友圈", "genLetterReply": "情书回信", "genGiftThought": "礼物心声", "genExDiaryReply": "交换日记", "genDwellPlace": "去处", "genDateOutfits": "约会穿搭", "genDailySpend": "每日消费", "genCoupleRecall": "情侣回忆", "genCoupleLetter": "情书", "genCoupleDisc": "情侣唱片", "genClosetMore": "衣柜", "genCharPlaylist": "TA的歌单", "genCarrySection": "随身物品", "genCarryAll": "随身物品", "genCalMonth": "日历", "genAnonMe": "匿名主页", "gazeCall": "Ta 眼里", "gardenPlantGen": "种花", "ensureCharForumMeta": "论坛主页", "endCall": "通话小结", "desireMuseFor": "念头", "decidePayLater": "代付", "decideGroupPayLater": "群代付", "charReceiveGiftReact": "收到礼物", "brewAnonPool": "匿名箱", "blockedReaction": "拉黑反应", "backfillMemEmotion": "记忆补情绪", "autoForumForChar": "论坛发帖", "autoBuryCapsuleForChar": "时光胶囊", "astroSignSweep": "星盘", "askAnon": "匿名提问", "answerCoupleQA": "情侣问答", "_pageTheme": "页面配色", "summarizeGroup": "总结群聊", "summarizeChatBlock": "总结聊天", "summarizeChat": "总结聊天", "scenePhotoBrief": "线下照片", "offlineSummaryCall": "线下小结", "offlineRewriteScene": "线下改写", "naiTagsFor": "生图标签", "jpKanaReading": "日文注音", "generateDiaryComment": "日记评论", "_transModel": "翻译", "probeAs": "直播", "probeMany": "直播", "askStranger": "刷视频", "probeStranger": "刷视频", "onSummarizePin": "回忆卡", "onRecall": "回忆卡", "onConnect": "电台", "onStudio": "电台", "onWheelReact": "转盘", "phoneCalendarFor": "查手机·日历", "genForumBoard": "论坛", "loadForumComments": "论坛评论", "genMoreComments": "论坛评论", "refreshForumPMs": "论坛私信", "startForumPM": "论坛私信", "forumMineTick": "论坛", "genRepliesToMe": "论坛回复", "genForumSearch": "论坛搜索"});
 const CALL_FILE_LABEL = Object.freeze({"health-core": "健康", "netroom": "联机", "netroom-trpg": "联机·跑团", "pomodoro-core": "番茄钟", "fanfic-core": "同人", "impression-core": "印象卡", "ledger-core": "记账", "zhaoying-core": "照影·性格小测", "assistant": "秋秋", "astro": "星盘", "capsule": "时光胶囊", "companion": "桌宠", "debate": "擂台", "dream": "梦境", "dreamjournal": "梦境日记", "fairy-garden": "小世界", "fanfic": "同人文", "games": "小游戏", "health": "健康", "impression": "月度印象", "ledger": "记账", "listen-talk": "一起听", "memo": "备忘录", "pomodoro": "番茄钟", "read": "一起读", "study": "一起学", "style-presets": "文风预设", "tarot": "塔罗", "theater": "小剧场", "trpg": "跑团", "watch": "一起看", "weekly": "周刊"});
 // tag 是调用点自己起的名字：中文直接用；英文那几个翻一下，认不出的不显示（落到「其他」），别把英文摆到她眼前
 const CALL_TAG_LABEL = Object.freeze({ netroom: "联机房间", zhaoying: "照影·性格小测", shike: "时刻", mydaily: "查手机·日常联系人", drawer: "情侣空间·抽屉回信", friendreq: "加好友", stamps: "集邮·信里附言", stampstory: "集邮·剧情闯关", stampshop: "集邮·小店", stamppatrol: "集邮·巡查", stampduel: "集邮·对局", stampdispatch: "集邮·派遣", stampcoach: "集邮·教练", live: "直播", shua: "刷视频", phoneWatch: "查手机", "notif-test": "测试通知", astro: "星盘", tarot: "塔罗", "wh-": "悄悄话", "mom-": "朋友圈", health: "健康" });
@@ -1450,7 +1474,7 @@ async function callAIOnce(p, system, messages, opts) {
     //   必须等整条写完才一起吐出来，于是前十几秒是纯黑屏，而中转站一秒就开始蹦字。
     //   带工具时不走流式：functionCall 的参数在 SSE 里是一片片的 delta，要自己按 index 拼，
     //   拼错就是调错工具——跟 openai 那条路同一个取舍。工具回合也照样走一次性接口。
-    const gWantStream = !!(opts && (opts.stream || opts.onDelta)) && !gTools && !(typeof streamOffFor === "function" && streamOffFor(p));
+    const gWantStream = streamOk(p, opts) && !gTools && !(typeof streamOffFor === "function" && streamOffFor(p));
     let _gStreamTried = false, _gStreamGot = false;
     const postGemini = async (stream) => {
       const gBody = {
@@ -1588,7 +1612,7 @@ async function callAIOnce(p, system, messages, opts) {
     // 带工具时【强制不走流式】：tool_calls 在 SSE 里是一片片的 delta，要自己按 index
     // 拼函数名和参数，拼错就是调错工具。这条路上只有工程师那条线和通话在用流式，
     // 而那两处本来就不发工具——不值当为它去啃一套增量拼装。
-    const wantStream = !noStream && !!(opts && opts.stream) && !(_mcpTools && _mcpTools.length) && !(typeof streamOffFor === "function" && streamOffFor(p));
+    const wantStream = !noStream && streamOk(p, opts) && !(_mcpTools && _mcpTools.length) && !(typeof streamOffFor === "function" && streamOffFor(p));
     if (wantStream) _streamTried = true;
     const body = { model, max_tokens: maxTokens, messages: [{ role: "system", content: system }, ...wireMessages], ...(wantStream ? { stream: true, stream_options: { include_usage: true } } : {}) };
     if (withTemp) body.temperature = temp;
@@ -1601,6 +1625,11 @@ async function callAIOnce(p, system, messages, opts) {
     }, reqTimeout);
     if (wantStream && /text\/event-stream/i.test(r.headers.get("content-type") || "")) {
       let text = "", usage = null, error = null, sseModel = "", streamDone = false, finishAt = 0, finishReason = "stop";
+      // 思考链也要边收边攒（她 2026-12-04 开了全局流式之后）：一次给完那条路是从
+      //   message.reasoning_content / reasoning / thinking 里捞的，流式这边同样三个字段名都认，
+      //   收完照原样挂回 message 上，下面那段捞思考链的代码一个字都不用改（施工规则/one-public-mechanism）。
+      //   ⚠️少收这一份的话，开了流式＝「思考链这条线路突然没有了」。
+      let rzn = "", rznKey = "";
       const consume = line => {
         if (streamDone || !line.startsWith("data:")) return;
         const raw = line.slice(5).trim();
@@ -1615,6 +1644,12 @@ async function callAIOnce(p, system, messages, opts) {
           // v56.26 GPT-Live：调用方给了 onDelta 就边收边喂（通话逐句 TTS 抢跑用）；回调炸了不拦流
           try { if (opts && typeof opts.onDelta === "function") opts.onDelta(choice.delta.content, text); } catch (e) {}
         }
+        if (choice && choice.delta) {
+          const dk = choice.delta.reasoning_content != null ? "reasoning_content"
+            : choice.delta.reasoning != null ? "reasoning"
+            : choice.delta.thinking != null ? "thinking" : "";
+          if (dk) { rzn += String(choice.delta[dk] || ""); if (!rznKey) rznKey = dk; }
+        }
         if (event.usage) usage = event.usage;
         if (event.model && !sseModel) sseModel = String(event.model);
       };
@@ -1623,7 +1658,9 @@ async function callAIOnce(p, system, messages, opts) {
         stop: () => streamDone,
         tail: () => finishAt ? Math.max(0, 1000 - (Date.now() - finishAt)) : null
       });
-      return error ? { error } : { choices: [{ message: { content: text }, finish_reason: finishReason }], usage: usage || {}, model: sseModel };
+      const _sseMsg = { content: text };
+      if (rzn && rznKey) _sseMsg[rznKey] = rzn;
+      return error ? { error } : { choices: [{ message: _sseMsg, finish_reason: finishReason }], usage: usage || {}, model: sseModel };
     }
     return await readAIJSON(r);
   };
