@@ -33502,11 +33502,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     const scene = kind === "cover"
       ? "这一期周刊的封面人物大片：" + names.join("、") + (cast ? "一起" : "") + "上封面。" + (cast ? "每个人照自己所在的世界和年代穿（古代的人穿古装、现代的人穿现代装、奇幻世界的人穿那个世界的衣服），不要为了杂志感统一换成同一种现代时装。" : "") + "每个人身上的颜色照自己衣柜和平时的样子来，各是各的颜色；整张图的色调可以跟这一期的气质走，衣服本身的颜色照他们自己的。" + "本期头条是「" + (p.headline || "") + "」，照这件事的气质来拍。"
-      : "人物专访的配图：" + names[0] + "一个人的专访大片" + (p.about ? "，照这篇专访的气质来拍：" + String(p.about).slice(0, 80) : "") + "。";
+      : "人物专访的配图：" + names[0] + "一个人的专访大片" + (p.about ? "，照这篇专访的气质来拍：" + String(p.about).slice(0, 80) : "") + "。"
+        // 专访照穿造型师配的那身（她 2026-12-04「采访衣服能不能也换多点好看点的」）：原来照衣柜／此刻身上那身，期期都是他平常那几件。
+        //   照他的世界、年代和他自己的风格来，比平常更讲究、更上镜；每一期跟这篇专访的气质走，所以每期不一样
+        + "这是杂志拍摄：身上是造型师为这一期专访给他配的一身大片造型——照他所在的世界和年代、照他自己的风格，比平时穿的更讲究、更上镜，面料、剪裁、配饰都看得出用心；跟这篇专访的气质对得上，不是他平常那几件日常衣服。";
     const space = plan ? window.PosterLayout.spaceLine(plan) : "人物是画面主体，背景干净、有质感，像杂志内页的人物专访照。";
     try {
       const st = statesRef.current[lead.id] || {};
-      const prompt = buildPhotoPrompt(lead, scene, st, { kind: cast ? "group" : "self", cast: cast, closet: closetTextFor(lead.id), editorial: "magazine", editorialSpace: space });
+      // 专访那张不拿衣柜、不套此刻穿着（造型在上面那句里）；锁了拍照服装的照旧穿锁的那身
+      const _iv = kind !== "cover";
+      const prompt = buildPhotoPrompt(lead, scene, _iv ? Object.assign({}, st, { wearing: "" }) : st, { kind: cast ? "group" : "self", cast: cast, closet: _iv ? "" : closetTextFor(lead.id), editorial: "magazine", editorialSpace: space });
       const refs = (cast ? cast.map(x => x.refPhoto) : [lead.refPhoto]).filter(Boolean);
       const out = await generateSelfieImage(prompt, refs, { minimalPrompt: buildMinimalPhotoPrompt(lead, { kind: cast ? "group" : "self", cast: cast }) });
       if (!out || !out.blob) throw new Error((out && out.err) || "没出图");
