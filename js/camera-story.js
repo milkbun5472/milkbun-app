@@ -1293,10 +1293,10 @@
 
     return page("时装周", props.onBack, [
       h("div", { key: "hero", "data-wk": "fashionhero", style: { margin: "4px 0 22px", padding: "34px 20px 26px", textAlign: "center", background: "#111", color: "#fff" } },
-        h("div", { style: { fontSize: k.FS(11), color: "#e0a19b", letterSpacing: ".5em", marginBottom: 8 } }, "时 装 周"),
+        h("div", { style: { fontSize: k.FS(11), color: "#f0cfd2", letterSpacing: ".5em", marginBottom: 8 } }, "时 装 周"),
         h("div", { style: { fontSize: k.FS(28), fontWeight: 800, letterSpacing: ".14em", fontFamily: k.SERIF || "inherit" } }, "TA 走一场秀"),
         h("div", { style: { fontSize: k.FS(12.5), color: "rgba(255,255,255,.8)", lineHeight: 1.75, marginTop: 12 } }, "走台、后台、街拍、杂志内页，", h("br"), "一场秀从上台拍到上杂志。"),
-        h("div", { style: { display: "inline-block", marginTop: 14, padding: "4px 12px", borderRadius: 999, border: "1px solid rgba(224,161,155,.5)", color: "#e0a19b", fontSize: k.FS(11) } }, "排秀一次 · 每站一次（一张图），一共四站")),
+        h("div", { style: { display: "inline-block", marginTop: 14, padding: "4px 12px", borderRadius: 999, border: "1px solid rgba(240,207,210,.5)", color: "#f0cfd2", fontSize: k.FS(11) } }, "排秀一次 · 每站一次（一张图），一共四站")),
       list.length ? list.map(t => { const s0 = t.stages.find(x => x.done && x.done.key), n = t.stages.filter(x => x.done).length;
         return h("button", { key: t.id, "data-wk": "fashionitem", onClick: () => setOpenId(t.id), className: "active:opacity-80",
           style: { display: "flex", width: "100%", margin: "0 0 14px", padding: 0, border: "1px solid " + th.line, overflow: "hidden", textAlign: "left", color: th.ink, background: "#fff" } },
@@ -1332,17 +1332,17 @@
     const H = ph + pad + W * 0.12 + lineRows.length * lfs * 1.6 + pad * 0.6 + cell * 0.6 + rows * cell * 0.85 + pad;
     const cv = document.createElement("canvas"), ctx = cv.getContext("2d"); cv.width = W; cv.height = Math.round(H);
     ctx.fillStyle = "#fffdf8"; ctx.fillRect(0, 0, W, cv.height); ctx.drawImage(im, 0, 0);
-    let y = ph + pad; ctx.fillStyle = "#3f6b52"; ctx.textBaseline = "top";
+    let y = ph + pad; ctx.fillStyle = "#6f8ea6"; ctx.textBaseline = "top";
     ctx.font = "700 " + Math.round(W * 0.1) + "px 'Didot','Bodoni 72',serif"; ctx.fillText(String(m + 1).padStart(2, "0"), pad, y);
     ctx.font = Math.round(W * 0.026) + "px 'Didot','Bodoni 72',serif"; ctx.textAlign = "right"; ctx.fillText(MONTH_EN[m] + "  " + year, W - pad, y + W * 0.06); ctx.textAlign = "left";
-    y += W * 0.12; ctx.fillStyle = "#24302a"; ctx.font = lfs + "px 'Songti SC','Noto Serif SC',serif"; lineRows.forEach(r => { ctx.fillText(r, pad, y); y += lfs * 1.6; });
+    y += W * 0.12; ctx.fillStyle = "#2a333b"; ctx.font = lfs + "px 'Songti SC','Noto Serif SC',serif"; lineRows.forEach(r => { ctx.fillText(r, pad, y); y += lfs * 1.6; });
     y += pad * 0.6; ctx.textAlign = "center"; ctx.font = Math.round(cell * 0.28) + "px 'PingFang SC',sans-serif";
-    "日一二三四五六".split("").forEach((w, i) => { ctx.fillStyle = i === 0 ? "#3f6b52" : "#86907f"; ctx.fillText(w, pad + cell * (i + .5), y); });
+    "日一二三四五六".split("").forEach((w, i) => { ctx.fillStyle = i === 0 ? "#6f8ea6" : "#8d97a1"; ctx.fillText(w, pad + cell * (i + .5), y); });
     y += cell * 0.6; const mk = {}; (marks || []).forEach(x => { mk[x.day] = x.note || ""; });
     calCells(year, m).forEach((d, i) => { if (!d) return; const cx = pad + cell * (i % 7 + .5), cy = y + Math.floor(i / 7) * cell * 0.85;
-      ctx.fillStyle = i % 7 === 0 ? "#3f6b52" : "#24302a"; ctx.font = Math.round(cell * 0.34) + "px 'Helvetica Neue',sans-serif"; ctx.fillText(String(d), cx, cy);
-      if (d in mk) { ctx.strokeStyle = "#3f6b52"; ctx.lineWidth = Math.max(2, W * 0.003); ctx.beginPath(); ctx.arc(cx, cy + cell * 0.17, cell * 0.3, 0, Math.PI * 2); ctx.stroke();
-        if (mk[d]) { ctx.fillStyle = "#3f6b52"; ctx.font = Math.round(cell * 0.18) + "px 'PingFang SC',sans-serif"; ctx.fillText(flat(mk[d]).slice(0, 6), cx, cy + cell * 0.5); } } });
+      ctx.fillStyle = i % 7 === 0 ? "#6f8ea6" : "#2a333b"; ctx.font = Math.round(cell * 0.34) + "px 'Helvetica Neue',sans-serif"; ctx.fillText(String(d), cx, cy);
+      if (d in mk) { ctx.strokeStyle = "#6f8ea6"; ctx.lineWidth = Math.max(2, W * 0.003); ctx.beginPath(); ctx.arc(cx, cy + cell * 0.17, cell * 0.3, 0, Math.PI * 2); ctx.stroke();
+        if (mk[d]) { ctx.fillStyle = "#6f8ea6"; ctx.font = Math.round(cell * 0.18) + "px 'PingFang SC',sans-serif"; ctx.fillText(flat(mk[d]).slice(0, 6), cx, cy + cell * 0.5); } } });
     return await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("没存下来")), "image/jpeg", 0.92));
   }
   function CameraCalendar(props) {
@@ -1445,11 +1445,11 @@
     }
 
     return page("月历写真", props.onBack, [
-      h("div", { key: "hero", "data-wk": "calhero", style: { margin: "4px 0 22px", padding: "34px 20px 26px", textAlign: "center", background: "#3f6b52", color: "#fff" } },
-        h("div", { style: { fontSize: k.FS(11), color: "#d7e5d6", letterSpacing: ".5em", marginBottom: 8 } }, "月 历"),
+      h("div", { key: "hero", "data-wk": "calhero", style: { margin: "4px 0 22px", padding: "34px 20px 26px", textAlign: "center", background: "#6f8ea6", color: "#fff" } },
+        h("div", { style: { fontSize: k.FS(11), color: "#dfe8ef", letterSpacing: ".5em", marginBottom: 8 } }, "月 历"),
         h("div", { style: { fontSize: k.FS(28), fontWeight: 700, letterSpacing: ".14em", fontFamily: k.SERIF || "inherit" } }, "TA 的十二个月"),
         h("div", { style: { fontSize: k.FS(12.5), color: "rgba(255,255,255,.85)", lineHeight: 1.75, marginTop: 12 } }, "一月一张写真，跟着季节走。", h("br"), "TA 在日子上圈了几天，每页都能存成真的月历。"),
-        h("div", { style: { display: "inline-block", marginTop: 14, padding: "4px 12px", borderRadius: 999, border: "1px solid rgba(215,229,214,.5)", color: "#d7e5d6", fontSize: k.FS(11) } }, "排一次 · 每个月一次（一张图）")),
+        h("div", { style: { display: "inline-block", marginTop: 14, padding: "4px 12px", borderRadius: 999, border: "1px solid rgba(223,232,239,.5)", color: "#dfe8ef", fontSize: k.FS(11) } }, "排一次 · 每个月一次（一张图）")),
       list.length ? list.map(t => { const s0 = t.months.find(x => x.done && x.done.key), n = t.months.filter(x => x.done).length;
         return h("button", { key: t.id, "data-wk": "calitem", onClick: () => { setOpenId(t.id); setView(null); }, className: "active:opacity-80",
           style: { display: "flex", width: "100%", margin: "0 0 14px", padding: 0, border: "1px solid " + th.line, overflow: "hidden", textAlign: "left", color: th.ink, background: "#fffdf8" } },
@@ -1469,13 +1469,13 @@
   // 进画和入书共用这一页（她 2026-12-04「入书可以」）：说法、颜色、画框换一套
   const PAINT_CFG = { kind: "paint", zh: "进画", KEY: "x_camPaint", draftKey: "x_paintDraft", theme: "paint", idp: "pt_", imgp: "img_paint_", unit: "幅", what: "画", byZh: "画家", styleZh: "画风（流派、笔触、色调）", styleSub: "画风照每一幅",
     briefT: "想进哪种画", briefSub: "一位画家、一个流派、一种感觉都行，也可以空着让TA挑", defTitle: "画里走一趟", outTab: "出口", wrapT: "走出画廊以后", wrapBtn: "走出画廊", doneT: "出来了", newT: "进一趟画",
-    heroBg: "#1a2520", heroK: "画 廊", heroT: "TA 掉进了画里", hero1: "一幅接一幅走过去，每一幅都是那幅画的画风。", hero2: "在画里碰到的事、写给你的一句，都挂在展签旁边。", cost: "挑画一次 · 每幅一次（一张图） · 出画廊一次", thumbBg: "#8a6d38",
+    heroBg: "#251f2c", heroK: "画 廊", heroT: "TA 掉进了画里", hero1: "一幅接一幅走过去，每一幅都是那幅画的画风。", hero2: "在画里碰到的事、写给你的一句，都挂在展签旁边。", cost: "挑画一次 · 每幅一次（一张图） · 出画廊一次", thumbBg: "#8a6d38",
     frame: { padding: 12, background: "#8a6d38", boxShadow: "inset 0 0 0 3px #c7a45c, inset 0 0 0 9px #6e5428, 0 22px 40px -22px rgba(0,0,0,.8)" } };
   // 入书：一页书——米黄纸边、一道书脊的阴影，不是画框
   //   一本书几章（她 2026-12-04「为啥是五本而不是一本选五个情节」）：rooms 是几章，painting＝这一章是书里的哪一幕；书名、作者、画法、成了谁记在整趟上
   const BOOK_CFG = { kind: "book", zh: "入书", KEY: "x_camBook", draftKey: "x_bookDraft", theme: "book", idp: "bk_", imgp: "img_book_", unit: "章", what: "", byZh: "作者", styleZh: "画法", styleSub: "整本一种画法，按书里的先后走",
     briefT: "想进哪本书", briefSub: "点名一本书，或者说一类故事，也可以空着让TA挑", defTitle: "书里走一趟", outTab: "合上", wrapT: "合上书以后", wrapBtn: "合上书", doneT: "合上了", newT: "进一趟书",
-    heroBg: "#3b2a22", heroK: "书 页", heroT: "TA 掉进了书里", hero1: "掉进一本书里，一章一章走过去，结局可能被改掉。", hero2: "在书里成了谁、经历了什么，写给你的一句夹在书页里。", cost: "挑书一次 · 每章一次（一张图） · 合上书一次", thumbBg: "#e8dcc4",
+    heroBg: "#4a3a31", heroK: "书 页", heroT: "TA 掉进了书里", hero1: "掉进一本书里，一章一章走过去，结局可能被改掉。", hero2: "在书里成了谁、经历了什么，写给你的一句夹在书页里。", cost: "挑书一次 · 每章一次（一张图） · 合上书一次", thumbBg: "#e8dcc4",
     frame: { padding: 10, background: "#efe4cc", boxShadow: "inset 14px 0 18px -12px rgba(60,40,20,.45), 0 22px 40px -22px rgba(0,0,0,.7)", borderRadius: "2px 6px 6px 2px" } };
   function CameraBook(props) { return h(CameraPaint, Object.assign({}, props, { cfg: BOOK_CFG })); }
   function CameraPaint(props) {
@@ -1560,8 +1560,8 @@
         // 一排展厅号：进过的实心，点哪幅看哪幅；最后一格是出口
         h("div", { key: "rooms", "data-wk": "paintrooms", style: { display: "flex", gap: 6, flexWrap: "wrap", margin: "4px 0 18px" } },
           pt.rooms.map((x, i) => h("button", { key: i, "data-wk": "paintbtn", "data-part": "room", "data-on": i === at ? "1" : "0", onClick: () => setView(i),
-            style: { minWidth: 44, minHeight: 40, padding: "0 10px", border: "1px solid " + (i === at ? th.accent : th.line), background: i === at ? th.accent : x.done ? th.soft : "transparent", color: i === at ? "#22302a" : x.done ? th.accent : th.sub, fontSize: k.FS(12.5), fontWeight: 700 } }, "第" + (i + 1) + C.unit)).concat(pt.wrap ? [h("button", { key: "w", "data-wk": "paintbtn", "data-part": "room", "data-on": at === "wrap" ? "1" : "0", onClick: () => setView("wrap"),
-            style: { minHeight: 40, padding: "0 12px", border: "1px solid " + (at === "wrap" ? th.accent : th.line), background: at === "wrap" ? th.accent : "transparent", color: at === "wrap" ? "#22302a" : th.accent, fontSize: k.FS(12.5), fontWeight: 700 } }, C.outTab)] : [])),
+            style: { minWidth: 44, minHeight: 40, padding: "0 10px", border: "1px solid " + (i === at ? th.accent : th.line), background: i === at ? th.accent : x.done ? th.soft : "transparent", color: i === at ? "#2e2836" : x.done ? th.accent : th.sub, fontSize: k.FS(12.5), fontWeight: 700 } }, "第" + (i + 1) + C.unit)).concat(pt.wrap ? [h("button", { key: "w", "data-wk": "paintbtn", "data-part": "room", "data-on": at === "wrap" ? "1" : "0", onClick: () => setView("wrap"),
+            style: { minHeight: 40, padding: "0 12px", border: "1px solid " + (at === "wrap" ? th.accent : th.line), background: at === "wrap" ? th.accent : "transparent", color: at === "wrap" ? "#2e2836" : th.accent, fontSize: k.FS(12.5), fontWeight: 700 } }, C.outTab)] : [])),
         at === "wrap" && pt.wrap ? h("div", { key: "wrap", "data-wk": "paintwrap", style: { margin: "6px 4px 26px", padding: "26px 22px 22px", background: "#f6f1e6", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.5deg)", fontFamily: k.HAND, fontSize: k.FS(16), lineHeight: 1.75, whiteSpace: "pre-wrap" } },
           h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#a08a76", letterSpacing: ".2em", marginBottom: 12 } }, C.wrapT),
           (pt.wrap.letters || []).map((n, j) => h("div", { key: j, style: { marginTop: j ? 20 : 0 } }, TX(n.text), h("div", { style: { textAlign: "right", marginTop: 8 } }, "—— " + n.who)))) : null,

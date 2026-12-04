@@ -688,11 +688,11 @@
            props.onDriftShot && ["drift", "漂流相机", "一台胶片机在几个人手里传，拍完一起冲洗", "linear-gradient(135deg,#b8562a 0%,#e8873e 55%,#f2c46c 100%)", I.drift, "#fff"],
            props.onTourPlan && ["tour", "巡演", "TA 当明星：台上一张，后台一张写给你", "#6e1a26", I.tour, "#fff"],
            props.onShowPlan && ["show", "真人秀", "录一季综艺，题材自己挑：剧照、花字、弹幕", "linear-gradient(135deg,#ff5f9e 0%,#ff8f6b 55%,#ffc24b 100%)", I.show, "#fff"],
-           props.onAdPlan && ["ad", "代言广告", "TA 接了个代言：一季品牌广告大片", "#141414", I.ad, "#f4f1ec"],
-           props.onFashionPlan && ["fashion", "时装周", "TA 走一场秀：走台、后台、街拍、上杂志", "#b3261e", I.fashion, "#fff"],
-           props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张，能存成真月历", "#3f6b52", I.cal, "#fff"],
-           props.onPaintPlan && ["paint", "进画", "TA 掉进一幅幅名画里，每幅一种画风", "#22302a", I.paint, "#efe9dc"],
-           props.onPaintPlan && ["book", "入书", "TA 掉进一本本书里，成了书里的人", "#3b2a22", I.book, "#f1e7d6"]
+           props.onAdPlan && ["ad", "代言广告", "TA 接了个代言：一季品牌广告大片", "#2f2a2e", I.ad, "#f4f1ec"],
+           props.onFashionPlan && ["fashion", "时装周", "TA 走一场秀：走台、后台、街拍、上杂志", "#b9747d", I.fashion, "#fff"],
+           props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张，能存成真月历", "#6f8ea6", I.cal, "#fff"],
+           props.onPaintPlan && ["paint", "进画", "TA 掉进一幅幅名画里，每幅一种画风", "#7a6c92", I.paint, "#fff"],
+           props.onPaintPlan && ["book", "入书", "TA 掉进一本本书里，成了书里的人", "#9b7b66", I.book, "#fff"]
           ].filter(Boolean).filter(x => playTab === "all" || (PLAY_GROUP[x[0]] || "all") === playTab).map(([part, zh, sub, g, ic, ink]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
             style: { width: "100%", position: "relative", overflow: "hidden", border: "none", borderRadius: 22, padding: "16px 18px", marginBottom: 10, textAlign: "left", color: ink, background: g, boxShadow: "0 12px 26px -16px rgba(80,30,60,.6)", display: "flex", alignItems: "center", gap: 14 } },
             h("div", { style: { position: "absolute", right: -20, top: -30, width: 110, height: 110, borderRadius: 55, background: "rgba(255,255,255,.12)" } }),
