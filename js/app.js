@@ -19955,7 +19955,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "他穿一身专门为这一天设计的造型，不照平时衣柜里那几身——一眼看得出是特意的，细节多，面料、配饰、搭配都有讲究；隆重不等于西装，照这一天他在做的事和他这个人来配。分镜里写的衣服跟这一条对不上时，照这一条。";
       // 限时池那一期对衣服有要求的（万圣夜要变装），把要求放进「锁死的那身」那一格：图像端最认这一格，放在场景里会被人设、参考照里的常服盖掉（她 2026-11-03）
       const limFit = stampDayFit(card, "他");
-      const base = freeFit ? Object.assign({}, char, { photoOutfit: limFit }) : char;
+      // 满级那面跟初始卡面穿同一身（她 2026-12-04）：第一面照分镜里 outfit＝ 那一格穿，满级那面原来不读它、从衣柜另挑
+      //   生日、IF、纪念日两面本来就是同一身特意的打扮（limFit）；他自己在设置里锁了衣服的照锁的
+      const shotFit = alt && !freeFit && !String(char.photoOutfit || "").trim() ? ((String(tx.shot || "").match(/(?:outfit|穿着|衣着|服装)\s*[＝=：:]\s*([^；;。\n]+)/i) || [])[1] || "").trim().slice(0, 80) : "";
+      if (shotFit) scene += "\n你穿的跟第一张卡面同一身：" + shotFit + "。";
+      const base = freeFit ? Object.assign({}, char, { photoOutfit: limFit }) : shotFit ? Object.assign({}, char, { photoOutfit: shotFit }) : char;
       const prompt = buildPhotoPrompt(paint === "real" ? Object.assign({}, base, { photoStyle: "realistic" }) : base, scene,
         Object.assign({}, st, { wearing: "", wearingUpdatedAt: 0 }),   // 卡面是另一个时刻：不套状态卡上「此刻穿着」那身（她 2026-11-17「全部生的衣服都一样」），照分镜、衣柜来
         Object.assign({ hairFree: card.kind === "if" }, duo ? { kind: "duo", me: meP, notLover: !lover, cinematic: true, poseLine: "【两个人的姿势】两个人在一起做着这一刻的事，有互动、有动势，身体之间的距离照你们的关系，不是并排对着镜头站好。" + (povShot ? "" : stampDuoAngle()) } : { kind: "other" }, { shotLine: stampCam(!alt && /camera\s*[:：]|机位|镜头|景别/i.test(String(tx.shot || ""))) }, { closet: freeFit ? "" : closetTextFor(char.id, 240) }, paint && paint !== "real" ? { paint } : {}));
