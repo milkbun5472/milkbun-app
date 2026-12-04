@@ -1661,7 +1661,7 @@
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在想…" : cos.length ? "重新想一套" : "让TA定 cos 谁", plan, "plan", busy),
             h(ClearDraft, { th, wk: "cosbtn", show: ids.length || cos.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft(Object.assign(blank(), { ids: [] })); } })))),
         cos.length ? card("cos", "这一趟", "都能改", h("div", null,
-          cell(d.con, v => set({ con: v }), (d.where || "con") === "out" ? "去哪儿拍外景" : (d.where || "con") === "both" ? "去哪个漫展、傍晚去哪儿拍外景" : "去哪个漫展", "con", true),
+          inp(d.con, v => set({ con: v }), (d.where || "con") === "out" ? "去哪儿拍外景" : (d.where || "con") === "both" ? "去哪个漫展、傍晚去哪儿拍外景" : "去哪个漫展", "con", 2),
           cos.map((x, i) => h("div", { key: i, "data-wk": "cosrow", style: { padding: "10px 0 6px", borderTop: "1px solid " + th.line, marginTop: 6 } },
             h("div", { style: { fontSize: k.FS(12), color: th.accent, fontWeight: 700 } }, x.who || "TA"),
             cell(x.as, v => setC(i, { as: v }), "cos 的角色", "as", true), cell(x.from, v => setC(i, { from: v }), "出处", "from"),
@@ -1726,18 +1726,22 @@
             x.done.key ? btn("存到手机", () => saveKey(x.done.key, "漫展-" + flat(cs.title) + "-" + (i + 1), toast), "save") : null,
             i > 0 && !cs.wrap ? btn("删掉这张", () => delShot(i), "delshot", !!busy) : null)) : null),
         // 接下来：最后一张拍好了、还没散场，摆三个「接下来」和一格自己写
-        !cs.wrap && last.done && !busy ? h("div", { key: "next", "data-wk": "cosnext", style: { margin: "0 0 18px", padding: "14px 14px 10px", borderRadius: 14, background: "#fff", border: "1px solid " + th.line } },
+        !cs.wrap && last.done && !busy ? h("div", { key: "next", "data-wk": "cosnext", "data-i": "n", style: { margin: "0 0 18px", padding: "14px 14px 10px", borderRadius: 14, background: "#fff", border: "1px solid " + th.line } },
           h("div", { style: { fontSize: k.FS(12.5), fontWeight: 700, marginBottom: 8 } }, "接下来"),
           (last.done.nexts || []).map((n, j) => h("button", { key: j, "data-wk": "cosbtn", "data-part": "next", onClick: () => pickNext(n), className: "active:opacity-70",
             style: { display: "block", width: "100%", textAlign: "left", margin: "0 0 8px", padding: "10px 12px", minHeight: 40, borderRadius: 10, border: "1px solid " + th.line, background: th.soft, color: th.ink, fontSize: k.FS(13), lineHeight: 1.5 } }, TX(n))),
           inp(mine, setMine, "或者自己写一句接下来发生什么", "mine", 1),
-          h("div", { style: { textAlign: "right" } }, btn("就这个", () => pickNext(mine), "mynext", !mine.trim()))) : null,
+          h("div", { style: { textAlign: "right" } }, btn("就这个", () => pickNext(mine), "mynext", !mine.trim())),
+          // 结束挪到这一块最底下（她 2026-12-04「你看就进场然后就散场了」：原来底下那颗大键就是结束，拍完第一张一点就没了）
+          h("div", { style: { textAlign: "center", marginTop: 6, paddingTop: 8, borderTop: "1px dashed " + th.line } }, btn("不拍了，" + "收工", wrap, "wrap", !!busy))) : null,
         cs.wrap ? h("div", { key: "wrap", "data-wk": "coswrap", "data-i": 0, style: { margin: "6px 4px 26px", padding: "24px 20px 20px", background: "#fbf8f2", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.5deg)", boxShadow: "0 18px 34px -18px rgba(0,0,0,.4)", fontFamily: k.HAND, fontSize: k.FS(16), lineHeight: 1.75, whiteSpace: "pre-wrap" } },
           h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#a08a76", letterSpacing: ".2em", marginBottom: 12 } }, "收工以后，妆还没卸"),
           (cs.wrap.letters || []).map((n, j) => h("div", { key: j, style: { marginTop: j ? 20 : 0 } }, TX(n.text), h("div", { style: { textAlign: "right", marginTop: 8 } }, "—— " + n.who)))) : null,
+        // 结束了也能接回去（她 2026-12-04）：信收起来，从最后一张接着往下
+        cs.wrap ? h("div", { key: "unwrap", style: { textAlign: "center", margin: "-12px 0 18px" } }, btn("还没结束，接着拍", () => patch(t => Object.assign({}, t, { wrap: null })), "unwrap", !!busy)) : null,
         h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, btn("删掉这一趟", del, "delcos"))
       ], !last.done ? big(b0.indexOf("s:") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在拍图…" : "在写这一张…") : lastI === 0 ? ((cs.where || "con") === "out" ? "出发前换装" : "去后台换装") : "拍这一张", () => shootAt(lastI), "shoot", !!busy)
-        : !cs.wrap ? big(busy === "wrap" ? "在收工…" : b0.indexOf("s:") === 0 ? "在拍…" : "收工", wrap, "wrap", !!busy)
+        : !cs.wrap ? big(b0.indexOf("s:") === 0 ? "在拍…" : busy === "wrap" ? "在收尾…" : mine.trim() ? "就按这句接着拍" : "接着拍", () => mine.trim() ? pickNext(mine) : scrollToItem("cosnext", "n"), "more", !!busy)
         : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一趟收工了"));
     }
 
@@ -1799,7 +1803,7 @@
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在想…" : d.ball ? "重新想一场" : "让TA想一场舞会", plan, "plan", busy),
             h(ClearDraft, { th, wk: "ballbtn", show: ids.length || d.ball || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft(blank()); } })))),
         d.ball ? card("ball", "今晚", "都能改；今晚埋着一件意外，到时候才知道", h("div", null,
-          cell(d.ball, v => set({ ball: v }), "舞会在哪、什么主题", "ball", true),
+          inp(d.ball, v => set({ ball: v }), "舞会在哪、什么主题", "ball", 2),
           cell(d.dance, v => set({ dance: v }), "跳什么舞", "dance"),
           people.map(nm => { const q = looks.findIndex(x => x.who && (x.who.indexOf(nm) >= 0 || nm.indexOf(x.who) >= 0)), look = q >= 0 ? looks[q].look : "";
             return h("div", { key: nm, "data-wk": "balllook", style: { padding: "10px 0 4px", borderTop: "1px solid " + th.line, marginTop: 6 } },
@@ -1864,18 +1868,22 @@
             x.done.key ? btn("存到手机", () => saveKey(x.done.key, "舞会-" + flat(cs.title) + "-" + (i + 1), toast), "save") : null,
             i > 0 && !cs.wrap ? btn("删掉这张", () => delShot(i), "delshot", !!busy) : null)) : null),
         // 接下来：最后一张拍好了、还没散场，摆三个「接下来」和一格自己写
-        !cs.wrap && last.done && !busy ? h("div", { key: "next", "data-wk": "ballnext", style: { margin: "0 0 18px", padding: "14px 14px 10px", borderRadius: 14, background: "#fff", border: "1px solid " + th.line } },
+        !cs.wrap && last.done && !busy ? h("div", { key: "next", "data-wk": "ballnext", "data-i": "n", style: { margin: "0 0 18px", padding: "14px 14px 10px", borderRadius: 14, background: "#fff", border: "1px solid " + th.line } },
           h("div", { style: { fontSize: k.FS(12.5), fontWeight: 700, marginBottom: 8 } }, "接下来"),
           (last.done.nexts || []).map((n, j) => h("button", { key: j, "data-wk": "ballbtn", "data-part": "next", onClick: () => pickNext(n), className: "active:opacity-70",
             style: { display: "block", width: "100%", textAlign: "left", margin: "0 0 8px", padding: "10px 12px", minHeight: 40, borderRadius: 10, border: "1px solid " + th.line, background: th.soft, color: th.ink, fontSize: k.FS(13), lineHeight: 1.5 } }, TX(n))),
           inp(mine, setMine, "或者自己写一句接下来发生什么", "mine", 1),
-          h("div", { style: { textAlign: "right" } }, btn("就这个", () => pickNext(mine), "mynext", !mine.trim()))) : null,
+          h("div", { style: { textAlign: "right" } }, btn("就这个", () => pickNext(mine), "mynext", !mine.trim())),
+          // 结束挪到这一块最底下（她 2026-12-04「你看就进场然后就散场了」：原来底下那颗大键就是结束，拍完第一张一点就没了）
+          h("div", { style: { textAlign: "center", marginTop: 6, paddingTop: 8, borderTop: "1px dashed " + th.line } }, btn("不拍了，" + "散场", wrap, "wrap", !!busy))) : null,
         cs.wrap ? h("div", { key: "wrap", "data-wk": "ballwrap", "data-i": 0, style: { margin: "6px 4px 26px", padding: "24px 20px 20px", background: "#fbf8f2", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.5deg)", boxShadow: "0 18px 34px -18px rgba(0,0,0,.4)", fontFamily: k.HAND, fontSize: k.FS(16), lineHeight: 1.75, whiteSpace: "pre-wrap" } },
           h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#a08a76", letterSpacing: ".2em", marginBottom: 12 } }, "散场以后"),
           (cs.wrap.letters || []).map((n, j) => h("div", { key: j, style: { marginTop: j ? 20 : 0 } }, TX(n.text), h("div", { style: { textAlign: "right", marginTop: 8 } }, "—— " + n.who)))) : null,
+        // 结束了也能接回去（她 2026-12-04）：信收起来，从最后一张接着往下
+        cs.wrap ? h("div", { key: "unwrap", style: { textAlign: "center", margin: "-12px 0 18px" } }, btn("还没结束，接着拍", () => patch(t => Object.assign({}, t, { wrap: null })), "unwrap", !!busy)) : null,
         h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, btn("删掉这一场", del, "delball"))
       ], !last.done ? big(b0.indexOf("s:") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在拍图…" : "在写这一张…") : lastI === 0 ? "进场" : "拍这一张", () => shootAt(lastI), "shoot", !!busy)
-        : !cs.wrap ? big(busy === "wrap" ? "在散场…" : b0.indexOf("s:") === 0 ? "在拍…" : "散场", wrap, "wrap", !!busy)
+        : !cs.wrap ? big(b0.indexOf("s:") === 0 ? "在拍…" : busy === "wrap" ? "在收尾…" : mine.trim() ? "就按这句接着拍" : "接着拍", () => mine.trim() ? pickNext(mine) : scrollToItem("ballnext", "n"), "more", !!busy)
         : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "今晚散场了"));
     }
 
@@ -1947,8 +1955,8 @@
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在想…" : d.place ? "重新想一趟" : U.planBtn, plan, "plan", busy),
             h(ClearDraft, { th, wk: "serbtn", show: ids.length || d.place || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft(blank()); } })))),
         d.place ? card("plan", "这一趟", U.secretHint || "都能改", h("div", null,
-          cell(d.place, v => set({ place: v }), U.placeT, "place", true),
-          U.subT ? cell(d.sub, v => set({ sub: v }), U.subT, "sub") : null,
+          inp(d.place, v => set({ place: v }), U.placeT, "place", 2),
+          U.subT ? inp(d.sub, v => set({ sub: v }), U.subT, "sub", 2) : null,
           U.listT ? h("div", { "data-wk": "serlist", style: { marginTop: 8, paddingTop: 8, borderTop: "1px solid " + th.line } },
             h("div", { style: { fontSize: k.FS(12), color: th.accent, fontWeight: 700, marginBottom: 2 } }, U.listT),
             items.map((it, q) => h("div", { key: q, style: { display: "flex", alignItems: "center", gap: 6 } },
@@ -2026,18 +2034,22 @@
             x.done.key ? btn("存到手机", () => saveKey(x.done.key, U.zh + "-" + flat(cs.title) + "-" + (i + 1), toast), "save") : null,
             i > 0 && !cs.wrap ? btn("删掉这张", () => delShot(i), "delshot", !!busy) : null)) : null),
         // 接下来：最后一张拍好了、还没散场，摆三个「接下来」和一格自己写
-        !cs.wrap && last.done && !busy ? h("div", { key: "next", "data-wk": "sernext", style: { margin: "0 0 18px", padding: "14px 14px 10px", borderRadius: 14, background: "#fff", border: "1px solid " + th.line } },
+        !cs.wrap && last.done && !busy ? h("div", { key: "next", "data-wk": "sernext", "data-i": "n", style: { margin: "0 0 18px", padding: "14px 14px 10px", borderRadius: 14, background: "#fff", border: "1px solid " + th.line } },
           h("div", { style: { fontSize: k.FS(12.5), fontWeight: 700, marginBottom: 8 } }, "接下来"),
           (last.done.nexts || []).map((n, j) => h("button", { key: j, "data-wk": "serbtn", "data-part": "next", onClick: () => pickNext(n), className: "active:opacity-70",
             style: { display: "block", width: "100%", textAlign: "left", margin: "0 0 8px", padding: "10px 12px", minHeight: 40, borderRadius: 10, border: "1px solid " + th.line, background: th.soft, color: th.ink, fontSize: k.FS(13), lineHeight: 1.5 } }, TX(n))),
           inp(mine, setMine, "或者自己写一句接下来发生什么", "mine", 1),
-          h("div", { style: { textAlign: "right" } }, btn("就这个", () => pickNext(mine), "mynext", !mine.trim()))) : null,
+          h("div", { style: { textAlign: "right" } }, btn("就这个", () => pickNext(mine), "mynext", !mine.trim())),
+          // 结束挪到这一块最底下（她 2026-12-04「你看就进场然后就散场了」：原来底下那颗大键就是结束，拍完第一张一点就没了）
+          h("div", { style: { textAlign: "center", marginTop: 6, paddingTop: 8, borderTop: "1px dashed " + th.line } }, btn("不拍了，" + U.endBtn, wrap, "wrap", !!busy))) : null,
         cs.wrap ? h("div", { key: "wrap", "data-wk": "serwrap", "data-i": 0, style: { margin: "6px 4px 26px", padding: "24px 20px 20px", background: "#fbf8f2", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.5deg)", boxShadow: "0 18px 34px -18px rgba(0,0,0,.4)", fontFamily: k.HAND, fontSize: k.FS(16), lineHeight: 1.75, whiteSpace: "pre-wrap" } },
           h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#a08a76", letterSpacing: ".2em", marginBottom: 12 } }, U.wrapT),
           (cs.wrap.letters || []).map((n, j) => h("div", { key: j, style: { marginTop: j ? 20 : 0 } }, TX(n.text), h("div", { style: { textAlign: "right", marginTop: 8 } }, "—— " + n.who)))) : null,
+        // 结束了也能接回去（她 2026-12-04）：信收起来，从最后一张接着往下
+        cs.wrap ? h("div", { key: "unwrap", style: { textAlign: "center", margin: "-12px 0 18px" } }, btn("还没结束，接着拍", () => patch(t => Object.assign({}, t, { wrap: null })), "unwrap", !!busy)) : null,
         h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, btn("删掉这一趟", del, "delser"))
       ], !last.done ? big(b0.indexOf("s:") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在拍图…" : "在写这一张…") : lastI === 0 ? U.firstBtn : "拍这一张", () => shootAt(lastI), "shoot", !!busy)
-        : !cs.wrap ? big(busy === "wrap" ? "在收尾…" : b0.indexOf("s:") === 0 ? "在拍…" : U.endBtn, wrap, "wrap", !!busy)
+        : !cs.wrap ? big(b0.indexOf("s:") === 0 ? "在拍…" : busy === "wrap" ? "在收尾…" : mine.trim() ? "就按这句接着拍" : "接着拍", () => mine.trim() ? pickNext(mine) : scrollToItem("sernext", "n"), "more", !!busy)
         : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一趟结束了"));
     }
 

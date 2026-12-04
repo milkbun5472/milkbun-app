@@ -14,3 +14,11 @@ test("寻物、觅食、打一天工、戏班、颁奖典礼、约拍：一个�
   for (const fn of ["seriesPlan", "seriesShot", "seriesWrap"]) assert.ok(eng.includes('"' + fn + '": "相机·'), fn);
   for (const wk of ["serpage", "serbtn", "sershot", "sernext", "seritem", "serside", "serchecklist"]) assert.ok(ts.includes('["' + wk + '", '), wk);
 });
+test("一张接一张：底下大键是接着拍，结束挪进接下来那块，结束了还能接回去（她 2026-12-04「就进场然后就散场了」）", () => {
+  for (const fn of ["function CameraCos(props)", "function CameraBall(props)", "function CameraSeries(props)"]) {
+    const a = st.indexOf(fn), seg = st.slice(a, st.indexOf("\n  }\n", a));
+    assert.match(seg, /mine\.trim\(\) \? "就按这句接着拍" : "接着拍"/, fn);
+    assert.match(seg, /btn\("不拍了，" \+ /, fn);
+    assert.match(seg, /btn\("还没结束，接着拍", \(\) => patch\(t => Object\.assign\(\{\}, t, \{ wrap: null \}\)\)/, fn);
+  }
+});
