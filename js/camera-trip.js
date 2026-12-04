@@ -125,6 +125,9 @@
     // 时装周：秀场的冷灰白和一点正红（实色）
     fashion: { bg: "#eeeeec", card: "#fff", ink: "#111", sub: "#7d7d7a", accent: "#b3261e", grad: "#111", line: "rgba(17,17,17,.12)", soft: "rgba(179,38,30,.07)", inputBg: "transparent", glow: "rgba(0,0,0,.25)", shadow: "rgba(0,0,0,.3)", flat: true, dark: false,
       hero: "#111" },
+    // 月历写真：纸白台历、墨绿字（实色）
+    cal: { bg: "#f2efe6", card: "#fffdf8", ink: "#24302a", sub: "#86907f", accent: "#3f6b52", grad: "#3f6b52", line: "rgba(36,48,42,.13)", soft: "rgba(63,107,82,.08)", inputBg: "transparent", glow: "rgba(40,60,50,.28)", shadow: "rgba(40,50,40,.3)", flat: true, dark: false,
+      hero: "#3f6b52" },
     // 巡演：复古红丝绒——酒红丝绒幕布、老剧院的铜金色灯（她 2026-12-01「这个配色好土啊」→ 挑了复古红丝绒）
     tour: { bg: "#170a0d", card: "rgba(255,255,255,.04)", ink: "#f2e6d8", sub: "rgba(242,230,216,.58)", accent: "#c9925a", grad: "#c9925a", line: "rgba(242,230,216,.12)", soft: "rgba(201,146,90,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
       hero: "#5a1622" },

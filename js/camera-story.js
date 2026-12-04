@@ -1294,9 +1294,163 @@
     ], big(loadDraft() ? "接着排上次没开的秀" : "走一场秀", () => setDraft(loadDraft() || blank()), "new"));
   }
 
+  // 月历写真（她 2026-12-04「继续吧」）：挑谁拍、挑哪一年 → 排出十二个月各一个主题（都能改）→ 一个月一个月拍：先写字存下、再出图；
+  //   一页像真的台历：上面写真，下面月份、那一句、日期格（他圈的那几天画圈带小注），能存成一页月历
+  const MONTH_EN = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+  const calCells = (y, m) => { const first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(), out = []; for (let i = 0; i < first; i++) out.push(0); for (let d = 1; d <= n; d++) out.push(d); return out; };
+  function CalGrid({ year, m, marks, th, k }) {
+    const mk = {}; (marks || []).forEach(x => { mk[x.day] = x.note || ""; });
+    return h("div", { "data-wk": "calgrid", style: { display: "grid", gridTemplateColumns: "repeat(7, 1fr)", rowGap: 4, textAlign: "center", marginTop: 10 } },
+      "日一二三四五六".split("").map((w, i) => h("div", { key: "w" + i, style: { fontSize: k.FS(10.5), color: i === 0 ? th.accent : th.sub, paddingBottom: 4 } }, w)),
+      calCells(year, m).map((d, i) => h("div", { key: i, style: { position: "relative", minHeight: 30, fontSize: k.FS(13), color: i % 7 === 0 ? th.accent : th.ink, fontVariantNumeric: "tabular-nums" } },
+        d ? h("span", { style: { display: "inline-block", width: 26, height: 26, lineHeight: "26px", borderRadius: 13, border: d in mk ? "1.5px solid " + th.accent : "none" } }, d) : null,
+        d && mk[d] ? h("div", { style: { fontSize: k.FS(8.5), color: th.accent, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, flat(mk[d])) : null)));
+  }
+  async function calPageBlob(imgKey, year, m, line, marks) {
+    const k = K(), blob = typeof idbImgGet === "function" ? await idbImgGet(imgKey) : null; if (!blob) throw new Error("这张图找不到了");
+    const u = URL.createObjectURL(blob), im = await k.loadImg(u); URL.revokeObjectURL(u); if (!im) return blob;
+    const W = im.naturalWidth, ph = im.naturalHeight, pad = Math.round(W * 0.06), cell = (W - pad * 2) / 7, rows = Math.ceil(calCells(year, m).length / 7);
+    const lfs = Math.round(W * 0.032), ctx0 = document.createElement("canvas").getContext("2d"); ctx0.font = lfs + "px 'Songti SC','Noto Serif SC',serif";
+    const lineRows = line ? k.wrap(ctx0, flat(line), W - pad * 2) : [];
+    const H = ph + pad + W * 0.12 + lineRows.length * lfs * 1.6 + pad * 0.6 + cell * 0.6 + rows * cell * 0.85 + pad;
+    const cv = document.createElement("canvas"), ctx = cv.getContext("2d"); cv.width = W; cv.height = Math.round(H);
+    ctx.fillStyle = "#fffdf8"; ctx.fillRect(0, 0, W, cv.height); ctx.drawImage(im, 0, 0);
+    let y = ph + pad; ctx.fillStyle = "#3f6b52"; ctx.textBaseline = "top";
+    ctx.font = "700 " + Math.round(W * 0.1) + "px 'Didot','Bodoni 72',serif"; ctx.fillText(String(m + 1).padStart(2, "0"), pad, y);
+    ctx.font = Math.round(W * 0.026) + "px 'Didot','Bodoni 72',serif"; ctx.textAlign = "right"; ctx.fillText(MONTH_EN[m] + "  " + year, W - pad, y + W * 0.06); ctx.textAlign = "left";
+    y += W * 0.12; ctx.fillStyle = "#24302a"; ctx.font = lfs + "px 'Songti SC','Noto Serif SC',serif"; lineRows.forEach(r => { ctx.fillText(r, pad, y); y += lfs * 1.6; });
+    y += pad * 0.6; ctx.textAlign = "center"; ctx.font = Math.round(cell * 0.28) + "px 'PingFang SC',sans-serif";
+    "日一二三四五六".split("").forEach((w, i) => { ctx.fillStyle = i === 0 ? "#3f6b52" : "#86907f"; ctx.fillText(w, pad + cell * (i + .5), y); });
+    y += cell * 0.6; const mk = {}; (marks || []).forEach(x => { mk[x.day] = x.note || ""; });
+    calCells(year, m).forEach((d, i) => { if (!d) return; const cx = pad + cell * (i % 7 + .5), cy = y + Math.floor(i / 7) * cell * 0.85;
+      ctx.fillStyle = i % 7 === 0 ? "#3f6b52" : "#24302a"; ctx.font = Math.round(cell * 0.34) + "px 'Helvetica Neue',sans-serif"; ctx.fillText(String(d), cx, cy);
+      if (d in mk) { ctx.strokeStyle = "#3f6b52"; ctx.lineWidth = Math.max(2, W * 0.003); ctx.beginPath(); ctx.arc(cx, cy + cell * 0.17, cell * 0.3, 0, Math.PI * 2); ctx.stroke();
+        if (mk[d]) { ctx.fillStyle = "#3f6b52"; ctx.font = Math.round(cell * 0.18) + "px 'PingFang SC',sans-serif"; ctx.fillText(flat(mk[d]).slice(0, 6), cx, cy + cell * 0.5); } } });
+    return await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("没存下来")), "image/jpeg", 0.92));
+  }
+  function CameraCalendar(props) {
+    const k = K(), chars = props.characters || [], KEY = "x_camCal";
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
+    const [openId, setOpenId] = useState(null);
+    const [view, setView] = useState(null);
+    const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_calDraft", v => Array.isArray(v.ids) && (String(v.brief || "").trim() || (v.months || []).some(x => String(x.theme || "").trim())));
+    const [busy, setBusy] = K().useBusy(KEY);
+    const toast = m => props.toast && props.toast(m);
+    const put = l => { setList(l); storeL(KEY, l); };
+    const { card, pill, big, small, page, inp, empty, th } = k.makeUI({ page: "calpage", card: "calcard", btn: "calbtn" }, "cal");
+    const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
+    const y0 = new Date().getFullYear(), defYear = new Date().getMonth() >= 9 ? y0 + 1 : y0;
+    const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], brief: "", year: defYear, title: "", months: [] });
+    const [, bump] = useState(0);
+    const hungId = () => { try { return (typeof loadJSON === "function" ? loadJSON("x_calHang", "") : "") || ""; } catch (e) { return ""; } };
+    const setHung = id => { try { if (typeof saveJSON === "function") saveJSON("x_calHang", id); } catch (e) {} bump(x => x + 1); };
+    const btn = (label, on, part, dis) => h("button", { "data-wk": "calbtn", "data-part": part, disabled: !!dis, onClick: on, style: { border: "none", background: "transparent", padding: "4px 0", color: th.accent, fontSize: k.FS(12.5), opacity: dis ? .5 : 1 } }, label);
+
+    if (draft) {
+      const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = d.ids || [], months = d.months || [];
+      const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]) });
+      const plan = async () => {
+        if (busy) return; if (!ids.length) { toast("先挑谁来拍"); return; } setBusy("plan");
+        try { const p = await props.onCalPlan(ids, d.brief, d.year || defYear); if (!p.months.some(x => x.theme)) throw new Error("没想出来，再试一次"); set(p); }
+        catch (e) { busyErr(toast, "没排成")(e); } finally { setBusy(""); }
+      };
+      const setM = (i, v) => { const ms = months.length ? months.slice() : Array.from({ length: 12 }, () => ({ theme: "" })); ms[i] = { theme: v }; set({ months: ms }); };
+      const go = () => {
+        if (!ids.length) { toast("先挑谁来拍"); return; }
+        const t = { id: "cal_" + Date.now().toString(36), ts: Date.now(), ids, brief: d.brief, year: d.year || defYear, title: String(d.title || "").trim() || (d.year || defYear) + " 月历", months: Array.from({ length: 12 }, (_, i) => ({ theme: (months[i] || {}).theme || "", done: null })) };
+        put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id); setView(0);
+      };
+      return page("月历写真", () => setDraft(null), [
+        card("who", "谁来拍", "一个人，或者几个人一起", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "calone" })),
+        card("year", "哪一年", null, h("div", { style: { display: "flex", gap: 8 } }, [y0, y0 + 1].map(y => pill(y + " 年", (d.year || defYear) === y, () => set({ year: y }), "y" + y)))),
+        card("brief", "想拍成什么样", "一个感觉、一个调子都行，也可以空着", h("div", null,
+          inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
+          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在排…" : months.length ? "重新排十二个月" : "让TA排十二个月", plan, "plan", busy),
+            h(ClearDraft, { th, wk: "calbtn", show: ids.length || months.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft(Object.assign(blank(), { ids: [] })); } })))),
+        months.length ? card("months", "十二个月", "每个月拍什么，都能改；空着的那个月就照季节来", h("div", null,
+          h("input", { "data-wk": "caltitle", value: d.title || "", placeholder: "这本月历叫什么", onChange: e => set({ title: e.target.value }), style: { display: "block", width: "100%", boxSizing: "border-box", margin: "2px 0 8px", padding: "6px 0", border: "none", borderBottom: "1px solid " + th.line, outline: "none", background: "transparent", color: th.ink, fontSize: k.FS(16), fontWeight: 700 } }),
+          Array.from({ length: 12 }, (_, i) => h("div", { key: i, "data-wk": "calmonthrow", style: { display: "flex", gap: 8, alignItems: "flex-start", padding: "6px 0", borderTop: i ? "1px solid " + th.line : "none" } },
+            h("span", { style: { width: 34, flexShrink: 0, fontSize: k.FS(13), fontWeight: 700, color: th.accent, paddingTop: 6 } }, (i + 1) + "月"),
+            h("div", { style: { flex: 1, minWidth: 0 } }, inp((months[i] || {}).theme || "", v => setM(i, v), "这个月拍什么", "theme", 1)))))) : null
+      ], big("开拍", go, "go", !ids.length));
+    }
+
+    const cal = list.find(t => t.id === openId);
+    if (cal) {
+      const ids = cal.ids || [], name = ids.map(nameOf).join("、"), at = view == null ? Math.max(0, cal.months.findIndex(x => !x.done)) : view, cur = cal.months[at] || {};
+      const patch = fn => put(loadL(KEY).map(t => t.id === cal.id ? fn(t) : t));
+      const fresh = () => loadL(KEY).find(t => t.id === cal.id) || cal;
+      const shootImg = async i => {
+        const blob = await props.onCalReshoot(fresh(), i), key = await putImg("img_cal_", blob); let old = null;
+        patch(t => Object.assign({}, t, { months: t.months.map((x, j) => { if (j !== i || !x.done) return x; old = x.done.key; return Object.assign({}, x, { done: Object.assign({}, x.done, { key }) }); }) }));
+        if (old) delImgs([old]);
+      };
+      const shootAt = async i => {
+        const old = cal.months[i]; if (busy || !old) return; let step = "写";
+        try {
+          setBusy("m:" + i + ":text");
+          const r = await props.onCalMonth(cal, i);
+          patch(t => Object.assign({}, t, { months: t.months.map((x, j) => j === i ? Object.assign({}, x, { done: Object.assign({ key: "", ts: Date.now() }, r) }) : x) }));
+          if (old.done) delImgs([old.done.key]);
+          step = "图"; setBusy("m:" + i + ":img"); await shootImg(i);
+        } catch (e) { busyErr(toast, step === "写" ? "这个月没拍成" : "图没拍成，字已经存好了，点底下「补拍」再试")(e); } finally { setBusy(""); }
+      };
+      const reshoot = async i => { if (busy) return; setBusy("img:" + i); try { await shootImg(i); } catch (e) { busyErr(toast, "没重拍成")(e); } finally { setBusy(""); } };
+      const savePage = async i => { const x = cal.months[i]; try { const b = await calPageBlob(x.done.key, cal.year, i, x.done.line, x.done.marks); await saveBlob(b, "月历-" + cal.year + "-" + String(i + 1).padStart(2, "0")); } catch (e) { toast("没存下来：" + String(e && e.message || e).slice(0, 60)); } };
+      const del = () => confirmDo("删掉这本月历？", "照片都会删掉（已经存到手机的不受影响）", async () => { await delImgs(cal.months.map(x => x.done && x.done.key)); if (hungId() === cal.id) setHung(""); put(loadL(KEY).filter(t => t.id !== cal.id)); setOpenId(null); setView(null); });
+      // 挂到 app 的日历上（她 2026-12-04）：同一时间只挂一本；日历月视图和主屏日历组件读同一个 x_calHang（components.js calHungMonth）
+      const hungNow = hungId() === cal.id;
+      const dn = cur.done, b0 = String(busy);
+      return page(TX(cal.title), () => { setOpenId(null); setView(null); }, [
+        // 十二个月一排小格：拍过的实心，点哪个看哪个
+        h("div", { key: "tabs", "data-wk": "calmonths", style: { display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 6, margin: "4px 0 16px" } },
+          cal.months.map((x, i) => h("button", { key: i, "data-wk": "calbtn", "data-part": "month", "data-on": i === at ? "1" : "0", onClick: () => setView(i),
+            style: { padding: "7px 0", borderRadius: 8, border: "1px solid " + (i === at ? th.accent : th.line), background: i === at ? th.accent : x.done ? th.soft : "transparent", color: i === at ? "#fff" : x.done ? th.accent : th.sub, fontSize: k.FS(12.5), fontWeight: 700 } }, (i + 1) + "月"))),
+        h("div", { key: "pg", "data-wk": "calpageview", style: { background: "#fffdf8", border: "1px solid " + th.line, boxShadow: "0 18px 34px -22px " + th.glow, padding: "0 0 16px" } },
+          dn && dn.key ? h(Img, { k: dn.key, wk: "calimg" }) : h("div", { style: { aspectRatio: "3 / 4", background: th.soft, display: "flex", alignItems: "center", justifyContent: "center", color: th.sub, fontSize: k.FS(12.5), padding: 20, textAlign: "center" } }, dn ? "这张图还没出来" : (cur.theme ? flat(cur.theme) : "照这个月的季节来拍")),
+          h("div", { style: { padding: "14px 16px 0" } },
+            h("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between" } },
+              h("span", { style: { fontSize: k.FS(40), fontWeight: 700, color: th.accent, lineHeight: 1, fontFamily: k.SERIF || "inherit" } }, String(at + 1).padStart(2, "0")),
+              h("span", { style: { fontSize: k.FS(11), color: th.sub, letterSpacing: ".2em" } }, MONTH_EN[at] + "  " + cal.year)),
+            dn && dn.line ? h("div", { "data-wk": "calline", style: { marginTop: 10, fontSize: k.FS(14), lineHeight: 1.7, fontFamily: k.SERIF || "inherit" } }, TX(dn.line)) : null,
+            h(CalGrid, { year: cal.year, m: at, marks: dn && dn.marks, th, k }))),
+        dn ? h("div", { key: "act", style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 10, flexWrap: "wrap" } },
+          btn(busy === "img:" + at || b0 === "m:" + at + ":img" ? "在拍…" : dn.key ? "重拍这张图" : "补拍这张图", () => reshoot(at), "reshoot", !!busy),
+          btn(b0.indexOf("m:" + at + ":") === 0 ? "在重来…" : "这个月重来", () => shootAt(at), "redo", !!busy),
+          dn.key ? btn("存成这一页月历", () => savePage(at), "savepage") : null) : null,
+        h("div", { key: "hang", "data-wk": "calhang", style: { margin: "22px 0 0", padding: "12px 14px", border: "1px solid " + th.line, background: hungNow ? th.soft : "transparent", display: "flex", alignItems: "center", gap: 10 } },
+          h("div", { style: { flex: 1, minWidth: 0, fontSize: k.FS(12), color: th.sub, lineHeight: 1.6 } }, hungNow ? "挂在日历上了：日历和主屏日历组件翻到 " + cal.year + " 年拍过的月份，就铺那个月的写真" : "挂到 app 的日历上：翻到 " + cal.year + " 年拍过的月份，日历和主屏日历组件就铺那个月的写真，TA 圈的日子也画上"),
+          btn(hungNow ? "撤下来" : "挂到日历上", () => { setHung(hungNow ? "" : cal.id); toast(hungNow ? "从日历上撤下来了" : "挂上了，去日历看看"); }, "hang")),
+        h("div", { key: "del", style: { textAlign: "center", marginTop: 26 } }, btn("删掉这本月历", del, "delcal"))
+      ], !dn ? big(b0.indexOf("m:" + at + ":") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在拍图…" : "在写这一页…") : "拍 " + (at + 1) + " 月", () => shootAt(at), "shoot", !!busy)
+        : cal.months.some(x => !x.done) ? big("去下一个没拍的月", () => setView(cal.months.findIndex(x => !x.done)), "next")
+        : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "十二个月都拍完了"));
+    }
+
+    return page("月历写真", props.onBack, [
+      h("div", { key: "hero", "data-wk": "calhero", style: { margin: "4px 0 22px", padding: "34px 20px 26px", textAlign: "center", background: "#3f6b52", color: "#fff" } },
+        h("div", { style: { fontSize: k.FS(11), color: "#d7e5d6", letterSpacing: ".5em", marginBottom: 8 } }, "月 历"),
+        h("div", { style: { fontSize: k.FS(28), fontWeight: 700, letterSpacing: ".14em", fontFamily: k.SERIF || "inherit" } }, "TA 的十二个月"),
+        h("div", { style: { fontSize: k.FS(12.5), color: "rgba(255,255,255,.85)", lineHeight: 1.75, marginTop: 12 } }, "一月一张写真，跟着季节走。", h("br"), "TA 在日子上圈了几天，每页都能存成真的月历。"),
+        h("div", { style: { display: "inline-block", marginTop: 14, padding: "4px 12px", borderRadius: 999, border: "1px solid rgba(215,229,214,.5)", color: "#d7e5d6", fontSize: k.FS(11) } }, "排一次 · 每个月一次（一张图）")),
+      list.length ? list.map(t => { const s0 = t.months.find(x => x.done && x.done.key), n = t.months.filter(x => x.done).length;
+        return h("button", { key: t.id, "data-wk": "calitem", onClick: () => { setOpenId(t.id); setView(null); }, className: "active:opacity-80",
+          style: { display: "flex", width: "100%", margin: "0 0 14px", padding: 0, border: "1px solid " + th.line, overflow: "hidden", textAlign: "left", color: th.ink, background: "#fffdf8" } },
+          h("div", { style: { width: 78, flexShrink: 0, background: th.accent, position: "relative" } }, s0 ? h(Img, { k: s0.done.key, style: { height: "100%", objectFit: "cover", position: "absolute", inset: 0 } }) : null),
+          h("div", { style: { flex: 1, minWidth: 0, padding: "14px 12px 12px" } },
+            h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 3 } }, t.year + " 年"),
+            h("div", { style: { fontSize: k.FS(16.5), fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, flat(t.title)),
+            h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 3 } }, (t.ids || []).map(nameOf).join(" · "))),
+          h("div", { style: { width: 60, flexShrink: 0, borderLeft: "1px solid " + th.line, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" } },
+            h("div", { style: { fontSize: k.FS(20), fontWeight: 800, lineHeight: 1 } }, n), h("div", { style: { fontSize: k.FS(10.5), color: th.sub } }, "/ 12 月"))); })
+        : empty("还没有，点下面开始")
+    ], big(loadDraft() ? "接着排上次没开拍的月历" : "做一本月历", () => setDraft(loadDraft() || blank()), "new"));
+  }
+
   window.CameraTour = CameraTour;
   window.CameraAd = CameraAd;
   window.CameraFashion = CameraFashion;
+  window.CameraCalendar = CameraCalendar;
   window.CameraShow = CameraShow;
   window.CameraMovie = CameraMovie;
   window.CameraWorlds = CameraWorlds;
