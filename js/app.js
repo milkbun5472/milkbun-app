@@ -1894,6 +1894,19 @@ function App() {
   const shelvedChar = id => !!(id && (characters || []).some(c => c && c.id === id && c.shelved));
   // 还没跟他说过一句话：后台什么都不替他动（群友 2026-12-04：人设还在边写边存，一句没聊，日记日程就生成了一堆）。
   //   单聊、线下、他在的群里，只要有一句是她说的就算聊过；配角不单聊、本来就活在群里，不归这一条
+  // 她第一次跟他说话是什么时候（单聊、线下、他在的群里，她说的最早那一句）；没说过返回 0
+  const firstTalkTs = id => {
+    let t = 0;
+    const scan = list => (Array.isArray(list) ? list : []).forEach(m => { if (m && m.role === "user" && m.ts && (!t || m.ts < t)) t = m.ts; });
+    scan((chatsRef.current || {})[id]);
+    ((offlinesRef.current || {})[id] || []).forEach(s0 => s0 && scan(s0.msgs));
+    (groupsRef.current || []).forEach(g => { if (g && (g.memberIds || []).includes(id)) scan((groupChatsRef.current || {})[g.id]); });
+    // 兜底：聊天清过、只留着最近一段的老人，最早那句算晚了甚至算没有——他已经写过的日记，最早那篇那天也算早就聊过，免得从此不写
+    ((diariesRef.current || {})[id] || []).forEach(e => { if (e && e.ts && (!t || e.ts < t)) t = e.ts; });
+    return t;
+  };
+  // 这一天在她第一次跟他说话的那天之前（她 2026-12-04「前一天的日记也不要生成 ever」）：那些日子永远不写日记
+  const beforeFirstTalk = (id, ts) => { const f = firstTalkTs(id); if (!f) return true; const a = new Date(ts), b = new Date(f); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); return a.getTime() < b.getTime(); };
   const neverTalked = id => {
     if (!id) return false;
     const c = (characters || []).find(x => x && x.id === id);
@@ -1901,6 +1914,7 @@ function App() {
     const mine = list => (Array.isArray(list) ? list : []).some(m => m && m.role === "user");
     if (mine((chatsRef.current || {})[id])) return false;
     if (((offlinesRef.current || {})[id] || []).some(s => s && mine(s.msgs))) return false;
+    if (((diariesRef.current || {})[id] || []).length) return false;   // 聊天清过的老人：写过日记就是早聊过了，别从此全停
     return !(groupsRef.current || []).some(g => g && (g.memberIds || []).includes(id) && mine((groupChatsRef.current || {})[g.id]));
   };
   // 「后台任务模型」选「无」只停走后台线路的那几样；主动私聊、日记、朋友圈这些是 TA 亲笔、走 TA 自己的线路，不归它管
@@ -23175,6 +23189,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // opts.targetTs:补写指定的某一天(一键补齐用);不给就照常写昨天
     const targetTs = opts.targetTs || diaryTargetTs();
     const targetKey = schedDayKey(new Date(targetTs));
+    if (!char.npc && beforeFirstTalk(charId, targetTs)) { if (opts.manual) toast("那天你们还没说过话，那天的日记不写"); return; }
     if (diaryWroteFor(charId, targetTs)) { if (opts.manual && !opts.targetTs) toast("昨天的日记已经写过了"); return; }
     // 必须在第一个 await 之前同步占锁；setState 只负责界面，不承担正确性。
     diaryFlightRef.current.add(charId);
@@ -23528,7 +23543,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const out = [];
     for (let i = 1; i <= DIARY_BACKFILL_DAYS; i++) {
       const d = new Date(); d.setDate(d.getDate() - i); d.setHours(22, 30, 0, 0);
-      if (!diaryWroteFor(charId, d.getTime())) out.push(d.getTime());
+      if (!diaryWroteFor(charId, d.getTime()) && !beforeFirstTalk(charId, d.getTime())) out.push(d.getTime());   // 还没说过话的那些天不列
     }
     return out.reverse(); // 从最早的一天往回补,时间顺序才对
   };
