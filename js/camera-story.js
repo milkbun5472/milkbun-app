@@ -1626,8 +1626,8 @@
     const put = l => { setList(l); storeL(KEY, l); };
     const { card, big, small, page, inp, empty, th } = k.makeUI({ page: "cospage", card: "coscard", btn: "cosbtn" }, "cos");
     const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
-    // 你去不去（她 2026-12-04「漫展是不是不能他一个人 好像每次都带上我」）：默认不去，他自己去，拍到哪儿给你发消息
-    const blank = () => ({ ids: [], meGo: false, where: "con", brief: "", con: "", title: "", cos: [] });
+    // 你去不去（她 2026-12-04「漫展是不是不能他一个人 好像每次都带上我」→「选的时候可以选我的头像吗」）：挑人那一排里有你的头像，点上＝跟着去；默认没点，他自己去
+    const blank = () => ({ ids: [], where: "con", brief: "", con: "", title: "", cos: [] });
     // 去哪拍（她 2026-12-04「明明出cos也可以拍外场大片」）
     const WHERE = [["con", "漫展", "场馆里逛、被围着拍、网友评论"], ["out", "外景约拍", "照原作找景，拍原作感的大片"], ["both", "都去", "白天漫展，傍晚外景"]];
     const whereZh = w => (WHERE.find(x => x[0] === (w || "con")) || WHERE[0])[1];
@@ -1637,25 +1637,19 @@
       const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = d.ids || [], cos = d.cos || [];
       const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]) });
       const plan = async () => {
-        if (busy) return; if (!ids.length) { toast("先挑谁去"); return; } setBusy("plan");
-        try { const p = await props.onCosPlan(ids, d.brief, d.where || "con"); if (!p.cos.length) throw new Error("没想出来，再试一次"); set(p); }
+        if (busy) return; if (!ids.some(x => x !== "me")) { toast("先挑谁去"); return; } setBusy("plan");
+        try { const p = await props.onCosPlan(ids.filter(x => x !== "me"), d.brief, d.where || "con"); if (!p.cos.length) throw new Error("没想出来，再试一次"); set(p); }
         catch (e) { busyErr(toast, "没排成")(e); } finally { setBusy(""); }
       };
       const setC = (i, p) => set({ cos: cos.map((x, j) => j === i ? Object.assign({}, x, p) : x) });
       const go = () => {
-        const cs = cos.filter(x => String(x.as || "").trim()); if (!ids.length || !cs.length) { toast("至少一个人、一个角色"); return; }
-        const t = { id: "cos_" + Date.now().toString(36), ts: Date.now(), ids, meGo: !!d.meGo, where: d.where || "con", brief: d.brief, con: String(d.con || "").trim() || whereZh(d.where), title: String(d.title || "").trim() || cs.map(x => x.as).join("、"), cos: cs, shots: [{ pick: "", done: null }], wrap: null };
+        const cs = cos.filter(x => String(x.as || "").trim()); if (!ids.some(x => x !== "me") || !cs.length) { toast("至少一个人、一个角色"); return; }
+        const t = { id: "cos_" + Date.now().toString(36), ts: Date.now(), ids: ids.filter(x => x !== "me"), meGo: ids.indexOf("me") >= 0, where: d.where || "con", brief: d.brief, con: String(d.con || "").trim() || whereZh(d.where), title: String(d.title || "").trim() || cs.map(x => x.as).join("、"), cos: cs, shots: [{ pick: "", done: null }], wrap: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       const cell = (v, on, ph, part, strong) => h("input", { "data-wk": "cosfield", "data-part": part, value: v || "", placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", background: "transparent", color: strong ? th.ink : th.sub, fontSize: k.FS(strong ? 15 : 12.5), fontWeight: strong ? 700 : 400, padding: "3px 0" } });
       return page("出 cos", () => setDraft(null), [
-        card("who", "谁去", "一个人，或者几个人一起", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "cosone" })),
-        card("mego", "你去吗", null, h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } },
-          [[false, "他自己去", "拍到哪儿给你发消息"], [true, "跟着去", "你在旁边，照片里可能有你"]].map(([v, t1, t2]) => { const on = !!d.meGo === v;
-            return h("button", { key: String(v), "data-wk": "cosbtn", "data-part": v ? "mego" : "mestay", "data-on": on ? "1" : "0", onClick: () => set({ meGo: v }),
-              style: { padding: "11px 10px 10px", minHeight: 58, borderRadius: 12, textAlign: "left", border: "1px solid " + (on ? th.accent : th.line), background: on ? th.soft : "transparent", color: th.ink } },
-              h("div", { style: { fontSize: k.FS(13.5), fontWeight: 700, color: on ? th.accent : th.ink } }, t1),
-              h("div", { style: { fontSize: k.FS(10.5), color: th.sub, marginTop: 4, lineHeight: 1.45 } }, t2)); }))),
+        card("who", "谁去", "点上你就是跟着去，不点他自己去", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids, onToggle: tog, withMe: true, wk: "cosone" })),
         card("where", "去哪拍", null, h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 } },
           WHERE.map(([v, t1, t2]) => { const on = (d.where || "con") === v;
             return h("button", { key: v, "data-wk": "cosbtn", "data-part": "where-" + v, "data-on": on ? "1" : "0", onClick: () => set({ where: v }),
@@ -1672,7 +1666,7 @@
             h("div", { style: { fontSize: k.FS(12), color: th.accent, fontWeight: 700 } }, x.who || "TA"),
             cell(x.as, v => setC(i, { as: v }), "cos 的角色", "as", true), cell(x.from, v => setC(i, { from: v }), "出处", "from"),
             inp(x.look, v => setC(i, { look: v }), "这身 cos：服装、假发、道具、妆", "look", 2))))) : null
-      ], big("出发", go, "go", !ids.length || !cos.some(x => String(x.as || "").trim())));
+      ], big("出发", go, "go", !ids.some(x => x !== "me") || !cos.some(x => String(x.as || "").trim())));
     }
 
     const cs = list.find(t => t.id === openId);
