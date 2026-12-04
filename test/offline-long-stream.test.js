@@ -83,8 +83,9 @@ test("保险柜要流式透传，不许再把上游整个读完才发", () => {
 
 test("借道保险柜时也允许流式", () => {
   // ⚠️别冻整条表达式：后来又加了别的合法条件（带 MCP 工具时不走流式，因为
-  // tool_calls 在 SSE 里是碎的）。要证的是「流式由调用方决定，且没被保险柜挡住」。
-  assert.match(engine, /const wantStream = !noStream && !!\(opts && opts\.stream\)/, "流式不再由调用方决定");
+  // tool_calls 在 SSE 里是碎的）。要证的是「流式没被保险柜挡住」。
+  // 她 2026-12-04 起流式是传输方式、不再看调用方要不要增量，判断收在公共的 streamOk 那一处。
+  assert.match(engine, /const wantStream = !noStream && streamOk\(p, opts\)/, "流式判断没走公共那一处");
   assert.ok(!/opts\.stream && !viaProxy/.test(engine), "旧的一刀切禁流式不许留着");
   assert.ok(!/wantStream = [^;]*viaProxy/.test(engine), "又把保险柜写进流式判据里了");
   assert.ok(!/wantStream = [^;]*proxyRef/.test(engine), "又把保险柜写进流式判据里了");
