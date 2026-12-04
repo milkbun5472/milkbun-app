@@ -7709,7 +7709,10 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
         if (/no available (?:compatible )?accounts?|no available channel|无可用(?:渠道|账号)/i.test(m)) throw new Error(m + "（这是中转站那边这个模型眼下没有能用的上游账号，号池空了，或者没有接得住这种请求（带参考照、出动图）的号，不是参考照设置的问题。过一会儿再试；老这样就问站子，或者换个模型、换个站。）");
         // 站那边忙／上游挂了（暂时不可用、稍后重试、5xx、限流）跟收不收参考照无关：别把人往「不锁脸」上引
         if (/暂时不可用|稍后再?试|繁忙|过载|限流|服务不可用|unavailable|overload|busy|rate.?limit|\b(?:429|500|502|503|504)\b/i.test(m)) throw new Error(m + "（这是站那边一时忙不过来，不是参考照的问题：同一个站之前能锁上脸就说明设置是对的，过一会儿再拍；一直这样就问问你买线路的那家，上游是不是出事了。）");
-        if (!(opts && opts.singleShot) && /参考照|锁脸|不收图片|image/i.test(m)) throw new Error(m + "（这个站要是不收参考照，可以在「设置 → 图像 API」里给它打开「这个站不锁脸」：以后只发文字、照样出图，只是长相不保证像。）");
+        // 超时、断线跟收不收参考照无关（她 2026-12-04：超时失败也说没带脸）。原来下面那条认的是「报错里有 image」，
+        //   生图接口的报错几乎都带这个词（地址 /images/、image generation timed out），于是超时全被指去「不锁脸」
+        if (/超时|timed? ?out|timeout|aborted|abort|中断|network|failed to fetch|load failed|断开|ECONNRESET|socket/i.test(m)) throw new Error(m + "（这是等太久超时或者连接断了，不是参考照的问题。双人、竖图、参考照大都会更慢：先原样再画一次；老是超时就把参考照换成清楚的单人半身照（图越小越快），或者换一条快一点的线路。）");
+        if (!(opts && opts.singleShot) && /参考照|锁脸|不收图片|(?:image|images?)[^.]{0,30}(?:not supported|unsupported|not allowed|invalid|不支持)|(?:not support|unsupported|does not accept|doesn't support|cannot accept)[^.]{0,30}image|image[_ ]?(?:input|url)s?|vision/i.test(m)) throw new Error(m + "（这个站要是不收参考照，可以在「设置 → 图像 API」里给它打开「这个站不锁脸」：以后只发文字、照样出图，只是长相不保证像。）");
         throw e;
       }
     }
