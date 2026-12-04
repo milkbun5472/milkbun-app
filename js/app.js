@@ -1283,7 +1283,8 @@ function App() {
   };
   // 面具写了现实里住哪座城（群友 2026-12-04：跟日本角色是同学，AI 照手机定位认她在国内）：没选架空世界时就报这座城，不报手机定位
   const maskCityOf = charId => { const m = charId && typeof profileFor === "function" ? profileFor(charId) : null; const r = m && m.geoRealm; return m && String(m.city || "").trim() && (!r || r === "real") ? String(m.city).trim() : ""; };
-  const myRealm = charId => { const mc = maskCityOf(charId); if (mc) return { kind: "real", geo: { label: mc }, maskCity: true };
+  const myRealm = charId => { const mc = maskCityOf(charId); if (mc) { const g = (profileFor(charId) || {}).cityGeo;   // 查到过坐标就带上，天气照这座城（她 2026-12-04「为啥没天气」）
+      return { kind: "real", geo: g && g.q === mc && isFinite(g.lat) && isFinite(g.lng) ? { label: mc, lat: g.lat, lng: g.lng } : { label: mc }, maskCity: true }; }
     return (window.MapKit && window.MapKit.userRealm) ? window.MapKit.userRealm(realmPrefsFor(charId), geo, worlds) : (prefs.geoAware && geo ? { kind: "real", geo: geo } : null); };
   const realGeo = charId => { const r = myRealm(charId); return r && r.kind === "real" && typeof r.geo.lat === "number" ? r.geo : null; };
   // 她这边的真实天气给谁看（群友 2026-10-10 许愿：问他天气、他发天气小卡片提醒带伞穿衣）。
@@ -1313,7 +1314,9 @@ function App() {
         return { w: ww, place, line: weatherLine(ww) };
       }
     }
-    const g = loadJSON("x_geo", null) || geo;
+    // 面具填了现实里的城、查到了坐标：真实天气就是那座城的（她 2026-12-04「为啥没天气」）；不然照手机定位
+    const _mr = maskCityOf(charId) ? myRealm(charId) : null;
+    const g = (_mr && _mr.geo && typeof _mr.geo.lat === "number" ? _mr.geo : null) || loadJSON("x_geo", null) || geo;
     if (!g || typeof g.lat !== "number" || typeof weatherCached !== "function") return null;
     const w = weatherCached(g.lat, g.lng);
     if (!w) { try { weatherFor(g.lat, g.lng); } catch (e) {} return null; }

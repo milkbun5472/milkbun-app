@@ -9482,18 +9482,24 @@ function ProfileSheet({
   const [geoRealm, setGeoRealm] = useState(profile.geoRealm || "");
   // 这张面具在现实里住哪座城、哪个时区（群友 2026-12-04：设定是跟日本角色同学，可 AI 照现实定位认她在国内）
   const [mCity, setMCity] = useState(profile.city || ""), [mTz, setMTz] = useState(profile.tz == null ? "" : String(profile.tz));
+  // 城市的坐标（她 2026-12-04「为啥没天气」）：填完离开输入框时用公共的 geoSearch 查一次，查到就存下，天气照这座城来
+  const [mGeo, setMGeo] = useState(profile.cityGeo || null), [mGeoBusy, setMGeoBusy] = useState(false);
+  const lookCity = () => { const q = mCity.trim(); if (!q) { setMGeo(null); return; } if (mGeo && mGeo.q === q) return;
+    if (typeof geoSearch !== "function") return; setMGeoBusy(true);
+    geoSearch(q).then(list => { const x = (list || [])[0]; setMGeo(x && isFinite(x.lat) && isFinite(x.lng) ? { q, lat: x.lat, lng: x.lng, full: String(x.full || x.name || q).slice(0, 60) } : { q, none: true }); })
+      .catch(() => setMGeo({ q, none: true })).finally(() => setMGeoBusy(false)); };
   const worldList = (loadJSON("x_worlds", []) || []).filter(w => w && w.id);
   // 表单 → 一份面具。保存、切走前的自动落盘、设为主面具，都读这一份（只拼这一处）
   const formOf = () => Object.assign({}, cur, {
     name, label: label.trim().slice(0, 20), tagline, persona, avatarImage, color,
     birthday: birthday.trim(), appearance: appearance.trim(),
-    refPhoto: refPhoto, refExtras: (refExtras || []).filter(Boolean).slice(0, 2), photoOutfit: photoOutfit.trim(), geoRealm: geoRealm || "", city: mCity.trim().slice(0, 30), tz: mTz === "" ? "" : mTz
+    refPhoto: refPhoto, refExtras: (refExtras || []).filter(Boolean).slice(0, 2), photoOutfit: photoOutfit.trim(), geoRealm: geoRealm || "", city: mCity.trim().slice(0, 30), tz: mTz === "" ? "" : mTz, cityGeo: mCity.trim() && mGeo && mGeo.q === mCity.trim() && !mGeo.none ? { q: mGeo.q, lat: mGeo.lat, lng: mGeo.lng, full: mGeo.full } : null
   });
   const loadInto = m => {
     setName(m.name || ""); setLabel(m.label || ""); setTagline(m.tagline || ""); setPersona(m.persona || "");
     setAvatarImage(m.avatarImage || null); setColor(m.color || AV_COLORS[0]);
     setBirthday(m.birthday || ""); setAppearance(m.appearance || "");
-    setRefPhoto(m.refPhoto || null); setRefExtras((m.refExtras || []).slice(0, 2)); setPhotoOutfit(m.photoOutfit || ""); setGeoRealm(m.geoRealm || ""); setMCity(m.city || ""); setMTz(m.tz == null ? "" : String(m.tz));
+    setRefPhoto(m.refPhoto || null); setRefExtras((m.refExtras || []).slice(0, 2)); setPhotoOutfit(m.photoOutfit || ""); setGeoRealm(m.geoRealm || ""); setMCity(m.city || ""); setMTz(m.tz == null ? "" : String(m.tz)); setMGeo(m.cityGeo || null);
   };
   // 切到另一张之前，先把手上这张存了——不然改了一半切走就白改（她最容易撞上的那一下）
   const commit = () => {
@@ -9622,13 +9628,16 @@ function ProfileSheet({
           : worldList.length ? "跟着「设置 → 他们知道现在几点、我在哪」里选的那个走。" : "还没有架空世界：去地图 → 架空 先建一个，这里才有得选。")),
     (!geoRealm || geoRealm === "real") ? h("div", { "data-wk": "maskcity", style: { marginTop: 12 } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginBottom: 4 } }, "在现实里的哪座城（可留空）"),
-      h(LineInput, { value: mCity, onChange: e => setMCity(e.target.value), placeholder: "如 东京、大阪·吹田；留空＝照手机定位", style: { fontSize: "calc(14px * var(--app-fs, 1))", fontFamily: F_BODY } }),
+      h(LineInput, { value: mCity, onChange: e => setMCity(e.target.value), onBlur: lookCity, placeholder: "如 东京、大阪·吹田；留空＝照手机定位", style: { fontSize: "calc(14px * var(--app-fs, 1))", fontFamily: F_BODY } }),
+      mCity.trim() ? h("div", { "data-wk": "maskcitygeo", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } },
+        mGeoBusy ? "在找这座城的坐标…" : mGeo && mGeo.q === mCity.trim() ? (mGeo.none ? "没找到坐标：城市名照样用，天气不报。换个写法（比如只写城市名）再试" : "找到：" + mGeo.full + "，天气照这里")
+          : h("button", { onClick: lookCity, className: "active:opacity-60", style: { color: t.tint || t.ink, textDecoration: "underline" } }, "查这座城的坐标（有了才有天气）")) : null,
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, margin: "10px 0 4px" } }, "时区"),
       h("div", { "data-wk": "masktz", className: "flex flex-wrap", style: { gap: 6 } }, [["", "跟手机一样"]].concat([-10,-8,-7,-6,-5,-4,-3,0,1,2,3,4,5.5,7,8,9,10,12].map(o => [String(o), "UTC" + (o >= 0 ? "+" : "") + o + ({ 8: " 北京", 9: " 东京·首尔", 0: " 伦敦", 1: " 巴黎·柏林", "-5": " 纽约", "-8": " 洛杉矶", 10: " 悉尼", 7: " 曼谷", 5.5: " 新德里", 3: " 莫斯科" }[o] || "")])).map(([v, label]) => { const on = mTz === v;
         return h("button", { key: v || "_dev", onClick: () => setMTz(v), "data-on": on ? "1" : "0", className: "active:opacity-70",
           style: { minHeight: 34, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "4px 10px", borderRadius: 8, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink } }, label); })),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 6 } },
-        "认这张面具的角色当你住在这座城、按这个时区过日子。写了城市，这张面具下就不报手机定位那边的天气（坐标对不上）。这张面具开着「虚拟时间」的话，几点照那只钟走，时区不管。")) : null),
+        "认这张面具的角色当你住在这座城、按这个时区过日子，天气也照这座城（找到坐标才有）。这张面具开着「虚拟时间」的话，几点照那只钟走，时区不管。")) : null),
   /*#__PURE__*/React.createElement(LineField, {
     zh: "人设",
     en: "Persona"
