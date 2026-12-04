@@ -3506,6 +3506,25 @@ function calAnyEvent(calendar, y, m, d) {
   return Object.keys(cc).some(cid => cc[cid] && cc[cid][k] && cc[cid][k].length);
 }
 // 首页 2x2 小组件：当月实时月历 + 有事件的日子下方圆点
+// 挂到日历上的那本月历写真（她 2026-12-04「能不能真的接到我们app里的日历当背景」→ 整页铺满）：
+//   相机「月历写真」里点「挂到日历上」记下是哪一本（x_calHang）；日历月视图和主屏日历组件翻到那一年的哪个月，就铺那个月的写真，
+//   TA 圈过的日子跟着画圈带小注。没拍的月份、别的年份照旧
+function calHungMonth(y, m) {
+  try { const id = loadJSON("x_calHang", ""); if (!id) return null;
+    const c = (loadJSON("x_camCal", []) || []).find(x => x && x.id === id); if (!c || Number(c.year) !== y) return null;
+    const d = ((c.months || [])[m] || {}).done; if (!d || !d.key) return null;
+    const marks = {}; (d.marks || []).forEach(x => { if (x && x.day) marks[x.day] = x.note || ""; });
+    return { key: d.key, marks };
+  } catch (e) { return null; }
+}
+// 照片铺底＋一层半透明的纸，字照样看得清；没挂就什么都不画
+function CalPhotoBg({ imgKey, veil, radius }) {
+  const url = useIdbImgUrl(imgKey || null);
+  if (!imgKey || !url) return null;
+  return h("div", { "data-wk": "calphotobg", "aria-hidden": "true", style: { position: "absolute", inset: 0, borderRadius: radius || 0, overflow: "hidden", pointerEvents: "none", zIndex: 0 } },
+    h("img", { src: url, alt: "", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }),
+    h("div", { style: { position: "absolute", inset: 0, background: veil } }));
+}
 function CalWidget({ now, calendar, onOpen, period }) {
   const t = useTheme();
   const onWall = useOnWallpaper();
@@ -3513,23 +3532,25 @@ function CalWidget({ now, calendar, onOpen, period }) {
   const cal = calendar || { world: {}, chars: {} };
   const pm = periodMap(period); // 经期各阶段：{ 'y-m-d': {t:'period'|'fertile'|'ov'|'safe'} }
   const showPeriod = period && period.visibleOnHome !== false && Object.keys(pm).length > 0;
+  const hung = calHungMonth(y, m);
   return h("button", {
     onClick: onOpen,
     className: "col-span-3 row-span-3 active:opacity-80 text-left",
     // height:100% + flex 列：日历撑满 3 行格高、日期行均匀铺开，下沿和旁边的 app 对齐（之前内容矮一截、底下空一块）
-    style: { height: "100%", display: "flex", flexDirection: "column", ...glassFill(onWall), border: "1px solid rgba(255,255,255,0.58)", borderRadius: 24, padding: "14px 16px", boxShadow: "0 8px 30px rgba(30,28,24,0.12), inset 0 1.2px 0.6px rgba(255,255,255,0.92)" }
+    style: { position: "relative", overflow: "hidden", height: "100%", display: "flex", flexDirection: "column", ...glassFill(onWall), border: "1px solid rgba(255,255,255,0.58)", borderRadius: 24, padding: "14px 16px", boxShadow: "0 8px 30px rgba(30,28,24,0.12), inset 0 1.2px 0.6px rgba(255,255,255,0.92)" }
   },
-    h("div", { className: "flex items-baseline justify-between mb-2", style: { flexShrink: 0 } },
+    hung ? h(CalPhotoBg, { imgKey: hung.key, veil: "rgba(255,253,248,.62)", radius: 24 }) : null,
+    h("div", { className: "flex items-baseline justify-between mb-2", style: { flexShrink: 0, position: "relative" } },
       h("span", { "data-wk": "wtitle", style: { fontFamily: F_DISPLAY, fontSize: 22, color: t.ink } }, (m + 1) + "月"),
       h("span", { "data-wk": "wsub", style: { fontFamily: F_BODY, fontSize: 12, color: t.fog } }, y)),
-    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 2, flex: 1, alignContent: "space-between", minHeight: 0 } },
+    h("div", { style: { position: "relative", display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 2, flex: 1, alignContent: "space-between", minHeight: 0 } },
       CAL_DOW.map((w, i) => h("div", { key: "h" + i, "data-wk": "wdow", style: { textAlign: "center", fontFamily: F_BODY, fontSize: 10, color: t.fog, marginBottom: 2 } }, w)),
       calCells(y, m).map((d, i) => {
         if (d === null) return h("div", { key: i });
         const pk = showPeriod ? pm[y + "-" + (m + 1) + "-" + d] : null;
         const pcol = pk ? PERIOD_COLORS[pk.t] : null;
         const isToday = d === today;
-        return h("div", { key: i, "data-wk": "wcell", "data-today": isToday ? "1" : "0", style: { position: "relative", textAlign: "center", padding: "2px 0" } },
+        return h("div", { key: i, "data-wk": "wcell", "data-today": isToday ? "1" : "0", "data-mark": hung && d in hung.marks ? "1" : "0", style: { position: "relative", textAlign: "center", padding: "2px 0", borderRadius: 999, boxShadow: hung && d in hung.marks && !isToday ? "inset 0 0 0 1.5px " + t.accent : "none" } },
           h("span", { style: { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 24, height: 24, borderRadius: 999, fontFamily: F_BODY, fontSize: 12.5, color: isToday && !pcol ? "#fff" : (isToday ? t.accent : (pcol || t.sub)), fontWeight: isToday ? 700 : undefined, background: isToday && !pcol ? t.accent : (pcol ? pcol + "26" : "transparent"), border: isToday && pcol ? "2px solid " + t.accent : (pcol ? "1px solid " + pcol + "66" : "none") } }, d),   // 今天落在经期颜色上：画一圈框，底色还是那天的颜色，不盖成一团实心
           calAnyEvent(cal, y, m, d) && h("span", { style: { position: "absolute", bottom: 0, left: "50%", transform: "translateX(-50%)", width: 4, height: 4, borderRadius: 999, background: isToday ? "#fff" : t.tint } }));
       })));
@@ -5432,21 +5453,22 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
   // v56.37：她 2026-08-26 拿 float 那个日历对比，「TA的每一个比我们的大」。
   // 「日历 / CALENDAR」那个大标题占掉了整整一屏顶——删掉，头像条上移，
   // 格子改成【按剩下的高度平分】(gridAutoRows:1fr)，六行铺满一屏，日期和农历都放大。
-  const cells = calCells(ym.y, ym.m);
-  const monthView = () => h("div", { "data-wk": "calmonth", className: "flex-1 flex flex-col min-h-0 px-3" },
-    h("div", { "data-wk": "calmonthbar", className: "shrink-0 flex items-center justify-between px-2 pt-1 pb-1" },
+  const cells = calCells(ym.y, ym.m), hung = calHungMonth(ym.y, ym.m);
+  const monthView = () => h("div", { "data-wk": "calmonth", "data-photo": hung ? "1" : "0", className: "flex-1 flex flex-col min-h-0 px-3", style: { position: "relative" } },
+    hung ? h(CalPhotoBg, { imgKey: hung.key, veil: "rgba(255,253,248,.8)" }) : null,
+    h("div", { "data-wk": "calmonthbar", className: "shrink-0 flex items-center justify-between px-2 pt-1 pb-1", style: { position: "relative" } },
       h("button", { "data-wk": "calbtn", "data-part": "prevmonth", onClick: () => shift(-1), className: "active:opacity-50 px-2 py-1", style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: t.fog } }, "‹"),
       // 月名收成 20px：顶栏那行年份才 16px，34px 的月名压在底下是「顶上还有一大块」
       // 那个病（mobile-ui-layout §1）。格子和日期照旧放大——她要的大是格子，不是标题。
       h("div", { "data-wk": "calmonthtitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: t.ink, letterSpacing: "0.02em" } }, ["一","二","三","四","五","六","七","八","九","十","十一","十二"][ym.m] + "月"),
       h("button", { "data-wk": "calbtn", "data-part": "nextmonth", onClick: () => shift(1), className: "active:opacity-50 px-2 py-1", style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: t.fog } }, "›")),
-    view === "mine" ? h("div", { "data-wk": "calkey", className: "shrink-0 flex items-center gap-3 px-2 pb-1 flex-wrap" },
+    view === "mine" ? h("div", { "data-wk": "calkey", className: "shrink-0 flex items-center gap-3 px-2 pb-1 flex-wrap", style: { position: "relative" } },
       ["period", "fertile", "ov", "safe"].map(k => h("span", { "data-wk": "calkeyitem", "data-part": k, key: k, className: "flex items-center gap-1" },
         h("span", { style: { width: 9, height: 9, borderRadius: 999, background: PERIOD_COLORS[k] } }),
         h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, PERIOD_LABELS[k])))) : null,
-    h("div", { className: "shrink-0", style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)" } },
+    h("div", { className: "shrink-0", style: { position: "relative", display: "grid", gridTemplateColumns: "repeat(7,1fr)" } },
       CAL_DOW.map((w, i) => h("div", { "data-wk": "caldow", key: i, style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, paddingBottom: 5 } }, w))),
-    h("div", { "data-wk": "calgrid", className: "flex-1 min-h-0", style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gridAutoRows: "1fr", paddingBottom: 6 } },
+    h("div", { "data-wk": "calgrid", className: "flex-1 min-h-0", style: { position: "relative", display: "grid", gridTemplateColumns: "repeat(7,1fr)", gridAutoRows: "1fr", paddingBottom: 6 } },
       cells.map((d, i) => {
         if (d === null) return h("div", { key: i });
         const dk = calPadKey(ym.y, ym.m, d);
@@ -5458,9 +5480,9 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
           className: "active:opacity-60 flex flex-col items-center justify-center", style: { minHeight: 0, borderTop: "1px solid " + t.line } },
           h("span", { "data-wk": "caldaynum", style: { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, borderRadius: 999,
             // 今天画成一圈框，底色照常是这一天的经期颜色（2026-11-01：原来今天是实心红圆，跟经期一个颜色，她以为没来的那天还标着经期）
-            background: pk ? PERIOD_COLORS[pk.t] + "33" : "transparent", boxShadow: isT ? "inset 0 0 0 2px #c25a4a" : "none",
+            background: pk ? PERIOD_COLORS[pk.t] + "33" : "transparent", boxShadow: isT ? "inset 0 0 0 2px #c25a4a" : hung && d in hung.marks ? "inset 0 0 0 1.5px " + t.ink : "none",
             fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", fontWeight: isT ? 700 : undefined, color: isT ? "#c25a4a" : t.ink } }, d),
-          h("span", { "data-wk": "caldaylunar", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", lineHeight: 1.3, marginTop: 1, color: lun.hi ? "#c25a4a" : t.fog, maxWidth: "100%", overflow: "hidden", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(lun.text) : lun.text)),
+          h("span", { "data-wk": "caldaylunar", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", lineHeight: 1.3, marginTop: 1, color: hung && hung.marks[d] ? t.ink : lun.hi ? "#c25a4a" : t.fog, maxWidth: "100%", overflow: "hidden", whiteSpace: "nowrap" } }, hung && hung.marks[d] ? (typeof transShow === "function" ? transShow(hung.marks[d]) : hung.marks[d]) : (typeof transShow === "function" ? transShow(lun.text) : lun.text)),
           h("span", { "data-wk": "caldaydots", style: { display: "flex", gap: 2.5, height: 6, marginTop: 2 } },
             dots.map((c, j) => h("span", { key: j, style: { width: 5, height: 5, borderRadius: 999, background: c } }))));
       })));

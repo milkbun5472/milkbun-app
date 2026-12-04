@@ -1341,6 +1341,9 @@
     const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
     const y0 = new Date().getFullYear(), defYear = new Date().getMonth() >= 9 ? y0 + 1 : y0;
     const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], brief: "", year: defYear, title: "", months: [] });
+    const [, bump] = useState(0);
+    const hungId = () => { try { return (typeof loadJSON === "function" ? loadJSON("x_calHang", "") : "") || ""; } catch (e) { return ""; } };
+    const setHung = id => { try { if (typeof saveJSON === "function") saveJSON("x_calHang", id); } catch (e) {} bump(x => x + 1); };
     const btn = (label, on, part, dis) => h("button", { "data-wk": "calbtn", "data-part": part, disabled: !!dis, onClick: on, style: { border: "none", background: "transparent", padding: "4px 0", color: th.accent, fontSize: k.FS(12.5), opacity: dis ? .5 : 1 } }, label);
 
     if (draft) {
@@ -1394,7 +1397,9 @@
       };
       const reshoot = async i => { if (busy) return; setBusy("img:" + i); try { await shootImg(i); } catch (e) { busyErr(toast, "没重拍成")(e); } finally { setBusy(""); } };
       const savePage = async i => { const x = cal.months[i]; try { const b = await calPageBlob(x.done.key, cal.year, i, x.done.line, x.done.marks); await saveBlob(b, "月历-" + cal.year + "-" + String(i + 1).padStart(2, "0")); } catch (e) { toast("没存下来：" + String(e && e.message || e).slice(0, 60)); } };
-      const del = () => confirmDo("删掉这本月历？", "照片都会删掉（已经存到手机的不受影响）", async () => { await delImgs(cal.months.map(x => x.done && x.done.key)); put(loadL(KEY).filter(t => t.id !== cal.id)); setOpenId(null); setView(null); });
+      const del = () => confirmDo("删掉这本月历？", "照片都会删掉（已经存到手机的不受影响）", async () => { await delImgs(cal.months.map(x => x.done && x.done.key)); if (hungId() === cal.id) setHung(""); put(loadL(KEY).filter(t => t.id !== cal.id)); setOpenId(null); setView(null); });
+      // 挂到 app 的日历上（她 2026-12-04）：同一时间只挂一本；日历月视图和主屏日历组件读同一个 x_calHang（components.js calHungMonth）
+      const hungNow = hungId() === cal.id;
       const dn = cur.done, b0 = String(busy);
       return page(TX(cal.title), () => { setOpenId(null); setView(null); }, [
         // 十二个月一排小格：拍过的实心，点哪个看哪个
@@ -1413,6 +1418,9 @@
           btn(busy === "img:" + at || b0 === "m:" + at + ":img" ? "在拍…" : dn.key ? "重拍这张图" : "补拍这张图", () => reshoot(at), "reshoot", !!busy),
           btn(b0.indexOf("m:" + at + ":") === 0 ? "在重来…" : "这个月重来", () => shootAt(at), "redo", !!busy),
           dn.key ? btn("存成这一页月历", () => savePage(at), "savepage") : null) : null,
+        h("div", { key: "hang", "data-wk": "calhang", style: { margin: "22px 0 0", padding: "12px 14px", border: "1px solid " + th.line, background: hungNow ? th.soft : "transparent", display: "flex", alignItems: "center", gap: 10 } },
+          h("div", { style: { flex: 1, minWidth: 0, fontSize: k.FS(12), color: th.sub, lineHeight: 1.6 } }, hungNow ? "挂在日历上了：日历和主屏日历组件翻到 " + cal.year + " 年拍过的月份，就铺那个月的写真" : "挂到 app 的日历上：翻到 " + cal.year + " 年拍过的月份，日历和主屏日历组件就铺那个月的写真，TA 圈的日子也画上"),
+          btn(hungNow ? "撤下来" : "挂到日历上", () => { setHung(hungNow ? "" : cal.id); toast(hungNow ? "从日历上撤下来了" : "挂上了，去日历看看"); }, "hang")),
         h("div", { key: "del", style: { textAlign: "center", marginTop: 26 } }, btn("删掉这本月历", del, "delcal"))
       ], !dn ? big(b0.indexOf("m:" + at + ":") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在拍图…" : "在写这一页…") : "拍 " + (at + 1) + " 月", () => shootAt(at), "shoot", !!busy)
         : cal.months.some(x => !x.done) ? big("去下一个没拍的月", () => setView(cal.months.findIndex(x => !x.done)), "next")
