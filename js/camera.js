@@ -297,8 +297,12 @@
     const [talkView, setTalkView] = useState(false);
     const logTalk = (pid, lines) => setTalkLog(l => { const n = l.concat([{ pid, lines, ts: Date.now() }]).slice(-200); try { if (typeof saveJSON === "function") saveJSON("x_camTalkLog", n); } catch (e) {} return n; });
     // 模式转盘（真相机快门上面那一排「照片·人像·视频」）：实景＝镜头叠人；生图＝挑人写一句画面，让生图画一张
+    const PLAY_TABS = [["all", "全部"], ["out", "出走"], ["stage", "登台"], ["shoot", "大片"]];
+    const PLAY_GROUP = { trip: "out", drift: "out", worlds: "out", movie: "stage", tour: "stage", show: "stage", ad: "shoot", fashion: "shoot", cal: "shoot" };
     const [mode, setMode] = useState("hub");   // hub＝首页那几块入口（她 2026-11-26「像美图秀秀那样分开」）
     const [colTpl, setColTpl] = useState("booth");
+    // 玩一玩分几格（她 2026-12-04「玩法越来越多 很难往下翻」→「搞个横tab」）：长得像相机快门上那排模式，选中的居中、字大、顶上一个点
+    const [playTab, setPlayTab] = useState("all");
     const hubFileRef = useRef(null);
     const [genIds, setGenIds] = useState([]);
     const [genWho, setGenWho] = useState("other");
@@ -670,7 +674,12 @@
               h("span", { style: { width: 46, height: 46, borderRadius: 16, background: g, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 6px 14px -8px rgba(120,40,80,.6)" } }, ico(ic)),
               h("span", { style: { fontSize: FS(11.5), whiteSpace: "nowrap" } }, zh)))),
           // 玩一玩：三张有自己颜色的横卡，跟进去那一页同一套色
-          (props.onTripCard || props.onMoviePlan || props.onWorldsPlan || props.onDriftShot || props.onTourPlan || props.onShowPlan || props.onAdPlan || props.onFashionPlan || props.onCalPlan) ? h("div", { style: { fontSize: FS(12), color: "#9a8592", letterSpacing: ".12em", margin: "20px 4px 8px" } }, "玩一玩") : null,
+          (props.onTripCard || props.onMoviePlan || props.onWorldsPlan || props.onDriftShot || props.onTourPlan || props.onShowPlan || props.onAdPlan || props.onFashionPlan || props.onCalPlan) ? h("div", { style: { fontSize: FS(12), color: "#9a8592", letterSpacing: ".12em", margin: "20px 4px 4px" } }, "玩一玩") : null,
+          (props.onTripCard || props.onMoviePlan || props.onWorldsPlan || props.onDriftShot || props.onTourPlan || props.onShowPlan || props.onAdPlan || props.onFashionPlan || props.onCalPlan) ? h("div", { "data-wk": "camplaytabs", style: { display: "flex", justifyContent: "center", gap: 4, margin: "0 0 10px", overflowX: "auto" } },
+            PLAY_TABS.map(([id, zh]) => { const on = playTab === id;
+              return h("button", { key: id, "data-wk": "camplaytab", "data-part": id, "data-on": on ? "1" : "0", onClick: () => setPlayTab(id), className: "active:opacity-70",
+                style: { flexShrink: 0, minHeight: 42, padding: "10px 14px 6px", border: "none", background: "transparent", position: "relative", color: on ? "#2b2230" : "#b3a3ad", fontSize: FS(on ? 15 : 13), fontWeight: on ? 700 : 500, letterSpacing: ".12em" } },
+                on ? h("span", { style: { position: "absolute", top: 2, left: "50%", width: 5, height: 5, marginLeft: -2.5, borderRadius: 3, background: "#ff5f9e" } }) : null, zh); })) : null,
           [props.onTripCard && ["trip", "旅行", "排几站，每到一站收一张明信片", "linear-gradient(135deg,#2f4a6d 0%,#6d86a6 100%)", I.trip, "#fff"],
            props.onMoviePlan && ["movie", "电影", "主演一部片：海报、剧照、台词", "linear-gradient(135deg,#2b2030 0%,#5a3a4c 60%,#a8705a 100%)", I.movie, "#f4ede3"],
            props.onWorldsPlan && ["worlds", "平行人生", "换个世界的TA，一张写真一封信", "linear-gradient(135deg,#7fb4ff 0%,#a98bff 60%,#e6a7f0 100%)", I.worlds, "#fff"],
@@ -680,7 +689,7 @@
            props.onAdPlan && ["ad", "代言广告", "TA 接了个代言：一季品牌广告大片", "#141414", I.ad, "#f4f1ec"],
            props.onFashionPlan && ["fashion", "时装周", "TA 走一场秀：走台、后台、街拍、上杂志", "#b3261e", I.fashion, "#fff"],
            props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张，能存成真月历", "#3f6b52", I.cal, "#fff"]
-          ].filter(Boolean).map(([part, zh, sub, g, ic, ink]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
+          ].filter(Boolean).filter(x => playTab === "all" || (PLAY_GROUP[x[0]] || "all") === playTab).map(([part, zh, sub, g, ic, ink]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
             style: { width: "100%", position: "relative", overflow: "hidden", border: "none", borderRadius: 22, padding: "16px 18px", marginBottom: 10, textAlign: "left", color: ink, background: g, boxShadow: "0 12px 26px -16px rgba(80,30,60,.6)", display: "flex", alignItems: "center", gap: 14 } },
             h("div", { style: { position: "absolute", right: -20, top: -30, width: 110, height: 110, borderRadius: 55, background: "rgba(255,255,255,.12)" } }),
             h("div", { style: { flex: 1, minWidth: 0, position: "relative" } },
