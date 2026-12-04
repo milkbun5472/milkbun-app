@@ -19828,7 +19828,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (card.kind === "if") scene += "\n这张是 IF「" + (card.theme || "") + "」" + (stampLim(card).themeLine ? "：" + String(stampLim(card).themeLine).slice(0, 300) : "") + "。" + (stampLim(card).themeLook || "") + "衣服、场景和光照这个主题来。他的长相照他本人，发型可以跟着主题来，主题换的是衣服、发型、场景和道具。";
       const base = Object.assign({}, char, { photoOutfit: stampDayFit(card, "他") });
       const prompt = buildPhotoPrompt(paint === "real" ? Object.assign({}, base, { photoStyle: "realistic" }) : base, scene, Object.assign({}, st, { wearing: "", wearingUpdatedAt: 0 }),
-        Object.assign({ hairFree: card.kind === "if" }, duo ? { kind: "duo", me: meP, notLover: !lover, cinematic: true, poseLine: "【两个人的姿势】两个人在一起做着这一刻的事，有互动、有动势，身体之间的距离照你们的关系，不是并排对着镜头站好。" } : { kind: "other" }, { shotLine: stampCam() + "这张番外 CG 里他的脸一定要看得见：正脸或者侧脸，不拍背影、不拍后脑勺；两个人在一起时，镜头在他们对面或者斜对面，不从他身后越肩拍。他们看着彼此、看着手上的事，不看镜头。" }, { closet: "" }, paint && paint !== "real" ? { paint } : {}));
+        Object.assign({ hairFree: card.kind === "if" }, duo ? { kind: "duo", me: meP, notLover: !lover, cinematic: true, poseLine: "【两个人的姿势】两个人在一起做着这一刻的事，有互动、有动势，身体之间的距离照你们的关系，不是并排对着镜头站好。" + stampDuoAngle() } : { kind: "other" }, { shotLine: stampCam() + "这张番外 CG 里他的脸一定要看得见：正脸或者侧脸，不拍背影、不拍后脑勺；两个人在一起时，镜头在他们对面或者斜对面，不从他身后越肩拍。他们看着彼此、看着手上的事，不看镜头。" }, { closet: "" }, paint && paint !== "real" ? { paint } : {}));
       const refs = [char.refPhoto, duo && meP && meP.refPhoto].filter(Boolean);
       const out = await generateSelfieImage(prompt, refs.length ? refs : null, { size: "1536x1024" });
       const blob = await imgOutBlob(out); if (!blob) throw new Error(out && out.url ? "站子画好了，但只给了一个图片链接、不让 app 下载下来（跨域）：换一条直接回图的线路，或在站子那边改成返回 base64" : "没拿到图");
@@ -19958,7 +19958,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const base = freeFit ? Object.assign({}, char, { photoOutfit: limFit }) : char;
       const prompt = buildPhotoPrompt(paint === "real" ? Object.assign({}, base, { photoStyle: "realistic" }) : base, scene,
         Object.assign({}, st, { wearing: "", wearingUpdatedAt: 0 }),   // 卡面是另一个时刻：不套状态卡上「此刻穿着」那身（她 2026-11-17「全部生的衣服都一样」），照分镜、衣柜来
-        Object.assign({ hairFree: card.kind === "if" }, duo ? { kind: "duo", me: meP, notLover: !lover, cinematic: true, poseLine: "【两个人的姿势】两个人在一起做着这一刻的事，有互动、有动势，身体之间的距离照你们的关系，不是并排对着镜头站好。" } : { kind: "other" }, { shotLine: stampCam(!alt && /camera\s*[:：]|机位|镜头|景别/i.test(String(tx.shot || ""))) }, { closet: freeFit ? "" : closetTextFor(char.id, 240) }, paint && paint !== "real" ? { paint } : {}));
+        Object.assign({ hairFree: card.kind === "if" }, duo ? { kind: "duo", me: meP, notLover: !lover, cinematic: true, poseLine: "【两个人的姿势】两个人在一起做着这一刻的事，有互动、有动势，身体之间的距离照你们的关系，不是并排对着镜头站好。" + (povShot ? "" : stampDuoAngle()) } : { kind: "other" }, { shotLine: stampCam(!alt && /camera\s*[:：]|机位|镜头|景别/i.test(String(tx.shot || ""))) }, { closet: freeFit ? "" : closetTextFor(char.id, 240) }, paint && paint !== "real" ? { paint } : {}));
       const refs = [char.refPhoto, duo && meP && meP.refPhoto].filter(Boolean);
       // 卡面要竖图（她 2026-11-25「我就是要竖图」）；带上被拦时换短描述的那一格，跟聊天拍照一样
       const out = await generateSelfieImage(prompt, refs.length ? refs : null, { size: "1024x1536", minimalPrompt: typeof buildMinimalPhotoPrompt === "function" ? buildMinimalPhotoPrompt(char, { kind: duo ? "duo" : "self" }) : undefined });
@@ -19969,6 +19969,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         faces: Object.assign({}, c0.faceAlt ? { [c0.faceAltMode || "solo"]: c0.faceAlt } : {}, c0.faces || {}, { [duo ? "duo" : "solo"]: key }) }) : { drawing: false, face: key, drawErr: "" });
     } catch (e) { stampSaveCard(cardId, { drawing: false, drawErr: String(e && e.message || e).slice(0, 120), drawErrTs: Date.now() }); toast("卡面没画成：" + String(e && e.message || e).slice(0, 60)); }
   };
+  // 双人卡面两张脸都要看得清（她 2026-12-04「不要我只是后脑勺，但是也不要全部都是一个角度的脸」）：
+  //   两个人都露脸（正脸、四分之三侧、侧脸都行），谁也不是背影；机位每次随机挑一种，册子里不会一排同一个角度
+  const STAMP_DUO_ANGLES = [
+    "机位：从她这一侧斜着拍，她是四分之三侧脸，他朝她转过来、看得见大半张脸。",
+    "机位：从他这一侧斜着拍，他是四分之三侧脸，她朝他转过来、看得见大半张脸。",
+    "机位：正侧面，两个人面对面，两张侧脸都清清楚楚。",
+    "机位：稍微俯拍，两个人一起抬眼或侧头，两张脸都朝着镜头这边。",
+    "机位：稍微仰拍，一前一后错开站，前面那个回头，两张脸都在画面里。",
+    "机位：近一点的中景，两个人脸挨得近，一个正脸一个侧脸。"
+  ];
+  const stampDuoAngle = () => "\n【两张脸】两个人的脸都要看得清：正脸、四分之三侧脸、侧脸都可以，谁都不能只是背影或后脑勺，也别被头发、手、道具挡住大半张脸。"
+    + STAMP_DUO_ANGLES[Math.floor(Math.random() * STAMP_DUO_ANGLES.length)];
   // 剧情闯关故事集的封面：照卡面双人那套画（带你们俩的参考照、照关系定距离），回一个 data URL（她 2026-11-10「要好看的双人图」）
   window.StampStoryCover = async book => {
     const char = characters.find(x => x.id === (book && book.charId));
@@ -19987,7 +19999,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + "\n构图像书封：两个人占画面中下部，上方留出一片干净的天空或墙面、光晕之类的留白；景别拉开到看得见这一刻的场景、季节和光，光线有层次，色调统一、照结局的心情定（圆满就暖，怅然就冷一点）。"
       + "\n画面里不要任何文字、书名、标志和边框。";
     const prompt = buildPhotoPrompt(char, scene, statesRef.current[char.id] || {}, { kind: "duo", me: meP, notLover: !lover, closet: closetTextFor(char.id, 240),
-      poseLine: "【两个人的姿势】两个人在一起做着这一刻的事，有互动、有动势，身体之间的距离照你们的关系，不是并排对着镜头站好。" });
+      poseLine: "【两个人的姿势】两个人在一起做着这一刻的事，有互动、有动势，身体之间的距离照你们的关系，不是并排对着镜头站好。" + stampDuoAngle() });
     const refs = [char.refPhoto, meP.refPhoto].filter(Boolean);
     const out = await generateSelfieImage(prompt, refs.length ? refs : null, { size: "1024x1536" });
     const blob = await imgOutBlob(out); if (!blob) throw new Error("没拿到图");
