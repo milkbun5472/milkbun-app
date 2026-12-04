@@ -474,6 +474,8 @@
     if (last) out.push({ who: last, text: t.slice(idx).trim() });
     return out.filter(x => x.text).length ? out.filter(x => x.text) : [{ who: fallback, text: t }];
   };
+  // 写好一张、一站：滚到刚写好的那一格，不跳回最上面（她 2026-12-04「杂志代言每次刷完一轮文字都会跳回最上面」）
+  const scrollToItem = (wk, i) => setTimeout(() => { try { const el = document.querySelector('[data-wk="' + wk + '"][data-i="' + i + '"]'); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) {} }, 60);
   const scrollTopOf = wk => { try { const el = document.querySelector('[data-wk="' + wk + '"] .overflow-y-auto'); if (el) el.scrollTop = 0; } catch (e) {} };
 
   // 漂流相机：一台一次性相机按挑人的顺序传，每人轮流拍；没冲洗之前只看得到背面那句，冲洗了整卷一起亮出来
@@ -1110,7 +1112,7 @@
           const r = await props.onAdShot(ad, at);
           patch(t => Object.assign({}, t, { shots: t.shots.map((x, i) => i === at ? Object.assign({}, x, { done: Object.assign({ key: "", ts: Date.now() }, r) }) : x) }));
           if (old.done) delImgs([old.done.key]);
-          scrollTopOf("adpage");
+          scrollToItem("adshot", at);
           step = "图"; setBusy("shot:" + at + ":img"); await shootImg(at);
         } catch (e) { busyErr(toast, step === "写" ? "这一张没拍成" : "图没拍成，字已经存好了，点底下「补拍」再试")(e); } finally { setBusy(""); }
       };
@@ -1123,7 +1125,7 @@
           h("div", { style: { fontSize: k.FS(11), color: th.accent, letterSpacing: ".4em" } }, flat(ad.cat || "代言")),
           h("div", { style: { fontSize: k.FS(28), fontWeight: 700, letterSpacing: ".18em", margin: "6px 0 4px", fontFamily: k.SERIF || "inherit" } }, TX(ad.brand)),
           h("div", { style: { fontSize: k.FS(12.5), color: th.sub } }, (ad.product ? flat(ad.product) + " · " : "") + name + " 代言")),
-        ad.shots.map((x, i) => x.done ? h("div", { key: i, "data-wk": "adshot", style: { marginBottom: 34 } },
+        ad.shots.map((x, i) => x.done ? h("div", { key: i, "data-wk": "adshot", "data-i": i, style: { marginBottom: 34 } },
           // 一张广告海报：图铺满，品牌压在上面，广告语和一行小字压在下面
           h("div", { style: { position: "relative", borderRadius: 4, overflow: "hidden", background: "#111", boxShadow: "0 20px 40px -24px " + th.glow, minHeight: x.done.key ? 0 : 200 } },
             x.done.key ? h(Img, { k: x.done.key, wk: "adimg" }) : null,
@@ -1234,7 +1236,7 @@
           const r = await props.onFashionStage(fw, at);
           patch(t => Object.assign({}, t, { stages: t.stages.map((x, i) => i === at ? { done: Object.assign({ key: "", ts: Date.now() }, r) } : x) }));
           if (old.done) delImgs([old.done.key]);
-          scrollTopOf("fashionpage");
+          scrollToItem("fashionstage", at);
           step = "图"; setBusy("st:" + at + ":img"); await shootImg(at);
         } catch (e) { busyErr(toast, step === "写" ? "这一站没走成" : "图没拍成，字已经存好了，点底下「补拍」再试")(e); } finally { setBusy(""); }
       };
@@ -1247,7 +1249,7 @@
           h("div", { style: { fontSize: k.FS(12.5), color: th.sub } }, "「" + flat(fw.title) + "」 · " + name),
           fw.theme ? h("div", { style: { fontSize: k.FS(12), color: th.sub, marginTop: 8, lineHeight: 1.6 } }, TX(fw.theme)) : null),
         fw.stages.map((x, i) => { const Z = FASHION_ZH[i]; if (!x.done || !Z) return null; const dn = x.done, mag = Z[0] === "mag";
-          return h("div", { key: i, "data-wk": "fashionstage", "data-part": Z[0], style: { marginBottom: 36 } },
+          return h("div", { key: i, "data-wk": "fashionstage", "data-part": Z[0], "data-i": i, style: { marginBottom: 36 } },
             h("div", { style: { display: "flex", alignItems: "baseline", gap: 10, marginBottom: 10 } },
               h("span", { style: { fontSize: k.FS(22), fontWeight: 800, color: th.accent } }, String(i + 1).padStart(2, "0")),
               h("span", { style: { fontSize: k.FS(16), fontWeight: 700, letterSpacing: ".1em" } }, Z[1]),
