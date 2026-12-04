@@ -1626,7 +1626,10 @@
     const put = l => { setList(l); storeL(KEY, l); };
     const { card, big, small, page, inp, empty, th } = k.makeUI({ page: "cospage", card: "coscard", btn: "cosbtn" }, "cos");
     const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
-    const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], brief: "", con: "", title: "", cos: [] });
+    const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], where: "con", brief: "", con: "", title: "", cos: [] });
+    // 去哪拍（她 2026-12-04「明明出cos也可以拍外场大片」）
+    const WHERE = [["con", "漫展", "场馆里逛、被围着拍、网友评论"], ["out", "外景约拍", "照原作找景，拍原作感的大片"], ["both", "都去", "白天漫展，傍晚外景"]];
+    const whereZh = w => (WHERE.find(x => x[0] === (w || "con")) || WHERE[0])[1];
     const btn = (label, on, part, dis) => h("button", { "data-wk": "cosbtn", "data-part": part, disabled: !!dis, onClick: on, style: { border: "none", background: "transparent", padding: "4px 0", color: th.accent, fontSize: k.FS(12.5), opacity: dis ? .5 : 1 } }, label);
 
     if (draft) {
@@ -1634,29 +1637,35 @@
       const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]) });
       const plan = async () => {
         if (busy) return; if (!ids.length) { toast("先挑谁去"); return; } setBusy("plan");
-        try { const p = await props.onCosPlan(ids, d.brief); if (!p.cos.length) throw new Error("没想出来，再试一次"); set(p); }
+        try { const p = await props.onCosPlan(ids, d.brief, d.where || "con"); if (!p.cos.length) throw new Error("没想出来，再试一次"); set(p); }
         catch (e) { busyErr(toast, "没排成")(e); } finally { setBusy(""); }
       };
       const setC = (i, p) => set({ cos: cos.map((x, j) => j === i ? Object.assign({}, x, p) : x) });
       const go = () => {
         const cs = cos.filter(x => String(x.as || "").trim()); if (!ids.length || !cs.length) { toast("至少一个人、一个角色"); return; }
-        const t = { id: "cos_" + Date.now().toString(36), ts: Date.now(), ids, brief: d.brief, con: String(d.con || "").trim() || "漫展", title: String(d.title || "").trim() || cs.map(x => x.as).join("、"), cos: cs, shots: [{ pick: "", done: null }], wrap: null };
+        const t = { id: "cos_" + Date.now().toString(36), ts: Date.now(), ids, where: d.where || "con", brief: d.brief, con: String(d.con || "").trim() || whereZh(d.where), title: String(d.title || "").trim() || cs.map(x => x.as).join("、"), cos: cs, shots: [{ pick: "", done: null }], wrap: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       const cell = (v, on, ph, part, strong) => h("input", { "data-wk": "cosfield", "data-part": part, value: v || "", placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", background: "transparent", color: strong ? th.ink : th.sub, fontSize: k.FS(strong ? 15 : 12.5), fontWeight: strong ? 700 : 400, padding: "3px 0" } });
-      return page("漫展", () => setDraft(null), [
+      return page("出 cos", () => setDraft(null), [
         card("who", "谁去", "一个人，或者几个人一起", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "cosone" })),
+        card("where", "去哪拍", null, h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 } },
+          WHERE.map(([v, t1, t2]) => { const on = (d.where || "con") === v;
+            return h("button", { key: v, "data-wk": "cosbtn", "data-part": "where-" + v, "data-on": on ? "1" : "0", onClick: () => set({ where: v }),
+              style: { padding: "11px 8px 10px", minHeight: 64, borderRadius: 12, textAlign: "left", border: "1px solid " + (on ? th.accent : th.line), background: on ? th.soft : "transparent", color: th.ink } },
+              h("div", { style: { fontSize: k.FS(13.5), fontWeight: 700, color: on ? th.accent : th.ink } }, t1),
+              h("div", { style: { fontSize: k.FS(10.5), color: th.sub, marginTop: 4, lineHeight: 1.45 } }, t2)); }))),
         card("brief", "cos 谁", "点名一个角色、一部作品都行，也可以空着让TA自己选", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在想…" : cos.length ? "重新想一套" : "让TA定 cos 谁", plan, "plan", busy),
             h(ClearDraft, { th, wk: "cosbtn", show: ids.length || cos.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft(Object.assign(blank(), { ids: [] })); } })))),
         cos.length ? card("cos", "这一趟", "都能改", h("div", null,
-          cell(d.con, v => set({ con: v }), "去哪个漫展", "con", true),
+          cell(d.con, v => set({ con: v }), (d.where || "con") === "out" ? "去哪儿拍外景" : (d.where || "con") === "both" ? "去哪个漫展、傍晚去哪儿拍外景" : "去哪个漫展", "con", true),
           cos.map((x, i) => h("div", { key: i, "data-wk": "cosrow", style: { padding: "10px 0 6px", borderTop: "1px solid " + th.line, marginTop: 6 } },
             h("div", { style: { fontSize: k.FS(12), color: th.accent, fontWeight: 700 } }, x.who || "TA"),
             cell(x.as, v => setC(i, { as: v }), "cos 的角色", "as", true), cell(x.from, v => setC(i, { from: v }), "出处", "from"),
             inp(x.look, v => setC(i, { look: v }), "这身 cos：服装、假发、道具、妆", "look", 2))))) : null
-      ], big("出发去漫展", go, "go", !ids.length || !cos.some(x => String(x.as || "").trim())));
+      ], big("出发", go, "go", !ids.length || !cos.some(x => String(x.as || "").trim())));
     }
 
     const cs = list.find(t => t.id === openId);
@@ -1690,16 +1699,16 @@
       const reshoot = async i => { if (busy) return; setBusy("img:" + i); try { await shootImg(i); } catch (e) { busyErr(toast, "没重拍成")(e); } finally { setBusy(""); } };
       const wrap = async () => { if (busy) return; setBusy("wrap"); try { const r = await props.onCosWrap(fresh()); patch(t => Object.assign({}, t, { wrap: { letters: r.letters, ts: Date.now() } })); scrollToItem("coswrap", 0); } catch (e) { busyErr(toast, "没散成场")(e); } finally { setBusy(""); } };
       const delShot = i => confirmDo("删掉这一张？", "后面的接着往下走", async () => { const x = cs.shots[i]; await delImgs([x && x.done && x.done.key]); patch(t => Object.assign({}, t, { shots: t.shots.filter((_, j) => j !== i) })); });
-      const del = () => confirmDo("删掉这一趟漫展？", "场照都会删掉（已经存到手机的不受影响）", async () => { await delImgs(cs.shots.map(x => x.done && x.done.key)); put(loadL(KEY).filter(t => t.id !== cs.id)); setOpenId(null); });
+      const del = () => confirmDo("删掉这一趟？", "照片都会删掉（已经存到手机的不受影响）", async () => { await delImgs(cs.shots.map(x => x.done && x.done.key)); put(loadL(KEY).filter(t => t.id !== cs.id)); setOpenId(null); });
       const lines = (arr, hand) => (arr || []).map((x, j) => h("div", { key: j, style: { marginTop: j ? 6 : 0, display: "flex", gap: 8, alignItems: "flex-start" } },
         ids.length > 1 ? h("span", { style: { flexShrink: 0, padding: "0 7px", borderRadius: 999, background: th.soft, color: th.accent, fontSize: k.FS(11), fontWeight: 700, lineHeight: "20px" } }, x.who) : null,
         h("span", { style: { flex: 1, minWidth: 0, fontSize: k.FS(hand ? 14 : 13.5), lineHeight: 1.65, fontFamily: hand ? k.HAND : "inherit" } }, TX(x.line))));
       return page(TX(cs.title), () => setOpenId(null), [
         h("div", { key: "head", "data-wk": "coshead", style: { padding: "8px 2px 18px" } },
-          h("div", { style: { fontSize: k.FS(11), color: th.accent, letterSpacing: ".3em" } }, flat(cs.con)),
+          h("div", { style: { fontSize: k.FS(11), color: th.accent, letterSpacing: ".2em" } }, whereZh(cs.where) + " · " + flat(cs.con)),
           (cs.cos || []).map((x, j) => h("div", { key: j, style: { marginTop: 6, fontSize: k.FS(13.5) } }, h("b", null, x.who), "　cos　", h("b", { style: { color: th.accent } }, flat(x.as)), x.from ? h("span", { style: { color: th.sub, fontSize: k.FS(11.5) } }, "（" + flat(x.from) + "）") : null))),
         cs.shots.map((x, i) => x.done ? h("div", { key: i, "data-wk": "cosshot", "data-i": i, style: { marginBottom: 30 } },
-          h("div", { style: { fontSize: k.FS(11), color: th.sub, marginBottom: 6 } }, String(i + 1).padStart(2, "0") + "　" + (x.pick ? flat(x.pick) : "开场前 · 化妆换装")),
+          h("div", { style: { fontSize: k.FS(11), color: th.sub, marginBottom: 6 } }, String(i + 1).padStart(2, "0") + "　" + (x.done.at === "out" ? "外景 · " : (cs.where || "con") === "both" ? "漫展 · " : "") + (x.pick ? flat(x.pick) : "出发前 · 化妆换装")),
           h("div", { style: { borderRadius: 12, overflow: "hidden", background: th.soft, minHeight: x.done.key ? 0 : 160, boxShadow: "0 16px 32px -22px " + th.glow } }, x.done.key ? h(Img, { k: x.done.key, wk: "cosimg" }) : null),
           h(StoryFold, { th, k, text: x.done.moment, label: "这一刻", wk: "cosmoment" }),
           (x.done.say || []).length ? h("div", { "data-wk": "cossay", style: { marginTop: 10, padding: "12px 14px", borderRadius: 12, background: "#fff", border: "1px solid " + th.line } },
@@ -1707,6 +1716,9 @@
           (x.done.thought || []).length ? h("div", { "data-wk": "costhought", style: { marginTop: 8, padding: "12px 14px", borderRadius: 12, background: th.soft, color: th.ink } },
             h("div", { style: { fontSize: k.FS(10.5), color: th.sub, letterSpacing: ".2em", marginBottom: 6 } }, "没说出口的"), lines(x.done.thought, true)) : null,
           x.done.fan ? h("div", { "data-wk": "cosfan", style: { marginTop: 8, fontSize: k.FS(12), color: th.sub, lineHeight: 1.6 } }, "场照底下有人说：", TX(x.done.fan)) : null,
+          // 外景那几张：跟拍摄影的拍摄手记
+          x.done.note ? h("div", { "data-wk": "cosnote", style: { marginTop: 8, padding: "10px 12px", borderLeft: "2px solid " + th.accent, fontSize: k.FS(12.5), color: th.ink, lineHeight: 1.7 } },
+            h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 4 } }, "摄影手记"), TX(x.done.note)) : null,
           h("div", { style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 8, flexWrap: "wrap" } },
             btn(busy === "img:" + i || b0 === "s:" + i + ":img" ? "在拍…" : x.done.key ? "重拍这张图" : "补拍这张图", () => reshoot(i), "reshoot", !!busy),
             btn(b0.indexOf("s:" + i + ":") === 0 ? "在重来…" : "这张重来", () => shootAt(i), "redo", !!busy),
@@ -1720,33 +1732,33 @@
           inp(mine, setMine, "或者自己写一句接下来发生什么", "mine", 1),
           h("div", { style: { textAlign: "right" } }, btn("就这个", () => pickNext(mine), "mynext", !mine.trim()))) : null,
         cs.wrap ? h("div", { key: "wrap", "data-wk": "coswrap", "data-i": 0, style: { margin: "6px 4px 26px", padding: "24px 20px 20px", background: "#fbf8f2", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.5deg)", boxShadow: "0 18px 34px -18px rgba(0,0,0,.4)", fontFamily: k.HAND, fontSize: k.FS(16), lineHeight: 1.75, whiteSpace: "pre-wrap" } },
-          h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#a08a76", letterSpacing: ".2em", marginBottom: 12 } }, "散场以后，妆还没卸"),
+          h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#a08a76", letterSpacing: ".2em", marginBottom: 12 } }, "收工以后，妆还没卸"),
           (cs.wrap.letters || []).map((n, j) => h("div", { key: j, style: { marginTop: j ? 20 : 0 } }, TX(n.text), h("div", { style: { textAlign: "right", marginTop: 8 } }, "—— " + n.who)))) : null,
         h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, btn("删掉这一趟", del, "delcos"))
-      ], !last.done ? big(b0.indexOf("s:") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在拍图…" : "在写这一张…") : lastI === 0 ? "去后台换装" : "拍这一张", () => shootAt(lastI), "shoot", !!busy)
-        : !cs.wrap ? big(busy === "wrap" ? "在散场…" : b0.indexOf("s:") === 0 ? "在拍…" : "散场", wrap, "wrap", !!busy)
-        : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一趟漫展散场了"));
+      ], !last.done ? big(b0.indexOf("s:") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在拍图…" : "在写这一张…") : lastI === 0 ? ((cs.where || "con") === "out" ? "出发前换装" : "去后台换装") : "拍这一张", () => shootAt(lastI), "shoot", !!busy)
+        : !cs.wrap ? big(busy === "wrap" ? "在收工…" : b0.indexOf("s:") === 0 ? "在拍…" : "收工", wrap, "wrap", !!busy)
+        : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一趟收工了"));
     }
 
-    return page("漫展", props.onBack, [
+    return page("出 cos", props.onBack, [
       h("div", { key: "hero", "data-wk": "coshero", style: { margin: "4px 0 22px", padding: "32px 20px 24px", borderRadius: 18, textAlign: "center", background: "#6f5a83", color: "#fff" } },
-        h("div", { style: { fontSize: k.FS(11), color: "#e6dbee", letterSpacing: ".5em", marginBottom: 8 } }, "漫 展"),
+        h("div", { style: { fontSize: k.FS(11), color: "#e6dbee", letterSpacing: ".5em", marginBottom: 8 } }, "出 C O S"),
         h("div", { style: { fontSize: k.FS(27), fontWeight: 800, letterSpacing: ".12em" } }, "TA 去出 cos"),
-        h("div", { style: { fontSize: k.FS(12.5), color: "rgba(255,255,255,.85)", lineHeight: 1.75, marginTop: 12 } }, "每次 cos 一个角色。拍一张，你挑接下来发生什么，", h("br"), "想停就散场。每张都有他说的、他想的。"),
-        h("div", { style: { display: "inline-block", marginTop: 14, padding: "4px 12px", borderRadius: 999, border: "1px solid rgba(230,219,238,.5)", color: "#e6dbee", fontSize: k.FS(11) } }, "定角色一次 · 每张一次（一张图） · 散场一次")),
+        h("div", { style: { fontSize: k.FS(12.5), color: "rgba(255,255,255,.85)", lineHeight: 1.75, marginTop: 12 } }, "每次 cos 一个角色，去漫展或者去外景拍大片。", h("br"), "拍一张，你挑接下来发生什么，想停就收工。"),
+        h("div", { style: { display: "inline-block", marginTop: 14, padding: "4px 12px", borderRadius: 999, border: "1px solid rgba(230,219,238,.5)", color: "#e6dbee", fontSize: k.FS(11) } }, "定角色一次 · 每张一次（一张图） · 收工一次")),
       list.length ? list.map(t => { const s0 = t.shots.find(x => x.done && x.done.key), n = t.shots.filter(x => x.done).length;
         return h("button", { key: t.id, "data-wk": "cositem", onClick: () => setOpenId(t.id), className: "active:opacity-80",
           style: { display: "flex", width: "100%", margin: "0 0 14px", padding: 0, border: "1px solid " + th.line, borderRadius: 14, overflow: "hidden", textAlign: "left", color: th.ink, background: "#fff" } },
           h("div", { style: { width: 78, flexShrink: 0, background: th.soft, position: "relative" } }, s0 ? h(Img, { k: s0.done.key, style: { height: "100%", objectFit: "cover", position: "absolute", inset: 0 } }) : null),
           h("div", { style: { flex: 1, minWidth: 0, padding: "14px 12px 12px" } },
-            h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".15em", marginBottom: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, flat(t.con)),
+            h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".15em", marginBottom: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, whereZh(t.where) + " · " + flat(t.con)),
             h("div", { style: { fontSize: k.FS(16), fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, flat(t.title)),
             h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (t.cos || []).map(x => x.who + " → " + flat(x.as)).join(" · "))),
           h("div", { style: { width: 60, flexShrink: 0, borderLeft: "1px solid " + th.line, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" } },
-            t.wrap ? h("div", { style: { fontSize: k.FS(13), fontWeight: 700, color: th.accent } }, "散场")
+            t.wrap ? h("div", { style: { fontSize: k.FS(13), fontWeight: 700, color: th.accent } }, "收工")
               : [h("div", { key: "n", style: { fontSize: k.FS(20), fontWeight: 800, lineHeight: 1 } }, n), h("div", { key: "t", style: { fontSize: k.FS(10.5), color: th.sub } }, "张")])); })
         : empty("还没有，点下面开始")
-    ], big(loadDraft() ? "接着上次没出发的那一趟" : "去一趟漫展", () => setDraft(loadDraft() || blank()), "new"));
+    ], big(loadDraft() ? "接着上次没出发的那一趟" : "出一趟 cos", () => setDraft(loadDraft() || blank()), "new"));
   }
 
   window.CameraTour = CameraTour;
