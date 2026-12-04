@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.744";
+const APP_VERSION = "v90.749";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -20998,18 +20998,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 漫展出 cos（她 2026-12-04「先做cosplay那个」）：每次 cos 一个不同的角色，能一直玩；
   //   流程不定死（她 2026-12-04 舞会那条：「这样动作又固定了」）：第一张化妆换装，之后每张写完给三个「接下来」让她挑，或者她自己写；她点散场才收
   //   每张配字（「还要配套文字」）：旁白、他对她说的话、他心里想的、场照底下一条网友评论；散场一封信
+  const COS_FAN_VOICES = ["路过顺手拍了一张的路人", "这部作品的老粉", "来漫展约片的摄影", "挑细节的原作党", "刚入坑的新人", "也在出 cos 的同行", "陪朋友来、完全不懂的人", "在摊位卖本子的摊主"];
   const cosIds = cs => Array.isArray(cs.ids) && cs.ids.length ? cs.ids : [];
-  const cosPlan = async (ids, brief) => {
+  // 去哪拍（她 2026-12-04「明明出cos也可以拍外场大片」）：con 漫展、out 外景约拍（照原作找景、复刻名场面）、both 白天漫展傍晚外景
+  const COS_WHERE = { con: "去漫展", out: "去外景约拍：照原作的场景找景，拍成原作感的大片", both: "白天逛漫展，傍晚去外景约拍" };
+  const cosPlan = async (ids, brief, where) => {
+    where = COS_WHERE[where] ? where : "con";
     ids = Array.isArray(ids) ? ids : [ids];
     const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
-      instruction: (many ? who.join("、") + " 要一起去漫展出 cos。" : "你要去漫展出 cos。")
+      instruction: (many ? who.join("、") + " 要一起出 cos，" : "你要出 cos，") + COS_WHERE[where] + "。"
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "cos 谁，照" + (many ? "你们各自" : "你") + "的样子、喜欢的东西和最近的日子来挑，是真实存在的动漫、游戏、影视、小说里的角色，或者" + (many ? "你们" : "你") + "那个世界里大家都认得的角色。")
-        + "con 这次去的漫展（名字、在哪座城，一句）；title 这一趟的名字；cos 是每个人 cos 的角色（who 名字，as 角色名，from 出处，look 这身 cos 造型：服装、假发、道具、妆，一两句，照原作来）。" + (many ? "几个人可以 cos 同一部作品里的不同角色，也可以各 cos 各的。\n" + tripCastLines(ids, false, uName) : ""),
+        + (where === "con" ? "con 这次去的漫展（名字、在哪座城，一句）；" : where === "out" ? "con 去哪儿拍外景（照原作找的景：在哪、什么样，一句）；" : "con 去的漫展和之后的外景（一句：哪个漫展，傍晚去哪儿拍外景）；") + "title 这一趟的名字；cos 是每个人 cos 的角色（who 名字，as 角色名，from 出处，look 这身 cos 造型，照原作写全：服装、假发（发型和发色）、发饰、瞳色（美瞳）、妆、配件和道具，两三句）。" + (many ? "几个人可以 cos 同一部作品里的不同角色，也可以各 cos 各的。\n" + tripCastLines(ids, false, uName) : ""),
       schemaHint: "{\"con\":\"漫展\",\"title\":\"名字\",\"cos\":[{\"who\":\"名字\",\"as\":\"角色\",\"from\":\"出处\",\"look\":\"cos 造型\"}]}",
-      plan: true, logFrom: "相机·漫展策划"
+      plan: true, logFrom: "相机·出cos策划"
     });
-    return { con: camT(d && d.con), title: camT(d && d.title), cos: (Array.isArray(d && d.cos) ? d.cos : []).map(x => ({ who: camT(x && x.who), as: camT(x && x.as), from: camT(x && x.from), look: camT(x && x.look) })).filter(x => x.who && x.as) };
+    return { where, con: camT(d && d.con), title: camT(d && d.title), cos: (Array.isArray(d && d.cos) ? d.cos : []).map(x => ({ who: camT(x && x.who), as: camT(x && x.as), from: camT(x && x.from), look: camT(x && x.look) })).filter(x => x.who && x.as) };
   };
   const cosShot = async (cs, idx) => {
     camNeedImg();
@@ -21017,20 +21021,26 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const before = cs.shots.slice(0, idx).filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张（" + (x.pick || "化妆换装") + "）：" + camT(x.done.moment).slice(0, 60)).join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
-      instruction: "「" + cs.title + "」：" + who.join("、") + " 去" + cs.con + "出 cos：" + (cs.cos || []).map(x => x.who + " cos " + (x.from ? x.from + "的" : "") + x.as).join("；") + "。" + uName + " 跟着一起来逛。\n"
+      instruction: "「" + cs.title + "」：" + who.join("、") + " 出 cos（" + COS_WHERE[cs.where || "con"] + "，" + cs.con + "）：" + (cs.cos || []).map(x => x.who + " cos " + (x.from ? x.from + "的" : "") + x.as).join("；") + "。" + uName + " 跟着一起去。\n"
         + "出 cos 的是他们本人：平时什么样，扮上了也还是这个人，对这个角色熟不熟、喜不喜欢、放不放得开，照各人的性子来。\n"
         + (before ? "【前面几张，接着这些往下】\n" + before + "\n" : "")
-        + "这一张是第 " + (idx + 1) + " 张：" + (idx === 0 && !sh.pick ? "开场前在后台化妆、换装、戴假发" : sh.pick) + "。\n"
-        + "scene 是这一张场照的画面（在漫展哪儿、在做什么、身边有谁），shot 是它的分镜，inFrame 是入镜的人（名字数组" + "，" + uName + " 在画面里就写上）；"
+        + "这一张是第 " + (idx + 1) + " 张：" + (idx === 0 && !sh.pick ? ((cs.where || "con") === "out" ? "出发去外景前化妆、换装、戴假发" : "开场前在后台化妆、换装、戴假发") : sh.pick) + "。\n"
+        + ((cs.where || "con") === "both" ? "at 写这一张在哪：在漫展写 con，在外景写 out（白天先逛漫展，走到傍晚、或者她挑了去外景，就转去外景，转过去以后就不回漫展了；前面已经在外景的话这一张也是 out）；" : "")
+        + "scene 是这一张的画面（在哪儿、在做什么、身边有谁；外景就照原作的场景和光来，像复刻原作的大片），shot 是它的分镜，inFrame 是入镜的人（名字数组" + "，" + uName + " 在画面里就写上）；"
         + "moment 是这一刻的一小段旁白；say 是这会儿对 " + uName + " 说的话（who 名字，line 说的那一两句" + (many ? "，几个人里这一刻谁有话说谁说" : "") + "）；thought 是心里没说出口的那半句（who 名字，line）；"
-        + "fan 是这张场照被发到网上后，底下一条路人或者同好的评论，口语、带情绪；"
-        + "nexts 是接下来可能发生的三件事，各一句，各不一样，有的热闹有的安静，照这一趟走到哪儿了来想。\n"
+        // 场照评论换人写（她 2026-12-04「场下有人说每次开头都是救命」）：每张掷一个评论的人，前几张的评论摆出来，这一条是另一个人、另一种开口
+        + "fan 是这张场照被发到网上后，底下一条评论，写的人是" + COS_FAN_VOICES[Math.floor(Math.random() * COS_FAN_VOICES.length)] + "，照这个人会怎么说来写，口语、有自己的看法（这一张在外景的话，fan 留空，改写 note）；"
+        + ((cs.where || "con") !== "con" ? "note 是外景那几张跟拍摄影的拍摄手记：这一张怎么打的光、为什么选这个景和角度、拍的时候发生了什么，像摄影师自己记的；" : "")
+        + (() => { const prev = cs.shots.slice(0, idx).map(x => x.done && camT(x.done.fan)).filter(Boolean); return prev.length ? "前几张底下已经有的评论：" + prev.map(x => "「" + x.slice(0, 30) + "」").join("") + "，这一条是另一个人写的，开口和说法都跟它们不一样；" : ""; })()
+        + "nexts 是接下来可能发生的三件事，各一句，各不一样，照这一趟走到哪儿了来想" + ((cs.where || "con") === "con" ? "，有的热闹有的安静" : "，外景的话可以是换个景、复刻原作哪个名场面、等天黑拍夜景、天气变了就拍那种天气") + ((cs.where || "con") === "both" ? "；还在漫展时，其中一件可以是转去外景" : "") + "。\n"
         + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
-      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"moment\":\"旁白\",\"say\":[{\"who\":\"名字\",\"line\":\"说的话\"}],\"thought\":[{\"who\":\"名字\",\"line\":\"心里想的\"}],\"fan\":\"网友评论\",\"nexts\":[\"接下来\"]}",
-      prose: true, logFrom: "相机·漫展一张"
+      schemaHint: "{" + ((cs.where || "con") === "both" ? "\"at\":\"con 或 out\"," : "") + "\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"moment\":\"旁白\",\"say\":[{\"who\":\"名字\",\"line\":\"说的话\"}],\"thought\":[{\"who\":\"名字\",\"line\":\"心里想的\"}],\"fan\":\"网友评论\"," + ((cs.where || "con") !== "con" ? "\"note\":\"摄影手记\"," : "") + "\"nexts\":[\"接下来\"]}",
+      prose: true, logFrom: "相机·出cos一张"
     });
     const pairs = x => (Array.isArray(x) ? x : []).map(y => ({ who: camT(y && y.who) || c.name, line: camT(y && y.line) })).filter(y => y.line);
-    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids.concat(["me"]), d && d.inFrame).map(x => x.name), moment: camT(d && d.moment), say: pairs(d && d.say), thought: pairs(d && d.thought), fan: camT(d && d.fan),
+    const w = cs.where || "con", prevAt = (cs.shots.slice(0, idx).filter(x => x.done).pop() || {}).done;
+    const at = w === "both" ? ((prevAt && prevAt.at === "out") || /out/.test(String(d && d.at)) ? "out" : "con") : w;
+    return { at, note: at === "out" ? camT(d && d.note) : "", scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids.concat(["me"]), d && d.inFrame).map(x => x.name), moment: camT(d && d.moment), say: pairs(d && d.say), thought: pairs(d && d.thought), fan: at === "out" ? "" : camT(d && d.fan),
       nexts: (Array.isArray(d && d.nexts) ? d.nexts : []).map(camT).filter(Boolean).slice(0, 3) };
   };
   const cosReshoot = async (cs, idx) => {
@@ -21040,17 +21050,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     let cast = camInFrame(ids.concat(["me"]), dn.inFrame); if (!cast.length) cast = storyCast(ids);
     // cos 那身照原作；她跟着逛，穿她自己的（不套 cos）
     cast = camApplyWear(cast.map(x => x.id === "me" ? x : ({ ...x, closet: "", outfit: "", photoOutfit: "" })), (cs.cos || []).map(x => ({ who: x.who, outfit: "cos " + (x.from ? x.from + "里的" : "") + x.as + "：" + x.look })));
-    return await castShotBlob(cast, camShotScene("漫展「" + cs.con + "」的场照：" + camT(dn.scene) + "。这是一张实拍的漫展场照：真人 cosplay，服装、假发、道具、妆照原作还原，场馆里的人和摊位在背景里；cos 的人脸还是本人的脸，认得出来。", camT(dn.shot)),
-      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: Object.assign({ cinematic: true, closet: "" }, camShotOpts(camT(dn.shot))) });
+    const scene = dn.at === "out"
+      ? "cos 外景大片：" + camT(dn.scene) + "。这是一张实拍的 cosplay 外景大片，照原作的场景找的景，光和构图像电影画面、复刻原作的感觉；服装、假发的发型发色、发饰、美瞳的瞳色、妆和道具照原作还原；cos 的人脸还是本人的脸，认得出来。"
+      : "漫展「" + cs.con + "」的场照：" + camT(dn.scene) + "。这是一张实拍的漫展场照：真人 cosplay，服装、假发的发型发色、发饰、美瞳的瞳色、妆和道具照原作还原，场馆里的人和摊位在背景里；cos 的人脸还是本人的脸，认得出来。";
+    return await castShotBlob(cast, camShotScene(scene, camT(dn.shot)),
+      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: Object.assign({ cinematic: true, closet: "", cosplay: true }, camShotOpts(camT(dn.shot))) });
   };
   const cosWrap = async (cs) => {
     const ids = cosIds(cs), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
-      instruction: "「" + cs.title + "」：" + who.join("、") + " 从" + cs.con + "散场了，妆还没卸。这一趟：\n" + cs.shots.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.moment).slice(0, 60)).join("\n")
+      instruction: "「" + cs.title + "」：" + who.join("、") + " 出完这一趟 cos（" + cs.con + "），收工了，妆还没卸。这一趟：\n" + cs.shots.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.moment).slice(0, 60)).join("\n")
         + "\nletters 是散场后带着妆写给 " + uName + " 的（who 名字，text 写的话）" + (many ? "：几个人各写各的一段" : "") + "，照" + (many ? "各人" : "你") + "平时说话的样子。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
       schemaHint: "{\"letters\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
-      logFrom: "相机·漫展散场"
+      logFrom: "相机·出cos收工"
     });
     return { letters: (Array.isArray(d && d.letters) ? d.letters : []).map(x => ({ who: camT(x && x.who) || c.name, text: camT(x && x.text) })).filter(x => x.text) };
   };

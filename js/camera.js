@@ -686,7 +686,7 @@
               props.onPaintPlan && ["book", "入书", "掉进一本书里，一章一章走", "书", "#eee5da"],
               props.onTourPlan && ["tour", "巡演", "台上一张，后台一张写给你", "演", "#efdfde"],
               props.onShowPlan && ["show", "真人秀", "录一季综艺：剧照、花字、弹幕", "秀", "#f3e3e8"],
-              props.onCosPlan && ["cos", "漫展", "每次 cos 一个角色，你挑接下来发生什么", "漫", "#ece5f1"],
+              props.onCosPlan && ["cos", "出 cos", "漫展或外景大片，你挑接下来发生什么", "扮", "#ece5f1"],
               props.onAdPlan && ["ad", "代言广告", "一季品牌广告大片", "言", "#e7e4e0"],
               props.onFashionPlan && ["fashion", "时装周", "走台、后台、街拍、上杂志", "裳", "#f1e2e3"],
               props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张", "历", "#e2e9ef"]].filter(Boolean);
