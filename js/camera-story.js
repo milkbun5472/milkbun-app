@@ -1455,13 +1455,14 @@
     heroBg: "#1a2520", heroK: "画 廊", heroT: "TA 掉进了画里", hero1: "一幅接一幅走过去，每一幅都是那幅画的画风。", hero2: "在画里碰到的事、写给你的一句，都挂在展签旁边。", cost: "挑画一次 · 每幅一次（一张图） · 出画廊一次", thumbBg: "#8a6d38",
     frame: { padding: 12, background: "#8a6d38", boxShadow: "inset 0 0 0 3px #c7a45c, inset 0 0 0 9px #6e5428, 0 22px 40px -22px rgba(0,0,0,.8)" } };
   // 入书：一页书——米黄纸边、一道书脊的阴影，不是画框
-  const BOOK_CFG = { kind: "book", zh: "入书", KEY: "x_camBook", draftKey: "x_bookDraft", theme: "book", idp: "bk_", imgp: "img_book_", unit: "本", what: "书", byZh: "作者", styleZh: "画成什么样（插画、版画、水墨、绘本……）", styleSub: "每本画成那本书的样子",
-    briefT: "想进哪种书", briefSub: "一本书、一位作者、一类故事都行，也可以空着让TA挑", defTitle: "书里走一趟", outTab: "合上", wrapT: "合上书以后", wrapBtn: "合上书", doneT: "合上了", newT: "进一趟书",
-    heroBg: "#3b2a22", heroK: "书 页", heroT: "TA 掉进了书里", hero1: "一本接一本走过去，每一本都画成那本书的样子。", hero2: "在书里成了谁、经历了哪一段，写给你的一句夹在书页里。", cost: "挑书一次 · 每本一次（一张图） · 合上书一次", thumbBg: "#e8dcc4",
+  //   一本书几章（她 2026-12-04「为啥是五本而不是一本选五个情节」）：rooms 是几章，painting＝这一章是书里的哪一幕；书名、作者、画法、成了谁记在整趟上
+  const BOOK_CFG = { kind: "book", zh: "入书", KEY: "x_camBook", draftKey: "x_bookDraft", theme: "book", idp: "bk_", imgp: "img_book_", unit: "章", what: "", byZh: "作者", styleZh: "画法", styleSub: "整本一种画法，按书里的先后走",
+    briefT: "想进哪本书", briefSub: "点名一本书，或者说一类故事，也可以空着让TA挑", defTitle: "书里走一趟", outTab: "合上", wrapT: "合上书以后", wrapBtn: "合上书", doneT: "合上了", newT: "进一趟书",
+    heroBg: "#3b2a22", heroK: "书 页", heroT: "TA 掉进了书里", hero1: "掉进一本书里，一章一章走过去，结局可能被改掉。", hero2: "在书里成了谁、经历了什么，写给你的一句夹在书页里。", cost: "挑书一次 · 每章一次（一张图） · 合上书一次", thumbBg: "#e8dcc4",
     frame: { padding: 10, background: "#efe4cc", boxShadow: "inset 14px 0 18px -12px rgba(60,40,20,.45), 0 22px 40px -22px rgba(0,0,0,.7)", borderRadius: "2px 6px 6px 2px" } };
   function CameraBook(props) { return h(CameraPaint, Object.assign({}, props, { cfg: BOOK_CFG })); }
   function CameraPaint(props) {
-    const C = props.cfg || PAINT_CFG;
+    const C = props.cfg || PAINT_CFG, isBook = C.kind === "book";
     const k = K(), chars = props.characters || [], KEY = C.KEY;
     const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
     const [openId, setOpenId] = useState(null);
@@ -1485,22 +1486,29 @@
         catch (e) { busyErr(toast, "没挑成")(e); } finally { setBusy(""); }
       };
       const setR = (i, p) => set({ rooms: rooms.map((x, j) => j === i ? Object.assign({}, x, p) : x) });
+      const bookField = (label, key, ph) => h("div", { style: { display: "flex", alignItems: "center", gap: 10, padding: "4px 0", borderTop: "1px solid " + th.line } },
+        h("span", { style: { width: 52, flexShrink: 0, fontSize: k.FS(12), color: th.sub } }, label), h("div", { style: { flex: 1, minWidth: 0 } }, cell(d[key], v => set({ [key]: v }), ph, key, key === "book")));
       const go = () => {
         const rs = rooms.filter(x => String(x.painting || "").trim()); if (!ids.length || !rs.length) { toast("至少一个人、一" + C.unit + C.what); return; }
+        if (isBook && !String(d.book || "").trim()) { toast("先写上是哪本书"); return; }
         const t = { id: C.idp + Date.now().toString(36), ts: Date.now(), kind: C.kind, ids, brief: d.brief, title: String(d.title || "").trim() || C.defTitle, rooms: rs.map(x => ({ painting: x.painting, artist: x.artist || "", style: x.style || "", done: null })), wrap: null };
+        if (isBook) Object.assign(t, { book: d.book, author: d.author || "", style: d.style || "", role: d.role || "" });
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id); setView(0);
       };
       return page(C.zh, () => setDraft(null), [
         card("who", "谁进去", "一个人，或者几个人一起", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "paintone" })),
         card("brief", C.briefT, C.briefSub, h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
-          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在挑…" : rooms.length ? "重新挑几" + C.unit : "让TA挑几" + C.unit + C.what, plan, "plan", busy),
+          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在挑…" : isBook ? (rooms.length ? "重新挑一本" : "让TA挑一本书") : rooms.length ? "重新挑几" + C.unit : "让TA挑几" + C.unit + C.what, plan, "plan", busy),
             h(ClearDraft, { th, wk: "paintbtn", show: ids.length || rooms.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft(Object.assign(blank(), { ids: [] })); } })))),
-        rooms.length ? card("rooms", "要进的几" + C.unit + C.what, rooms.length + " " + C.unit + "，一" + C.unit + "一站；" + C.styleSub, h("div", null,
+        isBook && (rooms.length || String(d.book || "").trim()) ? card("book", "这本书", "都能改", h("div", null,
+          bookField("书名", "book", "哪本书"), bookField("作者", "author", "作者"), bookField("画法", "style", "插画、版画、水墨、绘本……"), bookField("成了谁", "role", "在书里是什么人"))) : null,
+        rooms.length ? card("rooms", isBook ? "几段情节" : "要进的几" + C.unit + C.what, rooms.length + " " + C.unit + "，一" + C.unit + "一站；" + C.styleSub, h("div", null,
           h("input", { "data-wk": "painttitle", value: d.title || "", placeholder: "这一趟叫什么", onChange: e => set({ title: e.target.value }), style: { display: "block", width: "100%", boxSizing: "border-box", margin: "2px 0 8px", padding: "6px 0", border: "none", borderBottom: "1px solid " + th.line, outline: "none", background: "transparent", color: th.ink, fontSize: k.FS(16), fontWeight: 700 } }),
           rooms.map((x, i) => h("div", { key: i, "data-wk": "paintroomrow", style: { display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 0", borderTop: i ? "1px solid " + th.line : "none" } },
             h("span", { style: { width: 22, flexShrink: 0, fontSize: k.FS(13), fontWeight: 700, color: th.accent, paddingTop: 5 } }, String(i + 1).padStart(2, "0")),
-            h("div", { style: { flex: 1, minWidth: 0 } }, cell(x.painting, v => setR(i, { painting: v }), C.what + "名", "painting", true), cell(x.artist, v => setR(i, { artist: v }), C.byZh, "artist"), cell(x.style, v => setR(i, { style: v }), C.styleZh, "style")),
+            h("div", { style: { flex: 1, minWidth: 0 } }, isBook ? cell(x.painting, v => setR(i, { painting: v }), "这一章是书里的哪一幕", "painting", true)
+              : [cell(x.painting, v => setR(i, { painting: v }), C.what + "名", "painting", true), cell(x.artist, v => setR(i, { artist: v }), C.byZh, "artist"), cell(x.style, v => setR(i, { style: v }), C.styleZh, "style")]),
             h("button", { "data-wk": "paintbtn", "data-part": "delroom", "aria-label": "删掉这一" + C.unit, onClick: () => set({ rooms: rooms.filter((_, q) => q !== i) }), style: { flexShrink: 0, border: "none", background: "transparent", color: th.sub, fontSize: k.FS(16), padding: "4px" } }, "×"))),
           h("button", { "data-wk": "paintbtn", "data-part": "addroom", onClick: () => set({ rooms: rooms.concat([{ painting: "", artist: "", style: "" }]) }), style: { width: "100%", padding: "8px 0", border: "none", background: "transparent", color: th.accent, fontSize: k.FS(12.5), fontWeight: 600 } }, "＋ 加一" + C.unit))) : null
       ], big("走进去", go, "go", !ids.length || !rooms.some(x => String(x.painting || "").trim())));
@@ -1547,18 +1555,21 @@
               : h("div", { style: { aspectRatio: "3 / 4", display: "flex", alignItems: "center", justifyContent: "center", color: "#7a6a52", fontSize: k.FS(12.5), padding: 20, textAlign: "center" } }, dn ? "这一" + C.unit + "还没画出来" : "还没进这一" + C.unit))),
           // 展签：白卡片，画名、画家、画风
           h("div", { "data-wk": "paintlabel", style: { margin: "16px auto 0", width: "78%", padding: "12px 14px", background: "#f6f1e6", color: "#2c2a26" } },
-            h("div", { style: { fontSize: k.FS(14.5), fontWeight: 700 } }, "《" + flat(rm.painting) + "》"),
-            dn && dn.role ? h("div", { "data-wk": "paintrole", style: { fontSize: k.FS(12), color: "#2c2a26", marginTop: 4 } }, "成了　" + flat(dn.role)) : null,
-            h("div", { style: { fontSize: k.FS(11.5), color: "#6e6558", marginTop: 3 } }, [rm.artist, rm.style].filter(Boolean).map(flat).join(" · "))),
+            isBook ? [h("div", { key: "b", style: { fontSize: k.FS(14.5), fontWeight: 700 } }, "《" + flat(pt.book || rm.painting) + "》　第" + (at + 1) + "章"),
+                h("div", { key: "c", style: { fontSize: k.FS(12.5), color: "#2c2a26", marginTop: 4, lineHeight: 1.5 } }, flat(rm.painting)),
+                pt.role ? h("div", { key: "r", "data-wk": "paintrole", style: { fontSize: k.FS(12), color: "#2c2a26", marginTop: 4 } }, "成了　" + flat(pt.role)) : null,
+                h("div", { key: "a", style: { fontSize: k.FS(11.5), color: "#6e6558", marginTop: 3 } }, [pt.author, pt.style].filter(Boolean).map(flat).join(" · "))]
+            : [h("div", { key: "b", style: { fontSize: k.FS(14.5), fontWeight: 700 } }, "《" + flat(rm.painting) + "》"),
+                h("div", { key: "a", style: { fontSize: k.FS(11.5), color: "#6e6558", marginTop: 3 } }, [rm.artist, rm.style].filter(Boolean).map(flat).join(" · "))]),
           dn && dn.inside ? h("div", { "data-wk": "paintinside", style: { marginTop: 18, fontSize: k.FS(13.5), lineHeight: 1.8, color: th.ink } }, TX(dn.inside)) : null,
           dn && dn.note ? h("div", { "data-wk": "paintnote", style: { margin: "16px 6px 0", padding: "14px 16px", background: "#f6f1e6", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.8deg)", fontFamily: k.HAND, fontSize: k.FS(15.5), lineHeight: 1.7, whiteSpace: "pre-wrap" } }, TX(dn.note)) : null,
           dn && dn.exit ? h("div", { "data-wk": "paintexit", style: { marginTop: 14, fontSize: k.FS(12.5), color: th.sub, fontStyle: "italic", lineHeight: 1.7 } }, "出口　" + flat(dn.exit)) : null,
           dn ? h("div", { style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 10, flexWrap: "wrap" } },
             btn(busy === "img:" + at || b0 === "r:" + at + ":img" ? "在画…" : dn.key ? "重画这一" + C.unit : "补画这一" + C.unit, () => reshoot(at), "reshoot", !!busy),
             btn(b0.indexOf("r:" + at + ":") === 0 ? "在重来…" : "这一" + C.unit + "重来", () => enter(at), "redo", !!busy),
-            dn.key ? btn("存到手机", () => saveKey(dn.key, C.zh + "-" + flat(rm.painting), toast), "save") : null) : null) : null,
+            dn.key ? btn("存到手机", () => saveKey(dn.key, C.zh + "-" + (isBook ? flat(pt.book) + "-第" + (at + 1) + "章" : flat(rm.painting)), toast), "save") : null) : null) : null,
         h("div", { key: "del", style: { textAlign: "center", marginTop: 26 } }, btn("删掉这一趟", del, "delpaint"))
-      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, b0.indexOf("r:") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在画这一" + C.unit + "…" : "在写这一" + C.unit + "…（写好先存）") : "下一" + C.unit + "：《" + flat(pt.rooms[next].painting) + "》"),
+      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, b0.indexOf("r:") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在画这一" + C.unit + "…" : "在写这一" + C.unit + "…（写好先存）") : (isBook ? "下一章：" + flat(pt.rooms[next].painting).slice(0, 20) : "下一" + C.unit + "：《" + flat(pt.rooms[next].painting) + "》")),
           big(b0.indexOf("r:") === 0 ? "在里面…" : next ? "走进下一" + C.unit : "走进第一" + C.unit, () => enter(next), "enter", !!busy))
         : !pt.wrap ? big(busy === "wrap" ? "在往外走…" : C.wrapBtn, wrap, "wrap", !!busy)
         : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一趟走完了"));
@@ -1576,7 +1587,7 @@
           h("div", { style: { width: 78, flexShrink: 0, background: C.thumbBg, position: "relative", padding: 5 } }, s0 ? h("div", { style: { position: "absolute", inset: 5, overflow: "hidden" } }, h(Img, { k: s0.done.key, style: { height: "100%", objectFit: "cover" } })) : null),
           h("div", { style: { flex: 1, minWidth: 0, padding: "14px 12px 12px" } },
             h("div", { style: { fontSize: k.FS(16.5), fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, flat(t.title)),
-            h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (t.ids || []).map(nameOf).join(" · ") + " · " + t.rooms.map(x => "《" + flat(x.painting) + "》").join(""))),
+            h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (t.ids || []).map(nameOf).join(" · ") + " · " + (t.kind === "book" && t.book ? "《" + flat(t.book) + "》" : t.rooms.map(x => "《" + flat(x.painting) + "》").join("")))),
           h("div", { style: { width: 60, flexShrink: 0, borderLeft: "1px solid " + th.line, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" } },
             t.wrap ? h("div", { style: { fontSize: k.FS(13), fontWeight: 700, color: th.accent } }, C.doneT)
               : [h("div", { key: "n", style: { fontSize: k.FS(20), fontWeight: 800, lineHeight: 1 } }, n), h("div", { key: "t", style: { fontSize: k.FS(10.5), color: th.sub } }, "/ " + t.rooms.length + " " + C.unit)])); })

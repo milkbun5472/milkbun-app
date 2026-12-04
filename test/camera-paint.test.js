@@ -9,10 +9,13 @@ test("进画：入口、页面、四步都接上，画风走照相馆那条 pain
   for (const fn of ["paintPlan", "paintRoom", "paintWrap"]) assert.ok(eng.includes('"' + fn + '": "相机·进画'), fn);
   for (const wk of ["paintpage", "paintbtn", "paintframe", "paintitem"]) assert.ok(ts.includes('["' + wk + '", '), wk);
 });
-test("入书：跟进画共用一页、一套调用，只换配置（她 2026-12-04「入书可以」）", () => {
+test("入书：一本书几章，跟进画共用一页（她 2026-12-04「入书可以」「一本选五个情节」）", () => {
   assert.match(st, /function CameraBook\(props\) \{ return h\(CameraPaint, Object\.assign\(\{\}, props, \{ cfg: BOOK_CFG \}\)\); \}/);
   assert.match(st, /window\.CameraBook = CameraBook;/);
   assert.match(cam, /props\.onPaintPlan && \["book", "入书"/); assert.match(cam, /book: "out"/);
   assert.match(st, /props\.onPaintPlan\(ids, d\.brief, C\.kind\)/);
-  assert.match(app, /const PAINT_KIND = \{/); assert.match(app, /logFrom: kind === "book" \? "相机·入书策划" : "相机·进画策划"/);
+  for (const fn of ["bookPlan", "bookChapter", "bookReshoot", "bookWrap"]) assert.ok(app.includes("const " + fn + " = async"), fn);
+  assert.match(app, /if \(kind === "book"\) return bookPlan\(ids, brief\);/); assert.match(app, /if \(pt\.kind === "book"\) return bookChapter\(pt, idx\);/);
+  assert.match(app, /logFrom: "相机·入书策划"/); assert.match(app, /chapters 是要经历的几段情节/);
+  assert.match(st, /if \(isBook\) Object\.assign\(t, \{ book: d\.book, author: d\.author \|\| "", style: d\.style \|\| "", role: d\.role \|\| "" \}\);/);
 });

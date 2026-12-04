@@ -20845,69 +20845,116 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 进画（她 2026-12-02 记下、2026-12-04「做吧」）：TA 掉进一幅幅名画里，每一幅一站，照片就是那幅画的画风；
   //   排一次（几幅画：画名、画家、画风）→ 每幅先写字存下、再出图（popts.paint 换画风，跟照相馆同一条路）→ 走出画廊写一封信
   const paintIds = pt => Array.isArray(pt.ids) && pt.ids.length ? pt.ids : [];
-  // 入书（她 2026-12-04「就相机的穿书改改名字就好了吧」→「入书可以」）：同一套，画换成书；kind="book"，图画成那本书的插画样子
-  const PAINT_KIND = {
-    paint: { go: "掉进几幅画里，一幅接一幅走过去", unit: "幅", what: "画", list: "rooms 是要进的几幅画（三到五幅），每幅 painting 画名、artist 画家、style 这幅画的画风（几个字到一句：流派、媒介、笔触、色调），画是真实存在的名画或者", tail: "那个世界里有名的画，几幅之间画风各不一样。", name: "相机·进画" },
-    book: { go: "掉进几本书里，一本接一本走过去", unit: "本", what: "书", list: "rooms 是要进的几本书（三到五本），每本 painting 书名、artist 作者、style 这一站画成什么样（几个字到一句：这本书的插画、版画、水墨、绘本之类的画法和色调），书是真实存在的书或者", tail: "那个世界里有名的书，几本之间画法各不一样。", name: "相机·入书" }
-  };
   const paintPlan = async (ids, brief, kind) => {
-    const K0 = PAINT_KIND[kind] || PAINT_KIND.paint;
+    if (kind === "book") return bookPlan(ids, brief);
     ids = Array.isArray(ids) ? ids : [ids];
     const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
-      instruction: (many ? who.join("、") + " 要一起" + K0.go + "。" : "你要" + K0.go + "。")
-        + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "进哪几" + K0.unit + "，照" + (many ? "你们各自" : "你") + "的性子、喜欢的东西和最近的日子来挑。")
-        + "title 这一趟的名字；" + K0.list + (many ? "你们" : "你") + K0.tail + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      instruction: (many ? who.join("、") + " 要一起掉进几幅画里，一幅接一幅走过去。" : "你要掉进几幅画里，一幅接一幅走过去。")
+        + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "进哪几幅，照" + (many ? "你们各自" : "你") + "的性子、喜欢的东西和最近的日子来挑。")
+        + "title 这一趟的名字；rooms 是要进的几幅画（三到五幅），每幅 painting 画名、artist 画家、style 这幅画的画风（几个字到一句：流派、媒介、笔触、色调），画是真实存在的名画或者" + (many ? "你们" : "你") + "那个世界里有名的画，几幅之间画风各不一样。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
       schemaHint: "{\"title\":\"名字\",\"rooms\":[{\"painting\":\"画名\",\"artist\":\"画家\",\"style\":\"画风\"}]}",
-      plan: true, logFrom: kind === "book" ? "相机·入书策划" : "相机·进画策划"
+      plan: true, logFrom: "相机·进画策划"
     });
     return { title: camT(d && d.title), rooms: (Array.isArray(d && d.rooms) ? d.rooms : []).map(x => ({ painting: camT(x && x.painting), artist: camT(x && x.artist), style: camT(x && x.style) })).filter(x => x.painting).slice(0, 6) };
   };
   const paintRoom = async (pt, idx) => {
+    if (pt.kind === "book") return bookChapter(pt, idx);
     camNeedImg();
-    const bk = pt.kind === "book", K0 = PAINT_KIND[pt.kind] || PAINT_KIND.paint;
     const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, rm = pt.rooms[idx] || {}, nx = pt.rooms[idx + 1];
     const before = pt.rooms.slice(0, idx).filter(x => x.done).map(x => "- 《" + x.painting + "》：" + camT(x.done.inside).slice(0, 60)).join("\n");
-    const nm = bk ? (rm.artist ? rm.artist + "的" : "") + "《" + rm.painting + "》" : rm.artist + "《" + rm.painting + "》";
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
-      instruction: "「" + pt.title + "」：" + who.join("、") + " 一" + K0.unit + "接一" + K0.unit + "掉进" + K0.what + "里。这一站是第 " + (idx + 1) + " " + K0.unit + "，一共 " + pt.rooms.length + " " + K0.unit + "：" + nm + (rm.style ? "（" + rm.style + "）" : "") + "。\n"
-        + (bk ? "掉进去的是他们本人：平时什么样，在书里就是什么样；落在这本书里的哪一段、碰到书里的谁，照这本书本来的故事和人物来，可以接上书里的情节，也可以搅乱它。\n"
-          : "掉进去的是他们本人：平时什么样，在画里就是什么样；画里的人、景、天气都是那幅画里的。\n")
+      instruction: "「" + pt.title + "」：" + who.join("、") + " 一幅接一幅掉进画里。这一站是第 " + (idx + 1) + " 幅，一共 " + pt.rooms.length + " 幅：" + rm.artist + "《" + rm.painting + "》（" + rm.style + "）。\n"
+        + "掉进去的是他们本人：平时什么样，在画里就是什么样；画里的人、景、天气都是那幅画里的。\n"
         + (before ? "【前面几幅】\n" + before + "\n" : "")
-        + (bk ? "scene 是" + (many ? "他们" : "你") + "在这本书里的一张画面：书里的哪一幕、在哪儿、" + (many ? "他们" : "你") + "在做什么、身边是书里的谁；shot 是它的分镜；inFrame 是入镜的人（名字数组）；"
-            + "role 一句：" + (many ? "他们" : "你") + "在这本书里成了谁、是什么身份；inside 是在书里经历了哪一段、发生了什么，一小段；note 是在书里写给 " + uName + " 的一句，照" + (many ? "各人" : "你") + "平时说话的样子；"
-            + (nx ? "exit 一句：从这本书的哪一页出去、怎么掉进下一本《" + nx.painting + "》。" : "exit 一句：怎么从最后这本书里出来、合上书。") + "\n"
-          : "scene 是" + (many ? "他们" : "你") + "在这幅画里的一张画面：照这幅画原本的构图和场景，" + (many ? "他们" : "你") + "在里面做什么、碰到了画里的谁或什么；shot 是它的分镜；inFrame 是入镜的人（名字数组）；"
-            + "inside 是在这幅画里碰到了什么、发生了什么，一小段；note 是在画里写给 " + uName + " 的一句，照" + (many ? "各人" : "你") + "平时说话的样子；"
-            + (nx ? "exit 一句：从这幅画的哪儿出去、怎么掉进下一幅《" + nx.painting + "》。" : "exit 一句：从最后这幅画的哪儿走出来，回到画廊。") + "\n")
+        + "scene 是" + (many ? "他们" : "你") + "在这幅画里的一张画面：照这幅画原本的构图和场景，" + (many ? "他们" : "你") + "在里面做什么、碰到了画里的谁或什么；shot 是它的分镜；inFrame 是入镜的人（名字数组）；"
+        + "inside 是在这幅画里碰到了什么、发生了什么，一小段；note 是在画里写给 " + uName + " 的一句，照" + (many ? "各人" : "你") + "平时说话的样子；"
+        + (nx ? "exit 一句：从这幅画的哪儿出去、怎么掉进下一幅《" + nx.painting + "》。" : "exit 一句：从最后这幅画的哪儿走出来，回到画廊。") + "\n"
         + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
-      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"]," + (bk ? "\"role\":\"在书里成了谁\"," : "") + "\"inside\":\"" + (bk ? "在书里经历了什么" : "在画里碰到了什么") + "\",\"note\":\"写给她的一句\",\"exit\":\"从哪儿出去\"}",
-      prose: true, logFrom: bk ? "相机·入书一本" : "相机·进画一幅"
+      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"inside\":\"在画里碰到了什么\",\"note\":\"写给她的一句\",\"exit\":\"从哪儿出去\"}",
+      prose: true, logFrom: "相机·进画一幅"
     });
-    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), role: camT(d && d.role), inside: camT(d && d.inside), note: camT(d && d.note), exit: camT(d && d.exit) };
+    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), inside: camT(d && d.inside), note: camT(d && d.note), exit: camT(d && d.exit) };
   };
   const paintReshoot = async (pt, idx) => {
+    if (pt.kind === "book") return bookReshoot(pt, idx);
     camNeedImg();
-    const rm = pt.rooms[idx] || {}, dn = rm.done, bk = pt.kind === "book"; if (!dn) throw new Error(bk ? "这一本还没进" : "这一幅还没进");
+    const rm = pt.rooms[idx] || {}, dn = rm.done; if (!dn) throw new Error("这一幅还没进");
     const ids = paintIds(pt);
     let cast = camInFrame(ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
     // 画风整张换成那幅画的（照相馆挑画风那条路 opts.paint）；衣服跟着画里的年代和画法走，不拿衣柜
-    const paint = bk ? (rm.style || "《" + rm.painting + "》的书中插画") : (rm.artist ? rm.artist + "《" + rm.painting + "》" : "《" + rm.painting + "》") + (rm.style ? "，" + rm.style : "");
-    const scene = bk ? "掉进了" + (rm.artist ? rm.artist + "的" : "") + "《" + rm.painting + "》这本书里" + (dn.role ? "，成了" + camT(dn.role) : "") + "：" + camT(dn.scene) + "。整张像这本书里的一页插画：画法和色调照「" + paint + "」，书里的场景、年代和人物照这本书来，人物也用同样的画法画进去，衣服跟着书里的年代和身份走；脸还是这个人的脸，认得出来。"
-      : "走进了" + paint + "这幅画里：" + camT(dn.scene) + "。整张就是这幅画：构图、笔触、色调、画里原本的景和人都照这幅画来，人物也用同样的画法画进去，衣服跟着画里的年代和画法走；脸还是这个人的脸，认得出来。";
-    return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene(scene, camT(dn.shot)),
-      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { paint: paint.slice(0, 40), closet: "", shotLine: bk ? "构图像书里一页整幅的插画，人物在书中那一幕里。" : "构图照这幅名画原本的构图，人物放进画里合适的位置。" } });
+    const paint = (rm.artist ? rm.artist + "《" + rm.painting + "》" : "《" + rm.painting + "》") + (rm.style ? "，" + rm.style : "");
+    return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("走进了" + paint + "这幅画里：" + camT(dn.scene) + "。整张就是这幅画：构图、笔触、色调、画里原本的景和人都照这幅画来，人物也用同样的画法画进去，衣服跟着画里的年代和画法走；脸还是这个人的脸，认得出来。", camT(dn.shot)),
+      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { paint: paint.slice(0, 40), closet: "", shotLine: "构图照这幅名画原本的构图，人物放进画里合适的位置。" } });
   };
   const paintWrap = async (pt) => {
-    const bk = pt.kind === "book";
+    if (pt.kind === "book") return bookWrap(pt);
     const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
-      instruction: "「" + pt.title + "」：" + who.join("、") + (bk ? " 从最后一本书里出来，合上了书。这一趟进过：\n" : " 从最后一幅画里走出来，回到画廊了。这一趟进过：\n") + pt.rooms.filter(x => x.done).map(x => "- " + x.artist + "《" + x.painting + "》：" + camT(x.done.inside).slice(0, 60)).join("\n")
-        + "\nletters 是" + (bk ? "合上书以后" : "走出画廊以后") + "写给 " + uName + " 的（who 名字，text 写的话）" + (many ? "：几个人各写各的一段" : "") + "：这一趟下来想跟她说什么，照" + (many ? "各人" : "你") + "平时说话的样子。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      instruction: "「" + pt.title + "」：" + who.join("、") + " 从最后一幅画里走出来，回到画廊了。这一趟进过：\n" + pt.rooms.filter(x => x.done).map(x => "- " + x.artist + "《" + x.painting + "》：" + camT(x.done.inside).slice(0, 60)).join("\n")
+        + "\nletters 是走出画廊以后写给 " + uName + " 的（who 名字，text 写的话）" + (many ? "：几个人各写各的一段" : "") + "：这一趟下来想跟她说什么，照" + (many ? "各人" : "你") + "平时说话的样子。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
       schemaHint: "{\"letters\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
-      logFrom: bk ? "相机·入书合上书" : "相机·进画出画廊"
+      logFrom: "相机·进画出画廊"
+    });
+    return { letters: (Array.isArray(d && d.letters) ? d.letters : []).map(x => ({ who: camT(x && x.who) || c.name, text: camT(x && x.text) })).filter(x => x.text) };
+  };
+  // 入书（她 2026-12-04「入书可以」→「为啥是五本而不是一本选五个情节」→「做吧」）：一本书，几段情节一章一章走；
+  //   开头定下 TA 在书里成了谁，整趟都是这个人；画法整本统一；最后一章可以改写原本的结局。页面跟进画共用（camera-story.js BOOK_CFG），
+  //   存的形状：book 书名、author 作者、style 画法、role 成了谁，rooms 是几章（painting＝这一章是书里的哪一幕）
+  const bookPlan = async (ids, brief) => {
+    ids = Array.isArray(ids) ? ids : [ids];
+    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      instruction: (many ? who.join("、") + " 要一起掉进一本书里，在书里过一段。" : "你要掉进一本书里，在书里过一段。")
+        + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "进哪一本，照" + (many ? "你们各自" : "你") + "的性子、喜欢的东西和最近的日子来挑，是真实存在的书或者" + (many ? "你们" : "你") + "那个世界里有名的书。")
+        + "title 这一趟的名字；book 书名；author 作者；style 这本书画成什么样（几个字到一句：插画、版画、水墨、绘本之类的画法和色调），整趟都是这一种画法；"
+        + "role 是" + (many ? "你们" : "你") + "在这本书里成了谁、什么身份（" + (many ? "几个人各是什么人，" : "") + "一句）；"
+        + "chapters 是要经历的几段情节（三到五段），每段 scene 一句：书里的哪一幕，按书里的先后排，最后一段落在结局附近。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"title\":\"名字\",\"book\":\"书名\",\"author\":\"作者\",\"style\":\"画法\",\"role\":\"成了谁\",\"chapters\":[{\"scene\":\"书里的哪一幕\"}]}",
+      plan: true, logFrom: "相机·入书策划"
+    });
+    return { title: camT(d && d.title), book: camT(d && d.book), author: camT(d && d.author), style: camT(d && d.style), role: camT(d && d.role),
+      rooms: (Array.isArray(d && d.chapters) ? d.chapters : []).map(x => ({ painting: camT(x && x.scene), artist: "", style: "" })).filter(x => x.painting).slice(0, 6) };
+  };
+  const bookChapter = async (pt, idx) => {
+    camNeedImg();
+    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, ch = pt.rooms[idx] || {}, last = idx === pt.rooms.length - 1, nx = pt.rooms[idx + 1];
+    const before = pt.rooms.slice(0, idx).filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "章（" + x.painting + "）：" + camT(x.done.inside).slice(0, 80)).join("\n");
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      voice: true,
+      instruction: "「" + pt.title + "」：" + who.join("、") + " 掉进了" + (pt.author ? pt.author + "的" : "") + "《" + pt.book + "》里，在书里" + (pt.role ? "成了" + pt.role : "有了一个身份") + "，整趟都是这个人。"
+        + "这是第 " + (idx + 1) + " 章，一共 " + pt.rooms.length + " 章：" + ch.painting + "。\n"
+        + "掉进去的是他们本人：平时什么样，在书里就是什么样；书里的人物、地方、年代照这本书来，可以顺着原来的情节走，也可以因为" + (many ? "他们" : "你") + "在场而走偏。\n"
+        + (before ? "【前面几章，接着这些往下】\n" + before + "\n" : "")
+        + "scene 是这一章的一张画面：在哪儿、" + (many ? "他们" : "你") + "在做什么、身边是书里的谁；shot 是它的分镜；inFrame 是入镜的人（名字数组）；"
+        + "inside 是这一章经历了什么，一小段；note 是在书里写给 " + uName + " 的一句，照" + (many ? "各人" : "你") + "平时说话的样子；"
+        + (last ? "这是最后一章，结局可以照原书，也可以被" + (many ? "他们" : "你") + "改掉；exit 一句：怎么从书里出来、合上书。" : "exit 一句：这一章怎么接到下一章「" + nx.painting + "」。") + "\n"
+        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"inside\":\"这一章经历了什么\",\"note\":\"写给她的一句\",\"exit\":\"接到下一章\"}",
+      prose: true, logFrom: "相机·入书一章"
+    });
+    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), inside: camT(d && d.inside), note: camT(d && d.note), exit: camT(d && d.exit) };
+  };
+  const bookReshoot = async (pt, idx) => {
+    camNeedImg();
+    const dn = (pt.rooms[idx] || {}).done; if (!dn) throw new Error("这一章还没走");
+    const ids = paintIds(pt);
+    let cast = camInFrame(ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
+    // 整本一种画法：popts.paint（照相馆挑画风那条路）；衣服跟着书里的年代和身份
+    const paint = pt.style || "《" + pt.book + "》的书中插画";
+    return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("在" + (pt.author ? pt.author + "的" : "") + "《" + pt.book + "》这本书里" + (pt.role ? "，成了" + pt.role : "") + "：" + camT(dn.scene) + "。整张像这本书里的一页插画：画法和色调照「" + paint + "」，书里的场景、年代和人物照这本书来，人物也用同样的画法画进去，衣服跟着书里的年代和身份走；脸还是这个人的脸，认得出来。", camT(dn.shot)),
+      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { paint: paint.slice(0, 40), closet: "", shotLine: "构图像书里一页整幅的插画，人物在书中那一幕里。" } });
+  };
+  const bookWrap = async (pt) => {
+    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      voice: true,
+      instruction: "「" + pt.title + "」：" + who.join("、") + " 从《" + pt.book + "》里出来，合上了书。在书里" + (pt.role ? "是" + pt.role + "，" : "") + "经历了：\n" + pt.rooms.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "章：" + camT(x.done.inside).slice(0, 80)).join("\n")
+        + "\nletters 是合上书以后写给 " + uName + " 的（who 名字，text 写的话）" + (many ? "：几个人各写各的一段" : "") + "：这一趟下来想跟她说什么，照" + (many ? "各人" : "你") + "平时说话的样子。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"letters\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
+      logFrom: "相机·入书合上书"
     });
     return { letters: (Array.isArray(d && d.letters) ? d.letters : []).map(x => ({ who: camT(x && x.who) || c.name, text: camT(x && x.text) })).filter(x => x.text) };
   };
