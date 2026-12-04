@@ -3631,7 +3631,10 @@ function Forum({
     const th = (pms || []).find(x => x.id === pmId);
     if (!th) return null;
     const sending = gen && gen.forumPM === th.id;
-    const send = () => { if (pmText.trim()) { onSendPM(th.id, pmText.trim()); setPmText(""); } };
+    // 「发送」只发不回，「让TA回」才回（群友 2026-12-04：想一句一句发）；跟单聊同一个手感
+    const send = () => { if (pmText.trim()) { onSendPM(th.id, pmText.trim(), { noReply: true }); setPmText(""); } };
+    const askReply = () => { if (sending) return; const v = pmText.trim(); onSendPM(th.id, v); if (v) setPmText(""); };
+    const lastMe = th.messages.length && th.messages[th.messages.length - 1].from === "me";
     return h("div", { className: "flex-1 flex flex-col min-h-0" },
       // 加微信（群友 2026-10-15 许愿）：只给网友那种（角色本来就在你通讯录里）；加上了就变成去单聊
       !th.charId && (onAskWechat || th.wechatId) ? h("div", { className: "shrink-0 px-4 py-2 flex items-center", style: { borderBottom: `1px solid ${t.line}` } },
@@ -3654,7 +3657,8 @@ function Forum({
         h("button", { onClick: () => { onDelPMMsg(th.id, pmSel); setPmSel(-1); }, className: "active:opacity-60", style: { minHeight: 40, padding: "0 8px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent } }, "删掉这条")) : null,
       h("div", { className: "shrink-0 px-4 py-3 flex gap-2", style: { borderTop: `1px solid ${t.line}` } },
         h("input", { "data-wk": "input", value: pmText, onChange: e => setPmText(e.target.value), onKeyDown: e => e.key === "Enter" && send(), placeholder: "回 " + th.npcName + "…", className: "flex-1 outline-none px-3 py-2 rounded-lg", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", background: t.bg2, color: t.ink, border: `1px solid ${t.line}` } }),
-        h("button", { onClick: send, disabled: sending, className: "px-4 rounded-lg active:opacity-70 disabled:opacity-40", style: { background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "发送")));
+        h("button", { "data-wk": "pmsend", onMouseDown: e => e.preventDefault(), onClick: send, disabled: !pmText.trim(), className: "px-3 rounded-lg active:opacity-70 disabled:opacity-40", style: { border: `1px solid ${t.line}`, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "发送"),
+        h("button", { "data-wk": "pmreply", onMouseDown: e => e.preventDefault(), onClick: askReply, disabled: sending || (!pmText.trim() && !lastMe), className: "px-3 rounded-lg active:opacity-70 disabled:opacity-40", style: { background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", whiteSpace: "nowrap" } }, sending ? "…" : "让TA回")));
   }
 
   // ---- 主页版块列表 ----

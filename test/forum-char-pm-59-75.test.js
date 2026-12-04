@@ -19,7 +19,7 @@ test("能私信角色的大号，不为开场白多花一次调用", () => {
 });
 
 test("角色回私信走他自己那份上下文，不是网友那套提示词", () => {
-  const sd = cut(ap, "const sendForumPM = async (threadId, text)", "\n  // 帖子回复数");
+  const sd = cut(ap, "const sendForumPM = async (threadId, text, opt)", "\n  // 帖子回复数");
   assert.match(sd, /const pmChar = th\.charId \? \(characters \|\| \[\]\)\.find\(c => c\.id === th\.charId\) : null;/, "没认出这条是角色的");
   assert.match(sd, /runProbe\(apiFor\(pmChar\.id\), ctxFor\(pmChar\)/,
     "拿通用的网友提示词去演他，出来的是个顶着他网名的陌生人");
