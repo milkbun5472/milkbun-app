@@ -7877,15 +7877,20 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const cutoff = Date.now() - crossMs;
       // 跟单聊线下同一种压法（她 2026-12-01「做吧」）：每场先放那场的总结（结束了才有），后面是窗口里的拍子——最近几拍原文、更早的摘录
       const sess = (groupOfflinesRef.current[g.id] || []).filter(s => s && ((s.msgs || []).some(m => m && (m.ts || 0) >= cutoff) || (s.endTs || 0) >= cutoff));
-      if (!sess.length || _left <= 0) return "";
+      // 总结单独算额度、最近那场的总结不看时间窗（群友 2026-12-04：群线下总结完回私聊他不记得）：
+      //   原来总结跟原文一起挤 800 字，长的一场只剩结尾几百字；隔三天回私聊就整段没了。原文那几拍照旧走 _left
+      const _lastSum = (groupOfflinesRef.current[g.id] || []).filter(s => s && s.endTs && String(s.summary || "").trim()).sort((a, b) => (b.endTs || 0) - (a.endTs || 0))[0];
+      const sumSess = sess.filter(s => String(s.summary || "").trim()).concat(_lastSum && !sess.includes(_lastSum) ? [_lastSum] : []).sort((a, b) => (a.startTs || a.endTs || 0) - (b.startTs || b.endTs || 0));
+      if (!sess.length && !sumSess.length) return "";
       const msgs = [];
       sess.forEach(s => ((s && s.msgs) || []).forEach(m => { if (m && !isOocMsg(m) && m.content && m.role !== "system" && (m.ts || 0) >= cutoff) msgs.push(m); }));
       msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
       const others = (g.memberIds || []).filter(id => id !== char.id).map(id => { const c = characters.find(x => x.id === id); return c ? c.name : null; }).filter(Boolean);
-      const sums = sess.filter(s => String(s.summary || "").trim()).map(s => "（" + (aiStampFor(char.id, s.startTs || s.endTs) || "") + " 那场的总结）" + String(s.summary).trim()).join("\n");
-      const sumTxt = sums.length > _left ? "……" + sums.slice(-Math.round(_left / 2)) : sums;
-      const r = offlineBeatsText(msgs, Math.max(0, _left - sumTxt.length), (m, t) => (aiStampFor(char.id, m.ts) ? "[" + aiStampFor(char.id, m.ts) + "] " : "") + (m.role === "narration" ? "【场景】" : (m.role === "user" ? herNameIn(g.id) : (m.senderName || "某人")) + "：") + t);
-      _left = Math.max(0, _left - sumTxt.length - r.used);
+      const sums = sumSess.map(s => "（" + (aiStampFor(char.id, s.startTs || s.endTs) || "") + " 那场的总结）" + String(s.summary).trim()).join("\n");
+      const GOFF_SUM_MAX = 3000;
+      const sumTxt = sums.length > GOFF_SUM_MAX ? "……" + sums.slice(-GOFF_SUM_MAX) : sums;
+      const r = offlineBeatsText(msgs, Math.max(0, _left), (m, t) => (aiStampFor(char.id, m.ts) ? "[" + aiStampFor(char.id, m.ts) + "] " : "") + (m.role === "narration" ? "【场景】" : (m.role === "user" ? herNameIn(g.id) : (m.senderName || "某人")) + "：") + t);
+      _left = Math.max(0, _left - r.used);
       const body = [sumTxt, r.text && (sumTxt ? "最近几拍：\n" : "") + r.text].filter(Boolean).join("\n");
       return body ? "『群「" + g.name + "」多人线下" + (others.length ? "（在场还有 " + others.join("、") + "）" : "") + "』\n" + body : "";
     }).filter(Boolean).join("\n\n"); })(),
