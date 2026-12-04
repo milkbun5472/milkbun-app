@@ -7215,6 +7215,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   // 拍照里的「我」长什么样跟着面具走（她 2026-10-16「改吧」）：他认哪张面具，照片里的我就是那张面具的外貌和参考照。
   //   who：角色 id，或 "g:群id"（群照群挑的那张）；不给＝主面具。
+  // 她这张面具那边此刻几点：面具设了时区按时区，没设照手机（她 2026-12-04「群也接一下」）。开着虚拟钟的由调用处先走 vclockLabel
+  const maskTzNum = m => { const v = m && m.tz; return v === undefined || v === null || String(v).trim() === "" || isNaN(parseFloat(v)) ? null : parseFloat(v); };
+  const herLocalStr = (m, fmt) => { const tz = maskTzNum(m); return tz == null ? new Date().toLocaleString("zh-CN", fmt) : new Date(Date.now() + tz * 3600000).toLocaleString("zh-CN", Object.assign({}, fmt, { timeZone: "UTC" })); };
+  const herPlaceNote = m => { const c = m && String(m.city || "").trim(); const r = m && m.geoRealm; return c && (!r || r === "real") ? "（她在" + c + (maskTzNum(m) != null ? "，那边的时间" : "") + "）" : ""; };
   const meOfGroup = gid => { const k = groupMaskKey(gid); return k ? ((masksRef.current || []).find(m => m && m.id === k) || profile) : profile; };
   const meOf = who => !who ? profile : String(who).indexOf("g:") === 0 ? meOfGroup(String(who).slice(2)) : (profileFor(who) || profile);
   // 群里混着认别的面具的人：一句话告诉提示词谁认不出她（跟论坛按面具发帖同一句，forumMaskNote）
@@ -10729,6 +10733,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     profile: groupProfileFor(group.id),
     clockId: "g:" + group.id,
     maskNote: groupMaskNote(group.id),
+    // 群戴的那张面具在现实里哪个时区、哪座城（她 2026-12-04「群也接一下」）：群线下报时间照它
+    herTz: maskTzNum(meOfGroup(group.id)), herPlace: herPlaceNote(meOfGroup(group.id)),
     rels: _par ? {} : rels,
     chars: characters,
     // A（v50.78）：群线下补上每个成员「长出来的自我」（心上毕业念想）——之前只单人线下/线上带，群线下漏了(Codex 抓到)。
@@ -17180,7 +17186,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const _ggap = _glast ? (typeof vGap === "function" ? vGap(_glast, Date.now(), "g:" + groupId) : Date.now() - _glast) : 0;   // 按群挑的那只钟算，跟历史里的断档同一把尺
       const _crossDay = _glast && new Date(_glast).toDateString() !== new Date().toDateString();
       const _gClockNames = members.filter(c => !c.npc && timeAwareFor(c.id)).map(c => c.name);
-      const _gNowLabel = (typeof vclockLabel === "function" ? (vclockUse("g:" + groupId), vclockCfg() ? vclockLabel(Date.now()) : new Date().toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })) : new Date().toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }));
+      const _gNowLabel = (typeof vclockLabel === "function" ? (vclockUse("g:" + groupId), vclockCfg() ? vclockLabel(Date.now()) : herLocalStr(meOfGroup(groupId), { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }) + herPlaceNote(meOfGroup(groupId))) : herLocalStr(meOfGroup(groupId), { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }) + herPlaceNote(meOfGroup(groupId)));
       const gTimeHint = _gClockNames.length
         ? "\n\n【此刻时间】现在是 " + _gNowLabel + "。只有「" + _gClockNames.join("、") + "」开启了时间感知，可以据此理解现实日期、时段与间隔；其余成员不得根据这只钟调整自己的话。" + (_ggap > 3 * 3600000 ? "距群里上一轮对话已过去约 " + gapPhrase(_ggap) + (_crossDay ? "（已经是新的一天了）" : "") + "——上面聊的事已经翻篇，开启时间感知的成员从现在的状态接话，那个旧场景已经结束了。" : "")
         : "";
@@ -26605,7 +26611,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           .filter(Boolean).join("\n");
         const gcHistBlock = gcRecent ? "\n\n【这通电话之前，群里刚聊过这些】\n" + gcRecent + "\n⚠️这些【已经发生过了】，就在刚才。别当没发生、别把已经做完的事再说成正要去做。" : "";
         const gcClock = people.filter(c => !c.npc && timeAwareFor(c.id)).map(c => c.name);
-        const gcTime = gcClock.length ? "\n\n【此刻时间】现在是 " + (typeof vclockLabel === "function" ? (vclockUse(cur.groupId ? "g:" + cur.groupId : null), vclockCfg() ? vclockLabel(Date.now()) : new Date().toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })) : new Date().toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })) + "。只有「" + gcClock.join("、") + "」按这个钟说话，其余成员不谈时间。" : "";
+        const gcTime = gcClock.length ? "\n\n【此刻时间】现在是 " + (typeof vclockLabel === "function" ? (vclockUse(cur.groupId ? "g:" + cur.groupId : null), vclockCfg() ? vclockLabel(Date.now()) : (cur.groupId ? herLocalStr(meOfGroup(cur.groupId), { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }) + herPlaceNote(meOfGroup(cur.groupId)) : new Date().toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }))) : (cur.groupId ? herLocalStr(meOfGroup(cur.groupId), { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }) + herPlaceNote(meOfGroup(cur.groupId)) : new Date().toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }))) + "。只有「" + gcClock.join("、") + "」按这个钟说话，其余成员不谈时间。" : "";
         // 群通话是【第三处群路】，成长准则原来一个字都没有——群线上和群线下各有一份、
         // 电话里没有，于是同一个人在电话里退回原卡的旧倾向（v55.87「换个入口换个人」）。
         const gcGrowth = groupGrowthLine(gcMembers.filter(c => PERSONA_EVOLVE_IDS.includes(c.id)).map(c => c.name));

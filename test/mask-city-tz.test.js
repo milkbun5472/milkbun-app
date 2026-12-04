@@ -18,4 +18,11 @@ assert(/onBlur: lookCity/.test(comp) && /geoSearch\(q\)\.then/.test(comp), "离�
 assert(/cityGeo: mCity\.trim\(\) && mGeo && mGeo\.q === mCity\.trim\(\) && !mGeo\.none/.test(comp), "查到且对得上城市名才存");
 assert(/\{ label: mc, lat: g\.lat, lng: g\.lng \}/.test(app), "myRealm 带上坐标，realGeo／天气就有了");
 assert(/const g = \(_mr && _mr\.geo && typeof _mr\.geo\.lat === "number" \? _mr\.geo : null\) \|\| loadJSON\("x_geo"/.test(app), "天气卡也先看面具那座城");
+// 群也接上（她 2026-12-04「群也接一下」）：群聊线上、群通话、群线下都照群戴的那张面具
+assert.equal((app.match(/herLocalStr\(meOfGroup\((groupId|cur\.groupId)\)/g) || []).length, 4, "群聊线上、群通话两处（各两分支）");
+assert(/herTz: maskTzNum\(meOfGroup\(group\.id\)\), herPlace: herPlaceNote\(meOfGroup\(group\.id\)\)/.test(app), "群线下递过去");
+assert(/typeof ctx\.herTz === "number" \? new Date\(now\.getTime\(\) \+ ctx\.herTz \* 3600000\)/.test(eng), "群线下按群那张面具的时区报");
+const h1 = app.indexOf("const maskTzNum = m =>"); const fns = new Function(app.slice(h1, app.indexOf("\n  const meOfGroup", h1)) + "; return { maskTzNum, herPlaceNote };")();
+assert.equal(fns.maskTzNum({ tz: "9" }), 9); assert.equal(fns.maskTzNum({ tz: "" }), null); assert.equal(fns.maskTzNum({}), null);
+assert.equal(fns.herPlaceNote({ city: "东京", tz: "9" }), "（她在东京，那边的时间）"); assert.equal(fns.herPlaceNote({ city: "东京", geoRealm: "w1" }), "", "架空世界不报现实城市");
 console.log("ok");

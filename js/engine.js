@@ -12353,7 +12353,9 @@ async function generateOfflineGroup(p, ctx, session) {
   // 时间感知（跟随全局开关）：给出真实时间；在场角色若各设了时区，附上各自当地时刻
   let timeBlock = "";
   if (ctx.timeAware !== false) {
-    timeBlock = "\n\n【当前真实时间】" + (vclockCfg() ? vclockLabel(Date.now()) : now.toLocaleString("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "long", hour: "2-digit", minute: "2-digit" }));
+    // 群戴的面具设了时区、城市（她 2026-12-04「群也接一下」）：没开虚拟钟时按那个时区报，带一句她在哪座城
+    const _gFmt = { year: "numeric", month: "long", day: "numeric", weekday: "long", hour: "2-digit", minute: "2-digit" };
+    timeBlock = "\n\n【当前真实时间】" + (vclockCfg() ? vclockLabel(Date.now()) : (typeof ctx.herTz === "number" ? new Date(now.getTime() + ctx.herTz * 3600000).toLocaleString("zh-CN", Object.assign({}, _gFmt, { timeZone: "UTC" })) : now.toLocaleString("zh-CN", _gFmt)) + (ctx.herPlace || ""));
     const awareMembers = members.filter(c => !ctx.memberTimeAware || ctx.memberTimeAware[c.id] !== false);
     const tzLines = awareMembers.map(c => {
       if (c.tz === undefined || c.tz === null || String(c.tz).trim() === "") return "";
