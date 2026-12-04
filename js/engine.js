@@ -5408,6 +5408,8 @@ function buildBundle(ctx, opts) {
     // ⚠️【当前真实时间】= 用户设备的当地时间，也就是【对方那边此刻的真实时间】。点破这一点，
     //   否则设了时区的角色会脑补一个不存在的大时差（如日本角色在你早上发「你那边是晚上了吧」）。
     if (vclockCfg()) timeBlock.push("【当前真实时间】" + vclockLabel(typeof aiNowFor === "function" ? aiNowFor(char && char.id) : Date.now()) + "——这【就是 " + uNm + "（对方）此刻所在地的当地时间】，也是你们这个世界此刻的时间：几点、白天黑夜、哪一年哪一季，都照它。");
+    // 她这张面具设了时区（群友 2026-12-04：设定在日本上学，AI 照手机时间认她在国内）：按那个时区报，不报手机本地钟；开着虚拟钟的走上面那条
+    else if (profile && profile.tz !== undefined && profile.tz !== null && String(profile.tz).trim() !== "" && !isNaN(parseFloat(profile.tz))) timeBlock.push("【当前真实时间】" + new Date(now.getTime() + parseFloat(profile.tz) * 3600000).toLocaleString("zh-CN", Object.assign({}, fmt, { timeZone: "UTC" })) + "——这【就是 " + uNm + "（对方）此刻所在地的当地时间】（她那边是 UTC" + (parseFloat(profile.tz) >= 0 ? "+" : "") + parseFloat(profile.tz) + "）。Ta 那边现在几点、是清晨还是深夜，以这个为准。");
     else timeBlock.push("【当前真实时间】" + now.toLocaleString("zh-CN", fmt) + "——这【就是 " + uNm + "（对方）此刻所在地的当地时间】。Ta 那边现在几点、是清晨还是深夜，直接照这个，绝不许自己臆测 Ta 的时间。");
     // 角色若设了时区（UTC 偏移），额外给出 Ta 自己所在地的当地时间（异地恋用）
     const tzRaw = char && char.tz;

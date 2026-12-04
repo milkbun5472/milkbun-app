@@ -1,0 +1,16 @@
+// 面具单独设现实里住哪座城、时区（群友 2026-12-04）
+const fs = require("fs"), assert = require("assert");
+const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8"), eng = fs.readFileSync(__dirname + "/../js/engine.js", "utf8"), comp = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
+assert(/city: mCity\.trim\(\)\.slice\(0, 30\), tz: mTz === "" \? "" : mTz/.test(comp), "面具存城市和时区");
+assert(/"data-wk": "maskcity"/.test(comp) && /"data-wk": "masktz"/.test(comp));
+// 选了架空世界就不看城市
+const i = app.indexOf("const maskCityOf = charId =>"); const f = new Function("profileFor", "return " + app.slice(i + "const maskCityOf = ".length, app.indexOf(";\n", i)))((id) => ({ a: { city: "东京" }, b: { city: "东京", geoRealm: "w1" }, c: { city: " ", geoRealm: "real" } })[id]);
+assert.equal(f("a"), "东京"); assert.equal(f("b"), "", "架空世界的不报现实城市"); assert.equal(f("c"), "");
+assert(/if \(mc\) return \{ kind: "real", geo: \{ label: mc \}, maskCity: true \};/.test(app), "「她在哪」唯一出口先看面具城市");
+// 时区：开了虚拟钟走钟，没开才按面具时区
+const k = eng.indexOf("if (vclockCfg()) timeBlock.push(\"【当前真实时间】\""), j = eng.indexOf("profile.tz !== undefined", k);
+assert(k > 0 && j > k && j - k < 600, "时区那条排在虚拟钟之后");
+const now = new Date(Date.UTC(2026, 11, 4, 3, 0)); // UTC 03:00 → 东京 12:00
+const s = new Date(now.getTime() + 9 * 3600000).toLocaleString("zh-CN", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+assert.equal(s, "12:00");
+console.log("ok");

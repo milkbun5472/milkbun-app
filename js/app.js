@@ -1281,7 +1281,10 @@ function App() {
     const r = m && m.geoRealm;
     return r ? { ...prefs, geoAware: true, geoRealm: r } : prefs;
   };
-  const myRealm = charId => (window.MapKit && window.MapKit.userRealm) ? window.MapKit.userRealm(realmPrefsFor(charId), geo, worlds) : (prefs.geoAware && geo ? { kind: "real", geo: geo } : null);
+  // 面具写了现实里住哪座城（群友 2026-12-04：跟日本角色是同学，AI 照手机定位认她在国内）：没选架空世界时就报这座城，不报手机定位
+  const maskCityOf = charId => { const m = charId && typeof profileFor === "function" ? profileFor(charId) : null; const r = m && m.geoRealm; return m && String(m.city || "").trim() && (!r || r === "real") ? String(m.city).trim() : ""; };
+  const myRealm = charId => { const mc = maskCityOf(charId); if (mc) return { kind: "real", geo: { label: mc }, maskCity: true };
+    return (window.MapKit && window.MapKit.userRealm) ? window.MapKit.userRealm(realmPrefsFor(charId), geo, worlds) : (prefs.geoAware && geo ? { kind: "real", geo: geo } : null); };
   const realGeo = charId => { const r = myRealm(charId); return r && r.kind === "real" && typeof r.geo.lat === "number" ? r.geo : null; };
   // 她这边的真实天气给谁看（群友 2026-10-10 许愿：问他天气、他发天气小卡片提醒带伞穿衣）。
   // ⚠️她 2026-10-10：「就算我把自己放进架空世界、填了真实世界，还是要按真实的来」——

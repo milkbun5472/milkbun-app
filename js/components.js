@@ -9480,18 +9480,20 @@ function ProfileSheet({
   // 这张面具在哪个世界（群友 2026-10-10：「不同的面具在不同的世界」）：
   //   ""＝跟着设置里的位置感知走；"real"＝现实定位；某个架空世界的 id＝认这张面具的角色都当她在那儿
   const [geoRealm, setGeoRealm] = useState(profile.geoRealm || "");
+  // 这张面具在现实里住哪座城、哪个时区（群友 2026-12-04：设定是跟日本角色同学，可 AI 照现实定位认她在国内）
+  const [mCity, setMCity] = useState(profile.city || ""), [mTz, setMTz] = useState(profile.tz == null ? "" : String(profile.tz));
   const worldList = (loadJSON("x_worlds", []) || []).filter(w => w && w.id);
   // 表单 → 一份面具。保存、切走前的自动落盘、设为主面具，都读这一份（只拼这一处）
   const formOf = () => Object.assign({}, cur, {
     name, label: label.trim().slice(0, 20), tagline, persona, avatarImage, color,
     birthday: birthday.trim(), appearance: appearance.trim(),
-    refPhoto: refPhoto, refExtras: (refExtras || []).filter(Boolean).slice(0, 2), photoOutfit: photoOutfit.trim(), geoRealm: geoRealm || ""
+    refPhoto: refPhoto, refExtras: (refExtras || []).filter(Boolean).slice(0, 2), photoOutfit: photoOutfit.trim(), geoRealm: geoRealm || "", city: mCity.trim().slice(0, 30), tz: mTz === "" ? "" : mTz
   });
   const loadInto = m => {
     setName(m.name || ""); setLabel(m.label || ""); setTagline(m.tagline || ""); setPersona(m.persona || "");
     setAvatarImage(m.avatarImage || null); setColor(m.color || AV_COLORS[0]);
     setBirthday(m.birthday || ""); setAppearance(m.appearance || "");
-    setRefPhoto(m.refPhoto || null); setRefExtras((m.refExtras || []).slice(0, 2)); setPhotoOutfit(m.photoOutfit || ""); setGeoRealm(m.geoRealm || "");
+    setRefPhoto(m.refPhoto || null); setRefExtras((m.refExtras || []).slice(0, 2)); setPhotoOutfit(m.photoOutfit || ""); setGeoRealm(m.geoRealm || ""); setMCity(m.city || ""); setMTz(m.tz == null ? "" : String(m.tz));
   };
   // 切到另一张之前，先把手上这张存了——不然改了一半切走就白改（她最容易撞上的那一下）
   const commit = () => {
@@ -9617,7 +9619,16 @@ function ProfileSheet({
         geoRealm && geoRealm !== "real"
           ? "认这张面具的角色都当你在这个世界里，不提现实城市；具体在哪个地点，去地图 → 架空 → 这个世界把自己钉上去。"
           : geoRealm === "real" ? "认这张面具的角色按你的现实定位来（要在设置里打开位置感知、给过定位）。"
-          : worldList.length ? "跟着「设置 → 他们知道现在几点、我在哪」里选的那个走。" : "还没有架空世界：去地图 → 架空 先建一个，这里才有得选。"))),
+          : worldList.length ? "跟着「设置 → 他们知道现在几点、我在哪」里选的那个走。" : "还没有架空世界：去地图 → 架空 先建一个，这里才有得选。")),
+    (!geoRealm || geoRealm === "real") ? h("div", { "data-wk": "maskcity", style: { marginTop: 12 } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginBottom: 4 } }, "在现实里的哪座城（可留空）"),
+      h(LineInput, { value: mCity, onChange: e => setMCity(e.target.value), placeholder: "如 东京、大阪·吹田；留空＝照手机定位", style: { fontSize: "calc(14px * var(--app-fs, 1))", fontFamily: F_BODY } }),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, margin: "10px 0 4px" } }, "时区"),
+      h("div", { "data-wk": "masktz", className: "flex flex-wrap", style: { gap: 6 } }, [["", "跟手机一样"]].concat([-10,-8,-7,-6,-5,-4,-3,0,1,2,3,4,5.5,7,8,9,10,12].map(o => [String(o), "UTC" + (o >= 0 ? "+" : "") + o + ({ 8: " 北京", 9: " 东京·首尔", 0: " 伦敦", 1: " 巴黎·柏林", "-5": " 纽约", "-8": " 洛杉矶", 10: " 悉尼", 7: " 曼谷", 5.5: " 新德里", 3: " 莫斯科" }[o] || "")])).map(([v, label]) => { const on = mTz === v;
+        return h("button", { key: v || "_dev", onClick: () => setMTz(v), "data-on": on ? "1" : "0", className: "active:opacity-70",
+          style: { minHeight: 34, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "4px 10px", borderRadius: 8, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink } }, label); })),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 6 } },
+        "认这张面具的角色当你住在这座城、按这个时区过日子。写了城市，这张面具下就不报手机定位那边的天气（坐标对不上）。这张面具开着「虚拟时间」的话，几点照那只钟走，时区不管。")) : null),
   /*#__PURE__*/React.createElement(LineField, {
     zh: "人设",
     en: "Persona"
