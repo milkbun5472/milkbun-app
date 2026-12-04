@@ -297,7 +297,7 @@
     const [talkView, setTalkView] = useState(false);
     const logTalk = (pid, lines) => setTalkLog(l => { const n = l.concat([{ pid, lines, ts: Date.now() }]).slice(-200); try { if (typeof saveJSON === "function") saveJSON("x_camTalkLog", n); } catch (e) {} return n; });
     // 模式转盘（真相机快门上面那一排「照片·人像·视频」）：实景＝镜头叠人；生图＝挑人写一句画面，让生图画一张
-    const PLAY_TABS = [["all", "全部"], ["out", "出走"], ["stage", "登台"], ["shoot", "大片"]];
+    const PLAY_TABS = [["all", "万象"], ["out", "行旅"], ["stage", "粉墨"], ["shoot", "华章"]];   // 名字她 2026-12-04 挑的：包罗万象、行旅图、粉墨登场、华章
     const PLAY_GROUP = { trip: "out", drift: "out", worlds: "out", movie: "stage", tour: "stage", show: "stage", ad: "shoot", fashion: "shoot", cal: "shoot" };
     const [mode, setMode] = useState("hub");   // hub＝首页那几块入口（她 2026-11-26「像美图秀秀那样分开」）
     const [colTpl, setColTpl] = useState("booth");
