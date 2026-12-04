@@ -475,8 +475,7 @@
     const quote = s => h("div", { style: { marginTop: 8, fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: fs(14.5), color: P7 } }, "「", h(BiText, { text: s }), "」");
     // 回廊的格子：按时间排，从前一刻到他心里那句
     // SSR：走过哪几节、哪几个结局（路线图和结局章用）
-    // 记看到的时间，不只记看过（她 2026-12-04：满级卡面要画最近看完的那个结局）；老卡里存的 1 照样算看过
-    const markSeen = sid => { const st0 = C().load(); st0.cards = st0.cards.map(c => c.id === card.id ? { ...c, seen: Object.assign({}, c.seen, { [sid]: Date.now() }) } : c); C().save(st0); };
+    const markSeen = sid => { const st0 = C().load(); st0.cards = st0.cards.map(c => c.id === card.id ? { ...c, seen: Object.assign({}, c.seen, { [sid]: 1 }) } : c); C().save(st0); };
     const [innerBusy, setInnerBusy] = useState(false);
     const readHis = async () => {
       if (tx.inner) { setStory("his"); return; }
@@ -603,17 +602,6 @@
               return h("button", { key: t.k, onClick: () => { setSide(t.k); if (!t.has && t.draw && !on) { if (card.drawing && Date.now() - (card.drawingTs || 0) < 180000) { toast && toast("还在画，画好了会自己换上"); return; } t.draw(); } },   // 还在画的时候再点一次不再另画一张，免得后画好的那张把先出来的盖掉（群友 2026-11-20） className: "active:opacity-70",
                 style: { padding: "5px 11px", borderRadius: 999, fontFamily: F_BODY, fontSize: fs(12), border: (t.has ? "1px solid " : "1px dashed ") + COPPER, background: on ? COPPER : "transparent", color: on ? "#FFF8E9" : COPPER, opacity: t.has || on ? 1 : .75 } },
                 (t.has ? "" : "＋ ") + t.label); })); })(),
-          // 满级卡面画哪个结局（她 2026-12-04「那么多结局…也没有办法选别的结局」）：看过两个以上才出这一行；没挑＝最近看完的那个
-          (() => { const full = card.rarity === "SSR" && lv >= cap && tx; if (!full) return null;
-            const seen = card.seen || {}, ends = (tx.sections || []).filter(x => x && x.end && seen[x.id]);
-            if (ends.length < 2) return null;
-            const latest = ends.slice().sort((a, b) => (Number(seen[b.id]) || 0) - (Number(seen[a.id]) || 0))[0];
-            const cur = ends.find(x => x.id === card.altEnd) || latest;
-            return h("div", { "data-wk": "stampaltend", className: "flex flex-wrap justify-center items-center", style: { gap: 6, marginTop: 8 } },
-              h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P5 } }, "满级卡面画哪个结局："),
-              ends.map(x => { const on = x.id === cur.id;
-                return h("button", { key: x.id, "data-on": on ? "1" : "0", onClick: () => { const st0 = C().load(); st0.cards = st0.cards.map(c => c.id === card.id ? Object.assign({}, c, { altEnd: x.id }) : c); C().save(st0); toast && toast("满级那两面之后照「" + (x.title || "这个结局") + "」画；已经画好的点重画才换"); },
-                  style: { padding: "3px 10px", borderRadius: 999, fontFamily: F_BODY, fontSize: fs(11), border: "1px solid " + COPPER, background: on ? COPPER : "transparent", color: on ? "#FFF8E9" : COPPER } }, x.title || x.id); })); })(),
 
           url ? h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: fs(11), color: P5 } }, canPoke ? PT("点卡面全屏看，满级了能戳他（头、胸口、手）") : "点卡面全屏看") : null),
         // 养成
