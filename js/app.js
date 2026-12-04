@@ -19963,13 +19963,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const prompt = buildPhotoPrompt(paint === "real" ? Object.assign({}, base, { photoStyle: "realistic" }) : base, scene,
         Object.assign({}, st, { wearing: "", wearingUpdatedAt: 0 }),   // 卡面是另一个时刻：不套状态卡上「此刻穿着」那身（她 2026-11-17「全部生的衣服都一样」），照分镜、衣柜来
         Object.assign({ hairFree: card.kind === "if" }, duo ? { kind: "duo", me: meP, notLover: !lover, cinematic: true, poseLine: "【两个人的姿势】两个人在一起做着这一刻的事，有互动、有动势，身体之间的距离照你们的关系，不是并排对着镜头站好。" + (povShot ? "" : stampDuoAngle()) } : { kind: "other" }, { shotLine: stampCam(!alt && /camera\s*[:：]|机位|镜头|景别/i.test(String(tx.shot || ""))) }, { closet: freeFit ? "" : closetTextFor(char.id, 240) }, paint && paint !== "real" ? { paint } : {}));
-      // 衣服照第一面那张图（她 2026-12-04「限定池的卡面衣服也不一样」）：分镜没写衣服时两面都只拿到「穿合这一期的那一身」，
-      //   各画各的扮法；文字锁不住，就把第一面那张图放在参考图最后一张，只照它的衣服
-      const fitRef = alt && card.face && !(card.hiddenImgs || []).includes(card.face) ? card.face : "";
-      const refs = [char.refPhoto, duo && meP && meP.refPhoto, fitRef].filter(Boolean);
-      const promptOut = fitRef ? prompt + "\n【衣服参考】最后一张参考图是这张卡的第一面：" + (card.kind === "anniv" || card.kind === "mybday" ? "你们俩身上那两身" : "你身上那一身") + "就是这一面要穿的——款式、颜色、面料、配饰都照它；脸和长相照前面的参考照，构图、姿势、光和背景都不要照这张。" : prompt;
+      const refs = [char.refPhoto, duo && meP && meP.refPhoto].filter(Boolean);
       // 卡面要竖图（她 2026-11-25「我就是要竖图」）；带上被拦时换短描述的那一格，跟聊天拍照一样
-      const out = await generateSelfieImage(promptOut, refs.length ? refs : null, { size: "1024x1536", minimalPrompt: typeof buildMinimalPhotoPrompt === "function" ? buildMinimalPhotoPrompt(char, { kind: duo ? "duo" : "self" }) : undefined });
+      const out = await generateSelfieImage(prompt, refs.length ? refs : null, { size: "1024x1536", minimalPrompt: typeof buildMinimalPhotoPrompt === "function" ? buildMinimalPhotoPrompt(char, { kind: duo ? "duo" : "self" }) : undefined });
       const blob = await imgOutBlob(out); if (!blob) throw new Error(out && out.url ? "站子画好了，但只给了一个图片链接、不让 app 下载下来（跨域）：换一条直接回图的线路，或在站子那边改成返回 base64" : "没拿到图");
       const key = "img_stamp_" + cardId + (alt ? "_alt" : "") + "_" + Date.now().toString(36);
       await idbImgPut(key, blob);
