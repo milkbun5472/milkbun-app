@@ -36,8 +36,9 @@ test("出 cos 去哪拍：漫展、外景、都去；外景那几张是摄影手
   assert.match(st, /props\.onCosPlan\(ids, d\.brief, d\.where \|\| "con"\)/); assert.match(st, /"data-wk": "cosnote"/);
 });
 test("出 cos 默认他自己去，你选了才跟着；旧的那几趟照旧带着你（她 2026-12-04「好像每次都带上我」）", () => {
-  assert.match(st, /const blank = \(\) => \(\{ ids: \[\], meGo: false,/);
-  assert.match(st, /"data-part": v \? "mego" : "mestay"/);
+  assert.match(st, /const blank = \(\) => \(\{ ids: \[\], where: "con",/);
+  assert.match(st, /ids, onToggle: tog, withMe: true, wk: "cosone"/);   // 「选的时候可以选我的头像吗」：头像就在挑人那一排
+  assert.match(st, /meGo: ids\.indexOf\("me"\) >= 0/);
   assert.match(app, /camInFrame\(\(cs\.meGo !== false\) \? ids\.concat\(\["me"\]\) : ids, dn\.inFrame\)/);
   assert.match(app, /没去，在别处，他们拍到哪儿会给她发消息/);
 });
