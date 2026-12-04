@@ -20998,6 +20998,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 漫展出 cos（她 2026-12-04「先做cosplay那个」）：每次 cos 一个不同的角色，能一直玩；
   //   流程不定死（她 2026-12-04 舞会那条：「这样动作又固定了」）：第一张化妆换装，之后每张写完给三个「接下来」让她挑，或者她自己写；她点散场才收
   //   每张配字（「还要配套文字」）：旁白、他对她说的话、他心里想的、场照底下一条网友评论；散场一封信
+  const COS_FAN_VOICES = ["路过顺手拍了一张的路人", "这部作品的老粉", "来漫展约片的摄影", "挑细节的原作党", "刚入坑的新人", "也在出 cos 的同行", "陪朋友来、完全不懂的人", "在摊位卖本子的摊主"];
   const cosIds = cs => Array.isArray(cs.ids) && cs.ids.length ? cs.ids : [];
   const cosPlan = async (ids, brief) => {
     ids = Array.isArray(ids) ? ids : [ids];
@@ -21023,7 +21024,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "这一张是第 " + (idx + 1) + " 张：" + (idx === 0 && !sh.pick ? "开场前在后台化妆、换装、戴假发" : sh.pick) + "。\n"
         + "scene 是这一张场照的画面（在漫展哪儿、在做什么、身边有谁），shot 是它的分镜，inFrame 是入镜的人（名字数组" + "，" + uName + " 在画面里就写上）；"
         + "moment 是这一刻的一小段旁白；say 是这会儿对 " + uName + " 说的话（who 名字，line 说的那一两句" + (many ? "，几个人里这一刻谁有话说谁说" : "") + "）；thought 是心里没说出口的那半句（who 名字，line）；"
-        + "fan 是这张场照被发到网上后，底下一条路人或者同好的评论，口语、带情绪；"
+        // 场照评论换人写（她 2026-12-04「场下有人说每次开头都是救命」）：每张掷一个评论的人，前几张的评论摆出来，这一条是另一个人、另一种开口
+        + "fan 是这张场照被发到网上后，底下一条评论，写的人是" + COS_FAN_VOICES[Math.floor(Math.random() * COS_FAN_VOICES.length)] + "，照这个人会怎么说来写，口语、有自己的看法；"
+        + (() => { const prev = cs.shots.slice(0, idx).map(x => x.done && camT(x.done.fan)).filter(Boolean); return prev.length ? "前几张底下已经有的评论：" + prev.map(x => "「" + x.slice(0, 30) + "」").join("") + "，这一条是另一个人写的，开口和说法都跟它们不一样；" : ""; })()
         + "nexts 是接下来可能发生的三件事，各一句，各不一样，有的热闹有的安静，照这一趟走到哪儿了来想。\n"
         + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
       schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"moment\":\"旁白\",\"say\":[{\"who\":\"名字\",\"line\":\"说的话\"}],\"thought\":[{\"who\":\"名字\",\"line\":\"心里想的\"}],\"fan\":\"网友评论\",\"nexts\":[\"接下来\"]}",

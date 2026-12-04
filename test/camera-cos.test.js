@@ -19,3 +19,8 @@ test("cos 那一张：发型发色发饰瞳色照角色，只锁脸（她 2026-1
   assert.match(eng, /if \(accessories && !cosplay\)/);
   assert.match(app, /假发（发型和发色）、发饰、瞳色（美瞳）/);
 });
+test("场照评论每张换一个人写、摆出前几条（她 2026-12-04「每次开头都是救命」）", () => {
+  assert.match(app, /const COS_FAN_VOICES = \[/);
+  assert.match(app, /写的人是" \+ COS_FAN_VOICES\[Math\.floor\(Math\.random\(\) \* COS_FAN_VOICES\.length\)\]/);
+  assert.match(app, /前几张底下已经有的评论：/);
+});
