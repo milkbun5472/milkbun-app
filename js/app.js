@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.733";
+const APP_VERSION = "v90.739";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -7877,15 +7877,23 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const cutoff = Date.now() - crossMs;
       // 跟单聊线下同一种压法（她 2026-12-01「做吧」）：每场先放那场的总结（结束了才有），后面是窗口里的拍子——最近几拍原文、更早的摘录
       const sess = (groupOfflinesRef.current[g.id] || []).filter(s => s && ((s.msgs || []).some(m => m && (m.ts || 0) >= cutoff) || (s.endTs || 0) >= cutoff));
-      if (!sess.length || _left <= 0) return "";
+      // 总结单独算额度、最近那场的总结不看时间窗（群友 2026-12-04：群线下总结完回私聊他不记得）：
+      //   原来总结跟原文一起挤 800 字，长的一场只剩结尾几百字；隔三天回私聊就整段没了。原文那几拍照旧走 _left
+      // 也不是永远挂着（她 2026-12-04「上个月最后一次线下，后面一直不线下，难道就一直挂着」）：结束后七天内都带
+      //   （时间窗本来就比七天长的照时间窗），再往后交给记忆库
+      const _sumKeep = Date.now() - Math.max(crossMs, 7 * 86400000);
+      const _lastSum = (groupOfflinesRef.current[g.id] || []).filter(s => s && s.endTs && s.endTs >= _sumKeep && String(s.summary || "").trim()).sort((a, b) => (b.endTs || 0) - (a.endTs || 0))[0];
+      const sumSess = sess.filter(s => String(s.summary || "").trim()).concat(_lastSum && !sess.includes(_lastSum) ? [_lastSum] : []).sort((a, b) => (a.startTs || a.endTs || 0) - (b.startTs || b.endTs || 0));
+      if (!sess.length && !sumSess.length) return "";
       const msgs = [];
       sess.forEach(s => ((s && s.msgs) || []).forEach(m => { if (m && !isOocMsg(m) && m.content && m.role !== "system" && (m.ts || 0) >= cutoff) msgs.push(m); }));
       msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
       const others = (g.memberIds || []).filter(id => id !== char.id).map(id => { const c = characters.find(x => x.id === id); return c ? c.name : null; }).filter(Boolean);
-      const sums = sess.filter(s => String(s.summary || "").trim()).map(s => "（" + (aiStampFor(char.id, s.startTs || s.endTs) || "") + " 那场的总结）" + String(s.summary).trim()).join("\n");
-      const sumTxt = sums.length > _left ? "……" + sums.slice(-Math.round(_left / 2)) : sums;
-      const r = offlineBeatsText(msgs, Math.max(0, _left - sumTxt.length), (m, t) => (aiStampFor(char.id, m.ts) ? "[" + aiStampFor(char.id, m.ts) + "] " : "") + (m.role === "narration" ? "【场景】" : (m.role === "user" ? herNameIn(g.id) : (m.senderName || "某人")) + "：") + t);
-      _left = Math.max(0, _left - sumTxt.length - r.used);
+      const sums = sumSess.map(s => "（" + (aiStampFor(char.id, s.startTs || s.endTs) || "") + " 那场的总结）" + String(s.summary).trim()).join("\n");
+      const GOFF_SUM_MAX = 3000;
+      const sumTxt = sums.length > GOFF_SUM_MAX ? "……" + sums.slice(-GOFF_SUM_MAX) : sums;
+      const r = offlineBeatsText(msgs, Math.max(0, _left), (m, t) => (aiStampFor(char.id, m.ts) ? "[" + aiStampFor(char.id, m.ts) + "] " : "") + (m.role === "narration" ? "【场景】" : (m.role === "user" ? herNameIn(g.id) : (m.senderName || "某人")) + "：") + t);
+      _left = Math.max(0, _left - r.used);
       const body = [sumTxt, r.text && (sumTxt ? "最近几拍：\n" : "") + r.text].filter(Boolean).join("\n");
       return body ? "『群「" + g.name + "」多人线下" + (others.length ? "（在场还有 " + others.join("、") + "）" : "") + "』\n" + body : "";
     }).filter(Boolean).join("\n\n"); })(),
@@ -19926,8 +19934,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const what = card.rarity === "R" ? [tx.narration, tx.thought ? "（他心里：" + tx.thought + "）" : ""].join("")
         : card.rarity === "SSR" ? (tx.highlight || tx.line || "") : (tx.open || tx.line || "");
       // 满级的第二张（alt）：画剧情结局那一刻，不是第一张那一刻；mode=duo 是你们俩
-      const endSec = (tx.sections || []).find(x => x && x.end && !x.hidden);
-      const endWhat = endSec ? (endSec.beats || []).map(b => b.text || "").join("").slice(-300) : "";
+      // 画哪个结局：所有结局里随机挑一个，看没看过、隐不隐藏都算（她 2026-12-04「不要给我挑，随机选一个」「没看过也要算」）。
+      //   结局的认法跟卡页路线图同一个（end 或 hidden）；整段送，长的留结尾那 1200 字（原来只截第一个结局的最后 300）
+      const _pool = (tx.sections || []).filter(x => x && (x.end || x.hidden));
+      const endSec = _pool[Math.floor(Math.random() * _pool.length)];
+      const endWhat = endSec ? (endSec.beats || []).map(b => b.text || "").join("").slice(-1200) : "";
       // 分镜写的是她的视角（他朝镜头递东西、她只露出一截袖口）：她就是镜头，画成第一人称，不再按双人合影把她整个人画进去（她 2026-11-20：纪念日卡两张脸并排、又多一只伸出来的手）
       const povShot = !alt && /(?:递|伸|朝|向|看)[^。；;]{0,6}镜头|第一人称|(?:她|你)[^。；;]{0,8}只露出|只露出[^。；;]{0,6}(?:她|你)的/.test(String(tx.shot || ""));
       const duo = card.kind === "anniv" || (card.kind === "mybday" && mode !== "solo") || (!povShot && alt && mode === "duo");   // 纪念日、她的生日：分镜写成第一人称也照样画两个人（群里 2026-11-25：纪念日卡画成了单人）   // 纪念日卡：每一面都是你们俩   // 她的生日卡：第一面就是你们俩
@@ -31033,15 +31044,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const last = out.sort((a, b) => a.ts - b.ts).slice(-8);
     return last.length ? "\n【你俩在评论区碰过面（公开的，大家都看得见）——私信里接得上就行】\n" + last.map(x => x.t).join("\n") + "\n" : "";
   };
-  const sendForumPM = async (threadId, text) => {
+  // 只发不回、再按「让TA回」（群友 2026-12-04「想一句一句发的人天塌了」）：跟单聊同一个手感。
+  //   opt.noReply：只把这句落下；text 空：不发新的，只让对面把还没回的那几句一起回
+  const sendForumPM = async (threadId, text, opt) => {
     const th = forumPMsRef.current.find(t => t.id === threadId);
     if (!th) return;
-    setForumPMs(prev => { const n = prev.map(t => t.id === threadId ? { ...t, messages: [...t.messages, { from: "me", text, ts: Date.now() }], updatedTs: Date.now() } : t); saveJSON("x_forumPMs", n); return n; });
-    if (!active) return;
+    const add = text ? [{ from: "me", text, ts: Date.now() }] : [];
+    if (text) setForumPMs(prev => { const n = prev.map(t => t.id === threadId ? { ...t, messages: [...t.messages, { from: "me", text, ts: Date.now() }], updatedTs: Date.now() } : t); saveJSON("x_forumPMs", n); return n; });
+    if ((opt && opt.noReply) || !active) return;
     setGen(g => ({ ...g, forumPM: threadId }));
     try {
-      const convo = pmConvo(th, [...th.messages, { from: "me", text }]);
-      const tl = pmTimeLine([...th.messages, { from: "me", text, ts: Date.now() }], th.charId);
+      const convo = pmConvo(th, [...th.messages, ...add]);
+      const tl = pmTimeLine([...th.messages, ...add], th.charId);
       // 角色那条：走TA【自己】那份上下文（人设、心情、记忆、你俩的关系），不是网友那套。
       // 拿通用的网友提示词去演TA，出来的是个顶着TA网名的陌生人。
       const pmChar = th.charId ? (characters || []).find(c => c.id === th.charId) : null;
@@ -31051,7 +31065,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           voice: true,
           instruction: "【这一轮发生在贴吧的私信框里】一个网名叫「" + pmMeName(th) + "」的陌生网友私信了你的大号。你不认识这个号，也不知道对面是谁——就按你的人设对待一个陌生网友。\n"
             + "⚠️这是【打字】，不是当面：没有动作、没有神态，只有你打出去的那几行字。**别写任何动作描写或旁白**。\n"
-            + tl + "这是你们在私信里说过的：\n" + convo.replace(/^我：/gm, pmMeName(th) + "：") + "\n\n回最新这句（1-3 条，一条一个气泡）。" + pmPhotoHint(false),
+            + tl + "这是你们在私信里说过的：\n" + convo.replace(/^我：/gm, pmMeName(th) + "：") + "\n\n回对方最新发来的那一句或几句（1-3 条，一条一个气泡）。" + pmPhotoHint(false),
           schemaHint: "{\"say\":[\"气泡1\",\"气泡2\"]" + pmPhotoSchema(false) + "}",
           logFrom: "论坛私信"
         });
@@ -31066,7 +31080,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           instruction: "【这一轮发生在贴吧的私信框里】" + (profile.name || "对方") + "在论坛上用网名「" + meHandle + "」私信了你的大号。\n"
             + "⚠️**你俩都知道对面是谁**——这不是陌生人搭讪，是换了个地方说话；论坛上是公开场合，私信框里只有你们两个。\n"
             + "⚠️但这毕竟是【打字】，不是当面：没有动作、没有神态，只有你打出去的那几行字。**别写任何动作描写或旁白**。\n"
-            + tl + "这是你俩在私信里说过的：\n" + convo + "\n\n以你自己的人设和你俩现在的关系，回最新这句（1-3 条，一条一个气泡）。" + pmPhotoHint(false),
+            + tl + "这是你俩在私信里说过的：\n" + convo + "\n\n以你自己的人设和你俩现在的关系，回对方最新发来的那一句或几句（1-3 条，一条一个气泡）。" + pmPhotoHint(false),
           schemaHint: "{\"say\":[\"气泡1\",\"气泡2\"]" + pmPhotoSchema(false) + "}",
           logFrom: "论坛私信"
         });
@@ -31080,7 +31094,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           // ⚠️每一轮都把这份底子发回去：不发的话聊三句就退化成「一个网友」，
           //   论坛上那个有脾气的人和私信里这个客服是两个人。
           + (th.ground ? "\n【你在吧里就是这样一个人，说话得对得上】\n" + th.ground + "\n" : "") + forumPublicWith(th)
-          + tl + "这是你和对方的私信记录：\n" + convo + "\n\n以「" + th.npcName + "」的身份回复对方最新这句（1-3 句，可多气泡）。" + (th.attitude === "troll" ? "你是个杠精/喷子，阴阳怪气、抬杠、可以对骂，别怂但也别脏到没法看。" : "保持你自己的画风，真实自然，别客服腔。")
+          + tl + "这是你和对方的私信记录：\n" + convo + "\n\n以「" + th.npcName + "」的身份回复对方最新发来的那一句或几句（1-3 句，可多气泡）。" + (th.attitude === "troll" ? "你是个杠精/喷子，阴阳怪气、抬杠、可以对骂，别怂但也别脏到没法看。" : "保持你自己的画风，真实自然，别客服腔。")
           + pmPhotoHint(true) + (th.look ? "你之前说过自己长这样，再拍到自己就还是这张脸：" + th.look : ""),
         schemaHint: "{\"say\":[\"气泡1\",\"气泡2\"]" + pmPhotoSchema(true) + "}",
         logFrom: "论坛私信"
