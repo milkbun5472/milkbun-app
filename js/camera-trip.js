@@ -122,12 +122,18 @@
     // 代言广告：高级品牌的黑白——象牙白底、墨黑字、一点香槟金（实色，不用渐变和荧光）
     ad: { bg: "#f4f1ec", card: "#fff", ink: "#141414", sub: "#8a857d", accent: "#9a7b4f", grad: "#141414", line: "rgba(20,20,20,.12)", soft: "rgba(154,123,79,.08)", inputBg: "transparent", glow: "rgba(0,0,0,.25)", shadow: "rgba(40,30,20,.3)", flat: true, dark: false,
       hero: "#141414" },
-    // 时装周：秀场的冷灰白和一点正红（实色）
-    fashion: { bg: "#eeeeec", card: "#fff", ink: "#111", sub: "#7d7d7a", accent: "#b3261e", grad: "#111", line: "rgba(17,17,17,.12)", soft: "rgba(179,38,30,.07)", inputBg: "transparent", glow: "rgba(0,0,0,.25)", shadow: "rgba(0,0,0,.3)", flat: true, dark: false,
+    // 时装周：秀场的冷灰白和一点灰粉（实色；她 2026-12-04「怎么连红色绿色都出来了」→ 换成灰调的柔色，跟相机首页的粉对得上）
+    fashion: { bg: "#eeeeec", card: "#fff", ink: "#111", sub: "#7d7d7a", accent: "#b9747d", grad: "#111", line: "rgba(17,17,17,.12)", soft: "rgba(185,116,125,.1)", inputBg: "transparent", glow: "rgba(0,0,0,.25)", shadow: "rgba(0,0,0,.3)", flat: true, dark: false,
       hero: "#111" },
-    // 月历写真：纸白台历、墨绿字（实色）
-    cal: { bg: "#f2efe6", card: "#fffdf8", ink: "#24302a", sub: "#86907f", accent: "#3f6b52", grad: "#3f6b52", line: "rgba(36,48,42,.13)", soft: "rgba(63,107,82,.08)", inputBg: "transparent", glow: "rgba(40,60,50,.28)", shadow: "rgba(40,50,40,.3)", flat: true, dark: false,
-      hero: "#3f6b52" },
+    // 月历写真：纸白台历、雾蓝字（实色）
+    cal: { bg: "#f2efe6", card: "#fffdf8", ink: "#2a333b", sub: "#8d97a1", accent: "#6f8ea6", grad: "#6f8ea6", line: "rgba(42,51,59,.13)", soft: "rgba(111,142,166,.1)", inputBg: "transparent", glow: "rgba(50,70,90,.25)", shadow: "rgba(40,50,40,.3)", flat: true, dark: false,
+      hero: "#6f8ea6" },
+    // 进画：美术馆的深灰紫墙、画框的旧金（实色）
+    paint: { bg: "#2e2836", card: "rgba(255,255,255,.04)", ink: "#efe9dc", sub: "rgba(239,233,220,.6)", accent: "#c7a45c", grad: "#c7a45c", line: "rgba(239,233,220,.14)", soft: "rgba(199,164,92,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
+      hero: "#2e2836" },
+    // 入书：旧书房的深棕木色、书页的米黄（实色）
+    book: { bg: "#2e221c", card: "rgba(255,255,255,.04)", ink: "#f1e7d6", sub: "rgba(241,231,214,.6)", accent: "#d9b97a", grad: "#d9b97a", line: "rgba(241,231,214,.14)", soft: "rgba(217,185,122,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
+      hero: "#4a3a31" },
     // 巡演：复古红丝绒——酒红丝绒幕布、老剧院的铜金色灯（她 2026-12-01「这个配色好土啊」→ 挑了复古红丝绒）
     tour: { bg: "#170a0d", card: "rgba(255,255,255,.04)", ink: "#f2e6d8", sub: "rgba(242,230,216,.58)", accent: "#c9925a", grad: "#c9925a", line: "rgba(242,230,216,.12)", soft: "rgba(201,146,90,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
       hero: "#5a1622" },

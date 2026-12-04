@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.713";
+const APP_VERSION = "v90.724";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -20719,12 +20719,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (before ? "【前面几张】\n" + before + "\n" : "")
         + "scene 是这张广告大片的画面（代言人在做什么、产品在哪儿、场景和光），shot 是它的分镜，inFrame 是入镜的人（名字数组）；"
         + "headline 是印在这张广告上的广告语，一句、短，照这个品牌的调性；copy 是广告角落那一行小字的产品文案；"
+        // 字写足（她 2026-12-04「是不是有点敷衍」）：每张多一段品牌那边的介绍
+        + "blurb 是品牌放在这张广告旁边的一小段介绍：这件产品本身（香水就写前中后调、表就写机芯和表盘、衣服就写面料和剪裁……照品类来）、这一季想说的东西，跟这张画面对得上，三四句；"
         + "bts 是拍这张的时候片场的一件小事，写给 " + uName + " 看的：" + (many ? "几个人之间、" : "") + "跟摄影师、跟这个产品、或者想到她的那一下，照" + (many ? "各人" : "你") + "的性子来。\n"
         + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
-      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"headline\":\"广告语\",\"copy\":\"产品文案\",\"bts\":\"片场的一件小事\"}",
+      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"headline\":\"广告语\",\"copy\":\"产品文案\",\"blurb\":\"品牌介绍\",\"bts\":\"片场的一件小事\"}",
       logFrom: "相机·代言一张"
     });
-    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), headline: camT(d && d.headline), copy: camT(d && d.copy), bts: camT(d && d.bts) };
+    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), headline: camT(d && d.headline), copy: camT(d && d.copy), blurb: camT(d && d.blurb), bts: camT(d && d.bts) };
   };
   // 一张广告的图：开拍和「重拍这张」共用。商业广告摄影：打光、构图干净、留出放品牌和广告语的位置，产品在画面里；穿排代言时定的那套
   const adReshoot = async (ad, idx) => {
@@ -20742,19 +20744,24 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
       instruction: "品牌「" + ad.brand + "」这一季的广告「" + ad.title + "」拍完了，代言人是 " + who.join("、") + "。这一季拍了：\n" + ad.shots.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.scene).slice(0, 60) + "；「" + camT(x.done.headline) + "」").join("\n")
+        // 收工多一篇代言人访谈（她 2026-12-04）：品牌那边发的，问为什么接、拍的时候怎么想
+        + "\ninterview 是品牌发布这一季时的一篇代言人访谈：lede 一段导语（这一季、这个人、拍摄那几天）；qa 五六问，问为什么接这个代言、跟这个产品有什么关系、拍哪一张时在想什么，跟着答话追问，答是" + (many ? "各人" : "你") + "本人说话的样子（几个人的话 a 里写明是谁答的）。"
         + "\nnotes 是收工以后写给 " + uName + " 的话（who 名字，text 写的话）" + (many ? "：几个人各写各的一段" : "") + "：这一季拍下来怎么样、想跟她说什么，照" + (many ? "各人" : "你") + "平时说话的样子。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
-      schemaHint: "{\"notes\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
+      schemaHint: "{\"interview\":{\"lede\":\"导语\",\"qa\":[{\"q\":\"问\",\"a\":\"答\"}]},\"notes\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
       logFrom: "相机·代言收工"
     });
-    return { notes: (Array.isArray(d && d.notes) ? d.notes : []).map(x => ({ who: camT(x && x.who) || c.name, text: camT(x && x.text) })).filter(x => x.text) };
+    const iv = (d && d.interview) || {};
+    return { interview: { lede: camT(iv.lede), qa: (Array.isArray(iv.qa) ? iv.qa : []).map(x => ({ q: camT(x && x.q), a: camT(x && x.a) })).filter(x => x.q && x.a) },
+      notes: (Array.isArray(d && d.notes) ? d.notes : []).map(x => ({ who: camT(x && x.who) || c.name, text: camT(x && x.text) })).filter(x => x.text) };
   };
   // 时装周（她 2026-12-01 记下、2026-12-04「继续吧」）：TA 走一场秀，四站固定——秀场走台、后台化妆、秀后街拍、杂志内页；
   //   排秀一次（哪家、哪一季、哪座城、这场秀的主题、每人一套上台造型）→ 每站先写字存下、再出图（代言广告那样分步存）
   const FASHION_STAGES = [
-    { kind: "runway", zh: "走台", ask: "秀场正面走台的那一刻", text: "text 是台下一个时尚编辑或买手看完这一段随手记下的一句，口语、有自己的判断", shot: "机位：秀场 T 台尽头的摄影师长焦正拍，全身入镜，T 台和两侧坐着的观众虚在背景里，灯光是秀场的白光。", wear: "on" },
-    { kind: "backstage", zh: "后台", ask: "开秀前后台化妆、换衣服的时候", text: "text 是后台那会儿写给她的几句（几个人就各写各的，写在一起时名字标在前面），照各人平时说话的样子", shot: "机位：后台跟拍的摄影师手持抓拍，中近景，化妆镜、灯泡、挂满衣服的衣架、来回走的人，乱但好看。", wear: "half" },
-    { kind: "street", zh: "街拍", ask: "秀散场后在秀场外面被街拍的时候", text: "text 是街拍网站给这张配的一句标题，像真的时尚街拍那样", shot: "机位：秀场外街头的街拍摄影师抓拍，全身，正在走路或刚回头，背景是秀场外的街道和人群。", wear: "own" },
-    { kind: "mag", zh: "杂志内页", ask: "秀后为这一季拍的杂志内页人像", text: "text 是这一页的杂志标题（一句，短）；qa 是这一页上的一小段访谈，两三问，问的是这场秀和最近的事，答是他本人说话的样子", shot: "机位：杂志影棚人像，打光讲究，构图像高级时尚杂志的内页大片。", wear: "on" }
+    // 字写足（她 2026-12-04「杂志的文字是不是有点敷衍」）：走台一段秀评、后台多一段花絮、街拍多一段说明、杂志内页是一篇像样的专访
+    { kind: "runway", zh: "走台", ask: "秀场正面走台的那一刻", text: "text 是一小段秀评，像时尚编辑看完这一段写下的：这一套怎么走的、哪个细节抓人、台下什么反应，有自己的判断，三五句", shot: "机位：秀场 T 台尽头的摄影师长焦正拍，全身入镜，T 台和两侧坐着的观众虚在背景里，灯光是秀场的白光。", wear: "on" },
+    { kind: "backstage", zh: "后台", ask: "开秀前后台化妆、换衣服的时候", text: "text 是后台那会儿写给她的几句（几个人就各写各的，写在一起时名字标在前面），照各人平时说话的样子；bts 是一小段后台花絮，旁边一个工作人员看到的：化妆、换衣服、等上场时发生的一件事", shot: "机位：后台跟拍的摄影师手持抓拍，中近景，化妆镜、灯泡、挂满衣服的衣架、来回走的人，乱但好看。", wear: "half" },
+    { kind: "street", zh: "街拍", ask: "秀散场后在秀场外面被街拍的时候", text: "text 是街拍网站给这张配的一句标题，像真的时尚街拍那样；caption 是标题底下的一段街拍说明：穿的是什么（单品、颜色、怎么搭的）、在干嘛、被镜头拍到时的反应", shot: "机位：秀场外街头的街拍摄影师抓拍，全身，正在走路或刚回头，背景是秀场外的街道和人群。", wear: "own" },
+    { kind: "mag", zh: "杂志内页", ask: "秀后为这一季拍的杂志内页人像", text: "text 是这一页的杂志标题（一句，短）；lede 是编辑写的导语，一段：这个人、这场秀、见面那天他的样子和一两个细节；qa 是这篇专访，五六问，问得具体，跟着上一句答话往下追问，问这场秀、这一季、最近的日子，答是他本人说话的样子，有长有短；pull 是从他的答里拎出来的一句，排成大字放在版面上", shot: "机位：杂志影棚人像，打光讲究，构图像高级时尚杂志的内页大片。", wear: "on" }
   ];
   const fashionIds = f => Array.isArray(f.ids) && f.ids.length ? f.ids : [];
   const fashionPlan = async (ids, brief) => {
@@ -20783,10 +20790,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (before ? "【前面几站】\n" + before + "\n" : "")
         + "scene 是这一站的一张照片的画面，shot 是它的分镜，inFrame 是入镜的人（名字数组）；" + S.text + "。\n"
         + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
-      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"text\":\"这一站的字\"" + (S.kind === "mag" ? ",\"qa\":[{\"q\":\"问\",\"a\":\"答\"}]" : "") + "}",
+      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"text\":\"这一站的字\"" + (S.kind === "mag" ? ",\"lede\":\"导语\",\"qa\":[{\"q\":\"问\",\"a\":\"答\"}],\"pull\":\"拎出来的一句\"" : S.kind === "street" ? ",\"caption\":\"街拍说明\"" : S.kind === "backstage" ? ",\"bts\":\"后台花絮\"" : "") + "}",
       logFrom: "相机·时装周一站"
     });
     return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), text: camT(d && d.text),
+      lede: camT(d && d.lede), pull: camT(d && d.pull), caption: camT(d && d.caption), bts: camT(d && d.bts),
       qa: (Array.isArray(d && d.qa) ? d.qa : []).map(x => ({ q: camT(x && x.q), a: camT(x && x.a) })).filter(x => x.q && x.a) };
   };
   const fashionReshoot = async (f, idx) => {
@@ -20841,6 +20849,122 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     let cast = camInFrame(ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
     return await castShotBlob(cast, camShotScene("月历写真 " + (idx + 1) + " 月这一页：" + camT(dn.scene) + "。季节和光照着 " + (idx + 1) + " 月来，画面干净好看，像真的台历写真。", camT(dn.shot)),
       { kind: cast.length > 1 ? "group" : "other", popts: Object.assign({ cinematic: true }, camShotOpts(camT(dn.shot))) });
+  };
+  // 进画（她 2026-12-02 记下、2026-12-04「做吧」）：TA 掉进一幅幅名画里，每一幅一站，照片就是那幅画的画风；
+  //   排一次（几幅画：画名、画家、画风）→ 每幅先写字存下、再出图（popts.paint 换画风，跟照相馆同一条路）→ 走出画廊写一封信
+  const paintIds = pt => Array.isArray(pt.ids) && pt.ids.length ? pt.ids : [];
+  const paintPlan = async (ids, brief, kind) => {
+    if (kind === "book") return bookPlan(ids, brief);
+    ids = Array.isArray(ids) ? ids : [ids];
+    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      instruction: (many ? who.join("、") + " 要一起掉进几幅画里，一幅接一幅走过去。" : "你要掉进几幅画里，一幅接一幅走过去。")
+        + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "进哪几幅，照" + (many ? "你们各自" : "你") + "的性子、喜欢的东西和最近的日子来挑。")
+        + "title 这一趟的名字；rooms 是要进的几幅画（三到五幅），每幅 painting 画名、artist 画家、style 这幅画的画风（几个字到一句：流派、媒介、笔触、色调），画是真实存在的名画或者" + (many ? "你们" : "你") + "那个世界里有名的画，几幅之间画风各不一样。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"title\":\"名字\",\"rooms\":[{\"painting\":\"画名\",\"artist\":\"画家\",\"style\":\"画风\"}]}",
+      plan: true, logFrom: "相机·进画策划"
+    });
+    return { title: camT(d && d.title), rooms: (Array.isArray(d && d.rooms) ? d.rooms : []).map(x => ({ painting: camT(x && x.painting), artist: camT(x && x.artist), style: camT(x && x.style) })).filter(x => x.painting).slice(0, 6) };
+  };
+  const paintRoom = async (pt, idx) => {
+    if (pt.kind === "book") return bookChapter(pt, idx);
+    camNeedImg();
+    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, rm = pt.rooms[idx] || {}, nx = pt.rooms[idx + 1];
+    const before = pt.rooms.slice(0, idx).filter(x => x.done).map(x => "- 《" + x.painting + "》：" + camT(x.done.inside).slice(0, 60)).join("\n");
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      voice: true,
+      instruction: "「" + pt.title + "」：" + who.join("、") + " 一幅接一幅掉进画里。这一站是第 " + (idx + 1) + " 幅，一共 " + pt.rooms.length + " 幅：" + rm.artist + "《" + rm.painting + "》（" + rm.style + "）。\n"
+        + "掉进去的是他们本人：平时什么样，在画里就是什么样；画里的人、景、天气都是那幅画里的。\n"
+        + (before ? "【前面几幅】\n" + before + "\n" : "")
+        + "scene 是" + (many ? "他们" : "你") + "在这幅画里的一张画面：照这幅画原本的构图和场景，" + (many ? "他们" : "你") + "在里面做什么、碰到了画里的谁或什么；shot 是它的分镜；inFrame 是入镜的人（名字数组）；"
+        + "inside 是在这幅画里碰到了什么、发生了什么，一小段；note 是在画里写给 " + uName + " 的一句，照" + (many ? "各人" : "你") + "平时说话的样子；"
+        + (nx ? "exit 一句：从这幅画的哪儿出去、怎么掉进下一幅《" + nx.painting + "》。" : "exit 一句：从最后这幅画的哪儿走出来，回到画廊。") + "\n"
+        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"inside\":\"在画里碰到了什么\",\"note\":\"写给她的一句\",\"exit\":\"从哪儿出去\"}",
+      prose: true, logFrom: "相机·进画一幅"
+    });
+    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), inside: camT(d && d.inside), note: camT(d && d.note), exit: camT(d && d.exit) };
+  };
+  const paintReshoot = async (pt, idx) => {
+    if (pt.kind === "book") return bookReshoot(pt, idx);
+    camNeedImg();
+    const rm = pt.rooms[idx] || {}, dn = rm.done; if (!dn) throw new Error("这一幅还没进");
+    const ids = paintIds(pt);
+    let cast = camInFrame(ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
+    // 画风整张换成那幅画的（照相馆挑画风那条路 opts.paint）；衣服跟着画里的年代和画法走，不拿衣柜
+    const paint = (rm.artist ? rm.artist + "《" + rm.painting + "》" : "《" + rm.painting + "》") + (rm.style ? "，" + rm.style : "");
+    return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("走进了" + paint + "这幅画里：" + camT(dn.scene) + "。整张就是这幅画：构图、笔触、色调、画里原本的景和人都照这幅画来，人物也用同样的画法画进去，衣服跟着画里的年代和画法走；脸还是这个人的脸，认得出来。", camT(dn.shot)),
+      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { paint: paint.slice(0, 40), closet: "", shotLine: "构图照这幅名画原本的构图，人物放进画里合适的位置。" } });
+  };
+  const paintWrap = async (pt) => {
+    if (pt.kind === "book") return bookWrap(pt);
+    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      voice: true,
+      instruction: "「" + pt.title + "」：" + who.join("、") + " 从最后一幅画里走出来，回到画廊了。这一趟进过：\n" + pt.rooms.filter(x => x.done).map(x => "- " + x.artist + "《" + x.painting + "》：" + camT(x.done.inside).slice(0, 60)).join("\n")
+        + "\nletters 是走出画廊以后写给 " + uName + " 的（who 名字，text 写的话）" + (many ? "：几个人各写各的一段" : "") + "：这一趟下来想跟她说什么，照" + (many ? "各人" : "你") + "平时说话的样子。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"letters\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
+      logFrom: "相机·进画出画廊"
+    });
+    return { letters: (Array.isArray(d && d.letters) ? d.letters : []).map(x => ({ who: camT(x && x.who) || c.name, text: camT(x && x.text) })).filter(x => x.text) };
+  };
+  // 入书（她 2026-12-04「入书可以」→「为啥是五本而不是一本选五个情节」→「做吧」）：一本书，几段情节一章一章走；
+  //   开头定下 TA 在书里成了谁，整趟都是这个人；画法整本统一；最后一章可以改写原本的结局。页面跟进画共用（camera-story.js BOOK_CFG），
+  //   存的形状：book 书名、author 作者、style 画法、role 成了谁，rooms 是几章（painting＝这一章是书里的哪一幕）
+  const bookPlan = async (ids, brief) => {
+    ids = Array.isArray(ids) ? ids : [ids];
+    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      instruction: (many ? who.join("、") + " 要一起掉进一本书里，在书里过一段。" : "你要掉进一本书里，在书里过一段。")
+        + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "进哪一本，照" + (many ? "你们各自" : "你") + "的性子、喜欢的东西和最近的日子来挑，是真实存在的书或者" + (many ? "你们" : "你") + "那个世界里有名的书。")
+        + "title 这一趟的名字；book 书名；author 作者；"
+        + "role 是" + (many ? "你们" : "你") + "在这本书里成了谁、什么身份（" + (many ? "几个人各是什么人，" : "") + "一句）；"
+        + "chapters 是要经历的几段情节（三到五段），每段 scene 一句：书里的哪一幕，按书里的先后排，最后一段落在结局附近。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"title\":\"名字\",\"book\":\"书名\",\"author\":\"作者\",\"role\":\"成了谁\",\"chapters\":[{\"scene\":\"书里的哪一幕\"}]}",
+      plan: true, logFrom: "相机·入书策划"
+    });
+    return { title: camT(d && d.title), book: camT(d && d.book), author: camT(d && d.author), style: "", role: camT(d && d.role),
+      rooms: (Array.isArray(d && d.chapters) ? d.chapters : []).map(x => ({ painting: camT(x && x.scene), artist: "", style: "" })).filter(x => x.painting).slice(0, 6) };
+  };
+  const bookChapter = async (pt, idx) => {
+    camNeedImg();
+    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, ch = pt.rooms[idx] || {}, last = idx === pt.rooms.length - 1, nx = pt.rooms[idx + 1];
+    const before = pt.rooms.slice(0, idx).filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "章（" + x.painting + "）：" + camT(x.done.inside).slice(0, 80)).join("\n");
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      voice: true,
+      instruction: "「" + pt.title + "」：" + who.join("、") + " 掉进了" + (pt.author ? pt.author + "的" : "") + "《" + pt.book + "》里，在书里" + (pt.role ? "成了" + pt.role : "有了一个身份") + "，整趟都是这个人。"
+        + "这是第 " + (idx + 1) + " 章，一共 " + pt.rooms.length + " 章：" + ch.painting + "。\n"
+        + "掉进去的是他们本人：平时什么样，在书里就是什么样；书里的人物、地方、年代照这本书来，可以顺着原来的情节走，也可以因为" + (many ? "他们" : "你") + "在场而走偏。\n"
+        + (before ? "【前面几章，接着这些往下】\n" + before + "\n" : "")
+        + "scene 是这一章的一张画面：在哪儿、" + (many ? "他们" : "你") + "在做什么、身边是书里的谁；shot 是它的分镜；inFrame 是入镜的人（名字数组）；"
+        + "inside 是这一章经历了什么，一小段；note 是在书里写给 " + uName + " 的一句，照" + (many ? "各人" : "你") + "平时说话的样子；"
+        + (last ? "这是最后一章，结局可以照原书，也可以被" + (many ? "他们" : "你") + "改掉；exit 一句：怎么从书里出来、合上书。" : "exit 一句：这一章怎么接到下一章「" + nx.painting + "」。") + "\n"
+        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"inside\":\"这一章经历了什么\",\"note\":\"写给她的一句\",\"exit\":\"接到下一章\"}",
+      prose: true, logFrom: "相机·入书一章"
+    });
+    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), inside: camT(d && d.inside), note: camT(d && d.note), exit: camT(d && d.exit) };
+  };
+  const bookReshoot = async (pt, idx) => {
+    camNeedImg();
+    const dn = (pt.rooms[idx] || {}).done; if (!dn) throw new Error("这一章还没走");
+    const ids = paintIds(pt);
+    let cast = camInFrame(ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
+    // 拍成照片，不换画风（她 2026-12-04「穿书也要选画风吗 我感觉做普通照片会好耶」）：像在书里那个世界实拍的剧照；
+    //   场景、年代、衣服照这本书和他在书里的身份来，不拿衣柜
+    return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("在" + (pt.author ? pt.author + "的" : "") + "《" + pt.book + "》这本书的世界里" + (pt.role ? "，成了" + pt.role : "") + "：" + camT(dn.scene) + "。这是一张实拍照片，像在书里那个世界拍的电影剧照：场景、年代、陈设和身边的人照这本书来，衣服和打扮照书里的年代和他在书里的身份，光和构图像电影画面。", camT(dn.shot)),
+      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: Object.assign({ cinematic: true, closet: "" }, camShotOpts(camT(dn.shot))) });
+  };
+  const bookWrap = async (pt) => {
+    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      voice: true,
+      instruction: "「" + pt.title + "」：" + who.join("、") + " 从《" + pt.book + "》里出来，合上了书。在书里" + (pt.role ? "是" + pt.role + "，" : "") + "经历了：\n" + pt.rooms.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "章：" + camT(x.done.inside).slice(0, 80)).join("\n")
+        + "\nletters 是合上书以后写给 " + uName + " 的（who 名字，text 写的话）" + (many ? "：几个人各写各的一段" : "") + "：这一趟下来想跟她说什么，照" + (many ? "各人" : "你") + "平时说话的样子。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"letters\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
+      logFrom: "相机·入书合上书"
+    });
+    return { letters: (Array.isArray(d && d.letters) ? d.letters : []).map(x => ({ who: camT(x && x.who) || c.name, text: camT(x && x.text) })).filter(x => x.text) };
   };
   // 真人秀：几个角色（她也可以上）录一季综艺；题材她挑（她 2026-11-30「真人秀不一定只是恋综，可以自己选题材」）
   //   一期一张剧照＋花字＋弹幕＋内心采访＋一条匿名短信（发件人到最后一期才揭晓）；她上了节目可以先写这期打算怎么做；最后一期照题材收（恋综是告白夜，别的是决赛／颁奖／散伙）
@@ -41009,7 +41133,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onFashionPlan: fashionPlan, onFashionStage: fashionStage, onFashionReshoot: fashionReshoot, onCalPlan: calPlan, onCalMonth: calMonth, onCalReshoot: calReshoot, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onFashionPlan: fashionPlan, onFashionStage: fashionStage, onFashionReshoot: fashionReshoot, onCalPlan: calPlan, onCalMonth: calMonth, onCalReshoot: calReshoot, onPaintPlan: paintPlan, onPaintRoom: paintRoom, onPaintReshoot: paintReshoot, onPaintWrap: paintWrap, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
      meName: userName(profile), meAvatar: profile && profile.avatarImage, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,

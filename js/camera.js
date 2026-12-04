@@ -297,8 +297,12 @@
     const [talkView, setTalkView] = useState(false);
     const logTalk = (pid, lines) => setTalkLog(l => { const n = l.concat([{ pid, lines, ts: Date.now() }]).slice(-200); try { if (typeof saveJSON === "function") saveJSON("x_camTalkLog", n); } catch (e) {} return n; });
     // 模式转盘（真相机快门上面那一排「照片·人像·视频」）：实景＝镜头叠人；生图＝挑人写一句画面，让生图画一张
+    const PLAY_TABS = [["all", "万象"], ["out", "行旅"], ["stage", "粉墨"], ["shoot", "华章"]];   // 名字她 2026-12-04 挑的：包罗万象、行旅图、粉墨登场、华章
+    const PLAY_GROUP = { trip: "out", drift: "out", worlds: "out", paint: "out", book: "out", movie: "stage", tour: "stage", show: "stage", ad: "shoot", fashion: "shoot", cal: "shoot" };
     const [mode, setMode] = useState("hub");   // hub＝首页那几块入口（她 2026-11-26「像美图秀秀那样分开」）
     const [colTpl, setColTpl] = useState("booth");
+    // 玩一玩分几格（她 2026-12-04「玩法越来越多 很难往下翻」→「搞个横tab」）：长得像相机快门上那排模式，选中的居中、字大、顶上一个点
+    const [playTab, setPlayTab] = useState("all");
     const hubFileRef = useRef(null);
     const [genIds, setGenIds] = useState([]);
     const [genWho, setGenWho] = useState("other");
@@ -644,7 +648,9 @@
         show: ["M4 7h16v11H4z", "M8 3l4 4 4-4", "M8 12h3", "M8 15h6", "M16 11.5h1"],
         ad: ["M9 3h6v4H9z", "M7 7h10l1 4v9H6v-9z", "M9 14h6"],
         fashion: ["M9 3l3 3 3-3", "M9 3L4 7l2 4 2-1v11h8V10l2 1 2-4-5-4"],
-        cal: ["M4 6h16v14H4z", "M4 10h16", "M8 3v5", "M16 3v5", "M8 14h2", "M14 14h2", "M8 17h2"]
+        cal: ["M4 6h16v14H4z", "M4 10h16", "M8 3v5", "M16 3v5", "M8 14h2", "M14 14h2", "M8 17h2"],
+        paint: ["M4 4h16v16H4z", "M7 7h10v10H7z", "M7 15l3-3 2 2 2-3 3 4"],
+        book: ["M4 5c3-1 5-1 8 1v14c-3-2-5-2-8-1z", "M20 5c-3-1-5-1-8 1v14c3-2 5-2 8-1z"]
       };
       const goGen = (who, multi) => { setGenWho(who); setGenMulti(multi); if (!multi && genIds.length > 1) setGenIds(genIds.slice(0, 1)); switchMode("gen"); };
       return h("div", { "data-wk": "campage", "data-part": "hub", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg,#ffe3ee 0%,#fff6f9 38%,#fdfbfc 100%)", color: "#2b2230" } },
@@ -669,24 +675,42 @@
             ].map(([part, zh, g, ic, go]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: go, className: "active:opacity-70", style: { border: "none", background: "transparent", padding: "2px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#2b2230" } },
               h("span", { style: { width: 46, height: 46, borderRadius: 16, background: g, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 6px 14px -8px rgba(120,40,80,.6)" } }, ico(ic)),
               h("span", { style: { fontSize: FS(11.5), whiteSpace: "nowrap" } }, zh)))),
-          // 玩一玩：三张有自己颜色的横卡，跟进去那一页同一套色
-          (props.onTripCard || props.onMoviePlan || props.onWorldsPlan || props.onDriftShot || props.onTourPlan || props.onShowPlan || props.onAdPlan || props.onFashionPlan || props.onCalPlan) ? h("div", { style: { fontSize: FS(12), color: "#9a8592", letterSpacing: ".12em", margin: "20px 4px 8px" } }, "玩一玩") : null,
-          [props.onTripCard && ["trip", "旅行", "排几站，每到一站收一张明信片", "linear-gradient(135deg,#2f4a6d 0%,#6d86a6 100%)", I.trip, "#fff"],
-           props.onMoviePlan && ["movie", "电影", "主演一部片：海报、剧照、台词", "linear-gradient(135deg,#2b2030 0%,#5a3a4c 60%,#a8705a 100%)", I.movie, "#f4ede3"],
-           props.onWorldsPlan && ["worlds", "平行人生", "换个世界的TA，一张写真一封信", "linear-gradient(135deg,#7fb4ff 0%,#a98bff 60%,#e6a7f0 100%)", I.worlds, "#fff"],
-           props.onDriftShot && ["drift", "漂流相机", "一台胶片机在几个人手里传，拍完一起冲洗", "linear-gradient(135deg,#b8562a 0%,#e8873e 55%,#f2c46c 100%)", I.drift, "#fff"],
-           props.onTourPlan && ["tour", "巡演", "TA 当明星：台上一张，后台一张写给你", "#6e1a26", I.tour, "#fff"],
-           props.onShowPlan && ["show", "真人秀", "录一季综艺，题材自己挑：剧照、花字、弹幕", "linear-gradient(135deg,#ff5f9e 0%,#ff8f6b 55%,#ffc24b 100%)", I.show, "#fff"],
-           props.onAdPlan && ["ad", "代言广告", "TA 接了个代言：一季品牌广告大片", "#141414", I.ad, "#f4f1ec"],
-           props.onFashionPlan && ["fashion", "时装周", "TA 走一场秀：走台、后台、街拍、上杂志", "#b3261e", I.fashion, "#fff"],
-           props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张，能存成真月历", "#3f6b52", I.cal, "#fff"]
-          ].filter(Boolean).map(([part, zh, sub, g, ic, ink]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
-            style: { width: "100%", position: "relative", overflow: "hidden", border: "none", borderRadius: 22, padding: "16px 18px", marginBottom: 10, textAlign: "left", color: ink, background: g, boxShadow: "0 12px 26px -16px rgba(80,30,60,.6)", display: "flex", alignItems: "center", gap: 14 } },
-            h("div", { style: { position: "absolute", right: -20, top: -30, width: 110, height: 110, borderRadius: 55, background: "rgba(255,255,255,.12)" } }),
-            h("div", { style: { flex: 1, minWidth: 0, position: "relative" } },
-              h("div", { style: { fontSize: FS(17), fontWeight: 700, letterSpacing: ".06em" } }, zh),
-              h("div", { style: { fontSize: FS(11.5), opacity: .85, marginTop: 3 } }, sub)),
-            h("div", { style: { width: 48, height: 48, borderRadius: 16, background: "rgba(255,255,255,.2)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, position: "relative" } }, ico(ic)))),
+          // 玩一玩（她 2026-12-04「既然都取了古风名字 界面要不要重做一下」→ 宣纸签条那版「有点不搭」→「换成现代古风元素」）：
+          //   新中式——跟上面小工具同一张白卡；分类横排，选中那个套一道细线月洞门；玩法两列，淡笺纸底、横排宋体名字、右上一枚描边小印、右下同一个字的大淡水印
+          (() => {
+            const PLAYS = [props.onTripCard && ["trip", "旅行", "排几站，每到一站收一张明信片", "旅", "#e6ecf1"],
+              props.onMoviePlan && ["movie", "电影", "主演一部片：海报、剧照、台词", "影", "#ebe3e3"],
+              props.onWorldsPlan && ["worlds", "平行人生", "换个世界的TA，一张写真一封信", "世", "#e8e5f1"],
+              props.onDriftShot && ["drift", "漂流相机", "一台胶片机在几个人手里传，拍完一起冲洗", "漂", "#f1e6d8"],
+              props.onPaintPlan && ["paint", "进画", "掉进一幅幅名画里，每幅一种画风", "画", "#e6e3ee"],
+              props.onPaintPlan && ["book", "入书", "掉进一本书里，一章一章走", "书", "#eee5da"],
+              props.onTourPlan && ["tour", "巡演", "台上一张，后台一张写给你", "演", "#efdfde"],
+              props.onShowPlan && ["show", "真人秀", "录一季综艺：剧照、花字、弹幕", "秀", "#f3e3e8"],
+              props.onAdPlan && ["ad", "代言广告", "一季品牌广告大片", "言", "#e7e4e0"],
+              props.onFashionPlan && ["fashion", "时装周", "走台、后台、街拍、上杂志", "裳", "#f1e2e3"],
+              props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张", "历", "#e2e9ef"]].filter(Boolean);
+            if (!PLAYS.length) return null;
+            const INK = "#3b3330", ZHU = "#b5574a", SERIF = "'Songti SC','STSong','Noto Serif SC',serif";
+            const shown = PLAYS.filter(x => playTab === "all" || (PLAY_GROUP[x[0]] || "all") === playTab);
+            return h("div", { key: "play", "data-wk": "camplay", style: { margin: "20px 0 0", padding: "14px 12px 14px", borderRadius: 22, background: "#fff", boxShadow: "0 10px 26px -18px rgba(160,60,110,.5)", color: INK } },
+              h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px" } },
+                h("div", { style: { fontSize: FS(15), fontWeight: 700, letterSpacing: ".2em", fontFamily: SERIF } }, "玩一玩"),
+                h("div", { "data-wk": "camplaytabs", style: { display: "flex", gap: 2 } },
+                  PLAY_TABS.map(([id, zh]) => { const on = playTab === id;
+                    // 月洞门：上圆下方的细线门框，选中的才有
+                    return h("button", { key: id, "data-wk": "camplaytab", "data-part": id, "data-on": on ? "1" : "0", onClick: () => setPlayTab(id), className: "active:opacity-70",
+                      style: { minWidth: 46, minHeight: 42, padding: "8px 8px 6px", border: on ? "1px solid rgba(181,87,74,.55)" : "1px solid transparent", borderRadius: "999px 999px 4px 4px", background: on ? "rgba(181,87,74,.06)" : "transparent", color: on ? ZHU : "rgba(59,51,48,.42)", fontSize: FS(on ? 14 : 13), fontWeight: on ? 700 : 400, letterSpacing: ".1em", fontFamily: SERIF } }, zh); }))),
+              h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 } },
+                shown.map(([part, zh, sub, ch, bg]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
+                  style: { position: "relative", overflow: "hidden", minHeight: 104, padding: "14px 12px 12px", border: "none", borderRadius: 14, background: bg, color: INK, textAlign: "left", display: "flex", flexDirection: "column", justifyContent: "space-between" } },
+                  // 右下一个大淡水印字
+                  h("span", { "aria-hidden": "true", style: { position: "absolute", right: -6, bottom: -18, fontSize: FS(72), lineHeight: 1, fontFamily: SERIF, fontWeight: 700, color: "rgba(59,51,48,.07)", pointerEvents: "none" } }, ch),
+                  h("div", { style: { position: "relative", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 6 } },
+                    h("div", { style: { fontSize: FS(16.5), fontWeight: 700, letterSpacing: ".08em", fontFamily: SERIF } }, zh),
+                    // 描边小印
+                    h("span", { style: { flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", width: 22, height: 22, borderRadius: 3, border: "1.2px solid " + ZHU, color: ZHU, fontSize: FS(12), fontWeight: 700, fontFamily: SERIF } }, ch)),
+                  h("div", { style: { position: "relative", fontSize: FS(11), lineHeight: 1.55, color: "rgba(59,51,48,.6)", marginTop: 14, paddingRight: 18 } }, sub)))));
+          })(),
           roll.length ? rollSection(false) : null),
         h("input", { ref: hubFileRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; setBg(URL.createObjectURL(f)); setMode("live"); setPanel(""); } }));
     }
@@ -696,6 +720,8 @@
     if (mode === "worlds" && window.CameraWorlds) return h(window.CameraWorlds, { characters: chars, onPlanOne: props.onPlanOne, toast: props.toast, onBack: () => switchMode("hub"), onWorldsPlan: props.onWorldsPlan, onWorldCard: props.onWorldCard, onWorldMore: props.onWorldMore });
     if (mode === "drift" && window.CameraDrift) return h(window.CameraDrift, { characters: chars, closetOf: props.closetOf, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onDriftShot: props.onDriftShot, onDriftReshoot: props.onDriftReshoot, onDriftDevelop: props.onDriftDevelop });
     if (mode === "tour" && window.CameraTour) return h(window.CameraTour, { characters: chars, onPlanOne: props.onPlanOne, toast: props.toast, onBack: () => switchMode("hub"), onTourPlan: props.onTourPlan, onTourStop: props.onTourStop, onTourReshoot: props.onTourReshoot, onTourFinale: props.onTourFinale });
+    if (mode === "book" && window.CameraBook) return h(window.CameraBook, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onPaintPlan: props.onPaintPlan, onPaintRoom: props.onPaintRoom, onPaintReshoot: props.onPaintReshoot, onPaintWrap: props.onPaintWrap });
+    if (mode === "paint" && window.CameraPaint) return h(window.CameraPaint, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onPaintPlan: props.onPaintPlan, onPaintRoom: props.onPaintRoom, onPaintReshoot: props.onPaintReshoot, onPaintWrap: props.onPaintWrap });
     if (mode === "cal" && window.CameraCalendar) return h(window.CameraCalendar, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onCalPlan: props.onCalPlan, onCalMonth: props.onCalMonth, onCalReshoot: props.onCalReshoot });
     if (mode === "fashion" && window.CameraFashion) return h(window.CameraFashion, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onFashionPlan: props.onFashionPlan, onFashionStage: props.onFashionStage, onFashionReshoot: props.onFashionReshoot });
     if (mode === "ad" && window.CameraAd) return h(window.CameraAd, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onAdPlan: props.onAdPlan, onAdShot: props.onAdShot, onAdReshoot: props.onAdReshoot, onAdWrap: props.onAdWrap });

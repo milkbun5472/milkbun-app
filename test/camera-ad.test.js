@@ -9,3 +9,8 @@ test("代言广告：入口、页面、四步都接上（她 2026-12-04）", () 
   assert.match(app, /plan: true, logFrom: "相机·代言策划"/);
   for (const wk of ["adpage", "adbtn", "adshot", "aditem"]) assert.ok(ts.includes('["' + wk + '", '), wk);
 });
+test("代言、时装周写好一张不跳回最上面，滚到刚写好那一格（她 2026-12-04）", () => {
+  assert.match(st, /const scrollToItem = \(wk, i\) =>/);
+  assert.match(st, /scrollToItem\("adshot", at\);/); assert.match(st, /scrollToItem\("fashionstage", at\);/);
+  assert.ok(!/scrollTopOf\("adpage"\)|scrollTopOf\("fashionpage"\)/.test(st));
+});
