@@ -1905,7 +1905,7 @@ function App() {
     ((diariesRef.current || {})[id] || []).forEach(e => { if (e && e.ts && (!t || e.ts < t)) t = e.ts; });
     return t;
   };
-  // 这一天在她第一次跟他说话的那天之前（她 2026-12-04「前一天的日记也不要生成 ever」）：那些日子永远不写日记
+  // 这一天在她第一次跟他说话的那天之前（她 2026-12-04「前一天的日记也不要生成 ever」）：每天自动写的那一条不写这些天；补漏她自己点的照写
   const beforeFirstTalk = (id, ts) => { const f = firstTalkTs(id); if (!f) return true; const a = new Date(ts), b = new Date(f); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); return a.getTime() < b.getTime(); };
   const neverTalked = id => {
     if (!id) return false;
@@ -23252,7 +23252,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // opts.targetTs:补写指定的某一天(一键补齐用);不给就照常写昨天
     const targetTs = opts.targetTs || diaryTargetTs();
     const targetKey = schedDayKey(new Date(targetTs));
-    if (!char.npc && beforeFirstTalk(charId, targetTs)) { if (opts.manual) toast("那天你们还没说过话，那天的日记不写"); return; }
     if (diaryWroteFor(charId, targetTs)) { if (opts.manual && !opts.targetTs) toast("昨天的日记已经写过了"); return; }
     // 必须在第一个 await 之前同步占锁；setState 只负责界面，不承担正确性。
     diaryFlightRef.current.add(charId);
@@ -23590,6 +23589,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (c.npc) continue;   // 配角私聊只在她找TA时才说话，后台一律不碰（她 2026-10-03）
         if (!autoRefreshOn("diary", c.id)) continue;
         if (diaryWroteFor(c.id, targetTs)) continue;
+        // 自动写的不碰她第一次跟他说话之前的日子（她 2026-12-04「前一天的日记也不要生成 ever」）；补漏单子照列，她点了才写（「补漏的可以列出来」）
+        if (beforeFirstTalk(c.id, targetTs)) continue;
         await window.AutoGate.run("diary|" + c.id, dayKey, async () => {
           await genDiary(c.id, { manual: false });
           return diaryWroteFor(c.id, targetTs);
@@ -23606,7 +23607,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const out = [];
     for (let i = 1; i <= DIARY_BACKFILL_DAYS; i++) {
       const d = new Date(); d.setDate(d.getDate() - i); d.setHours(22, 30, 0, 0);
-      if (!diaryWroteFor(charId, d.getTime()) && !beforeFirstTalk(charId, d.getTime())) out.push(d.getTime());   // 还没说过话的那些天不列
+      if (!diaryWroteFor(charId, d.getTime())) out.push(d.getTime());
     }
     return out.reverse(); // 从最早的一天往回补,时间顺序才对
   };
