@@ -19,6 +19,10 @@
 
   // 第三人称短篇折叠那一格：公共的在 camera-trip.js 的 kit.StoryFold（旅行也用）
   const StoryFold = p => h(K().StoryFold, p);
+  // 整版扔掉（她 2026-12-04「选错人了想取消取消不了」「都补吧」）：挑的人点掉了，写好的那一版还是原来那几个人的，
+  //   退出去再进来又作为「接着写」回来。五个玩法共用这一颗；show＝这一版写过东西才露出来
+  const ClearDraft = ({ th, wk, show, onClear }) => show ? h("button", { "data-wk": wk, "data-part": "cleardraft", onClick: onClear,
+    style: { display: "block", marginTop: 6, padding: "4px 0", border: "none", background: "transparent", color: th.sub, fontSize: K().FS(11.5) } }, "清空这一版，从头写") : null;
 
   // 挑人：一排头像，可以多选／单选；withMe＝带上她自己
   function PeoplePick({ chars, meName, meAvatar, ids, onToggle, withMe, wk, th }) {
@@ -140,8 +144,7 @@
           h("div", { style: { display: "flex", gap: 8, alignItems: "center", marginTop: 8 } },
             small(busy === "plan" ? "在写…" : d.planned ? "重新写一版" : "让 AI 写一版", write, "plan", busy),
             h("span", { style: { fontSize: k.FS(10.5), color: th.sub } }, "片名、角色、几场戏，写完都能改")),
-          // 整版扔掉（她 2026-12-04「选错人了想取消取消不了」）：演员点掉了，写好的片名、角色、几场戏还是原来那几个人的；跟旅行那颗同一个说法
-          d.planned || d.ids.length || String(d.brief || "").trim() ? h("button", { "data-wk": "moviebtn", "data-part": "cleardraft", onClick: () => { clearDraft(); setDraft({ ids: [], brief: "", title: "", scenes: [], roles: [] }); }, style: { display: "block", marginTop: 6, padding: "4px 0", border: "none", background: "transparent", color: th.sub, fontSize: k.FS(11.5) } }, "清空这一版，从头写") : null)),
+          h(ClearDraft, { th, wk: "moviebtn", show: d.planned || d.ids.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft({ ids: [], brief: "", title: "", scenes: [], roles: [] }); } }))),
         d.planned ? card("plan", "这部片", null, h("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
           inp(d.title, v => set({ title: v, titleLock: true }), "片名", "title"),
           inp(d.tagline, v => set({ tagline: v }), "海报上的一句", "tagline", 1),
@@ -369,7 +372,8 @@
         card("who", "谁", "挑一个", h(PeoplePick, { th, chars, ids: d.charId ? [d.charId] : [], onToggle: id => set({ charId: id }), wk: "worldone" })),
         card("brief", "想看哪种人生", "可以空着，让TA自己想", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
-          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在想…" : d.worlds.length ? "重新想几个" : "让TA想几个世界", think, "plan", busy)))),
+          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在想…" : d.worlds.length ? "重新想几个" : "让TA想几个世界", think, "plan", busy),
+            h(ClearDraft, { th, wk: "worldbtn", show: d.charId || d.worlds.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft({ charId: "", brief: "", worlds: [] }); } })))),
         card("worlds", "几个世界", d.worlds.length ? d.worlds.length + " 个，一个一张写真一封信" : "还没有", h("div", null,
           d.worlds.map((w, i) => h("div", { key: i, "data-wk": "worldrow", style: { padding: "2px 0", marginBottom: 18 } },
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", marginBottom: 6 } },
@@ -499,7 +503,8 @@
       return page("漂流相机", () => setDraft(null), [
         card("who", "传给谁", d.ids.length ? "按点的先后传：" + d.ids.map(nameOf).join(" → ") : "至少两个人，点的先后就是传的顺序", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids: d.ids, onToggle: tog, withMe: true, wk: "driftone" })),
         card("per", "每人拍几张", "一卷最多 12 张，现在这一卷 " + total + " 张；拍到一半也能提前冲洗", h("div", { style: { display: "flex", gap: 8 } }, [1, 2, 3].map(n => pill(n + " 张", (d.per || 2) === n, () => set({ per: n }), "per" + n)))),
-        card("brief", "这一卷的主题", "可以空着，让他们随便拍", inp(d.brief, v => set({ brief: v }), "比如：拍对方最丑的一面／这个周末", "brief", 2)),
+        card("brief", "这一卷的主题", "可以空着，让他们随便拍", h("div", null, inp(d.brief, v => set({ brief: v }), "比如：拍对方最丑的一面／这个周末", "brief", 2),
+          h(ClearDraft, { th, wk: "driftbtn", show: d.ids.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft({ ids: [], per: 2, brief: "" }); } }))),
         // 整趟一身（她 2026-12-03）
         d.ids.length ? card("wear", "这一卷穿什么", "整卷一身；空着就照各人当时的样子配", h(k.WearLock, { ids: d.ids, nameOf, value: d.wearLock, onChange: v => set({ wearLock: v }), closetOf: props.closetOf, leadId: d.ids.find(i => i !== "me"), ink: th.ink, sub: th.sub, line: th.line })) : null
       ], big("开始传", go, "go", d.ids.length < 2));
@@ -640,7 +645,8 @@
               h("div", { style: { fontSize: k.FS(11), color: th.sub, marginTop: 4, lineHeight: 1.5 } }, t2)); }))),
         card("brief", "演什么", "演唱会、签售、话剧……也可以空着让TA自己想", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
-          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在排…" : d.stops.length ? "重新排一版" : "让TA排巡演", plan, "plan", busy)))),
+          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在排…" : d.stops.length ? "重新排一版" : "让TA排巡演", plan, "plan", busy),
+            h(ClearDraft, { th, wk: "tourbtn", show: ids.length || d.stops.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft({ ids: [], charId: "", meGo: false, brief: "", title: "", kind: "", stops: [] }); } })))),
         // 排好的巡演像海报背面那张「巡演日程」：大标题、一站一行（序号、城市大字、场馆小字），最后一行是谢幕（她 2026-12-01「页面能不能弄好看点 先从巡演开始」）
         d.stops.length ? h("div", { key: "sched", "data-wk": "tourcard", "data-part": "stops", style: { margin: "18px 0 6px", padding: "20px 16px 14px", borderRadius: 18, background: "rgba(255,255,255,.035)", border: "1px solid " + th.line } },
           h("div", { style: { textAlign: "center", fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".4em" } }, (d.kind ? flat(d.kind) : "巡演") + " · 巡演日程"),
@@ -858,7 +864,8 @@
           inp(GENRES.indexOf(genreOf(d)) >= 0 || (d.aiGenres || []).some(x => x.name === genreOf(d)) ? "" : d.genre, v => set({ genre: v }), "自己写一个题材", "genremine", 1))),
         card("brief", "什么样的节目", "在哪儿录、什么调调，也可以空着", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
-          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在策划…" : d.episodes.length ? "重新策划" : "让节目组策划一季", plan, "plan", busy)))),
+          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在策划…" : d.episodes.length ? "重新策划" : "让节目组策划一季", plan, "plan", busy),
+            h(ClearDraft, { th, wk: "showbtn", show: d.ids.length || d.episodes.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft({ ids: [], genre: d.genre || "恋爱真人秀", brief: "", title: "", concept: "", episodes: [] }); } })))),
         d.episodes.length ? card("eps", "这一季", d.episodes.length + " 期，最后再加一期" + (loveOf(d) ? "告白夜" : "收官"), h("div", null,
           inp(d.title, v => set({ title: v }), "节目名", "title", 1),
           inp(d.concept, v => set({ concept: v }), "怎么玩", "concept", 2),
