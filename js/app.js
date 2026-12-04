@@ -33501,7 +33501,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       plan = window.PosterLayout.plan("magazine", cp);
     }
     const scene = kind === "cover"
-      ? "这一期周刊的封面人物大片：" + names.join("、") + (cast ? "一起" : "") + "上封面。" + (cast ? "每个人照自己所在的世界和年代穿（古代的人穿古装、现代的人穿现代装、奇幻世界的人穿那个世界的衣服），不要为了杂志感统一换成同一种现代时装。" : "") + "每个人身上的颜色照自己衣柜和平时的样子来，各是各的颜色；整张图的色调可以跟这一期的气质走，衣服本身的颜色照他们自己的。" + "本期头条是「" + (p.headline || "") + "」，照这件事的气质来拍。"
+      ? "这一期周刊的封面人物大片：" + names.join("、") + (cast ? "一起" : "") + "上封面。" + (cast ? "每个人照自己所在的世界和年代穿（古代的人穿古装、现代的人穿现代装、奇幻世界的人穿那个世界的衣服），不要为了杂志感统一换成同一种现代时装。" : "") + "这是封面拍摄：每个人身上都是造型师为这一期封面配的一身大片造型——照各自的世界、年代和自己的风格，比平时穿的更讲究、更上镜，不是他们平常那几件日常衣服；各是各的颜色，整张图的色调跟这一期的气质走。" + "本期头条是「" + (p.headline || "") + "」，照这件事的气质来拍。"
       : "人物专访的配图：" + names[0] + "一个人的专访大片" + (p.about ? "，照这篇专访的气质来拍：" + String(p.about).slice(0, 80) : "") + "。"
         // 专访照穿造型师配的那身（她 2026-12-04「采访衣服能不能也换多点好看点的」）：原来照衣柜／此刻身上那身，期期都是他平常那几件。
         //   照他的世界、年代和他自己的风格来，比平常更讲究、更上镜；每一期跟这篇专访的气质走，所以每期不一样
@@ -33510,7 +33510,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     try {
       const st = statesRef.current[lead.id] || {};
       // 专访那张不拿衣柜、不套此刻穿着（造型在上面那句里）；锁了拍照服装的照旧穿锁的那身
-      const _iv = kind !== "cover";
+      const _iv = true; // 封面也穿造型师配的（她 2026-12-04「封面也要换！」）
       const prompt = buildPhotoPrompt(lead, scene, _iv ? Object.assign({}, st, { wearing: "" }) : st, { kind: cast ? "group" : "self", cast: cast, closet: _iv ? "" : closetTextFor(lead.id), editorial: "magazine", editorialSpace: space });
       const refs = (cast ? cast.map(x => x.refPhoto) : [lead.refPhoto]).filter(Boolean);
       const out = await generateSelfieImage(prompt, refs, { minimalPrompt: buildMinimalPhotoPrompt(lead, { kind: cast ? "group" : "self", cast: cast }) });
