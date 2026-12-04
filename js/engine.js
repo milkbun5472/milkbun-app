@@ -10241,7 +10241,15 @@ function callBilingualLines(text, enabled, splitLine, hanLang) {
   const bi = enabled ? splitBilingual(text, hanLang) : null;
   const lines = splitLine(bi ? bi.text : text);
   if (bi) {
+    // 一句「原文 | 中文」拆成几泡字幕时（群友 2026-12-04：家夫说两遍意思相同的话）：原来整段中文只挂最后一泡，
+    //   前几泡没中文就被机翻补了一遍——前一泡的机翻和最后一泡的整段中文重了。跟单聊同一把刀（bilingualSpread）：
+    //   句数对得上一泡一句；对不上、又全是台词，就合回一泡挂整段；夹着动作的才退回挂最后一泡
     const spoken = lines.filter(line => line.speech);
+    if (spoken.length > 1) {
+      const zs = bilingualSpread(spoken.map(l => l.speech), bi.zh, true);
+      if (zs.every(Boolean)) { spoken.forEach((l, i) => { l.zh = zs[i]; }); return lines; }
+      if (spoken.length === lines.length) return [Object.assign({}, spoken[0], { speech: spoken.map(l => l.speech).join(" "), zh: bi.zh })];
+    }
     if (spoken.length) spoken[spoken.length - 1].zh = bi.zh;
   }
   return lines;

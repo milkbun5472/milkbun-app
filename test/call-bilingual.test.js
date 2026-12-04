@@ -5,7 +5,9 @@ const engine = fs.readFileSync('js/engine.js', 'utf8');
 const app = fs.readFileSync('js/app.js', 'utf8');
 const comp = fs.readFileSync('js/components.js', 'utf8');
 const functions = engine.slice(engine.indexOf('function splitBilingual('), engine.indexOf('const TRANS_CACHE_KEY'));
-const { callBilingualLines, callBilingualRule } = new Function(functions + ';return {callBilingualLines,callBilingualRule};')();
+// 拆句本身另有测试；这里只看拆完以后译文怎么挂，给一个按句末标点拆的替身
+const splitLongBubbleStub = z => String(z).match(/[^。！？!?]+[。！？!?]?/g) || [z];
+const { callBilingualLines, callBilingualRule } = new Function('splitLongBubble', functions + ';return {callBilingualLines,callBilingualRule};')(splitLongBubbleStub);
 const body = app.slice(app.indexOf('const splitSayLine = str => {'), app.indexOf('const pushMsg = line =>'));
 const split = new Function('stripName', 'return ' + body.replace(/^const splitSayLine = /, '').replace(/;\s*$/, ''))(s => String(s || '').trim());
 
@@ -40,4 +42,18 @@ test('通话现场与两处回看复用译键，深色通话传自己的前景�
   assert.match(comp, /h\(TransText, \{ text: callShow\(m.content\), isU, zhReady: m.zh, ink: callBubble\(isU\).color \}\)/);
   assert.equal((comp.match(/h\(TransText, \{ text: callShow\(l\.content\),[^}]*zhReady: l\.zh,[^}]*\}\)/g)||[]).length,2);
   assert.match(comp, /tp.toggle\(messageKey, (?:m\.content|sayTextOf\(m\)), spk\.voiceId,/);
+});
+
+test('一句拆成几泡字幕：中文跟着拆或合回一泡，不留没译文的泡给机翻补（群友 2026-12-04 说两遍）', () => {
+  const two = [{ speech: 'Where are you sitting right now' }, { speech: 'the study or the living room?' }];
+  const sp = () => two.map(x => ({ ...x }));
+  // 中文拆得出同样句数：一泡一句
+  let out = callBilingualLines('x | 你现在坐哪儿呢？书房还是客厅？', true, sp);
+  assert.equal(out.length, 2); assert.ok(out.every(l => l.zh)); assert.ok(!out[0].zh.includes('书房'));
+  // 拆不出来：合回一泡挂整段
+  out = callBilingualLines('x | 现在坐哪儿呢，书房还是客厅？', true, sp);
+  assert.deepEqual(out, [{ speech: 'Where are you sitting right now the study or the living room?', zh: '现在坐哪儿呢，书房还是客厅？' }]);
+  // 夹着动作：仍挂最后一句台词
+  out = callBilingualLines('x | 嗯，好', true, () => [{ speech: 'Hmm' }, { act: '笑' }, { speech: 'okay' }]);
+  assert.equal(out.length, 3); assert.equal(out[2].zh, '嗯，好');
 });
