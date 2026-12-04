@@ -9,3 +9,10 @@ test("进画：入口、页面、四步都接上，画风走照相馆那条 pain
   for (const fn of ["paintPlan", "paintRoom", "paintWrap"]) assert.ok(eng.includes('"' + fn + '": "相机·进画'), fn);
   for (const wk of ["paintpage", "paintbtn", "paintframe", "paintitem"]) assert.ok(ts.includes('["' + wk + '", '), wk);
 });
+test("入书：跟进画共用一页、一套调用，只换配置（她 2026-12-04「入书可以」）", () => {
+  assert.match(st, /function CameraBook\(props\) \{ return h\(CameraPaint, Object\.assign\(\{\}, props, \{ cfg: BOOK_CFG \}\)\); \}/);
+  assert.match(st, /window\.CameraBook = CameraBook;/);
+  assert.match(cam, /props\.onPaintPlan && \["book", "入书"/); assert.match(cam, /book: "out"/);
+  assert.match(st, /props\.onPaintPlan\(ids, d\.brief, C\.kind\)/);
+  assert.match(app, /const PAINT_KIND = \{/); assert.match(app, /logFrom: kind === "book" \? "相机·入书策划" : "相机·进画策划"/);
+});
