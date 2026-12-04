@@ -19934,10 +19934,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const what = card.rarity === "R" ? [tx.narration, tx.thought ? "（他心里：" + tx.thought + "）" : ""].join("")
         : card.rarity === "SSR" ? (tx.highlight || tx.line || "") : (tx.open || tx.line || "");
       // 满级的第二张（alt）：画剧情结局那一刻，不是第一张那一刻；mode=duo 是你们俩
-      // 画哪个结局：从她看过的结局里随机挑一个，一个都没看过就从全部结局里挑（她 2026-12-04「不要给我挑，随机选一个」）；
+      // 画哪个结局：从她看过的结局里随机挑一个（她 2026-12-04「不要给我挑，随机选一个」）；看过的隐藏结局也算（「为啥不算隐藏」），
+      //   一个都没看过才从明着的结局里挑——没找到的隐藏路不先画出来剧透。结局的认法跟卡页路线图同一个（end 或 hidden）
       //   整段送，长的留结尾那 1200 字（原来只截第一个结局的最后 300）
-      const _seen = card.seen || {}, _ends = (tx.sections || []).filter(x => x && x.end && !x.hidden), _seenEnds = _ends.filter(x => _seen[x.id]);
-      const _pool = _seenEnds.length ? _seenEnds : _ends;
+      const _seen = card.seen || {}, _ends = (tx.sections || []).filter(x => x && (x.end || x.hidden)), _seenEnds = _ends.filter(x => _seen[x.id]);
+      const _pool = _seenEnds.length ? _seenEnds : _ends.filter(x => !x.hidden);
       const endSec = _pool[Math.floor(Math.random() * _pool.length)];
       const endWhat = endSec ? (endSec.beats || []).map(b => b.text || "").join("").slice(-1200) : "";
       // 分镜写的是她的视角（他朝镜头递东西、她只露出一截袖口）：她就是镜头，画成第一人称，不再按双人合影把她整个人画进去（她 2026-11-20：纪念日卡两张脸并排、又多一只伸出来的手）
