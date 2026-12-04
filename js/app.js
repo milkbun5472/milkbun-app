@@ -39518,6 +39518,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   给的是【筛子】不是【分叉】：面具没有自己认识的人，人还是那些人。
     masks: masks,
     maskPrimary: maskPrimary,
+    // 连「我和角色」那条线时顺手挑他认识我哪张面具（她 2026-12-04「现在只是提前少选一步」）：写的就是聊天设置那一格，同面具页「谁认得这张」一个出口
+    onSetCharMask: (id, maskId) => patchChatSetting(id, { maskId: maskId || "" }),
     // 配角没有聊天设置（不单聊），所以不能直接问 chatSettings——那样每个配角都算主面具，
     //   切到副面具时整排配角都被滤掉（她 2026-10-22：「按面具编 npc 呢」）。
     //   配角问它的户口要：在谁身边就跟谁那张脸；她自己身边的人记在 maskId 上（建的时候戴的那张）。

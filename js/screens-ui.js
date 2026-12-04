@@ -1095,6 +1095,7 @@ function TiesWalk({ startId, me, profile, profileFor, allChars, rels, tiePos, on
 
 function Ties({
   characters,
+  onSetCharMask,
   allChars,
   profileFor,
   masks,
@@ -1202,6 +1203,7 @@ function Ties({
   const doSave = () => {
     const c = comp;
     if (!validComp(c)) return;
+    if (c.tab === "me" && c.meChar && c.knowsMask !== undefined && onSetCharMask && maskOf && String(maskOf(c.meChar) || "") !== String(c.knowsMask || "")) onSetCharMask(c.meChar, c.knowsMask);
     const { A, B } = idsOf(c);
     // if editing and the identity of the pair changed, clear old edges first
     if (c.edit && c.orig && !((c.orig.a === A && c.orig.b === B) || (c.orig.a === B && c.orig.b === A))) {
@@ -1438,7 +1440,7 @@ function Ties({
           btn("cancel", "算了", () => setWipeAsk(false), false)));
     })() : null,
     comp && h(RelComposer, {
-      comp, setComp, characters, profile, draftProfile: maskProfile, maskPick: maskPick, masks: masks, maskPrimary: maskPrimary, me, nameOf, onCreateNpc, onAddMyNpc, onDraftMyNpc, onDeleteNpc, onSaveNpcBrief, npcsOf, npcBusy, npcList, onSaveNpcKnows, onDraftRel, relBusy,
+      comp, setComp, characters, profile, draftProfile: maskProfile, maskPick: maskPick, masks: masks, maskPrimary: maskPrimary, maskOf: maskOf, me, nameOf, onCreateNpc, onAddMyNpc, onDraftMyNpc, onDeleteNpc, onSaveNpcBrief, npcsOf, npcBusy, npcList, onSaveNpcKnows, onDraftRel, relBusy,
       valid: validComp(comp), onSave: doSave, onDelete: doDelete, onClose: () => setComp(null)
     }),
     walkAt && h(TiesWalk, {
@@ -1455,7 +1457,7 @@ function relSeeNowOn(a, b) { try { return !!((loadJSON("x_relSeeNow", {}) || {})
 function relDailyOn(a, b) { try { return !!((loadJSON("x_relDaily", {}) || {})[relSeeKey(a, b)]); } catch (e) { return false; } }
 function relDailySet(a, b, v) { const m = Object.assign({}, loadJSON("x_relDaily", {}) || {}); const k = relSeeKey(a, b); if (v) m[k] = true; else delete m[k]; saveJSON("x_relDaily", m); }
 function relSeeNowSet(a, b, v) { const m = Object.assign({}, loadJSON("x_relSeeNow", {}) || {}); const k = relSeeKey(a, b); if (v) m[k] = true; else delete m[k]; saveJSON("x_relSeeNow", m); }
-function RelComposer({ comp, setComp, characters, profile, draftProfile, maskPick, masks, maskPrimary, me, nameOf, valid, onSave, onDelete, onClose, onCreateNpc, onAddMyNpc, onDraftMyNpc, onDeleteNpc, onSaveNpcBrief, npcsOf, npcBusy, npcList, onSaveNpcKnows, onDraftRel, relBusy }) {
+function RelComposer({ comp, setComp, characters, profile, draftProfile, maskPick, masks, maskPrimary, maskOf, me, nameOf, valid, onSave, onDelete, onClose, onCreateNpc, onAddMyNpc, onDraftMyNpc, onDeleteNpc, onSaveNpcBrief, npcsOf, npcBusy, npcList, onSaveNpcKnows, onDraftRel, relBusy }) {
   const t = useTheme();
   const c = comp;
   const set = patch => setComp({ ...c, ...patch });
@@ -1671,8 +1673,17 @@ function RelComposer({ comp, setComp, characters, profile, draftProfile, maskPic
     h(Eyebrow, { style: { marginBottom: 10 } }, c.tab === "me" ? "选择角色" : "选择两位角色"),
     h("div", { "data-wk": "tiespickgrid", className: "grid grid-cols-2 gap-2 mb-5" },
       c.tab === "me"
-        ? characters.map(ch => pickCard(ch.id, c.meChar === ch.id, () => set({ meChar: ch.id })))
+        ? characters.map(ch => pickCard(ch.id, c.meChar === ch.id, () => set({ meChar: ch.id, knowsMask: undefined })))
         : characters.map(ch => pickCard(ch.id, c.pair.includes(ch.id), () => togglePair(ch.id)))),
+    // TA 认识的是我哪张面具（她 2026-12-04）：就是聊天设置里那一格，在这儿先挑好、存的时候一起写；有副面具才出这一行
+    c.tab === "me" && c.meChar && maskOf && (masks || []).some(m => m && m.id && m.id !== maskPrimary) ? h(Fragment, null,
+      h(Eyebrow, { style: { marginBottom: 8 } }, "TA 认识的是我哪张面具"),
+      h("div", { "data-wk": "tiesmemask", className: "flex flex-wrap mb-5", style: { gap: 6 } },
+        [["", "主面具"]].concat((masks || []).filter(m => m && m.id && m.id !== maskPrimary).map(m => [m.id, m.name || "没名字的面具"])).map(([v, label]) => {
+          const cur = c.knowsMask !== undefined ? c.knowsMask : String(maskOf(c.meChar) || ""), on = cur === v;
+          return h("button", { key: v || "_main", "data-wk": "tiesmemaskpick", "data-on": on ? "1" : "0", onClick: () => set({ knowsMask: v }), className: "active:opacity-70",
+            style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "7px 12px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.fog } }, label); })),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "-12px 0 16px", lineHeight: 1.5 } }, "跟 TA 聊天设置里「面具」是同一格，在哪儿改都一样")) : null,
     // 配角也能连（她 2026-09-15：「万一 npc 跟 ab 都认识呢」）。单独一组、不跟主角色混在一起：
     // 它们本来就是另一档东西（只在群里出场、没有心情好感），混着排她会分不清点的是谁。
     (c.tab === "chars" && npcList && npcList.length) ? h(Fragment, null,
