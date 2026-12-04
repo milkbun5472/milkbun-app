@@ -121,6 +121,18 @@ function ColorDot({ value, onChange, label, palette, size, tone, hexField, place
 //   单聊、群聊、他回拍、自己拍自己都从这一口取
 function patVerbOf(c, his) { const v = String(((c || {})[his ? "myPatVerb" : "patVerb"]) || "").trim(); return v || "拍了拍"; }
 if (typeof window !== "undefined") window.patVerbOf = patVerbOf;
+// 撤回的那条：点一下在这行底下摊开原文和他为什么撤（她 2026-12-03「能不能不要做页面，做点开撤回下面的一小块」）。单聊、群聊共用
+function RecallPeek({ m, label, center, btnStyle }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const has = !!(m && (m.origText || m.reason));
+  return h("div", { "data-wk": "recallpeek", "data-on": open ? "1" : "0", style: { display: "flex", flexDirection: "column", alignItems: center ? "center" : "flex-start", minWidth: 0 } },
+    h(has ? "button" : "div", { "data-wk": "note", "data-part": "recalled", onClick: has ? () => setOpen(o => !o) : undefined, className: "active:opacity-60", style: btnStyle }, label + (has ? (open ? " · 收起" : " · 点看") : "")),
+    open ? h("div", { "data-wk": "recallbody", style: { marginTop: 6, maxWidth: 300, textAlign: "left", background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, padding: "9px 12px" } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink, whiteSpace: "pre-wrap" } }, m.origText || "（空）"),
+      m.reason ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.6, color: t.sub, fontStyle: "italic", marginTop: 6, paddingTop: 6, borderTop: "1px dashed " + t.line } },
+        "为什么撤：", typeof transShow === "function" ? transShow(m.reason) : m.reason) : null) : null);
+}
 function stickerSrc(v) { return v ? (typeof resolveImg === "function" ? resolveImg(v) : v) : ""; }
 // ── 一条消息的「状态挂点」（她 2026-09-30：美化自由度 A 档）──────────────────────
 //   写 CSS 的人原来只分得清「她的 / TA 的」。这里再给 msg / bubble 挂上：
@@ -11377,7 +11389,10 @@ function MomentsFeed({
         fontSize: "calc(12px * var(--app-fs, 1))",
         color: t.fog
       }
-    }, "[图片] 点开看描述"))), m.location && h(MomentLoc, { place: m.location }), /*#__PURE__*/React.createElement("div", {
+    }, "[图片] 点开看描述"))),
+    // 分享的歌、聊天截图、塔罗这些挂件跟正文走，时间和「··」永远在最底下（她 2026-12-03 截图：聊天截图挂在了时间下面）
+h(MomentRemindLine, { m, characters }), m.music && h(MomentMusic, { music: m.music }), m.zy && h(MomentZy, { zy: m.zy }), m.tarot && h(MomentTarot, { tarot: m.tarot }), m.chatShot && h(MomentChatShot, { shot: m.chatShot }), m.poll && h(MomentPoll, { poll: m.poll, characters }),
+    m.location && h(MomentLoc, { place: m.location }), /*#__PURE__*/React.createElement("div", {
       className: "flex items-center gap-4 mt-2"
     },/*#__PURE__*/React.createElement("span", {
       style: {
@@ -11400,7 +11415,7 @@ function MomentsFeed({
     isMine && (m.seenBy || []).length ? (() => { const done = new Set([...(m.likers || []), ...(m.comments || []).map(cm => cm.author)]);
       const ns = m.seenBy.map(id => (characters || []).find(c => c.id === id)).filter(c => c && !done.has(c.name) && !done.has(c.remark));
       return ns.length ? h("div", { "data-wk": "moseen", style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "👀 " + ns.map(c => c.remark || c.name).join("、") + " 看过，没吭声") : null; })() : null,
-    h(MomentRemindLine, { m, characters }), m.music && h(MomentMusic, { music: m.music }), m.zy && h(MomentZy, { zy: m.zy }), m.tarot && h(MomentTarot, { tarot: m.tarot }), m.chatShot && h(MomentChatShot, { shot: m.chatShot }), m.poll && h(MomentPoll, { poll: m.poll, characters }), momLikers(m, profile).length > 0 && h("div", {
+momLikers(m, profile).length > 0 && h("div", {
       className: "flex items-center gap-1.5 mt-2",
       "data-wk": "molikers"
     }, h(IHeart, {
@@ -11661,18 +11676,19 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
     Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image ? (isImgRef(m.image)
       ? h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2.5 block active:opacity-80" }, h("img", { src: resolveImg(m.image), style: { maxWidth: 160, maxHeight: 160, borderRadius: 10, display: "block" } }))
       : h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2 flex items-center gap-2 px-3 py-2 active:opacity-70", style: { background: wxGrey(t), borderRadius: 10, border: "1px solid " + t.line } }, h(PGlyph, { k: "album", size: 16, color: t.fog }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "[图片] 点开看描述"))) : null,
-    m.location ? h(MomentLoc, { place: m.location }) : null,
-    h("div", { className: "flex items-center gap-4 mt-2" },
-      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, typeof timeAgoOn === "function" ? timeAgoOn(m.ts, m.mine ? null : m.characterId) : timeAgo(m.ts)),
-      h("span", { className: "flex-1" }),
-      h(MomentActions, { m, open: moreFor === m.id, setOpen: v => setMoreFor(v ? m.id : null), onLike: () => onLikeMoment(m.id), onComment: () => { setCommenting(m.id); setCReply(null); setCText(""); },
-        onTop: onTopMoment && m.mine ? () => onTopMoment(m.id) : null, onDelete: onDelMoment ? () => setDelId(m.id) : null })),
+    // 挂件在时间上面（同首页那份）
     h(MomentRemindLine, { m, characters }),
     m.music ? h(MomentMusic, { music: m.music }) : null,
     m.zy ? h(MomentZy, { zy: m.zy }) : null,
     m.tarot ? h(MomentTarot, { tarot: m.tarot }) : null,
     m.chatShot ? h(MomentChatShot, { shot: m.chatShot }) : null,
     m.poll ? h(MomentPoll, { poll: m.poll, characters }) : null,
+    m.location ? h(MomentLoc, { place: m.location }) : null,
+    h("div", { className: "flex items-center gap-4 mt-2" },
+      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, typeof timeAgoOn === "function" ? timeAgoOn(m.ts, m.mine ? null : m.characterId) : timeAgo(m.ts)),
+      h("span", { className: "flex-1" }),
+      h(MomentActions, { m, open: moreFor === m.id, setOpen: v => setMoreFor(v ? m.id : null), onLike: () => onLikeMoment(m.id), onComment: () => { setCommenting(m.id); setCReply(null); setCText(""); },
+        onTop: onTopMoment && m.mine ? () => onTopMoment(m.id) : null, onDelete: onDelMoment ? () => setDelId(m.id) : null })),
     // 赞和评论收进同一个灰底框，跟微信一样：上面一行赞，一道细线，下面是评论（她 2026-11-15「回复做个框」）
     (momLikers(m, profile).length || (m.comments && m.comments.length)) ? h("div", { "data-wk": "mocomments", className: "mt-2.5 rounded-lg px-3 py-2", style: { background: wxGrey(t) } },
       momLikers(m, profile).length ? h("div", { className: "flex items-center gap-1.5", style: (m.comments && m.comments.length) ? { paddingBottom: 6, marginBottom: 4, borderBottom: "1px solid " + t.line } : undefined }, h(IHeart, { size: 12, color: t.accent, filled: true }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, momLikers(m, profile).map(x => momentDisplayName(characters, x)).join("、"))) : null,
@@ -13148,7 +13164,7 @@ function ChatThread({
       m.role !== "user" && charAvEl(),
       h(UnblockReqCard, { m: m, character: character, onRespond: onRespondUnblock, onRetry: onSendUnblockReq ? (x => onSendUnblockReq(x.plea || "", x.cid)) : null, busy: !!sending }),
       m.role === "user" && meAvEl());
-    if (m.kind === "recalled") return h("div", { key: i, className: "text-center my-2" }, h("button", { "data-wk": "note", "data-part": "recalled", onClick: () => setRecallView(m), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, ...plate() } }, cName + " 撤回了一条消息 · 点看"));
+    if (m.kind === "recalled") return h("div", { key: i, className: "text-center my-2" }, h(RecallPeek, { m, center: true, label: cName + " 撤回了一条消息", btnStyle: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, ...plate() } }));
     // 沉默权：TA 看了没回——一行居中灰斜体，已读不回本身就是态度
     if (m.kind === "silence") return h("div", { key: i, className: "text-center my-2" }, h("span", { "data-wk": "note", "data-part": "silence", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog, opacity: 0.8, ...plate() } }, cName + " 看了你的消息，没有回"));
     if (m.kind === "emote") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
@@ -22464,7 +22480,7 @@ function GroupThread({
       }
       // 只显示被引用的原话，不写「引用 XXX：」——是谁说的代码里有 replyToSenderName，
       // 界面上照旧只摆一句原文就够了（她 2026-08-24）
-    }, h("span", { "data-wk": "quoteicon" }, "❝ "), h("span", { "data-wk": "quotetext" }, m.replyTo)), m.recalled ? h("div", { className: "flex items-center", style: { gap: 10 } }, h(m.origText ? "button" : "div", { "data-wk": "note", "data-part": "recalled", onClick: m.origText ? () => setGRecallView(m) : undefined, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog, padding: "4px 2px" } }, (isU ? "你" : m.senderName || "对方") + " 撤回了一条消息" + (m.origText ? " · 点看" : "")),
+    }, h("span", { "data-wk": "quoteicon" }, "❝ "), h("span", { "data-wk": "quotetext" }, m.replyTo)), m.recalled ? h("div", { className: "flex items-center", style: { gap: 10 } }, h(RecallPeek, { m, label: (isU ? "你" : m.senderName || "对方") + " 撤回了一条消息", btnStyle: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog, padding: "4px 2px" } }),
       // 撤回手滑了能放回去（她 2026-11-17「搞个可以取消撤回」）：只给她自己撤的那条
       (isU || m.recalledTs) && onMsgAction ? h("button", { "data-wk": "recallundo", onClick: () => onMsgAction("unrecall", i), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, padding: "4px 2px" } }, "恢复") : null) : h("div", {
       onTouchStart: selMode ? undefined : () => startPress(i),

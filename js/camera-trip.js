@@ -119,6 +119,12 @@
     // 漂流相机：牛皮纸和冲洗店的暖橙；巡演：后台暗场里一束紫光；真人秀：综艺花字的亮粉亮黄
     drift: { bg: "#efe6d6", card: "#f8f2e7", ink: "#3b2f25", sub: "#8c7a66", accent: "#c8642a", grad: "linear-gradient(135deg,#e8873e 0%,#f2b45c 100%)", line: "rgba(59,47,37,.14)", soft: "rgba(200,100,42,.08)", inputBg: "transparent", glow: "rgba(200,100,42,.3)", shadow: "rgba(70,45,20,.35)", flat: true, dark: false,
       hero: "linear-gradient(135deg,#b8562a 0%,#e8873e 55%,#f2c46c 100%)" },
+    // 代言广告：高级品牌的黑白——象牙白底、墨黑字、一点香槟金（实色，不用渐变和荧光）
+    ad: { bg: "#f4f1ec", card: "#fff", ink: "#141414", sub: "#8a857d", accent: "#9a7b4f", grad: "#141414", line: "rgba(20,20,20,.12)", soft: "rgba(154,123,79,.08)", inputBg: "transparent", glow: "rgba(0,0,0,.25)", shadow: "rgba(40,30,20,.3)", flat: true, dark: false,
+      hero: "#141414" },
+    // 时装周：秀场的冷灰白和一点正红（实色）
+    fashion: { bg: "#eeeeec", card: "#fff", ink: "#111", sub: "#7d7d7a", accent: "#b3261e", grad: "#111", line: "rgba(17,17,17,.12)", soft: "rgba(179,38,30,.07)", inputBg: "transparent", glow: "rgba(0,0,0,.25)", shadow: "rgba(0,0,0,.3)", flat: true, dark: false,
+      hero: "#111" },
     // 巡演：复古红丝绒——酒红丝绒幕布、老剧院的铜金色灯（她 2026-12-01「这个配色好土啊」→ 挑了复古红丝绒）
     tour: { bg: "#170a0d", card: "rgba(255,255,255,.04)", ink: "#f2e6d8", sub: "rgba(242,230,216,.58)", accent: "#c9925a", grad: "#c9925a", line: "rgba(242,230,216,.12)", soft: "rgba(201,146,90,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
       hero: "#5a1622" },
@@ -235,7 +241,7 @@
       const go = () => {
         const stops = d.stops.filter(s => String(s.place || "").trim()).map(s => Object.assign({}, s, { sender: s.sender === "all" ? (d.ids.length > 1 ? "all" : d.ids[0]) : (d.ids.indexOf(s.sender) >= 0 ? s.sender : defSender()) }));
         if (!d.ids.length || !stops.length) { toast("至少一个人、一站"); return; }
-        const t = { id: "trip_" + Date.now().toString(36), ts: Date.now(), title: String(d.place || "").trim().slice(0, 20) || stops[0].place, ids: d.ids, meGo: !!d.meGo, remember: !!d.remember, stops: stops.map(s => Object.assign({}, s, { card: null })) };
+        const t = { id: "trip_" + Date.now().toString(36), ts: Date.now(), title: String(d.place || "").trim().slice(0, 20) || stops[0].place, ids: d.ids, meGo: !!d.meGo, remember: !!d.remember, wearLock: lockOf(d, d.ids.concat(d.meGo ? ["me"] : [])), stops: stops.map(s => Object.assign({}, s, { card: null })) };
         put([t].concat(trips)); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       return page("新的旅行", () => setDraft(null), [
@@ -250,6 +256,7 @@
           h("div", { style: { display: "flex", gap: 8, alignItems: "center" } }, h("span", { style: { fontSize: FS(12.5), width: 56, flexShrink: 0 } }, "记忆"),
             pill("记进记忆", d.remember, () => set({ remember: true }), "remember"), pill("不记", !d.remember, () => set({ remember: false }), "noremember")),
           h("div", { style: { fontSize: FS(10.5), color: SUB, marginTop: 8, lineHeight: 1.6 } }, "一起去：合照里有你，话是写给同行的你；记进记忆：每寄一站记一条，以后聊天TA记得去过。"))),
+        d.ids.length ? card("wear", "这一趟穿什么", "整趟一身；空着就照目的地和天气配", h(WearLock, { ids: d.ids.concat(d.meGo ? ["me"] : []), nameOf: id => id === "me" ? (props.meName || "我") : (names[id] || ""), value: d.wearLock, onChange: v => set({ wearLock: v }), closetOf: props.closetOf, leadId: d.ids[0] })) : null,
         card("where", "去哪儿", "景点、城市、随便一句，或者空着让 TA 们自己挑", h("div", null,
           inp(d.place, v => set({ place: v }), "写一个地方（空着＝TA 们自己挑）", "place", 2),
           h("button", { "data-wk": "tripbtn", "data-part": "plan", onClick: plan, style: { marginTop: 8, padding: "4px 0", border: "none", background: "transparent", color: GRAD, fontSize: FS(13), fontWeight: 600, opacity: busy ? .6 : 1, whiteSpace: "nowrap" } }, busy === "plan" ? "在排…" : "→ " + (d.stops.length ? "重新排一版" : "让 AI 排一版")),
@@ -267,7 +274,7 @@
               (d.ids.length > 1 ? [["all", "大家一起"]] : []).concat(d.ids.map(id => [id, names[id] || "?"])).map(([k, zh]) => h(React.Fragment, { key: k }, pill(zh, s.sender === k, () => setStop(i, { sender: k }), "sender")))),
             h("div", { style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 6, alignItems: "center" } }, h("span", { style: { fontSize: FS(11), color: SUB, flexShrink: 0 } }, "样子"),
               [["auto", "让TA挑"]].concat(STYLES.map(x => [x.id, x.zh])).map(([k, zh]) => h(React.Fragment, { key: k }, pill(zh, s.style === k, () => setStop(i, { style: k }), "style")))))),
-          h("button", { "data-wk": "tripbtn", "data-part": "addstop", onClick: () => set({ stops: d.stops.concat([{ place: "", plan: "", sender: defSender(), style: "auto" }]) }), style: { width: "100%", padding: "8px 0", border: "none", background: "transparent", color: PINK, fontSize: FS(12.5), fontWeight: 600 } }, "＋ 加一站")))
+          h("button", { "data-wk": "tripbtn", "data-part": "addstop", onClick: () => set({ stops: d.stops.concat([{ place: "", plan: "", sender: defSender(), style: "auto" }]) }), style: { width: "100%", padding: "8px 0", border: "none", background: "transparent", color: PINK, fontSize: FS(12.5), fontWeight: 600 } }, "＋ 加一站"), props.onPlanOne ? h("button", { "data-wk": "tripbtn", "data-part": "planone", disabled: !!busy, onClick: async () => { if (busy) return; setBusy("one"); try { const more = await props.onPlanOne("trip", d); set({ stops: (d.stops || []).concat(Array.isArray(more) ? more : [more]) }); } catch (e) { toast("没想出来：" + String(e && e.message || e).slice(0, 60)); } finally { setBusy(""); } }, style: { width: "100%", padding: "9px 0", marginTop: 6, border: "1px dashed rgba(127,127,127,.35)", borderRadius: 10, background: "transparent", color: "inherit", opacity: busy ? .6 : .85, fontSize: FS(12.5) } }, busy === "one" ? "在想…" : "✦ 让TA想几站") : null))
       ], big("出发", go, "go", !d.ids.length || !d.stops.some(s => String(s.place || "").trim())));
     }
 
@@ -390,6 +397,23 @@
   window.CameraTrip = CameraTrip;
   window.CameraTrip.STYLES = STYLES;
   // 第三人称短篇（她 2026-12-01「能不能支撑多写点」）：旅行一站、巡演一站、真人秀一期、漂流相机一张各一段；平时只露前三行，点开看全文，不把照片挤下去
+  // 整趟一身（她 2026-12-03「做吧 整趟一身」）：上镜的每个人后面一格，空着让模型照场合配，填了这一趟每张都穿这身；
+  //   能自己写，也能从这个人的衣柜里挑。旅行、漂流相机、真人秀三处开局共用这一个
+  // 存的时候只留这一趟真上镜的人那几格
+  const lockOf = (d, ids) => { const o = {}; Object.keys((d && d.wearLock) || {}).forEach(id => { const t = String(d.wearLock[id] || "").trim(); if (t && (ids || []).indexOf(id) >= 0) o[id] = t; }); return o; };
+  function WearLock({ ids, nameOf, value, onChange, closetOf, leadId, ink, sub, line }) {
+    const v = value || {}, list = (ids || []).filter(Boolean);
+    if (!list.length) return null;
+    const put = (id, t) => { const n = Object.assign({}, v); if (String(t || "").trim()) n[id] = String(t).slice(0, 80); else delete n[id]; onChange(n); };
+    return h("div", { "data-wk": "wearlock" }, list.map(id => { const cl = typeof closetOf === "function" ? closetOf(id, leadId) : [];
+      return h("div", { key: id, "data-wk": "wearlockrow", style: { display: "flex", alignItems: "center", gap: 8, padding: "5px 0", borderBottom: "1px solid " + (line || "rgba(127,127,127,.18)") } },
+        h("span", { style: { flexShrink: 0, minWidth: 48, maxWidth: 88, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: FS(12.5), color: sub || SUB } }, nameOf(id)),
+        h("input", { "data-wk": "wearlockinput", value: v[id] || "", placeholder: "空着就照场合配", onChange: e => put(id, e.target.value),
+          style: { flex: 1, minWidth: 0, minHeight: 36, border: "none", background: "transparent", outline: "none", fontSize: FS(13), color: ink || INK } }),
+        cl.length ? h("select", { "data-wk": "wearlockcloset", value: "", onChange: e => { if (e.target.value) put(id, e.target.value); },
+          style: { flexShrink: 0, maxWidth: 92, minHeight: 36, border: "1px solid " + (line || "rgba(127,127,127,.3)"), borderRadius: 8, background: "transparent", fontSize: FS(12), color: sub || SUB } },
+          h("option", { value: "" }, "衣柜"), cl.map((x, i) => h("option", { key: i, value: x }, x.length > 18 ? x.slice(0, 18) + "…" : x))) : null); }));
+  }
   function StoryFold({ th, text, label, wk, ink, bg }) {
     const [open, setOpen] = useState(false);
     if (!String(text || "").trim()) return null;
@@ -400,5 +424,5 @@
       h("div", { style: { fontSize: FS(11), color: (th.accent || PINK), marginTop: 6, textAlign: "right" } }, open ? "收起" : "展开全文"));
   }
 
-  window.CameraTrip.kit = { StoryFold, useBusy, useLiveList, saveLive,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
+  window.CameraTrip.kit = { StoryFold, WearLock, lockOf, useBusy, useLiveList, saveLive,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
 })();

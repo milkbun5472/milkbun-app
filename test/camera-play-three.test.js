@@ -95,7 +95,7 @@ test("每个人穿什么：写画面时写 wear、按人送进生图；旅行不
     const a = app.indexOf("  const " + f + " = async"), b = app.indexOf("\n  const ", a + 10), body = app.slice(a, b);
     assert.ok(body.indexOf('camWearSpec(') >= 0 && body.indexOf('"' + how + '")') >= 0, f);
   }
-  const t = app.slice(app.indexOf("  const tripCard = async")); assert.match(t.slice(0, 6000), /camApplyWear\(cast\.map\(x => \(\{ \.\.\.x, closet: "" \}\)\), camWearOf\(d\)\)[\s\S]{0,200}costume: true/);
+  const t = app.slice(app.indexOf("  const tripCard = async")); assert.match(t.slice(0, 6000), /camApplyWear\(cast\.map\(x => \(\{ \.\.\.x, closet: "" \}\)\), camWithLock\(camWearOf\(d\), trip\.wearLock, uName\)\)[\s\S]{0,200}costume: true/   /* 2026-12-03 开局定了的那几个人整趟一身（camWithLock）*/);
   assert.match(app, /tour\.costumes \|\| \[\]\)\.map\(x => \(\{ who: x\.who, outfit: x\.look \}\)\)/);
   assert.match(story, /card\("costumes", "台上造型"/);
 });
