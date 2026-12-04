@@ -24371,7 +24371,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const uc = ((((phonesRef.current || {})[char.id] || {}).wechat || {}).userContact) || {};
       add(uc.remark); add(uc.name);
     } catch (e) {}
-    const _relKeep = (characters || []).filter(o => o && o.id !== char.id && ((o.npc && o.ownerId === char.id) || rels[char.id + "->" + o.id] || rels[o.id + "->" + char.id]))
+    // 人设里写着对方的也算认识（群友 2026-12-04：亲兄弟俩一起拉进群以后，两人的私聊再刷就没了——兄弟只写在人设里，没在「关系」里连线）
+    const _knows = (a, b) => { const n = String((b && b.name) || "").trim(); return n.length >= 2 && String([(a && a.persona) || "", (a && a.description) || "", (a && a.appearance) || ""].join("\n")).indexOf(n) >= 0; };
+    const _relKeep = (characters || []).filter(o => o && o.id !== char.id && ((o.npc && o.ownerId === char.id) || rels[char.id + "->" + o.id] || rels[o.id + "->" + char.id] || _knows(char, o) || _knows(o, char)))
       .reduce((acc, o) => acc.concat([o.name, o.remark, netOf(o)]), []).filter(Boolean);
     phoneWechatActual(char).forEach(c => {
       // ⚠️群里那几个【真人】要收进来（她 2026-09-03 报：陆闻出现两次，一个真的一个假的）。
