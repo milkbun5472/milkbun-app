@@ -24,3 +24,9 @@ test("场照评论每张换一个人写、摆出前几条（她 2026-12-04「每
   assert.match(app, /写的人是" \+ COS_FAN_VOICES\[Math\.floor\(Math\.random\(\) \* COS_FAN_VOICES\.length\)\]/);
   assert.match(app, /前几张底下已经有的评论：/);
 });
+test("cos 发型不被拉回：外貌、人设、身份锁都写明例外，最后再说一遍（她 2026-12-04）", () => {
+  assert.match(eng, /这一张 cos 例外：发型、发色、发饰、瞳色和衣着照 cos 的角色/);
+  assert.match(eng, /这一张 cos：发型、发色、发饰、瞳色照 cos 的角色，不算改了身份/);
+  assert.match(eng, /【最后确认·cos 还原】/);
+  assert.match(eng, /const cosing = opts && opts\.cosplay && \/\^cos \/\.test/);
+});

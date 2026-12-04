@@ -7126,7 +7126,7 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 外貌提前（她 2026-10-05：「要不要把外貌移前一点」）：原来单人照的外貌排在手、体态、身体锁、人设那一长串后面，
   //   提示词一长就被稀释。单人照挪到画风后面第一句；双人／多人照按名字对应参考图，仍在下面各自那一段里写。
   const soloLook = !(kind === "duo" || multi) && char.appearance && char.appearance.trim();
-  if (soloLook) parts.push("【「" + cName + "」长什么样·务必贴合】" + char.appearance.trim() + "。");
+  if (soloLook) parts.push("【「" + cName + "」长什么样·务必贴合】" + char.appearance.trim() + "。" + (opts && opts.cosplay ? "（这一张是 cos：发型、发色、发饰、瞳色不照这里，照 cos 的角色。）" : ""));
   // 银发、紫瞳、兽耳这些：写实照片里也是设定，不许被「真人常见」拉回黑发黑眼
   // cos 的那一张（她 2026-12-04「漫展没锁发型发饰眼睛颜色啥的吧 cos肯定得还原角色」）：发色、瞳色照 cos 的角色，不照本人设定
   const cosplay = !!(opts && opts.cosplay);
@@ -7153,11 +7153,11 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // IF 卡（她 2026-11-08：群里古风想要长发，有的画得出有的画不出）：发型跟着这一张的主题走，发色、五官照旧锁
   if (cosplay) parts.push("【这一张是 cosplay·还原角色】发型、发色、刘海、发饰、瞳色（戴美瞳）、妆面、耳朵尾巴这类配件，一律照 cos 的那个角色的原作还原，写在下面各人的服装里；跟参考照、外貌设定里本人的发型发色瞳色不一样也照 cos 来。只有脸、五官、脸型、体型是这个人本人的，认得出是他。");
   else if (opts && opts.hairFree) parts.push("【这一张的发型】发型（长短、束法、刘海）照这一张的场景和主题来，可以跟参考照不一样，比如古风就留长发或束发；发色、五官、脸型、瞳色还是照参考照和设定，不变。");
-  if (personaVisualSource) parts.push("【角色完整人设中的视觉事实】以下人设不是气氛建议；凡涉及年龄、性别、种族、身体特征、时代与衣着，均为必须遵守的 canon：" + personaVisualSource + "。");
+  if (personaVisualSource) parts.push("【角色完整人设中的视觉事实】以下人设不是气氛建议；凡涉及年龄、性别、种族、身体特征、时代与衣着，均为必须遵守的 canon" + (cosplay ? "（这一张 cos 例外：发型、发色、发饰、瞳色和衣着照 cos 的角色）" : "") + "：" + personaVisualSource + "。");
   const accessories = String(char.photoAccessories || "").trim();
   // cos 那一张不带：眼镜、耳钉这些会把角色还原搅掉
   if (accessories && !cosplay) parts.push("【随身不摘的东西·每张都要有】" + (kind === "duo" || multi ? "「" + cName + "」" : "人物") + "身上始终带着：" + accessories + "。它们与换不换衣服无关,不因场景、季节或服装变化而消失或改动;戴的位置、数量、款式每张保持一致。");
-  if (visualCanon) parts.push("【最高优先级·身份锁】" + visualCanon + "。年龄、性别、种族、体型与身体特征不得擅自补全、成熟化、女性化、男性化或随机改变。");
+  if (visualCanon) parts.push("【最高优先级·身份锁】" + visualCanon + "。年龄、性别、种族、体型与身体特征不得擅自补全、成熟化、女性化、男性化或随机改变。" + (cosplay ? "这一张 cos：发型、发色、发饰、瞳色照 cos 的角色，不算改了身份。" : ""));
   if (isMinor) parts.push("【未成年人安全与解剖硬锁】这是儿童／未成年角色：必须呈现明确、自然、符合设定年龄的儿童身体比例和第二性征；穿着完整、姿态与镜头完全非性化，禁止成人化、性感化、胸部曲线、乳沟或夸张身体特征。" + (isBoy ? "该角色是男孩／男童：胸廓必须是自然平坦的男童胸廓，绝对不能生成女性乳房或胸部隆起。" : "") + "即使参考图或场景有歧义，也以儿童身份锁为准。");
   // —— 主体人物 ——
   // 合影点名单（v53.85）：opts.cast = [{name, appearance, outfit}]，顺序【必须】等于参考图顺序。
@@ -7184,7 +7184,9 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
       + (noRefIdx.length ? noRefIdx.map(i => names[i]).join("、") + "没有参考图，照下面写的外貌画，别借用任何一张参考图的脸。" : ""));
     cast.forEach((x, i) => {
       const ap = String(x.appearance || "").trim();
-      if (ap) parts.push(names[i] + "的外貌（务必贴合）：" + ap + "。");
+      // cos 那一张：出 cos 的人（衣服写着 cos）发型发色瞳色照角色；跟着逛的她照常
+      const cosing = opts && opts.cosplay && /^cos /.test(String(x.outfit || ""));
+      if (ap) parts.push(names[i] + "的外貌（务必贴合）：" + ap + "。" + (cosing ? "（这一张是 cos：发型、发色、发饰、瞳色不照这里，照 cos 的角色。）" : ""));
     });
     cast.forEach((x, i) => {
       // 多人照里每个人的衣服锁：outfit（这一张写好的）或 photoOutfit（角色设置里锁死的），跟单人照同一个字段（她 2026-12-01「这些他们的服饰！怎么选的」）
@@ -7375,6 +7377,8 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 小剧场（cinematic）那张的动作由剧情那一格写死了，不再另掷。
   if (kind === "duo" && !multi && !opts.cinematic && !opts.editorial) parts.push(opts.poseLine || photoDuoPoseLine(opts.shotSeed));
   parts.push("画面干净真实，不要任何文字/水印/logo/相框/贴纸边框。");
+  // cos 那一张最后再说一遍（她 2026-12-04「有时候生图还是会恢复原来的发型」）：前面外貌、人设、身份锁都写着本人的发型发色，排在后面的赢
+  if (cosplay) parts.push("\n【最后确认·cos 还原】每个出 cos 的人：发型、发色、刘海、发饰、瞳色照 cos 的角色画（假发、美瞳），不要画成参考照里本人的发型发色；脸还是本人的脸。");
   // opts.lead：管【整张图长什么样】的那一句（胶片条三格、四宫格）放在最前面——
   //   原来夹在「场景/正在做什么」里、排在三十几条规矩后面，gpt 出图常常没读到，三格只回一张（她 2026-10-16）。
   if (opts.lead) parts.unshift(String(opts.lead).trim() + "\n");
