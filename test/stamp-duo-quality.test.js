@@ -8,8 +8,8 @@ console.log("ok");
 const n = app.split("stampDuoAngle()").length - 1;
 assert(n >= 3, "三处双人都要挂两张脸那一格：" + n);
 assert(app.includes('(povShot ? "" : stampDuoAngle())'), "她的视角（只露她的手）不要求两张脸");
-const fsrc = app.slice(app.indexOf("const STAMP_DUO_ANGLES = ["), app.indexOf("STAMP_DUO_ANGLES.length)];") + 26);
+const fsrc = app.slice(app.indexOf("const STAMP_DUO_AXES = ["), app.indexOf("跟这一刻的事对不上就照这一刻来。\";") + 18);
 const fn = new Function(fsrc + "; return stampDuoAngle;")();
 const seen = new Set(); for (let i = 0; i < 200; i++) { const t = fn(); assert(/谁都不能只是背影或后脑勺/.test(t)); seen.add(t); }
-assert(seen.size >= 4, "机位要有变化");
+assert(seen.size >= 150, "机位要有几十种以上的组合，不是固定几种：" + seen.size);
 console.log("ok2");
