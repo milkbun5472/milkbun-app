@@ -11,6 +11,22 @@ function streamLearned(p) { try { const a = typeof loadJSON === "function" ? loa
 function streamOffFor(p) { return !!(p && (p.streamMode === "off" || streamLearned(p))); }
 function streamLearnOff(p) { try { const a = (typeof loadJSON === "function" && loadJSON("x_noStream", [])) || []; const k = streamKey(p); if (Array.isArray(a) && a.indexOf(k) < 0 && typeof saveJSON === "function") saveJSON("x_noStream", a.concat([k]).slice(-50)); } catch (e) {} }
 function streamForget(p) { try { const a = (typeof loadJSON === "function" && loadJSON("x_noStream", [])) || []; if (typeof saveJSON === "function") saveJSON("x_noStream", (Array.isArray(a) ? a : []).filter(k => k !== streamKey(p))); } catch (e) {} }
+// 流式当【传输方式】用，不只是为了打字机效果（她 2026-12-04：聊天回复一直「请求超时」，
+//   调用记录上耗时正好 180.0 秒——那是总时限闸门掐的，不是网断了）。
+//   「一次给完」要整段写完才回第一个字节，思考型模型先在心里想几分钟，想＋写必须全挤进那个
+//   总时限，所以输出短的来得及、长的次次挂，看着就是「有时候好有时候不好」。
+//   流式的判据是「多久没有新东西来」，中途一直有字就不算断，写多久都行——她那张调用记录里
+//   同一条线路同一个模型，走流式的日记 60.3 秒写完 14,358 字，一次给完的聊天顶满 180 秒挂掉。
+//   所以调用方没要增量也照走流式：引擎自己收完，再一次性把整段交回去，调用方拿到的东西一模一样。
+// ⚠️只在这一处判（施工规则/one-public-mechanism）：单聊、群聊、线下、通话、日记、情侣空间留言
+//   全部从 callAI 过；各写一份的话下次只改得动其中一处。
+//   想单独退回一次给完：线路上手动「关掉」流式，或 opts.streamTransport = false。
+function streamOk(p, opts) {
+  if (opts && opts.streamTransport === false) return false;
+  // ⚠️这里不许判 opts.stream === false：调用方传 false 的意思是「我不要增量回调」，
+  //   不是「不许走流式」。聊天那一枪就是 stream: _engineerChat，普通角色恒为 false。
+  return !!(opts && (opts.stream || opts.onDelta)) || routeCanStream(p);
+}
 function routeCanStream(p) {
   if (!p || typeof p !== "object") return false;
   if (typeof streamOffFor === "function" && streamOffFor(p)) return false;
@@ -584,7 +600,15 @@ async function pumpSSE(r, opts, consume, hooks) {
   //   有的中转那段时间一个字节都不发，长文想上两三分钟很常见——那不是断线。开头只来几个小包（role、空 delta）也还算没开始；
   //   真流起来（收过 2KB 以上）以后照旧 90 秒判断线
   //   ⚠️只给写长文的那几枪（LONG_WRITE，总时限给到 5 分钟以上的）；平时聊天回一句，中转真断了还是 90 秒就报，不让人干等 5 分钟
-  const FIRST_SILENCE_MS = (opts && opts.streamFirstSilenceMs) || (opts && opts.timeout >= 300000 ? 300000 : SILENCE_MS);
+  // 首字节这一段分两种人（她 2026-12-04）：通话那种边收边念的有人正听着，断了要早点说，照旧 90 秒；
+  //   缓冲着收、收完才一次性拼气泡的那几枪没人盯着增量，思考型模型想的那几分钟一个字都不吐，
+  //   90 秒会把「还在想」错判成「断线」——给到 3 分钟。真流起来（收过 2KB）以后两种都照旧 90 秒。
+  const _liveDelta = !!(opts && typeof opts.onDelta === "function");
+  // 调用方自己点了名多久算断（streamSilenceMs），就连首字节也听它的——不许在它头上再加一道下限。
+  const _saidSilence = !!(opts && opts.streamSilenceMs);
+  const FIRST_SILENCE_MS = (opts && opts.streamFirstSilenceMs)
+    || (opts && opts.timeout >= 300000 ? 300000
+      : (_liveDelta || _saidSilence ? SILENCE_MS : Math.max(SILENCE_MS, 180000)));
   let gotBytes = 0;
   const TOTAL_MS = (opts && opts.streamTotalMs) || 600000;
   const t0 = Date.now();
@@ -1450,7 +1474,7 @@ async function callAIOnce(p, system, messages, opts) {
     //   必须等整条写完才一起吐出来，于是前十几秒是纯黑屏，而中转站一秒就开始蹦字。
     //   带工具时不走流式：functionCall 的参数在 SSE 里是一片片的 delta，要自己按 index 拼，
     //   拼错就是调错工具——跟 openai 那条路同一个取舍。工具回合也照样走一次性接口。
-    const gWantStream = !!(opts && (opts.stream || opts.onDelta)) && !gTools && !(typeof streamOffFor === "function" && streamOffFor(p));
+    const gWantStream = streamOk(p, opts) && !gTools && !(typeof streamOffFor === "function" && streamOffFor(p));
     let _gStreamTried = false, _gStreamGot = false;
     const postGemini = async (stream) => {
       const gBody = {
@@ -1588,7 +1612,7 @@ async function callAIOnce(p, system, messages, opts) {
     // 带工具时【强制不走流式】：tool_calls 在 SSE 里是一片片的 delta，要自己按 index
     // 拼函数名和参数，拼错就是调错工具。这条路上只有工程师那条线和通话在用流式，
     // 而那两处本来就不发工具——不值当为它去啃一套增量拼装。
-    const wantStream = !noStream && !!(opts && opts.stream) && !(_mcpTools && _mcpTools.length) && !(typeof streamOffFor === "function" && streamOffFor(p));
+    const wantStream = !noStream && streamOk(p, opts) && !(_mcpTools && _mcpTools.length) && !(typeof streamOffFor === "function" && streamOffFor(p));
     if (wantStream) _streamTried = true;
     const body = { model, max_tokens: maxTokens, messages: [{ role: "system", content: system }, ...wireMessages], ...(wantStream ? { stream: true, stream_options: { include_usage: true } } : {}) };
     if (withTemp) body.temperature = temp;
@@ -1601,6 +1625,11 @@ async function callAIOnce(p, system, messages, opts) {
     }, reqTimeout);
     if (wantStream && /text\/event-stream/i.test(r.headers.get("content-type") || "")) {
       let text = "", usage = null, error = null, sseModel = "", streamDone = false, finishAt = 0, finishReason = "stop";
+      // 思考链也要边收边攒（她 2026-12-04 开了全局流式之后）：一次给完那条路是从
+      //   message.reasoning_content / reasoning / thinking 里捞的，流式这边同样三个字段名都认，
+      //   收完照原样挂回 message 上，下面那段捞思考链的代码一个字都不用改（施工规则/one-public-mechanism）。
+      //   ⚠️少收这一份的话，开了流式＝「思考链这条线路突然没有了」。
+      let rzn = "", rznKey = "";
       const consume = line => {
         if (streamDone || !line.startsWith("data:")) return;
         const raw = line.slice(5).trim();
@@ -1615,6 +1644,12 @@ async function callAIOnce(p, system, messages, opts) {
           // v56.26 GPT-Live：调用方给了 onDelta 就边收边喂（通话逐句 TTS 抢跑用）；回调炸了不拦流
           try { if (opts && typeof opts.onDelta === "function") opts.onDelta(choice.delta.content, text); } catch (e) {}
         }
+        if (choice && choice.delta) {
+          const dk = choice.delta.reasoning_content != null ? "reasoning_content"
+            : choice.delta.reasoning != null ? "reasoning"
+            : choice.delta.thinking != null ? "thinking" : "";
+          if (dk) { rzn += String(choice.delta[dk] || ""); if (!rznKey) rznKey = dk; }
+        }
         if (event.usage) usage = event.usage;
         if (event.model && !sseModel) sseModel = String(event.model);
       };
@@ -1623,7 +1658,9 @@ async function callAIOnce(p, system, messages, opts) {
         stop: () => streamDone,
         tail: () => finishAt ? Math.max(0, 1000 - (Date.now() - finishAt)) : null
       });
-      return error ? { error } : { choices: [{ message: { content: text }, finish_reason: finishReason }], usage: usage || {}, model: sseModel };
+      const _sseMsg = { content: text };
+      if (rzn && rznKey) _sseMsg[rznKey] = rzn;
+      return error ? { error } : { choices: [{ message: _sseMsg, finish_reason: finishReason }], usage: usage || {}, model: sseModel };
     }
     return await readAIJSON(r);
   };

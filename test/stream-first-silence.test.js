@@ -1,7 +1,11 @@
 // 群友 2026-11-27：同人文「流式回复中途静默超过 90 秒」——思考型模型正文开始前先想很久，那段不算断线
 const assert = require("node:assert/strict"), fs = require("fs");
 const eng = fs.readFileSync("js/engine.js", "utf8");
-assert.match(eng, /const FIRST_SILENCE_MS = \(opts && opts\.streamFirstSilenceMs\) \|\| \(opts && opts\.timeout >= 300000 \? 300000 : SILENCE_MS\);/, "只有写长文的多等");
+// 她 2026-12-04 起流式是全局的传输方式，首字节这一段分两种人：通话那种边收边念的有人正听着，
+//   照旧 90 秒就报；缓冲着收、收完才拼气泡的那几枪没人盯着，思考型模型想的那几分钟一个字都不吐，给 3 分钟。
+assert.match(eng, /const _liveDelta = !!\(opts && typeof opts\.onDelta === "function"\)/, "分不出有没有人正听着");
+assert.match(eng, /_liveDelta \|\| _saidSilence \? SILENCE_MS : Math\.max\(SILENCE_MS, 180000\)/, "缓冲着收的那几枪没给够首字节时间");
+assert.match(eng, /opts && opts\.timeout >= 300000 \? 300000/, "写长文那几枪照旧多等");
 assert.match(eng, /const LONG_WRITE = Object\.freeze\(\{ timeout: 600000, stream: true \}\);/, "长文那几枪的总时限够格");
 assert.match(eng, /grace != null \? grace : \(gotBytes > 2048 \? SILENCE_MS : FIRST_SILENCE_MS\)/);
 assert.match(eng, /gotBytes \+= \(chunk\.value && chunk\.value\.length\) \|\| 0;/);
