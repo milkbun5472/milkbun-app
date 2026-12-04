@@ -398,7 +398,7 @@
           t.ids.map(id => names[id]).filter(Boolean).join("、") + (t.meGo ? " 和你" : ""),
           n >= t.stops.length ? "走完了 · " + n + " 张明信片" : "收到 " + n + " / " + t.stops.length); })
         : empty("还没出过门，点下面开始第一趟")
-    ], big(loadDraft() ? "接着排上次没出发的旅行" : "新的旅行", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], meGo: false, remember: true, place: "", stops: [] }), "new"));
+    ], big(loadDraft() ? "接着排上次没出发的旅行" : "新的旅行", () => setDraft(loadDraft() || { ids: [], meGo: false, remember: true, place: "", stops: [] }), "new"));
   }
   function JImg({ k }) { const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null; return url ? h("img", { src: url, style: { display: "block", width: "100%", aspectRatio: "1", objectFit: "cover" } }) : h("div", { style: { aspectRatio: "1", background: "#f1e4ea" } }); }
   function TripThumb({ k }) {

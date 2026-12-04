@@ -277,7 +277,7 @@
         return item(m.id, "movieitem", () => setOpenId(m.id), h("div", { style: { width: 54, height: 80, borderRadius: 8, overflow: "hidden", flexShrink: 0, background: "#1a1418", boxShadow: "0 6px 14px -6px rgba(0,0,0,.6)" } }, m.posterKey ? h(Img, { k: m.posterKey, style: { height: "100%", objectFit: "cover" } }) : null),
           "《" + m.title + "》", m.ids.map(nameOf).filter(Boolean).join("、") + " 主演", n >= m.scenes.length ? "杀青 · " + n + " 场" : "拍了 " + n + " / " + m.scenes.length + " 场"); })
         : empty("还没拍过，点下面开一部")
-    ], big(loadDraft() ? "接着写上次没开拍的电影" : "新电影", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], brief: "", title: "", scenes: [], roles: [] }), "new"));
+    ], big(loadDraft() ? "接着写上次没开拍的电影" : "新电影", () => setDraft(loadDraft() || { ids: [], brief: "", title: "", scenes: [], roles: [] }), "new"));
   }
 
   // ── 平行人生：一个世界一张，正面写真、背面那个世界的TA写给她的信 ──
@@ -440,7 +440,7 @@
         return item(t.id, "worlditem", () => setOpenId(t.id), h("div", { style: { width: 60, height: 80, borderRadius: 10, overflow: "hidden", flexShrink: 0, background: th.grad } }, c0 ? h(Img, { k: c0.imgKey, style: { height: "100%", objectFit: "cover" } }) : null),
           nameOf(t.charId), t.worlds.map(w => w.world).join(" · "), "去过 " + n + " / " + t.worlds.length); })
         : empty("还没有，点下面开始")
-    ], big(loadDraft() ? "接着想上次没出发的那一组" : "新的一组", () => setDraft(loadDraft() || { charId: chars[0] ? chars[0].id : "", brief: "", worlds: [] }), "new"));
+    ], big(loadDraft() ? "接着想上次没出发的那一组" : "新的一组", () => setDraft(loadDraft() || { charId: "", brief: "", worlds: [] }), "new"));
   }
   // ── 漂流相机／巡演／真人秀（她 2026-11-30「做吧宝宝 漂流相机和巡演 还有真人秀」）──
   //   跟电影、平行人生同一套壳：makeUI 那套白卡、useDraft 留草稿、图存 img_ 前缀、字一律过 TX；写字出图在 app.js（driftShot/tourStop/showEp…）
@@ -811,7 +811,7 @@
             t.finale ? h("div", { style: { fontSize: k.FS(13), fontWeight: 800, color: th.accent } }, "谢幕")
               : [h("div", { key: "n", style: { fontSize: k.FS(20), fontWeight: 900, lineHeight: 1 } }, n), h("div", { key: "t", style: { fontSize: k.FS(10.5), color: th.sub } }, "/ " + tot + " 站")])); })
         : empty("还没有，点下面开始")
-    ], big(loadDraft() ? "接着排上次没开演的巡演" : "新的巡演", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], meGo: false, brief: "", title: "", kind: "", stops: [] }), "new"));
+    ], big(loadDraft() ? "接着排上次没开演的巡演" : "新的巡演", () => setDraft(loadDraft() || { ids: [], meGo: false, brief: "", title: "", kind: "", stops: [] }), "new"));
   }
 
   // 真人秀：几个角色（她可以上）录一季恋综；一期一张剧照＋花字＋弹幕＋内心采访，最后告白夜各自选人
@@ -1022,7 +1022,7 @@
         return item(t.id, "showitem", () => setOpenId(t.id), h("div", { style: { width: 60, height: 80, borderRadius: 8, overflow: "hidden", flexShrink: 0, background: th.grad } }, e0 ? h(Img, { k: e0.done.imgKey, style: { height: "100%", objectFit: "cover" } }) : null),
           TX(t.title), genreOf(t) + " · " + t.ids.map(nameOf).join("、"), t.finale ? "录完了" : t.episodes.filter(e => e.done).length + " / " + t.episodes.length + " 期"); })
         : empty("还没有，点下面开始")
-    ], big(loadDraft() ? "接着策划上次没开录的那一季" : "新的一季", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], genre: "恋爱真人秀", brief: "", title: "", concept: "", episodes: [] }), "new"));
+    ], big(loadDraft() ? "接着策划上次没开录的那一季" : "新的一季", () => setDraft(loadDraft() || { ids: [], genre: "恋爱真人秀", brief: "", title: "", concept: "", episodes: [] }), "new"));
   }
   window.CameraDrift = CameraDrift;
   // 代言广告大片（她 2026-12-04「做吧」）：挑谁代言、写一句想代言什么（或者让TA自己定）→ 排出品牌、产品、几张广告、代言造型 →
@@ -1053,7 +1053,7 @@
     const put = l => { setList(l); storeL(KEY, l); };
     const { card, big, small, page, inp, empty, th } = k.makeUI({ page: "adpage", card: "adcard", btn: "adbtn" }, "ad");
     const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
-    const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], brief: "", brand: "", product: "", cat: "", title: "", shots: [], looks: [] });
+    const blank = () => ({ ids: [], brief: "", brand: "", product: "", cat: "", title: "", shots: [], looks: [] });
     const btn = (label, on, part, dis) => h("button", { "data-wk": "adbtn", "data-part": part, disabled: !!dis, onClick: on, style: { border: "none", background: "transparent", padding: "4px 0", color: th.accent, fontSize: k.FS(12.5), opacity: dis ? .5 : 1 } }, label);
 
     if (draft) {
@@ -1193,7 +1193,7 @@
     const put = l => { setList(l); storeL(KEY, l); };
     const { card, big, small, page, inp, empty, th } = k.makeUI({ page: "fashionpage", card: "fashioncard", btn: "fashionbtn" }, "fashion");
     const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
-    const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], brief: "", house: "", season: "", city: "", title: "", theme: "", looks: [] });
+    const blank = () => ({ ids: [], brief: "", house: "", season: "", city: "", title: "", theme: "", looks: [] });
     const btn = (label, on, part, dis) => h("button", { "data-wk": "fashionbtn", "data-part": part, disabled: !!dis, onClick: on, style: { border: "none", background: "transparent", padding: "4px 0", color: th.accent, fontSize: k.FS(12.5), opacity: dis ? .5 : 1 } }, label);
 
     if (draft) {
@@ -1357,7 +1357,7 @@
     const { card, pill, big, small, page, inp, empty, th } = k.makeUI({ page: "calpage", card: "calcard", btn: "calbtn" }, "cal");
     const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
     const y0 = new Date().getFullYear(), defYear = new Date().getMonth() >= 9 ? y0 + 1 : y0;
-    const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], brief: "", year: defYear, title: "", months: [] });
+    const blank = () => ({ ids: [], brief: "", year: defYear, title: "", months: [] });
     const [, bump] = useState(0);
     const hungId = () => { try { return (typeof loadJSON === "function" ? loadJSON("x_calHang", "") : "") || ""; } catch (e) { return ""; } };
     const setHung = id => { try { if (typeof saveJSON === "function") saveJSON("x_calHang", id); } catch (e) {} bump(x => x + 1); };
@@ -1490,7 +1490,7 @@
     const put = l => { setList(l); storeL(KEY, l); };
     const { card, big, small, page, inp, empty, th } = k.makeUI({ page: "paintpage", card: "paintcard", btn: "paintbtn" }, C.theme);
     const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
-    const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], brief: "", title: "", rooms: [] });
+    const blank = () => ({ ids: [], brief: "", title: "", rooms: [] });
     const btn = (label, on, part, dis) => h("button", { "data-wk": "paintbtn", "data-part": part, disabled: !!dis, onClick: on, style: { border: "none", background: "transparent", padding: "4px 0", color: th.accent, fontSize: k.FS(12.5), opacity: dis ? .5 : 1 } }, label);
     const cell = (v, on, ph, part, big2) => h("input", { "data-wk": "paintfield", "data-part": part, value: v || "", placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", background: "transparent", color: big2 ? th.ink : th.sub, fontSize: k.FS(big2 ? 15.5 : 12), fontWeight: big2 ? 700 : 400, padding: "3px 0" } });
 
@@ -1626,7 +1626,7 @@
     const put = l => { setList(l); storeL(KEY, l); };
     const { card, big, small, page, inp, empty, th } = k.makeUI({ page: "cospage", card: "coscard", btn: "cosbtn" }, "cos");
     const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
-    const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], where: "con", brief: "", con: "", title: "", cos: [] });
+    const blank = () => ({ ids: [], where: "con", brief: "", con: "", title: "", cos: [] });
     // 去哪拍（她 2026-12-04「明明出cos也可以拍外场大片」）
     const WHERE = [["con", "漫展", "场馆里逛、被围着拍、网友评论"], ["out", "外景约拍", "照原作找景，拍原作感的大片"], ["both", "都去", "白天漫展，傍晚外景"]];
     const whereZh = w => (WHERE.find(x => x[0] === (w || "con")) || WHERE[0])[1];
