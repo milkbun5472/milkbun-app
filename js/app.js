@@ -20917,13 +20917,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 要一起掉进一本书里，在书里过一段。" : "你要掉进一本书里，在书里过一段。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "进哪一本，照" + (many ? "你们各自" : "你") + "的性子、喜欢的东西和最近的日子来挑，是真实存在的书或者" + (many ? "你们" : "你") + "那个世界里有名的书。")
-        + "title 这一趟的名字；book 书名；author 作者；style 这本书画成什么样（几个字到一句：插画、版画、水墨、绘本之类的画法和色调），整趟都是这一种画法；"
+        + "title 这一趟的名字；book 书名；author 作者；"
         + "role 是" + (many ? "你们" : "你") + "在这本书里成了谁、什么身份（" + (many ? "几个人各是什么人，" : "") + "一句）；"
         + "chapters 是要经历的几段情节（三到五段），每段 scene 一句：书里的哪一幕，按书里的先后排，最后一段落在结局附近。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
-      schemaHint: "{\"title\":\"名字\",\"book\":\"书名\",\"author\":\"作者\",\"style\":\"画法\",\"role\":\"成了谁\",\"chapters\":[{\"scene\":\"书里的哪一幕\"}]}",
+      schemaHint: "{\"title\":\"名字\",\"book\":\"书名\",\"author\":\"作者\",\"role\":\"成了谁\",\"chapters\":[{\"scene\":\"书里的哪一幕\"}]}",
       plan: true, logFrom: "相机·入书策划"
     });
-    return { title: camT(d && d.title), book: camT(d && d.book), author: camT(d && d.author), style: camT(d && d.style), role: camT(d && d.role),
+    return { title: camT(d && d.title), book: camT(d && d.book), author: camT(d && d.author), style: "", role: camT(d && d.role),
       rooms: (Array.isArray(d && d.chapters) ? d.chapters : []).map(x => ({ painting: camT(x && x.scene), artist: "", style: "" })).filter(x => x.painting).slice(0, 6) };
   };
   const bookChapter = async (pt, idx) => {
@@ -20950,10 +20950,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const dn = (pt.rooms[idx] || {}).done; if (!dn) throw new Error("这一章还没走");
     const ids = paintIds(pt);
     let cast = camInFrame(ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
-    // 整本一种画法：popts.paint（照相馆挑画风那条路）；衣服跟着书里的年代和身份
-    const paint = pt.style || "《" + pt.book + "》的书中插画";
-    return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("在" + (pt.author ? pt.author + "的" : "") + "《" + pt.book + "》这本书里" + (pt.role ? "，成了" + pt.role : "") + "：" + camT(dn.scene) + "。整张像这本书里的一页插画：画法和色调照「" + paint + "」，书里的场景、年代和人物照这本书来，人物也用同样的画法画进去，衣服跟着书里的年代和身份走；脸还是这个人的脸，认得出来。", camT(dn.shot)),
-      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { paint: paint.slice(0, 40), closet: "", shotLine: "构图像书里一页整幅的插画，人物在书中那一幕里。" } });
+    // 拍成照片，不换画风（她 2026-12-04「穿书也要选画风吗 我感觉做普通照片会好耶」）：像在书里那个世界实拍的剧照；
+    //   场景、年代、衣服照这本书和他在书里的身份来，不拿衣柜
+    return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("在" + (pt.author ? pt.author + "的" : "") + "《" + pt.book + "》这本书的世界里" + (pt.role ? "，成了" + pt.role : "") + "：" + camT(dn.scene) + "。这是一张实拍照片，像在书里那个世界拍的电影剧照：场景、年代、陈设和身边的人照这本书来，衣服和打扮照书里的年代和他在书里的身份，光和构图像电影画面。", camT(dn.shot)),
+      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: Object.assign({ cinematic: true, closet: "" }, camShotOpts(camT(dn.shot))) });
   };
   const bookWrap = async (pt) => {
     const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;

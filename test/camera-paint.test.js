@@ -19,3 +19,8 @@ test("入书：一本书几章，跟进画共用一页（她 2026-12-04「入书
   assert.match(app, /logFrom: "相机·入书策划"/); assert.match(app, /chapters 是要经历的几段情节/);
   assert.match(st, /if \(isBook\) Object\.assign\(t, \{ book: d\.book, author: d\.author \|\| "", style: d\.style \|\| "", role: d\.role \|\| "" \}\);/);
 });
+test("入书拍成照片，不换画风（她 2026-12-04「我感觉做普通照片会好耶」）", () => {
+  const a = app.indexOf("const bookReshoot = async"), b = app.indexOf("const bookWrap = async", a);
+  assert.ok(a > 0 && !/paint:/.test(app.slice(a, b)), "入书不走 popts.paint");
+  assert.match(app.slice(a, b), /这是一张实拍照片/);
+});

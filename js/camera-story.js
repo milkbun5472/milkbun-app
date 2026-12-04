@@ -1467,15 +1467,15 @@
   // 进画（她 2026-12-04「做吧」）：挑谁进去、写一句想进哪种画（或者让TA挑）→ 排出几幅名画（画名、画家、画风，都能改）→
   //   一幅一幅进：先写字存下、再出图（那幅画的画风）；一幅一页：画框里的图、一张展签、在画里碰到了什么、写给你的一句、从哪儿出去 → 走出画廊写一封信
   // 进画和入书共用这一页（她 2026-12-04「入书可以」）：说法、颜色、画框换一套
-  const PAINT_CFG = { kind: "paint", zh: "进画", KEY: "x_camPaint", draftKey: "x_paintDraft", theme: "paint", idp: "pt_", imgp: "img_paint_", unit: "幅", what: "画", byZh: "画家", styleZh: "画风（流派、笔触、色调）", styleSub: "画风照每一幅",
+  const PAINT_CFG = { kind: "paint", zh: "进画", verb: "画", KEY: "x_camPaint", draftKey: "x_paintDraft", theme: "paint", idp: "pt_", imgp: "img_paint_", unit: "幅", what: "画", byZh: "画家", styleZh: "画风（流派、笔触、色调）", styleSub: "画风照每一幅",
     briefT: "想进哪种画", briefSub: "一位画家、一个流派、一种感觉都行，也可以空着让TA挑", defTitle: "画里走一趟", outTab: "出口", wrapT: "走出画廊以后", wrapBtn: "走出画廊", doneT: "出来了", newT: "进一趟画",
     heroBg: "#251f2c", heroK: "画 廊", heroT: "TA 掉进了画里", hero1: "一幅接一幅走过去，每一幅都是那幅画的画风。", hero2: "在画里碰到的事、写给你的一句，都挂在展签旁边。", cost: "挑画一次 · 每幅一次（一张图） · 出画廊一次", thumbBg: "#8a6d38",
     frame: { padding: 12, background: "#8a6d38", boxShadow: "inset 0 0 0 3px #c7a45c, inset 0 0 0 9px #6e5428, 0 22px 40px -22px rgba(0,0,0,.8)" } };
   // 入书：一页书——米黄纸边、一道书脊的阴影，不是画框
   //   一本书几章（她 2026-12-04「为啥是五本而不是一本选五个情节」）：rooms 是几章，painting＝这一章是书里的哪一幕；书名、作者、画法、成了谁记在整趟上
-  const BOOK_CFG = { kind: "book", zh: "入书", KEY: "x_camBook", draftKey: "x_bookDraft", theme: "book", idp: "bk_", imgp: "img_book_", unit: "章", what: "", byZh: "作者", styleZh: "画法", styleSub: "整本一种画法，按书里的先后走",
+  const BOOK_CFG = { kind: "book", zh: "入书", verb: "拍", KEY: "x_camBook", draftKey: "x_bookDraft", theme: "book", idp: "bk_", imgp: "img_book_", unit: "章", what: "", byZh: "作者", styleZh: "画法", styleSub: "按书里的先后走，每章一张剧照",
     briefT: "想进哪本书", briefSub: "点名一本书，或者说一类故事，也可以空着让TA挑", defTitle: "书里走一趟", outTab: "合上", wrapT: "合上书以后", wrapBtn: "合上书", doneT: "合上了", newT: "进一趟书",
-    heroBg: "#4a3a31", heroK: "书 页", heroT: "TA 掉进了书里", hero1: "掉进一本书里，一章一章走过去，结局可能被改掉。", hero2: "在书里成了谁、经历了什么，写给你的一句夹在书页里。", cost: "挑书一次 · 每章一次（一张图） · 合上书一次", thumbBg: "#e8dcc4",
+    heroBg: "#4a3a31", heroK: "书 页", heroT: "TA 掉进了书里", hero1: "掉进一本书里，一章一章走过去，结局可能被改掉。", hero2: "每章一张在书里那个世界拍的剧照，写给你的一句夹在书页里。", cost: "挑书一次 · 每章一次（一张图） · 合上书一次", thumbBg: "#e8dcc4",
     frame: { padding: 10, background: "#efe4cc", boxShadow: "inset 14px 0 18px -12px rgba(60,40,20,.45), 0 22px 40px -22px rgba(0,0,0,.7)", borderRadius: "2px 6px 6px 2px" } };
   function CameraBook(props) { return h(CameraPaint, Object.assign({}, props, { cfg: BOOK_CFG })); }
   function CameraPaint(props) {
@@ -1519,7 +1519,7 @@
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在挑…" : isBook ? (rooms.length ? "重新挑一本" : "让TA挑一本书") : rooms.length ? "重新挑几" + C.unit : "让TA挑几" + C.unit + C.what, plan, "plan", busy),
             h(ClearDraft, { th, wk: "paintbtn", show: ids.length || rooms.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft(Object.assign(blank(), { ids: [] })); } })))),
         isBook && (rooms.length || String(d.book || "").trim()) ? card("book", "这本书", "都能改", h("div", null,
-          bookField("书名", "book", "哪本书"), bookField("作者", "author", "作者"), bookField("画法", "style", "插画、版画、水墨、绘本……"), bookField("成了谁", "role", "在书里是什么人"))) : null,
+          bookField("书名", "book", "哪本书"), bookField("作者", "author", "作者"), bookField("成了谁", "role", "在书里是什么人"))) : null,
         rooms.length ? card("rooms", isBook ? "几段情节" : "要进的几" + C.unit + C.what, rooms.length + " " + C.unit + "，一" + C.unit + "一站；" + C.styleSub, h("div", null,
           h("input", { "data-wk": "painttitle", value: d.title || "", placeholder: "这一趟叫什么", onChange: e => set({ title: e.target.value }), style: { display: "block", width: "100%", boxSizing: "border-box", margin: "2px 0 8px", padding: "6px 0", border: "none", borderBottom: "1px solid " + th.line, outline: "none", background: "transparent", color: th.ink, fontSize: k.FS(16), fontWeight: 700 } }),
           rooms.map((x, i) => h("div", { key: i, "data-wk": "paintroomrow", style: { display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 0", borderTop: i ? "1px solid " + th.line : "none" } },
@@ -1551,9 +1551,9 @@
           if (old.done) delImgs([old.done.key]);
           scrollTopOf("paintpage");
           step = "图"; setBusy("r:" + i + ":img"); await shootImg(i);
-        } catch (e) { busyErr(toast, step === "写" ? "这一" + C.unit + "没进成" : "图没画成，字已经存好了，点底下「补画」再试")(e); } finally { setBusy(""); }
+        } catch (e) { busyErr(toast, step === "写" ? "这一" + C.unit + "没进成" : "图没" + C.verb + "成，字已经存好了，点底下「补" + C.verb + "」再试")(e); } finally { setBusy(""); }
       };
-      const reshoot = async i => { if (busy) return; setBusy("img:" + i); try { await shootImg(i); } catch (e) { busyErr(toast, "没重画成")(e); } finally { setBusy(""); } };
+      const reshoot = async i => { if (busy) return; setBusy("img:" + i); try { await shootImg(i); } catch (e) { busyErr(toast, "没重" + C.verb + "成")(e); } finally { setBusy(""); } };
       const wrap = async () => { if (busy) return; setBusy("wrap"); try { const r = await props.onPaintWrap(pt); patch(t => Object.assign({}, t, { wrap: { letters: r.letters, ts: Date.now() } })); setView("wrap"); } catch (e) { busyErr(toast, "没走出来")(e); } finally { setBusy(""); } };
       const del = () => confirmDo("删掉这一趟？", "图都会删掉（已经存到手机的不受影响）", async () => { await delImgs(pt.rooms.map(x => x.done && x.done.key)); put(loadL(KEY).filter(t => t.id !== pt.id)); setOpenId(null); setView(null); });
       return page(TX(pt.title), () => { setOpenId(null); setView(null); }, [
@@ -1582,11 +1582,11 @@
           dn && dn.note ? h("div", { "data-wk": "paintnote", style: { margin: "16px 6px 0", padding: "14px 16px", background: "#f6f1e6", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.8deg)", fontFamily: k.HAND, fontSize: k.FS(15.5), lineHeight: 1.7, whiteSpace: "pre-wrap" } }, TX(dn.note)) : null,
           dn && dn.exit ? h("div", { "data-wk": "paintexit", style: { marginTop: 14, fontSize: k.FS(12.5), color: th.sub, fontStyle: "italic", lineHeight: 1.7 } }, "出口　" + flat(dn.exit)) : null,
           dn ? h("div", { style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 10, flexWrap: "wrap" } },
-            btn(busy === "img:" + at || b0 === "r:" + at + ":img" ? "在画…" : dn.key ? "重画这一" + C.unit : "补画这一" + C.unit, () => reshoot(at), "reshoot", !!busy),
+            btn(busy === "img:" + at || b0 === "r:" + at + ":img" ? "在" + C.verb + "…" : dn.key ? "重" + C.verb + "这一" + C.unit : "补" + C.verb + "这一" + C.unit, () => reshoot(at), "reshoot", !!busy),
             btn(b0.indexOf("r:" + at + ":") === 0 ? "在重来…" : "这一" + C.unit + "重来", () => enter(at), "redo", !!busy),
             dn.key ? btn("存到手机", () => saveKey(dn.key, C.zh + "-" + (isBook ? flat(pt.book) + "-第" + (at + 1) + "章" : flat(rm.painting)), toast), "save") : null) : null) : null,
         h("div", { key: "del", style: { textAlign: "center", marginTop: 26 } }, btn("删掉这一趟", del, "delpaint"))
-      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, b0.indexOf("r:") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在画这一" + C.unit + "…" : "在写这一" + C.unit + "…（写好先存）") : (isBook ? "下一章：" + flat(pt.rooms[next].painting).slice(0, 20) : "下一" + C.unit + "：《" + flat(pt.rooms[next].painting) + "》")),
+      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, b0.indexOf("r:") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在" + C.verb + "这一" + C.unit + "…" : "在写这一" + C.unit + "…（写好先存）") : (isBook ? "下一章：" + flat(pt.rooms[next].painting).slice(0, 20) : "下一" + C.unit + "：《" + flat(pt.rooms[next].painting) + "》")),
           big(b0.indexOf("r:") === 0 ? "在里面…" : next ? "走进下一" + C.unit : "走进第一" + C.unit, () => enter(next), "enter", !!busy))
         : !pt.wrap ? big(busy === "wrap" ? "在往外走…" : C.wrapBtn, wrap, "wrap", !!busy)
         : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一趟走完了"));
