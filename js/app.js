@@ -20688,6 +20688,66 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const speeches = (Array.isArray(d && d.speeches) ? d.speeches : []).map(x => ({ who: camT(x && x.who) || c.name, line: camT(x && x.line) })).filter(x => x.line);
     return { speeches, speech: speeches.map(x => (who.length > 1 ? x.who + "：" : "") + x.line).join("\n"), letters, letter: letters.map(x => (who.length > 1 ? x.who + "：\n" : "") + x.text).join("\n\n") };
   };
+  // 代言广告大片（她 2026-12-01 记下、2026-12-04「做吧」）：TA 接了一个代言，一张一张拍品牌广告大片；
+  //   排代言一次（品牌、产品、这一季的主题、几张广告、每人一套代言造型）→ 每张先写字存下、再出图（巡演那样分步存）→ 收工一段片场花絮
+  const adPlan = async (ids, brief) => {
+    ids = Array.isArray(ids) ? ids : [ids];
+    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      instruction: (many ? who.join("、") + " 一起接了一个代言，是这个品牌这一季的代言人。" : "你接了一个代言，是这个品牌这一季的代言人。")
+        + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "代言什么，照" + (many ? "你们各自" : "你") + "的气质、所在的世界和平时的样子来定：什么品牌会找上" + (many ? "你们" : "你") + "。")
+        + "brand 品牌名；product 这一季主推的产品（具体到一样东西）；cat 品类（几个字）；title 这一季广告的主题名；"
+        + "shots 是这一季要拍的几张广告大片，每张 idea 一句：这张拍什么、什么感觉，几张之间各不一样；"
+        + "looks 是代言造型，每个代言人一套（who 名字，look 一两句：款式、颜色、材质、配饰），照品牌的调性和各人自己的风格来定，整季广告都穿这套。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"brand\":\"品牌\",\"product\":\"产品\",\"cat\":\"品类\",\"title\":\"主题名\",\"shots\":[{\"idea\":\"这张拍什么\"}],\"looks\":[{\"who\":\"名字\",\"look\":\"代言造型\"}]}",
+      plan: true, logFrom: "相机·代言策划"
+    });
+    return { brand: camT(d && d.brand), product: camT(d && d.product), cat: camT(d && d.cat), title: camT(d && d.title),
+      shots: (Array.isArray(d && d.shots) ? d.shots : []).map(x => ({ idea: camT(x && x.idea) })).filter(x => x.idea),
+      looks: (Array.isArray(d && d.looks) ? d.looks : []).map(x => ({ who: camT(x && x.who), look: camT(x && x.look) })).filter(x => x.who && x.look) };
+  };
+  const adIds = ad => Array.isArray(ad.ids) && ad.ids.length ? ad.ids : [];
+  // 一张广告：只写字（画面、分镜、入镜的人、广告语、一行产品文案、拍这张时片场的一件小事）；图由页面那头接着拍（adReshoot），各存一次
+  const adShot = async (ad, idx) => {
+    camNeedImg();
+    const ids = adIds(ad), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = ad.shots[idx] || {};
+    const before = ad.shots.slice(0, idx).filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.scene).slice(0, 60) + "；广告语「" + camT(x.done.headline) + "」").join("\n");
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      voice: true,
+      instruction: "品牌「" + ad.brand + "」（" + ad.cat + "）这一季的广告「" + ad.title + "」，主推「" + ad.product + "」，代言人是 " + who.join("、") + "。这是第 " + (idx + 1) + " 张，一共 " + ad.shots.length + " 张：" + (sh.idea || "") + "\n"
+        + "拍广告的是他们本人：平时什么样，在片场就是什么样，最近的日子也接得上。\n"
+        + (before ? "【前面几张】\n" + before + "\n" : "")
+        + "scene 是这张广告大片的画面（代言人在做什么、产品在哪儿、场景和光），shot 是它的分镜，inFrame 是入镜的人（名字数组）；"
+        + "headline 是印在这张广告上的广告语，一句、短，照这个品牌的调性；copy 是广告角落那一行小字的产品文案；"
+        + "bts 是拍这张的时候片场的一件小事，写给 " + uName + " 看的：" + (many ? "几个人之间、" : "") + "跟摄影师、跟这个产品、或者想到她的那一下，照" + (many ? "各人" : "你") + "的性子来。\n"
+        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"headline\":\"广告语\",\"copy\":\"产品文案\",\"bts\":\"片场的一件小事\"}",
+      logFrom: "相机·代言一张"
+    });
+    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), headline: camT(d && d.headline), copy: camT(d && d.copy), bts: camT(d && d.bts) };
+  };
+  // 一张广告的图：开拍和「重拍这张」共用。商业广告摄影：打光、构图干净、留出放品牌和广告语的位置，产品在画面里；穿排代言时定的那套
+  const adReshoot = async (ad, idx) => {
+    camNeedImg();
+    const dn = (ad.shots[idx] || {}).done; if (!dn) throw new Error("这一张还没写");
+    const ids = adIds(ad);
+    let cast = camInFrame(ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
+    cast = camApplyWear(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), (ad.looks || []).map(x => ({ who: x.who, outfit: x.look })));
+    return await castShotBlob(cast, camShotScene("品牌「" + ad.brand + "」" + ad.product + "的广告大片：" + camT(dn.scene) + "。这是一张商业广告摄影：专业打光、构图干净、质感高级，产品「" + ad.product + "」在画面里看得清；画面上方或一侧留出干净的空间放品牌名和广告语（图里不要写字）。穿的是这一季的代言造型。", camT(dn.shot)),
+      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { cinematic: true, closet: "", shotLine: "机位：广告摄影师在影棚或外景掌镜，代言人是画面主体、脸看得清，构图像杂志和户外广告牌上的品牌大片。" } });
+  };
+  // 收工：一段片场花絮，写给她
+  const adWrap = async (ad) => {
+    const ids = adIds(ad), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      voice: true,
+      instruction: "品牌「" + ad.brand + "」这一季的广告「" + ad.title + "」拍完了，代言人是 " + who.join("、") + "。这一季拍了：\n" + ad.shots.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.scene).slice(0, 60) + "；「" + camT(x.done.headline) + "」").join("\n")
+        + "\nnotes 是收工以后写给 " + uName + " 的话（who 名字，text 写的话）" + (many ? "：几个人各写各的一段" : "") + "：这一季拍下来怎么样、想跟她说什么，照" + (many ? "各人" : "你") + "平时说话的样子。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"notes\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
+      logFrom: "相机·代言收工"
+    });
+    return { notes: (Array.isArray(d && d.notes) ? d.notes : []).map(x => ({ who: camT(x && x.who) || c.name, text: camT(x && x.text) })).filter(x => x.text) };
+  };
   // 真人秀：几个角色（她也可以上）录一季综艺；题材她挑（她 2026-11-30「真人秀不一定只是恋综，可以自己选题材」）
   //   一期一张剧照＋花字＋弹幕＋内心采访＋一条匿名短信（发件人到最后一期才揭晓）；她上了节目可以先写这期打算怎么做；最后一期照题材收（恋综是告白夜，别的是决赛／颁奖／散伙）
   const showGenreOf = show => camT(show.genre) || "恋爱真人秀";
@@ -40855,7 +40915,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
      meName: userName(profile), meAvatar: profile && profile.avatarImage, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,

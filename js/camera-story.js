@@ -1023,7 +1023,154 @@
     ], big(loadDraft() ? "接着策划上次没开录的那一季" : "新的一季", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], genre: "恋爱真人秀", brief: "", title: "", concept: "", episodes: [] }), "new"));
   }
   window.CameraDrift = CameraDrift;
+  // 代言广告大片（她 2026-12-04「做吧」）：挑谁代言、写一句想代言什么（或者让TA自己定）→ 排出品牌、产品、几张广告、代言造型 →
+  //   一张一张拍：先写字存下、再出图；每张是一张广告海报（图上压品牌和广告语），能存成海报；拍完收工，一段写给她的话
+  async function adPosterBlob(imgKey, brand, headline, copy) {
+    const k = K(), blob = typeof idbImgGet === "function" ? await idbImgGet(imgKey) : null; if (!blob) throw new Error("这张图找不到了");
+    const u = URL.createObjectURL(blob), im = await k.loadImg(u); URL.revokeObjectURL(u); if (!im) return blob;
+    const W = im.naturalWidth, H = im.naturalHeight, pad = Math.round(W * 0.06), cv = document.createElement("canvas"), ctx = cv.getContext("2d");
+    cv.width = W; cv.height = H; ctx.drawImage(im, 0, 0);
+    const g = ctx.createLinearGradient(0, H * 0.55, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.55)"); ctx.fillStyle = g; ctx.fillRect(0, H * 0.55, W, H * 0.45);
+    ctx.fillStyle = "#fff"; ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = W * 0.01; ctx.textBaseline = "top";
+    ctx.font = "700 " + Math.round(W * 0.05) + "px 'Didot','Bodoni 72','Songti SC',serif"; ctx.textAlign = "center"; ctx.fillText(flat(brand).toUpperCase(), W / 2, pad);
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    const fs = Math.round(W * 0.055); ctx.font = "600 " + fs + "px 'Songti SC','Noto Serif SC',serif";
+    const rows = k.wrap(ctx, flat(headline), W - pad * 2), cfs = Math.round(W * 0.026);
+    const top = H - pad - (copy ? cfs * 1.8 : 0) - rows.length * fs * 1.3;
+    rows.forEach((r, i) => ctx.fillText(r, pad, top + (i + 1) * fs * 1.3 - fs * 0.3));
+    if (copy) { ctx.font = cfs + "px 'PingFang SC','Noto Sans SC',sans-serif"; ctx.globalAlpha = .85; ctx.fillText(k.wrap(ctx, flat(copy), W - pad * 2)[0] || "", pad, H - pad); ctx.globalAlpha = 1; }
+    return await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("没存下来")), "image/jpeg", 0.92));
+  }
+  function CameraAd(props) {
+    const k = K(), chars = props.characters || [], KEY = "x_camAd";
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
+    const [openId, setOpenId] = useState(null);
+    const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_adDraft", v => Array.isArray(v.ids) && (String(v.brief || "").trim() || (v.shots || []).length));
+    const [busy, setBusy] = K().useBusy(KEY);
+    const toast = m => props.toast && props.toast(m);
+    const put = l => { setList(l); storeL(KEY, l); };
+    const { card, big, small, page, inp, empty, th } = k.makeUI({ page: "adpage", card: "adcard", btn: "adbtn" }, "ad");
+    const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
+    const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], brief: "", brand: "", product: "", cat: "", title: "", shots: [], looks: [] });
+    const btn = (label, on, part, dis) => h("button", { "data-wk": "adbtn", "data-part": part, disabled: !!dis, onClick: on, style: { border: "none", background: "transparent", padding: "4px 0", color: th.accent, fontSize: k.FS(12.5), opacity: dis ? .5 : 1 } }, label);
+
+    if (draft) {
+      const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = d.ids || [];
+      const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]) });
+      const plan = async () => {
+        if (busy) return; if (!ids.length) { toast("先挑谁来代言"); return; } setBusy("plan");
+        try { const p = await props.onAdPlan(ids, d.brief); if (!p.shots.length) throw new Error("没想出来，再试一次"); set(p); }
+        catch (e) { busyErr(toast, "没排成")(e); } finally { setBusy(""); }
+      };
+      const setShot = (i, p) => set({ shots: d.shots.map((x, j) => j === i ? Object.assign({}, x, p) : x) });
+      const go = () => {
+        const shots = (d.shots || []).filter(x => String(x.idea || "").trim()); if (!ids.length || !shots.length || !String(d.brand || "").trim()) { toast("至少一个人、一个品牌、一张广告"); return; }
+        const t = { id: "ad_" + Date.now().toString(36), ts: Date.now(), ids, brief: d.brief, brand: d.brand, product: d.product || "", cat: d.cat || "", title: String(d.title || "").trim() || d.brand, looks: (d.looks || []).filter(x => String(x.look || "").trim()), shots: shots.map(x => ({ idea: x.idea, done: null })), wrap: null };
+        put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
+      };
+      const field = (label, v, key, ph) => h("div", { style: { display: "flex", alignItems: "center", gap: 10, padding: "6px 0", borderTop: "1px solid " + th.line } },
+        h("span", { style: { width: 52, flexShrink: 0, fontSize: k.FS(12), color: th.sub } }, label),
+        h("input", { "data-wk": "adfield", "data-part": key, value: v || "", placeholder: ph, onChange: e => set({ [key]: e.target.value }), style: { flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", color: th.ink, fontSize: k.FS(14.5), padding: "4px 0" } }));
+      return page("代言广告", () => setDraft(null), [
+        card("who", "谁来代言", "一个人，或者几个人一起", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "adone" })),
+        card("brief", "代言什么", "品牌、品类、一个感觉都行，也可以空着让TA自己定", h("div", null,
+          inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
+          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在谈…" : (d.shots || []).length ? "重新谈一个" : "让TA接一个代言", plan, "plan", busy),
+            h(ClearDraft, { th, wk: "adbtn", show: ids.length || (d.shots || []).length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft(Object.assign(blank(), { ids: [] })); } })))),
+        (d.shots || []).length || String(d.brand || "").trim() ? card("brand", "这一季", "都能改", h("div", null,
+          field("品牌", d.brand, "brand", "品牌名"), field("产品", d.product, "product", "主推的那一样"), field("品类", d.cat, "cat", "香水、腕表……"), field("主题", d.title, "title", "这一季广告叫什么"))) : null,
+        (d.shots || []).length ? card("shots", "要拍的几张", (d.shots || []).length + " 张，一张一张拍", h("div", null,
+          d.shots.map((x, i) => h("div", { key: i, "data-wk": "adshotrow", style: { display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 0", borderTop: i ? "1px solid " + th.line : "none" } },
+            h("span", { style: { width: 22, flexShrink: 0, fontSize: k.FS(13), fontWeight: 700, color: th.accent, paddingTop: 6 } }, String(i + 1).padStart(2, "0")),
+            h("div", { style: { flex: 1, minWidth: 0 } }, inp(x.idea, v => setShot(i, { idea: v }), "这张拍什么", "idea", 2)),
+            h("button", { "data-wk": "adbtn", "data-part": "delshot", "aria-label": "删掉这一张", onClick: () => set({ shots: d.shots.filter((_, q) => q !== i) }), style: { flexShrink: 0, border: "none", background: "transparent", color: th.sub, fontSize: k.FS(16), padding: "4px" } }, "×"))),
+          h("button", { "data-wk": "adbtn", "data-part": "addshot", onClick: () => set({ shots: d.shots.concat([{ idea: "" }]) }), style: { width: "100%", padding: "8px 0", border: "none", background: "transparent", color: th.accent, fontSize: k.FS(12.5), fontWeight: 600 } }, "＋ 加一张"))) : null,
+        (d.shots || []).length ? card("looks", "代言造型", "整季广告都穿这套", h("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
+          ids.map(id => { const nm = nameOf(id), ls = d.looks || [], q = ls.findIndex(x => x.who && (x.who.indexOf(nm) >= 0 || nm.indexOf(x.who) >= 0)), look = q >= 0 ? ls[q].look : "";
+            return h("div", { key: id, "data-wk": "adlook" }, h("div", { style: { fontSize: k.FS(12.5), fontWeight: 700, marginBottom: 2 } }, nm),
+              inp(look, v => set({ looks: q >= 0 ? ls.map((x, z) => z === q ? Object.assign({}, x, { look: v }) : x) : ls.concat([{ who: nm, look: v }]) }), "穿什么（空着就照品牌配）", "look", 2)); }))) : null
+      ], big("开拍", go, "go", !ids.length || !(d.shots || []).some(x => String(x.idea || "").trim()) || !String(d.brand || "").trim()));
+    }
+
+    const ad = list.find(t => t.id === openId);
+    if (ad) {
+      const ids = ad.ids || [], name = ids.map(nameOf).join("、"), next = ad.shots.findIndex(x => !x.done);
+      const patch = fn => put(loadL(KEY).map(t => t.id === ad.id ? fn(t) : t));
+      const fresh = () => loadL(KEY).find(t => t.id === ad.id) || ad;
+      const shootImg = async at => {
+        const blob = await props.onAdReshoot(fresh(), at), key = await putImg("img_ad_", blob); let old = null;
+        patch(t => Object.assign({}, t, { shots: t.shots.map((x, i) => { if (i !== at || !x.done) return x; old = x.done.key; return Object.assign({}, x, { done: Object.assign({}, x.done, { key }) }); }) }));
+        if (old) delImgs([old]);
+      };
+      // 拍第 at 张；拍过的就是整张重来。先写字存下，再出图——图没出来，字还在，底下点「补拍」
+      const shootAt = async at => {
+        const old = ad.shots[at]; if (busy || !old) return; let step = "写";
+        try {
+          setBusy("shot:" + at + ":text");
+          const r = await props.onAdShot(ad, at);
+          patch(t => Object.assign({}, t, { shots: t.shots.map((x, i) => i === at ? Object.assign({}, x, { done: Object.assign({ key: "", ts: Date.now() }, r) }) : x) }));
+          if (old.done) delImgs([old.done.key]);
+          scrollTopOf("adpage");
+          step = "图"; setBusy("shot:" + at + ":img"); await shootImg(at);
+        } catch (e) { busyErr(toast, step === "写" ? "这一张没拍成" : "图没拍成，字已经存好了，点底下「补拍」再试")(e); } finally { setBusy(""); }
+      };
+      const reshoot = async at => { if (busy) return; setBusy("img:" + at); try { await shootImg(at); } catch (e) { busyErr(toast, "没重拍成")(e); } finally { setBusy(""); } };
+      const wrap = async () => { if (busy) return; setBusy("wrap"); try { const r = await props.onAdWrap(ad); patch(t => Object.assign({}, t, { wrap: { notes: r.notes, ts: Date.now() } })); } catch (e) { busyErr(toast, "没收成工")(e); } finally { setBusy(""); } };
+      const savePoster = async x => { try { const b = await adPosterBlob(x.done.key, ad.brand, x.done.headline, x.done.copy); await saveBlob(b, "代言-" + flat(ad.brand) + "-" + flat(x.done.headline).slice(0, 10)); } catch (e) { toast("没存下来：" + String(e && e.message || e).slice(0, 60)); } };
+      const del = () => confirmDo("删掉这一季代言？", "广告图都会删掉（已经存到手机的不受影响）", async () => { await delImgs(ad.shots.map(x => x.done && x.done.key)); put(loadL(KEY).filter(t => t.id !== ad.id)); setOpenId(null); });
+      return page(TX(ad.title), () => setOpenId(null), [
+        h("div", { key: "head", "data-wk": "adhead", style: { textAlign: "center", padding: "14px 0 22px" } },
+          h("div", { style: { fontSize: k.FS(11), color: th.accent, letterSpacing: ".4em" } }, flat(ad.cat || "代言")),
+          h("div", { style: { fontSize: k.FS(28), fontWeight: 700, letterSpacing: ".18em", margin: "6px 0 4px", fontFamily: k.SERIF || "inherit" } }, TX(ad.brand)),
+          h("div", { style: { fontSize: k.FS(12.5), color: th.sub } }, (ad.product ? flat(ad.product) + " · " : "") + name + " 代言")),
+        ad.shots.map((x, i) => x.done ? h("div", { key: i, "data-wk": "adshot", style: { marginBottom: 34 } },
+          // 一张广告海报：图铺满，品牌压在上面，广告语和一行小字压在下面
+          h("div", { style: { position: "relative", borderRadius: 4, overflow: "hidden", background: "#111", boxShadow: "0 20px 40px -24px " + th.glow, minHeight: x.done.key ? 0 : 200 } },
+            x.done.key ? h(Img, { k: x.done.key, wk: "adimg" }) : null,
+            h("div", { style: { position: "absolute", left: 0, right: 0, top: 0, padding: "14px 16px", textAlign: "center", color: "#fff", fontSize: k.FS(17), fontWeight: 700, letterSpacing: ".22em", textShadow: "0 1px 6px rgba(0,0,0,.45)", fontFamily: k.SERIF || "inherit" } }, flat(ad.brand)),
+            h("div", { "data-wk": "adcopy", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "40px 16px 14px", background: "linear-gradient(transparent, rgba(0,0,0,.55))", color: "#fff" } },
+              h("div", { style: { fontSize: k.FS(18), fontWeight: 600, lineHeight: 1.4, fontFamily: k.SERIF || "inherit" } }, TX(x.done.headline)),
+              x.done.copy ? h("div", { style: { fontSize: k.FS(11), opacity: .85, marginTop: 6, lineHeight: 1.5 } }, TX(x.done.copy)) : null)),
+          x.done.bts ? h("div", { "data-wk": "adbts", style: { margin: "14px 4px 0", padding: "14px 16px", background: "#fbf8f2", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.6deg)", boxShadow: "0 12px 22px -16px rgba(0,0,0,.5)", fontFamily: k.HAND, fontSize: k.FS(15.5), lineHeight: 1.7, whiteSpace: "pre-wrap" } },
+            h("div", { style: { fontFamily: "inherit", fontSize: k.FS(11), color: "#a08a76", letterSpacing: ".2em", marginBottom: 6 } }, "片场"), TX(x.done.bts)) : null,
+          h("div", { style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 10, flexWrap: "wrap" } },
+            btn(busy === "img:" + i || busy === "shot:" + i + ":img" ? "在拍…" : x.done.key ? "重拍这张图" : "补拍这张图", () => reshoot(i), "reshoot", !!busy),
+            btn(String(busy).indexOf("shot:" + i + ":") === 0 ? "在重来…" : "这张整张重来", () => shootAt(i), "redo", !!busy),
+            x.done.key ? btn("存成海报", () => savePoster(x), "saveposter") : null)) : null),
+        ad.wrap ? h("div", { key: "wrap", "data-wk": "adwrap", style: { margin: "6px 4px 26px", padding: "24px 20px 20px", background: "#fbf8f2", color: "#3a3330", borderRadius: 3, boxShadow: "0 18px 34px -18px rgba(0,0,0,.45)", fontFamily: k.HAND, fontSize: k.FS(16), lineHeight: 1.75, whiteSpace: "pre-wrap" } },
+          h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#a08a76", letterSpacing: ".2em", marginBottom: 12 } }, "收工以后"),
+          (ad.wrap.notes || []).map((n, j) => h("div", { key: j, style: { marginTop: j ? 20 : 0 } }, TX(n.text), h("div", { style: { textAlign: "right", marginTop: 8 } }, "—— " + n.who)))) : null,
+        ad.shots.some(x => x.done) ? null : empty(name + " 在化妆间，点下面拍第一张"),
+        h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, btn("删掉这一季代言", del, "delad"))
+      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, String(busy).indexOf("shot:") === 0 ? (String(busy).split(":")[2] === "img" ? "字存好了，在拍图…" : "在写这一张…（写好先存）") : "下一张：" + flat(ad.shots[next].idea).slice(0, 24)),
+          big(String(busy).indexOf("shot:") === 0 ? "在拍…" : "拍这一张", () => shootAt(next), "shoot", !!busy))
+        : !ad.wrap ? big(busy === "wrap" ? "在收工…" : "收工", wrap, "wrap", !!busy)
+        : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一季拍完了"));
+    }
+
+    return page("代言广告", props.onBack, [
+      h("div", { key: "hero", "data-wk": "adhero", style: { margin: "4px 0 22px", padding: "34px 20px 26px", borderRadius: 4, textAlign: "center", background: "#141414", color: "#fff" } },
+        h("div", { style: { fontSize: k.FS(11), color: "#d6c3a1", letterSpacing: ".5em", marginBottom: 8 } }, "代 言 人"),
+        h("div", { style: { fontSize: k.FS(28), fontWeight: 700, letterSpacing: ".16em", fontFamily: k.SERIF || "inherit" } }, "TA 接了个代言"),
+        h("div", { style: { fontSize: k.FS(12.5), color: "rgba(255,255,255,.8)", lineHeight: 1.75, marginTop: 12 } }, "一季品牌广告大片，一张一张拍。", h("br"), "每张印着品牌和广告语，片场的事写给你。"),
+        h("div", { style: { display: "inline-block", marginTop: 14, padding: "4px 12px", borderRadius: 999, border: "1px solid rgba(214,195,161,.5)", color: "#d6c3a1", fontSize: k.FS(11) } }, "谈代言一次 · 每张一次（一张图） · 收工一次")),
+      list.length ? list.map(t => { const s0 = t.shots.find(x => x.done && x.done.key), n = t.shots.filter(x => x.done).length;
+        return h("button", { key: t.id, "data-wk": "aditem", onClick: () => setOpenId(t.id), className: "active:opacity-80",
+          style: { display: "flex", width: "100%", margin: "0 0 14px", padding: 0, border: "1px solid " + th.line, borderRadius: 4, overflow: "hidden", textAlign: "left", color: th.ink, background: "#fff" } },
+          h("div", { style: { width: 78, flexShrink: 0, background: "#141414", position: "relative" } }, s0 ? h(Img, { k: s0.done.key, style: { height: "100%", objectFit: "cover", position: "absolute", inset: 0 } }) : null),
+          h("div", { style: { flex: 1, minWidth: 0, padding: "14px 12px 12px" } },
+            h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 3 } }, flat(t.cat || "代言")),
+            h("div", { style: { fontSize: k.FS(16.5), fontWeight: 700, letterSpacing: ".08em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, flat(t.brand)),
+            h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (t.ids || []).map(nameOf).join(" · ") + " · " + flat(t.title))),
+          h("div", { style: { width: 60, flexShrink: 0, borderLeft: "1px solid " + th.line, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" } },
+            t.wrap ? h("div", { style: { fontSize: k.FS(13), fontWeight: 700, color: th.accent } }, "收工")
+              : [h("div", { key: "n", style: { fontSize: k.FS(20), fontWeight: 800, lineHeight: 1 } }, n), h("div", { key: "t", style: { fontSize: k.FS(10.5), color: th.sub } }, "/ " + t.shots.length + " 张")])); })
+        : empty("还没有，点下面开始")
+    ], big(loadDraft() ? "接着谈上次没开拍的代言" : "接一个代言", () => setDraft(loadDraft() || blank()), "new"));
+  }
+
   window.CameraTour = CameraTour;
+  window.CameraAd = CameraAd;
   window.CameraShow = CameraShow;
   window.CameraMovie = CameraMovie;
   window.CameraWorlds = CameraWorlds;

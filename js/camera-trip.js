@@ -119,6 +119,9 @@
     // 漂流相机：牛皮纸和冲洗店的暖橙；巡演：后台暗场里一束紫光；真人秀：综艺花字的亮粉亮黄
     drift: { bg: "#efe6d6", card: "#f8f2e7", ink: "#3b2f25", sub: "#8c7a66", accent: "#c8642a", grad: "linear-gradient(135deg,#e8873e 0%,#f2b45c 100%)", line: "rgba(59,47,37,.14)", soft: "rgba(200,100,42,.08)", inputBg: "transparent", glow: "rgba(200,100,42,.3)", shadow: "rgba(70,45,20,.35)", flat: true, dark: false,
       hero: "linear-gradient(135deg,#b8562a 0%,#e8873e 55%,#f2c46c 100%)" },
+    // 代言广告：高级品牌的黑白——象牙白底、墨黑字、一点香槟金（实色，不用渐变和荧光）
+    ad: { bg: "#f4f1ec", card: "#fff", ink: "#141414", sub: "#8a857d", accent: "#9a7b4f", grad: "#141414", line: "rgba(20,20,20,.12)", soft: "rgba(154,123,79,.08)", inputBg: "transparent", glow: "rgba(0,0,0,.25)", shadow: "rgba(40,30,20,.3)", flat: true, dark: false,
+      hero: "#141414" },
     // 巡演：复古红丝绒——酒红丝绒幕布、老剧院的铜金色灯（她 2026-12-01「这个配色好土啊」→ 挑了复古红丝绒）
     tour: { bg: "#170a0d", card: "rgba(255,255,255,.04)", ink: "#f2e6d8", sub: "rgba(242,230,216,.58)", accent: "#c9925a", grad: "#c9925a", line: "rgba(242,230,216,.12)", soft: "rgba(201,146,90,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
       hero: "#5a1622" },
