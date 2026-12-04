@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.753";
+const APP_VERSION = "v90.756";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -21033,13 +21033,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const before = cs.shots.slice(0, idx).filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张（" + (x.pick || "化妆换装") + "）：" + camT(x.done.moment).slice(0, 60)).join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
-      instruction: "「" + cs.title + "」：" + who.join("、") + " 出 cos（" + COS_WHERE[cs.where || "con"] + "，" + cs.con + "）：" + (cs.cos || []).map(x => x.who + " cos " + (x.from ? x.from + "的" : "") + x.as).join("；") + "。" + uName + " 跟着一起去。\n"
+      instruction: "「" + cs.title + "」：" + who.join("、") + " 出 cos（" + COS_WHERE[cs.where || "con"] + "，" + cs.con + "）：" + (cs.cos || []).map(x => x.who + " cos " + (x.from ? x.from + "的" : "") + x.as).join("；") + "。" + ((cs.meGo !== false) ? uName + " 跟着一起去。" : uName + " 没去，在别处，他们拍到哪儿会给她发消息。") + "\n"
         + "出 cos 的是他们本人：平时什么样，扮上了也还是这个人，对这个角色熟不熟、喜不喜欢、放不放得开，照各人的性子来。\n"
         + (before ? "【前面几张，接着这些往下】\n" + before + "\n" : "")
         + "这一张是第 " + (idx + 1) + " 张：" + (idx === 0 && !sh.pick ? ((cs.where || "con") === "out" ? "出发去外景前化妆、换装、戴假发" : "开场前在后台化妆、换装、戴假发") : sh.pick) + "。\n"
         + ((cs.where || "con") === "both" ? "at 写这一张在哪：在漫展写 con，在外景写 out（白天先逛漫展，走到傍晚、或者她挑了去外景，就转去外景，转过去以后就不回漫展了；前面已经在外景的话这一张也是 out）；" : "")
-        + "scene 是这一张的画面（在哪儿、在做什么、身边有谁；外景就照原作的场景和光来，像复刻原作的大片），shot 是它的分镜，inFrame 是入镜的人（名字数组" + "，" + uName + " 在画面里就写上）；"
-        + "moment 是这一刻的一小段旁白；say 是这会儿对 " + uName + " 说的话（who 名字，line 说的那一两句" + (many ? "，几个人里这一刻谁有话说谁说" : "") + "）；thought 是心里没说出口的那半句（who 名字，line）；"
+        + "scene 是这一张的画面（在哪儿、在做什么、身边有谁；外景就照原作的场景和光来，像复刻原作的大片），shot 是它的分镜，inFrame 是入镜的人（名字数组" + ((cs.meGo !== false) ? "，" + uName + " 在画面里就写上" : "") + "）；"
+        + "moment 是这一刻的一小段旁白；say 是这会儿" + ((cs.meGo !== false) ? "对 " + uName + " 说的话" : "发给 " + uName + " 的消息") + "（who 名字，line " + ((cs.meGo !== false) ? "说的那一两句" : "发的那一两句") + (many ? "，几个人里这一刻谁有话说谁说" : "") + "）；thought 是心里没说出口的那半句（who 名字，line）；"
         // 场照评论换人写（她 2026-12-04「场下有人说每次开头都是救命」）：每张掷一个评论的人，前几张的评论摆出来，这一条是另一个人、另一种开口
         + "fan 是这张场照被发到网上后，底下一条评论，写的人是" + COS_FAN_VOICES[Math.floor(Math.random() * COS_FAN_VOICES.length)] + "，照这个人会怎么说来写，口语、有自己的看法（这一张在外景的话，fan 留空，改写 note）；"
         + ((cs.where || "con") !== "con" ? "note 是外景那几张跟拍摄影的拍摄手记：这一张怎么打的光、为什么选这个景和角度、拍的时候发生了什么，像摄影师自己记的；" : "")
@@ -21052,14 +21052,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const pairs = x => (Array.isArray(x) ? x : []).map(y => ({ who: camT(y && y.who) || c.name, line: camT(y && y.line) })).filter(y => y.line);
     const w = cs.where || "con", prevAt = (cs.shots.slice(0, idx).filter(x => x.done).pop() || {}).done;
     const at = w === "both" ? ((prevAt && prevAt.at === "out") || /out/.test(String(d && d.at)) ? "out" : "con") : w;
-    return { at, note: at === "out" ? camT(d && d.note) : "", scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids.concat(["me"]), d && d.inFrame).map(x => x.name), moment: camT(d && d.moment), say: pairs(d && d.say), thought: pairs(d && d.thought), fan: at === "out" ? "" : camT(d && d.fan),
+    return { at, note: at === "out" ? camT(d && d.note) : "", scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame((cs.meGo !== false) ? ids.concat(["me"]) : ids, d && d.inFrame).map(x => x.name), moment: camT(d && d.moment), say: pairs(d && d.say), thought: pairs(d && d.thought), fan: at === "out" ? "" : camT(d && d.fan),
       nexts: (Array.isArray(d && d.nexts) ? d.nexts : []).map(camT).filter(Boolean).slice(0, 3) };
   };
   const cosReshoot = async (cs, idx) => {
     camNeedImg();
     const dn = (cs.shots[idx] || {}).done; if (!dn) throw new Error("这一张还没写");
     const ids = cosIds(cs);
-    let cast = camInFrame(ids.concat(["me"]), dn.inFrame); if (!cast.length) cast = storyCast(ids);
+    let cast = camInFrame((cs.meGo !== false) ? ids.concat(["me"]) : ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
     // cos 那身照原作；她跟着逛，穿她自己的（不套 cos）
     cast = camApplyWear(cast.map(x => x.id === "me" ? x : ({ ...x, closet: "", outfit: "", photoOutfit: "" })), (cs.cos || []).map(x => ({ who: x.who, outfit: "cos " + (x.from ? x.from + "里的" : "") + x.as + "：" + x.look })));
     const scene = dn.at === "out"

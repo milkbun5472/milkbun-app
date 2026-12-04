@@ -13,3 +13,7 @@ test("玩一玩是新中式：白卡、月洞门分类、两列卡片（她 2026
   assert.ok(!/writingMode/.test(cam.slice(a, b)), "有的字体没有竖排字形，字会叠在一起");
   assert.match(cam.slice(a, b), /gridTemplateColumns: "1fr 1fr"/);
 });
+test("新开一趟不默认勾第一个角色（她 2026-12-04「忘记去掉就会把他带上」）", () => {
+  const st = fs.readFileSync(__dirname + "/../js/camera-story.js", "utf8"), trip = fs.readFileSync(__dirname + "/../js/camera-trip.js", "utf8");
+  assert.ok(!/chars\[0\] \? \[chars\[0\]\.id\]|chars\[0\] \? chars\[0\]\.id/.test(st + trip));
+});
