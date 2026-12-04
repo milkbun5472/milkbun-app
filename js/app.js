@@ -20799,6 +20799,49 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return await castShotBlob(cast, camShotScene(f.house + " " + f.season + " 时装周「" + f.title + "」，" + S.ask + "：" + camT(dn.scene) + "。", camT(dn.shot)),
       { kind: cast.length > 1 ? "group" : "other", costume: S.wear !== "own", popts: Object.assign({ cinematic: true, shotLine: S.shot }, S.wear === "own" ? {} : { closet: "" }) });
   };
+  // 月历写真（她 2026-12-01 记下、2026-12-04「继续吧」）：十二个月的台历，一月一张写真、一个季节主题；
+  //   排一次（十二个月各一个主题）→ 每月先写字存下、再出图；他在那个月的日子上圈一两天，写个小注
+  const calIds = cal => Array.isArray(cal.ids) && cal.ids.length ? cal.ids : [];
+  const calPlan = async (ids, brief, year) => {
+    ids = Array.isArray(ids) ? ids : [ids];
+    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      instruction: (many ? who.join("、") + " 要一起拍一本 " + year + " 年的月历写真，送给 " + uName + "。" : "你要拍一本 " + year + " 年的月历写真，送给 " + uName + "。")
+        + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "")
+        + "title 这本月历的名字；months 正好 12 个，按一月到十二月，每个 theme 一句：这个月拍什么——跟着那个月的季节、天气、节日和" + (many ? "你们" : "你") + "自己的日子走，十二个月各不一样。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"title\":\"月历名\",\"months\":[{\"theme\":\"这个月拍什么\"}]}",
+      plan: true, logFrom: "相机·月历策划"
+    });
+    const ms = (Array.isArray(d && d.months) ? d.months : []).map(x => ({ theme: camT(x && x.theme) })).slice(0, 12);
+    while (ms.length < 12) ms.push({ theme: "" });
+    return { title: camT(d && d.title), months: ms };
+  };
+  const calMonth = async (cal, idx) => {
+    camNeedImg();
+    const ids = calIds(cal), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, m = cal.months[idx] || {};
+    const days = new Date(cal.year, idx + 1, 0).getDate();
+    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
+      voice: true,
+      instruction: "月历写真「" + cal.title + "」（" + cal.year + " 年），拍的是 " + who.join("、") + "，送给 " + uName + "。这是 " + (idx + 1) + " 月这一页：" + (m.theme || "照这个月的季节来") + "\n"
+        + "拍的是他们本人：平时什么样，照片里就是什么样。\n"
+        + "scene 是这一页的写真画面（季节、天气、光、在做什么、穿着跟着这个月走），shot 是它的分镜，inFrame 是入镜的人（名字数组）；"
+        + "line 是印在这一页上的一句，写给 " + uName + " 的，照" + (many ? "各人" : "你") + "平时说话的样子；"
+        + "marks 是" + (many ? "他们" : "你") + "在这个月的日子上圈出来的一两天（day 是 1 到 " + days + " 的数字，note 几个字的小注），圈什么照你们自己的日子来，没有想圈的就空着。\n"
+        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"line\":\"印在这页的一句\",\"marks\":[{\"day\":1,\"note\":\"小注\"}]}",
+      logFrom: "相机·月历一页"
+    });
+    const marks = (Array.isArray(d && d.marks) ? d.marks : []).map(x => ({ day: Math.round(Number(x && x.day)), note: camT(x && x.note).slice(0, 12) })).filter(x => x.day >= 1 && x.day <= days).slice(0, 3);
+    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), line: camT(d && d.line), marks };
+  };
+  const calReshoot = async (cal, idx) => {
+    camNeedImg();
+    const dn = (cal.months[idx] || {}).done; if (!dn) throw new Error("这个月还没拍");
+    const ids = calIds(cal);
+    let cast = camInFrame(ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
+    return await castShotBlob(cast, camShotScene("月历写真 " + (idx + 1) + " 月这一页：" + camT(dn.scene) + "。季节和光照着 " + (idx + 1) + " 月来，画面干净好看，像真的台历写真。", camT(dn.shot)),
+      { kind: cast.length > 1 ? "group" : "other", popts: Object.assign({ cinematic: true }, camShotOpts(camT(dn.shot))) });
+  };
   // 真人秀：几个角色（她也可以上）录一季综艺；题材她挑（她 2026-11-30「真人秀不一定只是恋综，可以自己选题材」）
   //   一期一张剧照＋花字＋弹幕＋内心采访＋一条匿名短信（发件人到最后一期才揭晓）；她上了节目可以先写这期打算怎么做；最后一期照题材收（恋综是告白夜，别的是决赛／颁奖／散伙）
   const showGenreOf = show => camT(show.genre) || "恋爱真人秀";
@@ -40966,7 +41009,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onFashionPlan: fashionPlan, onFashionStage: fashionStage, onFashionReshoot: fashionReshoot, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onFashionPlan: fashionPlan, onFashionStage: fashionStage, onFashionReshoot: fashionReshoot, onCalPlan: calPlan, onCalMonth: calMonth, onCalReshoot: calReshoot, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
      meName: userName(profile), meAvatar: profile && profile.avatarImage, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,
