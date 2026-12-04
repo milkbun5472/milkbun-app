@@ -20700,7 +20700,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const { c: lead, r } = storyLead(ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0;
     const d = await runProbe(r, ctxFor(lead), { loreFromTask: true,
       instruction: tripNames(ids.filter(i => i !== "me")).concat(meIn ? [uName] : []).join("、") + " 要一起上一档真人秀。" + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "")
-        + "想几档适合这几个人一起录的真人秀题材，各不相同：照这几个人的性格、彼此的关系和最近的日子来想，哪种节目能让他们之间最有看头。genres 每个 name 题材名（几个字），why 一句为什么适合他们。\n"
+        + "想几档适合这几个人一起录的真人秀题材，各不相同：照这几个人的性格、彼此的关系和最近的日子来想，哪种节目能让他们之间最有看头。"
+          // 题材是一类节目（她 2026-12-04「他们想的是不是太specific了」：「实景密室与古法破局」「西北边地归途寻访」）：跟「恋爱真人秀」「荒野求生」同一层，具体在哪儿录、玩什么留给策划那一步
+          + "name 是节目的类型，跟「恋爱真人秀」「荒野求生」「旅行综艺」同一个层级，两到六个字，说的是哪一类节目，不是这一季具体在哪儿录、玩什么；why 一句为什么这一类适合他们。\n"
         + tripCastLines(ids.filter(i => i !== "me"), meIn, uName),
       schemaHint: "{\"genres\":[{\"name\":\"题材\",\"why\":\"为什么适合\"}]}",
       plan: true, logFrom: "相机·真人秀想题材"

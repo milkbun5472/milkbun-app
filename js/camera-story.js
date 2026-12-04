@@ -856,7 +856,9 @@
             style: { padding: "5px 12px", borderRadius: 999, border: "1px solid " + (genreOf(d) === g ? th.accent : th.line), background: genreOf(d) === g ? th.accent : "transparent", color: genreOf(d) === g ? "#fff" : th.ink, fontSize: k.FS(12) } }, g))),
           // 他们想的那几个：理由摆在底下，点上面那排就选
           (d.aiGenres || []).length ? h("div", { "data-wk": "showgenreai", style: { margin: "4px 0 6px", fontSize: k.FS(11.5), color: th.sub, lineHeight: 1.6 } },
-            d.aiGenres.map((x, j) => h("div", { key: j }, h("span", { style: { color: th.accent, fontWeight: 600 } }, flat(x.name)), "　", TX(x.why)))) : null,
+            d.aiGenres.map((x, j) => h("div", { key: j, style: { display: "flex", gap: 6, alignItems: "flex-start" } }, h("div", { style: { flex: 1, minWidth: 0 } }, h("span", { style: { color: th.accent, fontWeight: 600 } }, flat(x.name)), "　", TX(x.why)),
+              // 想出来的题材一个个能删（她 2026-12-04「Ai写的删不掉」）；删的正是选着的那个，退回恋爱真人秀
+              h("button", { "data-wk": "showbtn", "data-part": "delgenre", "aria-label": "删掉这个题材", onClick: () => set(Object.assign({ aiGenres: d.aiGenres.filter((_, q) => q !== j) }, d.genre === x.name ? { genre: "恋爱真人秀" } : {})), style: { flexShrink: 0, border: "none", background: "transparent", color: th.sub, fontSize: k.FS(15), padding: "0 4px", lineHeight: 1.3 } }, "×")))) : null,
           props.onShowGenres ? h("div", { style: { margin: "2px 0 6px" } }, small(busy === "genres" ? "在想…" : (d.aiGenres || []).length ? "再想几个" : "让他们想几个题材", async () => {
             if (busy) return; if (!d.ids.some(i => i !== "me")) { toast("先挑至少一个角色"); return; } setBusy("genres");
             try { const g = await props.onShowGenres(d.ids, d.brief); if (!g.length) throw new Error("没想出来，再试一次"); set({ aiGenres: g }); }
