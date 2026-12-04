@@ -11647,7 +11647,8 @@ function InkStruck({ text, seed, lineH, rgb }) {
   }, text);
 }
 // 不肯说的那句：糊成一块墨，点一下像被水化开
-function InkSecret({ text, seed, rgb, ink, zh }) {
+// tx：化开以后才挂「译」（群友 2026-12-04：外语那句点了只开译文、墨化不开）——翻译那颗会把点击吃掉，没化开前只放纯文字
+function InkSecret({ text, seed, rgb, ink, zh, tx }) {
   const [open, setOpen] = useState(false);
   let x = 0; const str = String(seed || "0");
   for (let i = 0; i < str.length; i++) x = (x * 31 + str.charCodeAt(i)) >>> 0;
@@ -11671,7 +11672,7 @@ function InkSecret({ text, seed, rgb, ink, zh }) {
       boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone",
       padding: "0 2px", borderRadius: 3
     }
-  }, text, open && zh ? h("span", { "data-wk": "diaryzh", style: { display: "block", fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.8, color: "rgba(" + rgb + ",.62)", marginTop: 4 } }, zh) : null);
+  }, open && tx ? STX(text) : text, open && zh ? h("span", { "data-wk": "diaryzh", style: { display: "block", fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.8, color: "rgba(" + rgb + ",.62)", marginTop: 4 } }, zh) : null);
 }
 // 每个角色一种纸：TA的本子长什么样，本来就该是TA的一部分
 const DIARY_PAPERS = ["paper", "lined", "grid", "cloth", "night", "wood"];
@@ -11756,7 +11757,7 @@ function DiaryEntryView({ entry, char, isMe, chars, onBack, onDelete, onSetDate,
             h(InkStruck, { text: p.zh ? p.text : STX(p.text), seed: (entry.id || "") + i, lineH: Math.round(16.5 * 2.05), rgb: iRGB })),
           p.zh ? h("p", { "data-wk": "diaryzh", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.8, color: "rgba(" + iRGB + ",.45)", textDecoration: "line-through", borderLeft: "2px solid rgba(" + iRGB + ",.15)", paddingLeft: 10 } }, p.zh) : null);
         if (p.secret) return h("p", { key: i, style: body },
-          h(InkSecret, { text: p.zh ? p.text : STX(p.text), zh: p.zh, seed: (entry.id || "") + i, rgb: iRGB, ink: t.ink }));
+          h(InkSecret, { text: String(p.text || ""), tx: !p.zh, zh: p.zh, seed: (entry.id || "") + i, rgb: iRGB, ink: t.ink }));
         // 写的时候交了中文就直接摆在这一段底下，不用点「译」、不走免费翻译（她 2026-10-26）
         if (p.zh) return h("div", { key: i, "data-wk": "diaryzh", style: { marginBottom: 20 } },
           h("p", { style: Object.assign({}, body, { marginBottom: 6 }) }, STX(p.text)),
