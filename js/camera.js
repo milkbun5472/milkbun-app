@@ -675,31 +675,46 @@
             ].map(([part, zh, g, ic, go]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: go, className: "active:opacity-70", style: { border: "none", background: "transparent", padding: "2px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#2b2230" } },
               h("span", { style: { width: 46, height: 46, borderRadius: 16, background: g, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 6px 14px -8px rgba(120,40,80,.6)" } }, ico(ic)),
               h("span", { style: { fontSize: FS(11.5), whiteSpace: "nowrap" } }, zh)))),
-          // 玩一玩：三张有自己颜色的横卡，跟进去那一页同一套色
-          (props.onTripCard || props.onMoviePlan || props.onWorldsPlan || props.onDriftShot || props.onTourPlan || props.onShowPlan || props.onAdPlan || props.onFashionPlan || props.onCalPlan || props.onPaintPlan) ? h("div", { style: { fontSize: FS(12), color: "#9a8592", letterSpacing: ".12em", margin: "20px 4px 4px" } }, "玩一玩") : null,
-          (props.onTripCard || props.onMoviePlan || props.onWorldsPlan || props.onDriftShot || props.onTourPlan || props.onShowPlan || props.onAdPlan || props.onFashionPlan || props.onCalPlan || props.onPaintPlan) ? h("div", { "data-wk": "camplaytabs", style: { display: "flex", justifyContent: "center", gap: 4, margin: "0 0 10px", overflowX: "auto" } },
-            PLAY_TABS.map(([id, zh]) => { const on = playTab === id;
-              return h("button", { key: id, "data-wk": "camplaytab", "data-part": id, "data-on": on ? "1" : "0", onClick: () => setPlayTab(id), className: "active:opacity-70",
-                style: { flexShrink: 0, minHeight: 42, padding: "10px 14px 6px", border: "none", background: "transparent", position: "relative", color: on ? "#2b2230" : "#b3a3ad", fontSize: FS(on ? 15 : 13), fontWeight: on ? 700 : 500, letterSpacing: ".12em" } },
-                on ? h("span", { style: { position: "absolute", top: 2, left: "50%", width: 5, height: 5, marginLeft: -2.5, borderRadius: 3, background: "#ff5f9e" } }) : null, zh); })) : null,
-          [props.onTripCard && ["trip", "旅行", "排几站，每到一站收一张明信片", "linear-gradient(135deg,#2f4a6d 0%,#6d86a6 100%)", I.trip, "#fff"],
-           props.onMoviePlan && ["movie", "电影", "主演一部片：海报、剧照、台词", "linear-gradient(135deg,#2b2030 0%,#5a3a4c 60%,#a8705a 100%)", I.movie, "#f4ede3"],
-           props.onWorldsPlan && ["worlds", "平行人生", "换个世界的TA，一张写真一封信", "linear-gradient(135deg,#7fb4ff 0%,#a98bff 60%,#e6a7f0 100%)", I.worlds, "#fff"],
-           props.onDriftShot && ["drift", "漂流相机", "一台胶片机在几个人手里传，拍完一起冲洗", "linear-gradient(135deg,#b8562a 0%,#e8873e 55%,#f2c46c 100%)", I.drift, "#fff"],
-           props.onTourPlan && ["tour", "巡演", "TA 当明星：台上一张，后台一张写给你", "#6e1a26", I.tour, "#fff"],
-           props.onShowPlan && ["show", "真人秀", "录一季综艺，题材自己挑：剧照、花字、弹幕", "linear-gradient(135deg,#ff5f9e 0%,#ff8f6b 55%,#ffc24b 100%)", I.show, "#fff"],
-           props.onAdPlan && ["ad", "代言广告", "TA 接了个代言：一季品牌广告大片", "#2f2a2e", I.ad, "#f4f1ec"],
-           props.onFashionPlan && ["fashion", "时装周", "TA 走一场秀：走台、后台、街拍、上杂志", "#b9747d", I.fashion, "#fff"],
-           props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张，能存成真月历", "#6f8ea6", I.cal, "#fff"],
-           props.onPaintPlan && ["paint", "进画", "TA 掉进一幅幅名画里，每幅一种画风", "#7a6c92", I.paint, "#fff"],
-           props.onPaintPlan && ["book", "入书", "TA 掉进一本本书里，成了书里的人", "#9b7b66", I.book, "#fff"]
-          ].filter(Boolean).filter(x => playTab === "all" || (PLAY_GROUP[x[0]] || "all") === playTab).map(([part, zh, sub, g, ic, ink]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
-            style: { width: "100%", position: "relative", overflow: "hidden", border: "none", borderRadius: 22, padding: "16px 18px", marginBottom: 10, textAlign: "left", color: ink, background: g, boxShadow: "0 12px 26px -16px rgba(80,30,60,.6)", display: "flex", alignItems: "center", gap: 14 } },
-            h("div", { style: { position: "absolute", right: -20, top: -30, width: 110, height: 110, borderRadius: 55, background: "rgba(255,255,255,.12)" } }),
-            h("div", { style: { flex: 1, minWidth: 0, position: "relative" } },
-              h("div", { style: { fontSize: FS(17), fontWeight: 700, letterSpacing: ".06em" } }, zh),
-              h("div", { style: { fontSize: FS(11.5), opacity: .85, marginTop: 3 } }, sub)),
-            h("div", { style: { width: 48, height: 48, borderRadius: 16, background: "rgba(255,255,255,.2)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, position: "relative" } }, ico(ic)))),
+          // 玩一玩（她 2026-12-04「既然都取了古风名字 界面要不要重做一下」→ 只改这一块）：一张宣纸底，跟上面粉色的拍照、小工具隔开；
+          //   分类是一排竖着挂的签条（选中那根长一截、顶上一枚朱印），玩法是两列竖长的书签：顶上一枚朱印一个字，竖排名字和一行小字，各用一种淡笺纸色
+          (() => {
+            const PLAYS = [props.onTripCard && ["trip", "旅行", "排几站，每到一站收一张明信片", "旅", "#e6ecf1"],
+              props.onMoviePlan && ["movie", "电影", "主演一部片：海报、剧照、台词", "影", "#ebe3e3"],
+              props.onWorldsPlan && ["worlds", "平行人生", "换个世界的TA，一张写真一封信", "世", "#e8e5f1"],
+              props.onDriftShot && ["drift", "漂流相机", "一台胶片机在几个人手里传，拍完一起冲洗", "漂", "#f1e6d8"],
+              props.onPaintPlan && ["paint", "进画", "掉进一幅幅名画里，每幅一种画风", "画", "#e6e3ee"],
+              props.onPaintPlan && ["book", "入书", "掉进一本书里，一章一章走", "书", "#eee5da"],
+              props.onTourPlan && ["tour", "巡演", "台上一张，后台一张写给你", "演", "#efdfde"],
+              props.onShowPlan && ["show", "真人秀", "录一季综艺：剧照、花字、弹幕", "秀", "#f3e3e8"],
+              props.onAdPlan && ["ad", "代言广告", "一季品牌广告大片", "言", "#e7e4e0"],
+              props.onFashionPlan && ["fashion", "时装周", "走台、后台、街拍、上杂志", "裳", "#f1e2e3"],
+              props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张", "历", "#e2e9ef"]].filter(Boolean);
+            if (!PLAYS.length) return null;
+            const INK = "#3b3330", ZHU = "#b5453a", PAPER = "#f7f2e8";
+            // 竖排：一个字一行往下摞（不靠 writing-mode——有的字体没有竖排字形，字会叠在一起）
+            const vt = (str, st) => h("span", { style: Object.assign({ display: "inline-flex", flexDirection: "column", alignItems: "center", lineHeight: 1.12 }, st) }, Array.from(String(str)).map((c, q) => h("span", { key: q }, c)));
+            const seal = (ch, size) => h("span", { style: { display: "inline-flex", alignItems: "center", justifyContent: "center", width: size, height: size, borderRadius: 3, background: ZHU, color: "#fbf3ea", fontSize: FS(size * 0.55), fontWeight: 700, fontFamily: "'Songti SC','STSong','Noto Serif SC',serif", boxShadow: "inset 0 0 0 1.5px rgba(251,243,234,.55)" } }, ch);
+            const shown = PLAYS.filter(x => playTab === "all" || (PLAY_GROUP[x[0]] || "all") === playTab);
+            return h("div", { key: "play", "data-wk": "camplay", style: { margin: "20px 0 0", padding: "14px 12px 16px", borderRadius: 18, background: PAPER, border: "1px solid rgba(59,51,48,.1)", color: INK, fontFamily: "'Songti SC','STSong','Noto Serif SC',serif" } },
+              h("div", { style: { display: "flex", alignItems: "flex-start", gap: 10 } },
+                h("div", { style: { padding: "4px 0", color: INK } }, vt("玩一玩", { fontSize: FS(15), fontWeight: 700, lineHeight: 1.25 })),
+                // 签条：挂在一根细横杆上
+                h("div", { "data-wk": "camplaytabs", style: { flex: 1, display: "flex", justifyContent: "flex-end", gap: 8, borderTop: "1.5px solid rgba(59,51,48,.35)", paddingRight: 4 } },
+                  PLAY_TABS.map(([id, zh]) => { const on = playTab === id;
+                    return h("button", { key: id, "data-wk": "camplaytab", "data-part": id, "data-on": on ? "1" : "0", onClick: () => setPlayTab(id), className: "active:opacity-70",
+                      style: { position: "relative", width: 36, height: on ? 84 : 64, padding: on ? "20px 0 6px" : "10px 0 6px", border: "1px solid " + (on ? "rgba(59,51,48,.4)" : "rgba(59,51,48,.15)"), borderTop: "none", borderRadius: "0 0 4px 4px", background: on ? "#fffdf7" : "rgba(255,255,255,.35)", color: on ? INK : "rgba(59,51,48,.45)", fontFamily: "inherit" } },
+                      on ? h("span", { style: { position: "absolute", top: 6, left: "50%", marginLeft: -4, width: 8, height: 8, borderRadius: 2, background: ZHU } }) : null,
+                      vt(zh, { width: "100%", fontSize: FS(14), fontWeight: on ? 700 : 400, lineHeight: 1.3 })); }))),
+              h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 14 } },
+                shown.map(([part, zh, sub, ch, bg]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
+                  style: { position: "relative", padding: "12px 12px 11px", border: "1px solid rgba(59,51,48,.12)", borderRadius: 6, background: bg, color: INK, display: "flex", flexDirection: "column", gap: 10, textAlign: "left", fontFamily: "inherit", boxShadow: "0 6px 14px -12px rgba(59,51,48,.6)" } },
+                  // 上半：右边一枚朱印，朱印底下竖排名字；左边空着像书签的留白
+                  h("div", { style: { display: "flex", justifyContent: "flex-end", minHeight: 76 } },
+                    h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 6 } },
+                      seal(ch, 28),
+                      vt(zh, { fontSize: FS(15.5), fontWeight: 700, lineHeight: 1.18 }))),
+                  h("div", { style: { fontSize: FS(11), lineHeight: 1.55, color: "rgba(59,51,48,.62)", borderTop: "1px solid rgba(59,51,48,.12)", paddingTop: 7 } }, sub)))));
+          })(),
           roll.length ? rollSection(false) : null),
         h("input", { ref: hubFileRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; setBg(URL.createObjectURL(f)); setMode("live"); setPanel(""); } }));
     }
