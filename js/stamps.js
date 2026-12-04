@@ -919,7 +919,7 @@
           if (fresh.length && Math.random() < 0.8) cid = fresh[Math.floor(Math.random() * fresh.length)];
         }
         const card = { id: uid(), ts: now + i, rarity: rar, charId: cid, lv: 1, pool: bd ? bdPool : pool === "char" ? "char" : lim ? "limited" : "mix",
-          kind: bd ? bdPool : pool === "mix" ? "daily" : "if", writing: true, writingTs: now, unread: true };
+          kind: bd ? bdPool : pool === "mix" ? "daily" : "if", writing: !opt.holdWrite, writingTs: now, unread: true };
         if (pool === "char") Object.assign(card, { theme: charTheme.trim().slice(0, 40), themeLine: charThemeLine.slice(0, 200), ifMode }, charTime !== "now" ? Object.assign({ timeAt: charTime }, charTime === "custom" ? { timeText: charTimeText.slice(0, 40) } : {}) : {}, !charTheme.trim() ? { kind: "time" } : {});
         if (bd) Object.assign(card, { bdDay: bd.win.day }, bd.mine ? { maskId: bd.maskId } : {}, bd.anniv ? { annivId: bd.anniv.id, annivName: bd.anniv.name, annivN: bd.anniv.n } : {});
         if (lim) Object.assign(card, { theme: lim.name, themeLine: lim.line, themeLook: lim.look || "", limited: lim.id, series: lim.series || lim.id, limYear: new Date(Date.parse(lim.from)).getFullYear(), ifMode });
@@ -936,7 +936,8 @@
         cards.filter(c => c.dupe && c.dupeOf).forEach(c => props.onExtra && props.onExtra(c.dupeOf)); }
       // 动画放着的时候就开始写；挑了「抽到就画」的，写完接着画
       // 「抽完再写」开着：先空着，标一下是攒着的（卡册那颗键就说「一起写」不说「重写」）
-      if (fresh.length && opt.holdWrite) { const ids = new Set(fresh.map(c => c.id)); const s2 = C().load(); s2.cards = s2.cards.map(c => ids.has(c.id) ? Object.assign({}, c, { held: true }) : c); C().save(s2); setSt(s2); toast("先不写，抽完回卡册点「一起写」"); }
+      //   writing 也落掉（她 2026-12-04「开了抽完再写为啥还是直接就开写」）：新卡带着 writing 生下来，攒着的卡面上三分钟里都显示「在写」
+      if (fresh.length && opt.holdWrite) { const ids = new Set(fresh.map(c => c.id)); const s2 = C().load(); s2.cards = s2.cards.map(c => ids.has(c.id) ? Object.assign({}, c, { held: true, writing: false }) : c); C().save(s2); setSt(s2); toast("先不写，抽完回卡册点「一起写」"); }
       else if (fresh.length) Promise.resolve(onWrite(fresh)).then(() => {
         if (!opt.autoDraw) return;
         fresh.reduce((p, c) => p.then(() => onDraw(c.id)), Promise.resolve());
