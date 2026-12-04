@@ -10,3 +10,7 @@ test("时装周：入口、页面、四站都接上（她 2026-12-04）", () => 
   for (const fn of ["fashionPlan", "fashionStage"]) assert.ok(eng.includes('"' + fn + '": "相机·时装周'), fn);
   for (const wk of ["fashionpage", "fashionbtn", "fashionstage", "fashionitem"]) assert.ok(ts.includes('["' + wk + '", '), wk);
 });
+test("时装周、代言的字写足（她 2026-12-04「是不是有点敷衍」）", () => {
+  for (const f of ["lede: camT(d && d.lede)", "pull: camT(d && d.pull)", "caption: camT(d && d.caption)", "bts: camT(d && d.bts)", "blurb: camT(d && d.blurb)", "interview: { lede: camT(iv.lede)"]) assert.ok(app.includes(f), f);
+  for (const wk of ["fashionlede", "fashionpull", "fashioncaption", "fashionbts", "adblurb", "adinterview"]) { assert.ok(st.includes('"data-wk": "' + wk + '"'), wk); assert.ok(ts.includes('["' + wk + '", '), wk); }
+});

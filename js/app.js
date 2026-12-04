@@ -20719,12 +20719,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (before ? "【前面几张】\n" + before + "\n" : "")
         + "scene 是这张广告大片的画面（代言人在做什么、产品在哪儿、场景和光），shot 是它的分镜，inFrame 是入镜的人（名字数组）；"
         + "headline 是印在这张广告上的广告语，一句、短，照这个品牌的调性；copy 是广告角落那一行小字的产品文案；"
+        // 字写足（她 2026-12-04「是不是有点敷衍」）：每张多一段品牌那边的介绍
+        + "blurb 是品牌放在这张广告旁边的一小段介绍：这件产品本身（香水就写前中后调、表就写机芯和表盘、衣服就写面料和剪裁……照品类来）、这一季想说的东西，跟这张画面对得上，三四句；"
         + "bts 是拍这张的时候片场的一件小事，写给 " + uName + " 看的：" + (many ? "几个人之间、" : "") + "跟摄影师、跟这个产品、或者想到她的那一下，照" + (many ? "各人" : "你") + "的性子来。\n"
         + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
-      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"headline\":\"广告语\",\"copy\":\"产品文案\",\"bts\":\"片场的一件小事\"}",
+      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"headline\":\"广告语\",\"copy\":\"产品文案\",\"blurb\":\"品牌介绍\",\"bts\":\"片场的一件小事\"}",
       logFrom: "相机·代言一张"
     });
-    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), headline: camT(d && d.headline), copy: camT(d && d.copy), bts: camT(d && d.bts) };
+    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), headline: camT(d && d.headline), copy: camT(d && d.copy), blurb: camT(d && d.blurb), bts: camT(d && d.bts) };
   };
   // 一张广告的图：开拍和「重拍这张」共用。商业广告摄影：打光、构图干净、留出放品牌和广告语的位置，产品在画面里；穿排代言时定的那套
   const adReshoot = async (ad, idx) => {
@@ -20742,19 +20744,24 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
       instruction: "品牌「" + ad.brand + "」这一季的广告「" + ad.title + "」拍完了，代言人是 " + who.join("、") + "。这一季拍了：\n" + ad.shots.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.scene).slice(0, 60) + "；「" + camT(x.done.headline) + "」").join("\n")
+        // 收工多一篇代言人访谈（她 2026-12-04）：品牌那边发的，问为什么接、拍的时候怎么想
+        + "\ninterview 是品牌发布这一季时的一篇代言人访谈：lede 一段导语（这一季、这个人、拍摄那几天）；qa 五六问，问为什么接这个代言、跟这个产品有什么关系、拍哪一张时在想什么，跟着答话追问，答是" + (many ? "各人" : "你") + "本人说话的样子（几个人的话 a 里写明是谁答的）。"
         + "\nnotes 是收工以后写给 " + uName + " 的话（who 名字，text 写的话）" + (many ? "：几个人各写各的一段" : "") + "：这一季拍下来怎么样、想跟她说什么，照" + (many ? "各人" : "你") + "平时说话的样子。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
-      schemaHint: "{\"notes\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
+      schemaHint: "{\"interview\":{\"lede\":\"导语\",\"qa\":[{\"q\":\"问\",\"a\":\"答\"}]},\"notes\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
       logFrom: "相机·代言收工"
     });
-    return { notes: (Array.isArray(d && d.notes) ? d.notes : []).map(x => ({ who: camT(x && x.who) || c.name, text: camT(x && x.text) })).filter(x => x.text) };
+    const iv = (d && d.interview) || {};
+    return { interview: { lede: camT(iv.lede), qa: (Array.isArray(iv.qa) ? iv.qa : []).map(x => ({ q: camT(x && x.q), a: camT(x && x.a) })).filter(x => x.q && x.a) },
+      notes: (Array.isArray(d && d.notes) ? d.notes : []).map(x => ({ who: camT(x && x.who) || c.name, text: camT(x && x.text) })).filter(x => x.text) };
   };
   // 时装周（她 2026-12-01 记下、2026-12-04「继续吧」）：TA 走一场秀，四站固定——秀场走台、后台化妆、秀后街拍、杂志内页；
   //   排秀一次（哪家、哪一季、哪座城、这场秀的主题、每人一套上台造型）→ 每站先写字存下、再出图（代言广告那样分步存）
   const FASHION_STAGES = [
-    { kind: "runway", zh: "走台", ask: "秀场正面走台的那一刻", text: "text 是台下一个时尚编辑或买手看完这一段随手记下的一句，口语、有自己的判断", shot: "机位：秀场 T 台尽头的摄影师长焦正拍，全身入镜，T 台和两侧坐着的观众虚在背景里，灯光是秀场的白光。", wear: "on" },
-    { kind: "backstage", zh: "后台", ask: "开秀前后台化妆、换衣服的时候", text: "text 是后台那会儿写给她的几句（几个人就各写各的，写在一起时名字标在前面），照各人平时说话的样子", shot: "机位：后台跟拍的摄影师手持抓拍，中近景，化妆镜、灯泡、挂满衣服的衣架、来回走的人，乱但好看。", wear: "half" },
-    { kind: "street", zh: "街拍", ask: "秀散场后在秀场外面被街拍的时候", text: "text 是街拍网站给这张配的一句标题，像真的时尚街拍那样", shot: "机位：秀场外街头的街拍摄影师抓拍，全身，正在走路或刚回头，背景是秀场外的街道和人群。", wear: "own" },
-    { kind: "mag", zh: "杂志内页", ask: "秀后为这一季拍的杂志内页人像", text: "text 是这一页的杂志标题（一句，短）；qa 是这一页上的一小段访谈，两三问，问的是这场秀和最近的事，答是他本人说话的样子", shot: "机位：杂志影棚人像，打光讲究，构图像高级时尚杂志的内页大片。", wear: "on" }
+    // 字写足（她 2026-12-04「杂志的文字是不是有点敷衍」）：走台一段秀评、后台多一段花絮、街拍多一段说明、杂志内页是一篇像样的专访
+    { kind: "runway", zh: "走台", ask: "秀场正面走台的那一刻", text: "text 是一小段秀评，像时尚编辑看完这一段写下的：这一套怎么走的、哪个细节抓人、台下什么反应，有自己的判断，三五句", shot: "机位：秀场 T 台尽头的摄影师长焦正拍，全身入镜，T 台和两侧坐着的观众虚在背景里，灯光是秀场的白光。", wear: "on" },
+    { kind: "backstage", zh: "后台", ask: "开秀前后台化妆、换衣服的时候", text: "text 是后台那会儿写给她的几句（几个人就各写各的，写在一起时名字标在前面），照各人平时说话的样子；bts 是一小段后台花絮，旁边一个工作人员看到的：化妆、换衣服、等上场时发生的一件事", shot: "机位：后台跟拍的摄影师手持抓拍，中近景，化妆镜、灯泡、挂满衣服的衣架、来回走的人，乱但好看。", wear: "half" },
+    { kind: "street", zh: "街拍", ask: "秀散场后在秀场外面被街拍的时候", text: "text 是街拍网站给这张配的一句标题，像真的时尚街拍那样；caption 是标题底下的一段街拍说明：穿的是什么（单品、颜色、怎么搭的）、在干嘛、被镜头拍到时的反应", shot: "机位：秀场外街头的街拍摄影师抓拍，全身，正在走路或刚回头，背景是秀场外的街道和人群。", wear: "own" },
+    { kind: "mag", zh: "杂志内页", ask: "秀后为这一季拍的杂志内页人像", text: "text 是这一页的杂志标题（一句，短）；lede 是编辑写的导语，一段：这个人、这场秀、见面那天他的样子和一两个细节；qa 是这篇专访，五六问，问得具体，跟着上一句答话往下追问，问这场秀、这一季、最近的日子，答是他本人说话的样子，有长有短；pull 是从他的答里拎出来的一句，排成大字放在版面上", shot: "机位：杂志影棚人像，打光讲究，构图像高级时尚杂志的内页大片。", wear: "on" }
   ];
   const fashionIds = f => Array.isArray(f.ids) && f.ids.length ? f.ids : [];
   const fashionPlan = async (ids, brief) => {
@@ -20783,10 +20790,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (before ? "【前面几站】\n" + before + "\n" : "")
         + "scene 是这一站的一张照片的画面，shot 是它的分镜，inFrame 是入镜的人（名字数组）；" + S.text + "。\n"
         + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
-      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"text\":\"这一站的字\"" + (S.kind === "mag" ? ",\"qa\":[{\"q\":\"问\",\"a\":\"答\"}]" : "") + "}",
+      schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"text\":\"这一站的字\"" + (S.kind === "mag" ? ",\"lede\":\"导语\",\"qa\":[{\"q\":\"问\",\"a\":\"答\"}],\"pull\":\"拎出来的一句\"" : S.kind === "street" ? ",\"caption\":\"街拍说明\"" : S.kind === "backstage" ? ",\"bts\":\"后台花絮\"" : "") + "}",
       logFrom: "相机·时装周一站"
     });
     return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), text: camT(d && d.text),
+      lede: camT(d && d.lede), pull: camT(d && d.pull), caption: camT(d && d.caption), bts: camT(d && d.bts),
       qa: (Array.isArray(d && d.qa) ? d.qa : []).map(x => ({ q: camT(x && x.q), a: camT(x && x.a) })).filter(x => x.q && x.a) };
   };
   const fashionReshoot = async (f, idx) => {

@@ -1117,7 +1117,7 @@
         } catch (e) { busyErr(toast, step === "写" ? "这一张没拍成" : "图没拍成，字已经存好了，点底下「补拍」再试")(e); } finally { setBusy(""); }
       };
       const reshoot = async at => { if (busy) return; setBusy("img:" + at); try { await shootImg(at); } catch (e) { busyErr(toast, "没重拍成")(e); } finally { setBusy(""); } };
-      const wrap = async () => { if (busy) return; setBusy("wrap"); try { const r = await props.onAdWrap(ad); patch(t => Object.assign({}, t, { wrap: { notes: r.notes, ts: Date.now() } })); } catch (e) { busyErr(toast, "没收成工")(e); } finally { setBusy(""); } };
+      const wrap = async () => { if (busy) return; setBusy("wrap"); try { const r = await props.onAdWrap(ad); patch(t => Object.assign({}, t, { wrap: { interview: r.interview || null, notes: r.notes, ts: Date.now() } })); } catch (e) { busyErr(toast, "没收成工")(e); } finally { setBusy(""); } };
       const savePoster = async x => { try { const b = await adPosterBlob(x.done.key, ad.brand, x.done.headline, x.done.copy); await saveBlob(b, "代言-" + flat(ad.brand) + "-" + flat(x.done.headline).slice(0, 10)); } catch (e) { toast("没存下来：" + String(e && e.message || e).slice(0, 60)); } };
       const del = () => confirmDo("删掉这一季代言？", "广告图都会删掉（已经存到手机的不受影响）", async () => { await delImgs(ad.shots.map(x => x.done && x.done.key)); put(loadL(KEY).filter(t => t.id !== ad.id)); setOpenId(null); });
       return page(TX(ad.title), () => setOpenId(null), [
@@ -1133,12 +1133,21 @@
             h("div", { "data-wk": "adcopy", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "40px 16px 14px", background: "linear-gradient(transparent, rgba(0,0,0,.55))", color: "#fff" } },
               h("div", { style: { fontSize: k.FS(18), fontWeight: 600, lineHeight: 1.4, fontFamily: k.SERIF || "inherit" } }, TX(x.done.headline)),
               x.done.copy ? h("div", { style: { fontSize: k.FS(11), opacity: .85, marginTop: 6, lineHeight: 1.5 } }, TX(x.done.copy)) : null)),
+          x.done.blurb ? h("div", { "data-wk": "adblurb", style: { margin: "14px 2px 0", padding: "12px 14px", borderLeft: "2px solid " + th.accent, fontSize: k.FS(12.5), lineHeight: 1.75, color: th.ink } },
+            h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".3em", marginBottom: 4 } }, flat(ad.product || ad.brand)), TX(x.done.blurb)) : null,
           x.done.bts ? h("div", { "data-wk": "adbts", style: { margin: "14px 4px 0", padding: "14px 16px", background: "#fbf8f2", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.6deg)", boxShadow: "0 12px 22px -16px rgba(0,0,0,.5)", fontFamily: k.HAND, fontSize: k.FS(15.5), lineHeight: 1.7, whiteSpace: "pre-wrap" } },
             h("div", { style: { fontFamily: "inherit", fontSize: k.FS(11), color: "#a08a76", letterSpacing: ".2em", marginBottom: 6 } }, "片场"), TX(x.done.bts)) : null,
           h("div", { style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 10, flexWrap: "wrap" } },
             btn(busy === "img:" + i || busy === "shot:" + i + ":img" ? "在拍…" : x.done.key ? "重拍这张图" : "补拍这张图", () => reshoot(i), "reshoot", !!busy),
             btn(String(busy).indexOf("shot:" + i + ":") === 0 ? "在重来…" : "这张整张重来", () => shootAt(i), "redo", !!busy),
             x.done.key ? btn("存成海报", () => savePoster(x), "saveposter") : null)) : null),
+        ad.wrap && ad.wrap.interview && (ad.wrap.interview.lede || (ad.wrap.interview.qa || []).length) ? h("div", { key: "iv", "data-wk": "adinterview", style: { margin: "6px 0 24px", padding: "22px 18px 10px", background: "#fff", border: "1px solid " + th.line } },
+          h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".4em", marginBottom: 6 } }, "代言人访谈"),
+          h("div", { style: { fontSize: k.FS(19), fontWeight: 700, letterSpacing: ".06em", marginBottom: 10, fontFamily: k.SERIF || "inherit" } }, flat(ad.brand) + " × " + name),
+          ad.wrap.interview.lede ? h("div", { style: { fontSize: k.FS(13), lineHeight: 1.85, color: th.sub, marginBottom: 14 } }, TX(ad.wrap.interview.lede)) : null,
+          (ad.wrap.interview.qa || []).map((q, j) => h("div", { key: j, style: { marginBottom: 14 } },
+            h("div", { style: { fontSize: k.FS(12.5), fontWeight: 700, color: th.ink, marginBottom: 4 } }, "—— " + flat(q.q)),
+            h("div", { style: { fontSize: k.FS(13.5), lineHeight: 1.8 } }, TX(q.a))))) : null,
         ad.wrap ? h("div", { key: "wrap", "data-wk": "adwrap", style: { margin: "6px 4px 26px", padding: "24px 20px 20px", background: "#fbf8f2", color: "#3a3330", borderRadius: 3, boxShadow: "0 18px 34px -18px rgba(0,0,0,.45)", fontFamily: k.HAND, fontSize: k.FS(16), lineHeight: 1.75, whiteSpace: "pre-wrap" } },
           h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#a08a76", letterSpacing: ".2em", marginBottom: 12 } }, "收工以后"),
           (ad.wrap.notes || []).map((n, j) => h("div", { key: j, style: { marginTop: j ? 20 : 0 } }, TX(n.text), h("div", { style: { textAlign: "right", marginTop: 8 } }, "—— " + n.who)))) : null,
@@ -1257,14 +1266,20 @@
             h("div", { style: { position: "relative", borderRadius: mag ? 0 : 4, overflow: "hidden", background: "#222", minHeight: dn.key ? 0 : 200, boxShadow: "0 20px 40px -24px " + th.glow } },
               dn.key ? h(Img, { k: dn.key, wk: "fashionimg" }) : null,
               mag && dn.text ? h("div", { "data-wk": "fashionmagtitle", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "40px 16px 14px", background: "linear-gradient(transparent, rgba(0,0,0,.55))", color: "#fff", fontSize: k.FS(20), fontWeight: 700, lineHeight: 1.35, fontFamily: k.SERIF || "inherit" } }, TX(dn.text)) : null),
+            mag && dn.lede ? h("div", { "data-wk": "fashionlede", style: { marginTop: 14, fontSize: k.FS(13), lineHeight: 1.85, color: th.sub } }, TX(dn.lede)) : null,
             !mag && dn.text ? h("div", { "data-wk": "fashiontext", style: Z[0] === "backstage"
                 ? { margin: "14px 4px 0", padding: "14px 16px", background: "#fbf8f2", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.6deg)", boxShadow: "0 12px 22px -16px rgba(0,0,0,.5)", fontFamily: k.HAND, fontSize: k.FS(15.5), lineHeight: 1.7, whiteSpace: "pre-wrap" }
                 : { marginTop: 12, fontSize: k.FS(13.5), lineHeight: 1.7, color: th.ink, borderLeft: "3px solid " + th.accent, paddingLeft: 12 } },
-              Z[0] === "runway" ? h("div", { style: { fontSize: k.FS(10.5), color: th.sub, letterSpacing: ".2em", marginBottom: 4 } }, "台下") : null, TX(dn.text)) : null,
+              Z[0] === "runway" ? h("div", { style: { fontSize: k.FS(10.5), color: th.sub, letterSpacing: ".2em", marginBottom: 4 } }, "秀评") : null, TX(dn.text)) : null,
+            Z[0] === "street" && dn.caption ? h("div", { "data-wk": "fashioncaption", style: { marginTop: 8, fontSize: k.FS(12.5), lineHeight: 1.75, color: th.sub } }, TX(dn.caption)) : null,
+            Z[0] === "backstage" && dn.bts ? h("div", { "data-wk": "fashionbts", style: { marginTop: 14, fontSize: k.FS(12.5), lineHeight: 1.75, color: th.sub } },
+              h("div", { style: { fontSize: k.FS(10.5), letterSpacing: ".2em", marginBottom: 4, color: th.accent } }, "后台花絮"), TX(dn.bts)) : null,
             mag && (dn.qa || []).length ? h("div", { "data-wk": "fashionqa", style: { marginTop: 14, padding: "16px 16px 6px", background: "#fff", border: "1px solid " + th.line } },
-              dn.qa.map((q, j) => h("div", { key: j, style: { marginBottom: 12 } },
+              dn.qa.map((q, j) => [h("div", { key: j, style: { marginBottom: 12 } },
                 h("div", { style: { fontSize: k.FS(12.5), fontWeight: 700, color: th.accent, marginBottom: 3 } }, "问　" + flat(q.q)),
-                h("div", { style: { fontSize: k.FS(13.5), lineHeight: 1.7 } }, TX(q.a))))) : null,
+                h("div", { style: { fontSize: k.FS(13.5), lineHeight: 1.7 } }, TX(q.a))),
+                // 拎出来的那一句：排在第二问后面，像杂志版面上的大字引语
+                j === 1 && dn.pull ? h("div", { key: "pull", "data-wk": "fashionpull", style: { margin: "6px 0 18px", padding: "10px 0", borderTop: "2px solid " + th.ink, borderBottom: "1px solid " + th.line, fontSize: k.FS(19), fontWeight: 700, lineHeight: 1.45, fontFamily: k.SERIF || "inherit" } }, "「" + flat(dn.pull) + "」") : null])) : null,
             h("div", { style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 10, flexWrap: "wrap" } },
               btn(busy === "img:" + i || busy === "st:" + i + ":img" ? "在拍…" : dn.key ? "重拍这张图" : "补拍这张图", () => reshoot(i), "reshoot", !!busy),
               btn(String(busy).indexOf("st:" + i + ":") === 0 ? "在重来…" : "这一站重来", () => shootAt(i), "redo", !!busy),
