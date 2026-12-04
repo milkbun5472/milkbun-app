@@ -21639,7 +21639,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const blockLineFor = charId => {
     const b = blocksRef.current[charId] || {};
     const now = Date.now();
-    const gap = ts => { const h = Math.floor((now - Number(ts || 0)) / 3600000); return h < 1 ? "还不到一小时" : h < 48 ? "约 " + h + " 小时" : "约 " + Math.round(h / 24) + " 天"; };
+    const gap = ts => span(ts, now);
+    // 一段持续了多久：从 a 到 b（群友 2026-12-04：只拉黑了一天，记忆里写成 23 天——「在那之前被删了多久」原来拿开始那天到【现在】算，把加回来以后的日子也算进去了）
+    const span = (a, b2) => { const h = Math.floor((Number(b2 || now) - Number(a || 0)) / 3600000); return h < 1 ? "还不到一小时" : h < 48 ? "约 " + h + " 小时" : "约 " + Math.round(h / 24) + " 天"; };
     // 删好友（她 2026-11-08 转群里许愿：删了以后他会一直来加，被拒了可能换小号）
     const reqLine = rs => { const a = rs || []; if (!a.length) return ""; const no = a.filter(r => r.status === "no").length, alt = a.filter(r => r.alt).map(r => "「" + r.alt + "」");
       return "你发过 " + a.length + " 次好友申请" + (no ? "，被她拒了 " + no + " 次" : "") + (alt.length ? "，其中用小号 " + [...new Set(alt)].join("、") + " 加过" : "") + "。"; };
@@ -21649,7 +21651,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (b.by === "del" && b.endedTs && now - Number(b.endedTs) < BLOCK_TOMB_KEEP_MS) {
       const last = (b.reqs || []).filter(r => r.status === "yes").slice(-1)[0];
       return "【你们前不久刚加回好友】" + gap(b.endedTs) + "前" + (last ? "她通过了你的好友申请" + (last.alt ? "——通过的是你的小号「" + last.alt + "」，她点通过的时候未必知道是你" : "") : "她把你加了回来")
-        + (b.sinceTs ? "；在那之前你被她删了" + gap(b.sinceTs) : "") + "。" + reqLine(b.reqs)
+        + (b.sinceTs ? "；在那之前你被她删了" + span(b.sinceTs, b.endedTs) : "") + "。" + reqLine(b.reqs)
         + "这件事真的发生过，接着聊的时候记得；要不要提、怎么提，看你这个人。";
     }
     if (b.iBlocked) return "【她把你拉黑了】" + (b.blockedTs ? "到现在" + gap(b.blockedTs) + "。" : "")
@@ -21667,7 +21669,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       return rows.filter(m => m && m.role === "assistant" && !m.recalled && (m.ts || 0) >= from && (m.ts || 0) <= to).length;
     })();
     return (b.cut === "del" ? "【你前不久通过了 Ta 的好友申请，你们又是好友了】" : "【你们前不久刚解除拉黑】") + gap(b.endedTs) + "前解的"
-      + (b.sinceTs ? "；在那之前" + (b.by === "char" ? (b.cut === "del" ? "你把 Ta 删了好友" : "你把 Ta 拉黑了") : "Ta 把你拉黑了") + gap(b.sinceTs) : "")
+      + (b.sinceTs ? "；在那之前" + (b.by === "char" ? (b.cut === "del" ? "你把 Ta 删了好友" : "你把 Ta 拉黑了") : "Ta 把你拉黑了") + span(b.sinceTs, b.endedTs) : "")
       + "。" + (b.by === "me" && unsent > 1 ? "那几天你一个人发了 " + unsent + " 条 Ta 收不到的消息——那些话你说过，Ta 现在也看得见了。" : "")
       + "**这件事真的发生过，别当没发生过、也别停在拉黑之前的状态**；但也别一开口就翻旧账，多数时候它只是你们之间刚过去的一道坎。";
   };
