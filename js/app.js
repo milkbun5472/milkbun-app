@@ -9015,9 +9015,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           // 这条消息真正「想发」的时刻：越过阈值那一刻。夹在【上次互动之后】和【一分钟前】之间，
           // 免得排到历史里去、或者干脆写成未来。
           const _cross = dongnianCrossedRef.current[cid] || 0;
-          // 只往回推一小时以内（群里 2026-12-04 截图：01:23 那条写着「醒了吗」「刚把早餐吃完」）：关着 app 时越过的线，
-          //   早上一开才写，时刻却落回半夜——提示词里此刻、他在干嘛全是早上，话就是早上的话。隔得久了就按现在发
-          const _back = _cross && Date.now() - _cross <= 3600000 ? Math.max(lastInteract + 60000, Math.min(_cross, Date.now() - 60000)) : 0;
+          // 落款记回越过线那一刻；写的时候提示词里的钟、行程也钉在那一刻（engine.js aiNowPin），话跟落款对得上
+          const _back = _cross ? Math.max(lastInteract + 60000, Math.min(_cross, Date.now() - 60000)) : 0;
           dongnianCrossedRef.current[cid] = 0;
           const _cpNow = ((couplesRef.current || {})[cid] || {}).status === "together";
           // 想你时只发消息（聊天设置里的子开关）：开了就不走愿望板、情侣空间那两个出口
@@ -9038,7 +9037,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           // ⚠️发消息这一路原来是「调了就泄」——不管 replyNow 有没有真送到（群友 2026-10-01：
           //   「憋到红条爆了也不发，然后自动退回粉色」）。模型回空、里面哪道闸没放行、接口报错，
           //   都会白白泄掉 0.28、还占着 25 分钟的闸。跟另外两个出口一样：送到了才泄，没送到把闸还回去。
-          else replyNow(cid, "", null, { proactive: true, dongnian: jwStyle, backdateTs: _back > 0 && _back < Date.now() ? _back : 0 })
+          else (() => { const bk = _back > 0 && _back < Date.now() - 5 * 60000 ? _back : 0; if (bk && typeof aiNowPin === "function") aiNowPin(cid, bk);
+            return replyNow(cid, "", null, { proactive: true, dongnian: jwStyle, backdateTs: _back > 0 && _back < Date.now() ? _back : 0 })
+              .finally(() => { if (bk && typeof aiNowPin === "function") aiNowPin(null); }); })()
             .then(r => { _settle(r === true); if (r === true) dongnianSpent(cid, "在私聊里给你发了消息"); }, () => _settle(false))
             .then(() => pWhy(cid, (dongnianFiredRef.current[cid] || 0) ? "刚发出去了" : "刚试着发了一次但没发成（模型回空或接口出错），25 分钟后再试"));
           return; // 一次一个，错峰（本轮不再顺带问候，下一轮 tick 再说）
@@ -13816,13 +13817,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const localLastAsstTs = (function () { for (let i = history.length - 1; i >= 0; i--) { if (history[i].role === "assistant") return history[i].ts || 0; } return 0; })();
       const lastAsstTs = sideRoom ? localLastAsstTs : Math.max(localLastAsstTs, latestSharedInteractionTs(charId));
       // 按这个人那只钟算隔了多久（她 2026-11-01「虚拟时间好像没接上主动消息那几种」）：跟后面「现在是」同一只钟，群聊早就这么算了
-      const gapMs = lastAsstTs ? (typeof vGap === "function" ? vGap(lastAsstTs, Date.now(), charId) : Date.now() - lastAsstTs) : 0;
+      const _nowAI = typeof aiNowFor === "function" ? aiNowFor(charId) : Date.now();   // 补发的那条按那会儿算（aiNowPin）
+      const gapMs = lastAsstTs ? (typeof vGap === "function" ? vGap(lastAsstTs, _nowAI, charId) : _nowAI - lastAsstTs) : 0;
       const gapHrs = Math.round(gapMs / 3600000);
       const gapReopen = roomClockOn && gapMs > 3 * 3600000;
       // 心声每轮必写，但只写真正在脑内闪过的那一下；小、碎、跑题都可以，不能写成分析或回合总结。
       // #2 时间流逝：隔了几个小时/几天再让 TA 回复，要意识到时间过去了，别当刚聊过（gapMs 已按角色上次开口算好）
       const gapHint = roomClockOn && gapMs > 2 * 3600000
-        ? "\n\n【时间过去了】距你俩上一条消息已过去约 " + (gapHrs < 24 ? gapHrs + " 小时" : Math.round(gapHrs / 24) + " 天") + "（现在是 " + aiStampFor(charId, Date.now()) + "）。按实际时间理解上下文，接下来聊什么由当前消息和你自己的意愿决定，不必交代这段时间的行程。计划与已发生的事要分清：未确认的共同活动保持未确认，不能补写成已经发生，也不能仅因聊天空白认定对方爽约或推断其动机。你对这段间隔的感受与表达仍由你的人设和关系决定。"
+        ? "\n\n【时间过去了】距你俩上一条消息已过去约 " + (gapHrs < 24 ? gapHrs + " 小时" : Math.round(gapHrs / 24) + " 天") + "（现在是 " + aiStampFor(charId, typeof aiNowFor === "function" ? aiNowFor(charId) : Date.now()) + "）。按实际时间理解上下文，接下来聊什么由当前消息和你自己的意愿决定，不必交代这段时间的行程。计划与已发生的事要分清：未确认的共同活动保持未确认，不能补写成已经发生，也不能仅因聊天空白认定对方爽约或推断其动机。你对这段间隔的感受与表达仍由你的人设和关系决定。"
         : "";
       // 她攒着没让 TA 回的那几条（她 2026-11-15：「几个小时前发的消息，几条以后才点回复，他以为是刚发的」）：
       //   上面 gapHint 是从 TA 上回开口算的；这儿单说她这几条各是多久以前的——最早那条早过半小时才说

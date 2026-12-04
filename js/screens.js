@@ -490,7 +490,7 @@ function schedDisplaySeqs(char, seqs) {
 }
 function schedCurrentSeqIdx(seqs, isToday, char) {
   if (!isToday) return -1;
-  if (window.ScheduleClock && char) return window.ScheduleClock.currentSeqIdx(seqs, window.ScheduleClock.planMinute(char, Date.now(), -new Date().getTimezoneOffset()));
+  if (window.ScheduleClock && char) return window.ScheduleClock.currentSeqIdx(seqs, window.ScheduleClock.planMinute(char, typeof aiNowFor === "function" ? aiNowFor(char.id) : Date.now(), -new Date().getTimezoneOffset()));
   const now = new Date(), cur = now.getHours() * 60 + now.getMinutes();
   let idx = -1, prev = -1;
   // 单调化时间：**只有真正跨过午夜**（深夜→凌晨、回退超过 12h）才 +24h，保证末尾的「00:20 睡觉」排在最后。

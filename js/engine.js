@@ -5370,7 +5370,7 @@ function buildBundle(ctx, opts) {
     const uNm = (profile && profile.name) ? profile.name : "对方";
     // ⚠️【当前真实时间】= 用户设备的当地时间，也就是【对方那边此刻的真实时间】。点破这一点，
     //   否则设了时区的角色会脑补一个不存在的大时差（如日本角色在你早上发「你那边是晚上了吧」）。
-    if (vclockCfg()) timeBlock.push("【当前真实时间】" + vclockLabel(Date.now()) + "——这【就是 " + uNm + "（对方）此刻所在地的当地时间】，也是你们这个世界此刻的时间：几点、白天黑夜、哪一年哪一季，都照它。");
+    if (vclockCfg()) timeBlock.push("【当前真实时间】" + vclockLabel(typeof aiNowFor === "function" ? aiNowFor(char && char.id) : Date.now()) + "——这【就是 " + uNm + "（对方）此刻所在地的当地时间】，也是你们这个世界此刻的时间：几点、白天黑夜、哪一年哪一季，都照它。");
     else timeBlock.push("【当前真实时间】" + now.toLocaleString("zh-CN", fmt) + "——这【就是 " + uNm + "（对方）此刻所在地的当地时间】。Ta 那边现在几点、是清晨还是深夜，直接照这个，绝不许自己臆测 Ta 的时间。");
     // 角色若设了时区（UTC 偏移），额外给出 Ta 自己所在地的当地时间（异地恋用）
     const tzRaw = char && char.tz;
@@ -14189,7 +14189,7 @@ function takeOpenSub(screen, allowed) {
   } catch (e) { return ""; }
 }
 function vclockState() { try { return typeof window !== "undefined" ? window.__vclock || null : null; } catch (e) { return null; } }
-function vclockUse(id) { const W = vclockState(); if (W) W.active = id == null ? null : String(id); }
+function vclockUse(id) { _V_USE_ID = id == null ? null : String(id); const W = vclockState(); if (W) W.active = _V_USE_ID; }
 function vclockCfg(id, ts) {
   const W = vclockState(); if (!W) return null;
   if (W.on !== undefined && !W.clocks) return W.on && isFinite(Number(W.base)) ? W : null;   // 旧的单只钟
@@ -14363,7 +14363,12 @@ function vclockMapBy(c0, ts) {
   const t = c.awayAt && Number(ts) > Number(c.awayAt) ? Number(c.awayAt) : Number(ts);
   return Number(c.base) + (t - Number(c.at || 0)) * (isFinite(sp) && sp >= 0 ? sp : 1);
 }
-function vclockNow(id) { return new Date(vclockMap(Date.now(), id)); }
+// 补发的那条按「那会儿」写（她 2026-12-04「有时候也会想看到他半夜发来的消息」）：关着 app 时越过的线，早上打开才写、落款记回半夜，
+//   写的那一下给这个人钉住一个「此刻」——提示词里的钟、他今天的行程走到哪儿都照那会儿算。只钉这一个人，别人照常
+let _AI_NOW_PIN = null, _V_USE_ID = null;
+function aiNowPin(id, ts) { _AI_NOW_PIN = id != null && Number(ts) > 0 ? { id: String(id), ts: Number(ts) } : null; }
+function aiNowFor(id) { const who = id === undefined ? _V_USE_ID : id; return _AI_NOW_PIN && who != null && String(who) === _AI_NOW_PIN.id ? _AI_NOW_PIN.ts : Date.now(); }
+function vclockNow(id) { return new Date(vclockMap(typeof aiNowFor === "function" ? aiNowFor(id) : Date.now(), id)); }
 // 架空世界的天气照哪一天算（她 2026-11-04 转群友：「天气里还是显示现实时间，我虚拟时间设的是周五中午」）：
 //   跟着钟走——给了人就照那个人认的那只钟，没给就照主面具那只；钟关着就是现实
 function worldWxNow(id) { try { return new Date(vclockMap(Date.now(), id == null ? null : id)); } catch (e) { return new Date(); } }
