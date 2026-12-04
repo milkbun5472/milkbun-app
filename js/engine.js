@@ -3291,7 +3291,17 @@ function tailHintsFor(tail, turnText, opts) {
   const threat = !threatNow ? "" : (threatTurns >= 2
     ? "\n【狠话】最近 " + (recent.length + 1) + " 轮里有 " + threatTurns + " 轮你在放狠话，已经成了你的口头禅。这一轮换一种方式回她。"
     : (endsOnThreat(tail) ? THREAT_TAIL_HINT : "\n【狠话】你上一轮放了句狠话。这一轮怎么说由你，别落在同一个说法上。"));
-  const boss = !threat && endsOnBossing(tail) ? BOSSING_TAIL_HINT : "";
+  // 叮嘱成了整轮（她 2026-12-04 截图：一轮七句里五句「赶紧…」「别光顾着…」「多点…」「等你…再…」）：原来只看最后一句，
+  //   中间一串替她安排的认不出。数上一轮说出口的每一句，两句以上就点明；再往回几轮也这样，说成了他跟她说话的固定调子
+  //   一句里哪一截起头是冲她的祈使就算（「别光顾着喝那甜水，后劲上来头疼死你」），外加「多点…」「等你…了再…」
+  const bossLine = l => { const t = String(l || "").replace(BOSSING_CHECK_RE, "").trim(); if (!t || /[?？吗呢]$/.test(t)) return false;
+    return t.split(/[，,；;。！!]/).map(x => x.trim().replace(/^[~～…\s]+/, "")).filter(Boolean).some(c => BOSSING_TAIL_RE.test(c) || /^(?:多(?:点|吃|喝|穿|睡|带)|等你.+(?:再|就))/.test(c)); };
+  const bossN = t => String(t || "").split("\n").filter(bossLine).length;
+  const bossNow = bossN(turnText), bossTurns = bossNow >= 2 ? 1 + recent.filter(r => bossN(r) >= 2).length : 0;
+  const boss = threat ? "" : bossTurns >= 2
+    ? "\n【叮嘱】最近 " + (recent.length + 1) + " 轮里有 " + bossTurns + " 轮你大半句子都在替她安排、叮嘱她，成了你跟她说话的固定调子。她说的事，你自己是什么反应、想到什么、你那边在干嘛，这一轮从这些里说。"
+    : bossNow >= 2 ? "\n【叮嘱】你上一轮 " + bossNow + " 句在替她安排、叮嘱她（别…、赶紧…、记得…）。这一轮回她的时候，说你自己的反应和你那边的事。"
+    : endsOnBossing(tail) ? BOSSING_TAIL_HINT : "";
   const ask = !threat && !boss && endsOnQuestion(tail) ? QUESTION_TAIL_HINT : "";
   const see = String(turnText || "").split("\n").some(seeThroughLast) ? SEE_THROUGH_TAIL_HINT : "";
   return threat + boss + ask + see;
