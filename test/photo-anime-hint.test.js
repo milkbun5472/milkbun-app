@@ -7,7 +7,7 @@ test("只有明说画风才算二次元：银发、紫瞳、兽耳不推断画�
   assert.ok(!RE.test("白色长发，紫色眼睛")); assert.ok(!RE.test("银发兽耳的真人")); assert.ok(!RE.test("金发碧眼的英国人"));
 });
 test("少见的发色瞳色兽耳，不管什么画风都照设定画，不许拉回黑发黑眼", () => {
-  assert.match(src, /if \(soloLook && RARE_LOOK\.test\(char\.appearance\)\)/);
+  assert.match(src, /if \(!cosplay && soloLook && RARE_LOOK\.test\(char\.appearance\)\)/);   /* 2026-12-04 cos 那一张照角色 */
 });
 test("只在「跟随参考图」那一路加，单人照的外貌提到画风后面第一句", () => {
   const seg = src.slice(src.indexOf('} else if (photoStyle === "reference") {'), src.indexOf("【手脚必须解剖正确】"));

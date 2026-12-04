@@ -21005,7 +21005,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 要一起去漫展出 cos。" : "你要去漫展出 cos。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "cos 谁，照" + (many ? "你们各自" : "你") + "的样子、喜欢的东西和最近的日子来挑，是真实存在的动漫、游戏、影视、小说里的角色，或者" + (many ? "你们" : "你") + "那个世界里大家都认得的角色。")
-        + "con 这次去的漫展（名字、在哪座城，一句）；title 这一趟的名字；cos 是每个人 cos 的角色（who 名字，as 角色名，from 出处，look 这身 cos 造型：服装、假发、道具、妆，一两句，照原作来）。" + (many ? "几个人可以 cos 同一部作品里的不同角色，也可以各 cos 各的。\n" + tripCastLines(ids, false, uName) : ""),
+        + "con 这次去的漫展（名字、在哪座城，一句）；title 这一趟的名字；cos 是每个人 cos 的角色（who 名字，as 角色名，from 出处，look 这身 cos 造型，照原作写全：服装、假发（发型和发色）、发饰、瞳色（美瞳）、妆、配件和道具，两三句）。" + (many ? "几个人可以 cos 同一部作品里的不同角色，也可以各 cos 各的。\n" + tripCastLines(ids, false, uName) : ""),
       schemaHint: "{\"con\":\"漫展\",\"title\":\"名字\",\"cos\":[{\"who\":\"名字\",\"as\":\"角色\",\"from\":\"出处\",\"look\":\"cos 造型\"}]}",
       plan: true, logFrom: "相机·漫展策划"
     });
@@ -21040,8 +21040,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     let cast = camInFrame(ids.concat(["me"]), dn.inFrame); if (!cast.length) cast = storyCast(ids);
     // cos 那身照原作；她跟着逛，穿她自己的（不套 cos）
     cast = camApplyWear(cast.map(x => x.id === "me" ? x : ({ ...x, closet: "", outfit: "", photoOutfit: "" })), (cs.cos || []).map(x => ({ who: x.who, outfit: "cos " + (x.from ? x.from + "里的" : "") + x.as + "：" + x.look })));
-    return await castShotBlob(cast, camShotScene("漫展「" + cs.con + "」的场照：" + camT(dn.scene) + "。这是一张实拍的漫展场照：真人 cosplay，服装、假发、道具、妆照原作还原，场馆里的人和摊位在背景里；cos 的人脸还是本人的脸，认得出来。", camT(dn.shot)),
-      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: Object.assign({ cinematic: true, closet: "" }, camShotOpts(camT(dn.shot))) });
+    return await castShotBlob(cast, camShotScene("漫展「" + cs.con + "」的场照：" + camT(dn.scene) + "。这是一张实拍的漫展场照：真人 cosplay，服装、假发的发型发色、发饰、美瞳的瞳色、妆和道具照原作还原，场馆里的人和摊位在背景里；cos 的人脸还是本人的脸，认得出来。", camT(dn.shot)),
+      { kind: cast.length > 1 ? "group" : "other", costume: true, popts: Object.assign({ cinematic: true, closet: "", cosplay: true }, camShotOpts(camT(dn.shot))) });
   };
   const cosWrap = async (cs) => {
     const ids = cosIds(cs), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;

@@ -7128,9 +7128,11 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   const soloLook = !(kind === "duo" || multi) && char.appearance && char.appearance.trim();
   if (soloLook) parts.push("【「" + cName + "」长什么样·务必贴合】" + char.appearance.trim() + "。");
   // 银发、紫瞳、兽耳这些：写实照片里也是设定，不许被「真人常见」拉回黑发黑眼
-  if (soloLook && RARE_LOOK.test(char.appearance)) parts.push("外貌里写的发色、瞳色、耳朵就是这个人本来的样子，照设定原样画出来，别改成黑发黑眼。");
+  // cos 的那一张（她 2026-12-04「漫展没锁发型发饰眼睛颜色啥的吧 cos肯定得还原角色」）：发色、瞳色照 cos 的角色，不照本人设定
+  const cosplay = !!(opts && opts.cosplay);
+  if (!cosplay && soloLook && RARE_LOOK.test(char.appearance)) parts.push("外貌里写的发色、瞳色、耳朵就是这个人本来的样子，照设定原样画出来，别改成黑发黑眼。");
   // 合照里也一样（她 2026-11-28）：谁外貌里写着金发白发这些，点名照原样画
-  else if (multi && rareLookLine(cast)) parts.push(rareLookLine(cast));
+  else if (!cosplay && multi && rareLookLine(cast)) parts.push(rareLookLine(cast));
   // 手部/肢端解剖（治 AI 经典翻车：比耶少一根手指、多指并指）——correct hands 关键词一起上
   parts.push("【手脚必须解剖正确】correct human hands, exactly five fingers per hand, anatomically correct fingers——每只手正好五根手指、每只脚五根脚趾；比耶(V手势)/比心/挥手/竖大拇指/握东西/十指相扣时，手指的数目、长短、朝向和关节都要正确自然，**绝对不许多指、少指、断指、并指融合、手指扭曲畸形或长度诡异**。手若入镜就照实画对，拿不准就让手自然下垂/插兜/被遮挡，也别画错。");
   // 两个人牵手（2026-10-07 群友截图：牵的手绞成一团）：十指相扣是生图模型最常画坏的姿势，
@@ -7145,14 +7147,16 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 体态·治「驼背」和「偷感」（v48.52）：抓拍质感不等于畏缩——人要挺拔松弛
   parts.push("【体态自然挺拔，别驼背别『偷感』】good posture, upright relaxed natural stance, straight back, shoulders relaxed and open, confident at ease——脊背基本挺直、肩膀自然打开别缩着、脖子别前伸、下巴别往里缩；**绝不许含胸驼背、缩肩弓背、佝偻畏缩**。神态松弛自在、大方自然，像很自在地在自拍/被拍，**绝不要躲闪、拘谨、猥琐、鬼鬼祟祟、偷拍似的那种『偷感』**。哪怕是随手抓拍，人也站得/坐得舒展从容。");
   // 参考照负责像谁；角色卡负责是谁、什么年龄与穿什么。两路约束必须同时生效。
-  if (!younger && !older) parts.push("【参考照与角色设定同时锁定】参考照用于固定脸、五官、" + (opts && opts.hairFree ? "发色" : "发型") + "和人物身份" + (photoStyle === "reference" ? "，并锁定参考图的视觉媒介与画风" : "") + "；角色档案与人设用于固定年龄、性别表达、种族、体型、时代" + (fixedOutfit ? "" : "和服装") + "。不得只参考脸而忽略文字设定，也不得让参考照中冲突的身体或服装覆盖角色设定。场景和姿势可以变化，人物身份事实绝不能变化。"
+  if (!younger && !older) parts.push("【参考照与角色设定同时锁定】参考照用于固定脸、五官、" + (cosplay ? "脸型" : opts && opts.hairFree ? "发色" : "发型") + "和人物身份" + (photoStyle === "reference" ? "，并锁定参考图的视觉媒介与画风" : "") + "；角色档案与人设用于固定年龄、性别表达、种族、体型、时代" + (fixedOutfit ? "" : "和服装") + "。不得只参考脸而忽略文字设定，也不得让参考照中冲突的身体或服装覆盖角色设定。场景和姿势可以变化，人物身份事实绝不能变化。"
     // 这一张锁了衣服（比如邮票限时池的节日装）：衣服只听服装锁，人设和参考照里平时那身都不算（她 2026-11-04：万圣夜卡张张穿着参考照那件黑羽绒服）
     + (fixedOutfit ? "这一张的衣服只看后面的服装锁：人设、外貌里写的常穿衣物和参考照里那身衣服都不算，别把它们穿到这张图上。" : ""));
   // IF 卡（她 2026-11-08：群里古风想要长发，有的画得出有的画不出）：发型跟着这一张的主题走，发色、五官照旧锁
-  if (opts && opts.hairFree) parts.push("【这一张的发型】发型（长短、束法、刘海）照这一张的场景和主题来，可以跟参考照不一样，比如古风就留长发或束发；发色、五官、脸型、瞳色还是照参考照和设定，不变。");
+  if (cosplay) parts.push("【这一张是 cosplay·还原角色】发型、发色、刘海、发饰、瞳色（戴美瞳）、妆面、耳朵尾巴这类配件，一律照 cos 的那个角色的原作还原，写在下面各人的服装里；跟参考照、外貌设定里本人的发型发色瞳色不一样也照 cos 来。只有脸、五官、脸型、体型是这个人本人的，认得出是他。");
+  else if (opts && opts.hairFree) parts.push("【这一张的发型】发型（长短、束法、刘海）照这一张的场景和主题来，可以跟参考照不一样，比如古风就留长发或束发；发色、五官、脸型、瞳色还是照参考照和设定，不变。");
   if (personaVisualSource) parts.push("【角色完整人设中的视觉事实】以下人设不是气氛建议；凡涉及年龄、性别、种族、身体特征、时代与衣着，均为必须遵守的 canon：" + personaVisualSource + "。");
   const accessories = String(char.photoAccessories || "").trim();
-  if (accessories) parts.push("【随身不摘的东西·每张都要有】" + (kind === "duo" || multi ? "「" + cName + "」" : "人物") + "身上始终带着：" + accessories + "。它们与换不换衣服无关,不因场景、季节或服装变化而消失或改动;戴的位置、数量、款式每张保持一致。");
+  // cos 那一张不带：眼镜、耳钉这些会把角色还原搅掉
+  if (accessories && !cosplay) parts.push("【随身不摘的东西·每张都要有】" + (kind === "duo" || multi ? "「" + cName + "」" : "人物") + "身上始终带着：" + accessories + "。它们与换不换衣服无关,不因场景、季节或服装变化而消失或改动;戴的位置、数量、款式每张保持一致。");
   if (visualCanon) parts.push("【最高优先级·身份锁】" + visualCanon + "。年龄、性别、种族、体型与身体特征不得擅自补全、成熟化、女性化、男性化或随机改变。");
   if (isMinor) parts.push("【未成年人安全与解剖硬锁】这是儿童／未成年角色：必须呈现明确、自然、符合设定年龄的儿童身体比例和第二性征；穿着完整、姿态与镜头完全非性化，禁止成人化、性感化、胸部曲线、乳沟或夸张身体特征。" + (isBoy ? "该角色是男孩／男童：胸廓必须是自然平坦的男童胸廓，绝对不能生成女性乳房或胸部隆起。" : "") + "即使参考图或场景有歧义，也以儿童身份锁为准。");
   // —— 主体人物 ——

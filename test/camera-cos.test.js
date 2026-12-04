@@ -11,3 +11,11 @@ test("漫展：入口、页面、四步接上；接下来她挑、不定张数�
   for (const fn of ["cosPlan", "cosShot", "cosWrap"]) assert.ok(eng.includes('"' + fn + '": "相机·漫展'), fn);
   for (const wk of ["cospage", "cosbtn", "cosshot", "cosnext", "cositem"]) assert.ok(ts.includes('["' + wk + '", '), wk);
 });
+test("cos 那一张：发型发色发饰瞳色照角色，只锁脸（她 2026-12-04）", () => {
+  assert.match(app, /closet: "", cosplay: true/);
+  assert.match(eng, /const cosplay = !!\(opts && opts\.cosplay\);/);
+  assert.match(eng, /if \(!cosplay && soloLook && RARE_LOOK\.test/);
+  assert.match(eng, /【这一张是 cosplay·还原角色】/);
+  assert.match(eng, /if \(accessories && !cosplay\)/);
+  assert.match(app, /假发（发型和发色）、发饰、瞳色（美瞳）/);
+});
