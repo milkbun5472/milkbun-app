@@ -68,7 +68,7 @@ test("巡演一站、真人秀一期、漂流相机一张都多一段 story，�
     assert.ok(i > 0, lf); const blk = app.slice(Math.max(0, i - 6000), i);
     assert.match(blk, /camStorySpec\(/, lf + " 没要短篇"); assert.match(blk, /\\"story\\":/, lf + " 的格子里没有 story");
   });
-  assert.equal((story.match(/h\(StoryFold, \{/g) || []).length, 4);   /* 2026-12-04 漫展「这一刻」也用这一格 */
+  assert.equal((story.match(/h\(StoryFold, \{/g) || []).length, 5);   /* 2026-12-04 漫展「这一刻」也用这一格 */
   const trip = fs.readFileSync("js/camera-trip.js", "utf8");
   assert.match(trip, /function StoryFold\(/); assert.match(trip, /kit = \{ StoryFold,/);
   assert.match(trip, /h\(StoryFold, \{ th: \{\}, text: c\.story/);
