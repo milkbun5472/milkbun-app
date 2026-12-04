@@ -9015,7 +9015,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           // 这条消息真正「想发」的时刻：越过阈值那一刻。夹在【上次互动之后】和【一分钟前】之间，
           // 免得排到历史里去、或者干脆写成未来。
           const _cross = dongnianCrossedRef.current[cid] || 0;
-          const _back = _cross ? Math.max(lastInteract + 60000, Math.min(_cross, Date.now() - 60000)) : 0;
+          // 只往回推一小时以内（群里 2026-12-04 截图：01:23 那条写着「醒了吗」「刚把早餐吃完」）：关着 app 时越过的线，
+          //   早上一开才写，时刻却落回半夜——提示词里此刻、他在干嘛全是早上，话就是早上的话。隔得久了就按现在发
+          const _back = _cross && Date.now() - _cross <= 3600000 ? Math.max(lastInteract + 60000, Math.min(_cross, Date.now() - 60000)) : 0;
           dongnianCrossedRef.current[cid] = 0;
           const _cpNow = ((couplesRef.current || {})[cid] || {}).status === "together";
           // 想你时只发消息（聊天设置里的子开关）：开了就不走愿望板、情侣空间那两个出口
