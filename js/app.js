@@ -7879,7 +7879,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const sess = (groupOfflinesRef.current[g.id] || []).filter(s => s && ((s.msgs || []).some(m => m && (m.ts || 0) >= cutoff) || (s.endTs || 0) >= cutoff));
       // 总结单独算额度、最近那场的总结不看时间窗（群友 2026-12-04：群线下总结完回私聊他不记得）：
       //   原来总结跟原文一起挤 800 字，长的一场只剩结尾几百字；隔三天回私聊就整段没了。原文那几拍照旧走 _left
-      const _lastSum = (groupOfflinesRef.current[g.id] || []).filter(s => s && s.endTs && String(s.summary || "").trim()).sort((a, b) => (b.endTs || 0) - (a.endTs || 0))[0];
+      // 也不是永远挂着（她 2026-12-04「上个月最后一次线下，后面一直不线下，难道就一直挂着」）：结束后七天内都带
+      //   （时间窗本来就比七天长的照时间窗），再往后交给记忆库
+      const _sumKeep = Date.now() - Math.max(crossMs, 7 * 86400000);
+      const _lastSum = (groupOfflinesRef.current[g.id] || []).filter(s => s && s.endTs && s.endTs >= _sumKeep && String(s.summary || "").trim()).sort((a, b) => (b.endTs || 0) - (a.endTs || 0))[0];
       const sumSess = sess.filter(s => String(s.summary || "").trim()).concat(_lastSum && !sess.includes(_lastSum) ? [_lastSum] : []).sort((a, b) => (a.startTs || a.endTs || 0) - (b.startTs || b.endTs || 0));
       if (!sess.length && !sumSess.length) return "";
       const msgs = [];
@@ -19931,8 +19934,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const what = card.rarity === "R" ? [tx.narration, tx.thought ? "（他心里：" + tx.thought + "）" : ""].join("")
         : card.rarity === "SSR" ? (tx.highlight || tx.line || "") : (tx.open || tx.line || "");
       // 满级的第二张（alt）：画剧情结局那一刻，不是第一张那一刻；mode=duo 是你们俩
-      const endSec = (tx.sections || []).find(x => x && x.end && !x.hidden);
-      const endWhat = endSec ? (endSec.beats || []).map(b => b.text || "").join("").slice(-300) : "";
+      // 画哪个结局：她挑的 → 最近看完的 → 第一个（她 2026-12-04）；整段送，长的留结尾那 1200 字（原来只截 300）
+      const _seen = card.seen || {}, _ends = (tx.sections || []).filter(x => x && x.end && !x.hidden), _seenEnds = _ends.filter(x => _seen[x.id]);
+      const endSec = _seenEnds.find(x => x.id === card.altEnd) || _seenEnds.slice().sort((a, b) => (Number(_seen[b.id]) || 0) - (Number(_seen[a.id]) || 0))[0] || _ends[0];
+      const endWhat = endSec ? (endSec.beats || []).map(b => b.text || "").join("").slice(-1200) : "";
       // 分镜写的是她的视角（他朝镜头递东西、她只露出一截袖口）：她就是镜头，画成第一人称，不再按双人合影把她整个人画进去（她 2026-11-20：纪念日卡两张脸并排、又多一只伸出来的手）
       const povShot = !alt && /(?:递|伸|朝|向|看)[^。；;]{0,6}镜头|第一人称|(?:她|你)[^。；;]{0,8}只露出|只露出[^。；;]{0,6}(?:她|你)的/.test(String(tx.shot || ""));
       const duo = card.kind === "anniv" || (card.kind === "mybday" && mode !== "solo") || (!povShot && alt && mode === "duo");   // 纪念日、她的生日：分镜写成第一人称也照样画两个人（群里 2026-11-25：纪念日卡画成了单人）   // 纪念日卡：每一面都是你们俩   // 她的生日卡：第一面就是你们俩
