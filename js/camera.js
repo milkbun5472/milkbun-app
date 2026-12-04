@@ -298,7 +298,7 @@
     const logTalk = (pid, lines) => setTalkLog(l => { const n = l.concat([{ pid, lines, ts: Date.now() }]).slice(-200); try { if (typeof saveJSON === "function") saveJSON("x_camTalkLog", n); } catch (e) {} return n; });
     // 模式转盘（真相机快门上面那一排「照片·人像·视频」）：实景＝镜头叠人；生图＝挑人写一句画面，让生图画一张
     const PLAY_TABS = [["all", "万象"], ["out", "行旅"], ["stage", "粉墨"], ["shoot", "华章"]];   // 名字她 2026-12-04 挑的：包罗万象、行旅图、粉墨登场、华章
-    const PLAY_GROUP = { trip: "out", drift: "out", worlds: "out", movie: "stage", tour: "stage", show: "stage", ad: "shoot", fashion: "shoot", cal: "shoot" };
+    const PLAY_GROUP = { trip: "out", drift: "out", worlds: "out", paint: "out", movie: "stage", tour: "stage", show: "stage", ad: "shoot", fashion: "shoot", cal: "shoot" };
     const [mode, setMode] = useState("hub");   // hub＝首页那几块入口（她 2026-11-26「像美图秀秀那样分开」）
     const [colTpl, setColTpl] = useState("booth");
     // 玩一玩分几格（她 2026-12-04「玩法越来越多 很难往下翻」→「搞个横tab」）：长得像相机快门上那排模式，选中的居中、字大、顶上一个点
@@ -648,7 +648,8 @@
         show: ["M4 7h16v11H4z", "M8 3l4 4 4-4", "M8 12h3", "M8 15h6", "M16 11.5h1"],
         ad: ["M9 3h6v4H9z", "M7 7h10l1 4v9H6v-9z", "M9 14h6"],
         fashion: ["M9 3l3 3 3-3", "M9 3L4 7l2 4 2-1v11h8V10l2 1 2-4-5-4"],
-        cal: ["M4 6h16v14H4z", "M4 10h16", "M8 3v5", "M16 3v5", "M8 14h2", "M14 14h2", "M8 17h2"]
+        cal: ["M4 6h16v14H4z", "M4 10h16", "M8 3v5", "M16 3v5", "M8 14h2", "M14 14h2", "M8 17h2"],
+        paint: ["M4 4h16v16H4z", "M7 7h10v10H7z", "M7 15l3-3 2 2 2-3 3 4"]
       };
       const goGen = (who, multi) => { setGenWho(who); setGenMulti(multi); if (!multi && genIds.length > 1) setGenIds(genIds.slice(0, 1)); switchMode("gen"); };
       return h("div", { "data-wk": "campage", "data-part": "hub", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg,#ffe3ee 0%,#fff6f9 38%,#fdfbfc 100%)", color: "#2b2230" } },
@@ -674,8 +675,8 @@
               h("span", { style: { width: 46, height: 46, borderRadius: 16, background: g, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 6px 14px -8px rgba(120,40,80,.6)" } }, ico(ic)),
               h("span", { style: { fontSize: FS(11.5), whiteSpace: "nowrap" } }, zh)))),
           // 玩一玩：三张有自己颜色的横卡，跟进去那一页同一套色
-          (props.onTripCard || props.onMoviePlan || props.onWorldsPlan || props.onDriftShot || props.onTourPlan || props.onShowPlan || props.onAdPlan || props.onFashionPlan || props.onCalPlan) ? h("div", { style: { fontSize: FS(12), color: "#9a8592", letterSpacing: ".12em", margin: "20px 4px 4px" } }, "玩一玩") : null,
-          (props.onTripCard || props.onMoviePlan || props.onWorldsPlan || props.onDriftShot || props.onTourPlan || props.onShowPlan || props.onAdPlan || props.onFashionPlan || props.onCalPlan) ? h("div", { "data-wk": "camplaytabs", style: { display: "flex", justifyContent: "center", gap: 4, margin: "0 0 10px", overflowX: "auto" } },
+          (props.onTripCard || props.onMoviePlan || props.onWorldsPlan || props.onDriftShot || props.onTourPlan || props.onShowPlan || props.onAdPlan || props.onFashionPlan || props.onCalPlan || props.onPaintPlan) ? h("div", { style: { fontSize: FS(12), color: "#9a8592", letterSpacing: ".12em", margin: "20px 4px 4px" } }, "玩一玩") : null,
+          (props.onTripCard || props.onMoviePlan || props.onWorldsPlan || props.onDriftShot || props.onTourPlan || props.onShowPlan || props.onAdPlan || props.onFashionPlan || props.onCalPlan || props.onPaintPlan) ? h("div", { "data-wk": "camplaytabs", style: { display: "flex", justifyContent: "center", gap: 4, margin: "0 0 10px", overflowX: "auto" } },
             PLAY_TABS.map(([id, zh]) => { const on = playTab === id;
               return h("button", { key: id, "data-wk": "camplaytab", "data-part": id, "data-on": on ? "1" : "0", onClick: () => setPlayTab(id), className: "active:opacity-70",
                 style: { flexShrink: 0, minHeight: 42, padding: "10px 14px 6px", border: "none", background: "transparent", position: "relative", color: on ? "#2b2230" : "#b3a3ad", fontSize: FS(on ? 15 : 13), fontWeight: on ? 700 : 500, letterSpacing: ".12em" } },
@@ -688,7 +689,8 @@
            props.onShowPlan && ["show", "真人秀", "录一季综艺，题材自己挑：剧照、花字、弹幕", "linear-gradient(135deg,#ff5f9e 0%,#ff8f6b 55%,#ffc24b 100%)", I.show, "#fff"],
            props.onAdPlan && ["ad", "代言广告", "TA 接了个代言：一季品牌广告大片", "#141414", I.ad, "#f4f1ec"],
            props.onFashionPlan && ["fashion", "时装周", "TA 走一场秀：走台、后台、街拍、上杂志", "#b3261e", I.fashion, "#fff"],
-           props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张，能存成真月历", "#3f6b52", I.cal, "#fff"]
+           props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张，能存成真月历", "#3f6b52", I.cal, "#fff"],
+           props.onPaintPlan && ["paint", "进画", "TA 掉进一幅幅名画里，每幅一种画风", "#22302a", I.paint, "#efe9dc"]
           ].filter(Boolean).filter(x => playTab === "all" || (PLAY_GROUP[x[0]] || "all") === playTab).map(([part, zh, sub, g, ic, ink]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
             style: { width: "100%", position: "relative", overflow: "hidden", border: "none", borderRadius: 22, padding: "16px 18px", marginBottom: 10, textAlign: "left", color: ink, background: g, boxShadow: "0 12px 26px -16px rgba(80,30,60,.6)", display: "flex", alignItems: "center", gap: 14 } },
             h("div", { style: { position: "absolute", right: -20, top: -30, width: 110, height: 110, borderRadius: 55, background: "rgba(255,255,255,.12)" } }),
@@ -705,6 +707,7 @@
     if (mode === "worlds" && window.CameraWorlds) return h(window.CameraWorlds, { characters: chars, onPlanOne: props.onPlanOne, toast: props.toast, onBack: () => switchMode("hub"), onWorldsPlan: props.onWorldsPlan, onWorldCard: props.onWorldCard, onWorldMore: props.onWorldMore });
     if (mode === "drift" && window.CameraDrift) return h(window.CameraDrift, { characters: chars, closetOf: props.closetOf, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onDriftShot: props.onDriftShot, onDriftReshoot: props.onDriftReshoot, onDriftDevelop: props.onDriftDevelop });
     if (mode === "tour" && window.CameraTour) return h(window.CameraTour, { characters: chars, onPlanOne: props.onPlanOne, toast: props.toast, onBack: () => switchMode("hub"), onTourPlan: props.onTourPlan, onTourStop: props.onTourStop, onTourReshoot: props.onTourReshoot, onTourFinale: props.onTourFinale });
+    if (mode === "paint" && window.CameraPaint) return h(window.CameraPaint, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onPaintPlan: props.onPaintPlan, onPaintRoom: props.onPaintRoom, onPaintReshoot: props.onPaintReshoot, onPaintWrap: props.onPaintWrap });
     if (mode === "cal" && window.CameraCalendar) return h(window.CameraCalendar, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onCalPlan: props.onCalPlan, onCalMonth: props.onCalMonth, onCalReshoot: props.onCalReshoot });
     if (mode === "fashion" && window.CameraFashion) return h(window.CameraFashion, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onFashionPlan: props.onFashionPlan, onFashionStage: props.onFashionStage, onFashionReshoot: props.onFashionReshoot });
     if (mode === "ad" && window.CameraAd) return h(window.CameraAd, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onAdPlan: props.onAdPlan, onAdShot: props.onAdShot, onAdReshoot: props.onAdReshoot, onAdWrap: props.onAdWrap });

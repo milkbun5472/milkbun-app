@@ -1447,10 +1447,135 @@
     ], big(loadDraft() ? "接着排上次没开拍的月历" : "做一本月历", () => setDraft(loadDraft() || blank()), "new"));
   }
 
+  // 进画（她 2026-12-04「做吧」）：挑谁进去、写一句想进哪种画（或者让TA挑）→ 排出几幅名画（画名、画家、画风，都能改）→
+  //   一幅一幅进：先写字存下、再出图（那幅画的画风）；一幅一页：画框里的图、一张展签、在画里碰到了什么、写给你的一句、从哪儿出去 → 走出画廊写一封信
+  function CameraPaint(props) {
+    const k = K(), chars = props.characters || [], KEY = "x_camPaint";
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
+    const [openId, setOpenId] = useState(null);
+    const [view, setView] = useState(null);
+    const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_paintDraft", v => Array.isArray(v.ids) && (String(v.brief || "").trim() || (v.rooms || []).length));
+    const [busy, setBusy] = K().useBusy(KEY);
+    const toast = m => props.toast && props.toast(m);
+    const put = l => { setList(l); storeL(KEY, l); };
+    const { card, big, small, page, inp, empty, th } = k.makeUI({ page: "paintpage", card: "paintcard", btn: "paintbtn" }, "paint");
+    const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
+    const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], brief: "", title: "", rooms: [] });
+    const btn = (label, on, part, dis) => h("button", { "data-wk": "paintbtn", "data-part": part, disabled: !!dis, onClick: on, style: { border: "none", background: "transparent", padding: "4px 0", color: th.accent, fontSize: k.FS(12.5), opacity: dis ? .5 : 1 } }, label);
+    const cell = (v, on, ph, part, big2) => h("input", { "data-wk": "paintfield", "data-part": part, value: v || "", placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", background: "transparent", color: big2 ? th.ink : th.sub, fontSize: k.FS(big2 ? 15.5 : 12), fontWeight: big2 ? 700 : 400, padding: "3px 0" } });
+
+    if (draft) {
+      const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = d.ids || [], rooms = d.rooms || [];
+      const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]) });
+      const plan = async () => {
+        if (busy) return; if (!ids.length) { toast("先挑谁进去"); return; } setBusy("plan");
+        try { const p = await props.onPaintPlan(ids, d.brief); if (!p.rooms.length) throw new Error("没挑出来，再试一次"); set(p); }
+        catch (e) { busyErr(toast, "没挑成")(e); } finally { setBusy(""); }
+      };
+      const setR = (i, p) => set({ rooms: rooms.map((x, j) => j === i ? Object.assign({}, x, p) : x) });
+      const go = () => {
+        const rs = rooms.filter(x => String(x.painting || "").trim()); if (!ids.length || !rs.length) { toast("至少一个人、一幅画"); return; }
+        const t = { id: "pt_" + Date.now().toString(36), ts: Date.now(), ids, brief: d.brief, title: String(d.title || "").trim() || "画里走一趟", rooms: rs.map(x => ({ painting: x.painting, artist: x.artist || "", style: x.style || "", done: null })), wrap: null };
+        put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id); setView(0);
+      };
+      return page("进画", () => setDraft(null), [
+        card("who", "谁进去", "一个人，或者几个人一起", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "paintone" })),
+        card("brief", "想进哪种画", "一位画家、一个流派、一种感觉都行，也可以空着让TA挑", h("div", null,
+          inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
+          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在挑…" : rooms.length ? "重新挑几幅" : "让TA挑几幅画", plan, "plan", busy),
+            h(ClearDraft, { th, wk: "paintbtn", show: ids.length || rooms.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft(Object.assign(blank(), { ids: [] })); } })))),
+        rooms.length ? card("rooms", "要进的几幅画", rooms.length + " 幅，一幅一站；画风照每一幅", h("div", null,
+          h("input", { "data-wk": "painttitle", value: d.title || "", placeholder: "这一趟叫什么", onChange: e => set({ title: e.target.value }), style: { display: "block", width: "100%", boxSizing: "border-box", margin: "2px 0 8px", padding: "6px 0", border: "none", borderBottom: "1px solid " + th.line, outline: "none", background: "transparent", color: th.ink, fontSize: k.FS(16), fontWeight: 700 } }),
+          rooms.map((x, i) => h("div", { key: i, "data-wk": "paintroomrow", style: { display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 0", borderTop: i ? "1px solid " + th.line : "none" } },
+            h("span", { style: { width: 22, flexShrink: 0, fontSize: k.FS(13), fontWeight: 700, color: th.accent, paddingTop: 5 } }, String(i + 1).padStart(2, "0")),
+            h("div", { style: { flex: 1, minWidth: 0 } }, cell(x.painting, v => setR(i, { painting: v }), "画名", "painting", true), cell(x.artist, v => setR(i, { artist: v }), "画家", "artist"), cell(x.style, v => setR(i, { style: v }), "画风（流派、笔触、色调）", "style")),
+            h("button", { "data-wk": "paintbtn", "data-part": "delroom", "aria-label": "删掉这一幅", onClick: () => set({ rooms: rooms.filter((_, q) => q !== i) }), style: { flexShrink: 0, border: "none", background: "transparent", color: th.sub, fontSize: k.FS(16), padding: "4px" } }, "×"))),
+          h("button", { "data-wk": "paintbtn", "data-part": "addroom", onClick: () => set({ rooms: rooms.concat([{ painting: "", artist: "", style: "" }]) }), style: { width: "100%", padding: "8px 0", border: "none", background: "transparent", color: th.accent, fontSize: k.FS(12.5), fontWeight: 600 } }, "＋ 加一幅"))) : null
+      ], big("走进去", go, "go", !ids.length || !rooms.some(x => String(x.painting || "").trim())));
+    }
+
+    const pt = list.find(t => t.id === openId);
+    if (pt) {
+      const ids = pt.ids || [], name = ids.map(nameOf).join("、"), next = pt.rooms.findIndex(x => !x.done);
+      const at = view == null ? (next >= 0 ? next : pt.rooms.length - 1) : view, rm = pt.rooms[at] || {}, dn = rm.done, b0 = String(busy);
+      const patch = fn => put(loadL(KEY).map(t => t.id === pt.id ? fn(t) : t));
+      const fresh = () => loadL(KEY).find(t => t.id === pt.id) || pt;
+      const shootImg = async i => {
+        const blob = await props.onPaintReshoot(fresh(), i), key = await putImg("img_paint_", blob); let old = null;
+        patch(t => Object.assign({}, t, { rooms: t.rooms.map((x, j) => { if (j !== i || !x.done) return x; old = x.done.key; return Object.assign({}, x, { done: Object.assign({}, x.done, { key }) }); }) }));
+        if (old) delImgs([old]);
+      };
+      const enter = async i => {
+        const old = pt.rooms[i]; if (busy || !old) return; let step = "写";
+        try {
+          setBusy("r:" + i + ":text"); setView(i);
+          const r = await props.onPaintRoom(pt, i);
+          patch(t => Object.assign({}, t, { rooms: t.rooms.map((x, j) => j === i ? Object.assign({}, x, { done: Object.assign({ key: "", ts: Date.now() }, r) }) : x) }));
+          if (old.done) delImgs([old.done.key]);
+          scrollTopOf("paintpage");
+          step = "图"; setBusy("r:" + i + ":img"); await shootImg(i);
+        } catch (e) { busyErr(toast, step === "写" ? "这一幅没进成" : "图没画成，字已经存好了，点底下「补画」再试")(e); } finally { setBusy(""); }
+      };
+      const reshoot = async i => { if (busy) return; setBusy("img:" + i); try { await shootImg(i); } catch (e) { busyErr(toast, "没重画成")(e); } finally { setBusy(""); } };
+      const wrap = async () => { if (busy) return; setBusy("wrap"); try { const r = await props.onPaintWrap(pt); patch(t => Object.assign({}, t, { wrap: { letters: r.letters, ts: Date.now() } })); setView("wrap"); } catch (e) { busyErr(toast, "没走出来")(e); } finally { setBusy(""); } };
+      const del = () => confirmDo("删掉这一趟？", "画都会删掉（已经存到手机的不受影响）", async () => { await delImgs(pt.rooms.map(x => x.done && x.done.key)); put(loadL(KEY).filter(t => t.id !== pt.id)); setOpenId(null); setView(null); });
+      return page(TX(pt.title), () => { setOpenId(null); setView(null); }, [
+        // 一排展厅号：进过的实心，点哪幅看哪幅；最后一格是出口
+        h("div", { key: "rooms", "data-wk": "paintrooms", style: { display: "flex", gap: 6, flexWrap: "wrap", margin: "4px 0 18px" } },
+          pt.rooms.map((x, i) => h("button", { key: i, "data-wk": "paintbtn", "data-part": "room", "data-on": i === at ? "1" : "0", onClick: () => setView(i),
+            style: { minWidth: 44, minHeight: 40, padding: "0 10px", border: "1px solid " + (i === at ? th.accent : th.line), background: i === at ? th.accent : x.done ? th.soft : "transparent", color: i === at ? "#22302a" : x.done ? th.accent : th.sub, fontSize: k.FS(12.5), fontWeight: 700 } }, "第" + (i + 1) + "幅")).concat(pt.wrap ? [h("button", { key: "w", "data-wk": "paintbtn", "data-part": "room", "data-on": at === "wrap" ? "1" : "0", onClick: () => setView("wrap"),
+            style: { minHeight: 40, padding: "0 12px", border: "1px solid " + (at === "wrap" ? th.accent : th.line), background: at === "wrap" ? th.accent : "transparent", color: at === "wrap" ? "#22302a" : th.accent, fontSize: k.FS(12.5), fontWeight: 700 } }, "出口")] : [])),
+        at === "wrap" && pt.wrap ? h("div", { key: "wrap", "data-wk": "paintwrap", style: { margin: "6px 4px 26px", padding: "26px 22px 22px", background: "#f6f1e6", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.5deg)", fontFamily: k.HAND, fontSize: k.FS(16), lineHeight: 1.75, whiteSpace: "pre-wrap" } },
+          h("div", { style: { fontFamily: "inherit", fontSize: k.FS(12), color: "#a08a76", letterSpacing: ".2em", marginBottom: 12 } }, "走出画廊以后"),
+          (pt.wrap.letters || []).map((n, j) => h("div", { key: j, style: { marginTop: j ? 20 : 0 } }, TX(n.text), h("div", { style: { textAlign: "right", marginTop: 8 } }, "—— " + n.who)))) : null,
+        at !== "wrap" ? h("div", { key: "room" + at, "data-wk": "paintroom" },
+          // 画框：一圈旧金的宽边，里面一圈细衬边
+          h("div", { "data-wk": "paintframe", style: { padding: 12, background: "#8a6d38", boxShadow: "inset 0 0 0 3px #c7a45c, inset 0 0 0 9px #6e5428, 0 22px 40px -22px rgba(0,0,0,.8)" } },
+            h("div", { style: { padding: 6, background: "#efe6d2" } }, dn && dn.key ? h(Img, { k: dn.key, wk: "paintimg" })
+              : h("div", { style: { aspectRatio: "3 / 4", display: "flex", alignItems: "center", justifyContent: "center", color: "#7a6a52", fontSize: k.FS(12.5), padding: 20, textAlign: "center" } }, dn ? "这一幅还没画出来" : "还没进这一幅"))),
+          // 展签：白卡片，画名、画家、画风
+          h("div", { "data-wk": "paintlabel", style: { margin: "16px auto 0", width: "78%", padding: "12px 14px", background: "#f6f1e6", color: "#2c2a26" } },
+            h("div", { style: { fontSize: k.FS(14.5), fontWeight: 700 } }, "《" + flat(rm.painting) + "》"),
+            h("div", { style: { fontSize: k.FS(11.5), color: "#6e6558", marginTop: 3 } }, [rm.artist, rm.style].filter(Boolean).map(flat).join(" · "))),
+          dn && dn.inside ? h("div", { "data-wk": "paintinside", style: { marginTop: 18, fontSize: k.FS(13.5), lineHeight: 1.8, color: th.ink } }, TX(dn.inside)) : null,
+          dn && dn.note ? h("div", { "data-wk": "paintnote", style: { margin: "16px 6px 0", padding: "14px 16px", background: "#f6f1e6", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.8deg)", fontFamily: k.HAND, fontSize: k.FS(15.5), lineHeight: 1.7, whiteSpace: "pre-wrap" } }, TX(dn.note)) : null,
+          dn && dn.exit ? h("div", { "data-wk": "paintexit", style: { marginTop: 14, fontSize: k.FS(12.5), color: th.sub, fontStyle: "italic", lineHeight: 1.7 } }, "出口　" + flat(dn.exit)) : null,
+          dn ? h("div", { style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 10, flexWrap: "wrap" } },
+            btn(busy === "img:" + at || b0 === "r:" + at + ":img" ? "在画…" : dn.key ? "重画这一幅" : "补画这一幅", () => reshoot(at), "reshoot", !!busy),
+            btn(b0.indexOf("r:" + at + ":") === 0 ? "在重来…" : "这一幅重来", () => enter(at), "redo", !!busy),
+            dn.key ? btn("存到手机", () => saveKey(dn.key, "进画-" + flat(rm.painting), toast), "save") : null) : null) : null,
+        h("div", { key: "del", style: { textAlign: "center", marginTop: 26 } }, btn("删掉这一趟", del, "delpaint"))
+      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, b0.indexOf("r:") === 0 ? (b0.split(":")[2] === "img" ? "字存好了，在画这一幅…" : "在写这一幅…（写好先存）") : "下一幅：《" + flat(pt.rooms[next].painting) + "》"),
+          big(b0.indexOf("r:") === 0 ? "在里面…" : next ? "走进下一幅" : "走进第一幅", () => enter(next), "enter", !!busy))
+        : !pt.wrap ? big(busy === "wrap" ? "在往外走…" : "走出画廊", wrap, "wrap", !!busy)
+        : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一趟走完了"));
+    }
+
+    return page("进画", props.onBack, [
+      h("div", { key: "hero", "data-wk": "painthero", style: { margin: "4px 0 22px", padding: "30px 20px 24px", textAlign: "center", background: "#1a2520", border: "1px solid " + th.line } },
+        h("div", { style: { fontSize: k.FS(11), color: th.accent, letterSpacing: ".5em", marginBottom: 8 } }, "画 廊"),
+        h("div", { style: { fontSize: k.FS(28), fontWeight: 700, letterSpacing: ".14em", color: th.ink, fontFamily: k.SERIF || "inherit" } }, "TA 掉进了画里"),
+        h("div", { style: { fontSize: k.FS(12.5), color: th.sub, lineHeight: 1.75, marginTop: 12 } }, "一幅接一幅走过去，每一幅都是那幅画的画风。", h("br"), "在画里碰到的事、写给你的一句，都挂在展签旁边。"),
+        h("div", { style: { display: "inline-block", marginTop: 14, padding: "4px 12px", borderRadius: 999, border: "1px solid " + th.line, color: th.accent, fontSize: k.FS(11) } }, "挑画一次 · 每幅一次（一张图） · 出画廊一次")),
+      list.length ? list.map(t => { const s0 = t.rooms.find(x => x.done && x.done.key), n = t.rooms.filter(x => x.done).length;
+        return h("button", { key: t.id, "data-wk": "paintitem", onClick: () => { setOpenId(t.id); setView(null); }, className: "active:opacity-80",
+          style: { display: "flex", width: "100%", margin: "0 0 14px", padding: 0, border: "1px solid " + th.line, overflow: "hidden", textAlign: "left", color: th.ink, background: "rgba(255,255,255,.04)" } },
+          h("div", { style: { width: 78, flexShrink: 0, background: "#8a6d38", position: "relative", padding: 5 } }, s0 ? h("div", { style: { position: "absolute", inset: 5, overflow: "hidden" } }, h(Img, { k: s0.done.key, style: { height: "100%", objectFit: "cover" } })) : null),
+          h("div", { style: { flex: 1, minWidth: 0, padding: "14px 12px 12px" } },
+            h("div", { style: { fontSize: k.FS(16.5), fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, flat(t.title)),
+            h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (t.ids || []).map(nameOf).join(" · ") + " · " + t.rooms.map(x => "《" + flat(x.painting) + "》").join(""))),
+          h("div", { style: { width: 60, flexShrink: 0, borderLeft: "1px solid " + th.line, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" } },
+            t.wrap ? h("div", { style: { fontSize: k.FS(13), fontWeight: 700, color: th.accent } }, "出来了")
+              : [h("div", { key: "n", style: { fontSize: k.FS(20), fontWeight: 800, lineHeight: 1 } }, n), h("div", { key: "t", style: { fontSize: k.FS(10.5), color: th.sub } }, "/ " + t.rooms.length + " 幅")])); })
+        : empty("还没有，点下面开始")
+    ], big(loadDraft() ? "接着挑上次没进去的那几幅" : "进一趟画", () => setDraft(loadDraft() || blank()), "new"));
+  }
+
   window.CameraTour = CameraTour;
   window.CameraAd = CameraAd;
   window.CameraFashion = CameraFashion;
   window.CameraCalendar = CameraCalendar;
+  window.CameraPaint = CameraPaint;
   window.CameraShow = CameraShow;
   window.CameraMovie = CameraMovie;
   window.CameraWorlds = CameraWorlds;
