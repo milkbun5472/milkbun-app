@@ -139,7 +139,9 @@
           inp(d.brief, v => set({ brief: v }), "写一句", "brief", 2),
           h("div", { style: { display: "flex", gap: 8, alignItems: "center", marginTop: 8 } },
             small(busy === "plan" ? "在写…" : d.planned ? "重新写一版" : "让 AI 写一版", write, "plan", busy),
-            h("span", { style: { fontSize: k.FS(10.5), color: th.sub } }, "片名、角色、几场戏，写完都能改")))),
+            h("span", { style: { fontSize: k.FS(10.5), color: th.sub } }, "片名、角色、几场戏，写完都能改")),
+          // 整版扔掉（她 2026-12-04「选错人了想取消取消不了」）：演员点掉了，写好的片名、角色、几场戏还是原来那几个人的；跟旅行那颗同一个说法
+          d.planned || d.ids.length || String(d.brief || "").trim() ? h("button", { "data-wk": "moviebtn", "data-part": "cleardraft", onClick: () => { clearDraft(); setDraft({ ids: [], brief: "", title: "", scenes: [], roles: [] }); }, style: { display: "block", marginTop: 6, padding: "4px 0", border: "none", background: "transparent", color: th.sub, fontSize: k.FS(11.5) } }, "清空这一版，从头写") : null)),
         d.planned ? card("plan", "这部片", null, h("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
           inp(d.title, v => set({ title: v, titleLock: true }), "片名", "title"),
           inp(d.tagline, v => set({ tagline: v }), "海报上的一句", "tagline", 1),
