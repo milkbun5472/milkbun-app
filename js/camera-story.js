@@ -1169,8 +1169,134 @@
     ], big(loadDraft() ? "接着谈上次没开拍的代言" : "接一个代言", () => setDraft(loadDraft() || blank()), "new"));
   }
 
+  // 时装周（她 2026-12-04「继续吧」）：挑谁走秀、写一句想走什么秀（或者让TA自己定）→ 排出哪家、哪一季、哪座城、秀名、主题、每人一套上台造型 →
+  //   四站固定：走台、后台、街拍、杂志内页；每站先写字存下、再出图
+  const FASHION_ZH = [["runway", "走台", "秀场 T 台"], ["backstage", "后台", "开秀之前"], ["street", "街拍", "散场以后"], ["mag", "杂志内页", "这一季的人像"]];
+  function CameraFashion(props) {
+    const k = K(), chars = props.characters || [], KEY = "x_camFashion";
+    const [list, setList] = K().useLiveList(KEY, () => loadL(KEY));
+    const [openId, setOpenId] = useState(null);
+    const [draft, setDraft, loadDraft, clearDraft] = k.useDraft("x_fashionDraft", v => Array.isArray(v.ids) && (String(v.brief || "").trim() || String(v.house || "").trim()));
+    const [busy, setBusy] = K().useBusy(KEY);
+    const toast = m => props.toast && props.toast(m);
+    const put = l => { setList(l); storeL(KEY, l); };
+    const { card, big, small, page, inp, empty, th } = k.makeUI({ page: "fashionpage", card: "fashioncard", btn: "fashionbtn" }, "fashion");
+    const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
+    const blank = () => ({ ids: chars[0] ? [chars[0].id] : [], brief: "", house: "", season: "", city: "", title: "", theme: "", looks: [] });
+    const btn = (label, on, part, dis) => h("button", { "data-wk": "fashionbtn", "data-part": part, disabled: !!dis, onClick: on, style: { border: "none", background: "transparent", padding: "4px 0", color: th.accent, fontSize: k.FS(12.5), opacity: dis ? .5 : 1 } }, label);
+
+    if (draft) {
+      const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = d.ids || [];
+      const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]) });
+      const plan = async () => {
+        if (busy) return; if (!ids.length) { toast("先挑谁走秀"); return; } setBusy("plan");
+        try { const p = await props.onFashionPlan(ids, d.brief); if (!p.house) throw new Error("没想出来，再试一次"); set(p); }
+        catch (e) { busyErr(toast, "没排成")(e); } finally { setBusy(""); }
+      };
+      const go = () => {
+        if (!ids.length || !String(d.house || "").trim()) { toast("至少一个人、一个品牌"); return; }
+        const t = { id: "fw_" + Date.now().toString(36), ts: Date.now(), ids, brief: d.brief, house: d.house, season: d.season || "", city: d.city || "", title: String(d.title || "").trim() || d.house, theme: d.theme || "", looks: (d.looks || []).filter(x => String(x.look || "").trim()), stages: FASHION_ZH.map(() => ({ done: null })) };
+        put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
+      };
+      const field = (label, v, key, ph, rows) => h("div", { style: { display: "flex", alignItems: "flex-start", gap: 10, padding: "6px 0", borderTop: "1px solid " + th.line } },
+        h("span", { style: { width: 52, flexShrink: 0, fontSize: k.FS(12), color: th.sub, paddingTop: 8 } }, label),
+        h("div", { style: { flex: 1, minWidth: 0 } }, inp(v, x => set({ [key]: x }), ph, key, rows || 1)));
+      const planned = String(d.house || "").trim();
+      return page("时装周", () => setDraft(null), [
+        card("who", "谁走秀", "一个人，或者几个人一起", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "fashionone" })),
+        card("brief", "走什么秀", "品牌、风格、一个感觉都行，也可以空着让TA自己定", h("div", null,
+          inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
+          h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在排…" : planned ? "重新排一场" : "让TA排一场秀", plan, "plan", busy),
+            h(ClearDraft, { th, wk: "fashionbtn", show: ids.length || planned || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft(Object.assign(blank(), { ids: [] })); } })))),
+        planned ? card("show", "这一场", "都能改", h("div", null,
+          field("品牌", d.house, "house", "品牌或设计师"), field("哪一季", d.season, "season", "春夏、秋冬……"), field("城市", d.city, "city", "巴黎、米兰……"), field("秀名", d.title, "title", "这场秀叫什么"), field("主题", d.theme, "theme", "这场秀讲什么", 2))) : null,
+        planned ? card("looks", "上台造型", "走台和杂志内页穿这套，后台是还没换好的样子，街拍是秀后自己的衣服", h("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
+          ids.map(id => { const nm = nameOf(id), ls = d.looks || [], q = ls.findIndex(x => x.who && (x.who.indexOf(nm) >= 0 || nm.indexOf(x.who) >= 0)), look = q >= 0 ? ls[q].look : "";
+            return h("div", { key: id, "data-wk": "fashionlook" }, h("div", { style: { fontSize: k.FS(12.5), fontWeight: 700, marginBottom: 2 } }, nm),
+              inp(look, v => set({ looks: q >= 0 ? ls.map((x, z) => z === q ? Object.assign({}, x, { look: v }) : x) : ls.concat([{ who: nm, look: v }]) }), "穿什么（空着就照这场秀配）", "look", 2)); }))) : null
+      ], big("开秀", go, "go", !ids.length || !planned));
+    }
+
+    const fw = list.find(t => t.id === openId);
+    if (fw) {
+      const ids = fw.ids || [], name = ids.map(nameOf).join("、"), next = fw.stages.findIndex(x => !x.done);
+      const patch = fn => put(loadL(KEY).map(t => t.id === fw.id ? fn(t) : t));
+      const fresh = () => loadL(KEY).find(t => t.id === fw.id) || fw;
+      const shootImg = async at => {
+        const blob = await props.onFashionReshoot(fresh(), at), key = await putImg("img_fw_", blob); let old = null;
+        patch(t => Object.assign({}, t, { stages: t.stages.map((x, i) => { if (i !== at || !x.done) return x; old = x.done.key; return Object.assign({}, x, { done: Object.assign({}, x.done, { key }) }); }) }));
+        if (old) delImgs([old]);
+      };
+      const shootAt = async at => {
+        const old = fw.stages[at]; if (busy || !old) return; let step = "写";
+        try {
+          setBusy("st:" + at + ":text");
+          const r = await props.onFashionStage(fw, at);
+          patch(t => Object.assign({}, t, { stages: t.stages.map((x, i) => i === at ? { done: Object.assign({ key: "", ts: Date.now() }, r) } : x) }));
+          if (old.done) delImgs([old.done.key]);
+          scrollTopOf("fashionpage");
+          step = "图"; setBusy("st:" + at + ":img"); await shootImg(at);
+        } catch (e) { busyErr(toast, step === "写" ? "这一站没走成" : "图没拍成，字已经存好了，点底下「补拍」再试")(e); } finally { setBusy(""); }
+      };
+      const reshoot = async at => { if (busy) return; setBusy("img:" + at); try { await shootImg(at); } catch (e) { busyErr(toast, "没重拍成")(e); } finally { setBusy(""); } };
+      const del = () => confirmDo("删掉这一场秀？", "照片都会删掉（已经存到手机的不受影响）", async () => { await delImgs(fw.stages.map(x => x.done && x.done.key)); put(loadL(KEY).filter(t => t.id !== fw.id)); setOpenId(null); });
+      return page(TX(fw.title), () => setOpenId(null), [
+        h("div", { key: "head", "data-wk": "fashionhead", style: { textAlign: "center", padding: "14px 0 22px" } },
+          h("div", { style: { fontSize: k.FS(11), color: th.accent, letterSpacing: ".4em" } }, [fw.season, fw.city].filter(Boolean).map(flat).join(" · ") || "时装周"),
+          h("div", { style: { fontSize: k.FS(28), fontWeight: 800, letterSpacing: ".14em", margin: "6px 0 4px", fontFamily: k.SERIF || "inherit" } }, TX(fw.house)),
+          h("div", { style: { fontSize: k.FS(12.5), color: th.sub } }, "「" + flat(fw.title) + "」 · " + name),
+          fw.theme ? h("div", { style: { fontSize: k.FS(12), color: th.sub, marginTop: 8, lineHeight: 1.6 } }, TX(fw.theme)) : null),
+        fw.stages.map((x, i) => { const Z = FASHION_ZH[i]; if (!x.done || !Z) return null; const dn = x.done, mag = Z[0] === "mag";
+          return h("div", { key: i, "data-wk": "fashionstage", "data-part": Z[0], style: { marginBottom: 36 } },
+            h("div", { style: { display: "flex", alignItems: "baseline", gap: 10, marginBottom: 10 } },
+              h("span", { style: { fontSize: k.FS(22), fontWeight: 800, color: th.accent } }, String(i + 1).padStart(2, "0")),
+              h("span", { style: { fontSize: k.FS(16), fontWeight: 700, letterSpacing: ".1em" } }, Z[1]),
+              h("span", { style: { fontSize: k.FS(11.5), color: th.sub } }, Z[2])),
+            h("div", { style: { position: "relative", borderRadius: mag ? 0 : 4, overflow: "hidden", background: "#222", minHeight: dn.key ? 0 : 200, boxShadow: "0 20px 40px -24px " + th.glow } },
+              dn.key ? h(Img, { k: dn.key, wk: "fashionimg" }) : null,
+              mag && dn.text ? h("div", { "data-wk": "fashionmagtitle", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "40px 16px 14px", background: "linear-gradient(transparent, rgba(0,0,0,.55))", color: "#fff", fontSize: k.FS(20), fontWeight: 700, lineHeight: 1.35, fontFamily: k.SERIF || "inherit" } }, TX(dn.text)) : null),
+            !mag && dn.text ? h("div", { "data-wk": "fashiontext", style: Z[0] === "backstage"
+                ? { margin: "14px 4px 0", padding: "14px 16px", background: "#fbf8f2", color: "#3a3330", borderRadius: 3, transform: "rotate(-0.6deg)", boxShadow: "0 12px 22px -16px rgba(0,0,0,.5)", fontFamily: k.HAND, fontSize: k.FS(15.5), lineHeight: 1.7, whiteSpace: "pre-wrap" }
+                : { marginTop: 12, fontSize: k.FS(13.5), lineHeight: 1.7, color: th.ink, borderLeft: "3px solid " + th.accent, paddingLeft: 12 } },
+              Z[0] === "runway" ? h("div", { style: { fontSize: k.FS(10.5), color: th.sub, letterSpacing: ".2em", marginBottom: 4 } }, "台下") : null, TX(dn.text)) : null,
+            mag && (dn.qa || []).length ? h("div", { "data-wk": "fashionqa", style: { marginTop: 14, padding: "16px 16px 6px", background: "#fff", border: "1px solid " + th.line } },
+              dn.qa.map((q, j) => h("div", { key: j, style: { marginBottom: 12 } },
+                h("div", { style: { fontSize: k.FS(12.5), fontWeight: 700, color: th.accent, marginBottom: 3 } }, "问　" + flat(q.q)),
+                h("div", { style: { fontSize: k.FS(13.5), lineHeight: 1.7 } }, TX(q.a))))) : null,
+            h("div", { style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 10, flexWrap: "wrap" } },
+              btn(busy === "img:" + i || busy === "st:" + i + ":img" ? "在拍…" : dn.key ? "重拍这张图" : "补拍这张图", () => reshoot(i), "reshoot", !!busy),
+              btn(String(busy).indexOf("st:" + i + ":") === 0 ? "在重来…" : "这一站重来", () => shootAt(i), "redo", !!busy),
+              dn.key ? btn("存到手机", () => saveKey(dn.key, "时装周-" + flat(fw.house) + "-" + Z[1], toast), "save") : null)); }),
+        fw.stages.some(x => x.done) ? null : empty(name + " 在候场，点下面上台"),
+        h("div", { key: "del", style: { textAlign: "center", marginTop: 20 } }, btn("删掉这一场秀", del, "delfashion"))
+      ], next >= 0 ? h("div", null, h("div", { style: { fontSize: k.FS(11), color: th.sub, textAlign: "center", marginBottom: 8 } }, String(busy).indexOf("st:") === 0 ? (String(busy).split(":")[2] === "img" ? "字存好了，在拍图…" : "在写这一站…（写好先存）") : "下一站：" + FASHION_ZH[next][1]),
+          big(String(busy).indexOf("st:") === 0 ? "在拍…" : FASHION_ZH[next][1], () => shootAt(next), "shoot", !!busy))
+        : h("div", { style: { textAlign: "center", color: th.sub, fontSize: k.FS(12.5), padding: "8px 0" } }, "这一场秀走完了"));
+    }
+
+    return page("时装周", props.onBack, [
+      h("div", { key: "hero", "data-wk": "fashionhero", style: { margin: "4px 0 22px", padding: "34px 20px 26px", textAlign: "center", background: "#111", color: "#fff" } },
+        h("div", { style: { fontSize: k.FS(11), color: "#e0a19b", letterSpacing: ".5em", marginBottom: 8 } }, "时 装 周"),
+        h("div", { style: { fontSize: k.FS(28), fontWeight: 800, letterSpacing: ".14em", fontFamily: k.SERIF || "inherit" } }, "TA 走一场秀"),
+        h("div", { style: { fontSize: k.FS(12.5), color: "rgba(255,255,255,.8)", lineHeight: 1.75, marginTop: 12 } }, "走台、后台、街拍、杂志内页，", h("br"), "一场秀从上台拍到上杂志。"),
+        h("div", { style: { display: "inline-block", marginTop: 14, padding: "4px 12px", borderRadius: 999, border: "1px solid rgba(224,161,155,.5)", color: "#e0a19b", fontSize: k.FS(11) } }, "排秀一次 · 每站一次（一张图），一共四站")),
+      list.length ? list.map(t => { const s0 = t.stages.find(x => x.done && x.done.key), n = t.stages.filter(x => x.done).length;
+        return h("button", { key: t.id, "data-wk": "fashionitem", onClick: () => setOpenId(t.id), className: "active:opacity-80",
+          style: { display: "flex", width: "100%", margin: "0 0 14px", padding: 0, border: "1px solid " + th.line, overflow: "hidden", textAlign: "left", color: th.ink, background: "#fff" } },
+          h("div", { style: { width: 78, flexShrink: 0, background: "#111", position: "relative" } }, s0 ? h(Img, { k: s0.done.key, style: { height: "100%", objectFit: "cover", position: "absolute", inset: 0 } }) : null),
+          h("div", { style: { flex: 1, minWidth: 0, padding: "14px 12px 12px" } },
+            h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".2em", marginBottom: 3 } }, [t.season, t.city].filter(Boolean).map(flat).join(" · ") || "时装周"),
+            h("div", { style: { fontSize: k.FS(16.5), fontWeight: 800, letterSpacing: ".06em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, flat(t.house)),
+            h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (t.ids || []).map(nameOf).join(" · ") + " · " + flat(t.title))),
+          h("div", { style: { width: 60, flexShrink: 0, borderLeft: "1px solid " + th.line, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" } },
+            h("div", { style: { fontSize: k.FS(20), fontWeight: 800, lineHeight: 1 } }, n), h("div", { style: { fontSize: k.FS(10.5), color: th.sub } }, "/ 4 站"))); })
+        : empty("还没有，点下面开始")
+    ], big(loadDraft() ? "接着排上次没开的秀" : "走一场秀", () => setDraft(loadDraft() || blank()), "new"));
+  }
+
   window.CameraTour = CameraTour;
   window.CameraAd = CameraAd;
+  window.CameraFashion = CameraFashion;
   window.CameraShow = CameraShow;
   window.CameraMovie = CameraMovie;
   window.CameraWorlds = CameraWorlds;
