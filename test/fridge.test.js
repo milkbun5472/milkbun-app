@@ -20,27 +20,35 @@ const C = { id: "c1", name: "沈屿白" }, O = { route: {}, ctx: {}, uName: "Lis
   assert.equal(K.due("c1"), false);
   K.patch("c1", c => ({ cfg: Object.assign({}, c.cfg, { auto: false }), lastRefresh: 0 }));
   assert.equal(K.due("c1"), false, "关了自动就不补");
-  // 补货：吃掉的拿走、新的放进来
-  K.patch("c1", () => ({ items: [{ id: "a", name: "牛奶", by: "char" }, { id: "b", name: "草莓", by: "me" }] }));
-  probeReply = { eaten: ["草莓"], add: [{ name: "鸡蛋", note: "她上次说想吃蛋饼" }, { name: "" }], line: "补了鸡蛋" };
+  // 补货：已有的加减（减到 0 拿走）、新的放进来、「新的」其实已经有就并进去加数量（她 2026-12-05）
+  K.patch("c1", () => ({ items: [{ id: "a", name: "牛奶", n: 2, unit: "盒", by: "char" }, { id: "b", name: "草莓", n: 1, unit: "盒", by: "me" }, { id: "c", name: "旧面包", by: "char" }] }));
+  probeReply = { change: [{ name: "草莓", delta: -1 }, { name: "牛奶", delta: 1 }], eaten: ["旧面包"], add: [{ name: "鸡蛋", n: 6, unit: "个", note: "她上次说想吃蛋饼" }, { name: "牛奶", n: 2 }, { name: "" }], line: "补了鸡蛋" };
   assert.equal(await K.refresh(C, O), true);
   let f = K.one("c1");
-  assert.deepStrictEqual(f.items.map(x => x.name), ["牛奶", "鸡蛋"], "她放的草莓被 TA 吃了，空名字的不收");
+  assert.deepStrictEqual(f.items.map(x => x.name + " " + K.qtyOf(x)), ["牛奶 5盒", "鸡蛋 6个"], "草莓吃光就拿走、牛奶 2+1+2、老格式整样吃光也认、空名字不收");
   assert.equal(f.items[1].by, "char"); assert.ok(f.lastRefresh > 0); assert.equal(f.lastLine, "补了鸡蛋");
-  assert.equal(lastProbe.logFrom, "冰箱·补货"); assert.ok(/草莓（Lisa放的）/.test(lastProbe.instruction), "TA 看得出哪样是她放的");
-  // 做饭：用掉的从冰箱里拿走，TA 本人在写
-  probeReply = { dish: "番茄炒蛋", use: ["鸡蛋"], how: "蛋炒老了一点", quality: "有点糊", review: "下次我火小一点" };
+  assert.equal(lastProbe.logFrom, "冰箱·补货"); assert.ok(/牛奶 2盒/.test(lastProbe.instruction) && /草莓 1盒（Lisa放的）/.test(lastProbe.instruction), "TA 看得见数量、看得出哪样是她放的");
+  assert.ok(/数量照 TA 这个人来/.test(lastProbe.instruction), "买多少照人设");
+  // 做饭：按用掉多少扣，TA 本人在写，记下是谁做的
+  probeReply = { dish: "番茄炒蛋", use: [{ name: "鸡蛋", n: 3 }, "牛奶"], how: "蛋炒老了一点", quality: "有点糊", review: "下次我火小一点" };
   const d = await K.cook(C, O, "想吃蛋");
   f = K.one("c1");
-  assert.deepStrictEqual(f.items.map(x => x.name), ["牛奶"]); assert.equal(f.dishes[0].name, "番茄炒蛋"); assert.equal(d.quality, "有点糊");
+  assert.deepStrictEqual(f.items.map(x => x.name + " " + K.qtyOf(x)), ["鸡蛋 3个"], "鸡蛋用掉 3 个，只写名字的整样用掉");
+  assert.equal(f.dishes[0].name, "番茄炒蛋"); assert.equal(d.quality, "有点糊"); assert.equal(d.byName, "沈屿白");
   assert.equal(lastProbe.voice, true, "做饭是 TA 本人写"); assert.ok(/想吃：「想吃蛋」/.test(lastProbe.instruction));
   assert.ok(/会做饭的做得好，不太会的可能火候过了/.test(lastProbe.instruction), "做得好不好照手艺");
+  // 自己 −／＋：减到 0 拿走
+  K.patch("c1", cur => ({ items: K.bump(cur.items, "鸡蛋", -3) }));
+  assert.equal(K.one("c1").items.length, 0);
   // 空冰箱不做
   K.patch("c1", () => ({ items: [] }));
   await assert.rejects(K.cook(C, O, ""), /冰箱是空的/);
   // 接线
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8"), ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
-  assert.ok(/fridgeProps: \{ toast: toast, optsFor: fridgeOptsFor, routeFor: c => apiFor\(c\.id\), onSend: fridgeSendDish \}/.test(app));
+  assert.ok(/fridgeProps: \{ toast: toast, optsFor: fridgeOptsFor, routeFor: c => apiFor\(c\.id\), onSend: fridgeSendDish, onShareFridge: fridgeShare \}/.test(app));
+  assert.ok(/是你做的/.test(app) && /byName: c\.remark \|\| c\.name/.test(app), "发回聊天让 TA 知道是 TA 自己做的，卡上写谁做的");
+  const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(/kind === "dishshare"/.test(comp) && /kind === "fridgeshare"/.test(comp), "两张卡都认，没图也是卡");
   assert.ok(/if \(!autoRefreshOn\("fridge", c\.id\) \|\| !window\.FridgeKit\.due\(c\.id\)\) continue;/.test(app), "后台补货过总闸、按频率");
   assert.ok(/spine\("fridge"/.test(ui) && /sub === "fridge" && typeof window !== "undefined" && window\.FridgeApp/.test(ui), "情侣空间书架和子页");
   assert.ok(fs.readFileSync(path.join(__dirname, "..", "js", "engine.js"), "utf8").includes('"x_spaceHome", "x_fridge"'), "随云同步");

@@ -34963,10 +34963,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 冰箱（她 2026-12-05）：补货的上下文、发回聊天、后台不定期补货（跟情书同一套频率算法，没有三天地板）
   const fridgeOptsFor = c => c ? { route: bgActive, ctx: ctxFor(c), uName: userName(profileFor(c.id)), together: true } : null;
+  // 发回聊天（她 2026-12-05「没有图也要小卡可以分享，然后让他知道是谁做的」）：卡上写「某某 做的菜」；
+  //   content 是给 TA 读的那句，明说这道菜是 TA 自己做的、她拿过来给 TA 看——不然 TA 读到第三人称的自己名字，会当成别人做的
   const fridgeSendDish = (c, d) => {
     if (!c || !d) return;
-    const body = "〔冰箱 · " + c.name + " 做的「" + d.name + "」" + (d.quality ? "（" + d.quality + "）" : "") + "〕" + (d.how || "") + (d.review ? "\n" + c.name + "尝了一口说：「" + d.review + "」" : "");
-    pChat(c.id, p => [...p, { role: "user", kind: "dishshare", content: body.slice(0, 600), ts: Date.now(), dish: { name: d.name, quality: d.quality || "", img: d.img || "" } }]);
+    const body = "〔" + userName(profileFor(c.id)) + "把你在你俩冰箱那边做的菜拿过来给你看：「" + d.name + "」是你做的" + (d.quality ? "，做得" + d.quality : "") + "〕" + (d.how || "") + (d.review ? "\n你当时尝了一口说：「" + d.review + "」" : "");
+    pChat(c.id, p => [...p, { role: "user", kind: "dishshare", content: body.slice(0, 600), ts: Date.now(), dish: { name: d.name, quality: d.quality || "", img: d.img || "", how: d.how || "", review: d.review || "", byName: c.remark || c.name } }]);
+  };
+  const fridgeShare = (c, f) => {
+    if (!c || !f) return;
+    const list = (f.items || []).map(x => x.name + " " + (window.FridgeKit ? window.FridgeKit.qtyOf(x) : ""));
+    pChat(c.id, p => [...p, { role: "user", kind: "fridgeshare", content: ("〔" + userName(profileFor(c.id)) + "把你俩冰箱里现在有什么拍给你看〕" + list.join("、")).slice(0, 600), ts: Date.now(), fridge: { count: list.length, items: list.slice(0, 12), img: f.img || "" } }]);
   };
   const autoFridgeBusyRef = useRef(false);
   const maybeAutoFridge = async () => {
@@ -40199,7 +40206,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 别在胶囊这儿另写一条写记忆的路。
     capsuleProps: { active: active, apiFor: apiFor, ctxFor: ctxFor, toast: toast, onKeep: coupleKeep },
     // 冰箱（她 2026-12-05）：补货走后台线路，做饭走 TA 自己那条；做好的菜能发回私聊（她转过去的一张卡，TA 下一轮看得见）
-    fridgeProps: { toast: toast, optsFor: fridgeOptsFor, routeFor: c => apiFor(c.id), onSend: fridgeSendDish },
+    fridgeProps: { toast: toast, optsFor: fridgeOptsFor, routeFor: c => apiFor(c.id), onSend: fridgeSendDish, onShareFridge: fridgeShare },
     coupleDisc: coupleDisc,
     onDiscAdd: discAdd,
     onDiscRemove: discRemove,

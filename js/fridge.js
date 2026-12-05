@@ -33,9 +33,16 @@
     return days >= threshold;
   }
 
+  // 数量（她 2026-12-05「根据人设合理数量的食材…已有的食材添加减少」）：n 是多少、unit 是单位（个、盒、g、根……）。
+  //   老存档没有 n 的当 1；减到 0 才从冰箱里拿走
+  const num = v => { const x = Number(v); return isFinite(x) && x > 0 ? Math.round(x * 10) / 10 : 0; };
+  const qtyOf = x => { const n = x && x.n != null ? num(x.n) : 1; return n + (x && x.unit ? String(x.unit) : ""); };
   const listText = (items, uName, cName) => items.length
-    ? items.map(x => "· " + x.name + (x.by === "me" ? "（" + uName + "放的）" : "") + (x.note ? "：" + x.note : "")).join("\n")
+    ? items.map(x => "· " + x.name + " " + qtyOf(x) + (x.by === "me" ? "（" + uName + "放的）" : "") + (x.note ? "：" + x.note : "")).join("\n")
     : "（空的）";
+  const sameName = (a, b) => S(a).replace(/\s+/g, "") === S(b).replace(/\s+/g, "");
+  // 按名字改数量：delta 加减（负数是吃掉／用掉），减到 0 就拿走
+  const bump = (items, name, delta) => items.map(x => sameName(x.name, name) ? Object.assign({}, x, { n: Math.round(((x.n != null ? num(x.n) : 1) + delta) * 10) / 10 }) : x).filter(x => !(x.n != null && x.n <= 0));
 
   // TA 往冰箱里补一回：吃掉／用掉一些、买回来一些。走后台线路
   async function refresh(char, o) {
@@ -45,14 +52,24 @@
       instruction: "推演「" + char.name + "」" + (live ? "和" + uName + "两个人一起用的那台冰箱" : "家里的冰箱") + "这几天的变化：TA 吃掉、用掉、扔掉了哪些，又买回来、带回来什么。\n"
         + "现在冰箱里有：\n" + listText(f.items, uName, char.name) + "\n"
         + "要求：买什么照 TA 的口味、身份、手头的钱和这几天在做的事来；有一两样能看出 TA 最近的状态或在想着" + uName + "（她爱吃的、给她留的）就更好，别样样都扣到她身上。"
-        + uName + "放的东西 TA 可以吃，吃了就算吃掉。新放进来的 2～6 样，吃掉的 1～5 样，总数别超过 " + ITEM_MAX + "。"
+        + uName + "放的东西 TA 可以吃，吃了就算减掉。"
+        + "数量照 TA 这个人来：一个人随便对付的买得少，会做饭的、饭量大的、有钱的、要给她做饭的买得多；鸡蛋论个、牛奶论盒、肉论克，单位照常识。"
+        + "change 是已有的东西数量变了：吃掉／用掉一部分写负数，又买了同一样写正数（name 照冰箱里写）；吃光了就把剩下的全减掉。"
+        + "add 是这回新放进来的（冰箱里原来没有的），样数和多少都照 TA 这几天的日子定，别每回都一样多；总样数别超过 " + ITEM_MAX + "。"
         + "每样新东西配一句 note：TA 放进去时心里那句话，照 TA 说话的样子，十几个字以内；不写就空着。line 是这一回冰箱的变化一句话总结（给她看的，第三人称）。",
-      schemaHint: "{\"eaten\":[\"已有的东西名字\"],\"add\":[{\"name\":\"东西\",\"note\":\"放进去时心里那句\"}],\"line\":\"这回冰箱的变化\"}",
+      schemaHint: "{\"change\":[{\"name\":\"已有的东西\",\"delta\":-2}],\"add\":[{\"name\":\"东西\",\"n\":6,\"unit\":\"个\",\"note\":\"放进去时心里那句\"}],\"line\":\"这回冰箱的变化\"}",
       logFrom: "冰箱·补货"
     });
-    const eaten = new Set((Array.isArray(d && d.eaten) ? d.eaten : []).map(S));
-    const adds = (Array.isArray(d && d.add) ? d.add : []).map(x => ({ id: uid("fi_"), name: S(x && x.name).slice(0, 30), note: S(x && x.note).slice(0, 60), by: "char", ts: Date.now() })).filter(x => x.name).slice(0, 8);
-    patch(char.id, cur => ({ items: cur.items.filter(x => !eaten.has(S(x.name))).concat(adds).slice(-ITEM_MAX), lastRefresh: Date.now(), lastLine: S(d && d.line).slice(0, 120) }));
+    const changes = (Array.isArray(d && d.change) ? d.change : []).filter(x => x && S(x.name) && isFinite(Number(x.delta)));
+    const eaten = (Array.isArray(d && d.eaten) ? d.eaten : []).map(S);   // 老格式：整样吃光
+    const adds0 = (Array.isArray(d && d.add) ? d.add : []).map(x => ({ id: uid("fi_"), name: S(x && x.name).slice(0, 30), n: num(x && x.n) || 1, unit: S(x && x.unit).slice(0, 6), note: S(x && x.note).slice(0, 60), by: "char", ts: Date.now() })).filter(x => x.name).slice(0, 12);
+    patch(char.id, cur => {
+      let items = cur.items.filter(x => !eaten.some(e => sameName(e, x.name)));
+      changes.forEach(c => { items = bump(items, c.name, Number(c.delta)); });
+      // 「新放的」其实冰箱里已经有同名的：并进去加数量，不另起一行
+      adds0.forEach(a => { if (items.some(x => sameName(x.name, a.name))) items = bump(items, a.name, a.n); else items = items.concat([a]); });
+      return { items: items.slice(-ITEM_MAX), lastRefresh: Date.now(), lastLine: S(d && d.line).slice(0, 120) };
+    });
     return true;
   }
 
@@ -65,16 +82,19 @@
       instruction: "你打开" + (o.together ? "你和" + uName + "一起用的" : "家里的") + "冰箱，里面有：\n" + listText(f.items, uName, char.name) + "\n"
         + (S(want) ? uName + "说想吃：「" + S(want).slice(0, 60) + "」。照着她说的做，冰箱里缺的就用有的凑。\n" : "从里面挑几样，给" + uName + "做一道菜。\n")
         + "做得好不好照你自己的手艺来：会做饭的做得好，不太会的可能火候过了、咸了、卖相差，甚至翻车，照实写。"
-        + "dish 是菜名；use 是用掉的那几样（名字照冰箱里的写）；how 是怎么做的、做出来什么样（颜色、火候、卖相、香不香），两三句，第三人称写成品；"
+        + "dish 是菜名；use 是用掉的那几样和用了多少（name 照冰箱里的写，n 是用掉的数量、单位跟冰箱里那样一致，别超过冰箱里有的）；how 是怎么做的、做出来什么样（颜色、火候、卖相、香不香），两三句，第三人称写成品；"
         + "quality 从 很成功／还不错／一般／有点糊／翻车了 里挑一个；review 是你自己尝了一口说的话，照你说话的样子，一两句，说给" + uName + "听。",
-      schemaHint: "{\"dish\":\"菜名\",\"use\":[\"冰箱里的东西\"],\"how\":\"做法和成色\",\"quality\":\"还不错\",\"review\":\"你尝了一口说的\"}",
+      schemaHint: "{\"dish\":\"菜名\",\"use\":[{\"name\":\"冰箱里的东西\",\"n\":2}],\"how\":\"做法和成色\",\"quality\":\"还不错\",\"review\":\"你尝了一口说的\"}",
       logFrom: "冰箱·做饭"
     });
     const name = S(d && d.dish).slice(0, 30);
     if (!name) throw new Error("没做出来，再试一次");
-    const used = new Set((Array.isArray(d && d.use) ? d.use : []).map(S));
-    const dish = { id: uid("fd_"), ts: Date.now(), name, use: [...used].slice(0, 10), how: S(d && d.how).slice(0, 300), quality: S(d && d.quality).slice(0, 8), review: S(d && d.review).slice(0, 200), want: S(want).slice(0, 60) };
-    patch(char.id, cur => ({ items: cur.items.filter(x => !used.has(S(x.name))), dishes: [dish].concat(cur.dishes).slice(0, DISH_MAX) }));
+    // use 可以是名字（整样用掉），也可以是 { name, n }（用掉多少）
+    const uses = (Array.isArray(d && d.use) ? d.use : []).map(u => typeof u === "string" ? { name: S(u), n: null } : { name: S(u && u.name), n: num(u && u.n) || null }).filter(u => u.name).slice(0, 10);
+    const dish = { id: uid("fd_"), ts: Date.now(), name, by: "char", byName: char.name, use: uses.map(u => u.name + (u.n ? " " + u.n : "")), how: S(d && d.how).slice(0, 300), quality: S(d && d.quality).slice(0, 8), review: S(d && d.review).slice(0, 200), want: S(want).slice(0, 60) };
+    patch(char.id, cur => { let items = cur.items;
+      uses.forEach(u => { if (u.n) items = bump(items, u.name, -u.n); else items = items.filter(x => !sameName(x.name, u.name)); });
+      return { items, dishes: [dish].concat(cur.dishes).slice(0, DISH_MAX) }; });
     return dish;
   }
 
@@ -94,7 +114,7 @@
     return key;
   }
 
-  window.FridgeKit = { one, patch, due, refresh, cook, draw, KEY, DEF_CFG };
+  window.FridgeKit = { one, patch, due, refresh, cook, draw, bump, qtyOf, KEY, DEF_CFG };
 
   const QCOL = { "很成功": "#4f8a4a", "还不错": "#6a9a74", "一般": "#9a8a5a", "有点糊": "#c07a35", "翻车了": "#c0503f" };
   function Img({ k, alt }) {
@@ -110,7 +130,7 @@
     const [, tick] = useState(0);
     useEffect(() => { const on = () => tick(x => x + 1); window.addEventListener("fridge-changed", on); return () => window.removeEventListener("fridge-changed", on); }, []);
     const [busy, setBusy] = useState("");
-    const [add, setAdd] = useState(""), [want, setWant] = useState(""), [cfgOpen, setCfgOpen] = useState(false);
+    const [add, setAdd] = useState(""), [addN, setAddN] = useState(""), [addU, setAddU] = useState(""), [want, setWant] = useState(""), [cfgOpen, setCfgOpen] = useState(false);
     const f = char ? one(char.id) : null;
     const toast = props.toast || (() => {});
     const run = async (kind, fn) => { if (busy) return; setBusy(kind); try { await fn(); } catch (e) { toast(String((e && e.message) || e).slice(0, 80)); } finally { setBusy(""); } };
@@ -124,8 +144,11 @@
     const mine = f.items.filter(x => x.by === "me"), his = f.items.filter(x => x.by !== "me");
     const itemRow = x => h("div", { key: x.id, "data-wk": "fridgeitem", "data-by": x.by === "me" ? "me" : "char", className: "flex items-start", style: { gap: 8, padding: "7px 0", borderTop: "1px solid " + t.line } },
       h("div", { className: "flex-1 min-w-0" },
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink } }, x.name),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink } }, x.name, h("span", { "data-wk": "fridgeqty", style: { marginLeft: 6, fontSize: fs(12), color: t.sub } }, "× " + qtyOf(x))),
         x.note ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 2, fontStyle: "italic" } }, "「", tx(x.note), "」") : null),
+      // 自己加减（她 2026-12-05「已有的食材添加减少」）：减到 0 就拿走
+      h("button", { "data-wk": "fridgeqtyminus", onClick: () => patch(char.id, cur => ({ items: bump(cur.items, x.name, -1) })), className: "active:opacity-50", "aria-label": "少一", style: { width: 30, height: 30, color: t.ink, fontSize: fs(15) } }, "−"),
+      h("button", { "data-wk": "fridgeqtyplus", onClick: () => patch(char.id, cur => ({ items: bump(cur.items, x.name, 1) })), className: "active:opacity-50", "aria-label": "多一", style: { width: 30, height: 30, color: t.ink, fontSize: fs(15) } }, "＋"),
       h("button", { "data-wk": "fridgeitemdel", onClick: () => patch(char.id, cur => ({ items: cur.items.filter(y => y.id !== x.id) })), className: "active:opacity-50", "aria-label": "拿掉", style: { width: 30, height: 30, color: t.fog, fontSize: fs(12) } }, "✕"));
     const cfg = f.cfg;
     const setCfg = p => patch(char.id, cur => ({ cfg: Object.assign({}, cur.cfg, p) }));
@@ -151,9 +174,18 @@
           mine.length ? h("div", { key: "mine", style: { marginTop: 8 } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog } }, uName + " 放的"), mine.map(itemRow)) : null,
           !f.items.length ? h("div", { key: "e", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog, padding: "16px 0", textAlign: "center" } }, "空空的。点「看看 TA 又放了什么」，或者自己放点东西进去") : null,
           h("div", { key: "add", className: "flex", style: { gap: 8, marginTop: 10 } },
-            h("input", { "data-wk": "fridgeadd", value: add, onChange: e => setAdd(e.target.value.slice(0, 30)), placeholder: "放点什么进去（比如 一盒草莓）", className: "flex-1 outline-none",
+            h("input", { "data-wk": "fridgeadd", value: add, onChange: e => setAdd(e.target.value.slice(0, 30)), placeholder: "放点什么进去（比如 草莓）", className: "flex-1 outline-none",
               style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, padding: "0 11px", fontFamily: F_BODY, fontSize: fs(13) } }),
-            btn("放进去", () => { const n = S(add); if (!n) return; patch(char.id, cur => ({ items: cur.items.concat([{ id: uid("fi_"), name: n, note: "", by: "me", ts: Date.now() }]).slice(-ITEM_MAX) })); setAdd(""); }, "fridgeaddbtn", false, !S(add))),
+            h("input", { "data-wk": "fridgeaddn", value: addN, onChange: e => setAddN(e.target.value.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "几", inputMode: "decimal", className: "outline-none",
+              style: { width: 46, minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, padding: "0 8px", fontFamily: F_BODY, fontSize: fs(13), textAlign: "center" } }),
+            h("input", { "data-wk": "fridgeaddu", value: addU, onChange: e => setAddU(e.target.value.slice(0, 4)), placeholder: "个", className: "outline-none",
+              style: { width: 46, minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, padding: "0 8px", fontFamily: F_BODY, fontSize: fs(13), textAlign: "center" } })),
+          h("div", { key: "addb", style: { marginTop: 8 } },
+            btn("放进去", () => { const n = S(add); if (!n) return; const k = num(addN) || 1, u = S(addU);
+              // 冰箱里已经有同名的就加数量，不另起一行
+              patch(char.id, cur => ({ items: cur.items.some(x => sameName(x.name, n)) ? bump(cur.items, n, k) : cur.items.concat([{ id: uid("fi_"), name: n, n: k, unit: u, note: "", by: "me", ts: Date.now() }]).slice(-ITEM_MAX) }));
+              setAdd(""); setAddN(""); setAddU(""); }, "fridgeaddbtn", false, !S(add)),
+            props.onShareFridge && f.items.length ? h("span", { style: { marginLeft: 8 } }, btn("把冰箱发给 TA 看", () => { props.onShareFridge(char, f); toast("发到聊天里了"); }, "fridgeshare")) : null),
           h("div", { key: "pic", style: { marginTop: 10 } }, btn(busy === "drawf" ? "在画…" : (f.img ? "↻ 重画冰箱里面" : "画一张冰箱里面"), () => run("drawf", () => draw(char.id, "fridge")), "fridgedraw", false, !f.items.length), h(Img, { k: f.img, alt: "冰箱里面" }))
         ], { "data-wk": "fridgebox" }),
         card([
@@ -184,12 +216,24 @@
     return h("div", { "data-wk": "dishsharecard", style: { width: 230, borderRadius: 14, overflow: "hidden", background: t.bg2, border: "1px solid " + t.line } },
       d.img ? h(Img, { k: d.img, alt: d.name }) : null,
       h("div", { style: { padding: "10px 12px" } },
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".1em" } }, "冰箱 · 做好的菜"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".1em" } }, "冰箱 · " + (d.byName ? d.byName + " 做的菜" : "做好的菜")),
         h("div", { className: "flex items-center", style: { gap: 6, marginTop: 3 } },
           h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, tx(d.name || "")),
           d.quality ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", padding: "1px 7px", borderRadius: 999, color: "#fff", background: QCOL[d.quality] || t.sub } }, tx(d.quality)) : null),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, marginTop: 5, whiteSpace: "pre-wrap" } }, tx(lines.join("\n").replace(/^〔[^〕]*〕/, "")))));
+        d.how ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, marginTop: 5 } }, tx(d.how)) : null,
+        d.review ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.6, marginTop: 5 } }, (d.byName || "TA") + "：「", tx(d.review), "」") : null,
+        !d.how && !d.review ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, marginTop: 5, whiteSpace: "pre-wrap" } }, tx(lines.join("\n").replace(/^〔[^〕]*〕/, ""))) : null));
   }
+  // 「把冰箱发给 TA 看」那张卡：谁的冰箱、几样、前几样和数量（她 2026-12-05：没图也要能分享）
+  function FridgeShareCard({ m }) {
+    const t = useTheme(); const fz = (m && m.fridge) || {};
+    return h("div", { "data-wk": "fridgesharecard", style: { width: 230, borderRadius: 14, overflow: "hidden", background: t.bg2, border: "1px solid " + t.line } },
+      fz.img ? h(Img, { k: fz.img, alt: "冰箱里面" }) : null,
+      h("div", { style: { padding: "10px 12px" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".1em" } }, "你俩的冰箱 · " + (fz.count || 0) + " 样"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.7, marginTop: 4 } }, (fz.items || []).slice(0, 8).join("、") + ((fz.count || 0) > 8 ? "……" : ""))));
+  }
+  window.FridgeShareCard = FridgeShareCard;
   window.DishShareCard = DishShareCard;
   window.FridgeApp = FridgeApp;
 })();
