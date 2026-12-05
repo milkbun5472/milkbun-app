@@ -292,6 +292,7 @@ function CastForm({
   const [emoji, setEmoji] = useState(initial && initial.avatarEmoji || "");
   const [color, setColor] = useState(initial && initial.color || AV_COLORS[0]);
   const [persona, setPersona] = useState(initial && initial.persona || "");
+  const [personaFileBusy, setPersonaFileBusy] = useState(false), personaFileRef = useRef(null);
   const [avatarImage, setAvatarImage] = useState(initial && initial.avatarImage || null);
   // TA 在聊天里自己换的那张（chatAvatar）：只在聊天界面用，档案这张不动。这里只给「用回档案那张」。
   const [chatAvatarOn, setChatAvatarOn] = useState(!!(initial && initial.chatAvatar));
@@ -495,6 +496,22 @@ function CastForm({
             palette))),
       h(CastSection, { no: "01", title: "人物底稿", en: characterText({ gender }, "他是谁、从哪儿来"), tint: accent },
         h(LineField, { zh: "人设", en: "Persona" }, h(LineArea, { value: persona, onChange: e => setPersona(e.target.value), rows: 9, placeholder: "性格、说话风格、背景、当前关系阶段……" })),
+        // 老档案也能从文件导人设（群友 2026-12-05「希望在旧档也有那个导入文件的按钮」）：读文件同一个 readOfflineStyleDocument；原来有字就问一句再换
+        h("button", { "data-wk": "castfpersonafile", disabled: personaFileBusy, onClick: () => personaFileRef.current && personaFileRef.current.click(), className: "active:opacity-60",
+          style: { marginTop: 6, padding: "6px 12px", borderRadius: 10, border: "1px dashed " + t.line, color: t.sub || t.fog, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", background: "transparent" } },
+          personaFileBusy ? "正在读文件…" : "从文件导入人设（.docx / .txt / .md）"),
+        h("input", { ref: personaFileRef, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: async e => {
+          const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+          if (/\.doc$/i.test(f.name || "")) { window.__toast && window.__toast("老的 .doc 读不了，在 Word 里另存为 .docx 再导"); return; }
+          setPersonaFileBusy(true);
+          try {
+            const tx = String(await readOfflineStyleDocument(f) || "").trim();
+            if (!tx) { window.__toast && window.__toast("文件里没读到字"); return; }
+            const put = () => { setPersona(tx); window.__toast && window.__toast("人设换好了，记得点右上角存档"); };
+            if (String(persona || "").trim()) requestAppConfirm("用这份文件换掉现在的人设？", "现在这段会被整段换掉（还没存档前点返回不存，就还是原来的）。", put); else put();
+          } catch (err) { window.__toast && window.__toast("没读出来：" + String((err && err.message) || err).slice(0, 60)); }
+          finally { setPersonaFileBusy(false); }
+        } }),
         h(AskQiuLine, { quiet: true, onAsk: onAskAssistant, text: "人设写不动、想加长或者改某一段？跟秋秋说「帮我改" + ((initial && initial.name) ? "「" + initial.name + "」" : "这个角色") + "的人设」，她改好你点应用就写进来（先存一下这页再去）。" })),
       h(CastSection, { no: "02", title: "时间坐标", en: "哪一年、在什么地方", tint: accent },
         h(LineField, { zh: "时区", en: "Timezone" }, timezone),
