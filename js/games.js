@@ -312,6 +312,7 @@
     hanabi:    { paper: "#e6e4ee", ink: "#3d3f52", hot: "#c8705f", band: "#3d3f52", bandInk: "#e6e4ee" },
     loveletter: { paper: "#f2e6dc", ink: "#5a3b34", hot: "#b5524a", band: "#5a3b34", bandInk: "#f2e6dc" },
     romance:   { paper: "#efe4dc", ink: "#4a3a3c", hot: "#b5677a", band: "#4a3a3c", bandInk: "#efe4dc" },
+    coup:      { paper: "#ebe3dc", ink: "#3e3340", hot: "#9a4a5a", band: "#3e3340", bandInk: "#ebe3dc" },
     ludo:      { paper: "#f4efe4", ink: "#3d3a36", hot: "#d9584b", band: "#3d3a36", bandInk: "#f4efe4" }
   };
   function GameLid(props) {
@@ -527,6 +528,14 @@
         h("path", { key: "c", d: "M30 40h14M30 48h12M30 56h14", stroke: c.ink, strokeWidth: 1.8, strokeLinecap: "round", opacity: .4, transform: "rotate(-8 37 46)" }),
         h("path", { key: "d", d: "M52 70c4 6 12 6 16 0", stroke: c.ink, strokeWidth: 2, fill: "none", strokeLinecap: "round", opacity: .5 })
       ],
+      // 两张扣着的亲信牌，一枚压在上面的朱印
+      coup: [
+        h("rect", { key: "a", x: 26, y: 18, width: 34, height: 48, rx: 4, fill: c.ink, opacity: .85, transform: "rotate(-9 43 42)" }),
+        h("rect", { key: "b", x: 56, y: 20, width: 34, height: 48, rx: 4, fill: c.ink, opacity: .65, transform: "rotate(8 73 44)" }),
+        h("path", { key: "c", d: "M34 30h18M34 54h18M64 32h18M64 56h18", stroke: c.paper, strokeWidth: 1.4, opacity: .35, transform: "rotate(-2 60 42)" }),
+        h("circle", { key: "d", cx: 60, cy: 60, r: 12, fill: c.hot }),
+        h("text", { key: "e", x: 60, y: 65, textAnchor: "middle", fontSize: 13, fontWeight: 700, fill: c.paper }, "令")
+      ],
       story: [
         h("path", { key: "a", d: "M60 24c-10-5-24-6-36-3v46c12-3 26-2 36 3z", fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3 }),
         h("path", { key: "b", d: "M60 24c10-5 24-6 36-3v46c-12-3-26-2-36 3z", fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3 }),
@@ -662,6 +671,8 @@
         players: unoPlayers, route: routeSeatCall, json: unoJson, identity: seatIdentity, gNote: gNote, rules: gameVoiceRules, sayFree: GAME_SAY_FREE,
         save: function (snap) { return saveGameSnap("romance", snap); }, clear: function () { clearGameSave("romance"); },
         table: gameTable, lid: LID.romance, VsBar: GameVsBar, TalkLog: GameTalkLog, KeepMem: KeepMemBtn } }));
+      // 政变（js/coup.js）：公共那几样装进 kit 递过去，那边不另抄
+      if (session.game.key === "coup" && window.CoupCore && window.CoupGame) return h(window.CoupGame, Object.assign({}, engineProps, { kit: { routeSeatCall: routeSeatCall, unoPlayers: unoPlayers, unoJson: unoJson, seatIdentity: seatIdentity, gNote: gNote, voiceRules: gameVoiceRules, sayFree: GAME_SAY_FREE, save: saveGameSnap, clear: clearGameSave, table: gameTable, VsBar: GameVsBar, TalkLog: GameTalkLog, KeepMem: KeepMemBtn, realCharIds: realCharIds, ccResult: ccGameResult, userName: userName } }));
       if (session.game.key === "tetris" && window.TetrisCore) return h(TetrisGame, Object.assign({}, engineProps, { t: t }));
       return h(GamePlay, { game: session.game, config: session.config, characters: props.characters, profile: tableProfile, t: t, onBack: function () { setSession(null); } });
     }
@@ -3255,6 +3266,7 @@
     hanabi: ["#5a82b0", "#3d3f52"],
     loveletter: ["#b5524a", "#5a3b34"],
     romance: ["#b5677a", "#4a3a3c"],
+    coup: ["#9a4a5a", "#3e3340"],
     ludo: ["#d9584b", "#459464"]
   };
   function gameTable(k, t) {
