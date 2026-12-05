@@ -41,5 +41,14 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const ip = K.instruction(show, { private: true, userName: "她", hosts: [{ name: "A" }], listenBrief: "【C】y", mail: [{ text: "想听晴天" }] });
   assert.ok(/【私人点播】/.test(ip) && !/在收听、会写信来的人/.test(ip) && /没有 letter 段/.test(ip) && /想听晴天/.test(ip), "私人点播：只给她、没有听众和来信");
   assert.ok(/extra && extra\.private \? \[\]/.test(app), "私人点播不带听众");
+  // 插播来电（她 2026-12-05）
+  const cs = Object.assign({}, show, { id: "sh2", calls: { on: true, who: "both", n: 2, voice: "v1" } });
+  const ic = K.instruction(cs, { hosts: [{ name: "A" }], listenNames: ["C"] });
+  assert.ok(/【插播来电】这一期有 2 通/.test(ic) && /来收听的人：C/.test(ic) && /陌生人/.test(ic), "来电：几通、谁打进来");
+  assert.ok(!/【插播来电】/.test(K.instruction(cs, { private: true, hosts: [{ name: "A" }] })) && !/【插播来电】/.test(K.instruction(show, { hosts: [{ name: "A" }] })), "私人点播、没开来电的节目都没有");
+  await K.record(cs, async () => ({ title: "带来电", segs: [{ kind: "call", from: "出租车司机", lines: [{ who: "出租车司机", text: "喂？" }, { who: "A", text: "您好。" }] }, { kind: "call", from: "空", lines: [] }] }), null);
+  const ce = K.load().eps[0];
+  assert.ok(ce.segs.length === 1 && ce.segs[0].kind === "call" && ce.segs[0].lines.length === 2 && /出租车司机：喂？/.test(ce.segs[0].text), "来电一句一句存下来，空电话不要");
+  assert.ok(/const itemsOf = sg =>/.test(RS) && /caller \? caller\.voiceId \|\| callVoice : callVoice/.test(RS), "来听的人用自己的音色，陌生人用来电音色");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

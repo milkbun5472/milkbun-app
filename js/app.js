@@ -41330,6 +41330,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const ins = instruction(show, Object.assign({ userName: userName(profile), hosts,
         hostBrief: hosts.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
         listenBrief: listeners.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
+        listenNames: listeners.map(c => c.name),
         // 关系网里主持、听众之间是什么关系（群聊同一个取法，只取这一期里的人）
         relLines: all.map(c => directedRelationLines(c, rels, all, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n") }, extra || {}));
       // 走第一位主持的线下线路（念稿、写节目跟线下同一类活）；设置里「按 App 单独指定线路」能给电台另挑
