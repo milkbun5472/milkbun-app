@@ -5940,6 +5940,8 @@
     const running = useRef("");
     const current = state.players[state.turn], me = !!(current && current.isUser && state.status === "playing");
     const uIdx = state.players.findIndex(function (p) { return p.isUser; }), u = uIdx >= 0 ? state.players[uIdx] : null;
+    // 边打边聊（她 2026-12-05「本来就是边闲聊边打牌，不要等他下一手」）：她一开口，桌上的人马上接——跟 UNO 同一个 useCardTableTalk，只摆公开的
+    const talking = useCardTableTalk(props, state, setState, { on: true, zh: "花火", ready: false, every: 0, view: function () { return "已经放到 " + HC.reached(state) + " 分，失误 " + state.fuses + "/" + HC.MAX_FUSES + "。\n" + cardPublicLog(state); } });
     useEffect(function () {
       if (state.status !== "playing") { clearGameSave("hanabi"); return; }
       saveGameSnap("hanabi", { config: cfg, state: state, label: "放到 " + HC.reached(state) + " 分 · 失误 " + state.fuses + "/" + HC.MAX_FUSES });
@@ -5976,7 +5978,7 @@
     }
     const fs = function (px) { return "calc(" + px + "px * var(--app-fs, 1))"; };
     const spectate = !u, over = state.status !== "playing";
-    const small = function (s, col) { return h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: col || "rgba(238,243,234,.8)", marginBottom: 6 } }, s); };
+    const small = function (s, col) { return h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: col || t.fog, marginBottom: 6 } }, s); };
     const hand = function (p, j, open, w, ink) {
       return h("div", { "data-wk": "hanabihand", "data-me": p.isUser ? "1" : "0", key: p.key, style: { marginBottom: 10 } },
         small(p.name + (j === state.turn && !over ? " · 在出手" : "") + (p.isUser ? (open ? "" : " · 你看不见自己的牌，点一张再选打出或弃掉") : me ? " · 点一张，提示 TA" : ""), ink),
@@ -5993,7 +5995,7 @@
         h("span", { style: { fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fs(20) } }, String(v)));
     }));
     const dot = function (on, col, k) { return h("span", { key: k, style: { width: 10, height: 10, borderRadius: 999, display: "inline-block", background: on ? col : "transparent", border: "1.5px solid " + col } }); };
-    const tokens = h("div", { "data-wk": "hanabitokens", key: "tk", style: { display: "flex", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: "6px 14px", marginBottom: 12, fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(238,243,234,.85)" } },
+    const tokens = h("div", { "data-wk": "hanabitokens", key: "tk", style: { display: "flex", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: "6px 14px", marginBottom: 12, fontFamily: F_BODY, fontSize: fs(11.5), color: t.sub || t.fog } },
       h("span", { style: { display: "inline-flex", alignItems: "center", gap: 3 } }, "线索", Array.from({ length: HC.MAX_CLUES }).map(function (_, i) { return dot(i < state.clues, "#a9c7e0", i); })),
       h("span", { style: { display: "inline-flex", alignItems: "center", gap: 3 } }, "失误", Array.from({ length: HC.MAX_FUSES }).map(function (_, i) { return dot(i < state.fuses, "#e0957f", i); })),
       h("span", null, "牌堆 " + state.deck.length + (state.finalLeft != null ? " · 还剩 " + state.finalLeft + " 手" : "")));
@@ -6019,10 +6021,10 @@
         h(CardSeats, { t: t, evalOf: { host: props, key: "hanabi", zh: "花火" }, log: state.log, seats: state.players.map(function (p, i) {
           return { key: p.key, name: p.name, cards: p.hand.length, char: cardSeatChar(props, p), isUser: p.isUser, on: i === state.turn && !over, sub: p.hand.length + " 张" };
         }) }),
-        feltBox([stacks, tokens].concat(state.players.map(function (p, j) { return p.isUser ? null : hand(p, j, true, 40, "rgba(238,243,234,.75)"); })), "hanabi"),
+        feltBox([stacks, tokens].concat(state.players.map(function (p, j) { return p.isUser ? null : hand(p, j, true, 40, t.fog); })), "hanabi"),
         u ? h("div", { "data-wk": "hanabimine", style: { marginBottom: 12, padding: "10px 12px 4px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } }, hand(u, uIdx, over, 46, t.fog)) : null,
         h("div", { "data-wk": "hanabidiscard", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginBottom: 10, lineHeight: 1.6 } }, "弃牌堆：" + HC.discardText(state)),
-        h(CardLog, { t: t, part: "hanabi", log: state.log, seats: state.players.map(function (p) { return { key: p.key, char: cardSeatChar(props, p) }; }) }),
+        h(CardLog, { t: t, part: "hanabi", log: state.log, talking: talking, seats: state.players.map(function (p) { return { key: p.key, char: cardSeatChar(props, p) }; }) }),
         error ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fs(12), marginTop: 8 } }, error) : null,
         over ? h("div", { style: { textAlign: "center", padding: 22, fontFamily: F_DISPLAY, fontSize: fs(22), color: t.tint } },
           state.result === "lost" ? "烟花哑了，0 分" : state.result === "full" ? "满分 25！" : "一起放到了 " + HC.score(state) + " 分",
@@ -6032,7 +6034,7 @@
               proc: state.log.filter(function (x) { return x.kind === "move"; }).map(function (x) { return x.text; }) };
           } })) : null),
       me ? h("div", { "data-wk": "hanabiactions", className: "shrink-0 px-3 pt-2", style: { paddingBottom: COMPOSER_PAD_BOTTOM, borderTop: "1px solid " + t.line, background: t.bg } }, bar,
-        h(CardSay, { t: t, state: state, setState: setState, value: say, setValue: setSay, placeholder: "顺便说一句", style: {} })) :
+        h(CardSay, { t: t, state: state, setState: setState, value: say, setValue: setSay, talking: talking, placeholder: "顺便说一句", style: {} })) :
       busy ? h("div", { className: "shrink-0", style: { padding: "15px", paddingBottom: COMPOSER_PAD_BOTTOM, textAlign: "center", color: t.fog, fontFamily: F_BODY, fontSize: fs(13) } }, (current ? current.name : "TA") + " 在看大家的牌…") : null);
   }
 
@@ -8316,9 +8318,8 @@
   function cardTalk(state, n) { return state.log.slice(-(n || 8)).map(function (x) { return x.text; }).join("\n"); }
   // 桌上那块绒布（三样共用）
   function feltBox(children, part) {
-    return h("div", { "data-wk": "gamefelt", "data-part": part, style: { position: "relative", borderRadius: 18, padding: "14px 12px 16px", marginBottom: 12, textAlign: "center", color: "#eef3ea",
-      background: "radial-gradient(120% 90% at 50% 30%, #2f6b4f 0%, #1f4e39 70%, #183d2d 100%)",
-      boxShadow: "inset 0 0 0 3px rgba(230,255,235,.07), inset 0 10px 30px rgba(0,0,0,.35), 0 8px 18px rgba(10,30,20,.25)" } }, children);
+    // 牌桌中间那一块（她 2026-12-05「看看 uno 咋摆的，把有绿色的牌桌都改成那个公共的样子」）：不再铺一块绿绒布，牌直接摆在桌面上，跟 UNO 一样
+    return h("div", { "data-wk": "gamefelt", "data-part": part, style: { position: "relative", padding: "8px 4px 6px", margin: "6px 0 14px", textAlign: "center", color: "inherit", background: "transparent" } }, children);
   }
   function cardSeatChar(props, p) { return p.isUser ? { name: p.name, avatarImage: (props.profile || {}).avatarImage, color: (props.profile || {}).color } : (props.characters || []).find(function (c) { return String(c.id) === String(p.key); }); }
   // 牌桌上「说一句」（2026-11-09 她：「做成跟别的小游戏一样公共的」）：一格输入 + 一颗「说」。
@@ -8656,13 +8657,13 @@
             hot: !!(state.lastWon && state.lastWon[p.key] && state.street === "done"), sub: p.folded && p.inHand ? "弃了 · " + p.chips : p.allin ? "全押" : String(p.chips) };
         }) }),
         feltBox([
-          h("div", { key: "a", style: { display: "inline-flex", alignItems: "center", gap: 8, padding: "5px 14px", borderRadius: 999, background: "rgba(0,0,0,.22)", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } },
+          h("div", { key: "a", style: { display: "inline-flex", alignItems: "center", gap: 8, padding: "5px 14px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } },
             h(ChipStack, { n: pkPot(state), unit: 120, size: 16 }), h("b", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", letterSpacing: ".02em" } }, pkPot(state)),
             state.street !== "done" && state.curBet ? h("span", { style: { opacity: .75, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, "跟到 " + state.curBet) : null),
           h("div", { key: "b", style: { display: "flex", justifyContent: "center", gap: 6, marginTop: 12, minHeight: 64 } }, [0, 1, 2, 3, 4].map(function (k) { return h(PlayCard, { key: k + (state.board[k] ? "c" + state.hand : "g"), c: state.board[k], ghost: !state.board[k], w: 46 }); })),
           h("div", { key: "c", "data-wk": "gamepokerhands", style: { marginTop: 14, display: "flex", flexDirection: "column", gap: 6 } }, state.players.filter(function (p) { return p.inHand; }).map(function (p) {
             const sd = state.showdown && state.showdown.find(function (s) { return s.key === p.key; });
-            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 8, background: "rgba(0,0,0,.18)", borderRadius: 11, padding: "5px 9px", opacity: p.folded ? .5 : 1 } },
+            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 8, background: t.bg2, border: "1px solid " + t.line, borderRadius: 11, padding: "5px 9px", opacity: p.folded ? .5 : 1 } },
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", width: 64, textAlign: "left", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name),
               p.hole.map(function (c, j) { return h(PlayCard, { key: j + (show(p) ? "o" : "x") + state.hand, c: show(p) ? c : null, back: !show(p), flip: show(p) && !p.isUser && !spectate, w: 30 }); }),
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", opacity: .85, marginLeft: 4 } }, sd ? sd.cat : p.folded ? "弃牌" : ""));
@@ -9251,7 +9252,7 @@
           h("div", { key: "d", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", opacity: .8 } }, ((state.players.find(function (p) { return p.isDealer; }) || {}).name ? state.players.find(function (p) { return p.isDealer; }).name + " 坐庄" : "庄家") + (showDealer ? " · " + bjValue(state.dealer) + " 点" : "")),
           h("div", { key: "dc", style: { display: "flex", justifyContent: "center", gap: 5, margin: "6px 0 12px" } }, state.dealer.map(function (c, j) { return h(PlayCard, { key: j + (j > 0 && showDealer ? "o" : "c") + state.hand, c: c, back: !showDealer && j > 0, flip: showDealer && j > 0, w: 46 }); })),
           h("div", { key: "ps", "data-wk": "gamebjhands", style: { display: "flex", flexDirection: "column", gap: 6 } }, state.players.filter(function (p) { return p.bet; }).map(function (p) {
-            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 6, background: "rgba(0,0,0,.18)", borderRadius: 11, padding: "5px 9px" } },
+            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 6, background: t.bg2, borderRadius: 11, padding: "5px 9px" } },
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", width: 60, textAlign: "left", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name),
               p.cards.map(function (c, j) { return h(PlayCard, { key: j + "_" + state.hand, c: c, w: 30 }); }),
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", marginLeft: "auto" } }, bjValue(p.cards) + " 点" + (p.result ? " · " + p.result : "")));
@@ -9873,7 +9874,7 @@
           h(DdzMid, { key: "a", bottom: state.bottom || [], hideBottom: state.phase === "bid" && !spectate, bidN: state.bid && state.bid.n, mult: state.mult, phase: state.phase, round: state.round, logN: state.log.length,
             last: state.last && !state.last.cleared && state.phase !== "bid" ? { name: state.players[state.last.by].name, type: DDZ_TYPE_ZH[state.last.combo.type], cards: state.last.cards } : null, leader: actor ? actor.name : "" }),
           showAll ? h("div", { key: "h", style: { marginTop: 10, display: "flex", flexDirection: "column", gap: 6 } }, state.players.filter(function (p) { return !p.isUser && p.hand.length; }).map(function (p) {
-            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 6, background: "rgba(0,0,0,.18)", borderRadius: 11, padding: "5px 9px" } },
+            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 6, background: t.bg2, borderRadius: 11, padding: "5px 9px" } },
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", width: 54, flexShrink: 0, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name),
               h("div", { style: { display: "flex", flexWrap: "wrap", rowGap: 4 } }, p.hand.map(function (c, j) { return h("div", { key: c.uid, style: { marginLeft: j ? -10 : 0 } }, h(PlayCard, { c: c, w: 24 })); })));
           })) : null
@@ -9946,7 +9947,7 @@
     avalon: { QUEST: AV_QUEST, EVIL: AV_EVIL, ROLE_ZH: AV_ROLE_ZH, side: avSide, failsReq: avFailsReq, board: avalonBoard, secretFor: avSecretFor, revealFor: avRevealFor, propose: genProposal, votes: genAvVotes, quest: genQuest, assassin: genAssassin },
     lingxi: { Chip: LingxiChip, RevCard: LingxiRevCard },
     // 情书（js/loveletter.js 那一桌）：问座位、名单、存档、收进记忆都用这一份，不另抄
-    loveletter: { route: routeSeatCall, players: unoPlayers, json: unoJson, identity: seatIdentity, save: saveGameSnap, clear: clearGameSave, realIds: realCharIds, seatChar: cardSeatChar, KeepMem: KeepMemBtn, Say: CardSay },
+    loveletter: { talk: useCardTableTalk, publicLog: cardPublicLog, route: routeSeatCall, players: unoPlayers, json: unoJson, identity: seatIdentity, save: saveGameSnap, clear: clearGameSave, realIds: realCharIds, seatChar: cardSeatChar, KeepMem: KeepMemBtn, Say: CardSay },
     // 你画我猜：一笔画成 svg 线、整幅画写成话、猜没猜中、颜色、自带词库和她生成的那批词（别处摆同一张桌也用这一份）
     draw: { path: drawStrokePath, describe: drawDescribe, hit: drawHit, INK: DRAW_INK, INK_ZH: DRAW_INK_ZH, inkOf: drawInkOf, inkOk: drawInkOk, BUILTIN: DRAW_BUILTIN, pool: drawPool, STROKE_FMT: DRAW_STROKE_FMT },
     voiceRules: gameVoiceRules, call: callRetry, sayFree: GAME_SAY_FREE, sayList: sayList, seatTalk: seatTalk

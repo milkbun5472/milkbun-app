@@ -7,7 +7,7 @@ const g = fs.readFileSync("js/games.js", "utf8"), ui = fs.readFileSync("js/lovel
 const P = n => [{ key: "user", name: "我", isUser: true }, { key: "a", name: "阿甲" }, { key: "b", name: "阿乙" }, { key: "c", name: "阿丙" }].slice(0, n);
 // 摆一桌定好的牌：hands 是每人手里（轮到的那位给两张），deck 从末尾摸
 function table(n, hands, deck, turn) {
-  const s = L.newMatch(P(n), { theme: "palace" });
+  const s = L.newMatch(P(n), { theme: "palace", agenda: "top" });
   s.players.forEach((p, i) => { p.hand = hands[i].slice(); p.discards = []; p.out = false; p.shield = false; });
   s.deck = deck.slice(); s.turn = turn || 0; s.log = []; s.seen = {}; s.faceUp = []; s.burned = 2;
   return s;
@@ -196,7 +196,7 @@ test("挂进小游戏柜：目录、分派、懒加载、开局选项、盒面�
   assert.match(idx, /data-lazy="games" data-src="js\/loveletter\.js\?v=/);
   assert.match(g, /const extraSpecs = \(\(props\.extraOpts && props\.extraOpts\(game\)\) \|\| \[\]\)\.concat\(GAME_SETUP_OPTS\[game\.key\] \|\| \[\]\);/);
   assert.match(g, /key: "llTheme"[^\n]*key: "world"/);
-  assert.match(g, /loveletter: \{ route: routeSeatCall, players: unoPlayers,/);
+  assert.match(g, /loveletter: \{ talk: useCardTableTalk, publicLog: cardPublicLog, route: routeSeatCall, players: unoPlayers,/);
   assert.match(man, /\*\*情书：\*\*[^\\]*只有你知道的[^\\]*TA的世界/);
 });
 
@@ -239,4 +239,16 @@ test("两派和一局一张赢法：牌摸完时照赢法定谁拿信", () => {
   assert.ok(C.AGENDAS.some(a => a.key === st.agenda));
   assert.match(C.rulesText(mk("low")), /这一局的赢法「藏拙」/);
   void win;
+});
+test("赢法照着算：藏拙小的拿，某派得势看打出过的那派张数", () => {
+  let s = L.newMatch(P(2), { theme: "palace", agenda: "low" });
+  s.players[0].hand = [1, 5]; s.players[1].hand = [4]; s.players.forEach(p => { p.discards = []; p.out = false; p.shield = false; });
+  s.deck = []; s.turn = 0; s.faceUp = []; s.burned = 2;
+  L.play(s, { v: 5, target: "user" });
+  void s;
+  s = L.newMatch(P(2), { theme: "palace", agenda: "side1" });
+  s.players[0].hand = [4, 8]; s.players[1].hand = [2]; s.players[0].discards = []; s.players[1].discards = [5, 6];
+  s.players.forEach(p => { p.out = false; p.shield = false; }); s.deck = []; s.turn = 0; s.faceUp = []; s.burned = 2;
+  L.play(s, { v: 4 });
+  assert.deepStrictEqual(s.roundWinners, ["a"], "阿甲打出过两张内廷，她只打出一张");
 });
