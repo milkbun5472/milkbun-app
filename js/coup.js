@@ -130,7 +130,7 @@
     const stage = !pd ? "" : state.phase === "challenge" ? "等大家决定要不要质疑" : state.phase === "block" ? "看有没有人拦" : state.phase === "blockChallenge" ? "等大家决定要不要质疑这一拦"
       : state.phase === "lose" ? (P(state.loseKey) || {}).name + " 在挑折哪一位" : state.phase === "exchange" ? (P(pd.actor) || {}).name + " 在换人" : "";
     // 绒布上：牌堆、这一手在争什么、各家折掉的亲信（亮着）
-    const ink = "rgba(238,243,234,.8)";
+    const ink = t.fog;
     const small = function (x, k) { return h("div", { key: k, style: { fontFamily: F_BODY, fontSize: fs(11.5), color: ink, marginBottom: 6 } }, x); };
     const court = [
       small("牌堆 " + state.deck.length + " 张 · 国库随取 · 满 " + C.MUST_COUP + " 两只能政变", "deck"),
@@ -138,7 +138,7 @@
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), lineHeight: 1.5 } },
           (P(pd.actor) || {}).name + (pd.claim ? " 自称" + C.roleZh(pd.claim) : "") + " · " + A.zh + (pd.target ? " → " + (P(pd.target) || {}).name : "")),
         pd.blocker ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: ink, marginTop: 3 } }, (P(pd.blocker) || {}).name + " 自称" + C.roleZh(pd.blockRole) + "拦下") : null,
-        stage ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: "#f6d48a", marginTop: 4 } }, stage) : null)
+        stage ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.tint || t.ink, marginTop: 4 } }, stage) : null)
         : small(state.status === "done" ? "收桌了" : "轮到 " + ((state.players[state.turn] || {}).name || "") + " 出手", "idle")
     ].concat(state.players.filter(function (p) { return p.cards.some(function (c) { return c.up; }); }).map(function (p) {
       return h("div", { key: "up" + p.key, style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 6 } },

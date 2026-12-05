@@ -2448,8 +2448,8 @@ function ForumWorlds({ characters, forumOff, onToggleForumChar, charToggles }) {
     const name = String(v || "").trim().slice(0, 16); if (!name) return;
     put({ worlds: d.worlds.concat([{ id: "w_" + Date.now().toString(36), name }]), of: d.of });
   }, "开");
-  const editLore = w => requestAppPrompt("「" + w.name + "」的世界观", "写几句这是个什么世界：朝代/年代、地方、日常用的东西。这个世界的论坛里，路人发帖、回帖都照这个写；空着＝普通现代论坛。", w.lore || "", v => {
-    put({ worlds: d.worlds.map(x => x.id === w.id ? Object.assign({}, x, { lore: String(v || "").trim().slice(0, 400) }) : x), of: d.of });
+  const editLore = w => requestAppPrompt("「" + w.name + "」的世界观", "写几句这是个什么世界：朝代/年代、地方、日常用的东西。这个世界的论坛里，路人发帖、回帖都照这个写；空着＝普通现代论坛。最多 6000 字。", w.lore || "", v => {
+    put({ worlds: d.worlds.map(x => x.id === w.id ? Object.assign({}, x, { lore: String(v || "").trim().slice(0, 6000) }) : x), of: d.of });
   }, "存好了", { multiline: true });
   const [cur, setCur] = useState(forumCurWorld);
   const pick = id => { forumSetWorld(id); setCur(id); };

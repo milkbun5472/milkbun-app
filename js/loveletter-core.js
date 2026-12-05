@@ -23,25 +23,40 @@
   const TARGETED = ["guess", "peek", "duel", "redraw", "swap"];
   // 主题只换名字和一句来历；数值和效果不动
   const THEMES = {
-    palace: { zh: "古代宫廷", short: "宫廷", cards: [
+    palace: { zh: "古代宫廷", short: "宫廷", factions: ["外朝", "内廷"], side: [0, 0, 0, 1, 1, 1, 1, 1], cards: [
       ["巡夜", "提着灯笼满宫转，谁半夜不睡他都要问一句。"], ["史官", "什么都往册子上记，你的秘密他也翻得到。"], ["将军", "不爱说话，有事拉出去比划比划。"], ["太医", "称病闭门的好理由，谁也不敢硬闯。"],
       ["太子", "一道口谕就能让人把手里的东西交出来。"], ["皇帝", "看上你的就拿走，顺手把他的塞给你。"], ["贵妃", "离皇帝和太子太近的时候，得先自己退一步。"], ["太后", "她是所有人想递信的那位；可她一露面，你就藏不住了。"]] },
-    office: { zh: "现代公司", short: "公司", cards: [
+    office: { zh: "现代公司", short: "公司", factions: ["基层", "高层"], side: [0, 0, 0, 0, 1, 1, 0, 1], cards: [
       ["前台", "谁来找谁、揣着什么事，她总能问出来。"], ["HR", "档案都在她电脑里，翻一眼的事。"], ["销售总监", "业绩摆桌上比一比，输的那个自己走人。"], ["年假", "请了假的人，邮件群里艾特不到。"],
       ["副总", "一句「这个你重新弄」，手头的活全得推倒重来。"], ["老板", "调岗只要一句话，你的位子跟他的换一换。"], ["老板秘书", "跟副总、老板凑在一起时，她得先把自己摘出去。"], ["董事长", "大家想见的就是她；可她一露面，你就没法再装了。"]] },
-    school: { zh: "校园", short: "校园", cards: [
+    school: { zh: "校园", short: "校园", factions: ["学生", "老师"], side: [0, 0, 0, 1, 1, 1, 1, 0], cards: [
       ["值日生", "擦黑板顺便盯着你，猜你书包里藏了啥。"], ["纪律委员", "翻抽屉是他的本职工作。"], ["体育委员", "有事操场上跑一圈，跑输的认栽。"], ["医务室", "躺进去了，谁也叫不出来。"],
       ["教导主任", "一句「交上来」，你手里的东西就得换。"], ["校长", "调个座位，你跟他换着坐。"], ["班主任", "教导主任和校长都在的时候，她得先避一避。"], ["转学生", "全班都想递纸条的那个人；被发现递给她，你就出局了。"]] }
   };
   const THEME_KEYS = ["palace", "office", "school", "world"];
-  function themeRoster(key) { const th = THEMES[key] || THEMES.palace; return th.cards.map(function (c) { return { name: c[0], flavor: c[1] }; }); }
+  function themeRoster(key) { const th = THEMES[key] || THEMES.palace; return th.cards.map(function (c, i) { return { name: c[0], flavor: c[1], side: th.side[i] }; }); }
+  function themeFactions(key) { return ((THEMES[key] || THEMES.palace).factions).slice(); }
+  // 两派（她 2026-12-05：星战那版有两个阵营，每局抽一张赢法照着打）：每张牌归一派；一局开头抽一张「赢法」，牌摸完时照它定谁拿信
+  //   只剩一个人还在桌上的那种照旧是他赢；赢法只管牌摸完那一下
+  const AGENDAS = [
+    { key: "top", zh: "大者为尊", rule: "牌摸完时，手里那张数字最大的拿信。" },
+    { key: "side0", zh: "{0}得势", rule: "牌摸完时，自己打出过的牌里「{0}」最多的拿信；一样多看手里谁大。" },
+    { key: "side1", zh: "{1}得势", rule: "牌摸完时，自己打出过的牌里「{1}」最多的拿信；一样多看手里谁大。" },
+    { key: "low", zh: "藏拙", rule: "牌摸完时，手里那张数字最小的拿信。" }
+  ];
+  function fac(state, i) { return ((state && state.factions) || themeFactions("palace"))[i] || ""; }
+  function agendaOf(state) { const a = AGENDAS.find(function (x) { return x.key === (state && state.agenda); }) || AGENDAS[0];
+    const f = function (s) { return s.replace(/\{0\}/g, fac(state, 0)).replace(/\{1\}/g, fac(state, 1)); };
+    return { key: a.key, zh: f(a.zh), rule: f(a.rule) }; }
+  function sideOf(state, v) { const r = (state && state.roster) || themeRoster("palace"); return r[v - 1] && r[v - 1].side != null ? r[v - 1].side : (themeRoster("palace")[v - 1] || {}).side; }
   // 照 TA 的世界换名：一次调用，八个名字 + 各一句来历；数值和效果写死在提示里，模型只起名字
   function themePrompt(o) {
     return "这是一局「情书」桌游，要用下面这些人的世界给八种牌重新起名字。牌的数值和效果是固定的，你只给每一种起一个这个世界里的人物（或身份）名字，再写一句来历。"
       + "\n\n【坐在桌边的人和他们的世界】\n" + (o.world || "（没有设定，照常识里的宫廷来）")
       + "\n\n【八种牌（数值越大越要紧）】\n" + ROLES.map(function (r) { return r.v + " 号（" + r.n + " 张）：" + r.rule; }).join("\n")
       + "\n\n起名的判据：名字是这个世界里真有、或者说得通的人物或身份，和这张牌的效果对得上（比如能偷看的，在那个世界里就该是能翻到别人底细的人）；八个名字互不重复，每个不超过六个字。来历一句话，不超过二十五个字，说这个人为什么有这个本事。"
-      + "\n只输出 JSON：{\"cards\":[{\"v\":1,\"name\":\"名字\",\"flavor\":\"一句来历\"}, …八项，v 从 1 到 8]}";
+      + "\n这八种人分成两派（1、2、3 号是一派，4 到 8 号是另一派），给两派各起一个这个世界里的叫法，每个不超过四个字。"
+      + "\n只输出 JSON：{\"factions\":[\"1 到 3 号那派\",\"4 到 8 号那派\"],\"cards\":[{\"v\":1,\"name\":\"名字\",\"flavor\":\"一句来历\"}, …八项，v 从 1 到 8]}";
   }
   function parseRoster(j, fallbackKey) {
     const base = themeRoster(fallbackKey || "palace"), list = j && Array.isArray(j.cards) ? j.cards : [];
@@ -51,8 +66,10 @@
       const name = c ? String(c.name || "").replace(/[\r\n]/g, " ").trim().slice(0, 8) : "";
       if (!name) return b;
       got++;
-      return { name: name, flavor: String(c.flavor || "").replace(/[\r\n]/g, " ").trim().slice(0, 40) || b.flavor };
-    });
+      return { name: name, flavor: String(c.flavor || "").replace(/[\r\n]/g, " ").trim().slice(0, 40) || b.flavor, side: i < 3 ? 0 : 1 };
+    }).map(function (x, i) { return Object.assign({}, x, { side: i < 3 ? 0 : 1 }); });
+    const fs = j && Array.isArray(j.factions) ? j.factions.map(function (x) { return String(x || "").trim().slice(0, 4); }) : [];
+    out.factions = fs[0] && fs[1] && fs[0] !== fs[1] ? fs : ["这边", "那边"];
     const names = out.map(function (x) { return x.name; });
     if (got < 6 || new Set(names).size < 8) return null;
     return out;
@@ -67,6 +84,8 @@
     o = o || {};
     const state = {
       id: "loveletter_" + Date.now().toString(36), status: "playing", theme: o.theme || "palace", roster: o.roster || themeRoster(o.theme === "world" ? "palace" : o.theme),
+      factions: (o.roster && o.roster.factions) || o.factions || themeFactions(o.theme === "world" ? "palace" : o.theme),
+      agenda: o.agenda || AGENDAS[Math.floor((o.rnd || Math.random)() * AGENDAS.length)].key,
       goal: o.goal || goalFor(players.length, o.goalMode), easy: !!o.easy, round: 0, starter: 0,
       players: players.map(function (p) { return Object.assign({}, p, { hand: [], discards: [], out: false, shield: false, tokens: 0 }); }),
       deck: [], burned: null, faceUp: [], turn: 0, log: [], seen: {}, last: null, roundWinners: [], matchWinners: []
@@ -182,10 +201,12 @@
     if (left.length <= 1) return settle(state, left, "只剩 " + (left[0] ? left[0].name : "没人") + " 还在桌上");
     if (!state.deck.length) {
       // 牌摸完了：亮牌比大小；一样大比弃牌堆的点数和；还一样就一起拿
-      const top = Math.max.apply(null, left.map(function (p) { return p.hand[0]; }));
-      let w = left.filter(function (p) { return p.hand[0] === top; });
-      if (w.length > 1) { const s = Math.max.apply(null, w.map(discardSum)); w = w.filter(function (p) { return discardSum(p) === s; }); }
-      return settle(state, w, "牌摸完了，亮牌：" + left.map(function (p) { return p.name + " " + label(state, p.hand[0]); }).join("，"));
+      const ag = agendaOf(state), pickBy = function (list, score) { const m = Math.max.apply(null, list.map(score)); return list.filter(function (p) { return score(p) === m; }); };
+      let w = left;
+      if (ag.key === "side0" || ag.key === "side1") { const sd = ag.key === "side0" ? 0 : 1; w = pickBy(w, function (p) { return p.discards.filter(function (v) { return sideOf(state, v) === sd; }).length; }); }
+      w = pickBy(w, function (p) { return ag.key === "low" ? -p.hand[0] : p.hand[0]; });
+      if (w.length > 1) w = pickBy(w, discardSum);
+      return settle(state, w, "牌摸完了，照「" + ag.zh + "」算，亮牌：" + left.map(function (p) { return p.name + " " + label(state, p.hand[0]) + (ag.key === "side0" || ag.key === "side1" ? "（打出过 " + p.discards.filter(function (v) { return sideOf(state, v) === (ag.key === "side0" ? 0 : 1); }).length + " 张" + fac(state, ag.key === "side0" ? 0 : 1) + "）" : ""); }).join("，"));
     }
     let i = state.turn;
     for (let k = 0; k < state.players.length; k++) { i = (i + 1) % state.players.length; if (!state.players[i].out) break; }
@@ -253,7 +274,9 @@
     return mv;
   }
   function rulesText(state) {
-    return ROLES.map(function (r) { return r.v + " 号「" + cardName(state, r.v) + "」×" + r.n + "：" + r.rule; }).join("\n");
+    const ag = agendaOf(state);
+    return ROLES.map(function (r) { return r.v + " 号「" + cardName(state, r.v) + "」·" + fac(state, sideOf(state, r.v)) + " ×" + r.n + "：" + r.rule; }).join("\n")
+      + "\n这一局的赢法「" + ag.zh + "」：" + ag.rule + "只剩一个人还在桌上时，照旧是他拿信。";
   }
   function publicView(state, idx) {
     const c = unseen(state, idx);
@@ -270,7 +293,7 @@
     const optLine = opts.map(function (x) {
       return label(st, x.v) + (x.needTarget ? "——能指：" + x.targets.map(function (k) { return k === me.key ? "自己" : byKey(st, k).name; }).join("、") : ROLE[x.v].power === "guess" || ROLE[x.v].power === "peek" || ROLE[x.v].power === "duel" || ROLE[x.v].power === "swap" ? "——现在谁都指不到，打了白打" : "");
     }).join("\n");
-    return "你在桌上玩「情书」：每人手里只有一张人物牌，轮到你时摸一张、再打出一张，牌的效果立刻生效。这一轮最后还留在桌上、或者牌摸完时手里牌最大的人拿一封信，先攒够 " + st.goal + " 封的赢。"
+    return "你在桌上玩「情书」：每人手里只有一张人物牌，轮到你时摸一张、再打出一张，牌的效果立刻生效。这一轮最后还留在桌上的人、或者牌摸完时照这一局的赢法（下面写着）胜出的人拿一封信，先攒够 " + st.goal + " 封的赢。"
       + (o.who || "")
       + "\n\n【八种牌】\n" + rulesText(st)
       + "\n\n【桌上大家都看得见的】\n" + publicView(st, idx)
@@ -288,7 +311,7 @@
     return "一起玩了一局「情书」（" + (state.theme === "world" ? "照角色的世界换了牌名" : (THEMES[state.theme] || THEMES.palace).zh) + "，先攒 " + state.goal + " 封信）：打了 " + state.round + " 轮，"
       + state.players.map(function (p) { return nm(p.key) + " " + p.tokens + " 封"; }).join("、") + "，" + (state.matchWinners.length ? state.matchWinners.map(nm).join("、") + " 赢了。" : "没打完。");
   }
-  const api = { ROLES, ROLE, THEMES, THEME_KEYS, themeRoster, themePrompt, parseRoster, goalFor, fullDeck, cardName, label, newMatch, newRound, nextRound, alive, legalPlays, targetsFor, mustYield, play, unseen, known, botMove, parseMove, publicView, turnPrompt, rulesText, recap };
+  const api = { AGENDAS, agendaOf, sideOf, themeFactions, ROLES, ROLE, THEMES, THEME_KEYS, themeRoster, themePrompt, parseRoster, goalFor, fullDeck, cardName, label, newMatch, newRound, nextRound, alive, legalPlays, targetsFor, mustYield, play, unseen, known, botMove, parseMove, publicView, turnPrompt, rulesText, recap };
   if (typeof window !== "undefined") window.LoveLetterCore = api;
   if (typeof module !== "undefined") module.exports = api;
 })();

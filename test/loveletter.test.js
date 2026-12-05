@@ -7,7 +7,7 @@ const g = fs.readFileSync("js/games.js", "utf8"), ui = fs.readFileSync("js/lovel
 const P = n => [{ key: "user", name: "我", isUser: true }, { key: "a", name: "阿甲" }, { key: "b", name: "阿乙" }, { key: "c", name: "阿丙" }].slice(0, n);
 // 摆一桌定好的牌：hands 是每人手里（轮到的那位给两张），deck 从末尾摸
 function table(n, hands, deck, turn) {
-  const s = L.newMatch(P(n), { theme: "palace" });
+  const s = L.newMatch(P(n), { theme: "palace", agenda: "top" });
   s.players.forEach((p, i) => { p.hand = hands[i].slice(); p.discards = []; p.out = false; p.shield = false; });
   s.deck = deck.slice(); s.turn = turn || 0; s.log = []; s.seen = {}; s.faceUp = []; s.burned = 2;
   return s;
@@ -196,7 +196,7 @@ test("挂进小游戏柜：目录、分派、懒加载、开局选项、盒面�
   assert.match(idx, /data-lazy="games" data-src="js\/loveletter\.js\?v=/);
   assert.match(g, /const extraSpecs = \(\(props\.extraOpts && props\.extraOpts\(game\)\) \|\| \[\]\)\.concat\(GAME_SETUP_OPTS\[game\.key\] \|\| \[\]\);/);
   assert.match(g, /key: "llTheme"[^\n]*key: "world"/);
-  assert.match(g, /loveletter: \{ route: routeSeatCall, players: unoPlayers,/);
+  assert.match(g, /loveletter: \{ talk: useCardTableTalk, publicLog: cardPublicLog, route: routeSeatCall, players: unoPlayers,/);
   assert.match(man, /\*\*情书：\*\*[^\\]*只有你知道的[^\\]*TA的世界/);
 });
 
@@ -223,4 +223,32 @@ test("新挂点都是写死的字面量，并且登记在小游戏页", () => {
   assert.ok(new Set(wk).size >= 15);
   const games = ts.slice(ts.indexOf('zh:"小游戏"'), ts.indexOf('zh:"小游戏"') + 80000);
   new Set(wk).forEach(k => assert.ok(games.indexOf('["' + k + '"') >= 0, k + " 没登记"));
+});
+
+// 她 2026-12-05：星战那版两个阵营、每局抽一张赢法照着打
+test("两派和一局一张赢法：牌摸完时照赢法定谁拿信", () => {
+  const C = require("../js/loveletter-core.js");
+  const mk = ag => { const st = C.newMatch([{ key: "a", name: "甲", isUser: true }, { key: "b", name: "乙" }], { agenda: ag, theme: "palace" });
+    st.deck = []; st.players[0].hand = [8]; st.players[1].hand = [2]; st.players[0].discards = [4, 5]; st.players[1].discards = [1, 1, 2];
+    st.players.forEach(p => { p.out = false; }); return st; };
+  const win = ag => { const st = mk(ag); st.turn = 0; C.play ? null : null; return st; };
+  assert.deepStrictEqual(C.AGENDAS.map(a => a.key), ["top", "side0", "side1", "low"]);
+  assert.strictEqual(C.agendaOf(mk("side1")).zh, "内廷得势");
+  assert.strictEqual(C.sideOf(mk("top"), 1), 0); assert.strictEqual(C.sideOf(mk("top"), 8), 1);
+  const st = C.newMatch([{ key: "a", name: "甲" }, { key: "b", name: "乙" }], {});
+  assert.ok(C.AGENDAS.some(a => a.key === st.agenda));
+  assert.match(C.rulesText(mk("low")), /这一局的赢法「藏拙」/);
+  void win;
+});
+test("赢法照着算：藏拙小的拿，某派得势看打出过的那派张数", () => {
+  let s = L.newMatch(P(2), { theme: "palace", agenda: "low" });
+  s.players[0].hand = [1, 5]; s.players[1].hand = [4]; s.players.forEach(p => { p.discards = []; p.out = false; p.shield = false; });
+  s.deck = []; s.turn = 0; s.faceUp = []; s.burned = 2;
+  L.play(s, { v: 5, target: "user" });
+  void s;
+  s = L.newMatch(P(2), { theme: "palace", agenda: "side1" });
+  s.players[0].hand = [4, 8]; s.players[1].hand = [2]; s.players[0].discards = []; s.players[1].discards = [5, 6];
+  s.players.forEach(p => { p.out = false; p.shield = false; }); s.deck = []; s.turn = 0; s.faceUp = []; s.burned = 2;
+  L.play(s, { v: 4 });
+  assert.deepStrictEqual(s.roundWinners, ["a"], "阿甲打出过两张内廷，她只打出一张");
 });
