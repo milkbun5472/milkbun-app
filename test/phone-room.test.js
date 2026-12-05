@@ -6,7 +6,7 @@ test("查手机能换到小房间里的他：按「人@房间」分开存、用�
   assert.match(app, /roomContextFor\(real, window\.ChatRooms\.chatKey\(real\.id, room\.id\), room, \{ chat: true \}\)/);
   assert.match(app, /phones: _inRoom \? \{ \.\.\.phones, \[selPhone\]: \(phones \|\| \{\}\)\[_vc\.id\] \|\| \{\} \} : phones/);
   assert.match(app, /onGenApp: _v\(genPhoneApp\)/);
-  for (const f of ["onSendAs: _no(", "onTransferAs: _no(", "onWatchStart: _no(", "onDelFriend: _no("]) assert.ok(app.includes(f), f);
+  for (const f of ["onTransferAs: _no(", "onWatchStart: _no(", "onDelFriend: _v(", "onRemark: _v(", "phoneChatKey(char)"]) assert.ok(app.includes(f), f);
   assert.match(app, /setSelPhone\(char\._realId \|\| char\.id\)/);
   assert.match(ui, /"data-wk": "phoneroombtn"/); assert.match(ui, /roomPick && onPhoneRoom && h\(Sheet/);
 });

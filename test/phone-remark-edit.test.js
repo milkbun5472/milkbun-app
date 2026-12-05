@@ -24,7 +24,7 @@ test("通讯录详情页的备注格能点开改，看TA玩时不给改", () => 
   assert.match(phone, /onRemark: ctx\.onRemark/);
   assert.match(phone, /onRemark && !drive && remarkDraft != null/);
   assert.match(phone, /_me: true \}, \.\.\.arr\(d\.contacts\)/);
-  assert.match(app, /onRemark: _no\(phoneRemarkEdit\),/);
+  assert.match(app, /onRemark: _v\(phoneRemarkEdit\),/);
 });
 
 // ⚠️上面那条只验了【两头】：app 递了 onRemark、微信那页认 ctx.onRemark。
@@ -34,7 +34,7 @@ test("通讯录详情页的备注格能点开改，看TA玩时不给改", () => 
 test("从 app 到微信那页，每一跳都接上了（中间那跳曾经漏过）", () => {
   // ① app 把它递给 PhoneCarry
   const carryCall = seg(app, 'return React.createElement(PhoneCarry, {', '}); })();else if');   /* 2026-12-05 查手机那一屏外面多包了一层（换房间） */
-  assert.match(carryCall, /onRemark: _no\(phoneRemarkEdit\),/, "app 没递给 PhoneCarry");
+  assert.match(carryCall, /onRemark: _v\(phoneRemarkEdit\),/, "app 没递给 PhoneCarry");
   // ② PhoneCarry 收下
   const carryParams = seg(phone, "function PhoneCarry({", "}) {");
   assert.match(carryParams, /\n\s*onRemark,\n/, "PhoneCarry 没收下 onRemark——这就是那次断掉的地方");
