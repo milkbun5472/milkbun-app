@@ -309,6 +309,7 @@
     go:        { paper: "#e9cf98", ink: "#3d2c16", hot: "#1a1816", band: "#3d2c16", bandInk: "#e9cf98" },
     jungle:    { paper: "#dfe8c6", ink: "#3f5a3a", hot: "#b8322a", band: "#3f5a3a", bandInk: "#dfe8c6" },
     lingxi:    { paper: "#f1e4e6", ink: "#4d3a40", hot: "#c2566e", band: "#4d3a40", bandInk: "#f1e4e6" },
+    hanabi:    { paper: "#e6e4ee", ink: "#3d3f52", hot: "#c8705f", band: "#3d3f52", bandInk: "#e6e4ee" },
     ludo:      { paper: "#f4efe4", ink: "#3d3a36", hot: "#d9584b", band: "#3d3a36", bandInk: "#f4efe4" }
   };
   function GameLid(props) {
@@ -496,6 +497,10 @@
         h("circle", { key: "b", cx: 42, cy: 50, r: 5.5, fill: c.hot }), h("circle", { key: "c", cx: 54, cy: 38, r: 5.5, fill: c.hot }), h("circle", { key: "d", cx: 66, cy: 50, r: 5.5, fill: c.hot }),
         h("circle", { key: "e", cx: 54, cy: 50, r: 5.5, fill: "#fff", stroke: c.ink, strokeOpacity: .4 }), h("circle", { key: "f", cx: 54, cy: 62, r: 5.5, fill: "#fff", stroke: c.ink, strokeOpacity: .4 }), h("circle", { key: "g", cx: 66, cy: 62, r: 5.5, fill: "#fff", stroke: c.ink, strokeOpacity: .4 })
       ],
+      // 五张牌摊开，上面一朵小烟花炸开
+      hanabi: ["#c8705f", "#d4aa45", "#6f9c78", "#5a82b0", "#8d72a8"].map(function (col, i) {
+        return h("rect", { key: "c" + i, x: 22 + i * 16, y: 46, width: 14, height: 22, rx: 2.5, fill: col, transform: "rotate(" + (i * 5 - 10) + " " + (29 + i * 16) + " 68)" });
+      }).concat([h("path", { key: "f", d: "M60 14v8M60 38v-8M48 26h8M72 26h-8M52 18l5 5M68 34l-5-5M68 18l-5 5M52 34l5-5", stroke: c.hot, strokeWidth: 2.2, strokeLinecap: "round" })]),
       // 两张写着词的小纸片，中间一根红线把它们连起来
       lingxi: [
         h("rect", { key: "a", x: 16, y: 30, width: 32, height: 24, rx: 3, fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3, transform: "rotate(-6 32 42)" }),
@@ -632,6 +637,7 @@
       if (session.game.key === "mahjong" && window.MahjongCore) return h(MahjongGame, engineProps);
       if (session.game.key === "story") return h(StoryChainGame, engineProps);
       if (session.game.key === "lingxi" && window.LingxiCore) return h(LingxiGame, engineProps);
+      if (session.game.key === "hanabi" && window.HanabiCore) return h(HanabiGame, engineProps);
       if (session.game.key === "tetris" && window.TetrisCore) return h(TetrisGame, Object.assign({}, engineProps, { t: t }));
       return h(GamePlay, { game: session.game, config: session.config, characters: props.characters, profile: tableProfile, t: t, onBack: function () { setSession(null); } });
     }
@@ -3213,6 +3219,7 @@
     go: ["#c8a467", "#3d2c16"],
     jungle: ["#7fa35a", "#3f5a3a"],
     lingxi: ["#c2566e", "#4d3a40"],
+    hanabi: ["#5a82b0", "#3d3f52"],
     ludo: ["#d9584b", "#459464"]
   };
   function gameTable(k, t) {
@@ -5840,6 +5847,134 @@
             placeholder: state.status === "open" ? "你的起始词（" + cName + " 看不到）" : "连上这两个词的新词（" + cName + " 看不到）", style: { flex: 1, minWidth: 0, minHeight: 42, padding: "9px 11px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }),
           h("button", Object.assign({ "data-wk": "lingxisend" }, btnAt(busy ? "等" + PT("他") + "…" : "亮词", submit, true, !draft.trim())), busy ? "等" + PT("他") + "…" : "亮词"),
           state.status === "play" ? h("button", Object.assign({ "data-wk": "lingxiend" }, btnAt("结束", end, false)), "结束") : null))));
+  }
+
+  // ============================================================
+  // 花火（合作牌）：规则、结算、每张牌知道了什么都在 js/hanabi-core.js。
+  //   轮到角色只问 TA 一次：给 TA 看别人的牌、桌上公开的、别人提示过 TA 的（TA 自己的真牌不进提示词），TA 回一个动作和一句话；
+  //   看不懂、不合规就由手机按同样能知道的那些替 TA 出一手。凑数的 NPC 一律手机出，不花调用。
+  // ============================================================
+  // 一张花火牌：face 给了就是翻开的（颜色 + 汉字 + 数），没给就是扣着的，背面写着提示过的那几样
+  function HanabiCard(props) {
+    const HC = window.HanabiCore, c = props.face, k = props.know || { c: null, v: null, notC: [], notV: [] }, w = props.w || 44, hh = Math.round(w * 1.42);
+    const col = c ? HC.HUE[c.c] : k.c ? HC.HUE[k.c] : null;
+    const fs = function (px) { return "calc(" + px + "px * var(--app-fs, 1))"; };
+    const neg = (k.c ? "" : k.notC.map(function (x) { return HC.ZH[x]; }).join("")) + (k.v || !k.notV.length ? "" : (k.c || !k.notC.length ? "" : " ") + k.notV.slice().sort().join(""));
+    return h("div", { "data-wk": "hanabicard", "data-open": c ? "1" : "0", "data-on": props.sel ? "1" : "0", onClick: props.onClick,
+      style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 3, cursor: props.onClick ? "pointer" : "default", transform: props.sel ? "translateY(-8px)" : "none", transition: "transform .15s" } },
+      h("div", { style: { position: "relative", width: w, height: hh, borderRadius: Math.round(w / 7), flexShrink: 0, overflow: "hidden",
+          background: c ? col : "#3f4352", border: props.sel ? "2px solid #e0a23a" : c ? "1px solid rgba(0,0,0,.18)" : "2px solid #f4efe4", boxShadow: "0 2px 6px rgba(0,0,0,.22)", color: "#fffaf0" } },
+        c ? h("span", { style: { position: "absolute", left: 4, top: 3, fontFamily: F_BODY, fontWeight: 700, fontSize: fs(11) } }, HC.ZH[c.c]) : null,
+        c ? h("span", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fs(Math.round(w * .5)) } }, String(c.v)) : null,
+        // 扣着的：知道颜色就顶上一条那个颜色写着字，知道数就在中间写数
+        !c && k.c ? h("span", { style: { position: "absolute", left: 0, right: 0, top: 0, height: Math.round(hh * .3), background: col, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontWeight: 700, fontSize: fs(11) } }, HC.ZH[k.c]) : null,
+        !c ? h("span", { style: { position: "absolute", inset: 0, paddingTop: k.c ? Math.round(hh * .22) : 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fs(k.v ? Math.round(w * .48) : 14), opacity: k.v ? 1 : .35 } }, k.v ? String(k.v) : "?") : null),
+      // 牌底下一行小字：扣着的写「不是哪些」；翻开的（别人的牌）写那个人自己知道了什么
+      h("span", { "data-wk": "hanabiknow", style: { maxWidth: w + 6, minHeight: 14, textAlign: "center", fontFamily: F_BODY, fontSize: fs(9.5), lineHeight: 1.3, color: props.ink || "#8a8378", wordBreak: "break-all" } },
+        c ? ((k.c ? HC.ZH[k.c] : "") + (k.v ? String(k.v) : "") || "") : neg ? "非" + neg : ""));
+  }
+  function HanabiGame(props) {
+    const HC = window.HanabiCore, t = props.t, api = props.active, cfg = props.config || {};
+    const restored = props.savedState && props.savedState.state;
+    const [state, setState] = useState(function () { return restored && restored.status === "playing" ? restored : HC.newGame(unoPlayers(props, 5)); });
+    const [busy, setBusy] = useState(false), [error, setError] = useState(""), [say, setSay] = useState(""), [pick, setPick] = useState(null);
+    const running = useRef("");
+    const current = state.players[state.turn], me = !!(current && current.isUser && state.status === "playing");
+    const uIdx = state.players.findIndex(function (p) { return p.isUser; }), u = uIdx >= 0 ? state.players[uIdx] : null;
+    useEffect(function () {
+      if (state.status !== "playing") { clearGameSave("hanabi"); return; }
+      saveGameSnap("hanabi", { config: cfg, state: state, label: "放到 " + HC.reached(state) + " 分 · 失误 " + state.fuses + "/" + HC.MAX_FUSES });
+    }, [state]);
+    useEffect(function () {
+      if (!current || current.isUser || state.status !== "playing" || busy) return;
+      const turnId = state.id + "#" + state.log.length + "#" + current.key;
+      if (running.current === turnId) return; running.current = turnId; setBusy(true); setError("");
+      const seat = state.turn;
+      const done = function (a, lines, local) {
+        const n = JSON.parse(JSON.stringify(state));
+        HC.apply(n, seat, a);
+        const mv = n.log.filter(function (x) { return x.kind === "move"; }).pop();
+        if (local && mv && !current.isNpc) mv.text += "（这手手机替 TA 出的）";
+        (lines || []).forEach(function (l) { addChat(n, current, l); });
+        setState(n);
+      };
+      const local = function () { done(HC.localMove(state, seat), [], true); };
+      if (current.isNpc || (!api && !current.engineer)) { setTimeout(function () { try { local(); } catch (e) { setError(e.message); } running.current = ""; setBusy(false); }, 700); return; }
+      const char = (props.characters || []).find(function (c) { return String(c.id) === current.key; });
+      const sys = gameVoiceRules() + seatIdentity(current) + gNote({ char: char }) + HC.prompt({ state: state, seat: seat, sayFree: GAME_SAY_FREE });
+      routeSeatCall(current, api, sys, [{ role: "user", content: "轮到你。" }], { game: "hanabi", turnId: turnId, expect: "{\"act\":\"hint|play|discard\",\"say\":[\"...\"]}", timeout: 150000, ai: { tag: "花火" } })
+        .then(function (r) {
+          if (r.ccUnavailable) throw new Error(r.error);
+          const j = unoJson(r.value), a = HC.parseAction(state, seat, j);
+          done(a || HC.localMove(state, seat), a ? sayList(j.say).map(function (x) { return x.slice(0, 160); }) : [], !a);   // 动作没认出来就不留那句话：话是配着 TA 想做的那一手说的
+        })
+        .catch(function () { try { local(); } catch (e2) { setError("这手没接稳：" + e2.message); } })
+        .finally(function () { running.current = ""; setBusy(false); });
+    }, [state, busy]);
+    function userAct(a) {
+      try { const n = JSON.parse(JSON.stringify(state)); HC.apply(n, uIdx, a); if (say.trim()) addChat(n, u, say); setState(n); setSay(""); setPick(null); setError(""); }
+      catch (e) { setError(e.message); }
+    }
+    const fs = function (px) { return "calc(" + px + "px * var(--app-fs, 1))"; };
+    const spectate = !u, over = state.status !== "playing";
+    const small = function (s, col) { return h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: col || "rgba(238,243,234,.8)", marginBottom: 6 } }, s); };
+    const hand = function (p, j, open, w, ink) {
+      return h("div", { "data-wk": "hanabihand", "data-me": p.isUser ? "1" : "0", key: p.key, style: { marginBottom: 10 } },
+        small(p.name + (j === state.turn && !over ? " · 在出手" : "") + (p.isUser ? (open ? "" : " · 你看不见自己的牌，点一张再选打出或弃掉") : me ? " · 点一张，提示 TA" : ""), ink),
+        h("div", { style: { display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" } }, p.hand.map(function (c, i) {
+          const sel = pick && pick.who === j && pick.slot === i;
+          return h(HanabiCard, { key: c.id, face: open ? c : null, know: c.know, w: w, sel: sel, ink: ink, onClick: me ? function () { setPick(sel ? null : { who: j, slot: i }); } : null });
+        })));
+    };
+    const stacks = h("div", { "data-wk": "hanabistacks", key: "st", style: { display: "flex", justifyContent: "center", gap: 6, marginBottom: 10 } }, HC.COLORS.map(function (c) {
+      const v = state.stacks[c];
+      return h("div", { key: c, style: { width: 46, height: 62, borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+        background: v ? HC.HUE[c] : "transparent", border: v ? "1px solid rgba(0,0,0,.18)" : "1.5px dashed " + HC.HUE[c], color: v ? "#fffaf0" : HC.HUE[c] } },
+        h("span", { style: { fontFamily: F_BODY, fontWeight: 700, fontSize: fs(11) } }, HC.ZH[c]),
+        h("span", { style: { fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fs(20) } }, String(v)));
+    }));
+    const dot = function (on, col, k) { return h("span", { key: k, style: { width: 10, height: 10, borderRadius: 999, display: "inline-block", background: on ? col : "transparent", border: "1.5px solid " + col } }); };
+    const tokens = h("div", { "data-wk": "hanabitokens", key: "tk", style: { display: "flex", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: "6px 14px", marginBottom: 12, fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(238,243,234,.85)" } },
+      h("span", { style: { display: "inline-flex", alignItems: "center", gap: 3 } }, "线索", Array.from({ length: HC.MAX_CLUES }).map(function (_, i) { return dot(i < state.clues, "#a9c7e0", i); })),
+      h("span", { style: { display: "inline-flex", alignItems: "center", gap: 3 } }, "失误", Array.from({ length: HC.MAX_FUSES }).map(function (_, i) { return dot(i < state.fuses, "#e0957f", i); })),
+      h("span", null, "牌堆 " + state.deck.length + (state.finalLeft != null ? " · 还剩 " + state.finalLeft + " 手" : "")));
+    // 下面那一栏：点了自己的牌 → 打出／弃掉；点了别人的牌 → 按颜色或按数提示 TA
+    const sel = pick && state.players[pick.who] && state.players[pick.who].hand[pick.slot] ? pick : null;
+    const target = sel ? state.players[sel.who] : null, tc = target ? target.hand[sel.slot] : null;
+    const actBtn = function (a, primary) {
+      const why = HC.illegal(state, uIdx, a);
+      return { disabled: !!why, title: why || undefined, onClick: function () { userAct(a); }, className: "active:opacity-70",
+        style: { flex: 1, minHeight: 42, padding: "4px 8px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.3, border: "1px solid " + (primary ? t.tint : t.line), background: primary ? t.tint : t.bg2, color: primary ? "#fff" : t.ink, opacity: why ? .45 : 1 } };
+    };
+    const hintLabel = function (a) { const ix = HC.touches(target.hand, a); return "提示" + (a.color ? "「" + HC.ZH[a.color] + "」" : "「" + a.value + "」") + " · 碰到 " + ix.length + " 张"; };
+    const bar = !me ? null : !sel ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.sub, textAlign: "center", marginBottom: 7 } }, "点自己的一张牌打出或弃掉，点别人的一张牌提示 TA" + (state.clues ? "" : "（线索用完了，这一手只能打或弃）"))
+      : sel.who === uIdx ? h("div", { className: "flex gap-2", style: { marginBottom: 8 } },
+          h("button", Object.assign({ "data-wk": "hanabiplay" }, actBtn({ type: "play", slot: sel.slot }, true)), "打出第 " + (sel.slot + 1) + " 张"),
+          h("button", Object.assign({ "data-wk": "hanabidiscardbtn" }, actBtn({ type: "discard", slot: sel.slot }, false)), "弃掉第 " + (sel.slot + 1) + " 张" + (state.clues >= HC.MAX_CLUES ? "（线索满了）" : "")))
+      : h("div", { className: "flex gap-2", style: { marginBottom: 8 } },
+          h("button", Object.assign({ "data-wk": "hanabihintc" }, actBtn({ type: "hint", to: sel.who, color: tc.c }, true)), hintLabel({ color: tc.c })),
+          h("button", Object.assign({ "data-wk": "hanabihintv" }, actBtn({ type: "hint", to: sel.who, value: tc.v }, true)), hintLabel({ value: tc.v })));
+    return h("div", { "data-wk": "gameplay", "data-part": "hanabi", className: "h-full flex flex-col", style: gameTable("hanabi", t) },
+      h(Head, { zh: "花火", en: over ? "收桌了 · " + HC.score(state) + " 分" : "放到 " + HC.reached(state) + " 分 · 轮到 " + (current ? current.name : "—"), onBack: props.onBack, bg: "transparent" }),
+      h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-3", style: { paddingTop: 12 } },
+        h(CardSeats, { t: t, evalOf: { host: props, key: "hanabi", zh: "花火" }, log: state.log, seats: state.players.map(function (p, i) {
+          return { key: p.key, name: p.name, cards: p.hand.length, char: cardSeatChar(props, p), isUser: p.isUser, on: i === state.turn && !over, sub: p.hand.length + " 张" };
+        }) }),
+        feltBox([stacks, tokens].concat(state.players.map(function (p, j) { return p.isUser ? null : hand(p, j, true, 40, "rgba(238,243,234,.75)"); })), "hanabi"),
+        u ? h("div", { "data-wk": "hanabimine", style: { marginBottom: 12, padding: "10px 12px 4px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } }, hand(u, uIdx, over, 46, t.fog)) : null,
+        h("div", { "data-wk": "hanabidiscard", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginBottom: 10, lineHeight: 1.6 } }, "弃牌堆：" + HC.discardText(state)),
+        h(CardLog, { t: t, part: "hanabi", log: state.log, seats: state.players.map(function (p) { return { key: p.key, char: cardSeatChar(props, p) }; }) }),
+        error ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fs(12), marginTop: 8 } }, error) : null,
+        over ? h("div", { style: { textAlign: "center", padding: 22, fontFamily: F_DISPLAY, fontSize: fs(22), color: t.tint } },
+          state.result === "lost" ? "烟花哑了，0 分" : state.result === "full" ? "满分 25！" : "一起放到了 " + HC.score(state) + " 分",
+          h(KeepMemBtn, { t: t, host: props, rep: function () {
+            const ids = realCharIds(state.players), win = state.result !== "lost";
+            return { key: "hanabi", zh: "花火", ids: ids, wins: win ? ids : [], meWin: u ? win : null, text: HC.recap(state, "她"), procLabel: "每一手",
+              proc: state.log.filter(function (x) { return x.kind === "move"; }).map(function (x) { return x.text; }) };
+          } })) : null),
+      me ? h("div", { "data-wk": "hanabiactions", className: "shrink-0 px-3 pt-2", style: { paddingBottom: COMPOSER_PAD_BOTTOM, borderTop: "1px solid " + t.line, background: t.bg } }, bar,
+        h(CardSay, { t: t, state: state, setState: setState, value: say, setValue: setSay, placeholder: "顺便说一句", style: {} })) :
+      busy ? h("div", { className: "shrink-0", style: { padding: "15px", paddingBottom: COMPOSER_PAD_BOTTOM, textAlign: "center", color: t.fog, fontFamily: F_BODY, fontSize: fs(13) } }, (current ? current.name : "TA") + " 在看大家的牌…") : null);
   }
 
   // ============================================================
