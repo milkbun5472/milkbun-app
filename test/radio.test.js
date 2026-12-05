@@ -100,5 +100,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/"radiosfxdel"/.test(RS) && /确定删/.test(RS) && /saveMySfx\(mine\.filter/.test(RS), "自己写的能删，删要再确认一下");
   assert.ok(/"radiofullbtn"/.test(RS) && /"radiofullseg", "data-cur": cur === i/.test(RS) && /scrollIntoView/.test(RS) && /onClick: \(\) => playFrom\(i\), className: "w-full active:opacity-70"/.test(RS), "播放时能看全稿，跟着当前段滚，点哪段播哪段");
   assert.ok(/instruction: ins \+ castVoiceLines\(all, true\)/.test(app) && /\+ castVoiceLines\(\[w\]\.concat/.test(app) && /\{ \.\.\.ctxFor\(hosts\[0\]\), recentChat: "" \}/.test(app) && /\{ \.\.\.ctxFor\(w\), recentChat: "" \}, \{ voice: true, prose: true, story: true, tag: "biece"/.test(app), "电台和别册：每个人都带最近跟她聊的几句（多人共用那份）");
+  assert.ok(/\\"scene\\"/.test(RS) && /scene: S\(out\.scene\)/.test(RS) && /S\(ep\.scene\) \? "画这一幕：/.test(RS) && /不要画录音间、麦克风/.test(RS) && !/在录音间里对着麦克风/.test(RS), "配图不再每张都对着麦克风：用这一期写下的那一幕，没有就随机取景");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
