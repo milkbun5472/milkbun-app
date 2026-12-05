@@ -66,10 +66,21 @@
   }
 
   // ── 文风：文风预设台里搭好的 + 这里自己写的 ──
+  // 内置几种文风（她 2026-12-05「还有文风风格」）：一进来就有得挑，不用先去文风台搭。只说怎么写，不给范文
+  const BUILTIN_STYLES = [
+    { id: "b:plain", name: "白描", text: "白描：少形容、少比喻，靠动作、物件和对白推进；句子干净，情绪藏在细节里不点破。" },
+    { id: "b:tender", name: "细腻", text: "细腻：慢下来写感官和心里那一点一点的变化；段落可以长，留足停顿和回味。" },
+    { id: "b:cold", name: "冷峻克制", text: "冷峻克制：短句多，语气冷静，越是情绪重的地方写得越平；不煽情，不替人物把话说满。" },
+    { id: "b:light", name: "轻快好笑", text: "轻快好笑：节奏快，对白占多数，有拌嘴和反差带来的笑点；收尾可以暖，但别突然变沉重。" },
+    { id: "b:sweet", name: "甜", text: "甜：日常的亲密和小心思为主，冲突小、来得快去得快；甜在具体的小事里，不靠堆砌情话。" },
+    { id: "b:angst", name: "虐", text: "虐：有真实的阻碍和遗憾，让人物为选择付代价；痛在克制和错过里，不靠哭喊和大段独白。" },
+    { id: "b:classic", name: "古典雅致", text: "古典雅致：用词偏书面，带古意但不堆辞藻；对白合乎人物所在的时代和身份。" },
+    { id: "b:film", name: "电影感", text: "电影感：按镜头写，有景别和转场；多写光线、声音、空间里的位置，少写心理活动。" }
+  ];
   function styleChoices() {
     const SP = window.StylePresets;
     const lab = SP && SP.list ? (SP.list() || []).map(p => { const text = SP.textFor(p, "fanfic", {}); return text ? { id: "preset:" + p.id, name: p.name || "预设", text, lab: true } : null; }).filter(Boolean) : [];
-    return (cfgOf().styles || []).map(s => ({ id: s.id, name: s.name, text: s.text })).concat(lab);
+    return (cfgOf().styles || []).map(s => ({ id: s.id, name: s.name, text: s.text })).concat(lab).concat(BUILTIN_STYLES.map(b => Object.assign({ builtin: true }, b)));
   }
   function styleText(ids) {
     const all = styleChoices(), txt = (ids || []).map(id => (all.find(s => s.id === id) || {}).text).filter(Boolean).join("\n\n");
@@ -268,17 +279,19 @@
       h("div", { style: { textAlign: "right", fontFamily: F_BODY, fontSize: fs(10.5), color: t.fog, marginTop: 4 } }, f.prompt.length + " / " + PROMPT_MAX),
       label("世界／背景", "可空：古风、校园、末世、换了身份……"),
       h("input", { "data-wk": "biecesetting", value: f.setting, onChange: e => set({ setting: e.target.value.slice(0, 600) }), onBlur: keep, placeholder: "不写就照梗里的来", style: field }),
-      label("人称", "TA 和你在文里各自怎么称呼；只能有一个人是「我」"),
+      label("人称", f.withMe ? "TA 和你在文里各自怎么称呼；只能有一个人是「我」" : "TA 在文里怎么称呼"),
       (() => { const pr = personsOf(f), tn = writer ? writer.name : "TA";
-        const opts = (forTa) => [{ k: 1, zh: "我（第一人称）" }, { k: 2, zh: "你（第二人称）" }, { k: 3, zh: (forTa ? "他／她" : "她") + "（第三人称）" }];
+        // 她不在故事里时，TA 也没有「你」可对着说：只剩我、他／她
+        const opts = (forTa) => [{ k: 1, zh: "我（第一人称）" }].concat(forTa && !f.withMe ? [] : [{ k: 2, zh: "你（第二人称）" }]).concat([{ k: 3, zh: (forTa ? "他／她" : "她") + "（第三人称）" }]);
         // 一边选了「我」，另一边原来也是「我」的话让到「你」
         const setTa = k => set({ taP: k, meP: k === 1 && pr.me === 1 ? 2 : pr.me, pov: "" });
         const setMe = k => set({ meP: k, taP: k === 1 && pr.ta === 1 ? 2 : pr.ta, pov: "" });
         return h("div", { "data-wk": "biecepov" },
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 10 } }, tn),
           pick(opts(true), pr.ta, setTa, "biecepovta"),
-          h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 8 } }, "你"),
-          pick(opts(false), pr.me, setMe, "biecepovme")); })(),
+          // 她不在故事里，就没有她这一行（她 2026-12-05「我不在故事里应该直接不给我人称选项」）
+          f.withMe ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 8 } }, "你") : null,
+          f.withMe ? pick(opts(false), pr.me, setMe, "biecepovme") : null); })(),
       label("写多长", "点一个，或者自己填（" + LEN_MIN + "～" + LEN_MAX + " 字）"),
       // 自己填（她 2026-12-05「字数能不能自由一点自己填」）：打字时只记数字，失焦再夹进范围
       h("div", { className: "flex items-center flex-wrap", style: { gap: "4px 18px", marginTop: 8 } },
@@ -294,7 +307,7 @@
           h("button", { "data-wk": "biecestyle", "data-on": on ? "1" : "0", onClick: () => set({ styleIds: on ? f.styleIds.filter(x => x !== s.id) : (f.styleIds || []).concat([s.id]) }), className: "flex-1 flex items-center active:opacity-60", style: { gap: 9, minWidth: 0, textAlign: "left" } },
             tick2(on), h("span", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: on ? t.ink : t.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, s.name),
             s.lab ? h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: fs(10.5), color: t.fog } }, "文风台") : null),
-          s.lab ? null : h("button", { onClick: () => setCfg({ styles: cfgOf().styles.filter(x => x.id !== s.id) }), "aria-label": "删掉这段文风", className: "active:opacity-50", style: { width: 26, height: 26, color: t.fog, fontSize: fs(12) } }, "×")); })) : null,
+          s.lab || s.builtin ? null : h("button", { onClick: () => setCfg({ styles: cfgOf().styles.filter(x => x.id !== s.id) }), "aria-label": "删掉这段文风", className: "active:opacity-50", style: { width: 26, height: 26, color: t.fog, fontSize: fs(12) } }, "×")); })) : null,
       newStyle ? h("div", { style: { marginTop: 10 } },
         h("input", { value: newStyle.name, onChange: e => setNewStyle(Object.assign({}, newStyle, { name: e.target.value.slice(0, 20) })), placeholder: "给这段文风起个名", style: field }),
         h("textarea", { value: newStyle.text, rows: 3, onChange: e => { setNewStyle(Object.assign({}, newStyle, { text: e.target.value.slice(0, 4000) })); if (typeof fitTextarea === "function") fitTextarea(e.target, 260); }, placeholder: "怎么写：句子长短、用什么样的比喻、不要什么……",

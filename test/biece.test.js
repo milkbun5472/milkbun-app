@@ -51,5 +51,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const i3 = K.instruction({ prompt: "x", withMe: false, taP: 3, meP: 2 }, { userName: "小李", writerName: "沈屿白" });
   assert.ok(/叙述里不用第二人称/.test(i3) && /小李不在这个故事里/.test(i3) && !/小李写作/.test(i3), "她不在故事里：没有她那一行人称、叙述不写「你」");
   assert.ok(/叙述里不用第二人称/.test(K.instruction({ prompt: "x", taP: 1, meP: 3 }, {})) && !/叙述里不用第二人称/.test(K.instruction({ prompt: "x", taP: 1, meP: 2 }, {})), "只有选了第二人称才写「你」");
+  assert.ok(/白描/.test(K.instruction({ prompt: "x", styleIds: ["b:plain"] }, {})), "自带的文风能勾");
+  assert.ok(/f\.withMe \? pick\(opts\(false\)/.test(src("js/biece.js")), "她不在故事里就不给她人称选项");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
