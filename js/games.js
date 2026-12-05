@@ -9934,7 +9934,7 @@
     avalon: { QUEST: AV_QUEST, EVIL: AV_EVIL, ROLE_ZH: AV_ROLE_ZH, side: avSide, failsReq: avFailsReq, board: avalonBoard, secretFor: avSecretFor, revealFor: avRevealFor, propose: genProposal, votes: genAvVotes, quest: genQuest, assassin: genAssassin },
     lingxi: { Chip: LingxiChip, RevCard: LingxiRevCard },
     // 情书（js/loveletter.js 那一桌）：问座位、名单、存档、收进记忆都用这一份，不另抄
-    loveletter: { route: routeSeatCall, players: unoPlayers, json: unoJson, identity: seatIdentity, save: saveGameSnap, clear: clearGameSave, realIds: realCharIds, seatChar: cardSeatChar, KeepMem: KeepMemBtn },
+    loveletter: { route: routeSeatCall, players: unoPlayers, json: unoJson, identity: seatIdentity, save: saveGameSnap, clear: clearGameSave, realIds: realCharIds, seatChar: cardSeatChar, KeepMem: KeepMemBtn, Say: CardSay },
     // 你画我猜：一笔画成 svg 线、整幅画写成话、猜没猜中、颜色、自带词库和她生成的那批词（别处摆同一张桌也用这一份）
     draw: { path: drawStrokePath, describe: drawDescribe, hit: drawHit, INK: DRAW_INK, INK_ZH: DRAW_INK_ZH, inkOf: drawInkOf, inkOk: drawInkOk, BUILTIN: DRAW_BUILTIN, pool: drawPool, STROKE_FMT: DRAW_STROKE_FMT },
     voiceRules: gameVoiceRules, call: callRetry, sayFree: GAME_SAY_FREE, sayList: sayList, seatTalk: seatTalk
