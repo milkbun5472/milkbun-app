@@ -349,6 +349,21 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
                     "groupId": (d["groupId"] as? String) ?? "",
                     "screen": (d["screen"] as? String) ?? "",
                     "roomId": (d["roomId"] as? String) ?? "main"]
+      // 通知左边那张头像(她 2026-12-05:「公共版和家里壳系统通知能不能显示角色头像」)。
+      // 网页那头已经把头像缩成 128 见方的 data: 递过来了(notify.js iconDataUrl),
+      // 这儿只负责落成一个临时文件再挂上去——UNNotificationAttachment 只认文件地址,不认 data:。
+      // 挂不上就算了:宁可没有头像,也不能让这条通知发不出去。
+      if let icon = d["icon"] as? String, icon.hasPrefix("data:"),
+         let comma = icon.firstIndex(of: ","),
+         let bytes = Data(base64Encoded: String(icon[icon.index(after: comma)...]), options: .ignoreUnknownCharacters) {
+        let ext = icon.contains("image/png") ? "png" : "jpg"
+        let url = FileManager.default.temporaryDirectory
+          .appendingPathComponent("notif-\(UUID().uuidString).\(ext)")
+        if (try? bytes.write(to: url)) != nil,
+           let att = try? UNNotificationAttachment(identifier: "avatar", url: url, options: nil) {
+          c.attachments = [att]
+        }
+      }
       // identifier 就是站内那个 tag:重报同一个气泡时系统会替换,不会堆一串
       let id = (d["tag"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? UUID().uuidString
       // ⚠️trigger 给 nil 是「立刻」。壳被切到后台之后网页还能跑一小会儿,

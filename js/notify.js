@@ -62,6 +62,37 @@
   }
   function disable() { localStorage.setItem(LS_KEY, "0"); }
 
+
+  // 通知上那张小头像（她 2026-12-05：「公共版和家里壳系统通知能不能显示角色头像」）。
+  //   系统通知那一格只认【图片地址】，而头像在存档里多半是图库门牌（iv_）：
+  //   门牌在 service worker 和原生壳里都读不到，blob: 地址也出不了这个页面。
+  //   所以在页面这头就地读出来、缩成 128 见方的 data: 再递出去，两条路（SW / 壳）吃的是同一份。
+  // ⚠️取图走 engine.js 的 _imgBlobOf：iv_／img_／data:／网址四种门牌只许有那一处认法。
+  // ⚠️缩图不是省事是必须：原图动辄几百 KB，壳那条路要塞进一次 postMessage，整张递过去会噎住。
+  //   是谁的头像：调用方递了 iconRef 就用它（群里说话的是成员）；没递就拿 charId 去问 app 那一处。
+  const avatarRefOf = charId => { try { return (charId && window.__notifAvatarRef && window.__notifAvatarRef(charId)) || ""; } catch (e) { return ""; } };
+  const ICON_PX = 128;
+  const _iconCache = new Map();   // 门牌 → 小图 data:，一个会话里一张只做一次
+  async function iconDataUrl(ref) {
+    if (!ref || typeof ref !== "string") return "";
+    if (_iconCache.has(ref)) return _iconCache.get(ref);
+    let out = "";
+    try {
+      const blob = typeof _imgBlobOf === "function" ? await _imgBlobOf(ref) : null;
+      if (blob) {
+        const bmp = await createImageBitmap(blob);
+        const side = Math.min(bmp.width, bmp.height);          // 正中间裁个方的，系统那一格本来就是方/圆的
+        const cv = document.createElement("canvas");
+        cv.width = cv.height = ICON_PX;
+        cv.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, ICON_PX, ICON_PX);
+        try { bmp.close(); } catch (e) {}
+        out = cv.toDataURL("image/jpeg", 0.85);
+      }
+    } catch (e) { out = ""; }
+    _iconCache.set(ref, out);
+    return out;
+  }
+
   // 弹一条通知。onlyWhenHidden=true 时，页面在前台就不弹（默认 true，符合"切出去才提醒"）。
   async function push(opts) {
     opts = opts || {};
@@ -71,7 +102,7 @@
       type: "SHOW_LOCAL_NOTIFICATION",
       title: opts.title || "秋秋\u673a",
       body: String(opts.body || "").slice(0, 280),
-      icon: opts.icon || "icon-192.png",
+      icon: opts.icon || (await iconDataUrl(opts.iconRef || avatarRefOf(opts.charId))) || "icon-192.png",
       tag: opts.tag || "",
       charId: opts.charId || "",
       groupId: opts.groupId || "",
