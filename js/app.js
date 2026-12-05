@@ -41283,7 +41283,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     gen: (st, instruction) => {
       const w = liveChars.find(c => c.id === st.writerId);
       if (!w) return Promise.reject(new Error("找不到执笔的人"));
-      const cast = (st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean).map(c => ({ name: c.name, brief: String(c.persona || "") }));   // 出场的人人设整份给（她 2026-12-05「全套人设都喂进去了吧」），不截
+      const cast = (st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean).map(c => {
+        // 出场的人人设整份给（她 2026-12-05「全套人设都喂进去了吧」），不截；记忆也带（她：「记忆带一下吧」）：
+        //   长期记忆那段＋记忆库里 TA 自己知道的（钉住的全带，其余取最近 30 条）
+        const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(c.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(c.id) >= 0));
+        const pick = lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 30));
+        const lt = String(memories[c.id] || "").trim(), ml = pick.length ? formatMemLib(pick) : "";
+        return { name: c.name, brief: String(c.persona || ""), mem: [lt && "长期记忆：" + lt, ml].filter(Boolean).join("\n") };
+      });
       return runProbe(apiFor(w.id), ctxFor(w), { voice: true, prose: true, tag: "biece", logLabel: "别册·番外",
         instruction: instruction(st, { userName: userName(profile), writerName: w.name, cast }), schemaHint: window.BieceKit.SCHEMA });
     },

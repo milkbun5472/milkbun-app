@@ -80,7 +80,7 @@
   // ── 给执笔的那位的任务说明（人设、心情、反八股由 runProbe 那边整份带上；这里只说这一次写什么）──
   function instruction(st, ctx) {
     const me = ctx.userName || "她", w = ctx.writerName || "你";
-    const cast = (ctx.cast || []).map(c => "〔" + c.name + "的人设〕\n" + (c.brief || "（没写）")).join("\n\n");
+    const cast = (ctx.cast || []).map(c => "〔" + c.name + "的人设〕\n" + (c.brief || "（没写）") + (c.mem ? "\n〔" + c.name + "记得的事（番外不必照搬，拿来把人写准）〕\n" + c.mem : "")).join("\n\n");
     const pr = personsOf(st);
     const who = (p, name, isHer) => p === 1 ? "「我」" : p === 2 ? "「你」" : "「" + (isHer ? "她" : "他／她") + "」或名字" + name;
     const pov = (pr.ta === 1 ? "用你自己（" + w + "）的第一人称" : pr.me === 1 ? "用" + me + "的第一人称" : "用旁观的叙述")
