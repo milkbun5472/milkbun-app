@@ -45,5 +45,8 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(!/brief: String\(c\.persona \|\| ""\)\.slice/.test(src("js/app.js")), "出场的人人设不截");
   assert.ok(/mem: \[lt && "长期记忆：" \+ lt, ml\]/.test(src("js/app.js")) && /记得的事/.test(K.instruction({ prompt: "x" }, { cast: [{ name: "A", brief: "b", mem: "m" }] })), "出场的人记忆也带");
   assert.ok(/这一次是写小说，不是发消息/.test(K.instruction({ prompt: "x" }, {})), "台词按小说对白写，不是手机消息腔"); assert.ok(/梗、口头禅、称呼可以带进来/.test(K.instruction({ prompt: "x" }, {})), "聊天里的梗可以带");
+  // 封面：存 img_ 键，读走 useIdbImgUrl（generated-images-show：存在哪儿就从哪儿读）
+  const B = src("js/biece.js");
+  assert.ok(/idbImgPut\(key, blob\)/.test(B) && /"img_biece_"/.test(B) && /useIdbImgUrl\(k \|\| null\)/.test(B) && !/resolveImg\(st\.cover/.test(B), "封面存图库、照 img_ 那一种读");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

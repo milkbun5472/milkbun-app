@@ -119,6 +119,26 @@
     }
   }
 
+  // 画封面（她 2026-12-05「封面图可以」）：点了才画、一次生图；存进本机图库 img_biece_…，读的时候走 useIdbImgUrl。
+  //   不锁脸、不画清楚的正脸：封面是这篇的气氛，人可以是背影、侧影、局部
+  async function drawCover(id) {
+    if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
+    const st = load().find(x => x.id === id); if (!st || !st.body) throw new Error("这篇还没写好");
+    const prompt = "一本短篇小说的封面插画，竖版。小说题目「" + (st.title || "") + "」，写的是：" + (st.gist || "") + (st.setting ? "。世界／背景：" + st.setting : "")
+      + "。画这篇故事里最有气氛的一个场景或一样东西，色调和光线照故事的情绪来。人物可以出现，但只画背影、侧影或手这些局部，不画清楚的正脸。画面里不要任何文字、标题、字母、水印。";
+    const out = await generateSelfieImage(prompt, null, { size: "1024x1536" });
+    const blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
+    if (!blob) throw new Error("没拿到图");
+    const key = "img_biece_" + id + "_" + Date.now().toString(36);
+    await idbImgPut(key, blob);
+    patchOne(id, () => ({ cover: key }));
+    return key;
+  }
+  function CoverImg({ k, style }) {
+    const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k || null) : null;
+    return url ? h("img", { src: url, alt: "", style: Object.assign({ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }, style) }) : null;
+  }
+
   // 封面的颜色：一组压低了的色，按篇轮着来
   const COVERS = [["#b77a74", "#f6e9e3"], ["#7d9579", "#eef2ea"], ["#b8955a", "#f7eedd"], ["#7a8bae", "#ebeff7"], ["#a284a7", "#f3ecf4"], ["#6f9895", "#e8f1f0"], ["#8b7769", "#f2ece6"]];
 
@@ -148,12 +168,16 @@
       return h("button", { key: st.id, "data-wk": "biecesheet", "data-status": st.status || "done", onClick: () => { setOpenId(st.id); setView("read"); }, className: "active:opacity-80",
         style: { position: "relative", aspectRatio: "3 / 4", borderRadius: "3px 8px 8px 3px", background: band, overflow: "hidden", textAlign: "left", padding: "13% 9% 7% 16%", display: "flex", flexDirection: "column", gap: 8,
           boxShadow: "inset 7px 0 0 rgba(0,0,0,.10), inset 8px 0 0 rgba(255,255,255,.18), 0 10px 16px -10px rgba(40,30,20,.55)" } },
+        st.cover ? h(CoverImg, { k: st.cover }) : null,
+        st.cover ? h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 0, background: "linear-gradient(180deg, transparent 45%, rgba(0,0,0,.45))", boxShadow: "inset 7px 0 0 rgba(0,0,0,.12)" } }) : null,
+        // 有封面图时签挪到下面、只写题目；没有图还是原来那张签
+        st.cover ? h("div", { style: { flex: "1 1 auto" } }) : null,
         // 封面上贴的那张小签：题目、一句话
-        h("div", { style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", padding: "10px 9px 9px", background: label, borderRadius: 2, boxShadow: "0 1px 2px rgba(0,0,0,.12)" } },
+        h("div", { style: { position: "relative", flex: st.cover ? "0 0 auto" : "1 1 auto", minHeight: 0, overflow: "hidden", padding: "10px 9px 9px", background: label, borderRadius: 2, boxShadow: "0 1px 2px rgba(0,0,0,.12)" } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(14), color: "#3b3129", lineHeight: 1.4, wordBreak: "break-all", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } },
             st.status === "writing" ? "正在写…" : st.status === "fail" ? "没写成" : tx(st.title || "无题")),
-          st.gist ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: "#7a6b5e", lineHeight: 1.55, marginTop: 5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } }, tx(st.gist)) : null),
-        h("div", { className: "flex items-center", style: { flexShrink: 0, gap: 6 } },
+          st.gist && !st.cover ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: "#7a6b5e", lineHeight: 1.55, marginTop: 5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } }, tx(st.gist)) : null),
+        h("div", { className: "flex items-center", style: { position: "relative", flexShrink: 0, gap: 6 } },
           c ? h(Avatar, { character: c, size: 20, radius: 999 }) : null,
           h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(10.5), color: "rgba(255,255,255,.92)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (c ? c.name : "") + " · " + dayOf(st.ts)),
           st.memId ? h("span", { title: "记在 TA 的记忆里", style: { width: 6, height: 6, borderRadius: 999, background: "#fff", opacity: .85 } }) : null)); };
@@ -292,7 +316,7 @@
   // ── 读一篇：整页就是那张纸，没有卡片框；右上「Aa」换纸、字体、字号 ──
   function Reader({ t, st, writer, props, onBack, onGone }) {
     const [sure, setSure] = useState(false);
-    const [aa, setAa] = useState(false);
+    const [aa, setAa] = useState(false), [drawing, setDrawing] = useState(false);
     const cfg = cfgOf(), P = paperOf(cfg.paper), stack = fontStack(cfg.font) || "";
     useEffect(() => { ensureFont(cfg.font); }, [cfg.font]);
     const nm = writer ? writer.name : "TA";
@@ -324,6 +348,7 @@
           st.status === "writing" ? h("div", { style: { padding: "80px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: P.fog, lineHeight: 2 } }, nm + " 正在写。", h("br"), "可以先去别处，写完会在架子上。") : null,
           st.status === "fail" ? h("div", { style: { marginTop: 18, fontFamily: F_BODY, fontSize: fs(12.5), color: "#b0503f", lineHeight: 1.7 } }, "没写成：" + (st.err || "")) : null,
           st.body ? h(React.Fragment, null,
+            st.cover ? h("div", { "data-wk": "biececover", style: { position: "relative", width: "62%", maxWidth: 300, aspectRatio: "2 / 3", margin: "10px auto 6px", borderRadius: "3px 8px 8px 3px", overflow: "hidden", boxShadow: "inset 7px 0 0 rgba(0,0,0,.12), 0 14px 24px -14px rgba(0,0,0,.55)" } }, h(CoverImg, { k: st.cover })) : null,
             h("div", { style: Object.assign({}, body, { fontSize: fs(cfg.size + 7), color: P.ink, lineHeight: 1.4, textAlign: "center", marginTop: 18, wordBreak: "break-all" }) }, tx(st.title || "无题")),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, textAlign: "center", marginTop: 8, letterSpacing: ".1em" } }, nm + " 写 · " + dayOf(st.ts)),
             h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "22px 0 24px", letterSpacing: ".6em", fontSize: fs(11) } }, "· · ·"),
@@ -337,9 +362,10 @@
             h(Toggle, { on: !!st.memId, onChange: v => { if (v) props.onRemember && props.onRemember(st); else props.onForget && props.onForget(st); } })) : null,
           st.status !== "writing" ? h("div", { className: "flex flex-wrap", style: { gap: 18, marginTop: 10 } },
             link("重写", redo, { "data-wk": "biecereroll" }),
+            st.body ? link(drawing ? "在画…" : (st.cover ? "重画封面" : "画一张封面"), () => { if (drawing) return; setDrawing(true); drawCover(st.id).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawing(false)); }, { "data-wk": "biecedraw" }) : null,
             link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : P.fog)) : null)));
   }
 
-  window.BieceKit = { personsOf, clampLen, KEY, CFG, load, save, patchOne, cfgOf, setCfg, styleText, instruction, write, SCHEMA, PROMPT_MAX, PAPERS };
+  window.BieceKit = { drawCover, personsOf, clampLen, KEY, CFG, load, save, patchOne, cfgOf, setCfg, styleText, instruction, write, SCHEMA, PROMPT_MAX, PAPERS };
   window.BieceApp = Biece;
 })();
