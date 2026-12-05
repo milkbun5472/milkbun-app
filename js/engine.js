@@ -13199,7 +13199,9 @@ async function runProbeInner(p, ctx, probe) {
   //   线下叙事的自然生成准则、亲密场景反模板（她 2026-12-05 贴来一篇番外，床戏那段整段是模板词——那一份根本没发）。
   //   人设优先、去人机味、角色卡准则、语气锚 bundle 和 voice 那层已经带了，不再发第二遍（同一段说两遍，两遍都变淡）
   const _storyLayers = probe.story && !ctx.notRoleplay ? "\n\n" + OFFLINE_NARRATIVE_RUNTIME + "\n\n" + INTIMATE_ANTI_CLICHE : "";
-  const _proseLayers = (probe.prose && !ctx.notRoleplay ? "\n\n" + NARRATIVE_ANTI_CLICHE : "") + _storyLayers + (probe.plan ? "\n\n" + PLAN_PLAIN_RULE : "");
+  // probe.intimate：亲口说出来的成人内容（电台深夜台，她 2026-12-05「深夜台又开始网文用词了」）——只要亲密场景反模板那一份；story 已经带了的不再发
+  const _intimateLayer = probe.intimate && !probe.story && !ctx.notRoleplay ? "\n\n" + INTIMATE_ANTI_CLICHE : "";
+  const _proseLayers = (probe.prose && !ctx.notRoleplay ? "\n\n" + NARRATIVE_ANTI_CLICHE : "") + _storyLayers + _intimateLayer + (probe.plan ? "\n\n" + PLAN_PLAIN_RULE : "");
   const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + _proseLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + (ctx.notRoleplay ? "" : probeBiLine(ctx.char, probe)) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
   // 她 2026-08-29：「全部 token 放开」。天花板不是预付款——按次计费下给大不多花一分钱，
   // 给小了只会截断正文，思考型模型的推理也从这里扣。默认 2600 是历史遗留，

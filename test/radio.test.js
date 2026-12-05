@@ -85,5 +85,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/const speakOf = t =>/.test(RS) && /tp\.toggle\("rd" \+ i \+ "_" \+ k, speakOf\(it\.text\)/.test(RS), "双语行只念原文");
   assert.ok(/if \(show\.type === "listen"\) \{ try \{/.test(app) && /x_study_sessions/.test(app), "听力台从一起学取料");
   assert.ok(!/【插播来电】/.test(K.instruction(Object.assign({}, cs, { calls: { on: true, n: 0 } }), { hosts: [{ name: "A" }] })), "一期 0 通就没有来电");
+  assert.ok(/不要编成凌晨/.test(K.instruction(Object.assign({}, show, { type: "late" }), { hosts: [{ name: "A" }] })) && !/后半夜/.test(K.TYPES.find(x => x.k === "late").desc), "深夜台几点播就是几点");
+  assert.ok(/intimate: show\.type === "late", prose: show\.type === "drama"/.test(app) && /probe\.intimate && !probe\.story/.test(src("js/engine.js")), "深夜台带亲密场景反模板，情景剧场带叙事那份");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

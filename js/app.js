@@ -35056,7 +35056,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const radioCallIn = (show, build) => {
     const hosts = (show.hosts || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
     if (!hosts.length) return Promise.reject(new Error("主持的人不在了"));
-    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, tag: "radio", logLabel: "电台·你打进来", instruction: build(window.RadioKit.callInstruction), schemaHint: window.RadioKit.CALL_SCHEMA });
+    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, intimate: show.type === "late", tag: "radio", logLabel: "电台·你打进来", instruction: build(window.RadioKit.callInstruction), schemaHint: window.RadioKit.CALL_SCHEMA });
   };
   const radioGen = (show, instruction, extra) => {
     const hosts = (show.hosts || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
@@ -35084,7 +35084,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 关系网里主持、听众、嘉宾之间是什么关系（群聊同一个取法，只取这一期里的人）
       relLines: all.map(c => directedRelationLines(c, rels, all, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n") }, ex, { visit }));
     // 走第一位主持的线下线路（念稿、写节目跟线下同一类活）；设置里「按 App 单独指定线路」能给电台另挑
-    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins, schemaHint: window.RadioKit.SCHEMA });
+    // 防八股照类型带（她 2026-12-05「人设声纹反八股带进去了吗」）：人设、声纹、去人机味 voice 那层本来就有；
+    //   深夜台加亲密场景反模板，情景剧场是演一出戏、加叙事那份
+    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, intimate: show.type === "late", prose: show.type === "drama", tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins, schemaHint: window.RadioKit.SCHEMA });
   };
   // 定时开播（她 2026-12-05）：设了时间的节目，到点自己录一期，第一位主持在私聊里说一声。总闸在 设置 → 谁会自己动 →「电台定时开播」
   const radioSchedBusyRef = useRef(false);
