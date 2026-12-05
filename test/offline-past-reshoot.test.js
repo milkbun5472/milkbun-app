@@ -7,4 +7,7 @@ assert.ok(/onReshoot && m && m\.kind === "selfie" \? \{ photoEditable: true/.tes
 assert.ok(/\(editable \|\| photoEditable\) && onReroll/.test(comp) && /\(editable \|\| photoEditable\) && onEdit/.test(comp), "照片卡认 photoEditable");
 assert.equal((comp.match(/onReshoot: onRerollMsg && onEditMsg \?/g) || []).length, 2, "单人、群线下的往期都接上");
 assert.ok(/const live = \(sessions \|\| \[\]\)\.find/.test(comp), "重拍完往期页跟着最新那份走");
+assert.ok(/arg && arg\.intoStart/.test(app) && /s\.startTs === arg\.intoStart/.test(app), "补拍挂进往期那一场，不进正在进行的");
+assert.equal((app.match(/onShootPast: \(sess, o\) => shootPastOff/g) || []).length, 2, "单人、群线下都接补拍");
+assert.ok(/"data-wk": "offreadshoot"/.test(comp) && /onShootPast\(\{ scene: shot\.scene, kind: shot\.kind, charId: shot\.who \}\)/.test(comp), "往期读页有补拍");
 console.log("ok");

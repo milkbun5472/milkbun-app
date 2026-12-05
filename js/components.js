@@ -19678,9 +19678,10 @@ function OfflineBookView({ msgs, nameOf, cfg, setCfg, title, sub, foot }) {
       paras.length ? paras.map((x, i) => h("p", { key: i, "data-wk": "offbookpara", "data-me": x.me ? "1" : "0", style: { textIndent: "2em", margin: 0, marginBottom: p.pat === "lines" ? 0 : "0.45em", color: x.me || x.photo ? p.sub : p.ink, overflowWrap: "anywhere" } }, x.me || x.photo ? x.text : transShow(x.text)))
         : h("div", { style: { textAlign: "center", color: p.sub } }, "这一场没有内容")));
 }
-function OfflineSessionReader({ session, sessions, t, profile, char, members, onOpenState, canOpenState, showNotes = false, onClose, onDelSession, fmtStamp, onPinShike, onReshoot }) {
+function OfflineSessionReader({ session, sessions, t, profile, char, members, onOpenState, canOpenState, showNotes = false, onClose, onDelSession, fmtStamp, onPinShike, onReshoot, onShootPast }) {
     // 往期也能补收进时刻（她 2026-10-13）：跟进行中的线下同一套挑选（offPickCard + OffPickBar），挑完交给同一个 onPinShike
     const [pick, setPick] = useState(null);
+    const [shot, setShot] = useState(null);   // 补拍：{ scene, kind, who }
     // 打开时拿的是那一场的快照；重拍以后照片在 sessions 里换了，这里跟着最新那份走（按开场时间认同一场）
     const live = (sessions || []).find(x => x && session && (x === session || (x.id && x.id === session.id) || (x.startTs && x.startTs === session.startTs))) || session;
     const msgs = live.msgs || [];
@@ -19694,6 +19695,9 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
         h("div", { className: "flex-1", style: { minWidth: 0 } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, "线下记录"),
           h("div", { "data-wk": "offreaddate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 1 } }, fmtStamp(session.startTs, char ? char.id : undefined))),
+        // 补拍一张新的（她 2026-12-05「回看的时候补拍新的」）：挂到这一场最后
+        onShootPast ? h("button", { "data-wk": "offreadshoot", onClick: () => setShot(v => v ? null : { scene: "", kind: "self", who: (members && members[0] && members[0].id) || "" }), className: "active:opacity-60 shrink-0",
+          style: { minHeight: 32, padding: "0 6px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, shot ? "收起" : "补拍") : null,
         // 读着读着想留一份：这一页也给一颗（跟往期那一行同一支，喂它这一场）
         h("button", { onClick: () => {
           const one = offlineSessionsText([session], fmtStamp, (char && (char.remark || char.name)) || "线下", members);
@@ -19713,6 +19717,15 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1, color: t.fog, marginBottom: 6 } }, "当时的短期导演便签"),
           (session.customNotes || []).map((n, i) => h("div", { key: (n && n.id) || i, style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.65, color: t.sub, marginTop: i ? 5 : 0 } }, "· " + (typeof n === "string" ? n : n.text))),
         ),
+        shot ? h("div", { "data-wk": "offreadshootbox", style: { margin: "4px 0 14px", padding: "12px 12px 10px", borderRadius: 12, background: t.bg2 || t.bg, border: "1px solid " + t.line } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "补拍一张，挂在这一场最后"),
+          members && members.length ? h("div", { className: "flex flex-wrap", style: { gap: "4px 14px", marginBottom: 6 } }, members.map(c => h("button", { key: c.id, onClick: () => setShot(Object.assign({}, shot, { who: c.id })), style: { minHeight: 30, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: shot.who === c.id ? t.ink : t.fog, borderBottom: "2px solid " + (shot.who === c.id ? t.ink : "transparent") } }, (c.remark || c.name) + " 来拍"))) : null,
+          h("div", { className: "flex flex-wrap", style: { gap: "4px 14px" } }, [["self", "拍 TA"], ["me", "TA 帮我拍"], ["duo", "我俩合照"]].filter(k => !(members && members.length) || k[0] !== "duo").map(([k, zh]) =>
+            h("button", { key: k, onClick: () => setShot(Object.assign({}, shot, { kind: k })), style: { minHeight: 30, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: shot.kind === k ? t.ink : t.fog, borderBottom: "2px solid " + (shot.kind === k ? t.ink : "transparent") } }, zh))),
+          h("textarea", { "data-wk": "offreadshootdesc", value: shot.scene, rows: 3, onChange: e => { setShot(Object.assign({}, shot, { scene: e.target.value.slice(0, 600) })); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); }, placeholder: "拍什么：在哪、谁、在做什么（可以照着上面哪一段写）",
+            style: { width: "100%", marginTop: 8, padding: "8px 10px", borderRadius: 10, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, resize: "none", outline: "none" } }),
+          h("button", { "data-wk": "offreadshootgo", disabled: !shot.scene.trim(), onClick: () => { if (onShootPast({ scene: shot.scene, kind: shot.kind, charId: shot.who }) !== false) setShot(null); }, className: "active:opacity-70 disabled:opacity-40",
+            style: { marginTop: 8, minHeight: 36, padding: "0 18px", borderRadius: 999, background: t.ink, color: t.bg2 || "#fff", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "拍")) : null,
         // 往期里话是只读的，照片能重拍、改描述重拍（群友 2026-12-05：站子崩了结束了线下，回头想补图）
         msgs.map((m, i) => offPickCard(h(OffCard, Object.assign({ key: m.id || i, m: m, t: t, members: members, canOpenState: canOpenState, meProfile: profile, char, editable: false, onOpenState },
           onReshoot && m && m.kind === "selfie" ? { photoEditable: true, onReroll: mid => onReshoot(mid), onEdit: (mid, v) => onReshoot(mid, v) } : {})), i, pick, setPick, t)),
@@ -20055,6 +20068,7 @@ function OfflineMode({
   onDeleteExample,
   onEditMsg,
   onRerollMsg,
+  onShootPast,
   rerollNav,      // 重 Roll 留版（她 2026-10-10）
   onRerollFlip,
   onDelMsg,
@@ -20377,7 +20391,7 @@ function OfflineMode({
   //   单聊早就只画最近那几百条、往上翻才续；线下这一页原来是整场一次全画，一场长的就卡死在进门那一下。
   const _offN = activeSession && Array.isArray(activeSession.msgs) ? activeSession.msgs.length : 0;
   const { winStart: offWin, growMore: offGrow } = useChatWindow(scroller, _offN, (activeSession && activeSession.id) || "");
-  if (readView) return h(OfflineSessionReader, { session: readView, sessions, t, profile, char, onClose: () => setReadView(null), onDelSession, fmtStamp, onPinShike, onReshoot: onRerollMsg && onEditMsg ? (mid, v) => (v == null ? onRerollMsg(mid) : onEditMsg(mid, v)) : null });
+  if (readView) return h(OfflineSessionReader, { session: readView, sessions, t, profile, char, onClose: () => setReadView(null), onDelSession, fmtStamp, onPinShike, onShootPast: onShootPast ? o => onShootPast(readView, o) : null, onReshoot: onRerollMsg && onEditMsg ? (mid, v) => (v == null ? onRerollMsg(mid) : onEditMsg(mid, v)) : null });
 
   // ---- setup ----
   if (view === "setup") {
@@ -21299,6 +21313,7 @@ function GroupOfflineMode({
   onPinShike,
   onEditMsg,
   onRerollMsg,
+  onShootPast,
   onRerollOne,
   rerollNav,      // 重 Roll 留版（她 2026-10-10）
   onRerollFlip,
@@ -21415,7 +21430,7 @@ function GroupOfflineMode({
   //   单聊早就只画最近那几百条、往上翻才续；线下这一页原来是整场一次全画，一场长的就卡死在进门那一下。
   const _offN = activeSession && Array.isArray(activeSession.msgs) ? activeSession.msgs.length : 0;
   const { winStart: offWin, growMore: offGrow } = useChatWindow(scroller, _offN, (activeSession && activeSession.id) || "");
-  if (readView) return h(OfflineSessionReader, { session: readView, sessions, t, profile, members, onOpenState: offOpenState, canOpenState: offCanPeek, showNotes: true, onClose: () => setReadView(null), onDelSession, fmtStamp, onPinShike, onReshoot: onRerollMsg && onEditMsg ? (mid, v) => (v == null ? onRerollMsg(mid) : onEditMsg(mid, v)) : null });
+  if (readView) return h(OfflineSessionReader, { session: readView, sessions, t, profile, members, onOpenState: offOpenState, canOpenState: offCanPeek, showNotes: true, onClose: () => setReadView(null), onDelSession, fmtStamp, onPinShike, onShootPast: onShootPast ? o => onShootPast(readView, o) : null, onReshoot: onRerollMsg && onEditMsg ? (mid, v) => (v == null ? onRerollMsg(mid) : onEditMsg(mid, v)) : null });
 
   // ---- setup ----
   if (view === "setup") {

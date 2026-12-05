@@ -9795,6 +9795,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const row = { id: "c_" + Date.now(), role: "char", kind: "selfie", sid, imgKey: null, pending: true, desc: scene, photoKind: kind, ...(cast ? { cast } : {}), ...(arg.third && (kind === "duo" || kind === "group") ? { third: true } : {}), ts: Date.now() };
     const push = extra => {
       const r = { ...row, ...extra };
+      // intoStart：往期那一场补拍（她 2026-12-05「回看的时候补拍新的」）——挂进那一场末尾，不进正在进行的这一场
+      if (arg && arg.intoStart) {
+        const r2 = groupId ? { ...r, id: "gc_" + Date.now(), senderId: char.id, senderName: char.name } : r;
+        const ins = list => list.map(s => s && s.startTs === arg.intoStart ? { ...s, msgs: [...(s.msgs || []), r2] } : s);
+        if (groupId) pGOffline(groupId, ins); else pOffline(scopeKey, ins);
+        return;
+      }
       if (groupId) pushGOffMsg(groupId, { ...r, id: "gc_" + Date.now(), senderId: char.id, senderName: char.name });
       else pushOffMsg(scopeKey, r);
     };
@@ -9869,6 +9876,15 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         : (em || "重试")), 9000);
       return false;
     }
+  };
+  // 往期线下里补拍一张新的：画面她写，拍谁她挑；群线下挑谁来拍
+  const shootPastOff = ({ scopeKey, groupId, startTs, scene, kind, charId }) => {
+    const char = groupId ? characters.find(c => String(c.id) === String(charId)) : characters.find(c => String(c.id) === String(offlinePersonId(scopeKey)));
+    const sc = String(scene || "").trim();
+    if (!char || !sc || !startTs) return false;
+    if (kind !== "me" && !offlinePhotoCan(char)) { toast("现在拍不了：去 设置·图像API 配一下，或者给 TA 传张参考照"); return false; }
+    runOfflineShot({ char, scopeKey, groupId, kind, scene: sc, explicit: true, intoStart: startTs });
+    return true;
   };
   // 线下照片卡上的「重拍」「改描述」：同一格就地重画。desc 不传＝照原描述重拍。
   const reshootOffShot = ({ scopeKey, groupId, mid, desc }) => {
@@ -43122,6 +43138,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onDeleteExample: id => deleteOfflineStyleExample(offlineChar.id, id),
     onEditMsg: (mid, txt) => reshootOffShot({ scopeKey: activeOfflineScopeKey, mid, desc: txt }) || offlineEditMsg(activeOfflineScopeKey, mid, txt),
     onRerollMsg: mid => reshootOffShot({ scopeKey: activeOfflineScopeKey, mid }) || offlineRerollMsg(activeOfflineScopeKey, mid),
+    onShootPast: (sess, o) => shootPastOff(Object.assign({ scopeKey: activeOfflineScopeKey, startTs: sess && sess.startTs }, o)),
     rerollNav: !offlineIsRoom(activeOfflineScopeKey) && settingsFor(offlineChar.id).keepRerolls === true ? rerollNavOf(offLiveMsgs(offlines[activeOfflineScopeKey])) : null,
     onRerollFlip: dir => rerollFlipOffline(activeOfflineScopeKey, dir),
     onDelMsg: (mid, idx) => offlineDelMsg(activeOfflineScopeKey, mid, idx),
@@ -43174,6 +43191,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     ...((() => { window.__offToChat = m => forwardEachTo([m], { type: "group", id: offlineGroup.id }); return {}; })()),
     onEditMsg: (mid, txt) => reshootOffShot({ groupId: offlineGroup.id, mid, desc: txt }) || groupOfflineEditMsg(offlineGroup.id, mid, txt),
     onRerollMsg: mid => reshootOffShot({ groupId: offlineGroup.id, mid }) || groupOfflineRerollMsg(offlineGroup.id, mid),
+    onShootPast: (sess, o) => shootPastOff(Object.assign({ groupId: offlineGroup.id, startTs: sess && sess.startTs }, o)),
     onRerollOne: mid => groupOfflineRerollOne(offlineGroup.id, mid),
     rerollNav: gsFor(offlineGroup.id).keepRerolls === true ? rerollNavOf(offLiveMsgs(groupOfflines[offlineGroup.id])) : null,
     onRerollFlip: dir => rerollFlipGroupOffline(offlineGroup.id, dir),
