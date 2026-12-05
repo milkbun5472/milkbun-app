@@ -77,5 +77,12 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/const chunkOf = x =>/.test(RS) && !/WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" \} \},\s*sg\.kind === "song"/.test(RS), "长句在逗号处切开，正面不再截断");
   assert.ok(/bgSong\.current = sg\.song\.id/.test(RS), "电台放的歌放到头就停，不跟着单曲循环");
   assert.ok(/const playFrom = i => \{ setAuto\(true\); autoRef\.current = true; playAt\(i\); \}/.test(RS) && /ctl\(IcNext\(24\), \(\) => playFrom\(/.test(RS), "点一段、上一段下一段都从那儿顺着往下播，念完不会停在原地");
+  // 新类别（她 2026-12-05）
+  const zh = K.TYPES.map(x => x.zh);
+  assert.ok(["心事台", "职业台", "情景剧场", "轮流答", "早安台", "听力台"].every(z => zh.includes(z)) && !zh.some(z => /深夜情感/.test(z)) && K.TYPES.find(x => x.k === "night").zh === "心事台", "新类别都在，深夜情感改名（老节目 k 不变）");
+  const il = K.instruction(Object.assign({}, show, { type: "listen" }), { hosts: [{ name: "A" }], study: "· 日语（N4）：最近的词 雨、傘" });
+  assert.ok(/【听力台怎么做】/.test(il) && /日语（N4）/.test(il) && /「原文 \| 中文」/.test(il), "听力台接一起学，原文和中文一行");
+  assert.ok(/const speakOf = t =>/.test(RS) && /tp\.toggle\("rd" \+ i \+ "_" \+ k, speakOf\(it\.text\)/.test(RS), "双语行只念原文");
+  assert.ok(/if \(show\.type === "listen"\) \{ try \{/.test(app) && /x_study_sessions/.test(app), "听力台从一起学取料");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

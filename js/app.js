@@ -35068,7 +35068,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const guests = ex.visit ? (ex.visit.ids || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean) : [];
     const all = hosts.concat(listeners).concat(guests.filter(g => !hosts.some(x => x.id === g.id)));
     const visit = ex.visit && guests.length ? Object.assign({}, ex.visit, { who: guests.map(c => c.name), brief: guests.map((c, i) => charPublicBrief(c, i, all)).join("\n\n") }) : null;
-    const ins = instruction(show, Object.assign({ userName: userName(profile), hosts,
+    // 听力台：她在「一起学」里正在学什么（科目、水平、最近两节的词）。主持在场的课优先，没有就拿最近的
+    let study = "";
+    if (show.type === "listen") { try {
+      const ss = (loadJSON("x_study_sessions", []) || []).filter(x => x && x.subject);
+      const mine = ss.filter(x => (x.character_ids || []).some(id => hosts.some(c => c.id === id)));
+      const pick = (mine.length ? mine : ss).slice().sort((a, b) => (b.updated_at || b.created_at || 0) - (a.updated_at || a.created_at || 0)).slice(0, 2);
+      study = pick.map(x => { const words = ((x.outline && x.outline.units) || []).flatMap(u => u.vocab || []).slice(-40);
+        return "· " + x.subject + (x.level ? "（" + x.level + "）" : "") + (words.length ? "：最近的词 " + words.join("、") : ""); }).join("\n");
+    } catch (e) {} }
+    const ins = instruction(show, Object.assign({ userName: userName(profile), hosts, study,
       hostBrief: hosts.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
       listenBrief: listeners.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
       listenNames: listeners.map(c => c.name),

@@ -12,11 +12,18 @@
   const KEY = "x_radioShows";   // 不用 x_radio：九月撤掉的旧电台可能在老存档里留着这把键，形状不一样
   const EP_MAX = 60;
   const TYPES = [
-    { k: "night", zh: "深夜情感", desc: "夜里慢慢聊，读来信、聊心事，语速慢，留安静的空当。" },
+    // 名字不带「深夜」（她 2026-12-05）；k 不改，老节目照旧认得
+    { k: "night", zh: "心事台", desc: "慢慢聊，读来信、聊心事，语速慢，留安静的空当。" },
     { k: "music", zh: "音乐推荐", desc: "以放歌为主，每首歌前后讲讲为什么选它、它让人想起什么。" },
     { k: "talk", zh: "吐槽脱口秀", desc: "热闹，主持之间互相接梗、拌嘴，拿来信和身边事开涮。" },
     { k: "story", zh: "故事时间", desc: "讲一个短故事或怪谈，中间穿插歌当配乐，结尾留一点余味。" },
     { k: "advice", zh: "情感咨询", desc: "收听众的烦恼来信，主持认真出主意，也会吵起来各执一词。" },
+    // 下面几种是她 2026-12-05 挑的：从角色本人、App 里已有的东西长出来的
+    { k: "job", zh: "职业台", desc: "照主持自己的身份开：医生开健康台、厨子开美食台、学生开学习台……节目讲的是他这一行真懂的东西。" },
+    { k: "drama", zh: "情景剧场", desc: "一期就是一出广播剧：主持分饰几个角色，用台词和简短的声音提示（门响、雨声）把一个故事演出来。" },
+    { k: "qa", zh: "轮流答", desc: "每期一个问题，主持轮流答、互相追问、不同意就争，来信和来电也可以抛问题。" },
+    { k: "morning", zh: "早安台", desc: "短短一期的早间节目：主持那边的天气、心情、今天打算干什么，放一两首醒神的歌。适合配定时开播。" },
+    { k: "listen", zh: "听力台", desc: "给你练听力：照你在「一起学」里正在学的东西做节目，用要学的语言慢慢说，中间抛问题让你边听边答。" },
     // 深夜台（她 2026-12-05「新分类叫深夜台，参考查手机里面的内容」）：查手机那个深夜台的电台版——成人台，尺度照旧
     { k: "late", zh: "深夜台", desc: "后半夜的成人台：尺度该多大就多大，不含糊、不写成文艺腔；欲望照主持这个人来。" },
     { k: "custom", zh: "自己写", desc: "" }
@@ -52,6 +59,12 @@
     return [
       "【这一期电台节目】节目叫「" + (show.name || "无名电台") + "」，由" + hosts + "主持。" + (ctx.hosts && ctx.hosts.length > 1 ? "几位主持一起播：互相接话、打断、拌嘴、配合，各说各的话，口气照各自的人设。" : ""),
       "【节目类型】" + (show.type === "custom" ? S(show.desc) || "主持自己定" : ty.zh + "：" + ty.desc + (S(show.desc) ? "\n另外：" + S(show.desc) : "")),
+      show.type === "drama" ? "【情景剧场怎么做】这一期整个是一出广播剧：主持分饰几个角色（who 写主持的名字，text 开头用「〔演某某〕」标出这段演的是谁），声音提示用一句「（门响）」这样的短括号带过，别写成大段旁白。有头有尾。" : "",
+      show.type === "morning" ? "【早安台怎么做】这是早上的短节目：整期主持的话 800 字上下，歌 1 到 2 首，来信最多一封，来电最多一通。" : "",
+      // 听力台（她 2026-12-05「连接一起学那边做听力」）：料是她在一起学里正在学的
+      show.type === "listen" ? "【听力台怎么做】这一期是给" + (ctx.userName || "她") + "练听力的。" + (ctx.study ? "她在「一起学」里正在学：\n" + ctx.study + "\n" : "她最近没在「一起学」里开课，就挑一门主持自己会、她可能想学的语言。") +
+        "学的是一门外语时：主持用这门外语说，语速比平常慢、句子短、多用最近学的词和句型；每一句单独一行，写成「原文 | 中文」（原文在前，竖线后面是中文意思）。中间隔一阵抛一个听力问题（也写成「原文 | 中文」），下一段先公布答案再往下讲。" +
+        "学的不是语言时：用中文把这门课最近学的内容讲成能听的节目，同样中间抛问题、下一段公布。" : "",
       show.type === "late" ? "【深夜台怎么做】这是后半夜放的成人节目，听的人都是成年人。尺度该多大就多大，不要含糊其辞、不要写成文艺片。欲望不是一条从轻到重的直线，是好几根互不相干的轴：要掌控还是要被拿主意、是看别人还是想象被看、要陌生的还是要很熟的……主持先想清楚自己在每根轴上偏哪头，这一期的内容就散落在不同的轴上，别全往同一个方向写。来信、来电也是深夜的那种。" : "",
       // 点歌台（她 2026-12-05）：她点一首，这一期只做这一首
       ctx.request ? "【点歌台】这一期只做一首歌：她点了《" + S(ctx.request.title) + "》" + (S(ctx.request.artist) ? "—" + S(ctx.request.artist) : "") + (S(ctx.request.note) ? "，她说：" + S(ctx.request.note) : "") + "。主持知道是她点的：讲这首为什么、它让人想起什么，跟她有关的就说出来。结构只有 open → talk → song（就是这一首）→ close，没有来信、没有来电，整期主持说的话 600 字上下。" : "",
@@ -495,11 +508,11 @@
           // 念这句的时候先把下一句合成好（她 2026-12-05「边播边合成下一句」）；这一段最后一句时，顺着播就先备下一段的第一句
           try {
             if (typeof ttsWarm === "function") {
-              if (k + 1 < items.length) { if (items[k + 1].voice) ttsWarm(items[k + 1].text, items[k + 1].voice); }
-              else if (autoRef.current) { const n2 = segs[i + 1]; if (n2 && readable(show, n2)) { const f2 = itemsOf(n2)[0]; if (f2 && f2.voice) ttsWarm(f2.text, f2.voice); } }
+              if (k + 1 < items.length) { if (items[k + 1].voice) ttsWarm(speakOf(items[k + 1].text), items[k + 1].voice); }
+              else if (autoRef.current) { const n2 = segs[i + 1]; if (n2 && readable(show, n2)) { const f2 = itemsOf(n2)[0]; if (f2 && f2.voice) ttsWarm(speakOf(f2.text), f2.voice); } }
             }
           } catch (e) {}
-          if (it.voice) tp.toggle("rd" + i + "_" + k, it.text, it.voice, undefined, go);
+          if (it.voice) tp.toggle("rd" + i + "_" + k, speakOf(it.text), it.voice, undefined, go);
           else { tp.stop(); setTimeout(go, Math.min(6000, 900 + it.text.length * 150)); }
         };
         say(0);
@@ -658,7 +671,11 @@
   const chunkOf = x => { if (x.length <= CHUNK) return [x]; const parts = x.split(/(?<=[，,、；;：:])/), out = []; let cur = "";
     parts.forEach(p => { if (cur && (cur + p).length > CHUNK) { out.push(cur); cur = p; } else cur += p; }); if (cur) out.push(cur);
     return out.flatMap(y => y.length <= CHUNK * 1.6 ? [y] : y.match(new RegExp(".{1," + CHUNK + "}", "g"))); };
-  const sentencesOf = t => String(t || "").replace(/\n?——\n?/g, "\n").split(/(?<=[。！？!?…~～])\s*|\n+/).map(x => x.trim()).filter(Boolean).flatMap(chunkOf);
+  // 「原文 | 中文」那种双语行（听力台、外语主持）整行不拆：拆了原文和中文会分家
+  const sentencesOf = t => String(t || "").replace(/\n?——\n?/g, "\n").split(/\n+/).map(x => x.trim()).filter(Boolean)
+    .flatMap(line => / \| /.test(line) ? [line] : line.split(/(?<=[。！？!?…~～])\s*/).map(x => x.trim()).filter(Boolean).flatMap(chunkOf));
+  // 念的时候只念原文那一半（竖线后面的中文是给她看的）
+  const speakOf = t => String(t || "").split(" | ")[0].trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
   window.RadioKit = { allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
