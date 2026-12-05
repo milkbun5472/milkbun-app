@@ -310,6 +310,7 @@
     jungle:    { paper: "#dfe8c6", ink: "#3f5a3a", hot: "#b8322a", band: "#3f5a3a", bandInk: "#dfe8c6" },
     lingxi:    { paper: "#f1e4e6", ink: "#4d3a40", hot: "#c2566e", band: "#4d3a40", bandInk: "#f1e4e6" },
     hanabi:    { paper: "#e6e4ee", ink: "#3d3f52", hot: "#c8705f", band: "#3d3f52", bandInk: "#e6e4ee" },
+    loveletter: { paper: "#f2e6dc", ink: "#5a3b34", hot: "#b5524a", band: "#5a3b34", bandInk: "#f2e6dc" },
     ludo:      { paper: "#f4efe4", ink: "#3d3a36", hot: "#d9584b", band: "#3d3a36", bandInk: "#f4efe4" }
   };
   function GameLid(props) {
@@ -509,6 +510,15 @@
         h("path", { key: "d", d: "M48 44c6 14 18 14 24 0", stroke: c.hot, strokeWidth: 2.4, fill: "none", strokeLinecap: "round" }),
         h("circle", { key: "e", cx: 60, cy: 54, r: 4, fill: c.hot })
       ],
+      // 一封封了火漆的信，后面斜插着两张人物牌
+      loveletter: [
+        h("rect", { key: "a", x: 66, y: 18, width: 26, height: 38, rx: 3, fill: "#fff", opacity: .9, stroke: c.ink, strokeOpacity: .35, transform: "rotate(12 79 37)" }),
+        h("rect", { key: "b", x: 56, y: 16, width: 26, height: 38, rx: 3, fill: "#fff", stroke: c.ink, strokeOpacity: .35, transform: "rotate(4 69 35)" }),
+        h("text", { key: "c", x: 69, y: 32, textAnchor: "middle", fontSize: 11, fill: c.ink, opacity: .7 }, "8"),
+        h("rect", { key: "d", x: 22, y: 38, width: 52, height: 32, rx: 2, fill: "#fbf6ee", stroke: c.ink, strokeOpacity: .4 }),
+        h("path", { key: "e", d: "M22 38l26 18 26-18", fill: "none", stroke: c.ink, strokeWidth: 1.6, opacity: .45 }),
+        h("circle", { key: "f", cx: 48, cy: 56, r: 6, fill: c.hot })
+      ],
       story: [
         h("path", { key: "a", d: "M60 24c-10-5-24-6-36-3v46c12-3 26-2 36 3z", fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3 }),
         h("path", { key: "b", d: "M60 24c10-5 24-6 36-3v46c-12-3-26-2-36 3z", fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3 }),
@@ -638,6 +648,7 @@
       if (session.game.key === "story") return h(StoryChainGame, engineProps);
       if (session.game.key === "lingxi" && window.LingxiCore) return h(LingxiGame, engineProps);
       if (session.game.key === "hanabi" && window.HanabiCore) return h(HanabiGame, engineProps);
+      if (session.game.key === "loveletter" && window.LoveLetterCore && window.LoveLetterGame) return h(window.LoveLetterGame, engineProps);
       if (session.game.key === "tetris" && window.TetrisCore) return h(TetrisGame, Object.assign({}, engineProps, { t: t }));
       return h(GamePlay, { game: session.game, config: session.config, characters: props.characters, profile: tableProfile, t: t, onBack: function () { setSession(null); } });
     }
@@ -779,6 +790,15 @@
     const k = loadSkillPins()[charId], o = SKILL_PINS.find(function (x) { return x.k && x.k === k; });
     return o ? o.text : guessed;
   }
+  // 各盒自己多要的几项开局设置（[{ key, label, hint, options, def }]，值原样并进 config），跟借大厅那一处的 extraOpts 走同一格
+  const GAME_SETUP_OPTS = {
+    loveletter: [
+      { key: "llTheme", label: "这副牌里是哪些人", def: "palace", options: [{ key: "palace", zh: "宫廷" }, { key: "office", zh: "公司" }, { key: "school", zh: "校园" }, { key: "world", zh: "TA的世界" }],
+        hint: function (v) { return v === "world" ? "开局时照上桌角色的人设和世界书，给八种牌各起一个那个世界里的名字（一次调用）；牌的数值和本事不变。" : "只换牌上的名字，数值和本事都一样。"; } },
+      { key: "llGoal", label: "攒几封信算赢", def: "std", options: [{ key: "std", zh: "标准" }, { key: "quick", zh: "短局" }],
+        hint: function (v) { return v === "quick" ? "谁先拿到 3 封就赢，三五轮打完。" : "两人先到 6 封、三人 5 封、四人 4 封。"; } }
+    ]
+  };
   // 上次那桌（她 2026-10-11）：每个游戏最后一次开局的配置，开局页一键照搬
   const LAST_CFG_KEY = "x_gameLastCfg";
   function GameSetup(props) {
@@ -814,7 +834,7 @@
     const [winMode, setWinMode] = useState("side");  // 屠边 side / 屠城 all
     const [avOpts, setAvOpts] = useState({ percival: true, mordred: false, oberon: false }); // 阿瓦隆特殊角色
     // props.extraOpts(game)：借这一页开局的那一处自己多要的几项（[{ key, label, hint, options:[{key,zh}], def }]），各项选的值原样并进 config
-    const extraSpecs = (props.extraOpts && props.extraOpts(game)) || [];
+    const extraSpecs = ((props.extraOpts && props.extraOpts(game)) || []).concat(GAME_SETUP_OPTS[game.key] || []);
     const [extraVal, setExtraVal] = useState(function () { const o = {}; extraSpecs.forEach(function (x) { o[x.key] = x.def; }); return o; });
     const lastCfg = (function () { try { return (loadJSON(LAST_CFG_KEY, {}) || {})[game.key] || null; } catch (e) { return null; } })();
     const useLast = function () {
@@ -3220,6 +3240,7 @@
     jungle: ["#7fa35a", "#3f5a3a"],
     lingxi: ["#c2566e", "#4d3a40"],
     hanabi: ["#5a82b0", "#3d3f52"],
+    loveletter: ["#b5524a", "#5a3b34"],
     ludo: ["#d9584b", "#459464"]
   };
   function gameTable(k, t) {
@@ -9886,6 +9907,8 @@
     // 阿瓦隆：配身份、任务人数、谁知道谁、组队／投票／出任务／刺杀（玩家对象带 secret 时就用这一句当 TA 知道的，不再从全桌身份推）
     avalon: { QUEST: AV_QUEST, EVIL: AV_EVIL, ROLE_ZH: AV_ROLE_ZH, side: avSide, failsReq: avFailsReq, board: avalonBoard, secretFor: avSecretFor, revealFor: avRevealFor, propose: genProposal, votes: genAvVotes, quest: genQuest, assassin: genAssassin },
     lingxi: { Chip: LingxiChip, RevCard: LingxiRevCard },
+    // 情书（js/loveletter.js 那一桌）：问座位、名单、存档、收进记忆都用这一份，不另抄
+    loveletter: { route: routeSeatCall, players: unoPlayers, json: unoJson, identity: seatIdentity, save: saveGameSnap, clear: clearGameSave, realIds: realCharIds, seatChar: cardSeatChar, KeepMem: KeepMemBtn },
     // 你画我猜：一笔画成 svg 线、整幅画写成话、猜没猜中、颜色、自带词库和她生成的那批词（别处摆同一张桌也用这一份）
     draw: { path: drawStrokePath, describe: drawDescribe, hit: drawHit, INK: DRAW_INK, INK_ZH: DRAW_INK_ZH, inkOf: drawInkOf, inkOk: drawInkOk, BUILTIN: DRAW_BUILTIN, pool: drawPool, STROKE_FMT: DRAW_STROKE_FMT },
     voiceRules: gameVoiceRules, call: callRetry, sayFree: GAME_SAY_FREE, sayList: sayList, seatTalk: seatTalk
