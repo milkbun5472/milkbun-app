@@ -16492,8 +16492,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       return delivered;
     } catch (e) {
       if (_abort.signal.aborted) return null;       // 她自己点叉断掉的：不留「发送失败」
-      pChat(chatKey, p => [...p, window.ChatContextFilter.failureNotice(
-        "（发送失败：" + (typeof aiErrHuman === "function" ? aiErrHuman(e.message) : e.message) + "）", { turnId: "e_" + Date.now() })]);
+      // 连着失败的只留一条（群友 2026-12-04：一样的报错一条条堆满、删不完）：公共那份 pushFailure 收成一条、写上连着几次
+      pChat(chatKey, p => window.ChatContextFilter.pushFailure(p,
+        "（发送失败：" + (typeof aiErrHuman === "function" ? aiErrHuman(e.message) : e.message) + "）", { turnId: "e_" + Date.now() }));
       return null;                                  // 报错是报错，不许当成「空轮」再烧一次钱
     } finally {
       laneAbortEnd("c:" + chatKey, _abort);
@@ -18716,9 +18717,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (autoCancelled() || _abort.signal.aborted) return;
       const kind = e && e.name && e.name !== "Error" ? "[" + e.name + "] " : "";
       // 跟单聊同一个形状：一条能叉掉的系统提示，不是一个气泡（她 2026-09-14）
-      pGChat(groupId, p => [...p, window.ChatContextFilter.failureNotice(
+      pGChat(groupId, p => window.ChatContextFilter.pushFailure(p,
         "（群聊生成失败·" + phase + "：" + kind + (e && e.message || "未知错误") + "）",
-        { senderName: "系统" })]);
+        { senderName: "系统" }));
     } finally {
       laneAbortEnd("g:" + groupId, _abort);
       if (!autoCancelled()) {
