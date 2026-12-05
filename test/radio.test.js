@@ -50,5 +50,8 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const ce = K.load().eps[0];
   assert.ok(ce.segs.length === 1 && ce.segs[0].kind === "call" && ce.segs[0].lines.length === 2 && /出租车司机：喂？/.test(ce.segs[0].text), "来电一句一句存下来，空电话不要");
   assert.ok(/const itemsOf = sg =>/.test(RS) && /caller \? caller\.voiceId \|\| callVoice : callVoice/.test(RS), "来听的人用自己的音色，陌生人用来电音色");
+  const ci = K.callInstruction(cs, { title: "第一期", segs: [{ kind: "talk", who: "A", text: "晚上好" }] }, 0, [{ me: true, who: "她", text: "喂，我想点歌" }], { userName: "她", hostNames: ["A"] });
+  assert.ok(/【她打电话进来了】/.test(ci) && /她：喂，我想点歌/.test(ci) && /A：晚上好/.test(ci), "她打进来：知道播到哪、她说了什么");
+  assert.ok(/callIn: \(show, build\) =>/.test(app) && /"data-wk": "radiocallin"/.test(RS) && /patchEp\(ep\.id, e => \(\{ segs: \(e\.segs \|\| \[\]\)\.slice\(0, cur \+ 1\)\.concat\(\[seg\]\)/.test(RS), "挂断后这一通存进这一期");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

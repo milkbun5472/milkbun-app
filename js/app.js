@@ -41321,6 +41321,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const nid = String(hit.id), info = neteaseTrackInfo(hit);
       return { id: "sgr_" + nid, source: "netease", neteaseId: nid, title: hit.name || w.title, artist: info.artist || w.artist || "", cover: info.cover || null, gdPicId: info.gdPicId, gdLyricId: info.gdLyricId, ts: Date.now() };
     },
+    userName: userName(profile),
+    // 她打进直播（她 2026-12-05）：一来一回，每一轮一次调用；走第一位主持的线下线路
+    callIn: (show, build) => {
+      const hosts = (show.hosts || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
+      if (!hosts.length) return Promise.reject(new Error("主持的人不在了"));
+      return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, tag: "radio", logLabel: "电台·你打进来", instruction: build(window.RadioKit.callInstruction), schemaHint: window.RadioKit.CALL_SCHEMA });
+    },
     gen: (show, instruction, extra) => {
       const hosts = (show.hosts || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
       if (!hosts.length) return Promise.reject(new Error("主持的人不在了"));
