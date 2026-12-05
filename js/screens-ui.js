@@ -3967,7 +3967,7 @@ function Forum({
         h("div", { className: "flex items-center flex-wrap", style: { gap: 6, marginTop: 8 } },
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: FORUM_SKIN.sub } }, "每次刷新出"), h("input", { "data-wk": "foboardnum", "data-part": "batch", value: newBoard.batch || "", inputMode: "numeric", placeholder: "3-5", onChange: e => setNewBoard(Object.assign({}, newBoard, { batch: e.target.value.replace(/\D/g, "").slice(0, 2) })),
             style: { width: 64, minHeight: 40, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", background: t.bg2, color: t.ink, border: "1px solid " + t.line, borderRadius: 8 } }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: FORUM_SKIN.sub } }, "条新帖（最多 10）")),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: FORUM_SKIN.fog, lineHeight: 1.6, marginTop: 4 } }, "只管这个吧里网友新发的帖：空着就是默认（正文两三句、一次三到五条）。条数多、字数长，一次刷新等得久一点，还是只调一次模型。"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: FORUM_SKIN.fog, lineHeight: 1.6, marginTop: 4 } }, "只管这个吧里网友新发的帖：空着就是默认（正文两三句、一次三到五条）。条数多、字数长，一次刷新等得久一点，还是只调一次模型。新帖不是一下全冒出来：前三条马上就有，后面的隔几十分钟到两个钟头陆续到。"),
         // 挂世界书（群里 2026-11-07）：从世界书里勾几条，只给这个吧用（写帖、回帖都照它）；生图那一类不列
         (() => { const all = (loadJSON("x_loreEntries", []) || []).filter(e => e && e.id && e.category !== "生图" && String(e.payload || "").trim());
           if (!all.length) return null;
