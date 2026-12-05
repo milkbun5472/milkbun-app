@@ -309,6 +309,7 @@
     go:        { paper: "#e9cf98", ink: "#3d2c16", hot: "#1a1816", band: "#3d2c16", bandInk: "#e9cf98" },
     jungle:    { paper: "#dfe8c6", ink: "#3f5a3a", hot: "#b8322a", band: "#3f5a3a", bandInk: "#dfe8c6" },
     lingxi:    { paper: "#f1e4e6", ink: "#4d3a40", hot: "#c2566e", band: "#4d3a40", bandInk: "#f1e4e6" },
+    romance:   { paper: "#efe4dc", ink: "#4a3a3c", hot: "#b5677a", band: "#4a3a3c", bandInk: "#efe4dc" },
     ludo:      { paper: "#f4efe4", ink: "#3d3a36", hot: "#d9584b", band: "#3d3a36", bandInk: "#f4efe4" }
   };
   function GameLid(props) {
@@ -504,6 +505,13 @@
         h("path", { key: "d", d: "M48 44c6 14 18 14 24 0", stroke: c.hot, strokeWidth: 2.4, fill: "none", strokeLinecap: "round" }),
         h("circle", { key: "e", cx: 60, cy: 54, r: 4, fill: c.hot })
       ],
+      // 恋爱剧本：两张扣着的场景牌，中间一道细细的线把它们系在一起
+      romance: [
+        h("rect", { key: "a", x: 22, y: 24, width: 30, height: 44, rx: 4, fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3, transform: "rotate(-8 37 46)" }),
+        h("rect", { key: "b", x: 68, y: 24, width: 30, height: 44, rx: 4, fill: c.hot, opacity: .85, transform: "rotate(8 83 46)" }),
+        h("path", { key: "c", d: "M30 40h14M30 48h12M30 56h14", stroke: c.ink, strokeWidth: 1.8, strokeLinecap: "round", opacity: .4, transform: "rotate(-8 37 46)" }),
+        h("path", { key: "d", d: "M52 70c4 6 12 6 16 0", stroke: c.ink, strokeWidth: 2, fill: "none", strokeLinecap: "round", opacity: .5 })
+      ],
       story: [
         h("path", { key: "a", d: "M60 24c-10-5-24-6-36-3v46c12-3 26-2 36 3z", fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3 }),
         h("path", { key: "b", d: "M60 24c10-5 24-6 36-3v46c-12-3-26-2-36 3z", fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3 }),
@@ -632,6 +640,11 @@
       if (session.game.key === "mahjong" && window.MahjongCore) return h(MahjongGame, engineProps);
       if (session.game.key === "story") return h(StoryChainGame, engineProps);
       if (session.game.key === "lingxi" && window.LingxiCore) return h(LingxiGame, engineProps);
+      // 恋爱剧本：界面在 js/romance-game.js，牌桌公共的几样装进 kit 递过去
+      if (session.game.key === "romance" && window.RomanceCore && window.RomanceGame) return h(window.RomanceGame, Object.assign({}, engineProps, { kit: {
+        players: unoPlayers, route: routeSeatCall, json: unoJson, identity: seatIdentity, gNote: gNote, rules: gameVoiceRules, sayFree: GAME_SAY_FREE,
+        save: function (snap) { return saveGameSnap("romance", snap); }, clear: function () { clearGameSave("romance"); },
+        table: gameTable, lid: LID.romance, VsBar: GameVsBar, TalkLog: GameTalkLog, KeepMem: KeepMemBtn } }));
       if (session.game.key === "tetris" && window.TetrisCore) return h(TetrisGame, Object.assign({}, engineProps, { t: t }));
       return h(GamePlay, { game: session.game, config: session.config, characters: props.characters, profile: tableProfile, t: t, onBack: function () { setSession(null); } });
     }
@@ -785,9 +798,9 @@
     const chars = props.characters || [];
     const [mode, setMode] = useState("normal");
     const [picked, setPicked] = useState((props.initialPicked || []).slice());  // 选中的角色 id（从邀请卡进来时先勾上TA）
-    const [npcFill, setNpcFill] = useState(game.key !== "date" && game.key !== "lingxi");   // 约会两个人的局：不补 NPC
+    const [npcFill, setNpcFill] = useState(game.key !== "date" && game.key !== "lingxi" && game.key !== "romance");   // 约会两个人的局：不补 NPC
     const [npcWant, setNpcWant] = useState(-1);      // 用户想要的 NPC 数；-1 = 跟随「补到最低」
-    const [injectChat, setInjectChat] = useState(false);
+    const [injectChat, setInjectChat] = useState(game.key === "romance");   // 恋爱剧本演的是你俩自己：默认带上最近聊天
     const [ccSeat, setCcSeat] = useState(true);      // UNO：工程师之眼角色是否由 CC 本人亲打
     const [mjVariant, setMjVariant] = useState("canton"), [mjSwap, setMjSwap] = useState(true), [mjMinFan, setMjMinFan] = useState(0), [mjHands, setMjHands] = useState(4), [mjAutoDraw, setMjAutoDraw] = useState(false);   // 广东麻将：几番起糊、打几盘
     const [unoRule, setUnoRule] = useState("official"); // official 官方不叠；stack 常见桌规 +2 叠加
@@ -876,7 +889,7 @@
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, marginBottom: 8 } }, "模式"),
         // 约会是两个人的局：没有观战、彩头和 NPC（它自己有输赢账，也不进回忆和战报）
         props.note ? h("div", { "data-wk": "gamesetupnote", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, (typeof transShow === "function" ? transShow(props.note) : props.note)) : null,
-        h(Segmented, { t: t, value: mode, options: game.key === "date" || game.key === "lingxi" ? MODES.filter(function (m) { return m.key !== "spectate"; }) : MODES, onChange: setMode }),
+        h(Segmented, { t: t, value: mode, options: game.key === "date" || game.key === "lingxi" || game.key === "romance" ? MODES.filter(function (m) { return m.key !== "spectate"; }) : MODES, onChange: setMode }),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "8px 2px 20px" } }, modeHint),
         extraSpecs.map(function (x) {
           return h("div", { key: "x" + x.key, "data-wk": "gamesetupextra", "data-part": x.key, style: { marginBottom: 20 } },
@@ -3213,6 +3226,7 @@
     go: ["#c8a467", "#3d2c16"],
     jungle: ["#7fa35a", "#3f5a3a"],
     lingxi: ["#c2566e", "#4d3a40"],
+    romance: ["#b5677a", "#4a3a3c"],
     ludo: ["#d9584b", "#459464"]
   };
   function gameTable(k, t) {
