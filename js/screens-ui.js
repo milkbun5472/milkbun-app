@@ -17152,21 +17152,22 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
             if (duo.bothToday && sweet.both !== todayK && onSettleSweetBoth) setTimeout(() => onSettleSweetBoth(partner.id), 0);   // TA 后到的那天，打开时补那 0.5
             const act = hr ? hr.act : "打卡", fg = hr ? hr.fg : "#c02a52", soft = hr ? hr.bg : "#ffe9ef", mid = hr ? hr.btn : "#ffd0dc";
             const hm = ts => { const d = new Date(typeof vclockMap === "function" ? vclockMap(ts, partner.id) : ts); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
-            const side = (who, ch, on, line) => h("div", { "data-wk": "usduoside", "data-who": who, "data-on": on ? "1" : "0", className: "flex items-center", style: { flex: 1, minWidth: 0, gap: 8, flexDirection: who === "me" ? "row-reverse" : "row", textAlign: who === "me" ? "right" : "left" } },
+            const side = (who, ch, on, line) => h("div", { "data-wk": "usduoside", "data-who": who, "data-on": on ? "1" : "0", className: "flex items-start", style: { flex: 1, minWidth: 0, gap: 8, flexDirection: who === "me" ? "row-reverse" : "row", textAlign: who === "me" ? "right" : "left" } },
               h("div", { style: { position: "relative", flexShrink: 0, borderRadius: 999, padding: 2, background: on ? fg : "transparent", opacity: on ? 1 : .55, transition: "all .3s" } },
                 h("div", { style: { borderRadius: 999, padding: 1, background: soft } }, h(Avatar, { character: ch, size: 24, radius: 999 }))),
-              // 底下那行小字拿掉了（她 2026-12-05「打卡下面那行小字可以删了」），几点来的放进 title，长按看得到
-              h("div", { className: "min-w-0", title: line },
-                h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: on ? fg : t.fog, whiteSpace: "nowrap" } }, on ? (who === "me" ? "你" : "TA") + act + "了" : (who === "me" ? "你" : "TA") + "还没" + act)));
+              // 小字放到状态底下、能折行，不再截成「今天还没…」（她 2026-12-05「今天打卡可以移下来一点不然看不全」）
+              h("div", { className: "min-w-0" },
+                h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: on ? fg : t.fog, whiteSpace: "nowrap" } }, on ? (who === "me" ? "你" : "TA") + act + "了" : (who === "me" ? "你" : "TA") + "还没" + act),
+                h("div", { "data-wk": "usduoline", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.4 } }, line)));
             return h("div", { "data-wk": "usduo", "data-both": duo.bothToday ? "1" : "0", style: { marginTop: 12, padding: "7px 10px 6px", borderRadius: 14, background: soft, border: "1px solid " + (duo.bothToday ? fg : "transparent"), transition: "border-color .3s" } },
               h("div", { className: "flex items-center", style: { gap: 8 } },
                 side("ta", paChar, !!duo.hisTs, duo.hisTs ? hm(duo.hisTs) + " 来过" : "今天还没跟你说过话"),
                 h("div", { "data-wk": "usduomid", style: { flexShrink: 0, width: 22, height: 22, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", background: duo.bothToday ? fg : mid, transform: duo.bothToday ? "scale(1.08)" : "none", transition: "all .3s" } },
                   duo.bothToday ? (hr ? h("span", { style: { color: "#fff", fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1 } }, "✓") : relMark(10, "#fff")) : h("span", { style: { width: 6, height: 6, borderRadius: 999, background: fg, opacity: .5 } })),
                 side("me", myChar, sweetDone, sweetDone ? "今天" + act + "过了" : "点上面那颗")),
-              h("div", { "data-wk": "usduostreak", style: { marginTop: 4, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: duo.streak ? fg : t.fog } },
-                duo.bothToday ? (duo.streak > 1 ? "连着 " + duo.streak + " 天，你俩都" + act + "了" : "今天你俩都" + act + "了，" + (hr ? hr.val : "甜蜜值") + "多 +0.5")
-                  : duo.streak ? "已经连着 " + duo.streak + " 天都" + act + "了，今天也别断" : "两个人都" + act + "的那天，" + (hr ? hr.val : "甜蜜值") + "多 +0.5"));
+              // 「两个人都打卡那天 +0.5」那行删了（她 2026-12-05）；只在真连上了的时候说连了几天
+              duo.streak > 1 ? h("div", { "data-wk": "usduostreak", style: { marginTop: 4, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: fg } },
+                (duo.bothToday ? "连着 " : "已经连着 ") + duo.streak + " 天了") : null);
           })() : null,
           // 同「我们说好的」那两处：日期框缩不下去，挤一排会把最右边顶出屏幕。
           // 日期＋保存一行（日期 minWidth:0 才真让得动），那句说明自己一行。
