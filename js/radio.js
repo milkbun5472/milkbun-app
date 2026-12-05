@@ -84,7 +84,8 @@
     }
   }
   // 念哪一段、念多少（她：「可以设置读多少、读哪些」）
-  const readable = (show, seg) => { const r = Object.assign({}, DEF_READ, show && show.read); return seg.kind !== "song" && r.kinds.indexOf(seg.kind) >= 0; };
+  // 报歌那句（她 2026-12-05「放歌的那句话也能读出来吗」）：单独一个开关 read.song，默认念；老节目没存过这个开关也当开着
+  const readable = (show, seg) => { const r = Object.assign({}, DEF_READ, show && show.read); return seg.kind === "song" ? r.song !== false && !!S(seg.text) : r.kinds.indexOf(seg.kind) >= 0; };
   const readText = (show, seg) => { const r = Object.assign({}, DEF_READ, show && show.read); const t = String(seg.text || "").replace(/\n?——\n?/g, "。"); return r.cap > 0 ? t.slice(0, r.cap) : t; };
 
   // 第二版样子（她 2026-12-05 贴了一个收音机 app 的截图：「弄好看点，做成大概这种」）：
@@ -189,7 +190,9 @@
       label("念出来", "主持的话用各自的音色念（要先给 TA 配好音色）。挑哪几类念，每段最多念多少字"),
       h("div", { className: "flex flex-wrap", style: { gap: "4px 18px", marginTop: 8 } }, KINDS.map(k => { const on = read.kinds.indexOf(k.k) >= 0;
         return h("button", { key: k.k, "data-wk": "radioreadkind", "data-on": on ? "1" : "0", onClick: () => set({ read: Object.assign({}, read, { kinds: on ? read.kinds.filter(x => x !== k.k) : read.kinds.concat([k.k]) }) }), className: "flex items-center active:opacity-60", style: { minHeight: 34, gap: 7, fontFamily: F_BODY, fontSize: fs(13.5), color: on ? RT.ink : RT.fog } },
-          h("span", { style: { width: 16, height: 16, borderRadius: 4, border: "1.5px solid " + (on ? RT.amber : RT.line), background: on ? RT.amber : "transparent", color: "#fff", fontSize: 11, lineHeight: "13px", textAlign: "center" } }, on ? "✓" : ""), k.zh); })),
+          h("span", { style: { width: 16, height: 16, borderRadius: 4, border: "1.5px solid " + (on ? RT.amber : RT.line), background: on ? RT.amber : "transparent", color: "#fff", fontSize: 11, lineHeight: "13px", textAlign: "center" } }, on ? "✓" : ""), k.zh); }),
+        h("button", { "data-wk": "radioreadsong", "data-on": read.song !== false ? "1" : "0", onClick: () => set({ read: Object.assign({}, read, { song: read.song === false }) }), className: "flex items-center active:opacity-60", style: { minHeight: 34, gap: 7, fontFamily: F_BODY, fontSize: fs(13.5), color: read.song !== false ? RT.ink : RT.fog } },
+          h("span", { style: { width: 16, height: 16, borderRadius: 4, border: "1.5px solid " + (read.song !== false ? RT.amber : RT.line), background: read.song !== false ? RT.amber : "transparent", color: "#fff", fontSize: 11, lineHeight: "13px", textAlign: "center" } }, read.song !== false ? "✓" : ""), "报歌")),
       h("div", { className: "flex items-center", style: { gap: 8, marginTop: 8 } },
         h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: RT.sub } }, "每段最多念"),
         h("input", { "data-wk": "radioreadcap", inputMode: "numeric", value: read.cap ? String(read.cap) : "", placeholder: "全部", onChange: e => set({ read: Object.assign({}, read, { cap: Math.min(3000, Number(e.target.value.replace(/\D/g, "").slice(0, 4)) || 0) }) }), style: Object.assign({}, field, { width: 70, textAlign: "center", padding: "4px 0" }) }),
@@ -280,13 +283,10 @@
       if (i < 0 || i >= segs.length) { stopAll(); return; }
       const sg = segs[i]; setCur(i);
       const next = () => { if (autoRef.current) setTimeout(() => playAt(i + 1), 300); };
-      if (sg.kind === "song") {
-        runRef.current++; tp.stop();
-        if (sg.song && props.playSong) { props.playSong(sg.song); if (autoRef.current) songWait.current = { id: sg.song.id, i }; }
-        else next();
-        return;
-      }
+      // 放歌：先念报歌那句（开着的话），念完再放
+      const playIt = () => { if (sg.song && props.playSong) { props.playSong(sg.song); if (autoRef.current) songWait.current = { id: sg.song.id, i }; } else next(); };
       const host = hostOf(sg.who);
+      const done = sg.kind === "song" ? playIt : next;
       setSent(0);
       if (canTts && readable(show, sg) && host && host.voiceId) {
         // 一句一句念（她 2026-12-05「没有办法对齐吗」）：每句单独合成，念完这句才换下一句，正面那一句跟着声音走。
@@ -294,19 +294,20 @@
         const run = ++runRef.current, list = sentencesOf(readText(show, sg));
         const say = k => {
           if (runRef.current !== run) return;
-          if (k >= list.length) { next(); return; }
+          if (k >= list.length) { done(); return; }
           setSent(k);
           // 念这句的时候先把下一句合成好（她 2026-12-05「边播边合成下一句」）；这一段最后一句时，顺着播就先备下一段的第一句
           try {
             if (typeof ttsWarm === "function") {
               if (k + 1 < list.length) ttsWarm(list[k + 1], host.voiceId);
-              else if (autoRef.current) { const n2 = segs[i + 1], h2 = n2 && n2.kind !== "song" ? hostOf(n2.who) : null; if (n2 && h2 && h2.voiceId && readable(show, n2)) { const f2 = sentencesOf(readText(show, n2))[0]; if (f2) ttsWarm(f2, h2.voiceId); } }
+              else if (autoRef.current) { const n2 = segs[i + 1], h2 = n2 ? hostOf(n2.who) : null; if (n2 && h2 && h2.voiceId && readable(show, n2)) { const f2 = sentencesOf(readText(show, n2))[0]; if (f2) ttsWarm(f2, h2.voiceId); } }
             }
           } catch (e) {}
           tp.toggle("rd" + i + "_" + k, list[k], host.voiceId, undefined, () => { if (runRef.current === run) setTimeout(() => say(k + 1), 60); });
         };
         say(0);
-      } else { runRef.current++; tp.stop(); if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
+      } else if (sg.kind === "song") { runRef.current++; tp.stop(); playIt(); }
+      else { runRef.current++; tp.stop(); if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
     };
     const pl = props.player || {};
     useEffect(() => {

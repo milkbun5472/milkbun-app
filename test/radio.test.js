@@ -16,7 +16,8 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/A、B主持/.test(ins) && /几位主持一起播/.test(ins) && /两个人假装开美食节目/.test(ins), "几位主持、自定义类型带进去");
   assert.ok(/在收听、会写信来的人/.test(ins) && /想听晴天/.test(ins), "收听的人和她的信带进去");
   // 念哪几类、念多少
-  assert.ok(K.readable(show, { kind: "open" }) && !K.readable(show, { kind: "talk" }) && !K.readable(show, { kind: "song" }), "只念勾了的那几类，歌不念");
+  assert.ok(K.readable(show, { kind: "open" }) && !K.readable(show, { kind: "talk" }), "只念勾了的那几类");
+  assert.ok(K.readable(show, { kind: "song", text: "来一首晴天" }) && !K.readable(show, { kind: "song", text: "" }) && !K.readable(Object.assign({}, show, { read: Object.assign({}, show.read, { song: false }) }), { kind: "song", text: "x" }), "报歌那句默认念，关了不念；没话就不念");
   assert.equal(K.readText(show, { kind: "open", text: "一二三四五六七八九十十一" }), "一二三四五六七八九十", "每段最多念几个字");
   // 录一期：歌去搜成真曲，搜不到的留着歌名
   const ok = await K.record(show, async () => ({ title: "第一期", segs: [{ kind: "open", who: "A", text: "晚上好" }, { kind: "song", who: "B", text: "来一首", song: { title: "晴天", artist: "周杰伦" } }, { kind: "song", text: "", song: { title: "不存在" } }, { kind: "close", who: "A", text: "晚安" }] }),
