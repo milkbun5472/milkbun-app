@@ -169,7 +169,8 @@ test("文案说清楚是作者配的那段话，竖着刷底下一定露出来",
   const src = (require("fs").readFileSync(require("path").join(__dirname, "../js/shua-core.js"), "utf8") + "\n" + require("fs").readFileSync(require("path").join(__dirname, "../js/shua.js"), "utf8"));
   assert.match(src, /const CAPTION_FACT = /);
   assert.equal((src.match(/文案 caption（" \+ CAPTION_FACT|caption 文案（" \+ CAPTION_FACT/g) || []).length, 2, "TA 发和路人发两处都要讲清");
-  assert.match(src, /\(v\.caption \|\| arr\(v\.tags\)\.length\) \?/);
+  // 标签那一半后来改成 shuaTagsLeft（文案里已经写了的话题不再重复挂一遍），条件照样是「有文案或有剩下的标签就露出来」
+  assert.match(src, /\(v\.caption \|\| shuaTagsLeft\(v\)\.length\) \?/);
 });
 
 test("同城算上架空世界；刷新在同城就刷这座城；带今天日期；右边那排压矮；分享一排四个", () => {
