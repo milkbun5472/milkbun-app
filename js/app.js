@@ -35083,10 +35083,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       listenNames: listeners.map(c => c.name),
       // 关系网里主持、听众、嘉宾之间是什么关系（群聊同一个取法，只取这一期里的人）
       relLines: all.map(c => directedRelationLines(c, rels, all, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n") }, ex, { visit }));
+    // 每个人最近跟她聊的那几句＋心情（她 2026-12-05「我们这种不是一般各带最近聊天吗」）：只有第一位主持的 bundle 里有聊天，
+    //   其他主持、听众、嘉宾走多人玩法共用的 castVoiceLines，跟相机那几样同一份
     // 走第一位主持的线下线路（念稿、写节目跟线下同一类活）；设置里「按 App 单独指定线路」能给电台另挑
     // 防八股照类型带（她 2026-12-05「人设声纹反八股带进去了吗」）：人设、声纹、去人机味 voice 那层本来就有；
     //   深夜台加亲密场景反模板，情景剧场是演一出戏、加叙事那份
-    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, intimate: show.type === "late", prose: show.type === "drama", tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins, schemaHint: window.RadioKit.SCHEMA });
+    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, intimate: show.type === "late", prose: show.type === "drama", tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins + castVoiceLines(all), schemaHint: window.RadioKit.SCHEMA });
   };
   // 定时开播（她 2026-12-05）：设了时间的节目，到点自己录一期，第一位主持在私聊里说一声。总闸在 设置 → 谁会自己动 →「电台定时开播」
   const radioSchedBusyRef = useRef(false);
@@ -41421,7 +41423,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 走这个人的线下线路（她 2026-12-05「默认线下 api」）：番外是写正文，跟线下同一类活；线下关成「无」或没配就退回聊天那条
       return runProbe(offlineApiFor(w.id) || apiFor(w.id), ctxFor(w), { voice: true, prose: true, story: true, tag: "biece", logLabel: "别册·番外",
         // 关系网里这几个人之间、跟她之间是什么关系（她 2026-12-05「写多人有把他们的关系带进去吗」）：群聊同一个取法，只取出场的这几位
-        instruction: instruction(st, { userName: userName(profile), writerName: w.name, cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }), schemaHint: window.BieceKit.SCHEMA });
+        instruction: instruction(st, { userName: userName(profile), writerName: w.name, cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id))), schemaHint: window.BieceKit.SCHEMA });
     },
     // 进不进记忆由她定（她 2026-12-05「可以选进不进记忆」）：记成「给她写过这样一篇番外」，不当成真发生过
     onRemember: st => {
