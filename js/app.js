@@ -20233,7 +20233,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // o.costume：拍的是戏（电影海报、剧照），他此刻身上那身、钉住的常服都不算，穿戏服
     const st = o.costume ? { ...st0, wearing: "", wearingUpdatedAt: 0 } : st0;
     // 穿戏服、穿造型的那几张（电影、平行人生、巡演台上、进画、入书、舞会、戏班……）发型跟着这一张的年代和角色走（群里 2026-12-05「穿越到别的时代发型还是现代参考图的」）
-    const prompt = buildPhotoPrompt(lead, scene, st, { kind, cast: multi ? cast : null, closet: lead.id !== "me" ? closetTextFor(lead.id) : "", ...(o.costume ? { hairFree: true } : {}), ...(o.popts || {}) });
+    //   o.keepHair：只是锁了衣服、人还是平常那个人（旅行整趟一身、寻物觅食打工的工作服），发型照旧跟参考照
+    const prompt = buildPhotoPrompt(lead, scene, st, { kind, cast: multi ? cast : null, closet: lead.id !== "me" ? closetTextFor(lead.id) : "", ...(o.costume && !o.keepHair ? { hairFree: true } : {}), ...(o.popts || {}) });
     const refs = cast.map(c => c.refPhoto).filter(Boolean).concat(o.extraRef ? [o.extraRef] : []);
     const out = await generateSelfieImage(prompt + (o.extraText || ""), refs.length ? refs : null, { minimalPrompt: buildMinimalPhotoPrompt(lead, { kind, cast: multi ? cast : null }) });
     if (out && out.degraded && out.degraded !== "site-no-ref") toast(out.degraded === "softened" ? "审核不让真人照片配酒/烟/刀，画面里换掉了" : "审核挡了两次，这张只拍了人像、没带场景");
@@ -20484,7 +20485,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const cast = castIds.map(id => id === "me" ? { ...meSubject(null, meName, null), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX);
     const shotTx = String((d && d.shot) || "").trim();
     // 旅行穿出门的衣服（她 2026-12-01「旅行平行人生电影本来也不应该用自己的衣柜吧」）：不拿衣柜、不套此刻穿着，穿这一站写好的那身
-    const blob = await castShotBlob(camApplyWear(cast.map(x => ({ ...x, closet: "" })), camWithLock(camWearOf(d), trip.wearLock, uName)), camShotScene(scene, shotTx), { kind: kind === "other" ? "other" : "self", costume: true, popts: { closet: "", ...camShotOpts(shotTx) } });
+    const blob = await castShotBlob(camApplyWear(cast.map(x => ({ ...x, closet: "" })), camWithLock(camWearOf(d), trip.wearLock, uName)), camShotScene(scene, shotTx), { kind: kind === "other" ? "other" : "self", costume: true, keepHair: true, popts: { closet: "", ...camShotOpts(shotTx) } });
     const style = pickStyle && styles.some(x => x.id === d.style) ? d.style : "";
     if (trip.remember) {
       const who = ids.slice();
@@ -21182,13 +21183,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     work: { zh: "打一天工", go: "要去打一天工", plan: "place 打什么工、在哪（一份具体的工作，咖啡店员、花店、游乐园、灯塔看守、他那个世界里的活儿都行，一句）；sub 老板和同事是什么人（一句）；looks 是这份工的工作服；",
       first: "早上第一天上岗，换上工作服", side: "side 是这时候一个客人或者同事说的一句", sideZh: "旁边有人说",
       nexts: "这一天接下来发生什么，时间往后走：忙起来、出岔子、闲下来、快下班", photo: "实拍照片，在干这份工：工作服、店里或者工作的地方、手上在忙的事", wrap: "下班以后写给她的，这一天学会了什么、搞砸了什么" },
-    opera: { zh: "戏班", go: "要登台唱一出戏", plan: "place 在哪个戏班、哪个剧场（一句）；sub 唱哪一出、演里面哪个角色、什么行当（一句，京剧、昆曲、越剧、粤剧……都行）；looks 是这个角色的行头和戏妆（头面、戏服、脸上的妆，照这出戏和行当来，两三句）；",
+    opera: { hairFree: true, zh: "戏班", go: "要登台唱一出戏", plan: "place 在哪个戏班、哪个剧场（一句）；sub 唱哪一出、演里面哪个角色、什么行当（一句，京剧、昆曲、越剧、粤剧……都行）；looks 是这个角色的行头和戏妆（头面、戏服、脸上的妆，照这出戏和行当来，两三句）；",
       first: "开场前在后台上妆、勒头、穿行头", side: "side 是台下一个戏迷的一句", sideZh: "台下戏迷说", costumeAll: true, cosplay: true,
       nexts: "候场、台上唱到哪一段、出了什么岔子、谢幕、卸妆，照这一出走到哪儿了来想", photo: "实拍照片，戏曲演出：后台的镜子和行头箱，或者台上的灯和布景；行头、头面、戏妆照这出戏还原，脸还是本人", wrap: "卸了妆以后写给她的" },
-    award: { zh: "颁奖典礼", go: "入围了一个奖，要去颁奖典礼", plan: "place 什么奖、第几届、在哪（电影节、音乐奖、文学奖、体育颁奖，他那个世界的奖也行，一句）；sub 入围的是什么（作品或者表现，一句）；looks 是红毯的礼服；",
+    award: { hairFree: true, zh: "颁奖典礼", go: "入围了一个奖，要去颁奖典礼", plan: "place 什么奖、第几届、在哪（电影节、音乐奖、文学奖、体育颁奖，他那个世界的奖也行，一句）；sub 入围的是什么（作品或者表现，一句）；looks 是红毯的礼服；",
       first: "走红毯", side: "side 是一条媒体通稿或者热搜词条", sideZh: "媒体说", costumeAll: true, secret: true,
       nexts: "红毯、台下等、宣布结果、上台或者鼓掌、庆功宴或者散场，照走到哪儿了来想", photo: "实拍照片，颁奖典礼：红毯的闪光灯、台下的座位、舞台的光，穿的是红毯礼服", wrap: "典礼结束以后写给她的" },
-    shoot: { zh: "约拍", go: "被一个摄影师约拍一组", plan: "place 摄影师是谁、什么风格、在哪拍（一句：比如胶片街拍、废墟、水下、黑白棚拍、海边，每次不一样）；sub 这一组的主题（一句）；looks 是这一组的造型；",
+    shoot: { hairFree: true, zh: "约拍", go: "被一个摄影师约拍一组", plan: "place 摄影师是谁、什么风格、在哪拍（一句：比如胶片街拍、废墟、水下、黑白棚拍、海边，每次不一样）；sub 这一组的主题（一句）；looks 是这一组的造型；",
       first: "跟摄影师见面、试光", side: "side 是摄影师的拍摄手记：这一张怎么打的光、为什么这么拍", sideZh: "摄影手记", costumeAll: true,
       nexts: "换个景、换个姿势或者情绪、摄影师临时起意、天光变了", photo: "实拍照片，摄影师的个人作品：照这位摄影师的风格，光和构图讲究", wrap: "拍完以后写给她的" }
   };
@@ -21241,7 +21242,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const wear = (x.looks || []).filter(y => y.look);
     if (wear.length) cast = camApplyWear(cast.map(y => wear.some(w => w.who && y.name && (w.who.indexOf(y.name) >= 0 || y.name.indexOf(w.who) >= 0)) ? ({ ...y, closet: "", outfit: "", photoOutfit: "" }) : y), wear.map(y => ({ who: y.who, outfit: (S.cosplay ? "cos " : "") + y.look })));
     return await castShotBlob(cast, camShotScene("「" + x.title + "」（" + x.place + "）：" + camT(dn.scene) + "。" + S.photo + "。", camT(dn.shot)),
-      { kind: cast.length > 1 ? "group" : "other", costume: !!wear.length, popts: Object.assign({ cinematic: true }, wear.length ? { closet: "" } : {}, S.cosplay ? { cosplay: true } : {}, camShotOpts(camT(dn.shot))) });
+      { kind: cast.length > 1 ? "group" : "other", costume: !!wear.length, keepHair: !S.hairFree, popts: Object.assign({ cinematic: true }, wear.length ? { closet: "" } : {}, S.cosplay ? { cosplay: true } : {}, camShotOpts(camT(dn.shot))) });
   };
   const seriesWrap = async (x) => {
     const S = SERIES[x.kind], ids = serIds(x), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;

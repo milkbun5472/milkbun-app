@@ -45,5 +45,11 @@ test("出 cos 默认他自己去，你选了才跟着；旧的那几趟照旧带
 test("发型那一句放最前面；穿戏服的照片都放开发型（群里 2026-12-05「发型还是用的参考图」「穿越到别的时代发型还是现代」）", () => {
   assert.match(eng, /parts\.unshift\("【先看这一句·cos】/); assert.match(eng, /每个人照这身画，发型发色以这里为准：/);
   assert.match(eng, /else if \(opts && opts\.hairFree\) parts\.unshift\("【先看这一句·发型】/);
-  assert.match(app, /\.\.\.\(o\.costume \? \{ hairFree: true \} : \{\}\), \.\.\.\(o\.popts \|\| \{\}\)/);
+  assert.match(app, /\.\.\.\(o\.costume && !o\.keepHair \? \{ hairFree: true \} : \{\}\), \.\.\.\(o\.popts \|\| \{\}\)/);
+});
+test("只锁衣服的（旅行整趟一身、寻物觅食打工）发型照旧跟参考照（她 2026-12-05「另外几个换发型换衣服的弄了吗」）", () => {
+  assert.match(app, /\.\.\.\(o\.costume && !o\.keepHair \? \{ hairFree: true \} : \{\}\)/);
+  assert.match(app, /costume: true, keepHair: true, popts: \{ closet: "", \.\.\.camShotOpts\(shotTx\) \}/);
+  assert.match(app, /keepHair: !S\.hairFree/);
+  for (const k of ["opera", "award", "shoot"]) assert.ok(app.includes("    " + k + ": { hairFree: true, zh: "), k);
 });
