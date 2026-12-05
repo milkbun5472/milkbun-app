@@ -830,9 +830,9 @@
   const GAME_SETUP_OPTS = {
     loveletter: [
       { key: "llTheme", label: "这副牌里是哪些人", def: "palace", options: [{ key: "palace", zh: "宫廷" }, { key: "office", zh: "公司" }, { key: "school", zh: "校园" }, { key: "world", zh: "TA的世界" }],
-        hint: function (v) { return v === "world" ? "开局时照上桌角色的人设和世界书，给八种牌各起一个那个世界里的名字（一次调用）；牌的数值和本事不变。" : "只换牌上的名字，数值和本事都一样。"; } },
+        hint: function (v) { return v === "world" ? "开局时照上桌角色的人设和世界书，给两派各起一个叫法、十六种牌各起一个那个世界里的名字（一次调用）；牌的数值和本事不变。" : "只换牌上的名字，数值和本事都一样。"; } },
       { key: "llGoal", label: "攒几封信算赢", def: "std", options: [{ key: "std", zh: "标准" }, { key: "quick", zh: "短局" }],
-        hint: function (v) { return v === "quick" ? "谁先拿到 3 封就赢，三五轮打完。" : "两人先到 6 封、三人 5 封、四人 4 封。"; } }
+        hint: function (v) { return v === "quick" ? "谁先拿到 3 封就赢，三五轮打完。" : "两人先到 5 封，三四人先到 4 封。"; } }
     ]
   };
   // 上次那桌（她 2026-10-11）：每个游戏最后一次开局的配置，开局页一键照搬
