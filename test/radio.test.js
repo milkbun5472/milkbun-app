@@ -76,5 +76,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/kind === "radioshare"\) return RadioShareCard/.test(src("js/components.js")) && /kind: "radioshare"/.test(app), "发到聊天：卡片在 components 里画（电台是懒装的）");
   assert.ok(/const chunkOf = x =>/.test(RS) && !/WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" \} \},\s*sg\.kind === "song"/.test(RS), "长句在逗号处切开，正面不再截断");
   assert.ok(/bgSong\.current = sg\.song\.id/.test(RS), "电台放的歌放到头就停，不跟着单曲循环");
+  assert.ok(/const playFrom = i => \{ setAuto\(true\); autoRef\.current = true; playAt\(i\); \}/.test(RS) && /ctl\(IcNext\(24\), \(\) => playFrom\(/.test(RS), "点一段、上一段下一段都从那儿顺着往下播，念完不会停在原地");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
