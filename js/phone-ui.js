@@ -4487,7 +4487,7 @@ function callGlyph(kind, color) {
     h("path", Object.assign({ key: "b", d: "M5.4 19.2c0-3.4 3-5.6 6.6-5.6s6.6 2.2 6.6 5.6" }, P))]);
 }
 const CALL_RED = "#ff3b30";
-function PhoneCallsView({ d, char, t, onBack, onRefresh, refreshing, onPeek, drive }) {
+function PhoneCallsView({ d, char, t, onBack, onRefresh, refreshing, onPeek, drive, onCallHim }) {
   const [tab, setTab] = useState("calls");
   const [open, setOpen] = useState(null);
   // ── 「看TA玩」驱动（第五批）。drive 不在时这一屏一个像素都没变 ──
@@ -4587,7 +4587,11 @@ function PhoneCallsView({ d, char, t, onBack, onRefresh, refreshing, onPeek, dri
   const peoplePage = h("div", null,
     me.number ? h("div", { "data-wk": "block", style: { background: "#fff", borderRadius: 14, padding: "14px 16px", marginBottom: 14 } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: CALL_DIM } }, T("他的号码")),
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: CALL_INK, marginTop: 5 } }, me.number)) : null,
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: CALL_INK, marginTop: 5 } }, me.number),
+      onCallHim ? h("div", { className: "flex", style: { gap: 8, marginTop: 12 } }, ["voice", "video"].map(m => h("button", { key: m, "data-wk": "pcallhim", "data-part": m,
+        onClick: () => onCallHim(m), className: "flex-1 active:opacity-60",
+        style: { padding: "10px 0", borderRadius: 11, background: m === "voice" ? "#34c759" : "#f1f1f4", color: m === "voice" ? "#fff" : CALL_INK, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } },
+        m === "voice" ? "打给他" : "视频"))) : null) : null,
     freq.length ? h("div", null, secLabel("常联系"),
       groupCard(freq.map((x, i) => h("div", { key: i, style: { padding: "13px 14px", borderTop: i ? "1px solid #f1f1f4" : "none" } },
         h("div", { className: "flex items-baseline justify-between", style: { gap: 10 } },
@@ -5039,7 +5043,7 @@ function renderPhoneModule(key, d, ctx) {
   }, tier === "hidden" ? T("摆到 TA 面前 · 这是他藏起来的") : tier === "open" ? "转发给 TA" : T("转发给 TA · 他会知道你翻了手机")) : null;
   if (key === "wechat") return h(WeChatViewFull, { d, char, t, profile: ctx.profile, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, drive: ctx.drive, onSendAs: ctx.onSendAs, onTransferAs: ctx.onTransferAs, onTfReplyAs: ctx.onTfReplyAs, onShopAs: ctx.onShopAs, transferPeers: ctx.transferPeers, sendAsWaiting: ctx.sendAsWaiting, onRemark: ctx.onRemark, onDelFriend: ctx.onDelFriend, onDissolve: ctx.onDissolve, onBlockFriend: ctx.onBlockFriend });
   if (key === "notes") return h(StickyView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek });
-  if (key === "calls") return h(PhoneCallsView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek });
+  if (key === "calls") return h(PhoneCallsView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek, onCallHim: ctx.onCallHim });
   if (key === "browser") return h(BrowserView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek });
   if (key === "shopping") return h(ShoppingView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek, monthStats: (ctx.monthStats || {})["shopping"] });
   if (key === "takeout") return h(TakeoutView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek, monthStats: (ctx.monthStats || {})["takeout"] });
@@ -5265,6 +5269,7 @@ function PhoneCarry({
   weekAt,
   lastAll,
   onPeek,
+  onCallHim,
   onDrawPhoto,
   onPhotoEdit,
   drawingPhoto,
@@ -5896,6 +5901,8 @@ function PhoneCarry({
     onBlockFriend: onBlockFriend ? (ch, name, undo) => onBlockFriend(ch, name, undo) : null,
     // 偷看转发：手机里的东西只有【转发了】才进TA的上下文（她 2026-08-29 定的）
     onPeek: pk => onPeek && onPeek(char, pk),
+    // 在他手机「电话」里真打给他（她 2026-12-05）：走单聊那个通话，只是他知道是打的手机号
+    onCallHim: onCallHim && !drive ? m => onCallHim(char, m) : null,
     // 相册里【我收着的】那几张可以真画出来（v59.59）。drawing 存的是正在画的那张
     // 的指纹，不是 true/false——同屏两张的按钮不能一起转圈。
     onDrawPhoto: (photo, key, override) => onDrawPhoto && onDrawPhoto(char, photo, key, override),
