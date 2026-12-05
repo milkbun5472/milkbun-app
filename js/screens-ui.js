@@ -17154,17 +17154,17 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
             const hm = ts => { const d = new Date(typeof vclockMap === "function" ? vclockMap(ts, partner.id) : ts); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
             const side = (who, ch, on, line) => h("div", { "data-wk": "usduoside", "data-who": who, "data-on": on ? "1" : "0", className: "flex items-center", style: { flex: 1, minWidth: 0, gap: 8, flexDirection: who === "me" ? "row-reverse" : "row", textAlign: who === "me" ? "right" : "left" } },
               h("div", { style: { position: "relative", flexShrink: 0, borderRadius: 999, padding: 2, background: on ? fg : "transparent", opacity: on ? 1 : .55, transition: "all .3s" } },
-                h("div", { style: { borderRadius: 999, padding: 1.5, background: soft } }, h(Avatar, { character: ch, size: 30, radius: 999 }))),
-              h("div", { className: "min-w-0" },
-                h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: on ? fg : t.fog } }, on ? (who === "me" ? "你" : "TA") + act + "了" : (who === "me" ? "你" : "TA") + "还没" + act),
-                h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, line)));
-            return h("div", { "data-wk": "usduo", "data-both": duo.bothToday ? "1" : "0", style: { marginTop: 14, padding: "11px 12px 10px", borderRadius: 18, background: soft, border: "1px solid " + (duo.bothToday ? fg : "transparent"), transition: "border-color .3s" } },
+                h("div", { style: { borderRadius: 999, padding: 1, background: soft } }, h(Avatar, { character: ch, size: 24, radius: 999 }))),
+              // 底下那行小字拿掉了（她 2026-12-05「打卡下面那行小字可以删了」），几点来的放进 title，长按看得到
+              h("div", { className: "min-w-0", title: line },
+                h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: on ? fg : t.fog, whiteSpace: "nowrap" } }, on ? (who === "me" ? "你" : "TA") + act + "了" : (who === "me" ? "你" : "TA") + "还没" + act)));
+            return h("div", { "data-wk": "usduo", "data-both": duo.bothToday ? "1" : "0", style: { marginTop: 12, padding: "7px 10px 6px", borderRadius: 14, background: soft, border: "1px solid " + (duo.bothToday ? fg : "transparent"), transition: "border-color .3s" } },
               h("div", { className: "flex items-center", style: { gap: 8 } },
                 side("ta", paChar, !!duo.hisTs, duo.hisTs ? hm(duo.hisTs) + " 来过" : "今天还没跟你说过话"),
-                h("div", { "data-wk": "usduomid", style: { flexShrink: 0, width: 30, height: 30, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", background: duo.bothToday ? fg : mid, transform: duo.bothToday ? "scale(1.08)" : "none", transition: "all .3s" } },
-                  duo.bothToday ? (hr ? h("span", { style: { color: "#fff", fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1 } }, "✓") : relMark(13, "#fff")) : h("span", { style: { width: 6, height: 6, borderRadius: 999, background: fg, opacity: .5 } })),
+                h("div", { "data-wk": "usduomid", style: { flexShrink: 0, width: 22, height: 22, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", background: duo.bothToday ? fg : mid, transform: duo.bothToday ? "scale(1.08)" : "none", transition: "all .3s" } },
+                  duo.bothToday ? (hr ? h("span", { style: { color: "#fff", fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1 } }, "✓") : relMark(10, "#fff")) : h("span", { style: { width: 6, height: 6, borderRadius: 999, background: fg, opacity: .5 } })),
                 side("me", myChar, sweetDone, sweetDone ? "今天" + act + "过了" : "点上面那颗")),
-              h("div", { "data-wk": "usduostreak", style: { marginTop: 8, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: duo.streak ? fg : t.fog } },
+              h("div", { "data-wk": "usduostreak", style: { marginTop: 4, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: duo.streak ? fg : t.fog } },
                 duo.bothToday ? (duo.streak > 1 ? "连着 " + duo.streak + " 天，你俩都" + act + "了" : "今天你俩都" + act + "了，" + (hr ? hr.val : "甜蜜值") + "多 +0.5")
                   : duo.streak ? "已经连着 " + duo.streak + " 天都" + act + "了，今天也别断" : "两个人都" + act + "的那天，" + (hr ? hr.val : "甜蜜值") + "多 +0.5"));
           })() : null,
