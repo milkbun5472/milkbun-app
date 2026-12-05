@@ -88,9 +88,9 @@
     return [
       "【这是一篇番外】你亲手给" + me + "写一篇番外：不是你们真发生过的事，是另一种可能里的你们。由你执笔，文字是你的手笔、你的偏好。",
       // 站位（她 2026-12-05「番外对话说出来的话有点奇怪」）：runProbe 的 voice 开场白是「你正拿着手机打字、该回两个字就两个字」，
-      //   那是聊天的站位；写小说时台词会被带成发消息的腔调，还会把真实聊天里的口头禅、梗搬进另一个世界。这里把站位说清楚
+      //   那是聊天的站位；写小说时台词会被带成发消息的腔调。这里把站位说清楚（梗和口头禅她要带：「聊天里的梗口头禅那些可以带」）
       "【这一次是写小说，不是发消息】上面「拿着手机打字」那层是你平时聊天的样子，这一次不适用：你是坐下来写一篇故事的人。故事里的台词，是那个场景里的人当面说出口的话——" +
-        "按小说对白写：放在当时的处境、身份和时代里，有来有回，带着动作和停顿；别写成手机消息的腔调，也别把你们平时聊天里的口头禅、梗、称呼原样搬进去，除非这个梗本来就要。人还是那个人，说话的底子照人设。",
+        "按小说对白写：放在当时的处境、身份和时代里，有来有回，带着动作和停顿；别写成手机消息那种短促的腔调。你们平时聊天里的梗、口头禅、称呼可以带进来，那是你们俩的东西——放进这个故事的处境里用。人还是那个人，说话的底子照人设。",
       "【她给的梗和设定（照这个写，设定里写明的规则一律守住）】\n" + S(st.prompt || "没有指定，你自己挑一个你想写给她看的。"),
       st.setting ? "【世界／背景】" + S(st.setting) : "",
       "【出场的人】" + (st.withMe ? me + "（就是她本人）、" : "") + w + (cast ? "，还有下面这几位（人设整份照着写，别写走样）：\n\n" + cast : ""),
@@ -146,14 +146,14 @@
     const isOpen = (k, i) => qq || who ? true : (k in openM ? openM[k] : i === 0);
     const cover = (st, i) => { const c = charOf(st.writerId), [band, label] = COVERS[(st.ts || i) % COVERS.length];
       return h("button", { key: st.id, "data-wk": "biecesheet", "data-status": st.status || "done", onClick: () => { setOpenId(st.id); setView("read"); }, className: "active:opacity-80",
-        style: { position: "relative", aspectRatio: "3 / 4", borderRadius: "3px 8px 8px 3px", background: band, overflow: "hidden", textAlign: "left", padding: 0,
+        style: { position: "relative", aspectRatio: "3 / 4", borderRadius: "3px 8px 8px 3px", background: band, overflow: "hidden", textAlign: "left", padding: "13% 9% 7% 16%", display: "flex", flexDirection: "column", gap: 8,
           boxShadow: "inset 7px 0 0 rgba(0,0,0,.10), inset 8px 0 0 rgba(255,255,255,.18), 0 10px 16px -10px rgba(40,30,20,.55)" } },
         // 封面上贴的那张小签：题目、一句话
-        h("div", { style: { position: "absolute", left: "16%", right: "9%", top: "13%", padding: "10px 9px 9px", background: label, borderRadius: 2, boxShadow: "0 1px 2px rgba(0,0,0,.12)" } },
+        h("div", { style: { flex: "1 1 auto", minHeight: 0, overflow: "hidden", padding: "10px 9px 9px", background: label, borderRadius: 2, boxShadow: "0 1px 2px rgba(0,0,0,.12)" } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(14), color: "#3b3129", lineHeight: 1.4, wordBreak: "break-all", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } },
             st.status === "writing" ? "正在写…" : st.status === "fail" ? "没写成" : tx(st.title || "无题")),
           st.gist ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: "#7a6b5e", lineHeight: 1.55, marginTop: 5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } }, tx(st.gist)) : null),
-        h("div", { className: "flex items-center", style: { position: "absolute", left: "16%", right: "9%", bottom: "7%", gap: 6 } },
+        h("div", { className: "flex items-center", style: { flexShrink: 0, gap: 6 } },
           c ? h(Avatar, { character: c, size: 20, radius: 999 }) : null,
           h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(10.5), color: "rgba(255,255,255,.92)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (c ? c.name : "") + " · " + dayOf(st.ts)),
           st.memId ? h("span", { title: "记在 TA 的记忆里", style: { width: 6, height: 6, borderRadius: 999, background: "#fff", opacity: .85 } }) : null)); };
