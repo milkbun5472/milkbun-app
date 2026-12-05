@@ -5,7 +5,7 @@ test("寻物、觅食、打一天工、戏班、颁奖典礼、约拍：一个�
   assert.match(st, /function CameraSeries\(props\)/); assert.match(st, /window\.CameraSeries = CameraSeries;/); assert.match(st, /const SERIES_UI = \{/);
   assert.match(app, /const SERIES = \{/);
   for (const k of KINDS) {
-    assert.ok(new RegExp("\\b" + k + ": \\{ zh: ").test(app), "app " + k); assert.ok(new RegExp("\\b" + k + ": \\{ zh: ").test(st), "ui " + k);
+    assert.ok(new RegExp("\\b" + k + ": \\{ (hairFree: true, )?zh: ").test(app), "app " + k); assert.ok(new RegExp("\\b" + k + ": \\{ zh: ").test(st), "ui " + k);
     assert.ok(cam.includes('props.onSeriesPlan && ["' + k + '", '), "hub " + k); assert.ok(trip.includes("ser_" + k + ": {"), "theme " + k);
   }
   for (const f of ["onSeriesPlan", "onSeriesShot", "onSeriesReshoot", "onSeriesWrap"]) { assert.ok(cam.includes(f + ": props." + f), f); assert.ok(st.includes("props." + f), f); }
