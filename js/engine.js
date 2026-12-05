@@ -8531,7 +8531,15 @@ function ttsDefaultVoice(a) {
   if (a.provider === "openai") return a.oaVoice || "alloy";
   return "female-shaonv";
 }
-function saveTtsApi(c) { const clean = Object.assign(loadTtsApi(), c || {}); try { localStorage.setItem("x_ttsApi", JSON.stringify(clean)); } catch (e) {} return clean; }
+// 原来写不进去（本地空间满了）也一声不吭，页面上看着填好了、返回再进来就是空的（群友 2026-12-05「返回就没了」）：写完读回来核一次，没存上就说
+let _ttsSaveWarnAt = 0;
+function saveTtsApi(c) {
+  const clean = Object.assign(loadTtsApi(), c || {}), raw = JSON.stringify(clean);
+  let ok = false; try { localStorage.setItem("x_ttsApi", raw); ok = localStorage.getItem("x_ttsApi") === raw; } catch (e) {}
+  if (!ok && Date.now() - _ttsSaveWarnAt > 8000) { _ttsSaveWarnAt = Date.now();
+    try { window.__toast && window.__toast("语音设置没存上：这台设备的本地空间多半满了。先去 设置 → 数据 → 导入与导出 → 导出全部数据 存一份，再去 设置 → 数据 → 本地空间 看谁占地方、腾出来"); } catch (e) {} }
+  return clean;
+}
 // 真声通话的耳朵：书房 Mac 上的 whisper 识别服务（voice-live），带门锁 token。
 // 只存地址和门锁，不是模型密钥；留空=真声档不出现，零膨胀。
 function loadVoiceEars() {
