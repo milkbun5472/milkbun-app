@@ -296,6 +296,13 @@
           if (runRef.current !== run) return;
           if (k >= list.length) { next(); return; }
           setSent(k);
+          // 念这句的时候先把下一句合成好（她 2026-12-05「边播边合成下一句」）；这一段最后一句时，顺着播就先备下一段的第一句
+          try {
+            if (typeof ttsWarm === "function") {
+              if (k + 1 < list.length) ttsWarm(list[k + 1], host.voiceId);
+              else if (autoRef.current) { const n2 = segs[i + 1], h2 = n2 && n2.kind !== "song" ? hostOf(n2.who) : null; if (n2 && h2 && h2.voiceId && readable(show, n2)) { const f2 = sentencesOf(readText(show, n2))[0]; if (f2) ttsWarm(f2, h2.voiceId); } }
+            }
+          } catch (e) {}
           tp.toggle("rd" + i + "_" + k, list[k], host.voiceId, undefined, () => { if (runRef.current === run) setTimeout(() => say(k + 1), 60); });
         };
         say(0);
