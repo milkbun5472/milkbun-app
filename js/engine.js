@@ -7388,7 +7388,7 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   if (cosplay) {
     const _cosWho = ((multi && Array.isArray(cast) ? cast : [char]) || []).map(x => ({ n: String((x && (x.name || x.remark)) || "").trim(), o: String((x && (x.outfit || x.photoOutfit)) || "").trim() })).filter(x => x.n && /^cos /.test(x.o));
     parts.unshift("【先看这一句·cos】参考照只用来认脸（五官、脸型）。这一张是 cosplay：发型、发色、刘海、发饰、瞳色全照 cos 的那个角色画，参考照里本人的发型发色一律不照。"
-      + (_cosWho.length ? "每个人照这身画，发型发色以这里为准：" + _cosWho.map(x => "「" + x.n + "」" + x.o.slice(0, 160)).join("；") + "。" : "") + "\n");
+      + (_cosWho.length ? "cos 的就是写着的那个角色本人，不是同一部作品里别的角色。每个人照这身画，发型发色以这里为准：" + _cosWho.map(x => "「" + x.n + "」" + x.o.slice(0, 160)).join("；") + "。" : "") + "\n");
   }
   else if (opts && opts.hairFree) parts.unshift("【先看这一句·发型】参考照只用来认脸（五官、脸型、发色）。这一张的发型（长短、束法、刘海）照这一张的年代、世界和角色来，比如古代就束发或留长发；参考照里他平时那个发型这张不照。\n");
   // opts.lead：管【整张图长什么样】的那一句（胶片条三格、四宫格）放在最前面——

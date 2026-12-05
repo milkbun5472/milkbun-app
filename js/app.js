@@ -21088,7 +21088,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const ids = cosIds(cs);
     let cast = camInFrame((cs.meGo !== false) ? ids.concat(["me"]) : ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
     // cos 那身照原作；她跟着逛，穿她自己的（不套 cos）
-    cast = camApplyWear(cast.map(x => x.id === "me" ? x : ({ ...x, closet: "", outfit: "", photoOutfit: "" })), (cs.cos || []).map(x => ({ who: x.who, outfit: "cos " + (x.from ? x.from + "里的" : "") + x.as + "：" + x.look })));
+    cast = camApplyWear(cast.map(x => x.id === "me" ? x : ({ ...x, closet: "", outfit: "", photoOutfit: "" })), (cs.cos || []).map(x => ({ who: x.who, outfit: "cos " + x.as + (x.from ? "（出自" + x.from + "）" : "") + "：" + x.look })));   // 角色名在前（她 2026-12-05：cos 格琳达，作品名「魔法坏女巫」排在前面，画成了绿皮的坏女巫）
     const scene = dn.at === "out"
       ? "cos 外景大片：" + camT(dn.scene) + "。这是一张实拍的 cosplay 外景大片，照原作的场景找的景，光和构图像电影画面、复刻原作的感觉；服装、假发的发型发色、发饰、美瞳的瞳色、妆和道具照原作还原；cos 的人脸还是本人的脸，认得出来。"
       : "漫展「" + cs.con + "」的场照：" + camT(dn.scene) + "。这是一张实拍的漫展场照：真人 cosplay，服装、假发的发型发色、发饰、美瞳的瞳色、妆和道具照原作还原，场馆里的人和摊位在背景里；cos 的人脸还是本人的脸，认得出来。";
