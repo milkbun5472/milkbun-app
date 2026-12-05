@@ -996,7 +996,7 @@ const APP_ROUTE_APPS = Object.freeze([
   { key: "forum", zh: "论坛", pre: ["论坛"] },
   { key: "live", zh: "直播与刷视频", pre: ["直播", "刷视频", "网友提问"] },
   { key: "anon", zh: "匿名箱", pre: ["匿名"] },
-  { key: "stamps", zh: "邮票册", pre: ["集邮"] },
+  { key: "stamps", zh: "邮票册", pre: ["集邮", "邮票"] },
   { key: "camera", zh: "相机", pre: ["相机", "旅行", "照相馆"] },
   { key: "collage", zh: "拼贴、漫画与表情包", pre: ["拼贴", "聊天变漫画", "封面上的字", "表情包"] },
   { key: "fanfic", zh: "同人文", pre: ["同人"] },
