@@ -13185,7 +13185,11 @@ async function runProbeInner(p, ctx, probe) {
   const _voiceLayers = (probe.voice || probe.voiceThought || probe.voiceScene) && !ctx.notRoleplay
     ? "\n\n" + PERSONA_REGISTER_ANCHOR + (_bundle.indexOf(WHOLE_CARD_RULE) < 0 ? "\n\n" + WHOLE_CARD_RULE : "") : "";
   // probe.prose：这一次写的是成段的第三人称叙事（相机短篇、邮票卡面剧情……），带上描写那份反八股；probe.plan：替她排的东西，带上平常话那份。只在这一处接
-  const _proseLayers = (probe.prose && !ctx.notRoleplay ? "\n\n" + NARRATIVE_ANTI_CLICHE : "") + (probe.plan ? "\n\n" + PLAN_PLAIN_RULE : "");
+  // probe.story：写的是一整篇故事（别册番外）。跟小剧场／同人文吃同一个底座里【runProbe 还没带的那两份】：
+  //   线下叙事的自然生成准则、亲密场景反模板（她 2026-12-05 贴来一篇番外，床戏那段整段是模板词——那一份根本没发）。
+  //   人设优先、去人机味、角色卡准则、语气锚 bundle 和 voice 那层已经带了，不再发第二遍（同一段说两遍，两遍都变淡）
+  const _storyLayers = probe.story && !ctx.notRoleplay ? "\n\n" + OFFLINE_NARRATIVE_RUNTIME + "\n\n" + INTIMATE_ANTI_CLICHE : "";
+  const _proseLayers = (probe.prose && !ctx.notRoleplay ? "\n\n" + NARRATIVE_ANTI_CLICHE : "") + _storyLayers + (probe.plan ? "\n\n" + PLAN_PLAIN_RULE : "");
   const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + _proseLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + (ctx.notRoleplay ? "" : probeBiLine(ctx.char, probe)) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
   // 她 2026-08-29：「全部 token 放开」。天花板不是预付款——按次计费下给大不多花一分钱，
   // 给小了只会截断正文，思考型模型的推理也从这里扣。默认 2600 是历史遗留，

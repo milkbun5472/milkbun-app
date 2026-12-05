@@ -37,7 +37,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   // 接线
   const app = src("js/app.js");
   assert.ok(/screen === "biece"\) body = h\(window\.BieceApp/.test(app), "路由");
-  assert.ok(/tag: "biece"/.test(app) && /voice: true, prose: true/.test(app), "角色执笔：走 runProbe 的 voice＋prose");
+  assert.ok(/tag: "biece"/.test(app) && /voice: true, prose: true, story: true/.test(app) && /probe\.story && !ctx\.notRoleplay \? "\\n\\n" \+ OFFLINE_NARRATIVE_RUNTIME \+ "\\n\\n" \+ INTIMATE_ANTI_CLICHE/.test(src("js/engine.js")), "角色执笔：走 runProbe 的 voice＋prose");
   assert.ok(/onRemember: st =>/.test(app) && /onForget: st =>/.test(app) && /tags: \["番外"\]/.test(app), "进不进记忆两头都接上");
   assert.ok(/data-lazy="biece"/.test(src("index.html")), "懒加载");
   assert.ok(/biece: \{ kind: "app", zh: "别册"/.test(src("js/components.js")) && /placeNewAppOnce\(st, "biece", "fanfic"/.test(src("js/components.js")), "主屏图标，老用户放进脑洞");

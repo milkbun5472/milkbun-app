@@ -41291,7 +41291,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const lt = String(memories[c.id] || "").trim(), ml = pick.length ? formatMemLib(pick) : "";
         return { name: c.name, brief: String(c.persona || ""), mem: [lt && "长期记忆：" + lt, ml].filter(Boolean).join("\n") };
       });
-      return runProbe(apiFor(w.id), ctxFor(w), { voice: true, prose: true, tag: "biece", logLabel: "别册·番外",
+      return runProbe(apiFor(w.id), ctxFor(w), { voice: true, prose: true, story: true, tag: "biece", logLabel: "别册·番外",
         instruction: instruction(st, { userName: userName(profile), writerName: w.name, cast }), schemaHint: window.BieceKit.SCHEMA });
     },
     // 进不进记忆由她定（她 2026-12-05「可以选进不进记忆」）：记成「给她写过这样一篇番外」，不当成真发生过
