@@ -36,5 +36,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/idbImgPut\(key, blob\)/.test(RS) && /"img_radio_"/.test(RS) && /useIdbImgUrl\(k \|\| null\)/.test(RS), "节目照存图库、照 img_ 那一种读");
   assert.ok(/"data-wk": "radioline"/.test(RS) && /sentencesOf\(/.test(RS), "正面只显示正在念的那一句");
   assert.ok(/ttsWarm\(list\[k \+ 1\], host\.voiceId\)/.test(RS), "念这句时先合成下一句");
+  assert.ok(/patchEp\(ep\.id, \(\) => \(\{ img: key \}\)\)/.test(RS) && /const pic = ep\.img \|\| show\.img/.test(RS), "每一期能单独画一张，画过就用这一期的");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

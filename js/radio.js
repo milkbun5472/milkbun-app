@@ -119,7 +119,7 @@
         recent.length ? h(React.Fragment, null, sec("最近播放"),
           h("div", { className: "flex overflow-x-auto", style: { gap: 12, margin: "0 -20px", padding: "0 20px 4px" } }, recent.map(e => { const s = d.shows.find(x => x.id === e.showId);
             return h("button", { key: e.id, "data-wk": "radiorecent", onClick: () => setView({ v: "ep", id: e.id }), className: "active:opacity-80", style: { flexShrink: 0, width: 96, textAlign: "left" } },
-              h(Tile, { show: s, charOf, size: 96 }),
+              h(Tile, { show: s, charOf, size: 96, img: e.img }),
               h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.ink, marginTop: 6, lineHeight: 1.35, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, tx(e.title || s.name))); }))) : null,
         sec("我的节目", d.shows.length ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog } }, d.shows.length + " 档") : null),
         h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "16px 12px" } },
@@ -144,15 +144,16 @@
     return url ? h("img", { src: url, alt: "", style: Object.assign({ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }, style) }) : null;
   }
   // 方台标：画过节目照就是那张；没有就是底色＋节目名＋调频＋主持头像
-  function Tile({ show, charOf, size }) {
+  function Tile({ show, charOf, size, img }) {
+    const pic = img || (show && show.img);
     const [c1, c2] = toneOf(show), hs = ((show && show.hosts) || []).map(charOf).filter(Boolean);
     return h("div", { "data-wk": "radiotile", style: { position: "relative", width: size || "100%", aspectRatio: "1 / 1", borderRadius: 16, overflow: "hidden", background: "linear-gradient(150deg," + c1 + "," + c2 + ")", boxShadow: "0 6px 14px -8px rgba(0,0,0,.45)" } },
-      show && show.img ? h(ShowImg, { k: show.img }) : null,
-      show && show.img ? h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg,transparent 45%,rgba(0,0,0,.55))" } }) : null,
+      pic ? h(ShowImg, { k: pic }) : null,
+      pic ? h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg,transparent 45%,rgba(0,0,0,.55))" } }) : null,
       h("div", { style: { position: "absolute", left: 9, right: 9, top: 9, fontFamily: F_DISPLAY, fontSize: size ? fs(12.5) : fs(13.5), lineHeight: 1.25, color: "#fff", fontWeight: 700, textShadow: "0 1px 2px rgba(0,0,0,.25)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, show ? show.name || "无名电台" : ""),
       h("div", { className: "flex items-center", style: { position: "absolute", left: 9, right: 9, bottom: 8, gap: 4 } },
         h("span", { className: "flex-1", style: { fontFamily: "'Courier New',monospace", fontSize: fs(10.5), color: "rgba(255,255,255,.85)" } }, "FM " + freqOf(show, 0)),
-        show && show.img ? null : hs.slice(0, 2).map((c, k) => h("span", { key: c.id, style: { marginLeft: k ? -7 : 0, borderRadius: 999, boxShadow: "0 0 0 1.5px rgba(255,255,255,.7)" } }, h(Avatar, { character: c, size: 20, radius: 999 })))));
+        pic ? null : hs.slice(0, 2).map((c, k) => h("span", { key: c.id, style: { marginLeft: k ? -7 : 0, borderRadius: 999, boxShadow: "0 0 0 1.5px rgba(255,255,255,.7)" } }, h(Avatar, { character: c, size: 20, radius: 999 })))));
   }
   // ── 开一档／改一档 ──
   function ShowEdit({ chars, show, onDone }) {
@@ -220,6 +221,25 @@
     return key;
   }
 
+  // 每一期单独一张（她 2026-12-05「为啥不能每一期单独一张照」）：照这一期讲了什么画，主持在场的话锁脸
+  async function drawEp(ep, show, hosts) {
+    if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
+    const talk = (ep.segs || []).filter(x => x.kind !== "song").map(x => S(x.text)).join(" ").slice(0, 260);
+    const songs = (ep.segs || []).filter(x => x.kind === "song" && (x.song || x.want)).map(x => (x.song || x.want).title).slice(0, 4).join("、");
+    const prompt = "电台节目「" + (show.name || "") + "」这一期《" + (ep.title || "") + "》的配图。这一期聊了：" + talk + (songs ? "。放了：" + songs : "") +
+      "。画这一期最有画面感的一个场景，可以是主持" + hosts.map(c => c.name).join("、") + "在录音间里，也可以是这一期聊到的那个地方、那样东西。" +
+      hosts.map(c => c.name + "：" + S(c.appearance || "").slice(0, 140)).join("；") + "。方形构图，画面里不要任何文字、台标、水印。";
+    const refs = hosts.map(c => c.refPhoto).filter(Boolean);
+    const out = await generateSelfieImage(prompt, refs.length === hosts.length && refs.length ? refs : null, { size: "1024x1024" });
+    const blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
+    if (!blob) throw new Error("没拿到图");
+    const key = "img_radio_ep_" + ep.id + "_" + Date.now().toString(36);
+    await idbImgPut(key, blob);
+    patchEp(ep.id, () => ({ img: key }));
+    patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { face: "img" }) : x) }));
+    return key;
+  }
+
   // ── 一档节目：大台标、主持和收听、投信、录一期、往期 ──
   function ShowPage({ show, chars, charOf, props, eps, onEp }) {
     const [mail, setMail] = useState("");
@@ -267,6 +287,7 @@
     const [cur, setCur] = useState(0);
     const [auto, setAuto] = useState(false);
     const [flip, setFlip] = useState(false);     // 翻到反面看台词
+    const [drawingEp, setDrawingEp] = useState(false);
     const [list, setList] = useState(false);     // 节目单拉出来
     const autoRef = useRef(false); autoRef.current = auto;
     const songWait = useRef(null);
@@ -325,12 +346,12 @@
     const parts = sg.kind === "letter" ? String(sg.text || "").split(/\n?——\n?/) : [sg.text || ""];
     const label = sg.kind === "song" ? "正在放" : sg.kind === "letter" ? "来信 · " + (sg.from || "匿名") : (sg.who || "主持");
     // 正面：画过节目照、选了用它就显示它；不然是这一段说话那位的头像（放歌时是歌的封面）
-    const useImg = show.img && show.face !== "avatar";
+    const pic = ep.img || show.img, useImg = !!pic && show.face !== "avatar";   // 这一期画过就用这一期的，没画过用节目照
     // 正面（她 2026-12-05「正面是头像，然后说一句台词就只显示当前那一句」）：头像（或节目照／歌的封面）＋正在念的那一句
     const sents = sentencesOf(sg.kind === "letter" ? parts.slice(1).join("\n") || parts[0] : sg.text), line = sents[Math.min(sent, Math.max(0, sents.length - 1))] || "";
     const face = h("div", { style: { position: "absolute", inset: 0, borderRadius: 26, overflow: "hidden", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", background: "rgba(255,255,255,.08)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.12)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "22px 22px 18px" } },
       h("div", { style: { position: "relative", width: 164, height: 164, borderRadius: useImg ? 20 : 999, overflow: "hidden", flexShrink: 0, boxShadow: "0 14px 30px -14px rgba(0,0,0,.55)", background: "rgba(255,255,255,.12)" } },
-        useImg ? h(ShowImg, { k: show.img }) : sg.kind === "song" && sg.song && sg.song.cover ? h("img", { src: sg.song.cover, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } })
+        useImg ? h(ShowImg, { k: pic }) : sg.kind === "song" && sg.song && sg.song.cover ? h("img", { src: sg.song.cover, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } })
           : host ? h(Avatar, { character: host, size: 164, radius: 999 }) : h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.7)" } }, IcNote(48))),
       h("div", { "data-wk": "radioline", style: { marginTop: 18, minHeight: "3.4em", fontFamily: F_BODY, fontSize: fs(16.5), lineHeight: 1.7, textAlign: "center", color: "#fff", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } },
         sg.kind === "song" ? (sg.song ? sg.song.title + (sg.song.artist ? " · " + sg.song.artist : "") : sg.want ? sg.want.title + "（没搜到）" : "") : tx(line)));
@@ -349,8 +370,10 @@
         h("div", { className: "flex-1 min-w-0" },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15.5), fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, tx(ep.title || show.name)),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.65)", marginTop: 2 } }, (show.name || "") + " · " + hosts.map(c => c.name).join("、") + " · " + typeOf(show).zh)),
-        show.img ? h("button", { "data-wk": "radioface", onClick: () => patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { face: useImg ? "avatar" : "img" }) : x) })), className: "active:opacity-60",
-          style: { flexShrink: 0, minHeight: 30, padding: "0 10px", borderRadius: 999, background: "rgba(255,255,255,.14)", fontFamily: F_BODY, fontSize: fs(11.5) } }, useImg ? "换头像" : "换节目照") : null),
+        h("button", { "data-wk": "radiodrawep", onClick: () => { if (drawingEp) return; setDrawingEp(true); drawEp(ep, show, hosts).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawingEp(false)); }, className: "active:opacity-60",
+          style: { flexShrink: 0, minHeight: 30, padding: "0 10px", borderRadius: 999, background: "rgba(255,255,255,.14)", fontFamily: F_BODY, fontSize: fs(11.5) } }, drawingEp ? "在画…" : ep.img ? "重画这期" : "画这一期"),
+        pic ? h("button", { "data-wk": "radioface", onClick: () => patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { face: useImg ? "avatar" : "img" }) : x) })), className: "active:opacity-60",
+          style: { flexShrink: 0, minHeight: 30, padding: "0 10px", borderRadius: 999, background: "rgba(255,255,255,.14)", fontFamily: F_BODY, fontSize: fs(11.5) } }, useImg ? "换头像" : "换成图") : null),
       list ? h("div", { "data-wk": "radiolist", className: "flex-1 overflow-y-auto", style: { margin: "16px 14px 0", padding: "4px 8px", borderRadius: 18, background: "rgba(0,0,0,.18)" } },
         segs.map((x, i) => h("button", { key: x.id || i, "data-wk": "radioseg", "data-kind": x.kind, "data-on": cur === i ? "1" : "0", onClick: () => { playAt(i); setList(false); setFlip(true); }, className: "w-full flex active:opacity-70", style: { gap: 10, padding: "11px 6px", textAlign: "left", borderBottom: "1px solid rgba(255,255,255,.08)" } },
           h("span", { style: { flexShrink: 0, width: 20, textAlign: "center", fontSize: fs(12), color: cur === i ? "#fff" : "rgba(255,255,255,.45)" } }, kindIcon(x.kind, 16)),
@@ -388,6 +411,6 @@
   const sentencesOf = t => String(t || "").replace(/\n?——\n?/g, "\n").split(/(?<=[。！？!?…~～])\s*|\n+/).map(x => x.trim()).filter(Boolean);
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();
