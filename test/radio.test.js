@@ -33,5 +33,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const RS = src("js/radio.js");
   assert.ok(/"data-wk": "radioflip", "data-side": flip \? "back" : "front"/.test(RS) && /"data-wk": "radioscript"/.test(RS), "正在播：翻面卡，正面头像反面台词");
   assert.ok(/idbImgPut\(key, blob\)/.test(RS) && /"img_radio_"/.test(RS) && /useIdbImgUrl\(k \|\| null\)/.test(RS), "节目照存图库、照 img_ 那一种读");
+  assert.ok(/"data-wk": "radioline"/.test(RS) && /sentencesOf\(/.test(RS), "正面只显示正在念的那一句");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
