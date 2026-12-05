@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.816";
+const APP_VERSION = "v90.817";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -2659,6 +2659,14 @@ function App() {
       if (!c || !room || (roomId && room.id !== roomId) || !msg) return null;
       pChat(window.ChatRooms.chatKey(c.id, room.id), p => [...p, Object.assign({ ts: Date.now(), read: true }, msg)]);
       return room.main ? "主聊天" : (room.name || "小房间");
+    };
+    // 通知那一格配谁的头像（她 2026-12-05：「公共版和家里壳系统通知能不能显示角色头像」）。
+    // ⚠️认人只许有这一处：十几处 Notify.push 本来就各自带着 charId，与其每处再补一句
+    //   「顺手把头像也带上」（改一处漏十处），不如让通知自己拿 charId 来问。
+    //   群里说话的是成员、通知不带 charId，那一路直接递 iconRef。
+    window.__notifAvatarRef = charId => {
+      const c = charId && (charactersRef.current || []).find(x => x && x.id === charId);
+      return (c && c.avatarImage) || "";
     };
     window.__openFromNotif = (charId, screen, roomId, groupId) => {
       const c = charId && characters.find(x => x.id === charId);
@@ -15763,7 +15771,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const notifyBubble = (body, bubbleId) => {
         if (window.Notify) window.Notify.chatBubble({
           title: char.name + " 发来消息", body, chatKey, turnId, bubbleId,
-          charId, roomId: room && !room.main ? room.id : "main"
+          charId, roomId: room && !room.main ? room.id : "main",
+          iconRef: char.avatarImage
         });
       };
       // 动描（她 2026-09-09：「我们状态卡里已经有动作了，是不是可以不要求他们重写，
@@ -18397,7 +18406,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
                 // 树洞里锁屏通知也只露代号（她 2026-11-21 截图：锁屏上还是真名）
                 body: (spk.name ? chAnonName(group, groupChatsRef.current[groupId], spk.id, spk.name) + "：" : "") + gBubbles[j],
                 chatKey: "g:" + groupId, turnId: gTurnId, bubbleId: "word-" + i + "-" + j,
-                groupId: groupId
+                groupId: groupId,
+                // 头像跟着锁屏上露出来的那个名字走：树洞里只露代号，就不许挂真头像（名字遮了脸还在等于白遮）
+                iconRef: chAnonName(group, groupChatsRef.current[groupId], spk.id, spk.name) === spk.name ? spk.avatarImage : ""
               });
             }
           }
