@@ -53,5 +53,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const ci = K.callInstruction(cs, { title: "第一期", segs: [{ kind: "talk", who: "A", text: "晚上好" }] }, 0, [{ me: true, who: "她", text: "喂，我想点歌" }], { userName: "她", hostNames: ["A"] });
   assert.ok(/【她打电话进来了】/.test(ci) && /她：喂，我想点歌/.test(ci) && /A：晚上好/.test(ci), "她打进来：知道播到哪、她说了什么");
   assert.ok(/callIn: \(show, build\) =>/.test(app) && /"data-wk": "radiocallin"/.test(RS) && /patchEp\(ep\.id, e => \(\{ segs: \(e\.segs \|\| \[\]\)\.slice\(0, cur \+ 1\)\.concat\(\[seg\]\)/.test(RS), "挂断后这一通存进这一期");
+  assert.ok(/只有你们/.test(K.callInstruction(cs, { private: true, segs: [] }, 0, [], {})) && !/别的听众也听得见/.test(K.callInstruction(cs, { private: true, segs: [] }, 0, [], {})), "私人点播打进去是只有你们的电话");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

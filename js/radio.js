@@ -71,8 +71,11 @@
     const me = ctx.userName || "她";
     const before = (ep.segs || []).slice(Math.max(0, cur - 5), cur + 1).map(x => x.kind === "song" ? "（放了《" + ((x.song || x.want || {}).title || "") + "》）" : (x.who || x.from || "") + "：" + S(x.text).slice(0, 220)).join("\n");
     return [
-      "【现在是直播中】节目「" + (show.name || "") + "」这一期《" + (ep.title || "") + "》正在播，主持是" + (ctx.hostNames || []).join("、") + "。刚才播到这儿：\n" + before,
-      "【" + me + "打电话进来了】是" + me + "本人，主持认得她，照你们跟她的关系接。这是在直播里接的电话：别的听众也听得见，主持知道这一点，说话有分寸也可以有私心；口语、会笑会停顿，不写动作描写。",
+      (ep.private ? "【私人点播正在放】节目「" + (show.name || "") + "」给她一个人录的这一期《" : "【现在是直播中】节目「" + (show.name || "") + "」这一期《") + (ep.title || "") + "》正在播，主持是" + (ctx.hostNames || []).join("、") + "。刚才播到这儿：\n" + before,
+      "【" + me + "打电话进来了】是" + me + "本人，主持认得她，照你们跟她的关系接。" + (ep.private
+        // 私人点播那期（她 2026-12-05「私人点播改吧」）：这一期本来就只放给她，电话里也只有你们
+        ? "这一期是私人点播，只放给她一个人，没有别的听众：这通电话只有你们，想说什么就说什么，用你们平时的口气。"
+        : "这是在直播里接的电话：别的听众也听得见，主持知道这一点，说话有分寸也可以有私心。") + "口语、会笑会停顿，不写动作描写。",
       lines.length ? "【这通电话到现在】\n" + lines.map(l => (l.me ? me : l.who) + "：" + l.text).join("\n") : "",
       "【这一轮】接着她刚才那句往下说：一位或几位主持各说一两句，交出 lines：[{who, text}]，who 是主持的名字。她说要挂了，就好好道别。"
     ].filter(Boolean).join("\n\n");
@@ -438,7 +441,7 @@
       setCur(cur + 1);
     };
     const callPanel = () => h("div", { "data-wk": "radiomycall", className: "flex-1 flex flex-col", style: { margin: "14px 14px 0", padding: "14px 14px 12px", borderRadius: 22, background: "rgba(0,0,0,.18)", minHeight: 0 } },
-      h("div", { className: "flex items-center", style: { gap: 8, fontFamily: F_BODY, fontSize: fs(12.5), color: "rgba(255,255,255,.75)" } }, IcPhone(15), "你打进了直播 · " + hosts.map(c => c.name).join("、") + " 在接"),
+      h("div", { className: "flex items-center", style: { gap: 8, fontFamily: F_BODY, fontSize: fs(12.5), color: "rgba(255,255,255,.75)" } }, IcPhone(15), (ep.private ? "只有你们俩的电话 · " : "你打进了直播 · ") + hosts.map(c => c.name).join("、") + " 在接"),
       h("div", { className: "flex-1 overflow-y-auto", style: { marginTop: 10 } },
         !myCall.lines.length ? h("div", { style: { padding: "30px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.6)", lineHeight: 1.8 } }, "电话接通了。说点什么吧。") : null,
         myCall.lines.map((l, k) => h("div", { key: k, style: { display: "flex", justifyContent: l.me ? "flex-end" : "flex-start", marginBottom: 8 } },
