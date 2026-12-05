@@ -267,37 +267,40 @@
     const [list, setList] = useState(false);     // 节目单拉出来
     const autoRef = useRef(false); autoRef.current = auto;
     const songWait = useRef(null);
-    const [sent, setSent] = useState(0);         // 正面显示这一段的第几句
+    const [sent, setSent] = useState(0);         // 正面显示这一段的第几句（就是正在念的那一句）
+    const runRef = useRef(0);
     const segs = ep.segs || [];
     const hosts = (show.hosts || []).map(charOf).filter(Boolean);
     const hostOf = name => hosts.find(c => c.name === name || c.remark === name) || hosts[0];
     const canTts = typeof ttsReady === "function" && ttsReady();
     const [c1, c2] = toneOf(show);
-    const stopAll = () => { setAuto(false); autoRef.current = false; songWait.current = null; tp.stop(); };
+    const stopAll = () => { setAuto(false); autoRef.current = false; songWait.current = null; runRef.current++; tp.stop(); };
     useEffect(() => () => { autoRef.current = false; }, []);
     const playAt = (i, keepAuto) => {
       if (i < 0 || i >= segs.length) { stopAll(); return; }
       const sg = segs[i]; setCur(i);
       const next = () => { if (autoRef.current) setTimeout(() => playAt(i + 1), 300); };
       if (sg.kind === "song") {
-        tp.stop();
+        runRef.current++; tp.stop();
         if (sg.song && props.playSong) { props.playSong(sg.song); if (autoRef.current) songWait.current = { id: sg.song.id, i }; }
         else next();
         return;
       }
       const host = hostOf(sg.who);
-      if (canTts && readable(show, sg) && host && host.voiceId) tp.toggle("rd" + i, readText(show, sg), host.voiceId, undefined, next);
-      else { tp.stop(); if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
+      setSent(0);
+      if (canTts && readable(show, sg) && host && host.voiceId) {
+        // 一句一句念（她 2026-12-05「没有办法对齐吗」）：每句单独合成，念完这句才换下一句，正面那一句跟着声音走。
+        //   字数一样、花费一样；句子之间多一点点停顿。runRef 防的是：念到一半点了别的段，旧的那串还在往下接
+        const run = ++runRef.current, list = sentencesOf(readText(show, sg));
+        const say = k => {
+          if (runRef.current !== run) return;
+          if (k >= list.length) { next(); return; }
+          setSent(k);
+          tp.toggle("rd" + i + "_" + k, list[k], host.voiceId, undefined, () => { if (runRef.current === run) setTimeout(() => say(k + 1), 60); });
+        };
+        say(0);
+      } else { runRef.current++; tp.stop(); if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
     };
-    // 念到哪一句：念的时候按字数估着往下走（约每秒四个半字）；换段回到第一句
-    const speakingNow = !!(tp.play && tp.play.k === "rd" + cur && tp.play.st === "playing");
-    useEffect(() => { setSent(0); }, [cur]);
-    useEffect(() => {
-      if (!speakingNow) return;
-      const s0 = segs[cur] || {}, list = sentencesOf(s0.text); let k = 0, tm = null;
-      const step = () => { if (k >= list.length - 1) return; tm = setTimeout(() => { k++; setSent(k); step(); }, Math.max(1200, list[k].length * 220)); };
-      step(); return () => clearTimeout(tm);
-    }, [speakingNow, cur]);
     const pl = props.player || {};
     useEffect(() => {
       const w = songWait.current; if (!w || !autoRef.current) return;
@@ -310,7 +313,7 @@
     if (ep.status === "fail") return shell(h("div", { style: { padding: "80px 20px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.7)", lineHeight: 2 } }, "这一期没录成。", h("br"), ep.err || ""));
     const sg = segs[cur] || {};
     const host = sg.kind !== "song" ? hostOf(sg.who) : null;
-    const playing = auto || (tp.play && tp.play.k === "rd" + cur);
+    const playing = auto || !!(tp.play && String(tp.play.k).indexOf("rd" + cur + "_") === 0);
     const parts = sg.kind === "letter" ? String(sg.text || "").split(/\n?——\n?/) : [sg.text || ""];
     const label = sg.kind === "song" ? "正在放" : sg.kind === "letter" ? "来信 · " + (sg.from || "匿名") : (sg.who || "主持");
     // 正面：画过节目照、选了用它就显示它；不然是这一段说话那位的头像（放歌时是歌的封面）
