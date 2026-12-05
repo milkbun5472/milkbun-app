@@ -669,6 +669,8 @@ function App() {
   // 全刷是一个 app 接一个 app 地写的，闭包里的 phones 到第二个 app 就是旧的了。
   // 归档要读「即将被覆盖的那份」，必须走 ref 拿最新的。⚠️紧跟声明写，别挪去上面
   // 那堆 ref 同步里——那儿在声明之前，TDZ 会当场白屏。
+  // 查手机此刻看的是哪间房里的他：{ 人id: 房间id }；没有＝主聊天那部
+  const [phoneRoom, setPhoneRoom] = useState(() => loadJSON("x_phoneRoom", {}) || {});
   const phonesRef = useRef({});
   phonesRef.current = phones;
   const [diaries, setDiaries] = useState({});
@@ -24436,10 +24438,27 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const phoneBiLine = char => { return char && window.__charBiOn(char.id)
     ? "\n【双语】这部手机里凡是【不是中文】的文字，每一个字段都各自写成「原文 | 中文」：竖线左边照常写原文，右边是它的中文意思，一个字段只用一根竖线。标题和正文是两个字段，各带各的中文——标题带了，正文也要带；正文再长（日记、邮件、备忘录、长帖）也是整段原文写完，一根竖线，后面跟整段的中文，一段不落。消息、评论、便签、歌词这些每一条也各带各的。本来就是中文的照常写，不加。" : ""; };
   const phoneBi = (char, spec) => spec && typeof spec.instruction === "string" ? { ...spec, instruction: spec.instruction + phoneBiLine(char) } : spec;
-  const phoneCtx = char => Object.assign({}, ctxFor(char), {
-    worldbook: loreFor(char, "subjects"),
-    groupEcho: "", groupOfflineEcho: ""
-  });
+  // 查手机切房间（群里 2026-12-05「查手机也可以查小房间 au 的 char 的手机」→ 她：「还是那一堆 app，但是变成跟主聊天分开的」）：
+  //   房间里的他＝一个「房间版」的人：id 是「人@房间」，手机数据按它分开存；生成时用那间房的上下文（底子、房里聊过的、带进门的）。
+  //   phoneRoomChar 是唯一一处造它的地方；phoneRealChar 反过来取回本人
+  const phoneRoomChar = (c, rid) => {
+    if (!c || !rid || rid === "main" || !window.ChatRooms) return c;
+    const room = (window.ChatRooms.list(c.id) || []).find(r => r && r.id === rid && !r.main);
+    return room ? { ...c, id: c.id + "@" + rid, _realId: c.id, _roomId: rid, _roomName: room.name } : c;
+  };
+  const phoneRealChar = c => c && c._realId ? ((characters || []).find(x => x.id === c._realId) || c) : c;
+  const phoneCtx = char => {
+    if (char && char._roomId && window.ChatRooms) {
+      const real = phoneRealChar(char), room = (window.ChatRooms.list(real.id) || []).find(r => r && r.id === char._roomId);
+      if (room) return Object.assign({}, roomContextFor(real, window.ChatRooms.chatKey(real.id, room.id), room, { chat: true }), {
+        worldbook: window.ChatRooms.allows(room, "worldbook") ? loreFor(real, "subjects") : "", groupEcho: "", groupOfflineEcho: ""
+      });
+    }
+    return Object.assign({}, ctxFor(char), {
+      worldbook: loreFor(char, "subjects"),
+      groupEcho: "", groupOfflineEcho: ""
+    });
+  };
   // 查手机微信里联系人的脸（群里 2026-10-17 许愿）：她在那边换过的 → 同名（或备注同名）的配角／角色 → 没有
   // 配角卡里常写着「网名X」——他手机微信里显示的正是那个网名（群里 2026-10-17 截图：沈韦＝韦制、苏漾＝盐汽水不加盐）
   const netOf = x => { const m = /网名(?:是|叫)?[：:「“"\s]*([^，,。；;」”"\n]{1,24})/.exec(String((x && (x.brief || x.persona || x.intro)) || "")); return m ? m[1].trim() : ""; };
@@ -24595,7 +24614,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (hasNarration) return "spectate";
       return state && state.spectate ? "spectate" : "group";
     };
-    const direct = clean(chatsRef.current[char.id]);
+    // 房间版的他：跟她那一段取这间房里聊的（群聊照 memberIds 认不到他，自然不带）
+    const direct = clean(chatsRef.current[char._roomId && window.ChatRooms ? window.ChatRooms.chatKey(char._realId, char._roomId) : char.id]);
     if (direct.length) {
       const messages = direct.map(m => ({ from: m.role === "user" ? meName : char.name, avatarImage: m.role === "user" ? profile.avatarImage : char.avatarImage, text: String(m.content || "[照片] " + (m.desc || "")), ts: m.ts || 0, ...(richOf(m) || {}) }));
       const last = messages[messages.length - 1];
@@ -27649,7 +27669,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       toast("请先到设置配置 API");
       return false;
     }
-    setSelPhone(char.id);
+    setSelPhone(char._realId || char.id);
     setGen(g => ({
       ...g,
       phoneApp: key
@@ -27694,7 +27714,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // ⚠️例行刷新是【后台】跑的，别顺手改她正在看的是谁：
     // 每周刷新在开 app 那一拍就跑了，她这会儿可能在别的页面，
     // 等她进查手机时选中的却变成了刚被补刷的那个角色。手动全刷才该切过去。
-    if (!weekly) setSelPhone(char.id);
+    if (!weekly) setSelPhone(char._realId || char.id);
     // 整份刷新＝TA这一天把手机里的东西都过了一遍：星测那页也换成今天的（她 2026-10-05）
     if (window.Astro && window.Astro.markSeen) window.Astro.markSeen(char.id);
     setGen(g => ({
@@ -39866,20 +39886,28 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onReveal: revealAnonMe,
     onDrop: dropAnonMe,
     onBack: () => setScreen("anon")
-  });else if (screen === "phone") body = /*#__PURE__*/React.createElement(PhoneCarry, {
+  });else if (screen === "phone") body = (() => {
+    // 切到了某间房：选中的那个人换成「房间版的他」，手机数据按他那份给；碰主线真东西的那几样（替他发消息、转账、删好友、看他玩……）在房间里不给
+    const _pr = selPhone ? (phoneRoom || {})[selPhone] : "", _real = liveChars.find(x => x.id === selPhone), _vc = _real && _pr ? phoneRoomChar(_real, _pr) : null, _inRoom = !!(_vc && _vc._roomId);
+    const _v = fn => fn && _inRoom ? (c, ...a) => fn(c && c.id === selPhone ? _vc : c, ...a) : fn;
+    const _no = fn => _inRoom ? undefined : fn;
+    const _rooms = _real && window.ChatRooms ? (window.ChatRooms.list(_real.id) || []).map(r => ({ id: r.main ? "main" : r.id, name: r.main ? "主聊天" : r.name, scenario: r.main ? "" : String(r.scenario || "").slice(0, 40) })) : [];
+    return React.createElement(PhoneCarry, {
+    phoneRooms: _rooms, phoneRoomId: _inRoom ? _pr : "main", phoneRoomName: _inRoom ? _vc._roomName : "",
+    onPhoneRoom: rid => setPhoneRoom(m => { const nx = { ...(m || {}) }; if (!rid || rid === "main") delete nx[selPhone]; else nx[selPhone] = rid; saveJSON("x_phoneRoom", nx); return nx; }),
     characters: liveChars,
-    phones: phones,
+    phones: _inRoom ? { ...phones, [selPhone]: (phones || {})[_vc.id] || {} } : phones,
     selId: selPhone,
     busyKey: gen.phoneApp,
     onBack: goHome,
     onSel: setSelPhone,
-    onGenApp: genPhoneApp,
-    onGenAll: genPhoneAll,
+    onGenApp: _v(genPhoneApp),
+    onGenAll: _v(genPhoneAll),
     onStopAll: () => { phoneAllStopRef.current = true; toast("翻完这一样就停"); },
     // 手机里的「我」是 TA 认的那张面具（群里属数 2026-10-06：「查手机时看见的微信聊天里也是主面具的欸」）
     profile: selPhone ? profileFor(selPhone) : profile,
-    actualWechatFor: phoneWechatActual,
-    actualMomentsFor: phoneMomentsActual,
+    actualWechatFor: _v(phoneWechatActual),
+    actualMomentsFor: _inRoom ? () => [] : phoneMomentsActual,
     // ⚠️音乐那一屏和桌面那块组件原来都写死 songs[0]（她 2026-09-10：「音乐是死的
     //   永远只能显示歌单第一首」）。正在放哪一首是播放器说了算，递进去。
     nowSongId: player.songId,
@@ -39887,9 +39915,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     shuaFor: phoneShuaFor,
     playlistFor: cid => (listen.playlists || []).find(x => x.charId === cid) || null,
     calendarFor: phoneCalendarFor,
-    archives: phoneArch,
+    archives: _inRoom ? {} : phoneArch,
     // 清空重生 + 写哪种语言：两样都落在手机里那张「数据」设置页上（PhoneDataSettings）
-    onResetApp: resetPhoneApp,
+    onResetApp: _inRoom ? (cid, key) => resetPhoneApp(cid === selPhone ? _vc.id : cid, key) : resetPhoneApp,
     lang: phoneLang,
     onLang: v => { setPhoneLang(v); saveJSON("x_phoneLang", v); },
     vitalsFor: cid => (phoneVitals || {})[cid] || [],
@@ -39903,29 +39931,29 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     autoOn: Object.fromEntries(liveChars.map(c => [c.id, autoRefreshOn("phone", c.id)])),
     lastAll: phoneLastAll,
     weekAt: phoneWeekAt,
-    onDrawPhoto: drawKeptPhoto,
+    onDrawPhoto: _v(drawKeptPhoto),
     // 相册回收站进出（她 2026-09-10）：走现成的 savePhoneApp，
     // ⚠️patched＋noArchive——这是【就地改一条】，不是整份覆盖，不能过累积层、也不该归档。
-    onPhotoEdit: (char, items) => {
+    onPhotoEdit: _v((char, items) => {
       if (!char || !Array.isArray(items)) return;
       const cur = ((phonesRef.current || {})[char.id] || {}).album;
       if (!cur) return;
       savePhoneApp(char.id, "album", { ...cur, items: items }, { noArchive: true, patched: true });
-    },
+    }),
     drawingPhoto: gen.phoneShot || "",
-    onWatchStart: genWatchSession,
-    onWatchSend: watchSend,
+    onWatchStart: _no(genWatchSession),
+    onWatchSend: _no(watchSend),
     // 她可以在他手机上真的发消息（只限真实会话，见 phoneSendAs）
-    onSendAs: phoneSendAs,
-    onTransferAs: phoneTransferAs,
+    onSendAs: _no(phoneSendAs),
+    onTransferAs: _no(phoneTransferAs),
     // 她在TA手机上替TA点收下/退回她转过去的那一笔——跟TA自己表态走同一条 respondTransfer
-    onTfReplyAs: (char, tid, accept) => respondTransfer(char.id, tid, accept),
-    onShopAs: phoneShopAs,
+    onTfReplyAs: _no((char, tid, accept) => respondTransfer(char.id, tid, accept)),
+    onShopAs: _no(phoneShopAs),
     transferPeers: phoneTransferPeers,
-    onRemark: phoneRemarkEdit, onDelFriend: phoneDelFriend, onDissolve: phoneDissolve, onBlockFriend: phoneBlockFriend,
+    onRemark: _no(phoneRemarkEdit), onDelFriend: _no(phoneDelFriend), onDissolve: _no(phoneDissolve), onBlockFriend: _no(phoneBlockFriend),
     sendAsWaiting: phoneAsWait,
-    onWatchReply: watchReply,
-    onWatchKnock: watchKnock,
+    onWatchReply: _no(watchReply),
+    onWatchKnock: _no(watchKnock),
     onWatchToast: toast,
     onWatching: v => { phoneOpsRef.current.watching = !!v; setWatching(v); },
     watchCoolLeft: window.PhoneWatch ? window.PhoneWatch.cooldownLeft((watchAt || {})[selPhone], Date.now()) : 0,
@@ -39943,8 +39971,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onPlaySong: sg => { const pl = (listenRef.current.playlists || []).find(x => x.charId === selPhone); playSong(sg, ((pl && pl.songs) || []).map(x => x.id)); },
     onPhoneMusicEnter: phoneMusicEnter,
     onPhoneMusicLeave: phoneMusicLeave,
-    onPeek: forwardPhonePeekToChat
-  });else if (screen === "mycloset") body = h(MyCloset, {
+    onPeek: _no(forwardPhonePeekToChat)
+  }); })();else if (screen === "mycloset") body = h(MyCloset, {
     // 分面具：上面那排挑哪张面具，下面就是那张面具自己那一柜（主面具＝原来那一柜）
     profile: closetMask ? ((masks || []).find(x => x && x.id === closetMask) || profile) : profile,
     data: myBoxOf(closetWho()),
