@@ -574,8 +574,11 @@
           style: { flex: 1, minWidth: 0, padding: "9px 12px", borderRadius: 14, border: 0, background: "rgba(255,255,255,.14)", color: "#fff", fontFamily: F_BODY, fontSize: fs(14), resize: "none", outline: "none" } }),
         h("button", { "data-wk": "radiomycallsend", onClick: sendCall, disabled: myCall.busy || !S(myCall.draft), className: "active:opacity-70 disabled:opacity-40", style: { flexShrink: 0, minHeight: 38, padding: "0 14px", borderRadius: 999, background: "#fff", color: c2, fontFamily: F_BODY, fontSize: fs(13) } }, "说"),
         h("button", { "data-wk": "radiomycallend", onClick: hangUp, className: "active:opacity-70", style: { flexShrink: 0, minHeight: 38, padding: "0 14px", borderRadius: 999, background: "#c8553d", color: "#fff", fontFamily: F_BODY, fontSize: fs(13) } }, "挂断")));
-    const shell = kids => h("div", { "data-wk": "radioeppage", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg," + c2 + " 0%," + mix(c2) + " 100%)", color: "#fff" } },
-      h(Head, { zh: "", onBack, bg: "transparent", ink: "#fff" }), kids);
+    // 画过这一期（或节目照）就把图铺成整页背景，压一层暗色让字看得清（她 2026-12-05「生成图片之后去掉头像，图片显示成背景」）
+    const bgPic = ep.img || show.img, bgOn = !!bgPic && show.face !== "avatar";
+    const shell = kids => h("div", { "data-wk": "radioeppage", "data-bg": bgOn ? "img" : "tone", className: "h-full flex flex-col", style: { position: "relative", background: "linear-gradient(180deg," + c2 + " 0%," + mix(c2) + " 100%)", color: "#fff", overflow: "hidden" } },
+      bgOn ? h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 0, zIndex: 0 } }, h(ShowImg, { k: bgPic }), h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,.35) 40%,rgba(0,0,0,.78) 100%)" } })) : null,
+      h("div", { className: "flex-1 flex flex-col", style: { position: "relative", zIndex: 1, minHeight: 0 } }, h(Head, { zh: "", onBack, bg: "transparent", ink: "#fff" }), kids));
     if (ep.status === "rec") return shell(h("div", { style: { padding: "90px 20px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.7)" } }, "正在录这一期…"));
     if (ep.status === "fail") return shell(h("div", { style: { padding: "80px 20px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.7)", lineHeight: 2 } }, "这一期没录成。", h("br"), ep.err || ""));
     const sg = segs[cur] || {};
@@ -583,28 +586,29 @@
     const playing = auto || !!(tp.play && String(tp.play.k).indexOf("rd" + cur + "_") === 0);
     const parts = sg.kind === "letter" ? String(sg.text || "").split(/\n?——\n?/) : [sg.text || ""];
     // 正面：画过节目照、选了用它就显示它；不然是这一段说话那位的头像（放歌时是歌的封面）
-    const pic = ep.img || show.img, useImg = !!pic && show.face !== "avatar";   // 这一期画过就用这一期的，没画过用节目照
+    const pic = bgPic, useImg = bgOn;   // 这一期画过就用这一期的，没画过用节目照
     // 正面（她 2026-12-05「正面是头像，然后说一句台词就只显示当前那一句」）：头像（或节目照／歌的封面）＋正在念的那一句
     const its = itemsOf(sg), cit = its[Math.min(sent, Math.max(0, its.length - 1))] || {}, line = cit.text || "";
     const who = sg.kind === "call" ? cit.sp : host;   // 来电时正面换成正在说话的那一位
     const label = sg.kind === "song" ? "正在放" : sg.kind === "letter" ? "来信 · " + (sg.from || "匿名") : sg.kind === "call" ? "来电 · " + (sg.from || "陌生人") + (cit && cit.sp && cit.tel ? "" : cit && cit.sp ? " · " + cit.sp.name + " 接" : "") : (sg.who || "主持");
-    const face = h("div", { style: { position: "absolute", inset: 0, borderRadius: 26, overflow: "hidden", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", background: "rgba(255,255,255,.08)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.12)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "22px 22px 18px" } },
-      h("div", { style: { position: "relative", width: 164, height: 164, borderRadius: useImg ? 20 : 999, overflow: "hidden", flexShrink: 0, boxShadow: "0 14px 30px -14px rgba(0,0,0,.55)", background: "rgba(255,255,255,.12)" } },
-        useImg ? h(ShowImg, { k: pic }) : sg.kind === "song" && sg.song && sg.song.cover ? h("img", { src: sg.song.cover, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } })
-          : who && who.id ? h(Avatar, { character: who, size: 164, radius: 999 }) : who && who.name ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: 64, color: "rgba(255,255,255,.85)" } }, String(who.name).slice(0, 1)) : h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.7)" } }, IcNote(48))),
-      h("div", { "data-wk": "radioline", style: { marginTop: 18, minHeight: "3.4em", fontFamily: F_BODY, fontSize: fs(line.length > 24 ? 15 : 16.5), lineHeight: 1.65, textAlign: "center", color: "#fff", overflowWrap: "anywhere" } },
+    // 正面：没框，台词直接在屏幕上（她 2026-12-05「去掉外面的框」）。铺了背景图就不再放头像；没图时是说话那位的头像（放歌时是歌的封面）
+    const face = h("div", { className: "w-full flex flex-col items-center", style: { padding: "0 8px" } },
+      useImg ? null : h("div", { style: { position: "relative", width: 150, height: 150, borderRadius: 999, overflow: "hidden", flexShrink: 0, boxShadow: "0 14px 30px -14px rgba(0,0,0,.55)", background: "rgba(255,255,255,.12)", marginBottom: 22 } },
+        sg.kind === "song" && sg.song && sg.song.cover ? h("img", { src: sg.song.cover, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } })
+          : who && who.id ? h(Avatar, { character: who, size: 150, radius: 999 }) : who && who.name ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: 60, color: "rgba(255,255,255,.85)" } }, String(who.name).slice(0, 1)) : h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.7)" } }, IcNote(46))),
+      h("div", { "data-wk": "radioline", style: { fontFamily: F_BODY, fontSize: fs(useImg ? 20 : (line.length > 24 ? 17 : 19)), lineHeight: 1.7, textAlign: "center", color: "#fff", overflowWrap: "anywhere", textShadow: useImg ? "0 1px 8px rgba(0,0,0,.6)" : "none" } },
         sg.kind === "song" ? (sg.song ? sg.song.title + (sg.song.artist ? " · " + sg.song.artist : "") : sg.want ? sg.want.title + "（没搜到）" : "") : tx(line)));
-    const back = h("div", { "data-wk": "radioscript", style: { position: "absolute", inset: 0, borderRadius: 22, overflow: "hidden", transform: "rotateY(180deg)", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", background: "rgba(255,255,255,.10)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.16)", padding: "18px 18px 14px", display: "flex", flexDirection: "column" } },
-      h("div", { className: "flex items-center", style: { gap: 7, fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.7)" } }, host ? h(Avatar, { character: host, size: 20, radius: 999 }) : null, label),
-      h("div", { className: "flex-1 overflow-y-auto", style: { marginTop: 10 } },
-        sg.kind === "song" ? h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(20), lineHeight: 1.4 } }, sg.song ? sg.song.title : sg.want ? sg.want.title + "（没搜到）" : ""), sg.song && sg.song.artist ? h("div", { style: { fontSize: fs(13), color: "rgba(255,255,255,.7)", marginTop: 4 } }, sg.song.artist) : null,
-          sg.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15), lineHeight: 1.8, marginTop: 14 } }, tx(sg.text)) : null)
-        : sg.kind === "call" ? h("div", null, (sg.lines || []).map((ln, k) => h("div", { key: k, style: { marginBottom: 10 } },
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.55)" } }, ln.who),
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(16), lineHeight: 1.75 } }, tx(ln.text)))))
+    // 反面（看台词）：这一段全部的话，也没有框
+    const back = h("div", { "data-wk": "radioscript", className: "w-full", style: { textAlign: "left", textShadow: useImg ? "0 1px 6px rgba(0,0,0,.6)" : "none" } },
+      h("div", { className: "flex items-center", style: { gap: 7, fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.7)", marginBottom: 10 } }, host ? h(Avatar, { character: host, size: 20, radius: 999 }) : null, label),
+      sg.kind === "song" ? h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(20), lineHeight: 1.4 } }, sg.song ? sg.song.title : sg.want ? sg.want.title + "（没搜到）" : ""),
+          sg.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(16), lineHeight: 1.85, marginTop: 14 } }, tx(sg.text)) : null)
+        : sg.kind === "call" ? h("div", null, (sg.lines || []).map((ln, k) => h("div", { key: k, style: { marginBottom: 12 } },
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.6)" } }, ln.who),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(16.5), lineHeight: 1.75 } }, tx(ln.text)))))
         : h("div", null,
-          sg.kind === "letter" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(14), lineHeight: 1.8, color: "rgba(255,255,255,.75)", fontStyle: "italic", paddingLeft: 10, borderLeft: "2px solid rgba(255,255,255,.3)", marginBottom: 12 } }, tx(parts[0])) : null,
-          h("div", { style: { fontFamily: F_BODY, fontSize: fs(17), lineHeight: 1.85, whiteSpace: "pre-wrap" } }, tx(sg.kind === "letter" ? parts.slice(1).join("\n") : sg.text)))));
+          sg.kind === "letter" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), lineHeight: 1.8, color: "rgba(255,255,255,.75)", fontStyle: "italic", paddingLeft: 10, borderLeft: "2px solid rgba(255,255,255,.3)", marginBottom: 12 } }, tx(parts[0])) : null,
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(17.5), lineHeight: 1.85, whiteSpace: "pre-wrap" } }, tx(sg.kind === "letter" ? parts.slice(1).join("\n") : sg.text))));
     const ctl = (lb, onClick, wkp, big) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: { width: big ? 68 : 52, height: big ? 68 : 52, borderRadius: 999, background: big ? "#fff" : "transparent", color: big ? c2 : "#fff", fontSize: big ? fs(24) : fs(22), display: "flex", alignItems: "center", justifyContent: "center" } }, wkp), lb);
     return shell(h(React.Fragment, null,
       h("div", { className: "flex items-center", style: { gap: 12, padding: "0 22px" } },
@@ -614,6 +618,8 @@
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.65)", marginTop: 2 } }, (show.name || "") + " · " + hosts.map(c => c.name).join("、") + " · " + typeOf(show).zh)),
         props.onShare ? h("button", { "data-wk": "radioshare", onClick: () => setSharing(v => !v), "aria-label": "发到聊天里", className: "active:opacity-60", style: { flexShrink: 0, width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", color: sharing ? "#fff" : "rgba(255,255,255,.75)" } }, IcShare(19)) : null,
         h("button", { "data-wk": "radiofavep", "data-on": favEp(ep.id) ? "1" : "0", onClick: () => flipFav("eps", ep.id), "aria-label": "收藏这一期", className: "active:opacity-60", style: { flexShrink: 0, width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", color: favEp(ep.id) ? "#f2c76b" : "rgba(255,255,255,.75)" } }, IcStar(20, favEp(ep.id))),
+),
+      h("div", { className: "flex items-center", style: { gap: 14, padding: "2px 22px 0 80px" } },
         h("button", { "data-wk": "radiodrawep", onClick: () => { if (drawingEp) return; setDrawingEp(true); drawEp(ep, show, hosts).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawingEp(false)); }, className: "active:opacity-60",
           style: { flexShrink: 0, minHeight: 30, padding: "0 4px", fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.8)", textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: "rgba(255,255,255,.35)" } }, drawingEp ? "在画…" : ep.img ? "重画这期" : "画这一期"),
         pic ? h("button", { "data-wk": "radioface", onClick: () => patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { face: useImg ? "avatar" : "img" }) : x) })), className: "active:opacity-60",
@@ -631,9 +637,8 @@
             h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(13.5), color: cur === i ? "#fff" : "rgba(255,255,255,.8)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
               x.kind === "song" ? (x.song ? x.song.title + (x.song.artist ? " · " + x.song.artist : "") : (x.want ? x.want.title + "（没搜到）" : "")) : tx(String(x.text || "").replace(/\n?——\n?/, " "))))),
           h("button", { "data-wk": "radiofavseg", "data-on": favSeg(ep.id, x.id) ? "1" : "0", onClick: () => flipFav("segs", ep.id + "|" + x.id), "aria-label": "收藏这一段", className: "active:opacity-60", style: { flexShrink: 0, width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", color: favSeg(ep.id, x.id) ? "#f2c76b" : "rgba(255,255,255,.35)" } }, IcStar(16, favSeg(ep.id, x.id))))))
-      : h("div", { className: "flex-1 flex items-center justify-center", style: { padding: "18px 34px 8px", minHeight: 0 } },
-        h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), style: { position: "relative", width: "100%", maxWidth: 330, aspectRatio: "1 / 1", perspective: 1200, background: "transparent", textAlign: "left" } },
-          h("div", { style: { position: "absolute", inset: 0, transformStyle: "preserve-3d", transition: "transform .55s cubic-bezier(.3,.7,.3,1)", transform: flip ? "rotateY(180deg)" : "none" } }, face, back))),
+      : h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), className: "flex-1 flex flex-col", style: { minHeight: 0, overflowY: "auto", padding: "20px 30px 8px", background: "transparent", justifyContent: flip ? "flex-start" : "center", textAlign: "left" } },
+        flip ? back : face),
       h("div", { style: { padding: "6px 22px 0", textAlign: "center" } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), fontWeight: 600 } }, label),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.6)", marginTop: 4 } }, "第 " + (cur + 1) + " / " + segs.length + " 段" + (canTts ? "" : " · 没配语音，只出字"))),
