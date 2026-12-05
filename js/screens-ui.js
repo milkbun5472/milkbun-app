@@ -16578,7 +16578,7 @@ const NOTIFY_H = NOTIFY_ROW * NOTIFY_SHOW + NOTIFY_GAP * (NOTIFY_SHOW - 1);
 // ════ 空间门口（她 2026-10-16「567 也做了」）：门牌 / 东西在谁那儿 / 留灯 ════
 //   门牌是一块挂在门上的牌子，被涂改过的那格旧字划掉、新字手写在旁边；东西是一张两栏的条子（在我这儿 | 在 TA 那儿），
 //   点一下就挪到另一边；留灯是两盏小灯，亮着就是暖光。
-function SpaceDoor({ partner, home, busy, lit, carryNames, tone, eyebrow, put, ta }) {
+function SpaceDoor({ partner, home, busy, lit, carryNames, tone, eyebrow, put, ta, fridge }) {
   const t = useTheme();
   const nm = (partner && (partner.remark || partner.name)) || "TA";
   const pl = home.plaque || {}, things = home.things || [], L = home.light || {};
@@ -16657,6 +16657,7 @@ function SpaceDoor({ partner, home, busy, lit, carryNames, tone, eyebrow, put, t
       h("button", { onClick: () => ta("light"), disabled: !!busy, style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "#b07a2a", background: "transparent" } }, busy === "light" ? "在等 " + nm + " 回…" : taAsked ? "再问一次" : "问 " + nm + " 留不留")));
   return h(React.Fragment, null,
     eyebrow("门牌", "两个人都能涂改"), plaque,
+    fridge ? eyebrow("冰箱", "点一下拉开门") : null, fridge,
     eyebrow("东西在谁那儿", "点一下挪到另一边"), ledger,
     eyebrow("留灯", "今晚的，早上六点熄"), lights);
 }
@@ -17588,7 +17589,8 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                 })())),
               // ── ③ 收着的：一列书脊 ─────────────────────────────
               onSpaceHome ? h(SpaceDoor, { partner, home: (spaceHome || {})[bCid] || {}, busy: spaceHomeBusy, lit: lightLit || (() => false), carryNames: carryNamesOf ? carryNamesOf(bCid) : [],
-                tone: window.spaceRel ? window.spaceRel(cp[bCid]).tone : "#a8505f", eyebrow, put: fn => onSpaceHome(bCid, fn), ta: kind => onSpaceHomeTa(bCid, kind) }) : null,
+                tone: window.spaceRel ? window.spaceRel(cp[bCid]).tone : "#a8505f", eyebrow,
+                fridge: window.FridgeOutside && window.FridgeKit ? h(window.FridgeOutside, { f: window.FridgeKit.one(bCid), name: partner.name, onOpen: () => openSub("fridge") }) : null, put: fn => onSpaceHome(bCid, fn), ta: kind => onSpaceHomeTa(bCid, kind) }) : null,
               eyebrow("收着的", "一本一本翻", "kept"),
               (usFold.kept ? null : shelf([
                 // 这层关系自己的几本（闺蜜：黑历史案卷、军师观察簿；挚友：人生选择册；家人：报平安簿）排在最前
@@ -17623,9 +17625,8 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                   say: bPactLast ? one(bPactLast.text || bPactLast.title, 22) : "还没说好什么" }),
                 spine("capsule", { zh: "时光胶囊", band: "#7d7396", dot: bCapsuleDue > 0,
                   say: bCapsuleDue ? bCapsuleDue + " 封等你拆" : "写给以后的我们" }),
-                // 冰箱（她 2026-12-05）：你俩一起用的那台，TA 隔一阵往里补东西，能让 TA 做饭
-                window.FridgeApp ? (function () { const fr = window.FridgeKit ? window.FridgeKit.one(bCid) : { items: [] };
-                  return spine("fridge", { zh: "冰箱", band: "#5f8a96", dot: false, say: fr.items.length ? fr.items.length + " 样 · " + one(fr.items.slice(-3).map(x => x.name).join("、"), 18) : "空空的" }); })() : null]))
+                // 冰箱不在书脊里了：挪到空间门里「东西在谁那儿」上面，画成一台关着的冰箱（她 2026-12-05）
+                null]))
             );
 })(),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, textAlign: "center", marginTop: 14 } }, "只属于你俩的私密层。"))),

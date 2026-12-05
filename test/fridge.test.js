@@ -54,7 +54,7 @@ const C = { id: "c1", name: "沈屿白" }, O = { route: {}, ctx: {}, uName: "Lis
   const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(/kind === "dishshare"/.test(comp) && /kind === "fridgeshare"/.test(comp), "两张卡都认，没图也是卡");
   assert.ok(/if \(!autoRefreshOn\("fridge", c\.id\) \|\| !window\.FridgeKit\.due\(c\.id\)\) continue;/.test(app), "后台补货过总闸、按频率");
-  assert.ok(/spine\("fridge"/.test(ui) && /sub === "fridge" && typeof window !== "undefined" && window\.FridgeApp/.test(ui), "情侣空间书架和子页");
+  assert.ok(/fridge: window\.FridgeOutside/.test(ui) && /fridge \? eyebrow\("冰箱"[^\n]*\n\s*eyebrow\("东西在谁那儿"/.test(ui) && !/spine\("fridge"/.test(ui) && /sub === "fridge" && typeof window !== "undefined" && window\.FridgeApp/.test(ui), "冰箱挪到空间门里「东西在谁那儿」上面（不在书脊里），子页还在");
   assert.ok(fs.readFileSync(path.join(__dirname, "..", "js", "engine.js"), "utf8").includes('"x_spaceHome", "x_fridge"'), "随云同步");
   assert.ok(/<script src="js\/fridge\.js\?v=/.test(fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8")));
   console.log("ok");

@@ -122,7 +122,11 @@
     return url ? h("img", { src: url, alt: alt || "", style: { width: "100%", borderRadius: 12, display: "block", marginTop: 10 } }) : null;
   }
 
-  function FridgeApp(props) {
+  // 冰箱页自己一套浅色（厨房里那种白和淡蓝），不跟深色主题走：冰箱里面亮着灯，字要压得住。
+  // 用 Provider 套一层，顶栏 Head 这些公共部件也一起换
+  const FRIDGE_T = { bg: "#eef3f5", bg2: "#fbfdfd", ink: "#33444b", sub: "#5c6f77", fog: "#8b9ea5", line: "rgba(150,178,188,.42)" };
+  function FridgeApp(props) { const t0 = useTheme(); return h(ThemeContext.Provider, { value: Object.assign({}, t0, FRIDGE_T) }, h(FridgeInner, props)); }
+  function FridgeInner(props) {
     const t = useTheme();
     const chars = props.characters || [];
     const char = chars.find(c => c.id === props.characterId);
@@ -130,6 +134,8 @@
     const [, tick] = useState(0);
     useEffect(() => { const on = () => tick(x => x + 1); window.addEventListener("fridge-changed", on); return () => window.removeEventListener("fridge-changed", on); }, []);
     const [busy, setBusy] = useState("");
+    const [doorsGone, setDoorsGone] = useState(false);
+    useEffect(() => { const k = setTimeout(() => setDoorsGone(true), 800); return () => clearTimeout(k); }, []);
     const [add, setAdd] = useState(""), [addN, setAddN] = useState(""), [addU, setAddU] = useState(""), [want, setWant] = useState(""), [cfgOpen, setCfgOpen] = useState(false);
     const f = char ? one(char.id) : null;
     const toast = props.toast || (() => {});
@@ -145,7 +151,7 @@
     // 一样食材一块小格子：名字、数量胶囊、TA 的那句，底下一排 − ＋ ✕
     const mini = (wkp, label, aria, onClick, col) => h("button", { ...wkp, onClick, className: "active:opacity-50", "aria-label": aria, style: { flex: 1, height: 28, color: col || t.ink, fontSize: fs(14) } }, label);
     const itemRow = x => h("div", { key: x.id, "data-wk": "fridgeitem", "data-by": x.by === "me" ? "me" : "char", className: "flex flex-col min-w-0",
-        style: { borderRadius: 12, background: t.bg, border: "1px solid " + t.line, padding: "9px 10px 2px" } },
+        style: { borderRadius: 12, background: "rgba(255,255,255,.82)", border: "1px solid rgba(160,185,195,.45)", padding: "9px 10px 2px", boxShadow: "0 2px 6px -3px rgba(60,90,100,.25)" } },
       h("div", { className: "flex items-baseline", style: { gap: 6 } },
         h("span", { className: "min-w-0", style: { flex: 1, fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, x.name),
         h("span", { "data-wk": "fridgeqty", style: { flexShrink: 0, fontSize: fs(11), color: t.sub, padding: "1px 7px", borderRadius: 999, border: "1px solid " + t.line } }, qtyOf(x))),
@@ -158,7 +164,8 @@
     const shelf = (key, who, list, dot) => list.length ? h("div", { key, style: { marginTop: 12 } },
       h("div", { className: "flex items-center", style: { gap: 6, marginBottom: 7, fontFamily: F_BODY, fontSize: fs(11), color: t.fog, letterSpacing: ".08em" } },
         h("span", { style: { width: 6, height: 6, borderRadius: 999, background: dot } }), who + " 放的 · " + list.length),
-      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 } }, list.map(itemRow))) : null;
+      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 } }, list.map(itemRow)),
+      h("div", { "aria-hidden": "true", style: { height: 5, marginTop: 8, borderRadius: 3, background: "linear-gradient(180deg, rgba(255,255,255,.9), rgba(170,195,205,.55))", boxShadow: "0 3px 5px -2px rgba(60,90,100,.25)" } })) : null;
     const field = { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: fs(13) };
     const cfg = f.cfg;
     const setCfg = p => patch(char.id, cur => ({ cfg: Object.assign({}, cur.cfg, p) }));
@@ -176,7 +183,11 @@
           h("div", { key: "n", style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, lineHeight: 1.6, marginTop: 6 } }, "补一回花一次调用（后台线路）。关了也能手动点「看看 TA 又放了什么」。")
         ], { "data-wk": "fridgecfg" }) : null,
         f.lastLine ? h("div", { "data-wk": "fridgeline", style: { marginTop: 12, padding: "9px 13px", borderRadius: "14px 14px 14px 4px", background: t.bg2, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: fs(12.5), color: t.sub, lineHeight: 1.7 } }, char.name + "：", tx(f.lastLine)) : null,
-        h("div", { "data-wk": "fridgebox", style: { marginTop: 12, borderRadius: 22, background: t.bg2, border: "1px solid " + t.line, overflow: "hidden", boxShadow: "0 6px 18px rgba(0,0,0,.05)" } },
+        h("div", { "data-wk": "fridgebox", style: { position: "relative", marginTop: 12, borderRadius: 24, background: FR.glow, border: "6px solid #e7eef1", outline: "1px solid " + FR.edge, overflow: "hidden", boxShadow: "inset 0 18px 30px -18px rgba(255,236,170,.9), 0 10px 22px -12px rgba(40,60,70,.35)" } },
+          // 一进来两扇门往两边转开（只开一次，开完就不挡手）
+          doorsGone ? null : h(React.Fragment, null, h("style", null, FRIDGE_CSS + "@keyframes frOpenR{from{transform:perspective(900px) rotateY(0)}to{transform:perspective(900px) rotateY(105deg)}}"),
+            h("div", { "aria-hidden": "true", style: { position: "absolute", top: 0, bottom: 0, left: 0, width: "50%", zIndex: 3, background: FR.body, borderRight: "1px solid " + FR.edge, transformOrigin: "left center", animation: "frOpenL .6s .1s cubic-bezier(.3,.7,.3,1) forwards", pointerEvents: "none" } }),
+            h("div", { "aria-hidden": "true", style: { position: "absolute", top: 0, bottom: 0, right: 0, width: "50%", zIndex: 3, background: FR.body, borderLeft: "1px solid " + FR.edge, transformOrigin: "right center", animation: "frOpenR .6s .1s cubic-bezier(.3,.7,.3,1) forwards", pointerEvents: "none" } })),
           // 上面一小截冷冻层：标题、几样、去翻一翻
           h("div", { className: "flex items-center", style: { gap: 10, padding: "14px 16px 12px", borderBottom: "1px solid " + t.line } },
             h("div", { style: { width: 4, height: 26, borderRadius: 4, background: t.line } }),
@@ -248,6 +259,38 @@
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".1em" } }, "你俩的冰箱 · " + (fz.count || 0) + " 样"),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.7, marginTop: 4 } }, (fz.items || []).slice(0, 8).join("、") + ((fz.count || 0) > 8 ? "……" : ""))));
   }
+
+  // 空间门里那台关着的冰箱（她 2026-12-05「做个可以打开的冰箱」）：上面冷冻门、下面冷藏门，
+  // 门上贴着几块冰箱贴写着里面有什么；点一下门往左转开，再进冰箱页
+  const FR = { body: "linear-gradient(160deg,#f4f8fa 0%,#dfe8ec 100%)", edge: "#c3d0d6", handle: "linear-gradient(90deg,#b9c6cc,#eef3f5,#a9b7be)", glow: "linear-gradient(180deg,#fffef6 0%,#eef6f8 55%,#dde9ee 100%)" };
+  const MAG = ["#f2b8c6", "#bfe0c9", "#f6d99a", "#bcd3f2", "#e3c4ef", "#f7c4a4"];
+  const FRIDGE_CSS = "@keyframes frOpenL{from{transform:perspective(700px) rotateY(0)}to{transform:perspective(700px) rotateY(-105deg)}}@keyframes frGlow{from{opacity:0}to{opacity:1}}";
+  function FridgeOutside({ f, name, onOpen }) {
+    const t = useTheme(); const [opening, setOpening] = useState(false);
+    const items = (f && f.items) || [];
+    const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+    const go = () => { if (opening) return; setOpening(true); setTimeout(() => { setOpening(false); onOpen && onOpen(); }, 420); };
+    const door = (kids, st) => h("div", { style: Object.assign({ position: "absolute", left: 0, right: 0, background: FR.body, border: "1px solid " + FR.edge, transformOrigin: "left center",
+      animation: opening ? "frOpenL .42s cubic-bezier(.3,.7,.3,1) forwards" : "none", boxShadow: "inset -6px 0 10px -8px rgba(60,80,90,.35)" }, st) },
+      h("div", { "aria-hidden": "true", style: { position: "absolute", right: 10, top: "50%", width: 6, height: "46%", marginTop: "-23%", borderRadius: 4, background: FR.handle, boxShadow: "0 1px 2px rgba(0,0,0,.15)" } }), kids);
+    const mags = items.slice(-5).reverse().map((x, i) => h("span", { key: x.id, style: { display: "inline-block", maxWidth: 92, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+      padding: "3px 8px", borderRadius: 6, background: MAG[i % MAG.length], color: "#4a3b40", fontFamily: F_BODY, fontSize: fs(11), transform: "rotate(" + ((i % 2 ? 1 : -1) * (2 + i)) + "deg)", boxShadow: "0 2px 4px rgba(0,0,0,.12)" } }, x.name));
+    return h("button", { "data-wk": "fridgeoutside", onClick: go, className: "w-full", "aria-label": "打开冰箱", style: { display: "flex", gap: 14, alignItems: "stretch", marginTop: 4, padding: 0, background: "transparent", border: 0, textAlign: "left" } },
+      h("style", null, FRIDGE_CSS),
+      h("div", { style: { position: "relative", width: 108, height: 168, flexShrink: 0, borderRadius: 16, background: FR.glow, border: "1px solid " + FR.edge, overflow: "visible", boxShadow: "0 8px 16px -8px rgba(40,60,70,.35)" } },
+        // 门后面：开门时露出来的那点亮光和两层架子
+        h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 6, borderRadius: 10, opacity: opening ? 1 : 0, animation: opening ? "frGlow .3s ease forwards" : "none",
+          background: "radial-gradient(80% 50% at 50% 0%, #fffbe6, transparent), repeating-linear-gradient(180deg, transparent 0 34px, rgba(160,185,195,.7) 34px 36px)" } }),
+        door(null, { top: 0, height: 54, borderRadius: "16px 16px 4px 4px" }),
+        door(h("div", { style: { position: "absolute", left: 9, top: 12, right: 22, display: "flex", flexWrap: "wrap", gap: 5 } }, mags), { top: 57, bottom: 0, borderRadius: "4px 4px 16px 16px" }),
+        h("div", { "aria-hidden": "true", style: { position: "absolute", left: 14, right: 14, bottom: -6, height: 6, borderRadius: "0 0 6px 6px", background: "#b4c2c8" } })),
+      h("div", { className: "flex-1 min-w-0", style: { paddingTop: 6 } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(16), color: t.ink } }, "你俩的冰箱"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 4, lineHeight: 1.6 } }, items.length ? "里面有 " + items.length + " 样" : "还空着"),
+        f && f.lastLine ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 6, lineHeight: 1.6, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (name || "TA") + "：" + tx(f.lastLine)) : null,
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginTop: 8 } }, (f && f.dishes && f.dishes.length ? "做过 " + f.dishes.length + " 道菜 · " : "") + "拉开门 →")));
+  }
+  window.FridgeOutside = FridgeOutside;
   window.FridgeShareCard = FridgeShareCard;
   window.DishShareCard = DishShareCard;
   window.FridgeApp = FridgeApp;
