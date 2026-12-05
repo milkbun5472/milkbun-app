@@ -30,5 +30,8 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/data-lazy="radio"/.test(src("index.html")) && /placeNewAppOnce\(st, "radio", "theater"/.test(src("js/components.js")) && /\{ key: "radio", zh: "电台", pre: \["电台"\] \}/.test(src("js/engine.js")), "懒加载、主屏、按 App 指定线路");
   assert.ok(/"data-wk": "radioseg"/.test(src("js/radio.js")) && /tp\.toggle\("rd" \+ i, readText\(show, sg\), host\.voiceId, undefined, next\)/.test(src("js/radio.js")), "节目单能跳着听，念完接下一段");
   assert.ok(/关系网里写好的/.test(K.instruction(show, { relLines: "- A 眼中的 B：死对头" })) && /directedRelationLines\(c, rels, all, profile\)/.test(app), "电台带主持、听众之间的关系");
+  const RS = src("js/radio.js");
+  assert.ok(/"data-wk": "radioflip", "data-side": flip \? "back" : "front"/.test(RS) && /"data-wk": "radioscript"/.test(RS), "正在播：翻面卡，正面头像反面台词");
+  assert.ok(/idbImgPut\(key, blob\)/.test(RS) && /"img_radio_"/.test(RS) && /useIdbImgUrl\(k \|\| null\)/.test(RS), "节目照存图库、照 img_ 那一种读");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

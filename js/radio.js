@@ -87,41 +87,71 @@
   const readable = (show, seg) => { const r = Object.assign({}, DEF_READ, show && show.read); return seg.kind !== "song" && r.kinds.indexOf(seg.kind) >= 0; };
   const readText = (show, seg) => { const r = Object.assign({}, DEF_READ, show && show.read); const t = String(seg.text || "").replace(/\n?——\n?/g, "。"); return r.cap > 0 ? t.slice(0, r.cap) : t; };
 
+  // 第二版样子（她 2026-12-05 贴了一个收音机 app 的截图：「弄好看点，做成大概这种」）：
+  //   频道页是浅色的「发现」：最近播过的一排方台标、我的节目两列方台标；点开一期是整屏的「正在播」，
+  //   中间一张能翻面的卡：正面是正在说话那位的头像（或者画好的节目照），反面是这一段的台词。
+  //   只借版式（方台标、整屏播放、底下一排控制键），台标、名字、配色都是自己的。
   function RadioApp(props) {
     const t = useTheme();
     const chars = (props.characters || []).filter(c => c && !c.npc);
     const [, tick] = useState(0);
     useEffect(() => { const on = () => tick(x => x + 1); window.addEventListener("radio-changed", on); return () => window.removeEventListener("radio-changed", on); }, []);
-    const [view, setView] = useState({ v: "list" });   // list | edit(showId?) | show(showId) | ep(epId)
+    const [view, setView] = useState({ v: "list" });   // list | edit | show | ep
     const d = load();
     const charOf = id => chars.find(c => c.id === id);
     const back = () => { if (view.v === "ep") { const e = d.eps.find(x => x.id === view.id); setView(e ? { v: "show", id: e.showId } : { v: "list" }); } else if (view.v !== "list") setView({ v: "list" }); else props.onBack && props.onBack(); };
     const page = (part, title, body, right) => h("div", { "data-wk": "radiopage", "data-part": part, className: "h-full flex flex-col", style: { background: RT.bg } },
       h(Head, { zh: title, onBack: back, right, bg: RT.bg, ink: RT.ink }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-14" }, body));
     if (view.v === "edit") return page("edit", view.id ? "改节目" : "开一档节目", h(ShowEdit, { chars, show: d.shows.find(s => s.id === view.id), onDone: id => setView(id ? { v: "show", id } : { v: "list" }) }));
-    if (view.v === "show") { const show = d.shows.find(s => s.id === view.id); if (show) return page("show", show.name || "节目", h(ShowPage, { show, chars, charOf, props, eps: d.eps.filter(e => e.showId === show.id), onEp: id => setView({ v: "ep", id }) }),
-      h("button", { "data-wk": "radioeditbtn", onClick: () => setView({ v: "edit", id: show.id }), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: F_BODY, fontSize: fs(12.5), color: RT.ink } }, "改")); }
-    if (view.v === "ep") { const ep = d.eps.find(e => e.id === view.id), show = ep && d.shows.find(s => s.id === ep.showId); if (ep && show) return page("ep", ep.title || "这一期", h(EpPage, { ep, show, charOf, props })); }
-    // ── 频道列表：一档节目一格调频刻度 ──
-    return page("list", "电台", h(React.Fragment, null,
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog, marginTop: 6, lineHeight: 1.7 } }, "挑几个人开一档节目，再挑谁来收听。每一期点「录一期」现录。"),
-      d.shows.map((s, i) => { const hs = (s.hosts || []).map(charOf).filter(Boolean); const n = d.eps.filter(e => e.showId === s.id).length;
-        return h("button", { key: s.id, "data-wk": "radioshow", onClick: () => setView({ v: "show", id: s.id }), className: "w-full active:opacity-80",
-          style: { display: "flex", alignItems: "center", gap: 14, marginTop: 14, padding: "14px 14px", borderRadius: 16, background: RT.card, textAlign: "left", boxShadow: "inset 0 0 0 1px " + RT.line } },
-          h("div", { style: { flexShrink: 0, width: 58, textAlign: "center" } },
-            h("div", { style: { fontFamily: "'Courier New',monospace", fontSize: fs(17), color: RT.amber, letterSpacing: ".04em" } }, freqOf(s, i)),
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(9.5), color: RT.fog, letterSpacing: ".2em" } }, "FM")),
-          h("div", { className: "flex-1 min-w-0" },
-            h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(16), color: RT.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, s.name || "无名电台"),
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 3 } }, typeOf(s).zh + " · " + (n ? n + " 期" : "还没播过"))),
-          h("div", { className: "flex", style: { flexShrink: 0 } }, hs.slice(0, 3).map((c, k) => h("span", { key: c.id, style: { marginLeft: k ? -8 : 0, borderRadius: 999, boxShadow: "0 0 0 2px " + RT.card } }, h(Avatar, { character: c, size: 28, radius: 999 }))))); }),
-      h("button", { "data-wk": "radionew", onClick: () => setView({ v: "edit" }), className: "w-full active:opacity-70",
-        style: { marginTop: 16, minHeight: 50, borderRadius: 16, border: "1.5px dashed " + RT.line, color: RT.ink, fontFamily: F_DISPLAY, fontSize: fs(15), background: "transparent" } }, "＋ 开一档节目")));
+    if (view.v === "show") { const show = d.shows.find(s => s.id === view.id); if (show) return page("show", "", h(ShowPage, { show, chars, charOf, props, eps: d.eps.filter(e => e.showId === show.id), onEp: id => setView({ v: "ep", id }) }),
+      h("button", { "data-wk": "radioeditbtn", onClick: () => setView({ v: "edit", id: show.id }), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: F_BODY, fontSize: fs(13), color: RT.ink } }, "改")); }
+    if (view.v === "ep") { const ep = d.eps.find(e => e.id === view.id), show = ep && d.shows.find(s => s.id === ep.showId); if (ep && show) return h(EpPage, { ep, show, charOf, props, onBack: back }); }
+    // ── 发现：最近播过、我的节目 ──
+    const recent = d.eps.filter(e => e.status === "done" && d.shows.some(s => s.id === e.showId)).slice(0, 8);
+    const sec = (zh, right) => h("div", { className: "flex items-baseline justify-between", style: { marginTop: 26, marginBottom: 12 } },
+      h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(18), color: RT.ink, fontWeight: 600 } }, zh), right || null);
+    return h("div", { "data-wk": "radiopage", "data-part": "list", className: "h-full flex flex-col", style: { background: RT.bg } },
+      h(Head, { zh: "", onBack: back, bg: RT.bg, ink: RT.ink }),
+      h("div", { className: "flex-1 overflow-y-auto px-5 pb-14" },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(30), color: RT.ink, fontWeight: 700, letterSpacing: ".02em" } }, "电台"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog, marginTop: 4 } }, "挑几个人开一档节目，再挑谁来收听"),
+        recent.length ? h(React.Fragment, null, sec("最近播放"),
+          h("div", { className: "flex overflow-x-auto", style: { gap: 12, margin: "0 -20px", padding: "0 20px 4px" } }, recent.map(e => { const s = d.shows.find(x => x.id === e.showId);
+            return h("button", { key: e.id, "data-wk": "radiorecent", onClick: () => setView({ v: "ep", id: e.id }), className: "active:opacity-80", style: { flexShrink: 0, width: 96, textAlign: "left" } },
+              h(Tile, { show: s, charOf, size: 96 }),
+              h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.ink, marginTop: 6, lineHeight: 1.35, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, tx(e.title || s.name))); }))) : null,
+        sec("我的节目", d.shows.length ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog } }, d.shows.length + " 档") : null),
+        h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "16px 12px" } },
+          d.shows.map(s => { const n = d.eps.filter(e => e.showId === s.id).length;
+            return h("button", { key: s.id, "data-wk": "radioshow", onClick: () => setView({ v: "show", id: s.id }), className: "active:opacity-80", style: { textAlign: "left", minWidth: 0 } },
+              h(Tile, { show: s, charOf }),
+              h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: RT.ink, marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, s.name || "无名电台"),
+              h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: RT.fog, marginTop: 1 } }, typeOf(s).zh + (n ? " · " + n + " 期" : ""))); }),
+          h("button", { "data-wk": "radionew", onClick: () => setView({ v: "edit" }), className: "active:opacity-70", style: { textAlign: "left", minWidth: 0 } },
+            h("div", { style: { aspectRatio: "1 / 1", borderRadius: 16, border: "1.5px dashed " + RT.line, display: "flex", alignItems: "center", justifyContent: "center", color: RT.fog, fontSize: fs(26) } }, "＋"),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: RT.sub, marginTop: 6 } }, "开一档节目")))));
   }
-  // 电台自己一套颜色：深色的收音机面板，琥珀色的刻度和指示灯（不跟主题走：电台本来就是这个样子）
-  const RT = { bg: "#1c1b1f", card: "#26252b", ink: "#ece6da", sub: "#b9b1a3", fog: "#8a8478", line: "rgba(236,230,218,.14)", amber: "#f2b25c", on: "#ff8a4c" };
-  const freqOf = (s, i) => { let n = 0; String(s.id || i).split("").forEach(ch => { n = (n * 31 + ch.charCodeAt(0)) % 2000; }); return (87.5 + (n % 205) / 10).toFixed(1); };
-
+  // 浅色那几页的颜色（正在播那一页另用节目自己的颜色）
+  const RT = { bg: "#f6f3f1", card: "#ffffff", ink: "#26211f", sub: "#6e655f", fog: "#a39a93", line: "rgba(38,33,31,.12)", amber: "#e2673f", on: "#e2673f" };
+  const freqOf = (s, i) => { let n = 0; String((s && s.id) || i).split("").forEach(ch => { n = (n * 31 + ch.charCodeAt(0)) % 2000; }); return (87.5 + (n % 205) / 10).toFixed(1); };
+  // 每档节目自己的一对颜色（台标底色、正在播那一页的背景）
+  const TONES = [["#e2673f", "#5a1f12"], ["#3d7be0", "#122a52"], ["#8a5ad6", "#2c1650"], ["#2f9e7f", "#0f3a2e"], ["#d6457a", "#4d1029"], ["#c9952f", "#46310a"], ["#4f5b66", "#1b2026"]];
+  const toneOf = s => { let n = 0; String((s && s.id) || "").split("").forEach(ch => { n = (n * 17 + ch.charCodeAt(0)) % 997; }); return TONES[n % TONES.length]; };
+  function ShowImg({ k, style }) {
+    const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k || null) : null;
+    return url ? h("img", { src: url, alt: "", style: Object.assign({ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }, style) }) : null;
+  }
+  // 方台标：画过节目照就是那张；没有就是底色＋节目名＋调频＋主持头像
+  function Tile({ show, charOf, size }) {
+    const [c1, c2] = toneOf(show), hs = ((show && show.hosts) || []).map(charOf).filter(Boolean);
+    return h("div", { "data-wk": "radiotile", style: { position: "relative", width: size || "100%", aspectRatio: "1 / 1", borderRadius: 16, overflow: "hidden", background: "linear-gradient(150deg," + c1 + "," + c2 + ")", boxShadow: "0 6px 14px -8px rgba(0,0,0,.45)" } },
+      show && show.img ? h(ShowImg, { k: show.img }) : null,
+      show && show.img ? h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg,transparent 45%,rgba(0,0,0,.55))" } }) : null,
+      h("div", { style: { position: "absolute", left: 9, right: 9, top: 9, fontFamily: F_DISPLAY, fontSize: size ? fs(12.5) : fs(13.5), lineHeight: 1.25, color: "#fff", fontWeight: 700, textShadow: "0 1px 2px rgba(0,0,0,.25)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, show ? show.name || "无名电台" : ""),
+      h("div", { className: "flex items-center", style: { position: "absolute", left: 9, right: 9, bottom: 8, gap: 4 } },
+        h("span", { className: "flex-1", style: { fontFamily: "'Courier New',monospace", fontSize: fs(10.5), color: "rgba(255,255,255,.85)" } }, "FM " + freqOf(show, 0)),
+        show && show.img ? null : hs.slice(0, 2).map((c, k) => h("span", { key: c.id, style: { marginLeft: k ? -7 : 0, borderRadius: 999, boxShadow: "0 0 0 1.5px rgba(255,255,255,.7)" } }, h(Avatar, { character: c, size: 20, radius: 999 })))));
+  }
   // ── 开一档／改一档 ──
   function ShowEdit({ chars, show, onDone }) {
     const [f, setF] = useState(() => Object.assign({ name: "", hosts: [], type: "night", desc: "", listeners: [], read: DEF_READ }, show || {}));
@@ -148,7 +178,7 @@
       h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 10, paddingBottom: 2 } }, chars.map(c => face(c, f.hosts.indexOf(c.id) >= 0, () => flip("hosts", c.id), { "data-wk": "radiohost" }))),
       label("什么节目"),
       h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 10 } }, TYPES.map(ty => h("button", { key: ty.k, "data-wk": "radiotype", "data-on": f.type === ty.k ? "1" : "0", onClick: () => set({ type: ty.k }), className: "active:opacity-60",
-        style: { padding: "8px 12px", borderRadius: 10, background: f.type === ty.k ? RT.amber : RT.card, color: f.type === ty.k ? "#1c1b1f" : RT.sub, fontFamily: F_BODY, fontSize: fs(13) } }, ty.zh))),
+        style: { padding: "8px 12px", borderRadius: 10, background: f.type === ty.k ? RT.amber : RT.card, color: f.type === ty.k ? "#fff" : RT.sub, fontFamily: F_BODY, fontSize: fs(13) } }, ty.zh))),
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 8, lineHeight: 1.6 } }, f.type === "custom" ? "在下面写这档节目是干什么的、什么调调" : typeOf(f).desc),
       h("textarea", { "data-wk": "radiodesc", value: f.desc, rows: 3, onChange: e => { set({ desc: e.target.value.slice(0, 2000) }); if (typeof fitTextarea === "function") fitTextarea(e.target, 240); },
         placeholder: f.type === "custom" ? "比如：两个人假装在开美食节目，其实一直在吵架" : "还想加点什么（可空）",
@@ -158,22 +188,40 @@
       label("念出来", "主持的话用各自的音色念（要先给 TA 配好音色）。挑哪几类念，每段最多念多少字"),
       h("div", { className: "flex flex-wrap", style: { gap: "4px 18px", marginTop: 8 } }, KINDS.map(k => { const on = read.kinds.indexOf(k.k) >= 0;
         return h("button", { key: k.k, "data-wk": "radioreadkind", "data-on": on ? "1" : "0", onClick: () => set({ read: Object.assign({}, read, { kinds: on ? read.kinds.filter(x => x !== k.k) : read.kinds.concat([k.k]) }) }), className: "flex items-center active:opacity-60", style: { minHeight: 34, gap: 7, fontFamily: F_BODY, fontSize: fs(13.5), color: on ? RT.ink : RT.fog } },
-          h("span", { style: { width: 16, height: 16, borderRadius: 4, border: "1.5px solid " + (on ? RT.amber : RT.line), background: on ? RT.amber : "transparent", color: "#1c1b1f", fontSize: 11, lineHeight: "13px", textAlign: "center" } }, on ? "✓" : ""), k.zh); })),
+          h("span", { style: { width: 16, height: 16, borderRadius: 4, border: "1.5px solid " + (on ? RT.amber : RT.line), background: on ? RT.amber : "transparent", color: "#fff", fontSize: 11, lineHeight: "13px", textAlign: "center" } }, on ? "✓" : ""), k.zh); })),
       h("div", { className: "flex items-center", style: { gap: 8, marginTop: 8 } },
         h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: RT.sub } }, "每段最多念"),
         h("input", { "data-wk": "radioreadcap", inputMode: "numeric", value: read.cap ? String(read.cap) : "", placeholder: "全部", onChange: e => set({ read: Object.assign({}, read, { cap: Math.min(3000, Number(e.target.value.replace(/\D/g, "").slice(0, 4)) || 0) }) }), style: Object.assign({}, field, { width: 70, textAlign: "center", padding: "4px 0" }) }),
         h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: RT.sub } }, "字")),
       h("button", { "data-wk": "radiosave", onClick: go, disabled: !ok, className: "w-full active:opacity-70 disabled:opacity-40",
-        style: { marginTop: 28, minHeight: 46, borderRadius: 999, background: RT.amber, color: "#1c1b1f", fontFamily: F_DISPLAY, fontSize: fs(15) } }, show ? "存好" : "开这档节目"),
+        style: { marginTop: 28, minHeight: 46, borderRadius: 999, background: RT.amber, color: "#fff", fontFamily: F_DISPLAY, fontSize: fs(15) } }, show ? "存好" : "开这档节目"),
       show ? h("button", { "data-wk": "radiodelshow", onClick: () => { if (typeof requestAppConfirm === "function") requestAppConfirm("删掉这档节目？", "录过的每一期也一起删。", () => { patch(d => ({ shows: d.shows.filter(x => x.id !== show.id), eps: d.eps.filter(e => e.showId !== show.id) })); onDone(null); }, "删掉"); },
         className: "w-full active:opacity-60", style: { marginTop: 14, minHeight: 36, fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog } }, "删掉这档节目") : null);
   }
 
-  // ── 一档节目：录一期、投一封信、往期 ──
+  // 画一张节目照（她：「正面也可以选择生图替换掉头像显示」）：几位主持在录音间里；有参考照的锁脸
+  async function drawShow(show, hosts) {
+    if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
+    const names = hosts.map(c => c.name).join("、");
+    const prompt = "一张电台节目的宣传照：" + names + " 在录音间里对着麦克风" + (hosts.length > 1 ? "一起主持" : "主持") + "，节目叫「" + (show.name || "") + "」，是" + typeOf(show).zh + "节目" +
+      (S(show.desc) ? "（" + S(show.desc).slice(0, 80) + "）" : "") + "。氛围照节目的调性来：灯光、耳机、麦克风、调音台。" +
+      hosts.map(c => c.name + "：" + S(c.appearance || "").slice(0, 160)).join("；") + "。方形构图，画面里不要任何文字、台标、水印。";
+    const refs = hosts.map(c => c.refPhoto).filter(Boolean);
+    const out = await generateSelfieImage(prompt, refs.length === hosts.length && refs.length ? refs : null, { size: "1024x1024" });
+    const blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
+    if (!blob) throw new Error("没拿到图");
+    const key = "img_radio_" + show.id + "_" + Date.now().toString(36);
+    await idbImgPut(key, blob);
+    patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { img: key, face: "img" }) : x) }));
+    return key;
+  }
+
+  // ── 一档节目：大台标、主持和收听、投信、录一期、往期 ──
   function ShowPage({ show, chars, charOf, props, eps, onEp }) {
     const [mail, setMail] = useState("");
-    const [busy, setBusy] = useState(false);
+    const [busy, setBusy] = useState(false), [drawing, setDrawing] = useState(false);
     const hs = (show.hosts || []).map(charOf).filter(Boolean), ls = (show.listeners || []).map(charOf).filter(Boolean);
+    const [c1] = toneOf(show);
     const go = async () => {
       if (busy || !hs.length) return; setBusy(true);
       const m = S(mail); setMail("");
@@ -181,93 +229,127 @@
       setBusy(false);
       if (ok) { const e = load().eps.find(x => x.showId === show.id); if (e) onEp(e.id); } else if (props.toast) props.toast("这一期没录成，再点一次");
     };
-    const row = (zh, list) => list.length ? h("div", { className: "flex items-center", style: { gap: 8, marginTop: 8 } },
-      h("span", { style: { width: 34, fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog } }, zh),
-      h("div", { className: "flex flex-wrap", style: { gap: 6 } }, list.map(c => h("span", { key: c.id, className: "flex items-center", style: { gap: 5, fontFamily: F_BODY, fontSize: fs(12.5), color: RT.sub } }, h(Avatar, { character: c, size: 20, radius: 999 }), c.name)))) : null;
+    const draw = () => { if (drawing) return; setDrawing(true); drawShow(show, hs).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawing(false)); };
+    const people = (zh, list) => list.length ? h("div", { className: "flex items-center", style: { gap: 10, marginTop: 10 } },
+      h("span", { style: { width: 30, fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog } }, zh),
+      h("div", { className: "flex flex-wrap", style: { gap: "6px 12px" } }, list.map(c => h("span", { key: c.id, className: "flex items-center", style: { gap: 5, fontFamily: F_BODY, fontSize: fs(13), color: RT.sub } }, h(Avatar, { character: c, size: 22, radius: 999 }), c.name)))) : null;
     return h("div", { "data-wk": "radioshowpage" },
-      h("div", { style: { marginTop: 8, padding: "16px 16px 14px", borderRadius: 18, background: RT.card, boxShadow: "inset 0 0 0 1px " + RT.line } },
-        h("div", { className: "flex items-baseline", style: { gap: 10 } },
-          h("span", { style: { fontFamily: "'Courier New',monospace", fontSize: fs(26), color: RT.amber } }, freqOf(show, 0)),
-          h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, letterSpacing: ".2em" } }, "FM · " + typeOf(show).zh)),
-        row("主持", hs), row("收听", ls)),
-      h("div", { style: { marginTop: 20 } },
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: RT.ink } }, "给下一期投封信"),
-        h("textarea", { "data-wk": "radiomail", value: mail, rows: 2, onChange: e => { setMail(e.target.value.slice(0, 600)); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); }, placeholder: "点歌、问个问题、吐个槽（可空）",
-          style: { width: "100%", marginTop: 8, padding: "8px 10px", border: "1px solid " + RT.line, borderRadius: 10, background: "transparent", color: RT.ink, fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.7, resize: "none", outline: "none" } })),
-      h("button", { "data-wk": "radiorec", onClick: go, disabled: busy || !hs.length, className: "w-full active:opacity-70 disabled:opacity-40",
-        style: { marginTop: 14, minHeight: 48, borderRadius: 999, background: busy ? RT.card : RT.on, color: busy ? RT.sub : "#1c1b1f", fontFamily: F_DISPLAY, fontSize: fs(15), display: "flex", alignItems: "center", justifyContent: "center", gap: 8 } },
-        h("span", { style: { width: 9, height: 9, borderRadius: 999, background: busy ? RT.on : "#1c1b1f", animation: busy ? "radioBlink 1s infinite" : "none" } }), busy ? "正在录…" : "录一期"),
+      h("div", { className: "flex", style: { gap: 16, alignItems: "flex-end" } },
+        h("div", { style: { width: 128, flexShrink: 0 } }, h(Tile, { show, charOf })),
+        h("div", { className: "flex-1 min-w-0", style: { paddingBottom: 4 } },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(21), color: RT.ink, fontWeight: 700, lineHeight: 1.3, wordBreak: "break-all" } }, show.name || "无名电台"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog, marginTop: 4 } }, "FM " + freqOf(show, 0) + " · " + typeOf(show).zh),
+          h("button", { "data-wk": "radiodraw", onClick: draw, className: "active:opacity-60", style: { marginTop: 8, minHeight: 30, fontFamily: F_BODY, fontSize: fs(12), color: RT.sub, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: RT.line } },
+            drawing ? "在画…" : show.img ? "重画节目照" : "画一张节目照"))),
+      h("div", { style: { marginTop: 14 } }, people("主持", hs), people("收听", ls)),
+      h("textarea", { "data-wk": "radiomail", value: mail, rows: 2, onChange: e => { setMail(e.target.value.slice(0, 600)); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); }, placeholder: "给下一期投封信：点歌、问个问题、吐个槽（可空）",
+        style: { width: "100%", marginTop: 20, padding: "10px 12px", border: 0, borderRadius: 14, background: RT.card, color: RT.ink, fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.7, resize: "none", outline: "none", boxShadow: "inset 0 0 0 1px " + RT.line } }),
+      h("button", { "data-wk": "radiorec", onClick: go, disabled: busy || !hs.length, className: "w-full active:opacity-70 disabled:opacity-50",
+        style: { marginTop: 12, minHeight: 50, borderRadius: 999, background: c1, color: "#fff", fontFamily: F_DISPLAY, fontSize: fs(15), fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", gap: 9 } },
+        h("span", { style: { width: 9, height: 9, borderRadius: 999, background: "#fff", animation: busy ? "radioBlink 1s infinite" : "none" } }), busy ? "正在录…" : "录一期"),
       h("style", null, "@keyframes radioBlink{50%{opacity:.25}}"),
       h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, marginTop: 8 } }, "录一期花一次调用；念出来按字数另算。离开这页也会录完。"),
-      eps.length ? h("div", { style: { marginTop: 24, fontFamily: F_DISPLAY, fontSize: fs(15), color: RT.ink } }, "往期") : null,
-      eps.map(e => h("button", { key: e.id, "data-wk": "radioep", "data-status": e.status, onClick: () => onEp(e.id), className: "w-full flex items-baseline active:opacity-60", style: { gap: 10, padding: "12px 0", borderBottom: "1px solid " + RT.line, textAlign: "left" } },
-        h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_BODY, fontSize: fs(14), color: e.status === "fail" ? RT.fog : RT.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
-          e.status === "rec" ? "正在录…" : e.status === "fail" ? "没录成" : tx(e.title)),
-        h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: fs(11), color: RT.fog } }, dayOf(e.ts)))));
+      eps.length ? h("div", { style: { marginTop: 26, fontFamily: F_DISPLAY, fontSize: fs(17), color: RT.ink, fontWeight: 600 } }, "往期") : null,
+      eps.map(e => h("button", { key: e.id, "data-wk": "radioep", "data-status": e.status, onClick: () => onEp(e.id), className: "w-full flex items-center active:opacity-60", style: { gap: 12, padding: "12px 0", borderBottom: "1px solid " + RT.line, textAlign: "left" } },
+        h("span", { style: { flexShrink: 0, width: 34, height: 34, borderRadius: 999, background: e.status === "done" ? c1 : RT.line, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: fs(12) } }, e.status === "rec" ? "…" : e.status === "fail" ? "!" : "▶"),
+        h("span", { className: "flex-1 min-w-0" },
+          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(14), color: e.status === "fail" ? RT.fog : RT.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, e.status === "rec" ? "正在录…" : e.status === "fail" ? "没录成" : tx(e.title)),
+          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, marginTop: 2 } }, dayOf(e.ts) + (e.status === "done" ? " · " + (e.segs || []).filter(x => x.kind === "song").length + " 首歌" : ""))))));
   }
 
-  // ── 一期：节目单。顺着播（念＋放歌），也能点哪段听哪段 ──
-  function EpPage({ ep, show, charOf, props }) {
+  // ── 正在播：整屏节目色，中间一张翻面卡（正面头像／节目照，反面台词），底下上一段、播停、下一段，节目单拉出来跳着听 ──
+  function EpPage({ ep, show, charOf, props, onBack }) {
     const tp = useTtsPlayer();
-    const [cur, setCur] = useState(-1);         // 正在播第几段
-    const [auto, setAuto] = useState(false);    // 顺着往下播
+    const [cur, setCur] = useState(0);
+    const [auto, setAuto] = useState(false);
+    const [flip, setFlip] = useState(false);     // 翻到反面看台词
+    const [list, setList] = useState(false);     // 节目单拉出来
     const autoRef = useRef(false); autoRef.current = auto;
+    const songWait = useRef(null);
     const segs = ep.segs || [];
-    const hostOf = name => (show.hosts || []).map(charOf).filter(Boolean).find(c => c.name === name || c.remark === name) || (show.hosts || []).map(charOf).filter(Boolean)[0];
+    const hosts = (show.hosts || []).map(charOf).filter(Boolean);
+    const hostOf = name => hosts.find(c => c.name === name || c.remark === name) || hosts[0];
     const canTts = typeof ttsReady === "function" && ttsReady();
-    const stopAll = () => { setAuto(false); setCur(-1); tp.stop(); };
+    const [c1, c2] = toneOf(show);
+    const stopAll = () => { setAuto(false); autoRef.current = false; songWait.current = null; tp.stop(); };
     useEffect(() => () => { autoRef.current = false; }, []);
-    // 播第 i 段：念的段念完、歌那段放完，顺着播时接下一段
-    const playAt = i => {
+    const playAt = (i, keepAuto) => {
       if (i < 0 || i >= segs.length) { stopAll(); return; }
       const sg = segs[i]; setCur(i);
       const next = () => { if (autoRef.current) setTimeout(() => playAt(i + 1), 300); };
       if (sg.kind === "song") {
+        tp.stop();
         if (sg.song && props.playSong) { props.playSong(sg.song); if (autoRef.current) songWait.current = { id: sg.song.id, i }; }
         else next();
         return;
       }
       const host = hostOf(sg.who);
       if (canTts && readable(show, sg) && host && host.voiceId) tp.toggle("rd" + i, readText(show, sg), host.voiceId, undefined, next);
-      else if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40));   // 不念的段停一会儿让她看
+      else { tp.stop(); if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
     };
-    // 歌放完（或者她切走了）就接下一段
-    const songWait = useRef(null);
     const pl = props.player || {};
     useEffect(() => {
       const w = songWait.current; if (!w || !autoRef.current) return;
       const done = (pl.songId && pl.songId !== w.id) || (pl.songId === w.id && pl.dur > 0 && pl.t >= pl.dur - 1.2);
       if (done) { songWait.current = null; if (pl.songId === w.id && props.pausePlay) props.pausePlay(); playAt(w.i + 1); }
     }, [pl.songId, pl.t, pl.dur]);
-    if (ep.status === "rec") return h("div", { style: { padding: "80px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: RT.fog } }, "正在录这一期…");
-    if (ep.status === "fail") return h("div", { style: { padding: "60px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: RT.fog, lineHeight: 2 } }, "这一期没录成。", h("br"), ep.err || "");
-    const icon = k => ({ open: "▶", talk: "◆", song: "♪", letter: "✉", close: "■" })[k] || "◆";
-    return h("div", { "data-wk": "radioeppage" },
-      h("div", { className: "flex items-center", style: { gap: 12, marginTop: 10 } },
-        h("button", { "data-wk": "radioplayall", onClick: () => { if (auto) stopAll(); else { setAuto(true); autoRef.current = true; playAt(cur >= 0 ? cur : 0); } }, className: "active:opacity-70",
-          style: { width: 54, height: 54, borderRadius: 999, background: RT.amber, color: "#1c1b1f", fontSize: fs(20), display: "flex", alignItems: "center", justifyContent: "center", boxShadow: auto ? "0 0 0 6px rgba(242,178,92,.18)" : "none" } }, auto ? "■" : "▶"),
+    const shell = kids => h("div", { "data-wk": "radioeppage", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg," + c2 + " 0%," + mix(c2) + " 100%)", color: "#fff" } },
+      h(Head, { zh: "", onBack, bg: "transparent", ink: "#fff" }), kids);
+    if (ep.status === "rec") return shell(h("div", { style: { padding: "90px 20px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.7)" } }, "正在录这一期…"));
+    if (ep.status === "fail") return shell(h("div", { style: { padding: "80px 20px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.7)", lineHeight: 2 } }, "这一期没录成。", h("br"), ep.err || ""));
+    const sg = segs[cur] || {};
+    const host = sg.kind !== "song" ? hostOf(sg.who) : null;
+    const playing = auto || (tp.play && tp.play.k === "rd" + cur);
+    const parts = sg.kind === "letter" ? String(sg.text || "").split(/\n?——\n?/) : [sg.text || ""];
+    const label = sg.kind === "song" ? "正在放" : sg.kind === "letter" ? "来信 · " + (sg.from || "匿名") : (sg.who || "主持");
+    // 正面：画过节目照、选了用它就显示它；不然是这一段说话那位的头像（放歌时是歌的封面）
+    const useImg = show.img && show.face !== "avatar";
+    const face = h("div", { style: { position: "absolute", inset: 0, borderRadius: 22, overflow: "hidden", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", background: "linear-gradient(150deg," + c1 + "," + c2 + ")", boxShadow: "0 18px 40px -16px rgba(0,0,0,.6)" } },
+      useImg ? h(ShowImg, { k: show.img }) : sg.kind === "song" && sg.song && sg.song.cover ? h("img", { src: sg.song.cover, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } })
+        : h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" } }, host ? h(Avatar, { character: host, size: 190, radius: 24 }) : h("span", { style: { fontSize: 64 } }, "♪")),
+      h("div", { style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "30px 16px 12px", background: "linear-gradient(180deg,transparent,rgba(0,0,0,.5))", fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.9)" } }, "轻点翻面看台词"));
+    const back = h("div", { "data-wk": "radioscript", style: { position: "absolute", inset: 0, borderRadius: 22, overflow: "hidden", transform: "rotateY(180deg)", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", background: "rgba(255,255,255,.10)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.16)", padding: "18px 18px 14px", display: "flex", flexDirection: "column" } },
+      h("div", { className: "flex items-center", style: { gap: 7, fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.7)" } }, host ? h(Avatar, { character: host, size: 20, radius: 999 }) : null, label),
+      h("div", { className: "flex-1 overflow-y-auto", style: { marginTop: 10 } },
+        sg.kind === "song" ? h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(20), lineHeight: 1.4 } }, sg.song ? sg.song.title : sg.want ? sg.want.title + "（没搜到）" : ""), sg.song && sg.song.artist ? h("div", { style: { fontSize: fs(13), color: "rgba(255,255,255,.7)", marginTop: 4 } }, sg.song.artist) : null,
+          sg.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15), lineHeight: 1.8, marginTop: 14 } }, tx(sg.text)) : null)
+        : h("div", null,
+          sg.kind === "letter" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(14), lineHeight: 1.8, color: "rgba(255,255,255,.75)", fontStyle: "italic", paddingLeft: 10, borderLeft: "2px solid rgba(255,255,255,.3)", marginBottom: 12 } }, tx(parts[0])) : null,
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(17), lineHeight: 1.85, whiteSpace: "pre-wrap" } }, tx(sg.kind === "letter" ? parts.slice(1).join("\n") : sg.text)))));
+    const ctl = (lb, onClick, wkp, big) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: { width: big ? 68 : 52, height: big ? 68 : 52, borderRadius: 999, background: big ? "#fff" : "transparent", color: big ? c2 : "#fff", fontSize: big ? fs(24) : fs(22), display: "flex", alignItems: "center", justifyContent: "center" } }, wkp), lb);
+    return shell(h(React.Fragment, null,
+      h("div", { className: "flex items-center", style: { gap: 12, padding: "0 22px" } },
+        h("div", { style: { width: 46, flexShrink: 0 } }, h(Tile, { show, charOf, size: 46 })),
         h("div", { className: "flex-1 min-w-0" },
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(16), color: RT.ink } }, auto ? "正在播" : "从头播"),
-          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 2 } }, canTts ? "点下面哪段就从哪段听" : "还没配语音：主持的话只出字，歌照放"))),
-      h("div", { style: { marginTop: 18 } }, segs.map((sg, i) => { const on = cur === i; const host = sg.kind !== "song" ? hostOf(sg.who) : null;
-        const parts = sg.kind === "letter" ? String(sg.text || "").split(/\n?——\n?/) : [sg.text];
-        return h("button", { key: sg.id || i, "data-wk": "radioseg", "data-kind": sg.kind, "data-on": on ? "1" : "0", onClick: () => { if (on && !auto) { tp.stop(); setCur(-1); return; } playAt(i); }, className: "w-full flex active:opacity-70",
-          style: { gap: 12, padding: "12px 10px", margin: "0 -10px", borderRadius: 12, textAlign: "left", background: on ? "rgba(242,178,92,.10)" : "transparent" } },
-          h("span", { style: { flexShrink: 0, width: 22, textAlign: "center", fontSize: fs(12), color: on ? RT.amber : RT.fog, paddingTop: 2 } }, icon(sg.kind)),
-          h("div", { className: "flex-1 min-w-0" },
-            sg.kind === "song" ? h(React.Fragment, null,
-              h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(14.5), color: on ? RT.amber : RT.ink } }, sg.song ? sg.song.title + (sg.song.artist ? " · " + sg.song.artist : "") : (sg.want ? sg.want.title + "（没搜到）" : "")),
-              sg.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: RT.sub, marginTop: 3, lineHeight: 1.6 } }, tx(sg.text)) : null)
-            : h(React.Fragment, null,
-              h("div", { className: "flex items-center", style: { gap: 6, marginBottom: 3 } },
-                host ? h(Avatar, { character: host, size: 18, radius: 999 }) : null,
-                h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog } }, sg.kind === "letter" ? "来信 · " + (sg.from || "匿名") : (sg.who || "")),
-                readable(show, sg) && canTts && host && host.voiceId ? null : h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: RT.fog, opacity: .7 } }, "不念")),
-              sg.kind === "letter" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: RT.sub, lineHeight: 1.7, padding: "6px 10px", borderLeft: "2px solid " + RT.line, marginBottom: 6, fontStyle: "italic" } }, tx(parts[0])) : null,
-              h("div", { style: { fontFamily: F_BODY, fontSize: fs(14), color: on ? RT.ink : RT.sub, lineHeight: 1.8, whiteSpace: "pre-wrap" } }, tx(sg.kind === "letter" ? parts.slice(1).join("\n") || "" : sg.text)))),
-          on && tp.play && tp.play.st === "gen" ? h("span", { style: { flexShrink: 0, fontSize: fs(11), color: RT.amber } }, "…") : null); })));
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15.5), fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, tx(ep.title || show.name)),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.65)", marginTop: 2 } }, (show.name || "") + " · " + hosts.map(c => c.name).join("、") + " · " + typeOf(show).zh)),
+        show.img ? h("button", { "data-wk": "radioface", onClick: () => patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { face: useImg ? "avatar" : "img" }) : x) })), className: "active:opacity-60",
+          style: { flexShrink: 0, minHeight: 30, padding: "0 10px", borderRadius: 999, background: "rgba(255,255,255,.14)", fontFamily: F_BODY, fontSize: fs(11.5) } }, useImg ? "换头像" : "换节目照") : null),
+      list ? h("div", { "data-wk": "radiolist", className: "flex-1 overflow-y-auto", style: { margin: "16px 14px 0", padding: "4px 8px", borderRadius: 18, background: "rgba(0,0,0,.18)" } },
+        segs.map((x, i) => h("button", { key: x.id || i, "data-wk": "radioseg", "data-kind": x.kind, "data-on": cur === i ? "1" : "0", onClick: () => { playAt(i); setList(false); setFlip(true); }, className: "w-full flex active:opacity-70", style: { gap: 10, padding: "11px 6px", textAlign: "left", borderBottom: "1px solid rgba(255,255,255,.08)" } },
+          h("span", { style: { flexShrink: 0, width: 20, textAlign: "center", fontSize: fs(12), color: cur === i ? "#fff" : "rgba(255,255,255,.45)" } }, ({ open: "▶", talk: "◆", song: "♪", letter: "✉", close: "■" })[x.kind] || "◆"),
+          h("span", { className: "flex-1 min-w-0" },
+            h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(11), color: "rgba(255,255,255,.5)" } }, x.kind === "song" ? "歌" : x.kind === "letter" ? "来信 · " + (x.from || "匿名") : (x.who || "") + (readable(show, x) ? "" : " · 不念")),
+            h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(13.5), color: cur === i ? "#fff" : "rgba(255,255,255,.8)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
+              x.kind === "song" ? (x.song ? x.song.title + (x.song.artist ? " · " + x.song.artist : "") : (x.want ? x.want.title + "（没搜到）" : "")) : tx(String(x.text || "").replace(/\n?——\n?/, " ")))))))
+      : h("div", { className: "flex-1 flex items-center justify-center", style: { padding: "18px 34px 8px", minHeight: 0 } },
+        h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), style: { position: "relative", width: "100%", maxWidth: 330, aspectRatio: "1 / 1", perspective: 1200, background: "transparent", textAlign: "left" } },
+          h("div", { style: { position: "absolute", inset: 0, transformStyle: "preserve-3d", transition: "transform .55s cubic-bezier(.3,.7,.3,1)", transform: flip ? "rotateY(180deg)" : "none" } }, face, back))),
+      h("div", { style: { padding: "6px 22px 0", textAlign: "center" } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), fontWeight: 600 } }, label),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.6)", marginTop: 4 } }, "第 " + (cur + 1) + " / " + segs.length + " 段" + (canTts ? "" : " · 没配语音，只出字"))),
+      // 进度：一段一格
+      h("div", { className: "flex", style: { gap: 3, padding: "14px 22px 0" } }, segs.map((x, i) => h("span", { key: i, onClick: () => playAt(i), style: { flex: 1, height: 3, borderRadius: 2, background: i < cur ? "rgba(255,255,255,.75)" : i === cur ? "#fff" : "rgba(255,255,255,.2)" } }))),
+      h("div", { className: "flex items-center justify-center", style: { gap: 26, padding: "16px 0 6px" } },
+        ctl("⏮", () => playAt(Math.max(0, cur - 1)), { "data-wk": "radioprev", "aria-label": "上一段" }),
+        ctl(playing ? "❚❚" : "▶", () => { if (playing) stopAll(); else { setAuto(true); autoRef.current = true; playAt(cur); } }, { "data-wk": "radioplayall", "aria-label": playing ? "停" : "播" }, true),
+        ctl("⏭", () => playAt(Math.min(segs.length - 1, cur + 1)), { "data-wk": "radionext", "aria-label": "下一段" })),
+      h("div", { className: "flex items-center justify-center", style: { gap: 40, padding: "6px 0 calc(18px + env(safe-area-inset-bottom, 0px))" } },
+        h("button", { "data-wk": "radiolistbtn", onClick: () => setList(v => !v), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: list ? "#fff" : "rgba(255,255,255,.65)" } }, list ? "收起节目单" : "节目单"),
+        h("button", { "data-wk": "radioflipbtn", onClick: () => { setList(false); setFlip(v => !v); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: "rgba(255,255,255,.65)" } }, flip ? "看正面" : "看台词"))));
   }
-
-  window.RadioKit = { KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  // 底色往下压暗一点（正在播那一页的渐变尾巴）
+  const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .55; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
+  window.RadioKit = { drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();
