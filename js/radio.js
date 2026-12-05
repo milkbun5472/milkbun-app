@@ -514,9 +514,13 @@
     const [myCall, setMyCall] = useState(null);
     const [sharing, setSharing] = useState(false);   // 发到聊天：挑发给谁   // 她打进来那一通：{ lines:[{me,who,text}], draft, busy }
     const [list, setList] = useState(false);     // 节目单拉出来
+    // 全稿（她 2026-12-05「除了看正面背面能不能播放的时候也能看完整稿」）：整期从头到尾一页，边播边看；正在念的那段亮着、自动滚过去，点哪段从哪段播
+    const [full, setFull] = useState(false);
+    const fullRef = useRef(null);
     const autoRef = useRef(false); autoRef.current = auto;
     const songWait = useRef(null);
     const bgSong = useRef(null);   // 电台放的那首：放到头就停（她开着单曲循环时，主持压着歌往下说，那首会一直循环）
+    useEffect(() => { if (!full || !fullRef.current) return; const el = fullRef.current.querySelector('[data-cur="1"]'); if (el && el.scrollIntoView) try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }, [full, cur]);
     const sfxRef = useRef(null);
     const sfx = () => { const sig = JSON.stringify(mySfx()); if (sfxRef.current && sfxRef.sig !== sig) { try { sfxRef.current.dispose(); } catch (e) {} sfxRef.current = null; } if (!sfxRef.current && window.SceneSound) { sfxRef.current = window.SceneSound.create(allSfx()); sfxRef.sig = sig; } return sfxRef.current; };
     useEffect(() => () => { try { sfxRef.current && sfxRef.current.dispose(); } catch (e) {} }, []);
@@ -699,6 +703,15 @@
             h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(13.5), color: cur === i ? "#fff" : "rgba(255,255,255,.8)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
               x.kind === "song" ? (x.song ? x.song.title + (x.song.artist ? " · " + x.song.artist : "") : (x.want ? x.want.title + "（没搜到）" : "")) : tx(String(x.text || "").replace(/\n?——\n?/, " "))))),
           h("button", { "data-wk": "radiofavseg", "data-on": favSeg(ep.id, x.id) ? "1" : "0", onClick: () => flipFav("segs", ep.id + "|" + x.id), "aria-label": "收藏这一段", className: "active:opacity-60", style: { flexShrink: 0, width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", color: favSeg(ep.id, x.id) ? "#f2c76b" : "rgba(255,255,255,.35)" } }, IcStar(16, favSeg(ep.id, x.id))))))
+      : full ? h("div", { ref: fullRef, "data-wk": "radiofull", className: "flex-1 overflow-y-auto", style: { minHeight: 0, padding: "14px 26px 8px", textShadow: useImg ? "0 1px 6px rgba(0,0,0,.6)" : "none" } },
+        segs.map((x, i) => h("button", { key: x.id || i, "data-wk": "radiofullseg", "data-cur": cur === i ? "1" : "0", onClick: () => playFrom(i), className: "w-full active:opacity-70",
+          style: { display: "block", textAlign: "left", padding: "10px 0 10px 12px", borderLeft: "2px solid " + (cur === i ? "#fff" : "transparent"), opacity: cur === i ? 1 : .55, transition: "opacity .3s" } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.65)", marginBottom: 3 } },
+            x.kind === "song" ? "歌" : x.kind === "call" ? "来电 · " + (x.from || "陌生人") : x.kind === "letter" ? "来信 · " + (x.from || "匿名") : (x.who || "主持")),
+          x.kind === "song" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.75 } }, (x.song ? x.song.title + (x.song.artist ? " · " + x.song.artist : "") : x.want ? x.want.title + "（没搜到）" : "") + "")
+            : x.kind === "call" ? (x.lines || []).map((ln, k) => h("div", { key: k, style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.75, marginBottom: 4 } }, h("span", { style: { color: "rgba(255,255,255,.6)", marginRight: 6 } }, ln.who), tx(ln.text)))
+            : h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, tx(String(x.text || "").replace(/\n?——\n?/, "\n"))),
+          x.kind === "song" && x.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, marginTop: 4 } }, tx(x.text)) : null)))
       : h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), className: "flex-1 flex flex-col", style: { minHeight: 0, overflowY: "auto", padding: "20px 30px 8px", background: "transparent", justifyContent: flip ? "flex-start" : "center", textAlign: "left" } },
         flip ? back : face),
       h("div", { style: { padding: "6px 22px 0", textAlign: "center" } },
@@ -712,8 +725,9 @@
         ctl(IcNext(24), () => playFrom(Math.min(segs.length - 1, cur + 1)), { "data-wk": "radionext", "aria-label": "下一段" })),
       h("div", { className: "flex items-center justify-center", style: { gap: 40, padding: "6px 0 calc(18px + env(safe-area-inset-bottom, 0px))" } },
         myCall ? null : h("button", { "data-wk": "radiocallin", onClick: () => { stopAll(); setList(false); setMyCall({ lines: [], draft: "", busy: false }); }, className: "active:opacity-60", style: { display: "flex", alignItems: "center", gap: 5, fontFamily: F_BODY, fontSize: fs(12.5), color: "#fff" } }, IcPhone(15), "打进去"),
-        h("button", { "data-wk": "radiolistbtn", onClick: () => setList(v => !v), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: list ? "#fff" : "rgba(255,255,255,.65)" } }, list ? "收起节目单" : "节目单"),
-        h("button", { "data-wk": "radioflipbtn", onClick: () => { setList(false); setFlip(v => !v); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: "rgba(255,255,255,.65)" } }, flip ? "看正面" : "看台词"))));
+        h("button", { "data-wk": "radiolistbtn", onClick: () => { setFull(false); setList(v => !v); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: list ? "#fff" : "rgba(255,255,255,.65)" } }, list ? "收起节目单" : "节目单"),
+        h("button", { "data-wk": "radiofullbtn", onClick: () => { setList(false); setFull(v => !v); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: full ? "#fff" : "rgba(255,255,255,.65)" } }, full ? "收起全稿" : "全稿"),
+        full ? null : h("button", { "data-wk": "radioflipbtn", onClick: () => { setList(false); setFlip(v => !v); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: "rgba(255,255,255,.65)" } }, flip ? "看正面" : "看台词"))));
   }
   // 控制键一律画 SVG（她 2026-12-05「不准用 emoji」：⏮ ▶ ⏭ ✉ 在苹果上会变成彩色表情方块）
   const svg = (d, n, extra) => h("svg", { viewBox: "0 0 24 24", width: n || 22, height: n || 22, fill: "currentColor", "aria-hidden": "true", style: { display: "block" } }, d.map((x, k) => h("path", Object.assign({ key: k, d: x }, extra))));

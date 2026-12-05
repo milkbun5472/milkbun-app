@@ -98,5 +98,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   delete mem.x_radioSfx;
   assert.ok(/x_radioSfx/.test(src("js/engine.js")) && /const SFX_KEY = "x_radioSfx"/.test(RS) && /mySfx\(\)\.map\(u => "（" \+ u\.zh/.test(RS), "自己写的音效存着、进提示词");
   assert.ok(/"radiosfxdel"/.test(RS) && /确定删/.test(RS) && /saveMySfx\(mine\.filter/.test(RS), "自己写的能删，删要再确认一下");
+  assert.ok(/"radiofullbtn"/.test(RS) && /"radiofullseg", "data-cur": cur === i/.test(RS) && /scrollIntoView/.test(RS) && /onClick: \(\) => playFrom\(i\), className: "w-full active:opacity-70"/.test(RS), "播放时能看全稿，跟着当前段滚，点哪段播哪段");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
