@@ -83,7 +83,8 @@
       // 节目记得自己的历史（她 2026-12-05）：往期留下的梗、打过电话的人、没说完的话，这一期可以接着用
       (show.notes || []).length ? "【往期留下的，可以接着用（自然地接，不必每条都提）】\n" + show.notes.slice(-12).map(x => "· " + x).join("\n") : "",
       ctx.prevTitles && ctx.prevTitles.length ? "【往期】这档节目播过：" + ctx.prevTitles.join("；") + "。可以接着往期的话头，别重复同一套开场。" : "",
-      "【这是一档真在播的节目】主持的话是对着麦克风说出口的：口语、有停顿、会口误会笑场，别写成散文或旁白；不要写舞台说明和动作描写。",
+      "【音效】可以在台词里插音效，写成单独的括号放在要响的地方，只认这几种：" + SFX_LIST() + "。用得少才有用，一期几处就够，别每句都加。",
+      "【这是一档真在播的节目】主持的话是对着麦克风说出口的：口语、有停顿、会口误会笑场，别写成散文或旁白；不要写舞台说明和动作描写（下面那几种音效括号除外）。",
       // 插播来电（她 2026-12-05）：来听的人和／或陌生人打进来，跟主持你一句我一句；私人点播没有来电
       callsOn(show) && !ctx.private && !ctx.request ? "【插播来电】这一期有 " + callN(show) + " 通电话打进来，穿插在节目中间。" +
         (callWho(show) !== "stranger" && (ctx.listenNames || []).length ? "可以是来收听的人：" + ctx.listenNames.join("、") + "（照各自的性子打进来，主持认得出是谁）。" : "") +
@@ -463,6 +464,9 @@
     const autoRef = useRef(false); autoRef.current = auto;
     const songWait = useRef(null);
     const bgSong = useRef(null);   // 电台放的那首：放到头就停（她开着单曲循环时，主持压着歌往下说，那首会一直循环）
+    const sfxRef = useRef(null);
+    const sfx = () => { if (!sfxRef.current && window.SceneSound) { sfxRef.current = window.SceneSound.create(SFX); } return sfxRef.current; };
+    useEffect(() => () => { try { sfxRef.current && sfxRef.current.dispose(); } catch (e) {} }, []);
     const [sent, setSent] = useState(0);         // 正面显示这一段的第几句（就是正在念的那一句）
     const runRef = useRef(0);
     const segs = ep.segs || [];
@@ -506,6 +510,11 @@
           if (k >= items.length) { done(); return; }
           setSent(k);
           const it = items[k], go = () => { if (runRef.current === run) setTimeout(() => say(k + 1), 60); };
+          // 这一句里有音效括号：先响，等一下再开口（音效全是现场合成的，不花钱）
+          const cues = sfxOf(it.text); let wait = 0;
+          if (cues.length) { const sp = sfx(); if (sp) { sp.unlock(); cues.forEach((c, n) => setTimeout(() => sp.play(c), n * 500)); wait = 500 * cues.length + 300; } }
+          const spoken = speakOf(it.text);
+          if (!spoken) { setTimeout(go, wait || 600); return; }
           // 念这句的时候先把下一句合成好（她 2026-12-05「边播边合成下一句」）；这一段最后一句时，顺着播就先备下一段的第一句
           try {
             if (typeof ttsWarm === "function") {
@@ -513,15 +522,15 @@
               else if (autoRef.current) { const n2 = segs[i + 1]; if (n2 && readable(show, n2)) { const f2 = itemsOf(n2)[0]; if (f2 && f2.voice) ttsWarm(speakOf(f2.text), f2.voice); } }
             }
           } catch (e) {}
-          if (it.voice) tp.toggle("rd" + i + "_" + k, speakOf(it.text), it.voice, undefined, go);
-          else { tp.stop(); setTimeout(go, Math.min(6000, 900 + it.text.length * 150)); }
+          const talk = () => { if (runRef.current !== run) return; if (it.voice) tp.toggle("rd" + i + "_" + k, spoken, it.voice, undefined, go); else { tp.stop(); setTimeout(go, Math.min(6000, 900 + it.text.length * 150)); } };
+          if (wait) setTimeout(talk, wait); else talk();
         };
         say(0);
       } else if (sg.kind === "song") { runRef.current++; tp.stop(); playIt(); }
       else { runRef.current++; tp.stop(); if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
     };
     // 点节目单、上一段／下一段、进度条：都是「从这一段开始顺着往下播」（她 2026-12-05「读完了不会跳到下一段」）
-    const playFrom = i => { setAuto(true); autoRef.current = true; playAt(i); };
+    const playFrom = i => { try { const sp = sfx(); sp && sp.unlock(); } catch (e) {} setAuto(true); autoRef.current = true; playAt(i); };
     const pl = props.player || {};
     useEffect(() => {
       const b = bgSong.current;
@@ -646,7 +655,7 @@
       h("div", { className: "flex", style: { gap: 3, padding: "14px 22px 0" } }, segs.map((x, i) => h("span", { key: i, onClick: () => playFrom(i), style: { flex: 1, height: 3, borderRadius: 2, background: i < cur ? "rgba(255,255,255,.75)" : i === cur ? "#fff" : "rgba(255,255,255,.2)" } }))),
       h("div", { className: "flex items-center justify-center", style: { gap: 26, padding: "16px 0 6px" } },
         ctl(IcPrev(24), () => playFrom(Math.max(0, cur - 1)), { "data-wk": "radioprev", "aria-label": "上一段" }),
-        ctl(playing ? IcPause(28) : IcPlay(28), () => { if (playing) stopAll(); else { setAuto(true); autoRef.current = true; playAt(cur); } }, { "data-wk": "radioplayall", "aria-label": playing ? "停" : "播" }, true),
+        ctl(playing ? IcPause(28) : IcPlay(28), () => { if (playing) stopAll(); else playFrom(cur); }, { "data-wk": "radioplayall", "aria-label": playing ? "停" : "播" }, true),
         ctl(IcNext(24), () => playFrom(Math.min(segs.length - 1, cur + 1)), { "data-wk": "radionext", "aria-label": "下一段" })),
       h("div", { className: "flex items-center justify-center", style: { gap: 40, padding: "6px 0 calc(18px + env(safe-area-inset-bottom, 0px))" } },
         myCall ? null : h("button", { "data-wk": "radiocallin", onClick: () => { stopAll(); setList(false); setMyCall({ lines: [], draft: "", busy: false }); }, className: "active:opacity-60", style: { display: "flex", alignItems: "center", gap: 5, fontFamily: F_BODY, fontSize: fs(12.5), color: "#fff" } }, IcPhone(15), "打进去"),
@@ -680,10 +689,35 @@
   // 「原文 | 中文」那种双语行（听力台、外语主持）整行不拆：拆了原文和中文会分家
   const sentencesOf = t => String(t || "").replace(/\n?——\n?/g, "\n").split(/\n+/).map(x => x.trim()).filter(Boolean)
     .flatMap(line => / \| /.test(line) ? [line] : line.split(/(?<=[。！？!?…~～])\s*/).map(x => x.trim()).filter(Boolean).flatMap(chunkOf));
-  // 念的时候只念原文那一半（竖线后面的中文是给她看的）
-  const speakOf = t => String(t || "").split(" | ")[0].trim();
+  // ── 音效（她 2026-12-05「自己写点音效让模型挑，（）里认出来就播一下」）──
+  //   全是现场合成的（公共的 SceneSound／playSynthNotes），不带音频文件。模型在台词里写「（下雨）」这样的括号，念到那一句先响一下
+  const SFX = {
+    knock: { zh: "敲门", notes: [[170, 0, .07], [170, .2, .07], [170, .4, .07]], wave: "triangle", noise: { duration: .06, frequency: 500, gain: .3 }, volume: .5 },
+    bell: { zh: "门铃", notes: [[988, 0, .35], [784, .32, .5]], volume: .12 },
+    ring: { zh: "电话铃", notes: [[1400, 0, .06], [1800, .07, .06], [1400, .14, .06], [1800, .21, .06], [1400, .28, .06], [1800, .35, .06], [1400, .7, .06], [1800, .77, .06], [1400, .84, .06], [1800, .91, .06]], volume: .08 },
+    hangup: { zh: "挂断", notes: [[480, 0, .22], [480, .4, .22], [480, .8, .22]], wave: "square", volume: .04 },
+    rain: { zh: "下雨", notes: [], noise: { duration: 2.6, type: "highpass", frequency: 2600, gain: .35 }, volume: .35 },
+    wind: { zh: "刮风", notes: [], noise: { duration: 2.4, type: "lowpass", frequency: 420, gain: .7 }, volume: .45 },
+    thunder: { zh: "打雷", notes: [[55, 0, 1.2, 40]], wave: "triangle", noise: { duration: 2.2, type: "lowpass", frequency: 160, gain: 1 }, volume: .6 },
+    steps: { zh: "脚步", notes: [[110, 0, .06], [110, .32, .06], [110, .64, .06], [110, .96, .06]], wave: "triangle", noise: { duration: .05, frequency: 300, gain: .2 }, volume: .45 },
+    clock: { zh: "钟声", notes: [[523, 0, 1.4], [784, 0, 1.1]], volume: .1 },
+    chime: { zh: "风铃", notes: [[1568, 0, .3], [2093, .08, .32], [2637, .16, .36], [2093, .3, .3]], volume: .07 },
+    clap: { zh: "掌声", notes: [], noise: { duration: 1.6, type: "bandpass", frequency: 2400, gain: .6 }, volume: .35 },
+    drop: { zh: "水滴", sweep: [1500, 600, .12], volume: .12 },
+    clink: { zh: "碰杯", notes: [[2600, 0, .35], [3150, .02, .3]], volume: .06 },
+    lighter: { zh: "打火机", notes: [[2200, 0, .02]], noise: { duration: .25, type: "highpass", frequency: 3000, gain: .4 }, volume: .3 },
+    jingle: { zh: "开场", notes: [[523, 0, .14], [659, .14, .14], [784, .28, .14], [1046, .42, .3]], volume: .08 }
+  };
+  // 括号里写的词（含近义的几个说法）→ 哪个音效
+  const SFX_WORDS = { knock: ["敲门"], bell: ["门铃"], ring: ["电话铃", "电话响", "铃声"], hangup: ["挂断", "忙音", "嘟嘟"], rain: ["下雨", "雨声"], wind: ["刮风", "风声"], thunder: ["打雷", "雷声"],
+    steps: ["脚步"], clock: ["钟声", "钟响"], chime: ["风铃"], clap: ["掌声", "鼓掌"], drop: ["水滴", "滴答"], clink: ["碰杯", "杯子"], lighter: ["打火机", "点烟"], jingle: ["开场音", "开场"] };
+  const CUE_RE = /[（(]([^（）()]{1,12})[）)]/g;
+  const sfxOf = t => { const out = []; String(t || "").replace(CUE_RE, (m, w) => { const k = Object.keys(SFX_WORDS).find(id => SFX_WORDS[id].some(x => w.indexOf(x) >= 0)); if (k) out.push(k); return m; }); return out; };
+  const SFX_LIST = () => Object.keys(SFX).map(k => "（" + SFX[k].zh + "）").join("");
+  // 念的时候只念原文那一半（竖线后面的中文是给她看的）；音效括号不念
+  const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { SFX, sfxOf, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();

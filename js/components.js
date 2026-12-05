@@ -2814,8 +2814,9 @@ function playMsgSound(id, vol) {
 window.playMsgSound = playMsgSound;
 // Short scene effects share the notification audio context and synthesis path.
 // Each owner can mute/stop only its own sounds; notifications keep their settings.
-window.SceneSound={create:()=>{
- const effects={door:{notes:[[1568,0,.32],[2093,.065,.39]],volume:.045},stamp:{notes:[[130,0,.065,65]],wave:'triangle',noise:{duration:.075,frequency:680,gain:.48},volume:.085},paper:{notes:[],noise:{duration:.19,frequency:1800,type:'highpass',gain:.32},volume:.065}};
+// extra：调用方自己的一套音效（电台，她 2026-12-05），同名的盖掉自带的；不传就是原来那几样
+window.SceneSound={create:(extra)=>{
+ const effects=Object.assign({door:{notes:[[1568,0,.32],[2093,.065,.39]],volume:.045},stamp:{notes:[[130,0,.065,65]],wave:'triangle',noise:{duration:.075,frequency:680,gain:.48},volume:.085},paper:{notes:[],noise:{duration:.19,frequency:1800,type:'highpass',gain:.32},volume:.065}},extra||{});
  let enabled=true,paused=false,disposed=false,unlocked=!!_msgAudioCtx&&_msgAudioCtx.state==='running';const stops=new Set(),played={};
  const stop=()=>{for(const cancel of [...stops])cancel();stops.clear();};
  const unlock=()=>{if(disposed||!enabled)return;const ctx=msgAudioCtx();unlocked=!!ctx;};
