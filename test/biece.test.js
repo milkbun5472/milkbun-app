@@ -55,5 +55,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/f\.withMe \? pick\(opts\(false\)/.test(src("js/biece.js")), "她不在故事里就不给她人称选项");
   assert.ok(/她说过的原话（尤其她怎么评价你、评价别人的那些话）别原样搬进/.test(K.instruction({ prompt: "x" }, {})), "料是底子不是抄的：她的原话不搬进台词");
   assert.ok(/先打小稿，再动笔/.test(K.instruction({ prompt: "x" }, {})) && /"plan"/.test(K.SCHEMA), "动笔前先打创作小稿");
+  assert.ok(/runProbe\(offlineApiFor\(w\.id\) \|\| apiFor\(w\.id\), ctxFor\(w\), \{ voice: true, prose: true, story: true, tag: "biece"/.test(app), "番外默认走线下线路");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
