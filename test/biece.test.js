@@ -14,7 +14,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const long = "设".repeat(6000);
   const ins = K.instruction({ prompt: long, pov: "char", len: 4000, withMe: true }, { userName: "她", writerName: "沈屿白", cast: [] });
   assert.ok(ins.includes(long), "长梗整段带过去，不截");
-  assert.ok(/不是你们真发生过的事/.test(ins) && /一篇写完/.test(ins), "说清是番外、一篇写完不连载");
+  assert.ok(/不是真发生过的事/.test(ins) && /一篇写完/.test(ins), "说清是番外、一篇写完不连载");
   assert.deepEqual([K.clampLen(6500), K.clampLen(50), K.clampLen(99999), K.clampLen("")], [6500, 300, 20000, 4000], "字数自己填，夹在范围里");
   // 文风：自己写的存进 x_bieceCfg，勾上的才进说明；预设台的也认
   K.setCfg({ styles: [{ id: "bs_1", name: "冷", text: "句子短。" }] });
@@ -48,5 +48,8 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   // 封面：存 img_ 键，读走 useIdbImgUrl（generated-images-show：存在哪儿就从哪儿读）
   const B = src("js/biece.js");
   assert.ok(/idbImgPut\(key, blob\)/.test(B) && /"img_biece_"/.test(B) && /useIdbImgUrl\(k \|\| null\)/.test(B) && !/resolveImg\(st\.cover/.test(B), "封面存图库、照 img_ 那一种读");
+  const i3 = K.instruction({ prompt: "x", withMe: false, taP: 3, meP: 2 }, { userName: "小李", writerName: "沈屿白" });
+  assert.ok(/叙述里不用第二人称/.test(i3) && /小李不在这个故事里/.test(i3) && !/小李写作/.test(i3), "她不在故事里：没有她那一行人称、叙述不写「你」");
+  assert.ok(/叙述里不用第二人称/.test(K.instruction({ prompt: "x", taP: 1, meP: 3 }, {})) && !/叙述里不用第二人称/.test(K.instruction({ prompt: "x", taP: 1, meP: 2 }, {})), "只有选了第二人称才写「你」");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
