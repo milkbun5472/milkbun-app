@@ -1192,7 +1192,14 @@ function NarrLine({ i, m, text, selMode, selected, onBg, startPress, endPress, t
   }, "✕") : null);
 }
 // copyable：卡片右上角多一颗「复制」，字也能长按选（群友 2026-10-15：线下让出戏只改一段，改好的那段复制不下来）
-function SysNote({ label, text, tone, onClose, title, kind, copyable }) {
+// 这段聊天里所有失败提示在哪几格（群友 2026-12-04：几百条失败提示一条条点 × 删不完）：两条以上才给「全部清掉」
+function failAllIdx(messages) {
+  const F = typeof window !== "undefined" && window.ChatContextFilter;
+  if (!F || !F.isFailureNotice) return [];
+  const out = []; (Array.isArray(messages) ? messages : []).forEach((m, i) => { if (m && F.isFailureNotice(m)) out.push(i); });
+  return out;
+}
+function SysNote({ label, text, tone, onClose, title, kind, copyable, clearAll }) {
   const t = useTheme();
   const [copied, setCopied] = useState(false);
   const col = tone === "warn" ? t.accent : t.fog;
@@ -1214,7 +1221,10 @@ function SysNote({ label, text, tone, onClose, title, kind, copyable }) {
       onClose ? h("button", { "data-wk": "sysnoteclose", onClick: function (e) { e.preventDefault(); e.stopPropagation(); onClose(); },
         className: "active:opacity-50", title: title || "从屏幕上拿掉",
         style: { position: "absolute", right: 2, top: 2, width: 26, height: 26, display: "flex", alignItems: "center", justifyContent: "center",
-          fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1, color: t.fog, background: "transparent", border: "none" } }, "✕") : null));
+          fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1, color: t.fog, background: "transparent", border: "none" } }, "✕") : null,
+      clearAll ? h("button", { "data-wk": "sysnoteclearall", onClick: function (e) { e.preventDefault(); e.stopPropagation(); clearAll.run(); },
+        className: "active:opacity-50", style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.accent, background: "transparent", border: "none", padding: 0, textDecoration: "underline" } },
+        "清掉这里全部 " + clearAll.n + " 条失败提示") : null));
 }
 // 气泡角落贴纸：绝对定位悬在气泡外沿（我的在右上、TA 的在左上并水平翻转），不挡点击
 // ⚠️贴纸跟底色/圆角是同一只气泡的同一套设定，所以它读的必须是 bubbleSkinNow()
@@ -13133,7 +13143,8 @@ function ChatThread({
       h(window.ShikeShareCard, { m: _oldKeep, isU: false, charId: character && character.id }));
     // 刻歌那张卡 role 也是 system，但它有自己的样子（在下面）；先被这里接走就成了一块空的「系统」（她 2026-10-13 截图）
     if ((m.kind === "system" || m.role === "system") && m.kind !== "carved") return h(SysNote, { key: i, label: "系统", text: m.content, tone: "warn",
-      onClose: onDeleteMessages ? function () { onDeleteMessages([i]); } : null });
+      onClose: onDeleteMessages ? function () { onDeleteMessages([i]); } : null,
+      clearAll: onDeleteMessages && window.ChatContextFilter && window.ChatContextFilter.isFailureNotice(m) ? (() => { const all = failAllIdx(messages); return all.length > 1 ? { n: all.length, run: () => requestAppConfirm("清掉全部 " + all.length + " 条失败提示？", "只删这些「发送失败 / 生成失败」的系统提示，聊天内容一句不动。", () => onDeleteMessages(failAllIdx(messages)), "清掉") } : null; })() : null });
     // 私聊红包：钱走的是转账那一套（m.packet），脸是红包——拆开之前谁都看不到多少
     if (m.kind === "transfer" && m.packet) {
       const mine = m.role === "user", st = m.status || "pending", amt = typeof Money !== "undefined" && Money ? Money.fmt(m.amount, character && character.id) : "¥" + m.amount;
@@ -22302,7 +22313,8 @@ function GroupThread({
       h("button", { "data-wk": "note", "data-part": m.kind, onClick: () => m.kind === "chlink" ? (m.toGems ? (window.__openSpaceGems && window.__openSpaceGems(m.toGems)) : (window.__openChannel && window.__openChannel(m.toGid))) : (window.__openChFile && window.__openChFile(group && group.id, m.fileId)), className: "active:opacity-60",
         style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, textDecoration: "underline", textUnderlineOffset: 3 } }, (typeof transShow === "function" ? transShow(m.content) : m.content)));
     if (m.kind === "system" || m.role === "system") return h(SysNote, { key: i, label: "系统", text: m.content, tone: "warn",
-      onClose: onDeleteMessages ? function () { onDeleteMessages([i]); } : null });
+      onClose: onDeleteMessages ? function () { onDeleteMessages([i]); } : null,
+      clearAll: onDeleteMessages && window.ChatContextFilter && window.ChatContextFilter.isFailureNotice(m) ? (() => { const all = failAllIdx(messages); return all.length > 1 ? { n: all.length, run: () => requestAppConfirm("清掉全部 " + all.length + " 条失败提示？", "只删这些「发送失败 / 生成失败」的系统提示，聊天内容一句不动。", () => onDeleteMessages(failAllIdx(messages)), "清掉") } : null; })() : null });
     if (m.kind === "dateinvite") return h(DateInviteCard, { key: i, m: m, character: { name: (m.invitees || []).map(x => x.name).join("、") || "大家" },
       onGoMine: onGroupDateGo ? () => onGroupDateGo(m) : null,
       myAvatar: gMeAvEl(40, 10) });

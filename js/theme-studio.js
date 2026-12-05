@@ -587,7 +587,7 @@
         ["blockbartitle", "提示条第一行（谁拉黑了谁）"], ["blockbarhint", "提示条第二行（现在能做什么）"], ["blockbarbtn", "提示条右边的「解除」键"],
         ["filecard", "聊天里发的文件卡整张"], ["filename", "文件卡上的文件名"], ["filebody", "点开后的文件内容"],
         ["sysnote", "聊天里那张系统小纸条（data-kind＝block 拉黑／解除那几张，其余 system）"], ["sysnotelabel", "纸条上「系统／拉黑」那行小字"],
-        ["sysnotetext", "纸条正文"], ["sysnoteclose", "纸条右上角那个 ✕"],
+        ["sysnotetext", "纸条正文"], ["sysnoteclose", "纸条右上角那个 ✕"],["sysnoteclearall", "失败提示底下「清掉这里全部 N 条失败提示」"],
         ["unblockcard", "解除拉黑申请卡（data-from＝char TA发的／me 她发的；data-state＝pending/accepted/declined）"],
         ["unblocktitle", "申请卡上「解除拉黑申请」那行小字"], ["unblockbody", "申请理由正文"], ["unblockbtns", "「拒绝／接受」那一排"], ["unblockstatus", "已接受／已拒绝那行状态"],
         // TA写的情侣申请信（她 2026-10-02：「开个美化挂点给他」）
