@@ -9873,7 +9873,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 线下照片卡上的「重拍」「改描述」：同一格就地重画。desc 不传＝照原描述重拍。
   const reshootOffShot = ({ scopeKey, groupId, mid, desc }) => {
     const list = groupId ? (groupOfflinesRef.current[groupId] || []) : (offlinesRef.current[scopeKey] || []);
-    const sess = list.find(x => !x.endTs);
+    // 往期线下里的照片也能重拍（群友 2026-12-05：「生图站子崩了点了结束，现在想生图发现不可以了」）：
+    //   原来只在没结束的那一场里找，结束了的那几场照片卡一律找不到。先找进行中的，再找往期
+    const sess = list.find(x => !x.endTs && (x.msgs || []).some(y => y && y.id === mid)) || list.find(x => (x.msgs || []).some(y => y && y.id === mid));
     const m = sess && (sess.msgs || []).find(x => x && x.id === mid);
     if (!m || m.kind !== "selfie") return false;
     // ⚠️照片卡从这儿起一律返回 true：返回 false 会掉进「重写这一轮文字」「改这一轮的话」那两条路，
