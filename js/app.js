@@ -41312,6 +41312,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     player: player,
     playSong: song => playSong(song, [song.id]),
     pausePlay: () => { if (player.playing) togglePlay(); },
+    // 主持压着歌说话时把歌声调小（iPhone 的网页改不了音量，那边是原音量叠着说）
+    duck: on => { const el = audioElRef.current; if (el) { try { el.volume = on ? 0.25 : 1; } catch (e) {} } },
     findSong: async w => {
       let hit = await neteaseSearchOne((w.title + " " + (w.artist || "")).trim());
       if (!hit) hit = await neteaseSearchOne(w.title);

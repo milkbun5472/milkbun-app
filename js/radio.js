@@ -298,14 +298,15 @@
     const hostOf = name => hosts.find(c => c.name === name || c.remark === name) || hosts[0];
     const canTts = typeof ttsReady === "function" && ttsReady();
     const [c1, c2] = toneOf(show);
-    const stopAll = () => { setAuto(false); autoRef.current = false; songWait.current = null; runRef.current++; tp.stop(); };
-    useEffect(() => () => { autoRef.current = false; }, []);
+    const duck = on => { try { props.duck && props.duck(on); } catch (e) {} };
+    const stopAll = () => { setAuto(false); autoRef.current = false; songWait.current = null; runRef.current++; tp.stop(); duck(false); };
+    useEffect(() => () => { autoRef.current = false; try { props.duck && props.duck(false); } catch (e) {} }, []);   // 离开这页，压低的歌声放回去
     const playAt = (i, keepAuto) => {
       if (i < 0 || i >= segs.length) { stopAll(); return; }
       const sg = segs[i]; setCur(i);
       const next = () => { if (autoRef.current) setTimeout(() => playAt(i + 1), 300); };
       // 放歌：先念报歌那句（开着的话），念完再放
-      const playIt = () => { if (sg.song && props.playSong) { props.playSong(sg.song); if (autoRef.current) songWait.current = { id: sg.song.id, i }; } else next(); };
+      const playIt = () => { if (sg.song && props.playSong) { duck(false); props.playSong(sg.song); if (autoRef.current) songWait.current = { id: sg.song.id, i }; } else next(); };
       const host = hostOf(sg.who);
       const done = sg.kind === "song" ? playIt : next;
       setSent(0);
@@ -333,8 +334,12 @@
     const pl = props.player || {};
     useEffect(() => {
       const w = songWait.current; if (!w || !autoRef.current) return;
+      // 歌放到 OVER_AT 秒（她 2026-12-05 选的「歌放一小会儿再接着念」）：歌声压低，主持接着往下说，歌照放；
+      //   下一首歌开始时音量回来。歌比这还短的，照旧放完再接
+      const over = pl.songId === w.id && pl.dur > OVER_AT + 20 && pl.t >= OVER_AT;
       const done = (pl.songId && pl.songId !== w.id) || (pl.songId === w.id && pl.dur > 0 && pl.t >= pl.dur - 1.2);
-      if (done) { songWait.current = null; if (pl.songId === w.id && props.pausePlay) props.pausePlay(); playAt(w.i + 1); }
+      if (over) { songWait.current = null; duck(true); playAt(w.i + 1); }
+      else if (done) { songWait.current = null; if (pl.songId === w.id && props.pausePlay) props.pausePlay(); playAt(w.i + 1); }
     }, [pl.songId, pl.t, pl.dur]);
     const shell = kids => h("div", { "data-wk": "radioeppage", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg," + c2 + " 0%," + mix(c2) + " 100%)", color: "#fff" } },
       h(Head, { zh: "", onBack, bg: "transparent", ink: "#fff" }), kids);
@@ -406,6 +411,7 @@
   const IcNote = n => svg(["M9 17.5a2.5 2.5 0 1 1-2-2.45V5.8l10-2v10.7a2.5 2.5 0 1 1-2-2.45V7.1l-6 1.2z"], n);
   const IcMail = n => svg(["M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zm.8 1.6 7.2 5 7.2-5"], n, { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinejoin: "round" });
   const IcTalk = n => svg(["M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm-6 8a6 6 0 0 0 12 0M12 17v4"], n, { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" });
+  const OVER_AT = 35;   // 歌放多少秒以后主持接着说
   const kindIcon = (k, n) => k === "song" ? IcNote(n) : k === "letter" ? IcMail(n) : IcTalk(n);
   // 一段拆成一句一句（正面只显示正在念的那一句）
   const sentencesOf = t => String(t || "").replace(/\n?——\n?/g, "\n").split(/(?<=[。！？!?…~～])\s*|\n+/).map(x => x.trim()).filter(Boolean);
