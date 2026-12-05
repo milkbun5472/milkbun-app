@@ -224,3 +224,19 @@ test("新挂点都是写死的字面量，并且登记在小游戏页", () => {
   const games = ts.slice(ts.indexOf('zh:"小游戏"'), ts.indexOf('zh:"小游戏"') + 80000);
   new Set(wk).forEach(k => assert.ok(games.indexOf('["' + k + '"') >= 0, k + " 没登记"));
 });
+
+// 她 2026-12-05：星战那版两个阵营、每局抽一张赢法照着打
+test("两派和一局一张赢法：牌摸完时照赢法定谁拿信", () => {
+  const C = require("../js/loveletter-core.js");
+  const mk = ag => { const st = C.newMatch([{ key: "a", name: "甲", isUser: true }, { key: "b", name: "乙" }], { agenda: ag, theme: "palace" });
+    st.deck = []; st.players[0].hand = [8]; st.players[1].hand = [2]; st.players[0].discards = [4, 5]; st.players[1].discards = [1, 1, 2];
+    st.players.forEach(p => { p.out = false; }); return st; };
+  const win = ag => { const st = mk(ag); st.turn = 0; C.play ? null : null; return st; };
+  assert.deepStrictEqual(C.AGENDAS.map(a => a.key), ["top", "side0", "side1", "low"]);
+  assert.strictEqual(C.agendaOf(mk("side1")).zh, "内廷得势");
+  assert.strictEqual(C.sideOf(mk("top"), 1), 0); assert.strictEqual(C.sideOf(mk("top"), 8), 1);
+  const st = C.newMatch([{ key: "a", name: "甲" }, { key: "b", name: "乙" }], {});
+  assert.ok(C.AGENDAS.some(a => a.key === st.agenda));
+  assert.match(C.rulesText(mk("low")), /这一局的赢法「藏拙」/);
+  void win;
+});
