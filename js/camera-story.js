@@ -1630,7 +1630,7 @@
     // 你去不去（她 2026-12-04「漫展是不是不能他一个人 好像每次都带上我」→「选的时候可以选我的头像吗」）：挑人那一排里有你的头像，点上＝跟着去；默认没点，他自己去
     const blank = () => ({ ids: [], where: "con", brief: "", con: "", title: "", cos: [] });
     // 去哪拍（她 2026-12-04「明明出cos也可以拍外场大片」）
-    const WHERE = [["con", "漫展", "场馆里逛、被围着拍、网友评论"], ["out", "外景约拍", "照原作找景，拍原作感的大片"], ["both", "都去", "白天漫展，傍晚外景"]];
+    const WHERE = [["con", "漫展", "场馆里逛、被围着拍、网友评论"], ["out", "外景约拍", "照原作找景，拍原作感的大片"], ["both", "漫展＋外景", "白天漫展，傍晚外景"]];   // 「漫展＋外景」原来叫「都去」，读着像「大家都去」（她 2026-12-05）
     const whereZh = w => (WHERE.find(x => x[0] === (w || "con")) || WHERE[0])[1];
     const btn = (label, on, part, dis) => h("button", { "data-wk": "cosbtn", "data-part": part, disabled: !!dis, onClick: on, style: { border: "none", background: "transparent", padding: "4px 0", color: th.accent, fontSize: k.FS(12.5), opacity: dis ? .5 : 1 } }, label);
 
