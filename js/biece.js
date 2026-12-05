@@ -298,7 +298,11 @@
     const chip = (on, lb, onClick, wkp, st2) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: Object.assign({ flexShrink: 0, minHeight: 34, padding: "0 4px", fontSize: fs(13), color: on ? P.ink : P.fog, borderBottom: "2px solid " + (on ? P.ink : "transparent") }, st2) }, wkp), lb);
     const body = stack ? { fontFamily: stack } : { fontFamily: F_BODY };
     return h("div", { "data-wk": "biecereader", "data-paper": P.k, className: "h-full flex flex-col", style: { background: P.bg, color: P.ink } },
-      h(Head, { zh: "", onBack, bg: P.bg, ink: P.ink, right: h("button", { "data-wk": "bieceaa", onClick: () => setAa(v => !v), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: "Georgia,serif", fontSize: fs(16), color: P.ink } }, "Aa") }),
+      h(Head, { zh: "", onBack, bg: P.bg, ink: P.ink, right: h("span", { className: "flex items-center" },
+        // 存图走公共那一颗（日记、情书、查手机同一个）：整篇连纸一起画成一张长图进相册
+        st.body && typeof PhoneShotBtn === "function" ? h(PhoneShotBtn, { color: P.ink, name: (st.title || "别册") + "·" + nm }) : null,
+        st.body && typeof saveTextFile === "function" ? h("button", { "data-wk": "biecetxt", onClick: () => saveTextFile((st.title || "别册") + ".txt", (st.title || "") + "\n" + nm + " 写\n\n" + paras.join("\n\n"), "text/plain;charset=utf-8"), className: "active:opacity-50", style: { minWidth: 36, height: 36, fontFamily: F_BODY, fontSize: fs(12), color: P.ink } }, "导出") : null,
+        h("button", { "data-wk": "bieceaa", onClick: () => setAa(v => !v), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: "Georgia,serif", fontSize: fs(16), color: P.ink } }, "Aa")) }),
       // 换纸、字体、字号（展开在顶上，不是半窗）
       aa ? h("div", { "data-wk": "biecestyleset", style: { padding: "4px 20px 12px", borderBottom: "1px solid " + P.fog + "55" } },
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 4 } }, "纸"),
