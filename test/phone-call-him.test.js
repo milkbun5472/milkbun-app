@@ -3,7 +3,7 @@ const test = require("node:test"), assert = require("node:assert"), fs = require
 const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8"), ui = fs.readFileSync(path.join(__dirname, "..", "js", "phone-ui.js"), "utf8");
 test("号码下面有打给他，接到单聊那条通话入口", () => {
   assert.match(ui, /data-wk": "pcallhim"/);
-  assert.match(ui, /onCallHim: onCallHim && !drive \?/);
+  assert.match(ui, /onCallHim && !drive \? h\("div"/);
   assert.match(app, /onCallHim: _no\(\(c, m\) => callCharGated\(c, m === "video" \? "video" : "voice", "cell"\)\)/);
   assert.match(app, /startCall\(\[activeChar\], m, null, "me", blockChatKey\(activeChar\.id\), via\)/);
 });
