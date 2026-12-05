@@ -1499,22 +1499,22 @@
       const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = d.ids || [], rooms = d.rooms || [];
       const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]) });
       const plan = async () => {
-        if (busy) return; if (!ids.length) { toast("先挑谁进去"); return; } setBusy("plan");
-        try { const p = await props.onPaintPlan(ids, d.brief, C.kind); if (!p.rooms.length) throw new Error("没挑出来，再试一次"); set(p); }
+        if (busy) return; if (!ids.some(x => x !== "me")) { toast("先挑谁进去"); return; } setBusy("plan");
+        try { const p = await props.onPaintPlan(ids.filter(x => x !== "me"), d.brief, C.kind, ids.indexOf("me") >= 0); if (!p.rooms.length) throw new Error("没挑出来，再试一次"); set(p); }
         catch (e) { busyErr(toast, "没挑成")(e); } finally { setBusy(""); }
       };
       const setR = (i, p) => set({ rooms: rooms.map((x, j) => j === i ? Object.assign({}, x, p) : x) });
       const bookField = (label, key, ph) => h("div", { style: { display: "flex", alignItems: "center", gap: 10, padding: "4px 0", borderTop: "1px solid " + th.line } },
         h("span", { style: { width: 52, flexShrink: 0, fontSize: k.FS(12), color: th.sub } }, label), h("div", { style: { flex: 1, minWidth: 0 } }, cell(d[key], v => set({ [key]: v }), ph, key, key === "book")));
       const go = () => {
-        const rs = rooms.filter(x => String(x.painting || "").trim()); if (!ids.length || !rs.length) { toast("至少一个人、一" + C.unit + C.what); return; }
+        const rs = rooms.filter(x => String(x.painting || "").trim()); if (!ids.some(x => x !== "me") || !rs.length) { toast("至少一个人、一" + C.unit + C.what); return; }
         if (isBook && !String(d.book || "").trim()) { toast("先写上是哪本书"); return; }
-        const t = { id: C.idp + Date.now().toString(36), ts: Date.now(), kind: C.kind, ids, brief: d.brief, title: String(d.title || "").trim() || C.defTitle, rooms: rs.map(x => ({ painting: x.painting, artist: x.artist || "", style: x.style || "", done: null })), wrap: null };
+        const t = { id: C.idp + Date.now().toString(36), ts: Date.now(), kind: C.kind, ids: ids.filter(x => x !== "me"), meIn: ids.indexOf("me") >= 0, brief: d.brief, title: String(d.title || "").trim() || C.defTitle, rooms: rs.map(x => ({ painting: x.painting, artist: x.artist || "", style: x.style || "", done: null })), wrap: null };
         if (isBook) Object.assign(t, { book: d.book, author: d.author || "", style: d.style || "", role: d.role || "" });
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id); setView(0);
       };
       return page(C.zh, () => setDraft(null), [
-        card("who", "谁进去", "一个人，或者几个人一起", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "paintone" })),
+        card("who", "谁进去", "点上你就是跟着一起掉进去", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids, onToggle: tog, withMe: true, wk: "paintone" })),
         card("brief", C.briefT, C.briefSub, h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在挑…" : isBook ? (rooms.length ? "重新挑一本" : "让TA挑一本书") : rooms.length ? "重新挑几" + C.unit : "让TA挑几" + C.unit + C.what, plan, "plan", busy),
@@ -1529,12 +1529,12 @@
               : [cell(x.painting, v => setR(i, { painting: v }), C.what + "名", "painting", true), cell(x.artist, v => setR(i, { artist: v }), C.byZh, "artist"), cell(x.style, v => setR(i, { style: v }), C.styleZh, "style")]),
             h("button", { "data-wk": "paintbtn", "data-part": "delroom", "aria-label": "删掉这一" + C.unit, onClick: () => set({ rooms: rooms.filter((_, q) => q !== i) }), style: { flexShrink: 0, border: "none", background: "transparent", color: th.sub, fontSize: k.FS(16), padding: "4px" } }, "×"))),
           h("button", { "data-wk": "paintbtn", "data-part": "addroom", onClick: () => set({ rooms: rooms.concat([{ painting: "", artist: "", style: "" }]) }), style: { width: "100%", padding: "8px 0", border: "none", background: "transparent", color: th.accent, fontSize: k.FS(12.5), fontWeight: 600 } }, "＋ 加一" + C.unit))) : null
-      ], big("走进去", go, "go", !ids.length || !rooms.some(x => String(x.painting || "").trim())));
+      ], big("走进去", go, "go", !ids.some(x => x !== "me") || !rooms.some(x => String(x.painting || "").trim())));
     }
 
     const pt = list.find(t => t.id === openId);
     if (pt) {
-      const ids = pt.ids || [], name = ids.map(nameOf).join("、"), next = pt.rooms.findIndex(x => !x.done);
+      const ids = pt.ids || [], name = ids.map(nameOf).join("、") + (pt.meIn ? "和你" : ""), next = pt.rooms.findIndex(x => !x.done);
       const at = view == null ? (next >= 0 ? next : pt.rooms.length - 1) : view, rm = pt.rooms[at] || {}, dn = rm.done, b0 = String(busy);
       const patch = fn => put(loadL(KEY).map(t => t.id === pt.id ? fn(t) : t));
       const fresh = () => loadL(KEY).find(t => t.id === pt.id) || pt;
@@ -1605,7 +1605,7 @@
           h("div", { style: { width: 78, flexShrink: 0, background: C.thumbBg, position: "relative", padding: 5 } }, s0 ? h("div", { style: { position: "absolute", inset: 5, overflow: "hidden" } }, h(Img, { k: s0.done.key, style: { height: "100%", objectFit: "cover" } })) : null),
           h("div", { style: { flex: 1, minWidth: 0, padding: "14px 12px 12px" } },
             h("div", { style: { fontSize: k.FS(16.5), fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, flat(t.title)),
-            h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (t.ids || []).map(nameOf).join(" · ") + " · " + (t.kind === "book" && t.book ? "《" + flat(t.book) + "》" : t.rooms.map(x => "《" + flat(x.painting) + "》").join("")))),
+            h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (t.ids || []).map(nameOf).join(" · ") + (t.meIn ? " · 和你" : "") + " · " + (t.kind === "book" && t.book ? "《" + flat(t.book) + "》" : t.rooms.map(x => "《" + flat(x.painting) + "》").join("")))),
           h("div", { style: { width: 60, flexShrink: 0, borderLeft: "1px solid " + th.line, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" } },
             t.wrap ? h("div", { style: { fontSize: k.FS(13), fontWeight: 700, color: th.accent } }, C.doneT)
               : [h("div", { key: "n", style: { fontSize: k.FS(20), fontWeight: 800, lineHeight: 1 } }, n), h("div", { key: "t", style: { fontSize: k.FS(10.5), color: th.sub } }, "/ " + t.rooms.length + " " + C.unit)])); })
