@@ -13388,9 +13388,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       : { ...cur, contacts: (cur.contacts || []).some(x => x && x.name === name) ? (cur.contacts || []).map(x => x && x.name === name ? { ...x, remark: to } : x) : [...(cur.contacts || []), { name, remark: to, intro: "" }] };
     savePhoneApp(char.id, "wechat", nd, { noArchive: true, patched: true });
     const edit = { name, me, from, to };
-    pChat(char.id, p => [...p, { role: "system", kind: "system", content: "你偷偷改了 " + (char.remark || char.name) + " 的微信备注：" + phoneRemarkLine(edit).replace(/^你/, "TA").replace("给她", "给你"), ts: Date.now() }]);
-    const prev = (waitHerRef.current[char.id] || {}).phoneRemark || [];
-    waitForHer(char.id, { phoneRemark: [...prev.filter(x => x.name !== name), edit] });
+    pChat(phoneChatKey(char), p => [...p, { role: "system", kind: "system", content: "你偷偷改了 " + (char.remark || char.name) + " 的微信备注：" + phoneRemarkLine(edit).replace(/^你/, "TA").replace("给她", "给你"), ts: Date.now() }]);
+    if (!char._roomId) { const prev = (waitHerRef.current[char.id] || {}).phoneRemark || [];
+    waitForHer(char.id, { phoneRemark: [...prev.filter(x => x.name !== name), edit] }); }
     const all = loadJSON("x_phoneRemarkEdits", {}) || {};
     all[char.id] = [...(all[char.id] || []).filter(x => x.name !== name), edit].slice(-12);
     saveJSON("x_phoneRemarkEdits", all);
@@ -28079,7 +28079,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const phoneWxList = (kind, charId) => ((loadJSON(PHONE_WX_MARKS[kind].key, {}) || {})[charId]) || [];
   const phoneMeddleLine = e => { const k = String(e.kind || "").replace(/^un/, ""); const M = PHONE_WX_MARKS[k];
     return M ? M.meddle(e.name, /^un/.test(e.kind)) : "用你的微信给「" + e.name + "」发了「" + e.said + "」" + (e.back ? "，对方回了：" + e.back : ""); };
+  // 小房间那部手机（char._roomId）：灰字落进那间房的聊天；房间不读 waitForHer，只靠下次刷新那份（x_phoneMeddle 按房间那部手机的 id 分开存）
+  const phoneChatKey = char => char && char._roomId && window.ChatRooms ? window.ChatRooms.chatKey(char._realId, char._roomId) : char.id;
   const phoneMeddleNote = (char, e) => {
+    if (char._roomId) { const all = loadJSON("x_phoneMeddle", {}) || {}; all[char.id] = [...(all[char.id] || []), e].slice(-8); saveJSON("x_phoneMeddle", all); return; }
     const prev = (waitHerRef.current[char.id] || {}).phoneMeddle || [];
     waitForHer(char.id, { phoneMeddle: [...prev, e].slice(-6) });
     const all = loadJSON("x_phoneMeddle", {}) || {};
@@ -28093,7 +28096,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const cur = (all[char.id] || []).filter(x => x !== nm);
     all[char.id] = undo ? cur : [...cur, nm];
     saveJSON(M.key, all);
-    pChat(char.id, p => [...p, { role: "system", kind: "system", content: M.sys(nm, char.remark || char.name, undo), ts: Date.now() }]);
+    pChat(phoneChatKey(char), p => [...p, { role: "system", kind: "system", content: M.sys(nm, char.remark || char.name, undo), ts: Date.now() }]);
     phoneMeddleNote(char, { kind: (undo ? "un" : "") + kind, name: nm });
   };
   const phoneDelFriend = (char, name, undo) => phoneWxMark("del", char, name, undo);
@@ -28299,7 +28302,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           .filter(r => r.text && (!isGrp || (r.from && r.from !== char.name && (!members.length || members.includes(r.from))))).slice(0, isGrp ? 4 : 3);
         const lines = rows.map(r => (isGrp ? r.from + "：" : "") + r.text);
         if (rows.length) put(rows);
-        pChat(char.id, pp => [...pp, { role: "system", kind: "system", content: "你用 " + (char.remark || char.name) + " 的手机" + (isGrp ? "在群「" + name + "」里" : "给「" + name + "」") + "发了：" + body.slice(0, 40), ts: Date.now() }]);
+        pChat(phoneChatKey(char), pp => [...pp, { role: "system", kind: "system", content: "你用 " + (char.remark || char.name) + " 的手机" + (isGrp ? "在群「" + name + "」里" : "给「" + name + "」") + "发了：" + body.slice(0, 40), ts: Date.now() }]);
         phoneMeddleNote(char, { kind: "msg", name: isGrp ? name + "（群）" : name, said: body.slice(0, 60), back: lines.join(" / ").slice(0, 160) });
       }, e => toast("对面没回上：" + String((e && e.message) || e).slice(0, 40)))
       .finally(() => setPhoneAsWait(w => (w === key ? "" : w)));
@@ -39985,13 +39988,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onWatchStart: _no(genWatchSession),
     onWatchSend: _no(watchSend),
     // 她可以在他手机上真的发消息（只限真实会话，见 phoneSendAs）
-    onSendAs: _no(phoneSendAs),
+    // 房间里只许给编出来的人发（她 2026-12-05「反正里面都是编出来的人」）；真聊天（actual:）那几条还是只在主手机
+    onSendAs: _inRoom ? (c, sess, t) => String((sess && sess.id) || "").indexOf("actual:") === 0 ? false : phoneSendAs(c && c.id === selPhone ? _vc : c, sess, t) : phoneSendAs,
     onTransferAs: _no(phoneTransferAs),
     // 她在TA手机上替TA点收下/退回她转过去的那一笔——跟TA自己表态走同一条 respondTransfer
     onTfReplyAs: _no((char, tid, accept) => respondTransfer(char.id, tid, accept)),
     onShopAs: _no(phoneShopAs),
     transferPeers: phoneTransferPeers,
-    onRemark: _no(phoneRemarkEdit), onDelFriend: _no(phoneDelFriend), onDissolve: _no(phoneDissolve), onBlockFriend: _no(phoneBlockFriend),
+    onRemark: _v(phoneRemarkEdit), onDelFriend: _v(phoneDelFriend), onDissolve: _v(phoneDissolve), onBlockFriend: _v(phoneBlockFriend),
     sendAsWaiting: phoneAsWait,
     onWatchReply: _no(watchReply),
     onWatchKnock: _no(watchKnock),

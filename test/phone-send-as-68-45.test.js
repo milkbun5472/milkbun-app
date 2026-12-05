@@ -46,7 +46,7 @@ test("发完要滚到底，不然等于没发", () => {
 });
 
 test("这条口子一路递得到微信那一屏", () => {
-  assert.match(app, /onSendAs: phoneSendAs,/);
+  assert.match(app, /onSendAs: _inRoom \? .*: phoneSendAs,/);
   assert.match(phone, /onSendAs: \(sess, text\) => onSendAs \? onSendAs\(char, sess, text\) : false,/);
   assert.match(phone, /h\(WeChatViewFull, \{[^\n]*onSendAs: ctx\.onSendAs,/);
 });
