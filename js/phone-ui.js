@@ -4588,7 +4588,7 @@ function PhoneCallsView({ d, char, t, onBack, onRefresh, refreshing, onPeek, dri
     me.number ? h("div", { "data-wk": "block", style: { background: "#fff", borderRadius: 14, padding: "14px 16px", marginBottom: 14 } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: CALL_DIM } }, T("他的号码")),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: CALL_INK, marginTop: 5 } }, me.number),
-      onCallHim ? h("div", { className: "flex", style: { gap: 8, marginTop: 12 } }, ["voice", "video"].map(m => h("button", { key: m, "data-wk": "pcallhim", "data-part": m,
+      onCallHim && !drive ? h("div", { className: "flex", style: { gap: 8, marginTop: 12 } }, ["voice", "video"].map(m => h("button", { key: m, "data-wk": "pcallhim", "data-part": m,
         onClick: () => onCallHim(m), className: "flex-1 active:opacity-60",
         style: { padding: "10px 0", borderRadius: 11, background: m === "voice" ? "#34c759" : "#f1f1f4", color: m === "voice" ? "#fff" : CALL_INK, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } },
         m === "voice" ? "打给他" : "视频"))) : null) : null,
@@ -5902,7 +5902,7 @@ function PhoneCarry({
     // 偷看转发：手机里的东西只有【转发了】才进TA的上下文（她 2026-08-29 定的）
     onPeek: pk => onPeek && onPeek(char, pk),
     // 在他手机「电话」里真打给他（她 2026-12-05）：走单聊那个通话，只是他知道是打的手机号
-    onCallHim: onCallHim && !drive ? m => onCallHim(char, m) : null,
+    onCallHim: onCallHim ? m => onCallHim(char, m) : null,
     // 相册里【我收着的】那几张可以真画出来（v59.59）。drawing 存的是正在画的那张
     // 的指纹，不是 true/false——同屏两张的按钮不能一起转圈。
     onDrawPhoto: (photo, key, override) => onDrawPhoto && onDrawPhoto(char, photo, key, override),
