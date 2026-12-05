@@ -94,8 +94,8 @@
     const btn = (label, on, primary, dis, wk) => h("button", { "data-wk": wk, disabled: busy || dis, onClick: on, className: "active:opacity-70",
       style: { minHeight: 42, padding: "0 16px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13.5), border: "1px solid " + (primary ? t.tint : t.line), background: primary ? t.tint : t.bg2, color: primary ? "#fff" : t.ink, opacity: busy || dis ? .5 : 1, flexShrink: 0 } }, label);
     const sub = x => h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginBottom: 6 } }, x);
-    const box = (wk, kids, extra) => h("div", { "data-wk": wk, style: Object.assign({ background: t.bg2, border: "1px solid " + t.line, borderRadius: 13, padding: "10px 12px", marginBottom: 12 }, extra || {}) }, kids);
-    const dCard = (id, on, onClick, wk) => { const d = C.destiny(id); return h("button", { key: id, "data-wk": wk, "data-on": on ? "1" : "0", disabled: busy || !onClick, onClick: onClick,
+    const box = (wk, kids, extra) => h("div", Object.assign(typeof wk === "object" ? wk : { "data-wk": wk }, { style: Object.assign({ background: t.bg2, border: "1px solid " + t.line, borderRadius: 13, padding: "10px 12px", marginBottom: 12 }, extra || {}) }), kids);
+    const dCard = (id, on, onClick, wk) => { const d = C.destiny(id); return h("button", { key: id, "data-wk": typeof wk === "object" ? wk["data-wk"] : wk, "data-on": on ? "1" : "0", disabled: busy || !onClick, onClick: onClick,
       style: { display: "block", width: "100%", textAlign: "left", minHeight: 44, padding: "8px 11px", marginBottom: 6, borderRadius: 10, border: "1px solid " + (on ? t.tint : t.line), background: on ? t.tint + "14" : t.bg, color: t.ink, fontFamily: F_BODY } },
       h("div", { style: { fontSize: fs(14), fontFamily: F_DISPLAY } }, d.name), h("div", { style: { fontSize: fs(11.5), color: t.sub, lineHeight: 1.5, marginTop: 2 } }, show(d.goal))); };
     const traitRow = (id, p, met) => { const tr = C.trait(id), a = C.axis(tr.axis); return h("div", { key: id, "data-wk": "romancetrait", "data-met": met == null ? "" : met ? "1" : "0", style: { display: "flex", gap: 8, alignItems: "baseline", padding: "3px 0", fontFamily: F_BODY } },
@@ -110,27 +110,27 @@
           { key: "me", name: uName, char: { name: uName, avatarImage: pf.avatarImage, color: pf.color }, isUser: true, on: !busy && s.status === "play", sub: "满意度 " + s.me.sat },
           { key: "ta", name: cName, char: char, on: busy, sub: busy ? "在想…" : "满意度 " + s.ta.sat }] }),
         // 两个人都看得见的：性格轴
-        box("romanceaxes", [sub("性格（实心是你，空心是 " + cName + "；两个人都看得见）")].concat(C.AXES.map(a => h(AxisRow, { key: a.id, t: t, a: a, me: s.me.ax[a.id], ta: s.ta.ax[a.id], hot: hot })))),
+        box({ "data-wk": "romanceaxes" }, [sub("性格（实心是你，空心是 " + cName + "；两个人都看得见）")].concat(C.AXES.map(a => h(AxisRow, { key: a.id, t: t, a: a, me: s.me.ax[a.id], ta: s.ta.ax[a.id], hot: hot })))),
         // 只有她看得见的：自己的底牌
-        s.status === "play" ? box("romancecards", [
+        s.status === "play" ? box({ "data-wk": "romancecards" }, [
           h("button", { key: "h", onClick: () => setShowCards(!showCards), style: { minHeight: 36, width: "100%", textAlign: "left", fontFamily: F_BODY, fontSize: fs(12), color: t.fog, background: "transparent" } }, (showCards ? "▾ " : "▸ ") + "我的底牌（" + cName + " 看不到）"),
           showCards ? h("div", { key: "b" },
             s.me.traits.map(id => traitRow(id, s.me, null)),
             h("div", { style: { marginTop: 8, borderTop: "1px dashed " + t.line, paddingTop: 8 } },
               s.me.destiny ? h("div", null,
-                sub("我定的结局" + (s.me.switched ? "（换过一次了）" : "")), dCard(s.me.destiny, true, null, "romancedestiny"),
+                sub("我定的结局" + (s.me.switched ? "（换过一次了）" : "")), dCard(s.me.destiny, true, null, { "data-wk": "romancedestiny" }),
                 C.canSwitch(s, "me") ? (swOpen ? h("div", null, sub("换成哪一张（只能换一次）"), s.me.deal.filter(x => x !== s.me.destiny).map(id => dCard(id, false, () => choose(id), "romancedestiny")),
                   h("button", { onClick: () => setSwOpen(false), style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(12), color: t.fog, background: "transparent" } }, "不换了"))
                   : h("button", { "data-wk": "romanceswitch", onClick: () => setSwOpen(true), style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(12), color: t.tint, background: "transparent" } }, "换一个结局（整局只能换一次，最后一幕之前）")) : null)
-              : needMine ? null : h("div", null, sub("手里的三张结局（第二章开头挑一张）"), s.me.deal.map(id => dCard(id, false, null, "romancedestiny"))))) : null]) : null,
-        needMine ? box("romancepick", [sub("第二章开始了：悄悄定一张结局，" + cName + " 也在定。之后能换一次。")].concat(s.me.deal.map(id => dCard(id, false, () => choose(id), "romancedestiny"))), { border: "1px solid " + t.tint }) : null,
+              : needMine ? null : h("div", null, sub("手里的三张结局（第二章开头挑一张）"), s.me.deal.map(id => dCard(id, false, null, { "data-wk": "romancedestiny" }))))) : null]) : null,
+        needMine ? box({ "data-wk": "romancepick" }, [sub("第二章开始了：悄悄定一张结局，" + cName + " 也在定。之后能换一次。")].concat(s.me.deal.map(id => dCard(id, false, () => choose(id), "romancedestiny"))), { border: "1px solid " + t.tint }) : null,
         h(K.TalkLog, { t: t, lines: lines.map(l => {
           if (l.rn == null) return l;
           const r = s.log.find(x => x.n === l.rn); if (!r) return null;
           return Object.assign({}, l, { node: h(RevealCard, { t: t, r: r, uName: uName, cName: cName }) });
         }).filter(Boolean), busy: busy, uName: uName, me: { name: uName, avatarImage: pf.avatarImage, color: pf.color }, charOf: () => char, maxHeight: "none", empty: s.status === "play" && !s.log.length ? "一幕一张牌，你和 " + cName + " 各自悄悄选，一起亮" : "" }),
         // 这一幕的牌
-        sc ? box("romancescene", [
+        sc ? box({ "data-wk": "romancescene" }, [
           h("div", { key: "c", style: { fontFamily: F_BODY, fontSize: fs(11), color: hot, marginBottom: 4 } }, "第 " + ch.n + " 章 · " + ch.name),
           h("div", { key: "t", style: { fontFamily: F_DISPLAY, fontSize: fs(18), color: t.ink } }, show(sc.title)),
           h("div", { key: "x", style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.sub, lineHeight: 1.7, margin: "4px 0 10px" } }, show(sc.text)),
@@ -141,7 +141,7 @@
             h("span", { style: { display: "block", fontSize: fs(11), color: t.fog, marginTop: 2 } }, Object.keys(o.ax).map(a => { const x = C.axis(a); return (o.ax[a] > 0 ? x.pos : x.neg) + " " + Math.abs(o.ax[a]); }).join(" · ")))))
         ], { background: t.bg2, border: "1px solid " + hot }) : null,
         // 翻底牌
-        v ? box("romanceverdict", [
+        v ? box({ "data-wk": "romanceverdict" }, [
           sub("底牌翻开了"),
           h("div", { key: "m", style: { marginBottom: 10 } },
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink, marginBottom: 4 } }, "你 · " + v.me.score + " 分 · 满意度 " + s.me.sat),
@@ -154,7 +154,7 @@
           s.log.some(r => r.thought) ? h("div", { key: "th", "data-wk": "romancethought", style: { marginTop: 10, borderTop: "1px dashed " + t.line, paddingTop: 8 } }, sub(PT("他每一幕心里在想什么")),
             s.log.filter(r => r.thought).map(r => h("div", { key: r.n, style: { fontFamily: F_BODY, fontSize: fs(13), color: t.sub, lineHeight: 1.7, marginBottom: 6 } },
               h("span", { style: { color: t.fog, fontSize: fs(11.5) } }, "第 " + r.n + " 幕「" + C.scene(r.scene).title + "」 "), show(r.thought)))) : null]) : null,
-        s.ending ? box("romanceending", [
+        s.ending ? box({ "data-wk": "romanceending" }, [
           s.ending.title ? h("div", { key: "t", style: { fontFamily: F_DISPLAY, fontSize: fs(19), color: t.ink, textAlign: "center", marginBottom: 8 } }, show(s.ending.title)) : null,
           h("div", { key: "s", style: { fontFamily: F_BODY, fontSize: fs(14), color: t.ink, lineHeight: 1.85, whiteSpace: "pre-wrap" } }, show(s.ending.story))]) : null,
         err ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fs(12), marginTop: 8, whiteSpace: "pre-wrap" } }, err) : null,

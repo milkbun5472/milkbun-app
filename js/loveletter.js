@@ -111,8 +111,8 @@
     });
     const unseen = C.unseen(state, userIdx >= 0 ? userIdx : null);
     const small = function (s, col) { return h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: col || "rgba(238,243,234,.8)", marginBottom: 6 } }, s); };
-    const chipBtn = function (wk, key, label, on, fn) { return h("button", { "data-wk": wk, "data-on": on ? "1" : "0", key: key, onClick: fn, className: "active:opacity-70", style: { minHeight: 40, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on ? t.tint : t.line), background: on ? t.tint : t.bg2, color: on ? "#fff" : t.ink, fontFamily: F_BODY, fontSize: fz(13), flexShrink: 0 } }, label); };
-    const mainBtn = function (wk, label, fn, dis) { return h("button", { "data-wk": wk, onClick: fn, disabled: !!dis, className: "active:opacity-70", style: { flex: 1, minHeight: 42, padding: "0 16px", borderRadius: 10, border: "1px solid " + t.tint, background: t.tint, color: "#fff", fontFamily: F_BODY, fontSize: fz(13.5), opacity: dis ? .45 : 1 } }, label); };
+    const chipBtn = function (wk, key, label, on, fn) { return h("button", { "data-wk": typeof wk === "object" ? wk["data-wk"] : wk, "data-on": on ? "1" : "0", key: key, onClick: fn, className: "active:opacity-70", style: { minHeight: 40, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on ? t.tint : t.line), background: on ? t.tint : t.bg2, color: on ? "#fff" : t.ink, fontFamily: F_BODY, fontSize: fz(13), flexShrink: 0 } }, label); };
+    const mainBtn = function (wk, label, fn, dis) { return h("button", { "data-wk": typeof wk === "object" ? wk["data-wk"] : wk, onClick: fn, disabled: !!dis, className: "active:opacity-70", style: { flex: 1, minHeight: 42, padding: "0 16px", borderRadius: 10, border: "1px solid " + t.tint, background: t.tint, color: "#fff", fontFamily: F_BODY, fontSize: fz(13.5), opacity: dis ? .45 : 1 } }, label); };
     const mineNotes = u ? (state.seen[u.key] || []) : [];
     const ids = X.realIds(state.players);
     const ended = state.status === "roundEnd" || state.status === "matchEnd";
@@ -166,15 +166,15 @@
             text: C.recap(state, "她"), procLabel: "每一轮", proc: state.log.filter(function (x) { return x.kind === "sys" && x.text.indexOf("拿到一封信") >= 0; }).map(function (x) { return x.text; }) };
         } }) : null),
       // 底栏：跟抽鬼牌、花火一样——一行提示、要挑的那几颗、说一句（公共的 CardSay）
-      state.status === "matchEnd" ? h("div", { "data-wk": "gameactions", "data-part": "loveletter", className: "shrink-0 px-3 pt-2", style: barStyle }, h("div", { className: "flex gap-2", style: { padding: "6px 0" } }, mainBtn("llagain", "再来一局", again))) :
+      state.status === "matchEnd" ? h("div", { "data-wk": "gameactions", "data-part": "loveletter", className: "shrink-0 px-3 pt-2", style: barStyle }, h("div", { className: "flex gap-2", style: { padding: "6px 0" } }, mainBtn({ "data-wk": "llagain" }, "再来一局", again))) :
       state.status === "roundEnd" ? h("div", { "data-wk": "gameactions", "data-part": "loveletter", className: "shrink-0 px-3 pt-2", style: barStyle },
-        h("div", { style: { fontFamily: F_BODY, fontSize: fz(12.5), color: t.sub, textAlign: "center", marginBottom: 7 } }, "下一轮从 " + nameOf(state.players[state.starter].key) + " 开始"), h("div", { className: "flex gap-2", style: { marginBottom: 8 } }, mainBtn("llnext", "下一轮", next))) :
+        h("div", { style: { fontFamily: F_BODY, fontSize: fz(12.5), color: t.sub, textAlign: "center", marginBottom: 7 } }, "下一轮从 " + nameOf(state.players[state.starter].key) + " 开始"), h("div", { className: "flex gap-2", style: { marginBottom: 8 } }, mainBtn({ "data-wk": "llnext" }, "下一轮", next))) :
       myTurn ? h("div", { "data-wk": "gameactions", "data-part": "loveletter", className: "shrink-0 px-3 pt-2", style: barStyle },
         h("div", { style: { fontFamily: F_BODY, fontSize: fz(12.5), color: t.sub, textAlign: "center", marginBottom: 7, lineHeight: 1.5 } },
           !o ? (C.mustYield(u.hand) ? "7 号跟 5／6 号在一起，只能先打 7 号" : "点上面一张牌举起来") : C.ROLE[o.v].rule + (o.needTarget || ["guess", "peek", "duel", "swap"].indexOf(C.ROLE[o.v].power) < 0 ? "" : " 现在谁都指不到，打了白打。")),
-        o && o.needTarget ? h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", marginBottom: 7 } }, o.targets.map(function (k) { return chipBtn("lltarget", k, k === u.key ? "自己" : nameOf(k), tgt === k, function () { setTgt(k); }); })) : null,
-        o && o.needGuess ? h("div", { style: { display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4, marginBottom: 7 } }, [2, 3, 4, 5, 6, 7, 8].map(function (g) { return chipBtn("llguess", g, g + " " + C.cardName(state, g), guess === g, function () { setGuess(g); }); })) : null,
-        o ? h("div", { className: "flex gap-2", style: { marginBottom: 8 } }, mainBtn("llplay", "打出 " + o.v + " 号", userPlay, !ready)) : null,
+        o && o.needTarget ? h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", marginBottom: 7 } }, o.targets.map(function (k) { return chipBtn({ "data-wk": "lltarget" }, k, k === u.key ? "自己" : nameOf(k), tgt === k, function () { setTgt(k); }); })) : null,
+        o && o.needGuess ? h("div", { style: { display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4, marginBottom: 7 } }, [2, 3, 4, 5, 6, 7, 8].map(function (g) { return chipBtn({ "data-wk": "llguess" }, g, g + " " + C.cardName(state, g), guess === g, function () { setGuess(g); }); })) : null,
+        o ? h("div", { className: "flex gap-2", style: { marginBottom: 8 } }, mainBtn({ "data-wk": "llplay" }, "打出 " + o.v + " 号", userPlay, !ready)) : null,
         h("div", { "data-wk": "llsay" }, h(X.Say, { t: t, state: state, setState: setState, value: say, setValue: setSay, placeholder: "顺便说一句（想诈就诈）", style: {} }))) :
       h("div", { className: "shrink-0 px-3 pt-2", style: barStyle },
         u && !u.out ? h("div", { "data-wk": "llsay" }, h(X.Say, { t: t, state: state, setState: setState, value: say, setValue: setSay, placeholder: "说一句，轮到他们时会听见", style: {} })) : null,
