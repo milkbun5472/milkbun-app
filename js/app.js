@@ -41283,7 +41283,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     gen: (st, instruction) => {
       const w = liveChars.find(c => c.id === st.writerId);
       if (!w) return Promise.reject(new Error("找不到执笔的人"));
-      const cast = (st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean).map(c => ({ name: c.name, brief: String(c.persona || "").slice(0, 600) }));
+      const cast = (st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean).map(c => ({ name: c.name, brief: String(c.persona || "") }));   // 出场的人人设整份给（她 2026-12-05「全套人设都喂进去了吧」），不截
       return runProbe(apiFor(w.id), ctxFor(w), { voice: true, prose: true, tag: "biece", logLabel: "别册·番外",
         instruction: instruction(st, { userName: userName(profile), writerName: w.name, cast }), schemaHint: window.BieceKit.SCHEMA });
     },

@@ -42,5 +42,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/data-lazy="biece"/.test(src("index.html")), "懒加载");
   assert.ok(/biece: \{ kind: "app", zh: "别册"/.test(src("js/components.js")) && /placeNewAppOnce\(st, "biece", "fanfic"/.test(src("js/components.js")), "主屏图标，老用户放进脑洞");
   assert.ok(/h\(PhoneShotBtn,/.test(src("js/biece.js")) && /saveTextFile\(/.test(src("js/biece.js")), "存图走公共那颗，另能导出 txt");
+  assert.ok(!/brief: String\(c\.persona \|\| ""\)\.slice/.test(src("js/app.js")), "出场的人人设不截");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

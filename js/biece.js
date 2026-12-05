@@ -80,7 +80,7 @@
   // ── 给执笔的那位的任务说明（人设、心情、反八股由 runProbe 那边整份带上；这里只说这一次写什么）──
   function instruction(st, ctx) {
     const me = ctx.userName || "她", w = ctx.writerName || "你";
-    const cast = (ctx.cast || []).map(c => "· " + c.name + (c.brief ? "：" + c.brief : "")).join("\n");
+    const cast = (ctx.cast || []).map(c => "〔" + c.name + "的人设〕\n" + (c.brief || "（没写）")).join("\n\n");
     const pr = personsOf(st);
     const who = (p, name, isHer) => p === 1 ? "「我」" : p === 2 ? "「你」" : "「" + (isHer ? "她" : "他／她") + "」或名字" + name;
     const pov = (pr.ta === 1 ? "用你自己（" + w + "）的第一人称" : pr.me === 1 ? "用" + me + "的第一人称" : "用旁观的叙述")
@@ -89,7 +89,7 @@
       "【这是一篇番外】你亲手给" + me + "写一篇番外：不是你们真发生过的事，是另一种可能里的你们。由你执笔，文字是你的手笔、你的偏好。",
       "【她给的梗和设定（照这个写，设定里写明的规则一律守住）】\n" + S(st.prompt || "没有指定，你自己挑一个你想写给她看的。"),
       st.setting ? "【世界／背景】" + S(st.setting) : "",
-      "【出场的人】" + (st.withMe ? me + "（就是她本人）、" : "") + w + (cast ? "\n" + cast : ""),
+      "【出场的人】" + (st.withMe ? me + "（就是她本人）、" : "") + w + (cast ? "，还有下面这几位（人设整份照着写，别写走样）：\n\n" + cast : ""),
       "【写法】" + pov + "叙述；一篇写完、有头有尾，不要写成连载开头；约 " + clampLen(st.len) + " 字，宁可写足也别草草收尾。分段写，段与段之间空一行。",
       styleText(st.styleIds),
       "【交出来的东西】title：这篇的题目（自己起）；body：正文全文；gist：一句话说这篇写了什么（不超过 60 字，给以后的你自己看）。"
