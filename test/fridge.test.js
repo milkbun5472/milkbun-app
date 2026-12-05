@@ -13,7 +13,11 @@ const K = global.window.FridgeKit;
 const C = { id: "c1", name: "沈屿白" }, O = { route: {}, ctx: {}, uName: "Lisa", together: true };
 (async () => {
   // 不定期：没有三天地板，设一天就一天
-  assert.equal(K.due("c1"), true, "从没补过：该补了");
+  // 她 2026-12-05：设置里的开关默认都关——没开过就不自己补
+  assert.deepEqual([K.DEF_CFG.auto, K.DEF_CFG.freqRandom], [false, false], "默认两个开关都关");
+  assert.equal(K.due("c1"), false, "默认关着：不自己补");
+  K.patch("c1", c => ({ cfg: Object.assign({}, c.cfg, { auto: true }) }));
+  assert.equal(K.due("c1"), true, "打开了、从没补过：该补了");
   K.patch("c1", () => ({ cfg: { auto: true, freqDays: 1, freqRandom: false }, lastRefresh: Date.now() - 1.1 * 86400000 }));
   assert.equal(K.due("c1"), true, "一天一回、过了一天多：该补（情书那条三天地板这里没有）");
   K.patch("c1", () => ({ lastRefresh: Date.now() - 0.5 * 86400000 }));
