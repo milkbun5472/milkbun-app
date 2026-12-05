@@ -6,6 +6,12 @@
 // ============================================================
 (function () {
   // 小游戏单独挑一条线路（她 2026-11-22「能不能在小游戏界面右上角单独设置一个 api 选项」）：没挑＝跟线下走（原来就是线下那一档）
+  // 游戏架分四类：弈＝棋盘、牌＝牌桌、局＝斗心眼、契＝我们俩（新游戏记得在这儿挂一类，没挂只在「全」里）
+  const SHELF_TABS = [["all", "全"], ["qi", "弈"], ["pai", "牌"], ["ju", "局"], ["xie", "契"]];
+  const SHELF_GROUP = { gomoku: "qi", chess: "qi", xiangqi: "qi", jungle: "qi", go: "qi", ludo: "qi", monopoly: "qi",
+    uno: "pai", liar: "pai", poker: "pai", oldmaid: "pai", loveletter: "pai", blackjack: "pai", doudizhu: "pai", mahjong: "pai",
+    spy: "ju", werewolf: "ju", avalon: "ju", coup: "ju", haigui: "ju", q25: "ju",
+    lingxi: "xie", hanabi: "xie", romance: "xie", date: "xie", tod: "xie", story: "xie", draw: "xie", tetris: "xie" };
   function GameApiPick(props) {
     const t = useTheme();
     const [open, setOpen] = useState(false);
@@ -578,6 +584,7 @@
     const [game, setGame] = useState(null);       // 进入配置的游戏
     const [session, setSession] = useState(null);  // {game, config, resume, saved} 进入对局
     const [saveTick, setSaveTick] = useState(0);   // 存档变动后强刷横幅
+    const [shelfTab, setShelfTab] = useState("all");   // 游戏架看哪一类
     // 从聊天里那张邀请卡进来的：直接落到这一局的配置页，并把TA先勾上。
     // 形状照 study.js 的 props.entry / entryHandledRef 抄，不另开一条路。
     const entryHandledRef = useRef(null);
@@ -762,11 +769,16 @@
         })(),
         props.only ? null : h(GameStatsBook, { t: t, characters: props.characters || [] }),
         h("div", { "data-wk": "gameintro", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.7, margin: "2px 2px 16px" } }, (typeof transShow === "function" ? transShow(props.intro || "邀角色开一局派对游戏。派对游戏可选正常 / 放水 / 观战，人不够能拉 NPC 凑数；约会是你和 TA 的两人秘密任务局。（不写进聊天记忆）") : props.intro || "邀角色开一局派对游戏。派对游戏可选正常 / 放水 / 观战，人不够能拉 NPC 凑数；约会是你和 TA 的两人秘密任务局。（不写进聊天记忆）")),
+        // 分四类（她 2026-12-05「分类就按你说的四类做吧……就单字」）：样子照相机「玩一玩」那排——选中的套月洞门
+        props.only ? null : h("div", { "data-wk": "gameshelftabs", style: { display: "flex", justifyContent: "center", gap: 4, margin: "0 0 16px" } },
+          SHELF_TABS.map(function (x) { const on = shelfTab === x[0];
+            return h("button", { key: x[0], "data-wk": "gameshelftab", "data-part": x[0], "data-on": on ? "1" : "0", onClick: function () { setShelfTab(x[0]); }, className: "active:opacity-70",
+              style: { minWidth: 46, minHeight: 42, padding: "8px 8px 6px", border: on ? "1px solid " + t.ink + "55" : "1px solid transparent", borderRadius: "999px 999px 4px 4px", background: on ? t.ink + "0d" : "transparent", color: on ? t.ink : t.fog, fontFamily: F_DISPLAY, fontSize: "calc(" + (on ? 15 : 14) + "px * var(--app-fs, 1))", fontWeight: on ? 700 : 400, letterSpacing: ".1em" } }, x[1]); })),
         // 一架游戏盒：两个一排，每排底下压一条木架线
         (function () {
           const rows = [];
           // props.only：只摆这几盒（别处借大厅挑游戏时，只给挑它接得住的那几个）
-          const shelf = (props.only ? GAMES.filter(function (g) { return props.only.indexOf(g.key) >= 0; }) : GAMES).concat(props.extra || []);   // extra：借大厅的那一处自己带的盒子（点了走它自己的 onPick）
+          const shelf = (props.only ? GAMES.filter(function (g) { return props.only.indexOf(g.key) >= 0; }) : GAMES.filter(function (g) { return shelfTab === "all" || SHELF_GROUP[g.key] === shelfTab; })).concat(props.extra || []);   // extra：借大厅的那一处自己带的盒子（点了走它自己的 onPick）
           for (let i = 0; i < shelf.length; i += 2) rows.push(shelf.slice(i, i + 2));
           return rows.map(function (row, ri) {
             return h("div", { "data-wk": "gameshelf", key: "row" + ri, style: { marginBottom: 20 } },
