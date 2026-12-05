@@ -1,0 +1,174 @@
+"use strict";
+// ============================================================
+// 恋爱剧本（界面）：你和一个角色，三章、一幕一张场景牌，各自悄悄选，一起亮；结尾翻底牌，TA 写这段关系的结局。
+//   规则、结算、提示词都在 js/romance-core.js。一幕只问 TA 一次（选项＋亮牌时说的话＋心里话），收尾再问一次写结局。
+//   她这一幕选的、写的那一句，等 TA 选完才进这一局；TA 的心里话等翻底牌才上屏。
+//   games.js 那头把牌桌公共的几样（找座位、问 TA、存档、对战条、气泡、收进记忆）装在 props.kit 里递过来。
+// ============================================================
+(function (root) {
+  const h = React.createElement, { useState, useRef, useEffect } = React, C = root.RomanceCore;
+  const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const show = s => (typeof transShow === "function" ? transShow(s) : s);
+  // 性格轴一条：中间是 0，两头是 ±6；她一颗实心点、TA 一颗空心点
+  function AxisRow(props) {
+    const t = props.t, a = props.a, pos = v => (50 - (v / C.AX_MAX) * 46) + "%";
+    const dot = (v, mine) => h("span", { style: { position: "absolute", top: "50%", left: pos(v), width: 12, height: 12, marginLeft: -6, marginTop: -6, borderRadius: 999,
+      background: mine ? t.tint : t.bg, border: "2px solid " + (mine ? t.tint : props.hot) } });
+    return h("div", { "data-wk": "romanceaxis", style: { display: "flex", alignItems: "center", gap: 8, padding: "5px 0" } },
+      h("span", { style: { width: 30, textAlign: "right", fontFamily: F_BODY, fontSize: fs(11.5), color: t.sub, flexShrink: 0 } }, a.pos),
+      h("div", { style: { position: "relative", flex: 1, height: 14 } },
+        h("span", { style: { position: "absolute", left: 0, right: 0, top: 6, height: 2, borderRadius: 2, background: t.line } }),
+        h("span", { style: { position: "absolute", left: "50%", top: 2, width: 1, height: 10, background: t.fog } }),
+        dot(props.ta, false), dot(props.me, true)),
+      h("span", { style: { width: 30, fontFamily: F_BODY, fontSize: fs(11.5), color: t.sub, flexShrink: 0 } }, show(a.neg)));
+  }
+  // 一幕亮牌：夹在对话里的那张小卡
+  function RevealCard(props) {
+    const t = props.t, r = props.r, sc = C.scene(r.scene), sign = v => (v > 0 ? "+" : "") + v;
+    return h("div", { "data-wk": "romancereveal", "data-same": r.same ? "1" : "0", style: { margin: "4px 0", padding: "10px 12px", borderRadius: 13, background: t.bg2, border: "1px solid " + (r.same ? t.tint : t.line) } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginBottom: 6 } }, "第 " + r.n + " 幕 · " + sc.title),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.ink, lineHeight: 1.6 } }, props.uName + "：" + sc.opts[r.mine].t),
+      r.line ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, lineHeight: 1.6, paddingLeft: 12 } }, show("「" + r.line + "」")) : null,
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.ink, lineHeight: 1.6 } }, props.cName + "：" + sc.opts[r.yours].t),
+      h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: fs(12), color: r.same ? t.tint : t.sub } },
+        (r.same ? "想到一块去了 · " : "") + "满意度 你 " + sign(r.dMe) + "，" + props.cName + " " + sign(r.dTa)));
+  }
+  function RomanceGame(props) {
+    const K = props.kit, t = props.t, api = props.active, cfg = props.config || {};
+    const seat = K.players(props, 2).find(p => !p.isUser) || null;
+    const char = seat ? (props.characters || []).find(c => String(c.id) === seat.key) : null;
+    const pf = props.profile || {}, uName = typeof userName === "function" ? userName(pf) : (pf.name || "我"), cName = char ? (char.remark || char.name) : "TA";
+    const PT = s => (typeof characterText === "function" && char ? characterText(char, s) : s);
+    const hot = (K.lid && K.lid.hot) || t.tint;
+    const restored = props.savedState && props.savedState.state;
+    const [s, setS] = useState(() => (restored && restored.status !== "done" ? restored : C.newGame()));
+    const [lines, setLines] = useState(() => (restored && restored.status !== "done" ? restored.log.map(r => ({ rn: r.n })) : []));
+    const [pick, setPick] = useState(-1), [line, setLine] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [showCards, setShowCards] = useState(true), [swOpen, setSwOpen] = useState(false);
+    const alive = useRef(true);
+    useEffect(() => () => { alive.current = false; }, []);
+    useEffect(() => {
+      if (s.status === "done") { K.clear(); return; }
+      K.save({ config: cfg, state: s, label: s.status === "play" ? "第 " + (s.i + 1) + " 幕 · 满意度 " + s.me.sat + " / " + s.ta.sat : "演完了，还没写结局" });
+    }, [s]);
+    const push = ls => setLines(x => x.concat(ls.map(l => Object.assign({ at: Date.now() }, l))));
+    // TA 带着你俩的近况上场：开局页「注入最近聊天」开着就带最近的聊天，另按这一幕搜 TA 生活里的人和记忆
+    const recent = cfg.injectChat && props.recentChatFor && char ? String(props.recentChatFor(char.id) || "").slice(-1200) : "";
+    const who0 = K.identity(seat) + K.gNote({ char: char }) + (recent ? "\n【你们最近聊的】" + recent : "");
+    const whoFor = q => who0 + (props.lifeFor && char ? String(props.lifeFor(char.id, q) || "") : "");
+    const ask = (sys, tag, turn, expect) => K.route(seat, api, K.rules() + sys, [{ role: "user", content: tag === "结局" ? "写吧。" : "亮牌吧。" }], { game: "romance", turnId: s.id + "#" + turn, expect: expect, timeout: 150000, ai: { tag: "恋爱剧本·" + tag } })
+      .then(r => { if (r.ccUnavailable) throw new Error(r.error); return K.json(r.value); });
+    const sc = C.current(s), ch = C.chapterOf(s);
+    const needMine = C.needDestiny(s, "me");
+    const submit = () => {
+      if (busy || !sc || pick < 0 || needMine) return;
+      if (!api && !(seat && seat.engineer)) { setErr("先在设置里配好线路"); return; }
+      setBusy(true); setErr("");
+      const mine = pick, said = line.trim().slice(0, 120);
+      // 提示词只拿 state：她这一幕的 pick 和那一句还在组件里，没进 s
+      ask(C.scenePrompt({ uName: uName, who: whoFor(sc.title + " " + sc.text), state: s, sayFree: K.sayFree }), "一幕", "s" + s.i, "{\"pick\":\"A\",\"say\":[\"...\"],\"thought\":\"...\"}")
+        .then(p => {
+          const r = C.readReply(s, p); if (!r) throw new Error("没选出一项来");
+          const n = C.resolve(C.applyTaDestiny(s, r), mine, r.pick, { line: said, say: r.say, thought: r.thought });
+          if (!alive.current) return;
+          push([{ rn: n.log.length }].concat(r.say.map(x => ({ id: char && char.id, name: cName, text: x.slice(0, 200) }))));
+          setS(n); setPick(-1); setLine("");
+        })
+        .catch(e => { if (alive.current) setErr(cName + " 没接上：" + e.message + "（你选的还在，再点一次）"); })
+        .finally(() => { if (alive.current) setBusy(false); });
+    };
+    const choose = id => { try { setS(C.setDestiny(s, "me", id)); setSwOpen(false); setErr(""); } catch (e) { setErr(e.message); } };
+    const writeEnding = () => {
+      if (busy) return;
+      if (!api && !(seat && seat.engineer)) { setErr("先在设置里配好线路"); return; }
+      setBusy(true); setErr("");
+      ask(C.endingPrompt({ uName: uName, cName: cName, who: whoFor("结局 以后"), state: s }), "结局", "end", "{\"title\":\"...\",\"story\":\"...\"}")
+        .then(p => {
+          const story = String(p.story || "").trim(); if (!story) throw new Error("没写出结局来");
+          if (alive.current) setS(Object.assign({}, s, { status: "done", ending: { title: String(p.title || "").trim().slice(0, 30), story: story.slice(0, 3000) } }));
+        })
+        .catch(e => { if (alive.current) setErr(cName + " 没写完：" + e.message + "（再点一次）"); })
+        .finally(() => { if (alive.current) setBusy(false); });
+    };
+    const again = () => { setLines([]); setPick(-1); setLine(""); setErr(""); setS(C.newGame()); };
+    const v = s.status !== "play" ? C.verdict(s) : null;
+    const btn = (label, on, primary, dis, wk) => h("button", { "data-wk": wk, disabled: busy || dis, onClick: on, className: "active:opacity-70",
+      style: { minHeight: 42, padding: "0 16px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13.5), border: "1px solid " + (primary ? t.tint : t.line), background: primary ? t.tint : t.bg2, color: primary ? "#fff" : t.ink, opacity: busy || dis ? .5 : 1, flexShrink: 0 } }, label);
+    const sub = x => h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginBottom: 6 } }, x);
+    const box = (wk, kids, extra) => h("div", { "data-wk": wk, style: Object.assign({ background: t.bg2, border: "1px solid " + t.line, borderRadius: 13, padding: "10px 12px", marginBottom: 12 }, extra || {}) }, kids);
+    const dCard = (id, on, onClick, wk) => { const d = C.destiny(id); return h("button", { key: id, "data-wk": wk, "data-on": on ? "1" : "0", disabled: busy || !onClick, onClick: onClick,
+      style: { display: "block", width: "100%", textAlign: "left", minHeight: 44, padding: "8px 11px", marginBottom: 6, borderRadius: 10, border: "1px solid " + (on ? t.tint : t.line), background: on ? t.tint + "14" : t.bg, color: t.ink, fontFamily: F_BODY } },
+      h("div", { style: { fontSize: fs(14), fontFamily: F_DISPLAY } }, d.name), h("div", { style: { fontSize: fs(11.5), color: t.sub, lineHeight: 1.5, marginTop: 2 } }, show(d.goal))); };
+    const traitRow = (id, p, met) => { const tr = C.trait(id), a = C.axis(tr.axis); return h("div", { key: id, "data-wk": "romancetrait", "data-met": met == null ? "" : met ? "1" : "0", style: { display: "flex", gap: 8, alignItems: "baseline", padding: "3px 0", fontFamily: F_BODY } },
+      h("span", { style: { fontSize: fs(13.5), color: t.ink, flexShrink: 0 } }, tr.name),
+      h("span", { style: { flex: 1, minWidth: 0, fontSize: fs(11.5), color: t.fog } }, "往「" + (tr.dir > 0 ? a.pos : a.neg) + "」走到 " + C.NEED + "，现在" + C.axText(p.ax[tr.axis], tr.axis)),
+      met == null ? null : h("span", { style: { fontSize: fs(12), color: met ? t.tint : t.fog, flexShrink: 0 } }, met ? "成了 +1" : "没成")); };
+    const headSub = s.status === "play" ? "第 " + ch.n + " 章 · " + ch.name + " · 第 " + (s.i + 1) + " / " + s.scenes.length + " 幕" : s.status === "reveal" ? "演完了 · 翻底牌" : "结局";
+    return h("div", { "data-wk": "gameplay", "data-part": "romance", className: "h-full flex flex-col", style: K.table("romance", t) },
+      h(Head, { zh: "恋爱剧本", sub: headSub, onBack: props.onBack, bg: "transparent" }),
+      h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-3", style: { paddingTop: 12 } },
+        h(K.VsBar, { t: t, evalOf: { host: props, key: "romance", zh: "恋爱剧本" }, seats: [
+          { key: "me", name: uName, char: { name: uName, avatarImage: pf.avatarImage, color: pf.color }, isUser: true, on: !busy && s.status === "play", sub: "满意度 " + s.me.sat },
+          { key: "ta", name: cName, char: char, on: busy, sub: busy ? "在想…" : "满意度 " + s.ta.sat }] }),
+        // 两个人都看得见的：性格轴
+        box("romanceaxes", [sub("性格（实心是你，空心是 " + cName + "；两个人都看得见）")].concat(C.AXES.map(a => h(AxisRow, { key: a.id, t: t, a: a, me: s.me.ax[a.id], ta: s.ta.ax[a.id], hot: hot })))),
+        // 只有她看得见的：自己的底牌
+        s.status === "play" ? box("romancecards", [
+          h("button", { key: "h", onClick: () => setShowCards(!showCards), style: { minHeight: 36, width: "100%", textAlign: "left", fontFamily: F_BODY, fontSize: fs(12), color: t.fog, background: "transparent" } }, (showCards ? "▾ " : "▸ ") + "我的底牌（" + cName + " 看不到）"),
+          showCards ? h("div", { key: "b" },
+            s.me.traits.map(id => traitRow(id, s.me, null)),
+            h("div", { style: { marginTop: 8, borderTop: "1px dashed " + t.line, paddingTop: 8 } },
+              s.me.destiny ? h("div", null,
+                sub("我定的结局" + (s.me.switched ? "（换过一次了）" : "")), dCard(s.me.destiny, true, null, "romancedestiny"),
+                C.canSwitch(s, "me") ? (swOpen ? h("div", null, sub("换成哪一张（只能换一次）"), s.me.deal.filter(x => x !== s.me.destiny).map(id => dCard(id, false, () => choose(id), "romancedestiny")),
+                  h("button", { onClick: () => setSwOpen(false), style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(12), color: t.fog, background: "transparent" } }, "不换了"))
+                  : h("button", { "data-wk": "romanceswitch", onClick: () => setSwOpen(true), style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(12), color: t.tint, background: "transparent" } }, "换一个结局（整局只能换一次，最后一幕之前）")) : null)
+              : needMine ? null : h("div", null, sub("手里的三张结局（第二章开头挑一张）"), s.me.deal.map(id => dCard(id, false, null, "romancedestiny"))))) : null]) : null,
+        needMine ? box("romancepick", [sub("第二章开始了：悄悄定一张结局，" + cName + " 也在定。之后能换一次。")].concat(s.me.deal.map(id => dCard(id, false, () => choose(id), "romancedestiny"))), { border: "1px solid " + t.tint }) : null,
+        h(K.TalkLog, { t: t, lines: lines.map(l => {
+          if (l.rn == null) return l;
+          const r = s.log.find(x => x.n === l.rn); if (!r) return null;
+          return Object.assign({}, l, { node: h(RevealCard, { t: t, r: r, uName: uName, cName: cName }) });
+        }).filter(Boolean), busy: busy, uName: uName, me: { name: uName, avatarImage: pf.avatarImage, color: pf.color }, charOf: () => char, maxHeight: "none", empty: s.status === "play" && !s.log.length ? "一幕一张牌，你和 " + cName + " 各自悄悄选，一起亮" : "" }),
+        // 这一幕的牌
+        sc ? box("romancescene", [
+          h("div", { key: "c", style: { fontFamily: F_BODY, fontSize: fs(11), color: hot, marginBottom: 4 } }, "第 " + ch.n + " 章 · " + ch.name),
+          h("div", { key: "t", style: { fontFamily: F_DISPLAY, fontSize: fs(18), color: t.ink } }, show(sc.title)),
+          h("div", { key: "x", style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.sub, lineHeight: 1.7, margin: "4px 0 10px" } }, show(sc.text)),
+          h("div", { key: "o" }, sc.opts.map((o, k) => h("button", { key: k, "data-wk": "romanceopt", "data-on": pick === k ? "1" : "0", disabled: busy || needMine, onClick: () => setPick(k),
+            style: { display: "block", width: "100%", textAlign: "left", minHeight: 44, padding: "9px 12px", marginBottom: 7, borderRadius: 10, border: "1px solid " + (pick === k ? t.tint : t.line), background: pick === k ? t.tint + "14" : t.bg,
+              color: t.ink, fontFamily: F_BODY, fontSize: fs(14), opacity: needMine ? .5 : 1 } },
+            String.fromCharCode(65 + k) + ". " + o.t,
+            h("span", { style: { display: "block", fontSize: fs(11), color: t.fog, marginTop: 2 } }, Object.keys(o.ax).map(a => { const x = C.axis(a); return (o.ax[a] > 0 ? x.pos : x.neg) + " " + Math.abs(o.ax[a]); }).join(" · ")))))
+        ], { background: t.bg2, border: "1px solid " + hot }) : null,
+        // 翻底牌
+        v ? box("romanceverdict", [
+          sub("底牌翻开了"),
+          h("div", { key: "m", style: { marginBottom: 10 } },
+            h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink, marginBottom: 4 } }, "你 · " + v.me.score + " 分 · 满意度 " + s.me.sat),
+            s.me.traits.map(id => traitRow(id, s.me, C.traitMet(s.me, id))),
+            s.me.destiny ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: v.me.met ? t.tint : t.sub, marginTop: 4 } }, "结局「" + C.destiny(s.me.destiny).name + "」" + (v.me.met ? "成了 +3" : "没成") + (s.me.switched ? "（中途换过）" : "") + "：" + C.destiny(s.me.destiny).goal) : null),
+          h("div", { key: "t" },
+            h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink, marginBottom: 4 } }, cName + " · " + v.ta.score + " 分 · 满意度 " + s.ta.sat),
+            s.ta.traits.map(id => traitRow(id, s.ta, C.traitMet(s.ta, id))),
+            s.ta.destiny ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: v.ta.met ? t.tint : t.sub, marginTop: 4 } }, "结局「" + C.destiny(s.ta.destiny).name + "」" + (v.ta.met ? "成了 +3" : "没成") + (s.ta.switched ? "（中途换过）" : "") + "：" + C.destiny(s.ta.destiny).goal) : null),
+          s.log.some(r => r.thought) ? h("div", { key: "th", "data-wk": "romancethought", style: { marginTop: 10, borderTop: "1px dashed " + t.line, paddingTop: 8 } }, sub(PT("他每一幕心里在想什么")),
+            s.log.filter(r => r.thought).map(r => h("div", { key: r.n, style: { fontFamily: F_BODY, fontSize: fs(13), color: t.sub, lineHeight: 1.7, marginBottom: 6 } },
+              h("span", { style: { color: t.fog, fontSize: fs(11.5) } }, "第 " + r.n + " 幕「" + C.scene(r.scene).title + "」 "), show(r.thought)))) : null]) : null,
+        s.ending ? box("romanceending", [
+          s.ending.title ? h("div", { key: "t", style: { fontFamily: F_DISPLAY, fontSize: fs(19), color: t.ink, textAlign: "center", marginBottom: 8 } }, show(s.ending.title)) : null,
+          h("div", { key: "s", style: { fontFamily: F_BODY, fontSize: fs(14), color: t.ink, lineHeight: 1.85, whiteSpace: "pre-wrap" } }, show(s.ending.story))]) : null,
+        err ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fs(12), marginTop: 8, whiteSpace: "pre-wrap" } }, err) : null,
+        s.status === "done" ? h(K.KeepMem, { t: t, host: props, rep: () => ({ key: "romance", zh: "恋爱剧本", ids: char && !(seat && seat.engineer) ? [char.id] : [], wins: [], meWin: null, text: C.recap(s, "她", cName), procLabel: "每一幕",
+          proc: s.log.map(r => { const x = C.scene(r.scene); return x.title + "：她「" + x.opts[r.mine].t + "」" + cName + "「" + x.opts[r.yours].t + "」"; }) }) }) : null),
+      h("div", { "data-wk": "romancebar", className: "shrink-0 px-4 pt-2", style: { paddingBottom: COMPOSER_PAD_BOTTOM, borderTop: "1px solid " + t.line, background: t.bg } },
+        s.status === "play" ? h("div", { className: "flex gap-2", style: { padding: "6px 0", alignItems: "center" } },
+          h("input", { "data-wk": "gameinput", "data-part": "romance", value: line, onChange: e => setLine(e.target.value.slice(0, 120)), onKeyDown: e => { if (e.key === "Enter") submit(); },
+            placeholder: "亮牌时想跟 " + cName + " 说的一句（可不写）", style: { flex: 1, minWidth: 0, minHeight: 42, padding: "9px 11px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: fs(13.5) } }),
+          btn(busy ? "等" + PT("他") + "…" : "亮牌", submit, true, pick < 0 || needMine, "romancesend"))
+        : s.status === "reveal" ? h("div", { className: "flex gap-2", style: { padding: "6px 0", alignItems: "center" } },
+          h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, cName + " 写这段关系最后成了什么样（一次调用）"),
+          btn(busy ? "在写…" : "看结局", writeEnding, true, false, "romanceend"))
+        : h("div", { className: "flex gap-2", style: { padding: "6px 0" } }, h("div", { style: { flex: 1 } }), btn("再来一局", again, true, false, "romanceagain"))));
+  }
+  root.RomanceGame = RomanceGame;
+})(typeof window !== "undefined" ? window : globalThis);
