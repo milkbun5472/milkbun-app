@@ -1313,6 +1313,7 @@
 
   // 月历写真（她 2026-12-04「继续吧」）：挑谁拍、挑哪一年 → 排出十二个月各一个主题（都能改）→ 一个月一个月拍：先写字存下、再出图；
   //   一页像真的台历：上面写真，下面月份、那一句、日期格（他圈的那几天画圈带小注），能存成一页月历
+  // 月历上的英文月份是月历本身的样子，她要留着（2026-12-05「喂！月历可以有英文」），不算英文标题
   const MONTH_EN = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
   const calCells = (y, m) => { const first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(), out = []; for (let i = 0; i < first; i++) out.push(0); for (let d = 1; d <= n; d++) out.push(d); return out; };
   function CalGrid({ year, m, marks, th, k }) {
