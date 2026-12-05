@@ -57,5 +57,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/先打小稿，再动笔/.test(K.instruction({ prompt: "x" }, {})) && /"plan"/.test(K.SCHEMA), "动笔前先打创作小稿");
   assert.ok(/runProbe\(offlineApiFor\(w\.id\) \|\| apiFor\(w\.id\), ctxFor\(w\), \{ voice: true, prose: true, story: true, tag: "biece"/.test(app), "番外默认走线下线路");
   assert.ok(/\{ key: "biece", zh: "别册", pre: \["别册"\] \}/.test(src("js/engine.js")) && /logLabel: "别册·番外"/.test(app), "设置里「按 App 单独指定线路」有别册，调用名对得上");
+  assert.ok(/他们之间是什么关系/.test(K.instruction({ prompt: "x" }, { relLines: "- A 眼中的 B：哥哥" })) && /directedRelationLines\(c, rels, ppl, profile\)/.test(app), "多人番外带关系网");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

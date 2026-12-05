@@ -44,6 +44,7 @@
       "【节目类型】" + (show.type === "custom" ? S(show.desc) || "主持自己定" : ty.zh + "：" + ty.desc + (S(show.desc) ? "\n另外：" + S(show.desc) : "")),
       "【主持的人设】\n" + (ctx.hostBrief || ""),
       ctx.listenBrief ? "【这一期在收听、会写信来的人】\n" + ctx.listenBrief + "\n他们照各自的性子和跟主持、跟" + me + "的关系写信：可以点歌、提问、吐槽、匿名说心事；写信的人署自己的名字或一个化名。" : "",
+      ctx.relLines ? "【这几个人之间、跟" + me + "之间是什么关系（关系网里写好的，照这个来）】\n" + ctx.relLines : "",
       "【" + me + "也在收听】" + (mail.length ? "她这期投了信，务必念到、认真回：\n" + mail.map(m => "· " + S(m.text)).join("\n") : "她没投信；主持可以随口提到她，也可以不提。"),
       ctx.prevTitles && ctx.prevTitles.length ? "【往期】这档节目播过：" + ctx.prevTitles.join("；") + "。可以接着往期的话头，别重复同一套开场。" : "",
       "【这是一档真在播的节目】主持的话是对着麦克风说出口的：口语、有停顿、会口误会笑场，别写成散文或旁白；不要写舞台说明和动作描写。",

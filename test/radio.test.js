@@ -29,5 +29,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/offlineApiFor\(hosts\[0\]\.id\) \|\| apiFor\(hosts\[0\]\.id\)/.test(app), "走主持的线下线路");
   assert.ok(/data-lazy="radio"/.test(src("index.html")) && /placeNewAppOnce\(st, "radio", "theater"/.test(src("js/components.js")) && /\{ key: "radio", zh: "电台", pre: \["电台"\] \}/.test(src("js/engine.js")), "懒加载、主屏、按 App 指定线路");
   assert.ok(/"data-wk": "radioseg"/.test(src("js/radio.js")) && /tp\.toggle\("rd" \+ i, readText\(show, sg\), host\.voiceId, undefined, next\)/.test(src("js/radio.js")), "节目单能跳着听，念完接下一段");
+  assert.ok(/关系网里写好的/.test(K.instruction(show, { relLines: "- A 眼中的 B：死对头" })) && /directedRelationLines\(c, rels, all, profile\)/.test(app), "电台带主持、听众之间的关系");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

@@ -41326,7 +41326,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const all = hosts.concat(listeners);
       const ins = instruction(show, Object.assign({ userName: userName(profile), hosts,
         hostBrief: hosts.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
-        listenBrief: listeners.map((c, i) => charPublicBrief(c, i, all)).join("\n\n") }, extra || {}));
+        listenBrief: listeners.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
+        // 关系网里主持、听众之间是什么关系（群聊同一个取法，只取这一期里的人）
+        relLines: all.map(c => directedRelationLines(c, rels, all, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n") }, extra || {}));
       // 走第一位主持的线下线路（念稿、写节目跟线下同一类活）；设置里「按 App 单独指定线路」能给电台另挑
       return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins, schemaHint: window.RadioKit.SCHEMA });
     },
@@ -41348,7 +41350,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       });
       // 走这个人的线下线路（她 2026-12-05「默认线下 api」）：番外是写正文，跟线下同一类活；线下关成「无」或没配就退回聊天那条
       return runProbe(offlineApiFor(w.id) || apiFor(w.id), ctxFor(w), { voice: true, prose: true, story: true, tag: "biece", logLabel: "别册·番外",
-        instruction: instruction(st, { userName: userName(profile), writerName: w.name, cast }), schemaHint: window.BieceKit.SCHEMA });
+        // 关系网里这几个人之间、跟她之间是什么关系（她 2026-12-05「写多人有把他们的关系带进去吗」）：群聊同一个取法，只取出场的这几位
+        instruction: instruction(st, { userName: userName(profile), writerName: w.name, cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }), schemaHint: window.BieceKit.SCHEMA });
     },
     // 进不进记忆由她定（她 2026-12-05「可以选进不进记忆」）：记成「给她写过这样一篇番外」，不当成真发生过
     onRemember: st => {
