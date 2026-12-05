@@ -35044,6 +35044,69 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const list = (f.items || []).map(x => x.name + " " + (window.FridgeKit ? window.FridgeKit.qtyOf(x) : ""));
     pChat(c.id, p => [...p, { role: "user", kind: "fridgeshare", content: ("〔" + userName(profileFor(c.id)) + "把你俩冰箱里现在有什么拍给你看〕" + list.join("、")).slice(0, 600), ts: Date.now(), fridge: { count: list.length, items: list.slice(0, 12), img: f.img || "" } }]);
   };
+  // ── 电台：写一期、搜歌、她打进来（页面和定时开播共用）──
+  const radioFindSong = async w => {
+    let hit = await neteaseSearchOne((w.title + " " + (w.artist || "")).trim());
+    if (!hit) hit = await neteaseSearchOne(w.title);
+    if (!hit) return null;
+    const nid = String(hit.id), info = neteaseTrackInfo(hit);
+    return { id: "sgr_" + nid, source: "netease", neteaseId: nid, title: hit.name || w.title, artist: info.artist || w.artist || "", cover: info.cover || null, gdPicId: info.gdPicId, gdLyricId: info.gdLyricId, ts: Date.now() };
+  };
+  // 她打进直播（她 2026-12-05）：一来一回，每一轮一次调用；走第一位主持的线下线路
+  const radioCallIn = (show, build) => {
+    const hosts = (show.hosts || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
+    if (!hosts.length) return Promise.reject(new Error("主持的人不在了"));
+    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, tag: "radio", logLabel: "电台·你打进来", instruction: build(window.RadioKit.callInstruction), schemaHint: window.RadioKit.CALL_SCHEMA });
+  };
+  const radioGen = (show, instruction, extra) => {
+    const hosts = (show.hosts || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
+    if (!hosts.length) return Promise.reject(new Error("主持的人不在了"));
+    const ex = extra || {};
+    // 私人点播、点歌台：没有听众（她 2026-12-05），只有主持和她
+    const listeners = ex.private || ex.request ? [] : (show.listeners || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
+    // 串门：别的节目的主持（来当嘉宾或者打进来），人设一样走多人那一份
+    const guests = ex.visit ? (ex.visit.ids || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean) : [];
+    const all = hosts.concat(listeners).concat(guests.filter(g => !hosts.some(x => x.id === g.id)));
+    const visit = ex.visit && guests.length ? Object.assign({}, ex.visit, { who: guests.map(c => c.name), brief: guests.map((c, i) => charPublicBrief(c, i, all)).join("\n\n") }) : null;
+    const ins = instruction(show, Object.assign({ userName: userName(profile), hosts,
+      hostBrief: hosts.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
+      listenBrief: listeners.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
+      listenNames: listeners.map(c => c.name),
+      // 关系网里主持、听众、嘉宾之间是什么关系（群聊同一个取法，只取这一期里的人）
+      relLines: all.map(c => directedRelationLines(c, rels, all, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n") }, ex, { visit }));
+    // 走第一位主持的线下线路（念稿、写节目跟线下同一类活）；设置里「按 App 单独指定线路」能给电台另挑
+    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins, schemaHint: window.RadioKit.SCHEMA });
+  };
+  // 定时开播（她 2026-12-05）：设了时间的节目，到点自己录一期，第一位主持在私聊里说一声。总闸在 设置 → 谁会自己动 →「电台定时开播」
+  const radioSchedBusyRef = useRef(false);
+  const maybeRadioSched = async () => {
+    if (!bgActive || radioSchedBusyRef.current || !autoRefreshOn("radioSched")) return;
+    let raw = null; try { raw = loadJSON("x_radioShows", null); } catch (e) {}
+    const shows = ((raw && raw.shows) || []).filter(s => s && s.sched && s.sched.on && /^\d{1,2}:\d{2}$/.test(String(s.sched.at || "")));
+    if (!shows.length) return;
+    const now = new Date(), today = schedDayKey(now), mins = now.getHours() * 60 + now.getMinutes();
+    const due = shows.find(s => { const [hh, mm] = String(s.sched.at).split(":").map(Number); return s.sched.last !== today && mins >= hh * 60 + mm && mins < hh * 60 + mm + 180; });
+    if (!due) return;
+    radioSchedBusyRef.current = true;
+    try {
+      if (!window.RadioKit && window.LazyMods) await window.LazyMods.load("radio");
+      const K = window.RadioKit; if (!K) return;
+      K.patch(d => ({ shows: d.shows.map(x => x.id === due.id ? Object.assign({}, x, { sched: Object.assign({}, x.sched, { last: today }) }) : x) }));
+      const ok = await K.record(due, (s, ins) => radioGen(s, ins, { prevTitles: K.load().eps.filter(e => e.showId === due.id && e.status === "done").slice(0, 5).map(e => e.title) }), radioFindSong);
+      const host = liveChars.find(c => c.id === (due.hosts || [])[0]);
+      const ep = ok ? K.load().eps.find(e => e.showId === due.id) : null;
+      if (ok && host && ep) pChat(host.id, p => [...p, { role: "char", content: "「" + (due.name || "电台") + "」今晚开播了：《" + (ep.title || "这一期") + "》。去电台里听。", ts: Date.now() }]);
+    } catch (e) {/* 静默：定时那期没录成，下一次到点再说 */}
+    finally { radioSchedBusyRef.current = false; }
+  };
+  // 定时器里拿最新那一份（角色、线路每次渲染都可能变），别拿挂上那一刻的旧闭包
+  const radioSchedRef = useRef(null); radioSchedRef.current = maybeRadioSched;
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => radioSchedRef.current && radioSchedRef.current(), 20000);
+    const timer = setInterval(() => radioSchedRef.current && radioSchedRef.current(), 10 * 60 * 1000);
+    return () => { clearTimeout(t); clearInterval(timer); };
+  }, [loaded]);
   const autoFridgeBusyRef = useRef(false);
   const maybeAutoFridge = async () => {
     if (!bgActive || autoFridgeBusyRef.current || !window.FridgeKit) return;
@@ -41306,43 +41369,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onToMoments: z => { if (!z || !z.title) return; setMomCardDraft({ zy: z }); setMsgTab("moments"); setScreen("messages"); },
     onShare: (c, z) => { if (!c) return; pChat(c.id, p => [...p, { role: "user", kind: "zyshare", content: "〔转来一张照影结果〕" + z.who + " 做「" + z.testName + "」测出「" + z.title + "」" + (z.line && z.line !== z.title ? "：" + z.line : ""), ts: Date.now(), zy: z }]); openChatById(c.id); }
   });else if (screen === "radio") body = h(window.RadioApp, {
-    // 电台（她 2026-12-05）：主持＋收听的人设走多人场合那一份（charPublicBrief：人设、此刻在干嘛、跟她什么关系、真经历过的）
+    // 电台（她 2026-12-05）：写节目、搜歌、她打进来都在 radioGen / radioFindSong / radioCallIn（定时开播也用这几个）
     characters: liveChars,
     toast: toast,
     player: player,
     playSong: song => playSong(song, [song.id]),
+    // 「放过的歌」一键全放：照唱片那样先摆好这一批，再从第一首放
+    playQueue: songs => { const ss = (songs || []).filter(Boolean); if (!ss.length) return; saveListen(pp => ({ ...pp, nowBatch: ss.map(x => ({ ...x })), playMode: "order" })); playSong(ss[0], ss.map(x => x.id)); },
     pausePlay: () => { if (player.playing) togglePlay(); },
     // 主持压着歌说话时把歌声调小（iPhone 的网页改不了音量，那边是原音量叠着说）
     duck: on => { const el = audioElRef.current; if (el) { try { el.volume = on ? 0.25 : 1; } catch (e) {} } },
-    findSong: async w => {
-      let hit = await neteaseSearchOne((w.title + " " + (w.artist || "")).trim());
-      if (!hit) hit = await neteaseSearchOne(w.title);
-      if (!hit) return null;
-      const nid = String(hit.id), info = neteaseTrackInfo(hit);
-      return { id: "sgr_" + nid, source: "netease", neteaseId: nid, title: hit.name || w.title, artist: info.artist || w.artist || "", cover: info.cover || null, gdPicId: info.gdPicId, gdLyricId: info.gdLyricId, ts: Date.now() };
-    },
+    findSong: radioFindSong,
     userName: userName(profile),
-    // 她打进直播（她 2026-12-05）：一来一回，每一轮一次调用；走第一位主持的线下线路
-    callIn: (show, build) => {
-      const hosts = (show.hosts || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
-      if (!hosts.length) return Promise.reject(new Error("主持的人不在了"));
-      return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, tag: "radio", logLabel: "电台·你打进来", instruction: build(window.RadioKit.callInstruction), schemaHint: window.RadioKit.CALL_SCHEMA });
-    },
-    gen: (show, instruction, extra) => {
-      const hosts = (show.hosts || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
-      if (!hosts.length) return Promise.reject(new Error("主持的人不在了"));
-      // 私人点播：没有听众（她 2026-12-05），只有主持和她
-      const listeners = extra && extra.private ? [] : (show.listeners || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
-      const all = hosts.concat(listeners);
-      const ins = instruction(show, Object.assign({ userName: userName(profile), hosts,
-        hostBrief: hosts.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
-        listenBrief: listeners.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
-        listenNames: listeners.map(c => c.name),
-        // 关系网里主持、听众之间是什么关系（群聊同一个取法，只取这一期里的人）
-        relLines: all.map(c => directedRelationLines(c, rels, all, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n") }, extra || {}));
-      // 走第一位主持的线下线路（念稿、写节目跟线下同一类活）；设置里「按 App 单独指定线路」能给电台另挑
-      return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins, schemaHint: window.RadioKit.SCHEMA });
-    },
+    callIn: radioCallIn,
+    gen: radioGen,
     onBack: () => setScreen("home")
   });else if (screen === "biece") body = h(window.BieceApp, {
     // 别册（她 2026-12-05）：角色执笔写一篇番外。走 runProbe 的 voice＋prose：人设全文、反八股整份带上

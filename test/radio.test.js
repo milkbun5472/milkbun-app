@@ -40,7 +40,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/if \(over\) \{ songWait\.current = null; duck\(true\); playAt\(w\.i \+ 1\); \}/.test(RS) && /duck: on =>/.test(app), "歌放一会儿主持接着说，歌声压低");
   const ip = K.instruction(show, { private: true, userName: "她", hosts: [{ name: "A" }], listenBrief: "【C】y", mail: [{ text: "想听晴天" }] });
   assert.ok(/【私人点播】/.test(ip) && !/在收听、会写信来的人/.test(ip) && /没有 letter 段/.test(ip) && /想听晴天/.test(ip), "私人点播：只给她、没有听众和来信");
-  assert.ok(/extra && extra\.private \? \[\]/.test(app), "私人点播不带听众");
+  assert.ok(/ex\.private \|\| ex\.request \? \[\]/.test(app), "私人点播、点歌台不带听众");
   // 插播来电（她 2026-12-05）
   const cs = Object.assign({}, show, { id: "sh2", calls: { on: true, who: "both", n: 2, voice: "v1" } });
   const ic = K.instruction(cs, { hosts: [{ name: "A" }], listenNames: ["C"] });
@@ -52,7 +52,19 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/const itemsOf = sg =>/.test(RS) && /caller \? caller\.voiceId \|\| callVoice : callVoice/.test(RS), "来听的人用自己的音色，陌生人用来电音色");
   const ci = K.callInstruction(cs, { title: "第一期", segs: [{ kind: "talk", who: "A", text: "晚上好" }] }, 0, [{ me: true, who: "她", text: "喂，我想点歌" }], { userName: "她", hostNames: ["A"] });
   assert.ok(/【她打电话进来了】/.test(ci) && /她：喂，我想点歌/.test(ci) && /A：晚上好/.test(ci), "她打进来：知道播到哪、她说了什么");
-  assert.ok(/callIn: \(show, build\) =>/.test(app) && /"data-wk": "radiocallin"/.test(RS) && /patchEp\(ep\.id, e => \(\{ segs: \(e\.segs \|\| \[\]\)\.slice\(0, cur \+ 1\)\.concat\(\[seg\]\)/.test(RS), "挂断后这一通存进这一期");
+  assert.ok(/const radioCallIn = \(show, build\) =>/.test(app) && /"data-wk": "radiocallin"/.test(RS) && /patchEp\(ep\.id, e => \(\{ segs: \(e\.segs \|\| \[\]\)\.slice\(0, cur \+ 1\)\.concat\(\[seg\]\)/.test(RS), "挂断后这一通存进这一期");
   assert.ok(/只有你们/.test(K.callInstruction(cs, { private: true, segs: [] }, 0, [], {})) && !/别的听众也听得见/.test(K.callInstruction(cs, { private: true, segs: [] }, 0, [], {})), "私人点播打进去是只有你们的电话");
+  // 点歌台、串门、深夜台（她 2026-12-05）
+  const ir = K.instruction(cs, { request: { title: "晴天", artist: "周杰伦" }, hosts: [{ name: "A" }], listenBrief: "【C】y" });
+  assert.ok(/【点歌台】这一期只做一首歌：她点了《晴天》—周杰伦/.test(ir) && !/【插播来电】/.test(ir) && !/会写信来的人/.test(ir), "点歌台：只这一首，没有来信来电");
+  assert.ok(/打电话进来串门/.test(K.instruction(show, { visit: { how: "call", name: "夜航", who: ["Z"] }, hosts: [{ name: "A" }] })) && /今晚来当嘉宾/.test(K.instruction(show, { visit: { how: "guest", name: "夜航", who: ["Z"] }, hosts: [{ name: "A" }] })), "串门：嘉宾或打进来");
+  assert.ok(K.TYPES.some(x => x.k === "late" && x.zh === "深夜台") && /【深夜台怎么做】/.test(K.instruction(Object.assign({}, show, { type: "late" }), { hosts: [{ name: "A" }] })), "深夜台分类");
+  // 收藏
+  K.flipFav("eps", ce.id); K.flipFav("segs", ce.id + "|" + ce.segs[0].id);
+  assert.ok(K.favOf().eps.includes(ce.id) && K.favOf().segs.length === 1, "收藏整期、某一段");
+  K.flipFav("eps", ce.id); assert.ok(!K.favOf().eps.includes(ce.id), "再点取消");
+  assert.ok(K.allSongs().some(x => x.song.id === "sgr_1"), "放过的歌从每一期里数出来");
+  // 定时开播
+  assert.ok(/const maybeRadioSched = async/.test(app) && /autoRefreshOn\("radioSched"\)/.test(app) && /id: "radioSched"/.test(src("js/auto-refresh-policy.js")), "定时开播过总闸");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

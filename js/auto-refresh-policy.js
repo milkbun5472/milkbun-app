@@ -39,6 +39,8 @@
     { id: "letter", group: "social", title: "情书", sub: "恋人按你定的频率自己提笔", globalDefault: true, charDefault: true },
     // 冰箱（她 2026-12-05）：情侣空间那台冰箱，TA 按冰箱里设的频率不定期往里补东西
     { id: "fridge", group: "social", title: "冰箱补货", sub: "情侣空间的冰箱，TA 隔一阵往里补东西、吃掉一些", globalDefault: true, charDefault: true },
+    // 电台定时开播（她 2026-12-05）：节目里设了「每天几点开播」的，到点自己录一期。细的开关在每档节目里
+    { id: "radioSched", group: "social", title: "电台定时开播", sub: "设了定时的电台节目，到点自己录一期，主持在私聊里说一声", globalDefault: true, charDefault: true, noChars: true },
     // 今日签（她 2026-10-05）：TA 每天早上按你的星座替你抽一张签发到私聊。默认关，想要的自己开、自己挑谁
     { id: "astroSign", group: "social", title: "今日签", sub: "TA 每天替你抽一张签发到私聊（按你的星座和当天）", globalDefault: false, charDefault: false },
     { id: "react", group: "social", title: "顺手点评", sub: "你记完一笔账、勾掉一条提醒时TA搭一句", globalDefault: true, charDefault: true },
