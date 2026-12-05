@@ -20232,7 +20232,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const st0 = (statesRef.current || {})[lead.id] || {};
     // o.costume：拍的是戏（电影海报、剧照），他此刻身上那身、钉住的常服都不算，穿戏服
     const st = o.costume ? { ...st0, wearing: "", wearingUpdatedAt: 0 } : st0;
-    const prompt = buildPhotoPrompt(lead, scene, st, { kind, cast: multi ? cast : null, closet: lead.id !== "me" ? closetTextFor(lead.id) : "", ...(o.popts || {}) });
+    // 穿戏服、穿造型的那几张（电影、平行人生、巡演台上、进画、入书、舞会、戏班……）发型跟着这一张的年代和角色走（群里 2026-12-05「穿越到别的时代发型还是现代参考图的」）
+    const prompt = buildPhotoPrompt(lead, scene, st, { kind, cast: multi ? cast : null, closet: lead.id !== "me" ? closetTextFor(lead.id) : "", ...(o.costume ? { hairFree: true } : {}), ...(o.popts || {}) });
     const refs = cast.map(c => c.refPhoto).filter(Boolean).concat(o.extraRef ? [o.extraRef] : []);
     const out = await generateSelfieImage(prompt + (o.extraText || ""), refs.length ? refs : null, { minimalPrompt: buildMinimalPhotoPrompt(lead, { kind, cast: multi ? cast : null }) });
     if (out && out.degraded && out.degraded !== "site-no-ref") toast(out.degraded === "softened" ? "审核不让真人照片配酒/烟/刀，画面里换掉了" : "审核挡了两次，这张只拍了人像、没带场景");

@@ -1313,7 +1313,7 @@
 
   // 月历写真（她 2026-12-04「继续吧」）：挑谁拍、挑哪一年 → 排出十二个月各一个主题（都能改）→ 一个月一个月拍：先写字存下、再出图；
   //   一页像真的台历：上面写真，下面月份、那一句、日期格（他圈的那几天画圈带小注），能存成一页月历
-  const MONTH_EN = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+  const MONTH_ZH = ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"];   // 不写英文月份（施工规则/no-english-titles.md）
   const calCells = (y, m) => { const first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(), out = []; for (let i = 0; i < first; i++) out.push(0); for (let d = 1; d <= n; d++) out.push(d); return out; };
   function CalGrid({ year, m, marks, th, k }) {
     const mk = {}; (marks || []).forEach(x => { mk[x.day] = x.note || ""; });
@@ -1334,7 +1334,7 @@
     ctx.fillStyle = "#fffdf8"; ctx.fillRect(0, 0, W, cv.height); ctx.drawImage(im, 0, 0);
     let y = ph + pad; ctx.fillStyle = "#6f8ea6"; ctx.textBaseline = "top";
     ctx.font = "700 " + Math.round(W * 0.1) + "px 'Didot','Bodoni 72',serif"; ctx.fillText(String(m + 1).padStart(2, "0"), pad, y);
-    ctx.font = Math.round(W * 0.026) + "px 'Didot','Bodoni 72',serif"; ctx.textAlign = "right"; ctx.fillText(MONTH_EN[m] + "  " + year, W - pad, y + W * 0.06); ctx.textAlign = "left";
+    ctx.font = Math.round(W * 0.026) + "px 'Didot','Bodoni 72',serif"; ctx.textAlign = "right"; ctx.fillText(MONTH_ZH[m] + "  " + year, W - pad, y + W * 0.06); ctx.textAlign = "left";
     y += W * 0.12; ctx.fillStyle = "#2a333b"; ctx.font = lfs + "px 'Songti SC','Noto Serif SC',serif"; lineRows.forEach(r => { ctx.fillText(r, pad, y); y += lfs * 1.6; });
     y += pad * 0.6; ctx.textAlign = "center"; ctx.font = Math.round(cell * 0.28) + "px 'PingFang SC',sans-serif";
     "日一二三四五六".split("").forEach((w, i) => { ctx.fillStyle = i === 0 ? "#6f8ea6" : "#8d97a1"; ctx.fillText(w, pad + cell * (i + .5), y); });
@@ -1428,7 +1428,7 @@
           h("div", { style: { padding: "14px 16px 0" } },
             h("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between" } },
               h("span", { style: { fontSize: k.FS(40), fontWeight: 700, color: th.accent, lineHeight: 1, fontFamily: k.SERIF || "inherit" } }, String(at + 1).padStart(2, "0")),
-              h("span", { style: { fontSize: k.FS(11), color: th.sub, letterSpacing: ".2em" } }, MONTH_EN[at] + "  " + cal.year)),
+              h("span", { style: { fontSize: k.FS(11), color: th.sub, letterSpacing: ".2em" } }, MONTH_ZH[at] + "  " + cal.year)),
             dn && dn.line ? h("div", { "data-wk": "calline", style: { marginTop: 10, fontSize: k.FS(14), lineHeight: 1.7, fontFamily: k.SERIF || "inherit" } }, TX(dn.line)) : null,
             h(CalGrid, { year: cal.year, m: at, marks: dn && dn.marks, th, k }))),
         dn ? h("div", { key: "act", style: { display: "flex", gap: 16, justifyContent: "flex-end", marginTop: 10, flexWrap: "wrap" } },
