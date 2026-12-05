@@ -15,6 +15,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const ins = K.instruction({ prompt: long, pov: "char", len: 4000, withMe: true }, { userName: "她", writerName: "沈屿白", cast: [] });
   assert.ok(ins.includes(long), "长梗整段带过去，不截");
   assert.ok(/不是你们真发生过的事/.test(ins) && /一篇写完/.test(ins), "说清是番外、一篇写完不连载");
+  assert.deepEqual([K.clampLen(6500), K.clampLen(50), K.clampLen(99999), K.clampLen("")], [6500, 300, 20000, 4000], "字数自己填，夹在范围里");
   // 写一篇：先落「正在写」，写完回填
   let seen = null;
   const ok = await K.write({ writerId: "c1", prompt: "梗", len: 2000, pov: "third" }, async st => { seen = K.load()[0].status; return { title: "题", body: "第一段\n\n第二段", gist: "一句" }; });

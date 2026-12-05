@@ -12,6 +12,8 @@
   const h = React.createElement, useState = React.useState, useEffect = React.useEffect, useRef = React.useRef;
   const KEY = "x_biece", DRAFT = "x_bieceDraft";
   const PROMPT_MAX = 20000;   // 梗本身要能放几千字的设定（她 2026-12-05）
+  const LEN_MIN = 300, LEN_MAX = 20000;
+  const clampLen = n => Math.max(LEN_MIN, Math.min(LEN_MAX, Math.round(Number(n) || 4000)));
   const LENS = [{ k: 2000, zh: "两千字上下" }, { k: 4000, zh: "四千字上下" }, { k: 8000, zh: "八千字上下" }];
   const POVS = [{ k: "char", zh: "TA 的第一人称" }, { k: "me", zh: "你的第一人称" }, { k: "third", zh: "第三人称" }];
   const S = v => String(v == null ? "" : v).trim();
@@ -125,7 +127,7 @@
     const field = { width: "100%", border: 0, borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fs(14), padding: "8px 0", outline: "none", borderRadius: 0 };
     const go = async () => {
       if (!writer || busy) return; setBusy(true); keep();
-      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), pov: f.pov, len: f.len, remember: !!f.remember };
+      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), pov: f.pov, len: clampLen(f.len), remember: !!f.remember };
       onDone(st.id);   // 先翻到那一页看着它写
       const ok = await write(st, props.gen, done => { if (done.remember && props.onRemember) props.onRemember(done); });
       if (ok) { try { saveJSON(DRAFT, null); } catch (e) {} }
@@ -147,7 +149,13 @@
       label("世界／背景", "可空：古风、校园、末世、换了身份……"),
       h("input", { "data-wk": "biecesetting", value: f.setting, onChange: e => set({ setting: e.target.value.slice(0, 600) }), onBlur: keep, placeholder: "不写就照梗里的来", style: field }),
       label("谁来讲"), pick(POVS.map(o => Object.assign({}, o, { zh: o.k === "char" ? (writer ? writer.name : "TA") + " 的第一人称" : o.zh })), f.pov, k => set({ pov: k }), "biecepov"),
-      label("写多长"), pick(LENS, f.len, k => set({ len: k }), "biecelen"),
+      label("写多长", "点一个，或者自己填字数（" + LEN_MIN + "～" + LEN_MAX + "）"), pick(LENS, f.len, k => set({ len: k }), "biecelen"),
+      // 自己填（她 2026-12-05「字数能不能自由一点自己填」）：打字时只记数字，失焦再夹进范围
+      h("div", { className: "flex items-center", style: { gap: 8, marginTop: 6 } },
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.sub } }, "约"),
+        h("input", { "data-wk": "biecelennum", type: "text", inputMode: "numeric", value: String(f.len || ""), onChange: e => set({ len: Number(e.target.value.replace(/\D/g, "").slice(0, 5)) || 0 }),
+          onBlur: () => { set({ len: clampLen(fRef.current.len) }); keep(); }, style: Object.assign({}, field, { width: 90, textAlign: "center" }) }),
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.sub } }, "字")),
       h("div", { "data-wk": "bieceremember", className: "flex items-center justify-between", style: { marginTop: 22, minHeight: 44 } },
         h("div", null, h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink } }, "写完记进 TA 的记忆"),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 2, lineHeight: 1.6 } }, "记成「给你写过这样一篇番外」，不会当成真发生过的事。读完也能再开再关")),
@@ -183,6 +191,6 @@
         link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : t.fog)));
   }
 
-  window.BieceKit = { KEY, load, save, patchOne, instruction, write, SCHEMA, PROMPT_MAX };
+  window.BieceKit = { clampLen, KEY, load, save, patchOne, instruction, write, SCHEMA, PROMPT_MAX };
   window.BieceApp = Biece;
 })();
