@@ -163,7 +163,7 @@
     const shelf = (key, who, list) => list.length ? h("div", { key, style: { marginTop: 10 } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, letterSpacing: ".1em" } }, who + " 放的"), list.map(itemRow), glass) : null;
     const under = { minHeight: 36, border: 0, borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fs(13.5), borderRadius: 0 };
-    const qMark = q => q ? h("span", { "data-wk": "fridgedishq", style: { fontFamily: F_BODY, fontSize: fs(11.5), color: QCOL[q] || t.sub, whiteSpace: "nowrap" } }, "● " + tx(q)) : null;
+    const qMark = q => q ? h("span", { "data-wk": "fridgedishq", style: { fontFamily: F_BODY, fontSize: fs(11.5), color: QCOL[q] || t.sub, whiteSpace: "nowrap" } }, "● ", tx(q)) : null;
     const dayOf = ts => { const d = new Date(ts || 0); return (d.getMonth() + 1) + " 月 " + d.getDate() + " 日"; };
     // 一道菜的整页：做法、TA 那句、图、三个字按钮
     const dishBody = dsh => h("div", { "data-wk": "fridgedish", style: { padding: "4px 0 10px" } },
@@ -215,8 +215,8 @@
           // 底下门格：放东西进去
           h("div", { className: "flex items-end", style: { gap: 10, marginTop: 12 } },
             h("input", { "data-wk": "fridgeadd", value: add, onChange: e => setAdd(e.target.value.slice(0, 30)), placeholder: "放点什么进去", className: "flex-1 outline-none", style: Object.assign({}, under, { minWidth: 0 }) }),
-            h("input", { "data-wk": "fridgeaddn", value: addN, onChange: e => setAddN(e.target.value.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "几", inputMode: "decimal", className: "outline-none", style: Object.assign({}, under, { width: 34, textAlign: "center" }) }),
-            h("input", { "data-wk": "fridgeaddu", value: addU, onChange: e => setAddU(e.target.value.slice(0, 4)), placeholder: "个", className: "outline-none", style: Object.assign({}, under, { width: 34, textAlign: "center" }) }),
+            h("input", { "data-wk": "fridgeaddn", value: addN, onChange: e => setAddN(e.target.value.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "数量", inputMode: "decimal", className: "outline-none", style: Object.assign({}, under, { width: 44, textAlign: "center" }) }),
+            h("input", { "data-wk": "fridgeaddu", value: addU, onChange: e => setAddU(e.target.value.slice(0, 4)), placeholder: "单位", className: "outline-none", style: Object.assign({}, under, { width: 44, textAlign: "center" }) }),
             link("放进去", () => { const n = S(add); if (!n) return; const k = num(addN) || 1, u = S(addU);
               // 冰箱里已经有同名的就加数量，不另起一行
               patch(char.id, cur => ({ items: cur.items.some(x => sameName(x.name, n)) ? bump(cur.items, n, k) : cur.items.concat([{ id: uid("fi_"), name: n, n: k, unit: u, note: "", by: "me", ts: Date.now() }]).slice(-ITEM_MAX) }));
@@ -296,7 +296,7 @@
       h("div", { className: "flex-1 min-w-0", style: { paddingTop: 6 } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(16), color: t.ink } }, "你俩的冰箱"),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 4, lineHeight: 1.6 } }, items.length ? "里面有 " + items.length + " 样" : "还空着"),
-        f && f.lastLine ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 6, lineHeight: 1.6, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (name || "TA") + "：" + tx(f.lastLine)) : null,
+        f && f.lastLine ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 6, lineHeight: 1.6, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (name || "TA") + "：", tx(f.lastLine)) : null,
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginTop: 8 } }, (f && f.dishes && f.dishes.length ? "做过 " + f.dishes.length + " 道菜 · " : "") + "拉开门 →")));
   }
   window.FridgeOutside = FridgeOutside;
