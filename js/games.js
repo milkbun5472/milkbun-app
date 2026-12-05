@@ -309,6 +309,7 @@
     go:        { paper: "#e9cf98", ink: "#3d2c16", hot: "#1a1816", band: "#3d2c16", bandInk: "#e9cf98" },
     jungle:    { paper: "#dfe8c6", ink: "#3f5a3a", hot: "#b8322a", band: "#3f5a3a", bandInk: "#dfe8c6" },
     lingxi:    { paper: "#f1e4e6", ink: "#4d3a40", hot: "#c2566e", band: "#4d3a40", bandInk: "#f1e4e6" },
+    coup:      { paper: "#ebe3dc", ink: "#3e3340", hot: "#9a4a5a", band: "#3e3340", bandInk: "#ebe3dc" },
     ludo:      { paper: "#f4efe4", ink: "#3d3a36", hot: "#d9584b", band: "#3d3a36", bandInk: "#f4efe4" }
   };
   function GameLid(props) {
@@ -504,6 +505,14 @@
         h("path", { key: "d", d: "M48 44c6 14 18 14 24 0", stroke: c.hot, strokeWidth: 2.4, fill: "none", strokeLinecap: "round" }),
         h("circle", { key: "e", cx: 60, cy: 54, r: 4, fill: c.hot })
       ],
+      // 两张扣着的亲信牌，一枚压在上面的朱印
+      coup: [
+        h("rect", { key: "a", x: 26, y: 18, width: 34, height: 48, rx: 4, fill: c.ink, opacity: .85, transform: "rotate(-9 43 42)" }),
+        h("rect", { key: "b", x: 56, y: 20, width: 34, height: 48, rx: 4, fill: c.ink, opacity: .65, transform: "rotate(8 73 44)" }),
+        h("path", { key: "c", d: "M34 30h18M34 54h18M64 32h18M64 56h18", stroke: c.paper, strokeWidth: 1.4, opacity: .35, transform: "rotate(-2 60 42)" }),
+        h("circle", { key: "d", cx: 60, cy: 60, r: 12, fill: c.hot }),
+        h("text", { key: "e", x: 60, y: 65, textAnchor: "middle", fontSize: 13, fontWeight: 700, fill: c.paper }, "令")
+      ],
       story: [
         h("path", { key: "a", d: "M60 24c-10-5-24-6-36-3v46c12-3 26-2 36 3z", fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3 }),
         h("path", { key: "b", d: "M60 24c10-5 24-6 36-3v46c-12-3-26-2-36 3z", fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3 }),
@@ -632,6 +641,8 @@
       if (session.game.key === "mahjong" && window.MahjongCore) return h(MahjongGame, engineProps);
       if (session.game.key === "story") return h(StoryChainGame, engineProps);
       if (session.game.key === "lingxi" && window.LingxiCore) return h(LingxiGame, engineProps);
+      // 政变（js/coup.js）：公共那几样装进 kit 递过去，那边不另抄
+      if (session.game.key === "coup" && window.CoupCore && window.CoupGame) return h(window.CoupGame, Object.assign({}, engineProps, { kit: { routeSeatCall: routeSeatCall, unoPlayers: unoPlayers, unoJson: unoJson, seatIdentity: seatIdentity, gNote: gNote, voiceRules: gameVoiceRules, sayFree: GAME_SAY_FREE, save: saveGameSnap, clear: clearGameSave, table: gameTable, VsBar: GameVsBar, TalkLog: GameTalkLog, KeepMem: KeepMemBtn, realCharIds: realCharIds, ccResult: ccGameResult, userName: userName } }));
       if (session.game.key === "tetris" && window.TetrisCore) return h(TetrisGame, Object.assign({}, engineProps, { t: t }));
       return h(GamePlay, { game: session.game, config: session.config, characters: props.characters, profile: tableProfile, t: t, onBack: function () { setSession(null); } });
     }
@@ -3213,6 +3224,7 @@
     go: ["#c8a467", "#3d2c16"],
     jungle: ["#7fa35a", "#3f5a3a"],
     lingxi: ["#c2566e", "#4d3a40"],
+    coup: ["#9a4a5a", "#3e3340"],
     ludo: ["#d9584b", "#459464"]
   };
   function gameTable(k, t) {
