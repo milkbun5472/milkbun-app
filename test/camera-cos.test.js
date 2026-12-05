@@ -43,7 +43,7 @@ test("出 cos 默认他自己去，你选了才跟着；旧的那几趟照旧带
   assert.match(app, /没去，在别处，他们拍到哪儿会给她发消息/);
 });
 test("发型那一句放最前面；穿戏服的照片都放开发型（群里 2026-12-05「发型还是用的参考图」「穿越到别的时代发型还是现代」）", () => {
-  assert.match(eng, /if \(cosplay\) parts\.unshift\("【先看这一句·cos】/);
+  assert.match(eng, /parts\.unshift\("【先看这一句·cos】/); assert.match(eng, /每个人照这身画，发型发色以这里为准：/);
   assert.match(eng, /else if \(opts && opts\.hairFree\) parts\.unshift\("【先看这一句·发型】/);
   assert.match(app, /\.\.\.\(o\.costume \? \{ hairFree: true \} : \{\}\), \.\.\.\(o\.popts \|\| \{\}\)/);
 });
