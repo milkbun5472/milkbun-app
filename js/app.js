@@ -38078,7 +38078,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 有自己整页的那几条，直接去那一页，不停在信息首页
       const BY_ENTRY = { emotes: "emotes", favorites: "favorites", closet: "mycloset" };
       const sc = BY_ENTRY[entryId] || ALIAS[app] || app;
-      const OK = ["camera", "anon", "astro", "biece", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
+      const OK = ["camera", "anon", "astro", "biece", "radio", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
       if (OK.indexOf(sc) < 0) return false;
       setScreen(sc);
       return true;
@@ -41305,6 +41305,32 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onCharToMoments: (charId, z) => { const c = characters.find(x => x.id === charId); if (!c || !z || !z.title) return; toast(c.name + " 在写朋友圈…"); genMoment(c, { zy: z }); },
     onToMoments: z => { if (!z || !z.title) return; setMomCardDraft({ zy: z }); setMsgTab("moments"); setScreen("messages"); },
     onShare: (c, z) => { if (!c) return; pChat(c.id, p => [...p, { role: "user", kind: "zyshare", content: "〔转来一张照影结果〕" + z.who + " 做「" + z.testName + "」测出「" + z.title + "」" + (z.line && z.line !== z.title ? "：" + z.line : ""), ts: Date.now(), zy: z }]); openChatById(c.id); }
+  });else if (screen === "radio") body = h(window.RadioApp, {
+    // 电台（她 2026-12-05）：主持＋收听的人设走多人场合那一份（charPublicBrief：人设、此刻在干嘛、跟她什么关系、真经历过的）
+    characters: liveChars,
+    toast: toast,
+    player: player,
+    playSong: song => playSong(song, [song.id]),
+    pausePlay: () => { if (player.playing) togglePlay(); },
+    findSong: async w => {
+      let hit = await neteaseSearchOne((w.title + " " + (w.artist || "")).trim());
+      if (!hit) hit = await neteaseSearchOne(w.title);
+      if (!hit) return null;
+      const nid = String(hit.id), info = neteaseTrackInfo(hit);
+      return { id: "sgr_" + nid, source: "netease", neteaseId: nid, title: hit.name || w.title, artist: info.artist || w.artist || "", cover: info.cover || null, gdPicId: info.gdPicId, gdLyricId: info.gdLyricId, ts: Date.now() };
+    },
+    gen: (show, instruction, extra) => {
+      const hosts = (show.hosts || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
+      if (!hosts.length) return Promise.reject(new Error("主持的人不在了"));
+      const listeners = (show.listeners || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
+      const all = hosts.concat(listeners);
+      const ins = instruction(show, Object.assign({ userName: userName(profile), hosts,
+        hostBrief: hosts.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
+        listenBrief: listeners.map((c, i) => charPublicBrief(c, i, all)).join("\n\n") }, extra || {}));
+      // 走第一位主持的线下线路（念稿、写节目跟线下同一类活）；设置里「按 App 单独指定线路」能给电台另挑
+      return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins, schemaHint: window.RadioKit.SCHEMA });
+    },
+    onBack: () => setScreen("home")
   });else if (screen === "biece") body = h(window.BieceApp, {
     // 别册（她 2026-12-05）：角色执笔写一篇番外。走 runProbe 的 voice＋prose：人设全文、反八股整份带上
     characters: liveChars,

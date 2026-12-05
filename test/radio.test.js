@@ -1,0 +1,33 @@
+// 电台（她 2026-12-05）：几个主持、几种类型＋自定义、选谁收听；念哪几类、每段念多少；节目单能跳着听；单独 app
+const assert = require("assert"), fs = require("fs"), path = require("path");
+const mem = {};
+global.loadJSON = (k, fb) => (k in mem ? JSON.parse(mem[k]) : fb);
+global.saveJSON = (k, v) => { mem[k] = JSON.stringify(v); return true; };
+global.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
+global.CustomEvent = function () {};
+global.React = { createElement() {}, useState() {}, useEffect() {}, useRef() {} };
+require(path.join(__dirname, "..", "js", "radio.js"));
+const K = window.RadioKit;
+const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+(async () => {
+  assert.ok(K.TYPES.some(x => x.k === "custom") && K.TYPES.length >= 5, "几种类型，也能自己写");
+  const show = { id: "sh1", name: "夜航", hosts: ["a", "b"], type: "custom", desc: "两个人假装开美食节目", listeners: ["c"], read: { kinds: ["open", "letter"], cap: 10 } };
+  const ins = K.instruction(show, { userName: "她", hosts: [{ name: "A" }, { name: "B" }], hostBrief: "【A】x", listenBrief: "【C】y", mail: [{ text: "想听晴天" }] });
+  assert.ok(/A、B主持/.test(ins) && /几位主持一起播/.test(ins) && /两个人假装开美食节目/.test(ins), "几位主持、自定义类型带进去");
+  assert.ok(/在收听、会写信来的人/.test(ins) && /想听晴天/.test(ins), "收听的人和她的信带进去");
+  // 念哪几类、念多少
+  assert.ok(K.readable(show, { kind: "open" }) && !K.readable(show, { kind: "talk" }) && !K.readable(show, { kind: "song" }), "只念勾了的那几类，歌不念");
+  assert.equal(K.readText(show, { kind: "open", text: "一二三四五六七八九十十一" }), "一二三四五六七八九十", "每段最多念几个字");
+  // 录一期：歌去搜成真曲，搜不到的留着歌名
+  const ok = await K.record(show, async () => ({ title: "第一期", segs: [{ kind: "open", who: "A", text: "晚上好" }, { kind: "song", who: "B", text: "来一首", song: { title: "晴天", artist: "周杰伦" } }, { kind: "song", text: "", song: { title: "不存在" } }, { kind: "close", who: "A", text: "晚安" }] }),
+    async w => (w.title === "晴天" ? { id: "sgr_1", title: "晴天" } : null));
+  const ep = K.load().eps[0];
+  assert.ok(ok && ep.status === "done" && ep.segs.length === 4 && ep.segs[1].song.id === "sgr_1" && ep.segs[2].song === null && ep.segs[2].want.title === "不存在", "录一期：歌搜成真曲，没搜到的标着");
+  assert.ok(!(await K.record(show, async () => ({ segs: [] }))) && K.load().eps[0].status === "fail", "空的一期记成没录成");
+  const app = src("js/app.js");
+  assert.ok(/screen === "radio"\) body = h\(window\.RadioApp/.test(app) && /tag: "radio", logLabel: "电台·"/.test(app), "路由与调用名");
+  assert.ok(/offlineApiFor\(hosts\[0\]\.id\) \|\| apiFor\(hosts\[0\]\.id\)/.test(app), "走主持的线下线路");
+  assert.ok(/data-lazy="radio"/.test(src("index.html")) && /placeNewAppOnce\(st, "radio", "theater"/.test(src("js/components.js")) && /\{ key: "radio", zh: "电台", pre: \["电台"\] \}/.test(src("js/engine.js")), "懒加载、主屏、按 App 指定线路");
+  assert.ok(/"data-wk": "radioseg"/.test(src("js/radio.js")) && /tp\.toggle\("rd" \+ i, readText\(show, sg\), host\.voiceId, undefined, next\)/.test(src("js/radio.js")), "节目单能跳着听，念完接下一段");
+  console.log("ok");
+})().catch(e => { console.error(e); process.exit(1); });

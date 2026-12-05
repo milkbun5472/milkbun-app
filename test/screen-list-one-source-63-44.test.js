@@ -56,8 +56,9 @@ test("页面 CSS 覆盖到每一页，不再是手写的十页", () => {
 });
 
 test("每一页都指得到手册里真有的一条", () => {
-  // 电台不进攻略（她 2026-09-28：「电台不要，不进公共版」）——这两页是故意留空的
-  const OFF_GUIDE = ["radio", "radioArchive", "radioLegacy"];
+  // 旧电台不进攻略（她 2026-09-28：「电台不要，不进公共版」）——那两页是故意留空的。
+  //   2026-12-05 她要了新的电台（选主持、选收听、节目单），那一页进攻略，所以 radio 不在这张单子里了
+  const OFF_GUIDE = ["radioArchive", "radioLegacy"];
   assert.deepEqual(routes.filter(r => !SCREEN_MAN[r] && !OFF_GUIDE.includes(r)).sort(), [], "有页没挂手册词条");
   Object.entries(SCREEN_MAN).forEach(([k, id]) => {
     if (OFF_GUIDE.includes(k)) { assert.equal(id, "", k + " 不进攻略，却又挂回了词条"); return; }
