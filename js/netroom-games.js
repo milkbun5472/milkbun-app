@@ -2024,8 +2024,7 @@
       iDraw && h("div", { "data-wk": "nrdrawink", style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" } },
         Object.keys(G.draw.INK).map(k => h("button", { key: k, "aria-label": (G.draw.INK_ZH || {})[k] || "颜色", onClick: () => setInk(k), style: { width: 28, height: 28, borderRadius: 999, background: G.draw.INK[k], border: "2px solid " + (ink === k ? t.ink : "transparent") } })),
         // 自己调一支（她 2026-12-03）：跟单机那份一样，系统取色盘
-        h("label", { "data-wk": "nrdrawinkcustom", "aria-label": "自己调颜色", style: { position: "relative", width: 28, height: 28, borderRadius: 999, overflow: "hidden", background: G.draw.INK[ink] ? "conic-gradient(#d0533f,#e0a92e,#4f8a4a,#3aa7b5,#3f6fb0,#9a5fb0,#d0533f)" : ink, border: "2px solid " + (G.draw.INK[ink] ? "transparent" : t.ink) } },
-          h("input", { type: "color", value: G.draw.INK[ink] ? "#d0533f" : ink, onChange: e => setInk(e.target.value), style: { position: "absolute", inset: 0, opacity: 0, width: "100%", height: "100%" } })),
+        h("span", { "data-wk": "nrdrawinkcustom", "data-on": G.draw.INK[ink] ? "0" : "1", style: { display: "inline-flex" } }, typeof ColorDot === "function" ? h(ColorDot, { value: G.draw.INK[ink] ? "" : ink, onChange: v => setInk(v), palette: [], size: 28, label: "画笔" }) : null),
         h("button", { "data-wk": "nrdrawundo", disabled: !mine.length, onClick: () => setMine(S => S.slice(0, -1)), style: Object.assign(pill(t, false), { minHeight: 30, padding: "0 10px" }) }, "撤一笔")),
       (iDraw || (myTurn && view.phase === "guess")) && h("input", { "data-wk": "nrdrawinput", value: d, onChange: e => setD(e.target.value.slice(0, iDraw ? 120 : 20)), placeholder: iDraw ? "边画边说一句（可不填，别说答案）" : "猜一个词", style: Object.assign(box(t), { minHeight: 40 }) }),
       iDraw && h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },

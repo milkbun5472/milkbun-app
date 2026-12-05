@@ -116,7 +116,7 @@
     const run = async (kind, fn) => { if (busy) return; setBusy(kind); try { await fn(); } catch (e) { toast(String((e && e.message) || e).slice(0, 80)); } finally { setBusy(""); } };
     const opts = () => props.optsFor ? props.optsFor(char) : null;
     const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
-    const card = (kids, wk) => h("div", { "data-wk": wk, style: { marginTop: 12, padding: "13px 14px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } }, kids);
+    const card = (kids, wkp) => h("div", Object.assign({ style: { marginTop: 12, padding: "13px 14px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } }, wkp), kids);
     const btn = (label, onClick, wk, primary, dis) => h("button", { "data-wk": wk, onClick, disabled: !!dis || !!busy, className: "active:opacity-70 disabled:opacity-40",
       style: { minHeight: 40, padding: "0 14px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13), background: primary ? t.ink : "transparent", color: primary ? t.bg2 : t.ink, border: "1px solid " + (primary ? t.ink : t.line) } }, label);
     if (!char || !f) return h("div", { "data-wk": "fridgepage", className: "h-full flex flex-col", style: { background: t.bg } }, h(Head, { zh: "冰箱", onBack: props.onBack }),
@@ -141,7 +141,7 @@
             h("div", { "data-wk": "fridgerandom", "data-on": cfg.freqRandom ? "1" : "0", className: "w-full flex items-center justify-between", style: { minHeight: 40 } },
               h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.ink } }, "不定期（早一点晚一点都有）"), h(Toggle, { on: cfg.freqRandom, onChange: v => setCfg({ freqRandom: !!v }) }))) : null,
           h("div", { key: "n", style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, lineHeight: 1.6, marginTop: 6 } }, "补一回花一次调用（后台线路）。关了也能手动点「看看 TA 又放了什么」。")
-        ], "fridgecfg") : null,
+        ], { "data-wk": "fridgecfg" }) : null,
         f.lastLine ? h("div", { "data-wk": "fridgeline", style: { marginTop: 12, fontFamily: F_BODY, fontSize: fs(12), color: t.sub, lineHeight: 1.7 } }, tx(f.lastLine)) : null,
         card([
           h("div", { key: "h", className: "flex items-center justify-between" },
@@ -155,13 +155,13 @@
               style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, padding: "0 11px", fontFamily: F_BODY, fontSize: fs(13) } }),
             btn("放进去", () => { const n = S(add); if (!n) return; patch(char.id, cur => ({ items: cur.items.concat([{ id: uid("fi_"), name: n, note: "", by: "me", ts: Date.now() }]).slice(-ITEM_MAX) })); setAdd(""); }, "fridgeaddbtn", false, !S(add))),
           h("div", { key: "pic", style: { marginTop: 10 } }, btn(busy === "drawf" ? "在画…" : (f.img ? "↻ 重画冰箱里面" : "画一张冰箱里面"), () => run("drawf", () => draw(char.id, "fridge")), "fridgedraw", false, !f.items.length), h(Img, { k: f.img, alt: "冰箱里面" }))
-        ], "fridgebox"),
+        ], { "data-wk": "fridgebox" }),
         card([
           h("div", { key: "h", style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, "让 TA 做饭"),
           h("input", { key: "w", "data-wk": "fridgewant", value: want, onChange: e => setWant(e.target.value.slice(0, 60)), placeholder: "想吃什么（可空，空着就 TA 自己看着做）", className: "w-full outline-none",
             style: { marginTop: 8, minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, padding: "0 11px", fontFamily: F_BODY, fontSize: fs(13) } }),
           h("div", { key: "b", style: { marginTop: 8 } }, btn(busy === "cook" ? "TA 在厨房…" : "做一道", () => run("cook", async () => { const o = Object.assign({}, opts(), { route: props.routeFor ? props.routeFor(char) : null }); await cook(char, o, want); setWant(""); }), "fridgecook", true, !f.items.length))
-        ], "fridgecookbox"),
+        ], { "data-wk": "fridgecookbox" }),
         f.dishes.map(dsh => h(React.Fragment, { key: dsh.id }, card([
           h("div", { key: "t", className: "flex items-center", style: { gap: 8 } },
             h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, tx(dsh.name)),
@@ -174,7 +174,7 @@
             btn(busy === "d" + dsh.id ? "在画…" : (dsh.img ? "↻ 重画" : "画一张"), () => run("d" + dsh.id, () => draw(char.id, "dish", dsh.id)), "fridgedishdraw"),
             props.onSend ? btn(dsh.sent ? "发过了 · 再发" : "发回聊天", () => { props.onSend(char, dsh); patch(char.id, cur => ({ dishes: cur.dishes.map(x => x.id === dsh.id ? Object.assign({}, x, { sent: Date.now() }) : x) })); toast("发到聊天里了"); }, "fridgedishsend") : null,
             btn("删掉", () => patch(char.id, cur => ({ dishes: cur.dishes.filter(x => x.id !== dsh.id) })), "fridgedishdel"))
-        ], "fridgedish")))
+        ], { "data-wk": "fridgedish" })))
       ));
   }
   // 发回聊天的那张小卡：菜名、成色、图（有的话）、TA 那句。没图也是一张卡

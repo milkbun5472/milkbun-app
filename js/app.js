@@ -19987,7 +19987,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   结局的认法跟卡页路线图同一个（end 或 hidden）；整段送，长的留结尾那 1200 字（原来只截第一个结局的最后 300）
       const _pool = (tx.sections || []).filter(x => x && (x.end || x.hidden));
       const endSec = _pool[Math.floor(Math.random() * _pool.length)];
-      const endWhat = endSec ? (endSec.beats || []).map(b => b.text || "").join("").slice(-1200) : "";
+      const STAMP_END_MAX = 1200;   // 结局那段最多送多少字，长的留结尾
+      const endWhat = endSec ? (endSec.beats || []).map(b => b.text || "").join("").slice(-STAMP_END_MAX) : "";
       // 分镜写的是她的视角（他朝镜头递东西、她只露出一截袖口）：她就是镜头，画成第一人称，不再按双人合影把她整个人画进去（她 2026-11-20：纪念日卡两张脸并排、又多一只伸出来的手）
       const povShot = !alt && /(?:递|伸|朝|向|看)[^。；;]{0,6}镜头|第一人称|(?:她|你)[^。；;]{0,8}只露出|只露出[^。；;]{0,6}(?:她|你)的/.test(String(tx.shot || ""));
       const duo = card.kind === "anniv" || (card.kind === "mybday" && mode !== "solo") || (!povShot && alt && mode === "duo");   // 纪念日、她的生日：分镜写成第一人称也照样画两个人（群里 2026-11-25：纪念日卡画成了单人）   // 纪念日卡：每一面都是你们俩   // 她的生日卡：第一面就是你们俩
@@ -39285,7 +39286,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   聊天、记忆、关系、头像都不动；心情日程这些正式角色的料不删，再转正还接得上。原来算在谁身边记在 promotedFrom 上，那人不在了就问她挑谁
     onDemote: editingChar && editingChar.promotedFrom != null && !editingChar.npc ? id => {
       const c0 = characters.find(c => c && c.id === id && !c.npc); if (!c0) return;
-      const hosts = characters.filter(c => c && !c.npc && c.id !== id);
+      const hosts = liveChars.filter(c => c.id !== id);   // 走 liveChars（她点了「退回配角」才跑，不是后台循环）
       const go = host => requestAppConfirm("退回配角", "「" + (c0.remark || c0.name) + "」退回成「" + (host.remark || host.name) + "」身边的配角：聊天、记忆、关系都还在；心情、日程、后台这些正式角色才有的功能会停下（数据留着，再转正还能接上）。", () => {
         pC(p => p.map(c => { if (c.id !== id) return c; const n = { ...c, npc: true, ownerId: host.id }; delete n.promotedFrom; return n; }));
         toast("「" + (c0.remark || c0.name) + "」退回配角了"); setScreen("cast");

@@ -26468,13 +26468,13 @@ function ChatSettings({
       className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint || t.ink, opacity: patGenBusy ? .5 : 1 } }, patGenBusy ? "在想…" : characterText(character, "让他自己起")) : null
   },
     (() => {
-      const inp = (wk, value, set, n, ph, grow) => h("input", { "data-wk": wk, value, onChange: e => set(e.target.value.slice(0, n)), placeholder: ph,
+      const inp = (wkp, value, set, n, ph, grow) => h("input", { ...wkp, value, onChange: e => set(e.target.value.slice(0, n)), placeholder: ph,
         style: { flex: grow ? "1 1 0" : "0 0 64px", minWidth: 0, width: grow ? "auto" : 64, background: "transparent", outline: "none", border: "none", borderBottom: "1px dashed " + t.line, padding: "4px 2px", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } });
       const word = x => h("span", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub, whiteSpace: "nowrap" } }, x);
-      const row = (wk, kids) => h("div", { "data-wk": wk, style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "nowrap", padding: "6px 0" } }, kids);
+      const row = (wkp, kids) => h("div", { ...wkp, style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "nowrap", padding: "6px 0" } }, kids);
       return h("div", { "data-wk": "patverb" },
-        row("patrowme", [word("我"), inp("patverbme", patVerb, setPatVerb, 8, "拍了拍"), word(characterText(character, "他")), inp("patsigme", patSig, setPatSig, 20, "的脑袋", true)]),
-        row("patrowta", [word(characterText(character, "他")), inp("patverbta", myPatVerb, setMyPatVerb, 8, "拍了拍"), word("我"), inp("patsigta", myPatSig, setMyPatSig, 20, "可以不填", true)]),
+        row({ "data-wk": "patrowme" }, [word("我"), inp({ "data-wk": "patverbme" }, patVerb, setPatVerb, 8, "拍了拍"), word(characterText(character, "他")), inp({ "data-wk": "patsigme" }, patSig, setPatSig, 20, "的脑袋", true)]),
+        row({ "data-wk": "patrowta" }, [word(characterText(character, "他")), inp({ "data-wk": "patverbta" }, myPatVerb, setMyPatVerb, 8, "拍了拍"), word("我"), inp({ "data-wk": "patsigta" }, myPatSig, setMyPatSig, 20, "可以不填", true)]),
         h("div", { "data-wk": "pathint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 4 } },
           characterText(character, "空着就是「拍了拍」。双击他的头像拍他，群里也一样。")));
     })()))),

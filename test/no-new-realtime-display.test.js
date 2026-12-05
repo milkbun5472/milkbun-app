@@ -4,7 +4,8 @@
 // 只许变少不许变多。新加一处直接 new Date(x.ts)／toLocaleTimeString 的就红：
 //   该跟虚拟时间的 → 包一层 vclockMap；确实就是现实时间（日志、文件名）→ 调高这里的数，并在那一行写一句为什么。
 const test = require("node:test"); const assert = require("node:assert"); const fs = require("fs"); const path = require("path");
-const BASE = {"app.js":20,"camera.js":2,"ask-slip.js":1,"char-day-thoughts.js":2,"chat-stamp.js":2,"collage.js":1,"components.js":12,"date-game.js":1,"dreamjournal.js":1,"dwell.js":1,"engine.js":4,"fairy-garden.js":1,"gaze.js":1,"heart.js":1,"impression-core.js":1,"ledger.js":2,"live.js":1,"phone-ui.js":6,"phone-watch.js":1,"phone.js":2,"pomodoro.js":2,"screens-ui.js":20,"screens.js":6,"shike-core.js":2,"shike.js":1,"shua.js":2,"stamp-duel-ui.js":8,"stamp-run-ui.js":7,"stamps.js":3,"stories.js":2,"study.js":6,"tarot.js":1,"temporal-anchor.js":2,"theater.js":2,"trpg.js":1,"weekly.js":2};
+// app.js 20→21（2026-12-04 v90.759）：beforeFirstTalk 比「第一次说话是哪一天」，日记按现实日子记（diarySameDay 同一口径），确实是现实时间
+const BASE = {"app.js":21,"camera.js":2,"ask-slip.js":1,"char-day-thoughts.js":2,"chat-stamp.js":2,"collage.js":1,"components.js":12,"date-game.js":1,"dreamjournal.js":1,"dwell.js":1,"engine.js":4,"fairy-garden.js":1,"gaze.js":1,"heart.js":1,"impression-core.js":1,"ledger.js":2,"live.js":1,"phone-ui.js":6,"phone-watch.js":1,"phone.js":2,"pomodoro.js":2,"screens-ui.js":20,"screens.js":6,"shike-core.js":2,"shike.js":1,"shua.js":2,"stamp-duel-ui.js":8,"stamp-run-ui.js":7,"stamps.js":3,"stories.js":2,"study.js":6,"tarot.js":1,"temporal-anchor.js":2,"theater.js":2,"trpg.js":1,"weekly.js":2};
 // 2026-11-29：camera.js 2 处是 vDate 缺席时的兜底（回看已过 vDate）；components.js +1 是 topicDayOf 数配额用现实时间；study.js +1 是学习打卡按现实日子记。
 const RE = /new Date\(\s*(?:[A-Za-z_$][\w$.]*\.)?(?:ts|_ts|lastTs|savedTs|createdTs|updatedTs|endTs|startTs)\s*\)|toLocale(?:Time|Date)String\(/g;
 test("没有新的直接拿真实时间戳显示钟点/日期的地方", () => {

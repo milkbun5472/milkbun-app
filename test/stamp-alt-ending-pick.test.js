@@ -3,7 +3,7 @@ const fs = require("fs"), assert = require("assert");
 const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8"), st = fs.readFileSync(__dirname + "/../js/stamps.js", "utf8");
 assert(!/stampaltend|altEnd/.test(st + app), "不给她挑");
 const i = app.indexOf("const _pool = (tx.sections || [])"); assert(i > 0);
-const code = app.slice(i, app.indexOf('.slice(-1200) : "";', i) + 19);
+const code = app.slice(i, app.indexOf('.slice(-STAMP_END_MAX) : "";', i) + 28);
 const pick = seen => new Function("card", "tx", code + "; return [endSec && endSec.id, endWhat.length];")({ seen }, { sections: [
   { id: "a", end: true, beats: [{ text: "甲".repeat(2000) }] }, { id: "b", end: true, beats: [{ text: "乙" }] }, { id: "h", hidden: true, beats: [{ text: "隐" }] }, { id: "s1", beats: [] }] });
 for (const seen of [{}, { a: 1 }]) { const got = new Set(); for (let k = 0; k < 300; k++) got.add(pick(seen)[0]);

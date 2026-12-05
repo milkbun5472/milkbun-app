@@ -7,7 +7,8 @@ const R = f => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
 test("预设世界观也能改、能拿掉：改动另存一份，读的时候盖上去", () => {
   const core = R("js/fanfic-core.js"), ui = R("js/fanfic.js");
   assert.match(core, /const K_SEED_EDITS = "x_fanfic_seedEdits";/);
-  assert.match(core, /if \(!now\) ed\[s\.id\] = \{ gone: true \};/);
+  // 2026-12-02：这一本里还有文章就不记成拿掉（免得文章没了归属）
+  assert.match(core, /if \(!now\) \{ if \(!tabHasFics\(s\.id\)\) ed\[s\.id\] = \{ gone: true \}; \}/);
   assert.match(ui, /onClick: function \(\) \{ if \(on\) props\.onEdit\(tab\); else props\.onPick\(tab\.id\); \}/);
   assert.match(ui, /editing \? h\("button", \{ onClick: function \(\) \{ props\.onDelete\(editing\.id\); \}/);
 });

@@ -7453,8 +7453,7 @@
         !taDraws && !result ? h("div", { "data-wk": "drawtools", style: { display: "flex", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 10, flexWrap: "wrap" } },
           Object.keys(DRAW_INK).map(function (k) { return h("button", { key: k, "aria-label": DRAW_INK_ZH[k], "data-on": ink === k ? "1" : "0", onClick: function () { setInk(k); }, style: { width: 28, height: 28, borderRadius: 999, background: DRAW_INK[k], border: ink === k ? "3px solid " + t.tint : "2px solid #fff", boxShadow: "0 0 0 1px " + t.line } }); }),
           // 自己调一支：系统取色盘，挑完就用这支画
-          h("label", { "data-wk": "drawinkcustom", "data-on": DRAW_INK[ink] ? "0" : "1", "aria-label": "自己调颜色", style: { position: "relative", width: 28, height: 28, borderRadius: 999, overflow: "hidden", cursor: "pointer", background: DRAW_INK[ink] ? "conic-gradient(#d0533f,#e0a92e,#4f8a4a,#3aa7b5,#3f6fb0,#9a5fb0,#d0533f)" : ink, border: DRAW_INK[ink] ? "2px solid #fff" : "3px solid " + t.tint, boxShadow: "0 0 0 1px " + t.line } },
-            h("input", { type: "color", value: DRAW_INK[ink] ? "#d0533f" : ink, onChange: function (e) { setInk(e.target.value); }, style: { position: "absolute", inset: 0, opacity: 0, width: "100%", height: "100%", cursor: "pointer" } })),
+          h("span", { "data-wk": "drawinkcustom", "data-on": DRAW_INK[ink] ? "0" : "1", style: { display: "inline-flex" } }, typeof ColorDot === "function" ? h(ColorDot, { value: DRAW_INK[ink] ? "" : ink, onChange: function (v) { setInk(v); }, palette: [], size: 28, label: "画笔" }) : null),
           btn("撤销", function () { setMyStrokes(function (S) { return S.slice(0, -1); }); }),
           btn("清空", function () { setMyStrokes([]); })) : null,
         h("div", { "data-wk": "drawstatus", style: { textAlign: "center", fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, marginTop: 10 } }, status),
