@@ -20965,7 +20965,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     let cast = camInFrame(meIn ? ids.concat(["me"]) : ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
     // 画风整张换成那幅画的（照相馆挑画风那条路 opts.paint）；衣服跟着画里的年代和画法走，不拿衣柜
     const paint = (rm.artist ? rm.artist + "《" + rm.painting + "》" : "《" + rm.painting + "》") + (rm.style ? "，" + rm.style : "");
-    return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("走进了" + paint + "这幅画里：" + camT(dn.scene) + "。整张就是这幅画：构图、笔触、色调、画里原本的景和人都照这幅画来，人物也用同样的画法画进去，衣服跟着画里的年代和画法走；他在画里是什么身份，神态、体态、身上的样子就照那个身份来，不是穿着戏服的本人；脸还是这个人的脸，认得出来。", camT(dn.shot)),
+    return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("走进了" + paint + "这幅画里：" + camT(dn.scene) + "。整张就是这幅画：构图、笔触、色调、画里原本的景和人都照这幅画来，人物也用同样的画法画进去，衣服跟着画里的年代和画法走；脸还是这个人的脸，认得出来。", camT(dn.shot)),
       { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { paint: paint.slice(0, 40), closet: "", shotLine: "构图照这幅名画原本的构图，人物放进画里合适的位置。" } });
   };
   const paintWrap = async (pt) => {
@@ -21027,9 +21027,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     let cast = camInFrame(meIn ? ids.concat(["me"]) : ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
     // 拍成照片，不换画风（她 2026-12-04「穿书也要选画风吗 我感觉做普通照片会好耶」）：像在书里那个世界实拍的剧照；
     //   场景、年代、衣服照这本书和他在书里的身份来，不拿衣柜
-    return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("在" + (pt.author ? pt.author + "的" : "") + "《" + pt.book + "》这本书的世界里" + (pt.role ? "，成了" + pt.role : "") + "：" + camT(dn.scene) + "。这是一张实拍照片，像在书里那个世界拍的电影剧照：场景、年代、陈设和身边的人照这本书来，衣服和打扮照书里的年代和他在书里的身份，光和构图像电影画面。"
-      // 他是真的在书里过这个身份的日子，不是穿着戏服的本人（她 2026-12-05：金发小少爷进《骆驼祥子》成了祥子，「就是少爷换了块布衣服」）
-      + "他在书里过的就是这个身份的日子：皮肤、手、头发的打理、身上的脏和汗、神态和体态都照这个身份和处境来（拉车的晒黑、满身汗和土、手上有茧、背微弓；当少爷的就讲究），不是穿着戏服、干干净净的本人；五官、脸、本来的发色瞳色还是他。", camT(dn.shot)),
+    return await castShotBlob(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), camShotScene("在" + (pt.author ? pt.author + "的" : "") + "《" + pt.book + "》这本书的世界里" + (pt.role ? "，成了" + pt.role : "") + "：" + camT(dn.scene) + "。这是一张实拍照片，像在书里那个世界拍的电影剧照：场景、年代、陈设和身边的人照这本书来，衣服和打扮照书里的年代和他在书里的身份，光和构图像电影画面。", camT(dn.shot)),
       { kind: cast.length > 1 ? "group" : "other", costume: true, popts: Object.assign({ cinematic: true, closet: "" }, camShotOpts(camT(dn.shot))) });
   };
   const bookWrap = async (pt) => {

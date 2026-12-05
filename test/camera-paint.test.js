@@ -30,7 +30,3 @@ test("进画、入书能带上她（她 2026-12-05「穿书为啥没有我」）
   assert.match(app, /const paintPlan = async \(ids, brief, kind, meIn\)/); assert.match(app, /const bookPlan = async \(ids, brief, meIn\)/);
   assert.match(app, /camInFrame\(meIn \? ids\.concat\(\["me"\]\) : ids, /);
 });
-test("入书里他是真的在过那个身份的日子，不是穿戏服的本人（她 2026-12-05「就是少爷换了块布衣服」）", () => {
-  assert.match(app, /他在书里过的就是这个身份的日子/);
-  assert.match(app, /他在画里是什么身份，神态、体态、身上的样子就照那个身份来/);
-});
