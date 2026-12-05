@@ -11,13 +11,16 @@
   const ROLE_TINT = { steward: "#a98a4c", blade: "#5d5a66", guard: "#4f7684", envoy: "#6b8458", consort: "#a8657a" };
   const fs = function (n) { return "calc(" + n + "px * var(--app-fs, 1))"; };
 
+  // 一张亲信牌：跟抽鬼牌那张 PlayCard 同一副牌面（米白牌面、真牌比例、细边、小投影），角上写是哪一位，中间一行小字写本事
   function CoupCard(props) {
-    const C = root.CoupCore, c = props.c, t = props.t, col = ROLE_TINT[c.role] || t.ink, up = !!c.up;
-    return h("button", { "data-wk": "gamecoupcard", "data-role": c.role, "data-up": up ? "1" : "0", "data-on": props.on ? "1" : "0", onClick: props.onClick, disabled: !props.onClick,
-      style: { width: props.w || 92, minHeight: (props.w || 92) * 1.3, flex: "0 0 auto", borderRadius: 12, padding: "10px 8px", display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "center", textAlign: "center",
-        background: up ? t.bg2 : col, color: up ? t.fog : "#fbf7ef", border: props.on ? "2px solid " + t.tint : "1px solid " + (up ? t.line : col), opacity: up ? .7 : 1, cursor: props.onClick ? "pointer" : "default" } },
-      h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(19), letterSpacing: ".08em", textDecoration: up ? "line-through" : "none" } }, C.roleZh(c.role)),
-      h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), lineHeight: 1.45, opacity: .9 } }, up ? "已折" : C.ROLES[c.role].does.split("；")[0]));
+    const C = root.CoupCore, c = props.c, w = props.w || 64, hh = Math.round(w * 1.4), col = ROLE_TINT[c.role] || "#2f2a24", up = !!c.up, tiny = w < 40;
+    return h("div", { "data-wk": "gamecoupcard", "data-role": c.role, "data-up": up ? "1" : "0", "data-on": props.on ? "1" : "0", onClick: props.onClick,
+      style: { position: "relative", width: w, height: hh, borderRadius: Math.round(w / 6), flexShrink: 0, cursor: props.onClick ? "pointer" : "default", color: col, opacity: up && !props.keepBright ? .55 : 1,
+        transform: props.on ? "translateY(-8px)" : "none", transition: "transform .15s", background: "#fbf7ee",
+        border: props.on ? "2px solid #e0a23a" : "1px solid rgba(47,42,36,.2)", boxShadow: "0 2px 6px rgba(0,0,0,.22)",
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: tiny ? "center" : "space-between", padding: tiny ? 2 : "8px 5px 7px", boxSizing: "border-box", textAlign: "center" } },
+      h("span", { style: { fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fs(tiny ? 11 : 16), letterSpacing: ".06em", textDecoration: up ? "line-through" : "none" } }, C.roleZh(c.role)),
+      tiny ? null : h("span", { style: { fontFamily: F_BODY, fontSize: fs(9.5), lineHeight: 1.35, color: "#6b6258" } }, up ? "已折" : C.ROLES[c.role].does.split("；")[0]));
   }
 
   function CoupGame(props) {
@@ -112,32 +115,42 @@
     const myLose = me && nd.kind === "lose" && nd.keys[0] === me.key;
     const myEx = me && nd.kind === "exchange" && nd.keys[0] === me.key;
     const legal = myTurn ? C.legalActions(state, me.key) : [];
+    // 底栏按钮：跟心有灵犀 btnAt、花火 actBtn 同一个样子
     const btn = function (label, on, opt) {
       const o = opt || {};
       return h("button", { key: o.key || label, "data-wk": o.wk, "data-part": o.part, disabled: !!o.dis, onClick: on, className: "active:opacity-70",
-        style: { minHeight: 44, padding: "6px 12px", borderRadius: 12, fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.3, border: "1px solid " + (o.hot ? t.tint : t.line), background: o.hot ? t.tint : t.bg2, color: o.hot ? "#fff" : t.ink, opacity: o.dis ? .4 : 1 } },
-        label, o.badge ? h("div", { style: { fontSize: fs(10.5), opacity: .75, marginTop: 2 } }, o.badge) : null);
+        style: { flex: 1, minHeight: 42, padding: "4px 8px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.3, border: "1px solid " + (o.hot ? t.tint : t.line), background: o.hot ? t.tint : t.bg2, color: o.hot ? "#fff" : t.ink, opacity: o.dis ? .45 : 1 } },
+        label, o.badge ? h("div", { style: { fontSize: fs(10.5), opacity: .75, marginTop: 1 } }, o.badge) : null);
     };
     const sayBox = h("input", { "data-wk": "gameinput", "data-part": "coup", value: say, onChange: function (e) { setSay(e.target.value.slice(0, 80)); }, placeholder: "顺便说一句（可空，想诈就诈）",
-      style: { width: "100%", boxSizing: "border-box", minHeight: 40, padding: "8px 12px", borderRadius: 999, border: "1px dashed " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fs(13), marginBottom: 8 } });
+      style: { width: "100%", boxSizing: "border-box", minHeight: 40, padding: "9px 13px", borderRadius: 999, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: fs(13.5), outline: "none", marginBottom: 8 } });
     const sub = function (s) { return h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginBottom: 6 } }, s); };
 
     // 朝堂上眼下在争什么
     const stage = !pd ? "" : state.phase === "challenge" ? "等大家决定要不要质疑" : state.phase === "block" ? "看有没有人拦" : state.phase === "blockChallenge" ? "等大家决定要不要质疑这一拦"
       : state.phase === "lose" ? (P(state.loseKey) || {}).name + " 在挑折哪一位" : state.phase === "exchange" ? (P(pd.actor) || {}).name + " 在换人" : "";
-    const court = pd ? h("div", { "data-wk": "gamecoupcourt", "data-phase": state.phase, style: { background: t.bg2, border: "1px solid " + t.line, borderRadius: 14, padding: "11px 13px", marginBottom: 12 } },
-      sub("这一手"),
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(16), color: t.ink, lineHeight: 1.5 } },
-        (P(pd.actor) || {}).name + (pd.claim ? " 自称" + C.roleZh(pd.claim) : "") + " · " + A.zh + (pd.target ? " → " + (P(pd.target) || {}).name : "")),
-      pd.blocker ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.sub, marginTop: 4 } }, (P(pd.blocker) || {}).name + " 自称" + C.roleZh(pd.blockRole) + "拦下") : null,
-      stage ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.tint, marginTop: 6 } }, stage) : null) : null;
-
-    const lines = [];
-    state.log.forEach(function (e, i) {
-      if (e.text) lines.push({ sys: true, text: e.text, at: i });
-      if (e.say) { const p = P(e.key); lines.push(p && p.isUser ? { me: true, text: e.say, at: i } : { id: e.key, name: p ? p.name : "", text: e.say, at: i }); }
+    // 绒布上：牌堆、这一手在争什么、各家折掉的亲信（亮着）
+    const ink = "rgba(238,243,234,.8)";
+    const small = function (x, k) { return h("div", { key: k, style: { fontFamily: F_BODY, fontSize: fs(11.5), color: ink, marginBottom: 6 } }, x); };
+    const court = [
+      small("牌堆 " + state.deck.length + " 张 · 国库随取 · 满 " + C.MUST_COUP + " 两只能政变", "deck"),
+      pd ? h("div", { key: "pd", "data-wk": "gamecoupcourt", "data-phase": state.phase, style: { marginBottom: 10 } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), lineHeight: 1.5 } },
+          (P(pd.actor) || {}).name + (pd.claim ? " 自称" + C.roleZh(pd.claim) : "") + " · " + A.zh + (pd.target ? " → " + (P(pd.target) || {}).name : "")),
+        pd.blocker ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: ink, marginTop: 3 } }, (P(pd.blocker) || {}).name + " 自称" + C.roleZh(pd.blockRole) + "拦下") : null,
+        stage ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: "#f6d48a", marginTop: 4 } }, stage) : null)
+        : small(state.status === "done" ? "收桌了" : "轮到 " + ((state.players[state.turn] || {}).name || "") + " 出手", "idle")
+    ].concat(state.players.filter(function (p) { return p.cards.some(function (c) { return c.up; }); }).map(function (p) {
+      return h("div", { key: "up" + p.key, style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 6 } },
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: ink, minWidth: 56, textAlign: "right" } }, p.name + " 折了"),
+        p.cards.filter(function (c) { return c.up; }).map(function (c, i) { return h(CoupCard, { key: i, c: c, w: 30, keepBright: true }); }));
+    }));
+    // 记录：CardLog 那一份的形状（sys 淡、chat 是谁说的那句）
+    const cardLog = [];
+    state.log.forEach(function (e) {
+      if (e.text) cardLog.push({ kind: e.t === "sys" ? "sys" : "move", player: e.key, text: e.text });
+      if (e.say) { const p = P(e.key); cardLog.push({ kind: "chat", player: e.key, text: (p ? p.name : "") + "：“" + e.say + "”" }); }
     });
-
     // 底栏：轮到她的那一道口子才出按钮
     let bar;
     if (state.status === "done") bar = h("div", { className: "flex gap-2", style: { padding: "6px 0" } }, h("div", { style: { flex: 1 } }), btn("再来一局", again, { wk: "gamecoupagain", hot: true }));
@@ -169,9 +182,9 @@
     } else if (myEx) {
       const ok = keep.length === pd.keep;
       bar = h("div", { "data-wk": "gamecoupexchange" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.ink, margin: "4px 0 8px" } }, "挑 " + pd.keep + " 张留下，其余放回牌堆："),
-        h("div", { style: { display: "flex", gap: 8, overflowX: "auto", paddingBottom: 6 } }, pd.pool.map(function (r, i) {
+        h("div", { style: { display: "flex", justifyContent: "center", gap: 8, overflowX: "auto", padding: "10px 0 6px" } }, pd.pool.map(function (r, i) {
           const on = keep.indexOf(i) >= 0;
-          return h(CoupCard, { key: i, t: t, w: 70, c: { role: r }, on: on, onClick: function () { setKeep(on ? keep.filter(function (x) { return x !== i; }) : keep.length < pd.keep ? keep.concat([i]) : keep); } });
+          return h(CoupCard, { key: i, w: 56, c: { role: r }, on: on, onClick: function () { setKeep(on ? keep.filter(function (x) { return x !== i; }) : keep.length < pd.keep ? keep.concat([i]) : keep); } });
         })),
         h("div", { style: { display: "grid", marginTop: 6 } }, btn(ok ? "留下这 " + pd.keep + " 张" : "还要挑 " + (pd.keep - keep.length) + " 张", function () { const roles = keep.map(function (i) { return pd.pool[i]; }); setKeep([]); mine(function (n) { C.exchange(n, me.key, roles); }); }, { wk: "gamecoupkeep", hot: true, dis: !ok })));
     } else bar = h("div", { style: { padding: "12px 0", textAlign: "center", color: t.fog, fontFamily: F_BODY, fontSize: fs(13) } },
@@ -181,26 +194,26 @@
     return h("div", { "data-wk": "gameplay", "data-part": "coup", className: "h-full flex flex-col", style: K.table("coup", t) },
       h(Head, { zh: "政变", en: state.status === "done" ? "终局" : "第 " + state.turnNo + " 手 · 轮到 " + ((state.players[state.turn] || {}).name || ""), onBack: props.onBack, bg: "transparent" }),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-3", style: { paddingTop: 12 } },
-        h(K.VsBar, { t: t, evalOf: { host: props, key: "coup", zh: "政变" }, seats: state.players.map(function (p, i) {
-          const out = !C.alive(p), up = p.cards.filter(function (c) { return c.up; }).map(function (c) { return C.roleZh(c.role); });
-          const on = state.status === "playing" && (nd.keys.indexOf(p.key) >= 0);
-          return { key: p.key, name: p.name + (p.engineer ? " · 亲打" : ""), char: p.isUser ? { name: p.name, avatarImage: pf.avatarImage, color: pf.color } : findChar(p.key), isUser: p.isUser, on: on, out: out,
-            sub: out ? "出局 · " + up.join("、") : p.coins + " 两 · " + C.hidden(p).length + " 位" + (up.length ? " · 折了" + up.join("、") : "") };
+        h(K.CardSeats, { t: t, evalOf: { host: props, key: "coup", zh: "政变" }, log: cardLog, seats: state.players.map(function (p, i) {
+          const out = !C.alive(p), left = C.hidden(p).length;
+          return { key: p.key, name: p.name + (p.engineer ? " · 亲打" : ""), cards: left, char: K.seatChar(props, p), isUser: p.isUser, out: out,
+            on: state.status === "playing" && nd.keys.indexOf(p.key) >= 0, sub: out ? "出局" : p.coins + " 两" };
         }) }),
-        court,
-        me && C.alive(me) ? h("div", { "data-wk": "gamecouphand", style: { marginBottom: 12 } }, sub("我手里（只有你看得见） · " + me.coins + " 两"),
-          h("div", { style: { display: "flex", gap: 10 } }, me.cards.map(function (c, i) { return h(CoupCard, { key: i, t: t, c: c }); }))) : null,
-        me && !C.alive(me) && state.status === "playing" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog, marginBottom: 10 } }, "你出局了，接着看他们斗。") : null,
-        h(K.TalkLog, { t: t, lines: lines, busy: !!busy, uName: uName, me: { name: uName, avatarImage: pf.avatarImage, color: pf.color }, charOf: function (l) { return findChar(l.id); }, names: true, maxHeight: "none", k: "coup" }),
+        K.felt(court, "coup"),
+        me && C.alive(me) ? h("div", { "data-wk": "gamecouphand", style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, flexWrap: "wrap", marginBottom: 12, padding: "10px 12px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } },
+          h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginRight: 4 } }, "我手里 · " + me.coins + " 两"),
+          me.cards.map(function (c, i) { return h(CoupCard, { key: i, c: c, w: 64 }); })) : null,
+        me && !C.alive(me) && state.status === "playing" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog, marginBottom: 10, textAlign: "center" } }, "你出局了，接着看他们斗。") : null,
+        h(K.CardLog, { t: t, part: "coup", log: cardLog, talking: !!busy, seats: state.players.map(function (p) { return { key: p.key, char: K.seatChar(props, p) }; }) }),
         err ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fs(12), marginTop: 8 } }, err) : null,
-        state.status === "done" ? h("div", { "data-wk": "gamecoupend", style: { textAlign: "center", marginTop: 14 } },
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(21), color: t.tint } }, ((w && w.name) || "没人") + " 握着最后的亲信"),
+        state.status === "done" ? h("div", { "data-wk": "gamecoupend", style: { textAlign: "center", padding: 22, fontFamily: F_DISPLAY, fontSize: fs(22), color: t.tint } },
+          ((w && w.name) || "没人") + " 握着最后的亲信",
           notice ? h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: fs(12), color: t.sub } }, notice) : null,
           h(K.KeepMem, { t: t, host: props, rep: function () {
             const ids = K.realCharIds(state.players);
             return { key: "coup", zh: "政变", ids: ids, wins: w && ids.indexOf(w.key) >= 0 ? [w.key] : [], meWin: me ? !!(w && w.isUser) : null, text: C.recap(state, "她"), procLabel: "过程", proc: C.procLines(state) };
           } })) : null),
-      h("div", { "data-wk": "gamecoupbar", className: "shrink-0 px-4 pt-2", style: { paddingBottom: COMPOSER_PAD_BOTTOM, borderTop: "1px solid " + t.line, background: t.bg } }, bar));
+      h("div", { "data-wk": "gamecoupbar", className: "shrink-0 px-3 pt-2", style: { paddingBottom: COMPOSER_PAD_BOTTOM, borderTop: "1px solid " + t.line, background: t.bg } }, bar));
   }
   root.CoupGame = CoupGame;
   root.CoupCard = CoupCard;

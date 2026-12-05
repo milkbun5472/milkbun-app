@@ -211,7 +211,7 @@ test("挂进小游戏柜：目录、分派、懒加载、盒面、桌面、攻�
   assert.doesNotMatch(ui, /gradient/);
   assert.doesNotMatch(ui, /fontSize: \d/);
   // 台词走公共气泡（transShow/TransText 那一条），一道口子一次调用
-  assert.match(ui, /h\(K\.TalkLog, \{/);
+  assert.match(ui, /h\(K\.CardSeats, \{/); assert.match(ui, /K\.felt\(court, "coup"\)/); assert.match(ui, /h\(K\.CardLog, \{/);
   assert.match(ui, /C\.windowPrompt\(\{ state: state, keys: keys,/);
   assert.match(ui, /ask\(model, null\)/);
 });

@@ -672,7 +672,7 @@
         save: function (snap) { return saveGameSnap("romance", snap); }, clear: function () { clearGameSave("romance"); },
         table: gameTable, lid: LID.romance, VsBar: GameVsBar, TalkLog: GameTalkLog, KeepMem: KeepMemBtn } }));
       // 政变（js/coup.js）：公共那几样装进 kit 递过去，那边不另抄
-      if (session.game.key === "coup" && window.CoupCore && window.CoupGame) return h(window.CoupGame, Object.assign({}, engineProps, { kit: { routeSeatCall: routeSeatCall, unoPlayers: unoPlayers, unoJson: unoJson, seatIdentity: seatIdentity, gNote: gNote, voiceRules: gameVoiceRules, sayFree: GAME_SAY_FREE, save: saveGameSnap, clear: clearGameSave, table: gameTable, VsBar: GameVsBar, TalkLog: GameTalkLog, KeepMem: KeepMemBtn, realCharIds: realCharIds, ccResult: ccGameResult, userName: userName } }));
+      if (session.game.key === "coup" && window.CoupCore && window.CoupGame) return h(window.CoupGame, Object.assign({}, engineProps, { kit: { routeSeatCall: routeSeatCall, unoPlayers: unoPlayers, unoJson: unoJson, seatIdentity: seatIdentity, gNote: gNote, voiceRules: gameVoiceRules, sayFree: GAME_SAY_FREE, save: saveGameSnap, clear: clearGameSave, table: gameTable, CardSeats: CardSeats, felt: feltBox, CardLog: CardLog, seatChar: cardSeatChar, KeepMem: KeepMemBtn, realCharIds: realCharIds, ccResult: ccGameResult, userName: userName } }));
       if (session.game.key === "tetris" && window.TetrisCore) return h(TetrisGame, Object.assign({}, engineProps, { t: t }));
       return h(GamePlay, { game: session.game, config: session.config, characters: props.characters, profile: tableProfile, t: t, onBack: function () { setSession(null); } });
     }
