@@ -20,6 +20,12 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   K.setCfg({ styles: [{ id: "bs_1", name: "冷", text: "句子短。" }] });
   assert.ok(/句子短。/.test(K.instruction({ prompt: "x", styleIds: ["bs_1"] }, {})) && !/句子短。/.test(K.instruction({ prompt: "x", styleIds: [] }, {})), "勾上的文风才带进去");
   assert.ok(K.PAPERS.length >= 5 && K.PAPERS.some(p => p.k === "night"), "能选纸");
+  // 人称两边分开选（她 2026-12-05）
+  assert.deepEqual(K.personsOf({ taP: 1, meP: 3 }), { ta: 1, me: 3 }, "TA 第一人称、她第三人称");
+  assert.deepEqual(K.personsOf({ taP: 1, meP: 1 }), { ta: 1, me: 2 }, "不能两个都是我");
+  assert.deepEqual(K.personsOf({ pov: "third" }), { ta: 3, me: 3 }, "旧稿照 pov 折算");
+  const i2 = K.instruction({ prompt: "x", taP: 1, meP: 3 }, { userName: "小李", writerName: "沈屿白" });
+  assert.ok(/沈屿白写作「我」/.test(i2) && /小李写作「她」/.test(i2), "人称写进说明");
   // 写一篇：先落「正在写」，写完回填
   let seen = null;
   const ok = await K.write({ writerId: "c1", prompt: "梗", len: 2000, pov: "third" }, async st => { seen = K.load()[0].status; return { title: "题", body: "第一段\n\n第二段", gist: "一句" }; });

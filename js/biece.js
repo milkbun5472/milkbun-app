@@ -21,7 +21,6 @@
   const LEN_MIN = 300, LEN_MAX = 20000;
   const clampLen = n => Math.max(LEN_MIN, Math.min(LEN_MAX, Math.round(Number(n) || 4000)));
   const LENS = [{ k: 2000, zh: "两千" }, { k: 4000, zh: "四千" }, { k: 8000, zh: "八千" }];
-  const POVS = [{ k: "char", zh: "TA 的第一人称" }, { k: "me", zh: "你的第一人称" }, { k: "third", zh: "第三人称" }];
   // 纸：底色、字色、淡字色、纹理（读的那一页整页铺满；架子上的封面标签也用它）
   const PAPERS = [
     { k: "cream", zh: "米白", bg: "#fbf7ef", ink: "#3f352d", fog: "#a3958a", tex: "" },
@@ -35,6 +34,13 @@
   const paperOf = k => PAPERS.find(p => p.k === k) || PAPERS[0];
   const SIZES = [14, 15, 16, 17, 18, 20];
   const S = v => String(v == null ? "" : v).trim();
+  // 人称：TA 和你各是第几人称（1 我／2 你／3 他她）。旧稿只有 pov，照它折算
+  const personsOf = st => {
+    let ta = Number(st && st.taP), me = Number(st && st.meP);
+    if (!(ta >= 1 && ta <= 3) || !(me >= 1 && me <= 3)) { const pv = st && st.pov; ta = pv === "me" ? 2 : pv === "third" ? 3 : 1; me = pv === "me" ? 1 : pv === "third" ? 3 : 2; }
+    if (ta === 1 && me === 1) me = 2;
+    return { ta, me };
+  };
   const uid = p => (p || "bc_") + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const tx = v => (typeof transShow === "function" ? transShow(v) : v);
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
@@ -75,7 +81,10 @@
   function instruction(st, ctx) {
     const me = ctx.userName || "她", w = ctx.writerName || "你";
     const cast = (ctx.cast || []).map(c => "· " + c.name + (c.brief ? "：" + c.brief : "")).join("\n");
-    const pov = st.pov === "me" ? "用" + me + "的第一人称（「我」是" + me + "）" : st.pov === "third" ? "用第三人称" : "用你自己的第一人称（「我」是" + w + "）";
+    const pr = personsOf(st);
+    const who = (p, name, isHer) => p === 1 ? "「我」" : p === 2 ? "「你」" : "「" + (isHer ? "她" : "他／她") + "」或名字" + name;
+    const pov = (pr.ta === 1 ? "用你自己（" + w + "）的第一人称" : pr.me === 1 ? "用" + me + "的第一人称" : "用旁观的叙述")
+      + "：文里" + w + "写作" + who(pr.ta, w, false) + "，" + me + "写作" + who(pr.me, me, true) + "；人称从头到尾不换";
     return [
       "【这是一篇番外】你亲手给" + me + "写一篇番外：不是你们真发生过的事，是另一种可能里的你们。由你执笔，文字是你的手笔、你的偏好。",
       "【她给的梗和设定（照这个写，设定里写明的规则一律守住）】\n" + S(st.prompt || "没有指定，你自己挑一个你想写给她看的。"),
@@ -170,7 +179,7 @@
   }
 
   // ── 写一篇：预设、执笔的人、谁出场、梗、背景、视角、长短、文风、进不进记忆 ──
-  const BLANK = { writerId: "", castIds: [], withMe: true, prompt: "", setting: "", pov: "char", len: 4000, remember: false, styleIds: [] };
+  const BLANK = { writerId: "", castIds: [], withMe: true, prompt: "", setting: "", taP: 1, meP: 2, len: 4000, remember: false, styleIds: [] };
   function Compose({ t, chars, props, onDone }) {
     const d0 = lj(DRAFT, null) || {};
     const [f, setF] = useState(() => Object.assign({}, BLANK, { writerId: (chars[0] || {}).id || "" }, d0));
@@ -198,7 +207,7 @@
     const styles = styleChoices();
     const go = async () => {
       if (!writer || busy) return; setBusy(true); keep();
-      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), pov: f.pov, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice() };
+      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), taP: personsOf(f).ta, meP: personsOf(f).me, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice() };
       onDone(st.id);   // 先翻到那一页看着它写
       const ok = await write(st, props.gen, done => { if (done.remember && props.onRemember) props.onRemember(done); });
       if (ok) { try { saveJSON(DRAFT, null); } catch (e) {} }
@@ -226,7 +235,17 @@
       h("div", { style: { textAlign: "right", fontFamily: F_BODY, fontSize: fs(10.5), color: t.fog, marginTop: 4 } }, f.prompt.length + " / " + PROMPT_MAX),
       label("世界／背景", "可空：古风、校园、末世、换了身份……"),
       h("input", { "data-wk": "biecesetting", value: f.setting, onChange: e => set({ setting: e.target.value.slice(0, 600) }), onBlur: keep, placeholder: "不写就照梗里的来", style: field }),
-      label("谁来讲"), pick(POVS.map(o => Object.assign({}, o, { zh: o.k === "char" ? (writer ? writer.name : "TA") + " 的第一人称" : o.zh })), f.pov, k => set({ pov: k }), "biecepov"),
+      label("人称", "TA 和你在文里各自怎么称呼；只能有一个人是「我」"),
+      (() => { const pr = personsOf(f), tn = writer ? writer.name : "TA";
+        const opts = (forTa) => [{ k: 1, zh: "我（第一人称）" }, { k: 2, zh: "你（第二人称）" }, { k: 3, zh: (forTa ? "他／她" : "她") + "（第三人称）" }];
+        // 一边选了「我」，另一边原来也是「我」的话让到「你」
+        const setTa = k => set({ taP: k, meP: k === 1 && pr.me === 1 ? 2 : pr.me, pov: "" });
+        const setMe = k => set({ meP: k, taP: k === 1 && pr.ta === 1 ? 2 : pr.ta, pov: "" });
+        return h("div", { "data-wk": "biecepov" },
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 10 } }, tn),
+          pick(opts(true), pr.ta, setTa, "biecepovta"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 8 } }, "你"),
+          pick(opts(false), pr.me, setMe, "biecepovme")); })(),
       label("写多长", "点一个，或者自己填（" + LEN_MIN + "～" + LEN_MAX + " 字）"),
       // 自己填（她 2026-12-05「字数能不能自由一点自己填」）：打字时只记数字，失焦再夹进范围
       h("div", { className: "flex items-center flex-wrap", style: { gap: "4px 18px", marginTop: 8 } },
@@ -313,6 +332,6 @@
             link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : P.fog)) : null)));
   }
 
-  window.BieceKit = { clampLen, KEY, CFG, load, save, patchOne, cfgOf, setCfg, styleText, instruction, write, SCHEMA, PROMPT_MAX, PAPERS };
+  window.BieceKit = { personsOf, clampLen, KEY, CFG, load, save, patchOne, cfgOf, setCfg, styleText, instruction, write, SCHEMA, PROMPT_MAX, PAPERS };
   window.BieceApp = Biece;
 })();
