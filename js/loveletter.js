@@ -28,8 +28,8 @@
         border: props.on ? "2px solid #e0a23a" : "1px solid rgba(47,42,36,.2)", boxShadow: props.on ? "0 0 0 3px rgba(224,162,58,.3), " + shadow : shadow,
         cursor: props.onClick ? "pointer" : "default", transform: props.lift ? "translateY(-10px)" : "none", transition: "transform .15s", overflow: "hidden" } },
       h("span", { style: { position: "absolute", left: Math.round(w * .08), top: Math.round(w * .05), fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fz(Math.max(9, Math.round(w * .26))), lineHeight: 1 } }, num),
-      small ? null : h("div", { style: { position: "absolute", inset: 0, padding: (big ? 16 : 12) + "px 3px 3px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center" } },
-        h("span", { style: { fontFamily: F_DISPLAY, fontSize: fz(big ? 14 : 10), lineHeight: 1.15, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: big ? "normal" : "nowrap", wordBreak: "break-all" } }, TS(C.cardName(st, v))),
+      small ? null : h("div", { style: { position: "absolute", inset: 0, padding: (big ? 16 : 13) + "px 2px 4px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center" } },
+        h("span", { style: { fontFamily: F_DISPLAY, fontSize: fz(big ? 14 : 9), lineHeight: 1.15, maxWidth: "100%", overflow: "hidden", whiteSpace: "normal", wordBreak: "break-all", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: big ? 3 : 2 } }, TS(C.cardName(st, v))),
         big ? h("span", { style: { fontFamily: F_BODY, fontSize: fz(10), color: "#6d6158", marginTop: 4 } }, POWER_ZH[C.ROLE[v].power]) : null,
         big ? h("span", { "data-wk": "llside", style: { fontFamily: F_BODY, fontSize: fz(9.5), color: SIDE_INK[side] || "#6d6158", marginTop: 2 } }, (st && st.factions ? st.factions[side] : "") || "") : null),
       // 底边一道细色条：哪一派（两种淡色）
@@ -134,7 +134,7 @@
       h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4 } }, h(LLCard, { w: 34 }), small("牌堆 " + state.deck.length)),
       h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4, opacity: state.burned ? 1 : .35 } }, h(LLCard, { w: 34 }), small("扣着 1 张")),
       state.faceUp.length ? h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4 } },
-        h("div", { style: { display: "flex", gap: 4 } }, state.faceUp.map(function (v, i) { return h(LLCard, { key: i, v: v, w: 34, state: state }); })), small("桌边亮着")) : null);
+        h("div", { style: { display: "flex", gap: 4 } }, state.faceUp.map(function (v, i) { return h(LLCard, { key: i, v: v, w: 38, state: state }); })), small("桌边亮着")) : null);
     const ag = C.agendaOf(state);
     const agendaLine = h("div", { "data-wk": "llagenda", key: "agenda", style: { textAlign: "center", marginBottom: 12, fontFamily: F_BODY, fontSize: fz(12), color: t.sub || t.fog, lineHeight: 1.6 } },
       h("span", { style: { fontFamily: F_DISPLAY, fontSize: fz(13.5), color: t.tint || t.ink } }, "这一局的赢法 · " + ag.zh), h("br"), ag.rule);
@@ -143,9 +143,9 @@
       return h("div", { "data-wk": "lldiscard", "data-out": p.out ? "1" : "0", key: p.key, style: { marginBottom: 10, opacity: p.out ? .55 : 1 } },
         small(p.name + (p.out ? " · 出局" : p.shield ? " · 护身中" : "") + (state.roundWinners.indexOf(p.key) >= 0 ? " · 拿到这一轮的信" : "") + (p.discards.length ? " · 打出过" : " · 还没打牌")),
         h("div", { style: { display: "flex", justifyContent: "center", gap: 4, flexWrap: "wrap" } },
-          p.discards.map(function (v, i) { return h(LLCard, { key: i, v: v, w: 34, state: state }); }),
+          p.discards.map(function (v, i) { return h(LLCard, { key: i, v: v, w: 38, state: state }); }),
           shown.length ? h("span", { key: "sep", style: { width: 1, alignSelf: "stretch", background: t.line, margin: "0 4px" } }) : null,
-          shown.map(function (v, i) { return h(LLCard, { key: "h" + i, v: v, w: 34, state: state, on: true }); })));
+          shown.map(function (v, i) { return h(LLCard, { key: "h" + i, v: v, w: 38, state: state, on: true }); })));
     });
 
     return h("div", { "data-wk": "gameplay", "data-part": "loveletter", className: "h-full flex flex-col", style: S.tableBg("loveletter", t) },
