@@ -38,5 +38,8 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/ttsWarm\(list\[k \+ 1\], host\.voiceId\)/.test(RS), "念这句时先合成下一句");
   assert.ok(/patchEp\(ep\.id, \(\) => \(\{ img: key \}\)\)/.test(RS) && /const pic = ep\.img \|\| show\.img/.test(RS), "每一期能单独画一张，画过就用这一期的");
   assert.ok(/if \(over\) \{ songWait\.current = null; duck\(true\); playAt\(w\.i \+ 1\); \}/.test(RS) && /duck: on =>/.test(app), "歌放一会儿主持接着说，歌声压低");
+  const ip = K.instruction(show, { private: true, userName: "她", hosts: [{ name: "A" }], listenBrief: "【C】y", mail: [{ text: "想听晴天" }] });
+  assert.ok(/【私人点播】/.test(ip) && !/在收听、会写信来的人/.test(ip) && /没有 letter 段/.test(ip) && /想听晴天/.test(ip), "私人点播：只给她、没有听众和来信");
+  assert.ok(/extra && extra\.private \? \[\]/.test(app), "私人点播不带听众");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

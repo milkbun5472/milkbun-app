@@ -41324,7 +41324,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     gen: (show, instruction, extra) => {
       const hosts = (show.hosts || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
       if (!hosts.length) return Promise.reject(new Error("主持的人不在了"));
-      const listeners = (show.listeners || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
+      // 私人点播：没有听众（她 2026-12-05），只有主持和她
+      const listeners = extra && extra.private ? [] : (show.listeners || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
       const all = hosts.concat(listeners);
       const ins = instruction(show, Object.assign({ userName: userName(profile), hosts,
         hostBrief: hosts.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),

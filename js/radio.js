@@ -43,13 +43,16 @@
       "【这一期电台节目】节目叫「" + (show.name || "无名电台") + "」，由" + hosts + "主持。" + (ctx.hosts && ctx.hosts.length > 1 ? "几位主持一起播：互相接话、打断、拌嘴、配合，各说各的话，口气照各自的人设。" : ""),
       "【节目类型】" + (show.type === "custom" ? S(show.desc) || "主持自己定" : ty.zh + "：" + ty.desc + (S(show.desc) ? "\n另外：" + S(show.desc) : "")),
       "【主持的人设】\n" + (ctx.hostBrief || ""),
-      ctx.listenBrief ? "【这一期在收听、会写信来的人】\n" + ctx.listenBrief + "\n他们照各自的性子和跟主持、跟" + me + "的关系写信：可以点歌、提问、吐槽、匿名说心事；写信的人署自己的名字或一个化名。" : "",
+      ctx.private ? "" : ctx.listenBrief ? "【这一期在收听、会写信来的人】\n" + ctx.listenBrief + "\n他们照各自的性子和跟主持、跟" + me + "的关系写信：可以点歌、提问、吐槽、匿名说心事；写信的人署自己的名字或一个化名。" : "",
       ctx.relLines ? "【这几个人之间、跟" + me + "之间是什么关系（关系网里写好的，照这个来）】\n" + ctx.relLines : "",
+      // 私人点播（她 2026-12-05「他知道这一期只是给你听的，也不会有各种来信」）：没有听众、没有来信，整期对着她一个人说
+      ctx.private ? "【私人点播】这一期不对外播，只放给" + me + "一个人听，主持知道这一点：从头到尾是对着她说话，用跟她之间的那种口气，可以说只跟她说的话；没有别的听众，没有来信，不提「听众朋友们」。" +
+        (mail.length ? "\n她点了这一期：\n" + mail.map(m => "· " + S(m.text)).join("\n") + "\n照她点的来，开头先接住她点的这句。" : "\n她没说要听什么，主持自己挑想放给她听的、想跟她说的。") :
       "【" + me + "也在收听】" + (mail.length ? "她这期投了信，务必念到、认真回：\n" + mail.map(m => "· " + S(m.text)).join("\n") : "她没投信；主持可以随口提到她，也可以不提。"),
       ctx.prevTitles && ctx.prevTitles.length ? "【往期】这档节目播过：" + ctx.prevTitles.join("；") + "。可以接着往期的话头，别重复同一套开场。" : "",
       "【这是一档真在播的节目】主持的话是对着麦克风说出口的：口语、有停顿、会口误会笑场，别写成散文或旁白；不要写舞台说明和动作描写。",
       "【一期的结构】按播出顺序给出 segs：open（开场）→ 若干 talk（串场）、song（放一首歌）、letter（读一封来信并回应）交替 → close（收尾）。" +
-        "歌 " + (ctx.songN || 4) + " 首左右，挑真实存在、主流平台搜得到的歌，跟节目和来信对得上；来信 " + (ctx.letterN || 2) + " 封以上。整期主持说的话加起来 " + (ctx.words || 2500) + " 字上下。",
+        "歌 " + (ctx.songN || 4) + " 首左右，挑真实存在、主流平台搜得到的歌，跟节目" + (ctx.private ? "和她对得上；这一期没有 letter 段。" : "和来信对得上；来信 " + (ctx.letterN || 2) + " 封以上。") + "整期主持说的话加起来 " + (ctx.words || 2500) + " 字上下。",
       "【交出来的东西】title：这一期的标题；segs：数组，每段 {kind, who, text, from, song}。" +
         "kind 是 open/talk/song/letter/close；who 是这段谁在说（主持的名字，几位一起说就分成几段）；text 是说出口的话（song 段写主持报歌那一两句）；" +
         "letter 段的 from 是写信人的署名，letter 段的 text 先原样写出信的内容，再写主持的回应，用一行「——」隔开；song 段的 song 是 {title, artist}。"
@@ -58,9 +61,9 @@
   const SCHEMA = "{\"title\":\"这一期的标题\",\"segs\":[{\"kind\":\"open|talk|song|letter|close\",\"who\":\"主持名\",\"text\":\"说出口的话\",\"from\":\"来信署名（letter 才有）\",\"song\":{\"title\":\"歌名\",\"artist\":\"歌手\"}}]}";
 
   // 录一期：先落「正在录」，写完把每首歌搜成真曲再回填。离开页面照样录完
-  async function record(show, gen, findSong) {
+  async function record(show, gen, findSong, opt) {
     const id = uid("ep_");
-    const ep = { id, showId: show.id, ts: Date.now(), status: "rec", title: "", segs: [], err: "" };
+    const ep = { id, showId: show.id, ts: Date.now(), status: "rec", title: "", segs: [], err: "", private: !!(opt && opt.private) };
     patch(d => ({ eps: [ep].concat(d.eps).slice(0, EP_MAX) }));
     try {
       const out = await gen(show, instruction);
@@ -243,13 +246,13 @@
   // ── 一档节目：大台标、主持和收听、投信、录一期、往期 ──
   function ShowPage({ show, chars, charOf, props, eps, onEp }) {
     const [mail, setMail] = useState("");
-    const [busy, setBusy] = useState(false), [drawing, setDrawing] = useState(false);
+    const [busy, setBusy] = useState(false), [drawing, setDrawing] = useState(false), [priv, setPriv] = useState(false);
     const hs = (show.hosts || []).map(charOf).filter(Boolean), ls = (show.listeners || []).map(charOf).filter(Boolean);
     const [c1] = toneOf(show);
     const go = async () => {
       if (busy || !hs.length) return; setBusy(true);
       const m = S(mail); setMail("");
-      const ok = await record(show, (s, ins) => props.gen(s, ins, { mail: m ? [{ text: m }] : [], prevTitles: eps.filter(e => e.status === "done").slice(0, 5).map(e => e.title) }), props.findSong);
+      const ok = await record(show, (s, ins) => props.gen(s, ins, { private: priv, mail: m ? [{ text: m }] : [], prevTitles: eps.filter(e => e.status === "done").slice(0, 5).map(e => e.title) }), props.findSong, { private: priv });
       setBusy(false);
       if (ok) { const e = load().eps.find(x => x.showId === show.id); if (e) onEp(e.id); } else if (props.toast) props.toast("这一期没录成，再点一次");
     };
@@ -266,18 +269,22 @@
           h("button", { "data-wk": "radiodraw", onClick: draw, className: "active:opacity-60", style: { marginTop: 8, minHeight: 30, fontFamily: F_BODY, fontSize: fs(12), color: RT.sub, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: RT.line } },
             drawing ? "在画…" : show.img ? "重画节目照" : "画一张节目照"))),
       h("div", { style: { marginTop: 14 } }, people("主持", hs), people("收听", ls)),
-      h("textarea", { "data-wk": "radiomail", value: mail, rows: 2, onChange: e => { setMail(e.target.value.slice(0, 600)); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); }, placeholder: "给下一期投封信：点歌、问个问题、吐个槽（可空）",
-        style: { width: "100%", marginTop: 20, padding: "10px 12px", border: 0, borderRadius: 14, background: RT.card, color: RT.ink, fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.7, resize: "none", outline: "none", boxShadow: "inset 0 0 0 1px " + RT.line } }),
+      h("div", { "data-wk": "radioprivate", "data-on": priv ? "1" : "0", className: "flex items-center justify-between", style: { marginTop: 20, minHeight: 44 } },
+        h("div", null, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14), color: RT.ink } }, "私人点播"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 2, lineHeight: 1.5 } }, "这一期只放给你听：主持知道，没有别的听众和来信")),
+        h(Toggle, { on: priv, onChange: v => setPriv(!!v) })),
+      h("textarea", { "data-wk": "radiomail", value: mail, rows: 2, onChange: e => { setMail(e.target.value.slice(0, 600)); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); }, placeholder: priv ? "想听什么、想让 TA 聊什么（可空）" : "给下一期投封信：点歌、问个问题、吐个槽（可空）",
+        style: { width: "100%", marginTop: 10, padding: "10px 12px", border: 0, borderRadius: 14, background: RT.card, color: RT.ink, fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.7, resize: "none", outline: "none", boxShadow: "inset 0 0 0 1px " + RT.line } }),
       h("button", { "data-wk": "radiorec", onClick: go, disabled: busy || !hs.length, className: "w-full active:opacity-70 disabled:opacity-50",
         style: { marginTop: 12, minHeight: 50, borderRadius: 999, background: c1, color: "#fff", fontFamily: F_DISPLAY, fontSize: fs(15), fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", gap: 9 } },
-        h("span", { style: { width: 9, height: 9, borderRadius: 999, background: "#fff", animation: busy ? "radioBlink 1s infinite" : "none" } }), busy ? "正在录…" : "录一期"),
+        h("span", { style: { width: 9, height: 9, borderRadius: 999, background: "#fff", animation: busy ? "radioBlink 1s infinite" : "none" } }), busy ? "正在录…" : priv ? "录一期私人点播" : "录一期"),
       h("style", null, "@keyframes radioBlink{50%{opacity:.25}}"),
       h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, marginTop: 8 } }, "录一期花一次调用；念出来按字数另算。离开这页也会录完。"),
       eps.length ? h("div", { style: { marginTop: 26, fontFamily: F_DISPLAY, fontSize: fs(17), color: RT.ink, fontWeight: 600 } }, "往期") : null,
       eps.map(e => h("button", { key: e.id, "data-wk": "radioep", "data-status": e.status, onClick: () => onEp(e.id), className: "w-full flex items-center active:opacity-60", style: { gap: 12, padding: "12px 0", borderBottom: "1px solid " + RT.line, textAlign: "left" } },
         h("span", { style: { flexShrink: 0, width: 34, height: 34, borderRadius: 999, background: e.status === "done" ? c1 : RT.line, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: fs(12) } }, e.status === "rec" ? "…" : e.status === "fail" ? "!" : IcPlay(14)),
         h("span", { className: "flex-1 min-w-0" },
-          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(14), color: e.status === "fail" ? RT.fog : RT.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, e.status === "rec" ? "正在录…" : e.status === "fail" ? "没录成" : tx(e.title)),
+          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(14), color: e.status === "fail" ? RT.fog : RT.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, e.status === "rec" ? "正在录…" : e.status === "fail" ? "没录成" : tx(e.title), e.private ? h("span", { style: { marginLeft: 6, fontSize: fs(10.5), color: RT.amber } }, "私人") : null),
           h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, marginTop: 2 } }, dayOf(e.ts) + (e.status === "done" ? " · " + (e.segs || []).filter(x => x.kind === "song").length + " 首歌" : ""))))));
   }
 
