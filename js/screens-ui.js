@@ -8066,6 +8066,17 @@ function AppRoutesBox({ t, profiles }) {
           h("option", { value: "" }, "跟随原来的"),
           list.map(p => h("option", { key: p.id, value: p.id }, (p.name || "未命名") + (p.model ? " · " + p.model : ""))))))));
 }
+// 线上「无」：只发不回（她 2026-12-04）。存 x_onlineOff，app.js 的 _replyTurn／replyGroup 开头读它
+function OnlineOffRow() {
+  const t = useTheme(); const [on, setOn] = useState(() => loadJSON("x_onlineOff", false) === true);
+  const flip = () => { const v = !on; saveJSON("x_onlineOff", v); setOn(v); if (typeof window.__toast === "function") window.__toast(v ? "线上选了「无」：发出去的照常落下，TA 先不回" : "线上恢复：TA 照常回"); };
+  return h(ConfigPanel, null, h("button", { "data-wk": "onlineoff", "data-on": on ? "1" : "0", onClick: flip, className: "w-full flex items-center justify-between active:opacity-70", style: { gap: 10, textAlign: "left" } },
+    h("span", { style: { flex: 1, minWidth: 0 } },
+      h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "线上：无（只发不回）"),
+      h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 3 } }, "打开后单聊、群聊发出去的话照常落下，TA 不回、也不主动来找；线路坏了、想先停一停时用。后台照常跑，要停后台去下面「后台任务模型」选无。")),
+    h("div", { style: { flexShrink: 0, width: 40, height: 23, borderRadius: 999, padding: 2, background: on ? t.ink : t.line } },
+      h("div", { style: { width: 19, height: 19, borderRadius: 999, background: "#fff", transform: on ? "translateX(17px)" : "translateX(0)", transition: "transform .2s" } }))));
+}
 function ApiConfig({
   profiles = [],
   activeId,
@@ -8250,7 +8261,9 @@ function ApiConfig({
           p.id === activeId
             ? h("span", { style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: t.bg2, background: t.ink, borderRadius: 999, padding: "2px 8px" } }, "主用中")
             : h("button", { onClick: e => { e.stopPropagation(); onSave(tidy(list), p.id); toast && toast("这条现在是线上主 API 了"); }, className: "active:opacity-60", style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: t.sub, border: "1px solid " + t.line, borderRadius: 999, padding: "2px 8px", background: "transparent" } }, "设为主用"))))),
-    routeBox("线下与创作模型", "单人/群线下、小游戏、日记、同人文与穿越互动统一从这里选，不再绑在某一张 API 编辑卡里。", offlineApiId, onSetOfflineApi, "跟随线上主模型"),
+    // 线上、线下也能选「无」（她 2026-12-04，选 A）：线上是另存的开关（不动当前线路，后台没单挑时照旧跟着它跑）；线下就是这一格的「无」
+    h(OnlineOffRow, null),
+    routeBox("线下与创作模型", "单人/群线下、小游戏、日记、同人文与穿越互动统一从这里选，不再绑在某一张 API 编辑卡里。选「无」线下先不演，小游戏改跟线上。", offlineApiId, onSetOfflineApi, "跟随线上主模型", "无（线下先不演）"),
     // ⚠️「Ta 眼里」这一句不许省（她 2026-09-11 报「来来回回修了那么多次都当天好了以后又不行了」）：
     //   v64.43 起【建卡和复看】也走这条线，可这一栏的说明还停在「记忆、日程、钱包、便签」，
     //   于是她照着说明把它指去便宜线路，顺手也把「Ta 眼里」指过去了——而她无从知道。
