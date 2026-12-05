@@ -678,6 +678,22 @@ const SCREEN_NOTE = {
   thread: "线下浮层、聊天设置也算这一页", gthread: "群线下浮层、群设置也算这一页",
   messages: "聊天 / 通讯录 / 朋友圈 / 我 四栏都算"
 };
+// 贴进来／挑进来的这一份是 CSS，还是一份美化包（JSON）？
+//   原来这道认法手写在 components.js 的「导入美化」里（群里 2026-10-29 截图：贴的是 CSS）。
+//   她 2026-12-05：「CSS 聊天美化导入主题那里失败能不能单独加一个报错告诉她们去哪儿导入，
+//   每次都在问」——于是导入主题包、导入气泡那两处也要认，认法只许有这一份。
+//   CSS 起头是选择器、@ 规则或注释，身子里有「{ … : … }」。
+//   ⚠️不能只看头一个字是不是 {［：属性选择器 `[data-wk="bubble"]{…}` 也从 [ 起头，
+//   跟 JSON 数组撞了。所以从 {［起头的那些再问一句：像不像一份 JSON。
+const looksLikeCSS = s => {
+  const v = String(s || "").trim();
+  if (!v) return false;
+  if (v[0] === "{" || v[0] === "[") {
+    if (/"\s*:/.test(v)) return false;               // 有「"键":」的样子，哪怕这份包是截断的也不当 CSS
+    try { JSON.parse(v); return false; } catch (_) {}
+  }
+  return /\{[^{}]*:[^{}]*(;|\})/.test(v) || /^(\/\*|@media|@import|@font-face|@keyframes|@supports|:root|html|body|\.|#|\[)/.test(v);
+};
 const SCREEN_ZH = {
   home: "主屏", messages: "消息",
   thread: "单聊", gthread: "群聊", space: "频道空间",

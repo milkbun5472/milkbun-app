@@ -433,7 +433,7 @@ function ChatLookPack({ getLook, onApply, fileBase, group }) {
     catch (e) {
       // 贴进来的是一段 CSS、不是美化文件（群里 2026-10-29 截图）：那就是要写进「只给 TA 写 CSS」那格——接在原来的后面，原来的不丢
       const css = String(txt || "").trim();
-      if (!/^[\[{]/.test(css) && /\{[^{}]*:[^{}]*\}/.test(css)) {
+      if (looksLikeCSS(css)) {
         const cur = getLook() || {}, old = String(cur.customCSS || "").trim();
         onApply(Object.assign({}, cur, { customCSS: old ? old + "\n\n" + css : css }));
         toast("这是一段 CSS，已经放进下面「" + (group ? "只给这个群写 CSS" : "只给 TA 写 CSS") + "」那格" + (old ? "（接在原来的后面）" : "") + "；看看效果，满意再点右上角 ✓ 保存");
