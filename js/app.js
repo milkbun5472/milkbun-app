@@ -35158,18 +35158,52 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 情侣空间·甜蜜值每日打卡：每天一次，随机 +0.1~1。
   // v62.09：打卡原来纯装饰、哪儿都不接——现在那一下顺手攒抽卡点数（GachaKit 的 sweet 档）。
   // 判断挪到 updater 外面：toast/攒点是副作用，不该塞在 setState updater 里（严格模式会跑两遍）。
+  // 两个人的打卡（她 2026-12-05「希望对方也能打卡／也记得回家」）：TA 那一格照【真发生的事】算，不花调用——
+  //   那天 TA 在私聊里跟你说过话（回你、主动来找）或线下见过面，就算来过，时间记最早那一下；一天没理你就是没来。
+  //   你的打卡现在每天都记（days），才数得出「连着几天两个人都来了」；老存档只有 last，从那天往后数
+  const hisVisitDays = cid => {
+    const out = {};
+    const take = m => { if (!m || !m.ts || m.recalled || m.kind === "system" || m.systemFailure || isOocMsg(m)) return; if (m.role !== "assistant" && m.role !== "char") return;
+      const k = ymd(new Date(m.ts)); if (!out[k] || m.ts < out[k]) out[k] = m.ts; };
+    ((chatsRef.current || {})[cid] || []).forEach(take);
+    ((offlinesRef.current || {})[cid] || []).forEach(sess => ((sess && sess.msgs) || []).forEach(take));
+    return out;
+  };
+  const sweetDuoOf = cid => {
+    const box = (loadJSON("x_coupleSweet", {}) || {})[cid] || {};
+    const mine = new Set((Array.isArray(box.days) ? box.days : []).concat(box.last ? [box.last] : []));
+    const his = hisVisitDays(cid), today = ymd(new Date());
+    let streak = 0; const d = new Date();
+    if (!(mine.has(today) && his[today])) d.setDate(d.getDate() - 1);   // 今天还没凑齐，就从昨天往回数
+    for (let n = 0; n < 400; n++) { const k = ymd(d); if (mine.has(k) && his[k]) { streak++; d.setDate(d.getDate() - 1); } else break; }
+    return { meToday: mine.has(today), hisTs: his[today] || 0, streak, bothToday: mine.has(today) && !!his[today] };
+  };
+  // 两个人都来了那天额外 +0.5：谁后到谁补上（她点打卡时 TA 已经来过／TA 后来才来、她打开空间时看见）。一天只给一次
+  const settleSweetBoth = cid => {
+    const today = ymd(new Date()), box = loadJSON("x_coupleSweet", {}), cur = box[cid] || { value: 0, last: null };
+    if (cur.both === today) return false;
+    const duo = sweetDuoOf(cid); if (!duo.bothToday) return false;
+    const n = { ...box, [cid]: { ...cur, value: Math.round(((cur.value || 0) + 0.5) * 10) / 10, both: today } };
+    saveJSON("x_coupleSweet", n); setCoupleSweet(n);
+    return true;
+  };
+  // 情侣空间·甜蜜值每日打卡：每天一次，随机 +0.1~1。
+  // v62.09：打卡原来纯装饰、哪儿都不接——现在那一下顺手攒抽卡点数（GachaKit 的 sweet 档）。
+  // 判断挪到 updater 外面：toast/攒点是副作用，不该塞在 setState updater 里（严格模式会跑两遍）。
   const checkinSweet = char => {
     const today = ymd(new Date());
     const box = loadJSON("x_coupleSweet", {});
     const cur = box[char.id] || { value: 0, last: null };
     if (cur.last === today) { toast("今天已经打过甜蜜卡啦 💗"); return; }
     const add = Math.round((0.1 + Math.random() * 0.9) * 10) / 10;
-    const n = { ...box, [char.id]: { value: Math.round((cur.value + add) * 10) / 10, last: today } };
+    const days = (Array.isArray(cur.days) ? cur.days : (cur.last ? [cur.last] : [])).filter(x => x !== today).concat([today]).slice(-400);
+    const n = { ...box, [char.id]: { ...cur, value: Math.round((cur.value + add) * 10) / 10, last: today, days } };
     saveJSON("x_coupleSweet", n);
     setCoupleSweet(n);
+    const both = settleSweetBoth(char.id);
     const got = gachaEarn(char.id, "sweet");
     if (typeof stampGain === "function") stampGain("sweet");
-    toast("甜蜜值 +" + add + " 💗" + (got ? "　抽卡点数 +" + got : "") + (window.StampsCore ? "　邮资 +" + window.StampsCore.GAIN.sweet[0] + "　印泥 +" + window.StampsCore.GAIN.sweet[1] : ""));
+    toast("甜蜜值 +" + add + (both ? "　你俩今天都来了，再 +0.5" : "") + " 💗" + (got ? "　抽卡点数 +" + got : "") + (window.StampsCore ? "　邮资 +" + window.StampsCore.GAIN.sweet[0] + "　印泥 +" + window.StampsCore.GAIN.sweet[1] : ""));
   };
   // 一起听（展示型）：改数据统一走 saveListen；图片经 resizeImageFile 缩小再存
   const saveListen = updater => {
@@ -40350,7 +40384,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onSaveLetterCfg: saveLetterCfg,
     letterGen: gen.coupleLetter,
     coupleSweet: coupleSweet,
-    onCheckinSweet: checkinSweet,
+    onCheckinSweet: checkinSweet, sweetDuoOf: sweetDuoOf, onSettleSweetBoth: settleSweetBoth,
     coupleDrawer: coupleDrawer,
     coupleFirstsOf: coupleFirstsFor, onSetFirstAt: setCoupleFirstAt,
     myCloset: myCloset,
