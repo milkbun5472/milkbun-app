@@ -41383,6 +41383,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     userName: userName(profile),
     callIn: radioCallIn,
     gen: radioGen,
+    // 发到聊天里（她 2026-12-05）：一张电台卡进 TA 的私聊，算她发的；TA 什么时候回由她在聊天里点（不当场替 TA 开口）
+    onShare: (c, r) => {
+      if (!c || !r) return;
+      const body = "〔" + userName(profileFor(c.id)) + "把一期电台发给你听：「" + r.showName + "」（" + r.type + "，" + r.hosts.join("、") + " 主持）的《" + r.title + "》〕" +
+        (r.songs.length ? "放了：" + r.songs.join("、") + "。" : "") + (r.lines.length ? "开头是这样的——\n" + r.lines.join("\n") : "");
+      pChat(c.id, p => [...p, { role: "user", kind: "radioshare", content: body.slice(0, 900), ts: Date.now(), radio: r }]);
+      toast("发给 " + (c.remark || c.name) + " 了");
+    },
     onBack: () => setScreen("home")
   });else if (screen === "biece") body = h(window.BieceApp, {
     // 别册（她 2026-12-05）：角色执笔写一篇番外。走 runProbe 的 voice＋prose：人设全文、反八股整份带上

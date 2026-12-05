@@ -66,6 +66,8 @@
       ctx.private ? "【私人点播】这一期不对外播，只放给" + me + "一个人听，主持知道这一点：从头到尾是对着她说话，用跟她之间的那种口气，可以说只跟她说的话；没有别的听众，没有来信，不提「听众朋友们」。" +
         (mail.length ? "\n她点了这一期：\n" + mail.map(m => "· " + S(m.text)).join("\n") + "\n照她点的来，开头先接住她点的这句。" : "\n她没说要听什么，主持自己挑想放给她听的、想跟她说的。") :
       "【" + me + "也在收听】" + (mail.length ? "她这期投了信，务必念到、认真回：\n" + mail.map(m => "· " + S(m.text)).join("\n") : "她没投信；主持可以随口提到她，也可以不提。"),
+      // 节目记得自己的历史（她 2026-12-05）：往期留下的梗、打过电话的人、没说完的话，这一期可以接着用
+      (show.notes || []).length ? "【往期留下的，可以接着用（自然地接，不必每条都提）】\n" + show.notes.slice(-12).map(x => "· " + x).join("\n") : "",
       ctx.prevTitles && ctx.prevTitles.length ? "【往期】这档节目播过：" + ctx.prevTitles.join("；") + "。可以接着往期的话头，别重复同一套开场。" : "",
       "【这是一档真在播的节目】主持的话是对着麦克风说出口的：口语、有停顿、会口误会笑场，别写成散文或旁白；不要写舞台说明和动作描写。",
       // 插播来电（她 2026-12-05）：来听的人和／或陌生人打进来，跟主持你一句我一句；私人点播没有来电
@@ -75,7 +77,7 @@
         "电话是真的在对话：可以打断、跑题、沉默、挂得突然；三到八个来回。" : "",
       "【一期的结构】按播出顺序给出 segs：open（开场）→ 若干 talk（串场）、song（放一首歌）、letter（读一封来信并回应）交替" + (callsOn(show) && !ctx.private && !ctx.request ? "，中间插 call（来电）" : "") + " → close（收尾）。" +
         "歌 " + (ctx.songN || 4) + " 首左右，挑真实存在、主流平台搜得到的歌，跟节目" + (ctx.private ? "和她对得上；这一期没有 letter 段。" : "和来信对得上；来信 " + (ctx.letterN || 2) + " 封以上。") + "整期主持说的话加起来 " + (ctx.words || 2500) + " 字上下。",
-      "【交出来的东西】title：这一期的标题；segs：数组，每段 {kind, who, text, from, song}。" +
+      "【交出来的东西】title：这一期的标题；notes：这一期留下、以后几期可以接着用的东西（新出的梗、打过电话的人和他的事、说好下次再聊的话），0 到 3 条，每条一句；segs：数组，每段 {kind, who, text, from, song}。" +
         "kind 是 open/talk/song/letter/close；who 是这段谁在说（主持的名字，几位一起说就分成几段）；text 是说出口的话（song 段写主持报歌那一两句）；" +
         "letter 段的 from 是写信人的署名，letter 段的 text 先原样写出信的内容，再写主持的回应，用一行「——」隔开；song 段的 song 是 {title, artist}；call 段的 from 是来电人的称呼，lines 是这通电话按顺序的每一句 [{who, text}]，who 写主持的名字或来电人的称呼。"
     ].filter(Boolean).join("\n\n");
@@ -95,7 +97,7 @@
     ].filter(Boolean).join("\n\n");
   }
   const CALL_SCHEMA = "{\"lines\":[{\"who\":\"主持名\",\"text\":\"这一句\"}]}";
-  const SCHEMA = "{\"title\":\"这一期的标题\",\"segs\":[{\"kind\":\"open|talk|song|letter|call|close\",\"who\":\"主持名\",\"text\":\"说出口的话\",\"from\":\"来信署名（letter 才有）\",\"song\":{\"title\":\"歌名\",\"artist\":\"歌手\"},\"lines\":[{\"who\":\"谁\",\"text\":\"这一句\"}]}]}";
+  const SCHEMA = "{\"title\":\"这一期的标题\",\"notes\":[\"留给以后几期的一句\"],\"segs\":[{\"kind\":\"open|talk|song|letter|call|close\",\"who\":\"主持名\",\"text\":\"说出口的话\",\"from\":\"来信署名（letter 才有）\",\"song\":{\"title\":\"歌名\",\"artist\":\"歌手\"},\"lines\":[{\"who\":\"谁\",\"text\":\"这一句\"}]}]}";
 
   // 录一期：先落「正在录」，写完把每首歌搜成真曲再回填。离开页面照样录完
   async function record(show, gen, findSong, opt) {
@@ -122,6 +124,8 @@
         if (seg.text || seg.want) segs.push(seg);
       }
       patchEp(id, () => ({ status: "done", title: S(out.title).slice(0, 40) || "这一期", segs }));
+      const notes = (Array.isArray(out.notes) ? out.notes : []).map(x => S(x).slice(0, 80)).filter(Boolean).slice(0, 3);
+      if (notes.length) patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { notes: (x.notes || []).concat(notes).slice(-15) }) : x) }));
       return true;
     } catch (e) {
       patchEp(id, () => ({ status: "fail", err: String((e && e.message) || e).slice(0, 120) }));
@@ -145,14 +149,14 @@
     const [view, setView] = useState({ v: "list" });   // list | edit | show | ep
     const d = load();
     const charOf = id => chars.find(c => c.id === id);
-    const back = () => { if (view.v === "ep") { const e = d.eps.find(x => x.id === view.id); setView(view.from === "fav" ? { v: "fav" } : e ? { v: "show", id: e.showId } : { v: "list" }); } else if (view.v !== "list") setView({ v: "list" }); else props.onBack && props.onBack(); };
+    const back = () => { if (view.v === "ep") { const e = d.eps.find(x => x.id === view.id); setView(view.from === "fav" ? { v: "fav" } : view.from === "home" ? { v: "list" } : e ? { v: "show", id: e.showId } : { v: "list" }); } else if (view.v !== "list") setView({ v: "list" }); else props.onBack && props.onBack(); };
     const page = (part, title, body, right) => h("div", { "data-wk": "radiopage", "data-part": part, className: "h-full flex flex-col", style: { background: RT.bg } },
       h(Head, { zh: title, onBack: back, right, bg: RT.bg, ink: RT.ink }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-14" }, body));
     if (view.v === "edit") return page("edit", view.id ? "改节目" : "开一档节目", h(ShowEdit, { chars, show: d.shows.find(s => s.id === view.id), onDone: id => setView(id ? { v: "show", id } : { v: "list" }) }));
     if (view.v === "show") { const show = d.shows.find(s => s.id === view.id); if (show) return page("show", "", h(ShowPage, { show, chars, charOf, props, eps: d.eps.filter(e => e.showId === show.id), onEp: id => setView({ v: "ep", id }) }),
       h("button", { "data-wk": "radioeditbtn", onClick: () => setView({ v: "edit", id: show.id }), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: F_BODY, fontSize: fs(13), color: RT.ink } }, "改")); }
     if (view.v === "ep") { const ep = d.eps.find(e => e.id === view.id), show = ep && d.shows.find(s => s.id === ep.showId); if (ep && show) return h(EpPage, { key: ep.id + "@" + (view.at || 0), ep, show, charOf, props, onBack: back, at: view.at }); }
-    if (view.v === "fav") return h(FavPage, { d, charOf, props, onBack: back, onEp: (id, at) => setView({ v: "ep", id, at, from: "fav" }) });
+    if (view.v === "fav") return h(FavPage, { d, charOf, props, tab0: view.tab, onBack: back, onEp: (id, at) => setView({ v: "ep", id, at, from: "fav" }) });
     // ── 发现：最近播过、我的节目 ──
     const recent = d.eps.filter(e => e.status === "done" && d.shows.some(s => s.id === e.showId)).slice(0, 8);
     const sec = (zh, right) => h("div", { className: "flex items-baseline justify-between", style: { marginTop: 26, marginBottom: 12 } },
@@ -167,13 +171,26 @@
             return h("button", { key: e.id, "data-wk": "radiorecent", onClick: () => setView({ v: "ep", id: e.id }), className: "active:opacity-80", style: { flexShrink: 0, width: 96, textAlign: "left" } },
               h(Tile, { show: s, charOf, size: 96, img: e.img }),
               h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.ink, marginTop: 6, lineHeight: 1.35, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, tx(e.title || s.name))); }))) : null,
-        // 我的收藏（她 2026-12-05）：收藏的期、收藏的段、放过的歌
-        (() => { const f = favOf(d), nSong = allSongs(d).length; if (!f.eps.length && !f.segs.length && !nSong) return null;
-          return h("button", { "data-wk": "radiofav", onClick: () => setView({ v: "fav" }), className: "w-full flex items-center active:opacity-70", style: { gap: 12, marginTop: 22, padding: "14px 14px", borderRadius: 16, background: RT.card, boxShadow: "inset 0 0 0 1px " + RT.line, textAlign: "left" } },
-            h("span", { style: { color: "#e0a93b" } }, IcStar(22, true)),
-            h("span", { className: "flex-1 min-w-0" }, h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: fs(15), color: RT.ink, fontWeight: 600 } }, "我的收藏"),
-              h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 2 } }, f.eps.length + " 期 · " + f.segs.length + " 段 · 放过 " + nSong + " 首歌")),
-            h("span", { style: { color: RT.fog } }, IcNext(14))); })(),
+        // 我的收藏（她 2026-12-05「做成这种方的，每个收藏的单独一个」）：收藏的每一期、每一段各一格；放过的歌一格；点「全部」进收藏页
+        (() => { const f = favOf(d), songs = allSongs(d);
+          const items = f.eps.map(id => { const e = d.eps.find(x => x.id === id); return e ? { k: "e" + id, e, i: 0 } : null; })
+            .concat(f.segs.map(key => { const [eid, sid] = key.split("|"), e = d.eps.find(x => x.id === eid), i = e ? (e.segs || []).findIndex(x => x.id === sid) : -1; return i >= 0 ? { k: "s" + key, e, i, x: e.segs[i] } : null; })).filter(Boolean);
+          if (!items.length && !songs.length) return null;
+          const cap = (top, sub) => h(React.Fragment, null, h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.ink, marginTop: 6, lineHeight: 1.35, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, top),
+            sub ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: RT.fog, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, sub) : null);
+          return h(React.Fragment, null, sec("我的收藏", h("button", { "data-wk": "radiofav", onClick: () => setView({ v: "fav" }), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog } }, "全部")),
+            h("div", { className: "flex overflow-x-auto", style: { gap: 12, margin: "0 -20px", padding: "0 20px 4px" } },
+              items.map(it => { const s0 = d.shows.find(x => x.id === it.e.showId), [c1, c2] = toneOf(s0);
+                return h("button", { key: it.k, "data-wk": "radiofavtile", "data-kind": it.x ? it.x.kind : "ep", onClick: () => setView({ v: "ep", id: it.e.id, at: it.i, from: "home" }), className: "active:opacity-80", style: { flexShrink: 0, width: 96, textAlign: "left" } },
+                  it.x ? h("div", { style: { position: "relative", width: 96, height: 96, borderRadius: 16, overflow: "hidden", background: "linear-gradient(150deg," + c1 + "," + c2 + ")", boxShadow: "0 6px 14px -8px rgba(0,0,0,.45)", padding: "10px 10px 8px", display: "flex", flexDirection: "column", color: "#fff" } },
+                      h("span", { style: { opacity: .85 } }, kindIcon(it.x.kind, 16)),
+                      h("span", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: fs(11), lineHeight: 1.4, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } },
+                        it.x.kind === "song" ? ((it.x.song || it.x.want || {}).title || "") : tx(String(it.x.text || "").replace(/\n?——\n?/, " "))))
+                    : h(Tile, { show: s0, charOf, size: 96, img: it.e.img }),
+                  cap(it.x ? (it.x.kind === "call" ? "来电 · " + (it.x.from || "") : it.x.kind === "letter" ? "来信 · " + (it.x.from || "") : it.x.kind === "song" ? "一首歌" : it.x.who || "一段") : tx(it.e.title || "这一期"), s0 ? s0.name || "" : "")); }),
+              songs.length ? h("button", { key: "songs", "data-wk": "radiofavtile", "data-kind": "songs", onClick: () => setView({ v: "fav", tab: "songs" }), className: "active:opacity-80", style: { flexShrink: 0, width: 96, textAlign: "left" } },
+                h("div", { style: { width: 96, height: 96, borderRadius: 16, background: "linear-gradient(150deg,#8d969d,#4e5459)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", boxShadow: "0 6px 14px -8px rgba(0,0,0,.45)" } }, IcNote(34)),
+                cap("放过的歌", songs.length + " 首")) : null)); })(),
         sec("我的节目", d.shows.length ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog } }, d.shows.length + " 档") : null),
         h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "16px 12px" } },
           d.shows.map(s => { const n = d.eps.filter(e => e.showId === s.id).length;
@@ -211,8 +228,8 @@
   }
   // 电台放过的歌：从每一期里现数（不另存一份），新的在前，同一首只留一次
   const allSongs = d => { const seen = new Set(), out = []; (d || load()).eps.forEach(e => (e.segs || []).forEach((x, i) => { if (x.kind === "song" && x.song && !seen.has(x.song.id)) { seen.add(x.song.id); out.push({ song: x.song, ep: e, i }); } })); return out; };
-  function FavPage({ d, charOf, props, onBack, onEp }) {
-    const [tab, setTab] = useState("eps");
+  function FavPage({ d, charOf, props, onBack, onEp, tab0 }) {
+    const [tab, setTab] = useState(tab0 || "eps");
     const f = favOf(d), showOf = id => d.shows.find(s => s.id === id);
     const eps = f.eps.map(id => d.eps.find(e => e.id === id)).filter(Boolean);
     const segs = f.segs.map(k => { const [eid, sid] = k.split("|"); const e = d.eps.find(x => x.id === eid); const i = e ? (e.segs || []).findIndex(x => x.id === sid) : -1; return i >= 0 ? { e, i, x: e.segs[i] } : null; }).filter(Boolean);
@@ -426,7 +443,8 @@
     const [auto, setAuto] = useState(false);
     const [flip, setFlip] = useState(false);     // 翻到反面看台词
     const [drawingEp, setDrawingEp] = useState(false);
-    const [myCall, setMyCall] = useState(null);   // 她打进来那一通：{ lines:[{me,who,text}], draft, busy }
+    const [myCall, setMyCall] = useState(null);
+    const [sharing, setSharing] = useState(false);   // 发到聊天：挑发给谁   // 她打进来那一通：{ lines:[{me,who,text}], draft, busy }
     const [list, setList] = useState(false);     // 节目单拉出来
     const autoRef = useRef(false); autoRef.current = auto;
     const songWait = useRef(null);
@@ -572,11 +590,17 @@
         h("div", { className: "flex-1 min-w-0" },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15.5), fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, tx(ep.title || show.name)),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.65)", marginTop: 2 } }, (show.name || "") + " · " + hosts.map(c => c.name).join("、") + " · " + typeOf(show).zh)),
+        props.onShare ? h("button", { "data-wk": "radioshare", onClick: () => setSharing(v => !v), "aria-label": "发到聊天里", className: "active:opacity-60", style: { flexShrink: 0, width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", color: sharing ? "#fff" : "rgba(255,255,255,.75)" } }, IcShare(19)) : null,
         h("button", { "data-wk": "radiofavep", "data-on": favEp(ep.id) ? "1" : "0", onClick: () => flipFav("eps", ep.id), "aria-label": "收藏这一期", className: "active:opacity-60", style: { flexShrink: 0, width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", color: favEp(ep.id) ? "#f2c76b" : "rgba(255,255,255,.75)" } }, IcStar(20, favEp(ep.id))),
         h("button", { "data-wk": "radiodrawep", onClick: () => { if (drawingEp) return; setDrawingEp(true); drawEp(ep, show, hosts).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawingEp(false)); }, className: "active:opacity-60",
           style: { flexShrink: 0, minHeight: 30, padding: "0 10px", borderRadius: 999, background: "rgba(255,255,255,.14)", fontFamily: F_BODY, fontSize: fs(11.5) } }, drawingEp ? "在画…" : ep.img ? "重画这期" : "画这一期"),
         pic ? h("button", { "data-wk": "radioface", onClick: () => patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { face: useImg ? "avatar" : "img" }) : x) })), className: "active:opacity-60",
           style: { flexShrink: 0, minHeight: 30, padding: "0 10px", borderRadius: 999, background: "rgba(255,255,255,.14)", fontFamily: F_BODY, fontSize: fs(11.5) } }, useImg ? "换头像" : "换成图") : null),
+      // 发给谁（她 2026-12-05「发到聊天里」）：点一个人，这一期变成一张卡片进 TA 的私聊；TA 什么时候回由你在聊天里点
+      sharing ? h("div", { "data-wk": "radiosharepick", style: { margin: "12px 14px 0", padding: "12px 12px 10px", borderRadius: 18, background: "rgba(0,0,0,.2)" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.7)", marginBottom: 8 } }, "发给谁听"),
+        h("div", { className: "flex overflow-x-auto", style: { gap: 12, paddingBottom: 2 } }, (props.characters || []).filter(c => c && !c.npc).map(c => h("button", { key: c.id, "data-wk": "radiosharewho", onClick: () => { setSharing(false); props.onShare(c, shareOf(ep, show, hosts)); }, className: "flex flex-col items-center active:opacity-60", style: { flexShrink: 0, width: 52 } },
+          h(Avatar, { character: c, size: 40, radius: 999 }), h("span", { style: { marginTop: 4, maxWidth: 52, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: F_BODY, fontSize: fs(10.5), color: "rgba(255,255,255,.8)" } }, c.name))))) : null,
       myCall ? callPanel() : list ? h("div", { "data-wk": "radiolist", className: "flex-1 overflow-y-auto", style: { margin: "16px 14px 0", padding: "4px 8px", borderRadius: 18, background: "rgba(0,0,0,.18)" } },
         segs.map((x, i) => h("div", { key: x.id || i, className: "flex items-center", style: { borderBottom: "1px solid rgba(255,255,255,.08)" } }, h("button", { "data-wk": "radioseg", "data-kind": x.kind, "data-on": cur === i ? "1" : "0", onClick: () => { playAt(i); setList(false); setFlip(true); }, className: "flex-1 min-w-0 flex active:opacity-70", style: { gap: 10, padding: "11px 6px", textAlign: "left" } },
           h("span", { style: { flexShrink: 0, width: 20, textAlign: "center", fontSize: fs(12), color: cur === i ? "#fff" : "rgba(255,255,255,.45)" } }, kindIcon(x.kind, 16)),
@@ -613,8 +637,13 @@
   const IcTalk = n => svg(["M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm-6 8a6 6 0 0 0 12 0M12 17v4"], n, { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" });
   const OVER_AT = 35;   // 歌放多少秒以后主持接着说
   const IcStar = (n, on) => svg(["M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.6l-5.1 2.6 1-5.6-4.1-4 5.7-.8z"], n, on ? {} : { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinejoin: "round" });
+  const IcShare = n => svg(["M12 3v12M7.5 7.5 12 3l4.5 4.5M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"], n, { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" });
   const IcPhone = n => svg(["M6.6 3.8 9 3.3l1.7 4-1.9 1.3a10.5 10.5 0 0 0 6.6 6.6l1.3-1.9 4 1.7-.5 2.4a2 2 0 0 1-2.2 1.6A16 16 0 0 1 5 5.9a2 2 0 0 1 1.6-2.1z"], n);
   const kindIcon = (k, n) => k === "song" ? IcNote(n) : k === "letter" ? IcMail(n) : k === "call" ? IcPhone(n) : IcTalk(n);
+  // 发到聊天里的那张卡：节目、这一期、谁主持、放了哪几首、开头几句（给 TA 看的那段话也从这儿拼）
+  const shareOf = (ep, show, hosts) => ({ showId: show.id, showName: show.name || "", epId: ep.id, title: ep.title || "", freq: freqOf(show, 0), tone: toneOf(show), img: ep.img || show.img || "", type: typeOf(show).zh,
+    hosts: hosts.map(c => c.name), songs: (ep.segs || []).filter(x => x.kind === "song" && (x.song || x.want)).map(x => (x.song || x.want).title).slice(0, 6),
+    lines: (ep.segs || []).filter(x => x.kind !== "song").slice(0, 4).map(x => (x.kind === "call" ? "来电 " + (x.from || "") : x.kind === "letter" ? "来信 " + (x.from || "") : x.who || "") + "：" + S(x.text).replace(/\n?——\n?/, " ").slice(0, 120)) });
   // 一段拆成一句一句（正面只显示正在念的那一句）
   const sentencesOf = t => String(t || "").replace(/\n?——\n?/g, "\n").split(/(?<=[。！？!?…~～])\s*|\n+/).map(x => x.trim()).filter(Boolean);
   // 底色往下压暗一点（正在播那一页的渐变尾巴）

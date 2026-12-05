@@ -16789,6 +16789,23 @@ function GameShareCard({ m, isU }) {
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: 2, opacity: .85 } }, "彩头" + (g.owes === "ta" ? " · 你欠我的" : g.owes === "me" ? " · 我欠你的" : "")),
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", marginTop: 2 } }, (typeof transShow === "function" ? transShow(g.stake) : g.stake))) : null));
 }
+// 电台发到聊天里的那张卡（她 2026-12-05）：台标色底（画过图就是那张）、节目名、这一期标题、谁主持、放了哪几首。
+//   放在这儿不放 radio.js：电台是点开才装的，聊天里得随时画得出来
+function RadioShareCard({ m }) {
+  const t = useTheme(); const r = (m && m.radio) || {}, tone = Array.isArray(r.tone) ? r.tone : ["#7f95b5", "#4a5568"];
+  const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(r.img || null) : null;
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  return h("div", { "data-wk": "radiosharecard", style: { width: 236, borderRadius: 16, overflow: "hidden", background: t.bg2, border: "1px solid " + t.line } },
+    h("div", { style: { position: "relative", height: 96, background: "linear-gradient(150deg," + tone[0] + "," + tone[1] + ")", color: "#fff", padding: "10px 12px" } },
+      url ? h("img", { src: url, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } }) : null,
+      url ? h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg,transparent 30%,rgba(0,0,0,.55))" } }) : null,
+      h("div", { style: { position: "relative", fontFamily: F_BODY, fontSize: fz(10.5), opacity: .85, letterSpacing: ".08em" } }, "电台 · FM " + (r.freq || "")),
+      h("div", { style: { position: "absolute", left: 12, right: 12, bottom: 9, fontFamily: F_DISPLAY, fontSize: fz(15), fontWeight: 600, lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(r.showName || "") : r.showName))),
+    h("div", { style: { padding: "9px 12px 11px" } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(14), color: t.ink, lineHeight: 1.4 } }, (typeof transShow === "function" ? transShow(r.title || "") : r.title)),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), color: t.fog, marginTop: 3 } }, (r.hosts || []).join("、") + " 主持" + (r.type ? " · " + r.type : "")),
+      (r.songs || []).length ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.sub, marginTop: 5, lineHeight: 1.5 } }, "放了：" + r.songs.slice(0, 4).join("、")) : null));
+}
 function shareCardOf(kind) {
   if (kind === "forumshare") return ForumShareCard;
   if (kind === "ficshare") return FicShareCard;
@@ -16802,6 +16819,7 @@ function shareCardOf(kind) {
   if (kind === "astroshare") return window.AstroSignCard || null;
   if (kind === "dishshare") return window.DishShareCard || null;   // 冰箱里 TA 做的菜（js/fridge.js）
   if (kind === "fridgeshare") return window.FridgeShareCard || null;   // 把冰箱发给 TA 看（js/fridge.js）
+  if (kind === "radioshare") return RadioShareCard;   // 电台的一期（js/radio.js 发的，卡在这里画）
   if (kind === "zyshare" || kind === "zyask" || kind === "zygroup") return window.ZhaoyingCard || null;
   if (kind === "liveshare") return window.LiveShareCard || null;
   if (kind === "gachashare") return GachaShareCard;   // TA替她扳的那一发（抽卡）

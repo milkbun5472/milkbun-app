@@ -66,5 +66,13 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(K.allSongs().some(x => x.song.id === "sgr_1"), "放过的歌从每一期里数出来");
   // 定时开播
   assert.ok(/const maybeRadioSched = async/.test(app) && /autoRefreshOn\("radioSched"\)/.test(app) && /id: "radioSched"/.test(src("js/auto-refresh-policy.js")), "定时开播过总闸");
+  // 节目记得自己的历史、收藏方块、发到聊天（她 2026-12-05）
+  const nsh = { id: "sh9", name: "史", hosts: ["a"], type: "talk", notes: ["上周的出租车司机说还会打来"] };
+  assert.ok(/往期留下的/.test(K.instruction(nsh, { hosts: [{ name: "A" }] })) && /上周的出租车司机/.test(K.instruction(nsh, { hosts: [{ name: "A" }] })) && /"notes"/.test(K.SCHEMA), "往期留下的带进来，这一期也交出留给以后的");
+  K.save(Object.assign(K.load(), { shows: K.load().shows.concat([nsh]) }));
+  await K.record(nsh, async () => ({ title: "x", notes: ["新梗：机房猫"], segs: [{ kind: "open", who: "A", text: "嗨" }] }), null);
+  assert.ok(K.load().shows.find(x => x.id === "sh9").notes.includes("新梗：机房猫"), "这一期留下的记到节目上");
+  assert.ok(/"data-wk": "radiofavtile"/.test(RS), "收藏一个一格");
+  assert.ok(/kind === "radioshare"\) return RadioShareCard/.test(src("js/components.js")) && /kind: "radioshare"/.test(app), "发到聊天：卡片在 components 里画（电台是懒装的）");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
