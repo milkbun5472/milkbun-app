@@ -6,24 +6,70 @@
 // 跟别处的分别：文章 app 是「刷」（一群陌生作者写一堆）；卡池番外挂在卡上要券；小剧场是一拍一拍演。
 // 这里是【她点的、角色自己写的、她收着的】。
 //
-// 存档：x_biece（大仓库，saveJSON 自己进 IDB）；没写完的草稿 x_bieceDraft（失焦/离开时存，不在每个字上存）。
+// 第二版（她 2026-12-05「再有设计感一点，可以选纸和字体；读的是全屏不要有框；越来越长往后很难翻；能设置文风和预设」）：
+//   · 架子：一本本小册子封面，两列，按月分组（最近那个月摊开，往前的折着），顶上能搜。
+//   · 读：整页就是那张纸，没有卡片框；右上「Aa」换纸、换字体、调字号，记在 x_bieceCfg。
+//   · 文风：文风预设台（StylePresets）里搭好的直接勾；也能在这里自己写几段文风存着。
+//   · 预设：写一篇那页整套选项（谁写、谁出场、梗、背景、视角、字数、文风……）存成一套，下次一点就填好。
+//
+// 存档：x_biece（一篇篇）、x_bieceCfg（纸、字体、字号、自己的文风、预设）、x_bieceDraft（没写完的那页，失焦/离开时存）。
 // 模型调用在 app.js（props.gen），这里只管料、页面和存档。
 (function () {
   const h = React.createElement, useState = React.useState, useEffect = React.useEffect, useRef = React.useRef;
-  const KEY = "x_biece", DRAFT = "x_bieceDraft";
+  const KEY = "x_biece", DRAFT = "x_bieceDraft", CFG = "x_bieceCfg";
   const PROMPT_MAX = 20000;   // 梗本身要能放几千字的设定（她 2026-12-05）
   const LEN_MIN = 300, LEN_MAX = 20000;
   const clampLen = n => Math.max(LEN_MIN, Math.min(LEN_MAX, Math.round(Number(n) || 4000)));
-  const LENS = [{ k: 2000, zh: "两千字上下" }, { k: 4000, zh: "四千字上下" }, { k: 8000, zh: "八千字上下" }];
+  const LENS = [{ k: 2000, zh: "两千" }, { k: 4000, zh: "四千" }, { k: 8000, zh: "八千" }];
   const POVS = [{ k: "char", zh: "TA 的第一人称" }, { k: "me", zh: "你的第一人称" }, { k: "third", zh: "第三人称" }];
+  // 纸：底色、字色、淡字色、纹理（读的那一页整页铺满；架子上的封面标签也用它）
+  const PAPERS = [
+    { k: "cream", zh: "米白", bg: "#fbf7ef", ink: "#3f352d", fog: "#a3958a", tex: "" },
+    { k: "lined", zh: "横格", bg: "#fdfbf6", ink: "#39332c", fog: "#a39a8c", tex: "repeating-linear-gradient(180deg, transparent 0 calc(2em - 1px), rgba(150,170,190,.28) calc(2em - 1px) 2em)" },
+    { k: "grid", zh: "稿纸", bg: "#fffdf6", ink: "#3b3229", fog: "#b19a86", tex: "linear-gradient(90deg, rgba(200,120,100,.13) 1px, transparent 1px) 0 0 / 1.4em 1.4em, linear-gradient(180deg, rgba(200,120,100,.13) 1px, transparent 1px) 0 0 / 1.4em 1.4em" },
+    { k: "kraft", zh: "牛皮", bg: "#e7d8bd", ink: "#45351f", fog: "#8f7a5c", tex: "radial-gradient(rgba(120,90,50,.10) 1px, transparent 1.4px) 0 0 / 7px 7px" },
+    { k: "rose", zh: "樱色信笺", bg: "#fbefee", ink: "#57393e", fog: "#b48f95", tex: "" },
+    { k: "sage", zh: "竹青", bg: "#edf1e8", ink: "#33402e", fog: "#8a9a84", tex: "" },
+    { k: "night", zh: "夜读", bg: "#1f1e1b", ink: "#ddd5c6", fog: "#8a8274", tex: "" }
+  ];
+  const paperOf = k => PAPERS.find(p => p.k === k) || PAPERS[0];
+  const SIZES = [14, 15, 16, 17, 18, 20];
   const S = v => String(v == null ? "" : v).trim();
-  const uid = () => "bc_" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+  const uid = p => (p || "bc_") + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const tx = v => (typeof transShow === "function" ? transShow(v) : v);
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
-  const load = () => { const v = typeof loadJSON === "function" ? loadJSON(KEY, []) : []; return Array.isArray(v) ? v : []; };
-  const save = list => { try { saveJSON(KEY, list); } catch (e) {} try { window.dispatchEvent(new CustomEvent("biece-changed")); } catch (e) {} };
+  const lj = (k, fb) => (typeof loadJSON === "function" ? loadJSON(k, fb) : fb);
+  const load = () => { const v = lj(KEY, []); return Array.isArray(v) ? v : []; };
+  const ping = () => { try { window.dispatchEvent(new CustomEvent("biece-changed")); } catch (e) {} };
+  const save = list => { try { saveJSON(KEY, list); } catch (e) {} ping(); };
   const patchOne = (id, fn) => save(load().map(x => x.id === id ? Object.assign({}, x, fn(x) || {}) : x));
-  const dayOf = ts => { const d = new Date(ts || 0); return d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate(); };
+  const cfgOf = () => Object.assign({ paper: "cream", font: "", size: 16, styles: [], presets: [] }, lj(CFG, null) || {});
+  const setCfg = p => { try { saveJSON(CFG, Object.assign(cfgOf(), p)); } catch (e) {} ping(); };
+  const dayOf = ts => { const d = new Date(ts || 0); return (d.getMonth() + 1) + "." + d.getDate(); };
+  const monthOf = ts => { const d = new Date(ts || 0); return d.getFullYear() + " 年 " + (d.getMonth() + 1) + " 月"; };
+
+  // ── 字体：名单只问 FontChoice 要（one-public-mechanism）；要下载的那几支挑到了才去拉 ──
+  const faces = () => ((window.FontChoice && window.FontChoice.FACES) || []).filter(f => f.key);
+  const fontStack = k => { const f = faces().find(x => x.key === k); return f ? f.stack : ""; };
+  const pulled = {};
+  function ensureFont(k) {
+    const f = faces().find(x => x.key === k);
+    if (!f || !f.google || pulled[k] || typeof document === "undefined") return;
+    pulled[k] = 1;
+    try { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=" + f.google + "&display=swap"; document.head.appendChild(l); } catch (e) {}
+  }
+
+  // ── 文风：文风预设台里搭好的 + 这里自己写的 ──
+  function styleChoices() {
+    const SP = window.StylePresets;
+    const lab = SP && SP.list ? (SP.list() || []).map(p => { const text = SP.textFor(p, "fanfic", {}); return text ? { id: "preset:" + p.id, name: p.name || "预设", text, lab: true } : null; }).filter(Boolean) : [];
+    return (cfgOf().styles || []).map(s => ({ id: s.id, name: s.name, text: s.text })).concat(lab);
+  }
+  function styleText(ids) {
+    const all = styleChoices(), txt = (ids || []).map(id => (all.find(s => s.id === id) || {}).text).filter(Boolean).join("\n\n");
+    if (!txt) return "";
+    return window.StylePresets && window.StylePresets.wrap ? window.StylePresets.wrap(txt) : "【文风】\n" + txt;
+  }
 
   // ── 给执笔的那位的任务说明（人设、心情、反八股由 runProbe 那边整份带上；这里只说这一次写什么）──
   function instruction(st, ctx) {
@@ -35,7 +81,8 @@
       "【她给的梗和设定（照这个写，设定里写明的规则一律守住）】\n" + S(st.prompt || "没有指定，你自己挑一个你想写给她看的。"),
       st.setting ? "【世界／背景】" + S(st.setting) : "",
       "【出场的人】" + (st.withMe ? me + "（就是她本人）、" : "") + w + (cast ? "\n" + cast : ""),
-      "【写法】" + pov + "叙述；一篇写完、有头有尾，不要写成连载开头；约 " + st.len + " 字，宁可写足也别草草收尾。分段写，段与段之间空一行。",
+      "【写法】" + pov + "叙述；一篇写完、有头有尾，不要写成连载开头；约 " + clampLen(st.len) + " 字，宁可写足也别草草收尾。分段写，段与段之间空一行。",
+      styleText(st.styleIds),
       "【交出来的东西】title：这篇的题目（自己起）；body：正文全文；gist：一句话说这篇写了什么（不超过 60 字，给以后的你自己看）。"
     ].filter(Boolean).join("\n\n");
   }
@@ -59,6 +106,9 @@
     }
   }
 
+  // 封面的颜色：一组压低了的色，按篇轮着来
+  const COVERS = [["#b77a74", "#f6e9e3"], ["#7d9579", "#eef2ea"], ["#b8955a", "#f7eedd"], ["#7a8bae", "#ebeff7"], ["#a284a7", "#f3ecf4"], ["#6f9895", "#e8f1f0"], ["#8b7769", "#f2ece6"]];
+
   function Biece(props) {
     const t = useTheme();
     const chars = (props.characters || []).filter(c => c && !c.npc);
@@ -66,68 +116,89 @@
     useEffect(() => { const on = () => tick(x => x + 1); window.addEventListener("biece-changed", on); return () => window.removeEventListener("biece-changed", on); }, []);
     const [view, setView] = useState("shelf");   // shelf | new | read
     const [openId, setOpenId] = useState("");
-    const [who, setWho] = useState("");          // 架子上只看谁执笔的
+    const [who, setWho] = useState("");
+    const [q, setQ] = useState("");
+    const [openM, setOpenM] = useState({});
     const list = load();
     const charOf = id => chars.find(c => c.id === id);
     const back = () => { if (view !== "shelf") { setView("shelf"); setOpenId(""); } else props.onBack && props.onBack(); };
-    const page = (title, body, right) => h("div", { "data-wk": "biecepage", "data-part": view, className: "h-full flex flex-col", style: { background: t.bg } },
-      h(Head, { zh: title, onBack: back, right }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-12" }, body));
-    if (view === "new") return page("写一篇", h(Compose, { t, chars, props, onDone: id => { setOpenId(id); setView("read"); } }));
-    if (view === "read") { const st = list.find(x => x.id === openId); if (st) return page(st.title || "正在写", h(Reader, { t, st, writer: charOf(st.writerId), props, onGone: () => setView("shelf") })); }
-    const shown = list.filter(x => !who || x.writerId === who);
-    const writers = chars.filter(c => list.some(x => x.writerId === c.id));
-    return page("别册", h(React.Fragment, null,
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, lineHeight: 1.7, marginTop: 6 } }, "正文之外的另一种你们。给一个梗，让 TA 亲手写一篇。"),
-      // 谁写的：一排头像，点了只看 TA 的；再点一下回到全部
-      writers.length > 1 ? h("div", { className: "flex overflow-x-auto", style: { gap: 12, marginTop: 14, paddingBottom: 2 } },
-        writers.map(c => h("button", { key: c.id, "data-wk": "biecewho", "data-on": who === c.id ? "1" : "0", onClick: () => setWho(w => w === c.id ? "" : c.id), className: "flex flex-col items-center active:opacity-60", style: { flexShrink: 0, width: 52, opacity: !who || who === c.id ? 1 : .4 } },
-          h(Avatar, { character: c, size: 40, radius: 999 }),
-          h("span", { style: { marginTop: 4, maxWidth: 52, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: F_BODY, fontSize: fs(10.5), color: who === c.id ? t.ink : t.sub } }, c.name)))) : null,
-      // 新写一篇：一张空稿纸
-      h("button", { "data-wk": "biecenew", onClick: () => setView("new"), className: "w-full active:opacity-70", style: { marginTop: 16, padding: "18px 16px", borderRadius: 4, border: "1.5px dashed " + t.line, background: "transparent", textAlign: "left", display: "flex", alignItems: "center", gap: 12 } },
-        h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(26), color: t.sub, lineHeight: 1 } }, "＋"),
-        h("span", null, h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: fs(16), color: t.ink } }, "写一篇新的"),
-          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 3 } }, "梗多长都行，几千字的设定也能放"))),
-      !shown.length ? h("div", { style: { padding: "40px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog } }, "还没有番外。") : null,
-      // 一篇一张稿纸：左边一道彩色装订，右上一枚执笔人的小印，题目、一句写了什么、日子
-      shown.map((st, i) => { const c = charOf(st.writerId); const tone = TONES[i % TONES.length];
-        return h("button", { key: st.id, "data-wk": "biecesheet", "data-status": st.status || "done", onClick: () => { setOpenId(st.id); setView("read"); }, className: "w-full active:opacity-80",
-          style: { position: "relative", display: "block", marginTop: 16, padding: "16px 16px 14px 22px", textAlign: "left", borderRadius: 3, background: "#fffdf8", transform: "rotate(" + (i % 2 ? .5 : -.5) + "deg)",
-            boxShadow: "0 1px 0 #efe7da, 0 2px 0 #fbf6ee, 0 3px 0 #ece3d4, 0 10px 18px -12px rgba(70,50,30,.45)",
-            backgroundImage: "repeating-linear-gradient(180deg, transparent 0 25px, rgba(170,150,120,.13) 25px 26px)" } },
-          h("span", { "aria-hidden": "true", style: { position: "absolute", left: 0, top: 0, bottom: 0, width: 7, background: tone, borderRadius: "3px 0 0 3px" } }),
-          c ? h("span", { style: { position: "absolute", right: 12, top: 12, borderRadius: 999, padding: 2, border: "1px solid " + tone } }, h(Avatar, { character: c, size: 26, radius: 999 })) : null,
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), color: "#3b3129", lineHeight: 1.45, paddingRight: 40, wordBreak: "break-all" } },
-            st.status === "writing" ? "（" + (c ? c.name : "TA") + " 正在写…）" : st.status === "fail" ? "（没写成）" : tx(st.title || "无题")),
-          st.gist ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: "#6d5f52", lineHeight: 1.7, marginTop: 6 } }, tx(st.gist)) : null,
-          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: "#a3958a", marginTop: 8 } }, (c ? c.name + " 写 · " : "") + dayOf(st.ts) + (st.memId ? " · 记着" : ""))); })
-    ));
-  }
-  const TONES = ["#c98b8b", "#8fa98d", "#c9a66b", "#8e9fc0", "#b493b8", "#7fa9a8"];
+    if (view === "new") return h("div", { "data-wk": "biecepage", "data-part": "new", className: "h-full flex flex-col", style: { background: t.bg } },
+      h(Head, { zh: "写一篇", onBack: back }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-12" }, h(Compose, { t, chars, props, onDone: id => { setOpenId(id); setView("read"); } })));
+    if (view === "read") { const st = list.find(x => x.id === openId); if (st) return h(Reader, { t, st, writer: charOf(st.writerId), props, onBack: back, onGone: () => setView("shelf") }); }
 
-  // ── 写一篇：执笔的人、谁出场、梗、背景、视角、长短、进不进记忆 ──
+    const qq = S(q).toLowerCase();
+    const shown = list.filter(x => (!who || x.writerId === who) && (!qq || [x.title, x.gist, x.prompt, x.setting].some(v => String(v || "").toLowerCase().indexOf(qq) >= 0)));
+    const writers = chars.filter(c => list.some(x => x.writerId === c.id));
+    const months = []; shown.forEach(x => { const k = monthOf(x.ts); const g = months[months.length - 1]; if (g && g.k === k) g.list.push(x); else months.push({ k, list: [x] }); });
+    const isOpen = (k, i) => qq || who ? true : (k in openM ? openM[k] : i === 0);
+    const cover = (st, i) => { const c = charOf(st.writerId), [band, label] = COVERS[(st.ts || i) % COVERS.length];
+      return h("button", { key: st.id, "data-wk": "biecesheet", "data-status": st.status || "done", onClick: () => { setOpenId(st.id); setView("read"); }, className: "active:opacity-80",
+        style: { position: "relative", aspectRatio: "3 / 4", borderRadius: "3px 8px 8px 3px", background: band, overflow: "hidden", textAlign: "left", padding: 0,
+          boxShadow: "inset 7px 0 0 rgba(0,0,0,.10), inset 8px 0 0 rgba(255,255,255,.18), 0 10px 16px -10px rgba(40,30,20,.55)" } },
+        // 封面上贴的那张小签：题目、一句话
+        h("div", { style: { position: "absolute", left: "16%", right: "9%", top: "13%", padding: "10px 9px 9px", background: label, borderRadius: 2, boxShadow: "0 1px 2px rgba(0,0,0,.12)" } },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(14), color: "#3b3129", lineHeight: 1.4, wordBreak: "break-all", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } },
+            st.status === "writing" ? "正在写…" : st.status === "fail" ? "没写成" : tx(st.title || "无题")),
+          st.gist ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: "#7a6b5e", lineHeight: 1.55, marginTop: 5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } }, tx(st.gist)) : null),
+        h("div", { className: "flex items-center", style: { position: "absolute", left: "16%", right: "9%", bottom: "7%", gap: 6 } },
+          c ? h(Avatar, { character: c, size: 20, radius: 999 }) : null,
+          h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(10.5), color: "rgba(255,255,255,.92)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (c ? c.name : "") + " · " + dayOf(st.ts)),
+          st.memId ? h("span", { title: "记在 TA 的记忆里", style: { width: 6, height: 6, borderRadius: 999, background: "#fff", opacity: .85 } }) : null)); };
+    return h("div", { "data-wk": "biecepage", "data-part": "shelf", className: "h-full flex flex-col", style: { background: t.bg } },
+      h(Head, { zh: "别册", onBack: back }),
+      h("div", { className: "flex-1 overflow-y-auto px-5 pb-12" },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(13), color: t.sub, marginTop: 6, letterSpacing: ".08em" } }, "正文之外的另一种你们"),
+        // 写一篇 + 搜
+        h("div", { className: "flex items-center", style: { gap: 10, marginTop: 14 } },
+          h("button", { "data-wk": "biecenew", onClick: () => setView("new"), className: "active:opacity-70", style: { flexShrink: 0, minHeight: 40, padding: "0 18px", borderRadius: 999, background: t.ink, color: t.bg2, fontFamily: F_DISPLAY, fontSize: fs(14) } }, "＋ 写一篇"),
+          list.length > 3 ? h("input", { "data-wk": "biecesearch", value: q, onChange: e => setQ(e.target.value.slice(0, 40)), placeholder: "找题目、梗里的字", className: "flex-1 outline-none",
+            style: { minWidth: 0, minHeight: 40, border: 0, borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fs(13.5) } }) : null),
+        writers.length > 1 ? h("div", { className: "flex overflow-x-auto", style: { gap: 12, marginTop: 16, paddingBottom: 2 } },
+          writers.map(c => h("button", { key: c.id, "data-wk": "biecewho", "data-on": who === c.id ? "1" : "0", onClick: () => setWho(w => w === c.id ? "" : c.id), className: "flex flex-col items-center active:opacity-60", style: { flexShrink: 0, width: 50, opacity: !who || who === c.id ? 1 : .4 } },
+            h(Avatar, { character: c, size: 38, radius: 999 }),
+            h("span", { style: { marginTop: 4, maxWidth: 50, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: F_BODY, fontSize: fs(10.5), color: who === c.id ? t.ink : t.sub } }, c.name)))) : null,
+        !list.length ? h("div", { style: { padding: "70px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog, lineHeight: 2 } }, "还没有番外。", h("br"), "给一个梗，让 TA 写一篇。")
+          : !shown.length ? h("div", { style: { padding: "50px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog } }, "没找到。") : null,
+        // 按月分组：最近那个月摊开，往前的折着（她：「越来越长往后很难翻」）
+        months.map((g, i) => h("div", { key: g.k, "data-wk": "biecemonth", style: { marginTop: 22 } },
+          h("button", { onClick: () => setOpenM(o => Object.assign({}, o, { [g.k]: !isOpen(g.k, i) })), className: "w-full flex items-baseline active:opacity-60", style: { gap: 8, paddingBottom: 6, borderBottom: "1px solid " + t.line } },
+            h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, g.k),
+            h("span", { className: "flex-1", style: { textAlign: "left", fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog } }, g.list.length + " 篇"),
+            h("span", { style: { color: t.fog, fontSize: fs(11), transform: isOpen(g.k, i) ? "none" : "rotate(-90deg)", transition: "transform .2s" } }, "▾")),
+          isOpen(g.k, i) ? h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px 14px", marginTop: 14 } }, g.list.map(cover)) : null))
+      ));
+  }
+
+  // ── 写一篇：预设、执笔的人、谁出场、梗、背景、视角、长短、文风、进不进记忆 ──
+  const BLANK = { writerId: "", castIds: [], withMe: true, prompt: "", setting: "", pov: "char", len: 4000, remember: false, styleIds: [] };
   function Compose({ t, chars, props, onDone }) {
-    const d0 = (typeof loadJSON === "function" ? loadJSON(DRAFT, null) : null) || {};
-    const [f, setF] = useState(() => Object.assign({ writerId: (chars[0] || {}).id || "", castIds: [], withMe: true, prompt: "", setting: "", pov: "char", len: 4000, remember: false }, d0));
+    const d0 = lj(DRAFT, null) || {};
+    const [f, setF] = useState(() => Object.assign({}, BLANK, { writerId: (chars[0] || {}).id || "" }, d0));
     const [busy, setBusy] = useState(false);
+    const [presetName, setPresetName] = useState(null);   // null＝没在存；字符串＝正在起名
+    const [newStyle, setNewStyle] = useState(null);       // { name, text } 正在写一段自己的文风
     const fRef = useRef(f); fRef.current = f;
+    const cfg = cfgOf();
     // 草稿：不在每个字上存（typing-hot-path），离开这页和失焦时存一次
     const keep = () => { try { saveJSON(DRAFT, fRef.current); } catch (e) {} };
     useEffect(() => keep, []);
     const set = p => setF(o => Object.assign({}, o, p));
-    const label = (zh, sub) => h("div", { style: { marginTop: 22 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, zh),
+    const label = (zh, sub) => h("div", { style: { marginTop: 26 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, zh),
       sub ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 2, lineHeight: 1.6 } }, sub) : null);
     const face = (c, on, onClick, wkp) => h("button", Object.assign({ key: c.id, onClick, className: "flex flex-col items-center active:opacity-60", style: { flexShrink: 0, width: 56 } }, wkp),
       h("span", { style: { borderRadius: 999, padding: 2, border: "2px solid " + (on ? t.ink : "transparent"), opacity: on ? 1 : .55 } }, h(Avatar, { character: c, size: 40, radius: 999 })),
       h("span", { style: { marginTop: 4, maxWidth: 56, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: F_BODY, fontSize: fs(11), color: on ? t.ink : t.fog } }, c.name));
+    const dot = on => h("span", { style: { flexShrink: 0, width: 14, height: 14, borderRadius: 999, border: "1.5px solid " + (on ? t.ink : t.line), background: on ? "radial-gradient(" + t.ink + " 45%, transparent 50%)" : "transparent" } });
+    const tick2 = on => h("span", { style: { flexShrink: 0, width: 16, height: 16, borderRadius: 4, border: "1.5px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: t.bg2, fontSize: 11, lineHeight: "13px", textAlign: "center" } }, on ? "✓" : "");
     const pick = (opts, cur, onPick, wk) => h("div", { className: "flex flex-wrap", style: { gap: "4px 18px", marginTop: 8 } },
-      opts.map(o => h("button", { key: o.k, "data-wk": wk, "data-on": cur === o.k ? "1" : "0", onClick: () => onPick(o.k), className: "flex items-center active:opacity-60", style: { minHeight: 34, gap: 7, fontFamily: F_BODY, fontSize: fs(13.5), color: cur === o.k ? t.ink : t.sub } },
-        h("span", { style: { width: 14, height: 14, borderRadius: 999, border: "1.5px solid " + (cur === o.k ? t.ink : t.line), background: cur === o.k ? "radial-gradient(" + t.ink + " 45%, transparent 50%)" : "transparent" } }), o.zh)));
+      opts.map(o => h("button", { key: o.k, "data-wk": wk, "data-on": cur === o.k ? "1" : "0", onClick: () => onPick(o.k), className: "flex items-center active:opacity-60", style: { minHeight: 34, gap: 7, fontFamily: F_BODY, fontSize: fs(13.5), color: cur === o.k ? t.ink : t.sub } }, dot(cur === o.k), o.zh)));
     const writer = chars.find(c => c.id === f.writerId);
     const field = { width: "100%", border: 0, borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fs(14), padding: "8px 0", outline: "none", borderRadius: 0 };
+    const link = (lb, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 32, fontFamily: F_BODY, fontSize: fs(12.5), color: col || t.sub, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: t.line } }, wkp), lb);
+    const styles = styleChoices();
     const go = async () => {
       if (!writer || busy) return; setBusy(true); keep();
-      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), pov: f.pov, len: clampLen(f.len), remember: !!f.remember };
+      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), pov: f.pov, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice() };
       onDone(st.id);   // 先翻到那一页看着它写
       const ok = await write(st, props.gen, done => { if (done.remember && props.onRemember) props.onRemember(done); });
       if (ok) { try { saveJSON(DRAFT, null); } catch (e) {} }
@@ -135,6 +206,13 @@
     };
     if (!chars.length) return h("div", { style: { padding: 40, textAlign: "center", fontFamily: F_BODY, color: t.fog } }, "先去建一个角色");
     return h("div", { "data-wk": "biececompose" },
+      // 预设：整页选项存成一套（她 2026-12-05「能不能设置文风和预设」）
+      cfg.presets.length ? h("div", { "data-wk": "biecepresets", style: { marginTop: 14 } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, letterSpacing: ".08em" } }, "用一套预设"),
+        h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 8, paddingBottom: 4 } },
+          cfg.presets.map(p => h("div", { key: p.id, className: "flex items-center", style: { flexShrink: 0, gap: 2, padding: "8px 6px 8px 12px", borderRadius: 10, background: t.bg2, border: "1px solid " + t.line } },
+            h("button", { "data-wk": "biecepreset", onClick: () => setF(Object.assign({}, BLANK, p.f)), className: "active:opacity-60", style: { fontFamily: F_DISPLAY, fontSize: fs(13.5), color: t.ink } }, p.name),
+            h("button", { onClick: () => setCfg({ presets: cfgOf().presets.filter(x => x.id !== p.id) }), "aria-label": "删掉这套", className: "active:opacity-50", style: { width: 24, height: 24, color: t.fog, fontSize: fs(12) } }, "×"))))) : null,
       label("谁来写", "这篇由 TA 执笔，用 TA 的口气和偏好写"),
       h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 10, paddingBottom: 2 } }, chars.map(c => face(c, f.writerId === c.id, () => set({ writerId: c.id }), { "data-wk": "biecewriter" }))),
       label("还有谁出场", "可以不选；点头像加进来"),
@@ -149,48 +227,92 @@
       label("世界／背景", "可空：古风、校园、末世、换了身份……"),
       h("input", { "data-wk": "biecesetting", value: f.setting, onChange: e => set({ setting: e.target.value.slice(0, 600) }), onBlur: keep, placeholder: "不写就照梗里的来", style: field }),
       label("谁来讲"), pick(POVS.map(o => Object.assign({}, o, { zh: o.k === "char" ? (writer ? writer.name : "TA") + " 的第一人称" : o.zh })), f.pov, k => set({ pov: k }), "biecepov"),
-      label("写多长", "点一个，或者自己填字数（" + LEN_MIN + "～" + LEN_MAX + "）"), pick(LENS, f.len, k => set({ len: k }), "biecelen"),
+      label("写多长", "点一个，或者自己填（" + LEN_MIN + "～" + LEN_MAX + " 字）"),
       // 自己填（她 2026-12-05「字数能不能自由一点自己填」）：打字时只记数字，失焦再夹进范围
-      h("div", { className: "flex items-center", style: { gap: 8, marginTop: 6 } },
-        h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.sub } }, "约"),
-        h("input", { "data-wk": "biecelennum", type: "text", inputMode: "numeric", value: String(f.len || ""), onChange: e => set({ len: Number(e.target.value.replace(/\D/g, "").slice(0, 5)) || 0 }),
-          onBlur: () => { set({ len: clampLen(fRef.current.len) }); keep(); }, style: Object.assign({}, field, { width: 90, textAlign: "center" }) }),
-        h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.sub } }, "字")),
-      h("div", { "data-wk": "bieceremember", className: "flex items-center justify-between", style: { marginTop: 22, minHeight: 44 } },
+      h("div", { className: "flex items-center flex-wrap", style: { gap: "4px 18px", marginTop: 8 } },
+        LENS.map(o => h("button", { key: o.k, "data-wk": "biecelen", "data-on": f.len === o.k ? "1" : "0", onClick: () => set({ len: o.k }), className: "flex items-center active:opacity-60", style: { minHeight: 34, gap: 7, fontFamily: F_BODY, fontSize: fs(13.5), color: f.len === o.k ? t.ink : t.sub } }, dot(f.len === o.k), o.zh)),
+        h("span", { className: "flex items-center", style: { gap: 6 } },
+          h("input", { "data-wk": "biecelennum", type: "text", inputMode: "numeric", value: String(f.len || ""), onChange: e => set({ len: Number(e.target.value.replace(/\D/g, "").slice(0, 5)) || 0 }),
+            onBlur: () => { set({ len: clampLen(fRef.current.len) }); keep(); }, style: Object.assign({}, field, { width: 70, textAlign: "center", padding: "4px 0" }) }),
+          h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.sub } }, "字"))),
+      // 文风：预设台里的直接勾；自己写的存在这里
+      label("文风", styles.length ? "可以勾几样一起用；文风预设台里搭好的也在这儿" : "还没有。自己写一段，或者去「文风台」搭一套"),
+      styles.length ? h("div", { "data-wk": "biecestyles", style: { marginTop: 6 } }, styles.map(s => { const on = (f.styleIds || []).indexOf(s.id) >= 0;
+        return h("div", { key: s.id, className: "flex items-center", style: { gap: 8, minHeight: 40, borderBottom: "1px dashed " + t.line } },
+          h("button", { "data-wk": "biecestyle", "data-on": on ? "1" : "0", onClick: () => set({ styleIds: on ? f.styleIds.filter(x => x !== s.id) : (f.styleIds || []).concat([s.id]) }), className: "flex-1 flex items-center active:opacity-60", style: { gap: 9, minWidth: 0, textAlign: "left" } },
+            tick2(on), h("span", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: on ? t.ink : t.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, s.name),
+            s.lab ? h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: fs(10.5), color: t.fog } }, "文风台") : null),
+          s.lab ? null : h("button", { onClick: () => setCfg({ styles: cfgOf().styles.filter(x => x.id !== s.id) }), "aria-label": "删掉这段文风", className: "active:opacity-50", style: { width: 26, height: 26, color: t.fog, fontSize: fs(12) } }, "×")); })) : null,
+      newStyle ? h("div", { style: { marginTop: 10 } },
+        h("input", { value: newStyle.name, onChange: e => setNewStyle(Object.assign({}, newStyle, { name: e.target.value.slice(0, 20) })), placeholder: "给这段文风起个名", style: field }),
+        h("textarea", { value: newStyle.text, rows: 3, onChange: e => { setNewStyle(Object.assign({}, newStyle, { text: e.target.value.slice(0, 4000) })); if (typeof fitTextarea === "function") fitTextarea(e.target, 260); }, placeholder: "怎么写：句子长短、用什么样的比喻、不要什么……",
+          style: Object.assign({}, field, { marginTop: 8, padding: "8px 10px", border: "1px solid " + t.line, borderRadius: 10, lineHeight: 1.7, resize: "none" }) }),
+        h("div", { className: "flex", style: { gap: 18, marginTop: 4 } },
+          link("存下", () => { if (!S(newStyle.text)) return; const s = { id: uid("bs_"), name: S(newStyle.name) || "我的文风", text: S(newStyle.text) }; setCfg({ styles: cfgOf().styles.concat([s]) }); set({ styleIds: (fRef.current.styleIds || []).concat([s.id]) }); setNewStyle(null); }, { "data-wk": "biecestylesave" }, t.ink),
+          link("算了", () => setNewStyle(null))))
+        : h("div", { style: { marginTop: 6 } }, link("＋ 自己写一段文风", () => setNewStyle({ name: "", text: "" }), { "data-wk": "biecestyleadd" })),
+      h("div", { "data-wk": "bieceremember", className: "flex items-center justify-between", style: { marginTop: 26, minHeight: 44 } },
         h("div", null, h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink } }, "写完记进 TA 的记忆"),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 2, lineHeight: 1.6 } }, "记成「给你写过这样一篇番外」，不会当成真发生过的事。读完也能再开再关")),
         h(Toggle, { on: f.remember, onChange: v => set({ remember: !!v }) })),
       h("button", { "data-wk": "biecego", onClick: go, disabled: busy || !writer, className: "w-full active:opacity-70 disabled:opacity-40",
         style: { marginTop: 26, minHeight: 46, borderRadius: 999, background: t.ink, color: t.bg2, fontFamily: F_DISPLAY, fontSize: fs(15) } }, busy ? "交给 TA 了…" : "让 " + (writer ? writer.name : "TA") + " 写"),
-      h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginTop: 8 } }, "花一次调用。写长一点要等一会儿，离开这页也会写完。"));
+      h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginTop: 8 } }, "花一次调用。写长一点要等一会儿，离开这页也会写完。"),
+      // 把这一整页存成预设
+      presetName == null ? h("div", { style: { textAlign: "center", marginTop: 14 } }, link("把这页的选项存成一套预设", () => setPresetName(""), { "data-wk": "biecepresetadd" }))
+        : h("div", { className: "flex items-end", style: { gap: 12, marginTop: 14 } },
+          h("input", { value: presetName, onChange: e => setPresetName(e.target.value.slice(0, 16)), placeholder: "这套叫什么", className: "flex-1", style: Object.assign({}, field, { minWidth: 0 }) }),
+          link("存", () => { const p = { id: uid("bp_"), name: S(presetName) || "预设 " + (cfgOf().presets.length + 1), f: Object.assign({}, fRef.current, { len: clampLen(fRef.current.len) }) }; setCfg({ presets: cfgOf().presets.concat([p]) }); setPresetName(null); props.toast && props.toast("存好了，下次在最上面点它"); }, { "data-wk": "biecepresetsave" }, t.ink),
+          link("算了", () => setPresetName(null))));
   }
 
-  // ── 读一篇 ──
-  function Reader({ t, st, writer, props, onGone }) {
+  // ── 读一篇：整页就是那张纸，没有卡片框；右上「Aa」换纸、字体、字号 ──
+  function Reader({ t, st, writer, props, onBack, onGone }) {
     const [sure, setSure] = useState(false);
+    const [aa, setAa] = useState(false);
+    const cfg = cfgOf(), P = paperOf(cfg.paper), stack = fontStack(cfg.font) || "";
+    useEffect(() => { ensureFont(cfg.font); }, [cfg.font]);
     const nm = writer ? writer.name : "TA";
     const redo = () => write(Object.assign({}, st, { title: "", body: "", gist: "" }), props.gen, done => { if (done.memId && props.onRemember) props.onRemember(done); });
-    if (st.status === "writing") return h("div", { "data-wk": "biecereader", style: { padding: "60px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: t.fog, lineHeight: 2 } }, nm + " 正在写。", h("br"), "可以先去别处，写完会在架子上。");
     const paras = String(st.body || "").split(/\n\s*\n|\n/).map(S).filter(Boolean);
-    const link = (label, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(13), color: col || t.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: t.line } }, wkp), label);
-    return h("div", { "data-wk": "biecereader" },
-      st.status === "fail" ? h("div", { style: { marginTop: 18, fontFamily: F_BODY, fontSize: fs(12.5), color: "#b0503f", lineHeight: 1.7 } }, "没写成：" + (st.err || "") ) : null,
-      st.body ? h("div", { style: { marginTop: 16, padding: "24px 20px 28px", borderRadius: 4, background: "#fffdf8", boxShadow: "0 10px 22px -14px rgba(70,50,30,.45)" } },
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(21), color: "#3b3129", lineHeight: 1.4, textAlign: "center" } }, tx(st.title || "无题")),
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "#a3958a", textAlign: "center", marginTop: 6 } }, nm + " 写 · " + dayOf(st.ts)),
-        h("div", { "aria-hidden": "true", style: { width: 28, height: 1, background: "#d9cdbd", margin: "16px auto 18px" } }),
-        paras.map((p, i) => h("p", { key: i, style: { fontFamily: F_BODY, fontSize: fs(15), color: "#3f352d", lineHeight: 2, textIndent: "2em", margin: "0 0 .9em", wordBreak: "break-word" } }, tx(p)))) : null,
-      st.prompt ? h("details", { style: { marginTop: 18 } }, h("summary", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, "当时给的梗"),
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.sub, lineHeight: 1.8, whiteSpace: "pre-wrap", marginTop: 6 } }, st.prompt)) : null,
-      st.body ? h("div", { "data-wk": "biecemem", "data-on": st.memId ? "1" : "0", className: "flex items-center justify-between", style: { marginTop: 18, minHeight: 44 } },
-        h("div", null, h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink } }, "记进 " + nm + " 的记忆"),
-          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 2 } }, st.memId ? "TA 记得给你写过这篇" : "现在 TA 不记得这篇")),
-        h(Toggle, { on: !!st.memId, onChange: v => { if (v) props.onRemember && props.onRemember(st); else props.onForget && props.onForget(st); } })) : null,
-      h("div", { className: "flex flex-wrap", style: { gap: 18, marginTop: 10 } },
-        link("重写", redo, { "data-wk": "biecereroll" }),
-        link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : t.fog)));
+    const link = (lb, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(13), color: col || P.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: P.fog } }, wkp), lb);
+    const chip = (on, lb, onClick, wkp, st2) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: Object.assign({ flexShrink: 0, minHeight: 34, padding: "0 4px", fontSize: fs(13), color: on ? P.ink : P.fog, borderBottom: "2px solid " + (on ? P.ink : "transparent") }, st2) }, wkp), lb);
+    const body = stack ? { fontFamily: stack } : { fontFamily: F_BODY };
+    return h("div", { "data-wk": "biecereader", "data-paper": P.k, className: "h-full flex flex-col", style: { background: P.bg, color: P.ink } },
+      h(Head, { zh: "", onBack, bg: P.bg, ink: P.ink, right: h("button", { "data-wk": "bieceaa", onClick: () => setAa(v => !v), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: "Georgia,serif", fontSize: fs(16), color: P.ink } }, "Aa") }),
+      // 换纸、字体、字号（展开在顶上，不是半窗）
+      aa ? h("div", { "data-wk": "biecestyleset", style: { padding: "4px 20px 12px", borderBottom: "1px solid " + P.fog + "55" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 4 } }, "纸"),
+        h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 6, paddingBottom: 2 } }, PAPERS.map(p => h("button", { key: p.k, "data-wk": "biecepaper", "data-on": P.k === p.k ? "1" : "0", onClick: () => setCfg({ paper: p.k }), className: "flex flex-col items-center active:opacity-60", style: { flexShrink: 0, width: 50 } },
+          h("span", { style: { width: 34, height: 42, borderRadius: 3, background: p.bg, backgroundImage: p.tex || "none", border: "1.5px solid " + (P.k === p.k ? P.ink : "rgba(128,128,128,.3)"), boxShadow: "0 2px 4px rgba(0,0,0,.12)" } }),
+          h("span", { style: { marginTop: 4, fontFamily: F_BODY, fontSize: fs(10.5), color: P.k === p.k ? P.ink : P.fog, whiteSpace: "nowrap" } }, p.zh)))),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 10 } }, "字体"),
+        h("div", { className: "flex overflow-x-auto", style: { gap: 14, marginTop: 2 } },
+          chip(!cfg.font, "跟 App 一样", () => setCfg({ font: "" }), { "data-wk": "biecefont" }, { fontFamily: F_BODY }),
+          faces().map(f => chip(cfg.font === f.key, f.zh, () => { ensureFont(f.key); setCfg({ font: f.key }); }, { key: f.key, "data-wk": "biecefont" }, { fontFamily: f.stack || F_BODY }))),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 10 } }, "字号"),
+        h("div", { className: "flex", style: { gap: 14, marginTop: 2 } }, SIZES.map(n => chip(cfg.size === n, String(n), () => setCfg({ size: n }), { key: n, "data-wk": "biecesize" })))) : null,
+      h("div", { className: "flex-1 overflow-y-auto", style: { backgroundImage: P.tex || "none", backgroundAttachment: "local" } },
+        h("div", { style: { maxWidth: 640, margin: "0 auto", padding: "18px 26px 60px" } },
+          st.status === "writing" ? h("div", { style: { padding: "80px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: P.fog, lineHeight: 2 } }, nm + " 正在写。", h("br"), "可以先去别处，写完会在架子上。") : null,
+          st.status === "fail" ? h("div", { style: { marginTop: 18, fontFamily: F_BODY, fontSize: fs(12.5), color: "#b0503f", lineHeight: 1.7 } }, "没写成：" + (st.err || "")) : null,
+          st.body ? h(React.Fragment, null,
+            h("div", { style: Object.assign({}, body, { fontSize: fs(cfg.size + 7), color: P.ink, lineHeight: 1.4, textAlign: "center", marginTop: 18, wordBreak: "break-all" }) }, tx(st.title || "无题")),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, textAlign: "center", marginTop: 8, letterSpacing: ".1em" } }, nm + " 写 · " + dayOf(st.ts)),
+            h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "22px 0 24px", letterSpacing: ".6em", fontSize: fs(11) } }, "· · ·"),
+            paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 2, textIndent: "2em", margin: "0 0 1em", wordBreak: "break-word" }) }, tx(p))),
+            h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "34px 0 6px", fontSize: fs(11), letterSpacing: ".3em" } }, "—— 完 ——")) : null,
+          st.prompt ? h("details", { style: { marginTop: 30 } }, h("summary", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "当时给的梗"),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, lineHeight: 1.8, whiteSpace: "pre-wrap", marginTop: 6 } }, st.prompt)) : null,
+          st.body ? h("div", { "data-wk": "biecemem", "data-on": st.memId ? "1" : "0", className: "flex items-center justify-between", style: { marginTop: 20, minHeight: 44, borderTop: "1px solid " + P.fog + "55", paddingTop: 12 } },
+            h("div", null, h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: P.ink } }, "记进 " + nm + " 的记忆"),
+              h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, marginTop: 2 } }, st.memId ? "TA 记得给你写过这篇" : "现在 TA 不记得这篇")),
+            h(Toggle, { on: !!st.memId, onChange: v => { if (v) props.onRemember && props.onRemember(st); else props.onForget && props.onForget(st); } })) : null,
+          st.status !== "writing" ? h("div", { className: "flex flex-wrap", style: { gap: 18, marginTop: 10 } },
+            link("重写", redo, { "data-wk": "biecereroll" }),
+            link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : P.fog)) : null)));
   }
 
-  window.BieceKit = { clampLen, KEY, load, save, patchOne, instruction, write, SCHEMA, PROMPT_MAX };
+  window.BieceKit = { clampLen, KEY, CFG, load, save, patchOne, cfgOf, setCfg, styleText, instruction, write, SCHEMA, PROMPT_MAX, PAPERS };
   window.BieceApp = Biece;
 })();

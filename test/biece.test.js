@@ -16,6 +16,10 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(ins.includes(long), "长梗整段带过去，不截");
   assert.ok(/不是你们真发生过的事/.test(ins) && /一篇写完/.test(ins), "说清是番外、一篇写完不连载");
   assert.deepEqual([K.clampLen(6500), K.clampLen(50), K.clampLen(99999), K.clampLen("")], [6500, 300, 20000, 4000], "字数自己填，夹在范围里");
+  // 文风：自己写的存进 x_bieceCfg，勾上的才进说明；预设台的也认
+  K.setCfg({ styles: [{ id: "bs_1", name: "冷", text: "句子短。" }] });
+  assert.ok(/句子短。/.test(K.instruction({ prompt: "x", styleIds: ["bs_1"] }, {})) && !/句子短。/.test(K.instruction({ prompt: "x", styleIds: [] }, {})), "勾上的文风才带进去");
+  assert.ok(K.PAPERS.length >= 5 && K.PAPERS.some(p => p.k === "night"), "能选纸");
   // 写一篇：先落「正在写」，写完回填
   let seen = null;
   const ok = await K.write({ writerId: "c1", prompt: "梗", len: 2000, pov: "third" }, async st => { seen = K.load()[0].status; return { title: "题", body: "第一段\n\n第二段", gist: "一句" }; });
