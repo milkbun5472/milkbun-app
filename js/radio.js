@@ -448,6 +448,7 @@
     const [list, setList] = useState(false);     // 节目单拉出来
     const autoRef = useRef(false); autoRef.current = auto;
     const songWait = useRef(null);
+    const bgSong = useRef(null);   // 电台放的那首：放到头就停（她开着单曲循环时，主持压着歌往下说，那首会一直循环）
     const [sent, setSent] = useState(0);         // 正面显示这一段的第几句（就是正在念的那一句）
     const runRef = useRef(0);
     const segs = ep.segs || [];
@@ -478,7 +479,7 @@
       const sg = segs[i]; setCur(i);
       const next = () => { if (autoRef.current) setTimeout(() => playAt(i + 1), 300); };
       // 放歌：先念报歌那句（开着的话），念完再放
-      const playIt = () => { if (sg.song && props.playSong) { duck(false); props.playSong(sg.song); if (autoRef.current) songWait.current = { id: sg.song.id, i }; } else next(); };
+      const playIt = () => { if (sg.song && props.playSong) { duck(false); props.playSong(sg.song); bgSong.current = sg.song.id; if (autoRef.current) songWait.current = { id: sg.song.id, i }; } else next(); };
       const done = sg.kind === "song" ? playIt : next;
       setSent(0);
       const items = itemsOf(sg);
@@ -506,6 +507,11 @@
       else { runRef.current++; tp.stop(); if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
     };
     const pl = props.player || {};
+    useEffect(() => {
+      const b = bgSong.current;
+      if (b && pl.songId === b && pl.dur > 0 && pl.t >= pl.dur - 1.2 && !songWait.current) { bgSong.current = null; duck(false); if (props.pausePlay) props.pausePlay(); }
+      else if (b && pl.songId && pl.songId !== b) bgSong.current = null;
+    }, [pl.songId, pl.t, pl.dur]);
     useEffect(() => {
       const w = songWait.current; if (!w || !autoRef.current) return;
       // 歌放到 OVER_AT 秒（她 2026-12-05 选的「歌放一小会儿再接着念」）：歌声压低，主持接着往下说，歌照放；
@@ -570,7 +576,7 @@
       h("div", { style: { position: "relative", width: 164, height: 164, borderRadius: useImg ? 20 : 999, overflow: "hidden", flexShrink: 0, boxShadow: "0 14px 30px -14px rgba(0,0,0,.55)", background: "rgba(255,255,255,.12)" } },
         useImg ? h(ShowImg, { k: pic }) : sg.kind === "song" && sg.song && sg.song.cover ? h("img", { src: sg.song.cover, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } })
           : who && who.id ? h(Avatar, { character: who, size: 164, radius: 999 }) : who && who.name ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: 64, color: "rgba(255,255,255,.85)" } }, String(who.name).slice(0, 1)) : h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.7)" } }, IcNote(48))),
-      h("div", { "data-wk": "radioline", style: { marginTop: 18, minHeight: "3.4em", fontFamily: F_BODY, fontSize: fs(16.5), lineHeight: 1.7, textAlign: "center", color: "#fff", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } },
+      h("div", { "data-wk": "radioline", style: { marginTop: 18, minHeight: "3.4em", fontFamily: F_BODY, fontSize: fs(line.length > 24 ? 15 : 16.5), lineHeight: 1.65, textAlign: "center", color: "#fff", overflowWrap: "anywhere" } },
         sg.kind === "song" ? (sg.song ? sg.song.title + (sg.song.artist ? " · " + sg.song.artist : "") : sg.want ? sg.want.title + "（没搜到）" : "") : tx(line)));
     const back = h("div", { "data-wk": "radioscript", style: { position: "absolute", inset: 0, borderRadius: 22, overflow: "hidden", transform: "rotateY(180deg)", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", background: "rgba(255,255,255,.10)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.16)", padding: "18px 18px 14px", display: "flex", flexDirection: "column" } },
       h("div", { className: "flex items-center", style: { gap: 7, fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.7)" } }, host ? h(Avatar, { character: host, size: 20, radius: 999 }) : null, label),
@@ -645,7 +651,12 @@
     hosts: hosts.map(c => c.name), songs: (ep.segs || []).filter(x => x.kind === "song" && (x.song || x.want)).map(x => (x.song || x.want).title).slice(0, 6),
     lines: (ep.segs || []).filter(x => x.kind !== "song").slice(0, 4).map(x => (x.kind === "call" ? "来电 " + (x.from || "") : x.kind === "letter" ? "来信 " + (x.from || "") : x.who || "") + "：" + S(x.text).replace(/\n?——\n?/, " ").slice(0, 120)) });
   // 一段拆成一句一句（正面只显示正在念的那一句）
-  const sentencesOf = t => String(t || "").replace(/\n?——\n?/g, "\n").split(/(?<=[。！？!?…~～])\s*|\n+/).map(x => x.trim()).filter(Boolean);
+  // 长句再在逗号处切开（她 2026-12-05 截图：正面那一句太长被截掉）：一块不超过 CHUNK 个字，念和显示都按块走，正面一次放得下
+  const CHUNK = 30;
+  const chunkOf = x => { if (x.length <= CHUNK) return [x]; const parts = x.split(/(?<=[，,、；;：:])/), out = []; let cur = "";
+    parts.forEach(p => { if (cur && (cur + p).length > CHUNK) { out.push(cur); cur = p; } else cur += p; }); if (cur) out.push(cur);
+    return out.flatMap(y => y.length <= CHUNK * 1.6 ? [y] : y.match(new RegExp(".{1," + CHUNK + "}", "g"))); };
+  const sentencesOf = t => String(t || "").replace(/\n?——\n?/g, "\n").split(/(?<=[。！？!?…~～])\s*|\n+/).map(x => x.trim()).filter(Boolean).flatMap(chunkOf);
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
   window.RadioKit = { allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };

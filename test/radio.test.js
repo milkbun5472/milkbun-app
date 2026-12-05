@@ -74,5 +74,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(K.load().shows.find(x => x.id === "sh9").notes.includes("新梗：机房猫"), "这一期留下的记到节目上");
   assert.ok(/"data-wk": "radiofavtile"/.test(RS), "收藏一个一格");
   assert.ok(/kind === "radioshare"\) return RadioShareCard/.test(src("js/components.js")) && /kind: "radioshare"/.test(app), "发到聊天：卡片在 components 里画（电台是懒装的）");
+  assert.ok(/const chunkOf = x =>/.test(RS) && !/WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" \} \},\s*sg\.kind === "song"/.test(RS), "长句在逗号处切开，正面不再截断");
+  assert.ok(/bgSong\.current = sg\.song\.id/.test(RS), "电台放的歌放到头就停，不跟着单曲循环");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
