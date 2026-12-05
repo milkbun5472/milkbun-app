@@ -1,0 +1,34 @@
+// 别册（她 2026-12-05）：单独的番外 app。角色执笔、梗能放几千字、不连载、选进不进记忆
+const assert = require("assert"), fs = require("fs"), path = require("path");
+const mem = {};
+global.loadJSON = (k, fb) => (k in mem ? JSON.parse(mem[k]) : fb);
+global.saveJSON = (k, v) => { mem[k] = JSON.stringify(v); return true; };
+global.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
+global.CustomEvent = function () {};
+global.React = { createElement() {}, useState() {}, useEffect() {}, useRef() {} };
+require(path.join(__dirname, "..", "js", "biece.js"));
+const K = window.BieceKit;
+const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+(async () => {
+  assert.ok(K.PROMPT_MAX >= 10000, "梗要放得下几千字的设定");
+  const long = "设".repeat(6000);
+  const ins = K.instruction({ prompt: long, pov: "char", len: 4000, withMe: true }, { userName: "她", writerName: "沈屿白", cast: [] });
+  assert.ok(ins.includes(long), "长梗整段带过去，不截");
+  assert.ok(/不是你们真发生过的事/.test(ins) && /一篇写完/.test(ins), "说清是番外、一篇写完不连载");
+  // 写一篇：先落「正在写」，写完回填
+  let seen = null;
+  const ok = await K.write({ writerId: "c1", prompt: "梗", len: 2000, pov: "third" }, async st => { seen = K.load()[0].status; return { title: "题", body: "第一段\n\n第二段", gist: "一句" }; });
+  assert.ok(ok && seen === "writing", "先落正在写");
+  const st = K.load()[0];
+  assert.deepEqual([st.status, st.title, st.gist, !!st.memId], ["done", "题", "一句", false], "写完回填；默认不进记忆");
+  const bad = await K.write({ writerId: "c1", prompt: "梗" }, async () => ({ body: "" }));
+  assert.ok(!bad && K.load()[0].status === "fail", "空稿记成没写成，不假装写好");
+  // 接线
+  const app = src("js/app.js");
+  assert.ok(/screen === "biece"\) body = h\(window\.BieceApp/.test(app), "路由");
+  assert.ok(/tag: "biece"/.test(app) && /voice: true, prose: true/.test(app), "角色执笔：走 runProbe 的 voice＋prose");
+  assert.ok(/onRemember: st =>/.test(app) && /onForget: st =>/.test(app) && /tags: \["番外"\]/.test(app), "进不进记忆两头都接上");
+  assert.ok(/data-lazy="biece"/.test(src("index.html")), "懒加载");
+  assert.ok(/biece: \{ kind: "app", zh: "别册"/.test(src("js/components.js")) && /placeNewAppOnce\(st, "biece", "fanfic"/.test(src("js/components.js")), "主屏图标，老用户放进脑洞");
+  console.log("ok");
+})().catch(e => { console.error(e); process.exit(1); });

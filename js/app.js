@@ -38049,7 +38049,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 有自己整页的那几条，直接去那一页，不停在信息首页
       const BY_ENTRY = { emotes: "emotes", favorites: "favorites", closet: "mycloset" };
       const sc = BY_ENTRY[entryId] || ALIAS[app] || app;
-      const OK = ["camera", "anon", "astro", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
+      const OK = ["camera", "anon", "astro", "biece", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
       if (OK.indexOf(sc) < 0) return false;
       setScreen(sc);
       return true;
@@ -41276,6 +41276,30 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onCharToMoments: (charId, z) => { const c = characters.find(x => x.id === charId); if (!c || !z || !z.title) return; toast(c.name + " 在写朋友圈…"); genMoment(c, { zy: z }); },
     onToMoments: z => { if (!z || !z.title) return; setMomCardDraft({ zy: z }); setMsgTab("moments"); setScreen("messages"); },
     onShare: (c, z) => { if (!c) return; pChat(c.id, p => [...p, { role: "user", kind: "zyshare", content: "〔转来一张照影结果〕" + z.who + " 做「" + z.testName + "」测出「" + z.title + "」" + (z.line && z.line !== z.title ? "：" + z.line : ""), ts: Date.now(), zy: z }]); openChatById(c.id); }
+  });else if (screen === "biece") body = h(window.BieceApp, {
+    // 别册（她 2026-12-05）：角色执笔写一篇番外。走 runProbe 的 voice＋prose：人设全文、反八股整份带上
+    characters: liveChars,
+    toast: toast,
+    gen: (st, instruction) => {
+      const w = liveChars.find(c => c.id === st.writerId);
+      if (!w) return Promise.reject(new Error("找不到执笔的人"));
+      const cast = (st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean).map(c => ({ name: c.name, brief: String(c.persona || "").slice(0, 600) }));
+      return runProbe(apiFor(w.id), ctxFor(w), { voice: true, prose: true, tag: "biece", logLabel: "别册·番外",
+        instruction: instruction(st, { userName: userName(profile), writerName: w.name, cast }), schemaHint: window.BieceKit.SCHEMA });
+    },
+    // 进不进记忆由她定（她 2026-12-05「可以选进不进记忆」）：记成「给她写过这样一篇番外」，不当成真发生过
+    onRemember: st => {
+      const K = window.BieceKit; if (!K) return;
+      if (st.memId) saveMemLib(memLibRef.current.filter(m => m.id !== st.memId));
+      const e = addMemEntry({ text: "我给" + userName(profile) + "写过一篇番外《" + (st.title || "无题") + "》" + (st.gist ? "：" + st.gist : "") + "（番外，不是我们真发生过的事）", tags: ["番外"], charIds: [st.writerId], knownBy: [st.writerId], source: "manual" });
+      K.patchOne(st.id, () => ({ memId: e ? e.id : "" }));
+    },
+    onForget: st => {
+      const K = window.BieceKit; if (!K || !st.memId) return;
+      saveMemLib(memLibRef.current.filter(m => m.id !== st.memId));
+      K.patchOne(st.id, () => ({ memId: "" }));
+    },
+    onBack: () => setScreen("home")
   });else if (screen === "astro") body = h(window.AstroApp, {
     characters: liveChars,
     profile: profile,
