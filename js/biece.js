@@ -119,10 +119,16 @@
       "【出场的人】" + (st.withMe ? me + "（就是她本人）、" : "") + w + (cast ? "，还有下面这几位（人设整份照着写，别写走样）：\n\n" + cast : ""),
       "【写法】" + pov + "叙述；一篇写完、有头有尾，不要写成连载开头；约 " + clampLen(st.len) + " 字，宁可写足也别草草收尾。分段写，段与段之间空一行。",
       styleText(st.styleIds),
-      "【交出来的东西】title：这篇的题目（自己起）；body：正文全文；gist：一句话说这篇写了什么（不超过 60 字，给以后的你自己看）。"
+      // 创作小稿（她 2026-12-05「搞那种创作小稿让他先想好要注意什么」）：动笔前先想清楚，再写正文。
+      //   没用线下那套「首稿→自修」：那要把整篇写两遍，几千字的番外两遍写下来会撞输出上限；小稿只有几行
+      "【先打小稿，再动笔】正文之前先写 plan：这篇的创作小稿，几行就够——" +
+        "① 这篇最要紧的那一刻是什么；② 这一回里人物真正做的选择是什么（不是性格标签，是这次具体做了什么）；" +
+        "③ 照你自己的写法，这篇最容易滑进哪几处现成写法（身体反应、比喻、装扮、旁白替人物下结论……挑这篇真会碰上的），各自打算怎么写。" +
+        "然后照小稿写正文，写的时候对着它。",
+      "【交出来的东西】plan：上面那份创作小稿；title：这篇的题目（自己起）；body：正文全文；gist：一句话说这篇写了什么（不超过 60 字，给以后的你自己看）。"
     ].filter(Boolean).join("\n\n");
   }
-  const SCHEMA = "{\"title\":\"题目\",\"body\":\"正文全文，段与段之间空一行\",\"gist\":\"一句话写了什么\"}";
+  const SCHEMA = "{\"plan\":\"动笔前的创作小稿，几行\",\"title\":\"题目\",\"body\":\"正文全文，段与段之间空一行\",\"gist\":\"一句话写了什么\"}";
 
   // 写一篇：先落一张「正在写」的稿子，写完回填。离开页面也照样写完存下（不挂在组件上）
   async function write(st, gen, onDone) {
@@ -133,7 +139,7 @@
       const d = await gen(base, instruction);
       const body = S(d && d.body);
       if (!body) throw new Error("这次没写出东西来，再试一次");
-      patchOne(id, () => ({ status: "done", title: S(d.title).slice(0, 40) || "无题", body, gist: S(d.gist).slice(0, 80), doneTs: Date.now() }));
+      patchOne(id, () => ({ status: "done", title: S(d.title).slice(0, 40) || "无题", body, gist: S(d.gist).slice(0, 80), plan: S(d.plan).slice(0, 1500), doneTs: Date.now() }));
       if (onDone) onDone(Object.assign({}, base, load().find(x => x.id === id) || {}));
       return true;
     } catch (e) {
@@ -345,7 +351,7 @@
     const cfg = cfgOf(), P = paperOf(cfg.paper), stack = fontStack(cfg.font) || "";
     useEffect(() => { ensureFont(cfg.font); }, [cfg.font]);
     const nm = writer ? writer.name : "TA";
-    const redo = () => write(Object.assign({}, st, { title: "", body: "", gist: "" }), props.gen, done => { if (done.memId && props.onRemember) props.onRemember(done); });
+    const redo = () => write(Object.assign({}, st, { title: "", body: "", gist: "", plan: "" }), props.gen, done => { if (done.memId && props.onRemember) props.onRemember(done); });
     const paras = String(st.body || "").split(/\n\s*\n|\n/).map(S).filter(Boolean);
     const link = (lb, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(13), color: col || P.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: P.fog } }, wkp), lb);
     const chip = (on, lb, onClick, wkp, st2) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: Object.assign({ flexShrink: 0, minHeight: 34, padding: "0 4px", fontSize: fs(13), color: on ? P.ink : P.fog, borderBottom: "2px solid " + (on ? P.ink : "transparent") }, st2) }, wkp), lb);
@@ -379,7 +385,9 @@
             h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "22px 0 24px", letterSpacing: ".6em", fontSize: fs(11) } }, "· · ·"),
             paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 2, textIndent: "2em", margin: "0 0 1em", wordBreak: "break-word" }) }, tx(p))),
             h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "34px 0 6px", fontSize: fs(11), letterSpacing: ".3em" } }, "—— 完 ——")) : null,
-          st.prompt ? h("details", { style: { marginTop: 30 } }, h("summary", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "当时给的梗"),
+          st.plan ? h("details", { "data-wk": "bieceplan", style: { marginTop: 30 } }, h("summary", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, nm + " 动笔前的小稿"),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, lineHeight: 1.8, whiteSpace: "pre-wrap", marginTop: 6 } }, tx(st.plan))) : null,
+          st.prompt ? h("details", { style: { marginTop: st.plan ? 10 : 30 } }, h("summary", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "当时给的梗"),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, lineHeight: 1.8, whiteSpace: "pre-wrap", marginTop: 6 } }, st.prompt)) : null,
           st.body ? h("div", { "data-wk": "biecemem", "data-on": st.memId ? "1" : "0", className: "flex items-center justify-between", style: { marginTop: 20, minHeight: 44, borderTop: "1px solid " + P.fog + "55", paddingTop: 12 } },
             h("div", null, h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: P.ink } }, "记进 " + nm + " 的记忆"),
