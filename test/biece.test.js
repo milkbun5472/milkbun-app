@@ -53,5 +53,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/叙述里不用第二人称/.test(K.instruction({ prompt: "x", taP: 1, meP: 3 }, {})) && !/叙述里不用第二人称/.test(K.instruction({ prompt: "x", taP: 1, meP: 2 }, {})), "只有选了第二人称才写「你」");
   assert.ok(/白描/.test(K.instruction({ prompt: "x", styleIds: ["b:plain"] }, {})), "自带的文风能勾");
   assert.ok(/f\.withMe \? pick\(opts\(false\)/.test(src("js/biece.js")), "她不在故事里就不给她人称选项");
+  assert.ok(/她说过的原话（尤其她怎么评价你、评价别人的那些话）别原样搬进/.test(K.instruction({ prompt: "x" }, {})), "料是底子不是抄的：她的原话不搬进台词");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
