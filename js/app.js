@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.775";
+const APP_VERSION = "v90.781";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -270,9 +270,13 @@ function ModelQuickSwitch({ profiles, activeId, offlineApiId, bgApiId, onSetOnli
     try { localStorage.setItem("x_modelFloatPos", JSON.stringify(next)); } catch (err) {}
   };
   const label = p => (p && (p.name || p.model)) || "未命名线路";
-  const online = (profiles || []).find(p => p.id === activeId) || (profiles || [])[0] || null;
-  const offline = (offlineApiId && (profiles || []).find(p => p.id === offlineApiId)) || online;
-  const bg = bgApiId === "__off__" ? { id: "__off__", name: "无（后台活不跑）" } : (bgApiId && (profiles || []).find(p => p.id === bgApiId)) || online;
+  // 线上、线下也能选「无」（她 2026-12-04，选 A：只发不回／线下不演）。线上那档是另存的开关，不动 activeId
+  const [, offTick] = useState(0);
+  const onOff = loadJSON("x_onlineOff", false) === true;
+  const online0 = (profiles || []).find(p => p.id === activeId) || (profiles || [])[0] || null;
+  const online = onOff ? { id: "__off__", name: "无（只发不回）" } : online0;
+  const offline = offlineApiId === "__off__" ? { id: "__off__", name: "无（线下不演）" } : (offlineApiId && (profiles || []).find(p => p.id === offlineApiId)) || online0;
+  const bg = bgApiId === "__off__" ? { id: "__off__", name: "无（后台活不跑）" } : (bgApiId && (profiles || []).find(p => p.id === bgApiId)) || online0;   // 跟的是真正那条线上线路，线上选了「无」后台照跑
   if (!(profiles || []).length) return null;
   // 三档共用一份：谁选中、点下去往哪儿走、跟不跟随主模型，全按这张表来（one-public-mechanism）。
   // ⚠️线下和后台都有「跟随线上主模型」那一档，而它的值是 null——所以「选中」要看
@@ -282,7 +286,8 @@ function ModelQuickSwitch({ profiles, activeId, offlineApiId, bgApiId, onSetOnli
   //   生图站自己一套存档（图像 API 页那份），这里每次打开面板现读一次，切了就写回同一份——不另存一份。
   const imgList = (imgStore && imgStore.profiles) || [];
   const LANES = [
-    { key: "online", zh: "线上", cur: online, picked: activeId, follow: false, set: id => onSetOnline(id) },
+    { key: "online", zh: "线上", cur: online, picked: onOff ? "__off__" : activeId, follow: false, set: id => { const off = id === "__off__"; saveJSON("x_onlineOff", off);
+        if (off) { if (typeof window.__toast === "function") window.__toast("线上选了「无」：发出去的照常落下，TA 先不回"); } else onSetOnline(id); offTick(x => x + 1); } },
     { key: "offline", zh: "线下", cur: offline, picked: offlineApiId, follow: true, set: id => onSetOffline(id || null) },
     { key: "bg", zh: "后台", cur: bg, picked: bgApiId, follow: true, set: id => onSetBg && onSetBg(id || null) }
   ];
@@ -365,10 +370,10 @@ function ModelQuickSwitch({ profiles, activeId, offlineApiId, bgApiId, onSetOnli
           h("span", { style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, transition: "transform .2s",
             transform: tab === lane.key ? "rotate(90deg)" : "none", display: "inline-block" } }, "›")),
         tab === lane.key
-          ? h("div", { style: { marginTop: 4 } }, (lane.follow ? [choice(lane, null)] : []).concat(lane.key === "bg" ? [choice(lane, { id: "__off__", name: "无（记忆、日程这些后台活不跑）" })] : []).concat((lane.list || profiles || []).map(p => choice(lane, p))))
+          ? h("div", { style: { marginTop: 4 } }, (lane.follow ? [choice(lane, null)] : []).concat(lane.key === "bg" ? [choice(lane, { id: "__off__", name: "无（记忆、日程这些后台活不跑）" })] : lane.key === "online" ? [choice(lane, { id: "__off__", name: "无（只发不回，TA 先不回）" })] : lane.key === "offline" ? [choice(lane, { id: "__off__", name: "无（线下先不演）" })] : []).concat((lane.list || profiles || []).map(p => choice(lane, p))))
           : null,
         // 这一档用的那条线路：现拉它的模型清单，点一个就把这条线路的模型换掉（跟设置里「拉取模型」同一个 fetchModelList）
-        tab === lane.key && lane.key !== "img" && onSetModel && lane.cur && lane.cur.id && typeof fetchModelList === "function" ? h("div", { "data-wk": "modelfloatpull", style: { marginTop: 6, padding: "6px 8px", borderRadius: 10, border: "1px dashed " + t.line } },
+        tab === lane.key && lane.key !== "img" && onSetModel && lane.cur && lane.cur.id && lane.cur.id !== "__off__" && typeof fetchModelList === "function" ? h("div", { "data-wk": "modelfloatpull", style: { marginTop: 6, padding: "6px 8px", borderRadius: 10, border: "1px dashed " + t.line } },
           h("div", { className: "flex items-center justify-between", style: { gap: 8 } },
             h("span", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, minWidth: 0 } }, "模型：" + (lane.cur.model || "没填")),
             h("button", { onClick: async () => { const pid = lane.cur.id; setMdl({ pid, busy: true }); try { const ls = await fetchModelList(lane.cur); setMdl({ pid, list: (ls || []).map(x => typeof x === "string" ? x : (x && (x.id || x.name)) || "").filter(Boolean) }); } catch (e) { setMdl({ pid, err: String((e && e.message) || e).slice(0, 60) }); } },
@@ -2719,10 +2724,13 @@ function App() {
   // 这条线路是不是【她真的挑过、而且还在】——只用来说话（标签上写主模型还是后台模型），
   // 不参与选路：选路一律走 pickRoute。
   const routePicked = id => !!(id && apiProfiles.some(p => p.id === id));
-  const offlineActive = pickRoute(offlineApiId, active);
+  // 线下选了「无」（她 2026-12-04 群友：API 失效了一排报错，想先停掉）：线下不开演；角色自己挑过专线的照旧走专线
+  const offlineActive = offlineApiId === "__off__" ? null : pickRoute(offlineApiId, active);
+  // 线上选了「无」：发出去的照常落下，TA 不回（主动来找也停）。另存一个开关，不动线上那条线路本身——后台没单挑时还跟着它跑
+  const onlineOff = () => loadJSON("x_onlineOff", false) === true;
   // 小游戏单独那一档（她 2026-11-22）：没挑就跟线下走，跟原来一样
   const [gameApiId, setGameApiId] = useState(() => loadJSON("x_gameApi", null));
-  const gameActive = pickRoute(gameApiId, offlineActive);
+  const gameActive = pickRoute(gameApiId, offlineActive || active);   // 线下选了「无」时小游戏别跟着停
   // 和设置页同一契约：不选跟随主模型，选了走独立线路；失效的显式选择不偷偷换线路。
   const bgActive = pickRoute(bgApiId, active);
   const bgActiveRef = useRef(bgActive); bgActiveRef.current = bgActive;
@@ -9941,7 +9949,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const char = offlineCharacterFor(scopeKey);
     if (!char) { toast("没找到这间房对应的角色，请退出线下后重新进入"); return; }
     if (!offlineApiFor(charId)) {
-      toast("请先到设置配置 API");
+      toast(offlineApiId === "__off__" ? "线下线路选了「无」：线下先不演。要演，去悬浮球或 设置 → 模 换一条线路" : "请先到设置配置 API");
       return;
     }
     // 空场不再拦：她留空开场＝让角色自己起头（界面上那句 placeholder 一直这样写着，
@@ -11033,8 +11041,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 这一场只认在场的人：成员表直接收窄，后面所有人设、状态、发言名单都只剩他们
     const group = workSess && Array.isArray(workSess.present) && workSess.present.length
       ? { ...groupIn, memberIds: (groupIn.memberIds || []).filter(id => workSess.present.includes(id)) } : groupIn;
-    if (!offlineActive) {
-      toast("请先到设置配置 API");
+    if (!offlineActive && !(groupIn && groupOfflineApiFor(groupIn.id))) {
+      toast(offlineApiId === "__off__" ? "线下线路选了「无」：群线下先不演。要演，去悬浮球或 设置 → 模 换一条线路" : "请先到设置配置 API");
       return;
     }
     // 空场不再拦：她留空开场＝让角色自己起头（界面上那句 placeholder 一直这样写着，
@@ -13458,6 +13466,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   const _replyTurn = async (charId, extraText, mode, opts) => {
     if (typeof vclockUse === "function") vclockUse(charId);   // 这一轮的报时、时间戳、记忆的「记于」都走 TA 认的那张面具的钟
+    if (onlineOff()) { if (!(opts && opts.proactive)) toast("线上线路选了「无」：消息发出去了，TA 先不回。要他回，去悬浮球或 设置 → 模 换一条线路"); return null; }
     opts = opts || {};
     const chatKey = opts.chatKey || charId;
     const room = opts.room || null;
@@ -16492,8 +16501,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       return delivered;
     } catch (e) {
       if (_abort.signal.aborted) return null;       // 她自己点叉断掉的：不留「发送失败」
-      pChat(chatKey, p => [...p, window.ChatContextFilter.failureNotice(
-        "（发送失败：" + (typeof aiErrHuman === "function" ? aiErrHuman(e.message) : e.message) + "）", { turnId: "e_" + Date.now() })]);
+      // 连着失败的只留一条（群友 2026-12-04：一样的报错一条条堆满、删不完）：公共那份 pushFailure 收成一条、写上连着几次
+      pChat(chatKey, p => window.ChatContextFilter.pushFailure(p,
+        "（发送失败：" + (typeof aiErrHuman === "function" ? aiErrHuman(e.message) : e.message) + "）", { turnId: "e_" + Date.now() }));
       return null;                                  // 报错是报错，不许当成「空轮」再烧一次钱
     } finally {
       laneAbortEnd("c:" + chatKey, _abort);
@@ -17080,6 +17090,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 让群成员基于当前全部记录回应一次（不新增我的输入）
   const replyGroup = async (groupId, rgOpts = {}) => {
     if (typeof vclockUse === "function") vclockUse("g:" + groupId);   // 群里报时、时间戳走群挑的那张面具的钟（没挑＝主面具）
+    if (onlineOff()) { if (!rgOpts.auto) toast("线上线路选了「无」：消息发出去了，群里先不回。要回，去悬浮球或 设置 → 模 换一条线路"); return; }
     // 楼中楼（她 2026-11-20）：在某一串里说话时，这一轮大家落下的话都回在那一串里（挂 replyRoot），主线不刷
     const _subRoot = rgOpts && rgOpts.sub ? String(rgOpts.sub) : "";
     const pGChat = _subRoot ? (gid, u) => pGChatOuter(gid, gid !== groupId ? u : p => { const n = u(p); return Array.isArray(n) ? n.map((m, k) => k >= p.length && m && !m.replyRoot && m.role !== "system" ? { ...m, replyRoot: _subRoot } : m) : n; }) : pGChatOuter;
@@ -18716,9 +18727,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (autoCancelled() || _abort.signal.aborted) return;
       const kind = e && e.name && e.name !== "Error" ? "[" + e.name + "] " : "";
       // 跟单聊同一个形状：一条能叉掉的系统提示，不是一个气泡（她 2026-09-14）
-      pGChat(groupId, p => [...p, window.ChatContextFilter.failureNotice(
+      pGChat(groupId, p => window.ChatContextFilter.pushFailure(p,
         "（群聊生成失败·" + phase + "：" + kind + (e && e.message || "未知错误") + "）",
-        { senderName: "系统" })]);
+        { senderName: "系统" }));
     } finally {
       laneAbortEnd("g:" + groupId, _abort);
       if (!autoCancelled()) {
@@ -22493,6 +22504,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return clean;
   };
   const delCalTimedEvent = id => calEvSave((calEventsRef.current || []).filter(x => x.id !== id));
+  // 衣柜：传一张衣服照片，认成「场合 / 这身叫什么 / 什么衣服」填进格子（群友 2026-12-04：衣服多，一件件写太累）。
+  //   你的衣柜、他的衣柜两边共用这一份；只填格子不直接挂，她看着改了再点挂进去。走聊天那条主线路（要能读图），一次调用
+  window.__closetFromPhoto = async file => {
+    const p = active;
+    if (!p) { toast("先去 设置·API 配一条线路"); return null; }
+    try {
+      const img = await resizeImageFile(file, 1024, 0.85);
+      const raw = await callAI(p, "你在帮人整理衣柜。看图里的衣服（可能是一整身、一件单品、或者一张平铺图），用中文写出来给生图用。只输出 JSON：{\"occasion\":\"什么场合穿（2~6 个字，比如 日常、约会、上班、居家、正式）\",\"name\":\"这身叫什么（4~12 个字）\",\"note\":\"是什么衣服：版型、颜色、料子、图案细节、配饰、鞋，60~120 字；只写看得见的，看不到的不编\"}",
+        [{ role: "user", content: "这是我的一身衣服，帮我认一下。", imageDataUrls: [img] }], { timeout: 120000, logLabel: "衣柜·看图认衣服" });
+      const d = extractJSON(raw);
+      if (!d || !String(d.name || d.note || "").trim()) { toast("没认出来：换一张清楚点的图，或者这条线路不能读图"); return null; }
+      return { occasion: String(d.occasion || "").trim().slice(0, 8), name: String(d.name || "").trim().slice(0, 40), note: String(d.note || "").trim().slice(0, 140) };
+    } catch (e) { toast("没认出来：" + String((e && e.message) || e).slice(0, 80)); return null; }
+  };
   // 导入课表：截图或文字交给模型认成一行行课（.ics 在页面里本地读，不走这儿）
   const parseTimetable = async ({ text, image }) => {
     const p = active;

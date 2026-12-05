@@ -45,7 +45,8 @@ test("一条都没有时才给 null（那时确实没得用）", () => {
 });
 
 test("三处线路合到同一份，别再各写各的（one-public-mechanism）", () => {
-  ["const offlineActive = pickRoute(offlineApiId, active);",
+  // 线下多了一档「无」（她 2026-12-04）：选了无就是空，其余照旧走公共那份
+  ["const offlineActive = offlineApiId === \"__off__\" ? null : pickRoute(offlineApiId, active);",
    "const bgActive = pickRoute(bgApiId, active);",
    "const apiFor = id => pickRoute((chatSettings[id] || {}).apiId, active);",
    "const offlineApiFor = id => { const s = chatSettings[id] || {}; return s.offlineApiId === OFFLINE_ROUTE_GLOBAL ? offlineActive : pickRoute(s.offlineApiId || s.apiId, offlineActive); };"]

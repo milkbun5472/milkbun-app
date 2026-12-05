@@ -33,8 +33,12 @@ test("额外那几格照旧带得上（turnId / senderName）", () => {
 });
 
 test("两处都改走公共那一份，不许再各拼各的", () => {
-  assert.match(app, /pChat\(chatKey, p => \[\.\.\.p, window\.ChatContextFilter\.failureNotice\(/);
-  assert.match(app, /pGChat\(groupId, p => \[\.\.\.p, window\.ChatContextFilter\.failureNotice\(/);
+  assert.match(app, /pChat\(chatKey, p => window\.ChatContextFilter\.pushFailure\(p,/);
+  assert.match(app, /pGChat\(groupId, p => window\.ChatContextFilter\.pushFailure\(p,/);
+  // 连着失败只留一条（群友 2026-12-04）
+  let L = [{ role: "user", content: "hi" }]; for (let i = 0; i < 3; i++) L = F.pushFailure(L, "（发送失败：x）");
+  assert.equal(L.length, 2); assert.equal(L[1].content, "（发送失败：x）（连着 3 次）"); assert.equal(L[1].failN, 3);
+  assert.equal(F.pushFailure(L, "（发送失败：y）").length, 3, "不一样的报错另起一条");
   assert.ok(!/senderName: "系统",\s*\n\s*contextExcluded: true/.test(app), "群那份老形状还在");
 });
 

@@ -8066,6 +8066,17 @@ function AppRoutesBox({ t, profiles }) {
           h("option", { value: "" }, "跟随原来的"),
           list.map(p => h("option", { key: p.id, value: p.id }, (p.name || "未命名") + (p.model ? " · " + p.model : ""))))))));
 }
+// 线上「无」：只发不回（她 2026-12-04）。存 x_onlineOff，app.js 的 _replyTurn／replyGroup 开头读它
+function OnlineOffRow() {
+  const t = useTheme(); const [on, setOn] = useState(() => loadJSON("x_onlineOff", false) === true);
+  const flip = () => { const v = !on; saveJSON("x_onlineOff", v); setOn(v); if (typeof window.__toast === "function") window.__toast(v ? "线上选了「无」：发出去的照常落下，TA 先不回" : "线上恢复：TA 照常回"); };
+  return h(ConfigPanel, null, h("button", { "data-wk": "onlineoff", "data-on": on ? "1" : "0", onClick: flip, className: "w-full flex items-center justify-between active:opacity-70", style: { gap: 10, textAlign: "left" } },
+    h("span", { style: { flex: 1, minWidth: 0 } },
+      h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "线上：无（只发不回）"),
+      h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 3 } }, "打开后单聊、群聊发出去的话照常落下，TA 不回、也不主动来找；线路坏了、想先停一停时用。后台照常跑，要停后台去下面「后台任务模型」选无。")),
+    h("div", { style: { flexShrink: 0, width: 40, height: 23, borderRadius: 999, padding: 2, background: on ? t.ink : t.line } },
+      h("div", { style: { width: 19, height: 19, borderRadius: 999, background: "#fff", transform: on ? "translateX(17px)" : "translateX(0)", transition: "transform .2s" } }))));
+}
 function ApiConfig({
   profiles = [],
   activeId,
@@ -8250,7 +8261,9 @@ function ApiConfig({
           p.id === activeId
             ? h("span", { style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: t.bg2, background: t.ink, borderRadius: 999, padding: "2px 8px" } }, "主用中")
             : h("button", { onClick: e => { e.stopPropagation(); onSave(tidy(list), p.id); toast && toast("这条现在是线上主 API 了"); }, className: "active:opacity-60", style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: t.sub, border: "1px solid " + t.line, borderRadius: 999, padding: "2px 8px", background: "transparent" } }, "设为主用"))))),
-    routeBox("线下与创作模型", "单人/群线下、小游戏、日记、同人文与穿越互动统一从这里选，不再绑在某一张 API 编辑卡里。", offlineApiId, onSetOfflineApi, "跟随线上主模型"),
+    // 线上、线下也能选「无」（她 2026-12-04，选 A）：线上是另存的开关（不动当前线路，后台没单挑时照旧跟着它跑）；线下就是这一格的「无」
+    h(OnlineOffRow, null),
+    routeBox("线下与创作模型", "单人/群线下、小游戏、日记、同人文与穿越互动统一从这里选，不再绑在某一张 API 编辑卡里。选「无」线下先不演，小游戏改跟线上。", offlineApiId, onSetOfflineApi, "跟随线上主模型", "无（线下先不演）"),
     // ⚠️「Ta 眼里」这一句不许省（她 2026-09-11 报「来来回回修了那么多次都当天好了以后又不行了」）：
     //   v64.43 起【建卡和复看】也走这条线，可这一栏的说明还停在「记忆、日程、钱包、便签」，
     //   于是她照着说明把它指去便宜线路，顺手也把「Ta 眼里」指过去了——而她无从知道。
@@ -8727,6 +8740,12 @@ function BubbleSkinConfig({ toast }) {
   // 导入直接盖的话，她还没看见长什么样就已经被换掉了。
   const applySkinText = async text => {
     const st = studio(); if (!st) { toast && toast("主题模块还没加载好，过一下再试"); return false; }
+    // 她 2026-12-05：拿着一份 CSS 到处找地方导的人很多。气泡这一格只收气泡包，
+    //   CSS 的家在主题工坊的「页面 CSS」，直接说清楚上哪儿去，别只回一句「导入失败」。
+    if (looksLikeCSS(text)) {
+      toast && toast("这是一份 CSS，不是气泡包。CSS 要去 设置 → 主题工坊 → 页面 CSS，挑哪一页（聊天的挑「单聊」）再贴进去");
+      return false;
+    }
     try {
       const pack = await st.importPackage(text);
       if (!st.packHas(pack, "bubble")) { toast && toast("这份文件里没有【聊天气泡】这一样"); return false; }
@@ -13804,6 +13823,7 @@ function CarrySection({ char, sectionKey, data, gifts, onAddGift, closetData, bu
       moreBtn,
       onClosetHang ? (hangOpen
         ? h("div", { "data-wk": "carryclosethang", style: { marginTop: 10, padding: "11px 11px 4px", borderRadius: 12, background: carryTint("outfit", .07) } },
+            h(ClosetPhotoPick, { wk: "carryclosetphoto", onGot: r => setHang(hh => ({ occ: r.occasion || hh.occ, name: r.name || hh.name, note: r.note || hh.note })) }),
             h("input", { "data-wk": "input", value: hang.occ, onChange: e => setHang({ ...hang, occ: e.target.value.slice(0, 8) }), placeholder: "什么场合（留空算「日常」）", style: inSt }),
             h("input", { "data-wk": "input", value: hang.name, onChange: e => setHang({ ...hang, name: e.target.value.slice(0, 40) }), placeholder: "这身叫什么", style: inSt }),
             h("textarea", { "data-wk": "textarea", value: hang.note, onChange: e => setHang({ ...hang, note: e.target.value.slice(0, 140) }), rows: 2, placeholder: "是什么衣服——版型、颜色、料子、鞋（可空）", style: { ...inSt, resize: "none" } }),
@@ -14293,6 +14313,16 @@ function Carry({ onAddGift, characters, onOpenMine, onOpenMyCloset, carry, carry
 // 在这之前压根没有正门——只能在情侣空间→照相馆里点「配一身约会装」，一次一身、
 // 还绑着某个角色。这一页是它的正门：关键词生成一次四身，也能自己挂。
 // 整页，不用半窗（施工规则/no-half-sheet.md）。
+// 衣柜「从照片认」：选一张衣服照片，认出场合／名字／描述交给 onGot 填格子（群友 2026-12-04）；两个衣柜共用
+function ClosetPhotoPick({ onGot, wk }) {
+  const t = useTheme(); const [busy, setBusy] = useState(false);
+  if (typeof window === "undefined" || typeof window.__closetFromPhoto !== "function") return null;
+  const pick = async e => { const f = e && e.target && e.target.files && e.target.files[0]; if (e && e.target) e.target.value = ""; if (!f || busy) return;
+    setBusy(true); try { const r = await window.__closetFromPhoto(f); if (r) onGot(r); } finally { setBusy(false); } };
+  return h(FilePick, { onChange: pick, disabled: busy, label: "从照片认这身衣服", style: { width: "100%", marginBottom: 8 } },
+    h("span", { "data-wk": wk || "closetphoto", className: "w-full flex items-center justify-center", style: { minHeight: 40, borderRadius: 10, border: "1px dashed " + t.line, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: busy ? t.fog : t.ink } },
+      busy ? "在看这身衣服…" : "📷 传一张衣服照片，自动填下面这几格"));
+}
 function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameOcc, onPin, onBack, masks, maskKey, onMask, hasIn, onToggleMask }) {
   // 钉住的那一身：写的是「名字：说明」这一句，跟出图常服那把锁同一格
   const pinText = x => String(x.name || "").trim() + (x.note ? "：" + String(x.note).trim() : "");
@@ -14343,6 +14373,7 @@ function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameO
           "一次四身，挂进不同场合。已经有的那几身会发过去避重，不会配出一模一样的。")),
       // 自己挂
       openAdd ? h("div", { "data-wk": "closetadd", style: { borderRadius: 16, border: "1px dashed " + t.line, padding: "14px", marginTop: 11 } },
+        h(ClosetPhotoPick, { wk: "closetphoto", onGot: r => { if (r.occasion) setOcc(r.occasion); if (r.name) setName(r.name); if (r.note) setNote(r.note); } }),
         h("input", { "data-wk": "closetaddinput", "data-part": "occasion", value: occ, onChange: e => setOcc(e.target.value), placeholder: "什么场合（留空算「平常」）", className: "w-full outline-none",
           style: { height: 40, borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, padding: "0 11px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }),
         h("input", { "data-wk": "closetaddinput", "data-part": "name", value: name, onChange: e => setName(e.target.value), placeholder: "这身叫什么", className: "w-full outline-none",
