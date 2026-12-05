@@ -1000,6 +1000,7 @@ const APP_ROUTE_APPS = Object.freeze([
   { key: "camera", zh: "相机", pre: ["相机", "旅行", "照相馆"] },
   { key: "collage", zh: "拼贴、漫画与表情包", pre: ["拼贴", "聊天变漫画", "封面上的字", "表情包"] },
   { key: "fanfic", zh: "同人文", pre: ["同人"] },
+  { key: "biece", zh: "别册", pre: ["别册"] },
   { key: "theater", zh: "小剧场", pre: ["小剧场"] },
   { key: "ifworld", zh: "另一种我们", pre: ["另一种我们"] },
   { key: "trpg", zh: "跑团", pre: ["跑团", "联机·跑团"] },
