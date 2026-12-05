@@ -5275,10 +5275,16 @@ function PhoneCarry({
   onWatchToast,
   onWatching,
   watchCoolLeft,
-  watchHintOn
+  watchHintOn,
+  phoneRooms,
+  phoneRoomId,
+  phoneRoomName,
+  onPhoneRoom
 }) {
   const t = useTheme();
   const [pick, setPick] = useState(false);
+  // 换房间（她 2026-12-05：查手机也能看小房间里的他；「说是隐蔽但是搞个看得见的入口不然没人找得到」）
+  const [roomPick, setRoomPick] = useState(false);
   const [open, setOpen] = useState(null);
   const [deskPage, setDeskPage] = useState(0);
   // ── 「看TA玩」：TA自己在刷手机，我在旁边看（js/phone-watch.js 是词表和落盘那一份）──
@@ -6488,7 +6494,11 @@ function PhoneCarry({
       r.text ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, marginTop: 3, wordBreak: "break-word" } },
         r.text.length > 60 ? r.text.slice(0, 60) + "…" : r.text) : null))) : null,
   !q.trim() && h("div", { className: "shrink-0 px-5 pb-1 flex items-center justify-between" },
-  h("div", null),   // 「向左滑还有一页」她 2026-09-01 说去掉——底下那排页点已经在说这件事了
+  // 左边原来空着（「向左滑还有一页」她 2026-09-01 说去掉）：放换房间那颗——在哪间房一眼看得见，点开挑别的房间
+  onPhoneRoom && (phoneRooms || []).length > 1 ? h("button", { "data-wk": "phoneroombtn", "data-on": phoneRoomId && phoneRoomId !== "main" ? "1" : "0", onClick: () => setRoomPick(true), className: "active:opacity-60 flex items-center",
+    style: { gap: 5, minHeight: 28, padding: "3px 10px", borderRadius: 999, background: phoneRoomId && phoneRoomId !== "main" ? t.ink : "rgba(255,255,255,.6)", border: "1px solid rgba(30,28,24,.12)", color: phoneRoomId && phoneRoomId !== "main" ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", maxWidth: 200 } },
+    h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, phoneRoomId && phoneRoomId !== "main" ? "在：" + (phoneRoomName || "小房间") : "主聊天的手机"),
+    h("span", { style: { opacity: .7, flexShrink: 0 } }, "· 换房间")) : h("div", null),
   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".04em", color: t.fog } }, layout.label)),
   !q.trim() && h("div", {
     ref: deskRef,
@@ -6505,7 +6515,14 @@ function PhoneCarry({
     "aria-label": "第 " + (i + 1) + " 页",
     style: { width: i === deskPage ? 15 : 6, height: 6, borderRadius: 9, background: i === deskPage ? t.ink : "rgba(30,28,24,.25)", transition: "all .2s" }
   }))),
-  h("div", { "data-wk": "block", className: "shrink-0 mx-4 mb-3 px-3 py-2 grid grid-cols-4", style: { borderRadius: 25, background: "rgba(255,255,255,.66)", border: "1px solid rgba(255,255,255,.74)", boxShadow: "0 12px 30px rgba(35,31,25,.11)" } }, layout.dock.map(k => appIcon(appByKey(k), true))), pick && h(Sheet, {
+  h("div", { "data-wk": "block", className: "shrink-0 mx-4 mb-3 px-3 py-2 grid grid-cols-4", style: { borderRadius: 25, background: "rgba(255,255,255,.66)", border: "1px solid rgba(255,255,255,.74)", boxShadow: "0 12px 30px rgba(35,31,25,.11)" } }, layout.dock.map(k => appIcon(appByKey(k), true))), roomPick && onPhoneRoom && h(Sheet, { onClose: () => setRoomPick(false) },
+    h(Eyebrow, { style: { marginBottom: 6 } }, "看哪间房里的他"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, "每间房一部手机，app 还是这些，里面是那间房里的他；跟主聊天那部分开存，互不影响。第一次打开哪个 app 才生成。"),
+    h("div", { "data-wk": "phoneroomlist", className: "space-y-1 max-h-72 overflow-y-auto" }, (phoneRooms || []).map(r => { const on = (phoneRoomId || "main") === r.id;
+      return h("button", { key: r.id, "data-on": on ? "1" : "0", onClick: () => { onPhoneRoom(r.id); setRoomPick(false); setOpen(null); }, className: "w-full text-left py-2.5 active:opacity-60", style: { display: "block", borderBottom: "1px solid " + t.line } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: on ? t.ink : t.sub, fontWeight: on ? 700 : 400 } }, (on ? "● " : "") + PTX(r.name)),
+        r.scenario ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, PTX(r.scenario)) : null); }))),
+  pick && h(Sheet, {
     onClose: () => setPick(false)
   }, h(Eyebrow, {
     style: {

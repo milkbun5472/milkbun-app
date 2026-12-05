@@ -136,7 +136,7 @@ test("正画着的那一张才转圈，同屏别的按钮不跟着转", () => {
   assert.match(ph, /drawing: drawingPhoto \|\| ""/, "liveCtx 没把正在画的那张接下去");
   assert.match(ph, /onDrawPhoto: ctx\.onDrawPhoto, drawing: ctx\.drawing/, "album 那一行没往下发");
   // ⚠️中间后来插进了 onPhotoEdit（回收站进出，她 2026-09-10），两条各自钉住就行
-  assert.match(ap, /onDrawPhoto: drawKeptPhoto,/, "PhoneCarry 没拿到 onDrawPhoto");
+  assert.match(ap, /onDrawPhoto: _v\(drawKeptPhoto\),/, "PhoneCarry 没拿到 onDrawPhoto");
   assert.match(ap, /drawingPhoto: gen\.phoneShot \|\| "",/, "PhoneCarry 没拿到 drawingPhoto");
 });
 
