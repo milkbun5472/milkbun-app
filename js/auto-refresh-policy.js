@@ -37,6 +37,8 @@
         //   想念攒得快二十四倍（中频平常八个多小时，这一档二十分钟上下），离上次说话的底线从 45 分钟降到 15 分钟（底线在 app.js proactiveFloorMin，认的就是这个 id）
         { id: "cling", zh: "黏人", x: 24, note: "离上次说话满 15 分钟就可能来找你，一般聊停二十分钟上下就来；最勤的一档，也最费调用" }] },
     { id: "letter", group: "social", title: "情书", sub: "恋人按你定的频率自己提笔", globalDefault: true, charDefault: true },
+    // 冰箱（她 2026-12-05）：情侣空间那台冰箱，TA 按冰箱里设的频率不定期往里补东西
+    { id: "fridge", group: "social", title: "冰箱补货", sub: "情侣空间的冰箱，TA 隔一阵往里补东西、吃掉一些", globalDefault: true, charDefault: true },
     // 今日签（她 2026-10-05）：TA 每天早上按你的星座替你抽一张签发到私聊。默认关，想要的自己开、自己挑谁
     { id: "astroSign", group: "social", title: "今日签", sub: "TA 每天替你抽一张签发到私聊（按你的星座和当天）", globalDefault: false, charDefault: false },
     { id: "react", group: "social", title: "顺手点评", sub: "你记完一笔账、勾掉一条提醒时TA搭一句", globalDefault: true, charDefault: true },

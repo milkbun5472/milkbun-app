@@ -34960,6 +34960,34 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       setGen(g => ({ ...g, coupleLetter: false }));
     }
   };
+  // 冰箱（她 2026-12-05）：补货的上下文、发回聊天、后台不定期补货（跟情书同一套频率算法，没有三天地板）
+  const fridgeOptsFor = c => c ? { route: bgActive, ctx: ctxFor(c), uName: userName(profileFor(c.id)), together: true } : null;
+  const fridgeSendDish = (c, d) => {
+    if (!c || !d) return;
+    const body = "〔冰箱 · " + c.name + " 做的「" + d.name + "」" + (d.quality ? "（" + d.quality + "）" : "") + "〕" + (d.how || "") + (d.review ? "\n" + c.name + "尝了一口说：「" + d.review + "」" : "");
+    pChat(c.id, p => [...p, { role: "user", kind: "dishshare", content: body.slice(0, 600), ts: Date.now(), dish: { name: d.name, quality: d.quality || "", img: d.img || "" } }]);
+  };
+  const autoFridgeBusyRef = useRef(false);
+  const maybeAutoFridge = async () => {
+    if (!bgActive || autoFridgeBusyRef.current || !window.FridgeKit) return;
+    autoFridgeBusyRef.current = true;
+    try {
+      const cps = couplesRef.current || {};
+      for (const c of (characters || [])) {
+        if (!(cps[c.id] && cps[c.id].status === "together")) continue;
+        if (!autoRefreshOn("fridge", c.id) || !window.FridgeKit.due(c.id)) continue;
+        await bgJob("fridge", c, () => window.FridgeKit.refresh(c, fridgeOptsFor(c)));
+        break;   // 一次最多补一家
+      }
+    } catch (e) {/* 静默：后台补货失败不打扰 */}
+    finally { autoFridgeBusyRef.current = false; }
+  };
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => maybeAutoFridge(), 15000);
+    const timer = setInterval(() => maybeAutoFridge(), 30 * 60 * 1000);
+    return () => { clearTimeout(t); clearInterval(timer); };
+  }, [loaded]);
   // 情书按时间【后台】自发（她 2026-07-23：原来只在打开情书界面那一刻才检查 → 不点开十几天都收不到）。
   // 到点(freqDays，带按上封时间定的稳定随机，不点开也照算)就让恋人自己提笔写；每次最多一封防扎堆；≥3天硬地板同 genCoupleLetter。
   const maybeAutoLetters = async () => {
@@ -40169,6 +40197,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // onKeep：拆开之后往记忆库记一笔（v64.03）。走的是情侣空间那条现成的 coupleKeep，
     // 别在胶囊这儿另写一条写记忆的路。
     capsuleProps: { active: active, apiFor: apiFor, ctxFor: ctxFor, toast: toast, onKeep: coupleKeep },
+    // 冰箱（她 2026-12-05）：补货走后台线路，做饭走 TA 自己那条；做好的菜能发回私聊（她转过去的一张卡，TA 下一轮看得见）
+    fridgeProps: { toast: toast, optsFor: fridgeOptsFor, routeFor: c => apiFor(c.id), onSend: fridgeSendDish },
     coupleDisc: coupleDisc,
     onDiscAdd: discAdd,
     onDiscRemove: discRemove,

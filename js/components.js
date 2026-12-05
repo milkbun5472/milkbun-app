@@ -16794,6 +16794,7 @@ function shareCardOf(kind) {
   if (kind === "stampbdletter") return window.StampBdLetterCard || null;   // 邮票册生日信（js/stamps-core.js）   // 邮票册「今天的信」（js/stamps-core.js）   // 邮票册发来的一枚邮票（js/stamps-core.js）
   if (kind === "pomoshare") return window.PomoShareCard || null;
   if (kind === "astroshare") return window.AstroSignCard || null;
+  if (kind === "dishshare") return window.DishShareCard || null;   // 冰箱里 TA 做的菜（js/fridge.js）
   if (kind === "zyshare" || kind === "zyask" || kind === "zygroup") return window.ZhaoyingCard || null;
   if (kind === "liveshare") return window.LiveShareCard || null;
   if (kind === "gachashare") return GachaShareCard;   // TA替她扳的那一发（抽卡）
