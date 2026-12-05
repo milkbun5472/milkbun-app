@@ -16704,6 +16704,11 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
   const [cpEdit, setCpEdit] = useState(false);
   const [usFrost, setUsFrost] = useState(() => typeof loadJSON === "function" ? loadJSON("x_usFrost", false) === true : false);
   // 底纸有多实：0.2–1，默认 0.88（原来写死的那个数）。跟磨砂开关各管各的。
+  // 首页那几块能收起来，下次进来还收着（她 2026-12-05）
+  const [usFold, setUsFold] = useState(() => { const v = typeof loadJSON === "function" ? loadJSON("x_usFold", {}) : {}; return v && typeof v === "object" ? v : {}; });
+  const flipFold = k => setUsFold(o => { const n = Object.assign({}, o, { [k]: !o[k] }); try { saveJSON("x_usFold", n); } catch (e) {} return n; });
+  const foldBtn = (k, label) => h("button", { "data-wk": "usfold", "data-key": k, "data-on": usFold[k] ? "1" : "0", onClick: () => flipFold(k), "aria-label": (usFold[k] ? "展开" : "收起") + label, className: "active:opacity-50",
+    style: { width: 28, height: 28, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", color: t.fog, fontSize: "calc(12px * var(--app-fs, 1))", transform: usFold[k] ? "rotate(-90deg)" : "none", transition: "transform .2s" } }, "▾");
   const [usPaperA, setUsPaperA] = useState(() => { const v = typeof loadJSON === "function" ? Number(loadJSON("x_usPaperA", 0.88)) : 0.88; return v >= 0.2 && v <= 1 ? v : 0.88; });
   const bgRef = useRef(null); const myAvRef = useRef(null); const chAvRef = useRef(null);
   const [unlinkChar, setUnlinkChar] = useState(null); // 待确认解除的角色
@@ -17181,14 +17186,14 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
             h("div", { className: "flex items-end justify-between", style: { marginBottom: 10 } },
               h("div", null,
                 h(Eyebrow, null, "今天 · " + todayK.slice(5).replace("-", ".")),
-                h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: t.ink, marginTop: 3 } }, "今天的我们")),
+                h("div", { className: "flex items-center", style: { gap: 2, marginTop: 3 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: t.ink } }, "今天的我们"), foldBtn("today", "今天的我们"))),
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, bToday.length ? "今天留下 " + bToday.length + " 件事" : "安静的一天也算一天")),
             // ── 这两格原来是同一个圆角框劈成两半、只靠一条竖线分开（她 2026-09-04：
             //    「很无聊的框」）。两边说的本来就不是一件事，所以给两样不同的东西：
             //    左边【TA此刻】＝一张贴上去的便签（顶上一段胶带，纸微微歪）；
             //    右边【下一件值得等的事】＝那本挂历的一页——跟「我们的日子」里倒数那一列
             //    是同一张 CalPage，一处画两处用。
-            h("div", { style: { borderRadius: 22, overflow: "hidden", border: "1px solid #eadde3", background: "linear-gradient(135deg,#fff8f7 0%,#f6f0f7 100%)" } },
+(usFold.today ? null :             h("div", { style: { borderRadius: 22, overflow: "hidden", border: "1px solid #eadde3", background: "linear-gradient(135deg,#fff8f7 0%,#f6f0f7 100%)" } },
               h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, padding: 12 } },
                 h("div", { "data-wk": "usnow", style: { position: "relative", minHeight: 96, background: "#fffdf5", borderRadius: 3, padding: "16px 12px 12px",
                   transform: "rotate(-1deg)", boxShadow: "0 3px 9px rgba(92,60,74,.14)" } },
@@ -17215,10 +17220,10 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                           bAnn.days ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#927280" } }, "天后") : null),
                         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#765865", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, bAnn.name))
                         : h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: "#765865" } }, "添一个纪念日"))))),
-              bTodayRows)),
+              bTodayRows))),
           h("section", { style: { marginTop: 20 } },
             h("div", { className: "flex items-center justify-between", style: { marginBottom: 9 } },
-              h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: t.ink } }, "最近发生"),
+              h("div", { className: "flex items-center", style: { gap: 2 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: t.ink } }, "最近发生"), foldBtn("recent", "最近发生")),
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "从你俩的角落里捞出来")),
             // ── 通知中心那一叠（v61.29 立，v61.31 收成固定高度）──
             // 上一版这里是「一条色带＋一行字」，跟底下「收着的」那一列书脊长得一模一样
@@ -17230,7 +17235,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
             // 卡片整体收小一号，容器钉死三条的高度、里面自己滚。
             // ⚠️越往下越淡越窄那一层【必须去掉】：那是给「只有五条、一眼看全」做的。
             //   一旦能滚，第 8 条会淡到看不见、窄得对不齐——同一个效果换个前提就成了 bug。
-            h("div", { style: { position: "relative" } },
+(usFold.recent ? null :             h("div", { style: { position: "relative" } },
               bRecent.length ? h(Fragment, null,
                 h("div", { style: { height: NOTIFY_H, overflowY: "auto", overscrollBehavior: "contain",
                   display: "flex", flexDirection: "column", gap: NOTIFY_GAP, paddingRight: 2,
@@ -17255,7 +17260,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                 bRecent.length > NOTIFY_SHOW ? h("div", { "aria-hidden": "true", style: { position: "absolute",
                   left: 0, right: 0, bottom: 0, height: 22, borderRadius: "0 0 14px 14px", pointerEvents: "none",
                   background: "linear-gradient(transparent," + bgA(0.9) + ")" } }) : null)
-                : h("div", { style: { borderRadius: 16, border: "1px dashed rgba(146,114,128,.28)", padding: "18px 14px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, textAlign: "center", lineHeight: 1.8 } }, "还没有推送。", h("br"), "便签、情书、日记、合照和实现了的愿望都会推到这儿。"))),
+                : h("div", { style: { borderRadius: 16, border: "1px dashed rgba(146,114,128,.28)", padding: "18px 14px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, textAlign: "center", lineHeight: 1.8 } }, "还没有推送。", h("br"), "便签、情书、日记、合照和实现了的愿望都会推到这儿。")))),
           h("section", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 20 } },
             // ── 这两张不再是「圆角框 + 一个大水印字」（她 2026-09-04：「还是有点平淡」）。
             //    判据照 tabs-not-plain-pills.md：原样搬到别的 app 里还成立吗？成立就是写坏了。
@@ -17332,8 +17337,8 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
             const mkCur = makeupOf ? makeupOf(bCid) : null;
             // 英文眉标 v62.12 清掉（no-english-titles）：ON THE WALL / KEPT 换任何 app 都成立，
             // 「墙上」「收着的」本来就在——那行英文纯属装饰。
-            const eyebrow = (zh, right) => h("div", { "data-wk": "useyebrow", className: "flex items-end justify-between", style: { marginTop: 26, marginBottom: 11 } },
-              h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: t.ink } }, zh),
+            const eyebrow = (zh, right, fk) => h("div", { "data-wk": "useyebrow", className: "flex items-end justify-between", style: { marginTop: 26, marginBottom: 11 } },
+              h("div", { className: "flex items-center", style: { gap: 2 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: t.ink } }, zh), fk ? foldBtn(fk, zh) : null),
               right ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, right) : null);
             // ── ① 今天：一页挂历 ──────────────────────────────
             // v62.40（她 2026-09-04：「这两个从这里开始和和好馆的外观也好无聊」）。
@@ -17429,8 +17434,8 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                     borderTop: "1px solid rgba(255,255,255,.55)", boxShadow: "0 -3px 7px -5px rgba(120,70,60,.45)" } }) : null);
               })(),
               // ── ② 墙上：贴着的东西，不对齐 ──────────────────────
-              eyebrow("墙上", "贴着的"),
-              h("div", { className: "flex flex-wrap", style: { gap: 12, alignItems: "flex-start" } },
+              eyebrow("墙上", "贴着的", "wall"),
+              (usFold.wall ? null : h("div", { className: "flex flex-wrap", style: { gap: 12, alignItems: "flex-start" } },
                 // 合照：一张真照片，白边、歪着
                 h("button", { key: "album", onClick: () => openSub("album"), className: "active:opacity-80",
                   style: { position: "relative", width: "44%", padding: 7, paddingBottom: 26, background: "#fff", border: "none", borderRadius: 3,
@@ -17580,12 +17585,12 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: "#e6dff2", marginTop: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
                           dOn ? (dNow ? "《" + dNow.title + "》正在转" : "唱片正在转") : dSongs.length ? "刻了 " + dSongs.length + " 首" : "还没刻歌"),
                         dFace && dFace.note ? h("div", { style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(10.5px * var(--app-fs, 1))", color: "rgba(200,190,215,.62)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "「" + one(dFace.note, 24) + "」") : null)) });
-                })()),
+                })())),
               // ── ③ 收着的：一列书脊 ─────────────────────────────
               onSpaceHome ? h(SpaceDoor, { partner, home: (spaceHome || {})[bCid] || {}, busy: spaceHomeBusy, lit: lightLit || (() => false), carryNames: carryNamesOf ? carryNamesOf(bCid) : [],
                 tone: window.spaceRel ? window.spaceRel(cp[bCid]).tone : "#a8505f", eyebrow, put: fn => onSpaceHome(bCid, fn), ta: kind => onSpaceHomeTa(bCid, kind) }) : null,
-              eyebrow("收着的", "一本一本翻"),
-              shelf([
+              eyebrow("收着的", "一本一本翻", "kept"),
+              (usFold.kept ? null : shelf([
                 // 这层关系自己的几本（闺蜜：黑历史案卷、军师观察簿；挚友：人生选择册；家人：报平安簿）排在最前
                 (window.spaceBooksFor ? window.spaceBooksFor(cp[bCid]) : []).map(bk => {
                   const l = ((spaceBooks || {})[bCid] || {})[bk.key] || [], last = l[0];
@@ -17620,7 +17625,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                   say: bCapsuleDue ? bCapsuleDue + " 封等你拆" : "写给以后的我们" }),
                 // 冰箱（她 2026-12-05）：你俩一起用的那台，TA 隔一阵往里补东西，能让 TA 做饭
                 window.FridgeApp ? (function () { const fr = window.FridgeKit ? window.FridgeKit.one(bCid) : { items: [] };
-                  return spine("fridge", { zh: "冰箱", band: "#5f8a96", dot: false, say: fr.items.length ? fr.items.length + " 样 · " + one(fr.items.slice(-3).map(x => x.name).join("、"), 18) : "空空的" }); })() : null])
+                  return spine("fridge", { zh: "冰箱", band: "#5f8a96", dot: false, say: fr.items.length ? fr.items.length + " 样 · " + one(fr.items.slice(-3).map(x => x.name).join("、"), 18) : "空空的" }); })() : null]))
             );
 })(),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, textAlign: "center", marginTop: 14 } }, "只属于你俩的私密层。"))),
