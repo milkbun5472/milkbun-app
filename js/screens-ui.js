@@ -13804,6 +13804,7 @@ function CarrySection({ char, sectionKey, data, gifts, onAddGift, closetData, bu
       moreBtn,
       onClosetHang ? (hangOpen
         ? h("div", { "data-wk": "carryclosethang", style: { marginTop: 10, padding: "11px 11px 4px", borderRadius: 12, background: carryTint("outfit", .07) } },
+            h(ClosetPhotoPick, { wk: "carryclosetphoto", onGot: r => setHang(hh => ({ occ: r.occasion || hh.occ, name: r.name || hh.name, note: r.note || hh.note })) }),
             h("input", { "data-wk": "input", value: hang.occ, onChange: e => setHang({ ...hang, occ: e.target.value.slice(0, 8) }), placeholder: "什么场合（留空算「日常」）", style: inSt }),
             h("input", { "data-wk": "input", value: hang.name, onChange: e => setHang({ ...hang, name: e.target.value.slice(0, 40) }), placeholder: "这身叫什么", style: inSt }),
             h("textarea", { "data-wk": "textarea", value: hang.note, onChange: e => setHang({ ...hang, note: e.target.value.slice(0, 140) }), rows: 2, placeholder: "是什么衣服——版型、颜色、料子、鞋（可空）", style: { ...inSt, resize: "none" } }),
@@ -14293,6 +14294,16 @@ function Carry({ onAddGift, characters, onOpenMine, onOpenMyCloset, carry, carry
 // 在这之前压根没有正门——只能在情侣空间→照相馆里点「配一身约会装」，一次一身、
 // 还绑着某个角色。这一页是它的正门：关键词生成一次四身，也能自己挂。
 // 整页，不用半窗（施工规则/no-half-sheet.md）。
+// 衣柜「从照片认」：选一张衣服照片，认出场合／名字／描述交给 onGot 填格子（群友 2026-12-04）；两个衣柜共用
+function ClosetPhotoPick({ onGot, wk }) {
+  const t = useTheme(); const [busy, setBusy] = useState(false);
+  if (typeof window === "undefined" || typeof window.__closetFromPhoto !== "function") return null;
+  const pick = async e => { const f = e && e.target && e.target.files && e.target.files[0]; if (e && e.target) e.target.value = ""; if (!f || busy) return;
+    setBusy(true); try { const r = await window.__closetFromPhoto(f); if (r) onGot(r); } finally { setBusy(false); } };
+  return h(FilePick, { onChange: pick, disabled: busy, label: "从照片认这身衣服", style: { width: "100%", marginBottom: 8 } },
+    h("span", { "data-wk": wk || "closetphoto", className: "w-full flex items-center justify-center", style: { minHeight: 40, borderRadius: 10, border: "1px dashed " + t.line, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: busy ? t.fog : t.ink } },
+      busy ? "在看这身衣服…" : "📷 传一张衣服照片，自动填下面这几格"));
+}
 function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameOcc, onPin, onBack, masks, maskKey, onMask, hasIn, onToggleMask }) {
   // 钉住的那一身：写的是「名字：说明」这一句，跟出图常服那把锁同一格
   const pinText = x => String(x.name || "").trim() + (x.note ? "：" + String(x.note).trim() : "");
@@ -14343,6 +14354,7 @@ function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameO
           "一次四身，挂进不同场合。已经有的那几身会发过去避重，不会配出一模一样的。")),
       // 自己挂
       openAdd ? h("div", { "data-wk": "closetadd", style: { borderRadius: 16, border: "1px dashed " + t.line, padding: "14px", marginTop: 11 } },
+        h(ClosetPhotoPick, { wk: "closetphoto", onGot: r => { if (r.occasion) setOcc(r.occasion); if (r.name) setName(r.name); if (r.note) setNote(r.note); } }),
         h("input", { "data-wk": "closetaddinput", "data-part": "occasion", value: occ, onChange: e => setOcc(e.target.value), placeholder: "什么场合（留空算「平常」）", className: "w-full outline-none",
           style: { height: 40, borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, padding: "0 11px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }),
         h("input", { "data-wk": "closetaddinput", "data-part": "name", value: name, onChange: e => setName(e.target.value), placeholder: "这身叫什么", className: "w-full outline-none",

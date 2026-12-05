@@ -22494,6 +22494,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return clean;
   };
   const delCalTimedEvent = id => calEvSave((calEventsRef.current || []).filter(x => x.id !== id));
+  // 衣柜：传一张衣服照片，认成「场合 / 这身叫什么 / 什么衣服」填进格子（群友 2026-12-04：衣服多，一件件写太累）。
+  //   你的衣柜、他的衣柜两边共用这一份；只填格子不直接挂，她看着改了再点挂进去。走聊天那条主线路（要能读图），一次调用
+  window.__closetFromPhoto = async file => {
+    const p = active;
+    if (!p) { toast("先去 设置·API 配一条线路"); return null; }
+    try {
+      const img = await resizeImageFile(file, 1024, 0.85);
+      const raw = await callAI(p, "你在帮人整理衣柜。看图里的衣服（可能是一整身、一件单品、或者一张平铺图），用中文写出来给生图用。只输出 JSON：{\"occasion\":\"什么场合穿（2~6 个字，比如 日常、约会、上班、居家、正式）\",\"name\":\"这身叫什么（4~12 个字）\",\"note\":\"是什么衣服：版型、颜色、料子、图案细节、配饰、鞋，60~120 字；只写看得见的，看不到的不编\"}",
+        [{ role: "user", content: "这是我的一身衣服，帮我认一下。", imageDataUrls: [img] }], { timeout: 120000, logLabel: "衣柜·看图认衣服" });
+      const d = extractJSON(raw);
+      if (!d || !String(d.name || d.note || "").trim()) { toast("没认出来：换一张清楚点的图，或者这条线路不能读图"); return null; }
+      return { occasion: String(d.occasion || "").trim().slice(0, 8), name: String(d.name || "").trim().slice(0, 40), note: String(d.note || "").trim().slice(0, 140) };
+    } catch (e) { toast("没认出来：" + String((e && e.message) || e).slice(0, 80)); return null; }
+  };
   // 导入课表：截图或文字交给模型认成一行行课（.ics 在页面里本地读，不走这儿）
   const parseTimetable = async ({ text, image }) => {
     const p = active;
