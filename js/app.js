@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.794";
+const APP_VERSION = "v90.795";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -5985,17 +5985,18 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     return held ? { held: busyHolds()[char.id] } : null;
   };
   // 单聊里她打出去的电话（拨号键、未接卡上的回拨）都从这儿过：忙的时候可能打不通
-  const callCharGated = (activeChar, m) => {
+  const callCharGated = (activeChar, m, via) => {
     const bg = busyGate(activeChar, blockChatKey(activeChar.id));
     if (bg && bg.held) {
       // 打不通：不进通话、不调模型，只落一张未接卡（点它回拨＝催）
       pChat(activeChar.id, p => [...p, { role: "user", kind: "callinvite", mode: m === "video" ? "video" : "voice", content: "[" + (m === "video" ? "视频" : "语音") + "通话邀请]",
         answered: "missed", busyMissed: bg.held.title, ts: Date.now(), read: false }]);
+      if (via === "cell") phoneCellLog(activeChar.id, { answered: false, duration: "" });
       toast(characterText(activeChar, bg.held.sleep ? "无法接通——TA 在睡觉。真有急事就再打一次" : "无法接通——TA 在忙（" + bg.held.title + "）。真有急事就再打一次"));
       return;
     }
     if (bg && (bg.nudge || bg.back)) busyRelease(activeChar.id);
-    return startCall([activeChar], m, null, "me", blockChatKey(activeChar.id));
+    return startCall([activeChar], m, null, "me", blockChatKey(activeChar.id), via);
   };
   const busyRelease = cid => { const h0 = busyHolds()[cid]; if (h0) busyHoldSet(cid, Object.assign({}, h0, { released: true })); };
   const schedCarryNowFor = char => {
@@ -24746,7 +24747,21 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 刷这个 app 没刷出来：只记在内存里（手机数据只许 savePhoneApp 一个口子写，见 test/phone-ago-58-09），
   //   「手机数据」那页拿它跟那一份的 _at 比；这次打开 App 以来的才有，刷新 App 就清空
   const phoneMarkFail = (charId, key) => { try { const F = window.__phoneFail = window.__phoneFail || {}; F[charId] = Object.assign({}, F[charId], { [key]: Date.now() }); } catch (e) {} };
+  // 她在他手机「电话」里真打过来的那几通（她 2026-12-05）：记进他手机的通话列表，标 _real，刷新时留着
+  const phoneCellLog = (charId, e) => {
+    const cur = ((phonesRef.current || {})[charId] || {}).calls;
+    if (!cur) return;
+    const c0 = (characters || []).find(x => x.id === charId), wx = ((phonesRef.current || {})[charId] || {}).wechat;
+    const nm = (wx && wx.userContact && (wx.userContact.remark || wx.userContact.name)) || userName(profileFor(charId));
+    const d0 = typeof vDate === "function" && c0 ? vDate(Date.now(), charId) : new Date();
+    const row = { name: nm, dir: "in", answered: e.answered, duration: e.duration ? (e.mode === "video" ? "视频 " : "") + e.duration : "", time: (d0.getMonth() + 1) + "/" + d0.getDate() + " " + String(d0.getHours()).padStart(2, "0") + ":" + String(d0.getMinutes()).padStart(2, "0"), _real: true, _ts: Date.now() };
+    savePhoneApp(charId, "calls", { ...cur, calls: [row, ...(Array.isArray(cur.calls) ? cur.calls : [])] }, { noArchive: true, patched: true });
+  };
   const savePhoneApp = (charId, key, d, opts) => {
+    if (key === "calls" && d && !(opts && opts.patched)) {
+      const kept = ((((phonesRef.current || {})[charId] || {}).calls || {}).calls || []).filter(x => x && x._real).slice(0, 12);
+      if (kept.length) d = { ...d, calls: [...kept, ...(Array.isArray(d.calls) ? d.calls : []).filter(x => !(x && x._real))] };
+    }
     if (phoneOpsRef.current.resetting) { toast("正在保存清空结果，请稍后再试"); return false; }
     // ⚠️规则降概率，代码才保证：提示词里已经把「这几个人已经有了」连别名一起发回去了，
     // 但模型换个叫法照样能造出第二个。这里按叫法归一，撞上的直接丢掉。
@@ -26283,7 +26298,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 流式字幕挂在连续播报下面：没连续播报就没有「这一句念多久」，字幕跟谁走都不知道
   const callStreamFor = id => callAutoFor(id) && !!(settingsFor(id) || {}).callStream;
-  const startCall = (participants, mode, groupId, caller, chatKey) => {
+  const startCall = (participants, mode, groupId, caller, chatKey, via) => {
     const people = (participants || []).filter(Boolean);
     if (!people.length) return;
     // caller="me"（用户拨的）或某 charId（该角色主动打来、用户接听）——用于在通话里告诉角色是谁打的，别搞反
@@ -26297,6 +26312,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (groupId) groupAutoCallEpochRef.current[groupId] = (groupAutoCallEpochRef.current[groupId] || 0) + 1;
     const next = { sessionId: "call_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2), participants: people, mode: mode || "voice", groupId: groupId || null, caller: caller || "me", chatKey: key, room, msgs: [], startTs: Date.now(), autoVoice, stream };
     next.audioSession = audioSession;
+    if (via === "cell") next.via = "cell";
     callRef.current = next; setCall(next);
     // ⚠️TA打来的电话，接起来之后【TA先开口】（她 2026-09-12：「现在TA打过来也是要我
     //   开口第一句，能不能搞TA说第一句话」）。原来 msgs 是空的，而模型只在 callSend
@@ -26516,7 +26532,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const callTfPending = callTfOk && !!callTfCard();
         const hist = withUser.map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.act ? "（" + m.content + "）" : m.content }));
         if (!hist.length) hist.push(callOpenTrigger());
-        const whoCalled = callerIsChar ? "【谁打的这通电话】是【你】主动拨给 " + uName + " 的、Ta 接起来了——是你想找 Ta，别搞反成 Ta 打给你、更别问 Ta『不是你打给我的吗』。" : "【谁打的这通电话】是 " + uName + " 打给你的、你接了。";
+        const whoCalled = callerIsChar ? "【谁打的这通电话】是【你】主动拨给 " + uName + " 的、Ta 接起来了——是你想找 Ta，别搞反成 Ta 打给你、更别问 Ta『不是你打给我的吗』。" : "【谁打的这通电话】是 " + uName + " 打给你的、你接了" + (cur.via === "cell" ? "；她拨的是你的手机号，不是微信电话" : "") + "。";
         // 电话有自己的短期对话；拿电话里刚说的话做召回查询，不能误用普通聊天窗口的最近文本。
         const callQuery = withUser.slice(-12).map(m => String(m.content || "")).filter(Boolean).join("\n");
         if (window.ChatRooms.canRead(cur.room, "formalMemory") && typeof primeQueryVec === "function") await primeQueryVec(callQuery);
@@ -26712,6 +26728,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 这一通里拍过的画面跟着通话记录留下来（她：「结束了要留在聊天不能没了」）
       const shots = (cur.shots || []).filter(Boolean);
       const bubble = { role: "system", kind: "callend", callMode: cur.mode, dur: dur, endedBy: byName || null, shots: shots.length ? shots : undefined, content: label, ts: Date.now(), id: callId, sessionId: cur.sessionId || null, log };
+      if (cur.via === "cell" && cur.participants[0]) phoneCellLog(cur.participants[0].id, { answered: true, duration: dur, mode: cur.mode });
       if (cur.groupId) pGChat(cur.groupId, p => [...p, bubble]);
       // 通话里转的账早就落进聊天了（真卡只有一张）；通话卡插到它们前面——先有这通电话，再有电话里转的钱
       else if (cur.participants[0]) pChat(cur.chatKey || cur.participants[0].id, p => {
@@ -40016,6 +40033,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onPlaySong: sg => { const pl = (listenRef.current.playlists || []).find(x => x.charId === selPhone); playSong(sg, ((pl && pl.songs) || []).map(x => x.id)); },
     onPhoneMusicEnter: phoneMusicEnter,
     onPhoneMusicLeave: phoneMusicLeave,
+    onCallHim: _no((c, m) => callCharGated(c, m === "video" ? "video" : "voice", "cell")),
     onPeek: _no(forwardPhonePeekToChat)
   }); })();else if (screen === "mycloset") body = h(MyCloset, {
     // 分面具：上面那排挑哪张面具，下面就是那张面具自己那一柜（主面具＝原来那一柜）
