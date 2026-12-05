@@ -8727,6 +8727,12 @@ function BubbleSkinConfig({ toast }) {
   // 导入直接盖的话，她还没看见长什么样就已经被换掉了。
   const applySkinText = async text => {
     const st = studio(); if (!st) { toast && toast("主题模块还没加载好，过一下再试"); return false; }
+    // 她 2026-12-05：拿着一份 CSS 到处找地方导的人很多。气泡这一格只收气泡包，
+    //   CSS 的家在主题工坊的「页面 CSS」，直接说清楚上哪儿去，别只回一句「导入失败」。
+    if (looksLikeCSS(text)) {
+      toast && toast("这是一份 CSS，不是气泡包。CSS 要去 设置 → 主题工坊 → 页面 CSS，挑哪一页（聊天的挑「单聊」）再贴进去");
+      return false;
+    }
     try {
       const pack = await st.importPackage(text);
       if (!st.packHas(pack, "bubble")) { toast && toast("这份文件里没有【聊天气泡】这一样"); return false; }

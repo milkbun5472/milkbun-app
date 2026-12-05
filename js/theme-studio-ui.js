@@ -277,6 +277,17 @@
       try { studio.preview(next); clearTimeout(previewTimer.current); previewTimer.current = setTimeout(() => setPreviewing(false), 30050); setPreviewing(true); } catch (_) {}
     };
     const applyPack = async text => {
+      // 最常撞的一下（她 2026-12-05：「每次都在问」）：拿到一份聊天美化的 CSS，塞进「导入主题包」。
+      //   这儿只收美化包（一份 JSON），原来只回一句「导入失败：…」，看完还是不知道该上哪儿去。
+      //   选文件、贴一份、我存的主题三条路都从这儿过，所以这一道认法写在这一处就够。
+      //   接法跟小窝「导进我的手机」那条 CSS 路一样：进草稿、不落盘，她看着对了再保存。
+      if (looksLikeCSS(text)) {
+        setSection("css"); setPage("all");
+        const cur0 = studio.normalize(draft).globalCSS || "";
+        patchDraft({ globalCSS: (cur0.trim() ? cur0.replace(/\s+$/, "") + "\n\n" : "") + String(text) });
+        toast("这是一份 CSS，不是美化包，已经放进「页面 CSS → 全 App」的框里（还没保存）。只想给聊天用的话，剪到「单聊」那一页");
+        return false;
+      }
       try {
         const pack = await studio.importPackage(text);
         // ⚠️只勾这份包【真的带了】的那几样。全勾是错的：单挑一样导出的包
