@@ -14,7 +14,7 @@
   const loadAll = () => { const v = loadJSON(KEY, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
   const saveAll = v => saveJSON(KEY, v);
   const DEF_CFG = { auto: false, freqDays: 3, freqRandom: false };   // 她 2026-12-05：设置里的开关默认都关
-  const ITEM_MAX = 40, DISH_MAX = 30;
+  const ITEM_MAX = 40, DISH_MAX = 300;   // 做过的菜收进菜谱本，留多一点
   const uid = p => (p || "f_") + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const S = v => String(v == null ? "" : v).trim();
   const one = (charId) => { const all = loadAll(); const r = all[charId] || {}; return { cfg: Object.assign({}, DEF_CFG, r.cfg || {}), items: Array.isArray(r.items) ? r.items : [], dishes: Array.isArray(r.dishes) ? r.dishes : [], lastRefresh: Number(r.lastRefresh) || 0, lastLine: r.lastLine || "", img: r.img || "" }; };
@@ -134,7 +134,7 @@
     const [, tick] = useState(0);
     useEffect(() => { const on = () => tick(x => x + 1); window.addEventListener("fridge-changed", on); return () => window.removeEventListener("fridge-changed", on); }, []);
     const [busy, setBusy] = useState("");
-    const [doorsGone, setDoorsGone] = useState(false);
+    const [doorsGone, setDoorsGone] = useState(false), [book, setBook] = useState(false), [openDish, setOpenDish] = useState("");
     useEffect(() => { const k = setTimeout(() => setDoorsGone(true), 800); return () => clearTimeout(k); }, []);
     const [add, setAdd] = useState(""), [addN, setAddN] = useState(""), [addU, setAddU] = useState(""), [want, setWant] = useState(""), [cfgOpen, setCfgOpen] = useState(false);
     const f = char ? one(char.id) : null;
@@ -142,97 +142,106 @@
     const run = async (kind, fn) => { if (busy) return; setBusy(kind); try { await fn(); } catch (e) { toast(String((e && e.message) || e).slice(0, 80)); } finally { setBusy(""); } };
     const opts = () => props.optsFor ? props.optsFor(char) : null;
     const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
-    const card = (kids, wkp) => h("div", Object.assign({ style: { marginTop: 12, padding: "14px 16px", borderRadius: 18, background: t.bg2, border: "1px solid " + t.line } }, wkp), kids);
-    const btn = (label, onClick, wk, primary, dis) => h("button", { "data-wk": wk, onClick, disabled: !!dis || !!busy, className: "active:opacity-70 disabled:opacity-40",
-      style: { minHeight: 40, padding: "0 14px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13), background: primary ? t.ink : "transparent", color: primary ? t.bg2 : t.ink, border: "1px solid " + (primary ? t.ink : t.line) } }, label);
     if (!char || !f) return h("div", { "data-wk": "fridgepage", className: "h-full flex flex-col", style: { background: t.bg } }, h(Head, { zh: "冰箱", onBack: props.onBack }),
       h("div", { style: { padding: 40, textAlign: "center", fontFamily: F_BODY, color: t.fog } }, "没找到 TA"));
     const mine = f.items.filter(x => x.by === "me"), his = f.items.filter(x => x.by !== "me");
-    // 一样食材一块小格子：名字、数量胶囊、TA 的那句，底下一排 − ＋ ✕
-    const mini = (wkp, label, aria, onClick, col) => h("button", { ...wkp, onClick, className: "active:opacity-50", "aria-label": aria, style: { flex: 1, height: 28, color: col || t.ink, fontSize: fs(14) } }, label);
-    const itemRow = x => h("div", { key: x.id, "data-wk": "fridgeitem", "data-by": x.by === "me" ? "me" : "char", className: "flex flex-col min-w-0",
-        style: { borderRadius: 12, background: "rgba(255,255,255,.82)", border: "1px solid rgba(160,185,195,.45)", padding: "9px 10px 2px", boxShadow: "0 2px 6px -3px rgba(60,90,100,.25)" } },
-      h("div", { className: "flex items-baseline", style: { gap: 6 } },
-        h("span", { className: "min-w-0", style: { flex: 1, fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, x.name),
-        h("span", { "data-wk": "fridgeqty", style: { flexShrink: 0, fontSize: fs(11), color: t.sub, padding: "1px 7px", borderRadius: 999, border: "1px solid " + t.line } }, qtyOf(x))),
-      x.note ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginTop: 4, lineHeight: 1.5, fontStyle: "italic" } }, "「", tx(x.note), "」") : null,
+    // ── 少框少胶囊（她 2026-12-05「一堆框框胶囊」）：东西是架子上的一行字，按钮是字，只有「做一道」一个实心键 ──
+    const link = (label, onClick, wkp, dis, col) => h("button", Object.assign({ onClick, disabled: !!dis || !!busy, className: "active:opacity-50 disabled:opacity-40",
+      style: { minHeight: 34, padding: "0 2px", fontFamily: F_BODY, fontSize: fs(12.5), color: col || t.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: t.line } }, wkp), label);
+    const glyph = (wkp, label, aria, onClick, col) => h("button", Object.assign({ onClick, className: "active:opacity-40", "aria-label": aria, style: { width: 26, height: 26, flexShrink: 0, color: col || t.sub, fontSize: fs(14), lineHeight: 1 } }, wkp), label);
+    const itemRow = x => h("div", { key: x.id, "data-wk": "fridgeitem", "data-by": x.by === "me" ? "me" : "char", className: "flex items-start", style: { gap: 6, padding: "7px 0" } },
+      h("div", { className: "flex-1 min-w-0" },
+        // 名字整行写全，长了就折行，不截断（她 2026-12-05「菜名会截断看不全」）
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(14), color: t.ink, wordBreak: "break-all", lineHeight: 1.5 } }, x.name),
+        h("span", { "data-wk": "fridgeqty", style: { marginLeft: 6, fontFamily: F_BODY, fontSize: fs(12), color: t.sub } }, "× " + qtyOf(x)),
+        x.note ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 1, lineHeight: 1.55, fontStyle: "italic" } }, tx(x.note)) : null),
       // 自己加减（她 2026-12-05「已有的食材添加减少」）：减到 0 就拿走
-      h("div", { className: "flex", style: { marginTop: "auto", paddingTop: 4, borderTop: "1px dashed " + t.line } },
-        mini({ "data-wk": "fridgeqtyminus" }, "−", "少一", () => patch(char.id, cur => ({ items: bump(cur.items, x.name, -1) }))),
-        mini({ "data-wk": "fridgeqtyplus" }, "＋", "多一", () => patch(char.id, cur => ({ items: bump(cur.items, x.name, 1) }))),
-        mini({ "data-wk": "fridgeitemdel" }, "✕", "拿掉", () => patch(char.id, cur => ({ items: cur.items.filter(y => y.id !== x.id) })), t.fog)));
-    const shelf = (key, who, list, dot) => list.length ? h("div", { key, style: { marginTop: 12 } },
-      h("div", { className: "flex items-center", style: { gap: 6, marginBottom: 7, fontFamily: F_BODY, fontSize: fs(11), color: t.fog, letterSpacing: ".08em" } },
-        h("span", { style: { width: 6, height: 6, borderRadius: 999, background: dot } }), who + " 放的 · " + list.length),
-      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 } }, list.map(itemRow)),
-      h("div", { "aria-hidden": "true", style: { height: 5, marginTop: 8, borderRadius: 3, background: "linear-gradient(180deg, rgba(255,255,255,.9), rgba(170,195,205,.55))", boxShadow: "0 3px 5px -2px rgba(60,90,100,.25)" } })) : null;
-    const field = { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: fs(13) };
+      glyph({ "data-wk": "fridgeqtyminus" }, "−", "少一", () => patch(char.id, cur => ({ items: bump(cur.items, x.name, -1) }))),
+      glyph({ "data-wk": "fridgeqtyplus" }, "＋", "多一", () => patch(char.id, cur => ({ items: bump(cur.items, x.name, 1) }))),
+      glyph({ "data-wk": "fridgeitemdel" }, "×", "拿掉", () => patch(char.id, cur => ({ items: cur.items.filter(y => y.id !== x.id) })), t.fog));
+    const glass = h("div", { "aria-hidden": "true", style: { height: 4, margin: "6px -14px 0", background: "linear-gradient(180deg, rgba(255,255,255,.95), rgba(160,190,200,.5))", boxShadow: "0 3px 5px -2px rgba(60,90,100,.22)" } });
+    const shelf = (key, who, list) => list.length ? h("div", { key, style: { marginTop: 10 } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, letterSpacing: ".1em" } }, who + " 放的"), list.map(itemRow), glass) : null;
+    const under = { minHeight: 36, border: 0, borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fs(13.5), borderRadius: 0 };
+    const qMark = q => q ? h("span", { "data-wk": "fridgedishq", style: { fontFamily: F_BODY, fontSize: fs(11.5), color: QCOL[q] || t.sub, whiteSpace: "nowrap" } }, "● " + tx(q)) : null;
+    const dayOf = ts => { const d = new Date(ts || 0); return (d.getMonth() + 1) + " 月 " + d.getDate() + " 日"; };
+    // 一道菜的整页：做法、TA 那句、图、三个字按钮
+    const dishBody = dsh => h("div", { "data-wk": "fridgedish", style: { padding: "4px 0 10px" } },
+      dsh.use && dsh.use.length ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 4 } }, "用了 " + dsh.use.join("、")) : null,
+      dsh.how ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.ink, lineHeight: 1.8, marginTop: 6 } }, tx(dsh.how)) : null,
+      dsh.review ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.sub, lineHeight: 1.8, marginTop: 6 } }, char.name + "：「", tx(dsh.review), "」") : null,
+      h(Img, { k: dsh.img, alt: dsh.name }),
+      h("div", { className: "flex flex-wrap", style: { gap: 14, marginTop: 6 } },
+        link(busy === "d" + dsh.id ? "在画…" : (dsh.img ? "重画" : "画一张"), () => run("d" + dsh.id, () => draw(char.id, "dish", dsh.id)), { "data-wk": "fridgedishdraw" }),
+        props.onSend ? link(dsh.sent ? "再发一次" : "发回聊天", () => { props.onSend(char, dsh); patch(char.id, cur => ({ dishes: cur.dishes.map(x => x.id === dsh.id ? Object.assign({}, x, { sent: Date.now() }) : x) })); toast("发到聊天里了"); }, { "data-wk": "fridgedishsend" }) : null,
+        link("撕掉这页", () => patch(char.id, cur => ({ dishes: cur.dishes.filter(x => x.id !== dsh.id) })), { "data-wk": "fridgedishdel" }, false, t.fog)));
+    const latest = f.dishes[0];
+    // 菜谱本：做过的菜按日子一页页往回翻，点一道展开（她 2026-12-05「做个手册可以翻看几号做过的菜」）
+    const days = []; f.dishes.forEach(d => { const k = dayOf(d.ts); const g = days[days.length - 1]; if (g && g.k === k) g.list.push(d); else days.push({ k, list: [d] }); });
     const cfg = f.cfg;
     const setCfg = p => patch(char.id, cur => ({ cfg: Object.assign({}, cur.cfg, p) }));
     return h("div", { "data-wk": "fridgepage", className: "h-full flex flex-col", style: { background: t.bg } },
-      h(Head, { zh: "冰箱", en: char.name, onBack: props.onBack, right: h("button", { "data-wk": "fridgecfgbtn", onClick: () => setCfgOpen(v => !v), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: F_BODY, fontSize: fs(12), color: t.ink } }, cfgOpen ? "收起" : "设置") }),
+      h(Head, { zh: book ? "菜谱本" : "冰箱", en: char.name, onBack: book ? () => setBook(false) : props.onBack, right: book ? null : h("button", { "data-wk": "fridgecfgbtn", onClick: () => setCfgOpen(v => !v), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: F_BODY, fontSize: fs(12), color: t.ink } }, cfgOpen ? "收起" : "设置") }),
+      book ? h("div", { "data-wk": "fridgebook", className: "flex-1 overflow-y-auto px-5 pb-10" },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, margin: "10px 0 4px" } }, char.name + " 一共做过 " + f.dishes.length + " 道"),
+        days.map(g => h("div", { key: g.k, style: { marginTop: 16 } },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(14), color: t.sub, paddingBottom: 4, borderBottom: "1px solid " + t.line } }, g.k),
+          g.list.map(dsh => h("div", { key: dsh.id, style: { borderBottom: "1px dashed " + t.line } },
+            h("button", { "data-wk": "fridgebookrow", onClick: () => setOpenDish(o => o === dsh.id ? "" : dsh.id), className: "w-full flex items-baseline active:opacity-60", style: { gap: 8, padding: "11px 0", textAlign: "left" } },
+              h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink, lineHeight: 1.45, wordBreak: "break-all" } }, tx(dsh.name)), qMark(dsh.quality),
+              h("span", { style: { color: t.fog, fontSize: fs(11) } }, openDish === dsh.id ? "▴" : "▾")),
+            openDish === dsh.id ? dishBody(dsh) : null))))) :
       h("div", { className: "flex-1 overflow-y-auto px-5 pb-10" },
-        cfgOpen ? card([
-          h("div", { key: "a", "data-wk": "fridgeauto", "data-on": cfg.auto ? "1" : "0", className: "w-full flex items-center justify-between", style: { minHeight: 40 } },
+        cfgOpen ? h("div", { "data-wk": "fridgecfg", style: { marginTop: 10, paddingBottom: 10, borderBottom: "1px solid " + t.line } },
+          h("div", { "data-wk": "fridgeauto", "data-on": cfg.auto ? "1" : "0", className: "w-full flex items-center justify-between", style: { minHeight: 40 } },
             h("span", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink } }, "TA 自己隔一阵往里补东西"), h(Toggle, { on: cfg.auto, onChange: v => setCfg({ auto: !!v }) })),
-          cfg.auto ? h("div", { key: "f", style: { marginTop: 8 } },
+          cfg.auto ? h("div", { style: { marginTop: 4 } },
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub } }, "大约每 " + cfg.freqDays + " 天一回"),
             h("input", { type: "range", min: 0.5, max: 14, step: 0.5, value: cfg.freqDays, onChange: e => setCfg({ freqDays: Number(e.target.value) }), style: { width: "100%", accentColor: t.ink } }),
             h("div", { "data-wk": "fridgerandom", "data-on": cfg.freqRandom ? "1" : "0", className: "w-full flex items-center justify-between", style: { minHeight: 40 } },
               h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.ink } }, "不定期（早一点晚一点都有）"), h(Toggle, { on: cfg.freqRandom, onChange: v => setCfg({ freqRandom: !!v }) }))) : null,
-          h("div", { key: "n", style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, lineHeight: 1.6, marginTop: 6 } }, "补一回花一次调用（后台线路）。关了也能手动点「看看 TA 又放了什么」。")
-        ], { "data-wk": "fridgecfg" }) : null,
-        f.lastLine ? h("div", { "data-wk": "fridgeline", style: { marginTop: 12, padding: "9px 13px", borderRadius: "14px 14px 14px 4px", background: t.bg2, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: fs(12.5), color: t.sub, lineHeight: 1.7 } }, char.name + "：", tx(f.lastLine)) : null,
-        h("div", { "data-wk": "fridgebox", style: { position: "relative", marginTop: 12, borderRadius: 24, background: FR.glow, border: "6px solid #e7eef1", outline: "1px solid " + FR.edge, overflow: "hidden", boxShadow: "inset 0 18px 30px -18px rgba(255,236,170,.9), 0 10px 22px -12px rgba(40,60,70,.35)" } },
-          // 一进来两扇门往两边转开（只开一次，开完就不挡手）
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, lineHeight: 1.6, marginTop: 4 } }, "补一回花一次调用（后台线路）。关着也能点「看看 TA 又放了什么」。")) : null,
+        // 冰箱本体：一个亮着灯的内胆，进来时两扇门往两边转开
+        h("div", { "data-wk": "fridgebox", style: { position: "relative", marginTop: 14, padding: "14px 14px 12px", borderRadius: 26, background: FR.glow, border: "6px solid #e6edf0", outline: "1px solid " + FR.edge, overflow: "hidden", boxShadow: "inset 0 22px 30px -20px rgba(255,232,160,.95), 0 12px 24px -14px rgba(40,60,70,.4)" } },
           doorsGone ? null : h(React.Fragment, null, h("style", null, FRIDGE_CSS + "@keyframes frOpenR{from{transform:perspective(900px) rotateY(0)}to{transform:perspective(900px) rotateY(105deg)}}"),
             h("div", { "aria-hidden": "true", style: { position: "absolute", top: 0, bottom: 0, left: 0, width: "50%", zIndex: 3, background: FR.body, borderRight: "1px solid " + FR.edge, transformOrigin: "left center", animation: "frOpenL .6s .1s cubic-bezier(.3,.7,.3,1) forwards", pointerEvents: "none" } }),
             h("div", { "aria-hidden": "true", style: { position: "absolute", top: 0, bottom: 0, right: 0, width: "50%", zIndex: 3, background: FR.body, borderLeft: "1px solid " + FR.edge, transformOrigin: "right center", animation: "frOpenR .6s .1s cubic-bezier(.3,.7,.3,1) forwards", pointerEvents: "none" } })),
-          // 上面一小截冷冻层：标题、几样、去翻一翻
-          h("div", { className: "flex items-center", style: { gap: 10, padding: "14px 16px 12px", borderBottom: "1px solid " + t.line } },
-            h("div", { style: { width: 4, height: 26, borderRadius: 4, background: t.line } }),
-            h("div", { className: "flex-1 min-w-0" },
-              h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(16), color: t.ink } }, "冰箱里"),
-              h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginTop: 1 } }, f.items.length ? f.items.length + " 样东西" : "还空着")),
-            btn(busy === "refresh" ? "在翻…" : "看看 TA 又放了什么", () => run("refresh", async () => { const ok = await refresh(char, opts()); if (ok) toast("冰箱里有新东西了"); }), "fridgerefresh")),
-          h("div", { style: { padding: "2px 14px 16px" } },
-          shelf("his", char.name, his, t.ink),
-          shelf("mine", uName, mine, t.sub),
-          !f.items.length ? h("div", { key: "e", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog, padding: "26px 0 14px", textAlign: "center", lineHeight: 1.8 } }, "空空的。点「看看 TA 又放了什么」，或者自己放点东西进去") : null,
-          h("div", { key: "add", className: "flex", style: { gap: 6, marginTop: 14, paddingTop: 12, borderTop: "1px solid " + t.line } },
-            h("input", { "data-wk": "fridgeadd", value: add, onChange: e => setAdd(e.target.value.slice(0, 30)), placeholder: "放点什么进去（比如 草莓）", className: "flex-1 outline-none",
-              style: Object.assign({}, field, { padding: "0 11px", minWidth: 0 }) }),
-            h("input", { "data-wk": "fridgeaddn", value: addN, onChange: e => setAddN(e.target.value.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "几", inputMode: "decimal", className: "outline-none",
-              style: Object.assign({}, field, { width: 44, padding: "0 6px", textAlign: "center" }) }),
-            h("input", { "data-wk": "fridgeaddu", value: addU, onChange: e => setAddU(e.target.value.slice(0, 4)), placeholder: "个", className: "outline-none",
-              style: Object.assign({}, field, { width: 44, padding: "0 6px", textAlign: "center" }) })),
-          h("div", { key: "addb", className: "flex flex-wrap", style: { marginTop: 8, gap: 8 } },
-            btn("放进去", () => { const n = S(add); if (!n) return; const k = num(addN) || 1, u = S(addU);
+          h("div", { className: "flex items-baseline justify-between", style: { gap: 8 } },
+            h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), color: t.ink } }, f.items.length ? "冰箱里 " + f.items.length + " 样" : "冰箱里"),
+            link(busy === "refresh" ? "在翻…" : "看看 TA 又放了什么", () => run("refresh", async () => { const ok = await refresh(char, opts()); if (ok) toast("冰箱里有新东西了"); }), { "data-wk": "fridgerefresh" })),
+          f.lastLine ? h("div", { "data-wk": "fridgeline", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.sub, lineHeight: 1.7, marginTop: 4, fontStyle: "italic" } }, char.name + "：", tx(f.lastLine)) : null,
+          shelf("his", char.name, his), shelf("mine", uName, mine),
+          !f.items.length ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog, padding: "26px 0 18px", textAlign: "center", lineHeight: 1.8 } }, "空空的，只有灯亮着。") : null,
+          // 底下门格：放东西进去
+          h("div", { className: "flex items-end", style: { gap: 10, marginTop: 12 } },
+            h("input", { "data-wk": "fridgeadd", value: add, onChange: e => setAdd(e.target.value.slice(0, 30)), placeholder: "放点什么进去", className: "flex-1 outline-none", style: Object.assign({}, under, { minWidth: 0 }) }),
+            h("input", { "data-wk": "fridgeaddn", value: addN, onChange: e => setAddN(e.target.value.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "几", inputMode: "decimal", className: "outline-none", style: Object.assign({}, under, { width: 34, textAlign: "center" }) }),
+            h("input", { "data-wk": "fridgeaddu", value: addU, onChange: e => setAddU(e.target.value.slice(0, 4)), placeholder: "个", className: "outline-none", style: Object.assign({}, under, { width: 34, textAlign: "center" }) }),
+            link("放进去", () => { const n = S(add); if (!n) return; const k = num(addN) || 1, u = S(addU);
               // 冰箱里已经有同名的就加数量，不另起一行
               patch(char.id, cur => ({ items: cur.items.some(x => sameName(x.name, n)) ? bump(cur.items, n, k) : cur.items.concat([{ id: uid("fi_"), name: n, n: k, unit: u, note: "", by: "me", ts: Date.now() }]).slice(-ITEM_MAX) }));
-              setAdd(""); setAddN(""); setAddU(""); }, "fridgeaddbtn", false, !S(add)),
-            props.onShareFridge && f.items.length ? h(React.Fragment, null, btn("把冰箱发给 TA 看", () => { props.onShareFridge(char, f); toast("发到聊天里了"); }, "fridgeshare")) : null),
-          h("div", { key: "pic", style: { marginTop: 10 } }, btn(busy === "drawf" ? "在画…" : (f.img ? "↻ 重画冰箱里面" : "画一张冰箱里面"), () => run("drawf", () => draw(char.id, "fridge")), "fridgedraw", false, !f.items.length), h(Img, { k: f.img, alt: "冰箱里面" })))
-        ),
-        card([
-          h("div", { key: "h", style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, "让 TA 做饭"),
-          h("input", { key: "w", "data-wk": "fridgewant", value: want, onChange: e => setWant(e.target.value.slice(0, 60)), placeholder: "想吃什么（可空，空着就 TA 自己看着做）", className: "w-full outline-none",
-            style: { marginTop: 8, minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, padding: "0 11px", fontFamily: F_BODY, fontSize: fs(13) } }),
-          h("div", { key: "b", style: { marginTop: 8 } }, btn(busy === "cook" ? "TA 在厨房…" : "做一道", () => run("cook", async () => { const o = Object.assign({}, opts(), { route: props.routeFor ? props.routeFor(char) : null }); await cook(char, o, want); setWant(""); }), "fridgecook", true, !f.items.length))
-        ], { "data-wk": "fridgecookbox" }),
-        f.dishes.map(dsh => h(React.Fragment, { key: dsh.id }, card([
-          h("div", { key: "t", className: "flex items-center", style: { gap: 8 } },
-            h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, tx(dsh.name)),
-            dsh.quality ? h("span", { "data-wk": "fridgedishq", style: { fontFamily: F_BODY, fontSize: fs(11), padding: "2px 8px", borderRadius: 999, color: "#fff", background: QCOL[dsh.quality] || t.sub } }, tx(dsh.quality)) : null),
-          dsh.use && dsh.use.length ? h("div", { key: "u", style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginTop: 4 } }, "用了：" + dsh.use.join("、")) : null,
-          dsh.how ? h("div", { key: "how", style: { fontFamily: F_BODY, fontSize: fs(13), color: t.ink, lineHeight: 1.7, marginTop: 6 } }, tx(dsh.how)) : null,
-          dsh.review ? h("div", { key: "r", style: { fontFamily: F_BODY, fontSize: fs(13), color: t.sub, lineHeight: 1.7, marginTop: 6, borderLeft: "2px solid " + t.line, paddingLeft: 9 } }, char.name + "：「", tx(dsh.review), "」") : null,
-          h(Img, { key: "img", k: dsh.img, alt: dsh.name }),
-          h("div", { key: "act", className: "flex flex-wrap", style: { gap: 8, marginTop: 10 } },
-            btn(busy === "d" + dsh.id ? "在画…" : (dsh.img ? "↻ 重画" : "画一张"), () => run("d" + dsh.id, () => draw(char.id, "dish", dsh.id)), "fridgedishdraw"),
-            props.onSend ? btn(dsh.sent ? "发过了 · 再发" : "发回聊天", () => { props.onSend(char, dsh); patch(char.id, cur => ({ dishes: cur.dishes.map(x => x.id === dsh.id ? Object.assign({}, x, { sent: Date.now() }) : x) })); toast("发到聊天里了"); }, "fridgedishsend") : null,
-            btn("删掉", () => patch(char.id, cur => ({ dishes: cur.dishes.filter(x => x.id !== dsh.id) })), "fridgedishdel"))
-        ], { "data-wk": "fridgedish" })))
+              setAdd(""); setAddN(""); setAddU(""); }, { "data-wk": "fridgeaddbtn" }, !S(add))),
+          h("div", { className: "flex flex-wrap", style: { gap: 16, marginTop: 6 } },
+            props.onShareFridge && f.items.length ? link("把冰箱发给 TA 看", () => { props.onShareFridge(char, f); toast("发到聊天里了"); }, { "data-wk": "fridgeshare" }) : null,
+            f.items.length ? link(busy === "drawf" ? "在画…" : (f.img ? "重画冰箱里面" : "画一张冰箱里面"), () => run("drawf", () => draw(char.id, "fridge")), { "data-wk": "fridgedraw" }) : null),
+          h(Img, { k: f.img, alt: "冰箱里面" })),
+        // 灶台：让 TA 做饭
+        h("div", { "data-wk": "fridgecookbox", style: { marginTop: 26 } },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), color: t.ink } }, "让 TA 做饭"),
+          h("div", { className: "flex items-end", style: { gap: 12, marginTop: 6 } },
+            h("input", { "data-wk": "fridgewant", value: want, onChange: e => setWant(e.target.value.slice(0, 60)), placeholder: "想吃什么（空着就 TA 看着做）", className: "flex-1 outline-none", style: Object.assign({}, under, { minWidth: 0 }) }),
+            h("button", { "data-wk": "fridgecook", disabled: !!busy || !f.items.length, onClick: () => run("cook", async () => { const o = Object.assign({}, opts(), { route: props.routeFor ? props.routeFor(char) : null }); await cook(char, o, want); setWant(""); }),
+              className: "active:opacity-70 disabled:opacity-40", style: { flexShrink: 0, minHeight: 38, padding: "0 18px", borderRadius: 999, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fs(13) } }, busy === "cook" ? "TA 在厨房…" : "做一道"))),
+        // 刚做好的那一道摊开，其余收进菜谱本
+        latest ? h("div", { style: { marginTop: 18, padding: "14px 16px", borderRadius: 4, background: "#fffdf7", boxShadow: "0 6px 16px -10px rgba(60,50,30,.35)", backgroundImage: "repeating-linear-gradient(180deg, transparent 0 27px, rgba(150,178,188,.18) 27px 28px)" } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog } }, "刚做好 · " + dayOf(latest.ts)),
+          h("div", { className: "flex items-baseline", style: { gap: 8, marginTop: 3 } },
+            h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: fs(17), color: t.ink, lineHeight: 1.45, wordBreak: "break-all" } }, tx(latest.name)), qMark(latest.quality)),
+          dishBody(latest)) : null,
+        f.dishes.length ? h("button", { "data-wk": "fridgebookbtn", onClick: () => { setOpenDish(""); setBook(true); }, className: "w-full flex items-center active:opacity-60", style: { gap: 12, marginTop: 18, padding: "12px 0", borderTop: "1px solid " + t.line, borderBottom: "1px solid " + t.line, textAlign: "left" } },
+          h("span", { "aria-hidden": "true", style: { width: 26, height: 34, borderRadius: "2px 5px 5px 2px", background: "linear-gradient(90deg,#9a6f5a 0 4px,#c99a7e 4px)", boxShadow: "1px 2px 4px rgba(0,0,0,.18)", flexShrink: 0 } }),
+          h("span", { className: "flex-1", style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, "菜谱本"),
+          h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, "做过 " + f.dishes.length + " 道 · 翻开 →")) : null
       ));
   }
   // 发回聊天的那张小卡：菜名、成色、图（有的话）、TA 那句。没图也是一张卡
@@ -272,17 +281,17 @@
     const go = () => { if (opening) return; setOpening(true); setTimeout(() => { setOpening(false); onOpen && onOpen(); }, 420); };
     const door = (kids, st) => h("div", { style: Object.assign({ position: "absolute", left: 0, right: 0, background: FR.body, border: "1px solid " + FR.edge, transformOrigin: "left center",
       animation: opening ? "frOpenL .42s cubic-bezier(.3,.7,.3,1) forwards" : "none", boxShadow: "inset -6px 0 10px -8px rgba(60,80,90,.35)" }, st) },
-      h("div", { "aria-hidden": "true", style: { position: "absolute", right: 10, top: "50%", width: 6, height: "46%", marginTop: "-23%", borderRadius: 4, background: FR.handle, boxShadow: "0 1px 2px rgba(0,0,0,.15)" } }), kids);
-    const mags = items.slice(-5).reverse().map((x, i) => h("span", { key: x.id, style: { display: "inline-block", maxWidth: 92, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-      padding: "3px 8px", borderRadius: 6, background: MAG[i % MAG.length], color: "#4a3b40", fontFamily: F_BODY, fontSize: fs(11), transform: "rotate(" + ((i % 2 ? 1 : -1) * (2 + i)) + "deg)", boxShadow: "0 2px 4px rgba(0,0,0,.12)" } }, x.name));
-    return h("button", { "data-wk": "fridgeoutside", onClick: go, className: "w-full", "aria-label": "打开冰箱", style: { display: "flex", gap: 14, alignItems: "stretch", marginTop: 4, padding: 0, background: "transparent", border: 0, textAlign: "left" } },
+      h("div", { "aria-hidden": "true", style: { position: "absolute", right: 6, top: "50%", width: 4, height: "46%", marginTop: "-23%", borderRadius: 4, background: FR.handle, boxShadow: "0 1px 2px rgba(0,0,0,.15)" } }), kids);
+    const mags = items.slice(-3).reverse().map((x, i) => h("span", { key: x.id, style: { display: "inline-block", maxWidth: 46, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+      padding: "2px 5px", borderRadius: 4, background: MAG[i % MAG.length], color: "#4a3b40", fontFamily: F_BODY, fontSize: fs(9.5), transform: "rotate(" + ((i % 2 ? 1 : -1) * (2 + i)) + "deg)", boxShadow: "0 2px 4px rgba(0,0,0,.12)" } }, x.name));
+    return h("button", { "data-wk": "fridgeoutside", onClick: go, className: "w-full", "aria-label": "打开冰箱", style: { display: "flex", gap: 14, alignItems: "stretch", padding: 0, background: "transparent", border: 0, textAlign: "left" } },
       h("style", null, FRIDGE_CSS),
-      h("div", { style: { position: "relative", width: 108, height: 168, flexShrink: 0, borderRadius: 16, background: FR.glow, border: "1px solid " + FR.edge, overflow: "visible", boxShadow: "0 8px 16px -8px rgba(40,60,70,.35)" } },
+      h("div", { style: { position: "relative", width: 72, height: 112, flexShrink: 0, borderRadius: 16, background: FR.glow, border: "1px solid " + FR.edge, overflow: "visible", boxShadow: "0 8px 16px -8px rgba(40,60,70,.35)" } },
         // 门后面：开门时露出来的那点亮光和两层架子
         h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 6, borderRadius: 10, opacity: opening ? 1 : 0, animation: opening ? "frGlow .3s ease forwards" : "none",
-          background: "radial-gradient(80% 50% at 50% 0%, #fffbe6, transparent), repeating-linear-gradient(180deg, transparent 0 34px, rgba(160,185,195,.7) 34px 36px)" } }),
-        door(null, { top: 0, height: 54, borderRadius: "16px 16px 4px 4px" }),
-        door(h("div", { style: { position: "absolute", left: 9, top: 12, right: 22, display: "flex", flexWrap: "wrap", gap: 5 } }, mags), { top: 57, bottom: 0, borderRadius: "4px 4px 16px 16px" }),
+          background: "radial-gradient(80% 50% at 50% 0%, #fffbe6, transparent), repeating-linear-gradient(180deg, transparent 0 24px, rgba(160,185,195,.7) 24px 26px)" } }),
+        door(null, { top: 0, height: 36, borderRadius: "16px 16px 4px 4px" }),
+        door(h("div", { style: { position: "absolute", left: 6, top: 9, right: 14, display: "flex", flexWrap: "wrap", gap: 4 } }, mags), { top: 38, bottom: 0, borderRadius: "4px 4px 16px 16px" }),
         h("div", { "aria-hidden": "true", style: { position: "absolute", left: 14, right: 14, bottom: -6, height: 6, borderRadius: "0 0 6px 6px", background: "#b4c2c8" } })),
       h("div", { className: "flex-1 min-w-0", style: { paddingTop: 6 } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(16), color: t.ink } }, "你俩的冰箱"),
