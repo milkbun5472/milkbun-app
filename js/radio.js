@@ -40,9 +40,10 @@
   const save = d => { try { saveJSON(KEY, d); } catch (e) {} ping(); };
   const patch = fn => { const d = load(); save(Object.assign({}, d, fn(d) || {})); };
   const patchEp = (id, fn) => patch(d => ({ eps: d.eps.map(e => e.id === id ? Object.assign({}, e, fn(e) || {}) : e) }));
-  const callsOn = show => !!(show && show.calls && show.calls.on);
+  // 一期几通能选 0（她 2026-12-05）：0 就是这档节目先不接来电，其余设置留着
+  const callsOn = show => !!(show && show.calls && show.calls.on) && callN(show) > 0;
   const callWho = show => (show && show.calls && show.calls.who) || "both";   // listener | stranger | both
-  const callN = show => Math.max(1, Math.min(3, Number(show && show.calls && show.calls.n) || 1));
+  const callN = show => { const n = Number(show && show.calls && show.calls.n); return Math.max(0, Math.min(3, isFinite(n) && show && show.calls && show.calls.n != null ? n : 1)); };
   // 收藏（她 2026-12-05）：整期、某一段；放过的歌不用存，从每一期里现数
   const favOf = d => Object.assign({ eps: [], segs: [] }, (d || load()).fav);
   const favEp = id => favOf().eps.indexOf(id) >= 0;
@@ -336,7 +337,7 @@
               chip(cl.who === "stranger", "陌生人", () => setCl({ who: "stranger" }), { "data-wk": "radiocallwho" }),
               chip(cl.who === "both", "都可以", () => setCl({ who: "both" }), { "data-wk": "radiocallwho" })),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.sub, marginTop: 12 } }, "一期几通"),
-            h("div", { className: "flex", style: { gap: 8, marginTop: 6 } }, [1, 2, 3].map(n => chip(cl.n === n, n + " 通", () => setCl({ n }), { key: n, "data-wk": "radiocalln" }))),
+            h("div", { className: "flex", style: { gap: 8, marginTop: 6 } }, [0, 1, 2, 3].map(n => chip(cl.n === n, n + " 通", () => setCl({ n }), { key: n, "data-wk": "radiocalln" }))),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.sub, marginTop: 12 } }, "陌生人的声音（来听的人用自己的音色）"),
             h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 6 } },
               chip(!cl.voice, "不念", () => setCl({ voice: "" }), { "data-wk": "radiocallvoice" }),

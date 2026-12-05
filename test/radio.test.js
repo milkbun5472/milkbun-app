@@ -84,5 +84,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/【听力台怎么做】/.test(il) && /日语（N4）/.test(il) && /「原文 \| 中文」/.test(il), "听力台接一起学，原文和中文一行");
   assert.ok(/const speakOf = t =>/.test(RS) && /tp\.toggle\("rd" \+ i \+ "_" \+ k, speakOf\(it\.text\)/.test(RS), "双语行只念原文");
   assert.ok(/if \(show\.type === "listen"\) \{ try \{/.test(app) && /x_study_sessions/.test(app), "听力台从一起学取料");
+  assert.ok(!/【插播来电】/.test(K.instruction(Object.assign({}, cs, { calls: { on: true, n: 0 } }), { hosts: [{ name: "A" }] })), "一期 0 通就没有来电");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
