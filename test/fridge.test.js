@@ -58,5 +58,6 @@ const C = { id: "c1", name: "沈屿白" }, O = { route: {}, ctx: {}, uName: "Lis
   assert.ok(fs.readFileSync(path.join(__dirname, "..", "js", "engine.js"), "utf8").includes('"x_spaceHome", "x_fridge"'), "随云同步");
   assert.ok(/<script src="js\/fridge\.js\?v=/.test(fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8")));
   assert.ok(!/" \+ tx\(/.test(fs.readFileSync(path.join(__dirname, "..", "js", "fridge.js"), "utf8")), "tx 是元素，不能跟字符串相加（[object Object]）");
+assert.ok(/SHELF_SHOW = 6/.test(fs.readFileSync(path.join(__dirname, "..", "js", "fridge.js"), "utf8")), "东西多了每层只先摆 6 样");
 console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

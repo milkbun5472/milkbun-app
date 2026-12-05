@@ -14,7 +14,7 @@
   const loadAll = () => { const v = loadJSON(KEY, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
   const saveAll = v => saveJSON(KEY, v);
   const DEF_CFG = { auto: false, freqDays: 3, freqRandom: false };   // 她 2026-12-05：设置里的开关默认都关
-  const ITEM_MAX = 40, DISH_MAX = 300;   // 做过的菜收进菜谱本，留多一点
+  const SHELF_SHOW = 6, ITEM_MAX = 40, DISH_MAX = 300;   // 做过的菜收进菜谱本，留多一点
   const uid = p => (p || "f_") + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const S = v => String(v == null ? "" : v).trim();
   const one = (charId) => { const all = loadAll(); const r = all[charId] || {}; return { cfg: Object.assign({}, DEF_CFG, r.cfg || {}), items: Array.isArray(r.items) ? r.items : [], dishes: Array.isArray(r.dishes) ? r.dishes : [], lastRefresh: Number(r.lastRefresh) || 0, lastLine: r.lastLine || "", img: r.img || "" }; };
@@ -134,7 +134,7 @@
     const [, tick] = useState(0);
     useEffect(() => { const on = () => tick(x => x + 1); window.addEventListener("fridge-changed", on); return () => window.removeEventListener("fridge-changed", on); }, []);
     const [busy, setBusy] = useState("");
-    const [doorsGone, setDoorsGone] = useState(false), [book, setBook] = useState(false), [openDish, setOpenDish] = useState("");
+    const [doorsGone, setDoorsGone] = useState(false), [book, setBook] = useState(false), [shelfOpen, setShelfOpen] = useState({}), [openDish, setOpenDish] = useState("");
     useEffect(() => { const k = setTimeout(() => setDoorsGone(true), 800); return () => clearTimeout(k); }, []);
     const [add, setAdd] = useState(""), [addN, setAddN] = useState(""), [addU, setAddU] = useState(""), [want, setWant] = useState(""), [cfgOpen, setCfgOpen] = useState(false);
     const f = char ? one(char.id) : null;
@@ -160,8 +160,13 @@
       glyph({ "data-wk": "fridgeqtyplus" }, "＋", "多一", () => patch(char.id, cur => ({ items: bump(cur.items, x.name, 1) }))),
       glyph({ "data-wk": "fridgeitemdel" }, "×", "拿掉", () => patch(char.id, cur => ({ items: cur.items.filter(y => y.id !== x.id) })), t.fog));
     const glass = h("div", { "aria-hidden": "true", style: { height: 4, margin: "6px -14px 0", background: "linear-gradient(180deg, rgba(255,255,255,.95), rgba(160,190,200,.5))", boxShadow: "0 3px 5px -2px rgba(60,90,100,.22)" } });
-    const shelf = (key, who, list) => list.length ? h("div", { key, style: { marginTop: 10 } },
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, letterSpacing: ".1em" } }, who + " 放的"), list.map(itemRow), glass) : null;
+    // 东西多了冰箱会很长（她 2026-12-05）：每层先摆 SHELF_SHOW 样（最近放的在前），其余点「还有 N 样」再拉出来
+    const shelf = (key, who, list) => { if (!list.length) return null;
+      const all = list.slice().reverse(), open = !!shelfOpen[key], shown = open ? all : all.slice(0, SHELF_SHOW), more = all.length - shown.length;
+      return h("div", { key, style: { marginTop: 10 } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, letterSpacing: ".1em" } }, who + " 放的 · " + list.length + " 样"), shown.map(itemRow),
+        all.length > SHELF_SHOW ? h("button", { "data-wk": "fridgeshelfmore", onClick: () => setShelfOpen(o => Object.assign({}, o, { [key]: !o[key] })), className: "w-full active:opacity-50", style: { minHeight: 32, fontFamily: F_BODY, fontSize: fs(12), color: t.sub, textAlign: "left" } }, open ? "收回去 ▴" : "还有 " + more + " 样 ▾") : null,
+        glass); };
     const under = { minHeight: 36, border: 0, borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fs(13.5), borderRadius: 0 };
     const qMark = q => q ? h("span", { "data-wk": "fridgedishq", style: { fontFamily: F_BODY, fontSize: fs(11.5), color: QCOL[q] || t.sub, whiteSpace: "nowrap" } }, "● ", tx(q)) : null;
     const dayOf = ts => { const d = new Date(ts || 0); return (d.getMonth() + 1) + " 月 " + d.getDate() + " 日"; };
