@@ -167,6 +167,7 @@
     const back = () => { if (view.v === "ep") { const e = d.eps.find(x => x.id === view.id); setView(view.from === "fav" ? { v: "fav" } : view.from === "home" ? { v: "list" } : e ? { v: "show", id: e.showId } : { v: "list" }); } else if (view.v !== "list") setView({ v: "list" }); else props.onBack && props.onBack(); };
     const page = (part, title, body, right) => h("div", { "data-wk": "radiopage", "data-part": part, className: "h-full flex flex-col", style: { background: RT.bg } },
       h(Head, { zh: title, onBack: back, right, bg: RT.bg, ink: RT.ink }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-14" }, body));
+    if (view.v === "sfx") return page("sfx", "音效", h(SfxPage, null));
     if (view.v === "edit") return page("edit", view.id ? "改节目" : "开一档节目", h(ShowEdit, { chars, show: d.shows.find(s => s.id === view.id), onDone: id => setView(id ? { v: "show", id } : { v: "list" }) }));
     if (view.v === "show") { const show = d.shows.find(s => s.id === view.id); if (show) return page("show", "", h(ShowPage, { show, chars, charOf, props, eps: d.eps.filter(e => e.showId === show.id), onEp: id => setView({ v: "ep", id }) }),
       h("button", { "data-wk": "radioeditbtn", onClick: () => setView({ v: "edit", id: show.id }), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: F_BODY, fontSize: fs(13), color: RT.ink } }, "改")); }
@@ -206,6 +207,9 @@
               songs.length ? h("button", { key: "songs", "data-wk": "radiofavtile", "data-kind": "songs", onClick: () => setView({ v: "fav", tab: "songs" }), className: "active:opacity-80", style: { flexShrink: 0, width: 96, textAlign: "left" } },
                 h("div", { style: { width: 96, height: 96, borderRadius: 16, background: "linear-gradient(150deg,#8d969d,#4e5459)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", boxShadow: "0 6px 14px -8px rgba(0,0,0,.45)" } }, IcNote(34)),
                 cap("放过的歌", songs.length + " 首")) : null)); })(),
+        h("button", { "data-wk": "radiosfxentry", onClick: () => setView({ v: "sfx" }), className: "w-full flex items-baseline justify-between active:opacity-60", style: { marginTop: 26, textAlign: "left" } },
+          h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(18), color: RT.ink, fontWeight: 600 } }, "音效"),
+          h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog } }, "自带 " + Object.keys(SFX).length + " 个" + (mySfx().length ? " · 我写的 " + mySfx().length + " 个" : " · 自己写一个") + " ›")),
         sec("我的节目", d.shows.length ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog } }, d.shows.length + " 档") : null),
         h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "16px 12px" } },
           d.shows.map(s => { const n = d.eps.filter(e => e.showId === s.id).length;
@@ -216,6 +220,55 @@
           h("button", { "data-wk": "radionew", onClick: () => setView({ v: "edit" }), className: "active:opacity-70", style: { textAlign: "left", minWidth: 0 } },
             h("div", { style: { aspectRatio: "1 / 1", borderRadius: 16, border: "1.5px dashed " + RT.line, display: "flex", alignItems: "center", justifyContent: "center", color: RT.fog, fontSize: fs(26) } }, "＋"),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: RT.sub, marginTop: 6 } }, "开一档节目")))));
+  }
+  // 音效页：自带的点一下试听；自己写的能试听、改、删；底下写一个新的
+  function SfxPage() {
+    const [, tick] = useState(0);
+    useEffect(() => { const on = () => tick(x => x + 1); window.addEventListener("radio-changed", on); return () => window.removeEventListener("radio-changed", on); }, []);
+    const spRef = useRef(null);
+    useEffect(() => () => { try { spRef.current && spRef.current.dispose(); } catch (e) {} }, []);
+    const blank = { zh: "", kind: "notes", notes: "1 3 5 1'", wave: "sine", tone: "high", dir: "up", len: .8, vol: .5 };
+    const [f, setF] = useState(blank), [sure, setSure] = useState("");
+    const set = o => setF(x => Object.assign({}, x, o));
+    const try1 = spec => { try { spRef.current && spRef.current.dispose(); } catch (e) {} if (!window.SceneSound) return; spRef.current = window.SceneSound.create({ t: spec }); spRef.current.unlock(); spRef.current.play("t"); };
+    const mine = mySfx(), name = S(f.zh).replace(/[（）()]/g, "").slice(0, 8);
+    const taken = name && (Object.keys(SFX).some(k => SFX[k].zh === name) || mine.some(u => u.zh === name && u.id !== f.id));
+    const save = () => { if (!name || taken) return; const u = Object.assign({}, f, { zh: name, id: f.id || uid("sfx_") }); saveMySfx(f.id ? mine.map(x => x.id === f.id ? u : x) : mine.concat([u])); setF(blank); };
+    const lab = zh => h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog, marginTop: 18, marginBottom: 6 } }, zh);
+    const pick = (list, cur, on) => h("div", { className: "flex flex-wrap", style: { gap: "6px 16px" } }, list.map(o => h("button", { key: o.k, "data-wk": "radiosfxopt", onClick: () => on(o.k), className: "active:opacity-60",
+      style: { fontFamily: F_BODY, fontSize: fs(13.5), color: cur === o.k ? RT.ink : RT.fog, fontWeight: cur === o.k ? 600 : 400, borderBottom: "1.5px solid " + (cur === o.k ? RT.on : "transparent"), paddingBottom: 2 } }, o.zh)));
+    const link = (zh, on, wk, col) => h("button", { "data-wk": wk, onClick: on, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fs(13), color: col || RT.on, padding: "4px 0" } }, zh);
+    const field = (v, on, ph, wk) => h("input", { "data-wk": wk, value: v, onChange: e => on(e.target.value), placeholder: ph, className: "w-full outline-none",
+      style: { background: "transparent", border: 0, borderBottom: "1px solid " + RT.line, padding: "6px 0", fontFamily: F_BODY, fontSize: fs(14.5), color: RT.ink } });
+    return h("div", { "data-wk": "radiosfx" },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: RT.sub, lineHeight: 1.6, marginTop: 4 } }, "主持写台词时会从下面这些里挑，写成（名字）放进去，念到就响。自己写的也一样能被挑到。"),
+      lab("自带的 · 点一下听听"),
+      h("div", { className: "flex flex-wrap", style: { gap: "8px 16px" } }, Object.keys(SFX).map(k => link(SFX[k].zh, () => try1(SFX[k]), "radiosfxbuiltin", RT.ink))),
+      lab(mine.length ? "我写的" : "我写的 · 还没有"),
+      mine.map(u => h("div", { key: u.id, "data-wk": "radiosfxmine", className: "flex items-center", style: { gap: 14, padding: "8px 0", borderBottom: "1px solid " + RT.line } },
+        h("span", { className: "flex-1 min-w-0", style: { fontFamily: F_BODY, fontSize: fs(14.5), color: RT.ink } }, u.zh),
+        link("听", () => try1(specOf(u)), "radiosfxplay"),
+        link("改", () => { setF(Object.assign({}, blank, u)); setSure(""); }, "radiosfxedit", RT.sub),
+        sure === u.id ? link("确定删", () => { saveMySfx(mine.filter(x => x.id !== u.id)); setSure(""); if (f.id === u.id) setF(blank); }, "radiosfxdel", "#c0392b")
+          : link("删", () => setSure(u.id), "radiosfxdel", RT.fog))),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), color: RT.ink, fontWeight: 600, marginTop: 28 } }, f.id ? "改「" + (mine.find(x => x.id === f.id) || {}).zh + "」" : "写一个新的"),
+      lab("名字（主持在括号里写的就是它，八个字以内）"),
+      field(f.zh, v => set({ zh: v }), "比如：猫叫、开瓶盖、八音盒", "radiosfxname"),
+      taken ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "#c0392b", marginTop: 4 } }, "这个名字已经有了，换一个") : null,
+      lab("怎么响"),
+      pick([{ k: "notes", zh: "一串音符" }, { k: "noise", zh: "一阵沙沙声" }, { k: "sweep", zh: "一道滑音" }], f.kind, k => set({ kind: k })),
+      f.kind === "notes" ? h(React.Fragment, null, lab("简谱：1–7，空格隔开；后面加 ' 高一个八度，加 , 低一个八度，0 停一拍"), field(f.notes, v => set({ notes: v }), "1 3 5 1'", "radiosfxnotes")) : null,
+      f.kind === "noise" ? h(React.Fragment, null, lab("粗细"), pick(NOISES, f.tone, k => set({ tone: k }))) : null,
+      f.kind === "sweep" ? h(React.Fragment, null, lab("方向"), pick([{ k: "up", zh: "往上" }, { k: "down", zh: "往下" }], f.dir, k => set({ dir: k }))) : null,
+      f.kind !== "noise" ? h(React.Fragment, null, lab("音色"), pick(WAVES, f.wave, k => set({ wave: k }))) : null,
+      lab("长短 " + (+f.len).toFixed(1) + " 秒"),
+      h("input", { "data-wk": "radiosfxlen", type: "range", min: .2, max: 4, step: .1, value: f.len, onChange: e => set({ len: +e.target.value }), className: "w-full", style: { accentColor: RT.on } }),
+      lab("音量"),
+      h("input", { "data-wk": "radiosfxvol", type: "range", min: .1, max: 1, step: .05, value: f.vol, onChange: e => set({ vol: +e.target.value }), className: "w-full", style: { accentColor: RT.on } }),
+      h("div", { className: "flex items-center", style: { gap: 22, marginTop: 18 } },
+        link("试听", () => try1(specOf(f)), "radiosfxtry"),
+        link(f.id ? "存好" : "保存", save, "radiosfxsave", name && !taken ? RT.on : RT.fog),
+        f.id ? link("不改了", () => setF(blank), "radiosfxcancel", RT.sub) : null));
   }
   // 浅色那几页的颜色（正在播那一页另用节目自己的颜色）
   const RT = { bg: "#f6f3f1", card: "#ffffff", ink: "#26211f", sub: "#6e655f", fog: "#a39a93", line: "rgba(38,33,31,.12)", amber: "#e2673f", on: "#e2673f" };
@@ -465,7 +518,7 @@
     const songWait = useRef(null);
     const bgSong = useRef(null);   // 电台放的那首：放到头就停（她开着单曲循环时，主持压着歌往下说，那首会一直循环）
     const sfxRef = useRef(null);
-    const sfx = () => { if (!sfxRef.current && window.SceneSound) { sfxRef.current = window.SceneSound.create(SFX); } return sfxRef.current; };
+    const sfx = () => { const sig = JSON.stringify(mySfx()); if (sfxRef.current && sfxRef.sig !== sig) { try { sfxRef.current.dispose(); } catch (e) {} sfxRef.current = null; } if (!sfxRef.current && window.SceneSound) { sfxRef.current = window.SceneSound.create(allSfx()); sfxRef.sig = sig; } return sfxRef.current; };
     useEffect(() => () => { try { sfxRef.current && sfxRef.current.dispose(); } catch (e) {} }, []);
     const [sent, setSent] = useState(0);         // 正面显示这一段的第几句（就是正在念的那一句）
     const runRef = useRef(0);
@@ -712,12 +765,29 @@
   const SFX_WORDS = { knock: ["敲门"], bell: ["门铃"], ring: ["电话铃", "电话响", "铃声"], hangup: ["挂断", "忙音", "嘟嘟"], rain: ["下雨", "雨声"], wind: ["刮风", "风声"], thunder: ["打雷", "雷声"],
     steps: ["脚步"], clock: ["钟声", "钟响"], chime: ["风铃"], clap: ["掌声", "鼓掌"], drop: ["水滴", "滴答"], clink: ["碰杯", "杯子"], lighter: ["打火机", "点烟"], jingle: ["开场音", "开场"] };
   const CUE_RE = /[（(]([^（）()]{1,12})[）)]/g;
-  const sfxOf = t => { const out = []; String(t || "").replace(CUE_RE, (m, w) => { const k = Object.keys(SFX_WORDS).find(id => SFX_WORDS[id].some(x => w.indexOf(x) >= 0)); if (k) out.push(k); return m; }); return out; };
-  const SFX_LIST = () => Object.keys(SFX).map(k => "（" + SFX[k].zh + "）").join("");
+  const sfxOf = t => { const mine = mySfx(); const out = []; String(t || "").replace(CUE_RE, (m, w) => { const u = mine.find(x => x.zh && w.indexOf(x.zh) >= 0); const k = u ? u.id : Object.keys(SFX_WORDS).find(id => SFX_WORDS[id].some(x => w.indexOf(x) >= 0)); if (k) out.push(k); return m; }); return out; };
+  // ── 自己写的音效（她 2026-12-05「自己写可以让ai选然后可以保存可以删」）──
+  //   三种写法：一串简谱音符（1–7，后面加 ' 高八度、加 , 低八度、0 是停一拍）；一阵沙沙声（高／中／低）；一道滑音（往上／往下）。
+  //   存在 x_radioSfx，跟自带的一起列进提示词，主持就能挑；括号里写的就是她起的名字
+  const SFX_KEY = "x_radioSfx";
+  const mySfx = () => { const a = lj(SFX_KEY, []); return Array.isArray(a) ? a.filter(x => x && x.id && x.zh) : []; };
+  const saveMySfx = a => { try { saveJSON(SFX_KEY, a); } catch (e) {} ping(); };
+  const WAVES = [{ k: "sine", zh: "清亮" }, { k: "triangle", zh: "闷一点" }, { k: "square", zh: "像老电子" }];
+  const NOISES = [{ k: "high", zh: "细（雨、沙沙）", f: ["highpass", 2800] }, { k: "mid", zh: "中（翻纸、人声嘈杂）", f: ["bandpass", 1000] }, { k: "low", zh: "粗（风、远处轰隆）", f: ["lowpass", 260] }];
+  const noteHz = tok => { const m = /^([0-7])(['’]*)([,，]*)$/.exec(tok); if (!m || m[1] === "0") return 0; const semi = [0, 0, 2, 4, 5, 7, 9, 11][+m[1]] + 12 * m[2].length - 12 * m[3].length; return 523.25 * Math.pow(2, semi / 12); };
+  const specOf = u => {
+    const len = Math.max(.15, Math.min(4, +u.len || .8)), vol = Math.max(.02, Math.min(1, +u.vol || .5));
+    if (u.kind === "noise") { const n = NOISES.find(x => x.k === u.tone) || NOISES[0]; return { notes: [], noise: { duration: len, type: n.f[0], frequency: n.f[1], gain: .6 }, volume: .6 * vol }; }
+    if (u.kind === "sweep") return { sweep: u.dir === "down" ? [1500, 260, len] : [260, 1500, len], wave: u.wave || "sine", volume: .2 * vol };
+    const toks = String(u.notes || "").trim().split(/\s+/).filter(Boolean).slice(0, 32), step = len / Math.max(1, toks.length);
+    return { notes: toks.map((t, i) => [noteHz(t), i * step, step * .95]).filter(n => n[0] > 0), wave: u.wave || "sine", volume: .16 * vol };
+  };
+  const allSfx = () => { const o = Object.assign({}, SFX); mySfx().forEach(u => { o[u.id] = Object.assign({ zh: u.zh }, specOf(u)); }); return o; };
+  const SFX_LIST = () => Object.keys(SFX).map(k => "（" + SFX[k].zh + "）").concat(mySfx().map(u => "（" + u.zh + "）")).join("");
   // 念的时候只念原文那一半（竖线后面的中文是给她看的）；音效括号不念
   const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { SFX, sfxOf, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();

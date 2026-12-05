@@ -8692,7 +8692,7 @@ const DURABLE_TEXT_KEYS = new Set([
   "x_couple", "x_couples", "x_coupleProfile", "x_coupleHome", "x_coupleBreakup",
   "x_coupleNotes", "x_coupleQA", "x_coupleQATitle", "x_coupleQACustom",
   "x_coupleExDiary", "x_coupleTimeline", "x_coupleAnniv", "x_coupleLetters", "x_coupleDrawer", "x_coupleTrips", "x_coupleGarden", "x_studio", "x_coupleShots", "x_makeup", "x_openers", "x_myCloset", "x_phoneLastAll", "x_ifLines",
-  "x_coupleLetterCfg", "x_coupleSweet", "x_spaceBooks", "x_spaceHome", "x_fridge", "x_biece", "x_radioShows",
+  "x_coupleLetterCfg", "x_coupleSweet", "x_spaceBooks", "x_spaceHome", "x_fridge", "x_biece", "x_radioShows", "x_radioSfx",
   // v72.19（她 2026-09-20：「全都带进 indexdb 取消上限」）：这一批同样是【会一直长大的她的东西】，
   // 却还留在 5MB 那个池子里，于是各自被一个上限挤着——而那些上限本来就是为 localStorage 定的。
   // 搬进来之后墙没了，上限也跟着撤（见 app.js 各处的注释）。
