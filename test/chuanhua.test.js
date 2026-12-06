@@ -186,3 +186,9 @@ test("桌上公开的：传的时候说清谁拿着谁的本子，翻的时候�
   const ui = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "chuanhua.js"), "utf8");
   assert.match(ui, /kind === "draw" \? bar\(\[sayRow,/);
 });
+test("翻完一本的吐槽只带这一本翻开以后的话，并点名是谁的本子（她 2026-12-05「第二本的吐槽还是接的第一本的」）", () => {
+  const ui = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "chuanhua.js"), "utf8");
+  assert.match(ui, /state\.log\.slice\(state\.bookFrom \|\| 0\)/);
+  assert.match(ui, /n\.bookFrom = n\.log\.length/);
+  assert.match(ui, /"现在说的是 " \+ owner \+ " 的本子/);
+});

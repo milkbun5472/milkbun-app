@@ -83,12 +83,14 @@
       if (b < 0 || running.current === "react" + b) return;
       running.current = "react" + b;
       const talkers = players.filter(function (p) { return !p.isUser; }).map(function (p) { const l = live(p); return { name: l.name, persona: String(l.persona || "") + chatOf(l), isNpc: l.isNpc, key: l.key }; });
-      const said = state.log.filter(function (x) { return x.kind === "chat"; }).slice(-8).map(function (x) { return { name: nameOf(x.player), text: String(x.text || "").replace(/^[^：]*：/, "") }; });
+      // 只带这一本翻开以后说的（她 2026-12-05「第二本的吐槽还是接的第一本的」）：上一本的话题说完就收，不再塞进来
+      const said = state.log.slice(state.bookFrom || 0).filter(function (x) { return x.kind === "chat"; }).slice(-8).map(function (x) { return { name: nameOf(x.player), text: String(x.text || "").replace(/^[^：]*：/, "") }; });
+      const owner = nameOf(state.players[state.books[b].owner].key);
       setState(function (prev) { const n = C.clone(prev); n.reacted.push(b); return n; });
       setBusy(true);
-      S.seatTalk(api, talkers, C.bookView(state, b, { uName: uName, describe: describe }), "这一本刚从头翻到尾，大家头一回看到它是怎么一页页传歪的（或者居然没歪）。对着这一本说两句：自己画的、猜的那页可以辩解，也可以笑别人。", said)
+      S.seatTalk(api, talkers, C.bookView(state, b, { uName: uName, describe: describe }), "现在说的是 " + owner + " 的本子：这一本刚从头翻到尾，大家头一回看到它是怎么一页页传歪的（或者居然没歪）。" + (b > 0 ? "前面那几本已经说过了，这会儿只说这一本。" : "") + "对着这一本说两句：自己画的、猜的那页可以辩解，也可以笑别人。", said)
         .then(function (rows) {
-          setState(function (prev) { const n = C.clone(prev); rows.forEach(function (r) { const p = talkers.find(function (x) { return x.name === r.name; }); if (p) n.log.push({ kind: "chat", player: p.key, text: p.name + "：“" + r.text + "”" }); }); return n; });
+          setState(function (prev) { const n = C.clone(prev); rows.forEach(function (r) { const p = talkers.find(function (x) { return x.name === r.name; }); if (p) n.log.push({ kind: "chat", player: p.key, text: p.name + "：“" + r.text + "”" }); }); n.bookFrom = n.log.length; return n; });
         }).catch(function () {}).finally(function () { running.current = ""; setBusy(false); });
     }, [state.status, state.at && state.at.book, state.at && state.at.page]);
 
