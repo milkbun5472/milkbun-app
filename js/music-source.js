@@ -30,6 +30,15 @@ const MusicSource = (() => {
         if (cache.size > 150) cache.clear();
         cache.set(key, { value, until: now + (params.types === "url" ? 60000 : 300000) });
         return value;
+      } catch (e) {
+        // 她 2026-12-06 实测：那头自己挂着（nginx 回 503），用的人看到的却是光秃秃一句
+        //   「Load failed」，于是全在查自己的网和梯子。原因是错误页不带跨域那几个头，
+        //   浏览器在我们读到状态码之前就把回应挡了，上面那句 r.ok 根本轮不到。
+        //   所以这一类一律说成「那头这会儿连不上」，别让人去翻自己的设置。
+        if (e && e.name === "AbortError") throw new Error("音乐源这会儿没回话，等一下再搜");
+        if (/load failed|failed to fetch|network\s*error|networkerror/i.test(String((e && e.message) || e)))
+          throw new Error("试用音乐源这会儿连不上（多半是那头挂了，不是你的设置）。过一会儿再搜，或者在齿轮里换成自己配的接口");
+        throw e;
       } finally { clearTimeout(timer); }
     })();
     pending.set(key, task);
