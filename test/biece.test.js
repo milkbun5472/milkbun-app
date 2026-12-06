@@ -55,7 +55,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/f\.withMe \? pick\(opts\(false\)/.test(src("js/biece.js")), "她不在故事里就不给她人称选项");
   assert.ok(/她说过的原话（尤其她怎么评价你、评价别人的那些话）别原样搬进/.test(K.instruction({ prompt: "x" }, {})), "料是底子不是抄的：她的原话不搬进台词");
   assert.ok(/先打小稿，再动笔/.test(K.instruction({ prompt: "x" }, {})) && /"plan"/.test(K.SCHEMA), "动笔前先打创作小稿");
-  assert.ok(/runProbe\(offlineApiFor\(w\.id\) \|\| apiFor\(w\.id\), \{ \.\.\.ctxFor\(w, \{ loreScope: "creative"[^}]*\}\), recentChat: "" \}, \{ voice: true, prose: true, story: true, tag: "biece"/.test(app), "番外默认走线下线路");
+  assert.ok(/runProbe\(offlineApiFor\(w\.id\) \|\| apiFor\(w\.id\), \{ \.\.\.ctxFor\(w, \{ loreScope: "creative"[^}]*\}\), recentChat: "" \}, \{ voice: true, prose: true, story: true, noBi: true, tag: "biece"/.test(app), "番外默认走线下线路");
   assert.ok(/\{ key: "biece", zh: "别册", pre: \["别册"\] \}/.test(src("js/engine.js")) && /logLabel: "别册·番外"/.test(app), "设置里「按 App 单独指定线路」有别册，调用名对得上");
   assert.ok(/他们之间是什么关系/.test(K.instruction({ prompt: "x" }, { relLines: "- A 眼中的 B：哥哥" })) && /directedRelationLines\(c, rels, ppl, profile\)/.test(app), "多人番外带关系网");
   assert.ok(["oldbook", "graybook", "yellowed", "binder"].every(k => K.PAPERS.some(p => p.k === k && p.real && /^url\("data:image\/svg\+xml/.test(p.tex.split(", ").find(x => /^url/.test(x)) || ""))), "仿真纸：旧书页、灰书页、泛黄、活页本，纸纹是现画的噪点");
@@ -66,5 +66,6 @@ assert.ok(/offlineTasteBlock\(st\.taste \|\| \{\}\)/.test(src("js/biece.js")) &&
 assert.ok(/一件事只给一个真正的原因/.test(src("js/biece.js")) && /每一场的开法别一样/.test(src("js/biece.js")) && !/程序员|比哭还难看|耳根一热|劫后余生/.test(src("js/biece.js").slice(src("js/biece.js").indexOf("【整篇读下来】"), src("js/biece.js").indexOf("【整篇读下来】") + 900)), "别册：讲道理不点名，不照一篇样例写死");
 assert.ok(/meLook: String\(\(\(meOf\(w\.id\)/.test(src("js/app.js")) && /不写外貌段落/.test(src("js/biece.js")) && /穿着、发型、长相不算硬事实/.test(src("js/biece.js")) && /每个人最多两处/.test(src("js/biece.js")) && /也不从气味、声音、温度这些感官进/.test(src("js/biece.js")) && /别接一拍「屋里静下来」/.test(src("js/biece.js")), "别册：她的样子当底子不写段落；小稿看每场开法；重话后不接安静＋声响");
 assert.ok(/meCloset: \(\(\) => \{ try \{ return String\(myClosetText\(w\.id\)/.test(src("js/app.js")) && /从她自己衣柜里挑/.test(src("js/biece.js")) && /别借她的衣着和身体去写她惹人疼/.test(src("js/biece.js")) && !/怕不怕冷|冷暖|袖子盖住/.test(src("js/biece.js")), "别册：她穿什么从衣柜挑，不拿衣服大小写她单薄");
+assert.ok(/story: true, noBi: true, tag: "biece"/.test(src("js/app.js")) && /true, \{ noBi: true \}\), schemaHint: window\.BieceKit\.SCHEMA/.test(src("js/app.js")), "别册正文不带双语");
 console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
