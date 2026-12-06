@@ -107,5 +107,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   K.save({ shows: [{ id: "s1" }], eps: [{ id: "e1", showId: "s1" }, { id: "e2", showId: "s1" }], fav: { eps: ["e1", "e2"], segs: ["e1|g1", "e2|g2"] } });
   K.delEp("e1"); const dd = K.load();
   assert.ok(dd.eps.length === 1 && dd.eps[0].id === "e2" && dd.fav.eps.join() === "e2" && dd.fav.segs.join() === "e2|g2" && dd.shows.length === 1, "删一期连收藏里那几格一起拿掉，别的不动");
+  const insA = K.instruction(show, { hosts: [{ name: "A" }] });
+  assert.ok(/【来信和来电从哪儿来】/.test(insA) && /不是这一期的选题/.test(insA) && !/【来信和来电从哪儿来】/.test(K.instruction(show, { hosts: [{ name: "A" }], private: true })), "来信来电不拿主持自己的事打包");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
