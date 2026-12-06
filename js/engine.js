@@ -5492,7 +5492,8 @@ function buildBundle(ctx, opts) {
   // 本体模式也看得到（她 2026-10-10：它现在线上线下都能报好感往哪边动，得知道现在是多少）；只有言秋照旧不给
   if ((!ctx.notRoleplay || !ctx.ccSelf) && typeof affinity === "number") parts.push("【当前对 " + uName + " 的好感度】" + affinity + " / 100");
   // 快到的日子（时刻 · 往前看）：三天内有纪念日/生日才有这一句，没有就一个字不发
-  if (!ctx.notRoleplay && ctx.shikeNote) parts.push("【快到的日子】" + ctx.shikeNote);
+  //   没有快到的日子时，那几天会换成「偶尔想起一张旧照片」——那一句另起个名字，别挂在【快到的日子】底下读成要到了
+  if (!ctx.notRoleplay && ctx.shikeNote) parts.push((/^你们的相册里有一张/.test(ctx.shikeNote) ? "【偶尔想起的旧事】" : "【快到的日子】") + ctx.shikeNote);
   if (!ctx.notRoleplay && ctx.zyNote) parts.push("【照影】" + ctx.zyNote);
   if (!ctx.notRoleplay && ctx.forumFollowNote) parts.push("【论坛】" + ctx.forumFollowNote);
   // 隔久了的旧心情不该当成「此刻」注进来：moodNote 会说清它是多久以前的读数、

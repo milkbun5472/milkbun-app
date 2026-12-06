@@ -208,8 +208,10 @@
     const pool = momentsFor(c, Object.assign({}, ctx, { pins, uName: ctx.uName || "她" })).filter(m => m.ts < startOf(now) - 14 * DAY && (m.what.lines || []).length);
     if (!pool.length) return "";
     const m = pool[hashOf(c.id + ":" + d) % pool.length], dd = new Date(vtOf(m.ts, c.id));
-    return "你们的相册里有一张「" + m.title + "」（" + dd.getFullYear() + " 年 " + (dd.getMonth() + 1) + " 月 " + dd.getDate() + " 日）：" + m.what.lines.slice(0, 2).join(" / ").slice(0, 160)
-      + "。今天你偶尔会想起它——聊着自然想起就提一句，不合时宜就不提，别硬拐过去。";
+    // 写明是多久以前（她 2026-12-06 截图「这个都两个月了」：原来挂在【快到的日子】底下、只写日期，读着像要到了、像刚发生）
+    const ago = Math.max(14, Math.round((startOf(now) - startOf(m.ts)) / DAY)), agoZh = ago >= 60 ? Math.round(ago / 30) + " 个月前" : ago >= 21 ? Math.round(ago / 7) + " 周前" : ago + " 天前";
+    return "你们的相册里有一张「" + m.title + "」（" + dd.getFullYear() + " 年 " + (dd.getMonth() + 1) + " 月 " + dd.getDate() + " 日，是 " + agoZh + "的事）：" + m.what.lines.slice(0, 2).join(" / ").slice(0, 160)
+      + "。这是过去的事，不是最近、也不是快到的日子；今天你偶尔会想起它——聊着自然想起就提一句，提的时候当成「那时候」，不合时宜就不提，别硬拐过去。";
   }
 
   // 去年今天（她 2026-10-03 点的第 5 条）：今天跟某张旧时刻同月同日、年份更早 → 主屏冒一张小卡。不花钱。
