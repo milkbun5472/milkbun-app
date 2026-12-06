@@ -158,7 +158,7 @@ test("代码里不许再有「抽一个熟面孔顶上」那一步", () => {
 
 test("六个落点全走同一支，别有哪一处绕过去", () => {
   // 定义那一行是 `= (x, board, salt) =>`，名字后面带空格，不会被这条数进来
-  assert.equal((A.match(/forumPublicNpcOf\(/g) || []).length, 6, "主帖/评论/楼中楼/追评/楼层展开/搜索，六处都得走它");
+  assert.equal((A.match(/forumPublicNpcOf\(/g) || []).length, 3, "主帖/搜索各一处，楼层、楼中楼、追评、回她都收进 forumSpeaker 那一处");
   assert.ok(A.indexOf("forumGuestOf(x, salt) : forumNpcOf") < 0, "老那条三元判断还在");
 });
 

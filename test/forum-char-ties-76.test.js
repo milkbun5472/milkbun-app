@@ -17,7 +17,7 @@ test("存楼层时记账；没有关系线的两人才拿碰面账说一句", ()
 });
 test("meetTone 从模型那条带到角色回复上", () => {
   assert.match(app, /顺手标 meetTone/);
-  assert.equal((app.match(/TIE_TONES\[(x|r)\.meetTone\]/g) || []).length, 6);
+  assert.match(app.slice(app.indexOf("const forumSpeaker = "), app.indexOf("const buildForumFloor = ")), /TIE_TONES\[x\.meetTone\]/, "四处出楼共用的 forumSpeaker 带上调子");
 });
 test("熟面孔的碰面账挂进论坛人口那一段，四路都有", () => {
   assert.match(app, /const ties = forumNpcRelationLines\(board\)\.concat\(forumRegularMeetLines\(board\)\)/);

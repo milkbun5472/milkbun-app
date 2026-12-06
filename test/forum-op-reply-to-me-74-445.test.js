@@ -28,10 +28,8 @@ test("① 「回复的是我」这件事只写一处", () => {
 });
 
 test("② 层主和帖主两支都带上它（原来只有层主有）", () => {
-  const owner = (seg.match(/isOwner: true, \.\.\.toMe,/g) || []).length;
-  const op = (seg.match(/isOp: true, \.\.\.toMe,/g) || []).length;
-  assert.equal(owner, 2, "层主那两处（角色/路人）都要带");
-  assert.equal(op, 2, "⚠️帖主那两处就是她报的那个 bug，必须带");
+  // 2026-12-06 座位制：层主、帖主由 forumSpeaker 认出来，落地只剩一支，两种都带 toMe
+  assert.match(seg, /if \(who\.isOwner \|\| who\.isOp\) return \{ \.\.\.who, content: x\.content, \.\.\.toMe, ts \};/);
 });
 
 test("③ 不许有哪一支带了 replyToMe 却没有 toName", () => {

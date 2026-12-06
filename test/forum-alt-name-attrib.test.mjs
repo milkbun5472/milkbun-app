@@ -5,7 +5,7 @@ const f = new Function("forumInWorld", "charForumMeta", src)(() => true, c => ({
 const pool = [{ id: "q", name: "齐周", alt: "小狗巡逻日记" }, { id: "j", name: "江识", alt: "" }];
 assert.deepEqual(f(pool, "小狗巡逻日记").c.id, "q"); assert.equal(f(pool, "小狗巡逻日记").alt, true);
 assert.equal(f(pool, "齐周").alt, false); assert.equal(f(pool, "后退半步"), null);
-assert.equal((a.match(/forumCharNamed\(/g) || []).length, 4, "四处认人都走这一口");
+assert.equal((a.match(/forumCharNamed\(/g) || []).length, 1, "四处出楼认人都收进 forumSpeaker 那一口");
 assert.equal((a.match(/_[cr]n\.alt \? "alt"/g) || []).length, 4, "认出是小号就照小号身份落");
 console.log("ok forum-alt-name-attrib");
 assert.match(a, /const _own = r\.is_owner === true \|\| \(r\.char && /, "层主在自己那层回嘴：认成同一个人");
