@@ -34,7 +34,7 @@ test("翻手机录像里的朋友圈也按面具滤：别的面具的人、她�
     { id: 1, characterId: "a", likers: ["小乙"], comments: [{ author: "小乙", text: "x" }, { author: "小甲", text: "y" }] },
     { id: 2, characterId: "b" }, { id: 3, mine: true, mask: "" }, { id: 4, mine: true, mask: "m2" }];
   assert.equal(f(list), list, "没在翻手机时原样");
-  win.__peekHide = new Set(["b"]); win.__peekMask = { ids: new Set(["b"]), names: ["小乙"], mine: "" };
+  win.__peekLive = true; win.__peekHide = new Set(["b"]); win.__peekMask = { ids: new Set(["b"]), names: ["小乙"], mine: "" };
   const out = f(list);
   assert.deepEqual(out.map(m => m.id), [1, 3]);
   assert.deepEqual(out[0].likers, []); assert.deepEqual(out[0].comments.map(c => c.author), ["小甲"]);
