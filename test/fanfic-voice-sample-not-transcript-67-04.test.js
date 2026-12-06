@@ -227,4 +227,3 @@ test("书评那一枪现在知道这篇挂的是谁", () => {
   const app2 = require("fs").readFileSync(require("path").join(__dirname, "..", "js/app.js"), "utf8");
   require("assert").ok(/window\.castVoiceLines\(cs, true, \{ noBi: true \}\)/.test(src2) && /绝不许放进任何角色嘴里/.test(src2) && /window\.castVoiceLines = castVoiceLines;/.test(app2), "同人文声纹样本走公共那一份");
 }
-
