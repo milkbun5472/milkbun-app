@@ -197,7 +197,7 @@
             sc.opts.map((o, k) => h("button", { key: k, "data-wk": "romanceguessopt", "data-on": guess === k ? "1" : "0", disabled: busy || needMine, onClick: () => setGuess(k),
               style: { minWidth: 44, minHeight: 40, borderRadius: 10, border: "1px solid " + (guess === k ? t.tint : t.line), background: guess === k ? t.tint + "14" : t.bg, color: t.ink, fontFamily: F_DISPLAY, fontSize: fs(14) } }, String.fromCharCode(65 + k))))
         ], { background: t.bg2, border: "1px solid " + hot }) : null,
-        s.status === "play" && !sc ? box("romancewriting", [sub(writing ? "在写这一幕…（照你们俩的事，接着上一幕往下编）" : "这一幕准备中…")]) : null,
+        s.status === "play" && !sc ? box({ "data-wk": "romancewriting" }, [sub(writing ? "在写这一幕…（照你们俩的事，接着上一幕往下编）" : "这一幕准备中…")]) : null,
         // 翻底牌前：猜 TA 藏的结局
         needGuessDest ? box({ "data-wk": "romancedestguess" }, [sub("翻底牌之前：猜 " + cName + " 藏的是哪个结局（猜中 +" + C.GUESS_DEST + "）")].concat(C.DESTINIES.map(d => dCard(d.id, dg === d.id, () => setDg(d.id), { "data-wk": "romancedestguessopt" })))) : null,
         // 翻底牌

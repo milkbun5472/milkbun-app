@@ -149,7 +149,7 @@
     // ---- 画面 ----
     const head = function (sub) { return h(Head, { zh: "传画本", en: sub, onBack: props.onBack, bg: "transparent" }); };
     const shell = function (kids, kind) { return h.apply(null, ["div", { "data-wk": "gameplay", "data-part": "chuanhua", "data-kind": kind, className: "h-full flex flex-col", style: S.tableBg("chuanhua", t) }].concat(kids)); };
-    const mainBtn = function (wk, label, fn, dis) { return h("button", { "data-wk": wk, onClick: fn, disabled: !!dis, className: "active:opacity-70", style: { flex: 1, minHeight: 42, padding: "0 16px", borderRadius: 10, border: "1px solid " + t.tint, background: t.tint, color: "#fff", fontFamily: F_BODY, fontSize: fz(13.5), opacity: dis ? .45 : 1 } }, label); };
+    const mainBtn = function (wk, label, fn, dis) { return h("button", { "data-wk": typeof wk === "object" ? wk["data-wk"] : wk, onClick: fn, disabled: !!dis, className: "active:opacity-70", style: { flex: 1, minHeight: 42, padding: "0 16px", borderRadius: 10, border: "1px solid " + t.tint, background: t.tint, color: "#fff", fontFamily: F_BODY, fontSize: fz(13.5), opacity: dis ? .45 : 1 } }, label); };
     const subBtn = function (wk, label, fn, dis) { return h("button", { "data-wk": wk, onClick: fn, disabled: !!dis, className: "active:opacity-70", style: { minHeight: 42, padding: "0 16px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: fz(13.5), opacity: dis ? .45 : 1 } }, label); };
     const hint = function (s) { return h("div", { style: { fontFamily: F_BODY, fontSize: fz(12.5), color: t.sub, textAlign: "center", marginBottom: 7, lineHeight: 1.5 } }, s); };
     const bar = function (kids) { return h.apply(null, ["div", { "data-wk": "gameactions", "data-part": "chuanhua", className: "shrink-0 px-3 pt-2", style: { paddingBottom: COMPOSER_PAD_BOTTOM, borderTop: "1px solid " + t.line, background: t.bg } }].concat(kids)); };
@@ -258,7 +258,7 @@
           return { key: "chuanhua", zh: "传画本", ids: ids, wins: [], meWin: null, text: C.recap(state, "她"), procLabel: "每一本",
             proc: state.books.map(function (bk, b) { return C.bookView(state, b, { uName: "她" }); }) };
         } }) : null]),
-      ended ? bar([h("div", { key: "go", className: "flex gap-2", style: { padding: "6px 0" } }, mainBtn("chagain", "再来一局", again))])
+      ended ? bar([h("div", { key: "go", className: "flex gap-2", style: { padding: "6px 0" } }, mainBtn({ "data-wk": "chagain" }, "再来一局", again))])
         : bar([hint(busy ? "他们在挑…" : pick ? "投给 " + pageLine(C.pageAt(state, pick)) + " 的那一页" : "自己那页投不了"), h("div", { key: "go", className: "flex gap-2", style: { marginBottom: 8 } }, mainBtn("chcast", busy ? "他们在挑…" : "投这一页", castVote, !pick || busy))])], ended ? "end" : "vote");
   }
   root.ChuanhuaGame = ChuanhuaGame;

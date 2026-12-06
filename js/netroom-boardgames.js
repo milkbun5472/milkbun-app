@@ -688,7 +688,7 @@
     const nm = k => { const i = seatOfKey(k); return i >= 0 ? nmOf(inv, i) : ""; };
     const bookName = b => mySeat === b ? "你的本子" : nmOf(inv, b) + " 的本子";
     const pageLine = pg => pg.kind === "word" ? nm(pg.by) + " 出的词" : pg.kind === "guess" ? nm(pg.by) + " 猜" : nm(pg.by) + " 画";
-    const mainBtn = (wk, label, fn, dis) => h("button", { key: wk, "data-wk": wk, onClick: fn, disabled: !!dis, className: "active:opacity-70", style: { flex: 1, minHeight: 42, padding: "0 16px", borderRadius: 10, border: "1px solid " + t.tint, background: t.tint, color: "#fff", fontFamily: F_BODY, fontSize: fs(13.5), opacity: dis ? .45 : 1 } }, label);
+    const mainBtn = (wk, label, fn, dis) => h("button", { key: typeof wk === "object" ? wk["data-wk"] : wk, "data-wk": typeof wk === "object" ? wk["data-wk"] : wk, onClick: fn, disabled: !!dis, className: "active:opacity-70", style: { flex: 1, minHeight: 42, padding: "0 16px", borderRadius: 10, border: "1px solid " + t.tint, background: t.tint, color: "#fff", fontFamily: F_BODY, fontSize: fs(13.5), opacity: dis ? .45 : 1 } }, label);
     const subBtn = (wk, label, fn, dis) => h("button", { key: wk, "data-wk": wk, onClick: fn, disabled: !!dis, className: "active:opacity-70", style: { minHeight: 42, padding: "0 16px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: fs(13.5), opacity: dis ? .45 : 1 } }, label);
     const status = s => h("div", { key: "st", "data-wk": "chstatus", style: { textAlign: "center", fontFamily: F_DISPLAY, fontSize: fs(14.5), color: t.ink, marginTop: 10 } }, s);
     const seatsOn = (p, i) => view.status === "play" ? !view.done[i] : view.status === "reveal" ? view.at.book === i : view.status === "vote" ? !view.voted[i] : false;
@@ -755,7 +755,7 @@
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginBottom: 6, textAlign: "left" } }, bookName(bk.owner) + " · 「" + (((bk.pages || [])[0] || {}).text || "") + "」"),
           h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 } }, (bk.pages || []).slice(1).map((x, i) => cell(b, i))))))];
       bar = canVote ? h("div", { key: "bar", "data-wk": "gameactions", "data-part": "chuanhua" }, hint(t, pick ? "投给 " + pageLine(C.pageAt(ls, pick)) + " 的那一页" : "自己那页投不了"),
-        h("div", { className: "flex gap-2", style: { marginBottom: 8 } }, mainBtn("chcast", "投这一页", () => onMove(mySeat, { page: pick }), !pick))) : null;
+        h("div", { className: "flex gap-2", style: { marginBottom: 8 } }, mainBtn({ "data-wk": "chcast" }, "投这一页", () => onMove(mySeat, { page: pick }), !pick))) : null;
     }
     return CU.wrap("chuanhua", [seats, CD().felt(mid, "chuanhua"), bar, Log(t, "chuanhua", view.log)]);
   }

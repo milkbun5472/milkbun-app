@@ -393,7 +393,7 @@
           st.status === "writing" ? h("div", { style: { padding: "80px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: P.fog, lineHeight: 2 } }, nm + " 正在写。", h("br"), "可以先去别处，写完会在架子上。") : null,
           st.status === "fail" ? h("div", { style: { marginTop: 18, fontFamily: F_BODY, fontSize: fs(12.5), color: "#b0503f", lineHeight: 1.7 } }, "没写成：" + (st.err || "")) : null,
           st.body && lay === "book" ? h("div", { "data-wk": "biecebook" },
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, textAlign: "center", letterSpacing: ".08em", paddingBottom: 6, borderBottom: "1px solid " + P.fog + "66" } }, "《" + tx(st.title || "无题") + "》 · " + nm),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, textAlign: "center", letterSpacing: ".08em", paddingBottom: 6, borderBottom: "1px solid " + P.fog + "66" } }, "《", tx(st.title || "无题"), "》 · " + nm),
             st.cover ? h("div", { style: { position: "relative", width: "100%", aspectRatio: "3 / 2", marginTop: 22, overflow: "hidden", filter: "sepia(.15)" } }, h(CoverImg, { k: st.cover })) : null,
             h("div", { style: Object.assign({}, body, { fontSize: fs(cfg.size + 10), color: P.ink, lineHeight: 1.3, marginTop: 30, fontWeight: 700, wordBreak: "break-all" }) }, tx(st.title || "无题")),
             h("div", { style: Object.assign({}, body, { fontSize: fs(12.5), color: P.ink, marginTop: 12, opacity: .8 }) }, "by: " + nm),
