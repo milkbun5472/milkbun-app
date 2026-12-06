@@ -3,4 +3,5 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
 const eng = fs.readFileSync(path.join(__dirname, "..", "js/engine.js"), "utf8");
 const i = eng.indexOf("const NARRATIVE_ANTI_CLICHE"), body = eng.slice(i, eng.indexOf("`;", i));
 assert.ok(/【程度字限额】「极」「极其」/.test(body) && /最多两三次/.test(body), "叙事反八股里有程度字限额");
+assert.ok(/【先否定再立论限额】/.test(body) && /【别给嗓音贴标签】/.test(body), "不是X是Y、嗓音标签也管");
 console.log("ok");
