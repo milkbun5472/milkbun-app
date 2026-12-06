@@ -29721,7 +29721,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   只是被盖了个熟面孔的戳——名字是熟面孔，声音不是。
   // 现在反过来：熟面孔必须是模型点名的，点不上就是路人。
   //   （规则只降概率，代码才保证——这一处原来保证的恰恰是坏结果。）
-  const forumPublicNpcOf = (x, board, salt) => forumNpcNamed(x, board) || forumGuestOf(x, salt);
+  // 落出来的人跟她同名（群里 2026-12-05「又在演 user」：常驻熟面孔或模型起的路人正好叫她的名字，一条条顶着她的名字说话）：
+  //   换一个路人名字，并标 her——回她的那几处直接丢掉这条（那是在替她开口）
+  const forumPublicNpcOf = (x, board, salt) => {
+    const npc = forumNpcNamed(x, board) || forumGuestOf(x, salt);
+    const names = typeof forumHerNames === "function" ? forumHerNames(null) : new Set();
+    if (!npc || !names.has(String(npc.name || "").trim())) return npc;
+    const g = forumGuestOf({ ...x, npcId: "", authorName: "", guestName: "", name: "" }, salt + ":not-her");
+    return { ...(names.has(String(g.name || "").trim()) ? { ...g, name: "路过的网友" } : g), her: true };
+  };
   const forumCharIdentity = (char, mode, board) => {
     const m = charForumMeta(char);
     if (board === "匿名吧" || mode === "anonymous") return { authorType: "character_anon", authorName: "匿名用户", authorHandle: "anonymous" };
@@ -30114,6 +30122,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const _rn = forumCharNamed(characters, r.char || r.authorName, post), rc = _rn && _rn.c;
         if (!rc && forumHerSpeaks(r, post)) return null;
         const rn = rc ? null : forumPublicNpcOf(r, (post && post.board) || "日常吧", idx + ":reply");
+        if (rn && rn.her) return null;
         const ri = rc ? forumCharIdentity(rc, _rn.alt ? "alt" : r.identity, (post && post.board) || "日常吧") : null;
         return { authorName: rc ? ri.authorName : rn.name, authorHandle: rc ? ri.authorHandle : rn.handle, authorType: rc ? ri.authorType : "npc", authorId: rc ? rc.id : rn.id, content: r.content, ts: base + idx, _to: r.to, ...(TIE_TONES[r.meetTone] ? { meetTone: r.meetTone } : {}) };
       }).filter(r => r && !forumIsMine(r)).map((r, j, arr) => {
@@ -31786,8 +31795,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   手写四遍，漏一处不报任何错，只是那条回复看上去像在自言自语。
       //   收成这一份（施工规则/one-public-mechanism），以后再添一支也忘不掉。
       const toMe = { replyToMe: true, toName: meNow };
+      // 层主、帖主这一批各只认一条（群里 2026-12-05「评论区总是串号」：模型把两条都标了 is_owner，另一个人的话也顶着层主那个号）：
+      //   提示里写的就是「恰有一条」，多标的那几条当成别人说的，照署名落成路人
+      let ownerTaken = false, opTaken = false;
       const reps = items.map((x, replyIndex) => {
         // 层主回我：还原成这层楼作者本人的身份（角色→真名档案，路人→沿用层主的马甲）
+        const ownerish = x.is_owner === true || looksOwner(x.char) || looksOwner(x.authorName);
+        if (ownerish && ownerTaken) x = { ...x, is_owner: false, char: looksOwner(x.char) ? "" : x.char, authorName: looksOwner(x.authorName) ? "" : x.authorName };
+        else if (ownerish) ownerTaken = true;
+        const opish = x.is_op === true || (opName && x.char === opName) || looksOp(x.char) || looksOp(x.authorName);
+        if (opish && opTaken) x = { ...x, is_op: false, char: (opName && x.char === opName) || looksOp(x.char) ? "" : x.char, authorName: looksOp(x.authorName) ? "" : x.authorName };
+        else if (opish && !(x.is_owner === true || looksOwner(x.char) || looksOwner(x.authorName))) opTaken = true;
         if (x.is_owner === true || looksOwner(x.char) || looksOwner(x.authorName)) {
           // ⚠️层主就是她自己（她在自己开的那层楼里又回了一句）：这条本该是她说的话，丢掉
           if (resp.type === "me" || resp.id === "me") return null;
@@ -31806,6 +31824,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (cc) { const ci = forumCharIdentity(cc, _cn.alt ? "alt" : x.identity, post.board); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex }; }
         if (forumHerSpeaks(x, post)) return null;
         const npc = forumPublicNpcOf(x, post.board, floorId + ":" + x.content);
+        if (npc.her) return null;
         return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex };
       });
       // ⚠️上面被丢掉的（以她的名义生成的那些）是 null，绝不能落进状态
