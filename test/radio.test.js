@@ -104,5 +104,8 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/playFrom\(i, k\)/.test(RS) && /say\(Math\.max\(0, Math\.min\(items\.length - 1, Number\(from\) \|\| 0\)\)\)/.test(RS) && /"data-wk": "radiosent"/.test(RS), "点哪一句从哪一句念");
   assert.ok(/if \(went\) return; went = true/.test(RS) && /dog = setTimeout\(\(\) => \{ if \(!went && runRef\.current === run\) \{ tp\.stop\(\); go\(\); \} \}/.test(RS) && /songWait\.current === w && autoRef\.current/.test(RS), "某一句声音不回来、歌放不起来，都会自己接着往下，不会卡住");
   assert.ok(/if \(playing\) stopAll\(\); else playFrom\(cur, sent\);/.test(RS), "暂停再播接着那一句");
+  K.save({ shows: [{ id: "s1" }], eps: [{ id: "e1", showId: "s1" }, { id: "e2", showId: "s1" }], fav: { eps: ["e1", "e2"], segs: ["e1|g1", "e2|g2"] } });
+  K.delEp("e1"); const dd = K.load();
+  assert.ok(dd.eps.length === 1 && dd.eps[0].id === "e2" && dd.fav.eps.join() === "e2" && dd.fav.segs.join() === "e2|g2" && dd.shows.length === 1, "删一期连收藏里那几格一起拿掉，别的不动");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

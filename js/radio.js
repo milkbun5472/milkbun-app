@@ -446,7 +446,10 @@
   }
 
   // ── 一档节目：大台标、主持和收听、投信、录一期、往期 ──
+  // 删一期（她 2026-12-06「往期能不能删掉」）：连收藏里指着这一期、这一期某一段的那几格一起拿掉；节目自己和别的期不动
+  const delEp = id => patch(d => { const f = favOf(d); return { eps: d.eps.filter(e => e.id !== id), fav: Object.assign({}, f, { eps: f.eps.filter(x => x !== id), segs: f.segs.filter(x => x.split("|")[0] !== id) }) }; });
   function ShowPage({ show, chars, charOf, props, eps, onEp }) {
+    const [sureDel, setSureDel] = useState("");
     const [mail, setMail] = useState("");
     const [busy, setBusy] = useState(false), [drawing, setDrawing] = useState(false), [mode, setMode] = useState("normal"), [req, setReq] = useState({ title: "", artist: "" }), [visit, setVisit] = useState({ showId: "", how: "guest" });
     const priv = mode === "private";
@@ -503,11 +506,13 @@
       h("style", null, "@keyframes radioBlink{50%{opacity:.25}}"),
       h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, marginTop: 8 } }, "录一期花一次调用；念出来按字数另算。离开这页也会录完。"),
       eps.length ? h("div", { style: { marginTop: 26, fontFamily: F_DISPLAY, fontSize: fs(17), color: RT.ink, fontWeight: 600 } }, "往期") : null,
-      eps.map(e => h("button", { key: e.id, "data-wk": "radioep", "data-status": e.status, onClick: () => onEp(e.id), className: "w-full flex items-center active:opacity-60", style: { gap: 12, padding: "12px 0", borderBottom: "1px solid " + RT.line, textAlign: "left" } },
+      eps.map(e => h("div", { key: e.id, className: "flex items-center", style: { borderBottom: "1px solid " + RT.line } }, h("button", { "data-wk": "radioep", "data-status": e.status, onClick: () => { setSureDel(""); onEp(e.id); }, className: "flex-1 min-w-0 flex items-center active:opacity-60", style: { gap: 12, padding: "12px 0", textAlign: "left" } },
         h("span", { style: { flexShrink: 0, width: 34, height: 34, borderRadius: 999, background: e.status === "done" ? c1 : RT.line, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: fs(12) } }, e.status === "rec" ? "…" : e.status === "fail" ? "!" : IcPlay(14)),
         h("span", { className: "flex-1 min-w-0" },
           h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(14), color: e.status === "fail" ? RT.fog : RT.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, e.status === "rec" ? "正在录…" : e.status === "fail" ? "没录成" : tx(e.title), e.private || e.mode ? h("span", { style: { marginLeft: 6, fontSize: fs(10.5), color: RT.amber } }, e.private ? "私人" : e.mode === "request" ? "点歌" : e.mode === "visit" ? "串门" : "") : null),
-          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, marginTop: 2 } }, dayOf(e.ts) + (e.status === "done" ? " · " + (e.segs || []).filter(x => x.kind === "song").length + " 首歌" : ""))))));
+          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, marginTop: 2 } }, dayOf(e.ts) + (e.status === "done" ? " · " + (e.segs || []).filter(x => x.kind === "song").length + " 首歌" : "")))),
+        e.status === "rec" ? null : h("button", { "data-wk": "radioepdel", "data-on": sureDel === e.id ? "1" : "0", onClick: () => { if (sureDel !== e.id) { setSureDel(e.id); return; } setSureDel(""); delEp(e.id); },
+          className: "active:opacity-60", style: { flexShrink: 0, minWidth: 44, minHeight: 40, paddingLeft: 10, textAlign: "right", fontFamily: F_BODY, fontSize: fs(12.5), color: sureDel === e.id ? "#c0392b" : RT.fog } }, sureDel === e.id ? "确定删" : "删"))));
   }
 
   // ── 正在播：整屏节目色，中间一张翻面卡（正面头像／节目照，反面台词），底下上一段、播停、下一段，节目单拉出来跳着听 ──
@@ -827,6 +832,6 @@
   const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();
