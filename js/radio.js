@@ -20,6 +20,21 @@
     job: "主持照自己真实的身份、这一行真懂的东西开节目：讲行内的门道、常见的误会、亲眼见过的事，用这一行的人说话的样子；来信来电问的是跟这一行有关的事，回答要专业到外行能学到点东西，也可以吐槽这一行。别讲成百科词条，别只讲光鲜的一面。",
     qa: "整期围着一个问题转（问题你自己出，别太大、别鸡汤，最好是能吵起来的那种）：几位主持轮流给答案，互相追问、反驳、改主意；来信来电也来抛答案或者抛新问题。最后可以没有结论。别变成每人轮流说一段漂亮话。",
   };
+  // 每一种节目自己的一期怎么排（她 2026-12-06「这几种可以完全各自搞不同的结构」）：段的种类还是那几样（播放、节目单、收藏都认它们），
+  //   用哪几种、按什么顺序、有没有来信各写各的；没写的那几种走通用的那一套
+  const FLOW = {
+    music: "open（一两句就进歌）→ 一首接一首：每首 song 前后各有一小段 talk（为什么在这儿放它），几首歌之间有一条线 → 中间可以夹一封跟某首歌有关的 letter → close。",
+    story: "open（报今晚讲什么，不剧透）→ 故事一幕一幕地讲，每一幕是一段或几段 talk，song 夹在幕和幕之间当换幕 → 讲完以后一段 talk 主持自己聊两句这个故事 → 读 letter（听众接着这个故事说的话，或者讲他们遇到的类似的事）→ close。",
+    qa: "open（亮出这一期的问题）→ 一轮一轮地答：每位主持各一段 talk，接着一段互相追问、反驳 → 中间插 call 或 letter 抛来别人的答案或新问题 → 最后一轮各自说改没改主意 → close。",
+    drama: "open（主持本人报幕：今晚演什么、谁演谁）→ 一场一场的戏，每场是几段 talk（〔演某某〕开头），song 当换场 → close（主持本人出来谢幕，可以聊两句演的时候的事）。",
+    talk: "open（几位主持互相拆台着开场）→ 一段一个靶子，连着几段 talk 吐槽 → 中间一首 song 换气 → letter、call 当素材穿插在吐槽里 → close（最后再补一刀）。",
+    advice: "open → 一封 letter 接一段或几段 talk（几位主持各执一词）→ 下一封 → …… → song 放在两封信之间缓一缓 → close（把今晚几封信串起来说一句，不升华）。",
+    night: "open（慢慢进来）→ letter 和 talk 交替，读完一封留一段安静的 song → call 放在后半夜那种时候 → close（轻轻收）。",
+    morning: "open（醒没醒透的一句问好、此刻的天气）→ talk（今天打算干什么）→ song → 有信就读一封短的 → close。",
+    job: "open（报这一期讲这一行的哪件事）→ 几段 talk 把这件事讲透 → letter、call 是听众问这一行的事 → song 放在中间换口气 → close。",
+    listen: "open → talk 和听力问题交替：讲一段、抛一个问题、下一段先公布答案 → 一封 letter 或一通 call 也用这门语言 → song（这门语言的歌）→ close（把这一期用到的几个词再过一遍）。",
+    late: "open → talk、letter、call 交替，song 放在气氛该换的地方 → close。"
+  };
   const TYPES = [
     // 名字不带「深夜」（她 2026-12-05）；k 不改，老节目照旧认得
     { k: "night", zh: "心事台", desc: "慢慢聊，读来信、聊心事，语速慢，留安静的空当。" },
@@ -46,7 +61,10 @@
   const DEF_READ = { kinds: ["open", "talk", "letter", "close"], cap: 0 };   // cap 0＝整段念
   const S = v => String(v == null ? "" : v).trim();
   // 一期多长 → 主持说多少字、几首歌、几封信。念稿一分钟两百来字；歌只放三十来秒就压低接着说，按每首占一分钟算
-  const planOf = show => { const m = Math.max(3, Math.min(90, Number(show && show.min) || 0));
+  // 她自己填了歌几首、信几封就照她的（空着＝跟着类型和时长算）
+  const planOf = show => { const p = planBase(show), n = v => v === "" || v == null || isNaN(+v) ? null : Math.max(0, Math.min(20, Math.round(+v)));
+    return { words: p.words, songs: n(show && show.songs) == null ? p.songs : n(show.songs), letters: n(show && show.letters) == null ? p.letters : n(show.letters) }; };
+  const planBase = show => { const m = Math.max(3, Math.min(90, Number(show && show.min) || 0));
     const ty = show && show.type;
     if (!(show && show.min)) return { words: ty === "talk" || ty === "story" || ty === "qa" || ty === "drama" ? 3000 : ty === "music" ? 1800 : ty === "listen" ? 2000 : ty === "morning" ? 800 : 2500,
       songs: ty === "music" ? 7 : ty === "listen" ? 1 : ty === "talk" || ty === "qa" || ty === "morning" || ty === "drama" ? 2 : ty === "story" || ty === "late" ? 3 : 4,
@@ -142,10 +160,13 @@
       //   一期几个全是「失眠的猫」「迷路的鲸」就假了。给的是一排【不同的起名路数】，不给具体名字（给了就照抄）
       ctx.private ? "" : "【写信人、来电人叫什么】真人给电台写信、打电话，署名五花八门：真名或者姓加个称呼、名字缩写或一个字母、网名（有的是一串拼音、有的跟游戏或爱好有关）、照身份说一句（在哪儿上班、读几年级、住哪个区）、干脆匿名或者「老听众」。一期里每个人用的路数不一样；" +
         "不要写成「形容词＋的＋名词」那种诗意代号（某某的猫、迷路的谁、失眠的谁这一类），也别每个都起得很文艺。主持读出来、叫对方的时候照这个署名叫。",
-      "【一期的结构】按播出顺序给出 segs：open（开场）→ 若干 talk（串场）、song（放一首歌）、letter（读一封来信并回应）交替" + (callsOn(show) && !ctx.private && !ctx.request ? "，中间插 call（来电）" : "") + " → close（收尾）。" +
+      "【一期的结构】按播出顺序给出 segs（段的种类：open 开场、talk 说话、song 放一首歌、letter 读一封来信并回应、call 来电、close 收尾）：" +
+        (S(show.flow) && !ctx.private ? "照这档节目自己定的流程排，见最后【这档节目自己的说明】。" : FLOW[show.type] && !ctx.private ? FLOW[show.type] : "open → 若干 talk、song、letter 交替" + (callsOn(show) && !ctx.private && !ctx.request ? "，中间插 call" : "") + " → close。") +
+        (callsOn(show) && !ctx.private && !ctx.request ? "这一期有来电，call 放在合适的地方。" : "") +
         "歌 " + planOf(show).songs + " 首左右，挑真实存在、主流平台搜得到的歌，跟节目" + (ctx.private || !planOf(show).letters ? "对得上；这一期没有 letter 段。" : "和来信对得上；来信 " + planOf(show).letters + " 封左右。") + "整期主持说的话加起来 " + planOf(show).words + " 字上下" + (show.min ? "（这档节目定了每期大约 " + show.min + " 分钟，长短以这一条为准，上面别处说的字数不算）" : "") + "。",
       // 她自己写的说明挪到最后（她 2026-12-06「自己写的提示词也移下一些」）：放在类型那一行后面会被后面一大串通用规矩冲掉；放在最后、写明以它为准
-      S(show.desc) ? "【这档节目自己的说明】（" + me + "亲手写的，跟上面哪一条对不上，以这一条为准）\n" + S(show.desc) : "",
+      S(show.desc) || S(show.flow) || S(show.fixed) ? "【这档节目自己的说明】（" + me + "亲手写的，跟上面哪一条对不上，以这一条为准）" + (S(show.desc) ? "\n" + S(show.desc) : "") +
+        (S(show.flow) && !ctx.private ? "\n一期的流程：" + S(show.flow) : "") + (S(show.fixed) ? "\n每一期都要有的：" + S(show.fixed) : "") : "",
       "【交出来的东西】title：这一期的标题；notes：这一期留下、以后几期可以接着用的东西（新出的梗、打过电话的人和他的事、说好下次再聊的话），0 到 3 条，每条一句；segs：数组，每段 {kind, who, text, from, song}。" +
         "kind 是 open/talk/song/letter/close；who 是这段谁在说（主持的名字，几位一起说就分成几段）；text 是说出口的话（song 段写主持报歌那一两句）；" +
         "letter 段的 from 是写信人的署名，letter 段的 text 先原样写出信的内容，再写主持的回应，用一行「——」隔开；song 段的 song 是 {title, artist}；call 段的 from 是来电人的称呼，lines 是这通电话按顺序的每一句 [{who, text}]，who 写主持的名字或来电人的称呼。"
@@ -414,6 +435,16 @@
       h("textarea", { "data-wk": "radiodesc", value: f.desc, rows: 3, onChange: e => { set({ desc: e.target.value.slice(0, 2000) }); if (typeof fitTextarea === "function") fitTextarea(e.target, 240); },
         placeholder: f.type === "custom" ? "比如：两个人假装在开美食节目，其实一直在吵架" : "还想加点什么（可空）",
         style: Object.assign({}, field, { marginTop: 8, lineHeight: 1.7, resize: "none" }) }),
+      // 自己定（她 2026-12-06「自己写也可以更多自定义」）：歌几首、信几封（可以 0）、一期的流程、每期固定有的环节；空着就跟着类型走
+      f.type === "custom" ? h("div", { "data-wk": "radiocustom" },
+        h("div", { className: "flex items-baseline", style: { gap: 10, marginTop: 14, fontFamily: F_BODY, fontSize: fs(13), color: RT.sub } },
+          "歌", h("input", { "data-wk": "radiosongs", type: "number", inputMode: "numeric", min: 0, max: 20, value: f.songs == null ? "" : f.songs, placeholder: "4", onChange: e => set({ songs: e.target.value === "" ? "" : Math.max(0, Math.min(20, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 48, textAlign: "center" }) }), "首",
+          h("span", { style: { width: 10 } }), "信", h("input", { "data-wk": "radioletters", type: "number", inputMode: "numeric", min: 0, max: 20, value: f.letters == null ? "" : f.letters, placeholder: "2", onChange: e => set({ letters: e.target.value === "" ? "" : Math.max(0, Math.min(20, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 48, textAlign: "center" }) }), "封"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 4 } }, "空着就照默认；可以填 0。电话几通在下面「插播来电」里定"),
+        h("textarea", { "data-wk": "radioflow", value: f.flow || "", rows: 2, onChange: e => { set({ flow: e.target.value.slice(0, 1000) }); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); },
+          placeholder: "一期的流程（可空）：比如先连放三首歌，再一起读信，最后一个人念一首诗收尾", style: Object.assign({}, field, { marginTop: 12, lineHeight: 1.7, resize: "none" }) }),
+        h("textarea", { "data-wk": "radiofixed", value: f.fixed || "", rows: 2, onChange: e => { set({ fixed: e.target.value.slice(0, 1000) }); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); },
+          placeholder: "每期都要有的（可空）：比如开头念一条天气，结尾点名谢谢写信的人", style: Object.assign({}, field, { marginTop: 10, lineHeight: 1.7, resize: "none" }) })) : null,
       // 每期多长（群友 2026-12-06 许愿「自由设置电台节目的时间长度」）：自己填分钟，空着就是十五分钟左右
       label("每期多长", "大概几分钟，自己填 3 到 90；空着就是十五分钟左右。越长字越多、一期越贵，录得也越久"),
       h("div", { className: "flex items-baseline", style: { gap: 8, marginTop: 6 } },
@@ -924,6 +955,6 @@
   const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { defaultName, HOW, slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { FLOW, defaultName, HOW, slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();
