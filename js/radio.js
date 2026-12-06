@@ -382,6 +382,8 @@
   }
 
   // ── 开一档／改一档 ──
+  // 没写节目名时的默认名（她 2026-12-06「选两个人以上的电台没写名字会被写成一个人的电台」）：几位主持都写上，三位以上写「谁和谁们」
+  const defaultName = hs => { const ns = hs.map(c => c.remark || c.name).filter(Boolean); return !ns.length ? "无名电台" : ns.length === 1 ? ns[0] + " 的电台" : ns.length === 2 ? ns[0] + "和" + ns[1] + "的电台" : ns[0] + "、" + ns[1] + "他们的电台"; };
   function ShowEdit({ chars, show, onDone }) {
     const [f, setF] = useState(() => Object.assign({ name: "", hosts: [], type: "night", desc: "", listeners: [], read: DEF_READ, calls: { on: true, who: "both", n: 1, voice: "" } }, show || {}));
     const set = p => setF(o => Object.assign({}, o, p));
@@ -396,12 +398,12 @@
     const ok = f.hosts.length > 0;
     const go = () => {
       if (!ok) return;
-      const s = Object.assign({}, f, { id: f.id || uid("sh_"), name: S(f.name) || (chars.find(c => c.id === f.hosts[0]) || {}).name + " 的电台", desc: S(f.desc).slice(0, 2000), listeners: f.listeners.filter(id => f.hosts.indexOf(id) < 0) });
+      const s = Object.assign({}, f, { id: f.id || uid("sh_"), name: S(f.name) || defaultName(f.hosts.map(id => chars.find(c => c.id === id)).filter(Boolean)), desc: S(f.desc).slice(0, 2000), listeners: f.listeners.filter(id => f.hosts.indexOf(id) < 0) });
       patch(d => ({ shows: d.shows.some(x => x.id === s.id) ? d.shows.map(x => x.id === s.id ? s : x) : d.shows.concat([s]) }));
       onDone(s.id);
     };
     return h("div", { "data-wk": "radioedit" },
-      label("节目名", "不写就叫「谁的电台」"),
+      label("节目名", "不写就用几位主持的名字起一个"),
       h("input", { "data-wk": "radioname", value: f.name, onChange: e => set({ name: e.target.value.slice(0, 24) }), placeholder: "比如：凌晨两点的收音机", style: field }),
       label("谁来主持", "可以选好几个，一起播"),
       h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 10, paddingBottom: 2 } }, chars.map(c => face(c, f.hosts.indexOf(c.id) >= 0, () => flip("hosts", c.id), { "data-wk": "radiohost" }))),
@@ -922,6 +924,6 @@
   const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { HOW, slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { defaultName, HOW, slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();

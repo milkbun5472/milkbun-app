@@ -129,5 +129,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(K.planOf({ type: "drama" }).letters === 0 && /这一期没有 letter 段/.test(K.instruction(Object.assign({}, show, { type: "drama" }), { hosts: [{ name: "A" }] })), "情景剧场没有来信");
   assert.ok(/来信、来电也用同一门语言/.test(K.instruction(Object.assign({}, show, { type: "listen" }), { hosts: [{ name: "A" }] })), "听力台来信来电也用那门语言");
   assert.ok(!/【早安台怎么做】[^【]*800/.test(K.instruction(Object.assign({}, show, { type: "morning" }), { hosts: [{ name: "A" }] })) && K.planOf({ type: "morning" }).words === 800, "早安台长短走 planOf，不在两处写数");
+  assert.ok(K.defaultName([{ name: "甲" }, { name: "乙" }]) === "甲和乙的电台" && K.defaultName([{ name: "甲" }]) === "甲 的电台" && /他们的电台/.test(K.defaultName([{ name: "甲" }, { name: "乙" }, { name: "丙" }])), "没写名字时几位主持都写上");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
