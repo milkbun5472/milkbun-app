@@ -7590,6 +7590,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     momentLog: (() => {
       if (ctxOpts && ctxOpts.chat === true && settingsFor(char.id).engineerEyes) return "";
       const out = [];
+      // 每条带上是多久以前发的（她 2026-12-06「他提到我发的朋友圈，说是前两天的事，其实都过去很久了」）：
+      //   原来只给内容不给时间，模型默认是刚发的。照朋友圈上显示的那个「几天前」算（跟着各自的钟）
+      const momAgo = (m, id) => { const ts = Number(m && m.ts) || 0; if (!ts) return ""; try { return "（" + (typeof timeAgoOn === "function" ? timeAgoOn(ts, id) : timeAgo(ts)) + "发的）"; } catch (e) { return ""; } };
       (moments || []).filter(m => momSeen(m, char.id)).slice(0, 3).forEach(m => {
         // 朋友圈里点赞和评论记的是她给他起的备注（momentWho），只认本名就会把点过赞的说成「没点赞也没评论」（她 2026-11-20 截图）
         const isMe = w => w === char.name || (!!char.remark && w === char.remark);
@@ -7600,12 +7603,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         if (myC.length) acts.push("你评论了「" + myC.join("；") + "」");
         if (!acts.length) acts.push("你没点赞也没评论");
         if ((m.remind || []).includes(char.id)) acts.unshift("她发的时候特意提醒了你看");
-        out.push("· 用户发的「" + String(m.content || "").slice(0, MOMENT_LOG_LEN) + "」" + momMusicLine(m) + "：" + acts.join("，"));
+        out.push("· 用户" + momAgo(m, null) + "「" + String(m.content || "").slice(0, MOMENT_LOG_LEN) + "」" + momMusicLine(m) + "：" + acts.join("，"));
       });
       // 你自己发过的动态 + 评论区摘要（不然用户在你帖子下回了你、聊天里你却一脸茫然）
       (moments || []).filter(m => !m.mine && m.characterId === char.id).slice(0, 2).forEach(m => {
         const cs = (m.comments || []).slice(-4).map(cm => (cm.author || "某人") + "说「" + String(cm.text || "").slice(0, MOMENT_LOG_COMMENT_LEN) + "」").join("；");
-        out.push("· 你自己发的「" + String(m.content || "").slice(0, MOMENT_LOG_LEN) + "」" + momMusicLine(m) + (cs ? "，评论区：" + cs : "，还没人评论"));
+        out.push("· 你自己" + momAgo(m, char.id) + "「" + String(m.content || "").slice(0, MOMENT_LOG_LEN) + "」" + momMusicLine(m) + (cs ? "，评论区：" + cs : "，还没人评论"));
       });
       return out.join("\n");
     })(),
