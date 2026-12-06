@@ -13570,9 +13570,15 @@ function CarryAll(props) {
   const secRefs = useRef({});
   const busyAll = busyKey === "__all__";
   // 一栏都没有就整页一次生成（四栏一次调用，不是一栏一刀）
+  // 只缺几栏（群友 2026-12-05「包内、口袋、珍藏小物一直刷不出来，衣柜却有」）：原来只认「一栏都没有」，
+  //   衣柜有了、别的几栏没有，就谁也不去翻，那几栏永远转圈。现在缺哪栏就一栏一栏补，有的那几栏不动
   useEffect(() => {
-    const empty = CARRY_SECTIONS.filter(x => !x.gifts).every(x => !data[x.key]);
-    if (empty && !busyKey && typeof onGenAll === "function") onGenAll(char);
+    const miss = CARRY_SECTIONS.filter(x => !x.gifts && !data[x.key]);
+    if (!miss.length || busyKey) return;
+    if (miss.length === CARRY_SECTIONS.filter(x => !x.gifts).length) { if (typeof onGenAll === "function") onGenAll(char); return; }
+    let alive = true;
+    (async () => { for (const x of miss) { if (!alive) return; try { await onGen(char, x.key); } catch (e) {} } })();
+    return () => { alive = false; };
     // eslint-disable-next-line
   }, [char.id]);
   // 滚到某一栏：进来时跳那一下、点布标那一下，都是它。
@@ -13774,6 +13780,10 @@ function CarrySection({ char, sectionKey, data, gifts, onAddGift, closetData, bu
         : h("button", { "data-wk": "carrygiftaddbtn", onClick: () => setGiftAdd({ name: "", note: "" }), className: "w-full active:opacity-60",
             style: { marginBottom: 12, padding: "9px 0", borderRadius: 12, border: "1px dashed " + t.line, background: "transparent", color: t.sub, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "＋ 添一件他收到的"),
       content);
+  } else if (!loading && !data && embedded && !busyKey) {
+    // 没在翻、也没内容：别一直转圈，给一颗按钮自己翻
+    content = h("button", { "data-wk": "carrysecgen", "data-part": sectionKey, onClick: () => onGen(char, sectionKey), className: "w-full active:opacity-60",
+      style: { padding: "14px 0", borderRadius: 12, border: "1px dashed " + t.line, background: "transparent", color: t.sub, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "这一栏还没翻过 · 点一下翻翻" + sec.zh);
   } else if (loading || !data) {
     content = h(Spinner, { label: "正在翻看 " + sec.zh + "…" });
   } else if (sec.closet) {
