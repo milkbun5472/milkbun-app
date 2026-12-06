@@ -39729,8 +39729,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     cards: kinshipCards,
     characters: liveChars,
     groups: groups,
-    myCur: charCur && charCur.__me__,
-    onSetMyCur: c => setCharCurrency("__me__", c),
+    // 每张面具各自的币种（她 2026-12-06「钱包面具能不能独立设置币种，现在在一边设了全部都一起了」）：键是 __me__:面具id；
+    //   哪张没单独设就照主面具那一个（__me__）。设的时候只设正在看的这一张
+    myCurKey: walletPocket && charCur && charCur["__me__:" + walletPocket] ? "__me__:" + walletPocket : "__me__",
+    myCurOwn: !walletPocket || !!(charCur && charCur["__me__:" + walletPocket]),
+    myCur: charCur && charCur[walletPocket && charCur["__me__:" + walletPocket] ? "__me__:" + walletPocket : "__me__"],
+    onSetMyCur: c => setCharCurrency(walletPocket ? "__me__:" + walletPocket : "__me__", c),
     // 点一笔「去聊天里看」：打开那一处聊天，带着那一刻过去定位
     onTrace: r => {
       if (!r || !(r.charId || r.groupId)) return;

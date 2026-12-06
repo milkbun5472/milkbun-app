@@ -12406,7 +12406,8 @@ const slipSkin = t => ({
   boxShadow: "0 3px 10px rgba(0,0,0,.10)"
 });
 // ---- 我的钱包（聊天软件「我」下面）----
-function MyWallet({ asks, balance, log, cards, characters, groups, onBack, onSetBalance, onAddEntry, onOpenCard, view, onView, myCards, onOpenMyKin, myCur, onSetMyCur, onTrace, recur, onSaveRecur, onDelLog, pockets, pocket, onPocket }) {
+function MyWallet({ asks, balance, log, cards, characters, groups, onBack, onSetBalance, onAddEntry, onOpenCard, view, onView, myCards, onOpenMyKin, myCur, myCurKey, myCurOwn, onSetMyCur, onTrace, recur, onSaveRecur, onDelLog, pockets, pocket, onPocket }) {
+  const CK = myCurKey || "__me__";   // 正在看的这张面具用哪个币种（没单独设就是主面具那个）
   const t = useTheme();
   // ⚠️这个 view 原来是组件自己的 useState：从【亲属卡汇总】点进某张卡的账单页时
   // MyWallet 整个卸载，退回来就重挂成 main（＝钱包首页），她 2026-09-02 报的就是这个
@@ -12426,13 +12427,13 @@ function MyWallet({ asks, balance, log, cards, characters, groups, onBack, onSet
   const [openSlip, setOpenSlip] = useState(null);
   const [allOf, setAllOf] = useState({});
   const M = window.Money;
-  const money = n => M ? M.fmt(n, "__me__") : "¥" + n;
+  const money = n => M ? M.fmt(n, CK) : "¥" + n;
   const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + money(Math.abs(n));
   // 记一笔（群友 2026-10-12：「钱包里能不能手动填随手小开销」）：一笔进出带一句备注，进流水；
   //   跟「改余额」不同的是它说得出钱花在哪了，TA 翻你手机时看得见、接得上话。
   const [entry, setEntry] = useState(null);   // { out: true, amt: "", note: "" }
   const saveEntry = () => {
-    const v = M ? M.parse(entry.amt, "__me__") : Number(entry.amt);
+    const v = M ? M.parse(entry.amt, CK) : Number(entry.amt);
     const note = String(entry.note || "").trim().slice(0, 40);
     if (v == null || isNaN(v) || !v || !note) return;
     onAddEntry(entry.out ? -Math.abs(v) : Math.abs(v), note);
@@ -12440,12 +12441,13 @@ function MyWallet({ asks, balance, log, cards, characters, groups, onBack, onSet
   };
   const saveEdit = () => {
     // 输入的是她看到的那个币种，存回去换成人民币（跟角色钱包「改余额」同一个口子）
-    const v = M ? M.parse(amt, "__me__") : Number(amt);
+    const v = M ? M.parse(amt, CK) : Number(amt);
     if (v != null && !isNaN(v)) onSetBalance(v);
     setEditing(false);
     setAmt("");
   };
-  if (curOpen && onSetMyCur) return h(CurrencyBook, { char: { name: "我", remark: "我的钱包" }, cur: myCur || {}, mine: true,
+  const pocketLabel = pocket && (pockets || []).find(x => x.id === pocket) ? (pockets || []).find(x => x.id === pocket).label : "";
+  if (curOpen && onSetMyCur) return h(CurrencyBook, { char: { name: "我", remark: pocketLabel ? pocketLabel + " 的钱包" : "我的钱包" }, cur: myCur || {}, mine: true,
     onSave: c => { onSetMyCur(c); setCurOpen(false); }, onBack: () => setCurOpen(false) });
   // 请示档案：一张张批条按时间排，最上面一行统计（像那种拿来吐槽的年度报告）
   if (view === "asks" && asks) {
@@ -12501,9 +12503,9 @@ function MyWallet({ asks, balance, log, cards, characters, groups, onBack, onSet
     h("div", { key: "v", className: "mt-1", style: { minWidth: 0 } },
       h("div", { "data-wk": "walletbalance", style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: fitFont(money(balance), 40, 9, 18), lineHeight: 1, color: NOTE_INK, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, money(balance))),
     h("div", { key: "b", className: "flex items-center gap-2 mt-3" },
-      h("button", { "data-wk": "walletedit", onClick: () => { setAmt(String(M ? M.conv(balance, "__me__") : balance)); setEditing(true); }, className: "mb-1 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: NOTE_FOG, border: "1px solid " + NOTE_LINE, borderRadius: 2, padding: "3px 10px", whiteSpace: "nowrap", minHeight: 30 } }, "改余额"),
+      h("button", { "data-wk": "walletedit", onClick: () => { setAmt(String(M ? M.conv(balance, CK) : balance)); setEditing(true); }, className: "mb-1 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: NOTE_FOG, border: "1px solid " + NOTE_LINE, borderRadius: 2, padding: "3px 10px", whiteSpace: "nowrap", minHeight: 30 } }, "改余额"),
       onAddEntry ? h("button", { "data-wk": "walletentry", onClick: () => setEntry({ out: true, amt: "", note: "" }), className: "mb-1 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: NOTE_FOG, border: "1px solid " + NOTE_LINE, borderRadius: 2, padding: "3px 10px", whiteSpace: "nowrap", minHeight: 30 } }, "记一笔") : null,
-      onSetMyCur ? h("button", { "data-wk": "walletcur", onClick: () => setCurOpen(true), className: "mb-1 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: NOTE_FOG, border: "1px solid " + NOTE_LINE, borderRadius: 2, padding: "3px 10px", whiteSpace: "nowrap", minHeight: 30 } }, "用什么钱 " + ((myCur && myCur.symbol) || "¥")) : null)]);
+      onSetMyCur ? h("button", { "data-wk": "walletcur", onClick: () => setCurOpen(true), className: "mb-1 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: NOTE_FOG, border: "1px solid " + NOTE_LINE, borderRadius: 2, padding: "3px 10px", whiteSpace: "nowrap", minHeight: 30 } }, "用什么钱 " + ((myCur && myCur.symbol) || "¥") + (myCurOwn === false ? "（跟主面具）" : "")) : null)]);
   // ── 流水按类分开：只读 changeWallet 记下的那一份，一笔都不编 ──
   const KIND_GROUPS = [["salary", "固定进账"], ["recur_out", "固定支出"], ["transfer", "转账"], ["redpacket", "红包"], ["jar", "存钱罐"], ["shop", "购物 · 外卖 · 送礼"], ["live", "直播间"], ["kinship_out", "亲属卡"], ["entry", "随手记的"], ["manual", "手动改余额"], ["misc", "其他"]];
   const groupOf = k => KIND_GROUPS.some(g => g[0] === k) ? k : "misc";
@@ -12607,7 +12609,7 @@ function MyWallet({ asks, balance, log, cards, characters, groups, onBack, onSet
                 : sel(e.day || 1, days, v => set({ day: v }))),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 8, lineHeight: 1.6 } }, "从下一次开始，到日子自动记一笔；没打开 App 的那几次，下次打开补上。不往回补以前的。"),
             h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },
-              h("button", { "data-wk": "walletrecursave", onClick: () => { const v = M ? M.parse(e.amt, "__me__") : Number(e.amt); if (!(v > 0)) return; onSaveRecur({ id: e.id, name: e.name, amount: v, dir: e.dir, freq: e.freq, day: e.day, month: e.month }); setRcEdit(null); }, className: "flex-1 active:opacity-70", style: { minHeight: 40, borderRadius: 10, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "保存"),
+              h("button", { "data-wk": "walletrecursave", onClick: () => { const v = M ? M.parse(e.amt, CK) : Number(e.amt); if (!(v > 0)) return; onSaveRecur({ id: e.id, name: e.name, amount: v, dir: e.dir, freq: e.freq, day: e.day, month: e.month }); setRcEdit(null); }, className: "flex-1 active:opacity-70", style: { minHeight: 40, borderRadius: 10, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "保存"),
               e.isOld ? h("button", { onClick: () => { onSaveRecur({ id: e.id, name: e.name, del: true }); setRcEdit(null); }, className: "active:opacity-70", style: { minHeight: 40, padding: "0 14px", borderRadius: 10, border: "1px solid " + t.line, color: t.sub, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "不要了") : null,
               h("button", { onClick: () => setRcEdit(null), className: "active:opacity-60", style: { minHeight: 40, padding: "0 10px", color: t.fog, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "取消")));
         })() : h("div", { style: Object.assign({ padding: "6px 0" }, slipSkin(t)) },
@@ -12615,7 +12617,7 @@ function MyWallet({ asks, balance, log, cards, characters, groups, onBack, onSet
             const rows = (recur || []).filter(r => r && (r.dir === "out" ? "out" : "in") === dir);
             return h("div", { key: dir, style: { padding: "6px 14px" } },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "4px 0" } }, dir === "in" ? "固定进账" : "固定支出"),
-              rows.map(r => h("button", { key: r.id, "data-wk": "walletrecurrow", "data-dir": dir, onClick: () => setRcEdit({ id: r.id, isOld: true, name: r.name, amt: String(M ? M.conv(r.amount, "__me__") : r.amount), dir: r.dir, freq: r.freq, day: r.day, month: r.month || 1 }), className: "w-full text-left flex items-center active:opacity-70", style: { gap: 8, minHeight: 38 } },
+              rows.map(r => h("button", { key: r.id, "data-wk": "walletrecurrow", "data-dir": dir, onClick: () => setRcEdit({ id: r.id, isOld: true, name: r.name, amt: String(M ? M.conv(r.amount, CK) : r.amount), dir: r.dir, freq: r.freq, day: r.day, month: r.month || 1 }), className: "w-full text-left flex items-center active:opacity-70", style: { gap: 8, minHeight: 38 } },
                 h("span", { className: "flex-1 min-w-0 truncate", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, r.name),
                 h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, flexShrink: 0 } }, recurWhenZh(r)),
                 h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: dir === "in" ? "#3f8a54" : t.ink, flexShrink: 0, minWidth: 70, textAlign: "right" } }, (dir === "in" ? "+" : "−") + money(r.amount)))),
