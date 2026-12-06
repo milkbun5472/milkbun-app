@@ -6,6 +6,6 @@ assert(/forumSpeaker\(/.test(body("buildForumFloorRaw")), "首批／再刷的楼
 assert(/forumSpeaker\(/.test(body("buildForumReplyObjBase")), "插进已有楼层的楼中楼");
 assert(/const who = forumSpeaker\(x, \{ post, floor: respSeat/.test(s), "回她那一批");
 const sp = body("forumSpeaker");
-assert(/":not-seat"/.test(sp), "撞座位名的路人换名");
+assert(/":not-seat"/.test(sp), "撞座位名的路人换名"); assert(/if \(!hd0\) return null;/.test(sp), "没名字的路人不落代码名");
 assert(!/looksOwner/.test(s), "不再按名字猜层主");
 console.log("ok forum-speaker-seats");

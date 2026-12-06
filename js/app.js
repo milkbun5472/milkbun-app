@@ -29998,6 +29998,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const FORUM_THREAD_LINE = "楼中楼（replies）是贴吧的精髓：【大约一半的楼】底下要有人接——2~5 条，来自【不同的人】（多是没单独开楼的路人和熟面孔），"
     + "谁来接、怎么接看这一楼说了什么：多数楼是顺着聊、补一句自己的、接个梗、层主回来补一句；真有人不认同，是因为TA对这事本来就有不同看法，说得出为什么，吵起来的楼自然就长了；一句话就说完的楼就让它空着。不是每层都要凑齐附和、反对、歪楼这几样。" + REAL_DISAGREE + "楼层数照上面给的数凑满，不因为楼中楼变多就少开楼。"
     // 回谁得写出来，界面才画得出「回复 @某某」（她 2026-09-24：层主回了楼里某人，看不出是在回谁）
+    + "楼中楼每一条也跟楼层一样，写这个人自己的 authorName 和 handle（角色填 char，熟面孔填 npcId，层主填 is_owner）。"
     + "楼中楼每一条如果是在回【这层楼里的某个人】，就填 to＝那个人在这帖里显示的名字（照抄这层里出现过的那个名字：匿名的就是「匿名用户」，小号就是那个小号网名）；回层主本人就留空。"
     + "正文里 @ 谁，只能 @ 这帖里真出现过的人，别编一个不存在的用户名。";
   // 全部开满（她 2026-09-23：「上限给65535吧，多给点反正也用不了那么多」）——天花板不是花销，中转自己 clamp 到模型上限。
@@ -30161,6 +30162,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, ...tone };
     }
     if (forumHerSpeaks(x, post)) return null;
+    // 路人的名字只要模型起的（她 2026-12-06「我不喜欢代码起名字」）：没给网名就拿它写的 id 当名字，两样都没给的这条不要，不落「网友xxxx」
+    const hd0 = String(x.handle || x.guestHandle || "").replace(/^@/, "").trim();
+    if (!String(x.authorName || x.guestName || x.name || "").trim() && !x.npcId && !x.npc_id) { if (!hd0) return null; x = { ...x, authorName: hd0 }; }
     let npc = forumPublicNpcOf(x, board, o.salt);
     if (npc.her) return null;
     const reg = !String(npc.id || "").startsWith("npc_guest_");   // 名单上的熟面孔：id 就是他
@@ -30171,7 +30175,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (seat.includes(String(npc.name || "").trim())) {
       const hd = String(x.handle || x.guestHandle || "").replace(/^@/, "").trim();
       const ok = hd && !seat.includes(hd) && !forumHerNames(post).has(hd);
-      npc = forumGuestOf({ ...x, npcId: "", authorName: ok ? hd : "", guestName: ok ? hd : "", name: "", char: "" }, o.salt + ":not-seat");
+      if (!ok) return null;   // 换不出模型起的名字，就不要这条
+      npc = forumGuestOf({ ...x, npcId: "", authorName: hd, guestName: hd, name: "", char: "" }, o.salt + ":not-seat");
     }
     return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, ...tone };
   };
