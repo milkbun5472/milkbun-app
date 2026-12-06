@@ -31,6 +31,11 @@
   const KINDS = [{ k: "open", zh: "开场" }, { k: "talk", zh: "串场" }, { k: "letter", zh: "来信" }, { k: "close", zh: "收尾" }];
   const DEF_READ = { kinds: ["open", "talk", "letter", "close"], cap: 0 };   // cap 0＝整段念
   const S = v => String(v == null ? "" : v).trim();
+  // 一期多长 → 主持说多少字、几首歌、几封信。念稿一分钟两百来字；歌只放三十来秒就压低接着说，按每首占一分钟算
+  const planOf = show => { const m = Math.max(3, Math.min(90, Number(show && show.min) || 0));
+    if (!(show && show.min)) return { words: 2500, songs: 4, letters: 2 };
+    const songs = Math.max(1, Math.round(m / 5)), words = Math.max(500, Math.round((m - songs) * 210 / 50) * 50);
+    return { words, songs, letters: Math.max(1, Math.round(m / 8)) }; };
   const uid = p => (p || "rd_") + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const tx = v => (typeof transShow === "function" ? transShow(v) : v);
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
@@ -61,7 +66,7 @@
       "【这一期电台节目】节目叫「" + (show.name || "无名电台") + "」，由" + hosts + "主持。" + (ctx.hosts && ctx.hosts.length > 1 ? "几位主持一起播：互相接话、打断、拌嘴、配合，各说各的话，口气照各自的人设。" : ""),
       "【节目类型】" + (show.type === "custom" ? S(show.desc) || "主持自己定" : ty.zh + "：" + ty.desc + (S(show.desc) ? "\n另外：" + S(show.desc) : "")),
       show.type === "drama" ? "【情景剧场怎么做】这一期整个是一出广播剧：主持分饰几个角色（who 写主持的名字，text 开头用「〔演某某〕」标出这段演的是谁），声音提示用一句「（门响）」这样的短括号带过，别写成大段旁白。有头有尾。" : "",
-      show.type === "morning" ? "【早安台怎么做】这是早上的短节目：整期主持的话 800 字上下，歌 1 到 2 首，来信最多一封，来电最多一通。" : "",
+      show.type === "morning" && !show.min ? "【早安台怎么做】这是早上的短节目：整期主持的话 800 字上下，歌 1 到 2 首，来信最多一封，来电最多一通。" : "",
       // 听力台（她 2026-12-05「连接一起学那边做听力」）：料是她在一起学里正在学的
       show.type === "listen" ? "【听力台怎么做】这一期是给" + (ctx.userName || "她") + "练听力的。" + (ctx.study ? "她在「一起学」里正在学：\n" + ctx.study + "\n" : "她最近没在「一起学」里开课，就挑一门主持自己会、她可能想学的语言。") +
         "学的是一门外语时：主持用这门外语说，语速比平常慢、句子短、多用最近学的词和句型；每一句单独一行，写成「原文 | 中文」（原文在前，竖线后面是中文意思）。中间隔一阵抛一个听力问题（也写成「原文 | 中文」），下一段先公布答案再往下讲。" +
@@ -97,7 +102,7 @@
         "上面给的人设、记忆和最近的聊天是让主持说话像他自己，不是这一期的选题：主持自己的事最多在回应时顺口带一句，不当成话题展开。" +
         ((ctx.listenNames || []).length ? "来收听的人打进来、写信来，说的也是他们自己的事和对节目的反应，不替主持把他的近况讲一遍。" : ""),
       "【一期的结构】按播出顺序给出 segs：open（开场）→ 若干 talk（串场）、song（放一首歌）、letter（读一封来信并回应）交替" + (callsOn(show) && !ctx.private && !ctx.request ? "，中间插 call（来电）" : "") + " → close（收尾）。" +
-        "歌 " + (ctx.songN || 4) + " 首左右，挑真实存在、主流平台搜得到的歌，跟节目" + (ctx.private ? "和她对得上；这一期没有 letter 段。" : "和来信对得上；来信 " + (ctx.letterN || 2) + " 封以上。") + "整期主持说的话加起来 " + (ctx.words || 2500) + " 字上下。",
+        "歌 " + planOf(show).songs + " 首左右，挑真实存在、主流平台搜得到的歌，跟节目" + (ctx.private ? "和她对得上；这一期没有 letter 段。" : "和来信对得上；来信 " + planOf(show).letters + " 封左右。") + "整期主持说的话加起来 " + planOf(show).words + " 字上下" + (show.min ? "（这档节目定了每期大约 " + show.min + " 分钟，长短以这一条为准，上面别处说的字数不算）" : "") + "。",
       "【交出来的东西】title：这一期的标题；notes：这一期留下、以后几期可以接着用的东西（新出的梗、打过电话的人和他的事、说好下次再聊的话），0 到 3 条，每条一句；segs：数组，每段 {kind, who, text, from, song}。" +
         "kind 是 open/talk/song/letter/close；who 是这段谁在说（主持的名字，几位一起说就分成几段）；text 是说出口的话（song 段写主持报歌那一两句）；" +
         "letter 段的 from 是写信人的署名，letter 段的 text 先原样写出信的内容，再写主持的回应，用一行「——」隔开；song 段的 song 是 {title, artist}；call 段的 from 是来电人的称呼，lines 是这通电话按顺序的每一句 [{who, text}]，who 写主持的名字或来电人的称呼。"
@@ -284,6 +289,14 @@
   const TONES = [["#c9826c", "#6e5249"], ["#7f95b5", "#4a5568"], ["#9d8bb6", "#564d66"], ["#7ea595", "#465a52"], ["#c48b9b", "#664a52"], ["#c1a26d", "#625640"], ["#8d969d", "#4e5459"]];
   const toneOf = s => { if (s && s.type === "late") return ["#6b3a48", "#18141a"];   // 深夜台：跟查手机那个深夜台一样暗，带一点酒红
     let n = 0; String((s && s.id) || "").split("").forEach(ch => { n = (n * 17 + ch.charCodeAt(0)) % 997; }); return TONES[n % TONES.length]; };
+  // 存图（群友 2026-12-06 许愿「电台节目的图可以保存」）：节目照、这一期的图原图进相册，走公共那一条 saveImgOriginal
+  function SaveImgBtn({ k, name, color, wk }) {
+    const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k || null) : null;
+    const [busy, setBusy] = useState(false);
+    if (!url) return null;
+    return h("button", { "data-wk": wk, disabled: busy, onClick: async () => { setBusy(true); try { const ok = window.saveImgOriginal && await window.saveImgOriginal(url, name || "电台"); if (!ok && window.__toast) window.__toast("没存下来，再点一次"); } catch (e) { if (window.__toast) window.__toast("存图失败：" + ((e && e.message) || e)); } finally { setBusy(false); } },
+      className: "active:opacity-60", style: { flexShrink: 0, minHeight: 30, padding: "0 4px", fontFamily: F_BODY, fontSize: fs(12), color, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: "currentColor" } }, busy ? "存…" : "存图");
+  }
   function ShowImg({ k, style }) {
     const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k || null) : null;
     return url ? h("img", { src: url, alt: "", style: Object.assign({ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }, style) }) : null;
@@ -356,6 +369,11 @@
       h("textarea", { "data-wk": "radiodesc", value: f.desc, rows: 3, onChange: e => { set({ desc: e.target.value.slice(0, 2000) }); if (typeof fitTextarea === "function") fitTextarea(e.target, 240); },
         placeholder: f.type === "custom" ? "比如：两个人假装在开美食节目，其实一直在吵架" : "还想加点什么（可空）",
         style: Object.assign({}, field, { marginTop: 8, lineHeight: 1.7, resize: "none" }) }),
+      // 每期多长（群友 2026-12-06 许愿「自由设置电台节目的时间长度」）：自己填分钟，空着就是十五分钟左右
+      label("每期多长", "大概几分钟，自己填 3 到 90；空着就是十五分钟左右。越长字越多、一期越贵，录得也越久"),
+      h("div", { className: "flex items-baseline", style: { gap: 8, marginTop: 6 } },
+        h("input", { "data-wk": "radiomin", type: "number", inputMode: "numeric", min: 3, max: 90, value: f.min || "", placeholder: "15", onChange: e => set({ min: e.target.value === "" ? 0 : Math.max(0, Math.min(90, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 70, textAlign: "center" }) }),
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: RT.sub } }, "分钟" + (f.min ? " · 主持大约说 " + planOf(f).words + " 字、" + planOf(f).songs + " 首歌" : ""))),
       label("谁在收听", "选进来的人会给节目写信、点歌；你自己一直在听"),
       h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 10, paddingBottom: 2 } }, chars.filter(c => f.hosts.indexOf(c.id) < 0).map(c => face(c, f.listeners.indexOf(c.id) >= 0, () => flip("listeners", c.id), { "data-wk": "radiolistener" }))),
       label("念出来", "主持的话用各自的音色念（要先给 TA 配好音色）。挑哪几类念，每段最多念多少字"),
@@ -487,7 +505,8 @@
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(21), color: RT.ink, fontWeight: 700, lineHeight: 1.3, wordBreak: "break-all" } }, show.name || "无名电台"),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog, marginTop: 4 } }, "FM " + freqOf(show, 0) + " · " + typeOf(show).zh),
           h("button", { "data-wk": "radiodraw", onClick: draw, className: "active:opacity-60", style: { marginTop: 8, minHeight: 30, fontFamily: F_BODY, fontSize: fs(12), color: RT.sub, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: RT.line } },
-            drawing ? "在画…" : show.img ? "重画节目照" : "画一张节目照"))),
+            drawing ? "在画…" : show.img ? "重画节目照" : "画一张节目照"),
+          show.img ? h("span", { style: { marginLeft: 12 } }, h(SaveImgBtn, { k: show.img, name: (show.name || "电台") + "·节目照", color: RT.sub, wk: "radiosaveshow" })) : null)),
       h("div", { style: { marginTop: 14 } }, people("主持", hs), people("收听", ls)),
       // 这一期录成什么（她 2026-12-05）：普通一期／私人点播（只给你）／点歌台（你点一首）／串门（别的节目的主持来）
       h("div", { "data-wk": "radiomode", className: "flex flex-wrap", style: { gap: "4px 20px", marginTop: 22 } }, [["normal", "普通一期"], ["private", "私人点播"], ["request", "点歌台"], ["visit", "串门"]].map(([k, zh]) =>
@@ -742,6 +761,7 @@
       h("div", { className: "flex items-center", style: { gap: 14, padding: "2px 22px 0 80px" } },
         h("button", { "data-wk": "radiodrawep", onClick: () => { if (drawingEp) return; setDrawingEp(true); drawEp(ep, show, hosts).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawingEp(false)); }, className: "active:opacity-60",
           style: { flexShrink: 0, minHeight: 30, padding: "0 4px", fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.8)", textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: "rgba(255,255,255,.35)" } }, drawingEp ? "在画…" : ep.img ? "重画这期" : "画这一期"),
+        bgPic ? h(SaveImgBtn, { k: bgPic, name: (show.name || "电台") + "·" + (ep.img ? ep.title || "这一期" : "节目照"), color: "rgba(255,255,255,.8)", wk: "radiosaveep" }) : null,
         pic ? h("button", { "data-wk": "radioface", onClick: () => patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { face: useImg ? "avatar" : "img" }) : x) })), className: "active:opacity-60",
           style: { flexShrink: 0, minHeight: 30, padding: "0 4px", fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.8)", textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: "rgba(255,255,255,.35)" } }, useImg ? "换头像" : "换成图") : null),
       // 发给谁（她 2026-12-05「发到聊天里」）：点一个人，这一期变成一张卡片进 TA 的私聊；TA 什么时候回由你在聊天里点
@@ -856,6 +876,6 @@
   const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();

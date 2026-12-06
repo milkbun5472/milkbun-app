@@ -110,5 +110,8 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const insA = K.instruction(show, { hosts: [{ name: "A" }] });
   assert.ok(/【来信和来电从哪儿来】/.test(insA) && /不是这一期的选题/.test(insA) && !/【来信和来电从哪儿来】/.test(K.instruction(show, { hosts: [{ name: "A" }], private: true })), "来信来电不拿主持自己的事打包");
   assert.ok(/prev\.voice === it\.voice && it\.voice && !sfxOf\(it\.text\)\.length\) prev\.ks\.push\(k\)/.test(RS) && /tick = setInterval\(follow, 250\)/.test(RS) && /audio: \(\) => audRef\.current/.test(src("js/components.js")), "同一个声音的几句并成一口气合成，字幕按放到哪儿换句");
+  const p30 = K.planOf({ min: 30 }), p0 = K.planOf({});
+  assert.ok(p0.words === 2500 && p30.words > p0.words && p30.songs >= 5 && /每期大约 30 分钟/.test(K.instruction(Object.assign({}, show, { min: 30 }), { hosts: [{ name: "A" }] })) && !/800 字/.test(K.instruction(Object.assign({}, show, { type: "morning", min: 30 }), { hosts: [{ name: "A" }] })), "每期多长自己填，字数歌数跟着走");
+  assert.ok(/"radiosaveshow"/.test(RS) && /"radiosaveep"/.test(RS) && /window\.saveImgOriginal\(url/.test(RS), "节目照和这一期的图能存");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
