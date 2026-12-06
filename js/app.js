@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.946";
+const APP_VERSION = "v90.947";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -2333,6 +2333,18 @@ function App() {
           const keep = f.replies.filter(r => !(r && (r.authorType === "me" || r.authorId === "me") && (r.isOp || r.isOwner))
             && !(r && floorMine && r.authorType !== "me" && String(r.authorName || "").trim() === "层主"));
           if (keep.length !== f.replies.length) { dropped += f.replies.length - keep.length; f.replies = keep; }
+          // 已经落下的楼中楼也照新规矩收一遍（群友 2026-12-06：更新了还看见「网友8a9x」「回40楼：」——那几条是更新前就写好、排着队才露面的）：
+          //   开头的「回N楼：」去掉；代码凑的「网友xxxx」换成这一层已有名字里各取一个字拼的
+          const names = [f.authorName].concat(f.replies.map(r => r && r.authorName)).filter(v => v && !/^网友[0-9a-z]{4}$/.test(v));
+          f.replies.forEach((r, k) => {
+            if (!r || r.authorType === "me" || r.authorId === "me") return;
+            const body = forumReplyBody(r.content);
+            if (body !== r.content) { r.content = body; dropped++; }
+            if (/^网友[0-9a-z]{4}$/.test(String(r.authorName || ""))) {
+              const nm = forumMixName(names, (r.id || "") + ":" + k + ":" + String(r.content || ""), v => v === f.authorName);
+              if (nm) { r.authorName = nm; r.authorHandle = nm; dropped++; }
+            }
+          });
         });
       });
       if (dropped) saveForumComments(fc);   // 落盘只走这一个口子，别绕过去直接存
