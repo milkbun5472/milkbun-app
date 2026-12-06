@@ -252,6 +252,16 @@
   }
   function remove(id) { const next = list().filter(p => p && p.id !== id); save(next); return next; }
 
+  // 新开一条预设：一条预设长什么样（id 怎么起、哪几格有默认值）只写在这一处。
+  //   文风台的「＋新建」「做个副本」和小窝导入的文风都从这儿拿，不许各自再抄一遍那串字面量。
+  //   id 和 ts 一律重新给：拿一条现成的当种子（做副本）时，不会跟原来那条撞上。
+  function newPreset(seed) {
+    const p = Object.assign({ name: "新预设", mods: [], free: "", freePos: "after" }, seed || {});
+    p.id = "sp_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    p.ts = Date.now();
+    upsert(p); return p;
+  }
+
   // ---- 组装 ----
   // surface: "offline" | "theater" | "fanfic"。builtinIn 命中的模块在那个 surface 会被跳过。
   function textFor(preset, surface, ctx) {
@@ -450,7 +460,7 @@
     allCats: allCats, moduleById: moduleById, userModules: userModules,
     canEditModule: canEditModule, saveModuleEdit: saveModuleEdit, resetModule: resetModule, addUserModule: addUserModule,
     removeUserModule: removeUserModule, removeUserCat: removeUserCat, importBundle: importBundle, fromPromptList: fromPromptList,
-    list: list, save: save, byId: byId, upsert: upsert, remove: remove,
+    list: list, save: save, byId: byId, upsert: upsert, remove: remove, newPreset: newPreset,
     textFor: textFor, blockFor: blockFor, wrap: wrap,
     loadRuns: loadRuns, pushRun: pushRun, clearRuns: clearRuns, runTest: runTest,
     wordRule: wordRule, clampWordFloor: clampWordFloor, countWords: countWords, shortBy: shortBy, WORD_FLOOR_MAX: WORD_FLOOR_MAX,
