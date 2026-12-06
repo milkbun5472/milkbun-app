@@ -632,13 +632,15 @@
           dog = setTimeout(() => { if (!went && runRef.current === run) { tp.stop(); go(); } }, 40000 + spoken.length * 450);
           // 正面跟着声音换句：按这口气里每句的字数，看声音放到第几个字
           const lens = r.ks.map(k => speakOf(items[k].text).length), total = lens.reduce((x, y) => x + y, 0) || 1;
-          let heard = 0, lastT = 0;
+          let heard = 0, lastT = 0, shown = 0;
           const follow = () => { const a = tp.audio && tp.audio(); if (!a || a.paused) return;
             const t = a.currentTime || 0, d = a.duration;
             if (t >= lastT) heard += t - lastT; else heard += t; lastT = t;
             const pos = isFinite(d) && d > 0 && total <= 800 ? (t / d) * total : heard * 4.6;
             let acc = 0, at = r.ks.length - 1; for (let n = 0; n < lens.length; n++) { acc += lens[n]; if (pos < acc) { at = n; break; } }
-            setSent(r.ks[at]); };
+            // 只往前走、变了才换（她 2026-12-06「台词一直闪」）：声音刚开头时时长还没读出来，按字速估；读出来以后换成按进度算，
+            //   两种估法对不上，字幕就在两句之间来回跳。现在估出来比现在这句靠前的一律不理
+            if (at <= shown) return; shown = at; setSent(r.ks[at]); };
           const talk = () => { if (runRef.current !== run) return;
             if (r.voice) { tp.toggle("rd" + i + "_" + first, spoken, r.voice, undefined, go); if (r.ks.length > 1) tick = setInterval(follow, 250); }
             else { tp.stop(); setTimeout(go, Math.min(6000, 900 + spoken.length * 150)); } };
