@@ -1213,7 +1213,12 @@ function SysNote({ label, text, tone, onClose, title, kind, copyable, clearAll }
         borderRadius: "2px 8px 8px 2px" } },
       h("div", { style: { minWidth: 0, flex: 1 } },
         label ? h("div", { "data-wk": "sysnotelabel", style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".16em", color: col, opacity: .85, marginBottom: 3 } }, label) : null,
-        h("div", { "data-wk": "sysnotetext", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontStyle: "italic", lineHeight: 1.7, color: tone === "warn" ? t.sub : t.fog, whiteSpace: "pre-wrap", wordBreak: "break-word", ...(copyable ? { userSelect: "text", WebkitUserSelect: "text" } : {}) } }, text)),
+        h("div", { "data-wk": "sysnotetext", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontStyle: "italic", lineHeight: 1.7, color: tone === "warn" ? t.sub : t.fog, whiteSpace: "pre-wrap", wordBreak: "break-word", ...(copyable ? { userSelect: "text", WebkitUserSelect: "text" } : {}) } }, text),
+        // 「全部清掉」在文字【下面】，所以必须待在文字这一列里（她 2026-12-05：报错挤成一条竖的）：
+        // 外面那层是横着的 flex，当时把它挂在文字旁边当第二格，于是整段话被挤成一字一行。
+        clearAll ? h("button", { "data-wk": "sysnoteclearall", onClick: function (e) { e.preventDefault(); e.stopPropagation(); clearAll.run(); },
+          className: "active:opacity-50", style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.accent, background: "transparent", border: "none", padding: 0, textDecoration: "underline" } },
+          "清掉这里全部 " + clearAll.n + " 条失败提示") : null),
       copyable ? h("button", { "data-wk": "sysnotecopy", onClick: function (e) { e.preventDefault(); e.stopPropagation(); copyText(text).then(function (ok) { setCopied(ok ? "ok" : "fail"); setTimeout(function () { setCopied(false); }, 1600); }); },
         className: "active:opacity-50", title: "复制这一段",
         style: { position: "absolute", right: onClose ? 28 : 4, top: 3, height: 24, padding: "0 6px", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1, color: copied === "ok" ? t.accent : t.fog, background: "transparent", border: "none" } },
@@ -1221,10 +1226,7 @@ function SysNote({ label, text, tone, onClose, title, kind, copyable, clearAll }
       onClose ? h("button", { "data-wk": "sysnoteclose", onClick: function (e) { e.preventDefault(); e.stopPropagation(); onClose(); },
         className: "active:opacity-50", title: title || "从屏幕上拿掉",
         style: { position: "absolute", right: 2, top: 2, width: 26, height: 26, display: "flex", alignItems: "center", justifyContent: "center",
-          fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1, color: t.fog, background: "transparent", border: "none" } }, "✕") : null,
-      clearAll ? h("button", { "data-wk": "sysnoteclearall", onClick: function (e) { e.preventDefault(); e.stopPropagation(); clearAll.run(); },
-        className: "active:opacity-50", style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.accent, background: "transparent", border: "none", padding: 0, textDecoration: "underline" } },
-        "清掉这里全部 " + clearAll.n + " 条失败提示") : null));
+          fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1, color: t.fog, background: "transparent", border: "none" } }, "✕") : null));
 }
 // 气泡角落贴纸：绝对定位悬在气泡外沿（我的在右上、TA 的在左上并水平翻转），不挡点击
 // ⚠️贴纸跟底色/圆角是同一只气泡的同一套设定，所以它读的必须是 bubbleSkinNow()
