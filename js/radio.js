@@ -339,6 +339,26 @@
   }
 
   // ── 开一档／改一档 ──
+  function LorePick({ value, onChange, field }) {
+    const [q, setQ] = useState(""), [open, setOpen] = useState(false);
+    const all = (lj("x_loreEntries", []) || []).filter(e => e && e.id && String(e.payload || "").trim() && e.category !== "生图");
+    const nameOf = e => S(e.title) || S(e.payload).slice(0, 16);
+    if (!all.length) return h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog, marginTop: 6 } }, "世界书里还没有条目");
+    const picked = all.filter(e => value.indexOf(e.id) >= 0), qq = S(q).toLowerCase();
+    const shown = all.filter(e => !qq || (nameOf(e) + " " + S(e.payload)).toLowerCase().indexOf(qq) >= 0).slice(0, 60);
+    const flip = id => onChange(value.indexOf(id) >= 0 ? value.filter(x => x !== id) : value.concat([id]));
+    return h("div", { "data-wk": "radiolore", style: { marginTop: 6 } },
+      h("button", { "data-wk": "radioloreopen", onClick: () => setOpen(v => !v), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fs(13), color: RT.ink, textAlign: "left", minHeight: 32 } },
+        (picked.length ? "勾了 " + picked.length + " 条：" + picked.map(nameOf).join("、").slice(0, 60) : "一条都没勾") + (open ? "  收起" : "  挑几条 ›")),
+      open ? h("div", null,
+        all.length > 8 ? h("input", { value: q, onChange: e => setQ(e.target.value), placeholder: "搜标题或内容", style: Object.assign({}, field, { marginBottom: 4 }) }) : null,
+        shown.map(e => { const on = value.indexOf(e.id) >= 0;
+          return h("button", { key: e.id, "data-wk": "radiolorepick", "data-on": on ? "1" : "0", onClick: () => flip(e.id), className: "w-full flex items-baseline active:opacity-60", style: { gap: 10, padding: "9px 0", borderBottom: "1px solid " + RT.line, textAlign: "left" } },
+            h("span", { style: { flexShrink: 0, width: 16, fontFamily: F_BODY, fontSize: fs(13), color: on ? RT.on : RT.line } }, on ? "✓" : "·"),
+            h("span", { className: "flex-1 min-w-0" },
+              h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(13.5), color: on ? RT.ink : RT.sub } }, nameOf(e)),
+              h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, S(e.payload).slice(0, 60)))); })) : null);
+  }
   function ShowEdit({ chars, show, onDone }) {
     const [f, setF] = useState(() => Object.assign({ name: "", hosts: [], type: "night", desc: "", listeners: [], read: DEF_READ, calls: { on: true, who: "both", n: 1, voice: "" } }, show || {}));
     const set = p => setF(o => Object.assign({}, o, p));
@@ -374,6 +394,9 @@
       h("div", { className: "flex items-baseline", style: { gap: 8, marginTop: 6 } },
         h("input", { "data-wk": "radiomin", type: "number", inputMode: "numeric", min: 3, max: 90, value: f.min || "", placeholder: "15", onChange: e => set({ min: e.target.value === "" ? 0 : Math.max(0, Math.min(90, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 70, textAlign: "center" }) }),
         h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: RT.sub } }, "分钟" + (f.min ? " · 主持大约说 " + planOf(f).words + " 字、" + planOf(f).songs + " 首歌" : ""))),
+      // 节目自己的世界书（她 2026-12-06）：不跟着人走，勾上的几条每期都带
+      label("世界书", "勾上的几条每一期都整条带上，不管谁来主持；不勾就只有主持自己身上那几条"),
+      h(LorePick, { value: f.lore || [], onChange: v => set({ lore: v }), field }),
       label("谁在收听", "选进来的人会给节目写信、点歌；你自己一直在听"),
       h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 10, paddingBottom: 2 } }, chars.filter(c => f.hosts.indexOf(c.id) < 0).map(c => face(c, f.listeners.indexOf(c.id) >= 0, () => flip("listeners", c.id), { "data-wk": "radiolistener" }))),
       label("念出来", "主持的话用各自的音色念（要先给 TA 配好音色）。挑哪几类念，每段最多念多少字"),

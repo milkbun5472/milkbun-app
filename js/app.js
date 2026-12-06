@@ -35148,7 +35148,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 走第一位主持的线下线路（念稿、写节目跟线下同一类活）；设置里「按 App 单独指定线路」能给电台另挑
     // 防八股照类型带（她 2026-12-05「人设声纹反八股带进去了吗」）：人设、声纹、去人机味 voice 那层本来就有；
     //   深夜台加亲密场景反模板，情景剧场是演一出戏、加叙事那份
-    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), ctxFor(hosts[0]), { voice: true, intimate: show.type === "late", prose: show.type === "drama", tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins + castVoiceLines(all, true), schemaHint: window.RadioKit.SCHEMA });
+    // 记忆（她 2026-12-06「改吧」）：按这档节目在聊什么去挑（节目名、类型、说明、往期留下的话头、这期的来信），不按最近私聊挑；
+    //   第一位主持走自己的 bundle（长期记忆＋挑出来的几条），其他几位主持、嘉宾各挑三条自己知道的
+    const topic = [show.name, (window.RadioKit.TYPES.find(x => x.k === show.type) || {}).zh, show.desc, (show.notes || []).slice(-6).join(" "), (ex.mail || []).map(x => x && x.text).join(" ")].filter(Boolean).join("\n").slice(0, 1500);
+    const otherMem = hosts.slice(1).concat(guests.filter(g => !hosts.some(x => x.id === g.id))).map(c => {
+      let rows = []; try { rows = retrieveMemories(memLibRef.current, c.id, topic, { limit: 3, source: "background", touch: false }) || []; } catch (e) {}
+      return rows.length ? "〔" + c.name + "〕\n" + formatMemLib(rows) : ""; }).filter(Boolean).join("\n");
+    // 节目自己的世界书（她 2026-12-06「世界书是不是也要单独放一个能吃进去的地方，不止是绑在人身上的」）：改节目里勾的那几条，整条照带
+    const showLore = (show.lore || []).map(id => (loreRef.current || []).find(e => e && e.id === id)).filter(e => e && String(e.payload || "").trim()).map(e => loreLine(e)).join("\n");
+    const showExtra = (otherMem ? "\n\n【其他几位各自记得的（跟这档节目相关的几条）】\n" + otherMem : "") + (showLore ? "\n\n【这档节目的世界书】（这档节目所在的世界、规矩和背景，照这个来）\n" + showLore.slice(0, 8000) : "");
+    // 整段私聊不带（她 2026-12-05「只有一个人也不要带那么多」），每人那几句走 castVoiceLines
+    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), { ...ctxFor(hosts[0], { queryText: topic }), recentChat: "" }, { voice: true, intimate: show.type === "late", prose: show.type === "drama", tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins + castVoiceLines(all, true) + showExtra, schemaHint: window.RadioKit.SCHEMA });
   };
   // 定时开播（她 2026-12-05）：设了时间的节目，到点自己录一期，第一位主持在私聊里说一声。总闸在 设置 → 谁会自己动 →「电台定时开播」
   const radioSchedBusyRef = useRef(false);
