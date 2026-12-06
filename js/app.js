@@ -35154,11 +35154,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const otherMem = hosts.slice(1).concat(guests.filter(g => !hosts.some(x => x.id === g.id))).map(c => {
       let rows = []; try { rows = retrieveMemories(memLibRef.current, c.id, topic, { limit: 3, source: "background", touch: false }) || []; } catch (e) {}
       return rows.length ? "〔" + c.name + "〕\n" + formatMemLib(rows) : ""; }).filter(Boolean).join("\n");
-    // 节目自己的世界书（她 2026-12-06「世界书是不是也要单独放一个能吃进去的地方，不止是绑在人身上的」）：改节目里勾的那几条，整条照带
-    const showLore = (show.lore || []).map(id => (loreRef.current || []).find(e => e && e.id === id)).filter(e => e && String(e.payload || "").trim()).map(e => loreLine(e)).join("\n");
-    const showExtra = (otherMem ? "\n\n【其他几位各自记得的（跟这档节目相关的几条）】\n" + otherMem : "") + (showLore ? "\n\n【这档节目的世界书】（这档节目所在的世界、规矩和背景，照这个来）\n" + showLore.slice(0, 8000) : "");
+    const showExtra = otherMem ? "\n\n【其他几位各自记得的（跟这档节目相关的几条）】\n" + otherMem : "";
     // 整段私聊不带（她 2026-12-05「只有一个人也不要带那么多」），每人那几句走 castVoiceLines
-    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), { ...ctxFor(hosts[0], { queryText: topic }), recentChat: "" }, { voice: true, intimate: show.type === "late", prose: show.type === "drama", tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins + castVoiceLines(all, true) + showExtra, schemaHint: window.RadioKit.SCHEMA });
+    // 世界书读「故事创作」那一章（她 2026-12-06「在世界书里面的分类选一种把电台别册加进去」）：盖了「创」的条目——
+    //   绑在主持身上的和谁都能用的——照这一期在聊什么翻出来；聊天那一章的不进
+    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), { ...ctxFor(hosts[0], { queryText: topic, loreScope: "creative", loreText: topic }), recentChat: "" }, { voice: true, intimate: show.type === "late", prose: show.type === "drama", tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins + castVoiceLines(all, true) + showExtra, schemaHint: window.RadioKit.SCHEMA });
   };
   // 定时开播（她 2026-12-05）：设了时间的节目，到点自己录一期，第一位主持在私聊里说一声。总闸在 设置 → 谁会自己动 →「电台定时开播」
   const radioSchedBusyRef = useRef(false);
@@ -41495,7 +41495,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         return { name: c.name, brief: String(c.persona || ""), mem: [lt && "长期记忆：" + lt, ml].filter(Boolean).join("\n") };
       });
       // 走这个人的线下线路（她 2026-12-05「默认线下 api」）：番外是写正文，跟线下同一类活；线下关成「无」或没配就退回聊天那条
-      return runProbe(offlineApiFor(w.id) || apiFor(w.id), { ...ctxFor(w), recentChat: "" }, { voice: true, prose: true, story: true, tag: "biece", logLabel: "别册·番外",
+      return runProbe(offlineApiFor(w.id) || apiFor(w.id), { ...ctxFor(w, { loreScope: "creative", loreText: [st.prompt, st.setting].filter(Boolean).join("\n").slice(0, 3000) }), recentChat: "" }, { voice: true, prose: true, story: true, tag: "biece", logLabel: "别册·番外",
         // 关系网里这几个人之间、跟她之间是什么关系（她 2026-12-05「写多人有把他们的关系带进去吗」）：群聊同一个取法，只取出场的这几位
         instruction: instruction(st, { userName: userName(profile), writerName: w.name, cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true), schemaHint: window.BieceKit.SCHEMA });
     },
