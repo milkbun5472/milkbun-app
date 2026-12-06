@@ -13,7 +13,8 @@
 //   主题 / 气泡包 → 交给主题工作台（跟手动导入同一条路：先预览、挑几样、确认才落盘）
 //   CSS → 全 App（主题工作台草稿）或者只放给某个人的聊天窗／某个群／某个人的线下
 //   整套聊天美化（chat-look）→ 放给某个人的聊天窗／某个群
-//   世界书 → saveLore；文风 → x_offlineStyles；预设 → StylePresets.importBundle；人设 → 新建一个角色
+//   世界书 → saveLore；文风 → 文风台的一条预设（StylePresets.newPreset，她 2026-12-06）；
+//   预设 → StylePresets.importBundle；人设 → 新建一个角色
 // 传上去的东西不带记忆、不带聊天、不带绑定的角色：世界书词条的 charIds、人设的长期记忆一律不发。
 // 每一类都能直接从手机文件里选（她 2026-10-08：「为啥不能全部直接从自己手机的文件里面选」）。
 // ============================================================
@@ -28,7 +29,7 @@
     { key: "look", zh: "聊天美化", seal: "美", color: "#c0717f", hint: "聊天设置里「整套美化」导出的那一套，或「聊天气泡」导出的气泡包" },
     { key: "css", zh: "CSS", seal: "C", color: "#5f86a3", hint: "一段 CSS：导进来时选放给全 App，还是只给某一个聊天" },
     { key: "lore", zh: "世界书", seal: "书", color: "#71834f", hint: "一组世界书词条" },
-    { key: "style", zh: "文风", seal: "文", color: "#8f72a8", hint: "线下文风库里的一条文风" },
+    { key: "style", zh: "文风", seal: "文", color: "#8f72a8", hint: "一条文风：导进去落在文风台，当一条预设用" },
     { key: "preset", zh: "预设", seal: "预", color: "#b38a35", hint: "文风预设台里搭好的一份预设" },
     { key: "persona", zh: "人设", seal: "人", color: "#4f8e88", hint: "一个角色的名字、一句话简介和人设正文" },
     // 文档（她 2026-10-19：「不能单独一个放各种文档可以下载复制的吗」——有人传的是一整份给角色的玩法提示词，
@@ -229,11 +230,12 @@
       return "已放进世界书：" + list.length + " 条（没绑角色，去世界书里按需要绑）";
     }
     if (kind === "style") {
-      const cur = loadJSON("x_offlineStyles", []);
-      const key = "custom_" + Date.now();
-      const next = (Array.isArray(cur) ? cur : []).concat([{ key, name: d.name || title, prompt: d.prompt, custom: true, imported: true }]);
-      if (!saveJSON("x_offlineStyles", next)) throw new Error("没存进去，再试一次");
-      return "已放进文风库：「" + (d.name || title) + "」";
+      // 直接落进文风台，当一条只有正文的预设（她 2026-12-06：「能不能直接转到文风台当预设」）。
+      //   原来只写线下那份 x_offlineStyles：导进来的文风在文风台里压根看不见，
+      //   要先进线下的文风库、再用「搬旧文风」搬一趟才能当预设用。
+      const SP = window.StylePresets; if (!SP) throw new Error("文风台还没加载好");
+      const p = SP.newPreset({ name: String(d.name || title || "导入的文风").slice(0, 40), free: String(d.prompt).trim() });
+      return "已放进文风台：「" + p.name + "」（线下、小剧场、同人文的设置里挑这条预设就能用）";
     }
     if (kind === "preset") {
       // id 一律换新：别人那份预设的 id 跟她自己的撞上，importBundle 会原地盖掉她那份
@@ -1298,7 +1300,14 @@
     const fileRef = useRef(null);
     const first = useRef(true);
     useEffect(() => { if (first.current) { first.current = false; return; } setPick({}); setText(""); setFile(null); }, [kind]);
-    const styles = (loadJSON("x_offlineStyles", []) || []).filter(s => s && s.prompt);
+    // 「文风」从 app 里挑：线下那份文风库 ＋ 文风台里纯手写正文的那几条预设。
+    //   导进来的文风现在落在文风台（见上面 importInto），只认线下库的话这一列会是空的。
+    //   勾着模块的预设不算在内：只把正文传出去会把模块丢掉，那一种走「预设」那一格。
+    const styles = (loadJSON("x_offlineStyles", []) || []).filter(s => s && s.prompt)
+      .map(s => ({ key: s.key, name: s.name, prompt: s.prompt }))
+      .concat((window.StylePresets ? window.StylePresets.list() : [])
+        .filter(p => p && String(p.free || "").trim() && !(p.mods || []).length)
+        .map(p => ({ key: "sp:" + p.id, name: p.name || "未命名", prompt: String(p.free).trim() })));
     const presets = window.StylePresets ? window.StylePresets.list() : [];
     const chars = (props.characters || []).filter(c => c && !c.npc && c.persona);
     const lore = props.loreEntries || [];
