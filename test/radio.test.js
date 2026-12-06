@@ -117,5 +117,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/if \(at <= shown\) return; shown = at; setSent\(r\.ks\[at\]\)/.test(RS), "字幕只往前换，不来回闪");
   assert.ok(/ctxFor\(hosts\[0\], \{ queryText: topic \}\), recentChat: "" \}/.test(app) && /retrieveMemories\(memLibRef\.current, c\.id, topic, \{ limit: 3/.test(app), "记忆按节目挑，其他几位主持也各带几条");
   assert.ok(/h\(LorePick, \{ value: f\.lore \|\| \[\]/.test(RS) && /【这档节目的世界书】/.test(app) && /\(show\.lore \|\| \[\]\)\.map\(id => \(loreRef\.current/.test(app), "节目自己勾的世界书每期都带");
+  assert.ok(/【写信人、来电人叫什么】/.test(K.instruction(show, { hosts: [{ name: "A" }] })) && /不要写成「形容词＋的＋名词」/.test(RS), "署名别都是形容词的谁");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
