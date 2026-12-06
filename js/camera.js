@@ -66,6 +66,71 @@
       return await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("没存下来")), "image/jpeg", 0.92));
     } finally { URL.revokeObjectURL(u); }
   }
+  // ── 撕拉片（她 2026-12-06「相机是不是可以加一个撕拉片」→「就留在相机里，做吧」）──
+  //   拍好的那张变成一张盖着的相纸：倒计时走着，从右边往左拖就是撕。撕早了偏白偏淡偏冷，撕晚了偏暗偏浓偏暖，大约 12 秒最好。
+  //   撕开得两张：正片（白边、一头糊着显影剂的毛边、随机拉痕和漏光）＋负片（反色发暗的棕黑底、四周一圈奶黄色药水糊边）。
+  //   全在本机画布上做，不花调用；每张的毛边、拉痕、漏光现掷，不重样
+  const PEEL_BEST = 12;
+  const rnd = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  // 一圈抖动的边：沿矩形四条边走，每一步往里外随机偏一点；heavy 那一边（药水推开的那头）抖得更狠
+  function raggedPath(ctx, x, y, w, hh, amp, R, heavy) {
+    const pts = [], step = Math.max(6, Math.round(Math.min(w, hh) / 60));
+    const off = side => (R() - 0.5) * amp * (side === heavy ? 4 : 1);
+    for (let i = 0; i <= w; i += step) pts.push([x + i, y + off("t")]);
+    for (let i = 0; i <= hh; i += step) pts.push([x + w + off("r"), y + i]);
+    for (let i = w; i >= 0; i -= step) pts.push([x + i, y + hh + off("b")]);
+    for (let i = hh; i >= 0; i -= step) pts.push([x + off("l"), y + i]);
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+  }
+  async function peelApart(blob, sec) {
+    const u = URL.createObjectURL(blob); try {
+      const im = await loadImg(u); if (!im) throw new Error("这张读不出来");
+      const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.round(im.naturalWidth * k), hh = Math.round(im.naturalHeight * k);
+      const R = rnd(Math.floor(Math.random() * 2147483646) + 1);
+      const e = Math.max(-1, Math.min(1, (sec - PEEL_BEST) / PEEL_BEST));   // <0 撕早了，>0 撕晚了
+      const look = e < 0 ? "brightness(" + (1 + 0.28 * -e) + ") contrast(" + (1 - 0.3 * -e) + ") saturate(" + (1 - 0.45 * -e) + ") hue-rotate(" + Math.round(-12 * -e) + "deg)"
+        : "brightness(" + (1 - 0.3 * e) + ") contrast(" + (1 + 0.25 * e) + ") saturate(" + (1 + 0.2 * e) + ") sepia(" + (0.08 + 0.22 * e).toFixed(2) + ")";
+      const m = Math.round(w * 0.05), heavy = ["t", "b", "l", "r"][Math.floor(R() * 4)], W = w + m * 2, H = hh + m * 2;
+      // 底片：先把成色调好
+      const base = document.createElement("canvas"); base.width = w; base.height = hh;
+      const bx = base.getContext("2d"); bx.drawImage(im, 0, 0, w, hh); pixelFilter(bx, w, hh, look + " sepia(0.06)");
+      // ── 正片 ──
+      const pos = document.createElement("canvas"); pos.width = W; pos.height = H; const px = pos.getContext("2d");
+      px.fillStyle = "#f6f3ec"; px.fillRect(0, 0, W, H);
+      px.save(); raggedPath(px, m, m, w, hh, m * 0.18, R, heavy); px.clip(); px.drawImage(base, m, m);
+      // 漏光：随机一角一团暖光
+      const lx = m + (R() < 0.5 ? 0 : w), ly = m + R() * hh, lg = px.createRadialGradient(lx, ly, 0, lx, ly, w * (0.35 + R() * 0.3));
+      lg.addColorStop(0, "rgba(255,140,60," + (0.22 + R() * 0.2).toFixed(2) + ")"); lg.addColorStop(1, "rgba(255,140,60,0)");
+      px.globalCompositeOperation = "lighter"; px.fillStyle = lg; px.fillRect(m, m, w, hh);
+      // 拉痕：几道顺着撕的方向的细亮线
+      px.globalCompositeOperation = "source-over";
+      const vert = heavy === "t" || heavy === "b";
+      for (let i = 0, n = 2 + Math.floor(R() * 5); i < n; i++) { px.fillStyle = "rgba(255,255,255," + (0.08 + R() * 0.18).toFixed(2) + ")";
+        if (vert) px.fillRect(m + R() * w, m, 1 + R() * 2, hh); else px.fillRect(m, m + R() * hh, w, 1 + R() * 2); }
+      px.restore();
+      // 药水推开的那一头：一溜深棕黑的糊边，往画面里渗一点
+      px.fillStyle = "rgba(28,20,14,.92)";
+      for (let i = 0, n = 26 + Math.floor(R() * 20); i < n; i++) { const t = R(), d = m * (0.2 + R() * 1.3), r = m * (0.15 + R() * 0.5);
+        const cx = heavy === "l" ? m + d * 0.4 : heavy === "r" ? m + w - d * 0.4 : m + t * w, cy = heavy === "t" ? m + d * 0.4 : heavy === "b" ? m + hh - d * 0.4 : m + t * hh;
+        const side = heavy === "l" || heavy === "r"; px.beginPath(); px.ellipse(cx, cy, side ? r : r * 2.2, side ? r * 2.2 : r, 0, 0, Math.PI * 2); px.fill(); }
+      // ── 负片 ──
+      const neg = document.createElement("canvas"); neg.width = W; neg.height = H; const nx = neg.getContext("2d");
+      nx.fillStyle = "#14100c"; nx.fillRect(0, 0, W, H);
+      const nb = document.createElement("canvas"); nb.width = w; nb.height = hh; const nbx = nb.getContext("2d"); nbx.drawImage(base, 0, 0);
+      const id = nbx.getImageData(0, 0, w, hh), d = id.data;
+      for (let i = 0; i < d.length; i += 4) { const l = 255 - (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]);
+        d[i] = Math.min(255, l * 0.42 + 18); d[i + 1] = Math.min(255, l * 0.34 + 12); d[i + 2] = Math.min(255, l * 0.26 + 8); }
+      nbx.putImageData(id, 0, 0);
+      nx.save(); raggedPath(nx, m, m, w, hh, m * 0.22, R, heavy); nx.clip(); nx.drawImage(nb, m, m); nx.restore();
+      // 四周一圈奶黄色的显影剂糊边，推开的那头最厚
+      for (let i = 0, n = 70 + Math.floor(R() * 40); i < n; i++) { const side = R() < 0.45 ? heavy : ["t", "b", "l", "r"][Math.floor(R() * 4)], t = R(), r = m * (0.12 + R() * (side === heavy ? 0.7 : 0.3));
+        const cx = side === "l" ? m * R() : side === "r" ? W - m * R() : t * W, cy = side === "t" ? m * R() : side === "b" ? H - m * R() : t * H;
+        nx.fillStyle = "rgba(" + (200 + Math.floor(R() * 30)) + "," + (176 + Math.floor(R() * 30)) + "," + (120 + Math.floor(R() * 30)) + "," + (0.5 + R() * 0.45).toFixed(2) + ")";
+        nx.beginPath(); nx.ellipse(cx, cy, r * (1 + R()), r, R() * Math.PI, 0, Math.PI * 2); nx.fill(); }
+      const out = cv => new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("没存下来")), "image/jpeg", 0.92));
+      return { pos: await out(pos), neg: await out(neg), e };
+    } finally { URL.revokeObjectURL(u); }
+  }
   // 穿什么（她 2026-11-26「跟情侣空间一样选衣柜或者生成一套新的」）：衣柜里挑几件拼一整套（跟照相馆那排一个用法），或者「配一套新的」——配好挂进TA衣柜、顺手挑上
   function OutfitPick({ name, sets, picked, onToggle, onClear, onGen, busy, dark }) {
     const ink = dark ? "#fff" : "#2b2230", sub = dark ? "rgba(255,255,255,.55)" : "#9a8592", PINK = "#ff5f9e";
@@ -272,6 +337,32 @@
     ctx.restore();
   }
 
+  function PeelView({ peel, setPeel, onDone, url }) {
+    const [, tick] = useState(0);
+    useEffect(() => { const t = setInterval(() => tick(x => x + 1), 250); return () => clearInterval(t); }, []);
+    const boxRef = useRef(null), startX = useRef(null);
+    const sec = Math.round((Date.now() - peel.t0) / 1000), W = boxRef.current ? boxRef.current.clientWidth : 300;
+    const ratio = Math.max(0, Math.min(1, peel.dx / Math.max(1, W)));
+    const down = e => { if (peel.busy) return; startX.current = (e.touches ? e.touches[0] : e).clientX; };
+    const move = e => { if (startX.current == null || peel.busy) return; const x = (e.touches ? e.touches[0] : e).clientX; setPeel(p => p && Object.assign({}, p, { dx: Math.max(0, startX.current - x) })); };
+    const up = () => { if (startX.current == null) return; startX.current = null; if (ratio > 0.55) onDone(Math.max(1, sec)); else setPeel(p => p && Object.assign({}, p, { dx: 0 })); };
+    const hint = sec < PEEL_BEST - 4 ? "还早，现在撕会偏淡" : sec <= PEEL_BEST + 4 ? "差不多了，可以撕" : "有点久了，再等会更暗";
+    return h("div", { "data-wk": "campage", "data-part": "peel", className: "h-full", style: { position: "relative", background: "radial-gradient(120% 70% at 50% 0%, #3a2433 0%, #17121a 60%)", display: "flex", flexDirection: "column", userSelect: "none" } },
+      h("div", { style: { paddingTop: safeTop(8), paddingLeft: 12, paddingRight: 12, display: "flex", alignItems: "center" } },
+        h("button", { "data-wk": "cambtn", "data-part": "peelback", onClick: () => setPeel(null), style: { border: "none", background: "transparent", color: "rgba(255,255,255,.8)", fontSize: FS(13), padding: "8px 4px" } }, "不撕了"),
+        h("div", { style: { flex: 1, textAlign: "center", color: "rgba(255,255,255,.8)", fontSize: FS(13.5), letterSpacing: ".18em" } }, "显影中"), h("div", { style: { width: 50 } })),
+      h("div", { style: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "14px 26px", gap: 18 } },
+        h("div", { "data-wk": "campeeltimer", style: { color: "#fff", fontSize: FS(40), fontWeight: 300, fontVariantNumeric: "tabular-nums", letterSpacing: ".05em" } }, sec + "″"),
+        h("div", { style: { color: "rgba(255,255,255,.6)", fontSize: FS(12.5) } }, peel.busy ? "在撕…" : hint + " · 从右往左拖到底就撕开"),
+        h("div", { ref: boxRef, "data-wk": "campeelcard", onTouchStart: down, onTouchMove: move, onTouchEnd: up, onMouseDown: down, onMouseMove: move, onMouseUp: up, onMouseLeave: up,
+          style: { position: "relative", width: "100%", maxWidth: 340, aspectRatio: "4 / 5", borderRadius: 4, overflow: "hidden", boxShadow: "0 24px 50px -20px rgba(0,0,0,.8)", touchAction: "none", background: "#f6f3ec" } },
+          // 底下那层：撕开时露出来的正片（还没上色，只是一个灰影）
+          h("img", { src: url, alt: "", style: { position: "absolute", inset: 12, width: "calc(100% - 24px)", height: "calc(100% - 24px)", objectFit: "cover", filter: "grayscale(.6) brightness(1.2) contrast(.7)", opacity: .8 } }),
+          // 盖着的那层黑纸：跟着手指往左走
+          h("div", { style: { position: "absolute", inset: 0, transform: "translateX(" + (-ratio * 100) + "%)", transition: startX.current == null ? "transform .25s" : "none",
+            background: "linear-gradient(90deg,#1c1714,#2a221d 70%,#3a2f27)", display: "flex", alignItems: "center", justifyContent: "flex-end" } },
+            h("div", { style: { width: 22, height: "38%", marginRight: -2, borderRadius: "6px 0 0 6px", background: "#e9e1d2", boxShadow: "-2px 0 6px rgba(0,0,0,.4)" } })))));
+  }
   function CameraApp(props) {
     const chars = props.characters || [];
     const people = [{ id: "me", name: props.meName || "我", avatarImage: props.meAvatar || "" }].concat(chars);
@@ -283,6 +374,7 @@
     const [adj, setAdj] = useState(ADJ0);
     const [panel, setPanel] = useState("");       // "people" | "filter" | ""
     const [shot, setShot] = useState(null);       // {url, blob}
+    const [peel, setPeel] = useState(null);       // 撕拉片正在显影：{ t0, dx, busy }
     const [busy, setBusy] = useState(false);
     // 全身／半身、挑的衣服（她 2026-11-26）：写真合照和抠图人各一份景别；衣服按人记，两处共用
     const [genFrame, setGenFrame] = useState("");
@@ -572,6 +664,19 @@
       h("div", { style: { borderRadius: "50%", padding: 1.5, background: "rgba(20,16,22,.9)" } }, typeof Avatar === "function" ? h(Avatar, { character: p, size }) : null));
     const selSt = stickers.find(s => s.id === sel);
 
+    // 撕拉片：盖着的相纸＋倒计时，往左拖到底就撕开
+    const peelDone = async sec => {
+      if (!shot) return; setPeel(p => p && Object.assign({}, p, { busy: true }));
+      try { const r = await peelApart(shot.blob, sec);
+        const pk = await toRoll(r.pos, "拍的", shot.pids || [], ""), nk = await toRoll(r.neg, "拍的", shot.pids || [], "");
+        setLook(null); setPeel(null);
+        setShot({ url: URL.createObjectURL(r.pos), blob: r.pos, k: pk, pids: shot.pids || [], gen: false, fromRoll: false,
+          peeled: { pos: r.pos, neg: r.neg, side: "pos", e: r.e, sec, nk } });
+      } catch (e) { setPeel(null); props.toast && props.toast("没撕开：" + String(e && e.message || e).slice(0, 60)); }
+    };
+    const flipPeel = () => { if (!shot || !shot.peeled) return; const side = shot.peeled.side === "pos" ? "neg" : "pos", b = shot.peeled[side];
+      setShot(Object.assign({}, shot, { url: URL.createObjectURL(b), blob: b, peeled: Object.assign({}, shot.peeled, { side }) })); };
+    if (shot && peel) return h(PeelView, { peel, setPeel, onDone: peelDone, url: shot.url });
     if (shot) {
       // 成片：照片放在一张白边相纸上，底下一排；「存到手机」是那颗粉橙的
       const big = (label, onClick, part, primary) => h("button", { "data-wk": "cambtn", "data-part": part, onClick,
@@ -600,6 +705,8 @@
           h("div", { "data-wk": "camresultframe", style: { background: "#fbfaf7", padding: 8, paddingBottom: cap ? 6 : 26, borderRadius: 6, boxShadow: "0 24px 50px -20px rgba(0,0,0,.8)", maxWidth: "100%", maxHeight: "100%", display: "flex", flexDirection: "column", alignItems: "center" } },
             h("img", { "data-wk": "camresult", src: shot.url, style: { maxWidth: "100%", maxHeight: "calc(100vh - " + (lookRow ? 400 : 260) + "px)", objectFit: "contain", display: "block", borderRadius: 2 } }),
             cap ? h("div", { "data-wk": "camcaption", style: { fontFamily: HAND, fontSize: FS(20), color: "#3a3340", textAlign: "center", padding: "8px 6px 4px", lineHeight: 1.2, maxWidth: "100%" } }, cap) : null)),
+        shot.peeled ? h("div", { "data-wk": "campeelnote", style: { textAlign: "center", color: "rgba(255,255,255,.6)", fontSize: FS(12), margin: "0 18px 8px" } },
+          (shot.peeled.side === "pos" ? "正片" : "负片") + " · 显影 " + shot.peeled.sec + " 秒撕的" + (shot.peeled.e < -0.35 ? "，撕早了，偏淡偏冷" : shot.peeled.e > 0.35 ? "，撕晚了，偏暗偏浓" : "，正好")) : null,
         shot.prompt ? h("div", { "data-wk": "camprompt", style: { margin: "0 18px 8px", color: "rgba(255,255,255,.82)", fontSize: FS(12), lineHeight: 1.6, display: "flex", gap: 10, alignItems: "flex-start" } },
           h("div", { style: { flex: 1, minWidth: 0, maxHeight: 64, overflowY: "auto", whiteSpace: "pre-wrap" } }, h("span", { style: { opacity: .55, marginRight: 6 } }, "画面"), shot.prompt),
           h("button", { "data-wk": "cambtn", "data-part": "copyprompt", onClick: () => { try { navigator.clipboard.writeText(shot.prompt); props.toast && props.toast("复制好了"); } catch (e) {} }, style: { flexShrink: 0, border: "none", background: "transparent", color: "#fff", fontSize: FS(12), padding: 0, opacity: .85 } }, "复制"),
@@ -608,6 +715,7 @@
         h("div", { style: { display: "flex", gap: 10, padding: "6px 18px 16px", paddingBottom: "calc(16px + " + COMPOSER_PAD_BOTTOM + ")" } },
           shot.fromRoll ? big("删除", delRoll, "delshot") : shot.gen ? big(genBusy ? "在画…" : "再画一张", () => { if (!genBusy) { setShot(null); runGen(); } }, "regen") : big("重拍", () => setShot(null), "retake"),
           shot.gen && !shot.fromRoll ? big("加滤镜·贴人", genToEdit, "edit") : null,
+          shot.peeled ? big(shot.peeled.side === "pos" ? "看负片" : "看正片", flipPeel, "peelflip") : big("撕拉片", () => { setLook(null); setPeel({ t0: Date.now(), dx: 0 }); }, "peel"),
           big("存到手机", save, "save", true)));
     }
     // 拍过的那一块：首页是一排（前面一些＋「全部 N 张」），点进去是整页相册（群友 2026-11-28「像个小相册一样能多看一点、图大一点」）
