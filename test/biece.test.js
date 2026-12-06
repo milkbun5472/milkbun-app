@@ -60,5 +60,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/他们之间是什么关系/.test(K.instruction({ prompt: "x" }, { relLines: "- A 眼中的 B：哥哥" })) && /directedRelationLines\(c, rels, ppl, profile\)/.test(app), "多人番外带关系网");
   assert.ok(["oldbook", "graybook", "yellowed", "binder"].every(k => K.PAPERS.some(p => p.k === k && p.real && /^url\("data:image\/svg\+xml/.test(p.tex.split(", ").find(x => /^url/.test(x)) || ""))), "仿真纸：旧书页、灰书页、泛黄、活页本，纸纹是现画的噪点");
   assert.ok(/data-wk": "biecelayout"/.test(src("js/biece.js")) && /"data-wk": "biecebook"/.test(src("js/biece.js")) && /"by: " \+ nm/.test(src("js/biece.js")) && /textAlign: "justify"/.test(src("js/biece.js")), "排版能换成书页：书眉、by、两端对齐");
-  console.log("ok");
+  assert.ok(/async function drawCover\(id, lookOf\)/.test(src("js/biece.js")) && /drawCover\(st\.id, props\.coverLook\)/.test(src("js/biece.js")) && /coverLook: st =>/.test(src("js/app.js")) && /c\.refPhoto/.test(src("js/app.js").slice(src("js/app.js").indexOf("coverLook: st =>"), src("js/app.js").indexOf("coverLook: st =>") + 900)), "封面锁人：外貌原文＋参考照");
+console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

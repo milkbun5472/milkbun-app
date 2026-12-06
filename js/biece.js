@@ -162,12 +162,16 @@
 
   // 画封面（她 2026-12-05「封面图可以」）：点了才画、一次生图；存进本机图库 img_biece_…，读的时候走 useIdbImgUrl。
   //   不锁脸、不画清楚的正脸：封面是这篇的气氛，人可以是背影、侧影、局部
-  async function drawCover(id) {
+  async function drawCover(id, lookOf) {
     if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
     const st = load().find(x => x.id === id); if (!st || !st.body) throw new Error("这篇还没写好");
     const prompt = "一本短篇小说的封面插画，竖版。小说题目「" + (st.title || "") + "」，写的是：" + (st.gist || "") + (st.setting ? "。世界／背景：" + st.setting : "")
       + "。画这篇故事里最有气氛的一个场景或一样东西，色调和光线照故事的情绪来。人物可以出现，但只画背影、侧影或手这些局部，不画清楚的正脸。画面里不要任何文字、标题、字母、水印。";
-    const out = await generateSelfieImage(prompt, null, { size: "1024x1536" });
+    // 锁人（群友 2026-12-06「番外封面不锁脸，明明是浅金色头发，一直给生成黑色的，相机自拍都没问题」）：原来一个字没给出场的人长什么样、也不带参考照，
+    //   画出来的人是模型随手编的。现在跟相机一样：出场那几位的外貌原文＋参考照一起给，背影侧影的发色发型也照着画
+    const look = typeof lookOf === "function" ? (lookOf(st) || {}) : {};
+    const refs = (look.refs || []).filter(Boolean);
+    const out = await generateSelfieImage(prompt + (look.text ? "\n" + look.text : ""), refs.length ? refs : null, { size: "1024x1536" });
     const blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
     if (!blob) throw new Error("没拿到图");
     const key = "img_biece_" + id + "_" + Date.now().toString(36);
@@ -418,7 +422,7 @@
             h(Toggle, { on: !!st.memId, onChange: v => { if (v) props.onRemember && props.onRemember(st); else props.onForget && props.onForget(st); } })) : null,
           st.status !== "writing" ? h("div", { className: "flex flex-wrap", style: { gap: 18, marginTop: 10 } },
             link("重写", redo, { "data-wk": "biecereroll" }),
-            st.body ? link(drawing ? "在画…" : (st.cover ? "重画封面" : "画一张封面"), () => { if (drawing) return; setDrawing(true); drawCover(st.id).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawing(false)); }, { "data-wk": "biecedraw" }) : null,
+            st.body ? link(drawing ? "在画…" : (st.cover ? "重画封面" : "画一张封面"), () => { if (drawing) return; setDrawing(true); drawCover(st.id, props.coverLook).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawing(false)); }, { "data-wk": "biecedraw" }) : null,
             link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : P.fog)) : null)));
   }
 

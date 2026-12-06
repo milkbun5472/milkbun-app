@@ -41414,6 +41414,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   });else if (screen === "biece") body = h(window.BieceApp, {
     // 别册（她 2026-12-05）：角色执笔写一篇番外。走 runProbe 的 voice＋prose：人设全文、反八股整份带上
     characters: liveChars,
+    // 封面锁人：执笔的和出场的那几位，外貌原文＋参考照（跟相机同一份字段：appearance、refPhoto）
+    coverLook: st => { const ppl = [st.writerId].concat(st.castIds || []).filter((x, i, arr) => x && arr.indexOf(x) === i).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
+      const lines = ppl.filter(c => String(c.appearance || "").trim()).map(c => c.name + "：" + String(c.appearance).trim().slice(0, 600));
+      return { text: lines.length ? "【画面里的人长这样】（发色、瞳色、发型、体型照这里画，背影和侧影也要对得上；有参考照的照参考照，只是不画正脸）\n" + lines.join("\n") : "", refs: ppl.map(c => c.refPhoto).filter(Boolean).slice(0, 4) }; },
     toast: toast,
     gen: (st, instruction) => {
       const w = liveChars.find(c => c.id === st.writerId);
