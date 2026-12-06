@@ -64,5 +64,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 assert.ok(/【整篇读下来】/.test(src("js/biece.js")) && /旁白和台词加起来一两次就够/.test(src("js/biece.js")) && /不靠刚好撞上的巧合/.test(src("js/biece.js")) && /硬事实先定死/.test(src("js/biece.js")), "别册：职业比喻、感官清单、巧合、前后打架都压住");
 assert.ok(/offlineTasteBlock\(st\.taste \|\| \{\}\)/.test(src("js/biece.js")) && /"data-wk": "biecetaste"/.test(src("js/biece.js")), "别册：节奏跟线下本场口味同一份");
 assert.ok(/一件事只给一个真正的原因/.test(src("js/biece.js")) && /每一场的开法别一样/.test(src("js/biece.js")) && !/程序员|比哭还难看|耳根一热|劫后余生/.test(src("js/biece.js").slice(src("js/biece.js").indexOf("【整篇读下来】"), src("js/biece.js").indexOf("【整篇读下来】") + 900)), "别册：讲道理不点名，不照一篇样例写死");
+assert.ok(/meLook: String\(\(\(meOf\(w\.id\)/.test(src("js/app.js")) && /不写外貌段落/.test(src("js/biece.js")) && /⑥ 每一场打算从哪儿进、最后一句落在哪儿/.test(src("js/biece.js")) && /别接一拍「屋里静下来」/.test(src("js/biece.js")), "别册：她的样子当底子不写段落；小稿看每场开法；重话后不接安静＋声响");
 console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
