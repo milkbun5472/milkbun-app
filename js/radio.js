@@ -28,13 +28,11 @@
     { k: "late", zh: "深夜台", desc: "成人台：尺度该多大就多大，不含糊、不写成文艺腔；欲望照主持这个人来。什么时候播都行。" },
     { k: "custom", zh: "自己写", desc: "" }
   ];
-  // 来信来电那几位：每位现掷五根轴（年纪、离主持多远、来干嘛、事多大、什么情绪），合起来几千种，不指向任何题目
-  const rollOf = a => a[Math.floor(Math.random() * a.length)];
-  const AGES = ["十几岁", "二十出头", "二十七八", "三十来岁", "四十多岁", "五十多岁", "六十往上", "年纪听不出来"];
-  const DIST = ["过的日子跟主持不相干", "过的日子跟主持天差地别", "看法跟主持正好拧着", "做的事主持完全不懂", "跟主持有一点点像但走了另一条路", "跟这档节目本来的调性不太搭"];
-  const INTENT = ["求个主意", "分享一件好事", "吐槽", "认个错", "显摆一下", "问个怪问题", "报个平安", "抬杠", "道谢", "说一件没人可说的事", "点一首歌、顺口讲为什么"];
-  const WEIGHT = ["鸡毛蒜皮的小事", "憋了很久的事", "人生里一件大事", "刚刚才发生的事", "很久以前的事"];
-  const MOOD = ["很轻松", "有点低落", "兴奋", "拧巴", "嘴上开玩笑心里认真", "平静"];
+  // 来信来电那几位（她 2026-12-06「情绪给太少了，明明有几十种，其他的也是」）：不给词表，掷数——
+  //   每根轴是一把尺子，掷一个刻度，具体是哪种情绪、哪件事、多大年纪的哪种人，由模型照刻度自己想；词表多长都会被用完，尺子不会
+  const roll = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const slotOf = () => "年纪 " + roll(13, 82) + " 岁上下；过的日子离主持 " + roll(0, 10) + "/10 远（0＝几乎一样，10＝完全两个世界）；看法跟主持 " + roll(-5, 5) + "（-5＝正好拧着，5＝一拍即合）；" +
+    "想从主持这儿要点什么 " + roll(0, 10) + "/10（0＝只想说出来，10＝非要个答案）；事情分量 " + roll(1, 10) + "/10；情绪 正负 " + roll(-5, 5) + "、起伏 " + roll(0, 10) + "/10（具体是哪种情绪你自己定，别都落在常见那几种）";
   const KINDS = [{ k: "open", zh: "开场" }, { k: "talk", zh: "串场" }, { k: "letter", zh: "来信" }, { k: "close", zh: "收尾" }];
   const DEF_READ = { kinds: ["open", "talk", "letter", "close"], cap: 0 };   // cap 0＝整段念
   const S = v => String(v == null ? "" : v).trim();
@@ -111,9 +109,9 @@
       // 话题散开（她 2026-12-06「内容还是很和他本身有关……多元化一点，可以是跟他无关的或者相反的」「抽四十个不还是早晚重复，而且指向性太强」）：
       //   不给题目，只掷「这个人是什么样的、来干嘛的」几根轴，内容由模型自己想；再把往期来过的信和电话列出来，别撞
       ctx.private ? "" : (() => { const n = Math.max(2, planOf(show).letters + (callsOn(show) && !ctx.request ? callN(show) : 0));
-        const slots = Array.from({ length: Math.min(6, n) }, (_, k) => "· 第 " + (k + 1) + " 位：" + rollOf(AGES) + "，" + rollOf(DIST) + "，来" + rollOf(INTENT) + "，" + rollOf(WEIGHT) + "，" + rollOf(MOOD));
+        const slots = Array.from({ length: Math.min(6, n) }, (_, k) => "· 第 " + (k + 1) + " 位：" + slotOf());
         let past = []; try { past = load().eps.filter(e => e.showId === show.id && e.status === "done").slice(0, 6).flatMap(e => (e.segs || []).filter(x => x.kind === "letter" || x.kind === "call").map(x => (x.from || "") + "：" + S(x.text).replace(/\s+/g, " ").slice(0, 36))).slice(0, 16); } catch (e) {}
-        return "【这一期来信来电的人】下面是这一期写信、打电话那几位的样子（排在哪儿、谁写信谁打电话你定）。他们具体遇到了什么、说什么，你自己想——要是这个人自己日子里会有的事，别往主持身上靠：\n" + slots.join("\n") +
+        return "【这一期来信来电的人】下面是这一期写信、打电话那几位，每位几把尺子上的刻度（排在哪儿、谁写信谁打电话你定）。照刻度想出这是个什么人、遇到了什么、来干嘛、说什么——是这个人自己日子里会有的事，别往主持身上靠，几位之间也别像：\n" + slots.join("\n") +
           (past.length ? "\n往期来过的这些就别再来一遍了（同样的事、同样的人设都算）：\n" + past.map(x => "· " + x).join("\n") : "") +
           "\n主持的性格从他怎么接这些人里看出来——懂不懂、同不同意、怎么劝、怎么逗、怎么嘴硬，照他自己的脾气，可以不认同、可以被问住，不用每件事都扯回自己。"; })(),
       // 署名别老是「形容词的＋名词」（她 2026-12-06「为啥来信或者电话名字都是形容词的xx」）：那是模型给电台听众起名的默认套路，
@@ -898,6 +896,6 @@
   const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { DIST, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();

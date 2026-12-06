@@ -119,6 +119,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/loreScope: "creative", loreText: topic/.test(app) && /\{ \.\.\.ctxFor\(w, \{ loreScope: "creative"/.test(app) && /别册、电台/.test(src("js/screens-ui.js")), "电台、别册读世界书「故事创作」那一章");
   assert.ok(/【写信人、来电人叫什么】/.test(K.instruction(show, { hosts: [{ name: "A" }] })) && /不要写成「形容词＋的＋名词」/.test(RS), "署名别都是形容词的谁");
   const i1 = K.instruction(show, { hosts: [{ name: "A" }] });
-  assert.ok(/【这一期来信来电的人】/.test(i1) && K.DIST.some(x => i1.indexOf(x) >= 0) && !/【这一期来信来电的人】/.test(K.instruction(show, { hosts: [{ name: "A" }], private: true })) && !/TOPIC_POOL/.test(RS), "来信来电的人现掷几根轴，不给题目");
+  assert.ok(/【这一期来信来电的人】/.test(i1) && /情绪 正负 -?\d/.test(i1) && /年纪 \d+ 岁上下/.test(K.slotOf()) && !/【这一期来信来电的人】/.test(K.instruction(show, { hosts: [{ name: "A" }], private: true })) && !/TOPIC_POOL/.test(RS), "来信来电的人现掷几根轴，不给题目");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
