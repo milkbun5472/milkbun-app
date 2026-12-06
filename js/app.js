@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.926";
+const APP_VERSION = "v90.927";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -30452,9 +30452,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // ── 第一轮（首次点进帖）：不必全员回复，路人为主、真关心的角色偶尔冒泡 ──
     // 这一轮同样把每个角色的真实背景给足：谁会冒泡是模型当场决定的，所以【事先谁都得有】——
     // 只给「已知会说话的那几个」，等于赌对了才准，赌错的那个一开口就现编。
+    // 掷一个「这批刚好在逛」的人（群友 2026-12-06：世界观写了四千字以后，十来个帖子角色一个都不回了）：
+    //   「真关心才偶尔冒泡」压在一大段世界观后面，模型就一律全路人。不加禁令、不点内容，只掷是谁在逛，写不写还由他
+    const forumDropIn = pool => { const p = (pool || []).filter(Boolean); if (!p.length || Math.random() < 0.35) return "";
+      const c = p[Math.floor(Math.random() * p.length)];
+      return "\n【这一批「" + c.name + "」刚好在刷这个吧】这帖他看到了：照他的性子、此刻的心情和论坛习惯，决定回不回、用哪个号回；回就署 char=" + c.name + "。"; };
     const who = isSearch
       ? "**楼里是常驻熟面孔与一次性路人的混合**，**不要出现你认识的任何角色**——这是搜来的陌生话题吧。"
-      : "**大多数楼是常驻熟面孔与一次性路人**；只有当下面某个角色**此刻真的会关心这个话题**时，才偶尔（约 1/4 的楼）让 Ta 冒泡回帖或抬杠。角色冒泡时 identity 可以是 main（大号）、alt（固定小号）或 anonymous（匿名）——**别全用大号**：角色冒泡的楼里大约三成该是小号或匿名（想说点不方便顶着名字说的、想看热闹不想被认出来的时候）；" + FORUM_ID_VOICE + "小号/匿名的文字仍必须贴本人，但绝不能在正文自曝身份。**第一轮不必让所有角色都出现**；写不出贴人设的评论就别让 Ta 出现，宁可全路人、绝不 OOC：" + (poolStr || "（暂无其他角色）") + "。角色发言填 char=角色名与 identity，不再填 npcId。";
+      : "**大多数楼是常驻熟面孔与一次性路人**；只有当下面某个角色**此刻真的会关心这个话题**时，才偶尔（约 1/4 的楼）让 Ta 冒泡回帖或抬杠。角色冒泡时 identity 可以是 main（大号）、alt（固定小号）或 anonymous（匿名）——**别全用大号**：角色冒泡的楼里大约三成该是小号或匿名（想说点不方便顶着名字说的、想看热闹不想被认出来的时候）；" + FORUM_ID_VOICE + "小号/匿名的文字仍必须贴本人，但绝不能在正文自曝身份。**第一轮不必让所有角色都出现**；写不出贴人设的评论就别让 Ta 出现，宁可全路人、绝不 OOC：" + (poolStr || "（暂无其他角色）") + "。角色发言填 char=角色名与 identity，不再填 npcId。"
+        + forumDropIn(poolChars);
     return {
       instruction: forumPostVoice(post) + forumNpcRule(post.board) + " " + opRule + relBlock + forumMentionRule(forumMentionsDue(post, forumCommentsRef.current[post.id] || []))
         + forumCharGrounding(opChar, post, "楼主") + poolChars.map(c => forumCharGrounding(c, post, "这帖里可能开口的")).join("")
