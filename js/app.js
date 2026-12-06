@@ -28849,8 +28849,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 评论区已有的往来（含用户和角色的来回）→ 让角色接着对话，别每次都从头开始（支持连续你来我往）
       const thread = (mom.comments || []).map(c => (c.author || "某人") + "：" + String(c.text || "")).join("\n");
       const scene = author
-        ? "这是「" + author.name + "」发的朋友圈：「" + mom.content + "」。"
-        : "这是用户「" + meName + "」自己发的朋友圈：「" + mom.content + "」" + (mom.image ? (typeof isImgRef === "function" && isImgRef(mom.image) ? (Array.isArray(mom.images) && mom.images.length > 1 ? "（配了 " + mom.images.length + " 张图片，图随这条附上了，看着图说）" : "（配了一张图片，图随这条附上了，看着图说）") : "（配图：" + mom.image + "）") : "") + "。"
+        // TA 发的那条也带图（她 2026-12-06「他的朋友圈我生了图然后再刷新」）：原来只给文字，图和配图描述一个都没给
+        ? "这是「" + author.name + "」发的朋友圈：「" + mom.content + "」" + momImgLine(mom) + "。"
+        : "这是用户「" + meName + "」自己发的朋友圈：「" + mom.content + "」" + momImgLine(mom) + "。"
           + (mom.poll ? "这条带了投票：" + mom.poll.options.map((o, i) => (i + 1) + ". " + o + "（" + Object.keys(mom.poll.votes || {}).filter(n => mom.poll.votes[n] === i).join("、") + "投了）").join("　") + "。" : "");
       // ⚠️这三句是她 2026-09-29 之前就有的那一档，一个字没改。
       //   多出来的 more 那一支是【没有用户新评论】时走的：刷更多评论。
@@ -28893,7 +28894,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const dmChar = !more && !isMine && mom.characterId ? (characters || []).find(c => c && c.id === mom.characterId && !c.npc) : null;
       const dmOk = !!(dmChar && (settingsFor(dmChar.id) || {}).proactive && !quietNow("pro") && autoRefreshOn("proactive", dmChar.id) && !(typeof sleepPhaseOf === "function" && sleepPhaseOf(dmChar) === "asleep"));
       const dmAsk = dmOk ? "\n【顺手私聊（可空）】发帖的「" + (dmChar.remark || dmChar.name) + "」看了她这条评论，如果他会想再跑回私聊跟她说几句——评论区里大家都看得见、不方便说的，或者想接着往下聊的——就在 JSON 里加一个 dm 字段：字符串数组，是他私聊发给她的一两句，照他这个人；别重复评论区里那句，也别解释为什么来私聊。多数时候不用私聊，那就填 null。" : "";
-      const raw = await callAI(policyApiFor("moments", primary.id), system + dmAsk, author ? [{ role: "user", content: more ? "生成这一轮新评论 JSON" : "针对用户评论「" + text + "」生成回复 JSON" }] : await momUserMsg(mom, more ? "生成这一轮新评论 JSON" : "针对用户评论「" + text + "」生成回复 JSON"), { logFrom: "朋友圈评论" });
+      const raw = await callAI(policyApiFor("moments", primary.id), system + dmAsk, await momUserMsg(mom, more ? "生成这一轮新评论 JSON" : "针对用户评论「" + text + "」生成回复 JSON"), { logFrom: "朋友圈评论" });
       const d = extractJSON(raw) || {};
       try {
         const dm = dmOk && Array.isArray(d.dm) ? d.dm.map(x => String(x || "").trim()).filter(x => x && x.toLowerCase() !== "null").slice(0, 3) : [];
@@ -28989,9 +28990,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const [momCardDraft, setMomCardDraft] = useState(null);
   // 她朋友圈里配的真图，评论的人要真看得见（她 2026-12-01「我们不是说了他能回复的地方全部都要送图吗」）：
   //   跟单聊、群聊同一个读图口 expandMessageImages——iv_／img_／data: 都认，读不出来就只剩文字，不让整轮崩；模型不会看图时 callAI 自己退回不带图
+  // 配图那一句（她发的、TA 发的同一句）：真图就说「图随这条附上了」，只有描述就给描述
+  const momImgLine = mom => !mom || !mom.image ? "" : (typeof isImgRef === "function" && isImgRef(mom.image)) || /^data:image/.test(String(mom.image)) ? (Array.isArray(mom.images) && mom.images.length > 1 ? "（配了 " + mom.images.length + " 张图片，图随这条附上了，看着图说）" : "（配了一张图片，图随这条附上了，看着图说）") : "（配图：" + mom.image + "）";
   const momUserMsg = async (mom, content) => {
     const refs = (Array.isArray(mom && mom.images) && mom.images.length ? mom.images : [mom && mom.image]).filter(x => x && ((typeof isImgRef === "function" && isImgRef(x)) || /^data:image/.test(String(x)))).slice(0, 4);
-    if (!refs.length || mom.characterId) return [{ role: "user", content }];
+    if (!refs.length) return [{ role: "user", content }];
     try { return await expandMessageImages([{ role: "user", content, _imageRefs: refs }], refs.length); } catch (e) { return [{ role: "user", content }]; }
   };
   const postUserMoment = async ({
