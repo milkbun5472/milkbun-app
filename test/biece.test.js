@@ -62,5 +62,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/data-wk": "biecelayout"/.test(src("js/biece.js")) && /"data-wk": "biecebook"/.test(src("js/biece.js")) && /"by: " \+ nm/.test(src("js/biece.js")) && /textAlign: "justify"/.test(src("js/biece.js")), "排版能换成书页：书眉、by、两端对齐");
   assert.ok(/async function drawCover\(id, lookOf\)/.test(src("js/biece.js")) && /drawCover\(st\.id, props\.coverLook\)/.test(src("js/biece.js")) && /coverLook: st =>/.test(src("js/app.js")) && /c\.refPhoto/.test(src("js/app.js").slice(src("js/app.js").indexOf("coverLook: st =>"), src("js/app.js").indexOf("coverLook: st =>") + 900)), "封面锁人：外貌原文＋参考照");
 assert.ok(/【别这样写】/.test(src("js/biece.js")) && /最多拿来打一两次比方/.test(src("js/biece.js")) && /不靠刚好撞上的巧合/.test(src("js/biece.js")) && /硬事实先定死/.test(src("js/biece.js")), "别册：职业比喻、感官清单、巧合、前后打架都压住");
+assert.ok(/offlineTasteBlock\(st\.taste \|\| \{\}\)/.test(src("js/biece.js")) && /"data-wk": "biecetaste"/.test(src("js/biece.js")), "别册：节奏跟线下本场口味同一份");
 console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

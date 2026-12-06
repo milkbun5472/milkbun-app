@@ -136,6 +136,9 @@
       "【出场的人】" + (st.withMe ? me + "（就是她本人）、" : "") + w + (cast ? "，还有下面这几位（人设整份照着写，别写走样）：\n\n" + cast : ""),
       ctx.relLines ? "【他们之间是什么关系（关系网里写好的，照这个写）】\n" + ctx.relLines : "",
       "【写法】" + pov + "叙述；一篇写完、有头有尾，不要写成连载开头；约 " + clampLen(st.len) + " 字，宁可写足也别草草收尾。分段写，段与段之间空一行。",
+      // 节奏：线下那份「本场口味」原样拿来（没挑就是三样都「自然」，那一份本身也压着「环境→动作→心理→台词→收尾」的固定顺序）；
+      //   那份是按「这一拍」写的，这里说明一句：放在整篇上就是每一场
+      typeof offlineTasteBlock === "function" ? "【节奏和写法】（下面说的「这一拍」，在这篇里指每一场）" + offlineTasteBlock(st.taste || {}) : "",
       styleText(st.styleIds),
       // 创作小稿（她 2026-12-05「搞那种创作小稿让他先想好要注意什么」）：动笔前先想清楚，再写正文。
       //   没用线下那套「首稿→自修」：那要把整篇写两遍，几千字的番外两遍写下来会撞输出上限；小稿只有几行
@@ -260,6 +263,12 @@
   }
 
   // ── 写一篇：预设、执笔的人、谁出场、梗、背景、视角、长短、文风、进不进记忆 ──
+  // 线下「本场口味」那三样（engine.js offlineTasteBlock 的键）
+  const TASTE_ROWS = [
+    { k: "pace", zh: "节奏", opts: [{ k: "", zh: "自然" }, { k: "slow", zh: "慢一点" }, { k: "forward", zh: "往前推" }] },
+    { k: "focus", zh: "看什么", opts: [{ k: "", zh: "自然" }, { k: "dialogue", zh: "对话" }, { k: "action", zh: "行动" }, { k: "atmosphere", zh: "氛围" }] },
+    { k: "density", zh: "疏密", opts: [{ k: "", zh: "自然" }, { k: "airy", zh: "留白" }, { k: "rich", zh: "丰富" }] }
+  ];
   const BLANK = { writerId: "", castIds: [], withMe: true, prompt: "", setting: "", taP: 1, meP: 2, len: 4000, remember: false, styleIds: [] };
   function Compose({ t, chars, props, onDone }) {
     const d0 = lj(DRAFT, null) || {};
@@ -337,6 +346,13 @@
           h("input", { "data-wk": "biecelennum", type: "text", inputMode: "numeric", value: String(f.len || ""), onChange: e => set({ len: Number(e.target.value.replace(/\D/g, "").slice(0, 5)) || 0 }),
             onBlur: () => { set({ len: clampLen(fRef.current.len) }); keep(); }, style: Object.assign({}, field, { width: 70, textAlign: "center", padding: "4px 0" }) }),
           h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: t.sub } }, "字"))),
+      // 节奏（她 2026-12-06「我们线下不是有写节奏怎么弄的吗」）：跟线下「本场口味」同一份——节奏、关注、疏密三样，默认都是「自然」
+      label("节奏", "跟线下「本场口味」同一套；不挑就是自然，跟着故事走"),
+      TASTE_ROWS.map(row => h("div", { key: row.k, className: "flex items-center flex-wrap", style: { gap: "2px 16px", marginTop: 6 } },
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, width: 30 } }, row.zh),
+        row.opts.map(o => { const on = ((f.taste || {})[row.k] || "") === o.k;
+          return h("button", { key: o.k || "auto", "data-wk": "biecetaste", "data-on": on ? "1" : "0", onClick: () => set({ taste: Object.assign({}, f.taste || {}, { [row.k]: o.k }) }), className: "active:opacity-60",
+            style: { minHeight: 32, padding: "0 2px", fontFamily: F_BODY, fontSize: fs(13), color: on ? t.ink : t.sub, borderBottom: "1.5px solid " + (on ? t.ink : "transparent") } }, o.zh); }))),
       // 文风：预设台里的直接勾；自己写的存在这里
       label("文风", styles.length ? "可以勾几样一起用；文风预设台里搭好的也在这儿" : "还没有。自己写一段，或者去「文风台」搭一套"),
       styles.length ? h("div", { "data-wk": "biecestyles", style: { marginTop: 6 } }, styles.map(s => { const on = (f.styleIds || []).indexOf(s.id) >= 0;
