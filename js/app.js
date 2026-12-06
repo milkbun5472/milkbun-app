@@ -28903,7 +28903,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       else if (Array.isArray(d)) reps = d;
       else if (d.reply) reps = [typeof d.reply === "string" ? { author: fbAuthor, text: d.reply } : d.reply];
       else if (typeof d.text === "string") reps = [{ author: fbAuthor, text: d.text }];
-      reps = reps.filter(r => r && r.text && String(r.text).trim() && String(r.text).toLowerCase() !== "null" && r.author !== meName && r.author !== "我" && r.author !== "用户"
+      // 顶着她的名字说话的一律不要（群友 2026-12-05「朋友圈会串号」）：原来只认这一刻的那张面具名，她别的面具名、主名、角色给她的备注都漏过去了
+      const herNames = new Set([meName, momentMeName(mom), profile && profile.name, ...(masks || []).map(m => m && m.name), "我", "用户", "user"].map(x => String(x || "").replace(/^@/, "").trim()).filter(Boolean));
+      const isHer = n => { const v = String(n || "").replace(/^@/, "").trim(); return !!v && (herNames.has(v) || herNames.has(momentWho(v))); };
+      reps = reps.filter(r => r && r.text && String(r.text).trim() && String(r.text).toLowerCase() !== "null" && !isHer(r.author)
         && !(r.replyTo && momReplyToStranger(r.author, r.replyTo)) && !(author && momStrangerTo(author, r.author)));
       // 不编人只靠提示词管，代码不丢（她 2026-10-22：「不要丢，就怕模型写了认不出来的名字格式，丢掉就没了」）
       reps = reps.filter(r => !momBodyName(r.author));   // 言秋就算被模型写进来也不落（同上）
