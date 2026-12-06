@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.932";
+const APP_VERSION = "v90.939";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -29709,6 +29709,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + (ties.length ? "\n【熟面孔之间已经存在的公开交情】\n" + ties.join("\n") + "\n同帖遇见时可以自然接旧梗、附和或抬杠；别每次重新自我介绍，也别把公开交情写成私密记忆。" : "")
       + "\n角色或熟面孔回另一个角色或熟面孔的那一条，顺手标 meetTone：这一句冲对方是什么调子——warm（搭上话、附和）/ spar（抬杠、呛）/ 留空。先照想写的写，写完照实标。"
       + (userTies.length ? "\n【与用户公开账号的既往碰面】\n" + userTies.join("\n") + "\n只承认公开见过，别凭空补共同经历。" : "") + "\n"
+      + "\n【谁在说话看座位，不看名字】层主本人填 is_owner:true，楼主本人填 is_op:true，角色填 char，熟面孔填 npcId；四样都没填的就是路人。路人的网名是他自己的号，跟楼主、层主、楼里已有的人各是各的名字。" + "\n"
       + forumRefLine();
   };
   // 模型【点名】了才算熟面孔：npcId，或者 handle／名字对得上名单。点不上就返回 null。
@@ -30125,47 +30126,75 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const forumPollLine = post => post && post.poll && (post.poll.options || []).length >= 2
     ? " 【这帖带着一个投票】" + post.poll.options.map((o, i) => (i + 1) + "．" + o).join("　") + "——每条回复照这个人自己的想法投一票，vote 填选项序号（不想投就填 0）；想说为什么选它就在回复里说，不想说就不说。"
     : "";
+  // ── 论坛里「这一条是谁说的」只认座位，不认名字（她 2026-12-06：「我们现在一直在打补丁，就不能一劳永逸吗」）──
+  //   模型写的名字会撞：撞她、撞层主、撞楼主。原来每处出楼各自拿名字去猜身份，撞一次补一道闸。
+  //   现在身份只看座位：is_owner＝层主、is_op＝楼主、char＝角色、npcId／名单＝熟面孔，其余一律是路人；
+  //   路人的名字撞上层主、楼主就换一个，撞上她就整条不要（那条是替她说的）。首批开楼、再刷、楼中楼、回她那一批都走这一个。
+  //   o.floor：这条所在那层的层主（回她那一批是「必回的那个人」），{ authorName, authorHandle, authorType, authorId, mine }
+  // 楼中楼正文开头的「回13楼：」「回复 @某某：」（群友 2026-12-06 截图：楼主在 13 楼底下回，正文又写了一遍「回13楼：」）：
+  //   楼中楼本来就挂在那层下面、「回复 @谁」另有一格，开头这截是重复的，落地时去掉
+  const forumReplyBody = t => String(t || "").replace(/^\s*(?:回复?\s*(?:\d+\s*楼|层主|楼主|@[^\s:：，,]{1,20})|回复\s*[^\s:：，,]{1,20})\s*[:：]\s*/, "") || String(t || "");
+  // 同一个人在一层楼里连着说两句（群友 2026-12-06 截图：同一个小号连着两条「回21楼」，说的还是一个意思）：
+  //   中间没人接他的话，后一条就是模型多写的，丢掉。prev＝这层楼里排在前面的最后一条
+  const forumSameAsPrev = (r, prev) => !!(r && prev && r.authorId && prev.authorId && String(r.authorId) === String(prev.authorId) && r.authorType === prev.authorType);
+  const forumSpeaker = (x, o) => {
+    const post = o.post, board = (post && post.board) || "日常吧";
+    const w = v => String(v || "").trim().toLowerCase();
+    const ownerWord = v => w(v) === "层主" || w(v) === "层主本人";
+    const opWord = v => ["楼主", "楼主本人", "lz", "帖主"].includes(w(v));
+    const tone = TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {};
+    const fl = o.floor || null;
+    const asOwner = () => fl.mine ? null : { authorName: fl.authorName, authorHandle: fl.authorHandle || fl.authorName, authorType: fl.authorType || "npc", authorId: fl.authorId || null, isOwner: true };
+    const opChar = post && isForumCharAuthor(post) ? (characters || []).find(c => c.id === post.authorId) : null;
+    const asOp = () => (!post || post.authorType === "me") ? null : opChar
+      ? { authorName: post.authorName, authorHandle: post.authorHandle, authorType: post.authorType, authorId: opChar.id, isOp: true }
+      : { authorName: post.authorName || "楼主", authorHandle: post.authorHandle || post.authorName || "lz", authorType: "npc", authorId: post.authorId || null, isOp: true };
+    if (fl && (x.is_owner === true || ownerWord(x.char) || ownerWord(x.authorName))) return asOwner();
+    if (x.is_op === true || opWord(x.char) || opWord(x.authorName)) return asOp();
+    const _cn = forumCharNamed(o.pool || characters, x.char || x.authorName, post), cc = _cn && _cn.c;
+    if (cc) {
+      if (fl && String(fl.authorId || "") === String(cc.id)) return asOwner();   // 层主本人（大号、小号都是他）
+      if (opChar && opChar.id === cc.id) return asOp();
+      const ci = forumCharIdentity(cc, _cn.alt ? "alt" : x.identity, board);
+      return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, ...tone };
+    }
+    if (forumHerSpeaks(x, post)) return null;
+    let npc = forumPublicNpcOf(x, board, o.salt);
+    if (npc.her) return null;
+    const reg = !String(npc.id || "").startsWith("npc_guest_");   // 名单上的熟面孔：id 就是他
+    if (reg && fl && npc.id === fl.authorId) return asOwner();
+    if (reg && post && npc.id === post.authorId) return asOp();
+    const seat = [fl && fl.authorName, post && post.authorName].map(v => String(v || "").trim()).filter(Boolean);
+    // 撞了座位名：换成模型给这人写的 id（她 2026-12-06「我不喜欢代码起名字，我喜欢模型起的有意思」）；id 也撞或没写，才落兜底
+    if (seat.includes(String(npc.name || "").trim())) {
+      const hd = String(x.handle || x.guestHandle || "").replace(/^@/, "").trim();
+      const ok = hd && !seat.includes(hd) && !forumHerNames(post).has(hd);
+      npc = forumGuestOf({ ...x, npcId: "", authorName: ok ? hd : "", guestName: ok ? hd : "", name: "", char: "" }, o.salt + ":not-seat");
+    }
+    return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, ...tone };
+  };
   const buildForumFloor = (x, floorNo, base, idx, post) => { const f = buildForumFloorRaw(x, floorNo, base, idx, post); return typeof forumWithVote === "function" ? forumWithVote(f, x, post) : f; };
   const buildForumFloorRaw = (x, floorNo, base, idx, post) => {
-    const opChar = post && isForumCharAuthor(post) ? (characters || []).find(c => c.id === post.authorId) : null;
-    const opName = opChar ? opChar.name : (post ? (post.authorName || "") : "");
-    const looksOp = s => { s = String(s || "").trim().toLowerCase(); return s === "楼主" || s === "楼主本人" || s === "lz"; };
-    const isOpOf = obj => obj.is_op === true || (opName && obj.char === opName) || looksOp(obj.char) || looksOp(obj.authorName);
-    // 顶楼若是楼主本人（自问自答）→ 丢弃，让别的楼补位
-    if (isOpOf(x)) return null;
-    const _cn = forumCharNamed(characters, x.char || x.authorName, post), cc = _cn && _cn.c;
-    const identity = cc ? forumCharIdentity(cc, _cn.alt ? "alt" : x.identity, (post && post.board) || "日常吧") : null;
-    if (!cc && forumHerSpeaks(x, post)) return null;   // 署名是她：这一层是替她说的话，丢掉
-    const npc = cc ? null : forumPublicNpcOf(x, (post && post.board) || "日常吧", idx);
+    // 顶楼是楼主本人（自问自答）→ 丢弃，让别的楼补位；身份只认座位（forumSpeaker）
+    const who = forumSpeaker({ ...x, is_owner: false }, { post, floor: null, salt: idx });
+    if (!who || who.isOp) return null;
+    const own = { authorName: who.authorName, authorHandle: who.authorHandle, authorType: who.authorType, authorId: who.authorId, mine: false };
     return {
       id: "fc_" + base + "_" + idx,
-      authorId: cc ? cc.id : npc.id,
-      authorType: cc ? identity.authorType : "npc",
-      authorName: cc ? identity.authorName : npc.name,
-      authorHandle: cc ? identity.authorHandle : npc.handle,
+      authorId: who.authorId,
+      authorType: who.authorType,
+      authorName: who.authorName,
+      authorHandle: who.authorHandle,
       floor: floorNo, content: x.content, ts: base + idx, likeCount: forumHash((x.content || "") + idx) % 300,
       ...(forumPhotoOf(x) ? { photo: forumPhotoOf(x) } : {}),
       replies: (Array.isArray(x.replies) ? x.replies : []).filter(r => r && r.content).map(r => {
-        // 层主在自己这层回别人（她 2026-12-03：齐周小号「水下也要摇尾巴」开的 3 楼，被人说像水军，回嘴那句被另起了一个路人网名）：
-        //   标了 is_owner、或者署名就是这层的层主（本名、小号名、「层主」都算）＝同一个人，照这层的署名落
-        const _own = r.is_owner === true || (r.char && (String(r.char).trim() === "层主" || (cc ? (r.char === cc.name || r.char === identity.authorName) : r.char === npc.name)));
-        if (_own && !isOpOf(r)) return { authorName: cc ? identity.authorName : npc.name, authorHandle: cc ? identity.authorHandle : npc.handle, authorType: cc ? identity.authorType : "npc", authorId: cc ? cc.id : npc.id, content: r.content, isOwner: true, ts: base + idx, _to: r.to };
-        if (isOpOf(r)) {
-          // 楼主本人回某条评论：正确署名（角色→真名，否则楼主网名），并打上「楼主」小标
-          if (opChar) return { authorName: post.authorName, authorHandle: post.authorHandle, authorType: post.authorType, authorId: opChar.id, content: r.content, isOp: true, ts: base + idx, _to: r.to };
-          // ⚠️帖主是她：这条本该是她说的话，丢掉——别替她开口（见 forumIsMine）
-          if (post && post.authorType === "me") return null;
-          return { authorName: opName || (post && post.authorName) || "楼主", authorHandle: (post && post.authorHandle) || opName || "lz", authorType: "npc", authorId: null, content: r.content, isOp: true, ts: base + idx, _to: r.to };
-        }
-        const _rn = forumCharNamed(characters, r.char || r.authorName, post), rc = _rn && _rn.c;
-        if (!rc && forumHerSpeaks(r, post)) return null;
-        const rn = rc ? null : forumPublicNpcOf(r, (post && post.board) || "日常吧", idx + ":reply");
-        if (rn && rn.her) return null;
-        const ri = rc ? forumCharIdentity(rc, _rn.alt ? "alt" : r.identity, (post && post.board) || "日常吧") : null;
-        return { authorName: rc ? ri.authorName : rn.name, authorHandle: rc ? ri.authorHandle : rn.handle, authorType: rc ? ri.authorType : "npc", authorId: rc ? rc.id : rn.id, content: r.content, ts: base + idx, _to: r.to, ...(TIE_TONES[r.meetTone] ? { meetTone: r.meetTone } : {}) };
-      }).filter(r => r && !forumIsMine(r)).map((r, j, arr) => {
+        const rw = forumSpeaker(r, { post, floor: own, salt: idx + ":reply" });
+        if (!rw) return null;
+        const { meetTone, ...id } = rw;
+        return { ...id, content: forumReplyBody(r.content), ts: base + idx, _to: r.to, ...(meetTone ? { meetTone } : {}) };
+      }).filter(r => r && !forumIsMine(r)).filter((r, j, arr) => !(j > 0 && forumSameAsPrev(r, arr[j - 1]))).map((r, j, arr) => {
         // 「回复 @谁」：只认这层里【在它之前】出现过的人（层主不写——回层主是默认）
-        const seen = arr.slice(0, j).map(x => x.authorName).filter(n => n && n !== (cc ? identity.authorName : npc.name));
+        const seen = arr.slice(0, j).map(x => x.authorName).filter(n => n && n !== who.authorName);
         const { _to, ...rest } = r;
         const toName = forumValidTo(_to, seen);
         return toName ? { ...rest, toName } : rest;
@@ -30220,31 +30249,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const buildForumReplyObj = (x, post, floor) => {
     const r0 = buildForumReplyObjBase(x, post, floor), r = typeof forumWithVote === "function" ? forumWithVote(r0, x, post) : r0;
     if (!r || !floor) return r;
+    const reps0 = floor.replies || [];
+    if (reps0.length && forumSameAsPrev(r, reps0[reps0.length - 1])) return null;
     const names = (floor.replies || []).map(y => y && y.authorName).filter(n => n && n !== floor.authorName && n !== r.authorName);
     const toName = forumValidTo(x.to, names);
     return toName ? { ...r, toName } : r;
   };
   const buildForumReplyObjBase = (x, post, floor) => {
     if (!x || !x.content) return null;
-    const looksFloorOwner = s => { s = String(s || "").trim(); return s === "层主" || s === "层主本人" || !!(floor && floor.authorName && s === floor.authorName); };
-    if (floor && (x.is_owner === true || looksFloorOwner(x.char) || looksFloorOwner(x.authorName))) {
-      if (forumIsMine(floor)) return null;
-      return { authorName: floor.authorName, authorHandle: floor.authorHandle || floor.authorName, authorType: floor.authorType || "npc", authorId: floor.authorId || null, content: x.content, isOwner: true, ts: Date.now() };
-    }
-    const opChar = post && isForumCharAuthor(post) ? (characters || []).find(c => c.id === post.authorId) : null;
-    const opName = opChar ? opChar.name : (post ? (post.authorName || "") : "");
-    const looksOp = s => { s = String(s || "").trim().toLowerCase(); return s === "楼主" || s === "楼主本人" || s === "lz" || s === "帖主"; };
-    if (x.is_op === true || (opName && x.char === opName) || looksOp(x.char) || looksOp(x.authorName)) {
-      if (opChar) return { authorName: post.authorName, authorHandle: post.authorHandle, authorType: post.authorType, authorId: opChar.id, content: x.content, isOp: true, ts: Date.now() };
-      // ⚠️同上：帖主是她的时候，这条不许落成她的发言
-      if (post && post.authorType === "me") return null;
-      return { authorName: opName || "楼主", authorHandle: (post && post.authorHandle) || opName || "lz", authorType: "npc", authorId: null, content: x.content, isOp: true, ts: Date.now() };
-    }
-    const _cn = forumCharNamed(characters, x.char || x.authorName, post), cc = _cn && _cn.c;
-    if (cc) { const ci = forumCharIdentity(cc, _cn.alt ? "alt" : x.identity, (post && post.board) || "日常吧"); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, ts: Date.now(), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}) }; }
-    if (forumHerSpeaks(x, post)) return null;
-    const npc = forumPublicNpcOf(x, (post && post.board) || "日常吧", "reply");
-    return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, content: x.content, ts: Date.now(), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}) };
+    const fl = floor ? { authorName: floor.authorName, authorHandle: floor.authorHandle, authorType: floor.authorType, authorId: floor.authorId, mine: forumIsMine(floor) } : null;
+    const who = forumSpeaker(x, { post, floor: fl, salt: "reply" });
+    return who ? { ...who, content: forumReplyBody(x.content), ts: Date.now() } : null;
   };
   // 这帖里某个角色的「真实背景」：人设 + 按话题检索到的真实记忆 + 最近真的一起经历过的事。
   // 回帖补细节时必须依据这些，别现编。
@@ -30563,7 +30578,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const tf = Number(x.reply_to_floor);
         if (Number.isFinite(tf) && tf > 0 && floorByNum.has(tf)) {
           const rep = buildForumReplyObj(x, post, floorByNum.get(tf));
-          if (rep) subInserts.push({ floorId: floorByNum.get(tf).id, reply: rep });
+          if (rep) { subInserts.push({ floorId: floorByNum.get(tf).id, reply: rep }); floorByNum.set(tf, { ...floorByNum.get(tf), replies: (floorByNum.get(tf).replies || []).concat([rep]) }); }   // 同一批里接着往这层塞的，看得见前面刚塞的
         } else newRaw.push(x);
       });
       const start = existing.length + 2;
@@ -31614,7 +31629,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           const tf = Number(x.reply_to_floor);
           if (Number.isFinite(tf) && tf > 0 && floorByNum.has(tf)) {
             const rep = buildForumReplyObj(x, post, floorByNum.get(tf));
-            if (rep) subInserts.push({ floorId: floorByNum.get(tf).id, reply: rep });
+            if (rep) { subInserts.push({ floorId: floorByNum.get(tf).id, reply: rep }); floorByNum.set(tf, { ...floorByNum.get(tf), replies: (floorByNum.get(tf).replies || []).concat([rep]) }); }   // 同一批里接着往这层塞的，看得见前面刚塞的
           } else newRaw.push(x);
         });
         // ⚠️这一波原来写死「直接可见，不再往后铺时间」——那就是【插队】。
@@ -31828,8 +31843,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       });
       let items = (d && Array.isArray(d.items) ? d.items : []).filter(x => x && x.content);
       if (!items.length) return;
-      const looksOp = s => { s = String(s || "").trim().toLowerCase(); return s === "楼主" || s === "楼主本人" || s === "lz" || s === "帖主"; };
-      const looksOwner = s => { s = String(s || "").trim(); return s === "层主" || (ownerName && s === ownerName); };
       const replyBase = Date.now();
       // 这一整批生成的前提就是「她刚说了一句，谁来回她」——所以层主和帖主这两支
       // 回的都是她，「回复 @她」这一格不该各写各的。
@@ -31841,37 +31854,21 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 层主、帖主这一批各只认一条（群里 2026-12-05「评论区总是串号」：模型把两条都标了 is_owner，另一个人的话也顶着层主那个号）：
       //   提示里写的就是「恰有一条」，多标的那几条当成别人说的，照署名落成路人
       let ownerTaken = false, opTaken = false;
+      const respSeat = { authorName: resp.name, authorHandle: resp.handle, authorType: resp.type, authorId: resp.id, mine: respIsMe };
       const reps = items.map((x, replyIndex) => {
-        // 层主回我：还原成这层楼作者本人的身份（角色→真名档案，路人→沿用层主的马甲）
-        const ownerish = x.is_owner === true || looksOwner(x.char) || looksOwner(x.authorName);
-        if (ownerish && ownerTaken) x = { ...x, is_owner: false, char: looksOwner(x.char) ? "" : x.char, authorName: looksOwner(x.authorName) ? "" : x.authorName };
-        else if (ownerish) ownerTaken = true;
-        const opish = x.is_op === true || (opName && x.char === opName) || looksOp(x.char) || looksOp(x.authorName);
-        if (opish && opTaken) x = { ...x, is_op: false, char: (opName && x.char === opName) || looksOp(x.char) ? "" : x.char, authorName: looksOp(x.authorName) ? "" : x.authorName };
-        else if (opish && !(x.is_owner === true || looksOwner(x.char) || looksOwner(x.authorName))) opTaken = true;
-        if (x.is_owner === true || looksOwner(x.char) || looksOwner(x.authorName)) {
-          // ⚠️层主就是她自己（她在自己开的那层楼里又回了一句）：这条本该是她说的话，丢掉
-          if (resp.type === "me" || resp.id === "me") return null;
-          if (ownerChar) return { authorName: resp.name, authorHandle: resp.handle, authorType: resp.type, authorId: ownerChar.id, content: x.content, isOwner: true, ...toMe, ts: replyBase + replyIndex };
-          return { authorName: ownerName, authorHandle: resp.handle || ownerName, authorType: resp.type || "npc", authorId: resp.id || null, content: x.content, isOwner: true, ...toMe, ts: replyBase + replyIndex };
-        }
-        if (x.is_op === true || (opName && x.char === opName) || looksOp(x.char) || looksOp(x.authorName)) {
-          // ⚠️帖主是她（她自己发的帖）：同上，不许替她开口
-          if (post.authorType === "me") return null;
-          if (oc) return { authorName: post.authorName, authorHandle: post.authorHandle, authorType: post.authorType, authorId: oc.id, content: x.content, isOp: true, ...toMe, ts: replyBase + replyIndex };
-          return { authorName: post.authorName, authorHandle: post.authorHandle || post.authorName, authorType: "npc", authorId: null, content: x.content, isOp: true, ...toMe, ts: replyBase + replyIndex };
-        }
+        // 座位只认一次：第二条 is_owner／is_op 当成别人说的（照它自己的 char／npcId／路人落）
+        if (x.is_owner === true) { if (ownerTaken) x = { ...x, is_owner: false }; else ownerTaken = true; }
+        if (x.is_op === true && x.is_owner !== true) { if (opTaken) x = { ...x, is_op: false }; else opTaken = true; }
+        const who = forumSpeaker(x, { post, floor: respSeat, salt: floorId + ":" + x.content, pool: forumActiveChars() });
+        if (!who) return null;
+        const ts = replyBase + replyIndex;
+        if (who.isOwner || who.isOp) return { ...who, content: forumReplyBody(x.content), ...toMe, ts };
         // 「回复 @谁」：她、或者这层里已经说过话的人（她 2026-09-24）
         const toName = forumValidTo(x.to, [meNow].concat((floor.replies || []).map(y => y && y.authorName)));
-        const _cn = forumCharNamed(forumActiveChars(), x.char || x.authorName, post), cc = _cn && _cn.c;
-        if (cc) { const ci = forumCharIdentity(cc, _cn.alt ? "alt" : x.identity, post.board); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex }; }
-        if (forumHerSpeaks(x, post)) return null;
-        const npc = forumPublicNpcOf(x, post.board, floorId + ":" + x.content);
-        if (npc.her) return null;
-        return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex };
+        return { ...who, content: forumReplyBody(x.content), replyToMe: true, ...(toName ? { toName } : {}), ts };
       });
       // ⚠️上面被丢掉的（以她的名义生成的那些）是 null，绝不能落进状态
-      const keptReps = reps.filter(r => r && !forumIsMine(r));
+      const keptReps = reps.filter(r => r && !forumIsMine(r)).filter((r, j, arr) => !(j > 0 && forumSameAsPrev(r, arr[j - 1])));
       // 同一批里同一熟面孔即使连回两句也只算一次公开碰面，避免生成长度把熟悉度灌高。
       // ⚠️调子取【这一批里他第一条】报的那个：同一个人连回两句，调子按第一句算。
       const toneById = new Map();
