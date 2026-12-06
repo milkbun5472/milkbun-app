@@ -922,8 +922,18 @@
   //      只对语气，不许进正文，也不许把那段聊天本身当成这一篇的情节。
   //   ③ 只有一位有聊天记录时，整篇会偏到TA身上——皇帝没出场就是这么来的。
   //      所以明说：谁有样本，跟谁是主角没有关系。
+  // 跟电台、别册、相机那几样同一份（她 2026-12-06「做成跟电台他们通用的」）：每人最近 12 条跟她的聊天＋此刻心情，走 app.js 的 castVoiceLines；
+  //   上面那三道闸照旧压在后面——她的原话不许从别人嘴里说出来、不许进正文、有没有样本跟谁是主角无关。App 没挂上（单独跑测试）时退回下面老的那一份
   function chatMaterialFor(cpChars) {
     if (!cpChars || !cpChars.length) return "";
+    const cs = cpChars.filter(function (c) { return c && !c.isMe && c.id; });
+    if (cs.length && typeof window !== "undefined" && typeof window.castVoiceLines === "function") {
+      let lines = ""; try { lines = window.castVoiceLines(cs, true, { noBi: true }) || ""; } catch (e) { lines = ""; }
+      if (lines.trim()) return "【声纹样本（只对语气，不是素材，也不是剧情）】" + lines
+        + "\n⚠️上面这些是从【另一个时空的真实聊天】里摘出来的，只用来听清每个人说话的调子和此刻的状态：句子多长、爱用什么词、话停在哪儿。\n"
+        + "⚠️**一句都不许出现在正文里**，也不许把那段聊天本身写成这一篇的情节——这一篇的事情是新发生的。里面她说的话是她本人说的，绝不许放进任何角色嘴里。\n"
+        + "⚠️谁有这几句、谁没有，跟谁是主角**没有关系**：没摘到句子的那一位不许因此变成配角，更不许一场都不出。\n";
+    }
     const blocks = [];
     cpChars.forEach(function (c) {
       if (!c || c.isMe || !c.id) return;                  // 她自己不需要「声纹样本」

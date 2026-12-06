@@ -20461,7 +20461,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   别人只有上面那一行人设，声音就容易被写平、被领头的口吻带走（她 2026-12-01「角色声纹防八股那一套都带上了吧」→ 做吧）。
   //   这里补上：每句话归说话的那个人自己的卡和声纹；平时说外语的照自己的语言说；开着双语的照双语写，没开的照常
   // one：只有一个人也给（电台、别册把 bundle 里整段聊天去掉了，只靠这几句；她 2026-12-05「只有一个人也不要带那么多」）
-  const castVoiceLines = (cs, one) => {
+  // opt.noBi：不带双语那句（同人文是成篇散文，双语只管聊天里的话）
+  const castVoiceLines = (cs, one, opt) => {
     if (!cs || cs.length < (one ? 1 : 2)) return "";
     const lang = cs.map(c => typeof charLangLine === "function" ? charLangLine(c) : "").filter(Boolean).join("");
     const bi = cs.filter(c => typeof probeBiLine === "function" && probeBiLine(c));
@@ -20475,8 +20476,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       return msgs.length || mood ? "〔" + c.name + "〕" + (mood ? "此刻心情：" + mood + "\n" : "") + msgs.join("\n") : "";
     }).filter(Boolean);
     return (recent.length ? "\n【每个人最近跟 " + uN + " 聊到的】\n" + recent.join("\n\n") : "") + "\n【每个人用自己的声音】这一次里每一句话都是说话那个人自己的：照这个人自己的卡、语气、年龄感、话的长短和用词习惯来写，同一个场面不同的人注意到的、说出口的也不一样。" + lang
-      + (bi.length ? probeBiLine(bi[0]) + "（只对开着双语的" + bi.map(c => "「" + c.name + "」").join("") + "说的话这样写，别人照常）" : "");
+      + (bi.length && !(opt && opt.noBi) ? probeBiLine(bi[0]) + "（只对开着双语的" + bi.map(c => "「" + c.name + "」").join("") + "说的话这样写，别人照常）" : "");
   };
+  // 同人文那边（fanfic-core.js，在 App 外面）也走这一份：挂到 window 上
+  window.castVoiceLines = castVoiceLines;
   // ── 相机玩法里每个人穿什么（她 2026-12-01「这些他们的服饰！怎么选的」→ 三样都要）──
   //   写画面那一枪顺手写 wear：入镜的每个人这一张穿什么，再按人送进生图（camApplyWear）。料按玩法分：
   //   daily（漂流相机、真人秀）：角色设置里锁死的拍照服装照穿；没锁的，给此刻穿着和衣柜，配这一张的场合挑
