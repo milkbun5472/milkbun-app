@@ -30134,6 +30134,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 楼中楼正文开头的「回13楼：」「回复 @某某：」（群友 2026-12-06 截图：楼主在 13 楼底下回，正文又写了一遍「回13楼：」）：
   //   楼中楼本来就挂在那层下面、「回复 @谁」另有一格，开头这截是重复的，落地时去掉
   const forumReplyBody = t => String(t || "").replace(/^\s*(?:回复?\s*(?:\d+\s*楼|层主|楼主|@[^\s:：，,]{1,20})|回复\s*[^\s:：，,]{1,20})\s*[:：]\s*/, "") || String(t || "");
+  // 同一个人在一层楼里连着说两句（群友 2026-12-06 截图：同一个小号连着两条「回21楼」，说的还是一个意思）：
+  //   中间没人接他的话，后一条就是模型多写的，丢掉。prev＝这层楼里排在前面的最后一条
+  const forumSameAsPrev = (r, prev) => !!(r && prev && r.authorId && prev.authorId && String(r.authorId) === String(prev.authorId) && r.authorType === prev.authorType);
   const forumSpeaker = (x, o) => {
     const post = o.post, board = (post && post.board) || "日常吧";
     const w = v => String(v || "").trim().toLowerCase();
@@ -30189,7 +30192,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (!rw) return null;
         const { meetTone, ...id } = rw;
         return { ...id, content: forumReplyBody(r.content), ts: base + idx, _to: r.to, ...(meetTone ? { meetTone } : {}) };
-      }).filter(r => r && !forumIsMine(r)).map((r, j, arr) => {
+      }).filter(r => r && !forumIsMine(r)).filter((r, j, arr) => !(j > 0 && forumSameAsPrev(r, arr[j - 1])) && !(j === 0 && forumSameAsPrev(r, own))).map((r, j, arr) => {
         // 「回复 @谁」：只认这层里【在它之前】出现过的人（层主不写——回层主是默认）
         const seen = arr.slice(0, j).map(x => x.authorName).filter(n => n && n !== who.authorName);
         const { _to, ...rest } = r;
@@ -30246,6 +30249,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const buildForumReplyObj = (x, post, floor) => {
     const r0 = buildForumReplyObjBase(x, post, floor), r = typeof forumWithVote === "function" ? forumWithVote(r0, x, post) : r0;
     if (!r || !floor) return r;
+    const reps0 = floor.replies || [];
+    if (forumSameAsPrev(r, reps0.length ? reps0[reps0.length - 1] : floor)) return null;
     const names = (floor.replies || []).map(y => y && y.authorName).filter(n => n && n !== floor.authorName && n !== r.authorName);
     const toName = forumValidTo(x.to, names);
     return toName ? { ...r, toName } : r;
@@ -30573,7 +30578,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const tf = Number(x.reply_to_floor);
         if (Number.isFinite(tf) && tf > 0 && floorByNum.has(tf)) {
           const rep = buildForumReplyObj(x, post, floorByNum.get(tf));
-          if (rep) subInserts.push({ floorId: floorByNum.get(tf).id, reply: rep });
+          if (rep) { subInserts.push({ floorId: floorByNum.get(tf).id, reply: rep }); floorByNum.set(tf, { ...floorByNum.get(tf), replies: (floorByNum.get(tf).replies || []).concat([rep]) }); }   // 同一批里接着往这层塞的，看得见前面刚塞的
         } else newRaw.push(x);
       });
       const start = existing.length + 2;
@@ -31624,7 +31629,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           const tf = Number(x.reply_to_floor);
           if (Number.isFinite(tf) && tf > 0 && floorByNum.has(tf)) {
             const rep = buildForumReplyObj(x, post, floorByNum.get(tf));
-            if (rep) subInserts.push({ floorId: floorByNum.get(tf).id, reply: rep });
+            if (rep) { subInserts.push({ floorId: floorByNum.get(tf).id, reply: rep }); floorByNum.set(tf, { ...floorByNum.get(tf), replies: (floorByNum.get(tf).replies || []).concat([rep]) }); }   // 同一批里接着往这层塞的，看得见前面刚塞的
           } else newRaw.push(x);
         });
         // ⚠️这一波原来写死「直接可见，不再往后铺时间」——那就是【插队】。
@@ -31863,7 +31868,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         return { ...who, content: forumReplyBody(x.content), replyToMe: true, ...(toName ? { toName } : {}), ts };
       });
       // ⚠️上面被丢掉的（以她的名义生成的那些）是 null，绝不能落进状态
-      const keptReps = reps.filter(r => r && !forumIsMine(r));
+      const keptReps = reps.filter(r => r && !forumIsMine(r)).filter((r, j, arr) => !(j > 0 && forumSameAsPrev(r, arr[j - 1])));
       // 同一批里同一熟面孔即使连回两句也只算一次公开碰面，避免生成长度把熟悉度灌高。
       // ⚠️调子取【这一批里他第一条】报的那个：同一个人连回两句，调子按第一句算。
       const toneById = new Map();
