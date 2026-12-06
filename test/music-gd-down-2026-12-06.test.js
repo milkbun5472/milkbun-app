@@ -23,8 +23,9 @@ test('那头挂了：说成「连不上」，不把 Load failed 原样甩给用�
   const e = await api.request(gd, '/cloudsearch?keywords=x').then(() => null, err => err);
   assert.ok(e, '该报错');
   assert.ok(!/load failed/i.test(e.message), '不许原样露出来：' + e.message);
-  assert.match(e.message, /连不上/);
+  assert.match(e.message, /用不了了/);
   assert.match(e.message, /不是你的设置/, '先把人从查自己的网和梯子里拉出来');
+  assert.match(e.message, /配一个自己的接口/, '给出口');
 });
 
 test('等不到回话：说等一下再搜，不说别的', async () => {
