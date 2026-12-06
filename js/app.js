@@ -601,6 +601,9 @@ function App() {
   const [screen, setScreen] = useState("home");
   // 他正在翻她的手机（递手机那一路的录像播放）：{ charId, allow, seen, hidden, script|null }
   const [peekPlay, setPeekPlay] = useState(null);
+  // 「递手机给 TA 翻」那几格藏起来的（window.__peekHide／__peekMask）只在录像真播着的时候算数（群友 2026-12-05：朋友圈只剩自己那条、别人的全没了）：
+  //   原来递手机那一下就挂上，只在播完那一处摘掉——中途没播成、出错、关掉，就一直挂着，朋友圈和聊天列表照着它藏人
+  useEffect(() => { try { window.__peekLive = !!peekPlay; if (!peekPlay) { window.__peekHide = null; window.__peekMask = null; } } catch (e) {} }, [peekPlay]);
   // 递手机录像里点开的那位「日常联系人」（群里 2026-10-18：编出来的人她也要看得到TA翻到了什么）
   const [peekDailyView, setPeekDailyView] = useState(null);
   const [dreamEnterKey, setDreamEnterKey] = useState(null); // 解梦馆 → 梦境：要推开的是哪一场（v62.99 合龙）
