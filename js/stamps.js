@@ -126,17 +126,26 @@
     THUMB_PENDING.set(ref, job); try { return await job; } finally { THUMB_PENDING.delete(ref); }
   }
   window.StampThumbnails = { url: stampThumbUrl, use: (...a) => useStampThumb(...a) };   // use：别处画自己卡面时也走这一份缩略图
+  // 几百个格子共用三个「在不在屏幕上」的监听（她 2026-12-05 卡顿那次顺手）：原来每格各挂三个，几百张就是上千个，滑一下全在算
+  const SHARED_IO = {};
+  function watchVis(margin, node, cb) {
+    if (typeof IntersectionObserver !== "function") { cb(true); return () => {}; }
+    let w = SHARED_IO[margin];
+    if (!w) { const cbs = new Map(); w = SHARED_IO[margin] = { cbs, io: new IntersectionObserver(es => es.forEach(e => { const f = cbs.get(e.target); if (f) f(e.isIntersecting); }), { rootMargin: margin }) }; }
+    w.cbs.set(node, cb); w.io.observe(node);
+    return () => { w.cbs.delete(node); try { w.io.unobserve(node); } catch (e) {} };
+  }
   function useStampThumb(ref) {
     const [url, setUrl] = useState(() => (ref && THUMB_MEM.get(ref)) || null), [near, setNear] = useState(false), [vis, setVis] = useState(false), [keep, setKeep] = useState(false), el = useRef(null);
     useEffect(() => { const n = el.current; if (!n || typeof IntersectionObserver !== "function") { setNear(true); setVis(true); return; }
-      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { setNear(true); io.disconnect(); } }, { rootMargin: "400px" }); io.observe(n);
+      let u1 = null; u1 = watchVis("400px", n, on => { if (on) { setNear(true); if (u1) { u1(); u1 = null; } } });
       // 这一格此刻在不在屏幕上（进出都认）：动起来的卡面只在看得见时放，滑走就收（她 2026-11-28「下滑看其他卡会闪、会闪退」——
       //   原来滑到附近就放、之后一直放着，往下滑得越多，同时转着的视频越多，内存顶穿）
-      const io2 = new IntersectionObserver(es => { const e = es[es.length - 1]; if (e) setVis(e.isIntersecting); }, { rootMargin: "80px" }); io2.observe(n);
+      const u2 = watchVis("80px", n, on => setVis(on));
       // 离屏幕一大截的卡把图放掉（她 2026-11-28：刚打开直接点不会，往下滑多了再点开就闪、声音没了——滑过的图一张张全留在页面上，攒到顶就整页重开）。
       //   上下各留 900 像素：慢慢滑看不出空白；缩略图地址还在内存表里，滑回来立刻挂上
-      const io3 = new IntersectionObserver(es => { const e = es[es.length - 1]; if (e) setKeep(e.isIntersecting); }, { rootMargin: "900px 0px" }); io3.observe(n);
-      return () => { io.disconnect(); io2.disconnect(); io3.disconnect(); }; }, []);
+      const u3 = watchVis("900px 0px", n, on => setKeep(on));
+      return () => { if (u1) u1(); u2(); u3(); }; }, []);
     useEffect(() => { if (!ref) { setUrl(null); return; } if (THUMB_MEM.has(ref)) { setUrl(THUMB_MEM.get(ref)); return; } if (!near) return; let alive = true;
       stampThumbUrl(ref).then(u => { if (alive && u) setUrl(u); }).catch(() => {});
       return () => { alive = false; }; }, [ref, near]);
@@ -810,7 +819,10 @@
   const TIME_ZH = { before: "认识你之前", early: "刚认识那阵子", later1: "一年后", laterN: "几年后" };
   function StampBookApp(props) {
     const t = useTheme();
-    const [pgN, setPgN] = useState(30);   // 卡册分批画（她 2026-12-03「你看看别处有没有同样的问题」）：先画 30，滑到底再接 30
+    // 卡册分批画（她 2026-12-03 起分批；2026-12-05「100 吧，然后可以按钮试试」）：先画 100，底下一颗按钮再摆 100——
+    //   原来滑到底自动接着摆，滑得多了照样越攒越多；换筛选就回到头 100 张
+    const ALBUM_PG = 100;
+    const [pgN, setPgN] = useState(ALBUM_PG);
     const { characters, onBack, onWrite, onDraw, toast, meName } = props;
     const [st, setSt] = useState(() => C().load());
     // 从聊天里点「接受，开打」「再打一把」进来：直接开对局页，带着对手和彩头
@@ -826,6 +838,7 @@
     const [albumChar, setAlbumChar] = useState("all");
     const [albumRar, setAlbumRar] = useState("all");
     const [albumTheme, setAlbumTheme] = useState("all");   // 主题：日常 / 生日 / 你的生日 / IF 各主题
+    useEffect(() => { setPgN(ALBUM_PG); }, [albumChar, albumRar, albumTheme]);   // 换筛选：回到头 100 张
     const [albumPick, setAlbumPick] = useState("");        // 正弹着哪一个下拉：who / rar / theme
     const [week, setWeek] = useState(false);
     const [wkOpen, setWkOpen] = useState("");   // 「他的一周」里展开了哪一天的其他几张   // 他的一周：同一个人写好的 R 每攒够七张，按时间排成一页（第几周）   // 全部 / SSR / SR / R / bad（没写好）
@@ -1273,7 +1286,9 @@
               (() => { const cp = C().CAP[c.rarity] || 30, all = Math.round(cp / 10), on = Math.min(all, Math.floor((c.lv || 1) / 10));
                 return h("div", { "data-wk": "stampstarsmini", style: { fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".1em", color: "#285C4B", lineHeight: 1 } }, Array.from({ length: all }, (_, k) => k < on ? "★" : "☆").join("")); })(),
               h("div", { "data-wk": "stampwho", style: { maxWidth: 92, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "rgba(47,42,34,.62)" } },
-                [ch ? (ch.remark || ch.name) : "", c.kind === "if" ? (c.theme || "IF") : c.kind === "bday" ? "生日" : c.kind === "mybday" ? "你的生日" : c.kind === "anniv" ? "纪念日" : c.kind === "time" ? (c.timeText || TIME_ZH[c.timeAt] || "别的时间") : "日常"].filter(Boolean).join(" · "))); }), album.length > pgN ? h(window.LoadMoreSentinel, { key: "more", onMore: () => setPgN(n => n + 30) }) : null)
+                [ch ? (ch.remark || ch.name) : "", c.kind === "if" ? (c.theme || "IF") : c.kind === "bday" ? "生日" : c.kind === "mybday" ? "你的生日" : c.kind === "anniv" ? "纪念日" : c.kind === "time" ? (c.timeText || TIME_ZH[c.timeAt] || "别的时间") : "日常"].filter(Boolean).join(" · "))); }), album.length > pgN ? h("button", { key: "more", "data-wk": "stampalbummore", onClick: () => setPgN(n => n + ALBUM_PG), className: "active:opacity-60",
+            style: { gridColumn: "1 / -1", justifySelf: "stretch", margin: "6px 0 4px", padding: "11px 0", borderRadius: 12, border: "1px dashed rgba(47,42,34,.25)", background: "transparent", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "rgba(47,42,34,.6)" } },
+            "再摆 " + Math.min(ALBUM_PG, album.length - pgN) + " 张（还有 " + (album.length - pgN) + " 张）") : null)
           : h("div", { style: { padding: "48px 0", textAlign: "center", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "还没有邮票，去寄一封")),
       week ? (() => { const ch = charOf(albumChar); const all = byChar.filter(c => c.rarity === "R" && c.text).sort((x, y) => (x.ts || 0) - (y.ts || 0));
         const ds = weekDays(st, albumChar), weeks = Math.ceil(ds.length / 7), wk = Math.min(weeks, Math.max(1, Number(week) || 1));
