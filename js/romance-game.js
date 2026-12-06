@@ -52,7 +52,7 @@
     }, [s]);
     const push = ls => setLines(x => x.concat(ls.map(l => Object.assign({ at: Date.now() }, l))));
     // TA 带着你俩的近况上场：开局页「注入最近聊天」开着就带最近的聊天，另按这一幕搜 TA 生活里的人和记忆
-    const recent = cfg.injectChat && props.recentChatFor && char ? String(props.recentChatFor(char.id) || "").slice(-1200) : "";
+    const recent = "";   // 关系网和最近聊天都由座位那一份带（K.identity → seatIdentity），这儿不再另拼
     const who0 = K.identity(seat) + K.gNote({ char: char }) + (recent ? "\n【你们最近聊的】" + recent : "");
     const whoFor = q => who0 + (props.lifeFor && char ? String(props.lifeFor(char.id, q) || "") : "");
     const ask = (sys, tag, turn, expect) => K.route(seat, api, K.rules() + sys, [{ role: "user", content: tag === "结局" ? "写吧。" : "亮牌吧。" }], { game: "romance", turnId: s.id + "#" + turn, expect: expect, timeout: 150000, ai: { tag: "恋爱剧本·" + tag } })

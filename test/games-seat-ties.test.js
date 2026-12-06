@@ -9,3 +9,11 @@ test("座位带关系网和最近聊天；出牌提示、随口接话、吐槽�
   assert.match(g, /c\.ties \? "\\n【跟桌上这几位的关系】" \+ c\.ties/);          // seatTalk：吐槽
   for (const f of ["loveletter.js", "chuanhua.js"]) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8"), /【你们最近聊的】/, f + " 别再自己另拼一份最近聊天");
 });
+test("全部小游戏：关系网和最近聊天只走 seatBg 这一份，不再各拼", () => {
+  assert.match(g, /function seatBg\(props, c, seated, n\)/);
+  assert.doesNotMatch(g, /【最近在聊】|近况参考：|（近况：|【你们最近在聊的】/, "还有地方自己拼最近聊天");
+  const dg = fs.readFileSync(path.join(__dirname, "..", "js", "date-game.js"), "utf8");
+  assert.match(dg, /GameShared\.seatBg/);
+  const rg = fs.readFileSync(path.join(__dirname, "..", "js", "romance-game.js"), "utf8");
+  assert.doesNotMatch(rg, /props\.recentChatFor\(char\.id\)/);
+});

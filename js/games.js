@@ -148,6 +148,16 @@
     (seated || []).forEach(function (o) { if (!o || o.id === c.id) return; const r = fmt(rels[c.id + "->" + o.id]) || fmt(rels[o.id + "->" + c.id]); if (r) out.push("TA 和 " + o.name + "：" + r); });
     return out.join("；");
   }
+  // 一个角色上桌带的背景（她 2026-12-05「全部游戏都是」）：关系网（只算同桌的人和她）＋开局页开了「注入最近聊天」时的最近聊天。
+  //   所有小游戏都从这儿拿，别再各拼一份
+  function seatBg(props, c, seated, n) {
+    if (!c) return "";
+    const cfg = props.config || {}, chars = props.characters || [];
+    const sat = seated || (cfg.charIds || []).map(function (id) { return chars.find(function (x) { return String(x.id) === String(id); }); }).filter(Boolean);
+    const ties = seatTies(c, sat);
+    const rc = cfg.injectChat && props.recentChatFor ? String(props.recentChatFor(c.id) || "").slice(-(n || 600)) : "";
+    return (ties ? "\n【跟桌上这几位的关系】" + ties : "") + (rc ? "\n【你和她最近聊的（开局前，只读）】\n" + rc : "");
+  }
   function seatIdentity(p) {
     if (!p || p.isUser) return "";
     const sheet = String(p.persona || (p.char && gameSheet(p.char)) || "").trim();
@@ -1446,7 +1456,7 @@
           const inject = cfg.injectChat && props.recentChatFor;
           const realPlayers = chars.map(function (c) {
             let persona = c.persona || "";
-            if (inject) { const rc = props.recentChatFor(c.id); if (rc) persona += "\n（近况参考：" + rc.slice(-500) + "）"; }
+            persona += seatBg(props, c, chars, 500);
             return { id: c.id, name: c.name, persona: persona, char: c };
           });
           const npcNeed = cfg.npcCount || 0;
@@ -2396,7 +2406,7 @@
           if (!api) { setErrMsg("请先到设置配置 API"); setPhase("error"); return; }
           const chars = (cfg.charIds || []).map(function (id) { return (props.characters || []).find(function (c) { return c.id === id; }); }).filter(Boolean);
           const inject = cfg.injectChat && props.recentChatFor;
-          const realPlayers = chars.map(function (c) { let persona = c.persona || ""; if (inject) { const rc = props.recentChatFor(c.id); if (rc) persona += "\n（近况参考：" + rc.slice(-500) + "）"; } return { id: c.id, name: c.name, persona: persona, char: c }; });
+          const realPlayers = chars.map(function (c) { let persona = (c.persona || "") + seatBg(props, c, chars, 500); return { id: c.id, name: c.name, persona: persona, char: c }; });
           const npcNeed = cfg.npcCount || 0;
           const data = await setupWolf(api, realPlayers, npcNeed);
           const skillOf = {}; (data.skills || []).forEach(function (s) { if (s && s.name) skillOf[s.name] = s.skill || ""; });
@@ -3009,7 +3019,7 @@
     const inject = cfg.injectChat && props.recentChatFor;
     return chars.map(function (c) {
       let persona = c.persona || "";
-      if (inject) { const rc = props.recentChatFor(c.id); if (rc) persona += "\n（近况：" + rc.slice(-400) + "）"; }
+      persona += seatBg(props, c, chars, 400);
       return { name: c.name, persona: persona };
     });
   }
@@ -5667,8 +5677,7 @@
     const r = st.r;
     const push = function (l) { setLines(function (ls) { return ls.concat([Object.assign({ at: Date.now() }, l)]); }); };
     const taSay = function (text) { if (text) push({ id: char && char.id, name: cName, text: String(text).slice(0, 200) }); };
-    const recent = (cfg.injectChat && props.recentChatFor && char) ? String(props.recentChatFor(char.id) || "").slice(-600) : "";
-    const who = "【你是】" + cName + "\n【人设】" + String((char && char.persona) || "（没写）").slice(0, 1600) + (recent ? "\n【你们最近聊的】" + recent : "");
+    const who = "【你是】" + cName + "\n【人设】" + String((char && char.persona) || "（没写）").slice(0, 1600) + seatBg(props, char, null, 600);
     const qaText = function (qs) { return qs.length ? qs.map(function (q, i) { return (i + 1) + ". " + (q.who === "me" ? uName : cName) + "问：" + q.q + " —— " + (q.a || "（还没答）"); }).join("\n") : "（还没问过）"; };
     const said = function () { return lines.slice(-6).map(function (l) { return "· " + (l.me ? uName : l.name || cName) + "：" + l.text; }).join("\n"); };
     const ask = function (sys, tag) { return callRetry(api, gameVoiceRules() + sys, [{ role: "user", content: "轮到你。" }], { tag: tag || "25问" }).then(function (raw) { return extractJSON(raw) || {}; }); };
@@ -5819,7 +5828,7 @@
     const push = function (ls) { setLines(function (x) { return x.concat(ls.map(function (l) { return Object.assign({ at: Date.now() }, l); })); }); };
     // 联想靠的是TA自己的生活（她 2026-10-31：「老张是他人设里的室友，为啥他不知道，说话也很人机」）：
     //   最近聊的一直带（这是两个人对着说话的游戏），再加上TA身边的人和按桌上这几个词搜到的记忆
-    const recent = (props.recentChatFor && char) ? String(props.recentChatFor(char.id) || "").slice(-1200) : "";
+    const recent = (props.recentChatFor && char && !(seat && seat.recent)) ? String(props.recentChatFor(char.id) || "").slice(-1200) : "";   // 座位已经带了（开局开了注入）就不再拼一份
     const lifeOf = function (q) { return props.lifeFor && char ? String(props.lifeFor(char.id, q) || "") : ""; };
     const who0 = seatIdentity(seat) + gNote({ char: char }) + (recent ? "\n【你们最近聊的】" + recent : "");
     const who = who0 + lifeOf(((state.pair || []).join(" ") + " " + (state.talk || []).map(function (x) { return x.text; }).join(" ")).trim());
@@ -6143,9 +6152,8 @@
       snap.current = { me: me ? me.score : 0, ml: me ? me.lines : 0, ta: ta ? ta.score : 0, at: now };
       const sit = "你：" + (me ? me.score + " 分、消了 " + me.lines + " 行、堆了 " + T.stackHeight(me.board) + " 层" : "") + (versus && ta ? "；" + cName + "：" + ta.score + " 分、消了 " + ta.lines + " 行、堆了 " + T.stackHeight(ta.board) + " 层" : "");
       const said = lines.slice(-6).map(function (l) { return "· " + (l.me ? uName : cName) + "：" + l.text; }).join("\n");
-      const recent = (cfg.injectChat && props.recentChatFor) ? String(props.recentChatFor(char.id) || "").slice(-400) : "";
       const sys = gameVoiceRules() + "【场面】" + (coop ? cName + " 跟 " + uName + " 合作玩俄罗斯方块：同一块板子，一人放一块轮着来，一起冲分（你那块是你自己挑的落点）" : versus ? cName + " 跟 " + uName + " 在对战俄罗斯方块，一人一块板子，消多行会往对面塞垃圾行" + (easy ? "（" + cName + "这局让着她）" : "") : uName + " 在玩俄罗斯方块，" + cName + " 坐在旁边看") + "。像真坐在旁边那样，照你们平时的关系和你自己的性子；不一定要点评这盘，问她、逗她、说你自己、扯到别处都行。"
-        + "\n【你是】" + cName + "\n【人设】" + String(char.persona || "（没写）").slice(0, 1400) + (recent ? "\n【你们最近聊的】" + recent : "")
+        + "\n【你是】" + cName + "\n【人设】" + String(char.persona || "（没写）").slice(0, 1400) + seatBg(props, char, null, 400)
         + "\n\n【现在】" + sit + (delta ? "\n【你上次开口到现在】" + delta : "") + "\n" + why + (said ? "\n【刚才说过的】\n" + said + "\n说过的意思别换个说法再说一遍。" : "")
         + (must ? "" : "\n这会儿没什么想说的就不说，say 留空。")
         + "\n\n" + GAME_SAY_FREE + "\n只输出 JSON：{\"say\":[\"一句\"]}";
@@ -6377,8 +6385,7 @@
       lastTalkAt.current = ms.length;
       const lastFew = ms.slice(-6).map(function (m) { return nameOfSide(m.who) + gmkCoord(m.x, m.y); }).join("、");
       const who = talkers.map(function (c) {
-        const recent = (cfg.injectChat && props.recentChatFor) ? String(props.recentChatFor(c.id) || "").slice(-400) : "";
-        return "■ " + c.name + "（执" + (c === char ? sideZh(charSide) : sideZh(botSide)) + "，" + "现在" + PLAY_ZH[level(c === char ? charSide : botSide)] + "下" + "）\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600) + (recent ? "\n【最近在聊】" + recent : "");
+        return "■ " + c.name + "（执" + (c === char ? sideZh(charSide) : sideZh(botSide)) + "，" + "现在" + PLAY_ZH[level(c === char ? charSide : botSide)] + "下" + "）\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600) + seatBg(props, c, talkers, 400);
       }).join("\n\n");
       const scene = spectate
         ? (char2 ? cName + " 和 " + c2Name + " 在下五子棋，" + uName + " 在旁边看" : cName + " 在跟电脑下五子棋，" + uName + " 在旁边看")
@@ -6594,8 +6601,7 @@
       busy.current = true; setTalking(true);
       const said = lines.slice(-8);
       const who = talkers.map(function (c) {
-        const recent = (cfg.injectChat && props.recentChatFor) ? String(props.recentChatFor(c.id) || "").slice(-400) : "";
-        return "■ " + c.name + "（" + o.seatOf(c) + "）\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600) + (recent ? "\n【最近在聊】" + recent : "");
+        return "■ " + c.name + "（" + o.seatOf(c) + "）\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600) + seatBg(props, c, talkers, 400);
       }).join("\n\n");
       const sys = gameVoiceRules() + "【场面】" + o.scene() + "。棋不归你们走，你们只说话：像真坐在棋盘边那样随口说，照你们平时的关系和你自己的性子——下棋是一起玩，不是对峙。"
         + "\n\n" + who + "\n\n【现在】" + o.where()
@@ -7354,10 +7360,10 @@
     }, [phase, turn, word, segs, shown, lines, result, score, history, myStrokes, tries]);
     const persona = function (who) {
       who = who || char;
-      const recent = (cfg.injectChat && props.recentChatFor && who) ? String(props.recentChatFor(who.id) || "").slice(-400) : "";
+      const bg = seatBg(props, who, null, 400);
       // 人设整张读（她 2026-10-22「你画我猜说话不像角色」）：原来只读 persona 一格，写在性格／一句话介绍／背景里的都没进来
       const sheet = who ? String(who.persona || "") : "";   // 入局时已经填成整张（gameSheet）
-      return "你是「" + (who ? who.name : "TA") + "」。\n【你的人设】\n" + String(sheet || "（没写）").slice(0, 2400) + (recent ? "\n【你们最近在聊的】\n" + recent : "")
+      return "你是「" + (who ? who.name : "TA") + "」。\n【你的人设】\n" + String(sheet || "（没写）").slice(0, 2400) + bg
         + "\n画画、猜词都是手上的事；嘴上那句（say）才是你这个人在说话——用你人设里的口气、跟对面这个人的关系说，别说成游戏解说。";
     };
     // 给猜的人「看」画：不发图，把已经画出来的几笔念给 TA（不用识图模型；读坐标会像真人一样猜歪）
@@ -10041,7 +10047,7 @@
     // 你画我猜：一笔画成 svg 线、整幅画写成话、猜没猜中、颜色、自带词库和她生成的那批词（别处摆同一张桌也用这一份）
     draw: { path: drawStrokePath, describe: drawDescribe, hit: drawHit, INK: DRAW_INK, INK_ZH: DRAW_INK_ZH, inkOf: drawInkOf, inkOk: drawInkOk, BUILTIN: DRAW_BUILTIN, pool: drawPool, savePool: saveDrawPool, STROKE_FMT: DRAW_STROKE_FMT,
       parse: drawParse, fromPad: drawFromPad, png: drawPng, rawPng: drawRawPng, Pad: DrawPad, Segs: DrawSegs, InkBar: DrawInkBar, Tape: DrawTape, WordPool: DrawWordPool, PAPER: DRAW_PAPER },
-    voiceRules: gameVoiceRules, call: callRetry, sayFree: GAME_SAY_FREE, sayList: sayList, seatTalk: seatTalk
+    seatBg: seatBg, voiceRules: gameVoiceRules, call: callRetry, sayFree: GAME_SAY_FREE, sayList: sayList, seatTalk: seatTalk
   };
   if (typeof window !== "undefined") window.GameShared = GameShared;
 })();

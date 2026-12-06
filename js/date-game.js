@@ -30,7 +30,7 @@
     const pf = props.profile || {};
     const ctx = props.rules + "\n【你本人】\n" + (char.name || "TA") + "\n" + (char.persona || "") + (typeof charLangLine === "function" ? charLangLine(char) : "")
       + "\n【一起玩的用户】\n" + (pf.name || "你") + "\n" + (pf.persona || pf.bio || "")
-      + (state.config.injectChat && props.recentChatFor ? "\n【开局前最近聊天·只读背景】\n" + props.recentChatFor(char.id) : "");
+      + (root.GameShared && root.GameShared.seatBg ? root.GameShared.seatBg({ config: state.config, characters: props.characters, recentChatFor: props.recentChatFor }, char, [char], 1200) : "");
     const game = "\n你正在玩独立的「各怀心思的约会」。你就是这名玩家，有自己的任务与性格，主动争取想去的地方；怎样藏心思、让步、讨价还价由你自己决定。\n"
       + "【规则】180 分钟、200 枚游戏币，最多四站，不重复逛。同意一处只代表提议，具体走路和活动由游戏结算。奇数站用户做主，偶数站你做主。商量时认真读对方这句话在做什么，用短台词接话。say 像发消息一样，可以拆成一到三句、用换行隔开，一句一个气泡。\n"
       + (state.config.mode === "easy" ? "【放水局】这局你让着对方：好说话，愿意成全对方想去的地方和想做的事，猜任务时也不必太较真。\n" : "")
