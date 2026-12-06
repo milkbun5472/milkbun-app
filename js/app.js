@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.940";
+const APP_VERSION = "v90.944";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -29998,6 +29998,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const FORUM_THREAD_LINE = "楼中楼（replies）是贴吧的精髓：【大约一半的楼】底下要有人接——2~5 条，来自【不同的人】（多是没单独开楼的路人和熟面孔），"
     + "谁来接、怎么接看这一楼说了什么：多数楼是顺着聊、补一句自己的、接个梗、层主回来补一句；真有人不认同，是因为TA对这事本来就有不同看法，说得出为什么，吵起来的楼自然就长了；一句话就说完的楼就让它空着。不是每层都要凑齐附和、反对、歪楼这几样。" + REAL_DISAGREE + "楼层数照上面给的数凑满，不因为楼中楼变多就少开楼。"
     // 回谁得写出来，界面才画得出「回复 @某某」（她 2026-09-24：层主回了楼里某人，看不出是在回谁）
+    + "楼中楼每一条也跟楼层一样，写这个人自己的 authorName 和 handle（角色填 char，熟面孔填 npcId，层主填 is_owner）。"
     + "楼中楼每一条如果是在回【这层楼里的某个人】，就填 to＝那个人在这帖里显示的名字（照抄这层里出现过的那个名字：匿名的就是「匿名用户」，小号就是那个小号网名）；回层主本人就留空。"
     + "正文里 @ 谁，只能 @ 这帖里真出现过的人，别编一个不存在的用户名。";
   // 全部开满（她 2026-09-23：「上限给65535吧，多给点反正也用不了那么多」）——天花板不是花销，中转自己 clamp 到模型上限。
@@ -30136,7 +30137,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const forumReplyBody = t => String(t || "").replace(/^\s*(?:回复?\s*(?:\d+\s*楼|层主|楼主|@[^\s:：，,]{1,20})|回复\s*[^\s:：，,]{1,20})\s*[:：]\s*/, "") || String(t || "");
   // 同一个人在一层楼里连着说两句（群友 2026-12-06 截图：同一个小号连着两条「回21楼」，说的还是一个意思）：
   //   中间没人接他的话，后一条就是模型多写的，丢掉。prev＝这层楼里排在前面的最后一条
-  const forumSameAsPrev = (r, prev) => !!(r && prev && r.authorId && prev.authorId && String(r.authorId) === String(prev.authorId) && r.authorType === prev.authorType);
+  //   回的是两个不同的人（她 2026-12-06「回了这一楼的两条不同的回复」）就都留着：只丢「同一个人、回同一个人」的那条
+  const forumReplyTo = r => String((r && (r.toName || r._to || r.to)) || "").replace(/^@/, "").trim();
+  const forumSameAsPrev = (r, prev) => !!(r && prev && r.authorId && prev.authorId && String(r.authorId) === String(prev.authorId) && r.authorType === prev.authorType && forumReplyTo(r) === forumReplyTo(prev));
+  // 从几个已有的名字里各取一个字拼一个（最多五个名字、五个字）；拼不出两个字或撞了就返回空
+  const forumMixName = (names, salt, bad) => {
+    const pool = [...new Set((names || []).map(v => String(v || "").trim()).filter(v => v && v !== "匿名用户" && v !== "匿名者"))];
+    if (pool.length < 2) return "";
+    const h = Math.abs(forumHash(String(salt))) >>> 0;
+    const pick = pool.map((v, i) => pool[(i + h) % pool.length]).slice(0, Math.min(5, pool.length));
+    const out = pick.map((v, i) => { const cs = Array.from(v); return cs[(h >>> i) % cs.length]; }).join("");
+    return Array.from(out).length >= 2 && !bad(out) && !pool.includes(out) ? out : "";
+  };
   const forumSpeaker = (x, o) => {
     const post = o.post, board = (post && post.board) || "日常吧";
     const w = v => String(v || "").trim().toLowerCase();
@@ -30159,17 +30171,29 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, ...tone };
     }
     if (forumHerSpeaks(x, post)) return null;
+    // 路人的名字只要模型起的（她 2026-12-06「我不喜欢代码起名字」）：没给网名就拿它写的 id 当名字，两样都没给的这条不要，不落「网友xxxx」
+    const hd0 = String(x.handle || x.guestHandle || "").replace(/^@/, "").trim();
+    if (!String(x.authorName || x.guestName || x.name || "").trim() && !x.npcId && !x.npc_id) {
+      // 名字、id 都没写（她 2026-12-06：「从这一楼已有的名字里各取一个字，上限五个字」）：拼出来的还是模型起过的字
+      const mix = hd0 || forumMixName([fl && fl.authorName].concat(o.names || []), String(o.salt) + ":" + String(x.content || ""), v => forumHerNames(post).has(v) || v === (fl && fl.authorName) || v === (post && post.authorName));
+      if (!mix) return null;
+      x = { ...x, authorName: mix };
+    }
     let npc = forumPublicNpcOf(x, board, o.salt);
     if (npc.her) return null;
     const reg = !String(npc.id || "").startsWith("npc_guest_");   // 名单上的熟面孔：id 就是他
     if (reg && fl && npc.id === fl.authorId) return asOwner();
     if (reg && post && npc.id === post.authorId) return asOp();
     const seat = [fl && fl.authorName, post && post.authorName].map(v => String(v || "").trim()).filter(Boolean);
-    // 撞了座位名：换成模型给这人写的 id（她 2026-12-06「我不喜欢代码起名字，我喜欢模型起的有意思」）；id 也撞或没写，才落兜底
+    // 撞了座位名：换成模型起的字（她 2026-12-06「我不喜欢代码起名字，我喜欢模型起的有意思」）
     if (seat.includes(String(npc.name || "").trim())) {
       const hd = String(x.handle || x.guestHandle || "").replace(/^@/, "").trim();
-      const ok = hd && !seat.includes(hd) && !forumHerNames(post).has(hd);
-      npc = forumGuestOf({ ...x, npcId: "", authorName: ok ? hd : "", guestName: ok ? hd : "", name: "", char: "" }, o.salt + ":not-seat");
+      // 先把撞上的那个名字倒过来（她 2026-12-06：「水下的小狗变成狗小的下水，这样能保住全部」）：还是模型起的那几个字，一眼看得出不是同一个号
+      const bad = v => !v || seat.includes(v) || forumHerNames(post).has(v);
+      const rev = Array.from(String(npc.name || "").trim()).reverse().join("");
+      const nm = !bad(rev) && rev !== String(npc.name || "").trim() ? rev : !bad(hd) ? hd : "";
+      if (!nm) return null;   // 倒过来还一样（回文）、id 也撞或没写：实在换不出，才不要这条
+      npc = forumGuestOf({ ...x, npcId: "", authorName: nm, guestName: nm, name: "", char: "" }, o.salt + ":not-seat");
     }
     return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, ...tone };
   };
@@ -30188,7 +30212,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       floor: floorNo, content: x.content, ts: base + idx, likeCount: forumHash((x.content || "") + idx) % 300,
       ...(forumPhotoOf(x) ? { photo: forumPhotoOf(x) } : {}),
       replies: (Array.isArray(x.replies) ? x.replies : []).filter(r => r && r.content).map(r => {
-        const rw = forumSpeaker(r, { post, floor: own, salt: idx + ":reply" });
+        const rw = forumSpeaker(r, { post, floor: own, salt: idx + ":reply", names: (x.replies || []).map(y => y && (y.authorName || y.guestName || y.handle)) });
         if (!rw) return null;
         const { meetTone, ...id } = rw;
         return { ...id, content: forumReplyBody(r.content), ts: base + idx, _to: r.to, ...(meetTone ? { meetTone } : {}) };
@@ -30249,16 +30273,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const buildForumReplyObj = (x, post, floor) => {
     const r0 = buildForumReplyObjBase(x, post, floor), r = typeof forumWithVote === "function" ? forumWithVote(r0, x, post) : r0;
     if (!r || !floor) return r;
-    const reps0 = floor.replies || [];
-    if (reps0.length && forumSameAsPrev(r, reps0[reps0.length - 1])) return null;
     const names = (floor.replies || []).map(y => y && y.authorName).filter(n => n && n !== floor.authorName && n !== r.authorName);
     const toName = forumValidTo(x.to, names);
-    return toName ? { ...r, toName } : r;
+    const out = toName ? { ...r, toName } : r;
+    const reps0 = floor.replies || [];
+    return reps0.length && forumSameAsPrev(out, reps0[reps0.length - 1]) ? null : out;
   };
   const buildForumReplyObjBase = (x, post, floor) => {
     if (!x || !x.content) return null;
     const fl = floor ? { authorName: floor.authorName, authorHandle: floor.authorHandle, authorType: floor.authorType, authorId: floor.authorId, mine: forumIsMine(floor) } : null;
-    const who = forumSpeaker(x, { post, floor: fl, salt: "reply" });
+    const who = forumSpeaker(x, { post, floor: fl, salt: "reply", names: (floor && floor.replies || []).map(y => y && y.authorName) });
     return who ? { ...who, content: forumReplyBody(x.content), ts: Date.now() } : null;
   };
   // 这帖里某个角色的「真实背景」：人设 + 按话题检索到的真实记忆 + 最近真的一起经历过的事。
@@ -31859,7 +31883,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 座位只认一次：第二条 is_owner／is_op 当成别人说的（照它自己的 char／npcId／路人落）
         if (x.is_owner === true) { if (ownerTaken) x = { ...x, is_owner: false }; else ownerTaken = true; }
         if (x.is_op === true && x.is_owner !== true) { if (opTaken) x = { ...x, is_op: false }; else opTaken = true; }
-        const who = forumSpeaker(x, { post, floor: respSeat, salt: floorId + ":" + x.content, pool: forumActiveChars() });
+        const who = forumSpeaker(x, { post, floor: respSeat, salt: floorId + ":" + x.content, pool: forumActiveChars(), names: (floor.replies || []).map(y => y && y.authorName).concat(items.map(y => y && y.authorName)) });
         if (!who) return null;
         const ts = replyBase + replyIndex;
         if (who.isOwner || who.isOp) return { ...who, content: forumReplyBody(x.content), ...toMe, ts };
