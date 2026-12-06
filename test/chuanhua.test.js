@@ -169,3 +169,20 @@ test("接线：架上一类、盒面、桌面颜色、入口、懒加载、存�
   assert.match(manual, /\*\*传画本：\*\*/);
   assert.match(manual, /最离谱的一页/);
 });
+
+// 她 2026-12-05：画的时候也能说话；他们得知道谁的本子转到哪了；翻的时候说的话对得上屏幕上那一页
+test("桌上公开的：传的时候说清谁拿着谁的本子，翻的时候只摆到屏幕上那一页", () => {
+  const C = require("../js/chuanhua-core.js");
+  const st = C.newGame([{ key: "user", name: "她", isUser: true }, { key: "a", name: "阿甲" }, { key: "b", name: "阿乙" }], { words: ["猫", "伞", "钟"] });
+  const v = C.tableView(st, { uName: "她" });
+  assert.match(v, /阿甲 手里是 阿甲 的本子/);
+  assert.doesNotMatch(v, /猫|伞|钟/, "传的时候不许摆词");
+  st.status = "reveal"; st.at = { book: 0, page: 1 };
+  st.books.forEach(b => { while (b.pages.length < 3) b.pages.push({ kind: b.pages.length % 2 ? "guess" : "draw", by: "a", text: "第" + b.pages.length + "页的字", strokes: [] }); });
+  const r = C.tableView(st, { uName: "她" });
+  assert.match(r, /现在正翻着 她 的本子，翻到第 2 \/ 4 页/);
+  assert.match(r, /屏幕上正是这一页/);
+  assert.doesNotMatch(r, /第 3 页/, "没翻到的那几页不许摆");
+  const ui = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "chuanhua.js"), "utf8");
+  assert.match(ui, /kind === "draw" \? bar\(\[sayRow,/);
+});

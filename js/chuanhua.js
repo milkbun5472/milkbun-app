@@ -37,10 +37,7 @@
     }, [state]);
 
     // 边玩边聊：她一开口桌上的人就接（跟牌桌同一个公共的）；只摆翻开了的本子，没翻开的谁也不知道里面写了什么
-    const talking = X.talk(props, state, setState, { on: state.status !== "words", zh: "传画本", ready: false, every: 0, view: function () {
-      if (state.status === "play") return "本子正在传，第 " + (state.round + 1) + " 轮。谁也看不到别人本子里写了什么，每个人只看过自己拿到的那一页。";
-      return state.books.map(function (bk, b) { return C.bookShown(state, b) ? C.bookView(state, b, { uName: uName, describe: describe }) : ""; }).filter(Boolean).join("\n\n") || "还没翻开。";
-    } });
+    const talking = X.talk(props, state, setState, { on: state.status !== "words", zh: "传画本", ready: false, every: 0, view: function () { return C.tableView(state, { uName: uName, describe: describe }); } });
 
     // AI 那几座：这一轮同时动笔，一座一次调用；答不上的那座这一页空着（画）或写「看不出来」（猜）
     useEffect(function () {
@@ -204,8 +201,8 @@
              h("div", { key: "by", style: { textAlign: "center", fontFamily: F_BODY, fontSize: fz(12), color: t.fog, marginTop: 8 } }, nameOf(prev.by) + " 画的，前面写了什么你看不到")];
       return shell([head("第 " + (state.round + 1) + " 轮 · " + (kind === "draw" ? "画" : "猜")), body([top, S.cards.felt(mid, "chuanhua"), log, errLine]),
         done ? bar([sayRow, hint(left.length ? "等他们交了，本子一起往下传" : "往下传…")])
-          : kind === "draw" ? bar([hint("只有下一个人会看到这一页"), h("div", { key: "go", className: "flex gap-2", style: { marginBottom: 8 } }, mainBtn("chsubmit", strokes.length ? "画好了，传下去" : "先画几笔", handIn, !strokes.length))])
-          : bar([hint("写一个词或一句，下一个人照你写的画"), h("div", { key: "go", className: "flex gap-2", style: { marginBottom: 8 } },
+          : kind === "draw" ? bar([sayRow, hint("只有下一个人会看到这一页"), h("div", { key: "go", className: "flex gap-2", style: { marginBottom: 8 } }, mainBtn("chsubmit", strokes.length ? "画好了，传下去" : "先画几笔", handIn, !strokes.length))])
+          : bar([sayRow, hint("写一个词或一句，下一个人照你写的画"), h("div", { key: "go", className: "flex gap-2", style: { marginBottom: 8 } },
               h("input", { "data-wk": "gameinput", "data-part": "chguess", value: guess, maxLength: 40, onChange: function (e) { setGuess(e.target.value); }, onKeyDown: function (e) { if (e.key === "Enter" && !e.isComposing) handIn(); }, placeholder: "这画的是…",
                 style: { flex: 1, minWidth: 0, boxSizing: "border-box", border: "1px solid " + t.line, borderRadius: 999, padding: "9px 13px", background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: fz(13.5), outline: "none" } }),
               h("button", { "data-wk": "chsubmit", onClick: handIn, disabled: !guess.trim(), className: "active:opacity-70", style: { flexShrink: 0, minHeight: 40, padding: "0 15px", borderRadius: 999, border: "1px solid " + t.tint, background: t.tint, color: "#fff", fontFamily: F_BODY, fontSize: fz(13.5), opacity: guess.trim() ? 1 : .45 } }, "传下去"))])], "play");

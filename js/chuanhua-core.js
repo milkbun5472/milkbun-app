@@ -141,6 +141,31 @@
       return "第 " + (i + 1) + " 页 · " + (pg.kind === "word" ? who + " 出的词：「" + pg.text + "」" : pg.kind === "guess" ? who + " 猜：「" + pg.text + "」" : who + " 画的" + (pg.miss || !(pg.strokes || []).length ? "（这页空着，没画出来）" : (o.describe ? "：" + o.describe(pg.strokes || []) : "")));
     }).join("\n");
   }
+  // 桌上大家此刻都看得见的（她 2026-12-05「他们能不能知道现在谁的那本转到哪儿了」「对话对不上」）：
+  //   传的时候：第几轮、谁手里拿着谁的本子、在画还是在猜、交了没——本子里写了什么不摆；
+  //   翻的时候：翻完的那几本整本摆，正在翻的这一本只摆到屏幕上这一页，并说清此刻翻到哪
+  function tableView(st, o) {
+    o = o || {};
+    const n = st.players.length, nm = function (k) { return nameOf(st, k, o.uName); };
+    if (st.status === "play") {
+      const kind = kindAt(st.round) === "draw" ? "画" : "猜";
+      return "本子正在传，第 " + (st.round + 1) + " / " + rounds(st) + " 轮，这一轮大家都在" + kind + "。每个人只看得到自己拿到的那一页，本子里前面写了什么谁也不知道。\n"
+        + st.players.map(function (p, i) { const b = bookFor(n, i, st.round); return "· " + nm(p.key) + " 手里是 " + nm(st.players[st.books[b].owner].key) + " 的本子，" + (doneThisRound(st, i) ? "已经" + kind + "完交了" : "还在" + kind); }).join("\n");
+    }
+    const out = [];
+    st.books.forEach(function (bk, b) {
+      if (bookShown(st, b)) { out.push(bookView(st, b, o)); return; }
+      if (st.status === "reveal" && st.at && st.at.book === b) {
+        const pages = pagesOf(st, b).slice(0, st.at.page + 1), owner = nm(st.players[bk.owner].key);
+        out.push("现在正翻着 " + owner + " 的本子，翻到第 " + (st.at.page + 1) + " / " + pagesOf(st, b).length + " 页，后面几页还没翻开，谁也不知道：\n" + pages.map(function (pg, i) {
+          const who = nm(pg.by);
+          return "第 " + (i + 1) + " 页 · " + (pg.kind === "word" ? who + " 出的词：「" + pg.text + "」" : pg.kind === "guess" ? who + " 猜：「" + pg.text + "」" : who + " 画的" + (pg.miss || !(pg.strokes || []).length ? "（这页空着，没画出来）" : (o.describe ? "：" + o.describe(pg.strokes || []) : "")))
+            + (i === st.at.page ? "　←屏幕上正是这一页" : "");
+        }).join("\n"));
+      }
+    });
+    return out.join("\n\n") || "还没翻开。";
+  }
   // 投票：一次问全桌（AI 那几座）；每页带编号，谁都不能投自己那页
   function votePrompt(st, voters, o) {
     o = o || {};
@@ -176,7 +201,7 @@
     const win = r.top.map(function (id) { const pg = pageAt(st, id); return pg ? nameOf(st, pg.by, uName) + (pg.kind === "guess" ? "猜的「" + pg.text + "」" : "画的那页（" + nameOf(st, st.players[st.books[pg.book].owner].key, uName) + " 那本）") : ""; }).filter(Boolean);
     return "一起玩了一局「传画本」（" + st.players.length + " 个人）：" + books + "。" + (win.length ? "大家投出的最离谱的一页是 " + win.join("、") + "（" + r.max + " 票）。" : "");
   }
-  const api = { clone, holder, bookFor, kindAt, pickWords, newGame, rounds, seen, doneThisRound, waiting, submit, advance, pagesOf, lastPage, step, bookShown, allShown, pageId, pageAt, votable, vote, tally, finish, nameOf, seatPrompt, parsePage, bookView, votePrompt, parseVotes, recap };
+  const api = { clone, holder, bookFor, kindAt, pickWords, newGame, rounds, seen, doneThisRound, waiting, submit, advance, pagesOf, lastPage, step, bookShown, allShown, pageId, pageAt, votable, vote, tally, finish, nameOf, seatPrompt, parsePage, bookView, tableView, votePrompt, parseVotes, recap };
   if (typeof window !== "undefined") window.ChuanhuaCore = api;
   if (typeof module !== "undefined") module.exports = api;
 })();
