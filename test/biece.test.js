@@ -68,5 +68,6 @@ assert.ok(/story: true, noBi: true, tag: "biece"/.test(src("js/app.js")) && /tru
 assert.ok(!/的样子】|meLook|meCloset|每个人最多两处|别借她的衣着/.test(src("js/biece.js")) && !/meLook|meCloset/.test(src("js/app.js").slice(src("js/app.js").indexOf('tag: "biece"') - 3000, src("js/app.js").indexOf('tag: "biece"') + 2000)), "别册不再单开一格强调她的外貌和衣服");
 assert.ok(/【叙述的腔调是你自己的】/.test(src("js/biece.js")) && /别换成一个谁都能用的小说腔/.test(src("js/biece.js")), "别册：叙述也用执笔人自己的声纹");
 { const s = src("js/biece.js"); const k = s.indexOf("【交稿前最后看一眼】"), j = s.indexOf('"【交出来的东西】plan：'); assert.ok(k > 0 && j > k && j - k < 600, "交稿前那张短清单紧挨着交出来的东西"); }
+assert.ok(/不是这一篇要逐条兑现的清单/.test(src("js/biece.js")), "别册：她的人设不逐条兑现");
 console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
