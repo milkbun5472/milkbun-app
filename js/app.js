@@ -30159,8 +30159,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         }
         const _rn = forumCharNamed(characters, r.char || r.authorName, post), rc = _rn && _rn.c;
         if (!rc && forumHerSpeaks(r, post)) return null;
-        const rn = rc ? null : forumPublicNpcOf(r, (post && post.board) || "日常吧", idx + ":reply");
+        let rn = rc ? null : forumPublicNpcOf(r, (post && post.board) || "日常吧", idx + ":reply");
         if (rn && rn.her) return null;
+        // 楼中楼里的路人撞上层主的名字（群友 2026-12-06：2 楼层主底下又冒一个同名的，说的话明显是别人）：没标层主就不是他，换一个路人名
+        const ownName = cc ? identity.authorName : npc.name;
+        if (rn && ownName && String(rn.name || "").trim() === String(ownName).trim()) rn = forumGuestOf({ ...r, npcId: "", authorName: "", guestName: "", name: "", char: "" }, idx + ":reply:not-owner");
         const ri = rc ? forumCharIdentity(rc, _rn.alt ? "alt" : r.identity, (post && post.board) || "日常吧") : null;
         return { authorName: rc ? ri.authorName : rn.name, authorHandle: rc ? ri.authorHandle : rn.handle, authorType: rc ? ri.authorType : "npc", authorId: rc ? rc.id : rn.id, content: r.content, ts: base + idx, _to: r.to, ...(TIE_TONES[r.meetTone] ? { meetTone: r.meetTone } : {}) };
       }).filter(r => r && !forumIsMine(r)).map((r, j, arr) => {
