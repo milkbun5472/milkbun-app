@@ -103,5 +103,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/\\"scene\\"/.test(RS) && /scene: S\(out\.scene\)/.test(RS) && /S\(ep\.scene\) \? "画这一幕：/.test(RS) && /不要画录音间、麦克风/.test(RS) && !/在录音间里对着麦克风/.test(RS), "配图不再每张都对着麦克风：用这一期写下的那一幕，没有就随机取景");
   assert.ok(/playFrom\(i, k\)/.test(RS) && /say\(Math\.max\(0, Math\.min\(items\.length - 1, Number\(from\) \|\| 0\)\)\)/.test(RS) && /"data-wk": "radiosent"/.test(RS), "点哪一句从哪一句念");
   assert.ok(/if \(went\) return; went = true/.test(RS) && /dog = setTimeout\(\(\) => \{ if \(!went && runRef\.current === run\) \{ tp\.stop\(\); go\(\); \} \}/.test(RS) && /songWait\.current === w && autoRef\.current/.test(RS), "某一句声音不回来、歌放不起来，都会自己接着往下，不会卡住");
+  assert.ok(/if \(playing\) stopAll\(\); else playFrom\(cur, sent\);/.test(RS), "暂停再播接着那一句");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

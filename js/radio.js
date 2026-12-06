@@ -599,6 +599,7 @@
       } else if (sg.kind === "song") { runRef.current++; tp.stop(); playIt(); }
       else { runRef.current++; tp.stop(); if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
     };
+    // 暂停再播（她 2026-12-06「暂停了再重新播放又会从那一段刚开始放」）：大播放键接着停下的那一句（sent），不从段头来
     // 点节目单、上一段／下一段、进度条：都是「从这一段开始顺着往下播」（她 2026-12-05「读完了不会跳到下一段」）
     const playFrom = (i, k) => { try { const sp = sfx(); sp && sp.unlock(); } catch (e) {} setAuto(true); autoRef.current = true; playAt(i, k); };
     const pl = props.player || {};
@@ -745,7 +746,7 @@
       h("div", { className: "flex", style: { gap: 3, padding: "14px 22px 0" } }, segs.map((x, i) => h("span", { key: i, onClick: () => playFrom(i), style: { flex: 1, height: 3, borderRadius: 2, background: i < cur ? "rgba(255,255,255,.75)" : i === cur ? "#fff" : "rgba(255,255,255,.2)" } }))),
       h("div", { className: "flex items-center justify-center", style: { gap: 26, padding: "16px 0 6px" } },
         ctl(IcPrev(24), () => playFrom(Math.max(0, cur - 1)), { "data-wk": "radioprev", "aria-label": "上一段" }),
-        ctl(playing ? IcPause(28) : IcPlay(28), () => { if (playing) stopAll(); else playFrom(cur); }, { "data-wk": "radioplayall", "aria-label": playing ? "停" : "播" }, true),
+        ctl(playing ? IcPause(28) : IcPlay(28), () => { if (playing) stopAll(); else playFrom(cur, sent); }, { "data-wk": "radioplayall", "aria-label": playing ? "停" : "播" }, true),
         ctl(IcNext(24), () => playFrom(Math.min(segs.length - 1, cur + 1)), { "data-wk": "radionext", "aria-label": "下一段" })),
       h("div", { className: "flex items-center justify-center", style: { gap: 40, padding: "6px 0 calc(18px + env(safe-area-inset-bottom, 0px))" } },
         myCall ? null : h("button", { "data-wk": "radiocallin", onClick: () => { stopAll(); setList(false); setMyCall({ lines: [], draft: "", busy: false }); }, className: "active:opacity-60", style: { display: "flex", alignItems: "center", gap: 5, fontFamily: F_BODY, fontSize: fs(12.5), color: "#fff" } }, IcPhone(15), "打进去"),
