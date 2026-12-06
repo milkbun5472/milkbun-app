@@ -28,6 +28,10 @@
     { k: "late", zh: "深夜台", desc: "成人台：尺度该多大就多大，不含糊、不写成文艺腔；欲望照主持这个人来。什么时候播都行。" },
     { k: "custom", zh: "自己写", desc: "" }
   ];
+  // 来信来电的话题方向（每期现掷四个）：故意都是普通人日子里的事，跟主持的人设没关系
+  const TOPIC_POOL = ["合租室友", "家里老人", "养的宠物", "搬家", "考试或考证", "刚分手", "暗恋同事", "邻居", "网购和退货", "一次旅行", "兼职或副业", "健身减肥", "做饭翻车", "养植物", "二手交易", "社恐", "学车", "追星", "辞职", "加班", "相亲", "带孩子", "和父母吵架", "老同学重逢", "失眠", "存钱", "一部刚看完的剧", "一本书", "一场演唱会", "游戏里认识的人", "开店", "装修", "生病住院", "毕业", "异地", "第一次独居", "一个小区里的怪事", "换城市", "通勤路上", "小时候的事"];
+  // 跟主持拧着的那一种（每期掷一个）
+  const TWISTS = ["是主持完全不懂、得现学的事", "写信人的看法跟主持正好相反，还很有道理", "写信人过的日子跟主持天差地别", "是来抬杠、挑节目毛病的", "问的事主持其实也没答案", "是一件好笑又尴尬、主持接不太住的事"];
   const KINDS = [{ k: "open", zh: "开场" }, { k: "talk", zh: "串场" }, { k: "letter", zh: "来信" }, { k: "close", zh: "收尾" }];
   const DEF_READ = { kinds: ["open", "talk", "letter", "close"], cap: 0 };   // cap 0＝整段念
   const S = v => String(v == null ? "" : v).trim();
@@ -101,6 +105,12 @@
         "他们不知道主持私下发生过什么，不会拿主持最近的经历、主持和谁的关系、主持跟" + me + "之间的事来问、来套话、来写成「我有个朋友也……」；也不要把这些换个人名、换个场景改写成来信来电。" +
         "上面给的人设、记忆和最近的聊天是让主持说话像他自己，不是这一期的选题：主持自己的事最多在回应时顺口带一句，不当成话题展开。" +
         ((ctx.listenNames || []).length ? "来收听的人打进来、写信来，说的也是他们自己的事和对节目的反应，不替主持把他的近况讲一遍。" : ""),
+      // 话题散开（她 2026-12-06「内容还是很和他本身有关……多元化一点，可以是跟他无关的或者相反的，这样更能看出他们的性格」）：
+      //   性格是在接别人的事时露出来的，不是讲自己。每期现掷几个跟主持八竿子打不着的方向，再掷一种「跟主持拧着」的写信人——掷方向，不给内容
+      ctx.private ? "" : (() => { const pool = TOPIC_POOL.slice(), pick = []; while (pick.length < 4 && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+        const twist = TWISTS[Math.floor(Math.random() * TWISTS.length)];
+        return "【这一期聊点别的】这一期大部分时间不聊主持自己：来信、来电、串场的话题从这几个方向里挑（照这档节目的调性改造，不用全用上）：" + pick.join("、") + "。" +
+          "另外至少有一封信或一通电话" + twist + "。主持的性格从他怎么接这些事里看出来——会不会、懂不懂、同不同意、怎么劝、怎么逗、怎么嘴硬，照他自己的脾气来，可以不认同、可以被问住、可以跑偏，不用每件事都扯回自己身上。"; })(),
       // 署名别老是「形容词的＋名词」（她 2026-12-06「为啥来信或者电话名字都是形容词的xx」）：那是模型给电台听众起名的默认套路，
       //   一期几个全是「失眠的猫」「迷路的鲸」就假了。给的是一排【不同的起名路数】，不给具体名字（给了就照抄）
       ctx.private ? "" : "【写信人、来电人叫什么】真人给电台写信、打电话，署名五花八门：真名或者姓加个称呼、名字缩写或一个字母、网名（有的是一串拼音、有的跟游戏或爱好有关）、照身份说一句（在哪儿上班、读几年级、住哪个区）、干脆匿名或者「老听众」。一期里每个人用的路数不一样；" +
@@ -883,6 +893,6 @@
   const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { TOPIC_POOL, TWISTS, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();

@@ -118,5 +118,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/ctxFor\(hosts\[0\], \{ queryText: topic, loreScope: "creative", loreText: topic \}\), recentChat: "" \}/.test(app) && /retrieveMemories\(memLibRef\.current, c\.id, topic, \{ limit: 3/.test(app), "记忆按节目挑，其他几位主持也各带几条");
   assert.ok(/loreScope: "creative", loreText: topic/.test(app) && /\{ \.\.\.ctxFor\(w, \{ loreScope: "creative"/.test(app) && /别册、电台/.test(src("js/screens-ui.js")), "电台、别册读世界书「故事创作」那一章");
   assert.ok(/【写信人、来电人叫什么】/.test(K.instruction(show, { hosts: [{ name: "A" }] })) && /不要写成「形容词＋的＋名词」/.test(RS), "署名别都是形容词的谁");
+  const i1 = K.instruction(show, { hosts: [{ name: "A" }] });
+  assert.ok(/【这一期聊点别的】/.test(i1) && K.TWISTS.some(x => i1.indexOf(x) >= 0) && !/【这一期聊点别的】/.test(K.instruction(show, { hosts: [{ name: "A" }], private: true })), "话题每期现掷几个跟主持无关的方向，再加一个拧着的");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
