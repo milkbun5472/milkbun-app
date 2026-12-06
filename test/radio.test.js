@@ -120,5 +120,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/【写信人、来电人叫什么】/.test(K.instruction(show, { hosts: [{ name: "A" }] })) && /不要写成「形容词＋的＋名词」/.test(RS), "署名别都是形容词的谁");
   const i1 = K.instruction(show, { hosts: [{ name: "A" }] });
   assert.ok(/【这一期来信来电的人】/.test(i1) && /情绪 正负 -?\d/.test(i1) && /年纪 \d+ 岁上下/.test(K.slotOf()) && !/【这一期来信来电的人】/.test(K.instruction(show, { hosts: [{ name: "A" }], private: true })) && !/TOPIC_POOL/.test(RS), "来信来电的人现掷几根轴，不给题目");
+  const iT = K.instruction(Object.assign({}, show, { type: "talk" }), { hosts: [{ name: "A" }] });
+  assert.ok(/【吐槽脱口秀怎么做】/.test(iT) && /歌 2 首左右/.test(iT) && !/【吐槽脱口秀怎么做】/.test(K.instruction(show, { hosts: [{ name: "A" }] })), "吐槽脱口秀有自己的做法，歌少段子多");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

@@ -38,7 +38,7 @@
   const S = v => String(v == null ? "" : v).trim();
   // 一期多长 → 主持说多少字、几首歌、几封信。念稿一分钟两百来字；歌只放三十来秒就压低接着说，按每首占一分钟算
   const planOf = show => { const m = Math.max(3, Math.min(90, Number(show && show.min) || 0));
-    if (!(show && show.min)) return { words: 2500, songs: 4, letters: 2 };
+    if (!(show && show.min)) return { words: show && show.type === "talk" ? 3000 : 2500, songs: show && show.type === "talk" ? 2 : 4, letters: 2 };
     const songs = Math.max(1, Math.round(m / 5)), words = Math.max(500, Math.round((m - songs) * 210 / 50) * 50);
     return { words, songs, letters: Math.max(1, Math.round(m / 8)) }; };
   const uid = p => (p || "rd_") + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
@@ -71,6 +71,13 @@
       "【这一期电台节目】节目叫「" + (show.name || "无名电台") + "」，由" + hosts + "主持。" + (ctx.hosts && ctx.hosts.length > 1 ? "几位主持一起播：互相接话、打断、拌嘴、配合，各说各的话，口气照各自的人设。" : ""),
       "【节目类型】" + (show.type === "custom" ? S(show.desc) || "主持自己定" : ty.zh + "：" + ty.desc + (S(show.desc) ? "\n另外：" + S(show.desc) : "")),
       show.type === "drama" ? "【情景剧场怎么做】这一期整个是一出广播剧：主持分饰几个角色（who 写主持的名字，text 开头用「〔演某某〕」标出这段演的是谁），声音提示用一句「（门响）」这样的短括号带过，别写成大段旁白。有头有尾。" : "",
+      // 吐槽脱口秀（她 2026-12-06「吐槽脱口秀播的跟普通的一样没有吐槽」）：一行类型说明压不过后面那一整套「开场—串场—放歌—读信」，
+      //   这里把它当成一档喜剧节目单独讲清楚：歌少、段子多，来信是素材不是求助
+      show.type === "talk" ? "【吐槽脱口秀怎么做】这是一档喜剧节目，不是音乐台，也不是情感台：" +
+        "主体是一段一段的吐槽——每段 talk 盯住一个靶子（这一期来信里的事、最近的怪现象、某种人、某个行业、节目自己、搭档、主持自己），先摆出来，再一层层往上推、越说越离谱，最后落一个包袱；" +
+        "几位主持互相拆台、接梗、抢话、补刀，有人捧有人逗；来信来电是送上门的素材，主持拿它开涮，顺手给个歪主意也行，就是别认真安慰、别讲道理。" +
+        "笑点从这几个人自己的脾气和看事情的角度里来，嘴可以毒，但不拿谁的痛处取乐；不要写成「哈哈」「笑死」这种替观众笑的词，也不要每段结尾都升华成一句温情。" +
+        (show.min ? "" : "歌只放 1 到 2 首，当中场换气。") : "",
       show.type === "morning" && !show.min ? "【早安台怎么做】这是早上的短节目：整期主持的话 800 字上下，歌 1 到 2 首，来信最多一封，来电最多一通。" : "",
       // 听力台（她 2026-12-05「连接一起学那边做听力」）：料是她在一起学里正在学的
       show.type === "listen" ? "【听力台怎么做】这一期是给" + (ctx.userName || "她") + "练听力的。" + (ctx.study ? "她在「一起学」里正在学：\n" + ctx.study + "\n" : "她最近没在「一起学」里开课，就挑一门主持自己会、她可能想学的语言。") +
