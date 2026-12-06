@@ -59,6 +59,21 @@
       .then(r => { if (r.ccUnavailable) throw new Error(r.error); return K.json(r.value); });
     const sc = C.current(s), ch = C.chapterOf(s);
     const needMine = C.needDestiny(s, "me");
+    // 单独说一句（她 2026-12-05「恋爱剧本也是要可以单独说话」）：不亮牌，TA 马上接。走公共的 seatTalk——
+    //   人设、关系网、按话题召回的记忆都由那一份带；只摆桌上看得见的（性格条、满意度、这一幕的牌、前几幕亮过的），两个人的底牌一张都不摆
+    const [talking, setTalking] = useState(false);
+    const talkNow = () => {
+      const said = line.trim().slice(0, 120); if (!said || talking || busy) return;
+      setLine(""); push([{ me: true, text: said }]);
+      if (!api && !(seat && seat.engineer)) return;
+      setTalking(true);
+      const scene = "两个人的性格条和满意度（大家都看得见）：\n" + uName + "：" + C.axLine(s.me) + "，满意度 " + s.me.sat + "\n" + cName + "：" + C.axLine(s.ta) + "，满意度 " + s.ta.sat + "\n\n这一幕：" + (sc ? sc.title + "——" + sc.text : "（还没翻）") + "\n\n前几幕：\n" + C.historyText(s, uName);
+      const recentSaid = lines.filter(l => l.text).slice(-6).map(l => ({ name: l.me ? uName : cName, text: l.text }));
+      K.talk(api, [{ name: cName, persona: (seat && seat.persona) || "", ties: seat && seat.ties, recent: seat && seat.recent, key: char && char.id, isNpc: false }], scene,
+        uName + " 没亮牌，单独跟你说了一句：「" + said + "」。接她这句，照你们平时说话的样子，一两句就好；你手里的底牌别说出来。", recentSaid.concat([{ name: uName, text: said }]))
+        .then(rows => { if (!alive.current) return; const mine = (rows || []).filter(r => r && r.text); if (mine.length) push(mine.map(r => ({ id: char && char.id, name: cName, text: String(r.text).slice(0, 200) }))); })
+        .catch(() => {}).finally(() => { if (alive.current) setTalking(false); });
+    };
     const submit = () => {
       if (busy || !sc || pick < 0 || needMine) return;
       if (!api && !(seat && seat.engineer)) { setErr("先在设置里配好线路"); return; }
@@ -139,7 +154,7 @@
           if (l.rn == null) return l;
           const r = s.log.find(x => x.n === l.rn); if (!r) return null;
           return Object.assign({}, l, { node: h(RevealCard, { t: t, r: r, uName: uName, cName: cName }) });
-        }).filter(Boolean), busy: busy, uName: uName, me: { name: uName, avatarImage: pf.avatarImage, color: pf.color }, charOf: () => char, maxHeight: "none", empty: s.status === "play" && !s.log.length ? "一幕一张牌，你和 " + cName + " 各自悄悄选，一起亮" : "" }),
+        }).filter(Boolean), busy: busy || talking, uName: uName, me: { name: uName, avatarImage: pf.avatarImage, color: pf.color }, charOf: () => char, maxHeight: "none", empty: s.status === "play" && !s.log.length ? "一幕一张牌，你和 " + cName + " 各自悄悄选，一起亮" : "" }),
         // 这一幕的牌
         sc ? box({ "data-wk": "romancescene" }, [
           h("div", { key: "c", style: { fontFamily: F_BODY, fontSize: fs(11), color: hot, marginBottom: 4 } }, "第 " + ch.n + " 章 · " + ch.name),
@@ -174,7 +189,8 @@
       h("div", { "data-wk": "romancebar", className: "shrink-0 px-4 pt-2", style: { paddingBottom: COMPOSER_PAD_BOTTOM, borderTop: "1px solid " + t.line, background: t.bg } },
         s.status === "play" ? h("div", { className: "flex gap-2", style: { padding: "6px 0", alignItems: "center" } },
           h("input", { "data-wk": "gameinput", "data-part": "romance", value: line, onChange: e => setLine(e.target.value.slice(0, 120)), onKeyDown: e => { if (e.key === "Enter") submit(); },
-            placeholder: "亮牌时想跟 " + cName + " 说的一句（可不写）", style: { flex: 1, minWidth: 0, minHeight: 42, padding: "9px 11px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: fs(13.5) } }),
+            placeholder: "说一句：点「说」单独说，或者亮牌时一起带上", style: { flex: 1, minWidth: 0, minHeight: 42, padding: "9px 11px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: fs(13.5) } }),
+          btn(talking ? "…" : "说", talkNow, false, !line.trim() || talking || busy, "romancetalk"),
           btn(busy ? "等" + PT("他") + "…" : "亮牌", submit, true, pick < 0 || needMine, "romancesend"))
         : s.status === "reveal" ? h("div", { className: "flex gap-2", style: { padding: "6px 0", alignItems: "center" } },
           h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, cName + " 写这段关系最后成了什么样（一次调用）"),

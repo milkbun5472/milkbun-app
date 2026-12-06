@@ -137,3 +137,10 @@ test("新挂点都是写死的字面量，并且登记在小游戏页；字号�
   // TA 写的心里话、结局标题和正文都过 transShow
   assert.match(comp, /show\(r\.thought\)/); assert.match(comp, /show\(s\.ending\.story\)/); assert.match(comp, /show\(s\.ending\.title\)/);
 });
+test("恋爱剧本能单独说一句，TA 马上接（她 2026-12-05）：走公共的 seatTalk，不摆底牌", () => {
+  const ui = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "romance-game.js"), "utf8");
+  assert.match(ui, /const talkNow = \(\) =>/);
+  assert.match(ui, /K\.talk\(api, \[\{ name: cName/);
+  assert.match(ui, /"romancetalk"/);
+  assert.doesNotMatch(ui.slice(ui.indexOf("const talkNow"), ui.indexOf("const submit")), /traits|deal|destiny/, "单独说话那一枪不许摆底牌");
+});
