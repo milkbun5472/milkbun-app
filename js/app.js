@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.894";
+const APP_VERSION = "v90.905";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -3724,6 +3724,21 @@ function App() {
     if (momNewsCountRef.current >= 0 && n > momNewsCountRef.current && window.Notify) window.Notify.push({ title: "朋友圈", body: "有 " + n + " 条新消息", tag: "mom-news" });
     momNewsCountRef.current = n;
   }, [moments]);
+  // 已经算错的那几条补回来（换主发生在上面那道修之前）：没记面具、但底下点赞评论的角色全都认同一张非主面具——那条就是那张面具发的
+  const momMaskRepaired = useRef(false);
+  useEffect(() => {
+    if (momMaskRepaired.current || !(moments || []).length || !(characters || []).length) return;
+    momMaskRepaired.current = true;
+    const keyOfName = n => { const c = (characters || []).find(x => x && (x.name === n || x.remark === n)); return c ? maskKeyOf(c.id) : null; };
+    const fix = {};
+    (moments || []).forEach(m => {
+      if (!m || !m.mine || m.mask) return;
+      const keys = [...(m.likers || []).map(x => typeof x === "string" ? x : (x && (x.name || x.author)) || ""), ...(m.comments || []).filter(c => c && !c.mine).map(c => c.author)]
+        .map(keyOfName).filter(k => k !== null);
+      if (keys.length && keys.every(k => k && k === keys[0])) fix[m.id] = keys[0];
+    });
+    if (Object.keys(fix).length) pMom(p => p.map(m => m && fix[m.id] ? { ...m, mask: fix[m.id] } : m));
+  }, [moments.length, characters.length]);
   const pMom = u => setMoments(p => {
     let n = flagMomentNews(p, typeof u === "function" ? u(p) : u);
     // 新冒出来的评论记下时刻（她 2026-10-26：内部带时间戳、不显示）：一处兜住所有写评论的入口；
@@ -24599,7 +24614,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   if (typeof window !== "undefined") window.__phoneRealMomentAuthors = char => (phoneMomentsActual(char).realAuthors || []);
   const phoneWechatActual = char => {
     if (!char) return [];
-    const meName = userName(profileFor(char.id));
+    const meProf = profileFor(char.id) || profile, meName = userName(meProf);   // 他认识的是哪张面具的她：名字、头像都照这张（群友 2026-12-06：聊天里是主面具头像，联系人那里是对的）
     const stamp = ts => {
       if (!ts) return "";
       // 照他的钟显示（群里 2026-11-22「时间显示的好像是现实时间，正常应该显示 10 月 31 日晚上」）：开了虚拟时间就换成那边的钟点
@@ -24654,11 +24669,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 房间版的他：跟她那一段取这间房里聊的（群聊照 memberIds 认不到他，自然不带）
     const direct = clean(chatsRef.current[char._roomId && window.ChatRooms ? window.ChatRooms.chatKey(char._realId, char._roomId) : char.id]);
     if (direct.length) {
-      const messages = direct.map(m => ({ from: m.role === "user" ? meName : char.name, avatarImage: m.role === "user" ? profile.avatarImage : char.avatarImage, text: String(m.content || "[照片] " + (m.desc || "")), ts: m.ts || 0, ...(richOf(m) || {}) }));
+      const messages = direct.map(m => ({ from: m.role === "user" ? meName : char.name, avatarImage: m.role === "user" ? meProf.avatarImage : char.avatarImage, text: String(m.content || "[照片] " + (m.desc || "")), ts: m.ts || 0, ...(richOf(m) || {}) }));
       const last = messages[messages.length - 1];
       // 删着好友（她 2026-11-08）：他手机上跟她那段的最后一行灰字，跟真微信一样
       if (friendCut(char.id)) { const _b = blocksRef.current[char.id] || {}; messages.push({ kind: "sysline", from: "", text: _b.deleted ? "对方已将你删除" : "你已删除对方", ts: Date.now() }); }
-      sessions.push({ id: "actual:private:" + char.id, type: "private", name: meName, avatarImage: char.myChatAvatar || profile.avatarImage, time: stamp(last.ts), _ts: typeof vclockMap === "function" ? vclockMap(last.ts, char && char.id) : last.ts, last: last.text, ts: last.ts, messages });   // 情头给你的那张跟着进他手机
+      sessions.push({ id: "actual:private:" + char.id, type: "private", name: meName, avatarImage: char.myChatAvatar || meProf.avatarImage, time: stamp(last.ts), _ts: typeof vclockMap === "function" ? vclockMap(last.ts, char && char.id) : last.ts, last: last.text, ts: last.ts, messages });   // 情头给你的那张跟着进他手机
     }
     for (const group of groups) {
       const memberIds = group.memberIds || [];
@@ -24680,7 +24695,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           from = m.senderName || (sender && sender.name) || char.name;
         }
         const sender = m.role === "user" ? null : characters.find(c => c.id === m.senderId);
-        return { from, avatarImage: m.role === "user" ? profile.avatarImage : sender && sender.avatarImage, text: String(m.content || "[照片] " + (m.desc || "")), ts: m.ts || 0, ...(richOf(m) || {}) };
+        return { from, avatarImage: m.role === "user" ? meProf.avatarImage : sender && sender.avatarImage, text: String(m.content || "[照片] " + (m.desc || "")), ts: m.ts || 0, ...(richOf(m) || {}) };
       });
       const last = messages[messages.length - 1];
       // 这个群里【除他以外】的真人。两个地方要用：群头像的兜底，和下面 phoneTakenNames 的避重名单。
@@ -28667,6 +28682,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   发的人说了就照他说的；没说（旧数据、贴吧）才退回去猜。
   const drawFromDesc = async (char, desc, whoSaid) => {
     const who = char || { name: "", persona: "" };
+    // 画面里写着她也在（群友 2026-12-06「朋友圈明确写了两人名字，要么他单人，要么出现另一个女生」）：原来这一路只会画他一个人或空景，
+    //   合照那一档根本没有，于是她被画成路人。照聊天发照片、限时动态同一套：认得出她在画面里、两边都有脸，就拍合照，两张参考照一起送
+    if (char && whoSaid !== "none" && whoSaid !== "part" && typeof duoFacesOk === "function" && duoFacesOk(char) && typeof photoDuoSaid === "function"
+      && photoDuoSaid(desc, userName((typeof meOf === "function" && meOf(char.id)) || profileFor(char.id) || profile))) {
+      const meP0 = typeof meOf === "function" ? meOf(char.id) : null, me = typeof photoMe === "function" ? photoMe(userName(profileFor(char.id)), char.id) : undefined;
+      const o0 = await generateSelfieImage(buildPhotoPrompt(char, desc, states[char.id] || {}, { kind: "duo", me, closet: closetTextFor(char.id) }), [char.refPhoto, meP0 && meP0.refPhoto].filter(Boolean), { size: "1024x1536" });
+      let r0 = null;
+      if (o0 && o0.blob) r0 = await imgToVault(await blobToDataUrl(o0.blob));
+      else if (o0 && o0.url) { const b = await fetch(o0.url).then(r => r.blob()).catch(() => null); if (b && b.size) r0 = await imgToVault(await blobToDataUrl(b)); }
+      if (r0 && isImgRef(r0)) return r0;
+    }
     const kind = whoSaid === "none" ? "view" : whoSaid === "part" ? "part" : whoSaid === "self" ? "" : noFaceKindFor(desc, who.name);
     const noFace = !char || !!kind || !(char.appearance || char.refPhoto);
     // 没角色卡的人出镜（片刻里网友的视频）：画那个普通人，不走「一个人都没有」的空景
@@ -43163,6 +43189,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         maskWalletsRef.current = mw; setMaskWallets(mw); saveJSON("x_maskWallets", mw);
         walletRef.current = incoming; setWallet(incoming); saveJSON("x_wallet", incoming);
       }
+      // 朋友圈里「主面具发的」那几条原来不记面具（mask 空＝主面具）——换主以后它们就算到新的主面具头上了，
+      //   新主面具那边的人一下子全看得见（群友 2026-12-06：面具 1 发的朋友圈，绑面具 2 的赵看到了，还去浏览器搜）。
+      //   换主这一下先给它们记上原来那张主面具的 id；新主面具自己名下那几条（mask＝id）换成空，照旧算「主面具发的」
+      pMom(p => p.map(m => !m || !m.mine ? m : !m.mask ? { ...m, mask: keepId } : m.mask === id ? { ...m, mask: undefined } : m));
       setProfile(next); saveJSON("x_profile", next);
       maskPrimaryRef.current = id; setMaskPrimary(id); saveJSON("x_maskPrimary", id);
       toast("「" + (m.name || "这张") + "」现在是主面具了");

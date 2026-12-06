@@ -25,11 +25,21 @@ const MusicSource = (() => {
       const timer = setTimeout(() => controller.abort(), 15000);
       try {
         const r = await fetch(GD + "?" + key, { credentials: "omit", referrerPolicy: "no-referrer", signal: controller.signal });
-        if (!r.ok) throw new Error(r.status === 429 ? "GD 音乐请求限流，请稍后再试" : "GD 音乐暂时不可用（" + r.status + "）");
+        // 那头关了以后回的是 503 / 401，这两种都不是「等一会儿就好」，一律照实说（她 2026-12-06）。
+        if (!r.ok) throw new Error(r.status === 429 ? "音乐源这会儿请求太多，等几分钟再搜" : "试用音乐源已经用不了了：对方 2026-12 把公开接口关了，不是你的设置，也不会自己好。去右上角齿轮里配一个自己的接口就能接着搜");
         const value = await r.json();
         if (cache.size > 150) cache.clear();
         cache.set(key, { value, until: now + (params.types === "url" ? 60000 : 300000) });
         return value;
+      } catch (e) {
+        // 她 2026-12-06 实测：那头自己挂着（nginx 回 503），用的人看到的却是光秃秃一句
+        //   「Load failed」，于是全在查自己的网和梯子。原因是错误页不带跨域那几个头，
+        //   浏览器在我们读到状态码之前就把回应挡了，上面那句 r.ok 根本轮不到。
+        //   所以这一类一律说成「那头这会儿连不上」，别让人去翻自己的设置。
+        if (e && e.name === "AbortError") throw new Error("音乐源这会儿没回话，等一下再搜");
+        if (/load failed|failed to fetch|network\s*error|networkerror/i.test(String((e && e.message) || e)))
+          throw new Error("试用音乐源已经用不了了：对方 2026-12 把公开接口关了，不是你的设置，也不会自己好。去右上角齿轮里配一个自己的接口就能接着搜");
+        throw e;
       } finally { clearTimeout(timer); }
     })();
     pending.set(key, task);

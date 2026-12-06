@@ -4206,6 +4206,9 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
       cat === c.key ? h("span", { "data-wk": "shopcatbar", style: { position: "absolute", left: "50%", bottom: 0, width: 18, height: 3, marginLeft: -9, borderRadius: 2, background: MSHOP.orange } }) : null)));
 
   // ---------- 首页：商品流 ----------
+  // 生过／传过图的商品，外面那几格小图也用这张（群友 2026-12-06「购物生出来的图只有点进去有，外面没有」）——跟外卖菜单、详情页同一个 GoodsPic
+  const goodsPic = name => goodsImgOf && goodsImgOf(name) ? h(GoodsPic, { imgKey: goodsImgOf(name), style: { position: "absolute", inset: 0, width: "100%", height: "100%", borderRadius: "inherit" } }) : null;
+  const hasPic = name => !!(goodsImgOf && goodsImgOf(name));
   const homeView = h("div", { "data-wk": "shophome", className: "flex-1 flex flex-col min-h-0" }, topBar, catRow,
     h("div", { "data-wk": "shopgridscroll", className: "flex-1 overflow-y-auto px-2.5 py-2.5", style: { background: MSHOP.bg } },
       list.length === 0
@@ -4218,7 +4221,8 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
               return h("button", { "data-wk": "shopcard", key: it.uid, onClick: () => setDetail(it), className: "text-left active:opacity-85", style: { background: MSHOP.card, borderRadius: 12, overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,.06)", WebkitTapHighlightColor: "transparent" } },
                 // 图位：没有真图就别假装有图。一块从名字认出来的品类色 + 右下角的品类标。
                 toneSwatch(c, { height: 112 }, h(React.Fragment, null,
-                  c.word ? h("div", { "data-wk": "shopcardtag", style: { position: "absolute", right: 7, bottom: 7, padding: "2px 7px", borderRadius: 999, background: "rgba(255,255,255,.82)", fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: c.ink } }, (typeof transShow === "function" ? transShow(c.word) : c.word)) : null,
+                  goodsPic(it.name),
+                  c.word && !hasPic(it.name) ? h("div", { "data-wk": "shopcardtag", style: { position: "absolute", right: 7, bottom: 7, padding: "2px 7px", borderRadius: 999, background: "rgba(255,255,255,.82)", fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: c.ink } }, (typeof transShow === "function" ? transShow(c.word) : c.word)) : null,
                   onToggleWish ? h("button", { "data-wk": "shopwishbtn", "data-part": "card", "data-on": inWish(it) ? "1" : "0",
                     onClick: e => { e.stopPropagation(); onToggleWish(it); },
                     "aria-label": inWish(it) ? "不想要了" : "想要",
@@ -4270,8 +4274,8 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
               h("button", { "data-wk": "shopcartcheck", onClick: () => toggleSel(it.uid), "aria-label": "选中", className: "shrink-0 active:opacity-60", style: { width: 21, height: 21, borderRadius: 999, border: "1.5px solid " + (on ? MSHOP.orange : "#d6d6de"), background: on ? MSHOP.orange : "transparent", display: "flex", alignItems: "center", justifyContent: "center" } }, on ? h(ICheck, { size: 12, color: "#fff" }) : null),
               // 缩略图位：和商品流那边同一套品类色，一眼认得出是同一件东西
               // 点缩略图／名字进详情（群友 2026-10-09：加了购物车、首页又刷掉了，就再也发不了给角色）
-              h("div", { "data-wk": "shopcartthumb", onClick: () => setDetail(Object.assign({}, it, { _fromCart: true })), role: "button", className: "shrink-0 relative active:opacity-80", style: { width: 54, height: 54, borderRadius: 9, background: "linear-gradient(150deg," + c.light + "," + c.base + " 60%," + c.dark + ")" } },
-                c.word ? h("span", { style: { position: "absolute", left: 0, right: 0, bottom: 4, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: "rgba(255,255,255,.92)" } }, (typeof transShow === "function" ? transShow(c.word) : c.word)) : null),
+              h("div", { "data-wk": "shopcartthumb", onClick: () => setDetail(Object.assign({}, it, { _fromCart: true })), role: "button", className: "shrink-0 relative active:opacity-80", style: { width: 54, height: 54, borderRadius: 9, overflow: "hidden", background: "linear-gradient(150deg," + c.light + "," + c.base + " 60%," + c.dark + ")" } },
+                goodsPic(it.name), c.word && !hasPic(it.name) ? h("span", { style: { position: "absolute", left: 0, right: 0, bottom: 4, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: "rgba(255,255,255,.92)" } }, (typeof transShow === "function" ? transShow(c.word) : c.word)) : null),
               h("div", { className: "flex-1 min-w-0", onClick: () => setDetail(Object.assign({}, it, { _fromCart: true })), role: "button" },
                 h("div", { "data-wk": "shopcartname", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: MSHOP.ink, lineHeight: 1.4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, it.name),
                 h("div", { className: "flex items-center justify-between", style: { gap: 8, marginTop: 4 } },
@@ -4348,7 +4352,7 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
         h("div", { style: { marginBottom: 18 } }, wishList.map((w, wi) => {
           const c = shopTone(w, wi);
           return h("div", { "data-wk": "shopwishrow", key: w.uid || wi, className: "flex items-center gap-3", style: { background: MSHOP.card, borderRadius: 11, padding: "9px 11px", marginBottom: 8, boxShadow: "0 1px 3px rgba(0,0,0,.05)" } },
-            h("div", { "data-wk": "shopwishthumb", className: "shrink-0", style: { width: 38, height: 38, borderRadius: 8, background: "linear-gradient(150deg," + c.light + "," + c.base + " 60%," + c.dark + ")" } }),
+            h("div", { "data-wk": "shopwishthumb", className: "shrink-0", style: { position: "relative", overflow: "hidden", width: 38, height: 38, borderRadius: 8, background: "linear-gradient(150deg," + c.light + "," + c.base + " 60%," + c.dark + ")" } }, goodsPic(w.name)),
             h("div", { className: "flex-1 min-w-0" },
               h("div", { "data-wk": "shopwishname", className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: MSHOP.ink } }, w.name),
               Number(w.price) ? h("div", { "data-wk": "shopwishprice", style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", fontWeight: 700, color: MSHOP.price, marginTop: 2 } }, "¥" + w.price) : null),
@@ -4387,8 +4391,9 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
                 const st = typeof dreamStage === "function" ? dreamStage(it, Date.now()) : "keep";
                 return h("button", { "data-wk": "shopinvtile", "data-on": it.onMe ? "1" : "0", key: it.id || i, onClick: () => setInvItem(it), className: "text-left active:opacity-70 block w-full",
                   style: { background: MSHOP.card, borderRadius: 10, overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,.05)", opacity: st === "fading" ? .45 : 1 } },
-                  h("div", { "data-wk": "shopinvthumb", style: { position: "relative", height: 56, background: "linear-gradient(150deg," + c.light + "," + c.base + " 60%," + c.dark + ")" } },
-                    c.word ? h("span", { style: { position: "absolute", right: 5, bottom: 4, fontFamily: F_BODY, fontSize: "calc(8.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.9)" } }, (typeof transShow === "function" ? transShow(c.word) : c.word)) : null,
+                  h("div", { "data-wk": "shopinvthumb", style: { position: "relative", overflow: "hidden", height: 56, background: "linear-gradient(150deg," + c.light + "," + c.base + " 60%," + c.dark + ")" } },
+                    goodsPic(it.name),
+                    c.word && !hasPic(it.name) ? h("span", { style: { position: "absolute", right: 5, bottom: 4, fontFamily: F_BODY, fontSize: "calc(8.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.9)" } }, (typeof transShow === "function" ? transShow(c.word) : c.word)) : null,
                     it.qty > 1 ? h("span", { "data-wk": "shopinvqty", style: { position: "absolute", left: 5, top: 5, padding: "0 5px", borderRadius: 999, background: "rgba(0,0,0,.32)", fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", lineHeight: "15px", color: "#fff" } }, "×" + it.qty) : null,
                     it.onMe ? h("span", { "data-wk": "shopinvonme", style: { position: "absolute", left: 5, top: 5, padding: "0 6px", borderRadius: 999, background: "rgba(255,80,0,.9)", fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", lineHeight: "15px", color: "#fff" } }, "带着") : null),
                   h("div", { style: { padding: "6px 7px 8px" } },

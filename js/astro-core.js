@@ -469,12 +469,20 @@
   // ── 今日签（第 3 条）：TA 替她抽一张签。手动（星测里点）和自动（TA 每天早上自己发）用同一份提示词 ──
   const SIGN_SCHEMA = "{\"title\":\"签名，四到八个字\",\"text\":\"写在签上的话，一两句\"}";
   // char：抽签的那个人。他开着「外语消息自带中译」的话，签名和签上的话也写成「原文 | 中文」（群里 2026-11-04：日文角色的签只有日文）
+  // 幸运数字今天怎么用（她 2026-12-06「今日签又在幸运数字 x，亲 x 口了」）：只说「可以当时间、日子……」是一张菜单，模型每次挑同一样。
+  //   改成掷一个用法给他（按日子和人换），怎么接还是他的事；掷到「不提」就这张签不写数字（规则：掷轴不掷答案）
+  const LUCKY_USES = ["把它读成一个钟点", "把它读成一个日子（几号、或者还有几天）", "把它读成一个座位号、门牌号或车次", "把它读成一样小东西的个数（吃的、用的、路上看见的）", "把它读成一段路、一首歌或一页书的序号", "这张签不提这个数字"];
+  function luckyUse(char) {
+    const d = new Date(), seed = String((char && char.id) || "") + ":" + d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+    let h = 0; for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    return "幸运数字是运势上的一个号码。今天这张签里，" + LUCKY_USES[h % LUCKY_USES.length] + "；具体怎么写、当不当真照你这个人来。";
+  }
   function signInstruction(meName, facts, char) {
     const bi = char && typeof window !== "undefined" && window.__charBiOn && window.__charBiOn(char.id) && typeof bilingualRule === "function";
     // 幸运数字照给（她 2026-11-30「我喜欢让他看到数字」），只是说清它是什么：原来每个人都拿它写「抱够四次」「亲三下」——
     //   它是运势上的一个号码，怎么用、用不用都随他
     return "你替" + meName + "抽一张今天的签。下面是按她的星座和今天的日子算出来的（不是你编的）：\n" + facts + "\n"
-      + "幸运数字是运势上的一个号码：可以把它当成一个时间、一个日子、一个门牌座位号、一样东西的个数，或者干脆不提，照你这个人会怎么看它来。\n"
+      + luckyUse(char) + "\n"
       + "签上写什么、怎么写、当不当真，全由你这个人决定——可以照着运势写，也可以完全不信、写你自己想对她说的。title 是签名，text 是签上的话。"
       + (bi ? "\n" + bilingualRule(char.name, typeof hanLangOf === "function" && hanLangOf(char)) + "签上也照这个：title、text 是外语的话，各自写成「原文 | 中文」。" : "");
   }
