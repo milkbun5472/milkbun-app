@@ -45,6 +45,9 @@
   // 排版（她 2026-12-06）：居中的「小册子」，或者像一页印出来的书——顶上一行书眉、标题靠左、by 谁、一道短线、两端对齐、末尾署名
   const LAYOUTS = [{ k: "plain", zh: "小册子" }, { k: "book", zh: "书页" }];
   const S = v => String(v == null ? "" : v).trim();
+  // 换行被写成了字面的「\n」（她 2026-12-06 贴的顾朝那篇：段与段之间是一串「\n\n」）：模型把 JSON 转义多转了一层。
+  //   存之前还原成真换行；已经存下的老篇读的时候也还原
+  const unesc = v => String(v || "").replace(/\\r\\n|\\n/g, "\n").replace(/\\t/g, " ");
   // 人称：TA 和你各是第几人称（1 我／2 你／3 他她）。旧稿只有 pov，照它折算
   const personsOf = st => {
     let ta = Number(st && st.taP), me = Number(st && st.meP);
@@ -182,9 +185,9 @@
     const list = load(); save(list.some(x => x.id === id) ? list.map(x => x.id === id ? base : x) : [base].concat(list));
     try {
       const d = await gen(base, instruction);
-      const body = S(d && d.body);
+      const body = unesc(S(d && d.body));
       if (!body) throw new Error("这次没写出东西来，再试一次");
-      patchOne(id, () => ({ status: "done", title: S(d.title).slice(0, 40) || "无题", body, gist: S(d.gist).slice(0, 80), plan: S(d.plan).slice(0, 1500), doneTs: Date.now() }));
+      patchOne(id, () => ({ status: "done", title: S(d.title).slice(0, 40) || "无题", body, gist: S(d.gist).slice(0, 80), plan: unesc(S(d.plan)).slice(0, 1500), doneTs: Date.now() }));
       if (onDone) onDone(Object.assign({}, base, load().find(x => x.id === id) || {}));
       return true;
     } catch (e) {
@@ -414,7 +417,7 @@
     useEffect(() => { ensureFont(cfg.font); }, [cfg.font]);
     const nm = writer ? writer.name : "TA";
     const redo = () => write(Object.assign({}, st, { title: "", body: "", gist: "", plan: "" }), props.gen, done => { if (done.memId && props.onRemember) props.onRemember(done); });
-    const paras = String(st.body || "").split(/\n\s*\n|\n/).map(S).filter(Boolean);
+    const paras = unesc(String(st.body || "")).split(/\n\s*\n|\n/).map(S).filter(Boolean);
     const link = (lb, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(13), color: col || P.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: P.fog } }, wkp), lb);
     const chip = (on, lb, onClick, wkp, st2) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: Object.assign({ flexShrink: 0, minHeight: 34, padding: "0 4px", fontSize: fs(13), color: on ? P.ink : P.fog, borderBottom: "2px solid " + (on ? P.ink : "transparent") }, st2) }, wkp), lb);
     const body = stack ? { fontFamily: stack } : { fontFamily: F_BODY };
@@ -472,6 +475,6 @@
             link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : P.fog)) : null)));
   }
 
-  window.BieceKit = { drawCover, personsOf, clampLen, KEY, CFG, load, save, patchOne, cfgOf, setCfg, styleText, instruction, write, SCHEMA, PROMPT_MAX, PAPERS };
+  window.BieceKit = { unesc, drawCover, personsOf, clampLen, KEY, CFG, load, save, patchOne, cfgOf, setCfg, styleText, instruction, write, SCHEMA, PROMPT_MAX, PAPERS };
   window.BieceApp = Biece;
 })();
