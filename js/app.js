@@ -30171,12 +30171,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (reg && fl && npc.id === fl.authorId) return asOwner();
     if (reg && post && npc.id === post.authorId) return asOp();
     const seat = [fl && fl.authorName, post && post.authorName].map(v => String(v || "").trim()).filter(Boolean);
-    // 撞了座位名：换成模型给这人写的 id（她 2026-12-06「我不喜欢代码起名字，我喜欢模型起的有意思」）；id 也撞或没写，才落兜底
+    // 撞了座位名：换成模型起的字（她 2026-12-06「我不喜欢代码起名字，我喜欢模型起的有意思」）
     if (seat.includes(String(npc.name || "").trim())) {
       const hd = String(x.handle || x.guestHandle || "").replace(/^@/, "").trim();
-      const ok = hd && !seat.includes(hd) && !forumHerNames(post).has(hd);
-      if (!ok) return null;   // 换不出模型起的名字，就不要这条
-      npc = forumGuestOf({ ...x, npcId: "", authorName: hd, guestName: hd, name: "", char: "" }, o.salt + ":not-seat");
+      // 先把撞上的那个名字倒过来（她 2026-12-06：「水下的小狗变成狗小的下水，这样能保住全部」）：还是模型起的那几个字，一眼看得出不是同一个号
+      const bad = v => !v || seat.includes(v) || forumHerNames(post).has(v);
+      const rev = Array.from(String(npc.name || "").trim()).reverse().join("");
+      const nm = !bad(rev) && rev !== String(npc.name || "").trim() ? rev : !bad(hd) ? hd : "";
+      if (!nm) return null;   // 倒过来还一样（回文）、id 也撞或没写：实在换不出，才不要这条
+      npc = forumGuestOf({ ...x, npcId: "", authorName: nm, guestName: nm, name: "", char: "" }, o.salt + ":not-seat");
     }
     return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, ...tone };
   };

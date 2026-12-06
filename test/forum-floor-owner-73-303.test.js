@@ -28,11 +28,11 @@ const r = box.buildForumReplyObj({ authorName: "层主", content: "嗯" }, post,
 assert.strictEqual(r.authorName, "沙发不是我的"); assert.strictEqual(r.isOwner, true);
 assert.strictEqual(box.buildForumReplyObj({ authorName: "路人甲", content: "嗯" }, post, myFloor).authorName, "路人甲", "别的路人照常");
 // 2026-12-06 座位制：没标层主、只是名字撞上层主的路人，换一个名字，不顶层主的号
-assert.strictEqual(box.buildForumReplyObj({ authorName: "沙发不是我的", content: "原来如此" }, post, npcFloor), null, "撞名又没给 id：不落代码名，整条不要");
+assert.strictEqual(box.buildForumReplyObj({ authorName: "沙发不是我的", content: "原来如此" }, post, npcFloor).authorName, "的我是不发沙", "撞名：倒过来，整条留着");
 assert.strictEqual(box.buildForumReplyObj({ content: "没署名" }, post, npcFloor), null, "名字、id 都没给：不要");
 assert.strictEqual(box.buildForumReplyObj({ handle: "@夜里吃泡面", content: "只给了 id" }, post, npcFloor).authorName, "夜里吃泡面");
 // 换上的是模型给他写的那个 id，不是代码现编的名字（她 2026-12-06）
-assert.strictEqual(box.buildForumReplyObj({ authorName: "沙发不是我的", handle: "@半杯凉白开", content: "嗯" }, post, npcFloor).authorName, "半杯凉白开");
+assert.strictEqual(box.buildForumReplyObj({ authorName: "沙发不是我的", handle: "@半杯凉白开", content: "嗯" }, post, npcFloor).authorName, "的我是不发沙", "倒过来优先，用的还是模型起的字");
 // 两处插楼中楼都把那层楼递进去
 assert.strictEqual((app.match(/buildForumReplyObj\(x, post, floorByNum\.get\(tf\)\)/g) || []).length, 2);
 // 开机清掉已经落下的那种
