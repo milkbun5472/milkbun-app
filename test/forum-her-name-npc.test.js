@@ -11,7 +11,7 @@ test("署名是她的路人楼、楼中楼、回她的那几条都丢掉；路�
   assert.equal(fn({ char: "路过的猫" }, null), false);
   assert.equal(fn({ char: "匿名者" }, null), false, "匿名吧人人叫匿名者");
   assert.equal(fn({ char: "我的帖名" }, { authorType: "me", authorName: "我的帖名" }), true);
-  assert.equal((app.match(/forumHerSpeaks\((?:x|r), post\)\) return null;/g) || []).length, 4);
+  assert.match(app.slice(app.indexOf("const forumSpeaker = "), app.indexOf("const buildForumFloor = ")), /if \(forumHerSpeaks\(x, post\)\) return null;/, "四处出楼共用的 forumSpeaker 里丢掉");
   assert.match(app, /forumPublicNpcOf\(forumHerSpeaks\(x, null\) \?/);
 });
 test("治本：喂给模型的楼里，她那几条挂【她】、末尾说清只由她自己写；回她那层的帖主说明也写明是她", () => {

@@ -15,7 +15,7 @@ const pei = n => ({ id: "fc_" + n, authorId: "c_pei", authorType: "character", a
 const npc = n => ({ id: "fc_n" + n, authorId: "npc_" + n, authorType: "npc", authorName: "路人" + n, content: "笑死", replies: [] });
 
 test("buildForumFloor 写的字段还是 authorId / authorType", () => {
-  assert.match(app, /authorId: cc \? cc\.id : npc\.id,\n\s*authorType: cc \? identity\.authorType : "npc",/);
+  assert.match(app, /authorId: who\.authorId,\n\s*authorType: who\.authorType,/);
 });
 
 test("帖里已经有他一层：新批次里他的顶楼全丢，路人照留", () => {
