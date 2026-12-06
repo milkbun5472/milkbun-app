@@ -11,6 +11,21 @@
   const fz = function (n) { return "calc(" + n + "px * var(--app-fs, 1))"; };
   const TS = function (x) { return typeof transShow === "function" ? transShow(x) : x; };
 
+  // 一页纸（这一桌和别处摆的同一份）：词和猜是一张小纸条，画是那张速写纸
+  function chSlip(pg, big) {
+    return h("div", { "data-wk": "chslip", "data-kind": pg.kind, style: { maxWidth: 420, margin: "0 auto", padding: big ? "34px 16px" : "14px 10px", borderRadius: 6, background: "#fffdf7", textAlign: "center", boxShadow: "0 1px 0 #e9e2d4, 0 3px 0 #f4efe5, 0 4px 0 #e2dacb, 0 10px 22px rgba(40,30,20,.20)" } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(big ? 26 : 15), color: "#2b2723", lineHeight: 1.3, wordBreak: "break-all" } }, "「", pg.kind === "guess" ? TS(pg.text) : pg.text, "」"));
+  }
+  function chPaper(pg, opt) {
+    const D = root.GameShared.draw;
+    opt = opt || {};
+    const inner = pg.kind === "draw" ? (pg.miss || !(pg.strokes || []).length
+        ? h("div", { "data-wk": "chempty", style: Object.assign({}, D.PAPER, { aspectRatio: "1 / 1", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: fz(opt.small ? 11 : 13), color: "#9a9a9a" }) }, "这一页空着")
+        : h(D.Segs, { segs: [{ strokes: D.parse(pg.strokes) }], shown: 1, drawing: !!opt.anim }))
+      : chSlip(pg, !opt.small);
+    return opt.small ? inner : h("div", { style: { position: "relative", maxWidth: 420, margin: "14px auto 0" } }, h(D.Tape), inner);
+  }
+
   function ChuanhuaGame(props) {
     const S = root.GameShared, X = S.loveletter, D = S.draw, C = root.ChuanhuaCore, t = props.t, api = props.active, cfg = props.config || {};
     const pf = props.profile || {}, uName = typeof userName === "function" ? userName(pf) : "我";
@@ -139,19 +154,7 @@
     const hint = function (s) { return h("div", { style: { fontFamily: F_BODY, fontSize: fz(12.5), color: t.sub, textAlign: "center", marginBottom: 7, lineHeight: 1.5 } }, s); };
     const bar = function (kids) { return h.apply(null, ["div", { "data-wk": "gameactions", "data-part": "chuanhua", className: "shrink-0 px-3 pt-2", style: { paddingBottom: COMPOSER_PAD_BOTTOM, borderTop: "1px solid " + t.line, background: t.bg } }].concat(kids)); };
     const sayRow = h("div", { "data-wk": "chsay" }, h(X.Say, { t: t, state: state, setState: setState, value: say, setValue: setSay, talking: talking, placeholder: "说一句", style: {} }));
-    // 一页纸：词和猜是一张小纸条，画是那张速写纸
-    const slip = function (pg, big) {
-      return h("div", { "data-wk": "chslip", "data-kind": pg.kind, style: { maxWidth: 420, margin: "0 auto", padding: big ? "34px 16px" : "14px 10px", borderRadius: 6, background: "#fffdf7", textAlign: "center", boxShadow: "0 1px 0 #e9e2d4, 0 3px 0 #f4efe5, 0 4px 0 #e2dacb, 0 10px 22px rgba(40,30,20,.20)" } },
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(big ? 26 : 15), color: "#2b2723", lineHeight: 1.3, wordBreak: "break-all" } }, "「", pg.kind === "guess" ? TS(pg.text) : pg.text, "」"));
-    };
-    const paper = function (pg, opt) {
-      opt = opt || {};
-      const inner = pg.kind === "draw" ? (pg.miss || !(pg.strokes || []).length
-          ? h("div", { "data-wk": "chempty", style: Object.assign({}, D.PAPER, { aspectRatio: "1 / 1", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: fz(opt.small ? 11 : 13), color: "#9a9a9a" }) }, "这一页空着")
-          : h(D.Segs, { segs: [{ strokes: D.parse(pg.strokes) }], shown: 1, drawing: !!opt.anim }))
-        : slip(pg, !opt.small);
-      return opt.small ? inner : h("div", { style: { position: "relative", maxWidth: 420, margin: "14px auto 0" } }, h(D.Tape), inner);
-    };
+    const paper = function (pg, opt) { return chPaper(pg, opt); };
     const bookName = function (p) { return p.isUser ? "你的本子" : p.name + " 的本子"; };
     const pageLine = function (pg) { const who = nameOf(pg.by); return pg.kind === "word" ? who + " 出的词" : pg.kind === "guess" ? who + " 猜" : who + " 画"; };
     const status = function (s) { return h("div", { "data-wk": "chstatus", style: { textAlign: "center", fontFamily: F_DISPLAY, fontSize: fz(14.5), color: t.ink, marginTop: 10 } }, s); };
@@ -259,4 +262,6 @@
         : bar([hint(busy ? "他们在挑…" : pick ? "投给 " + pageLine(C.pageAt(state, pick)) + " 的那一页" : "自己那页投不了"), h("div", { key: "go", className: "flex gap-2", style: { marginBottom: 8 } }, mainBtn("chcast", busy ? "他们在挑…" : "投这一页", castVote, !pick || busy))])], ended ? "end" : "vote");
   }
   root.ChuanhuaGame = ChuanhuaGame;
+  // 别处摆同一张桌：同一张纸（从这儿拿，不另画）
+  root.ChuanhuaUI = { paper: chPaper };
 })(typeof window !== "undefined" ? window : globalThis);

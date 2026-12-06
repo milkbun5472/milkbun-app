@@ -372,7 +372,9 @@ test("牌桌：一回合一次调用、发出形状对、说的话走翻译、�
   assert.match(ui, /TS\(C\.cardName\(st, v\)\)/);
   assert.match(comp, /C\.resolve\(n, pend\)/, "她的听墙根／闭门在底栏挑");
   assert.match(comp, /ask: true/, "她打的那一手停下来等她挑");
-  assert.match(comp, /TS\(fl\)/);
+  // 规则那一折（两派十六种人）搬成单机、联机共用的 LLRules：来历照样走翻译，牌桌照样摆它
+  assert.match(ui.slice(ui.indexOf("function LLRules("), ui.indexOf("function LoveLetterGame(")), /TS\(fl\)/);
+  assert.match(comp, /h\(LLRules, \{ t: t, state: state, unseen: unseen \}\)/);
   assert.match(comp, /X\.save\("loveletter", \{ config: cfg, state: state,/);
   assert.match(comp, /X\.clear\("loveletter"\)/);
   assert.doesNotMatch(ui, /gradient/, "平的颜色，不渐变");

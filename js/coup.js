@@ -23,6 +23,50 @@
       tiny ? null : h("span", { style: { fontFamily: F_BODY, fontSize: fs(9.5), lineHeight: 1.35, color: "#6b6258" } }, up ? "已折" : C.ROLES[c.role].does.split("；")[0]));
   }
 
+  // 桌面中间那一块（这一桌和别处摆的同一份）：牌堆、这一手在争什么、各家折掉的亲信（亮着）。state 只用公开的那几样（各家的牌只看亮着的）
+  function coupCourt(t, state) {
+    const C = root.CoupCore, pd = state.pending, A = pd ? C.ACTIONS[pd.act] : null;
+    const P = function (key) { return state.players.find(function (p) { return p.key === key; }) || null; };
+    const stage = !pd ? "" : state.phase === "challenge" ? "等大家决定要不要质疑" : state.phase === "block" ? "看有没有人拦" : state.phase === "blockChallenge" ? "等大家决定要不要质疑这一拦"
+      : state.phase === "lose" ? (P(state.loseKey) || {}).name + " 在挑折哪一位" : state.phase === "exchange" ? (P(pd.actor) || {}).name + " 在换人" : "";
+    const deckN = state.deckN != null ? state.deckN : state.deck.length;
+    const ink = t.fog;
+    const small = function (x, k) { return h("div", { key: k, style: { fontFamily: F_BODY, fontSize: fs(11.5), color: ink, marginBottom: 6 } }, x); };
+    return [
+      small("牌堆 " + deckN + " 张 · 国库随取 · 满 " + C.MUST_COUP + " 两只能政变", "deck"),
+      pd ? h("div", { key: "pd", "data-wk": "gamecoupcourt", "data-phase": state.phase, style: { marginBottom: 10 } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), lineHeight: 1.5 } },
+          (P(pd.actor) || {}).name + (pd.claim ? " 自称" + C.roleZh(pd.claim) : "") + " · " + A.zh + (pd.target ? " → " + (P(pd.target) || {}).name : "")),
+        pd.blocker ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: ink, marginTop: 3 } }, (P(pd.blocker) || {}).name + " 自称" + C.roleZh(pd.blockRole) + "拦下") : null,
+        stage ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.tint || t.ink, marginTop: 4 } }, stage) : null)
+        : small(state.status === "done" ? "收桌了" : "轮到 " + ((state.players[state.turn] || {}).name || "") + " 出手", "idle")
+    ].concat(state.players.filter(function (p) { return p.cards.some(function (c) { return c.up; }); }).map(function (p) {
+      return h("div", { key: "up" + p.key, style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 6 } },
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: ink, minWidth: 56, textAlign: "right" } }, p.name + " 折了"),
+        p.cards.filter(function (c) { return c.up; }).map(function (c, i) { return h(CoupCard, { key: i, c: c, w: 30, keepBright: true }); }));
+    }));
+  }
+  // 底栏按钮：跟心有灵犀 btnAt、花火 actBtn 同一个样子（别处摆同一张桌也用这一颗）
+  function coupBtn(t, label, on, opt) {
+    const o = opt || {};
+    return h("button", { key: o.key || label, "data-wk": o.wk, "data-part": o.part, disabled: !!o.dis, onClick: on, className: "active:opacity-70",
+      style: { flex: 1, minHeight: 42, padding: "4px 8px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.3, border: "1px solid " + (o.hot ? t.tint : t.line), background: o.hot ? t.tint : t.bg2, color: o.hot ? "#fff" : t.ink, opacity: o.dis ? .45 : 1 } },
+      label, o.badge ? h("div", { style: { fontSize: fs(10.5), opacity: .75, marginTop: 1 } }, o.badge) : null);
+  }
+  // 「规则」那一折：五种亲信、每一手能做什么、质疑和拦（Rules 是公共的 GameRulesFold）
+  function CoupRules(props) {
+    const C = root.CoupCore, t = props.t, K = { Rules: props.Rules };
+    return h(K.Rules, { t: t, part: "coup", title: "规则：五种亲信、能做的事、质疑和拦" },
+          h("div", { style: { color: t.fog, fontSize: fs(11), marginTop: 2 } }, "五种亲信，各三张；每人扣着两张"),
+          C.ROLE_KEYS.map(function (r) { return h("div", { key: r, style: { display: "flex", gap: 10, alignItems: "center", padding: "6px 0", borderTop: "1px solid " + t.line } },
+            h(CoupCard, { c: { role: r }, w: 38 }), h("div", { style: { flex: 1, minWidth: 0 } }, h("b", null, C.roleZh(r)), "：" + C.ROLES[r].does)); }),
+          h("div", { style: { color: t.fog, fontSize: fs(11), marginTop: 10 } }, "每一手能做的（手里 " + C.MUST_COUP + " 两以上只能政变）"),
+          C.ACTION_KEYS.map(function (a) { return h("div", { key: a, style: { padding: "4px 0", borderTop: "1px solid " + t.line } }, h("b", null, C.ACTIONS[a].zh), "：" + C.ACTIONS[a].line); }),
+          h("div", { style: { color: t.fog, fontSize: fs(11), marginTop: 10 } }, "质疑和拦"),
+          h("div", null, "自称哪位亲信不用真握着它，谁都可以说谎。别人自称某位亲信时，任何人都能质疑：他真握着，就亮出来洗回牌堆换一张，质疑的人折一位亲信；拿不出来，就是他自己折一位，这一手也作废。拦也一样，自称的身份照样能被质疑。"),
+          h("div", { style: { marginTop: 4 } }, "两张亲信都折了就出局，最后还握着亲信的人赢。"));
+  }
+
   function CoupGame(props) {
     const C = root.CoupCore, K = props.kit, t = props.t, api = props.active, cfg = props.config || {};
     const pf = props.profile || {}, uName = K.userName(pf), soft = cfg.mode === "easy";
@@ -117,12 +161,7 @@
     const myEx = me && nd.kind === "exchange" && nd.keys[0] === me.key;
     const legal = myTurn ? C.legalActions(state, me.key) : [];
     // 底栏按钮：跟心有灵犀 btnAt、花火 actBtn 同一个样子
-    const btn = function (label, on, opt) {
-      const o = opt || {};
-      return h("button", { key: o.key || label, "data-wk": o.wk, "data-part": o.part, disabled: !!o.dis, onClick: on, className: "active:opacity-70",
-        style: { flex: 1, minHeight: 42, padding: "4px 8px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.3, border: "1px solid " + (o.hot ? t.tint : t.line), background: o.hot ? t.tint : t.bg2, color: o.hot ? "#fff" : t.ink, opacity: o.dis ? .45 : 1 } },
-        label, o.badge ? h("div", { style: { fontSize: fs(10.5), opacity: .75, marginTop: 1 } }, o.badge) : null);
-    };
+    const btn = function (label, on, opt) { return coupBtn(t, label, on, opt); };
     // 边打边聊（她 2026-12-05「也要可以随时说话而不是等我下一步了才说」）：点「说」就单独说出去，桌上的人马上接——
     //   跟 UNO 那些牌桌同一个 cardTableTalk；只摆公开的（银子、亮出来折掉的亲信、谁自称过什么），谁扣着什么一张都不摆
     const talkNow = function () {
@@ -149,22 +188,7 @@
     // 朝堂上眼下在争什么
     const stage = !pd ? "" : state.phase === "challenge" ? "等大家决定要不要质疑" : state.phase === "block" ? "看有没有人拦" : state.phase === "blockChallenge" ? "等大家决定要不要质疑这一拦"
       : state.phase === "lose" ? (P(state.loseKey) || {}).name + " 在挑折哪一位" : state.phase === "exchange" ? (P(pd.actor) || {}).name + " 在换人" : "";
-    // 绒布上：牌堆、这一手在争什么、各家折掉的亲信（亮着）
-    const ink = t.fog;
-    const small = function (x, k) { return h("div", { key: k, style: { fontFamily: F_BODY, fontSize: fs(11.5), color: ink, marginBottom: 6 } }, x); };
-    const court = [
-      small("牌堆 " + state.deck.length + " 张 · 国库随取 · 满 " + C.MUST_COUP + " 两只能政变", "deck"),
-      pd ? h("div", { key: "pd", "data-wk": "gamecoupcourt", "data-phase": state.phase, style: { marginBottom: 10 } },
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), lineHeight: 1.5 } },
-          (P(pd.actor) || {}).name + (pd.claim ? " 自称" + C.roleZh(pd.claim) : "") + " · " + A.zh + (pd.target ? " → " + (P(pd.target) || {}).name : "")),
-        pd.blocker ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: ink, marginTop: 3 } }, (P(pd.blocker) || {}).name + " 自称" + C.roleZh(pd.blockRole) + "拦下") : null,
-        stage ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.tint || t.ink, marginTop: 4 } }, stage) : null)
-        : small(state.status === "done" ? "收桌了" : "轮到 " + ((state.players[state.turn] || {}).name || "") + " 出手", "idle")
-    ].concat(state.players.filter(function (p) { return p.cards.some(function (c) { return c.up; }); }).map(function (p) {
-      return h("div", { key: "up" + p.key, style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 6 } },
-        h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: ink, minWidth: 56, textAlign: "right" } }, p.name + " 折了"),
-        p.cards.filter(function (c) { return c.up; }).map(function (c, i) { return h(CoupCard, { key: i, c: c, w: 30, keepBright: true }); }));
-    }));
+    const court = coupCourt(t, state);
     // 记录：CardLog 那一份的形状（sys 淡、chat 是谁说的那句）
     const cardLog = [];
     state.log.forEach(function (e) {
@@ -226,15 +250,7 @@
         me && !C.alive(me) && state.status === "playing" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog, marginBottom: 10, textAlign: "center" } }, "你出局了，接着看他们斗。") : null,
         h(K.CardLog, { t: t, part: "coup", log: cardLog, talking: !!busy || talking, seats: state.players.map(function (p) { return { key: p.key, char: K.seatChar(props, p) }; }) }),
         // 规则（她 2026-12-05「政变能不能写个规则在里面」）：点开看五种亲信、每一手能做什么、质疑和拦怎么算
-        h(K.Rules, { t: t, part: "coup", title: "规则：五种亲信、能做的事、质疑和拦" },
-          h("div", { style: { color: t.fog, fontSize: fs(11), marginTop: 2 } }, "五种亲信，各三张；每人扣着两张"),
-          C.ROLE_KEYS.map(function (r) { return h("div", { key: r, style: { display: "flex", gap: 10, alignItems: "center", padding: "6px 0", borderTop: "1px solid " + t.line } },
-            h(CoupCard, { c: { role: r }, w: 38 }), h("div", { style: { flex: 1, minWidth: 0 } }, h("b", null, C.roleZh(r)), "：" + C.ROLES[r].does)); }),
-          h("div", { style: { color: t.fog, fontSize: fs(11), marginTop: 10 } }, "每一手能做的（手里 " + C.MUST_COUP + " 两以上只能政变）"),
-          C.ACTION_KEYS.map(function (a) { return h("div", { key: a, style: { padding: "4px 0", borderTop: "1px solid " + t.line } }, h("b", null, C.ACTIONS[a].zh), "：" + C.ACTIONS[a].line); }),
-          h("div", { style: { color: t.fog, fontSize: fs(11), marginTop: 10 } }, "质疑和拦"),
-          h("div", null, "自称哪位亲信不用真握着它，谁都可以说谎。别人自称某位亲信时，任何人都能质疑：他真握着，就亮出来洗回牌堆换一张，质疑的人折一位亲信；拿不出来，就是他自己折一位，这一手也作废。拦也一样，自称的身份照样能被质疑。"),
-          h("div", { style: { marginTop: 4 } }, "两张亲信都折了就出局，最后还握着亲信的人赢。")),
+        h(CoupRules, { t: t, Rules: K.Rules }),
         err ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fs(12), marginTop: 8 } }, err) : null,
         state.status === "done" ? h("div", { "data-wk": "gamecoupend", style: { textAlign: "center", padding: 22, fontFamily: F_DISPLAY, fontSize: fs(22), color: t.tint } },
           ((w && w.name) || "没人") + " 握着最后的亲信",
@@ -247,4 +263,6 @@
   }
   root.CoupGame = CoupGame;
   root.CoupCard = CoupCard;
+  // 别处摆同一张桌：同一张牌、同一块桌面、同一折规则（从这儿拿，不另画）
+  root.CoupUI = { Card: CoupCard, court: coupCourt, btn: coupBtn, Rules: CoupRules, TINT: ROLE_TINT };
 })(typeof window !== "undefined" ? window : globalThis);

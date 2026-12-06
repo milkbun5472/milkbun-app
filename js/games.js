@@ -5970,6 +5970,32 @@
       h("span", { "data-wk": "hanabiknow", style: { maxWidth: w + 6, minHeight: 14, textAlign: "center", fontFamily: F_BODY, fontSize: fs(9.5), lineHeight: 1.3, color: props.ink || "#8a8378", wordBreak: "break-all" } },
         c ? ((k.c ? HC.ZH[k.c] : "") + (k.v ? String(k.v) : "") || "") : neg ? "非" + neg : ""));
   }
+  // 花火桌面中间那两块（单机和别处摆的同一份）：五种颜色放到几、线索和失误几个、牌堆还剩几张；state 只用公开的那几样
+  function hanabiStacks(t, state) {
+    const HC = window.HanabiCore, fs = function (px) { return "calc(" + px + "px * var(--app-fs, 1))"; };
+    return h("div", { "data-wk": "hanabistacks", key: "st", style: { display: "flex", justifyContent: "center", gap: 6, marginBottom: 10 } }, HC.COLORS.map(function (c) {
+      const v = state.stacks[c];
+      return h("div", { key: c, style: { width: 46, height: 62, borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+        background: v ? HC.HUE[c] : "transparent", border: v ? "1px solid rgba(0,0,0,.18)" : "1.5px dashed " + HC.HUE[c], color: v ? "#fffaf0" : HC.HUE[c] } },
+        h("span", { style: { fontFamily: F_BODY, fontWeight: 700, fontSize: fs(11) } }, HC.ZH[c]),
+        h("span", { style: { fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fs(20) } }, String(v)));
+    }));
+  }
+  function hanabiTokens(t, state) {
+    const HC = window.HanabiCore, fs = function (px) { return "calc(" + px + "px * var(--app-fs, 1))"; };
+    const dot = function (on, col, k) { return h("span", { key: k, style: { width: 10, height: 10, borderRadius: 999, display: "inline-block", background: on ? col : "transparent", border: "1.5px solid " + col } }); };
+    return h("div", { "data-wk": "hanabitokens", key: "tk", style: { display: "flex", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: "6px 14px", marginBottom: 12, fontFamily: F_BODY, fontSize: fs(11.5), color: t.sub || t.fog } },
+      h("span", { style: { display: "inline-flex", alignItems: "center", gap: 3 } }, "线索", Array.from({ length: HC.MAX_CLUES }).map(function (_, i) { return dot(i < state.clues, "#a9c7e0", i); })),
+      h("span", { style: { display: "inline-flex", alignItems: "center", gap: 3 } }, "失误", Array.from({ length: HC.MAX_FUSES }).map(function (_, i) { return dot(i < state.fuses, "#e0957f", i); })),
+      h("span", null, "牌堆 " + state.deck.length + (state.finalLeft != null ? " · 还剩 " + state.finalLeft + " 手" : "")));
+  }
+  function HanabiRules(props) {
+    const HC = window.HanabiCore, t = props.t;
+    return h(GameRulesFold, { t: t, part: "hanabi", title: "规则：怎么放花火" },
+          RulesSec(t, "大家是一伙的", ["牌朝外拿着：你看得见别人手里的牌，看不见自己的。", "五种颜色（红、黄、绿、蓝、紫），每种都要从 1 按顺序接到 5 放到桌上；一共 50 张，每种颜色 1 有三张，2、3、4 各两张，5 只有一张。", "满分 25：五种颜色都放到 5。"]),
+          RulesSec(t, "轮到你，三件事挑一件", ["提示：花一个线索，指着别人手里一种颜色或一个数，把这一样的全告诉他（比如「这两张是蓝的」）。线索一共 " + HC.MAX_CLUES + " 个。", "弃牌：扔掉自己一张，拿回一个线索，再摸一张。", "打出：出自己一张，正好接得上那种颜色就放上去；接不上算一次失误，这张进弃牌堆。放满一种颜色的 5 还能拿回一个线索。"]),
+          RulesSec(t, "什么时候结束", ["失误满 " + HC.MAX_FUSES + " 次，一起输，算 0 分。", "牌摸完以后，每人再轮一手就结束，按桌上放到的数算分。", "五种颜色都放到 5，立刻满分收工。"]));
+  }
   function HanabiGame(props) {
     const HC = window.HanabiCore, t = props.t, api = props.active, cfg = props.config || {};
     const restored = props.savedState && props.savedState.state;
@@ -6025,18 +6051,7 @@
           return h(HanabiCard, { key: c.id, face: open ? c : null, know: c.know, w: w, sel: sel, ink: ink, onClick: me ? function () { setPick(sel ? null : { who: j, slot: i }); } : null });
         })));
     };
-    const stacks = h("div", { "data-wk": "hanabistacks", key: "st", style: { display: "flex", justifyContent: "center", gap: 6, marginBottom: 10 } }, HC.COLORS.map(function (c) {
-      const v = state.stacks[c];
-      return h("div", { key: c, style: { width: 46, height: 62, borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-        background: v ? HC.HUE[c] : "transparent", border: v ? "1px solid rgba(0,0,0,.18)" : "1.5px dashed " + HC.HUE[c], color: v ? "#fffaf0" : HC.HUE[c] } },
-        h("span", { style: { fontFamily: F_BODY, fontWeight: 700, fontSize: fs(11) } }, HC.ZH[c]),
-        h("span", { style: { fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fs(20) } }, String(v)));
-    }));
-    const dot = function (on, col, k) { return h("span", { key: k, style: { width: 10, height: 10, borderRadius: 999, display: "inline-block", background: on ? col : "transparent", border: "1.5px solid " + col } }); };
-    const tokens = h("div", { "data-wk": "hanabitokens", key: "tk", style: { display: "flex", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: "6px 14px", marginBottom: 12, fontFamily: F_BODY, fontSize: fs(11.5), color: t.sub || t.fog } },
-      h("span", { style: { display: "inline-flex", alignItems: "center", gap: 3 } }, "线索", Array.from({ length: HC.MAX_CLUES }).map(function (_, i) { return dot(i < state.clues, "#a9c7e0", i); })),
-      h("span", { style: { display: "inline-flex", alignItems: "center", gap: 3 } }, "失误", Array.from({ length: HC.MAX_FUSES }).map(function (_, i) { return dot(i < state.fuses, "#e0957f", i); })),
-      h("span", null, "牌堆 " + state.deck.length + (state.finalLeft != null ? " · 还剩 " + state.finalLeft + " 手" : "")));
+    const stacks = hanabiStacks(t, state), tokens = hanabiTokens(t, state);
     // 下面那一栏：点了自己的牌 → 打出／弃掉；点了别人的牌 → 按颜色或按数提示 TA
     const sel = pick && state.players[pick.who] && state.players[pick.who].hand[pick.slot] ? pick : null;
     const target = sel ? state.players[sel.who] : null, tc = target ? target.hand[sel.slot] : null;
@@ -6063,10 +6078,7 @@
         u ? h("div", { "data-wk": "hanabimine", style: { marginBottom: 12, padding: "10px 12px 4px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } }, hand(u, uIdx, over, 46, t.fog)) : null,
         h("div", { "data-wk": "hanabidiscard", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginBottom: 10, lineHeight: 1.6 } }, "弃牌堆：" + HC.discardText(state)),
         h(CardLog, { t: t, part: "hanabi", log: state.log, talking: talking, seats: state.players.map(function (p) { return { key: p.key, char: cardSeatChar(props, p) }; }) }),
-        h(GameRulesFold, { t: t, part: "hanabi", title: "规则：怎么放花火" },
-          RulesSec(t, "大家是一伙的", ["牌朝外拿着：你看得见别人手里的牌，看不见自己的。", "五种颜色（红、黄、绿、蓝、紫），每种都要从 1 按顺序接到 5 放到桌上；一共 50 张，每种颜色 1 有三张，2、3、4 各两张，5 只有一张。", "满分 25：五种颜色都放到 5。"]),
-          RulesSec(t, "轮到你，三件事挑一件", ["提示：花一个线索，指着别人手里一种颜色或一个数，把这一样的全告诉他（比如「这两张是蓝的」）。线索一共 " + HC.MAX_CLUES + " 个。", "弃牌：扔掉自己一张，拿回一个线索，再摸一张。", "打出：出自己一张，正好接得上那种颜色就放上去；接不上算一次失误，这张进弃牌堆。放满一种颜色的 5 还能拿回一个线索。"]),
-          RulesSec(t, "什么时候结束", ["失误满 " + HC.MAX_FUSES + " 次，一起输，算 0 分。", "牌摸完以后，每人再轮一手就结束，按桌上放到的数算分。", "五种颜色都放到 5，立刻满分收工。"])),
+        h(HanabiRules, { t: t }),
         error ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fs(12), marginTop: 8 } }, error) : null,
         over ? h("div", { style: { textAlign: "center", padding: 22, fontFamily: F_DISPLAY, fontSize: fs(22), color: t.tint } },
           state.result === "lost" ? "烟花哑了，0 分" : state.result === "full" ? "满分 25！" : "一起放到了 " + HC.score(state) + " 分",
@@ -10055,6 +10067,8 @@
     // 阿瓦隆：配身份、任务人数、谁知道谁、组队／投票／出任务／刺杀（玩家对象带 secret 时就用这一句当 TA 知道的，不再从全桌身份推）
     avalon: { QUEST: AV_QUEST, EVIL: AV_EVIL, ROLE_ZH: AV_ROLE_ZH, side: avSide, failsReq: avFailsReq, board: avalonBoard, secretFor: avSecretFor, revealFor: avRevealFor, propose: genProposal, votes: genAvVotes, quest: genQuest, assassin: genAssassin },
     lingxi: { Chip: LingxiChip, RevCard: LingxiRevCard },
+    // 花火（别处摆同一张桌也用这几块）：一张牌、桌上五摞、线索和失误、规则那一折
+    hanabi: { Card: HanabiCard, stacks: hanabiStacks, tokens: hanabiTokens, Rules: HanabiRules },
     // 情书（js/loveletter.js 那一桌）：问座位、名单、存档、收进记忆都用这一份，不另抄
     loveletter: { talk: useCardTableTalk, publicLog: cardPublicLog, route: routeSeatCall, players: unoPlayers, json: unoJson, identity: seatIdentity, save: saveGameSnap, clear: clearGameSave, realIds: realCharIds, seatChar: cardSeatChar, KeepMem: KeepMemBtn, Say: CardSay },
     // 你画我猜：一笔画成 svg 线、整幅画写成话、猜没猜中、颜色、自带词库和她生成的那批词（别处摆同一张桌也用这一份）

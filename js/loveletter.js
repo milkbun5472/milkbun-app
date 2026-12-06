@@ -36,6 +36,53 @@
       h("span", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, bottom: 0, height: Math.max(3, Math.round(w * .07)), background: SIDE_INK[side] || "transparent", opacity: .55 } }));
   }
 
+  // 桌面中间那几块（这一桌和别处摆的同一份）：这一局的赢法、牌堆和扣着的那张、两人局亮在桌边的三张、每个人打出过的牌（一轮完了亮出手里那张）
+  //   state 只要大家都看得见的那几样（别处拼的可以只是公开那份＋自己的手牌），o.ended＝这一轮完了，o.spectate＝观战亮手牌
+  function llTableParts(t, state, o) {
+    const C = root.LoveLetterCore, ended = !!(o && o.ended), spectate = !!(o && o.spectate);
+    const small = function (s, col) { return h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: col || t.fog, marginBottom: 6 } }, s); };
+    const pile = h("div", { "data-wk": "llpile", key: "pile", style: { display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 14, marginBottom: 12 } },
+      h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4 } }, h(LLCard, { w: 34 }), small("牌堆 " + state.deck.length)),
+      h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4, opacity: state.burned ? 1 : .35 } }, h(LLCard, { w: 34 }), small("扣着 1 张")),
+      state.faceUp.length ? h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4 } },
+        h("div", { style: { display: "flex", gap: 4 } }, state.faceUp.map(function (v, i) { return h(LLCard, { key: i, v: v, w: 38, state: state }); })), small("桌边亮着")) : null);
+    const ag = C.agendaOf(state);
+    const agendaLine = h("div", { "data-wk": "llagenda", key: "agenda", style: { textAlign: "center", marginBottom: 12, fontFamily: F_BODY, fontSize: fz(12), color: t.sub || t.fog, lineHeight: 1.6 } },
+      h("span", { style: { fontFamily: F_DISPLAY, fontSize: fz(13.5), color: t.tint || t.ink } }, "这一局的赢法 · " + ag.zh), h("br"), ag.rule);
+    const piles = state.players.map(function (p) {
+      const shown = ended && state.reveal ? (state.reveal.find(function (r) { return r.key === p.key; }) || {}).hand || [] : spectate && !p.out ? p.hand : [];
+      return h("div", { "data-wk": "lldiscard", "data-out": p.out ? "1" : "0", key: p.key, style: { marginBottom: 10, opacity: p.out ? .55 : 1 } },
+        small(p.name + (p.out ? " · 出局" : p.shield ? " · 护身中" : "") + (state.roundWinners.indexOf(p.key) >= 0 ? " · 拿到这一轮的信" : "") + (p.discards.length ? " · 打出过" : " · 还没打牌")),
+        h("div", { style: { display: "flex", justifyContent: "center", gap: 4, flexWrap: "wrap" } },
+          p.discards.map(function (v, i) { return h(LLCard, { key: i, v: v, w: 38, state: state }); }),
+          shown.length ? h("span", { key: "sep", style: { width: 1, alignSelf: "stretch", background: t.line, margin: "0 4px" } }) : null,
+          shown.map(function (v, i) { return h(LLCard, { key: "h" + i, v: v, w: 38, state: state, on: true }); })));
+    });
+    return [agendaLine, pile].concat(piles);
+  }
+  // 底栏那两种钮：挑人／猜号的小圆钮、打出那颗大钮（别处摆同一张桌也用这两颗）
+  function llChip(t, wk, key, label, on, fn) { return h("button", { "data-wk": typeof wk === "object" ? wk["data-wk"] : wk, "data-on": on ? "1" : "0", key: key, onClick: fn, className: "active:opacity-70", style: { minHeight: 40, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on ? t.tint : t.line), background: on ? t.tint : t.bg2, color: on ? "#fff" : t.ink, fontFamily: F_BODY, fontSize: fz(13), flexShrink: 0 } }, label); }
+  function llMain(t, wk, label, fn, dis) { return h("button", { "data-wk": typeof wk === "object" ? wk["data-wk"] : wk, onClick: fn, disabled: !!dis, className: "active:opacity-70", style: { flex: 1, minHeight: 42, padding: "0 16px", borderRadius: 10, border: "1px solid " + t.tint, background: t.tint, color: "#fff", fontFamily: F_BODY, fontSize: fz(13.5), opacity: dis ? .45 : 1 } }, label); }
+  // 「规则」那一折：怎么玩、两派十六种人各管什么、还剩几张没露面（unseen 是这一座眼里的）
+  function LLRules(props) {
+    const S = root.GameShared, C = root.LoveLetterCore, t = props.t, state = props.state, unseen = props.unseen;
+    return h(S.cards.Rules, { t: t, part: "loveletter", title: "规则：怎么玩、这副牌两派各八种人" },
+          S.cards.rulesSec(t, "怎么玩", ["每人手里一张牌。轮到你先摸一张，再从两张里打出一张，效果马上生效。", "一轮里被淘汰的人出局；最后只剩一个人，或者牌摸完时照这一局的赢法胜出的人，拿一封信。", "这一局的赢法：" + C.agendaOf(state).zh + "——" + C.agendaOf(state).rule, "先攒够 " + state.goal + " 封信的人赢。"]),
+          h("div", { "data-wk": "llroster" }, [0, 1].map(function (sd) {
+          return h("div", { key: sd, "data-wk": "llrosterside", "data-part": String(sd) },
+            h("div", { style: { padding: "10px 0 4px", fontFamily: F_DISPLAY, fontSize: fz(13.5), color: SIDE_INK[sd], borderTop: sd ? "1px solid " + t.line : "none" } }, ((state.factions || [])[sd] || "") + " · 1 到 8 号"),
+            C.ROLES.filter(function (r) { return r.side === sd; }).map(function (r) {
+              const fl = (state.roster[sd * 8 + r.v - 1] || {}).flavor || "";
+              return h("div", { key: r.c, style: { display: "flex", gap: 10, alignItems: "center", padding: "8px 0", borderTop: "1px solid " + t.line } },
+                h(LLCard, { v: r.c, w: 38, state: state }),
+                h("div", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fz(12), color: t.ink, lineHeight: 1.6 } },
+                  h("div", null, h("span", { style: { color: SIDE_INK[sd] } }, TS(C.cardName(state, r.c)) , " · " + POWER_ZH[r.power] + "　"), r.rule),
+                  fl ? h("div", { style: { color: t.fog, fontSize: fz(11.5) } }, TS(fl)) : null,
+                  h("div", { style: { color: t.fog, fontSize: fz(11) } }, "一共 " + r.n + " 张 · 还没露面 " + unseen[r.c] + " 张")));
+            }));
+        })));
+  }
+
   function LoveLetterGame(props) {
     const S = root.GameShared, X = S.loveletter, C = root.LoveLetterCore, t = props.t, api = props.active, cfg = props.config || {};
     const pf = props.profile || {}, uName = typeof userName === "function" ? userName(pf) : "我";
@@ -122,37 +169,20 @@
     });
     const unseen = C.unseen(state, userIdx >= 0 ? userIdx : null);
     const small = function (s, col) { return h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: col || t.fog, marginBottom: 6 } }, s); };
-    const chipBtn = function (wk, key, label, on, fn) { return h("button", { "data-wk": typeof wk === "object" ? wk["data-wk"] : wk, "data-on": on ? "1" : "0", key: key, onClick: fn, className: "active:opacity-70", style: { minHeight: 40, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on ? t.tint : t.line), background: on ? t.tint : t.bg2, color: on ? "#fff" : t.ink, fontFamily: F_BODY, fontSize: fz(13), flexShrink: 0 } }, label); };
-    const mainBtn = function (wk, label, fn, dis) { return h("button", { "data-wk": typeof wk === "object" ? wk["data-wk"] : wk, onClick: fn, disabled: !!dis, className: "active:opacity-70", style: { flex: 1, minHeight: 42, padding: "0 16px", borderRadius: 10, border: "1px solid " + t.tint, background: t.tint, color: "#fff", fontFamily: F_BODY, fontSize: fz(13.5), opacity: dis ? .45 : 1 } }, label); };
+    const chipBtn = function (wk, key, label, on, fn) { return llChip(t, wk, key, label, on, fn); };
+    const mainBtn = function (wk, label, fn, dis) { return llMain(t, wk, label, fn, dis); };
     const mineNotes = u ? (state.seen[u.key] || []) : [];
     const ids = X.realIds(state.players);
     const ended = state.status === "roundEnd" || state.status === "matchEnd";
     const status = state.status === "matchEnd" ? "终局" : state.status === "roundEnd" ? "第 " + state.round + " 轮结束" : "第 " + state.round + " 轮 · 轮到 " + (cur ? cur.name : "—");
     const barStyle = { paddingBottom: COMPOSER_PAD_BOTTOM, borderTop: "1px solid " + t.line, background: t.bg };
-    // 绒布上（跟抽鬼牌、花火同一块）：牌堆和扣着的那张、两人局亮在桌边的三张、每个人打出过的牌（一轮完了亮出手里那张）
-    const pile = h("div", { "data-wk": "llpile", key: "pile", style: { display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 14, marginBottom: 12 } },
-      h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4 } }, h(LLCard, { w: 34 }), small("牌堆 " + state.deck.length)),
-      h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4, opacity: state.burned ? 1 : .35 } }, h(LLCard, { w: 34 }), small("扣着 1 张")),
-      state.faceUp.length ? h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4 } },
-        h("div", { style: { display: "flex", gap: 4 } }, state.faceUp.map(function (v, i) { return h(LLCard, { key: i, v: v, w: 38, state: state }); })), small("桌边亮着")) : null);
-    const ag = C.agendaOf(state);
-    const agendaLine = h("div", { "data-wk": "llagenda", key: "agenda", style: { textAlign: "center", marginBottom: 12, fontFamily: F_BODY, fontSize: fz(12), color: t.sub || t.fog, lineHeight: 1.6 } },
-      h("span", { style: { fontFamily: F_DISPLAY, fontSize: fz(13.5), color: t.tint || t.ink } }, "这一局的赢法 · " + ag.zh), h("br"), ag.rule);
-    const piles = state.players.map(function (p) {
-      const shown = ended && state.reveal ? (state.reveal.find(function (r) { return r.key === p.key; }) || {}).hand || [] : spectate && !p.out ? p.hand : [];
-      return h("div", { "data-wk": "lldiscard", "data-out": p.out ? "1" : "0", key: p.key, style: { marginBottom: 10, opacity: p.out ? .55 : 1 } },
-        small(p.name + (p.out ? " · 出局" : p.shield ? " · 护身中" : "") + (state.roundWinners.indexOf(p.key) >= 0 ? " · 拿到这一轮的信" : "") + (p.discards.length ? " · 打出过" : " · 还没打牌")),
-        h("div", { style: { display: "flex", justifyContent: "center", gap: 4, flexWrap: "wrap" } },
-          p.discards.map(function (v, i) { return h(LLCard, { key: i, v: v, w: 38, state: state }); }),
-          shown.length ? h("span", { key: "sep", style: { width: 1, alignSelf: "stretch", background: t.line, margin: "0 4px" } }) : null,
-          shown.map(function (v, i) { return h(LLCard, { key: "h" + i, v: v, w: 38, state: state, on: true }); })));
-    });
+    const tableParts = llTableParts(t, state, { ended: ended, spectate: spectate });
 
     return h("div", { "data-wk": "gameplay", "data-part": "loveletter", className: "h-full flex flex-col", style: S.tableBg("loveletter", t) },
       h(Head, { zh: "情书", en: status, onBack: props.onBack, bg: "transparent" }),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-3", style: { paddingTop: 12 } },
         h(S.cards.Seats, { t: t, evalOf: { host: props, key: "loveletter", zh: "情书" }, log: state.log, seats: seatsView }),
-        S.cards.felt([agendaLine, pile].concat(piles), "loveletter"),
+        S.cards.felt(tableParts, "loveletter"),
         // 我手里：跟抽鬼牌那一排同一个样子；轮到我时点一张举起来，再在底下挑人、按「打出」
         u && !u.out && state.status === "playing" ? h("div", { "data-wk": "llhand", "data-part": "mine", style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, flexWrap: "wrap", marginBottom: 12, padding: "14px 12px 10px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } },
           h("span", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginRight: 4 } }, myPend ? "手上" : myTurn ? "点一张打出" : "我手里"),
@@ -164,21 +194,7 @@
           state.status === "matchEnd" ? state.matchWinners.map(nameOf).join("、") + " 先攒够 " + state.goal + " 封信，赢了！" : "这一轮的信给了 " + state.roundWinners.map(nameOf).join("、")) : null,
         h(S.cards.Log, { t: t, part: "loveletter", log: state.log, seats: seatsView, talking: talking || (busy && cur && !cur.isUser) }),
         // 这副牌：两派十六种人各管什么、还剩几张没露面
-        h(S.cards.Rules, { t: t, part: "loveletter", title: "规则：怎么玩、这副牌两派各八种人" },
-          S.cards.rulesSec(t, "怎么玩", ["每人手里一张牌。轮到你先摸一张，再从两张里打出一张，效果马上生效。", "一轮里被淘汰的人出局；最后只剩一个人，或者牌摸完时照这一局的赢法胜出的人，拿一封信。", "这一局的赢法：" + C.agendaOf(state).zh + "——" + C.agendaOf(state).rule, "先攒够 " + state.goal + " 封信的人赢。"]),
-          h("div", { "data-wk": "llroster" }, [0, 1].map(function (sd) {
-          return h("div", { key: sd, "data-wk": "llrosterside", "data-part": String(sd) },
-            h("div", { style: { padding: "10px 0 4px", fontFamily: F_DISPLAY, fontSize: fz(13.5), color: SIDE_INK[sd], borderTop: sd ? "1px solid " + t.line : "none" } }, ((state.factions || [])[sd] || "") + " · 1 到 8 号"),
-            C.ROLES.filter(function (r) { return r.side === sd; }).map(function (r) {
-              const fl = (state.roster[sd * 8 + r.v - 1] || {}).flavor || "";
-              return h("div", { key: r.c, style: { display: "flex", gap: 10, alignItems: "center", padding: "8px 0", borderTop: "1px solid " + t.line } },
-                h(LLCard, { v: r.c, w: 38, state: state }),
-                h("div", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fz(12), color: t.ink, lineHeight: 1.6 } },
-                  h("div", null, h("span", { style: { color: SIDE_INK[sd] } }, TS(C.cardName(state, r.c)) , " · " + POWER_ZH[r.power] + "　"), r.rule),
-                  fl ? h("div", { style: { color: t.fog, fontSize: fz(11.5) } }, TS(fl)) : null,
-                  h("div", { style: { color: t.fog, fontSize: fz(11) } }, "一共 " + r.n + " 张 · 还没露面 " + unseen[r.c] + " 张")));
-            }));
-        }))),
+        h(LLRules, { t: t, state: state, unseen: unseen }),
         err ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fz(12), marginTop: 8 } }, err) : null,
         state.status === "matchEnd" ? h(X.KeepMem, { t: t, host: props, rep: function () {
           return { key: "loveletter", zh: "情书", ids: ids, wins: ids.filter(function (id) { return state.matchWinners.indexOf(id) >= 0; }), meWin: u ? state.matchWinners.indexOf(u.key) >= 0 : null,
@@ -207,4 +223,6 @@
         h("div", { style: { padding: "2px 0 10px", textAlign: "center", color: t.fog, fontFamily: F_BODY, fontSize: fz(13) } }, u && u.out ? "你这一轮出局了，看他们打完" : busy ? (cur ? cur.name : "TA") + " 在挑牌…" : (cur ? cur.name : "TA") + " 要出牌了")));
   }
   root.LoveLetterGame = LoveLetterGame;
+  // 别处摆同一张桌：同一张牌、同一块桌面、同一折规则（从这儿拿，不另画）
+  root.LoveLetterUI = { LLCard: LLCard, tableParts: llTableParts, Rules: LLRules, chip: llChip, main: llMain, POWER_ZH: POWER_ZH, SIDE_INK: SIDE_INK };
 })(typeof window !== "undefined" ? window : globalThis);
