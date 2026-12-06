@@ -437,8 +437,9 @@
     const prompt = "一张电台节目的封面照：节目叫「" + (show.name || "") + "」，是" + typeOf(show).zh + "节目" +
       (S(show.desc) ? "（" + S(show.desc).slice(0, 80) + "）" : "") + "，主持是 " + names + "。取景：" + pickOne(EP_FRAMES) + "。氛围照节目的调性来；不一定要画录音间和麦克风，像一张有情绪的唱片封面。" +
       hosts.map(c => c.name + "：" + S(c.appearance || "").slice(0, 160)).join("；") + "。方形构图，画面里不要任何文字、台标、水印。";
+    // 谁有参考照带谁的（她 2026-12-06「谁有带谁的」）：原来要每位主持都有才带，缺一位就一张不带
     const refs = hosts.map(c => c.refPhoto).filter(Boolean);
-    const out = await generateSelfieImage(prompt, refs.length === hosts.length && refs.length ? refs : null, { size: "1024x1024" });
+    const out = await generateSelfieImage(prompt, refs.length ? refs.slice(0, 4) : null, { size: "1024x1024" });
     const blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
     if (!blob) throw new Error("没拿到图");
     const key = "img_radio_" + show.id + "_" + Date.now().toString(36);
@@ -459,7 +460,7 @@
       "。不要画录音间、麦克风、耳机、调音台、电台设备，除非上面那一幕本来就是。人出不出现看画面需要" + (hosts.length ? "，出现的话是" + hosts.map(c => c.name).join("、") + "，在做别的事，不是在播节目：" : "：") +
       hosts.map(c => c.name + "：" + S(c.appearance || "").slice(0, 140)).join("；") + "。方形构图，画面里不要任何文字、台标、水印。";
     const refs = hosts.map(c => c.refPhoto).filter(Boolean);
-    const out = await generateSelfieImage(prompt, refs.length === hosts.length && refs.length ? refs : null, { size: "1024x1024" });
+    const out = await generateSelfieImage(prompt, refs.length ? refs.slice(0, 4) : null, { size: "1024x1024" });
     const blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
     if (!blob) throw new Error("没拿到图");
     const key = "img_radio_ep_" + ep.id + "_" + Date.now().toString(36);
