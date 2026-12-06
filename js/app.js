@@ -35154,7 +35154,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const otherMem = hosts.slice(1).concat(guests.filter(g => !hosts.some(x => x.id === g.id))).map(c => {
       let rows = []; try { rows = retrieveMemories(memLibRef.current, c.id, topic, { limit: 3, source: "background", touch: false }) || []; } catch (e) {}
       return rows.length ? "〔" + c.name + "〕\n" + formatMemLib(rows) : ""; }).filter(Boolean).join("\n");
-    const showExtra = otherMem ? "\n\n【其他几位各自记得的（跟这档节目相关的几条）】\n" + otherMem : "";
+    // 主持那边此刻的天气（她 2026-12-06「天气可以取到他们设置世界的天气吗」）：在架空世界里的照那个世界那一处的天气（地图、天气页同一份 WorldWeather），
+    //   在现实里的照 TA 家乡、没设家乡就照她这边的真实天气。只读缓存，不另发请求；取不到就不写
+    const wxOf = c => { try {
+      const r = myRealm(c.id);
+      if (r && r.kind === "world" && typeof WorldWeather !== "undefined") { const ww = WorldWeather.dayOf(r.world.id + "|" + (r.node || ""), r.terrain, worldWxNow(c.id)); return ww ? "在「" + (r.node || r.world.name) + "」：" + weatherLine(ww) : ""; }
+      const hm = c.home && typeof c.home.lat === "number" ? c.home : realGeo(c.id), w = hm && typeof weatherCached === "function" ? weatherCached(hm.lat, hm.lng) : null;
+      if (!w && hm) { try { weatherFor(hm.lat, hm.lng); } catch (e) {} }
+      return w ? weatherLine(w) : "";
+    } catch (e) { return ""; } };
+    const wxLines = hosts.map(c => { const l = wxOf(c); return l ? c.name + "那边：" + l : ""; }).filter(Boolean);
+    const showExtra = (otherMem ? "\n\n【其他几位各自记得的（跟这档节目相关的几条）】\n" + otherMem : "") + (wxLines.length ? "\n\n【主持那边此刻的天气】（说到天气就照这个，别自己编）\n" + wxLines.join("\n") : "");
     // 整段私聊不带（她 2026-12-05「只有一个人也不要带那么多」），每人那几句走 castVoiceLines
     // 世界书读「故事创作」那一章（她 2026-12-06「在世界书里面的分类选一种把电台别册加进去」）：盖了「创」的条目——
     //   绑在主持身上的和谁都能用的——照这一期在聊什么翻出来；聊天那一章的不进

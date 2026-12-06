@@ -135,5 +135,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const iC = K.instruction(cu, { hosts: [{ name: "A" }] });
   assert.ok(K.planOf(cu).songs === 0 && K.planOf(cu).letters === 5 && /一期的流程：先连放三首歌再一起读信/.test(iC) && /每一期都要有的：开头念一条天气/.test(iC) && /照这档节目自己定的流程排/.test(iC), "自己写：歌几首、信几封、流程、固定环节都能定");
   assert.ok(K.planOf(Object.assign({}, show, { songs: "" })).songs === K.planOf(Object.assign({}, show)).songs, "空着就照默认");
+  assert.ok(/【主持那边此刻的天气】/.test(app) && /WorldWeather\.dayOf\(r\.world\.id \+ "\|" \+ \(r\.node \|\| ""\), r\.terrain, worldWxNow\(c\.id\)\)/.test(app.slice(app.indexOf("const wxOf = c =>"), app.indexOf("const wxOf = c =>") + 800)), "电台天气：架空世界照那个世界的天气");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
