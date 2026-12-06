@@ -70,5 +70,6 @@ assert.ok(/【叙述的腔调是你自己的】/.test(src("js/biece.js")) && /�
 { const s = src("js/biece.js"); const k = s.indexOf("【交稿前最后看一眼】"), j = s.indexOf('"【交出来的东西】plan：'); assert.ok(k > 0 && j > k && j - k < 600, "交稿前那张短清单紧挨着交出来的东西"); }
 assert.ok(/不是这一篇要逐条兑现的清单/.test(src("js/biece.js")), "别册：她的人设不逐条兑现");
 assert.strictEqual(K.unesc("一段\\n\\n二段"), "一段\n\n二段", "字面的 \\n 还原成换行");
+{ const s = src("js/biece.js"); assert.ok(/"biecedelsel"/.test(s) && /setSel\(v => v\.includes\(st\.id\)/.test(s) && /!sel\.includes\(x\.id\)/.test(s), "别册架子：多选勾选、一次删掉"); }
 console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
