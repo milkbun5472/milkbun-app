@@ -67,7 +67,7 @@
       const me = state.players.find(function (p) { return p.isUser; });
       X.save("loveletter", { config: cfg, state: state, label: "第 " + state.round + " 轮" + (me ? " · 你有 " + me.tokens + " 封信" : "") });
     }, [state]);
-    const chatOf = function (p) { return cfg.injectChat && props.recentChatFor && !p.isNpc ? "\n【你们最近聊的】" + String(props.recentChatFor(p.key) || "").slice(-600) : ""; };
+    const chatOf = function () { return ""; };   // 最近聊天和关系网都由公共的座位那一份带（seatIdentity / voiceBrief），这儿不再另拼一份
     // 一手打出去：说的话单独进一行桌上话（出屏走翻译那条路），再结算这张牌
     const commit = function (base, mv, line, tag) {
       const n = clone(base), p = n.players[n.turn], s = String(line || "").trim();

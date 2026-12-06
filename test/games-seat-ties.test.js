@@ -1,0 +1,11 @@
+// 她 2026-12-05「然后最近聊天带进去了吧？」「还有玩游戏的人之间的关系」：牌桌座位统一带关系网和最近聊天，出牌、接话、吐槽都用这一份
+const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path");
+const g = fs.readFileSync(path.join(__dirname, "..", "js", "games.js"), "utf8");
+test("座位带关系网和最近聊天；出牌提示、随口接话、吐槽三处都读它", () => {
+  assert.match(g, /function seatTies\(c, seated\)/);
+  assert.match(g, /ties: seatTies\(c, seated\), recent: cfg\.injectChat && props\.recentChatFor/);
+  assert.match(g, /p\.ties \? "\\n【跟桌上这几位的关系】" \+ p\.ties/);          // seatIdentity：出牌
+  assert.match(g, /p && p\.ties \? "\\n   跟桌上这几位的关系：" \+ p\.ties/);   // voiceBrief：随口接话
+  assert.match(g, /c\.ties \? "\\n【跟桌上这几位的关系】" \+ c\.ties/);          // seatTalk：吐槽
+  for (const f of ["loveletter.js", "chuanhua.js"]) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8"), /【你们最近聊的】/, f + " 别再自己另拼一份最近聊天");
+});

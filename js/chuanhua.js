@@ -25,7 +25,7 @@
     const me = players.findIndex(function (p) { return p.isUser; });
     const nameOf = function (k) { return C.nameOf(state, k); };
     const live = function (p) { return seats0.current.find(function (x) { return x.key === p.key; }) || p; };
-    const chatOf = function (p) { return cfg.injectChat && props.recentChatFor && !p.isNpc ? "\n【你们最近聊的】" + String(props.recentChatFor(p.key) || "").slice(-600) : ""; };
+    const chatOf = function () { return ""; };   // 最近聊天和关系网都由公共的座位那一份带（seatIdentity / voiceBrief），这儿不再另拼一份
     const describe = function (raw) { return D.describe([{ strokes: D.parse(raw) }], 1); };
     const fmtRules = function () { return S.voiceRules(); };
 
@@ -82,7 +82,7 @@
       const b = state.books.findIndex(function (bk, i) { return C.bookShown(state, i) && state.reacted.indexOf(i) < 0; });
       if (b < 0 || running.current === "react" + b) return;
       running.current = "react" + b;
-      const talkers = players.filter(function (p) { return !p.isUser; }).map(function (p) { const l = live(p); return { name: l.name, persona: String(l.persona || "") + chatOf(l), isNpc: l.isNpc, key: l.key }; });
+      const talkers = players.filter(function (p) { return !p.isUser; }).map(function (p) { const l = live(p); return { name: l.name, persona: String(l.persona || ""), ties: l.ties, recent: l.recent, isNpc: l.isNpc, key: l.key }; });
       // 只带这一本翻开以后说的（她 2026-12-05「第二本的吐槽还是接的第一本的」）：上一本的话题说完就收，不再塞进来
       const said = state.log.slice(state.bookFrom || 0).filter(function (x) { return x.kind === "chat"; }).slice(-8).map(function (x) { return { name: nameOf(x.player), text: String(x.text || "").replace(/^[^：]*：/, "") }; });
       const owner = nameOf(state.players[state.books[b].owner].key);

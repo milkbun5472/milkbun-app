@@ -139,14 +139,24 @@
   }
   // 这一座是谁（她 2026-10-22「故事接龙大家说的话都一样」）：UNO、骗子骰、故事接龙、德扑、抽鬼牌、21 点
   //   原来只写一句「保持你本人的声纹和性格」，却从没告诉模型「你」是谁、人设是什么——全桌只能一个腔调。
+  // 谁跟谁什么关系（她在「关系网」里连过的）：只算这一桌坐着的人，加上 TA 眼里的她。各个游戏的座位都从这儿拿（她 2026-12-05「还有玩游戏的人之间的关系」）
+  function seatTies(c, seated) {
+    const rels = (typeof loadJSON === "function" && loadJSON("x_rels", {})) || {};
+    const fmt = function (r) { return r && r.label ? String(r.label).slice(0, 20) + (r.note ? "（" + String(r.note).slice(0, 40) + "）" : "") : ""; };
+    const out = [];
+    const me = fmt(rels[c.id + "->me"]); if (me) out.push("TA 眼里的她：" + me);
+    (seated || []).forEach(function (o) { if (!o || o.id === c.id) return; const r = fmt(rels[c.id + "->" + o.id]) || fmt(rels[o.id + "->" + c.id]); if (r) out.push("TA 和 " + o.name + "：" + r); });
+    return out.join("；");
+  }
   function seatIdentity(p) {
     if (!p || p.isUser) return "";
     const sheet = String(p.persona || (p.char && gameSheet(p.char)) || "").trim();
-    return "\n你是「" + (p.name || "TA") + "」" + (p.isNpc ? "（来凑数的牌友）" : "") + "。" + (sheet ? "\n【你的人设】\n" + sheet.slice(0, 1800) : "") + "\n";
+    return "\n你是「" + (p.name || "TA") + "」" + (p.isNpc ? "（来凑数的牌友）" : "") + "。" + (sheet ? "\n【你的人设】\n" + sheet.slice(0, 1800) : "")
+      + (p.ties ? "\n【跟桌上这几位的关系】" + p.ties : "") + (p.recent ? "\n【你和她最近聊的（开局前，只读）】\n" + p.recent : "") + "\n";
   }
   function voiceBrief(p) {
     const s = String((p && (p.persona || (p.char && p.char.persona))) || "").replace(/\s+/g, " ").trim();
-    return s ? "\n   说话的样子（人设）：" + s.slice(0, 220) : "";
+    return (s ? "\n   说话的样子（人设）：" + s.slice(0, 220) : "") + (p && p.ties ? "\n   跟桌上这几位的关系：" + p.ties : "") + (p && p.recent ? "\n   跟她最近聊的（开局前）：" + String(p.recent).slice(-300) : "");
   }
 
   // 台词念出来（她 2026-10-11）：配了音色的角色，台词旁边一颗小 ▶，跟通话转录那颗是同一个（TtsDot + useTtsPlayer）。
@@ -2985,14 +2995,7 @@
     const inject = cfg.injectChat && props.recentChatFor;
     // 一屋子熟人（她 2026-10-12「但是如果是一屋子熟人玩呢」）：谁跟谁什么关系，她在「关系网」里连过的就带上；
     //   跟她那条也在这张图里（me 节点）。人设里写的照旧认，这里补的是只连在关系网上的那些。
-    const rels = (typeof loadJSON === "function" && loadJSON("x_rels", {})) || {};
-    const tieOf = function (c) {
-      const fmt = function (r) { return r && r.label ? String(r.label).slice(0, 20) + (r.note ? "（" + String(r.note).slice(0, 40) + "）" : "") : ""; };
-      const out = [];
-      const me = fmt(rels[c.id + "->me"]); if (me) out.push("TA 眼里的她：" + me);
-      chars.forEach(function (o) { if (o.id === c.id) return; const r = fmt(rels[c.id + "->" + o.id]) || fmt(rels[o.id + "->" + c.id]); if (r) out.push("TA 和 " + o.name + "：" + r); });
-      return out.join("；");
-    };
+    const tieOf = function (c) { return seatTies(c, chars); };
     chars.forEach(function (c) { list.push({ key: c.id, name: c.name, char: c, recent: inject ? String(props.recentChatFor(c.id) || "").slice(-600) : "", ties: tieOf(c), isUser: false, isNpc: false, engineer: !!(cfg.ccSeat !== false && props.isEngineer && props.isEngineer(c.id)), skill: pinnedSkill(c.id, skillOf[c.name] || ""), alive: true }); });
     if (cfg.mode !== "spectate") { const pf = props.profile || {}; list.push({ key: "user", name: pf.name || "你", char: { name: pf.name || "你", avatarImage: pf.avatarImage, color: pf.color || t.tint }, isUser: true, isNpc: false, skill: "", alive: true }); }
     const npcNeed = cfg.npcCount || 0;
@@ -5504,11 +5507,13 @@
   function unoJson(raw) { if (raw && typeof raw === "object") return raw; return extractJSON(String(raw || "")) || {}; }
   function unoPlayers(props, max) {
     const cfg = props.config || {}, chars = props.characters || [], out = [];
+    const seated = (cfg.charIds || []).map(function (id) { return chars.find(function (x) { return String(x.id) === String(id); }); }).filter(Boolean);
     if (cfg.mode !== "spectate") out.push({ key: "user", name: userName(props.profile), isUser: true, persona: "用户本人" });
     (cfg.charIds || []).forEach(function (id) {
       const c = chars.find(function (x) { return String(x.id) === String(id); }); if (!c) return;
       const persona = gameSheet(c).slice(0, 1800);
-      out.push({ key: String(c.id), name: c.name || "角色", isUser: false, isNpc: false, persona: persona, engineer: !!(cfg.ccSeat !== false && props.isEngineer && props.isEngineer(c.id)) });
+      out.push({ key: String(c.id), name: c.name || "角色", isUser: false, isNpc: false, persona: persona, engineer: !!(cfg.ccSeat !== false && props.isEngineer && props.isEngineer(c.id)),
+        ties: seatTies(c, seated), recent: cfg.injectChat && props.recentChatFor ? String(props.recentChatFor(c.id) || "").slice(-600) : "" });
     });
     const names = ["小北", "阿禾", "南枝", "满满", "青团", "栗子"];
     for (let i = 0; i < Number(cfg.npcCount || 0); i++) out.push({ key: "npc" + i, name: names[i] || ("牌友" + (i + 1)), isNpc: true, persona: "普通牌友；会认真看牌，也会自然地插科打诨。" });
@@ -6561,7 +6566,8 @@
   // 坐在桌边的人随口说一句：talkers [{ name, persona, isNpc }]；scene＝TA 们看得见的局面（只放公开的，和说话那个人自己手里的）；why＝这会儿为什么开口
   //   一次调用，回 [{ name, text }]；不是每个人都得开口
   async function seatTalk(api, talkers, scene, why, said) {
-    const who = (talkers || []).map(function (c) { return "■ " + c.name + (c.isNpc ? "（来凑桌的路人）" : "") + "\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600); }).join("\n\n");
+    const who = (talkers || []).map(function (c) { return "■ " + c.name + (c.isNpc ? "（来凑桌的路人）" : "") + "\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600)
+      + (c.ties ? "\n【跟桌上这几位的关系】" + c.ties : "") + (c.recent ? "\n【跟她最近聊的（开局前）】" + String(c.recent).slice(-300) : ""); }).join("\n\n");
     const sys = gameVoiceRules() + "【场面】一桌人在玩，下面这几位坐在桌上。手是他们自己出的，你只写他们边玩边随口说的话，照各自平时的样子和彼此的关系。"
       + "\n\n" + who + "\n\n【桌上看得见的】\n" + String(scene || "").slice(0, 2400)
       + "\n\n每个人只知道桌上公开的事和自己手里的，说话也照这个来：可以猜、诈、嘴硬、起哄，但说不出别人手里有什么。"
