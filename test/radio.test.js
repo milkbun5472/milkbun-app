@@ -76,7 +76,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/kind === "radioshare"\) return RadioShareCard/.test(src("js/components.js")) && /kind: "radioshare"/.test(app), "发到聊天：卡片在 components 里画（电台是懒装的）");
   assert.ok(/const chunkOf = x =>/.test(RS) && !/WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" \} \},\s*sg\.kind === "song"/.test(RS), "长句在逗号处切开，正面不再截断");
   assert.ok(/bgSong\.current = sg\.song\.id/.test(RS), "电台放的歌放到头就停，不跟着单曲循环");
-  assert.ok(/const playFrom = i => \{[^\n]*?setAuto\(true\); autoRef\.current = true; playAt\(i\); \}/.test(RS) && /ctl\(IcNext\(24\), \(\) => playFrom\(/.test(RS), "点一段、上一段下一段都从那儿顺着往下播，念完不会停在原地");
+  assert.ok(/const playFrom = \(i, k\) => \{[^\n]*?setAuto\(true\); autoRef\.current = true; playAt\(i, k\); \}/.test(RS) && /ctl\(IcNext\(24\), \(\) => playFrom\(/.test(RS), "点一段、上一段下一段都从那儿顺着往下播，念完不会停在原地");
   // 新类别（她 2026-12-05）
   const zh = K.TYPES.map(x => x.zh);
   assert.ok(["心事台", "职业台", "情景剧场", "轮流答", "早安台", "听力台"].every(z => zh.includes(z)) && !zh.some(z => /深夜情感/.test(z)) && K.TYPES.find(x => x.k === "night").zh === "心事台", "新类别都在，深夜情感改名（老节目 k 不变）");
@@ -101,5 +101,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/"radiofullbtn"/.test(RS) && /"radiofullseg", "data-cur": cur === i/.test(RS) && /scrollIntoView/.test(RS) && /onClick: \(\) => playFrom\(i\), className: "w-full active:opacity-70"/.test(RS), "播放时能看全稿，跟着当前段滚，点哪段播哪段");
   assert.ok(/instruction: ins \+ castVoiceLines\(all, true\)/.test(app) && /\+ castVoiceLines\(\[w\]\.concat/.test(app) && /\{ \.\.\.ctxFor\(hosts\[0\]\), recentChat: "" \}/.test(app) && /\{ \.\.\.ctxFor\(w\), recentChat: "" \}, \{ voice: true, prose: true, story: true, tag: "biece"/.test(app), "电台和别册：每个人都带最近跟她聊的几句（多人共用那份）");
   assert.ok(/\\"scene\\"/.test(RS) && /scene: S\(out\.scene\)/.test(RS) && /S\(ep\.scene\) \? "画这一幕：/.test(RS) && /不要画录音间、麦克风/.test(RS) && !/在录音间里对着麦克风/.test(RS), "配图不再每张都对着麦克风：用这一期写下的那一幕，没有就随机取景");
+  assert.ok(/playFrom\(i, k\)/.test(RS) && /say\(Math\.max\(0, Math\.min\(items\.length - 1, Number\(from\) \|\| 0\)\)\)/.test(RS) && /"data-wk": "radiosent"/.test(RS), "点哪一句从哪一句念");
+  assert.ok(/if \(went\) return; went = true/.test(RS) && /dog = setTimeout\(\(\) => \{ if \(!went && runRef\.current === run\) \{ tp\.stop\(\); go\(\); \} \}/.test(RS) && /songWait\.current === w && autoRef\.current/.test(RS), "某一句声音不回来、歌放不起来，都会自己接着往下，不会卡住");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

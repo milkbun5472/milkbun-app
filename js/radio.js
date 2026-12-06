@@ -555,12 +555,15 @@
       const hh = hostOf(sg.who);
       return sentencesOf(readText(show, sg)).map(t => ({ text: t, voice: (hh && hh.voiceId) || "", sp: hh }));
     };
-    const playAt = (i, keepAuto) => {
+    const playAt = (i, from) => {
       if (i < 0 || i >= segs.length) { stopAll(); return; }
       const sg = segs[i]; setCur(i);
       const next = () => { if (autoRef.current) setTimeout(() => playAt(i + 1), 300); };
       // 放歌：先念报歌那句（开着的话），念完再放
-      const playIt = () => { if (sg.song && props.playSong) { duck(false); props.playSong(sg.song); bgSong.current = sg.song.id; if (autoRef.current) songWait.current = { id: sg.song.id, i }; } else next(); };
+      const playIt = () => { if (sg.song && props.playSong) { duck(false); props.playSong(sg.song); bgSong.current = sg.song.id;
+        if (autoRef.current) { const w = { id: sg.song.id, i }; songWait.current = w;
+          // 歌没放起来（没版权、链接失效、网卡）也别一直等：15 秒还没在走就接着往下念
+          setTimeout(() => { const q = plRef.current || {}; if (songWait.current === w && autoRef.current && !(q.songId === w.id && q.t > 0.5)) { songWait.current = null; playAt(i + 1); } }, 15000); } } else next(); };
       const done = sg.kind === "song" ? playIt : next;
       setSent(0);
       const items = itemsOf(sg);
@@ -572,7 +575,11 @@
           if (runRef.current !== run) return;
           if (k >= items.length) { done(); return; }
           setSent(k);
-          const it = items[k], go = () => { if (runRef.current === run) setTimeout(() => say(k + 1), 60); };
+          // 卡住不出声（她 2026-12-06「读着读着就卡了不出声了」）：这一句的声音没回来（网断了一下、合成失败没报、
+          //   放歌时 iOS 把念稿那条声音掐了、播完没发「结束」），这串就永远等着。go 只认第一次，另起一个看门的：等太久就跳到下一句
+          let went = false, dog = 0;
+          const it = items[k], go = () => { if (went) return; went = true; clearTimeout(dog); if (runRef.current === run) setTimeout(() => say(k + 1), 60); };
+          dog = setTimeout(() => { if (!went && runRef.current === run) { tp.stop(); go(); } }, 30000 + String(it.text || "").length * 450);
           // 这一句里有音效括号：先响，等一下再开口（音效全是现场合成的，不花钱）
           const cues = sfxOf(it.text); let wait = 0;
           if (cues.length) { const sp = sfx(); if (sp) { sp.unlock(); cues.forEach((c, n) => setTimeout(() => sp.play(c), n * 500)); wait = 500 * cues.length + 300; } }
@@ -588,13 +595,14 @@
           const talk = () => { if (runRef.current !== run) return; if (it.voice) tp.toggle("rd" + i + "_" + k, spoken, it.voice, undefined, go); else { tp.stop(); setTimeout(go, Math.min(6000, 900 + it.text.length * 150)); } };
           if (wait) setTimeout(talk, wait); else talk();
         };
-        say(0);
+        say(Math.max(0, Math.min(items.length - 1, Number(from) || 0)));
       } else if (sg.kind === "song") { runRef.current++; tp.stop(); playIt(); }
       else { runRef.current++; tp.stop(); if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
     };
     // 点节目单、上一段／下一段、进度条：都是「从这一段开始顺着往下播」（她 2026-12-05「读完了不会跳到下一段」）
-    const playFrom = i => { try { const sp = sfx(); sp && sp.unlock(); } catch (e) {} setAuto(true); autoRef.current = true; playAt(i); };
+    const playFrom = (i, k) => { try { const sp = sfx(); sp && sp.unlock(); } catch (e) {} setAuto(true); autoRef.current = true; playAt(i, k); };
     const pl = props.player || {};
+    const plRef = useRef(pl); plRef.current = pl;
     useEffect(() => {
       const b = bgSong.current;
       if (b && pl.songId === b && pl.dur > 0 && pl.t >= pl.dur - 1.2 && !songWait.current) { bgSong.current = null; duck(false); if (props.pausePlay) props.pausePlay(); }
@@ -670,17 +678,27 @@
           : who && who.id ? h(Avatar, { character: who, size: 150, radius: 999 }) : who && who.name ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: 60, color: "rgba(255,255,255,.85)" } }, String(who.name).slice(0, 1)) : h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.7)" } }, IcNote(46))),
       h("div", { "data-wk": "radioline", style: { fontFamily: F_BODY, fontSize: fs(useImg ? 20 : (line.length > 24 ? 17 : 19)), lineHeight: 1.7, textAlign: "center", color: "#fff", overflowWrap: "anywhere", textShadow: useImg ? "0 1px 8px rgba(0,0,0,.6)" : "none" } },
         sg.kind === "song" ? (sg.song ? sg.song.title + (sg.song.artist ? " · " + sg.song.artist : "") : sg.want ? sg.want.title + "（没搜到）" : "") : tx(line)));
+    // 点哪一句从哪一句念（她 2026-12-06「能不能点击某一句就从那句开始读」）：念的那几段拆成一句一句，正在念的那句亮着；
+    //   不念的段（读稿设置里关了的）照原文摆
+    const tapLines = (i, x, size) => { const its = readable(show, x) ? itemsOf(x) : [];
+      if (!its.length) return null;
+      return h("div", { "data-wk": "radiosents", style: { fontFamily: F_BODY, fontSize: fs(size), lineHeight: 1.85, overflowWrap: "anywhere" } }, its.map((it, k) => {
+        const on = cur === i && sent === k, lead = x.kind === "call" && (k === 0 || its[k - 1].sp !== it.sp);
+        return h(React.Fragment, { key: k }, lead ? h("div", { style: { fontSize: fs(11.5), color: "rgba(255,255,255,.6)", marginTop: k ? 10 : 0 } }, (it.sp && it.sp.name) || "") : null,
+          h("span", { "data-wk": "radiosent", "data-on": on ? "1" : "0", role: "button", onClick: e => { e.stopPropagation(); playFrom(i, k); },
+            style: { cursor: "pointer", borderRadius: 4, padding: "1px 0", background: on ? "rgba(255,255,255,.18)" : "transparent", color: on ? "#fff" : "inherit" } }, tx(it.text)), " ");
+      })); };
     // 反面（看台词）：这一段全部的话，也没有框
     const back = h("div", { "data-wk": "radioscript", className: "w-full", style: { textAlign: "left", textShadow: useImg ? "0 1px 6px rgba(0,0,0,.6)" : "none" } },
       h("div", { className: "flex items-center", style: { gap: 7, fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.7)", marginBottom: 10 } }, host ? h(Avatar, { character: host, size: 20, radius: 999 }) : null, label),
       sg.kind === "song" ? h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(20), lineHeight: 1.4 } }, sg.song ? sg.song.title : sg.want ? sg.want.title + "（没搜到）" : ""),
           sg.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(16), lineHeight: 1.85, marginTop: 14 } }, tx(sg.text)) : null)
-        : sg.kind === "call" ? h("div", null, (sg.lines || []).map((ln, k) => h("div", { key: k, style: { marginBottom: 12 } },
+        : tapLines(cur, sg, 17) || (sg.kind === "call" ? h("div", null, (sg.lines || []).map((ln, k) => h("div", { key: k, style: { marginBottom: 12 } },
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.6)" } }, ln.who),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(16.5), lineHeight: 1.75 } }, tx(ln.text)))))
         : h("div", null,
           sg.kind === "letter" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), lineHeight: 1.8, color: "rgba(255,255,255,.75)", fontStyle: "italic", paddingLeft: 10, borderLeft: "2px solid rgba(255,255,255,.3)", marginBottom: 12 } }, tx(parts[0])) : null,
-          h("div", { style: { fontFamily: F_BODY, fontSize: fs(17.5), lineHeight: 1.85, whiteSpace: "pre-wrap" } }, tx(sg.kind === "letter" ? parts.slice(1).join("\n") : sg.text))));
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(17.5), lineHeight: 1.85, whiteSpace: "pre-wrap" } }, tx(sg.kind === "letter" ? parts.slice(1).join("\n") : sg.text)))));
     const ctl = (lb, onClick, wkp, big) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: { width: big ? 68 : 52, height: big ? 68 : 52, borderRadius: 999, background: big ? "#fff" : "transparent", color: big ? c2 : "#fff", fontSize: big ? fs(24) : fs(22), display: "flex", alignItems: "center", justifyContent: "center" } }, wkp), lb);
     return shell(h(React.Fragment, null,
       h("div", { className: "flex items-center", style: { gap: 12, padding: "0 22px" } },
@@ -715,8 +733,8 @@
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.65)", marginBottom: 3 } },
             x.kind === "song" ? "歌" : x.kind === "call" ? "来电 · " + (x.from || "陌生人") : x.kind === "letter" ? "来信 · " + (x.from || "匿名") : (x.who || "主持")),
           x.kind === "song" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.75 } }, (x.song ? x.song.title + (x.song.artist ? " · " + x.song.artist : "") : x.want ? x.want.title + "（没搜到）" : "") + "")
-            : x.kind === "call" ? (x.lines || []).map((ln, k) => h("div", { key: k, style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.75, marginBottom: 4 } }, h("span", { style: { color: "rgba(255,255,255,.6)", marginRight: 6 } }, ln.who), tx(ln.text)))
-            : h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, tx(String(x.text || "").replace(/\n?——\n?/, "\n"))),
+            : tapLines(i, x, 15.5) || (x.kind === "call" ? (x.lines || []).map((ln, k) => h("div", { key: k, style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.75, marginBottom: 4 } }, h("span", { style: { color: "rgba(255,255,255,.6)", marginRight: 6 } }, ln.who), tx(ln.text)))
+            : h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, tx(String(x.text || "").replace(/\n?——\n?/, "\n")))),
           x.kind === "song" && x.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, marginTop: 4 } }, tx(x.text)) : null)))
       : h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), className: "flex-1 flex flex-col", style: { minHeight: 0, overflowY: "auto", padding: "20px 30px 8px", background: "transparent", justifyContent: flip ? "flex-start" : "center", textAlign: "left" } },
         flip ? back : face),
