@@ -22,6 +22,10 @@
   const clampLen = n => Math.max(LEN_MIN, Math.min(LEN_MAX, Math.round(Number(n) || 4000)));
   const LENS = [{ k: 2000, zh: "两千" }, { k: 4000, zh: "四千" }, { k: 8000, zh: "八千" }];
   // 纸：底色、字色、淡字色、纹理（读的那一页整页铺满；架子上的封面标签也用它）
+  // 仿真纸（她 2026-12-06 贴了一排「仿真书页背景」：旧书页、灰纸、泛黄、活页本）：纸纹是一张现画的 SVG 噪点，不带图片文件；
+  //   存图走 modern-screenshot，背景图一起画进去
+  const grain = (rgb, a, f, oct) => "url(\"data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='" + f + "' numOctaves='" + (oct || 2) + "' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 " + rgb[0] + " 0 0 0 0 " + rgb[1] + " 0 0 0 0 " + rgb[2] + " 0 0 0 " + a + " 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>") + "\")";
+  const EDGE = "radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(110,85,50,.16) 100%)";
   const PAPERS = [
     { k: "cream", zh: "米白", bg: "#fbf7ef", ink: "#3f352d", fog: "#a3958a", tex: "" },
     { k: "lined", zh: "横格", bg: "#fdfbf6", ink: "#39332c", fog: "#a39a8c", tex: "repeating-linear-gradient(180deg, transparent 0 calc(2em - 1px), rgba(150,170,190,.28) calc(2em - 1px) 2em)" },
@@ -29,10 +33,17 @@
     { k: "kraft", zh: "牛皮", bg: "#e7d8bd", ink: "#45351f", fog: "#8f7a5c", tex: "radial-gradient(rgba(120,90,50,.10) 1px, transparent 1.4px) 0 0 / 7px 7px" },
     { k: "rose", zh: "樱色信笺", bg: "#fbefee", ink: "#57393e", fog: "#b48f95", tex: "" },
     { k: "sage", zh: "竹青", bg: "#edf1e8", ink: "#33402e", fog: "#8a9a84", tex: "" },
+    { k: "oldbook", zh: "旧书页", real: true, bg: "#efe8d9", ink: "#2e2924", fog: "#9a8e7e", tex: grain([.42, .36, .28], .16, .85) + ", " + grain([.5, .42, .3], .07, .04, 3) },
+    { k: "graybook", zh: "灰书页", real: true, bg: "#e3e0d9", ink: "#272624", fog: "#8f8b84", tex: grain([.3, .3, .3], .15, .9) + ", " + grain([.35, .34, .32], .06, .05, 3) },
+    { k: "yellowed", zh: "泛黄", real: true, bg: "#e8d8b8", ink: "#3a2d1c", fog: "#94805f", tex: EDGE + ", " + grain([.45, .33, .18], .18, .8) + ", " + grain([.55, .4, .2], .1, .03, 3) },
+    { k: "binder", zh: "活页本", real: true, pad: 44, bg: "#efe2c6", ink: "#3b2f22", fog: "#977f61",
+      tex: "radial-gradient(circle at 15px 50%, #6d5a44 0 4.5px, rgba(0,0,0,.18) 5.5px, transparent 6.5px) 0 0 / 100% 3.2em repeat-y, linear-gradient(90deg, transparent 33px, rgba(190,90,80,.35) 33px 34px, transparent 34px), repeating-linear-gradient(180deg, transparent 0 calc(2em - 1px), rgba(120,100,70,.2) calc(2em - 1px) 2em), " + grain([.45, .35, .22], .12, .8) },
     { k: "night", zh: "夜读", bg: "#1f1e1b", ink: "#ddd5c6", fog: "#8a8274", tex: "" }
   ];
   const paperOf = k => PAPERS.find(p => p.k === k) || PAPERS[0];
   const SIZES = [14, 15, 16, 17, 18, 20];
+  // 排版（她 2026-12-06）：居中的「小册子」，或者像一页印出来的书——顶上一行书眉、标题靠左、by 谁、一道短线、两端对齐、末尾署名
+  const LAYOUTS = [{ k: "plain", zh: "小册子" }, { k: "book", zh: "书页" }];
   const S = v => String(v == null ? "" : v).trim();
   // 人称：TA 和你各是第几人称（1 我／2 你／3 他她）。旧稿只有 pov，照它折算
   const personsOf = st => {
@@ -49,7 +60,7 @@
   const ping = () => { try { window.dispatchEvent(new CustomEvent("biece-changed")); } catch (e) {} };
   const save = list => { try { saveJSON(KEY, list); } catch (e) {} ping(); };
   const patchOne = (id, fn) => save(load().map(x => x.id === id ? Object.assign({}, x, fn(x) || {}) : x));
-  const cfgOf = () => Object.assign({ paper: "cream", font: "", size: 16, styles: [], presets: [] }, lj(CFG, null) || {});
+  const cfgOf = () => Object.assign({ paper: "cream", layout: "plain", font: "", size: 16, styles: [], presets: [] }, lj(CFG, null) || {});
   const setCfg = p => { try { saveJSON(CFG, Object.assign(cfgOf(), p)); } catch (e) {} ping(); };
   const dayOf = ts => { const d = new Date(ts || 0); return (d.getMonth() + 1) + "." + d.getDate(); };
   const monthOf = ts => { const d = new Date(ts || 0); return d.getFullYear() + " 年 " + (d.getMonth() + 1) + " 月"; };
@@ -349,7 +360,7 @@
   function Reader({ t, st, writer, props, onBack, onGone }) {
     const [sure, setSure] = useState(false);
     const [aa, setAa] = useState(false), [drawing, setDrawing] = useState(false);
-    const cfg = cfgOf(), P = paperOf(cfg.paper), stack = fontStack(cfg.font) || "";
+    const cfg = cfgOf(), P = paperOf(cfg.paper), stack = fontStack(cfg.font) || "", lay = cfg.layout === "book" ? "book" : "plain";
     useEffect(() => { ensureFont(cfg.font); }, [cfg.font]);
     const nm = writer ? writer.name : "TA";
     const redo = () => write(Object.assign({}, st, { title: "", body: "", gist: "", plan: "" }), props.gen, done => { if (done.memId && props.onRemember) props.onRemember(done); });
@@ -367,19 +378,30 @@
       aa ? h("div", { "data-wk": "biecestyleset", style: { padding: "4px 20px 12px", borderBottom: "1px solid " + P.fog + "55" } },
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 4 } }, "纸"),
         h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 6, paddingBottom: 2 } }, PAPERS.map(p => h("button", { key: p.k, "data-wk": "biecepaper", "data-on": P.k === p.k ? "1" : "0", onClick: () => setCfg({ paper: p.k }), className: "flex flex-col items-center active:opacity-60", style: { flexShrink: 0, width: 50 } },
-          h("span", { style: { width: 34, height: 42, borderRadius: 3, background: p.bg, backgroundImage: p.tex || "none", border: "1.5px solid " + (P.k === p.k ? P.ink : "rgba(128,128,128,.3)"), boxShadow: "0 2px 4px rgba(0,0,0,.12)" } }),
+          h("span", { style: { width: 34, height: 42, borderRadius: 3, background: (p.tex ? p.tex + ", " : "") + p.bg, border: "1.5px solid " + (P.k === p.k ? P.ink : "rgba(128,128,128,.3)"), boxShadow: "0 2px 4px rgba(0,0,0,.12)" } }),
           h("span", { style: { marginTop: 4, fontFamily: F_BODY, fontSize: fs(10.5), color: P.k === p.k ? P.ink : P.fog, whiteSpace: "nowrap" } }, p.zh)))),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 10 } }, "排版"),
+        h("div", { className: "flex overflow-x-auto", style: { gap: 14, marginTop: 2 } }, LAYOUTS.map(l => chip(lay === l.k, l.zh, () => setCfg({ layout: l.k }), { key: l.k, "data-wk": "biecelayout" }))),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 10 } }, "字体"),
         h("div", { className: "flex overflow-x-auto", style: { gap: 14, marginTop: 2 } },
           chip(!cfg.font, "跟 App 一样", () => setCfg({ font: "" }), { "data-wk": "biecefont" }, { fontFamily: F_BODY }),
           faces().map(f => chip(cfg.font === f.key, f.zh, () => { ensureFont(f.key); setCfg({ font: f.key }); }, { key: f.key, "data-wk": "biecefont" }, { fontFamily: f.stack || F_BODY }))),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 10 } }, "字号"),
         h("div", { className: "flex", style: { gap: 14, marginTop: 2 } }, SIZES.map(n => chip(cfg.size === n, String(n), () => setCfg({ size: n }), { key: n, "data-wk": "biecesize" })))) : null,
-      h("div", { className: "flex-1 overflow-y-auto", style: { backgroundImage: P.tex || "none", backgroundAttachment: "local" } },
-        h("div", { style: { maxWidth: 640, margin: "0 auto", padding: "18px 26px 60px" } },
+      h("div", { "data-layout": lay, className: "flex-1 overflow-y-auto", style: { background: (P.tex ? P.tex + ", " : "") + P.bg, backgroundAttachment: "local" } },
+        h("div", { style: { maxWidth: 640, margin: "0 auto", padding: "18px 26px 60px " + (P.pad || 26) + "px" } },
           st.status === "writing" ? h("div", { style: { padding: "80px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: P.fog, lineHeight: 2 } }, nm + " 正在写。", h("br"), "可以先去别处，写完会在架子上。") : null,
           st.status === "fail" ? h("div", { style: { marginTop: 18, fontFamily: F_BODY, fontSize: fs(12.5), color: "#b0503f", lineHeight: 1.7 } }, "没写成：" + (st.err || "")) : null,
-          st.body ? h(React.Fragment, null,
+          st.body && lay === "book" ? h("div", { "data-wk": "biecebook" },
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, textAlign: "center", letterSpacing: ".08em", paddingBottom: 6, borderBottom: "1px solid " + P.fog + "66" } }, "《" + tx(st.title || "无题") + "》 · " + nm),
+            st.cover ? h("div", { style: { position: "relative", width: "100%", aspectRatio: "3 / 2", marginTop: 22, overflow: "hidden", filter: "sepia(.15)" } }, h(CoverImg, { k: st.cover })) : null,
+            h("div", { style: Object.assign({}, body, { fontSize: fs(cfg.size + 10), color: P.ink, lineHeight: 1.3, marginTop: 30, fontWeight: 700, wordBreak: "break-all" }) }, tx(st.title || "无题")),
+            h("div", { style: Object.assign({}, body, { fontSize: fs(12.5), color: P.ink, marginTop: 12, opacity: .8 }) }, "by: " + nm),
+            h("div", { "aria-hidden": "true", style: { width: 36, height: 1.5, background: P.ink, opacity: .7, margin: "22px 0 24px" } }),
+            paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 1.95, textIndent: "2em", margin: "0 0 .7em", textAlign: "justify", wordBreak: "break-word" }) }, tx(p))),
+            h("div", { style: Object.assign({}, body, { fontSize: fs(13), color: P.ink, textAlign: "right", marginTop: 26, opacity: .85 }) }, "—— " + nm),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, textAlign: "center", marginTop: 34, letterSpacing: ".1em" } }, dayOf(st.ts) + " · " + String(st.body || "").replace(/\s/g, "").length + " 字")) : null,
+          st.body && lay !== "book" ? h(React.Fragment, null,
             st.cover ? h("div", { "data-wk": "biececover", style: { position: "relative", width: "62%", maxWidth: 300, aspectRatio: "2 / 3", margin: "10px auto 6px", borderRadius: "3px 8px 8px 3px", overflow: "hidden", boxShadow: "inset 7px 0 0 rgba(0,0,0,.12), 0 14px 24px -14px rgba(0,0,0,.55)" } }, h(CoverImg, { k: st.cover })) : null,
             h("div", { style: Object.assign({}, body, { fontSize: fs(cfg.size + 7), color: P.ink, lineHeight: 1.4, textAlign: "center", marginTop: 18, wordBreak: "break-all" }) }, tx(st.title || "无题")),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, textAlign: "center", marginTop: 8, letterSpacing: ".1em" } }, nm + " 写 · " + dayOf(st.ts)),

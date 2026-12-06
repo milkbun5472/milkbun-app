@@ -58,5 +58,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/runProbe\(offlineApiFor\(w\.id\) \|\| apiFor\(w\.id\), \{ \.\.\.ctxFor\(w\), recentChat: "" \}, \{ voice: true, prose: true, story: true, tag: "biece"/.test(app), "番外默认走线下线路");
   assert.ok(/\{ key: "biece", zh: "别册", pre: \["别册"\] \}/.test(src("js/engine.js")) && /logLabel: "别册·番外"/.test(app), "设置里「按 App 单独指定线路」有别册，调用名对得上");
   assert.ok(/他们之间是什么关系/.test(K.instruction({ prompt: "x" }, { relLines: "- A 眼中的 B：哥哥" })) && /directedRelationLines\(c, rels, ppl, profile\)/.test(app), "多人番外带关系网");
+  assert.ok(["oldbook", "graybook", "yellowed", "binder"].every(k => K.PAPERS.some(p => p.k === k && p.real && /^url\("data:image\/svg\+xml/.test(p.tex.split(", ").find(x => /^url/.test(x)) || ""))), "仿真纸：旧书页、灰书页、泛黄、活页本，纸纹是现画的噪点");
+  assert.ok(/data-wk": "biecelayout"/.test(src("js/biece.js")) && /"data-wk": "biecebook"/.test(src("js/biece.js")) && /"by: " \+ nm/.test(src("js/biece.js")) && /textAlign: "justify"/.test(src("js/biece.js")), "排版能换成书页：书眉、by、两端对齐");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
