@@ -63,5 +63,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/async function drawCover\(id, lookOf\)/.test(src("js/biece.js")) && /drawCover\(st\.id, props\.coverLook\)/.test(src("js/biece.js")) && /coverLook: st =>/.test(src("js/app.js")) && /c\.refPhoto/.test(src("js/app.js").slice(src("js/app.js").indexOf("coverLook: st =>"), src("js/app.js").indexOf("coverLook: st =>") + 900)), "封面锁人：外貌原文＋参考照");
 assert.ok(/【别这样写】/.test(src("js/biece.js")) && /最多拿来打一两次比方/.test(src("js/biece.js")) && /不靠刚好撞上的巧合/.test(src("js/biece.js")) && /硬事实先定死/.test(src("js/biece.js")), "别册：职业比喻、感官清单、巧合、前后打架都压住");
 assert.ok(/offlineTasteBlock\(st\.taste \|\| \{\}\)/.test(src("js/biece.js")) && /"data-wk": "biecetaste"/.test(src("js/biece.js")), "别册：节奏跟线下本场口味同一份");
+assert.ok(/这条台词里也算/.test(src("js/biece.js")) && /一件事只给一个真正的原因/.test(src("js/biece.js")) && /换到一个新地方时/.test(src("js/biece.js")), "别册：行话台词里也算、一件事一个原因、换场不先描环境");
 console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
