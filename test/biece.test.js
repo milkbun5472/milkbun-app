@@ -66,5 +66,6 @@ assert.ok(/offlineTasteBlock\(st\.taste \|\| \{\}\)/.test(src("js/biece.js")) &&
 assert.ok(/一件事只给一个真正的原因/.test(src("js/biece.js")) && /每一场的开法别一样/.test(src("js/biece.js")) && !/程序员|比哭还难看|耳根一热|劫后余生/.test(src("js/biece.js").slice(src("js/biece.js").indexOf("【整篇读下来】"), src("js/biece.js").indexOf("【整篇读下来】") + 900)), "别册：讲道理不点名，不照一篇样例写死");
 assert.ok(/story: true, noBi: true, tag: "biece"/.test(src("js/app.js")) && /true, \{ noBi: true \}\), schemaHint: window\.BieceKit\.SCHEMA/.test(src("js/app.js")), "别册正文不带双语");
 assert.ok(!/的样子】|meLook|meCloset|每个人最多两处|别借她的衣着/.test(src("js/biece.js")) && !/meLook|meCloset/.test(src("js/app.js").slice(src("js/app.js").indexOf('tag: "biece"') - 3000, src("js/app.js").indexOf('tag: "biece"') + 2000)), "别册不再单开一格强调她的外貌和衣服");
+assert.ok(/【叙述的腔调是你自己的】/.test(src("js/biece.js")) && /别换成一个谁都能用的小说腔/.test(src("js/biece.js")), "别册：叙述也用执笔人自己的声纹");
 console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
