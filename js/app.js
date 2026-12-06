@@ -3724,6 +3724,21 @@ function App() {
     if (momNewsCountRef.current >= 0 && n > momNewsCountRef.current && window.Notify) window.Notify.push({ title: "朋友圈", body: "有 " + n + " 条新消息", tag: "mom-news" });
     momNewsCountRef.current = n;
   }, [moments]);
+  // 已经算错的那几条补回来（换主发生在上面那道修之前）：没记面具、但底下点赞评论的角色全都认同一张非主面具——那条就是那张面具发的
+  const momMaskRepaired = useRef(false);
+  useEffect(() => {
+    if (momMaskRepaired.current || !(moments || []).length || !(characters || []).length) return;
+    momMaskRepaired.current = true;
+    const keyOfName = n => { const c = (characters || []).find(x => x && (x.name === n || x.remark === n)); return c ? maskKeyOf(c.id) : null; };
+    const fix = {};
+    (moments || []).forEach(m => {
+      if (!m || !m.mine || m.mask) return;
+      const keys = [...(m.likers || []).map(x => typeof x === "string" ? x : (x && (x.name || x.author)) || ""), ...(m.comments || []).filter(c => c && !c.mine).map(c => c.author)]
+        .map(keyOfName).filter(k => k !== null);
+      if (keys.length && keys.every(k => k && k === keys[0])) fix[m.id] = keys[0];
+    });
+    if (Object.keys(fix).length) pMom(p => p.map(m => m && fix[m.id] ? { ...m, mask: fix[m.id] } : m));
+  }, [moments.length, characters.length]);
   const pMom = u => setMoments(p => {
     let n = flagMomentNews(p, typeof u === "function" ? u(p) : u);
     // 新冒出来的评论记下时刻（她 2026-10-26：内部带时间戳、不显示）：一处兜住所有写评论的入口；
@@ -43160,6 +43175,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         maskWalletsRef.current = mw; setMaskWallets(mw); saveJSON("x_maskWallets", mw);
         walletRef.current = incoming; setWallet(incoming); saveJSON("x_wallet", incoming);
       }
+      // 朋友圈里「主面具发的」那几条原来不记面具（mask 空＝主面具）——换主以后它们就算到新的主面具头上了，
+      //   新主面具那边的人一下子全看得见（群友 2026-12-06：面具 1 发的朋友圈，绑面具 2 的赵看到了，还去浏览器搜）。
+      //   换主这一下先给它们记上原来那张主面具的 id；新主面具自己名下那几条（mask＝id）换成空，照旧算「主面具发的」
+      pMom(p => p.map(m => !m || !m.mine ? m : !m.mask ? { ...m, mask: keepId } : m.mask === id ? { ...m, mask: undefined } : m));
       setProfile(next); saveJSON("x_profile", next);
       maskPrimaryRef.current = id; setMaskPrimary(id); saveJSON("x_maskPrimary", id);
       toast("「" + (m.name || "这张") + "」现在是主面具了");
