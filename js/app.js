@@ -30131,6 +30131,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   现在身份只看座位：is_owner＝层主、is_op＝楼主、char＝角色、npcId／名单＝熟面孔，其余一律是路人；
   //   路人的名字撞上层主、楼主就换一个，撞上她就整条不要（那条是替她说的）。首批开楼、再刷、楼中楼、回她那一批都走这一个。
   //   o.floor：这条所在那层的层主（回她那一批是「必回的那个人」），{ authorName, authorHandle, authorType, authorId, mine }
+  // 楼中楼正文开头的「回13楼：」「回复 @某某：」（群友 2026-12-06 截图：楼主在 13 楼底下回，正文又写了一遍「回13楼：」）：
+  //   楼中楼本来就挂在那层下面、「回复 @谁」另有一格，开头这截是重复的，落地时去掉
+  const forumReplyBody = t => String(t || "").replace(/^\s*(?:回复?\s*(?:\d+\s*楼|层主|楼主|@[^\s:：，,]{1,20})|回复\s*[^\s:：，,]{1,20})\s*[:：]\s*/, "") || String(t || "");
   const forumSpeaker = (x, o) => {
     const post = o.post, board = (post && post.board) || "日常吧";
     const w = v => String(v || "").trim().toLowerCase();
@@ -30185,7 +30188,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const rw = forumSpeaker(r, { post, floor: own, salt: idx + ":reply" });
         if (!rw) return null;
         const { meetTone, ...id } = rw;
-        return { ...id, content: r.content, ts: base + idx, _to: r.to, ...(meetTone ? { meetTone } : {}) };
+        return { ...id, content: forumReplyBody(r.content), ts: base + idx, _to: r.to, ...(meetTone ? { meetTone } : {}) };
       }).filter(r => r && !forumIsMine(r)).map((r, j, arr) => {
         // 「回复 @谁」：只认这层里【在它之前】出现过的人（层主不写——回层主是默认）
         const seen = arr.slice(0, j).map(x => x.authorName).filter(n => n && n !== who.authorName);
@@ -30251,7 +30254,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!x || !x.content) return null;
     const fl = floor ? { authorName: floor.authorName, authorHandle: floor.authorHandle, authorType: floor.authorType, authorId: floor.authorId, mine: forumIsMine(floor) } : null;
     const who = forumSpeaker(x, { post, floor: fl, salt: "reply" });
-    return who ? { ...who, content: x.content, ts: Date.now() } : null;
+    return who ? { ...who, content: forumReplyBody(x.content), ts: Date.now() } : null;
   };
   // 这帖里某个角色的「真实背景」：人设 + 按话题检索到的真实记忆 + 最近真的一起经历过的事。
   // 回帖补细节时必须依据这些，别现编。
@@ -31854,10 +31857,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const who = forumSpeaker(x, { post, floor: respSeat, salt: floorId + ":" + x.content, pool: forumActiveChars() });
         if (!who) return null;
         const ts = replyBase + replyIndex;
-        if (who.isOwner || who.isOp) return { ...who, content: x.content, ...toMe, ts };
+        if (who.isOwner || who.isOp) return { ...who, content: forumReplyBody(x.content), ...toMe, ts };
         // 「回复 @谁」：她、或者这层里已经说过话的人（她 2026-09-24）
         const toName = forumValidTo(x.to, [meNow].concat((floor.replies || []).map(y => y && y.authorName)));
-        return { ...who, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ts };
+        return { ...who, content: forumReplyBody(x.content), replyToMe: true, ...(toName ? { toName } : {}), ts };
       });
       // ⚠️上面被丢掉的（以她的名义生成的那些）是 null，绝不能落进状态
       const keptReps = reps.filter(r => r && !forumIsMine(r));
