@@ -28682,6 +28682,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   发的人说了就照他说的；没说（旧数据、贴吧）才退回去猜。
   const drawFromDesc = async (char, desc, whoSaid) => {
     const who = char || { name: "", persona: "" };
+    // 画面里写着她也在（群友 2026-12-06「朋友圈明确写了两人名字，要么他单人，要么出现另一个女生」）：原来这一路只会画他一个人或空景，
+    //   合照那一档根本没有，于是她被画成路人。照聊天发照片、限时动态同一套：认得出她在画面里、两边都有脸，就拍合照，两张参考照一起送
+    if (char && whoSaid !== "none" && whoSaid !== "part" && typeof duoFacesOk === "function" && duoFacesOk(char) && typeof photoDuoSaid === "function"
+      && photoDuoSaid(desc, userName((typeof meOf === "function" && meOf(char.id)) || profileFor(char.id) || profile))) {
+      const meP0 = typeof meOf === "function" ? meOf(char.id) : null, me = typeof photoMe === "function" ? photoMe(userName(profileFor(char.id)), char.id) : undefined;
+      const o0 = await generateSelfieImage(buildPhotoPrompt(char, desc, states[char.id] || {}, { kind: "duo", me, closet: closetTextFor(char.id) }), [char.refPhoto, meP0 && meP0.refPhoto].filter(Boolean), { size: "1024x1536" });
+      let r0 = null;
+      if (o0 && o0.blob) r0 = await imgToVault(await blobToDataUrl(o0.blob));
+      else if (o0 && o0.url) { const b = await fetch(o0.url).then(r => r.blob()).catch(() => null); if (b && b.size) r0 = await imgToVault(await blobToDataUrl(b)); }
+      if (r0 && isImgRef(r0)) return r0;
+    }
     const kind = whoSaid === "none" ? "view" : whoSaid === "part" ? "part" : whoSaid === "self" ? "" : noFaceKindFor(desc, who.name);
     const noFace = !char || !!kind || !(char.appearance || char.refPhoto);
     // 没角色卡的人出镜（片刻里网友的视频）：画那个普通人，不走「一个人都没有」的空景
