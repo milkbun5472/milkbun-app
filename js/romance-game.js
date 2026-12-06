@@ -124,6 +124,17 @@
                   : h("button", { "data-wk": "romanceswitch", onClick: () => setSwOpen(true), style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(12), color: t.tint, background: "transparent" } }, "换一个结局（整局只能换一次，最后一幕之前）")) : null)
               : needMine ? null : h("div", null, sub("手里的三张结局（第二章开头挑一张）"), s.me.deal.map(id => dCard(id, false, null, { "data-wk": "romancedestiny" }))))) : null]) : null,
         needMine ? box({ "data-wk": "romancepick" }, [sub("第二章开始了：悄悄定一张结局，" + cName + " 也在定。之后能换一次。")].concat(s.me.deal.map(id => dCard(id, false, () => choose(id), "romancedestiny"))), { border: "1px solid " + t.tint }) : null,
+        // 规则（她 2026-12-05「恋爱剧本是啥 玩不懂」）：公共的那一折，跟政变、花火、情书同一个
+        h(K.Rules, { t: t, part: "romance", title: "规则：恋爱剧本怎么玩" },
+          K.rulesSec(t, "一句话", ["你和 " + cName + " 演一段你们俩的故事：各藏一个小心思，看这段关系最后被拉向谁想要的结局。"]),
+          K.rulesSec(t, "开局", ["你们各自暗拿 3 张性格牌（想演成的样子）和 3 张结局牌（想走到的结局），对方看不到。",
+            "性格有 " + C.AXES.length + " 条：" + C.AXES.map(a => a.pos + "／" + a.neg).join("、") + "。两个人的性格条和满意度（0 到 " + C.SAT_MAX + "，从 5 开始）都摆在桌上，大家看得见。"]),
+          K.rulesSec(t, "每一幕", ["一共 " + C.total() + " 幕，分三章：" + C.CHAPTERS.map(c => c.name + " " + c.count + " 幕").join("、") + "。",
+            "翻开一张场景牌，你们各自偷偷从三个做法里挑一个，再一起亮。",
+            "挑的一样：两个人满意度各 +2。挑的不一样：各自看对方那个做法落在自己身上是暖还是凉，满意度 +1、不动或 -1。",
+            "你挑的做法还会把你的性格往某一头推一格。"]),
+          K.rulesSec(t, "结局牌", ["第二章开头，从三张结局里悄悄定一张当目标；最后一幕之前还能换一次。", "六种结局：" + C.DESTINIES.map(d => d.name + "（" + d.goal + "）").join("；") + "。"]),
+          K.rulesSec(t, "算分", ["最后两边亮底牌：每张性格牌，那条性格往牌上的方向走到 " + C.NEED + " 格以上算成，1 分；定下的结局达成，3 分。", cName + " 会写一段你们这个故事的结局。"])),
         h(K.TalkLog, { t: t, lines: lines.map(l => {
           if (l.rn == null) return l;
           const r = s.log.find(x => x.n === l.rn); if (!r) return null;

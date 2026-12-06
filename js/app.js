@@ -41607,6 +41607,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // TA 自己生活里的人和事（她 2026-10-31：心有灵犀里「老张是他人设里的室友，为啥他不知道」）：
     //   游戏桌上原来只有一段截到 1800 字的人设，关系网、身边的配角、记忆一样都没有，联想时自然想不到身边人。
     //   联想类的游戏要的就是这些——关系网上跟TA连着的人、挂在TA身边的配角、按桌上这几个词搜到的记忆。
+    // 小游戏里按话题召回记忆（她 2026-12-05「特别是聊天的时候需要根据话题召回记忆」）：只回记忆那几条，人设和关系网由小游戏自己带
+    memFor: (charId, q, n) => {
+      if (!charId || !characters.some(x => x.id === charId)) return "";
+      let mems = []; try { mems = retrieveMemories(memLibRef.current, charId, String(q || ""), { limit: n || 4, touch: false, vec: false }); } catch (e) {}
+      return (mems || []).map(m => "· " + String(m.text || "").replace(/\s+/g, " ").slice(0, 120)).join("\n");
+    },
     lifeFor: (charId, q) => {
       const c = characters.find(x => x.id === charId); if (!c) return "";
       const nm = id => { const x = characters.find(y => y.id === id); return x ? (x.remark || x.name) : ""; };

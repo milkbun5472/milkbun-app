@@ -148,6 +148,13 @@
     (seated || []).forEach(function (o) { if (!o || o.id === c.id) return; const r = fmt(rels[c.id + "->" + o.id]) || fmt(rels[o.id + "->" + c.id]); if (r) out.push("TA 和 " + o.name + "：" + r); });
     return out.join("；");
   }
+  // 记忆召回：大厅每次渲染把 App 给的 memFor 记在这儿，公共的那几处（上桌背景、随口接话、吐槽）按话题去翻
+  let GAME_MEM = null;
+  function memLine(key, q, n, label) {
+    if (!GAME_MEM || !key || key === "user" || /^npc/.test(String(key))) return "";
+    let s = ""; try { s = String(GAME_MEM(String(key), String(q || ""), n || 3) || ""); } catch (e) {}
+    return s ? "\n" + (label || "【你记得的事】") + "\n" + s : "";
+  }
   // 一个角色上桌带的背景（她 2026-12-05「全部游戏都是」）：关系网（只算同桌的人和她）＋开局页开了「注入最近聊天」时的最近聊天。
   //   所有小游戏都从这儿拿，别再各拼一份
   function seatBg(props, c, seated, n) {
@@ -156,17 +163,18 @@
     const sat = seated || (cfg.charIds || []).map(function (id) { return chars.find(function (x) { return String(x.id) === String(id); }); }).filter(Boolean);
     const ties = seatTies(c, sat);
     const rc = cfg.injectChat && props.recentChatFor ? String(props.recentChatFor(c.id) || "").slice(-(n || 600)) : "";
-    return (ties ? "\n【跟桌上这几位的关系】" + ties : "") + (rc ? "\n【你和她最近聊的（开局前，只读）】\n" + rc : "");
+    const q = [(props.game && props.game.zh) || "", "一起玩游戏"].concat(sat.map(function (x) { return x && x.name; })).join(" ");
+    return (ties ? "\n【跟桌上这几位的关系】" + ties : "") + (rc ? "\n【你和她最近聊的（开局前，只读）】\n" + rc : "") + memLine(c.id, q, 4, "【你记得的事（开局时想起的，用得上就用）】");
   }
   function seatIdentity(p) {
     if (!p || p.isUser) return "";
     const sheet = String(p.persona || (p.char && gameSheet(p.char)) || "").trim();
     return "\n你是「" + (p.name || "TA") + "」" + (p.isNpc ? "（来凑数的牌友）" : "") + "。" + (sheet ? "\n【你的人设】\n" + sheet.slice(0, 1800) : "")
-      + (p.ties ? "\n【跟桌上这几位的关系】" + p.ties : "") + (p.recent ? "\n【你和她最近聊的（开局前，只读）】\n" + p.recent : "") + "\n";
+      + (p.ties ? "\n【跟桌上这几位的关系】" + p.ties : "") + (p.recent ? "\n【你和她最近聊的（开局前，只读）】\n" + p.recent : "") + (p.mems || "") + "\n";
   }
-  function voiceBrief(p) {
+  function voiceBrief(p, q) {
     const s = String((p && (p.persona || (p.char && p.char.persona))) || "").replace(/\s+/g, " ").trim();
-    return (s ? "\n   说话的样子（人设）：" + s.slice(0, 220) : "") + (p && p.ties ? "\n   跟桌上这几位的关系：" + p.ties : "") + (p && p.recent ? "\n   跟她最近聊的（开局前）：" + String(p.recent).slice(-300) : "");
+    return (s ? "\n   说话的样子（人设）：" + s.slice(0, 220) : "") + (p && p.ties ? "\n   跟桌上这几位的关系：" + p.ties : "") + (p && p.recent ? "\n   跟她最近聊的（开局前）：" + String(p.recent).slice(-300) : "") + (q && p ? memLine(p.key, q, 3, "   跟这会儿聊的相关、TA 记得的事：") : "");
   }
 
   // 台词念出来（她 2026-10-11）：配了音色的角色，台词旁边一颗小 ▶，跟通话转录那颗是同一个（TtsDot + useTtsPlayer）。
@@ -612,6 +620,7 @@
 
   function Games(props) {
     const t = useTheme();
+    GAME_MEM = props.memFor || null;
     const [game, setGame] = useState(null);       // 进入配置的游戏
     const [session, setSession] = useState(null);  // {game, config, resume, saved} 进入对局
     const [saveTick, setSaveTick] = useState(0);   // 存档变动后强刷横幅
@@ -673,7 +682,7 @@
         onSave: function (snap) { return saveGameSnap("date", snap); },
         onBack: function () { setSession(null); setGame(null); setSaveTick(function (x) { return x + 1; }); }
       });
-      const engineProps = { config: session.config, game: session.game, active: props.active, bgActive: props.bgActive, characters: routedCharacters, profile: tableProfile, recentChatFor: props.recentChatFor, lifeFor: props.lifeFor, isEngineer: props.isEngineer, t: t, toast: props.toast, savedState: session.saved,
+      const engineProps = { config: session.config, game: session.game, active: props.active, bgActive: props.bgActive, characters: routedCharacters, profile: tableProfile, recentChatFor: props.recentChatFor, lifeFor: props.lifeFor, memFor: props.memFor, isEngineer: props.isEngineer, t: t, toast: props.toast, savedState: session.saved,
         sendGameReport: props.sendGameReport,
         sendGameReportGroup: props.sendGameReportGroup, reportGroups: props.reportGroups,
         keepGameMemory: keepMem,
@@ -710,7 +719,7 @@
       if (session.game.key === "romance" && window.RomanceCore && window.RomanceGame) return h(window.RomanceGame, Object.assign({}, engineProps, { kit: {
         players: unoPlayers, route: routeSeatCall, json: unoJson, identity: seatIdentity, gNote: gNote, rules: gameVoiceRules, sayFree: GAME_SAY_FREE,
         save: function (snap) { return saveGameSnap("romance", snap); }, clear: function () { clearGameSave("romance"); },
-        table: gameTable, lid: LID.romance, VsBar: GameVsBar, TalkLog: GameTalkLog, KeepMem: KeepMemBtn } }));
+        table: gameTable, lid: LID.romance, Rules: GameRulesFold, rulesSec: RulesSec, VsBar: GameVsBar, TalkLog: GameTalkLog, KeepMem: KeepMemBtn } }));
       // 政变（js/coup.js）：公共那几样装进 kit 递过去，那边不另抄
       if (session.game.key === "coup" && window.CoupCore && window.CoupGame) return h(window.CoupGame, Object.assign({}, engineProps, { kit: { routeSeatCall: routeSeatCall, unoPlayers: unoPlayers, unoJson: unoJson, seatIdentity: seatIdentity, gNote: gNote, voiceRules: gameVoiceRules, sayFree: GAME_SAY_FREE, save: saveGameSnap, clear: clearGameSave, table: gameTable, CardSeats: CardSeats, felt: feltBox, CardLog: CardLog, seatChar: cardSeatChar, KeepMem: KeepMemBtn, realCharIds: realCharIds, ccResult: ccGameResult, userName: userName, talk: cardTableTalk, Rules: GameRulesFold } }));
       if (session.game.key === "tetris" && window.TetrisCore) return h(TetrisGame, Object.assign({}, engineProps, { t: t }));
@@ -5523,7 +5532,8 @@
       const c = chars.find(function (x) { return String(x.id) === String(id); }); if (!c) return;
       const persona = gameSheet(c).slice(0, 1800);
       out.push({ key: String(c.id), name: c.name || "角色", isUser: false, isNpc: false, persona: persona, engineer: !!(cfg.ccSeat !== false && props.isEngineer && props.isEngineer(c.id)),
-        ties: seatTies(c, seated), recent: cfg.injectChat && props.recentChatFor ? String(props.recentChatFor(c.id) || "").slice(-600) : "" });
+        ties: seatTies(c, seated), recent: cfg.injectChat && props.recentChatFor ? String(props.recentChatFor(c.id) || "").slice(-600) : "",
+        mems: memLine(c.id, [(props.game && props.game.zh) || "", "一起玩游戏"].concat(seated.map(function (x) { return x.name; })).join(" "), 4, "【你记得的事（开局时想起的，用得上就用）】") });
     });
     const names = ["小北", "阿禾", "南枝", "满满", "青团", "栗子"];
     for (let i = 0; i < Number(cfg.npcCount || 0); i++) out.push({ key: "npc" + i, name: names[i] || ("牌友" + (i + 1)), isNpc: true, persona: "普通牌友；会认真看牌，也会自然地插科打诨。" });
@@ -6574,7 +6584,8 @@
   //   一次调用，回 [{ name, text }]；不是每个人都得开口
   async function seatTalk(api, talkers, scene, why, said) {
     const who = (talkers || []).map(function (c) { return "■ " + c.name + (c.isNpc ? "（来凑桌的路人）" : "") + "\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600)
-      + (c.ties ? "\n【跟桌上这几位的关系】" + c.ties : "") + (c.recent ? "\n【跟她最近聊的（开局前）】" + String(c.recent).slice(-300) : ""); }).join("\n\n");
+      + (c.ties ? "\n【跟桌上这几位的关系】" + c.ties : "") + (c.recent ? "\n【跟她最近聊的（开局前）】" + String(c.recent).slice(-300) : "")
+      + memLine(c.key || c.id, [why || ""].concat((said || []).slice(-4).map(function (l) { return l.text; })).join(" ") + " " + String(scene || "").slice(-300), 3, "【跟这会儿聊的相关、TA 记得的事】"); }).join("\n\n");
     const sys = gameVoiceRules() + "【场面】一桌人在玩，下面这几位坐在桌上。手是他们自己出的，你只写他们边玩边随口说的话，照各自平时的样子和彼此的关系。"
       + "\n\n" + who + "\n\n【桌上看得见的】\n" + String(scene || "").slice(0, 2400)
       + "\n\n每个人只知道桌上公开的事和自己手里的，说话也照这个来：可以猜、诈、嘴硬、起哄，但说不出别人手里有什么。"
@@ -8447,7 +8458,8 @@
   // 每个人自己的路数：同一个人每局一样（按 key 算），有的松有的紧
   function cardStyle(p) { let s = 0; String((p && p.key) || "").split("").forEach(function (ch) { s = (s * 31 + ch.charCodeAt(0)) % 997; }); return (s % 7 - 2) / 20; }
   async function cardTableTalk(api, gameZh, seats, view) {
-    const roster = seats.map(function (p) { return "· " + p.name + (p.isNpc ? "（凑数的牌友）" : "") + voiceBrief(p); }).join("\n");
+    const topic = String(view || "").slice(-500);   // 这会儿在聊的：她刚说的那句和桌上最近的事，拿它去翻记忆
+    const roster = seats.map(function (p) { return "· " + p.name + (p.isNpc ? "（凑数的牌友）" : "") + voiceBrief(p, topic); }).join("\n");
     const sys = gameVoiceRules() + "这是一桌人在打「" + gameZh + "」。牌是他们自己出的，这一圈已经出完了；你只写他们边打边说的那几句。"
       + "\n在座会开口的：\n" + roster
       + "\n\n桌上公开的情况（大家都看得见的）：\n" + view
