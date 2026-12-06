@@ -9864,7 +9864,7 @@ function Messages({
     return String(lastTxt).toLowerCase().indexOf(kw) >= 0;
   };
   // 递手机时她单独藏起来的那几个聊天：录像播着的时候列表里不出现（window.__peekHide，播完就清）
-  const shownItems = chatItems.filter(hitItem).filter(it => !(window.__peekHide && window.__peekHide.has(String(it.id))));
+  const shownItems = chatItems.filter(hitItem).filter(it => !(window.__peekLive && window.__peekHide && window.__peekHide.has(String(it.id))));
   // 搜所有人的聊天记录（群友 2026-10-26「像微信那样，一搜所有人的聊天记录都出来」）：名字底下再列一段「聊天记录」，
   //   哪段聊天里说过这个词，点一条就打开那段聊天、滚到那一条（跟钱包「去聊天里看」同一条路）。只搜还在本机的那部分，
   //   归档里的旧记录进了聊天点「查找记录」照旧搜得到
@@ -9872,7 +9872,7 @@ function Messages({
     if (!kw || !onLocateMsg) return [];
     const out = [];
     chatItems.forEach(it => {
-      if (window.__peekHide && window.__peekHide.has(String(it.id))) return;
+      if (window.__peekLive && window.__peekHide && window.__peekHide.has(String(it.id))) return;
       const list = (it.type === "group" ? groupChats[it.id] : chats[it.id]) || [];
       for (let i = list.length - 1, n = 0; i >= 0 && n < 4000; i--, n++) {
         const m = list[i];
@@ -11212,7 +11212,7 @@ function npcLine(persona) {
 //   留下来的帖子底下，那些人的赞和评论也拿掉。没在翻手机时原样返回
 function peekMomentsView(list) {
   let hid = null, pm = null;
-  try { hid = window.__peekHide instanceof Set ? window.__peekHide : null; pm = window.__peekMask || null; } catch (e) {}
+  try { if (!window.__peekLive) return list; hid = window.__peekHide instanceof Set ? window.__peekHide : null; pm = window.__peekMask || null; } catch (e) {}
   if (!hid && !pm) return list;
   const ids = new Set([...(hid || []), ...((pm && pm.ids) || [])].map(String)), names = (pm && pm.names) || [];
   const gone = (id, name) => (id != null && ids.has(String(id))) || (!!name && names.includes(String(name)));

@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.887";
+const APP_VERSION = "v90.891";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -601,6 +601,9 @@ function App() {
   const [screen, setScreen] = useState("home");
   // 他正在翻她的手机（递手机那一路的录像播放）：{ charId, allow, seen, hidden, script|null }
   const [peekPlay, setPeekPlay] = useState(null);
+  // 「递手机给 TA 翻」那几格藏起来的（window.__peekHide／__peekMask）只在录像真播着的时候算数（群友 2026-12-05：朋友圈只剩自己那条、别人的全没了）：
+  //   原来递手机那一下就挂上，只在播完那一处摘掉——中途没播成、出错、关掉，就一直挂着，朋友圈和聊天列表照着它藏人
+  useEffect(() => { try { window.__peekLive = !!peekPlay; if (!peekPlay) { window.__peekHide = null; window.__peekMask = null; } } catch (e) {} }, [peekPlay]);
   // 递手机录像里点开的那位「日常联系人」（群里 2026-10-18：编出来的人她也要看得到TA翻到了什么）
   const [peekDailyView, setPeekDailyView] = useState(null);
   const [dreamEnterKey, setDreamEnterKey] = useState(null); // 解梦馆 → 梦境：要推开的是哪一场（v62.99 合龙）
@@ -28903,7 +28906,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       else if (Array.isArray(d)) reps = d;
       else if (d.reply) reps = [typeof d.reply === "string" ? { author: fbAuthor, text: d.reply } : d.reply];
       else if (typeof d.text === "string") reps = [{ author: fbAuthor, text: d.text }];
-      reps = reps.filter(r => r && r.text && String(r.text).trim() && String(r.text).toLowerCase() !== "null" && r.author !== meName && r.author !== "我" && r.author !== "用户"
+      // 顶着她的名字说话的一律不要（群友 2026-12-05「朋友圈会串号」）：原来只认这一刻的那张面具名，她别的面具名、主名、角色给她的备注都漏过去了
+      const herNames = new Set([meName, momentMeName(mom), profile && profile.name, ...(masks || []).map(m => m && m.name), "我", "用户", "user"].map(x => String(x || "").replace(/^@/, "").trim()).filter(Boolean));
+      const isHer = n => { const v = String(n || "").replace(/^@/, "").trim(); return !!v && (herNames.has(v) || herNames.has(momentWho(v))); };
+      reps = reps.filter(r => r && r.text && String(r.text).trim() && String(r.text).toLowerCase() !== "null" && !isHer(r.author)
         && !(r.replyTo && momReplyToStranger(r.author, r.replyTo)) && !(author && momStrangerTo(author, r.author)));
       // 不编人只靠提示词管，代码不丢（她 2026-10-22：「不要丢，就怕模型写了认不出来的名字格式，丢掉就没了」）
       reps = reps.filter(r => !momBodyName(r.author));   // 言秋就算被模型写进来也不落（同上）
@@ -29721,7 +29727,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   只是被盖了个熟面孔的戳——名字是熟面孔，声音不是。
   // 现在反过来：熟面孔必须是模型点名的，点不上就是路人。
   //   （规则只降概率，代码才保证——这一处原来保证的恰恰是坏结果。）
-  const forumPublicNpcOf = (x, board, salt) => forumNpcNamed(x, board) || forumGuestOf(x, salt);
+  // 落出来的人跟她同名（群里 2026-12-05「又在演 user」：常驻熟面孔或模型起的路人正好叫她的名字，一条条顶着她的名字说话）：
+  //   换一个路人名字，并标 her——回她的那几处直接丢掉这条（那是在替她开口）
+  const forumPublicNpcOf = (x, board, salt) => {
+    const npc = forumNpcNamed(x, board) || forumGuestOf(x, salt);
+    const names = typeof forumHerNames === "function" ? forumHerNames(null) : new Set();
+    if (!npc || !names.has(String(npc.name || "").trim())) return npc;
+    const g = forumGuestOf({ ...x, npcId: "", authorName: "", guestName: "", name: "" }, salt + ":not-her");
+    return { ...(names.has(String(g.name || "").trim()) ? { ...g, name: "路过的网友" } : g), her: true };
+  };
   const forumCharIdentity = (char, mode, board) => {
     const m = charForumMeta(char);
     if (board === "匿名吧" || mode === "anonymous") return { authorType: "character_anon", authorName: "匿名用户", authorHandle: "anonymous" };
@@ -30114,6 +30128,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const _rn = forumCharNamed(characters, r.char || r.authorName, post), rc = _rn && _rn.c;
         if (!rc && forumHerSpeaks(r, post)) return null;
         const rn = rc ? null : forumPublicNpcOf(r, (post && post.board) || "日常吧", idx + ":reply");
+        if (rn && rn.her) return null;
         const ri = rc ? forumCharIdentity(rc, _rn.alt ? "alt" : r.identity, (post && post.board) || "日常吧") : null;
         return { authorName: rc ? ri.authorName : rn.name, authorHandle: rc ? ri.authorHandle : rn.handle, authorType: rc ? ri.authorType : "npc", authorId: rc ? rc.id : rn.id, content: r.content, ts: base + idx, _to: r.to, ...(TIE_TONES[r.meetTone] ? { meetTone: r.meetTone } : {}) };
       }).filter(r => r && !forumIsMine(r)).map((r, j, arr) => {
@@ -31786,8 +31801,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   手写四遍，漏一处不报任何错，只是那条回复看上去像在自言自语。
       //   收成这一份（施工规则/one-public-mechanism），以后再添一支也忘不掉。
       const toMe = { replyToMe: true, toName: meNow };
+      // 层主、帖主这一批各只认一条（群里 2026-12-05「评论区总是串号」：模型把两条都标了 is_owner，另一个人的话也顶着层主那个号）：
+      //   提示里写的就是「恰有一条」，多标的那几条当成别人说的，照署名落成路人
+      let ownerTaken = false, opTaken = false;
       const reps = items.map((x, replyIndex) => {
         // 层主回我：还原成这层楼作者本人的身份（角色→真名档案，路人→沿用层主的马甲）
+        const ownerish = x.is_owner === true || looksOwner(x.char) || looksOwner(x.authorName);
+        if (ownerish && ownerTaken) x = { ...x, is_owner: false, char: looksOwner(x.char) ? "" : x.char, authorName: looksOwner(x.authorName) ? "" : x.authorName };
+        else if (ownerish) ownerTaken = true;
+        const opish = x.is_op === true || (opName && x.char === opName) || looksOp(x.char) || looksOp(x.authorName);
+        if (opish && opTaken) x = { ...x, is_op: false, char: (opName && x.char === opName) || looksOp(x.char) ? "" : x.char, authorName: looksOp(x.authorName) ? "" : x.authorName };
+        else if (opish && !(x.is_owner === true || looksOwner(x.char) || looksOwner(x.authorName))) opTaken = true;
         if (x.is_owner === true || looksOwner(x.char) || looksOwner(x.authorName)) {
           // ⚠️层主就是她自己（她在自己开的那层楼里又回了一句）：这条本该是她说的话，丢掉
           if (resp.type === "me" || resp.id === "me") return null;
@@ -31806,6 +31830,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (cc) { const ci = forumCharIdentity(cc, _cn.alt ? "alt" : x.identity, post.board); return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex }; }
         if (forumHerSpeaks(x, post)) return null;
         const npc = forumPublicNpcOf(x, post.board, floorId + ":" + x.content);
+        if (npc.her) return null;
         return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, content: x.content, replyToMe: true, ...(toName ? { toName } : {}), ...(TIE_TONES[x.meetTone] ? { meetTone: x.meetTone } : {}), ts: replyBase + replyIndex };
       });
       // ⚠️上面被丢掉的（以她的名义生成的那些）是 null，绝不能落进状态
