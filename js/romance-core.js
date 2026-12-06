@@ -108,11 +108,19 @@
     ta.deal = shuffle(DESTINIES.map(d => d.id), r).slice(0, 3);
     const scenes = [];
     CHAPTERS.forEach(c => { shuffle(SCENES.filter(s => s.ch === c.n), r).slice(0, c.count).forEach(s => scenes.push(s.id)); });
-    return { id: "romance_" + Date.now().toString(36), status: "play", scenes, i: 0, me, ta, log: [], ending: null };
+    me.reads = 0; ta.reads = 0; me.destGuess = ""; ta.destGuess = "";
+    // 一幕里会不会冒出个意外：开局先掷好（编那一幕时告诉编剧），中间一两幕
+    const twist = scenes.map((x, k) => k > 0 && k < scenes.length - 1 && r() < 0.3);
+    return { id: "romance_" + Date.now().toString(36), status: "play", scenes, i: 0, me, ta, log: [], ending: null, custom: {}, ready: [], twist };
   }
   const total = () => CHAPTERS.reduce((n, c) => n + c.count, 0);
-  const current = s => s.status === "play" ? scene(s.scenes[s.i]) : null;
-  const chapterOf = s => { const sc = current(s) || scene(s.scenes[s.scenes.length - 1]); return CHAPTERS.find(c => c.n === (sc ? sc.ch : 3)); };
+  // 现编的场景（她 2026-12-05「ABCD 做吧」）放在 s.custom 里；没编出来的那幕用牌库那张兜底
+  const sceneOf = (s, id) => (s && s.custom && s.custom[id]) || scene(id);
+  const current = s => s.status === "play" ? sceneOf(s, s.scenes[s.i]) : null;
+  const chapterOf = s => { const sc = current(s) || sceneOf(s, s.scenes[s.scenes.length - 1]); return CHAPTERS.find(c => c.n === (sc ? sc.ch : 3)); };
+  // 这一幕编好了没（编过或者已经决定用牌库那张）；第几幕是第几章
+  const ready = s => !!(s.ready && s.ready[s.i]);
+  const chOfSlot = k => { let n = 0; for (const c of CHAPTERS) { n += c.count; if (k < n) return c.n; } return 3; };
   // 第二章第一幕起要先定结局；之后到最后一幕之前能换一次
   const needDestiny = (s, who) => s.status === "play" && !s[who].destiny && (current(s) || {}).ch >= 2;
   const canSwitch = (s, who) => s.status === "play" && !!s[who].destiny && !s[who].switched && s.i < s.scenes.length - 1;
@@ -138,12 +146,18 @@
     if (!a || !b) throw Error("先选一项。");
     if (needDestiny(s, "me") || needDestiny(s, "ta")) throw Error("先定结局。");
     const n = clone(s), e = extra || {}, d = delta(a, b);
+    // 押对方选哪一项（她押 TA、TA 押她）：押中各记一次「读懂了」，结尾一次 1 分
+    const gMe = e.guessMe == null ? -1 : Number(e.guessMe), gTa = e.guessTa == null ? -1 : Number(e.guessTa);
+    const hitMe = gMe === yours, hitTa = gTa === mine;
+    if (hitMe) n.me.reads = (n.me.reads || 0) + 1;
+    if (hitTa) n.ta.reads = (n.ta.reads || 0) + 1;
     Object.keys(a.ax).forEach(k => { n.me.ax[k] = clampAx(n.me.ax[k] + a.ax[k]); });
     Object.keys(b.ax).forEach(k => { n.ta.ax[k] = clampAx(n.ta.ax[k] + b.ax[k]); });
     const m0 = n.me.sat, t0 = n.ta.sat;
     n.me.sat = clampSat(m0 + d.me); n.ta.sat = clampSat(t0 + d.ta);
     n.log.push({ n: s.i + 1, scene: sc.id, mine, yours, same: d.same, dMe: n.me.sat - m0, dTa: n.ta.sat - t0,
-      line: String(e.line || "").trim().slice(0, 120), say: (e.say || []).slice(0, 8), thought: String(e.thought || "").trim().slice(0, 400) });
+      line: String(e.line || "").trim().slice(0, 120), say: (e.say || []).slice(0, 8), thought: String(e.thought || "").trim().slice(0, 400),
+      guessMe: gMe, guessTa: gTa, hitMe, hitTa });
     n.i = s.i + 1;
     if (n.i >= n.scenes.length) n.status = "reveal";
     return n;
@@ -151,9 +165,13 @@
   // 结局判定：性格牌每张 1 分，结局成了 3 分
   function traitMet(p, id) { const t = trait(id); return !!t && p.ax[t.axis] * t.dir >= NEED; }
   function destinyMet(s, who) { const d = destiny(s[who].destiny); return !!d && d.check(s[who], s[who === "me" ? "ta" : "me"]); }
-  function score(s, who) { return s[who].traits.filter(id => traitMet(s[who], id)).length + (destinyMet(s, who) ? 3 : 0); }
+  // 猜对方的结局：猜中 2 分（她在翻底牌前猜，TA 在最后一幕顺手猜）
+  const GUESS_DEST = 2;
+  const destGuessHit = (s, who) => { const o = s[who === "me" ? "ta" : "me"]; return !!(s[who].destGuess && o.destiny && s[who].destGuess === o.destiny); };
+  function setDestGuess(s, who, id) { if (!destiny(id)) throw Error("没有这个结局。"); const n = clone(s); n[who].destGuess = id; return n; }
+  function score(s, who) { return s[who].traits.filter(id => traitMet(s[who], id)).length + (destinyMet(s, who) ? 3 : 0) + (s[who].reads || 0) + (destGuessHit(s, who) ? GUESS_DEST : 0); }
   function verdict(s) {
-    return ["me", "ta"].reduce((o, w) => (o[w] = { traits: s[w].traits.map(id => ({ id, name: trait(id).name, met: traitMet(s[w], id) })), destiny: s[w].destiny, met: destinyMet(s, w), score: score(s, w) }, o), {});
+    return ["me", "ta"].reduce((o, w) => (o[w] = { traits: s[w].traits.map(id => ({ id, name: trait(id).name, met: traitMet(s[w], id) })), destiny: s[w].destiny, met: destinyMet(s, w), reads: s[w].reads || 0, destGuess: s[w].destGuess || "", guessHit: destGuessHit(s, w), score: score(s, w) }, o), {});
   }
   // 性格轴说成人话：「亲密 +3」「独立 2」「正中」
   function axText(v, a) { const x = axis(a); return v > 0 ? x.pos + " " + v : v < 0 ? x.neg + " " + (-v) : "两头之间"; }
@@ -164,13 +182,14 @@
   function historyText(s, uName) {
     if (!s.log.length) return "（这是第一幕）";
     return s.log.map(r => {
-      const sc = scene(r.scene);
+      const sc = sceneOf(s, r.scene);
       return "第 " + r.n + " 幕「" + sc.title + "」：" + uName + " 选了「" + sc.opts[r.mine].t + "」" + (r.line ? "，她说「" + r.line + "」" : "")
         + "；你选了「" + sc.opts[r.yours].t + "」" + (r.say.length ? "，你说「" + r.say.join(" ") + "」" : "") + (r.same ? "。想到一块去了" : "。");
     }).join("\n");
   }
-  const GAME_LINE = uName => "你在跟 " + uName + " 玩「恋爱剧本」：一局分相识、相处、考验三章，一幕一张场景牌，两个人各自悄悄选自己会怎么做，然后一起亮。"
-    + "你在这局里演的就是你自己，对面就是真的她——场景牌是通用写法，照你们俩真实的样子、照你自己的世界去理解它。"
+  const GAME_LINE = uName => "你在跟 " + uName + " 玩「恋爱剧本」：一局分相识、相处、考验三章，一幕一个场景，两个人各自悄悄选自己会怎么做，再押对方会选哪项，然后一起亮。"
+    + "你在这局里演的就是你自己，对面就是真的她——场景是照你们俩的事编的，照你们俩真实的样子、照你自己的世界去理解它。"
+    + "\n押中对方选哪项，一次 1 分；最后猜中对方藏的结局，2 分。"
     + "\n规则：两个人选的一样，各加 2 点满意度；不一样，各自的满意度看对方那一项落在自己身上是暖是凉（+1 / 0 / -1）。每一项也会把选它的人的性格往某个方向挪。"
     + "\n每人手里有三张不给对方看的性格牌（结尾时那条性格轴往牌的方向走到 " + NEED + " 以上算成，一张 1 分），第二章起再悄悄定一张结局（成了 3 分，最后一幕之前能换一次）。性格轴和满意度两个人都看得见，牌看不见。";
   // TA 这一幕：只给公开的和 TA 自己的牌。她这一幕选了哪项、说了什么，这时还没亮，不在这里
@@ -187,10 +206,14 @@
       + "\n\n【前面几幕】\n" + historyText(s, uName)
       + "\n\n【这一幕：第 " + sc.ch + " 章「" + ch.name + "」第 " + (s.i + 1) + " / " + s.scenes.length + " 幕 ·「" + sc.title + "」】\n" + sc.text
       + "\n" + sc.opts.map((x, k) => optText(sc, k)).join("\n")
+      + (o.talk ? "\n\n【这一幕亮牌前你们聊的】\n" + o.talk : "")
       + "\n\n" + uName + " 已经悄悄选好了，你看不到。挑你自己会怎么做：可以照你这个人本来的样子选，也可以为了手里的牌和结局去选；想跟她选到一块儿，就照你对她的了解去猜。"
+      + "\nguess 是你押她这一幕选了哪一项（字母），照你对她的了解和刚才聊的去猜。"
+      + (s.i === s.scenes.length - 1 ? "\n这是最后一幕：destGuess 是你猜她藏的结局，从这六种里挑一个写英文编号：" + DESTINIES.map(d => d.id + " → " + d.name + "（" + d.goal + "）").join("；") : "")
       + "\nsay 是亮牌时你嘴上对她说的话，照你平时跟她说话的样子，" + (o.sayFree || "") + "别把你手里的牌和结局说出来。"
       + "\nthought 是你这一幕心里真实的盘算和感受，她要等最后翻底牌才看得到。"
-      + "\n\n只输出 JSON：{\"pick\":\"你选的那一项的字母\",\"say\":[\"可空\"],\"thought\":\"心里话\""
+      + "\n\n只输出 JSON：{\"pick\":\"你选的那一项的字母\",\"guess\":\"你押她选的字母\",\"say\":[\"可空\"],\"thought\":\"心里话\""
+      + (s.i === s.scenes.length - 1 ? ",\"destGuess\":\"你猜她的结局的英文编号\"" : "")
       + (pickNow ? ",\"destiny\":\"你定的结局的英文编号\"" : sw ? ",\"switch\":\"要换就写另一张结局的英文编号，不换留空\"" : "") + "}";
   }
   // 收 TA 这一幕的回答：字母或数字都认；结局编号不认就当没写
@@ -200,15 +223,62 @@
     let k = /^[A-Z]/.test(v) ? v.charCodeAt(0) - 65 : parseInt(v, 10) - 1;
     if (!(k >= 0 && k < sc.opts.length)) return null;
     const ids = s.ta.deal, d = String(p.destiny || "").trim(), w = String(p.switch || "").trim();
-    return { pick: k, say: (Array.isArray(p.say) ? p.say : [p.say]).map(x => String(x == null ? "" : x).trim()).filter(Boolean),
+    const gv = String(p.guess == null ? "" : p.guess).trim().toUpperCase(), gk = /^[A-Z]/.test(gv) ? gv.charCodeAt(0) - 65 : parseInt(gv, 10) - 1;
+    const dg = String(p.destGuess || "").trim();
+    return { pick: k, guess: gk >= 0 && gk < sc.opts.length ? gk : -1, destGuess: destiny(dg) ? dg : "", say: (Array.isArray(p.say) ? p.say : [p.say]).map(x => String(x == null ? "" : x).trim()).filter(Boolean),
       thought: String(p.thought || "").trim(), destiny: ids.indexOf(d) >= 0 ? d : "", switch: ids.indexOf(w) >= 0 && w !== s.ta.destiny ? w : "" };
   }
   // TA 那头的结局：该定没定的，从手里挑第一张兜底，别卡住一局
   function applyTaDestiny(s, r) {
     let n = s;
+    if (r.destGuess && !n.ta.destGuess) n = setDestGuess(n, "ta", r.destGuess);
     if (needDestiny(n, "ta")) n = setDestiny(n, "ta", r.destiny || n.ta.deal[0]);
     else if (r.switch && canSwitch(n, "ta")) n = setDestiny(n, "ta", r.switch);
     return n;
+  }
+  // 编下一幕（A＋D）：照你们俩的事、接着上一幕两个人的选择往下写。编剧不是哪一方，看不到谁的底牌
+  //   o.memo：你们俩的记忆和近况；o.who：TA 是谁（人设、关系网）
+  function writePrompt(o) {
+    const s = o.state, k = s.i, chN = chOfSlot(k), ch = CHAPTERS.find(c => c.n === chN), last = s.log[s.log.length - 1];
+    const lastSc = last ? sceneOf(s, last.scene) : null;
+    return "你在给「恋爱剧本」写下一幕。这是 " + o.uName + " 和 " + o.cName + " 两个人一起演的一段相处故事：一局 " + s.scenes.length + " 幕，分三章（"
+      + CHAPTERS.map(c => c.name + " " + c.count + " 幕").join("、") + "），每一幕给一个场景和三个做法，两个人各自悄悄挑一个。"
+      + "\n\n【" + o.cName + " 是谁】" + (o.who || "") + (o.memo ? "\n\n【他们俩的事（记忆、近况）】\n" + o.memo : "")
+      + "\n\n【前面几幕】\n" + historyText(s, o.uName)
+      + "\n\n【要写的这一幕】第 " + (k + 1) + " / " + s.scenes.length + " 幕，第 " + chN + " 章「" + ch.name + "」。"
+      + (lastSc ? "\n这一幕接着上一幕「" + lastSc.title + "」往下走：上一幕 " + o.uName + " 选了「" + lastSc.opts[last.mine].t + "」，" + o.cName + " 选了「" + lastSc.opts[last.yours].t + "」" + (last.same ? "，想到一块去了" : "，两个人没选到一块") + "；这一幕是那一下之后的事，让人看得出是上一幕带出来的。" : "\n这是第一幕。")
+      + (s.twist && s.twist[k] ? "\n这一幕安排一个意外：一件两个人都没料到的事插进来，打乱原来的走向。" : "")
+      + "\n场景从他们俩真有的东西里长出来（上面的记忆、近况、他的世界），具体到时间地点和一件小事；三个做法各往不同的方向去，没有标准答案，每个都说得通、像这两个人会做的事。"
+      + "\n每个做法标两样：axis 是它把选它的人往哪条性格推（" + AXES.map(a => a.id + "＝" + a.pos + "，取负＝" + a.neg).join("；") + "），dir 是 1 或 -1、size 是 1 或 2；warm 是对方落在身上的冷暖（1 暖、0 平、-1 凉）。"
+      + "\ntitle 不超过十个字；text 一两句，第三人称写他们俩；每个做法 t 不超过十五个字，写成动作。"
+      + "\n\n只输出 JSON：{\"title\":\"\",\"text\":\"\",\"opts\":[{\"t\":\"\",\"axis\":\"close\",\"dir\":1,\"size\":1,\"warm\":1}, …三项]}";
+  }
+  // 收编好的一幕：三项都得能用；不合格回 null（那一幕就用牌库兜底）
+  function readScene(s, raw) {
+    const p = raw && typeof raw === "object" ? raw : {}, opts = Array.isArray(p.opts) ? p.opts : [];
+    const title = String(p.title || "").trim().slice(0, 14), text = String(p.text || "").trim().slice(0, 160);
+    if (!title || !text || opts.length < 3) return null;
+    const out = opts.slice(0, 3).map(x => {
+      const a = axis(String((x && x.axis) || "").trim()), t = String((x && x.t) || "").trim().slice(0, 24);
+      if (!a || !t) return null;
+      const dir = Number(x.dir) < 0 ? -1 : 1, size = Number(x.size) >= 2 ? 2 : 1, warm = Math.max(-1, Math.min(1, Math.round(Number(x.warm) || 0)));
+      return { t, ax: { [a.id]: dir * size }, warm };
+    });
+    if (out.some(x => !x)) return null;
+    return { id: "g" + s.i, ch: chOfSlot(s.i), title, text, opts: out };
+  }
+  // 这一幕定下来：编出来的放进 custom 换掉这一格；编不出来就认牌库那张
+  function settleScene(s, sc) {
+    const n = clone(s); n.ready = (n.ready || []).slice(); n.ready[n.i] = true;
+    if (sc) { n.custom = Object.assign({}, n.custom || {}, { [sc.id]: sc }); n.scenes[n.i] = sc.id; }
+    return n;
+  }
+  // 亮牌前的谈（C）：TA 知道自己的底牌，可以试探、劝、诈、暗示，但不把牌直接说出来；她的牌 TA 看不到
+  function talkWhy(o) {
+    const s = o.state, ta = s.ta;
+    return o.uName + " 在这一幕亮牌前跟你说了一句：「" + o.said + "」。这是亮牌前的商量：你可以试探她会怎么选、劝她往你想要的那边走、诈她，也可以说真心话——照你这个人、照你手里的牌和你想要的结局来。"
+      + "\n你的底牌（只有你知道，别直接说出来，想暗示可以）：性格牌 " + ta.traits.map(traitLine).join("、") + (ta.destiny ? "；结局 " + destinyLine(ta.destiny) : "")
+      + "\n接她这句，一两句就好。";
   }
   // 翻底牌以后的结局：这一枪才把两边的牌全摊开
   function endingPrompt(o) {
@@ -217,6 +287,7 @@
       + "\n" + nm + " 定的结局：" + (s[w].destiny ? destinyLine(s[w].destiny) + (v[w].met ? "——成了" : "——没成") + (s[w].switched ? "（中途换过一次）" : "") : "没定") + "\n" + nm + " 的性格：" + axLine(s[w]) + "；满意度 " + s[w].sat;
     return GAME_LINE(uName) + (o.who || "")
       + "\n\n一局演完了，底牌全翻开了。\n" + side("me", uName) + "\n" + side("ta", cName + "（你）")
+      + "\n押对方选哪项：" + uName + " 押中 " + v.me.reads + " 次，你押中 " + v.ta.reads + " 次。猜结局：" + uName + (v.me.guessHit ? " 猜中了你的" : " 没猜中你的") + "，你" + (v.ta.guessHit ? "猜中了她的" : "没猜中她的") + "。"
       + "\n\n【这一局一幕一幕】\n" + historyText(s, uName)
       + "\n\n【你每一幕的心里话】\n" + s.log.map(r => "第 " + r.n + " 幕：" + (r.thought || "（没写）")).join("\n")
       + "\n\n现在由你来写这段关系最后成了什么样：第三人称的一个短篇，三百到五百字，主角是 " + cName + " 和 " + uName + "。"
@@ -230,7 +301,7 @@
       + "；" + uName + " 的结局 " + dn("me") + "，" + cName + " 的结局 " + dn("ta") + "；得分 " + uName + " " + v.me.score + "、" + cName + " " + v.ta.score + "。"
       + (s.ending && s.ending.title ? "结尾那篇叫「" + s.ending.title + "」。" : "");
   }
-  const api = { AXES, TRAITS, DESTINIES, CHAPTERS, SCENES, AX_MAX, SAT_MAX, NEED, trait, destiny, scene, axis, newGame, total, current, chapterOf, needDestiny, canSwitch, setDestiny, delta, resolve,
+  const api = { GUESS_DEST, sceneOf, ready, chOfSlot, writePrompt, readScene, settleScene, talkWhy, setDestGuess, destGuessHit, AXES, TRAITS, DESTINIES, CHAPTERS, SCENES, AX_MAX, SAT_MAX, NEED, trait, destiny, scene, axis, newGame, total, current, chapterOf, needDestiny, canSwitch, setDestiny, delta, resolve,
     traitMet, destinyMet, score, verdict, axText, axLine, historyText, scenePrompt, readReply, applyTaDestiny, endingPrompt, recap };
   if (typeof window !== "undefined") window.RomanceCore = api;
   if (typeof module !== "undefined") module.exports = api;

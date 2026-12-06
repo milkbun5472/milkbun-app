@@ -94,7 +94,7 @@ test("TA 的提示词里没有她的底牌，也没有她这一幕还没亮的�
   assert.match(p, /第一幕说的话/, "上一幕她说的那句，TA 下一幕看得到");
   assert.match(p, /"destiny"/); assert.match(p, /"pick"/); assert.match(p, /"thought"/);
   // 组件：问 TA 时只递 state，她手上的 pick / line 等 TA 回来才进 resolve
-  assert.match(comp, /C\.scenePrompt\(\{ uName: uName, who: whoFor\([^)]*\), state: s, sayFree: K\.sayFree \}\)/);
+  assert.match(comp, /C\.scenePrompt\(\{ uName: uName, who: whoFor\([^)]*\), state: s, talk: talk, sayFree: K\.sayFree \}\)/);
   assert.doesNotMatch(comp, /scenePrompt\([^)]*(mine|said|pick)/);
   // 结局那一枪才摊开
   s.ta.destiny = "together";
@@ -136,4 +136,29 @@ test("新挂点都是写死的字面量，并且登记在小游戏页；字号�
   assert.doesNotMatch(comp, /maxTokens/);
   // TA 写的心里话、结局标题和正文都过 transShow
   assert.match(comp, /show\(r\.thought\)/); assert.match(comp, /show\(s\.ending\.story\)/); assert.match(comp, /show\(s\.ending\.title\)/);
+});
+test("恋爱剧本能单独说一句，TA 马上接（她 2026-12-05）：走公共的 seatTalk，不摆底牌", () => {
+  const ui = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "romance-game.js"), "utf8");
+  assert.match(ui, /const talkNow = \(\) =>/);
+  assert.match(ui, /K\.talk\(api, \[\{ name: cName/);
+  assert.match(ui, /"romancetalk"/);
+  assert.doesNotMatch(ui.slice(ui.indexOf("const talkNow"), ui.indexOf("const submit")), /traits|deal|destiny/, "单独说话那一枪不许摆底牌");
+});
+test("ABCD（她 2026-12-05）：现编的场景、押对方选哪项、猜结局、亮牌前先谈、剧情接着上一幕", () => {
+  const C = require("../js/romance-core.js");
+  let s = C.newGame();
+  assert.equal(C.ready(s), false, "每一幕开局先编");
+  const w = C.writePrompt({ uName: "她", cName: "TA", state: s, memo: "去过海边" });
+  assert.match(w, /去过海边/); assert.match(w, /这是第一幕/);
+  assert.doesNotMatch(w, new RegExp(s.me.traits.map(id => C.trait(id).name).join("|")), "编剧看不到底牌");
+  assert.equal(C.readScene(s, { title: "x", text: "y", opts: [{ t: "a", axis: "bad" }] }), null);
+  const sc = C.readScene(s, { title: "雨天", text: "下雨了", opts: [{ t: "撑伞", axis: "close", dir: 1, size: 1, warm: 1 }, { t: "跑", axis: "lead", dir: -1, size: 2, warm: 0 }, { t: "等", axis: "serious", dir: 1, size: 1, warm: -1 }] });
+  s = C.settleScene(s, sc); assert.equal(C.current(s).title, "雨天");
+  s = C.resolve(s, 0, 1, { guessMe: 1, guessTa: 0 });
+  assert.equal(s.me.reads, 1); assert.equal(s.ta.reads, 1);
+  s = C.settleScene(s, null);
+  assert.match(C.writePrompt({ uName: "她", cName: "TA", state: Object.assign({}, s, { ready: [true] }) }), /接着上一幕「雨天」/);
+  assert.match(C.scenePrompt({ uName: "她", state: s, talk: "她：你会选哪个" }), /这一幕亮牌前你们聊的/);
+  assert.match(C.talkWhy({ state: s, uName: "她", said: "猜猜我" }), /别直接说出来/);
+  const g = C.setDestGuess(s, "me", "together"); assert.equal(g.me.destGuess, "together");
 });

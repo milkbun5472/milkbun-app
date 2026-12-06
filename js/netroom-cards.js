@@ -527,10 +527,10 @@
   const sub = (t, s) => h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, lineHeight: 1.55, textAlign: "center" } }, s);
   // 一排座位：名字＋公开的那一行（几张、几条命、几个筹码），轮到谁谁描深
   // 围着桌子一圈头像、轮到谁亮圈：单机牌桌那一份 CardSeats；手里几张用牌背扇开（cardsOf 给张数）
-  function Seats({ t, inv, view, ti, subOf, outOf, cardsOf }) {
+  function Seats({ t, inv, view, ti, subOf, outOf, cardsOf, onOf, log }) {
     const list = view.players || inv.seats;
-    return h("div", { "data-wk": "nrcardseats" }, h(CD().Seats, { t, log: [], seats: list.map((p, i) => { const s = inv.seats[i] || {}, nm = s.name || p.name || "?";
-      return { key: "s" + i, name: nm, char: K.faceChar ? K.faceChar(Object.assign({ kind: "user" }, s, { name: nm })) : { name: nm }, isUser: s.kind === "user", on: i === ti, out: outOf ? !!outOf(p, i) : false, cards: cardsOf ? cardsOf(p, i) : null, sub: subOf(p, i) }; }) }));
+    return h("div", { "data-wk": "nrcardseats" }, h(CD().Seats, { t, log: log || [], seats: list.map((p, i) => { const s = inv.seats[i] || {}, nm = s.name || p.name || "?";
+      return { key: "s" + i, name: nm, char: K.faceChar ? K.faceChar(Object.assign({ kind: "user" }, s, { name: nm })) : { name: nm }, isUser: s.kind === "user", on: onOf ? !!onOf(p, i) : i === ti, out: outOf ? !!outOf(p, i) : false, cards: cardsOf ? cardsOf(p, i) : null, sub: subOf(p, i) }; }) }));
   }
   // 牌桌记录：单机那一块 CardLog（最新一行贴底）
   const Log = ({ t, log, n, part }) => h("div", { "data-wk": "nrcardlog" }, h(CD().Log, { t, part: part || "net", log: (log || []).slice(-(n || 12)).map(x => ({ kind: "act", text: x.text })), seats: [] }));
@@ -735,4 +735,6 @@
   }
   const TABLES = { uno: UnoTable, liar: LiarTable, poker: PokerTable, oldmaid: OldMaidTable, blackjack: BjTable, doudizhu: DdzTable, mahjong: MjTable, spy: SpyTable, lingxi: LingxiTable };
   Object.keys(TABLES).forEach(k => { ADAPTERS[k].Table = TABLES[k]; ADAPTERS[k].Replay = CardReplay; });
+  // 别的牌桌文件（netroom-boardgames.js）摆同一排座位、同一块记录、同一层外壳、同一句「谁在想」、同一张回看，不另写一份
+  root.NetGameUI.cards = { Seats, Log, wrap, waitLine, small, sub, Replay: CardReplay };
 })(typeof window !== "undefined" ? window : globalThis);
