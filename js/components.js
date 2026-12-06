@@ -16240,7 +16240,8 @@ function useTtsPlayer() {
       if (requestRef.current === request) stop();
     } catch (e) { if (requestRef.current === request) stop(); }
   };
-  return { play, toggle, stop };
+  // audio：正在放的那条声音（电台一口气念一整段，拿它看放到哪儿，好让字幕跟着换句）
+  return { play, toggle, stop, audio: () => audRef.current };
 }
 // 转录行的回听小按钮（角色台词旁）：spk 配了音色 + TTS 开着才显示
 function TtsDot({ k, text, spk, tp, dark }) {

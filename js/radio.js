@@ -566,6 +566,12 @@
       const hh = hostOf(sg.who);
       return sentencesOf(readText(show, sg)).map(t => ({ text: t, voice: (hh && hh.voiceId) || "", sp: hh }));
     };
+    // 同一个声音连着的几句并成一口气（带音效括号的那句另起）
+    const runsOf = (items, start) => { const runs = [];
+      for (let k = start; k < items.length; k++) { const it = items[k], prev = runs[runs.length - 1];
+        if (prev && prev.voice === it.voice && it.voice && !sfxOf(it.text).length) prev.ks.push(k); else runs.push({ voice: it.voice, ks: [k] }); }
+      return runs; };
+    const runText = (items, r) => r.ks.map(k => speakOf(items[k].text)).filter(Boolean).join(" ");
     const playAt = (i, from) => {
       if (i < 0 || i >= segs.length) { stopAll(); return; }
       const sg = segs[i]; setCur(i);
@@ -579,34 +585,46 @@
       setSent(0);
       const items = itemsOf(sg);
       if (canTts && readable(show, sg) && items.some(x => x.voice)) {
-        // 一句一句念（她 2026-12-05「没有办法对齐吗」）：每句单独合成，念完这句才换下一句，正面那一句跟着声音走。
-        //   runRef 防的是：念到一半点了别的段，旧的那串还在往下接。没有声音的那句（陌生人没配来电音色）停一会儿让她看
+        // 一整段一起合成（她 2026-12-06「选句子的时候可以分句，但是合成是一整段，现在等一句就不连贯」）：
+        //   同一个声音连着的那几句并成一口气念（主持一段就是一口气；来电是你一句我一句，换人才断开），
+        //   句子只用来显示和点选：正面那一句按声音放到哪儿估出来（念过的字数／这口气的总字数）。
+        //   带音效括号的那句另起一口气，先响再念。runRef 防的是：念到一半点了别的段，旧的那串还在往下接
         const run = ++runRef.current;
-        const say = k => {
+        const start = Math.max(0, Math.min(items.length - 1, Number(from) || 0));
+        const runs = runsOf(items, start);
+        const textOf = r => runText(items, r);
+        const warmRun = (r, its) => { try { if (r && r.voice && typeof ttsWarm === "function") ttsWarm(runText(its || items, r), r.voice); } catch (e) {} };
+        const sayRun = ri => {
           if (runRef.current !== run) return;
-          if (k >= items.length) { done(); return; }
-          setSent(k);
-          // 卡住不出声（她 2026-12-06「读着读着就卡了不出声了」）：这一句的声音没回来（网断了一下、合成失败没报、
-          //   放歌时 iOS 把念稿那条声音掐了、播完没发「结束」），这串就永远等着。go 只认第一次，另起一个看门的：等太久就跳到下一句
-          let went = false, dog = 0;
-          const it = items[k], go = () => { if (went) return; went = true; clearTimeout(dog); if (runRef.current === run) setTimeout(() => say(k + 1), 60); };
-          dog = setTimeout(() => { if (!went && runRef.current === run) { tp.stop(); go(); } }, 30000 + String(it.text || "").length * 450);
-          // 这一句里有音效括号：先响，等一下再开口（音效全是现场合成的，不花钱）
-          const cues = sfxOf(it.text); let wait = 0;
+          if (ri >= runs.length) { done(); return; }
+          const r = runs[ri], first = r.ks[0];
+          setSent(first);
+          // 卡住不出声（她 2026-12-06）：声音没回来、放歌时被掐、播完没报「结束」——go 只认第一次，另有看门的到点就接下一口气
+          let went = false, dog = 0, tick = 0;
+          const go = () => { if (went) return; went = true; clearTimeout(dog); clearInterval(tick); if (runRef.current === run) setTimeout(() => sayRun(ri + 1), 60); };
+          const cues = sfxOf(items[first].text); let wait = 0;
           if (cues.length) { const sp = sfx(); if (sp) { sp.unlock(); cues.forEach((c, n) => setTimeout(() => sp.play(c), n * 500)); wait = 500 * cues.length + 300; } }
-          const spoken = speakOf(it.text);
+          const spoken = textOf(r);
           if (!spoken) { setTimeout(go, wait || 600); return; }
-          // 念这句的时候先把下一句合成好（她 2026-12-05「边播边合成下一句」）；这一段最后一句时，顺着播就先备下一段的第一句
-          try {
-            if (typeof ttsWarm === "function") {
-              if (k + 1 < items.length) { if (items[k + 1].voice) ttsWarm(speakOf(items[k + 1].text), items[k + 1].voice); }
-              else if (autoRef.current) { const n2 = segs[i + 1]; if (n2 && readable(show, n2)) { const f2 = itemsOf(n2)[0]; if (f2 && f2.voice) ttsWarm(speakOf(f2.text), f2.voice); } }
-            }
-          } catch (e) {}
-          const talk = () => { if (runRef.current !== run) return; if (it.voice) tp.toggle("rd" + i + "_" + k, spoken, it.voice, undefined, go); else { tp.stop(); setTimeout(go, Math.min(6000, 900 + it.text.length * 150)); } };
+          // 念这一口气时，把下一口气（或者下一段的第一口气）先合成好
+          if (ri + 1 < runs.length) warmRun(runs[ri + 1]);
+          else if (autoRef.current) { const n2 = segs[i + 1]; if (n2 && readable(show, n2)) { const f2 = itemsOf(n2); const r2 = runsOf(f2, 0)[0]; if (r2) warmRun(r2, f2); } }
+          dog = setTimeout(() => { if (!went && runRef.current === run) { tp.stop(); go(); } }, 40000 + spoken.length * 450);
+          // 正面跟着声音换句：按这口气里每句的字数，看声音放到第几个字
+          const lens = r.ks.map(k => speakOf(items[k].text).length), total = lens.reduce((x, y) => x + y, 0) || 1;
+          let heard = 0, lastT = 0;
+          const follow = () => { const a = tp.audio && tp.audio(); if (!a || a.paused) return;
+            const t = a.currentTime || 0, d = a.duration;
+            if (t >= lastT) heard += t - lastT; else heard += t; lastT = t;
+            const pos = isFinite(d) && d > 0 && total <= 800 ? (t / d) * total : heard * 4.6;
+            let acc = 0, at = r.ks.length - 1; for (let n = 0; n < lens.length; n++) { acc += lens[n]; if (pos < acc) { at = n; break; } }
+            setSent(r.ks[at]); };
+          const talk = () => { if (runRef.current !== run) return;
+            if (r.voice) { tp.toggle("rd" + i + "_" + first, spoken, r.voice, undefined, go); if (r.ks.length > 1) tick = setInterval(follow, 250); }
+            else { tp.stop(); setTimeout(go, Math.min(6000, 900 + spoken.length * 150)); } };
           if (wait) setTimeout(talk, wait); else talk();
         };
-        say(Math.max(0, Math.min(items.length - 1, Number(from) || 0)));
+        sayRun(0);
       } else if (sg.kind === "song") { runRef.current++; tp.stop(); playIt(); }
       else { runRef.current++; tp.stop(); if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
     };
