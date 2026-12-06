@@ -11,6 +11,15 @@
   const h = React.createElement, useState = React.useState, useEffect = React.useEffect, useRef = React.useRef;
   const KEY = "x_radioShows";   // 不用 x_radio：九月撤掉的旧电台可能在老存档里留着这把键，形状不一样
   const EP_MAX = 60;
+  // 每一种节目自己怎么做：只写这一种跟别的不一样的地方（结构、歌放几首、来信怎么用、什么算做砸了）。不给示例台词
+  const HOW = {
+    night: "整期慢下来：话说得短、留空当，可以有一两句什么都不说、只让歌放着的段。来信是主角——读的时候不急着给答案，先把那件事接住，说说自己听到这件事是什么感受；可以不出主意。别写成鸡汤，别每段都升华，别用排比。",
+    music: "歌是主角，说话是给歌搭的桥：每首歌前后讲为什么在这儿放它——跟这一期哪件事、哪封信、哪个时刻对得上，或者这首歌背后一个具体的小事；几首歌之间要有一条线串起来（同一种天气、同一年、越放越慢……线你自己定）。别只报歌名，别写乐评腔，别每首都「旋律温柔歌词动人」。",
+    story: "一期就是讲一个故事（或者两三个短的），故事是骨架，不是串场：有开头、有转折、有收尾，主持边讲边有自己的停顿、插话、吐槽或害怕；几位主持可以一个讲一个打岔，或者接力讲。歌当配乐和换幕用，放在故事的关口；来信可以是听众接着故事说的话，或者讲他们自己遇到的怪事。别把故事讲成梗概，要有具体的人、地方和细节。",
+    advice: "来信是主角，每封都认真回：先问清楚、说出自己真实的判断，可以不同意写信人，几位主持意见不一样就当场争，最后不一定统一；给的主意要具体到能照着做，别说「做自己」「时间会给答案」这种空话。允许主持说「这个我真不知道」。",
+    job: "主持照自己真实的身份、这一行真懂的东西开节目：讲行内的门道、常见的误会、亲眼见过的事，用这一行的人说话的样子；来信来电问的是跟这一行有关的事，回答要专业到外行能学到点东西，也可以吐槽这一行。别讲成百科词条，别只讲光鲜的一面。",
+    qa: "整期围着一个问题转（问题你自己出，别太大、别鸡汤，最好是能吵起来的那种）：几位主持轮流给答案，互相追问、反驳、改主意；来信来电也来抛答案或者抛新问题。最后可以没有结论。别变成每人轮流说一段漂亮话。",
+  };
   const TYPES = [
     // 名字不带「深夜」（她 2026-12-05）；k 不改，老节目照旧认得
     { k: "night", zh: "心事台", desc: "慢慢聊，读来信、聊心事，语速慢，留安静的空当。" },
@@ -38,7 +47,7 @@
   const S = v => String(v == null ? "" : v).trim();
   // 一期多长 → 主持说多少字、几首歌、几封信。念稿一分钟两百来字；歌只放三十来秒就压低接着说，按每首占一分钟算
   const planOf = show => { const m = Math.max(3, Math.min(90, Number(show && show.min) || 0));
-    if (!(show && show.min)) return { words: show && show.type === "talk" ? 3000 : 2500, songs: show && show.type === "talk" ? 2 : 4, letters: 2 };
+    if (!(show && show.min)) { const ty = show && show.type; return { words: ty === "talk" || ty === "story" || ty === "qa" ? 3000 : ty === "music" ? 1800 : 2500, songs: ty === "music" ? 7 : ty === "talk" || ty === "qa" ? 2 : ty === "story" ? 3 : 4, letters: ty === "advice" || ty === "night" ? 3 : ty === "story" || ty === "qa" ? 1 : 2 }; }
     const songs = Math.max(1, Math.round(m / 5)), words = Math.max(500, Math.round((m - songs) * 210 / 50) * 50);
     return { words, songs, letters: Math.max(1, Math.round(m / 8)) }; };
   const uid = p => (p || "rd_") + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
@@ -69,7 +78,9 @@
     const mail = (ctx.mail || []).filter(m => S(m.text));
     return [
       "【这一期电台节目】节目叫「" + (show.name || "无名电台") + "」，由" + hosts + "主持。" + (ctx.hosts && ctx.hosts.length > 1 ? "几位主持一起播：互相接话、打断、拌嘴、配合，各说各的话，口气照各自的人设。" : ""),
-      "【节目类型】" + (show.type === "custom" ? S(show.desc) || "主持自己定" : ty.zh + "：" + ty.desc + (S(show.desc) ? "\n另外：" + S(show.desc) : "")),
+      "【节目类型】" + (show.type === "custom" ? (S(show.desc) ? "她自己写的，见最后【这档节目自己的说明】" : "主持自己定") : ty.zh + "：" + ty.desc + (S(show.desc) ? "（她还写了说明，见最后）" : "")),
+      // 每一种节目自己怎么做（她 2026-12-06「直接做一轮检查」：只有一行类型说明的那几种，都被后面通用的「开场—串场—放歌—读信」压平了）
+      HOW[show.type] ? "【" + ty.zh + "怎么做】" + HOW[show.type] : "",
       show.type === "drama" ? "【情景剧场怎么做】这一期整个是一出广播剧：主持分饰几个角色（who 写主持的名字，text 开头用「〔演某某〕」标出这段演的是谁），声音提示用一句「（门响）」这样的短括号带过，别写成大段旁白。有头有尾。" : "",
       // 吐槽脱口秀（她 2026-12-06「吐槽脱口秀播的跟普通的一样没有吐槽」）：一行类型说明压不过后面那一整套「开场—串场—放歌—读信」，
       //   这里把它当成一档喜剧节目单独讲清楚：歌少、段子多，来信是素材不是求助
@@ -127,6 +138,8 @@
         "不要写成「形容词＋的＋名词」那种诗意代号（某某的猫、迷路的谁、失眠的谁这一类），也别每个都起得很文艺。主持读出来、叫对方的时候照这个署名叫。",
       "【一期的结构】按播出顺序给出 segs：open（开场）→ 若干 talk（串场）、song（放一首歌）、letter（读一封来信并回应）交替" + (callsOn(show) && !ctx.private && !ctx.request ? "，中间插 call（来电）" : "") + " → close（收尾）。" +
         "歌 " + planOf(show).songs + " 首左右，挑真实存在、主流平台搜得到的歌，跟节目" + (ctx.private ? "和她对得上；这一期没有 letter 段。" : "和来信对得上；来信 " + planOf(show).letters + " 封左右。") + "整期主持说的话加起来 " + planOf(show).words + " 字上下" + (show.min ? "（这档节目定了每期大约 " + show.min + " 分钟，长短以这一条为准，上面别处说的字数不算）" : "") + "。",
+      // 她自己写的说明挪到最后（她 2026-12-06「自己写的提示词也移下一些」）：放在类型那一行后面会被后面一大串通用规矩冲掉；放在最后、写明以它为准
+      S(show.desc) ? "【这档节目自己的说明】（" + me + "亲手写的，跟上面哪一条对不上，以这一条为准）\n" + S(show.desc) : "",
       "【交出来的东西】title：这一期的标题；notes：这一期留下、以后几期可以接着用的东西（新出的梗、打过电话的人和他的事、说好下次再聊的话），0 到 3 条，每条一句；segs：数组，每段 {kind, who, text, from, song}。" +
         "kind 是 open/talk/song/letter/close；who 是这段谁在说（主持的名字，几位一起说就分成几段）；text 是说出口的话（song 段写主持报歌那一两句）；" +
         "letter 段的 from 是写信人的署名，letter 段的 text 先原样写出信的内容，再写主持的回应，用一行「——」隔开；song 段的 song 是 {title, artist}；call 段的 from 是来电人的称呼，lines 是这通电话按顺序的每一句 [{who, text}]，who 写主持的名字或来电人的称呼。"
@@ -903,6 +916,6 @@
   const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { HOW, slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();
