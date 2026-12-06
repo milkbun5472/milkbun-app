@@ -30136,7 +30136,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const forumReplyBody = t => String(t || "").replace(/^\s*(?:回复?\s*(?:\d+\s*楼|层主|楼主|@[^\s:：，,]{1,20})|回复\s*[^\s:：，,]{1,20})\s*[:：]\s*/, "") || String(t || "");
   // 同一个人在一层楼里连着说两句（群友 2026-12-06 截图：同一个小号连着两条「回21楼」，说的还是一个意思）：
   //   中间没人接他的话，后一条就是模型多写的，丢掉。prev＝这层楼里排在前面的最后一条
-  const forumSameAsPrev = (r, prev) => !!(r && prev && r.authorId && prev.authorId && String(r.authorId) === String(prev.authorId) && r.authorType === prev.authorType);
+  //   回的是两个不同的人（她 2026-12-06「回了这一楼的两条不同的回复」）就都留着：只丢「同一个人、回同一个人」的那条
+  const forumReplyTo = r => String((r && (r.toName || r._to || r.to)) || "").replace(/^@/, "").trim();
+  const forumSameAsPrev = (r, prev) => !!(r && prev && r.authorId && prev.authorId && String(r.authorId) === String(prev.authorId) && r.authorType === prev.authorType && forumReplyTo(r) === forumReplyTo(prev));
   const forumSpeaker = (x, o) => {
     const post = o.post, board = (post && post.board) || "日常吧";
     const w = v => String(v || "").trim().toLowerCase();
@@ -30249,11 +30251,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const buildForumReplyObj = (x, post, floor) => {
     const r0 = buildForumReplyObjBase(x, post, floor), r = typeof forumWithVote === "function" ? forumWithVote(r0, x, post) : r0;
     if (!r || !floor) return r;
-    const reps0 = floor.replies || [];
-    if (reps0.length && forumSameAsPrev(r, reps0[reps0.length - 1])) return null;
     const names = (floor.replies || []).map(y => y && y.authorName).filter(n => n && n !== floor.authorName && n !== r.authorName);
     const toName = forumValidTo(x.to, names);
-    return toName ? { ...r, toName } : r;
+    const out = toName ? { ...r, toName } : r;
+    const reps0 = floor.replies || [];
+    return reps0.length && forumSameAsPrev(out, reps0[reps0.length - 1]) ? null : out;
   };
   const buildForumReplyObjBase = (x, post, floor) => {
     if (!x || !x.content) return null;
