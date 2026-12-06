@@ -30159,8 +30159,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (reg && fl && npc.id === fl.authorId) return asOwner();
     if (reg && post && npc.id === post.authorId) return asOp();
     const seat = [fl && fl.authorName, post && post.authorName].map(v => String(v || "").trim()).filter(Boolean);
-    if (seat.includes(String(npc.name || "").trim()))
-      npc = forumGuestOf({ ...x, npcId: "", authorName: "", guestName: "", guestHandle: "", handle: "", name: "", char: "" }, o.salt + ":not-seat");
+    // 撞了座位名：换成模型给这人写的 id（她 2026-12-06「我不喜欢代码起名字，我喜欢模型起的有意思」）；id 也撞或没写，才落兜底
+    if (seat.includes(String(npc.name || "").trim())) {
+      const hd = String(x.handle || x.guestHandle || "").replace(/^@/, "").trim();
+      const ok = hd && !seat.includes(hd) && !forumHerNames(post).has(hd);
+      npc = forumGuestOf({ ...x, npcId: "", authorName: ok ? hd : "", guestName: ok ? hd : "", name: "", char: "" }, o.salt + ":not-seat");
+    }
     return { authorName: npc.name, authorHandle: npc.handle, authorType: "npc", authorId: npc.id, ...tone };
   };
   const buildForumFloor = (x, floorNo, base, idx, post) => { const f = buildForumFloorRaw(x, floorNo, base, idx, post); return typeof forumWithVote === "function" ? forumWithVote(f, x, post) : f; };

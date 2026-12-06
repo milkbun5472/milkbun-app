@@ -12,7 +12,8 @@ const box = {
   forumPublicNpcOf: x => ({ name: x.authorName || "路人", handle: "h", id: "npc" }),
   // 2026-12-02 署名是她的那条丢掉（forumHerSpeaks）：桩只认她在这份里的名字 Lisa
   forumHerSpeaks: x => !!x && [x.char, x.authorName].includes("Lisa"),
-  forumGuestOf: (x, salt) => ({ name: "网友" + salt, handle: "g", id: "npc_guest_x" })
+  forumGuestOf: (x, salt) => ({ name: x.authorName || ("网友" + salt), handle: "g", id: "npc_guest_x" }),
+  forumHerNames: () => new Set(["Lisa"])
 };
 vm.createContext(box);
 // 2026-10-30 回帖带上碰面调子（v76.947）以后，buildForumReplyObj 要用 TIE_TONES：照原文那一行切进来，不另编一份
@@ -29,6 +30,8 @@ assert.strictEqual(box.buildForumReplyObj({ authorName: "路人甲", content: "�
 // 2026-12-06 座位制：没标层主、只是名字撞上层主的路人，换一个名字，不顶层主的号
 const clash = box.buildForumReplyObj({ authorName: "沙发不是我的", content: "原来如此" }, post, npcFloor);
 assert.notStrictEqual(clash.authorName, "沙发不是我的"); assert(!clash.isOwner);
+// 换上的是模型给他写的那个 id，不是代码现编的名字（她 2026-12-06）
+assert.strictEqual(box.buildForumReplyObj({ authorName: "沙发不是我的", handle: "@半杯凉白开", content: "嗯" }, post, npcFloor).authorName, "半杯凉白开");
 // 两处插楼中楼都把那层楼递进去
 assert.strictEqual((app.match(/buildForumReplyObj\(x, post, floorByNum\.get\(tf\)\)/g) || []).length, 2);
 // 开机清掉已经落下的那种
