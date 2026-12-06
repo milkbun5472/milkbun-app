@@ -692,7 +692,7 @@
         save: function (snap) { return saveGameSnap("romance", snap); }, clear: function () { clearGameSave("romance"); },
         table: gameTable, lid: LID.romance, VsBar: GameVsBar, TalkLog: GameTalkLog, KeepMem: KeepMemBtn } }));
       // 政变（js/coup.js）：公共那几样装进 kit 递过去，那边不另抄
-      if (session.game.key === "coup" && window.CoupCore && window.CoupGame) return h(window.CoupGame, Object.assign({}, engineProps, { kit: { routeSeatCall: routeSeatCall, unoPlayers: unoPlayers, unoJson: unoJson, seatIdentity: seatIdentity, gNote: gNote, voiceRules: gameVoiceRules, sayFree: GAME_SAY_FREE, save: saveGameSnap, clear: clearGameSave, table: gameTable, CardSeats: CardSeats, felt: feltBox, CardLog: CardLog, seatChar: cardSeatChar, KeepMem: KeepMemBtn, realCharIds: realCharIds, ccResult: ccGameResult, userName: userName, talk: cardTableTalk } }));
+      if (session.game.key === "coup" && window.CoupCore && window.CoupGame) return h(window.CoupGame, Object.assign({}, engineProps, { kit: { routeSeatCall: routeSeatCall, unoPlayers: unoPlayers, unoJson: unoJson, seatIdentity: seatIdentity, gNote: gNote, voiceRules: gameVoiceRules, sayFree: GAME_SAY_FREE, save: saveGameSnap, clear: clearGameSave, table: gameTable, CardSeats: CardSeats, felt: feltBox, CardLog: CardLog, seatChar: cardSeatChar, KeepMem: KeepMemBtn, realCharIds: realCharIds, ccResult: ccGameResult, userName: userName, talk: cardTableTalk, Rules: GameRulesFold } }));
       if (session.game.key === "tetris" && window.TetrisCore) return h(TetrisGame, Object.assign({}, engineProps, { t: t }));
       return h(GamePlay, { game: session.game, config: session.config, characters: props.characters, profile: tableProfile, t: t, onBack: function () { setSession(null); } });
     }
@@ -6039,6 +6039,10 @@
         u ? h("div", { "data-wk": "hanabimine", style: { marginBottom: 12, padding: "10px 12px 4px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } }, hand(u, uIdx, over, 46, t.fog)) : null,
         h("div", { "data-wk": "hanabidiscard", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginBottom: 10, lineHeight: 1.6 } }, "弃牌堆：" + HC.discardText(state)),
         h(CardLog, { t: t, part: "hanabi", log: state.log, talking: talking, seats: state.players.map(function (p) { return { key: p.key, char: cardSeatChar(props, p) }; }) }),
+        h(GameRulesFold, { t: t, part: "hanabi", title: "规则：怎么放花火" },
+          RulesSec(t, "大家是一伙的", ["牌朝外拿着：你看得见别人手里的牌，看不见自己的。", "五种颜色（红、黄、绿、蓝、紫），每种都要从 1 按顺序接到 5 放到桌上；一共 50 张，每种颜色 1 有三张，2、3、4 各两张，5 只有一张。", "满分 25：五种颜色都放到 5。"]),
+          RulesSec(t, "轮到你，三件事挑一件", ["提示：花一个线索，指着别人手里一种颜色或一个数，把这一样的全告诉他（比如「这两张是蓝的」）。线索一共 " + HC.MAX_CLUES + " 个。", "弃牌：扔掉自己一张，拿回一个线索，再摸一张。", "打出：出自己一张，正好接得上那种颜色就放上去；接不上算一次失误，这张进弃牌堆。放满一种颜色的 5 还能拿回一个线索。"]),
+          RulesSec(t, "什么时候结束", ["失误满 " + HC.MAX_FUSES + " 次，一起输，算 0 分。", "牌摸完以后，每人再轮一手就结束，按桌上放到的数算分。", "五种颜色都放到 5，立刻满分收工。"])),
         error ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fs(12), marginTop: 8 } }, error) : null,
         over ? h("div", { style: { textAlign: "center", padding: 22, fontFamily: F_DISPLAY, fontSize: fs(22), color: t.tint } },
           state.result === "lost" ? "烟花哑了，0 分" : state.result === "full" ? "满分 25！" : "一起放到了 " + HC.score(state) + " 分",
@@ -8394,6 +8398,16 @@
   // 牌桌上「说一句」（2026-11-09 她：「做成跟别的小游戏一样公共的」）：一格输入 + 一颗「说」。
   //   写着的那句照旧跟着下一次出手一起带上（各桌自己的出手按钮读 value）；点「说」或回车就单独说出去，
   //   桌上的人马上接（useCardTableTalk 看见她开口就接，不等谁出牌）。各桌只传自己的 state/setState，别再各写一格输入。
+  // 牌桌上「规则」那一折（她 2026-12-05「这种应该是公共的」）：记录栏下面一行，点开看这一桌的规矩。各桌只递标题和内容，别再各写一个开关
+  function GameRulesFold(props) {
+    const t = props.t, [open, setOpen] = useState(false);
+    return h("div", { "data-wk": "gamerules", "data-part": props.part, "data-on": open ? "1" : "0" },
+      h("button", { "data-wk": "gamerulestoggle", "data-part": props.part, onClick: function () { setOpen(!open); }, style: { width: "100%", minHeight: 40, marginTop: 8, textAlign: "left", background: "transparent", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub || t.fog } },
+        (open ? "▾ " : "▸ ") + (props.title || "规则")),
+      open ? h("div", { "data-wk": "gamerulesbody", "data-part": props.part, style: { background: t.bg2, borderRadius: 13, padding: "8px 12px 10px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.7 } }, props.children) : null);
+  }
+  // 规则里的一小节：灰色小标题 + 几行
+  function RulesSec(t, title, rows) { return [h("div", { key: "h" + title, style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", marginTop: 8 } }, title)].concat((rows || []).map(function (r, i) { return h("div", { key: title + i, style: { padding: "4px 0", borderTop: "1px solid " + t.line } }, r); })); }
   function CardSay(props) {
     const t = props.t, v = props.value || "", busy = !!props.talking, tone = props.tone || {};
     const send = function () {
@@ -9998,7 +10012,7 @@
     GomokuBoard: GomokuBoard, GmkStone: GmkStone, GameVsBar: GameVsBar, GameTalkLog: GameTalkLog, GameNextBtn: GameNextBtn, avatarFor: avatarFor, tableBg: gameTable,
     // 手里藏着东西的那几盒（牌、骰子、词）：规则和本地牌手都是单机那一份；name 是一张牌的叫法，PlayCard／Die／MjTile 画牌
     cards: {
-      name: cardName, PlayCard: PlayCard, Die: Die, MjTile: MjTile, MjTable: MjTable, Seats: CardSeats, Log: CardLog, felt: feltBox, UnoCard: UnoCardFace, BOT_SKILL: BOT_SKILL, botSlip: botSlip,
+      name: cardName, PlayCard: PlayCard, Die: Die, MjTile: MjTile, MjTable: MjTable, Seats: CardSeats, Log: CardLog, felt: feltBox, Rules: GameRulesFold, rulesSec: RulesSec, UnoCard: UnoCardFace, BOT_SKILL: BOT_SKILL, botSlip: botSlip,
       uno: { C: WIN.UnoCore, local: unoLocalMove },
       liar: { newGame: liarNewGame, newRound: liarNewRound, act: liarAct, npc: liarNpcMove, total: liarTotal, legal: liarLegalBid, DICE: LIAR_DICE },
       poker: { newGame: pkNewGame, newHand: pkNewHand, act: pkAct, npc: pkNpcMove, options: pkOptions, pot: pkPot, best: pkBest, CAT: PK_CAT, HANDS: PK_HANDS },

@@ -46,7 +46,7 @@
       if (restored && restored.players && restored.status !== "matchEnd") return restored;
       return cfg.llTheme === "world" ? { status: "theming", players: [], log: [] } : fresh();
     });
-    const [busy, setBusy] = useState(false), [err, setErr] = useState(""), [sel, setSel] = useState(0), [tgt, setTgt] = useState(""), [guess, setGuess] = useState(0), [call, setCall] = useState(""), [pend, setPend] = useState(0), [say, setSay] = useState(""), [showRoster, setShowRoster] = useState(false);
+    const [busy, setBusy] = useState(false), [err, setErr] = useState(""), [sel, setSel] = useState(0), [tgt, setTgt] = useState(""), [guess, setGuess] = useState(0), [call, setCall] = useState(""), [pend, setPend] = useState(0), [say, setSay] = useState("");
     const running = useRef("");
     const spectate = cfg.mode === "spectate";
     // 照 TA 的世界：上桌角色的人设（入局时已并进世界书）一起给，一次起好两派叫法和十六个名字；起不出来就用宫里那副
@@ -164,8 +164,9 @@
           state.status === "matchEnd" ? state.matchWinners.map(nameOf).join("、") + " 先攒够 " + state.goal + " 封信，赢了！" : "这一轮的信给了 " + state.roundWinners.map(nameOf).join("、")) : null,
         h(S.cards.Log, { t: t, part: "loveletter", log: state.log, seats: seatsView, talking: talking || (busy && cur && !cur.isUser) }),
         // 这副牌：两派十六种人各管什么、还剩几张没露面
-        h("button", { "data-wk": "llrostertoggle", onClick: function () { setShowRoster(!showRoster); }, style: { width: "100%", minHeight: 40, marginTop: 8, textAlign: "left", background: "transparent", fontFamily: F_BODY, fontSize: fz(12.5), color: t.sub } }, (showRoster ? "▾ " : "▸ ") + "这副牌：两派各八种人、各管什么"),
-        showRoster ? h("div", { "data-wk": "llroster", style: { background: t.bg2, borderRadius: 13, padding: "4px 12px" } }, [0, 1].map(function (sd) {
+        h(S.cards.Rules, { t: t, part: "loveletter", title: "规则：怎么玩、这副牌两派各八种人" },
+          S.cards.rulesSec(t, "怎么玩", ["每人手里一张牌。轮到你先摸一张，再从两张里打出一张，效果马上生效。", "一轮里被淘汰的人出局；最后只剩一个人，或者牌摸完时照这一局的赢法胜出的人，拿一封信。", "这一局的赢法：" + C.agendaOf(state).zh + "——" + C.agendaOf(state).rule, "先攒够 " + state.goal + " 封信的人赢。"]),
+          h("div", { "data-wk": "llroster" }, [0, 1].map(function (sd) {
           return h("div", { key: sd, "data-wk": "llrosterside", "data-part": String(sd) },
             h("div", { style: { padding: "10px 0 4px", fontFamily: F_DISPLAY, fontSize: fz(13.5), color: SIDE_INK[sd], borderTop: sd ? "1px solid " + t.line : "none" } }, ((state.factions || [])[sd] || "") + " · 1 到 8 号"),
             C.ROLES.filter(function (r) { return r.side === sd; }).map(function (r) {
@@ -177,7 +178,7 @@
                   fl ? h("div", { style: { color: t.fog, fontSize: fz(11.5) } }, TS(fl)) : null,
                   h("div", { style: { color: t.fog, fontSize: fz(11) } }, "一共 " + r.n + " 张 · 还没露面 " + unseen[r.c] + " 张")));
             }));
-        })) : null,
+        }))),
         err ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fz(12), marginTop: 8 } }, err) : null,
         state.status === "matchEnd" ? h(X.KeepMem, { t: t, host: props, rep: function () {
           return { key: "loveletter", zh: "情书", ids: ids, wins: ids.filter(function (id) { return state.matchWinners.indexOf(id) >= 0; }), meWin: u ? state.matchWinners.indexOf(u.key) >= 0 : null,

@@ -38,7 +38,7 @@
     });
     const [busy, setBusy] = useState(""), [err, setErr] = useState(""), [say, setSay] = useState(""), [pick, setPick] = useState(null), [keep, setKeep] = useState([]), [notice, setNotice] = useState("");
     const running = useRef("");
-    const [talking, setTalking] = useState(false), [showRules, setShowRules] = useState(false);
+    const [talking, setTalking] = useState(false);
     const findChar = function (key) { return (props.characters || []).find(function (c) { return String(c.id) === String(key); }) || null; };
     const P = function (key) { return state.players.find(function (p) { return p.key === key; }) || null; };
     const me = state.players.find(function (p) { return p.isUser; }) || null;
@@ -226,8 +226,7 @@
         me && !C.alive(me) && state.status === "playing" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog, marginBottom: 10, textAlign: "center" } }, "你出局了，接着看他们斗。") : null,
         h(K.CardLog, { t: t, part: "coup", log: cardLog, talking: !!busy || talking, seats: state.players.map(function (p) { return { key: p.key, char: K.seatChar(props, p) }; }) }),
         // 规则（她 2026-12-05「政变能不能写个规则在里面」）：点开看五种亲信、每一手能做什么、质疑和拦怎么算
-        h("button", { "data-wk": "gamecouprulestoggle", onClick: function () { setShowRules(!showRules); }, style: { width: "100%", minHeight: 40, marginTop: 8, textAlign: "left", background: "transparent", fontFamily: F_BODY, fontSize: fs(12.5), color: t.sub || t.fog } }, (showRules ? "▾ " : "▸ ") + "规则：五种亲信、能做的事、质疑和拦"),
-        showRules ? h("div", { "data-wk": "gamecouprules", style: { background: t.bg2, borderRadius: 13, padding: "8px 12px 10px", fontFamily: F_BODY, fontSize: fs(12), color: t.ink, lineHeight: 1.7 } },
+        h(K.Rules, { t: t, part: "coup", title: "规则：五种亲信、能做的事、质疑和拦" },
           h("div", { style: { color: t.fog, fontSize: fs(11), marginTop: 2 } }, "五种亲信，各三张；每人扣着两张"),
           C.ROLE_KEYS.map(function (r) { return h("div", { key: r, style: { display: "flex", gap: 10, alignItems: "center", padding: "6px 0", borderTop: "1px solid " + t.line } },
             h(CoupCard, { c: { role: r }, w: 38 }), h("div", { style: { flex: 1, minWidth: 0 } }, h("b", null, C.roleZh(r)), "：" + C.ROLES[r].does)); }),
@@ -235,7 +234,7 @@
           C.ACTION_KEYS.map(function (a) { return h("div", { key: a, style: { padding: "4px 0", borderTop: "1px solid " + t.line } }, h("b", null, C.ACTIONS[a].zh), "：" + C.ACTIONS[a].line); }),
           h("div", { style: { color: t.fog, fontSize: fs(11), marginTop: 10 } }, "质疑和拦"),
           h("div", null, "自称哪位亲信不用真握着它，谁都可以说谎。别人自称某位亲信时，任何人都能质疑：他真握着，就亮出来洗回牌堆换一张，质疑的人折一位亲信；拿不出来，就是他自己折一位，这一手也作废。拦也一样，自称的身份照样能被质疑。"),
-          h("div", { style: { marginTop: 4 } }, "两张亲信都折了就出局，最后还握着亲信的人赢。")) : null,
+          h("div", { style: { marginTop: 4 } }, "两张亲信都折了就出局，最后还握着亲信的人赢。")),
         err ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fs(12), marginTop: 8 } }, err) : null,
         state.status === "done" ? h("div", { "data-wk": "gamecoupend", style: { textAlign: "center", padding: 22, fontFamily: F_DISPLAY, fontSize: fs(22), color: t.tint } },
           ((w && w.name) || "没人") + " 握着最后的亲信",
