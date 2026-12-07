@@ -142,6 +142,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   // 收听的人（她 2026-12-07）：下期投票（她那一票算两票）、留言、老听众都进下一期
   assert.deepStrictEqual(K.voteWinner({ next: ["甲", "乙"], votes: { C: 0, D: 0 }, myVote: 1 }).i, 0, "她一票算两票，平了取靠前");
   assert.strictEqual(K.voteWinner({ next: ["甲", "乙"], votes: { C: 0, D: 0, E: 1 }, myVote: 1 }).i, 1);
+  assert.strictEqual(K.voteWinner({ next: ["甲"], votes: { C: 0 }, myTopic: "聊雪" }).text, "聊雪", "她自己写的下期题目压过投票");
   K.patch(() => ({ shows: [{ id: "shv", hosts: ["a"], listeners: ["c"] }], eps: [{ id: "e9", showId: "shv", status: "done", title: "上期", next: ["聊猫", "聊狗"], votes: { C: 1 }, myVote: 0, board: [{ who: "C", text: "好听" }],
     segs: [{ kind: "letter", from: "C", text: "信" }, { kind: "call", from: "C", text: "电话" }] }] }));
   const iv = K.instruction({ id: "shv", type: "night", hosts: ["a"], listeners: ["c"] }, { hosts: [{ name: "A" }], listenNames: ["C", "D"] });

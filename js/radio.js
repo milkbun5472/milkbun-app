@@ -99,6 +99,8 @@
   const lastDone = showId => { try { return load().eps.find(e => e.showId === showId && e.status === "done") || null; } catch (e) { return null; } };
   // 下期题目的票：收听的人一人一票，她那一票算两票；平了取靠前的
   function voteWinner(ep) {
+    // 她自己写了下期想听的，就照她写的（她 2026-12-07「我想自定义就不选」）
+    if (ep && S(ep.myTopic)) return { i: -1, text: S(ep.myTopic), n: ((ep.next || []).map(() => 0)) };
     const opts = (ep && ep.next) || []; if (!opts.length) return null;
     const n = opts.map(() => 0);
     Object.values(ep.votes || {}).forEach(i => { if (n[i] != null) n[i] += 1; });
@@ -650,6 +652,14 @@
   }
 
   // 播完以后：下期投票、节目页留言、老听众（她 2026-12-07）。她那一票算两票、能改；下一期照投出来的做
+  // 都不想要：自己写一个。写了就下期照它做，票不算了；清空就回到投票
+  function MyTopic({ ep, ink, fog, line }) {
+    const [v, setV] = useState(ep.myTopic || "");
+    const save = () => { const t = S(v).slice(0, 80); if (t !== S(ep.myTopic)) patchEp(ep.id, () => (t ? { myTopic: t, myVote: null } : { myTopic: "" })); };
+    return h("input", { "data-wk": "radiomytopic", value: v, onChange: e => setV(e.target.value.slice(0, 80)), onBlur: save, onKeyDown: e => { if (e.key === "Enter") e.target.blur(); },
+      placeholder: "都不想要？自己写一个下期想听的", className: "w-full outline-none",
+      style: { marginTop: 8, minHeight: 40, padding: "8px 12px", borderRadius: 10, border: "1px " + (S(ep.myTopic) ? "solid " + ink : "dashed " + line), background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fs(13.5) } });
+  }
   function AfterShow({ ep, show, charOf, dark }) {
     if (!ep || ep.status !== "done") return null;
     const ink = dark ? "#fff" : RT.ink, fog = dark ? "rgba(255,255,255,.6)" : RT.fog, line = dark ? "rgba(255,255,255,.16)" : RT.line;
@@ -658,7 +668,7 @@
     const solo = !Object.keys(ep.votes || {}).length && !(show.listeners || []).length || !!ep.private;
     const regs = regulars(show, (show.listeners || []).map(id => (charOf(id) || {}).name).filter(Boolean)).slice(0, 5);
     if (!next.length && !board.length && !regs.length) return null;
-    const vote = i => patchEp(ep.id, e => ({ myVote: e.myVote === i ? null : i }));
+    const vote = i => patchEp(ep.id, e => ({ myVote: e.myVote === i ? null : i, myTopic: "" }));
     const face = name => { const c = (show.listeners || []).map(charOf).find(c => c && c.name === name); return c ? h(Avatar, { character: c, size: 22, radius: 999 }) : null; };
     const hd = zh => h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: fog, margin: "20px 0 8px", letterSpacing: ".04em" } }, zh);
     return h("div", { "data-wk": "radioafter", style: { textAlign: "left" } },
@@ -668,7 +678,8 @@
             style: { gap: 8, minHeight: 42, marginTop: 6, padding: "8px 12px", borderRadius: 10, border: "1px solid " + (mine ? ink : line), textAlign: "left" } },
             h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(13.5), color: ink } }, tx(o)),
             who.map(k => h("span", { key: k }, face(k))),
-            solo ? null : h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: fog } }, n + " 票")); })) : null,
+            solo ? null : h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: fog } }, n + " 票")); }),
+        h(MyTopic, { ep, ink, fog, line })) : null,
       board.length ? h(React.Fragment, null, hd("节目页底下的留言"),
         board.map((b, i) => h("div", { key: i, "data-wk": "radioboard", className: "flex", style: { gap: 8, padding: "8px 0", borderBottom: "1px solid " + line } },
           face(b.who), h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: fog } }, b.who),
