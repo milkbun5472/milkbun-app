@@ -15230,6 +15230,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       };
       // raw 看起来是（可能坏掉的）JSON——含这些内部字段、或整体就是 JSON 结构，就别当纯文本直接展示，免得把心声等内部字段泄漏进聊天框
       // 字段名放宽到「可无引号、字段名后可有空格」，再加一条「以 { 或 [ 开头且含 : 」的结构判定，兜住被模型写坏引号的情况
+      // 「这一轮到底有没有话」只写在这一处：下面认别名、从 JSON 外头捞正文都问它
+      const _hasWord = p => !!p && (Array.isArray(p.word) ? p.word.some(w => String(w || "").trim()) : !!String(p.word || "").trim());
       const protocolFieldRe = /(?:^|[\s{[,]\s*)["'“”‘’]?(word|thought|mood|wearing|action|affinityDelta|whisper|moment|silent|voice|quote)["'“”‘’]?\s*[:：=]/i;
       // 任何字段名（"photo"、"kind"、"scene"……）带引号跟冒号的样子：上面那张单子列不全，碎块落进气泡就靠这一条认
       const jsonKeyRe = /["'“”‘’][A-Za-z_][A-Za-z0-9_]*["'“”‘’]\s*[:：]/;
@@ -15253,9 +15255,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (_kl && _kl.word) { if (typeof _kl.mood === "string") _kl.mood = { label: _kl.mood }; parsed = _kl; }
       }
       if (!parsed) parsed = { word: salvageWords() };
+      // 话写好了，只是那一格换了个名字（她 2026-12-07 截图：{"messages":["0分？",…],"thought":…,"mood":{"label":"好笑"}}）：
+      //   六句话、心声、心情全都写对了，只因为装话的那一格不叫 word，整轮被判成「没回上来」——那一枪照样计费。
+      //   只在 word 真空着的时候认这几个常见别名，认到就搬进 word；模型填对的别的格一个都不碰，也不猜没写的格。
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && !_hasWord(parsed)) {
+        const _alias = ["messages", "message", "msgs", "msg", "words", "lines", "say", "says", "reply", "replies", "dialogue", "dialogues", "utterances"]
+          .find(k => Array.isArray(parsed[k]) ? parsed[k].some(w => typeof w === "string" && w.trim()) : typeof parsed[k] === "string" && parsed[k].trim());
+        if (_alias) { parsed.word = parsed[_alias]; delete parsed[_alias]; }
+      }
       // JSON 里只交了表情包之类、话写在 JSON 外面（群里 2026-10-22：「{"emote":"看你编"}……？你脑子被门夹了？」——
       //   表情发了，后面那几句被扔了，还报「这一轮没回上来」）：word 空着、JSON 外头有正文，就把那段当她收到的话
-      if (parsed && typeof parsed === "object" && !(Array.isArray(parsed.word) ? parsed.word.some(w => String(w || "").trim()) : String(parsed.word || "").trim())) {
+      if (parsed && typeof parsed === "object" && !_hasWord(parsed)) {
         const _rs = String(raw || ""), _a = _rs.indexOf("{"), _b = _rs.lastIndexOf("}");
         const _outside = (_a >= 0 && _b > _a ? (_rs.slice(0, _a) + "\n" + _rs.slice(_b + 1)) : "").replace(/```(?:json)?/gi, "").trim();
         // 外面那截本身就是 JSON 的碎块（群里 2026-10-23 截图：JSON 提前收了口，photo 那几格 ,"photo":{"face":true / "kind":"self" / "scene":… 落在大括号外面，
