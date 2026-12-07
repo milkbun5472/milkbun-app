@@ -36,4 +36,6 @@ assert.ok(/radioStudyBrief\(/.test(app) && /_curId: studyCur/.test(app), "radioG
 assert.ok(/window\.radioListenFor = /.test(app) && /radioListenFor\(cur\.id\)/.test(study), "课页一键出一期听力");
 assert.ok(/【这一期往下学新的】/.test(radio) && /"radiolesson"/.test(radio) && /电台里已经讲过的/.test(R("js/study-core.js")), "纯听力往下学新的：接着电台讲过的往下");
 assert.ok(/【上一期《/.test(radio), "下一期能接着上一期来信来电的人");
+{ const K = (globalThis.window = globalThis.window || {}, null); }
+assert.ok(/function voteWinner/.test(radio) && /function AfterShow/.test(radio) && /seg\.dedic = /.test(radio) && /【上一期节目页底下的留言】|节目页底下的留言】/.test(radio) && /【老听众】/.test(radio), "收听的人：投票、留言、点歌、老听众");
 console.log("ok");

@@ -93,6 +93,27 @@
   const dayOf = ts => { const d = new Date(ts || 0); return (d.getMonth() + 1) + "." + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 
   // ── 给模型的这一期任务（人设、谁在收听的料由 app.js 拼好传进来）──
+  // ── 收听的人（她 2026-12-07「往不进记忆的方向想」「都可以做」）：留言板、点歌、老听众、投票定下期、互相掐。全在电台自己的往期里，不进任何人的记忆 ──
+  const lastDone = showId => { try { return load().eps.find(e => e.showId === showId && e.status === "done") || null; } catch (e) { return null; } };
+  // 下期题目的票：收听的人一人一票，她那一票算两票；平了取靠前的
+  function voteWinner(ep) {
+    const opts = (ep && ep.next) || []; if (!opts.length) return null;
+    const n = opts.map(() => 0);
+    Object.values(ep.votes || {}).forEach(i => { if (n[i] != null) n[i] += 1; });
+    if (ep.myVote != null && n[ep.myVote] != null) n[ep.myVote] += 2;
+    if (!n.some(Boolean)) return null;
+    const best = n.indexOf(Math.max.apply(null, n));
+    return { i: best, text: opts[best], n };
+  }
+  // 老听众：往期来信、来电、留言、点歌，按收听名单里的人数次数
+  function regulars(show, names) {
+    const cnt = {}; (names || []).forEach(n => { cnt[n] = 0; });
+    try { load().eps.filter(e => e.showId === show.id && e.status === "done").forEach(e => {
+      (e.segs || []).forEach(x => { const w = x.kind === "letter" || x.kind === "call" ? x.from : x.dedic ? x.dedic.from : ""; if (w in cnt) cnt[w]++; });
+      (e.board || []).forEach(b => { if (b.who in cnt) cnt[b.who]++; });
+    }); } catch (e) {}
+    return Object.keys(cnt).map(k => ({ who: k, n: cnt[k] })).filter(x => x.n).sort((a, b) => b.n - a.n);
+  }
   function instruction(show, ctx) {
     const ty = typeOf(show), me = ctx.userName || "她";
     const hosts = (ctx.hosts || []).map(c => c.name).join("、");
@@ -163,6 +184,18 @@
       ctx.request ? "" : (() => { let last = null; try { last = load().eps.find(e => e.showId === show.id && e.status === "done"); } catch (e) {}
         const rows = last ? (last.segs || []).filter(x => x.kind === "letter" || x.kind === "call").map(x => "· " + (x.kind === "call" ? "来电 " : "来信 ") + (x.from || "匿名") + "：" + S(x.text).replace(/\s+/g, " ").slice(0, 140)).slice(0, 4) : [];
         return rows.length ? "【上一期《" + S(last.title) + "》来过的人】\n" + rows.join("\n") + "\n主持记得他们。这一期可以顺口提一句其中某位后来怎么样了（猜一猜、惦记一下、接着拿他开涮都行，照主持的脾气）；上面收听的人里有他，也可以让他这一期再写一封或打进来说后续。不用每位都提，也可以一句不提。" : ""; })(),
+      // 这一期的题目是上一期投出来的
+      ctx.request ? "" : (() => { const w = voteWinner(lastDone(show.id)); return w ? "【这一期的题目】上一期结尾让听众投了票，投出来的是：「" + S(w.text) + "」。这一期就围着它做；主持可以在开场提一句是听众投出来的。" : ""; })(),
+      // 上一期节目页的留言
+      ctx.request || ctx.private ? "" : (() => { const l = lastDone(show.id), b = ((l && l.board) || []).slice(0, 8);
+        return b.length ? "【上一期节目页底下的留言】\n" + b.map(x => "· " + x.who + "：" + S(x.text).slice(0, 80)).join("\n") + "\n开场或者中间可以挑一两条念出来接一句，不用都念。" : ""; })(),
+      // 老听众
+      ctx.request || ctx.private ? "" : (() => { const r = regulars(show, ctx.listenNames).filter(x => x.n >= 2).slice(0, 4);
+        return r.length ? "【老听众】" + r.map(x => x.who + "（来过 " + x.n + " 次）").join("、") + "。主持认得他们，可以拿常来这件事开句玩笑。" : ""; })(),
+      // 收听的人还能做的：点歌、两个人对着掐
+      ctx.request || ctx.private || !(ctx.listenNames || []).length ? "" : "【收听的人还能做的】" +
+        "点歌：可以有一首 song 是收听的人点的，那段另带 dedic：{from 点歌的人, to 点给谁（可以是" + me + "、另一个收听的人、主持，或者他自己）, note 他托主持带的一句话}，点给谁、为什么照他们之间的关系来；主持报歌时把这句念出来。" +
+        ((ctx.listenNames || []).length >= 2 ? "收听的人不止一位：可以有两位为同一件事意见对不上，一个写信一个打进来、或者先后打进来，主持在中间劝架或者拱火，照主持的脾气。" : "") + "这两样都是可以有，不是每期必须。",
       // 署名别老是「形容词的＋名词」（她 2026-12-06「为啥来信或者电话名字都是形容词的xx」）：那是模型给电台听众起名的默认套路，
       //   一期几个全是「失眠的猫」「迷路的鲸」就假了。给的是一排【不同的起名路数】，不给具体名字（给了就照抄）
       ctx.private ? "" : "【写信人、来电人叫什么】真人给电台写信、打电话，署名五花八门：真名或者姓加个称呼、名字缩写或一个字母、网名（有的是一串拼音、有的跟游戏或爱好有关）、照身份说一句（在哪儿上班、读几年级、住哪个区）、干脆匿名或者「老听众」。一期里每个人用的路数不一样；" +
@@ -176,7 +209,9 @@
         (S(show.flow) && !ctx.private ? "\n一期的流程：" + S(show.flow) : "") + (S(show.fixed) ? "\n每一期都要有的：" + S(show.fixed) : "") : "",
       "【交出来的东西】title：这一期的标题；notes：这一期留下、以后几期可以接着用的东西（新出的梗、打过电话的人和他的事、说好下次再聊的话），0 到 3 条，每条一句；segs：数组，每段 {kind, who, text, from, song}。" +
         "kind 是 open/talk/song/letter/close；who 是这段谁在说（主持的名字，几位一起说就分成几段）；text 是说出口的话（song 段写主持报歌那一两句）；" +
-        "letter 段的 from 是写信人的署名，letter 段的 text 先原样写出信的内容，再写主持的回应，用一行「——」隔开；song 段的 song 是 {title, artist}；call 段的 from 是来电人的称呼，lines 是这通电话按顺序的每一句 [{who, text}]，who 写主持的名字或来电人的称呼。"
+        "letter 段的 from 是写信人的署名，letter 段的 text 先原样写出信的内容，再写主持的回应，用一行「——」隔开；song 段的 song 是 {title, artist}；call 段的 from 是来电人的称呼，lines 是这通电话按顺序的每一句 [{who, text}]，who 写主持的名字或来电人的称呼。" +
+        (ctx.request ? "" : "另交 next：下一期的两三个候选题目，每个一句，是主持在 close 里抛给听众投的（close 里要说出这几个）" +
+          (!ctx.private && (ctx.listenNames || []).length ? "；votes：{收听的人名字: 投第几个（从 0 数）}，各凭自己的口味投；board：[{who 收听的人名字, text 节目播完他在节目页底下留的一句}]，每位收听的人一条，照他的性子和他听这一期的感受写，短，像真的评论" : "") + "。")
     ].filter(Boolean).join("\n\n");
   }
   // 她打进来（她 2026-12-05「我的插播也做吧」）：节目正播着，她打电话进来；主持在直播里接，一来一回
@@ -217,6 +252,7 @@
       for (const r of raw) {
         const kind = ["open", "talk", "song", "letter", "call", "close"].indexOf(r && r.kind) >= 0 ? r.kind : "talk";
         const seg = { id: uid("sg_"), kind, who: S(r.who).slice(0, 20), text: S(r.text).slice(0, 2000), from: S(r.from).slice(0, 20) };
+        if (kind === "song" && r.dedic && S(r.dedic.from)) seg.dedic = { from: S(r.dedic.from).slice(0, 20), to: S(r.dedic.to).slice(0, 20), note: S(r.dedic.note).slice(0, 200) };
         if (kind === "song" && r.song && S(r.song.title)) {
           seg.want = { title: S(r.song.title).slice(0, 60), artist: S(r.song.artist).slice(0, 40) };
           try { seg.song = findSong ? await findSong(seg.want) : null; } catch (e) { seg.song = null; }
@@ -233,9 +269,14 @@
         }
         if (seg.text || seg.want) segs.push(seg);
       }
+      // 下期投票、节目页留言（收听的人）：没有收听的人就不收
+      const okName = n => !!n && (show.listeners || []).length > 0;
+      const next = (Array.isArray(out.next) ? out.next : []).map(x => S(x).slice(0, 60)).filter(Boolean).slice(0, 3);
+      const votes = {}; if (next.length && out.votes && typeof out.votes === "object") Object.keys(out.votes).forEach(k => { const v = parseInt(out.votes[k], 10); if (okName(S(k)) && v >= 0 && v < next.length) votes[S(k).slice(0, 20)] = v; });
+      const board = (Array.isArray(out.board) ? out.board : []).map(x => ({ who: S(x && x.who).slice(0, 20), text: S(x && x.text).slice(0, 200) })).filter(x => x.who && x.text && okName(x.who)).slice(0, 8);
       const curId = S(out._curId) || (opt && opt.curId) || "";
       const vocab = (Array.isArray(out.vocab) ? out.vocab : []).map(x => ({ w: S(x && x.w).slice(0, 40), zh: S(x && x.zh).slice(0, 40) })).filter(x => x.w).slice(0, 12);
-      patchEp(id, () => Object.assign({ status: "done", title: S(out.title).slice(0, 40) || "这一期", scene: S(out.scene).slice(0, 200), segs }, curId ? { curId, vocab, lesson: (opt && opt.lesson) || "" } : {}));
+      patchEp(id, () => Object.assign({ status: "done", title: S(out.title).slice(0, 40) || "这一期", scene: S(out.scene).slice(0, 200), segs, next, votes, board }, curId ? { curId, vocab, lesson: (opt && opt.lesson) || "" } : {}));
       if (curId) studyBack(id);
       const notes = (Array.isArray(out.notes) ? out.notes : []).map(x => S(x).slice(0, 80)).filter(Boolean).slice(0, 3);
       if (notes.length) patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { notes: (x.notes || []).concat(notes).slice(-15) }) : x) }));
@@ -586,6 +627,32 @@
     return key;
   }
 
+  // 播完以后：下期投票、节目页留言、老听众（她 2026-12-07）。她那一票算两票、能改；下一期照投出来的做
+  function AfterShow({ ep, show, charOf, dark }) {
+    if (!ep || ep.status !== "done") return null;
+    const ink = dark ? "#fff" : RT.ink, fog = dark ? "rgba(255,255,255,.6)" : RT.fog, line = dark ? "rgba(255,255,255,.16)" : RT.line;
+    const next = ep.next || [], board = ep.board || [], w = voteWinner(ep);
+    const regs = regulars(show, (show.listeners || []).map(id => (charOf(id) || {}).name).filter(Boolean)).slice(0, 5);
+    if (!next.length && !board.length && !regs.length) return null;
+    const vote = i => patchEp(ep.id, e => ({ myVote: e.myVote === i ? null : i }));
+    const face = name => { const c = (show.listeners || []).map(charOf).find(c => c && c.name === name); return c ? h(Avatar, { character: c, size: 22, radius: 999 }) : null; };
+    const hd = zh => h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: fog, margin: "20px 0 8px", letterSpacing: ".04em" } }, zh);
+    return h("div", { "data-wk": "radioafter", style: { textAlign: "left" } },
+      next.length ? h(React.Fragment, null, hd("下一期做什么 · 你的一票算两票"),
+        next.map((o, i) => { const n = (w && w.n[i]) || 0, mine = ep.myVote === i, who = Object.keys(ep.votes || {}).filter(k => ep.votes[k] === i);
+          return h("button", { key: i, "data-wk": "radiovote", "data-on": mine ? "1" : "0", onClick: () => vote(i), className: "w-full flex items-center active:opacity-70",
+            style: { gap: 8, minHeight: 42, marginTop: 6, padding: "8px 12px", borderRadius: 10, border: "1px solid " + (mine ? ink : line), textAlign: "left" } },
+            h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(13.5), color: ink } }, tx(o)),
+            who.map(k => h("span", { key: k }, face(k))),
+            h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: fog } }, n + " 票")); })) : null,
+      board.length ? h(React.Fragment, null, hd("节目页底下的留言"),
+        board.map((b, i) => h("div", { key: i, "data-wk": "radioboard", className: "flex", style: { gap: 8, padding: "8px 0", borderBottom: "1px solid " + line } },
+          face(b.who), h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: fog } }, b.who),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: ink, lineHeight: 1.65, overflowWrap: "anywhere" } }, tx(b.text)))))) : null,
+      regs.length ? h(React.Fragment, null, hd("老听众"),
+        h("div", { "data-wk": "radioregulars", className: "flex flex-wrap", style: { gap: "8px 16px" } }, regs.map(r => h("span", { key: r.who, className: "flex items-center", style: { gap: 6, fontFamily: F_BODY, fontSize: fs(12.5), color: ink } },
+          face(r.who), r.who, h("span", { style: { color: fog } }, "来过 " + r.n + " 次"))))) : null);
+  }
   // ── 一档节目：大台标、主持和收听、投信、录一期、往期 ──
   // 删一期（她 2026-12-06「往期能不能删掉」）：连收藏里指着这一期、这一期某一段的那几格一起拿掉；节目自己和别的期不动
   const delEp = id => patch(d => { const f = favOf(d); return { eps: d.eps.filter(e => e.id !== id), fav: Object.assign({}, f, { eps: f.eps.filter(x => x !== id), segs: f.segs.filter(x => x.split("|")[0] !== id) }) }; });
@@ -657,6 +724,7 @@
         h("span", { style: { width: 9, height: 9, borderRadius: 999, background: "#fff", animation: busy ? "radioBlink 1s infinite" : "none" } }), busy ? "正在录…" : priv ? "录一期私人点播" : mode === "request" ? "点这一首" : mode === "visit" ? "录一期串门" : "录一期"),
       h("style", null, "@keyframes radioBlink{50%{opacity:.25}}"),
       h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, marginTop: 8 } }, "录一期花一次调用；念出来按字数另算。离开这页也会录完。"),
+      h(AfterShow, { ep: eps.find(e => e.status === "done"), show, charOf }),
       eps.length ? h("div", { style: { marginTop: 26, fontFamily: F_DISPLAY, fontSize: fs(17), color: RT.ink, fontWeight: 600 } }, "往期") : null,
       eps.map(e => h("div", { key: e.id, className: "flex items-center", style: { borderBottom: "1px solid " + RT.line } }, h("button", { "data-wk": "radioep", "data-status": e.status, onClick: () => { setSureDel(""); onEp(e.id); }, className: "flex-1 min-w-0 flex items-center active:opacity-60", style: { gap: 12, padding: "12px 0", textAlign: "left" } },
         h("span", { style: { flexShrink: 0, width: 34, height: 34, borderRadius: 999, background: e.status === "done" ? c1 : RT.line, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: fs(12) } }, e.status === "rec" ? "…" : e.status === "fail" ? "!" : IcPlay(14)),
@@ -859,7 +927,7 @@
     // 正面（她 2026-12-05「正面是头像，然后说一句台词就只显示当前那一句」）：头像（或节目照／歌的封面）＋正在念的那一句
     const its = itemsOf(sg), cit = its[Math.min(sent, Math.max(0, its.length - 1))] || {}, line = cit.text || "";
     const who = sg.kind === "call" ? cit.sp : host;   // 来电时正面换成正在说话的那一位
-    const label = sg.kind === "song" ? "正在放" : sg.kind === "letter" ? "来信 · " + (sg.from || "匿名") : sg.kind === "call" ? "来电 · " + (sg.from || "陌生人") + (cit && cit.sp && cit.tel ? "" : cit && cit.sp ? " · " + cit.sp.name + " 接" : "") : (sg.who || "主持");
+    const label = sg.kind === "song" ? (sg.dedic ? "点歌 · " + sg.dedic.from + (sg.dedic.to ? " 点给 " + sg.dedic.to : "") : "正在放") : sg.kind === "letter" ? "来信 · " + (sg.from || "匿名") : sg.kind === "call" ? "来电 · " + (sg.from || "陌生人") + (cit && cit.sp && cit.tel ? "" : cit && cit.sp ? " · " + cit.sp.name + " 接" : "") : (sg.who || "主持");
     // 正面：没框，台词直接在屏幕上（她 2026-12-05「去掉外面的框」）。铺了背景图就不再放头像；没图时是说话那位的头像（放歌时是歌的封面）
     const face = h("div", { className: "w-full flex flex-col items-center", style: { padding: "0 8px" } },
       useImg ? null : h("div", { style: { position: "relative", width: 150, height: 150, borderRadius: 999, overflow: "hidden", flexShrink: 0, boxShadow: "0 14px 30px -14px rgba(0,0,0,.55)", background: "rgba(255,255,255,.12)", marginBottom: 22 } },
@@ -913,7 +981,7 @@
         segs.map((x, i) => h("div", { key: x.id || i, className: "flex items-center", style: { borderBottom: "1px solid rgba(255,255,255,.08)" } }, h("button", { "data-wk": "radioseg", "data-kind": x.kind, "data-on": cur === i ? "1" : "0", onClick: () => { playFrom(i); setList(false); setFlip(false); }, className: "flex-1 min-w-0 flex active:opacity-70", style: { gap: 10, padding: "11px 6px", textAlign: "left" } },
           h("span", { style: { flexShrink: 0, width: 20, textAlign: "center", fontSize: fs(12), color: cur === i ? "#fff" : "rgba(255,255,255,.45)" } }, kindIcon(x.kind, 16)),
           h("span", { className: "flex-1 min-w-0" },
-            h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(11), color: "rgba(255,255,255,.5)" } }, x.kind === "song" ? "歌" : x.kind === "call" ? "来电 · " + (x.from || "陌生人") : x.kind === "letter" ? "来信 · " + (x.from || "匿名") : (x.who || "") + (readable(show, x) ? "" : " · 不念")),
+            h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(11), color: "rgba(255,255,255,.5)" } }, x.kind === "song" ? (x.dedic ? "点歌 · " + x.dedic.from + (x.dedic.to ? " 点给 " + x.dedic.to : "") : "歌") : x.kind === "call" ? "来电 · " + (x.from || "陌生人") : x.kind === "letter" ? "来信 · " + (x.from || "匿名") : (x.who || "") + (readable(show, x) ? "" : " · 不念")),
             h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(13.5), color: cur === i ? "#fff" : "rgba(255,255,255,.8)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
               x.kind === "song" ? (x.song ? x.song.title + (x.song.artist ? " · " + x.song.artist : "") : (x.want ? x.want.title + "（没搜到）" : "")) : tx(String(x.text || "").replace(/\n?——\n?/, " "))))),
           h("button", { "data-wk": "radiofavseg", "data-on": favSeg(ep.id, x.id) ? "1" : "0", onClick: () => flipFav("segs", ep.id + "|" + x.id), "aria-label": "收藏这一段", className: "active:opacity-60", style: { flexShrink: 0, width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", color: favSeg(ep.id, x.id) ? "#f2c76b" : "rgba(255,255,255,.35)" } }, IcStar(16, favSeg(ep.id, x.id))))))
@@ -925,7 +993,8 @@
           x.kind === "song" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.75 } }, (x.song ? x.song.title + (x.song.artist ? " · " + x.song.artist : "") : x.want ? x.want.title + "（没搜到）" : "") + "")
             : tapLines(i, x, 15.5) || (x.kind === "call" ? (x.lines || []).map((ln, k) => h("div", { key: k, style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.75, marginBottom: 4 } }, h("span", { style: { color: "rgba(255,255,255,.6)", marginRight: 6 } }, ln.who), tx(ln.text)))
             : h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, tx(String(x.text || "").replace(/\n?——\n?/, "\n")))),
-          x.kind === "song" && x.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, marginTop: 4 } }, tx(x.text)) : null), x.quiz ? h("div", { style: { paddingLeft: 12, marginBottom: 8 } }, quizBox(x)) : null)))
+          x.kind === "song" && x.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, marginTop: 4 } }, tx(x.text)) : null), x.quiz ? h("div", { style: { paddingLeft: 12, marginBottom: 8 } }, quizBox(x)) : null)),
+        h("div", { style: { paddingLeft: 12, paddingBottom: 12 } }, h(AfterShow, { ep, show, charOf, dark: true })))
       : h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), className: "flex-1 flex flex-col", style: { minHeight: 0, overflowY: "auto", padding: "20px 30px 8px", background: "transparent", justifyContent: flip ? "flex-start" : "center", textAlign: "left" } },
         flip ? back : face),
       sg.quiz ? h("div", { style: { flexShrink: 0, padding: "0 30px" } }, quizBox(sg)) : null,
@@ -1017,6 +1086,6 @@
   const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { FLOW, defaultName, HOW, slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { voteWinner, regulars, FLOW, defaultName, HOW, slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();

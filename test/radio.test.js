@@ -136,5 +136,13 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(K.planOf(cu).songs === 0 && K.planOf(cu).letters === 5 && /一期的流程：先连放三首歌再一起读信/.test(iC) && /每一期都要有的：开头念一条天气/.test(iC) && /照这档节目自己定的流程排/.test(iC), "自己写：歌几首、信几封、流程、固定环节都能定");
   assert.ok(K.planOf(Object.assign({}, show, { songs: "" })).songs === K.planOf(Object.assign({}, show)).songs, "空着就照默认");
   assert.ok(/【主持那边此刻的天气】/.test(app) && /WorldWeather\.dayOf\(r\.world\.id \+ "\|" \+ \(r\.node \|\| ""\), r\.terrain, worldWxNow\(c\.id\)\)/.test(app.slice(app.indexOf("const wxOf = c =>"), app.indexOf("const wxOf = c =>") + 800)), "电台天气：架空世界照那个世界的天气");
+  // 收听的人（她 2026-12-07）：下期投票（她那一票算两票）、留言、老听众都进下一期
+  assert.deepStrictEqual(K.voteWinner({ next: ["甲", "乙"], votes: { C: 0, D: 0 }, myVote: 1 }).i, 0, "她一票算两票，平了取靠前");
+  assert.strictEqual(K.voteWinner({ next: ["甲", "乙"], votes: { C: 0, D: 0, E: 1 }, myVote: 1 }).i, 1);
+  K.patch(() => ({ shows: [{ id: "shv", hosts: ["a"], listeners: ["c"] }], eps: [{ id: "e9", showId: "shv", status: "done", title: "上期", next: ["聊猫", "聊狗"], votes: { C: 1 }, myVote: 0, board: [{ who: "C", text: "好听" }],
+    segs: [{ kind: "letter", from: "C", text: "信" }, { kind: "call", from: "C", text: "电话" }] }] }));
+  const iv = K.instruction({ id: "shv", type: "night", hosts: ["a"], listeners: ["c"] }, { hosts: [{ name: "A" }], listenNames: ["C", "D"] });
+  assert.ok(/【这一期的题目】[^\n]*聊猫/.test(iv) && /好听/.test(iv) && /C（来过 3 次）/.test(iv) && /dedic/.test(iv) && /意见对不上/.test(iv) && /另交 next/.test(iv), "投出来的题、留言、老听众、点歌、互掐都进下一期");
+  assert.ok(!/另交 next/.test(K.instruction({ id: "shv", type: "night" }, { hosts: [{ name: "A" }], request: { title: "x" } })), "点歌台不出下期题目");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
