@@ -187,7 +187,7 @@
         const rows = last ? (last.segs || []).filter(x => x.kind === "letter" || x.kind === "call").map(x => "· " + (x.kind === "call" ? "来电 " : "来信 ") + (x.from || "匿名") + "：" + S(x.text).replace(/\s+/g, " ").slice(0, 140)).slice(0, 4) : [];
         return rows.length ? "【上一期《" + S(last.title) + "》来过的人】\n" + rows.join("\n") + "\n主持记得他们。这一期可以顺口提一句其中某位后来怎么样了（猜一猜、惦记一下、接着拿他开涮都行，照主持的脾气）；上面收听的人里有他，也可以让他这一期再写一封或打进来说后续。不用每位都提，也可以一句不提。" : ""; })(),
       // 这一期的题目是上一期投出来的
-      ctx.request ? "" : (() => { const w = voteWinner(lastDone(show.id)); return w ? "【这一期的题目】上一期结尾让听众投了票，投出来的是：「" + S(w.text) + "」。这一期就围着它做；主持可以在开场提一句是听众投出来的。" : ""; })(),
+      ctx.request ? "" : (() => { const w = voteWinner(lastDone(show.id)); return w ? "【这一期的题目】上一期结尾抛了几个下期题目，选出来的是：「" + S(w.text) + "」。这一期就围着它做；主持可以在开场提一句是谁挑的（有人投票就是投出来的，没有就是" + me + "挑的）。" : ""; })(),
       // 上一期节目页的留言
       ctx.request || ctx.private ? "" : (() => { const l = lastDone(show.id), b = ((l && l.board) || []).slice(0, 8);
         return b.length ? "【上一期节目页底下的留言】\n" + b.map(x => "· " + x.who + "：" + S(x.text).slice(0, 80)).join("\n") + "\n开场或者中间可以挑一两条念出来接一句，不用都念。" : ""; })(),
@@ -222,7 +222,7 @@
       "【交出来的东西】title：这一期的标题；notes：这一期留下、以后几期可以接着用的东西（新出的梗、打过电话的人和他的事、说好下次再聊的话），0 到 3 条，每条一句；segs：数组，每段 {kind, who, text, from, song}。" +
         "kind 是 open/talk/song/letter/close；who 是这段谁在说（主持的名字，几位一起说就分成几段）；text 是说出口的话（song 段写主持报歌那一两句）；" +
         "letter 段的 from 是写信人的署名，letter 段的 text 先原样写出信的内容，再写主持的回应，用一行「——」隔开；song 段的 song 是 {title, artist}；call 段的 from 是来电人的称呼，lines 是这通电话按顺序的每一句 [{who, text}]，who 写主持的名字或来电人的称呼。" +
-        (ctx.request ? "" : "另交 next：下一期的两三个候选题目，每个一句，是主持在 close 里抛给听众投的（close 里要说出这几个）" +
+        (ctx.request ? "" : "另交 next：下一期的两三个候选题目，每个一句，主持在 close 里说出这几个，" + (!ctx.private && (ctx.listenNames || []).length ? "让听众投" : "让" + me + "挑") +
           (!ctx.private && (ctx.listenNames || []).length ? "；votes：{收听的人名字: 投第几个（从 0 数）}，各凭自己的口味投；board：[{who 收听的人名字, text 节目播完他在节目页底下留的一句}]，每位收听的人一条，照他的性子和他听这一期的感受写，短，像真的评论" : "") + "。")
     ].filter(Boolean).join("\n\n");
   }
@@ -654,19 +654,21 @@
     if (!ep || ep.status !== "done") return null;
     const ink = dark ? "#fff" : RT.ink, fog = dark ? "rgba(255,255,255,.6)" : RT.fog, line = dark ? "rgba(255,255,255,.16)" : RT.line;
     const next = ep.next || [], board = ep.board || [], w = voteWinner(ep);
+    // 没人收听（私人点播、没选收听的人）：就是她一个人挑下期，不摆票数（她 2026-12-07「都是0票」）
+    const solo = !Object.keys(ep.votes || {}).length && !(show.listeners || []).length || !!ep.private;
     const regs = regulars(show, (show.listeners || []).map(id => (charOf(id) || {}).name).filter(Boolean)).slice(0, 5);
     if (!next.length && !board.length && !regs.length) return null;
     const vote = i => patchEp(ep.id, e => ({ myVote: e.myVote === i ? null : i }));
     const face = name => { const c = (show.listeners || []).map(charOf).find(c => c && c.name === name); return c ? h(Avatar, { character: c, size: 22, radius: 999 }) : null; };
     const hd = zh => h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: fog, margin: "20px 0 8px", letterSpacing: ".04em" } }, zh);
     return h("div", { "data-wk": "radioafter", style: { textAlign: "left" } },
-      next.length ? h(React.Fragment, null, hd("下一期做什么 · 你的一票算两票"),
+      next.length ? h(React.Fragment, null, hd(solo ? "下一期想听哪个 · 点一个，下期就做它" : "下一期做什么 · 你的一票算两票"),
         next.map((o, i) => { const n = (w && w.n[i]) || 0, mine = ep.myVote === i, who = Object.keys(ep.votes || {}).filter(k => ep.votes[k] === i);
           return h("button", { key: i, "data-wk": "radiovote", "data-on": mine ? "1" : "0", onClick: () => vote(i), className: "w-full flex items-center active:opacity-70",
             style: { gap: 8, minHeight: 42, marginTop: 6, padding: "8px 12px", borderRadius: 10, border: "1px solid " + (mine ? ink : line), textAlign: "left" } },
             h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(13.5), color: ink } }, tx(o)),
             who.map(k => h("span", { key: k }, face(k))),
-            h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: fog } }, n + " 票")); })) : null,
+            solo ? null : h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: fog } }, n + " 票")); })) : null,
       board.length ? h(React.Fragment, null, hd("节目页底下的留言"),
         board.map((b, i) => h("div", { key: i, "data-wk": "radioboard", className: "flex", style: { gap: 8, padding: "8px 0", borderBottom: "1px solid " + line } },
           face(b.who), h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: fog } }, b.who),
