@@ -15622,14 +15622,21 @@ function GStampLine({ st, t }) {
       ? { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.04em", padding: "3px 10px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line }
       : { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.02em" } }, (typeof transShow === "function" ? transShow(st.text) : st.text)));
 }
+// 按在卡旁边的空白上不算长按这张卡（群友 2026-12-07 截图：卡右边空着的地方一按也弹菜单）：
+//   这一行是整行宽的，卡只占左边（或右边）一截；手指落在【这一行本身】（不是行里的卡、头像）就是按在空白上
+function cardPressOnRowGap(e) {
+  const tg = e && e.target, wrap = e && e.currentTarget;
+  if (!tg || !wrap) return false;
+  return tg === wrap || tg === wrap.firstElementChild;
+}
 function cardPressRow(el, m, i, o) {
   if (!el || !m || m.recalled) return el;
   const html = !m.kind && typeof htmlCardOf === "function" && htmlCardOf(m.content);
   const card = CARD_PRESS_KINDS.indexOf(m.kind) >= 0 || !!shareCardOf(m.kind) || !!(m.receipt && m.receipt.amount != null);
   if (!html && !card) return el;
   return h("div", Object.assign({ key: el.key != null ? el.key : i, "data-msgi": i, className: o.selMode ? "qq-cardsel" : undefined, style: { display: "contents" } }, card ? {
-    onTouchStart: o.selMode ? undefined : () => o.startPress(i), onTouchEnd: o.endPress,
-    onMouseDown: o.selMode ? undefined : () => o.startPress(i), onMouseUp: o.endPress, onMouseLeave: o.endPress,
+    onTouchStart: o.selMode ? undefined : e => { if (!cardPressOnRowGap(e)) o.startPress(i); }, onTouchEnd: o.endPress,
+    onMouseDown: o.selMode ? undefined : e => { if (!cardPressOnRowGap(e)) o.startPress(i); }, onMouseUp: o.endPress, onMouseLeave: o.endPress,
     onClickCapture: o.selMode ? e => { e.stopPropagation(); e.preventDefault(); o.toggleSel(i); } : undefined
   } : null), el);
 }

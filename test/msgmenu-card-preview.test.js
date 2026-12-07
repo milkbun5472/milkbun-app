@@ -8,3 +8,10 @@ assert.ok(/h\(Card, \{ m: message, isU: !!isMine, preview: true \}\)/.test(body)
 assert.ok(/txt\.replace\(\/\^〔\(\[\^〕\]\*\)〕\/, "\$1"\)/.test(body) && /WebkitBoxOrient: "vertical" \} \}, shown\)/.test(body), "别的卡去掉〔〕");
 assert.ok(/"stampletter"\) return window\.StampLetterCard/.test(c), "今天的信是分享卡那一类");
 console.log("ok");
+// 按卡旁边空白不弹（群友 2026-12-07）
+{ const fn = new Function(c.slice(c.indexOf("function cardPressOnRowGap("), c.indexOf("function cardPressRow(")) + "; return cardPressOnRowGap;")();
+  const row = {}, card = {}, wrap = { firstElementChild: row };
+  assert.strictEqual(fn({ target: row, currentTarget: wrap }), true, "按在这一行的空白上");
+  assert.strictEqual(fn({ target: card, currentTarget: wrap }), false, "按在卡上照常长按");
+  assert.ok(/onTouchStart: o\.selMode \? undefined : e => \{ if \(!cardPressOnRowGap\(e\)\) o\.startPress\(i\); \}/.test(c), "触摸接上");
+  console.log("ok2"); }
