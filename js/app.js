@@ -25748,7 +25748,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   就不到账。日常消费那条链照旧在闸后面（那一条是真要花钱的）。
     liveChars.forEach(c => {
       const rec = charWalletRef.current[c.id];
-      if (rec && rec.init) applyWalletMonthly(c);
+      if (rec && rec.init) { if (!applyWalletMonthly(c)) jarPaydayCatchUp(c); }   // 这一轮刚发了工资的，上面已经存过，别再补一笔
     });
     if (walletCatchRunRef.current || !autoRefreshOn("wallet")) return;
     walletCatchRunRef.current = true;
@@ -25795,6 +25795,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     });
     return { paid, healUntil };
   };
+  // 这个月的工资早就发过、存钱罐却一笔没进（上面那个读错 couples 的毛病留下的）：补存这一个月的一笔，往前的不补
+  const jarPaydayCatchUp = char => {
+    try {
+      const rec = charWalletRef.current[char.id];
+      if (!rec || !rec.init || !jarOpen(char.id)) return;
+      const inc = r2(Number(rec.monthlyIncome) || 0); if (!inc) return;
+      const mk = monthKeyOf(Date.now());
+      const paidThis = (rec.ledger || []).some(x => x && x.kind === "monthly" && x.monthKey === mk && x.delta > 0);
+      if (!paidThis) return;
+      const sameMonth = t => monthKeyOf(Number(t) || 0) === mk;
+      if ((jarOf(char.id).ledger || []).some(x => x && x.auto && (x.monthKey === mk || sameMonth(x.ts)))) return;
+      const pct = Number(jarOf(char.id).autoPct == null ? 10 : jarOf(char.id).autoPct) || 0;
+      const amt = Math.floor(inc * pct / 100);
+      if (amt > 0) jarMove(char.id, "char", amt, "发工资那天存的", { auto: true, monthKey: mk });
+    } catch (e) {}
+  };
   const applyWalletMonthly = char => {
     const rec = charWalletRef.current[char.id];
     if (!rec || !rec.init) return 0;
@@ -25821,9 +25837,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       cur.setMonth(cur.getMonth() + 1);
     }
     if (!rows.length) return 0;
+    const _rev = rows.slice().reverse();
+    // 先把 ref 也改成发完工资的余额：下面往存钱罐存那一笔看的是 ref，原来还是发工资前的余额，钱少的角色就存不进去
+    try { const c0 = charWalletRef.current[char.id]; if (c0) charWalletRef.current = { ...charWalletRef.current, [char.id]: { ...c0, balance: bal, ledger: [..._rev, ...(c0.ledger || [])] } }; } catch (e) {}
     setCharWallet(p => {
       const c = p[char.id]; if (!c) return p;
-      const n = { ...p, [char.id]: { ...c, balance: bal, ledger: [...rows.reverse(), ...(c.ledger || [])] } };
+      const n = { ...p, [char.id]: { ...c, balance: bal, ledger: [..._rev, ...(c.ledger || []).filter(x => !_rev.some(y => y.id === x.id))] } };
       saveJSON("x_charWallet", n);
       charWalletRef.current = n;
       return n;
@@ -25833,7 +25852,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (_paidN && typeof jarOpen === "function" && jarOpen(char.id)) {
       const pct = Number(jarOf(char.id).autoPct == null ? 10 : jarOf(char.id).autoPct) || 0;
       const amt = Math.floor(inc * _paidN * pct / 100);
-      if (amt > 0) jarMove(char.id, "char", amt, "发工资那天存的", { auto: true });
+      if (amt > 0) jarMove(char.id, "char", amt, "发工资那天存的", { auto: true, monthKey: monthKeyOf(Date.now()) });
     }
     return rows.length;
   };
@@ -32093,7 +32112,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   TA 每月发工资那天按 autoPct 自己存一笔（默认 10%，TA 在聊天里可以改）。攒到目标落一行灰字，两个人都看得见。
   const JAR_LOG_KEEP = 400;
   const jarOf = cid => (((coupleHomeRef.current || {})[cid] || {}).jar) || { balance: 0, goal: null, autoPct: 10, ledger: [] };
-  const jarOpen = cid => !!(couples[cid] && couples[cid].status === "together");
+  // 读 ref 不读这一帧的 couples（她 2026-12-07「我的也都没触发存钱」）：发工资那一下是开机时那一轮巡检里算的，
+  //   那时候闭包里的 couples 还是空的，一律判「不在一起」不存——这个月的工资又记成发过了，下个月同样，于是一笔都没进过
+  const jarOpen = cid => { const cp = ((typeof couplesRef !== "undefined" && couplesRef.current) || couples || {})[cid]; return !!(cp && cp.status === "together"); };
   // 唯一一处动罐子里的钱：who 是谁的手，delta 正＝放进去、负＝取出来。返回 false＝没动成（钱不够之类）
   const jarMove = (cid, who, delta, note, extra) => {
     const d = Math.round(Number(delta) * 100) / 100;
