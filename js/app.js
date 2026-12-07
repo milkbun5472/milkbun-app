@@ -21153,18 +21153,25 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const cosIds = cs => Array.isArray(cs.ids) && cs.ids.length ? cs.ids : [];
   // 去哪拍（她 2026-12-04「明明出cos也可以拍外场大片」）：con 漫展、out 外景约拍（照原作找景、复刻名场面）、both 白天漫展傍晚外景
   const COS_WHERE = { con: "去漫展", out: "去外景约拍：照原作的场景找景，拍成原作感的大片", both: "白天逛漫展，傍晚去外景约拍" };
-  const cosPlan = async (ids, brief, where) => {
+  const cosPlan = async (ids, brief, where, meGo) => {
     where = COS_WHERE[where] ? where : "con";
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
-    const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
-      instruction: (many ? who.join("、") + " 要一起出 cos，" : "你要出 cos，") + COS_WHERE[where] + "。"
+    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids).concat(meGo ? [uName] : []), many = who.length > 1;
+    // 她点了自己就一定有她一身，没点就没有（她 2026-12-07「不选我就没有我，选了我必须带上」）：名单写死几个人、要几身；漏了谁再单要一次
+    const askCos = async (names, already) => runProbe(r, ctxFor(c), { loreFromTask: true,
+      instruction: (already ? "这一趟已经定好的：" + already + "。下面只给这几个人各排一身：" + names.join("、") + "。" : "")
+        + (many ? who.join("、") + " 要一起出 cos，" : "你要出 cos，") + COS_WHERE[where] + "。"
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "cos 谁，照" + (many ? "你们各自" : "你") + "的样子、喜欢的东西和最近的日子来挑，是真实存在的动漫、游戏、影视、小说里的角色，或者" + (many ? "你们" : "你") + "那个世界里大家都认得的角色。")
-        + (where === "con" ? "con 这次去的漫展（名字、在哪座城，一句）；" : where === "out" ? "con 去哪儿拍外景（照原作找的景：在哪、什么样，一句）；" : "con 去的漫展和之后的外景（一句：哪个漫展，傍晚去哪儿拍外景）；") + "title 这一趟的名字；cos 是每个人 cos 的角色（who 名字，as 角色名，from 出处，look 这身 cos 造型，照原作写全：服装、假发（发型和发色）、发饰、瞳色（美瞳）、妆、配件和道具，两三句）。" + (many ? "几个人可以 cos 同一部作品里的不同角色，也可以各 cos 各的。\n" + tripCastLines(ids, false, uName) : ""),
+        + (where === "con" ? "con 这次去的漫展（名字、在哪座城，一句）；" : where === "out" ? "con 去哪儿拍外景（照原作找的景：在哪、什么样，一句）；" : "con 去的漫展和之后的外景（一句：哪个漫展，傍晚去哪儿拍外景）；") + "title 这一趟的名字；cos 是每个人 cos 的角色（" + (already ? names.join("、") + "，" + names.length + " 身" : "名单上 " + who.join("、") + " 每人一身，一共 " + who.length + " 身") + "）（who 名字，as 角色名，from 出处，look 这身 cos 造型，照原作写全：服装、假发（发型和发色）、发饰、瞳色（美瞳）、妆、配件和道具，两三句）。" + (many ? "几个人可以 cos 同一部作品里的不同角色，也可以各 cos 各的。\n" + tripCastLines(ids, !!meGo, uName) : ""),
       schemaHint: "{\"con\":\"漫展\",\"title\":\"名字\",\"cos\":[{\"who\":\"名字\",\"as\":\"角色\",\"from\":\"出处\",\"look\":\"cos 造型\"}]}",
       plan: true, logFrom: "相机·出cos策划"
     });
-    return { where, con: camT(d && d.con), title: camT(d && d.title), cos: (Array.isArray(d && d.cos) ? d.cos : []).map(x => ({ who: camT(x && x.who), as: camT(x && x.as), from: camT(x && x.from), look: camT(x && x.look) })).filter(x => x.who && x.as) };
+    const pick = d => (Array.isArray(d && d.cos) ? d.cos : []).map(x => ({ who: camT(x && x.who), as: camT(x && x.as), from: camT(x && x.from), look: camT(x && x.look) })).filter(x => x.who && x.as);
+    const d = await askCos(who, "");
+    let cos = pick(d).filter(x => meGo || x.who !== uName);   // 没点她，就不给她排
+    const miss = who.filter(n => !cos.some(x => x.who === n));
+    if (miss.length && cos.length) { try { const more = pick(await askCos(miss, cos.map(x => x.who + " cos " + x.as + (x.from ? "（" + x.from + "）" : "")).join("；"))).filter(x => miss.indexOf(x.who) >= 0); cos = cos.concat(more); } catch (e) {} }
+    return { where, con: camT(d && d.con), title: camT(d && d.title), cos };
   };
   const cosShot = async (cs, idx) => {
     camNeedImg();

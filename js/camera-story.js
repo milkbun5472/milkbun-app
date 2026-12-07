@@ -1637,15 +1637,19 @@
     if (draft) {
       const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = d.ids || [], cos = d.cos || [];
       const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]) });
+      // 点了你的头像就给你也排一身（她 2026-12-07「不选我就没有我，选了我必须带上」）
       const plan = async () => {
-        if (busy) return; if (!ids.some(x => x !== "me")) { toast("先挑谁去"); return; } setBusy("plan");
-        try { const p = await props.onCosPlan(ids.filter(x => x !== "me"), d.brief, d.where || "con"); if (!p.cos.length) throw new Error("没想出来，再试一次"); set(p); }
-        catch (e) { busyErr(toast, "没排成")(e); } finally { setBusy(""); }
+        if (busy) return null; if (!ids.some(x => x !== "me")) { toast("先挑谁去"); return null; } setBusy("plan");
+        try { const p = await props.onCosPlan(ids.filter(x => x !== "me"), d.brief, d.where || "con", ids.indexOf("me") >= 0); if (!p.cos.length) throw new Error("没想出来，再试一次"); set(p); return p; }
+        catch (e) { busyErr(toast, "没排成")(e); return null; } finally { setBusy(""); }
       };
       const setC = (i, p) => set({ cos: cos.map((x, j) => j === i ? Object.assign({}, x, p) : x) });
-      const go = () => {
-        const cs = cos.filter(x => String(x.as || "").trim()); if (!ids.some(x => x !== "me") || !cs.length) { toast("至少一个人、一个角色"); return; }
-        const t = { id: "cos_" + Date.now().toString(36), ts: Date.now(), ids: ids.filter(x => x !== "me"), meGo: ids.indexOf("me") >= 0, where: d.where || "con", brief: d.brief, con: String(d.con || "").trim() || whereZh(d.where), title: String(d.title || "").trim() || cs.map(x => x.as).join("、"), cos: cs, shots: [{ pick: "", done: null }], wrap: null };
+      // 只写了「cos 谁」、还没排（群友 2026-12-07「自己写 cos 谁出发不了」）：点出发就照那句先排，排好接着出发
+      const go = async () => {
+        let cc = cos, dd = d;
+        if (!cc.some(x => String(x.as || "").trim()) && String(d.brief || "").trim()) { const p = await plan(); if (!p) return; cc = p.cos; dd = Object.assign({}, d, p); }
+        const cs = cc.filter(x => String(x.as || "").trim()); if (!ids.some(x => x !== "me") || !cs.length) { toast("至少一个人、一个角色"); return; }
+        const t = { id: "cos_" + Date.now().toString(36), ts: Date.now(), ids: ids.filter(x => x !== "me"), meGo: ids.indexOf("me") >= 0, where: dd.where || "con", brief: dd.brief, con: String(dd.con || "").trim() || whereZh(dd.where), title: String(dd.title || "").trim() || cs.map(x => x.as).join("、"), cos: cs, shots: [{ pick: "", done: null }], wrap: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       const cell = (v, on, ph, part, strong) => h("input", { "data-wk": "cosfield", "data-part": part, value: v || "", placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", background: "transparent", color: strong ? th.ink : th.sub, fontSize: k.FS(strong ? 15 : 12.5), fontWeight: strong ? 700 : 400, padding: "3px 0" } });
@@ -1667,7 +1671,7 @@
             h("div", { style: { fontSize: k.FS(12), color: th.accent, fontWeight: 700 } }, x.who || "TA"),
             cell(x.as, v => setC(i, { as: v }), "cos 的角色", "as", true), cell(x.from, v => setC(i, { from: v }), "出处", "from"),
             inp(x.look, v => setC(i, { look: v }), "这身 cos：服装、假发、道具、妆", "look", 2))))) : null
-      ], big("出发", go, "go", !ids.some(x => x !== "me") || !cos.some(x => String(x.as || "").trim())));
+      ], big(busy === "plan" ? "在排…" : "出发", go, "go", !!busy || !ids.some(x => x !== "me") || !(cos.some(x => String(x.as || "").trim()) || String(d.brief || "").trim())));
     }
 
     const cs = list.find(t => t.id === openId);
