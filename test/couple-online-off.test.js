@@ -5,5 +5,5 @@ assert(/const onlineStopped = charId => onlineOff\(\) && !routePicked\(\(chatSet
 assert(/if \(onlineStopped\(c\.id\)\) continue;/.test(s), "情书");
 assert(/\(type === "whisper" \|\| type === "capsule"\) && onlineStopped\(/.test(s), "悄悄话、胶囊");
 assert(/autoRefreshOn\("capsule", char\.id\) \|\| onlineStopped\(char\.id\)/.test(s));
-assert(/autoLetterFailRef\.current \|\| \{\}\)\[c\.id\] \|\| 0\) < 2 \* 3600000/.test(s), "失败退避");
+assert(/saveJSON\("x_letterTried"/.test(s) && /const lastAt = Math\.max\(lastChar \? lastChar\.createdAt : 0, tried\);/.test(s), "失败当这一轮写过，顺延到下一轮");
 console.log("ok couple-online-off");

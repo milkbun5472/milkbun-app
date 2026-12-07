@@ -35317,7 +35317,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   }, [loaded]);
   // 情书按时间【后台】自发（她 2026-07-23：原来只在打开情书界面那一刻才检查 → 不点开十几天都收不到）。
   // 到点(freqDays，带按上封时间定的稳定随机，不点开也照算)就让恋人自己提笔写；每次最多一封防扎堆；≥3天硬地板同 genCoupleLetter。
-  const autoLetterFailRef = useRef({});
   const maybeAutoLetters = async () => {
     if (!active || autoLetterBusyRef.current) return;
     autoLetterBusyRef.current = true;
@@ -35329,16 +35328,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const cfg = cfgs[c.id] || {};
         if (!autoRefreshOn("letter", c.id)) continue;   // 情书页那颗「自动」和设置页那栏是同一格
         if (onlineStopped(c.id)) continue;
-        // 上一封没写出来：两小时内不再试（原来失败什么都不留，下一次回前台、聚焦、半小时又打一枪，一直打）
-        if (Date.now() - ((autoLetterFailRef.current || {})[c.id] || 0) < 2 * 3600000) continue;
         const freq = Math.max(1, cfg.freqDays || 7);
         const lastChar = (coupleLettersRef.current || []).filter(l => l.characterId === c.id && l.authorId !== "user").sort((a, b) => b.createdAt - a.createdAt)[0];
-        const days = lastChar ? (Date.now() - lastChar.createdAt) / 86400000 : 999;
+        // 上一封没写出来也算这一轮写过（她 2026-12-07「失败一次就当占位成功，顺延到下一轮」）：原来失败什么都不留，
+        //   下一次回前台、聚焦、半小时又打一枪，一直打。没写成的那一刻记在 x_letterTried，跟上一封比，哪个晚从哪个算
+        const tried = Number((loadJSON("x_letterTried", {}) || {})[c.id] || 0);
+        const lastAt = Math.max(lastChar ? lastChar.createdAt : 0, tried);
+        const days = lastAt ? (Date.now() - lastAt) / 86400000 : 999;
         const r = lastChar ? ((lastChar.createdAt % 1000) / 1000) : 0.5; // 稳定随机，不随每次检查抖
         const threshold = cfg.freqRandom ? freq * (0.7 + r * 0.6) : freq;
         if (days < Math.max(3, threshold)) continue;
         let ok = false; try { ok = await bgJob("letter", c, () => genCoupleLetter(c)); } catch (e) { ok = false; }
-        if (!ok) autoLetterFailRef.current = { ...(autoLetterFailRef.current || {}), [c.id]: Date.now() };
+        if (!ok) saveJSON("x_letterTried", { ...(loadJSON("x_letterTried", {}) || {}), [c.id]: Date.now() });
         if (ok) {
           toast(c.name + " 给你写了封" + letterWord(c));
           if (window.Notify) window.Notify.push({ title: c.name + " 给你写了封" + letterWord(c), body: "去" + spaceRel((couplesRef.current || {})[c.id]).space + "拆开看看", tag: "letter-" + c.id, charId: c.id });
