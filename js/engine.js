@@ -7684,19 +7684,26 @@ function gifShrink(u8, maxW) {
 // ── 衣柜背面：她穿某一身生成过的图（她 2026-12-07「点击能翻到背面看我用它生成过哪几张自拍」）──
 //   出图那一刻认出她穿的是衣柜哪一身（window.__closetTag(prompt)，app 那头照她衣柜认），标在图上；
 //   图存进图库（idbImgPut → img_，imgToVault → iv_）时按标记记进 x_closetShots：{ 那一身的名字: [图键…] }
+//   ⚠️同一张图常常存两回（先 img_ 进图库、又转成 iv_ 进保险库）：标记是一张图一个 { name, done }，记过一次就不再记第二份
 const _closetTagBlob = new WeakMap(), _closetTagUrl = new Map();
 function closetShotNote(k, tag) {
-  try { if (!k || !tag) return; const db = loadJSON("x_closetShots", {}) || {}; const arr = Array.isArray(db[tag]) ? db[tag] : [];
-    if (arr.includes(k)) return; db[tag] = [k].concat(arr).slice(0, 60); saveJSON("x_closetShots", db); } catch (e) {}
+  try { if (!k || !tag || tag.done) return; tag.done = true; const db = loadJSON("x_closetShots", {}) || {}; const arr = Array.isArray(db[tag.name]) ? db[tag.name] : [];
+    if (arr.includes(k)) return; db[tag.name] = [k].concat(arr).slice(0, 60); saveJSON("x_closetShots", db); } catch (e) {}
+}
+// 背面那张图已经不在了（删了）：从记账里拿掉
+function closetShotGone(k) {
+  try { const db = loadJSON("x_closetShots", {}) || {}; let hit = false;
+    Object.keys(db).forEach(n => { const a = (db[n] || []).filter(x => x !== k); if (a.length !== (db[n] || []).length) { hit = true; if (a.length) db[n] = a; else delete db[n]; } });
+    if (hit) saveJSON("x_closetShots", db); } catch (e) {}
 }
 function closetShotFromBlob(k, blob) { try { const tg = blob && _closetTagBlob.get(blob); if (tg) closetShotNote(k, tg); } catch (e) {} }
 function closetShotFromUrl(k, u) { try { const tg = _closetTagUrl.get(u); if (tg) { closetShotNote(k, tg); _closetTagUrl.delete(u); } } catch (e) {} }
-function closetShotCarry(blob, u) { try { const tg = blob && _closetTagBlob.get(blob); if (tg && u) { _closetTagUrl.set(u, tg); if (_closetTagUrl.size > 8) _closetTagUrl.delete(_closetTagUrl.keys().next().value); } } catch (e) {} }
-if (typeof window !== "undefined") window.__closetTagOut = (out, prompt) => {
-  try { const tg = window.__closetTag ? window.__closetTag(String(prompt || "")) : ""; if (!tg || !out) return;
+function closetShotCarry(blob, u) { try { const tg = blob && _closetTagBlob.get(blob); if (tg && u && !tg.done) { _closetTagUrl.set(u, tg); if (_closetTagUrl.size > 8) _closetTagUrl.delete(_closetTagUrl.keys().next().value); } } catch (e) {} }
+if (typeof window !== "undefined") { window.closetShotGone = closetShotGone; window.__closetTagOut = (out, prompt) => {
+  try { const name = window.__closetTag ? window.__closetTag(String(prompt || "")) : ""; if (!name || !out) return; const tg = { name, done: false };
     if (out.blob) _closetTagBlob.set(out.blob, tg);
     if (out.dataUrl) { _closetTagUrl.set(out.dataUrl, tg); if (_closetTagUrl.size > 8) _closetTagUrl.delete(_closetTagUrl.keys().next().value); } } catch (e) {}
-};
+}; }
 async function generateSelfieImage(prompt, refPhotoDataUrl, opts) {
   const out = await generateSelfieImageRaw(prompt, refPhotoDataUrl, opts);
   if (out && out.blob && out.blob.type === "image/gif" && typeof GifCodec !== "undefined" && GifCodec.retime) {
