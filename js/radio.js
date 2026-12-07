@@ -627,14 +627,15 @@
 
   // 画一张节目照（她：「正面也可以选择生图替换掉头像显示」）：几位主持在录音间里；有参考照的锁脸
   const pickOne = a => a[Math.floor(Math.random() * a.length)];
-  const EP_FRAMES = ["这一期聊到的那个地方，空镜或者远远有个人影", "这一期提到的一样东西的特写，光从旁边打过来", "主持下了节目以后在做的事：走在路上、在便利店、在窗边", "收听的人那一边：深夜的房间、车里、厨房，收音机开着",
-    "窗外的天色和街景，跟这一期的情绪对得上", "这一期放的那首歌给人的画面", "主持生活里的一个随手抓拍，不看镜头", "录音间里，但从门外或者玻璃后面远远拍"];
+  // 一律画主持的脸（她 2026-12-07「电台生图能不能强制生脸，不生别的」）：主持是画面主体、脸清楚；这一期那一幕只当他身后的地方
+  const FACE_FRAMES = ["胸口以上的近景，正脸看镜头", "半身，三分之二侧脸，眼睛没看镜头", "近景抓拍，正在笑或者正要开口", "半身，靠着什么东西，看向镜头"];
+  const faceLine = hosts => hosts.length ? "画面主体是" + hosts.map(c => c.name).join("、") + (hosts.length > 1 ? "同框" : "") + "，" + pickOne(FACE_FRAMES) + "；脸要清楚、占画面的大块，" + (hosts.length > 1 ? "每个人的脸都看得见；" : "") + "不画空镜、不画只有东西的特写、不画背影。长相：" +
+    hosts.map(c => c.name + "：" + S(c.appearance || "").slice(0, 160)).join("；") + "。" : "";
   async function drawShow(show, hosts) {
     if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
     const names = hosts.map(c => c.name).join("、");
     const prompt = "一张电台节目的封面照：节目叫「" + (show.name || "") + "」，是" + typeOf(show).zh + "节目" +
-      (S(show.desc) ? "（" + S(show.desc).slice(0, 80) + "）" : "") + "，主持是 " + names + "。取景：" + pickOne(EP_FRAMES) + "。氛围照节目的调性来；不一定要画录音间和麦克风，像一张有情绪的唱片封面。" +
-      hosts.map(c => c.name + "：" + S(c.appearance || "").slice(0, 160)).join("；") + "。方形构图，画面里不要任何文字、台标、水印。";
+      (S(show.desc) ? "（" + S(show.desc).slice(0, 80) + "）" : "") + "，主持是 " + names + "。" + faceLine(hosts) + "氛围照节目的调性来，像一张有情绪的唱片封面；不一定要画录音间和麦克风。方形构图，画面里不要任何文字、台标、水印。";
     // 谁有参考照带谁的（她 2026-12-06「谁有带谁的」）：原来要每位主持都有才带，缺一位就一张不带
     const refs = hosts.map(c => c.refPhoto).filter(Boolean);
     const out = await generateSelfieImage(prompt, refs.length ? refs.slice(0, 4) : null, { size: "1024x1024" });
@@ -653,10 +654,9 @@
     const songs = (ep.segs || []).filter(x => x.kind === "song" && (x.song || x.want)).map(x => (x.song || x.want).title).slice(0, 4).join("、");
     // 别每张都是对着麦克风（她 2026-12-05「感觉会每一张都是他们对着录音设备」）：先用录这一期时写下的那一幕；
     //   没有的（旧的几期）随机挑一种取景，录音间只是其中很少的一种
-    const frame = S(ep.scene) ? "画这一幕：" + S(ep.scene) : "取景：" + pickOne(EP_FRAMES);
-    const prompt = "电台节目「" + (show.name || "") + "」这一期《" + (ep.title || "") + "》的配图。这一期聊了：" + talk + (songs ? "。放了：" + songs : "") + "。" + frame +
-      "。不要画录音间、麦克风、耳机、调音台、电台设备，除非上面那一幕本来就是。人出不出现看画面需要" + (hosts.length ? "，出现的话是" + hosts.map(c => c.name).join("、") + "，在做别的事，不是在播节目：" : "：") +
-      hosts.map(c => c.name + "：" + S(c.appearance || "").slice(0, 140)).join("；") + "。方形构图，画面里不要任何文字、台标、水印。";
+    const place = S(ep.scene) ? "他身后是这一期里的这一幕：" + S(ep.scene) : "他在这一期聊到的某个地方，下了节目在做别的事";
+    const prompt = "电台节目「" + (show.name || "") + "」这一期《" + (ep.title || "") + "》的配图。这一期聊了：" + talk + (songs ? "。放了：" + songs : "") + "。" + faceLine(hosts) + place +
+      "。不要画录音间、麦克风、耳机、调音台、电台设备，除非那一幕本来就是。方形构图，画面里不要任何文字、台标、水印。";
     const refs = hosts.map(c => c.refPhoto).filter(Boolean);
     const out = await generateSelfieImage(prompt, refs.length ? refs.slice(0, 4) : null, { size: "1024x1024" });
     const blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
