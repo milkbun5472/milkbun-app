@@ -256,7 +256,7 @@
   // 录一期：先落「正在录」，写完把每首歌搜成真曲再回填。离开页面照样录完
   async function record(show, gen, findSong, opt) {
     const id = uid("ep_");
-    const ep = { id, showId: show.id, ts: Date.now(), status: "rec", title: "", segs: [], err: "", private: !!(opt && opt.private), mode: (opt && opt.mode) || "", guests: (opt && opt.guests) || [] };
+    const ep = { id, showId: show.id, visitShowId: (opt && opt.visitShowId) || "", ts: Date.now(), status: "rec", title: "", segs: [], err: "", private: !!(opt && opt.private), mode: (opt && opt.mode) || "", guests: (opt && opt.guests) || [] };
     patch(d => ({ eps: [ep].concat(d.eps).slice(0, EP_MAX) }));
     try {
       const out = await gen(show, instruction);
@@ -295,6 +295,8 @@
       if (curId) studyBack(id);
       const notes = (Array.isArray(out.notes) ? out.notes : []).map(x => S(x).slice(0, 80)).filter(Boolean).slice(0, 3);
       if (show.serial && show.serial.on && out.serial && S(out.serial.sofar)) patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { serial: Object.assign({}, x.serial, { sofar: S(out.serial.sofar).slice(0, 800), hook: S(out.serial.hook).slice(0, 200), n: ((x.serial && x.serial.n) || 0) + 1 }) }) : x) }));
+      // 串门那一档也记一笔（她 2026-12-07「串台的话能不能记录两边都有」）：往期列表两边都有这一期，来串门那档的「往期留下的」也写一句
+      if (opt && opt.visitShowId) patch(d => ({ shows: d.shows.map(x => x.id === opt.visitShowId ? Object.assign({}, x, { notes: (x.notes || []).concat(["去「" + (show.name || "别的节目") + "」串过门：《" + (S(out.title).slice(0, 40) || "这一期") + "》"]).slice(-15) }) : x) }));
       if (notes.length) patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { notes: (x.notes || []).concat(notes).slice(-15) }) : x) }));
       return true;
     } catch (e) {
@@ -335,7 +337,7 @@
       h(Head, { zh: title, onBack: back, right, bg: RT.bg, ink: RT.ink }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-14" }, body));
     if (view.v === "sfx") return page("sfx", "音效", h(SfxPage, null));
     if (view.v === "edit") return page("edit", view.id ? "改节目" : "开一档节目", h(ShowEdit, { chars, show: d.shows.find(s => s.id === view.id), onDone: id => setView(id ? { v: "show", id } : { v: "list" }) }));
-    if (view.v === "show") { const show = d.shows.find(s => s.id === view.id); if (show) return page("show", "", h(ShowPage, { key: show.id + (view.go || ""), show, chars, charOf, props, autoGo: !!view.go, eps: d.eps.filter(e => e.showId === show.id), onEp: id => setView({ v: "ep", id }) }),
+    if (view.v === "show") { const show = d.shows.find(s => s.id === view.id); if (show) return page("show", "", h(ShowPage, { key: show.id + (view.go || ""), show, chars, charOf, props, autoGo: !!view.go, eps: d.eps.filter(e => e.showId === show.id || e.visitShowId === show.id), onEp: id => setView({ v: "ep", id }) }),
       h("button", { "data-wk": "radioeditbtn", onClick: () => setView({ v: "edit", id: show.id }), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: F_BODY, fontSize: fs(13), color: RT.ink } }, "改")); }
     if (view.v === "ep") { const ep = d.eps.find(e => e.id === view.id), show = ep && d.shows.find(s => s.id === ep.showId); if (ep && show) return h(EpPage, { key: ep.id + "@" + (view.at || 0), ep, show, charOf, props, onBack: back, at: view.at }); }
     if (view.v === "fav") return h(FavPage, { d, charOf, props, tab0: view.tab, onBack: back, onEp: (id, at) => setView({ v: "ep", id, at, from: "fav" }) });
@@ -726,7 +728,7 @@
         request: mode === "request" ? { title: S(req.title), artist: S(req.artist), note: m } : null,
         visit: vs ? { showId: vs.id, name: vs.name || "", how: visit.how, ids: (vs.hosts || []).filter(id => charOf(id)) } : null };
       if (mode === "request") extra.mail = [];
-      const ok = await record(show, (s, ins) => props.gen(s, ins, extra), props.findSong, { lesson: show.type === "listen" ? show.lesson || "review" : "", private: priv, mode: mode === "normal" ? "" : mode, guests: vs ? (vs.hosts || []).filter(id => charOf(id)) : [] });
+      const ok = await record(show, (s, ins) => props.gen(s, ins, extra), props.findSong, { lesson: show.type === "listen" ? show.lesson || "review" : "", private: priv, mode: mode === "normal" ? "" : mode, guests: vs ? (vs.hosts || []).filter(id => charOf(id)) : [], visitShowId: vs ? vs.id : "" });
       setBusy(false);
       if (ok) { const e = load().eps.find(x => x.showId === show.id); if (e) onEp(e.id); } else if (props.toast) props.toast("这一期没录成，再点一次");
     };
@@ -776,12 +778,12 @@
         h("span", { style: { width: 9, height: 9, borderRadius: 999, background: "#fff", animation: busy ? "radioBlink 1s infinite" : "none" } }), busy ? "正在录…" : priv ? "录一期私人点播" : mode === "request" ? "点这一首" : mode === "visit" ? "录一期串门" : "录一期"),
       h("style", null, "@keyframes radioBlink{50%{opacity:.25}}"),
       h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, marginTop: 8 } }, "录一期花一次调用；念出来按字数另算。离开这页也会录完。"),
-      h(AfterShow, { ep: eps.find(e => e.status === "done"), show, charOf }),
+      h(AfterShow, { ep: eps.find(e => e.status === "done" && e.showId === show.id), show, charOf }),
       eps.length ? h("div", { style: { marginTop: 26, fontFamily: F_DISPLAY, fontSize: fs(17), color: RT.ink, fontWeight: 600 } }, "往期") : null,
       eps.map(e => h("div", { key: e.id, className: "flex items-center", style: { borderBottom: "1px solid " + RT.line } }, h("button", { "data-wk": "radioep", "data-status": e.status, onClick: () => { setSureDel(""); onEp(e.id); }, className: "flex-1 min-w-0 flex items-center active:opacity-60", style: { gap: 12, padding: "12px 0", textAlign: "left" } },
         h("span", { style: { flexShrink: 0, width: 34, height: 34, borderRadius: 999, background: e.status === "done" ? c1 : RT.line, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: fs(12) } }, e.status === "rec" ? "…" : e.status === "fail" ? "!" : IcPlay(14)),
         h("span", { className: "flex-1 min-w-0" },
-          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(14), color: e.status === "fail" ? RT.fog : RT.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, e.status === "rec" ? "正在录…" : e.status === "fail" ? "没录成" : tx(e.title), e.private || e.mode ? h("span", { style: { marginLeft: 6, fontSize: fs(10.5), color: RT.amber } }, e.private ? "私人" : e.mode === "request" ? "点歌" : e.mode === "visit" ? "串门" : "") : null),
+          h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(14), color: e.status === "fail" ? RT.fog : RT.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, e.status === "rec" ? "正在录…" : e.status === "fail" ? "没录成" : tx(e.title), e.private || e.mode ? h("span", { style: { marginLeft: 6, fontSize: fs(10.5), color: RT.amber } }, e.private ? "私人" : e.mode === "request" ? "点歌" : e.visitShowId === show.id ? "去「" + ((load().shows.find(x => x.id === e.showId) || {}).name || "别的节目") + "」串门" : e.mode === "visit" ? "串门" : "") : null),
           h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(11), color: RT.fog, marginTop: 2 } }, dayOf(e.ts) + (e.status === "done" ? " · " + (e.segs || []).filter(x => x.kind === "song").length + " 首歌" : "")))),
         e.status === "rec" ? null : h("button", { "data-wk": "radioepdel", "data-on": sureDel === e.id ? "1" : "0", onClick: () => { if (sureDel !== e.id) { setSureDel(e.id); return; } setSureDel(""); delEp(e.id); },
           className: "active:opacity-60", style: { flexShrink: 0, minWidth: 44, minHeight: 40, paddingLeft: 10, textAlign: "right", fontFamily: F_BODY, fontSize: fs(12.5), color: sureDel === e.id ? "#c0392b" : RT.fog } }, sureDel === e.id ? "确定删" : "删"))));

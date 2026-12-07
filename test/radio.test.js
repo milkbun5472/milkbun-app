@@ -157,5 +157,6 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(!/【这一期出了点状况】/.test(K.instruction(sv, { hosts: [{ name: "A" }], accident: "" })), "没掷到就没有");
   assert.ok(/【点歌接力】[^\n]*D/.test(is) && /sub:true/.test(is), "接力棒、投稿");
   assert.ok(/"radiofilterwho"/.test(RS) && /"radiofiltertype"/.test(RS) && /sort\(\(a, b\) => lastOf\(b\) - lastOf\(a\)\)/.test(RS), "我的节目：最近播的在前、能按主持和类型筛");
+  assert.ok(/e\.showId === show\.id \|\| e\.visitShowId === show\.id/.test(RS) && /visitShowId: vs \? vs\.id : ""/.test(RS) && /x\.id === opt\.visitShowId/.test(RS), "串门那一期两边往期都有");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
