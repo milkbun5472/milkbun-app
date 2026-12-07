@@ -913,6 +913,16 @@
       } else if (sg.kind === "song") { runRef.current++; tp.stop(); playIt(); }
       else { runRef.current++; tp.stop(); if (autoRef.current) later(i + 1, Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
     };
+    // 选了答案，主持回的那句也念出来（她 2026-12-07「学习台选了答案出来那句话不会读出来」）：用这一段主持的声音念；
+    //   正在顺着往下播的话，先停下这口气，念完这句再接着播下一段
+    const sayQuizBack = (x, k) => {
+      const q = x && x.quiz; if (!q) return;
+      const line = speakOf(String((k === q.ans ? q.right : q.wrong) || "")), hh = hostOf(x.who), voice = hh && hh.voiceId;
+      if (!line || !canTts || !voice) return;
+      const i = segs.indexOf(x), wasAuto = autoRef.current, run = ++runRef.current;
+      const back = cur > i ? cur : i + 1;   // 已经播到后面去了就回到那一段接着播，还停在这道题就往下一段
+      tp.toggle("rdq" + i + "_" + k, line, voice, undefined, () => { if (wasAuto && autoRef.current && runRef.current === run) playAt(back); });
+    };
     // 暂停再播（她 2026-12-06「暂停了再重新播放又会从那一段刚开始放」）：大播放键接着停下的那一句（sent），不从段头来
     // 点节目单、上一段／下一段、进度条：都是「从这一段开始顺着往下播」（她 2026-12-05「读完了不会跳到下一段」）
     const playFrom = (i, k) => { try { const sp = sfx(); sp && sp.unlock(); } catch (e) {} setAuto(true); autoRef.current = true; playAt(i, k); };
@@ -982,7 +992,7 @@
       const got = (ep.answers || {})[x.id], done = got != null, ok = done && Number(got) === q.ans;
       return h("div", { "data-wk": "radioquiz", "data-done": done ? (ok ? "right" : "wrong") : "", onClick: e => e.stopPropagation(), style: { width: "100%", marginTop: 16, textAlign: "left" } },
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.75)", marginBottom: 8 } }, tx(q.q)),
-        q.opts.map((o, k) => h("button", { key: k, "data-wk": "radioquizopt", "data-on": done && (k === q.ans || k === Number(got)) ? (k === q.ans ? "right" : "wrong") : "0", disabled: done, onClick: () => answerQuiz(ep, x, k),
+        q.opts.map((o, k) => h("button", { key: k, "data-wk": "radioquizopt", "data-on": done && (k === q.ans || k === Number(got)) ? (k === q.ans ? "right" : "wrong") : "0", disabled: done, onClick: () => { answerQuiz(ep, x, k); sayQuizBack(x, k); },
           className: "w-full active:opacity-70", style: { display: "block", textAlign: "left", minHeight: 40, marginTop: 6, padding: "8px 12px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13.5), color: "#fff",
             background: done && k === q.ans ? "rgba(120,190,140,.45)" : done && k === Number(got) ? "rgba(200,85,61,.5)" : "rgba(255,255,255,.12)" } }, String.fromCharCode(65 + k) + ". ", tx(o))),
         done && (ok ? q.right : q.wrong) ? h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.7, color: "#fff" } }, x.who ? x.who + "：" : "", tx(ok ? q.right : q.wrong)) : null,
