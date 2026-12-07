@@ -155,6 +155,8 @@
     const lines = ["· 课：" + cur.subject + (cur.level ? "（" + cur.level + "）" : "") + (cur.goal ? "，目标：" + String(cur.goal).slice(0, 80) : "")];
     if (words.length) lines.push("· 最近的词：" + words.join("、"));
     if (sums.length) lines.push("· 最近学到哪：\n" + sums.map(function (x) { return "  - " + x; }).join("\n"));
+    const onAir = ((cur.memory && cur.memory.summaries) || []).filter(function (x) { return String(x.sessionId || "").indexOf("radio_") === 0; }).slice(-8).map(function (x) { return "  - " + String(x.text || "").slice(0, 200); });
+    if (onAir.length) lines.push("· 电台里已经讲过的：\n" + onAir.join("\n"));
     if (due.length) lines.push("· 今天到了该复习的（优先拿来出题，出这几道时 quiz.key 原样抄上）：\n" + due.map(card).join("\n"));
     if (book.length) lines.push("· 错题本里还没过的（可以换个说法再考，同样带 key）：\n" + book.map(card).join("\n"));
     return { curId: cur.id, text: lines.join("\n") };
@@ -185,7 +187,7 @@
     const qs = (ep.segs || []).filter(function (x) { return x && x.quiz; }), ans = ep.answers || {};
     const done = qs.filter(function (x) { return ans[x.id] != null; }), right = done.filter(function (x) { return Number(ans[x.id]) === Number(x.quiz.ans); });
     const wrong = done.filter(function (x) { return Number(ans[x.id]) !== Number(x.quiz.ans); }).map(function (x) { return String(x.quiz.q).slice(0, 40); });
-    const text = "在电台听了一期听力《" + String(ep.title || "") + "》" + (ep.vocab && ep.vocab.length ? "，节目里的词：" + ep.vocab.map(function (v) { return v.w + (v.zh ? "（" + v.zh + "）" : ""); }).join("、") : "") +
+    const text = (ep.lesson === "new" ? "没上文字课、在电台学了新内容《" : "在电台听了一期听力《") + String(ep.title || "") + "》" + (ep.vocab && ep.vocab.length ? "，节目里的词：" + ep.vocab.map(function (v) { return v.w + (v.zh ? "（" + v.zh + "）" : ""); }).join("、") : "") +
       (qs.length ? "；听力题 " + qs.length + " 道，" + (done.length ? "她答了 " + done.length + " 道、对 " + right.length + " 道" + (wrong.length ? "，错在：" + wrong.join("／") : "") : "她还没答") : "") + "。";
     pushCurriculumSummary(curId, "radio_" + ep.id, text.slice(0, 600));
   }

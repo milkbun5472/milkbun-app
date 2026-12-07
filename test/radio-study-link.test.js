@@ -34,4 +34,5 @@ const radio = R("js/radio.js"), app = R("js/app.js"), study = R("js/study.js");
 assert.ok(/seg\.quiz = \{/.test(radio) && /function answerQuiz/.test(radio) && /radioAnswer\(/.test(radio), "电台：收题、点答案写回");
 assert.ok(/radioStudyBrief\(/.test(app) && /_curId: studyCur/.test(app), "radioGen 走 StudyCore 那份料，并把课带回去");
 assert.ok(/window\.radioListenFor = /.test(app) && /radioListenFor\(cur\.id\)/.test(study), "课页一键出一期听力");
+assert.ok(/【这一期往下学新的】/.test(radio) && /"radiolesson"/.test(radio) && /电台里已经讲过的/.test(R("js/study-core.js")), "纯听力往下学新的：接着电台讲过的往下");
 console.log("ok");

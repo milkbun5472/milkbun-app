@@ -113,6 +113,7 @@
       show.type === "morning" ? "【早安台怎么做】这是一档短的早间节目：照主持此刻真实的时间和天气说，人刚醒、话不多、带点没睡醒或者精神过头的劲儿，说说今天打算干什么；歌挑醒神的。别写成励志早安语录，别「新的一天加油」。" + (show.min ? "" : "来电最多一通。") : "",
       // 听力台（她 2026-12-05「连接一起学那边做听力」）：料是她在一起学里正在学的
       show.type === "listen" ? "【听力台怎么做】这一期是给" + (ctx.userName || "她") + "练听力的。" + (ctx.study ? "她在「一起学」里正在学：\n" + ctx.study + "\n" : "她最近没在「一起学」里开课，就挑一门主持自己会、她可能想学的语言。") +
+        (show.lesson === "new" ? "【这一期往下学新的】她不上文字课，就靠听这档节目往下学：接着上面「学到哪」和「电台里已经讲过的」往下讲下一小步——这一期新教五到十个词、一两个句型，先用中文讲清楚是什么、怎么用，再放进主持的话里反复出现；讲过的别重讲，难度一期只往上挪一点。题考的是这一期新讲的，到期的复习题最多穿插一道。" : "") +
         "学的是一门外语时：主持用这门外语说，语速比平常慢、句子短、多用最近学的词和句型；每一句单独一行，写成「原文 | 中文」（原文在前，竖线后面是中文意思）。中间隔一阵抛一个听力问题（也写成「原文 | 中文」），下一段先公布答案再往下讲。" +
         "抛题的那一段 talk 另带 quiz：{q 题目, opts 2 到 4 个选项, ans 对的是第几个（从 0 数）, right 她选对了主持接的一句, wrong 她选错了主持接的一句（顺口讲为什么）, key 出的是上面带 key 的复习题就原样抄、新题不写}；她听的时候能在屏幕上点选项，right／wrong 就是点完以后主持对她说的。整期另交 vocab：[{w 词, zh 中文意思}]，这一期里用到、值得她记的五到十个。" +
         "主持里有这门课的老师或者一起上课的人，就照课上的关系说话，可以提一两句课上真有过的事（上面「学到哪」里写着的），没写的别编。" +
@@ -230,7 +231,7 @@
       }
       const curId = S(out._curId) || (opt && opt.curId) || "";
       const vocab = (Array.isArray(out.vocab) ? out.vocab : []).map(x => ({ w: S(x && x.w).slice(0, 40), zh: S(x && x.zh).slice(0, 40) })).filter(x => x.w).slice(0, 12);
-      patchEp(id, () => Object.assign({ status: "done", title: S(out.title).slice(0, 40) || "这一期", scene: S(out.scene).slice(0, 200), segs }, curId ? { curId, vocab } : {}));
+      patchEp(id, () => Object.assign({ status: "done", title: S(out.title).slice(0, 40) || "这一期", scene: S(out.scene).slice(0, 200), segs }, curId ? { curId, vocab, lesson: (opt && opt.lesson) || "" } : {}));
       if (curId) studyBack(id);
       const notes = (Array.isArray(out.notes) ? out.notes : []).map(x => S(x).slice(0, 80)).filter(Boolean).slice(0, 3);
       if (notes.length) patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { notes: (x.notes || []).concat(notes).slice(-15) }) : x) }));
@@ -602,7 +603,7 @@
         request: mode === "request" ? { title: S(req.title), artist: S(req.artist), note: m } : null,
         visit: vs ? { showId: vs.id, name: vs.name || "", how: visit.how, ids: (vs.hosts || []).filter(id => charOf(id)) } : null };
       if (mode === "request") extra.mail = [];
-      const ok = await record(show, (s, ins) => props.gen(s, ins, extra), props.findSong, { private: priv, mode: mode === "normal" ? "" : mode, guests: vs ? (vs.hosts || []).filter(id => charOf(id)) : [] });
+      const ok = await record(show, (s, ins) => props.gen(s, ins, extra), props.findSong, { lesson: show.type === "listen" ? show.lesson || "review" : "", private: priv, mode: mode === "normal" ? "" : mode, guests: vs ? (vs.hosts || []).filter(id => charOf(id)) : [] });
       setBusy(false);
       if (ok) { const e = load().eps.find(x => x.showId === show.id); if (e) onEp(e.id); } else if (props.toast) props.toast("这一期没录成，再点一次");
     };
@@ -627,6 +628,15 @@
           style: { padding: "6px 2px", fontFamily: F_BODY, fontSize: fs(14), color: mode === k ? RT.ink : RT.fog, borderBottom: "2px solid " + (mode === k ? c1 : "transparent") } }, zh))),
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 8, lineHeight: 1.6 } },
         mode === "private" ? "这一期只放给你听：主持知道，没有别的听众和来信" : mode === "request" ? "你点一首，这一期就只做这一首：主持讲它为什么、想起什么" : mode === "visit" ? "别的节目的主持来串门：坐进演播室当嘉宾，或者打电话进来" : "照这档节目平常的样子录一期"),
+      // 听力台这一期学什么（她 2026-12-07「想要纯听力也能有新内容」「不上文字课就听」）：记在节目上，下次进来还是这个
+      show.type === "listen" ? h("div", { "data-wk": "radiolesson", className: "flex flex-wrap items-baseline", style: { gap: "4px 18px", marginTop: 14 } },
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog } }, "这一期"),
+        [["review", "复习学过的"], ["new", "往下学新的"]].map(([k, zh]) => { const on = (show.lesson || "review") === k;
+          return h("button", { key: k, "data-on": on ? "1" : "0", onClick: () => patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { lesson: k }) : x) })), className: "active:opacity-60",
+            style: { padding: "5px 2px", fontFamily: F_BODY, fontSize: fs(13.5), color: on ? RT.ink : RT.fog, borderBottom: "2px solid " + (on ? c1 : "transparent") } }, zh); }),
+        h("div", { style: { width: "100%", fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, lineHeight: 1.6 } }, show.lesson === "new"
+          ? "不用先上文字课：节目接着学到哪往下讲新的词和句型，一期一小步；讲过的记进那门课，下一期接着讲"
+          : "拿学过的词、到期该复习的题、错题本出题")) : null,
       mode === "request" ? h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },
         h("input", { "data-wk": "radioreqtitle", value: req.title, onChange: e => setReq(Object.assign({}, req, { title: e.target.value.slice(0, 60) })), placeholder: "歌名", style: { flex: 2, minWidth: 0, padding: "8px 0", border: 0, borderBottom: "1px solid " + RT.line, borderRadius: 0, background: "transparent", color: RT.ink, fontFamily: F_BODY, fontSize: fs(14), outline: "none" } }),
         h("input", { "data-wk": "radioreqartist", value: req.artist, onChange: e => setReq(Object.assign({}, req, { artist: e.target.value.slice(0, 40) })), placeholder: "歌手（可空）", style: { flex: 1, minWidth: 0, padding: "8px 0", border: 0, borderBottom: "1px solid " + RT.line, borderRadius: 0, background: "transparent", color: RT.ink, fontFamily: F_BODY, fontSize: fs(14), outline: "none" } })) : null,
