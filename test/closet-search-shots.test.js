@@ -15,4 +15,6 @@ assert(/async function idbImgPut\(k, blob\) \{ closetShotFromBlob\(k, blob\);/.t
 assert(/closetShotFromUrl\(key, dataUrl\)/.test(eng));
 assert(/window\.__closetTagOut\(out, arguments\[0\]\)/.test(app));
 assert(/\["closetsearch", /.test(studio) && /\["closetsetback", /.test(studio));
+assert(/if \(!k \|\| !tag \|\| tag\.done\) return; tag\.done = true;/.test(eng), "同一张图只记一份");
+assert(/function ClosetShot\(/.test(scr) && /closetShotGone/.test(scr), "删了的图不画框、从记账里拿掉");
 console.log("ok closet-search-shots");

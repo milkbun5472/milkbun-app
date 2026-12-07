@@ -14357,6 +14357,18 @@ function ClosetPhotoPick({ onGot, wk }) {
     h("span", { "data-wk": wk || "closetphoto", className: "w-full flex items-center justify-center", style: { minHeight: 40, borderRadius: 10, border: "1px dashed " + t.line, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: busy ? t.fog : t.ink } },
       busy ? "在看这身衣服…" : "📷 传一张衣服照片，自动填下面这几格"));
 }
+// 衣柜背面的一张：先查图还在不在，删掉了就不画框，顺手从记账里拿掉（她 2026-12-07「删了图还有框」）
+function ClosetShot({ k, onOpen, onGone, onSeen }) {
+  const [ok, setOk] = useState(null);
+  useEffect(() => { let off = false;
+    (async () => { let b = null;
+      try { b = String(k).indexOf("img_") === 0 ? await idbImgGet(k) : String(k).indexOf("iv_") === 0 ? await imgVaultFetchBlob(k) : k; } catch (e) { b = null; }
+      if (off) return; setOk(!!b); if (b && b.size && onSeen) onSeen(k, (b.type || "") + ":" + b.size); if (!b) { try { window.closetShotGone && window.closetShotGone(k); } catch (e) {} onGone && onGone(k); } })();
+    return () => { off = true; }; }, [k]);
+  if (ok === false) return null;
+  return h("button", { "data-wk": "closetshot", onClick: () => onOpen(k), className: "active:opacity-70", style: { padding: 0, border: 0, background: "transparent" } },
+    h(ChfImg, { k, style: { width: "100%", aspectRatio: "3 / 4", objectFit: "cover", borderRadius: 8, display: "block" } }));
+}
 function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameOcc, onPin, onBack, masks, maskKey, onMask, hasIn, onToggleMask, shots }) {
   // 钉住的那一身：写的是「名字：说明」这一句，跟出图常服那把锁同一格
   const pinText = x => String(x.name || "").trim() + (x.note ? "：" + String(x.note).trim() : "");
@@ -14366,7 +14378,11 @@ function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameO
   const [kw, setKw] = useState("");
   // 找衣服（她 2026-12-07「衣服一多找不到了」）：搜名字、说明、场合；三种排法。翻面看这身生成过的图
   const [q, setQ] = useState(""), [sortBy, setSortBy] = useState("occ"), [flip, setFlip] = useState(null), [big, setBig] = useState(null);
-  const shotsOf = x => ((shots || {})[String((x && x.name) || "")] || []);
+  const [gone, setGone] = useState([]);
+  // 同一张图记了两份（img_ 和 iv_ 各一份，旧版那几个小时里会这样）：内容一样的只留先看到的那张，另一份从记账里拿掉
+  const seenRef = useRef({});
+  const onSeen = (k, sig) => { const m = seenRef.current; if (!m[sig]) { m[sig] = k; return; } if (m[sig] !== k) { try { window.closetShotGone && window.closetShotGone(k); } catch (e) {} setGone(a => a.includes(k) ? a : a.concat([k])); } };
+  const shotsOf = x => ((shots || {})[String((x && x.name) || "")] || []).filter(k => !gone.includes(k));
   const ql = q.trim().toLowerCase();
   const hitQ = (g, x) => !ql || [g.occasion || "平常", x.name, x.note].some(v => String(v || "").toLowerCase().includes(ql));
   const groups = sortBy === "occ"
@@ -14451,8 +14467,7 @@ function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameO
                     h("div", { className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, wordBreak: "break-word" } }, x.name),
                     h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "点空白处翻回去")),
                   pics.length ? h("div", { "data-wk": "closetshots", style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginTop: 9 } },
-                    pics.map(k => h("button", { key: k, "data-wk": "closetshot", onClick: () => setBig(k), className: "active:opacity-70", style: { padding: 0, border: 0, background: "transparent" } },
-                      h(ChfImg, { k, style: { width: "100%", aspectRatio: "3 / 4", objectFit: "cover", borderRadius: 8, display: "block" } }))))
+                    pics.map(k => h(ClosetShot, { key: k, k, onOpen: setBig, onSeen, onGone: g => setGone(a => a.concat([g])) })))
                     : h("div", { "data-wk": "closetshotsempty", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.8, color: t.fog, marginTop: 8 } },
                       "还没有穿这身拍过的图。以后出图时你穿的是这一身，那张就会记在这儿。")) : h(React.Fragment, null,
                 h("div", { className: "flex items-start", style: { gap: 10 } },
