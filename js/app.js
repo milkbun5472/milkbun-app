@@ -37861,13 +37861,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     return n;
   };
+  // 表情包越画越偏（她 2026-12-07「表情包画到后面就很 specific」）：原来每次都说「已有的意思别再重复」，攒到几百张，
+  //   常用的意思全被占了，只能挑「脚尖画圈」「甩手揉腕」这种没人会发的。现在名字照旧不撞（关键词撞了发不准），意思可以重来；
+  //   这一套偏哪几种用处是代码掷的（掷轴不掷答案），落到聊天里真会发、一眼看得懂的那种
+  const EMOTE_USES = ["接话、应一声", "开心、得意", "委屈、难过", "生气、不服", "害羞、心动", "困、累、放空", "撒娇、要东西", "道歉、讨好", "惊讶、无语", "关心对方", "晚安早安、打招呼", "拒绝、嫌弃"];
+  const emoteUseRoll = () => { const a = EMOTE_USES.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, 4); };
+  const emoteAskLine = (have, who) => (have.length ? who + "的表情包里已经有这些名字了，新起的名字别跟它们撞（意思可以一样，换个画法、换个说法就行）：" + have.slice(-60).join("、") + "。\n" : "")
+    + "这一套九张偏这几种用处：" + emoteUseRoll().join("；") + "——每种两三张。挑的是聊天里真会发出去、对方一眼看得懂意思的那种，不挑只有画面、发出去说明不了什么的小动作。";
   // 让他照自己的性子挑九个表情（名字 + 画什么）。九宫格和「一张动图空着不写」共用这一份
   const pickEmoteNine = async char => {
     // 去重（她 2026-10-13：「下一次生成会不会出现一样的」）：这一组里已经有的名字告诉他，挑新的
     const _pk = (emotePacksRef.current || []).find(x => x && x.fromCharFace === char.id);
     const _have = ((_pk && _pk.emotes) || []).map(e => String(e.keyword || "").trim()).filter(Boolean);
     const d = await runProbe(apiFor(char.id), ctxFor(char), {
-      instruction: (_have.length ? "你的表情包里已经有这些了（名字和意思都别再重复，也别换个说法凑数）：" + _have.slice(-60).join("、") + "。\n" : "") + "你要出一套自己的表情包，九张。照你自己的性格和你们平时聊天的样子，挑九个你最常用、最像你的表情或小动作，各起一个短名字（2~6 字，就是发表情时的关键词，比如「翻白眼」「偷笑」「委屈」）；look＝这一张画什么（表情和动作，一句话）。九个要各不一样。",
+      instruction: emoteAskLine(_have, "你") + "\n你要出一套自己的表情包，九张。照你自己的性格和你们平时聊天的样子来画，各起一个短名字（2~6 字，就是发表情时的关键词）；look＝这一张画什么（表情和动作，一句话）。九个名字各不一样。",
       schemaHint: "{\"items\":[{\"name\":\"\",\"look\":\"\"}]}",
       logFrom: "表情包·挑九宫格"
     });
@@ -37973,8 +37980,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const _have = ((_pk && _pk.emotes) || []).map(e => String(e.keyword || "").trim()).filter(Boolean);
     const raw = await callAI(api, "你帮一个人挑她自己表情包里的九个表情。只输出 JSON。", [{ role: "user", content:
       "这个人叫「" + nm + "」。" + (me.persona ? "她的人设：" + String(me.persona).slice(0, 600) + "\n" : "")
-      + (_have.length ? "她的表情包里已经有这些了（名字和意思都别再重复）：" + _have.slice(-60).join("、") + "\n" : "")
-      + "照她的性子挑九个最像她、她最常用的表情或小动作，各起一个 2~6 字的短名字（发表情时的关键词）；look＝这一张画什么（表情和动作，一句话）。九个各不一样。\n只输出这个形状的 JSON：{\"items\":[{\"name\":\"\",\"look\":\"\"}]}" }],
+      + emoteAskLine(_have, "她") + "\n"
+      + "照她的性子来画，各起一个 2~6 字的短名字（发表情时的关键词）；look＝这一张画什么（表情和动作，一句话）。九个名字各不一样。\n只输出这个形状的 JSON：{\"items\":[{\"name\":\"\",\"look\":\"\"}]}" }],
       { logFrom: "表情包·挑我的九宫格" });
     const d = typeof extractJSON === "function" ? extractJSON(raw) : null;
     const items = emoteSetItems(d);
