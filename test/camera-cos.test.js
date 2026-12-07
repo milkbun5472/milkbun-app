@@ -31,9 +31,9 @@ test("cos 发型不被拉回：外貌、人设、身份锁都写明例外，最�
   assert.match(eng, /const cosing = opts && opts\.cosplay && \/\^cos \/\.test/);
 });
 test("出 cos 去哪拍：漫展、外景、都去；外景那几张是摄影手记（她 2026-12-04「明明出cos也可以拍外场大片」）", () => {
-  assert.match(app, /const COS_WHERE = \{ con:/); assert.match(app, /const cosPlan = async \(ids, brief, where\)/);
+  assert.match(app, /const COS_WHERE = \{ con:/); assert.match(app, /const cosPlan = async \(ids, brief, where(?:, meGo)?\)/);
   assert.match(app, /note 是外景那几张跟拍摄影的拍摄手记/); assert.match(app, /cos 外景大片：/);
-  assert.match(st, /props\.onCosPlan\(ids\.filter\(x => x !== "me"\), d\.brief, d\.where \|\| "con"\)/); assert.match(st, /"data-wk": "cosnote"/);
+  assert.match(st, /props\.onCosPlan\(ids\.filter\(x => x !== "me"\), d\.brief, d\.where \|\| "con"(?:, ids\.indexOf\("me"\) >= 0)?\)/); assert.match(st, /"data-wk": "cosnote"/);
 });
 test("出 cos 默认他自己去，你选了才跟着；旧的那几趟照旧带着你（她 2026-12-04「好像每次都带上我」）", () => {
   assert.match(st, /const blank = \(\) => \(\{ ids: \[\], where: "con",/);

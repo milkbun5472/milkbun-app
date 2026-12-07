@@ -446,5 +446,35 @@
       h("div", { style: { fontSize: FS(11), color: (th.accent || PINK), marginTop: 6, textAlign: "right" } }, open ? "收起" : "展开全文"));
   }
 
-  window.CameraTrip.kit = { StoryFold, WearLock, lockOf, useBusy, useLiveList, saveLive,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
+  // 重拍先问哪里不对（群友 2026-12-07「cos 的兽耳容易漏掉，重新生图的时候可以选原因」）：相机所有玩法的「重拍这张」都从这儿过。
+  //   挑一个原因、可以再补一句，交给 window.__camFix，app.js 的 castShotBlob 拍这一张时放在画面要求最前面；点「算了」就不拍
+  const FIX_WHY = [["detail", "漏了细节"], ["face", "脸不像"], ["outfit", "衣服、造型不对"], ["pose", "姿势、构图"], ["any", "就是再来一张"]];
+  function askFix() {
+    return new Promise(res => {
+      const box = document.createElement("div"); box.setAttribute("data-wk", "camfixask"); document.body.appendChild(box);
+      const done = v => { try { ReactDOM.unmountComponentAtNode(box); } catch (e) {} box.remove(); res(v); };
+      function Ask() {
+        const [why, setWhy] = useState("detail"), [more, setMore] = useState("");
+        const zh = (FIX_WHY.find(x => x[0] === why) || [])[1] || "";
+        const ok = () => done(why === "any" ? "" : zh + (more.trim() ? "：" + more.trim() : ""));
+        return h("div", { onClick: e => { if (e.target === e.currentTarget) done(null); }, style: { position: "fixed", inset: 0, zIndex: 90, background: "rgba(20,18,15,.45)", display: "flex", alignItems: "flex-end", justifyContent: "center" } },
+          h("div", { "data-wk": "camfixcard", style: { width: "100%", maxWidth: 520, background: "#faf7f2", color: INK, borderRadius: "18px 18px 0 0", padding: "18px 16px calc(env(safe-area-inset-bottom, 0px) + 16px)", boxSizing: "border-box" } },
+            h("div", { style: { fontSize: FS(15), fontWeight: 700 } }, "这张哪里不对"),
+            h("div", { style: { fontSize: FS(11.5), color: SUB, marginTop: 4, lineHeight: 1.6 } }, "挑一个，重拍这张图时照着改"),
+            h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 } },
+              FIX_WHY.map(([k, t]) => h("button", { key: k, "data-wk": "camfixwhy", "data-on": why === k ? "1" : "0", onClick: () => setWhy(k),
+                style: { padding: "7px 13px", borderRadius: 999, border: "1px solid " + (why === k ? INK : "rgba(38,48,61,.2)"), background: why === k ? INK : "transparent", color: why === k ? "#faf7f2" : INK, fontSize: FS(13) } }, t))),
+            why !== "any" ? h("input", { "data-wk": "camfixmore", value: more, onChange: e => setMore(e.target.value), placeholder: why === "detail" ? "漏了什么（比如头上该有的、手里该拿的）" : "再说一句哪里不对（可以空着）",
+              style: { display: "block", width: "100%", boxSizing: "border-box", marginTop: 12, height: 42, borderRadius: 11, border: "1px solid rgba(38,48,61,.2)", background: "#fff", color: INK, padding: "0 12px", fontSize: FS(13.5), outline: "none" } }) : null,
+            h("div", { style: { display: "flex", gap: 10, marginTop: 14 } },
+              h("button", { "data-wk": "camfixcancel", onClick: () => done(null), style: { flex: 1, height: 44, borderRadius: 12, border: "1px solid rgba(38,48,61,.2)", background: "transparent", color: INK, fontSize: FS(14) } }, "算了"),
+              h("button", { "data-wk": "camfixgo", onClick: ok, style: { flex: 2, height: 44, borderRadius: 12, border: "none", background: INK, color: "#faf7f2", fontSize: FS(14), fontWeight: 700 } }, "重拍"))));
+      }
+      ReactDOM.render(h(Ask), box);
+    });
+  }
+  // 包一层：先问，再拍；拍完把那句收回来，别带到下一张
+  //   ask＝false（还没出过图、这是补拍）就不问
+  const fixThen = (fn, ask) => async (...a) => { const why = ask === false ? "" : await askFix(); if (why === null) return; window.__camFix = why; try { return await fn(...a); } finally { window.__camFix = ""; } };
+  window.CameraTrip.kit = { askFix, fixThen, StoryFold, WearLock, lockOf, useBusy, useLiveList, saveLive,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
 })();
