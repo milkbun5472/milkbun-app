@@ -1059,9 +1059,11 @@
             : h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, tx(String(x.text || "").replace(/\n?——\n?/, "\n")))),
           x.kind === "song" && x.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, marginTop: 4 } }, tx(x.text)) : null), x.quiz ? h("div", { style: { paddingLeft: 12, marginBottom: 8 } }, quizBox(x)) : null)),
         h("div", { style: { paddingLeft: 12, paddingBottom: 12 } }, h(AfterShow, { ep, show, charOf, dark: true })))
-      : h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), className: "flex-1 flex flex-col", style: { minHeight: 0, overflowY: "auto", padding: "20px 30px 8px", background: "transparent", justifyContent: flip ? "flex-start" : "center", textAlign: "left" } },
-        flip ? back : face),
-      sg.quiz ? h("div", { style: { flexShrink: 0, padding: "0 30px" } }, quizBox(sg)) : null,
+      : h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), className: "flex-1 flex flex-col", style: { minHeight: 0, overflowY: "auto", padding: "20px 30px 8px", background: "transparent", justifyContent: "flex-start", textAlign: "left" } },
+        // 正面居中用上下 auto 外边距，不用 justifyContent:center（她 2026-12-07「出题的时候看不见上面的台词」）：
+        //   底下多了一道题，这一块变矮，内容一高出去，center 会把上半截推到滚不到的地方——台词只剩半句。auto 外边距放得下时居中，放不下就从头排、能往下滚
+        flip ? back : h("div", { style: { margin: "auto 0", width: "100%" } }, face)),
+      sg.quiz ? h("div", { "data-wk": "radioquizwrap", style: { flexShrink: 0, padding: "0 30px", maxHeight: "46%", overflowY: "auto" } }, quizBox(sg)) : null,
       h("div", { style: { padding: "6px 22px 0", textAlign: "center" } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), fontWeight: 600 } }, label),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.6)", marginTop: 4 } }, "第 " + (cur + 1) + " / " + segs.length + " 段" + (canTts ? "" : " · 没配语音，只出字"))),
