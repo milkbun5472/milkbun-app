@@ -273,7 +273,7 @@
         h("div", { className: "flex items-center", style: { gap: 10, marginTop: 14 } },
           h("button", { "data-wk": "biecenew", onClick: () => setView("new"), className: "active:opacity-70", style: { flexShrink: 0, minHeight: 40, padding: "0 18px", borderRadius: 999, background: t.ink, color: t.bg2, fontFamily: F_DISPLAY, fontSize: fs(14) } }, "＋ 写一篇"),
           list.length > 3 ? h("input", { "data-wk": "biecesearch", value: q, onChange: e => setQ(e.target.value.slice(0, 40)), placeholder: "找题目、梗里的字", className: "flex-1 outline-none",
-            style: { minWidth: 0, minHeight: 40, border: 0, borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fs(13.5) } }) : null),
+            style: { minWidth: 0, minHeight: 40, border: 0, borderBottom: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fs(13.5) } }) : null,
           list.length ? h("button", { "data-wk": "biecesel", onClick: () => { setSelSure(false); setSel(v => v ? null : []); }, className: "active:opacity-60", style: { flexShrink: 0, minHeight: 40, padding: "0 4px", fontFamily: F_BODY, fontSize: fs(13), color: sel ? t.ink : t.sub } }, sel ? "完成" : "多选") : null),
         writers.length > 1 ? h("div", { className: "flex overflow-x-auto", style: { gap: 12, marginTop: 16, paddingBottom: 2 } },
           writers.map(c => h("button", { key: c.id, "data-wk": "biecewho", "data-on": who === c.id ? "1" : "0", onClick: () => setWho(w => w === c.id ? "" : c.id), className: "flex flex-col items-center active:opacity-60", style: { flexShrink: 0, width: 50, opacity: !who || who === c.id ? 1 : .4 } },
@@ -287,8 +287,7 @@
             h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, g.k),
             h("span", { className: "flex-1", style: { textAlign: "left", fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog } }, g.list.length + " 篇"),
             h("span", { style: { color: t.fog, fontSize: fs(11), transform: isOpen(g.k, i) ? "none" : "rotate(-90deg)", transition: "transform .2s" } }, "▾")),
-          isOpen(g.k, i) ? h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px 14px", marginTop: 14 } }, g.list.map(cover)) : null))
-      ,
+          isOpen(g.k, i) ? h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px 14px", marginTop: 14 } }, g.list.map(cover)) : null))),
       sel ? h("div", { "data-wk": "biecesel", "data-part": "bar", className: "flex items-center", style: { flexShrink: 0, gap: 12, padding: "10px 20px calc(10px + env(safe-area-inset-bottom))", borderTop: "1px solid " + t.line, background: t.bg } },
         h("button", { "data-wk": "biecesel", "data-part": "all", onClick: () => { setSelSure(false); setSel(v => v.length === shown.length ? [] : shown.map(x => x.id)); }, className: "active:opacity-60", style: { minHeight: 40, fontFamily: F_BODY, fontSize: fs(13), color: t.sub } }, sel.length === shown.length && shown.length ? "全不选" : "全选"),
         h("span", { className: "flex-1", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, "已选 " + sel.length + " 篇"),

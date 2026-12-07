@@ -19100,6 +19100,11 @@ function MsgMenu({ message, idx, onClose, onAction, items, isMine }) {
   if (!items) items = [["copy", "fav", "quote"], ["edit", "reroll"], ["multi", "recall", "del"]];
   const groups = items.filter(g => g && g.length);
   const txt = String((message && message.content) || "").trim();
+  // 长按的是一张卡（群友 2026-12-07 截图：邮票册「今天的信」长按，上面端出来的是一串「〔从邮票册给你寄了…〕」原文）：
+  //   分享卡那一类直接把那张卡端上来（跟聊天里同一个 shareCardOf），点不动；别的卡把外面那层〔〕拿掉，只留一句话
+  const Card = message && message.kind && typeof shareCardOf === "function" ? shareCardOf(message.kind) : null;
+  const cardKind = !!Card || (message && CARD_PRESS_KINDS.indexOf(message.kind) >= 0);
+  const shown = cardKind ? txt.replace(/^〔([^〕]*)〕/, "$1").trim() : txt;
   const row = (k, gi, ri, last) => {
     const d = MSG_MENU[k];
     if (!d) return null;
@@ -19125,6 +19130,8 @@ function MsgMenu({ message, idx, onClose, onAction, items, isMine }) {
   }, h("div", { onClick: e => e.stopPropagation(), style: { width: "min(268px, 74vw)", maxHeight: "calc(100vh - 32px)", overflowY: "auto" } },
     // 被长按的那句话【原样端上来】：还是它在聊天里的那个气泡形状和颜色，
     // 所以这一列动作明摆着是对着这一句的，不是一张浮在半空的通用菜单。
+    Card ? h("div", { "data-wk": "msgmenucard", className: "mb-3", style: { display: "flex", justifyContent: isMine ? "flex-end" : "flex-start", pointerEvents: "none", maxHeight: "40vh", overflow: "hidden" } },
+      h(Card, { m: message, isU: !!isMine, preview: true })) :
     txt ? h("div", {
       className: "mb-3",
       style: { display: "flex", justifyContent: isMine ? "flex-end" : "flex-start" }
@@ -19139,7 +19146,7 @@ function MsgMenu({ message, idx, onClose, onAction, items, isMine }) {
         border: (isMine ? BUBBLE_SKIN.myBorder : BUBBLE_SKIN.charBorder) || "none", boxShadow: BUBBLE_SKIN.shadow || "none" }
     // ⚠️截短放在里面这一层（她 2026-10-20 截图：一大段长回复把菜单整个盖住，删不掉）：
     //   外面那层挂着 bubble，美化 CSS 常写 overflow:visible !important，截短写在它身上就被冲掉了。
-    }, h("div", { style: { maxHeight: 72, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical" } }, txt))) : null,
+    }, h("div", { style: { maxHeight: 72, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical" } }, shown))) : null,
     groups.map((g, gi) => h("div", {
       key: gi,
       className: "overflow-hidden",
