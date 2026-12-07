@@ -7,3 +7,6 @@ assert(/saveJSON\("x_fridgeTried"/.test(s), "冰箱补货");
 assert(!/\{ maxTries: 3 \}/.test(s), "日程不再隔两小时重试");
 assert(/saveJSON\("x_letterTried"/.test(s) && /x_quotaTried/.test(s));
 console.log("ok auto-no-retry-loop");
+{ const w = fs.readFileSync(__dirname + "/../js/weekly.js", "utf8");
+  assert(/loadJSON\("x_weeklyAutoTried", ""\) === win\.key\) return;/.test(w) && /saveJSON\("x_weeklyAutoTried", win\.key\)/.test(w), "周刊：自动出刊一期只试一次");
+  console.log("ok weekly-auto-once"); }
