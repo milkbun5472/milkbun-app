@@ -1665,14 +1665,10 @@
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在想…" : cos.length ? "重新想一套" : "让TA定 cos 谁", plan, "plan", busy),
             h(ClearDraft, { th, wk: "cosbtn", show: ids.length || cos.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft(Object.assign(blank(), { ids: [] })); } })))),
-        cos.length ? card("cos", "这一趟", "都能改；谁只是跟着逛，点掉 TA 那一身", h("div", null,
+        cos.length ? card("cos", "这一趟", "都能改", h("div", null,
           inp(d.con, v => set({ con: v }), (d.where || "con") === "out" ? "去哪儿拍外景" : (d.where || "con") === "both" ? "去哪个漫展、傍晚去哪儿拍外景" : "去哪个漫展", "con", 2),
-          // 「我不出 cos 为啥要跟着」（她 2026-12-07）：点上你就一定给你排一身，不想 cos 就在这儿把自己那一身点掉——
-          //   人还在这一趟里（照片里有你、也跟你说话），只是穿自己的衣服、发型发色照旧
           cos.map((x, i) => h("div", { key: i, "data-wk": "cosrow", style: { padding: "10px 0 6px", borderTop: "1px solid " + th.line, marginTop: 6 } },
-            h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
-              h("div", { style: { fontSize: k.FS(12), color: th.accent, fontWeight: 700 } }, x.who || "TA"),
-              btn("不 cos，跟着逛", () => set({ cos: cos.filter((_, j) => j !== i) }), "nocos")),
+            h("div", { style: { fontSize: k.FS(12), color: th.accent, fontWeight: 700 } }, x.who || "TA"),
             cell(x.as, v => setC(i, { as: v }), "cos 的角色", "as", true), cell(x.from, v => setC(i, { from: v }), "出处", "from"),
             inp(x.look, v => setC(i, { look: v }), "这身 cos：服装、假发、道具、妆", "look", 2))))) : null
       ], big(busy === "plan" ? "在排…" : "出发", go, "go", !!busy || !ids.some(x => x !== "me") || !(cos.some(x => String(x.as || "").trim()) || String(d.brief || "").trim())));
