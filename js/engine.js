@@ -7144,6 +7144,10 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 银发、紫瞳、兽耳这些：写实照片里也是设定，不许被「真人常见」拉回黑发黑眼
   // cos 的那一张（她 2026-12-04「漫展没锁发型发饰眼睛颜色啥的吧 cos肯定得还原角色」）：发色、瞳色照 cos 的角色，不照本人设定
   const cosplay = !!(opts && opts.cosplay);
+  // 「这个人这一张在出 cos 吗」只写在这一处：下面点名发型发色的那几句（参考图对应关系、各人外貌、最前面那一句）
+  //   原来各自写一遍 /^cos /，改的时候漏一处就有一句还在说「照参考图的发色」，模型拿两句矛盾的最高优先级没法办。
+  //   跟着逛的她没出 cos，她的发型发色照旧照参考图——所以这是按人问，不是按整张图问。
+  const cosWear = x => cosplay && /^cos /.test(String((x && (x.outfit || x.photoOutfit)) || ""));
   if (!cosplay && soloLook && RARE_LOOK.test(char.appearance)) parts.push("外貌里写的发色、瞳色、耳朵就是这个人本来的样子，照设定原样画出来，别改成黑发黑眼。");
   // 合照里也一样（她 2026-11-28）：谁外貌里写着金发白发这些，点名照原样画
   else if (!cosplay && multi && rareLookLine(cast)) parts.push(rareLookLine(cast));
@@ -7193,13 +7197,18 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
     const noRefIdx = cast.map((x, i) => i).filter(i => withRef.indexOf(i) < 0);
     parts.push("【" + withRef.length + " 张参考图的对应关系·最高优先级】" +
       withRef.map((ci, k) => (序[k] || "第" + (k + 1) + "张") + "参考图是" + names[ci] + "本人").join("；") +
-      "。必须严格按各自的参考图还原各自的五官、脸型、发色发型、瞳色、肤色与年龄感；每张脸只许对应自己那张参考图，" +
+      // 出 cos 的那几位，这句里不再要求「发色发型、瞳色照参考图」（她 2026-12-07「怎么感觉 cos 了不锁脸啊」）：
+      //   这一句是把每张脸钉在自己那张参考图上的唯一一句，还挂着【最高优先级】；
+      //   而 cos 那几句说的是发型发色照角色、不照参考图。两句都写着最高优先级、彼此对着干，
+      //   模型就按自己的办法收场——把整句连带脸的对应关系一起放掉，于是脸也不像了。
+      //   治法不是再加一句「但是脸要锁」，是把这一句里跟 cos 冲突的那几样摘出去、只留脸。
+      "。必须严格按各自的参考图还原各自的五官、脸型、" + (cast.some(cosWear) ? "肤色与年龄感（出 cos 的人只有发型、发色、瞳色照 cos 的角色，脸照参考图）" : "发色发型、瞳色、肤色与年龄感") + "；每张脸只许对应自己那张参考图，" +
       "绝不许互换、混合或平均化，也不许按下文的身份、种族或职业描述另造一张脸。"
       + (noRefIdx.length ? noRefIdx.map(i => names[i]).join("、") + "没有参考图，照下面写的外貌画，别借用任何一张参考图的脸。" : ""));
     cast.forEach((x, i) => {
       const ap = String(x.appearance || "").trim();
       // cos 那一张：出 cos 的人（衣服写着 cos）发型发色瞳色照角色；跟着逛的她照常
-      const cosing = opts && opts.cosplay && /^cos /.test(String(x.outfit || ""));
+      const cosing = cosWear(x);
       if (ap) parts.push(names[i] + "的外貌（务必贴合）：" + ap + "。" + (cosing ? "（这一张是 cos：发型、发色、发饰、瞳色不照这里，照 cos 的角色。）" : ""));
     });
     cast.forEach((x, i) => {
@@ -7398,8 +7407,11 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 点名写清谁 cos 谁、那身是什么（她 2026-12-05：宫双子，顾朝本来就金发对上了，另一个该灰发的照参考照画成了黑发）：
   //   笼统一句「照角色」压不过参考照，具体的发型发色要在第一句里就挨着名字
   if (cosplay) {
-    const _cosWho = ((multi && Array.isArray(cast) ? cast : [char]) || []).map(x => ({ n: String((x && (x.name || x.remark)) || "").trim(), o: String((x && (x.outfit || x.photoOutfit)) || "").trim() })).filter(x => x.n && /^cos /.test(x.o));
-    parts.unshift("【先看这一句·cos】参考照只用来认脸（五官、脸型）。这一张是 cosplay：发型、发色、刘海、发饰、瞳色全照 cos 的那个角色画，参考照里本人的发型发色一律不照。"
+    const _cosWho = ((multi && Array.isArray(cast) ? cast : [char]) || []).map(x => ({ n: String((x && (x.name || x.remark)) || "").trim(), o: String((x && (x.outfit || x.photoOutfit)) || "").trim() })).filter(x => x.n && cosWear({ outfit: x.o }));
+    // 正面说「脸照参考图」，不写「参考照只用来认脸」（她 2026-12-07「怎么感觉 cos 了不锁脸啊」）：
+    //   排在最前面的这一句分量最重，而「只用来认脸」连着后面五句「不照参考照」，
+    //   读下来整张参考图都被当成不太要紧的东西，脸跟着一起不像了。这一句只让出头发和瞳色，别的照参考图。
+    parts.unshift("【先看这一句·cos】参考图里那张脸就是这个人的脸：五官、脸型、脸的轮廓、肤色和年龄感一律照参考图还原，要认得出是同一个人。这一张是 cosplay，改的只有发型、发色、刘海、发饰和瞳色——这几样照 cos 的那个角色画（戴假发、美瞳），除此之外都照参考图。"
       + (_cosWho.length ? "cos 的就是写着的那个角色本人，不是同一部作品里别的角色。每个人照这身画，发型发色以这里为准：" + _cosWho.map(x => "「" + x.n + "」" + x.o.slice(0, 160)).join("；") + "。" : "") + "\n");
   }
   else if (opts && opts.hairFree) parts.unshift("【先看这一句·发型】参考照只用来认脸（五官、脸型、发色）。这一张的发型（长短、束法、刘海）照这一张的年代、世界和角色来，比如古代就束发或留长发；参考照里他平时那个发型这张不照。\n");
