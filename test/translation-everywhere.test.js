@@ -14,6 +14,8 @@ const SYS = new Set("name label zh _zh en id emoji icon time t n g s k l r v a l
 const RE = /\}\s*\}\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+([a-zA-Z_$][\w$]*))(?:\s*\|\|\s*"[^"]*")?\s*\)/g;
 // 不走 transShow 的几处（给自定义组件当参数、不是直接出屏的那几格）：文件 + 表达式
 const ALLOW = new Set([
+  // 衣柜平铺排序时那一组的组名：只会是「最近挂的在前／最常穿的在前」两个系统标签（2026-12-07）
+  "screens-ui.js g.occasion",
   // 歌名：歌本身的名字，不是谁写给她看的字；英文歌名旁边冒一颗「译」反倒奇怪（2026-12-02）
   "components.js song.title",    // 迷你播放器上正在放的那首
   "components.js music.title",   // 聊天里那张歌曲卡
