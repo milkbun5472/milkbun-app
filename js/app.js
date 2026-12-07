@@ -589,7 +589,9 @@ async function imgOutBlob(out) {
         out = Object.assign({}, out, { blob: null });
         if (!out.url) throw new Error("站子回来的不是一张打得开的图（" + bad + "），换个生图模型或线路再拍");
       }
-      if (out && !out.blob && out.url) { try { const b = await imgOutBlob(out); if (b && b.size) return Object.assign({}, out, { blob: b }); } catch (e) {} }
+      if (out && !out.blob && out.url) { try { const b = await imgOutBlob(out); if (b && b.size) out = Object.assign({}, out, { blob: b }); } catch (e) {} }
+      // 衣柜背面（她 2026-12-07）：这张里她穿的是衣柜哪一身，跟着图走，存进图库那一刻记下
+      try { if (window.__closetTagOut) window.__closetTagOut(out, arguments[0]); } catch (e) {}
       return out;
     };
     wrapped.__blobbed = true; window.generateSelfieImage = wrapped;
@@ -34021,6 +34023,25 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const [closetMask, setClosetMask] = useState("");
   const closetMaskRef = useRef(""); closetMaskRef.current = closetMask;
   const closetWho = () => closetMaskRef.current ? "mk:" + closetMaskRef.current : "";
+  // 衣柜背面（她 2026-12-07）：出图的那段话里认出她穿的是自己衣柜里哪一身——认说明（够长才算），没说明的认名字；
+  //   只认出恰好一身才记（整个衣柜都塞进去让模型挑的那种，认不准，不记）。记账在 engine.js closetShotNote
+  useEffect(() => {
+    window.__closetTag = prompt => {
+      try {
+        const raw = myClosetRef.current || {};
+        const boxes = [raw].concat(Object.values(raw.masks || {}));
+        const hit = new Set();
+        boxes.forEach(b => ((b && b.closet) || []).forEach(g => ((g && g.sets) || []).forEach(x => {
+          const nm = String((x && x.name) || "").trim(), nt = String((x && x.note) || "").trim();
+          if (!nm) return;
+          if ((nt.length >= 6 && prompt.includes(nt)) || (!nt && nm.length >= 3 && prompt.includes(nm))) hit.add(nm);
+        })));
+        return hit.size === 1 ? [...hit][0] : "";
+      } catch (e) { return ""; }
+    };
+    return () => { try { delete window.__closetTag; } catch (e) {} };
+  }, []);
+  const closetShotsOf = () => loadJSON("x_closetShots", {}) || {};
   // ── 我的衣柜（v59.27，她 2026-09-01：「我的衣柜在哪儿设置，也给我搞个 AI 调用
   //    用关键词生成几套，再加上可以自己填」）──────────────────────
   // 在这之前【压根没有入口】：只能在情侣空间→照相馆里点「配一身约会装」，一次一身，
@@ -34032,7 +34053,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const myClosetN = box => ((box && box.closet) || []).reduce((n, g) => n + ((g && g.sets) || []).length, 0);
   const myClosetPut = (box, occ, set) => {
     const occasion = String(occ || "").trim().slice(0, 8) || "平常";
-    const one = { name: String((set && set.name) || "").trim().slice(0, 24), note: String((set && set.note) || "").trim().slice(0, 140) };
+    const one = { name: String((set && set.name) || "").trim().slice(0, 24), note: String((set && set.note) || "").trim().slice(0, 140), at: Date.now() };   // at：挂进来的时候，「最近挂的在前」按它排
     if (!one.name) return box;
     const cur = ((box && box.closet) || []).slice();
     const i = cur.findIndex(g => g && String(g.occasion || "") === occasion);
@@ -34069,6 +34090,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const cur = ((myBoxOf(closetWho()) || {}).closet || []).map(g => String(g.occasion || "") !== String(occ || "") ? g
       : { ...g, sets: (g.sets || []).map(x => String(x.name || "") === String(oldName || "") ? { ...x, name: nn, note: String((patch && patch.note) || "").trim().slice(0, 140) } : x) });
     saveMyBox(closetWho(), { ...(myBoxOf(closetWho()) || {}), closet: cur });
+    // 改了名字：背面记着的那几张跟着换到新名字下
+    if (nn !== String(oldName || "")) { const db = closetShotsOf(); if (db[oldName]) { db[nn] = [...new Set((db[nn] || []).concat(db[oldName]))]; delete db[oldName]; saveJSON("x_closetShots", db); } }
     toast("改好了");
     return true;
   };
@@ -40268,6 +40291,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 分面具：上面那排挑哪张面具，下面就是那张面具自己那一柜（主面具＝原来那一柜）
     profile: closetMask ? ((masks || []).find(x => x && x.id === closetMask) || profile) : profile,
     data: myBoxOf(closetWho()),
+    shots: closetShotsOf(),
     masks: (masks || []).filter(x => x && x.id && x.id !== maskPrimary).length ? [{ key: "", name: (profile && profile.name) || "主面具" }].concat((masks || []).filter(x => x && x.id && x.id !== maskPrimary).map(x => ({ key: x.id, name: x.name || "面具" }))) : [],
     maskKey: closetMask,
     onMask: k => setClosetMask(k || ""),

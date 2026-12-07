@@ -6697,7 +6697,7 @@ async function remoteMediaDel(bucket, k) {
   try { if (window.Cloud && typeof window.Cloud.mediaDel === "function") await window.Cloud.mediaDel(bucket, k); } catch (e) {}
 }
 async function idbImgPutOnly(k, blob) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} return idbImgWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
-async function idbImgPut(k, blob) { await idbImgPutOnly(k, blob); await nativeMediaPut("selfies", k, blob); mediaQueueAdd("selfies", k); mediaDrain(4); }
+async function idbImgPut(k, blob) { closetShotFromBlob(k, blob); await idbImgPutOnly(k, blob); await nativeMediaPut("selfies", k, blob); mediaQueueAdd("selfies", k); mediaDrain(4); }
 async function idbImgGetOnly(k) { return idbImgWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readonly"); const rq = tx.objectStore("img").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); })); }
 async function idbImgGet(k) { const own = await idbImgGetOnly(k).catch(() => null); if (own) return own; const native = await nativeMediaGet("selfies", k); if (native) { try { await idbImgPutOnly(k, native); } catch (e) {} return native; } const far = await remoteMediaGet("selfies", k); if (far && far.size) { try { await idbImgPutOnly(k, far); } catch (e) {} return far; } return null; }
 async function idbImgDel(k) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} await idbImgWith(db => new Promise(res => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); await nativeMediaDel("selfies", k); await remoteMediaDel("selfies", k); }
@@ -7681,6 +7681,22 @@ function gifShrink(u8, maxW) {
   const frames = g.frames.map(f => { sg.putImageData(new ImageData(f.rgba, g.width, g.height), 0, 0); c2.clearRect(0, 0, w, hh); c2.drawImage(src, 0, 0, w, hh); return { rgba: c2.getImageData(0, 0, w, hh).data, delay: f.delay }; });
   return GifCodec.encode({ width: w, height: hh, frames });
 }
+// ── 衣柜背面：她穿某一身生成过的图（她 2026-12-07「点击能翻到背面看我用它生成过哪几张自拍」）──
+//   出图那一刻认出她穿的是衣柜哪一身（window.__closetTag(prompt)，app 那头照她衣柜认），标在图上；
+//   图存进图库（idbImgPut → img_，imgToVault → iv_）时按标记记进 x_closetShots：{ 那一身的名字: [图键…] }
+const _closetTagBlob = new WeakMap(), _closetTagUrl = new Map();
+function closetShotNote(k, tag) {
+  try { if (!k || !tag) return; const db = loadJSON("x_closetShots", {}) || {}; const arr = Array.isArray(db[tag]) ? db[tag] : [];
+    if (arr.includes(k)) return; db[tag] = [k].concat(arr).slice(0, 60); saveJSON("x_closetShots", db); } catch (e) {}
+}
+function closetShotFromBlob(k, blob) { try { const tg = blob && _closetTagBlob.get(blob); if (tg) closetShotNote(k, tg); } catch (e) {} }
+function closetShotFromUrl(k, u) { try { const tg = _closetTagUrl.get(u); if (tg) { closetShotNote(k, tg); _closetTagUrl.delete(u); } } catch (e) {} }
+function closetShotCarry(blob, u) { try { const tg = blob && _closetTagBlob.get(blob); if (tg && u) { _closetTagUrl.set(u, tg); if (_closetTagUrl.size > 8) _closetTagUrl.delete(_closetTagUrl.keys().next().value); } } catch (e) {} }
+if (typeof window !== "undefined") window.__closetTagOut = (out, prompt) => {
+  try { const tg = window.__closetTag ? window.__closetTag(String(prompt || "")) : ""; if (!tg || !out) return;
+    if (out.blob) _closetTagBlob.set(out.blob, tg);
+    if (out.dataUrl) { _closetTagUrl.set(out.dataUrl, tg); if (_closetTagUrl.size > 8) _closetTagUrl.delete(_closetTagUrl.keys().next().value); } } catch (e) {}
+};
 async function generateSelfieImage(prompt, refPhotoDataUrl, opts) {
   const out = await generateSelfieImageRaw(prompt, refPhotoDataUrl, opts);
   if (out && out.blob && out.blob.type === "image/gif" && typeof GifCodec !== "undefined" && GifCodec.retime) {
@@ -8664,7 +8680,7 @@ async function rememberRealPhoto(imageRef, caption, source) { if (!imageRef || S
 function dataUrlToBlob(dataUrl) { const m = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(String(dataUrl || "")); if (!m) return null; const mime = m[1] || "image/png"; if (m[2]) { const bin = atob(m[3]); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new Blob([arr], { type: mime }); } return new Blob([decodeURIComponent(m[3])], { type: mime }); }
 function imgVaultHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + s.length; }
 // Blob → data:URL（导出整包备份时把图库的图 base64 化打进 JSON）
-function blobToDataUrl(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); }); }
+function blobToDataUrl(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { closetShotCarry(blob, r.result); res(r.result); }; r.onerror = () => rej(r.error); r.readAsDataURL(blob); }); }
 // 是不是一张「真图片」引用（base64 或图库 iv_ 键）——用来替换旧的 startsWith("data:") 判断，
 // 让迁进图库(iv_)的图仍被当图渲染、而不是当成文字描述。文字描述/http/空 都返回 false。
 function isImgRef(v) { v = String(v || ""); return v.slice(0, 5) === "data:" || v.slice(0, 3) === "iv_"; }
@@ -8946,7 +8962,7 @@ function storedJSONText(k) {
   } catch (e) { return null; }
 }
 // 把一张 base64/dataURL 存进图库，返回 iv_ 键（同图幂等：同 hash 复用）。非 data: 的（http/已是 iv_）原样返回。
-async function imgToVault(dataUrl) { if (!dataUrl || typeof dataUrl !== "string") return dataUrl; if (dataUrl.indexOf("iv_") === 0) return dataUrl; if (dataUrl.slice(0, 5) !== "data:") return dataUrl; const key = "iv_" + imgVaultHash(dataUrl); const c = _imgCache(); if (!c.has(key)) { const blob = dataUrlToBlob(dataUrl); if (!blob) return dataUrl; try { await idbVaultPut(key, blob); c.set(key, URL.createObjectURL(blob)); } catch (e) { return dataUrl; } } return key; }
+async function imgToVault(dataUrl) { if (!dataUrl || typeof dataUrl !== "string") return dataUrl; if (dataUrl.indexOf("iv_") === 0) return dataUrl; if (dataUrl.slice(0, 5) !== "data:") return dataUrl; const key = "iv_" + imgVaultHash(dataUrl); closetShotFromUrl(key, dataUrl); const c = _imgCache(); if (!c.has(key)) { const blob = dataUrlToBlob(dataUrl); if (!blob) return dataUrl; try { await idbVaultPut(key, blob); c.set(key, URL.createObjectURL(blob)); } catch (e) { return dataUrl; } } return key; }
 // 渲染用：iv_ 键 -> objectURL（缓存里没有就返回空串，图不显示但不崩）；其它（base64/http/空）原样返回。向后兼容旧存档。
 // 保存原图(2026-08-21 她抓的产品缺陷:原图在 IDB 里是无损的,却只能截屏翻拍)
 // ref 可以是 iv_/img_ 键或 dataURL;取出 Blob 触发下载,文件名带日期。

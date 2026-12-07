@@ -14357,19 +14357,29 @@ function ClosetPhotoPick({ onGot, wk }) {
     h("span", { "data-wk": wk || "closetphoto", className: "w-full flex items-center justify-center", style: { minHeight: 40, borderRadius: 10, border: "1px dashed " + t.line, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: busy ? t.fog : t.ink } },
       busy ? "在看这身衣服…" : "📷 传一张衣服照片，自动填下面这几格"));
 }
-function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameOcc, onPin, onBack, masks, maskKey, onMask, hasIn, onToggleMask }) {
+function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameOcc, onPin, onBack, masks, maskKey, onMask, hasIn, onToggleMask, shots }) {
   // 钉住的那一身：写的是「名字：说明」这一句，跟出图常服那把锁同一格
   const pinText = x => String(x.name || "").trim() + (x.note ? "：" + String(x.note).trim() : "");
   const pinned = String((profile && profile.photoOutfit) || "").trim();
   const t = useTheme();
-  const groups = closetGroups(data);
+  const groups0 = closetGroups(data);
   const [kw, setKw] = useState("");
+  // 找衣服（她 2026-12-07「衣服一多找不到了」）：搜名字、说明、场合；三种排法。翻面看这身生成过的图
+  const [q, setQ] = useState(""), [sortBy, setSortBy] = useState("occ"), [flip, setFlip] = useState(null), [big, setBig] = useState(null);
+  const shotsOf = x => ((shots || {})[String((x && x.name) || "")] || []);
+  const ql = q.trim().toLowerCase();
+  const hitQ = (g, x) => !ql || [g.occasion || "平常", x.name, x.note].some(v => String(v || "").toLowerCase().includes(ql));
+  const groups = sortBy === "occ"
+    ? groups0.map(g => ({ ...g, sets: (g.sets || []).filter(x => hitQ(g, x)) })).filter(g => g.sets.length)
+    : (() => { const all = []; groups0.forEach(g => (g.sets || []).forEach((x, i) => { if (hitQ(g, x)) all.push({ g, x, i: all.length }); }));
+        all.sort((a, b) => sortBy === "new" ? ((b.x.at || 0) - (a.x.at || 0)) || (a.i - b.i) : (shotsOf(b.x).length - shotsOf(a.x).length) || (a.i - b.i));
+        return all.length ? [{ occasion: sortBy === "new" ? "最近挂的在前" : "最常穿的在前", flat: true, sets: all.map(r => ({ ...r.x, _occ: r.g.occasion })) }] : []; })();
   const [editing, setEditing] = useState(null);   // 正在改的那一身：{ occ, old, name, note }
   const [openAdd, setOpenAdd] = useState(false);
   const [occ, setOcc] = useState("");
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
-  const n = groups.reduce((a, g) => a + (g.sets || []).length, 0);
+  const n = groups0.reduce((a, g) => a + (g.sets || []).length, 0);
   const submit = () => { if (onAdd(occ, name, note)) { setOcc(""); setName(""); setNote(""); setOpenAdd(false); } };
   return h("div", { "data-wk": "closetpage", className: "h-full flex flex-col", style: pageSkin("wood", t, { corner: false }) },
     h(Head, { zh: "我的衣柜", bg: "transparent", noLine: true, onBack,
@@ -14416,26 +14426,46 @@ function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameO
           style: { borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, padding: "10px 11px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, marginTop: 8 } }),
         h("button", { "data-wk": "closetaddbtn", onClick: submit, className: "w-full active:opacity-70",
           style: { marginTop: 10, height: 40, borderRadius: 11, background: t.ink, color: t.bg, fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))" } }, "挂进去")) : null,
+      // 搜和排（有衣服才出）
+      groups0.length ? h("div", { "data-wk": "closetfind", style: { marginTop: 18 } },
+        h("input", { "data-wk": "closetsearch", value: q, onChange: e => setQ(e.target.value), placeholder: "搜名字、说明、场合",
+          className: "w-full outline-none", style: { height: 40, borderRadius: 11, border: "1px solid " + t.line, background: t.bg, color: t.ink, padding: "0 12px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", boxSizing: "border-box" } }),
+        h("div", { "data-wk": "closetsort", className: "flex", style: { gap: 6, marginTop: 8 } },
+          [["occ", "按场合"], ["new", "最近挂的"], ["worn", "最常穿的"]].map(([k, zh]) => h("button", { key: k, "data-on": sortBy === k ? "1" : "0", onClick: () => setSortBy(k), className: "active:opacity-70",
+            style: { padding: "4px 12px", borderRadius: 999, border: "1px solid " + (sortBy === k ? t.ink : t.line), background: sortBy === k ? t.ink : t.bg2, color: sortBy === k ? t.bg : t.sub, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, zh)))) : null,
       // 柜子
+      groups0.length && !groups.length ? h("div", { "data-wk": "closetnohit", style: { marginTop: 14, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "没找到这样的衣服") : null,
       groups.length
         ? h("div", { "data-wk": "closetlist", style: { marginTop: 18 } },
-            h("div", { "data-wk": "closetcount", style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".05em", color: t.fog, marginBottom: 10 } }, "柜子里 · " + n + " 身"),
+            h("div", { "data-wk": "closetcount", style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".05em", color: t.fog, marginBottom: 10 } }, "柜子里 · " + n + " 身" + (ql ? " · 找到 " + groups.reduce((a, g) => a + g.sets.length, 0) + " 身" : "") + " · 点一身翻到背面，看穿它拍过的图"),
             groups.map((g, gi) => h("div", { "data-wk": "closetgroup", key: gi, style: { marginTop: gi ? 18 : 0 } },
               h("div", { "data-wk": "closetgrouphead", className: "flex items-center", style: { gap: 8, marginBottom: 8 } },
                 h("span", { "data-wk": "closetgroupbar", style: { width: 3, height: 14, borderRadius: 3, background: t.accent || t.ink } }),
-                h(OccName, { t, name: g.occasion || "平常", wk: "closetgroupname", onRename: onRenameOcc ? v => onRenameOcc(g.occasion || "", v) : null, style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } })),
-              (g.sets || []).map((x, i) => h("div", { "data-wk": "closetset", key: i, style: { borderRadius: 13, border: "1px solid " + t.line, background: t.bg2, padding: "12px 13px", marginTop: i ? 8 : 0 } },
+                g.flat ? h("span", { "data-wk": "closetgroupname", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, g.occasion)
+                  : h(OccName, { t, name: g.occasion || "平常", wk: "closetgroupname", onRename: onRenameOcc ? v => onRenameOcc(g.occasion || "", v) : null, style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } })),
+              (g.sets || []).map((x0, i) => { const x = x0, occ0 = g.flat ? x0._occ : g.occasion, fk = String(occ0 || "") + "\u0001" + String(x.name || ""), back = flip === fk, pics = shotsOf(x);
+                return h("div", { "data-wk": "closetset", "data-side": back ? "back" : "front", key: fk, onClick: e => { if (e.target.closest("button,input,textarea")) return; if (editing) return; setFlip(back ? null : fk); },
+                  style: { borderRadius: 13, border: "1px solid " + t.line, background: t.bg2, padding: "12px 13px", marginTop: i ? 8 : 0, cursor: "pointer" } },
+                back ? h("div", { "data-wk": "closetsetback" },
+                  h("div", { className: "flex items-center", style: { gap: 8 } },
+                    h("div", { className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, wordBreak: "break-word" } }, x.name),
+                    h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "点空白处翻回去")),
+                  pics.length ? h("div", { "data-wk": "closetshots", style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginTop: 9 } },
+                    pics.map(k => h("button", { key: k, "data-wk": "closetshot", onClick: () => setBig(k), className: "active:opacity-70", style: { padding: 0, border: 0, background: "transparent" } },
+                      h(ChfImg, { k, style: { width: "100%", aspectRatio: "3 / 4", objectFit: "cover", borderRadius: 8, display: "block" } }))))
+                    : h("div", { "data-wk": "closetshotsempty", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.8, color: t.fog, marginTop: 8 } },
+                      "还没有穿这身拍过的图。以后出图时你穿的是这一身，那张就会记在这儿。")) : h(React.Fragment, null,
                 h("div", { className: "flex items-start", style: { gap: 10 } },
                   h("div", { "data-wk": "closetsetname", className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: 1.5, color: t.ink, wordBreak: "break-word" } }, x.name),
                   onPin ? h("button", { "data-wk": "closetsetpin", "data-on": pinned === pinText(x) ? "1" : "0", onClick: () => onPin(pinned === pinText(x) ? "" : pinText(x)), className: "active:opacity-60 shrink-0",
                     "aria-label": pinned === pinText(x) ? "不再固定穿这身" : "以后出图固定穿这身",
                     style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: pinned === pinText(x) ? t.bg : t.ink, background: pinned === pinText(x) ? t.ink : "transparent",
                       border: "1px solid " + t.ink, borderRadius: 999, padding: "2px 9px" } }, pinned === pinText(x) ? "固定穿着" : "固定穿") : null,
-                  onEdit ? h("button", { "data-wk": "closetsetedit", onClick: () => setEditing({ occ: g.occasion, old: x.name, name: x.name || "", note: x.note || "", pin: pinned === pinText(x) }), className: "active:opacity-60 shrink-0", "aria-label": "改这身",
+                  onEdit ? h("button", { "data-wk": "closetsetedit", onClick: () => setEditing({ occ: occ0, old: x.name, name: x.name || "", note: x.note || "", pin: pinned === pinText(x) }), className: "active:opacity-60 shrink-0", "aria-label": "改这身",
                     style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "改") : null,
-                  h("button", { "data-wk": "closetsetdrop", onClick: () => onDrop(g.occasion, x.name), className: "active:opacity-60 shrink-0", "aria-label": "拿掉这身",
+                  h("button", { "data-wk": "closetsetdrop", onClick: () => onDrop(occ0, x.name), className: "active:opacity-60 shrink-0", "aria-label": "拿掉这身",
                     style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "拿掉")),
-                editing && editing.occ === g.occasion && editing.old === x.name ? h("div", { "data-wk": "closetsetediting", style: { marginTop: 8 } },
+                editing && editing.occ === occ0 && editing.old === x.name ? h("div", { "data-wk": "closetsetediting", style: { marginTop: 8 } },
                   h("input", { "data-wk": "input", value: editing.name, maxLength: 24, onChange: e => setEditing({ ...editing, name: e.target.value }), placeholder: "这身叫什么",
                     style: { width: "100%", minHeight: 38, padding: "0 10px", borderRadius: 9, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", outline: "none", boxSizing: "border-box" } }),
                   h("textarea", { "data-wk": "textarea", value: editing.note, rows: 3, maxLength: 140, onChange: e => setEditing({ ...editing, note: e.target.value }), placeholder: "怎么穿、什么颜色料子（可以空着）",
@@ -14452,11 +14482,15 @@ function MyCloset({ profile, data, busy, onGen, onAdd, onDrop, onEdit, onRenameO
                 // 这身也挂到别的面具（她 2026-10-19「衣柜选择衣服放哪个面具方便来回换」）：点一下挂上、再点拿走，原柜不动
                 (masks && masks.length > 1 && hasIn && onToggleMask) ? h("div", { "data-wk": "closetsetmasks", className: "flex flex-wrap items-center", style: { gap: 5, marginTop: 8 } },
                   h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "也挂在"),
-                  masks.filter(m => m.key !== (maskKey || "")).map(m => { const on = hasIn(m.key, g.occasion, x.name);
-                    return h("button", { key: m.key || "__main", "data-on": on ? "1" : "0", onClick: () => onToggleMask(m.key, g.occasion, x), className: "active:opacity-60",
-                      style: { padding: "1px 8px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg : t.fog, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))" } }, (on ? "✓ " : "") + m.name); })) : null)))))
+                  masks.filter(m => m.key !== (maskKey || "")).map(m => { const on = hasIn(m.key, occ0, x.name);
+                    return h("button", { key: m.key || "__main", "data-on": on ? "1" : "0", onClick: () => onToggleMask(m.key, occ0, x), className: "active:opacity-60",
+                      style: { padding: "1px 8px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg : t.fog, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))" } }, (on ? "✓ " : "") + m.name); })) : null,
+                pics.length ? h("div", { "data-wk": "closetsetshotn", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 7 } }, "穿它拍过 " + pics.length + " 张") : null)); }))))
         : h("div", { "data-wk": "closetempty", style: { border: "1px dashed " + t.line, borderRadius: 16, padding: "34px 16px", marginTop: 18, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.9 } },
-            "柜子还是空的。给几个词让它配四身，或者右上角自己挂一件。")));
+            "柜子还是空的。给几个词让它配四身，或者右上角自己挂一件。")),
+    // 点开背面那一张：整页看大图，点哪儿都收起
+    big ? h("div", { "data-wk": "closetshotbig", onClick: () => setBig(null), style: { position: "fixed", inset: 0, zIndex: 80, background: "rgba(0,0,0,.82)", display: "flex", alignItems: "center", justifyContent: "center", padding: "calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)" } },
+      h(ChfImg, { k: big, style: { maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 } })) : null);
 }
 
 // 动图速度：每帧停多久（0.06~0.4 秒）。松手才存、才去改已存的动图——拖的过程中不动图库
