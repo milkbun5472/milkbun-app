@@ -13220,6 +13220,15 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
               h("div", { "data-wk": "emoswitchsub", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.6 } }, "开着我在哪个聊天都能发；上面和下面只管角色")),
             h("button", { "data-wk": "emoswitch", "data-part": "mine", "data-on": pack.mine !== false ? "1" : "0", onClick: () => onUpdatePack(pack.id, { mine: pack.mine === false }), "aria-label": "我自己也能发", className: "active:opacity-70 shrink-0", style: { width: 52, height: 30, borderRadius: 999, background: pack.mine !== false ? t.ink : t.line, position: "relative", transition: "background .2s" } },
               h("span", { style: { position: "absolute", top: 3, left: pack.mine !== false ? 25 : 3, width: 24, height: 24, borderRadius: 999, background: t.bg, transition: "left .2s" } }))),
+          // 「不管贴谁我都能发」：只有在真会被名字贴挡住的时候才摆这一格（她 2026-12-07）——
+          //   开着「谁都能用」或者一个名字都没贴的那几版，本来我在哪儿都挑得到，摆出来只是多一个没用的开关。
+          pack.mine !== false && !pack.global && ((pack.charIds || []).length || String(pack.fromCharFace || "").indexOf("__me:") === 0)
+            ? h("div", { "data-wk": "emoswitchrow", "data-part": "mineall", className: "flex items-center justify-between gap-3", style: { padding: "14px 0", borderBottom: "1px dashed " + t.line } },
+              h("div", { className: "min-w-0" },
+                h("div", { "data-wk": "emoswitchname", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "不管贴谁我都能发"),
+                h("div", { "data-wk": "emoswitchsub", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.6 } }, "开着这一版在每个人的聊天里你都挑得到、打字也联想得出来；关着只在下面贴了名字的那几位那里出现。角色能不能用还是看下面贴的名字")),
+              h(Toggle, { on: !!pack.mineAll, onChange: () => onUpdatePack(pack.id, { mineAll: !pack.mineAll }), wk: "emoswitch", part: "mineall", label: "不管贴谁我都能发" }))
+            : null,
           // ── 这版只给谁用：一张张姓名贴，贴上去的才作数 ──
           note("这版只给谁用"),
           h("div", { "data-wk": "emochars", className: "flex gap-2 flex-wrap", style: { marginBottom: 6 } }, chars.length === 0 ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "还没有角色") : chars.map(c => {

@@ -38029,7 +38029,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   全局的、没指定给谁的、指定里有这个人的才摆；群里照旧是成员们各自那份的并集
     // 她自己画的那一套（fromCharFace 是 "__me:面具"）：凡是跟她用这张面具聊的人都能用——配角也算、之后新认识的也算
     //   （群友 2026-10-31：「npc 聊天能不能显示生成的自己的表情包」）。原来是画好那一刻把当时的主角色名单写死在 charIds 里。
-    .filter(pk => String(pk.fromCharFace || "").indexOf("__me:") === 0
+    // 「不管贴谁我都能发」（pk.mineAll，她 2026-12-07）：贴了名字的那几版默认照上面那条只在那几位那里摆，
+    //   单独开了这一格的，在谁的聊天里我自己都挑得到、也联想得出来。
+    //   起因是群里那位：贴了名字以后，连她自己的选择列表和打字联想都空了——
+    //   而拍平那份（emotesForCharMine）从来就只看 mine，两份一直对不上。
+    .filter(pk => pk.mineAll ? true
+      : String(pk.fromCharFace || "").indexOf("__me:") === 0
       ? String(maskKeyOf(charId) || "") === String(pk.fromCharFace).slice(5)
       : (pk.global || !(pk.charIds || []).length || (pk.charIds || []).map(String).includes(String(charId))))
     // ⚠️cover 必须跟着传（她 2026-09-30：「为啥设了表情包封面实际不会变」）。
