@@ -5862,9 +5862,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           if (a == null || b == null) continue;
           if (nowMin >= a && nowMin < b) return q.type === "sleep" ? "asleep" : "awake";
         }
-        // 不在任何一段里：昨晚那一觉可能还没醒（今天第一段开始之前）
+        // 不在任何一段里、今天第一段还没开始：只有昨天那份是以睡觉收尾的，才算还在昨晚那一觉里
+        //   （群友 2026-12-07「晚上 11 点到早上 7 点默认是睡觉，日程上有安排也显示睡觉、不主动发消息」：原来第一段之前一律判睡着，
+        //   昨晚排的是通宵、夜班、零点以后还在外面，也照样当成睡着）
         const first = mm(seqs[0].time);
-        if (first != null && nowMin < first) return "asleep";
+        if (first != null && nowMin < first) {
+          const y0 = plans[schedShiftDayKey(schedLocalDayKey(char), -1)];
+          return typeof schedSleepCarry === "function" && schedSleepCarry(y0, p) ? "asleep" : "awake";
+        }
         return "awake";
       }
       // 过了 0 点、今天这份日程还没排出来（多半要等她早上打开 App 才排）：原来这里直接落到「醒着」，
@@ -6058,6 +6063,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (firstMin == null || nowMin >= firstMin) return null;   // 今天已经开场了，用不上这一截
       const carry = typeof schedSleepCarry === "function"
         ? schedSleepCarry(plans[schedShiftDayKey(todayKey, -1)], today) : null;
+      if (!carry) return null;   // 昨天不是以睡觉收尾（通宵、夜班……）：今天第一项之前不替他编「睡着」（群友 2026-12-07）
       // 标题一律归一成「睡着」：昨晚最后那段叫「洗漱、准备睡」，凌晨三点拿它当"此刻正在做"是错的
       return {
         title: "睡着",

@@ -71,8 +71,9 @@ test("聊天顶栏、单聊行程块、群里那一行，三处都要接", () =>
   assert.match(before, /schedCarryNowFor\(char\)/, "顶栏得先问兜底，问不到才说「还没开始」");
 });
 
-test("兜底和 charAwakeState 是同一个假设：今天第一项之前＝还没醒", () => {
+test("兜底和 charAwakeState 是同一个假设：今天第一项之前、昨天以睡觉收尾＝还没醒", () => {
   const i = code.indexOf("const charAwakeState =");
-  const seg = code.slice(i, i + 1200);
-  assert.match(seg, /nowMin < first\) return "asleep"/, "作息判断本来就这么判，兜底不能跟它打架");
+  const seg = code.slice(i, i + 1800);
+  // 2026-12-07 群友：昨晚不是以睡觉收尾（通宵、夜班）也被判成睡着——第一项之前只在昨天以睡觉收尾时才算睡着，跟 schedCarryNowFor 一样
+  assert.match(seg, /schedSleepCarry\(y0, p\) \? "asleep" : "awake"/, "作息判断和兜底是同一个假设");
 });
