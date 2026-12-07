@@ -549,7 +549,7 @@ const phoneRowName = x => {
     .map(k => (typeof x[k] === "string" ? x[k].trim() : "")).filter(Boolean)[0] || "";
 };
 // 名字对名字：去掉空白和标点再比，模型回写时标点常常飘
-const phoneNameNorm = v => String(v == null ? "" : v).replace(/[\s。，、,.!！?？:：;；"'「」『』（）()\[\]【】~～·-]/g, "");
+const phoneNameNorm = v => String(v == null ? "" : v).replace(/[\s。，、,.!！?？:：;；"'「」『』《》〈〉（）()\[\]【】~～·-]/g, "");
 // 明确【不累积】的（当前状态，每次刷新照实重写）——写出来是为了别人来看的时候
 // 知道这不是漏了：
 //   browser.tabs（现在开着哪些）、shopping.cart / shopping.shipping（购物车与在途）、
@@ -800,14 +800,25 @@ function phoneApplyChatUpdates(oldData, updates, nowTs) {
   });
   return { chats: chats, hit: hit };
 }
+// 同一本书只许在架上出现一次（群友 2026-12-07「刷出来 3 本不同阅读记录的人间失格」）：
+//   原来书按「书名＋读到哪儿」认人——读到哪儿一变就是另一本；换个架子再写一遍也拦不住。
+//   现在按书名（去掉书名号、标点）认：同一架里新的赢、空栏不抹旧值；跨架只留排在前面的那一本
+function phoneDedupeBooks(shelves) {
+  const seen = {};
+  return (Array.isArray(shelves) ? shelves : []).map(sh => {
+    if (!sh || !Array.isArray(sh.books)) return sh;
+    const books = sh.books.filter(b => { const k = phoneNameNorm(b && (b.title || b.name)); if (!k) return true; if (seen[k]) return false; seen[k] = 1; return true; });
+    return books.length === sh.books.length ? sh : { ...sh, books };
+  });
+}
 function phoneMergeShelves(oldData, newData, nowTs) {
   const A = a => Array.isArray(a) ? a : [];
   const oldSh = A(oldData && oldData.shelves), newSh = A(newData && newData.shelves);
-  if (!oldSh.length) return newData;
+  if (!oldSh.length) return newData && Array.isArray(newData.shelves) ? { ...newData, shelves: phoneDedupeBooks(newData.shelves) } : newData;
   // 例行刷新那一路：模型只回 updates，架子和书目一本不动
   if (Array.isArray(newData && newData.updates)) {
     const r = phoneApplyBookUpdates(oldData, newData.updates, nowTs);
-    return { ...oldData, ...(newData.archive ? { archive: newData.archive } : {}), shelves: r.shelves, _lastUpd: r.hit ? nowTs : (oldData && oldData._lastUpd) || 0 };
+    return { ...oldData, ...(newData.archive ? { archive: newData.archive } : {}), shelves: phoneDedupeBooks(r.shelves), _lastUpd: r.hit ? nowTs : (oldData && oldData._lastUpd) || 0 };
   }
   const byName = {};
   newSh.forEach(sh => { if (sh && sh.name) byName[String(sh.name)] = sh });
@@ -817,10 +828,10 @@ function phoneMergeShelves(oldData, newData, nowTs) {
     if (!sh || !sh.name) return;
     const n = byName[String(sh.name)];
     used[String(sh.name)] = 1;
-    out.push({ ...sh, books: phoneGrowList(n && n.books, sh.books, PHONE_BOOK_CAP, nowTs) });
+    out.push({ ...sh, books: phoneGrowList(n && n.books, sh.books, PHONE_BOOK_CAP, nowTs, true) });
   });
   newSh.forEach(sh => { if (sh && sh.name && !used[String(sh.name)]) out.push(sh) });
-  return { ...newData, shelves: out.slice(0, PHONE_SHELF_CAP) };
+  return { ...newData, shelves: phoneDedupeBooks(out).slice(0, PHONE_SHELF_CAP) };
 }
 // ── 相册单开一路：回收站会过期、五类要留住、同一张照片别攒两份 ──
 // 相册的「最近删除」是个回收站，不是相簿：iOS 里 30 天就自动清空。
@@ -2031,4 +2042,4 @@ if (typeof window !== "undefined") window.PhoneKit = {
   resetApp: phoneResetApp, archDropApp: phoneArchDropApp, resetStored: phoneResetStored,
   langBlock: phoneLangBlock, LANG_MODES: PHONE_LANG_MODES, LANG_ZH: PHONE_LANG_ZH
 };
-if (typeof module === "object" && module.exports) module.exports = { phoneResetStored, phoneResetApp, phoneArchDropApp, PHONE_LANG_MODES, PHONE_LANG_ZH, phoneLangBlock, PHONE_ACTION_WIDGETS, phoneTa, charTa, phoneProbeSpec, phoneOwnOnlyBlock, phoneKeptLine, phoneNameKeys, phoneSamePerson, phoneDropDupWechat, phoneDropEchoes, phoneGrowList, phoneClockShift, phoneChatWhen, phoneVisitHint, phoneGateVisits, phonePhotoSig, PHONE_VISIT_GAP_DAYS, phoneMergeShelves, phoneApplyBookUpdates, phoneGrowMerge, PHONE_RETIRE, PHONE_GROW, PHONE_WATCH_KEEP, PHONE_WATCH_KEEP_DAYS, phoneWatchKeep, phoneWatchDraftBlock, phoneMergeSaved, WATCH_BUY_APPS };
+if (typeof module === "object" && module.exports) module.exports = { phoneResetStored, phoneResetApp, phoneArchDropApp, PHONE_LANG_MODES, PHONE_LANG_ZH, phoneLangBlock, PHONE_ACTION_WIDGETS, phoneTa, charTa, phoneProbeSpec, phoneOwnOnlyBlock, phoneKeptLine, phoneNameKeys, phoneSamePerson, phoneDropDupWechat, phoneDropEchoes, phoneGrowList, phoneClockShift, phoneChatWhen, phoneVisitHint, phoneGateVisits, phonePhotoSig, PHONE_VISIT_GAP_DAYS, phoneMergeShelves, phoneDedupeBooks, phoneApplyBookUpdates, phoneGrowMerge, PHONE_RETIRE, PHONE_GROW, PHONE_WATCH_KEEP, PHONE_WATCH_KEEP_DAYS, phoneWatchKeep, phoneWatchDraftBlock, phoneMergeSaved, WATCH_BUY_APPS };

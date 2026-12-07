@@ -157,8 +157,9 @@ test("阅读：书架名不再每刷一次全换，每架里的书越读越多",
   const books = Array.from(out.shelves[0].books, b => b.title);
   assert.deepEqual(books, ["论衡", "反经"], "同一架里的书没累积");
   // 第一次生成原样收下
-  assert.equal(R.phoneMergeShelves(null, gen, NOW), gen);
-  assert.equal(R.phoneMergeShelves({}, gen, NOW), gen);
+  // （2026-12-07 起会顺手去掉重复的书，所以是内容相同、不再是同一个对象）
+  assert.deepEqual(R.phoneMergeShelves(null, gen, NOW), gen);
+  assert.deepEqual(R.phoneMergeShelves({}, gen, NOW), gen);
   // 走 phoneMergeSaved 也接得上，且身份（阅读档案的名字/uid）照旧钉死
   const saved = R.phoneMergeSaved("reading",
     { ...old, archive: { name: "夜读客", uid: "7742019" } },
@@ -197,4 +198,18 @@ test("相册的「最近删除」是回收站不是相簿：过 30 天自动退�
     { items: [{ caption: "删了很久的", category: "deleted", date: day(60) }] },
     { items: [{ caption: "新照片", category: "memory", date: day(1) }] }, NOW);
   assert.ok(!Array.from(saved.items, x => x.caption).includes("删了很久的"));
+});
+
+test("阅读：同一本书只出现一次（群友 2026-12-07「3 本不同阅读记录的人间失格」）", () => {
+  const R = new Function(phoneSrc + "; return { phoneMergeShelves };")();
+  const old = { shelves: [{ name: "甲", books: [{ title: "人间失格", readAt: "第 20 页", note: "旧批注" }] }, { name: "乙", books: [{ title: "雪国" }] }] };
+  const gen = { shelves: [{ name: "甲", books: [{ title: "《人间失格》", readAt: "第 60 页" }] }, { name: "乙", books: [{ title: "人间失格", readAt: "读完了" }, { title: "雪国" }] }] };
+  const out = R.phoneMergeShelves(old, gen, NOW);
+  const all = out.shelves.flatMap(sh => sh.books.map(b => b.title));
+  assert.equal(all.filter(t => /人间失格/.test(t)).length, 1, "换个读到哪儿、换个架子、加书名号都还是那一本");
+  const b = out.shelves[0].books.find(x => /人间失格/.test(x.title));
+  assert.equal(b.readAt, "第 60 页", "新的读到哪儿赢");
+  assert.equal(b.note, "旧批注", "新的没写批注，旧批注不抹");
+  const first = R.phoneMergeShelves(null, { shelves: [{ name: "甲", books: [{ title: "人间失格" }, { title: "人间失格 " }] }] }, NOW);
+  assert.equal(first.shelves[0].books.length, 1, "第一次生成自己写重了也去掉");
 });
