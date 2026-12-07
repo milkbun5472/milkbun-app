@@ -144,5 +144,13 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const iv = K.instruction({ id: "shv", type: "night", hosts: ["a"], listeners: ["c"] }, { hosts: [{ name: "A" }], listenNames: ["C", "D"] });
   assert.ok(/【这一期的题目】[^\n]*聊猫/.test(iv) && /好听/.test(iv) && /C（来过 3 次）/.test(iv) && /dedic/.test(iv) && /意见对不上/.test(iv) && /另交 next/.test(iv), "投出来的题、留言、老听众、点歌、互掐都进下一期");
   assert.ok(!/另交 next/.test(K.instruction({ id: "shv", type: "night" }, { hosts: [{ name: "A" }], request: { title: "x" } })), "点歌台不出下期题目");
+  // 出事故、连载、投稿、点歌接力（她 2026-12-07「6789可以」）
+  const sv = { id: "shs", type: "story", hosts: ["a"], listeners: ["c"], serial: { on: true, sofar: "女孩在找一只猫", hook: "门开了", n: 2 } };
+  K.patch(d => ({ eps: [{ id: "e8", showId: "shs", status: "done", title: "x", segs: [{ kind: "song", dedic: { from: "C", next: "D" } }] }].concat(d.eps) }));
+  const is = K.instruction(sv, { hosts: [{ name: "A" }], listenNames: ["C", "D"], accident: "出状况的是外面" });
+  assert.ok(/第 3 期/.test(is) && /女孩在找一只猫/.test(is) && /门开了/.test(is) && /另交 serial/.test(is), "连载：前情和钩子");
+  assert.ok(/【这一期出了点状况】[^\n]*出状况的是外面/.test(is), "出事故掷轴");
+  assert.ok(!/【这一期出了点状况】/.test(K.instruction(sv, { hosts: [{ name: "A" }], accident: "" })), "没掷到就没有");
+  assert.ok(/【点歌接力】[^\n]*D/.test(is) && /sub:true/.test(is), "接力棒、投稿");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
