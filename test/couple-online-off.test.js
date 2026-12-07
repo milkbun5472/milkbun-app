@@ -7,3 +7,7 @@ assert(/\(type === "whisper" \|\| type === "capsule"\) && onlineStopped\(/.test(
 assert(/autoRefreshOn\("capsule", char\.id\) \|\| onlineStopped\(char\.id\)/.test(s));
 assert(/saveJSON\("x_letterTried"/.test(s) && /const lastAt = Math\.max\(lastChar \? lastChar\.createdAt : 0, tried\);/.test(s), "失败当这一轮写过，顺延到下一轮");
 console.log("ok couple-online-off");
+// 朋友圈：线上「无」时自发的停；每天至少几条那一路，没发成也算今天一条，不再半小时打一枪
+assert(/momOpts\.manual \|\| momOpts\.zy\)\) && onlineStopped\(char && char\.id\)/.test(s));
+assert(/x_quotaTried/.test(s) && /const tried = ok =>/.test(s));
+console.log("ok moments-online-off");

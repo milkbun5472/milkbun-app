@@ -8522,7 +8522,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             ].forEach(([kind, allowed, stamps]) => {
               const want = ARP.dailyTarget(kind, c.id); if (!want) return;
               if (nowMs - (failAt[kind + c.id] || 0) < 30 * 60000 || !allowed()) return;
-              const ts = stamps(), done = ts.length; if (done >= want) return;
+              // 没发成的那一次也算今天的一条（她 2026-12-07「失败一次就当占位成功，顺延到下一轮」）：原来只晾 30 分钟，线路坏着就一直半小时打一枪
+              const ts = stamps().concat(((loadJSON("x_quotaTried", {}) || {})[kind + c.id] || []).filter(t => t >= dayStart)), done = ts.length; if (done >= want) return;
               if (hr < 9 + 14 * (done + 1) / (want + 1)) return;
               if (ts.length && nowMs - Math.max.apply(null, ts) < 40 * 60000) return;
               pick.push({ c, kind });
@@ -8531,7 +8532,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const one = pick[Math.floor(Math.random() * pick.length)];
           if (one) {
             const k = one.kind + one.c.id; busy[k] = 1; failAt[k] = nowMs;
-            Promise.resolve(one.kind === "moments" ? genMoment(one.c).then(ok => { if (!ok) return; notifyApp("moments"); if (window.Notify) window.Notify.push({ title: one.c.name + " 发了条朋友圈", body: "去朋友圈看看吧", tag: "mom-" + one.c.id, charId: one.c.id }); }) : autoForumForChar(one.c)).catch(() => {}).finally(() => { delete busy[k]; });   // 成没成都晾 30 分钟：发不出去时不会每 45 秒重打一次花钱
+            const tried = ok => { if (ok) return; const qt = loadJSON("x_quotaTried", {}) || {}; qt[k] = (qt[k] || []).filter(t => nowMs - t < 2 * 86400000).concat([nowMs]); saveJSON("x_quotaTried", qt); };
+            Promise.resolve(one.kind === "moments" ? genMoment(one.c).then(ok => { tried(ok); if (!ok) return; notifyApp("moments"); if (window.Notify) window.Notify.push({ title: one.c.name + " 发了条朋友圈", body: "去朋友圈看看吧", tag: "mom-" + one.c.id, charId: one.c.id }); }) : autoForumForChar(one.c).then(ok => { tried(ok !== false); return ok; })).catch(() => tried(false)).finally(() => { delete busy[k]; });   // 成没成都晾 30 分钟：发不出去时不会每 45 秒重打一次花钱
           }
         }
       } catch (e) {}
@@ -28585,6 +28587,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const genMoment = async (char, momOpts) => {
     // momOpts.zy：照影里他刚做完的那套（她 2026-11-18「角色的能不能也发朋友圈，或者选择让他自己发」）——这一条就发它，挂结果卡
     const _zyPost = momOpts && momOpts.zy && momOpts.zy.title ? momOpts.zy : null;
+    // 线上选了「无」：他自己发的朋友圈也停（群友 2026-12-07「调用朋友圈（自动）也会一直尝试开无之前的模型」）；她点了让他发的照发
+    if (!(momOpts && (momOpts.manual || momOpts.zy)) && onlineStopped(char && char.id) && policyApiFor("moments", char.id) === apiFor(char.id)) return false;   // 朋友圈挑了走后台那条的照发
     setGen(g => ({
       ...g,
       moment: true
