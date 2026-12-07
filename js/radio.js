@@ -317,6 +317,7 @@
     const [, tick] = useState(0);
     useEffect(() => { const on = () => tick(x => x + 1); window.addEventListener("radio-changed", on); return () => window.removeEventListener("radio-changed", on); }, []);
     const [view, setView] = useState({ v: "list" });   // list | edit | show | ep
+    const [fWho, setFWho] = useState(""), [fType, setFType] = useState("");   // 我的节目：按主持、按类型筛（她 2026-12-07「节目越攒越多很难翻」）
     // 从「一起学」课页「出一期听力」进来（她 2026-12-07）：找这门课的听力台，没有就开一档（主持是这门课的老师和一起上课的人），进去直接录
     useEffect(() => { const en = props.entry; if (!en || !en.curId) return; props.onEntryUsed && props.onEntryUsed();
       const cur = window.StudyCore && window.StudyCore.findCurriculum(en.curId); if (!cur) return;
@@ -375,16 +376,32 @@
         h("button", { "data-wk": "radiosfxentry", onClick: () => setView({ v: "sfx" }), className: "w-full flex items-baseline justify-between active:opacity-60", style: { marginTop: 26, textAlign: "left" } },
           h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(18), color: RT.ink, fontWeight: 600 } }, "音效"),
           h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog } }, "自带 " + Object.keys(SFX).length + " 个" + (mySfx().length ? " · 我写的 " + mySfx().length + " 个" : " · 自己写一个") + " ›")),
-        sec("我的节目", d.shows.length ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog } }, d.shows.length + " 档") : null),
+        // 我的节目：最近播过的排前面；节目多了上面多一排主持头像、一排类型，点了只看那些
+        (() => { const lastOf = s => (d.eps.find(e => e.showId === s.id) || {}).ts || s.ts || 0;
+          const hostIds = []; d.shows.forEach(s => (s.hosts || []).forEach(id => { if (charOf(id) && hostIds.indexOf(id) < 0) hostIds.push(id); }));
+          const types = TYPES.filter(ty => d.shows.some(s => s.type === ty.k));
+          const shows = d.shows.filter(s => (!fWho || (s.hosts || []).indexOf(fWho) >= 0) && (!fType || s.type === fType)).slice().sort((a, b) => lastOf(b) - lastOf(a));
+          const many = d.shows.length > 6;
+          return h(React.Fragment, null,
+            sec("我的节目", d.shows.length ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog } }, (fWho || fType ? shows.length + " / " : "") + d.shows.length + " 档") : null),
+            many && hostIds.length > 1 ? h("div", { "data-wk": "radiofilterwho", className: "flex overflow-x-auto", style: { gap: 12, margin: "0 -20px 12px", padding: "0 20px 2px" } },
+              hostIds.map(id => { const c = charOf(id), on = fWho === id;
+                return h("button", { key: id, "data-on": on ? "1" : "0", onClick: () => setFWho(on ? "" : id), className: "flex flex-col items-center active:opacity-60", style: { flexShrink: 0, width: 48, opacity: !fWho || on ? 1 : .4 } },
+                  h(Avatar, { character: c, size: 36, radius: 999 }),
+                  h("span", { style: { marginTop: 3, maxWidth: 48, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: F_BODY, fontSize: fs(10.5), color: on ? RT.ink : RT.fog } }, c.name)); })) : null,
+            many && types.length > 1 ? h("div", { "data-wk": "radiofiltertype", className: "flex overflow-x-auto", style: { gap: 16, margin: "0 -20px 14px", padding: "0 20px 2px" } },
+              types.map(ty => { const on = fType === ty.k;
+                return h("button", { key: ty.k, "data-on": on ? "1" : "0", onClick: () => setFType(on ? "" : ty.k), className: "active:opacity-60",
+                  style: { flexShrink: 0, padding: "4px 2px", fontFamily: F_BODY, fontSize: fs(13), color: on ? RT.ink : RT.fog, borderBottom: "2px solid " + (on ? RT.amber : "transparent"), whiteSpace: "nowrap" } }, ty.zh); })) : null,
         h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "16px 12px" } },
-          d.shows.map(s => { const n = d.eps.filter(e => e.showId === s.id).length;
+          shows.map(s => { const n = d.eps.filter(e => e.showId === s.id).length;
             return h("button", { key: s.id, "data-wk": "radioshow", onClick: () => setView({ v: "show", id: s.id }), className: "active:opacity-80", style: { textAlign: "left", minWidth: 0 } },
               h(Tile, { show: s, charOf }),
               h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: RT.ink, marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, s.name || "无名电台"),
               h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: RT.fog, marginTop: 1 } }, typeOf(s).zh + (n ? " · " + n + " 期" : ""))); }),
           h("button", { "data-wk": "radionew", onClick: () => setView({ v: "edit" }), className: "active:opacity-70", style: { textAlign: "left", minWidth: 0 } },
             h("div", { style: { aspectRatio: "1 / 1", borderRadius: 16, border: "1.5px dashed " + RT.line, display: "flex", alignItems: "center", justifyContent: "center", color: RT.fog, fontSize: fs(26) } }, "＋"),
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: RT.sub, marginTop: 6 } }, "开一档节目")))));
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: RT.sub, marginTop: 6 } }, "开一档节目")))); })()));
   }
   // 音效页：自带的点一下试听；自己写的能试听、改、删；底下写一个新的
   function SfxPage() {
