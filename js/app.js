@@ -22309,8 +22309,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // TA 的几句话 → 聊天里的几条消息，认表情（她 2026-12-01 截图：拉黑期间气泡里冒出「[表情] 老公在哄宝宝」→「你看看有没有别的问题」）：
   //   平常回复那一路有认表情那一步，绕开它直接往聊天里塞字的几条旁路（拉黑、和好、情侣邀请回话、朋友圈私信、桌面那头送来的、跑团私聊）都没有。
   //   收成这一处：跟单聊、群聊同一个 emoteSlotWords＋emoteMatch，认得出发成表情，包里没有的不发（跟平常一样）；base 是每条都带的字段
+  // 旁路里的双语（她 2026-12-07 截图：日文一泡、「| 中文」另起一泡、竖线漏在气泡里）：平常回复那一路会把「| 中文」那行接回上一句、
+  //   劈成原文＋译文（m.zh）；这几条旁路原来原样塞字。跟单聊同一个 joinBilingualLines＋splitBilingual，不另写
+  const charBiLines = (charId, lines) => {
+    const src = (lines || []).filter(x => typeof x === "string" && x.trim()).map(x => x.trim());
+    const st = (charId && settingsFor(charId)) || {};
+    if (st.engineerEyes || typeof joinBilingualLines !== "function" || typeof splitBilingual !== "function") return src.map(w => ({ w }));
+    const han = typeof hanLangOf === "function" ? hanLangOf(characters.find(c => c.id === charId)) : false;
+    const on = !!st.bilingual || src.some((w, k) => splitBilingual(w, han) || (k > 0 && /^\s*[|｜│︱┃]\s*\S/.test(w)));
+    if (!on) return src.map(w => ({ w }));
+    let joined = src; try { joined = joinBilingualLines(src, han, { pairNext: !!st.bilingual }) || src; } catch (e) {}
+    return joined.filter(x => String(x || "").trim()).map(w => { const bi = splitBilingual(w, han); return bi ? { w: bi.text, zh: bi.zh } : { w: String(w).replace(/^\s*[|｜│︱┃]\s*/, "") }; });
+  };
   const charLinesToMsgs = (charId, lines, base) => {
-    const src = (lines || []).filter(x => typeof x === "string" && x.trim());
+    const bl = charBiLines(charId, lines), zhOf = {};
+    bl.forEach(x => { if (x.zh) zhOf[x.w] = x.zh; });
+    const src = bl.map(x => x.w);
     let items = src.map(w => ({ w }));
     try {
       const _em = charId && typeof emotesForChar === "function" ? emotesForChar(charId) : [];
@@ -22322,7 +22336,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     } catch (e) { items = src.map(w => ({ w })); }
     return items.map(it => it.emote
       ? { role: "assistant", kind: "emote", url: it.emote.url, keyword: it.emote.keyword, content: "[表情] " + it.emote.keyword, ...(base || {}) }
-      : { role: "assistant", content: it.w, ...(base || {}) });
+      : { role: "assistant", content: it.w, ...(zhOf[it.w] ? { zh: zhOf[it.w] } : {}), ...(base || {}) });
   };
   const queueUnblockSpeech = (chatKey, says, delay, charId, blocked, extra) => {
     charLinesToMsgs(charId, says, { read: false, ...(blocked ? { blocked: true } : {}), ...(extra || {}) })
@@ -36752,9 +36766,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const d = extractJSON(raw) || { word: ["收到你的礼物了，谢谢…"] };
       const words = Array.isArray(d.word) ? d.word.filter(Boolean) : [String(d.word)];
       const turnId = "t_" + Date.now();
+      const _bl = charBiLines(charId, words); words.splice(0, words.length, ..._bl.map(x => x.w)); const _zh = _bl.map(x => x.zh || "");
       for (let i = 0; i < words.length; i++) {
         if (i > 0) await new Promise(r => setTimeout(r, 400));
-        pChat(charId, p => [...p, { role: "assistant", content: words[i], ts: Date.now(), read: false, turnId }]);
+        pChat(charId, p => [...p, { role: "assistant", content: words[i], ts: Date.now(), read: false, turnId , ...(_zh[i] ? { zh: _zh[i] } : {}) }]);
       }
       bumpAff(charId, d.affinityDelta);
     } catch (e) {/* silent */}
@@ -36896,9 +36911,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (agree) finishPayLater(charId, items, total, char);
       const words = Array.isArray(d.say) ? d.say.filter(Boolean) : [String(d.say || "")];
       const turnId = "t_" + Date.now();
+      const _bl = charBiLines(charId, words); words.splice(0, words.length, ..._bl.map(x => x.w)); const _zh = _bl.map(x => x.zh || "");
       for (let i = 0; i < words.length; i++) {
         if (i > 0) await new Promise(r => setTimeout(r, 400));
-        pChat(charId, p => [...p, { role: "assistant", content: words[i], ts: Date.now(), turnId }]);
+        pChat(charId, p => [...p, { role: "assistant", content: words[i], ts: Date.now(), turnId , ...(_zh[i] ? { zh: _zh[i] } : {}) }]);
       }
       toast(agree ? char.name + " 帮你付了款" : char.name + " 没有帮你付");
     } catch (e) {
@@ -37251,9 +37267,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       stamp(add > 0 ? { status: "approved", add: add, newLimit: newLimit } : { status: "declined" });
       const words = Array.isArray(d.say) ? d.say.filter(Boolean) : [String(d.say || "")];
       const turnId = "t_" + Date.now();
+      const _bl = charBiLines(charId, words); words.splice(0, words.length, ..._bl.map(x => x.w)); const _zh = _bl.map(x => x.zh || "");
       for (let i = 0; i < words.length; i++) {
         if (i > 0) await new Promise(r => setTimeout(r, 400));
-        pChat(charId, p => [...p, { role: "assistant", content: words[i], ts: Date.now(), turnId }]);
+        pChat(charId, p => [...p, { role: "assistant", content: words[i], ts: Date.now(), turnId , ...(_zh[i] ? { zh: _zh[i] } : {}) }]);
       }
       toast(add > 0 ? char.name + " 把额度加了 ¥" + add : char.name + " 没有加额度");
     } catch (e) { stamp({ status: "failed" }); toast("加额度失败：" + e.message); }
