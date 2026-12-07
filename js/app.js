@@ -21150,7 +21150,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const cosShot = async (cs, idx) => {
     camNeedImg();
-    const ids = cosIds(cs), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = cs.shots[idx] || {};
+    const ids = cosIds(cs), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = cs.shots[idx] || {}, meIn = !!cs.meIn;   // 漫展这一趟她没跟着（没有「我」那格）；原来这一处跟别的玩法抄了一句 meIn 却没定义，一拍就报「meIn is not defined」（群友 2026-12-07）
     const before = cs.shots.slice(0, idx).filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张（" + (x.pick || "化妆换装") + "）：" + camT(x.done.moment).slice(0, 60)).join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
@@ -21190,7 +21190,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       { kind: cast.length > 1 ? "group" : "other", costume: true, popts: Object.assign({ cinematic: true, closet: "", cosplay: true }, camShotOpts(camT(dn.shot))) });
   };
   const cosWrap = async (cs) => {
-    const ids = cosIds(cs), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const ids = cosIds(cs), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, meIn = !!cs.meIn;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
       instruction: "「" + cs.title + "」：" + who.join("、") + " 出完这一趟 cos（" + cs.con + "），收工了，妆还没卸。这一趟：\n" + cs.shots.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.moment).slice(0, 60)).join("\n")
