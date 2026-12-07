@@ -7842,7 +7842,12 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
   // refPhotoDataUrl 可以是单张 base64、也可以是数组（合照时传两张：角色+用户）；归一成数组
   // 锁脸那张后面还放了别的角度（侧脸、微侧脸，她 2026-11-15 群友许愿）：跟主图拼成一张三视图再送——
   //   只认一张参考图的模型也吃得到全部角度，合照也不会翻成六张；所有出图都走这里，一处接上处处生效
-  const refs = await Promise.all((Array.isArray(refPhotoDataUrl) ? refPhotoDataUrl : [refPhotoDataUrl]).filter(x => x && typeof x === "string").map(refWithAngles));
+  const _refIn = (Array.isArray(refPhotoDataUrl) ? refPhotoDataUrl : [refPhotoDataUrl]).filter(x => x && typeof x === "string");
+  const refs = await Promise.all(_refIn.map(refWithAngles));
+  // 拼成三视图的那几张，说清楚哪格是拿来认脸的（她 2026-12-07「三张参考照放上去，生图模型反而照抄侧脸角度」）：
+  //   左边第一格是正面，认人照它；后面几格只是告诉它侧面长什么样，不是这次要拍的角度
+  const _sheetAt = refs.map((r, i) => r !== _refIn[i] ? i + 1 : 0).filter(Boolean);
+  if (_sheetAt.length && typeof prompt === "string") prompt += "\n【拼起来的参考图】第 " + _sheetAt.join("、") + " 张参考图是同一个人的几个角度从左到右拼在一张里：最左边那格是正面，认这个人长什么样照它；右边几格只是让你知道这个人从侧面看是什么样，不是这次要拍的角度，也不是要摆的姿势——这张照片的机位、朝向照这次的画面来。";
   // 参考照已迁入 x_imgvault 时直接取 Blob；旧 data: 仍兼容。这样 localStorage 不再为每张参考照背几百 KB。
   const refBlobs = (await Promise.all(refs.map(async rp => {
     // 连贯参考图可能是聊天自拍库的 img_ 键（与 iv_ 图库不是同一个仓），两边都要认
