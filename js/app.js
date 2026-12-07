@@ -16159,7 +16159,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // unfriend：他把她删了好友（她 2026-11-08）——拉黑那一套照用（她的消息送不到、点 ! 去求），只是求的是好友申请，朋友圈也互相看不到
         const _cut = parsed.unfriend === true && !sideRoom;
         setBlockFor(chatKey, { theyBlocked: true, cut: _cut ? "del" : "", reason: String(parsed.blockreason || "").trim(), blockedTs: Date.now(), tries: 0 });
-        pChat(chatKey, p => [...p, { role: "system", kind: "system", content: (_cut ? "TA 把你删了" : "TA 把你拉黑了") + (parsed.blockreason ? "：" + parsed.blockreason : ""), sub: "block", ts: Date.now() }]);
+        pChat(chatKey, p => [...p, { role: "system", kind: "system", content: blkName(charId) + (_cut ? " 把你删了" : " 把你拉黑了") + (parsed.blockreason ? "：" + parsed.blockreason : ""), sub: "block", ts: Date.now() }]);
         delivered = true;
       }
       // TA 说要去补朋友圈评论 → 真的发到我最新那条朋友圈下
@@ -22212,11 +22212,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // ── 删好友（她 2026-11-08）：删了以后他发不了消息；想她想满了（主动私聊那一路）改成发一条好友申请，
   //   被拒了要不要换小号来加、换成什么样，照他这个人定。申请在 消息 → 通讯录 →「新的朋友」里
+  // 拉黑、删好友那几条记录写他的名字，不写「TA」（她 2026-12-07「换成名字吧，你删了名字的好友之类的」）
+  const blkName = id => { const c = (characters || []).find(x => x && x.id === id) || (groups || []).find(x => x && x.id === id); return (c && (c.remark || c.name)) || "TA"; };
   const toggleDeleteFriend = charId => {
     const cur = blocksRef.current[charId] || {};
     if (cur.deleted) {
       setBlockFor(charId, { deleted: false });
-      pChat(charId, p => [...p, { role: "system", kind: "system", content: "你把 TA 加回了好友", sub: "block", ts: Date.now() }]);
+      pChat(charId, p => [...p, { role: "system", kind: "system", content: "你把 " + blkName(charId) + " 加回了好友", sub: "block", ts: Date.now() }]);
       try { addMemEntry({ text: userName((profileFor(charId) || profile)) + "删了我好友以后，又自己把我加了回来", tags: ["删好友"], charIds: [charId], knownBy: [charId], source: "auto" }); } catch (e) {}
       toast("加回好友了"); return;
     }
@@ -22225,7 +22227,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const lastWords = (chatsRef.current[charId] || []).filter(m => m && !m.recalled && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim() && !isOocMsg(m))
       .slice(-6).map(m => (m.role === "user" ? _uN : _cN) + "：" + m.content.replace(/\s+/g, " ").slice(0, 60)).join("\n");
     setBlockFor(charId, { deleted: true, deletedTs: Date.now(), reqs: [], lastWords });
-    pChat(charId, p => [...p, { role: "system", kind: "system", content: "你删除了好友 TA", sub: "block", ts: Date.now() }]);
+    pChat(charId, p => [...p, { role: "system", kind: "system", content: "你删了 " + blkName(charId) + " 的好友", sub: "block", ts: Date.now() }]);
     try { addMemEntry({ text: userName((profileFor(charId) || profile)) + "把我删了好友", tags: ["删好友"], charIds: [charId], knownBy: [charId], source: "auto" }); } catch (e) {}
     toast("删掉了。TA 发不了消息，想你了会来加你");
   };
@@ -22272,7 +22274,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (yes) {
       setBlockFor(charId, { reqs });
       setBlockFor(charId, mine ? { theyBlocked: false } : { deleted: false });
-      pChat(charId, p => [...p, { role: "system", kind: "system", content: "你通过了" + (req.alt ? "「" + req.alt + "」（是 TA）" : " TA ") + "的好友申请", sub: "block", ts: Date.now() }]);
+      pChat(charId, p => [...p, { role: "system", kind: "system", content: "你通过了" + (req.alt ? "「" + req.alt + "」（是 " + blkName(charId) + "）" : " " + blkName(charId) + " ") + "的好友申请", sub: "block", ts: Date.now() }]);
       try { addMemEntry({ text: (mine ? "删了" + userName((profileFor(charId) || profile)) + "以后，我自己回头" : "被" + userName((profileFor(charId) || profile)) + "删了以后，") + "用" + who + "发好友申请，她通过了", tags: ["删好友"], charIds: [charId], knownBy: [charId], source: "auto" }); } catch (e) {}
       toast("加上了");
     } else {
@@ -22286,7 +22288,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (cur.iBlocked) { setBlockFor(chatKey, { iBlocked: false }); toast("已解除拉黑"); pChat(chatKey, p => [...p, { role: "system", kind: "system", content: "你解除了拉黑", sub: "block", ts: Date.now() }]); }
     else {
       setBlockFor(chatKey, { iBlocked: true, blockedTs: Date.now() });
-      pChat(chatKey, p => [...p, { role: "system", kind: "system", content: "你拉黑了 TA", sub: "block", ts: Date.now() }]);
+      pChat(chatKey, p => [...p, { role: "system", kind: "system", content: "你拉黑了 " + blkName(chatKey), sub: "block", ts: Date.now() }]);
       toast("已拉黑");
     }
   };

@@ -19,6 +19,6 @@ test("system note paper carries hooks; block notes tagged", () => {
     assert.ok(ts.includes('["' + k + '", '), "工作台没登记 " + k);
   });
   assert.match(comp, /const sysNoteKind = m =>/);
-  assert.match(app, /content: "你拉黑了 TA", sub: "block"/);
+  assert.match(app, /content: "你拉黑了 " \+ blkName\(chatKey\), sub: "block"/);   // 2026-12-07 写名字不写 TA
   assert.match(app, /content: "你解除了拉黑", sub: "block"/);
 });
