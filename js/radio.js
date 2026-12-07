@@ -74,7 +74,9 @@
     const songs = Math.max(1, Math.round(m / 5)), words = Math.max(500, Math.round((m - songs) * 210 / 50) * 50);
     return { words, songs, letters: ty === "drama" ? 0 : Math.max(1, Math.round(m / 8)) }; };
   const uid = p => (p || "rd_") + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
-  const tx = v => (typeof transShow === "function" ? transShow(v) : v);
+  // 屏幕上显示的字先剥掉声音标签和停顿（(laughs)、<#0.5#> 这些是念给语音听的，不给人看）
+  const unmark = v => typeof v === "string" && typeof ttsMarkStrip === "function" ? ttsMarkStrip(v) : v;
+  const tx = v => (typeof transShow === "function" ? transShow(unmark(v)) : unmark(v));
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
   const lj = (k, fb) => (typeof loadJSON === "function" ? loadJSON(k, fb) : fb);
   const load = () => Object.assign({ shows: [], eps: [] }, lj(KEY, null) || {});
@@ -214,6 +216,9 @@
       //   一期几个全是「失眠的猫」「迷路的鲸」就假了。给的是一排【不同的起名路数】，不给具体名字（给了就照抄）
       ctx.private ? "" : "【写信人、来电人叫什么】真人给电台写信、打电话，署名五花八门：真名或者姓加个称呼、名字缩写或一个字母、网名（有的是一串拼音、有的跟游戏或爱好有关）、照身份说一句（在哪儿上班、读几年级、住哪个区）、干脆匿名或者「老听众」。一期里每个人用的路数不一样；" +
         "不要写成「形容词＋的＋名词」那种诗意代号（某某的猫、迷路的谁、失眠的谁这一类），也别每个都起得很文艺。主持读出来、叫对方的时候照这个署名叫。",
+      // 主持念的稿里也能插停顿、插声音（她 2026-12-07「电台要不要加上 voice tag 那一套」→「全部都加」）：跟聊天语音同一套说法，
+      //   语音模型认不认声音标签由 voiceSoundHint 自己看；念之前 ttsMarkForSynth 照旧处理，屏幕上 unmark 剥掉
+      "【念出来的语气】" + (typeof VOICE_PAUSE_MARK === "string" ? VOICE_PAUSE_MARK : "") + (typeof voiceSoundHint === "function" ? voiceSoundHint() : "") + "这些只写在主持、来电的人说的话里，歌名、来信原文里不放。\n" +
       "【一期的结构】按播出顺序给出 segs（段的种类：open 开场、talk 说话、song 放一首歌、letter 读一封来信并回应、call 来电、close 收尾）：" +
         (S(show.flow) && !ctx.private ? "照这档节目自己定的流程排，见最后【这档节目自己的说明】。" : FLOW[show.type] && !ctx.private ? (planOf(show).songs ? FLOW[show.type] : FLOW[show.type].replace(/\s*→\s*song[^→]*/g, " ")) : "open → 若干 talk、song、letter 交替" + (callsOn(show) && !ctx.private && !ctx.request ? "，中间插 call" : "") + " → close。") +
         (callsOn(show) && !ctx.private && !ctx.request ? "这一期有来电，call 放在合适的地方。" : "") +
