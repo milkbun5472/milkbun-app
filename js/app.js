@@ -9116,8 +9116,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const _drain = async () => { try { const eng = getDongnian(c); if (!eng) return; const st = await eng.getState();
             const th = (eng.thresholds && eng.thresholds.considerContact) || 0.35;
             eng.applyDelta({ connection: Math.min(-0.28, th * 0.33 - (Number(st && st.connection) || 0)) }); } catch (e) {} };
-          const _giveBack = () => { dongnianFiredRef.current[cid] = 0; };
-          const _settle = ok => { if (ok) _drain(); else _giveBack(); };
+          // 没送到：闸不还回去，照常等 25 分钟（她 2026-12-07「失败一次就当这轮做过，别一直重试」）——原来一失败就把闸清零，
+          //   下一个 45 秒巡检又打一枪，线路坏着就一直打。想你的值不泄，下一轮还会想发
+          let _sent = false;
+          const _giveBack = () => { dongnianFiredRef.current[cid] = Date.now(); };
+          const _settle = ok => { _sent = !!ok; if (ok) _drain(); else _giveBack(); };
           // 这条消息真正「想发」的时刻：越过阈值那一刻。夹在【上次互动之后】和【一分钟前】之间，
           // 免得排到历史里去、或者干脆写成未来。
           const _cross = dongnianCrossedRef.current[cid] || 0;
@@ -9147,7 +9150,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             return replyNow(cid, "", null, { proactive: true, dongnian: jwStyle, backdateTs: _back > 0 && _back < Date.now() ? _back : 0 })
               .finally(() => { if (bk && typeof aiNowPin === "function") aiNowPin(null); }); })()
             .then(r => { _settle(r === true); if (r === true) dongnianSpent(cid, "在私聊里给你发了消息"); }, () => _settle(false))
-            .then(() => pWhy(cid, (dongnianFiredRef.current[cid] || 0) ? "刚发出去了" : "刚试着发了一次但没发成（模型回空或接口出错），25 分钟后再试"));
+            .then(() => pWhy(cid, _sent ? "刚发出去了" : "刚试着发了一次但没发成（模型回空或接口出错），25 分钟后再试"));
           return; // 一次一个，错峰（本轮不再顺带问候，下一轮 tick 再说）
         }
       } catch (e) {}
@@ -23383,12 +23386,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // ⚠️这份闸原来是这儿手写的（成败都记、两小时冷却、封顶三次）。
       //   它写得是对的，但同一层规则活在好几处就是下次改的时候必漏一处——
       //   她 2026-09-06：「以后这种形状都开公共然后合在一起，不要照着已有的新开」。
-      //   所以搬进 AutoGate；日程自己传 maxTries: 3（全局默认 2026-11-08 起是一期一次，日程一周一回，留着重试）。
+      //   所以搬进 AutoGate；日程也是一期一次：没排成就等下一周（她 2026-12-07「失败一次就当这轮做过」；原来传 maxTries: 3，隔两小时再试两回）。
       // ⚠️「排下周」和「补本周」各记各的格子（群里 2026-10-18「每次登录日程都更新，耗额度」）：
       //   原来共用 "schedule|角色" 一格，周日两件都要跑，一件记完 p=本周一、另一件一看「换周期了」就从头再来，
       //   失败次数互相清零——周日一失败，每次开 app 都重打，三次封顶形同虚设。
       const pick = (gateKey, weekKey, from, count) => {
-        if (!window.AutoGate.due(gateKey, weekKey, { maxTries: 3 })) return;   // 跟下面 run 那一格同一个次数
+        if (!window.AutoGate.due(gateKey, weekKey)) return;   // 跟下面 run 那一格同一个次数
         jobs.push({ c, from, count, weekKey, gateKey });
       };
       // 下一周已经排好了（她自己点过「AI 排」，或者前面成过）就不再排（她 2026-11-08：「我手动刷新排了他不会重新调用吧」）
@@ -23401,7 +23404,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       for (const j of jobs) {
         // 日程一周才排一次：没成照旧隔两小时再试，最多三次（全局默认是一期一次）
         await window.AutoGate.run(j.gateKey, j.weekKey,
-          () => genScheduleWeek(j.c, { from: j.from, count: j.count, silent: true }), { maxTries: 3 });
+          () => genScheduleWeek(j.c, { from: j.from, count: j.count, silent: true }));
       }
     } finally {
       schedRunRef.current = false;
@@ -31750,9 +31753,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const q3 = forumMineQueue();
       if (q3[hitId]) { q3[hitId].done = hitIdx + 1; forumMineQueueSave(q3); }
     } catch (e) {
-      // 失败不推进 done，下次巡检重试这一波；但把时间往后挪 10 分钟，别贴着一直撞
+      // 这一波没来成就算过去了，等下一波（她 2026-12-07「失败一次就当这轮做过」）：原来往后挪 10 分钟再撞，线路坏着就一直撞
       const q4 = forumMineQueue();
-      if (q4[hitId] && q4[hitId].waves) { q4[hitId].waves[hitIdx] = Date.now() + 10 * 60000; forumMineQueueSave(q4); }
+      if (q4[hitId]) { q4[hitId].done = hitIdx + 1; forumMineQueueSave(q4); }
     } finally { forumWaveBusyRef.current = false; }
   };
   // ⭐C：她的帖原来 replyCount/likeCount/viewCount 永远是 0，列表上一看就是没人理。
@@ -35317,7 +35320,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       for (const c of (characters || [])) {
         if (!(cps[c.id] && cps[c.id].status === "together")) continue;
         if (!autoRefreshOn("fridge", c.id) || !window.FridgeKit.due(c.id)) continue;
-        await bgJob("fridge", c, () => window.FridgeKit.refresh(c, fridgeOptsFor(c)));
+        // 补货没补成也算这一轮补过（她 2026-12-07）：原来只有补成了才记，失败了每半小时再来一次。没补成的那天记在 x_fridgeTried，按补货的周期再等
+        const tried = Number((loadJSON("x_fridgeTried", {}) || {})[c.id] || 0);
+        if (tried && Date.now() - tried < Math.max(0.5, Number(((window.FridgeKit.one(c.id) || {}).cfg || {}).freqDays) || 3) * 86400000) continue;
+        let ok = false; try { ok = await bgJob("fridge", c, () => window.FridgeKit.refresh(c, fridgeOptsFor(c))); } catch (e) { ok = false; }
+        if (!ok) saveJSON("x_fridgeTried", { ...(loadJSON("x_fridgeTried", {}) || {}), [c.id]: Date.now() });
         break;   // 一次最多补一家
       }
     } catch (e) {/* 静默：后台补货失败不打扰 */}
