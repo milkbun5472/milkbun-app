@@ -23,7 +23,7 @@ test("有正门：在微信「我」那一屏，一条路由、一页", () => {
   assert.match(comp, /onClick: onOpenMyCloset,/, "「我」那一屏上没有这一行");
   assert.match(comp, /"我的衣柜"\), h\("div", \{/, "那一行没有名字");
   assert.match(comp, /\n  onOpenMyCloset,/, "组件没收这个 prop");
-  assert.match(app, /onOpenMyCloset: \(\) => setScreen\("mycloset"\)/, "点了没人接");
+  assert.match(app, /onOpenMyCloset: \(\) => (?:\{ setClosetBack\("messages"\); )?setScreen\("mycloset"\)/, "点了没人接");   // 2026-12-07 进门记下从「我」那页来，退出回去
   assert.match(app, /screen === "mycloset"\) body = h\(MyCloset, \{/, "没有路由");
   assert.match(scr, /function MyCloset\(\{ profile, data, busy, onGen, onAdd, onDrop, (?:onEdit, )?(?:onRenameOcc, )?(?:onPin, )?onBack(?:, masks, maskKey, onMask(?:, hasIn, onToggleMask(?:, shots)?)?)? \}\)/, "没有这一页");
   // 整页，不是半窗（施工规则/no-half-sheet.md）

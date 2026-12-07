@@ -39842,7 +39842,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onEditProfile: () => setProfileOpen(true),
     onOpenWallet: () => setScreen("wallet"),
     onOpenFavorites: () => setScreen("favorites"),
-    onOpenMyCloset: () => setScreen("mycloset"),
+    onOpenMyCloset: () => { setClosetBack("messages"); setScreen("mycloset"); },   // 从「我」那页进来就回「我」那页（她 2026-12-07：退出衣柜直接回了主屏）；msgTab 在 App 层，回去还停在「我」
     walletBalance: wallet,
     friendGroups: friendGroups,
     onSaveGroups: saveFriendGroups,

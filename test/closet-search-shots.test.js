@@ -21,3 +21,6 @@ console.log("ok closet-search-shots");
 // 删聊天记录、删相册里的图：衣柜背面那一格也拿掉
 assert(/window\.closetShotGone\(r\)/.test(app), "dropImgFiles 里顺手拿掉背面记账");
 console.log("ok closet-shot-drop");
+// 从「我」那页进衣柜，退出回「我」那页，不回主屏（她 2026-12-07）
+assert(/onOpenMyCloset: \(\) => \{ setClosetBack\("messages"\); setScreen\("mycloset"\); \}/.test(app));
+console.log("ok closet-back-messages");
