@@ -12761,10 +12761,17 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     };
     const onVis = () => touch(document.visibilityState === "hidden");
     const onHide = () => touch(true);
+    // 人明明在看，钟却还挂着「走开了」（群友 2026-12-07：主屏的钟停在昨天 11:25，设置里那只钟却在走）：
+    //   回来的那一下没收到（套壳 app 切回来有时不发 visibilitychange，pagehide 之后也可能没有下一声），awayAt 就一直挂着；
+    //   云端同步下来的 prefs 也可能带着别的设备走开时记的那一笔。所以看得见的时候，回到前台、拿到焦点、每半分钟，都把它接上
+    const onBack = () => { if (document.visibilityState !== "hidden") touch(false); };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("pagehide", onHide);
+    window.addEventListener("pageshow", onBack);
+    window.addEventListener("focus", onBack);
     const tm = setTimeout(() => touch(false), 1500);   // 关掉网页再打开：等存档读进来以后接上
-    return () => { clearTimeout(tm); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("pagehide", onHide); };
+    const iv = setInterval(onBack, 30000);
+    return () => { clearTimeout(tm); clearInterval(iv); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("pagehide", onHide); window.removeEventListener("pageshow", onBack); window.removeEventListener("focus", onBack); };
   }, []);
   // 虚拟时间一张面具一只钟（她 2026-10-11）：engine.js 的 vclockCfg 照「这个人认的是哪张面具」去拿钟。
   //   每次画都对一遍，改完下一轮就生效；active（这一轮在替谁拼）留着不动。旧的那一只（prefs.vclock）当主面具的。
