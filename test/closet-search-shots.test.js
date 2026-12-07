@@ -18,3 +18,6 @@ assert(/\["closetsearch", /.test(studio) && /\["closetsetback", /.test(studio));
 assert(/if \(!k \|\| !tag \|\| tag\.done\) return; tag\.done = true;/.test(eng), "同一张图只记一份");
 assert(/function ClosetShot\(/.test(scr) && /closetShotGone/.test(scr), "删了的图不画框、从记账里拿掉");
 console.log("ok closet-search-shots");
+// 删聊天记录、删相册里的图：衣柜背面那一格也拿掉
+assert(/window\.closetShotGone\(r\)/.test(app), "dropImgFiles 里顺手拿掉背面记账");
+console.log("ok closet-shot-drop");

@@ -18948,6 +18948,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     for (const r of refs) {
       if (!force && imgStillUsed(r, skip)) continue;   // 别的消息还用着（转发过、同一张图发了两回）就留着
       try { if (typeof idbAlbumDel === "function") await idbAlbumDel(r); } catch (e) {}
+      // 衣柜背面也拿掉（她 2026-12-07「删掉聊天记录衣柜背面怎么还有」）：iv_ 的像素可能还留着当壁纸头像，背面那一格不能靠「图还在不在」判
+      try { if (typeof window !== "undefined" && window.closetShotGone) window.closetShotGone(r); } catch (e) {}
       if (String(r).indexOf("img_") === 0) { try { await idbImgDel(r); } catch (e) {} try { await idbImgDel(r + "_raw"); } catch (e) {} }
     }
   };
