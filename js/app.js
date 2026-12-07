@@ -19784,6 +19784,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const STAMP_FREE_FIT = c => c && (c.kind === "if" || c.kind === "bday" || c.kind === "mybday" || c.kind === "anniv");
   // 卡上写的事一起拿去对世界书的关键词（标题、主题、开头、结局那几句）
   const stampLoreText = cards => (cards || []).map(c => c && [c.theme, c.text && c.text.name, c.text && (c.text.highlight || c.text.line || c.text.open || c.text.narration)].filter(Boolean).join(" ")).join("\n").slice(0, 2000);
+  // 邮票册的提示词里一律写的是「他」（群友 2026-12-07：女角色档案里选了女，SSR 剧情还是写成「他」）：
+  //   人设后面那行【性别】说的是「她」，任务里却满篇「他」，两头打架模型就照任务写。写卡的每一次调用都从这里过，
+  //   存的性别不是男，就把任务里指他的「他」换掉（CharacterPronoun.replace：他们、其他、吉他这些词不动）
+  //   换成他的名字，不换成「她」：任务里「她」已经是抽卡的那个人，两个「她」模型分不清谁是谁
+  const stampHe = (char, t) => { try { const P = window.CharacterPronoun; const nm = String((char && char.name) || "").trim(); return P && P.replace && P.ta && nm && P.ta(char) !== "他" ? P.replace(t, nm) : t; } catch (e) { return t; } };
+  const stampRun = (char, cards, o) => runProbe(offlineApiFor(char.id), stampCtx(char, cards), { ...o, instruction: stampHe(char, o.instruction) });
   const stampCtx = (char, cards) => { const x = ctxFor(char, { loreScope: "offline", loreText: stampLoreText(cards) }); return (cards || []).every(STAMP_FREE_FIT) ? Object.assign({}, x, { carryLog: "" }) : x; };
   // 写卡的 JSON 坏了多半是正文里带了没转义的英文引号或换行（她 2026-11-05：「解析失败：{"cards":[{"name":"月圆夜的狼爪"…」）：
   //   逐字走一遍，在字符串里碰到的引号后面不是 , } ] : 的，就当成正文里的引号转义掉；换行转成 \n
@@ -19815,7 +19821,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     list.forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: false, err: "" }));
     try {
       const ser = stampSeriesOf(list), prev = stampPrev(char.id, list.map(c => c.id), ser && ser.series);
-      const d = await runProbe(offlineApiFor(char.id), stampCtx(char, list), { ...LONG_WRITE, salvage: stampLooseJSON,
+      const d = await stampRun(char, list, { ...LONG_WRITE, salvage: stampLooseJSON,
         voice: true,
         prose: true, loreFromTask: true, logFrom: "邮票册·写剧情", instruction: STAMP_CORE() + stampVoice(char) + stampBi(char) + "她在「邮票册」里抽到了几张印着你的邮票，每张是你的一个样子。下面按顺序写这几张。\n"
           // 一批十张常常是同一种卡：同样的要求只说一遍，每张标它照哪一种（以前同一大段重复十遍）
@@ -19845,7 +19851,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: false, err: "" });
     try {
       const ser = stampSeriesOf([c]), prev = stampPrev(char.id, [c.id], ser && ser.series), me = userName(meOf(char.id));
-      const d = await runProbe(offlineApiFor(char.id), stampCtx(char, [c]), { ...LONG_WRITE, salvage: stampLooseJSON,
+      const d = await stampRun(char, [c], { ...LONG_WRITE, salvage: stampLooseJSON,
         voice: true,
         prose: true, loreFromTask: true, logFrom: "邮票册·写剧情", instruction: STAMP_CORE() + stampVoice(char) + stampBi(char) + "她在「邮票册」里抽到了一张印着你的 SSR 邮票。" + stampKindLine(c, char)
           + "\nSSR 是一段完整的剧情，像乙游的卡面剧情：分几节，她在中间做选择，选的不同走的路不同。是什么样的故事，跟着你这个人、你的世界和你们现在的关系来，不一定是恋爱的事。"
@@ -19881,7 +19887,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + ((x.choices || []).length ? "\n  选项：" + x.choices.map(o => (o.text || "") + " → " + (o.go || "")).join("；") : "")).join("\n");
         let more = null;
         try {
-          more = await runProbe(offlineApiFor(char.id), stampCtx(char, [c]), { ...LONG_WRITE, salvage: stampLooseJSON, voice: true,
+          more = await stampRun(char, [c], { ...LONG_WRITE, salvage: stampLooseJSON, voice: true,
             prose: true, loreFromTask: true, logFrom: "邮票册·写剧情", instruction: STAMP_CORE() + stampVoice(char) + stampBi(char) + "你在写邮票册里那张 SSR「" + d.name + "」的剧情。" + stampKindLine(c, char)
               + "\n前面已经写好了这几节（每节只摘了结尾几句）：\n" + sofar
               + "\n\n接着把还缺的写完：" + miss.map(l => l === 10 || l === 30 ? "lv" + l + " 的两条岔路" : l === 40 ? "lv40 的两三个结局（end:true）" : l === 50 ? "lv50 的隐藏的路（hidden:true，也是一个结局）" : "lv" + l + " 那一节").join("、")
@@ -19902,7 +19908,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const char = characters.find(x => x.id === card.charId); const tx = card.text; if (!char || !tx) return null;
     const me = userName(meOf(char.id));
     const dump = (tx.sections || []).map(sc => "【" + sc.id + "】" + (sc.title || "") + "\n" + (sc.beats || []).map((b, k) => k + ". " + (b.who === "pick" ? "（她在这儿做了个小选择）" : (b.who === "he" ? "你：" : b.who === "me" ? me + "：" : "") + String(b.text || "").slice(0, 160))).join("\n")).join("\n\n");
-    const d = await runProbe(offlineApiFor(char.id), stampCtx(char, [card]), { ...LONG_WRITE, voice: true,
+    const d = await stampRun(char, [card], { ...LONG_WRITE, voice: true,
       prose: true, loreFromTask: true, logFrom: "邮票册·写剧情", instruction: STAMP_CORE() + stampVoice(char) + stampBi(char) + "她在「邮票册」里把你这张 SSR「" + (tx.name || "") + "」升满了，想换你的视角重读一遍。下面是这段剧情，每节每句前面有编号。"
         + "在你想说的地方插进你那时心里的话：那会儿你在想什么、注意到了什么、没说出口的是什么。照你这个人，有的地方多想、有的地方根本没想，不必每句都插；每节几处。at 是插在哪一句后面的编号。\n\n" + dump.slice(0, 24000),
       schemaHint: "{\"inner\":{\"节的id\":[{\"at\":0,\"text\":\"\"}]}}" });
@@ -19923,7 +19929,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const tx = card0.text, me = userName(meOf(char.id));
       const ends = (tx.sections || []).filter(x => x && (x.end || x.hidden)).map(x => "「" + (x.title || "") + "」" + (x.beats || []).filter(b => b && b.who !== "pick").slice(-3).map(b => String(b.text || "").slice(0, 80)).join(" / ")).join("\n");
       const had = (card0.extras || []).filter(x => x.text && x.id !== xid).map(x => "「" + (x.title || "") + "」" + (x.gist || "")).slice(-10);
-      const d = await runProbe(offlineApiFor(char.id), stampCtx(char, [card0]), { ...LONG_WRITE, voice: true,
+      const d = await stampRun(char, [card0], { ...LONG_WRITE, voice: true,
         prose: true, loreFromTask: true, logFrom: "邮票册·写剧情", instruction: STAMP_CORE() + stampVoice(char) + stampBi(char) + "她想给你这张" + card0.rarity + "「" + (tx.name || "") + "」写一段番外。" + stampKindLine(card0, char)
           + "\n这张卡写的是：" + String(tx.gist || tx.highlight || "").slice(0, 200) + (ends ? "\n它的几个结局：\n" + ends.slice(0, 900) : card0.rarity === "SR" ? "\n那件事：\n" + [tx.open, tx.rest, tx.sequel].filter(Boolean).join("\n").slice(0, 900) : "")
           + (wish0 ? "\n她点了题，想看的是：「" + wish0 + "」。就写这个，落到这张卡的故事和你们真实的关系里；她说得不细的地方由你补。" : "")
@@ -19975,7 +19981,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const stampReshot = async card => {
     const char = characters.find(x => x.id === card.charId), tx = card.text; if (!char || !tx) return false;
     const what = card.rarity === "R" ? [tx.narration, tx.thought].filter(Boolean).join("\n") : card.rarity === "SSR" ? (tx.highlight || tx.line || tx.gist || "") : [tx.open, tx.line].filter(Boolean).join("\n");
-    const d = await runProbe(offlineApiFor(char.id), stampCtx(char, [card]), { ...LONG_WRITE, voice: true,
+    const d = await stampRun(char, [card], { ...LONG_WRITE, voice: true,
       instruction: "邮票册里你这张" + card.rarity + "「" + (tx.name || "") + "」的卡面要重画，只重写画卡面用的那段分镜，卡上的字不动。这张卡写的那一刻：\n" + String(what).slice(0, 600)
         + (tx.shot ? "\n原来的分镜：" + String(tx.shot).slice(0, 400) + "\n换一种写法，别照抄。" : "")
         + (card.drawErr && /safety|policy|审核|违规|内容|sensitive|reject/i.test(card.drawErr) ? "\n上次画的时候被图像站的审核拒了：画面写得含蓄一点，不写血、伤口、武器、裸露、过于亲密的身体接触这类容易被拦的东西，换成别的方式表达同一个意思。" : "")
