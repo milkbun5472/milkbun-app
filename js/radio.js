@@ -833,8 +833,8 @@
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.75)", marginBottom: 8 } }, tx(q.q)),
         q.opts.map((o, k) => h("button", { key: k, "data-wk": "radioquizopt", "data-on": done && (k === q.ans || k === Number(got)) ? (k === q.ans ? "right" : "wrong") : "0", disabled: done, onClick: () => answerQuiz(ep, x, k),
           className: "w-full active:opacity-70", style: { display: "block", textAlign: "left", minHeight: 40, marginTop: 6, padding: "8px 12px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13.5), color: "#fff",
-            background: done && k === q.ans ? "rgba(120,190,140,.45)" : done && k === Number(got) ? "rgba(200,85,61,.5)" : "rgba(255,255,255,.12)" } }, String.fromCharCode(65 + k) + ". " + tx(o))),
-        done && (ok ? q.right : q.wrong) ? h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.7, color: "#fff" } }, (x.who ? x.who + "：" : "") + tx(ok ? q.right : q.wrong)) : null,
+            background: done && k === q.ans ? "rgba(120,190,140,.45)" : done && k === Number(got) ? "rgba(200,85,61,.5)" : "rgba(255,255,255,.12)" } }, String.fromCharCode(65 + k) + ". ", tx(o))),
+        done && (ok ? q.right : q.wrong) ? h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.7, color: "#fff" } }, x.who ? x.who + "：" : "", tx(ok ? q.right : q.wrong)) : null,
         ep.curId ? h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: fs(11), color: "rgba(255,255,255,.55)" } }, done ? "记进「一起学」那门课了" : "答完会记进「一起学」那门课") : null);
     };
     const host = sg.kind !== "song" ? hostOf(sg.who) : null;

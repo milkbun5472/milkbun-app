@@ -83,7 +83,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const il = K.instruction(Object.assign({}, show, { type: "listen" }), { hosts: [{ name: "A" }], study: "· 日语（N4）：最近的词 雨、傘" });
   assert.ok(/【听力台怎么做】/.test(il) && /日语（N4）/.test(il) && /「原文 \| 中文」/.test(il), "听力台接一起学，原文和中文一行");
   assert.ok(/const speakOf = t =>/.test(RS) && /const runText = \(items, r\) => r\.ks\.map\(k => speakOf\(items\[k\]\.text\)\)/.test(RS), "双语行只念原文");
-  assert.ok(/if \(show\.type === "listen"\) \{ try \{/.test(app) && /x_study_sessions/.test(app), "听力台从一起学取料");
+  assert.ok(/if \(show\.type === "listen" && window\.StudyCore/.test(app) && /radioStudyBrief\(/.test(app), "听力台从一起学取料");
   assert.ok(!/【插播来电】/.test(K.instruction(Object.assign({}, cs, { calls: { on: true, n: 0 } }), { hosts: [{ name: "A" }] })), "一期 0 通就没有来电");
   assert.ok(/不要编成凌晨/.test(K.instruction(Object.assign({}, show, { type: "late" }), { hosts: [{ name: "A" }] })) && !/后半夜/.test(K.TYPES.find(x => x.k === "late").desc), "深夜台几点播就是几点");
   assert.ok(/intimate: show\.type === "late", prose: show\.type === "drama"/.test(app) && /probe\.intimate && !probe\.story/.test(src("js/engine.js")), "深夜台带亲密场景反模板，情景剧场带叙事那份");
