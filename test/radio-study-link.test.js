@@ -35,4 +35,5 @@ assert.ok(/seg\.quiz = \{/.test(radio) && /function answerQuiz/.test(radio) && /
 assert.ok(/radioStudyBrief\(/.test(app) && /_curId: studyCur/.test(app), "radioGen 走 StudyCore 那份料，并把课带回去");
 assert.ok(/window\.radioListenFor = /.test(app) && /radioListenFor\(cur\.id\)/.test(study), "课页一键出一期听力");
 assert.ok(/【这一期往下学新的】/.test(radio) && /"radiolesson"/.test(radio) && /电台里已经讲过的/.test(R("js/study-core.js")), "纯听力往下学新的：接着电台讲过的往下");
+assert.ok(/【上一期《/.test(radio), "下一期能接着上一期来信来电的人");
 console.log("ok");
