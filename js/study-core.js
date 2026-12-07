@@ -125,10 +125,75 @@
     return true;
   }
 
+  // ── 电台听力台 ↔ 一起学（她 2026-12-07「学习台怎么做更多和一起学的联动」「都可以做吧」）──
+  //   ⚠️不另开一本：节目里的题、生词、听过什么，全写回这门课现成的 review_items（艾宾浩斯＋错题本）和 summaries（老师读的「学到哪了」）
+  const RADIO_DAYS = [1, 2, 4, 7, 15, 30], R_DAY = 86400000;
+  function radioCourseFor(curId, hostIds) {
+    const all = loadCurricula().filter(function (c) { return c && c.subject; });
+    if (curId) { const c = all.find(function (x) { return x.id === curId; }); if (c) return c; }
+    const ids = (hostIds || []).map(String);
+    const mine = all.filter(function (c) { return ids.indexOf(String(c.teacher_id || "")) > -1 || (c.character_ids || []).some(function (x) { return ids.indexOf(String(x)) > -1; }); });
+    return (mine.length ? mine : all).slice().sort(function (a, b) { return Number(b.updated_at || 0) - Number(a.updated_at || 0); })[0] || null;
+  }
+  function answerText(x) {
+    if (!x) return "";
+    if (x.type === "choice") { const o = (x.options || []).filter(function (o) { return String(x.answer || "").split(",").indexOf(o.id) > -1; }); return o.map(function (o) { return o.label; }).join("；"); }
+    if (x.type === "true_false") return x.answer === "true" || x.answer === true ? "正确" : "错误";
+    return String(x.answer || "");
+  }
+  // 给节目的料：这门课学什么、最近的词、到期该复习的、错题本里的、最近两节学到哪
+  function radioStudyBrief(curId, hostIds) {
+    const cur = radioCourseFor(curId, hostIds);
+    if (!cur) return { curId: "", text: "" };
+    const ss = loadSessions().filter(function (s) { return s && s.curriculum_id === cur.id; }).sort(function (a, b) { return Number(a.updated_at || a.created_at || 0) - Number(b.updated_at || b.created_at || 0); });
+    const words = ss.flatMap(function (s) { return ((s.outline && s.outline.units) || []).flatMap(function (u) { return u.vocab || []; }); }).slice(-40);
+    const items = ((cur.memory && cur.memory.review_items) || []).filter(function (x) { return x && x.prompt; });
+    const due = dueReviewItems(cur).filter(function (x) { return x.prompt; }).slice(0, 6);
+    const book = items.filter(function (x) { return x.inBook === true && due.indexOf(x) < 0; }).slice(-4);
+    const sums = ((cur.memory && cur.memory.summaries) || []).slice(-2).map(function (x) { return String(x.text || "").slice(0, 300); }).filter(Boolean);
+    const card = function (x) { return "  - key=" + x.key + "｜" + String(x.prompt).slice(0, 120) + "｜答案：" + answerText(x).slice(0, 60); };
+    const lines = ["· 课：" + cur.subject + (cur.level ? "（" + cur.level + "）" : "") + (cur.goal ? "，目标：" + String(cur.goal).slice(0, 80) : "")];
+    if (words.length) lines.push("· 最近的词：" + words.join("、"));
+    if (sums.length) lines.push("· 最近学到哪：\n" + sums.map(function (x) { return "  - " + x; }).join("\n"));
+    if (due.length) lines.push("· 今天到了该复习的（优先拿来出题，出这几道时 quiz.key 原样抄上）：\n" + due.map(card).join("\n"));
+    if (book.length) lines.push("· 错题本里还没过的（可以换个说法再考，同样带 key）：\n" + book.map(card).join("\n"));
+    return { curId: cur.id, text: lines.join("\n") };
+  }
+  // 她在节目里答了一道：有 key 的就推那张卡；没有的新开一张（答错进错题本），跟课上同一条曲线
+  function radioAnswer(curId, q, ok) {
+    const all = loadCurricula(), idx = all.findIndex(function (c) { return c.id === curId; });
+    if (idx < 0 || !q) return null;
+    const cur = all[idx], mem = Object.assign({ summaries: [], review_items: [] }, cur.memory || {});
+    const items = (mem.review_items || []).slice(), now = Date.now();
+    const key = String(q.key || "") && items.some(function (x) { return x && x.key === q.key; }) ? String(q.key) : "radio_" + String(q.id || now);
+    const i = items.findIndex(function (x) { return x && x.key === key; }), old = i >= 0 ? items[i] : null;
+    const oldStage = old && Number.isFinite(Number(old.stage)) ? Number(old.stage) : -1;
+    const stage = ok ? Math.min(RADIO_DAYS.length - 1, oldStage + 1) : -1;
+    const opts = (q.opts || []).map(function (l, k) { return { id: String.fromCharCode(65 + k), label: String(l) }; });
+    const item = Object.assign({}, old || { key: key, pointId: key, type: "choice", prompt: String(q.q || ""), options: opts, answer: String.fromCharCode(65 + (Number(q.ans) || 0)), explanation: String(q.explain || ""), source: "radio" }, {
+      stage: stage, nextReviewAt: ok ? now + RADIO_DAYS[stage] * R_DAY : now + 4 * 3600000, lastResult: ok ? "correct" : "wrong", lastSupport: "none", updatedAt: now,
+      wrongCount: ((old && Number(old.wrongCount)) || 0) + (ok ? 0 : 1), inBook: ok ? (old ? old.inBook : false) : true, bookedAt: ok ? (old && old.bookedAt) || null : (old && old.inBook === true && old.bookedAt) || now });
+    if (i >= 0) items[i] = item; else items.push(item);
+    mem.review_items = items.slice(-120);
+    all[idx] = Object.assign({}, cur, { memory: mem, updated_at: now });
+    saveCurricula(all);
+    return item;
+  }
+  // 这一期听过什么，记进「学到哪了」（老师下节课读得到）；同一期再写就覆盖
+  function radioWriteback(curId, ep) {
+    if (!curId || !ep) return;
+    const qs = (ep.segs || []).filter(function (x) { return x && x.quiz; }), ans = ep.answers || {};
+    const done = qs.filter(function (x) { return ans[x.id] != null; }), right = done.filter(function (x) { return Number(ans[x.id]) === Number(x.quiz.ans); });
+    const wrong = done.filter(function (x) { return Number(ans[x.id]) !== Number(x.quiz.ans); }).map(function (x) { return String(x.quiz.q).slice(0, 40); });
+    const text = "在电台听了一期听力《" + String(ep.title || "") + "》" + (ep.vocab && ep.vocab.length ? "，节目里的词：" + ep.vocab.map(function (v) { return v.w + (v.zh ? "（" + v.zh + "）" : ""); }).join("、") : "") +
+      (qs.length ? "；听力题 " + qs.length + " 道，" + (done.length ? "她答了 " + done.length + " 道、对 " + right.length + " 道" + (wrong.length ? "，错在：" + wrong.join("／") : "") : "她还没答") : "") + "。";
+    pushCurriculumSummary(curId, "radio_" + ep.id, text.slice(0, 600));
+  }
 
   const API = { K_SESS: K_SESS, K_CUR: K_CUR, loadSessions: loadSessions, saveSessions: saveSessions, loadCurricula: loadCurricula, saveCurricula: saveCurricula,
     findCurriculum: findCurriculum, findCurriculumBySubject: findCurriculumBySubject, saveCurriculum: saveCurriculum, pushCurriculumSummary: pushCurriculumSummary,
-    newProgress: newProgress, initSessionProgress: initSessionProgress, migrate: migrate, dueReviewItems: dueReviewItems, studyCoursesOf: studyCoursesOf, setCourseRoom: setCourseRoom };
+    newProgress: newProgress, initSessionProgress: initSessionProgress, migrate: migrate, dueReviewItems: dueReviewItems, studyCoursesOf: studyCoursesOf, setCourseRoom: setCourseRoom,
+    radioCourseFor: radioCourseFor, radioStudyBrief: radioStudyBrief, radioAnswer: radioAnswer, radioWriteback: radioWriteback };
   g.StudyCore = API;
   if (typeof window !== "undefined" && !window.Study) window.Study = Object.assign({}, API);
   if (typeof module === "object" && module.exports) module.exports = API;

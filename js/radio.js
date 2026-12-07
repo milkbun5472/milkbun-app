@@ -114,6 +114,8 @@
       // 听力台（她 2026-12-05「连接一起学那边做听力」）：料是她在一起学里正在学的
       show.type === "listen" ? "【听力台怎么做】这一期是给" + (ctx.userName || "她") + "练听力的。" + (ctx.study ? "她在「一起学」里正在学：\n" + ctx.study + "\n" : "她最近没在「一起学」里开课，就挑一门主持自己会、她可能想学的语言。") +
         "学的是一门外语时：主持用这门外语说，语速比平常慢、句子短、多用最近学的词和句型；每一句单独一行，写成「原文 | 中文」（原文在前，竖线后面是中文意思）。中间隔一阵抛一个听力问题（也写成「原文 | 中文」），下一段先公布答案再往下讲。" +
+        "抛题的那一段 talk 另带 quiz：{q 题目, opts 2 到 4 个选项, ans 对的是第几个（从 0 数）, right 她选对了主持接的一句, wrong 她选错了主持接的一句（顺口讲为什么）, key 出的是上面带 key 的复习题就原样抄、新题不写}；她听的时候能在屏幕上点选项，right／wrong 就是点完以后主持对她说的。整期另交 vocab：[{w 词, zh 中文意思}]，这一期里用到、值得她记的五到十个。" +
+        "主持里有这门课的老师或者一起上课的人，就照课上的关系说话，可以提一两句课上真有过的事（上面「学到哪」里写着的），没写的别编。" +
         "学的不是语言时：用中文把这门课最近学的内容讲成能听的节目，同样中间抛问题、下一段公布。" +
         "来信、来电也用同一门语言、同样「原文 | 中文」一句一行，难度照她的水平；歌挑这门语言的歌，报歌的那一两句顺便讲一个歌词里的词。别讲成语法课，是一档有内容的节目，顺手练听力。" : "",
       show.type === "late" ? "【深夜台怎么做】这是成人节目，听的人都是成年人。「深夜台」只是台名：几点播就是几点，照你知道的此刻时间说，白天播就是白天，不要编成凌晨。尺度该多大就多大，不要含糊其辞、不要写成文艺片。欲望不是一条从轻到重的直线，是好几根互不相干的轴：要掌控还是要被拿主意、是看别人还是想象被看、要陌生的还是要很熟的……主持先想清楚自己在每根轴上偏哪头，这一期的内容就散落在不同的轴上，别全往同一个方向写。来信、来电也是深夜的那种，写信打电话的都是成年人。" : "",
@@ -189,6 +191,14 @@
   const CALL_SCHEMA = "{\"lines\":[{\"who\":\"主持名\",\"text\":\"这一句\"}]}";
   const SCHEMA = "{\"title\":\"这一期的标题\",\"scene\":\"给这一期配图的一幕：这一期里聊到的某个地方、某样东西、某个时刻的画面，一两句话；不要录音间、麦克风、耳机\",\"notes\":[\"留给以后几期的一句\"],\"segs\":[{\"kind\":\"open|talk|song|letter|call|close\",\"who\":\"主持名\",\"text\":\"说出口的话\",\"from\":\"来信署名（letter 才有）\",\"song\":{\"title\":\"歌名\",\"artist\":\"歌手\"},\"lines\":[{\"who\":\"谁\",\"text\":\"这一句\"}]}]}";
 
+  // 写回「一起学」：这一期听过什么进那门课的「学到哪了」；她点了一道题，就推那张复习卡
+  const studyBack = epId => { try { const e = load().eps.find(x => x.id === epId); if (e && e.curId && window.StudyCore) window.StudyCore.radioWriteback(e.curId, e); } catch (err) {} };
+  function answerQuiz(ep, sg, i) {
+    if (!sg || !sg.quiz || (ep.answers || {})[sg.id] != null) return;
+    patchEp(ep.id, e => ({ answers: Object.assign({}, e.answers || {}, { [sg.id]: i }) }));
+    try { if (ep.curId && window.StudyCore) window.StudyCore.radioAnswer(ep.curId, sg.quiz, i === sg.quiz.ans); } catch (err) {}
+    studyBack(ep.id);
+  }
   // 录一期：先落「正在录」，写完把每首歌搜成真曲再回填。离开页面照样录完
   async function record(show, gen, findSong, opt) {
     const id = uid("ep_");
@@ -211,9 +221,17 @@
           seg.text = seg.lines.map(x => x.who + "：" + x.text).join("\n");
           if (!seg.lines.length) continue;
         }
+        // 听力台的题（她 2026-12-07）：能在屏幕上点着答，答完写回「一起学」那门课
+        if (r.quiz && S(r.quiz.q) && Array.isArray(r.quiz.opts) && r.quiz.opts.length >= 2) {
+          const opts = r.quiz.opts.map(x => S(x).slice(0, 120)).filter(Boolean).slice(0, 4), ans = Math.max(0, Math.min(opts.length - 1, parseInt(r.quiz.ans, 10) || 0));
+          if (opts.length >= 2) seg.quiz = { id: seg.id, q: S(r.quiz.q).slice(0, 200), opts, ans, right: S(r.quiz.right).slice(0, 300), wrong: S(r.quiz.wrong).slice(0, 300), key: S(r.quiz.key).slice(0, 80) };
+        }
         if (seg.text || seg.want) segs.push(seg);
       }
-      patchEp(id, () => ({ status: "done", title: S(out.title).slice(0, 40) || "这一期", scene: S(out.scene).slice(0, 200), segs }));
+      const curId = S(out._curId) || (opt && opt.curId) || "";
+      const vocab = (Array.isArray(out.vocab) ? out.vocab : []).map(x => ({ w: S(x && x.w).slice(0, 40), zh: S(x && x.zh).slice(0, 40) })).filter(x => x.w).slice(0, 12);
+      patchEp(id, () => Object.assign({ status: "done", title: S(out.title).slice(0, 40) || "这一期", scene: S(out.scene).slice(0, 200), segs }, curId ? { curId, vocab } : {}));
+      if (curId) studyBack(id);
       const notes = (Array.isArray(out.notes) ? out.notes : []).map(x => S(x).slice(0, 80)).filter(Boolean).slice(0, 3);
       if (notes.length) patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { notes: (x.notes || []).concat(notes).slice(-15) }) : x) }));
       return true;
@@ -237,6 +255,16 @@
     const [, tick] = useState(0);
     useEffect(() => { const on = () => tick(x => x + 1); window.addEventListener("radio-changed", on); return () => window.removeEventListener("radio-changed", on); }, []);
     const [view, setView] = useState({ v: "list" });   // list | edit | show | ep
+    // 从「一起学」课页「出一期听力」进来（她 2026-12-07）：找这门课的听力台，没有就开一档（主持是这门课的老师和一起上课的人），进去直接录
+    useEffect(() => { const en = props.entry; if (!en || !en.curId) return; props.onEntryUsed && props.onEntryUsed();
+      const cur = window.StudyCore && window.StudyCore.findCurriculum(en.curId); if (!cur) return;
+      let sh = load().shows.find(x => x.type === "listen" && x.curId === cur.id);
+      if (!sh) { const hosts = [cur.teacher_id].concat(cur.character_ids || []).filter((id, i, a) => id && a.indexOf(id) === i && chars.some(c => c.id === id)).slice(0, 3);
+        if (!hosts.length) { props.toast && props.toast("这门课还没有老师在，先去电台自己开一档听力台"); return; }
+        sh = { id: uid("sh_"), name: S(cur.subject).slice(0, 14) + "听力台", type: "listen", hosts, listeners: [], curId: cur.id, desc: "", read: DEF_READ, calls: { on: true, who: "both", n: 1, voice: "" } };
+        const made = sh; patch(d => ({ shows: d.shows.concat([made]) })); }
+      setView({ v: "show", id: sh.id, go: en.ts });
+    }, [props.entry && props.entry.ts]);
     const d = load();
     const charOf = id => chars.find(c => c.id === id);
     const back = () => { if (view.v === "ep") { const e = d.eps.find(x => x.id === view.id); setView(view.from === "fav" ? { v: "fav" } : view.from === "home" ? { v: "list" } : e ? { v: "show", id: e.showId } : { v: "list" }); } else if (view.v !== "list") setView({ v: "list" }); else props.onBack && props.onBack(); };
@@ -244,7 +272,7 @@
       h(Head, { zh: title, onBack: back, right, bg: RT.bg, ink: RT.ink }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-14" }, body));
     if (view.v === "sfx") return page("sfx", "音效", h(SfxPage, null));
     if (view.v === "edit") return page("edit", view.id ? "改节目" : "开一档节目", h(ShowEdit, { chars, show: d.shows.find(s => s.id === view.id), onDone: id => setView(id ? { v: "show", id } : { v: "list" }) }));
-    if (view.v === "show") { const show = d.shows.find(s => s.id === view.id); if (show) return page("show", "", h(ShowPage, { show, chars, charOf, props, eps: d.eps.filter(e => e.showId === show.id), onEp: id => setView({ v: "ep", id }) }),
+    if (view.v === "show") { const show = d.shows.find(s => s.id === view.id); if (show) return page("show", "", h(ShowPage, { key: show.id + (view.go || ""), show, chars, charOf, props, autoGo: !!view.go, eps: d.eps.filter(e => e.showId === show.id), onEp: id => setView({ v: "ep", id }) }),
       h("button", { "data-wk": "radioeditbtn", onClick: () => setView({ v: "edit", id: show.id }), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: F_BODY, fontSize: fs(13), color: RT.ink } }, "改")); }
     if (view.v === "ep") { const ep = d.eps.find(e => e.id === view.id), show = ep && d.shows.find(s => s.id === ep.showId); if (ep && show) return h(EpPage, { key: ep.id + "@" + (view.at || 0), ep, show, charOf, props, onBack: back, at: view.at }); }
     if (view.v === "fav") return h(FavPage, { d, charOf, props, tab0: view.tab, onBack: back, onEp: (id, at) => setView({ v: "ep", id, at, from: "fav" }) });
@@ -432,6 +460,13 @@
       h("div", { className: "flex flex-wrap", style: { gap: "4px 18px", marginTop: 8 } }, TYPES.map(ty => h("button", { key: ty.k, "data-wk": "radiotype", "data-on": f.type === ty.k ? "1" : "0", onClick: () => set({ type: ty.k }), className: "active:opacity-60",
         style: { padding: "6px 2px", fontFamily: F_BODY, fontSize: fs(13.5), color: f.type === ty.k ? RT.ink : RT.fog, borderBottom: "2px solid " + (f.type === ty.k ? RT.amber : "transparent") } }, ty.zh))),
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 8, lineHeight: 1.6 } }, f.type === "custom" ? "在下面写这档节目是干什么的、什么调调" : typeOf(f).desc),
+      // 听力台绑哪门课（她 2026-12-07）：绑了就照那门课出题、写回那门课；「自动」＝主持在场的、最近的那门。挑了课且还没选主持，就把那门课的老师和同学放上去
+      f.type === "listen" ? (() => { const curs = ((window.StudyCore && window.StudyCore.loadCurricula()) || []).filter(c => c && c.subject);
+        if (!curs.length) return h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 6 } }, "「一起学」里还没开课；开了课，这里能挑一门来练。");
+        const pick = c => set(c ? Object.assign({ curId: c.id }, f.hosts.length ? {} : { hosts: [c.teacher_id].concat(c.character_ids || []).filter((id, i, a) => id && a.indexOf(id) === i && chars.some(x => x.id === id)).slice(0, 3) }) : { curId: "" });
+        return h("div", { "data-wk": "radiocourse", className: "flex flex-wrap", style: { gap: "4px 16px", marginTop: 8 } },
+          [null].concat(curs).map(c => h("button", { key: c ? c.id : "auto", "data-on": (c ? f.curId === c.id : !f.curId) ? "1" : "0", onClick: () => pick(c), className: "active:opacity-60",
+            style: { padding: "5px 2px", fontFamily: F_BODY, fontSize: fs(13), color: (c ? f.curId === c.id : !f.curId) ? RT.ink : RT.fog, borderBottom: "2px solid " + ((c ? f.curId === c.id : !f.curId) ? RT.amber : "transparent") } }, c ? c.subject : "自动挑一门"))); })() : null,
       h("textarea", { "data-wk": "radiodesc", value: f.desc, rows: 3, onChange: e => { set({ desc: e.target.value.slice(0, 2000) }); if (typeof fitTextarea === "function") fitTextarea(e.target, 240); },
         placeholder: f.type === "custom" ? "比如：两个人假装在开美食节目，其实一直在吵架" : "还想加点什么（可空）",
         style: Object.assign({}, field, { marginTop: 8, lineHeight: 1.7, resize: "none" }) }),
@@ -549,7 +584,7 @@
   // ── 一档节目：大台标、主持和收听、投信、录一期、往期 ──
   // 删一期（她 2026-12-06「往期能不能删掉」）：连收藏里指着这一期、这一期某一段的那几格一起拿掉；节目自己和别的期不动
   const delEp = id => patch(d => { const f = favOf(d); return { eps: d.eps.filter(e => e.id !== id), fav: Object.assign({}, f, { eps: f.eps.filter(x => x !== id), segs: f.segs.filter(x => x.split("|")[0] !== id) }) }; });
-  function ShowPage({ show, chars, charOf, props, eps, onEp }) {
+  function ShowPage({ show, chars, charOf, props, eps, onEp, autoGo }) {
     const [sureDel, setSureDel] = useState("");
     const [mail, setMail] = useState("");
     const [busy, setBusy] = useState(false), [drawing, setDrawing] = useState(false), [mode, setMode] = useState("normal"), [req, setReq] = useState({ title: "", artist: "" }), [visit, setVisit] = useState({ showId: "", how: "guest" });
@@ -571,6 +606,7 @@
       setBusy(false);
       if (ok) { const e = load().eps.find(x => x.showId === show.id); if (e) onEp(e.id); } else if (props.toast) props.toast("这一期没录成，再点一次");
     };
+    useEffect(() => { if (autoGo) go(); }, []);
     const draw = () => { if (drawing) return; setDrawing(true); drawShow(show, hs).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawing(false)); };
     const people = (zh, list) => list.length ? h("div", { className: "flex items-center", style: { gap: 10, marginTop: 10 } },
       h("span", { style: { width: 30, fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog } }, zh),
@@ -790,6 +826,17 @@
     if (ep.status === "rec") return shell(h("div", { style: { padding: "90px 20px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.7)" } }, "正在录这一期…"));
     if (ep.status === "fail") return shell(h("div", { style: { padding: "80px 20px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.7)", lineHeight: 2 } }, "这一期没录成。", h("br"), ep.err || ""));
     const sg = segs[cur] || {};
+    // 听力题（她 2026-12-07）：点一个选项，主持接一句；对错写回「一起学」那门课的复习卡、答错进错题本
+    const quizBox = x => { const q = x && x.quiz; if (!q) return null;
+      const got = (ep.answers || {})[x.id], done = got != null, ok = done && Number(got) === q.ans;
+      return h("div", { "data-wk": "radioquiz", "data-done": done ? (ok ? "right" : "wrong") : "", onClick: e => e.stopPropagation(), style: { width: "100%", marginTop: 16, textAlign: "left" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.75)", marginBottom: 8 } }, tx(q.q)),
+        q.opts.map((o, k) => h("button", { key: k, "data-wk": "radioquizopt", "data-on": done && (k === q.ans || k === Number(got)) ? (k === q.ans ? "right" : "wrong") : "0", disabled: done, onClick: () => answerQuiz(ep, x, k),
+          className: "w-full active:opacity-70", style: { display: "block", textAlign: "left", minHeight: 40, marginTop: 6, padding: "8px 12px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13.5), color: "#fff",
+            background: done && k === q.ans ? "rgba(120,190,140,.45)" : done && k === Number(got) ? "rgba(200,85,61,.5)" : "rgba(255,255,255,.12)" } }, String.fromCharCode(65 + k) + ". " + tx(o))),
+        done && (ok ? q.right : q.wrong) ? h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.7, color: "#fff" } }, (x.who ? x.who + "：" : "") + tx(ok ? q.right : q.wrong)) : null,
+        ep.curId ? h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: fs(11), color: "rgba(255,255,255,.55)" } }, done ? "记进「一起学」那门课了" : "答完会记进「一起学」那门课") : null);
+    };
     const host = sg.kind !== "song" ? hostOf(sg.who) : null;
     const playing = auto || !!(tp.play && String(tp.play.k).indexOf("rd" + cur + "_") === 0);
     const parts = sg.kind === "letter" ? String(sg.text || "").split(/\n?——\n?/) : [sg.text || ""];
@@ -857,16 +904,17 @@
               x.kind === "song" ? (x.song ? x.song.title + (x.song.artist ? " · " + x.song.artist : "") : (x.want ? x.want.title + "（没搜到）" : "")) : tx(String(x.text || "").replace(/\n?——\n?/, " "))))),
           h("button", { "data-wk": "radiofavseg", "data-on": favSeg(ep.id, x.id) ? "1" : "0", onClick: () => flipFav("segs", ep.id + "|" + x.id), "aria-label": "收藏这一段", className: "active:opacity-60", style: { flexShrink: 0, width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", color: favSeg(ep.id, x.id) ? "#f2c76b" : "rgba(255,255,255,.35)" } }, IcStar(16, favSeg(ep.id, x.id))))))
       : full ? h("div", { ref: fullRef, "data-wk": "radiofull", className: "flex-1 overflow-y-auto", style: { minHeight: 0, padding: "14px 26px 8px", textShadow: useImg ? "0 1px 6px rgba(0,0,0,.6)" : "none" } },
-        segs.map((x, i) => h("button", { key: x.id || i, "data-wk": "radiofullseg", "data-cur": cur === i ? "1" : "0", onClick: () => playFrom(i), className: "w-full active:opacity-70",
+        segs.map((x, i) => h(React.Fragment, { key: x.id || i }, h("button", { "data-wk": "radiofullseg", "data-cur": cur === i ? "1" : "0", onClick: () => playFrom(i), className: "w-full active:opacity-70",
           style: { display: "block", textAlign: "left", padding: "10px 0 10px 12px", borderLeft: "2px solid " + (cur === i ? "#fff" : "transparent"), opacity: cur === i ? 1 : .55, transition: "opacity .3s" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.65)", marginBottom: 3 } },
             x.kind === "song" ? "歌" : x.kind === "call" ? "来电 · " + (x.from || "陌生人") : x.kind === "letter" ? "来信 · " + (x.from || "匿名") : (x.who || "主持")),
           x.kind === "song" ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.75 } }, (x.song ? x.song.title + (x.song.artist ? " · " + x.song.artist : "") : x.want ? x.want.title + "（没搜到）" : "") + "")
             : tapLines(i, x, 15.5) || (x.kind === "call" ? (x.lines || []).map((ln, k) => h("div", { key: k, style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.75, marginBottom: 4 } }, h("span", { style: { color: "rgba(255,255,255,.6)", marginRight: 6 } }, ln.who), tx(ln.text)))
             : h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, tx(String(x.text || "").replace(/\n?——\n?/, "\n")))),
-          x.kind === "song" && x.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, marginTop: 4 } }, tx(x.text)) : null)))
+          x.kind === "song" && x.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, marginTop: 4 } }, tx(x.text)) : null), x.quiz ? h("div", { style: { paddingLeft: 12, marginBottom: 8 } }, quizBox(x)) : null)))
       : h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), className: "flex-1 flex flex-col", style: { minHeight: 0, overflowY: "auto", padding: "20px 30px 8px", background: "transparent", justifyContent: flip ? "flex-start" : "center", textAlign: "left" } },
         flip ? back : face),
+      sg.quiz ? h("div", { style: { flexShrink: 0, padding: "0 30px" } }, quizBox(sg)) : null,
       h("div", { style: { padding: "6px 22px 0", textAlign: "center" } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), fontWeight: 600 } }, label),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.6)", marginTop: 4 } }, "第 " + (cur + 1) + " / " + segs.length + " 段" + (canTts ? "" : " · 没配语音，只出字"))),

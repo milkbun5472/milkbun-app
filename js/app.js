@@ -1429,6 +1429,9 @@ function App() {
   const [gardenEntryWorld, setGardenEntryWorld] = useState(null);
   const [gardenDayCharId, setGardenDayCharId] = useState("");
   const [studyEntry, setStudyEntry] = useState(null);
+  // 课页「出一期听力」（她 2026-12-07）：带着那门课进电台，电台那头开好（或找到）这门课的听力台、直接录一期
+  const [radioEntry, setRadioEntry] = useState(null);
+  useEffect(() => { window.radioListenFor = curId => { setRadioEntry({ curId, ts: Date.now() }); setScreen("radio"); }; return () => { if (window.radioListenFor) delete window.radioListenFor; }; }, []);
   const [readEntry, setReadEntry] = useState(null);   // 从房间那张「接着读」卡进来时带的落点
   const [gameEntry, setGameEntry] = useState(null);
   // 带着某一间房进屋只有这一处机制：先把要落的那间记在 ref 上，再换角色——
@@ -35169,14 +35172,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const guests = ex.visit ? (ex.visit.ids || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean) : [];
     const all = hosts.concat(listeners).concat(guests.filter(g => !hosts.some(x => x.id === g.id)));
     const visit = ex.visit && guests.length ? Object.assign({}, ex.visit, { who: guests.map(c => c.name), brief: guests.map((c, i) => charPublicBrief(c, i, all)).join("\n\n") }) : null;
-    // 听力台：她在「一起学」里正在学什么（科目、水平、最近两节的词）。主持在场的课优先，没有就拿最近的
-    let study = "";
-    if (show.type === "listen") { try {
-      const ss = (loadJSON("x_study_sessions", []) || []).filter(x => x && x.subject);
-      const mine = ss.filter(x => (x.character_ids || []).some(id => hosts.some(c => c.id === id)));
-      const pick = (mine.length ? mine : ss).slice().sort((a, b) => (b.updated_at || b.created_at || 0) - (a.updated_at || a.created_at || 0)).slice(0, 2);
-      study = pick.map(x => { const words = ((x.outline && x.outline.units) || []).flatMap(u => u.vocab || []).slice(-40);
-        return "· " + x.subject + (x.level ? "（" + x.level + "）" : "") + (words.length ? "：最近的词 " + words.join("、") : ""); }).join("\n");
+    // 听力台：她在「一起学」里正在学什么——绑了课就是那门，没绑就挑主持在场的、最近的那门（StudyCore.radioStudyBrief：词、到期该复习的、错题本、学到哪）
+    let study = "", studyCur = "";
+    if (show.type === "listen" && window.StudyCore && window.StudyCore.radioStudyBrief) { try {
+      const b = window.StudyCore.radioStudyBrief(ex.curId || show.curId, hosts.map(c => c.id)); study = b.text; studyCur = b.curId;
     } catch (e) {} }
     const ins = instruction(show, Object.assign({ userName: userName(profile), hosts, study,
       hostBrief: hosts.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
@@ -35209,7 +35208,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 整段私聊不带（她 2026-12-05「只有一个人也不要带那么多」），每人那几句走 castVoiceLines
     // 世界书读「故事创作」那一章（她 2026-12-06「在世界书里面的分类选一种把电台别册加进去」）：盖了「创」的条目——
     //   绑在主持身上的和谁都能用的——照这一期在聊什么翻出来；聊天那一章的不进
-    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), { ...ctxFor(hosts[0], { queryText: topic, loreScope: "creative", loreText: topic }), recentChat: "" }, { voice: true, intimate: show.type === "late", prose: show.type === "drama", tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins + castVoiceLines(all, true) + showExtra, schemaHint: window.RadioKit.SCHEMA });
+    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), { ...ctxFor(hosts[0], { queryText: topic, loreScope: "creative", loreText: topic }), recentChat: "" }, { voice: true, intimate: show.type === "late", prose: show.type === "drama", tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins + castVoiceLines(all, true) + showExtra, schemaHint: window.RadioKit.SCHEMA }).then(out => (studyCur && out && typeof out === "object" ? Object.assign(out, { _curId: studyCur }) : out));
   };
   // 定时开播（她 2026-12-05）：设了时间的节目，到点自己录一期，第一位主持在私聊里说一声。总闸在 设置 → 谁会自己动 →「电台定时开播」
   const radioSchedBusyRef = useRef(false);
@@ -41507,6 +41506,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onToMoments: z => { if (!z || !z.title) return; setMomCardDraft({ zy: z }); setMsgTab("moments"); setScreen("messages"); },
     onShare: (c, z) => { if (!c) return; pChat(c.id, p => [...p, { role: "user", kind: "zyshare", content: "〔转来一张照影结果〕" + z.who + " 做「" + z.testName + "」测出「" + z.title + "」" + (z.line && z.line !== z.title ? "：" + z.line : ""), ts: Date.now(), zy: z }]); openChatById(c.id); }
   });else if (screen === "radio") body = h(window.RadioApp, {
+    entry: radioEntry, onEntryUsed: () => setRadioEntry(null),
     // 电台（她 2026-12-05）：写节目、搜歌、她打进来都在 radioGen / radioFindSong / radioCallIn（定时开播也用这几个）
     characters: liveChars,
     toast: toast,
