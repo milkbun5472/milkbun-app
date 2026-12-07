@@ -213,3 +213,23 @@ test("阅读：同一本书只出现一次（群友 2026-12-07「3 本不同阅�
   const first = R.phoneMergeShelves(null, { shelves: [{ name: "甲", books: [{ title: "人间失格" }, { title: "人间失格 " }] }] }, NOW);
   assert.equal(first.shelves[0].books.length, 1, "第一次生成自己写重了也去掉");
 });
+
+test("每一栏按自己的钥匙认同一个东西（她 2026-12-07「认真过一遍」）", () => {
+  const R = new Function(phoneSrc + "; return { phoneMergeSaved, PHONE_IDENT, PHONE_GROW, PHONE_RETIRE };")();
+  // 表里每一栏都真在累积层里（写错栏名＝等于没写）
+  Object.keys(R.PHONE_IDENT).forEach(app => Object.keys(R.PHONE_IDENT[app]).forEach(f => assert.ok(R.PHONE_GROW[app] && f in R.PHONE_GROW[app], app + "." + f + " 不在累积层")));
+  // 同一个视频换个时刻又写一遍：一条
+  const b = R.phoneMergeSaved("bili", { items: [{ title: "【猫】睡着了", time: "3天前", note: "旧" }] }, { items: [{ title: "猫 睡着了", time: "昨天" }] }, NOW);
+  assert.equal(b.items.length, 1); assert.equal(b.items[0].note, "旧", "新的没写的栏不抹旧的");
+  // 想买的、搜索、公众号文章、账本、邮件：同样
+  assert.equal(R.phoneMergeSaved("shopping", { wish: [{ title: "耳机", why: "a" }] }, { wish: [{ title: "耳机", why: "b" }] }, NOW).wish.length, 1);
+  assert.equal(R.phoneMergeSaved("browser", { searches: [{ q: "怎么哄人", time: "周一" }] }, { searches: [{ q: "怎么哄人？", time: "今天" }] }, NOW).searches.length, 1);
+  assert.equal(R.phoneMergeSaved("tally", { debts: [{ who: "她", title: "一顿饭" }] }, { debts: [{ who: "她", title: "一顿饭", note: "x" }, { who: "老周", title: "一顿饭" }] }, NOW).debts.length, 2, "账本按跟谁＋哪一笔认");
+  assert.equal(R.phoneMergeSaved("mail", { inbox: [{ subject: "面试通知", from: "HR", time: "周一" }] }, { inbox: [{ subject: "面试通知", from: "HR", time: "周二" }] }, NOW).inbox.length, 1);
+  // 真会重复发生的流水不碰：同一个人打两次电话是两条
+  const c = R.phoneMergeSaved("calls", { calls: [{ name: "妈", type: "in", time: "周一 10:00" }] }, { calls: [{ name: "妈", type: "in", time: "周三 21:00" }] }, NOW);
+  assert.equal(c.calls.length, 2, "通话记录同一个人两次还是两条");
+  // ♻️ 那些栏一轮里自己写重了：连时刻一字不差的只留一条
+  const m = R.phoneMergeSaved("music", null, { playlists: [{ name: "夜车", n: 12 }, { name: "夜车", n: 12 }, { name: "夜车2", n: 3 }] }, NOW);
+  assert.equal(m.playlists.length, 2, "同一轮写重的去掉");
+});

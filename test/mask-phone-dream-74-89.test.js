@@ -7,7 +7,7 @@ const dream = fs.readFileSync(path.join(__dirname, "..", "js", "dream.js"), "utf
 test("查手机：手机页和真聊天那份都认 TA 的那张面具", () => {
   assert.match(app, /profile: selPhone \? profileFor\(selPhone\) : profile,/);
   const i = app.indexOf("const phoneWechatActual = char => {");
-  assert.match(app.slice(i, i + 200), /const meName = userName\(profileFor\(char\.id\)\);/);
+  assert.match(app.slice(i, i + 200), /const meProf = profileFor\(char\.id\) \|\| profile, meName = userName\(meProf\);/);
 });
 test("梦境：做梦那个人认哪张面具，梦里的「你」就是哪张", () => {
   assert.match(app, /profileFor: profileFor,/);

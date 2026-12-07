@@ -674,6 +674,28 @@ function phoneDropEchoes(data, schemaHint) {
 let PHONE_CLOCK_SHIFT = 0;
 function phoneClockShift(ms) { PHONE_CLOCK_SHIFT = Number(ms) || 0; }
 const phoneRowAge = x => x._rt != null ? x._rt : x._ts;
+// ── 每一栏「同一个东西」怎么认（群友 2026-12-07「3 本不同阅读记录的人间失格」，她：「认真过一遍」）──
+// 累积层原来只有名册按名字认，别的都按「名字＋时刻」认：同一个视频、同一篇文章、同一条想买的，
+//   这一轮时间写得不一样（或者换了「看到哪儿」），就又攒一条。这里一栏一栏写清：
+//   · 写在表里的：按这把钥匙认，同一个东西只留一条，新的赢、空栏不抹旧的
+//   · 不写的：真会重复发生的流水（通话记录、订单、外卖单、就诊、相册、剪贴板），照旧按名字＋时刻——同一个人打两次电话本来就是两条
+//   取不出钥匙的行退回原来那把钥匙，宁可多留一条也不吞掉别人
+const _pk = (...vs) => vs.map(v => phoneNameNorm(v)).join("|").replace(/^\|+|\|+$/g, "");
+const _pkAll = x => { if (!x || typeof x !== "object") return ""; const ks = Object.keys(x).filter(k => k[0] !== "_" && PHONE_TIME_FIELDS.indexOf(k) < 0 && typeof x[k] === "string").sort();
+  return ks.map(k => phoneNameNorm(x[k])).filter(Boolean).join("|"); };
+const PHONE_IDENT = {
+  wechat: { chats: x => _pk(x.name), contacts: x => _pk(x.name), moments: x => _pk(x.content), "me.accounts": x => _pk(x.title) },
+  _wechatRest: { moments: x => _pk(x.content), "me.accounts": x => _pk(x.title) },
+  calls: { sms: _pkAll, voicemail: _pkAll },
+  browser: { searches: x => _pk(x.q), private: x => _pk(x.title) },
+  shopping: { wish: x => _pk(x.title), viewed: x => _pk(x.title), shops: x => _pk(x.name || x.shop), gifts: x => _pk(x.title, x.who) },
+  takeout: { shops: x => _pk(x.name || x.shop), wish: x => _pk(x.title) },
+  liked: { items: x => _pk(x.title), mine: x => _pk(x.title) },
+  bili: { items: x => _pk(x.title) },
+  latenight: { items: x => _pk(x.title) },
+  mail: { inbox: x => _pk(x.subject, x.from), sent: x => _pk(x.subject, x.to) },
+  tally: { debts: x => _pk(x.who, x.title), policies: x => _pk(x.who, x.name), statements: x => _pk(x.who, x.text), treasures: x => _pk(x.who, x.title), appraisals: x => _pk(x.q) }
+};
 function phoneGrowList(fresh, old, cap, nowTs, byName) {
   const A = a => Array.isArray(a) ? a : [];
   const now = nowTs || Date.now();
@@ -691,7 +713,8 @@ function phoneGrowList(fresh, old, cap, nowTs, byName) {
     if (shift && i < nFresh && frozen && typeof frozen === "object" && frozen._ts != null && frozen._rt == null) frozen = { ...frozen, _rt: frozen._ts - shift };
     // ⚠️取不出名字的行不能一律记成 "@"——那样它们会全部塌成一条。
     // 认不出名字就退回原来那把钥匙（名字＋时刻），宁可多留一条也不能吞掉别人。
-    const nm = byName ? phoneNameNorm(phoneRowName(frozen)) : "";
+    // byName：true＝按名字认（名册）；函数＝这一栏自己的钥匙（PHONE_IDENT）
+    let nm = ""; try { nm = typeof byName === "function" ? (frozen && typeof frozen === "object" ? byName(frozen) : "") : byName ? phoneNameNorm(phoneRowName(frozen)) : ""; } catch (e) { nm = ""; }
     const k = nm ? ("@" + nm) : phoneRowKey(frozen);
     if (seen[k]) {
       const keep = out[at[k]];
@@ -945,7 +968,7 @@ function phoneGrowMerge(appKey, oldData, newData, nowTs) {
     // 便签：写下的就不改了（她 2026-11-24 选 A「写得挺好的一刷新都变了」）——同名的留旧的那份，这一轮只往上加新的；
     //   不收他的 retired，满了按上限把最旧的挤出去
     const _noteLock = appKey === "notes" && field === "items";
-    let list = _noteLock ? phoneGrowList(old, fresh, conf[field], now, true) : phoneGrowList(fresh, old, conf[field], now, !!(roster && roster[field]));
+    let list = _noteLock ? phoneGrowList(old, fresh, conf[field], now, true) : phoneGrowList(fresh, old, conf[field], now, (roster && roster[field]) ? true : ((PHONE_IDENT[appKey] || {})[field] || false));
     // 墓碑：模型显式说这几个已经不在名单上了
     const gone = _noteLock ? [] : (Array.isArray(retired[field]) ? retired[field] : []).map(phoneNameNorm).filter(Boolean);
     if (gone.length) list = list.filter(x => gone.indexOf(phoneNameNorm(phoneRowName(x))) < 0);
@@ -1026,12 +1049,28 @@ function phoneWatchDraftBlock(appKey, known, nowTs) {
     + "你这一轮写的别的东西要和它们对得上（同一件东西别再写一遍）。";
 }
 // 存进去的那一份：新生成的 + 沿用的身份 + 并进来的日志 + TA自己刷出来的那几行
+// 一轮里自己写重了（♻️ 那些每次照实重写的栏也一样：开着的标签页、购物车、歌单、日程……）：
+//   两行连时刻在内一个字不差（标点、空白不算），就只留第一行——时刻不同的流水（同一个人打了两次）不碰。只看这一层和下一层的数组，不碰有自己规矩的相册、剪贴板
+function phoneDropSameRows(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return data;
+  const dedupe = arr => { const seen = {}; let cut = false;
+    const out = arr.filter(x => { if (!x || typeof x !== "object" || Array.isArray(x)) return true; const k = Object.keys(x).filter(k2 => k2[0] !== "_" && typeof x[k2] === "string").sort().map(k2 => phoneNameNorm(x[k2])).join("|") + "#" + Object.keys(x).filter(k2 => k2[0] !== "_" && x[k2] && typeof x[k2] === "object").map(k2 => JSON.stringify(x[k2])).join("");
+      if (!k || k === "#") return true; if (seen[k]) { cut = true; return false; } seen[k] = 1; return true; });
+    return cut ? out : arr; };
+  let out = data;
+  Object.keys(data).forEach(k => { const v = data[k];
+    if (Array.isArray(v)) { const d = dedupe(v); if (d !== v) out = out === data ? { ...data, [k]: d } : Object.assign(out, { [k]: d }); }
+    else if (v && typeof v === "object" && k[0] !== "_") { let inner = v; Object.keys(v).forEach(k2 => { if (Array.isArray(v[k2])) { const d = dedupe(v[k2]); if (d !== v[k2]) inner = inner === v ? { ...v, [k2]: d } : Object.assign(inner, { [k2]: d }); } });
+      if (inner !== v) out = out === data ? { ...data, [k]: inner } : Object.assign(out, { [k]: inner }); } });
+  return out;
+}
 function phoneMergeSaved(appKey, oldData, newData, nowTs) {
   // 顺序：🔒 硬钉死盖回来 → 🌱 缓慢演化收口 → 📚 日志并进来 → 走乙留住TA做过的。
   // 剩下没登记的一律 ♻️ 照实重写。
   // ⚠️走乙排在最后：它要盖的正是 ♻️ 那一步的结果，排在前面会被随后的重写抹掉。
-  return phoneWatchKeep(appKey, oldData, phoneGrowMerge(appKey, oldData,
+  const merged = phoneWatchKeep(appKey, oldData, phoneGrowMerge(appKey, oldData,
     phoneEvolveMerge(appKey, oldData, phoneKeepIdentity(appKey, oldData, newData)), nowTs), nowTs);
+  return appKey === "album" || appKey === "clipboard" ? merged : phoneDropSameRows(merged);
 }
 // 名册发回去。跟 phoneSelfAvoidBlock 说的是相反的话：
 // 日志那些「别再写一遍」，名册这些「还在的请照抄回来」。
@@ -2042,4 +2081,4 @@ if (typeof window !== "undefined") window.PhoneKit = {
   resetApp: phoneResetApp, archDropApp: phoneArchDropApp, resetStored: phoneResetStored,
   langBlock: phoneLangBlock, LANG_MODES: PHONE_LANG_MODES, LANG_ZH: PHONE_LANG_ZH
 };
-if (typeof module === "object" && module.exports) module.exports = { phoneResetStored, phoneResetApp, phoneArchDropApp, PHONE_LANG_MODES, PHONE_LANG_ZH, phoneLangBlock, PHONE_ACTION_WIDGETS, phoneTa, charTa, phoneProbeSpec, phoneOwnOnlyBlock, phoneKeptLine, phoneNameKeys, phoneSamePerson, phoneDropDupWechat, phoneDropEchoes, phoneGrowList, phoneClockShift, phoneChatWhen, phoneVisitHint, phoneGateVisits, phonePhotoSig, PHONE_VISIT_GAP_DAYS, phoneMergeShelves, phoneDedupeBooks, phoneApplyBookUpdates, phoneGrowMerge, PHONE_RETIRE, PHONE_GROW, PHONE_WATCH_KEEP, PHONE_WATCH_KEEP_DAYS, phoneWatchKeep, phoneWatchDraftBlock, phoneMergeSaved, WATCH_BUY_APPS };
+if (typeof module === "object" && module.exports) module.exports = { phoneResetStored, phoneResetApp, phoneArchDropApp, PHONE_LANG_MODES, PHONE_LANG_ZH, phoneLangBlock, PHONE_ACTION_WIDGETS, phoneTa, charTa, phoneProbeSpec, phoneOwnOnlyBlock, phoneKeptLine, phoneNameKeys, phoneSamePerson, phoneDropDupWechat, phoneDropEchoes, phoneGrowList, phoneClockShift, phoneChatWhen, phoneVisitHint, phoneGateVisits, phonePhotoSig, PHONE_VISIT_GAP_DAYS, phoneMergeShelves, phoneDedupeBooks, PHONE_IDENT, phoneDropSameRows, phoneApplyBookUpdates, phoneGrowMerge, PHONE_RETIRE, PHONE_GROW, PHONE_WATCH_KEEP, PHONE_WATCH_KEEP_DAYS, phoneWatchKeep, phoneWatchDraftBlock, phoneMergeSaved, WATCH_BUY_APPS };
