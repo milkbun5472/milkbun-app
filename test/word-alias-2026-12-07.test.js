@@ -10,7 +10,7 @@ const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
 
 // 两头都钉代码：函数名和常量名，不钉注释、不钉中文文案
 const h0 = app.indexOf("const _hasWord = p =>");
-const a0 = app.indexOf("const _alias = [", h0);
+const a0 = app.indexOf("const _notWord = ", h0);
 const a1 = app.indexOf("if (_alias) { parsed.word = parsed[_alias]; delete parsed[_alias]; }", a0);
 assert.ok(h0 > 0 && a0 > h0 && a1 > a0, "抠不出别名那一段");
 const hasWordLine = app.slice(h0, app.indexOf("\n", h0));
@@ -25,8 +25,8 @@ test("换了个名字交话：搬进 word，别的格一个不动（她 2026-12-
   assert.deepEqual(p.mood, { label: "好笑" });
 });
 
-test("认得出的几个常见别名；一句话的写法也认", () => {
-  ["messages", "msgs", "lines", "say", "reply", "words", "dialogue"].forEach(k => {
+test("不靠单子认：一串全是字符串的数组就是这一轮的话（第一回叫 messages，第二回就叫 replies）", () => {
+  ["messages", "msgs", "lines", "says", "replies", "dialogue", "utterances", "台词", "chat_lines"].forEach(k => {
     const p = run({ [k]: ["一句"] });
     assert.deepEqual(p.word, ["一句"], k + " 没认出来");
   });
@@ -39,9 +39,21 @@ test("word 已经有话时一个字都不碰（别名不许盖掉真货）", () 
   assert.deepEqual(p.messages, ["别名里的"]);
 });
 
-test("空的别名不算数，免得把空数组当成「有话」把兜底闸顶掉", () => {
+test("空的不算数，免得把空数组当成「有话」把兜底闸顶掉", () => {
   const p = run({ messages: [], msgs: ["  "], emote: "害羞" });
   assert.equal(p.word, undefined);
+});
+
+test("图、链接、标签、记忆这类一串字符串不许当话发", () => {
+  ["images", "imgUrls", "tags", "keywords", "memories", "notes"].forEach(k => {
+    assert.equal(run({ [k]: ["xxx", "yyy"] }).word, undefined, k + " 被当成话发出去了");
+  });
+  // 协议自己那几格也不许被当成话
+  ["voice", "quote", "impression"].forEach(k => assert.equal(run({ [k]: ["一句"] }).word, undefined, k));
+});
+
+test("一串对象不算话（别把结构化那几格拍扁成 [object Object]）", () => {
+  assert.equal(run({ impression: [{ k: "v" }], items: [{ a: 1 }] }).word, undefined);
 });
 
 test("「这一轮有没有话」只写一处：下面从 JSON 外头捞正文那道闸也问它", () => {

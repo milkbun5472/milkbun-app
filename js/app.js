@@ -15259,8 +15259,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   六句话、心声、心情全都写对了，只因为装话的那一格不叫 word，整轮被判成「没回上来」——那一枪照样计费。
       //   只在 word 真空着的时候认这几个常见别名，认到就搬进 word；模型填对的别的格一个都不碰，也不猜没写的格。
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && !_hasWord(parsed)) {
-        const _alias = ["messages", "message", "msgs", "msg", "words", "lines", "say", "says", "reply", "replies", "dialogue", "dialogues", "utterances"]
-          .find(k => Array.isArray(parsed[k]) ? parsed[k].some(w => typeof w === "string" && w.trim()) : typeof parsed[k] === "string" && parsed[k].trim());
+        // 不列「它可能叫什么」的单子：列多少都有想不到的那个（第一回是 messages，第二回就成了 replies）。
+        //   反过来写——word 空着的时候，整包里【一串全是字符串的数组】就是这一轮的话，除非那一格是别的协议格。
+        const _notWord = /^(word|voice|mood|thought|action|wearing|affinityDelta|emote|emoji|sticker|quote|silent|whisper|photo|selfie|impression|impressionChecked|moment|recall|transfer|redPacket|gift|takeout|location|toy|call)$/i;
+        // 图、链接、标签、记忆这类本来就是一串字符串，拿它们当话发出去比不发还糟
+        const _notTalk = /(img|image|photo|pic|url|link|tag|keyword|memor|lore|note|todo|plan)/i;
+        let _alias = Object.keys(parsed).find(k => !_notWord.test(k) && !_notTalk.test(k)
+          && Array.isArray(parsed[k]) && parsed[k].length && parsed[k].every(w => typeof w === "string") && parsed[k].some(w => w.trim()));
+        if (!_alias) _alias = ["reply", "message", "say", "line", "text"].find(k => typeof parsed[k] === "string" && parsed[k].trim());
         if (_alias) { parsed.word = parsed[_alias]; delete parsed[_alias]; }
       }
       // JSON 里只交了表情包之类、话写在 JSON 外面（群里 2026-10-22：「{"emote":"看你编"}……？你脑子被门夹了？」——
