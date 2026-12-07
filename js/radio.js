@@ -994,7 +994,7 @@
     const label = sg.kind === "song" ? (sg.dedic ? "点歌 · " + sg.dedic.from + (sg.dedic.to ? " 点给 " + sg.dedic.to : "") : "正在放") : sg.kind === "letter" ? (sg.sub ? "投稿 · " : "来信 · ") + (sg.from || "匿名") : sg.kind === "call" ? "来电 · " + (sg.from || "陌生人") + (cit && cit.sp && cit.tel ? "" : cit && cit.sp ? " · " + cit.sp.name + " 接" : "") : (sg.who || "主持");
     // 正面：没框，台词直接在屏幕上（她 2026-12-05「去掉外面的框」）。铺了背景图就不再放头像；没图时是说话那位的头像（放歌时是歌的封面）
     const face = h("div", { className: "w-full flex flex-col items-center", style: { padding: "0 8px" } },
-      useImg ? null : h("div", { style: { position: "relative", width: 150, height: 150, borderRadius: 999, overflow: "hidden", flexShrink: 0, boxShadow: "0 14px 30px -14px rgba(0,0,0,.55)", background: "rgba(255,255,255,.12)", marginBottom: 22 } },
+      useImg || sg.quiz ? null : h("div", { style: { position: "relative", width: 150, height: 150, borderRadius: 999, overflow: "hidden", flexShrink: 0, boxShadow: "0 14px 30px -14px rgba(0,0,0,.55)", background: "rgba(255,255,255,.12)", marginBottom: 22 } },
         sg.kind === "song" && sg.song && sg.song.cover ? h("img", { src: sg.song.cover, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } })
           : who && who.id ? h(Avatar, { character: who, size: 150, radius: 999 }) : who && who.name ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: 60, color: "rgba(255,255,255,.85)" } }, String(who.name).slice(0, 1)) : h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.7)" } }, IcNote(46))),
       h("div", { "data-wk": "radioline", style: { fontFamily: F_BODY, fontSize: fs(useImg ? 20 : (line.length > 24 ? 17 : 19)), lineHeight: 1.7, textAlign: "center", color: "#fff", overflowWrap: "anywhere", textShadow: useImg ? "0 1px 8px rgba(0,0,0,.6)" : "none" } },
@@ -1059,12 +1059,14 @@
             : h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, tx(String(x.text || "").replace(/\n?——\n?/, "\n")))),
           x.kind === "song" && x.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, marginTop: 4 } }, tx(x.text)) : null), x.quiz ? h("div", { style: { paddingLeft: 12, marginBottom: 8 } }, quizBox(x)) : null)),
         h("div", { style: { paddingLeft: 12, paddingBottom: 12 } }, h(AfterShow, { ep, show, charOf, dark: true })))
-      : h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), className: "flex-1 flex flex-col", style: { minHeight: 0, overflowY: "auto", padding: "20px 30px 8px", background: "transparent", justifyContent: "flex-start", textAlign: "left" } },
-        // 正面居中用上下 auto 外边距，不用 justifyContent:center（她 2026-12-07「出题的时候看不见上面的台词」）：
-        //   底下多了一道题，这一块变矮，内容一高出去，center 会把上半截推到滚不到的地方——台词只剩半句。auto 外边距放得下时居中，放不下就从头排、能往下滚。
-        //   题那一块也能缩（选完多出一句评语，原来不缩，把播放键底下那一排挤出屏幕）：太高就在自己那块里滚
-        flip ? back : h("div", { style: { margin: "auto 0", width: "100%" } }, face)),
-      sg.quiz ? h("div", { "data-wk": "radioquizwrap", style: { flex: "0 1 auto", minHeight: 0, padding: "0 30px", maxHeight: "46%", overflowY: "auto" } }, quizBox(sg)) : null,
+      // 台词和题放进同一块里一起滚（她 2026-12-07「台词还是看不见，被题目挡住了」）：原来题在外面单独一块、不跟台词一起滚，
+      //   题一长，台词那块只剩一条缝。现在台词在上、题在下，同一块里往下滑；放得下时整块上下居中（auto 外边距，不用 center，放不下也不会切掉上半截）。
+      //   翻到背面就是整期全文，每段的题已经挂在那一段底下
+      : h("div", { "data-wk": "radiostage", className: "flex-1 flex flex-col", style: { minHeight: 0, overflowY: "auto" } },
+        h("div", { style: { margin: flip ? "0" : "auto 0", width: "100%" } },
+          h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), className: "w-full flex flex-col", style: { padding: "20px 30px 8px", background: "transparent", textAlign: "left", border: "none", color: "inherit" } },
+            flip ? back : face),
+          !flip && sg.quiz ? h("div", { "data-wk": "radioquizwrap", style: { padding: "0 30px 6px" } }, quizBox(sg)) : null)),
       h("div", { style: { padding: "6px 22px 0", textAlign: "center" } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), fontWeight: 600 } }, label),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.6)", marginTop: 4 } }, "第 " + (cur + 1) + " / " + segs.length + " 段" + (canTts ? "" : " · 没配语音，只出字"))),
