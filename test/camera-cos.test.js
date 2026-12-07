@@ -73,3 +73,19 @@ test("cos 不丢脸：参考图对应关系在出 cos 时只钉脸，不再要�
   assert.match(head, /五官、脸型、脸的轮廓、肤色和年龄感一律照参考图还原/);
   assert.ok(!/参考照只用来认脸/.test(head), "又写回「参考照只用来认脸」：排第一的那句把整张参考图说轻了，脸跟着不像");
 });
+
+// 她 2026-12-07「但是我不出 cos 为啥要跟着」：点上自己就一定排一身（她同一天前半句要的），
+//   可只想跟着逛的时候没有出口。「这一趟」那张单子上点掉谁那一身 = TA 不出 cos，人还在。
+test("不 cos，跟着逛：单子上点掉那一身，人还在这一趟里（她 2026-12-07）", () => {
+  // 界面：每一行有一颗「不 cos，跟着逛」，按下去就是把那一行从单子里拿掉
+  assert.match(st, /btn\("不 cos，跟着逛", \(\) => set\(\{ cos: cos\.filter\(\(_, j\) => j !== i\) \}\), "nocos"\)/);
+  assert.match(st, /card\("cos", "这一趟", "都能改；谁只是跟着逛，点掉 TA 那一身"/);
+  // 谁出 cos 只认这张单子，写在一处
+  assert.match(app, /const cosNoCos = \(cs, name\) => !\(cs\.cos \|\| \[\]\)\.some\(x => String\(x\.who \|\| ""\)\.trim\(\) === String\(name \|\| ""\)\.trim\(\)\);/);
+  // 写字那一处点名谁没出 cos；出图那一处不清他们的衣柜
+  assert.match(app, /这一趟没出 cos，穿自己平常的衣服跟着逛。/);
+  assert.match(app, /cast\.map\(x => x\.id === "me" \|\| cosNoCos\(cs, x\.name\) \? x : \(\{ \.\.\.x, closet: "", outfit: "", photoOutfit: "" \}\)\)/);
+  // 提示词：出 cos 的那几位点名，没出 cos 的也点名（别把 cos 的发型套到他们头上）
+  assert.match(eng, /const _cosNo = /);
+  assert.match(eng, /没出 cos：发型、发色、瞳色照各自的参考图和外貌来，穿的是自己的衣服。/);
+});
