@@ -215,9 +215,9 @@
       ctx.private ? "" : "【写信人、来电人叫什么】真人给电台写信、打电话，署名五花八门：真名或者姓加个称呼、名字缩写或一个字母、网名（有的是一串拼音、有的跟游戏或爱好有关）、照身份说一句（在哪儿上班、读几年级、住哪个区）、干脆匿名或者「老听众」。一期里每个人用的路数不一样；" +
         "不要写成「形容词＋的＋名词」那种诗意代号（某某的猫、迷路的谁、失眠的谁这一类），也别每个都起得很文艺。主持读出来、叫对方的时候照这个署名叫。",
       "【一期的结构】按播出顺序给出 segs（段的种类：open 开场、talk 说话、song 放一首歌、letter 读一封来信并回应、call 来电、close 收尾）：" +
-        (S(show.flow) && !ctx.private ? "照这档节目自己定的流程排，见最后【这档节目自己的说明】。" : FLOW[show.type] && !ctx.private ? FLOW[show.type] : "open → 若干 talk、song、letter 交替" + (callsOn(show) && !ctx.private && !ctx.request ? "，中间插 call" : "") + " → close。") +
+        (S(show.flow) && !ctx.private ? "照这档节目自己定的流程排，见最后【这档节目自己的说明】。" : FLOW[show.type] && !ctx.private ? (planOf(show).songs ? FLOW[show.type] : FLOW[show.type].replace(/\s*→\s*song[^→]*/g, " ")) : "open → 若干 talk、song、letter 交替" + (callsOn(show) && !ctx.private && !ctx.request ? "，中间插 call" : "") + " → close。") +
         (callsOn(show) && !ctx.private && !ctx.request ? "这一期有来电，call 放在合适的地方。" : "") +
-        "歌 " + planOf(show).songs + " 首左右，挑真实存在、主流平台搜得到的歌，跟节目" + (ctx.private || !planOf(show).letters ? "对得上；这一期没有 letter 段。" : "和来信对得上；来信 " + planOf(show).letters + " 封左右。") + "整期主持说的话加起来 " + planOf(show).words + " 字上下" + (show.min ? "（这档节目定了每期大约 " + show.min + " 分钟，长短以这一条为准，上面别处说的字数不算）" : "") + "。",
+        (planOf(show).songs ? "歌 " + planOf(show).songs + " 首左右，挑真实存在、主流平台搜得到的歌，跟节目" : "这一期不放歌，没有 song 段；节目内容跟节目") + (ctx.private || !planOf(show).letters ? "对得上；这一期没有 letter 段。" : "和来信对得上；来信 " + planOf(show).letters + " 封左右。") + "整期主持说的话加起来 " + planOf(show).words + " 字上下" + (show.min ? "（这档节目定了每期大约 " + show.min + " 分钟，长短以这一条为准，上面别处说的字数不算）" : "") + "。",
       // 她自己写的说明挪到最后（她 2026-12-06「自己写的提示词也移下一些」）：放在类型那一行后面会被后面一大串通用规矩冲掉；放在最后、写明以它为准
       S(show.desc) || S(show.flow) || S(show.fixed) ? "【这档节目自己的说明】（" + me + "亲手写的，跟上面哪一条对不上，以这一条为准）" + (S(show.desc) ? "\n" + S(show.desc) : "") +
         (S(show.flow) && !ctx.private ? "\n一期的流程：" + S(show.flow) : "") + (S(show.fixed) ? "\n每一期都要有的：" + S(show.fixed) : "") : "",
@@ -560,11 +560,13 @@
         placeholder: f.type === "custom" ? "比如：两个人假装在开美食节目，其实一直在吵架" : "还想加点什么（可空）",
         style: Object.assign({}, field, { marginTop: 8, lineHeight: 1.7, resize: "none" }) }),
       // 自己定（她 2026-12-06「自己写也可以更多自定义」）：歌几首、信几封（可以 0）、一期的流程、每期固定有的环节；空着就跟着类型走
-      f.type === "custom" ? h("div", { "data-wk": "radiocustom" },
+      // 歌几首、信几封每种节目都能自己定（她 2026-12-07「学习台能不能选不放歌」）：原来只有「自己写」那种节目才有这两格；填 0 就不放
+      h("div", { "data-wk": "radiocount" },
         h("div", { className: "flex items-baseline", style: { gap: 10, marginTop: 14, fontFamily: F_BODY, fontSize: fs(13), color: RT.sub } },
-          "歌", h("input", { "data-wk": "radiosongs", type: "number", inputMode: "numeric", min: 0, max: 20, value: f.songs == null ? "" : f.songs, placeholder: "4", onChange: e => set({ songs: e.target.value === "" ? "" : Math.max(0, Math.min(20, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 48, textAlign: "center" }) }), "首",
-          h("span", { style: { width: 10 } }), "信", h("input", { "data-wk": "radioletters", type: "number", inputMode: "numeric", min: 0, max: 20, value: f.letters == null ? "" : f.letters, placeholder: "2", onChange: e => set({ letters: e.target.value === "" ? "" : Math.max(0, Math.min(20, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 48, textAlign: "center" }) }), "封"),
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 4 } }, "空着就照默认；可以填 0。电话几通在下面「插播来电」里定"),
+          "歌", h("input", { "data-wk": "radiosongs", type: "number", inputMode: "numeric", min: 0, max: 20, value: f.songs == null ? "" : f.songs, placeholder: String(planBase(f).songs), onChange: e => set({ songs: e.target.value === "" ? "" : Math.max(0, Math.min(20, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 48, textAlign: "center" }) }), "首",
+          h("span", { style: { width: 10 } }), "信", h("input", { "data-wk": "radioletters", type: "number", inputMode: "numeric", min: 0, max: 20, value: f.letters == null ? "" : f.letters, placeholder: String(planBase(f).letters), onChange: e => set({ letters: e.target.value === "" ? "" : Math.max(0, Math.min(20, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 48, textAlign: "center" }) }), "封"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 4 } }, "空着就照默认；可以填 0。电话几通在下面「插播来电」里定")),
+      f.type === "custom" ? h("div", { "data-wk": "radiocustom" },
         h("textarea", { "data-wk": "radioflow", value: f.flow || "", rows: 2, onChange: e => { set({ flow: e.target.value.slice(0, 1000) }); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); },
           placeholder: "一期的流程（可空）：比如先连放三首歌，再一起读信，最后一个人念一首诗收尾", style: Object.assign({}, field, { marginTop: 12, lineHeight: 1.7, resize: "none" }) }),
         h("textarea", { "data-wk": "radiofixed", value: f.fixed || "", rows: 2, onChange: e => { set({ fixed: e.target.value.slice(0, 1000) }); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); },
