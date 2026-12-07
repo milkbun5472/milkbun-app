@@ -58,7 +58,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const ir = K.instruction(cs, { request: { title: "晴天", artist: "周杰伦" }, hosts: [{ name: "A" }], listenBrief: "【C】y" });
   assert.ok(/【点歌台】这一期只做一首歌：她点了《晴天》—周杰伦/.test(ir) && !/【插播来电】/.test(ir) && !/会写信来的人/.test(ir), "点歌台：只这一首，没有来信来电");
   assert.ok(/打电话进来串门/.test(K.instruction(show, { visit: { how: "call", name: "夜航", who: ["Z"] }, hosts: [{ name: "A" }] })) && /今晚来当嘉宾/.test(K.instruction(show, { visit: { how: "guest", name: "夜航", who: ["Z"] }, hosts: [{ name: "A" }] })), "串门：嘉宾或打进来");
-  assert.ok(K.TYPES.some(x => x.k === "late" && x.zh === "深夜台") && /【深夜台怎么做】/.test(K.instruction(Object.assign({}, show, { type: "late" }), { hosts: [{ name: "A" }] })), "深夜台分类");
+  assert.ok(K.TYPES.some(x => x.k === "late" && x.zh === "深夜电台") && /【深夜电台怎么做】/.test(K.instruction(Object.assign({}, show, { type: "late" }), { hosts: [{ name: "A" }] })), "深夜台分类");
   // 收藏
   K.flipFav("eps", ce.id); K.flipFav("segs", ce.id + "|" + ce.segs[0].id);
   assert.ok(K.favOf().eps.includes(ce.id) && K.favOf().segs.length === 1, "收藏整期、某一段");
