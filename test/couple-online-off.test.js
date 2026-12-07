@@ -2,8 +2,8 @@
 const fs = require("fs"), assert = require("assert");
 const s = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
 assert(/const onlineStopped = charId => onlineOff\(\) && !routePicked\(\(chatSettings\[charId\] \|\| \{\}\)\.apiId\);/.test(s));
-assert(/if \(onlineStopped\(c\.id\)\) continue;/.test(s), "情书");
-assert(/\(type === "whisper" \|\| type === "capsule"\) && onlineStopped\(/.test(s), "悄悄话、胶囊");
+assert(/if \(onlineStopped\(c\.id\)( \|\| friendCut\(c\.id\))?\) continue;/.test(s), "情书");
+assert(/\(type === "whisper" \|\| type === "capsule"\) && \(?onlineStopped\(/.test(s), "悄悄话、胶囊");
 assert(/autoRefreshOn\("capsule", char\.id\) \|\| onlineStopped\(char\.id\)/.test(s));
 assert(/saveJSON\("x_letterTried"/.test(s) && /const lastAt = Math\.max\(lastChar \? lastChar\.createdAt : 0, tried\);/.test(s), "失败当这一轮写过，顺延到下一轮");
 console.log("ok couple-online-off");

@@ -9135,7 +9135,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           dongnianCrossedRef.current[cid] = 0;
           const _cpNow = ((couplesRef.current || {})[cid] || {}).status === "together";
           // 想你时只发消息（聊天设置里的子开关）：开了就不走愿望板、情侣空间那两个出口
-          const _altOut = _cpNow && settingsFor(cid).dongnianMsgOnly !== true;
+          // 删了好友（不管谁删的谁）：愿望板、情侣空间这两个出口也关着——想她就只能去发好友申请（她 2026-12-07「删了不会往情侣空间贴东西了吧」）
+          const _altOut = _cpNow && settingsFor(cid).dongnianMsgOnly !== true && !friendCut(cid);
           if (activeOffScene) { offlineReply(cid); _drain(); pWhy(cid, "刚把想你花在了线下：那一场里他自己动了一拍"); dongnianSpent(cid, "线下那一场里自己动了一拍"); }                    // 思念攒够 → 线下自己动一拍
           // ⭐愿望板那一档【排在出口这一层，不是塞进「留东西」的三选一里】（v62.34）。
           //   她 2026-09-04 问的正是这个：给模型的选项越多，它越会塌到默认那一档上
@@ -23941,7 +23942,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   或者角色低频主动发帖那一条（autoForumForChar，设置里「论坛」那个开关管得住）。
       // 开了「自己发朋友圈」的配角也进这一池（她 2026-10-22）
       if (kind === "moments") { const ps = liveChars.concat((characters || []).filter(c => c && c.npc && c.npcMoments)).filter(c => autoRefreshOn("moments", c.id) && momRoomFor(c.id)); if (ps.length) { const pk = ps[Math.floor(Math.random() * ps.length)]; await bgJob("moments", pk, () => genMoment(pk)); } }
-      else if (kind === "whisper") { const ps = liveChars.filter(c => autoRefreshOn("whisper", c.id) && couples[c.id] && couples[c.id].status === "together"); if (ps.length) { const pk = ps[Math.floor(Math.random() * ps.length)]; await bgJob("whisper", pk, () => genWhisper(pk)); } }
+      else if (kind === "whisper") { const ps = liveChars.filter(c => autoRefreshOn("whisper", c.id) && couples[c.id] && couples[c.id].status === "together" && !friendCut(c.id) && !onlineStopped(c.id)); if (ps.length) { const pk = ps[Math.floor(Math.random() * ps.length)]; await bgJob("whisper", pk, () => genWhisper(pk)); } }
     } catch (e) {/* 静默 */}
   };
   // ---- 角色动态：主屏红点通知 + 保底触发 ----
@@ -24026,7 +24027,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 由 tickAmbient 按轮数稀发；封存到 7/14/30 天后。短期胶囊是“延时抵达的此刻”，不再一两天后硬装遥远未来（v53.90）。写 x_capsules，
   // 下次从情侣空间打开时光胶囊即见；到期时情侣空间入口亮红点（window.capsuleDueCount 读 localStorage）。
   const autoBuryCapsuleForChar = async char => {
-    if (!active || !autoRefreshOn("capsule", char.id) || onlineStopped(char.id)) return;
+    if (!active || !autoRefreshOn("capsule", char.id) || onlineStopped(char.id) || friendCut(char.id)) return;
     try {
       const autoSealDays = [7, 14, 30];
       const days = autoSealDays[Math.floor(Math.random() * autoSealDays.length)];
@@ -24057,7 +24058,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const forceAmbient = async (char, type) => {
     const feature = type === "moment" ? "moments" : type;
     if (!autoRefreshOn(feature, char && char.id)) return;
-    if ((type === "whisper" || type === "capsule") && onlineStopped(char && char.id)) return;   // 这两样走线上线路：选了「无」就不发
+    if ((type === "whisper" || type === "capsule") && (onlineStopped(char && char.id) || friendCut(char && char.id))) return;   // 删了好友：悄悄话、胶囊也不放   // 这两样走线上线路：选了「无」就不发
     try {
       if (type === "moment") {
         const posted = await genMoment(char);
@@ -35341,7 +35342,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const cps = couplesRef.current || {};
       for (const c of (characters || [])) {
         if (!(cps[c.id] && cps[c.id].status === "together")) continue;
-        if (!autoRefreshOn("fridge", c.id) || !window.FridgeKit.due(c.id)) continue;
+        if (!autoRefreshOn("fridge", c.id) || !window.FridgeKit.due(c.id) || friendCut(c.id)) continue;
         // 补货没补成也算这一轮补过（她 2026-12-07）：原来只有补成了才记，失败了每半小时再来一次。没补成的那天记在 x_fridgeTried，按补货的周期再等
         const tried = Number((loadJSON("x_fridgeTried", {}) || {})[c.id] || 0);
         if (tried && Date.now() - tried < Math.max(0.5, Number(((window.FridgeKit.one(c.id) || {}).cfg || {}).freqDays) || 3) * 86400000) continue;
@@ -35370,7 +35371,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (!(cps[c.id] && cps[c.id].status === "together")) continue;
         const cfg = cfgs[c.id] || {};
         if (!autoRefreshOn("letter", c.id)) continue;   // 情书页那颗「自动」和设置页那栏是同一格
-        if (onlineStopped(c.id)) continue;
+        if (onlineStopped(c.id) || friendCut(c.id)) continue;   // 删了好友：情书也不写
         const freq = Math.max(1, cfg.freqDays || 7);
         const lastChar = (coupleLettersRef.current || []).filter(l => l.characterId === c.id && l.authorId !== "user").sort((a, b) => b.createdAt - a.createdAt)[0];
         // 上一封没写出来也算这一轮写过（她 2026-12-07「失败一次就当占位成功，顺延到下一轮」）：原来失败什么都不留，
