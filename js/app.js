@@ -2758,6 +2758,9 @@ function App() {
   const offlineActive = offlineApiId === "__off__" ? null : pickRoute(offlineApiId, active);
   // 线上选了「无」：发出去的照常落下，TA 不回（主动来找也停）。另存一个开关，不动线上那条线路本身——后台没单挑时还跟着它跑
   const onlineOff = () => loadJSON("x_onlineOff", false) === true;
+  // 走线上那条线路（apiFor）的自发活儿——情书、悄悄话、时间胶囊——线上选了「无」也停（群友 2026-12-07：选了无，情侣空间还拿原来那条一直发）；
+  //   这个人自己单挑过专线的照旧走专线
+  const onlineStopped = charId => onlineOff() && !routePicked((chatSettings[charId] || {}).apiId);
   // 小游戏单独那一档（她 2026-11-22）：没挑就跟线下走，跟原来一样
   const [gameApiId, setGameApiId] = useState(() => loadJSON("x_gameApi", null));
   const gameActive = pickRoute(gameApiId, offlineActive || active);   // 线下选了「无」时小游戏别跟着停
@@ -23986,7 +23989,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 由 tickAmbient 按轮数稀发；封存到 7/14/30 天后。短期胶囊是“延时抵达的此刻”，不再一两天后硬装遥远未来（v53.90）。写 x_capsules，
   // 下次从情侣空间打开时光胶囊即见；到期时情侣空间入口亮红点（window.capsuleDueCount 读 localStorage）。
   const autoBuryCapsuleForChar = async char => {
-    if (!active || !autoRefreshOn("capsule", char.id)) return;
+    if (!active || !autoRefreshOn("capsule", char.id) || onlineStopped(char.id)) return;
     try {
       const autoSealDays = [7, 14, 30];
       const days = autoSealDays[Math.floor(Math.random() * autoSealDays.length)];
@@ -24017,6 +24020,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const forceAmbient = async (char, type) => {
     const feature = type === "moment" ? "moments" : type;
     if (!autoRefreshOn(feature, char && char.id)) return;
+    if ((type === "whisper" || type === "capsule") && onlineStopped(char && char.id)) return;   // 这两样走线上线路：选了「无」就不发
     try {
       if (type === "moment") {
         const posted = await genMoment(char);
@@ -35313,6 +35317,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   }, [loaded]);
   // 情书按时间【后台】自发（她 2026-07-23：原来只在打开情书界面那一刻才检查 → 不点开十几天都收不到）。
   // 到点(freqDays，带按上封时间定的稳定随机，不点开也照算)就让恋人自己提笔写；每次最多一封防扎堆；≥3天硬地板同 genCoupleLetter。
+  const autoLetterFailRef = useRef({});
   const maybeAutoLetters = async () => {
     if (!active || autoLetterBusyRef.current) return;
     autoLetterBusyRef.current = true;
@@ -35323,13 +35328,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (!(cps[c.id] && cps[c.id].status === "together")) continue;
         const cfg = cfgs[c.id] || {};
         if (!autoRefreshOn("letter", c.id)) continue;   // 情书页那颗「自动」和设置页那栏是同一格
+        if (onlineStopped(c.id)) continue;
+        // 上一封没写出来：两小时内不再试（原来失败什么都不留，下一次回前台、聚焦、半小时又打一枪，一直打）
+        if (Date.now() - ((autoLetterFailRef.current || {})[c.id] || 0) < 2 * 3600000) continue;
         const freq = Math.max(1, cfg.freqDays || 7);
         const lastChar = (coupleLettersRef.current || []).filter(l => l.characterId === c.id && l.authorId !== "user").sort((a, b) => b.createdAt - a.createdAt)[0];
         const days = lastChar ? (Date.now() - lastChar.createdAt) / 86400000 : 999;
         const r = lastChar ? ((lastChar.createdAt % 1000) / 1000) : 0.5; // 稳定随机，不随每次检查抖
         const threshold = cfg.freqRandom ? freq * (0.7 + r * 0.6) : freq;
         if (days < Math.max(3, threshold)) continue;
-        const ok = await bgJob("letter", c, () => genCoupleLetter(c));
+        let ok = false; try { ok = await bgJob("letter", c, () => genCoupleLetter(c)); } catch (e) { ok = false; }
+        if (!ok) autoLetterFailRef.current = { ...(autoLetterFailRef.current || {}), [c.id]: Date.now() };
         if (ok) {
           toast(c.name + " 给你写了封" + letterWord(c));
           if (window.Notify) window.Notify.push({ title: c.name + " 给你写了封" + letterWord(c), body: "去" + spaceRel((couplesRef.current || {})[c.id]).space + "拆开看看", tag: "letter-" + c.id, charId: c.id });
