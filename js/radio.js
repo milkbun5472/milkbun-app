@@ -786,7 +786,9 @@
     const canTts = typeof ttsReady === "function" && ttsReady();
     const [c1, c2] = toneOf(show);
     const duck = on => { try { props.duck && props.duck(on); } catch (e) {} };
-    const stopAll = () => { setAuto(false); autoRef.current = false; songWait.current = null; runRef.current++; tp.stop(); duck(false); };
+    // 停：念的停、排好的下一段不接；正放着这一期的歌也一起停（她 2026-12-07 按了暂停歌还在放、像没停）
+    const stopAll = () => { const songOn = !!(songWait.current || bgSong.current); setAuto(false); autoRef.current = false; songWait.current = null; bgSong.current = null; runRef.current++; tp.stop(); duck(false);
+      if (songOn && props.pausePlay) { try { props.pausePlay(); } catch (e) {} } };
     useEffect(() => () => { autoRef.current = false; try { props.duck && props.duck(false); } catch (e) {} }, []);   // 离开这页，压低的歌声放回去
     const listeners = (show.listeners || []).map(charOf).filter(Boolean).concat(hosts);   // 串门打进来的也认得出
     const callVoice = (show.calls || {}).voice || "";
@@ -811,7 +813,10 @@
     const playAt = (i, from) => {
       if (i < 0 || i >= segs.length) { stopAll(); return; }
       const sg = segs[i]; setCur(i);
-      const next = () => { if (autoRef.current) setTimeout(() => playAt(i + 1), 300); };
+      // 往下接一段（她 2026-12-07「按了暂停还是会继续跳到下一段」）：排好的「过一会儿接下一段」到点时再看一眼——
+      //   这期间按过暂停（autoRef 关了、runRef 变了）就不接。原来只在排的那一刻看，不念的段要等好几秒，暂停按在这几秒里照样跳
+      const later = (j, ms) => { const g = runRef.current; setTimeout(() => { if (autoRef.current && runRef.current === g) playAt(j); }, ms); };
+      const next = () => { if (autoRef.current) later(i + 1, 300); };
       // 放歌：先念报歌那句（开着的话），念完再放
       const playIt = () => { if (sg.song && props.playSong) { duck(false); props.playSong(sg.song); bgSong.current = sg.song.id;
         if (autoRef.current) { const w = { id: sg.song.id, i }; songWait.current = w;
@@ -845,7 +850,10 @@
           // 念这一口气时，把下一口气（或者下一段的第一口气）先合成好
           if (ri + 1 < runs.length) warmRun(runs[ri + 1]);
           else if (autoRef.current) { const n2 = segs[i + 1]; if (n2 && readable(show, n2)) { const f2 = itemsOf(n2); const r2 = runsOf(f2, 0)[0]; if (r2) warmRun(r2, f2); } }
-          dog = setTimeout(() => { if (!went && runRef.current === run) { tp.stop(); go(); } }, 40000 + spoken.length * 450);
+          // 看门的：声音是被暂停的（锁屏、耳机线控、系统播放条按的暂停），那就是她要停，整期停下，不当成卡住往下跳
+          dog = setTimeout(() => { if (went || runRef.current !== run) return; const a = tp.audio && tp.audio();
+            if (a && a.paused && !a.ended && a.currentTime > 0) { clearInterval(tick); setAuto(false); autoRef.current = false; runRef.current++; return; }
+            tp.stop(); go(); }, 40000 + spoken.length * 450);
           // 正面跟着声音换句：按这口气里每句的字数，看声音放到第几个字
           const lens = r.ks.map(k => speakOf(items[k].text).length), total = lens.reduce((x, y) => x + y, 0) || 1;
           let heard = 0, lastT = 0, shown = 0;
@@ -864,7 +872,7 @@
         };
         sayRun(0);
       } else if (sg.kind === "song") { runRef.current++; tp.stop(); playIt(); }
-      else { runRef.current++; tp.stop(); if (autoRef.current) setTimeout(() => playAt(i + 1), Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
+      else { runRef.current++; tp.stop(); if (autoRef.current) later(i + 1, Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
     };
     // 暂停再播（她 2026-12-06「暂停了再重新播放又会从那一段刚开始放」）：大播放键接着停下的那一句（sent），不从段头来
     // 点节目单、上一段／下一段、进度条：都是「从这一段开始顺着往下播」（她 2026-12-05「读完了不会跳到下一段」）

@@ -102,8 +102,11 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.ok(/instruction: ins \+ castVoiceLines\(all, true\)/.test(app) && /\+ castVoiceLines\(\[w\]\.concat/.test(app) && /\{ \.\.\.ctxFor\(hosts\[0\], \{ queryText: topic[^}]*\}\), recentChat: "" \}, \{ voice: true, intimate: show\.type === "late", prose/.test(app) && /\{ \.\.\.ctxFor\(w, \{[^}]*\}\), recentChat: "" \}, \{ voice: true, prose: true, story: true, noBi: true, tag: "biece"/.test(app), "电台和别册：每个人都带最近跟她聊的几句（多人共用那份）");
   assert.ok(/\\"scene\\"/.test(RS) && /scene: S\(out\.scene\)/.test(RS) && /S\(ep\.scene\) \? "画这一幕：/.test(RS) && /不要画录音间、麦克风/.test(RS) && !/在录音间里对着麦克风/.test(RS), "配图不再每张都对着麦克风：用这一期写下的那一幕，没有就随机取景");
   assert.ok(/playFrom\(i, k\)/.test(RS) && /const start = Math\.max\(0, Math\.min\(items\.length - 1, Number\(from\) \|\| 0\)\)/.test(RS) && /"data-wk": "radiosent"/.test(RS), "点哪一句从哪一句念");
-  assert.ok(/if \(went\) return; went = true/.test(RS) && /dog = setTimeout\(\(\) => \{ if \(!went && runRef\.current === run\) \{ tp\.stop\(\); go\(\); \} \}/.test(RS) && /songWait\.current === w && autoRef\.current/.test(RS), "某一句声音不回来、歌放不起来，都会自己接着往下，不会卡住");
+  assert.ok(/if \(went\) return; went = true/.test(RS) && /dog = setTimeout\(\(\) => \{ if \(went \|\| runRef\.current !== run\) return;/.test(RS) && /tp\.stop\(\); go\(\); \}, 40000/.test(RS) && /songWait\.current === w && autoRef\.current/.test(RS), "某一句声音不回来、歌放不起来，都会自己接着往下，不会卡住");
   assert.ok(/if \(playing\) stopAll\(\); else playFrom\(cur, sent\);/.test(RS), "暂停再播接着那一句");
+  // 按了暂停不再跳下一段（她 2026-12-07）：排好的接下一段到点再看一眼；声音被系统暂停时看门的不当卡住
+  assert.ok(/const later = \(j, ms\) => \{ const g = runRef\.current; setTimeout\(\(\) => \{ if \(autoRef\.current && runRef\.current === g\) playAt\(j\)/.test(RS) && !/setTimeout\(\(\) => playAt\(i \+ 1\)/.test(RS), "暂停后排好的下一段不接");
+  assert.ok(/a\.paused && !a\.ended && a\.currentTime > 0\) \{ clearInterval\(tick\); setAuto\(false\)/.test(RS), "系统那边按的暂停：整期停下");
   K.save({ shows: [{ id: "s1" }], eps: [{ id: "e1", showId: "s1" }, { id: "e2", showId: "s1" }], fav: { eps: ["e1", "e2"], segs: ["e1|g1", "e2|g2"] } });
   K.delEp("e1"); const dd = K.load();
   assert.ok(dd.eps.length === 1 && dd.eps[0].id === "e2" && dd.fav.eps.join() === "e2" && dd.fav.segs.join() === "e2|g2" && dd.shows.length === 1, "删一期连收藏里那几格一起拿掉，别的不动");
