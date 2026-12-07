@@ -20334,6 +20334,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const st = o.costume ? { ...st0, wearing: "", wearingUpdatedAt: 0 } : st0;
     // 穿戏服、穿造型的那几张（电影、平行人生、巡演台上、进画、入书、舞会、戏班……）发型跟着这一张的年代和角色走（群里 2026-12-05「穿越到别的时代发型还是现代参考图的」）
     //   o.keepHair：只是锁了衣服、人还是平常那个人（旅行整趟一身、寻物觅食打工的工作服），发型照旧跟参考照
+    // 重拍时她挑的「哪里不对」（camera-trip.js askFix）：放在画面要求最前面，这一张照着改
+    const fix = String((typeof window !== "undefined" && window.__camFix) || "").trim();
+    if (fix) scene = "【这张是重拍，上一张的问题：" + fix + "。这一张把它改对】" + scene;
     const prompt = buildPhotoPrompt(lead, scene, st, { kind, cast: multi ? cast : null, closet: lead.id !== "me" ? closetTextFor(lead.id) : "", ...(o.costume && !o.keepHair ? { hairFree: true } : {}), ...(o.popts || {}) });
     const refs = cast.map(c => c.refPhoto).filter(Boolean).concat(o.extraRef ? [o.extraRef] : []);
     const out = await generateSelfieImage(prompt + (o.extraText || ""), refs.length ? refs : null, { minimalPrompt: buildMinimalPhotoPrompt(lead, { kind, cast: multi ? cast : null }) });
@@ -21162,7 +21165,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       instruction: (already ? "这一趟已经定好的：" + already + "。下面只给这几个人各排一身：" + names.join("、") + "。" : "")
         + (many ? who.join("、") + " 要一起出 cos，" : "你要出 cos，") + COS_WHERE[where] + "。"
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "cos 谁，照" + (many ? "你们各自" : "你") + "的样子、喜欢的东西和最近的日子来挑，是真实存在的动漫、游戏、影视、小说里的角色，或者" + (many ? "你们" : "你") + "那个世界里大家都认得的角色。")
-        + (where === "con" ? "con 这次去的漫展（名字、在哪座城，一句）；" : where === "out" ? "con 去哪儿拍外景（照原作找的景：在哪、什么样，一句）；" : "con 去的漫展和之后的外景（一句：哪个漫展，傍晚去哪儿拍外景）；") + "title 这一趟的名字；cos 是每个人 cos 的角色（" + (already ? names.join("、") + "，" + names.length + " 身" : "名单上 " + who.join("、") + " 每人一身，一共 " + who.length + " 身") + "）（who 名字，as 角色名，from 出处，look 这身 cos 造型，照原作写全：服装、假发（发型和发色）、发饰、瞳色（美瞳）、妆、配件和道具，两三句）。" + (many ? "几个人可以 cos 同一部作品里的不同角色，也可以各 cos 各的。\n" + tripCastLines(ids, !!meGo, uName) : ""),
+        + (where === "con" ? "con 这次去的漫展（名字、在哪座城，一句）；" : where === "out" ? "con 去哪儿拍外景（照原作找的景：在哪、什么样，一句）；" : "con 去的漫展和之后的外景（一句：哪个漫展，傍晚去哪儿拍外景）；") + "title 这一趟的名字；cos 是每个人 cos 的角色（" + (already ? names.join("、") + "，" + names.length + " 身" : "名单上 " + who.join("、") + " 每人一身，一共 " + who.length + " 身") + "）（who 名字，as 角色名，from 出处，look 这身 cos 造型：先写这个角色一眼就认得出来的那几样（原作里长在身上、戴在头上、拿在手里的标志），再照原作写全服装、假发（发型和发色）、发饰、瞳色（美瞳）、妆、配件和道具，两三句）。" + (many ? "几个人可以 cos 同一部作品里的不同角色，也可以各 cos 各的。\n" + tripCastLines(ids, !!meGo, uName) : ""),
       schemaHint: "{\"con\":\"漫展\",\"title\":\"名字\",\"cos\":[{\"who\":\"名字\",\"as\":\"角色\",\"from\":\"出处\",\"look\":\"cos 造型\"}]}",
       plan: true, logFrom: "相机·出cos策划"
     });
