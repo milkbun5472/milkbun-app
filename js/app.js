@@ -41720,7 +41720,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 走这个人的线下线路（她 2026-12-05「默认线下 api」）：番外是写正文，跟线下同一类活；线下关成「无」或没配就退回聊天那条
       return runProbe(offlineApiFor(w.id) || apiFor(w.id), { ...ctxFor(w, { loreScope: "creative", loreText: [st.prompt, st.setting].filter(Boolean).join("\n").slice(0, 3000) }), recentChat: "" }, { voice: true, prose: true, story: true, noBi: true, tag: "biece", logLabel: "别册·番外",
         // 关系网里这几个人之间、跟她之间是什么关系（她 2026-12-05「写多人有把他们的关系带进去吗」）：群聊同一个取法，只取出场的这几位
-        instruction: instruction(st, { userName: userName(profile), writerName: w.name, cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true, { noBi: true }), schemaHint: window.BieceKit.SCHEMA });
+        instruction: instruction(st, { userName: userName(profile), writerName: w.name, namesById: Object.fromEntries(liveChars.map(c => [c.id, c.name])), cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true, { noBi: true }), schemaHint: window.BieceKit.SCHEMA });
     },
     // 进不进记忆由她定（她 2026-12-05「可以选进不进记忆」）：记成「给她写过这样一篇番外」，不当成真发生过
     onRemember: st => {

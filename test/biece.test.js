@@ -70,6 +70,21 @@ assert.ok(/【叙述的腔调是你自己的】/.test(src("js/biece.js")) && /�
 { const s = src("js/biece.js"); const k = s.indexOf("【交稿前最后看一眼】"), j = s.indexOf('"【交出来的东西】plan：'); assert.ok(k > 0 && j > k && j - k < 600, "交稿前那张短清单紧挨着交出来的东西"); }
 assert.ok(/不是这一篇要逐条兑现的清单/.test(src("js/biece.js")), "别册：她的人设不逐条兑现");
 assert.strictEqual(K.unesc("一段\\n\\n二段"), "一段\n\n二段", "字面的 \\n 还原成换行");
-{ const s = src("js/biece.js"); assert.ok(/"biecedelsel"/.test(s) && /setSel\(v => v\.includes\(st\.id\)/.test(s) && /!sel\.includes\(x\.id\)/.test(s), "别册架子：多选勾选、一次删掉"); }
+{ const s = src("js/biece.js"); assert.ok(/"biecedelsel"/.test(s) && /setSel\(v => v\.includes\(st\.id\)/.test(s) && /save\(load\(\)\.filter\(x => !gone\(x\)\)\)/.test(s), "别册架子：多选勾选、一次删掉"); }
+// 续写／接力（2026-12-08）：前情带上一段全文、更早的带梗概；换了执笔人说清楚是接力；第二段起不是「一篇写完」
+{ mem.x_biece = JSON.stringify([
+    { id: "a", seriesId: "a", seq: 1, writerId: "w1", writerName: "甲", title: "初雪", gist: "两个人在雪里走", body: "第一段正文", status: "done" },
+    { id: "b", seriesId: "a", seq: 2, writerId: "w1", writerName: "甲", title: "回程", gist: "回去的路", body: "第二段正文", status: "done" }]);
+  const ins2 = K.instruction({ id: "c", seriesId: "a", seq: 3, writerId: "w2", prompt: "", withMe: true, len: 2000 }, { userName: "她", writerName: "乙", cast: [] });
+  assert.ok(/你写的是第 3 段/.test(ins2) && /第 1 段《初雪》（甲写）：两个人在雪里走/.test(ins2) && /紧挨着的上一段《回程》（甲写）全文：\n第二段正文/.test(ins2), "前情：早的带梗概、上一段带全文");
+  assert.ok(/你是接着甲往下写的/.test(ins2), "换人执笔＝接力，说清楚");
+  assert.ok(/顺着前面的故事，自然往下写下一段/.test(ins2) && !/不要写成连载开头/.test(ins2), "第二段起：没梗就顺着写，不是「一篇写完」");
+  const ins1 = K.instruction({ id: "x", prompt: "p", withMe: true, len: 2000 }, { userName: "她", writerName: "乙", cast: [] });
+  assert.ok(!/接着写的故事/.test(ins1) && /不要写成连载开头/.test(ins1), "单篇不受影响"); }
+{ const b = src("js/biece.js");
+  assert.ok(/const heads = list\.filter\(x => segsOf\(x\)\[0\] === x\);/.test(b), "架上一个系列叠成一本");
+  assert.ok(/"data-wk": "biececont"/.test(b) && /"data-wk": "bieceseries"/.test(b), "写续集、系列前后翻");
+  assert.ok(/Object\.assign\(st, \{ seriesId: sid, seq: contSeq, prevId: cont\.id \}\)/.test(b), "续集接进系列");
+  assert.ok(/taste: Object\.assign\(\{\}, f\.taste \|\| \{\}\)/.test(b), "节奏那三样真存进这一篇"); }
 console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
