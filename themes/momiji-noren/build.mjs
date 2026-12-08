@@ -20,15 +20,16 @@ const FLAP = `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='14' vi
 const SEAL = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><rect x='1' y='1' width='18' height='18' rx='2' fill='${C.shu2}'/><rect x='2.6' y='2.6' width='14.8' height='14.8' rx='1' fill='none' stroke='#FBE9DF' stroke-width='.7'/><text x='10' y='14.2' text-anchor='middle' font-size='11' font-family='serif' fill='#FBE9DF'>灯</text></svg>`;
 const CIRC = (inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'><circle cx='17' cy='17' r='15.5' fill='none' stroke='${C.paper}' stroke-width='1.4'/>${inner}</svg>`;
 const I_PLUS = CIRC(`<g transform='translate(8 8) scale(.75)'>${LEAF(C.paper).replace(/<svg[^>]*>|<\/svg>/g, "")}</g>`);
-const I_FOX = CIRC(`<g transform='translate(17 17.6) scale(.86) translate(-17 -17)'>
-<path d='M7.2 4.6 C9.6 6.6 11.6 9 12.8 11.4 C15.6 10.4 18.4 10.4 21.2 11.4 C22.4 9 24.4 6.6 26.8 4.6 C27.6 9.4 27 13.6 25.4 16.8 C24.6 20.6 21.6 25.6 17 29.6 C12.4 25.6 9.4 20.6 8.6 16.8 C7 13.6 6.4 9.4 7.2 4.6Z' fill='${C.paper}'/>
-<path d='M8.6 7.4 C10.2 9 11.2 10.6 11.8 12.2 C10.6 12.4 9.6 12.6 9 12.9 C8.6 11 8.5 9.2 8.6 7.4Z M25.4 7.4 C23.8 9 22.8 10.6 22.2 12.2 C23.4 12.4 24.4 12.6 25 12.9 C25.4 11 25.5 9.2 25.4 7.4Z' fill='${C.shu2}'/>
-<path d='M17 12.2 C16.2 13.6 16.2 14.8 17 15.8 C17.8 14.8 17.8 13.6 17 12.2Z M14.4 12.8 C13.9 13.8 14 14.6 14.6 15.2 C15 14.4 15 13.6 14.4 12.8Z M19.6 12.8 C20.1 13.8 20 14.6 19.4 15.2 C19 14.4 19 13.6 19.6 12.8Z' fill='${C.shu2}'/>
-<path d='M10.2 17.8 C11.8 16.4 13.6 16.4 15.2 18.2 C13.4 18.6 11.8 18.6 10.2 17.8Z M23.8 17.8 C22.2 16.4 20.4 16.4 18.8 18.2 C20.6 18.6 22.2 18.6 23.8 17.8Z' fill='${C.ink}'/>
-<path d='M9.4 16.6 C11.4 15 13.6 14.8 15.6 16.2 M24.6 16.6 C22.6 15 20.4 14.8 18.4 16.2' fill='none' stroke='${C.shu2}' stroke-width='.9' stroke-linecap='round'/>
-<path d='M15.6 25.4 C16.4 26.4 17.6 26.4 18.4 25.4' fill='none' stroke='${C.shu2}' stroke-width='.9' stroke-linecap='round'/>
-<ellipse cx='17' cy='27.4' rx='1.3' ry='.9' fill='${C.ink}'/>
-<path d='M11.4 22.6 L14 23.2 M11.8 24.4 L14.2 24.4 M22.6 22.6 L20 23.2 M22.2 24.4 L19.8 24.4' stroke='${C.shu2}' stroke-width='.6' stroke-linecap='round' opacity='.8'/>
+const I_FOX = CIRC(`<g transform='translate(17 17.2) scale(.9) translate(-17 -17)' stroke-linejoin='round'>
+<path d='M7.4 2.8 L13 10.2 Q17 9.4 21 10.2 L26.6 2.8 Q28.2 8.6 27.4 13.2 Q29 15.8 28.2 18.6 Q26 19.6 24.6 21.4 Q21.6 24.6 18.4 26.2 L17 27.6 L15.6 26.2 Q12.4 24.6 9.4 21.4 Q8 19.6 5.8 18.6 Q5 15.8 6.6 13.2 Q5.8 8.6 7.4 2.8Z' fill='${C.sheet}' stroke='#6E1712' stroke-width='.7'/>
+<path d='M8.3 5.2 L12.3 10.6 Q10.4 11.6 9 13 Q7.9 9.2 8.3 5.2Z M25.7 5.2 L21.7 10.6 Q23.6 11.6 25 13 Q26.1 9.2 25.7 5.2Z' fill='#A3241B' stroke='#6E1712' stroke-width='.4'/>
+<path d='M17 10.4 C15.2 12 15.6 14 17 15 C16.4 13.6 17.4 12.6 17 10.4Z M17 15.4 C16.4 16.4 16.6 17.4 17 18 C17.4 17.4 17.6 16.4 17 15.4Z' fill='#A3241B'/>
+<path d='M15.4 12.4 C13 11.6 10.6 12.6 9.2 14.8 C11 13.6 13.2 13.2 15.4 12.4Z M18.6 12.4 C21 11.6 23.4 12.6 24.8 14.8 C23 13.6 20.8 13.2 18.6 12.4Z' fill='#A3241B'/>
+<path d='M8.6 18 C10.6 15.4 13.4 15 15.6 17.2 C13.4 18.8 10.8 19 8.6 18Z M25.4 18 C23.4 15.4 20.6 15 18.4 17.2 C20.6 18.8 23.2 19 25.4 18Z' fill='#A3241B'/>
+<path d='M9.8 17.6 C11.4 16.2 13.2 16.2 14.6 17.4 C13 18.2 11.4 18.3 9.8 17.6Z M24.2 17.6 C22.6 16.2 20.8 16.2 19.4 17.4 C21 18.2 22.6 18.3 24.2 17.6Z' fill='#E9AE3E' stroke='#3E9C94' stroke-width='.45'/>
+<path d='M12.2 16.5 Q11.8 17.25 12.2 18 Q12.6 17.25 12.2 16.5Z M21.8 16.5 Q21.4 17.25 21.8 18 Q22.2 17.25 21.8 16.5Z' fill='#2A1F18'/>
+<path d='M9.6 20.4 C11 21.8 12.8 22.2 14.2 21.6 C12.6 21.4 11 21 9.6 20.4Z M24.4 20.4 C23 21.8 21.2 22.2 19.8 21.6 C21.4 21.4 23 21 24.4 20.4Z' fill='#A3241B'/>
+<path d='M15.4 23.8 H18.6 L17 25.8 Z' fill='#6E1712'/>
 </g>`);
 const I_BRUSH = CIRC(`<g transform='rotate(40 17 17)'><rect x='15.2' y='5' width='3.6' height='13' rx='1' fill='${C.paper}'/><path d='M15.2 9.2 H18.8 M15.2 13.4 H18.8' stroke='${C.ai}' stroke-width='.7'/><rect x='14.8' y='17.6' width='4.4' height='1.8' rx='.4' fill='${C.gold}'/><path d='M14.9 19.4 C14.9 22.6 16 25.6 17 28.4 C18 25.6 19.1 22.6 19.1 19.4 Z' fill='${C.paper}'/><path d='M16.4 22 C16.6 24.2 16.9 26 17 28.4 C17.4 26 17.6 24.2 17.6 22 Z' fill='${C.ink}' opacity='.85'/></g>`);
 const I_DOOR = CIRC(`<path d='M10 25 V13 H24 V25 M10 13 L17 9 L24 13' fill='none' stroke='${C.paper}' stroke-width='1.4' stroke-linejoin='round'/><path d='M17 13 V25' stroke='${C.paper}' stroke-width='1.2'/>`);
