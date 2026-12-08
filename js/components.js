@@ -15791,9 +15791,10 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
     const _parts = text.split(/\s*[|｜│︱┃]\s*/), _fx = /[A-Za-z\u00c0-\u024f\u0400-\u04ff\u3040-\u30ff\uac00-\ud7af]/;
     if (_parts.length === 2 && _parts[0].trim() && _parts[1].trim() && !_fx.test(_parts[0]) && !_fx.test(_parts[1]) && /[\u4e00-\u9fff]/.test(_parts[0])) text = _parts[0].trim();
   }
-  if (!zhReady && !isU && typeof text === "string" && (/[|｜│︱┃]/.test(text.slice(1)) || /】\s*$/.test(text)) && typeof splitBilingual === "function") {
+  // 已经随消息带了译文、正文里却还连着「原文 | 中译」（群里 2026-12-08 截图：朋友圈正文和评论，译文摆了两遍）：照样劈开，原文照摆；译文用带来的那份
+  if (!isU && typeof text === "string" && (/[|｜│︱┃]/.test(text.slice(1)) || /】\s*$/.test(text)) && typeof splitBilingual === "function") {
     const _bi = splitBilingual(text, false);
-    if (_bi) { text = _bi.text; zhReady = _bi.zh; }
+    if (_bi && _bi.text) { text = _bi.text; if (!zhReady) zhReady = _bi.zh; }
   }
   // 翻译状态属于原文和自带译文这一对内容。编辑、窗口复用、译文晚到时
   // 重建内部状态；旧异步请求只会结束在旧实例，不能把结果写进新气泡。
