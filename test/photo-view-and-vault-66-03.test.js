@@ -15,7 +15,7 @@ const app = R("js/app.js"), eng = R("js/engine.js"), comp = R("js/components.js"
 
 test("两个图仓的三层要一样厚：本机 → 原生壳 → VPS", () => {
   // 写：两边都要落原生壳 + 进上传队列
-  assert.match(eng, /async function idbImgPut\(k, blob\) \{ await idbImgPutOnly\(k, blob\); await nativeMediaPut\("selfies", k, blob\); mediaQueueAdd\("selfies", k\);/);
+  assert.match(eng, /async function idbImgPut\(k, blob\) \{ (?:closetShotFromBlob\(k, blob\); )?await idbImgPutOnly\(k, blob\); await nativeMediaPut\("selfies", k, blob\); mediaQueueAdd\("selfies", k\);/);
   assert.match(eng, /async function idbVaultPut\(k, blob\) \{ await idbVaultPutOnly\(k, blob\); await nativeMediaPut\("vault", k, blob\); mediaQueueAdd\("vault", k\);/,
     "vault 写完没落原生壳——说好的三层它只有两层");
   // 读：本机没有时，两边都要先问原生壳、再问 VPS
