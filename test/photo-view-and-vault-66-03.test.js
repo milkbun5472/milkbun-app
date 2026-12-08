@@ -237,7 +237,7 @@ test("顺手发朋友圈 / 留悄悄话：这一格要真的开出去，而且�
   assert.match(app, /if \(char\.npc \? char\.npcMoments : _s\.autoMoment\) ambientBits\.push\("发条朋友圈\(moment\)"\);/);
   // ⚠️「贴一张便签」是过期说法：便签墙 v59.23 就撤掉了，悄悄话早并进了抽屉。
   //   那句一直躺在死基线里没人发现——补回来的时候必须改对去处，别把过期说法重新发出去。
-  assert.match(app, /if \(isCouple\) ambientBits\.push\("给 Ta 留一句悄悄话\(whisper\)——它会落进你俩的抽屉/);
+  assert.match(app, /if \(whisperOk\) ambientBits\.push\("给 Ta 留一句悄悄话\(whisper\)——它会落进你俩的抽屉/);
   assert.ok(!/悄悄话便签/.test(app), "又把「便签墙」那个已经撤掉的东西写回提示词里了");
   // 那句「悄悄话不是心声」是这段里最值钱的：协议字典只有一行「whisper:string=情侣悄悄话」，
   // 他分不清这两样，分不清就要么重复要么不敢用
