@@ -2284,7 +2284,7 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
     error ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.accent, lineHeight: 1.5, marginTop: 12 } }, error) : null,
     h("button", { "data-wk": "loresave", onClick: save, className: "w-full active:opacity-80", style: { marginTop: 14, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.bg2, background: t.ink, border: "none", padding: "14px" } }, many ? "全部导入（" + many.list.length + " 条）" : "保存并交给筛选器")));
 }
-function charWorldsSave(d) { try { localStorage.setItem(CHAR_WORLDS_KEY, JSON.stringify({ worlds: d.worlds || [], of: d.of || {} })); } catch (e) {} }
+function charWorldsSave(d) { try { const sl = d.sameLore != null ? d.sameLore : charWorldsLoad().sameLore; localStorage.setItem(CHAR_WORLDS_KEY, JSON.stringify({ worlds: d.worlds || [], of: d.of || {}, ...(sl ? { sameLore: sl } : {}) })); } catch (e) {} }
 function forumSetWorld(w) { try { localStorage.setItem(FORUM_WORLD_KEY, w || ""); } catch (e) {} try { window.dispatchEvent(new CustomEvent("lisa-forum-world")); } catch (e) {} }
 // 论坛是一叠正在被翻动的社区小报，不再借用全 App 的通用白底列表。
 // 六个版块只换一处识别色；纸张、墨色和层级共用，免得像六个互不相干的 App。
@@ -2454,6 +2454,9 @@ function ForumWorlds({ characters, forumOff, onToggleForumChar, charToggles }) {
   const editLore = w => requestAppPrompt("「" + w.name + "」的世界观", "写几句这是个什么世界：朝代/年代、地方、日常用的东西。这个世界的论坛里，路人发帖、回帖都照这个写；空着＝普通现代论坛。最多 6000 字。", w.lore || "", v => {
     put({ worlds: d.worlds.map(x => x.id === w.id ? Object.assign({}, x, { lore: String(v || "").trim().slice(0, 6000) }) : x), of: d.of });
   }, "存好了", { multiline: true });
+  const editSameLore = () => requestAppPrompt("「同一个世界」的世界观", "没分到别的世界的角色都在这里。写几句这是个什么世界：朝代/年代、地方、日常用的东西。这个世界的论坛里，路人发帖、回帖都照这个写；空着＝普通现代论坛。最多 6000 字。", d.sameLore || "", v => {
+    put({ worlds: d.worlds, of: d.of, sameLore: String(v || "").trim().slice(0, 6000) });
+  }, "存好了", { multiline: true });
   const [cur, setCur] = useState(forumCurWorld);
   const pick = id => { forumSetWorld(id); setCur(id); };
   const drop = w => requestAppConfirm("拆掉「" + w.name + "」？", "里面的角色回到「同一个世界」。", () => {
@@ -2475,9 +2478,9 @@ function ForumWorlds({ characters, forumOff, onToggleForumChar, charToggles }) {
         (characters || []).length === 0 ? h(Empty, { text: "还没有角色", sub: "" }) : charToggles)),
     fold("worlds", "世界", d.worlds.length ? "分了 " + d.worlds.length + " 个世界" : "还没分",
       h("div", null,
-        note("角色各跟你是不同的线、时间点对不上？给他们分到不同的世界，再切到那个世界去逛：那里只有同一个世界的人碰面。在「全部」里大家照旧混着。"),
+        note("只想给所有角色换一套世界观：点「同一个世界」写进去就行，不用另开。角色各跟你是不同的线、时间点对不上？才给他们分到不同的世界，再切到那个世界去逛：那里只有同一个世界的人碰面。新开的世界里一开始没有人，要在下面把角色换进去。在「全部」里大家照旧混着。"),
     h("div", { className: "flex flex-wrap", style: { gap: 6, marginBottom: d.worlds.length ? 10 : 0 } },
-      h("span", { style: Object.assign({}, chip, { display: "inline-flex", alignItems: "center", color: t.sub }) }, "同一个世界 · " + cntOf("") + " 人"),
+      h("button", { onClick: editSameLore, className: "active:opacity-70", style: Object.assign({}, chip, { display: "inline-flex", alignItems: "center", color: d.sameLore ? t.ink : t.sub }) }, "同一个世界 · " + cntOf("") + " 人" + (d.sameLore ? " · 有世界观" : "")),
       d.worlds.map(w => h("span", { key: w.id, className: "inline-flex items-center", style: Object.assign({}, chip, { padding: 0 }) },
         h("button", { onClick: () => editLore(w), className: "active:opacity-70", style: { minHeight: 34, padding: "0 4px 0 12px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, w.name + " · " + cntOf(w.id) + " 人" + (w.lore ? " · 有世界观" : "")),
         h("button", { onClick: () => drop(w), "aria-label": "拆掉" + w.name, className: "active:opacity-70", style: { minWidth: 34, minHeight: 34, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "×"))),
