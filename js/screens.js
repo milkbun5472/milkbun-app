@@ -520,7 +520,7 @@ const CHAR_WORLDS_KEY = "x_charWorlds";
 function charWorldsLoad() {
   try {
     const v = JSON.parse(localStorage.getItem(CHAR_WORLDS_KEY) || "null");
-    return { worlds: Array.isArray(v && v.worlds) ? v.worlds.filter(w => w && w.id && w.name) : [], of: (v && v.of && typeof v.of === "object") ? v.of : {} };
+    return { worlds: Array.isArray(v && v.worlds) ? v.worlds.filter(w => w && w.id && w.name) : [], of: (v && v.of && typeof v.of === "object") ? v.of : {}, sameLore: String((v && v.sameLore) || "") };
   } catch (e) { return { worlds: [], of: {} }; }
 }
 // 这个角色在哪个世界：""＝默认那个「同一个世界」
@@ -554,7 +554,8 @@ function forumPostWorld(p, d) {
   if (p && p.authorId && /^character/.test(String(p.authorType || ""))) return charWorldOf(p.authorId, d);
   return "";
 }
-function charWorldLore(w, d) { d = d || charWorldsLoad(); return w ? String(((d.worlds.find(x => x.id === w) || {}).lore) || "").trim() : ""; }
+// 「同一个世界」也能写世界观（群里 2026-12-08：只想给全部角色换一套设定，却得另开一个世界再把角色挨个搬过去，没搬就在那个世界里看不到他们）
+function charWorldLore(w, d) { d = d || charWorldsLoad(); return w ? String(((d.worlds.find(x => x.id === w) || {}).lore) || "").trim() : w === "" ? String(d.sameLore || "").trim() : ""; }
 const FORUM_BOARDS = ["吐槽吧", "日常吧", "求助吧", "兴趣吧", "脑洞吧", "匿名吧"];
 // 每个吧自己的规矩（她 2026-09-15 问「5 呢」）。一份写在这儿：置顶那块牌子（下面 Forum 里）
 // 和喂给模型的吧规（app.js 的 forumBoardRuleLines）读的是同一份——两处各抄一份必然有一处过时。
