@@ -9,3 +9,6 @@ assert.ok(!/<#|chuckle/.test(r.text), r.text);
 assert.ok(r.zh && !/<#/.test(r.zh), r.zh);
 assert.strictEqual(shape({ role: "user", content: "睡不着" }).zh, "");
 console.log("ok");
+// 表情存的是 iv_ 引用、内存里没有时去本机图库现取；实在画不出写出关键词（群里 2026-12-08 长图只剩「[表情]」）
+assert.ok(s.includes("g.imgVaultFetchBlob(src)"));
+assert.strictEqual(shape({ role: "assistant", kind: "emote", url: "iv_x", keyword: "抱抱" }).alt, "[表情] 抱抱");
