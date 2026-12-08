@@ -1725,9 +1725,10 @@ function RelComposer({ comp, setComp, characters, profile, draftProfile, maskPic
     // 让 TA 写（她 2026-09-15：「如果我想把他连 b 我得自己写了」）。
     // ⚠️写完落进输入框【给她改】，不是直接存——生成的东西一律先过她的眼睛。
     // ⚠️不是配角专用：主角色之间同样可以先拟一版（一层写在两处的事今天已经踩过）。
-    (onDraftRel && c.tab === "chars" && c.pair.filter(Boolean).length === 2) ? h("div", { className: "mb-5" },
+    // 「我」那一页也有（群友 2026-12-08）：一头是她时，写的是你们现在走到哪一步
+    (onDraftRel && ((c.tab === "chars" && c.pair.filter(Boolean).length === 2) || (c.tab === "me" && c.meChar))) ? h("div", { className: "mb-5" },
       h("button", { "data-wk": "tiesdraftbtn",
-        onClick: () => onDraftRel(c.pair[0], c.pair[1], d => set({
+        onClick: () => onDraftRel(c.tab === "me" ? "me" : c.pair[0], c.tab === "me" ? c.meChar : c.pair[1], d => set({
           label: d.label || d.aToB || c.label,
           note: "", noteFwd: d.aToB || "", noteBwd: d.bToA || "",
           // 两头写得不一样本来就是内容，所以默认摊开成两段；一样的话就不折腾她

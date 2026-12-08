@@ -40286,8 +40286,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // ⚠️写完交回给 composer 落进输入框【给她改】，绝不直接存。
     // ⚠️已经写好的那段一并递过去：他是 A 的副将，就不该跟 B 素不相识。
     onDraftRel: async (aId, bId, done) => {
-      const a = characters.find(x => x.id === aId), b = characters.find(x => x.id === bId);
-      if (!a || !b) return;
+      // 一头是「我」（群友 2026-12-08「我和角色有让 AI 写，但是点不动」）：原来只在角色里找，「me」找不到就一声不吭地退出了。
+      //   她这一头用他认的那张面具（名字、人设）；再带上你们现在的样子——在不在一起、好感、最近聊的几句，写的是现阶段
+      const meSide = aId === "me" ? bId : bId === "me" ? aId : "";
+      const meChar = meSide ? characters.find(x => x.id === meSide) : null;
+      const meP = meChar ? (profileFor(meChar.id) || profile) : null;
+      const meObj = meP ? { id: "me", name: userName(meP), persona: String(meP.persona || "") } : null;
+      const a = aId === "me" ? meObj : characters.find(x => x.id === aId), b = bId === "me" ? meObj : characters.find(x => x.id === bId);
+      if (!a || !b) { toast("这两头有一个找不到了，重新选一下"); return; }
       const p = bgActiveRef.current || active;
       if (!p) { toast("先去 设置·API 配一条线路"); return; }
       if (laneBusy("rel:draft")) return;
@@ -40303,7 +40309,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             viaBits.push(who.name + " 是 " + owner.name + " 身边的人" + (e && e.label ? "（" + e.label + "）" : ""));
           }
         });
-        const d = await generateRelation(p, a, b, { via: viaBits.join("；"), world: loreForContext("chat", [a.id, b.id], [a.persona, b.persona].join("\n")) });   // 关系也读世界书（群友 2026-10-26）
+        let now = "";
+        if (meChar) { try {
+          const x = ctxFor(meChar), uN = userName(meP);
+          const tail = (chatsRef.current[meChar.id] || []).filter(m => m && !m.kind && typeof m.content === "string" && m.content.trim() && (m.role === "user" || m.role === "assistant"))
+            .slice(-16).map(m => (m.role === "user" ? uN : meChar.name) + "：" + m.content.replace(/\s+/g, " ").slice(0, 120));
+          now = [...(typeof coupleStatusLines === "function" ? coupleStatusLines(x, uN) : []), "好感：" + affOf(meChar.id) + " / 100",
+            tail.length ? "最近聊的几句：\n" + tail.join("\n") : ""].filter(Boolean).join("\n");
+        } catch (e) {} }
+        const d = await generateRelation(p, a, b, { via: viaBits.join("；"), withMe: meObj ? meObj.name : "", now, world: loreForContext("chat", [a.id, b.id].filter(id => id !== "me"), [a.persona, b.persona].join("\n")) });   // 关系也读世界书（群友 2026-10-26）
         done(d);
       } catch (e) { toast("没拟成：" + ((e && e.message) || e)); }
       finally { endLane("rel:draft"); }
