@@ -61,7 +61,8 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 /* 顶栏不放头像，换成一枚家纹：白线双圈里一个「狐」字（她 2026-12-08：顶上头像去掉变成狐）。点它照旧打开状态卡 */
 [data-wk="chathead"] [data-wk="headme"],[data-wk="chathead"] img[data-wk="avatar"]{display:none !important}
 [data-wk="chat"] [data-wk="chathead"] button:has(> [data-wk="headname"]){position:static !important}
-[data-wk="chathead"] [data-wk="headname"]{max-width:calc(33.33vw - 56px) !important;min-width:0 !important}
+/* 名字和「说话 · 轻触切换」都藏掉，只留中间那枚家纹；点家纹＝原来点名字，翻开切换那一张单子（她 2026-12-08） */
+[data-wk="chat"] [data-wk="chathead"] [data-wk="headname"]{display:none !important}
 [data-wk="chathead"] [data-wk="headname"] > *{overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap !important}
 [data-wk="chathead"] button:has(> [data-wk="headname"])::before{content:"狐" !important;display:flex !important;position:absolute !important;left:calc(50% - 26px) !important;bottom:12px !important;z-index:1 !important;align-items:center !important;justify-content:center !important;flex-shrink:0 !important;width:52px !important;height:52px !important;border-radius:50% !important;background:${C.ai} !important;box-shadow:inset 0 0 0 1.8px ${C.paper},inset 0 0 0 4.5px ${C.ai},inset 0 0 0 5.6px ${C.paper} !important;color:${C.paper} !important;${MIN};font-size:24px !important;font-weight:600 !important;line-height:1 !important}
 [data-wk="offline"] [data-wk="chathead"] button:has(> [data-wk="headname"])::before{content:none !important}
