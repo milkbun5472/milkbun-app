@@ -63,6 +63,12 @@
   const ping = () => { try { window.dispatchEvent(new CustomEvent("biece-changed")); } catch (e) {} };
   const save = list => { try { saveJSON(KEY, list); } catch (e) {} ping(); };
   const patchOne = (id, fn) => save(load().map(x => x.id === id ? Object.assign({}, x, fn(x) || {}) : x));
+  // 续写／接力（群友许愿 2026-12-08，她：「照你说的」）：一串接着写的叫一个系列——第一段的 id 就是 seriesId，seq 从 1 数。
+  //   没接过的单篇没有这两格，照旧是单独一本
+  const seriesKey = x => (x && (x.seriesId || x.id)) || "";
+  const seriesOf = (st, list) => { const k = seriesKey(st); return (list || load()).filter(x => seriesKey(x) === k).sort((a, b) => (a.seq || 1) - (b.seq || 1)); };
+  const CN_NUM = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+  const segName = n => "之" + (CN_NUM[n] || n);
   const cfgOf = () => Object.assign({ paper: "cream", layout: "plain", font: "", size: 16, styles: [], presets: [] }, lj(CFG, null) || {});
   const setCfg = p => { try { saveJSON(CFG, Object.assign(cfgOf(), p)); } catch (e) {} ping(); };
   const dayOf = ts => { const d = new Date(ts || 0); return (d.getMonth() + 1) + "." + d.getDate(); };
@@ -103,6 +109,20 @@
   }
 
   // ── 给执笔的那位的任务说明（人设、心情、反八股由 runProbe 那边整份带上；这里只说这一次写什么）──
+  // 续写那一段要知道的前情：更早的几段只带一句话梗概，紧挨着的上一段带正文（太长只带后半）。
+  //   接力（换了执笔人）：人物、事实、称呼照前面的，叙述腔调换成自己的；故事里不提换了人
+  function contBlock(st, ctx) {
+    if (!st || (st.seq || 1) <= 1 || !st.seriesId) return "";
+    const prior = load().filter(x => x.seriesId === st.seriesId || x.id === st.seriesId).filter(x => (x.seq || 1) < st.seq && x.body).sort((a, b) => (a.seq || 1) - (b.seq || 1));
+    if (!prior.length) return "";
+    const last = prior[prior.length - 1], nameOf = id => { const x = prior.find(y => y.writerId === id && y.writerName); return (x && x.writerName) || (ctx.namesById && ctx.namesById[id]) || "别人"; };
+    const lastBody = unesc(String(last.body || "")), cut = lastBody.length > 8000 ? "（前面略）……" + lastBody.slice(-8000) : lastBody;
+    const relay = last.writerId && last.writerId !== st.writerId;
+    return "【这是一个接着写的故事，你写的是第 " + st.seq + " 段】下面是前面写过的。照着接：人物、已经发生的事、称呼、定下的设定都不改，不把前情重讲一遍，也不推翻前面写过的。\n" +
+      prior.slice(0, -1).map(x => "· 第 " + (x.seq || 1) + " 段《" + S(x.title) + "》（" + nameOf(x.writerId) + "写）：" + S(x.gist)).join("\n") + (prior.length > 1 ? "\n" : "") +
+      "· 紧挨着的上一段《" + S(last.title) + "》（" + nameOf(last.writerId) + "写）全文：\n" + cut +
+      (relay ? "\n\n【你是接着" + nameOf(last.writerId) + "往下写的】故事和人物照前面的，叙述腔调换成你自己的——这一段读起来就该是另一个人的手笔；故事里不提执笔换了人。" : "");
+  }
   function instruction(st, ctx) {
     const me = ctx.userName || "她", w = ctx.writerName || "你";
     const cast = (ctx.cast || []).map(c => "〔" + c.name + "的人设〕\n" + (c.brief || "（没写）") + (c.mem ? "\n〔" + c.name + "记得的事（番外不必照搬，拿来把人写准）〕\n" + c.mem : "")).join("\n\n");
@@ -148,13 +168,14 @@
         "一句重话、一个转折落地以后，写人当场怎么反应，别接一拍「屋里静下来」再报一遍屋里的声响；" +
         "亲近、照顾对方的动作别总是同一种，照这一场的事来；" +
         "结尾停在一个具体的动作或一句话上，不收成一句总结。",
-      "【她给的梗和设定（照这个写，设定里写明的规则一律守住）】\n" + S(st.prompt || "没有指定，你自己挑一个你想写给她看的。"),
+      contBlock(st, ctx),
+      "【她给的梗和设定（照这个写，设定里写明的规则一律守住）】\n" + S(st.prompt || ((st.seq || 1) > 1 ? "她这一段没给新的梗：顺着前面的故事，自然往下写下一段。" : "没有指定，你自己挑一个你想写给她看的。")),
       st.setting ? "【世界／背景】" + S(st.setting) : "",
       "【出场的人】" + (st.withMe ? me + "（就是她本人）、" : "") + w + (cast ? "，还有下面这几位（人设整份照着写，别写走样）：\n\n" + cast : ""),
       // 她的样子这一块撤掉了（她 2026-12-06「会不会就是因为强调外貌所以更加这样了」）：专门开一格写她长什么样、穿什么、
       //   别借衣着写她，等于每篇都把「她的外貌和衣服」摆到最显眼的地方——加了以后宽大衣服反而一篇不落。外貌只在人设、记忆里自然带着
       ctx.relLines ? "【他们之间是什么关系（关系网里写好的，照这个写）】\n" + ctx.relLines : "",
-      "【写法】" + pov + "叙述；一篇写完、有头有尾，不要写成连载开头；约 " + clampLen(st.len) + " 字，宁可写足也别草草收尾。分段写，段与段之间空一行。",
+      "【写法】" + pov + "叙述；" + ((st.seq || 1) > 1 ? "这一段接着前面写：要有自己的起伏和落点，故事可以留着往下走的口子，但别停在半句上" : "一篇写完、有头有尾，不要写成连载开头") + "；约 " + clampLen(st.len) + " 字，宁可写足也别草草收尾。分段写，段与段之间空一行。",
       // 节奏：线下那份「本场口味」原样拿来（没挑就是三样都「自然」，那一份本身也压着「环境→动作→心理→台词→收尾」的固定顺序）；
       //   那份是按「这一拍」写的，这里说明一句：放在整篇上就是每一场
       typeof offlineTasteBlock === "function" ? "【节奏和写法】（下面说的「这一拍」，在这篇里指每一场）" + offlineTasteBlock(st.taste || {}) : "",
@@ -230,6 +251,7 @@
     useEffect(() => { const on = () => tick(x => x + 1); window.addEventListener("biece-changed", on); return () => window.removeEventListener("biece-changed", on); }, []);
     const [view, setView] = useState("shelf");   // shelf | new | read
     const [openId, setOpenId] = useState("");
+    const [contId, setContId] = useState("");   // 正在接着哪一段写（续写／接力）
     const [who, setWho] = useState("");
     const [q, setQ] = useState("");
     const [openM, setOpenM] = useState({});
@@ -237,13 +259,18 @@
     const [selSure, setSelSure] = useState(false);
     const list = load();
     const charOf = id => chars.find(c => c.id === id);
-    const back = () => { if (view !== "shelf") { setView("shelf"); setOpenId(""); } else props.onBack && props.onBack(); };
+    const back = () => { if (view === "new" && contId) { setView("read"); setOpenId(contId); setContId(""); return; } if (view !== "shelf") { setView("shelf"); setOpenId(""); } else props.onBack && props.onBack(); };
     if (view === "new") return h("div", { "data-wk": "biecepage", "data-part": "new", className: "h-full flex flex-col", style: { background: t.bg } },
-      h(Head, { zh: "写一篇", onBack: back }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-12" }, h(Compose, { t, chars, props, onDone: id => { setOpenId(id); setView("read"); } })));
-    if (view === "read") { const st = list.find(x => x.id === openId); if (st) return h(Reader, { t, st, writer: charOf(st.writerId), props, onBack: back, onGone: () => setView("shelf") }); }
+      h(Head, { zh: contId ? "接着写" : "写一篇", onBack: back }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-12" }, h(Compose, { key: contId || "new", t, chars, props, cont: contId ? list.find(x => x.id === contId) || null : null, onDone: id => { setContId(""); setOpenId(id); setView("read"); } })));
+    if (view === "read") { const st = list.find(x => x.id === openId); if (st) return h(Reader, { key: st.id, t, st, writer: charOf(st.writerId), props, onBack: back, onGone: () => setView("shelf"), onOpen: id => setOpenId(id), onCont: () => { const ser = seriesOf(st); setContId(ser[ser.length - 1].id); setView("new"); } }); }
 
     const qq = S(q).toLowerCase();
-    const shown = list.filter(x => (!who || x.writerId === who) && (!qq || [x.title, x.gist, x.prompt, x.setting].some(v => String(v || "").toLowerCase().indexOf(qq) >= 0)));
+    // 一个系列叠成一本（她 2026-12-08「照你说的」）：架上摆系列的第一段（删过的话就是现存最早那段），筛人、搜字看的是整串
+    const groups = {}; list.forEach(x => { const k = seriesKey(x); (groups[k] = groups[k] || []).push(x); });
+    Object.keys(groups).forEach(k => groups[k].sort((a, b) => (a.seq || 1) - (b.seq || 1)));
+    const segsOf = x => groups[seriesKey(x)] || [x];
+    const heads = list.filter(x => segsOf(x)[0] === x);
+    const shown = heads.filter(h0 => { const ss = segsOf(h0); return (!who || ss.some(x => x.writerId === who)) && (!qq || ss.some(x => [x.title, x.gist, x.prompt, x.setting].some(v => String(v || "").toLowerCase().indexOf(qq) >= 0))); });
     const writers = chars.filter(c => list.some(x => x.writerId === c.id));
     const months = []; shown.forEach(x => { const k = monthOf(x.ts); const g = months[months.length - 1]; if (g && g.k === k) g.list.push(x); else months.push({ k, list: [x] }); });
     const isOpen = (k, i) => qq || who ? true : (k in openM ? openM[k] : i === 0);
@@ -263,7 +290,8 @@
           st.gist && !st.cover ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: "#7a6b5e", lineHeight: 1.55, marginTop: 5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" } }, tx(st.gist)) : null),
         h("div", { className: "flex items-center", style: { position: "relative", flexShrink: 0, gap: 6 } },
           c ? h(Avatar, { character: c, size: 20, radius: 999 }) : null,
-          h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(10.5), color: "rgba(255,255,255,.92)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (c ? c.name : "") + " · " + dayOf(st.ts)),
+          h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(10.5), color: "rgba(255,255,255,.92)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (() => { const ss = segsOf(st), ws = []; ss.forEach(x => { const n = (charOf(x.writerId) || {}).name || x.writerName; if (n && ws.indexOf(n) < 0) ws.push(n); });
+            return (ws.join("、") || (c ? c.name : "")) + (ss.length > 1 ? " · " + ss.length + " 段" : "") + " · " + dayOf(ss[ss.length - 1].ts); })()),
           st.memId ? h("span", { title: "记在 TA 的记忆里", style: { width: 6, height: 6, borderRadius: 999, background: "#fff", opacity: .85 } }) : null)); };
     return h("div", { "data-wk": "biecepage", "data-part": "shelf", className: "h-full flex flex-col", style: { background: t.bg } },
       h(Head, { zh: "别册", onBack: back }),
@@ -292,7 +320,8 @@
         h("button", { "data-wk": "biecesel", "data-part": "all", onClick: () => { setSelSure(false); setSel(v => v.length === shown.length ? [] : shown.map(x => x.id)); }, className: "active:opacity-60", style: { minHeight: 40, fontFamily: F_BODY, fontSize: fs(13), color: t.sub } }, sel.length === shown.length && shown.length ? "全不选" : "全选"),
         h("span", { className: "flex-1", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, "已选 " + sel.length + " 篇"),
         h("button", { "data-wk": "biecedelsel", disabled: !sel.length, onClick: () => { if (!selSure) { setSelSure(true); return; }
-            load().forEach(x => { if (sel.includes(x.id) && x.memId && props.onForget) props.onForget(x); }); save(load().filter(x => !sel.includes(x.id))); setSel(null); setSelSure(false); },
+            const gone = x => sel.some(id => id === x.id || id === seriesKey(x) || segsOf(list.find(y => y.id === id) || {}).some(y => y.id === x.id));
+            load().forEach(x => { if (gone(x) && x.memId && props.onForget) props.onForget(x); }); save(load().filter(x => !gone(x))); setSel(null); setSelSure(false); },
           className: "active:opacity-70", style: { minHeight: 40, padding: "0 16px", borderRadius: 999, background: sel.length ? "#b0503f" : t.line, color: "#fff", fontFamily: F_BODY, fontSize: fs(13) } }, selSure ? "真的删掉 " + sel.length + " 篇" : "删掉 " + sel.length + " 篇")) : null);
   }
 
@@ -304,16 +333,20 @@
     { k: "density", zh: "疏密", opts: [{ k: "", zh: "自然" }, { k: "airy", zh: "留白" }, { k: "rich", zh: "丰富" }] }
   ];
   const BLANK = { writerId: "", castIds: [], withMe: true, prompt: "", setting: "", taP: 1, meP: 2, len: 4000, remember: false, styleIds: [] };
-  function Compose({ t, chars, props, onDone }) {
-    const d0 = lj(DRAFT, null) || {};
-    const [f, setF] = useState(() => Object.assign({}, BLANK, { writerId: (chars[0] || {}).id || "" }, d0));
+  // cont：接着哪一段写（续写／接力）。这时候不读也不存草稿：人、背景、人称、长短、文风先照上一段摆好，梗空着，执笔人可以换
+  function Compose({ t, chars, props, onDone, cont }) {
+    const d0 = cont ? {} : (lj(DRAFT, null) || {});
+    const contSeq = cont ? Math.max.apply(null, seriesOf(cont).map(x => x.seq || 1)) + 1 : 1;
+    const [f, setF] = useState(() => cont
+      ? Object.assign({}, BLANK, { writerId: cont.writerId, castIds: (cont.castIds || []).slice(), withMe: cont.withMe !== false, prompt: "", setting: cont.setting || "", taP: cont.taP || 1, meP: cont.meP || 2, len: cont.len || 4000, remember: false, styleIds: (cont.styleIds || []).slice(), taste: cont.taste })
+      : Object.assign({}, BLANK, { writerId: (chars[0] || {}).id || "" }, d0));
     const [busy, setBusy] = useState(false);
     const [presetName, setPresetName] = useState(null);   // null＝没在存；字符串＝正在起名
     const [newStyle, setNewStyle] = useState(null);       // { name, text } 正在写一段自己的文风
     const fRef = useRef(f); fRef.current = f;
     const cfg = cfgOf();
     // 草稿：不在每个字上存（typing-hot-path），离开这页和失焦时存一次
-    const keep = () => { try { saveJSON(DRAFT, fRef.current); } catch (e) {} };
+    const keep = () => { if (cont) return; try { saveJSON(DRAFT, fRef.current); } catch (e) {} };
     useEffect(() => keep, []);
     const set = p => setF(o => Object.assign({}, o, p));
     const label = (zh, sub) => h("div", { style: { marginTop: 26 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, zh),
@@ -331,14 +364,19 @@
     const styles = styleChoices();
     const go = async () => {
       if (!writer || busy) return; setBusy(true); keep();
-      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), taP: personsOf(f).ta, meP: personsOf(f).me, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice() };
+      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), taP: personsOf(f).ta, meP: personsOf(f).me, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice(), taste: Object.assign({}, f.taste || {}), writerName: writer.name };
+      if (cont) { // 接上那个系列：第一段补上自己的 seriesId／seq，新这段排在最后
+        const sid = seriesKey(cont); if (!cont.seriesId) patchOne(cont.id, () => ({ seriesId: sid, seq: 1 }));
+        Object.assign(st, { seriesId: sid, seq: contSeq, prevId: cont.id }); }
       onDone(st.id);   // 先翻到那一页看着它写
       const ok = await write(st, props.gen, done => { if (done.remember && props.onRemember) props.onRemember(done); });
-      if (ok) { try { saveJSON(DRAFT, null); } catch (e) {} }
-      else if (props.toast) props.toast("没写成，稿子里点「重写」再试");
+      if (!ok) { if (props.toast) props.toast("没写成，稿子里点「重写」再试"); }
+      else if (!cont) { try { saveJSON(DRAFT, null); } catch (e) {} }
     };
     if (!chars.length) return h("div", { style: { padding: 40, textAlign: "center", fontFamily: F_BODY, color: t.fog } }, "先去建一个角色");
-    return h("div", { "data-wk": "biececompose" },
+    return h("div", { "data-wk": "biececompose", "data-cont": cont ? "1" : "0" },
+      cont ? h("div", { "data-wk": "biececonthead", style: { marginTop: 14, padding: "10px 12px", borderLeft: "3px solid " + t.ink, background: t.bg2, fontFamily: F_BODY, fontSize: fs(12.5), color: t.sub, lineHeight: 1.7 } },
+        "接着《", tx(cont.title || "无题"), "》写" + segName(contSeq) + "。前面的正文会带给执笔的人；梗可以空着，让 TA 顺着往下写。换一个人执笔就是接力，TA 用自己的腔调接。") : null,
       // 预设：整页选项存成一套（她 2026-12-05「能不能设置文风和预设」）
       cfg.presets.length ? h("div", { "data-wk": "biecepresets", style: { marginTop: 14 } },
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, letterSpacing: ".08em" } }, "用一套预设"),
@@ -419,7 +457,7 @@
   }
 
   // ── 读一篇：整页就是那张纸，没有卡片框；右上「Aa」换纸、字体、字号 ──
-  function Reader({ t, st, writer, props, onBack, onGone }) {
+  function Reader({ t, st, writer, props, onBack, onGone, onOpen, onCont }) {
     const [sure, setSure] = useState(false);
     const [aa, setAa] = useState(false), [drawing, setDrawing] = useState(false);
     const cfg = cfgOf(), P = paperOf(cfg.paper), stack = fontStack(cfg.font) || "", lay = cfg.layout === "book" ? "book" : "plain";
@@ -430,6 +468,12 @@
     const link = (lb, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(13), color: col || P.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: P.fog } }, wkp), lb);
     const chip = (on, lb, onClick, wkp, st2) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: Object.assign({ flexShrink: 0, minHeight: 34, padding: "0 4px", fontSize: fs(13), color: on ? P.ink : P.fog, borderBottom: "2px solid " + (on ? P.ink : "transparent") }, st2) }, wkp), lb);
     const body = stack ? { fontFamily: stack } : { fontFamily: F_BODY };
+    // 系列：这是第几段、前后两段（续写／接力，2026-12-08）。顶上、底下各一条，点了直接翻过去
+    const ser = seriesOf(st), si = ser.findIndex(x => x.id === st.id), prevSeg = si > 0 ? ser[si - 1] : null, nextSeg = si >= 0 && si < ser.length - 1 ? ser[si + 1] : null;
+    const serBar = (pos) => ser.length > 1 ? h("div", { "data-wk": "bieceseries", "data-pos": pos, className: "flex items-center", style: { gap: 10, margin: pos === "top" ? "0 0 14px" : "22px 0 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } },
+      prevSeg ? h("button", { onClick: () => onOpen && onOpen(prevSeg.id), className: "active:opacity-50", style: { minHeight: 32, color: P.ink, textAlign: "left", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "‹ ", segName(si), "《", tx(prevSeg.title || "无题"), "》") : h("span", { style: { flex: 1 } }),
+      h("span", { style: { flexShrink: 0, letterSpacing: ".1em" } }, segName(si + 1) + " · 共 " + ser.length + " 段"),
+      nextSeg ? h("button", { onClick: () => onOpen && onOpen(nextSeg.id), className: "active:opacity-50", style: { minHeight: 32, color: P.ink, textAlign: "right", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, segName(si + 2), "《", tx(nextSeg.title || (nextSeg.status === "writing" ? "正在写" : "无题")), "》 ›") : h("span", { style: { flex: 1 } })) : null;
     return h("div", { "data-wk": "biecereader", "data-paper": P.k, className: "h-full flex flex-col", style: { background: P.bg, color: P.ink } },
       h(Head, { zh: "", onBack, bg: P.bg, ink: P.ink, right: h("span", { className: "flex items-center" },
         // 存图走公共那一颗（日记、情书、查手机同一个）：整篇连纸一起画成一张长图进相册
@@ -452,6 +496,7 @@
         h("div", { className: "flex", style: { gap: 14, marginTop: 2 } }, SIZES.map(n => chip(cfg.size === n, String(n), () => setCfg({ size: n }), { key: n, "data-wk": "biecesize" })))) : null,
       h("div", { "data-layout": lay, className: "flex-1 overflow-y-auto", style: { background: (P.tex ? P.tex + ", " : "") + P.bg, backgroundAttachment: "local" } },
         h("div", { style: { maxWidth: 640, margin: "0 auto", padding: "18px 26px 60px " + (P.pad || 26) + "px" } },
+          serBar("top"),
           st.status === "writing" ? h("div", { style: { padding: "80px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: P.fog, lineHeight: 2 } }, nm + " 正在写。", h("br"), "可以先去别处，写完会在架子上。") : null,
           st.status === "fail" ? h("div", { style: { marginTop: 18, fontFamily: F_BODY, fontSize: fs(12.5), color: "#b0503f", lineHeight: 1.7 } }, "没写成：" + (st.err || "")) : null,
           st.body && lay === "book" ? h("div", { "data-wk": "biecebook" },
@@ -469,7 +514,8 @@
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, textAlign: "center", marginTop: 8, letterSpacing: ".1em" } }, nm + " 写 · " + dayOf(st.ts)),
             h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "22px 0 24px", letterSpacing: ".6em", fontSize: fs(11) } }, "· · ·"),
             paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 2, textIndent: "2em", margin: "0 0 1em", wordBreak: "break-word" }) }, tx(p))),
-            h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "34px 0 6px", fontSize: fs(11), letterSpacing: ".3em" } }, "—— 完 ——")) : null,
+            h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "34px 0 6px", fontSize: fs(11), letterSpacing: ".3em" } }, nextSeg ? "—— 未完 ——" : "—— 完 ——")) : null,
+          st.body ? serBar("bottom") : null,
           st.plan ? h("details", { "data-wk": "bieceplan", style: { marginTop: 30 } }, h("summary", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, nm + " 动笔前的小稿"),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, lineHeight: 1.8, whiteSpace: "pre-wrap", marginTop: 6 } }, tx(st.plan))) : null,
           st.prompt ? h("details", { style: { marginTop: st.plan ? 10 : 30 } }, h("summary", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "当时给的梗"),
@@ -479,6 +525,8 @@
               h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, marginTop: 2 } }, st.memId ? "TA 记得给你写过这篇" : "现在 TA 不记得这篇")),
             h(Toggle, { on: !!st.memId, onChange: v => { if (v) props.onRemember && props.onRemember(st); else props.onForget && props.onForget(st); } })) : null,
           st.status !== "writing" ? h("div", { className: "flex flex-wrap", style: { gap: 18, marginTop: 10 } },
+            // 写续集（2026-12-08）：接着整串的最后一段往下写，可以换人执笔＝接力（在中间那段点也是接在最后）
+            st.body && onCont ? link("写续集", onCont, { "data-wk": "biececont" }) : null,
             link("重写", redo, { "data-wk": "biecereroll" }),
             st.body ? link(drawing ? "在画…" : (st.cover ? "重画封面" : "画一张封面"), () => { if (drawing) return; setDrawing(true); drawCover(st.id, props.coverLook).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawing(false)); }, { "data-wk": "biecedraw" }) : null,
             link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : P.fog)) : null)));
