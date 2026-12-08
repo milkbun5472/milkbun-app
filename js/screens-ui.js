@@ -2443,6 +2443,8 @@ function ForumWorlds({ characters, forumOff, onToggleForumChar, charToggles }) {
   const put = next => { charWorldsSave(next); setD(charWorldsLoad()); };
   const nameOf = id => id === "*" ? "全部" : id ? ((d.worlds.find(w => w.id === id) || {}).name || "同一个世界") : "同一个世界";
   const order = [""].concat(d.worlds.map(w => w.id));
+  // 每个世界里有几个角色（群友 2026-12-08：她以为角色都在自己开的那个世界，切过去帖子不见、角色不回——角色其实在另一个世界）：数字摆出来，空的、同名的一眼看得出
+  const cntOf = id => (characters || []).filter(c => charWorldOf(c.id, d) === id).length;
   const cycle = cid => { const cur = charWorldOf(cid, d); const nx = order[(order.indexOf(cur) + 1) % order.length]; const of = Object.assign({}, d.of); if (nx) of[cid] = nx; else delete of[cid]; put({ worlds: d.worlds, of }); };
   const add = () => requestAppPrompt("新开一个世界", "给这个世界起个名字。分进来的角色只跟同一个世界的人碰面。", "", v => {
     const name = String(v || "").trim().slice(0, 16); if (!name) return;
@@ -2474,9 +2476,9 @@ function ForumWorlds({ characters, forumOff, onToggleForumChar, charToggles }) {
       h("div", null,
         note("角色各跟你是不同的线、时间点对不上？给他们分到不同的世界，再切到那个世界去逛：那里只有同一个世界的人碰面。在「全部」里大家照旧混着。"),
     h("div", { className: "flex flex-wrap", style: { gap: 6, marginBottom: d.worlds.length ? 10 : 0 } },
-      h("span", { style: Object.assign({}, chip, { display: "inline-flex", alignItems: "center", color: t.sub }) }, "同一个世界"),
+      h("span", { style: Object.assign({}, chip, { display: "inline-flex", alignItems: "center", color: t.sub }) }, "同一个世界 · " + cntOf("") + " 人"),
       d.worlds.map(w => h("span", { key: w.id, className: "inline-flex items-center", style: Object.assign({}, chip, { padding: 0 }) },
-        h("button", { onClick: () => editLore(w), className: "active:opacity-70", style: { minHeight: 34, padding: "0 4px 0 12px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, w.name + (w.lore ? " · 有世界观" : "")),
+        h("button", { onClick: () => editLore(w), className: "active:opacity-70", style: { minHeight: 34, padding: "0 4px 0 12px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, w.name + " · " + cntOf(w.id) + " 人" + (w.lore ? " · 有世界观" : "")),
         h("button", { onClick: () => drop(w), "aria-label": "拆掉" + w.name, className: "active:opacity-70", style: { minWidth: 34, minHeight: 34, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "×"))),
       h("button", { onClick: add, className: "active:opacity-70", style: Object.assign({}, chip, { borderStyle: "dashed" }) }, "＋ 新开一个世界")),
     d.worlds.length > 0 && h("div", { className: "space-y-1" }, (characters || []).map(c => h("div", { key: c.id, className: "flex items-center gap-3", style: { minHeight: 44 } },
@@ -2487,8 +2489,9 @@ function ForumWorlds({ characters, forumOff, onToggleForumChar, charToggles }) {
     d.worlds.length > 0 && fold("pick", "现在逛哪个世界", nameOf(cur),
       h("div", null,
         note("默认是「全部」大杂烩：所有世界的帖子都看得到，哪个世界的角色都能去任何帖子底下说话。切到某个世界，就只看、只刷那个世界的，也只有那个世界的人碰面。"),
+        cur !== "*" && cntOf(cur) === 0 && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.accent, marginBottom: 10, lineHeight: 1.6 } }, "「" + nameOf(cur) + "」里还没有角色：在这儿角色不会发帖、也不会来回帖，他们发的帖也看不到。去上面「世界」那一格把角色换进来，或者切回「全部」。"),
       h("div", { className: "flex flex-wrap", style: { gap: 6 } }, ["*"].concat(order).map(id => h("button", { key: id || "same", onClick: () => pick(id), className: "active:opacity-70",
-        style: Object.assign({}, chip, cur === id ? { background: t.ink, color: t.bg2, borderColor: t.ink } : null) }, nameOf(id)))))));
+        style: Object.assign({}, chip, cur === id ? { background: t.ink, color: t.bg2, borderColor: t.ink } : null) }, nameOf(id) + (id === "*" ? "" : " · " + cntOf(id) + " 人")))))));
 }
 function forumAnonView(posts, comments) {
   const mask = x => {
