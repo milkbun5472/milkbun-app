@@ -31037,10 +31037,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }) + (again ? "【这是重画的一张】同一件事，换个拍法：换个角度、换个距离、换个时刻的光，"
         + "别跟上一张一模一样。（第 " + Math.floor(Date.now() / 1000 % 100000) + " 次）" : "");
       // 拍的是她（群友 2026-10-03）：有参考照就锁她的脸——说明书在 albumHerShot 那一份
-      const her = albumHerShot(char, scene, again);
+      // 写相册时顺手写下的「拍的是谁」（她 2026-12-08「写相册的时候顺手写类型判定」）：有就照它，不再从句子里猜；
+      //   老照片没有这一格、或者她改过画面描述（改了就可能换了人），才退回下面那套认句子的办法
+      const who = override ? "" : String(photo.who || "").trim();
+      const whoK = /两个人|合照/.test(who) ? "both" : /^她/.test(who) ? "her" : /^他/.test(who) ? "him" : /没有人|无人|风景|空/.test(who) ? "none" : "";
+      const her = whoK === "him" || whoK === "none" ? null : albumHerShot(char, scene, again, whoK === "her" || whoK === "both" ? whoK : undefined);
       // 拍的是TA自己、而且照片里露脸（群友 2026-10-31：描述写着唇钉、眼神、耳朵，画出来脸被裁掉、也不像TA）：
       //   原来TA自己的照片一律不喂参考照，带身体字眼的还走「不露脸局部」那一档。露脸的这种改走聊天自拍那条锁脸的路
-      const faceShot = !her && !!char.refPhoto && /脸|眼|嘴|唇|眉|鼻|表情|自拍|笑着|看向镜头|对着镜头|盯着镜头/.test(scene);
+      //   who 写着「没有人」就一律不露脸；写着「他」照旧看描述里露不露脸（他的背影、他的手也是「他」）
+      const faceShot = !her && whoK !== "none" && !!char.refPhoto && /脸|眼|嘴|唇|眉|鼻|表情|自拍|笑着|看向镜头|对着镜头|盯着镜头/.test(scene);
       const pFinal0 = her ? her.prompt
         : faceShot ? buildPhotoPrompt(char, scene, (statesRef.current || {})[char.id] || {}, { kind: "selfie", closet: closetTextFor(char.id) }) + (again ? "【这是重画的一张】同一件事，换个拍法、换个角度和光。" : "")
         : p0;
@@ -34061,7 +34066,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   相册那一路一律按空景／局部照画、不带参考照——画到她就是个陌生人。
   //   她传过参考照、这张又写到了她，就当一张「TA 给她拍的照片」画，锁她的脸；写到两个人一起的，就当合照，两张脸都锁。
   //   不是拍她的就返回 null，照旧走空景那条路。
-  const albumHerShot = (char, scene, again) => {
+  // force：相册那一张自己写着拍的是谁（who＝她／两个人，2026-12-08），就不用再从句子里猜
+  const albumHerShot = (char, scene, again, force) => {
     if (typeof buildPhotoPrompt !== "function") return null;
     const profile = meOf(char && char.id);   // 他认的那张面具（她 2026-10-16）
     // 认她：名字、TA 私下给她起的称呼、几种常见叫法都算（她 2026-10-04：「还是不行」——相册小字多半写的是「宝宝睡着了」这种，不写她的名字）
@@ -34074,9 +34080,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   「你的侧颜」「你睡着了」「偷拍你」算她；「为了抱紧你」「想你」这种你落在句尾、是他对她说的，不算
     const youShot = /你的|你(?:在|正|睡|笑|哭|穿|坐|站|靠|趴|躺|蜷|低头|回头|侧|又|还|刚|喝|吃|看书|发呆|生气|撒娇)|(?:拍|偷拍|抓拍|拍下|拍到|镜头里的|照片里的)你/.test(scene);
     const herWord = names.some(x => scene.indexOf(x) >= 0) || youShot;
-    if (!(herWord || /她|宝宝|宝贝|老婆|媳妇|女朋友|女友|对象|小朋友|乖乖/.test(scene))) return null;
+    if (!force && !(herWord || /她|宝宝|宝贝|老婆|媳妇|女朋友|女友|对象|小朋友|乖乖/.test(scene))) return null;
     { const himNamed = [char.name, char.remark].map(x => String(x || "").trim()).some(x => x.length >= 1 && scene.indexOf(x) >= 0);
-      if (himNamed && !herWord && !/合照|我们|一起|两个人|和她|跟她|我和/.test(scene)) return null; }
+      if (!force && himNamed && !herWord && !/合照|我们|一起|两个人|和她|跟她|我和/.test(scene)) return null; }
     // 拍的是她、可她自己没传参考照：没脸可锁，照实说一声（不然她只看到「又是个陌生人」）
     if (!(profile && profile.refPhoto)) { toast("这张拍的是你，但你还没传自己的参考照（在你自己的资料里传一张），只能照文字画一个人", 7000); return null; }
     const meP = photoMe("她", char.id);
@@ -34085,7 +34091,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 描述里两个人都点了名（她自己改描述时多半直接写名字：「沈屿白和林晚」）也是合照（群友 2026-11-28「一个u一个c画成两个c」）
     const charNamed = [char.name, char.remark].map(x => String(x || "").trim()).some(x => x.length >= 1 && scene.indexOf(x) >= 0);
     const herNamed = names.some(x => scene.indexOf(x) >= 0);
-    const both = !!char.refPhoto && !herSelf && (/合照|我们|一起|两个人|和她|跟她|我和/.test(scene) || (charNamed && herNamed));
+    const both = force ? (force === "both" && !!char.refPhoto) : (!!char.refPhoto && !herSelf && (/合照|我们|一起|两个人|和她|跟她|我和/.test(scene) || (charNamed && herNamed)));
     const prompt = both
       ? buildPhotoPrompt(char, scene, statesRef.current[char.id] || null, { kind: "duo", me: meP, closet: closetTextFor(char.id) })
       : buildPhotoPrompt({ id: "__me", name: meP.name, appearance: meP.appearance || "", refPhoto: profile.refPhoto, photoStyle: char.photoStyle }, scene + (herSelf ? "（这张是她自己拍了发给" + (char.remark || char.name) + "的）" : "（这张是" + (char.remark || char.name) + "拍的她）"), null, { kind: herSelf ? "selfie" : "other", closet: meP.closet });
