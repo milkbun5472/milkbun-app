@@ -15,7 +15,7 @@ const app = R("js/app.js"), eng = R("js/engine.js"), comp = R("js/components.js"
 
 test("两个图仓的三层要一样厚：本机 → 原生壳 → VPS", () => {
   // 写：两边都要落原生壳 + 进上传队列
-  assert.match(eng, /async function idbImgPut\(k, blob\) \{ await idbImgPutOnly\(k, blob\); await nativeMediaPut\("selfies", k, blob\); mediaQueueAdd\("selfies", k\);/);
+  assert.match(eng, /async function idbImgPut\(k, blob\) \{ (?:closetShotFromBlob\(k, blob\); )?await idbImgPutOnly\(k, blob\); await nativeMediaPut\("selfies", k, blob\); mediaQueueAdd\("selfies", k\);/);
   assert.match(eng, /async function idbVaultPut\(k, blob\) \{ await idbVaultPutOnly\(k, blob\); await nativeMediaPut\("vault", k, blob\); mediaQueueAdd\("vault", k\);/,
     "vault 写完没落原生壳——说好的三层它只有两层");
   // 读：本机没有时，两边都要先问原生壳、再问 VPS
@@ -229,7 +229,7 @@ test("一起听那两半都接回真正在跑的那条协议", () => {
 test("顺手发朋友圈 / 留悄悄话：这一格要真的开出去，而且按条件开", () => {
   assert.match(app, /const ambientHint = ambientBits\.length/, "那段说明又没了");
   assert.match(app, /if \(char\.npc \? char\.npcMoments : _s\.autoMoment\) openCaps\.push\("moment"\);/, "moment 没进本轮开放能力"); assert.equal((app.match(/openCaps\.push\("moment"\)/g) || []).length, 1, "moment 那一格推了两遍");
-  assert.match(app, /if \(isCouple\) openCaps\.push\("whisper"\);/, "whisper 没进本轮开放能力");
+  assert.match(app, /if \(whisperOk\) openCaps\.push\("whisper"\);/, "whisper 没进本轮开放能力");   // 2026-12-08 起还要看「悄悄话」那个开关
   assert.match(app, /if \(ambientHint\) capState\.push\(ambientHint\.trim\(\)\);/);
   // ⚠️条件不成立时【一格都不给】：代码那头本来就会挡，但不给他这一格，
   //   他才不会在气泡里说「刚给你留了句悄悄话」而你那边什么都没有
