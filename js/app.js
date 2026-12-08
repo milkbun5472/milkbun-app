@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.037";
+const APP_VERSION = "v91.044";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -6086,6 +6086,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       return lines.length ? "\n【身边的人此刻在干嘛·日程上写着的】你知道的就这么多，具体在想什么、跟谁说了什么不知道：\n" + lines.join("\n") : "";
     } catch (e) { return ""; }
   };
+  // 聊天顶上 NOW 那一格显示他那边此刻几点（她 2026-12-08）：原来显示的是这一段日程从几点开始，接着昨晚那一觉的那段永远是 00:00，
+  //   看着像「现在 00:00」。几点照他那只钟（开了虚拟时间就是虚拟的，设了时区就是他当地的），这一段从几点到几点点开日程看。只管屏幕上那一格，喂给模型的照旧
+  const schedNowShowFor = char => { const b = schedNowBriefFor(char); if (!b) return b;
+    try { const m = Math.floor(window.ScheduleClock.characterFrame(char, Date.now()).minute); if (isFinite(m)) return { ...b, time: String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, "0") + ":" + String(((m % 60) + 60) % 60).padStart(2, "0") }; } catch (e) {}
+    return b; };
   const schedNowBriefFor = char => {
     if (!char) return null;
     const plans = schedulesRef.current[char.id] || {};
@@ -29827,7 +29832,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + (ties.length ? "\n【熟面孔之间已经存在的公开交情】\n" + ties.join("\n") + "\n同帖遇见时可以自然接旧梗、附和或抬杠；别每次重新自我介绍，也别把公开交情写成私密记忆。" : "")
       + "\n角色或熟面孔回另一个角色或熟面孔的那一条，顺手标 meetTone：这一句冲对方是什么调子——warm（搭上话、附和）/ spar（抬杠、呛）/ 留空。先照想写的写，写完照实标。"
       + (userTies.length ? "\n【与用户公开账号的既往碰面】\n" + userTies.join("\n") + "\n只承认公开见过，别凭空补共同经历。" : "") + "\n"
-      + "\n【谁在说话看座位，不看名字】层主本人填 is_owner:true，楼主本人填 is_op:true，角色填 char，熟面孔填 npcId；四样都没填的就是路人。路人的网名是他自己的号，跟楼主、层主、楼里已有的人各是各的名字。" + "\n"
+      + "\n【谁在说话看座位，不看名字】层主本人填 is_owner:true，楼主本人填 is_op:true，角色填 char，熟面孔填 npcId；四样都没填的就是路人。char 只拿来认人、界面上不显示：角色用大号、小号还是匿名说话，char 都写他的本名，用 identity 说是哪个号。路人的网名是他自己的号，跟楼主、层主、楼里已有的人各是各的名字。" + "\n"
       + forumRefLine();
   };
   // 模型【点名】了才算熟面孔：npcId，或者 handle／名字对得上名单。点不上就返回 null。
@@ -30116,7 +30121,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const FORUM_THREAD_LINE = "楼中楼（replies）是贴吧的精髓：【大约一半的楼】底下要有人接——2~5 条，来自【不同的人】（多是没单独开楼的路人和熟面孔），"
     + "谁来接、怎么接看这一楼说了什么：多数楼是顺着聊、补一句自己的、接个梗、层主回来补一句；真有人不认同，是因为TA对这事本来就有不同看法，说得出为什么，吵起来的楼自然就长了；一句话就说完的楼就让它空着。不是每层都要凑齐附和、反对、歪楼这几样。" + REAL_DISAGREE + "楼层数照上面给的数凑满，不因为楼中楼变多就少开楼。"
     // 回谁得写出来，界面才画得出「回复 @某某」（她 2026-09-24：层主回了楼里某人，看不出是在回谁）
-    + "楼中楼每一条也跟楼层一样，写这个人自己的 authorName 和 handle（角色填 char，熟面孔填 npcId，层主填 is_owner）。"
+    + "楼中楼每一条也跟楼层一样，写这个人自己的 authorName 和 handle（角色填 char——用小号、匿名也照写本名，界面不显示它；熟面孔填 npcId，层主填 is_owner）。"
     + "楼中楼每一条如果是在回【这层楼里的某个人】，就填 to＝那个人在这帖里显示的名字（照抄这层里出现过的那个名字：匿名的就是「匿名用户」，小号就是那个小号网名）；回层主本人就留空。"
     + "正文里 @ 谁，只能 @ 这帖里真出现过的人，别编一个不存在的用户名。";
   // 全部开满（她 2026-09-23：「上限给65535吧，多给点反正也用不了那么多」）——天花板不是花销，中转自己 clamp 到模型上限。
@@ -30800,8 +30805,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const genForumCharPosts = async tab => {
     if (!active) { toast("请先到设置配置 API"); return; }
     const off = forumOffRef.current || [];
-    const pool = liveChars.filter(c => !off.includes(c.id) && !isBody(c.id));
-    if (!pool.length) { toast("没有在逛论坛的 char——去论坛设置里打开"); return; }
+    // 切在某个世界里：只请这个世界的人（群友 2026-12-08：在她自己开的世界里点「请TA们发帖」，说发了，点进去没有——
+    //   发帖的是别的世界的角色，帖子落在他那个世界，她这个世界看不到）
+    const _cw = typeof forumCurWorld === "function" ? forumCurWorld() : "*";
+    const pool = liveChars.filter(c => !off.includes(c.id) && !isBody(c.id) && (_cw === "*" || charWorldOf(c.id) === _cw));
+    if (!pool.length) { toast(_cw === "*" ? "没有在逛论坛的 char——去论坛设置里打开" : "这个世界里没有在逛论坛的 char——去论坛设置，把角色换进这个世界"); return; }
     const pick = pool.slice().sort(() => Math.random() - 0.5).slice(0, FORUM_CHAR_BATCH);
     const board = typeof forumBoardsAll === "function" && forumBoardsAll().includes(tab) ? tab : "";
     setGen(g => ({ ...g, forum: "chars" }));
@@ -39312,7 +39320,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       return rm && window.ChatRooms.altShowsMe(rm) ? { ...profileFor(activeChar.id), avatarImage: undefined, ...window.ChatRooms.altProfile(rm) } : profileFor(activeChar.id); })(),
     disp: { reason: !!settingsFor(activeChar.id).showReasoning, myAvatar: !!settingsFor(activeChar.id).showMyAvatar, time: !!settingsFor(activeChar.id).showTime, timeSec: !!settingsFor(activeChar.id).timeSec, autoTts: !!settingsFor(activeChar.id).autoTts, read: settingsFor(activeChar.id).showRead !== false, chatBg: settingsFor(activeChar.id).chatBg || "", chatBgFx: settingsFor(activeChar.id).chatBgFx || null },
     onOpenState: () => { const k = window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id; setStateCardRoomKey(window.ChatRooms && window.ChatRooms.isSideKey(k) ? k : null); setStateCardChar(null); setStateCardGroup(false); setStateCardOpen(true); },
-    schedNow: roomTimeAwareFor(window.ChatRooms ? window.ChatRooms.get(activeChar.id, activeRoomId) : null, activeChar.id) ? schedNowBriefFor(activeChar) : null,
+    schedNow: roomTimeAwareFor(window.ChatRooms ? window.ChatRooms.get(activeChar.id, activeRoomId) : null, activeChar.id) ? schedNowShowFor(activeChar) : null,
     onOpenSched: roomTimeAwareFor(window.ChatRooms ? window.ChatRooms.get(activeChar.id, activeRoomId) : null, activeChar.id) ? (() => { calReturnRef.current = { screen: screen }; setSelSched(activeChar.id); setScreen("calendar"); }) : null,
     onLongPress: (act, idx) => handleMsgAction(act, idx, window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id),
     // 双击TA的气泡贴一个表情（群里 2026-10-31）：只记在那一条上，TA下一轮在历史里看得到；st 为 null 是拿掉
@@ -43568,7 +43576,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onClose: () => { if (offlineRoomId === "main" && offlineChar) setLastPlace(offlineChar.id, "online"); setOfflineChar(null); setOfflineRoomId("main"); },
     onExit: () => { if (offlineRoomId === "main" && offlineChar) setLastPlace(offlineChar.id, "offline"); setOfflineChar(null); setOfflineRoomId("main"); setScreen("messages"); },
     onOpenState: () => { setStateCardRoomKey(offlineIsRoom(activeOfflineScopeKey) ? activeOfflineScopeKey : null); setStateCardChar(null); setStateCardGroup(false); setStateCardOpen(true); },
-    schedNow: roomTimeAwareFor(activeOfflineRoom, offlineChar.id) ? schedNowBriefFor(offlineChar) : null,
+    schedNow: roomTimeAwareFor(activeOfflineRoom, offlineChar.id) ? schedNowShowFor(offlineChar) : null,
     onOpenStyleLab: goStyleLab,
     onOpenSched: roomTimeAwareFor(activeOfflineRoom, offlineChar.id) ? (() => { calReturnRef.current = { screen: screen, offlineChar: offlineChar, roomId: offlineRoomId }; setSelSched(offlineChar.id); setOfflineChar(null); setOfflineRoomId("main"); setScreen("calendar"); }) : null
   }), offlineGroup && h(GroupOfflineMode, {
