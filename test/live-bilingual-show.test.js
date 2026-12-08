@@ -11,3 +11,6 @@ const run = new Function("text", "isU", blk.replace(/^[^\n]*\n[^\n]*\n/, "") + "
 assert.strictEqual(run("草，刚才那下 | 草，刚才那下", false), "草，刚才那下");
 assert.strictEqual(run("お前見とらんのか | 你小子看不看", false), "お前見とらんのか | 你小子看不看", "外语带中文的不动");
 console.log("ok");
+// 直播间存图（她 2026-12-08）
+assert.ok(/bgSrc \? h\("div", \{ "data-wk": "livesaveimg"/.test(live) && /saveImgOriginal\(bgSrc,/.test(live), "画过的直播间能存图");
+console.log("ok2");
