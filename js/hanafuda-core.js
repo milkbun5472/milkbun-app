@@ -74,7 +74,7 @@
   //   几个人发几张：2 人 8/8、3 人 7/6、4 人 5/8（桌上摊的张数，牌堆剩下的翻着用）
   const DEAL = { 2: { hand: 8, field: 8 }, 3: { hand: 7, field: 6 }, 4: { hand: 5, field: 8 } };
   function shuffle(a, rnd) { const r = rnd || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-  function logIt(st, text) { st.log.push({ text }); if (st.log.length > 400) st.log.splice(0, st.log.length - 400); }
+  function logIt(st, text, ex) { st.log.push(Object.assign({ text, kind: "sys" }, ex || {})); if (st.log.length > 400) st.log.splice(0, st.log.length - 400); }
   function newGame(players, opts) {
     const o = opts || {}, n = Math.max(2, Math.min(4, (players || []).length));
     const st = {
@@ -111,13 +111,13 @@
   // 把 id 放下去配：0 张配上就摊在桌上；1 张直接拿；3 张一起拿走；2 张要挑（返回 "pick"）
   function settle(st, i, id, pickId) {
     const p = st.players[i], ms = matchesOf(st, id);
-    if (!ms.length) { st.field.push(id); logIt(st, p.name + " 打出 " + name(id) + "，没配上，摊在桌上。"); return "ok"; }
+    if (!ms.length) { st.field.push(id); logIt(st, p.name + " 打出 " + name(id) + "，没配上，摊在桌上。", { kind: "lay", player: p.key }); return "ok"; }
     if (ms.length === 2 && !pickId) return "pick";
     const take = ms.length === 2 ? [pickId] : ms;
     if (ms.length === 2 && ms.indexOf(pickId) < 0) throw new Error("桌上没有那张可配");
     st.field = st.field.filter(f => take.indexOf(f) < 0);
     p.took.push(id, ...take);
-    logIt(st, p.name + " 用 " + name(id) + " 收走 " + take.map(name).join("、") + "。");
+    logIt(st, p.name + " 用 " + name(id) + " 收走 " + take.map(name).join("、") + "。", { kind: "take", player: p.key });
     return "ok";
   }
   function play(st, i, id) {
@@ -136,7 +136,7 @@
   function drawStep(st, i) {
     const id = st.deck.shift(); st.drawn = id;
     if (!id) return afterTake(st, i);
-    logIt(st, st.players[i].name + " 翻开牌堆：" + name(id) + "。");
+    logIt(st, st.players[i].name + " 翻开牌堆：" + name(id) + "。", { kind: "flip", player: st.players[i].key });
     if (settle(st, i, id) === "pick") { st.phase = "pickDraw"; st.pending = { id, opts: matchesOf(st, id) }; return st; }
     return afterTake(st, i);
   }
@@ -168,7 +168,7 @@
     const p = st.players[i], pd = st.pending;
     if (goOn && p.hand.length) {
       p.koi += 1; p.stopAt = pd.pts; if (st.koiBy.indexOf(i) < 0) st.koiBy.push(i);
-      logIt(st, p.name + " 喊了「こいこい」！（" + pd.yaku.map(y => y.zh).join("、") + " " + pd.pts + " 点，接着赌）");
+      logIt(st, p.name + " 喊了「こいこい」！（" + pd.yaku.map(y => y.zh).join("、") + " " + pd.pts + " 点，接着赌）", { kind: "koi", player: p.key });
       return nextTurn(st);
     }
     return finish(st, i, pd.yaku, "");
@@ -184,7 +184,7 @@
     const others = st.players.length - 1;
     st.players.forEach((q, j) => { if (j === i) q.pts += pts * others; else q.pts -= pts; });
     st.result = { winner: i, yaku: ys, pts, mul, notes, why: why || "" };
-    logIt(st, p.name + " 收了！" + (why ? why + "，" : "") + ys.map(y => y.zh + " " + y.pt).join("、") + (notes.length ? "（" + notes.join("，") + "）" : "") + "，一家拿 " + pts + " 点。");
+    logIt(st, p.name + " 收了！" + (why ? why + "，" : "") + ys.map(y => y.zh + " " + y.pt).join("、") + (notes.length ? "（" + notes.join("，") + "）" : "") + "，一家拿 " + pts + " 点。", { kind: "win", player: p.key });
     st.phase = "done"; st.pending = null; st.dealer = i;
     if (st.roundNo >= st.rounds) endGame(st);
     return st;
