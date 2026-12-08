@@ -45,7 +45,8 @@ const css = `
 [data-wk="headname"] > [data-wk="headink"]{${MIN};letter-spacing:.2em !important;font-weight:600 !important}
 [data-wk="headdim"],[data-wk="headname"] > div:last-child{color:rgba(239,230,212,.65) !important;${MIN};letter-spacing:.1em !important;white-space:nowrap !important}
 [data-wk="chatback"] svg{stroke:${C.paper} !important}
-[data-wk="chathead"] [data-wk="headname"]{flex:1 1 auto !important;min-width:96px !important}
+[data-wk="chathead"] [data-wk="headname"]{flex:0 1 auto !important}
+[data-wk="chathead"] [data-wk="sameroom"]{margin-left:auto !important}
 [data-wk="sameroom"]{${BTN(I_DOOR, 30)}}
 [data-wk="chatmore"]{${BTN(I_MORE, 30)};margin-left:2px !important}
 [data-wk="sameroom"] *,[data-wk="chatmore"] *{opacity:0 !important}
@@ -59,7 +60,10 @@ button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-rad
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
 /* 顶栏不放头像，换成一枚家纹：白线双圈里一个「狐」字（她 2026-12-08：顶上头像去掉变成狐）。点它照旧打开状态卡 */
 [data-wk="chathead"] [data-wk="headme"],[data-wk="chathead"] img[data-wk="avatar"]{display:none !important}
-[data-wk="chathead"] button:has(> [data-wk="headname"])::before{content:"狐" !important;display:flex !important;align-items:center !important;justify-content:center !important;flex-shrink:0 !important;width:38px !important;height:38px !important;border-radius:50% !important;box-shadow:inset 0 0 0 1.5px ${C.paper},inset 0 0 0 3.5px ${C.ai},inset 0 0 0 4.5px ${C.paper} !important;color:${C.paper} !important;${MIN};font-size:17px !important;font-weight:600 !important;line-height:1 !important}
+[data-wk="chat"] [data-wk="chathead"] button:has(> [data-wk="headname"]){position:static !important}
+[data-wk="chathead"] [data-wk="headname"]{max-width:calc(33.33vw - 56px) !important;min-width:0 !important}
+[data-wk="chathead"] [data-wk="headname"] > *{overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap !important}
+[data-wk="chathead"] button:has(> [data-wk="headname"])::before{content:"狐" !important;display:flex !important;position:absolute !important;left:calc(50% - 26px) !important;bottom:12px !important;z-index:1 !important;align-items:center !important;justify-content:center !important;flex-shrink:0 !important;width:52px !important;height:52px !important;border-radius:50% !important;background:${C.ai} !important;box-shadow:inset 0 0 0 1.8px ${C.paper},inset 0 0 0 4.5px ${C.ai},inset 0 0 0 5.6px ${C.paper} !important;color:${C.paper} !important;${MIN};font-size:24px !important;font-weight:600 !important;line-height:1 !important}
 [data-wk="offline"] [data-wk="chathead"] button:has(> [data-wk="headname"])::before{content:none !important}
 [data-wk="chathead"] [data-wk="headme"] > *,[data-wk="chathead"] [data-wk="headme"] img,[data-wk="chathead"] img[data-wk="avatar"]{width:32px !important;min-width:32px !important;height:32px !important;aspect-ratio:1 !important;object-fit:cover !important}
 
