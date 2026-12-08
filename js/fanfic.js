@@ -953,7 +953,7 @@
       if (busyRev) return;
       setBusyRev(true);
       try {
-        const rv = await window.Fanfic.genReviews(props.active, f, props.tab, storyLore("书评"), props.characters, props.userName, props.ficRegulars ? props.ficRegulars() : null);
+        const rv = await window.Fanfic.genReviews(props.active, f, props.tab, storyLore("书评"), props.characters, props.userName, props.ficRegulars ? props.ficRegulars() : null, chapIdx);
         props.onUpdate(f.id, function (fic) { fic.reviews = (fic.reviews || []).concat(rv); return fic; });
       } catch (e) { props.toast && props.toast(String(e.message || e)); }
       setBusyRev(false);
@@ -999,7 +999,7 @@
       if (!props.active) return;
       setBusy("myrev");
       try {
-        const reps = await window.Fanfic.genReplyToUser(props.active, f, props.tab, txt, "");
+        const reps = await window.Fanfic.genReplyToUser(props.active, f, props.tab, txt, "", chapIdx);
         if (reps.length) props.onUpdate(f.id, function (fic) { (fic.reviews || []).forEach(function (r) { if (r.id === rvId) r.replies = (r.replies || []).concat(reps); }); return fic; });
         else props.toast && props.toast("读者们暂时没接话，点这条书评可再催一次");
       } catch (e) { props.toast && props.toast(String(e.message || e)); }
@@ -1031,7 +1031,7 @@
       if (!props.active) return;
       setBusy("myrep");
       try {
-        const reps = await window.Fanfic.genReplyToUser(props.active, f, props.tab, txt, ctx);
+        const reps = await window.Fanfic.genReplyToUser(props.active, f, props.tab, txt, ctx, chapIdx);
         if (reps.length) props.onUpdate(f.id, function (fic) { (fic.reviews || []).forEach(function (r) { if (r.id === rvId) r.replies = (r.replies || []).concat(reps); }); return fic; });
         else props.toast && props.toast("没人接话，稍后再试一次");
       } catch (e) { props.toast && props.toast(String(e.message || e)); }
