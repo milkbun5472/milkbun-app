@@ -441,7 +441,13 @@
     // 清屏（群里 2026-11-01「片刻直播可以清屏看大图，文字有点挡住了」）：只留画面，点一下回来
     if (clean && bgSrc) return h("div", { "data-wk": "liveroom", "data-part": "clean", onClick: () => setClean(false), className: "h-full", style: { position: "relative", overflow: "hidden", background: "#000" } },
       h("img", { "data-wk": "livebg", src: bgSrc, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" } }),
-      h("div", { "data-wk": "livecleanhint", style: { position: "absolute", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom) + 18px)", textAlign: "center", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.7)", textShadow: "0 1px 3px rgba(0,0,0,.6)" } }, "点一下回到直播间"));
+      h("div", { "data-wk": "livecleanhint", style: { position: "absolute", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom) + 18px)", textAlign: "center", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.7)", textShadow: "0 1px 3px rgba(0,0,0,.6)" } }, "点一下回到直播间"),
+      // 存图（她 2026-12-08「移到清屏点进去看原图那里」）：看大图那一屏右上角，原图进相册，跟电台、别册同一个 saveImgOriginal；点它不回直播间
+      h("button", { "data-wk": "livesaveimg", onClick: async e => { e.stopPropagation();
+          const ok = window.saveImgOriginal && await window.saveImgOriginal(bgSrc, (stageTitle || "直播") + "·直播间");
+          if (!ok && window.__toast) window.__toast("没存下来，再点一次"); }, className: "active:opacity-60",
+        style: { position: "absolute", right: 14, top: "calc(env(safe-area-inset-top) + 14px)", minHeight: 34, padding: "0 14px", borderRadius: 99, background: "rgba(0,0,0,.45)", color: "#fff",
+          fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", border: "1px solid rgba(255,255,255,.25)" } }, "存图"));
     return h("div", { "data-wk": "liveroom", className: "h-full flex flex-col", style: { position: "relative", overflow: "hidden",
         background: "radial-gradient(130% 80% at 30% 18%,rgba(226,85,107,.42),rgba(80,60,120,.38) 50%,rgba(20,16,25,1) 100%)" } },
       bgSrc ? h("img", { "data-wk": "livebg", src: bgSrc, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" } }) : null,
@@ -528,11 +534,7 @@
           live && watching && onNoSelfEnd ? h("div", { "data-wk": "liveselfend", "data-on": noSelfEnd ? "0" : "1", key: "se" }, moreItem("TA 自己会下播：" + (noSelfEnd ? "不会（只等你点下播）" : "会（播够了自己下）"), () => onNoSelfEnd(!noSelfEnd))) : null,
           live ? h("div", { "data-wk": "liveautobtn", "data-on": auto ? "1" : "0", key: "au" }, moreItem("自动往下播：" + (auto ? "开着（再点关掉）" : "关着"), () => setAuto(a => !a))) : null,
           live && auto ? h("div", { "data-wk": "liveautosec", key: "as" }, moreItem("隔多久走一拍：" + (autoSec >= 60 ? Math.floor(autoSec / 60) + " 分" + (autoSec % 60 ? autoSec % 60 + " 秒" : "") : autoSec + " 秒"), () => setSlider(true))) : null,
-          onDraw ? h("div", { "data-wk": "livedrawbtn", key: "dr" }, moreItem(drawing ? "画着…" : ses.img ? "照现在的镜头重画" : "画出来", onDraw, drawing)) : null,
-          // 存图（她 2026-12-08「这个能不能存图」）：画面那张原图进相册，跟电台、别册同一个 saveImgOriginal
-          bgSrc ? h("div", { "data-wk": "livesaveimg", key: "sv" }, moreItem("存图", async () => { setMoreOpen(false);
-            const ok = window.saveImgOriginal && await window.saveImgOriginal(bgSrc, (stageTitle || "直播") + "·直播间");
-            if (!ok && window.__toast) window.__toast("没存下来，再点一次"); })) : null) : null,
+          onDraw ? h("div", { "data-wk": "livedrawbtn", key: "dr" }, moreItem(drawing ? "画着…" : ses.img ? "照现在的镜头重画" : "画出来", onDraw, drawing)) : null) : null,
         auto && slider ? h("div", { "data-wk": "liveautoslider", className: "flex items-center", style: { gap: 10, marginBottom: 6, padding: "0 4px" } },
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: LIVE_DIM, flexShrink: 0 } }, "隔"),
           h("input", { type: "range", min: 10, max: 600, step: 10, value: autoSec, onChange: e => onAutoSec && onAutoSec(Number(e.target.value)), onPointerUp: () => setTimeout(() => setSlider(false), 600), className: "live-range", style: { flex: 1 } }),

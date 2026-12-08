@@ -12,5 +12,5 @@ assert.strictEqual(run("草，刚才那下 | 草，刚才那下", false), "草�
 assert.strictEqual(run("お前見とらんのか | 你小子看不看", false), "お前見とらんのか | 你小子看不看", "外语带中文的不动");
 console.log("ok");
 // 直播间存图（她 2026-12-08）
-assert.ok(/bgSrc \? h\("div", \{ "data-wk": "livesaveimg"/.test(live) && /saveImgOriginal\(bgSrc,/.test(live), "画过的直播间能存图");
+{ const cl = live.slice(live.indexOf("if (clean && bgSrc) return"), live.indexOf("return h(\"div\", { \"data-wk\": \"liveroom\", className")); assert.ok(/"data-wk": "livesaveimg"/.test(cl) && /saveImgOriginal\(bgSrc,/.test(cl) && /e\.stopPropagation\(\)/.test(cl), "清屏看大图那一屏能存图"); }
 console.log("ok2");
