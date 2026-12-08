@@ -7569,7 +7569,10 @@ function ApiMeterCard({ toast }) {
   const refresh = () => setDays(window.ApiMeter ? window.ApiMeter.recent(7) : []);
   useEffect(() => { const i = setInterval(refresh, 4000); return () => clearInterval(i); }, []);
   const today = days[0] || { day: "", n: 0, by: {} };
-  const rows = Object.keys(today.by || {}).map(k => [k, today.by[k]]).sort((a, b) => b[1] - a[1]);
+  // 早先记下的是英文 tag（astro、mom-xxx）和细名：显示时归到同一个大类，跟现在记账的分法一样
+  const fam = k => { const l = (typeof callTagLabel === "function" && /^[\x00-\x7f]+$/.test(k) && callTagLabel(k)) || k; return String(l).split("·")[0].trim() || "其它"; };
+  const _by = {}; Object.keys(today.by || {}).forEach(k => { const f = fam(k); _by[f] = (_by[f] || 0) + today.by[k]; });
+  const rows = Object.keys(_by).map(k => [k, _by[k]]).sort((a, b) => b[1] - a[1]);
   const max = rows.length ? rows[0][1] : 1;
   const week = days.reduce((n, d) => n + (d.n || 0), 0);
   return h("div", { style: { marginBottom: 22, borderRadius: 16, border: "1px solid " + t.line, background: t.bg2, padding: "14px 15px 12px" } },

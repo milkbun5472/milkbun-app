@@ -1105,6 +1105,14 @@ async function callAI(p, system, messages, opts) {
   // 流式已经吐出字的那一次不重试：再发一遍，她屏幕上同一句话会冒两遍
   let streamed = false;
   const o = Object.assign({}, opts || {});
+  // 记账那一栏按什么分（她 2026-12-08「这个能不能认真分一下类」：一天一百来次落在「其它」，还有「astro」这种没翻的英文）：
+  //   跟调用记录认的是同一个名字（logLabel → 她按下去的那三种 → 调用栈认出来的 → 后台活的名字 → tag），
+  //   只取「·」前面那一截当大类——「同人文·书评」「日记·沈屿白」记成「同人文」「日记」，一个人一行账本就碎了
+  if (!o._meter) { try {
+    const _bg1 = bgShow && bgShow.indexOf("／") < 0 ? bgShow : "";
+    const _m = String(o.logLabel || LOG_USE[String(o.use || "")] || (logFrom && logFrom.indexOf("其他") !== 0 ? logFrom : "") || _bg1 || (typeof callTagLabel === "function" ? callTagLabel(o.tag) : "") || "").trim();
+    o._meter = ({ "聊天回复": "聊天" })[_m] || _m.split("·")[0].trim();
+  } catch (e) {} }
   if (typeof o.onDelta === "function") { const f = o.onDelta; o.onDelta = function () { streamed = true; return f.apply(this, arguments); }; }
   // 对面明说「我满了／你太快了」的那几种：等得久一点，而且多给一次机会
   const CAPACITY_ERR = /\b(429|503|529)\b|overloaded|too many requests|rate.?limit|service unavailable|temporarily unavailable|服务繁忙|负载|限流/i;
@@ -1263,7 +1271,7 @@ async function callAIOnce(p, system, messages, opts) {
   //   ⚠️位置必须在上面那几道检查【之后】：没填密钥、地址填错这些是【压根没发出去】，
   //   中转站不会收她的钱，数进来就成了比账单还大的假数。数的是【发出去了几次】——
   //   发出去之后失败的那几次照旧算，因为她按次计费，那些是真收钱的。
-  try { if (typeof window !== "undefined" && window.ApiMeter) window.ApiMeter.note(opts.tag); } catch (e) {}
+  try { if (typeof window !== "undefined" && window.ApiMeter) window.ApiMeter.note(opts._meter || callTagLabel(opts.tag) || opts.tag); } catch (e) {}
   // 云端密钥代理（v49.38）：线路填了 proxyRef（如 DZZI/ANTHROPIC）就借道 llm-proxy 函数——
   // 密钥住 Supabase secrets，浏览器一个字不存；函数只认 Lisa 本人登录态+域名白名单
   const viaProxy = p.proxyRef ? (url, bodyObj, xh) => {
