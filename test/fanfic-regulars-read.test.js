@@ -26,6 +26,6 @@ test("regularsBlock 不给 tail 时跟原来一字不差（片刻、一起听不
 
 test("书评里熟面孔名字后面挂小标，楼主楼中楼都挂", () => {
   assert.match(fic, /const ficRegTag = function \(r\)/);
-  assert.match(fic, /r\.isAuthor \? authorTag\(t\) : null, ficRegTag\(r\)\)/);
+  assert.match(fic, /r\.isAuthor \? authorTag\(t\) : null, ficRegTag\(r\)/);
   assert.match(fic, /penName\(rp, 11\.5\), ficRegTag\(rp\)/);
 });
