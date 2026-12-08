@@ -117,6 +117,22 @@ function ColorDot({ value, onChange, label, palette, size, tone, hexField, place
 }
 // 贴纸那一栏可以是图片保险箱的 iv_ 门牌，也可以是 assets/xx.png 或 https 地址。
 // 换成真实地址只有这一处：聊天里那只气泡和设置里的试衣镜共用它。
+// 拍一拍中间那个词（她 2026-12-03 群友许愿「拍一拍中间的字也能自己改」）：她拍他用 patVerb，他拍她用 myPatVerb，没填就是「拍了拍」。
+//   单聊、群聊、他回拍、自己拍自己都从这一口取
+function patVerbOf(c, his) { const v = String(((c || {})[his ? "myPatVerb" : "patVerb"]) || "").trim(); return v || "拍了拍"; }
+if (typeof window !== "undefined") window.patVerbOf = patVerbOf;
+// 撤回的那条：点一下在这行底下摊开原文和他为什么撤（她 2026-12-03「能不能不要做页面，做点开撤回下面的一小块」）。单聊、群聊共用
+function RecallPeek({ m, label, center, btnStyle }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const has = !!(m && (m.origText || m.reason));
+  return h("div", { "data-wk": "recallpeek", "data-on": open ? "1" : "0", style: { display: "flex", flexDirection: "column", alignItems: center ? "center" : "flex-start", minWidth: 0 } },
+    h(has ? "button" : "div", { "data-wk": "note", "data-part": "recalled", onClick: has ? () => setOpen(o => !o) : undefined, className: "active:opacity-60", style: btnStyle }, label + (has ? (open ? " · 收起" : " · 点看") : "")),
+    open ? h("div", { "data-wk": "recallbody", style: { marginTop: 6, maxWidth: 300, textAlign: "left", background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, padding: "9px 12px" } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink, whiteSpace: "pre-wrap" } }, m.origText || "（空）"),
+      m.reason ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.6, color: t.sub, fontStyle: "italic", marginTop: 6, paddingTop: 6, borderTop: "1px dashed " + t.line } },
+        "为什么撤：", typeof transShow === "function" ? transShow(m.reason) : m.reason) : null) : null);
+}
 function stickerSrc(v) { return v ? (typeof resolveImg === "function" ? resolveImg(v) : v) : ""; }
 // ── 一条消息的「状态挂点」（她 2026-09-30：美化自由度 A 档）──────────────────────
 //   写 CSS 的人原来只分得清「她的 / TA 的」。这里再给 msg / bubble 挂上：
@@ -417,7 +433,7 @@ function ChatLookPack({ getLook, onApply, fileBase, group }) {
     catch (e) {
       // 贴进来的是一段 CSS、不是美化文件（群里 2026-10-29 截图）：那就是要写进「只给 TA 写 CSS」那格——接在原来的后面，原来的不丢
       const css = String(txt || "").trim();
-      if (!/^[\[{]/.test(css) && /\{[^{}]*:[^{}]*\}/.test(css)) {
+      if (looksLikeCSS(css)) {
         const cur = getLook() || {}, old = String(cur.customCSS || "").trim();
         onApply(Object.assign({}, cur, { customCSS: old ? old + "\n\n" + css : css }));
         toast("这是一段 CSS，已经放进下面「" + (group ? "只给这个群写 CSS" : "只给 TA 写 CSS") + "」那格" + (old ? "（接在原来的后面）" : "") + "；看看效果，满意再点右上角 ✓ 保存");
@@ -1176,7 +1192,14 @@ function NarrLine({ i, m, text, selMode, selected, onBg, startPress, endPress, t
   }, "✕") : null);
 }
 // copyable：卡片右上角多一颗「复制」，字也能长按选（群友 2026-10-15：线下让出戏只改一段，改好的那段复制不下来）
-function SysNote({ label, text, tone, onClose, title, kind, copyable }) {
+// 这段聊天里所有失败提示在哪几格（群友 2026-12-04：几百条失败提示一条条点 × 删不完）：两条以上才给「全部清掉」
+function failAllIdx(messages) {
+  const F = typeof window !== "undefined" && window.ChatContextFilter;
+  if (!F || !F.isFailureNotice) return [];
+  const out = []; (Array.isArray(messages) ? messages : []).forEach((m, i) => { if (m && F.isFailureNotice(m)) out.push(i); });
+  return out;
+}
+function SysNote({ label, text, tone, onClose, title, kind, copyable, clearAll }) {
   const t = useTheme();
   const [copied, setCopied] = useState(false);
   const col = tone === "warn" ? t.accent : t.fog;
@@ -1190,7 +1213,12 @@ function SysNote({ label, text, tone, onClose, title, kind, copyable }) {
         borderRadius: "2px 8px 8px 2px" } },
       h("div", { style: { minWidth: 0, flex: 1 } },
         label ? h("div", { "data-wk": "sysnotelabel", style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".16em", color: col, opacity: .85, marginBottom: 3 } }, label) : null,
-        h("div", { "data-wk": "sysnotetext", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontStyle: "italic", lineHeight: 1.7, color: tone === "warn" ? t.sub : t.fog, whiteSpace: "pre-wrap", wordBreak: "break-word", ...(copyable ? { userSelect: "text", WebkitUserSelect: "text" } : {}) } }, text)),
+        h("div", { "data-wk": "sysnotetext", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontStyle: "italic", lineHeight: 1.7, color: tone === "warn" ? t.sub : t.fog, whiteSpace: "pre-wrap", wordBreak: "break-word", ...(copyable ? { userSelect: "text", WebkitUserSelect: "text" } : {}) } }, text),
+        // 「全部清掉」在文字【下面】，所以必须待在文字这一列里（她 2026-12-05：报错挤成一条竖的）：
+        // 外面那层是横着的 flex，当时把它挂在文字旁边当第二格，于是整段话被挤成一字一行。
+        clearAll ? h("button", { "data-wk": "sysnoteclearall", onClick: function (e) { e.preventDefault(); e.stopPropagation(); clearAll.run(); },
+          className: "active:opacity-50", style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.accent, background: "transparent", border: "none", padding: 0, textDecoration: "underline" } },
+          "清掉这里全部 " + clearAll.n + " 条失败提示") : null),
       copyable ? h("button", { "data-wk": "sysnotecopy", onClick: function (e) { e.preventDefault(); e.stopPropagation(); copyText(text).then(function (ok) { setCopied(ok ? "ok" : "fail"); setTimeout(function () { setCopied(false); }, 1600); }); },
         className: "active:opacity-50", title: "复制这一段",
         style: { position: "absolute", right: onClose ? 28 : 4, top: 3, height: 24, padding: "0 6px", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1, color: copied === "ok" ? t.accent : t.fog, background: "transparent", border: "none" } },
@@ -2400,7 +2428,7 @@ function lazyScreen(name, group, zh) {
  // 下面这一排都在 screens-ui.js（screens.js 的页面那一半，2026-10-18 拆出来）：点开其中哪一页，整组一起装上
  // 瘦身第八批：秋秋小窝整份；跑团、片刻、番茄钟的页面那半（开机那半在 trpg-core.js / shua-core.js / pomodoro-core.js）
  // 瘦身第九批：健康、星测、时刻、月度印象、同居、一起看的页面那半（开机那半在各自的 *-core.js）
- ["HealthApp", "health", "健康"], ["AstroApp", "astro", "星测"], ["ZhaoyingApp", "zhaoying", "照影"], ["NetRoomApp", "netroom", "联机"], ["StampBookApp", "stamps", "邮票册"], ["ShikeApp", "shike", "时刻"], ["ImpressionApp", "impression", "月度印象"], ["DwellApp", "dwell", "同居"], ["WatchTogether", "watch", "一起看"],
+ ["HealthApp", "health", "健康"], ["AstroApp", "astro", "星测"], ["BieceApp", "biece", "别册"], ["RadioApp", "radio", "电台"], ["ZhaoyingApp", "zhaoying", "照影"], ["NetRoomApp", "netroom", "联机"], ["StampBookApp", "stamps", "邮票册"], ["ShikeApp", "shike", "时刻"], ["ImpressionApp", "impression", "月度印象"], ["DwellApp", "dwell", "同居"], ["WatchTogether", "watch", "一起看"],
  ["Us", "screens", "情侣空间"], ["NestApp", "nest", "秋秋小窝"], ["StyleLabApp", "stylelab", "文风台"], ["TrpgApp", "trpg", "跑团"], ["ShuaApp", "shua", "片刻"], ["Pomodoro", "pomodoro", "番茄钟"],
  ["Cast", "screens", "人格档案馆"], ["CastForm", "screens", "角色档案"], ["Ties", "screens", "关系网"], ["WorldBook", "screens", "世界书"], ["ForumAnonWrap", "screens", "匿名"], ["Shop", "screens", "购物"], ["Takeout", "screens", "外卖"], ["MyKinPage", "screens", "亲属卡"], ["KinshipBill", "screens", "亲属卡账单"], ["ListenTogether", "screens", "一起听"], ["Config", "screens", "设置"], ["MemoryLib", "screens", "记忆库"], ["Diary", "screens", "日记"], ["MyWallet", "screens", "钱包"], ["CharWallet", "screens", "TA 的钱包"], ["EmoteMatrix", "screens", "表情包"], ["Favorites", "screens", "收藏"], ["Carry", "screens", "随身"], ["MyCloset", "screens", "衣柜"]].forEach(a => lazyScreen(a[0], a[1], a[2]));
 function ImageViewer({ items, at, onClose, actions, zoomable }) {
@@ -2788,8 +2816,9 @@ function playMsgSound(id, vol) {
 window.playMsgSound = playMsgSound;
 // Short scene effects share the notification audio context and synthesis path.
 // Each owner can mute/stop only its own sounds; notifications keep their settings.
-window.SceneSound={create:()=>{
- const effects={door:{notes:[[1568,0,.32],[2093,.065,.39]],volume:.045},stamp:{notes:[[130,0,.065,65]],wave:'triangle',noise:{duration:.075,frequency:680,gain:.48},volume:.085},paper:{notes:[],noise:{duration:.19,frequency:1800,type:'highpass',gain:.32},volume:.065}};
+// extra：调用方自己的一套音效（电台，她 2026-12-05），同名的盖掉自带的；不传就是原来那几样
+window.SceneSound={create:(extra)=>{
+ const effects=Object.assign({door:{notes:[[1568,0,.32],[2093,.065,.39]],volume:.045},stamp:{notes:[[130,0,.065,65]],wave:'triangle',noise:{duration:.075,frequency:680,gain:.48},volume:.085},paper:{notes:[],noise:{duration:.19,frequency:1800,type:'highpass',gain:.32},volume:.065}},extra||{});
  let enabled=true,paused=false,disposed=false,unlocked=!!_msgAudioCtx&&_msgAudioCtx.state==='running';const stops=new Set(),played={};
  const stop=()=>{for(const cancel of [...stops])cancel();stops.clear();};
  const unlock=()=>{if(disposed||!enabled)return;const ctx=msgAudioCtx();unlocked=!!ctx;};
@@ -3490,6 +3519,25 @@ function calAnyEvent(calendar, y, m, d) {
   return Object.keys(cc).some(cid => cc[cid] && cc[cid][k] && cc[cid][k].length);
 }
 // 首页 2x2 小组件：当月实时月历 + 有事件的日子下方圆点
+// 挂到日历上的那本月历写真（她 2026-12-04「能不能真的接到我们app里的日历当背景」→ 整页铺满）：
+//   相机「月历写真」里点「挂到日历上」记下是哪一本（x_calHang）；日历月视图和主屏日历组件翻到那一年的哪个月，就铺那个月的写真，
+//   TA 圈过的日子跟着画圈带小注。没拍的月份、别的年份照旧
+function calHungMonth(y, m) {
+  try { const id = loadJSON("x_calHang", ""); if (!id) return null;
+    const c = (loadJSON("x_camCal", []) || []).find(x => x && x.id === id); if (!c || Number(c.year) !== y) return null;
+    const d = ((c.months || [])[m] || {}).done; if (!d || !d.key) return null;
+    const marks = {}; (d.marks || []).forEach(x => { if (x && x.day) marks[x.day] = x.note || ""; });
+    return { key: d.key, marks };
+  } catch (e) { return null; }
+}
+// 照片铺底＋一层半透明的纸，字照样看得清；没挂就什么都不画
+function CalPhotoBg({ imgKey, veil, radius }) {
+  const url = useIdbImgUrl(imgKey || null);
+  if (!imgKey || !url) return null;
+  return h("div", { "data-wk": "calphotobg", "aria-hidden": "true", style: { position: "absolute", inset: 0, borderRadius: radius || 0, overflow: "hidden", pointerEvents: "none", zIndex: 0 } },
+    h("img", { src: url, alt: "", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }),
+    h("div", { style: { position: "absolute", inset: 0, background: veil } }));
+}
 function CalWidget({ now, calendar, onOpen, period }) {
   const t = useTheme();
   const onWall = useOnWallpaper();
@@ -3497,23 +3545,25 @@ function CalWidget({ now, calendar, onOpen, period }) {
   const cal = calendar || { world: {}, chars: {} };
   const pm = periodMap(period); // 经期各阶段：{ 'y-m-d': {t:'period'|'fertile'|'ov'|'safe'} }
   const showPeriod = period && period.visibleOnHome !== false && Object.keys(pm).length > 0;
+  const hung = calHungMonth(y, m);
   return h("button", {
     onClick: onOpen,
     className: "col-span-3 row-span-3 active:opacity-80 text-left",
     // height:100% + flex 列：日历撑满 3 行格高、日期行均匀铺开，下沿和旁边的 app 对齐（之前内容矮一截、底下空一块）
-    style: { height: "100%", display: "flex", flexDirection: "column", ...glassFill(onWall), border: "1px solid rgba(255,255,255,0.58)", borderRadius: 24, padding: "14px 16px", boxShadow: "0 8px 30px rgba(30,28,24,0.12), inset 0 1.2px 0.6px rgba(255,255,255,0.92)" }
+    style: { position: "relative", overflow: "hidden", height: "100%", display: "flex", flexDirection: "column", ...glassFill(onWall), border: "1px solid rgba(255,255,255,0.58)", borderRadius: 24, padding: "14px 16px", boxShadow: "0 8px 30px rgba(30,28,24,0.12), inset 0 1.2px 0.6px rgba(255,255,255,0.92)" }
   },
-    h("div", { className: "flex items-baseline justify-between mb-2", style: { flexShrink: 0 } },
+    hung ? h(CalPhotoBg, { imgKey: hung.key, veil: "rgba(255,253,248,.62)", radius: 24 }) : null,
+    h("div", { className: "flex items-baseline justify-between mb-2", style: { flexShrink: 0, position: "relative" } },
       h("span", { "data-wk": "wtitle", style: { fontFamily: F_DISPLAY, fontSize: 22, color: t.ink } }, (m + 1) + "月"),
       h("span", { "data-wk": "wsub", style: { fontFamily: F_BODY, fontSize: 12, color: t.fog } }, y)),
-    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 2, flex: 1, alignContent: "space-between", minHeight: 0 } },
+    h("div", { style: { position: "relative", display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 2, flex: 1, alignContent: "space-between", minHeight: 0 } },
       CAL_DOW.map((w, i) => h("div", { key: "h" + i, "data-wk": "wdow", style: { textAlign: "center", fontFamily: F_BODY, fontSize: 10, color: t.fog, marginBottom: 2 } }, w)),
       calCells(y, m).map((d, i) => {
         if (d === null) return h("div", { key: i });
         const pk = showPeriod ? pm[y + "-" + (m + 1) + "-" + d] : null;
         const pcol = pk ? PERIOD_COLORS[pk.t] : null;
         const isToday = d === today;
-        return h("div", { key: i, "data-wk": "wcell", "data-today": isToday ? "1" : "0", style: { position: "relative", textAlign: "center", padding: "2px 0" } },
+        return h("div", { key: i, "data-wk": "wcell", "data-today": isToday ? "1" : "0", "data-mark": hung && d in hung.marks ? "1" : "0", style: { position: "relative", textAlign: "center", padding: "2px 0", borderRadius: 999, boxShadow: hung && d in hung.marks && !isToday ? "inset 0 0 0 1.5px " + t.accent : "none" } },
           h("span", { style: { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 24, height: 24, borderRadius: 999, fontFamily: F_BODY, fontSize: 12.5, color: isToday && !pcol ? "#fff" : (isToday ? t.accent : (pcol || t.sub)), fontWeight: isToday ? 700 : undefined, background: isToday && !pcol ? t.accent : (pcol ? pcol + "26" : "transparent"), border: isToday && pcol ? "2px solid " + t.accent : (pcol ? "1px solid " + pcol + "66" : "none") } }, d),   // 今天落在经期颜色上：画一圈框，底色还是那天的颜色，不盖成一团实心
           calAnyEvent(cal, y, m, d) && h("span", { style: { position: "absolute", bottom: 0, left: "50%", transform: "translateX(-50%)", width: 4, height: 4, borderRadius: 999, background: isToday ? "#fff" : t.tint } }));
       })));
@@ -5416,21 +5466,22 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
   // v56.37：她 2026-08-26 拿 float 那个日历对比，「TA的每一个比我们的大」。
   // 「日历 / CALENDAR」那个大标题占掉了整整一屏顶——删掉，头像条上移，
   // 格子改成【按剩下的高度平分】(gridAutoRows:1fr)，六行铺满一屏，日期和农历都放大。
-  const cells = calCells(ym.y, ym.m);
-  const monthView = () => h("div", { "data-wk": "calmonth", className: "flex-1 flex flex-col min-h-0 px-3" },
-    h("div", { "data-wk": "calmonthbar", className: "shrink-0 flex items-center justify-between px-2 pt-1 pb-1" },
+  const cells = calCells(ym.y, ym.m), hung = calHungMonth(ym.y, ym.m);
+  const monthView = () => h("div", { "data-wk": "calmonth", "data-photo": hung ? "1" : "0", className: "flex-1 flex flex-col min-h-0 px-3", style: { position: "relative" } },
+    hung ? h(CalPhotoBg, { imgKey: hung.key, veil: "rgba(255,253,248,.8)" }) : null,
+    h("div", { "data-wk": "calmonthbar", className: "shrink-0 flex items-center justify-between px-2 pt-1 pb-1", style: { position: "relative" } },
       h("button", { "data-wk": "calbtn", "data-part": "prevmonth", onClick: () => shift(-1), className: "active:opacity-50 px-2 py-1", style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: t.fog } }, "‹"),
       // 月名收成 20px：顶栏那行年份才 16px，34px 的月名压在底下是「顶上还有一大块」
       // 那个病（mobile-ui-layout §1）。格子和日期照旧放大——她要的大是格子，不是标题。
       h("div", { "data-wk": "calmonthtitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: t.ink, letterSpacing: "0.02em" } }, ["一","二","三","四","五","六","七","八","九","十","十一","十二"][ym.m] + "月"),
       h("button", { "data-wk": "calbtn", "data-part": "nextmonth", onClick: () => shift(1), className: "active:opacity-50 px-2 py-1", style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: t.fog } }, "›")),
-    view === "mine" ? h("div", { "data-wk": "calkey", className: "shrink-0 flex items-center gap-3 px-2 pb-1 flex-wrap" },
+    view === "mine" ? h("div", { "data-wk": "calkey", className: "shrink-0 flex items-center gap-3 px-2 pb-1 flex-wrap", style: { position: "relative" } },
       ["period", "fertile", "ov", "safe"].map(k => h("span", { "data-wk": "calkeyitem", "data-part": k, key: k, className: "flex items-center gap-1" },
         h("span", { style: { width: 9, height: 9, borderRadius: 999, background: PERIOD_COLORS[k] } }),
         h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, PERIOD_LABELS[k])))) : null,
-    h("div", { className: "shrink-0", style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)" } },
+    h("div", { className: "shrink-0", style: { position: "relative", display: "grid", gridTemplateColumns: "repeat(7,1fr)" } },
       CAL_DOW.map((w, i) => h("div", { "data-wk": "caldow", key: i, style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, paddingBottom: 5 } }, w))),
-    h("div", { "data-wk": "calgrid", className: "flex-1 min-h-0", style: { display: "grid", gridTemplateColumns: "repeat(7,1fr)", gridAutoRows: "1fr", paddingBottom: 6 } },
+    h("div", { "data-wk": "calgrid", className: "flex-1 min-h-0", style: { position: "relative", display: "grid", gridTemplateColumns: "repeat(7,1fr)", gridAutoRows: "1fr", paddingBottom: 6 } },
       cells.map((d, i) => {
         if (d === null) return h("div", { key: i });
         const dk = calPadKey(ym.y, ym.m, d);
@@ -5442,9 +5493,9 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
           className: "active:opacity-60 flex flex-col items-center justify-center", style: { minHeight: 0, borderTop: "1px solid " + t.line } },
           h("span", { "data-wk": "caldaynum", style: { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, borderRadius: 999,
             // 今天画成一圈框，底色照常是这一天的经期颜色（2026-11-01：原来今天是实心红圆，跟经期一个颜色，她以为没来的那天还标着经期）
-            background: pk ? PERIOD_COLORS[pk.t] + "33" : "transparent", boxShadow: isT ? "inset 0 0 0 2px #c25a4a" : "none",
+            background: pk ? PERIOD_COLORS[pk.t] + "33" : "transparent", boxShadow: isT ? "inset 0 0 0 2px #c25a4a" : hung && d in hung.marks ? "inset 0 0 0 1.5px " + t.ink : "none",
             fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", fontWeight: isT ? 700 : undefined, color: isT ? "#c25a4a" : t.ink } }, d),
-          h("span", { "data-wk": "caldaylunar", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", lineHeight: 1.3, marginTop: 1, color: lun.hi ? "#c25a4a" : t.fog, maxWidth: "100%", overflow: "hidden", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(lun.text) : lun.text)),
+          h("span", { "data-wk": "caldaylunar", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", lineHeight: 1.3, marginTop: 1, color: hung && hung.marks[d] ? t.ink : lun.hi ? "#c25a4a" : t.fog, maxWidth: "100%", overflow: "hidden", whiteSpace: "nowrap" } }, hung && hung.marks[d] ? (typeof transShow === "function" ? transShow(hung.marks[d]) : hung.marks[d]) : (typeof transShow === "function" ? transShow(lun.text) : lun.text)),
           h("span", { "data-wk": "caldaydots", style: { display: "flex", gap: 2.5, height: 6, marginTop: 2 } },
             dots.map((c, j) => h("span", { key: j, style: { width: 5, height: 5, borderRadius: 999, background: c } }))));
       })));
@@ -7314,12 +7365,12 @@ const DEFAULT_FOLDERS = {
   f_def_check: { name: "查一查", keys: ["phone", "carry", "dwell", "zhaoying"] },
   f_def_daily: { name: "每日看", keys: ["cwallet", "tarot", "shop", "takeout", "astro", "health"] },
   f_def_ties:  { name: "角色关系", keys: ["ties", "cast", "lore"] },
-  f_def_play:  { name: "一起玩", keys: ["games", "theater", "trpg", "shua", "netroom"] },
+  f_def_play:  { name: "一起玩", keys: ["games", "theater", "radio", "trpg", "shua", "netroom"] },
   f_def_do:    { name: "一起做", keys: ["study", "read", "watch", "pomodoro", "camera"] },
   // ⚠️id 里带上「脑洞」的拼音不是随手起的：文件夹的颜色是【按 key 哈希】出来的，
   //   f_def_mind 那个名字算出来的色相和它左边的匿名问答只差 24，
   //   撞色那道闸（home-tone-58-45）当场就红。换个 id ＝换个色。
-  f_def_naodong:  { name: "脑洞", keys: ["dream", "fanfic", "debate"] },
+  f_def_naodong:  { name: "脑洞", keys: ["dream", "fanfic", "biece", "debate"] },
   f_def_back:  { name: "回头看", keys: ["weekly", "impression", "shike", "stamps"] },
   f_def_ops:   { name: "后台", keys: ["rescue", "vpscodex", "loungeapp"] }
 };
@@ -7543,6 +7594,10 @@ function Home({
     var st = loadJSON("x_homeFolders", {});
     if (st && Object.keys(st).length) st = placeAstroOnce(st);
     if (st && Object.keys(st).length) st = placeNewAppOnce(st, "shike", "impression", "x_shikePlaced");
+    // 别册（v90.797）：放进「脑洞」，挨着同人文
+    if (st && Object.keys(st).length) st = placeNewAppOnce(st, "biece", "fanfic", "x_biecePlaced");
+    // 电台（v90.82x）：放进「一起玩」，挨着小剧场
+    if (st && Object.keys(st).length) st = placeNewAppOnce(st, "radio", "theater", "x_radioPlaced");
     // 照影（2026-10-22）：她要放在「查一查」，跟查手机、随身物一组
     if (st && Object.keys(st).length) st = placeNewAppOnce(st, "zhaoying", "carry", "x_zhaoyingPlaced");
     if (st && Object.keys(st).length) st = placeNewAppOnce(st, "health", "astro", "x_healthPlaced");
@@ -7651,6 +7706,8 @@ function Home({
     trpg: { kind: "app", zh: "跑团", G: FG("trpg", () => window.GTrpg || GGame) },
     impression: { kind: "app", zh: "月度印象", G: FG("impression", () => window.GImpression || GDream) },
     shike: { kind: "app", zh: "时刻", G: FG("shike", () => window.GShike || GDream) },
+    biece: { kind: "app", zh: "别册", G: FG("biece", () => GDream) },
+    radio: { kind: "app", zh: "电台", G: FG("radio", () => GDream) },
     assistant: { kind: "app", zh: "秋秋", G: window.GAssist || GDuty },
     stylelab: { kind: "app", zh: "文风台", G: window.GStyleLab || GDuty },
     nest: { kind: "app", zh: "秋秋小窝", G: window.GNest || GDuty }
@@ -9442,18 +9499,26 @@ function ProfileSheet({
   // 这张面具在哪个世界（群友 2026-10-10：「不同的面具在不同的世界」）：
   //   ""＝跟着设置里的位置感知走；"real"＝现实定位；某个架空世界的 id＝认这张面具的角色都当她在那儿
   const [geoRealm, setGeoRealm] = useState(profile.geoRealm || "");
+  // 这张面具在现实里住哪座城、哪个时区（群友 2026-12-04：设定是跟日本角色同学，可 AI 照现实定位认她在国内）
+  const [mCity, setMCity] = useState(profile.city || ""), [mTz, setMTz] = useState(profile.tz == null ? "" : String(profile.tz));
+  // 城市的坐标（她 2026-12-04「为啥没天气」）：填完离开输入框时用公共的 geoSearch 查一次，查到就存下，天气照这座城来
+  const [mGeo, setMGeo] = useState(profile.cityGeo || null), [mGeoBusy, setMGeoBusy] = useState(false);
+  const lookCity = () => { const q = mCity.trim(); if (!q) { setMGeo(null); return; } if (mGeo && mGeo.q === q) return;
+    if (typeof geoSearch !== "function") return; setMGeoBusy(true);
+    geoSearch(q).then(list => { const x = (list || [])[0]; setMGeo(x && isFinite(x.lat) && isFinite(x.lng) ? { q, lat: x.lat, lng: x.lng, full: String(x.full || x.name || q).slice(0, 60) } : { q, none: true }); })
+      .catch(() => setMGeo({ q, none: true })).finally(() => setMGeoBusy(false)); };
   const worldList = (loadJSON("x_worlds", []) || []).filter(w => w && w.id);
   // 表单 → 一份面具。保存、切走前的自动落盘、设为主面具，都读这一份（只拼这一处）
   const formOf = () => Object.assign({}, cur, {
     name, label: label.trim().slice(0, 20), tagline, persona, avatarImage, color,
     birthday: birthday.trim(), appearance: appearance.trim(),
-    refPhoto: refPhoto, refExtras: (refExtras || []).filter(Boolean).slice(0, 2), photoOutfit: photoOutfit.trim(), geoRealm: geoRealm || ""
+    refPhoto: refPhoto, refExtras: (refExtras || []).filter(Boolean).slice(0, 2), photoOutfit: photoOutfit.trim(), geoRealm: geoRealm || "", city: mCity.trim().slice(0, 30), tz: mTz === "" ? "" : mTz, cityGeo: mCity.trim() && mGeo && mGeo.q === mCity.trim() && !mGeo.none ? { q: mGeo.q, lat: mGeo.lat, lng: mGeo.lng, full: mGeo.full } : null
   });
   const loadInto = m => {
     setName(m.name || ""); setLabel(m.label || ""); setTagline(m.tagline || ""); setPersona(m.persona || "");
     setAvatarImage(m.avatarImage || null); setColor(m.color || AV_COLORS[0]);
     setBirthday(m.birthday || ""); setAppearance(m.appearance || "");
-    setRefPhoto(m.refPhoto || null); setRefExtras((m.refExtras || []).slice(0, 2)); setPhotoOutfit(m.photoOutfit || ""); setGeoRealm(m.geoRealm || "");
+    setRefPhoto(m.refPhoto || null); setRefExtras((m.refExtras || []).slice(0, 2)); setPhotoOutfit(m.photoOutfit || ""); setGeoRealm(m.geoRealm || ""); setMCity(m.city || ""); setMTz(m.tz == null ? "" : String(m.tz)); setMGeo(m.cityGeo || null);
   };
   // 切到另一张之前，先把手上这张存了——不然改了一半切走就白改（她最容易撞上的那一下）
   const commit = () => {
@@ -9579,7 +9644,19 @@ function ProfileSheet({
         geoRealm && geoRealm !== "real"
           ? "认这张面具的角色都当你在这个世界里，不提现实城市；具体在哪个地点，去地图 → 架空 → 这个世界把自己钉上去。"
           : geoRealm === "real" ? "认这张面具的角色按你的现实定位来（要在设置里打开位置感知、给过定位）。"
-          : worldList.length ? "跟着「设置 → 他们知道现在几点、我在哪」里选的那个走。" : "还没有架空世界：去地图 → 架空 先建一个，这里才有得选。"))),
+          : worldList.length ? "跟着「设置 → 他们知道现在几点、我在哪」里选的那个走。" : "还没有架空世界：去地图 → 架空 先建一个，这里才有得选。")),
+    (!geoRealm || geoRealm === "real") ? h("div", { "data-wk": "maskcity", style: { marginTop: 12 } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginBottom: 4 } }, "在现实里的哪座城（可留空）"),
+      h(LineInput, { value: mCity, onChange: e => setMCity(e.target.value), onBlur: lookCity, placeholder: "如 东京、大阪·吹田；留空＝照手机定位", style: { fontSize: "calc(14px * var(--app-fs, 1))", fontFamily: F_BODY } }),
+      mCity.trim() ? h("div", { "data-wk": "maskcitygeo", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } },
+        mGeoBusy ? "在找这座城的坐标…" : mGeo && mGeo.q === mCity.trim() ? (mGeo.none ? "没找到坐标：城市名照样用，天气不报。换个写法（比如只写城市名）再试" : "找到：" + mGeo.full + "，天气照这里")
+          : h("button", { onClick: lookCity, className: "active:opacity-60", style: { color: t.tint || t.ink, textDecoration: "underline" } }, "查这座城的坐标（有了才有天气）")) : null,
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, margin: "10px 0 4px" } }, "时区"),
+      h("div", { "data-wk": "masktz", className: "flex flex-wrap", style: { gap: 6 } }, [["", "跟手机一样"]].concat([-10,-8,-7,-6,-5,-4,-3,0,1,2,3,4,5.5,7,8,9,10,12].map(o => [String(o), "UTC" + (o >= 0 ? "+" : "") + o + ({ 8: " 北京", 9: " 东京·首尔", 0: " 伦敦", 1: " 巴黎·柏林", "-5": " 纽约", "-8": " 洛杉矶", 10: " 悉尼", 7: " 曼谷", 5.5: " 新德里", 3: " 莫斯科" }[o] || "")])).map(([v, label]) => { const on = mTz === v;
+        return h("button", { key: v || "_dev", onClick: () => setMTz(v), "data-on": on ? "1" : "0", className: "active:opacity-70",
+          style: { minHeight: 34, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "4px 10px", borderRadius: 8, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink } }, label); })),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginTop: 6 } },
+        "认这张面具的角色当你住在这座城、按这个时区过日子，天气也照这座城（找到坐标才有）。这张面具开着「虚拟时间」的话，几点照那只钟走，时区不管。")) : null),
   /*#__PURE__*/React.createElement(LineField, {
     zh: "人设",
     en: "Persona"
@@ -9787,7 +9864,7 @@ function Messages({
     return String(lastTxt).toLowerCase().indexOf(kw) >= 0;
   };
   // 递手机时她单独藏起来的那几个聊天：录像播着的时候列表里不出现（window.__peekHide，播完就清）
-  const shownItems = chatItems.filter(hitItem).filter(it => !(window.__peekHide && window.__peekHide.has(String(it.id))));
+  const shownItems = chatItems.filter(hitItem).filter(it => !(window.__peekLive && window.__peekHide && window.__peekHide.has(String(it.id))));
   // 搜所有人的聊天记录（群友 2026-10-26「像微信那样，一搜所有人的聊天记录都出来」）：名字底下再列一段「聊天记录」，
   //   哪段聊天里说过这个词，点一条就打开那段聊天、滚到那一条（跟钱包「去聊天里看」同一条路）。只搜还在本机的那部分，
   //   归档里的旧记录进了聊天点「查找记录」照旧搜得到
@@ -9795,7 +9872,7 @@ function Messages({
     if (!kw || !onLocateMsg) return [];
     const out = [];
     chatItems.forEach(it => {
-      if (window.__peekHide && window.__peekHide.has(String(it.id))) return;
+      if (window.__peekLive && window.__peekHide && window.__peekHide.has(String(it.id))) return;
       const list = (it.type === "group" ? groupChats[it.id] : chats[it.id]) || [];
       for (let i = list.length - 1, n = 0; i >= 0 && n < 4000; i--, n++) {
         const m = list[i];
@@ -10511,8 +10588,15 @@ function MomentChatShot({ shot }) {
   return h("div", { "data-wk": "momchatshot", className: "w-full mt-2", style: { maxWidth: 260, borderRadius: 10, overflow: "hidden", border: "1px solid " + t.line, background: t.bg } },
     h("div", { style: { padding: "6px 10px", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.sub, textAlign: "center", borderBottom: "1px solid " + t.line, background: t.bg2 } }, shot.with || "聊天"),
     h("div", { style: { padding: "8px 8px 4px" } }, shot.lines.map((x, i) => h("div", { key: i, "data-wk": "momchatshotline", "data-me": x.me ? "0" : "1", className: "flex", style: { justifyContent: x.me ? "flex-start" : "flex-end", marginBottom: 5 } },
+      // 表情包那一行画成小图，不是一行「[表情] 摸摸」（群友 2026-12-04）
+      x.emote ? h(MomentChatShotEmote, { src: x.emote, alt: x.keyword || "" }) :
       h("div", { style: { maxWidth: "82%", padding: "5px 9px", borderRadius: 8, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, wordBreak: "break-word",
         background: x.me ? t.bg2 : (t.tint || t.accent), color: x.me ? t.ink : "#fff", border: x.me ? "1px solid " + t.line : "none" } }, (typeof transShow === "function" ? transShow(x.text) : x.text))))));
+}
+function MomentChatShotEmote({ src, alt }) {
+  const isKey = /^(img_|iv_)/.test(String(src || "")), kUrl = useIdbImgUrl(isKey ? src : null), url = isKey ? kUrl : src;
+  return url ? h("img", { "data-wk": "momchatshotemote", src: url, alt, loading: "lazy", style: { width: 64, height: 64, objectFit: "contain", borderRadius: 6 } })
+    : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#999" } }, "[表情] " + alt);
 }
 // 朋友圈里的塔罗卡（她 2026-11-18「把塔罗也可以分享朋友圈吧也做卡片」）：问的什么、几张牌（逆位倒着写）、收束一句；深色夜空底跟塔罗店一个调子
 function MomentTarot({ tarot }) {
@@ -10531,14 +10615,16 @@ function MomentTarot({ tarot }) {
 function MomentMusic({ music }) {
   const t = useTheme();
   if (!music || !music.title) return null;
-  return h("button", { "data-wk": "momusic", onClick: () => window.__storyPlay && window.__storyPlay(music, false, true), className: "w-full flex items-center active:opacity-70 mt-2",
-    style: { gap: 10, padding: "8px 10px", borderRadius: 10, background: t.bg, border: "1px solid " + t.line, textAlign: "left" } },
-    h("span", { style: { width: 34, height: 34, borderRadius: 8, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: t.ink, color: t.bg2, fontSize: 15,
+  return h("button", { "data-wk": "momusic", onClick: () => window.__storyPlay && window.__storyPlay(music, false, true), className: "flex items-center active:opacity-70 mt-2",
+    // 收小一号（她 2026-12-03「这个歌太大了」）：不铺满整行，像微信分享的那一小条
+    style: { display: "flex", width: "auto", maxWidth: 240, gap: 8, padding: "5px 9px 5px 5px", borderRadius: 8, background: t.bg, border: "1px solid " + t.line, textAlign: "left" } },
+    h("span", { style: { width: 26, height: 26, borderRadius: 6, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: t.ink, color: t.bg2, fontSize: 12,
       backgroundImage: music.song && music.song.cover ? "url(" + music.song.cover + ")" : "none", backgroundSize: "cover", backgroundPosition: "center" } }, music.song && music.song.cover ? "" : "♪"),
     h("span", { className: "flex-1 min-w-0" },
-      h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, music.title),
-      music.artist ? h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, music.artist) : null),
-    h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, flexShrink: 0 } }, "▶ 听"));
+      h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.3 } }, music.title),
+      music.artist ? h("span", { className: "block truncate", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.3 } }, music.artist) : null),
+    // 不用 ▶ 字符（她 2026-12-03「不要emoji」：iPhone 上它会画成一颗蓝色的方块表情）：画一个小三角
+    h("svg", { viewBox: "0 0 10 10", width: 10, height: 10, style: { flexShrink: 0, display: "block" } }, h("path", { d: "M2.5 1.5 L8.5 5 L2.5 8.5 Z", fill: t.accent })));
 }
 // 配角简介：读和改（通讯录配角页、关系页共用；她 2026-11-15 从 screens-ui.js 挪过来，那份要等用到才加载）
 function NpcBrief({ npc, onSave, compact, defaultOpen }) {
@@ -11126,7 +11212,7 @@ function npcLine(persona) {
 //   留下来的帖子底下，那些人的赞和评论也拿掉。没在翻手机时原样返回
 function peekMomentsView(list) {
   let hid = null, pm = null;
-  try { hid = window.__peekHide instanceof Set ? window.__peekHide : null; pm = window.__peekMask || null; } catch (e) {}
+  try { if (!window.__peekLive) return list; hid = window.__peekHide instanceof Set ? window.__peekHide : null; pm = window.__peekMask || null; } catch (e) {}
   if (!hid && !pm) return list;
   const ids = new Set([...(hid || []), ...((pm && pm.ids) || [])].map(String)), names = (pm && pm.names) || [];
   const gone = (id, name) => (id != null && ids.has(String(id))) || (!!name && names.includes(String(name)));
@@ -11136,6 +11222,18 @@ function peekMomentsView(list) {
       comments: (m.comments || []).filter(c => !c || !gone(c.charId || c.characterId || c.authorId, c.author))
     }));
 }
+// 滑到这儿就再接一批（朋友圈分批画用；别处要「滑到底加载更多」也用这一个）
+function LoadMoreSentinel({ onMore }) {
+  const ref = useRef(null), cb = useRef(onMore); cb.current = onMore;
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    if (typeof IntersectionObserver === "undefined") { cb.current(); return; }
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) cb.current(); }, { rootMargin: "600px 0px" });
+    io.observe(el); return () => io.disconnect();
+  });
+  return h("div", { ref, "data-wk": "momloadmore", style: { height: 1 } });
+}
+if (typeof window !== "undefined") window.LoadMoreSentinel = LoadMoreSentinel;
 function MomentsFeed({
   onStoryReply,   // 在朋友圈里看 TA 的限时动态时回一句（跟聊天列表那边同一个出口）
   npcs,
@@ -11169,6 +11267,7 @@ function MomentsFeed({
   // 封面上那块名字和头像也跟着这张面具（她 2026-11-22「头像也换不了」）：用面具列表里它自己那份，没挑面具时照旧是主面具
   const _viewMe = maskView === null ? null : ((window.__momentMasks ? window.__momentMasks() : []).find(x => x.id === maskView) || null);
   const meShown = _viewMe ? { name: _viewMe.name, avatarImage: _viewMe.avatarImage, color: _viewMe.color } : { name: (profile && profile.name) || "我", avatarImage: profile && profile.avatarImage, color: profile && profile.color };
+  const [momShowN, setMomShowN] = useState(30), momTotalRef = useRef(0);
   const [moreFor, setMoreFor] = useState(null);     // 哪一条的「··」点开了
   // 长按一条评论删掉（群友 2026-11-02）：按住 600ms，挪开手指就算了；按出来之后那一下不算点
   const [delCm, setDelCm] = useState(null);
@@ -11268,6 +11367,7 @@ function MomentsFeed({
     (moments || []).filter(m => !m || m.mine || !momMutedIds().includes(String(m.characterId)))
       .filter(m => { if (maskView === null || !m) return true; if (m.mine) return String(m.mask || "") === maskView || (!m.mask && maskView === "");
         const cc = characters.find(x => x.id === m.characterId) || (npcs || []).find(x => x && x.id === m.characterId); return !!cc && window.__momMaskOf && window.__momMaskOf(cc) === maskView; })
+      .filter((m, i, arr) => { momTotalRef.current = arr.length; return i < momShowN; })
       .map(m => {
     const isMine = m.mine;
     // 开了「发朋友圈」的配角发的那条也摆出来（她 2026-10-22）
@@ -11357,7 +11457,10 @@ function MomentsFeed({
         fontSize: "calc(12px * var(--app-fs, 1))",
         color: t.fog
       }
-    }, "[图片] 点开看描述"))), m.location && h(MomentLoc, { place: m.location }), /*#__PURE__*/React.createElement("div", {
+    }, "[图片] 点开看描述"))),
+    // 分享的歌、聊天截图、塔罗这些挂件跟正文走，时间和「··」永远在最底下（她 2026-12-03 截图：聊天截图挂在了时间下面）
+h(MomentRemindLine, { m, characters }), m.music && h(MomentMusic, { music: m.music }), m.zy && h(MomentZy, { zy: m.zy }), m.tarot && h(MomentTarot, { tarot: m.tarot }), m.chatShot && h(MomentChatShot, { shot: m.chatShot }), m.poll && h(MomentPoll, { poll: m.poll, characters }),
+    m.location && h(MomentLoc, { place: m.location }), /*#__PURE__*/React.createElement("div", {
       className: "flex items-center gap-4 mt-2"
     },/*#__PURE__*/React.createElement("span", {
       style: {
@@ -11380,7 +11483,7 @@ function MomentsFeed({
     isMine && (m.seenBy || []).length ? (() => { const done = new Set([...(m.likers || []), ...(m.comments || []).map(cm => cm.author)]);
       const ns = m.seenBy.map(id => (characters || []).find(c => c.id === id)).filter(c => c && !done.has(c.name) && !done.has(c.remark));
       return ns.length ? h("div", { "data-wk": "moseen", style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "👀 " + ns.map(c => c.remark || c.name).join("、") + " 看过，没吭声") : null; })() : null,
-    h(MomentRemindLine, { m, characters }), m.music && h(MomentMusic, { music: m.music }), m.zy && h(MomentZy, { zy: m.zy }), m.tarot && h(MomentTarot, { tarot: m.tarot }), m.chatShot && h(MomentChatShot, { shot: m.chatShot }), m.poll && h(MomentPoll, { poll: m.poll, characters }), momLikers(m, profile).length > 0 && h("div", {
+momLikers(m, profile).length > 0 && h("div", {
       className: "flex items-center gap-1.5 mt-2",
       "data-wk": "molikers"
     }, h(IHeart, {
@@ -11477,7 +11580,9 @@ function MomentsFeed({
         whiteSpace: "nowrap"
       }
     }, "发送"))));
-  }), pick && /*#__PURE__*/React.createElement(Sheet, {
+  }),
+    // 朋友圈一次只画最新的 30 条，滑到底再接 30 条（她 2026-12-03「我点开朋友圈好卡」：原来几百条连评论带图一口气全画）
+    momTotalRef.current > momShowN && h(LoadMoreSentinel, { key: "more", onMore: () => setMomShowN(n => n + 30) }), pick && /*#__PURE__*/React.createElement(Sheet, {
     onClose: () => setPick(false)
   }, /*#__PURE__*/React.createElement(Eyebrow, {
     style: {
@@ -11607,6 +11712,7 @@ function useCoverAdj(cover, coverPos, onSetCoverPos) {
   return { adj, posNow, boxProps, overlay, btn, picked };
 }
 function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter, profile, characters: rawCharacters, moments, cover, coverPos, onSetCoverPos, coverText, gen, friendGroups, signature, onSetCover, onDelMoment, onTopMoment, onLikeMoment, onCommentMoment, onPostMoment, onBack }) {
+  const [pgN, setPgN] = useState(30);   // 分批画（她 2026-12-03「你看看别处有没有同样的问题」：跟朋友圈首页一样，几百条一口气画就卡）：先画 30，滑到底再接 30
   const [stArch, setStArch] = useState(null);   // 点开的那条过往限时动态（hook 放最前，下面有提前 return）
   const [moreFor, setMoreFor] = useState(null);   // 哪一条的「··」点开了
   const character = chatFace(rawCharacter), characters = (rawCharacters || []).map(chatFace);   // 主页上的头像也认聊天那张
@@ -11638,18 +11744,19 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
     Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image ? (isImgRef(m.image)
       ? h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2.5 block active:opacity-80" }, h("img", { src: resolveImg(m.image), style: { maxWidth: 160, maxHeight: 160, borderRadius: 10, display: "block" } }))
       : h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2 flex items-center gap-2 px-3 py-2 active:opacity-70", style: { background: wxGrey(t), borderRadius: 10, border: "1px solid " + t.line } }, h(PGlyph, { k: "album", size: 16, color: t.fog }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "[图片] 点开看描述"))) : null,
-    m.location ? h(MomentLoc, { place: m.location }) : null,
-    h("div", { className: "flex items-center gap-4 mt-2" },
-      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, typeof timeAgoOn === "function" ? timeAgoOn(m.ts, m.mine ? null : m.characterId) : timeAgo(m.ts)),
-      h("span", { className: "flex-1" }),
-      h(MomentActions, { m, open: moreFor === m.id, setOpen: v => setMoreFor(v ? m.id : null), onLike: () => onLikeMoment(m.id), onComment: () => { setCommenting(m.id); setCReply(null); setCText(""); },
-        onTop: onTopMoment && m.mine ? () => onTopMoment(m.id) : null, onDelete: onDelMoment ? () => setDelId(m.id) : null })),
+    // 挂件在时间上面（同首页那份）
     h(MomentRemindLine, { m, characters }),
     m.music ? h(MomentMusic, { music: m.music }) : null,
     m.zy ? h(MomentZy, { zy: m.zy }) : null,
     m.tarot ? h(MomentTarot, { tarot: m.tarot }) : null,
     m.chatShot ? h(MomentChatShot, { shot: m.chatShot }) : null,
     m.poll ? h(MomentPoll, { poll: m.poll, characters }) : null,
+    m.location ? h(MomentLoc, { place: m.location }) : null,
+    h("div", { className: "flex items-center gap-4 mt-2" },
+      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, typeof timeAgoOn === "function" ? timeAgoOn(m.ts, m.mine ? null : m.characterId) : timeAgo(m.ts)),
+      h("span", { className: "flex-1" }),
+      h(MomentActions, { m, open: moreFor === m.id, setOpen: v => setMoreFor(v ? m.id : null), onLike: () => onLikeMoment(m.id), onComment: () => { setCommenting(m.id); setCReply(null); setCText(""); },
+        onTop: onTopMoment && m.mine ? () => onTopMoment(m.id) : null, onDelete: onDelMoment ? () => setDelId(m.id) : null })),
     // 赞和评论收进同一个灰底框，跟微信一样：上面一行赞，一道细线，下面是评论（她 2026-11-15「回复做个框」）
     (momLikers(m, profile).length || (m.comments && m.comments.length)) ? h("div", { "data-wk": "mocomments", className: "mt-2.5 rounded-lg px-3 py-2", style: { background: wxGrey(t) } },
       momLikers(m, profile).length ? h("div", { className: "flex items-center gap-1.5", style: (m.comments && m.comments.length) ? { paddingBottom: 6, marginBottom: 4, borderBottom: "1px solid " + t.line } : undefined }, h(IHeart, { size: 12, color: t.accent, filled: true }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, momLikers(m, profile).map(x => momentDisplayName(characters, x)).join("、"))) : null,
@@ -11700,7 +11807,7 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
       isMe && h("div", { className: "px-5 pb-1 flex justify-end" }, h("button", { onClick: () => setCompose(true), className: "flex items-center gap-1.5 active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, h(PGlyph, { k: "album", size: 14, color: t.ink }), " 发一条")),
       gen && h(Spinner, { label: "正在发朋友圈…" }),
       list.length === 0 && !gen && h(Empty, { text: isMe ? "你还没发过朋友圈" : name + " 还没有朋友圈", sub: isMe ? "点右上「发一条」" : "" }),
-      list.map(momentRow)),
+      list.slice(0, pgN).map(momentRow), list.length > pgN ? h(LoadMoreSentinel, { key: "more", onMore: () => setPgN(n => n + 30) }) : null),
     delId && h(ConfirmDialog, { title: "删掉这条朋友圈？", body: "删掉后连同点赞评论一起没了。", confirmLabel: "删掉", danger: true, onConfirm: () => { onDelMoment(delId); setDelId(null); }, onCancel: () => setDelId(null) }),
     imgView && h(Sheet, { onClose: () => setImgView(null), tall: true }, h(Eyebrow, { style: { marginBottom: 8 } }, "图片"), isImgRef(imgView) && h(MomentReshootButton, { momentId: imgMid, hasDesc: !!((moments || []).find(x => x && x.id === imgMid) || {}).imageDesc, onDone: nextRef => { if (nextRef) setImgView(nextRef); } }), isImgRef(imgView) && h(MomentDescEdit, { momentId: imgMid, onDone: nextRef => { if (nextRef && isImgRef(nextRef)) setImgView(nextRef); } }), isImgRef(imgView) ? h("div", null, h("img", { src: resolveImg(imgView), style: { width: "100%", borderRadius: 12, display: "block" } }), h("button", { onClick: () => { window.saveImgOriginal && window.saveImgOriginal(imgView, "小手机原图").then(ok => { if (!ok && typeof toast === "function") toast("这张取不到原图"); }); }, className: "active:opacity-70", style: { marginTop: 10, width: "100%", padding: "10px 0", borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "⬇ 保存原图（无损）")) : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.8, color: t.ink, whiteSpace: "pre-wrap" } }, imgView), h(MomentGenImageButton, { momentId: imgMid, onDone: () => setImgView(null) }), h(MomentDescEdit, { momentId: imgMid, onDone: nextRef => { if (nextRef && isImgRef(nextRef)) setImgView(nextRef); } })),
     compose && h(MomentCompose, { friendGroups, characters, onPost: payload => { onPostMoment(payload); setCompose(false); }, onClose: () => setCompose(false) }));
@@ -12403,7 +12510,7 @@ function ChatThread({
       // 拍一拍：交给 app 侧 onPat（追加消息 + 触发角色真反应）；没接就退回只显示一行
       setPanelOpen(false);
       if (onPat) onPat();
-      else sendRich({ role: "user", kind: "pat", content: "你拍了拍 " + cName + (character.patSig ? " " + character.patSig : "") });
+      else sendRich({ role: "user", kind: "pat", content: "你" + patVerbOf(character) + " " + cName + (character.patSig ? " " + character.patSig : "") });
     } else if (k === "halfwin") {
       setPanelOpen(false);
       onHalfWin && onHalfWin();
@@ -12864,7 +12971,7 @@ function ChatThread({
     style: { flexShrink: 0, display: "flex", alignItems: "center", gap: 10, background: "rgba(194,90,74,0.08)", borderBottom: "1px solid rgba(194,90,74,0.22)", padding: "8px 14px 8px 16px" }
   },
     h("div", { style: { flex: 1, minWidth: 0, lineHeight: 1.45 } },
-      h("div", { "data-wk": "blockbartitle", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.accent, fontWeight: 600 } }, bk.deletedByName ? "「" + bk.deletedByName + "」翻你手机时删了 TA" : "你已删除 TA"),
+      h("div", { "data-wk": "blockbartitle", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.accent, fontWeight: 600 } }, bk.deletedByName ? "「" + bk.deletedByName + "」翻你手机时删了 " + ((character && (character.remark || character.name)) || "TA") : "你已删除 " + ((character && (character.remark || character.name)) || "TA")),
       h("div", { "data-wk": "blockbarhint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub } }, "你们发不了消息；TA 想你了会发好友申请，在 通讯录 →「新的朋友」里")),
     onReAdd ? h("button", { "data-wk": "blockbarbtn", onClick: onReAdd, className: "active:opacity-60",
       style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, border: "1px solid " + t.accent, borderRadius: 999, padding: "4px 12px", background: "transparent" } }, "加回好友") : null),
@@ -12875,7 +12982,7 @@ function ChatThread({
     h("span", { "data-wk": "blockbaricon", "aria-hidden": "true", style: { flexShrink: 0, width: 16, height: 16, borderRadius: 999, border: "1.5px solid " + t.accent, position: "relative", display: "inline-block" } },
       h("span", { style: { position: "absolute", left: 2, right: 2, top: 6, height: 1.5, background: t.accent, transform: "rotate(-45deg)" } })),
     h("div", { style: { flex: 1, minWidth: 0, lineHeight: 1.45 } },
-      h("div", { "data-wk": "blockbartitle", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.accent, fontWeight: 600 } }, bk.theyBlocked ? (bk.cut === "del" ? "TA 把你删了" : "TA 把你拉黑了") : (bk.blockedByName ? "「" + bk.blockedByName + "」翻你手机时拉黑了 TA" : "你已拉黑 TA")),
+      h("div", { "data-wk": "blockbartitle", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.accent, fontWeight: 600 } }, bk.theyBlocked ? (bk.cut === "del" ? ((character && (character.remark || character.name)) || "TA") + " 把你删了" : ((character && (character.remark || character.name)) || "TA") + " 把你拉黑了") : (bk.blockedByName ? "「" + bk.blockedByName + "」翻你手机时拉黑了 " + ((character && (character.remark || character.name)) || "TA") : "你已拉黑 " + ((character && (character.remark || character.name)) || "TA"))),
       h("div", { "data-wk": "blockbarhint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub } }, bk.theyBlocked && bk.cut === "del" ? "你们不是好友了，朋友圈互相看不到；点消息旁的 ! 发一条好友申请" : bk.theyBlocked ? "你的消息 TA 看不到；点消息旁的 ! 写一句话求 TA" : "TA 的消息你照样能看到；按「回复」看 TA 的反应")),
     bk.iBlocked && onUnblock ? h("button", { "data-wk": "blockbarbtn", onClick: onUnblock, className: "active:opacity-60",
       style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, border: "1px solid " + t.accent, borderRadius: 999, padding: "4px 12px", background: "transparent" } }, "解除") : null), /*#__PURE__*/React.createElement("div", {
@@ -13045,7 +13152,8 @@ function ChatThread({
       h(window.ShikeShareCard, { m: _oldKeep, isU: false, charId: character && character.id }));
     // 刻歌那张卡 role 也是 system，但它有自己的样子（在下面）；先被这里接走就成了一块空的「系统」（她 2026-10-13 截图）
     if ((m.kind === "system" || m.role === "system") && m.kind !== "carved") return h(SysNote, { key: i, label: "系统", text: m.content, tone: "warn",
-      onClose: onDeleteMessages ? function () { onDeleteMessages([i]); } : null });
+      onClose: onDeleteMessages ? function () { onDeleteMessages([i]); } : null,
+      clearAll: onDeleteMessages && window.ChatContextFilter && window.ChatContextFilter.isFailureNotice(m) ? (() => { const all = failAllIdx(messages); return all.length > 1 ? { n: all.length, run: () => requestAppConfirm("清掉全部 " + all.length + " 条失败提示？", "只删这些「发送失败 / 生成失败」的系统提示，聊天内容一句不动。", () => onDeleteMessages(failAllIdx(messages)), "清掉") } : null; })() : null });
     // 私聊红包：钱走的是转账那一套（m.packet），脸是红包——拆开之前谁都看不到多少
     if (m.kind === "transfer" && m.packet) {
       const mine = m.role === "user", st = m.status || "pending", amt = typeof Money !== "undefined" && Money ? Money.fmt(m.amount, character && character.id) : "¥" + m.amount;
@@ -13125,7 +13233,7 @@ function ChatThread({
       m.role !== "user" && charAvEl(),
       h(UnblockReqCard, { m: m, character: character, onRespond: onRespondUnblock, onRetry: onSendUnblockReq ? (x => onSendUnblockReq(x.plea || "", x.cid)) : null, busy: !!sending }),
       m.role === "user" && meAvEl());
-    if (m.kind === "recalled") return h("div", { key: i, className: "text-center my-2" }, h("button", { "data-wk": "note", "data-part": "recalled", onClick: () => setRecallView(m), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, ...plate() } }, cName + " 撤回了一条消息 · 点看"));
+    if (m.kind === "recalled") return h("div", { key: i, className: "text-center my-2" }, h(RecallPeek, { m, center: true, label: cName + " 撤回了一条消息", btnStyle: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, ...plate() } }));
     // 沉默权：TA 看了没回——一行居中灰斜体，已读不回本身就是态度
     if (m.kind === "silence") return h("div", { key: i, className: "text-center my-2" }, h("span", { "data-wk": "note", "data-part": "silence", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog, opacity: 0.8, ...plate() } }, cName + " 看了你的消息，没有回"));
     if (m.kind === "emote") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
@@ -15514,14 +15622,21 @@ function GStampLine({ st, t }) {
       ? { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.04em", padding: "3px 10px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line }
       : { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.02em" } }, (typeof transShow === "function" ? transShow(st.text) : st.text)));
 }
+// 按在卡旁边的空白上不算长按这张卡（群友 2026-12-07 截图：卡右边空着的地方一按也弹菜单）：
+//   这一行是整行宽的，卡只占左边（或右边）一截；手指落在【这一行本身】（不是行里的卡、头像）就是按在空白上
+function cardPressOnRowGap(e) {
+  const tg = e && e.target, wrap = e && e.currentTarget;
+  if (!tg || !wrap) return false;
+  return tg === wrap || tg === wrap.firstElementChild;
+}
 function cardPressRow(el, m, i, o) {
   if (!el || !m || m.recalled) return el;
   const html = !m.kind && typeof htmlCardOf === "function" && htmlCardOf(m.content);
   const card = CARD_PRESS_KINDS.indexOf(m.kind) >= 0 || !!shareCardOf(m.kind) || !!(m.receipt && m.receipt.amount != null);
   if (!html && !card) return el;
   return h("div", Object.assign({ key: el.key != null ? el.key : i, "data-msgi": i, className: o.selMode ? "qq-cardsel" : undefined, style: { display: "contents" } }, card ? {
-    onTouchStart: o.selMode ? undefined : () => o.startPress(i), onTouchEnd: o.endPress,
-    onMouseDown: o.selMode ? undefined : () => o.startPress(i), onMouseUp: o.endPress, onMouseLeave: o.endPress,
+    onTouchStart: o.selMode ? undefined : e => { if (!cardPressOnRowGap(e)) o.startPress(i); }, onTouchEnd: o.endPress,
+    onMouseDown: o.selMode ? undefined : e => { if (!cardPressOnRowGap(e)) o.startPress(i); }, onMouseUp: o.endPress, onMouseLeave: o.endPress,
     onClickCapture: o.selMode ? e => { e.stopPropagation(); e.preventDefault(); o.toggleSel(i); } : undefined
   } : null), el);
 }
@@ -15670,6 +15785,12 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
   if (_card) return h(HtmlCard, { html: _card });
   // 早先存下来的「原文 | 中文」「原文【中文】」（双语没开、TA自己写的，她 2026-10-11／10-17 截图）：画的时候也劈开，挂成译文——
   //   新消息在拆泡那一步就劈好了，这一处只管已经躺在记录里的那些。她自己发的不动。
+  // 本来就是中文、却也写成了「中文 | 中文」（群友 2026-12-08 直播截图：中国观众的弹幕后面原样又跟了一遍）：
+  //   竖线两边都没有外文字母、假名、谚文，就是同一句说了两遍——只留左边那半，不当成翻译
+  if (!isU && typeof text === "string" && /[|｜│︱┃]/.test(text.slice(1))) {
+    const _parts = text.split(/\s*[|｜│︱┃]\s*/), _fx = /[A-Za-z\u00c0-\u024f\u0400-\u04ff\u3040-\u30ff\uac00-\ud7af]/;
+    if (_parts.length === 2 && _parts[0].trim() && _parts[1].trim() && !_fx.test(_parts[0]) && !_fx.test(_parts[1]) && /[\u4e00-\u9fff]/.test(_parts[0])) text = _parts[0].trim();
+  }
   if (!zhReady && !isU && typeof text === "string" && (/[|｜│︱┃]/.test(text.slice(1)) || /】\s*$/.test(text)) && typeof splitBilingual === "function") {
     const _bi = splitBilingual(text, false);
     if (_bi) { text = _bi.text; zhReady = _bi.zh; }
@@ -16132,7 +16253,8 @@ function useTtsPlayer() {
       if (requestRef.current === request) stop();
     } catch (e) { if (requestRef.current === request) stop(); }
   };
-  return { play, toggle, stop };
+  // audio：正在放的那条声音（电台一口气念一整段，拿它看放到哪儿，好让字幕跟着换句）
+  return { play, toggle, stop, audio: () => audRef.current };
 }
 // 转录行的回听小按钮（角色台词旁）：spk 配了音色 + TTS 开着才显示
 function TtsDot({ k, text, spk, tp, dark }) {
@@ -16684,6 +16806,23 @@ function GameShareCard({ m, isU }) {
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: 2, opacity: .85 } }, "彩头" + (g.owes === "ta" ? " · 你欠我的" : g.owes === "me" ? " · 我欠你的" : "")),
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", marginTop: 2 } }, (typeof transShow === "function" ? transShow(g.stake) : g.stake))) : null));
 }
+// 电台发到聊天里的那张卡（她 2026-12-05）：台标色底（画过图就是那张）、节目名、这一期标题、谁主持、放了哪几首。
+//   放在这儿不放 radio.js：电台是点开才装的，聊天里得随时画得出来
+function RadioShareCard({ m }) {
+  const t = useTheme(); const r = (m && m.radio) || {}, tone = Array.isArray(r.tone) ? r.tone : ["#7f95b5", "#4a5568"];
+  const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(r.img || null) : null;
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  return h("div", { "data-wk": "radiosharecard", style: { width: 236, borderRadius: 16, overflow: "hidden", background: t.bg2, border: "1px solid " + t.line } },
+    h("div", { style: { position: "relative", height: 96, background: "linear-gradient(150deg," + tone[0] + "," + tone[1] + ")", color: "#fff", padding: "10px 12px" } },
+      url ? h("img", { src: url, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } }) : null,
+      url ? h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg,transparent 30%,rgba(0,0,0,.55))" } }) : null,
+      h("div", { style: { position: "relative", fontFamily: F_BODY, fontSize: fz(10.5), opacity: .85, letterSpacing: ".08em" } }, "电台 · FM " + (r.freq || "")),
+      h("div", { style: { position: "absolute", left: 12, right: 12, bottom: 9, fontFamily: F_DISPLAY, fontSize: fz(15), fontWeight: 600, lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (typeof transShow === "function" ? transShow(r.showName || "") : r.showName))),
+    h("div", { style: { padding: "9px 12px 11px" } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(14), color: t.ink, lineHeight: 1.4 } }, (typeof transShow === "function" ? transShow(r.title || "") : r.title)),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), color: t.fog, marginTop: 3 } }, (r.hosts || []).join("、") + " 主持" + (r.type ? " · " + r.type : "")),
+      (r.songs || []).length ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.sub, marginTop: 5, lineHeight: 1.5 } }, "放了：" + r.songs.slice(0, 4).join("、")) : null));
+}
 function shareCardOf(kind) {
   if (kind === "forumshare") return ForumShareCard;
   if (kind === "ficshare") return FicShareCard;
@@ -16695,6 +16834,9 @@ function shareCardOf(kind) {
   if (kind === "stampbdletter") return window.StampBdLetterCard || null;   // 邮票册生日信（js/stamps-core.js）   // 邮票册「今天的信」（js/stamps-core.js）   // 邮票册发来的一枚邮票（js/stamps-core.js）
   if (kind === "pomoshare") return window.PomoShareCard || null;
   if (kind === "astroshare") return window.AstroSignCard || null;
+  if (kind === "dishshare") return window.DishShareCard || null;   // 冰箱里 TA 做的菜（js/fridge.js）
+  if (kind === "fridgeshare") return window.FridgeShareCard || null;   // 把冰箱发给 TA 看（js/fridge.js）
+  if (kind === "radioshare") return RadioShareCard;   // 电台的一期（js/radio.js 发的，卡在这里画）
   if (kind === "zyshare" || kind === "zyask" || kind === "zygroup") return window.ZhaoyingCard || null;
   if (kind === "liveshare") return window.LiveShareCard || null;
   if (kind === "gachashare") return GachaShareCard;   // TA替她扳的那一发（抽卡）
@@ -18014,7 +18156,8 @@ function DraftInput({ placeholder, inputStyle, inputProps, onSubmit, after, keep
     const reset = keep && ANDROID;
     composing.current = false;
     setDraft(""); onSubmit && onSubmit(v);
-    if (reset) { try { el.blur(); } catch (e) {} setTimeout(() => { try { el.focus({ preventScroll: true }); } catch (e) {} }, 0); }
+    // 当场聚焦回来（还在这次点击里，安卓才肯留着键盘；放到下一拍有的安卓不认、键盘照收——群友 2026-12-03）；下一拍只兜底
+    if (reset) { try { el.blur(); el.focus({ preventScroll: true }); } catch (e) {} setTimeout(() => { try { if (document.activeElement !== el) el.focus({ preventScroll: true }); } catch (e) {} }, 0); }
     else if (keep) try { el.focus({ preventScroll: true }); } catch (e) {}
   };
   return h(React.Fragment, null,
@@ -18970,6 +19113,11 @@ function MsgMenu({ message, idx, onClose, onAction, items, isMine }) {
   if (!items) items = [["copy", "fav", "quote"], ["edit", "reroll"], ["multi", "recall", "del"]];
   const groups = items.filter(g => g && g.length);
   const txt = String((message && message.content) || "").trim();
+  // 长按的是一张卡（群友 2026-12-07 截图：邮票册「今天的信」长按，上面端出来的是一串「〔从邮票册给你寄了…〕」原文）：
+  //   分享卡那一类直接把那张卡端上来（跟聊天里同一个 shareCardOf），点不动；别的卡把外面那层〔〕拿掉，只留一句话
+  const Card = message && message.kind && typeof shareCardOf === "function" ? shareCardOf(message.kind) : null;
+  const cardKind = !!Card || (message && CARD_PRESS_KINDS.indexOf(message.kind) >= 0);
+  const shown = cardKind ? txt.replace(/^〔([^〕]*)〕/, "$1").trim() : txt;
   const row = (k, gi, ri, last) => {
     const d = MSG_MENU[k];
     if (!d) return null;
@@ -18995,6 +19143,8 @@ function MsgMenu({ message, idx, onClose, onAction, items, isMine }) {
   }, h("div", { onClick: e => e.stopPropagation(), style: { width: "min(268px, 74vw)", maxHeight: "calc(100vh - 32px)", overflowY: "auto" } },
     // 被长按的那句话【原样端上来】：还是它在聊天里的那个气泡形状和颜色，
     // 所以这一列动作明摆着是对着这一句的，不是一张浮在半空的通用菜单。
+    Card ? h("div", { "data-wk": "msgmenucard", className: "mb-3", style: { display: "flex", justifyContent: isMine ? "flex-end" : "flex-start", pointerEvents: "none", maxHeight: "40vh", overflow: "hidden" } },
+      h(Card, { m: message, isU: !!isMine, preview: true })) :
     txt ? h("div", {
       className: "mb-3",
       style: { display: "flex", justifyContent: isMine ? "flex-end" : "flex-start" }
@@ -19009,7 +19159,7 @@ function MsgMenu({ message, idx, onClose, onAction, items, isMine }) {
         border: (isMine ? BUBBLE_SKIN.myBorder : BUBBLE_SKIN.charBorder) || "none", boxShadow: BUBBLE_SKIN.shadow || "none" }
     // ⚠️截短放在里面这一层（她 2026-10-20 截图：一大段长回复把菜单整个盖住，删不掉）：
     //   外面那层挂着 bubble，美化 CSS 常写 overflow:visible !important，截短写在它身上就被冲掉了。
-    }, h("div", { style: { maxHeight: 72, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical" } }, txt))) : null,
+    }, h("div", { style: { maxHeight: 72, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical" } }, shown))) : null,
     groups.map((g, gi) => h("div", {
       key: gi,
       className: "overflow-hidden",
@@ -19573,10 +19723,13 @@ function OfflineBookView({ msgs, nameOf, cfg, setCfg, title, sub, foot }) {
       paras.length ? paras.map((x, i) => h("p", { key: i, "data-wk": "offbookpara", "data-me": x.me ? "1" : "0", style: { textIndent: "2em", margin: 0, marginBottom: p.pat === "lines" ? 0 : "0.45em", color: x.me || x.photo ? p.sub : p.ink, overflowWrap: "anywhere" } }, x.me || x.photo ? x.text : transShow(x.text)))
         : h("div", { style: { textAlign: "center", color: p.sub } }, "这一场没有内容")));
 }
-function OfflineSessionReader({ session, sessions, t, profile, char, members, onOpenState, canOpenState, showNotes = false, onClose, onDelSession, fmtStamp, onPinShike }) {
+function OfflineSessionReader({ session, sessions, t, profile, char, members, onOpenState, canOpenState, showNotes = false, onClose, onDelSession, fmtStamp, onPinShike, onReshoot, onShootPast }) {
     // 往期也能补收进时刻（她 2026-10-13）：跟进行中的线下同一套挑选（offPickCard + OffPickBar），挑完交给同一个 onPinShike
     const [pick, setPick] = useState(null);
-    const msgs = session.msgs || [];
+    const [shot, setShot] = useState(null);   // 补拍：{ scene, kind, who }
+    // 打开时拿的是那一场的快照；重拍以后照片在 sessions 里换了，这里跟着最新那份走（按开场时间认同一场）
+    const live = (sessions || []).find(x => x && session && (x === session || (x.id && x.id === session.id) || (x.startTs && x.startTs === session.startTs))) || session;
+    const msgs = live.msgs || [];
     const [book, setBook] = useState(offBookLoad);
     const setBookCfg = patch => setBook(prev => { const n = Object.assign({}, prev, patch); try { saveJSON(OFFBOOK_KEY, n); } catch (e) {} return n; });
     const bookName = m => m.role === "narration" ? "" : m.role === "user" ? ((profile || {}).name || "我") :   /* profile 是这一页传进来的那张面具 */ (((members && m.senderId ? members.find(x => x && x.id === m.senderId) : null) || char || {}).name || "");
@@ -19587,6 +19740,9 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
         h("div", { className: "flex-1", style: { minWidth: 0 } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, "线下记录"),
           h("div", { "data-wk": "offreaddate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 1 } }, fmtStamp(session.startTs, char ? char.id : undefined))),
+        // 补拍一张新的（她 2026-12-05「回看的时候补拍新的」）：挂到这一场最后
+        onShootPast ? h("button", { "data-wk": "offreadshoot", onClick: () => setShot(v => v ? null : { scene: "", kind: "self", who: (members && members[0] && members[0].id) || "" }), className: "active:opacity-60 shrink-0",
+          style: { minHeight: 32, padding: "0 6px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, shot ? "收起" : "补拍") : null,
         // 读着读着想留一份：这一页也给一颗（跟往期那一行同一支，喂它这一场）
         h("button", { onClick: () => {
           const one = offlineSessionsText([session], fmtStamp, (char && (char.remark || char.name)) || "线下", members);
@@ -19606,20 +19762,32 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1, color: t.fog, marginBottom: 6 } }, "当时的短期导演便签"),
           (session.customNotes || []).map((n, i) => h("div", { key: (n && n.id) || i, style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.65, color: t.sub, marginTop: i ? 5 : 0 } }, "· " + (typeof n === "string" ? n : n.text))),
         ),
-        msgs.map((m, i) => offPickCard(h(OffCard, { key: m.id || i, m: m, t: t, members: members, canOpenState: canOpenState, meProfile: profile, char, editable: false, onOpenState }), i, pick, setPick, t)),
+        shot ? h("div", { "data-wk": "offreadshootbox", style: { margin: "4px 0 14px", padding: "12px 12px 10px", borderRadius: 12, background: t.bg2 || t.bg, border: "1px solid " + t.line } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "补拍一张，挂在这一场最后"),
+          members && members.length ? h("div", { className: "flex flex-wrap", style: { gap: "4px 14px", marginBottom: 6 } }, members.map(c => h("button", { key: c.id, onClick: () => setShot(Object.assign({}, shot, { who: c.id })), style: { minHeight: 30, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: shot.who === c.id ? t.ink : t.fog, borderBottom: "2px solid " + (shot.who === c.id ? t.ink : "transparent") } }, (c.remark || c.name) + " 来拍"))) : null,
+          h("div", { className: "flex flex-wrap", style: { gap: "4px 14px" } }, [["self", "拍 TA"], ["me", "TA 帮我拍"], ["duo", "我俩合照"]].filter(k => !(members && members.length) || k[0] !== "duo").map(([k, zh]) =>
+            h("button", { key: k, onClick: () => setShot(Object.assign({}, shot, { kind: k })), style: { minHeight: 30, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: shot.kind === k ? t.ink : t.fog, borderBottom: "2px solid " + (shot.kind === k ? t.ink : "transparent") } }, zh))),
+          h("textarea", { "data-wk": "offreadshootdesc", value: shot.scene, rows: 3, onChange: e => { setShot(Object.assign({}, shot, { scene: e.target.value.slice(0, 600) })); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); }, placeholder: "拍什么：在哪、谁、在做什么（可以照着上面哪一段写）",
+            style: { width: "100%", marginTop: 8, padding: "8px 10px", borderRadius: 10, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, resize: "none", outline: "none" } }),
+          h("button", { "data-wk": "offreadshootgo", disabled: !shot.scene.trim(), onClick: () => { if (onShootPast({ scene: shot.scene, kind: shot.kind, charId: shot.who }) !== false) setShot(null); }, className: "active:opacity-70 disabled:opacity-40",
+            style: { marginTop: 8, minHeight: 36, padding: "0 18px", borderRadius: 999, background: t.ink, color: t.bg2 || "#fff", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "拍")) : null,
+        // 往期里话是只读的，照片能重拍、改描述重拍（群友 2026-12-05：站子崩了结束了线下，回头想补图）
+        msgs.map((m, i) => offPickCard(h(OffCard, Object.assign({ key: m.id || i, m: m, t: t, members: members, canOpenState: canOpenState, meProfile: profile, char, editable: false, onOpenState },
+          onReshoot && m && m.kind === "selfie" ? { photoEditable: true, onReroll: mid => onReshoot(mid), onEdit: (mid, v) => onReshoot(mid, v) } : {})), i, pick, setPick, t)),
         pick ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 10 } }, "点要收的那几段，挑好按下面的「收进时刻」。") : null),
       pick ? h(OffPickBar, { t, pick, setPick, onPin: idx => onPinShike(idx.map(k => msgs[k])) }) : null);
 }
 
 // 往期列表只接当前会话的记录；筛选排序不修改原数组。
 function OfflinePastSessions({ sessions, t, onSelect, clockId }) {
+  const [pgN, setPgN] = useState(30);   // 往期分批画（她 2026-12-03「你看看别处有没有同样的问题」）：先画 30，滑到底再接 30
   const ended = (sessions || []).filter(s => s.endTs);
   return h("div", { className: "space-y-2", style: { maxHeight: "52vh", overflowY: "auto" } },
       ended.length === 0
         ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog, textAlign: "center", padding: "24px 0" } }, "还没有已结束的线下记录。")
-        : ended.sort((a, b) => (b.startTs || 0) - (a.startTs || 0)).map(s => h("button", { "data-wk": "block", key: s.id, onClick: () => onSelect(s), className: "w-full text-left active:opacity-70", style: { padding: "12px 13px", borderRadius: 12, background: t.bg2, border: "1px solid " + t.line, display: "block" } },
+        : ended.sort((a, b) => (b.startTs || 0) - (a.startTs || 0)).slice(0, pgN).map(s => h("button", { "data-wk": "block", key: s.id, onClick: () => onSelect(s), className: "w-full text-left active:opacity-70", style: { padding: "12px 13px", borderRadius: 12, background: t.bg2, border: "1px solid " + t.line, display: "block" } },
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, (s.startTs ? (typeof vDate === "function" ? vDate(s.startTs, clockId) : new Date(s.startTs)).toLocaleDateString() : "线下记录")),
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.5 } }, String(s.summary || (s.msgs && s.msgs.length ? s.msgs.length + " 段" : "")).replace(/\s+/g, " ").slice(0, 60) || "点开回看"))));
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.5 } }, String(s.summary || (s.msgs && s.msgs.length ? s.msgs.length + " 段" : "")).replace(/\s+/g, " ").slice(0, 60) || "点开回看"))), ended.length > pgN ? h(LoadMoreSentinel, { key: "more", onMore: () => setPgN(n => n + 30) }) : null);
 }
 
 // 两种线下会话共用选图表单；草稿与发送回调由各自会话持有。
@@ -19945,6 +20113,7 @@ function OfflineMode({
   onDeleteExample,
   onEditMsg,
   onRerollMsg,
+  onShootPast,
   rerollNav,      // 重 Roll 留版（她 2026-10-10）
   onRerollFlip,
   onDelMsg,
@@ -20267,7 +20436,7 @@ function OfflineMode({
   //   单聊早就只画最近那几百条、往上翻才续；线下这一页原来是整场一次全画，一场长的就卡死在进门那一下。
   const _offN = activeSession && Array.isArray(activeSession.msgs) ? activeSession.msgs.length : 0;
   const { winStart: offWin, growMore: offGrow } = useChatWindow(scroller, _offN, (activeSession && activeSession.id) || "");
-  if (readView) return h(OfflineSessionReader, { session: readView, sessions, t, profile, char, onClose: () => setReadView(null), onDelSession, fmtStamp, onPinShike });
+  if (readView) return h(OfflineSessionReader, { session: readView, sessions, t, profile, char, onClose: () => setReadView(null), onDelSession, fmtStamp, onPinShike, onShootPast: onShootPast ? o => onShootPast(readView, o) : null, onReshoot: onRerollMsg && onEditMsg ? (mid, v) => (v == null ? onRerollMsg(mid) : onEditMsg(mid, v)) : null });
 
   // ---- setup ----
   if (view === "setup") {
@@ -20373,7 +20542,7 @@ function OfflineMode({
         inputStyle: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, background: "#fff", border: `1px solid ${oocMode ? t.accent : t.line}`, minWidth: 0 },
         onSubmit: send,
         after: (draft, fire, clear) => h(React.Fragment, null,
-          h("button", { onClick: fire, disabled: sending || !draft.trim(), className: "active:opacity-70 disabled:opacity-30 flex items-center justify-center shrink-0", style: { width: 40, height: 40, borderRadius: 999, background: oocMode ? t.accent : BUBBLE_SKIN.myBg } }, h(ISend, { size: 16, color: oocMode ? "#fff" : BUBBLE_SKIN.myText })),
+          h("button", { onMouseDown: e => e.preventDefault(), onClick: fire, disabled: sending || !draft.trim(), className: "active:opacity-70 disabled:opacity-30 flex items-center justify-center shrink-0", style: { width: 40, height: 40, borderRadius: 999, background: oocMode ? t.accent : BUBBLE_SKIN.myBg } }, h(ISend, { size: 16, color: oocMode ? "#fff" : BUBBLE_SKIN.myText })),
           !oocMode && h(ReplyKey, { sending: sending, disabled: sending, title: "让 Ta 演绎", onClick: () => { const v = draft.trim(); clear(); if (narrMode && v && onNarr) { onNarr(v); setTimeout(() => reply(""), 80); } else reply(v); } }))
       })),
     photoOpen && sheet("照片", h("div", null,
@@ -20989,7 +21158,7 @@ function OffPickBar({ t, pick, setPick, onPin, fwd }) {
       h("button", { onClick: () => { if (pick.length) { onPin(pick.slice().sort((a, b) => a - b)); setPick(null); } }, disabled: !pick.length, className: "disabled:opacity-40", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "收进时刻"),
       fwd && fwd.onForward ? h("button", { "data-wk": "offselfwd", "aria-label": "转发", title: "转发", onClick: () => pick.length && setFwdPick(true), disabled: !pick.length, className: "disabled:opacity-40 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "转发") : null)));
 }
-function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenState, onEdit, onReroll, onRerollOne, onDelete, onSaveExample, onPinShike, editable, sending, onOpenState, showReason, hideThought }) {
+function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenState, onEdit, onReroll, onRerollOne, onDelete, onSaveExample, onPinShike, editable, photoEditable, sending, onOpenState, showReason, hideThought }) {
   const [editing, setEditing] = useState(false);
   const [txt, setTxt] = useState(m.content || "");
   const [photoView, setPhotoView] = useState(null);   // 点开那张照片：大图／描述／存到手机
@@ -21024,8 +21193,8 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
           (m.senderName || (spk && spk.name) || "") + (m.third ? " · 这一幕" : m.photoKind === "part" ? " · " + PHOTO_PART_ZH : m.photoKind === "view" ? " · " + PHOTO_VIEW_ZH : m.photoKind === "group" ? " · 大家的合影" : m.photoKind === "duo" ? " · 我俩" : m.photoKind === "other" ? " · 我替 TA 拍的" : m.photoKind === "me" ? " · 给你拍的" : m.photoKind === "drawback" ? " · 接着画的" : " · 自拍")),
         timeEl,
         // 她 2026-10-02：「线下的图不能编辑重roll」——重拍＝照原描述再画；改描述＝存下就照新描述重画。话一个字不动。
-        (editable && onReroll && !m.pending) ? h("button", { onClick: () => onReroll(m.id), disabled: sending, className: "active:opacity-50 disabled:opacity-30", title: "重拍这张" }, h(IRefresh, { size: 15, color: t.fog })) : null,
-        (editable && onEdit && !m.pending) ? h("button", { onClick: () => { setTxt(m.desc || ""); setEditing(true); }, className: "active:opacity-50", title: "改画面描述" }, h(IPencil, { size: 15, color: t.fog })) : null,
+        ((editable || photoEditable) && onReroll && !m.pending) ? h("button", { onClick: () => onReroll(m.id), disabled: sending, className: "active:opacity-50 disabled:opacity-30", title: "重拍这张" }, h(IRefresh, { size: 15, color: t.fog })) : null,
+        ((editable || photoEditable) && onEdit && !m.pending) ? h("button", { onClick: () => { setTxt(m.desc || ""); setEditing(true); }, className: "active:opacity-50", title: "改画面描述" }, h(IPencil, { size: 15, color: t.fog })) : null,
         (editable && onDelete) ? h("button", { onClick: () => requestAppConfirm("删掉这张照片？", "删了找不回来。", () => onDelete(m.id, msgIndex), "删掉"), className: "active:opacity-50", title: "删除" }, h(ITrash, { size: 15, color: t.fog })) : null),
       editing ? h("div", { className: "mb-2" },
         h("textarea", { "data-wk": "textarea", value: txt, onChange: e => setTxt(e.target.value), rows: 4, autoFocus: true, placeholder: "这张拍的是什么：谁在画面里、在做什么、从哪儿拍", className: "w-full outline-none p-2.5 rounded-lg", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink, background: "#fff", border: `1px solid ${t.line}` } }),
@@ -21189,6 +21358,7 @@ function GroupOfflineMode({
   onPinShike,
   onEditMsg,
   onRerollMsg,
+  onShootPast,
   onRerollOne,
   rerollNav,      // 重 Roll 留版（她 2026-10-10）
   onRerollFlip,
@@ -21305,7 +21475,7 @@ function GroupOfflineMode({
   //   单聊早就只画最近那几百条、往上翻才续；线下这一页原来是整场一次全画，一场长的就卡死在进门那一下。
   const _offN = activeSession && Array.isArray(activeSession.msgs) ? activeSession.msgs.length : 0;
   const { winStart: offWin, growMore: offGrow } = useChatWindow(scroller, _offN, (activeSession && activeSession.id) || "");
-  if (readView) return h(OfflineSessionReader, { session: readView, sessions, t, profile, members, onOpenState: offOpenState, canOpenState: offCanPeek, showNotes: true, onClose: () => setReadView(null), onDelSession, fmtStamp, onPinShike });
+  if (readView) return h(OfflineSessionReader, { session: readView, sessions, t, profile, members, onOpenState: offOpenState, canOpenState: offCanPeek, showNotes: true, onClose: () => setReadView(null), onDelSession, fmtStamp, onPinShike, onShootPast: onShootPast ? o => onShootPast(readView, o) : null, onReshoot: onRerollMsg && onEditMsg ? (mid, v) => (v == null ? onRerollMsg(mid) : onEditMsg(mid, v)) : null });
 
   // ---- setup ----
   if (view === "setup") {
@@ -21498,7 +21668,7 @@ function GroupOfflineMode({
         inputStyle: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, background: "#fff", border: `1px solid ${oocMode ? t.accent : t.line}`, minWidth: 0 },
         onSubmit: send,
         after: (draft, fire, clear) => h(React.Fragment, null,
-          h("button", { onClick: fire, disabled: sending || !draft.trim(), className: "active:opacity-70 disabled:opacity-30 flex items-center justify-center shrink-0", style: { width: 40, height: 40, borderRadius: 999, background: BUBBLE_SKIN.myBg } }, h(ISend, { size: 16, color: BUBBLE_SKIN.myText })),
+          h("button", { onMouseDown: e => e.preventDefault(), onClick: fire, disabled: sending || !draft.trim(), className: "active:opacity-70 disabled:opacity-30 flex items-center justify-center shrink-0", style: { width: 40, height: 40, borderRadius: 999, background: BUBBLE_SKIN.myBg } }, h(ISend, { size: 16, color: BUBBLE_SKIN.myText })),
           !oocMode && h(ReplyKey, { sending: sending, disabled: sending, title: "让他们演绎", onClick: () => { const v = draft.trim(); clear(); if (narrMode && v && onNarr) { onNarr(v); setTimeout(() => reply(""), 80); } else reply(v); } }))
       })),
     photoOpen && sheet("照片", h("div", null,
@@ -22212,7 +22382,8 @@ function GroupThread({
       h("button", { "data-wk": "note", "data-part": m.kind, onClick: () => m.kind === "chlink" ? (m.toGems ? (window.__openSpaceGems && window.__openSpaceGems(m.toGems)) : (window.__openChannel && window.__openChannel(m.toGid))) : (window.__openChFile && window.__openChFile(group && group.id, m.fileId)), className: "active:opacity-60",
         style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, textDecoration: "underline", textUnderlineOffset: 3 } }, (typeof transShow === "function" ? transShow(m.content) : m.content)));
     if (m.kind === "system" || m.role === "system") return h(SysNote, { key: i, label: "系统", text: m.content, tone: "warn",
-      onClose: onDeleteMessages ? function () { onDeleteMessages([i]); } : null });
+      onClose: onDeleteMessages ? function () { onDeleteMessages([i]); } : null,
+      clearAll: onDeleteMessages && window.ChatContextFilter && window.ChatContextFilter.isFailureNotice(m) ? (() => { const all = failAllIdx(messages); return all.length > 1 ? { n: all.length, run: () => requestAppConfirm("清掉全部 " + all.length + " 条失败提示？", "只删这些「发送失败 / 生成失败」的系统提示，聊天内容一句不动。", () => onDeleteMessages(failAllIdx(messages)), "清掉") } : null; })() : null });
     if (m.kind === "dateinvite") return h(DateInviteCard, { key: i, m: m, character: { name: (m.invitees || []).map(x => x.name).join("、") || "大家" },
       onGoMine: onGroupDateGo ? () => onGroupDateGo(m) : null,
       myAvatar: gMeAvEl(40, 10) });
@@ -22439,7 +22610,7 @@ function GroupThread({
       }
       // 只显示被引用的原话，不写「引用 XXX：」——是谁说的代码里有 replyToSenderName，
       // 界面上照旧只摆一句原文就够了（她 2026-08-24）
-    }, h("span", { "data-wk": "quoteicon" }, "❝ "), h("span", { "data-wk": "quotetext" }, m.replyTo)), m.recalled ? h("div", { className: "flex items-center", style: { gap: 10 } }, h(m.origText ? "button" : "div", { "data-wk": "note", "data-part": "recalled", onClick: m.origText ? () => setGRecallView(m) : undefined, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog, padding: "4px 2px" } }, (isU ? "你" : m.senderName || "对方") + " 撤回了一条消息" + (m.origText ? " · 点看" : "")),
+    }, h("span", { "data-wk": "quoteicon" }, "❝ "), h("span", { "data-wk": "quotetext" }, m.replyTo)), m.recalled ? h("div", { className: "flex items-center", style: { gap: 10 } }, h(RecallPeek, { m, label: (isU ? "你" : m.senderName || "对方") + " 撤回了一条消息", btnStyle: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog, padding: "4px 2px" } }),
       // 撤回手滑了能放回去（她 2026-11-17「搞个可以取消撤回」）：只给她自己撤的那条
       (isU || m.recalledTs) && onMsgAction ? h("button", { "data-wk": "recallundo", onClick: () => onMsgAction("unrecall", i), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, padding: "4px 2px" } }, "恢复") : null) : h("div", {
       onTouchStart: selMode ? undefined : () => startPress(i),
@@ -23558,7 +23729,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
     dispRow("重 Roll 留着旧的", gKeepRerolls, setGKeepRerolls),
     gKeepRerolls ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "-2px 0 6px", lineHeight: 1.7 } },
       "重 Roll 不扔上一轮，最后一条底下左右翻着挑，最多留 5 版；每个人的心情、心声、动作、穿着、好感跟着那一版走。有转账、红包、照片这类真落了东西的那一版不留。") : null,
-    dispRow("外语气泡显示「译」键（所有聊天通用）", transOn, v => { setTransOn(v); setTransKeyOn(v); }),
+    dispRow("外语气泡显示「译」键（所有聊天通用）", transOn, v => { const nv = typeof v === "function" ? v(transKeyOn()) : !!v; setTransOn(nv); setTransKeyOn(nv); }),
     h("div", { style: { marginTop: 18, paddingTop: 10, borderTop: "1px dashed " + t.line, fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "排版 · 气泡怎么摆"),
     h(ChatLayoutFields, { layout: gLayout, setLayout: setGLayout, taName: "群成员", group: true, meNote: "（上面要打开「显示我的头像」才看得见）", onPeek: gPeekGo }),
     h(ChatLookPack, { group: true, fileBase: (group && group.name) || "群聊",
@@ -25648,6 +25819,7 @@ function ChatSettings({
   const [myChatAvatar, setMyChatAvatar] = useState(character.myChatAvatar || null);
   const [patSig, setPatSig] = useState(character.patSig || "");
   const [myPatSig, setMyPatSig] = useState(character.myPatSig || "");
+  const [patVerb, setPatVerb] = useState(character.patVerb || ""), [myPatVerb, setMyPatVerb] = useState(character.myPatVerb || "");
   const [patGenBusy, setPatGenBusy] = useState(false);   // 他拍你时，你那半句后缀（她 2026-10-25）
   const [ctxN, setCtxN] = useState(Math.max(80, settings.ctxN || 80));   // 回复时至少带 80 条（2026-10-31），拉条从 80 起
   const [pastOfflineN, setPastOfflineN] = useState(settings.pastOfflineN == null ? 0 : Number(settings.pastOfflineN) || 0);   // 带上最近几次线下（2026-10-31）
@@ -26056,6 +26228,8 @@ function ChatSettings({
       myChatAvatar,
       patSig,
       myPatSig,
+      patVerb,
+      myPatVerb,
       ctxN,
       pastOfflineN,
       sumThresh,
@@ -26351,22 +26525,27 @@ function ChatSettings({
       h(AvatarPicker, { character: { name: (meProfile && meProfile.name) || "我", color: (meProfile && meProfile.color) || t.tint, avatarImage: myChatAvatar || (meProfile && meProfile.avatarImage) }, size: 48, radius: 10, onPick: setMyChatAvatar, onClear: myChatAvatar ? () => setMyChatAvatar(null) : null }),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6 } },
         myChatAvatar ? "只在跟 " + cNm + " 的这个聊天窗里用这张，你自己资料那张不动。点「移除照片」就用回原来那张。" : "没单独设就用你资料里那张。设了只在这个聊天窗里换，别处不变。"))),
-  /*#__PURE__*/React.createElement(LineField, {
-    zh: "拍一拍签名",
+  // 拍一拍两行（她 2026-12-03「界面太丑了 不能他的分两个我的分两个吗 就两行」）：一行是我拍他、一行是他拍我，
+  //   每行照屏幕上那句话的顺序摆：中间那个词一格、后面的半句一格；不填就是「拍了拍」、没有后缀
+  h(LineField, {
+    zh: "拍一拍",
     en: "Nudge",
-    // 让他自己起（她 2026-10-25）：起好填进框里，不满意直接改
+    // 让他自己起（她 2026-10-25）：四格一次起好填进框里，不满意直接改
     right: onGenPatSig ? h("button", { "data-wk": "patsiggen", disabled: patGenBusy, onClick: async () => { if (patGenBusy) return; setPatGenBusy(true);
-      try { const v = await onGenPatSig(); if (v) setPatSig(v); else window.__toast && window.__toast(characterText(character, "他没想好，再点一次试试")); } catch (e) { window.__toast && window.__toast("没起好：" + (e.message || e)); } finally { setPatGenBusy(false); } },
+      try { const v = await onGenPatSig(); if (v && typeof v === "object" && (v.patSig || v.patVerb || v.myPatSig || v.myPatVerb)) { if (v.patVerb) setPatVerb(v.patVerb); if (v.patSig) setPatSig(v.patSig); if (v.myPatVerb) setMyPatVerb(v.myPatVerb); if (v.myPatSig) setMyPatSig(v.myPatSig); } else if (typeof v === "string" && v) setPatSig(v); else window.__toast && window.__toast(characterText(character, "他没想好，再点一次试试")); } catch (e) { window.__toast && window.__toast("没起好：" + (e.message || e)); } finally { setPatGenBusy(false); } },
       className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint || t.ink, opacity: patGenBusy ? .5 : 1 } }, patGenBusy ? "在想…" : characterText(character, "让他自己起")) : null
-  }, /*#__PURE__*/React.createElement(LineInput, {
-    value: patSig,
-    onChange: e => setPatSig(e.target.value),
-    placeholder: "如：的脑袋、的猫耳朵"
-  }), h("div", { "data-wk": "pathint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 4 } },
-    characterText(character, "在聊天里双击他的头像就能拍他，群里双击成员头像也一样。"))),
-  // 他拍你的时候显示「他 拍了拍我 + 这半句」（她 2026-10-25：char 的拍一拍原来只能写成一句话）
-  h(LineField, { zh: characterText(character, "他拍我时的后缀"), en: "My Nudge" },
-    h(LineInput, { value: myPatSig, onChange: e => setMyPatSig(e.target.value.slice(0, 20)), placeholder: characterText(character, "他拍你时跟在「拍了拍我」后面，可以不填") })))),
+  },
+    (() => {
+      const inp = (wkp, value, set, n, ph, grow) => h("input", { ...wkp, value, onChange: e => set(e.target.value.slice(0, n)), placeholder: ph,
+        style: { flex: grow ? "1 1 0" : "0 0 64px", minWidth: 0, width: grow ? "auto" : 64, background: "transparent", outline: "none", border: "none", borderBottom: "1px dashed " + t.line, padding: "4px 2px", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } });
+      const word = x => h("span", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub, whiteSpace: "nowrap" } }, x);
+      const row = (wkp, kids) => h("div", { ...wkp, style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "nowrap", padding: "6px 0" } }, kids);
+      return h("div", { "data-wk": "patverb" },
+        row({ "data-wk": "patrowme" }, [word("我"), inp({ "data-wk": "patverbme" }, patVerb, setPatVerb, 8, "拍了拍"), word(characterText(character, "他")), inp({ "data-wk": "patsigme" }, patSig, setPatSig, 20, "的脑袋", true)]),
+        row({ "data-wk": "patrowta" }, [word(characterText(character, "他")), inp({ "data-wk": "patverbta" }, myPatVerb, setMyPatVerb, 8, "拍了拍"), word("我"), inp({ "data-wk": "patsigta" }, myPatSig, setMyPatSig, 20, "可以不填", true)]),
+        h("div", { "data-wk": "pathint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 4 } },
+          characterText(character, "空着就是「拍了拍」。双击他的头像拍他，群里也一样。")));
+    })()))),
   show("look", { title: "气泡里显示什么", ...sec("look") }, h("div", { className: "pt-2" },
     h(Eyebrow, { style: { marginBottom: 2 } }, "气泡显示"),
     dispRow("显示我的头像", showMyAvatar, setShowMyAvatar),
@@ -26390,7 +26569,7 @@ function ChatSettings({
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 6, lineHeight: 1.7 } },
       "回复上方多一条可展开的「💡 深度思考」，里面是模型自己的推理过程——不是角色的心声，会出现「我该怎么回」这种出戏的话。"
       + "只有支持思考链的模型才有；开着却一直不出现，说明这条线路的模型不返回它。"),
-    dispRow("外语气泡显示「译」键", transOn, v => { setTransOn(v); setTransKeyOn(v); }),
+    dispRow("外语气泡显示「译」键", transOn, v => { const nv = typeof v === "function" ? v(transKeyOn()) : !!v; setTransOn(nv); setTransKeyOn(nv); }),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 6, lineHeight: 1.7 } },
       "所有聊天通用，拨了马上生效。关掉以后气泡上不再挂「译」，也不会自动展开翻译。"),
     dispRow("外语消息自带中译", bilingual, setBilingual),

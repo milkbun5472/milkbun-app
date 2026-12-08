@@ -23,8 +23,8 @@ test("三档都在，各走各的落盘口", () => {
   // 照真正在跑的那张表取，占位喂进去（不另抄一份）
   const src = comp.slice(i + "  const LANES = ".length, comp.indexOf("\n  ];", i) + 4);
   const lanes = new Function("online", "offline", "bg", "activeId", "offlineApiId", "bgApiId",
-    "onSetOnline", "onSetOffline", "onSetBg", "return " + src)(
-    null, null, null, null, null, null, () => {}, () => {}, () => {});
+    "onSetOnline", "onSetOffline", "onSetBg", "onOff", "offTick", "saveJSON", "return " + src)(
+    null, null, null, null, null, null, () => {}, () => {}, () => {}, false, () => {}, () => {});
   assert.deepEqual(lanes.map(x => x.key), ["online", "offline", "bg"], "三档的顺序/名字变了");
   assert.deepEqual(lanes.map(x => x.zh), ["线上", "线下", "后台"]);
   assert.deepEqual(lanes.map(x => x.follow), [false, true, true], "线上没有「跟随主模型」那一档，线下和后台有");

@@ -27,6 +27,8 @@ function fixture(reply) {
     //   少了它 blockedReaction 第一行就 ReferenceError，又会被它自己的 try/catch 吞成「什么都没写」。
     REGISTER_FOLLOWS_SCENE:'（测试桩·语域）', PERSONA_REGISTER_ANCHOR:'（测试桩·声纹锚）',
     onlineRegisterLayer:()=>'【线上即时通讯】（测试桩）',
+    // v90.982 起拉黑那几句走 charLinesToMsgs → charBiLines（旁路双语），要读这个人的聊天设置；blkName 认群名要 groups
+    settingsFor:()=>({}), groups:[],
     Axes:require('../js/axes.js'),
     callAI:async (api,sys)=>{systems.push(sys);return JSON.stringify(reply)},
     setTimeout:fn=>timers.push(fn), Date};

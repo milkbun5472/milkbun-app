@@ -46,7 +46,7 @@ test("TX 出来的可能是一块显示件，不能拿去跟字拼（她 2026-12
 });
 test("一次写好几个人的话：每个人用自己的声音（tripCastLines 末尾带 castVoiceLines），电影台词和映后采访带上本人那几层", () => {
   assert.match(app, /\+ castVoiceLines\(cs\);\n  \};/);
-  assert.match(app, /const castVoiceLines = cs =>/);
+  assert.match(app, /const castVoiceLines = \(cs, one, opt\) =>/);
   for (const f of ["movieScene", "moviePremiere"]) { const a = app.indexOf("  const " + f + " = async"), b = app.indexOf("\n  const ", a + 10); assert.match(app.slice(a, b), /voiceScene: true/); }
   for (const f of ["driftShot", "driftDevelop", "tourStop", "tourFinale", "showEp", "showFinale", "worldCard"]) { const a = app.indexOf("  const " + f + " = async"), b = app.indexOf("\n  const ", a + 10); assert.match(app.slice(a, b), /voice: true/, f); }
 });
@@ -68,9 +68,9 @@ test("巡演一站、真人秀一期、漂流相机一张都多一段 story，�
     assert.ok(i > 0, lf); const blk = app.slice(Math.max(0, i - 6000), i);
     assert.match(blk, /camStorySpec\(/, lf + " 没要短篇"); assert.match(blk, /\\"story\\":/, lf + " 的格子里没有 story");
   });
-  assert.equal((story.match(/h\(StoryFold, \{/g) || []).length, 3);
+  assert.equal((story.match(/h\(StoryFold, \{/g) || []).length, 6);   /* 2026-12-04 漫展「这一刻」也用这一格 */
   const trip = fs.readFileSync("js/camera-trip.js", "utf8");
-  assert.match(trip, /function StoryFold\(/); assert.match(trip, /kit = \{ StoryFold,/);
+  assert.match(trip, /function StoryFold\(/); assert.match(trip, /kit = \{ (?:askFix, fixThen, )?StoryFold,/);
   assert.match(trip, /h\(StoryFold, \{ th: \{\}, text: c\.story/);
   const tc = app.slice(app.indexOf("const tripCard = async"), app.indexOf("logFrom: \"相机·旅行明信片\""));
   assert.match(tc, /camStorySpec\(/); assert.match(tc, /\\"story\\":/);
@@ -95,7 +95,7 @@ test("每个人穿什么：写画面时写 wear、按人送进生图；旅行不
     const a = app.indexOf("  const " + f + " = async"), b = app.indexOf("\n  const ", a + 10), body = app.slice(a, b);
     assert.ok(body.indexOf('camWearSpec(') >= 0 && body.indexOf('"' + how + '")') >= 0, f);
   }
-  const t = app.slice(app.indexOf("  const tripCard = async")); assert.match(t.slice(0, 6000), /camApplyWear\(cast\.map\(x => \(\{ \.\.\.x, closet: "" \}\)\), camWearOf\(d\)\)[\s\S]{0,200}costume: true/);
+  const t = app.slice(app.indexOf("  const tripCard = async")); assert.match(t.slice(0, 6000), /camApplyWear\(cast\.map\(x => \(\{ \.\.\.x, closet: "" \}\)\), camWithLock\(camWearOf\(d\), trip\.wearLock, uName\)\)[\s\S]{0,200}costume: true/   /* 2026-12-03 开局定了的那几个人整趟一身（camWithLock）*/);
   assert.match(app, /tour\.costumes \|\| \[\]\)\.map\(x => \(\{ who: x\.who, outfit: x\.look \}\)\)/);
   assert.match(story, /card\("costumes", "台上造型"/);
 });

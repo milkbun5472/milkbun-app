@@ -10,5 +10,5 @@ test("往期线下记录能挑几段收进时刻，单人和群线下都接上",
   assert.match(r, /"data-wk": "offreadpin", onClick: \(\) => setPick\(\[\]\)/);
   assert.match(r, /offPickCard\(h\(OffCard,/, "没用跟进行中同一套挑选");
   assert.match(r, /h\(OffPickBar, \{ t, pick, setPick, onPin: idx => onPinShike\(idx\.map\(k => msgs\[k\]\)\) \}\)/);
-  assert.equal((c.match(/h\(OfflineSessionReader, \{[^\n]*onPinShike \}\)/g) || []).length, 2, "单人、群线下的往期没都递 onPinShike");
+  assert.equal((c.match(/h\(OfflineSessionReader, \{[^\n]*onPinShike[, ][^\n]*\}\)/g) || []).length, 2, "单人、群线下的往期没都递 onPinShike");
 });

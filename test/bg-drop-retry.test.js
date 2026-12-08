@@ -17,9 +17,9 @@ const mk = (plan) => {
   return { fn, listeners, calls: () => calls };
 };
 
-test("进过后台又断了：一枪都不补发，报错说清是切出去被掐断的", async () => {
+test("进过后台又断了：一枪都不补发，报错带原话、两种可能都说（群友 2026-12-04：其实是 API 用不了）", async () => {
   const m = mk([{ hide: true, err: "连接中断了（Load failed）" }, { ok: "不该有第二枪" }]);
-  await assert.rejects(m.fn({}, "sys", [{ role: "user", content: "在哪里调" }], {}), /切到别的地方时，手机把后台的连接掐断了/);
+  await assert.rejects(m.fn({}, "sys", [{ role: "user", content: "在哪里调" }], {}), /连接断了（[^]*Load failed[^]*刚才切到别的地方的话，多半是手机把后台的连接掐断了[^]*没切出去也这样、或者一直这样，就是这条线路连不上了/);
   assert.equal(m.calls(), 1, "自动重试了——她说过断了不要重试");
   assert.equal(m.listeners.length, 0, "visibilitychange 监听没摘掉");
 });

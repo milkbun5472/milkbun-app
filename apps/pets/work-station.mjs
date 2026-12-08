@@ -1,4 +1,4 @@
-import {roomPoint} from './room-layout.mjs?v=fg-3eddbf35d67785d1';
+import {roomPoint} from './room-layout.mjs?v=fg-b9e0b36793432f20';
 // Floor positions beside the authored furniture, transformed with that room.
 // The same target gates live work and offline recovery; no work is credited at
 // the entry door. People retain their space through the shared navigation.

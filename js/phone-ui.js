@@ -30,7 +30,7 @@ function PTX(v) {
 function phoneTextClamp(text, lines) {
   return typeof translatableLang === "function" && translatableLang(String(text || "")) ? "unset" : lines;
 }
-const FULL_BLEED_KEYS = ["music", "wechat", "album", "reading", "shopping", "takeout", "health", "bili", "latenight", "liked", "calendar", "notes", "clipboard", "browser", "calls", "timeline", "tally", "mail", "anon", "forum", "astro"];
+const FULL_BLEED_KEYS = ["music", "wechat", "album", "reading", "shopping", "takeout", "health", "bili", "latenight", "liked", "calendar", "notes", "clipboard", "browser", "calls", "timeline", "tally", "mail", "anon", "forum", "shua", "astro"];
 // 桌面组件：装饰件（不是 app，点了不进任何 app，也不调任何模型）
 //   clock  一只走针的表      frame  从TA相册里挑一张当相框      saying 把TA写过的一句话放大
 const PHONE_DECOR = ["clock", "frame", "saying"];
@@ -47,28 +47,28 @@ const PHONE_DESKTOP_LAYOUTS = [{
   id: "social", label: "爱聊的",
   dock: ["calls", "wechat", "browser", "music"],
   pages: [["notes", "album", "forum", "shopping"],
-          ["timeline", "liked", "clipboard", "reading", "bili", "takeout", "latenight", "tally", "mail", "anon", "astro"]],
+          ["timeline", "liked", "clipboard", "reading", "bili", "takeout", "latenight", "tally", "mail", "anon", "shua", "astro"]],
   widgets: [[{ key: "wechat", span: 2, size: "hero" }, { key: "timeline" }, { key: "clock" }, { key: "liked", span: 2, size: "wide" }, { key: "refresh" }, { key: "watch" }],
             [{ key: "frame", span: 2, size: "tall" }, { key: "health" }, { key: "calendar" }]]
 }, {
   id: "archive", label: "爱记的",
   dock: ["calls", "wechat", "notes", "browser"],
   pages: [["album", "music", "clipboard", "calendar"],
-          ["shopping", "forum", "liked", "bili", "health", "latenight", "takeout", "anon", "astro"]],
+          ["shopping", "forum", "liked", "bili", "health", "latenight", "takeout", "anon", "shua", "astro"]],
   widgets: [[{ key: "notes", span: 2, size: "hero" }, { key: "timeline", span: 2, size: "wide" }, { key: "tally", span: 2, size: "wide" }, { key: "refresh" }, { key: "watch" }],
             [{ key: "reading", span: 2, size: "wide" }, { key: "saying", span: 2, size: "wide" }, { key: "mail" }, { key: "clock" }]]
 }, {
   id: "media", label: "泡内容的",
   dock: ["calls", "wechat", "music", "album"],
   pages: [["forum", "browser", "notes", "reading"],
-          ["shopping", "clipboard", "calendar", "health", "takeout", "latenight", "tally", "mail", "anon", "astro"]],
+          ["shopping", "clipboard", "calendar", "health", "takeout", "latenight", "tally", "mail", "anon", "shua", "astro"]],
   widgets: [[{ key: "music", span: 2, size: "hero" }, { key: "album", span: 2, size: "wide" }, { key: "bili" }, { key: "clock" }, { key: "refresh" }, { key: "watch" }],
             [{ key: "frame", span: 2, size: "tall" }, { key: "liked" }, { key: "timeline" }]]
 }, {
   id: "wander", label: "安静的",
   dock: ["calls", "wechat", "browser", "album"],
   pages: [["notes", "music", "shopping", "forum"],
-          ["timeline", "liked", "bili", "clipboard", "latenight", "tally", "mail", "health", "anon", "astro"]],
+          ["timeline", "liked", "bili", "clipboard", "latenight", "tally", "mail", "health", "anon", "shua", "astro"]],
   widgets: [[{ key: "clock" }, { key: "health" }, { key: "saying", span: 2, size: "wide" }, { key: "timeline", span: 2, size: "wide" }, { key: "refresh" }, { key: "watch" }],
             [{ key: "reading" }, { key: "takeout" }, { key: "calendar", span: 2, size: "wide" }]]
 }];
@@ -252,7 +252,7 @@ const PHONE_TONE_KEY = {
   wallet: "ledger", album: "carry", forum: "forum", music: "cast", bili: "fanfic",
   latenight: "dream", reading: "read", liked: "impression", health: "dwell",
   clipboard: "memo", calendar: "calendar", takeout: "shop", timeline: "forum",
-  tally: "ledger", anon: "anon", mail: "messages", astro: "astro"
+  tally: "ledger", anon: "anon", mail: "messages", astro: "astro", shua: "shua"
 };
 function phoneTone(key) {
   if (typeof appTone === "function") return appTone(PHONE_TONE_KEY[key] || key);
@@ -4487,7 +4487,7 @@ function callGlyph(kind, color) {
     h("path", Object.assign({ key: "b", d: "M5.4 19.2c0-3.4 3-5.6 6.6-5.6s6.6 2.2 6.6 5.6" }, P))]);
 }
 const CALL_RED = "#ff3b30";
-function PhoneCallsView({ d, char, t, onBack, onRefresh, refreshing, onPeek, drive }) {
+function PhoneCallsView({ d, char, t, onBack, onRefresh, refreshing, onPeek, drive, onCallHim }) {
   const [tab, setTab] = useState("calls");
   const [open, setOpen] = useState(null);
   // ── 「看TA玩」驱动（第五批）。drive 不在时这一屏一个像素都没变 ──
@@ -4587,7 +4587,11 @@ function PhoneCallsView({ d, char, t, onBack, onRefresh, refreshing, onPeek, dri
   const peoplePage = h("div", null,
     me.number ? h("div", { "data-wk": "block", style: { background: "#fff", borderRadius: 14, padding: "14px 16px", marginBottom: 14 } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: CALL_DIM } }, T("他的号码")),
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: CALL_INK, marginTop: 5 } }, me.number)) : null,
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(19px * var(--app-fs, 1))", color: CALL_INK, marginTop: 5 } }, me.number),
+      onCallHim && !drive ? h("div", { className: "flex", style: { gap: 8, marginTop: 12 } }, ["voice", "video"].map(m => h("button", { key: m, "data-wk": "pcallhim", "data-part": m,
+        onClick: () => onCallHim(m), className: "flex-1 active:opacity-60",
+        style: { padding: "10px 0", borderRadius: 11, background: m === "voice" ? "#34c759" : "#f1f1f4", color: m === "voice" ? "#fff" : CALL_INK, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } },
+        m === "voice" ? "打给他" : "视频"))) : null) : null,
     freq.length ? h("div", null, secLabel("常联系"),
       groupCard(freq.map((x, i) => h("div", { key: i, style: { padding: "13px 14px", borderTop: i ? "1px solid #f1f1f4" : "none" } },
         h("div", { className: "flex items-baseline justify-between", style: { gap: 10 } },
@@ -4954,6 +4958,59 @@ function PhoneForumView({ accounts, char, onBack, onPeek, tab, onTab, drive }) {
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", color: skin.ink, marginBottom: 5 } }, "这个号还是空的"),
         acc.key === "anon" ? T("他还没用匿名发过什么") : T("他还没用这个号露过面")) : null));
 }
+// 查手机·片刻（她 2026-12-03「跟论坛一样」）：读 x_shua 真数据，只能看不能改，不调模型。
+//   三页：他往情侣号上发的（背着她偷拍的打标、放最前）、他自己的号、他在别人视频底下说过的（在她视频下的排前面）。
+const PHONE_SHUA_SKIN = { bg: "#121214", paper: "rgba(255,255,255,.06)", ink: "#f3f1ee", dim: "#9c9a97", line: "rgba(255,255,255,.1)", accent: "#fe2c55", soft: "rgba(254,44,85,.14)" };
+function PhoneShuaView({ data, char, onBack }) {
+  const A = x => Array.isArray(x) ? x : [];
+  const d = data || {}, skin = PHONE_SHUA_SKIN;
+  const tabs = [A(d.cp).length ? ["cp", "情侣号"] : null, ["mine", "他的号"], ["said", "他说过的"]].filter(Boolean);
+  const [tab, setTab] = useState(tabs[0][0]);
+  const [open, setOpen] = useState(null);
+  const scrollRef = useRef(null);
+  const cur = tabs.some(x => x[0] === tab) ? tab : tabs[0][0];
+  const fmtTs = ts => { if (!ts) return ""; const x = new Date(typeof vclockMap === "function" && char ? vclockMap(ts, char.id) : ts); return (x.getMonth() + 1) + "月" + x.getDate() + "日"; };
+  const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const tagLine = v => { const cap = String(v.caption || ""); return A(v.tags).map(x => String(x || "").replace(/^#/, "").trim()).filter(x => x && cap.indexOf("#" + x) < 0).map(x => "#" + x).join(" "); };
+  const pic = v => { const src = v.img ? (typeof resolveImg === "function" ? resolveImg(v.img) : v.img) : ""; return src ? h("img", { src, alt: "", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }) : null; };
+  const top = h(Head, { zh: open ? "视频" : "片刻", sub: open ? "" : (d.handle ? "@" + d.handle : ""), bg: skin.bg, ink: skin.ink, subInk: skin.dim, lineInk: skin.line,
+    onBack: open ? () => setOpen(null) : onBack,
+    right: h("span", { className: "flex items-center justify-center", style: { width: 40, height: 40 } }, h(PGlyph, { k: "shua", size: 17, color: skin.dim })) });
+  const shell = (...kids) => h("div", { className: "h-full flex flex-col", "data-wk": "papp", "data-app": "shua", style: { background: skin.bg } }, top, ...kids);
+  if (!d || d.empty) return shell(h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5" }, h("div", { style: { padding: "64px 20px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.85, color: skin.dim } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(18), color: skin.ink, marginBottom: 7 } }, T("片刻上还没有他的痕迹")), T("等他在片刻发过视频或留过言再来翻"))));
+  if (open) {
+    const v = open;
+    return shell(h("div", { ref: scrollRef, className: "flex-1 min-h-0 overflow-y-auto px-4", style: { paddingBottom: COMPOSER_PAD_BOTTOM } },
+      h("article", { "data-wk": "block", style: { marginTop: 12, borderRadius: 18, overflow: "hidden", background: skin.paper, border: "1px solid " + skin.line } },
+        v.img ? h("div", { style: { aspectRatio: "3 / 4", background: "#000" } }, pic(v)) : v.scene ? h("div", { style: { padding: "16px", fontFamily: F_BODY, fontSize: fs(12.5), lineHeight: 1.75, color: skin.dim, fontStyle: "italic" } }, "〔画面〕", PTX(v.scene)) : null,
+        h("div", { style: { padding: "14px 15px" } },
+          v.candid ? h("span", { style: { display: "inline-block", fontFamily: F_BODY, fontSize: fs(10.5), padding: "2px 8px", borderRadius: 99, background: skin.soft, color: skin.accent, marginBottom: 8 } }, "背着你拍的") : null,
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(14), lineHeight: 1.75, color: skin.ink, whiteSpace: "pre-wrap" } }, PTX(v.caption || ""), tagLine(v) ? h("span", { style: { fontWeight: 600 } }, " " + tagLine(v)) : null),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: skin.dim, marginTop: 8 } }, [fmtTs(v.ts), "♥ " + (v.likes || 0), A(v.comments).length + " 条评论"].filter(Boolean).join(" · ")))),
+      A(v.comments).length ? h("section", { style: { marginTop: 14 } }, A(v.comments).map((c, i) => h("div", { key: i, style: { padding: "9px 4px", borderTop: i ? "1px solid " + skin.line : "none" } },
+        h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(12.5), color: c.mine ? skin.accent : c.me ? "#7fc4ff" : skin.dim } }, (c.name || "网友") + "："),
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.7, color: skin.ink } }, PTX(c.text || ""))))) : null));
+  }
+  const vidCard = (v, i) => h("button", { key: v.id || i, "data-wk": "pitem", onClick: () => setOpen(v), className: "text-left active:opacity-65", style: { display: "block", borderRadius: 14, overflow: "hidden", background: skin.paper, border: "1px solid " + (v.candid ? skin.accent : skin.line) } },
+    h("div", { style: { aspectRatio: "3 / 4", background: "#000", position: "relative" } }, pic(v) || h("div", { style: { padding: 10, fontFamily: F_BODY, fontSize: fs(11), lineHeight: 1.6, color: skin.dim, overflow: "hidden", height: "100%" } }, PTX(v.scene || "")),
+      v.candid ? h("span", { style: { position: "absolute", left: 6, top: 6, fontFamily: F_BODY, fontSize: fs(9.5), padding: "1px 6px", borderRadius: 99, background: skin.accent, color: "#fff" } }, "偷拍") : null,
+      h("span", { style: { position: "absolute", left: 6, bottom: 5, fontFamily: F_BODY, fontSize: fs(10), color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,.7)" } }, "♥ " + (v.likes || 0))),
+    h("div", { style: { padding: "7px 8px 9px", fontFamily: F_BODY, fontSize: fs(11.5), lineHeight: 1.5, color: skin.ink, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, PTX(v.caption || "")));
+  const grid = list => list.length ? h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 } }, list.map(vidCard))
+    : h("div", { style: { padding: "58px 18px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: skin.dim } }, "这里还是空的");
+  const saidList = A(d.said).length ? A(d.said).map((c, i) => h("div", { key: i, "data-wk": "pitem", style: { marginTop: 9, padding: "12px 14px", borderRadius: 14, background: c.hers ? skin.soft : skin.paper, border: "1px solid " + (c.hers ? skin.accent : skin.line) } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.65, color: skin.ink } }, c.to ? h("span", { style: { color: skin.dim } }, "回复 " + c.to + "：") : null, PTX(c.text || "")),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: skin.dim, marginTop: 6 } }, (c.hers ? "在你的视频下 · " : "在 @" + (c.author || "某人") + " 的视频下 · ") + "「" + c.caption.slice(0, 18) + "」" + (c.ts ? " · " + fmtTs(c.ts) : ""))))
+    : h("div", { style: { padding: "58px 18px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: skin.dim } }, T("他还没在别人视频下面说过话"));
+  return shell(
+    h("div", { className: "shrink-0 flex px-4", style: { gap: 18, borderBottom: "1px solid " + skin.line } }, tabs.map(([k, zh]) => h("button", { key: k, "data-wk": "block", onClick: () => { setTab(k); if (scrollRef.current) scrollRef.current.scrollTop = 0; }, className: "active:opacity-60",
+      style: { minHeight: 44, fontFamily: F_DISPLAY, fontSize: fs(14), color: cur === k ? skin.ink : skin.dim, borderBottom: "2px solid " + (cur === k ? skin.accent : "transparent"), background: "transparent" } }, zh))),
+    h("div", { ref: scrollRef, className: "flex-1 min-h-0 overflow-y-auto px-4", style: { paddingBottom: COMPOSER_PAD_BOTTOM } },
+      cur !== "said" ? h("div", { style: { marginTop: 12, fontFamily: F_BODY, fontSize: fs(11.5), color: skin.dim, lineHeight: 1.6 } },
+        cur === "cp" ? (d.cpHandle ? "你俩的情侣号「" + d.cpHandle + "」上他发的" : "他往你俩情侣号上发的") : [d.handle ? "@" + d.handle : "", d.followers ? d.followers + " 粉丝" : "", d.bio ? PTX(d.bio) : ""].filter(Boolean).join(" · ")) : null,
+      cur === "cp" ? grid(A(d.cp).slice().sort((a, b) => (b.candid - a.candid) || (b.ts - a.ts))) : cur === "mine" ? grid(A(d.mine).slice().sort((a, b) => b.ts - a.ts)) : saidList));
+}
 function renderPhoneModule(key, d, ctx) {
   const {
     t,
@@ -4986,7 +5043,7 @@ function renderPhoneModule(key, d, ctx) {
   }, tier === "hidden" ? T("摆到 TA 面前 · 这是他藏起来的") : tier === "open" ? "转发给 TA" : T("转发给 TA · 他会知道你翻了手机")) : null;
   if (key === "wechat") return h(WeChatViewFull, { d, char, t, profile: ctx.profile, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, drive: ctx.drive, onSendAs: ctx.onSendAs, onTransferAs: ctx.onTransferAs, onTfReplyAs: ctx.onTfReplyAs, onShopAs: ctx.onShopAs, transferPeers: ctx.transferPeers, sendAsWaiting: ctx.sendAsWaiting, onRemark: ctx.onRemark, onDelFriend: ctx.onDelFriend, onDissolve: ctx.onDissolve, onBlockFriend: ctx.onBlockFriend });
   if (key === "notes") return h(StickyView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek });
-  if (key === "calls") return h(PhoneCallsView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek });
+  if (key === "calls") return h(PhoneCallsView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek, onCallHim: ctx.onCallHim });
   if (key === "browser") return h(BrowserView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek });
   if (key === "shopping") return h(ShoppingView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek, monthStats: (ctx.monthStats || {})["shopping"] });
   if (key === "takeout") return h(TakeoutView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek, monthStats: (ctx.monthStats || {})["takeout"] });
@@ -5025,6 +5082,7 @@ function renderPhoneModule(key, d, ctx) {
     onDelRecord: ctx.onDelAnonRecord,
     onClose: ctx.onBack
   });
+  if (key === "shua") return h(PhoneShuaView, { data: ctx.shua, char, onBack: ctx.onBack });
   if (key === "astro") return typeof window !== "undefined" && window.AstroPhoneView ? h(window.AstroPhoneView, { char, profile: ctx.profile, onBack: ctx.onBack })
     : h("div", { className: "h-full flex items-center justify-center", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "星测还没加载好");
   if (key === "timeline") return h(TimelineView, {
@@ -5187,6 +5245,7 @@ function PhoneCarry({
   onBlockFriend,
   nowSongId,
   forumAccountsFor,
+  shuaFor,
   playlistFor,
   onGenPlaylist,
   playlistBusyId,
@@ -5210,6 +5269,7 @@ function PhoneCarry({
   weekAt,
   lastAll,
   onPeek,
+  onCallHim,
   onDrawPhoto,
   onPhotoEdit,
   drawingPhoto,
@@ -5220,10 +5280,16 @@ function PhoneCarry({
   onWatchToast,
   onWatching,
   watchCoolLeft,
-  watchHintOn
+  watchHintOn,
+  phoneRooms,
+  phoneRoomId,
+  phoneRoomName,
+  onPhoneRoom
 }) {
   const t = useTheme();
   const [pick, setPick] = useState(false);
+  // 换房间（她 2026-12-05：查手机也能看小房间里的他；「说是隐蔽但是搞个看得见的入口不然没人找得到」）
+  const [roomPick, setRoomPick] = useState(false);
   const [open, setOpen] = useState(null);
   const [deskPage, setDeskPage] = useState(0);
   // ── 「看TA玩」：TA自己在刷手机，我在旁边看（js/phone-watch.js 是词表和落盘那一份）──
@@ -5803,6 +5869,7 @@ function PhoneCarry({
   const livePlaylist = playlistFor ? playlistFor(char.id) : null;
   const liveCtx = {
     forumAccounts: liveForum,
+    shua: shuaFor ? shuaFor(char) : null,
     playlist: livePlaylist,
     onGenPlaylist: () => onGenPlaylist && onGenPlaylist(char),
     playlistBusy: playlistBusyId === char.id,
@@ -5834,6 +5901,8 @@ function PhoneCarry({
     onBlockFriend: onBlockFriend ? (ch, name, undo) => onBlockFriend(ch, name, undo) : null,
     // 偷看转发：手机里的东西只有【转发了】才进TA的上下文（她 2026-08-29 定的）
     onPeek: pk => onPeek && onPeek(char, pk),
+    // 在他手机「电话」里真打给他（她 2026-12-05）：走单聊那个通话，只是他知道是打的手机号
+    onCallHim: onCallHim ? m => onCallHim(char, m) : null,
     // 相册里【我收着的】那几张可以真画出来（v59.59）。drawing 存的是正在画的那张
     // 的指纹，不是 true/false——同屏两张的按钮不能一起转圈。
     onDrawPhoto: (photo, key, override) => onDrawPhoto && onDrawPhoto(char, photo, key, override),
@@ -5882,6 +5951,7 @@ function PhoneCarry({
     if (k === "forum") return (liveForum || []).reduce((n, a) => n + (a.posts || []).length + (a.comments || []).length, 0);
     if (k === "music") return ((livePlaylist && livePlaylist.songs) || []).length;
     if (k === "calendar") return ((liveCtx.calendar || {}).items || []).length;
+    if (k === "shua") { const x = liveCtx.shua || {}; return (x.mine || []).length + (x.cp || []).length + (x.said || []).length; }
     if (k === "anon") return ((liveCtx.anon || {}).records || []).length || ((liveCtx.anon || {}).netname ? 1 : 0);
     if (k === "timeline") return tlRows.length;
     return 0;
@@ -6074,7 +6144,7 @@ function PhoneCarry({
       forum: T("论坛上还没有他的痕迹"), reading: "最近没在读什么", liked: "还没点过什么",
       health: "还没有健康记录", clipboard: "剪贴板是空的", calendar: "日历上没有安排", takeout: "最近没点过吃的",
       timeline: "先刷一遍手机，这里才串得起来", tally: T("他还没记这本账"), mail: "邮箱还没翻过",
-      anon: "匿名箱里还没有问答"
+      anon: "匿名箱里还没有问答", shua: T("片刻上还没有他的痕迹")
     }[key] || "还没有内容";
     // 真数据这几个走自己那份，不然桌面小组件永远显示兜底话
     if (key === "timeline") {
@@ -6431,7 +6501,11 @@ function PhoneCarry({
       r.text ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, marginTop: 3, wordBreak: "break-word" } },
         r.text.length > 60 ? r.text.slice(0, 60) + "…" : r.text) : null))) : null,
   !q.trim() && h("div", { className: "shrink-0 px-5 pb-1 flex items-center justify-between" },
-  h("div", null),   // 「向左滑还有一页」她 2026-09-01 说去掉——底下那排页点已经在说这件事了
+  // 左边原来空着（「向左滑还有一页」她 2026-09-01 说去掉）：放换房间那颗——在哪间房一眼看得见，点开挑别的房间
+  onPhoneRoom && (phoneRooms || []).length > 1 ? h("button", { "data-wk": "phoneroombtn", "data-on": phoneRoomId && phoneRoomId !== "main" ? "1" : "0", onClick: () => setRoomPick(true), className: "active:opacity-60 flex items-center",
+    style: { gap: 5, minHeight: 28, padding: "3px 10px", borderRadius: 999, background: phoneRoomId && phoneRoomId !== "main" ? t.ink : "rgba(255,255,255,.6)", border: "1px solid rgba(30,28,24,.12)", color: phoneRoomId && phoneRoomId !== "main" ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", maxWidth: 200 } },
+    h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, phoneRoomId && phoneRoomId !== "main" ? "在：" + (phoneRoomName || "小房间") : "主聊天的手机"),
+    h("span", { style: { opacity: .7, flexShrink: 0 } }, "· 换房间")) : h("div", null),
   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".04em", color: t.fog } }, layout.label)),
   !q.trim() && h("div", {
     ref: deskRef,
@@ -6448,7 +6522,14 @@ function PhoneCarry({
     "aria-label": "第 " + (i + 1) + " 页",
     style: { width: i === deskPage ? 15 : 6, height: 6, borderRadius: 9, background: i === deskPage ? t.ink : "rgba(30,28,24,.25)", transition: "all .2s" }
   }))),
-  h("div", { "data-wk": "block", className: "shrink-0 mx-4 mb-3 px-3 py-2 grid grid-cols-4", style: { borderRadius: 25, background: "rgba(255,255,255,.66)", border: "1px solid rgba(255,255,255,.74)", boxShadow: "0 12px 30px rgba(35,31,25,.11)" } }, layout.dock.map(k => appIcon(appByKey(k), true))), pick && h(Sheet, {
+  h("div", { "data-wk": "block", className: "shrink-0 mx-4 mb-3 px-3 py-2 grid grid-cols-4", style: { borderRadius: 25, background: "rgba(255,255,255,.66)", border: "1px solid rgba(255,255,255,.74)", boxShadow: "0 12px 30px rgba(35,31,25,.11)" } }, layout.dock.map(k => appIcon(appByKey(k), true))), roomPick && onPhoneRoom && h(Sheet, { onClose: () => setRoomPick(false) },
+    h(Eyebrow, { style: { marginBottom: 6 } }, "看哪间房里的他"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, "每间房一部手机，app 还是这些，里面是那间房里的他；跟主聊天那部分开存，互不影响。第一次打开哪个 app 才生成。"),
+    h("div", { "data-wk": "phoneroomlist", className: "space-y-1 max-h-72 overflow-y-auto" }, (phoneRooms || []).map(r => { const on = (phoneRoomId || "main") === r.id;
+      return h("button", { key: r.id, "data-on": on ? "1" : "0", onClick: () => { onPhoneRoom(r.id); setRoomPick(false); setOpen(null); }, className: "w-full text-left py-2.5 active:opacity-60", style: { display: "block", borderBottom: "1px solid " + t.line } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: on ? t.ink : t.sub, fontWeight: on ? 700 : 400 } }, (on ? "● " : "") + PTX(r.name)),
+        r.scenario ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, PTX(r.scenario)) : null); }))),
+  pick && h(Sheet, {
     onClose: () => setPick(false)
   }, h(Eyebrow, {
     style: {

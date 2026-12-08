@@ -9,7 +9,7 @@
 // ============================================================
 (function () {
   // 数据、提示词、作者名片这一半住在 js/fanfic-core.js（开机加载，window.Fanfic 也在那儿），这儿只取不另写
-  const { useState, FANFIC_ANTI_CLICHE, STYLE_FIDELITY_TAIL, FANFIC_ORGANIC_FORM, loadRead, markRead, K_SHARED_STYLES, FIC_TOKEN_MAX, FIC_PAPERS, FIC_PAPER_DEFAULT, ficPaper, PaperSwatch, ficPaperFor, ficPaperTheme, MIN_CHARS_MAX, minCharsFor, clampPerFic, loadCfg, saveCfg, labStylePresets, allStylePresets, styleTextForIds, activeStyleText, STYLE_LAB_AXES, STYLE_LAB_RECIPE, buildStyleLabPrompt, loadMe, saveMe, meProfile, loadAuthors, authorName, findAuthor, loadTabs, saveTabs, loadFics, saveFics, loadCPs, saveCPs, uid, exportFanficAudit, protectedFic, chatMaterialFor, stanceFor, loadCircle, circleFeud, rpAuthorName, ficHeat, ficHash, ficPenName, ficWords, cpLabel, ficMeProfile, cpChars, ficPenId, cnIndex, useEffect, setFicMe } = window.FanficCore;
+  const { useState, FANFIC_ANTI_CLICHE, STYLE_FIDELITY_TAIL, FANFIC_ORGANIC_FORM, loadRead, markRead, K_SHARED_STYLES, FIC_TOKEN_MAX, FIC_PAPERS, FIC_PAPER_DEFAULT, ficPaper, PaperSwatch, ficPaperFor, ficPaperTheme, MIN_CHARS_MAX, minCharsFor, clampPerFic, loadCfg, saveCfg, labStylePresets, allStylePresets, styleTextForIds, activeStyleText, STYLE_LAB_AXES, STYLE_LAB_RECIPE, buildStyleLabPrompt, loadMe, saveMe, meProfile, loadAuthors, authorName, findAuthor, loadTabs, saveTabs, loadFics, saveFics, takeFicTrim, loadCPs, saveCPs, uid, exportFanficAudit, protectedFic, chatMaterialFor, stanceFor, loadCircle, circleFeud, rpAuthorName, ficHeat, ficHash, ficPenName, ficWords, cpLabel, ficMeProfile, cpChars, ficPenId, cnIndex, useEffect, setFicMe } = window.FanficCore;
 
 
   // ============================================================
@@ -953,7 +953,7 @@
       if (busyRev) return;
       setBusyRev(true);
       try {
-        const rv = await window.Fanfic.genReviews(props.active, f, props.tab, storyLore("书评"), props.characters, props.userName, props.ficRegulars ? props.ficRegulars() : null);
+        const rv = await window.Fanfic.genReviews(props.active, f, props.tab, storyLore("书评"), props.characters, props.userName, props.ficRegulars ? props.ficRegulars() : null, chapIdx);
         props.onUpdate(f.id, function (fic) { fic.reviews = (fic.reviews || []).concat(rv); return fic; });
       } catch (e) { props.toast && props.toast(String(e.message || e)); }
       setBusyRev(false);
@@ -999,11 +999,24 @@
       if (!props.active) return;
       setBusy("myrev");
       try {
-        const reps = await window.Fanfic.genReplyToUser(props.active, f, props.tab, txt, "");
+        const reps = await window.Fanfic.genReplyToUser(props.active, f, props.tab, txt, "", chapIdx);
         if (reps.length) props.onUpdate(f.id, function (fic) { (fic.reviews || []).forEach(function (r) { if (r.id === rvId) r.replies = (r.replies || []).concat(reps); }); return fic; });
         else props.toast && props.toast("读者们暂时没接话，点这条书评可再催一次");
       } catch (e) { props.toast && props.toast(String(e.message || e)); }
       setBusy("");
+    }
+    // 删一条书评／一条回复（她 2026-12-08「直接做一个x吧」）。删顶层那条，楼中楼跟着走。
+    //   书评区、楼中楼、章末作者那句都用这一颗 ×，别再各写一份。
+    function removeReview(rvId, replyId) {
+      props.onUpdate(f.id, function (fic) {
+        if (replyId) (fic.reviews || []).forEach(function (r) { if (r && r.id === rvId) r.replies = (r.replies || []).filter(function (rp) { return rp && rp.id !== replyId; }); });
+        else fic.reviews = (fic.reviews || []).filter(function (r) { return r && r.id !== rvId; });
+        return fic;
+      });
+    }
+    function rvX(rvId, replyId) {
+      return h("button", { onClick: function () { removeReview(rvId, replyId); }, "aria-label": "删掉这条", className: "active:opacity-60",
+        style: { marginLeft: "auto", flexShrink: 0, minWidth: 28, minHeight: 28, background: "transparent", border: "none", padding: 0, color: t.fog, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1 }, "data-wk": "ficreaderbtn", "data-part": "rvx" }, "×");
     }
     // 我回复某条书评 → 也生成 NPC（含作者）回复
     async function sendReply(rvId) {
@@ -1018,7 +1031,7 @@
       if (!props.active) return;
       setBusy("myrep");
       try {
-        const reps = await window.Fanfic.genReplyToUser(props.active, f, props.tab, txt, ctx);
+        const reps = await window.Fanfic.genReplyToUser(props.active, f, props.tab, txt, ctx, chapIdx);
         if (reps.length) props.onUpdate(f.id, function (fic) { (fic.reviews || []).forEach(function (r) { if (r.id === rvId) r.replies = (r.replies || []).concat(reps); }); return fic; });
         else props.toast && props.toast("没人接话，稍后再试一次");
       } catch (e) { props.toast && props.toast(String(e.message || e)); }
@@ -1162,7 +1175,7 @@
               return h("div", { style: { marginTop: 16, paddingTop: 12, borderTop: "1px solid " + t.line }, "data-wk": "ficreader", "data-part": "r2" },
                 notes.map(function (r) {
                   return h("div", { key: r.id, style: { marginBottom: 6 }, "data-wk": "ficreader", "data-part": "r3" },
-                    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint, marginBottom: 3 } }, r.author, authorTag(t)),
+                    h("div", { style: { display: "flex", alignItems: "center", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint, marginBottom: 3 } }, r.author, authorTag(t), rvX(r.id)),
                     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub } }, transShow(r.content)));
                 }));
             })(),
@@ -1258,16 +1271,18 @@
           const rs = (f.reviews || []).filter(function (r) { return r && r.chapterIdx == null; }); return rs.length ? rs.map(function (r) {
           return h("div", { key: r.id, className: "mb-3 pb-3", style: { borderBottom: "1px solid " + t.line }, "data-wk": "ficreader", "data-part": "r5" },
             // 名册里那几位：名字点得进她的主页（路人读者没有主页，照旧是死的）
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: r.me ? t.accent : (r.isAuthor ? t.tint : t.fog), marginBottom: 3 } },
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: r.me ? t.accent : (r.isAuthor ? t.tint : t.fog), marginBottom: 3, display: "flex", alignItems: "center" } },
               penName(r, 12),
-              r.isAuthor ? authorTag(t) : null, ficRegTag(r)),
+              r.isAuthor ? authorTag(t) : null, ficRegTag(r), rvX(r.id)),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink } }, transShow(r.content)),
             r.art ? h("div", { style: { marginTop: 8, width: "72%", borderRadius: 4, overflow: "hidden" } }, h(FicImg, { k: r.art, onClick: setArtView })) : null,
             r.art && r.artChap != null ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } }, "画的是第 " + (r.artChap + 1) + " 章") : null,
             (r.replies || []).map(function (rp) {
-              return h("div", { key: rp.id, className: "mt-2 ml-3 pl-3", style: { borderLeft: "2px solid " + t.line }, "data-wk": "ficreader", "data-part": "r6" },
+              return h("div", { key: rp.id, className: "mt-2 ml-3 pl-3", style: { borderLeft: "2px solid " + t.line, display: "flex", alignItems: "flex-start", gap: 4 }, "data-wk": "ficreader", "data-part": "r6" },
+                h("div", { style: { flex: 1, minWidth: 0 } },
                 h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: rp.me ? t.accent : (rp.isAuthor ? t.tint : t.fog) } }, penName(rp, 11.5), ficRegTag(rp), "：", rp.isAuthor ? authorTag(t) : null),
-                h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub } }, transShow(rp.content)));
+                h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub } }, transShow(rp.content))),
+                rvX(r.id, rp.id));
             }),
             replyTo === r.id
               ? h("div", { className: "flex items-center gap-2 mt-2" },
@@ -2749,7 +2764,14 @@
     const [authorStart, setAuthorStart] = useState("");
     const curTab = tabs.find(function (x) { return x.id === activeTab; }) || tabs[0];
 
-    function persistFics(next) { if (saveFics(next)) { setFics(next); return true; } props.toast && props.toast("这次没保存成功，原文章还在"); return false; }
+    function persistFics(next) {
+      if (!saveFics(next)) { props.toast && props.toast("这次没保存成功，原文章还在"); return false; }
+      setFics(next);
+      // 挤掉最旧的几篇时当场说一句——她 2026-12-03：悄悄删掉她写的东西才是那个毛病
+      const trim = takeFicTrim();
+      if (trim && trim.n) props.toast && props.toast("书架放不下了，最旧的 " + trim.n + " 篇让了位；想一直留着的点那篇的 ☆ 收起来");
+      return true;
+    }
     function updateFic(id, fn) {
       const next = loadFics().map(function (f) { return f.id === id ? fn(Object.assign({}, f)) : f; });
       persistFics(next);

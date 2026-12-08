@@ -328,7 +328,12 @@
   //   被改笔名，那个数就永远对不回来了（只进不出的老毛病）。
   const K_AUTHORS = "x_fanfic_authors";
   function loadAuthors() { const v = loadJSON(K_AUTHORS, []); return Array.isArray(v) ? v : []; }
-  function saveAuthors(list) { return saveJSON(K_AUTHORS, (Array.isArray(list) ? list : []).slice(0, 60)); }
+  // ⚠️这个数不是空间上限，是跑飞保险丝（她 2026-12-03：「都进 idb 了是不是可以不弄上限」）。
+  //   一位太太所有字段顶满也就五百字上下，一千位加起来还不到两兆；原来那个 60
+  //   省下的地方约等于零，换来的是她每写一批就悄悄少几位人——名册不只「＋ 请人」会涨，
+  //   存文那一步也会把新笔名落进来（upsertAuthor），所以写得多就填得快。
+  const AUTHOR_KEEP = 1000;
+  function saveAuthors(list) { return saveJSON(K_AUTHORS, (Array.isArray(list) ? list : []).slice(0, AUTHOR_KEEP)); }
   function authorName(a) { return String((a && a.name) || "").trim(); }
   // 落一位作者进库：已经有这个笔名就把空着的那几栏补上，不覆盖她原来的简介
   function upsertAuthor(a) {
@@ -625,17 +630,41 @@
   }
   function loadFics() { return loadJSON(K_FICS, []); }
   // 📚 累积层：满了挤掉最旧的（施工规则/phone-data-layers.md）。
-  // 每篇都带全文，不封顶的话几个月下来就是一座数据坟场。
+  // ⚠️按【体积】不按篇数（她 2026-12-03 问「都进 idb 了是不是可以不弄上限」）：
+  //   本机空间早就不是闸门了——x_fanfic_ 整摊在 IndexedDB 里。真闸门是云同步：
+  //   存档整坨当一行推上去，超过 50 MB 就连备份都断（js/cloud.js 那道门）。
+  //   所以这里守的是「同人文别把那点预算吃掉」；而一篇五百字的短篇和一篇二十章的
+  //   长连载按「篇」算一样重，本来就不对，原来那个 150 篇也因此又紧又不准。
   // 受保护的（收藏/自己写的/点过赞/在追的）一律不算进额度。
-  const FIC_KEEP = 150;
+  const FIC_KEEP_BYTES = 8 * 1048576;   // 不受保护的文留到这么多字节为止
+  const FIC_KEEP_MIN = 60;              // 哪怕全是长连载，也至少留这么多篇
+  const FIC_KEEP_MAX = 1200;            // 跑飞保险丝；正常走不到
+  function ficBytes(f) {
+    let n = String((f && f.title) || "").length;
+    ((f && f.chapters) || []).forEach(function (c) {
+      n += String((c && c.content) || "").length + String((c && c.endHook) || "").length;
+    });
+    return n * 2 + 400;                 // 中文一个字两字节，再给这一篇那些杂项字段留点
+  }
+  // ⚠️挤掉之前要出声（她 2026-12-03）：悄悄删掉她写的东西才是真毛病，不是那个数字。
+  //   这里只记一笔，由界面那一侧弹话；记完一次就取走，不会重复弹。
+  let _ficTrim = null;
+  function takeFicTrim() { const v = _ficTrim; _ficTrim = null; return v; }
   function saveFics(list) {
     const all = Array.isArray(list) ? list : [];
     const keep = [], pool = [];
     all.forEach(function (f) { (protectedFic(f) ? keep : pool).push(f); });
-    if (pool.length <= FIC_KEEP) return saveJSON(K_FICS, all);
-    const live = new Set(pool.slice().sort(function (a, b) {
+    const fresh = pool.slice().sort(function (a, b) {
       return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
-    }).slice(0, FIC_KEEP).map(function (f) { return f.id; }));
+    });
+    const live = new Set();
+    let used = 0;
+    fresh.forEach(function (f, i) {
+      used += ficBytes(f);
+      if (i < FIC_KEEP_MIN || (used <= FIC_KEEP_BYTES && live.size < FIC_KEEP_MAX)) live.add(f.id);
+    });
+    if (live.size === fresh.length) return saveJSON(K_FICS, all);
+    _ficTrim = { n: fresh.length - live.size };
     return saveJSON(K_FICS, all.filter(function (f) { return protectedFic(f) || live.has(f.id); }));
   }
   function loadCPs() { return loadJSON(K_CPS, []); }
@@ -893,8 +922,18 @@
   //      只对语气，不许进正文，也不许把那段聊天本身当成这一篇的情节。
   //   ③ 只有一位有聊天记录时，整篇会偏到TA身上——皇帝没出场就是这么来的。
   //      所以明说：谁有样本，跟谁是主角没有关系。
+  // 跟电台、别册、相机那几样同一份（她 2026-12-06「做成跟电台他们通用的」）：每人最近 12 条跟她的聊天＋此刻心情，走 app.js 的 castVoiceLines；
+  //   上面那三道闸照旧压在后面——她的原话不许从别人嘴里说出来、不许进正文、有没有样本跟谁是主角无关。App 没挂上（单独跑测试）时退回下面老的那一份
   function chatMaterialFor(cpChars) {
     if (!cpChars || !cpChars.length) return "";
+    const cs = cpChars.filter(function (c) { return c && !c.isMe && c.id; });
+    if (cs.length && typeof window !== "undefined" && typeof window.castVoiceLines === "function") {
+      let lines = ""; try { lines = window.castVoiceLines(cs, true, { noBi: true }) || ""; } catch (e) { lines = ""; }
+      if (lines.trim()) return "【声纹样本（只对语气，不是素材，也不是剧情）】" + lines
+        + "\n⚠️上面这些是从【另一个时空的真实聊天】里摘出来的，只用来听清每个人说话的调子和此刻的状态：句子多长、爱用什么词、话停在哪儿。\n"
+        + "⚠️**一句都不许出现在正文里**，也不许把那段聊天本身写成这一篇的情节——这一篇的事情是新发生的。里面她说的话是她本人说的，绝不许放进任何角色嘴里。\n"
+        + "⚠️谁有这几句、谁没有，跟谁是主角**没有关系**：没摘到句子的那一位不许因此变成配角，更不许一场都不出。\n";
+    }
     const blocks = [];
     cpChars.forEach(function (c) {
       if (!c || c.isMe || !c.id) return;                  // 她自己不需要「声纹样本」
@@ -2143,8 +2182,20 @@
 
   // ---- 书评：一次生成 N 条（NPC 泛读者 + 作者至少下场一次）------------
   // regs＝论坛那几位熟面孔在书评区的读书 id（{ list, pairs, me }，app 那头拼好），说明跟片刻、一起听共用 ShuaKit.regularsBlock
-  async function genReviews(active, fic, tab, worldbook, characters, userName, regs) {
-    const excerpt = ((fic.chapters || [])[0] || {}).content || fic.body || "";
+  // 书评区读的是哪一章（群里 2026-12-08「一条书评写偏了会把后面的也带偏」）：查下来书评之间互相看不见，
+  //   真正的原因是节选永远取第一章开头——读到第几章刷，大家评的都是同一段，同一个印象一批批重复出现。
+  //   现在评她正在读的那一章；前面几章只给每章结在哪儿，知道前情，评的是眼前这一章
+  function ficReviewExcerpt(fic, chapIdx, n) {
+    const chs = (fic && fic.chapters) || [];
+    if (!chs.length) return { label: "正文节选", text: String((fic && fic.body) || "").slice(0, n) };
+    const i = Math.max(0, Math.min(chs.length - 1, chapIdx == null ? chs.length - 1 : Number(chapIdx) || 0));
+    const prior = chs.slice(Math.max(0, i - 8), i).map(function (c, k) { return "第" + (Math.max(0, i - 8) + k + 1) + "章结束在：" + (String((c && c.endHook) || "").trim() || "（没记）"); });
+    return { label: (chs.length > 1 ? "第" + (i + 1) + "章" : "正文") + "节选",
+      prior: prior.length ? "【前情：前面几章各结在哪儿】\n" + prior.join("\n").slice(0, 700) + "\n" : "",
+      text: String((chs[i] && chs[i].content) || "").slice(0, n) };
+  }
+  async function genReviews(active, fic, tab, worldbook, characters, userName, regs, chapIdx) {
+    const ex = ficReviewExcerpt(fic, chapIdx, 1500), excerpt = ex.text;
     const authorName = fic.author || ficPenName(fic.id);
     // ⚠️她 2026-09-11：「上一轮书评他们也都觉得皇帝和王爷不是 cp，写的是王爷和精怪」
     //   「tag 他们也看不到也是编的」。查下来读者说的是实话——**这一枪根本没告诉他们这篇挂的是谁**：
@@ -2167,7 +2218,7 @@
     const sys = ANTI_CLICHE + "\n\n" + READER_VOICE + "\n\n" +
       "他们刚读完一篇发在【" + tab.name + "】同人版、作者笔名「" + authorName + "」的同人文《" + fic.title + "》（标签：" + (fic.tags || []).join("、") + "）。" + cpLine +
       "下面是正文节选，据此写具体的书评/短评（可夸可挑刺可玩梗可催更），别泛泛，别剧透式复述剧情。\n" +
-      "【正文节选】\n" + String(excerpt).slice(0, 1200) + criticBlock(critics, fic) + regBlock + "\n\n" +
+      (ex.prior || "") + "【" + ex.label + "】\n" + String(excerpt) + criticBlock(critics, fic) + regBlock + "\n\n" +
       "【输出】只输出合法 JSON 数组，5-8 条书评：\n" +
       "[{\"author\":\"读者马甲（同人圈网名，别用真名，别带@）\",\"content\":\"书评正文\",\"replies\":[{\"author\":\"另一读者马甲\",\"content\":\"楼中楼回复\",\"isAuthor\":false}]}]\n" +
       "**其中必须至少有一条**（某条书评本身、或某条楼中楼回复）是作者「" + authorName + "」本人下场回复读者的——署名就写「" + authorName + "」、把那条的 isAuthor 设为 true，像作者回评那样（道谢/回应读者的梗/害羞解释/回怼黑评，符合太太本人语气）。其余 replies 大多留空，只 1-2 条带楼中楼。语气各异别雷同。";
@@ -2212,13 +2263,13 @@
 
   // ---- 我评论/回复 → 生成 NPC（含作者）的回复（item 3）--------------
   // 返回 [{id,author,content,isAuthor}]；挂到我那条书评/楼层的 replies 下
-  async function genReplyToUser(active, fic, tab, myText, threadCtx) {
+  async function genReplyToUser(active, fic, tab, myText, threadCtx, chapIdx) {
     const authorName = fic.author || ficPenName(fic.id);
-    const excerpt = ((fic.chapters || [])[0] || {}).content || fic.body || "";
+    const ex = ficReviewExcerpt(fic, chapIdx, 900), excerpt = ex.text;
     const sys = ANTI_CLICHE + "\n\n" + READER_VOICE + "\n\n" +
       "在同人文《" + fic.title + "》（作者「" + authorName + "」）的书评区，一个读者刚发了下面这条评论/回复，其他读者和作者本人陆续来接话。\n" +
       (threadCtx ? "【所在楼层的上文】\n" + threadCtx + "\n" : "") +
-      "【正文节选（供理解在聊什么）】\n" + String(excerpt).slice(0, 700) + "\n" +
+      (ex.prior || "") + "【" + ex.label + "（供理解在聊什么）】\n" + String(excerpt) + "\n" +
       "【读者刚发的这条】\n" + myText + "\n\n" +
       "【输出】只输出合法 JSON 数组，2-4 条回复这条评论的话（自然接话/共鸣/抬杠/补充/玩梗）：\n" +
       "[{\"author\":\"马甲\",\"content\":\"回复\",\"isAuthor\":false}]\n" +
@@ -3007,5 +3058,5 @@
     loadRP: loadRP, saveRP: saveRP, rpParas: rpParas, rpSentences: rpSentences, rpLeftPct: rpLeftPct, rpAuthorCardOf: rpAuthorCardOf, rpDevBand: rpDevBand, genRPStart: genRPStart, genRPTurn: genRPTurn, genRPEnding: genRPEnding, rpToFic: rpToFic, rpAuthorName: rpAuthorName, rpKnowLabel: rpKnowLabel
   };
   // 页面那一半（fanfic.js）要用的，原样递过去
-  window.FanficCore = { useState, FANFIC_ANTI_CLICHE, STYLE_FIDELITY_TAIL, FANFIC_ORGANIC_FORM, loadRead, markRead, K_SHARED_STYLES, FIC_TOKEN_MAX, FIC_PAPERS, FIC_PAPER_DEFAULT, ficPaper, PaperSwatch, ficPaperFor, ficPaperTheme, MIN_CHARS_MAX, minCharsFor, clampPerFic, loadCfg, saveCfg, labStylePresets, allStylePresets, styleTextForIds, activeStyleText, STYLE_LAB_AXES, STYLE_LAB_RECIPE, buildStyleLabPrompt, loadMe, saveMe, meProfile, loadAuthors, authorName, findAuthor, loadTabs, saveTabs, loadFics, saveFics, loadCPs, saveCPs, uid, exportFanficAudit, protectedFic, chatMaterialFor, stanceFor, loadCircle, circleFeud, rpAuthorName, ficHeat, ficHash, ficPenName, ficWords, cpLabel, ficMeProfile, cpChars, ficPenId, cnIndex, useEffect, setFicMe };
+  window.FanficCore = { useState, FANFIC_ANTI_CLICHE, STYLE_FIDELITY_TAIL, FANFIC_ORGANIC_FORM, loadRead, markRead, K_SHARED_STYLES, FIC_TOKEN_MAX, FIC_PAPERS, FIC_PAPER_DEFAULT, ficPaper, PaperSwatch, ficPaperFor, ficPaperTheme, MIN_CHARS_MAX, minCharsFor, clampPerFic, loadCfg, saveCfg, labStylePresets, allStylePresets, styleTextForIds, activeStyleText, STYLE_LAB_AXES, STYLE_LAB_RECIPE, buildStyleLabPrompt, loadMe, saveMe, meProfile, loadAuthors, authorName, findAuthor, loadTabs, saveTabs, loadFics, saveFics, takeFicTrim, loadCPs, saveCPs, uid, exportFanficAudit, protectedFic, chatMaterialFor, stanceFor, loadCircle, circleFeud, rpAuthorName, ficHeat, ficHash, ficPenName, ficWords, cpLabel, ficMeProfile, cpChars, ficPenId, cnIndex, useEffect, setFicMe };
 })();

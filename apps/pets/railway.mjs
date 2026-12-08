@@ -1,4 +1,4 @@
-import {restorePetState,snapshotPetState} from './state.mjs?v=fg-3eddbf35d67785d1';
+import {restorePetState,snapshotPetState} from './state.mjs?v=fg-b9e0b36793432f20';
 
 // Landing moves the user's view to the station; every resident keeps its real
 // location, ongoing work, belongings and care history in the existing world.

@@ -81,8 +81,8 @@ test("④ 「让 TA 写」：两边人设都要给，已有那段也要给，而
   // 隐私铁律照旧带上
   assert.match(fn, /不许提到玩家\/用户本人/);
   // 写完落进输入框给她改，不是直接存
-  assert.match(screens, /onDraftRel\(c\.pair\[0\], c\.pair\[1\], d => set\(\{/);
+  assert.match(screens, /onDraftRel\(c\.tab === "me" \? "me" : c\.pair\[0\], c\.tab === "me" \? c\.meChar : c\.pair\[1\], d => set\(\{/);
   assert.ok(screens.indexOf("onDraftRel(c.pair[0], c.pair[1], onSave") < 0);
   // 不是配角专用：主角色之间同样能先拟一版
-  assert.match(screens, /\(onDraftRel && c\.tab === "chars" && c\.pair\.filter\(Boolean\)\.length === 2\)/);
+  assert.match(screens, /\(onDraftRel && \(\(c\.tab === "chars" && c\.pair\.filter\(Boolean\)\.length === 2\) \|\| \(c\.tab === "me" && c\.meChar\)\)\)/);
 });

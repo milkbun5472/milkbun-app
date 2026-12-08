@@ -55,7 +55,8 @@ test("清单上的每个钩子，源码里都真的挂着", () => {
   // 第十五种：联机首页那几颗帮手——rowBtn(key, "nrhist", …)、guideFold(key, "nrsupaguide", …)（正文挂 wk + "body"）、
   //   墙上的 tap("撕掉", fn, "nrnotetear")、相机列表的 item(key, "tripitem", …)：都是把挂点当参数，帮手里写着 "data-wk": wk
   const foldHooks = new Set([...src.matchAll(/guideFold\("[a-z]+", "([a-z]+)"/g)].flatMap(m => [m[1], m[1] + "body"]));
-  const hung = n => new RegExp('"data-wk":[^\n]*"' + n + '"').test(src) || new RegExp("'data-wk':\\s*'" + n + "'").test(src)
+  // 直接在 DOM 上挂的（camera-trip.js 的 box.setAttribute("data-wk", "camfixask")，挂在 body 上的那个询问框）也算
+  const hung = n => new RegExp('"data-wk":[^\n]*"' + n + '"').test(src) || new RegExp("'data-wk':\\s*'" + n + "'").test(src) || src.indexOf('setAttribute("data-wk", "' + n + '")') >= 0
     || src.indexOf('wk: "' + n + '"') >= 0 || src.indexOf('wk="' + n + '"') >= 0
     // 第四种：当参数传给本页自己的小帮手，帮手里写着 "data-wk": wk（screens.js 的 actBtn("listensqreply", …)、row(…, "quietpro")）
     || new RegExp('(actBtn\\("|row\\([^\n]*, ")' + n + '"').test(src)

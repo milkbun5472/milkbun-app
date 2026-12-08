@@ -1,4 +1,4 @@
-import {academySleeveSamples} from './academy-sleeve-samples.mjs?v=fg-3eddbf35d67785d1';
+import {academySleeveSamples} from './academy-sleeve-samples.mjs?v=fg-b9e0b36793432f20';
 
 export function bindAcademySleeve(q,entries,cuffs){
  const T=q.T,byPoint=new Map(),nodes=[],pieces=[];

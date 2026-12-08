@@ -6,11 +6,12 @@ const path = require("node:path");
 const R = f => fs.readFileSync(path.join(__dirname, "../js/" + f), "utf8");
 const eng = R("engine.js"), app = R("app.js"), scr = (R("screens.js") + "\n" + R("screens-ui.js"));
 
-test("常用语言：中文／留空一个字不发；别的说主要说什么", () => {
+test("常用语言：留空一个字不发；明确选中文说一句（人在国外也说中文）；别的说主要说什么", () => {
   const src = eng.slice(eng.indexOf("function charLangLine("), eng.indexOf("function groupPersonaText("));
   const charLangLine = new Function(src + "\nreturn charLangLine;")();
   assert.equal(charLangLine({ name: "a", lang: "" }), "");
-  assert.equal(charLangLine({ name: "a", lang: "中文" }), "");
+  // 明确选了中文才说（群友 2026-12-04：在国外的人没写说什么话，被模型猜成说当地话）
+  assert.match(charLangLine({ name: "a", lang: "中文" }), /a平时说中文：人在国外[^]*整句不换成外语/);
   assert.match(charLangLine({ name: "阿岚", lang: "日语" }), /阿岚平时说日语/);
 });
 

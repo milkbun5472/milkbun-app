@@ -69,7 +69,7 @@ test("册子还空着时，才发那张老经验兜底", async () => {
   const { M, sent } = boot();
   await M.genText({}, CHAR, PROFILE, "2026-08", ROWS, "", M.genOpts({}, "c1", "2026-08", 0));
   assert.match(sent[0], /温度计词/);
-  assert.ok(!/口头禅/.test(sent[0]));
+  assert.ok(!/这本册子自己的口头禅/.test(sent[0]));   // 别处共用的规矩里本来就会出现「口头禅」三个字，要防的是这本册子那一块
   // 兜底那段也改成了给出口：不再是「整族不许碰」
   assert.match(sent[0], /否则先绕开/);
   assert.ok(!/整族不许碰/.test(src));

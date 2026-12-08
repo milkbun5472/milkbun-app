@@ -119,6 +119,34 @@
     // 漂流相机：牛皮纸和冲洗店的暖橙；巡演：后台暗场里一束紫光；真人秀：综艺花字的亮粉亮黄
     drift: { bg: "#efe6d6", card: "#f8f2e7", ink: "#3b2f25", sub: "#8c7a66", accent: "#c8642a", grad: "linear-gradient(135deg,#e8873e 0%,#f2b45c 100%)", line: "rgba(59,47,37,.14)", soft: "rgba(200,100,42,.08)", inputBg: "transparent", glow: "rgba(200,100,42,.3)", shadow: "rgba(70,45,20,.35)", flat: true, dark: false,
       hero: "linear-gradient(135deg,#b8562a 0%,#e8873e 55%,#f2c46c 100%)" },
+    // 代言广告：高级品牌的黑白——象牙白底、墨黑字、一点香槟金（实色，不用渐变和荧光）
+    ad: { bg: "#f4f1ec", card: "#fff", ink: "#141414", sub: "#8a857d", accent: "#9a7b4f", grad: "#141414", line: "rgba(20,20,20,.12)", soft: "rgba(154,123,79,.08)", inputBg: "transparent", glow: "rgba(0,0,0,.25)", shadow: "rgba(40,30,20,.3)", flat: true, dark: false,
+      hero: "#141414" },
+    // 时装周：秀场的冷灰白和一点灰粉（实色；她 2026-12-04「怎么连红色绿色都出来了」→ 换成灰调的柔色，跟相机首页的粉对得上）
+    fashion: { bg: "#eeeeec", card: "#fff", ink: "#111", sub: "#7d7d7a", accent: "#b9747d", grad: "#111", line: "rgba(17,17,17,.12)", soft: "rgba(185,116,125,.1)", inputBg: "transparent", glow: "rgba(0,0,0,.25)", shadow: "rgba(0,0,0,.3)", flat: true, dark: false,
+      hero: "#111" },
+    // 月历写真：纸白台历、雾蓝字（实色）
+    cal: { bg: "#f2efe6", card: "#fffdf8", ink: "#2a333b", sub: "#8d97a1", accent: "#6f8ea6", grad: "#6f8ea6", line: "rgba(42,51,59,.13)", soft: "rgba(111,142,166,.1)", inputBg: "transparent", glow: "rgba(50,70,90,.25)", shadow: "rgba(40,50,40,.3)", flat: true, dark: false,
+      hero: "#6f8ea6" },
+    // 进画：美术馆的深灰紫墙、画框的旧金（实色）
+    paint: { bg: "#2e2836", card: "rgba(255,255,255,.04)", ink: "#efe9dc", sub: "rgba(239,233,220,.6)", accent: "#c7a45c", grad: "#c7a45c", line: "rgba(239,233,220,.14)", soft: "rgba(199,164,92,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
+      hero: "#2e2836" },
+    // 入书：旧书房的深棕木色、书页的米黄（实色）
+    book: { bg: "#2e221c", card: "rgba(255,255,255,.04)", ink: "#f1e7d6", sub: "rgba(241,231,214,.6)", accent: "#d9b97a", grad: "#d9b97a", line: "rgba(241,231,214,.14)", soft: "rgba(217,185,122,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
+      hero: "#4a3a31" },
+    // 漫展：浅藕紫底、深紫灰字（实色）
+    cos: { bg: "#f4f0f6", card: "#fff", ink: "#2f2a36", sub: "#8b8396", accent: "#8a6aa3", grad: "#8a6aa3", line: "rgba(47,42,54,.12)", soft: "rgba(138,106,163,.09)", inputBg: "transparent", glow: "rgba(60,40,80,.25)", shadow: "rgba(60,40,80,.3)", flat: true, dark: false,
+      hero: "#6f5a83" },
+    // 舞会：象牙白底、玫瑰木色（实色）
+    ball: { bg: "#f5f0ec", card: "#fff", ink: "#33282d", sub: "#958890", accent: "#8c5a6b", grad: "#8c5a6b", line: "rgba(51,40,45,.12)", soft: "rgba(140,90,107,.09)", inputBg: "transparent", glow: "rgba(80,40,55,.25)", shadow: "rgba(80,40,55,.3)", flat: true, dark: false,
+      hero: "#5b3a48" },
+    // 一张接一张那几个玩法（寻物、觅食、打一天工、戏班、颁奖典礼、约拍）：浅底、一个灰调强调色（实色）
+    ser_hunt: { bg: "#f1f3f5", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#5c7385", grad: "#5c7385", line: "rgba(45,42,40,.12)", soft: "#5c738514", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#5c7385" },
+    ser_food: { bg: "#f7f1ea", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#a1734f", grad: "#a1734f", line: "rgba(45,42,40,.12)", soft: "#a1734f14", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#a1734f" },
+    ser_work: { bg: "#f2f4ee", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#6b7d5c", grad: "#6b7d5c", line: "rgba(45,42,40,.12)", soft: "#6b7d5c14", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#6b7d5c" },
+    ser_opera: { bg: "#f6efec", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#8a3f3f", grad: "#8a3f3f", line: "rgba(45,42,40,.12)", soft: "#8a3f3f14", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#8a3f3f" },
+    ser_award: { bg: "#f5f1e8", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#8a7140", grad: "#8a7140", line: "rgba(45,42,40,.12)", soft: "#8a714014", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#8a7140" },
+    ser_shoot: { bg: "#f1f1f3", card: "#fff", ink: "#2d2a28", sub: "#8f8a86", accent: "#4f4f5c", grad: "#4f4f5c", line: "rgba(45,42,40,.12)", soft: "#4f4f5c14", inputBg: "transparent", glow: "rgba(40,40,40,.22)", shadow: "rgba(40,40,40,.28)", flat: true, dark: false, hero: "#4f4f5c" },
     // 巡演：复古红丝绒——酒红丝绒幕布、老剧院的铜金色灯（她 2026-12-01「这个配色好土啊」→ 挑了复古红丝绒）
     tour: { bg: "#170a0d", card: "rgba(255,255,255,.04)", ink: "#f2e6d8", sub: "rgba(242,230,216,.58)", accent: "#c9925a", grad: "#c9925a", line: "rgba(242,230,216,.12)", soft: "rgba(201,146,90,.12)", inputBg: "rgba(255,255,255,.03)", glow: "transparent", shadow: "rgba(0,0,0,.5)", dark: true,
       hero: "#5a1622" },
@@ -235,7 +263,7 @@
       const go = () => {
         const stops = d.stops.filter(s => String(s.place || "").trim()).map(s => Object.assign({}, s, { sender: s.sender === "all" ? (d.ids.length > 1 ? "all" : d.ids[0]) : (d.ids.indexOf(s.sender) >= 0 ? s.sender : defSender()) }));
         if (!d.ids.length || !stops.length) { toast("至少一个人、一站"); return; }
-        const t = { id: "trip_" + Date.now().toString(36), ts: Date.now(), title: String(d.place || "").trim().slice(0, 20) || stops[0].place, ids: d.ids, meGo: !!d.meGo, remember: !!d.remember, stops: stops.map(s => Object.assign({}, s, { card: null })) };
+        const t = { id: "trip_" + Date.now().toString(36), ts: Date.now(), title: String(d.place || "").trim().slice(0, 20) || stops[0].place, ids: d.ids, meGo: !!d.meGo, remember: !!d.remember, wearLock: lockOf(d, d.ids.concat(d.meGo ? ["me"] : [])), stops: stops.map(s => Object.assign({}, s, { card: null })) };
         put([t].concat(trips)); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       return page("新的旅行", () => setDraft(null), [
@@ -250,6 +278,7 @@
           h("div", { style: { display: "flex", gap: 8, alignItems: "center" } }, h("span", { style: { fontSize: FS(12.5), width: 56, flexShrink: 0 } }, "记忆"),
             pill("记进记忆", d.remember, () => set({ remember: true }), "remember"), pill("不记", !d.remember, () => set({ remember: false }), "noremember")),
           h("div", { style: { fontSize: FS(10.5), color: SUB, marginTop: 8, lineHeight: 1.6 } }, "一起去：合照里有你，话是写给同行的你；记进记忆：每寄一站记一条，以后聊天TA记得去过。"))),
+        d.ids.length ? card("wear", "这一趟穿什么", "整趟一身；空着就照目的地和天气配", h(WearLock, { ids: d.ids.concat(d.meGo ? ["me"] : []), nameOf: id => id === "me" ? (props.meName || "我") : (names[id] || ""), value: d.wearLock, onChange: v => set({ wearLock: v }), closetOf: props.closetOf, leadId: d.ids[0] })) : null,
         card("where", "去哪儿", "景点、城市、随便一句，或者空着让 TA 们自己挑", h("div", null,
           inp(d.place, v => set({ place: v }), "写一个地方（空着＝TA 们自己挑）", "place", 2),
           h("button", { "data-wk": "tripbtn", "data-part": "plan", onClick: plan, style: { marginTop: 8, padding: "4px 0", border: "none", background: "transparent", color: GRAD, fontSize: FS(13), fontWeight: 600, opacity: busy ? .6 : 1, whiteSpace: "nowrap" } }, busy === "plan" ? "在排…" : "→ " + (d.stops.length ? "重新排一版" : "让 AI 排一版")),
@@ -267,7 +296,7 @@
               (d.ids.length > 1 ? [["all", "大家一起"]] : []).concat(d.ids.map(id => [id, names[id] || "?"])).map(([k, zh]) => h(React.Fragment, { key: k }, pill(zh, s.sender === k, () => setStop(i, { sender: k }), "sender")))),
             h("div", { style: { display: "flex", gap: 6, overflowX: "auto", marginTop: 6, alignItems: "center" } }, h("span", { style: { fontSize: FS(11), color: SUB, flexShrink: 0 } }, "样子"),
               [["auto", "让TA挑"]].concat(STYLES.map(x => [x.id, x.zh])).map(([k, zh]) => h(React.Fragment, { key: k }, pill(zh, s.style === k, () => setStop(i, { style: k }), "style")))))),
-          h("button", { "data-wk": "tripbtn", "data-part": "addstop", onClick: () => set({ stops: d.stops.concat([{ place: "", plan: "", sender: defSender(), style: "auto" }]) }), style: { width: "100%", padding: "8px 0", border: "none", background: "transparent", color: PINK, fontSize: FS(12.5), fontWeight: 600 } }, "＋ 加一站")))
+          h("button", { "data-wk": "tripbtn", "data-part": "addstop", onClick: () => set({ stops: d.stops.concat([{ place: "", plan: "", sender: defSender(), style: "auto" }]) }), style: { width: "100%", padding: "8px 0", border: "none", background: "transparent", color: PINK, fontSize: FS(12.5), fontWeight: 600 } }, "＋ 加一站"), props.onPlanOne ? h("button", { "data-wk": "tripbtn", "data-part": "planone", disabled: !!busy, onClick: async () => { if (busy) return; setBusy("one"); try { const more = await props.onPlanOne("trip", d); set({ stops: (d.stops || []).concat(Array.isArray(more) ? more : [more]) }); } catch (e) { toast("没想出来：" + String(e && e.message || e).slice(0, 60)); } finally { setBusy(""); } }, style: { width: "100%", padding: "9px 0", marginTop: 6, border: "1px dashed rgba(127,127,127,.35)", borderRadius: 10, background: "transparent", color: "inherit", opacity: busy ? .6 : .85, fontSize: FS(12.5) } }, busy === "one" ? "在想…" : "✦ 让TA想几站") : null))
       ], big("出发", go, "go", !d.ids.length || !d.stops.some(s => String(s.place || "").trim())));
     }
 
@@ -379,7 +408,7 @@
           t.ids.map(id => names[id]).filter(Boolean).join("、") + (t.meGo ? " 和你" : ""),
           n >= t.stops.length ? "走完了 · " + n + " 张明信片" : "收到 " + n + " / " + t.stops.length); })
         : empty("还没出过门，点下面开始第一趟")
-    ], big(loadDraft() ? "接着排上次没出发的旅行" : "新的旅行", () => setDraft(loadDraft() || { ids: chars[0] ? [chars[0].id] : [], meGo: false, remember: true, place: "", stops: [] }), "new"));
+    ], big(loadDraft() ? "接着排上次没出发的旅行" : "新的旅行", () => setDraft(loadDraft() || { ids: [], meGo: false, remember: true, place: "", stops: [] }), "new"));
   }
   function JImg({ k }) { const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null; return url ? h("img", { src: url, style: { display: "block", width: "100%", aspectRatio: "1", objectFit: "cover" } }) : h("div", { style: { aspectRatio: "1", background: "#f1e4ea" } }); }
   function TripThumb({ k }) {
@@ -390,6 +419,23 @@
   window.CameraTrip = CameraTrip;
   window.CameraTrip.STYLES = STYLES;
   // 第三人称短篇（她 2026-12-01「能不能支撑多写点」）：旅行一站、巡演一站、真人秀一期、漂流相机一张各一段；平时只露前三行，点开看全文，不把照片挤下去
+  // 整趟一身（她 2026-12-03「做吧 整趟一身」）：上镜的每个人后面一格，空着让模型照场合配，填了这一趟每张都穿这身；
+  //   能自己写，也能从这个人的衣柜里挑。旅行、漂流相机、真人秀三处开局共用这一个
+  // 存的时候只留这一趟真上镜的人那几格
+  const lockOf = (d, ids) => { const o = {}; Object.keys((d && d.wearLock) || {}).forEach(id => { const t = String(d.wearLock[id] || "").trim(); if (t && (ids || []).indexOf(id) >= 0) o[id] = t; }); return o; };
+  function WearLock({ ids, nameOf, value, onChange, closetOf, leadId, ink, sub, line }) {
+    const v = value || {}, list = (ids || []).filter(Boolean);
+    if (!list.length) return null;
+    const put = (id, t) => { const n = Object.assign({}, v); if (String(t || "").trim()) n[id] = String(t).slice(0, 80); else delete n[id]; onChange(n); };
+    return h("div", { "data-wk": "wearlock" }, list.map(id => { const cl = typeof closetOf === "function" ? closetOf(id, leadId) : [];
+      return h("div", { key: id, "data-wk": "wearlockrow", style: { display: "flex", alignItems: "center", gap: 8, padding: "5px 0", borderBottom: "1px solid " + (line || "rgba(127,127,127,.18)") } },
+        h("span", { style: { flexShrink: 0, minWidth: 48, maxWidth: 88, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: FS(12.5), color: sub || SUB } }, nameOf(id)),
+        h("input", { "data-wk": "wearlockinput", value: v[id] || "", placeholder: "空着就照场合配", onChange: e => put(id, e.target.value),
+          style: { flex: 1, minWidth: 0, minHeight: 36, border: "none", background: "transparent", outline: "none", fontSize: FS(13), color: ink || INK } }),
+        cl.length ? h("select", { "data-wk": "wearlockcloset", value: "", onChange: e => { if (e.target.value) put(id, e.target.value); },
+          style: { flexShrink: 0, maxWidth: 92, minHeight: 36, border: "1px solid " + (line || "rgba(127,127,127,.3)"), borderRadius: 8, background: "transparent", fontSize: FS(12), color: sub || SUB } },
+          h("option", { value: "" }, "衣柜"), cl.map((x, i) => h("option", { key: i, value: x }, x.length > 18 ? x.slice(0, 18) + "…" : x))) : null); }));
+  }
   function StoryFold({ th, text, label, wk, ink, bg }) {
     const [open, setOpen] = useState(false);
     if (!String(text || "").trim()) return null;
@@ -400,5 +446,35 @@
       h("div", { style: { fontSize: FS(11), color: (th.accent || PINK), marginTop: 6, textAlign: "right" } }, open ? "收起" : "展开全文"));
   }
 
-  window.CameraTrip.kit = { StoryFold, useBusy, useLiveList, saveLive,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
+  // 重拍先问哪里不对（群友 2026-12-07「cos 的兽耳容易漏掉，重新生图的时候可以选原因」）：相机所有玩法的「重拍这张」都从这儿过。
+  //   挑一个原因、可以再补一句，交给 window.__camFix，app.js 的 castShotBlob 拍这一张时放在画面要求最前面；点「算了」就不拍
+  const FIX_WHY = [["detail", "漏了细节"], ["face", "脸不像"], ["outfit", "衣服、造型不对"], ["pose", "姿势、构图"], ["any", "就是再来一张"]];
+  function askFix() {
+    return new Promise(res => {
+      const box = document.createElement("div"); box.setAttribute("data-wk", "camfixask"); document.body.appendChild(box);
+      const done = v => { try { ReactDOM.unmountComponentAtNode(box); } catch (e) {} box.remove(); res(v); };
+      function Ask() {
+        const [why, setWhy] = useState("detail"), [more, setMore] = useState("");
+        const zh = (FIX_WHY.find(x => x[0] === why) || [])[1] || "";
+        const ok = () => done(why === "any" ? "" : zh + (more.trim() ? "：" + more.trim() : ""));
+        return h("div", { onClick: e => { if (e.target === e.currentTarget) done(null); }, style: { position: "fixed", inset: 0, zIndex: 90, background: "rgba(20,18,15,.45)", display: "flex", alignItems: "flex-end", justifyContent: "center" } },
+          h("div", { "data-wk": "camfixcard", style: { width: "100%", maxWidth: 520, background: "#faf7f2", color: INK, borderRadius: "18px 18px 0 0", padding: "18px 16px calc(env(safe-area-inset-bottom, 0px) + 16px)", boxSizing: "border-box" } },
+            h("div", { style: { fontSize: FS(15), fontWeight: 700 } }, "这张哪里不对"),
+            h("div", { style: { fontSize: FS(11.5), color: SUB, marginTop: 4, lineHeight: 1.6 } }, "挑一个，重拍这张图时照着改"),
+            h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 } },
+              FIX_WHY.map(([k, t]) => h("button", { key: k, "data-wk": "camfixwhy", "data-on": why === k ? "1" : "0", onClick: () => setWhy(k),
+                style: { padding: "7px 13px", borderRadius: 999, border: "1px solid " + (why === k ? INK : "rgba(38,48,61,.2)"), background: why === k ? INK : "transparent", color: why === k ? "#faf7f2" : INK, fontSize: FS(13) } }, t))),
+            why !== "any" ? h("input", { "data-wk": "camfixmore", value: more, onChange: e => setMore(e.target.value), placeholder: why === "detail" ? "漏了什么（比如头上该有的、手里该拿的）" : "再说一句哪里不对（可以空着）",
+              style: { display: "block", width: "100%", boxSizing: "border-box", marginTop: 12, height: 42, borderRadius: 11, border: "1px solid rgba(38,48,61,.2)", background: "#fff", color: INK, padding: "0 12px", fontSize: FS(13.5), outline: "none" } }) : null,
+            h("div", { style: { display: "flex", gap: 10, marginTop: 14 } },
+              h("button", { "data-wk": "camfixcancel", onClick: () => done(null), style: { flex: 1, height: 44, borderRadius: 12, border: "1px solid rgba(38,48,61,.2)", background: "transparent", color: INK, fontSize: FS(14) } }, "算了"),
+              h("button", { "data-wk": "camfixgo", onClick: ok, style: { flex: 2, height: 44, borderRadius: 12, border: "none", background: INK, color: "#faf7f2", fontSize: FS(14), fontWeight: 700 } }, "重拍"))));
+      }
+      ReactDOM.render(h(Ask), box);
+    });
+  }
+  // 包一层：先问，再拍；拍完把那句收回来，别带到下一张
+  //   ask＝false（还没出过图、这是补拍）就不问
+  const fixThen = (fn, ask) => async (...a) => { const why = ask === false ? "" : await askFix(); if (why === null) return; window.__camFix = why; try { return await fn(...a); } finally { window.__camFix = ""; } };
+  window.CameraTrip.kit = { askFix, fixThen, StoryFold, WearLock, lockOf, useBusy, useLiveList, saveLive,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
 })();

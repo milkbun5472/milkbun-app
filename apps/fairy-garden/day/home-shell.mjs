@@ -1,10 +1,10 @@
-import {HOME_WINDOW,HOME_BEDROOM_WALL,HOME_LEFT_WALL} from './home-architecture.mjs?v=fg-3eddbf35d67785d1';
-import {homeSurface} from './home-surfaces.mjs?v=fg-3eddbf35d67785d1';
-import {rounded,arch,rimShape,pebble,ceramicCup,shift} from './home-shapes.mjs?v=fg-3eddbf35d67785d1';
-import {HOME_WALLS,HOME_FLOORS} from './home-catalog.mjs?v=fg-3eddbf35d67785d1';
+import {HOME_WINDOW,HOME_BEDROOM_WALL,HOME_LEFT_WALL} from './home-architecture.mjs?v=fg-b9e0b36793432f20';
+import {homeSurface} from './home-surfaces.mjs?v=fg-b9e0b36793432f20';
+import {rounded,arch,rimShape,pebble,ceramicCup,shift} from './home-shapes.mjs?v=fg-b9e0b36793432f20';
+import {HOME_WALLS,HOME_FLOORS} from './home-catalog.mjs?v=fg-b9e0b36793432f20';
 
-import {homeSize} from './home-architecture.mjs?v=fg-3eddbf35d67785d1';
-import {createBathroomShell} from './bathroom-kit.mjs?v=fg-3eddbf35d67785d1';
+import {homeSize} from './home-architecture.mjs?v=fg-b9e0b36793432f20';
+import {createBathroomShell} from './bathroom-kit.mjs?v=fg-b9e0b36793432f20';
 // All raised pieces sit on the boundary or the partition footprint. The actual
 // walking plane, furniture positions and doorway remain the saved map's .08.
 export function createHomeShell(k,map,p){

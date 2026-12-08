@@ -1,0 +1,11 @@
+import fs from "fs"; import assert from "assert"; import vm from "vm";
+const e = fs.readFileSync(new URL("../js/engine.js", import.meta.url), "utf8"), a = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const ctx = {}; vm.runInNewContext(e.slice(e.indexOf("const chfNameKey"), e.indexOf("\n", e.indexOf("const chfNameKey"))) + "\n" + e.slice(e.indexOf("function chfRenameDoc"), e.indexOf("function chfApplyDoc")) + "\nthis.R = chfRenameDoc;", ctx);
+const files = [{ id: "1", kind: "doc", name: "旅行计划", text: "a", history: [{}] }, { id: "2", kind: "doc", name: "清单", text: "b" }];
+const r = ctx.R(files, "《旅行计划》", "冬天去哪", "c1");
+assert.equal(r.op, "rename"); assert.equal(r.file.name, "冬天去哪"); assert.equal(r.file.text, "a"); assert.equal(r.file.id, "1"); assert.equal(r.from, "旅行计划");
+assert.equal(ctx.R(files, "旅行计划", "清单", "c1").op, "", "跟别的撞名不改");
+assert.equal(ctx.R(files, "没这份", "x", "c1").op, "");
+assert.match(a, /chfRenameDoc\(_fs0, item\.file\.name, item\.file\.rename, spk\.id\)/);
+assert.match(a, /\\"rename\\":\\"新名字\\"/, "提示里说了怎么改名");
+console.log("ok chf-rename");

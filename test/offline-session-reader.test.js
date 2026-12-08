@@ -25,7 +25,7 @@ function fixture(extra = {}) {
 test('单人群聊共享只读详情，身份和状态入口完整传递', () => {
   assert.equal((src.match(/h\(OfflineSessionReader, /g) || []).length, 2);
   for (const extra of [{ char: { id: 'c' } }, { members: [{ id: 'g' }], showNotes: true, onOpenState: () => {} }]) {
-    const f = fixture(extra), card = f.tree.children[1].children[2][0];
+    const f = fixture(extra), card = f.tree.children[1].children[3][0];   // [2] 是「补拍」那一块（没开时 null）
     assert.equal(card.props.m, f.props.session.msgs[0]);
     assert.equal(card.props.editable, false);
     assert.equal(card.props.char, extra.char);
@@ -38,9 +38,9 @@ test('返回只关闭当前详情，删除先关闭再传原 ID 与原列表索�
   const f = fixture();
   f.tree.children[0].children[0].props.onClick();
   assert.deepEqual(f.calls, ['close']);
-  f.tree.children[0].children[3].props.onClick();
+  f.tree.children[0].children[4].props.onClick();   // [2] 是「补拍」（没给 onShootPast 时 null）
   assert.deepEqual(f.calls, ['close', 'close', ['off_1', 1]]);
-  assert.equal(fixture({ onDelSession: null }).tree.children[0].children[3], null);
+  assert.equal(fixture({ onDelSession: null }).tree.children[0].children[4], null);
 });
 test('便签仅显式启用时展示，正文层级与原滚动样式不变', () => {
   assert.equal(fixture().tree.children[1].children[1], false);

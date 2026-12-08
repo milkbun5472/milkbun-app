@@ -1,5 +1,5 @@
-import {CHORES} from './chores.mjs?v=fg-3eddbf35d67785d1';
-import {OCCUPATION_RECIPES,OCCUPATION_CONFIG} from './occupation-workflow.mjs?v=fg-3eddbf35d67785d1';
+import {CHORES} from './chores.mjs?v=fg-b9e0b36793432f20';
+import {OCCUPATION_RECIPES,OCCUPATION_CONFIG} from './occupation-workflow.mjs?v=fg-b9e0b36793432f20';
 // One set of activity groups for all scenes. Beats project the original slot;
 // anchors come from the live map, so stored or moved furniture is respected.
 const FARM='dayFarm',FLEA='dayFleaMarket';

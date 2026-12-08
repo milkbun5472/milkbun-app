@@ -1,9 +1,9 @@
-import {makeCurio} from './curio-view.mjs?v=fg-3eddbf35d67785d1';
-import {makeWellSigns} from './well-view.mjs?v=fg-3eddbf35d67785d1';
-import {wellFind} from './world.mjs?v=fg-3eddbf35d67785d1';
+import {makeCurio} from './curio-view.mjs?v=fg-b9e0b36793432f20';
+import {makeWellSigns} from './well-view.mjs?v=fg-b9e0b36793432f20';
+import {wellFind} from './world.mjs?v=fg-b9e0b36793432f20';
 import * as T from 'three';
-import {mergeGeometries} from './vendor/BufferGeometryUtils.js?v=fg-3eddbf35d67785d1';
-import {NODES} from './world.mjs?v=fg-3eddbf35d67785d1';
+import {mergeGeometries} from './vendor/BufferGeometryUtils.js?v=fg-b9e0b36793432f20';
+import {NODES} from './world.mjs?v=fg-b9e0b36793432f20';
 
 // A cutaway of the old well: masonry, roots and a little lamplight, not a ring of pillars.
 // All decoration stays outside the walking disc; node IDs and positions come from the rules.

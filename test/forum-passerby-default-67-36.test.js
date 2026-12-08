@@ -29,7 +29,7 @@ const F = (() => {
     assert.ok(i > 0, "抠不出 " + name);
     return app.slice(i, app.indexOf("\n", i));
   };
-  const src = reg + "\n" + [block("forumNpcPool"), block("forumNpcNamed"), block("forumGuestOf"), line("forumPublicNpcOf")].join("\n");
+  const src = reg + "\n" + [block("forumNpcPool"), block("forumNpcNamed"), block("forumGuestOf"), block("forumPublicNpcOf")].join("\n");
   return new Function("forumHash", src + "\nreturn { forumNpcPool, forumNpcNamed, forumGuestOf, forumPublicNpcOf };")(
     s => { let h = 0; for (let k = 0; k < String(s).length; k++) h = (h * 31 + String(s).charCodeAt(k)) >>> 0; return h; });
 })();
@@ -149,16 +149,16 @@ test("同一个熟面孔不许在一批里刷屏", () => {
 test("代码里不许再有「抽一个熟面孔顶上」那一步", () => {
   assert.ok(A.indexOf("pool[forumHash(") < 0, "那一步又长回来了——它保证的恰恰是坏结果");
   assert.equal((A.match(/const forumPublicNpcOf = /g) || []).length, 1);
-  assert.match(A, /const forumPublicNpcOf = \(x, board, salt\) => forumNpcNamed\(x, board\) \|\| forumGuestOf\(x, salt\);/);
+  assert.match(A, /const npc = forumNpcNamed\(x, board\) \|\| forumGuestOf\(x, salt\);/);
   const i = app.indexOf("const forumPublicNpcOf = ");
-  const doc = app.slice(Math.max(0, i - 900), i);
+  const doc = app.slice(Math.max(0, i - 1200), i);
   assert.match(doc, /代码会硬指派给一个熟面孔/, "病历要留着，别让下一个人又改回去");
   assert.match(doc, /2026-09-12/);
 });
 
 test("六个落点全走同一支，别有哪一处绕过去", () => {
   // 定义那一行是 `= (x, board, salt) =>`，名字后面带空格，不会被这条数进来
-  assert.equal((A.match(/forumPublicNpcOf\(/g) || []).length, 6, "主帖/评论/楼中楼/追评/楼层展开/搜索，六处都得走它");
+  assert.equal((A.match(/forumPublicNpcOf\(/g) || []).length, 3, "主帖/搜索各一处，楼层、楼中楼、追评、回她都收进 forumSpeaker 那一处");
   assert.ok(A.indexOf("forumGuestOf(x, salt) : forumNpcOf") < 0, "老那条三元判断还在");
 });
 

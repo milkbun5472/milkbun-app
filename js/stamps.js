@@ -126,17 +126,26 @@
     THUMB_PENDING.set(ref, job); try { return await job; } finally { THUMB_PENDING.delete(ref); }
   }
   window.StampThumbnails = { url: stampThumbUrl, use: (...a) => useStampThumb(...a) };   // use：别处画自己卡面时也走这一份缩略图
+  // 几百个格子共用三个「在不在屏幕上」的监听（她 2026-12-05 卡顿那次顺手）：原来每格各挂三个，几百张就是上千个，滑一下全在算
+  const SHARED_IO = {};
+  function watchVis(margin, node, cb) {
+    if (typeof IntersectionObserver !== "function") { cb(true); return () => {}; }
+    let w = SHARED_IO[margin];
+    if (!w) { const cbs = new Map(); w = SHARED_IO[margin] = { cbs, io: new IntersectionObserver(es => es.forEach(e => { const f = cbs.get(e.target); if (f) f(e.isIntersecting); }), { rootMargin: margin }) }; }
+    w.cbs.set(node, cb); w.io.observe(node);
+    return () => { w.cbs.delete(node); try { w.io.unobserve(node); } catch (e) {} };
+  }
   function useStampThumb(ref) {
     const [url, setUrl] = useState(() => (ref && THUMB_MEM.get(ref)) || null), [near, setNear] = useState(false), [vis, setVis] = useState(false), [keep, setKeep] = useState(false), el = useRef(null);
     useEffect(() => { const n = el.current; if (!n || typeof IntersectionObserver !== "function") { setNear(true); setVis(true); return; }
-      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { setNear(true); io.disconnect(); } }, { rootMargin: "400px" }); io.observe(n);
+      let u1 = null; u1 = watchVis("400px", n, on => { if (on) { setNear(true); if (u1) { u1(); u1 = null; } } });
       // 这一格此刻在不在屏幕上（进出都认）：动起来的卡面只在看得见时放，滑走就收（她 2026-11-28「下滑看其他卡会闪、会闪退」——
       //   原来滑到附近就放、之后一直放着，往下滑得越多，同时转着的视频越多，内存顶穿）
-      const io2 = new IntersectionObserver(es => { const e = es[es.length - 1]; if (e) setVis(e.isIntersecting); }, { rootMargin: "80px" }); io2.observe(n);
+      const u2 = watchVis("80px", n, on => setVis(on));
       // 离屏幕一大截的卡把图放掉（她 2026-11-28：刚打开直接点不会，往下滑多了再点开就闪、声音没了——滑过的图一张张全留在页面上，攒到顶就整页重开）。
       //   上下各留 900 像素：慢慢滑看不出空白；缩略图地址还在内存表里，滑回来立刻挂上
-      const io3 = new IntersectionObserver(es => { const e = es[es.length - 1]; if (e) setKeep(e.isIntersecting); }, { rootMargin: "900px 0px" }); io3.observe(n);
-      return () => { io.disconnect(); io2.disconnect(); io3.disconnect(); }; }, []);
+      const u3 = watchVis("900px 0px", n, on => setKeep(on));
+      return () => { if (u1) u1(); u2(); u3(); }; }, []);
     useEffect(() => { if (!ref) { setUrl(null); return; } if (THUMB_MEM.has(ref)) { setUrl(THUMB_MEM.get(ref)); return; } if (!near) return; let alive = true;
       stampThumbUrl(ref).then(u => { if (alive && u) setUrl(u); }).catch(() => {});
       return () => { alive = false; }; }, [ref, near]);
@@ -369,6 +378,8 @@
 
   // 一张卡打开：卡面、名字、内容
   // 卡页＝养成页：上面是卡（光晕、稀有度章、星、邮戳编号），中间养成面板，底下「时刻回廊」一格一格往外还原那个瞬间
+  // 「写这一段」两秒内只认一下（她 2026-12-08「点一次会生成两张」）：点快了会进来两回，扣两张券、开两段番外
+  let _exTapTs = 0;
   function CardPage({ t, card, char, meName, onSwipe, onBack, onDraw, onRewrite, onSend, onCanon, onPoke, onInner, onExtra, onExtraDraw, onExtraSend, onTheater, onTheaterLine, onReshot, toast }) {
     const PT = t0 => typeof characterText === "function" ? characterText(char, t0) : t0;   // 卡页上的「他」跟着这个人的性别走（她 2026-10-30）
     // 满级两面都能画：他一个人（solo）、你们俩（duo）。旧卡只有 faceAlt＋faceAltMode，照它认
@@ -758,7 +769,7 @@
             h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P5 } }, "用一张番外券 · 还有 " + exTk + " 张"),
             h("div", { className: "flex", style: { gap: 8 } },
               h("button", { onClick: () => setExWish(null), style: { padding: "5px 12px", fontFamily: F_BODY, fontSize: fs(12), color: P5 } }, "算了"),
-              h("button", { onClick: () => { const s0 = C().load(); if (!(s0.extraTickets > 0)) { setExWish(null); setBuyOpen(true); return; } s0.extraTickets--; C().save(s0); onExtra && onExtra(card.id, null, exWish.trim()); setExWish(null); toast(PT("用了一张番外券，他在写")); }, className: "active:opacity-70",
+              h("button", { onClick: () => { if (Date.now() - _exTapTs < 2000) return; _exTapTs = Date.now(); const s0 = C().load(); if (!(s0.extraTickets > 0)) { setExWish(null); setBuyOpen(true); return; } s0.extraTickets--; C().save(s0); onExtra && onExtra(card.id, null, exWish.trim()); setExWish(null); toast(PT("用了一张番外券，他在写")); }, className: "active:opacity-70",
                 style: { padding: "5px 14px", borderRadius: 999, background: COPPER, color: "#FFF8E9", fontFamily: F_BODY, fontSize: fs(12) } }, "写这一段"))))) : null,
       // 番外像剧情一样一句一句播（她 2026-10-27）：背景用番外插图，没画就用卡面；老的整段番外按段落拆成旁白
       // 「⋯」那一单：重画、改卡面描述、动起来、画别的面、重写整张
@@ -810,6 +821,10 @@
   const TIME_ZH = { before: "认识你之前", early: "刚认识那阵子", later1: "一年后", laterN: "几年后" };
   function StampBookApp(props) {
     const t = useTheme();
+    // 卡册分批画（她 2026-12-03 起分批；2026-12-05「100 吧，然后可以按钮试试」）：先画 100，底下一颗按钮再摆 100——
+    //   原来滑到底自动接着摆，滑得多了照样越攒越多；换筛选就回到头 100 张
+    const ALBUM_PG = 100;
+    const [pgN, setPgN] = useState(ALBUM_PG);
     const { characters, onBack, onWrite, onDraw, toast, meName } = props;
     const [st, setSt] = useState(() => C().load());
     // 从聊天里点「接受，开打」「再打一把」进来：直接开对局页，带着对手和彩头
@@ -825,6 +840,7 @@
     const [albumChar, setAlbumChar] = useState("all");
     const [albumRar, setAlbumRar] = useState("all");
     const [albumTheme, setAlbumTheme] = useState("all");   // 主题：日常 / 生日 / 你的生日 / IF 各主题
+    useEffect(() => { setPgN(ALBUM_PG); }, [albumChar, albumRar, albumTheme]);   // 换筛选：回到头 100 张
     const [albumPick, setAlbumPick] = useState("");        // 正弹着哪一个下拉：who / rar / theme
     const [week, setWeek] = useState(false);
     const [wkOpen, setWkOpen] = useState("");   // 「他的一周」里展开了哪一天的其他几张   // 他的一周：同一个人写好的 R 每攒够七张，按时间排成一页（第几周）   // 全部 / SSR / SR / R / bad（没写好）
@@ -918,7 +934,7 @@
           if (fresh.length && Math.random() < 0.8) cid = fresh[Math.floor(Math.random() * fresh.length)];
         }
         const card = { id: uid(), ts: now + i, rarity: rar, charId: cid, lv: 1, pool: bd ? bdPool : pool === "char" ? "char" : lim ? "limited" : "mix",
-          kind: bd ? bdPool : pool === "mix" ? "daily" : "if", writing: true, writingTs: now, unread: true };
+          kind: bd ? bdPool : pool === "mix" ? "daily" : "if", writing: !opt.holdWrite, writingTs: now, unread: true };
         if (pool === "char") Object.assign(card, { theme: charTheme.trim().slice(0, 40), themeLine: charThemeLine.slice(0, 200), ifMode }, charTime !== "now" ? Object.assign({ timeAt: charTime }, charTime === "custom" ? { timeText: charTimeText.slice(0, 40) } : {}) : {}, !charTheme.trim() ? { kind: "time" } : {});
         if (bd) Object.assign(card, { bdDay: bd.win.day }, bd.mine ? { maskId: bd.maskId } : {}, bd.anniv ? { annivId: bd.anniv.id, annivName: bd.anniv.name, annivN: bd.anniv.n } : {});
         if (lim) Object.assign(card, { theme: lim.name, themeLine: lim.line, themeLook: lim.look || "", limited: lim.id, series: lim.series || lim.id, limYear: new Date(Date.parse(lim.from)).getFullYear(), ifMode });
@@ -935,7 +951,8 @@
         cards.filter(c => c.dupe && c.dupeOf).forEach(c => props.onExtra && props.onExtra(c.dupeOf)); }
       // 动画放着的时候就开始写；挑了「抽到就画」的，写完接着画
       // 「抽完再写」开着：先空着，标一下是攒着的（卡册那颗键就说「一起写」不说「重写」）
-      if (fresh.length && opt.holdWrite) { const ids = new Set(fresh.map(c => c.id)); const s2 = C().load(); s2.cards = s2.cards.map(c => ids.has(c.id) ? Object.assign({}, c, { held: true }) : c); C().save(s2); setSt(s2); toast("先不写，抽完回卡册点「一起写」"); }
+      //   writing 也落掉（她 2026-12-04「开了抽完再写为啥还是直接就开写」）：新卡带着 writing 生下来，攒着的卡面上三分钟里都显示「在写」
+      if (fresh.length && opt.holdWrite) { const ids = new Set(fresh.map(c => c.id)); const s2 = C().load(); s2.cards = s2.cards.map(c => ids.has(c.id) ? Object.assign({}, c, { held: true, writing: false }) : c); C().save(s2); setSt(s2); toast("先不写，抽完回卡册点「一起写」"); }
       else if (fresh.length) Promise.resolve(onWrite(fresh)).then(() => {
         if (!opt.autoDraw) return;
         fresh.reduce((p, c) => p.then(() => onDraw(c.id)), Promise.resolve());
@@ -1257,7 +1274,7 @@
           return bad.length ? h("button", { "data-wk": "stamprewriteall", onClick: () => { onWrite(bad); toast((held === bad.length ? "在写 " : "在重写 ") + bad.length + " 张"); }, className: "w-full active:opacity-70",
             style: { marginTop: 12, minHeight: 40, borderRadius: 10, border: "1px dashed #b23a2e", color: "#b23a2e", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, held === bad.length ? "攒了 " + bad.length + " 张还没写 · 一起写" : "有 " + bad.length + " 张没写好 · 一起" + (held ? "写" : "重写")) : null; })(),
         album.length ? h("div", { "data-wk": "stampalbum", className: "grid", style: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 14, justifyItems: "center" } },
-          album.map(c => { const ch = albumChar === "all" ? charOf(c.charId) : null;   // 「全部」时每枚下面写是谁的
+          album.slice(0, pgN).map(c => { const ch = albumChar === "all" ? charOf(c.charId) : null;   // 「全部」时每枚下面写是谁的
             return h("div", { key: c.id, className: "flex flex-col items-center", style: { gap: 3, minWidth: 0 } }, h("div", Object.assign({}, meltSel == null && reSel == null ? imgPick.press(c.id) : null, { style: Object.assign({}, meltSel == null && reSel == null ? imgPick.press(c.id).style : null, { position: "relative", opacity: (meltSel != null && !C().meltable(c)) || (reSel != null && !reOk(c)) ? .35 : 1 }) }), h(ImgPickMark, { pick: imgPick, id: c.id }), h(StampFace, { t, card: c, size: 88, onClick: imgPick.click(c.id, () => { if (reSel != null) { if (!reOk(c)) return; setReAllArm(false); return setReSel(s0 => s0.includes(c.id) ? s0.filter(x => x !== c.id) : s0.concat([c.id])); } if (meltSel == null) return setOpen(c.id); if (!C().meltable(c)) return; setMeltArm(false); setMeltSel(s0 => s0.includes(c.id) ? s0.filter(x => x !== c.id) : s0.concat([c.id])); }) }),
                 meltSel != null && meltSel.includes(c.id) ? h("span", { "data-wk": "stampmeltpick", style: { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 30, height: 30, borderRadius: 999, background: "rgba(178,58,46,.9)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, pointerEvents: "none" } }, "✓") : null,
                 reSel != null && reSel.includes(c.id) ? h("span", { "data-wk": "stamprepick", style: { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 30, height: 30, borderRadius: 999, background: "rgba(40,92,75,.9)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, pointerEvents: "none" } }, "✓") : null,
@@ -1271,7 +1288,9 @@
               (() => { const cp = C().CAP[c.rarity] || 30, all = Math.round(cp / 10), on = Math.min(all, Math.floor((c.lv || 1) / 10));
                 return h("div", { "data-wk": "stampstarsmini", style: { fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".1em", color: "#285C4B", lineHeight: 1 } }, Array.from({ length: all }, (_, k) => k < on ? "★" : "☆").join("")); })(),
               h("div", { "data-wk": "stampwho", style: { maxWidth: 92, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "rgba(47,42,34,.62)" } },
-                [ch ? (ch.remark || ch.name) : "", c.kind === "if" ? (c.theme || "IF") : c.kind === "bday" ? "生日" : c.kind === "mybday" ? "你的生日" : c.kind === "anniv" ? "纪念日" : c.kind === "time" ? (c.timeText || TIME_ZH[c.timeAt] || "别的时间") : "日常"].filter(Boolean).join(" · "))); }))
+                [ch ? (ch.remark || ch.name) : "", c.kind === "if" ? (c.theme || "IF") : c.kind === "bday" ? "生日" : c.kind === "mybday" ? "你的生日" : c.kind === "anniv" ? "纪念日" : c.kind === "time" ? (c.timeText || TIME_ZH[c.timeAt] || "别的时间") : "日常"].filter(Boolean).join(" · "))); }), album.length > pgN ? h("button", { key: "more", "data-wk": "stampalbummore", onClick: () => setPgN(n => n + ALBUM_PG), className: "active:opacity-60",
+            style: { gridColumn: "1 / -1", justifySelf: "stretch", margin: "6px 0 4px", padding: "11px 0", borderRadius: 12, border: "1px dashed rgba(47,42,34,.25)", background: "transparent", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "rgba(47,42,34,.6)" } },
+            "再摆 " + Math.min(ALBUM_PG, album.length - pgN) + " 张（还有 " + (album.length - pgN) + " 张）") : null)
           : h("div", { style: { padding: "48px 0", textAlign: "center", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "还没有邮票，去寄一封")),
       week ? (() => { const ch = charOf(albumChar); const all = byChar.filter(c => c.rarity === "R" && c.text).sort((x, y) => (x.ts || 0) - (y.ts || 0));
         const ds = weekDays(st, albumChar), weeks = Math.ceil(ds.length / 7), wk = Math.min(weeks, Math.max(1, Number(week) || 1));

@@ -30,11 +30,12 @@
     const commit = next => { SP.save(next); setPresets(next); };
     const patchCur = patch => { if (!cur) return; commit(presets.map(p => p.id === cur.id ? Object.assign({}, p, patch) : p)); };
 
+    // 一条预设的形状在 StylePresets.newPreset 那一处（它自己存盘，id 和 ts 也在那儿给），
+    //   这儿只跟着把界面刷到最新——小窝导入的文风也走同一处。
     const addPreset = (seed) => {
-      const p = Object.assign({ id: rid2("sp_"), name: "新预设", mods: [], free: "", freePos: "after", ts: Date.now() }, seed || {});
-      commit(presets.concat([p])); setCurId(p.id); return p;
+      const p = SP.newPreset(seed); setPresets(SP.list()); setCurId(p.id); return p;
     };
-    const dupPreset = () => { if (!cur) return; const p = Object.assign({}, cur, { id: rid2("sp_"), name: cur.name + " 副本", ts: Date.now() }); commit(presets.concat([p])); setCurId(p.id); };
+    const dupPreset = () => { if (!cur) return; const p = SP.newPreset(Object.assign({}, cur, { name: cur.name + " 副本" })); setPresets(SP.list()); setCurId(p.id); };
     const delPreset = () => {
       if (!cur) return;
       const id = cur.id;

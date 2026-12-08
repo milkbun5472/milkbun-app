@@ -1,6 +1,6 @@
-import './home-hobbies.js?v=fg-3eddbf35d67785d1';
-import {rounded,arch} from './home-shapes.mjs?v=fg-3eddbf35d67785d1';
-import {WORK_CHAIR} from './work-contacts.mjs?v=fg-3eddbf35d67785d1';
+import './home-hobbies.js?v=fg-b9e0b36793432f20';
+import {rounded,arch} from './home-shapes.mjs?v=fg-b9e0b36793432f20';
+import {WORK_CHAIR} from './work-contacts.mjs?v=fg-b9e0b36793432f20';
 const F=.08;
 export function createHomeHobbyFurniture(k,a,p,g){
  if(!globalThis.CharDayHomeHobbies.activities[a.hobby])return false;

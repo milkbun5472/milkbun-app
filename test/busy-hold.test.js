@@ -35,7 +35,7 @@ test("让TA回复：拦下就只落她的话；再按一次就当场回；忙完
 });
 
 test("通话跟线上一类：打不通落未接卡，拨号键和回拨都过同一道闸", () => {
-  const c = cut(app, "const callCharGated = (activeChar, m) => {", "const busyRelease = cid =>");
+  const c = cut(app, "const callCharGated = (activeChar, m, via) => {", "const busyRelease = cid =>");
   assert.match(c, /answered: "missed", busyMissed: bg\.held\.title/);
   assert.match(app, /onStartCall: m => callCharGated\(activeChar, m\),/);
   assert.match(app, /onCallBack: m => callCharGated\(activeChar, m\.mode\),/);

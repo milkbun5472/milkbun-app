@@ -66,6 +66,71 @@
       return await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("没存下来")), "image/jpeg", 0.92));
     } finally { URL.revokeObjectURL(u); }
   }
+  // ── 撕拉片（她 2026-12-06「相机是不是可以加一个撕拉片」→「就留在相机里，做吧」）──
+  //   拍好的那张变成一张盖着的相纸：倒计时走着，从右边往左拖就是撕。撕早了偏白偏淡偏冷，撕晚了偏暗偏浓偏暖，大约 12 秒最好。
+  //   撕开得两张：正片（白边、一头糊着显影剂的毛边、随机拉痕和漏光）＋负片（反色发暗的棕黑底、四周一圈奶黄色药水糊边）。
+  //   全在本机画布上做，不花调用；每张的毛边、拉痕、漏光现掷，不重样
+  const PEEL_BEST = 12;
+  const rnd = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  // 一圈抖动的边：沿矩形四条边走，每一步往里外随机偏一点；heavy 那一边（药水推开的那头）抖得更狠
+  function raggedPath(ctx, x, y, w, hh, amp, R, heavy) {
+    const pts = [], step = Math.max(6, Math.round(Math.min(w, hh) / 60));
+    const off = side => (R() - 0.5) * amp * (side === heavy ? 4 : 1);
+    for (let i = 0; i <= w; i += step) pts.push([x + i, y + off("t")]);
+    for (let i = 0; i <= hh; i += step) pts.push([x + w + off("r"), y + i]);
+    for (let i = w; i >= 0; i -= step) pts.push([x + i, y + hh + off("b")]);
+    for (let i = hh; i >= 0; i -= step) pts.push([x + off("l"), y + i]);
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+  }
+  async function peelApart(blob, sec) {
+    const u = URL.createObjectURL(blob); try {
+      const im = await loadImg(u); if (!im) throw new Error("这张读不出来");
+      const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.round(im.naturalWidth * k), hh = Math.round(im.naturalHeight * k);
+      const R = rnd(Math.floor(Math.random() * 2147483646) + 1);
+      const e = Math.max(-1, Math.min(1, (sec - PEEL_BEST) / PEEL_BEST));   // <0 撕早了，>0 撕晚了
+      const look = e < 0 ? "brightness(" + (1 + 0.28 * -e) + ") contrast(" + (1 - 0.3 * -e) + ") saturate(" + (1 - 0.45 * -e) + ") hue-rotate(" + Math.round(-12 * -e) + "deg)"
+        : "brightness(" + (1 - 0.3 * e) + ") contrast(" + (1 + 0.25 * e) + ") saturate(" + (1 + 0.2 * e) + ") sepia(" + (0.08 + 0.22 * e).toFixed(2) + ")";
+      const m = Math.round(w * 0.05), heavy = ["t", "b", "l", "r"][Math.floor(R() * 4)], W = w + m * 2, H = hh + m * 2;
+      // 底片：先把成色调好
+      const base = document.createElement("canvas"); base.width = w; base.height = hh;
+      const bx = base.getContext("2d"); bx.drawImage(im, 0, 0, w, hh); pixelFilter(bx, w, hh, look + " sepia(0.06)");
+      // ── 正片 ──
+      const pos = document.createElement("canvas"); pos.width = W; pos.height = H; const px = pos.getContext("2d");
+      px.fillStyle = "#f6f3ec"; px.fillRect(0, 0, W, H);
+      px.save(); raggedPath(px, m, m, w, hh, m * 0.18, R, heavy); px.clip(); px.drawImage(base, m, m);
+      // 漏光：随机一角一团暖光
+      const lx = m + (R() < 0.5 ? 0 : w), ly = m + R() * hh, lg = px.createRadialGradient(lx, ly, 0, lx, ly, w * (0.35 + R() * 0.3));
+      lg.addColorStop(0, "rgba(255,140,60," + (0.22 + R() * 0.2).toFixed(2) + ")"); lg.addColorStop(1, "rgba(255,140,60,0)");
+      px.globalCompositeOperation = "lighter"; px.fillStyle = lg; px.fillRect(m, m, w, hh);
+      // 拉痕：几道顺着撕的方向的细亮线
+      px.globalCompositeOperation = "source-over";
+      const vert = heavy === "t" || heavy === "b";
+      for (let i = 0, n = 2 + Math.floor(R() * 5); i < n; i++) { px.fillStyle = "rgba(255,255,255," + (0.08 + R() * 0.18).toFixed(2) + ")";
+        if (vert) px.fillRect(m + R() * w, m, 1 + R() * 2, hh); else px.fillRect(m, m + R() * hh, w, 1 + R() * 2); }
+      px.restore();
+      // 药水推开的那一头：一溜深棕黑的糊边，往画面里渗一点
+      px.fillStyle = "rgba(28,20,14,.92)";
+      for (let i = 0, n = 26 + Math.floor(R() * 20); i < n; i++) { const t = R(), d = m * (0.2 + R() * 1.3), r = m * (0.15 + R() * 0.5);
+        const cx = heavy === "l" ? m + d * 0.4 : heavy === "r" ? m + w - d * 0.4 : m + t * w, cy = heavy === "t" ? m + d * 0.4 : heavy === "b" ? m + hh - d * 0.4 : m + t * hh;
+        const side = heavy === "l" || heavy === "r"; px.beginPath(); px.ellipse(cx, cy, side ? r : r * 2.2, side ? r * 2.2 : r, 0, 0, Math.PI * 2); px.fill(); }
+      // ── 负片 ──
+      const neg = document.createElement("canvas"); neg.width = W; neg.height = H; const nx = neg.getContext("2d");
+      nx.fillStyle = "#14100c"; nx.fillRect(0, 0, W, H);
+      const nb = document.createElement("canvas"); nb.width = w; nb.height = hh; const nbx = nb.getContext("2d"); nbx.drawImage(base, 0, 0);
+      const id = nbx.getImageData(0, 0, w, hh), d = id.data;
+      for (let i = 0; i < d.length; i += 4) { const l = 255 - (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]);
+        d[i] = Math.min(255, l * 0.42 + 18); d[i + 1] = Math.min(255, l * 0.34 + 12); d[i + 2] = Math.min(255, l * 0.26 + 8); }
+      nbx.putImageData(id, 0, 0);
+      nx.save(); raggedPath(nx, m, m, w, hh, m * 0.22, R, heavy); nx.clip(); nx.drawImage(nb, m, m); nx.restore();
+      // 四周一圈奶黄色的显影剂糊边，推开的那头最厚
+      for (let i = 0, n = 70 + Math.floor(R() * 40); i < n; i++) { const side = R() < 0.45 ? heavy : ["t", "b", "l", "r"][Math.floor(R() * 4)], t = R(), r = m * (0.12 + R() * (side === heavy ? 0.7 : 0.3));
+        const cx = side === "l" ? m * R() : side === "r" ? W - m * R() : t * W, cy = side === "t" ? m * R() : side === "b" ? H - m * R() : t * H;
+        nx.fillStyle = "rgba(" + (200 + Math.floor(R() * 30)) + "," + (176 + Math.floor(R() * 30)) + "," + (120 + Math.floor(R() * 30)) + "," + (0.5 + R() * 0.45).toFixed(2) + ")";
+        nx.beginPath(); nx.ellipse(cx, cy, r * (1 + R()), r, R() * Math.PI, 0, Math.PI * 2); nx.fill(); }
+      const out = cv => new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("没存下来")), "image/jpeg", 0.92));
+      return { pos: await out(pos), neg: await out(neg), e };
+    } finally { URL.revokeObjectURL(u); }
+  }
   // 穿什么（她 2026-11-26「跟情侣空间一样选衣柜或者生成一套新的」）：衣柜里挑几件拼一整套（跟照相馆那排一个用法），或者「配一套新的」——配好挂进TA衣柜、顺手挑上
   function OutfitPick({ name, sets, picked, onToggle, onClear, onGen, busy, dark }) {
     const ink = dark ? "#fff" : "#2b2230", sub = dark ? "rgba(255,255,255,.55)" : "#9a8592", PINK = "#ff5f9e";
@@ -272,6 +337,32 @@
     ctx.restore();
   }
 
+  function PeelView({ peel, setPeel, onDone, url }) {
+    const [, tick] = useState(0);
+    useEffect(() => { const t = setInterval(() => tick(x => x + 1), 250); return () => clearInterval(t); }, []);
+    const boxRef = useRef(null), startX = useRef(null);
+    const sec = Math.round((Date.now() - peel.t0) / 1000), W = boxRef.current ? boxRef.current.clientWidth : 300;
+    const ratio = Math.max(0, Math.min(1, peel.dx / Math.max(1, W)));
+    const down = e => { if (peel.busy) return; startX.current = (e.touches ? e.touches[0] : e).clientX; };
+    const move = e => { if (startX.current == null || peel.busy) return; const x = (e.touches ? e.touches[0] : e).clientX; setPeel(p => p && Object.assign({}, p, { dx: Math.max(0, startX.current - x) })); };
+    const up = () => { if (startX.current == null) return; startX.current = null; if (ratio > 0.55) onDone(Math.max(1, sec)); else setPeel(p => p && Object.assign({}, p, { dx: 0 })); };
+    const hint = sec < PEEL_BEST - 4 ? "还早，现在撕会偏淡" : sec <= PEEL_BEST + 4 ? "差不多了，可以撕" : "有点久了，再等会更暗";
+    return h("div", { "data-wk": "campage", "data-part": "peel", className: "h-full", style: { position: "relative", background: "radial-gradient(120% 70% at 50% 0%, #3a2433 0%, #17121a 60%)", display: "flex", flexDirection: "column", userSelect: "none" } },
+      h("div", { style: { paddingTop: safeTop(8), paddingLeft: 12, paddingRight: 12, display: "flex", alignItems: "center" } },
+        h("button", { "data-wk": "cambtn", "data-part": "peelback", onClick: () => setPeel(null), style: { border: "none", background: "transparent", color: "rgba(255,255,255,.8)", fontSize: FS(13), padding: "8px 4px" } }, "不撕了"),
+        h("div", { style: { flex: 1, textAlign: "center", color: "rgba(255,255,255,.8)", fontSize: FS(13.5), letterSpacing: ".18em" } }, "显影中"), h("div", { style: { width: 50 } })),
+      h("div", { style: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "14px 26px", gap: 18 } },
+        h("div", { "data-wk": "campeeltimer", style: { color: "#fff", fontSize: FS(40), fontWeight: 300, fontVariantNumeric: "tabular-nums", letterSpacing: ".05em" } }, sec + "″"),
+        h("div", { style: { color: "rgba(255,255,255,.6)", fontSize: FS(12.5) } }, peel.busy ? "在撕…" : hint + " · 从右往左拖到底就撕开"),
+        h("div", { ref: boxRef, "data-wk": "campeelcard", onTouchStart: down, onTouchMove: move, onTouchEnd: up, onMouseDown: down, onMouseMove: move, onMouseUp: up, onMouseLeave: up,
+          style: { position: "relative", width: "100%", maxWidth: 340, aspectRatio: "4 / 5", borderRadius: 4, overflow: "hidden", boxShadow: "0 24px 50px -20px rgba(0,0,0,.8)", touchAction: "none", background: "#f6f3ec" } },
+          // 底下那层：撕开时露出来的正片（还没上色，只是一个灰影）
+          h("img", { src: url, alt: "", style: { position: "absolute", inset: 12, width: "calc(100% - 24px)", height: "calc(100% - 24px)", objectFit: "cover", filter: "grayscale(.6) brightness(1.2) contrast(.7)", opacity: .8 } }),
+          // 盖着的那层黑纸：跟着手指往左走
+          h("div", { style: { position: "absolute", inset: 0, transform: "translateX(" + (-ratio * 100) + "%)", transition: startX.current == null ? "transform .25s" : "none",
+            background: "linear-gradient(90deg,#1c1714,#2a221d 70%,#3a2f27)", display: "flex", alignItems: "center", justifyContent: "flex-end" } },
+            h("div", { style: { width: 22, height: "38%", marginRight: -2, borderRadius: "6px 0 0 6px", background: "#e9e1d2", boxShadow: "-2px 0 6px rgba(0,0,0,.4)" } })))));
+  }
   function CameraApp(props) {
     const chars = props.characters || [];
     const people = [{ id: "me", name: props.meName || "我", avatarImage: props.meAvatar || "" }].concat(chars);
@@ -283,6 +374,7 @@
     const [adj, setAdj] = useState(ADJ0);
     const [panel, setPanel] = useState("");       // "people" | "filter" | ""
     const [shot, setShot] = useState(null);       // {url, blob}
+    const [peel, setPeel] = useState(null);       // 撕拉片正在显影：{ t0, dx, busy }
     const [busy, setBusy] = useState(false);
     // 全身／半身、挑的衣服（她 2026-11-26）：写真合照和抠图人各一份景别；衣服按人记，两处共用
     const [genFrame, setGenFrame] = useState("");
@@ -297,8 +389,12 @@
     const [talkView, setTalkView] = useState(false);
     const logTalk = (pid, lines) => setTalkLog(l => { const n = l.concat([{ pid, lines, ts: Date.now() }]).slice(-200); try { if (typeof saveJSON === "function") saveJSON("x_camTalkLog", n); } catch (e) {} return n; });
     // 模式转盘（真相机快门上面那一排「照片·人像·视频」）：实景＝镜头叠人；生图＝挑人写一句画面，让生图画一张
+    const PLAY_TABS = [["all", "万象"], ["out", "行旅"], ["stage", "粉墨"], ["shoot", "华章"]];   // 名字她 2026-12-04 挑的：包罗万象、行旅图、粉墨登场、华章
+    const PLAY_GROUP = { trip: "out", drift: "out", worlds: "out", paint: "out", book: "out", hunt: "out", food: "out", work: "out", opera: "stage", award: "stage", shoot: "shoot", movie: "stage", tour: "stage", show: "stage", cos: "stage", ball: "stage", ad: "shoot", fashion: "shoot", cal: "shoot" };
     const [mode, setMode] = useState("hub");   // hub＝首页那几块入口（她 2026-11-26「像美图秀秀那样分开」）
     const [colTpl, setColTpl] = useState("booth");
+    // 玩一玩分几格（她 2026-12-04「玩法越来越多 很难往下翻」→「搞个横tab」）：长得像相机快门上那排模式，选中的居中、字大、顶上一个点
+    const [playTab, setPlayTab] = useState("all");
     const hubFileRef = useRef(null);
     const [genIds, setGenIds] = useState([]);
     const [genWho, setGenWho] = useState("other");
@@ -568,6 +664,19 @@
       h("div", { style: { borderRadius: "50%", padding: 1.5, background: "rgba(20,16,22,.9)" } }, typeof Avatar === "function" ? h(Avatar, { character: p, size }) : null));
     const selSt = stickers.find(s => s.id === sel);
 
+    // 撕拉片：盖着的相纸＋倒计时，往左拖到底就撕开
+    const peelDone = async sec => {
+      if (!shot) return; setPeel(p => p && Object.assign({}, p, { busy: true }));
+      try { const r = await peelApart(shot.blob, sec);
+        const pk = await toRoll(r.pos, "拍的", shot.pids || [], ""), nk = await toRoll(r.neg, "拍的", shot.pids || [], "");
+        setLook(null); setPeel(null);
+        setShot({ url: URL.createObjectURL(r.pos), blob: r.pos, k: pk, pids: shot.pids || [], gen: false, fromRoll: false,
+          peeled: { pos: r.pos, neg: r.neg, side: "pos", e: r.e, sec, nk } });
+      } catch (e) { setPeel(null); props.toast && props.toast("没撕开：" + String(e && e.message || e).slice(0, 60)); }
+    };
+    const flipPeel = () => { if (!shot || !shot.peeled) return; const side = shot.peeled.side === "pos" ? "neg" : "pos", b = shot.peeled[side];
+      setShot(Object.assign({}, shot, { url: URL.createObjectURL(b), blob: b, peeled: Object.assign({}, shot.peeled, { side }) })); };
+    if (shot && peel) return h(PeelView, { peel, setPeel, onDone: peelDone, url: shot.url });
     if (shot) {
       // 成片：照片放在一张白边相纸上，底下一排；「存到手机」是那颗粉橙的
       const big = (label, onClick, part, primary) => h("button", { "data-wk": "cambtn", "data-part": part, onClick,
@@ -596,6 +705,8 @@
           h("div", { "data-wk": "camresultframe", style: { background: "#fbfaf7", padding: 8, paddingBottom: cap ? 6 : 26, borderRadius: 6, boxShadow: "0 24px 50px -20px rgba(0,0,0,.8)", maxWidth: "100%", maxHeight: "100%", display: "flex", flexDirection: "column", alignItems: "center" } },
             h("img", { "data-wk": "camresult", src: shot.url, style: { maxWidth: "100%", maxHeight: "calc(100vh - " + (lookRow ? 400 : 260) + "px)", objectFit: "contain", display: "block", borderRadius: 2 } }),
             cap ? h("div", { "data-wk": "camcaption", style: { fontFamily: HAND, fontSize: FS(20), color: "#3a3340", textAlign: "center", padding: "8px 6px 4px", lineHeight: 1.2, maxWidth: "100%" } }, cap) : null)),
+        shot.peeled ? h("div", { "data-wk": "campeelnote", style: { textAlign: "center", color: "rgba(255,255,255,.6)", fontSize: FS(12), margin: "0 18px 8px" } },
+          (shot.peeled.side === "pos" ? "正片" : "负片") + " · 显影 " + shot.peeled.sec + " 秒撕的" + (shot.peeled.e < -0.35 ? "，撕早了，偏淡偏冷" : shot.peeled.e > 0.35 ? "，撕晚了，偏暗偏浓" : "，正好")) : null,
         shot.prompt ? h("div", { "data-wk": "camprompt", style: { margin: "0 18px 8px", color: "rgba(255,255,255,.82)", fontSize: FS(12), lineHeight: 1.6, display: "flex", gap: 10, alignItems: "flex-start" } },
           h("div", { style: { flex: 1, minWidth: 0, maxHeight: 64, overflowY: "auto", whiteSpace: "pre-wrap" } }, h("span", { style: { opacity: .55, marginRight: 6 } }, "画面"), shot.prompt),
           h("button", { "data-wk": "cambtn", "data-part": "copyprompt", onClick: () => { try { navigator.clipboard.writeText(shot.prompt); props.toast && props.toast("复制好了"); } catch (e) {} }, style: { flexShrink: 0, border: "none", background: "transparent", color: "#fff", fontSize: FS(12), padding: 0, opacity: .85 } }, "复制"),
@@ -604,6 +715,7 @@
         h("div", { style: { display: "flex", gap: 10, padding: "6px 18px 16px", paddingBottom: "calc(16px + " + COMPOSER_PAD_BOTTOM + ")" } },
           shot.fromRoll ? big("删除", delRoll, "delshot") : shot.gen ? big(genBusy ? "在画…" : "再画一张", () => { if (!genBusy) { setShot(null); runGen(); } }, "regen") : big("重拍", () => setShot(null), "retake"),
           shot.gen && !shot.fromRoll ? big("加滤镜·贴人", genToEdit, "edit") : null,
+          shot.peeled ? big(shot.peeled.side === "pos" ? "看负片" : "看正片", flipPeel, "peelflip") : big("撕拉片", () => { setLook(null); setPeel({ t0: Date.now(), dx: 0 }); }, "peel"),
           big("存到手机", save, "save", true)));
     }
     // 拍过的那一块：首页是一排（前面一些＋「全部 N 张」），点进去是整页相册（群友 2026-11-28「像个小相册一样能多看一点、图大一点」）
@@ -641,7 +753,12 @@
         worlds: ["M12 3a9 9 0 100 18 9 9 0 100-18", "M3.5 9h17", "M3.5 15h17", "M12 3c-3 3-3 15 0 18", "M12 3c3 3 3 15 0 18"],
         drift: ["M3 8h18v11H3z", "M8 8l1.5-3h5L16 8", "M12 11a2.5 2.5 0 100 5 2.5 2.5 0 100-5", "M17.5 10.5h1"],
         tour: ["M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3z", "M6 11a6 6 0 0012 0", "M12 17v4", "M8.5 21h7"],
-        show: ["M4 7h16v11H4z", "M8 3l4 4 4-4", "M8 12h3", "M8 15h6", "M16 11.5h1"]
+        show: ["M4 7h16v11H4z", "M8 3l4 4 4-4", "M8 12h3", "M8 15h6", "M16 11.5h1"],
+        ad: ["M9 3h6v4H9z", "M7 7h10l1 4v9H6v-9z", "M9 14h6"],
+        fashion: ["M9 3l3 3 3-3", "M9 3L4 7l2 4 2-1v11h8V10l2 1 2-4-5-4"],
+        cal: ["M4 6h16v14H4z", "M4 10h16", "M8 3v5", "M16 3v5", "M8 14h2", "M14 14h2", "M8 17h2"],
+        paint: ["M4 4h16v16H4z", "M7 7h10v10H7z", "M7 15l3-3 2 2 2-3 3 4"],
+        book: ["M4 5c3-1 5-1 8 1v14c-3-2-5-2-8-1z", "M20 5c-3-1-5-1-8 1v14c3-2 5-2 8-1z"]
       };
       const goGen = (who, multi) => { setGenWho(who); setGenMulti(multi); if (!multi && genIds.length > 1) setGenIds(genIds.slice(0, 1)); switchMode("gen"); };
       return h("div", { "data-wk": "campage", "data-part": "hub", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg,#ffe3ee 0%,#fff6f9 38%,#fdfbfc 100%)", color: "#2b2230" } },
@@ -666,32 +783,69 @@
             ].map(([part, zh, g, ic, go]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: go, className: "active:opacity-70", style: { border: "none", background: "transparent", padding: "2px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#2b2230" } },
               h("span", { style: { width: 46, height: 46, borderRadius: 16, background: g, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 6px 14px -8px rgba(120,40,80,.6)" } }, ico(ic)),
               h("span", { style: { fontSize: FS(11.5), whiteSpace: "nowrap" } }, zh)))),
-          // 玩一玩：三张有自己颜色的横卡，跟进去那一页同一套色
-          (props.onTripCard || props.onMoviePlan || props.onWorldsPlan || props.onDriftShot || props.onTourPlan || props.onShowPlan) ? h("div", { style: { fontSize: FS(12), color: "#9a8592", letterSpacing: ".12em", margin: "20px 4px 8px" } }, "玩一玩") : null,
-          [props.onTripCard && ["trip", "旅行", "排几站，每到一站收一张明信片", "linear-gradient(135deg,#2f4a6d 0%,#6d86a6 100%)", I.trip, "#fff"],
-           props.onMoviePlan && ["movie", "电影", "主演一部片：海报、剧照、台词", "linear-gradient(135deg,#2b2030 0%,#5a3a4c 60%,#a8705a 100%)", I.movie, "#f4ede3"],
-           props.onWorldsPlan && ["worlds", "平行人生", "换个世界的TA，一张写真一封信", "linear-gradient(135deg,#7fb4ff 0%,#a98bff 60%,#e6a7f0 100%)", I.worlds, "#fff"],
-           props.onDriftShot && ["drift", "漂流相机", "一台胶片机在几个人手里传，拍完一起冲洗", "linear-gradient(135deg,#b8562a 0%,#e8873e 55%,#f2c46c 100%)", I.drift, "#fff"],
-           props.onTourPlan && ["tour", "巡演", "TA 当明星：台上一张，后台一张写给你", "#6e1a26", I.tour, "#fff"],
-           props.onShowPlan && ["show", "真人秀", "录一季综艺，题材自己挑：剧照、花字、弹幕", "linear-gradient(135deg,#ff5f9e 0%,#ff8f6b 55%,#ffc24b 100%)", I.show, "#fff"]
-          ].filter(Boolean).map(([part, zh, sub, g, ic, ink]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
-            style: { width: "100%", position: "relative", overflow: "hidden", border: "none", borderRadius: 22, padding: "16px 18px", marginBottom: 10, textAlign: "left", color: ink, background: g, boxShadow: "0 12px 26px -16px rgba(80,30,60,.6)", display: "flex", alignItems: "center", gap: 14 } },
-            h("div", { style: { position: "absolute", right: -20, top: -30, width: 110, height: 110, borderRadius: 55, background: "rgba(255,255,255,.12)" } }),
-            h("div", { style: { flex: 1, minWidth: 0, position: "relative" } },
-              h("div", { style: { fontSize: FS(17), fontWeight: 700, letterSpacing: ".06em" } }, zh),
-              h("div", { style: { fontSize: FS(11.5), opacity: .85, marginTop: 3 } }, sub)),
-            h("div", { style: { width: 48, height: 48, borderRadius: 16, background: "rgba(255,255,255,.2)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, position: "relative" } }, ico(ic)))),
+          // 玩一玩（她 2026-12-04「既然都取了古风名字 界面要不要重做一下」→ 宣纸签条那版「有点不搭」→「换成现代古风元素」）：
+          //   新中式——跟上面小工具同一张白卡；分类横排，选中那个套一道细线月洞门；玩法两列，淡笺纸底、横排宋体名字、右上一枚描边小印、右下同一个字的大淡水印
+          (() => {
+            const PLAYS = [props.onTripCard && ["trip", "旅行", "排几站，每到一站收一张明信片", "旅", "#e6ecf1"],
+              props.onMoviePlan && ["movie", "电影", "主演一部片：海报、剧照、台词", "影", "#ebe3e3"],
+              props.onWorldsPlan && ["worlds", "平行人生", "换个世界的TA，一张写真一封信", "世", "#e8e5f1"],
+              props.onDriftShot && ["drift", "漂流相机", "一台胶片机在几个人手里传，拍完一起冲洗", "漂", "#f1e6d8"],
+              props.onPaintPlan && ["paint", "进画", "掉进一幅幅名画里，每幅一种画风", "画", "#e6e3ee"],
+              props.onSeriesPlan && ["hunt", "寻物", "你写一张清单，他一样一样去找", "寻", "#e7ecf0"],
+              props.onSeriesPlan && ["food", "觅食", "一座城、一种吃的，一家一家吃过去", "食", "#f2e8de"],
+              props.onSeriesPlan && ["work", "打一天工", "每次一份不同的活儿，从上岗到下班", "工", "#e8ece2"],
+              props.onPaintPlan && ["book", "入书", "掉进一本书里，一章一章走", "书", "#eee5da"],
+              props.onTourPlan && ["tour", "巡演", "台上一张，后台一张写给你", "演", "#efdfde"],
+              props.onShowPlan && ["show", "真人秀", "录一季综艺：剧照、花字、弹幕", "秀", "#f3e3e8"],
+              props.onCosPlan && ["cos", "出 cos", "漫展或外景大片，你挑接下来发生什么", "扮", "#ece5f1"],
+              props.onBallPlan && ["ball", "舞会", "你是他的舞伴，每次一场不同的舞会", "舞", "#efe4e8"],
+              props.onSeriesPlan && ["opera", "戏班", "每次唱一出不同的戏，上妆到卸妆", "戏", "#f0e2e0"],
+              props.onSeriesPlan && ["award", "颁奖典礼", "入围了，拿没拿到揭晓前谁都不知道", "奖", "#efe9dc"],
+              props.onAdPlan && ["ad", "代言广告", "一季品牌广告大片", "言", "#e7e4e0"],
+              props.onFashionPlan && ["fashion", "时装周", "走台、后台、街拍、上杂志", "裳", "#f1e2e3"],
+              props.onCalPlan && ["cal", "月历写真", "十二个月的台历，一月一张", "历", "#e2e9ef"],
+              props.onSeriesPlan && ["shoot", "约拍", "每次一个摄影师，带着自己的风格来约", "约", "#e6e6ea"]].filter(Boolean);
+            if (!PLAYS.length) return null;
+            const INK = "#3b3330", ZHU = "#b5574a", SERIF = "'Songti SC','STSong','Noto Serif SC',serif";
+            const shown = PLAYS.filter(x => playTab === "all" || (PLAY_GROUP[x[0]] || "all") === playTab);
+            return h("div", { key: "play", "data-wk": "camplay", style: { margin: "20px 0 0", padding: "14px 12px 14px", borderRadius: 22, background: "#fff", boxShadow: "0 10px 26px -18px rgba(160,60,110,.5)", color: INK } },
+              h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4px" } },
+                h("div", { style: { fontSize: FS(15), fontWeight: 700, letterSpacing: ".2em", fontFamily: SERIF } }, "玩一玩"),
+                h("div", { "data-wk": "camplaytabs", style: { display: "flex", gap: 2 } },
+                  PLAY_TABS.map(([id, zh]) => { const on = playTab === id;
+                    // 月洞门：上圆下方的细线门框，选中的才有
+                    return h("button", { key: id, "data-wk": "camplaytab", "data-part": id, "data-on": on ? "1" : "0", onClick: () => setPlayTab(id), className: "active:opacity-70",
+                      style: { minWidth: 46, minHeight: 42, padding: "8px 8px 6px", border: on ? "1px solid rgba(181,87,74,.55)" : "1px solid transparent", borderRadius: "999px 999px 4px 4px", background: on ? "rgba(181,87,74,.06)" : "transparent", color: on ? ZHU : "rgba(59,51,48,.42)", fontSize: FS(on ? 14 : 13), fontWeight: on ? 700 : 400, letterSpacing: ".1em", fontFamily: SERIF } }, zh); }))),
+              h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 } },
+                shown.map(([part, zh, sub, ch, bg]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: () => switchMode(part), className: "active:opacity-80",
+                  style: { position: "relative", overflow: "hidden", minHeight: 104, padding: "14px 12px 12px", border: "none", borderRadius: 14, background: bg, color: INK, textAlign: "left", display: "flex", flexDirection: "column", justifyContent: "space-between" } },
+                  // 右下一个大淡水印字
+                  h("span", { "aria-hidden": "true", style: { position: "absolute", right: -6, bottom: -18, fontSize: FS(72), lineHeight: 1, fontFamily: SERIF, fontWeight: 700, color: "rgba(59,51,48,.07)", pointerEvents: "none" } }, ch),
+                  h("div", { style: { position: "relative", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 6 } },
+                    h("div", { style: { fontSize: FS(16.5), fontWeight: 700, letterSpacing: ".08em", fontFamily: SERIF } }, zh),
+                    // 描边小印
+                    h("span", { style: { flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", width: 22, height: 22, borderRadius: 3, border: "1.2px solid " + ZHU, color: ZHU, fontSize: FS(12), fontWeight: 700, fontFamily: SERIF } }, ch)),
+                  h("div", { style: { position: "relative", fontSize: FS(11), lineHeight: 1.55, color: "rgba(59,51,48,.6)", marginTop: 14, paddingRight: 18 } }, sub)))));
+          })(),
           roll.length ? rollSection(false) : null),
         h("input", { ref: hubFileRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; setBg(URL.createObjectURL(f)); setMode("live"); setPanel(""); } }));
     }
     // 拼贴、大头贴：借拼壁纸那个编辑器（collage.js），solo 不对着哪个人；这一趟拍的画的在胶卷里，也能从手机传
     // 旅行（她 2026-11-26）：整页交给 camera-trip.js
-    if (mode === "movie" && window.CameraMovie) return h(window.CameraMovie, { characters: chars, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onMoviePlan: props.onMoviePlan, onMoviePoster: props.onMoviePoster, onMovieScene: props.onMovieScene, onMoviePremiere: props.onMoviePremiere });
-    if (mode === "worlds" && window.CameraWorlds) return h(window.CameraWorlds, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onWorldsPlan: props.onWorldsPlan, onWorldCard: props.onWorldCard, onWorldMore: props.onWorldMore });
-    if (mode === "drift" && window.CameraDrift) return h(window.CameraDrift, { characters: chars, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onDriftShot: props.onDriftShot, onDriftReshoot: props.onDriftReshoot, onDriftDevelop: props.onDriftDevelop });
-    if (mode === "tour" && window.CameraTour) return h(window.CameraTour, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onTourPlan: props.onTourPlan, onTourStop: props.onTourStop, onTourReshoot: props.onTourReshoot, onTourFinale: props.onTourFinale });
-    if (mode === "show" && window.CameraShow) return h(window.CameraShow, { characters: chars, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onShowPlan: props.onShowPlan, onShowGenres: props.onShowGenres, onShowEp: props.onShowEp, onShowDraw: props.onShowDraw, onShowFinale: props.onShowFinale });
-    if (mode === "trip" && window.CameraTrip) return h(window.CameraTrip, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onTripPlan: props.onTripPlan, onTripCard: props.onTripCard, onTripMore: props.onTripMore });
+    if (mode === "movie" && window.CameraMovie) return h(window.CameraMovie, { characters: chars, onPlanOne: props.onPlanOne, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onMoviePlan: props.onMoviePlan, onMoviePoster: props.onMoviePoster, onMovieScene: props.onMovieScene, onMoviePremiere: props.onMoviePremiere });
+    if (mode === "worlds" && window.CameraWorlds) return h(window.CameraWorlds, { characters: chars, onPlanOne: props.onPlanOne, toast: props.toast, onBack: () => switchMode("hub"), onWorldsPlan: props.onWorldsPlan, onWorldCard: props.onWorldCard, onWorldMore: props.onWorldMore });
+    if (mode === "drift" && window.CameraDrift) return h(window.CameraDrift, { characters: chars, closetOf: props.closetOf, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onDriftShot: props.onDriftShot, onDriftReshoot: props.onDriftReshoot, onDriftDevelop: props.onDriftDevelop });
+    if (mode === "tour" && window.CameraTour) return h(window.CameraTour, { characters: chars, onPlanOne: props.onPlanOne, toast: props.toast, onBack: () => switchMode("hub"), onTourPlan: props.onTourPlan, onTourStop: props.onTourStop, onTourReshoot: props.onTourReshoot, onTourFinale: props.onTourFinale });
+    if (window.CameraSeries && window.CameraSeriesUI && window.CameraSeriesUI[mode]) return h(window.CameraSeries, { key: mode, kind: mode, characters: chars, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onSeriesPlan: props.onSeriesPlan, onSeriesShot: props.onSeriesShot, onSeriesReshoot: props.onSeriesReshoot, onSeriesWrap: props.onSeriesWrap });
+    if (mode === "ball" && window.CameraBall) return h(window.CameraBall, { characters: chars, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onBallPlan: props.onBallPlan, onBallShot: props.onBallShot, onBallReshoot: props.onBallReshoot, onBallWrap: props.onBallWrap });
+    if (mode === "cos" && window.CameraCos) return h(window.CameraCos, { characters: chars, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onCosPlan: props.onCosPlan, onCosShot: props.onCosShot, onCosReshoot: props.onCosReshoot, onCosWrap: props.onCosWrap });
+    if (mode === "book" && window.CameraBook) return h(window.CameraBook, { characters: chars, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onPaintPlan: props.onPaintPlan, onPaintRoom: props.onPaintRoom, onPaintReshoot: props.onPaintReshoot, onPaintWrap: props.onPaintWrap });
+    if (mode === "paint" && window.CameraPaint) return h(window.CameraPaint, { characters: chars, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onPaintPlan: props.onPaintPlan, onPaintRoom: props.onPaintRoom, onPaintReshoot: props.onPaintReshoot, onPaintWrap: props.onPaintWrap });
+    if (mode === "cal" && window.CameraCalendar) return h(window.CameraCalendar, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onCalPlan: props.onCalPlan, onCalMonth: props.onCalMonth, onCalReshoot: props.onCalReshoot });
+    if (mode === "fashion" && window.CameraFashion) return h(window.CameraFashion, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onFashionPlan: props.onFashionPlan, onFashionStage: props.onFashionStage, onFashionReshoot: props.onFashionReshoot });
+    if (mode === "ad" && window.CameraAd) return h(window.CameraAd, { characters: chars, toast: props.toast, onBack: () => switchMode("hub"), onAdPlan: props.onAdPlan, onAdShot: props.onAdShot, onAdReshoot: props.onAdReshoot, onAdWrap: props.onAdWrap });
+    if (mode === "show" && window.CameraShow) return h(window.CameraShow, { characters: chars, closetOf: props.closetOf, onPlanOne: props.onPlanOne, meName: props.meName, meAvatar: props.meAvatar, toast: props.toast, onBack: () => switchMode("hub"), onShowPlan: props.onShowPlan, onShowGenres: props.onShowGenres, onShowEp: props.onShowEp, onShowDraw: props.onShowDraw, onShowFinale: props.onShowFinale });
+    if (mode === "trip" && window.CameraTrip) return h(window.CameraTrip, { characters: chars, closetOf: props.closetOf, meName: props.meName, onPlanOne: props.onPlanOne, toast: props.toast, onBack: () => switchMode("hub"), onTripPlan: props.onTripPlan, onTripCard: props.onTripCard, onTripMore: props.onTripMore });
     if (mode === "collage" && window.Collage) return h(window.Collage.CollageMaker, { partner: { id: "camera", name: "拼贴" }, photos: roll, solo: true, startTpl: colTpl, key: colTpl,
       onBack: () => switchMode("hub"),
       onSave: async r => { if (r && r.mine && typeof saveFile === "function") await saveFile(new File([r.mine], "拼贴-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".jpg", { type: "image/jpeg" })); } });

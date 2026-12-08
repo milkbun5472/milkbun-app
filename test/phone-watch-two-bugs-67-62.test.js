@@ -63,7 +63,8 @@ test("两样记性各存各的：上一段那份给提示词，滚动那份给�
 
 test("她那条对话：一条消息都没聊过也得有，空的也得在那儿", () => {
   // 真聊天是从消息里长出来的：没消息就不 push（这是写的那一头，桩钉在它身上）
-  assert.match(app, /const direct = clean\(chatsRef\.current\[char\.id\]\);\n\s*if \(direct\.length\) \{/);
+  // 小房间那部手机读的是那间房的聊天（chatKey），主聊天那部还是 char.id
+  assert.match(app, /const direct = clean\(chatsRef\.current\[char\._roomId && window\.ChatRooms \? window\.ChatRooms\.chatKey\(char\._realId, char\._roomId\) : char\.id\]\);\n\s*if \(direct\.length\) \{/);
   // 推演出来的那条会被 meLike 那道闸滤掉——所以补的这一条不能靠模型给
   assert.match(phone, /const meRow = \{ id: "actual:private:" \+ char\.id, type: "private", name: userName\(profile\),/);
   // 补在 actual 里，不另开一条名单：下游（排序、liveThread、看他玩认名字）一个字都不用改

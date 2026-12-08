@@ -6,6 +6,9 @@ exports.streamFixture = (chunks, options = {}) => {
   // v89.115 起收流那一段抽成了公共的 pumpSSE（施工规则/one-public-mechanism）。
   // 照着【真的那一份】注进去，不另写一份桩——不然桩和代码会各自演化，测的就不是在跑的东西。
   const pump = src.slice(src.indexOf('async function pumpSSE('), src.indexOf('// ⚠️用量回显只许在这一处落库'));
+  // v90.74x 起 postOpenAI 问的是公共那一处 streamOk（流式当传输方式用）。同样照【真的那一份】
+  //   注进去；它底下的 routeCanStream 由这份桩回答——这个桩演的就是一台会吐 SSE 的 openai 口。
+  const okSrc = src.slice(src.indexOf('function streamOk('), src.indexOf('function routeCanStream('));
   let reads = 0, cancels = 0;
   const encoder = new TextEncoder();
   const reader = {
@@ -21,7 +24,8 @@ exports.streamFixture = (chunks, options = {}) => {
       temp=0.7, _mcpTools=null, viaProxy=null, reqTimeout=1000, p={apiKey:'fake'}, captureWirePayload=()=>{},
       // v74.873 起 postOpenAI 会问一句「这枪是不是走秋秋的礼物那条线」（engine.js giftHeaders）。
       //   这份桩只测流式收发，跟那条线无关，所以给个空的（施工规则/stub-from-the-writer）。
-      giftHeaders=()=>({});
+      giftHeaders=()=>({}), routeCanStream=()=>true;
+    ${okSrc}
     ${pump}
     ${code}; return postOpenAI(true);
   `)({ stream: true, streamSilenceMs: 30, ...options, ...opts }, async () => ({

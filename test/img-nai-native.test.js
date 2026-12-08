@@ -67,6 +67,11 @@ test("选了 NAI 原生就走它，不掉回别的门；设置里有这一项", 
   const e = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "engine.js"), "utf8");
   const i = e.indexOf("async function generateSelfieImage("), j = e.indexOf("const naiFetch = async", i);
   if (!(i > 0 && j > i)) throw new Error("抠不出 generateSelfieImage");
-  const f = e.slice(i, j), mod = f.indexOf("/moderation|content[_ ]?policy|safety|sexual|nsfw/i.test(m)"), site = f.indexOf("/参考照|锁脸|不收图片|image/i.test(m)");
+  const f = e.slice(i, j), mod = f.indexOf("/moderation|content[_ ]?policy|safety|sexual|nsfw/i.test(m)"), site = f.indexOf("/参考照|锁脸|不收图片|"), tmo = f.indexOf("/超时|timed? ?out|timeout");
   if (!(mod > 0 && site > mod)) throw new Error("审核拦截要先认出来，排在「站子不收图」之前");
+  // 超时也要排在前面（她 2026-12-04：超时失败也说没带脸）；「不收图」那条不再见 image 就认
+  if (!(tmo > 0 && site > tmo)) throw new Error("超时要先认出来，排在「站子不收图」之前");
+  const reSrc = f.slice(site, f.indexOf(".test(m)", site)), re = new Function("return " + reSrc)();
+  for (const ok of ["image input is not supported", "This model does not support image input", "invalid image_url"]) if (!re.test(ok)) throw new Error("该认成不收图：" + ok);
+  for (const no of ["image generation timed out", "POST /v1/images/edits 400 bad request: prompt too long"]) if (re.test(no)) throw new Error("不该认成不收图：" + no);
 }

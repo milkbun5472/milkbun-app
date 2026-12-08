@@ -1,0 +1,12 @@
+import fs from "fs"; import assert from "assert";
+const a = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const i = a.indexOf("  const forumCharNamed = "), src = a.slice(i, a.indexOf("\n  };\n", i) + 5).replace("const forumCharNamed =", "return");
+const f = new Function("forumInWorld", "charForumMeta", src)(() => true, c => ({ altName: c.alt }));
+const pool = [{ id: "q", name: "齐周", alt: "小狗巡逻日记" }, { id: "j", name: "江识", alt: "" }];
+assert.deepEqual(f(pool, "小狗巡逻日记").c.id, "q"); assert.equal(f(pool, "小狗巡逻日记").alt, true);
+assert.equal(f(pool, "齐周").alt, false); assert.equal(f(pool, "后退半步"), null);
+assert.equal((a.match(/forumCharNamed\(/g) || []).length, 1, "四处出楼认人都收进 forumSpeaker 那一口");
+assert.equal((a.match(/_[cr]n\.alt \? "alt"/g) || []).length, 1, "认出是小号就照小号身份落（forumSpeaker 一处）");
+console.log("ok forum-alt-name-attrib");
+assert.match(a, /if \(fl && String\(fl\.authorId \|\| ""\) === String\(cc\.id\)\) return asOwner\(\);/, "层主在自己那层回嘴（大号小号都算）：认成同一个人");
+assert.match(a, /层主在自己这层的楼中楼里回别人时，那条 reply 填/);

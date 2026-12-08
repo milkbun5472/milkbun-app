@@ -31,7 +31,7 @@ test("他拨过来、她接起来之后，由他先说第一句", () => {
 });
 
 test("她自己拨出去的那一路不变——那本来就该她先开口", () => {
-  const i = A.indexOf("const startCall = (participants, mode, groupId, caller, chatKey) => {");
+  const i = A.indexOf("const startCall = (participants, mode, groupId, caller, chatKey, via) => {");
   const blk = A.slice(i, A.indexOf("\n  };", i));
   assert.ok(blk.indexOf('caller !== "me"') > 0, "条件写反了就会变成她拨过去也由他先说");
   assert.match(blk, /caller: caller \|\| "me"/);

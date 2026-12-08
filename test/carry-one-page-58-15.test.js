@@ -41,9 +41,9 @@ test("整页只生成一次，不是五个嵌入块各触发一次", () => {
   assert.match(screens, /if \(embedded \|\| isGifts \|\| data\) return;/);
   const i = screens.indexOf("function CarryAll(props)");
   const seg = screens.slice(i, i + 5600);
-  assert.match(seg, /const empty = CARRY_SECTIONS\.filter\(x => !x\.gifts\)\.every\(x => !data\[x\.key\]\);/);
-  assert.match(seg, /if \(empty && !busyKey && typeof onGenAll === "function"\) onGenAll\(char\);/,
-    "整页该走一次调用那条（onGenAll），不是 onGen");
+  // 一栏都没有：整页一次（onGenAll）；只缺几栏（2026-12-05）才一栏栏补那几栏
+  assert.match(seg, /if \(miss\.length === CARRY_SECTIONS\.filter\(x => !x\.gifts\)\.length\) \{ if \(typeof onGenAll === "function"\) onGenAll\(char\); return; \}/,
+    "一栏都没有时整页该走一次调用那条（onGenAll），不是 onGen");
   // 右上角那个刷新也是整页一次
   assert.match(seg, /onClick: \(\) => onGenAll\(char\), disabled: !!busyKey, "aria-label": "全部重新翻一遍"/);
 });

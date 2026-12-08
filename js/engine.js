@@ -11,6 +11,22 @@ function streamLearned(p) { try { const a = typeof loadJSON === "function" ? loa
 function streamOffFor(p) { return !!(p && (p.streamMode === "off" || streamLearned(p))); }
 function streamLearnOff(p) { try { const a = (typeof loadJSON === "function" && loadJSON("x_noStream", [])) || []; const k = streamKey(p); if (Array.isArray(a) && a.indexOf(k) < 0 && typeof saveJSON === "function") saveJSON("x_noStream", a.concat([k]).slice(-50)); } catch (e) {} }
 function streamForget(p) { try { const a = (typeof loadJSON === "function" && loadJSON("x_noStream", [])) || []; if (typeof saveJSON === "function") saveJSON("x_noStream", (Array.isArray(a) ? a : []).filter(k => k !== streamKey(p))); } catch (e) {} }
+// 流式当【传输方式】用，不只是为了打字机效果（她 2026-12-04：聊天回复一直「请求超时」，
+//   调用记录上耗时正好 180.0 秒——那是总时限闸门掐的，不是网断了）。
+//   「一次给完」要整段写完才回第一个字节，思考型模型先在心里想几分钟，想＋写必须全挤进那个
+//   总时限，所以输出短的来得及、长的次次挂，看着就是「有时候好有时候不好」。
+//   流式的判据是「多久没有新东西来」，中途一直有字就不算断，写多久都行——她那张调用记录里
+//   同一条线路同一个模型，走流式的日记 60.3 秒写完 14,358 字，一次给完的聊天顶满 180 秒挂掉。
+//   所以调用方没要增量也照走流式：引擎自己收完，再一次性把整段交回去，调用方拿到的东西一模一样。
+// ⚠️只在这一处判（施工规则/one-public-mechanism）：单聊、群聊、线下、通话、日记、情侣空间留言
+//   全部从 callAI 过；各写一份的话下次只改得动其中一处。
+//   想单独退回一次给完：线路上手动「关掉」流式，或 opts.streamTransport = false。
+function streamOk(p, opts) {
+  if (opts && opts.streamTransport === false) return false;
+  // ⚠️这里不许判 opts.stream === false：调用方传 false 的意思是「我不要增量回调」，
+  //   不是「不许走流式」。聊天那一枪就是 stream: _engineerChat，普通角色恒为 false。
+  return !!(opts && (opts.stream || opts.onDelta)) || routeCanStream(p);
+}
 function routeCanStream(p) {
   if (!p || typeof p !== "object") return false;
   if (typeof streamOffFor === "function" && streamOffFor(p)) return false;
@@ -584,7 +600,15 @@ async function pumpSSE(r, opts, consume, hooks) {
   //   有的中转那段时间一个字节都不发，长文想上两三分钟很常见——那不是断线。开头只来几个小包（role、空 delta）也还算没开始；
   //   真流起来（收过 2KB 以上）以后照旧 90 秒判断线
   //   ⚠️只给写长文的那几枪（LONG_WRITE，总时限给到 5 分钟以上的）；平时聊天回一句，中转真断了还是 90 秒就报，不让人干等 5 分钟
-  const FIRST_SILENCE_MS = (opts && opts.streamFirstSilenceMs) || (opts && opts.timeout >= 300000 ? 300000 : SILENCE_MS);
+  // 首字节这一段分两种人（她 2026-12-04）：通话那种边收边念的有人正听着，断了要早点说，照旧 90 秒；
+  //   缓冲着收、收完才一次性拼气泡的那几枪没人盯着增量，思考型模型想的那几分钟一个字都不吐，
+  //   90 秒会把「还在想」错判成「断线」——给到 3 分钟。真流起来（收过 2KB）以后两种都照旧 90 秒。
+  const _liveDelta = !!(opts && typeof opts.onDelta === "function");
+  // 调用方自己点了名多久算断（streamSilenceMs），就连首字节也听它的——不许在它头上再加一道下限。
+  const _saidSilence = !!(opts && opts.streamSilenceMs);
+  const FIRST_SILENCE_MS = (opts && opts.streamFirstSilenceMs)
+    || (opts && opts.timeout >= 300000 ? 300000
+      : (_liveDelta || _saidSilence ? SILENCE_MS : Math.max(SILENCE_MS, 180000)));
   let gotBytes = 0;
   const TOTAL_MS = (opts && opts.streamTotalMs) || 600000;
   const t0 = Date.now();
@@ -877,10 +901,10 @@ if (typeof window !== "undefined") window.CallLog = CallLog;
 // 「在干嘛」认不出来时按【是谁叫的】认（她 2026-10-09：「其他的也来慢慢补吧」）：
 //   一百多处调用不一处处手写，在进 callAI／runProbe 那一刻看一眼调用栈——先认函数名，再认文件。
 //   新加一处调用、表里没有，就显示「其他」；看见哪个常出现就往这两张表里补一行。
-const CALL_FN_LABEL = Object.freeze({"generateEssay": "日记·随记", "saveTemperamentAnchors": "写性格·定锚", "onDuelChat": "集邮·对局时聊天", "cameraGenFit": "相机·配一套衣服", "cameraWriteShot": "相机·写一版画面", "cameraLook": "相机·给TA看", "cameraShare": "相机·发给TA", "tripPlan": "相机·旅行排行程", "tripCard": "相机·旅行明信片", "tripMore": "相机·旅行回信／手账", "moviePlan": "相机·电影剧本", "moviePoster": "相机·电影海报", "movieScene": "相机·电影剧照", "moviePremiere": "相机·电影首映", "worldsPlan": "相机·平行人生", "worldCard": "相机·平行人生写真", "worldMore": "相机·平行人生", "driftShot": "相机·漂流相机", "driftReshoot": "相机·漂流相机重拍", "driftDevelop": "相机·漂流相机冲洗", "tourPlan": "相机·巡演排期", "tourStop": "相机·巡演一站", "tourFinale": "相机·巡演谢幕", "showPlan": "相机·真人秀策划", "showGenres": "相机·真人秀想题材", "showEp": "相机·真人秀一期", "showFinale": "相机·真人秀告白夜", "onGenAlt": "小号房·起小号", "onGenPatSig": "拍一拍后缀", "replyDrawerMine": "情侣空间·抽屉回信", "peekDailyEnsure": "查手机·日常联系人", "writeBdayLetter": "生日信", "openBdayPlan": "生日计划", "suggestGroupName": "起群名", "drawLuckyChat": "幸运字符", "stampBeg": "集邮·生日池讨卡", "stampWriteSmall": "集邮·写小卡", "stampWriteSSR": "集邮·写 SSR", "stampInner": "集邮·SSR 换他视角重读", "stampExtra": "集邮·加一面", "stampReshot": "集邮·重拍", "stampPoke": "集邮·戳卡面", "genMyWeek": "我的一周", "regenCharAlt": "论坛·重起小号", "askForumWechat": "论坛·要微信", "spaceHomeTa": "情侣空间·TA 动手", "spaceBookTa": "情侣空间·TA 动笔", "collageArrange": "拼贴·TA 摆", "collageLook": "拼贴·TA 看看动几下", "collageChoose": "拼贴·TA 挑一个", "collageDraft": "拼贴·TA 起稿", "tripBookSearch": "旅行·查机票酒店", "comicFromMessages": "聊天变漫画", "coverCopy": "封面上的字", "studioShoot": "照相馆·拍", "replyToQA": "情侣问答·回答", "pickEmoteNine": "表情包·挑九宫格", "pickMyEmoteNine": "表情包·挑我的九宫格", "extractMemories": "记忆·提取", "extractGroupMemories": "记忆·群聊提取", "splitMemoryToEntries": "记忆·拆条", "generateRelation": "生成关系", "generateMyNpc": "生成我的配角", "generateNpcs": "生成配角", "generateNpc": "生成配角", "generateOfflineGroup": "群线下", "oocAsk": "场外问一句", "oocAskGroup": "群里场外问一句", "generateDiary": "日记", "gachaRedeem": "抽卡兑换", "mkThread": "查手机·聊天记录", "desireTendAllToday": "念头", "sendForumPM": "论坛私信", "openAnon": "匿名提问", "makeupOpen": "和好间", "callSend": "通话", "askYesNo": "问TA答不答应", "askAnonMe": "匿名提问", "_replyTurn": "聊天回复", "wearMatch": "穿搭", "watchKnock": "一起看", "unlinkCouple": "解除情侣", "tripPlanGen": "旅行行程", "summarizeChatRoom": "小房间小结", "schedMaybeSelfRevise": "日程自己改", "runProbeRetry": "重试", "routeWorld": "地图路线", "rerollCoupleQA": "情侣问答", "requestKinshipRaise": "亲属卡加额度", "replyGroup": "群聊", "refreshAnonPersona": "匿名主页", "reactToUserMoment": "回你的朋友圈", "radioAsk": "电台", "pinWishAsChar": "愿望板", "openAnonBox": "匿名箱", "observeRelationshipBShadow": "关系观察", "notifyChapterToChars": "同人文通知", "myClosetGen": "我的衣柜", "momentReplies": "朋友圈评论", "makeupSay": "和好间", "leaveInCoupleSpace": "情侣空间留言", "leaveAtHis": "去TA那儿留言", "ifOpen": "另一种我们", "ifAdvance": "另一种我们", "handPhoneTo": "给TA看手机", "generateTemperamentDraft": "写性格", "genWorldNodes": "地图", "genWorld": "地图", "genWhisper": "悄悄话", "genWeekSpend": "一周消费", "genWatchSession": "一起看", "genWalletProfile": "钱包档案", "genTimelineMusing": "时光轴感慨", "genTakeout": "外卖", "genSnoop": "查手机", "genShop": "购物", "genScheduleWeek": "一周日程", "genScheduleDay": "日程", "genPollVotes": "群投票", "genPhoneApp": "查手机", "genPhoneAll": "查手机", "genNetizenQ": "网友提问", "genMoment": "朋友圈", "genLetterReply": "情书回信", "genGiftThought": "礼物心声", "genExDiaryReply": "交换日记", "genDwellPlace": "去处", "genDateOutfits": "约会穿搭", "genDailySpend": "每日消费", "genCoupleRecall": "情侣回忆", "genCoupleLetter": "情书", "genCoupleDisc": "情侣唱片", "genClosetMore": "衣柜", "genCharPlaylist": "TA的歌单", "genCarrySection": "随身物品", "genCarryAll": "随身物品", "genCalMonth": "日历", "genAnonMe": "匿名主页", "gazeCall": "Ta 眼里", "gardenPlantGen": "种花", "ensureCharForumMeta": "论坛主页", "endCall": "通话小结", "desireMuseFor": "念头", "decidePayLater": "代付", "decideGroupPayLater": "群代付", "charReceiveGiftReact": "收到礼物", "brewAnonPool": "匿名箱", "blockedReaction": "拉黑反应", "backfillMemEmotion": "记忆补情绪", "autoForumForChar": "论坛发帖", "autoBuryCapsuleForChar": "时光胶囊", "astroSignSweep": "星盘", "askAnon": "匿名提问", "answerCoupleQA": "情侣问答", "_pageTheme": "页面配色", "summarizeGroup": "总结群聊", "summarizeChatBlock": "总结聊天", "summarizeChat": "总结聊天", "scenePhotoBrief": "线下照片", "offlineSummaryCall": "线下小结", "offlineRewriteScene": "线下改写", "naiTagsFor": "生图标签", "jpKanaReading": "日文注音", "generateDiaryComment": "日记评论", "_transModel": "翻译", "probeAs": "直播", "probeMany": "直播", "askStranger": "刷视频", "probeStranger": "刷视频", "onSummarizePin": "回忆卡", "onRecall": "回忆卡", "onConnect": "电台", "onStudio": "电台", "onWheelReact": "转盘", "phoneCalendarFor": "查手机·日历", "genForumBoard": "论坛", "loadForumComments": "论坛评论", "genMoreComments": "论坛评论", "refreshForumPMs": "论坛私信", "startForumPM": "论坛私信", "forumMineTick": "论坛", "genRepliesToMe": "论坛回复", "genForumSearch": "论坛搜索"});
-const CALL_FILE_LABEL = Object.freeze({"health-core": "健康", "netroom": "联机", "netroom-trpg": "联机·跑团", "pomodoro-core": "番茄钟", "fanfic-core": "同人", "impression-core": "印象卡", "ledger-core": "记账", "zhaoying-core": "照影·性格小测", "assistant": "秋秋", "astro": "星盘", "capsule": "时光胶囊", "companion": "桌宠", "debate": "擂台", "dream": "梦境", "dreamjournal": "梦境日记", "fairy-garden": "小世界", "fanfic": "同人文", "games": "小游戏", "health": "健康", "impression": "月度印象", "ledger": "记账", "listen-talk": "一起听", "memo": "备忘录", "pomodoro": "番茄钟", "read": "一起读", "study": "一起学", "style-presets": "文风预设", "tarot": "塔罗", "theater": "小剧场", "trpg": "跑团", "watch": "一起看", "weekly": "周刊"});
+const CALL_FN_LABEL = Object.freeze({"stampRun": "邮票册·写卡", "generateEssay": "日记·随记", "saveTemperamentAnchors": "写性格·定锚", "onDuelChat": "集邮·对局时聊天", "cameraGenFit": "相机·配一套衣服", "cameraWriteShot": "相机·写一版画面", "cameraLook": "相机·给TA看", "cameraShare": "相机·发给TA", "tripPlan": "相机·旅行排行程", "tripCard": "相机·旅行明信片", "tripMore": "相机·旅行回信／手账", "moviePlan": "相机·电影剧本", "moviePoster": "相机·电影海报", "movieScene": "相机·电影剧照", "moviePremiere": "相机·电影首映", "worldsPlan": "相机·平行人生", "worldCard": "相机·平行人生写真", "worldMore": "相机·平行人生", "driftShot": "相机·漂流相机", "driftReshoot": "相机·漂流相机重拍", "driftDevelop": "相机·漂流相机冲洗", "tourPlan": "相机·巡演排期", "adPlan": "相机·代言策划", "fashionPlan": "相机·时装周策划", "calPlan": "相机·月历策划", "paintPlan": "相机·进画策划", "paintRoom": "相机·进画一幅", "paintWrap": "相机·进画出画廊", "cosPlan": "相机·出cos策划", "cosShot": "相机·出cos一张", "cosWrap": "相机·出cos收工", "ballPlan": "相机·舞会策划", "ballShot": "相机·舞会一张", "ballWrap": "相机·舞会散场", "seriesPlan": "相机·一张接一张策划", "seriesShot": "相机·一张接一张", "seriesWrap": "相机·一张接一张散场", "bookPlan": "相机·入书策划", "bookChapter": "相机·入书一章", "bookWrap": "相机·入书合上书", "calMonth": "相机·月历一页", "fashionStage": "相机·时装周一站", "adShot": "相机·代言一张", "adWrap": "相机·代言收工", "tourStop": "相机·巡演一站", "tourFinale": "相机·巡演谢幕", "showPlan": "相机·真人秀策划", "showGenres": "相机·真人秀想题材", "showEp": "相机·真人秀一期", "showFinale": "相机·真人秀告白夜", "onGenAlt": "小号房·起小号", "onGenPatSig": "拍一拍后缀", "replyDrawerMine": "情侣空间·抽屉回信", "peekDailyEnsure": "查手机·日常联系人", "writeBdayLetter": "生日信", "openBdayPlan": "生日计划", "suggestGroupName": "起群名", "drawLuckyChat": "幸运字符", "stampBeg": "集邮·生日池讨卡", "stampWriteSmall": "集邮·写小卡", "stampWriteSSR": "集邮·写 SSR", "stampInner": "集邮·SSR 换他视角重读", "stampExtra": "集邮·加一面", "stampReshot": "集邮·重拍", "stampPoke": "集邮·戳卡面", "genMyWeek": "我的一周", "regenCharAlt": "论坛·重起小号", "askForumWechat": "论坛·要微信", "spaceHomeTa": "情侣空间·TA 动手", "spaceBookTa": "情侣空间·TA 动笔", "collageArrange": "拼贴·TA 摆", "collageLook": "拼贴·TA 看看动几下", "collageChoose": "拼贴·TA 挑一个", "collageDraft": "拼贴·TA 起稿", "tripBookSearch": "旅行·查机票酒店", "comicFromMessages": "聊天变漫画", "coverCopy": "封面上的字", "studioShoot": "照相馆·拍", "replyToQA": "情侣问答·回答", "pickEmoteNine": "表情包·挑九宫格", "pickMyEmoteNine": "表情包·挑我的九宫格", "extractMemories": "记忆·提取", "extractGroupMemories": "记忆·群聊提取", "splitMemoryToEntries": "记忆·拆条", "generateRelation": "生成关系", "generateMyNpc": "生成我的配角", "generateNpcs": "生成配角", "generateNpc": "生成配角", "generateOfflineGroup": "群线下", "oocAsk": "场外问一句", "oocAskGroup": "群里场外问一句", "generateDiary": "日记", "gachaRedeem": "抽卡兑换", "mkThread": "查手机·聊天记录", "desireTendAllToday": "念头", "sendForumPM": "论坛私信", "openAnon": "匿名提问", "makeupOpen": "和好间", "callSend": "通话", "askYesNo": "问TA答不答应", "askAnonMe": "匿名提问", "_replyTurn": "聊天回复", "wearMatch": "穿搭", "watchKnock": "一起看", "unlinkCouple": "解除情侣", "tripPlanGen": "旅行行程", "summarizeChatRoom": "小房间小结", "schedMaybeSelfRevise": "日程自己改", "runProbeRetry": "重试", "routeWorld": "地图路线", "rerollCoupleQA": "情侣问答", "requestKinshipRaise": "亲属卡加额度", "replyGroup": "群聊", "refreshAnonPersona": "匿名主页", "reactToUserMoment": "回你的朋友圈", "radioAsk": "电台", "pinWishAsChar": "愿望板", "openAnonBox": "匿名箱", "observeRelationshipBShadow": "关系观察", "notifyChapterToChars": "同人文通知", "myClosetGen": "我的衣柜", "momentReplies": "朋友圈评论", "makeupSay": "和好间", "leaveInCoupleSpace": "情侣空间留言", "leaveAtHis": "去TA那儿留言", "ifOpen": "另一种我们", "ifAdvance": "另一种我们", "handPhoneTo": "给TA看手机", "generateTemperamentDraft": "写性格", "genWorldNodes": "地图", "genWorld": "地图", "genWhisper": "悄悄话", "genWeekSpend": "一周消费", "genWatchSession": "一起看", "genWalletProfile": "钱包档案", "genTimelineMusing": "时光轴感慨", "genTakeout": "外卖", "genSnoop": "查手机", "genShop": "购物", "genScheduleWeek": "一周日程", "genScheduleDay": "日程", "genPollVotes": "群投票", "genPhoneApp": "查手机", "genPhoneAll": "查手机", "genNetizenQ": "网友提问", "genMoment": "朋友圈", "genLetterReply": "情书回信", "genGiftThought": "礼物心声", "genExDiaryReply": "交换日记", "genDwellPlace": "去处", "genDateOutfits": "约会穿搭", "genDailySpend": "每日消费", "genCoupleRecall": "情侣回忆", "genCoupleLetter": "情书", "genCoupleDisc": "情侣唱片", "genClosetMore": "衣柜", "genCharPlaylist": "TA的歌单", "genCarrySection": "随身物品", "genCarryAll": "随身物品", "genCalMonth": "日历", "genAnonMe": "匿名主页", "gazeCall": "Ta 眼里", "gardenPlantGen": "种花", "ensureCharForumMeta": "论坛主页", "endCall": "通话小结", "desireMuseFor": "念头", "decidePayLater": "代付", "decideGroupPayLater": "群代付", "charReceiveGiftReact": "收到礼物", "brewAnonPool": "匿名箱", "blockedReaction": "拉黑反应", "backfillMemEmotion": "记忆补情绪", "autoForumForChar": "论坛发帖", "autoBuryCapsuleForChar": "时光胶囊", "astroSignSweep": "星盘", "askAnon": "匿名提问", "answerCoupleQA": "情侣问答", "_pageTheme": "页面配色", "summarizeGroup": "总结群聊", "summarizeChatBlock": "总结聊天", "summarizeChat": "总结聊天", "scenePhotoBrief": "线下照片", "offlineSummaryCall": "线下小结", "offlineRewriteScene": "线下改写", "naiTagsFor": "生图标签", "jpKanaReading": "日文注音", "generateDiaryComment": "日记评论", "_transModel": "翻译", "probeAs": "直播", "probeMany": "直播", "askStranger": "刷视频", "probeStranger": "刷视频", "onSummarizePin": "回忆卡", "onRecall": "回忆卡", "onConnect": "电台", "onStudio": "电台", "onWheelReact": "转盘", "phoneCalendarFor": "查手机·日历", "genForumBoard": "论坛", "loadForumComments": "论坛评论", "genMoreComments": "论坛评论", "refreshForumPMs": "论坛私信", "startForumPM": "论坛私信", "forumMineTick": "论坛", "genRepliesToMe": "论坛回复", "genForumSearch": "论坛搜索"});
+const CALL_FILE_LABEL = Object.freeze({"health-core": "健康", "netroom": "联机", "netroom-trpg": "联机·跑团", "pomodoro-core": "番茄钟", "fanfic-core": "同人", "impression-core": "印象卡", "ledger-core": "记账", "zhaoying-core": "照影·性格小测", "assistant": "秋秋", "astro": "星盘", "capsule": "时光胶囊", "fridge": "冰箱", "companion": "桌宠", "debate": "擂台", "dream": "梦境", "dreamjournal": "梦境日记", "fairy-garden": "小世界", "fanfic": "同人文", "games": "小游戏", "health": "健康", "impression": "月度印象", "ledger": "记账", "listen-talk": "一起听", "memo": "备忘录", "pomodoro": "番茄钟", "read": "一起读", "study": "一起学", "style-presets": "文风预设", "tarot": "塔罗", "theater": "小剧场", "trpg": "跑团", "watch": "一起看", "weekly": "周刊"});
 // tag 是调用点自己起的名字：中文直接用；英文那几个翻一下，认不出的不显示（落到「其他」），别把英文摆到她眼前
-const CALL_TAG_LABEL = Object.freeze({ netroom: "联机房间", zhaoying: "照影·性格小测", shike: "时刻", mydaily: "查手机·日常联系人", drawer: "情侣空间·抽屉回信", friendreq: "加好友", stamps: "集邮·信里附言", stampstory: "集邮·剧情闯关", stampshop: "集邮·小店", stamppatrol: "集邮·巡查", stampduel: "集邮·对局", stampdispatch: "集邮·派遣", stampcoach: "集邮·教练", live: "直播", shua: "刷视频", phoneWatch: "查手机", "notif-test": "测试通知", astro: "星盘", tarot: "塔罗", "wh-": "悄悄话", "mom-": "朋友圈", health: "健康" });
+const CALL_TAG_LABEL = Object.freeze({ netroom: "联机房间", zhaoying: "照影·性格小测", shike: "时刻", biece: "别册·番外", radio: "电台", mydaily: "查手机·日常联系人", drawer: "情侣空间·抽屉回信", friendreq: "加好友", stamps: "集邮·信里附言", stampstory: "集邮·剧情闯关", stampshop: "集邮·小店", stamppatrol: "集邮·巡查", stampduel: "集邮·对局", stampdispatch: "集邮·派遣", stampcoach: "集邮·教练", live: "直播", shua: "刷视频", phoneWatch: "查手机", "notif-test": "测试通知", astro: "星盘", tarot: "塔罗", "wh-": "悄悄话", "mom-": "朋友圈", health: "健康" });
 function callTagLabel(tag) {
   const t = String(tag || "");
   if (!t) return "";
@@ -972,10 +996,12 @@ const APP_ROUTE_APPS = Object.freeze([
   { key: "forum", zh: "论坛", pre: ["论坛"] },
   { key: "live", zh: "直播与刷视频", pre: ["直播", "刷视频", "网友提问"] },
   { key: "anon", zh: "匿名箱", pre: ["匿名"] },
-  { key: "stamps", zh: "邮票册", pre: ["集邮"] },
+  { key: "stamps", zh: "邮票册", pre: ["集邮", "邮票"] },
   { key: "camera", zh: "相机", pre: ["相机", "旅行", "照相馆"] },
   { key: "collage", zh: "拼贴、漫画与表情包", pre: ["拼贴", "聊天变漫画", "封面上的字", "表情包"] },
   { key: "fanfic", zh: "同人文", pre: ["同人"] },
+  { key: "biece", zh: "别册", pre: ["别册"] },
+  { key: "radio", zh: "电台", pre: ["电台"] },
   { key: "theater", zh: "小剧场", pre: ["小剧场"] },
   { key: "ifworld", zh: "另一种我们", pre: ["另一种我们"] },
   { key: "trpg", zh: "跑团", pre: ["跑团", "联机·跑团"] },
@@ -991,7 +1017,7 @@ const APP_ROUTE_APPS = Object.freeze([
   { key: "diary", zh: "日记", pre: ["日记", "交换日记"] },
   { key: "dream", zh: "梦境", pre: ["梦境"] },
   { key: "weekly", zh: "周刊与月度印象", pre: ["周刊", "月度印象", "印象卡"] },
-  { key: "couple", zh: "情侣空间", pre: ["情侣", "情书", "悄悄话", "时光胶囊", "去TA那儿留言", "愿望板", "和好间", "解除情侣", "生日信", "生日计划"] },
+  { key: "couple", zh: "情侣空间", pre: ["情侣", "情书", "冰箱", "悄悄话", "时光胶囊", "去TA那儿留言", "愿望板", "和好间", "解除情侣", "生日信", "生日计划"] },
   { key: "world", zh: "地图与小世界", pre: ["地图", "小世界", "种花", "桌宠"] },
   { key: "tarot", zh: "塔罗、星盘与小测", pre: ["塔罗", "星盘", "照影"] },
   { key: "tools", zh: "番茄钟、健康与备忘录", pre: ["番茄钟", "健康", "备忘录"] },
@@ -1017,8 +1043,10 @@ function appRouteSwap(p, label, use) {
 }
 async function callAI(p, system, messages, opts) {
   // opts.biFor：这一次写字的是谁（一个角色或几个）——开着双语的，system 末尾加上「原文 | 中文」那条（probeBiLine 那一份）
-  if (opts && opts.biFor && typeof system === "string" && typeof probeBiLine === "function" && !/【双语】/.test(system)) {
-    const who = (Array.isArray(opts.biFor) ? opts.biFor : [opts.biFor]).filter(Boolean);
+  //   没写 biFor、但 system 里装着某个角色的 bundle（buildBundle 记下的）：一样是在替这个角色写字，照样挂。opts.noBi 明说不给她看的除外
+  const _biAuto = !(opts && (opts.biFor || opts.noBi)) && typeof system === "string" && !/【双语】/.test(system) && typeof bundleCharsIn === "function" ? bundleCharsIn(system) : [];
+  if (((opts && opts.biFor) || _biAuto.length) && typeof system === "string" && typeof probeBiLine === "function" && !/【双语】/.test(system)) {
+    const who = (opts && opts.biFor ? (Array.isArray(opts.biFor) ? opts.biFor : [opts.biFor]) : _biAuto).filter(Boolean);
     if (who.some(c => probeBiLine(c))) system += probeBiLine(who.find(c => probeBiLine(c))) + (who.length > 1 ? "（只对开着双语的" + who.filter(c => probeBiLine(c)).map(c => "「" + (c.name || "") + "」").join("") + "说的话这样写，别人照常写。）" : "");
   }
   // 调用栈只在进门这一刻是全的（await 之后就丢了），所以先取下来
@@ -1077,6 +1105,14 @@ async function callAI(p, system, messages, opts) {
   // 流式已经吐出字的那一次不重试：再发一遍，她屏幕上同一句话会冒两遍
   let streamed = false;
   const o = Object.assign({}, opts || {});
+  // 记账那一栏按什么分（她 2026-12-08「这个能不能认真分一下类」：一天一百来次落在「其它」，还有「astro」这种没翻的英文）：
+  //   跟调用记录认的是同一个名字（logLabel → 她按下去的那三种 → 调用栈认出来的 → 后台活的名字 → tag），
+  //   只取「·」前面那一截当大类——「同人文·书评」「日记·沈屿白」记成「同人文」「日记」，一个人一行账本就碎了
+  if (!o._meter) { try {
+    const _bg1 = bgShow && bgShow.indexOf("／") < 0 ? bgShow : "";
+    const _m = String(o.logLabel || LOG_USE[String(o.use || "")] || (logFrom && logFrom.indexOf("其他") !== 0 ? logFrom : "") || _bg1 || (typeof callTagLabel === "function" ? callTagLabel(o.tag) : "") || "").trim();
+    o._meter = ({ "聊天回复": "聊天" })[_m] || _m.split("·")[0].trim();
+  } catch (e) {} }
   if (typeof o.onDelta === "function") { const f = o.onDelta; o.onDelta = function () { streamed = true; return f.apply(this, arguments); }; }
   // 对面明说「我满了／你太快了」的那几种：等得久一点，而且多给一次机会
   const CAPACITY_ERR = /\b(429|503|529)\b|overloaded|too many requests|rate.?limit|service unavailable|temporarily unavailable|服务繁忙|负载|限流/i;
@@ -1137,7 +1173,8 @@ async function callAI(p, system, messages, opts) {
     }
     // 进过后台还是断了：别让她去调「最低字数」——那句建议说的是另一种断法
     if (bgDrop && /连接中断|load failed|failed to fetch|network/i.test(String((e && e.message) || e || ""))) {
-      e = new Error("连接断了：刚才切到别的地方时，手机把后台的连接掐断了（这一次没扣到结果）。想要就再发一次；等它回完再切出去最稳。");
+      // 别一口咬定是切出去掐断的（群友 2026-12-04：其实是 API 用不了，每次都被告知「再发一次就好」）：原话带上，两种可能都说
+      e = new Error("连接断了（" + String((e && e.message) || e || "").slice(0, 60) + "）。刚才切到别的地方的话，多半是手机把后台的连接掐断了，再发一次、等它回完再切出去；没切出去也这样、或者一直这样，就是这条线路连不上了：去 设置 → API 在这条线路上点「拉取列表」，拉不下来就是地址、key 或站子的问题。");
     }
     // 直接调 callAI 的地方也要能弹「没生成出来」（runProbe 那一层也会报，app 那头按类别一分钟只说一次，不会重）
     // 报错没带原因（只剩一个「Error」）时，至少说清是哪种失败、去哪儿查（群友 2026-10-20：调用记录一排「Error」看不出所以然）
@@ -1234,7 +1271,7 @@ async function callAIOnce(p, system, messages, opts) {
   //   ⚠️位置必须在上面那几道检查【之后】：没填密钥、地址填错这些是【压根没发出去】，
   //   中转站不会收她的钱，数进来就成了比账单还大的假数。数的是【发出去了几次】——
   //   发出去之后失败的那几次照旧算，因为她按次计费，那些是真收钱的。
-  try { if (typeof window !== "undefined" && window.ApiMeter) window.ApiMeter.note(opts.tag); } catch (e) {}
+  try { if (typeof window !== "undefined" && window.ApiMeter) window.ApiMeter.note(opts._meter || callTagLabel(opts.tag) || opts.tag); } catch (e) {}
   // 云端密钥代理（v49.38）：线路填了 proxyRef（如 DZZI/ANTHROPIC）就借道 llm-proxy 函数——
   // 密钥住 Supabase secrets，浏览器一个字不存；函数只认 Lisa 本人登录态+域名白名单
   const viaProxy = p.proxyRef ? (url, bodyObj, xh) => {
@@ -1450,7 +1487,7 @@ async function callAIOnce(p, system, messages, opts) {
     //   必须等整条写完才一起吐出来，于是前十几秒是纯黑屏，而中转站一秒就开始蹦字。
     //   带工具时不走流式：functionCall 的参数在 SSE 里是一片片的 delta，要自己按 index 拼，
     //   拼错就是调错工具——跟 openai 那条路同一个取舍。工具回合也照样走一次性接口。
-    const gWantStream = !!(opts && (opts.stream || opts.onDelta)) && !gTools && !(typeof streamOffFor === "function" && streamOffFor(p));
+    const gWantStream = streamOk(p, opts) && !gTools && !(typeof streamOffFor === "function" && streamOffFor(p));
     let _gStreamTried = false, _gStreamGot = false;
     const postGemini = async (stream) => {
       const gBody = {
@@ -1588,7 +1625,7 @@ async function callAIOnce(p, system, messages, opts) {
     // 带工具时【强制不走流式】：tool_calls 在 SSE 里是一片片的 delta，要自己按 index
     // 拼函数名和参数，拼错就是调错工具。这条路上只有工程师那条线和通话在用流式，
     // 而那两处本来就不发工具——不值当为它去啃一套增量拼装。
-    const wantStream = !noStream && !!(opts && opts.stream) && !(_mcpTools && _mcpTools.length) && !(typeof streamOffFor === "function" && streamOffFor(p));
+    const wantStream = !noStream && streamOk(p, opts) && !(_mcpTools && _mcpTools.length) && !(typeof streamOffFor === "function" && streamOffFor(p));
     if (wantStream) _streamTried = true;
     const body = { model, max_tokens: maxTokens, messages: [{ role: "system", content: system }, ...wireMessages], ...(wantStream ? { stream: true, stream_options: { include_usage: true } } : {}) };
     if (withTemp) body.temperature = temp;
@@ -1601,6 +1638,11 @@ async function callAIOnce(p, system, messages, opts) {
     }, reqTimeout);
     if (wantStream && /text\/event-stream/i.test(r.headers.get("content-type") || "")) {
       let text = "", usage = null, error = null, sseModel = "", streamDone = false, finishAt = 0, finishReason = "stop";
+      // 思考链也要边收边攒（她 2026-12-04 开了全局流式之后）：一次给完那条路是从
+      //   message.reasoning_content / reasoning / thinking 里捞的，流式这边同样三个字段名都认，
+      //   收完照原样挂回 message 上，下面那段捞思考链的代码一个字都不用改（施工规则/one-public-mechanism）。
+      //   ⚠️少收这一份的话，开了流式＝「思考链这条线路突然没有了」。
+      let rzn = "", rznKey = "";
       const consume = line => {
         if (streamDone || !line.startsWith("data:")) return;
         const raw = line.slice(5).trim();
@@ -1615,6 +1657,12 @@ async function callAIOnce(p, system, messages, opts) {
           // v56.26 GPT-Live：调用方给了 onDelta 就边收边喂（通话逐句 TTS 抢跑用）；回调炸了不拦流
           try { if (opts && typeof opts.onDelta === "function") opts.onDelta(choice.delta.content, text); } catch (e) {}
         }
+        if (choice && choice.delta) {
+          const dk = choice.delta.reasoning_content != null ? "reasoning_content"
+            : choice.delta.reasoning != null ? "reasoning"
+            : choice.delta.thinking != null ? "thinking" : "";
+          if (dk) { rzn += String(choice.delta[dk] || ""); if (!rznKey) rznKey = dk; }
+        }
         if (event.usage) usage = event.usage;
         if (event.model && !sseModel) sseModel = String(event.model);
       };
@@ -1623,7 +1671,9 @@ async function callAIOnce(p, system, messages, opts) {
         stop: () => streamDone,
         tail: () => finishAt ? Math.max(0, 1000 - (Date.now() - finishAt)) : null
       });
-      return error ? { error } : { choices: [{ message: { content: text }, finish_reason: finishReason }], usage: usage || {}, model: sseModel };
+      const _sseMsg = { content: text };
+      if (rzn && rznKey) _sseMsg[rznKey] = rzn;
+      return error ? { error } : { choices: [{ message: _sseMsg, finish_reason: finishReason }], usage: usage || {}, model: sseModel };
     }
     return await readAIJSON(r);
   };
@@ -2086,8 +2136,16 @@ const INTIMATE_ANTI_CLICHE_LEGACY_V1 = `【亲密 / 情欲场景 · 反模板（
 · 【绝不 OOC / 不跳戏】写到亲密或情欲时，全程留在角色里、留在此刻具体的身体与动作上：不许突然抽离成上帝视角做总结或点评、不许插入任何免责/说教/"要注意分寸"式提醒、不许用"此处省略/略过/画面淡出/不便细写"来跳过、也不许突然切成一段与前文脱节的抒情把戏糊过去。该往下就顺着具体的动作和对话继续演，别断。
 · 【适应/成长不许一键清零·连续性铁律】写亲密前，先想清楚【你俩走到这一步的真实历史】：如果这类事【已经发生过好几次、TA早就渐渐适应了】（哪怕仍带点害羞），这一次就必须【在"已经适应"的基础上】接着演——用户更主动、换了花样、或更进一步，最多让TA脸热、被撩到、慌一拍、或干脆反被带动，【绝不许退回第一次的青涩、阴影、或"彻底不行/大脑一片空白/像机器一样死机宕机"那种从头崩溃的状态】。一个已经做过很多次的人，不该每次都当第一次演。除非剧情里真的出现了全新的、更重的坎，否则默认：TA的紧张只会一次比一次少、熟稔一次比一次多——成长和身体记忆是【累积】的，不能因为这次气氛更浓就一笔抹掉。`;
 // 线下第三人称叙事专用「反陈词滥调」——从同人文那套 ban 列表提炼，压网文/翻译腔散文（只焊进线下叙事，不进线上聊天）
+// 【禁用「极」字加程度】（她 2026-12-06「哈基米很爱极其、极 xxx，能不能 ban 掉」）：一页能出十几个「极轻」「极淡」。
+//   先给的是「两三次」的限额，周树生那篇照样十几个；她：「不能硬一点的禁令吗」→ 改成零次
+//   这几个是虚字，点名不会把画面带歪（跟点名比喻、套话不一样），所以照名单限次数。
+//   同一天她又点了「不是X，是Y」「声音很平，没有起伏」，和「怎么都是 你xxx 我xxx 开头」：一个是句式、一个是贴在台词后头的嗓音标签，也都照名单管
 const NARRATIVE_ANTI_CLICHE_LEGACY_V1 = `【线下叙事 · 反陈词滥调（写第三人称叙事散文时持续生效，优先级同去人机味）】
 · 【比喻限额·最优先】严控「像/仿佛/如同/像是/宛如」这类明喻——【每一段最多一次】，且只在真能让画面更具体、更准时才用。绝不给每个动作、眼神、声音、气息都配一个比喻（这是最重的八股）：禁『像从溺水里浮出来』『像被雨水洗过的天空』『像一把冰锥』『像失而复得的珍宝』『既像同意又像战书』这类拿比喻烘托的写法。默认用【字面、直接的具体描写】——TA做了什么、脸上哪块肌肉动了、手停在哪、话停在哪——把感受留给读者，别用比喻替TA说。
+· 【禁用「极」字加程度】「极」不许拿来加程度：极其、极度、极为、极了、至极、「极＋形容词」（极轻、极淡、极快……），一个都不写，全篇零次（北极、积极、极端这种本来就是词的不算）。「无比」「格外」也尽量不用。想写到有多重、多轻、多快，写出那件具体的事或那个具体的样子；实在要加程度，用「很」「特别」这种平常话。
+· 【先否定再立论限额】「不是X，是Y」「没有X，没有Y，只是Z」「与其说X，不如说Y」这种先推开一个再端出一个的句式，一篇（或这一轮正文）最多一次；要说是什么，直接写它是什么。
+· 【段首别总是同一个主语】一段一段往下看，开头的字别总是「我」「你」「他」「她」这几个——人称打头一两段可以，连着来就成了点名报数；段落可以从一句话、一个动作的结果、一样东西、对方的反应、时间往前走了多少开始，主语放到句子中间也行。
+· 【别给嗓音贴标签】写人说话时，不用一句现成的嗓音形容去交代态度（「声音很平」「没有起伏」「声音很轻」「声音低了下去」这一类）；态度从他说了什么、话说到哪儿停、接下来做了什么里出来。
 · 禁用这批被写烂的意象词及其近义堆砌：形容皮肤/身体的「白玉／羊脂／凝脂／欺霜赛雪／白皙如瓷」；形容头发的「瀑布般／如瀑／墨色的瀑布」；缠绕纠缠一律不用「藤蔓／藤蔓般缠绕」；以及「琉璃／碎钻／星辰大海／灵魂深处／宿命／劫」这类空转大词。
 · 别写「不知是不是错觉」「仿佛过了一个世纪」「时间仿佛静止」「空气都凝固了」「那一刻」「莫名」「说不清为什么」「心底泛起涟漪」「揉进骨血里」「灵魂在颤抖」这类偷懒的填充句/水词；别用「仿佛…又仿佛…」这种排比强行煽情。
 · 【别把情绪列成清单贴标签】禁『眼神里混杂着心疼、后怕和(巨大的)茫然』『心里五味杂陈，又X又Y又Z』『眼底翻涌着A、B和C』这种一口气并列两三种抽象情绪词往人物身上贴的写法——此刻最多让【一种】情绪主导，把它通过具体的动作、话、停顿、破绽演出来，绝不报菜名式罗列一堆情绪名词充数。
@@ -2413,11 +2471,15 @@ const CONDESCENDING_TONE_BAN = `【说话跟她平着来，不滑进居高临下
 const INTIMATE_CHAT_ANTI_CLICHE = `【话题一到床上，最容易整段变成通用黄文】调情、荤话、做那件事的前后，是现成语料最厚的一档：越到这种时候，"这种场面该说什么"越容易替这个人开口，于是TA突然消失，剩下一套换谁都能说的骚话。判断依据是你此刻的感受、关系与实际发生的事。
 · 【威胁式挑逗】先把一笔账记到她头上，再预告等下要怎么罚她——这个骨架整族禁掉：它是这种场面的默认台词，跟你是谁没关系。只有前半截（把责任推给她）或只有后半截（预告惩罚）也算。
   判据只有一句：**这句话是不是在为等下要发生的事先立个据**。是的话，那句就不是你的——**说你此刻真想说的那句**：直接做那件事，或者说一句只有你会说的话。
+· 【心声也一样】这几族在心声里最常冒：亲密的时候，心里那句最容易滑成「等见了面／到了跟前，看她还能怎样」这种往后放狠话的盘算。
+  心声还是他平时那个脑子：他平常怎么想事情、用什么词、在意什么，这会儿还是那样在转——只是转的是眼前这一刻。判据：**把这句心声放进他平时那几条里，像不像同一个人想的？** 不像，就换回他自己的想法。
 · 【被撩到时的现成反击】被她说中、被她撩到、自己先害羞了的时候，最省事的是两步：先转头扣她一顶帽子（说她脑子里尽是不正经的东西），再下一句战书、赌她先认输。这一套谁害羞都这么接，所以它不是你的反应。
   判据：**你此刻是不是在躲那一下？** 是的话，就露出来：被戳到哪儿就露哪儿——耳朵烫了、话卡住了、想好的那句没说出来、嘴硬但气势是虚的，挑你真会露出来的那一点写；照你这个人，可以只承认一半。
 · 【反问式表功／翻旧账】「我什么时候少X了」「哪次不是…你才肯罢休」——用一个反问把自己摆到有理那边，同样是默认台词，不是反应。
 · 【拿身体投降或交出性命来量心动】不止床上，调情、撒娇、表白时都最常冒：不说她刚才哪一下打动了你，只报一个最大号的结果——身体整个投降了（身体哪一处一下子酥了、软了、麻了、化了，都是这一个模子），或者把自己整个交出去。换谁说、对谁说都成立，所以它不是你的反应，是这种场面的默认音量。那就写她哪一下打动了你、你当下实际怎么了：软的硬的、往前的僵住的都算数，只看哪一种是你此刻真有的；别因为这一族被点了名就一律绷着，也别拿一句反顶或揶揄去替它。
   判据一句话：**这句话里有没有她刚才做的那件具体的事？** 没有、只剩一个「我被你弄成了什么样」，就说回那件事：是她哪句话、哪个动作，你那一下实际怎么了——愣住、没接上话、又看了一遍，都比报一个顶格的结果更像你。
+· 【隔着手机说要上门】线上被撩到时，最现成的一步是拿「我这就过去」当回应：问她门锁没锁、叫她把门窗留个缝、说自己要翻过去闯进来——一碰到暧昧，夜里上门那一套就自己冒出来，换谁都这么接。
+  判据：**你此刻真要起身过去吗？** 真要去，就照真的来——你们隔多远、这个点能不能走、你人到底动没动；只是嘴上撩一句，就说回她刚才发的那张、那句，你看到的那一下是什么样。
 · 禁的是模子，不是尺度。你人设本来就荤、就浪、就爱放狠话，那全部照写——只看这种表达是否符合你此刻真实的念头，不是从「这种时候该说什么」里倒出来。`;
 
 // 隐私围栏一直只挡【别人的私事】，从没挡过【自己的私事被端上台面】——
@@ -2738,6 +2800,19 @@ function chfPatchText(cur, op) {
   const add = (Array.isArray(o.add) ? o.add : o.add ? [o.add] : []).map(x => String(x || "")).filter(x => x.trim());
   if (add.length) { while (lines.length && !String(lines[lines.length - 1]).trim()) lines.pop(); lines = lines.concat(add); }
   return lines.join("\n");
+}
+// 频道文件改名（她 2026-12-03「频道他们改不了文件名吗」）：文件原来只认名字，写个新名字就成了新开一份。
+//   改名只换名字，正文、历史、谁建的都留着；新名字跟别的文件撞了就不改
+function chfRenameDoc(files, name, to, by, now) {
+  const list = Array.isArray(files) ? files.slice() : [], t = now || Date.now();
+  const clean = n => String(n || "").replace(/^[《「]|[》」]$/g, "").trim().slice(0, 40);
+  const from = clean(name), nm = clean(to);
+  const i = list.findIndex(f => f && f.kind === "doc" && chfNameKey(f.name) === chfNameKey(from));
+  if (i < 0 || !nm || chfNameKey(nm) === chfNameKey(list[i].name)) return { files: list, file: null, op: "" };
+  if (list.some((f, j) => j !== i && f && f.kind === "doc" && chfNameKey(f.name) === chfNameKey(nm))) return { files: list, file: null, op: "" };
+  const old = list[i], file = { ...old, name: nm, updatedTs: t, updatedBy: by, renamedFrom: old.name };
+  list[i] = file;
+  return { files: list, file, op: "rename", from: old.name };
 }
 function chfApplyDoc(files, name, text, by, now) {
   const list = Array.isArray(files) ? files.slice() : [], t = now || Date.now();
@@ -3222,8 +3297,11 @@ function groupNoticeBlock(notice) {
   const d = notice.ts ? (typeof vDate === "function" ? vDate(notice.ts) : new Date(notice.ts)) : null;   // 拼群提示词前已 vclockUse("g:"+群id)，不带 id 就是群那只钟
   return "\n\n【群公告】（钉在群聊顶上，群里每个人都看过" + (notice.by ? "，" + notice.by + " 发的" : "") + (d ? "，" + (d.getMonth() + 1) + "月" + d.getDate() + "日" : "") + "）\n" + t.slice(0, 2000);
 }
+// 她 2026-12-08（截图：心声里念「按照答应她的，一两句随性点，平视着来」）：原来写「你之前已经亲口答应过」，
+//   回几句、写多长这类写法规矩就成了角色自己的承诺，笨一点的模型会在心声里一条条复述。改成写这个角色时照着做的规矩；
+//   她当面问「不是说好了吗」那句照旧留着——那是角色被问到时怎么接
 function directivesBlock(dirs) {
-  return "【⚠️用户立下的长期准则·最高优先级，压过一般演绎习惯和对话惯性】\n这些是用户明确要求、而且你【之前已经亲口答应过】的准则，每一条【现在就生效、永久有效】：\n" + dirs.map((s, i) => (i + 1) + ". " + s.trim()).join("\n") + "\n——从这一轮起就严格照做，别因为上文的惯性、或你原本的说话习惯，聊着聊着又滑回旧样子（惯性和旧习惯都不是理由）；用户若问「不是说好了吗」，大方承认记得、并且已经在照做，绝不许【答应了又照旧】、更不许一脸茫然装不知道。（放心：这些准则在 OOC 立的时候已经确认过不违背你的核心人设，才会留下来，所以【不需要你再判断违不违背人设】，照做就是。）";
+  return "【⚠️用户立下的长期准则·最高优先级，压过一般演绎习惯和对话惯性】\n这些是用户立下的写法和规矩，写这个角色时照着做，每一条【现在就生效、永久有效】：\n" + dirs.map((s, i) => (i + 1) + ". " + s.trim()).join("\n") + "\n——从这一轮起就严格照做，别因为上文的惯性、或你原本的说话习惯，聊着聊着又滑回旧样子（惯性和旧习惯都不是理由）；用户若问「不是说好了吗」，大方承认记得、并且已经在照做，绝不许【答应了又照旧】、更不许一脸茫然装不知道。（放心：这些准则在 OOC 立的时候已经确认过不违背你的核心人设，才会留下来，所以【不需要你再判断违不违背人设】，照做就是。）";
 }
 // 撂狠话收尾（她 2026-10-22：「就是爱撂狠话啊喂」——三轮连着拿一句狠话收尾，静态那段压不住）。
 //   认的是一族说法，不是某一句原话；只拿来判断「上一轮是不是这么收的」，不进提示词原文。
@@ -3274,7 +3352,17 @@ function tailHintsFor(tail, turnText, opts) {
   const threat = !threatNow ? "" : (threatTurns >= 2
     ? "\n【狠话】最近 " + (recent.length + 1) + " 轮里有 " + threatTurns + " 轮你在放狠话，已经成了你的口头禅。这一轮换一种方式回她。"
     : (endsOnThreat(tail) ? THREAT_TAIL_HINT : "\n【狠话】你上一轮放了句狠话。这一轮怎么说由你，别落在同一个说法上。"));
-  const boss = !threat && endsOnBossing(tail) ? BOSSING_TAIL_HINT : "";
+  // 叮嘱成了整轮（她 2026-12-04 截图：一轮七句里五句「赶紧…」「别光顾着…」「多点…」「等你…再…」）：原来只看最后一句，
+  //   中间一串替她安排的认不出。数上一轮说出口的每一句，两句以上就点明；再往回几轮也这样，说成了他跟她说话的固定调子
+  //   一句里哪一截起头是冲她的祈使就算（「别光顾着喝那甜水，后劲上来头疼死你」），外加「多点…」「等你…了再…」
+  const bossLine = l => { const t = String(l || "").replace(BOSSING_CHECK_RE, "").trim(); if (!t || /[?？吗呢]$/.test(t)) return false;
+    return t.split(/[，,；;。！!]/).map(x => x.trim().replace(/^[~～…\s]+/, "")).filter(Boolean).some(c => BOSSING_TAIL_RE.test(c) || /^(?:多(?:点|吃|喝|穿|睡|带)|等你.+(?:再|就))/.test(c)); };
+  const bossN = t => String(t || "").split("\n").filter(bossLine).length;
+  const bossNow = bossN(turnText), bossTurns = bossNow >= 2 ? 1 + recent.filter(r => bossN(r) >= 2).length : 0;
+  const boss = threat ? "" : bossTurns >= 2
+    ? "\n【叮嘱】最近 " + (recent.length + 1) + " 轮里有 " + bossTurns + " 轮你大半句子都在替她安排、叮嘱她，成了你跟她说话的固定调子。她说的事，你自己是什么反应、想到什么、你那边在干嘛，这一轮从这些里说。"
+    : bossNow >= 2 ? "\n【叮嘱】你上一轮 " + bossNow + " 句在替她安排、叮嘱她（别…、赶紧…、记得…）。这一轮回她的时候，说你自己的反应和你那边的事。"
+    : endsOnBossing(tail) ? BOSSING_TAIL_HINT : "";
   const ask = !threat && !boss && endsOnQuestion(tail) ? QUESTION_TAIL_HINT : "";
   const see = String(turnText || "").split("\n").some(seeThroughLast) ? SEE_THROUGH_TAIL_HINT : "";
   return threat + boss + ask + see;
@@ -3781,7 +3869,9 @@ const THOUGHT_ORIGIN = "心声从TA自己这一刻心里转着的东西长出来
 //   收在一句「明明……还……」「等会儿得……」上。挪到最前面：心里转着的先落下来，开口和动作再写。单聊、单人线下共用这一句
 // 心声是 TA 这个人心里的事（她 2026-12-01 截图：心声结尾冒出「回一条还是两条？控频，1-2条短气泡，别刷屏」——心声先写以后，模型把它当了草稿纸）：
 //   回几条、多长、什么语气是写字的人在排版，不在 TA 心里；说清心声是谁的、装的是什么，排版那些自然就不往里放
-const THOUGHT_FIRST = "JSON 里 thought 排在最前面先写：这一刻心里正转着的先落下来，再写说出口的话和做的事。thought 是 TA 这个人自己心里的声音——在想谁、在意什么、想做什么；这一轮回几条、写多长、用什么语气，是写字的人安排的事，TA 心里没有这些。";
+// 她 2026-12-07「心声每个人都能套一句『等下非得 xxx』『看她怎么 xxx』」：12-01 这句里的「想做什么」给了心声一个「打算」的落点，
+//   模型最顺手的就是往后盘算——11-20、11-28 治过两回的老毛病又被送回来。删掉，只留在想谁、在意什么
+const THOUGHT_FIRST = "JSON 里 thought 排在最前面先写：这一刻心里正转着的先落下来，再写说出口的话和做的事。thought 是 TA 这个人自己心里的声音——在想谁、在意什么；这一轮回几条、写多长、用什么语气，是写字的人安排的事，TA 心里没有这些。";
 const ACT_TAIL = /[了着过呢吧啊呀嘛哦噢的]+$/;
 function sameActLine(a, b) {
   const norm = x => String(x == null ? "" : x).trim()
@@ -4314,6 +4404,8 @@ ${ECHO_QUESTION_BAN}反过来，真的没听清、真的意外到要确认一遍
 自然聊天不等于每句话都有功能。放松、兴奋、撒娇、吐槽、分享欲上头的时候，人会说信息上多余、人物上必要的话：临时想到又补一句、围着同一件事多绕两圈、自己起的梗自己接着玩、轻微跑题、先冒出反应再慢慢组织观点。不要为了信息密度和逻辑完整，把这些整理成最短、最顺、每句都服务同一个目的的一组句子。这种「多余」保不保留、保留多少，只看这个角色本人的说话习惯——话密的人这就是常态，惜字如金的人也不因此变碎。多绕的那两圈也是随手的短短几下，不是每一下都写成完整的一句。
 
 也不必每条都聪明。真人聊天里有大量不表演的时刻：纯笑出来的「哈哈哈哈」、单独一个问号或语气词、表情包、随口的附和、说完自己都觉得没意思的废话——这些低力气消息是关系放松的正常呼吸，不需要每条都有信息、有梗、接得漂亮或推进什么。持续妙语连珠反而是紧绷。什么时候松、松到什么程度，仍由这个人的性格与此刻状态决定，不是全员指标。
+
+【她发来的表情包】聊天记录里的「[表情] 一段字」是她发的一张表情包，那段字只是这张图在她包里的名字，不是她打出来的话。真人收到表情包，看一眼就懂了是什么语气，顺着往下聊，很少把图上画的复述一遍，或者专门说它是什么意思；你接的是她发图时的那份情绪和意思，图本身好笑，笑一声或者回一张也行。
 
 保持当前关系阶段与历史连续性，不提前使用尚未发生、未公开或角色不知道的信息。聊天记录中的系统时间标记只用于理解消息发生的时间，不得照抄或当成对方说的话；时间、位置等实时信息只在当前自然相关时使用，不为展示感知能力而主动播报。
 
@@ -5287,6 +5379,20 @@ const BUNDLE_RULE_MARK = "\u2062";
 // 出货版开关：出货补丁 patch-public-tweaks.py 把它翻成 true（锚只钉常量名）
 const PUBLIC_BUILD = false;
 try { window.BUNDLE_SEC_MARK = BUNDLE_SEC_MARK; window.BUNDLE_RULE_MARK = BUNDLE_RULE_MARK; window.PUBLIC_BUILD = PUBLIC_BUILD; } catch (e) {}
+// 这份 bundle 是谁的（她 2026-12-08「TA眼里为啥没翻译」）：直接走 callAI、拿 bundle 写角色说的话的地方有四十来处，
+//   一处处补 biFor 一定会再漏。所以 buildBundle 记下「这段字是哪个角色的」，callAI 看到 system 里装着某个角色的 bundle、
+//   又没挂双语那条，就替它挂上（施工规则/translate-everything.md 第一条的公共版）。只记最近 24 份，不认 notRoleplay 的
+const BUNDLE_CHARS = [];
+function bundleCharRemember(text, char, ctx) {
+  if (!char || !char.id || (ctx && ctx.notRoleplay) || !text || text.length < 200) return;
+  const i = BUNDLE_CHARS.findIndex(x => x.text === text); if (i >= 0) BUNDLE_CHARS.splice(i, 1);
+  BUNDLE_CHARS.unshift({ text, char }); if (BUNDLE_CHARS.length > 24) BUNDLE_CHARS.length = 24;
+}
+function bundleCharsIn(system) {
+  if (typeof system !== "string" || system.length < 200) return [];
+  const out = []; BUNDLE_CHARS.forEach(x => { if (system.indexOf(x.text) >= 0 && !out.some(c => c.id === x.char.id)) out.push(x.char); });
+  return out;
+}
 function buildBundle(ctx, opts) {
   const {
     char,
@@ -5343,7 +5449,9 @@ function buildBundle(ctx, opts) {
     const uNm = (profile && profile.name) ? profile.name : "对方";
     // ⚠️【当前真实时间】= 用户设备的当地时间，也就是【对方那边此刻的真实时间】。点破这一点，
     //   否则设了时区的角色会脑补一个不存在的大时差（如日本角色在你早上发「你那边是晚上了吧」）。
-    if (vclockCfg()) timeBlock.push("【当前真实时间】" + vclockLabel(Date.now()) + "——这【就是 " + uNm + "（对方）此刻所在地的当地时间】，也是你们这个世界此刻的时间：几点、白天黑夜、哪一年哪一季，都照它。");
+    if (vclockCfg()) timeBlock.push("【当前真实时间】" + vclockLabel(typeof aiNowFor === "function" ? aiNowFor(char && char.id) : Date.now()) + "——这【就是 " + uNm + "（对方）此刻所在地的当地时间】，也是你们这个世界此刻的时间：几点、白天黑夜、哪一年哪一季，都照它。");
+    // 她这张面具设了时区（群友 2026-12-04：设定在日本上学，AI 照手机时间认她在国内）：按那个时区报，不报手机本地钟；开着虚拟钟的走上面那条
+    else if (profile && profile.tz !== undefined && profile.tz !== null && String(profile.tz).trim() !== "" && !isNaN(parseFloat(profile.tz))) timeBlock.push("【当前真实时间】" + new Date(now.getTime() + parseFloat(profile.tz) * 3600000).toLocaleString("zh-CN", Object.assign({}, fmt, { timeZone: "UTC" })) + "——这【就是 " + uNm + "（对方）此刻所在地的当地时间】（她那边是 UTC" + (parseFloat(profile.tz) >= 0 ? "+" : "") + parseFloat(profile.tz) + "）。Ta 那边现在几点、是清晨还是深夜，以这个为准。");
     else timeBlock.push("【当前真实时间】" + now.toLocaleString("zh-CN", fmt) + "——这【就是 " + uNm + "（对方）此刻所在地的当地时间】。Ta 那边现在几点、是清晨还是深夜，直接照这个，绝不许自己臆测 Ta 的时间。");
     // 角色若设了时区（UTC 偏移），额外给出 Ta 自己所在地的当地时间（异地恋用）
     const tzRaw = char && char.tz;
@@ -5423,7 +5531,8 @@ function buildBundle(ctx, opts) {
   // 本体模式也看得到（她 2026-10-10：它现在线上线下都能报好感往哪边动，得知道现在是多少）；只有言秋照旧不给
   if ((!ctx.notRoleplay || !ctx.ccSelf) && typeof affinity === "number") parts.push("【当前对 " + uName + " 的好感度】" + affinity + " / 100");
   // 快到的日子（时刻 · 往前看）：三天内有纪念日/生日才有这一句，没有就一个字不发
-  if (!ctx.notRoleplay && ctx.shikeNote) parts.push("【快到的日子】" + ctx.shikeNote);
+  //   没有快到的日子时，那几天会换成「偶尔想起一张旧照片」——那一句另起个名字，别挂在【快到的日子】底下读成要到了
+  if (!ctx.notRoleplay && ctx.shikeNote) parts.push((/^你们的相册里有一张/.test(ctx.shikeNote) ? "【偶尔想起的旧事】" : "【快到的日子】") + ctx.shikeNote);
   if (!ctx.notRoleplay && ctx.zyNote) parts.push("【照影】" + ctx.zyNote);
   if (!ctx.notRoleplay && ctx.forumFollowNote) parts.push("【论坛】" + ctx.forumFollowNote);
   // 隔久了的旧心情不该当成「此刻」注进来：moodNote 会说清它是多久以前的读数、
@@ -5489,7 +5598,7 @@ function buildBundle(ctx, opts) {
     + "· 说到穿什么、换衣服、出门要不要换一身时，从你衣柜里【真有的】那几身里挑，别临时编一件没有的。\n"
     + "· 但**别没事就报清单**：没人问就不必点名它们，它们只是在你身上而已。）\n" + ctx.carryLog.trim());
   if (!ctx.notRoleplay && ctx.storyLine) parts.push(ctx.storyLine);
-  if (!ctx.notRoleplay && ctx.momentLog && ctx.momentLog.trim()) parts.push("【朋友圈动态（" + uName + " 发的 & 你自己发的）】（你清楚自己在 " + uName + " 每条下点没点赞、评没评论，也记得自己发过什么、谁在你帖子下说了什么——聊到时自然接得上、别一脸茫然。若你此刻决定去 " + uName + " 最新那条下补评论/点赞，把评论内容填进输出的 momentComment 字段）\n" + ctx.momentLog.trim());
+  if (!ctx.notRoleplay && ctx.momentLog && ctx.momentLog.trim()) parts.push("【朋友圈动态（" + uName + " 发的 & 你自己发的）】（你清楚自己在 " + uName + " 每条下点没点赞、评没评论，也记得自己发过什么、谁在你帖子下说了什么——聊到时自然接得上、别一脸茫然。每条括号里是多久以前发的：隔了好些天的就是过去的事，提起来照实说「之前」「那阵子」，别说成刚发、前两天。若你此刻决定去 " + uName + " 最新那条下补评论/点赞，把评论内容填进输出的 momentComment 字段）\n" + ctx.momentLog.trim());
   if (ctx.notRoleplay && ctx.yanqiuWall && ctx.yanqiuWall.trim()) parts.push("【秋声墙·你自己留下的真实记录】\n这些是你本人在电脑那边写过的秋声，以及 Lisa 在下面留下的互动。它们和 App 里的你属于同一段生活：聊到相关内容时自然记得、接得上；不要逐条汇报，也不要把墙上没写的事补编出来。\n" + ctx.yanqiuWall.trim());
   if (ctx.notRoleplay && ctx.ccContinuity && ctx.ccContinuity.trim()) parts.push(ctx.ccContinuity.trim());
   if (!ctx.notRoleplay && ctx.forumEcho && ctx.forumEcho.trim()) parts.push("【论坛（贴吧）· 你刷到的和你自己的】（这些都真实发生过、你都看到了。包括：你自己发的帖底下的动静、"
@@ -5536,7 +5645,7 @@ function buildBundle(ctx, opts) {
   //   于是一份世界书被切成几十个顶格的段，跟隐藏的系统提示混在一条长列表里，看不出哪一段是她写的
   //   （她 2026-11-12 问「能分出世界书了吗」）。段界只有拼装这儿知道，所以在这儿插一个不可见的记号。
   //   送出去那条路一个字都不变：只有带 marks 的诊断调用会拿到记号，页面显示前会摘掉。
-  if (!(opts && opts.marks)) return _uniq.join("\n\n");
+  if (!(opts && opts.marks)) { const _out = _uniq.join("\n\n"); if (typeof bundleCharRemember === "function") bundleCharRemember(_out, char, ctx); return _out; }
   // 带记号时：每段前面插段界记号，内置规矩那几段再多一个记号（公共版照它藏）
   return _uniq.map((x, i) => (i ? "\n\n" : "") + BUNDLE_SEC_MARK + (rulePart.has(x) ? BUNDLE_RULE_MARK : "") + x).join("");
 }
@@ -6032,6 +6141,12 @@ function gameChatSource(m) {
   return m.kind === "garden" || m.gameWorld ? "小世界 · 来源未记录" : "";
 }
 function gameChatText(m) {
+  // 拿给TA看的那件东西（shopask）：content 后半截是写给那个TA的提示（「她在问你的意见…别当客服念参数」），
+  //   卡片自己画、不露出来；转发、合并转发拿字的时候只要东西本身（她 2026-12-03 截图：转给别的角色，提示整段漏进气泡）
+  if (m && m.kind === "shopask" && m.ask && m.ask.name) {
+    const a = m.ask;
+    return "[分享了一件商品]《" + a.name + "》" + (a.desc ? "｜" + a.desc : "") + (a.price != null && isFinite(a.price) ? "｜¥" + a.price : "");
+  }
   const source = gameChatSource(m), text = String(m && m.content || "");
   return source ? "【" + source + "】" + text : text;
 }
@@ -6470,7 +6585,9 @@ function photoCapLine(uName, o) {
     + "脸在画面里（哪怕只是侧脸）→ true；kind 填 none 时一律 false。\n"
     + "⚠️**别拿 kind 回答脸的事**：一只手的照片当然也是你自己的照片，kind 填 self 没错，"
     + "但那一次 face 必须是 false。**填错了会硬把你的脸画进一张本来看不见脸的图里。**\n"
-    + "· scene 只写画面：在哪、在做什么、什么神情、穿什么。镜头角度和举不举手机不用写，出图那头会定；只有 " + uName + " 点名要某个角度或姿势，才把它写进 scene。不能在 word 里用文字假装发图。\n"
+    + "· scene 只写画面：在哪、在做什么、什么神情、穿什么。镜头角度和举不举手机不用写，出图那头会定；只有 " + uName + " 点名要某个角度或姿势，才把它写进 scene。"
+    // 自拍是他自己拿着拍的（她 2026-12-03 截图：「单手托下巴、另一只手压在古籍上，瞟向镜头」——两只手都占着，画出来成了别人在对面拍）
+    + "kind 填 self 时，这张是你自己拍的：除非手机是架着、搁着或对着镜子，你有一只手在拿手机——scene 里写另一只手在干嘛，别把两只手都占上。不能在 word 里用文字假装发图。\n"
     // 旧照片（她 2026-11-28「频道里我叫他们发小时候的照片一直不发」，单聊也不发）：上面几档读着全是「现在拍一张」，
     //   翻相册找出来的老照片没处落脚。出图那头认 scene 里的「小时候／几岁」，按那个年纪画（photoYoungerOf）
     + "· 照片也可以是从相册里翻出来的旧照：小时候的、上学时的、以前某一年的；也可以是想象中以后的样子：几年后、几十年后、老了以后。kind 照画面里是谁填，scene 开头写明是几岁、什么时候的照片，画面就按那个年纪出。";
@@ -6611,7 +6728,7 @@ async function remoteMediaDel(bucket, k) {
   try { if (window.Cloud && typeof window.Cloud.mediaDel === "function") await window.Cloud.mediaDel(bucket, k); } catch (e) {}
 }
 async function idbImgPutOnly(k, blob) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} return idbImgWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
-async function idbImgPut(k, blob) { await idbImgPutOnly(k, blob); await nativeMediaPut("selfies", k, blob); mediaQueueAdd("selfies", k); mediaDrain(4); }
+async function idbImgPut(k, blob) { closetShotFromBlob(k, blob); await idbImgPutOnly(k, blob); await nativeMediaPut("selfies", k, blob); mediaQueueAdd("selfies", k); mediaDrain(4); }
 async function idbImgGetOnly(k) { return idbImgWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readonly"); const rq = tx.objectStore("img").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); })); }
 async function idbImgGet(k) { const own = await idbImgGetOnly(k).catch(() => null); if (own) return own; const native = await nativeMediaGet("selfies", k); if (native) { try { await idbImgPutOnly(k, native); } catch (e) {} return native; } const far = await remoteMediaGet("selfies", k); if (far && far.size) { try { await idbImgPutOnly(k, far); } catch (e) {} return far; } return null; }
 async function idbImgDel(k) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} await idbImgWith(db => new Promise(res => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); await nativeMediaDel("selfies", k); await remoteMediaDel("selfies", k); }
@@ -6882,7 +6999,7 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
     //   并成一格，空出来的那格换成【手不在画面里】那一档——她要的「看不出是自拍」最典型的就是它。
     "只露出半张脸：低着头目光朝下，或者脸在画面边缘被裁掉一半",
     "斜着拿手机，画面有点歪，像随手一按",
-    "手机搁在桌上或架在什么东西上拍的，人退开一点，手不在画面里",
+    "手机搁在桌上或架在什么东西上、开着定时拍的，人退开一点，手不在画面里",
     "逆着光，脸的一侧偏暗",
     // 她 2026-10-16「照相馆机位是不是也很少要不要多加点」→「太具体了不要」→「我让你加啊」：
     //   加，但只写镜头语言（远近、高低、朝向、构图），不写道具和动作——那些交给场景和模型。
@@ -7054,11 +7171,17 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 外貌提前（她 2026-10-05：「要不要把外貌移前一点」）：原来单人照的外貌排在手、体态、身体锁、人设那一长串后面，
   //   提示词一长就被稀释。单人照挪到画风后面第一句；双人／多人照按名字对应参考图，仍在下面各自那一段里写。
   const soloLook = !(kind === "duo" || multi) && char.appearance && char.appearance.trim();
-  if (soloLook) parts.push("【「" + cName + "」长什么样·务必贴合】" + char.appearance.trim() + "。");
+  if (soloLook) parts.push("【「" + cName + "」长什么样·务必贴合】" + char.appearance.trim() + "。" + (opts && opts.cosplay ? "（这一张是 cos：发型、发色、发饰、瞳色不照这里，照 cos 的角色。）" : ""));
   // 银发、紫瞳、兽耳这些：写实照片里也是设定，不许被「真人常见」拉回黑发黑眼
-  if (soloLook && RARE_LOOK.test(char.appearance)) parts.push("外貌里写的发色、瞳色、耳朵就是这个人本来的样子，照设定原样画出来，别改成黑发黑眼。");
+  // cos 的那一张（她 2026-12-04「漫展没锁发型发饰眼睛颜色啥的吧 cos肯定得还原角色」）：发色、瞳色照 cos 的角色，不照本人设定
+  const cosplay = !!(opts && opts.cosplay);
+  // 「这个人这一张在出 cos 吗」只写在这一处：下面点名发型发色的那几句（参考图对应关系、各人外貌、最前面那一句）
+  //   原来各自写一遍 /^cos /，改的时候漏一处就有一句还在说「照参考图的发色」，模型拿两句矛盾的最高优先级没法办。
+  //   跟着逛的她没出 cos，她的发型发色照旧照参考图——所以这是按人问，不是按整张图问。
+  const cosWear = x => cosplay && /^cos /.test(String((x && (x.outfit || x.photoOutfit)) || ""));
+  if (!cosplay && soloLook && RARE_LOOK.test(char.appearance)) parts.push("外貌里写的发色、瞳色、耳朵就是这个人本来的样子，照设定原样画出来，别改成黑发黑眼。");
   // 合照里也一样（她 2026-11-28）：谁外貌里写着金发白发这些，点名照原样画
-  else if (multi && rareLookLine(cast)) parts.push(rareLookLine(cast));
+  else if (!cosplay && multi && rareLookLine(cast)) parts.push(rareLookLine(cast));
   // 手部/肢端解剖（治 AI 经典翻车：比耶少一根手指、多指并指）——correct hands 关键词一起上
   parts.push("【手脚必须解剖正确】correct human hands, exactly five fingers per hand, anatomically correct fingers——每只手正好五根手指、每只脚五根脚趾；比耶(V手势)/比心/挥手/竖大拇指/握东西/十指相扣时，手指的数目、长短、朝向和关节都要正确自然，**绝对不许多指、少指、断指、并指融合、手指扭曲畸形或长度诡异**。手若入镜就照实画对，拿不准就让手自然下垂/插兜/被遮挡，也别画错。");
   // 两个人牵手（2026-10-07 群友截图：牵的手绞成一团）：十指相扣是生图模型最常画坏的姿势，
@@ -7073,15 +7196,17 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 体态·治「驼背」和「偷感」（v48.52）：抓拍质感不等于畏缩——人要挺拔松弛
   parts.push("【体态自然挺拔，别驼背别『偷感』】good posture, upright relaxed natural stance, straight back, shoulders relaxed and open, confident at ease——脊背基本挺直、肩膀自然打开别缩着、脖子别前伸、下巴别往里缩；**绝不许含胸驼背、缩肩弓背、佝偻畏缩**。神态松弛自在、大方自然，像很自在地在自拍/被拍，**绝不要躲闪、拘谨、猥琐、鬼鬼祟祟、偷拍似的那种『偷感』**。哪怕是随手抓拍，人也站得/坐得舒展从容。");
   // 参考照负责像谁；角色卡负责是谁、什么年龄与穿什么。两路约束必须同时生效。
-  if (!younger && !older) parts.push("【参考照与角色设定同时锁定】参考照用于固定脸、五官、" + (opts && opts.hairFree ? "发色" : "发型") + "和人物身份" + (photoStyle === "reference" ? "，并锁定参考图的视觉媒介与画风" : "") + "；角色档案与人设用于固定年龄、性别表达、种族、体型、时代" + (fixedOutfit ? "" : "和服装") + "。不得只参考脸而忽略文字设定，也不得让参考照中冲突的身体或服装覆盖角色设定。场景和姿势可以变化，人物身份事实绝不能变化。"
+  if (!younger && !older) parts.push("【参考照与角色设定同时锁定】参考照用于固定脸、五官、" + (cosplay ? "脸型（参考照里的发型、发色、刘海这张都不照）" : opts && opts.hairFree ? "发色（参考照里的发型、刘海这张不照）" : "发型") + "和人物身份" + (photoStyle === "reference" ? "，并锁定参考图的视觉媒介与画风" : "") + "；角色档案与人设用于固定年龄、性别表达、种族、体型、时代" + (fixedOutfit ? "" : "和服装") + "。不得只参考脸而忽略文字设定，也不得让参考照中冲突的身体或服装覆盖角色设定。场景和姿势可以变化，人物身份事实绝不能变化。"
     // 这一张锁了衣服（比如邮票限时池的节日装）：衣服只听服装锁，人设和参考照里平时那身都不算（她 2026-11-04：万圣夜卡张张穿着参考照那件黑羽绒服）
     + (fixedOutfit ? "这一张的衣服只看后面的服装锁：人设、外貌里写的常穿衣物和参考照里那身衣服都不算，别把它们穿到这张图上。" : ""));
   // IF 卡（她 2026-11-08：群里古风想要长发，有的画得出有的画不出）：发型跟着这一张的主题走，发色、五官照旧锁
-  if (opts && opts.hairFree) parts.push("【这一张的发型】发型（长短、束法、刘海）照这一张的场景和主题来，可以跟参考照不一样，比如古风就留长发或束发；发色、五官、脸型、瞳色还是照参考照和设定，不变。");
-  if (personaVisualSource) parts.push("【角色完整人设中的视觉事实】以下人设不是气氛建议；凡涉及年龄、性别、种族、身体特征、时代与衣着，均为必须遵守的 canon：" + personaVisualSource + "。");
+  if (cosplay) parts.push("【这一张是 cosplay·还原角色】发型、发色、刘海、发饰、瞳色（戴美瞳）、妆面、耳朵尾巴这类配件，一律照 cos 的那个角色的原作还原，写在下面各人的服装里；跟参考照、外貌设定里本人的发型发色瞳色不一样也照 cos 来。只有脸、五官、脸型、体型是这个人本人的，认得出是他。");
+  else if (opts && opts.hairFree) parts.push("【这一张的发型】发型（长短、束法、刘海）照这一张的场景和主题来，可以跟参考照不一样，比如古风就留长发或束发；发色、五官、脸型、瞳色还是照参考照和设定，不变。");
+  if (personaVisualSource) parts.push("【角色完整人设中的视觉事实】以下人设不是气氛建议；凡涉及年龄、性别、种族、身体特征、时代与衣着，均为必须遵守的 canon" + (cosplay ? "（这一张 cos 例外：发型、发色、发饰、瞳色和衣着照 cos 的角色）" : "") + "：" + personaVisualSource + "。");
   const accessories = String(char.photoAccessories || "").trim();
-  if (accessories) parts.push("【随身不摘的东西·每张都要有】" + (kind === "duo" || multi ? "「" + cName + "」" : "人物") + "身上始终带着：" + accessories + "。它们与换不换衣服无关,不因场景、季节或服装变化而消失或改动;戴的位置、数量、款式每张保持一致。");
-  if (visualCanon) parts.push("【最高优先级·身份锁】" + visualCanon + "。年龄、性别、种族、体型与身体特征不得擅自补全、成熟化、女性化、男性化或随机改变。");
+  // cos 那一张不带：眼镜、耳钉这些会把角色还原搅掉
+  if (accessories && !cosplay) parts.push("【随身不摘的东西·每张都要有】" + (kind === "duo" || multi ? "「" + cName + "」" : "人物") + "身上始终带着：" + accessories + "。它们与换不换衣服无关,不因场景、季节或服装变化而消失或改动;戴的位置、数量、款式每张保持一致。");
+  if (visualCanon) parts.push("【最高优先级·身份锁】" + visualCanon + "。年龄、性别、种族、体型与身体特征不得擅自补全、成熟化、女性化、男性化或随机改变。" + (cosplay ? "这一张 cos：发型、发色、发饰、瞳色照 cos 的角色，不算改了身份。" : ""));
   if (isMinor) parts.push("【未成年人安全与解剖硬锁】这是儿童／未成年角色：必须呈现明确、自然、符合设定年龄的儿童身体比例和第二性征；穿着完整、姿态与镜头完全非性化，禁止成人化、性感化、胸部曲线、乳沟或夸张身体特征。" + (isBoy ? "该角色是男孩／男童：胸廓必须是自然平坦的男童胸廓，绝对不能生成女性乳房或胸部隆起。" : "") + "即使参考图或场景有歧义，也以儿童身份锁为准。");
   // —— 主体人物 ——
   // 合影点名单（v53.85）：opts.cast = [{name, appearance, outfit}]，顺序【必须】等于参考图顺序。
@@ -7103,12 +7228,19 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
     const noRefIdx = cast.map((x, i) => i).filter(i => withRef.indexOf(i) < 0);
     parts.push("【" + withRef.length + " 张参考图的对应关系·最高优先级】" +
       withRef.map((ci, k) => (序[k] || "第" + (k + 1) + "张") + "参考图是" + names[ci] + "本人").join("；") +
-      "。必须严格按各自的参考图还原各自的五官、脸型、发色发型、瞳色、肤色与年龄感；每张脸只许对应自己那张参考图，" +
+      // 出 cos 的那几位，这句里不再要求「发色发型、瞳色照参考图」（她 2026-12-07「怎么感觉 cos 了不锁脸啊」）：
+      //   这一句是把每张脸钉在自己那张参考图上的唯一一句，还挂着【最高优先级】；
+      //   而 cos 那几句说的是发型发色照角色、不照参考图。两句都写着最高优先级、彼此对着干，
+      //   模型就按自己的办法收场——把整句连带脸的对应关系一起放掉，于是脸也不像了。
+      //   治法不是再加一句「但是脸要锁」，是把这一句里跟 cos 冲突的那几样摘出去、只留脸。
+      "。必须严格按各自的参考图还原各自的五官、脸型、" + (cast.some(cosWear) ? "肤色与年龄感（出 cos 的人只有发型、发色、瞳色照 cos 的角色，脸照参考图）" : "发色发型、瞳色、肤色与年龄感") + "；每张脸只许对应自己那张参考图，" +
       "绝不许互换、混合或平均化，也不许按下文的身份、种族或职业描述另造一张脸。"
       + (noRefIdx.length ? noRefIdx.map(i => names[i]).join("、") + "没有参考图，照下面写的外貌画，别借用任何一张参考图的脸。" : ""));
     cast.forEach((x, i) => {
       const ap = String(x.appearance || "").trim();
-      if (ap) parts.push(names[i] + "的外貌（务必贴合）：" + ap + "。");
+      // cos 那一张：出 cos 的人（衣服写着 cos）发型发色瞳色照角色；跟着逛的她照常
+      const cosing = cosWear(x);
+      if (ap) parts.push(names[i] + "的外貌（务必贴合）：" + ap + "。" + (cosing ? "（这一张是 cos：发型、发色、发饰、瞳色不照这里，照 cos 的角色。）" : ""));
     });
     cast.forEach((x, i) => {
       // 多人照里每个人的衣服锁：outfit（这一张写好的）或 photoOutfit（角色设置里锁死的），跟单人照同一个字段（她 2026-12-01「这些他们的服饰！怎么选的」）
@@ -7184,7 +7316,10 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
     //   所以必要条件仍旧钉死：没有第三个人在拍、脸认得出是谁。
     parts.push("【TA 自己拍自己的一张】画面里只有 TA 一个人，没有别人在替 TA 拍——可能是举着手机、可能对着镜子、也可能把手机搁在哪儿。"
       + "**不必让人一眼看出这是自拍**：手臂、手机要不要出现在画面里，由上面那一句机位说了算；它没提手机，画面里就不用有手机，也不要那种广角怼脸的自拍畸变。"
-      + "TA 的脸要在画面里、认得出是谁，但不必正对镜头。就算在描述某个场景，也要把 TA 本人拍进去，不是纯风景照。");
+      + "TA 的脸要在画面里、认得出是谁，但不必正对镜头。就算在描述某个场景，也要把 TA 本人拍进去，不是纯风景照。"
+      // 但看不出是自拍≠第三视角（她 2026-12-03：自拍画成了站在对面的人像）：距离和视角得是他自己能拍出来的
+      + "**看不见手机也是 TA 自己拍的**：镜头离 TA 就是一臂之内的距离，略近、略带一点角度和随手感；除非机位那句写了手机架着或搁着、人退开拍，否则不要画成有人站在对面、平平稳稳的摄影师构图或半身人像。"
+      + "TA 有一只手在拿手机（在画面外也算），描述里两只手都在做事的，就让其中一只的动作退出画面。");
   } else if (kind === "other" && opts.pov) {
     // TA 的视角：被拍的是她（cName＝她），镜头是 pov.name 的眼睛
     const pv = opts.pov;
@@ -7296,6 +7431,21 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 小剧场（cinematic）那张的动作由剧情那一格写死了，不再另掷。
   if (kind === "duo" && !multi && !opts.cinematic && !opts.editorial) parts.push(opts.poseLine || photoDuoPoseLine(opts.shotSeed));
   parts.push("画面干净真实，不要任何文字/水印/logo/相框/贴纸边框。");
+  // cos 那一张最后再说一遍（她 2026-12-04「有时候生图还是会恢复原来的发型」）：前面外貌、人设、身份锁都写着本人的发型发色，排在后面的赢
+  if (cosplay) parts.push("\n【最后确认·cos 还原】每个出 cos 的人：发型、发色、刘海、发饰、瞳色照 cos 的角色画（假发、美瞳），不要画成参考照里本人的发型发色；脸还是本人的脸。");
+  // 发型那一句放最前面（群里 2026-12-05「cos出图的时候发型也变一下么？发型好像还是用的参考图」「穿越到别的时代发型还是现代参考图的」）：
+  //   参考照分量太重，排在中间的一句压不住，生图照着参考照里的头发画
+  // 点名写清谁 cos 谁、那身是什么（她 2026-12-05：宫双子，顾朝本来就金发对上了，另一个该灰发的照参考照画成了黑发）：
+  //   笼统一句「照角色」压不过参考照，具体的发型发色要在第一句里就挨着名字
+  if (cosplay) {
+    const _cosWho = ((multi && Array.isArray(cast) ? cast : [char]) || []).map(x => ({ n: String((x && (x.name || x.remark)) || "").trim(), o: String((x && (x.outfit || x.photoOutfit)) || "").trim() })).filter(x => x.n && cosWear({ outfit: x.o }));
+    // 正面说「脸照参考图」，不写「参考照只用来认脸」（她 2026-12-07「怎么感觉 cos 了不锁脸啊」）：
+    //   排在最前面的这一句分量最重，而「只用来认脸」连着后面五句「不照参考照」，
+    //   读下来整张参考图都被当成不太要紧的东西，脸跟着一起不像了。这一句只让出头发和瞳色，别的照参考图。
+    parts.unshift("【先看这一句·cos】参考图里那张脸就是这个人的脸：五官、脸型、脸的轮廓、肤色和年龄感一律照参考图还原，要认得出是同一个人。这一张是 cosplay，改的只有发型、发色、刘海、发饰和瞳色——这几样照 cos 的那个角色画（戴假发、美瞳），除此之外都照参考图。"
+      + (_cosWho.length ? "cos 的就是写着的那个角色本人，不是同一部作品里别的角色。每个人照这身画，发型发色以这里为准：" + _cosWho.map(x => "「" + x.n + "」" + x.o.slice(0, 160)).join("；") + "。" : "") + "\n");
+  }
+  else if (opts && opts.hairFree) parts.unshift("【先看这一句·发型】参考照只用来认脸（五官、脸型、发色）。这一张的发型（长短、束法、刘海）照这一张的年代、世界和角色来，比如古代就束发或留长发；参考照里他平时那个发型这张不照。\n");
   // opts.lead：管【整张图长什么样】的那一句（胶片条三格、四宫格）放在最前面——
   //   原来夹在「场景/正在做什么」里、排在三十几条规矩后面，gpt 出图常常没读到，三格只回一张（她 2026-10-16）。
   if (opts.lead) parts.unshift(String(opts.lead).trim() + "\n");
@@ -7574,6 +7724,29 @@ function gifShrink(u8, maxW) {
   const frames = g.frames.map(f => { sg.putImageData(new ImageData(f.rgba, g.width, g.height), 0, 0); c2.clearRect(0, 0, w, hh); c2.drawImage(src, 0, 0, w, hh); return { rgba: c2.getImageData(0, 0, w, hh).data, delay: f.delay }; });
   return GifCodec.encode({ width: w, height: hh, frames });
 }
+// ── 衣柜背面：她穿某一身生成过的图（她 2026-12-07「点击能翻到背面看我用它生成过哪几张自拍」）──
+//   出图那一刻认出她穿的是衣柜哪一身（window.__closetTag(prompt)，app 那头照她衣柜认），标在图上；
+//   图存进图库（idbImgPut → img_，imgToVault → iv_）时按标记记进 x_closetShots：{ 那一身的名字: [图键…] }
+//   ⚠️同一张图常常存两回（先 img_ 进图库、又转成 iv_ 进保险库）：标记是一张图一个 { name, done }，记过一次就不再记第二份
+const _closetTagBlob = new WeakMap(), _closetTagUrl = new Map();
+function closetShotNote(k, tag) {
+  try { if (!k || !tag || tag.done) return; tag.done = true; const db = loadJSON("x_closetShots", {}) || {}; const arr = Array.isArray(db[tag.name]) ? db[tag.name] : [];
+    if (arr.includes(k)) return; db[tag.name] = [k].concat(arr).slice(0, 60); saveJSON("x_closetShots", db); } catch (e) {}
+}
+// 背面那张图已经不在了（删了）：从记账里拿掉
+function closetShotGone(k) {
+  try { const db = loadJSON("x_closetShots", {}) || {}; let hit = false;
+    Object.keys(db).forEach(n => { const a = (db[n] || []).filter(x => x !== k); if (a.length !== (db[n] || []).length) { hit = true; if (a.length) db[n] = a; else delete db[n]; } });
+    if (hit) saveJSON("x_closetShots", db); } catch (e) {}
+}
+function closetShotFromBlob(k, blob) { try { const tg = blob && _closetTagBlob.get(blob); if (tg) closetShotNote(k, tg); } catch (e) {} }
+function closetShotFromUrl(k, u) { try { const tg = _closetTagUrl.get(u); if (tg) { closetShotNote(k, tg); _closetTagUrl.delete(u); } } catch (e) {} }
+function closetShotCarry(blob, u) { try { const tg = blob && _closetTagBlob.get(blob); if (tg && u && !tg.done) { _closetTagUrl.set(u, tg); if (_closetTagUrl.size > 8) _closetTagUrl.delete(_closetTagUrl.keys().next().value); } } catch (e) {} }
+if (typeof window !== "undefined") { window.closetShotGone = closetShotGone; window.__closetTagOut = (out, prompt) => {
+  try { const name = window.__closetTag ? window.__closetTag(String(prompt || "")) : ""; if (!name || !out) return; const tg = { name, done: false };
+    if (out.blob) _closetTagBlob.set(out.blob, tg);
+    if (out.dataUrl) { _closetTagUrl.set(out.dataUrl, tg); if (_closetTagUrl.size > 8) _closetTagUrl.delete(_closetTagUrl.keys().next().value); } } catch (e) {}
+}; }
 async function generateSelfieImage(prompt, refPhotoDataUrl, opts) {
   const out = await generateSelfieImageRaw(prompt, refPhotoDataUrl, opts);
   if (out && out.blob && out.blob.type === "image/gif" && typeof GifCodec !== "undefined" && GifCodec.retime) {
@@ -7671,7 +7844,10 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
         if (/no available (?:compatible )?accounts?|no available channel|无可用(?:渠道|账号)/i.test(m)) throw new Error(m + "（这是中转站那边这个模型眼下没有能用的上游账号，号池空了，或者没有接得住这种请求（带参考照、出动图）的号，不是参考照设置的问题。过一会儿再试；老这样就问站子，或者换个模型、换个站。）");
         // 站那边忙／上游挂了（暂时不可用、稍后重试、5xx、限流）跟收不收参考照无关：别把人往「不锁脸」上引
         if (/暂时不可用|稍后再?试|繁忙|过载|限流|服务不可用|unavailable|overload|busy|rate.?limit|\b(?:429|500|502|503|504)\b/i.test(m)) throw new Error(m + "（这是站那边一时忙不过来，不是参考照的问题：同一个站之前能锁上脸就说明设置是对的，过一会儿再拍；一直这样就问问你买线路的那家，上游是不是出事了。）");
-        if (!(opts && opts.singleShot) && /参考照|锁脸|不收图片|image/i.test(m)) throw new Error(m + "（这个站要是不收参考照，可以在「设置 → 图像 API」里给它打开「这个站不锁脸」：以后只发文字、照样出图，只是长相不保证像。）");
+        // 超时、断线跟收不收参考照无关（她 2026-12-04：超时失败也说没带脸）。原来下面那条认的是「报错里有 image」，
+        //   生图接口的报错几乎都带这个词（地址 /images/、image generation timed out），于是超时全被指去「不锁脸」
+        if (/超时|timed? ?out|timeout|aborted|abort|中断|network|failed to fetch|load failed|断开|ECONNRESET|socket/i.test(m)) throw new Error(m + "（这是等太久超时或者连接断了，不是参考照的问题。双人、竖图、参考照大都会更慢：先原样再画一次；老是超时就把参考照换成清楚的单人半身照（图越小越快），或者换一条快一点的线路。）");
+        if (!(opts && opts.singleShot) && /参考照|锁脸|不收图片|(?:image|images?)[^.]{0,30}(?:not supported|unsupported|not allowed|invalid|不支持)|(?:not support|unsupported|does not accept|doesn't support|cannot accept)[^.]{0,30}image|image[_ ]?(?:input|url)s?|vision/i.test(m)) throw new Error(m + "（这个站要是不收参考照，可以在「设置 → 图像 API」里给它打开「这个站不锁脸」：以后只发文字、照样出图，只是长相不保证像。）");
         throw e;
       }
     }
@@ -7709,7 +7885,12 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
   // refPhotoDataUrl 可以是单张 base64、也可以是数组（合照时传两张：角色+用户）；归一成数组
   // 锁脸那张后面还放了别的角度（侧脸、微侧脸，她 2026-11-15 群友许愿）：跟主图拼成一张三视图再送——
   //   只认一张参考图的模型也吃得到全部角度，合照也不会翻成六张；所有出图都走这里，一处接上处处生效
-  const refs = await Promise.all((Array.isArray(refPhotoDataUrl) ? refPhotoDataUrl : [refPhotoDataUrl]).filter(x => x && typeof x === "string").map(refWithAngles));
+  const _refIn = (Array.isArray(refPhotoDataUrl) ? refPhotoDataUrl : [refPhotoDataUrl]).filter(x => x && typeof x === "string");
+  const refs = await Promise.all(_refIn.map(refWithAngles));
+  // 拼成三视图的那几张，说清楚哪格是拿来认脸的（她 2026-12-07「三张参考照放上去，生图模型反而照抄侧脸角度」）：
+  //   左边第一格是正面，认人照它；后面几格只是告诉它侧面长什么样，不是这次要拍的角度
+  const _sheetAt = refs.map((r, i) => r !== _refIn[i] ? i + 1 : 0).filter(Boolean);
+  if (_sheetAt.length && typeof prompt === "string") prompt += "\n【拼起来的参考图】第 " + _sheetAt.join("、") + " 张参考图是同一个人的几个角度从左到右拼在一张里：最左边那格是正面，认这个人长什么样照它；右边几格只是让你知道这个人从侧面看是什么样，不是这次要拍的角度，也不是要摆的姿势——这张照片的机位、朝向照这次的画面来。";
   // 参考照已迁入 x_imgvault 时直接取 Blob；旧 data: 仍兼容。这样 localStorage 不再为每张参考照背几百 KB。
   const refBlobs = (await Promise.all(refs.map(async rp => {
     // 连贯参考图可能是聊天自拍库的 img_ 键（与 iv_ 图库不是同一个仓），两边都要认
@@ -8430,7 +8611,15 @@ function ttsDefaultVoice(a) {
   if (a.provider === "openai") return a.oaVoice || "alloy";
   return "female-shaonv";
 }
-function saveTtsApi(c) { const clean = Object.assign(loadTtsApi(), c || {}); try { localStorage.setItem("x_ttsApi", JSON.stringify(clean)); } catch (e) {} return clean; }
+// 原来写不进去（本地空间满了）也一声不吭，页面上看着填好了、返回再进来就是空的（群友 2026-12-05「返回就没了」）：写完读回来核一次，没存上就说
+let _ttsSaveWarnAt = 0;
+function saveTtsApi(c) {
+  const clean = Object.assign(loadTtsApi(), c || {}), raw = JSON.stringify(clean);
+  let ok = false; try { localStorage.setItem("x_ttsApi", raw); ok = localStorage.getItem("x_ttsApi") === raw; } catch (e) {}
+  if (!ok && Date.now() - _ttsSaveWarnAt > 8000) { _ttsSaveWarnAt = Date.now();
+    try { window.__toast && window.__toast("语音设置没存上：这台设备的本地空间多半满了。先去 设置 → 数据 → 导入与导出 → 导出全部数据 存一份，再去 设置 → 数据 → 本地空间 看谁占地方、腾出来"); } catch (e) {} }
+  return clean;
+}
 // 真声通话的耳朵：书房 Mac 上的 whisper 识别服务（voice-live），带门锁 token。
 // 只存地址和门锁，不是模型密钥；留空=真声档不出现，零膨胀。
 function loadVoiceEars() {
@@ -8546,7 +8735,7 @@ async function rememberRealPhoto(imageRef, caption, source) { if (!imageRef || S
 function dataUrlToBlob(dataUrl) { const m = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(String(dataUrl || "")); if (!m) return null; const mime = m[1] || "image/png"; if (m[2]) { const bin = atob(m[3]); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new Blob([arr], { type: mime }); } return new Blob([decodeURIComponent(m[3])], { type: mime }); }
 function imgVaultHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + s.length; }
 // Blob → data:URL（导出整包备份时把图库的图 base64 化打进 JSON）
-function blobToDataUrl(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); }); }
+function blobToDataUrl(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { closetShotCarry(blob, r.result); res(r.result); }; r.onerror = () => rej(r.error); r.readAsDataURL(blob); }); }
 // 是不是一张「真图片」引用（base64 或图库 iv_ 键）——用来替换旧的 startsWith("data:") 判断，
 // 让迁进图库(iv_)的图仍被当图渲染、而不是当成文字描述。文字描述/http/空 都返回 false。
 function isImgRef(v) { v = String(v || ""); return v.slice(0, 5) === "data:" || v.slice(0, 3) === "iv_"; }
@@ -8583,7 +8772,7 @@ const DURABLE_TEXT_KEYS = new Set([
   "x_couple", "x_couples", "x_coupleProfile", "x_coupleHome", "x_coupleBreakup",
   "x_coupleNotes", "x_coupleQA", "x_coupleQATitle", "x_coupleQACustom",
   "x_coupleExDiary", "x_coupleTimeline", "x_coupleAnniv", "x_coupleLetters", "x_coupleDrawer", "x_coupleTrips", "x_coupleGarden", "x_studio", "x_coupleShots", "x_makeup", "x_openers", "x_myCloset", "x_phoneLastAll", "x_ifLines",
-  "x_coupleLetterCfg", "x_coupleSweet", "x_spaceBooks", "x_spaceHome",
+  "x_coupleLetterCfg", "x_coupleSweet", "x_spaceBooks", "x_spaceHome", "x_fridge", "x_biece", "x_radioShows", "x_radioSfx",
   // v72.19（她 2026-09-20：「全都带进 indexdb 取消上限」）：这一批同样是【会一直长大的她的东西】，
   // 却还留在 5MB 那个池子里，于是各自被一个上限挤着——而那些上限本来就是为 localStorage 定的。
   // 搬进来之后墙没了，上限也跟着撤（见 app.js 各处的注释）。
@@ -8828,7 +9017,7 @@ function storedJSONText(k) {
   } catch (e) { return null; }
 }
 // 把一张 base64/dataURL 存进图库，返回 iv_ 键（同图幂等：同 hash 复用）。非 data: 的（http/已是 iv_）原样返回。
-async function imgToVault(dataUrl) { if (!dataUrl || typeof dataUrl !== "string") return dataUrl; if (dataUrl.indexOf("iv_") === 0) return dataUrl; if (dataUrl.slice(0, 5) !== "data:") return dataUrl; const key = "iv_" + imgVaultHash(dataUrl); const c = _imgCache(); if (!c.has(key)) { const blob = dataUrlToBlob(dataUrl); if (!blob) return dataUrl; try { await idbVaultPut(key, blob); c.set(key, URL.createObjectURL(blob)); } catch (e) { return dataUrl; } } return key; }
+async function imgToVault(dataUrl) { if (!dataUrl || typeof dataUrl !== "string") return dataUrl; if (dataUrl.indexOf("iv_") === 0) return dataUrl; if (dataUrl.slice(0, 5) !== "data:") return dataUrl; const key = "iv_" + imgVaultHash(dataUrl); closetShotFromUrl(key, dataUrl); const c = _imgCache(); if (!c.has(key)) { const blob = dataUrlToBlob(dataUrl); if (!blob) return dataUrl; try { await idbVaultPut(key, blob); c.set(key, URL.createObjectURL(blob)); } catch (e) { return dataUrl; } } return key; }
 // 渲染用：iv_ 键 -> objectURL（缓存里没有就返回空串，图不显示但不崩）；其它（base64/http/空）原样返回。向后兼容旧存档。
 // 保存原图(2026-08-21 她抓的产品缺陷:原图在 IDB 里是无损的,却只能截屏翻拍)
 // ref 可以是 iv_/img_ 键或 dataURL;取出 Blob 触发下载,文件名带日期。
@@ -9185,14 +9374,23 @@ function speechSpans(text) {
   const s = String(text || "");
   // 英文直引号 "…" 也认（她 2026-10-26 截图：外语台词模型常用直引号，原来不算台词，「译」挂不上、TTS 也不念）：只认同一行里成对的
   //   法文那种书名号样的 «…»、全角直引号 ＂…＂、竖排的 ﹁…﹂ 也一起认（欧风人设、繁体文常见）
-  const re = /「([^」]*)」|『([^』]*)』|“([^”]*)”|"([^"\n]*)"|«([^»\n]*)»|＂([^＂\n]*)＂|﹁([^﹂]*)﹂/g;
+  // ⚠️一句台词不跨行（群友 2026-12-08「线下会全篇读」）：模型漏了一个收尾引号，原来「“」会一路吃到几段以后的下一个「”」，
+  //   中间的旁白全被当成台词念了。现在每种引号都只认同一行里成对的；没收口的那句就不念，不会把整段带进去
+  const re = /「([^」\n]*)」|『([^』\n]*)』|“([^”\n]*)”|"([^"\n]*)"|«([^»\n]*)»|＂([^＂\n]*)＂|﹁([^﹂\n]*)﹂/g;
   const out = [];
   let m;
   while ((m = re.exec(s))) {
     const inner = (m[1] || m[2] || m[3] || m[4] || m[5] || m[6] || m[7] || "").replace(/[「」『』“”"«»＂﹁﹂]/g, "").trim();
     if (inner) out.push({ start: m.index, end: m.index + m[0].length, inner: inner });
   }
-  return out;
+  // 开了没收口的那句：念到这一行行尾为止（不是一整段）
+  const open = /[「『“﹁]([^「」『』“”﹁﹂\n]+)$/gm;
+  while ((m = open.exec(s))) {
+    const st = m.index, en = m.index + m[0].length;
+    if (out.some(x => st < x.end && en > x.start)) continue;
+    const inner = m[1].trim(); if (inner) out.push({ start: st, end: en, inner: inner });
+  }
+  return out.sort((x, y) => x.start - y.start);
 }
 function extractSpeech(text) {
   // 剥掉嵌套残留的引号字符（如「TA喊『快跑』」外层会连内层『』一起吃进来），别念出括号
@@ -9680,8 +9878,12 @@ async function generateRelation(p, a, b, opts) {
     + "· 本来就是一块儿的（有共同的人或圈子把他们连着）；\n"
     + "· 时代、世界或处境根本对不上——那就老实说不该认识，别硬造。\n"
     + "⚠️宁可写「不认识」，也不要为了交差编一段穿越关系。\n"
-    + "⚠️这两句只写【他们俩之间】：不许提到玩家/用户本人，也不许写谁和用户是什么关系"
-    + "（那是各自的私事，写进这儿就等于当众拆穿）。\n"
+    + (o.withMe
+      // 一头就是她（群友 2026-12-08「我和角色有让 AI 写但是点不动」）：写的是他俩【现在】走到哪一步，照下面那份近况，不照初见
+      ? "⚠️这一对里有一方就是用户本人（" + o.withMe + "）。他们当然认识，写的是【现在】这段关系走到了哪一步——照下面【他们现在】那份近况来，别写成刚认识时的样子，也别往前多走一步。\n"
+        + (String(o.now || "").trim() ? "\n【他们现在】\n" + cut(o.now, 2500) + "\n" : "")
+      : "⚠️这两句只写【他们俩之间】：不许提到玩家/用户本人，也不许写谁和用户是什么关系"
+        + "（那是各自的私事，写进这儿就等于当众拆穿）。\n")
     + "\n【怎么写】label 是【两边共用的那一行标签】，4~8 字（例：「旧同学」「老搭档」「只闻其名」"
     + "「素不相识」）；aToB / bToA 是各自那头的说法，每句 25 字以内，第三人称平着说"
     + "（例：「共事八年的老搭档，什么都交给他」）。别写小作文、别加评价。\n"
@@ -10023,7 +10225,9 @@ function splitBilingual(text, hanLang) {
   { const LAT = /[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ffA-Za-z\u00c0-\u024f]/, KANA = /[\u3040-\u30ff]/, HAN = /[\u4e00-\u9fff]/;
     // 左边得像一句中文的话（带中文标点，或者至少四个汉字）：「日本語 | japanese」这种短词两边都说得通，不动
     const looksZh = /[，。？！、：；…]/.test(orig) || (orig.match(/[\u4e00-\u9fff]/g) || []).length >= 4;
-    if (looksZh && HAN.test(orig) && !LAT.test(orig) && !KANA.test(orig) && (KANA.test(zh) || (!HAN.test(zh) && LAT.test(zh))))
+    // 中文那半截夹个名字、几个字母（她 2026-12-03 截图：「Lisa你糊弄鬼呢 | Tu te fous…」）也还是一句中文：汉字比字母多一倍就算
+    const hanN = (orig.match(/[\u4e00-\u9fff]/g) || []).length, latN = (orig.match(/[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ffA-Za-z\u00c0-\u024f]/g) || []).length;
+    if (looksZh && HAN.test(orig) && hanN >= 2 * latN && !KANA.test(orig) && (KANA.test(zh) || (!HAN.test(zh) && LAT.test(zh))))
       return { text: zh, zh: zh.indexOf("<#") >= 0 || orig.indexOf("<#") < 0 ? orig : (typeof stripPauseMarks === "function" ? stripPauseMarks(orig).trim() : orig) }; }
   if (!/[\u4e00-\u9fff]/.test(zh)) return null;
   if (orig === zh) return null;
@@ -10201,7 +10405,15 @@ function callBilingualLines(text, enabled, splitLine, hanLang) {
   const bi = enabled ? splitBilingual(text, hanLang) : null;
   const lines = splitLine(bi ? bi.text : text);
   if (bi) {
+    // 一句「原文 | 中文」拆成几泡字幕时（群友 2026-12-04：家夫说两遍意思相同的话）：原来整段中文只挂最后一泡，
+    //   前几泡没中文就被机翻补了一遍——前一泡的机翻和最后一泡的整段中文重了。跟单聊同一把刀（bilingualSpread）：
+    //   句数对得上一泡一句；对不上、又全是台词，就合回一泡挂整段；夹着动作的才退回挂最后一泡
     const spoken = lines.filter(line => line.speech);
+    if (spoken.length > 1) {
+      const zs = bilingualSpread(spoken.map(l => l.speech), bi.zh, true);
+      if (zs.every(Boolean)) { spoken.forEach((l, i) => { l.zh = zs[i]; }); return lines; }
+      if (spoken.length === lines.length) return [Object.assign({}, spoken[0], { speech: spoken.map(l => l.speech).join(" "), zh: bi.zh })];
+    }
     if (spoken.length) spoken[spoken.length - 1].zh = bi.zh;
   }
   return lines;
@@ -10224,6 +10436,9 @@ function bilingualRule(who, hanLang) {
     + "TA 真说中文的那些条（人设里写了 TA 会说中文的时候）\u3010\u7167\u5e38\u5199\uff0c\u4e00\u6839\u7ad6\u7ebf\u90fd\u522b\u52a0\u3011\uff1b对方用中文跟 TA 说话，不是 TA 改说中文的理由；\u4e00\u6761\u91cc\u6700\u591a\u53ea\u80fd\u6709\u8fd9\u4e00\u6839\u7ad6\u7ebf\u3002"
     + "\u5b83\u53ea\u662f\u7ed9\u5bf9\u65b9\u770b\u7684\u5b57\u5e55\uff0c\u4e0d\u6539\u53d8 TA \u8bf4\u4ec0\u4e48\u3001\u8bf4\u591a\u957f\u3001\u8bf4\u51e0\u6761\u3002"
     + "右边说的必须是左边那句的意思，一个字都不能翻反：左边有「不」「没」、是反问，右边也照样有。"
+    // 左边一个词、右边一整句（她 2026-12-04 截图：古英语角色「Marry | 哎呀，直球打得这么响，本女巫的罗盘都要被震歪了」）：
+    //   左边只写了起头那个语气词，后半句只活在译文里，原文那泡就剩一个词
+    + "两边一样长：右边有几句话，左边就是那几句话的外语原样；起头一个语气词、感叹词，后面跟着的整句也照样用外语写完再接竖线。"
     + "右边一律写简体、普通话的说法。" + (hanLang ? "粤语、上海话这类本来就用汉字写的话也算外语，照样写成「原文 | 普通话」。" : "")
     // 心声也带（她 2026-10-18：「翻译能不能让他顺手带上中文用竖线隔开跟消息一样」）——心声那颗「译」走免费翻译，网一断就翻不成
     + "心声（thought）是外语的话，也照这个写成「原文 | 中文」，一段心声只用一根竖线；动作、穿着这些状态字段不加。"
@@ -10986,7 +11201,9 @@ function charLangLine(c) {
 }
 function charSpeechLine(c) {
   const l = String((c && c.lang) || "").trim();
-  if (!l || /^(中文|汉语|普通话|chinese|zh)$/i.test(l)) return "";
+  if (!l) return "";
+  // 明确选了中文：说一句（群友 2026-12-04：人设写着在国外，没写说外语，模型自己猜成说当地话，还带偏了同群的人）。留空照旧一个字不发
+  if (/^(中文|汉语|普通话|chinese|zh)$/i.test(l)) return "\n【平时说的话】" + ((c && c.name) || "这个人") + "平时说中文：人在国外、身边都是外国人也一样，说出口的话用中文写；偶尔冒一个当地的词可以，整句不换成外语。";
   // 只管说出口的话（群里 2026-10-11：设了粤语，线下的旁白、动作描写也全写成了粤语）——
   //   旁白和动作、心理描写不是 TA 说的话，照常用简体中文写，读的人要看得懂。
   return "\n【平时说的话】" + c.name + "平时说" + l + "：跟她说话、跟别人说话、发朋友圈，用的都是" + l + "。她用中文跟" + c.name + "说话、前面的聊天里中文多，都不是改说中文的理由，每一条说出口的话照样是" + l + "。这只管【说出口的话】：线下的旁白、动作、神态、心理描写不是" + c.name + "说的话，照常用简体中文写。人设里写了什么时候换别的话（急了冒一句、对谁说什么），照人设来。";
@@ -12250,7 +12467,9 @@ async function generateOfflineGroup(p, ctx, session) {
   // 时间感知（跟随全局开关）：给出真实时间；在场角色若各设了时区，附上各自当地时刻
   let timeBlock = "";
   if (ctx.timeAware !== false) {
-    timeBlock = "\n\n【当前真实时间】" + (vclockCfg() ? vclockLabel(Date.now()) : now.toLocaleString("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "long", hour: "2-digit", minute: "2-digit" }));
+    // 群戴的面具设了时区、城市（她 2026-12-04「群也接一下」）：没开虚拟钟时按那个时区报，带一句她在哪座城
+    const _gFmt = { year: "numeric", month: "long", day: "numeric", weekday: "long", hour: "2-digit", minute: "2-digit" };
+    timeBlock = "\n\n【当前真实时间】" + (vclockCfg() ? vclockLabel(Date.now()) : (typeof ctx.herTz === "number" ? new Date(now.getTime() + ctx.herTz * 3600000).toLocaleString("zh-CN", Object.assign({}, _gFmt, { timeZone: "UTC" })) : now.toLocaleString("zh-CN", _gFmt)) + (ctx.herPlace || ""));
     const awareMembers = members.filter(c => !ctx.memberTimeAware || ctx.memberTimeAware[c.id] !== false);
     const tzLines = awareMembers.map(c => {
       if (c.tz === undefined || c.tz === null || String(c.tz).trim() === "") return "";
@@ -13069,7 +13288,13 @@ async function runProbeInner(p, ctx, probe) {
   const _voiceLayers = (probe.voice || probe.voiceThought || probe.voiceScene) && !ctx.notRoleplay
     ? "\n\n" + PERSONA_REGISTER_ANCHOR + (_bundle.indexOf(WHOLE_CARD_RULE) < 0 ? "\n\n" + WHOLE_CARD_RULE : "") : "";
   // probe.prose：这一次写的是成段的第三人称叙事（相机短篇、邮票卡面剧情……），带上描写那份反八股；probe.plan：替她排的东西，带上平常话那份。只在这一处接
-  const _proseLayers = (probe.prose && !ctx.notRoleplay ? "\n\n" + NARRATIVE_ANTI_CLICHE : "") + (probe.plan ? "\n\n" + PLAN_PLAIN_RULE : "");
+  // probe.story：写的是一整篇故事（别册番外）。跟小剧场／同人文吃同一个底座里【runProbe 还没带的那两份】：
+  //   线下叙事的自然生成准则、亲密场景反模板（她 2026-12-05 贴来一篇番外，床戏那段整段是模板词——那一份根本没发）。
+  //   人设优先、去人机味、角色卡准则、语气锚 bundle 和 voice 那层已经带了，不再发第二遍（同一段说两遍，两遍都变淡）
+  const _storyLayers = probe.story && !ctx.notRoleplay ? "\n\n" + OFFLINE_NARRATIVE_RUNTIME + "\n\n" + INTIMATE_ANTI_CLICHE : "";
+  // probe.intimate：亲口说出来的成人内容（电台深夜台，她 2026-12-05「深夜台又开始网文用词了」）——只要亲密场景反模板那一份；story 已经带了的不再发
+  const _intimateLayer = probe.intimate && !probe.story && !ctx.notRoleplay ? "\n\n" + INTIMATE_ANTI_CLICHE : "";
+  const _proseLayers = (probe.prose && !ctx.notRoleplay ? "\n\n" + NARRATIVE_ANTI_CLICHE : "") + _storyLayers + _intimateLayer + (probe.plan ? "\n\n" + PLAN_PLAIN_RULE : "");
   const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + _proseLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + (ctx.notRoleplay ? "" : probeBiLine(ctx.char, probe)) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
   // 她 2026-08-29：「全部 token 放开」。天花板不是预付款——按次计费下给大不多花一分钱，
   // 给小了只会截断正文，思考型模型的推理也从这里扣。默认 2600 是历史遗留，
@@ -14146,7 +14371,7 @@ function takeOpenSub(screen, allowed) {
   } catch (e) { return ""; }
 }
 function vclockState() { try { return typeof window !== "undefined" ? window.__vclock || null : null; } catch (e) { return null; } }
-function vclockUse(id) { const W = vclockState(); if (W) W.active = id == null ? null : String(id); }
+function vclockUse(id) { _V_USE_ID = id == null ? null : String(id); const W = vclockState(); if (W) W.active = _V_USE_ID; }
 function vclockCfg(id, ts) {
   const W = vclockState(); if (!W) return null;
   if (W.on !== undefined && !W.clocks) return W.on && isFinite(Number(W.base)) ? W : null;   // 旧的单只钟
@@ -14320,7 +14545,12 @@ function vclockMapBy(c0, ts) {
   const t = c.awayAt && Number(ts) > Number(c.awayAt) ? Number(c.awayAt) : Number(ts);
   return Number(c.base) + (t - Number(c.at || 0)) * (isFinite(sp) && sp >= 0 ? sp : 1);
 }
-function vclockNow(id) { return new Date(vclockMap(Date.now(), id)); }
+// 补发的那条按「那会儿」写（她 2026-12-04「有时候也会想看到他半夜发来的消息」）：关着 app 时越过的线，早上打开才写、落款记回半夜，
+//   写的那一下给这个人钉住一个「此刻」——提示词里的钟、他今天的行程走到哪儿都照那会儿算。只钉这一个人，别人照常
+let _AI_NOW_PIN = null, _V_USE_ID = null;
+function aiNowPin(id, ts) { _AI_NOW_PIN = id != null && Number(ts) > 0 ? { id: String(id), ts: Number(ts) } : null; }
+function aiNowFor(id) { const who = id === undefined ? _V_USE_ID : id; return _AI_NOW_PIN && who != null && String(who) === _AI_NOW_PIN.id ? _AI_NOW_PIN.ts : Date.now(); }
+function vclockNow(id) { return new Date(vclockMap(typeof aiNowFor === "function" ? aiNowFor(id) : Date.now(), id)); }
 // 架空世界的天气照哪一天算（她 2026-11-04 转群友：「天气里还是显示现实时间，我虚拟时间设的是周五中午」）：
 //   跟着钟走——给了人就照那个人认的那只钟，没给就照主面具那只；钟关着就是现实
 function worldWxNow(id) { try { return new Date(vclockMap(Date.now(), id == null ? null : id)); } catch (e) { return new Date(); } }

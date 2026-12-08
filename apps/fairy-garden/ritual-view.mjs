@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {createRitual} from './ritual.mjs?v=fg-3eddbf35d67785d1';
-import {SPELLS,SPELL_PLACES} from './world.mjs?v=fg-3eddbf35d67785d1';
+import {createRitual} from './ritual.mjs?v=fg-b9e0b36793432f20';
+import {SPELLS,SPELL_PLACES} from './world.mjs?v=fg-b9e0b36793432f20';
 export function makeRitualView({scene,camera,onClose}){
  const root=new T.Group();root.visible=false;scene.add(root);const glyph=new T.Group();root.add(glyph);
  const material=new T.LineBasicMaterial({color:'#cfb9fa',transparent:true,opacity:.85,depthTest:false,depthWrite:false});

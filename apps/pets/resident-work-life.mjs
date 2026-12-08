@@ -1,5 +1,5 @@
-import {TOWN_RESIDENTS} from './town-residents.mjs?v=fg-3eddbf35d67785d1';
-import {weightedChoice} from './resident-choice.mjs?v=fg-3eddbf35d67785d1';
+import {TOWN_RESIDENTS} from './town-residents.mjs?v=fg-b9e0b36793432f20';
+import {weightedChoice} from './resident-choice.mjs?v=fg-b9e0b36793432f20';
 
 const copy=v=>structuredClone(v);
 const num=(v,max=1e15)=>Number.isFinite(v)?Math.max(0,Math.min(max,v)):0;

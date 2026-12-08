@@ -13,5 +13,5 @@ test("三样走同一个 phoneWxMark，刷新提示也从同一张表出", () =>
 test("通讯录里有「加入黑名单」，接到 onBlockFriend", () => {
   assert.ok(ui.includes('"data-wk": "pblockfriend"'));
   assert.ok(ui.includes("onBlockFriend: ctx.onBlockFriend"));
-  assert.ok(app.includes("onBlockFriend: phoneBlockFriend"));
+  assert.ok(app.includes("onBlockFriend: _v(phoneBlockFriend)"));
 });

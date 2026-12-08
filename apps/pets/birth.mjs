@@ -1,4 +1,4 @@
-import {realTime} from '../fairy-garden/real-clock.mjs?v=fg-3eddbf35d67785d1';
+import {realTime} from '../fairy-garden/real-clock.mjs?v=fg-b9e0b36793432f20';
 const DAY=86400000;
 // Stored civil dates stay fixed. Today's ordinal comes from the same real
 // calendar as the town, so DST and the game's season/day counters cannot age a pet.

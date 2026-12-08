@@ -44,7 +44,9 @@ test("关钟：以前虚拟那段照旧是虚拟日子，之后的照现实；�
 {
   const assert = require("node:assert/strict");
   const app = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "app.js"), "utf8");
-  assert.match(app, /const gapMs = lastAsstTs \? \(typeof vGap === "function" \? vGap\(lastAsstTs, Date\.now\(\), charId\)/);
+  // 「现在」改成 _nowAI：补发的那条按那会儿算（aiNowPin），没有 aiNowFor 时还是 Date.now()
+  assert.match(app, /const gapMs = lastAsstTs \? \(typeof vGap === "function" \? vGap\(lastAsstTs, _nowAI, charId\)/);
+  assert.match(app, /const _nowAI = typeof aiNowFor === "function" \? aiNowFor\(charId\) : Date\.now\(\);/);
   assert.match(app, /if \(tc && vDay\(tc\.id\)\.getHours\(\) >= 19/);
   assert.match(app, /const key = String\(vDay\(cid\)\.getFullYear\(\)\) \+ ":" \+ \(it\.name/);
   const tick = app.slice(app.indexOf("const vDay = cid =>"), app.indexOf("anniv: { name: it.name"));

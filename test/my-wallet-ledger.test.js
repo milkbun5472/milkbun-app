@@ -22,10 +22,10 @@ test("钱包页：按类分开、本月进出、点开是凭证、能跳回聊�
   assert.ok(!/callAI|runProbe/.test(wallet), "钱包页不许叫模型编账");
 });
 
-test("币种走公共那一份（键 __me__），只换显示", () => {
-  assert.match(wallet, /M\.fmt\(n, "__me__"\)/);
-  assert.match(wallet, /M\.parse\(amt, "__me__"\)/, "改余额时把她看到的币种换回人民币");
-  assert.match(app, /onSetMyCur: c => setCharCurrency\("__me__", c\)/);
+test("币种走公共那一份（键 __me__，每张面具 __me__:面具id），只换显示", () => {
+  assert.match(wallet, /M\.fmt\(n, CK\)/);
+  assert.match(wallet, /M\.parse\(amt, CK\)/, "改余额时把她看到的币种换回人民币");
+  assert.match(app, /onSetMyCur: c => setCharCurrency\(walletPocket \? "__me__:" \+ walletPocket : "__me__", c\)/);
 });
 
 test("跳回聊天：单聊和群聊都会按那一刻定位", () => {

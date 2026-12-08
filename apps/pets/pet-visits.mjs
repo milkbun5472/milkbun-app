@@ -1,6 +1,6 @@
-import {PET_NEIGHBORS,neighborBondView} from './pet-friends.mjs?v=fg-3eddbf35d67785d1';
-import {createTownLife} from './town-life.mjs?v=fg-3eddbf35d67785d1';
-import {furniturePoint} from './furnishings.mjs?v=fg-3eddbf35d67785d1';
+import {PET_NEIGHBORS,neighborBondView} from './pet-friends.mjs?v=fg-b9e0b36793432f20';
+import {createTownLife} from './town-life.mjs?v=fg-b9e0b36793432f20';
+import {furniturePoint} from './furnishings.mjs?v=fg-b9e0b36793432f20';
 
 const find=id=>PET_NEIGHBORS.find(x=>x.id===id);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);

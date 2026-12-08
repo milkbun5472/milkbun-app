@@ -1,11 +1,11 @@
-import {bindRobeArmhole} from './robe-armhole.mjs?v=fg-3eddbf35d67785d1';
-import {bindCoatSleeves} from './coat-sleeves.mjs?v=fg-3eddbf35d67785d1';
-import {academyForearmCores} from './academy-sleeve-samples.mjs?v=fg-3eddbf35d67785d1';
-import {bindAcademySleeve} from './academy-sleeve-weights.mjs?v=fg-3eddbf35d67785d1';
-import {createSleeveEase} from './sleeve-ease.mjs?v=fg-3eddbf35d67785d1';
-import {createSleeveEnvelope} from './sleeve-envelope.mjs?v=fg-3eddbf35d67785d1';
-import {createClothTransportKernel,clothRotationReferences} from './cloth-transport-kernel.mjs?v=fg-3eddbf35d67785d1';
-import {fitRigid} from './rigid-fit.mjs?v=fg-3eddbf35d67785d1';
+import {bindRobeArmhole} from './robe-armhole.mjs?v=fg-b9e0b36793432f20';
+import {bindCoatSleeves} from './coat-sleeves.mjs?v=fg-b9e0b36793432f20';
+import {academyForearmCores} from './academy-sleeve-samples.mjs?v=fg-b9e0b36793432f20';
+import {bindAcademySleeve} from './academy-sleeve-weights.mjs?v=fg-b9e0b36793432f20';
+import {createSleeveEase} from './sleeve-ease.mjs?v=fg-b9e0b36793432f20';
+import {createSleeveEnvelope} from './sleeve-envelope.mjs?v=fg-b9e0b36793432f20';
+import {createClothTransportKernel,clothRotationReferences} from './cloth-transport-kernel.mjs?v=fg-b9e0b36793432f20';
+import {fitRigid} from './rigid-fit.mjs?v=fg-b9e0b36793432f20';
 // Transport a material direction with the arm, then align it to the body surface.
 // The reference contains axial roll that a direction-only reconstruction cannot recover.
 export function sleeveRotation(T,restAxis,posedAxis,reference){

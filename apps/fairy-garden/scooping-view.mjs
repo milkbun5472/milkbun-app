@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {createScoop} from './scooping.mjs?v=fg-3eddbf35d67785d1';
-import {MAPS,lakeFrozen} from './world.mjs?v=fg-3eddbf35d67785d1';
+import {createScoop} from './scooping.mjs?v=fg-b9e0b36793432f20';
+import {MAPS,lakeFrozen} from './world.mjs?v=fg-b9e0b36793432f20';
 export function makeScoopingView({scene,camera,lake,onClose}){
  const site=MAPS.garden.lake.bottle,root=new T.Group();root.visible=false;scene.add(root);
  const wood=new T.MeshStandardMaterial({color:'#ba9060',roughness:.75}),thread=new T.LineBasicMaterial({color:'#eadcc0',transparent:true,opacity:.7});

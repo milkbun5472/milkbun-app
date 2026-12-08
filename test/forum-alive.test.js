@@ -20,7 +20,8 @@ test("A · 她发帖之后要排一张时间表，陆续有人来回", () => {
   assert.match(tick, /if \(forumWaveBusyRef\.current\) return;/, "一次只推进一波，别同秒并发烧调用");
   assert.match(tick, /\.slice\(0, 2 \+ forumMentionsDue\(post, existing\)\.length\)/, "一波最多 1~2 层（被她点了名的人另算，一定来）");
   assert.match(tick, /if \(!post\) \{ const q2 = forumMineQueue\(\); delete q2\[hitId\]/, "帖子被淘汰了要清队列，别空转");
-  assert.match(tick, /q4\[hitId\]\.waves\[hitIdx\] = Date\.now\(\) \+ 10 \* 60000/, "失败不推进 done，往后挪十分钟重试");
+  // 她 2026-12-07「失败一次就当这轮做过」：这一波没来成就算过去了，不再往后挪十分钟一直撞
+  assert.match(tick, /catch \(e\) \{[\s\S]*?if \(q4\[hitId\]\) \{ q4\[hitId\]\.done = hitIdx \+ 1;/, "失败也推进 done，等下一波");
 });
 
 test("B · 红点要认「有人回我」，不能只认「角色发帖」", () => {

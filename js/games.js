@@ -6,6 +6,12 @@
 // ============================================================
 (function () {
   // 小游戏单独挑一条线路（她 2026-11-22「能不能在小游戏界面右上角单独设置一个 api 选项」）：没挑＝跟线下走（原来就是线下那一档）
+  // 游戏架分四类：弈＝棋盘、牌＝牌桌、局＝斗心眼、契＝我们俩（新游戏记得在这儿挂一类，没挂只在「全」里）
+  const SHELF_TABS = [["all", "全"], ["qi", "弈"], ["pai", "牌"], ["ju", "局"], ["xie", "契"]];
+  const SHELF_GROUP = { gomoku: "qi", chess: "qi", xiangqi: "qi", jungle: "qi", go: "qi", ludo: "qi", monopoly: "qi",
+    uno: "pai", liar: "pai", poker: "pai", oldmaid: "pai", loveletter: "pai", blackjack: "pai", doudizhu: "pai", mahjong: "pai",
+    spy: "ju", werewolf: "ju", avalon: "ju", coup: "ju", haigui: "ju", q25: "ju",
+    lingxi: "xie", hanabi: "xie", romance: "xie", date: "xie", tod: "xie", story: "xie", draw: "xie", chuanhua: "xie", tetris: "xie" };
   function GameApiPick(props) {
     const t = useTheme();
     const [open, setOpen] = useState(false);
@@ -133,14 +139,42 @@
   }
   // 这一座是谁（她 2026-10-22「故事接龙大家说的话都一样」）：UNO、骗子骰、故事接龙、德扑、抽鬼牌、21 点
   //   原来只写一句「保持你本人的声纹和性格」，却从没告诉模型「你」是谁、人设是什么——全桌只能一个腔调。
+  // 谁跟谁什么关系（她在「关系网」里连过的）：只算这一桌坐着的人，加上 TA 眼里的她。各个游戏的座位都从这儿拿（她 2026-12-05「还有玩游戏的人之间的关系」）
+  function seatTies(c, seated) {
+    const rels = (typeof loadJSON === "function" && loadJSON("x_rels", {})) || {};
+    const fmt = function (r) { return r && r.label ? String(r.label).slice(0, 20) + (r.note ? "（" + String(r.note).slice(0, 40) + "）" : "") : ""; };
+    const out = [];
+    const me = fmt(rels[c.id + "->me"]); if (me) out.push("TA 眼里的她：" + me);
+    (seated || []).forEach(function (o) { if (!o || o.id === c.id) return; const r = fmt(rels[c.id + "->" + o.id]) || fmt(rels[o.id + "->" + c.id]); if (r) out.push("TA 和 " + o.name + "：" + r); });
+    return out.join("；");
+  }
+  // 记忆召回：大厅每次渲染把 App 给的 memFor 记在这儿，公共的那几处（上桌背景、随口接话、吐槽）按话题去翻
+  let GAME_MEM = null;
+  function memLine(key, q, n, label) {
+    if (!GAME_MEM || !key || key === "user" || /^npc/.test(String(key))) return "";
+    let s = ""; try { s = String(GAME_MEM(String(key), String(q || ""), n || 3) || ""); } catch (e) {}
+    return s ? "\n" + (label || "【你记得的事】") + "\n" + s : "";
+  }
+  // 一个角色上桌带的背景（她 2026-12-05「全部游戏都是」）：关系网（只算同桌的人和她）＋开局页开了「注入最近聊天」时的最近聊天。
+  //   所有小游戏都从这儿拿，别再各拼一份
+  function seatBg(props, c, seated, n) {
+    if (!c) return "";
+    const cfg = props.config || {}, chars = props.characters || [];
+    const sat = seated || (cfg.charIds || []).map(function (id) { return chars.find(function (x) { return String(x.id) === String(id); }); }).filter(Boolean);
+    const ties = seatTies(c, sat);
+    const rc = cfg.injectChat && props.recentChatFor ? String(props.recentChatFor(c.id) || "").slice(-(n || 600)) : "";
+    const q = [(props.game && props.game.zh) || "", "一起玩游戏"].concat(sat.map(function (x) { return x && x.name; })).join(" ");
+    return (ties ? "\n【跟桌上这几位的关系】" + ties : "") + (rc ? "\n【你和她最近聊的（开局前，只读）】\n" + rc : "") + memLine(c.id, q, 4, "【你记得的事（开局时想起的，用得上就用）】");
+  }
   function seatIdentity(p) {
     if (!p || p.isUser) return "";
     const sheet = String(p.persona || (p.char && gameSheet(p.char)) || "").trim();
-    return "\n你是「" + (p.name || "TA") + "」" + (p.isNpc ? "（来凑数的牌友）" : "") + "。" + (sheet ? "\n【你的人设】\n" + sheet.slice(0, 1800) : "") + "\n";
+    return "\n你是「" + (p.name || "TA") + "」" + (p.isNpc ? "（来凑数的牌友）" : "") + "。" + (sheet ? "\n【你的人设】\n" + sheet.slice(0, 1800) : "")
+      + (p.ties ? "\n【跟桌上这几位的关系】" + p.ties : "") + (p.recent ? "\n【你和她最近聊的（开局前，只读）】\n" + p.recent : "") + (p.mems || "") + "\n";
   }
-  function voiceBrief(p) {
+  function voiceBrief(p, q) {
     const s = String((p && (p.persona || (p.char && p.char.persona))) || "").replace(/\s+/g, " ").trim();
-    return s ? "\n   说话的样子（人设）：" + s.slice(0, 220) : "";
+    return (s ? "\n   说话的样子（人设）：" + s.slice(0, 220) : "") + (p && p.ties ? "\n   跟桌上这几位的关系：" + p.ties : "") + (p && p.recent ? "\n   跟她最近聊的（开局前）：" + String(p.recent).slice(-300) : "") + (q && p ? memLine(p.key, q, 3, "   跟这会儿聊的相关、TA 记得的事：") : "");
   }
 
   // 台词念出来（她 2026-10-11）：配了音色的角色，台词旁边一颗小 ▶，跟通话转录那颗是同一个（TtsDot + useTtsPlayer）。
@@ -293,6 +327,7 @@
     avalon:    { paper: "#e6e2d3", ink: "#3f4436", hot: "#8a6a2f", band: "#3f4436", bandInk: "#e6e2d3" },
     monopoly:  { paper: "#e5eee1", ink: "#3a4837", hot: "#5d8b4c", band: "#3a4837", bandInk: "#e5eee1" },
     draw:      { paper: "#f1e6dc", ink: "#4a3b33", hot: "#d0533f", band: "#4a3b33", bandInk: "#f1e6dc" },
+    chuanhua:  { paper: "#e8e9e0", ink: "#3c4440", hot: "#c9793a", band: "#3c4440", bandInk: "#e8e9e0" },
     gomoku:    { paper: "#ecdcb8", ink: "#4a3a22", hot: "#1f1d1b", band: "#4a3a22", bandInk: "#ecdcb8" },
     uno:       { paper: "#2a2a2e", ink: "#f0eee8", hot: "#d94f3d", band: "#18181b", bandInk: "#f0eee8" },
     liar:      { paper: "#e9dccb", ink: "#4b3527", hot: "#a8442f", band: "#4b3527", bandInk: "#e9dccb" },
@@ -309,6 +344,10 @@
     go:        { paper: "#e9cf98", ink: "#3d2c16", hot: "#1a1816", band: "#3d2c16", bandInk: "#e9cf98" },
     jungle:    { paper: "#dfe8c6", ink: "#3f5a3a", hot: "#b8322a", band: "#3f5a3a", bandInk: "#dfe8c6" },
     lingxi:    { paper: "#f1e4e6", ink: "#4d3a40", hot: "#c2566e", band: "#4d3a40", bandInk: "#f1e4e6" },
+    hanabi:    { paper: "#e6e4ee", ink: "#3d3f52", hot: "#c8705f", band: "#3d3f52", bandInk: "#e6e4ee" },
+    loveletter: { paper: "#f2e6dc", ink: "#5a3b34", hot: "#b5524a", band: "#5a3b34", bandInk: "#f2e6dc" },
+    romance:   { paper: "#efe4dc", ink: "#4a3a3c", hot: "#b5677a", band: "#4a3a3c", bandInk: "#efe4dc" },
+    coup:      { paper: "#ebe3dc", ink: "#3e3340", hot: "#9a4a5a", band: "#3e3340", bandInk: "#ebe3dc" },
     ludo:      { paper: "#f4efe4", ink: "#3d3a36", hot: "#d9584b", band: "#3d3a36", bandInk: "#f4efe4" }
   };
   function GameLid(props) {
@@ -393,6 +432,16 @@
         h("circle", { key: "d", cx: 48, cy: 49, r: 1.6, fill: c.ink, opacity: .7 }),
         h("circle", { key: "e", cx: 58, cy: 49, r: 1.6, fill: c.ink, opacity: .7 }),
         h("path", { key: "f", d: "M20 76l12-4M30 78l-3-9", stroke: c.hot, strokeWidth: 2.4, strokeLinecap: "round", opacity: .8 })
+      ],
+      // 传画本：摊开一本线圈本，左页歪歪一幅小画、右页一行字，底下一道弯箭头往下一个人传
+      chuanhua: [
+        h("rect", { key: "a", x: 18, y: 20, width: 40, height: 50, rx: 3, fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3 }),
+        h("rect", { key: "b", x: 62, y: 20, width: 40, height: 50, rx: 3, fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3 }),
+        h("path", { key: "c", d: "M60 24v42", stroke: c.ink, strokeWidth: 2.4, strokeDasharray: "2 3", opacity: .5 }),
+        h("path", { key: "d", d: "M28 56c2-10 8-16 12-16s8 6 8 12M30 48l-3-6 6 3M44 44l4-5", stroke: c.ink, strokeWidth: 2, fill: "none", strokeLinecap: "round", strokeLinejoin: "round", opacity: .75 }),
+        h("path", { key: "e", d: "M70 36h24M70 44h18", stroke: c.ink, strokeWidth: 2, strokeLinecap: "round", opacity: .4 }),
+        h("path", { key: "f", d: "M72 54c4 4 10 4 14 0", stroke: c.hot, strokeWidth: 2.4, fill: "none", strokeLinecap: "round" }),
+        h("path", { key: "g", d: "M34 78c14 8 38 8 52 0M80 74l6 4-6 4", stroke: c.hot, strokeWidth: 2.4, fill: "none", strokeLinecap: "round", strokeLinejoin: "round", opacity: .85 })
       ],
       // 一角棋盘，黑白几颗子斜着连起来
       gomoku: [
@@ -496,6 +545,10 @@
         h("circle", { key: "b", cx: 42, cy: 50, r: 5.5, fill: c.hot }), h("circle", { key: "c", cx: 54, cy: 38, r: 5.5, fill: c.hot }), h("circle", { key: "d", cx: 66, cy: 50, r: 5.5, fill: c.hot }),
         h("circle", { key: "e", cx: 54, cy: 50, r: 5.5, fill: "#fff", stroke: c.ink, strokeOpacity: .4 }), h("circle", { key: "f", cx: 54, cy: 62, r: 5.5, fill: "#fff", stroke: c.ink, strokeOpacity: .4 }), h("circle", { key: "g", cx: 66, cy: 62, r: 5.5, fill: "#fff", stroke: c.ink, strokeOpacity: .4 })
       ],
+      // 五张牌摊开，上面一朵小烟花炸开
+      hanabi: ["#c8705f", "#d4aa45", "#6f9c78", "#5a82b0", "#8d72a8"].map(function (col, i) {
+        return h("rect", { key: "c" + i, x: 22 + i * 16, y: 46, width: 14, height: 22, rx: 2.5, fill: col, transform: "rotate(" + (i * 5 - 10) + " " + (29 + i * 16) + " 68)" });
+      }).concat([h("path", { key: "f", d: "M60 14v8M60 38v-8M48 26h8M72 26h-8M52 18l5 5M68 34l-5-5M68 18l-5 5M52 34l5-5", stroke: c.hot, strokeWidth: 2.2, strokeLinecap: "round" })]),
       // 两张写着词的小纸片，中间一根红线把它们连起来
       lingxi: [
         h("rect", { key: "a", x: 16, y: 30, width: 32, height: 24, rx: 3, fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3, transform: "rotate(-6 32 42)" }),
@@ -503,6 +556,30 @@
         h("path", { key: "c", d: "M24 42h16M80 42h16", stroke: c.ink, strokeWidth: 2.2, strokeLinecap: "round", opacity: .45 }),
         h("path", { key: "d", d: "M48 44c6 14 18 14 24 0", stroke: c.hot, strokeWidth: 2.4, fill: "none", strokeLinecap: "round" }),
         h("circle", { key: "e", cx: 60, cy: 54, r: 4, fill: c.hot })
+      ],
+      // 一封封了火漆的信，后面斜插着两张人物牌
+      loveletter: [
+        h("rect", { key: "a", x: 66, y: 18, width: 26, height: 38, rx: 3, fill: "#fff", opacity: .9, stroke: c.ink, strokeOpacity: .35, transform: "rotate(12 79 37)" }),
+        h("rect", { key: "b", x: 56, y: 16, width: 26, height: 38, rx: 3, fill: "#fff", stroke: c.ink, strokeOpacity: .35, transform: "rotate(4 69 35)" }),
+        h("text", { key: "c", x: 69, y: 32, textAnchor: "middle", fontSize: 11, fill: c.ink, opacity: .7 }, "8"),
+        h("rect", { key: "d", x: 22, y: 38, width: 52, height: 32, rx: 2, fill: "#fbf6ee", stroke: c.ink, strokeOpacity: .4 }),
+        h("path", { key: "e", d: "M22 38l26 18 26-18", fill: "none", stroke: c.ink, strokeWidth: 1.6, opacity: .45 }),
+        h("circle", { key: "f", cx: 48, cy: 56, r: 6, fill: c.hot })
+      ],
+      // 恋爱剧本：两张扣着的场景牌，中间一道细细的线把它们系在一起
+      romance: [
+        h("rect", { key: "a", x: 22, y: 24, width: 30, height: 44, rx: 4, fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3, transform: "rotate(-8 37 46)" }),
+        h("rect", { key: "b", x: 68, y: 24, width: 30, height: 44, rx: 4, fill: c.hot, opacity: .85, transform: "rotate(8 83 46)" }),
+        h("path", { key: "c", d: "M30 40h14M30 48h12M30 56h14", stroke: c.ink, strokeWidth: 1.8, strokeLinecap: "round", opacity: .4, transform: "rotate(-8 37 46)" }),
+        h("path", { key: "d", d: "M52 70c4 6 12 6 16 0", stroke: c.ink, strokeWidth: 2, fill: "none", strokeLinecap: "round", opacity: .5 })
+      ],
+      // 两张扣着的亲信牌，一枚压在上面的朱印
+      coup: [
+        h("rect", { key: "a", x: 26, y: 18, width: 34, height: 48, rx: 4, fill: c.ink, opacity: .85, transform: "rotate(-9 43 42)" }),
+        h("rect", { key: "b", x: 56, y: 20, width: 34, height: 48, rx: 4, fill: c.ink, opacity: .65, transform: "rotate(8 73 44)" }),
+        h("path", { key: "c", d: "M34 30h18M34 54h18M64 32h18M64 56h18", stroke: c.paper, strokeWidth: 1.4, opacity: .35, transform: "rotate(-2 60 42)" }),
+        h("circle", { key: "d", cx: 60, cy: 60, r: 12, fill: c.hot }),
+        h("text", { key: "e", x: 60, y: 65, textAnchor: "middle", fontSize: 13, fontWeight: 700, fill: c.paper }, "令")
       ],
       story: [
         h("path", { key: "a", d: "M60 24c-10-5-24-6-36-3v46c12-3 26-2 36 3z", fill: "#fff", opacity: .92, stroke: c.ink, strokeOpacity: .3 }),
@@ -543,9 +620,11 @@
 
   function Games(props) {
     const t = useTheme();
+    GAME_MEM = props.memFor || null;
     const [game, setGame] = useState(null);       // 进入配置的游戏
     const [session, setSession] = useState(null);  // {game, config, resume, saved} 进入对局
     const [saveTick, setSaveTick] = useState(0);   // 存档变动后强刷横幅
+    const [shelfTab, setShelfTab] = useState("all");   // 游戏架看哪一类
     // 从聊天里那张邀请卡进来的：直接落到这一局的配置页，并把TA先勾上。
     // 形状照 study.js 的 props.entry / entryHandledRef 抄，不另开一条路。
     const entryHandledRef = useRef(null);
@@ -603,7 +682,7 @@
         onSave: function (snap) { return saveGameSnap("date", snap); },
         onBack: function () { setSession(null); setGame(null); setSaveTick(function (x) { return x + 1; }); }
       });
-      const engineProps = { config: session.config, game: session.game, active: props.active, bgActive: props.bgActive, characters: routedCharacters, profile: tableProfile, recentChatFor: props.recentChatFor, lifeFor: props.lifeFor, isEngineer: props.isEngineer, t: t, toast: props.toast, savedState: session.saved,
+      const engineProps = { config: session.config, game: session.game, active: props.active, bgActive: props.bgActive, characters: routedCharacters, profile: tableProfile, recentChatFor: props.recentChatFor, lifeFor: props.lifeFor, memFor: props.memFor, isEngineer: props.isEngineer, t: t, toast: props.toast, savedState: session.saved,
         sendGameReport: props.sendGameReport,
         sendGameReportGroup: props.sendGameReportGroup, reportGroups: props.reportGroups,
         keepGameMemory: keepMem,
@@ -632,6 +711,17 @@
       if (session.game.key === "mahjong" && window.MahjongCore) return h(MahjongGame, engineProps);
       if (session.game.key === "story") return h(StoryChainGame, engineProps);
       if (session.game.key === "lingxi" && window.LingxiCore) return h(LingxiGame, engineProps);
+      if (session.game.key === "hanabi" && window.HanabiCore) return h(HanabiGame, engineProps);
+      if (session.game.key === "loveletter" && window.LoveLetterCore && window.LoveLetterGame) return h(window.LoveLetterGame, engineProps);
+      // 传画本（js/chuanhua.js）：画纸、词库、笔画格式从 GameShared.draw 拿，座位和记录从 GameShared.cards 拿
+      if (session.game.key === "chuanhua" && window.ChuanhuaCore && window.ChuanhuaGame) return h(window.ChuanhuaGame, engineProps);
+      // 恋爱剧本：界面在 js/romance-game.js，牌桌公共的几样装进 kit 递过去
+      if (session.game.key === "romance" && window.RomanceCore && window.RomanceGame) return h(window.RomanceGame, Object.assign({}, engineProps, { kit: {
+        players: unoPlayers, route: routeSeatCall, json: unoJson, identity: seatIdentity, gNote: gNote, rules: gameVoiceRules, sayFree: GAME_SAY_FREE,
+        save: function (snap) { return saveGameSnap("romance", snap); }, clear: function () { clearGameSave("romance"); },
+        table: gameTable, lid: LID.romance, talk: seatTalk, Rules: GameRulesFold, rulesSec: RulesSec, VsBar: GameVsBar, TalkLog: GameTalkLog, KeepMem: KeepMemBtn } }));
+      // 政变（js/coup.js）：公共那几样装进 kit 递过去，那边不另抄
+      if (session.game.key === "coup" && window.CoupCore && window.CoupGame) return h(window.CoupGame, Object.assign({}, engineProps, { kit: { routeSeatCall: routeSeatCall, unoPlayers: unoPlayers, unoJson: unoJson, seatIdentity: seatIdentity, gNote: gNote, voiceRules: gameVoiceRules, sayFree: GAME_SAY_FREE, save: saveGameSnap, clear: clearGameSave, table: gameTable, CardSeats: CardSeats, felt: feltBox, CardLog: CardLog, seatChar: cardSeatChar, KeepMem: KeepMemBtn, realCharIds: realCharIds, ccResult: ccGameResult, userName: userName, talk: cardTableTalk, Rules: GameRulesFold } }));
       if (session.game.key === "tetris" && window.TetrisCore) return h(TetrisGame, Object.assign({}, engineProps, { t: t }));
       return h(GamePlay, { game: session.game, config: session.config, characters: props.characters, profile: tableProfile, t: t, onBack: function () { setSession(null); } });
     }
@@ -721,11 +811,16 @@
         })(),
         props.only ? null : h(GameStatsBook, { t: t, characters: props.characters || [] }),
         h("div", { "data-wk": "gameintro", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.7, margin: "2px 2px 16px" } }, (typeof transShow === "function" ? transShow(props.intro || "邀角色开一局派对游戏。派对游戏可选正常 / 放水 / 观战，人不够能拉 NPC 凑数；约会是你和 TA 的两人秘密任务局。（不写进聊天记忆）") : props.intro || "邀角色开一局派对游戏。派对游戏可选正常 / 放水 / 观战，人不够能拉 NPC 凑数；约会是你和 TA 的两人秘密任务局。（不写进聊天记忆）")),
+        // 分四类（她 2026-12-05「分类就按你说的四类做吧……就单字」）：样子照相机「玩一玩」那排——选中的套月洞门
+        props.only ? null : h("div", { "data-wk": "gameshelftabs", style: { display: "flex", justifyContent: "center", gap: 4, margin: "0 0 16px" } },
+          SHELF_TABS.map(function (x) { const on = shelfTab === x[0];
+            return h("button", { key: x[0], "data-wk": "gameshelftab", "data-part": x[0], "data-on": on ? "1" : "0", onClick: function () { setShelfTab(x[0]); }, className: "active:opacity-70",
+              style: { minWidth: 46, minHeight: 42, padding: "8px 8px 6px", border: on ? "1px solid " + t.ink + "55" : "1px solid transparent", borderRadius: "999px 999px 4px 4px", background: on ? t.ink + "0d" : "transparent", color: on ? t.ink : t.fog, fontFamily: F_DISPLAY, fontSize: "calc(" + (on ? 15 : 14) + "px * var(--app-fs, 1))", fontWeight: on ? 700 : 400, letterSpacing: ".1em" } }, x[1]); })),
         // 一架游戏盒：两个一排，每排底下压一条木架线
         (function () {
           const rows = [];
           // props.only：只摆这几盒（别处借大厅挑游戏时，只给挑它接得住的那几个）
-          const shelf = (props.only ? GAMES.filter(function (g) { return props.only.indexOf(g.key) >= 0; }) : GAMES).concat(props.extra || []);   // extra：借大厅的那一处自己带的盒子（点了走它自己的 onPick）
+          const shelf = (props.only ? GAMES.filter(function (g) { return props.only.indexOf(g.key) >= 0; }) : GAMES.filter(function (g) { return shelfTab === "all" || SHELF_GROUP[g.key] === shelfTab; })).concat(props.extra || []);   // extra：借大厅的那一处自己带的盒子（点了走它自己的 onPick）
           for (let i = 0; i < shelf.length; i += 2) rows.push(shelf.slice(i, i + 2));
           return rows.map(function (row, ri) {
             return h("div", { "data-wk": "gameshelf", key: "row" + ri, style: { marginBottom: 20 } },
@@ -773,6 +868,15 @@
     const k = loadSkillPins()[charId], o = SKILL_PINS.find(function (x) { return x.k && x.k === k; });
     return o ? o.text : guessed;
   }
+  // 各盒自己多要的几项开局设置（[{ key, label, hint, options, def }]，值原样并进 config），跟借大厅那一处的 extraOpts 走同一格
+  const GAME_SETUP_OPTS = {
+    loveletter: [
+      { key: "llTheme", label: "这副牌里是哪些人", def: "palace", options: [{ key: "palace", zh: "宫廷" }, { key: "office", zh: "公司" }, { key: "school", zh: "校园" }, { key: "world", zh: "TA的世界" }],
+        hint: function (v) { return v === "world" ? "开局时照上桌角色的人设和世界书，给两派各起一个叫法、十六种牌各起一个那个世界里的名字（一次调用）；牌的数值和本事不变。" : "只换牌上的名字，数值和本事都一样。"; } },
+      { key: "llGoal", label: "攒几封信算赢", def: "std", options: [{ key: "std", zh: "标准" }, { key: "quick", zh: "短局" }],
+        hint: function (v) { return v === "quick" ? "谁先拿到 3 封就赢，三五轮打完。" : "两人先到 5 封，三四人先到 4 封。"; } }
+    ]
+  };
   // 上次那桌（她 2026-10-11）：每个游戏最后一次开局的配置，开局页一键照搬
   const LAST_CFG_KEY = "x_gameLastCfg";
   function GameSetup(props) {
@@ -785,9 +889,9 @@
     const chars = props.characters || [];
     const [mode, setMode] = useState("normal");
     const [picked, setPicked] = useState((props.initialPicked || []).slice());  // 选中的角色 id（从邀请卡进来时先勾上TA）
-    const [npcFill, setNpcFill] = useState(game.key !== "date" && game.key !== "lingxi");   // 约会两个人的局：不补 NPC
+    const [npcFill, setNpcFill] = useState(game.key !== "date" && game.key !== "lingxi" && game.key !== "romance");   // 约会两个人的局：不补 NPC
     const [npcWant, setNpcWant] = useState(-1);      // 用户想要的 NPC 数；-1 = 跟随「补到最低」
-    const [injectChat, setInjectChat] = useState(false);
+    const [injectChat, setInjectChat] = useState(game.key === "romance");   // 恋爱剧本演的是你俩自己：默认带上最近聊天
     const [ccSeat, setCcSeat] = useState(true);      // UNO：工程师之眼角色是否由 CC 本人亲打
     const [mjVariant, setMjVariant] = useState("canton"), [mjSwap, setMjSwap] = useState(true), [mjMinFan, setMjMinFan] = useState(0), [mjHands, setMjHands] = useState(4), [mjAutoDraw, setMjAutoDraw] = useState(false);   // 广东麻将：几番起糊、打几盘
     const [unoRule, setUnoRule] = useState("official"); // official 官方不叠；stack 常见桌规 +2 叠加
@@ -808,7 +912,7 @@
     const [winMode, setWinMode] = useState("side");  // 屠边 side / 屠城 all
     const [avOpts, setAvOpts] = useState({ percival: true, mordred: false, oberon: false }); // 阿瓦隆特殊角色
     // props.extraOpts(game)：借这一页开局的那一处自己多要的几项（[{ key, label, hint, options:[{key,zh}], def }]），各项选的值原样并进 config
-    const extraSpecs = (props.extraOpts && props.extraOpts(game)) || [];
+    const extraSpecs = ((props.extraOpts && props.extraOpts(game)) || []).concat(GAME_SETUP_OPTS[game.key] || []);
     const [extraVal, setExtraVal] = useState(function () { const o = {}; extraSpecs.forEach(function (x) { o[x.key] = x.def; }); return o; });
     const lastCfg = (function () { try { return (loadJSON(LAST_CFG_KEY, {}) || {})[game.key] || null; } catch (e) { return null; } })();
     const useLast = function () {
@@ -876,7 +980,7 @@
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, marginBottom: 8 } }, "模式"),
         // 约会是两个人的局：没有观战、彩头和 NPC（它自己有输赢账，也不进回忆和战报）
         props.note ? h("div", { "data-wk": "gamesetupnote", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, (typeof transShow === "function" ? transShow(props.note) : props.note)) : null,
-        h(Segmented, { t: t, value: mode, options: game.key === "date" || game.key === "lingxi" ? MODES.filter(function (m) { return m.key !== "spectate"; }) : MODES, onChange: setMode }),
+        h(Segmented, { t: t, value: mode, options: game.key === "date" || game.key === "lingxi" || game.key === "romance" || game.key === "chuanhua" ? MODES.filter(function (m) { return m.key !== "spectate"; }) : MODES, onChange: setMode }),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "8px 2px 20px" } }, modeHint),
         extraSpecs.map(function (x) {
           return h("div", { key: "x" + x.key, "data-wk": "gamesetupextra", "data-part": x.key, style: { marginBottom: 20 } },
@@ -1361,7 +1465,7 @@
           const inject = cfg.injectChat && props.recentChatFor;
           const realPlayers = chars.map(function (c) {
             let persona = c.persona || "";
-            if (inject) { const rc = props.recentChatFor(c.id); if (rc) persona += "\n（近况参考：" + rc.slice(-500) + "）"; }
+            persona += seatBg(props, c, chars, 500);
             return { id: c.id, name: c.name, persona: persona, char: c };
           });
           const npcNeed = cfg.npcCount || 0;
@@ -2311,7 +2415,7 @@
           if (!api) { setErrMsg("请先到设置配置 API"); setPhase("error"); return; }
           const chars = (cfg.charIds || []).map(function (id) { return (props.characters || []).find(function (c) { return c.id === id; }); }).filter(Boolean);
           const inject = cfg.injectChat && props.recentChatFor;
-          const realPlayers = chars.map(function (c) { let persona = c.persona || ""; if (inject) { const rc = props.recentChatFor(c.id); if (rc) persona += "\n（近况参考：" + rc.slice(-500) + "）"; } return { id: c.id, name: c.name, persona: persona, char: c }; });
+          const realPlayers = chars.map(function (c) { let persona = (c.persona || "") + seatBg(props, c, chars, 500); return { id: c.id, name: c.name, persona: persona, char: c }; });
           const npcNeed = cfg.npcCount || 0;
           const data = await setupWolf(api, realPlayers, npcNeed);
           const skillOf = {}; (data.skills || []).forEach(function (s) { if (s && s.name) skillOf[s.name] = s.skill || ""; });
@@ -2910,14 +3014,7 @@
     const inject = cfg.injectChat && props.recentChatFor;
     // 一屋子熟人（她 2026-10-12「但是如果是一屋子熟人玩呢」）：谁跟谁什么关系，她在「关系网」里连过的就带上；
     //   跟她那条也在这张图里（me 节点）。人设里写的照旧认，这里补的是只连在关系网上的那些。
-    const rels = (typeof loadJSON === "function" && loadJSON("x_rels", {})) || {};
-    const tieOf = function (c) {
-      const fmt = function (r) { return r && r.label ? String(r.label).slice(0, 20) + (r.note ? "（" + String(r.note).slice(0, 40) + "）" : "") : ""; };
-      const out = [];
-      const me = fmt(rels[c.id + "->me"]); if (me) out.push("TA 眼里的她：" + me);
-      chars.forEach(function (o) { if (o.id === c.id) return; const r = fmt(rels[c.id + "->" + o.id]) || fmt(rels[o.id + "->" + c.id]); if (r) out.push("TA 和 " + o.name + "：" + r); });
-      return out.join("；");
-    };
+    const tieOf = function (c) { return seatTies(c, chars); };
     chars.forEach(function (c) { list.push({ key: c.id, name: c.name, char: c, recent: inject ? String(props.recentChatFor(c.id) || "").slice(-600) : "", ties: tieOf(c), isUser: false, isNpc: false, engineer: !!(cfg.ccSeat !== false && props.isEngineer && props.isEngineer(c.id)), skill: pinnedSkill(c.id, skillOf[c.name] || ""), alive: true }); });
     if (cfg.mode !== "spectate") { const pf = props.profile || {}; list.push({ key: "user", name: pf.name || "你", char: { name: pf.name || "你", avatarImage: pf.avatarImage, color: pf.color || t.tint }, isUser: true, isNpc: false, skill: "", alive: true }); }
     const npcNeed = cfg.npcCount || 0;
@@ -2931,7 +3028,7 @@
     const inject = cfg.injectChat && props.recentChatFor;
     return chars.map(function (c) {
       let persona = c.persona || "";
-      if (inject) { const rc = props.recentChatFor(c.id); if (rc) persona += "\n（近况：" + rc.slice(-400) + "）"; }
+      persona += seatBg(props, c, chars, 400);
       return { name: c.name, persona: persona };
     });
   }
@@ -3199,6 +3296,7 @@
     uno: ["#d94f3d", "#8a3428"],
     gomoku: ["#c8a467", "#4a3a22"],
     draw: ["#d0533f", "#3f6fb0"],
+    chuanhua: ["#c9793a", "#3c4440"],
     liar: ["#a8442f", "#4b3527"],
     poker: ["#2f6b45", "#1d3326"],
     oldmaid: ["#7a4fb0", "#47395a"],
@@ -3213,6 +3311,10 @@
     go: ["#c8a467", "#3d2c16"],
     jungle: ["#7fa35a", "#3f5a3a"],
     lingxi: ["#c2566e", "#4d3a40"],
+    hanabi: ["#5a82b0", "#3d3f52"],
+    loveletter: ["#b5524a", "#5a3b34"],
+    romance: ["#b5677a", "#4a3a3c"],
+    coup: ["#9a4a5a", "#3e3340"],
     ludo: ["#d9584b", "#459464"]
   };
   function gameTable(k, t) {
@@ -5424,11 +5526,14 @@
   function unoJson(raw) { if (raw && typeof raw === "object") return raw; return extractJSON(String(raw || "")) || {}; }
   function unoPlayers(props, max) {
     const cfg = props.config || {}, chars = props.characters || [], out = [];
+    const seated = (cfg.charIds || []).map(function (id) { return chars.find(function (x) { return String(x.id) === String(id); }); }).filter(Boolean);
     if (cfg.mode !== "spectate") out.push({ key: "user", name: userName(props.profile), isUser: true, persona: "用户本人" });
     (cfg.charIds || []).forEach(function (id) {
       const c = chars.find(function (x) { return String(x.id) === String(id); }); if (!c) return;
       const persona = gameSheet(c).slice(0, 1800);
-      out.push({ key: String(c.id), name: c.name || "角色", isUser: false, isNpc: false, persona: persona, engineer: !!(cfg.ccSeat !== false && props.isEngineer && props.isEngineer(c.id)) });
+      out.push({ key: String(c.id), name: c.name || "角色", isUser: false, isNpc: false, persona: persona, engineer: !!(cfg.ccSeat !== false && props.isEngineer && props.isEngineer(c.id)),
+        ties: seatTies(c, seated), recent: cfg.injectChat && props.recentChatFor ? String(props.recentChatFor(c.id) || "").slice(-600) : "",
+        mems: memLine(c.id, [(props.game && props.game.zh) || "", "一起玩游戏"].concat(seated.map(function (x) { return x.name; })).join(" "), 4, "【你记得的事（开局时想起的，用得上就用）】") });
     });
     const names = ["小北", "阿禾", "南枝", "满满", "青团", "栗子"];
     for (let i = 0; i < Number(cfg.npcCount || 0); i++) out.push({ key: "npc" + i, name: names[i] || ("牌友" + (i + 1)), isNpc: true, persona: "普通牌友；会认真看牌，也会自然地插科打诨。" });
@@ -5582,8 +5687,7 @@
     const r = st.r;
     const push = function (l) { setLines(function (ls) { return ls.concat([Object.assign({ at: Date.now() }, l)]); }); };
     const taSay = function (text) { if (text) push({ id: char && char.id, name: cName, text: String(text).slice(0, 200) }); };
-    const recent = (cfg.injectChat && props.recentChatFor && char) ? String(props.recentChatFor(char.id) || "").slice(-600) : "";
-    const who = "【你是】" + cName + "\n【人设】" + String((char && char.persona) || "（没写）").slice(0, 1600) + (recent ? "\n【你们最近聊的】" + recent : "");
+    const who = "【你是】" + cName + "\n【人设】" + String((char && char.persona) || "（没写）").slice(0, 1600) + seatBg(props, char, null, 600);
     const qaText = function (qs) { return qs.length ? qs.map(function (q, i) { return (i + 1) + ". " + (q.who === "me" ? uName : cName) + "问：" + q.q + " —— " + (q.a || "（还没答）"); }).join("\n") : "（还没问过）"; };
     const said = function () { return lines.slice(-6).map(function (l) { return "· " + (l.me ? uName : l.name || cName) + "：" + l.text; }).join("\n"); };
     const ask = function (sys, tag) { return callRetry(api, gameVoiceRules() + sys, [{ role: "user", content: "轮到你。" }], { tag: tag || "25问" }).then(function (raw) { return extractJSON(raw) || {}; }); };
@@ -5734,7 +5838,7 @@
     const push = function (ls) { setLines(function (x) { return x.concat(ls.map(function (l) { return Object.assign({ at: Date.now() }, l); })); }); };
     // 联想靠的是TA自己的生活（她 2026-10-31：「老张是他人设里的室友，为啥他不知道，说话也很人机」）：
     //   最近聊的一直带（这是两个人对着说话的游戏），再加上TA身边的人和按桌上这几个词搜到的记忆
-    const recent = (props.recentChatFor && char) ? String(props.recentChatFor(char.id) || "").slice(-1200) : "";
+    const recent = (props.recentChatFor && char && !(seat && seat.recent)) ? String(props.recentChatFor(char.id) || "").slice(-1200) : "";   // 座位已经带了（开局开了注入）就不再拼一份
     const lifeOf = function (q) { return props.lifeFor && char ? String(props.lifeFor(char.id, q) || "") : ""; };
     const who0 = seatIdentity(seat) + gNote({ char: char }) + (recent ? "\n【你们最近聊的】" + recent : "");
     const who = who0 + lifeOf(((state.pair || []).join(" ") + " " + (state.talk || []).map(function (x) { return x.text; }).join(" ")).trim());
@@ -5843,6 +5947,152 @@
   }
 
   // ============================================================
+  // 花火（合作牌）：规则、结算、每张牌知道了什么都在 js/hanabi-core.js。
+  //   轮到角色只问 TA 一次：给 TA 看别人的牌、桌上公开的、别人提示过 TA 的（TA 自己的真牌不进提示词），TA 回一个动作和一句话；
+  //   看不懂、不合规就由手机按同样能知道的那些替 TA 出一手。凑数的 NPC 一律手机出，不花调用。
+  // ============================================================
+  // 一张花火牌：face 给了就是翻开的（颜色 + 汉字 + 数），没给就是扣着的，背面写着提示过的那几样
+  function HanabiCard(props) {
+    const HC = window.HanabiCore, c = props.face, k = props.know || { c: null, v: null, notC: [], notV: [] }, w = props.w || 44, hh = Math.round(w * 1.42);
+    const col = c ? HC.HUE[c.c] : k.c ? HC.HUE[k.c] : null;
+    const fs = function (px) { return "calc(" + px + "px * var(--app-fs, 1))"; };
+    const neg = (k.c ? "" : k.notC.map(function (x) { return HC.ZH[x]; }).join("")) + (k.v || !k.notV.length ? "" : (k.c || !k.notC.length ? "" : " ") + k.notV.slice().sort().join(""));
+    return h("div", { "data-wk": "hanabicard", "data-open": c ? "1" : "0", "data-on": props.sel ? "1" : "0", onClick: props.onClick,
+      style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 3, cursor: props.onClick ? "pointer" : "default", transform: props.sel ? "translateY(-8px)" : "none", transition: "transform .15s" } },
+      h("div", { style: { position: "relative", width: w, height: hh, borderRadius: Math.round(w / 7), flexShrink: 0, overflow: "hidden",
+          background: c ? col : "#3f4352", border: props.sel ? "2px solid #e0a23a" : c ? "1px solid rgba(0,0,0,.18)" : "2px solid #f4efe4", boxShadow: "0 2px 6px rgba(0,0,0,.22)", color: "#fffaf0" } },
+        c ? h("span", { style: { position: "absolute", left: 4, top: 3, fontFamily: F_BODY, fontWeight: 700, fontSize: fs(11) } }, HC.ZH[c.c]) : null,
+        c ? h("span", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fs(Math.round(w * .5)) } }, String(c.v)) : null,
+        // 扣着的：知道颜色就顶上一条那个颜色写着字，知道数就在中间写数
+        !c && k.c ? h("span", { style: { position: "absolute", left: 0, right: 0, top: 0, height: Math.round(hh * .3), background: col, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontWeight: 700, fontSize: fs(11) } }, HC.ZH[k.c]) : null,
+        !c ? h("span", { style: { position: "absolute", inset: 0, paddingTop: k.c ? Math.round(hh * .22) : 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fs(k.v ? Math.round(w * .48) : 14), opacity: k.v ? 1 : .35 } }, k.v ? String(k.v) : "?") : null),
+      // 牌底下一行小字：扣着的写「不是哪些」；翻开的（别人的牌）写那个人自己知道了什么
+      h("span", { "data-wk": "hanabiknow", style: { maxWidth: w + 6, minHeight: 14, textAlign: "center", fontFamily: F_BODY, fontSize: fs(9.5), lineHeight: 1.3, color: props.ink || "#8a8378", wordBreak: "break-all" } },
+        c ? ((k.c ? HC.ZH[k.c] : "") + (k.v ? String(k.v) : "") || "") : neg ? "非" + neg : ""));
+  }
+  // 花火桌面中间那两块（单机和别处摆的同一份）：五种颜色放到几、线索和失误几个、牌堆还剩几张；state 只用公开的那几样
+  function hanabiStacks(t, state) {
+    const HC = window.HanabiCore, fs = function (px) { return "calc(" + px + "px * var(--app-fs, 1))"; };
+    return h("div", { "data-wk": "hanabistacks", key: "st", style: { display: "flex", justifyContent: "center", gap: 6, marginBottom: 10 } }, HC.COLORS.map(function (c) {
+      const v = state.stacks[c];
+      return h("div", { key: c, style: { width: 46, height: 62, borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+        background: v ? HC.HUE[c] : "transparent", border: v ? "1px solid rgba(0,0,0,.18)" : "1.5px dashed " + HC.HUE[c], color: v ? "#fffaf0" : HC.HUE[c] } },
+        h("span", { style: { fontFamily: F_BODY, fontWeight: 700, fontSize: fs(11) } }, HC.ZH[c]),
+        h("span", { style: { fontFamily: F_DISPLAY, fontWeight: 700, fontSize: fs(20) } }, String(v)));
+    }));
+  }
+  function hanabiTokens(t, state) {
+    const HC = window.HanabiCore, fs = function (px) { return "calc(" + px + "px * var(--app-fs, 1))"; };
+    const dot = function (on, col, k) { return h("span", { key: k, style: { width: 10, height: 10, borderRadius: 999, display: "inline-block", background: on ? col : "transparent", border: "1.5px solid " + col } }); };
+    return h("div", { "data-wk": "hanabitokens", key: "tk", style: { display: "flex", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: "6px 14px", marginBottom: 12, fontFamily: F_BODY, fontSize: fs(11.5), color: t.sub || t.fog } },
+      h("span", { style: { display: "inline-flex", alignItems: "center", gap: 3 } }, "线索", Array.from({ length: HC.MAX_CLUES }).map(function (_, i) { return dot(i < state.clues, "#a9c7e0", i); })),
+      h("span", { style: { display: "inline-flex", alignItems: "center", gap: 3 } }, "失误", Array.from({ length: HC.MAX_FUSES }).map(function (_, i) { return dot(i < state.fuses, "#e0957f", i); })),
+      h("span", null, "牌堆 " + state.deck.length + (state.finalLeft != null ? " · 还剩 " + state.finalLeft + " 手" : "")));
+  }
+  function HanabiRules(props) {
+    const HC = window.HanabiCore, t = props.t;
+    return h(GameRulesFold, { t: t, part: "hanabi", title: "规则：怎么放花火" },
+          RulesSec(t, "大家是一伙的", ["牌朝外拿着：你看得见别人手里的牌，看不见自己的。", "五种颜色（红、黄、绿、蓝、紫），每种都要从 1 按顺序接到 5 放到桌上；一共 50 张，每种颜色 1 有三张，2、3、4 各两张，5 只有一张。", "满分 25：五种颜色都放到 5。"]),
+          RulesSec(t, "轮到你，三件事挑一件", ["提示：花一个线索，指着别人手里一种颜色或一个数，把这一样的全告诉他（比如「这两张是蓝的」）。线索一共 " + HC.MAX_CLUES + " 个。", "弃牌：扔掉自己一张，拿回一个线索，再摸一张。", "打出：出自己一张，正好接得上那种颜色就放上去；接不上算一次失误，这张进弃牌堆。放满一种颜色的 5 还能拿回一个线索。"]),
+          RulesSec(t, "什么时候结束", ["失误满 " + HC.MAX_FUSES + " 次，一起输，算 0 分。", "牌摸完以后，每人再轮一手就结束，按桌上放到的数算分。", "五种颜色都放到 5，立刻满分收工。"]));
+  }
+  function HanabiGame(props) {
+    const HC = window.HanabiCore, t = props.t, api = props.active, cfg = props.config || {};
+    const restored = props.savedState && props.savedState.state;
+    const [state, setState] = useState(function () { return restored && restored.status === "playing" ? restored : HC.newGame(unoPlayers(props, 5)); });
+    const [busy, setBusy] = useState(false), [error, setError] = useState(""), [say, setSay] = useState(""), [pick, setPick] = useState(null);
+    const running = useRef("");
+    const current = state.players[state.turn], me = !!(current && current.isUser && state.status === "playing");
+    const uIdx = state.players.findIndex(function (p) { return p.isUser; }), u = uIdx >= 0 ? state.players[uIdx] : null;
+    // 边打边聊（她 2026-12-05「本来就是边闲聊边打牌，不要等他下一手」）：她一开口，桌上的人马上接——跟 UNO 同一个 useCardTableTalk，只摆公开的
+    const talking = useCardTableTalk(props, state, setState, { on: true, zh: "花火", ready: false, every: 0, view: function () { return "已经放到 " + HC.reached(state) + " 分，失误 " + state.fuses + "/" + HC.MAX_FUSES + "。\n" + cardPublicLog(state); } });
+    useEffect(function () {
+      if (state.status !== "playing") { clearGameSave("hanabi"); return; }
+      saveGameSnap("hanabi", { config: cfg, state: state, label: "放到 " + HC.reached(state) + " 分 · 失误 " + state.fuses + "/" + HC.MAX_FUSES });
+    }, [state]);
+    useEffect(function () {
+      if (!current || current.isUser || state.status !== "playing" || busy) return;
+      const turnId = state.id + "#" + state.log.length + "#" + current.key;
+      if (running.current === turnId) return; running.current = turnId; setBusy(true); setError("");
+      const seat = state.turn;
+      const done = function (a, lines, local) {
+        const n = JSON.parse(JSON.stringify(state));
+        HC.apply(n, seat, a);
+        const mv = n.log.filter(function (x) { return x.kind === "move"; }).pop();
+        if (local && mv && !current.isNpc) mv.text += "（这手手机替 TA 出的）";
+        (lines || []).forEach(function (l) { addChat(n, current, l); });
+        setState(n);
+      };
+      const local = function () { done(HC.localMove(state, seat), [], true); };
+      if (current.isNpc || (!api && !current.engineer)) { setTimeout(function () { try { local(); } catch (e) { setError(e.message); } running.current = ""; setBusy(false); }, 700); return; }
+      const char = (props.characters || []).find(function (c) { return String(c.id) === current.key; });
+      const sys = gameVoiceRules() + seatIdentity(current) + gNote({ char: char }) + HC.prompt({ state: state, seat: seat, sayFree: GAME_SAY_FREE });
+      routeSeatCall(current, api, sys, [{ role: "user", content: "轮到你。" }], { game: "hanabi", turnId: turnId, expect: "{\"act\":\"hint|play|discard\",\"say\":[\"...\"]}", timeout: 150000, ai: { tag: "花火" } })
+        .then(function (r) {
+          if (r.ccUnavailable) throw new Error(r.error);
+          const j = unoJson(r.value), a = HC.parseAction(state, seat, j);
+          done(a || HC.localMove(state, seat), a ? sayList(j.say).map(function (x) { return x.slice(0, 160); }) : [], !a);   // 动作没认出来就不留那句话：话是配着 TA 想做的那一手说的
+        })
+        .catch(function () { try { local(); } catch (e2) { setError("这手没接稳：" + e2.message); } })
+        .finally(function () { running.current = ""; setBusy(false); });
+    }, [state, busy]);
+    function userAct(a) {
+      try { const n = JSON.parse(JSON.stringify(state)); HC.apply(n, uIdx, a); if (say.trim()) addChat(n, u, say); setState(n); setSay(""); setPick(null); setError(""); }
+      catch (e) { setError(e.message); }
+    }
+    const fs = function (px) { return "calc(" + px + "px * var(--app-fs, 1))"; };
+    const spectate = !u, over = state.status !== "playing";
+    const small = function (s, col) { return h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: col || t.fog, marginBottom: 6 } }, s); };
+    const hand = function (p, j, open, w, ink) {
+      return h("div", { "data-wk": "hanabihand", "data-me": p.isUser ? "1" : "0", key: p.key, style: { marginBottom: 10 } },
+        small(p.name + (j === state.turn && !over ? " · 在出手" : "") + (p.isUser ? (open ? "" : " · 你看不见自己的牌，点一张再选打出或弃掉") : me ? " · 点一张，提示 TA" : ""), ink),
+        h("div", { style: { display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" } }, p.hand.map(function (c, i) {
+          const sel = pick && pick.who === j && pick.slot === i;
+          return h(HanabiCard, { key: c.id, face: open ? c : null, know: c.know, w: w, sel: sel, ink: ink, onClick: me ? function () { setPick(sel ? null : { who: j, slot: i }); } : null });
+        })));
+    };
+    const stacks = hanabiStacks(t, state), tokens = hanabiTokens(t, state);
+    // 下面那一栏：点了自己的牌 → 打出／弃掉；点了别人的牌 → 按颜色或按数提示 TA
+    const sel = pick && state.players[pick.who] && state.players[pick.who].hand[pick.slot] ? pick : null;
+    const target = sel ? state.players[sel.who] : null, tc = target ? target.hand[sel.slot] : null;
+    const actBtn = function (a, primary) {
+      const why = HC.illegal(state, uIdx, a);
+      return { disabled: !!why, title: why || undefined, onClick: function () { userAct(a); }, className: "active:opacity-70",
+        style: { flex: 1, minHeight: 42, padding: "4px 8px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.3, border: "1px solid " + (primary ? t.tint : t.line), background: primary ? t.tint : t.bg2, color: primary ? "#fff" : t.ink, opacity: why ? .45 : 1 } };
+    };
+    const hintLabel = function (a) { const ix = HC.touches(target.hand, a); return "提示" + (a.color ? "「" + HC.ZH[a.color] + "」" : "「" + a.value + "」") + " · 碰到 " + ix.length + " 张"; };
+    const bar = !me ? null : !sel ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.sub, textAlign: "center", marginBottom: 7 } }, "点自己的一张牌打出或弃掉，点别人的一张牌提示 TA" + (state.clues ? "" : "（线索用完了，这一手只能打或弃）"))
+      : sel.who === uIdx ? h("div", { className: "flex gap-2", style: { marginBottom: 8 } },
+          h("button", Object.assign({ "data-wk": "hanabiplay" }, actBtn({ type: "play", slot: sel.slot }, true)), "打出第 " + (sel.slot + 1) + " 张"),
+          h("button", Object.assign({ "data-wk": "hanabidiscardbtn" }, actBtn({ type: "discard", slot: sel.slot }, false)), "弃掉第 " + (sel.slot + 1) + " 张" + (state.clues >= HC.MAX_CLUES ? "（线索满了）" : "")))
+      : h("div", { className: "flex gap-2", style: { marginBottom: 8 } },
+          h("button", Object.assign({ "data-wk": "hanabihintc" }, actBtn({ type: "hint", to: sel.who, color: tc.c }, true)), hintLabel({ color: tc.c })),
+          h("button", Object.assign({ "data-wk": "hanabihintv" }, actBtn({ type: "hint", to: sel.who, value: tc.v }, true)), hintLabel({ value: tc.v })));
+    return h("div", { "data-wk": "gameplay", "data-part": "hanabi", className: "h-full flex flex-col", style: gameTable("hanabi", t) },
+      h(Head, { zh: "花火", en: over ? "收桌了 · " + HC.score(state) + " 分" : "放到 " + HC.reached(state) + " 分 · 轮到 " + (current ? current.name : "—"), onBack: props.onBack, bg: "transparent" }),
+      h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-3", style: { paddingTop: 12 } },
+        h(CardSeats, { t: t, evalOf: { host: props, key: "hanabi", zh: "花火" }, log: state.log, seats: state.players.map(function (p, i) {
+          return { key: p.key, name: p.name, cards: p.hand.length, char: cardSeatChar(props, p), isUser: p.isUser, on: i === state.turn && !over, sub: p.hand.length + " 张" };
+        }) }),
+        feltBox([stacks, tokens].concat(state.players.map(function (p, j) { return p.isUser ? null : hand(p, j, true, 40, t.fog); })), "hanabi"),
+        u ? h("div", { "data-wk": "hanabimine", style: { marginBottom: 12, padding: "10px 12px 4px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } }, hand(u, uIdx, over, 46, t.fog)) : null,
+        h("div", { "data-wk": "hanabidiscard", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginBottom: 10, lineHeight: 1.6 } }, "弃牌堆：" + HC.discardText(state)),
+        h(CardLog, { t: t, part: "hanabi", log: state.log, talking: talking, seats: state.players.map(function (p) { return { key: p.key, char: cardSeatChar(props, p) }; }) }),
+        h(HanabiRules, { t: t }),
+        error ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: fs(12), marginTop: 8 } }, error) : null,
+        over ? h("div", { style: { textAlign: "center", padding: 22, fontFamily: F_DISPLAY, fontSize: fs(22), color: t.tint } },
+          state.result === "lost" ? "烟花哑了，0 分" : state.result === "full" ? "满分 25！" : "一起放到了 " + HC.score(state) + " 分",
+          h(KeepMemBtn, { t: t, host: props, rep: function () {
+            const ids = realCharIds(state.players), win = state.result !== "lost";
+            return { key: "hanabi", zh: "花火", ids: ids, wins: win ? ids : [], meWin: u ? win : null, text: HC.recap(state, "她"), procLabel: "每一手",
+              proc: state.log.filter(function (x) { return x.kind === "move"; }).map(function (x) { return x.text; }) };
+          } })) : null),
+      me ? h("div", { "data-wk": "hanabiactions", className: "shrink-0 px-3 pt-2", style: { paddingBottom: COMPOSER_PAD_BOTTOM, borderTop: "1px solid " + t.line, background: t.bg } }, bar,
+        h(CardSay, { t: t, state: state, setState: setState, value: say, setValue: setSay, talking: talking, placeholder: "顺便说一句", style: {} })) :
+      busy ? h("div", { className: "shrink-0", style: { padding: "15px", paddingBottom: COMPOSER_PAD_BOTTOM, textAlign: "center", color: t.fog, fontFamily: F_BODY, fontSize: fs(13) } }, (current ? current.name : "TA") + " 在看大家的牌…") : null);
+  }
+
+  // ============================================================
   // 俄罗斯方块（她 2026-10-15）：「你玩 TA 看」和「对战」。方块由本地跑（js/tetris-core.js），
   //   TA 那块板子也是本地棋手按人设水平下；模型只管 TA 在关键时刻说的话，你随时能跟 TA 说句话。
   // ============================================================
@@ -5924,9 +6174,8 @@
       snap.current = { me: me ? me.score : 0, ml: me ? me.lines : 0, ta: ta ? ta.score : 0, at: now };
       const sit = "你：" + (me ? me.score + " 分、消了 " + me.lines + " 行、堆了 " + T.stackHeight(me.board) + " 层" : "") + (versus && ta ? "；" + cName + "：" + ta.score + " 分、消了 " + ta.lines + " 行、堆了 " + T.stackHeight(ta.board) + " 层" : "");
       const said = lines.slice(-6).map(function (l) { return "· " + (l.me ? uName : cName) + "：" + l.text; }).join("\n");
-      const recent = (cfg.injectChat && props.recentChatFor) ? String(props.recentChatFor(char.id) || "").slice(-400) : "";
       const sys = gameVoiceRules() + "【场面】" + (coop ? cName + " 跟 " + uName + " 合作玩俄罗斯方块：同一块板子，一人放一块轮着来，一起冲分（你那块是你自己挑的落点）" : versus ? cName + " 跟 " + uName + " 在对战俄罗斯方块，一人一块板子，消多行会往对面塞垃圾行" + (easy ? "（" + cName + "这局让着她）" : "") : uName + " 在玩俄罗斯方块，" + cName + " 坐在旁边看") + "。像真坐在旁边那样，照你们平时的关系和你自己的性子；不一定要点评这盘，问她、逗她、说你自己、扯到别处都行。"
-        + "\n【你是】" + cName + "\n【人设】" + String(char.persona || "（没写）").slice(0, 1400) + (recent ? "\n【你们最近聊的】" + recent : "")
+        + "\n【你是】" + cName + "\n【人设】" + String(char.persona || "（没写）").slice(0, 1400) + seatBg(props, char, null, 400)
         + "\n\n【现在】" + sit + (delta ? "\n【你上次开口到现在】" + delta : "") + "\n" + why + (said ? "\n【刚才说过的】\n" + said + "\n说过的意思别换个说法再说一遍。" : "")
         + (must ? "" : "\n这会儿没什么想说的就不说，say 留空。")
         + "\n\n" + GAME_SAY_FREE + "\n只输出 JSON：{\"say\":[\"一句\"]}";
@@ -6158,8 +6407,7 @@
       lastTalkAt.current = ms.length;
       const lastFew = ms.slice(-6).map(function (m) { return nameOfSide(m.who) + gmkCoord(m.x, m.y); }).join("、");
       const who = talkers.map(function (c) {
-        const recent = (cfg.injectChat && props.recentChatFor) ? String(props.recentChatFor(c.id) || "").slice(-400) : "";
-        return "■ " + c.name + "（执" + (c === char ? sideZh(charSide) : sideZh(botSide)) + "，" + "现在" + PLAY_ZH[level(c === char ? charSide : botSide)] + "下" + "）\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600) + (recent ? "\n【最近在聊】" + recent : "");
+        return "■ " + c.name + "（执" + (c === char ? sideZh(charSide) : sideZh(botSide)) + "，" + "现在" + PLAY_ZH[level(c === char ? charSide : botSide)] + "下" + "）\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600) + seatBg(props, c, talkers, 400);
       }).join("\n\n");
       const scene = spectate
         ? (char2 ? cName + " 和 " + c2Name + " 在下五子棋，" + uName + " 在旁边看" : cName + " 在跟电脑下五子棋，" + uName + " 在旁边看")
@@ -6347,7 +6595,9 @@
   // 坐在桌边的人随口说一句：talkers [{ name, persona, isNpc }]；scene＝TA 们看得见的局面（只放公开的，和说话那个人自己手里的）；why＝这会儿为什么开口
   //   一次调用，回 [{ name, text }]；不是每个人都得开口
   async function seatTalk(api, talkers, scene, why, said) {
-    const who = (talkers || []).map(function (c) { return "■ " + c.name + (c.isNpc ? "（来凑桌的路人）" : "") + "\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600); }).join("\n\n");
+    const who = (talkers || []).map(function (c) { return "■ " + c.name + (c.isNpc ? "（来凑桌的路人）" : "") + "\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600)
+      + (c.ties ? "\n【跟桌上这几位的关系】" + c.ties : "") + (c.recent ? "\n【跟她最近聊的（开局前）】" + String(c.recent).slice(-300) : "")
+      + memLine(c.key || c.id, [why || ""].concat((said || []).slice(-4).map(function (l) { return l.text; })).join(" ") + " " + String(scene || "").slice(-300), 3, "【跟这会儿聊的相关、TA 记得的事】"); }).join("\n\n");
     const sys = gameVoiceRules() + "【场面】一桌人在玩，下面这几位坐在桌上。手是他们自己出的，你只写他们边玩边随口说的话，照各自平时的样子和彼此的关系。"
       + "\n\n" + who + "\n\n【桌上看得见的】\n" + String(scene || "").slice(0, 2400)
       + "\n\n每个人只知道桌上公开的事和自己手里的，说话也照这个来：可以猜、诈、嘴硬、起哄，但说不出别人手里有什么。"
@@ -6374,8 +6624,7 @@
       busy.current = true; setTalking(true);
       const said = lines.slice(-8);
       const who = talkers.map(function (c) {
-        const recent = (cfg.injectChat && props.recentChatFor) ? String(props.recentChatFor(c.id) || "").slice(-400) : "";
-        return "■ " + c.name + "（" + o.seatOf(c) + "）\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600) + (recent ? "\n【最近在聊】" + recent : "");
+        return "■ " + c.name + "（" + o.seatOf(c) + "）\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600) + seatBg(props, c, talkers, 400);
       }).join("\n\n");
       const sys = gameVoiceRules() + "【场面】" + o.scene() + "。棋不归你们走，你们只说话：像真坐在棋盘边那样随口说，照你们平时的关系和你自己的性子——下棋是一起玩，不是对峙。"
         + "\n\n" + who + "\n\n【现在】" + o.where()
@@ -7043,9 +7292,14 @@
   if (typeof window !== "undefined") window.GameTalkLog = GameTalkLog;   // 约会那盒（date-game.js）也用这一份气泡
   const DRAW_POOL_KEY = "x_drawWords";
   const DRAW_BUILTIN = ["猫", "雨伞", "西瓜", "自行车", "月亮", "眼镜", "蜗牛", "冰淇淋", "灯泡", "钥匙", "蝴蝶", "火锅", "风筝", "仙人掌", "企鹅", "吉他", "雪人", "闹钟", "彩虹", "热气球", "章鱼", "蛋糕", "帐篷", "鲨鱼", "向日葵", "牙刷", "火箭", "长颈鹿", "汉堡", "灯塔"];
-  const DRAW_INK = { k: "#2b2723", r: "#d0533f", b: "#3f6fb0", g: "#4f8a4a", y: "#e0a92e", p: "#9a5fb0" };
+  // 颜色多几支、还能自己调（她 2026-12-03「你画我猜能不能多选颜色自定义」）：一笔的 k 可以是下面这几个字母，也可以直接是 #rrggbb。
+  //   画的那几处（自己画、跟人一起画、存成图）都走 drawInkOf 这一口，不再各自查表
+  const DRAW_INK = { k: "#2b2723", r: "#d0533f", o: "#e07a35", y: "#e0a92e", g: "#4f8a4a", c: "#3aa7b5", b: "#3f6fb0", p: "#9a5fb0", m: "#e27aa6", n: "#8a5a3b", a: "#9a9a9a", w: "#ffffff" };
+  const DRAW_INK_ZH = { k: "黑", r: "红", o: "橙", y: "黄", g: "绿", c: "青", b: "蓝", p: "紫", m: "粉", n: "棕", a: "灰", w: "白" };
+  function drawInkOk(k) { return !!DRAW_INK[k] || /^#[0-9a-f]{6}$/i.test(String(k || "")); }
+  function drawInkOf(k) { return DRAW_INK[k] || (/^#[0-9a-f]{6}$/i.test(String(k || "")) ? k : DRAW_INK.k); }
   const DRAW_ROUNDS = 3;
-  const DRAW_STROKE_FMT = "\n一笔的格式：{\"t\":\"line\",\"p\":[x1,y1,x2,y2,...]} 折线；{\"t\":\"curve\",\"p\":[起点x,y,控制点x,y,终点x,y,控制点x,y,终点x,y...]} 弧线；{\"t\":\"circle\",\"c\":[x,y,r]} 圆；可加 \"k\" 颜色（k 黑 r 红 b 蓝 g 绿 y 黄 p 紫）、\"f\":true 填色、\"close\":true 闭合。";
+  const DRAW_STROKE_FMT = "\n一笔的格式：{\"t\":\"line\",\"p\":[x1,y1,x2,y2,...]} 折线；{\"t\":\"curve\",\"p\":[起点x,y,控制点x,y,终点x,y,控制点x,y,终点x,y...]} 弧线；{\"t\":\"circle\",\"c\":[x,y,r]} 圆；可加 \"k\" 颜色（k 黑 r 红 o 橙 y 黄 g 绿 c 青 b 蓝 p 紫 m 粉 n 棕 a 灰 w 白）、\"f\":true 填色、\"close\":true 闭合。";
   function drawPool() { try { const v = loadJSON(DRAW_POOL_KEY, null); return v && Array.isArray(v.words) ? v : { words: [], theme: "" }; } catch (e) { return { words: [], theme: "" }; } }
   function saveDrawPool(v) { try { saveJSON(DRAW_POOL_KEY, v); } catch (e) {} }
   // 模型写的一笔 → 一条 svg path（坐标 0~100）。认不出的形状丢掉，不让一笔坏的毁了整幅
@@ -7098,8 +7352,6 @@
     const sv = (props.savedState && props.savedState.draw) || null;
     const [phase, setPhase] = useState(sv ? "play" : "pool");        // pool → play → end
     const [pool, setPool] = useState(drawPool);
-    const [theme, setTheme] = useState(pool.theme || "");
-    const [genBusy, setGenBusy] = useState(false);
     const [turn, setTurn] = useState(sv && sv.turn !== undefined ? sv.turn : 0);                // 第几张画：偶数 TA 画，奇数她画（观战只 TA 画）
     const [word, setWord] = useState(sv && sv.word !== undefined ? sv.word : "");
     const [used, setUsed] = useState(sv && sv.used !== undefined ? sv.used : []);
@@ -7115,7 +7367,6 @@
     const [myStrokes, setMyStrokes] = useState(sv && sv.myStrokes !== undefined ? sv.myStrokes : []);     // 她画的 [{k, w, pts:[[x,y]]}]
     const [ink, setInk] = useState("k");
     const [tries, setTries] = useState(sv && sv.tries !== undefined ? sv.tries : 0);
-    const curStroke = useRef(null), padRef = useRef(null), logRef = useRef(null);
     const pAvatar = avatarFor(t);
     const taDraws = watchOnly || turn % 2 === 0;
     const totalTurns = (watchOnly && !duo) ? DRAW_ROUNDS : DRAW_ROUNDS * 2;
@@ -7132,10 +7383,10 @@
     }, [phase, turn, word, segs, shown, lines, result, score, history, myStrokes, tries]);
     const persona = function (who) {
       who = who || char;
-      const recent = (cfg.injectChat && props.recentChatFor && who) ? String(props.recentChatFor(who.id) || "").slice(-400) : "";
+      const bg = seatBg(props, who, null, 400);
       // 人设整张读（她 2026-10-22「你画我猜说话不像角色」）：原来只读 persona 一格，写在性格／一句话介绍／背景里的都没进来
       const sheet = who ? String(who.persona || "") : "";   // 入局时已经填成整张（gameSheet）
-      return "你是「" + (who ? who.name : "TA") + "」。\n【你的人设】\n" + String(sheet || "（没写）").slice(0, 2400) + (recent ? "\n【你们最近在聊的】\n" + recent : "")
+      return "你是「" + (who ? who.name : "TA") + "」。\n【你的人设】\n" + String(sheet || "（没写）").slice(0, 2400) + bg
         + "\n画画、猜词都是手上的事；嘴上那句（say）才是你这个人在说话——用你人设里的口气、跟对面这个人的关系说，别说成游戏解说。";
     };
     // 给猜的人「看」画：不发图，把已经画出来的几笔念给 TA（不用识图模型；读坐标会像真人一样猜歪）
@@ -7146,23 +7397,6 @@
     };
     const push = function (l) { setLines(function (L) { return L.concat([Object.assign({ at: Date.now() }, l)]); }); };
 
-    // 词库：写个主题一次生成一批
-    const genWords = async function () {
-      if (!api || genBusy) return;
-      setGenBusy(true);
-      try {
-        const sys = "给「你画我猜」出一批题目词。" + (theme.trim() ? "主题：" + theme.trim().slice(0, 60) + "。" : "主题不限，日常常见的东西、动物、食物、动作都行。")
-          + "每个词两三个字到五六个字，能画出来、大多数人认得；难易混着来。不要和下面这些重复：" + pool.words.slice(-60).join("、")
-          + "\n只输出 JSON：{\"words\":[\"词\"]}，二十个左右。";
-        const raw = await callRetry(api, sys, [{ role: "user", content: "出一批。" }], { tag: "你画我猜·出词" });
-        const got = (((typeof salvageShape === "function" ? salvageShape(raw, { arr: { words: { from: ["words", "list", "items", "题目"], split: /[\n、，,；;／/|]+/ } }, root: "words", need: ["words"] }) : extractJSON(raw)) || {}).words || []).map(function (w) { return String(w || "").trim().slice(0, 12); }).filter(Boolean);
-        if (!got.length) throw new Error("没生成出来" + (typeof rawWhy === "function" ? rawWhy(raw) : ""));
-        const n = { words: Array.from(new Set(pool.words.concat(got))).slice(-300), theme: theme.trim() };
-        setPool(n); saveDrawPool(n);
-        if (props.toast) props.toast("加了 " + got.length + " 个词");
-      } catch (e) { if (props.toast) props.toast("生成失败：" + ((e && e.message) || e)); }
-      setGenBusy(false);
-    };
     const pickWord = function (usedNow) {
       const src = pool.words.length ? pool.words : DRAW_BUILTIN;
       const left = src.filter(function (w) { return usedNow.indexOf(w) < 0; });
@@ -7174,11 +7408,7 @@
     const stepMode = cfg.drawBrain === "step";
     const STEP_MAX = 6;
     const [stepDone, setStepDone] = useState(false);
-    const parseStrokes = function (arr) {
-      return (Array.isArray(arr) ? arr : []).slice(0, 40).map(function (st) {
-        const d = drawStrokePath(st); return d ? { d: d, k: DRAW_INK[st.k] ? st.k : "k", f: !!st.f, raw: st } : null;
-      }).filter(Boolean);
-    };
+    const parseStrokes = drawParse;
     const STROKE_FMT = DRAW_STROKE_FMT;
     const stepSeg = async function (w, who, have) {
       who = who || drawer;
@@ -7227,9 +7457,7 @@
         const raw = await callRetry(api, sys, [{ role: "user", content: "开始画。" }], { tag: "你画我猜·画" });
         const p = extractJSON(raw) || {};
         const out = (Array.isArray(p.segments) ? p.segments : []).slice(0, 5).map(function (s) {
-          const strokes = (Array.isArray(s && s.strokes) ? s.strokes : []).slice(0, 40).map(function (st) {
-            const d = drawStrokePath(st); return d ? { d: d, k: DRAW_INK[st.k] ? st.k : "k", f: !!st.f, raw: st } : null;
-          }).filter(Boolean);
+          const strokes = drawParse(s && s.strokes);
           return { strokes: strokes, say: String((s && s.say) || "").trim().slice(0, 120) };
         }).filter(function (s) { return s.strokes.length; });
         if (!out.length) throw new Error("没画出来");
@@ -7323,20 +7551,8 @@
       setBusy(false);
     };
 
-    // 她画：手指画
-    const ptOf = function (e) { const r = padRef.current.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000) / 10, Math.round((e.clientY - r.top) / r.height * 1000) / 10]; };
-    const onDown = function (e) { if (result || busy) return; e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} const cur = { k: ink, pts: [ptOf(e)] }; curStroke.current = cur; setMyStrokes(function (S) { return S.concat([{ k: cur.k, pts: cur.pts.slice() }]); }); };
-    // ⚠️先把这一笔抓在手里再交给 setState：更新函数是稍后才跑的，那时手指可能已经抬起、curStroke 清空了，
-    //   拿 null 拷出一笔没有 pts 的，画布一 map 就整页崩（她 2026-10-12 截图：pts.map）
-    const onMove = function (e) { const cur = curStroke.current; if (!cur) return; cur.pts.push(ptOf(e)); const snap = { k: cur.k, pts: cur.pts.slice() }; setMyStrokes(function (S) { return S.slice(0, -1).concat([snap]); }); };
-    const onUp = function () { curStroke.current = null; };
-    const ptsPath = function (pts) { return pts.map(function (p, i) { return (i ? "L" : "M") + p[0] + " " + p[1]; }).join(""); };
-    const toPng = function () {
-      const cv = document.createElement("canvas"); cv.width = 512; cv.height = 512;
-      const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 512, 512); g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = 7;
-      myStrokes.filter(function (s) { return s && Array.isArray(s.pts) && s.pts.length; }).forEach(function (s) { g.strokeStyle = DRAW_INK[s.k] || "#000"; g.beginPath(); s.pts.forEach(function (p, i) { const x = p[0] * 5.12, y = p[1] * 5.12; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); if (s.pts.length === 1) g.lineTo(s.pts[0][0] * 5.12 + .1, s.pts[0][1] * 5.12); g.stroke(); });
-      return cv.toDataURL("image/png");
-    };
+    // 她画：手指画（画纸是公共的 DrawPad）；拿给 TA 看时转成一张图
+    const toPng = function () { return drawPng(myStrokes); };
     const showToTa = async function () {
       if (busy || !myStrokes.length) return;
       const v = input.trim(); setInput("");
@@ -7371,15 +7587,7 @@
             h("div", { style: { background: LID.draw.band, color: LID.draw.bandInk, padding: "10px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
               h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))" } }, duo ? cName + " × " + nmOf(char2) : watchOnly ? "看 " + cName + " 画" : uName + " × " + cName),
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", opacity: .75 } }, (duo || watchOnly ? "" : "轮流画 · ") + DRAW_ROUNDS + " 轮"))),
-          h("div", { "data-wk": "block", style: { background: t.bg2, border: "1px solid " + t.line, borderRadius: 14, padding: "12px 13px" } },
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 6 } }, "词库 · " + (pool.words.length ? pool.words.length + " 个" : "还空着，先用内置的 " + DRAW_BUILTIN.length + " 个")),
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, "写个主题（可空），一次生成一批，加进词库。每张画从词库里抽一个没用过的。"),
-          h("div", { style: { display: "flex", gap: 8 } },
-            h("input", { "data-wk": "gameinput", "data-part": "drawtheme", value: theme, onChange: function (e) { setTheme(e.target.value); }, placeholder: "主题，比如：厨房里的东西", style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", padding: "9px 13px", borderRadius: 11, border: "1px solid " + t.line, background: t.bg2, color: t.ink, outline: "none" } }),
-            h("button", { "data-wk": "drawpoolgen", onClick: genWords, disabled: genBusy, className: "active:opacity-80", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 700, color: t.bg2, background: genBusy ? t.line : t.tint, borderRadius: 11, padding: "0 14px" } }, genBusy ? "生成中…" : "生成一批")),
-          pool.words.length ? h("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 12 } },
-            pool.words.map(function (w) { return h("button", { key: w, onClick: function () { const n = { words: pool.words.filter(function (x) { return x !== w; }), theme: pool.theme }; setPool(n); saveDrawPool(n); }, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, background: t.bg2, border: "1px solid " + t.line, borderRadius: 8, padding: "4px 9px" } }, w + " ×"); })) : null,
-          pool.words.length ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 10 } }, "点一个词就把它从词库删掉。") : null),
+          h(DrawWordPool, { t: t, api: api, toast: props.toast, pool: pool, setPool: setPool }),
           h("button", { "data-wk": "drawbegin", onClick: begin, className: "active:opacity-80", style: { width: "100%", marginTop: 18, fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", fontWeight: 700, color: "#f3efe6", background: t.ink, borderRadius: 12, padding: "13px" } }, duo ? "开始（看 " + cName + " 和 " + nmOf(char2) + " 轮流画，" + DRAW_ROUNDS + " 轮）" : watchOnly ? "开始（看 " + cName + " 画 " + DRAW_ROUNDS + " 张）" : "开始（轮流画，" + DRAW_ROUNDS + " 轮）")));
     }
     if (phase === "end") {
@@ -7406,25 +7614,10 @@
           } }) : null));
     }
 
-    // 画纸：一张有点米色的速写纸，淡淡的点格，下沿压一道影子——像从本子上撕下来铺在桌上
-    const DRAW_PAPER = { width: "100%", maxWidth: 420, display: "block", margin: "0 auto", borderRadius: 6, background: "#fffdf7",
-      backgroundImage: "radial-gradient(circle, rgba(60,50,40,.10) .8px, transparent 1px)", backgroundSize: "18px 18px",
-      boxShadow: "0 1px 0 #e9e2d4, 0 3px 0 #f4efe5, 0 4px 0 #e2dacb, 0 10px 22px rgba(40,30,20,.20)" };
-    const tape = h("div", { "aria-hidden": true, style: { position: "absolute", top: -9, left: "50%", width: 74, height: 20, marginLeft: -37, transform: "rotate(-2.5deg)", background: "rgba(208,83,63,.28)", borderRadius: 2, zIndex: 1 } });
+    const tape = h(DrawTape);
     const svgCanvas = taDraws
-      ? h("svg", { "data-wk": "drawcanvas", viewBox: "0 0 100 100", style: DRAW_PAPER },
-          h("style", null, "@keyframes drawIn{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}"),
-          segs.slice(0, shown).map(function (sg, si) {
-            const fresh = si === shown - 1 && drawing;
-            return h("g", { key: si }, sg.strokes.map(function (st, i) {
-              return h("path", { key: i, d: st.d, pathLength: 1, fill: st.f ? DRAW_INK[st.k] : "none", fillOpacity: st.f ? .85 : 0, stroke: DRAW_INK[st.k], strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round",
-                style: fresh ? { strokeDasharray: 1, strokeDashoffset: 1, animation: "drawIn .34s ease forwards", animationDelay: (i * 0.38) + "s" } : null });
-            }));
-          }),
-          result || (!shown && !busy) ? null : null)
-      : h("svg", { "data-wk": "drawcanvas", ref: padRef, viewBox: "0 0 100 100", onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp,
-          style: Object.assign({}, DRAW_PAPER, { touchAction: "none" }) },
-          myStrokes.filter(function (s) { return s && Array.isArray(s.pts) && s.pts.length; }).map(function (s, i) { return h("path", { key: i, d: ptsPath(s.pts) + (s.pts.length === 1 ? "l.1 0" : ""), fill: "none", stroke: DRAW_INK[s.k], strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" }); }));
+      ? h(DrawSegs, { segs: segs, shown: shown, drawing: drawing })
+      : h(DrawPad, { strokes: myStrokes, setStrokes: setMyStrokes, ink: ink, disabled: !!(result || busy) });
 
     const status = result
       ? (result.ok ? (result.by === "me" ? "你猜中了：「" + word + "」" : cName + " 猜中了：「" + word + "」") : "答案是「" + word + "」")
@@ -7445,10 +7638,7 @@
         h("div", { style: { position: "relative", maxWidth: 420, margin: "14px auto 0" } }, tape,
           !taDraws && !result ? h("div", { "data-wk": "drawword", style: { position: "absolute", right: 8, top: 8, zIndex: 1, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, background: "rgba(255,253,247,.92)", border: "1px dashed " + t.line, borderRadius: 8, padding: "3px 9px" } }, "你画：「" + word + "」") : null,
           svgCanvas),
-        !taDraws && !result ? h("div", { "data-wk": "drawtools", style: { display: "flex", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 10, flexWrap: "wrap" } },
-          Object.keys(DRAW_INK).map(function (k) { return h("button", { key: k, "data-on": ink === k ? "1" : "0", onClick: function () { setInk(k); }, style: { width: 28, height: 28, borderRadius: 999, background: DRAW_INK[k], border: ink === k ? "3px solid " + t.tint : "2px solid #fff", boxShadow: "0 0 0 1px " + t.line } }); }),
-          btn("撤销", function () { setMyStrokes(function (S) { return S.slice(0, -1); }); }),
-          btn("清空", function () { setMyStrokes([]); })) : null,
+        !taDraws && !result ? h(DrawInkBar, { t: t, ink: ink, setInk: setInk, setStrokes: setMyStrokes }) : null,
         h("div", { "data-wk": "drawstatus", style: { textAlign: "center", fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, marginTop: 10 } }, status),
         result ? h("div", { style: { display: "flex", justifyContent: "center", marginTop: 12 } },
             h("button", { "data-wk": "drawnext", onClick: nextTurn, className: "active:opacity-80", style: { minHeight: 44, padding: "0 24px", borderRadius: 12, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", fontWeight: 700, color: "#f3efe6", background: t.ink } }, turn + 1 >= totalTurns ? "看结果" : "下一张"))
@@ -7462,6 +7652,127 @@
           ? h("div", { style: { display: "flex", justifyContent: "center", marginTop: 10 } },
               taDraws ? btn("换一张", function () { setLines([]); taStart(word, drawer); }) : btn("算了，揭晓", function () { finishTurn(false, ""); }))
           : null));
+  }
+
+  // ---- 画画那几样（你画我猜、传画本共用；别处摆同一张纸从 GameShared.draw 拿，不另抄一份）----
+  // 画纸：一张有点米色的速写纸，淡淡的点格，下沿压一道影子——像从本子上撕下来铺在桌上
+  const DRAW_PAPER = { width: "100%", maxWidth: 420, display: "block", margin: "0 auto", borderRadius: 6, background: "#fffdf7",
+    backgroundImage: "radial-gradient(circle, rgba(60,50,40,.10) .8px, transparent 1px)", backgroundSize: "18px 18px",
+    boxShadow: "0 1px 0 #e9e2d4, 0 3px 0 #f4efe5, 0 4px 0 #e2dacb, 0 10px 22px rgba(40,30,20,.20)" };
+  // 纸顶上那截胶带
+  function DrawTape() { return h("div", { "aria-hidden": true, style: { position: "absolute", top: -9, left: "50%", width: 74, height: 20, marginLeft: -37, transform: "rotate(-2.5deg)", background: "rgba(208,83,63,.28)", borderRadius: 2, zIndex: 1 } }); }
+  // 模型写的一串笔画 → 能画的样子 [{ d, k, f, raw }]；坏的一笔丢掉
+  function drawParse(arr) {
+    return (Array.isArray(arr) ? arr : []).slice(0, 40).map(function (st) {
+      const d = drawStrokePath(st); return d ? { d: d, k: drawInkOk(st && st.k) ? st.k : "k", f: !!(st && st.f), raw: st } : null;
+    }).filter(Boolean);
+  }
+  // 手指画的一笔 [{k, pts}] → 跟模型同一种笔画格式（折线）；点太密的抽稀，一笔最多 60 个点
+  function drawFromPad(strokes) {
+    return (strokes || []).filter(function (s) { return s && Array.isArray(s.pts) && s.pts.length; }).slice(0, 80).map(function (s) {
+      const step = Math.max(1, Math.ceil(s.pts.length / 60)), pts = s.pts.filter(function (_, i) { return i % step === 0 || i === s.pts.length - 1; });
+      if (pts.length === 1) pts.push([pts[0][0] + .3, pts[0][1]]);
+      const p = []; pts.forEach(function (q) { p.push(Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10); });
+      return Object.assign({ t: "line", p: p }, s.k && s.k !== "k" ? { k: s.k } : {});
+    });
+  }
+  // 她画的转成一张图（给识图模型看）
+  function drawPng(myStrokes) {
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 512;
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 512, 512); g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = 7;
+    (myStrokes || []).filter(function (s) { return s && Array.isArray(s.pts) && s.pts.length; }).forEach(function (s) { g.strokeStyle = drawInkOf(s.k); g.beginPath(); s.pts.forEach(function (p, i) { const x = p[0] * 5.12, y = p[1] * 5.12; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); if (s.pts.length === 1) g.lineTo(s.pts[0][0] * 5.12 + .1, s.pts[0][1] * 5.12); g.stroke(); });
+    return cv.toDataURL("image/png");
+  }
+  // 存成笔画格式的那幅画转成图（同一套线宽、颜色）
+  function drawRawPng(raw) {
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 512;
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 512, 512); g.lineCap = "round"; g.lineJoin = "round";
+    drawParse(raw).forEach(function (st) { const P = new Path2D(st.d); g.save(); g.scale(5.12, 5.12); g.lineWidth = 1.4; g.strokeStyle = drawInkOf(st.k); if (st.f) { g.fillStyle = drawInkOf(st.k); g.globalAlpha = .85; g.fill(P); g.globalAlpha = 1; } g.stroke(P); g.restore(); });
+    return cv.toDataURL("image/png");
+  }
+  // 画好的画摆出来：segs＝[{ strokes:[{d,k,f}] }]，只摆前 shown 段；drawing 时最后一段一笔一笔描出来
+  function DrawSegs(props) {
+    const segs = props.segs || [], shown = props.shown == null ? segs.length : props.shown, drawing = props.drawing;
+    return h("svg", { "data-wk": "drawcanvas", viewBox: "0 0 100 100", style: Object.assign({}, DRAW_PAPER, props.style || {}) },
+      h("style", null, "@keyframes drawIn{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}"),
+      segs.slice(0, shown).map(function (sg, si) {
+        const fresh = si === shown - 1 && drawing;
+        return h("g", { key: si }, sg.strokes.map(function (st, i) {
+          return h("path", { key: i, d: st.d, pathLength: 1, fill: st.f ? drawInkOf(st.k) : "none", fillOpacity: st.f ? .85 : 0, stroke: drawInkOf(st.k), strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round",
+            style: fresh ? { strokeDasharray: 1, strokeDashoffset: 1, animation: "drawIn .34s ease forwards", animationDelay: (i * 0.38) + "s" } : null });
+        }));
+      }));
+  }
+  // 她用手指画的那张纸：strokes＝[{ k, pts:[[x,y]] }]（坐标 0~100），setStrokes 跟着一笔一笔改
+  function DrawPad(props) {
+    const myStrokes = props.strokes || [], setMyStrokes = props.setStrokes, ink = props.ink || "k";
+    const curStroke = useRef(null), padRef = useRef(null);
+    const ptOf = function (e) { const r = padRef.current.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000) / 10, Math.round((e.clientY - r.top) / r.height * 1000) / 10]; };
+    const onDown = function (e) { if (props.disabled) return; e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} const cur = { k: ink, pts: [ptOf(e)] }; curStroke.current = cur; setMyStrokes(function (S) { return S.concat([{ k: cur.k, pts: cur.pts.slice() }]); }); };
+    // ⚠️先把这一笔抓在手里再交给 setState：更新函数是稍后才跑的，那时手指可能已经抬起、curStroke 清空了，
+    //   拿 null 拷出一笔没有 pts 的，画布一 map 就整页崩（她 2026-10-12 截图：pts.map）
+    const onMove = function (e) { const cur = curStroke.current; if (!cur) return; cur.pts.push(ptOf(e)); const snap = { k: cur.k, pts: cur.pts.slice() }; setMyStrokes(function (S) { return S.slice(0, -1).concat([snap]); }); };
+    const onUp = function () { curStroke.current = null; };
+    const ptsPath = function (pts) { return pts.map(function (p, i) { return (i ? "L" : "M") + p[0] + " " + p[1]; }).join(""); };
+    return h("svg", { "data-wk": "drawcanvas", ref: padRef, viewBox: "0 0 100 100", onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp,
+        style: Object.assign({}, DRAW_PAPER, { touchAction: "none" }, props.style || {}) },
+      myStrokes.filter(function (s) { return s && Array.isArray(s.pts) && s.pts.length; }).map(function (s, i) { return h("path", { key: i, d: ptsPath(s.pts) + (s.pts.length === 1 ? "l.1 0" : ""), fill: "none", stroke: drawInkOf(s.k), strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" }); }));
+  }
+  // 画纸底下那一排：十二支颜色、自己调一支、撤销、清空
+  function DrawInkBar(props) {
+    const t = props.t, ink = props.ink, setInk = props.setInk;
+    const btn = function (label, on) { return h("button", { onClick: on, className: "active:opacity-80", style: { minHeight: 40, padding: "0 16px", borderRadius: 12, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line } }, label); };
+    return h("div", { "data-wk": "drawtools", style: Object.assign({ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 10, flexWrap: "wrap" }, props.style || {}) },
+      Object.keys(DRAW_INK).map(function (k) { return h("button", { key: k, "aria-label": DRAW_INK_ZH[k], "data-on": ink === k ? "1" : "0", onClick: function () { setInk(k); }, style: { width: 28, height: 28, borderRadius: 999, background: DRAW_INK[k], border: ink === k ? "3px solid " + t.tint : "2px solid #fff", boxShadow: "0 0 0 1px " + t.line } }); }),
+      // 自己调一支：系统取色盘，挑完就用这支画
+      h("span", { "data-wk": "drawinkcustom", "data-on": DRAW_INK[ink] ? "0" : "1", style: { display: "inline-flex" } }, typeof ColorDot === "function" ? h(ColorDot, { value: DRAW_INK[ink] ? "" : ink, onChange: function (v) { setInk(v); }, palette: [], size: 28, label: "画笔" }) : null),
+      btn("撤销", function () { props.setStrokes(function (S) { return S.slice(0, -1); }); }),
+      btn("清空", function () { props.setStrokes([]); }));
+  }
+  // 词库那一块：自己写几个词加进去、写个主题一次生成一批、点一个删掉。你画我猜、传画本读的都是这一份（x_drawWords）
+  function DrawWordPool(props) {
+    const t = props.t, pool = props.pool, setPool = props.setPool, api = props.api, intro = props.note;   // note：这一桌自己那句说明（界面的字，不是谁写给她看的）
+    const [theme, setTheme] = useState(pool.theme || "");
+    const [mine, setMine] = useState("");
+    const [genBusy, setGenBusy] = useState(false);
+    const put = function (n) { setPool(n); saveDrawPool(n); };
+    const addMine = function () {
+      const got = mine.split(/[\s、，,；;／/|]+/).map(function (w) { return w.trim().slice(0, 12); }).filter(Boolean);
+      if (!got.length) return;
+      put({ words: Array.from(new Set(pool.words.concat(got))).slice(-300), theme: pool.theme || "" }); setMine("");
+      if (props.toast) props.toast("加了 " + got.length + " 个词");
+    };
+    // 写个主题一次生成一批
+    const genWords = async function () {
+      if (!api || genBusy) return;
+      setGenBusy(true);
+      try {
+        const sys = "给「你画我猜」出一批题目词。" + (theme.trim() ? "主题：" + theme.trim().slice(0, 60) + "。" : "主题不限，日常常见的东西、动物、食物、动作都行。")
+          + "每个词两三个字到五六个字，能画出来、大多数人认得；难易混着来。不要和下面这些重复：" + pool.words.slice(-60).join("、")
+          + "\n只输出 JSON：{\"words\":[\"词\"]}，二十个左右。";
+        const raw = await callRetry(api, sys, [{ role: "user", content: "出一批。" }], { tag: "你画我猜·出词" });
+        const got = (((typeof salvageShape === "function" ? salvageShape(raw, { arr: { words: { from: ["words", "list", "items", "题目"], split: /[\n、，,；;／/|]+/ } }, root: "words", need: ["words"] }) : extractJSON(raw)) || {}).words || []).map(function (w) { return String(w || "").trim().slice(0, 12); }).filter(Boolean);
+        if (!got.length) throw new Error("没生成出来" + (typeof rawWhy === "function" ? rawWhy(raw) : ""));
+        const n = { words: Array.from(new Set(pool.words.concat(got))).slice(-300), theme: theme.trim() };
+        put(n);
+        if (props.toast) props.toast("加了 " + got.length + " 个词");
+      } catch (e) { if (props.toast) props.toast("生成失败：" + ((e && e.message) || e)); }
+      setGenBusy(false);
+    };
+    const field = { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", padding: "9px 13px", borderRadius: 11, border: "1px solid " + t.line, background: t.bg2, color: t.ink, outline: "none" };
+    const go = function (busy) { return { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 700, color: t.bg2, background: busy ? t.line : t.tint, borderRadius: 11, padding: "0 14px", whiteSpace: "nowrap" }; };
+    return h("div", { "data-wk": "block", style: { background: t.bg2, border: "1px solid " + t.line, borderRadius: 14, padding: "12px 13px" } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 6 } }, "词库 · " + (pool.words.length ? pool.words.length + " 个" : "还空着，先用内置的 " + DRAW_BUILTIN.length + " 个")),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, intro || "自己写几个词加进去，或者写个主题一次生成一批。词库里有词就只从词库抽，空着才用内置的；你画我猜和传画本用的是同一个词库。"),
+      h("div", { style: { display: "flex", gap: 8, marginBottom: 8 } },
+        h("input", { "data-wk": "gameinput", "data-part": "drawmine", value: mine, onChange: function (e) { setMine(e.target.value); }, onKeyDown: function (e) { if (e.key === "Enter" && !e.isComposing) addMine(); }, placeholder: "自己写词，用空格或顿号隔开", style: field }),
+        h("button", { "data-wk": "drawpooladd", onClick: addMine, disabled: !mine.trim(), className: "active:opacity-80", style: go(!mine.trim()) }, "加进去")),
+      h("div", { style: { display: "flex", gap: 8 } },
+        h("input", { "data-wk": "gameinput", "data-part": "drawtheme", value: theme, onChange: function (e) { setTheme(e.target.value); }, placeholder: "主题，比如：厨房里的东西", style: field }),
+        h("button", { "data-wk": "drawpoolgen", onClick: genWords, disabled: genBusy, className: "active:opacity-80", style: go(genBusy) }, genBusy ? "生成中…" : "生成一批")),
+      pool.words.length ? h("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 12 } },
+        pool.words.map(function (w) { return h("button", { key: w, onClick: function () { put({ words: pool.words.filter(function (x) { return x !== w; }), theme: pool.theme }); }, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, background: t.bg2, border: "1px solid " + t.line, borderRadius: 8, padding: "4px 9px" } }, w + " ×"); })) : null,
+      pool.words.length ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 10 } }, "点一个词就把它从词库删掉。") : null);
   }
 
   // 一手／一轮打完停在桌上的那颗「接着来」（骗子骰、德州、21 点都是这一颗；label 走 children）
@@ -8108,21 +8419,31 @@
   function CardLog(props) {
     const t = props.t;
     // column-reverse：最新那行永远贴在底下看得见，不用手动往下滚
-    return h("div", { "data-wk": "gamelog", "data-part": props.part, style: { background: t.bg2, borderRadius: 13, padding: "9px 12px", maxHeight: 150, overflowY: "auto", display: "flex", flexDirection: "column-reverse" } },
+    // 往上翻得到整局（她 2026-12-05「政变玩着再前一点的聊天记录就没了，翻都翻不到」）：原来只摆最近 12 行
+    return h("div", { "data-wk": "gamelog", "data-part": props.part, style: { background: t.bg2, borderRadius: 13, padding: "9px 12px", maxHeight: 220, overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", display: "flex", flexDirection: "column-reverse" } },
       props.talking ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } }, "他们边出牌边嘀咕…") : null,
-      props.log.slice(-12).reverse().map(function (x, i) { return h("div", { "data-wk": "gamelogline", "data-kind": x.kind, key: i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: x.kind === "sys" ? t.fog : x.kind === "chat" ? t.ink : t.sub, lineHeight: 1.6 } }, x.kind === "chat" ? saidOf(x.text, (props.seats || []).find(function (s) { return s.key === x.player; })) : x.text); }));
+      props.log.slice(-400).reverse().map(function (x, i) { return h("div", { "data-wk": "gamelogline", "data-kind": x.kind, key: i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: x.kind === "sys" ? t.fog : x.kind === "chat" ? t.ink : t.sub, lineHeight: 1.6 } }, x.kind === "chat" ? saidOf(x.text, (props.seats || []).find(function (s) { return s.key === x.player; })) : x.text); }));
   }
   function cardTalk(state, n) { return state.log.slice(-(n || 8)).map(function (x) { return x.text; }).join("\n"); }
   // 桌上那块绒布（三样共用）
   function feltBox(children, part) {
-    return h("div", { "data-wk": "gamefelt", "data-part": part, style: { position: "relative", borderRadius: 18, padding: "14px 12px 16px", marginBottom: 12, textAlign: "center", color: "#eef3ea",
-      background: "radial-gradient(120% 90% at 50% 30%, #2f6b4f 0%, #1f4e39 70%, #183d2d 100%)",
-      boxShadow: "inset 0 0 0 3px rgba(230,255,235,.07), inset 0 10px 30px rgba(0,0,0,.35), 0 8px 18px rgba(10,30,20,.25)" } }, children);
+    // 牌桌中间那一块（她 2026-12-05「看看 uno 咋摆的，把有绿色的牌桌都改成那个公共的样子」）：不再铺一块绿绒布，牌直接摆在桌面上，跟 UNO 一样
+    return h("div", { "data-wk": "gamefelt", "data-part": part, style: { position: "relative", padding: "8px 4px 6px", margin: "6px 0 14px", textAlign: "center", color: "inherit", background: "transparent" } }, children);
   }
   function cardSeatChar(props, p) { return p.isUser ? { name: p.name, avatarImage: (props.profile || {}).avatarImage, color: (props.profile || {}).color } : (props.characters || []).find(function (c) { return String(c.id) === String(p.key); }); }
   // 牌桌上「说一句」（2026-11-09 她：「做成跟别的小游戏一样公共的」）：一格输入 + 一颗「说」。
   //   写着的那句照旧跟着下一次出手一起带上（各桌自己的出手按钮读 value）；点「说」或回车就单独说出去，
   //   桌上的人马上接（useCardTableTalk 看见她开口就接，不等谁出牌）。各桌只传自己的 state/setState，别再各写一格输入。
+  // 牌桌上「规则」那一折（她 2026-12-05「这种应该是公共的」）：记录栏下面一行，点开看这一桌的规矩。各桌只递标题和内容，别再各写一个开关
+  function GameRulesFold(props) {
+    const t = props.t, [open, setOpen] = useState(false);
+    return h("div", { "data-wk": "gamerules", "data-part": props.part, "data-on": open ? "1" : "0" },
+      h("button", { "data-wk": "gamerulestoggle", "data-part": props.part, onClick: function () { setOpen(!open); }, style: { width: "100%", minHeight: 40, marginTop: 8, textAlign: "left", background: "transparent", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub || t.fog } },
+        (open ? "▾ " : "▸ ") + (props.title || "规则")),
+      open ? h("div", { "data-wk": "gamerulesbody", "data-part": props.part, style: { background: t.bg2, borderRadius: 13, padding: "8px 12px 10px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.7 } }, props.children) : null);
+  }
+  // 规则里的一小节：灰色小标题 + 几行
+  function RulesSec(t, title, rows) { return [h("div", { key: "h" + title, style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", marginTop: 8 } }, title)].concat((rows || []).map(function (r, i) { return h("div", { key: title + i, style: { padding: "4px 0", borderTop: "1px solid " + t.line } }, r); })); }
   function CardSay(props) {
     const t = props.t, v = props.value || "", busy = !!props.talking, tone = props.tone || {};
     const send = function () {
@@ -8149,7 +8470,8 @@
   // 每个人自己的路数：同一个人每局一样（按 key 算），有的松有的紧
   function cardStyle(p) { let s = 0; String((p && p.key) || "").split("").forEach(function (ch) { s = (s * 31 + ch.charCodeAt(0)) % 997; }); return (s % 7 - 2) / 20; }
   async function cardTableTalk(api, gameZh, seats, view) {
-    const roster = seats.map(function (p) { return "· " + p.name + (p.isNpc ? "（凑数的牌友）" : "") + voiceBrief(p); }).join("\n");
+    const topic = String(view || "").slice(-500);   // 这会儿在聊的：她刚说的那句和桌上最近的事，拿它去翻记忆
+    const roster = seats.map(function (p) { return "· " + p.name + (p.isNpc ? "（凑数的牌友）" : "") + voiceBrief(p, topic); }).join("\n");
     const sys = gameVoiceRules() + "这是一桌人在打「" + gameZh + "」。牌是他们自己出的，这一圈已经出完了；你只写他们边打边说的那几句。"
       + "\n在座会开口的：\n" + roster
       + "\n\n桌上公开的情况（大家都看得见的）：\n" + view
@@ -8455,13 +8777,13 @@
             hot: !!(state.lastWon && state.lastWon[p.key] && state.street === "done"), sub: p.folded && p.inHand ? "弃了 · " + p.chips : p.allin ? "全押" : String(p.chips) };
         }) }),
         feltBox([
-          h("div", { key: "a", style: { display: "inline-flex", alignItems: "center", gap: 8, padding: "5px 14px", borderRadius: 999, background: "rgba(0,0,0,.22)", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } },
+          h("div", { key: "a", style: { display: "inline-flex", alignItems: "center", gap: 8, padding: "5px 14px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } },
             h(ChipStack, { n: pkPot(state), unit: 120, size: 16 }), h("b", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", letterSpacing: ".02em" } }, pkPot(state)),
             state.street !== "done" && state.curBet ? h("span", { style: { opacity: .75, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, "跟到 " + state.curBet) : null),
           h("div", { key: "b", style: { display: "flex", justifyContent: "center", gap: 6, marginTop: 12, minHeight: 64 } }, [0, 1, 2, 3, 4].map(function (k) { return h(PlayCard, { key: k + (state.board[k] ? "c" + state.hand : "g"), c: state.board[k], ghost: !state.board[k], w: 46 }); })),
           h("div", { key: "c", "data-wk": "gamepokerhands", style: { marginTop: 14, display: "flex", flexDirection: "column", gap: 6 } }, state.players.filter(function (p) { return p.inHand; }).map(function (p) {
             const sd = state.showdown && state.showdown.find(function (s) { return s.key === p.key; });
-            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 8, background: "rgba(0,0,0,.18)", borderRadius: 11, padding: "5px 9px", opacity: p.folded ? .5 : 1 } },
+            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 8, background: t.bg2, border: "1px solid " + t.line, borderRadius: 11, padding: "5px 9px", opacity: p.folded ? .5 : 1 } },
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", width: 64, textAlign: "left", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name),
               p.hole.map(function (c, j) { return h(PlayCard, { key: j + (show(p) ? "o" : "x") + state.hand, c: show(p) ? c : null, back: !show(p), flip: show(p) && !p.isUser && !spectate, w: 30 }); }),
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", opacity: .85, marginLeft: 4 } }, sd ? sd.cat : p.folded ? "弃牌" : ""));
@@ -9050,7 +9372,7 @@
           h("div", { key: "d", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", opacity: .8 } }, ((state.players.find(function (p) { return p.isDealer; }) || {}).name ? state.players.find(function (p) { return p.isDealer; }).name + " 坐庄" : "庄家") + (showDealer ? " · " + bjValue(state.dealer) + " 点" : "")),
           h("div", { key: "dc", style: { display: "flex", justifyContent: "center", gap: 5, margin: "6px 0 12px" } }, state.dealer.map(function (c, j) { return h(PlayCard, { key: j + (j > 0 && showDealer ? "o" : "c") + state.hand, c: c, back: !showDealer && j > 0, flip: showDealer && j > 0, w: 46 }); })),
           h("div", { key: "ps", "data-wk": "gamebjhands", style: { display: "flex", flexDirection: "column", gap: 6 } }, state.players.filter(function (p) { return p.bet; }).map(function (p) {
-            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 6, background: "rgba(0,0,0,.18)", borderRadius: 11, padding: "5px 9px" } },
+            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 6, background: t.bg2, borderRadius: 11, padding: "5px 9px" } },
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", width: 60, textAlign: "left", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name),
               p.cards.map(function (c, j) { return h(PlayCard, { key: j + "_" + state.hand, c: c, w: 30 }); }),
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", marginLeft: "auto" } }, bjValue(p.cards) + " 点" + (p.result ? " · " + p.result : "")));
@@ -9672,7 +9994,7 @@
           h(DdzMid, { key: "a", bottom: state.bottom || [], hideBottom: state.phase === "bid" && !spectate, bidN: state.bid && state.bid.n, mult: state.mult, phase: state.phase, round: state.round, logN: state.log.length,
             last: state.last && !state.last.cleared && state.phase !== "bid" ? { name: state.players[state.last.by].name, type: DDZ_TYPE_ZH[state.last.combo.type], cards: state.last.cards } : null, leader: actor ? actor.name : "" }),
           showAll ? h("div", { key: "h", style: { marginTop: 10, display: "flex", flexDirection: "column", gap: 6 } }, state.players.filter(function (p) { return !p.isUser && p.hand.length; }).map(function (p) {
-            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 6, background: "rgba(0,0,0,.18)", borderRadius: 11, padding: "5px 9px" } },
+            return h("div", { "data-wk": "block", key: p.key, style: { display: "flex", alignItems: "center", gap: 6, background: t.bg2, borderRadius: 11, padding: "5px 9px" } },
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", width: 54, flexShrink: 0, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name),
               h("div", { style: { display: "flex", flexWrap: "wrap", rowGap: 4 } }, p.hand.map(function (c, j) { return h("div", { key: c.uid, style: { marginLeft: j ? -10 : 0 } }, h(PlayCard, { c: c, w: 24 })); })));
           })) : null
@@ -9723,10 +10045,11 @@
     story: { Paper: StoryPaper, newGame: storyNewGame, act: storyAct, text: storyText, total: storyTotalTurns, isLast: storyIsLast, writeLine: storyWriteLine, writeLineNext: storyWriteLineNext },
     tod: { RoundCard: TDRoundCard, SpinShow: TDSpinShow, SpinLine: TDSpinLine, Choose: TDChoose, Bottle: TDBottle, plan: tdRoundPlan, pickTarget: tdPickFairTarget, pickAsker: tdPickNextAsker, ask: genTDPrompt, answer: genTDAnswerToUserPrompt, remember: rememberTDPrompt },
     mono: { Board: MonoBoard, Roster: MonoRoster, BOARD: MONO_BOARD, roll: monoRoll, land: monoLand, buy: monoBuy, upgrade: monoUpgrade, decide: monoNpcDecision, auctionPlan: monoAuctionPlan, settleAuction: monoSettleAuction, ranking: monoRanking, advance: monoAdvance, netWorth: monoNetWorth, rent: monoRent, gridPos: monoGridPos, tokenColor: monoTokenColor, maxMoves: monoMaxMoves },
+    Lid: GameLid, LID: LID,
     GomokuBoard: GomokuBoard, GmkStone: GmkStone, GameVsBar: GameVsBar, GameTalkLog: GameTalkLog, GameNextBtn: GameNextBtn, avatarFor: avatarFor, tableBg: gameTable,
     // 手里藏着东西的那几盒（牌、骰子、词）：规则和本地牌手都是单机那一份；name 是一张牌的叫法，PlayCard／Die／MjTile 画牌
     cards: {
-      name: cardName, PlayCard: PlayCard, Die: Die, MjTile: MjTile, MjTable: MjTable, Seats: CardSeats, Log: CardLog, felt: feltBox, UnoCard: UnoCardFace, BOT_SKILL: BOT_SKILL, botSlip: botSlip,
+      name: cardName, PlayCard: PlayCard, Die: Die, MjTile: MjTile, MjTable: MjTable, Seats: CardSeats, Log: CardLog, felt: feltBox, Rules: GameRulesFold, rulesSec: RulesSec, UnoCard: UnoCardFace, BOT_SKILL: BOT_SKILL, botSlip: botSlip,
       uno: { C: WIN.UnoCore, local: unoLocalMove },
       liar: { newGame: liarNewGame, newRound: liarNewRound, act: liarAct, npc: liarNpcMove, total: liarTotal, legal: liarLegalBid, DICE: LIAR_DICE },
       poker: { newGame: pkNewGame, newHand: pkNewHand, act: pkAct, npc: pkNpcMove, options: pkOptions, pot: pkPot, best: pkBest, CAT: PK_CAT, HANDS: PK_HANDS },
@@ -9744,9 +10067,14 @@
     // 阿瓦隆：配身份、任务人数、谁知道谁、组队／投票／出任务／刺杀（玩家对象带 secret 时就用这一句当 TA 知道的，不再从全桌身份推）
     avalon: { QUEST: AV_QUEST, EVIL: AV_EVIL, ROLE_ZH: AV_ROLE_ZH, side: avSide, failsReq: avFailsReq, board: avalonBoard, secretFor: avSecretFor, revealFor: avRevealFor, propose: genProposal, votes: genAvVotes, quest: genQuest, assassin: genAssassin },
     lingxi: { Chip: LingxiChip, RevCard: LingxiRevCard },
+    // 花火（别处摆同一张桌也用这几块）：一张牌、桌上五摞、线索和失误、规则那一折
+    hanabi: { Card: HanabiCard, stacks: hanabiStacks, tokens: hanabiTokens, Rules: HanabiRules },
+    // 情书（js/loveletter.js 那一桌）：问座位、名单、存档、收进记忆都用这一份，不另抄
+    loveletter: { talk: useCardTableTalk, publicLog: cardPublicLog, route: routeSeatCall, players: unoPlayers, json: unoJson, identity: seatIdentity, save: saveGameSnap, clear: clearGameSave, realIds: realCharIds, seatChar: cardSeatChar, KeepMem: KeepMemBtn, Say: CardSay },
     // 你画我猜：一笔画成 svg 线、整幅画写成话、猜没猜中、颜色、自带词库和她生成的那批词（别处摆同一张桌也用这一份）
-    draw: { path: drawStrokePath, describe: drawDescribe, hit: drawHit, INK: DRAW_INK, BUILTIN: DRAW_BUILTIN, pool: drawPool, STROKE_FMT: DRAW_STROKE_FMT },
-    voiceRules: gameVoiceRules, call: callRetry, sayFree: GAME_SAY_FREE, sayList: sayList, seatTalk: seatTalk
+    draw: { path: drawStrokePath, describe: drawDescribe, hit: drawHit, INK: DRAW_INK, INK_ZH: DRAW_INK_ZH, inkOf: drawInkOf, inkOk: drawInkOk, BUILTIN: DRAW_BUILTIN, pool: drawPool, savePool: saveDrawPool, STROKE_FMT: DRAW_STROKE_FMT,
+      parse: drawParse, fromPad: drawFromPad, png: drawPng, rawPng: drawRawPng, Pad: DrawPad, Segs: DrawSegs, InkBar: DrawInkBar, Tape: DrawTape, WordPool: DrawWordPool, PAPER: DRAW_PAPER },
+    seatBg: seatBg, voiceRules: gameVoiceRules, call: callRetry, sayFree: GAME_SAY_FREE, sayList: sayList, seatTalk: seatTalk
   };
   if (typeof window !== "undefined") window.GameShared = GameShared;
 })();
