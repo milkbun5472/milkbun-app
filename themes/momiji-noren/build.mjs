@@ -54,6 +54,10 @@ const css = `
 [data-wk="now"][data-dev="0"]{background:transparent !important}
 [data-wk="now"] [data-wk="headink"],[data-wk="now"] [data-wk="headink"] *{color:${C.ink} !important}
 [data-wk="nowdot"]{background:${C.shu2} !important}
+/* 日程条那行「NOW 15:00」原来跟着顶栏用了米白小字，压在和纸底上看不见（她 2026-12-08）：改成朱红、明朝体；整条垫一张和纸 */
+[data-wk="now"][data-dev="0"]{background:rgba(251,247,238,.85) !important;border-bottom:1px dashed ${C.line} !important}
+[data-wk="now"] [data-wk="headdim"],[data-wk="now"] [data-wk="headdim"] *{color:${C.shu} !important;${MIN};font-weight:600 !important;letter-spacing:.14em !important;opacity:1 !important}
+[data-wk="now"] svg{stroke:${C.fog} !important}
 
 /* 头像：家纹——白线圆框，外面再一圈藍 */
 button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:0 0 0 1.5px ${C.paper},0 0 0 3px ${C.ai} !important}
