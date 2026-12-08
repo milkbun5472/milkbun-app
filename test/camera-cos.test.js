@@ -28,7 +28,9 @@ test("cos 发型不被拉回：外貌、人设、身份锁都写明例外，最�
   assert.match(eng, /这一张 cos 例外：发型、发色、发饰、瞳色和衣着照 cos 的角色/);
   assert.match(eng, /这一张 cos：发型、发色、发饰、瞳色照 cos 的角色，不算改了身份/);
   assert.match(eng, /【最后确认·cos 还原】/);
-  assert.match(eng, /const cosing = opts && opts\.cosplay && \/\^cos \/\.test/);
+  // 「这个人在出 cos 吗」搬去了 cosWear 那一处（2026-12-07），各人外貌那一句只跟着问它
+  assert.match(eng, /const cosWear = x => cosplay && \/\^cos \/\.test/);
+  assert.match(eng, /const cosing = cosWear\(x\);/);
 });
 test("出 cos 去哪拍：漫展、外景、都去；外景那几张是摄影手记（她 2026-12-04「明明出cos也可以拍外场大片」）", () => {
   assert.match(app, /const COS_WHERE = \{ con:/); assert.match(app, /const cosPlan = async \(ids, brief, where(?:, meGo)?\)/);
@@ -52,4 +54,22 @@ test("只锁衣服的（旅行整趟一身、寻物觅食打工）发型照旧�
   assert.match(app, /costume: true, keepHair: true, popts: \{ closet: "", \.\.\.camShotOpts\(shotTx\) \}/);
   assert.match(app, /keepHair: !S\.hairFree/);
   for (const k of ["opera", "award", "shoot"]) assert.ok(app.includes("    " + k + ": { hairFree: true, zh: "), k);
+});
+
+// 她 2026-12-07「怎么感觉 cos 了不锁脸啊」：合照里【参考图对应关系】是把每张脸钉在自己那张参考图上的
+//   唯一一句，原来它也要求「发色发型、瞳色照参考图」——跟 cos 那几句（发型发色照角色）对着干，
+//   两句都挂【最高优先级】，模型就连带脸的对应关系一起放掉。这一条看那一句在 cos 时有没有让开。
+test("cos 不丢脸：参考图对应关系在出 cos 时只钉脸，不再要求发色发型照参考图（她 2026-12-07）", () => {
+  const i = eng.indexOf("const cosWear = x =>"), j = eng.indexOf("const withRef = cast.map");
+  assert.ok(i > 0 && j > i, "抠不出 cosWear 到参考图对应关系这一段");
+  const line = eng.slice(j, eng.indexOf("cast.forEach((x, i) => {", j));
+  assert.match(line, /cast\.some\(cosWear\)/, "对应关系那一句没问「这张里有没有人在出 cos」");
+  assert.match(line, /出 cos 的人只有发型、发色、瞳色照 cos 的角色，脸照参考图/);
+  assert.ok(!/还原各自的五官、脸型、发色发型、瞳色、肤色与年龄感；/.test(line) || /cast\.some\(cosWear\) \?/.test(line),
+    "发色发型还是写死在对应关系里，cos 时让不开");
+  // 最前面那一句改成正面说「脸照参考图」：不许再写「参考照只用来认脸」那种把整张参考图说轻的话
+  const head = eng.slice(eng.indexOf('parts.unshift("【先看这一句·cos】'), eng.indexOf('else if (opts && opts.hairFree) parts.unshift("【先看这一句·发型】'));
+  assert.ok(head.length > 40, "抠不出 cos 最前面那一句");
+  assert.match(head, /五官、脸型、脸的轮廓、肤色和年龄感一律照参考图还原/);
+  assert.ok(!/参考照只用来认脸/.test(head), "又写回「参考照只用来认脸」：排第一的那句把整张参考图说轻了，脸跟着不像");
 });

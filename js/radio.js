@@ -74,7 +74,9 @@
     const songs = Math.max(1, Math.round(m / 5)), words = Math.max(500, Math.round((m - songs) * 210 / 50) * 50);
     return { words, songs, letters: ty === "drama" ? 0 : Math.max(1, Math.round(m / 8)) }; };
   const uid = p => (p || "rd_") + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
-  const tx = v => (typeof transShow === "function" ? transShow(v) : v);
+  // 屏幕上显示的字先剥掉声音标签和停顿（(laughs)、<#0.5#> 这些是念给语音听的，不给人看）
+  const unmark = v => typeof v === "string" && typeof ttsMarkStrip === "function" ? ttsMarkStrip(v) : v;
+  const tx = v => (typeof transShow === "function" ? transShow(unmark(v)) : unmark(v));
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
   const lj = (k, fb) => (typeof loadJSON === "function" ? loadJSON(k, fb) : fb);
   const load = () => Object.assign({ shows: [], eps: [] }, lj(KEY, null) || {});
@@ -214,10 +216,13 @@
       //   一期几个全是「失眠的猫」「迷路的鲸」就假了。给的是一排【不同的起名路数】，不给具体名字（给了就照抄）
       ctx.private ? "" : "【写信人、来电人叫什么】真人给电台写信、打电话，署名五花八门：真名或者姓加个称呼、名字缩写或一个字母、网名（有的是一串拼音、有的跟游戏或爱好有关）、照身份说一句（在哪儿上班、读几年级、住哪个区）、干脆匿名或者「老听众」。一期里每个人用的路数不一样；" +
         "不要写成「形容词＋的＋名词」那种诗意代号（某某的猫、迷路的谁、失眠的谁这一类），也别每个都起得很文艺。主持读出来、叫对方的时候照这个署名叫。",
+      // 主持念的稿里也能插停顿、插声音（她 2026-12-07「电台要不要加上 voice tag 那一套」→「全部都加」）：跟聊天语音同一套说法，
+      //   语音模型认不认声音标签由 voiceSoundHint 自己看；念之前 ttsMarkForSynth 照旧处理，屏幕上 unmark 剥掉
+      "【念出来的语气】" + (typeof VOICE_PAUSE_MARK === "string" ? VOICE_PAUSE_MARK : "") + (typeof voiceSoundHint === "function" ? voiceSoundHint() : "") + "这些只写在主持、来电的人说的话里，歌名、来信原文里不放。\n" +
       "【一期的结构】按播出顺序给出 segs（段的种类：open 开场、talk 说话、song 放一首歌、letter 读一封来信并回应、call 来电、close 收尾）：" +
-        (S(show.flow) && !ctx.private ? "照这档节目自己定的流程排，见最后【这档节目自己的说明】。" : FLOW[show.type] && !ctx.private ? FLOW[show.type] : "open → 若干 talk、song、letter 交替" + (callsOn(show) && !ctx.private && !ctx.request ? "，中间插 call" : "") + " → close。") +
+        (S(show.flow) && !ctx.private ? "照这档节目自己定的流程排，见最后【这档节目自己的说明】。" : FLOW[show.type] && !ctx.private ? (planOf(show).songs ? FLOW[show.type] : FLOW[show.type].replace(/\s*→\s*song[^→]*/g, " ")) : "open → 若干 talk、song、letter 交替" + (callsOn(show) && !ctx.private && !ctx.request ? "，中间插 call" : "") + " → close。") +
         (callsOn(show) && !ctx.private && !ctx.request ? "这一期有来电，call 放在合适的地方。" : "") +
-        "歌 " + planOf(show).songs + " 首左右，挑真实存在、主流平台搜得到的歌，跟节目" + (ctx.private || !planOf(show).letters ? "对得上；这一期没有 letter 段。" : "和来信对得上；来信 " + planOf(show).letters + " 封左右。") + "整期主持说的话加起来 " + planOf(show).words + " 字上下" + (show.min ? "（这档节目定了每期大约 " + show.min + " 分钟，长短以这一条为准，上面别处说的字数不算）" : "") + "。",
+        (planOf(show).songs ? "歌 " + planOf(show).songs + " 首左右，挑真实存在、主流平台搜得到的歌，跟节目" : "这一期不放歌，没有 song 段；节目内容跟节目") + (ctx.private || !planOf(show).letters ? "对得上；这一期没有 letter 段。" : "和来信对得上；来信 " + planOf(show).letters + " 封左右。") + "整期主持说的话加起来 " + planOf(show).words + " 字上下" + (show.min ? "（这档节目定了每期大约 " + show.min + " 分钟，长短以这一条为准，上面别处说的字数不算）" : "") + "。",
       // 她自己写的说明挪到最后（她 2026-12-06「自己写的提示词也移下一些」）：放在类型那一行后面会被后面一大串通用规矩冲掉；放在最后、写明以它为准
       S(show.desc) || S(show.flow) || S(show.fixed) ? "【这档节目自己的说明】（" + me + "亲手写的，跟上面哪一条对不上，以这一条为准）" + (S(show.desc) ? "\n" + S(show.desc) : "") +
         (S(show.flow) && !ctx.private ? "\n一期的流程：" + S(show.flow) : "") + (S(show.fixed) ? "\n每一期都要有的：" + S(show.fixed) : "") : "",
@@ -560,11 +565,13 @@
         placeholder: f.type === "custom" ? "比如：两个人假装在开美食节目，其实一直在吵架" : "还想加点什么（可空）",
         style: Object.assign({}, field, { marginTop: 8, lineHeight: 1.7, resize: "none" }) }),
       // 自己定（她 2026-12-06「自己写也可以更多自定义」）：歌几首、信几封（可以 0）、一期的流程、每期固定有的环节；空着就跟着类型走
-      f.type === "custom" ? h("div", { "data-wk": "radiocustom" },
+      // 歌几首、信几封每种节目都能自己定（她 2026-12-07「学习台能不能选不放歌」）：原来只有「自己写」那种节目才有这两格；填 0 就不放
+      h("div", { "data-wk": "radiocount" },
         h("div", { className: "flex items-baseline", style: { gap: 10, marginTop: 14, fontFamily: F_BODY, fontSize: fs(13), color: RT.sub } },
-          "歌", h("input", { "data-wk": "radiosongs", type: "number", inputMode: "numeric", min: 0, max: 20, value: f.songs == null ? "" : f.songs, placeholder: "4", onChange: e => set({ songs: e.target.value === "" ? "" : Math.max(0, Math.min(20, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 48, textAlign: "center" }) }), "首",
-          h("span", { style: { width: 10 } }), "信", h("input", { "data-wk": "radioletters", type: "number", inputMode: "numeric", min: 0, max: 20, value: f.letters == null ? "" : f.letters, placeholder: "2", onChange: e => set({ letters: e.target.value === "" ? "" : Math.max(0, Math.min(20, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 48, textAlign: "center" }) }), "封"),
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 4 } }, "空着就照默认；可以填 0。电话几通在下面「插播来电」里定"),
+          "歌", h("input", { "data-wk": "radiosongs", type: "number", inputMode: "numeric", min: 0, max: 20, value: f.songs == null ? "" : f.songs, placeholder: String(planBase(f).songs), onChange: e => set({ songs: e.target.value === "" ? "" : Math.max(0, Math.min(20, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 48, textAlign: "center" }) }), "首",
+          h("span", { style: { width: 10 } }), "信", h("input", { "data-wk": "radioletters", type: "number", inputMode: "numeric", min: 0, max: 20, value: f.letters == null ? "" : f.letters, placeholder: String(planBase(f).letters), onChange: e => set({ letters: e.target.value === "" ? "" : Math.max(0, Math.min(20, Math.round(+e.target.value) || 0)) }), style: Object.assign({}, field, { width: 48, textAlign: "center" }) }), "封"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, marginTop: 4 } }, "空着就照默认；可以填 0。电话几通在下面「插播来电」里定")),
+      f.type === "custom" ? h("div", { "data-wk": "radiocustom" },
         h("textarea", { "data-wk": "radioflow", value: f.flow || "", rows: 2, onChange: e => { set({ flow: e.target.value.slice(0, 1000) }); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); },
           placeholder: "一期的流程（可空）：比如先连放三首歌，再一起读信，最后一个人念一首诗收尾", style: Object.assign({}, field, { marginTop: 12, lineHeight: 1.7, resize: "none" }) }),
         h("textarea", { "data-wk": "radiofixed", value: f.fixed || "", rows: 2, onChange: e => { set({ fixed: e.target.value.slice(0, 1000) }); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); },
@@ -906,6 +913,16 @@
       } else if (sg.kind === "song") { runRef.current++; tp.stop(); playIt(); }
       else { runRef.current++; tp.stop(); if (autoRef.current) later(i + 1, Math.min(8000, 1200 + String(sg.text || "").length * 40)); }
     };
+    // 选了答案，主持回的那句也念出来（她 2026-12-07「学习台选了答案出来那句话不会读出来」）：用这一段主持的声音念；
+    //   正在顺着往下播的话，先停下这口气，念完这句再接着播下一段
+    const sayQuizBack = (x, k) => {
+      const q = x && x.quiz; if (!q) return;
+      const line = speakOf(String((k === q.ans ? q.right : q.wrong) || "")), hh = hostOf(x.who), voice = hh && hh.voiceId;
+      if (!line || !canTts || !voice) return;
+      const i = segs.indexOf(x), wasAuto = autoRef.current, run = ++runRef.current;
+      const back = cur > i ? cur : i + 1;   // 已经播到后面去了就回到那一段接着播，还停在这道题就往下一段
+      tp.toggle("rdq" + i + "_" + k, line, voice, undefined, () => { if (wasAuto && autoRef.current && runRef.current === run) playAt(back); });
+    };
     // 暂停再播（她 2026-12-06「暂停了再重新播放又会从那一段刚开始放」）：大播放键接着停下的那一句（sent），不从段头来
     // 点节目单、上一段／下一段、进度条：都是「从这一段开始顺着往下播」（她 2026-12-05「读完了不会跳到下一段」）
     const playFrom = (i, k) => { try { const sp = sfx(); sp && sp.unlock(); } catch (e) {} setAuto(true); autoRef.current = true; playAt(i, k); };
@@ -975,7 +992,7 @@
       const got = (ep.answers || {})[x.id], done = got != null, ok = done && Number(got) === q.ans;
       return h("div", { "data-wk": "radioquiz", "data-done": done ? (ok ? "right" : "wrong") : "", onClick: e => e.stopPropagation(), style: { width: "100%", marginTop: 16, textAlign: "left" } },
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: "rgba(255,255,255,.75)", marginBottom: 8 } }, tx(q.q)),
-        q.opts.map((o, k) => h("button", { key: k, "data-wk": "radioquizopt", "data-on": done && (k === q.ans || k === Number(got)) ? (k === q.ans ? "right" : "wrong") : "0", disabled: done, onClick: () => answerQuiz(ep, x, k),
+        q.opts.map((o, k) => h("button", { key: k, "data-wk": "radioquizopt", "data-on": done && (k === q.ans || k === Number(got)) ? (k === q.ans ? "right" : "wrong") : "0", disabled: done, onClick: () => { answerQuiz(ep, x, k); sayQuizBack(x, k); },
           className: "w-full active:opacity-70", style: { display: "block", textAlign: "left", minHeight: 40, marginTop: 6, padding: "8px 12px", borderRadius: 10, fontFamily: F_BODY, fontSize: fs(13.5), color: "#fff",
             background: done && k === q.ans ? "rgba(120,190,140,.45)" : done && k === Number(got) ? "rgba(200,85,61,.5)" : "rgba(255,255,255,.12)" } }, String.fromCharCode(65 + k) + ". ", tx(o))),
         done && (ok ? q.right : q.wrong) ? h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.7, color: "#fff" } }, x.who ? x.who + "：" : "", tx(ok ? q.right : q.wrong)) : null,
@@ -992,7 +1009,7 @@
     const label = sg.kind === "song" ? (sg.dedic ? "点歌 · " + sg.dedic.from + (sg.dedic.to ? " 点给 " + sg.dedic.to : "") : "正在放") : sg.kind === "letter" ? (sg.sub ? "投稿 · " : "来信 · ") + (sg.from || "匿名") : sg.kind === "call" ? "来电 · " + (sg.from || "陌生人") + (cit && cit.sp && cit.tel ? "" : cit && cit.sp ? " · " + cit.sp.name + " 接" : "") : (sg.who || "主持");
     // 正面：没框，台词直接在屏幕上（她 2026-12-05「去掉外面的框」）。铺了背景图就不再放头像；没图时是说话那位的头像（放歌时是歌的封面）
     const face = h("div", { className: "w-full flex flex-col items-center", style: { padding: "0 8px" } },
-      useImg ? null : h("div", { style: { position: "relative", width: 150, height: 150, borderRadius: 999, overflow: "hidden", flexShrink: 0, boxShadow: "0 14px 30px -14px rgba(0,0,0,.55)", background: "rgba(255,255,255,.12)", marginBottom: 22 } },
+      useImg || sg.quiz ? null : h("div", { style: { position: "relative", width: 150, height: 150, borderRadius: 999, overflow: "hidden", flexShrink: 0, boxShadow: "0 14px 30px -14px rgba(0,0,0,.55)", background: "rgba(255,255,255,.12)", marginBottom: 22 } },
         sg.kind === "song" && sg.song && sg.song.cover ? h("img", { src: sg.song.cover, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } })
           : who && who.id ? h(Avatar, { character: who, size: 150, radius: 999 }) : who && who.name ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: 60, color: "rgba(255,255,255,.85)" } }, String(who.name).slice(0, 1)) : h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,.7)" } }, IcNote(46))),
       h("div", { "data-wk": "radioline", style: { fontFamily: F_BODY, fontSize: fs(useImg ? 20 : (line.length > 24 ? 17 : 19)), lineHeight: 1.7, textAlign: "center", color: "#fff", overflowWrap: "anywhere", textShadow: useImg ? "0 1px 8px rgba(0,0,0,.6)" : "none" } },
@@ -1057,9 +1074,14 @@
             : h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, tx(String(x.text || "").replace(/\n?——\n?/, "\n")))),
           x.kind === "song" && x.text ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(15.5), lineHeight: 1.8, marginTop: 4 } }, tx(x.text)) : null), x.quiz ? h("div", { style: { paddingLeft: 12, marginBottom: 8 } }, quizBox(x)) : null)),
         h("div", { style: { paddingLeft: 12, paddingBottom: 12 } }, h(AfterShow, { ep, show, charOf, dark: true })))
-      : h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), className: "flex-1 flex flex-col", style: { minHeight: 0, overflowY: "auto", padding: "20px 30px 8px", background: "transparent", justifyContent: flip ? "flex-start" : "center", textAlign: "left" } },
-        flip ? back : face),
-      sg.quiz ? h("div", { style: { flexShrink: 0, padding: "0 30px" } }, quizBox(sg)) : null,
+      // 台词和题放进同一块里一起滚（她 2026-12-07「台词还是看不见，被题目挡住了」）：原来题在外面单独一块、不跟台词一起滚，
+      //   题一长，台词那块只剩一条缝。现在台词在上、题在下，同一块里往下滑；放得下时整块上下居中（auto 外边距，不用 center，放不下也不会切掉上半截）。
+      //   翻到背面就是整期全文，每段的题已经挂在那一段底下
+      : h("div", { "data-wk": "radiostage", className: "flex-1 flex flex-col", style: { minHeight: 0, overflowY: "auto" } },
+        h("div", { style: { margin: flip ? "0" : "auto 0", width: "100%" } },
+          h("button", { "data-wk": "radioflip", "data-side": flip ? "back" : "front", onClick: () => setFlip(v => !v), className: "w-full flex flex-col", style: { padding: "20px 30px 8px", background: "transparent", textAlign: "left", border: "none", color: "inherit" } },
+            flip ? back : face),
+          !flip && sg.quiz ? h("div", { "data-wk": "radioquizwrap", style: { padding: "0 30px 6px" } }, quizBox(sg)) : null)),
       h("div", { style: { padding: "6px 22px 0", textAlign: "center" } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), fontWeight: 600 } }, label),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "rgba(255,255,255,.6)", marginTop: 4 } }, "第 " + (cur + 1) + " / " + segs.length + " 段" + (canTts ? "" : " · 没配语音，只出字"))),

@@ -25,8 +25,9 @@ test("⚠️泄压排在出口【落地之后】——空返回不许把这一�
   const i = app.indexOf("const _drain = async () =>");
   assert.ok(i > 0, "没有把泄压收成一个只在落地时才调的口子");
   const seg = app.slice(i - 900, i + 2600);   // _drain 2026-11-24 多了三行（退到第一道线底下）
-  assert.match(seg, /const _settle = ok => \{ if \(ok\) _drain\(\); else _giveBack\(\); \};/, "没落地时不还闸");
-  assert.match(seg, /const _giveBack = \(\) => \{ dongnianFiredRef\.current\[cid\] = 0; \};/, "25 分钟闸没还回去");
+  assert.match(seg, /const _settle = ok => \{ _sent = !!ok; if \(ok\) _drain\(\); else _giveBack\(\); \};/, "只有落地才泄压");
+  // 2026-12-07 她：「失败一次就当这轮做过，别一直重试」——没送到不再把 25 分钟的闸清零（原来清零后 45 秒巡检又打一枪），想你的值照样不泄
+  assert.match(seg, /const _giveBack = \(\) => \{ dongnianFiredRef\.current\[cid\] = Date\.now\(\); \};/, "没送到也占着 25 分钟的闸");
   // .then 里后来还顺手记 pWhy，所以也认 `ok => { _settle(ok);`
   assert.match(seg, /pinWishAsChar\(c, jwStyle\)\.then\((?:_settle\)|ok => \{ _settle\(ok\);)/, "钉愿望那一路没结算");
   assert.match(seg, /leaveInCoupleSpace\(c, jwStyle\)\.then\((?:_settle\)|ok => \{ _settle\(ok\);)/, "留东西那一路没结算");

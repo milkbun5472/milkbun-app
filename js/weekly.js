@@ -2313,9 +2313,13 @@
       if (!props.autoEnabled || !props.active || currentIssue || gen.busy || autoStartedRef.current === win.key) return;
       // 写了一半停下的：等她自己点「接着写」，不在每次打开时自己重来
       if (window.Weekly.draftOf(win.key)) return;
+      // 这一期自动出刊试过了（成没成都算，她 2026-12-07「失败一次就当这轮做过」）：原来只记在这一页的 ref 里，
+      //   第一节就失败时没草稿、没刊，每次打开周刊都整本重来一遍。记进存档，没出成就等下一期，想要就自己点「出刊」
+      if (typeof loadJSON === "function" && loadJSON("x_weeklyAutoTried", "") === win.key) return;
       const participants = props.autoCharacters || [];
       if (!participants.length) return;
       autoStartedRef.current = win.key;
+      if (typeof saveJSON === "function") saveJSON("x_weeklyAutoTried", win.key);
       // 自动装订是后台活儿：挂上名字，每一枪成没成都会弹「后台 · 周刊」（她 2026-10-04）
       const go = function () { return window.Weekly.startGenerate({
         active: props.active, characters: participants, groups: props.groups || [],

@@ -3287,8 +3287,11 @@ function groupNoticeBlock(notice) {
   const d = notice.ts ? (typeof vDate === "function" ? vDate(notice.ts) : new Date(notice.ts)) : null;   // 拼群提示词前已 vclockUse("g:"+群id)，不带 id 就是群那只钟
   return "\n\n【群公告】（钉在群聊顶上，群里每个人都看过" + (notice.by ? "，" + notice.by + " 发的" : "") + (d ? "，" + (d.getMonth() + 1) + "月" + d.getDate() + "日" : "") + "）\n" + t.slice(0, 2000);
 }
+// 她 2026-12-08（截图：心声里念「按照答应她的，一两句随性点，平视着来」）：原来写「你之前已经亲口答应过」，
+//   回几句、写多长这类写法规矩就成了角色自己的承诺，笨一点的模型会在心声里一条条复述。改成写这个角色时照着做的规矩；
+//   她当面问「不是说好了吗」那句照旧留着——那是角色被问到时怎么接
 function directivesBlock(dirs) {
-  return "【⚠️用户立下的长期准则·最高优先级，压过一般演绎习惯和对话惯性】\n这些是用户明确要求、而且你【之前已经亲口答应过】的准则，每一条【现在就生效、永久有效】：\n" + dirs.map((s, i) => (i + 1) + ". " + s.trim()).join("\n") + "\n——从这一轮起就严格照做，别因为上文的惯性、或你原本的说话习惯，聊着聊着又滑回旧样子（惯性和旧习惯都不是理由）；用户若问「不是说好了吗」，大方承认记得、并且已经在照做，绝不许【答应了又照旧】、更不许一脸茫然装不知道。（放心：这些准则在 OOC 立的时候已经确认过不违背你的核心人设，才会留下来，所以【不需要你再判断违不违背人设】，照做就是。）";
+  return "【⚠️用户立下的长期准则·最高优先级，压过一般演绎习惯和对话惯性】\n这些是用户立下的写法和规矩，写这个角色时照着做，每一条【现在就生效、永久有效】：\n" + dirs.map((s, i) => (i + 1) + ". " + s.trim()).join("\n") + "\n——从这一轮起就严格照做，别因为上文的惯性、或你原本的说话习惯，聊着聊着又滑回旧样子（惯性和旧习惯都不是理由）；用户若问「不是说好了吗」，大方承认记得、并且已经在照做，绝不许【答应了又照旧】、更不许一脸茫然装不知道。（放心：这些准则在 OOC 立的时候已经确认过不违背你的核心人设，才会留下来，所以【不需要你再判断违不违背人设】，照做就是。）";
 }
 // 撂狠话收尾（她 2026-10-22：「就是爱撂狠话啊喂」——三轮连着拿一句狠话收尾，静态那段压不住）。
 //   认的是一族说法，不是某一句原话；只拿来判断「上一轮是不是这么收的」，不进提示词原文。
@@ -3856,7 +3859,9 @@ const THOUGHT_ORIGIN = "心声从TA自己这一刻心里转着的东西长出来
 //   收在一句「明明……还……」「等会儿得……」上。挪到最前面：心里转着的先落下来，开口和动作再写。单聊、单人线下共用这一句
 // 心声是 TA 这个人心里的事（她 2026-12-01 截图：心声结尾冒出「回一条还是两条？控频，1-2条短气泡，别刷屏」——心声先写以后，模型把它当了草稿纸）：
 //   回几条、多长、什么语气是写字的人在排版，不在 TA 心里；说清心声是谁的、装的是什么，排版那些自然就不往里放
-const THOUGHT_FIRST = "JSON 里 thought 排在最前面先写：这一刻心里正转着的先落下来，再写说出口的话和做的事。thought 是 TA 这个人自己心里的声音——在想谁、在意什么、想做什么；这一轮回几条、写多长、用什么语气，是写字的人安排的事，TA 心里没有这些。";
+// 她 2026-12-07「心声每个人都能套一句『等下非得 xxx』『看她怎么 xxx』」：12-01 这句里的「想做什么」给了心声一个「打算」的落点，
+//   模型最顺手的就是往后盘算——11-20、11-28 治过两回的老毛病又被送回来。删掉，只留在想谁、在意什么
+const THOUGHT_FIRST = "JSON 里 thought 排在最前面先写：这一刻心里正转着的先落下来，再写说出口的话和做的事。thought 是 TA 这个人自己心里的声音——在想谁、在意什么；这一轮回几条、写多长、用什么语气，是写字的人安排的事，TA 心里没有这些。";
 const ACT_TAIL = /[了着过呢吧啊呀嘛哦噢的]+$/;
 function sameActLine(a, b) {
   const norm = x => String(x == null ? "" : x).trim()
@@ -7144,6 +7149,10 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 银发、紫瞳、兽耳这些：写实照片里也是设定，不许被「真人常见」拉回黑发黑眼
   // cos 的那一张（她 2026-12-04「漫展没锁发型发饰眼睛颜色啥的吧 cos肯定得还原角色」）：发色、瞳色照 cos 的角色，不照本人设定
   const cosplay = !!(opts && opts.cosplay);
+  // 「这个人这一张在出 cos 吗」只写在这一处：下面点名发型发色的那几句（参考图对应关系、各人外貌、最前面那一句）
+  //   原来各自写一遍 /^cos /，改的时候漏一处就有一句还在说「照参考图的发色」，模型拿两句矛盾的最高优先级没法办。
+  //   跟着逛的她没出 cos，她的发型发色照旧照参考图——所以这是按人问，不是按整张图问。
+  const cosWear = x => cosplay && /^cos /.test(String((x && (x.outfit || x.photoOutfit)) || ""));
   if (!cosplay && soloLook && RARE_LOOK.test(char.appearance)) parts.push("外貌里写的发色、瞳色、耳朵就是这个人本来的样子，照设定原样画出来，别改成黑发黑眼。");
   // 合照里也一样（她 2026-11-28）：谁外貌里写着金发白发这些，点名照原样画
   else if (!cosplay && multi && rareLookLine(cast)) parts.push(rareLookLine(cast));
@@ -7193,13 +7202,18 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
     const noRefIdx = cast.map((x, i) => i).filter(i => withRef.indexOf(i) < 0);
     parts.push("【" + withRef.length + " 张参考图的对应关系·最高优先级】" +
       withRef.map((ci, k) => (序[k] || "第" + (k + 1) + "张") + "参考图是" + names[ci] + "本人").join("；") +
-      "。必须严格按各自的参考图还原各自的五官、脸型、发色发型、瞳色、肤色与年龄感；每张脸只许对应自己那张参考图，" +
+      // 出 cos 的那几位，这句里不再要求「发色发型、瞳色照参考图」（她 2026-12-07「怎么感觉 cos 了不锁脸啊」）：
+      //   这一句是把每张脸钉在自己那张参考图上的唯一一句，还挂着【最高优先级】；
+      //   而 cos 那几句说的是发型发色照角色、不照参考图。两句都写着最高优先级、彼此对着干，
+      //   模型就按自己的办法收场——把整句连带脸的对应关系一起放掉，于是脸也不像了。
+      //   治法不是再加一句「但是脸要锁」，是把这一句里跟 cos 冲突的那几样摘出去、只留脸。
+      "。必须严格按各自的参考图还原各自的五官、脸型、" + (cast.some(cosWear) ? "肤色与年龄感（出 cos 的人只有发型、发色、瞳色照 cos 的角色，脸照参考图）" : "发色发型、瞳色、肤色与年龄感") + "；每张脸只许对应自己那张参考图，" +
       "绝不许互换、混合或平均化，也不许按下文的身份、种族或职业描述另造一张脸。"
       + (noRefIdx.length ? noRefIdx.map(i => names[i]).join("、") + "没有参考图，照下面写的外貌画，别借用任何一张参考图的脸。" : ""));
     cast.forEach((x, i) => {
       const ap = String(x.appearance || "").trim();
       // cos 那一张：出 cos 的人（衣服写着 cos）发型发色瞳色照角色；跟着逛的她照常
-      const cosing = opts && opts.cosplay && /^cos /.test(String(x.outfit || ""));
+      const cosing = cosWear(x);
       if (ap) parts.push(names[i] + "的外貌（务必贴合）：" + ap + "。" + (cosing ? "（这一张是 cos：发型、发色、发饰、瞳色不照这里，照 cos 的角色。）" : ""));
     });
     cast.forEach((x, i) => {
@@ -7398,8 +7412,11 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 点名写清谁 cos 谁、那身是什么（她 2026-12-05：宫双子，顾朝本来就金发对上了，另一个该灰发的照参考照画成了黑发）：
   //   笼统一句「照角色」压不过参考照，具体的发型发色要在第一句里就挨着名字
   if (cosplay) {
-    const _cosWho = ((multi && Array.isArray(cast) ? cast : [char]) || []).map(x => ({ n: String((x && (x.name || x.remark)) || "").trim(), o: String((x && (x.outfit || x.photoOutfit)) || "").trim() })).filter(x => x.n && /^cos /.test(x.o));
-    parts.unshift("【先看这一句·cos】参考照只用来认脸（五官、脸型）。这一张是 cosplay：发型、发色、刘海、发饰、瞳色全照 cos 的那个角色画，参考照里本人的发型发色一律不照。"
+    const _cosWho = ((multi && Array.isArray(cast) ? cast : [char]) || []).map(x => ({ n: String((x && (x.name || x.remark)) || "").trim(), o: String((x && (x.outfit || x.photoOutfit)) || "").trim() })).filter(x => x.n && cosWear({ outfit: x.o }));
+    // 正面说「脸照参考图」，不写「参考照只用来认脸」（她 2026-12-07「怎么感觉 cos 了不锁脸啊」）：
+    //   排在最前面的这一句分量最重，而「只用来认脸」连着后面五句「不照参考照」，
+    //   读下来整张参考图都被当成不太要紧的东西，脸跟着一起不像了。这一句只让出头发和瞳色，别的照参考图。
+    parts.unshift("【先看这一句·cos】参考图里那张脸就是这个人的脸：五官、脸型、脸的轮廓、肤色和年龄感一律照参考图还原，要认得出是同一个人。这一张是 cosplay，改的只有发型、发色、刘海、发饰和瞳色——这几样照 cos 的那个角色画（戴假发、美瞳），除此之外都照参考图。"
       + (_cosWho.length ? "cos 的就是写着的那个角色本人，不是同一部作品里别的角色。每个人照这身画，发型发色以这里为准：" + _cosWho.map(x => "「" + x.n + "」" + x.o.slice(0, 160)).join("；") + "。" : "") + "\n");
   }
   else if (opts && opts.hairFree) parts.unshift("【先看这一句·发型】参考照只用来认脸（五官、脸型、发色）。这一张的发型（长短、束法、刘海）照这一张的年代、世界和角色来，比如古代就束发或留长发；参考照里他平时那个发型这张不照。\n");
@@ -7842,7 +7859,12 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
   // refPhotoDataUrl 可以是单张 base64、也可以是数组（合照时传两张：角色+用户）；归一成数组
   // 锁脸那张后面还放了别的角度（侧脸、微侧脸，她 2026-11-15 群友许愿）：跟主图拼成一张三视图再送——
   //   只认一张参考图的模型也吃得到全部角度，合照也不会翻成六张；所有出图都走这里，一处接上处处生效
-  const refs = await Promise.all((Array.isArray(refPhotoDataUrl) ? refPhotoDataUrl : [refPhotoDataUrl]).filter(x => x && typeof x === "string").map(refWithAngles));
+  const _refIn = (Array.isArray(refPhotoDataUrl) ? refPhotoDataUrl : [refPhotoDataUrl]).filter(x => x && typeof x === "string");
+  const refs = await Promise.all(_refIn.map(refWithAngles));
+  // 拼成三视图的那几张，说清楚哪格是拿来认脸的（她 2026-12-07「三张参考照放上去，生图模型反而照抄侧脸角度」）：
+  //   左边第一格是正面，认人照它；后面几格只是告诉它侧面长什么样，不是这次要拍的角度
+  const _sheetAt = refs.map((r, i) => r !== _refIn[i] ? i + 1 : 0).filter(Boolean);
+  if (_sheetAt.length && typeof prompt === "string") prompt += "\n【拼起来的参考图】第 " + _sheetAt.join("、") + " 张参考图是同一个人的几个角度从左到右拼在一张里：最左边那格是正面，认这个人长什么样照它；右边几格只是让你知道这个人从侧面看是什么样，不是这次要拍的角度，也不是要摆的姿势——这张照片的机位、朝向照这次的画面来。";
   // 参考照已迁入 x_imgvault 时直接取 Blob；旧 data: 仍兼容。这样 localStorage 不再为每张参考照背几百 KB。
   const refBlobs = (await Promise.all(refs.map(async rp => {
     // 连贯参考图可能是聊天自拍库的 img_ 键（与 iv_ 图库不是同一个仓），两边都要认

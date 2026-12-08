@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v90.995";
+const APP_VERSION = "v91.025";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -5862,9 +5862,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           if (a == null || b == null) continue;
           if (nowMin >= a && nowMin < b) return q.type === "sleep" ? "asleep" : "awake";
         }
-        // 不在任何一段里：昨晚那一觉可能还没醒（今天第一段开始之前）
+        // 不在任何一段里、今天第一段还没开始：只有昨天那份是以睡觉收尾的，才算还在昨晚那一觉里
+        //   （群友 2026-12-07「晚上 11 点到早上 7 点默认是睡觉，日程上有安排也显示睡觉、不主动发消息」：原来第一段之前一律判睡着，
+        //   昨晚排的是通宵、夜班、零点以后还在外面，也照样当成睡着）
         const first = mm(seqs[0].time);
-        if (first != null && nowMin < first) return "asleep";
+        if (first != null && nowMin < first) {
+          const y0 = plans[schedShiftDayKey(schedLocalDayKey(char), -1)];
+          return typeof schedSleepCarry === "function" && schedSleepCarry(y0, p) ? "asleep" : "awake";
+        }
         return "awake";
       }
       // 过了 0 点、今天这份日程还没排出来（多半要等她早上打开 App 才排）：原来这里直接落到「醒着」，
@@ -6058,6 +6063,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (firstMin == null || nowMin >= firstMin) return null;   // 今天已经开场了，用不上这一截
       const carry = typeof schedSleepCarry === "function"
         ? schedSleepCarry(plans[schedShiftDayKey(todayKey, -1)], today) : null;
+      if (!carry) return null;   // 昨天不是以睡觉收尾（通宵、夜班……）：今天第一项之前不替他编「睡着」（群友 2026-12-07）
       // 标题一律归一成「睡着」：昨晚最后那段叫「洗漱、准备睡」，凌晨三点拿它当"此刻正在做"是错的
       return {
         title: "睡着",
@@ -9116,8 +9122,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const _drain = async () => { try { const eng = getDongnian(c); if (!eng) return; const st = await eng.getState();
             const th = (eng.thresholds && eng.thresholds.considerContact) || 0.35;
             eng.applyDelta({ connection: Math.min(-0.28, th * 0.33 - (Number(st && st.connection) || 0)) }); } catch (e) {} };
-          const _giveBack = () => { dongnianFiredRef.current[cid] = 0; };
-          const _settle = ok => { if (ok) _drain(); else _giveBack(); };
+          // 没送到：闸不还回去，照常等 25 分钟（她 2026-12-07「失败一次就当这轮做过，别一直重试」）——原来一失败就把闸清零，
+          //   下一个 45 秒巡检又打一枪，线路坏着就一直打。想你的值不泄，下一轮还会想发
+          let _sent = false;
+          const _giveBack = () => { dongnianFiredRef.current[cid] = Date.now(); };
+          const _settle = ok => { _sent = !!ok; if (ok) _drain(); else _giveBack(); };
           // 这条消息真正「想发」的时刻：越过阈值那一刻。夹在【上次互动之后】和【一分钟前】之间，
           // 免得排到历史里去、或者干脆写成未来。
           const _cross = dongnianCrossedRef.current[cid] || 0;
@@ -9126,7 +9135,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           dongnianCrossedRef.current[cid] = 0;
           const _cpNow = ((couplesRef.current || {})[cid] || {}).status === "together";
           // 想你时只发消息（聊天设置里的子开关）：开了就不走愿望板、情侣空间那两个出口
-          const _altOut = _cpNow && settingsFor(cid).dongnianMsgOnly !== true;
+          // 删了好友（不管谁删的谁）：愿望板、情侣空间这两个出口也关着——想她就只能去发好友申请（她 2026-12-07「删了不会往情侣空间贴东西了吧」）
+          const _altOut = _cpNow && settingsFor(cid).dongnianMsgOnly !== true && !friendCut(cid);
           if (activeOffScene) { offlineReply(cid); _drain(); pWhy(cid, "刚把想你花在了线下：那一场里他自己动了一拍"); dongnianSpent(cid, "线下那一场里自己动了一拍"); }                    // 思念攒够 → 线下自己动一拍
           // ⭐愿望板那一档【排在出口这一层，不是塞进「留东西」的三选一里】（v62.34）。
           //   她 2026-09-04 问的正是这个：给模型的选项越多，它越会塌到默认那一档上
@@ -9143,11 +9153,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           // ⚠️发消息这一路原来是「调了就泄」——不管 replyNow 有没有真送到（群友 2026-10-01：
           //   「憋到红条爆了也不发，然后自动退回粉色」）。模型回空、里面哪道闸没放行、接口报错，
           //   都会白白泄掉 0.28、还占着 25 分钟的闸。跟另外两个出口一样：送到了才泄，没送到把闸还回去。
+          // 删着好友时这一枪会变成好友申请（replyNow 里转的），记账别写成「发了消息」——不然他会说自己几点给她发过消息（她 2026-12-07）
           else (() => { const bk = _back > 0 && _back < Date.now() - 5 * 60000 ? _back : 0; if (bk && typeof aiNowPin === "function") aiNowPin(cid, bk);
             return replyNow(cid, "", null, { proactive: true, dongnian: jwStyle, backdateTs: _back > 0 && _back < Date.now() ? _back : 0 })
               .finally(() => { if (bk && typeof aiNowPin === "function") aiNowPin(null); }); })()
-            .then(r => { _settle(r === true); if (r === true) dongnianSpent(cid, "在私聊里给你发了消息"); }, () => _settle(false))
-            .then(() => pWhy(cid, (dongnianFiredRef.current[cid] || 0) ? "刚发出去了" : "刚试着发了一次但没发成（模型回空或接口出错），25 分钟后再试"));
+            .then(r => { _settle(r === true); if (r === true) dongnianSpent(cid, friendCut(cid) ? "发了一条好友申请（你们现在不是好友，私聊里的消息发不过去）" : "在私聊里给你发了消息"); }, () => _settle(false))
+            .then(() => pWhy(cid, _sent ? (friendCut(cid) ? "刚发了一条好友申请" : "刚发出去了") : "刚试着发了一次但没发成（模型回空或接口出错），25 分钟后再试"));
           return; // 一次一个，错峰（本轮不再顺带问候，下一轮 tick 再说）
         }
       } catch (e) {}
@@ -15221,6 +15232,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       };
       // raw 看起来是（可能坏掉的）JSON——含这些内部字段、或整体就是 JSON 结构，就别当纯文本直接展示，免得把心声等内部字段泄漏进聊天框
       // 字段名放宽到「可无引号、字段名后可有空格」，再加一条「以 { 或 [ 开头且含 : 」的结构判定，兜住被模型写坏引号的情况
+      // 「这一轮到底有没有话」只写在这一处：下面认别名、从 JSON 外头捞正文都问它
+      const _hasWord = p => !!p && (Array.isArray(p.word) ? p.word.some(w => String(w || "").trim()) : !!String(p.word || "").trim());
       const protocolFieldRe = /(?:^|[\s{[,]\s*)["'“”‘’]?(word|thought|mood|wearing|action|affinityDelta|whisper|moment|silent|voice|quote)["'“”‘’]?\s*[:：=]/i;
       // 任何字段名（"photo"、"kind"、"scene"……）带引号跟冒号的样子：上面那张单子列不全，碎块落进气泡就靠这一条认
       const jsonKeyRe = /["'“”‘’][A-Za-z_][A-Za-z0-9_]*["'“”‘’]\s*[:：]/;
@@ -15244,9 +15257,23 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (_kl && _kl.word) { if (typeof _kl.mood === "string") _kl.mood = { label: _kl.mood }; parsed = _kl; }
       }
       if (!parsed) parsed = { word: salvageWords() };
+      // 话写好了，只是那一格换了个名字（她 2026-12-07 截图：{"messages":["0分？",…],"thought":…,"mood":{"label":"好笑"}}）：
+      //   六句话、心声、心情全都写对了，只因为装话的那一格不叫 word，整轮被判成「没回上来」——那一枪照样计费。
+      //   只在 word 真空着的时候认这几个常见别名，认到就搬进 word；模型填对的别的格一个都不碰，也不猜没写的格。
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && !_hasWord(parsed)) {
+        // 不列「它可能叫什么」的单子：列多少都有想不到的那个（第一回是 messages，第二回就成了 replies）。
+        //   反过来写——word 空着的时候，整包里【一串全是字符串的数组】就是这一轮的话，除非那一格是别的协议格。
+        const _notWord = /^(word|voice|mood|thought|action|wearing|affinityDelta|emote|emoji|sticker|quote|silent|whisper|photo|selfie|impression|impressionChecked|moment|recall|transfer|redPacket|gift|takeout|location|toy|call)$/i;
+        // 图、链接、标签、记忆这类本来就是一串字符串，拿它们当话发出去比不发还糟
+        const _notTalk = /(img|image|photo|pic|url|link|tag|keyword|memor|lore|note|todo|plan)/i;
+        let _alias = Object.keys(parsed).find(k => !_notWord.test(k) && !_notTalk.test(k)
+          && Array.isArray(parsed[k]) && parsed[k].length && parsed[k].every(w => typeof w === "string") && parsed[k].some(w => w.trim()));
+        if (!_alias) _alias = ["reply", "message", "say", "line", "text"].find(k => typeof parsed[k] === "string" && parsed[k].trim());
+        if (_alias) { parsed.word = parsed[_alias]; delete parsed[_alias]; }
+      }
       // JSON 里只交了表情包之类、话写在 JSON 外面（群里 2026-10-22：「{"emote":"看你编"}……？你脑子被门夹了？」——
       //   表情发了，后面那几句被扔了，还报「这一轮没回上来」）：word 空着、JSON 外头有正文，就把那段当她收到的话
-      if (parsed && typeof parsed === "object" && !(Array.isArray(parsed.word) ? parsed.word.some(w => String(w || "").trim()) : String(parsed.word || "").trim())) {
+      if (parsed && typeof parsed === "object" && !_hasWord(parsed)) {
         const _rs = String(raw || ""), _a = _rs.indexOf("{"), _b = _rs.lastIndexOf("}");
         const _outside = (_a >= 0 && _b > _a ? (_rs.slice(0, _a) + "\n" + _rs.slice(_b + 1)) : "").replace(/```(?:json)?/gi, "").trim();
         // 外面那截本身就是 JSON 的碎块（群里 2026-10-23 截图：JSON 提前收了口，photo 那几格 ,"photo":{"face":true / "kind":"self" / "scene":… 落在大括号外面，
@@ -16133,7 +16160,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // unfriend：他把她删了好友（她 2026-11-08）——拉黑那一套照用（她的消息送不到、点 ! 去求），只是求的是好友申请，朋友圈也互相看不到
         const _cut = parsed.unfriend === true && !sideRoom;
         setBlockFor(chatKey, { theyBlocked: true, cut: _cut ? "del" : "", reason: String(parsed.blockreason || "").trim(), blockedTs: Date.now(), tries: 0 });
-        pChat(chatKey, p => [...p, { role: "system", kind: "system", content: (_cut ? "TA 把你删了" : "TA 把你拉黑了") + (parsed.blockreason ? "：" + parsed.blockreason : ""), sub: "block", ts: Date.now() }]);
+        pChat(chatKey, p => [...p, { role: "system", kind: "system", content: blkName(charId) + (_cut ? " 把你删了" : " 把你拉黑了") + (parsed.blockreason ? "：" + parsed.blockreason : ""), sub: "block", ts: Date.now() }]);
         delivered = true;
       }
       // TA 说要去补朋友圈评论 → 真的发到我最新那条朋友圈下
@@ -18921,6 +18948,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     for (const r of refs) {
       if (!force && imgStillUsed(r, skip)) continue;   // 别的消息还用着（转发过、同一张图发了两回）就留着
       try { if (typeof idbAlbumDel === "function") await idbAlbumDel(r); } catch (e) {}
+      // 衣柜背面也拿掉（她 2026-12-07「删掉聊天记录衣柜背面怎么还有」）：iv_ 的像素可能还留着当壁纸头像，背面那一格不能靠「图还在不在」判
+      try { if (typeof window !== "undefined" && window.closetShotGone) window.closetShotGone(r); } catch (e) {}
       if (String(r).indexOf("img_") === 0) { try { await idbImgDel(r); } catch (e) {} try { await idbImgDel(r + "_raw"); } catch (e) {} }
     }
   };
@@ -22186,11 +22215,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // ── 删好友（她 2026-11-08）：删了以后他发不了消息；想她想满了（主动私聊那一路）改成发一条好友申请，
   //   被拒了要不要换小号来加、换成什么样，照他这个人定。申请在 消息 → 通讯录 →「新的朋友」里
+  // 拉黑、删好友那几条记录写他的名字，不写「TA」（她 2026-12-07「换成名字吧，你删了名字的好友之类的」）
+  const blkName = id => { const c = (characters || []).find(x => x && x.id === id) || (groups || []).find(x => x && x.id === id); return (c && (c.remark || c.name)) || "TA"; };
   const toggleDeleteFriend = charId => {
     const cur = blocksRef.current[charId] || {};
     if (cur.deleted) {
       setBlockFor(charId, { deleted: false });
-      pChat(charId, p => [...p, { role: "system", kind: "system", content: "你把 TA 加回了好友", sub: "block", ts: Date.now() }]);
+      pChat(charId, p => [...p, { role: "system", kind: "system", content: "你把 " + blkName(charId) + " 加回了好友", sub: "block", ts: Date.now() }]);
       try { addMemEntry({ text: userName((profileFor(charId) || profile)) + "删了我好友以后，又自己把我加了回来", tags: ["删好友"], charIds: [charId], knownBy: [charId], source: "auto" }); } catch (e) {}
       toast("加回好友了"); return;
     }
@@ -22199,7 +22230,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const lastWords = (chatsRef.current[charId] || []).filter(m => m && !m.recalled && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim() && !isOocMsg(m))
       .slice(-6).map(m => (m.role === "user" ? _uN : _cN) + "：" + m.content.replace(/\s+/g, " ").slice(0, 60)).join("\n");
     setBlockFor(charId, { deleted: true, deletedTs: Date.now(), reqs: [], lastWords });
-    pChat(charId, p => [...p, { role: "system", kind: "system", content: "你删除了好友 TA", sub: "block", ts: Date.now() }]);
+    pChat(charId, p => [...p, { role: "system", kind: "system", content: "你删了 " + blkName(charId) + " 的好友", sub: "block", ts: Date.now() }]);
     try { addMemEntry({ text: userName((profileFor(charId) || profile)) + "把我删了好友", tags: ["删好友"], charIds: [charId], knownBy: [charId], source: "auto" }); } catch (e) {}
     toast("删掉了。TA 发不了消息，想你了会来加你");
   };
@@ -22246,7 +22277,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (yes) {
       setBlockFor(charId, { reqs });
       setBlockFor(charId, mine ? { theyBlocked: false } : { deleted: false });
-      pChat(charId, p => [...p, { role: "system", kind: "system", content: "你通过了" + (req.alt ? "「" + req.alt + "」（是 TA）" : " TA ") + "的好友申请", sub: "block", ts: Date.now() }]);
+      pChat(charId, p => [...p, { role: "system", kind: "system", content: "你通过了" + (req.alt ? "「" + req.alt + "」（是 " + blkName(charId) + "）" : " " + blkName(charId) + " ") + "的好友申请", sub: "block", ts: Date.now() }]);
       try { addMemEntry({ text: (mine ? "删了" + userName((profileFor(charId) || profile)) + "以后，我自己回头" : "被" + userName((profileFor(charId) || profile)) + "删了以后，") + "用" + who + "发好友申请，她通过了", tags: ["删好友"], charIds: [charId], knownBy: [charId], source: "auto" }); } catch (e) {}
       toast("加上了");
     } else {
@@ -22260,7 +22291,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (cur.iBlocked) { setBlockFor(chatKey, { iBlocked: false }); toast("已解除拉黑"); pChat(chatKey, p => [...p, { role: "system", kind: "system", content: "你解除了拉黑", sub: "block", ts: Date.now() }]); }
     else {
       setBlockFor(chatKey, { iBlocked: true, blockedTs: Date.now() });
-      pChat(chatKey, p => [...p, { role: "system", kind: "system", content: "你拉黑了 TA", sub: "block", ts: Date.now() }]);
+      pChat(chatKey, p => [...p, { role: "system", kind: "system", content: "你拉黑了 " + blkName(chatKey), sub: "block", ts: Date.now() }]);
       toast("已拉黑");
     }
   };
@@ -23383,12 +23414,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // ⚠️这份闸原来是这儿手写的（成败都记、两小时冷却、封顶三次）。
       //   它写得是对的，但同一层规则活在好几处就是下次改的时候必漏一处——
       //   她 2026-09-06：「以后这种形状都开公共然后合在一起，不要照着已有的新开」。
-      //   所以搬进 AutoGate；日程自己传 maxTries: 3（全局默认 2026-11-08 起是一期一次，日程一周一回，留着重试）。
+      //   所以搬进 AutoGate；日程也是一期一次：没排成就等下一周（她 2026-12-07「失败一次就当这轮做过」；原来传 maxTries: 3，隔两小时再试两回）。
       // ⚠️「排下周」和「补本周」各记各的格子（群里 2026-10-18「每次登录日程都更新，耗额度」）：
       //   原来共用 "schedule|角色" 一格，周日两件都要跑，一件记完 p=本周一、另一件一看「换周期了」就从头再来，
       //   失败次数互相清零——周日一失败，每次开 app 都重打，三次封顶形同虚设。
       const pick = (gateKey, weekKey, from, count) => {
-        if (!window.AutoGate.due(gateKey, weekKey, { maxTries: 3 })) return;   // 跟下面 run 那一格同一个次数
+        if (!window.AutoGate.due(gateKey, weekKey)) return;   // 跟下面 run 那一格同一个次数
         jobs.push({ c, from, count, weekKey, gateKey });
       };
       // 下一周已经排好了（她自己点过「AI 排」，或者前面成过）就不再排（她 2026-11-08：「我手动刷新排了他不会重新调用吧」）
@@ -23401,7 +23432,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       for (const j of jobs) {
         // 日程一周才排一次：没成照旧隔两小时再试，最多三次（全局默认是一期一次）
         await window.AutoGate.run(j.gateKey, j.weekKey,
-          () => genScheduleWeek(j.c, { from: j.from, count: j.count, silent: true }), { maxTries: 3 });
+          () => genScheduleWeek(j.c, { from: j.from, count: j.count, silent: true }));
       }
     } finally {
       schedRunRef.current = false;
@@ -23916,7 +23947,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   或者角色低频主动发帖那一条（autoForumForChar，设置里「论坛」那个开关管得住）。
       // 开了「自己发朋友圈」的配角也进这一池（她 2026-10-22）
       if (kind === "moments") { const ps = liveChars.concat((characters || []).filter(c => c && c.npc && c.npcMoments)).filter(c => autoRefreshOn("moments", c.id) && momRoomFor(c.id)); if (ps.length) { const pk = ps[Math.floor(Math.random() * ps.length)]; await bgJob("moments", pk, () => genMoment(pk)); } }
-      else if (kind === "whisper") { const ps = liveChars.filter(c => autoRefreshOn("whisper", c.id) && couples[c.id] && couples[c.id].status === "together"); if (ps.length) { const pk = ps[Math.floor(Math.random() * ps.length)]; await bgJob("whisper", pk, () => genWhisper(pk)); } }
+      else if (kind === "whisper") { const ps = liveChars.filter(c => autoRefreshOn("whisper", c.id) && couples[c.id] && couples[c.id].status === "together" && !friendCut(c.id) && !onlineStopped(c.id)); if (ps.length) { const pk = ps[Math.floor(Math.random() * ps.length)]; await bgJob("whisper", pk, () => genWhisper(pk)); } }
     } catch (e) {/* 静默 */}
   };
   // ---- 角色动态：主屏红点通知 + 保底触发 ----
@@ -24001,7 +24032,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 由 tickAmbient 按轮数稀发；封存到 7/14/30 天后。短期胶囊是“延时抵达的此刻”，不再一两天后硬装遥远未来（v53.90）。写 x_capsules，
   // 下次从情侣空间打开时光胶囊即见；到期时情侣空间入口亮红点（window.capsuleDueCount 读 localStorage）。
   const autoBuryCapsuleForChar = async char => {
-    if (!active || !autoRefreshOn("capsule", char.id) || onlineStopped(char.id)) return;
+    if (!active || !autoRefreshOn("capsule", char.id) || onlineStopped(char.id) || friendCut(char.id)) return;
     try {
       const autoSealDays = [7, 14, 30];
       const days = autoSealDays[Math.floor(Math.random() * autoSealDays.length)];
@@ -24032,7 +24063,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const forceAmbient = async (char, type) => {
     const feature = type === "moment" ? "moments" : type;
     if (!autoRefreshOn(feature, char && char.id)) return;
-    if ((type === "whisper" || type === "capsule") && onlineStopped(char && char.id)) return;   // 这两样走线上线路：选了「无」就不发
+    if ((type === "whisper" || type === "capsule") && (onlineStopped(char && char.id) || friendCut(char && char.id))) return;   // 删了好友：悄悄话、胶囊也不放   // 这两样走线上线路：选了「无」就不发
     try {
       if (type === "moment") {
         const posted = await genMoment(char);
@@ -25717,7 +25748,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   就不到账。日常消费那条链照旧在闸后面（那一条是真要花钱的）。
     liveChars.forEach(c => {
       const rec = charWalletRef.current[c.id];
-      if (rec && rec.init) applyWalletMonthly(c);
+      if (rec && rec.init) { if (!applyWalletMonthly(c)) jarPaydayCatchUp(c); }   // 这一轮刚发了工资的，上面已经存过，别再补一笔
     });
     if (walletCatchRunRef.current || !autoRefreshOn("wallet")) return;
     walletCatchRunRef.current = true;
@@ -25764,6 +25795,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     });
     return { paid, healUntil };
   };
+  // 这个月的工资早就发过、存钱罐却一笔没进（上面那个读错 couples 的毛病留下的）：补存这一个月的一笔，往前的不补
+  const jarPaydayCatchUp = char => {
+    try {
+      const rec = charWalletRef.current[char.id];
+      if (!rec || !rec.init || !jarOpen(char.id)) return;
+      const inc = r2(Number(rec.monthlyIncome) || 0); if (!inc) return;
+      const mk = monthKeyOf(Date.now());
+      const paidThis = (rec.ledger || []).some(x => x && x.kind === "monthly" && x.monthKey === mk && x.delta > 0);
+      if (!paidThis) return;
+      const sameMonth = t => monthKeyOf(Number(t) || 0) === mk;
+      if ((jarOf(char.id).ledger || []).some(x => x && x.auto && (x.monthKey === mk || sameMonth(x.ts)))) return;
+      const pct = Number(jarOf(char.id).autoPct == null ? 10 : jarOf(char.id).autoPct) || 0;
+      const amt = Math.floor(inc * pct / 100);
+      if (amt > 0) jarMove(char.id, "char", amt, "发工资那天存的", { auto: true, monthKey: mk });
+    } catch (e) {}
+  };
   const applyWalletMonthly = char => {
     const rec = charWalletRef.current[char.id];
     if (!rec || !rec.init) return 0;
@@ -25790,9 +25837,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       cur.setMonth(cur.getMonth() + 1);
     }
     if (!rows.length) return 0;
+    const _rev = rows.slice().reverse();
+    // 先把 ref 也改成发完工资的余额：下面往存钱罐存那一笔看的是 ref，原来还是发工资前的余额，钱少的角色就存不进去
+    try { const c0 = charWalletRef.current[char.id]; if (c0) charWalletRef.current = { ...charWalletRef.current, [char.id]: { ...c0, balance: bal, ledger: [..._rev, ...(c0.ledger || [])] } }; } catch (e) {}
     setCharWallet(p => {
       const c = p[char.id]; if (!c) return p;
-      const n = { ...p, [char.id]: { ...c, balance: bal, ledger: [...rows.reverse(), ...(c.ledger || [])] } };
+      const n = { ...p, [char.id]: { ...c, balance: bal, ledger: [..._rev, ...(c.ledger || []).filter(x => !_rev.some(y => y.id === x.id))] } };
       saveJSON("x_charWallet", n);
       charWalletRef.current = n;
       return n;
@@ -25802,7 +25852,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (_paidN && typeof jarOpen === "function" && jarOpen(char.id)) {
       const pct = Number(jarOf(char.id).autoPct == null ? 10 : jarOf(char.id).autoPct) || 0;
       const amt = Math.floor(inc * _paidN * pct / 100);
-      if (amt > 0) jarMove(char.id, "char", amt, "发工资那天存的", { auto: true });
+      if (amt > 0) jarMove(char.id, "char", amt, "发工资那天存的", { auto: true, monthKey: monthKeyOf(Date.now()) });
     }
     return rows.length;
   };
@@ -31750,9 +31800,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const q3 = forumMineQueue();
       if (q3[hitId]) { q3[hitId].done = hitIdx + 1; forumMineQueueSave(q3); }
     } catch (e) {
-      // 失败不推进 done，下次巡检重试这一波；但把时间往后挪 10 分钟，别贴着一直撞
+      // 这一波没来成就算过去了，等下一波（她 2026-12-07「失败一次就当这轮做过」）：原来往后挪 10 分钟再撞，线路坏着就一直撞
       const q4 = forumMineQueue();
-      if (q4[hitId] && q4[hitId].waves) { q4[hitId].waves[hitIdx] = Date.now() + 10 * 60000; forumMineQueueSave(q4); }
+      if (q4[hitId]) { q4[hitId].done = hitIdx + 1; forumMineQueueSave(q4); }
     } finally { forumWaveBusyRef.current = false; }
   };
   // ⭐C：她的帖原来 replyCount/likeCount/viewCount 永远是 0，列表上一看就是没人理。
@@ -32062,7 +32112,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   TA 每月发工资那天按 autoPct 自己存一笔（默认 10%，TA 在聊天里可以改）。攒到目标落一行灰字，两个人都看得见。
   const JAR_LOG_KEEP = 400;
   const jarOf = cid => (((coupleHomeRef.current || {})[cid] || {}).jar) || { balance: 0, goal: null, autoPct: 10, ledger: [] };
-  const jarOpen = cid => !!(couples[cid] && couples[cid].status === "together");
+  // 读 ref 不读这一帧的 couples（她 2026-12-07「我的也都没触发存钱」）：发工资那一下是开机时那一轮巡检里算的，
+  //   那时候闭包里的 couples 还是空的，一律判「不在一起」不存——这个月的工资又记成发过了，下个月同样，于是一笔都没进过
+  const jarOpen = cid => { const cp = ((typeof couplesRef !== "undefined" && couplesRef.current) || couples || {})[cid]; return !!(cp && cp.status === "together"); };
   // 唯一一处动罐子里的钱：who 是谁的手，delta 正＝放进去、负＝取出来。返回 false＝没动成（钱不够之类）
   const jarMove = (cid, who, delta, note, extra) => {
     const d = Math.round(Number(delta) * 100) / 100;
@@ -35320,8 +35372,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const cps = couplesRef.current || {};
       for (const c of (characters || [])) {
         if (!(cps[c.id] && cps[c.id].status === "together")) continue;
-        if (!autoRefreshOn("fridge", c.id) || !window.FridgeKit.due(c.id)) continue;
-        await bgJob("fridge", c, () => window.FridgeKit.refresh(c, fridgeOptsFor(c)));
+        if (!autoRefreshOn("fridge", c.id) || !window.FridgeKit.due(c.id) || friendCut(c.id)) continue;
+        // 补货没补成也算这一轮补过（她 2026-12-07）：原来只有补成了才记，失败了每半小时再来一次。没补成的那天记在 x_fridgeTried，按补货的周期再等
+        const tried = Number((loadJSON("x_fridgeTried", {}) || {})[c.id] || 0);
+        if (tried && Date.now() - tried < Math.max(0.5, Number(((window.FridgeKit.one(c.id) || {}).cfg || {}).freqDays) || 3) * 86400000) continue;
+        let ok = false; try { ok = await bgJob("fridge", c, () => window.FridgeKit.refresh(c, fridgeOptsFor(c))); } catch (e) { ok = false; }
+        if (!ok) saveJSON("x_fridgeTried", { ...(loadJSON("x_fridgeTried", {}) || {}), [c.id]: Date.now() });
         break;   // 一次最多补一家
       }
     } catch (e) {/* 静默：后台补货失败不打扰 */}
@@ -35345,7 +35401,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (!(cps[c.id] && cps[c.id].status === "together")) continue;
         const cfg = cfgs[c.id] || {};
         if (!autoRefreshOn("letter", c.id)) continue;   // 情书页那颗「自动」和设置页那栏是同一格
-        if (onlineStopped(c.id)) continue;
+        if (onlineStopped(c.id) || friendCut(c.id)) continue;   // 删了好友：情书也不写
         const freq = Math.max(1, cfg.freqDays || 7);
         const lastChar = (coupleLettersRef.current || []).filter(l => l.characterId === c.id && l.authorId !== "user").sort((a, b) => b.createdAt - a.createdAt)[0];
         // 上一封没写出来也算这一轮写过（她 2026-12-07「失败一次就当占位成功，顺延到下一轮」）：原来失败什么都不留，
@@ -37852,13 +37908,21 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     return n;
   };
+  // 表情包越画越偏（她 2026-12-07「表情包画到后面就很 specific」）：原来每次都说「已有的意思别再重复」，攒到几百张，
+  //   常用的意思全被占了，只能挑「脚尖画圈」「甩手揉腕」这种没人会发的。现在名字照旧不撞（关键词撞了发不准），意思可以重来；
+  //   每一张掷几根轴（她 2026-12-07「你给的方向也是例子」：原来掷的是「开心、委屈、撒娇……」这种现成的意思，那还是答案）：
+  //   只掷数——情绪往哪边、多强、是接对方的话还是自己先发——意思由他自己照这几根轴想
+  const emoteUseRoll = () => { const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+    return Array.from({ length: 9 }, (_, i) => "第" + (i + 1) + "张：情绪 " + r(-5, 5) + "（-5 很糟，0 平，5 很好）、强度 " + r(0, 10) + "/10、" + (Math.random() < 0.5 ? "接对方的话时发" : "自己先发") ); };
+  const emoteAskLine = (have, who) => (have.length ? who + "的表情包里已经有这些名字了，新起的名字别跟它们撞（意思可以一样，换个画法、换个说法就行）：" + have.slice(-60).join("、") + "。\n" : "")
+    + "这一套九张，每张照下面这几根轴想一个聊天里真会发出去、对方一眼看得懂意思的表情，按顺序：\n" + emoteUseRoll().join("\n");
   // 让他照自己的性子挑九个表情（名字 + 画什么）。九宫格和「一张动图空着不写」共用这一份
   const pickEmoteNine = async char => {
     // 去重（她 2026-10-13：「下一次生成会不会出现一样的」）：这一组里已经有的名字告诉他，挑新的
     const _pk = (emotePacksRef.current || []).find(x => x && x.fromCharFace === char.id);
     const _have = ((_pk && _pk.emotes) || []).map(e => String(e.keyword || "").trim()).filter(Boolean);
     const d = await runProbe(apiFor(char.id), ctxFor(char), {
-      instruction: (_have.length ? "你的表情包里已经有这些了（名字和意思都别再重复，也别换个说法凑数）：" + _have.slice(-60).join("、") + "。\n" : "") + "你要出一套自己的表情包，九张。照你自己的性格和你们平时聊天的样子，挑九个你最常用、最像你的表情或小动作，各起一个短名字（2~6 字，就是发表情时的关键词，比如「翻白眼」「偷笑」「委屈」）；look＝这一张画什么（表情和动作，一句话）。九个要各不一样。",
+      instruction: emoteAskLine(_have, "你") + "\n你要出一套自己的表情包，九张。照你自己的性格和你们平时聊天的样子来画，各起一个短名字（2~6 字，就是发表情时的关键词）；look＝这一张画什么（表情和动作，一句话）。九个名字各不一样。",
       schemaHint: "{\"items\":[{\"name\":\"\",\"look\":\"\"}]}",
       logFrom: "表情包·挑九宫格"
     });
@@ -37964,8 +38028,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const _have = ((_pk && _pk.emotes) || []).map(e => String(e.keyword || "").trim()).filter(Boolean);
     const raw = await callAI(api, "你帮一个人挑她自己表情包里的九个表情。只输出 JSON。", [{ role: "user", content:
       "这个人叫「" + nm + "」。" + (me.persona ? "她的人设：" + String(me.persona).slice(0, 600) + "\n" : "")
-      + (_have.length ? "她的表情包里已经有这些了（名字和意思都别再重复）：" + _have.slice(-60).join("、") + "\n" : "")
-      + "照她的性子挑九个最像她、她最常用的表情或小动作，各起一个 2~6 字的短名字（发表情时的关键词）；look＝这一张画什么（表情和动作，一句话）。九个各不一样。\n只输出这个形状的 JSON：{\"items\":[{\"name\":\"\",\"look\":\"\"}]}" }],
+      + emoteAskLine(_have, "她") + "\n"
+      + "照她的性子来画，各起一个 2~6 字的短名字（发表情时的关键词）；look＝这一张画什么（表情和动作，一句话）。九个名字各不一样。\n只输出这个形状的 JSON：{\"items\":[{\"name\":\"\",\"look\":\"\"}]}" }],
       { logFrom: "表情包·挑我的九宫格" });
     const d = typeof extractJSON === "function" ? extractJSON(raw) : null;
     const items = emoteSetItems(d);
@@ -39803,7 +39867,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onEditProfile: () => setProfileOpen(true),
     onOpenWallet: () => setScreen("wallet"),
     onOpenFavorites: () => setScreen("favorites"),
-    onOpenMyCloset: () => setScreen("mycloset"),
+    onOpenMyCloset: () => { setClosetBack("messages"); setScreen("mycloset"); },   // 从「我」那页进来就回「我」那页（她 2026-12-07：退出衣柜直接回了主屏）；msgTab 在 App 层，回去还停在「我」
     walletBalance: wallet,
     friendGroups: friendGroups,
     onSaveGroups: saveFriendGroups,
