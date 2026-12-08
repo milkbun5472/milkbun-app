@@ -80,7 +80,15 @@ assert.strictEqual(K.unesc("一段\\n\\n二段"), "一段\n\n二段", "字面的
   assert.ok(/你是接着甲往下写的/.test(ins2), "换人执笔＝接力，说清楚");
   assert.ok(/顺着前面的故事，自然往下写下一段/.test(ins2) && !/不要写成连载开头/.test(ins2), "第二段起：没梗就顺着写，不是「一篇写完」");
   const ins1 = K.instruction({ id: "x", prompt: "p", withMe: true, len: 2000 }, { userName: "她", writerName: "乙", cast: [] });
-  assert.ok(!/接着写的故事/.test(ins1) && /不要写成连载开头/.test(ins1), "单篇不受影响"); }
+  assert.ok(!/接着写的故事/.test(ins1) && /不要写成连载开头/.test(ins1), "单篇不受影响");
+  // 接手的人只执笔、不出场（她 2026-12-08「别的角色写，他应该出场还是不出场还是可以选」）
+  const ins3 = K.instruction({ id: "d", seriesId: "a", seq: 3, writerId: "w2", writerIn: false, castIds: ["w1"], prompt: "", withMe: true, len: 2000, taP: 1, meP: 2 }, { userName: "她", writerName: "乙", cast: [{ name: "甲", brief: "x" }] });
+  assert.ok(/你（乙）这一段只执笔，不在故事里/.test(ins3) && /里面有她，没有你/.test(ins3), "只执笔：说清楚不出场");
+  assert.ok(/【出场的人】她（就是她本人），还有下面这几位/.test(ins3) && !/【出场的人】[^\n]*、乙/.test(ins3), "出场名单里没有接手的人");
+  assert.ok(!/用你自己（乙）的第一人称/.test(ins3), "不出场就不用他的第一人称"); }
+{ const b = src("js/biece.js");
+  assert.ok(/castIds: storyPeople\.filter\(id => id !== c\.id\)/.test(b) && /writerIn: storyPeople\.indexOf\(c\.id\) >= 0/.test(b), "换人接力：前面的人都留着，接手的人本来在故事里才出场");
+  assert.ok(/"data-wk": "biecewriterin"/.test(b), "可以自己选出不出场"); }
 { const b = src("js/biece.js");
   assert.ok(/const heads = list\.filter\(x => segsOf\(x\)\[0\] === x\);/.test(b), "架上一个系列叠成一本");
   assert.ok(/"data-wk": "biececont"/.test(b) && /"data-wk": "bieceseries"/.test(b), "写续集、系列前后翻");
