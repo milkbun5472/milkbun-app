@@ -14019,7 +14019,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   这句话一直躺在那条不再发送的基线里，没人发现它在说一个不存在的东西——
       //   跟 v61.35 修过的那次（「模型还以为自己在往一个不存在的墙上贴」）是同一个毛病的第二处。
       //   v66.14 补回这一段时顺手改对去处；别再原样搬那句「便签」。
-      if (isCouple) ambientBits.push("给 Ta 留一句悄悄话(whisper)——它会落进你俩的抽屉，跟你不在她身边时放进去的那些搁在一块儿，等她哪天拉开看见。"
+      // 「谁会自己动 → 悄悄话」关了就不给这一格（她 2026-12-08「为啥我不给他主动发，他还是会发悄悄话」）：
+      //   后台那条一直守着这个开关，聊天里顺手留的这条原来没看它。她正在聊，所以不看免打扰时段，只看开关
+      const whisperOk = isCouple && !!(window.AutoRefreshPolicy && window.AutoRefreshPolicy.enabled(autoRefreshRef.current, "whisper", charId));
+      if (whisperOk) ambientBits.push("给 Ta 留一句悄悄话(whisper)——它会落进你俩的抽屉，跟你不在她身边时放进去的那些搁在一块儿，等她哪天拉开看见。"
         + "写恋爱向、藏着心意、当着她的面没说出口的话（跟上面的『心声/念头』不是一回事：心声是你脑内的真实想法，这个是你想让 Ta 悄悄收到的情话/在乎）");
       // ⚠️她 2026-09-09 点名补回（v66.14）。这一段跟着那条不再发送的 A/B 基线假活着，
       //   而且比丢一段说明更糟：moment / whisper 这两格【从来没进过 openCaps】，
@@ -14367,7 +14370,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (!char.npc && window.Stories && window.Stories.activeFor("me", charId).some(s0 => s0.sticker && s0.sticker.type === "poll" && (s0.sticker.votes || {})[charId] == null)) openCaps.push("storyVote");
       if (!char.npc && storyOnFor(charId) && window.Stories && window.Stories.activeFor("me", charId).some(s0 => !window.Stories.all().some(x => x.repostOf === s0.id && x.by === charId))) openCaps.push("storyRepost");
       if (!char.npc && window.Stories && window.Stories.activeFor("me", charId).some(s0 => !(s0.reacts || {})[charId])) openCaps.push("storyReact");
-      if (isCouple) openCaps.push("whisper");
+      if (whisperOk) openCaps.push("whisper");
       if (ambientHint) capState.push(ambientHint.trim());
       // ⚠️一起听那两句也是从被删的旧基线里救回来的（她 2026-09-09 点名要）：
       //   · 正在一起听那半边（listenHint）：原来 capState 只给了歌单，**怎么用没说**
@@ -16423,7 +16426,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (_seenIds.length) pMom(p => p.map(m => _seenIds.includes(m.id) ? { ...m, seenBy: [...(m.seenBy || []), charId].slice(-30) } : m)); }
       // #A 给恋人留悄悄话（论坛发帖已移除每轮自发，改由 tickAmbient 计数器按 50轮/3天 定时发）
       let ambForum = false, ambWhisper = false;
-      if (parsed.whisper && String(parsed.whisper).toLowerCase() !== "null" && couples[charId] && couples[charId].status === "together") {
+      if (parsed.whisper && String(parsed.whisper).toLowerCase() !== "null" && couples[charId] && couples[charId].status === "together" && whisperOk) {
         // 悄悄话 = 往你俩的【抽屉】里放一样东西（默认盖着，拆开才看得到）。
         // v59.23 之前它贴在一整面「便签墙」上；她 2026-08-31 说那面墙鸡肋——
         // 情书、交换日记、便签墙三样都是「TA写字给你」，便签墙只是「短」，没有
