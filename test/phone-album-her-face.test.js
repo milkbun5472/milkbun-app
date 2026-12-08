@@ -19,6 +19,13 @@ test("她自己发来的自拍只画她、按她自己拍的画；「自拍」�
 });
 
 test("拍的是他、只是提到她：不画成她（群友 2026-12-07「总把他生成 u」）", () => {
-  assert.match(app, /if \(!\(names\.some\(x => scene\.indexOf\(x\) >= 0\) \|\| \/她\|宝宝\|宝贝\|老婆/);   // 「你」不再算她
-  assert.match(app, /if \(himNamed && !names\.some\(x => scene\.indexOf\(x\) >= 0\) && !\/合照\|我们\|一起\|两个人\|和她\|跟她\|我和\/\.test\(scene\)\) return null;/);
+  assert.match(app, /if \(!\(herWord \|\| \/她\|宝宝\|宝贝\|老婆/);   // 光一个「你」不再算她（「你」要当主语或「你的」才算，见下一条）
+});
+
+test("「你的侧颜」「偷拍你」算拍她，「为了抱紧你」不算（她 2026-12-08）", () => {
+  const src = app.slice(app.indexOf("const youShot = "), app.indexOf("\n", app.indexOf("const youShot = ")));
+  const re = eval(src.match(/= (\/.*\/)\.test\(scene\);/)[1]);
+  ["你的侧颜", "你睡着了的样子", "偷拍你", "镜头里的你"].forEach(x => assert.ok(re.test(x), x));
+  ["保持最佳状态，为了抱紧你", "想你", "等你回来"].forEach(x => assert.ok(!re.test(x), x));
+  assert.match(app, /if \(himNamed && !herWord && !\/合照/);
 });

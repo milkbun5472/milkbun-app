@@ -34070,9 +34070,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const names = [uN, profile && profile.name, nk].map(x => String(x || "").trim()).filter(x => x.length >= 1);
     // ⚠️「你」不算（群友 2026-12-07 截图：「保持最佳状态，为了抱紧你」＋「Valerius 在健身房里……」画成了她）：相册小字多半是他对她说的话，
     //   「你」是在跟她说话，不是拍的她。描述里点了他的名字、又没点她的名字、也不是合照，拍的就是他——她只是被提到
-    if (!(names.some(x => scene.indexOf(x) >= 0) || /她|宝宝|宝贝|老婆|媳妇|女朋友|女友|对象|小朋友|乖乖/.test(scene))) return null;
+    //   但「你」当主语、或者「你的什么」时就是在拍她（她 2026-12-08「有时候还是会说你的侧颜之类的」）：
+    //   「你的侧颜」「你睡着了」「偷拍你」算她；「为了抱紧你」「想你」这种你落在句尾、是他对她说的，不算
+    const youShot = /你的|你(?:在|正|睡|笑|哭|穿|坐|站|靠|趴|躺|蜷|低头|回头|侧|又|还|刚|喝|吃|看书|发呆|生气|撒娇)|(?:拍|偷拍|抓拍|拍下|拍到|镜头里的|照片里的)你/.test(scene);
+    const herWord = names.some(x => scene.indexOf(x) >= 0) || youShot;
+    if (!(herWord || /她|宝宝|宝贝|老婆|媳妇|女朋友|女友|对象|小朋友|乖乖/.test(scene))) return null;
     { const himNamed = [char.name, char.remark].map(x => String(x || "").trim()).some(x => x.length >= 1 && scene.indexOf(x) >= 0);
-      if (himNamed && !names.some(x => scene.indexOf(x) >= 0) && !/合照|我们|一起|两个人|和她|跟她|我和/.test(scene)) return null; }
+      if (himNamed && !herWord && !/合照|我们|一起|两个人|和她|跟她|我和/.test(scene)) return null; }
     // 拍的是她、可她自己没传参考照：没脸可锁，照实说一声（不然她只看到「又是个陌生人」）
     if (!(profile && profile.refPhoto)) { toast("这张拍的是你，但你还没传自己的参考照（在你自己的资料里传一张），只能照文字画一个人", 7000); return null; }
     const meP = photoMe("她", char.id);
