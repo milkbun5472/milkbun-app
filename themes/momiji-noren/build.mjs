@@ -12,16 +12,16 @@ const MIN = `font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",
 
 const LEAF = (c) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M10.68 8.77 L10.39 7.52 L9.76 6.25 L10.42 5.03 L10.15 3.73 L11.05 2.86 L11.04 1.72 L12.00 1.40 L12.50 2.02 L13.45 2.64 L13.32 3.88 L14.12 4.95 L13.69 6.26 L14.16 7.60 L13.32 8.77 L13.89 7.74 L14.23 6.45 L15.49 6.04 L16.12 4.94 L17.32 4.93 L18.04 4.09 L18.94 4.50 L18.89 5.26 L19.20 6.32 L18.30 7.11 L18.22 8.38 L17.07 9.02 L16.59 10.28 L15.27 10.53 L16.05 10.30 L16.90 9.65 L17.82 10.24 L18.83 9.85 L19.55 10.62 L20.51 10.43 L20.81 11.27 L20.35 11.73 L19.99 12.65 L18.95 12.57 L18.27 13.41 L17.23 13.08 L16.36 13.69 L15.58 13.03 L15.53 13.06 L16.09 12.96 L15.79 13.52 L16.49 13.59 L16.25 14.28 L16.96 14.47 L16.58 15.06 L16.18 15.11 L15.68 15.66 L15.15 15.08 L14.54 15.59 L13.97 15.01 L13.43 15.58 L12.83 15.11 L12.45 15.60 L12.55 21.80 L11.50 21.80 L11.55 15.60 L11.17 15.11 L10.61 15.03 L10.03 15.56 L9.43 15.04 L8.88 15.63 L8.30 15.11 L7.79 15.66 L7.42 15.06 L7.55 14.69 L7.27 14.02 L7.98 13.88 L7.75 13.22 L8.39 13.23 L7.93 12.93 L8.42 13.03 L7.63 13.14 L6.68 13.63 L5.89 12.88 L4.83 13.07 L4.29 12.18 L3.31 12.16 L3.19 11.27 L3.74 10.92 L4.27 10.10 L5.28 10.39 L6.12 9.69 L7.09 10.20 L8.06 9.76 L8.73 10.53 L7.76 9.86 L6.51 9.38 L6.24 8.09 L5.21 7.35 L5.32 6.15 L4.56 5.34 L5.06 4.50 L5.82 4.62 L6.90 4.42 L7.60 5.41 L8.85 5.61 L9.37 6.83 L10.57 7.43 L10.68 8.77Z' fill='${c}' stroke='${c}' stroke-width='.25' stroke-linejoin='round'/><path d='M12 18.6 V4 M12 12.2 L6.6 6.2 M12 12.2 L17.4 6.2 M12 12.2 L4.6 11.2 M12 12.2 L19.4 11.2' stroke='rgba(0,0,0,.18)' stroke-width='.4' fill='none'/></svg>`;
 // 和纸底：极淡的纤维 + 稀疏几片红叶（底色另给，她配了背景图就听她的）
-const PAPER = `<svg xmlns='http://www.w3.org/2000/svg' width='240' height='300' viewBox='0 0 240 300'><g opacity='.5' stroke='#C9B994' stroke-width='.5' fill='none'><path d='M10 40 q30 6 60 -2'/><path d='M120 90 q20 8 50 2'/><path d='M30 200 q25 -6 55 3'/><path d='M150 250 q30 5 70 -3'/><path d='M180 30 q15 6 40 0'/></g><g transform='translate(190 70) rotate(25) scale(.75)' opacity='.55'>${LEAF(C.shu).replace(/<svg[^>]*>|<\/svg>/g, "")}</g><g transform='translate(40 150) rotate(-20) scale(.6)' opacity='.4'>${LEAF("#C8622A").replace(/<svg[^>]*>|<\/svg>/g, "")}</g><g transform='translate(130 230) rotate(60) scale(.5)' opacity='.45'>${LEAF(C.shu).replace(/<svg[^>]*>|<\/svg>/g, "")}</g></svg>`;
+const PAPER = `<svg xmlns='http://www.w3.org/2000/svg' width='240' height='300' viewBox='0 0 240 300'><g transform='translate(190 70) rotate(25) scale(.75)' opacity='.55'>${LEAF(C.shu).replace(/<svg[^>]*>|<\/svg>/g, "")}</g><g transform='translate(40 150) rotate(-20) scale(.6)' opacity='.4'>${LEAF("#C8622A").replace(/<svg[^>]*>|<\/svg>/g, "")}</g><g transform='translate(130 230) rotate(60) scale(.5)' opacity='.45'>${LEAF(C.shu).replace(/<svg[^>]*>|<\/svg>/g, "")}</g></svg>`;
 // 毛边和纸片（九宫格：边上一圈不规则毛边）
 const SHEET = (c) => `<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><path d='M2 3 L7 1.6 L12 2.8 L18 1.2 L24 2.6 L30 1.4 L36 2.8 L41 1.5 L46 2.6 L46.6 8 L45.4 14 L46.8 20 L45.6 26 L46.9 32 L45.5 38 L46.6 46 L40 46.6 L34 45.4 L28 46.8 L22 45.5 L16 46.7 L10 45.4 L3 46.5 L1.5 40 L2.6 34 L1.3 28 L2.7 22 L1.4 16 L2.6 10 Z' fill='${c}'/></svg>`;
 // 暖帘下摆：三片垂下来，片与片之间一道缝
 const FLAP = `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='14' viewBox='0 0 300 14' preserveAspectRatio='none'><path d='M0 0 H98 V14 H0Z M101 0 H199 V14 H101Z M202 0 H300 V14 H202Z' fill='${C.ai}'/></svg>`;
 const SEAL = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><rect x='1' y='1' width='18' height='18' rx='2' fill='${C.shu2}'/><rect x='2.6' y='2.6' width='14.8' height='14.8' rx='1' fill='none' stroke='#FBE9DF' stroke-width='.7'/><text x='10' y='14.2' text-anchor='middle' font-size='11' font-family='serif' fill='#FBE9DF'>灯</text></svg>`;
 const CIRC = (inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'><circle cx='17' cy='17' r='15.5' fill='none' stroke='${C.paper}' stroke-width='1.4'/>${inner}</svg>`;
-const I_PLUS = CIRC(`<g transform='translate(8 8) scale(.75)'>${LEAF(C.paper).replace(/<svg[^>]*>|<\/svg>/g, "")}</g>`);
-const I_FOX = CIRC(`<path d='M9 11 L12.5 17 L17 15.6 L21.5 17 L25 11 L24 19.5 L17 25.5 L10 19.5 Z' fill='${C.paper}'/><path d='M13.4 19.4 L15.6 20 M20.6 19.4 L18.4 20' stroke='${C.shu2}' stroke-width='1.2' stroke-linecap='round'/>`);
-const I_BRUSH = CIRC(`<path d='M23.5 9 L14 20' stroke='${C.paper}' stroke-width='2' stroke-linecap='round'/><path d='M14 20 C11.5 22.5 10.5 24.5 10 26 C12 25.6 14 24.6 16.3 22.2 Z' fill='${C.paper}'/>`);
+const I_PLUS = CIRC(`<g transform='translate(4.4 4.2) scale(1.05)'>${LEAF("#E0602C").replace(/<svg[^>]*>|<\/svg>/g, "")}</g>`);
+const I_FOX = CIRC(`<path d='M17 4.6 V7' stroke='${C.paper}' stroke-width='1'/><rect x='12.6' y='7' width='8.8' height='2.4' rx='.6' fill='#111'/><path d='M12.8 9.4 C8.6 11.4 8.6 22.6 12.8 24.6 H21.2 C25.4 22.6 25.4 11.4 21.2 9.4 Z' fill='#C8321F'/><path d='M12.8 9.4 C10.4 11.4 10.2 16 11.6 17 C11.4 13.8 12 11 14.6 9.4 Z' fill='#F08A4B' opacity='.55'/><path d='M10.2 12.4 H23.8 M9.5 15 H24.5 M9.3 17 H24.7 M9.5 19 H24.5 M10.2 21.6 H23.8' stroke='#6E1510' stroke-width='.5' opacity='.7'/><path d='M17 9.4 V24.6' stroke='#6E1510' stroke-width='.4' opacity='.35'/><rect x='12.6' y='24.6' width='8.8' height='2.4' rx='.6' fill='#111'/><path d='M17 27 V29.6' stroke='#111' stroke-width='1.1'/>`);
+const I_BRUSH = CIRC(`<g transform='rotate(40 17 17)'><rect x='15.2' y='5' width='3.6' height='13' rx='1' fill='${C.paper}'/><path d='M15.2 9.2 H18.8 M15.2 13.4 H18.8' stroke='${C.ai}' stroke-width='.7'/><rect x='14.8' y='17.6' width='4.4' height='1.8' rx='.4' fill='${C.gold}'/><path d='M14.9 19.4 C14.9 22.6 16 25.6 17 28.4 C18 25.6 19.1 22.6 19.1 19.4 Z' fill='${C.paper}'/><path d='M16.4 22 C16.6 24.2 16.9 26 17 28.4 C17.4 26 17.6 24.2 17.6 22 Z' fill='${C.ink}' opacity='.85'/></g>`);
 const I_DOOR = CIRC(`<path d='M10 25 V13 H24 V25 M10 13 L17 9 L24 13' fill='none' stroke='${C.paper}' stroke-width='1.4' stroke-linejoin='round'/><path d='M17 13 V25' stroke='${C.paper}' stroke-width='1.2'/>`);
 const I_MORE = CIRC(`<circle cx='11' cy='17' r='1.6' fill='${C.paper}'/><circle cx='17' cy='17' r='1.6' fill='${C.paper}'/><circle cx='23' cy='17' r='1.6' fill='${C.paper}'/>`);
 const I_PIC = CIRC(`<rect x='9.5' y='11' width='15' height='12' rx='1' fill='none' stroke='${C.paper}' stroke-width='1.3'/><path d='M10 21.5 L14.5 17 L18 20 L20.5 18 L24 21' fill='none' stroke='${C.paper}' stroke-width='1.2'/>`);
@@ -45,7 +45,8 @@ const css = `
 [data-wk="headname"] > [data-wk="headink"]{${MIN};letter-spacing:.2em !important;font-weight:600 !important}
 [data-wk="headdim"],[data-wk="headname"] > div:last-child{color:rgba(239,230,212,.65) !important;${MIN};letter-spacing:.1em !important;white-space:nowrap !important}
 [data-wk="chatback"] svg{stroke:${C.paper} !important}
-[data-wk="chathead"] [data-wk="headname"]{flex:1 1 auto !important;min-width:96px !important}
+[data-wk="chathead"] [data-wk="headname"]{flex:0 1 auto !important}
+[data-wk="chathead"] [data-wk="sameroom"]{margin-left:auto !important}
 [data-wk="sameroom"]{${BTN(I_DOOR, 30)}}
 [data-wk="chatmore"]{${BTN(I_MORE, 30)};margin-left:2px !important}
 [data-wk="sameroom"] *,[data-wk="chatmore"] *{opacity:0 !important}
@@ -53,11 +54,22 @@ const css = `
 [data-wk="now"][data-dev="0"]{background:transparent !important}
 [data-wk="now"] [data-wk="headink"],[data-wk="now"] [data-wk="headink"] *{color:${C.ink} !important}
 [data-wk="nowdot"]{background:${C.shu2} !important}
+/* 日程条那行「NOW 15:00」原来跟着顶栏用了米白小字，压在和纸底上看不见（她 2026-12-08）：改成朱红、明朝体；整条垫一张和纸 */
+[data-wk="now"][data-dev="0"]{background:rgba(251,247,238,.85) !important;border-bottom:1px dashed ${C.line} !important}
+[data-wk="now"] [data-wk="headdim"],[data-wk="now"] [data-wk="headdim"] *{color:${C.shu} !important;${MIN};font-weight:600 !important;letter-spacing:.14em !important;opacity:1 !important}
+[data-wk="now"] svg{stroke:${C.fog} !important}
 
 /* 头像：家纹——白线圆框，外面再一圈藍 */
 button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:0 0 0 1.5px ${C.paper},0 0 0 3px ${C.ai} !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
-[data-wk="chathead"] [data-wk="headme"]{display:inline-flex !important;flex-shrink:0 !important}
+/* 顶栏不放头像，换成一枚家纹：白线双圈里一个「狐」字（她 2026-12-08：顶上头像去掉变成狐）。点它照旧打开状态卡 */
+[data-wk="chathead"] [data-wk="headme"],[data-wk="chathead"] img[data-wk="avatar"]{display:none !important}
+[data-wk="chat"] [data-wk="chathead"] button:has(> [data-wk="headname"]){position:static !important}
+/* 名字和「说话 · 轻触切换」都藏掉，只留中间那枚家纹；点家纹＝原来点名字，翻开切换那一张单子（她 2026-12-08） */
+[data-wk="chat"] [data-wk="chathead"] [data-wk="headname"]{display:none !important}
+[data-wk="chathead"] [data-wk="headname"] > *{overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap !important}
+[data-wk="chathead"] button:has(> [data-wk="headname"])::before{content:"狐" !important;display:flex !important;position:absolute !important;left:calc(50% - 26px) !important;bottom:12px !important;z-index:1 !important;align-items:center !important;justify-content:center !important;flex-shrink:0 !important;width:52px !important;height:52px !important;border-radius:50% !important;background:${C.ai} !important;box-shadow:inset 0 0 0 1.8px ${C.paper},inset 0 0 0 4.5px ${C.ai},inset 0 0 0 5.6px ${C.paper} !important;color:${C.paper} !important;${MIN};font-size:24px !important;font-weight:600 !important;line-height:1 !important}
+[data-wk="offline"] [data-wk="chathead"] button:has(> [data-wk="headname"])::before{content:none !important}
 [data-wk="chathead"] [data-wk="headme"] > *,[data-wk="chathead"] [data-wk="headme"] img,[data-wk="chathead"] img[data-wk="avatar"]{width:32px !important;min-width:32px !important;height:32px !important;aspect-ratio:1 !important;object-fit:cover !important}
 
 /* ───── 气泡：她的是毛边和纸片，一串第一条盖朱印；我的是朱红 ───── */
