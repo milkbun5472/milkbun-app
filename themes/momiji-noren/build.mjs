@@ -57,7 +57,10 @@ const css = `
 /* 头像：家纹——白线圆框，外面再一圈藍 */
 button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:0 0 0 1.5px ${C.paper},0 0 0 3px ${C.ai} !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
-[data-wk="chathead"] [data-wk="headme"]{display:inline-flex !important;flex-shrink:0 !important}
+/* 顶栏不放头像，换成一枚家纹：白线双圈里一个「狐」字（她 2026-12-08：顶上头像去掉变成狐）。点它照旧打开状态卡 */
+[data-wk="chathead"] [data-wk="headme"],[data-wk="chathead"] img[data-wk="avatar"]{display:none !important}
+[data-wk="chathead"] button:has(> [data-wk="headname"])::before{content:"狐" !important;display:flex !important;align-items:center !important;justify-content:center !important;flex-shrink:0 !important;width:38px !important;height:38px !important;border-radius:50% !important;box-shadow:inset 0 0 0 1.5px ${C.paper},inset 0 0 0 3.5px ${C.ai},inset 0 0 0 4.5px ${C.paper} !important;color:${C.paper} !important;${MIN};font-size:17px !important;font-weight:600 !important;line-height:1 !important}
+[data-wk="offline"] [data-wk="chathead"] button:has(> [data-wk="headname"])::before{content:none !important}
 [data-wk="chathead"] [data-wk="headme"] > *,[data-wk="chathead"] [data-wk="headme"] img,[data-wk="chathead"] img[data-wk="avatar"]{width:32px !important;min-width:32px !important;height:32px !important;aspect-ratio:1 !important;object-fit:cover !important}
 
 /* ───── 气泡：她的是毛边和纸片，一串第一条盖朱印；我的是朱红 ───── */
