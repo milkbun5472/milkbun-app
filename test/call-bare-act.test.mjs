@@ -1,0 +1,13 @@
+import fs from "fs"; import assert from "assert";
+const a = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const i = a.indexOf("      const splitSayLine = str => {"), j = a.indexOf("\n      };\n", i) + 10;
+const split = new Function("stripName", "splitLongBubble", "TTS_MARK_TAG_RE", a.slice(i, j) + "return splitSayLine;")(x => String(x || "").trim(), null, /$^/g);
+const r = split("（掌心一路捋至顶端，目光压得极沉）\n指节收拢在前端磨了一圈\n呼吸沉沉地带了声极轻的笑\n催我继续，你自己倒像个置身事外的监工");
+assert.deepEqual(r.map(x => x.act ? "A" : "S"), ["A", "A", "A", "S"], JSON.stringify(r));
+const k = split("今天下雪了\n快点睡觉\n眼睛别挪开\n呼吸放慢一点");
+assert(k.every(x => x.speech), "普通台词不动：" + JSON.stringify(k));
+const m = split("……手收紧了，呼吸带了点短促的微喘，看仔细了。");
+assert.deepEqual(m, [{ act: "手收紧了，呼吸带了点短促的微喘" }, { speech: "看仔细了。" }], JSON.stringify(m));
+assert(split("手机没电了")[0].speech, "手机不是手");
+for (const t of ["手动快点", "手拿开了", "手放好了，别乱动", "手别停着", "呼吸放慢了点", "指尖再往下一点", "眼神给我看着屏幕"]) assert(split(t).every(x => x.speech), "叫她做事的话是台词：" + t);
+console.log("ok call-bare-act");

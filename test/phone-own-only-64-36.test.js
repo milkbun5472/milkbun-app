@@ -13,7 +13,7 @@ const eng = fs.readFileSync(__dirname + "/../js/engine.js", "utf8");
 test("查手机的取材比聊天窄一圈：别人的话不进他手机", () => {
   const i = app.indexOf("const phoneCtx = char =>");
   assert.ok(i > 0, "没有这一层");
-  const blk = app.slice(i, app.indexOf("});", i));
+  const blk = app.slice(i, app.indexOf("\n  };", i));   /* 2026-12-05 phoneCtx 多了房间那一支，取到整个函数结尾 */
   assert.match(blk, /groupEcho: "", groupOfflineEcho: ""/, "群回声还在往手机里灌");
   // ⚠️只掐【别人的事】那两栏。砍多了他会退化成一张标签（群里王爷变霸总那次）
   ["persona", "memLib: \\[\\]", "affinity", "mood"].forEach(k =>

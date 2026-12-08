@@ -1,4 +1,4 @@
-import {MIXER,mixerPoint} from './work-contacts.mjs?v=fg-3eddbf35d67785d1';
+import {MIXER,mixerPoint} from './work-contacts.mjs?v=fg-b9e0b36793432f20';
 // The scenery and traveler follow the same task. Reset movable props when work stops.
 export function updateWorkScene(root,task,moving,time,otherTasks=[]){
  if(!root)return;

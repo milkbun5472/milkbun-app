@@ -1,0 +1,10 @@
+import fs from "fs"; import assert from "assert"; import vm from "vm";
+const e = fs.readFileSync(new URL("../js/engine.js", import.meta.url), "utf8");
+const a = e.indexOf("function gameChatText(m) {"), b = e.indexOf("\n}\n", a) + 3;
+const ctx = { gameChatSource: () => "" }; vm.runInNewContext(e.slice(a, b) + "\nthis.G = gameChatText;", ctx);
+const m = { kind: "shopask", ask: { name: "蕾丝内衣套装", desc: "睫毛蕾丝边", price: 159 }, content: "[我在逛购物 app，把一件东西拿给你看]《蕾丝内衣套装》｜（她在问你的意见，不是在通知你。**别当客服念参数**）" };
+const t = ctx.G(m);
+assert.equal(t, "[分享了一件商品]《蕾丝内衣套装》｜睫毛蕾丝边｜¥159");
+assert(!/她在问你的意见|客服/.test(t), "提示不跟着转发出去");
+assert.equal(ctx.G({ content: "hi" }), "hi");
+console.log("ok shopask-forward-clean");

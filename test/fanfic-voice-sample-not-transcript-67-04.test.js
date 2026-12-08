@@ -221,3 +221,9 @@ test("书评那一枪现在知道这篇挂的是谁", () => {
   // 调用点真的把人递过去了
   assert.match(code, /window\.Fanfic\.genReviews\(props\.active, f, props\.tab, storyLore\("书评"\), props\.characters, props\.userName, props\.ficRegulars \? props\.ficRegulars\(\) : null\)/);
 });
+// 跟电台、别册同一份（她 2026-12-06）：App 挂上了 castVoiceLines 就走它，三道闸照旧压在后面
+{
+  const src2 = require("fs").readFileSync(require("path").join(__dirname, "..", "js/fanfic-core.js"), "utf8");
+  const app2 = require("fs").readFileSync(require("path").join(__dirname, "..", "js/app.js"), "utf8");
+  require("assert").ok(/window\.castVoiceLines\(cs, true, \{ noBi: true \}\)/.test(src2) && /绝不许放进任何角色嘴里/.test(src2) && /window\.castVoiceLines = castVoiceLines;/.test(app2), "同人文声纹样本走公共那一份");
+}

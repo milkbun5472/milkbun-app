@@ -77,6 +77,10 @@ const PHONE_APPS = [{
   //   所以跟日历、论坛一样是 PHONE_LIVE_KEYS——日子取 TA 上一次真打开的那天（刷新或看TA玩时点开）。
   key: "astro",
   zh: "星测"
+}, {
+  // 片刻（她 2026-12-03「跟论坛一样」）：读 x_shua 真数据——他的号、情侣号（含偷拍）、他在别人视频下的话
+  key: "shua",
+  zh: "片刻"
 }];
 const PHONE_LABEL = PHONE_APPS.reduce((o, a) => (o[a.key] = a.zh, o), {});
 // 接真数据的 app：不调模型、不存进 phones，直接读 App 里那份真的。
@@ -87,7 +91,7 @@ const PHONE_LABEL = PHONE_APPS.reduce((o, a) => (o[a.key] = a.zh, o), {});
 // 输出上限：用公共值 MAX_OUT（engine.js；数在 style-presets.js 的 OUT_CEILING）;   // 同 StylePresets.OUT_CEILING；中转会自行 clamp 到模型上限
 // 日历接的是 App 里那份真的（x_calendar 里TA自己的那格 + 带时刻的日程 + TA答应过她的事），
 // 不再另生成一份假的——翻到角色日历上真的写着某一天有事，比生成出来的任何一条都重。
-const PHONE_LIVE_KEYS = ["forum", "music", "calendar", "anon", "timeline", "astro"];
+const PHONE_LIVE_KEYS = ["forum", "music", "calendar", "anon", "timeline", "astro", "shua"];
 // 桌面上那几个【不是 app 的动作格】：点了是干一件事，不是进一个 app。
 // ⚠️名单要有个名字，别在 deskWidget 和两个测试里各写死一个 "refresh"——
 //   v66.18 加「看TA玩」时，那三处正好一处不落地全红了一遍（一层写在三处的现成一例）。
@@ -545,7 +549,7 @@ const phoneRowName = x => {
     .map(k => (typeof x[k] === "string" ? x[k].trim() : "")).filter(Boolean)[0] || "";
 };
 // 名字对名字：去掉空白和标点再比，模型回写时标点常常飘
-const phoneNameNorm = v => String(v == null ? "" : v).replace(/[\s。，、,.!！?？:：;；"'「」『』（）()\[\]【】~～·-]/g, "");
+const phoneNameNorm = v => String(v == null ? "" : v).replace(/[\s。，、,.!！?？:：;；"'「」『』《》〈〉（）()\[\]【】~～·-]/g, "");
 // 明确【不累积】的（当前状态，每次刷新照实重写）——写出来是为了别人来看的时候
 // 知道这不是漏了：
 //   browser.tabs（现在开着哪些）、shopping.cart / shopping.shipping（购物车与在途）、
@@ -670,6 +674,28 @@ function phoneDropEchoes(data, schemaHint) {
 let PHONE_CLOCK_SHIFT = 0;
 function phoneClockShift(ms) { PHONE_CLOCK_SHIFT = Number(ms) || 0; }
 const phoneRowAge = x => x._rt != null ? x._rt : x._ts;
+// ── 每一栏「同一个东西」怎么认（群友 2026-12-07「3 本不同阅读记录的人间失格」，她：「认真过一遍」）──
+// 累积层原来只有名册按名字认，别的都按「名字＋时刻」认：同一个视频、同一篇文章、同一条想买的，
+//   这一轮时间写得不一样（或者换了「看到哪儿」），就又攒一条。这里一栏一栏写清：
+//   · 写在表里的：按这把钥匙认，同一个东西只留一条，新的赢、空栏不抹旧的
+//   · 不写的：真会重复发生的流水（通话记录、订单、外卖单、就诊、相册、剪贴板），照旧按名字＋时刻——同一个人打两次电话本来就是两条
+//   取不出钥匙的行退回原来那把钥匙，宁可多留一条也不吞掉别人
+const _pk = (...vs) => vs.map(v => phoneNameNorm(v)).join("|").replace(/^\|+|\|+$/g, "");
+const _pkAll = x => { if (!x || typeof x !== "object") return ""; const ks = Object.keys(x).filter(k => k[0] !== "_" && PHONE_TIME_FIELDS.indexOf(k) < 0 && typeof x[k] === "string").sort();
+  return ks.map(k => phoneNameNorm(x[k])).filter(Boolean).join("|"); };
+const PHONE_IDENT = {
+  wechat: { chats: x => _pk(x.name), contacts: x => _pk(x.name), moments: x => _pk(x.content), "me.accounts": x => _pk(x.title) },
+  _wechatRest: { moments: x => _pk(x.content), "me.accounts": x => _pk(x.title) },
+  calls: { sms: _pkAll, voicemail: _pkAll },
+  browser: { searches: x => _pk(x.q), private: x => _pk(x.title) },
+  shopping: { wish: x => _pk(x.title), viewed: x => _pk(x.title), shops: x => _pk(x.name || x.shop), gifts: x => _pk(x.title, x.who) },
+  takeout: { shops: x => _pk(x.name || x.shop), wish: x => _pk(x.title) },
+  liked: { items: x => _pk(x.title), mine: x => _pk(x.title) },
+  bili: { items: x => _pk(x.title) },
+  latenight: { items: x => _pk(x.title) },
+  mail: { inbox: x => _pk(x.subject, x.from), sent: x => _pk(x.subject, x.to) },
+  tally: { debts: x => _pk(x.who, x.title), policies: x => _pk(x.who, x.name), statements: x => _pk(x.who, x.text), treasures: x => _pk(x.who, x.title), appraisals: x => _pk(x.q) }
+};
 function phoneGrowList(fresh, old, cap, nowTs, byName) {
   const A = a => Array.isArray(a) ? a : [];
   const now = nowTs || Date.now();
@@ -687,7 +713,8 @@ function phoneGrowList(fresh, old, cap, nowTs, byName) {
     if (shift && i < nFresh && frozen && typeof frozen === "object" && frozen._ts != null && frozen._rt == null) frozen = { ...frozen, _rt: frozen._ts - shift };
     // ⚠️取不出名字的行不能一律记成 "@"——那样它们会全部塌成一条。
     // 认不出名字就退回原来那把钥匙（名字＋时刻），宁可多留一条也不能吞掉别人。
-    const nm = byName ? phoneNameNorm(phoneRowName(frozen)) : "";
+    // byName：true＝按名字认（名册）；函数＝这一栏自己的钥匙（PHONE_IDENT）
+    let nm = ""; try { nm = typeof byName === "function" ? (frozen && typeof frozen === "object" ? byName(frozen) : "") : byName ? phoneNameNorm(phoneRowName(frozen)) : ""; } catch (e) { nm = ""; }
     const k = nm ? ("@" + nm) : phoneRowKey(frozen);
     if (seen[k]) {
       const keep = out[at[k]];
@@ -796,14 +823,25 @@ function phoneApplyChatUpdates(oldData, updates, nowTs) {
   });
   return { chats: chats, hit: hit };
 }
+// 同一本书只许在架上出现一次（群友 2026-12-07「刷出来 3 本不同阅读记录的人间失格」）：
+//   原来书按「书名＋读到哪儿」认人——读到哪儿一变就是另一本；换个架子再写一遍也拦不住。
+//   现在按书名（去掉书名号、标点）认：同一架里新的赢、空栏不抹旧值；跨架只留排在前面的那一本
+function phoneDedupeBooks(shelves) {
+  const seen = {};
+  return (Array.isArray(shelves) ? shelves : []).map(sh => {
+    if (!sh || !Array.isArray(sh.books)) return sh;
+    const books = sh.books.filter(b => { const k = phoneNameNorm(b && (b.title || b.name)); if (!k) return true; if (seen[k]) return false; seen[k] = 1; return true; });
+    return books.length === sh.books.length ? sh : { ...sh, books };
+  });
+}
 function phoneMergeShelves(oldData, newData, nowTs) {
   const A = a => Array.isArray(a) ? a : [];
   const oldSh = A(oldData && oldData.shelves), newSh = A(newData && newData.shelves);
-  if (!oldSh.length) return newData;
+  if (!oldSh.length) return newData && Array.isArray(newData.shelves) ? { ...newData, shelves: phoneDedupeBooks(newData.shelves) } : newData;
   // 例行刷新那一路：模型只回 updates，架子和书目一本不动
   if (Array.isArray(newData && newData.updates)) {
     const r = phoneApplyBookUpdates(oldData, newData.updates, nowTs);
-    return { ...oldData, ...(newData.archive ? { archive: newData.archive } : {}), shelves: r.shelves, _lastUpd: r.hit ? nowTs : (oldData && oldData._lastUpd) || 0 };
+    return { ...oldData, ...(newData.archive ? { archive: newData.archive } : {}), shelves: phoneDedupeBooks(r.shelves), _lastUpd: r.hit ? nowTs : (oldData && oldData._lastUpd) || 0 };
   }
   const byName = {};
   newSh.forEach(sh => { if (sh && sh.name) byName[String(sh.name)] = sh });
@@ -813,10 +851,10 @@ function phoneMergeShelves(oldData, newData, nowTs) {
     if (!sh || !sh.name) return;
     const n = byName[String(sh.name)];
     used[String(sh.name)] = 1;
-    out.push({ ...sh, books: phoneGrowList(n && n.books, sh.books, PHONE_BOOK_CAP, nowTs) });
+    out.push({ ...sh, books: phoneGrowList(n && n.books, sh.books, PHONE_BOOK_CAP, nowTs, true) });
   });
   newSh.forEach(sh => { if (sh && sh.name && !used[String(sh.name)]) out.push(sh) });
-  return { ...newData, shelves: out.slice(0, PHONE_SHELF_CAP) };
+  return { ...newData, shelves: phoneDedupeBooks(out).slice(0, PHONE_SHELF_CAP) };
 }
 // ── 相册单开一路：回收站会过期、五类要留住、同一张照片别攒两份 ──
 // 相册的「最近删除」是个回收站，不是相簿：iOS 里 30 天就自动清空。
@@ -930,7 +968,7 @@ function phoneGrowMerge(appKey, oldData, newData, nowTs) {
     // 便签：写下的就不改了（她 2026-11-24 选 A「写得挺好的一刷新都变了」）——同名的留旧的那份，这一轮只往上加新的；
     //   不收他的 retired，满了按上限把最旧的挤出去
     const _noteLock = appKey === "notes" && field === "items";
-    let list = _noteLock ? phoneGrowList(old, fresh, conf[field], now, true) : phoneGrowList(fresh, old, conf[field], now, !!(roster && roster[field]));
+    let list = _noteLock ? phoneGrowList(old, fresh, conf[field], now, true) : phoneGrowList(fresh, old, conf[field], now, (roster && roster[field]) ? true : ((PHONE_IDENT[appKey] || {})[field] || false));
     // 墓碑：模型显式说这几个已经不在名单上了
     const gone = _noteLock ? [] : (Array.isArray(retired[field]) ? retired[field] : []).map(phoneNameNorm).filter(Boolean);
     if (gone.length) list = list.filter(x => gone.indexOf(phoneNameNorm(phoneRowName(x))) < 0);
@@ -1011,12 +1049,28 @@ function phoneWatchDraftBlock(appKey, known, nowTs) {
     + "你这一轮写的别的东西要和它们对得上（同一件东西别再写一遍）。";
 }
 // 存进去的那一份：新生成的 + 沿用的身份 + 并进来的日志 + TA自己刷出来的那几行
+// 一轮里自己写重了（♻️ 那些每次照实重写的栏也一样：开着的标签页、购物车、歌单、日程……）：
+//   两行连时刻在内一个字不差（标点、空白不算），就只留第一行——时刻不同的流水（同一个人打了两次）不碰。只看这一层和下一层的数组，不碰有自己规矩的相册、剪贴板
+function phoneDropSameRows(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return data;
+  const dedupe = arr => { const seen = {}; let cut = false;
+    const out = arr.filter(x => { if (!x || typeof x !== "object" || Array.isArray(x)) return true; const k = Object.keys(x).filter(k2 => k2[0] !== "_" && typeof x[k2] === "string").sort().map(k2 => phoneNameNorm(x[k2])).join("|") + "#" + Object.keys(x).filter(k2 => k2[0] !== "_" && x[k2] && typeof x[k2] === "object").map(k2 => JSON.stringify(x[k2])).join("");
+      if (!k || k === "#") return true; if (seen[k]) { cut = true; return false; } seen[k] = 1; return true; });
+    return cut ? out : arr; };
+  let out = data;
+  Object.keys(data).forEach(k => { const v = data[k];
+    if (Array.isArray(v)) { const d = dedupe(v); if (d !== v) out = out === data ? { ...data, [k]: d } : Object.assign(out, { [k]: d }); }
+    else if (v && typeof v === "object" && k[0] !== "_") { let inner = v; Object.keys(v).forEach(k2 => { if (Array.isArray(v[k2])) { const d = dedupe(v[k2]); if (d !== v[k2]) inner = inner === v ? { ...v, [k2]: d } : Object.assign(inner, { [k2]: d }); } });
+      if (inner !== v) out = out === data ? { ...data, [k]: inner } : Object.assign(out, { [k]: inner }); } });
+  return out;
+}
 function phoneMergeSaved(appKey, oldData, newData, nowTs) {
   // 顺序：🔒 硬钉死盖回来 → 🌱 缓慢演化收口 → 📚 日志并进来 → 走乙留住TA做过的。
   // 剩下没登记的一律 ♻️ 照实重写。
   // ⚠️走乙排在最后：它要盖的正是 ♻️ 那一步的结果，排在前面会被随后的重写抹掉。
-  return phoneWatchKeep(appKey, oldData, phoneGrowMerge(appKey, oldData,
+  const merged = phoneWatchKeep(appKey, oldData, phoneGrowMerge(appKey, oldData,
     phoneEvolveMerge(appKey, oldData, phoneKeepIdentity(appKey, oldData, newData)), nowTs), nowTs);
+  return appKey === "album" || appKey === "clipboard" ? merged : phoneDropSameRows(merged);
 }
 // 名册发回去。跟 phoneSelfAvoidBlock 说的是相反的话：
 // 日志那些「别再写一遍」，名册这些「还在的请照抄回来」。
@@ -1308,6 +1362,7 @@ function PGlyph({
     tally: [P("M5 3.2h14v17.6H5z"), P("M9 3.2v17.6"), P("M12 7.6h4.2M12 11.6h4.2M12 15.6h2.6"), P("M6.4 8.6l1.2 1.2 1.4-2.2")],
     anon: [P("M4 5.2h16v11.2H9l-5 4z"), P("M8.2 9.2h7.6M8.2 12.4h4.8"), P("M18.4 3.2l.5 1.1 1.1.5-1.1.5-.5 1.1-.5-1.1-1.1-.5 1.1-.5z")],
     mail: [R(2.6, 5, 18.8, 14, 2.6), P("M2.6 7.2l9.4 6.4 9.4-6.4")],
+    shua: [R(5, 2.5, 14, 19, 3), h("polygon", { points: "10,8.5 15.5,12 10,15.5", fill: color, stroke: "none" })],
     astro: [C(12, 12, 8.5), P("M12 5.5l1.3 3.9 4.1.1-3.3 2.4 1.2 3.9L12 13.5l-3.3 2.3 1.2-3.9-3.3-2.4 4.1-.1z")],
     settings: [C(12, 6, 2), C(12, 18, 2), C(6, 12, 2), P("M3 6h7M14 6h7M3 18h7M14 18h7M3 12h1M8 12h13")]
   };
@@ -1725,7 +1780,7 @@ function phoneProbeSpec(key, char, rel, actualWechat, avoidLines, known, money, 
           + characterText(char, "朋友圈签名 signature 换得勤不勤照他这个人来：有的人心情一变就换、一天能换好几回，有的人一句挂好几年都不动；照他的性子决定这一轮写不写新的，不写就是照旧。")
           + "\n"
           + wxChatList + relHint + wxMissingLine + wxMomentRule)
-        : ("推演此刻「" + char.name + "」完整的微信。下面先给你 TA 手机里【真实已有、不可改写】的聊天摘要；你要避开其中已有会话名与原话，另外生成正好 5 个互不相同的新会话（私聊与群聊混合，至少各 2 个）。\n" + (actualWechat || "目前没有可用的真实聊天。") + "\n" + relHint + wxFreshMust + wxMomentRule) + "chats 每个会话给名字、private/group 类型、最后一条、时间及最近 8-12 条有来有回的对话，不要只给三两句。contacts 正好 5 个，不含用户本人：必须是与 TA 真有关系的人，含 TA 给对方的微信备注 remark 和一段具体、有个人态度的关系简介 intro。userContact 单独写【用户本人】：name 就用上面告诉你的那个用户名字，remark 必须是 TA 真会给对方起的微信备注，intro 必须写 TA 对对方的具体认识、情感和私下评价，不能写「以主聊天为准」之类占位话。moments 正好 3 条，作者从 contacts 里选；每条给点赞名单和评论，且 comments 中必须有一条来自「" + char.name + "」本人的自然评论。me 写 TA 自己给自己取的 wechatName（不是角色本名照抄，要像 TA 真会使用的微信昵称、符合 TA 的取名风格）、wechatId 和本轮新生成的朋友圈 signature；、以及 TA 朋友圈封面长什么样 cover（**一句画面描述**，不是图片：写清是什么画面、什么色调、为什么是这张，要能一眼看出是 TA 挑的，换个人就不成立）；并给最近看过的 3 篇公众号文章：标题、公众号、时间、较完整的文章摘要和 TA 看完的真实感想。所有内容贴合人物关系、近况和声纹，避免客服腔与泛泛而谈。",
+        : ("推演此刻「" + char.name + "」完整的微信。下面先给你 TA 手机里【真实已有、不可改写】的聊天摘要；你要避开其中已有会话名与原话，另外生成正好 5 个互不相同的新会话（私聊与群聊混合，至少各 2 个）。" + (char.remark && char.remark !== char.name ? "「" + char.remark + "」是用户手机里给 TA 存的备注，只在用户那边；TA 自己的微信名、别人在群里 @ TA、叫 TA，用的是 TA 自己的名字和别人对 TA 的叫法。" : "") + "\n" + (actualWechat || "目前没有可用的真实聊天。") + "\n" + relHint + wxFreshMust + wxMomentRule) + "chats 每个会话给名字、private/group 类型、最后一条、时间及最近 8-12 条有来有回的对话，不要只给三两句。contacts 正好 5 个，不含用户本人：必须是与 TA 真有关系的人，含 TA 给对方的微信备注 remark 和一段具体、有个人态度的关系简介 intro。userContact 单独写【用户本人】：name 就用上面告诉你的那个用户名字，remark 必须是 TA 真会给对方起的微信备注，intro 必须写 TA 对对方的具体认识、情感和私下评价，不能写「以主聊天为准」之类占位话。moments 正好 3 条，作者从 contacts 里选；每条给点赞名单和评论，且 comments 中必须有一条来自「" + char.name + "」本人的自然评论。me 写 TA 自己给自己取的 wechatName（不是角色本名照抄，要像 TA 真会使用的微信昵称、符合 TA 的取名风格）、wechatId 和本轮新生成的朋友圈 signature；、以及 TA 朋友圈封面长什么样 cover（**一句画面描述**，不是图片：写清是什么画面、什么色调、为什么是这张，要能一眼看出是 TA 挑的，换个人就不成立）；并给最近看过的 3 篇公众号文章：标题、公众号、时间、较完整的文章摘要和 TA 看完的真实感想。所有内容贴合人物关系、近况和声纹，避免客服腔与泛泛而谈。",
       schemaHint: wxUpdOnly
         ? (wxMissing.length ? "{\"newChats\":[{\"type\":\"private\",\"name\":\"关系网里那个人的名字\",\"remark\":\"TA给对方的微信备注\",\"intro\":\"TA对对方的看法\",\"last\":\"最后一条\",\"time\":\"14:20\",\"messages\":[{\"from\":\"说话人\",\"text\":\"内容\"}]}]," : "{") + "\"updates\":[{\"name\":\"从名单里原样照抄的会话名\",\"messages\":[{\"from\":\"说话人\",\"text\":\"新说的话\"}],\"last\":\"最后一条\",\"time\":\"14:20\"}],\"moments\":[{\"author\":\"联系人\",\"time\":\"2小时前\",\"content\":\"朋友圈正文\",\"likes\":[\"姓名\"],\"comments\":[{\"from\":\"姓名\",\"text\":\"评论\"}]}],\"me\":{\"signature\":\"要换才写，不换就别写这一格\",\"cover\":\"同上\",\"accounts\":[{\"title\":\"这几天新看的文章标题\",\"source\":\"公众号\",\"time\":\"昨晚\",\"summary\":\"较完整文章摘要\",\"thought\":\"TA的感想\"}]}}"
         : "{\"chats\":[{\"type\":\"private或group\",\"name\":\"会话名\",\"last\":\"最后一条\",\"time\":\"14:20\",\"messages\":[{\"from\":\"说话人\",\"text\":\"内容\"}]}],\"userContact\":{\"name\":\"用户本人的名字\",\"remark\":\"TA给用户的微信备注\",\"intro\":\"TA对用户具体而私人的感想\"},\"contacts\":[{\"name\":\"本名\",\"remark\":\"TA的备注\",\"intro\":\"关系与感想\"}],\"moments\":[{\"author\":\"联系人\",\"time\":\"2小时前\",\"content\":\"朋友圈正文\",\"likes\":[\"姓名\"],\"comments\":[{\"from\":\"姓名\",\"text\":\"评论\"}]}],\"me\":{\"wechatName\":\"TA的微信昵称\",\"wechatId\":\"微信号\",\"signature\":\"本轮生成的朋友圈签名\",\"cover\":\"朋友圈封面的一句画面描述\",\"accounts\":[{\"title\":\"文章标题\",\"source\":\"公众号\",\"time\":\"昨晚\",\"summary\":\"较完整文章摘要\",\"thought\":\"TA的感想\"}]}}"
@@ -1809,8 +1864,8 @@ function phoneProbeSpec(key, char, rel, actualWechat, avoidLines, known, money, 
       schemaHint: characterText(char, "{\"account\":{\"name\":\"平台昵称\",\"uid\":\"1043827\",\"member\":\"会员等级的叫法\",\"style\":\"一句购物风格\",\"monthSpend\":3260.5,\"monthOrders\":8,\"points\":18420,\"persona\":\"一句购物性格\"},\"shipping\":[{\"status\":\"派送中\",\"eta\":\"今日 18:00 前\",\"shop\":\"店铺\",\"title\":\"商品全名\",\"progress\":78,\"carrier\":\"快递\",\"tail\":\"9042\",\"amount\":340}],\"cart\":[{\"shop\":\"店铺\",\"title\":\"商品\",\"spec\":\"规格\",\"price\":680,\"was\":880,\"promo\":\"跨店满减\",\"qty\":1}],\"wish\":[{\"title\":\"商品\",\"shop\":\"店铺\",\"price\":560,\"why\":\"想要它、又还没下手的原因\"}],\"orders\":[{\"id\":\"这一单的编号，同一单永远不变\",\"shop\":\"店铺\",\"status\":\"已收货\",\"time\":\"8月28日 14:15\",\"title\":\"订单标题\",\"items\":[{\"name\":\"商品\",\"spec\":\"规格\",\"qty\":2,\"price\":48}],\"ship\":0,\"paid\":128,\"tags\":[\"食品特产\",\"微信支付\"],\"review\":\"收货一句\",\"reason\":\"下单理由\",\"addr\":\"送到哪\"}],\"habit\":{\"budget\":\"...\",\"buys\":\"...\",\"avoids\":\"...\",\"how\":\"...\"},\"shops\":[{\"name\":\"店铺\",\"cat\":\"品类\",\"why\":\"为什么是这家\"}],\"coupons\":[{\"rule\":\"满300减50\",\"name\":\"券名\",\"scope\":\"哪儿可用\",\"until\":\"8月31日\"}],\"viewed\":[{\"title\":\"商品\",\"shop\":\"店铺\",\"price\":680,\"time\":\"今天 21:15\",\"why\":\"为什么看了没买\"}],\"addrs\":[{\"label\":\"王府侧门\",\"tail\":\"4819\",\"detail\":\"详细地址与备注\",\"isDefault\":true}],\"gifts\":[{\"who\":\"给谁\",\"title\":\"东西\",\"note\":\"一句备注\"}],\"monthNote\":\"一段\",\"tail\":\"最后一句念叨\",\"retired\":{\"wish\":[\"买到手或不想要了的\"],\"shops\":[\"已经不去了的那家\"]}}")
     },
     album: {
-      instruction: "推演「" + char.name + "」手机相册里正好 25 张互不重复的照片。时间跨度要自然；date 必须写真实完整日期 YYYY-MM-DD HH:mm，必须带年份，禁止写周三、周五、昨天、最近等相对日期。每张分进且只分进五类之一：回忆(memory)、个人收藏(favorite)、最近保存(saved)、私密(private)、最近删除(deleted)，每类至少 4 张、不必平均。memory 是 TA 真正会反复翻看的重要瞬间，不是普通随手拍。caption 是很短的照片标题；desc 要具体写照片真正拍到了什么（人物、地点、构图、光线和细节），不能只写抽象心情；thought 单独写 TA 看到这张照片时真实、私人的想法。类别与内容要合理：私密不等于一律色情，最近删除也要写为什么舍不得或为什么删。",
-      schemaHint: "{\"items\":[{\"id\":\"p01\",\"caption\":\"很短的标题\",\"date\":\"2026-08-28 18:42\",\"category\":\"memory或favorite或saved或private或deleted\",\"desc\":\"照片实际画面描述\",\"thought\":\"TA对此的私人想法\"}]}"
+      instruction: "推演「" + char.name + "」手机相册里正好 25 张互不重复的照片。时间跨度要自然；date 必须写真实完整日期 YYYY-MM-DD HH:mm，必须带年份，禁止写周三、周五、昨天、最近等相对日期。每张分进且只分进五类之一：回忆(memory)、个人收藏(favorite)、最近保存(saved)、私密(private)、最近删除(deleted)，每类至少 4 张、不必平均。memory 是 TA 真正会反复翻看的重要瞬间，不是普通随手拍。caption 是很短的照片标题；desc 要具体写照片真正拍到了什么（人物、地点、构图、光线和细节），不能只写抽象心情；thought 单独写 TA 看到这张照片时真实、私人的想法。类别与内容要合理：私密不等于一律色情，最近删除也要写为什么舍不得或为什么删。" + "\nwho：这张照片里拍的是谁——「他」（他自己，自拍或者别人给他拍的）、「她」（拍的是用户）、「两个人」（合照）、「没有人」（风景、东西、吃的、只拍到一只手一截袖子这种不露脸的局部）。照实写，App 画这张照片时照它决定用谁的脸。",
+      schemaHint: "{\"items\":[{\"id\":\"p01\",\"caption\":\"很短的标题\",\"date\":\"2026-08-28 18:42\",\"category\":\"memory或favorite或saved或private或deleted\",\"desc\":\"照片实际画面描述\",\"who\":\"他或她或两个人或没有人\",\"thought\":\"TA对此的私人想法\"}]}"
     },
     reading: {
       instruction: bookUpdOnly
@@ -2026,4 +2081,4 @@ if (typeof window !== "undefined") window.PhoneKit = {
   resetApp: phoneResetApp, archDropApp: phoneArchDropApp, resetStored: phoneResetStored,
   langBlock: phoneLangBlock, LANG_MODES: PHONE_LANG_MODES, LANG_ZH: PHONE_LANG_ZH
 };
-if (typeof module === "object" && module.exports) module.exports = { phoneResetStored, phoneResetApp, phoneArchDropApp, PHONE_LANG_MODES, PHONE_LANG_ZH, phoneLangBlock, PHONE_ACTION_WIDGETS, phoneTa, charTa, phoneProbeSpec, phoneOwnOnlyBlock, phoneKeptLine, phoneNameKeys, phoneSamePerson, phoneDropDupWechat, phoneDropEchoes, phoneGrowList, phoneClockShift, phoneChatWhen, phoneVisitHint, phoneGateVisits, phonePhotoSig, PHONE_VISIT_GAP_DAYS, phoneMergeShelves, phoneApplyBookUpdates, phoneGrowMerge, PHONE_RETIRE, PHONE_GROW, PHONE_WATCH_KEEP, PHONE_WATCH_KEEP_DAYS, phoneWatchKeep, phoneWatchDraftBlock, phoneMergeSaved, WATCH_BUY_APPS };
+if (typeof module === "object" && module.exports) module.exports = { phoneResetStored, phoneResetApp, phoneArchDropApp, PHONE_LANG_MODES, PHONE_LANG_ZH, phoneLangBlock, PHONE_ACTION_WIDGETS, phoneTa, charTa, phoneProbeSpec, phoneOwnOnlyBlock, phoneKeptLine, phoneNameKeys, phoneSamePerson, phoneDropDupWechat, phoneDropEchoes, phoneGrowList, phoneClockShift, phoneChatWhen, phoneVisitHint, phoneGateVisits, phonePhotoSig, PHONE_VISIT_GAP_DAYS, phoneMergeShelves, phoneDedupeBooks, PHONE_IDENT, phoneDropSameRows, phoneApplyBookUpdates, phoneGrowMerge, PHONE_RETIRE, PHONE_GROW, PHONE_WATCH_KEEP, PHONE_WATCH_KEEP_DAYS, phoneWatchKeep, phoneWatchDraftBlock, phoneMergeSaved, WATCH_BUY_APPS };

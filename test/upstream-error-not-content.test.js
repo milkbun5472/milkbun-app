@@ -69,7 +69,9 @@ test("失败时要报清楚这一次到底发了多大、等了多久", () => {
   const callDiag = new Function(seg2 + "\nreturn callDiag;")();
   const fast = callDiag("gemini-2.5-flash", 15200, 5900, Date.now() - 800);
   assert.match(fast, /gemini-2\.5-flash/);
-  assert.match(fast, /提示词约 15k 字/);
+  // 发了多少字照样报，但挪到最后、写明只是参考（群友 2026-12-02 看成了「提示词超了」）
+  assert.match(fast, /这一轮发了约 15k 字（只是列给你看，不是报错原因）/);
+  assert.ok(fast.indexOf("等了") < fast.indexOf("这一轮发了"), "先说等了几秒、怎么回事，字数放最后");
   assert.match(fast, /输出上限 5900 tok/);
   assert.match(fast, /上游直接打回来了/, "秒失败要判成打回，不是超时");
   const slow = callDiag("gemini-2.5-flash", 15200, 5900, Date.now() - 47000);

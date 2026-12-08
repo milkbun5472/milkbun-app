@@ -5,7 +5,8 @@ const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
 
 test("段界记号只在带 marks 的诊断调用里出现，真实发送那条路不变", () => {
   assert.ok(/const BUNDLE_SEC_MARK = "\\u2063"/.test(eng));
-  assert.ok(eng.includes('if (!(opts && opts.marks)) return _uniq.join("\\n\\n");'), "不带 marks 时不该动拼法");
+  // 2026-12-08 起顺手记下「这份 bundle 是谁的」（双语自动挂），拼法本身一个字没动
+  assert.ok(eng.includes('if (!(opts && opts.marks)) { const _out = _uniq.join("\\n\\n");'), "不带 marks 时不该动拼法");
   assert.ok(app.includes("buildBundle(gated, { marks: true })"));
   // 送出去那两处不许带 marks
   assert.strictEqual((app.match(/buildBundle\(gated\)/g) || []).length, 2);

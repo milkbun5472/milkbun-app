@@ -10,7 +10,7 @@ test("头像双击接到 onPatSelf", () => {
   assert.match(a, /onPatSelf: \(\) => patGroupSelf\(activeGroup\.id\)/);
 });
 test("消息带 patSelf、后缀用 myPatSig，模型那边写成拍她自己", () => {
-  assert.match(a, /kind: "pat", patSelf: true, content: "你拍了拍自己" \+ \(char\.myPatSig/);
+  assert.match(a, /kind: "pat", patSelf: true, content: "你" \+ patVerbOf\(char\) \+ "自己" \+ \(char\.myPatSig/);
   assert.match(a, /m\.kind === "pat" && m\.patSelf \? "【对方（之前）用微信「拍一拍」拍了拍【她自己】/);
   assert.match(a, /m\.kind === "pat" && m\.patSelf\n\s*\? "【" \+ userName\(profile\) \+ " 用「拍一拍」拍了拍自己/);
 });

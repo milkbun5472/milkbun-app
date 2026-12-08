@@ -18,9 +18,9 @@ const VARIANTS = {
   "液态玻璃": { clear: `background:rgba(255,255,255,.03) !important;${BLUR(2.5)};box-shadow:${RIM()} !important;border:none !important`,
     blue: `background:linear-gradient(180deg,rgba(90,160,255,.44),rgba(40,120,250,.52)) !important;${BLUR(2.5, 1.6, 1.04)};box-shadow:inset 0 1px 1px rgba(255,255,255,.55) !important;border:none !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,50,150,.3) !important`,
     tailMe: "rgba(40,120,250,.52)", tailTa: "rgba(255,255,255,.32)", off: "-7.6px" },
-  "晴空玻璃": { clear: `background:rgba(255,255,255,.80) !important;${BLUR(6, 1.4, 1.03)};box-shadow:inset 0 1px 1px #fff,0 0 0 .6px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.05) !important;border:none !important`,
-    blue: `background:linear-gradient(180deg,rgba(60,160,255,.94),rgba(24,132,255,.94)) !important;${BLUR(6, 1.4, 1.03)};box-shadow:inset 0 1px 1px rgba(255,255,255,.45) !important;border:none !important;color:#fff !important;text-shadow:none !important`,
-    tailMe: "rgba(24,132,255,.94)", tailTa: "rgba(255,255,255,.80)", off: "-7px", tailBlur: true },
+  "晴空玻璃": { clear: `background:rgba(255,255,255,.42) !important;${BLUR(3, 1.5, 1.05)};box-shadow:inset 0 1px 1px #fff,0 0 0 .6px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.05) !important;border:none !important`,
+    blue: `background:linear-gradient(180deg,rgba(60,160,255,.70),rgba(24,132,255,.74)) !important;${BLUR(3, 1.5, 1.05)};box-shadow:inset 0 1px 1px rgba(255,255,255,.45) !important;border:none !important;color:#fff !important;text-shadow:none !important`,
+    tailMe: "rgba(24,132,255,.74)", tailTa: "rgba(255,255,255,.42)", off: "-7px", tailBlur: true, tailEdge: true },
 };
 const G_BTN = `background:rgba(255,255,255,.55) !important;${BLUR(14, 1.8, 1.05)};box-shadow:${RIM()},0 3px 10px rgba(0,0,0,.10) !important;border:none !important`;
 const G_PANEL = `background:rgba(255,255,255,.62) !important;${BLUR(20, 1.8, 1.04)};box-shadow:${RIM()},0 8px 26px rgba(0,0,0,.12) !important;border:none !important`;
@@ -37,8 +37,10 @@ const I_SEND = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><cir
 const I_PIC = ICON(`<rect x='3.5' y='5.5' width='17' height='13' rx='2.5'/><circle cx='9' cy='10' r='1.6'/><path d='M4 17 L9.5 12.5 L13 15.5 L15.5 13.5 L20 17.5'/>`);
 const I_HINT = ICON(`<path d='M12 4 L13.6 10.4 L20 12 L13.6 13.6 L12 20 L10.4 13.6 L4 12 L10.4 10.4Z'/>`);
 
-const TAIL = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 18'><path d='M0 4 C0.4 10 2.8 14.6 8 17.6 C8 17.9 7.8 18 7.4 18 H0 Z'/></svg>`;
-const TAIL_L = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 18'><path d='M8 4 C7.6 10 5.2 14.6 0 17.6 C0 17.9 .2 18 .6 18 H8 Z'/></svg>`;
+const TAIL = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M26 0 C 26 9 22 13 17.5 15 C 15 16.2 14.5 20 15.4 23 C 15.8 24.4 16.4 25.3 16.8 25.8 C 11.5 25.6 6 22 0.5 18 L0 18 L0 0 Z'/></svg>`;
+const TAIL_L = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M0 0 C 0 9 4 13 8.5 15 C 11 16.2 11.5 20 10.6 23 C 10.2 24.4 9.6 25.3 9.2 25.8 C 14.5 25.6 20 22 25.5 18 L26 18 L26 0 Z'/></svg>`;
+const TAIL_EDGE = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M26 0 C 26 9 22 13 17.5 15 C 15 16.2 14.5 20 15.4 23 C 15.8 24.4 16.4 25.3 16.8 25.8 C 11.5 25.6 6 22 0.5 18' fill='none' stroke='rgba(0,0,0,.13)' stroke-width='.7'/></svg>`;
+const TAIL_EDGE_L = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M0 0 C 0 9 4 13 8.5 15 C 11 16.2 11.5 20 10.6 23 C 10.2 24.4 9.6 25.3 9.2 25.8 C 14.5 25.6 20 22 25.5 18' fill='none' stroke='rgba(0,0,0,.13)' stroke-width='.7'/></svg>`;
 const bubble = { myBg: "rgba(40,120,250,.48)", myText: "#fff", myBorder: "none", charBg: "rgba(255,255,255,.03)", charText: C.ink, charBorder: "none", radius: 18, shadow: "none", myAlpha: 100, charAlpha: 100 };
 const layout = { bubble: "bubble", avatar: "all", name: false, gap: "normal", time: "show" };
 const CIRC = (w) => `width:${w}px !important;min-width:${w}px !important;height:${w}px !important;border-radius:50% !important;padding:0 !important;font-size:0 !important;color:transparent !important`;
@@ -84,14 +86,16 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="bubble"][data-kind="text"][data-me="1"]{${G_BLUE}}
 [data-wk="bubble"][data-kind="text"][data-me="0"]{${G_CLEAR};color:${C.ink} !important}
 [data-wk="bubble"][data-kind="text"]::before,[data-wk="bubble"][data-kind="text"]::after{content:none !important}
-/* 一串的最后一条带小尾巴（照 iMessage；她 2026-11-30：「尾巴拼的好敷衍」）：
-   尾巴那一侧的下角改成直角，尾巴只长在气泡【外面】那一条窄缝里——从侧边往下鼓出去、尖落在底线上，
-   跟气泡不重叠（半透明的两层叠在一起会深一块），侧边和底边都是一条线接过去，看不出拼缝 */
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="1"]{border-bottom-right-radius:0 !important}
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]{border-bottom-left-radius:0 !important}
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"]::after{content:"" !important;position:absolute !important;bottom:0 !important;width:8px !important;height:18px !important;pointer-events:none !important;border:none !important;box-shadow:none !important;transform:none !important;${V.tailBlur ? BLUR(2.5, 1.6, 1.04) : "-webkit-backdrop-filter:none !important;backdrop-filter:none !important"}}
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="1"]::after{right:${V.off} !important;left:auto !important;background:${V.tailMe} !important;-webkit-mask:${svg(TAIL)} center/100% 100% no-repeat !important;mask:${svg(TAIL)} center/100% 100% no-repeat !important}
-[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]::after{left:${V.off} !important;right:auto !important;background:${V.tailTa} !important;-webkit-mask:${svg(TAIL_L)} center/100% 100% no-repeat !important;mask:${svg(TAIL_L)} center/100% 100% no-repeat !important}
+/* 一串的最后一条带小尾巴（照 iOS 原样描）。她 2026-12-03：「气泡连接尾巴那里有点突兀看得见」——
+   原来尾巴是另一层玻璃拼上去的，两层半透明各糊各的，接缝一定看得见。
+   现在尾巴就是气泡自己：气泡往下多长 8px，用遮罩剪出「圆角身子 + 尾巴」一整块轮廓，只有一层玻璃，没有缝。
+   遮罩会裁掉外面那圈细边（box-shadow），晴空的浅边改画在气泡里面（inset 圈 + 底线 + 另一角的弧 + 尾巴外沿） */
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"]{padding-bottom:18px !important;border-bottom-left-radius:0 !important;border-bottom-right-radius:0 !important}
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"]::after{content:none !important}
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="1"]{-webkit-mask:linear-gradient(#000 0 0) 0 0/100% calc(100% - 26px) no-repeat,linear-gradient(#000 0 0) 18px calc(100% - 8px)/calc(100% - 44px) 18px no-repeat,radial-gradient(circle at 100% 0,#000 17.6px,transparent 18px) 0 calc(100% - 8px)/18px 18px no-repeat,${svg(TAIL)} 100% 100%/26px 26px no-repeat !important;mask:linear-gradient(#000 0 0) 0 0/100% calc(100% - 26px) no-repeat,linear-gradient(#000 0 0) 18px calc(100% - 8px)/calc(100% - 44px) 18px no-repeat,radial-gradient(circle at 100% 0,#000 17.6px,transparent 18px) 0 calc(100% - 8px)/18px 18px no-repeat,${svg(TAIL)} 100% 100%/26px 26px no-repeat !important}
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]{-webkit-mask:linear-gradient(#000 0 0) 0 0/100% calc(100% - 26px) no-repeat,linear-gradient(#000 0 0) 26px calc(100% - 8px)/calc(100% - 44px) 18px no-repeat,radial-gradient(circle at 0 0,#000 17.6px,transparent 18px) 100% calc(100% - 8px)/18px 18px no-repeat,${svg(TAIL_L)} 0 100%/26px 26px no-repeat !important;mask:linear-gradient(#000 0 0) 0 0/100% calc(100% - 26px) no-repeat,linear-gradient(#000 0 0) 26px calc(100% - 8px)/calc(100% - 44px) 18px no-repeat,radial-gradient(circle at 0 0,#000 17.6px,transparent 18px) 100% calc(100% - 8px)/18px 18px no-repeat,${svg(TAIL_L)} 0 100%/26px 26px no-repeat !important}
+${V.tailEdge ? `[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"][data-me="0"]{box-shadow:inset 0 0 0 .7px rgba(0,0,0,.13),inset 0 1px 1px #fff !important;background:${svg(TAIL_EDGE_L)} 0 100%/26px 26px no-repeat,linear-gradient(rgba(0,0,0,.13),rgba(0,0,0,.13)) 26px calc(100% - 8px)/calc(100% - 44px) .7px no-repeat,radial-gradient(circle at 0 0,transparent 17.3px,rgba(0,0,0,.13) 17.4px,rgba(0,0,0,.13) 18px,transparent 18.2px) 100% calc(100% - 8px)/18px 18px no-repeat,rgba(255,255,255,.42) !important}
+[data-wk="msg"]:not([data-last="0"]) [data-wk="bubble"][data-kind="text"]::before{content:none !important}` : ""}
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:2px solid rgba(255,255,255,.7) !important;padding-left:8px !important;opacity:.8 !important}
 [data-wk="translatebody"]{border-top:1px solid rgba(255,255,255,.4) !important}
 [data-wk="translatebutton"]{border-radius:6px !important}
@@ -134,22 +138,21 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 /* ───── 卡片：都是亮玻璃，圆角跟气泡一样大 ───── */
 [data-wk="transfercard"],[data-wk="photocard"],[data-wk="wxcard"],[data-wk="geocard"] > [data-wk="card"],[data-wk="namecard"],[data-part="offlog"],[data-wk="callpill"] > [data-wk="block"],[data-wk="rpcard"]{${G_PANEL};border-radius:22px !important;overflow:hidden !important}
 [data-wk="transfercard"] *,[data-wk="namecard"] *,[data-part="offlog"] *,[data-wk="geocard"] *,[data-wk="callpill"] *,[data-wk="photocard"] *,[data-wk="wxcard"] *{color:${C.ink} !important;border-color:rgba(60,60,67,.14) !important}
-[data-wk="transferamount"],[data-wk="transfercur"]{color:${C.blue} !important}
+[data-wk="transferamount"],[data-wk="transfercur"]{color:${C.ink} !important}
 [data-wk="transfernotch"]{display:none !important}
 [data-wk="transferfoot"]{background:transparent !important}
 [data-wk="transferbtn"]{border-radius:16px !important}
-[data-wk="transferbtn"][data-part="take"]{background:${C.blue} !important;color:#fff !important;border:none !important}
+[data-wk="transferbtn"][data-part="take"]{${G_BTN};color:${C.ink} !important;font-weight:600 !important}
 [data-wk="transferbtn"][data-part="back"]{${G_BTN}}
 [data-wk="transfercard"][data-status="returned"]{opacity:.55 !important}
-[data-wk="rpcard"]{${G_BLUE};border-radius:22px !important}
-[data-wk="rpcard"] *{color:#fff !important}
+[data-wk="rpcard"] *{color:${C.ink} !important}
 [data-wk="rpflap"],[data-wk="rpseal"],[data-wk="rpcorner"]{display:none !important}
 [data-wk="rpcard"][data-status="done"]{opacity:.55 !important}
 [data-wk="rpenvelope"]{${G_PANEL};border-radius:28px !important}
 [data-wk="rpenvelope"] *{color:${C.ink} !important}
-[data-wk="rpopenbtn"]{background:${C.blue} !important;border:none !important;box-shadow:0 6px 18px rgba(10,132,255,.4) !important}
-[data-wk="rpopenbtn"] *{color:#fff !important}
-[data-wk="rpamount"]{color:${C.blue} !important}
+[data-wk="rpopenbtn"]{${G_BTN}}
+[data-wk="rpopenbtn"] *{color:${C.ink} !important}
+[data-wk="rpamount"]{color:${C.ink} !important}
 [data-wk="photoface"]{border-radius:16px !important;background:rgba(255,255,255,.4) !important;border:none !important}
 [data-wk="voice"][data-me]{${G_CLEAR};border-radius:22px !important}
 [data-wk="voice"][data-me="1"]{${G_BLUE};border-radius:22px !important}

@@ -71,8 +71,8 @@ test("主屏上每个 app 都在攻略里找得到", () => {
     + M.entries.map(e => e.zh + e.what + (e.doc || "") + (e.kw || []).join(" ")).join("\n");
   // 几个在攻略里换了叫法的，按它现在的说法算数
   const alias = { "秋秋": "秋秋（就是我）", "梦境": "梦" };
-  // 电台不进攻略（她 2026-09-28：「电台不要，不进公共版」）
-  const OFF_GUIDE = ["电台"];
+  // 旧电台不进攻略（她 2026-09-28：「电台不要，不进公共版」）；2026-12-05 新电台她选了「所有人都有」，进攻略
+  const OFF_GUIDE = [];
   const missing = names.filter(n => !OFF_GUIDE.includes(n) && all.indexOf(alias[n] || n) < 0);
   assert.deepEqual(missing, [], "这几个 app 攻略里没写：" + missing.join(" "));
 });
@@ -146,7 +146,8 @@ test("公共版没有的东西不写进攻略", () => {
   const all = M.entries.map(e => e.doc || "").join("\n");
   // 「找回失联的角色」是她自己用的（app.js 删角色那句提示里写着为什么）
   assert.ok(all.indexOf("找回失联") < 0, "攻略里写了公共版没有的「找回失联的角色」");
-  assert.ok(!M.APPS.some(a => a.id === "radio"), "电台又进攻略了");
+  // 新电台（2026-12-05 她选「所有人都有」）进公共版；九月撤掉的旧电台那几页（radioArchive、radioLegacy）照旧不写
+  assert.ok(!/radioArchive|radioLegacy|时间线电台/.test(all), "旧电台又进攻略了");
 });
 
 test("秋秋也知道攻略里面的东西：正文里写着的按钮名、小功能问了翻得到", () => {

@@ -1,0 +1,11 @@
+import fs from "fs"; import assert from "assert"; import vm from "vm";
+const e = fs.readFileSync(new URL("../js/engine.js", import.meta.url), "utf8");
+const a = e.indexOf("function joinBilingualLines("), b = e.indexOf("\nfunction ", a + 10);
+const ctx = {}; vm.runInNewContext(e.slice(a, b) + "\nthis.J = joinBilingualLines;", ctx);
+const J = ctx.J;
+const r = J(["Total waste of digestive enzyme. | 完全是在浪费消化酶", "倒入犬盆更不成立", "夜影对未校准有机物的规避反应比大部分人清醒得多 | 倒入犬盆更不成立", "夜影对未校准有机物的规避反应比大部分人清醒得多"], false, { pairNext: true });
+assert.deepEqual(r, ["Total waste of digestive enzyme. | 完全是在浪费消化酶", "倒入犬盆更不成立", "夜影对未校准有机物的规避反应比大部分人清醒得多"], JSON.stringify(r));
+assert.deepEqual(J(["我先走了 | 晚点再说"], false, {}), ["我先走了", "晚点再说"]);
+assert.deepEqual(J(["你好 | 你好"], false, {}), ["你好 | 你好"], "同一句两遍交给后面那道去掉，这里不动");
+assert.deepEqual(J(["食咗飯未 | 吃饭了吗"], true, {}).length, 1, "粤语双语不动");
+console.log("ok bilingual-zh-zh-pipe");

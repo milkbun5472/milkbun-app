@@ -1,4 +1,4 @@
-import {createRoomKit,roomObstacles,roomSeat} from './room-kit.mjs?v=fg-3eddbf35d67785d1';
+import {createRoomKit,roomObstacles,roomSeat} from './room-kit.mjs?v=fg-b9e0b36793432f20';
 const FLOOR=.08;
 // The treadmill's open belt is floor height. Only its actual console and rails block walking.
 const furniture=[

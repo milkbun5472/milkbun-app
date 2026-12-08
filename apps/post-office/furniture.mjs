@@ -1,4 +1,4 @@
-import {furnitureSeat} from '../fairy-garden/day/home-catalog.mjs?v=fg-3eddbf35d67785d1';
+import {furnitureSeat} from '../fairy-garden/day/home-catalog.mjs?v=fg-b9e0b36793432f20';
 
 // Scene facts only: the same chair/bench definitions feed geometry and TA's
 // shared furnitureSeat. The shop only adds an unobstructed walking approach.

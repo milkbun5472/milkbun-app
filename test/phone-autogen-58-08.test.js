@@ -34,5 +34,5 @@ test("查手机会自己更新的两条路，各自都说得清", () => {
   assert.match(app, /toast\(\(done === pending\.length/, "每周刷新还是无声的，她没法知道刚才为什么变了");
   assert.match(app, /"每周刷新：" \+ pending\.length \+ "/, "刷完没说这一轮刷了几个");
   // 例行刷新不许顺手改她在看谁
-  assert.match(app, /if \(!weekly\) setSelPhone\(char\.id\);/);
+  assert.match(app, /if \(!weekly\) setSelPhone\(char\._realId \|\| char\.id\);/);
 });

@@ -7,7 +7,7 @@ test("app 递一个 onShoot：封面照头版排杂志、专访是单人大片�
   assert.match(app, /const weeklyShoot = async \(kind, p\) =>/);
   assert.match(app, /onShoot: weeklyShoot,/);
   assert.match(app, /window\.PosterLayout\.plan\("magazine", cp\)/);
-  assert.match(app, /kind: cast \? "group" : "self", cast: cast, closet: closetTextFor\(lead\.id\), editorial: "magazine"/);
+  assert.match(app, /kind: cast \? "group" : "self", cast: cast, closet: _iv \? "" : closetTextFor\(lead\.id\), editorial: "magazine"/   /* 2026-12-04 专访照穿造型师配的，封面照旧拿衣柜 */);
 });
 test("周刊：封面照存在这一期上，专访照存在那一条采访上，画报读这一周的照相馆", () => {
   assert.match(wk, /iss\.coverPhoto = key/);

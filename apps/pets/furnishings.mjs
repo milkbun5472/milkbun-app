@@ -1,5 +1,5 @@
-import {homePoint} from './room-layout.mjs?v=fg-3eddbf35d67785d1';
-import {petHomePlaces,PET_STATIONS} from './room-layout.mjs?v=fg-3eddbf35d67785d1';
+import {homePoint} from './room-layout.mjs?v=fg-b9e0b36793432f20';
+import {petHomePlaces,PET_STATIONS} from './room-layout.mjs?v=fg-b9e0b36793432f20';
 
 // Inventory owns purchases; this records only how the same objects are used.
 export const PET_HOME_GOODS=[

@@ -9,7 +9,7 @@
 // ============================================================
 (function () {
   // 数据、提示词、作者名片这一半住在 js/fanfic-core.js（开机加载，window.Fanfic 也在那儿），这儿只取不另写
-  const { useState, FANFIC_ANTI_CLICHE, STYLE_FIDELITY_TAIL, FANFIC_ORGANIC_FORM, loadRead, markRead, K_SHARED_STYLES, FIC_TOKEN_MAX, FIC_PAPERS, FIC_PAPER_DEFAULT, ficPaper, PaperSwatch, ficPaperFor, ficPaperTheme, MIN_CHARS_MAX, minCharsFor, clampPerFic, loadCfg, saveCfg, labStylePresets, allStylePresets, styleTextForIds, activeStyleText, STYLE_LAB_AXES, STYLE_LAB_RECIPE, buildStyleLabPrompt, loadMe, saveMe, meProfile, loadAuthors, authorName, findAuthor, loadTabs, saveTabs, loadFics, saveFics, loadCPs, saveCPs, uid, exportFanficAudit, protectedFic, chatMaterialFor, stanceFor, loadCircle, circleFeud, rpAuthorName, ficHeat, ficHash, ficPenName, ficWords, cpLabel, ficMeProfile, cpChars, ficPenId, cnIndex, useEffect, setFicMe } = window.FanficCore;
+  const { useState, FANFIC_ANTI_CLICHE, STYLE_FIDELITY_TAIL, FANFIC_ORGANIC_FORM, loadRead, markRead, K_SHARED_STYLES, FIC_TOKEN_MAX, FIC_PAPERS, FIC_PAPER_DEFAULT, ficPaper, PaperSwatch, ficPaperFor, ficPaperTheme, MIN_CHARS_MAX, minCharsFor, clampPerFic, loadCfg, saveCfg, labStylePresets, allStylePresets, styleTextForIds, activeStyleText, STYLE_LAB_AXES, STYLE_LAB_RECIPE, buildStyleLabPrompt, loadMe, saveMe, meProfile, loadAuthors, authorName, findAuthor, loadTabs, saveTabs, loadFics, saveFics, takeFicTrim, loadCPs, saveCPs, uid, exportFanficAudit, protectedFic, chatMaterialFor, stanceFor, loadCircle, circleFeud, rpAuthorName, ficHeat, ficHash, ficPenName, ficWords, cpLabel, ficMeProfile, cpChars, ficPenId, cnIndex, useEffect, setFicMe } = window.FanficCore;
 
 
   // ============================================================
@@ -2764,7 +2764,14 @@
     const [authorStart, setAuthorStart] = useState("");
     const curTab = tabs.find(function (x) { return x.id === activeTab; }) || tabs[0];
 
-    function persistFics(next) { if (saveFics(next)) { setFics(next); return true; } props.toast && props.toast("这次没保存成功，原文章还在"); return false; }
+    function persistFics(next) {
+      if (!saveFics(next)) { props.toast && props.toast("这次没保存成功，原文章还在"); return false; }
+      setFics(next);
+      // 挤掉最旧的几篇时当场说一句——她 2026-12-03：悄悄删掉她写的东西才是那个毛病
+      const trim = takeFicTrim();
+      if (trim && trim.n) props.toast && props.toast("书架放不下了，最旧的 " + trim.n + " 篇让了位；想一直留着的点那篇的 ☆ 收起来");
+      return true;
+    }
     function updateFic(id, fn) {
       const next = loadFics().map(function (f) { return f.id === id ? fn(Object.assign({}, f)) : f; });
       persistFics(next);
@@ -2931,9 +2938,12 @@
       if (!id) props.toast && props.toast("已添加世界观");
     }
     function delTab(id) {
+      // 底下还有文章的版块拿不走（saveTabs 那头拦着，撤版块不是删文）：说清楚它为什么还在
+      const left = loadFics().filter(function (f) { return f && f.tabId === id; }).length;
       const next = tabs.filter(function (tb) { return tb.id !== id; });
-      setTabs(next); saveTabs(next); setTabSheet(null);
-      if (activeTab === id) setActiveTab(next[0] && next[0].id);
+      setTabs(loadTabs()); saveTabs(next); setTabSheet(null);
+      if (activeTab === id && left === 0) setActiveTab(next[0] && next[0].id);
+      if (left) props.toast && props.toast("这一版底下还有 " + left + " 篇，先给你留着；清空了它才会走");
     }
 
     function addCP(cp) { const next = cps.concat([cp]); setCps(next); saveCPs(next); }

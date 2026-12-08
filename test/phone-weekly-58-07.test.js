@@ -80,7 +80,7 @@ test("每一步各自兜底——原来一条 .then 链，中间抛了后面全�
 
 test("例行刷新不许改她正在看的是谁，而且刷完得说一声", () => {
   // 后台刷的时候顺手 setSelPhone，等她进查手机选中的就变成了被补刷的那个
-  assert.match(app, /if \(!weekly\) setSelPhone\(char\.id\);/);
+  assert.match(app, /if \(!weekly\) setSelPhone\(char\._realId \|\| char\.id\);/);   // 小房间那部手机选中的还是这个人本身
   // 完全无声的话，「我今天打开怎么又更新了」根本没法自己看出来
   // ⚠️别把整句话冻死。v58.89 起是连着刷完这一周欠的所有人，报的是这一轮刷了几个
   assert.match(app, /toast\(\(done === pending\.length/);

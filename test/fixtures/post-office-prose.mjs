@@ -40,6 +40,8 @@ export function probeMessages(capture){
  const make=vm.runInNewContext('('+source.slice(a,b)+'return system;})',{
   // 亲口说话那几处加的两层（语气锚、整张卡），照 engine.js 原文抠出来
   PERSONA_REGISTER_ANCHOR:tplConst(source,'PERSONA_REGISTER_ANCHOR'),WHOLE_CARD_RULE:tplConst(source,'WHOLE_CARD_RULE'),
+  // probe.prose／probe.plan／probe.story 那几层：照原文抠（story 那两份这里用不到，给空串免得引用炸掉）
+  NARRATIVE_ANTI_CLICHE:tplConst(source,'NARRATIVE_ANTI_CLICHE_LEGACY_V1'),PLAN_PLAIN_RULE:tplConst(source,'PLAN_PLAIN_RULE'),OFFLINE_NARRATIVE_RUNTIME:'',INTIMATE_ANTI_CLICHE:'',
   buildBundle:()=>['【测试上下文】','用户是玩家。此处没有聊天历史、世界书或记忆。',...people.map(p=>p.name+'：'+p.persona)].join('\n'),probeBiLine:()=>''
  });
  return Promise.resolve(make({},capture.ctx,capture.probe)).then(system=>[{role:'system',content:system},{role:'user',content:'开始。'}]);

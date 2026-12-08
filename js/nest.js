@@ -13,7 +13,8 @@
 //   主题 / 气泡包 → 交给主题工作台（跟手动导入同一条路：先预览、挑几样、确认才落盘）
 //   CSS → 全 App（主题工作台草稿）或者只放给某个人的聊天窗／某个群／某个人的线下
 //   整套聊天美化（chat-look）→ 放给某个人的聊天窗／某个群
-//   世界书 → saveLore；文风 → x_offlineStyles；预设 → StylePresets.importBundle；人设 → 新建一个角色
+//   世界书 → saveLore；文风 → 文风台的一条预设（StylePresets.newPreset，她 2026-12-06）；
+//   预设 → StylePresets.importBundle；人设 → 新建一个角色
 // 传上去的东西不带记忆、不带聊天、不带绑定的角色：世界书词条的 charIds、人设的长期记忆一律不发。
 // 每一类都能直接从手机文件里选（她 2026-10-08：「为啥不能全部直接从自己手机的文件里面选」）。
 // ============================================================
@@ -28,7 +29,7 @@
     { key: "look", zh: "聊天美化", seal: "美", color: "#c0717f", hint: "聊天设置里「整套美化」导出的那一套，或「聊天气泡」导出的气泡包" },
     { key: "css", zh: "CSS", seal: "C", color: "#5f86a3", hint: "一段 CSS：导进来时选放给全 App，还是只给某一个聊天" },
     { key: "lore", zh: "世界书", seal: "书", color: "#71834f", hint: "一组世界书词条" },
-    { key: "style", zh: "文风", seal: "文", color: "#8f72a8", hint: "线下文风库里的一条文风" },
+    { key: "style", zh: "文风", seal: "文", color: "#8f72a8", hint: "一条文风：导进去落在文风台，当一条预设用" },
     { key: "preset", zh: "预设", seal: "预", color: "#b38a35", hint: "文风预设台里搭好的一份预设" },
     { key: "persona", zh: "人设", seal: "人", color: "#4f8e88", hint: "一个角色的名字、一句话简介和人设正文" },
     // 文档（她 2026-10-19：「不能单独一个放各种文档可以下载复制的吗」——有人传的是一整份给角色的玩法提示词，
@@ -229,11 +230,12 @@
       return "已放进世界书：" + list.length + " 条（没绑角色，去世界书里按需要绑）";
     }
     if (kind === "style") {
-      const cur = loadJSON("x_offlineStyles", []);
-      const key = "custom_" + Date.now();
-      const next = (Array.isArray(cur) ? cur : []).concat([{ key, name: d.name || title, prompt: d.prompt, custom: true, imported: true }]);
-      if (!saveJSON("x_offlineStyles", next)) throw new Error("没存进去，再试一次");
-      return "已放进文风库：「" + (d.name || title) + "」";
+      // 直接落进文风台，当一条只有正文的预设（她 2026-12-06：「能不能直接转到文风台当预设」）。
+      //   原来只写线下那份 x_offlineStyles：导进来的文风在文风台里压根看不见，
+      //   要先进线下的文风库、再用「搬旧文风」搬一趟才能当预设用。
+      const SP = window.StylePresets; if (!SP) throw new Error("文风台还没加载好");
+      const p = SP.newPreset({ name: String(d.name || title || "导入的文风").slice(0, 40), free: String(d.prompt).trim() });
+      return "已放进文风台：「" + p.name + "」（线下、小剧场、同人文的设置里挑这条预设就能用）";
     }
     if (kind === "preset") {
       // id 一律换新：别人那份预设的 id 跟她自己的撞上，importBundle 会原地盖掉她那份
@@ -533,6 +535,34 @@
         : h("div", { key: r.id, "data-wk": "nestwallpair", className: "flex items-start", style: { gap: 12 } },
             r.pair.map(it => h("div", { key: it.id, className: "flex-1 min-w-0" }, h(Slip, { t, it, onOpen })))))); };
 
+  // ── 长文块：收着先露一截，点「展开全文」才看整份 ─────────────────────────
+  //   她 2026-12-02：「这种小窝文档复制能不能弄短点预览 然后再展开长文」——
+  //   一份玩法提示词动不动几千字，原来整份摊开摆在这儿，要一直滑到底才摸得到「复制全文」。
+  //   文档／帖子／梗那一整份正文，和「里面是什么」那块预览，共用这一处（施工规则/one-public-mechanism）。
+  //   短的照旧一眼看完、连按钮都不出；只有长的才收起来。
+  //   挂点名字和层级一个没动（外面包的是 Fragment，不落 DOM），只在后面多一颗按钮。
+  const LONG_ROWS = 8;                 // 收着的时候露这么多行
+  // 露几行按【排版之后】算：手机上一行中文大约 24 字，长句要算成好几行——
+  //   不然「八行超长句」会被当成短的，照旧糊成一整屏。
+  const textRows = txt => String(txt || "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 24)), 0);
+  // mono：CSS 用等宽 · fs/lh/pad：两处原来的字号行距内边距各自保留，公共这层不把它们抹平
+  // terse：上面已经写着多少字的那一处（「里面是什么」），按钮就不再报一遍
+  // mt：正文自己带上外边距——外面不许多包一层，不然别人照 [data-wk] 的子选择器写的美化会失效
+  function LongBody({ t, text, kind, wk, mono, fs, lh, pad, terse, mt }) {
+    const [open, setOpen] = useState(false);
+    const txt = String(text || ""), size = fs || 14.5, line = lh || 1.85;
+    const long = textRows(txt) > LONG_ROWS, shut = long && !open;
+    return h(React.Fragment, null,
+      h("div", { "data-wk": wk, "data-open": long ? (open ? "1" : "0") : undefined,
+        style: Object.assign({ marginTop: mt || 0, fontFamily: mono ? "ui-monospace,Menlo,monospace" : F_BODY, fontSize: "calc(" + size + "px * var(--app-fs, 1))", color: t.ink, lineHeight: line,
+          whiteSpace: "pre-wrap", wordBreak: "break-word" }, card(t),
+          { padding: pad || "16px 16px 16px 15px", borderLeft: "3px solid " + ((KIND[kind] || {}).color || t.line) },
+          shut ? { maxHeight: (LONG_ROWS * line).toFixed(1) + "em", overflow: "hidden" } : null) }, txt),
+      long ? h("button", { "data-wk": "nestlongmore", "data-on": open ? "1" : "0", onClick: () => setOpen(v => !v), className: "w-full active:opacity-60",
+        style: { marginTop: 8, minHeight: 44, borderRadius: 12, border: "1px dashed " + t.line, background: "transparent", color: t.sub, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } },
+        open ? "收起" : terse ? "展开全文" : "展开全文（" + txt.length + " 字）") : null);
+  }
+
   // ── 点进去那一页顶上的横幅（她 2026-11-29：「点进去的页面也弄好看点」）────────────
   //   原来是把墙上那张纸条放大、照旧歪着摆：标题、署名、关注、日期散在四角，
   //   一进去先看到一张歪的纸，正事（这是什么、谁写的、要不要导）得自己找。
@@ -638,7 +668,7 @@
     };
     const doCopy = async () => {
       const ok = await copyText(it.payload);
-      props.toast(ok ? (it.kind === "css" ? "CSS 已复制" : it.kind === "doc" ? "整份复制好了" : "已复制，可以贴进对应那一页的导入框") : "这台手机不让复制，长按预览里的字试试");
+      props.toast(ok ? (it.kind === "css" ? "CSS 已复制" : it.kind === "doc" ? "整份复制好了" : "已复制，可以贴进对应那一页的导入框") : "这台手机不让复制：把正文展开，长按那些字自己选");
     };
     const doDelete = () => requestAppConfirm("删掉这条？", "从小窝里撤下来，大家都看不到了，删了找不回来。", doDeleteNow, "删掉");
     const doDeleteNow = async () => {
@@ -704,10 +734,11 @@
             h("div", { style: { fontWeight: 600, color: "#a0383f" } }, "这件被退回了，先收起来，别人看不到"),
             h("div", { style: { whiteSpace: "pre-wrap", marginTop: 4 } }, "原因：" + it.returned),
             it.mine ? h("div", { style: { fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } }, "照着改一改，点「编辑」保存，就会重新摆回墙上原来的位置。") : null) : null,
-          // 帖子：正文就摆在纸条底下，整段读，不折叠
-          isPost || isDoc || isTopic ? h("div", { "data-wk": isDoc ? "nestdocbody" : isTopic ? "nesttopicbody" : "nestpostbody", style: Object.assign({ marginTop: 14, fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.85,
-            whiteSpace: "pre-wrap", wordBreak: "break-word" }, card(t), { padding: "16px 16px 16px 15px",
-            borderLeft: "3px solid " + ((KIND[it.kind] || {}).color || t.line) }) }, preview) : null,
+          // 帖子／文档／梗：正文就摆在纸条底下，短的整段读，长的先露八行（LongBody）
+          //   ⚠️挂点名要当成死字写在 wk 那一格里（施工规则/stub-from-the-writer）：
+          //     「清单上的挂点源码里都真的挂着」那条测试是按这个形状找的，塞进三元里就找不着了。
+          isPost || isDoc || isTopic ? h(LongBody, Object.assign({ t, text: preview, kind: it.kind, mt: 14 },
+            isDoc ? { wk: "nestdocbody" } : isTopic ? { wk: "nesttopicbody" } : { wk: "nestpostbody" })) : null,
           // 动作：导入最大，赞、收藏、复制、删
           h("div", { "data-wk": "nestactions", className: "flex flex-wrap", style: { gap: 8, marginTop: 16 } },
             // 不认得的类别（小窝那头新开了一类、这台还没更新）：别硬当成包去导，说一声去更新（她 2026-10-31 截图：梗被当 json 导，报 JSON Parse error）
@@ -741,9 +772,10 @@
           preview && !isPost && !isDoc && !isTopic ? h("div", { style: { marginTop: 18 } },
             h("div", { className: "flex items-baseline", style: { gap: 8 } }, label(t, "里面是什么"),
               h("span", { style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, preview.length + " 字" + (preview.length > 6000 ? " · 只看得到前 6000 字" : ""))),
-            h("div", { "data-wk": "nestpreview", style: Object.assign({ fontFamily: it.kind === "css" ? "ui-monospace,Menlo,monospace" : F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.7,
-              whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "46vh", overflowY: "auto" }, card(t), { padding: "14px 14px 14px 13px",
-              borderLeft: "3px solid " + ((KIND[it.kind] || {}).color || t.line) }) }, preview.slice(0, 6000))) : null,
+            // 原来是框里自己滚（maxHeight 46vh）：一页里套一个滚动框，手指在上面滑经常滑不动外面那层。
+            //   换成跟正文同一套折叠——收着八行，要看整份点「展开全文」。
+            h(LongBody, { t, text: preview.slice(0, 6000), kind: it.kind, wk: "nestpreview",
+              mono: it.kind === "css", fs: 12.5, lh: 1.7, pad: "14px 14px 14px 13px", terse: true })) : null,
           h("div", { style: { marginTop: 22, paddingTop: 18, borderTop: "1px dashed " + t.line } },
             h(Guestbook, { t, item: it, me, props, onUser, onLogin, onCount: n => setIt(x => Object.assign({}, x, { comments: n })) })))));
   }
@@ -1268,7 +1300,14 @@
     const fileRef = useRef(null);
     const first = useRef(true);
     useEffect(() => { if (first.current) { first.current = false; return; } setPick({}); setText(""); setFile(null); }, [kind]);
-    const styles = (loadJSON("x_offlineStyles", []) || []).filter(s => s && s.prompt);
+    // 「文风」从 app 里挑：线下那份文风库 ＋ 文风台里纯手写正文的那几条预设。
+    //   导进来的文风现在落在文风台（见上面 importInto），只认线下库的话这一列会是空的。
+    //   勾着模块的预设不算在内：只把正文传出去会把模块丢掉，那一种走「预设」那一格。
+    const styles = (loadJSON("x_offlineStyles", []) || []).filter(s => s && s.prompt)
+      .map(s => ({ key: s.key, name: s.name, prompt: s.prompt }))
+      .concat((window.StylePresets ? window.StylePresets.list() : [])
+        .filter(p => p && String(p.free || "").trim() && !(p.mods || []).length)
+        .map(p => ({ key: "sp:" + p.id, name: p.name || "未命名", prompt: String(p.free).trim() })));
     const presets = window.StylePresets ? window.StylePresets.list() : [];
     const chars = (props.characters || []).filter(c => c && !c.npc && c.persona);
     const lore = props.loreEntries || [];

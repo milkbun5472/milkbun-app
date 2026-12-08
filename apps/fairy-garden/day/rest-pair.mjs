@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {furniturePoint,furnitureSeat} from './home-catalog.mjs?v=fg-3eddbf35d67785d1';
-import {headPoint,bonePoint,nearHand,pairContact,torsoPoint,shoulderPose,pairSize} from './pair-pose.mjs?v=fg-3eddbf35d67785d1';
+import {furniturePoint,furnitureSeat} from './home-catalog.mjs?v=fg-b9e0b36793432f20';
+import {headPoint,bonePoint,nearHand,pairContact,torsoPoint,shoulderPose,pairSize} from './pair-pose.mjs?v=fg-b9e0b36793432f20';
 
-import './social.js?v=fg-3eddbf35d67785d1';
+import './social.js?v=fg-b9e0b36793432f20';
 export const REST_PAIRS=globalThis.CharDaySocial.rest;
 const compatible=new Set(['look','cup','hand','pat','hug','shoulder','closer','cuddle']);
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);

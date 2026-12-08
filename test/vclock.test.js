@@ -42,7 +42,7 @@ test("说给 TA 的是这个世界的真实时间，不说「戏里」；四处�
   assert.doesNotMatch(vsec, /戏里/);
   assert.doesNotMatch(comps, /"戏里现在/);
   assert.match(comps, /"这个世界现在：" \+ vclockShow\(v, cur\)/);
-  assert.match(engine, /if \(vclockCfg\(\)\) timeBlock\.push\("【当前真实时间】" \+ vclockLabel\(Date\.now\(\)\)/, "缓存切点那几个字不能动");
+  assert.match(engine, /if \(vclockCfg\(\)\) timeBlock\.push\("【当前真实时间】" \+ vclockLabel\(typeof aiNowFor === "function" \? aiNowFor\(char && char\.id\) : Date\.now\(\)\)/, "缓存切点那几个字不能动");   /* 2026-12-04 补发的那条钟钉在那会儿 */
   assert.match(engine, /vclockUse\(char && char\.id\);\n  const now = vclockNow\(\);/);
   assert.match(engine, /vclockUse\(ctx\.clockId != null \? ctx\.clockId : null\);   \/\/ 群线下走群挑的那张面具的钟/);
   assert.match(app, /const _replyTurn = async \(charId, extraText, mode, opts\) => \{\n    if \(typeof vclockUse === "function"\) vclockUse\(charId\);/);
@@ -73,7 +73,7 @@ test("查手机：TA 翻我的手机时「今天是哪天」、TA 手机的锁�
   assert.equal((phone.match(/const now = new Date\(char && typeof vclockMap === "function" \? vclockMap\(Date\.now\(\), char\.id\) : Date\.now\(\)\);/g) || []).length, 2);
   // TA 手机里的内容走 runProbe → buildBundle，那一处本来就照这只钟报时
   assert.match(engine, /const _bundle = buildBundle\(ctx\);/);
-  assert.match(engine, /_bundle \+ _voiceLayers \+ "\\n\\n【" \+ \(probe\.voice/);
+  assert.match(engine, /_bundle \+ _voiceLayers \+ _proseLayers \+ "\\n\\n【" \+ \(probe\.voice/);
 });
 
 // 她 2026-10-11：「往前拨和流逝速度不能自定义吗」

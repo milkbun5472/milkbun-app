@@ -1,0 +1,12 @@
+import fs from "fs"; import assert from "assert";
+const a = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8"), tr = fs.readFileSync(new URL("../js/camera-trip.js", import.meta.url), "utf8"), st = fs.readFileSync(new URL("../js/camera-story.js", import.meta.url), "utf8");
+const i = a.indexOf("  const camLockList = "), src = a.slice(i, a.indexOf("  // 开局那一格「从衣柜挑」", i));
+const f = new Function("characters", "camT", src + "return { camLockLine, camWithLock };")([{ id: "c1", name: "齐周" }], x => String(x == null ? "" : x).trim());
+const lock = { me: "白裙子", c1: "黑西装" };
+assert.match(f.camLockLine(lock, "小月"), /小月：白裙子[\s\S]*齐周：黑西装/);
+assert.deepEqual(f.camWithLock([{ who: "齐周", outfit: "卫衣" }, { who: "江识", outfit: "风衣" }], lock, "小月").map(x => x.who + x.outfit), ["小月白裙子", "齐周黑西装", "江识风衣"], "定了的盖过模型配的，没定的照旧");
+assert.equal(f.camLockLine({}, "小月"), "");
+for (const w of ["trip.wearLock", "roll.wearLock", "show.wearLock"]) assert(a.includes("camLockLine(" + w + ", uName)") && a.includes("camWithLock(camWearOf(d), " + w + ", uName)"), w);
+assert.match(tr, /function WearLock\(/); assert.match(tr, /wearLock: lockOf\(d, d\.ids\.concat\(d\.meGo \? \["me"\] : \[\]\)\)/);
+assert.match(st, /wearLock: k\.lockOf\(d, d\.ids\), total/); assert.match(st, /ids: d\.ids, wearLock: k\.lockOf\(d, d\.ids\), genre/);
+console.log("ok cam-wear-lock");

@@ -1,0 +1,13 @@
+import fs from "fs"; import assert from "assert";
+const a = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const i = a.indexOf('      ["action", "thought", "wearing"].forEach(k => {'), j = a.indexOf("      });\n", i) + 10;
+const run = parsed => { new Function("parsed", "parseJSONLoose", a.slice(i, j))(parsed, null); return parsed; };
+const p = run({ action: '我盘腿坐在客厅地毯边，耳根发烫地抬头瞄了瞄沙发上的人", "gift": { "name": "法式半透蕾丝内衣套装", "price": 159, "note": "专供大考官验货专属套装 ♡"}' });
+assert.equal(p.action, "我盘腿坐在客厅地毯边，耳根发烫地抬头瞄了瞄沙发上的人");
+assert.equal(p.gift && p.gift.name, "法式半透蕾丝内衣套装", "礼物捞回来");
+assert.equal(p.gift.price, 159);
+const q = run({ action: "正常的一句“引号”也不动", thought: "想她" });
+assert.equal(q.action, "正常的一句“引号”也不动");
+const r = run({ action: 'x", "gift": {"name":"新"}', gift: { name: "原来的" } });
+assert.equal(r.gift.name, "原来的", "原来有的不覆盖");
+console.log("ok act-field-leak");

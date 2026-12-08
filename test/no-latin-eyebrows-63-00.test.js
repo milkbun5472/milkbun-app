@@ -14,6 +14,8 @@ const src = (fs.readFileSync(path.join(__dirname, "..", "js", "screens.js"), "ut
 // 例外分三类，每一类都写着理由——不是"看着顺眼就放过"：
 const OK_TECH = /^(GET|POST|PUT|DELETE|JSON|HTTP|HTTPS|UTF|API|URL|CSS|SVG|PNG|JPG|WEBP|STOP|IDB|LRU|TTS|SSE|MCP|ECDSA|HMAC|NFKC|RIFF|SSR|SR|UID|PWA|AI|OK|ID|TA|OOC)$/;
 const ALLOW = {
+  // 相机·月历写真那一页的英文月份：月历本身的样子，她 2026-12-05「喂！月历可以有英文」
+  "js/camera-story.js": ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"],
   // Lisa 2026-09-28 明确要求逐项复制 IMG_0188.PNG；只放行图中实际的卡面/小票字样。
   // Lisa 2026-09-28 又放行一次：「英文可以破例」——Y2K 要有标志性的英文字标（每页顶上一个）
   "js/ledger.js": ["MY WALLET", "QIUQIU WALLET", "GOOD THINGS", "COST MONEY", "BUT ALSO", "QIUQIU MART", "GOOD LIFE EVERYDAY", "STATISTICS", "MY CALENDAR", "CALENDAR", "BILLS", "SETTINGS", "MY STUFF", "MY BILLS", "THANK YOU",

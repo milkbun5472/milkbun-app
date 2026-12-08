@@ -1,4 +1,4 @@
-import {PET_HOME_GOODS} from './furnishings.mjs?v=fg-3eddbf35d67785d1';
+import {PET_HOME_GOODS} from './furnishings.mjs?v=fg-b9e0b36793432f20';
 // One catalogue and one purchase policy for gifts chosen by you and by the pet.
 export const SHOPPING_CAPS=[8,12,24,40];
 export const PET_SHOP=[

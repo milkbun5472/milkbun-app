@@ -1,0 +1,15 @@
+import fs from "fs"; import assert from "assert";
+const s = fs.readFileSync(new URL("../js/screens-ui.js", import.meta.url), "utf8");
+const i = s.indexOf("const relKeysOf = ids =>"); assert(i > 0);
+const src = s.slice(i, s.indexOf("const doDelete", i));
+const saved = [], dropped = [];
+const relsRaw = { "a->b": 1, "b->a": 1, "me->a": 1, "b->c": 1, "n1->me": 1, "c->n1": 1 };
+const npcsOf = id => id === "a" ? [{ id: "n1" }] : [];
+const onSave = (k, l) => saved.push(k), onDeleteNpc = id => dropped.push(id), setWipeAsk = () => {};
+const api = new Function("relsRaw", "npcsOf", "onSave", "onDeleteNpc", "setWipeAsk", src + "return { wipeKeys, wipeBoard };")(relsRaw, npcsOf, onSave, onDeleteNpc, setWipeAsk);
+assert.deepEqual(api.wipeKeys("a").sort(), ["a->b", "b->a", "me->a"]);
+api.wipeBoard("a", false); assert.deepEqual(saved.sort(), ["a->b", "b->a", "me->a"]); assert.equal(dropped.length, 0, "只清关系不动配角");
+saved.length = 0; api.wipeBoard("a", true);
+assert.deepEqual(saved.sort(), ["a->b", "b->a", "c->n1", "me->a", "n1->me"], "连配角：配角身上的关系也一起清");
+assert.deepEqual(dropped, ["n1"]); assert(!saved.includes("b->c"), "别人之间的不动");
+console.log("ok ties-wipe-board");

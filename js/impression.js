@@ -4,6 +4,8 @@
 // 界面：头像墙 → 某个角色的珍藏册 → 单张卡片
 // ============================================================
 (function () {
+  // 「原文 | 中文」只取中文那半（没有中文就原样）——给放不下两行的小字用
+  const zhHalf = v => { const t = String(v || ""); const b = typeof splitBilingual === "function" ? splitBilingual(t) : null; return (b && b.zh) || t; };
   const useState = React.useState;
   const M = window.Impression;
 
@@ -271,7 +273,8 @@
       const backRows = [
         [e.firstShift ? "在这之前" : "变了哪儿", e.shift],
         ["那天", e.moment],
-        ["他自己", e.him]
+        // 「他／她／TA」跟档案里的性别走（她 2026-12-03 截图）：同一个 characterText
+        [typeof characterText === "function" ? characterText(c, "他自己") : "他自己", e.him]
       ].filter(x => String(x[1] || "").trim());
       const hasBack = backRows.length > 0;
       const penHead = { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".22em", textIndent: ".22em",
@@ -298,7 +301,7 @@
         hasBack
           ? backRows.map((r, i) => h("div", { "data-wk": "impbackrow", key: i, style: { marginBottom: 24 } },
               h("div", { style: penHead }, "〔" + r[0] + "〕"),
-              h("div", { style: penText }, r[1])))
+              h("div", { style: penText }, typeof transShow === "function" ? transShow(r[1]) : r[1])))
           : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 2,
               color: pageColor("impression", "fog", "rgba(120,100,72,.7)") } },
               "这张是早先贴的，背面还空着。",
@@ -343,7 +346,7 @@
                 (e.tags || []).slice(0, 3).map((tag, i) => h("div", { "data-wk": "imptag", key: i, style: {
                   border: "2px solid " + pageColor("impression", "accent", "rgba(150,40,30,.85)"), color: pageColor("impression", "accent", "rgba(150,40,30,.92)"),
                   background: "rgba(255,245,230,.58)", padding: "3px 9px", borderRadius: 3, fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))",
-                  letterSpacing: ".1em", whiteSpace: "nowrap", transform: "rotate(" + [-4, 3, -1][i] + "deg)" } }, tag))) : null),
+                  letterSpacing: ".1em", whiteSpace: "nowrap", transform: "rotate(" + [-4, 3, -1][i] + "deg)" } }, typeof transShow === "function" ? transShow(tag) : tag))) : null),
             h("div", { "data-wk": "impcaption", style: { padding: "16px 12px 14px", position: "relative" } },
               // 相纸下半张那道白边：左边铅笔写的编号和月份，右边这一册的名字
               // ⚠️两边都得 nowrap：这一行是相纸下沿【铅笔写的一行小字】，
@@ -362,7 +365,7 @@
           h("div", { "data-wk": "impactions", style: { display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap", justifyContent: "center" } },
             e.img ? h("button", { "data-wk": "impbtn", "data-part": "save", onClick: () => saveToAlbum(e.img), style: S.btn(false) }, "保存到相册") : null,
             // 发给他看（她 2026-11-02）：发进你俩的单聊，不当场叫他回话，等你按回复他才接
-            props.onSendCard ? h("button", { "data-wk": "impbtn", "data-part": "send", onClick: () => { if (props.onSendCard(curChar, e) !== false) props.toast && props.toast("发给 " + (c.name || "他") + " 了，回聊天按回复他就会看到"); }, style: S.btn(false) }, "发给他看") : null,
+            props.onSendCard ? h("button", { "data-wk": "impbtn", "data-part": "send", onClick: () => { if (props.onSendCard(curChar, e) !== false) props.toast && props.toast("发给 " + (c.name || "他") + (typeof characterText === "function" ? characterText(c, " 了，回聊天按回复他就会看到") : " 了，回聊天按回复他就会看到")); }, style: S.btn(false) }, (typeof characterText === "function" ? characterText(c, "发给他看") : "发给他看")) : null,
             h("button", { "data-wk": "impbtn", "data-part": "rewrite", onClick: () => rewriteText(curChar, e), disabled: !!busy, style: S.btn(false) }, busy ? "在写…" : "只重写文案"),
             h("button", { "data-wk": "impbtn", "data-part": "redraw", onClick: () => redrawArt(curChar, e), disabled: !!busy, style: S.btn(false) }, busy ? "在画…" : (e.img ? "只重出剪影" : "补一张剪影")),
             // ⚠️这个按钮原来长在背面上（v67.89/67.90 跟 iOS 的 3D 命中测试较劲了两版，
@@ -416,7 +419,8 @@
               // 三个词写成相片底下那行铅笔小字，不是一排药丸
               h("div", { "data-wk": "impmonthsub", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: pageColor("impression", "fog", "rgba(243,236,224,.55)"), marginTop: 2,
                 overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
-                (e.tags || []).slice(0, 3).join(" · ") || e.title || ""))),
+                // 一行小字放不下「原文＋译文」：外语角色写的词，这里只摆中文那半（点开那张卡正面有原文和译文）
+                (e.tags || []).slice(0, 3).map(zhHalf).join(" · ") || zhHalf(e.title) || ""))),
             emptySlot),
           // 页脚：本月为什么还不能写 + 素材数，压在页面最底下，像相册页边上的铅笔注记
           h("div", { "data-wk": "impfoot", style: { marginTop: 26, paddingTop: 14, borderTop: "1px solid rgba(243,236,224,.14)" } },

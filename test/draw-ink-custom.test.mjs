@@ -1,0 +1,10 @@
+import fs from "fs"; import assert from "assert"; import vm from "vm";
+const g = fs.readFileSync(new URL("../js/games.js", import.meta.url), "utf8"), n = fs.readFileSync(new URL("../js/netroom-games.js", import.meta.url), "utf8");
+const a = g.indexOf("  const DRAW_INK = "), b = g.indexOf("  const DRAW_ROUNDS");
+const ctx = {}; vm.runInNewContext(g.slice(a, b) + "\nthis.of = drawInkOf; this.ok = drawInkOk; this.INK = DRAW_INK;", ctx);
+assert(Object.keys(ctx.INK).length >= 12, "多几支预设色");
+assert.equal(ctx.of("#12abef"), "#12abef"); assert.equal(ctx.of("zz"), ctx.INK.k); assert(ctx.ok("#12abef") && !ctx.ok("red"));
+assert.match(g, /"data-wk": "drawinkcustom"/); assert.match(n, /"data-wk": "nrdrawinkcustom"/);
+assert.match(n, /D\.inkOk \? D\.inkOk\(x\.k\)/, "联机同步不把自调的颜色洗成黑");
+assert(!/G\.INK\[|DRAW_INK\[s\.k\]|INK\[x\.k\]/.test(g + n), "画的那几处都走 inkOf");
+console.log("ok draw-ink-custom");

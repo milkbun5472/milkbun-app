@@ -82,13 +82,29 @@ test("世界书：传上去不带 id 和绑定的角色；导进来换新 id、�
   assert.match(got[0].id, /^le_nest_/);
 });
 
-test("文风：落进 x_offlineStyles，形状跟文风库自己导入的一样", () => {
-  const { N, saved } = loadNest({ x_offlineStyles: [{ key: "custom_1", name: "旧的", prompt: "x", custom: true }] });
-  N.importInto("style", JSON.stringify({ kind: "qq-style", name: "冷调", prompt: "短句" }), "冷调", {});
-  const list = saved.x_offlineStyles;
-  assert.equal(list.length, 2, "把她原来的文风顶掉了");
-  assert.deepEqual(Object.keys(list[1]).sort(), ["custom", "imported", "key", "name", "prompt"]);
-  assert.match(comp, /\{ key, name, prompt, custom: true, imported: true \}/, "文风库自己导入的形状变了，这边要跟着改");
+test("文风：落进文风台当一条只有正文的预设（她 2026-12-06「能不能直接转到文风台当预设」）", () => {
+  const { N, g, saved } = loadNest({ x_offlineStyles: [{ key: "custom_1", name: "旧的", prompt: "x", custom: true }] });
+  let seed = null;
+  g.StylePresets = { newPreset: s => { seed = s; return Object.assign({ id: "sp_new" }, s); } };
+  const msg = N.importInto("style", JSON.stringify({ kind: "qq-style", name: "冷调", prompt: "短句" }), "冷调", {});
+  assert.equal(seed.name, "冷调");
+  assert.equal(seed.free, "短句", "正文没进「手写／导入」那一格，导进来的是条空预设");
+  assert.match(msg, /文风台/, "没告诉她东西落在哪儿");
+  assert.equal(saved.x_offlineStyles, undefined, "还在往线下那份文风库里写：同一条文风落两份");
+  // 一条预设长什么样只许写在 newPreset 那一处（施工规则/one-public-mechanism.md）
+  const sp = R("js/style-presets.js"), lab = R("js/style-lab.js");
+  assert.match(sp, /function newPreset\(seed\) \{/);
+  assert.match(sp, /newPreset: newPreset,/, "newPreset 没挂出去，别处拿不到");
+  assert.match(lab, /const p = SP\.newPreset\(seed\);/, "文风台自己又抄了一份预设形状");
+  assert.ok(!/id: rid2\("sp_"\)/.test(lab), "文风台还在自己起 sp_ 的 id");
+});
+
+test("小窝传文风：文风台里纯正文的那几条也能挑（勾着模块的不算）", () => {
+  const i = nest.indexOf("const styles = (loadJSON(\"x_offlineStyles\"");
+  assert.ok(i > 0, "抠不出「从 app 里挑文风」那一列");
+  const seg = nest.slice(i, i + 600);
+  assert.match(seg, /window\.StylePresets \? window\.StylePresets\.list\(\) : \[\]/, "只认线下库：导进来的文风挑不着");
+  assert.match(seg, /!\(p\.mods \|\| \[\]\)\.length/, "勾着模块的预设也混进来了，传出去只有正文、模块全丢");
 });
 
 test("预设：id 全部换新，模块引用跟着换，内置模块不动", () => {

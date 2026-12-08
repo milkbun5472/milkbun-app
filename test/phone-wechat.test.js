@@ -88,7 +88,7 @@ test("联系人固定补入 Lisa，公众号文章可点开查看感想", () => 
 
 test("真实聊天显示头像、十二轮上下文，并在微信内全屏打开", () => {
   assert.match(app, /slice\(-12\)/);
-  assert.match(app, /avatarImage: m\.role === "user" \? profile\.avatarImage/);
+  assert.match(app, /avatarImage: m\.role === "user" \? meProf\.avatarImage/);   // 她这一方的头像跟着这个角色绑的面具走
   assert.match(app, /const groupAvatar = group\.avatarImage/);
   assert.match(phone, /thread && thread\.type !== "contact"/);
   assert.match(phone, /h-full min-h-0 flex flex-col/);

@@ -35,7 +35,7 @@ test("让TA回复：拦下就只落她的话；再按一次就当场回；忙完
 });
 
 test("通话跟线上一类：打不通落未接卡，拨号键和回拨都过同一道闸", () => {
-  const c = cut(app, "const callCharGated = (activeChar, m) => {", "const busyRelease = cid =>");
+  const c = cut(app, "const callCharGated = (activeChar, m, via) => {", "const busyRelease = cid =>");
   assert.match(c, /answered: "missed", busyMissed: bg\.held\.title/);
   assert.match(app, /onStartCall: m => callCharGated\(activeChar, m\),/);
   assert.match(app, /onCallBack: m => callCharGated\(activeChar, m\.mode\),/);
@@ -73,5 +73,5 @@ test("私下说一嘴可以说给别人：落进只有他俩的旁观群；两�
   assert.match(app, /const GDM_ODDS = 1 \/ 3;/);
   assert.match(app, /const TOGROUP_ODDS = 1 \/ 3;/);
   assert.match(app, /groupSpectating\(g\)\s*&& \(g\.memberIds \|\| \[\]\)\.length === 2/);
-  assert.match(app, /pGChat\(gDmPair\.g\.id, p => \[\.\.\.p, \{ role: "assistant", senderId: spk\.id/);
+  assert.match(app, /pGChat\(gDmPair\.g\.id, p => \[\.\.\.p, \.\.\.charLinesToMsgs\(spk\.id, \[pairList\[di\]\], \{ senderId: spk\.id/);
 });

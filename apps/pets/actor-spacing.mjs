@@ -1,4 +1,4 @@
-import {walkRoute} from './movement.mjs?v=fg-3eddbf35d67785d1';
+import {walkRoute} from './movement.mjs?v=fg-b9e0b36793432f20';
 
 // Physical bodies stay in the existing room/path system. Busy or sleeping
 // residents still occupy space; the off-screen player's hand has no body.

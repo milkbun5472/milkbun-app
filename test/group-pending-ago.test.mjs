@@ -1,0 +1,10 @@
+import fs from "fs"; import assert from "assert";
+const a = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const i = a.indexOf("const herPendingAgoHint = "), src = a.slice(i, a.indexOf("};\n", i) + 2).replace("const herPendingAgoHint =", "return");
+const f = new Function("offAgoWords", src)(ms => Math.round(ms / 3600000) + " 小时");
+const now = Date.now(), H = 3600000;
+const g = [{ role: "assistant", ts: now - 5 * H }, { role: "user", ts: now - 3 * H }, { role: "system", ts: now - 2 * H }, { role: "user", ts: now - 3 * H + 60000 }];
+const s = f(g, m => m.role === "user", "小月", "12月2日 16:00", "群里谁都");
+assert.match(s, /攒着的这 2 条里，最早那条是 3 小时前发的/); assert.match(s, /群里谁都一直没回/);
+assert.equal(f([{ role: "user", ts: now - 60000 }], m => m.role === "user", "x", "y", "你"), "", "刚发的不说");
+console.log("ok group-pending-ago");

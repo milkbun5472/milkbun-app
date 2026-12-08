@@ -38,5 +38,15 @@
     return (Array.isArray(messages) ? messages : []).filter(allows);
   }
 
-  return { isFailureNotice, isExcluded: isFailureNotice, failureNotice, allows, filter };
+  // 往聊天末尾落一条失败提示（群友 2026-12-04：API 用不了，一样的报错一条条堆满、删不完）：
+  //   末尾连着的那几条同样的收成一条，后面写「（连着 N 次）」。单聊、群聊都走这一份
+  function pushFailure(list, text, extra) {
+    const p = Array.isArray(list) ? list : [];
+    const t = String(text == null ? "" : text), base = x => String((x && x.content) || "").replace(/（连着 \d+ 次）$/, "");
+    let k = p.length, n = 1;
+    while (k > 0 && p[k - 1] && p[k - 1].systemFailure && base(p[k - 1]) === t) { n += Math.max(1, Number(p[k - 1].failN) || 1); k--; }
+    return p.slice(0, k).concat([failureNotice(t + (n > 1 ? "（连着 " + n + " 次）" : ""), Object.assign({}, extra || {}, { failN: n }))]);
+  }
+
+  return { isFailureNotice, isExcluded: isFailureNotice, failureNotice, pushFailure, allows, filter };
 });

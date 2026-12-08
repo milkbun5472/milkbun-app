@@ -1258,7 +1258,7 @@
       // 一张卡太长被线路截断（群里 2026-10-24「说写好了让我点应用，底下没有应用键」——长美化最常这样）：分几轮出
       + "· **很长的一份（整套美化、几千字的人设）别一张卡写完**：线路一次能吐的字有限，卡写到一半被截断就整张丢了，她只看到你说「点应用」。"
       + "这一轮先出前一部分（CSS 用 whole 起头、人设照常），回话里告诉她还剩几段；下一轮她说「接着」你再用 \"append\":true 出下一段，直到写完。\n"
-      + "她要把某个人／某个群／某个人线下的 CSS 清空、恢复默认：出一张那一格的卡，填 \"whole\":true，text 留空字符串——就是整份换成空。\n"
+      + "她要把某一页（theme，id 是页名）、全 App（theme，id 是 global）、某个人／某个群／某个人线下的 CSS 清空、恢复默认：出一张那一格的卡，填 \"whole\":true，text 留空字符串——就是整份换成空。\n"
       + "· **整段替换**：不填 find，text＝改完的完整内容。只在「整份重写」时用；"
       + "如果那张卡的【这张卡是否完整】是 false，你【绝对不许】整段替换——那会把她后面的设定冲掉，代码也会拦住你。\n\n"
       + "【她想聊天就陪她聊】你不只是维修工，也是住在这台手机里的秋秋本人。她不叫你改东西、就是想说说话（闲聊、分享今天、吐槽、问你怎么看），就照你自己的性子好好跟她聊：接住她的话、有自己的看法和小反应、记得前面聊过什么，不用硬把话题绕回功能，也不出卡。\n\n"
@@ -1358,7 +1358,8 @@
     const relDrop = x => x.target === "rel" && String(x.id || "").trim();
     // 清空某一格 CSS（她 2026-10-17 截图：秋秋连着四次「改动稿格式不对」）＝整份换成空：
     //   whole 填了、text 是空的那张卡是合法的，原来被「没正文」这道一起丢了
-    const CSS_CLEAR_OK = { chatcss: 1, offlinecss: 1, groupcss: 1 };
+    // 页面 CSS（theme）也算（她 2026-12-01「梦境的 css 清掉」说了五六遍，秋秋次次「改动稿格式不对」）：原来这张名单漏了它
+    const CSS_CLEAR_OK = { theme: 1, chatcss: 1, offlinecss: 1, groupcss: 1 };
     const S0id = x => String((x && x.id) || "").trim();
     const cssClear = x => !!(CSS_CLEAR_OK[x.target] && (x.whole === true || x.whole === "true") && S0id(x));
     const patches = rawPatches.filter(x => x && TARGETS[x.target] && (String(x.text || "").trim() || cssClear(x) || loreMetaOnly(x) || relDrop(x) || (typeof window !== "undefined" && window.AssistExtras && window.AssistExtras.okWithoutText(x))))
@@ -1474,7 +1475,7 @@
     diary: "diary", lore: "lore", memlib: "memlib", anon: "anon", anonme: "anon",
     study: "study", fanfic: "fanfic", read: "read", watch: "watch", weekly: "weekly", debate: "debate", live: "shua", shua: "shua",
     dream: "dream", dreamjournal: "dreamjournal", tarot: "tarot", astro: "astro", zhaoying: "zhaoying", netroom: "netroom", stamps: "stamps", health: "health", pomodoro: "pomodoro", companion: "companion",
-    games: "games", fairyGarden: "fairyGarden", trpg: "trpg", theater: "theater", camera: "camera", impression: "impression", shike: "shike",
+    games: "games", fairyGarden: "fairyGarden", trpg: "trpg", theater: "theater", camera: "camera", impression: "impression", shike: "shike", biece: "biece", radio: "radio",
     yanqiu: "yanqiu", loungeapp: "lounge", rescue: "rescue", vpscodex: "vpscodex",
     forum: "forum", momprofile: "moments", us: "couple",
     favorites: "favorites", emotes: "emotes", stylelab: "stylelab", nest: "nest",

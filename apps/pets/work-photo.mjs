@@ -1,4 +1,4 @@
-import {renderPhoto} from './photo-render.mjs?v=fg-3eddbf35d67785d1';
+import {renderPhoto} from './photo-render.mjs?v=fg-b9e0b36793432f20';
 // Preserve the live rig's world transform and isolate it for a keepsake.
 // The offscreen viewport must be square; never crop the main phone viewport.
 export function captureWorkPhoto(T,renderer,pet,scene){

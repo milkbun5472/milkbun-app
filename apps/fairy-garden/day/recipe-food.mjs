@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {makeIngredient,makeTabletopPlate} from './ingredient-visual.mjs?v=fg-3eddbf35d67785d1';
-import './kitchen.js?v=fg-3eddbf35d67785d1';
+import {makeIngredient,makeTabletopPlate} from './ingredient-visual.mjs?v=fg-b9e0b36793432f20';
+import './kitchen.js?v=fg-b9e0b36793432f20';
 // The same geometry makes plated food, food in cookware and the held serving.
 export function disposeFood(group){group?.removeFromParent();group?.traverse(o=>{o.geometry?.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());});}
 export function makeRecipeFood(recipeId,{vessel=true,variation=null,finish='',tabletop=null}={}){

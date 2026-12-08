@@ -54,7 +54,8 @@ test("设为主面具只改「哪张是主」，绝不搬 id", () => {
   assert.ok(!/map\(x => x\.id === id \?/.test(seg),
     "又去搬 id 了——小鱼一升主面具，本来认小鱼的角色会突然认成旧的那张脸");
   // 老存档里主面具不在库里：换过去之前必须先把它收进库，否则那张脸再也找不回来
-  assert.match(seg, /if \(!maskPrimary\) \{/, "老存档那一路会把原来的主面具弄丢");
+  assert.match(seg, /let keepId = maskPrimaryRef\.current \|\| "";/, "没先拿到原来那张主面具的 id");
+  assert.match(seg, /if \(!keepId\) \{/, "老存档那一路会把原来的主面具弄丢");
 });
 
 test("面具库只有一处写", () => {

@@ -981,7 +981,7 @@
   // 一笔的白名单：只认折线／弧线／圆，坐标夹在 0~100，颜色只认那几种
   function cleanStroke(x) {
     if (!x || typeof x !== "object") return null;
-    const k = ["k", "r", "b", "g", "y", "p"].indexOf(x.k) >= 0 ? x.k : "k", f = !!x.f;
+    const D = GS().draw, k = (D.inkOk ? D.inkOk(x.k) : !!(D.INK || {})[x.k]) ? x.k : "k", f = !!x.f;
     const n = v => { v = Number(v); return Number.isFinite(v) ? Math.max(0, Math.min(100, r1d(v))) : null; };
     if (x.t === "circle" && Array.isArray(x.c)) { const c = [n(x.c[0]), n(x.c[1]), Math.max(0.5, Math.min(50, r1d(x.c[2]) || 0))]; return c[0] == null || c[1] == null ? null : { t: "circle", c, k, f }; }
     let p = (Array.isArray(x.p) ? x.p : []).slice(0, DRAW_PTS * 2).map(n);
@@ -996,9 +996,9 @@
   function drawPng(segs) {
     try {
       const cv = document.createElement("canvas"); cv.width = 512; cv.height = 512;
-      const g = cv.getContext("2d"), INK = GS().draw.INK; g.fillStyle = "#fff"; g.fillRect(0, 0, 512, 512); g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = 7;
-      (segs || []).forEach(sg => sg.strokes.forEach(x => { const d = GS().draw.path(x); if (!d) return; const P = new Path2D(d); g.save(); g.scale(5.12, 5.12); g.lineWidth = 1.4; g.strokeStyle = INK[x.k] || "#000";
-        if (x.f) { g.fillStyle = INK[x.k] || "#000"; g.globalAlpha = .85; g.fill(P); g.globalAlpha = 1; } g.stroke(P); g.restore(); }));
+      const g = cv.getContext("2d"), INK = GS().draw.inkOf; g.fillStyle = "#fff"; g.fillRect(0, 0, 512, 512); g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = 7;
+      (segs || []).forEach(sg => sg.strokes.forEach(x => { const d = GS().draw.path(x); if (!d) return; const P = new Path2D(d); g.save(); g.scale(5.12, 5.12); g.lineWidth = 1.4; g.strokeStyle = INK(x.k);
+        if (x.f) { g.fillStyle = INK(x.k); g.globalAlpha = .85; g.fill(P); g.globalAlpha = 1; } g.stroke(P); g.restore(); }));
       return cv.toDataURL("image/png");
     } catch (e) { return ""; }
   }
@@ -1130,7 +1130,7 @@
 
   const supported = () => Object.keys(ADAPTERS);
 
-  const Core = { seatName, cleanTalk, talkEvery, talkDue, CHAR_OPTS, charWho, NPC_WHO, nmOf, charOptKinds, winOpen, winSet, winUnread, myTurn, stateText, SETTER_MODES, byLine, cleanSetter, setterSeat, nextSetter, setterLine, SEAT_KINDS, STATUS, AWAY_MS, ADAPTERS, supported, cleanSeat, cleanInvite, cleanRecord, inviteLine, recordLine, newInvite, joinSeats, leaveSeats, addSeat,
+  const Core = { seatName, cleanTalk, cleanStroke, talkEvery, talkDue, CHAR_OPTS, charWho, NPC_WHO, nmOf, charOptKinds, winOpen, winSet, winUnread, myTurn, stateText, SETTER_MODES, byLine, cleanSetter, setterSeat, nextSetter, setterLine, SEAT_KINDS, STATUS, AWAY_MS, ADAPTERS, supported, cleanSeat, cleanInvite, cleanRecord, inviteLine, recordLine, newInvite, joinSeats, leaveSeats, addSeat,
     takenCount, fillNpc, canStart, actorOf, heldInv, roundText, privateRoute, awayPlan, setAway, secretSeat, pauseAfter, cleanPause, openTables };
   root.NetGameCore = Core;
 
@@ -1986,8 +1986,8 @@
     const G = GS().draw;
     const pts = pp => pp.map((q, i) => (i ? "L" : "M") + q[0] + " " + q[1]).join("") + (pp.length === 1 ? "l.1 0" : "");
     return h("svg", Object.assign({ "data-wk": "nrdrawsheet", viewBox: "0 0 100 100", style: Object.assign({}, DRAW_PAPER, on ? { touchAction: "none" } : {}) }, on ? { ref: padRef, onPointerDown: on.down, onPointerMove: on.move, onPointerUp: on.up, onPointerCancel: on.up } : {}),
-      (segs || []).map((sg, si) => h("g", { key: si }, sg.strokes.map((x, i) => { const d = G.path(x); return d ? h("path", { key: i, d, fill: x.f ? G.INK[x.k] : "none", fillOpacity: x.f ? .85 : 0, stroke: G.INK[x.k], strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" }) : null; }))),
-      (mine || []).map((m, i) => h("path", { key: "m" + i, d: pts(m.pts), fill: "none", stroke: G.INK[m.k], strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" })));
+      (segs || []).map((sg, si) => h("g", { key: si }, sg.strokes.map((x, i) => { const d = G.path(x); return d ? h("path", { key: i, d, fill: x.f ? G.inkOf(x.k) : "none", fillOpacity: x.f ? .85 : 0, stroke: G.inkOf(x.k), strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" }) : null; }))),
+      (mine || []).map((m, i) => h("path", { key: "m" + i, d: pts(m.pts), fill: "none", stroke: G.inkOf(m.k), strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" })));
   }
   function DrawTable({ inv, view, priv, me, onMove }) {
     const t = useTheme(), G = GS();
@@ -2021,8 +2021,10 @@
         : iDraw ? h("div", { "data-wk": "nrgamestatus", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.sub } }, "轮到你画第 " + (view.segs.length + 1) + " 段（最多 " + DRAW_SEGS + " 段），题目：", h("b", { "data-wk": "nrdrawword", style: { color: t.tint, fontSize: fs(14) } }, "「" + ((priv && priv.word) || "…") + "」"), "。画好这一段，大家按顺序各猜一次。")
         : myTurn ? h("div", { "data-wk": "nrgamestatus", style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.sub } }, "轮到你猜：" + nmOf(inv, view.drawer) + " 画了 " + view.segs.length + " 段")
         : note(t, seat && seat.away ? seat.name + " 掉线了，NPC 先替着…" : view.phase === "draw" ? nmOf(inv, view.drawer) + " 在画第 " + (view.segs.length + 1) + " 段…" : (seat ? seat.name : "") + " 在猜…"),
-      iDraw && h("div", { "data-wk": "nrdrawink", style: { display: "flex", gap: 8, justifyContent: "center" } },
-        ["k", "r", "b", "g", "y", "p"].map(k => h("button", { key: k, "aria-label": "颜色", onClick: () => setInk(k), style: { width: 28, height: 28, borderRadius: 999, background: G.draw.INK[k], border: "2px solid " + (ink === k ? t.ink : "transparent") } })),
+      iDraw && h("div", { "data-wk": "nrdrawink", style: { display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" } },
+        Object.keys(G.draw.INK).map(k => h("button", { key: k, "aria-label": (G.draw.INK_ZH || {})[k] || "颜色", onClick: () => setInk(k), style: { width: 28, height: 28, borderRadius: 999, background: G.draw.INK[k], border: "2px solid " + (ink === k ? t.ink : "transparent") } })),
+        // 自己调一支（她 2026-12-03）：跟单机那份一样，系统取色盘
+        h("span", { "data-wk": "nrdrawinkcustom", "data-on": G.draw.INK[ink] ? "0" : "1", style: { display: "inline-flex" } }, typeof ColorDot === "function" ? h(ColorDot, { value: G.draw.INK[ink] ? "" : ink, onChange: v => setInk(v), palette: [], size: 28, label: "画笔" }) : null),
         h("button", { "data-wk": "nrdrawundo", disabled: !mine.length, onClick: () => setMine(S => S.slice(0, -1)), style: Object.assign(pill(t, false), { minHeight: 30, padding: "0 10px" }) }, "撤一笔")),
       (iDraw || (myTurn && view.phase === "guess")) && h("input", { "data-wk": "nrdrawinput", value: d, onChange: e => setD(e.target.value.slice(0, iDraw ? 120 : 20)), placeholder: iDraw ? "边画边说一句（可不填，别说答案）" : "猜一个词", style: Object.assign(box(t), { minHeight: 40 }) }),
       iDraw && h("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },

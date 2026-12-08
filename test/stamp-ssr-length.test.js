@@ -12,3 +12,7 @@ test("SSR 选项是她心里的念头，前面停在要她拿主意的情境里"
   const a = app.indexOf("const stampWriteSSR = async"), b = app.indexOf("schemaHint:", a), ins = app.slice(a, b);
   assert.match(ins, /【选项】[^"]*也可以是你真的问了她一句、选项就是她的几种回法[^"]*底下那几个选项留给她自己看/);
 });
+test("隐藏结局要特别：不是同一种收法、更长", () => {
+  const a = app.indexOf("const stampWriteSSR = async"), b = app.indexOf("schemaHint:", a), ins = app.slice(a, b);
+  assert.match(ins, /隐藏的路（hidden:true）[^"]*最特别的那一个[^"]*不是同一种收法[^"]*写得比别的结局更长、更满/);
+});

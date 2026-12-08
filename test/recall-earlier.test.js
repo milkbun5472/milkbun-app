@@ -11,7 +11,7 @@ test("他能撤前面几轮自己发过的那条（她 2026-10-26）", () => {
   assert.equal(earlierRecallIdx([{ role: "assistant", content: "好", kind: "recalled" }], mine, "好"), -1);
 });
 test("单聊、群聊都接上，提示词写明能撤前面的", () => {
-  assert.match(app, /earlierRecallIdx\(chatsRef\.current\[chatKey\] \|\| \[\], m => m\.role === "assistant", recall\.text\)/);
+  assert.match(app, /earlierRecallIdx\(_rcList, m => m\.role === "assistant" && !_rcUsed\.has\(_rcList\.indexOf\(m\)\), recall\.text\)/);   // 2026-12-03 一轮能撤好几条：同一轮撤过的不再对第二次
   assert.match(app, /earlierRecallIdx\(groupChatsRef\.current\[groupId\] \|\| \[\], m => m\.role === "assistant" && m\.senderId === spk\.id, item\.text\)/);
   assert.match(app, /抄的是你前面几轮已经发出去的某一条/);
   assert.match(app, /前面几轮已经发出去的那条也能撤/);

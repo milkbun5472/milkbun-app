@@ -328,7 +328,12 @@
   //   被改笔名，那个数就永远对不回来了（只进不出的老毛病）。
   const K_AUTHORS = "x_fanfic_authors";
   function loadAuthors() { const v = loadJSON(K_AUTHORS, []); return Array.isArray(v) ? v : []; }
-  function saveAuthors(list) { return saveJSON(K_AUTHORS, (Array.isArray(list) ? list : []).slice(0, 60)); }
+  // ⚠️这个数不是空间上限，是跑飞保险丝（她 2026-12-03：「都进 idb 了是不是可以不弄上限」）。
+  //   一位太太所有字段顶满也就五百字上下，一千位加起来还不到两兆；原来那个 60
+  //   省下的地方约等于零，换来的是她每写一批就悄悄少几位人——名册不只「＋ 请人」会涨，
+  //   存文那一步也会把新笔名落进来（upsertAuthor），所以写得多就填得快。
+  const AUTHOR_KEEP = 1000;
+  function saveAuthors(list) { return saveJSON(K_AUTHORS, (Array.isArray(list) ? list : []).slice(0, AUTHOR_KEEP)); }
   function authorName(a) { return String((a && a.name) || "").trim(); }
   // 落一位作者进库：已经有这个笔名就把空着的那几栏补上，不覆盖她原来的简介
   function upsertAuthor(a) {
@@ -568,17 +573,40 @@
   const K_SEED_EDITS = "x_fanfic_seedEdits";
   function seedTabs() {
     const ed = loadJSON(K_SEED_EDITS, {}) || {};
-    return SEED_TABS.filter(function (s) { return !(ed[s.id] && ed[s.id].gone); })
+    // 已经被拿掉、底下却还有文章的：照样露面（老存档里那几版就是这么把文章关在门外的）
+    return SEED_TABS.filter(function (s) { return !(ed[s.id] && ed[s.id].gone) || tabHasFics(s.id); })
       .map(function (s) { const e = ed[s.id]; return e ? Object.assign({}, s, e.name ? { name: e.name } : {}, typeof e.desc === "string" ? { desc: e.desc } : {}) : s; });
   }
   function loadTabs() {
     const stored = loadJSON(K_TABS, null);
-    if (!stored || !Array.isArray(stored) || !stored.length) return seedTabs().concat(livingRetired());
+    if (!stored || !Array.isArray(stored) || !stored.length) return withOrphanTab(seedTabs().concat(livingRetired()));
     // 预设永远来自代码，只把用户自定义项留在存储；旧档里的整套种子读到后会就地瘦身。
     const seedIds = SEED_TABS.map(function (s) { return s.id; });
     const custom = stored.filter(function (t) { return seedIds.indexOf(t.id) < 0 && !retiredId(t.id); });
     if (custom.length !== stored.length) saveJSON(K_TABS, custom);
-    return seedTabs().concat(custom).concat(livingRetired());
+    return withOrphanTab(seedTabs().concat(custom).concat(livingRetired()));
+  }
+  // 版块连名字都不在了、底下还有文章：给它们一个落脚的地方，不然那几篇哪一页都进不去。
+  //   （老存档里拿掉自定义世界观就是这么丢的；新存档走 saveTabs 那条，名字会留着。）
+  function withOrphanTab(list) {
+    const have = new Set((list || []).map(function (t) { return t && t.id; }));
+    const lost = [];
+    loadFics().forEach(function (f) {
+      const id = f && f.tabId;
+      if (id && !have.has(id) && lost.indexOf(id) < 0) lost.push(id);
+    });
+    return lost.length ? (list || []).concat(lost.map(function (id) {
+      return { id: id, name: "没处放的", desc: "原来那一版不在了，底下的文章先收在这儿。可以新建一版再把它们挪过去。" };
+    })) : (list || []);
+  }
+  // 撤一个版块【不是删她的文】：这条规矩原来只罩着退役的那两版，于是拿掉一个自己建的世界观、
+  //   或者拿掉一本预设，底下那几十篇当场从所有页面消失（feed 按 tabId 配版块、书架只收 ★ 的，
+  //   两头都找不着）——东西还在存储里，人却以为没了（群友 2026-12-02：「三十多篇同人文，还没看就没了」）。
+  //   所以改成一条通的：**底下还有文章的版块，不管是预设、退役的、还是自己建的，一律继续露面**，
+  //   等文章清空了它才真的走（施工规则/one-public-mechanism.md）。
+  function tabHasFics(id) {
+    const fics = loadFics();
+    return fics.some(function (f) { return f && f.tabId === id; });
   }
   function saveTabs(list) {
     const seedIds = new Set(SEED_TABS.map(function (s) { return s.id; }));
@@ -586,26 +614,57 @@
     const arr = Array.isArray(list) ? list : [], ed = {};
     SEED_TABS.forEach(function (s) {
       const now = arr.find(function (t) { return t && t.id === s.id; });
-      if (!now) ed[s.id] = { gone: true };
+      if (!now) { if (!tabHasFics(s.id)) ed[s.id] = { gone: true }; }
       else if (now.name !== s.name || now.desc !== s.desc) ed[s.id] = { name: now.name, desc: now.desc };
     });
     saveJSON(K_SEED_EDITS, ed);
+    // 自己建的那几版：被拿掉、底下却还有文章的，原样留在存储里（名字也留着，不然那几篇没处可去）
+    const kept = (Array.isArray(list) ? list : []).filter(function (t) { return t && !seedIds.has(t.id) && !retiredId(t.id); });
+    const keptIds = new Set(kept.map(function (t) { return t.id; }));
+    const before = loadJSON(K_TABS, null);
+    const orphans = (Array.isArray(before) ? before : []).filter(function (t) {
+      return t && t.id && !keptIds.has(t.id) && !seedIds.has(t.id) && !retiredId(t.id) && tabHasFics(t.id);
+    });
     // 退役版块同样不许写回存储：它露不露面只由「底下还有没有文章」决定
-    saveJSON(K_TABS, (Array.isArray(list) ? list : []).filter(function (t) { return t && !seedIds.has(t.id) && !retiredId(t.id); }));
+    saveJSON(K_TABS, kept.concat(orphans));
   }
   function loadFics() { return loadJSON(K_FICS, []); }
   // 📚 累积层：满了挤掉最旧的（施工规则/phone-data-layers.md）。
-  // 每篇都带全文，不封顶的话几个月下来就是一座数据坟场。
+  // ⚠️按【体积】不按篇数（她 2026-12-03 问「都进 idb 了是不是可以不弄上限」）：
+  //   本机空间早就不是闸门了——x_fanfic_ 整摊在 IndexedDB 里。真闸门是云同步：
+  //   存档整坨当一行推上去，超过 50 MB 就连备份都断（js/cloud.js 那道门）。
+  //   所以这里守的是「同人文别把那点预算吃掉」；而一篇五百字的短篇和一篇二十章的
+  //   长连载按「篇」算一样重，本来就不对，原来那个 150 篇也因此又紧又不准。
   // 受保护的（收藏/自己写的/点过赞/在追的）一律不算进额度。
-  const FIC_KEEP = 150;
+  const FIC_KEEP_BYTES = 8 * 1048576;   // 不受保护的文留到这么多字节为止
+  const FIC_KEEP_MIN = 60;              // 哪怕全是长连载，也至少留这么多篇
+  const FIC_KEEP_MAX = 1200;            // 跑飞保险丝；正常走不到
+  function ficBytes(f) {
+    let n = String((f && f.title) || "").length;
+    ((f && f.chapters) || []).forEach(function (c) {
+      n += String((c && c.content) || "").length + String((c && c.endHook) || "").length;
+    });
+    return n * 2 + 400;                 // 中文一个字两字节，再给这一篇那些杂项字段留点
+  }
+  // ⚠️挤掉之前要出声（她 2026-12-03）：悄悄删掉她写的东西才是真毛病，不是那个数字。
+  //   这里只记一笔，由界面那一侧弹话；记完一次就取走，不会重复弹。
+  let _ficTrim = null;
+  function takeFicTrim() { const v = _ficTrim; _ficTrim = null; return v; }
   function saveFics(list) {
     const all = Array.isArray(list) ? list : [];
     const keep = [], pool = [];
     all.forEach(function (f) { (protectedFic(f) ? keep : pool).push(f); });
-    if (pool.length <= FIC_KEEP) return saveJSON(K_FICS, all);
-    const live = new Set(pool.slice().sort(function (a, b) {
+    const fresh = pool.slice().sort(function (a, b) {
       return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
-    }).slice(0, FIC_KEEP).map(function (f) { return f.id; }));
+    });
+    const live = new Set();
+    let used = 0;
+    fresh.forEach(function (f, i) {
+      used += ficBytes(f);
+      if (i < FIC_KEEP_MIN || (used <= FIC_KEEP_BYTES && live.size < FIC_KEEP_MAX)) live.add(f.id);
+    });
+    if (live.size === fresh.length) return saveJSON(K_FICS, all);
+    _ficTrim = { n: fresh.length - live.size };
     return saveJSON(K_FICS, all.filter(function (f) { return protectedFic(f) || live.has(f.id); }));
   }
   function loadCPs() { return loadJSON(K_CPS, []); }
@@ -863,8 +922,18 @@
   //      只对语气，不许进正文，也不许把那段聊天本身当成这一篇的情节。
   //   ③ 只有一位有聊天记录时，整篇会偏到TA身上——皇帝没出场就是这么来的。
   //      所以明说：谁有样本，跟谁是主角没有关系。
+  // 跟电台、别册、相机那几样同一份（她 2026-12-06「做成跟电台他们通用的」）：每人最近 12 条跟她的聊天＋此刻心情，走 app.js 的 castVoiceLines；
+  //   上面那三道闸照旧压在后面——她的原话不许从别人嘴里说出来、不许进正文、有没有样本跟谁是主角无关。App 没挂上（单独跑测试）时退回下面老的那一份
   function chatMaterialFor(cpChars) {
     if (!cpChars || !cpChars.length) return "";
+    const cs = cpChars.filter(function (c) { return c && !c.isMe && c.id; });
+    if (cs.length && typeof window !== "undefined" && typeof window.castVoiceLines === "function") {
+      let lines = ""; try { lines = window.castVoiceLines(cs, true, { noBi: true }) || ""; } catch (e) { lines = ""; }
+      if (lines.trim()) return "【声纹样本（只对语气，不是素材，也不是剧情）】" + lines
+        + "\n⚠️上面这些是从【另一个时空的真实聊天】里摘出来的，只用来听清每个人说话的调子和此刻的状态：句子多长、爱用什么词、话停在哪儿。\n"
+        + "⚠️**一句都不许出现在正文里**，也不许把那段聊天本身写成这一篇的情节——这一篇的事情是新发生的。里面她说的话是她本人说的，绝不许放进任何角色嘴里。\n"
+        + "⚠️谁有这几句、谁没有，跟谁是主角**没有关系**：没摘到句子的那一位不许因此变成配角，更不许一场都不出。\n";
+    }
     const blocks = [];
     cpChars.forEach(function (c) {
       if (!c || c.isMe || !c.id) return;                  // 她自己不需要「声纹样本」
@@ -2977,5 +3046,5 @@
     loadRP: loadRP, saveRP: saveRP, rpParas: rpParas, rpSentences: rpSentences, rpLeftPct: rpLeftPct, rpAuthorCardOf: rpAuthorCardOf, rpDevBand: rpDevBand, genRPStart: genRPStart, genRPTurn: genRPTurn, genRPEnding: genRPEnding, rpToFic: rpToFic, rpAuthorName: rpAuthorName, rpKnowLabel: rpKnowLabel
   };
   // 页面那一半（fanfic.js）要用的，原样递过去
-  window.FanficCore = { useState, FANFIC_ANTI_CLICHE, STYLE_FIDELITY_TAIL, FANFIC_ORGANIC_FORM, loadRead, markRead, K_SHARED_STYLES, FIC_TOKEN_MAX, FIC_PAPERS, FIC_PAPER_DEFAULT, ficPaper, PaperSwatch, ficPaperFor, ficPaperTheme, MIN_CHARS_MAX, minCharsFor, clampPerFic, loadCfg, saveCfg, labStylePresets, allStylePresets, styleTextForIds, activeStyleText, STYLE_LAB_AXES, STYLE_LAB_RECIPE, buildStyleLabPrompt, loadMe, saveMe, meProfile, loadAuthors, authorName, findAuthor, loadTabs, saveTabs, loadFics, saveFics, loadCPs, saveCPs, uid, exportFanficAudit, protectedFic, chatMaterialFor, stanceFor, loadCircle, circleFeud, rpAuthorName, ficHeat, ficHash, ficPenName, ficWords, cpLabel, ficMeProfile, cpChars, ficPenId, cnIndex, useEffect, setFicMe };
+  window.FanficCore = { useState, FANFIC_ANTI_CLICHE, STYLE_FIDELITY_TAIL, FANFIC_ORGANIC_FORM, loadRead, markRead, K_SHARED_STYLES, FIC_TOKEN_MAX, FIC_PAPERS, FIC_PAPER_DEFAULT, ficPaper, PaperSwatch, ficPaperFor, ficPaperTheme, MIN_CHARS_MAX, minCharsFor, clampPerFic, loadCfg, saveCfg, labStylePresets, allStylePresets, styleTextForIds, activeStyleText, STYLE_LAB_AXES, STYLE_LAB_RECIPE, buildStyleLabPrompt, loadMe, saveMe, meProfile, loadAuthors, authorName, findAuthor, loadTabs, saveTabs, loadFics, saveFics, takeFicTrim, loadCPs, saveCPs, uid, exportFanficAudit, protectedFic, chatMaterialFor, stanceFor, loadCircle, circleFeud, rpAuthorName, ficHeat, ficHash, ficPenName, ficWords, cpLabel, ficMeProfile, cpChars, ficPenId, cnIndex, useEffect, setFicMe };
 })();

@@ -430,7 +430,7 @@ test("走乙也要说给模型听（代码兜死 + 提示词降概率，两头�
   // 接进那一整段提示词里了（漏接的话这一层等于没有）
   assert.match(phone, /phoneRosterBlock\(key, known\) \+ phoneWatchDraftBlock\(key, known\)/);
   // ⚠️顺序：走乙必须排在 ♻️ 重写之后，排前面会被随后那一步抹掉
-  assert.match(phone, /return phoneWatchKeep\(appKey, oldData, phoneGrowMerge\(/);
+  assert.match(phone, /const merged = phoneWatchKeep\(appKey, oldData, phoneGrowMerge\(/);
 });
 
 // ══════════════════════════════════════════════════════════════

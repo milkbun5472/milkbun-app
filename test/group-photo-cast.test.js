@@ -17,8 +17,11 @@ const grabFn = (src, name) => {
   }
   return src.slice(i, j);
 };
+// 服装锁那一句照 engine.js 里真正那一行取（不另编一份）：名单里有人锁了衣服时 buildPhotoPrompt 会用到它
+const grabConst = (src, name) => { const i = src.indexOf("const " + name + " = "); return src.slice(i, src.indexOf("\n", i)); };
 const build = new Function(
   "function freshPhotoWearing(){return '';} var RARE_LOOK_RE = /(?!)/; function rareLookLine(){return '';}" +
+  grabConst(engine, "OUTFIT_LOCK_GESTURE") + "\n" +
   grabFn(engine, "buildPhotoPrompt") + "\nreturn buildPhotoPrompt;")();
 
 const 朝 = { name: "顾朝", appearance: "白发红瞳" };
@@ -86,4 +89,22 @@ test("名单里有人没参考照：只按有参考照的人数第几张，没�
   assert.match(p, /【2 张参考图的对应关系·最高优先级】第一张参考图是「顾朝」本人；第二张参考图是「顾暮」本人/);
   assert.match(p, /「Lisa」没有参考图，照下面写的外貌画/);
   assert.match(app, /const cast = cast0\.filter\(c => c && c\.refPhoto\)\.concat/);
+});
+
+// 她 2026-12-07「怎么感觉 cos 了不锁脸啊」：这一句是把每张脸钉在自己那张参考图上的唯一一句，
+//   原来连「发色发型、瞳色照参考图」一起写在里头，跟 cos 那几句（发型发色照角色）对着干，
+//   两边都挂着【最高优先级】，模型就连带脸的对应关系一起放掉。
+test("合照出 cos：对应关系只钉脸，发型发色让给 cos 的角色；跟着逛的她照旧", () => {
+  const cosCast = [{ name: "顾朝", appearance: "白发红瞳", outfit: "cos 格琳达：粉裙、金色长卷发" },
+                   { name: "Lisa", appearance: "戴眼镜" }];
+  const p = build(朝, "漫展场照", null, { kind: "self", cast: cosCast, cosplay: true });
+  const line = p.slice(p.indexOf("【2 张参考图的对应关系"), p.indexOf("顾朝的外貌"));
+  assert.match(line, /必须严格按各自的参考图还原各自的五官、脸型、/);
+  assert.match(line, /出 cos 的人只有发型、发色、瞳色照 cos 的角色，脸照参考图/);
+  assert.ok(!/发色发型/.test(line), "这一句还在要求发色发型照参考图，和 cos 那几句对着干");
+  assert.match(line, /绝不许互换、混合或平均化/, "脸的对应关系本身不能跟着被摘掉");
+  // 没人出 cos 的照片一个字都不变
+  const plain = build(朝, "在客厅", null, { kind: "self", cast: [{ name: "顾朝" }, { name: "顾暮" }] });
+  assert.match(plain, /还原各自的五官、脸型、发色发型、瞳色、肤色与年龄感/);
+  assert.ok(!/出 cos 的人只有发型/.test(plain));
 });

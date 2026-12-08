@@ -154,8 +154,8 @@
       h("div", { "data-wk": "shuacaption", style: { position: "absolute", left: 14, right: 72, bottom: 22 } },
         h("div", { "data-wk": "shuaauthor", style: { fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: INK, fontWeight: 600, textShadow: "0 1px 3px rgba(0,0,0,.6)" } }, "@" + (v.author || "") + (v.withName ? "  与 @" + v.withName + " 合拍" : "")),
         src && v.scene ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: DIM, marginTop: 4, lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(v.scene) : v.scene)) : null,
-        (v.caption || arr(v.tags).length) ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: INK, marginTop: 6, lineHeight: 1.55, textShadow: "0 1px 3px rgba(0,0,0,.6)", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" } }, v.caption || "",
-          arr(v.tags).length ? h("span", { style: { fontWeight: 600 } }, (v.caption ? " " : "") + v.tags.map(x => "#" + x).join(" ")) : null) : null));
+        (v.caption || shuaTagsLeft(v).length) ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: INK, marginTop: 6, lineHeight: 1.55, textShadow: "0 1px 3px rgba(0,0,0,.6)", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" } }, v.caption || "",
+          shuaTagsLeft(v).length ? h("span", { style: { fontWeight: 600 } }, (v.caption ? " " : "") + shuaTagsLeft(v).map(x => "#" + x).join(" ")) : null) : null));
   }
 
   // ── 评论区（整页）──────────────────────────────────────
@@ -435,6 +435,7 @@
     // 竖着刷里点评论：不换页，从底下升一层（哪条视频的评论）
     const [sheet, setSheet] = useState(null);
     const [cpEdit, setCpEdit] = useState("");   // 情侣号卡片里正在「自己改」的是哪一张
+    const [cpOpen, setCpOpen] = useState(false);   // 情侣号一排能收起（群友 2026-12-03「十个人很难刷下去」）：收着只留正在用的那张
     useEffect(() => { setSheet(null); }, [page]);   // 换页（分享、进主页…）就把评论层收掉
     // null | {kind:"comments"|"bdetail",id} | {kind:"refresh"} | {kind:"post"} | {kind:"mine"}
     const [liveStart, setLiveStart] = useState("");   // 从「＋ → 开直播」进直播那一格
@@ -1217,8 +1218,11 @@
         // 情侣号（她 2026-10-15：「列表看起来不好看换个ui，让他可以选情侣号名字和主页简介」）：
         //   在一起的那几位各一张卡——两只头像叠在一起、号名、简介、粉丝；能切过去，能自己改，也能「让 TA 起」。
         togetherIds.length ? h("div", { style: { marginTop: 16 } },
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: P.dim, marginBottom: 8 } }, "情侣号"),
-          togetherIds.map(id => cpCard(id))) : null,
+          togetherIds.length > 2
+            ? h("button", { "data-wk": "shuacpfold", onClick: () => setCpOpen(o => !o), className: "w-full flex items-center justify-between active:opacity-70", style: { minHeight: 32, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: P.dim, background: "transparent" } },
+                h("span", null, "情侣号 · " + togetherIds.length + " 个"), h("span", null, cpOpen ? "收起 ▴" : "展开 ▾"))
+            : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: P.dim, marginBottom: 8 } }, "情侣号"),
+          (togetherIds.length > 2 && !cpOpen ? togetherIds.filter(id => id === cpId || id === cpEdit) : togetherIds).map(id => cpCard(id))) : null,
         onCp ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: P.dim, marginTop: 6, lineHeight: 1.5 } }, "现在用的是情侣号「" + cps[cpId].handle + "」：发的视频是你俩的，画面默认你俩一起，" + (charOf(cpId) || {}).name + " 也会在自己号的评论区接。作品里也有 TA 发在这个号上的。") : null,
         onCp && props.probeAs ? h("button", { "data-wk": "shuacpchalbtn", disabled: !!busy, onClick: () => setPage({ kind: "cpchal" }), className: "w-full active:opacity-70 disabled:opacity-40",
           style: { marginTop: 10, minHeight: 42, borderRadius: 12, background: "linear-gradient(120deg,#fe2c55,#7a3cff)", color: "#fff", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "玩一个情侣挑战") : null,
@@ -1264,3 +1268,10 @@
   let pendingPage = null;
   window.ShuaApp = ShuaApp;
 })();
+
+// 文案里已经写了 #话题，底下就不再挂一遍；同一个话题只挂一次（她 2026-12-03「我的tag写了两遍」）
+function shuaTagsLeft(v) {
+  const cap = String((v && v.caption) || ""), seen = new Set(), out = [];
+  (Array.isArray(v && v.tags) ? v.tags : []).forEach(x => { x = String(x || "").replace(/^#/, "").trim(); if (x && !seen.has(x) && cap.indexOf("#" + x) < 0) { seen.add(x); out.push(x); } });
+  return out;
+}

@@ -1,5 +1,5 @@
-import {roomSeat} from './room-kit.mjs?v=fg-3eddbf35d67785d1';
-import {cabinet} from './work-room-kit.mjs?v=fg-3eddbf35d67785d1';
+import {roomSeat} from './room-kit.mjs?v=fg-b9e0b36793432f20';
+import {cabinet} from './work-room-kit.mjs?v=fg-b9e0b36793432f20';
 // All new work rooms use the same physical chairs, approach anchors and batching.
 export function furnishRoom(k,furniture,{cabinetColor='#819ca4'}={}){
  for(const p of furniture){
