@@ -34010,7 +34010,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const uN = userName(profile);
     const nk = ((charTitleRef.current || {})[char.id] || {}).text || "";
     const names = [uN, profile && profile.name, nk].map(x => String(x || "").trim()).filter(x => x.length >= 1);
-    if (!(names.some(x => scene.indexOf(x) >= 0) || /她|你|宝宝|宝贝|老婆|媳妇|女朋友|女友|对象|小朋友|乖乖/.test(scene))) return null;
+    // ⚠️「你」不算（群友 2026-12-07 截图：「保持最佳状态，为了抱紧你」＋「Valerius 在健身房里……」画成了她）：相册小字多半是他对她说的话，
+    //   「你」是在跟她说话，不是拍的她。描述里点了他的名字、又没点她的名字、也不是合照，拍的就是他——她只是被提到
+    if (!(names.some(x => scene.indexOf(x) >= 0) || /她|宝宝|宝贝|老婆|媳妇|女朋友|女友|对象|小朋友|乖乖/.test(scene))) return null;
+    { const himNamed = [char.name, char.remark].map(x => String(x || "").trim()).some(x => x.length >= 1 && scene.indexOf(x) >= 0);
+      if (himNamed && !names.some(x => scene.indexOf(x) >= 0) && !/合照|我们|一起|两个人|和她|跟她|我和/.test(scene)) return null; }
     // 拍的是她、可她自己没传参考照：没脸可锁，照实说一声（不然她只看到「又是个陌生人」）
     if (!(profile && profile.refPhoto)) { toast("这张拍的是你，但你还没传自己的参考照（在你自己的资料里传一张），只能照文字画一个人", 7000); return null; }
     const meP = photoMe("她", char.id);

@@ -17,3 +17,8 @@ test("她自己发来的自拍只画她、按她自己拍的画；「自拍」�
   assert.match(app, /const both = !!char\.refPhoto && !herSelf && \(\/合照\|我们\|一起\|两个人\|和她\|跟她\|我和\/\.test\(scene\) \|\| \(charNamed && herNamed\)\);/);
   assert.match(app, /kind: herSelf \? "selfie" : "other"/);
 });
+
+test("拍的是他、只是提到她：不画成她（群友 2026-12-07「总把他生成 u」）", () => {
+  assert.match(app, /if \(!\(names\.some\(x => scene\.indexOf\(x\) >= 0\) \|\| \/她\|宝宝\|宝贝\|老婆/);   // 「你」不再算她
+  assert.match(app, /if \(himNamed && !names\.some\(x => scene\.indexOf\(x\) >= 0\) && !\/合照\|我们\|一起\|两个人\|和她\|跟她\|我和\/\.test\(scene\)\) return null;/);
+});
