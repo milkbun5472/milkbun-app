@@ -1005,6 +1005,19 @@
       } catch (e) { props.toast && props.toast(String(e.message || e)); }
       setBusy("");
     }
+    // 删一条书评／一条回复（她 2026-12-08「直接做一个x吧」）。删顶层那条，楼中楼跟着走。
+    //   书评区、楼中楼、章末作者那句都用这一颗 ×，别再各写一份。
+    function removeReview(rvId, replyId) {
+      props.onUpdate(f.id, function (fic) {
+        if (replyId) (fic.reviews || []).forEach(function (r) { if (r && r.id === rvId) r.replies = (r.replies || []).filter(function (rp) { return rp && rp.id !== replyId; }); });
+        else fic.reviews = (fic.reviews || []).filter(function (r) { return r && r.id !== rvId; });
+        return fic;
+      });
+    }
+    function rvX(rvId, replyId) {
+      return h("button", { onClick: function () { removeReview(rvId, replyId); }, "aria-label": "删掉这条", className: "active:opacity-60",
+        style: { marginLeft: "auto", flexShrink: 0, minWidth: 28, minHeight: 28, background: "transparent", border: "none", padding: 0, color: t.fog, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1 }, "data-wk": "ficreaderbtn", "data-part": "rvx" }, "×");
+    }
     // 我回复某条书评 → 也生成 NPC（含作者）回复
     async function sendReply(rvId) {
       const txt = replyText.trim(); if (!txt) return;
@@ -1162,7 +1175,7 @@
               return h("div", { style: { marginTop: 16, paddingTop: 12, borderTop: "1px solid " + t.line }, "data-wk": "ficreader", "data-part": "r2" },
                 notes.map(function (r) {
                   return h("div", { key: r.id, style: { marginBottom: 6 }, "data-wk": "ficreader", "data-part": "r3" },
-                    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint, marginBottom: 3 } }, r.author, authorTag(t)),
+                    h("div", { style: { display: "flex", alignItems: "center", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint, marginBottom: 3 } }, r.author, authorTag(t), rvX(r.id)),
                     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub } }, transShow(r.content)));
                 }));
             })(),
@@ -1258,16 +1271,18 @@
           const rs = (f.reviews || []).filter(function (r) { return r && r.chapterIdx == null; }); return rs.length ? rs.map(function (r) {
           return h("div", { key: r.id, className: "mb-3 pb-3", style: { borderBottom: "1px solid " + t.line }, "data-wk": "ficreader", "data-part": "r5" },
             // 名册里那几位：名字点得进她的主页（路人读者没有主页，照旧是死的）
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: r.me ? t.accent : (r.isAuthor ? t.tint : t.fog), marginBottom: 3 } },
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: r.me ? t.accent : (r.isAuthor ? t.tint : t.fog), marginBottom: 3, display: "flex", alignItems: "center" } },
               penName(r, 12),
-              r.isAuthor ? authorTag(t) : null, ficRegTag(r)),
+              r.isAuthor ? authorTag(t) : null, ficRegTag(r), rvX(r.id)),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink } }, transShow(r.content)),
             r.art ? h("div", { style: { marginTop: 8, width: "72%", borderRadius: 4, overflow: "hidden" } }, h(FicImg, { k: r.art, onClick: setArtView })) : null,
             r.art && r.artChap != null ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } }, "画的是第 " + (r.artChap + 1) + " 章") : null,
             (r.replies || []).map(function (rp) {
-              return h("div", { key: rp.id, className: "mt-2 ml-3 pl-3", style: { borderLeft: "2px solid " + t.line }, "data-wk": "ficreader", "data-part": "r6" },
+              return h("div", { key: rp.id, className: "mt-2 ml-3 pl-3", style: { borderLeft: "2px solid " + t.line, display: "flex", alignItems: "flex-start", gap: 4 }, "data-wk": "ficreader", "data-part": "r6" },
+                h("div", { style: { flex: 1, minWidth: 0 } },
                 h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: rp.me ? t.accent : (rp.isAuthor ? t.tint : t.fog) } }, penName(rp, 11.5), ficRegTag(rp), "：", rp.isAuthor ? authorTag(t) : null),
-                h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub } }, transShow(rp.content)));
+                h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub } }, transShow(rp.content))),
+                rvX(r.id, rp.id));
             }),
             replyTo === r.id
               ? h("div", { className: "flex items-center gap-2 mt-2" },
