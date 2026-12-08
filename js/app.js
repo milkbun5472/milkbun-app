@@ -30805,8 +30805,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const genForumCharPosts = async tab => {
     if (!active) { toast("请先到设置配置 API"); return; }
     const off = forumOffRef.current || [];
-    const pool = liveChars.filter(c => !off.includes(c.id) && !isBody(c.id));
-    if (!pool.length) { toast("没有在逛论坛的 char——去论坛设置里打开"); return; }
+    // 切在某个世界里：只请这个世界的人（群友 2026-12-08：在她自己开的世界里点「请TA们发帖」，说发了，点进去没有——
+    //   发帖的是别的世界的角色，帖子落在他那个世界，她这个世界看不到）
+    const _cw = typeof forumCurWorld === "function" ? forumCurWorld() : "*";
+    const pool = liveChars.filter(c => !off.includes(c.id) && !isBody(c.id) && (_cw === "*" || charWorldOf(c.id) === _cw));
+    if (!pool.length) { toast(_cw === "*" ? "没有在逛论坛的 char——去论坛设置里打开" : "这个世界里没有在逛论坛的 char——去论坛设置，把角色换进这个世界"); return; }
     const pick = pool.slice().sort(() => Math.random() - 0.5).slice(0, FORUM_CHAR_BATCH);
     const board = typeof forumBoardsAll === "function" && forumBoardsAll().includes(tab) ? tab : "";
     setGen(g => ({ ...g, forum: "chars" }));
