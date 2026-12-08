@@ -19994,6 +19994,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const card = (StampsCoreSafe().cards || []).find(c => c.id === cardId); const x = card && (card.extras || []).find(e => e.id === xid); if (!x || !x.text) return;
     const char = characters.find(c => c.id === card.charId); if (!char) return;
     if (!(typeof imgApiReady === "function" && imgApiReady())) { toast("先去 设置·图像API 配一下"); return; }
+    // 这一段番外的插图正在画：不再开第二张（她 2026-12-08「番外点一次生成两张图」）——页签点一下会画、「重画这一面」也会画，
+    //   原来哪一处都不看这段番外是不是已经在画（页签看的是整张卡的 drawing），两处一碰就画两张、花两次
+    if (x.drawing && x.drawingBoot === window.__stampBoot && Date.now() - Number(x.drawingTs || 0) < 180000) { toast("这张插图还在画，画好了会自己换上"); return; }
     const setX = p => stampSaveCard(cardId, c0 => ({ ...c0, extras: (c0.extras || []).map(e => e.id === xid ? { ...e, ...p } : e) }));
     setX({ drawing: true, drawingTs: Date.now(), drawingBoot: (window.__stampBoot = window.__stampBoot || Date.now()), drawErr: "" });
     try {

@@ -4,3 +4,6 @@ const a = fs.readFileSync(__dirname + "/../js/app.js", "utf8"), st = fs.readFile
 assert(/if \(!extraId && \(card0\.extras \|\| \[\]\)\.some\(x => x && x\.writing && Date\.now\(\) - Number\(x\.ts \|\| 0\) < 8000\)\) return;/.test(a));
 assert(/if \(Date\.now\(\) - _exTapTs < 2000\) return; _exTapTs = Date\.now\(\);/.test(st));
 console.log("ok stamp-extra-once");
+// 番外插图正在画时不再开第二张
+assert(/if \(x\.drawing && x\.drawingBoot === window\.__stampBoot && Date\.now\(\) - Number\(x\.drawingTs \|\| 0\) < 180000\)/.test(a));
+console.log("ok stamp-extra-draw-once");
