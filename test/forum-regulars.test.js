@@ -20,7 +20,8 @@ test("发帖、评论和楼中楼都按 npcId 回填稳定公开身份", () => {
   assert.match(app, /authorName: npc\.name, authorHandle: npc\.handle/);
   assert.match(app, /同一 npcId 要保持它那条括号里写的习惯/, "点名了哪位，就得照那位的 voice 说话");
   assert.match(app, /schemaHint: "\{\\"comments\\":\[\{\\"npcId\\"/);
-  assert.match(app, /const rn = rc \? null : forumPublicNpcOf\(r,/);
+  // 楼和楼中楼认人收进了一个公共帮手（2026-12 群里「网友8a9x」那次），里面还是按 npcId 走 forumPublicNpcOf
+  assert.match(app, /let npc = forumPublicNpcOf\(x, board, o\.salt\);/);
 });
 
 test("常驻网友档案只存公开习惯，不接入私聊或记忆库", () => {
