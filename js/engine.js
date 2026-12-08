@@ -9366,14 +9366,23 @@ function speechSpans(text) {
   const s = String(text || "");
   // 英文直引号 "…" 也认（她 2026-10-26 截图：外语台词模型常用直引号，原来不算台词，「译」挂不上、TTS 也不念）：只认同一行里成对的
   //   法文那种书名号样的 «…»、全角直引号 ＂…＂、竖排的 ﹁…﹂ 也一起认（欧风人设、繁体文常见）
-  const re = /「([^」]*)」|『([^』]*)』|“([^”]*)”|"([^"\n]*)"|«([^»\n]*)»|＂([^＂\n]*)＂|﹁([^﹂]*)﹂/g;
+  // ⚠️一句台词不跨行（群友 2026-12-08「线下会全篇读」）：模型漏了一个收尾引号，原来「“」会一路吃到几段以后的下一个「”」，
+  //   中间的旁白全被当成台词念了。现在每种引号都只认同一行里成对的；没收口的那句就不念，不会把整段带进去
+  const re = /「([^」\n]*)」|『([^』\n]*)』|“([^”\n]*)”|"([^"\n]*)"|«([^»\n]*)»|＂([^＂\n]*)＂|﹁([^﹂\n]*)﹂/g;
   const out = [];
   let m;
   while ((m = re.exec(s))) {
     const inner = (m[1] || m[2] || m[3] || m[4] || m[5] || m[6] || m[7] || "").replace(/[「」『』“”"«»＂﹁﹂]/g, "").trim();
     if (inner) out.push({ start: m.index, end: m.index + m[0].length, inner: inner });
   }
-  return out;
+  // 开了没收口的那句：念到这一行行尾为止（不是一整段）
+  const open = /[「『“﹁]([^「」『』“”﹁﹂\n]+)$/gm;
+  while ((m = open.exec(s))) {
+    const st = m.index, en = m.index + m[0].length;
+    if (out.some(x => st < x.end && en > x.start)) continue;
+    const inner = m[1].trim(); if (inner) out.push({ start: st, end: en, inner: inner });
+  }
+  return out.sort((x, y) => x.start - y.start);
 }
 function extractSpeech(text) {
   // 剥掉嵌套残留的引号字符（如「TA喊『快跑』」外层会连内层『』一起吃进来），别念出括号
