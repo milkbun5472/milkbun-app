@@ -291,6 +291,9 @@
           animation: "liveFly " + (7 + (i % 4) * 1.6 + Math.min(8, String(t || "").length / 12)) + "s linear " + (i * 0.9) + "s 1 both" }
       }, (() => { // 外语弹幕带着「原文 | 中文」：拆开，中文跟在后面小一号
         const sp = typeof splitBilingual === "function" ? splitBilingual(String(t || "")) : null;
+        // 两边都是中文（同一句写了两遍）只飘左边那句
+        const fx = /[A-Za-z\u00c0-\u024f\u0400-\u04ff\u3040-\u30ff\uac00-\ud7af]/, both = String(t || "").split(/\s*[|｜]\s*/);
+        if (both.length === 2 && !fx.test(both[0]) && !fx.test(both[1]) && /[\u4e00-\u9fff]/.test(both[0])) return both[0].trim();
         return sp && sp.zh ? [sp.text, h("span", { key: "zh", style: { marginLeft: 8, fontSize: ".82em", opacity: .72 } }, sp.zh)] : t; })())));
   }
 
@@ -403,7 +406,7 @@
       if (l.kind === "gift") return h("div", { "data-wk": "livemsg", "data-kind": "gift", key: i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#f6c76b", padding: "3px 0" } }, l.name + " 送出了「" + l.gift + "」 ¥" + l.amount);
       if (l.kind === "enter") return h("div", { "data-wk": "livemsg", "data-kind": "enter", key: i, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: LIVE_DIM, padding: "3px 0" } }, (typeof transShow === "function" ? transShow(l.text) : l.text));
       if (l.kind === "event") return h("div", { "data-wk": "livemsg", "data-kind": "event", key: i, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "#f6c76b", padding: "4px 0", opacity: .9 } }, "〔", (typeof transShow === "function" ? transShow(l.text) : l.text), "〕");
-      if (l.kind === "private") return h("div", { "data-wk": "livemsg", "data-kind": "private", key: i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#cdbdf0", padding: "4px 0" } }, "私信 · " + l.name + "：" + l.text);
+      if (l.kind === "private") return h("div", { "data-wk": "livemsg", "data-kind": "private", key: i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#cdbdf0", padding: "4px 0" } }, "私信 · " + l.name + "：", typeof transShow === "function" ? transShow(l.text) : l.text);
       const isHost = l.kind === "host";
       const mine = l.kind === "me";
       return h("div", { "data-wk": "livemsg", "data-kind": l.kind || "", "data-me": mine ? "1" : "0", key: i, style: { padding: "4px 0", fontFamily: F_BODY, fontSize: isHost ? 14 : 13, lineHeight: 1.55, color: LIVE_INK } },
@@ -414,7 +417,8 @@
         // 主播那句再听一遍（群友 2026-10-31）：开过声音的场次都能点，念过的走缓存不另花钱
         isHost && replayC && l.text ? h("button", { "data-wk": "livereplay", onClick: () => replay(l.text), "aria-label": "再听一遍", className: "active:opacity-60", style: { float: "right", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: LIVE_DIM, minHeight: 28, padding: "0 4px" } }, "▶ 再听") : null,
         l.act ? h("span", { style: { color: LIVE_DIM, marginRight: 4 } }, "（" + l.act + "）") : null,
-        isHost ? capText(ses, l.text) : l.text);
+        // 外语主播／观众写的「原文 | 中文」（群友 2026-12-08 截图：竖线原样摆在弹幕里）：一律过公共出口 transShow
+        typeof transShow === "function" ? transShow(isHost ? capText(ses, l.text) : l.text) : (isHost ? capText(ses, l.text) : l.text));
     };
     // 空着按＝「接着看／接着播」（群友 2026-10-08：「直播的弹幕是你不发就不刷新吗」）：不说话也能往下播一拍
     const send = () => { const v = text.trim(); if (busy) return; setText(""); onSay(v); };
@@ -486,7 +490,7 @@
         capNow.reply ? h("div", { key: "rp_" + capKey, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#d6c7ff", marginBottom: 3, lineHeight: 1.5, animation: "liveFade .4s ease", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, "回 " + capNow.reply.name + "：", (typeof transShow === "function" ? transShow(capNow.reply.text) : capNow.reply.text))
           : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: LIVE_DIM, marginBottom: 2 } }, stageTitle),
         h("div", { "data-wk": "livehostline", key: "cap_" + capKey, style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: 1.6, color: LIVE_INK, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", animation: "liveFade .4s ease" } },
-          (!watching && capNow.line.act ? "（" + capNow.line.act + "）" : "") + capText(ses, capNow.line.text)),
+          !watching && capNow.line.act ? "（" + capNow.line.act + "）" : null, typeof transShow === "function" ? transShow(capText(ses, capNow.line.text)) : capText(ses, capNow.line.text)),
         caps.length > 1 ? h("div", { "data-wk": "livecapdots", className: "flex", style: { gap: 4, marginTop: 6 } }, caps.map((_, i) => h("span", { key: i, style: { width: i === capIdx ? 12 : 5, height: 3, borderRadius: 2, background: i === capIdx ? LIVE_INK : "rgba(243,238,247,.3)", transition: "width .3s" } }))) : null) : null,
       // ── 礼物横幅：从左边滑出来，几秒后收 ──
       giftsNow.length ? h("div", { className: "shrink-0", style: { position: "relative", zIndex: 1, margin: "8px 0 0 12px", display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" } },

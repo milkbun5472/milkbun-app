@@ -15785,6 +15785,12 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
   if (_card) return h(HtmlCard, { html: _card });
   // 早先存下来的「原文 | 中文」「原文【中文】」（双语没开、TA自己写的，她 2026-10-11／10-17 截图）：画的时候也劈开，挂成译文——
   //   新消息在拆泡那一步就劈好了，这一处只管已经躺在记录里的那些。她自己发的不动。
+  // 本来就是中文、却也写成了「中文 | 中文」（群友 2026-12-08 直播截图：中国观众的弹幕后面原样又跟了一遍）：
+  //   竖线两边都没有外文字母、假名、谚文，就是同一句说了两遍——只留左边那半，不当成翻译
+  if (!isU && typeof text === "string" && /[|｜│︱┃]/.test(text.slice(1))) {
+    const _parts = text.split(/\s*[|｜│︱┃]\s*/), _fx = /[A-Za-z\u00c0-\u024f\u0400-\u04ff\u3040-\u30ff\uac00-\ud7af]/;
+    if (_parts.length === 2 && _parts[0].trim() && _parts[1].trim() && !_fx.test(_parts[0]) && !_fx.test(_parts[1]) && /[\u4e00-\u9fff]/.test(_parts[0])) text = _parts[0].trim();
+  }
   if (!zhReady && !isU && typeof text === "string" && (/[|｜│︱┃]/.test(text.slice(1)) || /】\s*$/.test(text)) && typeof splitBilingual === "function") {
     const _bi = splitBilingual(text, false);
     if (_bi) { text = _bi.text; zhReady = _bi.zh; }
