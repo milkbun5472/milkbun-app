@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.027";
+const APP_VERSION = "v91.026";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -19956,6 +19956,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const stampExtra = async (cardId, extraId, wish) => {
     const card0 = (StampsCoreSafe().cards || []).find(c => c.id === cardId); if (!card0 || !card0.text) return;
     const char = characters.find(x => x.id === card0.charId); if (!char) return;
+    // 点一次出两段（她 2026-12-08「邮票册番外为啥点一次会生成两张」）：手指点得快、或者一下被当成两下，「写这一段」进来两回，各开一段新番外。
+    //   新开的那种：这张卡几秒内刚开过一段还在写，就不再开第二段（重写那种带着 extraId，不受这道闸）
+    if (!extraId && (card0.extras || []).some(x => x && x.writing && Date.now() - Number(x.ts || 0) < 8000)) return;
     const xid = extraId || ("ex_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
     const wish0 = String(wish || ((card0.extras || []).find(x => x.id === xid) || {}).wish || "").trim().slice(0, 200);   // 她点的题；重写时照原来那句
     stampSaveCard(cardId, c0 => ({ ...c0, extras: extraId ? (c0.extras || []).map(x => x.id === xid ? { ...x, writing: true, err: "" } : x) : (c0.extras || []).concat([{ id: xid, ts: Date.now(), writing: true, wish: wish0 || undefined }]) }));
