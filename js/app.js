@@ -14198,7 +14198,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         ? (freshUserPhoto(charId) || freshPhotoIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK)) : null;
       // 她没开口、只是刚发来一张（她 2026-10-22「为啥不能我发图不说，他觉得适合我就直接换上，跟自己头像一样」）：
       //   跟他换自己头像同一个分寸——默认不换，只有他真觉得这张就该是她的头像才换
-      const _myAvatarAuto = (!_myAvatarPick && (!_pairPick || _pairAuto) && !_pairAsked && !opts.proactive) ? freshUserPhoto(charId) : null;
+      // 跟他换自己头像同一套闸（她 2026-12-09「为啥我发的单张自拍被另外一个角色换成我的头像了」）：原来每张都问，问了模型就爱填 true。
+      //   现在同一张只问一次（myAvAsked），而且只有一小半拿去问（照 imageRef 掷，跟他那格错开）
+      const _myAvCand = (!_myAvatarPick && (!_pairPick || _pairAuto) && !_pairAsked && !opts.proactive) ? freshUserPhoto(charId) : null;
+      const _myAvDice = m => { const k = "me:" + String((m && (m.imageRef || m.ts)) || ""); let x = 11; for (let i = 0; i < k.length; i++) x = (x * 31 + k.charCodeAt(i)) >>> 0; return x % 100 < AVATAR_AUTO_PCT; };
+      const _myAvatarAuto = _myAvCand && !_myAvCand.myAvAsked && _myAvDice(_myAvCand) ? _myAvCand : null;
       const _avatarMsg = _seenMsg || _askPick || _autoPick;
       // 情头那两张在历史里直接标上「第 1 张／第 2 张」（她 2026-10-02：TA说「鲨鱼归我」，结果自己换成了猫——
       //   原来只说「先发的是第 1 张」，可TA看到的历史里那两张图没有编号，只能猜，猜反了）
@@ -16022,6 +16026,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 自己起意那一档只认字段，不照嘴上的话补（嘴上说的多半是换他自己的）
       const _myDone = !!((_myAvatarPick && (parsed.myAvatar === true || (parsed.myAvatar == null && AVATAR_CLAIM_RE.test([].concat(parsed.word || []).join(" ")) && avatarTalkOk(parsed.word) && !(parsed.photoSeen && parsed.photoSeen.avatar === true)))
         && applyMyAvatar(charId, _myAvatarPick)) || (_myAvatarAuto && parsed.myAvatar === true && applyMyAvatar(charId, _myAvatarAuto)));
+      if (_myAvCand && !_myAvCand.myAvAsked) { const _mm = _myAvCand; pChat(chatKey || charId, p => p.map(m => m === _mm || (m && m.imageRef && m.imageRef === _mm.imageRef && m.ts === _mm.ts) ? { ...m, myAvAsked: true } : m)); }
       if (_myDone && _myAvatarPick && parsed.photoSeen && typeof parsed.photoSeen === "object") parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
       // 情头先落：落了就别再让单张那一格把他那张又换回去（photoSeen 里的 note 照记）
       const _pairDone = !!(_pairPick && parsed.pairAvatar && typeof parsed.pairAvatar === "object"
