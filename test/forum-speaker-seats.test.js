@@ -13,3 +13,6 @@ console.log("ok forum-speaker-seats");
 { const _s = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "app.js"), "utf8");
   const body = _s.slice(_s.indexOf("const forumSpeaker = (x, o) => {"), _s.indexOf("const buildForumFloor = "));
   require("assert").ok(!/reg && fl && npc\.id === fl\.authorId\) return asOwner\(\)/.test(body) && !/reg && post && npc\.id === post\.authorId\) return asOp\(\)/.test(body), "熟面孔按名字认成层主／楼主的那两句不许回来"); }
+// 署了层主名字没标座位：回这层里的别人＝层主本人；没回谁＝别人署错名（她 2026-12-09「物万煎油黄」）
+assert(/nm === own && to && to !== own && \(\(o\.names \|\| \[\]\)\.some\(n => String\(n \|\| ""\)\.trim\(\) === to\) \|\| forumHerNames\(post\)\.has\(to\)\)\) return asOwner\(\);/.test(sp));
+console.log("ok owner-reply-to-other");

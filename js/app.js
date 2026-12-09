@@ -30347,6 +30347,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       return { authorName: ci.authorName, authorHandle: ci.authorHandle, authorType: ci.authorType, authorId: cc.id, ...tone };
     }
     if (forumHerSpeaks(x, post)) return null;
+    // 署了层主的名字、没标 is_owner（她 2026-12-09「物万煎油黄」那条做吧）：在回这层里的别人＝层主本人在自己楼里接话，认他；
+    //   没回谁（等于回层主自己）＝别人说的话署错了名，照下面路人撞名那条走
+    { const nm = String(x.authorName || x.guestName || x.name || "").trim(), own = String((fl && fl.authorName) || "").trim();
+      const to = String(x.to || "").replace(/^@/, "").trim();
+      if (fl && !fl.mine && nm && own && nm === own && to && to !== own && ((o.names || []).some(n => String(n || "").trim() === to) || forumHerNames(post).has(to))) return asOwner(); }
     // 路人的名字只要模型起的（她 2026-12-06「我不喜欢代码起名字」）：没给网名就拿它写的 id 当名字，两样都没给的这条不要，不落「网友xxxx」
     const hd0 = String(x.handle || x.guestHandle || "").replace(/^@/, "").trim();
     if (!String(x.authorName || x.guestName || x.name || "").trim() && !x.npcId && !x.npc_id) {
