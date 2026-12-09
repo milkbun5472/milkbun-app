@@ -30357,9 +30357,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     let npc = forumPublicNpcOf(x, board, o.salt);
     if (npc.her) return null;
-    const reg = !String(npc.id || "").startsWith("npc_guest_");   // 名单上的熟面孔：id 就是他
-    if (reg && fl && npc.id === fl.authorId) return asOwner();
-    if (reg && post && npc.id === post.authorId) return asOp();
+    // 熟面孔撞上层主／楼主也只认座位（她 2026-12-09 截图：4 楼层主是「蓝笔批注」，底下别人接的两句也署成了他）：
+    //   没标 is_owner／is_op、名字写成了那一位，就跟路人撞名一样往下走（名字倒过来），不顶着他的号说话
+    //   （下面那道「撞了座位名」就是这一条：熟面孔的名字正是层主／楼主那一格的名字）
     const seat = [fl && fl.authorName, post && post.authorName].map(v => String(v || "").trim()).filter(Boolean);
     // 撞了座位名：换成模型起的字（她 2026-12-06「我不喜欢代码起名字，我喜欢模型起的有意思」）
     if (seat.includes(String(npc.name || "").trim())) {
