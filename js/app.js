@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.102";
+const APP_VERSION = "v91.108";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -912,7 +912,7 @@ function App() {
   const musicProvider = listen.musicProvider === "netease" || (!listen.musicProvider && neteaseApi) ? "netease" : "gd";
   const musicReady = musicProvider === "gd" || !!neteaseApi;
   // 朋友圈分享的那首歌（她 2026-11-14「朋友圈分享音乐」）：写给模型看的那半句，几处读朋友圈的都用这一份
-  const momMusicLine = m => (m && m.emote && m.emote.url ? "（配了一个表情包" + (m.emote.keyword ? "「" + m.emote.keyword + "」" : "") + "）" : "") + (m && m.location ? "（定位：" + m.location + "）" : "") + (m && m.music && m.music.title ? "（分享了一首歌：《" + m.music.title + "》" + (m.music.artist ? " " + m.music.artist : "") + "）" : "")
+  const momMusicLine = m => (m && m.emote && m.emote.url ? "（配了一个表情包" + (m.emote.keyword ? "「" + m.emote.keyword + "」" : "") + emoteDrawnTag(m.emote.url) + (typeof emoteSeeImg === "function" && emoteSeeImg() ? "，图随这条附上了：是包里一张现成的表情包，跟转发来的一样，不是拍的照、画的画" : "") + "）" : "") + (m && m.location ? "（定位：" + m.location + "）" : "") + (m && m.music && m.music.title ? "（分享了一首歌：《" + m.music.title + "》" + (m.music.artist ? " " + m.music.artist : "") + "）" : "")
     // 挂着的照影结果卡（她 2026-11-18 改成先挂卡、话自己写，正文可能是空的）：卡上写的是什么也得让看的人知道
     + (m && m.zy && m.zy.title ? "（挂了一张照影小测的结果卡：「" + m.zy.testName + "」" + (m.zy.who && m.zy.who !== "我" ? "，是给" + m.zy.who + "测的" : "") + "，结果「" + m.zy.title + "」" + (m.zy.line && m.zy.line !== m.zy.title ? "——" + m.zy.line : "") + "）" : "")
     + (m && m.chatShot && (m.chatShot.lines || []).length ? "（配了一张跟" + m.chatShot.with + "的聊天记录截图：" + m.chatShot.lines.map(x => x.name + "：" + x.text).join(" / ") + "）" : "")
@@ -14198,7 +14198,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         ? (freshUserPhoto(charId) || freshPhotoIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK)) : null;
       // 她没开口、只是刚发来一张（她 2026-10-22「为啥不能我发图不说，他觉得适合我就直接换上，跟自己头像一样」）：
       //   跟他换自己头像同一个分寸——默认不换，只有他真觉得这张就该是她的头像才换
-      const _myAvatarAuto = (!_myAvatarPick && (!_pairPick || _pairAuto) && !_pairAsked && !opts.proactive) ? freshUserPhoto(charId) : null;
+      // 跟他换自己头像同一套闸（她 2026-12-09「为啥我发的单张自拍被另外一个角色换成我的头像了」）：原来每张都问，问了模型就爱填 true。
+      //   现在同一张只问一次（myAvAsked），而且只有一小半拿去问（照 imageRef 掷，跟他那格错开）
+      const _myAvCand = (!_myAvatarPick && (!_pairPick || _pairAuto) && !_pairAsked && !opts.proactive) ? freshUserPhoto(charId) : null;
+      const _myAvDice = m => { const k = "me:" + String((m && (m.imageRef || m.ts)) || ""); let x = 11; for (let i = 0; i < k.length; i++) x = (x * 31 + k.charCodeAt(i)) >>> 0; return x % 100 < AVATAR_AUTO_PCT; };
+      const _myAvatarAuto = _myAvCand && !_myAvCand.myAvAsked && _myAvDice(_myAvCand) ? _myAvCand : null;
       const _avatarMsg = _seenMsg || _askPick || _autoPick;
       // 情头那两张在历史里直接标上「第 1 张／第 2 张」（她 2026-10-02：TA说「鲨鱼归我」，结果自己换成了猫——
       //   原来只说「先发的是第 1 张」，可TA看到的历史里那两张图没有编号，只能猜，猜反了）
@@ -15103,7 +15107,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
               + "——像微信里「推荐给朋友」。认不认识这个人、想不想加、会不会好奇或者吃醋，照你自己的人设和你俩的关系来；你们之间本来有什么交集，就照那层交集说】"
             : m.kind === "pat" && m.patSelf ? "【对方（之前）用微信「拍一拍」拍了拍【她自己】，不是拍你（屏幕上那一行：「" + aiNames(m.content || "").replace(/^你/, uName + " ") + "」）（自己逗自己的小动作，不是一句话）——看见了要不要接、怎么接，照你的人设和当下心情】"
             : m.kind === "pat" ? "【对方（之前）用微信「拍一拍」戳了你一下（屏幕上那一行：「" + aiNames(m.content || "").replace(/^你/, uName + " ") + "」）（隔着屏幕逗你/求关注的小动作，不是一句话）——要不要理会、要不要提起，【完全看你的人设和当下心情】：爱闹/在意 Ta 的可以回拍、调侃、明知故问「戳我干嘛」；高冷、正忙、没在意的完全可以当没看见、根本不提也行。有反应就反应，自然就好】"
-            : qpfx + m.content) + (roomClockOn ? vAnchor(m.content, m.ts, charId) : "")
+            : qpfx + m.content + (m.kind === "emote" ? emoteDrawnTag(m.url, charId) : "")) + (roomClockOn ? vAnchor(m.content, m.ts, charId) : "")
             + (m.theirStick && (m.theirStick.emoji || m.theirStick.keyword) ? "\n【你往她这句上贴过一个 " + (m.theirStick.emoji || "表情包「" + m.theirStick.keyword + "」") + "；这是你做过的、真实发生过的事，不是谁说的话】" : "");
           // 合并连发的多条用户消息，兼容 Anthropic 等不允许连续同角色的接口
           // 她的图：照片/请示/商品图走 imageRef，她的自拍走 imgKey
@@ -16022,6 +16026,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 自己起意那一档只认字段，不照嘴上的话补（嘴上说的多半是换他自己的）
       const _myDone = !!((_myAvatarPick && (parsed.myAvatar === true || (parsed.myAvatar == null && AVATAR_CLAIM_RE.test([].concat(parsed.word || []).join(" ")) && avatarTalkOk(parsed.word) && !(parsed.photoSeen && parsed.photoSeen.avatar === true)))
         && applyMyAvatar(charId, _myAvatarPick)) || (_myAvatarAuto && parsed.myAvatar === true && applyMyAvatar(charId, _myAvatarAuto)));
+      if (_myAvCand && !_myAvCand.myAvAsked) { const _mm = _myAvCand; pChat(chatKey || charId, p => p.map(m => m === _mm || (m && m.imageRef && m.imageRef === _mm.imageRef && m.ts === _mm.ts) ? { ...m, myAvAsked: true } : m)); }
       if (_myDone && _myAvatarPick && parsed.photoSeen && typeof parsed.photoSeen === "object") parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
       // 情头先落：落了就别再让单张那一格把他那张又换回去（photoSeen 里的 note 照记）
       const _pairDone = !!(_pairPick && parsed.pairAvatar && typeof parsed.pairAvatar === "object"
@@ -17859,6 +17864,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + spaceChannelBlock(spaceSibs(groupId).find(x => x && x.id === groupId), spaceSibs(groupId), id => groupChatsRef.current[id] || loadJSON("x_gchat:" + id, []), herNameIn(groupId), id => (((characters || []).find(c => c && String(c.id) === String(id)) || {}).name || ""))
         + (group && group.spaceId && group.chKind !== "meet" && !channelNoMem(groupId) && !groupSpectating(group) && spaceMeetMaskOk(group) ? spaceMeetLine(group.spaceId) : "")
         + gSubHint + gLeaveHint + gLoungeHint
+        // 半窗：她一边开着别的页一边在群里聊（她 2026-12-09），跟单聊那句同一个意思
+        + ((() => { const hs = halfWinRef.current && group && halfWinRef.current.groupId === group.id && screenRef.current !== "gthread" ? halfWinScreenText() : null;
+          return hs ? "\n\n【她此刻在看的屏幕】她把群聊缩成了半窗，上半屏开着「" + hs.zh + "」，群里的人都看得到她屏幕上这会儿显示的东西：\n" + hs.text + "\n——她说的「这个」「这篇」「这里」多半指的是这一页上的东西；想聊就顺着聊，没提到就不扯。" : ""; })())
         // 深夜频道是什么（她 2026-11-22「深夜频道就晚上开但是大家都在犯困」）：原来提示里一个字都没提，他们只看见钟点是半夜，就都犯困
         + (group && group.chHours ? "\n\n【深夜频道】#" + (group.chName || "") + " 只在 " + group.chHours.from + ":00 到 " + group.chHours.to + ":00 开，是专门留给夜里的地方：在这儿开口的人此刻都醒着、也想说话：平时作息再规律的人，今晚也正好醒着，醒着的缘由照他自己的生活来，不用拿「该睡了」收场；聊的是夜里才聊得起来的话。" : "");
       // 群聊里有旁白/围观（spectate）等长段描写时也吃八股压制器（线上短对话不需要，但群聊会写到叙事）
@@ -26283,10 +26291,23 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const AI_NAME_KINDS = { pat: 1, redpacket: 1, transfer: 1, datememory: 1, patsig: 1 };
   // 群里有两个同名的（她 2026-12-09「同名的两个角色放在一个群聊里，串麻了」）：记录里谁说的那一格写成成员表上那个带括号的名字，
   //   不然两个人的话都署同一个名字，模型分不清哪句是谁说的
+  // 她发的表情包是「画一套表情包」画出来的（她 2026-12-09「生成的也当表情包但是可以标出来是画的他或者我」）：
+  //   还是一张表情包，只在后面注一句画的是谁——照你画的、照她画的、照别人画的。单聊、群聊、朋友圈共用
+  const emoteDrawnTag = (url, viewerId) => {
+    if (!url) return "";
+    const pk = (emotePacksRef.current || []).find(x => x && x.fromCharFace && (x.emotes || []).some(e => e && e.url === url));
+    if (!pk) return "";
+    const f = String(pk.fromCharFace);
+    if (f.indexOf("__me:") === 0) return "";   // 照她画的那几张，发的时候 content 里已经带「（画的是她自己）」，不再注第二遍
+    if (viewerId && f === String(viewerId)) return "（这张表情包是照你画的）";
+    const c = (characters || []).find(x => x && x.id === f);
+    return c ? "（这张表情包是照「" + c.name + "」画的）" : "";
+  };
   const groupHistLineFor = (m, members) => {
     if (m && m.senderId && Array.isArray(members) && members.length) { const c = members.find(x => x && String(x.id) === String(m.senderId));
       if (c && members.filter(x => x && sameName(x.name, c.name)).length > 1) m = Object.assign({}, m, { senderName: memberLabel(members, c) }); }
-    const b = groupHistLine(m);
+    let b = groupHistLine(m);
+    if (b && m && m.kind === "emote" && m.role === "user") b += emoteDrawnTag(m.url);
     return b && m && (AI_NAME_KINDS[m.kind] || m.role === "system" || m.whisper) ? aiNames(b) : b;
   };
   const groupHistLineStk = (m, members) => { const b = groupHistLineFor(m, members); return b && String(b).trim() ? b + groupStickNote(m) : b; };
@@ -29240,7 +29261,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 配图那一句（她发的、TA 发的同一句）：真图就说「图随这条附上了」，只有描述就给描述
   const momImgLine = mom => !mom || !mom.image ? "" : (typeof isImgRef === "function" && isImgRef(mom.image)) || /^data:image/.test(String(mom.image)) ? (Array.isArray(mom.images) && mom.images.length > 1 ? "（配了 " + mom.images.length + " 张图片，图随这条附上了，看着图说）" : "（配了一张图片，图随这条附上了，看着图说）") : "（配图：" + mom.image + "）";
   const momUserMsg = async (mom, content) => {
-    const refs = (Array.isArray(mom && mom.images) && mom.images.length ? mom.images : [mom && mom.image]).filter(x => x && ((typeof isImgRef === "function" && isImgRef(x)) || /^data:image/.test(String(x)))).slice(0, 4);
+    const refs = (Array.isArray(mom && mom.images) && mom.images.length ? mom.images : [mom && mom.image]).filter(x => x && ((typeof isImgRef === "function" && isImgRef(x)) || /^data:image/.test(String(x)))).slice(0, 4)
+    if (mom && mom.emote && mom.emote.url && typeof emoteSeeImg === "function" && emoteSeeImg() && refs.length < 4) refs.push(mom.emote.url);
     if (!refs.length) return [{ role: "user", content }];
     try { return await expandMessageImages([{ role: "user", content, _imageRefs: refs }], refs.length); } catch (e) { return [{ role: "user", content }]; }
   };
@@ -39747,6 +39769,201 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     },
     onBack: onBack
   });
+  // 群聊和频道那一屏抽成一块（她 2026-12-09「频道和群聊能不能弄个半窗」）：整屏和半窗用同一个 GroupThread、同一套 props
+  const mkGThread = xtra => h(GroupThread, Object.assign({
+    // 顶上一行（她 2026-11-20 截图「顶上太高把聊天挤没了」）：矮索引签＋右边小签（♪/在听的歌、置顶、公告、养的），点开才摊开
+    channelTabs: activeGroup.spaceId ? (chPlayRev, (() => { const st = chpOf(activeGroup.id), spect = groupSpectating(activeGroup), pet0 = chpPetNow(st.pet, Date.now());
+      const pet = pet0 && pet0.last ? { ...pet0, lastName: (characters.find(c => c.id === pet0.last.by) || {}).name || "" } : pet0, L0 = spect ? null : chListenOf(activeGroup.id);
+      const cur = L0 && L0.song ? st.playlist.find(x => x.title === L0.song.title) : null, notice = String(((gsFor(activeGroup.id) || {}).notice || {}).text || "").trim();
+      return h(ChannelTopRow, { onTab: setChannelTab, spectate: spect, notice: notice || null, pins: st.pins, pet,
+        listen: { on: !!L0, song: L0 && L0.song, by: L0 && L0.by, playing: !!player.playing, playlist: st.playlist, skipDue: cur ? chpSkipDue(cur, (activeGroup.memberIds || []).length) : false, onToggle: () => toggleChListen(activeGroup.id), onStop: () => toggleChListen(activeGroup.id) },
+        onJumpPin: p0 => setWalletTrace({ type: "group", id: activeGroup.id, ts: Number(p0.key), key: Date.now() }),
+        onUnpin: spect ? null : p0 => { const s2 = chpOf(activeGroup.id); chpUnpin(s2, p0.key); chpPut(activeGroup.id, s2); },
+        onCare: spect || chpCount(st, "care", "me") >= 1 ? null : () => { const s2 = chpOf(activeGroup.id); s2.pet = chpCare(s2.pet, "照顾", "me", Date.now()); chpBump(s2, "care", "me"); chpPut(activeGroup.id, s2); toast("照顾过「" + s2.pet.name + "」了"); } }); })()) : null,
+    channelBar: activeGroup.spaceId ? h(React.Fragment, null,
+      // 挂机房（她 2026-11-20）：顶上一排人各自在干嘛，照日程现算，不调模型
+      ((groups || []).find(g => g.id === activeGroup.id) || activeGroup).chKind === "lounge" ? h(LoungePanel, { spectate: groupSpectating(activeGroup), sitting: loungeSitting,
+        // 谁在这屋里（她 2026-11-22「挂机房能不能显示清楚谁现在在这个房谁不在」）：最近一小时在这儿说过话的算在，排前面；别的人灰着，写他在哪儿
+        people: (() => { const _g = (groups || []).find(g => g.id === activeGroup.id) || activeGroup, _pr = _g.spaceId ? spacePresence(_g.spaceId) : {}, _me = _g.chName || _g.name;
+          return (activeGroup.memberIds || []).map(id => characters.find(c => c.id === id)).filter(Boolean).map(c => { const b = typeof schedNowBriefFor === "function" ? schedNowBriefFor(c) : null, p = _pr[c.id] || null, here = !!(p && p.k === "online" && p.where === _me);
+            return { id: c.id, c, here, away: here ? "" : (p && p.k === "online" && p.where ? "在 #" + p.where : (p && p.zh) || "不在"), doing: b ? [b.title, b.location].filter(Boolean).join(" · ") : "" }; }).sort((a, b) => (b.here ? 1 : 0) - (a.here ? 1 : 0)); })(),
+        onSit: () => loungeSit(activeGroup.id) }) : null) : null,
+    onSub: activeGroup.spaceId && !groupSpectating(activeGroup) ? key => setSubOpen({ gid: activeGroup.id, root: key }) : null,
+    // 表情回应、置顶（她 2026-11-20）：旁观的频道里她不在场，这两样都不给
+    onReact: activeGroup.spaceId && !groupSpectating(activeGroup) ? (idx, em) => pGChat(activeGroup.id, p => p.map((m, j) => j === idx ? chpReactMsg(m, "me", em) : m)) : null,
+    onPin: activeGroup.spaceId && !groupSpectating(activeGroup) ? idx => { const m = (groupChats[activeGroup.id] || [])[idx]; if (!m || !m.content) return; const st = chpOf(activeGroup.id); chpPin(st, m, "me"); chpPut(activeGroup.id, st); toast("置顶了"); pGChat(activeGroup.id, q => [...q, { role: "system", kind: "chlink", toGid: activeGroup.id, content: "你把「" + String(m.content).slice(0, 24) + "」置顶了", ts: Date.now() }]); } : null,
+    onGem: activeGroup.spaceId ? idx => { const m = (groupChats[activeGroup.id] || [])[idx]; if (addGem(activeGroup.spaceId, activeGroup.id, m, "me")) toast("收进精华了"); } : null,
+    onOpenStyleLab: goStyleLab,
+    apiProfiles: apiProfiles,
+    // 换一个群就是一块新的聊天屏（跟单聊 key 一样）：不然从 A 群点弹窗进 B 群，还停在 A 群翻到的那个高度、也不重新钉底
+    key: "g::" + activeGroup.id,
+    onShootMe: (scene, third) => shootMeGroup(activeGroup.id, scene, third),
+    rerollNav: gsFor(activeGroup.id).keepRerolls === true ? rerollNavOf(groupChats[activeGroup.id] || []) : null,
+    onRerollFlip: dir => rerollFlipGroup(activeGroup.id, dir),
+    locateAt: walletTrace && walletTrace.type === "group" && String(walletTrace.id) === String(activeGroup.id) ? walletTrace : null,
+    onLocated: () => setWalletTrace(null),
+    openUnread: gOpenUnread && gOpenUnread.id === activeGroup.id ? gOpenUnread.n : 0,
+    onOpenUnreadDone: () => setGOpenUnread(null),
+    onPatMember: cid => patGroupMember(activeGroup.id, cid),
+    onPatSelf: () => patGroupSelf(activeGroup.id),
+    // 群里谁的开关都算数——和请求那一头（gCtx.wantReasoning）同一条判据
+    showReason: (activeGroup.memberIds || []).some(id => !!settingsFor(id).showReasoning),
+    group: groups.find(g => g.id === activeGroup.id) || activeGroup,
+    groups: groups,
+    // 同处一室（她 2026-09-10）：跟单聊那颗同一颗小房子，只是这颗按【群】存
+    sameRoom: gSameRoomFor(activeGroup.id),
+    onToggleSameRoom: () => {
+      const on = !gSameRoomFor(activeGroup.id);
+      saveGroupSettings(activeGroup.id, { sameRoom: on });
+      toast(on ? "他们知道大家此刻在一起了" : "回到各聊各的");
+    },
+    characters: liveChars,
+    onGroupDateInvite: (place, v) => sendGroupDateInvite(activeGroup.id, place, v),
+    onGroupDateGo: m => groupDateGo(activeGroup.id, m),
+    invitePlaces: groupInvitePlacesFor(activeGroup),
+    onSetMyPlace: p => setMyPlaceFrom(p, null),
+    allChars: characters,   // 群成员/群设置要按 id 找人；加人选单另有规矩（NPC 只能进主人的群）
+    rels: rels,             // 加人选单要按「已有关系」分组（她 2026-08-25）
+    // 树洞频道：屏幕上他们只剩代号（她 2026-11-20）。只换显示，存档里还是真名，按条号改、删照旧对得上
+    messages: chAnonMsgs(((groups || []).find(g => g.id === activeGroup.id) || activeGroup), groupChats[activeGroup.id]),
+    onStopGen: stopBtnFor("g:" + activeGroup.id),
+    sending: sending,
+    profile: groupProfileFor(activeGroup.id),
+    meName: groupProfileFor(activeGroup.id).name || profile.name || "我",
+    myBalance: balanceOf(maskKeyOf("g:" + activeGroup.id)),   // 群里花的是这个群用的那张面具的钱
+    settings: { ...chGsMerge(activeGroup.id, gsFor(activeGroup.id)), autoChat: gsFor(activeGroup.id).autoChat !== false && autoRefreshOn("groupChat") },
+    directives: directives[activeGroup.id] || [],
+    onRemoveDirective: dirId => removeDirective(activeGroup.id, dirId),
+    onSetDirectiveTurns: (dirId, turns) => setDirectiveTurns(activeGroup.id, dirId, turns),
+    // 频道里的群退回它那块空间首页，不是消息列表
+    onBack: () => { if (activeGroup.spaceId && (spaces || []).some(x => x.id === activeGroup.spaceId)) { setActiveSpaceId(activeGroup.spaceId); setScreen("space"); } else setScreen("messages"); },
+    onSend: txt => pushGroupUser(activeGroup.id, txt),
+    dirNotes: chatDirNotes["g:" + activeGroup.id] || [],
+    // 群公告：存群设置，群里落一行灰字（谁发的：你在群里就是你；旁观时算群主的，没群主就写「群主」）
+    onSetNotice: text => {
+      const g0 = activeGroup, gs0 = gsFor(g0.id), spec0 = !!gs0.spectate || g0.roomKind === "spectate";
+      const meNm = groupProfileFor(g0.id).name || profile.name || "我";
+      const ownerId = (typeof groupRoles === "function" ? groupRoles(gs0).owner : gs0.owner) || "";
+      const by = !spec0 ? meNm : ((characters.find(c => c.id === ownerId) || {}).name || "群主");
+      const t = String(text || "").trim();
+      saveGroupSettings(g0.id, { notice: t ? { text: t.slice(0, 2000), ts: Date.now(), by } : null });
+      pushGroupRich(g0.id, { role: "system", kind: "system", content: t ? (by === meNm && !spec0 ? "你" : by) + (gs0.notice && gs0.notice.text ? "修改了群公告" : "发布了群公告") : "群公告撤掉了" });
+      toast(t ? "群公告发出去了" : "群公告撤掉了");
+    },
+    onAddDirNote: (text, long) => chatDirNoteAdd("g:" + activeGroup.id, text, long),
+    onDelDirNote: id => chatDirNoteDel("g:" + activeGroup.id, id),
+    onReply: () => replyGroup(activeGroup.id),
+    onContinue: () => replyGroup(activeGroup.id),
+    onOOC: txt => oocGroup(activeGroup.id, txt),
+    onMsgAction: (act, idx) => handleGroupMsgAction(activeGroup.id, act, idx),
+    // 群里双击别人的气泡贴一个（群里 2026-10-31「群聊也接吧」）：跟单聊同一个形状，存在那一条的 stick 上
+    onStickMsg: (idx, st) => pGChat(activeGroup.id, p => p.map((x, i) => {
+      if (i !== idx) return x;
+      if (!st) { const { stick, ...r } = x; return r; }
+      return { ...x, stick: { ...(st.emoji ? { emoji: String(st.emoji).slice(0, 8) } : { url: st.url }), keyword: String(st.keyword || st.emoji || "").slice(0, 20), ts: Date.now() } };
+    })),
+    onRestoreOffline: i => restoreOfflineFromCard("group", activeGroup.id, activeGroup.id, i),
+    onResummarizeOffline: i => resummarizeOffline("group", activeGroup.id, activeGroup.id, i),
+    onUndoResummarizeOffline: i => undoResummarizeOffline("group", activeGroup.id, activeGroup.id, i),
+    onDeleteMessages: indices => deleteGroupMsgs(activeGroup.id, indices),
+    // 群聊也能存成长图（她 2026-10-23）：谁说的就画谁的头像和名字
+    onLongShot: indices => {
+      const g0 = activeGroup, _th = (((groups || []).find(g => g.id === g0.id) || g0).chKind === "treehole");
+      // 树洞的长图也只露代号、不放头像（她 2026-11-21 长图上全是真名）
+      const msgs = chAnonMsgs(((groups || []).find(g => g.id === g0.id) || g0), groupChatsRef.current[g0.id]);
+      const picked = indices.slice().sort((a, b) => a - b).map(i => msgs[i]).filter(Boolean);
+      if (!window.ChatLongShot) return;
+      toast("在拼长图…");
+      window.ChatLongShot.save({ msgs: picked, group: true, title: g0.name || "群聊", sub: (g0.memberIds || []).length + 1 + " 人",
+        foot: (() => { const d = new Date(); return (d.getMonth() + 1) + "月" + d.getDate() + "日"; })(), ta: {}, me: { avatar: _th ? null : (profile || {}).avatarImage },
+        avatarSrcOf: id => _th ? null : (characters.find(c => c.id === id) || {}).avatarImage })
+        .then(via => toast(via === "cancel" ? "取消了，没存" : via === "share" ? "在分享面板里选「存储图像」" : "长图存下来了"))
+        .catch(e => toast("没拼成：" + String((e && e.message) || e).slice(0, 40)));
+    },
+    // 群里圈一段收进时刻（她 2026-10-03 点的第 8 条）：收成一张【多人的】卡，这一段里说过话的每个角色名下都有
+    onPinShike: indices => {
+      const msgs = (groupChatsRef.current[activeGroup.id] || []);
+      pinGroupToShike(activeGroup, indices.slice().sort((a, b) => a - b).map(i => msgs[i]));
+    },
+    onForward: async (msgs, destination, mode) => {
+      if (mode === "each") { forwardEachTo(msgs, destination); return; }
+      const sourceGroup = groups.find(g => g.id === activeGroup.id) || activeGroup;
+      await forwardMergeTo(msgs, destination, { title: "【转发的群聊记录 · " + sourceGroup.name + "】", sourceType: "group", sourceId: sourceGroup.id, from: sourceGroup.name,
+        nameOf: m => m.role === "user" ? (groupProfileFor(activeGroup.id).name || profile.name || "我") : (m.senderName || "群成员"),
+        textOf: m => m.content || (m.kind === "poll" ? "[投票] " + (m.title || "") : m.kind === "redpacket" ? "[红包] " + (m.message || "") : "") });
+    },
+    onToMoments: momentDraftFromMsgs,
+    onSuggestName: (namerId, avoid) => suggestGroupName(namerId, activeGroup.memberIds || [], !imInGroup(activeGroup), avoid),
+    onDrawTitles: () => drawGroupTitles(activeGroup.id),
+    lucky: luckyOf(activeGroup.id), luckyTick: luckyTickN,
+    onDrawLucky: () => drawLucky(activeGroup.id),
+    onPickLucky: i => pickLucky(activeGroup.id, i),
+    onSaveSettings: patch => {
+      // 群名住在 group 上、别的住在 groupSettings 上，进来时是一份 patch，这里拆开
+      const { name: _gname, nameBy: _gnameBy, ...rest0 } = patch || {};
+      const { avatarImage: gAvNew, ...rest } = rest0;
+      if (_gname != null) renameGroup(activeGroup.id, _gname, _gnameBy || "");
+      // 群头像也住在 group 上（她 2026-10-02）；null＝移除，回到四宫格
+      if (gAvNew !== undefined && gAvNew !== (activeGroup.avatarImage || null)) updateGroup(activeGroup.id, { avatarImage: gAvNew || null });
+      // 设置页拿到的头衔里并进了频道每周称号（chGsMerge）；存回来时把原样没动的称号剔掉，免得称号被当成群主封的、还冒一行「头衔换成了」（她 2026-11-21）
+      if (rest.titles && activeGroup.spaceId) { const _sp = (spacesRef.current || []).find(x => x && x.id === activeGroup.spaceId), _wk = (_sp && _sp.titles) || {}, _own = gsFor(activeGroup.id).titles || {};
+        rest.titles = Object.fromEntries(Object.entries(rest.titles).filter(([id, v]) => !(v && _wk[id] === v && !_own[id]))); }
+      if (rest.titles) {
+        const was = gsFor(activeGroup.id).titles || {}, me = herNameIn(activeGroup.id);
+        const nmOf = id => id === "me" ? me : ((characters.find(c => c.id === id) || {}).name || "");
+        const changed = Object.keys({ ...was, ...rest.titles }).filter(id => (was[id] || "") !== (rest.titles[id] || "") && nmOf(id));
+        if (changed.length) pushGroupRich(activeGroup.id, { role: "system", content: changed.map(id => rest.titles[id] ? nmOf(id) + " 的头衔换成了「" + rest.titles[id] + "」" : nmOf(id) + " 的头衔撤掉了").join("；") });
+      }
+      if (rest.mutes) {
+        delete gMuteLiveRef.current[activeGroup.id];   // 她在设置里改了禁言，以这份为准
+        // 她亲手禁言、解禁的，群里落一行灰字，大家下一轮看得见
+        const was = groupRoles(gsFor(activeGroup.id)).mutes, now = Date.now(), me = herNameIn(activeGroup.id);
+        const nmOf = id => (characters.find(c => c.id === id) || {}).name || "";
+        Object.keys(rest.mutes).forEach(id => { const u = Number(rest.mutes[id]) || 0; if (u > now && u !== Number(was[id]) && nmOf(id))
+          pushGroupRich(activeGroup.id, { role: "system", content: me + " 把 " + nmOf(id) + " 禁言了 " + Math.round((u - now) / 60000) + " 分钟" }); });
+        Object.keys(was).forEach(id => { if ((Number(was[id]) || 0) > now && !(Number(rest.mutes[id]) > now) && nmOf(id))
+          pushGroupRich(activeGroup.id, { role: "system", content: me + " 解除了 " + nmOf(id) + " 的禁言" }); });
+      }
+      if (Object.keys(rest).length) saveGroupSettings(activeGroup.id, rest);
+    },
+    onOpenMemberState: memberId => { const c = characters.find(x => x.id === memberId); if (c) { setStateCardChar(c); setStateCardGroup(true); setStateCardOpen(true); } },
+    canPeekMember: c => memberStatePeekable(activeGroup.id, c),
+    onStartPoll: (title, options, anon) => startPoll(activeGroup.id, title, options, anon),
+    onGenVotes: idx => genPollVotes(activeGroup.id, idx),
+    onVote: (idx, optIdx) => { castVote(activeGroup.id, idx, optIdx, herNameIn(activeGroup.id) || "我"); const _pl = groupPoll(activeGroup.id, idx); if (_pl && _pl.ask) setTimeout(() => settleGroupAsk(activeGroup.id, _pl.pollId), 300); },
+    onStartAsk: a => startAsk(activeGroup.id, a),
+    onSendRedPacket: (total, count, message, toId, kin) => sendRedPacket(activeGroup.id, total, count, message, toId, kin),
+    onClaim: idx => claimRedPacket(activeGroup.id, idx),
+    onSummarize: () => summarizeGroupToMem(activeGroup.id),
+    onAddMember: charId => addGroupMember(activeGroup.id, charId),
+    onKickMember: charId => kickGroupMember(activeGroup.id, charId),
+    onSetPresence: inGroup => setGroupPresence(activeGroup.id, inGroup),
+    onDeleteGroup: () => deleteGroup(activeGroup.id),
+    onSwitchRoom: id => { const g = groups.find(x => x && x.id === id); if (g) { setActiveGroup(g); clearUnread(g.id); } },
+    unreadMap: unreadMap,
+    onNewRoom: (name, kind) => createGroupRoom(activeGroup.roomOf || activeGroup.id, name, kind),
+    loreEntries: loreEntries,
+    onLoreBulk: (ids, patch) => { const set = new Set(ids || []); saveLore(loreRef.current.map(e => set.has(e.id) ? (typeof patch === "function" ? patch(e) : { ...e, ...patch }) : e)); },
+    onClearGroupChat: wipeMem => clearGroupChat(activeGroup.id, wipeMem),
+    onOffline: () => openGroupOffline(activeGroup),
+    emotes: emotesForGroupMine(activeGroup.memberIds),
+    emotePacks: emotePacksForGroup(activeGroup.memberIds),
+    onManageEmotes: () => setScreen("emotes"),
+    emoteCaption: !!prefs.emoteCaption,
+    onEmoteCaption: on => { const p = { ...prefsRef.current, emoteCaption: !!on }; prefsRef.current = p; setPrefs(p); saveJSON("x_prefs", p); },
+    archCount: chatArch["g_" + activeGroup.id] || 0,
+    onLoadOlder: loadChatArchive,
+    onSendRich: msg => pushGroupRich(activeGroup.id, { read: false, ...msg }),
+    onStartCall: (mode, memberIds) => {
+      const ids = Array.isArray(memberIds) ? memberIds : [memberIds];
+      const people = ids.map(id => characters.find(c => c.id === id)).filter(Boolean);
+      startCall(people, mode, activeGroup.id, "me");
+    },
+    onCallBack: m => { const inv = characters.find(c => c.id === m.senderId); startCall(inv ? [inv] : groupMembers(activeGroup), m.mode, activeGroup.id, "me"); },
+    onSendTransfer: (memberId, amount, note, kin) => sendGroupTransfer(activeGroup.id, memberId, amount, note, kin),
+    onRespondTransfer: (tid, accept) => respondGroupTransfer(activeGroup.id, tid, accept),
+    toast: toast
+  }, xtra || {}));
   let body = null;
   if (!loaded) body = /*#__PURE__*/React.createElement(Empty, {
     text: "加载中…"
@@ -40137,200 +40354,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       looseGroups: (groups || []).filter(g => g && !g.spaceId && !g.roomOf), onAdopt: ids => adoptGroups(sp, ids), onRelease: releaseChannel, spectateOf: groupSpectating, maskOwnOf: g => { const r = (gsFor(g.id) || {}).maskId; return r == null ? null : String(r || ""); }, onTalk: () => talkSpace(sp), gems: (spaceGemRev, loadJSON(gemKey(sp.id), [])), onDeleteGem: id => { saveJSON(gemKey(sp.id), (loadJSON(gemKey(sp.id), []) || []).filter(x => x && x.id !== id)); setSpaceGemRev(v => v + 1); },
       onOpenGem: gm => { window.__openChannel && window.__openChannel(gm.gid); if (gm.mts) setWalletTrace({ type: "group", id: gm.gid, ts: gm.mts, key: Date.now() }); }, digest: (spaceDigestRev, loadJSON("x_spaceDigest:" + sp.id, [])), onDismissDigest: () => { saveJSON("x_spaceDigest:" + sp.id, []); setSpaceDigestRev(x => x + 1); },
       onDeleteSpace: () => deleteSpace(sp.id), onSaveSpace: patch => saveSpace(sp, patch), presence: spacePresence(sp.id), statuses: loadJSON(CHAR_STATUS_KEY, {}) || {}, herName: herNameIn(((groups || []).find(g => g && g.spaceId === sp.id) || {}).id), herFace: { name: userName(profile) || "我", color: (profile || {}).color, avatarImage: (profile || {}).avatarImage },
-      onMyStatus: st => { const _a = loadJSON(CHAR_STATUS_KEY, {}) || {}; if (!st || (!st.text && !st.emoji)) { const n = { ..._a }; delete n.me; saveJSON(CHAR_STATUS_KEY, n); } else { const r = charStatusSet(_a, "me", st, dayKeyNow() + "_me" + Date.now(), Date.now()); if (r.changed) saveJSON(CHAR_STATUS_KEY, r.all); } setChFilesRev(v => v + 1); }, onSuggestTitles: () => suggestSpaceTitles(sp), onMoveChannel: (g, d) => moveChannel(sp, g, d), onToggleCat: id => toggleSpaceCat(sp, id), noMemOf: channelNoMem, pickPool: liveChars.concat((characters || []).filter(c => c && c.npc && !liveChars.some(x => x.id === c.id))) }); })();else if (screen === "thread" && activeChar) body = mkThread();else if (screen === "gthread" && activeGroup) body = h(GroupThread, {
-    // 顶上一行（她 2026-11-20 截图「顶上太高把聊天挤没了」）：矮索引签＋右边小签（♪/在听的歌、置顶、公告、养的），点开才摊开
-    channelTabs: activeGroup.spaceId ? (chPlayRev, (() => { const st = chpOf(activeGroup.id), spect = groupSpectating(activeGroup), pet0 = chpPetNow(st.pet, Date.now());
-      const pet = pet0 && pet0.last ? { ...pet0, lastName: (characters.find(c => c.id === pet0.last.by) || {}).name || "" } : pet0, L0 = spect ? null : chListenOf(activeGroup.id);
-      const cur = L0 && L0.song ? st.playlist.find(x => x.title === L0.song.title) : null, notice = String(((gsFor(activeGroup.id) || {}).notice || {}).text || "").trim();
-      return h(ChannelTopRow, { onTab: setChannelTab, spectate: spect, notice: notice || null, pins: st.pins, pet,
-        listen: { on: !!L0, song: L0 && L0.song, by: L0 && L0.by, playing: !!player.playing, playlist: st.playlist, skipDue: cur ? chpSkipDue(cur, (activeGroup.memberIds || []).length) : false, onToggle: () => toggleChListen(activeGroup.id), onStop: () => toggleChListen(activeGroup.id) },
-        onJumpPin: p0 => setWalletTrace({ type: "group", id: activeGroup.id, ts: Number(p0.key), key: Date.now() }),
-        onUnpin: spect ? null : p0 => { const s2 = chpOf(activeGroup.id); chpUnpin(s2, p0.key); chpPut(activeGroup.id, s2); },
-        onCare: spect || chpCount(st, "care", "me") >= 1 ? null : () => { const s2 = chpOf(activeGroup.id); s2.pet = chpCare(s2.pet, "照顾", "me", Date.now()); chpBump(s2, "care", "me"); chpPut(activeGroup.id, s2); toast("照顾过「" + s2.pet.name + "」了"); } }); })()) : null,
-    channelBar: activeGroup.spaceId ? h(React.Fragment, null,
-      // 挂机房（她 2026-11-20）：顶上一排人各自在干嘛，照日程现算，不调模型
-      ((groups || []).find(g => g.id === activeGroup.id) || activeGroup).chKind === "lounge" ? h(LoungePanel, { spectate: groupSpectating(activeGroup), sitting: loungeSitting,
-        // 谁在这屋里（她 2026-11-22「挂机房能不能显示清楚谁现在在这个房谁不在」）：最近一小时在这儿说过话的算在，排前面；别的人灰着，写他在哪儿
-        people: (() => { const _g = (groups || []).find(g => g.id === activeGroup.id) || activeGroup, _pr = _g.spaceId ? spacePresence(_g.spaceId) : {}, _me = _g.chName || _g.name;
-          return (activeGroup.memberIds || []).map(id => characters.find(c => c.id === id)).filter(Boolean).map(c => { const b = typeof schedNowBriefFor === "function" ? schedNowBriefFor(c) : null, p = _pr[c.id] || null, here = !!(p && p.k === "online" && p.where === _me);
-            return { id: c.id, c, here, away: here ? "" : (p && p.k === "online" && p.where ? "在 #" + p.where : (p && p.zh) || "不在"), doing: b ? [b.title, b.location].filter(Boolean).join(" · ") : "" }; }).sort((a, b) => (b.here ? 1 : 0) - (a.here ? 1 : 0)); })(),
-        onSit: () => loungeSit(activeGroup.id) }) : null) : null,
-    onSub: activeGroup.spaceId && !groupSpectating(activeGroup) ? key => setSubOpen({ gid: activeGroup.id, root: key }) : null,
-    // 表情回应、置顶（她 2026-11-20）：旁观的频道里她不在场，这两样都不给
-    onReact: activeGroup.spaceId && !groupSpectating(activeGroup) ? (idx, em) => pGChat(activeGroup.id, p => p.map((m, j) => j === idx ? chpReactMsg(m, "me", em) : m)) : null,
-    onPin: activeGroup.spaceId && !groupSpectating(activeGroup) ? idx => { const m = (groupChats[activeGroup.id] || [])[idx]; if (!m || !m.content) return; const st = chpOf(activeGroup.id); chpPin(st, m, "me"); chpPut(activeGroup.id, st); toast("置顶了"); pGChat(activeGroup.id, q => [...q, { role: "system", kind: "chlink", toGid: activeGroup.id, content: "你把「" + String(m.content).slice(0, 24) + "」置顶了", ts: Date.now() }]); } : null,
-    onGem: activeGroup.spaceId ? idx => { const m = (groupChats[activeGroup.id] || [])[idx]; if (addGem(activeGroup.spaceId, activeGroup.id, m, "me")) toast("收进精华了"); } : null,
-    onOpenStyleLab: goStyleLab,
-    apiProfiles: apiProfiles,
-    // 换一个群就是一块新的聊天屏（跟单聊 key 一样）：不然从 A 群点弹窗进 B 群，还停在 A 群翻到的那个高度、也不重新钉底
-    key: "g::" + activeGroup.id,
-    onShootMe: (scene, third) => shootMeGroup(activeGroup.id, scene, third),
-    rerollNav: gsFor(activeGroup.id).keepRerolls === true ? rerollNavOf(groupChats[activeGroup.id] || []) : null,
-    onRerollFlip: dir => rerollFlipGroup(activeGroup.id, dir),
-    locateAt: walletTrace && walletTrace.type === "group" && String(walletTrace.id) === String(activeGroup.id) ? walletTrace : null,
-    onLocated: () => setWalletTrace(null),
-    openUnread: gOpenUnread && gOpenUnread.id === activeGroup.id ? gOpenUnread.n : 0,
-    onOpenUnreadDone: () => setGOpenUnread(null),
-    onPatMember: cid => patGroupMember(activeGroup.id, cid),
-    onPatSelf: () => patGroupSelf(activeGroup.id),
-    // 群里谁的开关都算数——和请求那一头（gCtx.wantReasoning）同一条判据
-    showReason: (activeGroup.memberIds || []).some(id => !!settingsFor(id).showReasoning),
-    group: groups.find(g => g.id === activeGroup.id) || activeGroup,
-    groups: groups,
-    // 同处一室（她 2026-09-10）：跟单聊那颗同一颗小房子，只是这颗按【群】存
-    sameRoom: gSameRoomFor(activeGroup.id),
-    onToggleSameRoom: () => {
-      const on = !gSameRoomFor(activeGroup.id);
-      saveGroupSettings(activeGroup.id, { sameRoom: on });
-      toast(on ? "他们知道大家此刻在一起了" : "回到各聊各的");
-    },
-    characters: liveChars,
-    onGroupDateInvite: (place, v) => sendGroupDateInvite(activeGroup.id, place, v),
-    onGroupDateGo: m => groupDateGo(activeGroup.id, m),
-    invitePlaces: groupInvitePlacesFor(activeGroup),
-    onSetMyPlace: p => setMyPlaceFrom(p, null),
-    allChars: characters,   // 群成员/群设置要按 id 找人；加人选单另有规矩（NPC 只能进主人的群）
-    rels: rels,             // 加人选单要按「已有关系」分组（她 2026-08-25）
-    // 树洞频道：屏幕上他们只剩代号（她 2026-11-20）。只换显示，存档里还是真名，按条号改、删照旧对得上
-    messages: chAnonMsgs(((groups || []).find(g => g.id === activeGroup.id) || activeGroup), groupChats[activeGroup.id]),
-    onStopGen: stopBtnFor("g:" + activeGroup.id),
-    sending: sending,
-    profile: groupProfileFor(activeGroup.id),
-    meName: groupProfileFor(activeGroup.id).name || profile.name || "我",
-    myBalance: balanceOf(maskKeyOf("g:" + activeGroup.id)),   // 群里花的是这个群用的那张面具的钱
-    settings: { ...chGsMerge(activeGroup.id, gsFor(activeGroup.id)), autoChat: gsFor(activeGroup.id).autoChat !== false && autoRefreshOn("groupChat") },
-    directives: directives[activeGroup.id] || [],
-    onRemoveDirective: dirId => removeDirective(activeGroup.id, dirId),
-    onSetDirectiveTurns: (dirId, turns) => setDirectiveTurns(activeGroup.id, dirId, turns),
-    // 频道里的群退回它那块空间首页，不是消息列表
-    onBack: () => { if (activeGroup.spaceId && (spaces || []).some(x => x.id === activeGroup.spaceId)) { setActiveSpaceId(activeGroup.spaceId); setScreen("space"); } else setScreen("messages"); },
-    onSend: txt => pushGroupUser(activeGroup.id, txt),
-    dirNotes: chatDirNotes["g:" + activeGroup.id] || [],
-    // 群公告：存群设置，群里落一行灰字（谁发的：你在群里就是你；旁观时算群主的，没群主就写「群主」）
-    onSetNotice: text => {
-      const g0 = activeGroup, gs0 = gsFor(g0.id), spec0 = !!gs0.spectate || g0.roomKind === "spectate";
-      const meNm = groupProfileFor(g0.id).name || profile.name || "我";
-      const ownerId = (typeof groupRoles === "function" ? groupRoles(gs0).owner : gs0.owner) || "";
-      const by = !spec0 ? meNm : ((characters.find(c => c.id === ownerId) || {}).name || "群主");
-      const t = String(text || "").trim();
-      saveGroupSettings(g0.id, { notice: t ? { text: t.slice(0, 2000), ts: Date.now(), by } : null });
-      pushGroupRich(g0.id, { role: "system", kind: "system", content: t ? (by === meNm && !spec0 ? "你" : by) + (gs0.notice && gs0.notice.text ? "修改了群公告" : "发布了群公告") : "群公告撤掉了" });
-      toast(t ? "群公告发出去了" : "群公告撤掉了");
-    },
-    onAddDirNote: (text, long) => chatDirNoteAdd("g:" + activeGroup.id, text, long),
-    onDelDirNote: id => chatDirNoteDel("g:" + activeGroup.id, id),
-    onReply: () => replyGroup(activeGroup.id),
-    onContinue: () => replyGroup(activeGroup.id),
-    onOOC: txt => oocGroup(activeGroup.id, txt),
-    onMsgAction: (act, idx) => handleGroupMsgAction(activeGroup.id, act, idx),
-    // 群里双击别人的气泡贴一个（群里 2026-10-31「群聊也接吧」）：跟单聊同一个形状，存在那一条的 stick 上
-    onStickMsg: (idx, st) => pGChat(activeGroup.id, p => p.map((x, i) => {
-      if (i !== idx) return x;
-      if (!st) { const { stick, ...r } = x; return r; }
-      return { ...x, stick: { ...(st.emoji ? { emoji: String(st.emoji).slice(0, 8) } : { url: st.url }), keyword: String(st.keyword || st.emoji || "").slice(0, 20), ts: Date.now() } };
-    })),
-    onRestoreOffline: i => restoreOfflineFromCard("group", activeGroup.id, activeGroup.id, i),
-    onResummarizeOffline: i => resummarizeOffline("group", activeGroup.id, activeGroup.id, i),
-    onUndoResummarizeOffline: i => undoResummarizeOffline("group", activeGroup.id, activeGroup.id, i),
-    onDeleteMessages: indices => deleteGroupMsgs(activeGroup.id, indices),
-    // 群聊也能存成长图（她 2026-10-23）：谁说的就画谁的头像和名字
-    onLongShot: indices => {
-      const g0 = activeGroup, _th = (((groups || []).find(g => g.id === g0.id) || g0).chKind === "treehole");
-      // 树洞的长图也只露代号、不放头像（她 2026-11-21 长图上全是真名）
-      const msgs = chAnonMsgs(((groups || []).find(g => g.id === g0.id) || g0), groupChatsRef.current[g0.id]);
-      const picked = indices.slice().sort((a, b) => a - b).map(i => msgs[i]).filter(Boolean);
-      if (!window.ChatLongShot) return;
-      toast("在拼长图…");
-      window.ChatLongShot.save({ msgs: picked, group: true, title: g0.name || "群聊", sub: (g0.memberIds || []).length + 1 + " 人",
-        foot: (() => { const d = new Date(); return (d.getMonth() + 1) + "月" + d.getDate() + "日"; })(), ta: {}, me: { avatar: _th ? null : (profile || {}).avatarImage },
-        avatarSrcOf: id => _th ? null : (characters.find(c => c.id === id) || {}).avatarImage })
-        .then(via => toast(via === "cancel" ? "取消了，没存" : via === "share" ? "在分享面板里选「存储图像」" : "长图存下来了"))
-        .catch(e => toast("没拼成：" + String((e && e.message) || e).slice(0, 40)));
-    },
-    // 群里圈一段收进时刻（她 2026-10-03 点的第 8 条）：收成一张【多人的】卡，这一段里说过话的每个角色名下都有
-    onPinShike: indices => {
-      const msgs = (groupChatsRef.current[activeGroup.id] || []);
-      pinGroupToShike(activeGroup, indices.slice().sort((a, b) => a - b).map(i => msgs[i]));
-    },
-    onForward: async (msgs, destination, mode) => {
-      if (mode === "each") { forwardEachTo(msgs, destination); return; }
-      const sourceGroup = groups.find(g => g.id === activeGroup.id) || activeGroup;
-      await forwardMergeTo(msgs, destination, { title: "【转发的群聊记录 · " + sourceGroup.name + "】", sourceType: "group", sourceId: sourceGroup.id, from: sourceGroup.name,
-        nameOf: m => m.role === "user" ? (groupProfileFor(activeGroup.id).name || profile.name || "我") : (m.senderName || "群成员"),
-        textOf: m => m.content || (m.kind === "poll" ? "[投票] " + (m.title || "") : m.kind === "redpacket" ? "[红包] " + (m.message || "") : "") });
-    },
-    onToMoments: momentDraftFromMsgs,
-    onSuggestName: (namerId, avoid) => suggestGroupName(namerId, activeGroup.memberIds || [], !imInGroup(activeGroup), avoid),
-    onDrawTitles: () => drawGroupTitles(activeGroup.id),
-    lucky: luckyOf(activeGroup.id), luckyTick: luckyTickN,
-    onDrawLucky: () => drawLucky(activeGroup.id),
-    onPickLucky: i => pickLucky(activeGroup.id, i),
-    onSaveSettings: patch => {
-      // 群名住在 group 上、别的住在 groupSettings 上，进来时是一份 patch，这里拆开
-      const { name: _gname, nameBy: _gnameBy, ...rest0 } = patch || {};
-      const { avatarImage: gAvNew, ...rest } = rest0;
-      if (_gname != null) renameGroup(activeGroup.id, _gname, _gnameBy || "");
-      // 群头像也住在 group 上（她 2026-10-02）；null＝移除，回到四宫格
-      if (gAvNew !== undefined && gAvNew !== (activeGroup.avatarImage || null)) updateGroup(activeGroup.id, { avatarImage: gAvNew || null });
-      // 设置页拿到的头衔里并进了频道每周称号（chGsMerge）；存回来时把原样没动的称号剔掉，免得称号被当成群主封的、还冒一行「头衔换成了」（她 2026-11-21）
-      if (rest.titles && activeGroup.spaceId) { const _sp = (spacesRef.current || []).find(x => x && x.id === activeGroup.spaceId), _wk = (_sp && _sp.titles) || {}, _own = gsFor(activeGroup.id).titles || {};
-        rest.titles = Object.fromEntries(Object.entries(rest.titles).filter(([id, v]) => !(v && _wk[id] === v && !_own[id]))); }
-      if (rest.titles) {
-        const was = gsFor(activeGroup.id).titles || {}, me = herNameIn(activeGroup.id);
-        const nmOf = id => id === "me" ? me : ((characters.find(c => c.id === id) || {}).name || "");
-        const changed = Object.keys({ ...was, ...rest.titles }).filter(id => (was[id] || "") !== (rest.titles[id] || "") && nmOf(id));
-        if (changed.length) pushGroupRich(activeGroup.id, { role: "system", content: changed.map(id => rest.titles[id] ? nmOf(id) + " 的头衔换成了「" + rest.titles[id] + "」" : nmOf(id) + " 的头衔撤掉了").join("；") });
-      }
-      if (rest.mutes) {
-        delete gMuteLiveRef.current[activeGroup.id];   // 她在设置里改了禁言，以这份为准
-        // 她亲手禁言、解禁的，群里落一行灰字，大家下一轮看得见
-        const was = groupRoles(gsFor(activeGroup.id)).mutes, now = Date.now(), me = herNameIn(activeGroup.id);
-        const nmOf = id => (characters.find(c => c.id === id) || {}).name || "";
-        Object.keys(rest.mutes).forEach(id => { const u = Number(rest.mutes[id]) || 0; if (u > now && u !== Number(was[id]) && nmOf(id))
-          pushGroupRich(activeGroup.id, { role: "system", content: me + " 把 " + nmOf(id) + " 禁言了 " + Math.round((u - now) / 60000) + " 分钟" }); });
-        Object.keys(was).forEach(id => { if ((Number(was[id]) || 0) > now && !(Number(rest.mutes[id]) > now) && nmOf(id))
-          pushGroupRich(activeGroup.id, { role: "system", content: me + " 解除了 " + nmOf(id) + " 的禁言" }); });
-      }
-      if (Object.keys(rest).length) saveGroupSettings(activeGroup.id, rest);
-    },
-    onOpenMemberState: memberId => { const c = characters.find(x => x.id === memberId); if (c) { setStateCardChar(c); setStateCardGroup(true); setStateCardOpen(true); } },
-    canPeekMember: c => memberStatePeekable(activeGroup.id, c),
-    onStartPoll: (title, options, anon) => startPoll(activeGroup.id, title, options, anon),
-    onGenVotes: idx => genPollVotes(activeGroup.id, idx),
-    onVote: (idx, optIdx) => { castVote(activeGroup.id, idx, optIdx, herNameIn(activeGroup.id) || "我"); const _pl = groupPoll(activeGroup.id, idx); if (_pl && _pl.ask) setTimeout(() => settleGroupAsk(activeGroup.id, _pl.pollId), 300); },
-    onStartAsk: a => startAsk(activeGroup.id, a),
-    onSendRedPacket: (total, count, message, toId, kin) => sendRedPacket(activeGroup.id, total, count, message, toId, kin),
-    onClaim: idx => claimRedPacket(activeGroup.id, idx),
-    onSummarize: () => summarizeGroupToMem(activeGroup.id),
-    onAddMember: charId => addGroupMember(activeGroup.id, charId),
-    onKickMember: charId => kickGroupMember(activeGroup.id, charId),
-    onSetPresence: inGroup => setGroupPresence(activeGroup.id, inGroup),
-    onDeleteGroup: () => deleteGroup(activeGroup.id),
-    onSwitchRoom: id => { const g = groups.find(x => x && x.id === id); if (g) { setActiveGroup(g); clearUnread(g.id); } },
-    unreadMap: unreadMap,
-    onNewRoom: (name, kind) => createGroupRoom(activeGroup.roomOf || activeGroup.id, name, kind),
-    loreEntries: loreEntries,
-    onLoreBulk: (ids, patch) => { const set = new Set(ids || []); saveLore(loreRef.current.map(e => set.has(e.id) ? (typeof patch === "function" ? patch(e) : { ...e, ...patch }) : e)); },
-    onClearGroupChat: wipeMem => clearGroupChat(activeGroup.id, wipeMem),
-    onOffline: () => openGroupOffline(activeGroup),
-    emotes: emotesForGroupMine(activeGroup.memberIds),
-    emotePacks: emotePacksForGroup(activeGroup.memberIds),
-    onManageEmotes: () => setScreen("emotes"),
-    emoteCaption: !!prefs.emoteCaption,
-    onEmoteCaption: on => { const p = { ...prefsRef.current, emoteCaption: !!on }; prefsRef.current = p; setPrefs(p); saveJSON("x_prefs", p); },
-    archCount: chatArch["g_" + activeGroup.id] || 0,
-    onLoadOlder: loadChatArchive,
-    onSendRich: msg => pushGroupRich(activeGroup.id, { read: false, ...msg }),
-    onStartCall: (mode, memberIds) => {
-      const ids = Array.isArray(memberIds) ? memberIds : [memberIds];
-      const people = ids.map(id => characters.find(c => c.id === id)).filter(Boolean);
-      startCall(people, mode, activeGroup.id, "me");
-    },
-    onCallBack: m => { const inv = characters.find(c => c.id === m.senderId); startCall(inv ? [inv] : groupMembers(activeGroup), m.mode, activeGroup.id, "me"); },
-    onSendTransfer: (memberId, amount, note, kin) => sendGroupTransfer(activeGroup.id, memberId, amount, note, kin),
-    onRespondTransfer: (tid, accept) => respondGroupTransfer(activeGroup.id, tid, accept),
-    toast: toast
-  });else if (screen === "contact" && activeChar) body = /*#__PURE__*/React.createElement(ContactDetail, {
+      onMyStatus: st => { const _a = loadJSON(CHAR_STATUS_KEY, {}) || {}; if (!st || (!st.text && !st.emoji)) { const n = { ..._a }; delete n.me; saveJSON(CHAR_STATUS_KEY, n); } else { const r = charStatusSet(_a, "me", st, dayKeyNow() + "_me" + Date.now(), Date.now()); if (r.changed) saveJSON(CHAR_STATUS_KEY, r.all); } setChFilesRev(v => v + 1); }, onSuggestTitles: () => suggestSpaceTitles(sp), onMoveChannel: (g, d) => moveChannel(sp, g, d), onToggleCat: id => toggleSpaceCat(sp, id), noMemOf: channelNoMem, pickPool: liveChars.concat((characters || []).filter(c => c && c.npc && !liveChars.some(x => x.id === c.id))) }); })();else if (screen === "thread" && activeChar) body = mkThread();else if (screen === "gthread" && activeGroup) body = mkGThread({ onHalfWin: () => { setHalfWin({ groupId: activeGroup.id }); setScreen("home"); } });else if (screen === "contact" && activeChar) body = /*#__PURE__*/React.createElement(ContactDetail, {
     character: activeChar,
     affinity: Math.round(affOf(activeChar.id)),
     onBack: () => { const back = contactBack && (characters || []).find(x => x && x.id === contactBack); setContactBack(null); if (back) { setActiveChar(back); setScreen("thread"); } else setScreen("messages"); },
@@ -43000,6 +43024,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return h(HalfWinFrame, { win: halfWin, setWin: setHalfWin, forKey: "chat", pillLabel: "和" + (activeChar.remark || activeChar.name) + "聊 ▴", onClose: () => setHalfWin(null),
       onBig: () => { setHalfWin(null); setScreen("thread"); }, bigLabel: "放大" },
       mkThread({ key: "half::" + activeChar.id, halfMode: true, onHalfWin: null, onBack: () => setHalfWin(null) }));   // 里面打开的整页叠在半窗上面（usePageZ）
+  })(), (function () {
+    // 群聊、频道的半窗（她 2026-12-09）：外壳同一个 HalfWinFrame，里面就是整屏那一块 GroupThread（mkGThread）
+    if (!halfWin || !halfWin.groupId || !activeGroup || activeGroup.id !== halfWin.groupId || screen === "gthread" || call) return null;
+    const _gName = activeGroup.spaceId ? "#" + (activeGroup.chName || activeGroup.name || "频道") : (activeGroup.name || "群聊");
+    return h(HalfWinFrame, { win: halfWin, setWin: setHalfWin, forKey: "group", pillLabel: _gName + " ▴", onClose: () => setHalfWin(null),
+      onBig: () => { setHalfWin(null); setScreen("gthread"); }, bigLabel: "放大" },
+      mkGThread({ key: "ghalf::" + activeGroup.id, halfMode: true, onHalfWin: null, onBack: () => setHalfWin(null) }));
   })(), (function () {
     // 浮窗歌词（群友 2026-10-26）：跟悬浮屏一样是 fixed 的兄弟节点、点得穿；通话和看TA玩时不出
     if (!window.FloatLyric || call || ringing || watching || !player.songId || !player.playing) return null;

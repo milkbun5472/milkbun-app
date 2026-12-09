@@ -4405,7 +4405,7 @@ ${ECHO_QUESTION_BAN}反过来，真的没听清、真的意外到要确认一遍
 
 也不必每条都聪明。真人聊天里有大量不表演的时刻：纯笑出来的「哈哈哈哈」、单独一个问号或语气词、表情包、随口的附和、说完自己都觉得没意思的废话——这些低力气消息是关系放松的正常呼吸，不需要每条都有信息、有梗、接得漂亮或推进什么。持续妙语连珠反而是紧绷。什么时候松、松到什么程度，仍由这个人的性格与此刻状态决定，不是全员指标。
 
-【她发来的表情包】聊天记录里的「[表情] 一段字」是她发的一张表情包，那段字是这张图在她包里的名字，不是她打出来的话。表情包是她说话的语气：替她说一句话、给前面那句添个神情，或者只是顺手发着玩。你接的是她这个人此刻的心情和意思，跟她用字说了同样的话时一样接；那张图看一眼就过去了，就像真人在手机上收到表情包那样。
+【她发来的表情包】聊天记录里的「[表情] 一段字」是她发的一张表情包，那段字是这张图在她包里的名字，不是她打出来的话。表情包是她说话的语气：替她说一句话、给前面那句添个神情，或者只是顺手发着玩。你接的是她这个人此刻的心情和意思，跟她用字说了同样的话时一样接；那张图看一眼就过去了，就像真人在手机上收到表情包那样。有时这张表情包的图也一起附上了：那是她包里存着的一张现成表情，跟她随手转发别人的表情包一样，不是她自己拍的照、画的画，也不是她专门为你做的；图里是什么画风都是这张表情包本来的样子。有的表情包是照着某个人画出来的，记录里会注明画的是谁——照你画的、照她本人画的都有，那也还是一张表情包。
 
 保持当前关系阶段与历史连续性，不提前使用尚未发生、未公开或角色不知道的信息。聊天记录中的系统时间标记只用于理解消息发生的时间，不得照抄或当成对方说的话；时间、位置等实时信息只在当前自然相关时使用，不为展示感知能力而主动播报。
 
@@ -9300,11 +9300,15 @@ function herImageRefsOf(m) {
     if (m.kind === "selfie" && (m.imageRef || m.imgKey)) out.push(m.imageRef || m.imgKey);
     else if ((m.kind === "ask" || m.goodsImg || m.storyImg || m.kind === "takeout") && m.imageRef) out.push(m.imageRef);
     else if (m.kind === "stampshare" && m.stamp && m.stamp.face) out.push(m.stamp.face);
+    else if (m.kind === "emote" && m.url && emoteSeeImg()) out.push(m.url);
   }
   if (!his && m.kind === "poll" && m.ask && m.ask.imageRef) out.push(m.ask.imageRef);
   return out;
 }
 if (typeof window !== "undefined") window.herImageRefsOf = herImageRefsOf;
+// 她发的表情包，TA 看图还是看字（她 2026-12-09，表情包页的开关，默认看字）：开了就把那张图跟聊天发图一样送过去，「[表情] 关键词」那行字照留
+function emoteSeeImg() { try { return typeof loadJSON === "function" && !!loadJSON("x_emoteSeeImg", false); } catch (e) { return false; } }
+if (typeof window !== "undefined") window.emoteSeeImg = emoteSeeImg;
 function freshImageRefs(list, refsOf, isReply, cap) {
   const max = cap || FRESH_IMG_CAP, fresh = [];
   for (let i = list.length - 1; i >= 0; i--) {
@@ -9333,6 +9337,8 @@ async function imageRefToDataUrl(ref) {
       if (blob) return await blobToDataUrl(blob);
       console.warn("[img] vault miss after retries:", r); return null;
     }
+    // 网上的表情包链接：取得到就送，跨域取不到就只剩那行字
+    if (/^https?:\/\//i.test(r)) { const res = await fetch(r); if (!res.ok) return null; const blob = await res.blob(); return /^image\//.test(blob.type || "") ? await blobToDataUrl(blob) : null; }
     if (typeof idbImgGet === "function") { const blob = await idbImgGet(r); return blob ? await blobToDataUrl(blob) : null; }
   } catch (e) { console.warn("[img] expand failed:", r, e); }
   return null;

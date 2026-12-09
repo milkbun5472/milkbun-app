@@ -11,7 +11,14 @@ test("她叫他帮她换她自己的头像：开 myAvatar，换 myChatAvatar；�
 });
 
 test("她没开口、刚发一张：他也能自己决定给她换上（默认不换，只认字段）", () => {
-  assert.match(app, /const _myAvatarAuto = \(!_myAvatarPick && \(!_pairPick \|\| _pairAuto\) && !_pairAsked && !opts\.proactive\) \? freshUserPhoto\(charId\) : null;/);
+  assert.match(app, /const _myAvCand = \(!_myAvatarPick && \(!_pairPick \|\| _pairAuto\) && !_pairAsked && !opts\.proactive\) \? freshUserPhoto\(charId\) : null;/);
   assert.match(app, /_myAvatarAuto && parsed\.myAvatar === true && applyMyAvatar\(charId, _myAvatarAuto\)/);
   assert.match(app, /\*\*默认不填。\*\*/);
+});
+
+// 她没开口时换她的头像，跟他换自己那格同一套闸（她 2026-12-09）
+require("node:test")("换她的头像：同一张只问一次、只有一小半拿去问", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "js/app.js"), "utf8");
+  require("node:assert").match(src, /_myAvCand && !_myAvCand\.myAvAsked && _myAvDice\(_myAvCand\)/);
+  require("node:assert").match(src, /myAvAsked: true/);
 });
