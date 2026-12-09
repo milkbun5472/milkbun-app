@@ -9744,13 +9744,16 @@
     return Math.max(.1, Math.min(.9, r));
   }
   function HfCard(props) {
-    const HC = window.HanafudaCore, c = HC.card(props.id), w = props.w || 40, hh = Math.round(w * 1.6);
+    const HC = window.HanafudaCore, c = HC.card(props.id), w = props.w || 40, hh = Math.round(w * 1.64);
     const base = { width: w, height: hh, borderRadius: Math.max(3, w * .09), flexShrink: 0, position: "relative", overflow: "hidden", cursor: props.onClick ? "pointer" : "default",
       transform: props.lift ? "translateY(-8px)" : "none", transition: "transform .15s", opacity: props.dim ? .45 : 1,
       boxShadow: props.hot ? "0 0 0 2px #f3d27a, 0 4px 10px -4px rgba(0,0,0,.6)" : "0 2px 5px -2px rgba(0,0,0,.55)", animation: props.anim || "none" };
-    if (props.back || !c) return h("div", { "data-wk": "gamehfcard", "data-back": "1", style: Object.assign({}, base, { background: "#1d1412", border: Math.max(2, w * .07) + "px solid #8e2a22" }) });
-    const art = window.HANAFUDA_ART && window.HANAFUDA_ART[c.id];
-    if (art) return h("div", { "data-wk": "gamehfcard", "data-id": c.id, onClick: props.onClick, style: base }, h("img", { src: art, alt: HC.name(c.id), draggable: false, style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }));
+    // 真牌（assets/hanafuda，Louie Mantia Jr. 画、CC BY-SA 4.0，见那个文件夹的 ATTRIBUTION.md）；图读不出来就退回下面画的那张
+    const [bad, setBad] = useState(false);
+    const art = bad ? "" : (window.HANAFUDA_ART && window.HANAFUDA_ART[props.back || !c ? "back" : c.id]) || "assets/hanafuda/" + (props.back || !c ? "back" : c.id) + ".png";
+    const img = function () { return h("img", { src: art, alt: props.back || !c ? "牌背" : HC.name(c.id), draggable: false, onError: function () { setBad(true); }, style: { width: "100%", height: "100%", objectFit: "fill", display: "block" } }); };
+    if (props.back || !c) return h("div", { "data-wk": "gamehfcard", "data-back": "1", style: Object.assign({}, base, art ? null : { background: "#1d1412", border: Math.max(2, w * .07) + "px solid #8e2a22" }) }, art ? img() : null);
+    if (art) return h("div", { "data-wk": "gamehfcard", "data-id": c.id, "data-kind": c.kind, onClick: props.onClick, style: base }, img());
     const col = HF_MONTH_COLOR[c.m], fs = Math.max(9, Math.round(w * .3));
     const mark = c.kind === "hikari" ? h("div", { style: { position: "absolute", right: w * .08, top: w * .08, width: w * .34, height: w * .34, borderRadius: 999, background: "radial-gradient(circle at 35% 35%,#fff3c4,#e0a32a)", color: "#7a1f12", fontSize: Math.max(8, w * .2), fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" } }, "光")
       : c.kind === "tan" ? h("div", { style: { position: "absolute", left: "50%", top: "22%", width: w * .2, height: hh * .52, marginLeft: -w * .1, borderRadius: 2, background: c.tan === "ao" ? "#2f5d9a" : "#c2372b", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.3)" } },
@@ -9853,7 +9856,8 @@
         h(GameRulesFold, { t: t, part: "hanafuda", title: "花札怎么打" },
           RulesSec(t, "一手", ["打出一张手牌：桌上有同一个月的就配走（能配两张时自己挑一张，三张就全收），没有就摊在桌上。", "再翻开牌堆最上面那张，照样配一次。"]),
           RulesSec(t, "收还是こいこい", ["收进来的牌凑出役，可以「收」：这一盘结束，你从每一家拿这么多点。", "也可以喊「こいこい」接着打，等役再涨；可要是别人先收了，你这一盘白干，他那份还翻倍。"]),
-          RulesSec(t, "役", ["五光 10 · 四光 8 · 雨四光 7 · 三光 5", "猪鹿蝶 5 · 花见酒 5 · 月见酒 5", "赤短 5 · 青短 5 · 赤短青短 10", "种五张 1 · 短五张 1 · 皮十张 1，多一张加 1", "七点以上翻倍；发牌时手里拿到同一个月四张＝手四，直接 6 点"])),
+          RulesSec(t, "役", ["五光 10 · 四光 8 · 雨四光 7 · 三光 5", "猪鹿蝶 5 · 花见酒 5 · 月见酒 5", "赤短 5 · 青短 5 · 赤短青短 10", "种五张 1 · 短五张 1 · 皮十张 1，多一张加 1", "七点以上翻倍；发牌时手里拿到同一个月四张＝手四，直接 6 点"]),
+          RulesSec(t, "牌面", ["牌面画师 Louie Mantia Jr.（Wikimedia Commons），按 CC BY-SA 4.0 授权使用。"])),
         error ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", marginTop: 8 } }, error) : null,
         state.status === "finished" ? h("div", { style: { textAlign: "center", padding: 22, fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: t.tint } },
           ((state.players.find(function (p) { return p.key === state.winner; }) || {}).name || "没人") + " 赢得最多！",
