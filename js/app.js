@@ -12419,7 +12419,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const maskTrace = txt => maskNames.some(n => String(txt || "").includes(n));
     // 她手机上显示的是她起的备注（查手机看到的就是那一屏）；跟翻手机的这位撞了名，当面标出来不是他（她 2026-12-09：「查手机有的时候也会串到另外一个那里去」）
     const shownName = c => { if (!c) return ""; const base = String(c.remark || "").trim() || c.name; const v = (characters || []).find(x => x && String(x.id) === String(viewerId));
-      return String(c.id) !== String(viewerId) && v && (base === v.name || base === String(v.remark || "").trim() || (!String(c.remark || "").trim() && c.name === v.name)) ? base + "（跟你同名的另一个人，不是你）" : base; };
+      return String(c.id) !== String(viewerId) && v && (sameName(base, v.name) || sameName(base, v.remark) || (!String(c.remark || "").trim() && sameName(c.name, v.name))) ? base + "（跟你同名的另一个人，不是你）" : base; };
     const nameOf = id => { const c = (characters || []).find(x => x.id === id); return c ? shownName(c) : ""; };
     // 是男是女（她 2026-10-17：「他好像不知道联系人性别」）：只看名字和备注猜不出来，照角色卡上的那一个字标给他
     const sexOf = c => { try { const p = window.CharacterPronoun && window.CharacterPronoun.ta ? window.CharacterPronoun.ta(c) : ""; return p === "他" ? "男" : p === "她" ? "女" : ""; } catch (e) { return ""; } };
@@ -26226,10 +26226,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   读的人自己也叫这个名字，就说是跟你同名的另一个人；不然按第几位分。备注是她屏幕上的，不拿来分
   const aiNameFor = (c, viewerId) => {
     if (!c) return "";
-    const same = (characters || []).filter(x => x && x.name === c.name && !x.isGroup);
+    const same = (characters || []).filter(x => x && sameName(x.name, c.name) && !x.isGroup);
     if (same.length < 2 || String(c.id) === String(viewerId)) return c.name;
     const v = (characters || []).find(x => x && String(x.id) === String(viewerId));
-    if (v && v.name === c.name) return c.name + "（跟你同名的另一个人，不是你）";
+    if (v && sameName(v.name, c.name)) return c.name + "（跟你同名的另一个人，不是你）";
     return c.name + "（同名的第 " + (same.findIndex(x => x.id === c.id) + 1) + " 位）";
   };
   const AI_NAME_KINDS = { pat: 1, redpacket: 1, transfer: 1, datememory: 1, patsig: 1 };
@@ -26237,7 +26237,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   不然两个人的话都署同一个名字，模型分不清哪句是谁说的
   const groupHistLineFor = (m, members) => {
     if (m && m.senderId && Array.isArray(members) && members.length) { const c = members.find(x => x && String(x.id) === String(m.senderId));
-      if (c && members.filter(x => x && x.name === c.name).length > 1) m = Object.assign({}, m, { senderName: memberLabel(members, c) }); }
+      if (c && members.filter(x => x && sameName(x.name, c.name)).length > 1) m = Object.assign({}, m, { senderName: memberLabel(members, c) }); }
     const b = groupHistLine(m);
     return b && m && (AI_NAME_KINDS[m.kind] || m.role === "system" || m.whisper) ? aiNames(b) : b;
   };
@@ -29943,12 +29943,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 模型写的「这条是谁说的」：认本名，也认他的论坛小号（她 2026-12-03 截图：齐周的小号「小狗巡逻日记」回的楼中楼被当成了路过网友）。
   //   认的是小号就照小号的身份落（authorType character_alt），不当成本名说的
   // 同名的几位在论坛名单上写成「名字（第 N 位）」（她 2026-12-09 同名两个角色）：认回来时按第几位挑，不再一律认成头一个
-  const forumDupTag = c => { const same = (characters || []).filter(x => x && x.name === c.name); return same.length > 1 ? "（第 " + (same.findIndex(x => x.id === c.id) + 1) + " 位）" : ""; };
+  const forumDupTag = c => { const same = (characters || []).filter(x => x && sameName(x.name, c.name)); return same.length > 1 ? "（第 " + (same.findIndex(x => x.id === c.id) + 1) + " 位）" : ""; };
   const forumCharNamed = (pool, name, post) => {
     let n = String(name || "").trim(); if (!n) return null;
     const list = (pool || []).filter(c => c && forumInWorld(c, post));
     const dm = /^(.+?)[（(]第\s*(\d+)\s*位[）)]$/.exec(n);
-    if (dm) { const same = (characters || []).filter(x => x && x.name === dm[1].trim()), pick = same[+dm[2] - 1]; if (pick && list.some(c => c.id === pick.id)) return { c: pick, alt: false }; n = dm[1].trim(); }
+    if (dm) { const same = (characters || []).filter(x => x && sameName(x.name, dm[1].trim())), pick = same[+dm[2] - 1]; if (pick && list.some(c => c.id === pick.id)) return { c: pick, alt: false }; n = dm[1].trim(); }
     const c1 = list.find(c => c.name === n); if (c1) return { c: c1, alt: false };
     const c2 = list.find(c => { const a = String(charForumMeta(c).altName || "").trim(); return !!a && a === n; });
     return c2 ? { c: c2, alt: true } : null;
