@@ -47,3 +47,7 @@ assert.ok(/「沈屿白／沈嶼白」有 2 位/.test(E2.sameNameNote(ms)), E2.s
 const cs2 = [{ id: "a", name: "沈屿白" }, { id: "b", name: "沈嶼白" }], f2 = fn(cs2, E2.sameName);
 assert.strictEqual(f2(cs2[1], "a"), "沈嶼白（跟你同名的另一个人，不是你）");
 console.log("ok6");
+// 查角色手机：他手机里同名的那一位，递给模型的那份标「不是你」；他自己说的那几句不标
+assert.ok(/const phoneOtherTag = \(char, n\) =>/.test(s) && /m\.self \? m : Object\.assign\(\{\}, m, \{ from: phoneOtherTag\(char, m\.from\) \}\)/.test(s));
+assert.ok(/String\(m\.senderId\) === String\(char\.id\) \? \{ self: true \} : \{\}/.test(s));
+console.log("ok7");

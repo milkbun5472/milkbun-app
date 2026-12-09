@@ -24789,7 +24789,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 房间版的他：跟她那一段取这间房里聊的（群聊照 memberIds 认不到他，自然不带）
     const direct = clean(chatsRef.current[char._roomId && window.ChatRooms ? window.ChatRooms.chatKey(char._realId, char._roomId) : char.id]);
     if (direct.length) {
-      const messages = direct.map(m => ({ from: m.role === "user" ? meName : char.name, avatarImage: m.role === "user" ? meProf.avatarImage : char.avatarImage, text: String(m.content || "[照片] " + (m.desc || "")), ts: m.ts || 0, ...(richOf(m) || {}) }));
+      const messages = direct.map(m => ({ from: m.role === "user" ? meName : char.name, ...(m.role === "user" ? {} : { self: true }), avatarImage: m.role === "user" ? meProf.avatarImage : char.avatarImage, text: String(m.content || "[照片] " + (m.desc || "")), ts: m.ts || 0, ...(richOf(m) || {}) }));
       const last = messages[messages.length - 1];
       // 删着好友（她 2026-11-08）：他手机上跟她那段的最后一行灰字，跟真微信一样
       if (friendCut(char.id)) { const _b = blocksRef.current[char.id] || {}; messages.push({ kind: "sysline", from: "", text: _b.deleted ? "对方已将你删除" : "你已删除对方", ts: Date.now() }); }
@@ -24815,7 +24815,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           from = m.senderName || (sender && sender.name) || char.name;
         }
         const sender = m.role === "user" ? null : characters.find(c => c.id === m.senderId);
-        return { from, avatarImage: m.role === "user" ? meProf.avatarImage : sender && sender.avatarImage, text: String(m.content || "[照片] " + (m.desc || "")), ts: m.ts || 0, ...(richOf(m) || {}) };
+        return { from, ...(m.role !== "user" && String(m.senderId) === String(char.id) ? { self: true } : {}), avatarImage: m.role === "user" ? meProf.avatarImage : sender && sender.avatarImage, text: String(m.content || "[照片] " + (m.desc || "")), ts: m.ts || 0, ...(richOf(m) || {}) };
       });
       const last = messages[messages.length - 1];
       // 这个群里【除他以外】的真人。两个地方要用：群头像的兜底，和下面 phoneTakenNames 的避重名单。
@@ -24885,10 +24885,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     });
     return out;
   };
+  // 他手机里跟他同名的那一位（她 2026-12-09「查角色手机同名也会串」）：屏幕上照旧只写名字，递给模型那一份标出来不是他（简繁算同名）
+  const phoneOtherTag = (char, n) => { const t = String(n || "").trim(); return t && char && (sameName(t, char.name) || (char.remark && sameName(t, char.remark))) ? t + "（跟你同名的另一个人，不是你）" : t; };
   const phoneWechatDigest = char => {
-    const actual = phoneWechatActual(char);
-    if (!actual.length) return "目前没有可用的真实聊天。";
-    const taken = phoneTakenNames(char);
+    const actual0 = phoneWechatActual(char);
+    if (!actual0.length) return "目前没有可用的真实聊天。";
+    const actual = actual0.map(c => Object.assign({}, c, { name: c.type === "group" ? c.name : phoneOtherTag(char, c.name), messages: (c.messages || []).map(m => m.self ? m : Object.assign({}, m, { from: phoneOtherTag(char, m.from) })) }));
+    const taken = phoneTakenNames(char).map(n => phoneOtherTag(char, n));
     return "【真实已有会话，先阅读，只能避重、不得改写】\n" + actual.slice(0, 8).map(c => "- " + (c.type === "group" ? "群聊" : "私聊") + "「" + c.name + "」\n" + c.messages.map(m => "  " + m.from + "：" + m.text).join("\n")).join("\n")
       + (taken.length ? characterText(char, "\n⚠️**这几个人他手机里已经有了：") + taken.join("、") + "。**"
         + "不管你想用哪个名字称呼他们（全名、小名、人设里那种叫法、外号），"
