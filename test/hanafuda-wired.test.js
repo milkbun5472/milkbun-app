@@ -8,3 +8,6 @@ assert.ok(/hanafuda: "pai"/.test(g), "挂在「牌」那一架");
 assert.ok(/data-src="js\/hanafuda-core\.js\?v=/.test(idx));
 assert.ok(/hfRounds: game\.key === "hanafuda" \? hfRounds : undefined/.test(g));
 console.log("ok");
+// 规则那一折从零讲起、每个役摆真牌（她 2026-12-09「还是看不懂」）
+assert.ok(/function HfRules\(props\)/.test(g) && /h\(GameRulesFold, \{ t: t, part: "hanafuda", title: "花札怎么打" \}, h\(HfRules, \{ t: t \}\)\)/.test(g));
+console.log("ok2");

@@ -9777,6 +9777,44 @@
         h("span", { style: { marginLeft: 4, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", opacity: .8 } }, HC.KIND_ZH[k] + cs.length));
     });
   }
+  // 花札的规则那一折（她 2026-12-09「还是看不懂花札咋玩的，写了跟没写一样」）：从零讲起，每个役都摆出要哪几张真牌
+  function HfRules(props) {
+    const t = props.t, HC = window.HanafudaCore;
+    const p = function (txt, k) { return h("div", { key: k, style: { margin: "3px 0" } }, txt); };
+    const head = function (txt) { return h("div", { key: "h" + txt, style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", marginTop: 12, marginBottom: 2 } }, txt); };
+    const cards = function (ids) { return h("div", { style: { display: "flex", flexWrap: "wrap", gap: 3, margin: "4px 0 2px" } }, ids.map(function (id) { return h(HfCard, { key: id, id: id, w: 26 }); })); };
+    const yaku = function (name, pt, ids, say) { return h("div", { key: name, style: { padding: "6px 0", borderTop: "1px solid " + t.line } },
+      h("div", null, h("b", null, name), " · ", pt), ids && ids.length ? cards(ids) : null, say ? h("div", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" } }, say) : null); };
+    const month = function (m) { return [1, 2, 3, 4].map(function (k) { return m + "abcd"[k - 1]; }); };
+    return h("div", { "data-wk": "gamehfrules" },
+      head("一句话"),
+      p("把手里的牌一张张打出去，去「吃」桌上跟它同一个月的牌。吃进来的牌凑够某种组合（叫「役」），就能结算拿分。", 1),
+      head("先认牌：一共 12 个月，每个月 4 张"),
+      p("同一个月的四张画的是同一种花，看花认月份就行。比如一月是松树：", 2), cards(month(1)),
+      p("三月是樱花：", 3), cards(month(3)),
+      p("同一个月里四张分高低：画了大物件的最值钱（叫「光」，一年只有 5 张），画了动物或器物的次之（叫「种」），画了一条彩纸条的再次（叫「短」），只有花的最普通（叫「皮」）。牌面上看不出来没关系，桌上会帮你算。", 4),
+      head("轮到你时，一手分两步"),
+      p("① 从手里挑一张打出去。桌上如果有同一个月的牌，就把那张和你打的这张一起收进来；桌上没有同月的，打出去的这张就留在桌上。", 5),
+      p("② 再从牌堆翻开一张，同样看桌上有没有同一个月的，有就一起收走，没有就留在桌上。", 6),
+      p("手里亮金边的牌，就是桌上有同月可以吃的。点一下抬起来，再点一下打出去。同月的牌桌上有两张时，会让你选吃哪一张。", 7),
+      head("凑出役以后：收，还是こいこい？"),
+      p("吃进来的牌一凑出役，会问你两个按钮：", 8),
+      p("「收」：这一盘到此结束，你按役的分数从每一家各拿这么多点。", 9),
+      p("「こいこい」（读 koi-koi，意思是「再来」）：先不收，接着打，等凑出更大的役再收。但如果你喊了以后别人先收了，你这一盘一分拿不到，他那份还翻倍。所以一般手里牌不多、分已经不错时就收。", 10),
+      p("所有人手里的牌都打完，还没有人收，这一盘就不算分。打满开局选的盘数，总分最高的赢。", 11),
+      head("役：凑齐下面这些就能收"),
+      yaku("三光", "5 点", ["1a", "3a", "8a", "12a"], "四张光里任意三张（不算下雨那张）"),
+      yaku("四光／五光", "7~10 点", ["1a", "3a", "8a", "11a", "12a"], "四张光：不含下雨那张 8 点、含了 7 点；五张全齐 10 点"),
+      yaku("猪鹿蝶", "5 点", ["7a", "10a", "6a"], "猪、鹿、蝴蝶三张"),
+      yaku("花见酒", "5 点", ["3a", "9a"], "樱花幕 + 酒杯"),
+      yaku("月见酒", "5 点", ["8a", "9a"], "月亮 + 酒杯"),
+      yaku("赤短", "5 点", ["1b", "2b", "3b"], "三张写了字的红纸条"),
+      yaku("青短", "5 点", ["6b", "9b", "10b"], "三张蓝纸条"),
+      yaku("凑数的三种", "各 1 点起", null, "种 5 张、短 5 张、皮 10 张，各算 1 点，每多一张加 1 点。几个役可以同时成立，分数加在一起；七点以上整盘翻倍。"),
+      yaku("手四", "6 点", null, "发牌时手里正好拿到同一个月的四张，直接赢这一盘"),
+      head("牌面"),
+      p("牌面画师 Louie Mantia Jr.（Wikimedia Commons），按 CC BY-SA 4.0 授权使用。", 12));
+  }
   function HanafudaGame(props) {
     const t = props.t, cfg = props.config || {}, HC = window.HanafudaCore;
     const restored = props.savedState && props.savedState.state;
@@ -9853,11 +9891,7 @@
             h("div", { key: "b" }, (r.why ? r.why + " · " : "") + r.yaku.map(function (y) { return y.zh + " " + y.pt; }).join(" · ") + (r.notes && r.notes.length ? "（" + r.notes.join("，") + "）" : ""))
           ]) : null,
         h(CardLog, { t: t, part: "hanafuda", log: state.log, talking: talking }),
-        h(GameRulesFold, { t: t, part: "hanafuda", title: "花札怎么打" },
-          RulesSec(t, "一手", ["打出一张手牌：桌上有同一个月的就配走（能配两张时自己挑一张，三张就全收），没有就摊在桌上。", "再翻开牌堆最上面那张，照样配一次。"]),
-          RulesSec(t, "收还是こいこい", ["收进来的牌凑出役，可以「收」：这一盘结束，你从每一家拿这么多点。", "也可以喊「こいこい」接着打，等役再涨；可要是别人先收了，你这一盘白干，他那份还翻倍。"]),
-          RulesSec(t, "役", ["五光 10 · 四光 8 · 雨四光 7 · 三光 5", "猪鹿蝶 5 · 花见酒 5 · 月见酒 5", "赤短 5 · 青短 5 · 赤短青短 10", "种五张 1 · 短五张 1 · 皮十张 1，多一张加 1", "七点以上翻倍；发牌时手里拿到同一个月四张＝手四，直接 6 点"]),
-          RulesSec(t, "牌面", ["牌面画师 Louie Mantia Jr.（Wikimedia Commons），按 CC BY-SA 4.0 授权使用。"])),
+        h(GameRulesFold, { t: t, part: "hanafuda", title: "花札怎么打" }, h(HfRules, { t: t })),
         error ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", marginTop: 8 } }, error) : null,
         state.status === "finished" ? h("div", { style: { textAlign: "center", padding: 22, fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: t.tint } },
           ((state.players.find(function (p) { return p.key === state.winner; }) || {}).name || "没人") + " 赢得最多！",
