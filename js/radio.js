@@ -494,13 +494,20 @@
         pic ? null : hs.slice(0, 2).map((c, k) => h("span", { key: c.id, style: { marginLeft: k ? -7 : 0, borderRadius: 999, boxShadow: "0 0 0 1.5px rgba(255,255,255,.7)" } }, h(Avatar, { character: c, size: 20, radius: 999 })))));
   }
   // 电台放过的歌：从每一期里现数（不另存一份），新的在前，同一首只留一次
-  const allSongs = d => { const seen = new Set(), out = []; (d || load()).eps.forEach(e => (e.segs || []).forEach((x, i) => { if (x.kind === "song" && x.song && !seen.has(x.song.id)) { seen.add(x.song.id); out.push({ song: x.song, ep: e, i }); } })); return out; };
-  function FavPage({ d, charOf, props, onBack, onEp, tab0 }) {
+  // 「放过的歌」里点掉的那几首记在 hideSongs（群友 2026-12-09「收藏好像没有删除的选项」）：只是不再列，往期里照旧在
+  const allSongs = d => { const seen = new Set((d || load()).hideSongs || []), out = []; (d || load()).eps.forEach(e => (e.segs || []).forEach((x, i) => { if (x.kind === "song" && x.song && !seen.has(x.song.id)) { seen.add(x.song.id); out.push({ song: x.song, ep: e, i }); } })); return out; };
+  function FavPage({ d: d0, charOf, props, onBack, onEp, tab0 }) {
     const [tab, setTab] = useState(tab0 || "eps");
+    const d = load() || d0;   // 点了 × 以后现读一遍，不等外面那份
     const f = favOf(d), showOf = id => d.shows.find(s => s.id === id);
     const eps = f.eps.map(id => d.eps.find(e => e.id === id)).filter(Boolean);
     const segs = f.segs.map(k => { const [eid, sid] = k.split("|"); const e = d.eps.find(x => x.id === eid); const i = e ? (e.segs || []).findIndex(x => x.id === sid) : -1; return i >= 0 ? { e, i, x: e.segs[i] } : null; }).filter(Boolean);
     const songs = allSongs(d);
+    // 每一格右边一颗 ×：整期、某一段＝取消收藏；放过的歌＝从这张单子拿掉（往期不动）
+    const [, bump] = useState(0);
+    const withX = (el, onX, k) => h("div", { key: k, className: "flex items-center" }, h("div", { className: "flex-1 min-w-0" }, el),
+      h("button", { "data-wk": "radiofavdel", "aria-label": "删掉", onClick: () => { onX(); bump(n => n + 1); }, className: "active:opacity-60", style: { flexShrink: 0, width: 40, minHeight: 44, color: RT.fog, fontFamily: F_BODY, fontSize: fs(16) } }, "×"));
+    const unSong = id => patch(d0 => ({ hideSongs: [id].concat(d0.hideSongs || []).slice(0, 2000) }));
     const row = (key, icon, top, sub, onClick, wkp) => h("button", Object.assign({ key, onClick, className: "w-full flex items-center active:opacity-60", style: { gap: 12, padding: "12px 0", borderBottom: "1px solid " + RT.line, textAlign: "left" } }, wkp),
       h("span", { style: { flexShrink: 0, width: 28, display: "flex", alignItems: "center", justifyContent: "center", color: RT.sub } }, icon),
       h("span", { className: "flex-1 min-w-0" }, h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(14), color: RT.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, top),
@@ -510,11 +517,11 @@
       h(Head, { zh: "我的收藏", onBack, bg: RT.bg, ink: RT.ink }),
       h("div", { className: "flex", style: { gap: 22, padding: "6px 20px 0", borderBottom: "1px solid " + RT.line } }, tabBtn("eps", "整期", eps.length), tabBtn("segs", "某一段", segs.length), tabBtn("songs", "放过的歌", songs.length)),
       h("div", { className: "flex-1 overflow-y-auto px-5 pb-14" },
-        tab === "eps" ? (eps.length ? eps.map(e => { const s = showOf(e.showId); return row(e.id, h("span", { style: { width: 36, height: 36 } }, h(Tile, { show: s, charOf, size: 36, img: e.img })), tx(e.title || "这一期"), (s ? s.name || "" : "") + " · " + dayOf(e.ts), () => onEp(e.id, 0), { "data-wk": "radiofavrow" }); }) : h("div", { style: { padding: "50px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog } }, "正在播那一页右上的星点一下，这一期就收进来"))
-        : tab === "segs" ? (segs.length ? segs.map(({ e, i, x }) => row(e.id + i, kindIcon(x.kind, 18), x.kind === "song" ? (x.song ? x.song.title : (x.want || {}).title || "") : tx(String(x.text || "").replace(/\n?——\n?/, " ")), (x.kind === "call" ? "来电 · " + (x.from || "") : x.kind === "letter" ? "来信 · " + (x.from || "") : x.who || "") + " · " + (e.title || ""), () => onEp(e.id, i), { "data-wk": "radiofavrow" })) : h("div", { style: { padding: "50px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog } }, "节目单里每一段右边的星点一下，那一段就收进来；点开从那一段听"))
+        tab === "eps" ? (eps.length ? eps.map(e => { const s = showOf(e.showId); return withX(row(e.id, h("span", { style: { width: 36, height: 36 } }, h(Tile, { show: s, charOf, size: 36, img: e.img })), tx(e.title || "这一期"), (s ? s.name || "" : "") + " · " + dayOf(e.ts), () => onEp(e.id, 0), { "data-wk": "radiofavrow" }), () => flipFav("eps", e.id), e.id); }) : h("div", { style: { padding: "50px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog } }, "正在播那一页右上的星点一下，这一期就收进来"))
+        : tab === "segs" ? (segs.length ? segs.map(({ e, i, x }) => withX(row(e.id + i, kindIcon(x.kind, 18), x.kind === "song" ? (x.song ? x.song.title : (x.want || {}).title || "") : tx(String(x.text || "").replace(/\n?——\n?/, " ")), (x.kind === "call" ? "来电 · " + (x.from || "") : x.kind === "letter" ? "来信 · " + (x.from || "") : x.who || "") + " · " + (e.title || ""), () => onEp(e.id, i), { "data-wk": "radiofavrow" }), () => flipFav("segs", e.id + "|" + x.id), e.id + i)) : h("div", { style: { padding: "50px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog } }, "节目单里每一段右边的星点一下，那一段就收进来；点开从那一段听"))
         : h(React.Fragment, null,
           songs.length && props.playQueue ? h("button", { "data-wk": "radioplaysongs", onClick: () => props.playQueue(songs.map(x => x.song)), className: "active:opacity-70", style: { marginTop: 14, minHeight: 40, padding: "0 18px", borderRadius: 999, background: RT.amber, color: "#fff", fontFamily: F_BODY, fontSize: fs(13.5), display: "flex", alignItems: "center", gap: 6 } }, IcPlay(16), "全部放") : null,
-          songs.length ? songs.map(({ song, ep, i }) => row(song.id, IcNote(18), song.title + (song.artist ? " · " + song.artist : ""), "《" + (ep.title || "") + "》里放的", () => props.playSong && props.playSong(song), { "data-wk": "radiofavrow" }))
+          songs.length ? songs.map(({ song, ep, i }) => withX(row(song.id, IcNote(18), song.title + (song.artist ? " · " + song.artist : ""), "《" + (ep.title || "") + "》里放的", () => props.playSong && props.playSong(song), { "data-wk": "radiofavrow" }), () => unSong(song.id), song.id))
             : h("div", { style: { padding: "50px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog } }, "电台放过的歌会自己记在这儿"))));
   }
 
