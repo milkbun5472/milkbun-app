@@ -10688,6 +10688,9 @@ function MomentCompose({
   // 投票（群里 2026-10-09 许愿：「犹豫不决的事让角色们在朋友圈投票」）：2~4 个选项
   const [withPoll, setWithPoll] = useState(false);
   const [pollOpts, setPollOpts] = useState(["", ""]);
+  // 配一张表情包（她 2026-12-09「朋友圈能不能发表情包」）：挑的是她自己的那几份，跟聊天里发的同一张
+  const [emote, setEmote] = useState(null), [emoteOpen, setEmoteOpen] = useState(false);
+  const myEm = (typeof window !== "undefined" && window.__momentEmotes) ? window.__momentEmotes() : { emotes: [], packs: [] };
   // 分享音乐（她 2026-11-14）：正在听的那首一点就带上，或者搜一首
   // 所在位置（她 2026-11-14）：点一下照「我在哪」那一份取（填过地方就用填的、选了架空世界就是那个世界的地名），取完还能自己改
   const [withLoc, setWithLoc] = useState(false), [loc, setLoc] = useState(""), [locBusy, setLocBusy] = useState(false);
@@ -10710,7 +10713,7 @@ function MomentCompose({
     const realPics = withImg ? pics.slice(0, 9) : [];
     const image = realPics[0] || (withImg && img.trim() && !String(img).startsWith("data:") ? img.trim() : null);
     const opts = withPoll ? pollOpts.map(x => x.trim()).filter(Boolean).slice(0, 4) : [];
-    if (!body && !image && !music && !(zy && zy.title) && !(tarot && (tarot.cards || []).length)) {
+    if (!body && !image && !music && !emote && !(zy && zy.title) && !(tarot && (tarot.cards || []).length)) {
       onClose();
       return;
     }
@@ -10725,6 +10728,7 @@ function MomentCompose({
       poll: opts.length >= 2 ? { options: opts, votes: {} } : null,
       mask: mask || undefined,
       music: withMusic && music ? music : null,
+      emote: emote ? { url: emote.url, keyword: emote.keyword || "" } : null,
       location: withLoc && loc.trim() ? loc.trim().slice(0, 40) : null,
       zy: zy && zy.title ? zy : null,
       tarot: tarot && (tarot.cards || []).length ? tarot : null
@@ -10761,9 +10765,11 @@ function MomentCompose({
       background: "transparent",
       resize: "none"
     }
-  }), zy && zy.title ? h("div", { "data-wk": "momzydraft", style: { marginBottom: 10 } }, h(MomentZy, { zy })) : null,
+  }), emote ? h("div", { "data-wk": "momemotedraft", style: { marginBottom: 10 } }, h(EmoteBubble, { url: emote.url, keyword: emote.keyword, max: 96 })) : null,
+    emoteOpen && h(Sheet, { onClose: () => setEmoteOpen(false), tall: true }, h(StickerPanel, { packs: myEm.packs || [], emotes: myEm.emotes || [], onPick: em => { setEmote(em); setEmoteOpen(false); } })),
+    zy && zy.title ? h("div", { "data-wk": "momzydraft", style: { marginBottom: 10 } }, h(MomentZy, { zy })) : null,
     tarot && (tarot.cards || []).length ? h("div", { "data-wk": "momtarotdraft", style: { marginBottom: 10 } }, h(MomentTarot, { tarot })) : null, h("div", {
-    className: "flex items-center gap-2 py-3",
+    className: "flex items-center flex-wrap gap-2 py-3",
     style: {
       borderTop: `1px solid ${t.line}`
     }
@@ -10788,6 +10794,8 @@ function MomentCompose({
       style: { borderRadius: 8, border: `1px solid ${withMusic ? t.ink : t.line}`, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: withMusic ? t.ink : t.fog } }, music && withMusic ? "♪ 已带歌" : "♪ 分享音乐") : null,
     h("button", { "data-wk": "mopollbtn", "data-on": withPoll ? "1" : "0", onClick: () => setWithPoll(v => !v), className: "px-3 py-1.5 active:opacity-70",
       style: { borderRadius: 8, border: `1px solid ${withPoll ? t.ink : t.line}`, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: withPoll ? t.ink : t.fog } }, withPoll ? "已加投票" : "投票"),
+    (myEm.emotes || []).length ? h("button", { "data-wk": "moemotebtn", "data-on": emote ? "1" : "0", onClick: () => emote ? setEmote(null) : setEmoteOpen(true), className: "px-3 py-1.5 active:opacity-70",
+      style: { borderRadius: 8, border: `1px solid ${emote ? t.ink : t.line}`, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: emote ? t.ink : t.fog } }, emote ? "✕ 表情包" : "表情包") : null,
     withImg && h("button", { onClick: () => fileRef.current && fileRef.current.click(), className: "px-3 py-1.5 flex items-center gap-1.5 active:opacity-70", style: { borderRadius: 8, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, pics.length ? "📷 再选几张（" + pics.length + "/9）" : "📷 从相册选真图（可多选，最多 9 张）"),
     h("input", { ref: fileRef, type: "file", accept: "image/*", multiple: true, style: { display: "none" }, onChange: e => {
       const fs = Array.from((e.target.files || [])).slice(0, Math.max(0, 9 - pics.length));
@@ -11422,7 +11430,7 @@ function MomentsFeed({
       //   展开走免费优先那条链（Google → MyMemory → 后台线路）。
       //   zhReady＝生成那一轮模型随手给的译文（这个人的聊天设置开了「外语中译」才会有），
       //   有就直接显示、不再花一次翻译；没有也点得动。
-    }, h(TransWho, { id: m.characterId }, h(TransText, { text: m.content, zhReady: m.zh, zhSave: m.id && typeof window.__saveMomZh === "function" ? z => window.__saveMomZh(m.id, null, z) : null }))), Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image && (isImgRef(m.image) ? h("button", {
+    }, h(TransWho, { id: m.characterId }, h(TransText, { text: m.content, zhReady: m.zh, zhSave: m.id && typeof window.__saveMomZh === "function" ? z => window.__saveMomZh(m.id, null, z) : null }))), m.emote && m.emote.url ? h("div", { "data-wk": "momemote", style: { marginTop: 8 } }, h(EmoteBubble, { url: m.emote.url, keyword: m.emote.keyword, max: 110 })) : null, Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image && (isImgRef(m.image) ? h("button", {
       onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); },
       "data-wk": "mophoto", "data-kind": "img",
       className: "mt-2.5 block active:opacity-80"
@@ -11741,7 +11749,7 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
   const momentRow = m => h("div", { key: m.id, "data-wk": "moprofilepost", "data-top": m.top ? "1" : "0", className: "px-5 py-4", style: { borderBottom: "1px solid " + t.line } },
     m.top ? h("div", { "data-wk": "momtoptag", style: { display: "inline-block", marginBottom: 6, padding: "1px 7px", borderRadius: 4, border: "1px solid " + t.accent, color: t.accent, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))" } }, "置顶") : null,
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink, whiteSpace: "pre-wrap" } }, h(TransWho, { id: isMe ? null : m.characterId }, h(TransText, { text: m.content, zhReady: m.zh, zhSave: m.id && typeof window.__saveMomZh === "function" ? z => window.__saveMomZh(m.id, null, z) : null }))),
-    Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image ? (isImgRef(m.image)
+    m.emote && m.emote.url ? h("div", { "data-wk": "momemote", style: { marginTop: 8 } }, h(EmoteBubble, { url: m.emote.url, keyword: m.emote.keyword, max: 110 })) : null, Array.isArray(m.images) && m.images.length > 1 ? h(MomentGrid, { refs: m.images }) : m.image ? (isImgRef(m.image)
       ? h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2.5 block active:opacity-80" }, h("img", { src: resolveImg(m.image), style: { maxWidth: 160, maxHeight: 160, borderRadius: 10, display: "block" } }))
       : h("button", { onClick: () => { setImgView(m.image); setImgMid(m.characterId ? m.id : null); }, className: "mt-2 flex items-center gap-2 px-3 py-2 active:opacity-70", style: { background: wxGrey(t), borderRadius: 10, border: "1px solid " + t.line } }, h(PGlyph, { k: "album", size: 16, color: t.fog }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "[图片] 点开看描述"))) : null,
     // 挂件在时间上面（同首页那份）
