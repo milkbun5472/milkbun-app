@@ -124,6 +124,8 @@
     const ty = typeOf(show), me = ctx.userName || "她";
     const hosts = (ctx.hosts || []).map(c => c.name).join("、");
     const mail = (ctx.mail || []).filter(m => S(m.text));
+    // 信是拿哪张面具写的（她 2026-12-09 群友：「投封信那里能选写信的 user 的面具吗」）：署那张面具的名字，主持照那张面具认人
+    const mailLine = m => m.mask && S(m.mask.name) ? "· 署名「" + S(m.mask.name) + "」" + (S(m.mask.persona) ? "（写信的就是这个人：" + S(m.mask.persona).replace(/\s+/g, " ").slice(0, 300) + "）" : "") + "：" + S(m.text) : "· " + S(m.text);
     return [
       "【这一期电台节目】节目叫「" + (show.name || "无名电台") + "」，由" + hosts + "主持。" + (ctx.hosts && ctx.hosts.length > 1 ? "几位主持一起播：互相接话、打断、拌嘴、配合，各说各的话，口气照各自的人设。" : ""),
       "【节目类型】" + (show.type === "custom" ? (S(show.desc) ? "她自己写的，见最后【这档节目自己的说明】" : "主持自己定") : ty.zh + "：" + ty.desc + (S(show.desc) ? "（她还写了说明，见最后）" : "")),
@@ -158,8 +160,8 @@
       ctx.relLines ? "【这几个人之间、跟" + me + "之间是什么关系（关系网里写好的，照这个来）】\n" + ctx.relLines : "",
       // 私人点播（她 2026-12-05「他知道这一期只是给你听的，也不会有各种来信」）：没有听众、没有来信，整期对着她一个人说
       ctx.private ? "【私人点播】这一期不对外播，只放给" + me + "一个人听，主持知道这一点：从头到尾是对着她说话，用跟她之间的那种口气，可以说只跟她说的话；没有别的听众，没有来信，不提「听众朋友们」。" +
-        (mail.length ? "\n她点了这一期：\n" + mail.map(m => "· " + S(m.text)).join("\n") + "\n照她点的来，开头先接住她点的这句。" : "\n她没说要听什么，主持自己挑想放给她听的、想跟她说的。") :
-      "【" + me + "也在收听】" + (mail.length ? "她这期投了信，务必念到、认真回：\n" + mail.map(m => "· " + S(m.text)).join("\n") : "她没投信；主持可以随口提到她，也可以不提。"),
+        (mail.length ? "\n她点了这一期：\n" + mail.map(mailLine).join("\n") + "\n照她点的来，开头先接住她点的这句。" : "\n她没说要听什么，主持自己挑想放给她听的、想跟她说的。") :
+      "【" + me + "也在收听】" + (mail.length ? "她这期投了信，务必念到、认真回（署了名的照信上的名字念、照那个人回）：\n" + mail.map(mailLine).join("\n") : "她没投信；主持可以随口提到她，也可以不提。"),
       // 节目记得自己的历史（她 2026-12-05）：往期留下的梗、打过电话的人、没说完的话，这一期可以接着用
       (show.notes || []).length ? "【往期留下的，可以接着用（自然地接，不必每条都提）】\n" + show.notes.slice(-12).map(x => "· " + x).join("\n") : "",
       ctx.prevTitles && ctx.prevTitles.length ? "【往期】这档节目播过：" + ctx.prevTitles.join("；") + "。可以接着往期的话头，别重复同一套开场。" : "",
@@ -720,6 +722,9 @@
   function ShowPage({ show, chars, charOf, props, eps, onEp, autoGo }) {
     const [sureDel, setSureDel] = useState("");
     const [mail, setMail] = useState("");
+    // 拿哪张面具写信：空＝她本人
+    const masks = (() => { try { return (typeof loadJSON === "function" ? loadJSON("x_masks", []) : []).filter(m => m && m.id && S(m.name)); } catch (e) { return []; } })();
+    const [mailMask, setMailMask] = useState("");
     const [busy, setBusy] = useState(false), [drawing, setDrawing] = useState(false), [mode, setMode] = useState("normal"), [req, setReq] = useState({ title: "", artist: "" }), [visit, setVisit] = useState({ showId: "", how: "guest" });
     const priv = mode === "private";
     const others = (load().shows || []).filter(x => x.id !== show.id && (x.hosts || []).some(id => charOf(id)));
@@ -731,7 +736,8 @@
       const vs = mode === "visit" ? others.find(x => x.id === visit.showId) : null;
       if (mode === "request" && !S(req.title)) { setBusy(false); props.toast && props.toast("先写点哪首歌"); return; }
       if (mode === "visit" && !vs) { setBusy(false); props.toast && props.toast("先挑一档节目来串门"); return; }
-      const extra = { private: priv, mail: m ? [{ text: m }] : [], prevTitles: eps.filter(e => e.status === "done").slice(0, 5).map(e => e.title),
+      const mk = masks.find(x => x.id === mailMask);
+      const extra = { private: priv, mail: m ? [Object.assign({ text: m }, mk ? { mask: { name: S(mk.name), persona: S(mk.persona) } } : {})] : [], prevTitles: eps.filter(e => e.status === "done").slice(0, 5).map(e => e.title),
         request: mode === "request" ? { title: S(req.title), artist: S(req.artist), note: m } : null,
         visit: vs ? { showId: vs.id, name: vs.name || "", how: visit.how, ids: (vs.hosts || []).filter(id => charOf(id)) } : null };
       if (mode === "request") extra.mail = [];
@@ -778,6 +784,10 @@
             h(Tile, { show: o, charOf, size: 76 }), h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: RT.ink, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, o.name || "无名电台")))),
         others.length ? h("div", { className: "flex", style: { gap: 8, marginTop: 8 } }, [["guest", "来当嘉宾"], ["call", "打电话进来"]].map(([k, zh]) => h("button", { key: k, "data-wk": "radiovisithow", onClick: () => setVisit(Object.assign({}, visit, { how: k })),
           style: { padding: "6px 2px", fontFamily: F_BODY, fontSize: fs(13), color: visit.how === k ? RT.ink : RT.fog, borderBottom: "2px solid " + (visit.how === k ? c1 : "transparent") } }, zh))) : null) : null,
+      masks.length && mode !== "request" ? h("div", { "data-wk": "radiomailas", className: "flex overflow-x-auto", style: { gap: 6, marginTop: 12, alignItems: "center" } },
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog, flexShrink: 0 } }, "用谁的身份写"),
+        [{ id: "", name: "我" }].concat(masks).map(m => h("button", { key: m.id || "me", "data-on": mailMask === m.id ? "1" : "0", onClick: () => setMailMask(m.id),
+          style: { flexShrink: 0, minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (mailMask === m.id ? c1 : RT.line), background: mailMask === m.id ? c1 : "transparent", color: mailMask === m.id ? "#fff" : RT.ink, fontFamily: F_BODY, fontSize: fs(12.5) } }, m.name))) : null,
       h("textarea", { "data-wk": "radiomail", value: mail, rows: 2, onChange: e => { setMail(e.target.value.slice(0, 600)); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); }, placeholder: priv ? "想听什么、想让 TA 聊什么（可空）" : mode === "request" ? "想对 TA 说点什么，跟这首歌一起（可空）" : "给下一期投封信：点歌、问个问题、吐个槽（可空）",
         style: { width: "100%", marginTop: 12, padding: "8px 0", border: 0, borderBottom: "1px solid " + RT.line, borderRadius: 0, background: "transparent", color: RT.ink, fontFamily: F_BODY, fontSize: fs(14), lineHeight: 1.7, resize: "none", outline: "none" } }),
       h("button", { "data-wk": "radiorec", onClick: go, disabled: busy || !hs.length, className: "w-full active:opacity-70 disabled:opacity-50",
