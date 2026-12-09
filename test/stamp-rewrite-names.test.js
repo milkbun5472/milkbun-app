@@ -7,9 +7,8 @@ assert.strictEqual(taken("x", "c", "温泉夜话", [], []), true);
 assert.strictEqual(taken("x", "c", "温泉夜话", [], ["a"]), false, "同一批正在重写的旧名不算占着");
 assert.ok(/old && !stampNameTaken\(char\.id, c\.id, old, seen, ids\)\) \{ seen\.push\(old\);/.test(s), "撞名留新内容、名字照旧");
 console.log("ok");
-// 画卡面那一刻：哪一栏空着就往下找，最后用 gist（她 2026-12-09「卡面描述很容易空」）
-assert.ok(/const what = String\(_what0 \|\| ""\)\.trim\(\) \|\| String\(tx\.gist \|\| ""\)\.trim\(\) \|\| String\(tx\.shot \|\| ""\)\.trim\(\);/.test(s));
-assert.ok(/\(tx\.open \|\| tx\.line \|\| tx\.rest \|\| tx\.sequel \|\| ""\)/.test(s));
+// 画卡面那一刻不再往别的栏里兜底（她 2026-12-09「去掉兜底」）：漏写的卡面描述靠写卡后补那一枪
+assert.ok(!/_what0/.test(s) && /const stampFillShots = async/.test(s));
 console.log("ok2");
 // 每张都要有 shot：格式里排在名字后面；写完没写的补一枪（她 2026-12-09「我就是要它每次返回描述」）
 assert.ok(/\\"gist\\":\\"\\",\\"shot\\":\\"\\"\}/.test(s), "shot 放在剧情后面写（她 2026-12-09「卡面放剧情后面写」）");
