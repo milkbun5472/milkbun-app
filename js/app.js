@@ -912,7 +912,7 @@ function App() {
   const musicProvider = listen.musicProvider === "netease" || (!listen.musicProvider && neteaseApi) ? "netease" : "gd";
   const musicReady = musicProvider === "gd" || !!neteaseApi;
   // 朋友圈分享的那首歌（她 2026-11-14「朋友圈分享音乐」）：写给模型看的那半句，几处读朋友圈的都用这一份
-  const momMusicLine = m => (m && m.emote && m.emote.url ? "（配了一个表情包" + (m.emote.keyword ? "「" + m.emote.keyword + "」" : "") + (typeof emoteSeeImg === "function" && emoteSeeImg() ? "，图随这条附上了：是包里一张现成的表情包，跟转发来的一样，不是拍的照、画的画" : "") + "）" : "") + (m && m.location ? "（定位：" + m.location + "）" : "") + (m && m.music && m.music.title ? "（分享了一首歌：《" + m.music.title + "》" + (m.music.artist ? " " + m.music.artist : "") + "）" : "")
+  const momMusicLine = m => (m && m.emote && m.emote.url ? "（配了一个表情包" + (m.emote.keyword ? "「" + m.emote.keyword + "」" : "") + emoteDrawnTag(m.emote.url) + (typeof emoteSeeImg === "function" && emoteSeeImg() ? "，图随这条附上了：是包里一张现成的表情包，跟转发来的一样，不是拍的照、画的画" : "") + "）" : "") + (m && m.location ? "（定位：" + m.location + "）" : "") + (m && m.music && m.music.title ? "（分享了一首歌：《" + m.music.title + "》" + (m.music.artist ? " " + m.music.artist : "") + "）" : "")
     // 挂着的照影结果卡（她 2026-11-18 改成先挂卡、话自己写，正文可能是空的）：卡上写的是什么也得让看的人知道
     + (m && m.zy && m.zy.title ? "（挂了一张照影小测的结果卡：「" + m.zy.testName + "」" + (m.zy.who && m.zy.who !== "我" ? "，是给" + m.zy.who + "测的" : "") + "，结果「" + m.zy.title + "」" + (m.zy.line && m.zy.line !== m.zy.title ? "——" + m.zy.line : "") + "）" : "")
     + (m && m.chatShot && (m.chatShot.lines || []).length ? "（配了一张跟" + m.chatShot.with + "的聊天记录截图：" + m.chatShot.lines.map(x => x.name + "：" + x.text).join(" / ") + "）" : "")
@@ -15103,7 +15103,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
               + "——像微信里「推荐给朋友」。认不认识这个人、想不想加、会不会好奇或者吃醋，照你自己的人设和你俩的关系来；你们之间本来有什么交集，就照那层交集说】"
             : m.kind === "pat" && m.patSelf ? "【对方（之前）用微信「拍一拍」拍了拍【她自己】，不是拍你（屏幕上那一行：「" + aiNames(m.content || "").replace(/^你/, uName + " ") + "」）（自己逗自己的小动作，不是一句话）——看见了要不要接、怎么接，照你的人设和当下心情】"
             : m.kind === "pat" ? "【对方（之前）用微信「拍一拍」戳了你一下（屏幕上那一行：「" + aiNames(m.content || "").replace(/^你/, uName + " ") + "」）（隔着屏幕逗你/求关注的小动作，不是一句话）——要不要理会、要不要提起，【完全看你的人设和当下心情】：爱闹/在意 Ta 的可以回拍、调侃、明知故问「戳我干嘛」；高冷、正忙、没在意的完全可以当没看见、根本不提也行。有反应就反应，自然就好】"
-            : qpfx + m.content) + (roomClockOn ? vAnchor(m.content, m.ts, charId) : "")
+            : qpfx + m.content + (m.kind === "emote" ? emoteDrawnTag(m.url, charId) : "")) + (roomClockOn ? vAnchor(m.content, m.ts, charId) : "")
             + (m.theirStick && (m.theirStick.emoji || m.theirStick.keyword) ? "\n【你往她这句上贴过一个 " + (m.theirStick.emoji || "表情包「" + m.theirStick.keyword + "」") + "；这是你做过的、真实发生过的事，不是谁说的话】" : "");
           // 合并连发的多条用户消息，兼容 Anthropic 等不允许连续同角色的接口
           // 她的图：照片/请示/商品图走 imageRef，她的自拍走 imgKey
@@ -26279,10 +26279,23 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const AI_NAME_KINDS = { pat: 1, redpacket: 1, transfer: 1, datememory: 1, patsig: 1 };
   // 群里有两个同名的（她 2026-12-09「同名的两个角色放在一个群聊里，串麻了」）：记录里谁说的那一格写成成员表上那个带括号的名字，
   //   不然两个人的话都署同一个名字，模型分不清哪句是谁说的
+  // 她发的表情包是「画一套表情包」画出来的（她 2026-12-09「生成的也当表情包但是可以标出来是画的他或者我」）：
+  //   还是一张表情包，只在后面注一句画的是谁——照你画的、照她画的、照别人画的。单聊、群聊、朋友圈共用
+  const emoteDrawnTag = (url, viewerId) => {
+    if (!url) return "";
+    const pk = (emotePacksRef.current || []).find(x => x && x.fromCharFace && (x.emotes || []).some(e => e && e.url === url));
+    if (!pk) return "";
+    const f = String(pk.fromCharFace);
+    if (f.indexOf("__me:") === 0) return "（这张表情包是照她本人画的）";
+    if (viewerId && f === String(viewerId)) return "（这张表情包是照你画的）";
+    const c = (characters || []).find(x => x && x.id === f);
+    return c ? "（这张表情包是照「" + c.name + "」画的）" : "";
+  };
   const groupHistLineFor = (m, members) => {
     if (m && m.senderId && Array.isArray(members) && members.length) { const c = members.find(x => x && String(x.id) === String(m.senderId));
       if (c && members.filter(x => x && sameName(x.name, c.name)).length > 1) m = Object.assign({}, m, { senderName: memberLabel(members, c) }); }
-    const b = groupHistLine(m);
+    let b = groupHistLine(m);
+    if (b && m && m.kind === "emote" && m.role === "user") b += emoteDrawnTag(m.url);
     return b && m && (AI_NAME_KINDS[m.kind] || m.role === "system" || m.whisper) ? aiNames(b) : b;
   };
   const groupHistLineStk = (m, members) => { const b = groupHistLineFor(m, members); return b && String(b).trim() ? b + groupStickNote(m) : b; };
