@@ -7904,7 +7904,7 @@ function Config(props) {
       // 各聊天窗自己写的 CSS：一格一行，点「清空」先问一句
       page === "chatCss" && section(h("div", { "data-wk": "chatcsslist" },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.7, marginBottom: 10 } },
-          "某个聊天窗的 CSS 写坏了、把按钮挡住进不去设置的时候，在这儿清掉那一格。清掉的只是那一个聊天窗（或群、线下）自己写的那份，皮肤、气泡、背景图和全 App 的主题都不动。想先留一份，进得去时在那个聊天窗的 CSS 格子底下点「导出 .css」。"),
+          "某个聊天窗的 CSS 写坏了、把按钮挡住进不去设置的时候，在这儿清掉那一格。清掉的只是那一个聊天窗（或群、频道、线下）自己写的那份，皮肤、气泡、背景图和全 App 的主题都不动。想先留一份，进得去时在那个聊天窗的 CSS 格子底下点「导出 .css」。"),
         (props.chatCssRows || []).length ? (props.chatCssRows || []).map(r => h("div", { key: r.kind + r.id, className: "flex items-center", style: { gap: 10, padding: "10px 0", borderBottom: "1px solid " + CFG_LINE(t) } },
           h("div", { className: "flex-1 min-w-0" }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink } }, r.name), h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, r.len + " 字")),
           h("button", { "data-wk": "chatcssclear", onClick: () => requestAppConfirm("清空「" + r.name + "」自己写的 CSS？", "这一格会回到默认样子，清掉找不回来（进得去时可以先在那儿导出一份）。", () => props.onClearChatCss && props.onClearChatCss(r.kind, r.id), "清空"),

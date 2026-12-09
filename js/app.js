@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.101";
+const APP_VERSION = "v91.102";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -42711,9 +42711,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 各聊天窗自己写的 CSS（她 2026-10-17 转群友：「美化遮住了进不去聊天设置」）：在外面列出来，点一下清空，不用先进那个聊天窗
     chatCssRows: [].concat(
       (characters || []).filter(c => String(((chatSettings || {})[c.id] || {}).customCSS || "").trim()).map(c => ({ kind: "chat", id: c.id, name: (c.remark || c.name) + " · 聊天窗", len: String(chatSettings[c.id].customCSS).length })),
-      (groups || []).filter(g => String((g && g.customCSS) || "").trim()).map(g => ({ kind: "group", id: g.id, name: (g.name || "群") + " · 群聊窗", len: String(g.customCSS).length })),
+      // 群和频道写的 CSS 存在群设置里（groupSettings[gid].customCSS，群设置那一页、paintGroupLook 读的都是它）；
+      //   原来这儿看的是群对象自己身上那一格，永远是空的，所以一个群、一个频道都列不出来（她 2026-12-09「把群聊频道塞进去」）
+      (groups || []).filter(g => g && String(((groupSettings || {})[g.id] || {}).customCSS || "").trim()).map(g => ({ kind: "group", id: g.id, name: (g.name || (g.spaceId ? "频道" : "群")) + (g.spaceId ? " · 频道" : " · 群聊窗"), len: String(groupSettings[g.id].customCSS).length })),
       (characters || []).filter(c => String(((offlineSettings || {})[c.id] || {}).customCSS || "").trim()).map(c => ({ kind: "offline", id: c.id, name: (c.remark || c.name) + " · 线下", len: String(offlineSettings[c.id].customCSS).length }))),
-    onClearChatCss: (kind, id) => { if (kind === "chat") patchChatSetting(id, { customCSS: "" }); else if (kind === "group") updateGroup(id, { customCSS: "" }); else if (kind === "offline") saveOfflineSettings(id, { customCSS: "" }); toast("清空了，那一格回到默认样子"); },
+    onClearChatCss: (kind, id) => { if (kind === "chat") patchChatSetting(id, { customCSS: "" }); else if (kind === "group") saveGroupSettings(id, { customCSS: "" }); else if (kind === "offline") saveOfflineSettings(id, { customCSS: "" }); toast("清空了，那一格回到默认样子"); },
     onSaveWallpaper: w => {
       setWallpaper(w);
       saveJSON("x_wallpaper", w);
