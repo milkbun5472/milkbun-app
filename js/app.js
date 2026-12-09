@@ -12417,7 +12417,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const hideSet = new Set((hideIds || []).map(String).concat([...maskSet])), shownId = id => !hideSet.has(String(id));
     const maskNames = (characters || []).filter(x => maskSet.has(String(x.id))).flatMap(x => [x.name, x.remark]).filter(Boolean);
     const maskTrace = txt => maskNames.some(n => String(txt || "").includes(n));
-    const nameOf = id => { const c = (characters || []).find(x => x.id === id); return c ? aiNameFor(c, viewerId) : ""; };
+    // 她手机上显示的是她起的备注（查手机看到的就是那一屏）；跟翻手机的这位撞了名，当面标出来不是他（她 2026-12-09：「查手机有的时候也会串到另外一个那里去」）
+    const shownName = c => { if (!c) return ""; const base = String(c.remark || "").trim() || c.name; const v = (characters || []).find(x => x && String(x.id) === String(viewerId));
+      return String(c.id) !== String(viewerId) && v && (base === v.name || base === String(v.remark || "").trim() || (!String(c.remark || "").trim() && c.name === v.name)) ? base + "（跟你同名的另一个人，不是你）" : base; };
+    const nameOf = id => { const c = (characters || []).find(x => x.id === id); return c ? shownName(c) : ""; };
     // 是男是女（她 2026-10-17：「他好像不知道联系人性别」）：只看名字和备注猜不出来，照角色卡上的那一个字标给他
     const sexOf = c => { try { const p = window.CharacterPronoun && window.CharacterPronoun.ta ? window.CharacterPronoun.ta(c) : ""; return p === "他" ? "男" : p === "她" ? "女" : ""; } catch (e) { return ""; } };
     const tagOf = c => { const x = sexOf(c); return x ? "（" + x + "）" : ""; };
@@ -12457,7 +12460,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         const ms = (chatsRef.current[c.id] || []).filter(m => m && m.content && !m.recalled && !isOocMsg(m) && m.kind !== "system" && m.role !== "narration" && m.kind !== "narration" && contextAllowsMessage(m));
         return { c, ms, last: ms.length ? (ms[ms.length - 1].ts || 0) : 0 };
       // 上次翻过的人排到后面（她 2026-10-01：「这几次测试评论的都是同样两件事」「下次可以看其他角色的」）
-      }).filter(x => x.ms.length).sort((a, b) => (seenWho.has(a.c.name) - seenWho.has(b.c.name)) || (b.last - a.last));
+      }).filter(x => x.ms.length).sort((a, b) => (seenWho.has(shownName(a.c)) - seenWho.has(shownName(b.c))) || (b.last - a.last));
       // 留一个位置给「以前聊得多、后来断了」的那个人（她 2026-10-02：「我和 a 断了好几个星期没聊，还会轮到她吗」）——
       //   查岗的人翻到这种，反而会多想一句「怎么不聊了」。一周没动静、以前聊过 30 条以上的里，挑聊得最多的那个
       // 一趟就看这几个，给多了每个都翻得浅（她 2026-10-02：「一次刷几个人，不需要 6 个吧」）
@@ -12469,11 +12472,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   从哪天聊起、一共多少条，再从早先、中间、最近各抽几句，每段标上日子
       // 拿她手机冒她名发的那几句（peekBy）不是她说的（群友 2026-10-22：「第二次查手机他就说我这个回复怎么怎么样」）
       const userSays = m => m.peekBy ? (String(m.peekBy) === String(viewerId) ? "你上回拿她手机冒她名发的：" : "「" + nameOf(m.peekBy) + "」拿她手机冒她名发的：") : "她：";
-      const line = (x, m) => "  " + (m.role === "user" ? userSays(m) : "「" + aiNameFor(x.c, viewerId) + "」对她说：") + cut(m.content, 70);
+      const line = (x, m) => "  " + (m.role === "user" ? userSays(m) : "「" + shownName(x.c) + "」对她说：") + cut(m.content, 70);
       // 只给翻得到的那一截：录像里聊天是从最新那条往上翻几屏，早先的话屏幕上根本看不到，
       //   心声念的是一个月前那句，画面却停在昨天（她 2026-10-02：「他的心声说的是很久以前的聊天吧，跟屏幕对不上」）
       const arc = x => {
-        const ms = x.ms, n = ms.length, nm = aiNameFor(x.c, viewerId);
+        const ms = x.ms, n = ms.length, nm = shownName(x.c);
         const pw = peekWindow(viewerId, "c:" + x.c.id, nm, ms, 16);
         const head = "她（" + uN + "）和「" + nm + "」" + tagOf(x.c) + "的聊天（" + md(ms[0].ts) + "聊起，一共 " + n + " 条；这回翻得到的是" + md(pw.win[0].ts) + "起的这一截）：";
         return head + (x.cold ? "（这段已经 " + x.cold + " 天没动静了——以前聊得挺多，后来断了）" : "") + (pw.note ? "\n（" + pw.note + "）" : "") + "\n" + pw.win.map(m => line(x, m)).join("\n");
@@ -12559,7 +12562,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         (offlinesRef.current[c.id] || loadJSON("x_offline:" + c.id, []) || []).filter(s => s && (s.msgs || []).length).map(s => ({ c, s, ts: s.startTs || ((s.msgs || [])[0] || {}).ts || 0 })))
         .sort((a, b) => b.ts - a.ts).slice(0, 4);
       const one = x => {
-        const nm = aiNameFor(x.c, viewerId), ms = (x.s.msgs || []).filter(m => m && m.content && !isOocMsg(m));
+        const nm = shownName(x.c), ms = (x.s.msgs || []).filter(m => m && m.content && !isOocMsg(m));
         const scene = (ms.find(m => m.role === "narration") || {}).content || "";
         const tail = ms.filter(m => m.role !== "narration").slice(-4).map(m => "  " + (m.role === "user" ? "她" : "「" + nm + "」") + "：" + cut(m.content, 50)).join("\n");
         const m = dur(x.s);
@@ -12689,7 +12692,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     //   进那个人的线下，直接摊开「往期线下记录」那张单子。openOffline 只读存储、不开新场，翻一眼不会动到她的线下。
     if (app === "offline") {
       const hid = (() => { try { return window.__peekHide instanceof Set ? window.__peekHide : null; } catch (e) { return null; } })();
-      const oc = (characters || []).find(x => x && (x.name === who || x.remark === who) && (!hid || !hid.has(String(x.id))));
+      const _w0 = String(who || "").replace(/（[^（）]*）\s*$/, "").trim(), _v0 = peekPlay && peekPlay.charId;
+      const _oc = (characters || []).filter(x => x && (x.name === _w0 || x.remark === _w0) && (!hid || !hid.has(String(x.id))));
+      const oc = (_oc.length > 1 && _v0 ? _oc.filter(x => String(x.id) !== String(_v0)) : _oc)[0];
       if (oc) { window.__peekOffPast = true; peekOffRef.current = true; openOffline(oc); return; }
       app = "chat";
     }
@@ -12698,7 +12703,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const hid = (() => { try { return window.__peekHide instanceof Set ? window.__peekHide : null; } catch (e) { return null; } })();
       const ok = id => !hid || !hid.has(String(id));
       // 同名的好几个（克隆的、同名配角）：挑真聊过的那个，聊得最多的优先——TA想说的就是这一份（群里 2026-11-22：翻到一个空的「对话由此开始」，嘴上却在评聊天）
-      const _cands = (characters || []).filter(x => x && (x.name === who || x.remark === who) && ok(x.id));
+      const _w = String(who || "").replace(/（[^（）]*）\s*$/, "").trim(), _vid = peekPlay && peekPlay.charId;
+      let _cands = (characters || []).filter(x => x && (x.name === _w || x.remark === _w) && ok(x.id));
+      if (_cands.length > 1 && _vid) _cands = _cands.filter(x => String(x.id) !== String(_vid));   // 同名的翻的是「另一个」，不是他自己
       const _nMsg = x => (chatsRef.current[x.id] || []).filter(m => m && m.content && !m.recalled).length;
       const c = _cands.slice().sort((a, b) => _nMsg(b) - _nMsg(a))[0];
       // 有的人一点开就是线下（默认进线下／上次停在线下）——那一层盖在最上面，录像往别处翻时得一起收掉，
@@ -13371,7 +13378,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const v = (characters || []).find(x => x.id === viewerId);
     // 他自己也认得出来（群友 2026-11-27：想用她的名义发给自己，原来自己被排除在外，落到名字相近的另一个人那儿）
     //   ⚠️只有「用她的名义发一句」认他自己；删好友、拉黑、置顶这些写成自己的名字照旧不算（不然会把自己拉黑）
-    const tgt = step.who ? ((characters || []).find(x => x.id !== viewerId && (x.remark === step.who || x.name === step.who))
+    const _sw = String(step.who || "").replace(/（[^（）]*）\s*$/, "").trim();
+    const tgt = step.who ? ((characters || []).find(x => x.id !== viewerId && (x.remark === _sw || x.name === _sw))
       || (step.do === "impersonate" && v && (v.remark === step.who || v.name === step.who) ? v : null)) : null;
     const vn = (v && v.name) || "TA", tn = tgt ? (tgt.remark || tgt.name) : "";
     // t 给她看（聊天里那条记录）；mine 是TA自己记得的说法（进查手机记事）
@@ -13518,7 +13526,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   //   同时把那几句连上下各一条存成截图（x_peekShots），之后他想翻旧账能真甩给她
   const peekQuoteThoughts = (viewerId, script) => {
     const norm = x => String(x || "").replace(/\s+/g, "");
-    const findChat = who => { const c = (characters || []).find(x => x && x.id !== viewerId && (x.remark === who || x.name === who));
+    const findChat = who0 => { const who = String(who0 || "").replace(/（[^（）]*）\s*$/, "").trim(); const c = (characters || []).find(x => x && x.id !== viewerId && (x.remark === who || x.name === who));
       if (c) return { key: c.id, name: c.remark || c.name, ms: chatsRef.current[c.id] || [], group: false };
       const g = (groupsRef.current || []).find(x => x && x.name === who); return g ? { key: g.id, name: g.name, ms: groupChatsRef.current[g.id] || [], group: true } : null; };
     let who = "", app = "";
@@ -17294,7 +17302,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const _graw = _subRoot ? (() => { const main = _graw0.filter(m => !m.replyRoot), root = main.find(m => subRootKey(m) === _subRoot);
         return main.slice(-6).filter(m => m !== root).concat(root ? [root] : []).concat(_graw0.filter(m => String(m.replyRoot || "") === _subRoot)); })()
         : _graw0.filter(m => !m.replyRoot);
-      const fmtGLine = groupHistLine;
+      const fmtGLine = m => groupHistLineFor(m, members);
       // 插时间断点：相邻消息间隔 >1.5h 就标一行「隔了约X、到了几点」——让模型知道时间过去了、别把旧事当正在发生（item 3/5）
       const _gparts = []; let _gprev = 0;
       // ⚠️历史上的时刻戳原来挂在 gs.memoryInterop（闭群那个开关）上——那跟时间感知半点关系没有。
@@ -19149,7 +19157,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     pollVoteBusyRef.current.add(jobKey);
     pGChat(groupId, rows => rows.map(m => m.pollId === poll.pollId ? { ...m, voteError: null } : m));
     try {
-      const hist = groupContextRows(groupId).map(groupHistLineStk).join("\n");
+      const hist = groupContextRows(groupId).map(m => groupHistLineStk(m, members)).join("\n");
       const gsp = gsFor(groupId);
       const split = groupMemSplit(groupId, members.map(c => c.id), hist, { limit: memCfgRef.current.topK || 5 });
       const memberDesc = members.map(c => {
@@ -26225,7 +26233,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return c.name + "（同名的第 " + (same.findIndex(x => x.id === c.id) + 1) + " 位）";
   };
   const AI_NAME_KINDS = { pat: 1, redpacket: 1, transfer: 1, datememory: 1, patsig: 1 };
-  const groupHistLineStk = m => { let b = groupHistLine(m); if (b && m && (AI_NAME_KINDS[m.kind] || m.role === "system" || m.whisper)) b = aiNames(b); return b && String(b).trim() ? b + groupStickNote(m) : b; };
+  // 群里有两个同名的（她 2026-12-09「同名的两个角色放在一个群聊里，串麻了」）：记录里谁说的那一格写成成员表上那个带括号的名字，
+  //   不然两个人的话都署同一个名字，模型分不清哪句是谁说的
+  const groupHistLineFor = (m, members) => {
+    if (m && m.senderId && Array.isArray(members) && members.length) { const c = members.find(x => x && String(x.id) === String(m.senderId));
+      if (c && members.filter(x => x && x.name === c.name).length > 1) m = Object.assign({}, m, { senderName: memberLabel(members, c) }); }
+    const b = groupHistLine(m);
+    return b && m && (AI_NAME_KINDS[m.kind] || m.role === "system" || m.whisper) ? aiNames(b) : b;
+  };
+  const groupHistLineStk = (m, members) => { const b = groupHistLineFor(m, members); return b && String(b).trim() ? b + groupStickNote(m) : b; };
   const groupHistLine = m => m.kind === "pat" && m.role === "assistant"
     ? "【" + (m.senderName || "某人") + " 用「拍一拍」戳了 " + (m.patToName || "某人") + " 一下（隔着屏幕的小动作，不是一句话）】"
     : m.kind === "pat" && m.patSelf
@@ -26879,7 +26895,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (typeof vclockUse === "function") vclockUse(cur.groupId ? "g:" + cur.groupId : null);   // 群通话走群挑的那张面具的钟
         const gcChat = cur.groupId ? groupContextRows(cur.groupId) : [];
         const gcRecent = gcChat
-          .map(m => { const line = groupHistLineStk(m); return line && line.trim() ? "[" + fmtStampAI(m.ts) + "] " + line : ""; })
+          .map(m => { const line = groupHistLineStk(m, people); return line && line.trim() ? "[" + fmtStampAI(m.ts) + "] " + line : ""; })
           .filter(Boolean).join("\n");
         const gcHistBlock = gcRecent ? "\n\n【这通电话之前，群里刚聊过这些】\n" + gcRecent + "\n⚠️这些【已经发生过了】，就在刚才。别当没发生、别把已经做完的事再说成正要去做。" : "";
         const gcClock = people.filter(c => !c.npc && timeAwareFor(c.id)).map(c => c.name);

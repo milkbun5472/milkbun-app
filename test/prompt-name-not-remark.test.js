@@ -3,7 +3,7 @@
 const fs = require("fs"), assert = require("assert");
 const s = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
 const has = re => assert.ok(re.test(s), String(re));
-has(/"「" \+ aiNameFor\(x\.c, viewerId\) \+ "」对她说："/);                     // 她跟别人聊了什么（otherScenes）
+has(/"「" \+ shownName\(x\.c\) \+ "」对她说："/);   // 查手机：她手机上显示的就是备注，撞名的标「不是你」                     // 她跟别人聊了什么（otherScenes）
 has(/const nm = aiNameFor\(o, char\.id\);\s*\n\s*return "· " \+ nm/);            // 熟人此刻在干嘛
 has(/return c\.id\+" · "\+c\.name\+"\\n"/);                    // 小店里的几个人
 has(/return c \? aiNameFor\(c, char\.id\) : null; \}\)\.filter\(Boolean\)\.concat\(\[uName\]\)/);   // 主动往群里说话时群里有谁
@@ -14,7 +14,7 @@ const helper = s.match(/  const aiNames = text => \{[\s\S]*?\n  \};\n/)[0];
 const aiNames = new Function("characters", helper + "return aiNames;")([{ name: "沈屿白", remark: "老公" }, { name: "顾暮", remark: "顾" }]);
 assert.strictEqual(aiNames("你拍了拍 老公"), "你拍了拍 沈屿白");
 assert.strictEqual(aiNames("顾暮说"), "顾暮说", "一个字的备注不换（会误伤）");
-assert.ok(/if \(b && m && \(AI_NAME_KINDS\[m\.kind\] \|\| m\.role === "system" \|\| m\.whisper\)\) b = aiNames\(b\);/.test(s), "只换代码写的灰字");
+assert.ok(/return b && m && \(AI_NAME_KINDS\[m\.kind\] \|\| m\.role === "system" \|\| m\.whisper\) \? aiNames\(b\) : b;/.test(s), "只换代码写的灰字");
 assert.ok(/戳了你一下（屏幕上那一行：「" \+ aiNames\(m\.content \|\| ""\)/.test(s));
 console.log("ok2");
 // 同名的两个角色：读的人自己也叫这名就说「跟你同名的另一个人」，不然按第几位分（她 2026-12-09）
@@ -28,3 +28,10 @@ console.log("ok3");
 // 论坛：同名的几位在名单上带「第 N 位」，认回来按第几位挑
 assert.ok(/"「" \+ c\.name \+ forumDupTag\(c\) \+ "」（"/.test(s) && /const dm = \/\^\(\.\+\?\)\[（\(\]第\\s\*\(\\d\+\)\\s\*位\[）\)\]\$\/\.exec\(n\);/.test(s));
 console.log("ok4");
+// 群里同名的两位：记录里署成员表上那个带括号的名字；主群聊、群通话、投票三处都走 groupHistLineFor
+assert.ok(/const fmtGLine = m => groupHistLineFor\(m, members\);/.test(s));
+assert.ok(/groupContextRows\(groupId\)\.map\(m => groupHistLineStk\(m, members\)\)/.test(s) && /groupHistLineStk\(m, people\)/.test(s));
+assert.ok(/if \(c && members\.filter\(x => x && x\.name === c\.name\)\.length > 1\) m = Object\.assign\(\{\}, m, \{ senderName: memberLabel\(members, c\) \}\);/.test(s));
+// 查手机录像点名字：去掉括号那截，同名的不开他自己那一份
+assert.ok(/if \(_cands\.length > 1 && _vid\) _cands = _cands\.filter\(x => String\(x\.id\) !== String\(_vid\)\);/.test(s));
+console.log("ok5");
