@@ -19748,16 +19748,21 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 分镜没写衣服（SSR 满级那一面、老卡）：万圣夜这种扮装期，gist 里记着这张扮的是什么，照它扮，不落回最常见的那一身（她 2026-11-18：一排吸血鬼斗篷）
       const g = String((card.text || {}).gist || "").trim(); return g && /扮|变装|cos/i.test(g) ? "这一张扮的是 gist 里写的那个：「" + g.slice(0, 120) + "」，照这个扮，不换成别的怪物。" : ""; })();
   // 有的期自己写了穿成什么样（fit，温泉那种穿得轻的）：用它，不说「外套、上衣到下装」——那句会被画成裹一整身（她 2026-11-30）
-  const stampLimFit = card => "这一张不穿平时的衣服：穿合「" + (card.theme || "") + "」这一期的那一身，一眼看得出是这一期。"
-    + (stampLim(card).themeFit ? stampLim(card).themeFit + "参考照里他穿的那身这张不出现。" : "是从外套、上衣到下装整套换成这一身，不是平时那身衣服上加一个头饰、一件小配件；参考照里他穿的那件外套和上衣这张都不出现。")
+  const stampLimFit = (card, who) => { const w = who || "他"; return "这一张不穿平时的衣服：穿合「" + (card.theme || "") + "」这一期的那一身，一眼看得出是这一期。"
+    + (stampLim(card).themeFit ? stampLim(card).themeFit + "参考照里" + w + "穿的那身这张不出现。" : "是从外套、上衣到下装整套换成这一身，不是平时那身衣服上加一个头饰、一件小配件；参考照里" + w + "穿的那件外套和上衣这张都不出现。")
     + (stampLim(card).themeLook ? stampLim(card).themeLook : "")
-    + stampShotFit(card);
+    + (w === "她" ? "" : stampShotFit(card)); };   // 分镜里写的那身是他的，她那份不套
   // 生日、她的生日、纪念日卡（她 2026-11-04「要为这一天准备的特别版」）：跟限时池同一格服装锁，图像端最认这一格；
   //   不锁的话画图那头会把人设里的常穿衣服当设定、照抄参考照那身。who＝锁的是谁（他／她：两个人那几张她也特意打扮）
   const STAMP_DAY_KINDS = { bday: "他的生日", mybday: "她的生日", anniv: "你们的纪念日" };
-  const stampDayFit = (card, who) => card.limited ? stampLimFit(card) : STAMP_DAY_KINDS[card.kind]
+  const stampDayFit = (card, who) => card.limited ? stampLimFit(card, who) : STAMP_DAY_KINDS[card.kind]
     ? "这一张不穿平时的衣服：是为「" + (card.kind === "anniv" && card.annivName ? card.annivName : STAMP_DAY_KINDS[card.kind]) + "」这一天特意准备的那一身，一眼看得出是特意的，细节、面料、配饰都有讲究，又是" + (who || "他") + "自己会穿的样子。"
       + "是从外套、上衣到下装整套换成这一身，不是平时那身衣服上加一个配饰；参考照里" + (who || "他") + "穿的那件外套和上衣这张都不出现。" + (who === "她" ? "" : stampShotFit(card)) : card.kind === "if" ? stampShotFit(card) : "";
+  // 两个人那几张里她穿什么（她 2026-12-09「为什么我泡温泉还穿着长袖」）：原来只有她的生日、纪念日两种给她换，限时池（温泉旅行这种）、IF 她照旧从衣柜拿平时那身。
+  //   主卡面、满级卡面、番外插图三处都问这一份：限时池、IF、她的生日、纪念日＝换成这一期的；别的照旧跟她的衣柜
+  const stampHerFree = card => !!(card && (card.limited || card.kind === "if" || card.kind === "mybday" || card.kind === "anniv"));
+  const stampHerFit = card => card.limited || card.kind === "mybday" || card.kind === "anniv" ? stampDayFit(card, "她")
+    : card.kind === "if" ? "这一张她也照「" + (card.theme || "") + "」这个主题穿，跟他是同一个世界里的打扮，不穿平时的衣服。" : "";
   const StampsCoreSafe = () => (window.StampsCore ? window.StampsCore.load() : { cards: [] });
   // 聊天里那张小卡要的东西（不带整段正文，正文在 content 里给他读）
   const stampShareOf = card => { const tx = card.text || {}; return { id: card.id, name: tx.name || "", rarity: card.rarity, kind: card.kind, theme: card.theme || "", line: tx.line || tx.thought || "", face: card.sendFace || card.face || card.faceAlt || "" }; };
@@ -20021,7 +20026,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     setX({ drawing: true, drawingTs: Date.now(), drawingBoot: (window.__stampBoot = window.__stampBoot || Date.now()), drawErr: "" });
     try {
       const st = statesRef.current[char.id] || {}, duo = !!x.duo, lover = spaceLover((couplesRef.current || {})[char.id]);
-      const meP = duo ? Object.assign({}, photoMe("她", char.id), { outfit: card.kind === "mybday" || card.kind === "anniv" ? stampDayFit(card, "她") : "", closet: "" }) : null;
+      const meP = duo ? Object.assign({}, photoMe("她", char.id), { outfit: stampHerFree(card) ? stampHerFit(card) : "", closet: "" }) : null;
       const paint = String(((StampsCoreSafe().opt || {}).paint) || "").trim();
       let scene = "一张横版的乙游番外 CG：「" + (x.title || "") + "」。平时会裁成竖的、只显示正中间那一块当卡面，所以主要的人和动作放在画面正中间那三分之一，左右两边是场景和氛围。这一下：" + (x.shot || String(x.text).slice(-300)) + "\n景别拉开到看得见这一刻在哪、什么光，不是一张脸部近照。"
         + (duo ? "画面里是你们两个人。" + (lover ? "你们是恋人，距离和手就是恋人的样子。" : "你们之间是什么关系就是什么距离，不画成恋人。") : "画面里只画你一个人。") + "\n画面里不要任何文字。";
@@ -20147,7 +20152,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "他的长相照他本人：发色、瞳色、五官和身材都不变；发型可以跟着这个主题来（比如古风留长发、束发），主题换的是衣服、发型、场景和道具。" : "";
       scene += keepLook;
       const freeFit = card.kind === "if" || card.kind === "bday" || card.kind === "mybday" || card.kind === "anniv";   // 这几种衣服不走衣柜（先定义：下面她那份也要用）
-      const meP = duo ? Object.assign({}, photoMe("她", char.id), freeFit ? { outfit: card.kind === "mybday" || card.kind === "anniv" ? stampDayFit(card, "她") : "", closet: "" } : {}) : null;   // IF 双人：她也照主题穿，不从她衣柜里挑；她的生日、纪念日她那身也是特意的
+      const meP = duo ? Object.assign({}, photoMe("她", char.id), stampHerFree(card) ? { outfit: stampHerFit(card), closet: "" } : {}) : null;   // IF 双人：她也照主题穿，不从她衣柜里挑；她的生日、纪念日她那身也是特意的
       if (duo && !(meP && meP.refPhoto)) toast("你还没传自己的参考照（在你自己的资料里传一张），这张只能照文字画你", 6000);
       // 画风：卡池设置里挑的（空＝跟着这个人自己的设定；real＝写实照片；别的就是画风名）
       const paint = String(((StampsCoreSafe().opt || {}).paint) || "").trim();
