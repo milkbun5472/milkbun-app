@@ -6087,7 +6087,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const lines = (characters || []).filter(o => o && o.id !== char.id && !o.isGroup && relSeeNowOn(char.id, o.id)).map(o => {
         const b = schedNowBriefFor(o);
         const rel = (rels[char.id + "->" + o.id] || rels[o.id + "->" + char.id] || {}).label || "";
-        const nm = o.remark || o.name;
+        const nm = o.name;
         return "· " + nm + (rel ? "（" + String(rel).slice(0, 12) + "）" : "") + "：" + (b ? [b.time, b.title, b.location ? "在" + b.location : ""].filter(Boolean).join(" ") : "日程上这会儿没写着在干嘛");
       });
       return lines.length ? "\n【身边的人此刻在干嘛·日程上写着的】你知道的就这么多，具体在想什么、跟谁说了什么不知道：\n" + lines.join("\n") : "";
@@ -9812,7 +9812,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   // 「穿什么」那一段要的料：单聊就他一个，群线下是在场的每一位
   const wardrobeFor = (scope, people) => ({
-    people: people.filter(Boolean).map(c => ({ id: c.id, name: c.remark || c.name, sets: closetSetsOf((carryRef.current || {})[c.id]),
+    people: people.filter(Boolean).map(c => ({ id: c.id, name: c.name, sets: closetSetsOf((carryRef.current || {})[c.id]),
       now: freshLiveStateValue(scope.scopeKey ? liveStateForScope(c.id, scope.scopeKey) : (statesRef.current[c.id] || {}), "wearing") })),
     // ⚠️我的衣柜是 { closet:[…] } 直接摆在顶上，TA的随身物是 { outfit:{ closet:[…] } }——closetSetsOf 读的是 .outfit，
     //   原来直接把我的衣柜递进去，读到的永远是空（群友 2026-10-11：「衣柜挂了几套，线下显示空的」）。包一层再递。
@@ -12417,7 +12417,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const hideSet = new Set((hideIds || []).map(String).concat([...maskSet])), shownId = id => !hideSet.has(String(id));
     const maskNames = (characters || []).filter(x => maskSet.has(String(x.id))).flatMap(x => [x.name, x.remark]).filter(Boolean);
     const maskTrace = txt => maskNames.some(n => String(txt || "").includes(n));
-    const nameOf = id => { const c = (characters || []).find(x => x.id === id); return c ? (c.remark || c.name) : ""; };
+    const nameOf = id => { const c = (characters || []).find(x => x.id === id); return c ? c.name : ""; };
     // 是男是女（她 2026-10-17：「他好像不知道联系人性别」）：只看名字和备注猜不出来，照角色卡上的那一个字标给他
     const sexOf = c => { try { const p = window.CharacterPronoun && window.CharacterPronoun.ta ? window.CharacterPronoun.ta(c) : ""; return p === "他" ? "男" : p === "她" ? "女" : ""; } catch (e) { return ""; } };
     const tagOf = c => { const x = sexOf(c); return x ? "（" + x + "）" : ""; };
@@ -12457,7 +12457,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         const ms = (chatsRef.current[c.id] || []).filter(m => m && m.content && !m.recalled && !isOocMsg(m) && m.kind !== "system" && m.role !== "narration" && m.kind !== "narration" && contextAllowsMessage(m));
         return { c, ms, last: ms.length ? (ms[ms.length - 1].ts || 0) : 0 };
       // 上次翻过的人排到后面（她 2026-10-01：「这几次测试评论的都是同样两件事」「下次可以看其他角色的」）
-      }).filter(x => x.ms.length).sort((a, b) => (seenWho.has(a.c.remark || a.c.name) - seenWho.has(b.c.remark || b.c.name)) || (b.last - a.last));
+      }).filter(x => x.ms.length).sort((a, b) => (seenWho.has(a.c.name) - seenWho.has(b.c.name)) || (b.last - a.last));
       // 留一个位置给「以前聊得多、后来断了」的那个人（她 2026-10-02：「我和 a 断了好几个星期没聊，还会轮到她吗」）——
       //   查岗的人翻到这种，反而会多想一句「怎么不聊了」。一周没动静、以前聊过 30 条以上的里，挑聊得最多的那个
       // 一趟就看这几个，给多了每个都翻得浅（她 2026-10-02：「一次刷几个人，不需要 6 个吧」）
@@ -12469,11 +12469,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   从哪天聊起、一共多少条，再从早先、中间、最近各抽几句，每段标上日子
       // 拿她手机冒她名发的那几句（peekBy）不是她说的（群友 2026-10-22：「第二次查手机他就说我这个回复怎么怎么样」）
       const userSays = m => m.peekBy ? (String(m.peekBy) === String(viewerId) ? "你上回拿她手机冒她名发的：" : "「" + nameOf(m.peekBy) + "」拿她手机冒她名发的：") : "她：";
-      const line = (x, m) => "  " + (m.role === "user" ? userSays(m) : "「" + (x.c.remark || x.c.name) + "」对她说：") + cut(m.content, 70);
+      const line = (x, m) => "  " + (m.role === "user" ? userSays(m) : "「" + x.c.name + "」对她说：") + cut(m.content, 70);
       // 只给翻得到的那一截：录像里聊天是从最新那条往上翻几屏，早先的话屏幕上根本看不到，
       //   心声念的是一个月前那句，画面却停在昨天（她 2026-10-02：「他的心声说的是很久以前的聊天吧，跟屏幕对不上」）
       const arc = x => {
-        const ms = x.ms, n = ms.length, nm = x.c.remark || x.c.name;
+        const ms = x.ms, n = ms.length, nm = x.c.name;
         const pw = peekWindow(viewerId, "c:" + x.c.id, nm, ms, 16);
         const head = "她（" + uN + "）和「" + nm + "」" + tagOf(x.c) + "的聊天（" + md(ms[0].ts) + "聊起，一共 " + n + " 条；这回翻得到的是" + md(pw.win[0].ts) + "起的这一截）：";
         return head + (x.cold ? "（这段已经 " + x.cold + " 天没动静了——以前聊得挺多，后来断了）" : "") + (pw.note ? "\n（" + pw.note + "）" : "") + "\n" + pw.win.map(m => line(x, m)).join("\n");
@@ -12559,7 +12559,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         (offlinesRef.current[c.id] || loadJSON("x_offline:" + c.id, []) || []).filter(s => s && (s.msgs || []).length).map(s => ({ c, s, ts: s.startTs || ((s.msgs || [])[0] || {}).ts || 0 })))
         .sort((a, b) => b.ts - a.ts).slice(0, 4);
       const one = x => {
-        const nm = x.c.remark || x.c.name, ms = (x.s.msgs || []).filter(m => m && m.content && !isOocMsg(m));
+        const nm = x.c.name, ms = (x.s.msgs || []).filter(m => m && m.content && !isOocMsg(m));
         const scene = (ms.find(m => m.role === "narration") || {}).content || "";
         const tail = ms.filter(m => m.role !== "narration").slice(-4).map(m => "  " + (m.role === "user" ? "她" : "「" + nm + "」") + "：" + cut(m.content, 50)).join("\n");
         const m = dur(x.s);
@@ -13169,7 +13169,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const cast=castChars.map(c=>{
       // 每个人最近跟她聊天时说的几句，只拿来学口气（她 2026-11-09「没有参考最近聊天的口气」）
       const said=(chatsRef.current[c.id]||[]).filter(m=>m&&m.role==="assistant"&&!m.recalled&&!isOocMsg(m)&&contextAllowsMessage(m)&&typeof m.content==="string"&&m.content.trim()).slice(-15).map(m=>"- "+m.content.replace(/\s+/g," ").slice(0,240));   // 一般就两个人说话：口气样本给足（她 2026-12-03「可以给多一点」）
-      return c.id+" · "+(c.remark||c.name)+"\n"+[c.persona,c.description,c.desc,c.personality].filter(Boolean).join("\n")+(said.length?"\n下面是"+(c.remark||c.name)+"最近跟"+userName(meOf(c.id))+"聊天时说话的样子，只照着学口气，聊天里的事别搬进店里：\n"+said.join("\n"):"");
+      return c.id+" · "+c.name+"\n"+[c.persona,c.description,c.desc,c.personality].filter(Boolean).join("\n")+(said.length?"\n下面是"+c.name+"最近跟"+userName(meOf(c.id))+"聊天时说话的样子，只照着学口气，聊天里的事别搬进店里：\n"+said.join("\n"):"");
     }).join("\n\n");
         const close = d.mode === "shopclose";
         const r = await runProbe(apiFor(char.id), ctxFor(char), { ...LONG_WRITE, voice: true, tag: "stampshop", prose: true, loreFromTask: true, instruction: "这是" + uN + "在邮票册里开的一家小邮局（游戏里的店，第 " + (d.day || 1) + " 天）。" + (d.clock ? "现在是" + (d.missed ? "那天晚上" : (d.period ? d.period + " " : "") + d.clock) + "，店是照现实的钟点开的，写到时间要对得上，别写已经过去的钟点。" : "") + "店里现在的样子：" + (d.decor || "刚开张，还空着") + "。\n"
@@ -14510,7 +14510,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   原来只给最近有动静的那一个，TA 没得选。现在按最近排、最多六个连成员一起列出来，toGroupWhere 填群名；不填就是排第一的那个
       const _gCands = _myGroups.slice().sort((a, b) => _gLast(b) - _gLast(a)).slice(0, 6);
       const toGroupTarget = _gCands[0] || null;
-      const _gWho = g => (g.memberIds || []).filter(id => id !== char.id).map(id => { const c = (characters || []).find(x => x && x.id === id); return c ? (c.remark || c.name) : null; }).filter(Boolean).concat([uName]).join("、");
+      const _gWho = g => (g.memberIds || []).filter(id => id !== char.id).map(id => { const c = (characters || []).find(x => x && x.id === id); return c ? c.name : null; }).filter(Boolean).concat([uName]).join("、");
       const TOGROUP_ODDS = 1 / 3;
       if (toGroupTarget) {
         openCaps.push("toGroup"); if (_gCands.length > 1) openCaps.push("toGroupWhere");
@@ -28422,7 +28422,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (n >= 2) {
       const done = mem.filter(c => (Z.recordsOf(c.id, testId)[0] || {}).group === groupId);
       // 照答法摆：选择／滑杆挑分歧最大的两题，填空摆前两题各人写的，拍卖挑钱差最多的两样，淘汰赛比冠军（她 2026-10-23）
-      const sp = Z.spreadOf(test, done.map(c => ({ name: c.remark || c.name, rec: Z.recordsOf(c.id, testId)[0] })));
+      const sp = Z.spreadOf(test, done.map(c => ({ name: c.name, rec: Z.recordsOf(c.id, testId)[0] })));
       const pick = sp.rows.map((r, i) => Object.assign({ i }, r)).filter(r => test.fill || r.spread > (test.bid ? 0 : 1)).sort((a, b) => test.fill ? a.i - b.i : b.spread - a.spread).slice(0, 2);
       const qLines = pick.map(r => "第 " + (r.i + 1) + " 题「" + r.q + "」：" + r.lines.join("，"));
       patchCard(x => ({ ...x, content: "〔照影〕我让大家都做了「" + test.name + "」：" + sp.head.join("、") + "。" + (qLines.length ? "\n" + qLines.join("\n") : "") + (lie ? "\n（每个人都偷偷撒了一题谎，我还在猜）" : "") + "\n你们自己说说？", zy: { ...(x.zy || {}), status: "done" } }));
