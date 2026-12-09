@@ -15630,6 +15630,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }, []);
       // 「第一：」挂在上一泡尾巴上的，挪到下一泡开头（2026-11-01）
       if (typeof moveDanglingLeads === "function") words = moveDanglingLeads(words);
+      if (typeof glueLonePunct === "function") words = glueLonePunct(words, w => _biZh.has(bilingualKey(w)) || _biCovered.has(bilingualKey(w)));
       // ②.5 打字体标点兜底（v54.81）：削掉每一泡句尾那个句号。放在拆泡【之后】——
       //     拆分本来就按句末标点断句，多句挤一泡的先被拆开，各泡再各削各的，
       //     不会留下「前半句带句号、后半句不带」的半吊子。engineerEyes 的角色跳过：
@@ -18400,7 +18401,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             if (gAllowComma) gBubbles = gBubbles.reduce((acc, w) => { const t = typeof w === "string" ? w : "";
               if (!t || t.length <= 40 || !/[\u4e00-\u9fff…~～]\s+[\u4e00-\u9fff]/.test(t) || gBiZh.has(bilingualKey(t)) || gBiCovered.has(bilingualKey(t)) || (typeof htmlCardOf === "function" && htmlCardOf(t))) return acc.concat([w]);
               return acc.concat(splitLongBubble(t, true)); }, []);
-            if (typeof moveDanglingLeads === "function") gBubbles = moveDanglingLeads(gBubbles);   // 「第一：」挪到下一泡开头，跟单聊同一条
+            if (typeof moveDanglingLeads === "function") gBubbles = moveDanglingLeads(gBubbles); if (typeof glueLonePunct === "function") gBubbles = glueLonePunct(gBubbles, w => gBiZh.has(bilingualKey(w)) || gBiCovered.has(bilingualKey(w)));   // 「第一：」挪到下一泡开头，跟单聊同一条
             // 掉格式兜底（四处一样喂：跟单聊同一把刀、同一个模块）。群里没有逐人称谓设置，
             // 默认就是第二人称。
             const _gGuard = window.BubbleActGuard ? window.BubbleActGuard.split(gBubbles, { selfNames: [spk && spk.name, spk && spk.remark], group: true, actOn: _gActDesc }) : { words: gBubbles, acts: [] };

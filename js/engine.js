@@ -4045,6 +4045,17 @@ function listGoesOn(lead, before) {
   const k = m ? LEAD_NUMS.indexOf(m[1]) : -1;
   return k > 0 && String(before || "").indexOf("第" + LEAD_NUMS[k - 1]) >= 0;
 }
+// 只剩标点的那一条接回上一泡（她 2026-12-09 截图：「？？？」一泡、「！」又一泡）：模型自己把「？？？！」分成两条发，
+//   一条里面那道（bubbleGlueOrphans）管不到条与条之间。上一泡是表情、语音、动作这类占位的不接，照旧单独一泡
+function glueLonePunct(list, keep) {   // keep(prev)：这一泡挂着译文（按原句认的），接上标点就对不上了，不接
+  const isSlot = w => (typeof emoteSlotOf === "function" && emoteSlotOf(w) != null) || (typeof voiceSlotOf === "function" && voiceSlotOf(w) != null) || (typeof actSlotOf === "function" && actSlotOf(w) != null);
+  return (list || []).reduce((a, w) => {
+    const prev = a[a.length - 1];
+    if (typeof w === "string" && /^[!?！？。…~～.]+$/.test(w.trim()) && typeof prev === "string" && prev.trim() && !isSlot(prev) && !isSlot(w) && !(keep && keep(prev))) a[a.length - 1] = prev + w.trim();
+    else a.push(w);
+    return a;
+  }, []);
+}
 function moveDanglingLeads(list) {
   const DANGLING_IF = /^([\s\S]*?[^\s，,])([\s，,]+)((?:[照按依][你我他她这那](?:么|样|这么|那么|这样|那样)?[\u4e00-\u9fff]{1,4}|(?:要是|如果|假如|万一|既然)[\u4e00-\u9fff]{1,8}))[，,]?\s*$/;
   const DANGLING_OK = /^([\s\S]*?[^\s，,])([\s，,]+)(行吧|好吧)[，,]?\s*$/;
