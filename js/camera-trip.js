@@ -163,18 +163,14 @@
   };
   const icon = (d, size, color) => h("svg", { viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: color || "#fff", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }, d.map((x, i) => h("path", { key: i, d: x })));
   // 能改的格子里装着「原文 | 中文」（群友 2026-12-09 寻物截图：竖线原样摆在框里，长的那几项一行看不全也看不出有没有中文）：
-  //   框里只放原文，中文收成框下面一颗「译」，点开才看；改原文时那份中文跟着留着。相机这几页（旅行／电影／寻物……）的格子都走这一个
-  function BiZh({ zh, color, line, fs }) {
-    const [o, setO] = React.useState(false);
-    return h("div", { "data-wk": "camzh", style: { display: "flex", alignItems: "flex-start", gap: 6, marginTop: 3, fontSize: fs || 12, color, lineHeight: 1.6 } },
-      h("button", { onClick: () => setO(x => !x), style: { flexShrink: 0, border: "1px solid " + line, borderRadius: 6, padding: "0 6px", background: "transparent", color, fontSize: "inherit", lineHeight: 1.6 } }, o ? "收起" : "译"),
-      o ? h("span", null, zh) : null);
-  }
+  //   框里只放原文，中文收成框下面一颗「译」（全库那份 TransText），点开才看；改原文时那份中文跟着留着。相机这几页的格子都走这一个
   function biWrap(v, on, render, opt) {
     const sp = typeof splitBilingual === "function" && v ? splitBilingual(String(v)) : null;
     if (!sp || !sp.zh) return render(v, on);
     const o = opt || {};
-    return h("div", null, render(sp.text, x => on(String(x || "").trim() ? x + " | " + sp.zh : "")), h(BiZh, { zh: sp.zh, color: o.color || SUB, line: o.line || "rgba(0,0,0,.15)", fs: o.fs }));
+    // 中文走全库唯一那条出屏的路（TransText），只是原文已经在框里了，那边只摆「译」
+    return h("div", null, render(sp.text, x => on(String(x || "").trim() ? x + " | " + sp.zh : "")),
+      typeof TransText === "function" ? h("div", { "data-wk": "camzh", style: { marginTop: 3, fontSize: o.fs || 12, color: o.color || SUB } }, h(TransText, { text: sp.text, zhReady: sp.zh, ink: o.color || SUB, btnOnly: true, size: o.fs })) : null);
   }
   function makeUI(wk, themeId) {
     const th = THEMES[themeId] || THEMES.trip;

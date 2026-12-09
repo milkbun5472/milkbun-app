@@ -15777,7 +15777,7 @@ function transShow(v, zh) {
   return h(TransText, { text: s, zhReady: zh || undefined, ink: "currentColor", inline: true });
 }
 if (typeof window !== "undefined") window.transShow = transShow;
-function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langHint, zhSave, zhBy }) {
+function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langHint, zhSave, zhBy, btnOnly }) {
   const [autoShow] = useOnlineTranslationAuto();
   // <#0.4#> 这种停顿记号是念给语音听的，屏幕上一律不摆（群里 2026-10-10 截图：通话里漏了一串）。
   //   全库正文都从这一处画，剥在这儿，单聊、群聊、通话、引用一起管；原文照旧留着给 TTS。
@@ -15809,7 +15809,7 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
   // 译文前头挂一串省略号、原文没有（群友 2026-10-26：模型卡顿时译文开头冒出「…」）：画的时候剥掉
   if (typeof zhReady === "string" && /^\s*(\.{2,}|…+|。{2,})\s*/.test(zhReady) && !/^\s*(\.{2,}|…)/.test(String(text || ""))) zhReady = zhReady.replace(/^\s*(\.{2,}|…+|。{2,})\s*/, "");
   // key 不再带 zhReady：译文写回消息（zhSave）以后 zhReady 会变，带着它就整个重挂、刚点开的译文当场收起
-  return h(TransTextState, { key: JSON.stringify([text, !!isU]), text, isU, zhReady, ink, autoShow, long, size, noModel, inline, langHint, zhSave, zhBy });
+  return h(TransTextState, { key: JSON.stringify([text, !!isU]), text, isU, zhReady, ink, autoShow, long, size, noModel, inline, langHint, zhSave, zhBy, btnOnly });
 }
 // ── 长按出菜单：一份公共的（她 2026-09-17 立）─────────────────────────
 // 她原话：**「上下滑的时候很容易误触让那一堆状态栏跳出来然后误触到撤回」**。
@@ -15952,7 +15952,7 @@ function useLongPressMenu(onFire, opts) {
 }
 // zhSave(zh, by)：翻成了就把译文写回那条消息自己身上（她 2026-12-01「做吧宝宝」）——消息在译文就在，不再靠全 app 共用的那份缓存，挤不掉、不重翻。
 //   传了 zhSave 的地方（单聊、群聊、线下台词）翻一次就落进存档；没传的零碎地方照旧只进缓存。zhBy：写回时记下是谁翻的
-function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false, long, size, noModel, inline, langHint, zhSave, zhBy }) {
+function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false, long, size, noModel, inline, langHint, zhSave, zhBy, btnOnly }) {
   const t = useTheme();
   // 包在 TransWho 里、写的人开着「自带中译」：也当直接显示（她 2026-10-17）
   const _whoAuto = typeof transWhoAuto === "function" && transWhoAuto(isU), autoShow = autoShowAll || _whoAuto;
@@ -16003,10 +16003,11 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
   const MONO = "'Archivo','SF Mono',ui-monospace,monospace";
   const tap = e => { e.stopPropagation(); setOpen(v => !v); };
   return h("span", { "data-wk": "translation" },
-    h("span", { onClick: tap, style: { cursor: "pointer" } }, text),
+    // btnOnly：原文已经摆在别处（能改的输入框里），这里只要那颗「译」和点开后的中文（2026-12-09 相机格子）
+    btnOnly ? null : h("span", { onClick: tap, style: { cursor: "pointer" } }, text),
     h("span", {
       "data-wk": "translatebutton", onClick: tap, className: "active:opacity-60",
-      style: { display: "inline-block", marginLeft: 6, verticalAlign: "middle", cursor: "pointer",
+      style: { display: "inline-block", marginLeft: btnOnly ? 0 : 6, verticalAlign: "middle", cursor: "pointer",
         fontFamily: MONO, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: "0.08em", lineHeight: 1.6,
         padding: "0 5px", borderRadius: 5, border: "1px solid " + fg, opacity: 0.42, color: fg }
     }, open ? "收起" : "译"),

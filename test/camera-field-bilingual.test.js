@@ -9,7 +9,9 @@ assert.strictEqual((story.match(/const cell = \(v, on, ph, part, (?:strong|big2)
 const h = (t, p, ...k) => ({ t, p: p || {}, k });
 global.React = { useState: v => [v, () => {}] };
 global.splitBilingual = s => { const m = String(s).match(/^(.*?)\s*\|\s*(.+)$/); return m ? { text: m[1], zh: m[2] } : null; };
-const biWrap = new Function("h", "SUB", "React", trip.slice(trip.indexOf("function BiZh("), trip.indexOf("  function makeUI(")) + "; return biWrap;")(h, "#888", global.React);
+global.TransText = function TransText() {};
+const biWrap = new Function("h", "SUB", "React", trip.slice(trip.indexOf("  function biWrap("), trip.indexOf("  function makeUI(")) + "; return biWrap;")(h, "#888", global.React);
+assert.ok(/h\(TransText, \{ text: sp\.text, zhReady: sp\.zh, ink: o\.color \|\| SUB, btnOnly: true/.test(trip), "中文走全库那份 TransText");
 let got = null, seen = null;
 const el = biWrap("原文です | 中文", v => { got = v; }, (v, on) => { seen = v; return h("input", { onChange: on }); });
 assert.strictEqual(seen, "原文です", "框里只有原文");
