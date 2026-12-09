@@ -9743,28 +9743,67 @@
     if (/谨慎|稳重|冷静|理智|克制|内敛|保守|小心|稳妥|沉稳/.test(s)) r -= .22;
     return Math.max(.1, Math.min(.9, r));
   }
+  // 长按一张牌翻过来看是什么（她 2026-12-09「长按可以反面看这个是啥牌」）：几月、什么花、光种短皮哪一种、能凑哪些役
+  function hfYakuOf(c) {
+    const out = [];
+    if (c.kind === "hikari") out.push(c.tag === "rain" ? "雨四光、五光" : "三光、四光、五光");
+    if (c.tag === "curtain") out.push("花见酒");
+    if (c.tag === "moon") out.push("月见酒");
+    if (c.tag === "sake") out.push("花见酒、月见酒（也算一张皮）");
+    if (["boar", "deer", "butterfly"].indexOf(c.tag) >= 0) out.push("猪鹿蝶");
+    if (c.tan === "aka") out.push("赤短"); if (c.tan === "ao") out.push("青短");
+    if (c.kind === "tane") out.push("种（凑 5 张）"); if (c.kind === "tan") out.push("短（凑 5 张）"); if (c.kind === "kasu") out.push("皮（凑 10 张）");
+    return out.join("、");
+  }
+  const HF_KIND_LONG = { hikari: "光 · 一年只有 5 张，最值钱", tane: "种 · 画着动物或器物", tan: "短 · 一条彩纸条", kasu: "皮 · 只有花，最普通" };
+  function HfInfo(props) {
+    const HC = window.HanafudaCore, c = HC.card(props.id); if (!c) return null;
+    const mo = HC.MONTHS[c.m - 1];
+    const box = h("div", { "data-wk": "gamehfinfo", onClick: props.onClose, style: { position: "fixed", inset: 0, zIndex: 2147483000, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center", gap: 14, padding: 16 } },
+      h(HfCard, { id: c.id, w: 120, anim: "hfFlipIn .35s ease-out both" }),
+      h("div", { style: { width: 150, minHeight: 197, borderRadius: 11, padding: "14px 12px", background: "linear-gradient(180deg,#2b1d1a,#1a110f)", border: "3px solid #8e2a22", color: "#f4ead6", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, animation: "hfFlipIn .35s .08s ease-out both", boxShadow: "0 10px 30px -10px rgba(0,0,0,.8)" } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: "#f3d27a" } }, HF_MONTH_NUM[c.m] + "月 · " + mo.zh),
+        h("div", { style: { opacity: .75, fontSize: "calc(11px * var(--app-fs, 1))", marginBottom: 6 } }, mo.jp),
+        h("div", null, HF_KIND_LONG[c.kind]),
+        c.label ? h("div", null, "画的是：" + c.label) : null,
+        h("div", { style: { marginTop: 8, color: "#f3d27a" } }, "能凑的役"),
+        h("div", null, hfYakuOf(c) || "—"),
+        h("div", { style: { marginTop: 10, opacity: .55, fontSize: "calc(10.5px * var(--app-fs, 1))" } }, "点一下收起")));
+    return typeof ReactDOM !== "undefined" && ReactDOM.createPortal ? ReactDOM.createPortal(box, document.body) : box;
+  }
   function HfCard(props) {
     const HC = window.HanafudaCore, c = HC.card(props.id), w = props.w || 40, hh = Math.round(w * 1.64);
-    const base = { width: w, height: hh, borderRadius: Math.max(3, w * .09), flexShrink: 0, position: "relative", overflow: "hidden", cursor: props.onClick ? "pointer" : "default",
-      transform: props.lift ? "translateY(-8px)" : "none", transition: "transform .15s", opacity: props.dim ? .45 : 1,
-      boxShadow: props.hot ? "0 0 0 2px #f3d27a, 0 4px 10px -4px rgba(0,0,0,.6)" : "0 2px 5px -2px rgba(0,0,0,.55)", animation: props.anim || "none" };
+    if (typeof document !== "undefined" && !document.getElementById("hfKf")) { const el = document.createElement("style"); el.id = "hfKf";
+      el.textContent = "@keyframes hfGlow{0%,100%{box-shadow:0 0 0 2px #f3d27a,0 0 10px 2px rgba(243,210,122,.55)}50%{box-shadow:0 0 0 3px #ffe08a,0 0 18px 6px rgba(243,210,122,.85)}}"
+        + "@keyframes hfFlipIn{0%{transform:rotateY(90deg) scale(.8);opacity:0}100%{transform:none;opacity:1}}"
+        + "@media (prefers-reduced-motion: reduce){[data-wk=gamehfcard],[data-wk=gamehfinfo] *{animation:none!important}}"; document.head.appendChild(el); }
+    // 长按翻面：按住 450ms 弹出来；弹过的那一下松手不算点击（不会把牌打出去）
+    const [info, setInfo] = useState(false), lp = useRef({ tm: 0, fired: false });
+    const down = function () { if (!c) return; lp.current.fired = false; clearTimeout(lp.current.tm); lp.current.tm = setTimeout(function () { lp.current.fired = true; setInfo(true); }, 450); };
+    const up = function () { clearTimeout(lp.current.tm); };
+    const click = function (e) { if (lp.current.fired) { lp.current.fired = false; e && e.preventDefault && e.preventDefault(); return; } if (props.onClick) props.onClick(e); };
+    const press = c ? { onPointerDown: down, onPointerUp: up, onPointerLeave: up, onPointerCancel: up, onContextMenu: function (e) { e.preventDefault(); }, onClick: click } : {};
+    const base = { width: w, height: hh, borderRadius: Math.max(3, w * .09), flexShrink: 0, position: "relative", overflow: "hidden", cursor: props.onClick ? "pointer" : "default", WebkitTouchCallout: "none", userSelect: "none", WebkitUserSelect: "none",
+      transform: props.lift ? "translateY(-10px)" : props.hot && props.onClick ? "translateY(-4px)" : "none", transition: "transform .15s", opacity: props.dim ? .45 : 1,
+      boxShadow: props.hot ? "0 0 0 2px #f3d27a, 0 0 10px 2px rgba(243,210,122,.55)" : "0 2px 5px -2px rgba(0,0,0,.55)", animation: props.anim || (props.hot ? "hfGlow 1.4s ease-in-out infinite" : "none") };
+    const withInfo = function (el) { return info ? h(React.Fragment, null, el, h(HfInfo, { id: props.id, onClose: function () { setInfo(false); } })) : el; };
     // 真牌（assets/hanafuda，Louie Mantia Jr. 画、CC BY-SA 4.0，见那个文件夹的 ATTRIBUTION.md）；图读不出来就退回下面画的那张
     const [bad, setBad] = useState(false);
     const art = bad ? "" : (window.HANAFUDA_ART && window.HANAFUDA_ART[props.back || !c ? "back" : c.id]) || "assets/hanafuda/" + (props.back || !c ? "back" : c.id) + ".png";
     const img = function () { return h("img", { src: art, alt: props.back || !c ? "牌背" : HC.name(c.id), draggable: false, onError: function () { setBad(true); }, style: { width: "100%", height: "100%", objectFit: "fill", display: "block" } }); };
     if (props.back || !c) return h("div", { "data-wk": "gamehfcard", "data-back": "1", style: Object.assign({}, base, art ? null : { background: "#1d1412", border: Math.max(2, w * .07) + "px solid #8e2a22" }) }, art ? img() : null);
-    if (art) return h("div", { "data-wk": "gamehfcard", "data-id": c.id, "data-kind": c.kind, onClick: props.onClick, style: base }, img());
+    if (art) return withInfo(h("div", Object.assign({ "data-wk": "gamehfcard", "data-id": c.id, "data-kind": c.kind, style: base }, press), img()));
     const col = HF_MONTH_COLOR[c.m], fs = Math.max(9, Math.round(w * .3));
     const mark = c.kind === "hikari" ? h("div", { style: { position: "absolute", right: w * .08, top: w * .08, width: w * .34, height: w * .34, borderRadius: 999, background: "radial-gradient(circle at 35% 35%,#fff3c4,#e0a32a)", color: "#7a1f12", fontSize: Math.max(8, w * .2), fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" } }, "光")
       : c.kind === "tan" ? h("div", { style: { position: "absolute", left: "50%", top: "22%", width: w * .2, height: hh * .52, marginLeft: -w * .1, borderRadius: 2, background: c.tan === "ao" ? "#2f5d9a" : "#c2372b", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.3)" } },
           c.tan === "kusa" ? null : h("div", { style: { writingMode: "vertical-rl", color: "#fff", fontSize: Math.max(7, w * .14), lineHeight: 1, margin: "3px auto 0", fontWeight: 700 } }, c.tan === "aka" ? "赤" : "青"))
       : null;
-    return h("div", { "data-wk": "gamehfcard", "data-id": c.id, "data-kind": c.kind, onClick: props.onClick, style: Object.assign({}, base, { background: "linear-gradient(180deg,#fbf3df,#efe0bd)", border: Math.max(2, w * .06) + "px solid " + (c.kind === "hikari" ? "#b5332b" : "#3a2a22") }) },
+    return withInfo(h("div", Object.assign({ "data-wk": "gamehfcard", "data-id": c.id, "data-kind": c.kind, style: Object.assign({}, base, { background: "linear-gradient(180deg,#fbf3df,#efe0bd)", border: Math.max(2, w * .06) + "px solid " + (c.kind === "hikari" ? "#b5332b" : "#3a2a22") }) }, press),
       h("div", { style: { position: "absolute", left: 0, right: 0, bottom: 0, height: "46%", background: "linear-gradient(180deg," + col + "00," + col + "cc)" } }),
       h("div", { style: { position: "absolute", left: w * .08, top: w * .06, fontSize: Math.max(7, w * .17), color: "#5a4636", fontFamily: F_BODY, maxWidth: w * .5, whiteSpace: "nowrap", overflow: "hidden" } }, HF_MONTH_NUM[c.m]),
       mark,
       h("div", { style: { position: "absolute", left: 0, right: 0, bottom: hh * .1, textAlign: "center", color: "#fff", fontFamily: F_DISPLAY, fontSize: fs, textShadow: "0 1px 2px rgba(0,0,0,.5)", lineHeight: 1.05 } }, HC.monthZh(c.m)),
-      c.label && c.kind !== "tan" ? h("div", { style: { position: "absolute", left: 0, right: 0, top: "40%", textAlign: "center", color: "#3a2a22", fontFamily: F_BODY, fontSize: Math.max(7, w * .2), fontWeight: 700 } }, c.label) : null);
+      c.label && c.kind !== "tan" ? h("div", { style: { position: "absolute", left: 0, right: 0, top: "40%", textAlign: "center", color: "#3a2a22", fontFamily: F_BODY, fontSize: Math.max(7, w * .2), fontWeight: 700 } }, c.label) : null));
   }
   // 收进来的牌按光/种/短/皮排成几小摞（桌上谁收了什么大家都看得见）
   function hfTookRows(took, w) {
@@ -9797,6 +9836,7 @@
       p("① 从手里挑一张打出去。桌上如果有同一个月的牌，就把那张和你打的这张一起收进来；桌上没有同月的，打出去的这张就留在桌上。", 5),
       p("② 再从牌堆翻开一张，同样看桌上有没有同一个月的，有就一起收走，没有就留在桌上。", 6),
       p("手里亮金边的牌，就是桌上有同月可以吃的。点一下抬起来，再点一下打出去。同月的牌桌上有两张时，会让你选吃哪一张。", 7),
+      p("认不出是什么牌：长按它，会翻过来告诉你是几月、什么花、属于光种短皮哪一种、能拿来凑哪些役。", 13),
       head("凑出役以后：收，还是こいこい？"),
       p("吃进来的牌一凑出役，会问你两个按钮：", 8),
       p("「收」：这一盘到此结束，你按役的分数从每一家各拿这么多点。", 9),

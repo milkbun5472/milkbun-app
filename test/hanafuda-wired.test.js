@@ -11,3 +11,8 @@ console.log("ok");
 // 规则那一折从零讲起、每个役摆真牌（她 2026-12-09「还是看不懂」）
 assert.ok(/function HfRules\(props\)/.test(g) && /h\(GameRulesFold, \{ t: t, part: "hanafuda", title: "花札怎么打" \}, h\(HfRules, \{ t: t \}\)\)/.test(g));
 console.log("ok2");
+// 能吃的发光、长按翻面看是什么牌（她 2026-12-09）
+assert.ok(/function HfInfo\(props\)/.test(g) && /setTimeout\(function \(\) \{ lp\.current\.fired = true; setInfo\(true\); \}, 450\)/.test(g));
+assert.ok(/if \(lp\.current\.fired\) \{ lp\.current\.fired = false;/.test(g), "长按松手不算点击");
+assert.ok(/hfGlow 1\.4s ease-in-out infinite/.test(g));
+console.log("ok3");
