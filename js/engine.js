@@ -13775,7 +13775,9 @@ const LookHist = (() => {
     const book = all(), pg = page(book, sc);
     if (pg.back[0] && str(pg.back[0].v) === a) return false;   // 同一下被记了两次（React 会把 updater 跑两遍）
     pg.back = [{ at: Date.now(), v: prev }].concat(pg.back).slice(0, LOOK_HIST_MAX);
-    pg.fwd = [];
+    // 不清「换回来」那一摞（群里 2026-12-09：存了 27 版，退到第一版看一眼，后面 26 版全没了）：
+    //   退回去以后输入框停手自动存一下、格式整理一下，都会走到这里被当成「又改了一次」，原来就把往后的整摞清掉。
+    //   往后那几版留着，随时还能换回来；太多了由 put 照旧从最旧的剪
     put(book);
     return true;
   };
