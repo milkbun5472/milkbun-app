@@ -1361,8 +1361,19 @@
         if (!title && got.title) setTitle(got.title);
       } catch (err) { props.toast((err && err.message) || "这份文件读不出来"); }
     };
-    // 截图：一张一张压，压完还太大的（极少数，比如带透明的 PNG）就说一声跳过
+    // 截图：一张一张压。大图和缩略图各有一个上限，压不进就缩一档边、降一点画质再压，一档一档往下走。
+    //   原来大图只有两档、缩略图只有一档，字多的长截图缩略图一档压不进 46KB 就整张不收（她 2026-12-08：截原图也传不上）。
+    //   最后一档还压不进才说一声跳过。
     const dataBytes = u => Math.round((String(u).length - String(u).indexOf(",") - 1) * 3 / 4);
+    const SHOT_FULL = { cap: 250 * 1024, tiers: [[900, .78], [720, .62], [600, .55], [480, .5], [400, .45]] };
+    const SHOT_THUMB = { cap: 46 * 1024, tiers: [[640, .72], [520, .62], [420, .55], [340, .5], [280, .45]] };
+    const shrinkUnder = async (f, spec) => {
+      for (const [dim, q] of spec.tiers) {
+        const u = await resizeImageFile(f, dim, q);
+        if (dataBytes(u) <= spec.cap) return u;
+      }
+      return "";
+    };
     const pickShots = async e => {
       const files = [...(e.target.files || [])]; e.target.value = "";
       const room = 3 - shots.length; if (!files.length) return;
@@ -1370,10 +1381,9 @@
       const got = [];
       for (const f of files.slice(0, Math.max(0, room))) {
         try {
-          let full = await resizeImageFile(f, 900, 0.78);
-          if (dataBytes(full) > 250 * 1024) full = await resizeImageFile(f, 720, 0.62);
-          const thumb = await resizeImageFile(f, 640, 0.72);
-          if (dataBytes(full) > 250 * 1024 || dataBytes(thumb) > 46 * 1024) { props.toast("有一张图压完还是太大，换一张试试"); continue; }
+          const full = await shrinkUnder(f, SHOT_FULL);
+          const thumb = full && await shrinkUnder(f, SHOT_THUMB);
+          if (!full || !thumb) { props.toast("有一张图压到最小还是太大，换一张试试"); continue; }
           got.push({ full, thumb });
         } catch (err) { props.toast("有一张图读不出来"); }
       }
