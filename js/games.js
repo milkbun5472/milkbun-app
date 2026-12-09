@@ -9743,25 +9743,67 @@
     if (/谨慎|稳重|冷静|理智|克制|内敛|保守|小心|稳妥|沉稳/.test(s)) r -= .22;
     return Math.max(.1, Math.min(.9, r));
   }
+  // 长按一张牌翻过来看是什么（她 2026-12-09「长按可以反面看这个是啥牌」）：几月、什么花、光种短皮哪一种、能凑哪些役
+  function hfYakuOf(c) {
+    const out = [];
+    if (c.kind === "hikari") out.push(c.tag === "rain" ? "雨四光、五光" : "三光、四光、五光");
+    if (c.tag === "curtain") out.push("花见酒");
+    if (c.tag === "moon") out.push("月见酒");
+    if (c.tag === "sake") out.push("花见酒、月见酒（也算一张皮）");
+    if (["boar", "deer", "butterfly"].indexOf(c.tag) >= 0) out.push("猪鹿蝶");
+    if (c.tan === "aka") out.push("赤短"); if (c.tan === "ao") out.push("青短");
+    if (c.kind === "tane") out.push("种（凑 5 张）"); if (c.kind === "tan") out.push("短（凑 5 张）"); if (c.kind === "kasu") out.push("皮（凑 10 张）");
+    return out.join("、");
+  }
+  const HF_KIND_LONG = { hikari: "光 · 一年只有 5 张，最值钱", tane: "种 · 画着动物或器物", tan: "短 · 一条彩纸条", kasu: "皮 · 只有花，最普通" };
+  function HfInfo(props) {
+    const HC = window.HanafudaCore, c = HC.card(props.id); if (!c) return null;
+    const mo = HC.MONTHS[c.m - 1];
+    const box = h("div", { "data-wk": "gamehfinfo", onClick: props.onClose, style: { position: "fixed", inset: 0, zIndex: 2147483000, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center", gap: 14, padding: 16 } },
+      h(HfCard, { id: c.id, w: 120, anim: "hfFlipIn .35s ease-out both" }),
+      h("div", { style: { width: 150, minHeight: 197, borderRadius: 11, padding: "14px 12px", background: "linear-gradient(180deg,#2b1d1a,#1a110f)", border: "3px solid #8e2a22", color: "#f4ead6", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, animation: "hfFlipIn .35s .08s ease-out both", boxShadow: "0 10px 30px -10px rgba(0,0,0,.8)" } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: "#f3d27a" } }, HF_MONTH_NUM[c.m] + "月 · " + mo.zh),
+        h("div", { style: { opacity: .75, fontSize: "calc(11px * var(--app-fs, 1))", marginBottom: 6 } }, mo.jp),
+        h("div", null, HF_KIND_LONG[c.kind]),
+        c.label ? h("div", null, "画的是：" + c.label) : null,
+        h("div", { style: { marginTop: 8, color: "#f3d27a" } }, "能凑的役"),
+        h("div", null, hfYakuOf(c) || "—"),
+        h("div", { style: { marginTop: 10, opacity: .55, fontSize: "calc(10.5px * var(--app-fs, 1))" } }, "点一下收起")));
+    return typeof ReactDOM !== "undefined" && ReactDOM.createPortal ? ReactDOM.createPortal(box, document.body) : box;
+  }
   function HfCard(props) {
-    const HC = window.HanafudaCore, c = HC.card(props.id), w = props.w || 40, hh = Math.round(w * 1.6);
-    const base = { width: w, height: hh, borderRadius: Math.max(3, w * .09), flexShrink: 0, position: "relative", overflow: "hidden", cursor: props.onClick ? "pointer" : "default",
-      transform: props.lift ? "translateY(-8px)" : "none", transition: "transform .15s", opacity: props.dim ? .45 : 1,
-      boxShadow: props.hot ? "0 0 0 2px #f3d27a, 0 4px 10px -4px rgba(0,0,0,.6)" : "0 2px 5px -2px rgba(0,0,0,.55)", animation: props.anim || "none" };
-    if (props.back || !c) return h("div", { "data-wk": "gamehfcard", "data-back": "1", style: Object.assign({}, base, { background: "#1d1412", border: Math.max(2, w * .07) + "px solid #8e2a22" }) });
-    const art = window.HANAFUDA_ART && window.HANAFUDA_ART[c.id];
-    if (art) return h("div", { "data-wk": "gamehfcard", "data-id": c.id, onClick: props.onClick, style: base }, h("img", { src: art, alt: HC.name(c.id), draggable: false, style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }));
+    const HC = window.HanafudaCore, c = HC.card(props.id), w = props.w || 40, hh = Math.round(w * 1.64);
+    if (typeof document !== "undefined" && !document.getElementById("hfKf")) { const el = document.createElement("style"); el.id = "hfKf";
+      el.textContent = "@keyframes hfGlow{0%,100%{box-shadow:0 0 0 2px #f3d27a,0 0 10px 2px rgba(243,210,122,.55)}50%{box-shadow:0 0 0 3px #ffe08a,0 0 18px 6px rgba(243,210,122,.85)}}"
+        + "@keyframes hfFlipIn{0%{transform:rotateY(90deg) scale(.8);opacity:0}100%{transform:none;opacity:1}}"
+        + "@media (prefers-reduced-motion: reduce){[data-wk=gamehfcard],[data-wk=gamehfinfo] *{animation:none!important}}"; document.head.appendChild(el); }
+    // 长按翻面：按住 450ms 弹出来；弹过的那一下松手不算点击（不会把牌打出去）
+    const [info, setInfo] = useState(false), lp = useRef({ tm: 0, fired: false });
+    const down = function () { if (!c) return; lp.current.fired = false; clearTimeout(lp.current.tm); lp.current.tm = setTimeout(function () { lp.current.fired = true; setInfo(true); }, 450); };
+    const up = function () { clearTimeout(lp.current.tm); };
+    const click = function (e) { if (lp.current.fired) { lp.current.fired = false; e && e.preventDefault && e.preventDefault(); return; } if (props.onClick) props.onClick(e); };
+    const press = c ? { onPointerDown: down, onPointerUp: up, onPointerLeave: up, onPointerCancel: up, onContextMenu: function (e) { e.preventDefault(); }, onClick: click } : {};
+    const base = { width: w, height: hh, borderRadius: Math.max(3, w * .09), flexShrink: 0, position: "relative", overflow: "hidden", cursor: props.onClick ? "pointer" : "default", WebkitTouchCallout: "none", userSelect: "none", WebkitUserSelect: "none",
+      transform: props.lift ? "translateY(-10px)" : props.hot && props.onClick ? "translateY(-4px)" : "none", transition: "transform .15s", opacity: props.dim ? .45 : 1,
+      boxShadow: props.hot ? "0 0 0 2px #f3d27a, 0 0 10px 2px rgba(243,210,122,.55)" : "0 2px 5px -2px rgba(0,0,0,.55)", animation: props.anim || (props.hot ? "hfGlow 1.4s ease-in-out infinite" : "none") };
+    const withInfo = function (el) { return info ? h(React.Fragment, null, el, h(HfInfo, { id: props.id, onClose: function () { setInfo(false); } })) : el; };
+    // 真牌（assets/hanafuda，Louie Mantia Jr. 画、CC BY-SA 4.0，见那个文件夹的 ATTRIBUTION.md）；图读不出来就退回下面画的那张
+    const [bad, setBad] = useState(false);
+    const art = bad ? "" : (window.HANAFUDA_ART && window.HANAFUDA_ART[props.back || !c ? "back" : c.id]) || "assets/hanafuda/" + (props.back || !c ? "back" : c.id) + ".png";
+    const img = function () { return h("img", { src: art, alt: props.back || !c ? "牌背" : HC.name(c.id), draggable: false, onError: function () { setBad(true); }, style: { width: "100%", height: "100%", objectFit: "fill", display: "block" } }); };
+    if (props.back || !c) return h("div", { "data-wk": "gamehfcard", "data-back": "1", style: Object.assign({}, base, art ? null : { background: "#1d1412", border: Math.max(2, w * .07) + "px solid #8e2a22" }) }, art ? img() : null);
+    if (art) return withInfo(h("div", Object.assign({ "data-wk": "gamehfcard", "data-id": c.id, "data-kind": c.kind, style: base }, press), img()));
     const col = HF_MONTH_COLOR[c.m], fs = Math.max(9, Math.round(w * .3));
     const mark = c.kind === "hikari" ? h("div", { style: { position: "absolute", right: w * .08, top: w * .08, width: w * .34, height: w * .34, borderRadius: 999, background: "radial-gradient(circle at 35% 35%,#fff3c4,#e0a32a)", color: "#7a1f12", fontSize: Math.max(8, w * .2), fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" } }, "光")
       : c.kind === "tan" ? h("div", { style: { position: "absolute", left: "50%", top: "22%", width: w * .2, height: hh * .52, marginLeft: -w * .1, borderRadius: 2, background: c.tan === "ao" ? "#2f5d9a" : "#c2372b", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.3)" } },
           c.tan === "kusa" ? null : h("div", { style: { writingMode: "vertical-rl", color: "#fff", fontSize: Math.max(7, w * .14), lineHeight: 1, margin: "3px auto 0", fontWeight: 700 } }, c.tan === "aka" ? "赤" : "青"))
       : null;
-    return h("div", { "data-wk": "gamehfcard", "data-id": c.id, "data-kind": c.kind, onClick: props.onClick, style: Object.assign({}, base, { background: "linear-gradient(180deg,#fbf3df,#efe0bd)", border: Math.max(2, w * .06) + "px solid " + (c.kind === "hikari" ? "#b5332b" : "#3a2a22") }) },
+    return withInfo(h("div", Object.assign({ "data-wk": "gamehfcard", "data-id": c.id, "data-kind": c.kind, style: Object.assign({}, base, { background: "linear-gradient(180deg,#fbf3df,#efe0bd)", border: Math.max(2, w * .06) + "px solid " + (c.kind === "hikari" ? "#b5332b" : "#3a2a22") }) }, press),
       h("div", { style: { position: "absolute", left: 0, right: 0, bottom: 0, height: "46%", background: "linear-gradient(180deg," + col + "00," + col + "cc)" } }),
       h("div", { style: { position: "absolute", left: w * .08, top: w * .06, fontSize: Math.max(7, w * .17), color: "#5a4636", fontFamily: F_BODY, maxWidth: w * .5, whiteSpace: "nowrap", overflow: "hidden" } }, HF_MONTH_NUM[c.m]),
       mark,
       h("div", { style: { position: "absolute", left: 0, right: 0, bottom: hh * .1, textAlign: "center", color: "#fff", fontFamily: F_DISPLAY, fontSize: fs, textShadow: "0 1px 2px rgba(0,0,0,.5)", lineHeight: 1.05 } }, HC.monthZh(c.m)),
-      c.label && c.kind !== "tan" ? h("div", { style: { position: "absolute", left: 0, right: 0, top: "40%", textAlign: "center", color: "#3a2a22", fontFamily: F_BODY, fontSize: Math.max(7, w * .2), fontWeight: 700 } }, c.label) : null);
+      c.label && c.kind !== "tan" ? h("div", { style: { position: "absolute", left: 0, right: 0, top: "40%", textAlign: "center", color: "#3a2a22", fontFamily: F_BODY, fontSize: Math.max(7, w * .2), fontWeight: 700 } }, c.label) : null));
   }
   // 收进来的牌按光/种/短/皮排成几小摞（桌上谁收了什么大家都看得见）
   function hfTookRows(took, w) {
@@ -9773,6 +9815,45 @@
         cs.map(function (id, j) { return h("div", { key: id, style: { marginLeft: j ? -Math.round(w * .55) : 0 } }, h(HfCard, { id: id, w: w })); }),
         h("span", { style: { marginLeft: 4, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", opacity: .8 } }, HC.KIND_ZH[k] + cs.length));
     });
+  }
+  // 花札的规则那一折（她 2026-12-09「还是看不懂花札咋玩的，写了跟没写一样」）：从零讲起，每个役都摆出要哪几张真牌
+  function HfRules(props) {
+    const t = props.t, HC = window.HanafudaCore;
+    const p = function (txt, k) { return h("div", { key: k, style: { margin: "3px 0" } }, txt); };
+    const head = function (txt) { return h("div", { key: "h" + txt, style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", marginTop: 12, marginBottom: 2 } }, txt); };
+    const cards = function (ids) { return h("div", { style: { display: "flex", flexWrap: "wrap", gap: 3, margin: "4px 0 2px" } }, ids.map(function (id) { return h(HfCard, { key: id, id: id, w: 26 }); })); };
+    const yaku = function (name, pt, ids, say) { return h("div", { key: name, style: { padding: "6px 0", borderTop: "1px solid " + t.line } },
+      h("div", null, h("b", null, name), " · ", pt), ids && ids.length ? cards(ids) : null, say ? h("div", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" } }, say) : null); };
+    const month = function (m) { return [1, 2, 3, 4].map(function (k) { return m + "abcd"[k - 1]; }); };
+    return h("div", { "data-wk": "gamehfrules" },
+      head("一句话"),
+      p("把手里的牌一张张打出去，去「吃」桌上跟它同一个月的牌。吃进来的牌凑够某种组合（叫「役」），就能结算拿分。", 1),
+      head("先认牌：一共 12 个月，每个月 4 张"),
+      p("同一个月的四张画的是同一种花，看花认月份就行。比如一月是松树：", 2), cards(month(1)),
+      p("三月是樱花：", 3), cards(month(3)),
+      p("同一个月里四张分高低：画了大物件的最值钱（叫「光」，一年只有 5 张），画了动物或器物的次之（叫「种」），画了一条彩纸条的再次（叫「短」），只有花的最普通（叫「皮」）。牌面上看不出来没关系，桌上会帮你算。", 4),
+      head("轮到你时，一手分两步"),
+      p("① 从手里挑一张打出去。桌上如果有同一个月的牌，就把那张和你打的这张一起收进来；桌上没有同月的，打出去的这张就留在桌上。", 5),
+      p("② 再从牌堆翻开一张，同样看桌上有没有同一个月的，有就一起收走，没有就留在桌上。", 6),
+      p("手里亮金边的牌，就是桌上有同月可以吃的。点一下抬起来，再点一下打出去。同月的牌桌上有两张时，会让你选吃哪一张。", 7),
+      p("认不出是什么牌：长按它，会翻过来告诉你是几月、什么花、属于光种短皮哪一种、能拿来凑哪些役。", 13),
+      head("凑出役以后：收，还是こいこい？"),
+      p("吃进来的牌一凑出役，会问你两个按钮：", 8),
+      p("「收」：这一盘到此结束，你按役的分数从每一家各拿这么多点。", 9),
+      p("「こいこい」（读 koi-koi，意思是「再来」）：先不收，接着打，等凑出更大的役再收。但如果你喊了以后别人先收了，你这一盘一分拿不到，他那份还翻倍。所以一般手里牌不多、分已经不错时就收。", 10),
+      p("所有人手里的牌都打完，还没有人收，这一盘就不算分。打满开局选的盘数，总分最高的赢。", 11),
+      head("役：凑齐下面这些就能收"),
+      yaku("三光", "5 点", ["1a", "3a", "8a", "12a"], "四张光里任意三张（不算下雨那张）"),
+      yaku("四光／五光", "7~10 点", ["1a", "3a", "8a", "11a", "12a"], "四张光：不含下雨那张 8 点、含了 7 点；五张全齐 10 点"),
+      yaku("猪鹿蝶", "5 点", ["7a", "10a", "6a"], "猪、鹿、蝴蝶三张"),
+      yaku("花见酒", "5 点", ["3a", "9a"], "樱花幕 + 酒杯"),
+      yaku("月见酒", "5 点", ["8a", "9a"], "月亮 + 酒杯"),
+      yaku("赤短", "5 点", ["1b", "2b", "3b"], "三张写了字的红纸条"),
+      yaku("青短", "5 点", ["6b", "9b", "10b"], "三张蓝纸条"),
+      yaku("凑数的三种", "各 1 点起", null, "种 5 张、短 5 张、皮 10 张，各算 1 点，每多一张加 1 点。几个役可以同时成立，分数加在一起；七点以上整盘翻倍。"),
+      yaku("手四", "6 点", null, "发牌时手里正好拿到同一个月的四张，直接赢这一盘"),
+      head("牌面"),
+      p("牌面画师 Louie Mantia Jr.（Wikimedia Commons），按 CC BY-SA 4.0 授权使用。", 12));
   }
   function HanafudaGame(props) {
     const t = props.t, cfg = props.config || {}, HC = window.HanafudaCore;
@@ -9850,10 +9931,7 @@
             h("div", { key: "b" }, (r.why ? r.why + " · " : "") + r.yaku.map(function (y) { return y.zh + " " + y.pt; }).join(" · ") + (r.notes && r.notes.length ? "（" + r.notes.join("，") + "）" : ""))
           ]) : null,
         h(CardLog, { t: t, part: "hanafuda", log: state.log, talking: talking }),
-        h(GameRulesFold, { t: t, part: "hanafuda", title: "花札怎么打" },
-          RulesSec(t, "一手", ["打出一张手牌：桌上有同一个月的就配走（能配两张时自己挑一张，三张就全收），没有就摊在桌上。", "再翻开牌堆最上面那张，照样配一次。"]),
-          RulesSec(t, "收还是こいこい", ["收进来的牌凑出役，可以「收」：这一盘结束，你从每一家拿这么多点。", "也可以喊「こいこい」接着打，等役再涨；可要是别人先收了，你这一盘白干，他那份还翻倍。"]),
-          RulesSec(t, "役", ["五光 10 · 四光 8 · 雨四光 7 · 三光 5", "猪鹿蝶 5 · 花见酒 5 · 月见酒 5", "赤短 5 · 青短 5 · 赤短青短 10", "种五张 1 · 短五张 1 · 皮十张 1，多一张加 1", "七点以上翻倍；发牌时手里拿到同一个月四张＝手四，直接 6 点"])),
+        h(GameRulesFold, { t: t, part: "hanafuda", title: "花札怎么打" }, h(HfRules, { t: t })),
         error ? h("div", { style: { color: "#c0553f", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", marginTop: 8 } }, error) : null,
         state.status === "finished" ? h("div", { style: { textAlign: "center", padding: 22, fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: t.tint } },
           ((state.players.find(function (p) { return p.key === state.winner; }) || {}).name || "没人") + " 赢得最多！",

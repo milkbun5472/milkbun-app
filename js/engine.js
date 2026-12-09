@@ -12220,21 +12220,28 @@ function offlineGroupHistory(msgs, userName, clock, clockId) {
 //   等于把错认从「有时候」变成「必然」（施工规则/one-public-mechanism）。
 function memberLabel(members, c) {
   if (!c) return "";
-  const dup = (members || []).filter(x => x && x.name === c.name);
+  const same = (a, b) => typeof sameName === "function" ? sameName(a, b) : a === b;
+  const dup = (members || []).filter(x => x && same(x.name, c.name));
   if (dup.length < 2) return c.name;
   const remark = String(c.remark || "").trim();
   const idx = dup.findIndex(x => x && x.id === c.id) + 1;
   return c.name + "（" + (remark && remark !== c.name ? remark : "第" + idx + "个") + "）";
 }
+// 算不算同名：简繁当一样（她 2026-12-09「一个简体一个繁体也会吗」——「沈屿白」「沈嶼白」在模型眼里就是一个人）
+function nameKey(n) { const t = String(n == null ? "" : n).trim(); try { return typeof toSimplified === "function" ? toSimplified(t) : t; } catch (e) { return t; } }
+function sameName(a, b) { return !!a && !!b && nameKey(a) === nameKey(b); }
+if (typeof window !== "undefined") { window.nameKey = nameKey; window.sameName = sameName; }
 // 重名时【必须当面跟模型说清楚】：光给名单它照样会只写名字，而只写名字我们就认不出
 // 是哪一个（她 2026-09-22 追问的正是这句：「两个沈屿白没有括号也能分吗」——分不出来）。
 // 没重名就返回空串，绝大多数群一个字都不多。
 function sameNameNote(members) {
   const arr = members || [];
-  const dupNames = [...new Set(arr.filter(c => c && arr.filter(x => x && x.name === c.name).length > 1).map(c => c.name))];
-  if (!dupNames.length) return "";
-  return "\n⚠️【这个群里有重名的人】" + dupNames.map(n => "「" + n + "」有 " + arr.filter(x => x && x.name === n).length + " 位").join("、")
-    + "。写 name 的时候**必须连括号里那一段一起逐字写全**（" + arr.filter(c => c && dupNames.includes(c.name)).map(c => "「" + memberLabel(arr, c) + "」").join("、")
+  // 简繁算同一个名字：「沈屿白」「沈嶼白」并成一组说
+  const dupKeys = [...new Set(arr.filter(c => c && arr.filter(x => x && sameName(x.name, c.name)).length > 1).map(c => nameKey(c.name)))];
+  if (!dupKeys.length) return "";
+  const inKey = k => arr.filter(x => x && nameKey(x.name) === k);
+  return "\n⚠️【这个群里有重名的人】" + dupKeys.map(k => "「" + [...new Set(inKey(k).map(x => x.name))].join("／") + "」有 " + inKey(k).length + " 位").join("、")
+    + "。写 name 的时候**必须连括号里那一段一起逐字写全**（" + arr.filter(c => c && dupKeys.includes(nameKey(c.name))).map(c => "「" + memberLabel(arr, c) + "」").join("、")
     + "）——只写名字的话没人分得清你指的是哪一位，那句话就会记到另一个人头上。";
 }
 // ── 上一轮谁出过声 → 这一轮先把镜头给别人 ──────────────────────────
@@ -13768,7 +13775,9 @@ const LookHist = (() => {
     const book = all(), pg = page(book, sc);
     if (pg.back[0] && str(pg.back[0].v) === a) return false;   // 同一下被记了两次（React 会把 updater 跑两遍）
     pg.back = [{ at: Date.now(), v: prev }].concat(pg.back).slice(0, LOOK_HIST_MAX);
-    pg.fwd = [];
+    // 不清「换回来」那一摞（群里 2026-12-09：存了 27 版，退到第一版看一眼，后面 26 版全没了）：
+    //   退回去以后输入框停手自动存一下、格式整理一下，都会走到这里被当成「又改了一次」，原来就把往后的整摞清掉。
+    //   往后那几版留着，随时还能换回来；太多了由 put 照旧从最旧的剪
     put(book);
     return true;
   };

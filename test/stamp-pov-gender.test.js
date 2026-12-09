@@ -36,11 +36,11 @@ test("册子里正在重写的卡有标记", () => {
   assert.match(ui, /"data-wk": "stamprewriting"/);
 });
 test("限时池画卡面时，衣服那一格写死要过节的那一身", () => {
-  assert.match(src, /const stampLimFit = card => "这一张不穿平时的衣服：穿合「"/);
-  assert.match(src, /const stampDayFit = \(card, who\) => card\.limited \? stampLimFit\(card\) : STAMP_DAY_KINDS\[card\.kind\]/);
+  assert.match(src, /const stampLimFit = \(card, who\) => \{ const w = who \|\| "他"; return "这一张不穿平时的衣服：穿合「"/);
+  assert.match(src, /const stampDayFit = \(card, who\) => card\.limited \? stampLimFit\(card, who\) : STAMP_DAY_KINDS\[card\.kind\]/);
   assert.match(src, /const limFit = stampDayFit\(card, "他"\);/);
   assert.match(src, /photoOutfit: stampDayFit\(card, "他"\) \}\);/);
-  assert.match(src, /不是平时那身衣服上加一个头饰、一件小配件；参考照里他穿的那件外套和上衣这张都不出现/);
+  assert.match(src, /不是平时那身衣服上加一个头饰、一件小配件；参考照里" \+ w \+ "穿的那件外套和上衣这张都不出现/);
 });
 test("锁了衣服的那张，人设和参考照里的衣服不算", () => {
   const eng = fs.readFileSync(__dirname + "/../js/engine.js", "utf8");

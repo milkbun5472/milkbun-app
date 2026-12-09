@@ -124,6 +124,8 @@
     const ty = typeOf(show), me = ctx.userName || "她";
     const hosts = (ctx.hosts || []).map(c => c.name).join("、");
     const mail = (ctx.mail || []).filter(m => S(m.text));
+    // 信是拿哪张面具写的（她 2026-12-09 群友：「投封信那里能选写信的 user 的面具吗」）：署那张面具的名字，主持照那张面具认人
+    const mailLine = m => m.mask && S(m.mask.name) ? "· 署名「" + S(m.mask.name) + "」" + (S(m.mask.persona) ? "（写信的就是这个人：" + S(m.mask.persona).replace(/\s+/g, " ").slice(0, 300) + "）" : "") + "：" + S(m.text) : "· " + S(m.text);
     return [
       "【这一期电台节目】节目叫「" + (show.name || "无名电台") + "」，由" + hosts + "主持。" + (ctx.hosts && ctx.hosts.length > 1 ? "几位主持一起播：互相接话、打断、拌嘴、配合，各说各的话，口气照各自的人设。" : ""),
       "【节目类型】" + (show.type === "custom" ? (S(show.desc) ? "她自己写的，见最后【这档节目自己的说明】" : "主持自己定") : ty.zh + "：" + ty.desc + (S(show.desc) ? "（她还写了说明，见最后）" : "")),
@@ -158,8 +160,8 @@
       ctx.relLines ? "【这几个人之间、跟" + me + "之间是什么关系（关系网里写好的，照这个来）】\n" + ctx.relLines : "",
       // 私人点播（她 2026-12-05「他知道这一期只是给你听的，也不会有各种来信」）：没有听众、没有来信，整期对着她一个人说
       ctx.private ? "【私人点播】这一期不对外播，只放给" + me + "一个人听，主持知道这一点：从头到尾是对着她说话，用跟她之间的那种口气，可以说只跟她说的话；没有别的听众，没有来信，不提「听众朋友们」。" +
-        (mail.length ? "\n她点了这一期：\n" + mail.map(m => "· " + S(m.text)).join("\n") + "\n照她点的来，开头先接住她点的这句。" : "\n她没说要听什么，主持自己挑想放给她听的、想跟她说的。") :
-      "【" + me + "也在收听】" + (mail.length ? "她这期投了信，务必念到、认真回：\n" + mail.map(m => "· " + S(m.text)).join("\n") : "她没投信；主持可以随口提到她，也可以不提。"),
+        (mail.length ? "\n她点了这一期：\n" + mail.map(mailLine).join("\n") + "\n照她点的来，开头先接住她点的这句。" : "\n她没说要听什么，主持自己挑想放给她听的、想跟她说的。") :
+      "【" + me + "也在收听】" + (mail.length ? "她这期投了信，务必念到、认真回（署了名的照信上的名字念、照那个人回）：\n" + mail.map(mailLine).join("\n") : "她没投信；主持可以随口提到她，也可以不提。"),
       // 节目记得自己的历史（她 2026-12-05）：往期留下的梗、打过电话的人、没说完的话，这一期可以接着用
       (show.notes || []).length ? "【往期留下的，可以接着用（自然地接，不必每条都提）】\n" + show.notes.slice(-12).map(x => "· " + x).join("\n") : "",
       ctx.prevTitles && ctx.prevTitles.length ? "【往期】这档节目播过：" + ctx.prevTitles.join("；") + "。可以接着往期的话头，别重复同一套开场。" : "",
@@ -492,13 +494,20 @@
         pic ? null : hs.slice(0, 2).map((c, k) => h("span", { key: c.id, style: { marginLeft: k ? -7 : 0, borderRadius: 999, boxShadow: "0 0 0 1.5px rgba(255,255,255,.7)" } }, h(Avatar, { character: c, size: 20, radius: 999 })))));
   }
   // 电台放过的歌：从每一期里现数（不另存一份），新的在前，同一首只留一次
-  const allSongs = d => { const seen = new Set(), out = []; (d || load()).eps.forEach(e => (e.segs || []).forEach((x, i) => { if (x.kind === "song" && x.song && !seen.has(x.song.id)) { seen.add(x.song.id); out.push({ song: x.song, ep: e, i }); } })); return out; };
-  function FavPage({ d, charOf, props, onBack, onEp, tab0 }) {
+  // 「放过的歌」里点掉的那几首记在 hideSongs（群友 2026-12-09「收藏好像没有删除的选项」）：只是不再列，往期里照旧在
+  const allSongs = d => { const seen = new Set((d || load()).hideSongs || []), out = []; (d || load()).eps.forEach(e => (e.segs || []).forEach((x, i) => { if (x.kind === "song" && x.song && !seen.has(x.song.id)) { seen.add(x.song.id); out.push({ song: x.song, ep: e, i }); } })); return out; };
+  function FavPage({ d: d0, charOf, props, onBack, onEp, tab0 }) {
     const [tab, setTab] = useState(tab0 || "eps");
+    const d = load() || d0;   // 点了 × 以后现读一遍，不等外面那份
     const f = favOf(d), showOf = id => d.shows.find(s => s.id === id);
     const eps = f.eps.map(id => d.eps.find(e => e.id === id)).filter(Boolean);
     const segs = f.segs.map(k => { const [eid, sid] = k.split("|"); const e = d.eps.find(x => x.id === eid); const i = e ? (e.segs || []).findIndex(x => x.id === sid) : -1; return i >= 0 ? { e, i, x: e.segs[i] } : null; }).filter(Boolean);
     const songs = allSongs(d);
+    // 每一格右边一颗 ×：整期、某一段＝取消收藏；放过的歌＝从这张单子拿掉（往期不动）
+    const [, bump] = useState(0);
+    const withX = (el, onX, k) => h("div", { key: k, className: "flex items-center" }, h("div", { className: "flex-1 min-w-0" }, el),
+      h("button", { "data-wk": "radiofavdel", "aria-label": "删掉", onClick: () => { onX(); bump(n => n + 1); }, className: "active:opacity-60", style: { flexShrink: 0, width: 40, minHeight: 44, color: RT.fog, fontFamily: F_BODY, fontSize: fs(16) } }, "×"));
+    const unSong = id => patch(d0 => ({ hideSongs: [id].concat(d0.hideSongs || []).slice(0, 2000) }));
     const row = (key, icon, top, sub, onClick, wkp) => h("button", Object.assign({ key, onClick, className: "w-full flex items-center active:opacity-60", style: { gap: 12, padding: "12px 0", borderBottom: "1px solid " + RT.line, textAlign: "left" } }, wkp),
       h("span", { style: { flexShrink: 0, width: 28, display: "flex", alignItems: "center", justifyContent: "center", color: RT.sub } }, icon),
       h("span", { className: "flex-1 min-w-0" }, h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(14), color: RT.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, top),
@@ -508,11 +517,11 @@
       h(Head, { zh: "我的收藏", onBack, bg: RT.bg, ink: RT.ink }),
       h("div", { className: "flex", style: { gap: 22, padding: "6px 20px 0", borderBottom: "1px solid " + RT.line } }, tabBtn("eps", "整期", eps.length), tabBtn("segs", "某一段", segs.length), tabBtn("songs", "放过的歌", songs.length)),
       h("div", { className: "flex-1 overflow-y-auto px-5 pb-14" },
-        tab === "eps" ? (eps.length ? eps.map(e => { const s = showOf(e.showId); return row(e.id, h("span", { style: { width: 36, height: 36 } }, h(Tile, { show: s, charOf, size: 36, img: e.img })), tx(e.title || "这一期"), (s ? s.name || "" : "") + " · " + dayOf(e.ts), () => onEp(e.id, 0), { "data-wk": "radiofavrow" }); }) : h("div", { style: { padding: "50px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog } }, "正在播那一页右上的星点一下，这一期就收进来"))
-        : tab === "segs" ? (segs.length ? segs.map(({ e, i, x }) => row(e.id + i, kindIcon(x.kind, 18), x.kind === "song" ? (x.song ? x.song.title : (x.want || {}).title || "") : tx(String(x.text || "").replace(/\n?——\n?/, " ")), (x.kind === "call" ? "来电 · " + (x.from || "") : x.kind === "letter" ? "来信 · " + (x.from || "") : x.who || "") + " · " + (e.title || ""), () => onEp(e.id, i), { "data-wk": "radiofavrow" })) : h("div", { style: { padding: "50px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog } }, "节目单里每一段右边的星点一下，那一段就收进来；点开从那一段听"))
+        tab === "eps" ? (eps.length ? eps.map(e => { const s = showOf(e.showId); return withX(row(e.id, h("span", { style: { width: 36, height: 36 } }, h(Tile, { show: s, charOf, size: 36, img: e.img })), tx(e.title || "这一期"), (s ? s.name || "" : "") + " · " + dayOf(e.ts), () => onEp(e.id, 0), { "data-wk": "radiofavrow" }), () => flipFav("eps", e.id), e.id); }) : h("div", { style: { padding: "50px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog } }, "正在播那一页右上的星点一下，这一期就收进来"))
+        : tab === "segs" ? (segs.length ? segs.map(({ e, i, x }) => withX(row(e.id + i, kindIcon(x.kind, 18), x.kind === "song" ? (x.song ? x.song.title : (x.want || {}).title || "") : tx(String(x.text || "").replace(/\n?——\n?/, " ")), (x.kind === "call" ? "来电 · " + (x.from || "") : x.kind === "letter" ? "来信 · " + (x.from || "") : x.who || "") + " · " + (e.title || ""), () => onEp(e.id, i), { "data-wk": "radiofavrow" }), () => flipFav("segs", e.id + "|" + x.id), e.id + i)) : h("div", { style: { padding: "50px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog } }, "节目单里每一段右边的星点一下，那一段就收进来；点开从那一段听"))
         : h(React.Fragment, null,
           songs.length && props.playQueue ? h("button", { "data-wk": "radioplaysongs", onClick: () => props.playQueue(songs.map(x => x.song)), className: "active:opacity-70", style: { marginTop: 14, minHeight: 40, padding: "0 18px", borderRadius: 999, background: RT.amber, color: "#fff", fontFamily: F_BODY, fontSize: fs(13.5), display: "flex", alignItems: "center", gap: 6 } }, IcPlay(16), "全部放") : null,
-          songs.length ? songs.map(({ song, ep, i }) => row(song.id, IcNote(18), song.title + (song.artist ? " · " + song.artist : ""), "《" + (ep.title || "") + "》里放的", () => props.playSong && props.playSong(song), { "data-wk": "radiofavrow" }))
+          songs.length ? songs.map(({ song, ep, i }) => withX(row(song.id, IcNote(18), song.title + (song.artist ? " · " + song.artist : ""), "《" + (ep.title || "") + "》里放的", () => props.playSong && props.playSong(song), { "data-wk": "radiofavrow" }), () => unSong(song.id), song.id))
             : h("div", { style: { padding: "50px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: RT.fog } }, "电台放过的歌会自己记在这儿"))));
   }
 
@@ -720,6 +729,9 @@
   function ShowPage({ show, chars, charOf, props, eps, onEp, autoGo }) {
     const [sureDel, setSureDel] = useState("");
     const [mail, setMail] = useState("");
+    // 拿哪张面具写信：空＝她本人
+    const masks = (() => { try { return (typeof loadJSON === "function" ? loadJSON("x_masks", []) : []).filter(m => m && m.id && S(m.name)); } catch (e) { return []; } })();
+    const [mailMask, setMailMask] = useState("");
     const [busy, setBusy] = useState(false), [drawing, setDrawing] = useState(false), [mode, setMode] = useState("normal"), [req, setReq] = useState({ title: "", artist: "" }), [visit, setVisit] = useState({ showId: "", how: "guest" });
     const priv = mode === "private";
     const others = (load().shows || []).filter(x => x.id !== show.id && (x.hosts || []).some(id => charOf(id)));
@@ -731,7 +743,8 @@
       const vs = mode === "visit" ? others.find(x => x.id === visit.showId) : null;
       if (mode === "request" && !S(req.title)) { setBusy(false); props.toast && props.toast("先写点哪首歌"); return; }
       if (mode === "visit" && !vs) { setBusy(false); props.toast && props.toast("先挑一档节目来串门"); return; }
-      const extra = { private: priv, mail: m ? [{ text: m }] : [], prevTitles: eps.filter(e => e.status === "done").slice(0, 5).map(e => e.title),
+      const mk = masks.find(x => x.id === mailMask);
+      const extra = { private: priv, mail: m ? [Object.assign({ text: m }, mk ? { mask: { name: S(mk.name), persona: S(mk.persona) } } : {})] : [], prevTitles: eps.filter(e => e.status === "done").slice(0, 5).map(e => e.title),
         request: mode === "request" ? { title: S(req.title), artist: S(req.artist), note: m } : null,
         visit: vs ? { showId: vs.id, name: vs.name || "", how: visit.how, ids: (vs.hosts || []).filter(id => charOf(id)) } : null };
       if (mode === "request") extra.mail = [];
@@ -778,6 +791,10 @@
             h(Tile, { show: o, charOf, size: 76 }), h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: RT.ink, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, o.name || "无名电台")))),
         others.length ? h("div", { className: "flex", style: { gap: 8, marginTop: 8 } }, [["guest", "来当嘉宾"], ["call", "打电话进来"]].map(([k, zh]) => h("button", { key: k, "data-wk": "radiovisithow", onClick: () => setVisit(Object.assign({}, visit, { how: k })),
           style: { padding: "6px 2px", fontFamily: F_BODY, fontSize: fs(13), color: visit.how === k ? RT.ink : RT.fog, borderBottom: "2px solid " + (visit.how === k ? c1 : "transparent") } }, zh))) : null) : null,
+      masks.length && mode !== "request" ? h("div", { "data-wk": "radiomailas", className: "flex overflow-x-auto", style: { gap: 6, marginTop: 12, alignItems: "center" } },
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog, flexShrink: 0 } }, "用谁的身份写"),
+        [{ id: "", name: "我" }].concat(masks).map(m => h("button", { key: m.id || "me", "data-on": mailMask === m.id ? "1" : "0", onClick: () => setMailMask(m.id),
+          style: { flexShrink: 0, minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (mailMask === m.id ? c1 : RT.line), background: mailMask === m.id ? c1 : "transparent", color: mailMask === m.id ? "#fff" : RT.ink, fontFamily: F_BODY, fontSize: fs(12.5) } }, m.name))) : null,
       h("textarea", { "data-wk": "radiomail", value: mail, rows: 2, onChange: e => { setMail(e.target.value.slice(0, 600)); if (typeof fitTextarea === "function") fitTextarea(e.target, 200); }, placeholder: priv ? "想听什么、想让 TA 聊什么（可空）" : mode === "request" ? "想对 TA 说点什么，跟这首歌一起（可空）" : "给下一期投封信：点歌、问个问题、吐个槽（可空）",
         style: { width: "100%", marginTop: 12, padding: "8px 0", border: 0, borderBottom: "1px solid " + RT.line, borderRadius: 0, background: "transparent", color: RT.ink, fontFamily: F_BODY, fontSize: fs(14), lineHeight: 1.7, resize: "none", outline: "none" } }),
       h("button", { "data-wk": "radiorec", onClick: go, disabled: busy || !hs.length, className: "w-full active:opacity-70 disabled:opacity-50",
