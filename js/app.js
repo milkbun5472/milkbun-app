@@ -20137,8 +20137,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     try {
       const st = statesRef.current[char.id] || {};
       const tx = card.text;
-      const what = card.rarity === "R" ? [tx.narration, tx.thought ? "（他心里：" + tx.thought + "）" : ""].join("")
-        : card.rarity === "SSR" ? (tx.highlight || tx.line || "") : (tx.open || tx.line || "");
+      // 画哪一刻：哪一栏空着就往下找（她 2026-12-09「卡面描述很容易空」：模型漏写了那一栏、分镜也没写，画图那头只剩一个卡名）
+      const _sec = (tx.sections || []).map(x => (x && (x.beats || []).map(b => b && b.text || "").join("")) || "").join("").slice(0, 300);
+      const _what0 = card.rarity === "R" ? [tx.narration || (tx.before || {}).narration || (tx.after || {}).narration || tx.real || "", tx.thought ? "（他心里：" + tx.thought + "）" : ""].join("")
+        : card.rarity === "SSR" ? (tx.highlight || tx.line || _sec) : (tx.open || tx.line || tx.rest || tx.sequel || "");
+      const what = String(_what0 || "").trim() || String(tx.gist || "").trim() || String(tx.shot || "").trim();
       // 满级的第二张（alt）：画剧情结局那一刻，不是第一张那一刻；mode=duo 是你们俩
       // 画哪个结局：所有结局里随机挑一个，看没看过、隐不隐藏都算（她 2026-12-04「不要给我挑，随机选一个」「没看过也要算」）。
       //   结局的认法跟卡页路线图同一个（end 或 hidden）；整段送，长的留结尾那 1200 字（原来只截第一个结局的最后 300）
