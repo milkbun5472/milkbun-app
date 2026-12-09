@@ -13087,6 +13087,8 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
   const setGif = setKind === "gif";
   // 打字联想（她 2026-11-04）：输入框里打字时底下冒一排对得上名字的表情包。默认开，关了存 x_emoteSuggestOff
   const [sugOn, setSugOn] = useState(() => !loadJSON("x_emoteSuggestOff", false));
+  // TA 看图还是看字（她 2026-12-09）：聊天、群聊、朋友圈里她发的表情包，开了就把图送给 TA 看；默认只给「[表情] 关键词」
+  const [seeImg, setSeeImg] = useState(() => !!loadJSON("x_emoteSeeImg", false));
   const t = useTheme();
   const list = packs || [];
   const [moveCopy, setMoveCopy] = useState(false);
@@ -13161,6 +13163,11 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "打字时联想表情包"),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, "聊天里打的字对得上某张表情包的名字，输入框上面冒出一排，点一下就发")),
         h(Toggle, { on: sugOn, wk: "emosuggesttoggle", onChange: v => { const on = typeof v === "boolean" ? v : !sugOn; setSugOn(on); saveJSON("x_emoteSuggestOff", !on); } })),
+      h("div", { "data-wk": "emoseeimgrow", className: "flex items-center justify-between", style: { marginTop: 14, gap: 12 } },
+        h("div", { className: "min-w-0" },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "让 TA 看见表情包的图"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, seeImg ? "聊天、群聊、朋友圈里你发的表情包，TA 看得到那张图" : "关着时 TA 只看到表情包的名字，不看图，也省一点读图的用量")),
+        h(Toggle, { on: seeImg, wk: "emoseeimgtoggle", onChange: v => { const on = typeof v === "boolean" ? v : !seeImg; setSeeImg(on); saveJSON("x_emoteSeeImg", on); } })),
       // 让 TA 出一套自己的表情包（她 2026-10-13）：挑人 → 一次生图九张，存进「TA 的表情」那一组
       onMakeSet ? h("div", { "data-wk": "emomakeset", style: { marginTop: 14 } },
         h("button", { onClick: () => setSetPick(v => !v), disabled: !!setBusy, className: "w-full active:opacity-70 disabled:opacity-50",

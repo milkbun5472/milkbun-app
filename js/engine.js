@@ -9300,11 +9300,15 @@ function herImageRefsOf(m) {
     if (m.kind === "selfie" && (m.imageRef || m.imgKey)) out.push(m.imageRef || m.imgKey);
     else if ((m.kind === "ask" || m.goodsImg || m.storyImg || m.kind === "takeout") && m.imageRef) out.push(m.imageRef);
     else if (m.kind === "stampshare" && m.stamp && m.stamp.face) out.push(m.stamp.face);
+    else if (m.kind === "emote" && m.url && emoteSeeImg()) out.push(m.url);
   }
   if (!his && m.kind === "poll" && m.ask && m.ask.imageRef) out.push(m.ask.imageRef);
   return out;
 }
 if (typeof window !== "undefined") window.herImageRefsOf = herImageRefsOf;
+// 她发的表情包，TA 看图还是看字（她 2026-12-09，表情包页的开关，默认看字）：开了就把那张图跟聊天发图一样送过去，「[表情] 关键词」那行字照留
+function emoteSeeImg() { try { return typeof loadJSON === "function" && !!loadJSON("x_emoteSeeImg", false); } catch (e) { return false; } }
+if (typeof window !== "undefined") window.emoteSeeImg = emoteSeeImg;
 function freshImageRefs(list, refsOf, isReply, cap) {
   const max = cap || FRESH_IMG_CAP, fresh = [];
   for (let i = list.length - 1; i >= 0; i--) {
@@ -9333,6 +9337,8 @@ async function imageRefToDataUrl(ref) {
       if (blob) return await blobToDataUrl(blob);
       console.warn("[img] vault miss after retries:", r); return null;
     }
+    // 网上的表情包链接：取得到就送，跨域取不到就只剩那行字
+    if (/^https?:\/\//i.test(r)) { const res = await fetch(r); if (!res.ok) return null; const blob = await res.blob(); return /^image\//.test(blob.type || "") ? await blobToDataUrl(blob) : null; }
     if (typeof idbImgGet === "function") { const blob = await idbImgGet(r); return blob ? await blobToDataUrl(blob) : null; }
   } catch (e) { console.warn("[img] expand failed:", r, e); }
   return null;
