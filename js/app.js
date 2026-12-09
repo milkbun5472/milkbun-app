@@ -15091,8 +15091,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             : m.kind === "file" ? "【" + uName + "发来一个文件「" + (m.name || "文件") + "」（" + (m.chars || 0) + " 字" + (m.cut ? "，下面只有前 " + String((m.text || "").length) + " 字" : "") + "）。下面是文件里的原文，不是 Ta 打给你的话；读了再接，读到什么说什么，不用逐段复述】\n" + (m.text || "")
             : m.kind === "namecard" ? "【" + uName + "把「" + (m.cardName || "某人") + "」的名片推给了你" + (m.cardTag ? "（名片上写着：" + m.cardTag + "）" : "")
               + "——像微信里「推荐给朋友」。认不认识这个人、想不想加、会不会好奇或者吃醋，照你自己的人设和你俩的关系来；你们之间本来有什么交集，就照那层交集说】"
-            : m.kind === "pat" && m.patSelf ? "【对方（之前）用微信「拍一拍」拍了拍【她自己】，不是拍你（屏幕上那一行：「" + String(m.content || "").replace(/^你/, uName + " ") + "」）（自己逗自己的小动作，不是一句话）——看见了要不要接、怎么接，照你的人设和当下心情】"
-            : m.kind === "pat" ? "【对方（之前）用微信「拍一拍」戳了你一下（屏幕上那一行：「" + String(m.content || "").replace(/^你/, uName + " ") + "」）（隔着屏幕逗你/求关注的小动作，不是一句话）——要不要理会、要不要提起，【完全看你的人设和当下心情】：爱闹/在意 Ta 的可以回拍、调侃、明知故问「戳我干嘛」；高冷、正忙、没在意的完全可以当没看见、根本不提也行。有反应就反应，自然就好】"
+            : m.kind === "pat" && m.patSelf ? "【对方（之前）用微信「拍一拍」拍了拍【她自己】，不是拍你（屏幕上那一行：「" + aiNames(m.content || "").replace(/^你/, uName + " ") + "」）（自己逗自己的小动作，不是一句话）——看见了要不要接、怎么接，照你的人设和当下心情】"
+            : m.kind === "pat" ? "【对方（之前）用微信「拍一拍」戳了你一下（屏幕上那一行：「" + aiNames(m.content || "").replace(/^你/, uName + " ") + "」）（隔着屏幕逗你/求关注的小动作，不是一句话）——要不要理会、要不要提起，【完全看你的人设和当下心情】：爱闹/在意 Ta 的可以回拍、调侃、明知故问「戳我干嘛」；高冷、正忙、没在意的完全可以当没看见、根本不提也行。有反应就反应，自然就好】"
             : qpfx + m.content) + (roomClockOn ? vAnchor(m.content, m.ts, charId) : "")
             + (m.theirStick && (m.theirStick.emoji || m.theirStick.keyword) ? "\n【你往她这句上贴过一个 " + (m.theirStick.emoji || "表情包「" + m.theirStick.keyword + "」") + "；这是你做过的、真实发生过的事，不是谁说的话】" : "");
           // 合并连发的多条用户消息，兼容 Anthropic 等不允许连续同角色的接口
@@ -26206,7 +26206,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 一行群聊记录 + 贴在它上面的表情（群聊、群通话共用这一份）
   // 旁白那一条在群上下文里怎么称呼：她在旁白模式「我的动作」那一档写的，标成她的动作（她 2026-10-31）
   const narrTag = m => m && m.who === "me" ? "【" + userName(profile) + "的动作，不是说出口的话】" : "【旁白】";
-  const groupHistLineStk = m => { const b = groupHistLine(m); return b && String(b).trim() ? b + groupStickNote(m) : b; };
+  // 代码写进记录的那几种灰字（拍一拍、红包、系统行、悄悄话的抬头）用的是她屏幕上的备注；屏幕上照旧显示备注，
+  //   递给模型那一份把备注换回本名（她 2026-12-09：「不能只改模型看到的，显示的还是备注吗」）。谁说出口的话一个字不动——她可能就是那么叫的
+  const aiNames = text => {
+    let t = String(text == null ? "" : text);
+    (characters || []).forEach(c => { const r = String((c && c.remark) || "").trim(), n = String((c && c.name) || "").trim();
+      if (r.length >= 2 && n && r !== n && t.indexOf(r) >= 0) t = t.split(r).join(n); });
+    return t;
+  };
+  const AI_NAME_KINDS = { pat: 1, redpacket: 1, transfer: 1, datememory: 1, patsig: 1 };
+  const groupHistLineStk = m => { let b = groupHistLine(m); if (b && m && (AI_NAME_KINDS[m.kind] || m.role === "system" || m.whisper)) b = aiNames(b); return b && String(b).trim() ? b + groupStickNote(m) : b; };
   const groupHistLine = m => m.kind === "pat" && m.role === "assistant"
     ? "【" + (m.senderName || "某人") + " 用「拍一拍」戳了 " + (m.patToName || "某人") + " 一下（隔着屏幕的小动作，不是一句话）】"
     : m.kind === "pat" && m.patSelf

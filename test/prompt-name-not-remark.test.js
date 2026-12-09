@@ -9,3 +9,11 @@ has(/return c\.id\+" · "\+c\.name\+"\\n"/);                    // 小店里的�
 has(/return c \? c\.name : null; \}\)\.filter\(Boolean\)\.concat\(\[uName\]\)/);   // 主动往群里说话时群里有谁
 has(/people: people\.filter\(Boolean\)\.map\(c => \(\{ id: c\.id, name: c\.name, sets:/);   // 线下穿什么
 console.log("ok");
+// 屏幕上的灰字照旧是备注，喂给模型那一份换回本名；说出口的话不动
+const helper = s.match(/  const aiNames = text => \{[\s\S]*?\n  \};\n/)[0];
+const aiNames = new Function("characters", helper + "return aiNames;")([{ name: "沈屿白", remark: "老公" }, { name: "顾暮", remark: "顾" }]);
+assert.strictEqual(aiNames("你拍了拍 老公"), "你拍了拍 沈屿白");
+assert.strictEqual(aiNames("顾暮说"), "顾暮说", "一个字的备注不换（会误伤）");
+assert.ok(/if \(b && m && \(AI_NAME_KINDS\[m\.kind\] \|\| m\.role === "system" \|\| m\.whisper\)\) b = aiNames\(b\);/.test(s), "只换代码写的灰字");
+assert.ok(/戳了你一下（屏幕上那一行：「" \+ aiNames\(m\.content \|\| ""\)/.test(s));
+console.log("ok2");
