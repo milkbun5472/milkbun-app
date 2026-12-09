@@ -912,7 +912,7 @@ function App() {
   const musicProvider = listen.musicProvider === "netease" || (!listen.musicProvider && neteaseApi) ? "netease" : "gd";
   const musicReady = musicProvider === "gd" || !!neteaseApi;
   // 朋友圈分享的那首歌（她 2026-11-14「朋友圈分享音乐」）：写给模型看的那半句，几处读朋友圈的都用这一份
-  const momMusicLine = m => (m && m.emote && m.emote.url ? "（配了一个表情包" + (m.emote.keyword ? "「" + m.emote.keyword + "」" : "") + "）" : "") + (m && m.location ? "（定位：" + m.location + "）" : "") + (m && m.music && m.music.title ? "（分享了一首歌：《" + m.music.title + "》" + (m.music.artist ? " " + m.music.artist : "") + "）" : "")
+  const momMusicLine = m => (m && m.emote && m.emote.url ? "（配了一个表情包" + (m.emote.keyword ? "「" + m.emote.keyword + "」" : "") + (typeof emoteSeeImg === "function" && emoteSeeImg() ? "，图随这条附上了：是包里一张现成的表情包，跟转发来的一样，不是拍的照、画的画" : "") + "）" : "") + (m && m.location ? "（定位：" + m.location + "）" : "") + (m && m.music && m.music.title ? "（分享了一首歌：《" + m.music.title + "》" + (m.music.artist ? " " + m.music.artist : "") + "）" : "")
     // 挂着的照影结果卡（她 2026-11-18 改成先挂卡、话自己写，正文可能是空的）：卡上写的是什么也得让看的人知道
     + (m && m.zy && m.zy.title ? "（挂了一张照影小测的结果卡：「" + m.zy.testName + "」" + (m.zy.who && m.zy.who !== "我" ? "，是给" + m.zy.who + "测的" : "") + "，结果「" + m.zy.title + "」" + (m.zy.line && m.zy.line !== m.zy.title ? "——" + m.zy.line : "") + "）" : "")
     + (m && m.chatShot && (m.chatShot.lines || []).length ? "（配了一张跟" + m.chatShot.with + "的聊天记录截图：" + m.chatShot.lines.map(x => x.name + "：" + x.text).join(" / ") + "）" : "")
