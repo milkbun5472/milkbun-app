@@ -11,3 +11,8 @@ console.log("ok");
 assert.ok(/const what = String\(_what0 \|\| ""\)\.trim\(\) \|\| String\(tx\.gist \|\| ""\)\.trim\(\) \|\| String\(tx\.shot \|\| ""\)\.trim\(\);/.test(s));
 assert.ok(/\(tx\.open \|\| tx\.line \|\| tx\.rest \|\| tx\.sequel \|\| ""\)/.test(s));
 console.log("ok2");
+// 每张都要有 shot：格式里排在名字后面；写完没写的补一枪（她 2026-12-09「我就是要它每次返回描述」）
+assert.ok(/\{\\"name\\":\\"\\",\\"shot\\":\\"\\",\\"narration\\"/.test(s) && /\{\\"name\\":\\"\\",\\"shot\\":\\"\\",\\"line\\"/.test(s), "R、SR 的格式里 shot 排第二");
+assert.ok(/const stampFillShots = async \(char, ids\) =>/.test(s));
+assert.ok(/await stampFillShots\(char, list\.map\(c => c\.id\)\);/.test(s) && /await stampFillShots\(char, \[c\.id\]\);/.test(s), "批量和 SSR 两处都补");
+console.log("ok3");

@@ -19881,6 +19881,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const cards = String(raw || "").split(/(?=\{\s*"name"\s*:)/).slice(1).map(one);
     return cards.some(Boolean) ? { cards } : null;
   };
+  // 每张都要有 shot（她 2026-12-09「我就是要它每次返回描述」）：写完一查，没写 shot 的那几张再补一枪，只要 shot。
+  //   批量写卡、SSR 两处都过这一道；都写了就不多花一次
+  const stampFillShots = async (char, ids) => {
+    const cs = (StampsCoreSafe().cards || []).filter(c => (ids || []).includes(c.id) && c.text && c.text.name && !String(c.text.shot || "").trim());
+    if (!cs.length) return;
+    const body = c => { const t = c.text || {}; return [t.gist, t.narration, t.open, t.line, t.highlight, t.thought].filter(x => x && String(x).trim()).map(x => String(x).replace(/\s+/g, " ")).join("｜").slice(0, 400); };
+    try {
+      const d = await stampRun(char, cs, { ...LONG_WRITE, salvage: stampLooseJSON, logFrom: "邮票册·补分镜",
+        instruction: "下面这几张印着你的邮票卡已经写好了，就差每张的 shot（卡面画什么）。照卡上写的那一刻给每张写一段 shot，别的都不改。" + stampShotSpecFor(cs[0])
+          + "\n" + cs.map((c, i) => "第 " + (i + 1) + " 张「" + c.text.name + "」：" + body(c)).join("\n"),
+        schemaHint: "{\"shots\":[{\"i\":1,\"shot\":\"\"}]}" });
+      const arr = Array.isArray(d && d.shots) ? d.shots : [];
+      cs.forEach((c, k) => { const x = arr.find(y => y && Number(y.i) === k + 1) || arr[k]; const sh = String((x && x.shot) || "").trim();
+        if (sh) stampSaveCard(c.id, c0 => ({ ...c0, text: { ...(c0.text || {}), shot: sh } })); });
+    } catch (e) {}
+  };
   const stampWriteSmall = async (char, list) => {
     list.forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: false, err: "" }));
     try {
@@ -19898,8 +19914,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           // 人称跟 SSR 剧情一样（她 2026-10-28：R 卡里写成了「你调完色，碰了碰她的下颌」）：卡是写给她读的
           + stampPov(char, "\n人称：卡上叙述的那几栏是写给她读的（每一栏还是照格式写成一段字），叙述里你是「他」、她是「你」，比如「他调完色，碰了碰你的下颌」；thought、real、hidden、line、back、his 是你自己心里或嘴上的话，用「我」。"),
         // 格式样例里不放 (R)/(SR) 这种占位：模型会照抄进正文。R、SR 各给一份，按这几张里有哪几种拼
-        schemaHint: "{\"cards\":[" + [list.some(c => c.rarity === "R") ? "{\"name\":\"\",\"narration\":\"\",\"thought\":\"\",\"before\":{\"narration\":\"\",\"thought\":\"\"},\"after\":{\"narration\":\"\",\"thought\":\"\"},\"real\":\"\",\"sound\":\"\",\"back\":\"\",\"gist\":\"\",\"shot\":\"\"}" : "",
-          list.some(c => c.rarity === "SR") ? "{\"name\":\"\",\"line\":\"\",\"open\":\"\",\"rest\":\"\",\"sequel\":\"\",\"hidden\":\"\",\"his\":\"\",\"keepsake\":{\"name\":\"\",\"desc\":\"\"},\"gist\":\"\",\"shot\":\"\"}" : ""].filter(Boolean).join(",") + "]}（按上面的顺序一张一个对象：R 卡用第一种的栏，SR 卡用第二种的栏）",
+        schemaHint: "{\"cards\":[" + [list.some(c => c.rarity === "R") ? "{\"name\":\"\",\"shot\":\"\",\"narration\":\"\",\"thought\":\"\",\"before\":{\"narration\":\"\",\"thought\":\"\"},\"after\":{\"narration\":\"\",\"thought\":\"\"},\"real\":\"\",\"sound\":\"\",\"back\":\"\",\"gist\":\"\"}" : "",
+          list.some(c => c.rarity === "SR") ? "{\"name\":\"\",\"shot\":\"\",\"line\":\"\",\"open\":\"\",\"rest\":\"\",\"sequel\":\"\",\"hidden\":\"\",\"his\":\"\",\"keepsake\":{\"name\":\"\",\"desc\":\"\"},\"gist\":\"\"}" : ""].filter(Boolean).join(",") + "]}（按上面的顺序一张一个对象：R 卡用第一种的栏，SR 卡用第二种的栏）",
       });
       const arr = Array.isArray(d && d.cards) ? d.cards : [];
       const seen = [];
@@ -19913,6 +19929,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         else if (x && x.name) { seen.push(String(x.name).trim()); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(x, c.rarity) }); }
         else stampSaveCard(c.id, { writing: false, err: "这一张没写出来，点一下重写" });
       });
+      await stampFillShots(char, list.map(c => c.id));
     } catch (e) { list.forEach(c => stampSaveCard(c.id, { writing: false, err: "没写出来：" + String(e && e.message || e).slice(0, 60) })); }
   };
   const stampWriteSSR = async (char, c) => {
@@ -19967,6 +19984,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         secs = secs.concat(add);
       }
       stampSaveCard(c.id, { writing: false, err: "", text: { name: d.name, line: d.line || "", highlight: d.highlight || "", gist: d.gist || "", allEndsLine: d.allEndsLine || "", shot: d.shot || "", sections: secs } });
+      await stampFillShots(char, [c.id]);
     } catch (e) { stampSaveCard(c.id, { writing: false, err: "没写出来：" + String(e && e.message || e).slice(0, 60) }); }
   };
   // 画卡面：竖版，只画他一个人；分镜照写卡时那份。alt＝SSR 满级的第二张（第二批再接双人）
