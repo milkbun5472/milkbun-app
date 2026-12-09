@@ -11,5 +11,10 @@ assert.strictEqual(ex(fic, null, 100).text, "三章正文");
 assert.strictEqual(ex({ body: "短篇" }, 0, 100).text, "短篇");
 assert.ok(!/\(\(fic\.chapters \|\| \[\]\)\[0\] \|\| \{\}\)\.content/.test(s), "书评、回评都不许再钉死第一章");
 const ui = fs.readFileSync(__dirname + "/../js/fanfic.js", "utf8");
-assert.ok(/genReviews\([^\n]*, chapIdx\)/.test(ui) && /genReplyToUser\([^\n]*ctx, chapIdx\)/.test(ui));
+assert.ok(/genReviews\([^\n]*, chapIdx\)/.test(ui) && /genReplyToUser\([^\n]*ctx, chapIdx(, props\.characters)?\)/.test(ui));
 console.log("ok");
+// tag 上的人是谁递给读者和作者（她 2026-12-09：角色有两个名字被说打错 tag，设定安到别人头上）
+assert.ok(/function cpWhoBlock\(fic, characters\)/.test(s) && /"）。" \+ cpLine \+ cpWho \+/.test(s));
+assert.ok(/threadCtx \+ "\\n" : ""\) \+ cpWhoBlock\(fic, characters\) \+/.test(s));
+assert.ok(/genReplyToUser\([^\n]*ctx, chapIdx, props\.characters\)/.test(ui));
+console.log("ok2");
