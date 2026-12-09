@@ -3,10 +3,10 @@
 const fs = require("fs"), assert = require("assert");
 const s = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
 const has = re => assert.ok(re.test(s), String(re));
-has(/"「" \+ x\.c\.name \+ "」对她说："/);                     // 她跟别人聊了什么（otherScenes）
-has(/const nm = o\.name;\s*\n\s*return "· " \+ nm/);            // 熟人此刻在干嘛
+has(/"「" \+ aiNameFor\(x\.c, viewerId\) \+ "」对她说："/);                     // 她跟别人聊了什么（otherScenes）
+has(/const nm = aiNameFor\(o, char\.id\);\s*\n\s*return "· " \+ nm/);            // 熟人此刻在干嘛
 has(/return c\.id\+" · "\+c\.name\+"\\n"/);                    // 小店里的几个人
-has(/return c \? c\.name : null; \}\)\.filter\(Boolean\)\.concat\(\[uName\]\)/);   // 主动往群里说话时群里有谁
+has(/return c \? aiNameFor\(c, char\.id\) : null; \}\)\.filter\(Boolean\)\.concat\(\[uName\]\)/);   // 主动往群里说话时群里有谁
 has(/people: people\.filter\(Boolean\)\.map\(c => \(\{ id: c\.id, name: c\.name, sets:/);   // 线下穿什么
 console.log("ok");
 // 屏幕上的灰字照旧是备注，喂给模型那一份换回本名；说出口的话不动
@@ -17,3 +17,14 @@ assert.strictEqual(aiNames("顾暮说"), "顾暮说", "一个字的备注不换�
 assert.ok(/if \(b && m && \(AI_NAME_KINDS\[m\.kind\] \|\| m\.role === "system" \|\| m\.whisper\)\) b = aiNames\(b\);/.test(s), "只换代码写的灰字");
 assert.ok(/戳了你一下（屏幕上那一行：「" \+ aiNames\(m\.content \|\| ""\)/.test(s));
 console.log("ok2");
+// 同名的两个角色：读的人自己也叫这名就说「跟你同名的另一个人」，不然按第几位分（她 2026-12-09）
+const fn = new Function("characters", s.match(/  const aiNameFor = \(c, viewerId\) => \{[\s\S]*?\n  \};\n/)[0] + "return aiNameFor;");
+const cs = [{ id: "a", name: "沈屿白" }, { id: "b", name: "沈屿白" }, { id: "c", name: "顾暮" }], f = fn(cs);
+assert.strictEqual(f(cs[1], "a"), "沈屿白（跟你同名的另一个人，不是你）");
+assert.strictEqual(f(cs[0], "a"), "沈屿白");
+assert.strictEqual(f(cs[1], "c"), "沈屿白（同名的第 2 位）");
+assert.strictEqual(f(cs[2], "a"), "顾暮");
+console.log("ok3");
+// 论坛：同名的几位在名单上带「第 N 位」，认回来按第几位挑
+assert.ok(/"「" \+ c\.name \+ forumDupTag\(c\) \+ "」（"/.test(s) && /const dm = \/\^\(\.\+\?\)\[（\(\]第\\s\*\(\\d\+\)\\s\*位\[）\)\]\$\/\.exec\(n\);/.test(s));
+console.log("ok4");

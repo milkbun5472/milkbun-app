@@ -6087,7 +6087,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const lines = (characters || []).filter(o => o && o.id !== char.id && !o.isGroup && relSeeNowOn(char.id, o.id)).map(o => {
         const b = schedNowBriefFor(o);
         const rel = (rels[char.id + "->" + o.id] || rels[o.id + "->" + char.id] || {}).label || "";
-        const nm = o.name;
+        const nm = aiNameFor(o, char.id);
         return "· " + nm + (rel ? "（" + String(rel).slice(0, 12) + "）" : "") + "：" + (b ? [b.time, b.title, b.location ? "在" + b.location : ""].filter(Boolean).join(" ") : "日程上这会儿没写着在干嘛");
       });
       return lines.length ? "\n【身边的人此刻在干嘛·日程上写着的】你知道的就这么多，具体在想什么、跟谁说了什么不知道：\n" + lines.join("\n") : "";
@@ -12417,7 +12417,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const hideSet = new Set((hideIds || []).map(String).concat([...maskSet])), shownId = id => !hideSet.has(String(id));
     const maskNames = (characters || []).filter(x => maskSet.has(String(x.id))).flatMap(x => [x.name, x.remark]).filter(Boolean);
     const maskTrace = txt => maskNames.some(n => String(txt || "").includes(n));
-    const nameOf = id => { const c = (characters || []).find(x => x.id === id); return c ? c.name : ""; };
+    const nameOf = id => { const c = (characters || []).find(x => x.id === id); return c ? aiNameFor(c, viewerId) : ""; };
     // 是男是女（她 2026-10-17：「他好像不知道联系人性别」）：只看名字和备注猜不出来，照角色卡上的那一个字标给他
     const sexOf = c => { try { const p = window.CharacterPronoun && window.CharacterPronoun.ta ? window.CharacterPronoun.ta(c) : ""; return p === "他" ? "男" : p === "她" ? "女" : ""; } catch (e) { return ""; } };
     const tagOf = c => { const x = sexOf(c); return x ? "（" + x + "）" : ""; };
@@ -12469,11 +12469,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   从哪天聊起、一共多少条，再从早先、中间、最近各抽几句，每段标上日子
       // 拿她手机冒她名发的那几句（peekBy）不是她说的（群友 2026-10-22：「第二次查手机他就说我这个回复怎么怎么样」）
       const userSays = m => m.peekBy ? (String(m.peekBy) === String(viewerId) ? "你上回拿她手机冒她名发的：" : "「" + nameOf(m.peekBy) + "」拿她手机冒她名发的：") : "她：";
-      const line = (x, m) => "  " + (m.role === "user" ? userSays(m) : "「" + x.c.name + "」对她说：") + cut(m.content, 70);
+      const line = (x, m) => "  " + (m.role === "user" ? userSays(m) : "「" + aiNameFor(x.c, viewerId) + "」对她说：") + cut(m.content, 70);
       // 只给翻得到的那一截：录像里聊天是从最新那条往上翻几屏，早先的话屏幕上根本看不到，
       //   心声念的是一个月前那句，画面却停在昨天（她 2026-10-02：「他的心声说的是很久以前的聊天吧，跟屏幕对不上」）
       const arc = x => {
-        const ms = x.ms, n = ms.length, nm = x.c.name;
+        const ms = x.ms, n = ms.length, nm = aiNameFor(x.c, viewerId);
         const pw = peekWindow(viewerId, "c:" + x.c.id, nm, ms, 16);
         const head = "她（" + uN + "）和「" + nm + "」" + tagOf(x.c) + "的聊天（" + md(ms[0].ts) + "聊起，一共 " + n + " 条；这回翻得到的是" + md(pw.win[0].ts) + "起的这一截）：";
         return head + (x.cold ? "（这段已经 " + x.cold + " 天没动静了——以前聊得挺多，后来断了）" : "") + (pw.note ? "\n（" + pw.note + "）" : "") + "\n" + pw.win.map(m => line(x, m)).join("\n");
@@ -12559,7 +12559,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         (offlinesRef.current[c.id] || loadJSON("x_offline:" + c.id, []) || []).filter(s => s && (s.msgs || []).length).map(s => ({ c, s, ts: s.startTs || ((s.msgs || [])[0] || {}).ts || 0 })))
         .sort((a, b) => b.ts - a.ts).slice(0, 4);
       const one = x => {
-        const nm = x.c.name, ms = (x.s.msgs || []).filter(m => m && m.content && !isOocMsg(m));
+        const nm = aiNameFor(x.c, viewerId), ms = (x.s.msgs || []).filter(m => m && m.content && !isOocMsg(m));
         const scene = (ms.find(m => m.role === "narration") || {}).content || "";
         const tail = ms.filter(m => m.role !== "narration").slice(-4).map(m => "  " + (m.role === "user" ? "她" : "「" + nm + "」") + "：" + cut(m.content, 50)).join("\n");
         const m = dur(x.s);
@@ -14510,7 +14510,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   原来只给最近有动静的那一个，TA 没得选。现在按最近排、最多六个连成员一起列出来，toGroupWhere 填群名；不填就是排第一的那个
       const _gCands = _myGroups.slice().sort((a, b) => _gLast(b) - _gLast(a)).slice(0, 6);
       const toGroupTarget = _gCands[0] || null;
-      const _gWho = g => (g.memberIds || []).filter(id => id !== char.id).map(id => { const c = (characters || []).find(x => x && x.id === id); return c ? c.name : null; }).filter(Boolean).concat([uName]).join("、");
+      const _gWho = g => (g.memberIds || []).filter(id => id !== char.id).map(id => { const c = (characters || []).find(x => x && x.id === id); return c ? aiNameFor(c, char.id) : null; }).filter(Boolean).concat([uName]).join("、");
       const TOGROUP_ODDS = 1 / 3;
       if (toGroupTarget) {
         openCaps.push("toGroup"); if (_gCands.length > 1) openCaps.push("toGroupWhere");
@@ -26214,6 +26214,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (r.length >= 2 && n && r !== n && t.indexOf(r) >= 0) t = t.split(r).join(n); });
     return t;
   };
+  // 递给模型的「别人」的名字（她 2026-12-09「有俩同名的角色没设互相认识，理论上不会串设定吧」）：本名；有同名的就当面分开——
+  //   读的人自己也叫这个名字，就说是跟你同名的另一个人；不然按第几位分。备注是她屏幕上的，不拿来分
+  const aiNameFor = (c, viewerId) => {
+    if (!c) return "";
+    const same = (characters || []).filter(x => x && x.name === c.name && !x.isGroup);
+    if (same.length < 2 || String(c.id) === String(viewerId)) return c.name;
+    const v = (characters || []).find(x => x && String(x.id) === String(viewerId));
+    if (v && v.name === c.name) return c.name + "（跟你同名的另一个人，不是你）";
+    return c.name + "（同名的第 " + (same.findIndex(x => x.id === c.id) + 1) + " 位）";
+  };
   const AI_NAME_KINDS = { pat: 1, redpacket: 1, transfer: 1, datememory: 1, patsig: 1 };
   const groupHistLineStk = m => { let b = groupHistLine(m); if (b && m && (AI_NAME_KINDS[m.kind] || m.role === "system" || m.whisper)) b = aiNames(b); return b && String(b).trim() ? b + groupStickNote(m) : b; };
   const groupHistLine = m => m.kind === "pat" && m.role === "assistant"
@@ -29527,7 +29537,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   vice versa」）。切到某个世界才按世界分——想让两条线的人别碰面，就切过去逛。
   const forumInWorld = (c, post) => !!c && (forumCurWorld() === "*" || forumThreadWorld(post) === "*" || charWorldOf(c.id) === forumThreadWorld(post));
   // 同 persona1 那条：36 个字只够一个职业标签，楼里的角色就成了那一行的黑话机（她 2026-10-08）
-  const forumCharList = (post, onlyIds) => { const _cs = forumActiveChars().filter(c => (!post || forumInWorld(c, post)) && (!onlyIds || onlyIds.indexOf(c.id) >= 0)); const _b = Math.max(400, Math.min(2000, Math.floor(8000 / Math.max(1, _cs.length)))); return _cs.map(c => { const m = charForumMeta(c); return "「" + c.name + "」（" + String(c.persona || "").replace(/\s+/g, " ").slice(0, _b) + "｜常逛" + m.boardPrefs.join("/") + "｜" + m.participation + "｜回帖：" + m.replyStyle + "｜平时用大号，需要遮一下时习惯用" + (m.identityBias === "alt" ? "固定小号" : "匿名") + "）"; }).join("；"); };
+  const forumCharList = (post, onlyIds) => { const _cs = forumActiveChars().filter(c => (!post || forumInWorld(c, post)) && (!onlyIds || onlyIds.indexOf(c.id) >= 0)); const _b = Math.max(400, Math.min(2000, Math.floor(8000 / Math.max(1, _cs.length)))); return _cs.map(c => { const m = charForumMeta(c); return "「" + c.name + forumDupTag(c) + "」（" + String(c.persona || "").replace(/\s+/g, " ").slice(0, _b) + "｜常逛" + m.boardPrefs.join("/") + "｜" + m.participation + "｜回帖：" + m.replyStyle + "｜平时用大号，需要遮一下时习惯用" + (m.identityBias === "alt" ? "固定小号" : "匿名") + "）"; }).join("；"); };
   const toggleForumChar = charId => setAutoRefreshChar("forum", charId, (forumOffRef.current || []).includes(charId));
   // NPC 主帖不绑定具体角色，用一个「论坛网友」合成 ctx（仍带世界书 + 去人机味总则）
   // 楼层落盘失败不许静默（照 commitEmotePacks 那一处的写法：
@@ -29916,9 +29926,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 模型写的「这条是谁说的」：认本名，也认他的论坛小号（她 2026-12-03 截图：齐周的小号「小狗巡逻日记」回的楼中楼被当成了路过网友）。
   //   认的是小号就照小号的身份落（authorType character_alt），不当成本名说的
+  // 同名的几位在论坛名单上写成「名字（第 N 位）」（她 2026-12-09 同名两个角色）：认回来时按第几位挑，不再一律认成头一个
+  const forumDupTag = c => { const same = (characters || []).filter(x => x && x.name === c.name); return same.length > 1 ? "（第 " + (same.findIndex(x => x.id === c.id) + 1) + " 位）" : ""; };
   const forumCharNamed = (pool, name, post) => {
-    const n = String(name || "").trim(); if (!n) return null;
+    let n = String(name || "").trim(); if (!n) return null;
     const list = (pool || []).filter(c => c && forumInWorld(c, post));
+    const dm = /^(.+?)[（(]第\s*(\d+)\s*位[）)]$/.exec(n);
+    if (dm) { const same = (characters || []).filter(x => x && x.name === dm[1].trim()), pick = same[+dm[2] - 1]; if (pick && list.some(c => c.id === pick.id)) return { c: pick, alt: false }; n = dm[1].trim(); }
     const c1 = list.find(c => c.name === n); if (c1) return { c: c1, alt: false };
     const c2 = list.find(c => { const a = String(charForumMeta(c).altName || "").trim(); return !!a && a === n; });
     return c2 ? { c: c2, alt: true } : null;
