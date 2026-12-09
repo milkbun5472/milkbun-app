@@ -912,7 +912,7 @@ function App() {
   const musicProvider = listen.musicProvider === "netease" || (!listen.musicProvider && neteaseApi) ? "netease" : "gd";
   const musicReady = musicProvider === "gd" || !!neteaseApi;
   // 朋友圈分享的那首歌（她 2026-11-14「朋友圈分享音乐」）：写给模型看的那半句，几处读朋友圈的都用这一份
-  const momMusicLine = m => (m && m.location ? "（定位：" + m.location + "）" : "") + (m && m.music && m.music.title ? "（分享了一首歌：《" + m.music.title + "》" + (m.music.artist ? " " + m.music.artist : "") + "）" : "")
+  const momMusicLine = m => (m && m.emote && m.emote.url ? "（配了一个表情包" + (m.emote.keyword ? "「" + m.emote.keyword + "」" : "") + "）" : "") + (m && m.location ? "（定位：" + m.location + "）" : "") + (m && m.music && m.music.title ? "（分享了一首歌：《" + m.music.title + "》" + (m.music.artist ? " " + m.music.artist : "") + "）" : "")
     // 挂着的照影结果卡（她 2026-11-18 改成先挂卡、话自己写，正文可能是空的）：卡上写的是什么也得让看的人知道
     + (m && m.zy && m.zy.title ? "（挂了一张照影小测的结果卡：「" + m.zy.testName + "」" + (m.zy.who && m.zy.who !== "我" ? "，是给" + m.zy.who + "测的" : "") + "，结果「" + m.zy.title + "」" + (m.zy.line && m.zy.line !== m.zy.title ? "——" + m.zy.line : "") + "）" : "")
     + (m && m.chatShot && (m.chatShot.lines || []).length ? "（配了一张跟" + m.chatShot.with + "的聊天记录截图：" + m.chatShot.lines.map(x => x.name + "：" + x.text).join(" / ") + "）" : "")
@@ -12851,6 +12851,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     try { saveJSON("x_momentLastPick", String(cands[k].id)); } catch (e) {}
     return cands[k];
   };
+  // 发朋友圈挑表情包（她 2026-12-09「朋友圈能不能发表情包，我和 c 都可以」）：朋友圈不对着某一个人，拿她所有角色那几份合起来
+  window.__momentEmotes = () => { try { const ids = (characters || []).filter(c => c && !c.npc).map(c => c.id); return { emotes: emotesForGroupMine(ids), packs: emotePacksForGroup(ids) }; } catch (e) { return { emotes: [], packs: [] }; } };
   window.__momentMasks = () => [{ id: "", name: profile.name || "主面具", avatarImage: profile.avatarImage, color: profile.color }]
     .concat((masks || []).filter(m => m && m.id && m.id !== maskPrimary).map(m => ({ id: m.id, name: String(m.name || "").trim() || "没起名的面具", avatarImage: m.avatarImage, color: m.color })));
   window.__maskKeyOf = id => maskKeyOf(id);
@@ -28826,14 +28828,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const _momPinned = (momentsRef && momentsRef.current ? momentsRef.current : moments).filter(m => m && m.characterId === char.id && !m.mine && m.top);
       const _momPinSpec = ",\"pin\":\"（可选）想把这条钉在自己朋友圈主页最上面就填 true，别人点进你主页先看到它；不想就不填" + (_momPinned.length ? "。你现在已经钉着：" + _momPinned.slice(0, 3).map(m => "「" + String(m.content || "").slice(0, 24) + "」").join("") : "") + "\"";
       const _momBi = ProbeZh.on(settingsFor(char.id));
+      // 他也能配一张自己的表情包（她 2026-12-09「朋友圈能不能发表情包，我和 c 都可以」）：从他自己那几份里挑，照抄关键词；不配就不填
+      const _momEms = (typeof emotesForChar === "function" ? emotesForChar(char.id) : []).filter(e => e && e.url && e.keyword);
+      const _momEmSpec = _momEms.length ? "\"emote\":\"（可选）想配一张你的表情包就照抄它的关键词，从这些里挑一个：" + [...new Set(_momEms.map(e => String(e.keyword).trim()))].slice(0, 60).join("、") + "；不配就不填\"," : "";
       // 评论也一起译（她 2026-10-03：「朋友圈评论的外语能不能也翻译了」）——在同一轮里要，不额外花钱。说法走公共的 ProbeZh
       const _momBiSpec = _momBi ? ProbeZh.spec("这条朋友圈正文", "下面那些评论里，不是中文的那几条也各自给一份中译，填在那条评论自己的 zh 里。") : "";
       const d = await runProbeRetry(policyApiFor("moments", char.id), leanWriteCtx(ctxFor(char)), { logLabel: "朋友圈", // 自动朋友圈=TA 的社交发言，跟随专线（v48.37）：专线用专线，否则照旧主模型；瘦身省贵线（v48.95，Codex 指出漏套 lean）
         voice: true,
         instruction: "【谁能看见这一条】跟真微信一样，发之前可以设范围：visible.to 写 all（所有人）、her（仅" + userName(profileFor(char.id) || profile) + "可见）、only（只给 names 里这几个人看）、hide（names 里这几个人看不见）。范围照这条内容和他的心思来：大多数时候就是所有人，有些话只想给某个人看、或者不想被某个人看到，才设。\n" + "完全代入「" + char.name + "」。你就是他，此刻拿着自己的手机在发一条朋友圈——不是在替他写一条，是你自己想发。" + (_zyPost ? "\n\n【这一条发的是什么】你刚做完一套照影小测「" + _zyPost.testName + "」，测出来是「" + _zyPost.title + "」" + (_zyPost.line && _zyPost.line !== _zyPost.title ? "（" + _zyPost.line + "）" : "") + "。这条朋友圈会挂着这张结果卡，你写的是配在卡上面的那几句——你自己对这个结果怎么看，照你平时发朋友圈的样子。\n" : _momAxes) + "1-4句，不暴露隐藏剧情。优先从你真正参与的近期相处里自然长出内容，但不要逐句复述或把私密细节直接公开。那些相处每句都带着时间：这条是现在发的，隔了一夜、半天的事是那时候的事，回头提一句可以，今天别的事也一样能发。" + (_momImgOpen ? "**配不配图你自己定**：看这一条本身，也看你这个人平时发朋友圈的习惯——有的人几乎条条带图，有的人一年配不了几张，别为了配而配。" + _momImgHabit + "要配就在 image 里写一句这张图的画面描述（如「窗台上的多肉，逆光」「深夜便利店的关东煮」），再在 imageWho 里说清楚画面里有没有你：none＝画面里没有人（拍的是东西、吃的、风景）；part＝只拍到你的手、背影这类局部、看不见脸；self＝你本人入镜、看得见脸。不配图 image 填 null。" : "这一条只发文字，不配图，image 填 null。") + "再生成认识的其他角色对这条的评论（0-6 条，多少看这一条本身招不招人说话、你这个人人缘怎么样，每条都不一样，冷清的一条没有、热闹的能有五六条），和点了赞的人（likers，0-8 个名字：刷到了、顺手点个赞的人；评论的人也可以点赞，只点赞不说话的也算）。" + (peerNames.length ? "TA 已经建立关系的人有：" + peerNames.join("、") + "——这些是【优先】人选，谁真会关心这条谁才出现，不必都出现。" : "") + "评论者也【不限于】这些人：人设里合理存在、只是还没单独建卡的人（同学、舍友、同事、下属、邻居、旧友…）照样可以来评论，那正是朋友圈该有的样子；只要名字和口吻贴这个世界、这个身份就行，别让明显不搭的人冒出来。**绝对不要替用户本人（" + meName + "）生成任何评论或回复——用户会自己去评论。**" + (livedMaterial ? "\n\n【你最近亲历的共同相处（含私聊、群聊与线上/线下）】\n" + livedMaterial : "") + noRepeat + _momBiSpec,
         schemaHint: _momImgOpen
-          ? "{\"content\":\"朋友圈正文\",\"image\":\"配图描述或null\",\"imageWho\":\"none｜part｜self\",\"comments\":[{\"author\":\"评论者名\",\"text\":\"评论\",\"replyTo\":\"这条是回上面哪一条评论的人就填那人的名字；回这条朋友圈本身就不填\"" + (_momBi ? ProbeZh.field("zh", "这条评论") : "") + "}],\"visible\":{\"to\":\"all｜her｜only｜hide\",\"names\":[\"名字\"]},\"likers\":[\"点赞的人名\"]" + (_momBi ? ProbeZh.field("zh", "正文") : "") + _momPinSpec + "}"
-          : "{\"content\":\"朋友圈正文\",\"image\":null,\"comments\":[{\"author\":\"评论者名\",\"text\":\"评论\",\"replyTo\":\"这条是回上面哪一条评论的人就填那人的名字；回这条朋友圈本身就不填\"" + (_momBi ? ProbeZh.field("zh", "这条评论") : "") + "}],\"visible\":{\"to\":\"all｜her｜only｜hide\",\"names\":[\"名字\"]},\"likers\":[\"点赞的人名\"]" + (_momBi ? ProbeZh.field("zh", "正文") : "") + _momPinSpec + "}"
+          ? "{\"content\":\"朋友圈正文\"," + _momEmSpec + "\"image\":\"配图描述或null\",\"imageWho\":\"none｜part｜self\",\"comments\":[{\"author\":\"评论者名\",\"text\":\"评论\",\"replyTo\":\"这条是回上面哪一条评论的人就填那人的名字；回这条朋友圈本身就不填\"" + (_momBi ? ProbeZh.field("zh", "这条评论") : "") + "}],\"visible\":{\"to\":\"all｜her｜only｜hide\",\"names\":[\"名字\"]},\"likers\":[\"点赞的人名\"]" + (_momBi ? ProbeZh.field("zh", "正文") : "") + _momPinSpec + "}"
+          : "{\"content\":\"朋友圈正文\"," + _momEmSpec + "\"image\":null,\"comments\":[{\"author\":\"评论者名\",\"text\":\"评论\",\"replyTo\":\"这条是回上面哪一条评论的人就填那人的名字；回这条朋友圈本身就不填\"" + (_momBi ? ProbeZh.field("zh", "这条评论") : "") + "}],\"visible\":{\"to\":\"all｜her｜only｜hide\",\"names\":[\"名字\"]},\"likers\":[\"点赞的人名\"]" + (_momBi ? ProbeZh.field("zh", "正文") : "") + _momPinSpec + "}"
       });
       const content = String(d && d.content || "").trim();
       if (!content) throw new Error("模型没有返回朋友圈正文");
@@ -28842,6 +28847,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const newMomImage = _momImgOpen && d.image && String(d.image).toLowerCase() !== "null" ? String(d.image) : null;
       const newMomWho = ["none", "part", "self"].includes(String(d.imageWho || "").toLowerCase()) ? String(d.imageWho).toLowerCase() : null;
       const _pinNew = d && (d.pin === true || String(d.pin).toLowerCase() === "true");
+      const _emK = String((d && d.emote) || "").trim(), _emHit = _emK ? (_momEms.find(e => String(e.keyword).trim() === _emK) || _momEms.find(e => String(e.keyword).indexOf(_emK) >= 0 || _emK.indexOf(String(e.keyword)) >= 0)) : null;
       // 范围落成名单：名字认成 id，「她」是 "me"；评论和赞只留看得见的人
       const _vis = (() => { const v = d && d.visible && typeof d.visible === "object" ? d.visible : null, to = String((v && v.to) || "all").toLowerCase();
         const ids = (Array.isArray(v && v.names) ? v.names : []).map(n => String(n || "").trim()).map(n => n === meName || n === "她" || n === "我" ? "me" : (((characters || []).find(c => c && (c.name === n || c.remark === n)) || {}).id || "")).filter(Boolean);
@@ -28855,6 +28861,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ...(momOpts && momOpts.manual ? { manual: true } : {}),   // 她点「让角色发一条」的不算进 24 小时上限
         content,
         image: newMomImage,
+        ...(_emHit ? { emote: { url: _emHit.url, keyword: String(_emHit.keyword).slice(0, 40) } } : {}),
         ...(_zyPost ? { zy: { testName: String(_zyPost.testName || "").slice(0, 40), title: String(_zyPost.title).slice(0, 40), line: String(_zyPost.line || "").slice(0, 120), who: "我" } } : {}),
         ...(newMomImage && newMomWho ? { imageWho: newMomWho } : {}),
         // 模型随这一轮给回来的中译（没开/没给就不存这一格，气泡那颗「译」照旧能现翻）
@@ -29243,6 +29250,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     poll,
     mask,
     music,
+    emote,
     location,
     zy,
     tarot,
@@ -29271,6 +29279,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       ...(tarot && (tarot.cards || []).length ? { tarot: { q: String(tarot.q || "").slice(0, 80), spreadName: String(tarot.spreadName || "").slice(0, 20), who: String(tarot.who || "").slice(0, 20),
         cards: tarot.cards.slice(0, 10).map(c => ({ pos: String(c.pos || "").slice(0, 12), name: String(c.name || "").slice(0, 20), rev: !!c.rev })), summary: String(tarot.summary || "").slice(0, 160) } } : {}),
       ...(music && music.id ? { music: { id: music.id, title: String(music.title || "").slice(0, 60), artist: String(music.artist || "").slice(0, 60), song: music.song || null } } : {}),
+      ...(emote && emote.url ? { emote: { url: String(emote.url), keyword: String(emote.keyword || "").slice(0, 40) } } : {}),
       ts: Date.now(),
       liked: false,
       likeCount: 0,
