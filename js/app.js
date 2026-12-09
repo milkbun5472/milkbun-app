@@ -19722,8 +19722,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const stampPrevLine = (prev, theme) => prev.length ? "\n你已经写过的" + (theme ? "「" + theme + "」" : "") + "卡，只用来避开重复：\n" + prev.join("\n")
     + "\n新写的换一件事、换个走向，卡上那句也别说一样的话" + (theme ? "；这个节照样过，节日里的东西可以再出现" : "") + "。" : "";
   // 卡名重了（群里 2026-11-10：张张「马德里夜风」）：代码比，不靠提示词——同一个人已有的卡、这一批里前面的卡，名字一样就算没写好
-  const stampNameTaken = (charId, selfId, name, batch) => { const n = String(name || "").trim(); if (!n) return false;
-    return (batch || []).includes(n) || (StampsCoreSafe().cards || []).some(c => c.charId === charId && c.id !== selfId && c.text && String(c.text.name || "").trim() === n); };
+  //   skipIds：这一批正在重写的那几张，旧名字马上就换掉，不算占着（她 2026-12-09「重写好几张只有一两张成功」）
+  const stampNameTaken = (charId, selfId, name, batch, skipIds) => { const n = String(name || "").trim(); if (!n) return false;
+    return (batch || []).includes(n) || (StampsCoreSafe().cards || []).some(c => c.charId === charId && c.id !== selfId && !(skipIds || []).includes(c.id) && c.text && String(c.text.name || "").trim() === n); };
+  // 已经用掉的卡名告诉模型，让它起名时就避开（原来只给了写过什么事，没给名字，同一期写多了就撞名、整张作废）：同一期的优先，再补最近的
+  const stampTakenNames = (charId, skipIds, series) => { const cs = (StampsCoreSafe().cards || []).filter(c => c.charId === charId && c.text && c.text.name && !(skipIds || []).includes(c.id));
+    const pick = (series ? cs.filter(c => c.series === series) : []).concat(cs.slice(-60)); const out = []; pick.forEach(c => { const n = String(c.text.name).trim(); if (n && out.indexOf(n) < 0) out.push(n); });
+    return out.length ? "\n这些卡名已经用掉了，新起的名字别跟它们一样：" + out.slice(0, 120).join("、") + "。" : ""; };
   const stampSeriesOf = list => { const s0 = list.filter(c => c.limited).map(c => c.series || c.limited); return s0.length === list.length && s0.every(x => x === s0[0]) ? { series: s0[0], theme: list[0].theme } : null; };
   // 他平时真说过的话（她 2026-10-26：「剧情有点刻板印象，不像他平时说话」）：从跟她的聊天里取最近几十句他自己打的字，
   //   叫他照这个口气、长短、用词开口——不是让他复述这些话，是让他认出自己。没聊过就不给
@@ -19889,7 +19894,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
                 : kinds.map((t, k) => "【写法" + (k + 1) + "】" + t).join("\n") + "\n" + list.map((c, i) => "第 " + (i + 1) + " 张：" + c.rarity + "，照【写法" + (idx[i] + 1) + "】").join("；") + "。"); })()
           + "\n" + (list.some(c => c.rarity === "R") ? STAMP_RARITY_SPEC.R + "\n" : "") + (list.some(c => c.rarity === "SR") ? STAMP_RARITY_SPEC.SR + "\n" : "")
           + "每张都有 name（卡名，八个字以内）、gist（一句话记下这张写的是什么事、怎么收的尾，给以后去重用）和 shot。" + stampShotSpecFor(list[0]) + "这一次写的几张之间，pose 和 camera 也互相错开。" + stampRecentPoses(char.id, list.map(x => x.id))
-          + stampPrevLine(prev, ser && ser.theme) + "\n这几张之间也是不同的事" + (ser ? "，但张张都在过「" + ser.theme + "」" : "") + "。"
+          + stampPrevLine(prev, ser && ser.theme) + stampTakenNames(char.id, list.map(c => c.id), ser && ser.series) + "\n这几张之间也是不同的事" + (ser ? "，但张张都在过「" + ser.theme + "」" : "") + "。"
           // 人称跟 SSR 剧情一样（她 2026-10-28：R 卡里写成了「你调完色，碰了碰她的下颌」）：卡是写给她读的
           + stampPov(char, "\n人称：卡上叙述的那几栏是写给她读的（每一栏还是照格式写成一段字），叙述里你是「他」、她是「你」，比如「他调完色，碰了碰你的下颌」；thought、real、hidden、line、back、his 是你自己心里或嘴上的话，用「我」。"),
         // 格式样例里不放 (R)/(SR) 这种占位：模型会照抄进正文。R、SR 各给一份，按这几张里有哪几种拼
@@ -19898,9 +19903,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       });
       const arr = Array.isArray(d && d.cards) ? d.cards : [];
       const seen = [];
+      const ids = list.map(c => c.id);
       list.forEach((c, i) => {
         const x = arr[i];
-        if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen)) stampSaveCard(c.id, { writing: false, err: "卡名跟前面那张重了，点一下重写" });
+        // 撞名了：重写的这张原来那个名字没被别人占，就留着新写的内容、名字照旧；新卡没有旧名字可用，才算没写好
+        const old = String(((c.text || {}).name) || "").trim();
+        if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids) && old && !stampNameTaken(char.id, c.id, old, seen, ids)) { seen.push(old); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(Object.assign({}, x, { name: old }), c.rarity) }); }
+        else if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids)) stampSaveCard(c.id, { writing: false, err: "卡名跟前面那张重了，点一下重写" });
         else if (x && x.name) { seen.push(String(x.name).trim()); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(x, c.rarity) }); }
         else stampSaveCard(c.id, { writing: false, err: "这一张没写出来，点一下重写" });
       });
