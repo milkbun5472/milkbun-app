@@ -1493,7 +1493,7 @@
     const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
     const blank = () => ({ ids: [], brief: "", title: "", rooms: [] });
     const btn = (label, on, part, dis) => h("button", { "data-wk": "paintbtn", "data-part": part, disabled: !!dis, onClick: on, style: { border: "none", background: "transparent", padding: "4px 0", color: th.accent, fontSize: k.FS(12.5), opacity: dis ? .5 : 1 } }, label);
-    const cell = (v, on, ph, part, big2) => h("input", { "data-wk": "paintfield", "data-part": part, value: v || "", placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", background: "transparent", color: big2 ? th.ink : th.sub, fontSize: k.FS(big2 ? 15.5 : 12), fontWeight: big2 ? 700 : 400, padding: "3px 0" } });
+    const cell = (v, on, ph, part, big2) => k.biWrap(v, on, (v, on) => h("textarea", { "data-wk": "paintfield", "data-part": part, value: v || "", rows: Math.max(1, Math.ceil(String(v || "").length / 22)), placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", resize: "none", lineHeight: 1.6, background: "transparent", color: big2 ? th.ink : th.sub, fontSize: k.FS(big2 ? 15.5 : 12), fontWeight: big2 ? 700 : 400, padding: "3px 0" } }));
 
     if (draft) {
       const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = d.ids || [], rooms = d.rooms || [];
@@ -1652,7 +1652,7 @@
         const t = { id: "cos_" + Date.now().toString(36), ts: Date.now(), ids: ids.filter(x => x !== "me"), meGo: ids.indexOf("me") >= 0, where: dd.where || "con", brief: dd.brief, con: String(dd.con || "").trim() || whereZh(dd.where), title: String(dd.title || "").trim() || cs.map(x => x.as).join("、"), cos: cs, shots: [{ pick: "", done: null }], wrap: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
-      const cell = (v, on, ph, part, strong) => h("input", { "data-wk": "cosfield", "data-part": part, value: v || "", placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", background: "transparent", color: strong ? th.ink : th.sub, fontSize: k.FS(strong ? 15 : 12.5), fontWeight: strong ? 700 : 400, padding: "3px 0" } });
+      const cell = (v, on, ph, part, strong) => k.biWrap(v, on, (v, on) => h("textarea", { "data-wk": "cosfield", "data-part": part, value: v || "", rows: Math.max(1, Math.ceil(String(v || "").length / 22)), placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", resize: "none", lineHeight: 1.6, background: "transparent", color: strong ? th.ink : th.sub, fontSize: k.FS(strong ? 15 : 12.5), fontWeight: strong ? 700 : 400, padding: "3px 0" } }));
       return page("出 cos", () => setDraft(null), [
         card("who", "谁去", "点上你就是跟着去，不点他自己去", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids, onToggle: tog, withMe: true, wk: "cosone" })),
         card("where", "去哪拍", null, h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 } },
@@ -1799,7 +1799,7 @@
         const t = { id: "ball_" + Date.now().toString(36), ts: Date.now(), ids: them, meIn, brief: d.brief, ball: d.ball, title: String(d.title || "").trim() || "今晚", dance: d.dance || "", twist: d.twist || "", looks: looks.filter(x => String(x.look || "").trim()), shots: [{ pick: "", done: null }], wrap: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
-      const cell = (v, on, ph, part, strong) => h("input", { "data-wk": "ballfield", "data-part": part, value: v || "", placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", background: "transparent", color: strong ? th.ink : th.sub, fontSize: k.FS(strong ? 15 : 12.5), fontWeight: strong ? 700 : 400, padding: "3px 0" } });
+      const cell = (v, on, ph, part, strong) => k.biWrap(v, on, (v, on) => h("textarea", { "data-wk": "ballfield", "data-part": part, value: v || "", rows: Math.max(1, Math.ceil(String(v || "").length / 22)), placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", resize: "none", lineHeight: 1.6, background: "transparent", color: strong ? th.ink : th.sub, fontSize: k.FS(strong ? 15 : 12.5), fontWeight: strong ? 700 : 400, padding: "3px 0" } }));
       const people = them.map(nameOf).concat(meIn ? [props.meName || "我"] : []);
       return page("舞会", () => setDraft(null), [
         card("who", "谁去", "点上你就是他的舞伴；不点，舞伴是舞会上的别人", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids, onToggle: tog, withMe: true, wk: "ballone" })),
@@ -1951,7 +1951,7 @@
         const t = { id: kind + "_" + Date.now().toString(36), ts: Date.now(), kind, ids: them, meIn, brief: d.brief, place: d.place, sub: d.sub || "", title: String(d.title || "").trim() || U.zh, list: items.map(x => String(x || "").trim()).filter(Boolean), secret: d.secret || "", looks: looks.filter(x => String(x.look || "").trim()), shots: [{ pick: "", done: null }], wrap: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
-      const cell = (v, on, ph, part, strong) => h("input", { "data-wk": "serfield", "data-part": part, value: v || "", placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", background: "transparent", color: strong ? th.ink : th.sub, fontSize: k.FS(strong ? 15 : 12.5), fontWeight: strong ? 700 : 400, padding: "3px 0" } });
+      const cell = (v, on, ph, part, strong) => k.biWrap(v, on, (v, on) => h("textarea", { "data-wk": "serfield", "data-part": part, value: v || "", rows: Math.max(1, Math.ceil(String(v || "").length / 22)), placeholder: ph, onChange: e => on(e.target.value), style: { display: "block", width: "100%", border: "none", outline: "none", resize: "none", lineHeight: 1.6, background: "transparent", color: strong ? th.ink : th.sub, fontSize: k.FS(strong ? 15 : 12.5), fontWeight: strong ? 700 : 400, padding: "3px 0" } }));
       const people = them.map(nameOf).concat(meIn && U.meLook ? [props.meName || "我"] : []);
       return page(U.zh, () => setDraft(null), [
         card("who", "谁去", "点上你就是跟着去，不点他自己去", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids, onToggle: tog, withMe: true, wk: "serone" })),
