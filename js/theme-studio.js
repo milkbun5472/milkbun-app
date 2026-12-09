@@ -957,6 +957,10 @@
           //   原来一律把开头的 html 削掉，[data-screen-size] 就被当成 html 里面的某个元素，一条都不生效
           const onHtml = /^html((?:\[[^\]]+\])+)\s*(.*)$/i.exec(sel);
           if (onHtml) return scope + onHtml[1] + (onHtml[2] ? " " + onHtml[2] : "");
+          // 单聊、群聊那一层只管聊天窗本身（群里 2026-12-09：话题卡的标题被聊天顶栏的粉色发光染到了）：
+          //   范围原来贴在 html 上，从聊天里另开的那几页（话题卡、表情包……PageSheet 挂在 body 最外层）也在范围里。
+          //   这两种范围里，挂在 body 最外层的那几页不算进去
+          if (/data-lisa-screen="g?thread"/.test(scope)) return scope + ' body > :not([data-wk="pagesheet"]) ' + sel.replace(/^(html|body|:root)\s*/i, "");
           return scope + " " + sel.replace(/^(html|body|:root)\s*/i, "");
         });
         out += sels.join(",") + "{" + fitTopBody(head, body) + "}";
