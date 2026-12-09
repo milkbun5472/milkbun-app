@@ -848,8 +848,9 @@
       const row = {
         名字: c.name, id: c.id,
         一句话简介: clip(c.tagline, 80) || "（空）",
-        人设: full ? clipRaw(per, SNAP_ONE) : (clipRaw(per, SNAP_BRIEF) || "（空）"),
-        外貌: full ? clipRaw(app, 4000) : (clipRaw(app, 120) || "（空）"),
+        // 本来就短（一千字以内）的整份给：截个开头省不了几个字，却让它想整段改的时候被拦（2026-12-09 同一张截图）
+        人设: full || per.length <= 1000 ? clipRaw(per, SNAP_ONE) : (clipRaw(per, SNAP_BRIEF) || "（空）"),
+        外貌: full || app.length <= 1000 ? clipRaw(app, 4000) : (clipRaw(app, 120) || "（空）"),
         生日: c.birthday || "（空）", 性别: c.gender || "（没填，一律用 TA）",
         出图定妆: clip(c.photoCanon, 200) || "（空）",
         出图常服: clip(c.photoOutfit, 200) || "（空）",
@@ -912,8 +913,12 @@
     const loreAll = (ctx.loreList && ctx.loreList()) || [];
     const loreFit = loreAll.reduce((n, e) => n + String((e && e.payload) || "").length, 0) <= 16000;
     const nameOf = id => ((ctx.characters || []).find(c => c.id === id) || {}).name || id;
+    let loreBudget = 24000;
     const lore = loreAll.slice(0, 80).map(e => {
-      const body = loreFit ? String(e.payload || "") : clipRaw(String(e.payload || ""), 300);
+      // 总量多了也不一刀切 300（她 2026-12-09 截图：一条才 388 字，也只给看了开头，它想整段改就被拦）：
+      //   一千字以内的短条整条给，长的才只给开头；整份再压一道总量，超了后面的也只给开头
+      const raw = String(e.payload || ""), whole = loreFit || (raw.length <= 1000 && (loreBudget -= raw.length) >= 0);
+      const body = whole ? raw : clipRaw(raw, 300);
       shownLen[shownKey("lore", e.id)] = body.length;
       return { id: e.id, 标题: e.title || "（无题）", 关键词: e.keyword || (e.alwaysOn ? "（常驻）" : "（无）"), 启用: e.enabled !== false,
         绑给: Array.isArray(e.charIds) && e.charIds.length ? e.charIds.map(nameOf) : "所有人", 正文: body,
