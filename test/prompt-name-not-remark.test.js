@@ -51,3 +51,6 @@ console.log("ok6");
 assert.ok(/const phoneOtherTag = \(char, n\) =>/.test(s) && /m\.self \? m : Object\.assign\(\{\}, m, \{ from: phoneOtherTag\(char, m\.from\) \}\)/.test(s));
 assert.ok(/String\(m\.senderId\) === String\(char\.id\) \? \{ self: true \} : \{\}/.test(s));
 console.log("ok7");
+// 查角色手机：通讯录里同名的人，头像认他关系网上连着的那一位，不是排在前面的那个
+assert.ok(/const exact = exacts\.length > 1 \? \(exacts\.find\(tied\) \|\| exacts\[0\]\) : exacts\[0\];/.test(s));
+console.log("ok8");

@@ -24636,7 +24636,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const netOf = x => { const m = /网名(?:是|叫)?[：:「“"\s]*([^，,。；;」”"\n]{1,24})/.exec(String((x && (x.brief || x.persona || x.intro)) || "")); return m ? m[1].trim() : ""; };
   const _phoneFaceChar = (ownerId, name) => { const n = String(name || "").trim(); if (!n) return null;
     // 配角卡里常写着「网名X」，他手机微信里显示的正是那个网名（群里 2026-10-17 截图：沈韦＝韦制、苏漾＝盐汽水不加盐）
-    const exact = (characters || []).find(x => x && x.id !== ownerId && (x.name === n || x.remark === n || netOf(x) === n));
+    // 同名的好几位（简繁也算）：先挑跟这部手机的主人连着的那一位（关系网、他的配角）——他通讯录里的就是那一位，
+    //   不是随手排在前面的那个（她 2026-12-09「这两个确实不认识，但是在别的 char 查手机上出现过联系这个 char」）
+    const exacts = (characters || []).filter(x => x && x.id !== ownerId && (sameName(x.name, n) || x.remark === n || netOf(x) === n));
+    const tied = x => !!(rels[ownerId + "->" + x.id] || rels[x.id + "->" + ownerId] || (x.npc && String(x.ownerId) === String(ownerId)));
+    const exact = exacts.length > 1 ? (exacts.find(tied) || exacts[0]) : exacts[0];
     if (exact) return exact;
     // 只写了名、没带姓（群里 2026-10-28：推演出来的群里「智旻」「泰亨」是色块，角色卡上叫「朴智旻」「金泰亨」）：
     //   卡名正好是「一两个字的姓＋这个名」、而且只有这一张对得上，才认；对得上好几张就不认，免得认错人
