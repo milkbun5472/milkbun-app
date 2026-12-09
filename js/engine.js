@@ -1007,7 +1007,7 @@ const APP_ROUTE_APPS = Object.freeze([
   { key: "trpg", zh: "跑团", pre: ["跑团", "联机·跑团"] },
   { key: "games", zh: "小游戏、擂台与联机", pre: ["小游戏", "擂台", "转盘", "联机", "幸运字符"] },
   { key: "study", zh: "一起学", pre: ["一起学"] },
-  { key: "together", zh: "一起读／看／听", pre: ["一起读", "一起看", "一起听", "TA的歌单"] },
+  { key: "together", zh: "一起读／看／听", pre: ["一起读", "一起看", "一起听", "TA的歌单", "歌单"] },
   { key: "peek", zh: "查手机", pre: ["查手机", "给TA看手机", "随身物品"] },
   { key: "dwell", zh: "去处", pre: ["住处", "去处"] },
   { key: "schedule", zh: "日程与日历", pre: ["日程", "一周日程", "日历", "我的一周"] },

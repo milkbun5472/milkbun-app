@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.072";
+const APP_VERSION = "v91.074";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -2767,6 +2767,13 @@ function App() {
   // 和设置页同一契约：不选跟随主模型，选了走独立线路；失效的显式选择不偷偷换线路。
   const bgActive = pickRoute(bgApiId, active);
   const bgActiveRef = useRef(bgActive); bgActiveRef.current = bgActive;
+  // 选路一律读【此刻】的设置（群友 2026-12-08 截图：七点把线下换成一枝春，七点半的日记还走眠眠）：
+  //   后台那几条是一个人一个人排着写的（日记一个人一分多钟，十几个人就是半小时），整串用的是开跑那一刻的这几个函数，
+  //   里面看到的线路、专线也是开跑那一刻的——中途换了线路，后面排着的人照旧走旧的。这里每次渲染把最新的放进一个 ref，
+  //   apiFor / offlineApiFor / 群的那两个都从这儿读，旧闭包里调用也拿到新的
+  const routeLiveRef = useRef(null);
+  routeLiveRef.current = { apiProfiles, active, offlineActive, chatSettings, groupSettings };
+  const pickRouteLive = (id, fallback) => (id && (routeLiveRef.current.apiProfiles || []).find(p => p.id === id)) || fallback || null;
   // 按 App 单独指定线路（js/engine.js appRouteSwap）：只换全局这几条，角色／群的专线不动
   if (typeof window !== "undefined") window.__routeCtx = { defaults: [active, offlineActive, gameActive, bgActive].filter(Boolean).map(x => x.id), list: apiProfiles };
 
@@ -3652,7 +3659,7 @@ function App() {
   };
   // 按角色选 API 线路（v48.24）：聊天设置里给这个角色指定了配置就用那条，没指定时线上跟随全局线上主线路。
   // 角色专线覆盖所有「这个角色本人开口」的场合；线下无专线角色则由 offlineApiFor 回退全局线下线路。
-  const apiFor = id => pickRoute((chatSettings[id] || {}).apiId, active);
+  const apiFor = id => { const L = routeLiveRef.current; return pickRouteLive((L.chatSettings[id] || {}).apiId, L.active); };
   // 角色专线永远优先于全局场景线路：例如只走 Fable 的角色，线上/线下都不会被全局 Gemini 覆盖。
   // 总结/浓缩这一族的选路（v72.45）。它们跟聊天不是一类活：把一大段材料打包成
   // 一条发出去、产出的是给系统吃的摘要，不是角色本人落笔——跟记忆抽取是同一类。
@@ -3663,11 +3670,11 @@ function App() {
   // ⚠️异步回调里读 ref，不读渲染期那份（跟记忆抽取那两枪同一个写法）。
   const sumRoute = fallback => (routePicked(bgApiId) && bgActiveRef.current) || fallback || null;
   // 线下可以单独挑一条（聊天设置「线下见面单独走」）：挑了走那条，没挑照旧——专线优先，再落回全局线下线路
-  const offlineApiFor = id => { const s = chatSettings[id] || {}; return s.offlineApiId === OFFLINE_ROUTE_GLOBAL ? offlineActive : pickRoute(s.offlineApiId || s.apiId, offlineActive); };
+  const offlineApiFor = id => { const L = routeLiveRef.current, s = L.chatSettings[id] || {}; return s.offlineApiId === OFFLINE_ROUTE_GLOBAL ? L.offlineActive : pickRouteLive(s.offlineApiId || s.apiId, L.offlineActive); };
   // 群也能单独挑一条（她 2026-11-04「群聊能设专线吗」→「做吧」）：群设置里挑了走那条，没挑照旧全局线上／线下。
   //   一次替全群说话，所以看的是群自己的这一格，不看各人专线
-  const groupApiFor = gid => pickRoute(gsFor(gid).apiId, active);
-  const groupOfflineApiFor = gid => { const s = gsFor(gid); return s.offlineApiId === OFFLINE_ROUTE_GLOBAL ? offlineActive : pickRoute(s.offlineApiId || s.apiId, offlineActive); };
+  const groupApiFor = gid => { const L = routeLiveRef.current; return pickRouteLive((L.groupSettings[gid] || gsFor(gid) || {}).apiId, L.active); };
+  const groupOfflineApiFor = gid => { const L = routeLiveRef.current, s = L.groupSettings[gid] || gsFor(gid) || {}; return s.offlineApiId === OFFLINE_ROUTE_GLOBAL ? L.offlineActive : pickRouteLive(s.offlineApiId || s.apiId, L.offlineActive); };
   // 本体文本不是机械活：有角色专线走专线，否则仍由线上主池本人落笔，绝不交给 cheap_required 代写。
   const bgApiFor = id => apiFor(id);
   // 心上那两枪（发呆、盘一盘）走哪条（群友 2026-10-09：「后台心上好像走的线上 api，不是配的后台 api」）：
@@ -24325,7 +24332,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           const rows = M.monthMaterial(char.id, char.name, monthKey, uName, groups, arch);
           if (rows.length < 6) continue; // 这个月没什么来往，写不出印象，安静跳过
           const gazeText = window.Gaze && window.Gaze.text ? String(window.Gaze.text(char.id, uName) || "").slice(0, 900) : "";
-          const d = await bgJob("impression", char, () => M.genText(offlineActive, char, profile, monthKey, rows, gazeText, M.genOpts(M.load(), char.id, monthKey, 0)));
+          const d = await bgJob("impression", char, () => M.genText(routeLiveRef.current.offlineActive, char, profile, monthKey, rows, gazeText, M.genOpts(M.load(), char.id, monthKey, 0)));
           let img = null;
           try { if (typeof imgApiReady === "function" && imgApiReady()) img = await M.genArt(d.silhouette, profile, { tags: d.tags, title: d.title }); } catch (e) {}
           const next = M.load();

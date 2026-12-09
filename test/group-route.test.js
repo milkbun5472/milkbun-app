@@ -4,8 +4,9 @@ const assert = require("node:assert/strict");
 const R = f => require("fs").readFileSync(require("path").join(__dirname, "..", "js", f), "utf8");
 const a = R("app.js"), c = R("components.js");
 test("选路：群自己那格，没挑落回全局", () => {
-  assert.match(a, /const groupApiFor = gid => pickRoute\(gsFor\(gid\)\.apiId, active\);/);
-  assert.match(a, /const groupOfflineApiFor = gid => \{ const s = gsFor\(gid\); return s\.offlineApiId === OFFLINE_ROUTE_GLOBAL \? offlineActive : pickRoute\(s\.offlineApiId \|\| s\.apiId, offlineActive\); \};/);
+  // 2026-12-08 起读 routeLiveRef 里此刻的设置（后台排着写的中途换线路也跟着换）；没挑还是落回全局
+  assert.match(a, /const groupApiFor = gid => \{ const L = routeLiveRef\.current; return pickRouteLive\(\(L\.groupSettings\[gid\] \|\| gsFor\(gid\) \|\| \{\}\)\.apiId, L\.active\); \};/);
+  assert.match(a, /const groupOfflineApiFor = gid => \{ const L = routeLiveRef\.current, s = L\.groupSettings\[gid\] \|\| gsFor\(gid\) \|\| \{\}; return s\.offlineApiId === OFFLINE_ROUTE_GLOBAL \? L\.offlineActive : pickRouteLive\(s\.offlineApiId \|\| s\.apiId, L\.offlineActive\); \};/);
 });
 test("六处都换过去了", () => {
   assert.match(a, /callAI\(groupApiFor\(groupId\), system \+ mcpToolHint/);
