@@ -42,7 +42,7 @@ test("表情包页有开关、朋友圈也认、钩子登记了", () => {
 test("画出来的表情包注明画的是谁，单聊、群聊、朋友圈都带", () => {
   const app = read("js/app.js");
   assert.match(app, /const emoteDrawnTag = \(url, viewerId\)/);
-  assert.match(app, /照她本人画的/);
+  assert.match(app, /画的是她自己）」，不再注第二遍/);
   assert.match(app, /照你画的/);
   assert.match(app, /emoteDrawnTag\(m\.url, charId\)/);
   assert.match(app, /b \+= emoteDrawnTag\(m\.url\)/);

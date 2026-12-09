@@ -26294,7 +26294,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const pk = (emotePacksRef.current || []).find(x => x && x.fromCharFace && (x.emotes || []).some(e => e && e.url === url));
     if (!pk) return "";
     const f = String(pk.fromCharFace);
-    if (f.indexOf("__me:") === 0) return "（这张表情包是照她本人画的）";
+    if (f.indexOf("__me:") === 0) return "";   // 照她画的那几张，发的时候 content 里已经带「（画的是她自己）」，不再注第二遍
     if (viewerId && f === String(viewerId)) return "（这张表情包是照你画的）";
     const c = (characters || []).find(x => x && x.id === f);
     return c ? "（这张表情包是照「" + c.name + "」画的）" : "";
