@@ -542,6 +542,15 @@
     if (window.visualViewport) window.visualViewport.addEventListener("resize", function () { if (!editing()) snapBack(); });
   })();
 </script>
+<script>
+  // 长按图片不出浏览器自己的「保存图片」菜单（群里 2026-12-09：安卓 Chrome 长按聊天里的图，弹的是它的菜单，不是我们的）。
+  // 苹果那边上面的 -webkit-touch-callout:none 已经管住；安卓、电脑要在 contextmenu 上拦。全 App 一处管：只拦默认菜单，
+  // 不拦事件本身，各页自己的长按／右键照样收得到。要存图走各页那颗「存」键或长按多选。挂 data-copyable 的地方照旧放行。
+  document.addEventListener("contextmenu", function (e) {
+    var t = e.target;
+    if (t && t.tagName === "IMG" && !(t.closest && t.closest("[data-copyable]"))) e.preventDefault();
+  }, true);
+</script>
 <script src="vendor/supabase.js"></script>
 <script src="js/regex-compat.js?v=90.302"></script>
 <script src="js/character-pronoun.js?v=89.089"></script>
