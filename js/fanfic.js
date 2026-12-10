@@ -450,8 +450,17 @@
     // 随机写谁（群友 2026-11-17 许愿：「user 和角色里随机一个，让作者来指定她写谁」）：开着时不看下面挑的人，
     //   每点一次生成就从你和所有角色里重新抽——多半是两个人一对，偶尔三个人的群像；作者照抽到的写
     const [rndCP, setRndCP] = useState(false);
+    // 锁一边（她 2026-12-10「随机能不能锁定其中一方」）：下面「手动设置一对」只填了一边＝那一位每次都在，只抽另一边；两边都填了就照填的写
+    function rndLock() { return [pickA, pickB].filter(function (x) { return x; }); }
     function rollCP() {
-      const pool = (characters || []).filter(function (c) { return c && c.id && !c.npc && !c.isGroup; }).map(function (c) { return c.id; }).concat(["me"]);
+      const lock = rndLock();
+      if (lock.length >= 2) return lock.slice(0, 2);
+      const pool = (characters || []).filter(function (c) { return c && c.id && !c.npc && !c.isGroup; }).map(function (c) { return c.id; }).concat(["me"]).filter(function (id) { return lock.indexOf(id) < 0; });
+      if (lock.length) {
+        for (let k = pool.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); const x = pool[k]; pool[k] = pool[j]; pool[j] = x; }
+        const more = pool.length >= 2 && Math.random() < 0.2 ? 2 : 1;
+        return lock.concat(pool.slice(0, Math.min(more, pool.length)));
+      }
       for (let k = pool.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); const x = pool[k]; pool[k] = pool[j]; pool[j] = x; }
       const want = pool.length >= 3 && Math.random() < 0.2 ? 3 : 2;
       return pool.slice(0, Math.min(want, pool.length));
@@ -479,7 +488,7 @@
     const [secOpen, setSecOpen] = useState("n");   // 一次只开一格，默认开第一格
     const briefN = briefs.slice(0, n).filter(function (x) { return String(x || "").trim(); }).length;
     function cpSummary() {
-      if (rndCP) return "随机 · 让作者挑";
+      if (rndCP) { const lk = rndLock(); return lk.length >= 2 ? cpLabel(lk, characters, props.userName) : lk.length ? cpLabel(lk, characters, props.userName) + " × 随机" : "随机 · 让作者挑"; }
       const cc = chosenCP();
       if (!cc.length) return "还没挑";
       return cpLabel(cc, characters, props.userName)
@@ -556,7 +565,7 @@
           h("button", { "data-wk": "ficrndcp", "data-on": rndCP ? "1" : "0", onClick: function () { setRndCP(function (v) { return !v; }); }, className: "w-full active:opacity-70",
             style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 10, padding: "9px 12px", borderRadius: 12, border: "1px solid " + (rndCP ? t.accent : t.line), background: rndCP ? t.accent : "transparent", color: rndCP ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", textAlign: "left" } },
             h("span", null, "🎲"), h("span", { style: { flex: 1 } }, "随机：让作者挑写谁"), h("span", { style: { fontSize: "calc(11px * var(--app-fs, 1))", opacity: .8 } }, rndCP ? "开着" : "关")),
-          rndCP ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 10, lineHeight: 1.6 } }, "每次生成都从你和所有角色里重新抽：多半是两个人一对，偶尔三个人；抽到你就照你的面具人设写。写出来的文上照常标着是谁和谁。") : null,
+          rndCP ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 10, lineHeight: 1.6 } }, "每次生成都从你和所有角色里重新抽：多半是两个人一对，偶尔三个人；抽到你就照你的面具人设写。写出来的文上照常标着是谁和谁。想锁住其中一位，就在下面「手动设置一对」只填一边：那一位每次都在，只随机另一边；两边都填了就照填的写。") : null,
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, marginBottom: 8, opacity: rndCP ? .45 : 1 } }, "选择预设好的 CP，或本次手动设置一对"),
           // 从 CP 预设名单里选
           cps.length ? h("div", { className: "flex flex-wrap gap-2 mb-3" },
