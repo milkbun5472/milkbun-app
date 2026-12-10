@@ -194,6 +194,10 @@
     + "这张卡只收【你从相处里真的注意到的】：每一句都得能落回某一次具体的对话、某件真发生过的事。"
     + "落不回去的那一块就是空的——**填 null 比编一句漂亮话强**。";
   // 她 2026-11-22「TA 眼里容易重复而且油腻」：同一块被一遍遍重写，每次只换几个词
+  // 带日期（她 2026-12-10「几个月前写的『上周六xxx』会不会被带偏」）：每块后面标最后一次写的日子，
+  //   写的时候也别用相对时间——这十块要放很久，「上周、昨天」过一阵就指错了日子
+  const wroteOn = (b, charId) => { const ts = Number(b && b.ts) || 0; if (!ts) return ""; const d = new Date(typeof vclockMap === "function" ? vclockMap(ts, charId) : ts); return "（" + (d.getMonth() + 1) + "月" + d.getDate() + "日写）"; };
+  const TIME_ABS = "这几块要放很久：别写「上周、昨天、前几天」这类相对时间，要提时间就写具体哪天，或者不提。";
   const NO_REPHRASE = "这一块原来写过的意思，别换个说法再写一遍；没有新的具体的事，就不动它。";
   // 写卡、改卡、复看都挂长文那一份反八股（跟同人、梦境同一份公共的），不另写
   const LONG_ANTI = () => (typeof NARRATIVE_ANTI_CLICHE === "string" ? "\n" + NARRATIVE_ANTI_CLICHE : "");
@@ -212,7 +216,7 @@
   //   封顶砍内容可以，砍守则不行：守则是这张卡唯一的刹车。
   function text(charId, uName, opts) {
     const box = boxOf(load(), charId);
-    let rows = Object.entries(KEYS).map(([k, name]) => box.blocks[k] && box.blocks[k].text ? "·" + name + ":" + box.blocks[k].text : null).filter(Boolean);
+    let rows = Object.entries(KEYS).map(([k, name]) => box.blocks[k] && box.blocks[k].text ? "·" + name + ":" + box.blocks[k].text + wroteOn(box.blocks[k], charId) : null).filter(Boolean);
     if (!rows.length) return "";
     const cap = Number(opts && opts.cap) || 0;
     if (cap > 0) {
@@ -223,7 +227,7 @@
       rows = keep.length ? keep : [rows[0]];
     }
     return "【你眼里的 " + uName + " 与你们(你私下沉淀的长期认知)】\n" + rows.join("\n") +
-      "\n这些是你自己心里的东西:自然渗进语气、分寸和相处方式,绝不当台词复述或逐条印证。尤其「假装没注意的事」——它存在的方式就是你【绕着它走】,绝不主动把话题引向它,只在被真正踩到时才露出一点反应。";
+      "\n每块后面括号里是最后一次写下它的日子，里面说的「最近、上次」都照那天算。这些是你自己心里的东西:自然渗进语气、分寸和相处方式,绝不当台词复述或逐条印证。尤其「假装没注意的事」——它存在的方式就是你【绕着它走】,绝不主动把话题引向它,只在被真正踩到时才露出一点反应。";
   }
   // 四条聊天写回路径共用同一份标准；空卡和已有卡都不等待轮数。
   // 不挂 LONG_ANTI（她 2026-12-02「改吧」）：这是每轮聊天顺手补的一两句大白话，那份 2700 字是写成段叙事散文用的，
@@ -234,7 +238,7 @@
       + "空块可写相处中已经形成的认识；已有块保留仍成立的内容，再融入本轮有依据的新认识。"
       + "没有新增或修正就省略 impression，保留原文，不必提交看过的回执，也不必换词刷新日期。"
       + "一轮每位角色至多更新一块，第一人称亲笔，锚在真实相处上，不为填字段编事或随情绪翻转。"
-      + NO_REPHRASE + VOICE + NOT_PROFILE(uName);
+      + NO_REPHRASE + TIME_ABS + VOICE + NOT_PROFILE(uName);
   }
   function spec(uName, charId, opts) {
     if (charId && recentlyTouched(charId)) return "";
@@ -371,14 +375,14 @@
   // 把现行十块原样给TA看，让TA逐块比对；没变的填 null。
   function reviewSpec(uName, charId) {
     const box = boxOf(load(), charId);
-    const rows = Object.keys(KEYS).map(k => "· " + ASK[k] + "(" + k + ")：" + ((box.blocks[k] || {}).text || "（还空着）")).join("\n");
+    const rows = Object.keys(KEYS).map(k => "· " + ASK[k] + "(" + k + ")：" + ((box.blocks[k] || {}).text ? box.blocks[k].text + wroteOn(box.blocks[k], charId) : "（还空着）")).join("\n");
     const days = Math.floor((Date.now() - newestTs(box)) / 86400000);
     return "下面是你之前写下的、你眼里的 " + uName + " 和你们关系——十块，最近一次改动已经是 " + days + " 天前。\n\n" + rows
       + "\n\n这段时间你们又相处了这么久。逐块过一遍：**哪几块已经跟你现在心里的不一样了？**"
       + "\n· 变了的那几块 → 写成整块重写后的新内容(第一人称亲笔,在旧的基础上小幅演进,锚在这段时间真发生过的事上,别整块翻转)。"
       + "\n· 还是那样的 → 填 null。**没变就是没变，不必为了交差改字**。"
       + "\n· 空着的那几块 → 如果这段时间你心里已经有了，就写下来。"
-      + "\n" + NO_REPHRASE + VOICE + NOT_PROFILE(uName) + LONG_ANTI()
+      + "\n" + NO_REPHRASE + TIME_ABS + VOICE + NOT_PROFILE(uName) + LONG_ANTI()
       + "\n只输出 JSON:{\"me\":{\"person\":null,\"soft\":null,\"like\":null,\"recent\":null,\"unread\":null},\"us\":{\"what\":null,\"how\":null,\"marks\":null,\"elephant\":null,\"want\":null}}——把真变了的那几块换成新内容，其余保持 null。"
       // ⚠️这一段是 v64.40 补的。这一问最可能的正确答案就是【什么都没变】，
       //   而「什么都没变」用一句话说出来比填一份全 null 的 JSON 自然得多——
@@ -425,7 +429,7 @@
       // 她 2026-10-02 转群友：导入一张写好「早就在一起、对她很黏」的卡，刚聊两句就建卡，
       //   卡上只剩「她话少、一个嗯一个好吧」——读起来像刚认识，每轮又垫在底下，人就一直冷着。
       + "人设里写明的你们之间的关系和过往(已经是什么关系、在一起多久、怎么走到这一步)也是真实发生过的事,照着写;只是别编人设和聊天里都没有的具体事。"
-      + "禁止分析报告腔(「综合来看」「是一个…的人」),要像你私下写给自己的碎句。"
+      + "禁止分析报告腔(「综合来看」「是一个…的人」),要像你私下写给自己的碎句。" + TIME_ABS
       + VOICE + NOT_PROFILE(uName) + LONG_ANTI()
       // ⚠️下面这份【每一栏写的是那一块的说明，不是样例内容】，也【没有示范谁填谁不填】。
       //   上一版示范的是「person 有字、其余九块全 null」，模型连这个填法一起照抄了：
