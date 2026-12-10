@@ -41595,7 +41595,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onCanon: stampCanon,
     onBeg: stampBeg,
     meName: userName(profile), meNameFor: id => userName(profileFor(id) || profile),   // 卡里剧情「我」叫什么：照这张卡那个人认的面具（群友 2026-12-10）
-    
+
     toast: toast,
     onWrite: cards => stampWrite(cards),
     onDraw: (id, alt, mode) => stampDraw(id, alt, mode),
