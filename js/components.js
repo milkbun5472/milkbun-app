@@ -19749,7 +19749,7 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
         // 标题一行、日期一行，都不折（她 2026-11-30 截图：「线下记录 · 10/14 19:37」挤成四行，顶栏撑得很松）
         h("div", { className: "flex-1", style: { minWidth: 0 } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, "线下记录"),
-          h("div", { "data-wk": "offreaddate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 1 } }, fmtStamp(session.startTs, char ? char.id : undefined))),
+          h("div", { "data-wk": "offreaddate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 1 } }, fmtStamp(session.startTs, char ? char.id : undefined) + (offRoundCount(session) ? " · 共 " + offRoundCount(session) + " 轮" : ""))),
         // 补拍一张新的（她 2026-12-05「回看的时候补拍新的」）：挂到这一场最后
         onShootPast ? h("button", { "data-wk": "offreadshoot", onClick: () => setShot(v => v ? null : { scene: "", kind: "self", who: (members && members[0] && members[0].id) || "" }), className: "active:opacity-60 shrink-0",
           style: { minHeight: 32, padding: "0 6px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, shot ? "收起" : "补拍") : null,
@@ -19796,7 +19796,7 @@ function OfflinePastSessions({ sessions, t, onSelect, clockId }) {
       ended.length === 0
         ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog, textAlign: "center", padding: "24px 0" } }, "还没有已结束的线下记录。")
         : ended.sort((a, b) => (b.startTs || 0) - (a.startTs || 0)).slice(0, pgN).map(s => h("button", { "data-wk": "block", key: s.id, onClick: () => onSelect(s), className: "w-full text-left active:opacity-70", style: { padding: "12px 13px", borderRadius: 12, background: t.bg2, border: "1px solid " + t.line, display: "block" } },
-            h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, (s.startTs ? (typeof vDate === "function" ? vDate(s.startTs, clockId) : new Date(s.startTs)).toLocaleDateString() : "线下记录")),
+            h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, (s.startTs ? (typeof vDate === "function" ? vDate(s.startTs, clockId) : new Date(s.startTs)).toLocaleDateString() : "线下记录") + (offRoundCount(s) ? " · 共 " + offRoundCount(s) + " 轮" : "")),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.5 } }, String(s.summary || (s.msgs && s.msgs.length ? s.msgs.length + " 段" : "")).replace(/\s+/g, " ").slice(0, 60) || "点开回看"))), ended.length > pgN ? h(LoadMoreSentinel, { key: "more", onMore: () => setPgN(n => n + 30) }) : null);
 }
 
@@ -20082,6 +20082,8 @@ function OfflineWardrobe({ t, wardrobe, onPick, onMatch, matchBusy }) {
         "以后出图都固定这身（不勾只管这一场）") : null) : null);
 }
 // 这一场演到第几轮（群友 2026-10-28「线下是不是显示不出来一共聊了多少轮」）：数 TA 们写回来的那几拍，单人、多人线下共用
+// 结束了的那几场也标一共几轮（群友 2026-12-10 许愿）：跟进行中那行同一个数法
+function offRoundCount(sess) { const m = /第 (\d+) 轮/.exec(offRoundTag(sess)); return m ? Number(m[1]) : 0; }
 function offRoundTag(sess) {
   //   一轮＝一次生成写回来的那一串：多人线下一轮会落好几条（每人一拍，前后隔不到半秒），连着的、隔不到 5 秒的算同一轮
   let n = 0, prev = null;
