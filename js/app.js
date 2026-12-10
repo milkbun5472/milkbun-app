@@ -21368,7 +21368,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (before ? "【前面几张，接着这些往下】\n" + before + "\n" : "")
         + "这一张是第 " + (idx + 1) + " 张：" + (idx === 0 && !sh.pick ? "进场" + (meIn ? "，他朝" + uName + "伸出手" : "") : sh.pick) + "。\n"
         + (twistOut ? "" : "今晚埋着一件意外：" + b.twist + "。它什么时候冒出来不一定，这一张可以是它冒出来的时候，也可以还没到；冒出来了就把 twist 写 true。\n")
-        + "scene 是这一张的画面（在舞会哪儿、两个人在做什么、离得多近、灯和周围的人）；跳舞的话，姿势照" + (b.dance || "这支舞") + "本来的样子；shot 是它的分镜；inFrame 是入镜的人（名字数组" + (meIn ? "，" + uName + " 在画面里就写上" : "") + "）；"
+        + "scene 是这一张的画面（在舞会哪儿、两个人在做什么、离得多近、灯和周围的人）；跳舞的话，姿势照" + (b.dance || "这支舞") + "本来的样子；shot 是它的分镜；inFrame 是入镜的人（名字数组" + (meIn ? "，" + uName + " 也是这一趟挑进来的人，默认跟大家一起入镜、写上她；只有这一张明明白白是别人的单人照才不写" : "") + "）；"
         + "moment 是这一刻的一小段旁白；say 是这会儿" + (meIn ? "贴着 " + uName + " 耳边说的话" : "发给 " + uName + " 的消息") + "（who 名字，line 那一两句）；thought 是心里没说出口的那半句（who 名字，line）；"
         + (idx % 2 === 1 ? "gossip 是这时候旁边别的宾客的一句闲话，从旁人眼里看他们，口语；" : "")
         + "nexts 是接下来可能发生的三件事，各一句，各不一样，有的近有的远、有的热闹有的安静，照今晚走到哪儿了来想。\n"
@@ -21452,7 +21452,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (S.secret ? "结果已经定了：" + x.secret + "。宣布之前谁都不知道，也别提前透；走到宣布那一刻再照这个结果写。\n" : "")
         + (before ? "【前面几张，接着这些往下】\n" + before + "\n" : "")
         + "这一张是第 " + (idx + 1) + " 张：" + (idx === 0 && !sh.pick ? S.first : sh.pick) + "。\n"
-        + "scene 是这一张的画面（在哪儿、在做什么、身边有谁），shot 是它的分镜，inFrame 是入镜的人（名字数组" + (meIn ? "，" + uName + " 在画面里就写上" : "") + "）；"
+        + "scene 是这一张的画面（在哪儿、在做什么、身边有谁），shot 是它的分镜，inFrame 是入镜的人（名字数组" + (meIn ? "，" + uName + " 也是这一趟挑进来的人，默认跟大家一起入镜、写上她；只有这一张明明白白是别人的单人照才不写" : "") + "）；"
         + "moment 是这一刻的一小段旁白；say 是这会儿" + (meIn ? "对 " + uName + " 说的话" : "发给 " + uName + " 的消息") + "（who 名字，line 那一两句）；thought 是心里没说出口的那半句（who 名字，line）；"
         + S.side + "；nexts 是接下来可能发生的三件事，各一句，各不一样，" + S.nexts + "。\n"
         + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, meIn, uName) : ""),
@@ -21469,6 +21469,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const S = SERIES[x.kind], dn = (x.shots[idx] || {}).done; if (!dn) throw new Error("这一张还没写");
     const ids = serIds(x), meIn = !!x.meIn;
     let cast = camInFrame(meIn ? ids.concat(["me"]) : ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
+    // 约拍挑了她（她 2026-12-10「约拍选了我俩为啥只有他」）：约的就是一组合照，写卡漏了她也补进画面
+    if (meIn && x.kind === "shoot" && !cast.some(y => y && y.id === "me")) cast = cast.concat(storyCast(["me"]));
     const wear = (x.looks || []).filter(y => y.look);
     if (wear.length) cast = camApplyWear(cast.map(y => wear.some(w => w.who && y.name && (w.who.indexOf(y.name) >= 0 || y.name.indexOf(w.who) >= 0)) ? ({ ...y, closet: "", outfit: "", photoOutfit: "" }) : y), wear.map(y => ({ who: y.who, outfit: (S.cosplay ? "cos " : "") + y.look })));
     return await castShotBlob(cast, camShotScene("「" + x.title + "」（" + x.place + "）：" + camT(dn.scene) + "。" + S.photo + "。", camT(dn.shot)),
