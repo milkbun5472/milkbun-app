@@ -78,7 +78,14 @@
     upsert: "云端拒绝了这次写入",
     gutted: "这台手机上的聊天一条都不剩了，上一次备份时还有——先导出一份存好、弄清本机为什么空了，不敢拿它去盖云上那份"
   };
-  const pushWhy = b => (b && (PUSH_WHY[b.reason] || b.reason)) || "";
+  // 被云端退回、查不到云端这几种，把云端回的原话也挂上（她 2026-12-10：光说「拒绝了」看不出是登录过期还是太大）
+  const PUSH_SHOW_DETAIL = { upsert: 1, stale_unknown: 1 };
+  const pushWhy = b => {
+    if (!b) return "";
+    const base = PUSH_WHY[b.reason] || b.reason || "";
+    const d = PUSH_SHOW_DETAIL[b.reason] && b.detail ? String(b.detail).replace(/\s+/g, " ").trim().slice(0, 160) : "";
+    return d ? base + "（云端回的原话：" + d + "）" : base;
+  };
   // 三个备份入口共用状态分类、时间口径和文字，页面只负责展示。
   const pushStatusText = st => {
     const needsAttention = !!(st.never || st.overdue || st.blocked);
