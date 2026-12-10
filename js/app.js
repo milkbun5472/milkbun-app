@@ -19687,6 +19687,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       .map(x => { const sh = String(x.text.shot), a = [pick(sh, "pose"), pick(sh, "camera")].filter(Boolean).join("｜"); return a ? "- " + a : ""; }).filter(Boolean);
     return rows.length ? "\n你最近几张卡面已经是这样的姿势和机位（每张一句）：\n" + rows.join("\n") + "\n这次的姿势、景别、机位都换一个，别跟上面撞。" : "";
   };
+  // 同一期限定已经写过的（她 2026-12-10 截图：圣诞十几张全是他一个人在家、手里摆弄一样小东西、各色毛衣）：
+  //   把这一期他已经写的那几张——干的什么、在哪、穿的什么——各摘一句给他看，这张换开
+  const stampSamePeriod = (card, charId) => {
+    if (!card || !card.limited) return "";
+    const pick = (sh, k) => { const m = new RegExp(k + "\\s*[＝=：:]\\s*([^；;。\\n]+)", "i").exec(sh); return m ? m[1].trim().slice(0, 36) : ""; };
+    const rows = (StampsCoreSafe().cards || []).filter(x => x && x.charId === charId && x.id !== card.id && x.limited === card.limited && x.text && !x.dupe).slice(-12)
+      .map(x => { const sh = String(x.text.shot || ""); return "- 「" + (x.text.name || "") + "」" + [x.text.gist ? String(x.text.gist).slice(0, 40) : "", pick(sh, "place") ? "在" + pick(sh, "place") : "", pick(sh, "outfit") ? "穿" + pick(sh, "outfit") : ""].filter(Boolean).join("；"); });
+    return rows.length ? "\n这一期你已经写过这几张：\n" + rows.join("\n") + "\n这张换一件事、换一个地方和场面、换一类穿的，别跟上面撞；身边有没有人、有谁，也照这张的事来。" : "";
+  };
+  // 限定池掷场合（她 2026-12-10「想想圣诞节有啥好玩的」）：那一期在 LIMITED 里写了 rolls，就每张抽一个当这张的场合；只抽场合，干什么、穿什么还是他自己想
+  const stampRollLine = card => { const R = card && card.limited ? (stampLim(card).rolls || []) : []; if (!R.length) return "";
+    const x = R[Math.floor(Math.random() * R.length)];
+    return "这一张的场合：" + x + "。照这个场合写这一刻在哪、在做什么、身边有谁，衣服也照这个场合过这个节会穿的样子。"; };
   // 纪念日卡：判据不是清单——这一天对你们俩意味着什么，照这一年真实的关系写；往年同一个纪念日的卡带上，今年不重样
   const stampAnnivLine = (card, char) => {
     const past = (StampsCoreSafe().cards || []).filter(x => x.charId === char.id && x.kind === "anniv" && x.annivId === card.annivId && x.bdDay !== card.bdDay && x.text && !x.dupe)
@@ -19727,6 +19740,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 限时池（她 2026-11-03～06）：主题排在最前；这一刻只有这一期才有；是他本人过这一期，不换身份；变装这类各期自己的要求写在那一期的 look 里
       if (card.limited) return "这一期的「" + theme + "」是硬条件：先保证这张落在「" + theme + "」里，再在这里面看你这个人对不对。" + head
         + "这是限定卡：写只有在这一期才会发生的那一刻，换到平常哪一天都不成立。" + (lim.themeFit ? "shot 里的 outfit 照这一期的穿法写：" + lim.themeFit + "写的是这一身本身，不按天气和场景往厚里加。" : stampOutfit("这一期「" + theme + "」")) + (lim.themeLook || "")
+        + stampRollLine(card) + stampSamePeriod(card, char.id)
         + "卡名从这件事里起，看得出是这一期的，不把「" + theme + "」挂在前面当前缀。";
       // 角色池主题跟他自己的世界本来就是同一种（她 2026-10-26：西幻主题撞上本来就是西幻的人）：世界不换，换他这个人
       return head + "主题跟你自己的世界本来就是同一种（时代、风格都对得上）的话，就别再写你原来的身份——世界不换，换的是你：要是你走了另一条路，在这个世界里会是谁。"
@@ -19779,7 +19793,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     + "写卡的先后：先是你这个人对不对，再是跟你的世界、你们现在的关系对不对，再是写的是不是一件具体的事，再是跟别的卡是不是不一样，最后才是好不好看。戏剧效果跟你会怎么做对不上时，照你会怎么做；没有冲突、没有告白、没有高潮也可以。\n\n";
   // 限时池的主题说明照这一期【现在】写的那份走，不照抽到那会儿存在卡上的旧字（她 2026-11-03：改了万圣夜的要求，重写还是常服）
   // 限时池画卡面时，分镜里写的那身衣服拿掉，只留衣服那一格的过节装（她 2026-11-04：分镜里写的是常服，图像站照着分镜画）
-  const stampLim = card => { const L = card && card.limited && window.StampsCore && window.StampsCore.LIMITED; const x = L && L.find(e => e.id === card.limited); return x ? Object.assign({}, card, { themeLine: x.line || card.themeLine, themeLook: x.look || "", themeFit: x.fit || "" }) : card; };
+  const stampLim = card => { const L = card && card.limited && window.StampsCore && window.StampsCore.LIMITED; const x = L && L.find(e => e.id === card.limited); return x ? Object.assign({}, card, { themeLine: x.line || card.themeLine, themeLook: x.look || "", themeFit: x.fit || "", rolls: Array.isArray(x.rolls) ? x.rolls : [] }) : card; };
   // 限时池画卡面那一格「锁死的那身」（两处画图共用）。光说「过节那一身」图像端会照参考照穿常服、再加一件小头饰交差
   //   （她 2026-11-04：沈屿白万圣夜卡还是那件黑羽绒服，头上多了只蜘蛛）——写明是整套换、小配件不算数
   // 分镜里写了这张穿什么，就锁那一身（她 2026-11-17：深秋几张都画成同一身）；没写的，扮装期照 gist 里扮的那个（2026-11-18：一排吸血鬼斗篷）
