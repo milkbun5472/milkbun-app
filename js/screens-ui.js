@@ -7499,6 +7499,7 @@ function ChangelogView({ list }) {
         h("button", { "data-wk": "cldayhead", onClick: () => { if (!words.length) toggle(day.d); }, className: "w-full flex items-center active:opacity-70",
           style: { gap: 10, minHeight: 44, padding: "11px 12px", textAlign: "left" } },
           h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, changelogDay(day.d)),
+          day.v ? h("span", { "data-wk": "clver", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub, border: "1px solid " + CFG_LINE(t), borderRadius: 3, padding: "0 5px" } }, day.v) : null,
           h("span", { className: "flex-1", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, items.length + " 条"),
           h("span", { "aria-hidden": "true", style: { color: t.fog, fontSize: "calc(12px * var(--app-fs, 1))", transform: on ? "rotate(90deg)" : "none", transition: "transform .15s" } }, "›")),
         on ? h("ul", { "data-wk": "clitems", style: { margin: 0, padding: "0 14px 12px 28px", listStyle: "disc", color: t.sub } },
