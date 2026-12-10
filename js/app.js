@@ -7295,7 +7295,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const herLocalStr = (m, fmt) => { const tz = maskTzNum(m); return tz == null ? new Date().toLocaleString("zh-CN", fmt) : new Date(Date.now() + tz * 3600000).toLocaleString("zh-CN", Object.assign({}, fmt, { timeZone: "UTC" })); };
   const herPlaceNote = m => { const c = m && String(m.city || "").trim(); const r = m && m.geoRealm; return c && (!r || r === "real") ? "（她在" + c + (maskTzNum(m) != null ? "，那边的时间" : "") + "）" : ""; };
   const meOfGroup = gid => { const k = groupMaskKey(gid); return k ? ((masksRef.current || []).find(m => m && m.id === k) || profile) : profile; };
-  const meOf = who => !who ? profile : String(who).indexOf("g:") === 0 ? meOfGroup(String(who).slice(2)) : (profileFor(who) || profile);
+  // 相机这一趟用哪张面具（群友 2026-12-10「不同的面具想生图要切换太麻烦了」）：""＝主面具。只管相机，不动主面具；不存档，下回进相机还是主面具
+  const [camMask, setCamMask] = useState("");
+  const camMaskRef = useRef(""); camMaskRef.current = camMask;
+  const camMe = () => camMaskRef.current ? "mk:" + camMaskRef.current : null;
+  const camP = () => meOf(camMe()) || profile;
+  const camHerOf = id => camMaskRef.current ? camP() : profileFor(id);   // 相机里写字时「她」叫什么：挑了面具就照那张
+  const meOf = who => !who ? profile : String(who).indexOf("mk:") === 0 ? (((masksRef.current || []).find(x => x && x.id === String(who).slice(3))) || profile) : String(who).indexOf("g:") === 0 ? meOfGroup(String(who).slice(2)) : (profileFor(who) || profile);
   // 群里混着认别的面具的人：一句话告诉提示词谁认不出她（跟论坛按面具发帖同一句，forumMaskNote）
   const groupMaskNote = gid => {
     const g = (groupsRef.current || groups || []).find(x => x && x.id === gid);
@@ -20506,8 +20512,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const camDress = (c, o) => { const f = o && o.fits && String(o.fits[c.id] || "").trim(); return f ? { ...c, outfit: f, photoOutfit: f } : c; };
   const cameraGenCutout = async (id, pose, o) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
-    const meName = userName(profile);
-    const who0 = id === "me" ? { ...meSubject(null, meName, null), id: "me", name: meName } : (characters || []).find(c => c && c.id === id);
+    const meName = userName(camP());
+    const who0 = id === "me" ? { ...meSubject(null, meName, camMe()), id: "me", name: meName } : (characters || []).find(c => c && c.id === id);
     if (!who0) throw new Error("先挑是谁");
     const who = camDress(who0, o), half = o && o.frame === "half", bust = o && o.frame === "bust";
     const sc = String(pose || "").trim() || "自然地站着";
@@ -20519,7 +20525,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   cut＝抠图人那一格：只写姿势、穿着、氛围（背景是绿幕，地点、光、镜头都不用）
   const CAM_SHOT_ZH = [["pose", "姿势"], ["camera", "镜头"], ["light", "光"], ["place", "地点"], ["outfit", "穿着"], ["mood", "氛围"]];
   const cameraWriteShot = async (ids, brief, who, cut) => {
-    const meName = userName(profile);
+    const meName = userName(camP());
     const cast = (ids || []).map(id => id === "me" ? { id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX);
     if (!cast.length) throw new Error("先挑画面里有谁");
     const lead = cast.find(c => c.id !== "me") || (characters || [])[0];
@@ -20576,7 +20582,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const lead = (characters || []).find(c => c.id === ids[0]);
     if (!lead) throw new Error("先挑一起去的人");
     const route = apiFor(lead.id); if (!route) throw new Error("请先到设置配置 API");
-    const uName = (profileFor(lead.id) || {}).name || "她", names = tripNames(ids);
+    const uName = (camHerOf(lead.id) || {}).name || "她", names = tripNames(ids);
     const d = await runProbe(route, ctxFor(lead), { loreFromTask: true,
       instruction: "要出门旅行：" + names.join("、") + (meGo ? "，还有 " + uName + " 一起" : "（" + uName + " 这趟没来，在家等明信片）") + "。" + (String(place || "").trim() ? "她写的目的地是：「" + String(place || "").trim() + "」。" : "她没说去哪儿，交给你们挑：照这几个人的性格、彼此的关系和最近聊过的事，挑一个这一趟想去的地方。")
         + "排一条" + (n ? n + " 站" : "") + "的路线，一站接一站顺着走得通。去的是真实存在的地方，就排那里真有的景点、街区、店；去的是一种地方或者一句话，就照这一句和这几个人的世界去想这几站。"
@@ -20607,7 +20613,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const bi = cs.filter(c => typeof probeBiLine === "function" && probeBiLine(c));
     // 每个人最近跟她的日子（她 2026-12-01「角色说的话有点太贴人设了，不像最近聊的」→ A）：只有领头那个人的 bundle 里有最近的聊天，
     //   别人只有一行人设，就只能照卡演。这里给每个人补上跟她最近聊的几句和此刻的心情，各说各的话时接得上
-    const uN = (profileFor(cs[0].id) || {}).name || "她";
+    const uN = (camHerOf(cs[0].id) || {}).name || "她";
     const recent = cs.map(c => {
       const msgs = (chatsRef.current[c.id] || []).filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m)).slice(-12)
         .map(m => (m.role === "user" ? uN : c.name) + "：" + String(m.content).replace(/\s+/g, " ").slice(0, 80));
@@ -20645,7 +20651,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const camWithLock = (wear, lock, uName) => { const L = camLockList(lock, uName); if (!L.length) return wear || [];
     return L.concat((wear || []).filter(w => !L.some(x => w.who && (w.who.indexOf(x.who) >= 0 || x.who.indexOf(w.who) >= 0)))); };
   // 开局那一格「从衣柜挑」：谁的衣柜里有哪几身（她的按这趟领头那个人认的那张面具取）
-  const camClosetOf = (id, leadId) => { try { const box = id === "me" ? myBoxOf(leadId) : ((carryRef.current || {})[id] || {}).outfit;
+  const camClosetOf = (id, leadId) => { try { const box = id === "me" ? myBoxOf(camMe() || leadId) : ((carryRef.current || {})[id] || {}).outfit;
     return (typeof closetGroups === "function" ? closetGroups(box) : []).flatMap(g => (g.sets || []).map(x => String(x.name || "").trim() + (x.note ? "：" + String(x.note).replace(/\s+/g, " ").trim().slice(0, 40) : ""))).filter(Boolean).slice(0, 30); } catch (e) { return []; } };
   const camWearOf = d => (Array.isArray(d && d.wear) ? d.wear : []).map(x => ({ who: camT(x && x.who), outfit: camT(x && x.outfit) })).filter(x => x.who && x.outfit);
   const camApplyWear = (cast, wear) => cast.map(x => { const w = (wear || []).find(y => y.who && x.name && (y.who.indexOf(x.name) >= 0 || x.name.indexOf(y.who) >= 0));
@@ -20656,7 +20662,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const stop = trip.stops[idx], ids = trip.ids || [], all = stop.sender === "all";
     const writers = (all ? ids : [stop.sender]).map(id => (characters || []).find(c => c.id === id)).filter(Boolean);
     if (!writers.length) throw new Error("这一站没有寄信的人");
-    const lead = writers[0], uName = (profileFor(lead.id) || {}).name || "她", meName = userName(profile);
+    const lead = writers[0], uName = (camHerOf(lead.id) || {}).name || "她", meName = userName(camP());
     const names = tripNames(ids);
     const before = trip.stops.slice(0, idx).filter(x => x.card).map(x => "- " + x.place + (x.card.mishap ? "（碰上：" + x.card.mishap + "）" : "") + "：" + (x.card.texts || []).map(t => (((characters || []).find(c => c.id === t.pid) || {}).name || "") + "写「" + t.text + "」").join("；")).join("\n");
     const head = w => "你在旅行：同行的有 " + names.filter(n => n !== w.name).concat(trip.meGo ? [uName] : []).join("、") + (trip.meGo ? "" : "（" + uName + " 这趟没来，在家等你们的明信片）") + "。"
@@ -20690,7 +20696,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (kind === "group" && !(ids.length > 1 || trip.meGo)) kind = "self";
     const scene = "在「" + stop.place + "」旅行时拍的：" + String((d && d.scene) || stop.plan || "").trim();
     const castIds = kind === "group" ? ids.concat(trip.meGo ? ["me"] : []) : [lead.id];
-    const cast = castIds.map(id => id === "me" ? { ...meSubject(null, meName, null), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX);
+    const cast = castIds.map(id => id === "me" ? { ...meSubject(null, meName, camMe()), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX);
     const shotTx = String((d && d.shot) || "").trim();
     // 旅行穿出门的衣服（她 2026-12-01「旅行平行人生电影本来也不应该用自己的衣柜吧」）：不拿衣柜、不套此刻穿着，穿这一站写好的那身
     const blob = await castShotBlob(camApplyWear(cast.map(x => ({ ...x, closet: "" })), camWithLock(camWearOf(d), trip.wearLock, uName)), camShotScene(scene, shotTx), { kind: kind === "other" ? "other" : "self", costume: true, keepHair: true, popts: { closet: "", ...camShotOpts(shotTx) } });
@@ -20708,14 +20714,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const stopLine = x => "- " + x.place + (x.card && x.card.mishap ? "（碰上：" + x.card.mishap + "）" : "") + "：" + ((x.card && x.card.texts) || []).map(t => nm(t.pid) + "写「" + t.text + "」").join("；") + (x.card && x.card.souvenir ? "；带回「" + x.card.souvenir.name + "」" : "");
     if (kind === "reply") {
       const stop = trip.stops[idx], c = (characters || []).find(x => x.id === (stop.sender === "all" ? ids[0] : stop.sender)) || (characters || []).find(x => x.id === ids[0]);
-      if (!c) throw new Error("找不到寄信的人"); const r = apiFor(c.id); if (!r) throw new Error("请先到设置配置 API"); const uName = (profileFor(c.id) || {}).name || "她";
+      if (!c) throw new Error("找不到寄信的人"); const r = apiFor(c.id); if (!r) throw new Error("请先到设置配置 API"); const uName = (camHerOf(c.id) || {}).name || "她";
       const thread = ((stop.card && stop.card.thread) || []).map(x => (x.from === "me" ? uName + "回：" : "你又写：") + x.text).join("\n");
       const d = await runProbe(r, ctxFor(c), { loreFromTask: true, voice: true, schemaHint: "{\"text\":\"回她的话\"}",
         instruction: "你在旅行，从「" + stop.place + "」寄回一张明信片：\n" + stopLine(stop) + "\n" + (thread ? thread + "\n" : "") + uName + " 回了你：「" + T(extra) + "」\ntext 是你接着回她的话，照你的性子、你此刻在旅途上的心情和你们的关系来。", logFrom: "相机·旅行回信／手账" });
       const t = T(d && d.text); if (!t) throw new Error("没回出来，再试一次"); return { text: t, pid: c.id };
     }
     if (kind === "journal") {
-      const c = (characters || []).find(x => x.id === ids[0]); if (!c) throw new Error("找不到同行的人"); const r = apiFor(c.id); if (!r) throw new Error("请先到设置配置 API"); const uName = (profileFor(c.id) || {}).name || "她";
+      const c = (characters || []).find(x => x.id === ids[0]); if (!c) throw new Error("找不到同行的人"); const r = apiFor(c.id); if (!r) throw new Error("请先到设置配置 API"); const uName = (camHerOf(c.id) || {}).name || "她";
       const d = await runProbe(r, ctxFor(c), { loreFromTask: true, voice: true, schemaHint: "{\"title\":\"\",\"summary\":\"\",\"next\":{\"place\":\"\",\"why\":\"\"}}",
         instruction: "这趟旅行走完了。同行的有 " + tripNames(ids).join("、") + (trip.meGo ? "，还有 " + uName : "（" + uName + " 在家等明信片）") + "。\n" + tripCastLines(ids, trip.meGo, uName) + "\n【一路寄回来的】\n" + trip.stops.filter(x => x.card).map(stopLine).join("\n")
           + "\n给这趟旅行做一页手账：title 是这趟的名字，summary 是你写在手账上的旅行总结，照你自己的口气、你记得最深的事和你们的关系来写；next 是你想下一次带 " + uName + " 去哪（place 地方，why 为什么想带她去）。", logFrom: "相机·旅行回信／手账" });
@@ -20728,10 +20734,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   电影：几个人主演一部片——先定片名、角色、几场戏；出一张海报（PosterLayout 排字，跟同人本封面同一套），再一场一场拍剧照、配台词。
   //   平行人生：同一个TA在几个不同的世界里——每个世界一张写真，背面是那个世界的TA写给她的信。
   //   演员／入镜的人照性格演、多人看得出关系：同行那份人设和关系照旅行那一份（tripCastLines）。
-  const storyCast = (ids, meIn) => ids.map(id => id === "me" ? { ...meSubject(null, userName(profile), null), id: "me", name: userName(profile) } : (characters || []).find(c => c && c.id === id)).filter(Boolean);
+  const storyCast = (ids, meIn) => ids.map(id => id === "me" ? { ...meSubject(null, userName(camP()), camMe()), id: "me", name: userName(camP()) } : (characters || []).find(c => c && c.id === id)).filter(Boolean);
   const storyLead = ids => { const c = (characters || []).find(x => x.id === ids.find(i => i !== "me")); if (!c) throw new Error("先挑人"); const r = apiFor(c.id); if (!r) throw new Error("请先到设置配置 API"); return { c, r }; };
   const moviePlan = async (ids, brief, title) => {
-    const { c: lead, r } = storyLead(ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0;
+    const { c: lead, r } = storyLead(ids), uName = (camHerOf(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0;
     const names = tripNames(ids.filter(i => i !== "me")).concat(meIn ? [uName] : []);
     const d = await runProbe(r, ctxFor(lead), { loreFromTask: true,
       instruction: names.join("、") + " 要一起主演一部电影。她给的是：「" + String(brief || "").trim() + "」" + (title ? "，片名用「" + title + "」" : "") + "。"
@@ -20760,7 +20766,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // note：她这一场「导演说戏」写的那句（她 2026-11-27「电影略简陋」→ 都做）；同一枪顺带写场次卡、剧本片段、幕后花絮，不多花调用
   const movieScene = async (mv, idx, note) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
-    const { c: lead, r } = storyLead(mv.ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = mv.ids.indexOf("me") >= 0;
+    const { c: lead, r } = storyLead(mv.ids), uName = (camHerOf(lead.id) || {}).name || "她", meIn = mv.ids.indexOf("me") >= 0;
     const sc = mv.scenes[idx];
     const before = mv.scenes.slice(0, idx).filter(x => x.shot).map(x => "- 「" + x.name + "」" + x.beat + (x.shot.lines || []).map(l => " " + l.who + "：「" + l.line + "」").join("")).join("\n");
     const d = await runProbe(r, ctxFor(lead), { loreFromTask: true,
@@ -20787,7 +20793,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 杀青以后（她 2026-11-27）：片尾彩蛋一场（一张剧照）＋首映页——评分、几条短评、一条长评、演员映后采访。一枪写字＋一张图
   const moviePremiere = async (mv) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
-    const { c: lead, r } = storyLead(mv.ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = mv.ids.indexOf("me") >= 0;
+    const { c: lead, r } = storyLead(mv.ids), uName = (camHerOf(lead.id) || {}).name || "她", meIn = mv.ids.indexOf("me") >= 0;
     const all = mv.scenes.filter(x => x.shot).map((x, i) => "- 第" + (i + 1) + "场「" + x.name + "」" + x.beat + (x.shot.lines || []).slice(0, 3).map(l => " " + l.who + "：「" + l.line + "」").join("")).join("\n");
     const d = await runProbe(r, ctxFor(lead), { loreFromTask: true,
       // 台词、花絮、映后采访都是人说的话：带上「这个人是谁」那几层（语气锚、整张卡），说话对象照现场任务（她 2026-12-01）
@@ -20821,7 +20827,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 漂流相机：一台一次性相机按顺序在几个人手里传，每人轮到一张；拍的人看得到前面几张（还没冲洗，只知道谁拍了什么、贴了哪句）
   const driftShot = async (roll, idx) => {
     camNeedImg();
-    const holderId = roll.ids[idx % roll.ids.length], { c: holder, r } = storyLead([holderId]), uName = (profileFor(holder.id) || {}).name || "她";
+    const holderId = roll.ids[idx % roll.ids.length], { c: holder, r } = storyLead([holderId]), uName = (camHerOf(holder.id) || {}).name || "她";
     // 她也可以在传相机的人里（她 2026-11-30）：轮到她那张是她自己传的照片，名字照这一卷里她的称呼
     const names = tripNames(roll.ids).concat(roll.ids.indexOf("me") >= 0 ? [uName] : []), done = (roll.frames || []).filter(Boolean);
     const d = await runProbe(r, ctxFor(holder), { loreFromTask: true,
@@ -20861,7 +20867,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 冲洗：整卷一起看，每个人对这一卷说一句（看到自己被拍成什么样、看到别人回敬的那张），再给这一卷起个名字
   const driftDevelop = async (roll) => {
-    const { c: lead, r } = storyLead(roll.ids), uName = (profileFor(lead.id) || {}).name || "她";
+    const { c: lead, r } = storyLead(roll.ids), uName = (camHerOf(lead.id) || {}).name || "她";
     const d = await runProbe(r, ctxFor(lead), { loreFromTask: true,
       voice: true,
       instruction: "一卷在 " + tripNames(roll.ids).concat(roll.ids.indexOf("me") >= 0 ? [uName] : []).join("、") + " 之间传着拍的一次性相机冲洗出来了，大家第一次一起看到全部照片：\n"
@@ -20881,7 +20887,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const tourIds = tour => Array.isArray(tour.ids) && tour.ids.length ? tour.ids : [tour.charId];
   const tourPlan = async (ids, brief) => {
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids);
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids);
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (who.length > 1 ? who.join("、") + " 要一起开一轮巡演，你们是台上那几个人。" : "你要开一轮巡演，你是台上那个人。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "演什么、在哪几座城，照" + (who.length > 1 ? "你们各自" : "你") + "的性子和会的东西来想。")
@@ -20895,7 +20901,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const tourStop = async (tour, idx) => {
     camNeedImg();
-    const ids = tourIds(tour), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", st = tour.stops[idx], who = tripNames(ids), many = who.length > 1;
+    const ids = tourIds(tour), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", st = tour.stops[idx], who = tripNames(ids), many = who.length > 1;
     const before = tour.stops.slice(0, idx).filter(x => x.done).map(x => "- " + x.city + "：台上说「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她递来的应援「" + x.cheer + "」" : "")).join("\n");
     const cheer = idx > 0 ? camT((tour.stops[idx - 1] || {}).cheer) : "";
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
@@ -20950,7 +20956,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 最后一场谢幕：台上点了她的名，散场后再写一封
   const tourFinale = async (tour) => {
-    const ids = tourIds(tour), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids);
+    const ids = tourIds(tour), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids);
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
       instruction: "巡演「" + tour.title + "」最后一场谢幕了，台上是 " + who.join("、") + "，是他们本人在演出：平时什么样，说话就是什么样。" + (tour.meGo ? uName + " 这一路都跟着。" : "") + "这一路：\n" + tour.stops.filter(x => x.done).map(x => "- " + x.city + "：台上「" + camT(x.done.mc).slice(0, 60) + "」" + (x.cheer ? "；她的应援「" + x.cheer + "」" : "")).join("\n")
@@ -20969,7 +20975,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   排代言一次（品牌、产品、这一季的主题、几张广告、每人一套代言造型）→ 每张先写字存下、再出图（巡演那样分步存）→ 收工一段片场花絮
   const adPlan = async (ids, brief) => {
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 一起接了一个代言，是这个品牌这一季的代言人。" : "你接了一个代言，是这个品牌这一季的代言人。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "代言什么，照" + (many ? "你们各自" : "你") + "的气质、所在的世界和平时的样子来定：什么品牌会找上" + (many ? "你们" : "你") + "。")
@@ -20987,7 +20993,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 一张广告：只写字（画面、分镜、入镜的人、广告语、一行产品文案、拍这张时片场的一件小事）；图由页面那头接着拍（adReshoot），各存一次
   const adShot = async (ad, idx) => {
     camNeedImg();
-    const ids = adIds(ad), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = ad.shots[idx] || {};
+    const ids = adIds(ad), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = ad.shots[idx] || {};
     const before = ad.shots.slice(0, idx).filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.scene).slice(0, 60) + "；广告语「" + camT(x.done.headline) + "」").join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
@@ -21017,7 +21023,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 收工：一段片场花絮，写给她
   const adWrap = async (ad) => {
-    const ids = adIds(ad), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const ids = adIds(ad), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
       instruction: "品牌「" + ad.brand + "」这一季的广告「" + ad.title + "」拍完了，代言人是 " + who.join("、") + "。这一季拍了：\n" + ad.shots.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.scene).slice(0, 60) + "；「" + camT(x.done.headline) + "」").join("\n")
@@ -21043,7 +21049,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const fashionIds = f => Array.isArray(f.ids) && f.ids.length ? f.ids : [];
   const fashionPlan = async (ids, brief) => {
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 要一起走一场时装周的秀。" : "你要走一场时装周的秀。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "哪一家、什么风格的秀，照" + (many ? "你们各自" : "你") + "的气质、所在的世界和平时的样子来定。")
@@ -21058,7 +21064,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 一站：只写字（画面、分镜、入镜的人、这一站那段字）；图由页面那头接着拍（fashionReshoot）
   const fashionStage = async (f, idx) => {
     camNeedImg();
-    const ids = fashionIds(f), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, S = FASHION_STAGES[idx];
+    const ids = fashionIds(f), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, S = FASHION_STAGES[idx];
     const before = f.stages.slice(0, idx).filter(x => x && x.done).map((x, i) => "- " + FASHION_STAGES[i].zh + "：" + camT(x.done.scene).slice(0, 60)).join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
@@ -21090,7 +21096,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const calIds = cal => Array.isArray(cal.ids) && cal.ids.length ? cal.ids : [];
   const calPlan = async (ids, brief, year) => {
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 要一起拍一本 " + year + " 年的月历写真，送给 " + uName + "。" : "你要拍一本 " + year + " 年的月历写真，送给 " + uName + "。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "")
@@ -21104,7 +21110,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const calMonth = async (cal, idx) => {
     camNeedImg();
-    const ids = calIds(cal), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, m = cal.months[idx] || {};
+    const ids = calIds(cal), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, m = cal.months[idx] || {};
     const days = new Date(cal.year, idx + 1, 0).getDate();
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
@@ -21135,7 +21141,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const paintPlan = async (ids, brief, kind, meIn) => {
     if (kind === "book") return bookPlan(ids, brief, meIn);
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 要一起掉进几幅画里，一幅接一幅走过去。" : "你要掉进几幅画里，一幅接一幅走过去。") + (meIn ? uName + " 跟着一起掉进去。" : "")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "进哪几幅，照" + (many ? "你们各自" : "你") + "的性子、喜欢的东西和最近的日子来挑。")
@@ -21149,7 +21155,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const meIn = !!pt.meIn;
     if (pt.kind === "book") return bookChapter(pt, idx);
     camNeedImg();
-    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, rm = pt.rooms[idx] || {}, nx = pt.rooms[idx + 1];
+    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, rm = pt.rooms[idx] || {}, nx = pt.rooms[idx + 1];
     const before = pt.rooms.slice(0, idx).filter(x => x.done).map(x => "- 《" + x.painting + "》：" + camT(x.done.inside).slice(0, 60)).join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
@@ -21180,7 +21186,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const paintWrap = async (pt) => {
     const meIn = !!pt.meIn;
     if (pt.kind === "book") return bookWrap(pt);
-    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
       instruction: "「" + pt.title + "」：" + who.concat(meIn ? [uName] : []).join("、") + " 从最后一幅画里走出来，回到画廊了。这一趟进过：\n" + pt.rooms.filter(x => x.done).map(x => "- " + x.artist + "《" + x.painting + "》：" + camT(x.done.inside).slice(0, 60)).join("\n")
@@ -21195,7 +21201,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   存的形状：book 书名、author 作者、style 画法、role 成了谁，rooms 是几章（painting＝这一章是书里的哪一幕）
   const bookPlan = async (ids, brief, meIn) => {
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 要一起掉进一本书里，在书里过一段。" : "你要掉进一本书里，在书里过一段。") + (meIn ? uName + " 跟着一起掉进去。" : "")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "进哪一本，照" + (many ? "你们各自" : "你") + "的性子、喜欢的东西和最近的日子来挑，是真实存在的书或者" + (many ? "你们" : "你") + "那个世界里有名的书。")
@@ -21211,7 +21217,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const bookChapter = async (pt, idx) => {
     const meIn = !!pt.meIn;
     camNeedImg();
-    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, ch = pt.rooms[idx] || {}, last = idx === pt.rooms.length - 1, nx = pt.rooms[idx + 1];
+    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, ch = pt.rooms[idx] || {}, last = idx === pt.rooms.length - 1, nx = pt.rooms[idx + 1];
     const before = pt.rooms.slice(0, idx).filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "章（" + x.painting + "）：" + camT(x.done.inside).slice(0, 80)).join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
@@ -21241,7 +21247,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const bookWrap = async (pt) => {
     const meIn = !!pt.meIn;
-    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const ids = paintIds(pt), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
       instruction: "「" + pt.title + "」：" + who.concat(meIn ? [uName] : []).join("、") + " 从《" + pt.book + "》里出来，合上了书。在书里" + (pt.role ? "是" + pt.role + "，" : "") + "经历了：\n" + pt.rooms.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "章：" + camT(x.done.inside).slice(0, 80)).join("\n")
@@ -21261,7 +21267,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const cosPlan = async (ids, brief, where, meGo) => {
     where = COS_WHERE[where] ? where : "con";
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids).concat(meGo ? [uName] : []), many = who.length > 1;
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids).concat(meGo ? [uName] : []), many = who.length > 1;
     // 她点了自己就一定有她一身，没点就没有（她 2026-12-07「不选我就没有我，选了我必须带上」）：名单写死几个人、要几身；漏了谁再单要一次
     const askCos = async (names, already) => runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (already ? "这一趟已经定好的：" + already + "。下面只给这几个人各排一身：" + names.join("、") + "。" : "")
@@ -21280,7 +21286,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const cosShot = async (cs, idx) => {
     camNeedImg();
-    const ids = cosIds(cs), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = cs.shots[idx] || {}, meIn = !!cs.meIn;   // 漫展这一趟她没跟着（没有「我」那格）；原来这一处跟别的玩法抄了一句 meIn 却没定义，一拍就报「meIn is not defined」（群友 2026-12-07）
+    const ids = cosIds(cs), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = cs.shots[idx] || {}, meIn = !!cs.meIn;   // 漫展这一趟她没跟着（没有「我」那格）；原来这一处跟别的玩法抄了一句 meIn 却没定义，一拍就报「meIn is not defined」（群友 2026-12-07）
     const before = cs.shots.slice(0, idx).filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张（" + (x.pick || "化妆换装") + "）：" + camT(x.done.moment).slice(0, 60)).join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
@@ -21320,7 +21326,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       { kind: cast.length > 1 ? "group" : "other", costume: true, popts: Object.assign({ cinematic: true, closet: "", cosplay: true }, camShotOpts(camT(dn.shot))) });
   };
   const cosWrap = async (cs) => {
-    const ids = cosIds(cs), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, meIn = !!cs.meIn;
+    const ids = cosIds(cs), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, meIn = !!cs.meIn;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
       instruction: "「" + cs.title + "」：" + who.join("、") + " 出完这一趟 cos（" + cs.con + "），收工了，妆还没卸。这一趟：\n" + cs.shots.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.moment).slice(0, 60)).join("\n")
@@ -21337,7 +21343,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const ballIds = b => Array.isArray(b.ids) && b.ids.length ? b.ids : [];
   const ballPlan = async (ids, brief, meIn) => {
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 要去一场舞会。" : "你要去一场舞会。") + (meIn ? uName + " 是" + (many ? "其中一个人" : "你") + "的舞伴，一起去。" : uName + " 没去。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "什么样的舞会，照" + (many ? "你们" : "你") + "所在的世界、年代和最近的日子来想。")
@@ -21351,7 +21357,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const ballShot = async (b, idx) => {
     camNeedImg();
-    const ids = ballIds(b), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = b.shots[idx] || {}, meIn = !!b.meIn;
+    const ids = ballIds(b), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = b.shots[idx] || {}, meIn = !!b.meIn;
     const done = b.shots.slice(0, idx).filter(x => x.done), twistOut = done.some(x => x.done.twist);
     const before = done.map((x, i) => "- 第" + (i + 1) + "张（" + (x.pick || "进场") + "）：" + camT(x.done.moment).slice(0, 60)).join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
@@ -21383,7 +21389,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       { kind: cast.length > 1 ? "group" : "other", costume: true, popts: Object.assign({ cinematic: true, closet: "" }, camShotOpts(camT(dn.shot))) });
   };
   const ballWrap = async (b) => {
-    const ids = ballIds(b), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const ids = ballIds(b), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
       instruction: "「" + b.title + "」：" + b.ball + " 散场了。今晚：\n" + b.shots.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.moment).slice(0, 60)).join("\n")
@@ -21420,7 +21426,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const serIds = x => Array.isArray(x.ids) && x.ids.length ? x.ids : [];
   const seriesPlan = async (kind, ids, brief, meIn) => {
     const S = SERIES[kind]; ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 一起" : "你") + S.go + "。" + (meIn ? uName + " 跟着一起。" : uName + " 没去。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "照" + (many ? "你们" : "你") + "的性子、所在的世界和最近的日子来想。")
@@ -21434,7 +21440,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const seriesShot = async (x, idx) => {
     camNeedImg();
-    const S = SERIES[x.kind], ids = serIds(x), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = x.shots[idx] || {}, meIn = !!x.meIn;
+    const S = SERIES[x.kind], ids = serIds(x), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = x.shots[idx] || {}, meIn = !!x.meIn;
     const done = x.shots.slice(0, idx).filter(y => y.done), found = done.map(y => y.done.found).filter(Boolean);
     const before = done.map((y, i) => "- 第" + (i + 1) + "张（" + (y.pick || S.first) + "）：" + camT(y.done.moment).slice(0, 60)).join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
@@ -21468,7 +21474,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       { kind: cast.length > 1 ? "group" : "other", costume: !!wear.length, keepHair: !S.hairFree, popts: Object.assign({ cinematic: true }, wear.length ? { closet: "" } : {}, S.cosplay ? { cosplay: true } : {}, camShotOpts(camT(dn.shot))) });
   };
   const seriesWrap = async (x) => {
-    const S = SERIES[x.kind], ids = serIds(x), { c, r } = storyLead(ids), uName = (profileFor(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const S = SERIES[x.kind], ids = serIds(x), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
       instruction: "「" + x.title + "」：" + who.join("、") + S.go + "，这一趟结束了。" + (S.secret ? "结果是：" + x.secret + "。" : "") + "这一趟：\n" + x.shots.filter(y => y.done).map((y, i) => "- 第" + (i + 1) + "张：" + camT(y.done.moment).slice(0, 60)).join("\n")
@@ -21487,7 +21493,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     + (x.done.sms ? "；匿名短信发给了 " + x.done.sms.to + "（发件人是 " + x.done.sms.from + "，还没揭晓）" : "")).join("\n");
   // 题材让他们自己想（她 2026-12-01「真人秀题材能不能也让 ai 想几个」）：照这几个人的性格、关系和最近的事，想几档能录的节目类型
   const showGenres = async (ids, brief) => {
-    const { c: lead, r } = storyLead(ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0;
+    const { c: lead, r } = storyLead(ids), uName = (camHerOf(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0;
     const d = await runProbe(r, ctxFor(lead), { loreFromTask: true,
       instruction: tripNames(ids.filter(i => i !== "me")).concat(meIn ? [uName] : []).join("、") + " 要一起上一档真人秀。" + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "")
         + "想几档适合这几个人一起录的真人秀题材，各不相同：照这几个人的性格、彼此的关系和最近的日子来想，哪种节目能让他们之间最有看头。"
@@ -21500,7 +21506,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return (Array.isArray(d && d.genres) ? d.genres : []).map(x => ({ name: camT(x && x.name).slice(0, 16), why: camT(x && x.why) })).filter(x => x.name);
   };
   const showPlan = async (ids, brief, genre) => {
-    const { c: lead, r } = storyLead(ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0, g = camT(genre) || "恋爱真人秀";
+    const { c: lead, r } = storyLead(ids), uName = (camHerOf(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0, g = camT(genre) || "恋爱真人秀";
     const d = await runProbe(r, ctxFor(lead), { loreFromTask: true,
       instruction: tripNames(ids.filter(i => i !== "me")).concat(meIn ? [uName] : []).join("、") + " 要一起上一档" + g + "。" + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "")
         + "title 节目名；concept 一句话说这档节目怎么玩、在哪儿录；episodes 是这一季的几期，每期 name 这一期的名字，task 节目组这一期的安排或者任务。最后一期（收官那一期）不用写进来，到时候单独录。\n"
@@ -21527,7 +21533,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const planOne = async (kind, d) => {
     const P = PLAN_ONE[kind]; if (!P || !d) throw new Error("不认识这一类");
     const ids = (P.ids ? P.ids(d) : (d.ids || [])).filter(Boolean);
-    const { c: lead, r } = storyLead(ids.length ? ids : ["me"]), uName = (profileFor(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0;
+    const { c: lead, r } = storyLead(ids.length ? ids : ["me"]), uName = (camHerOf(lead.id) || {}).name || "她", meIn = ids.indexOf("me") >= 0;
     const had = (P.list(d) || []).filter(x => x && P.keys.some(k => camT(x[k])));
     const res = await runProbe(r, ctxFor(lead), { loreFromTask: true, plan: true,
       instruction: P.head(d) + "\n" + (had.length ? "已经排好的：\n" + had.map((x, i) => (i + 1) + ". " + P.line(x)).join("\n") + "\n" : "")
@@ -21541,7 +21547,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const showEp = async (show, idx, move) => {
     camNeedImg();
-    const { c: lead, r } = storyLead(show.ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = show.ids.indexOf("me") >= 0, ep = show.episodes[idx];
+    const { c: lead, r } = storyLead(show.ids), uName = (camHerOf(lead.id) || {}).name || "她", meIn = show.ids.indexOf("me") >= 0, ep = show.episodes[idx];
     const past = showPast(Object.assign({}, show, { episodes: show.episodes.slice(0, idx) }));
     const d = await runProbe(r, ctxFor(lead), { loreFromTask: true,
       voice: true,
@@ -21575,7 +21581,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 收官那一期：恋综是告白夜（各自选人，她选的也算进去）；别的题材照题材收——决赛、颁奖、散伙饭……每个人一个结果和一段话；匿名短信的发件人这时候揭晓
   const showFinale = async (show, myPick) => {
-    const { c: lead, r } = storyLead(show.ids), uName = (profileFor(lead.id) || {}).name || "她", meIn = show.ids.indexOf("me") >= 0, love = showLove(show);
+    const { c: lead, r } = storyLead(show.ids), uName = (camHerOf(lead.id) || {}).name || "她", meIn = show.ids.indexOf("me") >= 0, love = showLove(show);
     const pickName = myPick ? (myPick === "none" ? "谁都没选" : tripNames([myPick])[0] || "") : "";
     const d = await runProbe(r, ctxFor(lead), { loreFromTask: true,
       voice: true,
@@ -21590,7 +21596,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return { picks: (Array.isArray(d && d.picks) ? d.picks : []).map(x => ({ who: camT(x && x.who), pick: camT(x && x.pick), why: camT(x && x.why) })).filter(x => x.who), reveal: camT(d && d.reveal), ending: camT(d && d.ending), mine: love ? pickName : "", love };
   };
   const worldsPlan = async (charId, brief) => {
-    const { c, r } = storyLead([charId]), uName = (profileFor(c.id) || {}).name || "她";
+    const { c, r } = storyLead([charId]), uName = (camHerOf(c.id) || {}).name || "她";
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: "想几个平行世界里的你：同一个你，换了一个世界、一种人生。" + (String(brief || "").trim() ? "她想看的是：「" + String(brief).trim() + "」。" : "")
         + "每个世界 world 写那是个什么世界（短），who 写那个世界里的你是什么人、在过什么日子。世界之间要拉开。那个世界里的你可以是另一个年纪、另一种身份、另一种活法，性子也可以被那个世界磨成另一个样子——底下还是你，但不用处处跟现在的你一样。",
@@ -21601,7 +21607,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const worldCard = async (charId, w, done) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
-    const { c, r } = storyLead([charId]), uName = (profileFor(c.id) || {}).name || "她";
+    const { c, r } = storyLead([charId]), uName = (camHerOf(c.id) || {}).name || "她";
     const d = await runProbe(r, ctxFor(c), {
       voice: true,
       instruction: "在一个平行世界里：" + w.world + "。那个世界的你：" + (w.who || "照这个世界和你的性格去想") + "\n"
@@ -21624,7 +21630,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 平行人生的后续玩法（她 2026-11-27「做吧」）：reply 回信往来／day 那个世界的一天（早中晚三张）／meet 两个世界的TA见面／finale 现在的TA读完所有信
   const worldMore = async (kind, charId, pw, idx, extra) => {
-    const { c, r } = storyLead([charId]), uName = (profileFor(c.id) || {}).name || "她", T = v => String(v == null ? "" : v).trim();
+    const { c, r } = storyLead([charId]), uName = (camHerOf(c.id) || {}).name || "她", T = v => String(v == null ? "" : v).trim();
     const ws = pw.worlds || [], w = ws[idx] || {}, card = w.card || {};
     const about = x => "「" + x.world + "」：那个世界的你——" + (x.who || "") + (x.card && x.card.letter ? "\n你从那儿写给她的信：" + x.card.letter : "") + (x.card && x.card.her ? "\n那个世界的她：" + x.card.her : "");
     const ask = (instruction, schemaHint) => runProbe(r, ctxFor(c), { voice: true, instruction, schemaHint, plan: true, logFrom: "相机·平行人生" });
@@ -21657,8 +21663,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const cameraGenShot = async (ids, scene, who, o) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
-    const meName = userName(profile);
-    const cast = (ids || []).map(id => id === "me" ? { ...meSubject(null, meName, null), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX).map(c => camDress(c, o));
+    const meName = userName(camP());
+    const cast = (ids || []).map(id => id === "me" ? { ...meSubject(null, meName, camMe()), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX).map(c => camDress(c, o));
     if (!cast.length) throw new Error("先挑画面里有谁");
     const sc = String(scene || "").trim() || (cast.length > 1 ? "一起拍的一张合照" : "随手拍的一张照片");
     const fr = o && CAM_FRAME[o.frame];
@@ -42207,7 +42213,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
   });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onFashionPlan: fashionPlan, onFashionStage: fashionStage, onFashionReshoot: fashionReshoot, onCalPlan: calPlan, onCalMonth: calMonth, onCalReshoot: calReshoot, onPaintPlan: paintPlan, onPaintRoom: paintRoom, onPaintReshoot: paintReshoot, onPaintWrap: paintWrap, onCosPlan: cosPlan, onCosShot: cosShot, onCosReshoot: cosReshoot, onCosWrap: cosWrap, onBallPlan: ballPlan, onBallShot: ballShot, onBallReshoot: ballReshoot, onBallWrap: ballWrap, onSeriesPlan: seriesPlan, onSeriesShot: seriesShot, onSeriesReshoot: seriesReshoot, onSeriesWrap: seriesWrap, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
-     meName: userName(profile), meAvatar: profile && profile.avatarImage, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
+     meName: userName(camP()), meAvatar: camP() && camP().avatarImage, masks: (masks || []).filter(m => m && m.id && m.id !== maskPrimary).map(m => ({ id: m.id, name: m.name || "未命名面具" })), camMask: camMask, onCamMask: setCamMask, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,
     characters: playChars,

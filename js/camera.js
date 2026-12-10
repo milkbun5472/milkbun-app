@@ -372,6 +372,7 @@
     const [sel, setSel] = useState(null);
     const [filter, setFilter] = useState("none");
     const [adj, setAdj] = useState(ADJ0);
+    const [npcOpen, setNpcOpen] = useState(false);   // 配角那一格展开没有（三处挑人共用一个）
     const [panel, setPanel] = useState("");       // "people" | "filter" | ""
     const [shot, setShot] = useState(null);       // {url, blob}
     const [peel, setPeel] = useState(null);       // 撕拉片正在显影：{ t0, dx, busy }
@@ -764,6 +765,13 @@
       return h("div", { "data-wk": "campage", "data-part": "hub", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg,#ffe3ee 0%,#fff6f9 38%,#fdfbfc 100%)", color: "#2b2230" } },
         typeof Head === "function" ? h(Head, { zh: "相机", bg: "transparent", onBack: props.onBack }) : null,
         h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "6px 16px 28px" } },
+          // 这一趟「我」用哪张面具（群友 2026-12-10「不同的面具想生图要切换太麻烦了」）：相机里所有玩法的「我」都照这张出图，不动主面具；关掉 app 再开回到主面具
+          (props.masks || []).length && props.onCamMask ? h("div", { "data-wk": "cammask", style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 12, fontSize: FS(12.5), color: "#6f5d68" } },
+            h("span", { style: { flexShrink: 0 } }, "这次拍照的我用"),
+            h("select", { value: props.camMask || "", onChange: e => props.onCamMask(e.target.value),
+              style: { flex: 1, minWidth: 0, height: 34, borderRadius: 10, border: "1.5px solid #f1e4ea", background: "#fff", color: "#2b2230", padding: "0 8px", fontSize: 16 } },
+              h("option", { value: "" }, "主面具"),
+              props.masks.map(m => h("option", { key: m.id, value: m.id }, m.name)))) : null,
           // 主入口：拍照（实景 + 带上TA）
           h("button", { "data-wk": "camhubtile", "data-part": "shoot", onClick: () => { if (bg) { URL.revokeObjectURL(bg); setBg(null); } setMode("live"); setPanel(""); camRef.current && camRef.current.open(cs.facing || "environment"); }, className: "active:opacity-85",
             style: { width: "100%", border: "none", borderRadius: 26, padding: "20px 20px 18px", textAlign: "left", color: "#fff", background: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", boxShadow: "0 14px 30px -16px rgba(255,80,130,.75)", position: "relative", overflow: "hidden" } },
@@ -866,12 +874,12 @@
         h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 16px 18px" } },
           card("people", max === 1 ? "画谁" : "画面里有谁", max === 1 ? "挑一个" : "可以多选，最多 " + max + " 个",
             h("div", { "data-wk": "camgenpeople", style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: "12px 6px" } },
-              people2.map(p => { const on = genIds.indexOf(p.id) >= 0, n = genIds.indexOf(p.id) + 1;
+              (() => { const f = npcFold(people2, p => genIds.indexOf(p.id) >= 0, npcOpen); return f.list.map(p => { const on = genIds.indexOf(p.id) >= 0, n = genIds.indexOf(p.id) + 1;
                 return h("button", { key: p.id, "data-wk": "camgenone", "data-on": on ? "1" : "0", onClick: () => tog(p.id), style: { position: "relative", border: "none", background: "transparent", color: INK, textAlign: "center", padding: 0 } },
                   h("div", { style: { display: "inline-block", borderRadius: "50%", padding: 3, background: on ? GRAD : "transparent", transition: "all .15s" } },
                     h("div", { style: { borderRadius: "50%", padding: 2, background: "#fff" } }, typeof Avatar === "function" ? h(Avatar, { character: p, size: 48 }) : null)),
                   on && max > 1 ? h("div", { style: { position: "absolute", top: 0, right: 6, minWidth: 18, height: 18, borderRadius: 9, background: PINK, color: "#fff", fontSize: FS(10.5), lineHeight: "18px", fontWeight: 600, boxShadow: "0 0 0 2px #fff" } }, n) : null,
-                  h("div", { style: { fontSize: FS(11.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, color: on ? INK : "#6f5d68" } }, p.name)); }))),
+                  h("div", { style: { fontSize: FS(11.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, color: on ? INK : "#6f5d68" } }, p.name)); }).concat([npcFoldBtn(f, npcOpen, () => setNpcOpen(v => !v), { color: "#6f5d68" })]); })())),
           card("who", "谁拿的手机", "",
             h("div", { style: { display: "flex", gap: 10 } }, seg("other", "有人帮忙拍", "看得到全身和周围"), seg("self", "自己举着自拍", "近一点、带点手臂"))),
           card("frame", "拍多少", "",
@@ -982,16 +990,16 @@
           [["avatar", "头像贴纸"], ["cut", "抠图人"]].map(([k, zh]) => h("button", { key: k, "data-wk": "cambtn", "data-part": "ptab", "data-on": pTab === k ? "1" : "0", onClick: () => setPTab(k),
             style: { flex: 1, height: 32, borderRadius: 11, border: "none", background: pTab === k ? "#fff" : "transparent", color: pTab === k ? "#2b2230" : "rgba(255,255,255,.75)", fontSize: FS(12.5), fontWeight: pTab === k ? 600 : 500 } }, zh))) : null,
         panel === "people" && pTab === "avatar" ? h("div", { "data-wk": "campick", style: { display: "flex", gap: 14, overflowX: "auto", padding: "10px 16px 4px" } },
-          people.map(p => { const on = stickers.some(s => s.pid === p.id); return h("button", { key: p.id, "data-wk": "campickone", "data-on": on ? "1" : "0", onClick: () => togglePerson(p), style: { flexShrink: 0, border: "none", background: "transparent", color: "#fff", textAlign: "center", width: 58, padding: 0 } },
+          (() => { const f = npcFold(people, p => stickers.some(s => s.pid === p.id), npcOpen); return f.list.map(p => { const on = stickers.some(s => s.pid === p.id); return h("button", { key: p.id, "data-wk": "campickone", "data-on": on ? "1" : "0", onClick: () => togglePerson(p), style: { flexShrink: 0, border: "none", background: "transparent", color: "#fff", textAlign: "center", width: 58, padding: 0 } },
             avatarRing(p, on, 46),
-            h("div", { style: { fontSize: FS(11), marginTop: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", opacity: on ? 1 : .75 } }, p.name)); })) : null,
+            h("div", { style: { fontSize: FS(11), marginTop: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", opacity: on ? 1 : .75 } }, p.name)); }).concat([npcFoldBtn(f, npcOpen, () => setNpcOpen(v => !v), { size: 46, color: "#fff" })]); })()) : null,
         panel === "people" && pTab === "cut" ? h("div", { "data-wk": "camcut", style: { padding: "8px 16px 0" } },
           label("给谁抠"),
           h("div", { "data-wk": "camcutwho", style: { display: "flex", gap: 12, overflowX: "auto", paddingBottom: 8 } },
-            people.map(p => h("button", { key: p.id, "data-wk": "camcutone", "data-on": cutFor === p.id ? "1" : "0", onClick: () => setCutFor(p.id),
+            (() => { const f = npcFold(people, p => cutFor === p.id, npcOpen); return f.list.map(p => h("button", { key: p.id, "data-wk": "camcutone", "data-on": cutFor === p.id ? "1" : "0", onClick: () => setCutFor(p.id),
               style: { flexShrink: 0, border: "none", background: "transparent", color: "#fff", textAlign: "center", width: 50, padding: 0, opacity: cutFor === p.id ? 1 : .7 } },
               avatarRing(p, cutFor === p.id, 36),
-              h("div", { style: { fontSize: FS(10.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name)))),
+              h("div", { style: { fontSize: FS(10.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name))).concat([npcFoldBtn(f, npcOpen, () => setNpcOpen(v => !v), { size: 36, color: "#fff", width: 50 })]); })()),
           cuts.length ? label("抠好的 · 点一下放进画面") : null,
           h("div", { "data-wk": "camcutlist", style: { display: "flex", gap: 10, overflowX: "auto", padding: "2px 2px 10px" } },
             cuts.map(x => h("div", { key: x.k, "data-wk": "camcutthumb", style: { position: "relative", flexShrink: 0, width: 66, height: 88, borderRadius: 14,
@@ -1031,5 +1039,19 @@
       h("input", { ref: cutFileRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: pickCut }));
   }
   window.CameraApp = CameraApp;
-  window.CameraKit = { FILTERS, pixelFilter, drawSticker, keyGreen, segmentPerson };
+  // 配角收起来（群友 2026-12-10「拍照的时候可以折叠 npc，太长了每次都要滑动」）：相机里每一处挑人都走这一份。
+  //   收着时只露正式角色和已经挑上的配角，最后一格「配角」点开；open 由各处自己记
+  function npcFold(list, isOn, open) {
+    const all = (list || []).filter(Boolean), hid = all.filter(p => p.npc && !isOn(p));
+    return { list: open ? all : all.filter(p => !p.npc || isOn(p)), hidden: hid.length, any: all.some(p => p.npc) };
+  }
+  function npcFoldBtn(f, open, onTog, o) {
+    if (!f.any || (!open && !f.hidden)) return null;
+    const size = (o && o.size) || 48, color = (o && o.color) || "inherit";
+    return h("button", { key: "__npcfold", "data-wk": "camnpcfold", "data-on": open ? "1" : "0", onClick: onTog,
+      style: { flexShrink: 0, border: "none", background: "transparent", color: color, textAlign: "center", padding: 0, width: (o && o.width) || undefined } },
+      h("div", { style: { width: size + 6, height: size + 6, margin: "0 auto", borderRadius: "50%", border: "1px dashed currentColor", display: "flex", alignItems: "center", justifyContent: "center", fontSize: FS(11), opacity: .8 } }, open ? "收起" : "+" + f.hidden),
+      h("div", { style: { fontSize: FS(11), marginTop: 4, whiteSpace: "nowrap", opacity: .75 } }, open ? "收起配角" : "配角"));
+  }
+  window.CameraKit = { FILTERS, pixelFilter, drawSticker, keyGreen, segmentPerson, npcFold, npcFoldBtn };
 })();

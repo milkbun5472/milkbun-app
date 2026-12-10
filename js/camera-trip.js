@@ -247,6 +247,7 @@
     const chars = props.characters || [];
     const [trips, setTrips] = useLiveList(KEY, load);
     const [openId, setOpenId] = useState(null);
+    const [npcOpen, setNpcOpen] = useState(false);   // 配角那一格展开没有（camera.js 的 npcFold）
     // 新建：{ids, meGo, remember, place, stops}；没按出发就退出去的那一版留着（useDraft，三样共用）
     const [draft, setDraft, loadDraft, clearDraft] = useDraft("x_tripDraft", v => Array.isArray(v.ids) && Array.isArray(v.stops) && (v.stops.length || String(v.place || "").trim()));
     const [busy, setBusy] = useBusy(KEY);
@@ -278,10 +279,10 @@
       };
       return page("新的旅行", () => setDraft(null), [
         card("who", "谁去", "可以多选", h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: "12px 6px" } },
-          chars.map(p => { const on = d.ids.indexOf(p.id) >= 0;
+          (() => { const f = window.CameraKit.npcFold(chars, p => d.ids.indexOf(p.id) >= 0, npcOpen); return f.list.map(p => { const on = d.ids.indexOf(p.id) >= 0;
             return h("button", { key: p.id, "data-wk": "tripone", "data-on": on ? "1" : "0", onClick: () => tog(p.id), style: { border: "none", background: "transparent", color: INK, textAlign: "center", padding: 0 } },
               h("div", { style: { display: "inline-block", borderRadius: "50%", padding: 3, background: on ? GRAD : "transparent" } }, h("div", { style: { borderRadius: "50%", padding: 2, background: "#f4efe5" } }, typeof Avatar === "function" ? h(Avatar, { character: p, size: 48 }) : null)),
-              h("div", { style: { fontSize: FS(11.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name)); }))),
+              h("div", { style: { fontSize: FS(11.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name)); }).concat([window.CameraKit.npcFoldBtn(f, npcOpen, () => setNpcOpen(v => !v), { color: SUB })]); })())),
         card("opts", "出发前", null, h("div", null,
           h("div", { style: { display: "flex", gap: 8, marginBottom: 8, alignItems: "center" } }, h("span", { style: { fontSize: FS(12.5), width: 56, flexShrink: 0 } }, "你去吗"),
             pill("一起去", d.meGo, () => set({ meGo: true }), "mego"), pill("在家等明信片", !d.meGo, () => set({ meGo: false }), "mestay")),

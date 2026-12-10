@@ -26,12 +26,13 @@
 
   // 挑人：一排头像，可以多选／单选；withMe＝带上她自己
   function PeoplePick({ chars, meName, meAvatar, ids, onToggle, withMe, wk, th }) {
-    const k = K(), list = (withMe ? [{ id: "me", name: meName || "我", avatarImage: meAvatar || "" }] : []).concat(chars);
+    const k = K(), list0 = (withMe ? [{ id: "me", name: meName || "我", avatarImage: meAvatar || "" }] : []).concat(chars);
+    const [npcOpen, setNpcOpen] = useState(false), f = window.CameraKit.npcFold(list0, p => ids.indexOf(p.id) >= 0, npcOpen), list = f.list;
     return h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: "12px 6px" } },
       list.map(p => { const on = ids.indexOf(p.id) >= 0;
         return h("button", { key: p.id, "data-wk": wk, "data-on": on ? "1" : "0", onClick: () => onToggle(p.id), style: { border: "none", background: "transparent", color: th.ink, textAlign: "center", padding: 0 } },
           h("div", { style: { display: "inline-block", borderRadius: "50%", padding: 3, background: on ? th.grad : "transparent" } }, h("div", { style: { borderRadius: "50%", padding: 2, background: "#fff" } }, typeof Avatar === "function" ? h(Avatar, { character: p, size: 48 }) : null)),
-          h("div", { style: { fontSize: k.FS(11.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name)); }));
+          h("div", { style: { fontSize: k.FS(11.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name)); }).concat([window.CameraKit.npcFoldBtn(f, npcOpen, () => setNpcOpen(v => !v), { color: th.sub })]));
   }
 
   // ── 电影：剧照存手机＝画面下面一条黑底，字幕印在上面 ──
