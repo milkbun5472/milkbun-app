@@ -41,16 +41,8 @@ test("接线：跟设置同一组懒加载；首页一行带红点；点进去�
   assert.match(v, /useState\(\(\) => \(all\[0\] \? \{ \[all\[0\]\.d\]: true \} : \{\}\)\)/);
   assert.match(v, /const \[shown, setShown\] = useState\(20\);/);
   assert.match(v, /"再往前看（还有 "/);
-  // 版本号（她 2026-12-10）：那天写了 v 就挂在日期旁边
-  assert.match(v, /day\.v \? h\("span", \{ "data-wk": "clver"/);
-});
-
-test("版本号：写了的那几天是 v数字 的样子，新的那天版本不比旧的小", () => {
-  const vs = loadList().filter(x => x.v).map(x => x.v);
-  assert.ok(vs.length > 0, "最近一次更新要带版本号");
-  vs.forEach(v => assert.match(v, /^v\d+\.\d+$/));
-  const n = v => v.slice(1).split(".").map(Number);
-  for (let i = 1; i < vs.length; i++) { const a = n(vs[i - 1]), b = n(vs[i]); assert.ok(a[0] > b[0] || (a[0] === b[0] && a[1] >= b[1]), vs[i - 1] + " 排在 " + vs[i] + " 上面"); }
+  // 左上角印当前版本（她 2026-12-10）
+  assert.match(v, /"当前版本 " \+ curVer/);
 });
 
 test("红点：这台手机看过最新那天就不亮；本机游标用 qq_ 键", () => {

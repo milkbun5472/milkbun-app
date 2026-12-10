@@ -7483,7 +7483,10 @@ function ChangelogView({ list }) {
   // 点进来就算看过最新那天
   useEffect(() => { if (all[0]) { try { localStorage.setItem(CHANGELOG_SEEN, all[0].d); } catch (e) {} } }, []);
   const toggle = d => setOpen(o => Object.assign({}, o, { [d]: !o[d] }));
+  // 左上角印着这台手机现在跑的是哪一版（她 2026-12-10：「点进去就知道是几」）
+  const curVer = typeof APP_VERSION === "string" ? APP_VERSION : "";
   return h("div", { "data-wk": "cldays", style: { paddingTop: 12, paddingBottom: 30 } },
+    curVer ? h("div", { "data-wk": "clver", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginBottom: 10 } }, "当前版本 " + curVer) : null,
     words.length ? null : h(NoticeUnread, null),
     words.length ? null : h(NoticeArchive, null),
     h("input", { "data-wk": "clsearch", type: "search", value: q, onChange: e => setQ(e.target.value), placeholder: "搜一样东西，比如 片刻、亲属卡、照相馆",
@@ -7499,7 +7502,6 @@ function ChangelogView({ list }) {
         h("button", { "data-wk": "cldayhead", onClick: () => { if (!words.length) toggle(day.d); }, className: "w-full flex items-center active:opacity-70",
           style: { gap: 10, minHeight: 44, padding: "11px 12px", textAlign: "left" } },
           h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, changelogDay(day.d)),
-          day.v ? h("span", { "data-wk": "clver", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub, border: "1px solid " + CFG_LINE(t), borderRadius: 3, padding: "0 5px" } }, day.v) : null,
           h("span", { className: "flex-1", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, items.length + " 条"),
           h("span", { "aria-hidden": "true", style: { color: t.fog, fontSize: "calc(12px * var(--app-fs, 1))", transform: on ? "rotate(90deg)" : "none", transition: "transform .15s" } }, "›")),
         on ? h("ul", { "data-wk": "clitems", style: { margin: 0, padding: "0 14px 12px 28px", listStyle: "disc", color: t.sub } },
