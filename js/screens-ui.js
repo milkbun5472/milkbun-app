@@ -7483,7 +7483,10 @@ function ChangelogView({ list }) {
   // 点进来就算看过最新那天
   useEffect(() => { if (all[0]) { try { localStorage.setItem(CHANGELOG_SEEN, all[0].d); } catch (e) {} } }, []);
   const toggle = d => setOpen(o => Object.assign({}, o, { [d]: !o[d] }));
+  // 左上角印着这台手机现在跑的是哪一版（她 2026-12-10：「点进去就知道是几」）
+  const curVer = typeof APP_VERSION === "string" ? APP_VERSION : "";
   return h("div", { "data-wk": "cldays", style: { paddingTop: 12, paddingBottom: 30 } },
+    curVer ? h("div", { "data-wk": "clver", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginBottom: 10 } }, "当前版本 " + curVer) : null,
     words.length ? null : h(NoticeUnread, null),
     words.length ? null : h(NoticeArchive, null),
     h("input", { "data-wk": "clsearch", type: "search", value: q, onChange: e => setQ(e.target.value), placeholder: "搜一样东西，比如 片刻、亲属卡、照相馆",

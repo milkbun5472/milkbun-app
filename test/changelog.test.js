@@ -41,6 +41,8 @@ test("接线：跟设置同一组懒加载；首页一行带红点；点进去�
   assert.match(v, /useState\(\(\) => \(all\[0\] \? \{ \[all\[0\]\.d\]: true \} : \{\}\)\)/);
   assert.match(v, /const \[shown, setShown\] = useState\(20\);/);
   assert.match(v, /"再往前看（还有 "/);
+  // 左上角印当前版本（她 2026-12-10）
+  assert.match(v, /"当前版本 " \+ curVer/);
 });
 
 test("红点：这台手机看过最新那天就不亮；本机游标用 qq_ 键", () => {
