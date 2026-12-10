@@ -1983,6 +1983,18 @@ function HalfWinFrame({ win, setWin, pillLabel, pillHot, onClose, onBig, bigLabe
     document.addEventListener("focusin", read); document.addEventListener("focusout", later);
     return () => { vv.removeEventListener("resize", read); vv.removeEventListener("scroll", read); document.removeEventListener("focusin", read); document.removeEventListener("focusout", later); };
   }, []);
+  // 底下留白（她 2026-12-10 转群友「拉到最后了他们还是看不到后面」）：半窗压着下半屏时，上面那一页能往下翻的地方
+  //   都在末尾多垫一截半窗那么高的空白，页面拉得到半窗上面，最后那段露得出来。收起、关掉就撤
+  useEffect(() => {
+    const root = document.documentElement, b = win.min ? null : (win.box || halfWinBoxPos());
+    const pad = b ? Math.max(0, window.innerHeight - b.y) : 0;
+    if (pad > 0) { root.setAttribute("data-halfwin-pad", "1"); root.style.setProperty("--halfwin-pad", pad + "px"); }
+    else root.removeAttribute("data-halfwin-pad");
+    if (!document.getElementById("halfwin-pad-css")) { const st = document.createElement("style"); st.id = "halfwin-pad-css";
+      st.textContent = 'html[data-halfwin-pad] :is(.overflow-y-auto,.overflow-auto,[style*="overflow-y: auto"],[style*="overflow: auto"]):not([data-halfwin] *)::after{content:"";display:block;flex-shrink:0;height:var(--halfwin-pad);pointer-events:none}';
+      document.head.appendChild(st); }
+    return () => root.removeAttribute("data-halfwin-pad");
+  }, [win.min, win.box && win.box.y]);
   // 收起＝缩成底下一颗小条：半窗会盖住页面自己的底栏，先收起来去翻页，翻到了再点开
   const pillBtn = { minHeight: 36, border: "none", background: "transparent", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff" };
   // 小条也能拖（她 2026-10-06）：按住挪到哪儿就停哪儿，记住位置；挪过了那一下不算点

@@ -1367,7 +1367,8 @@ function App() {
   const halfWinRef = useRef(null); halfWinRef.current = halfWin;
   const screenRef = useRef(screen); screenRef.current = screen;
   // 半窗多高：上次拖到哪儿就是哪儿（存的是占屏幕的比例，换机型也对得上），没拖过就是半屏多一点
-  // 她此刻在看的那一页：页名 + 屏幕上实际显示的字（跳过半窗自己和秋秋那颗浮球），截到 1800 字
+  // 她此刻在看的那一页：页名 + 屏幕上实际显示的字（跳过半窗自己和秋秋那颗浮球）。露着的那截截到 1800 字；
+  //   上下文放宽到一共 12000 字（她 2026-12-10「为什么不能改成在同人文页面就可以看到全篇」）：一篇文、一页日记差不多整页都带上
   const halfWinScreenText = () => {
     try {
       const zh = (typeof SCREEN_ZH !== "undefined" && SCREEN_ZH[screenRef.current]) || screenRef.current || "主屏";
@@ -1401,9 +1402,9 @@ function App() {
           .map(el => String(el.getAttribute("data-desc") || "").replace(/\s+/g, " ").trim().slice(0, 300)).filter(Boolean);
         return ds.length ? "\n（她屏幕上露着的图）" + [...new Set(ds)].slice(0, 4).map((d, k) => "图" + (k + 1) + "：" + d).join("；") : ""; } catch (e) { return ""; } };
       const first = all.findIndex(x => x.vis), lastV = all.length - 1 - [...all].reverse().findIndex(x => x.vis);
-      if (first < 0) { let len = 0; for (const x of all) { if (len >= 1800) break; out.push(x.t); len += x.t.length + 1; } return { zh, text: out.join(" ").slice(0, 1800) + pics() }; }
+      if (first < 0) { let len = 0; for (const x of all) { if (len >= 12000) break; out.push(x.t); len += x.t.length + 1; } return { zh, text: out.join(" ").slice(0, 12000) + pics() }; }
       const seen = all.filter(x => x.vis).map(x => x.t).join(" ").slice(0, 1800) + pics();
-      let room = 2400 - seen.length;
+      let room = 12000 - seen.length;
       const take = (from, step) => { const acc = []; let n = 0; for (let k = from; k >= 0 && k < all.length && n < room / 2; k += step) { acc.push(all[k].t); n += all[k].t.length + 1; } return step < 0 ? acc.reverse().join(" ").slice(-Math.floor(room / 2)) : acc.join(" ").slice(0, Math.floor(room / 2)); };
       const before = take(first - 1, -1), after = take(lastV + 1, 1);
       return { zh, text: (before ? "（上面）" + before + "\n" : "") + "（她屏幕上正露着的）" + seen + (after ? "\n（下面）" + after : "") };
