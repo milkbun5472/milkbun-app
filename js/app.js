@@ -19694,12 +19694,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const pick = (sh, k) => { const m = new RegExp(k + "\\s*[＝=：:]\\s*([^；;。\\n]+)", "i").exec(sh); return m ? m[1].trim().slice(0, 36) : ""; };
     const rows = (StampsCoreSafe().cards || []).filter(x => x && x.charId === charId && x.id !== card.id && x.limited === card.limited && x.text && !x.dupe).slice(-12)
       .map(x => { const sh = String(x.text.shot || ""); return "- 「" + (x.text.name || "") + "」" + [x.text.gist ? String(x.text.gist).slice(0, 40) : "", pick(sh, "place") ? "在" + pick(sh, "place") : "", pick(sh, "outfit") ? "穿" + pick(sh, "outfit") : ""].filter(Boolean).join("；"); });
-    return rows.length ? "\n这一期你已经写过这几张：\n" + rows.join("\n") + "\n这张换一件事、换一个地方和场面、换一类穿的，别跟上面撞；身边有没有人、有谁，也照这张的事来。" : "";
+    return rows.length ? "\n这一期你已经写过这几张：\n" + rows.join("\n") + "\n这张换一件事、换一个地方和场面、换一类穿的，别跟上面撞；卡面上只有你，或者你们俩。" : "";
   };
   // 限定池掷场合（她 2026-12-10「想想圣诞节有啥好玩的」）：那一期在 LIMITED 里写了 rolls，就每张抽一个当这张的场合；只抽场合，干什么、穿什么还是他自己想
-  const stampRollLine = card => { const R = card && card.limited ? (stampLim(card).rolls || []) : []; if (!R.length) return "";
+  //   她 2026-12-10：「这样基本上就定死了，万一本来还有别的可能」——只是一半的卡给个起头，另一半不抽；抽到的也只是往那儿想，有更好的那一刻照写
+  //   她同一天：「不要一大家子，本来就是他的单人卡池或者我俩」——场合里只有他自己、你们俩，不放一群人的
+  const stampRollLine = card => { const R = card && card.limited ? (stampLim(card).rolls || []) : []; if (!R.length || Math.random() < 0.5) return "";
     const x = R[Math.floor(Math.random() * R.length)];
-    return "这一张的场合：" + x + "。照这个场合写这一刻在哪、在做什么、身边有谁，衣服也照这个场合过这个节会穿的样子。"; };
+    return "这一张可以从「" + x + "」这个场面起头想：这一刻在哪、在做什么，衣服跟着那个场面过这个节会穿的样子；想到这一期更好的那一刻，照那一刻写。卡面上只有你，或者你们俩。"; };
   // 纪念日卡：判据不是清单——这一天对你们俩意味着什么，照这一年真实的关系写；往年同一个纪念日的卡带上，今年不重样
   const stampAnnivLine = (card, char) => {
     const past = (StampsCoreSafe().cards || []).filter(x => x.charId === char.id && x.kind === "anniv" && x.annivId === card.annivId && x.bdDay !== card.bdDay && x.text && !x.dupe)
