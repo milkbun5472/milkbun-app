@@ -4059,6 +4059,7 @@ function glueLonePunct(list, keep) {   // keep(prev)：这一泡挂着译文（�
 function moveDanglingLeads(list) {
   const DANGLING_IF = /^([\s\S]*?[^\s，,])([\s，,]+)((?:[照按依][你我他她这那](?:么|样|这么|那么|这样|那样)?[\u4e00-\u9fff]{1,4}|(?:要是|如果|假如|万一|既然)[\u4e00-\u9fff]{1,8}))[，,]?\s*$/;
   const DANGLING_OK = /^([\s\S]*?[^\s，,])([\s，,]+)(行吧|好吧)[，,]?\s*$/;
+  const DANGLING_SETTLE = /^([\s\S]*?(?:^|[^那这怎什多])[么吗呢吧啊嘛呀])([\s，,]*)(好了|行了|算了)[，,]?\s*$/;
   const DANGLING_CLAUSE = /^([\s\S]*?[^\s，,])([\s，,]+)([\u4e00-\u9fff]{1,8}(?:的话|的时候))[，,]?\s*$/;
   const out = (Array.isArray(list) ? list : []).slice();
   for (let i = 0; i < out.length - 1; i++) {
@@ -4068,8 +4069,10 @@ function moveDanglingLeads(list) {
     const cm = DANGLING_CLAUSE.exec(out[i]);
     // 「照你这么夸／按他那样说／要是…／万一…」也是下一句的前提（她 2026-11-30 第二张截图：「…从哪儿翻出来的 照你这么夸」「等真哪天去了温泉」）
     //   「行吧／好吧」隔着空格挂在句尾、下一泡从「反正／那／不过／但／可／既然」接着说的，是转到下一句的起头（同一张：「挪不开了 行吧」「反正现在人就在你眼前」）
-    const cm2 = !cm && (DANGLING_IF.exec(out[i]) || (/^\s*(反正|那|不过|但|可|既然)/.test(out[i + 1]) ? DANGLING_OK.exec(out[i]) : null));
-    if (cm2 && cm2[1].length >= 4) { out[i] = cm2[1]; out[i + 1] = cm2[3] + (/[，,]/.test(cm2[2]) ? "，" : " ") + out[i + 1].replace(/^\s+/, ""); continue; }
+    // 「好了／行了／算了」贴在一句问话、语气词后面（她 2026-12-10 截图：「刚才不是你非逼着我承认的么好了」「不做，我真不碰你」）：
+    //   前半句已经停在了么／吗／呢／吧／啊／嘛上，「好了」是下一句的起头，跟着下一泡走。「那么／这么／怎么好了」是一整句，不挪
+    const cm2 = !cm && (DANGLING_IF.exec(out[i]) || (/^\s*(反正|那|不过|但|可|既然)/.test(out[i + 1]) ? DANGLING_OK.exec(out[i]) : null) || DANGLING_SETTLE.exec(out[i]));
+    if (cm2 && cm2[1].length >= 4) { out[i] = cm2[1]; out[i + 1] = cm2[3] + (/[，,]/.test(cm2[2]) || !cm2[2] ? "，" : " ") + out[i + 1].replace(/^\s+/, ""); continue; }
     if (cm && cm[1].length >= 4) { out[i] = cm[1]; out[i + 1] = cm[3] + (/[，,]/.test(cm[2]) ? "，" : " ") + out[i + 1].replace(/^\s+/, ""); continue; }
     const m = DANGLING_LEAD.exec(out[i]);
     if (!m || m[1].length < 2) continue;
