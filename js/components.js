@@ -19014,7 +19014,22 @@ const MSG_MENU = {
   delmine: ["只删我这边", "trash"]
 };
 // 一组一个数组；空组会被丢掉，所以不用担心某一档一条都不剩时留下一道空隔断
+// 长按图片自己的菜单里能存图（群友 2026-12-10「动态表情包之前长按可以保存，更新之后保存不了了」）：
+//   长按换成我们自己的菜单以后，浏览器那个「保存图片」没了，得自己给一格。照片、表情包（动图原样存）、邮票都算
+function msgSaveRef(m) {
+  if (!m || m.recalled || m.pending) return "";
+  const k = m.kind;
+  if (k === "emote") return m.url || m.imageRef || "";
+  if (k === "stampshare") return (m.stamp && m.stamp.face) || "";
+  return m.imageRef || m.imgKey || "";
+}
+if (typeof window !== "undefined") window.msgSaveRef = msgSaveRef;
 function menuItemsForKind(m, canSpeak) {
+  const g = menuItemsForKind0(m, canSpeak);
+  if (msgSaveRef(m) && !g.some(x => x.indexOf("saveimg") >= 0)) g[0] = (g[0] || []).concat(["saveimg"]);
+  return g;
+}
+function menuItemsForKind0(m, canSpeak) {
   const k = m && m.kind;
   const textLike = !k || k === "photo" || k === "location";
   const listen = canSpeak ? ["speak"] : [];
