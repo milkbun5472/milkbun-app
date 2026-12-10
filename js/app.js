@@ -24731,7 +24731,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   不是随手排在前面的那个（她 2026-12-09「这两个确实不认识，但是在别的 char 查手机上出现过联系这个 char」）
     const exacts = (characters || []).filter(x => x && x.id !== ownerId && (sameName(x.name, n) || x.remark === n || netOf(x) === n));
     const tied = x => !!(rels[ownerId + "->" + x.id] || rels[x.id + "->" + ownerId] || (x.npc && String(x.ownerId) === String(ownerId)));
-    const exact = exacts.length > 1 ? (exacts.find(tied) || exacts[0]) : exacts[0];
+    //   简繁各一位（群友 2026-12-10：简体那位聊天里显示繁体那位的头像，反过来也是）：手机上写的字跟谁的名字一字不差就先认谁，对不上才按简繁、关系线挑
+    const literal = exacts.filter(x => x.name === n || x.remark === n);
+    const exact = literal.length === 1 ? literal[0] : exacts.length > 1 ? ((literal.length ? literal : exacts).find(tied) || (literal[0] || exacts[0])) : exacts[0];
     if (exact) return exact;
     // 只写了名、没带姓（群里 2026-10-28：推演出来的群里「智旻」「泰亨」是色块，角色卡上叫「朴智旻」「金泰亨」）：
     //   卡名正好是「一两个字的姓＋这个名」、而且只有这一张对得上，才认；对得上好几张就不认，免得认错人
