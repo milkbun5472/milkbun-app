@@ -346,7 +346,8 @@ function ChatCssFields({ css: savedCSS, setCSS: saveCSS, fileBase, seedName, see
 //   对方导进来时存进自己的保险箱、门牌换成新的。单聊、群聊两处共用；群里用不上的几栏（皮肤/气泡/字）导进来就跳过。
 const CHAT_LOOK_KIND = "chat-look";
 // 一套美化里算数的那几格：导出、存进「我存的美化」、小窝直接传，三处都问这一份要
-const CHAT_LOOK_KEYS = ["skin", "bubble", "font", "chatBg", "layout", "customCSS"];
+// stateTpl：心声卡模板（她 2026-12-10「导出美化会把心声 html 一起导出吗」→「加吧」）：单聊才有，群聊那份里不会出现
+const CHAT_LOOK_KEYS = ["skin", "bubble", "font", "chatBg", "layout", "customCSS", "stateTpl"];
 function chatLookClean(look) {
   const clean = {};
   CHAT_LOOK_KEYS.forEach(k => { const v = look && look[k]; if (v != null && v !== "" && !(typeof v === "object" && !Object.keys(v).length)) clean[k] = v; });
@@ -26702,11 +26703,13 @@ function ChatSettings({
           if (f) resizeImageFile(f, 1200, 0.82).then(d => typeof imgToVault === "function" ? imgToVault(d) : d).then(r => setCallBg(r)); e.target.value = ""; } })))),
   show("dress", { title: "自己写 CSS · 心声卡 · 整套导出导入", ...sec("look-css") },
     h(ChatLookPack, { fileBase: (settings.remark || (character && character.name) || "TA"),
-      getLook: () => ({ skin, bubble, font, chatBg, layout, customCSS }),
+      getLook: () => ({ skin, bubble, font, chatBg, layout, customCSS, stateTpl: cleanStateTpl(stateTpl) }),
       // 换一整套就是整套替换（群友 2026-11-30：导入过一套带「只给 TA 的气泡」的，再换别的套，对方气泡的黑边一直留着）：
       //   原来只换新那套里写了的几样，没写的就留着上一套的。现在没写的回到默认
       onApply: L => { setSkin(L.skin || ""); setBubble(L.bubble && typeof L.bubble === "object" ? L.bubble : null); setFont(L.font && typeof L.font === "object" ? L.font : { body: "", display: "" });
-        setChatBg(L.chatBg || ""); setLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setCustomCSS(L.customCSS || ""); } }),
+        setChatBg(L.chatBg || ""); setLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setCustomCSS(L.customCSS || "");
+        // 心声卡模板：那套里带着才换，没带就留着现在这张（模板不算「整套」的外观，旧包里都没有它）
+        if (L.stateTpl && cleanStateTpl(L.stateTpl)) setStateTpl(cleanStateTpl(L.stateTpl)); } }),
     h(ChatCssFields, { css: customCSS, setCSS: setCustomCSS, fileBase: (settings.remark || (character && character.name) || "TA"), seedName: skin,
       seedCSS: skin && window.ThemeStudio ? (((window.ThemeStudio.CSS_BUILTINS || {}).thread || []).find(x => x && x[0] === skin) || [])[1] : "", onPeek: peekLook, page: "thread", title: "只给 TA 写 CSS" }),
     // 改错了退一步（她 2026-10-05）：这一个人聊天窗的皮肤、气泡、字体、背景、排版、CSS 一起退；秋秋改的也算
