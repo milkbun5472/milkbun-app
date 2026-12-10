@@ -8846,6 +8846,21 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           return;
         }
       } catch (e) {}
+      // —— 月事快来了（她 2026-12-10 转群友「经期快来的时候或者两三天前有提醒，老是记不住」）：按记的周期推算还有 1～3 天，
+      //    弹一下、发一条通知，这一次只弹一回（记在 x_period 的 remindAt 上，跟周期同一份）。照现实的日子算，不跟虚拟时间
+      try {
+        const P = periodRef.current, ph = P && typeof periodPhaseNow === "function" ? periodPhaseNow(P) : null;
+        if (ph && ph.kind !== "period" && ph.next >= 1 && ph.next <= 3) {
+          const due = new Date(); due.setHours(0, 0, 0, 0); due.setDate(due.getDate() + ph.next);
+          const dk = due.getFullYear() + "-" + (due.getMonth() + 1) + "-" + due.getDate();
+          if (P.remindAt !== dk) {
+            savePeriodSettings({ remindAt: dk });
+            const say = "月事大概还有 " + ph.next + " 天来";
+            toast(say);
+            if (window.Notify) window.Notify.push({ title: say, body: "按日历里记的周期推算，提前备好", tag: "period-soon" });
+          }
+        }
+      } catch (e) {}
       // —— 健康·小习惯到点（她 2026-10-05）：她自己加的那几样（吃维生素、护肤……）到点还没勾，弹一下。不找角色、不调模型。
       try {
         const hd = window.HealthCtx && window.HealthCtx.habitDue ? window.HealthCtx.habitDue() : [];
@@ -43146,7 +43161,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       history: roomCard ? (roomStateHist[stateCardRoomKey] || []) : (stateHist[scc.id] || []),
       onDelThought: what => delThought(!!roomCard, roomCard ? stateCardRoomKey : scc.id, what),
       wearSets: roomCard ? null : closetSetsOf((carryRef.current || {})[scc.id]),
-      tpl: roomCard || typeof stateTplFor !== "function" ? null : stateTplFor(settingsFor(scc.id)),
+      // 群里点开的：这个群写了心声卡就用群那张，栏还是这个人自己那套里加的（她 2026-12-10「群聊也要可以 html」）
+      tpl: roomCard || typeof stateTplFor !== "function" ? null : (() => { const own = stateTplFor(settingsFor(scc.id)); const gt = stateCardGroup && activeGroup && typeof cleanStateTpl === "function" ? cleanStateTpl((gsFor(activeGroup.id) || {}).stateTpl) : null;
+        return gt && String(gt.html || "").trim() ? { html: gt.html, fields: (own && own.fields) || [] } : own; })(),
       onSetWearing: roomCard ? null : v => { const live = statesRef.current[scc.id] || {}, now = Date.now(); setStateFor(scc.id, { ...live, wearing: v, wearingUpdatedAt: now, wearingRefreshPending: false, ts: now }); toast(characterText(scc, "改好了，下一轮他照这身来")); },
       roomName: roomMeta && roomMeta.name,
       // 房间自己的动作、穿着也摆（她 2026-10-22「房间的动作怎么也被丢掉了」）：setRoomThought 早就把这间房的 action/wearing 记在 roomStates 里，
