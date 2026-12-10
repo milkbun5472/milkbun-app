@@ -43031,7 +43031,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   isStandalone ? /*#__PURE__*/React.createElement("div", {
     style: _safeTop,
     className: "shrink-0"
-  }) : null, /*#__PURE__*/React.createElement(DevBadges, null), (function () {
+  }) : null, /*#__PURE__*/React.createElement(DevBadges, null), typeof AppLockGate === "function" ? h(AppLockGate, null) : null, (function () {
     // 配件·常驻激活/急停浮层（安全铁律①③）：仅在解锁+已连+进了某个 opt-in 角色的【单聊 或 线下】里出现
     let unlocked = false; try { unlocked = localStorage.getItem("x_toyUnlocked") === "1"; } catch (e) {}
     const tc = offlineChar || (screen === "thread" ? activeChar : null);

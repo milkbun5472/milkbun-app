@@ -27167,3 +27167,66 @@ function PhoneShotBtn({ color, name }) {
     onClick: async e => { const b = e.currentTarget; setBusy(true); try { await savePhoneScreen(b, name); } catch (er) { if (typeof window.__toast === "function") window.__toast("存图失败：" + ((er && er.message) || er)); } finally { setBusy(false); } },
     style: { minWidth: 36, height: 36, padding: "0 4px", background: "transparent", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: color } }, busy ? "…" : "存图");
 }
+
+// ── 开屏密码（群友 2026-12-10 许愿「开屏加密码」，她：「搞个开关在设置里」）──
+//   设置里开、设四位数字；打开 app 先盖一层输密码，切到后台超过 5 分钟回来再盖一次。
+//   只是挡一眼的门：数据本身没加密，忘了密码清掉 x_appLock 就没了（攻略里写着怎么办）。
+const APP_LOCK_KEY = "x_appLock", APP_LOCK_IDLE = 5 * 60 * 1000;
+const appLockHash = pin => { let x = 5381; String(pin || "").split("").forEach(ch => { x = ((x << 5) + x + ch.charCodeAt(0)) >>> 0; }); return "h" + x.toString(36); };
+const appLockRead = () => { try { const v = loadJSON(APP_LOCK_KEY, null); return v && v.on && v.pin ? v : null; } catch (e) { return null; } };
+function AppLockPad({ title, sub, onDone, onCancel, err }) {
+  const [v, setV] = useState("");
+  const press = d => { const n = (v + d).slice(0, 4); setV(n); if (n.length === 4) setTimeout(() => { const ok = onDone(n); if (ok === false) setV(""); }, 120); };
+  const key = (d, lab) => h("button", { key: lab || d, "data-wk": "applockkey", onClick: () => d === "del" ? setV(v.slice(0, -1)) : press(d), className: "active:opacity-60",
+    style: { width: 72, height: 72, borderRadius: 36, border: "1px solid rgba(0,0,0,.12)", background: "rgba(255,255,255,.7)", fontFamily: F_DISPLAY, fontSize: d === "del" ? 15 : 26, color: "#333" } }, lab || d);
+  return h("div", { "data-wk": "applock", style: { position: "fixed", inset: 0, zIndex: 100000, background: "var(--bg, #f7f4ee)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: "env(safe-area-inset-top) 16px env(safe-area-inset-bottom)" } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: 20, color: "#333" } }, title),
+    h("div", { style: { fontFamily: F_BODY, fontSize: 12.5, color: err ? "#c0503f" : "#888", minHeight: 18 } }, err || sub || ""),
+    h("div", { style: { display: "flex", gap: 14, margin: "4px 0 10px" } }, [0, 1, 2, 3].map(i => h("span", { key: i, style: { width: 14, height: 14, borderRadius: 7, border: "1.5px solid #555", background: i < v.length ? "#555" : "transparent" } }))),
+    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 72px)", gap: 16 } },
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(d => key(d)).concat([onCancel ? h("button", { key: "c", onClick: onCancel, style: { fontFamily: F_BODY, fontSize: 14, color: "#666", background: "transparent", border: "none" } }, "取消") : h("span", { key: "c" }), key("0"), key("del", "删除")])));
+}
+// 开着就盖在最上面：fixed 的兄弟节点，不碰根节点
+function AppLockGate() {
+  const [locked, setLocked] = useState(() => !!appLockRead());
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let away = 0;
+    const on = () => { if (document.hidden) away = Date.now(); else if (away && Date.now() - away > APP_LOCK_IDLE && appLockRead()) setLocked(true); };
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
+  if (!locked) return null;
+  const L = appLockRead(); if (!L) return null;
+  // 忘了密码：按住底下那行八秒，关掉开屏密码（数据一样不动）。门只挡顺手点开的人，不能把她自己关在外面
+  let tm = null;
+  const hold = () => { tm = setTimeout(() => { saveJSON(APP_LOCK_KEY, { on: false }); setLocked(false); if (window.__toast) window.__toast("开屏密码关掉了，去设置里重新设一个"); }, 8000); };
+  const let_ = () => clearTimeout(tm);
+  return h(React.Fragment, null,
+    h(AppLockPad, { title: "输入开屏密码", err, onDone: pin => { if (appLockHash(pin) === L.pin) { setErr(""); setLocked(false); return true; } setErr("不对，再试一次"); return false; } }),
+    h("div", { "data-wk": "applockforgot", onPointerDown: hold, onPointerUp: let_, onPointerLeave: let_, onPointerCancel: let_,
+      style: { position: "fixed", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom) + 18px)", zIndex: 100001, textAlign: "center", fontFamily: F_BODY, fontSize: 12, color: "#999", padding: 10, userSelect: "none", WebkitUserSelect: "none" } },
+      "忘了密码：按住这一行八秒"));
+}
+// 设置里那一行
+function AppLockSetting() {
+  const t = useTheme();
+  const [on, setOn] = useState(() => !!appLockRead());
+  const [step, setStep] = useState(null);   // null | {first?} 设密码那两遍
+  const [err, setErr] = useState("");
+  const done = pin => {
+    if (!step.first) { setStep({ first: pin }); setErr(""); return false; }
+    if (step.first !== pin) { setStep({}); setErr("两次不一样，重新设"); return false; }
+    saveJSON(APP_LOCK_KEY, { on: true, pin: appLockHash(pin) }); setOn(true); setStep(null); setErr("");
+    if (window.__toast) window.__toast("开好了：打开 app、切走五分钟以上回来，都要输这四位");
+    return true;
+  };
+  return h("div", { "data-wk": "applockrow", className: "flex items-center justify-between py-4", style: { borderBottom: "1px solid " + t.line } },
+    h("div", { style: { paddingRight: 12 } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "开屏密码"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 } },
+        "打开 app、切到别处五分钟以上再回来，都要先输四位数字。只挡别人顺手点开，数据本身没加密。" + (on ? "改密码：先关再开。" : ""))),
+    h(Toggle, { on, onChange: v => { if (v) { setStep({}); setErr(""); } else { saveJSON(APP_LOCK_KEY, { on: false }); setOn(false); if (window.__toast) window.__toast("关掉了"); } } }),
+    step ? h(AppLockPad, { title: step.first ? "再输一遍" : "设一个四位密码", err, onDone: done, onCancel: () => { setStep(null); setErr(""); } }) : null);
+}
+if (typeof window !== "undefined") { window.AppLockGate = AppLockGate; window.AppLockSetting = AppLockSetting; }
