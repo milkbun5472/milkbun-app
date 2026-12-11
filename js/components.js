@@ -26333,7 +26333,9 @@ function ChatSettings({
       actLong,
       actMid,
       enterRoom,
-      callAuto,
+      // 没动过就别存成死值（她 2026-12-11「关掉语音自动播放，打视频还是会读出来」）：原来每存一次聊天设置，就把当时全局那个默认值抄成他自己的，
+      //   之后再关全局开关，这个人还照抄下来的那份念。现在只有她在这一页真改过、跟全局不一样了才记成他自己的
+      callAuto: settings.callAuto == null && callAuto === callAutoVoice() ? undefined : callAuto,
       callStream,
       actPerson,
       userPerson,
