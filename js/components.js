@@ -9867,6 +9867,9 @@ function Messages({
   // 删掉的配角聊天：删之后没有新消息就不出现（记录和配角都还在）
   const hidAt = hiddenChats || {};
   for (let i = chatItems.length - 1; i >= 0; i--) { const it = chatItems[i]; if (it.c && it.c.npc && hidAt[it.id] && (it.ts || 0) <= hidAt[it.id]) chatItems.splice(i, 1); }
+  // 给自己（她 2026-12-11）：跟别的聊天一样按最后一条的时间排（她：「不要默认最上面」）；名字头像照当前面具；TA 翻她手机时（peekDaily 在）不摆
+  if (onOpenSelfChat && !Array.isArray(peekDaily)) { const K = window.SelfChatKit, lm = K ? K.last() : null, nm = (profile && profile.name) || "我";
+    chatItems.push({ key: "selfchat", id: "__selfchat", type: "self", c: { name: nm, remark: "", avatarImage: profile && profile.avatarImage }, last: lm ? { content: K.lastLine(lm), ts: lm.ts } : null, ts: lm ? lm.ts : 0 }); }
   chatItems.sort((a, b) => { const pa = pinnedSet.has(a.id), pb = pinnedSet.has(b.id); if (pa !== pb) return pa ? -1 : 1; return b.ts - a.ts; });
   // 搜索：名字/备注/群名先匹配，再看最后一条消息的正文——想找哪个聊天框就直接打字
   const kw = q.trim().toLowerCase();
@@ -9996,6 +9999,13 @@ function Messages({
       h("span", { "data-wk": "storyringgap", style: { display: "block", padding: 1.5, borderRadius: 11, background: t.bg2 } }, kid));
   };
   const stName = by => by === "me" ? "我" : (((allChars || characters || []).find(c => c && String(c.id) === String(by)) || {}).remark || ((allChars || characters || []).find(c => c && String(c.id) === String(by)) || {}).name || "TA");
+  const renderSelfRow = it => h("button", { key: it.key, "data-wk": "mlrow", "data-kind": "self", onClick: onOpenSelfChat,
+    className: "w-full flex items-center gap-3 px-5 py-3.5 active:bg-black/5", style: { borderBottom: "1px solid " + t.line } },
+    h("div", { "data-wk": "mlavatar", className: "relative shrink-0" }, h(Avatar, { character: it.c, size: 50, radius: 10 })),
+    h("div", { className: "flex-1 text-left min-w-0" },
+      h("div", { "data-wk": "mlname", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, it.c.name),
+      h("div", { "data-wk": "mllast", className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, it.last ? it.last.content : "发给自己的字、照片、画的图")),
+    it.last ? h("span", { "data-wk": "mltime", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.line } }, fmtStamp(it.last.ts)) : null);
   const renderCharRow = it => { const c = it.c, last = it.last, un = unreadMap[c.id] || 0; return h("button", Object.assign({ key: it.key, "data-chatid": c.id, "data-wk": "mlrow", "data-kind": "char", "data-pinned": pinnedSet.has(c.id) ? "1" : "0", "data-unread": un > 0 ? "1" : "0", onClick: () => guardClick(() => onOpenThread(c)), className: "w-full flex items-center gap-3 px-5 py-3.5 active:bg-black/5", style: { borderBottom: "1px solid " + t.line, background: rowBg(c.id) } }, longProps(c.id)),
     h("div", { "data-wk": "mlavatar", className: "relative shrink-0" }, storyRing(c.id, h(Avatar, { character: c, size: 50, radius: 10 })), unreadBadge(un)),
     h("div", { className: "flex-1 text-left min-w-0" },
@@ -10134,7 +10144,7 @@ function Messages({
         style: { marginTop: 16, minHeight: 44, borderRadius: 12, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, "发出去")) : null,
     characters.length === 0 && groups.length === 0 && h(Empty, { text: "还没有对话", sub: "先去通讯录或人格档案馆录入角色" }),
     kw && shownItems.length === 0 && msgHits.length === 0 ? h(Empty, { text: "没搜到「" + q.trim() + "」", sub: "换个名字或关键词试试" }) : null,
-    shownItems.map(it => it.type === "space" ? renderSpaceRow(it) : it.type === "group" ? renderGroupRow(it) : renderCharRow(it)),
+    shownItems.map(it => it.type === "self" ? renderSelfRow(it) : it.type === "space" ? renderSpaceRow(it) : it.type === "group" ? renderGroupRow(it) : renderCharRow(it)),
     msgHits.length ? h("div", { "data-wk": "mlhits" },
       h("div", { "data-wk": "mlhitshead", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, padding: "10px 20px 4px" } }, "聊天记录 · " + msgHits.length + (msgHits.length >= 60 ? "+" : "") + " 条"),
       msgHits.map((x, k) => {
@@ -10152,15 +10162,6 @@ function Messages({
               h("span", { style: { color: t.accent } }, txt.slice(x.at, x.at + kw.length)),
               txt.slice(x.at + kw.length, x.at + kw.length + 40))));
       })) : null,
-    // 给自己（她 2026-12-11）：最上面一行，名字头像照当前面具；TA 翻她手机时（peekDaily 在）不摆
-    !kw && !Array.isArray(peekDaily) && onOpenSelfChat ? (() => { const K = window.SelfChatKit, lm = K ? K.last() : null;
-      return h("button", { key: "selfchat", "data-wk": "mlrow", "data-kind": "self", onClick: onOpenSelfChat,
-        className: "w-full flex items-center gap-3 px-5 py-3.5 active:bg-black/5", style: { borderBottom: "1px solid " + t.line } },
-        h("div", { "data-wk": "mlavatar", className: "relative shrink-0" }, h(Avatar, { character: { name: (profile && profile.name) || "我", avatarImage: profile && profile.avatarImage }, size: 50, radius: 10 })),
-        h("div", { className: "flex-1 text-left min-w-0" },
-          h("div", { "data-wk": "mlname", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, (profile && profile.name) || "我"),
-          h("div", { "data-wk": "mllast", className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, lm ? K.lastLine(lm) : "发给自己的字、照片、画的图")),
-        lm ? h("span", { "data-wk": "mltime", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.line } }, fmtStamp(lm.ts)) : null); })() : null,
     !kw && Array.isArray(peekDaily) ? peekDaily.map((p, i) => {
       const ls = Array.isArray(p.lines) ? p.lines : [], last = ls[ls.length - 1];
       return h("button", { key: "daily" + i, "data-wk": "mlrow", "data-kind": "daily", onClick: () => onOpenDaily && onOpenDaily(p),
