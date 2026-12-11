@@ -10690,10 +10690,24 @@ function transApiProfile() {
     return p && p.apiKey && p.model ? p : null;
   } catch (e) { return null; }
 }
+// 同一句正在翻、刚翻失败（群友 2026-12-11 录屏：开了翻译线路，调用记录里同一段「翻译」一秒里打出去两三次、几十条）：
+//   一屏好几处同时要同一句（气泡、心声、重挂上的那一份），每处各打一枪；翻失败的没进缓存，划回来又打一枪。
+//   正在翻的同一句只打一次、大家等同一个结果；没翻成的五分钟内不自动再打，她点「重译」（fresh）照打
+const _transInflight = new Map(), _transFailAt = new Map(), TRANS_FAIL_COOL = 5 * 60 * 1000;
 async function translateToZh(text, lang, opts) {
   // fresh：她点了「重译」——不读缓存，照现在的设置（比如刚配好的翻译线路）重新翻一遍，翻成了覆盖旧的那份
   const cached = opts && opts.fresh ? null : transCacheGet(text);
   if (cached && cached.zh) return cached;
+  const fk = String(text || "") + "\u0001" + (lang || "") + "\u0001" + (opts && opts.noModel ? 1 : 0);
+  if (!(opts && opts.fresh)) {
+    if (_transInflight.has(fk)) return _transInflight.get(fk);
+    const fa = _transFailAt.get(fk); if (fa && Date.now() - fa.at < TRANS_FAIL_COOL) throw fa.err;
+  }
+  const job = _translateToZhRun(text, lang, opts).then(r => { _transFailAt.delete(fk); return r; }, e => { _transFailAt.set(fk, { at: Date.now(), err: e }); throw e; });
+  _transInflight.set(fk, job);
+  try { return await job; } finally { if (_transInflight.get(fk) === job) _transInflight.delete(fk); }
+}
+async function _translateToZhRun(text, lang, opts) {
   const src = TRANS_LANG_CODE[lang] || "auto";
   // 挑了翻译线路就先走它（她点名要的，不算「偷偷叫模型」）；翻不成再退免费那几家
   const tp = transApiProfile();

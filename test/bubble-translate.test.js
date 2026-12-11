@@ -39,7 +39,7 @@ test("绝不能把中文消息误判成外语", () => {
 // 她 2026-08-25：「没有免费的办法吗！」——是我上来就用了模型。
 // 改成免费优先、一级一级往下退，模型只当兜底。
 test("免费优先：Google → MyMemory → 模型兜底", () => {
-  const fn = engine.slice(engine.indexOf("async function translateToZh"), engine.indexOf("async function translateToZh") + 1600);
+  const fn = engine.slice(engine.indexOf("async function translateToZh"), engine.indexOf("async function _translateToZhRun") + 1600);
   const i0 = fn.indexOf("_transGoogle"), i1 = fn.indexOf("_transMyMemory"), i2 = fn.lastIndexOf("_transModel");
   assert.ok(i0 > 0 && i1 > i0 && i2 > i1, "顺序必须是 免费→免费→模型，模型绝不能排在前面");
   assert.match(fn, /if \(cached && cached\.zh\) return cached;/, "先查缓存，一分钱不花");
@@ -69,7 +69,7 @@ test("免费接口不许要 key，也不许把她的文字送去没写明的地�
 });
 
 test("模型只是兜底，但兜底那份的要求不许降级", () => {
-  const m = engine.slice(engine.indexOf("async function _transModel"), engine.indexOf("async function translateToZh"));
+  const m = engine.slice(engine.indexOf("async function _transModel"), engine.indexOf("const _transInflight"));
   assert.match(m, /ttsHelperProfile\(\)/, "走后台线路，别占聊天线路");
   assert.match(m, /只输出译文/);
   assert.match(m, /保留原话的语气和口吻/, "聊天消息不是公文");
