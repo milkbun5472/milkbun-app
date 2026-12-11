@@ -18,4 +18,8 @@ test("头像认人：一字不差优先，其次「姓＋名」唯一一张", ()
   const g = mk([{ id: "o" }, { id: "s", name: "沈屿白" }, { id: "t", name: "沈嶼白" }], () => "", (a, b) => !!a && !!b && key(a) === key(b), {});
   assert.equal(g("o", "沈屿白").id, "s");
   assert.equal(g("o", "沈嶼白").id, "t");
+  // 机主自己：简体那部手机里写着他自己的名字，就是他，不认成繁体那位
+  assert.equal(g("s", "沈屿白").id, "s");
+  assert.equal(g("t", "沈嶼白").id, "t");
+  assert.equal(g("s", "沈嶼白").id, "t");
 });

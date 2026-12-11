@@ -24729,7 +24729,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 配角卡里常写着「网名X」，他手机微信里显示的正是那个网名（群里 2026-10-17 截图：沈韦＝韦制、苏漾＝盐汽水不加盐）
     // 同名的好几位（简繁也算）：先挑跟这部手机的主人连着的那一位（关系网、他的配角）——他通讯录里的就是那一位，
     //   不是随手排在前面的那个（她 2026-12-09「这两个确实不认识，但是在别的 char 查手机上出现过联系这个 char」）
+    // 写的就是机主自己（他自己的名字、简繁都算）：就是他，不往别人身上认（她 2026-12-11「还是反的」：
+    //   原来先把机主自己排除在外再找同名，简繁各一位时，简体那部手机里「他自己」认成了繁体那位）
+    const owner = (characters || []).find(x => x && x.id === ownerId);
+    if (owner && (owner.name === n || owner.remark === n)) return owner;
     const exacts = (characters || []).filter(x => x && x.id !== ownerId && (sameName(x.name, n) || x.remark === n || netOf(x) === n));
+    if (owner && !exacts.some(x => x.name === n || x.remark === n) && sameName(owner.name, n)) return owner;
     const tied = x => !!(rels[ownerId + "->" + x.id] || rels[x.id + "->" + ownerId] || (x.npc && String(x.ownerId) === String(ownerId)));
     //   简繁各一位（群友 2026-12-10：简体那位聊天里显示繁体那位的头像，反过来也是）：手机上写的字跟谁的名字一字不差就先认谁，对不上才按简繁、关系线挑
     const literal = exacts.filter(x => x.name === n || x.remark === n);
