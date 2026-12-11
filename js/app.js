@@ -38629,7 +38629,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 有自己整页的那几条，直接去那一页，不停在信息首页
       const BY_ENTRY = { emotes: "emotes", favorites: "favorites", closet: "mycloset" };
       const sc = BY_ENTRY[entryId] || ALIAS[app] || app;
-      const OK = ["camera", "anon", "astro", "biece", "radio", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
+      const OK = ["camera", "anon", "astro", "biece", "selfchat", "radio", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
       if (OK.indexOf(sc) < 0) return false;
       setScreen(sc);
       return true;
@@ -40172,6 +40172,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       } catch (e) { toast("生成失败：" + ((e && e.message) || e)); return null; }
     }
   });else if (screen === "messages") body = /*#__PURE__*/React.createElement(Messages, {
+    onOpenSelfChat: () => setScreen("selfchat"),
     // 「让 TA 发」（她 2026-11-14）：她叫出来的不占 24 小时那个名额；发什么 TA 自己定
     onStoryNow: id => { const c = (characters || []).find(x => x && x.id === id); if (!c || !window.Stories) return; toast((c.remark || c.name) + " 在排一张限时动态…"); storyMake(c, "", true); },
     // 回 TA 的限时动态：落进跟 TA 的聊天，上面挂一小截「回的是哪条动态」；TA 照常等她按回复再接
@@ -41902,6 +41903,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       toast("发给 " + (c.remark || c.name) + " 了");
     },
     onBack: () => setScreen("home")
+  });else if (screen === "selfchat" && window.SelfChat) body = h(window.SelfChat, {
+    title: userName(profile), toast: toast, onBack: () => setScreen("messages"),
+    // 给自己里的画图（她 2026-12-11「生图就生自拍就带，生别的就不带」）：自拍照当前面具的外貌、参考照锁脸，走相机那条；别的只发文字
+    onDraw: async (kind, what) => {
+      if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
+      if (kind === "self") { const nm = userName(profile); return await castShotBlob([{ ...meSubject(null, nm, null), id: "me", name: nm }], what, { kind: "self" }); }
+      const out = await generateSelfieImage("一张照片：" + what + "。画面里不要任何文字、水印。", null, { size: "1024x1024" });
+      return typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
+    }
   });else if (screen === "biece") body = h(window.BieceApp, {
     // 别册（她 2026-12-05）：角色执笔写一篇番外。走 runProbe 的 voice＋prose：人设全文、反八股整份带上
     characters: liveChars,

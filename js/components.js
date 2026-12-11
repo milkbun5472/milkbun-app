@@ -9787,6 +9787,7 @@ function Messages({
   onTab,
   onMomentsSeen,
   onOpenSettings,
+  onOpenSelfChat, // 「给自己」那一行（她 2026-12-11）
   peekDaily,      // 递手机录像时才有：她「日常联系人」那几位（编出来的，只在TA翻手机时摆进列表）
   onOpenDaily
 }) {
@@ -10151,6 +10152,15 @@ function Messages({
               h("span", { style: { color: t.accent } }, txt.slice(x.at, x.at + kw.length)),
               txt.slice(x.at + kw.length, x.at + kw.length + 40))));
       })) : null,
+    // 给自己（她 2026-12-11）：最上面一行，名字头像照当前面具；TA 翻她手机时（peekDaily 在）不摆
+    !kw && !Array.isArray(peekDaily) && onOpenSelfChat ? (() => { const K = window.SelfChatKit, lm = K ? K.last() : null;
+      return h("button", { key: "selfchat", "data-wk": "mlrow", "data-kind": "self", onClick: onOpenSelfChat,
+        className: "w-full flex items-center gap-3 px-5 py-3.5 active:bg-black/5", style: { borderBottom: "1px solid " + t.line } },
+        h("div", { "data-wk": "mlavatar", className: "relative shrink-0" }, h(Avatar, { character: { name: (profile && profile.name) || "我", avatarImage: profile && profile.avatarImage }, size: 50, radius: 10 })),
+        h("div", { className: "flex-1 text-left min-w-0" },
+          h("div", { "data-wk": "mlname", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, (profile && profile.name) || "我"),
+          h("div", { "data-wk": "mllast", className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, lm ? K.lastLine(lm) : "发给自己的字、照片、画的图")),
+        lm ? h("span", { "data-wk": "mltime", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.line } }, fmtStamp(lm.ts)) : null); })() : null,
     !kw && Array.isArray(peekDaily) ? peekDaily.map((p, i) => {
       const ls = Array.isArray(p.lines) ? p.lines : [], last = ls[ls.length - 1];
       return h("button", { key: "daily" + i, "data-wk": "mlrow", "data-kind": "daily", onClick: () => onOpenDaily && onOpenDaily(p),
