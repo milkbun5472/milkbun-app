@@ -19701,7 +19701,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   她同一天：「不要一大家子，本来就是他的单人卡池或者我俩」——场合里只有他自己、你们俩，不放一群人的
   const stampRollLine = card => { const R = card && card.limited ? (stampLim(card).rolls || []) : []; if (!R.length || Math.random() < 0.5) return "";
     const x = R[Math.floor(Math.random() * R.length)];
-    return "这一张可以从「" + x + "」这个场面起头想：这一刻在哪、在做什么，衣服跟着那个场面过这个节会穿的样子；想到这一期更好的那一刻，照那一刻写。卡面上只有你，或者你们俩。"; };
+    return "这一张可以从「" + x + "」这个场面起头想：这一刻在哪、是什么样子（不一定在做事），衣服跟着那个场面过这个节会穿的样子；想到这一期更好的那一刻，照那一刻写。卡面上只有你，或者你们俩。"; };
   // 纪念日卡：判据不是清单——这一天对你们俩意味着什么，照这一年真实的关系写；往年同一个纪念日的卡带上，今年不重样
   const stampAnnivLine = (card, char) => {
     const past = (StampsCoreSafe().cards || []).filter(x => x.charId === char.id && x.kind === "anniv" && x.annivId === card.annivId && x.bdDay !== card.bdDay && x.text && !x.dupe)
