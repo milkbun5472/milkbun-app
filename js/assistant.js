@@ -784,11 +784,16 @@
   const FENCE_TAG = /^(css|js|jsx|ts|tsx|html|json|javascript|typescript|python|bash|sh|shell)$/i;
   function scrubCode(reply) {
     let s = String(reply || "");
-    s = s.replace(/```[\s\S]*?```/g, "（这段我不贴）");
-    s = s.replace(/```[\s\S]*$/g, "（这段我不贴）");
+    // 给她抄的美化 CSS 照留（群友 2026-12-11 截图：问「隐藏日程」，秋秋说「把下面这段贴上」，下面却是「（这段我不贴）」）：
+    //   拦的是这个 app 自己的源代码；照挂点（data-wk）写的那种 CSS 本来就是攻略里教她写的，不算
+    const userCss = b => /\[data-wk\s*=/.test(b) && !/\b(function|const|let|var|import|export|return|=>)\b|=>/.test(b);
+    s = s.replace(/```[\s\S]*?```/g, m => userCss(m) ? m : "（这段我不贴）");
+    s = s.replace(/```[\s\S]*$/g, m => userCss(m) ? m : "（这段我不贴）");
     s = s.split("\n").filter(line => {
       const q = line.trim();
       if (!q) return true;
+      const jsish = /\b(function|const|let|var|import|export|return|if|for|while|class|new)\b|=>|\w\s*\(/.test(q.replace(/(rgba?|hsla?|url|calc|var|translate[XY]?|scale|rotate|blur|linear-gradient|radial-gradient)\(/gi, ""));
+      if (!jsish && (userCss(q) || (/\[data-wk/.test(s) && /^[^{}]*\{[^{}]*\}?\s*$|^[a-z-]+\s*:\s*[^;{}]+;?\s*$|^\}\s*$/i.test(q)))) return true;   // 美化 CSS 的那几行
       if (FENCE_TAG.test(q)) return false;                 // 围栏被剥掉之后剩下的那个语言名
       if (!CJK.test(q) && /[{};]|=>|===/.test(q)) return false;  // 一句中文都没有还带这些符号
       // 单独一行的 { 或 } 要另起一条规则：写成 `\}\b` 是不管用的——
