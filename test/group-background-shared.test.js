@@ -97,7 +97,9 @@ test('群线下六张成员表来自同一读取，跟线上/通话的字段一�
     // v68.65：群线下也开始读「她今天身上带着什么」（四处一样喂）
     inventoryRef: { current: [] },
     // v68.81：旁观群她不在场，这一条整个不给——判据两路共用
-    groupSpectating: () => false
+    groupSpectating: () => false,
+    // 群线下也递她那边的时区、在哪（maskTzNum／herPlaceNote 照真的那一份是纯函数，这里给空面具就是不带）
+    maskTzNum: () => null, herPlaceNote: () => '', meOfGroup: () => ({})
   });
   const prefix = cut(app, '  const ctxForGroupOffline =', '    // 印象卡读一律给');
   const ctx = evaluate(prefix + '\n});\n};', env, 'ctxForGroupOffline(group)');

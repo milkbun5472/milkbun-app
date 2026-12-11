@@ -7233,6 +7233,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // ⚠️别放「听」：听说、听话、听见全会命中，那就等于没有这道闸。
   const MUSIC_TALK = /歌|音乐|专辑|歌手|旋律|唱|乐队|playlist|单曲|循环|耳机|一起听/i;
   // 印象卡各场景共用读取；群内放在本人私有段，读主线与写回主线分开。
+  // 相机这一趟用哪张面具（群友 2026-12-10「不同的面具想生图要切换太麻烦了」）：""＝主面具。只管相机，不动主面具；不存档，下回进相机还是主面具
+  const [camMask, setCamMask] = useState("");
+  const camMaskRef = useRef(""); camMaskRef.current = camMask;
+  const camMe = () => camMaskRef.current ? "mk:" + camMaskRef.current : null;
+  const camP = () => meOf(camMe()) || profile;
+  const camHerOf = id => camMaskRef.current ? camP() : profileFor(id);   // 相机里写字时「她」叫什么：挑了面具就照那张
   const gazeFor = charId => {
     if (noGaze(charId) || (characters.find(c => c.id === charId) || {}).npc || !window.Gaze || !window.Gaze.text) return "";
     return String(window.Gaze.text(charId, userName(profileFor(charId) || profile)) || "").trim();
@@ -7296,12 +7302,6 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const herLocalStr = (m, fmt) => { const tz = maskTzNum(m); return tz == null ? new Date().toLocaleString("zh-CN", fmt) : new Date(Date.now() + tz * 3600000).toLocaleString("zh-CN", Object.assign({}, fmt, { timeZone: "UTC" })); };
   const herPlaceNote = m => { const c = m && String(m.city || "").trim(); const r = m && m.geoRealm; return c && (!r || r === "real") ? "（她在" + c + (maskTzNum(m) != null ? "，那边的时间" : "") + "）" : ""; };
   const meOfGroup = gid => { const k = groupMaskKey(gid); return k ? ((masksRef.current || []).find(m => m && m.id === k) || profile) : profile; };
-  // 相机这一趟用哪张面具（群友 2026-12-10「不同的面具想生图要切换太麻烦了」）：""＝主面具。只管相机，不动主面具；不存档，下回进相机还是主面具
-  const [camMask, setCamMask] = useState("");
-  const camMaskRef = useRef(""); camMaskRef.current = camMask;
-  const camMe = () => camMaskRef.current ? "mk:" + camMaskRef.current : null;
-  const camP = () => meOf(camMe()) || profile;
-  const camHerOf = id => camMaskRef.current ? camP() : profileFor(id);   // 相机里写字时「她」叫什么：挑了面具就照那张
   const meOf = who => !who ? profile : String(who).indexOf("mk:") === 0 ? (((masksRef.current || []).find(x => x && x.id === String(who).slice(3))) || profile) : String(who).indexOf("g:") === 0 ? meOfGroup(String(who).slice(2)) : (profileFor(who) || profile);
   // 群里混着认别的面具的人：一句话告诉提示词谁认不出她（跟论坛按面具发帖同一句，forumMaskNote）
   const groupMaskNote = gid => {
@@ -13762,7 +13762,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         if (_cutTime > 0) { bundleStable = _bundleFull.slice(0, _cutTime).replace(/\s+$/, ""); bundleVolatile = _bundleFull.slice(_cutTime).trim(); }
       }
       const emotes = emotesForChar(charId);
-      const callHint = mode === "voice" ? "\n\n【当前场景】你们正在语音通话。用口语化、连贯的短句自然对话，就像在打电话，几句连着说完。" : mode === "video" ? "\n\n【当前场景】你们正在视频通话。用口语化短句对话，并在气泡里自然带一点动作/神态描写（用括号，如（歪头笑））。" : "";
+      const callHint = mode === "voice" ? "\n\n【当前场景】你们正在语音通话。用口语化、连贯的短句自然对话，就像在打电话，几句连着说完。" : mode === "video" ? "\n\n【当前场景】你们正在视频通话。用口语化短句对话，并在气泡里自然带一点动作/神态描写，写在括号里。括号里只放镜头里看得见的动作和神情；嘴里说出来的话，哪怕是小声嘟囔、自言自语、半句没说完的，都写在括号外面，不然对面只看得到字、听不到你说。" : "";
       const uName = (window.ChatRooms && window.ChatRooms.altCallName ? window.ChatRooms.altCallName(room) : "") || userName(profile); // 小号房里叫她小号的名字。须在下面 bday/remind/wx/tf 等提示引用前声明（否则 TDZ：Cannot access 'uName' before initialization）
       // 忙的时候晚点回：忙完了自己来回 / 被她催出来的
       const busyHint = opts.busyBack && opts.busyBack.sleep ? "\n\n【此刻】你刚睡醒，拿起手机才看到 " + uName + " 在你睡着的时候发来的消息。照你自己的性子回 Ta。"
