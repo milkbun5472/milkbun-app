@@ -13269,6 +13269,24 @@ function flatSchemaSalvage(raw, hint) {
 }
 // 生成失败广播：app.js 接住弹提示（调用方自己弹过就不重复）。runProbe 这一口收了大多数生成，
 // 在这里挂一张网，比去 600 多个 catch 里一处处补可靠（她 2026-09-29 要「失败都要有 toast」）。
+function looseJSONRepair(raw) {
+  let t = String(raw || ""); const a = t.indexOf("{"), b = t.lastIndexOf("}"); if (a < 0 || b <= a) return null; t = t.slice(a, b + 1);
+  let out = "", inStr = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (inStr && ch === "\\") { out += ch + (t[i + 1] || ""); i++; continue; }
+    if (ch === '"') {
+      if (!inStr) { inStr = true; out += ch; continue; }
+      const nx = (t.slice(i + 1).match(/^\s*(.)/) || [])[1];
+      if (!nx || ",}]:".includes(nx)) { inStr = false; out += ch; } else out += '\\"';
+      continue;
+    }
+    if (inStr && (ch === "\n" || ch === "\r")) { out += "\\n"; continue; }
+    out += ch;
+  }
+  try { return JSON.parse(out); } catch (e) { return null; }
+}
+if (typeof window !== "undefined") window.looseJSONRepair = looseJSONRepair;
 async function runProbe(p, ctx, probe) {
   let _from = ""; try { _from = callerLabelOf(new Error().stack); } catch (e) {}
   // 两张表都认不出、又没起 tag 的：拿它要干的那件事开头几个字当名字（她 2026-10-18 群里截图：一排「其他」看不出是什么）
@@ -13378,6 +13396,9 @@ async function runProbeInner(p, ctx, probe) {
   //   schemaHint 只有几个平铺的字段、没有列表／嵌套的（四十来处都是这个样子），没解析出来时
   //   先按字段名从原文里把每一栏切出来——模型最常见的坏法是正文里带了没转义的引号或换行，
   //   JSON.parse 一碰就碎，按「从这一栏开头切到下一栏开头」切却切得出来。捡回一半以上的栏才算数。
+  // 正文里夹着没转义的英文引号、裸换行（群友 2026-12-11 查手机健康：「解析失败：{"visits":[],"since":"上次失眠和偏头痛…」）：
+  //   邮票写卡那边早就有这一招，搬成公共的——引号后面紧跟的不是 , } ] : 就当正文里的引号转义掉，裸换行换成 \n
+  if (!parsed) { const lj = looseJSONRepair(raw); if (lj && typeof lj === "object") return lj; }
   if (!parsed && typeof probe.salvage !== "function") {
     const flat = flatSchemaSalvage(String(raw || ""), probe.schemaHint);
     if (flat) return flat;
