@@ -961,8 +961,17 @@
     }, [pl.songId, pl.t, pl.dur]);
     // ── 她打进来的那一通 ──
     const userName = props.userName || "我";
-    const sayLines = (ls, run) => { let k = 0; const step = () => { if (runRef.current !== run || k >= ls.length) return; const ln = ls[k++], hh = hosts.find(c => c.name === ln.who) || hosts[0];
-      if (canTts && hh && hh.voiceId) tp.toggle("rc" + run + "_" + k, ln.text, hh.voiceId, undefined, () => setTimeout(step, 60)); else step(); }; step(); };
+    // 主持回她的那几句（她 2026-12-11「电台合成怎么还是一句一句的」→「改」）：同一个人连着说的并成一口气合成；
+    //   念这一口的时候先把下一口合成好（跟主线播放同一个分寸，只提前一口）
+    const sayLines = (ls, run) => {
+      const groups = [];
+      ls.forEach(ln => { const hh = hosts.find(c => c.name === ln.who) || hosts[0], v = canTts && hh && hh.voiceId ? hh.voiceId : "";
+        const g = groups[groups.length - 1]; if (g && g.voice && g.voice === v) g.text += " " + ln.text; else groups.push({ voice: v, text: ln.text }); });
+      let k = 0;
+      const step = () => { if (runRef.current !== run || k >= groups.length) return; const g = groups[k++], nx = groups[k];
+        if (nx && nx.voice && typeof ttsWarm === "function") { try { ttsWarm(nx.text, nx.voice); } catch (e) {} }
+        if (g.voice) tp.toggle("rc" + run + "_" + k, g.text, g.voice, undefined, () => setTimeout(step, 60)); else step(); };
+      step(); };
     const sendCall = async () => {
       const c = myCall; if (!c || c.busy || !S(c.draft) || !props.callIn) return;
       const lines = c.lines.concat([{ me: true, who: userName, text: S(c.draft).slice(0, 400) }]);
