@@ -9868,8 +9868,8 @@ function Messages({
   const hidAt = hiddenChats || {};
   for (let i = chatItems.length - 1; i >= 0; i--) { const it = chatItems[i]; if (it.c && it.c.npc && hidAt[it.id] && (it.ts || 0) <= hidAt[it.id]) chatItems.splice(i, 1); }
   // 给自己（她 2026-12-11）：跟别的聊天一样按最后一条的时间排（她：「不要默认最上面」）；名字头像照当前面具；TA 翻她手机时（peekDaily 在）不摆
-  if (onOpenSelfChat && !Array.isArray(peekDaily)) { const K = window.SelfChatKit, lm = K ? K.last() : null, nm = (profile && profile.name) || "我";
-    chatItems.push({ key: "selfchat", id: "__selfchat", type: "self", c: { name: nm, remark: "", avatarImage: profile && profile.avatarImage }, last: lm ? { content: K.lastLine(lm), ts: lm.ts } : null, ts: lm ? lm.ts : 0 }); }
+  if (onOpenSelfChat && !Array.isArray(peekDaily)) { const ms = (chats || {}).__self || [], lm = ms[ms.length - 1] || null, nm = (profile && profile.name) || "我";
+    chatItems.push({ key: "selfchat", id: "__selfchat", type: "self", c: { name: nm, remark: "", avatarImage: profile && profile.avatarImage }, last: lm ? { content: lm.content || "", ts: lm.ts } : null, ts: lm ? lm.ts : 0 }); }
   chatItems.sort((a, b) => { const pa = pinnedSet.has(a.id), pb = pinnedSet.has(b.id); if (pa !== pb) return pa ? -1 : 1; return b.ts - a.ts; });
   // 搜索：名字/备注/群名先匹配，再看最后一条消息的正文——想找哪个聊天框就直接打字
   const kw = q.trim().toLowerCase();
@@ -12246,6 +12246,8 @@ function NarrBar({ kinds, kind, setKind, dirLong, setDirLong, dirNotes, onDelDir
       onDelDirNote ? h("button", { "data-wk": "block", onClick: () => onDelDirNote(n.id), "aria-label": "删掉这条", className: "active:opacity-60 shrink-0", style: { width: 28, height: 28, color: t.fog, background: "none", border: "none", fontSize: "calc(14px * var(--app-fs, 1))" } }, "×") : null)));
 }
 function ChatThread({
+  selfMode,      // 「给自己」（她 2026-12-11「做成跟角色聊天框一样的样子，不要另起一个」）：同一个聊天框，加号里只留发东西和画图
+  onSelfDraw,    // (kind: "self"|"other", 画什么) → 画好落进这个对话
   lucky,   // 你俩的幸运字符，顶栏名字旁边挂着
   onOpenNameCard,
   dirNotes,       // 线上导演便签（她 2026-10-10）：跟旁白放一起，旁白模式里切「往后的方向」
@@ -12506,7 +12508,7 @@ function ChatThread({
     });
     return out.slice(0, 5);
   }, [messages]);
-  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["moments", "朋友圈", "grid"], ["transfer", "转账", "bill"], ["packet", "红包", "packet"], ["ask", "请示", "checklist"], ["mykin", "亲属卡", "card"], ["pat", "拍一拍", "hand"], ["namecard", "名片", "contact"], ["peekphone", "给TA看手机", "mobile"], ["dateinvite", "邀约", "invite"], ["file", "文件", "file"], ["halfwin", "半窗", "halfwin"], ["topics", "话题卡", "quote"]].filter(([key]) => key !== "halfwin" || !!onHalfWin).filter(([key]) => key !== "topics" || !!character).filter(([key]) => room && !room.main ? !["moments", "transfer", "packet", "ask", "mykin", "peekphone", "dateinvite"].includes(key) : true).filter(([key]) => key !== "ask" || !!onSendAsk).filter(([key]) => key !== "mykin" || !!onMyKin).filter(([key]) => key !== "dateinvite" || !!onDateInvite).filter(([key]) => key !== "peekphone" || !!onHandPhone);
+  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["moments", "朋友圈", "grid"], ["transfer", "转账", "bill"], ["packet", "红包", "packet"], ["ask", "请示", "checklist"], ["mykin", "亲属卡", "card"], ["pat", "拍一拍", "hand"], ["namecard", "名片", "contact"], ["peekphone", "给TA看手机", "mobile"], ["dateinvite", "邀约", "invite"], ["file", "文件", "file"], ["halfwin", "半窗", "halfwin"], ["topics", "话题卡", "quote"]].filter(([key]) => key !== "halfwin" || !!onHalfWin).filter(([key]) => key !== "topics" || !!character).filter(([key]) => room && !room.main ? !["moments", "transfer", "packet", "ask", "mykin", "peekphone", "dateinvite"].includes(key) : true).filter(([key]) => key !== "ask" || !!onSendAsk).filter(([key]) => key !== "mykin" || !!onMyKin).filter(([key]) => key !== "dateinvite" || !!onDateInvite).filter(([key]) => key !== "peekphone" || !!onHandPhone).filter(([key]) => !selfMode || ["sticker", "photo", "file", "chatsearch", "voicemsg"].indexOf(key) >= 0).concat(selfMode && onSelfDraw ? [["selfie", "画自拍", "picture"], ["drawother", "画别的", "picture"]] : []);
   // 我发一张表情包：表情包面板和打字联想都走这一处
   const sendMyEmote = em => {
     sendRich({ role: "user", kind: "emote", url: em.url, keyword: em.keyword, content: "[表情] " + em.keyword + (em.selfFace ? "（画的是她自己）" : "") });
@@ -12522,7 +12524,9 @@ function ChatThread({
     });
     setPanelOpen(false);
   };
+  const [selfDrawAsk, setSelfDrawAsk] = useState(null), [selfDrawTx, setSelfDrawTx] = useState(""), [selfDrawBusy, setSelfDrawBusy] = useState(false);
   const onPanelTap = k => {
+    if (k === "selfie" || k === "drawother") { setPanelOpen(false); setSelfDrawAsk(k === "selfie" ? "self" : "other"); return; }
     if (k === "namecard") {
       setPanelOpen(false);
       setCardPick(true);
@@ -13813,7 +13817,16 @@ function ChatThread({
             const body = m.content != null && String(m.content) !== "" ? gameChatText(m) : (m.kind ? "[" + m.kind + "]" : "");
             return h("div", { key: i, style: { display: "flex", justifyContent: mine ? "flex-end" : "flex-start" } },
               h("div", { "data-wk": "block", style: { maxWidth: "82%", padding: "7px 11px", borderRadius: 12, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.55, whiteSpace: "pre-wrap", wordBreak: "break-word", background: mine ? t.tint : t.bg2, color: mine ? "#fff" : t.ink, border: mine ? "none" : "1px solid " + t.line } }, body));
-          }))), descView && h(PhotoSheet, { m: typeof descView === "object" ? descView : { desc: descView }, toast: toast, onClose: () => setDescView(null) }), transferOpen && h(TransferComposeSheet, {
+          }))), descView && h(PhotoSheet, { m: typeof descView === "object" ? descView : { desc: descView }, toast: toast, onClose: () => setDescView(null) }), selfDrawAsk && h(Sheet, { onClose: () => { if (!selfDrawBusy) setSelfDrawAsk(null); } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, selfDrawAsk === "self" ? "画一张自拍" : "画一张"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, margin: "4px 0 10px", lineHeight: 1.6 } },
+        selfDrawAsk === "self" ? "写一句这张自拍拍的是什么。会照你这张面具的外貌和参考照画你自己，花一次生图。" : "写一句画什么。只按这句话画，不带参考照，花一次生图。"),
+      h("textarea", { "data-wk": "selfdrawinput", value: selfDrawTx, onChange: e => setSelfDrawTx(e.target.value), rows: 3, autoFocus: true,
+        style: { width: "100%", boxSizing: "border-box", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, padding: "8px 10px", fontFamily: F_BODY, fontSize: 16, lineHeight: 1.5, resize: "vertical" } }),
+      h("button", { "data-wk": "selfdrawgo", disabled: selfDrawBusy || !selfDrawTx.trim(), className: "w-full active:opacity-70",
+        onClick: async () => { const what = selfDrawTx.trim(); if (!what || !onSelfDraw) return; setSelfDrawBusy(true);
+          try { await onSelfDraw(selfDrawAsk, what); setSelfDrawTx(""); setSelfDrawAsk(null); } catch (e) { toast && toast("没画出来：" + ((e && e.message) || e)); } finally { setSelfDrawBusy(false); } },
+        style: { marginTop: 10, minHeight: 44, borderRadius: 12, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", opacity: selfDrawBusy || !selfDrawTx.trim() ? .5 : 1 } }, selfDrawBusy ? "在画…" : "画")), transferOpen && h(TransferComposeSheet, {
     cName: cName,
     charId: character && character.id,
     myBalance: myBalance,

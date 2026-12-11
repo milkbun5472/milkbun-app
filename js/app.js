@@ -1354,6 +1354,8 @@ function App() {
   // 改法：选择器还是那个 state（setActiveChar 的调用点一处都不用动），
   // 但【读】的时候按 id 去 characters 里现取。找不到就退回快照
   //（NPC、刚删掉的人这类不在 characters 里的，照旧能显示，不会白屏）。
+  // 「给自己」那个对话的 id（她 2026-12-11）：不是角色，不在 characters 里；聊天记录就存在 chats[SELF_CHAT_ID]
+  const SELF_CHAT_ID = "__self";
   const [activeCharSel, setActiveChar] = useState(null);
   const activeChar = activeCharSel
     // ⚠️用 find 不用 filter：这是【按 id 单点取一个】，不是遍历全体。
@@ -40172,7 +40174,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       } catch (e) { toast("生成失败：" + ((e && e.message) || e)); return null; }
     }
   });else if (screen === "messages") body = /*#__PURE__*/React.createElement(Messages, {
-    onOpenSelfChat: () => setScreen("selfchat"),
+    onOpenSelfChat: () => { setActiveChar({ id: SELF_CHAT_ID, name: userName(profile), avatarImage: profile && profile.avatarImage, persona: "", isSelf: true }); setScreen("selfchat");
+      // 上一版（单独那一页）发过的搬进来：一次，搬完把旧的清掉
+      (async () => { try { const old = loadJSON("x_selfChat", null); if (!Array.isArray(old) || !old.length) return;
+        const out = [];
+        for (const m of old) { if (!m) continue;
+          if (m.img) { const b = typeof idbImgGet === "function" ? await idbImgGet(m.img) : null; if (b) { const d = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result || "")); fr.onerror = () => ok(""); fr.readAsDataURL(b); });
+            const ref = d && typeof imgToVault === "function" ? await imgToVault(d) : d; if (ref) out.push({ role: "user", kind: "photo", imageRef: ref, desc: m.text || "", photoMode: "real", content: "[照片]" + (m.text ? " " + m.text : ""), ts: m.ts, read: true }); continue; } }
+          if (m.text) out.push({ role: "user", content: m.text, ts: m.ts, read: true }); }
+        if (out.length) pChat(SELF_CHAT_ID, p => [...out, ...p].sort((a, b) => (a.ts || 0) - (b.ts || 0)));
+        saveJSON("x_selfChat", []); } catch (e) {} })(); },
     // 「让 TA 发」（她 2026-11-14）：她叫出来的不占 24 小时那个名额；发什么 TA 自己定
     onStoryNow: id => { const c = (characters || []).find(x => x && x.id === id); if (!c || !window.Stories) return; toast((c.remark || c.name) + " 在排一张限时动态…"); storyMake(c, "", true); },
     // 回 TA 的限时动态：落进跟 TA 的聊天，上面挂一小截「回的是哪条动态」；TA 照常等她按回复再接
@@ -41903,14 +41914,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       toast("发给 " + (c.remark || c.name) + " 了");
     },
     onBack: () => setScreen("home")
-  });else if (screen === "selfchat" && window.SelfChat) body = h(window.SelfChat, {
-    title: userName(profile), toast: toast, onBack: () => setScreen("messages"),
-    // 给自己里的画图（她 2026-12-11「生图就生自拍就带，生别的就不带」）：自拍照当前面具的外貌、参考照锁脸，走相机那条；别的只发文字
-    onDraw: async (kind, what) => {
+  });else if (screen === "selfchat" && activeChar && activeChar.id === SELF_CHAT_ID) body = mkThread({
+    // 给自己（她 2026-12-11「做成跟角色聊天框一样的样子，不要另起一个」）：就是那个聊天框，对面是她自己；
+    //   没有人回：叶子／发送只把字落进去，不叫模型；通话、心声卡、设置、半窗这些对着角色的都不给
+    key: "selfchat", selfMode: true, onBack: () => setScreen("messages"),
+    onReply: extra => { const x = String(extra || "").trim(); if (x) pushUser(SELF_CHAT_ID, x, SELF_CHAT_ID); },
+    onOpenState: null, onStartCall: null, onHalfWin: null, onPat: null, onOpenSettings: null, onToggleSameRoom: null, autoReplySec: 0, ccLane: null,
+    // 画：自拍照当前面具的外貌、参考照锁脸（走相机那条），别的只发文字；画好落成她发的一张照片
+    onSelfDraw: async (kind, what) => {
       if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
-      if (kind === "self") { const nm = userName(profile); return await castShotBlob([{ ...meSubject(null, nm, null), id: "me", name: nm }], what, { kind: "self" }); }
-      const out = await generateSelfieImage("一张照片：" + what + "。画面里不要任何文字、水印。", null, { size: "1024x1024" });
-      return typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
+      let blob;
+      if (kind === "self") { const nm = userName(profile); blob = await castShotBlob([{ ...meSubject(null, nm, null), id: "me", name: nm }], what, { kind: "self" }); }
+      else { const out = await generateSelfieImage("一张照片：" + what + "。画面里不要任何文字、水印。", null, { size: "1024x1024" }); blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null; }
+      if (!blob) throw new Error("没拿到图");
+      const d = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result || "")); fr.onerror = no; fr.readAsDataURL(blob); });
+      const imageRef = typeof imgToVault === "function" ? await imgToVault(d) : d;
+      pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: kind, content: "[照片] " + what, ts: Date.now(), read: true }]);
     }
   });else if (screen === "biece") body = h(window.BieceApp, {
     // 别册（她 2026-12-05）：角色执笔写一篇番外。走 runProbe 的 voice＋prose：人设全文、反八股整份带上
