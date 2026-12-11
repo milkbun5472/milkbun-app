@@ -11522,15 +11522,15 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   //   还能找到，有没有办法在那里面加一个按钮强行给他放回去」）。v75.046 修了盖掉的那个口子，这里补丢掉的那几场。
   // ⚠️卡上存的是这一场的总结＋原话转录（太长的只留后半截），场景标题、文风那些元数据没存——
   //   放回来的是「能从头读一遍」的那一份，不是原样复活；所以只在往期里没有这一场时才放，有就不动。
-  const restoreOfflineFromCard = (kind, ownerId, threadKey, msgIndex) => {
+  const restoreOfflineFromCard = (kind, ownerId, threadKey, msgIndex, quiet) => {
     const isG = kind === "group";
     const log = ((isG ? groupChatsRef.current[ownerId] : chatsRef.current[threadKey]) || [])[msgIndex];
     if (!log || log.kind !== "offlinelog") return;
     const list = isG ? (groupOfflinesRef.current[ownerId] || loadJSON("x_goffline:" + ownerId, []) || [])
       : (offlinesRef.current[ownerId] || loadJSON("x_offline:" + ownerId, []) || []);
-    if (offlineLogSessionFor(list, log)) { toast("这一场还在往期里，不用放"); return; }
+    if (offlineLogSessionFor(list, log)) { if (!quiet) toast("这一场还在往期里，不用放"); return offlineLogSessionFor(list, log); }
     const raw = String(log.transcript || "").trim();
-    if (!raw) { toast("这张卡上没存原话，放不回去"); return; }
+    if (!raw) { if (!quiet) toast("这张卡上没存原话，放不回去"); return null; }
     const char = isG ? null : characters.find(c => String(c.id) === String(ownerId));
     const uName = userName((char && profileFor(char.id)) || profile);
     // 一行一句：〔时间〕谁：话。话里自己带换行的，接到上一句后面
@@ -11541,7 +11541,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (mm) rows.push({ who: mm[1].trim(), text: mm[2] });
       else if (rows.length) rows[rows.length - 1].text += "\n" + line;
     });
-    if (!rows.length) { toast("这张卡上的原话认不出来，放不回去"); return; }
+    if (!rows.length) { if (!quiet) toast("这张卡上的原话认不出来，放不回去"); return null; }
     const endTs = Number(log.ts) || Date.now(), startTs = endTs - rows.length * 1000;
     const msgs = rows.map((r, k) => {
       const ts = startTs + k * 1000, content = String(r.text || "").trim();
@@ -11553,7 +11553,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       summary: String(log.content || ""), cardRestored: true, msgs };
     const put = l => [...l, sess].sort((x, y) => (y.startTs || 0) - (x.startTs || 0));
     if (isG) pGOffline(ownerId, l => put(l)); else pOffline(ownerId, l => put(l));
-    toast("放回往期了" + (raw.length >= TRANSCRIPT_KEEP_MAX - 20 ? "：这一场太长，卡上只留了后半截" : ""));
+    if (!quiet) toast("放回往期了" + (raw.length >= TRANSCRIPT_KEEP_MAX - 20 ? "：这一场太长，卡上只留了后半截" : ""));
+    return sess;
   };
   // 换回上一版总结：卡、那一场的总结都换回去；这一趟重新总结记进记忆库的（同一场、resumTs 之后的）一起拿掉
   const undoResummarizeOffline = (kind, ownerId, threadKey, msgIndex) => {
@@ -11571,8 +11572,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const isG = kind === "group";
     const log = ((isG ? groupChatsRef.current[ownerId] : chatsRef.current[threadKey]) || [])[msgIndex];
     if (!log || log.kind !== "offlinelog") return;
-    const sess = offlineLogSessionFor(isG ? groupOfflinesRef.current[ownerId] : offlinesRef.current[ownerId], log);
-    if (!sess) { toast("找不到这场线下的记录了，没法补总结"); return; }
+    // 往期里没这一场（群友 2026-12-11：频道结束线下时掉线，卡上有原话，重新总结却说找不到）：往期那张表没读进来的先从存档读；
+    //   真没了就照卡上存的原话放回往期再总结——跟「放回往期」同一条路
+    let sess = offlineLogSessionFor(isG ? (groupOfflinesRef.current[ownerId] || loadJSON("x_goffline:" + ownerId, [])) : (offlinesRef.current[ownerId] || loadJSON("x_offline:" + ownerId, [])), log);
+    if (!sess) sess = restoreOfflineFromCard(kind, ownerId, threadKey, msgIndex, true);
+    if (!sess) { toast("找不到这场线下的记录了，卡上也没存原话，没法补总结"); return; }
     const group = isG ? groups.find(g => g.id === ownerId) : null;
     const char = isG ? null : characters.find(c => c.id === ownerId);
     const route = sumRoute(isG ? offlineActive : offlineApiFor(ownerId));
