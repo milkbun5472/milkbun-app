@@ -41908,7 +41908,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const me = st.withMe !== false ? photoMe("她", st.writerId) : null;
       const lines = ppl.filter(c => String(c.appearance || "").trim()).map(c => c.name + "：" + String(c.appearance).trim().slice(0, 600))
         .concat(me && String(me.appearance || "").trim() ? [me.name + "：" + String(me.appearance).trim().slice(0, 600)] : []);
-      return { text: lines.length ? "【画面里的人长这样】（发色、瞳色、发型、体型照这里画，背影和侧影也要对得上；有参考照的照参考照，只是不画正脸）\n" + lines.join("\n") : "", refs: ppl.map(c => c.refPhoto).concat(me ? [me.refPhoto] : []).filter(Boolean).slice(0, 4) }; },
+      return { text: lines.length ? "【画面里的人长这样】（脸、发色、瞳色、发型、体型照这里画；有参考照的脸照参考照，背影和侧影也要对得上）\n" + lines.join("\n") : "", refs: ppl.map(c => c.refPhoto).concat(me ? [me.refPhoto] : []).filter(Boolean).slice(0, 4) }; },
     toast: toast,
     gen: (st, instruction) => {
       const w = liveChars.find(c => c.id === st.writerId);
