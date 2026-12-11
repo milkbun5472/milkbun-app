@@ -41916,10 +41916,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onBack: () => setScreen("home")
   });else if (screen === "selfchat" && activeChar && activeChar.id === SELF_CHAT_ID) body = mkThread({
     // 给自己（她 2026-12-11「做成跟角色聊天框一样的样子，不要另起一个」）：就是那个聊天框，对面是她自己；
-    //   没有人回：叶子／发送只把字落进去，不叫模型；通话、心声卡、设置、半窗这些对着角色的都不给
+    //   没有人回：叶子／发送只把字落进去，不叫模型；通话、心声卡、拍一拍这些要对面接的不给，别的功能照旧
     key: "selfchat", selfMode: true, onBack: () => setScreen("messages"),
     onReply: extra => { const x = String(extra || "").trim(); if (x) pushUser(SELF_CHAT_ID, x, SELF_CHAT_ID); },
-    onOpenState: null, onStartCall: null, onHalfWin: null, onPat: null, onOpenSettings: null, onToggleSameRoom: null, autoReplySec: 0, ccLane: null,
+    onOpenState: null, onStartCall: null, onPat: null, onToggleSameRoom: null, autoReplySec: 0, ccLane: null,   // 聊天设置（美化、气泡这些）、半窗照旧给（她：「功能啥的也一样只不过没人回」）
     // 画：自拍照当前面具的外貌、参考照锁脸（走相机那条），别的只发文字；画好落成她发的一张照片
     onSelfDraw: async (kind, what) => {
       if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
