@@ -595,7 +595,8 @@ async function pumpSSE(r, opts, consume, hooks) {
   const cancelReader = () => { try { Promise.resolve(reader.cancel()).catch(() => {}); } catch (e) {} };
   // 写长文那几枪（timeout ≥ 5 分钟）流起来以后中途停顿也多给一点：几路一起写时中转慢下来，停个一两分钟很常见（她 2026-11-30「重写好几张卡就容易被掐」）；
   //   平时聊天回一句照旧 90 秒
-  const SILENCE_MS = (opts && opts.streamSilenceMs) || (opts && opts.timeout >= 300000 ? 180000 : 90000);
+  // 中途停顿：边收边念的（通话）有人正听着，90 秒就报；别的都是收完才拼起来的，给 3 分钟（她 2026-12-13「所有不应该只等90秒」）
+  const SILENCE_MS = (opts && opts.streamSilenceMs) || (opts && typeof opts.onDelta === "function" && !(opts.timeout >= 300000) ? 90000 : 180000);
   // 正文还没开始流之前可以多等（群友 2026-11-27 同人文「流式回复中途静默超过 90 秒」）：思考型模型先在心里想，
   //   有的中转那段时间一个字节都不发，长文想上两三分钟很常见——那不是断线。开头只来几个小包（role、空 delta）也还算没开始；
   //   真流起来（收过 2KB 以上）以后照旧 90 秒判断线
@@ -608,7 +609,7 @@ async function pumpSSE(r, opts, consume, hooks) {
   const _saidSilence = !!(opts && opts.streamSilenceMs);
   const FIRST_SILENCE_MS = (opts && opts.streamFirstSilenceMs)
     || (opts && opts.timeout >= 300000 ? 300000
-      : (_liveDelta || _saidSilence ? SILENCE_MS : Math.max(SILENCE_MS, 180000)));
+      : (_liveDelta || _saidSilence ? SILENCE_MS : 300000));
   let gotBytes = 0;
   const TOTAL_MS = (opts && opts.streamTotalMs) || 600000;
   const t0 = Date.now();
@@ -1199,7 +1200,9 @@ async function callAI(p, system, messages, opts) {
 async function callAIOnce(p, system, messages, opts) {
   if (!p) throw new Error("没有可用的文字模型，请到设置检查主模型或已选择的后台模型");
   opts = opts || {};
-  const reqTimeout = opts.timeout || 120000;
+  // 等多久一律不少于 5 分钟（她 2026-12-13「我们所有不应该只等90秒啊」）：各处写的 90 秒、两分钟、两分半是按「平常多久写完」估的，
+  //   可思考型模型、慢中转、写长的那几枪常常要三四分钟，到点一掐，站子那头照样写完扣钱。只有一分钟以内的（测一下线路这种）照它自己的
+  const reqTimeout = opts.timeout && opts.timeout < 60000 ? opts.timeout : Math.max(opts.timeout || 0, 300000);
   // 失败时她在手机上看不到 console，只能看气泡。把「这一次到底发了多大、等了多久」
   // 一起报出来：几乎瞬间失败 = 上游把请求打回来了（拦截/格式/配额）；
   // 等了几十秒才失败 = 超时/冷启动。这两种的修法完全不同，不该靠猜。
