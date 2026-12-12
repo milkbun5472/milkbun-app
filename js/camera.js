@@ -766,12 +766,16 @@
         typeof Head === "function" ? h(Head, { zh: "相机", bg: "transparent", onBack: props.onBack }) : null,
         h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "6px 16px 28px" } },
           // 这一趟「我」用哪张面具（群友 2026-12-10「不同的面具想生图要切换太麻烦了」）：相机里所有玩法的「我」都照这张出图，不动主面具；关掉 app 再开回到主面具
-          (props.masks || []).length && props.onCamMask ? h("div", { "data-wk": "cammask", style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 12, fontSize: FS(12.5), color: "#6f5d68" } },
-            h("span", { style: { flexShrink: 0 } }, "这次拍照的我用"),
-            h("select", { value: props.camMask || "", onChange: e => props.onCamMask(e.target.value),
-              style: { flex: 1, minWidth: 0, height: 34, borderRadius: 10, border: "1.5px solid #f1e4ea", background: "#fff", color: "#2b2230", padding: "0 8px", fontSize: 16 } },
-              h("option", { value: "" }, "主面具"),
-              props.masks.map(m => h("option", { key: m.id, value: m.id }, m.name)))) : null,
+          // 一排面具头像（她 2026-12-12「这个选面具好丑弄好看点」）：跟下面挑人那排一个样子，点哪张用哪张，粉色描边是选中的
+          (props.masks || []).length && props.onCamMask ? h("div", { "data-wk": "cammask", style: { marginBottom: 14 } },
+            h("div", { style: { fontSize: FS(11.5), color: "#9a8590", letterSpacing: ".08em", marginBottom: 8 } }, "这次拍照的我"),
+            h("div", { style: { display: "flex", gap: 14, overflowX: "auto", paddingBottom: 2, scrollbarWidth: "none" } },
+              [{ id: "", name: (props.primaryMe && props.primaryMe.name) || "主面具", avatarImage: props.primaryMe && props.primaryMe.avatarImage }].concat(props.masks).map(m => { const on = (props.camMask || "") === m.id;
+                return h("button", { key: m.id || "_main", "data-wk": "cammaskone", "data-on": on ? "1" : "0", onClick: () => props.onCamMask(m.id), className: "active:opacity-75",
+                  style: { flexShrink: 0, width: 58, border: "none", background: "transparent", padding: 0, textAlign: "center", color: "#2b2230" } },
+                  h("div", { style: { display: "inline-block", borderRadius: "50%", padding: 2.5, background: on ? "linear-gradient(135deg,#ff5f9e,#ffb36b)" : "transparent" } },
+                    h("div", { style: { borderRadius: "50%", padding: 2, background: "#fff" } }, typeof Avatar === "function" ? h(Avatar, { character: { name: m.name, avatarImage: m.avatarImage }, size: 44 }) : null)),
+                  h("div", { style: { fontSize: FS(11), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, color: on ? "#2b2230" : "#8a7480" } }, m.name)); }))) : null,
           // 主入口：拍照（实景 + 带上TA）
           h("button", { "data-wk": "camhubtile", "data-part": "shoot", onClick: () => { if (bg) { URL.revokeObjectURL(bg); setBg(null); } setMode("live"); setPanel(""); camRef.current && camRef.current.open(cs.facing || "environment"); }, className: "active:opacity-85",
             style: { width: "100%", border: "none", borderRadius: 26, padding: "20px 20px 18px", textAlign: "left", color: "#fff", background: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", boxShadow: "0 14px 30px -16px rgba(255,80,130,.75)", position: "relative", overflow: "hidden" } },
