@@ -39003,7 +39003,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const out = { __archive: 1, kind: "chars", version: 1, exportedAt: Date.now(), names: p.names, ids: p.ids, groups: p.groups, data: p.data, vault, selfies };
     const name = "chars-" + p.names.filter(Boolean).slice(0, 3).join("_").replace(/[\\/:*?"<>|\s]/g, "") + "-" + new Date().toISOString().slice(0, 10) + ".json";
     try {
-      const via = await saveTextFile(name, text, "application/json");
+      // text 原来没定义（群友 2026-12-12「没导成：Can't find variable: text」）：存的就是上面打好的这一包
+      const via = await saveTextFile(name, JSON.stringify(out), "application/json");
       if (via === "cancel") { toast("取消了，什么都没存"); return; }
       toast(p.names.join("、") + " 打包好了" + savedWhere(via) + "。去另一份秋秋机里点「导入备份恢复」选它，会合并进去，不动那边原来的人");
     } catch (e) { toast("没导成：" + ((e && e.message) || e) + "——数据还在，没有丢"); }
