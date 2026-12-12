@@ -38654,7 +38654,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 有自己整页的那几条，直接去那一页，不停在信息首页
       const BY_ENTRY = { emotes: "emotes", favorites: "favorites", closet: "mycloset" };
       const sc = BY_ENTRY[entryId] || ALIAS[app] || app;
-      const OK = ["camera", "anon", "astro", "biece", "selfchat", "radio", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
+      const OK = ["camera", "anon", "astro", "biece", "sim", "selfchat", "radio", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
       if (OK.indexOf(sc) < 0) return false;
       setScreen(sc);
       return true;
@@ -41957,6 +41957,27 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const imageRef = typeof imgToVault === "function" ? await imgToVault(d) : d;
       pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: kind, content: "[照片] " + what, ts: Date.now(), read: true }]);
     }
+  });else if (screen === "sim") body = h(window.SimApp, {
+    // 模拟器（她 2026-12-13）：一局几个角色同在一个世界，时间一段一段往前走。开局一次、每段一次、收尾一次
+    //   走第一个角色的线下线路（写成段的正文，跟线下同一类活）；人设整份、记忆跟别册同一个取法
+    characters: liveChars,
+    userName: userName(profile),
+    gen: (kind, g, instruction, schemaHint) => {
+      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
+      const lead = ppl[0]; if (!lead) return Promise.reject(new Error("这一局里的人找不到了"));
+      const castLines = ppl.map(c => {
+        const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(c.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(c.id) >= 0));
+        const pick = lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 20));
+        const lt = String(memories[c.id] || "").trim();
+        return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "");
+      }).join("\n\n");
+      const ins = instruction({ userName: userName(profile), castNames: ppl.map(c => c.name) });
+      return runProbe(offlineApiFor(lead.id) || apiFor(lead.id), { ...ctxFor(lead, { loreScope: "creative", loreText: String(g.world || "").slice(0, 3000) }), recentChat: "" },
+        { prose: true, story: true, noBi: true, tag: "sim", logLabel: "模拟器·" + (kind === "open" ? "开局" : kind === "end" ? "收尾" : "一段"), schemaHint,
+          instruction: "【这一局里的人】（照他们本人的人设，落进这个世界）\n" + castLines + "\n\n" + ins });
+    },
+    toast: toast,
+    onBack: () => setScreen("home")
   });else if (screen === "biece") body = h(window.BieceApp, {
     // 别册（她 2026-12-05）：角色执笔写一篇番外。走 runProbe 的 voice＋prose：人设全文、反八股整份带上
     characters: liveChars,

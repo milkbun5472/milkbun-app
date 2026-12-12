@@ -1,0 +1,41 @@
+// 模拟器（她 2026-12-13）：挑角色写世界观，一段一段往前走；开局一次、每段一次、收尾一次，其余本地算
+const assert = require("assert"), fs = require("fs"), path = require("path");
+const mem = {};
+global.loadJSON = (k, fb) => (k in mem ? JSON.parse(mem[k]) : fb);
+global.saveJSON = (k, v) => { mem[k] = JSON.stringify(v); return true; };
+global.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
+global.CustomEvent = function () {};
+global.React = { createElement() {}, useState() {}, useEffect() {} };
+require(path.join(__dirname, "..", "js", "sim.js"));
+const K = window.SimKit, src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+// 关系：加减、夹在 -10..10、两头顺序不算
+let rels = K.applyRels([], [{ a: "me", b: "甲", d: 3, note: "同门" }]);
+rels = K.applyRels(rels, [{ a: "甲", b: "me", d: 9 }, { a: "甲", b: "乙", d: -2, note: "旧怨" }]);
+assert.strictEqual(rels.find(r => r.note === "同门").v, 10);
+assert.strictEqual(rels.find(r => r.note === "旧怨").v, -2);
+// 数值：加减夹在 0..max，归零就结束的那项能认出来
+const st = K.applyStats([{ k: "life", name: "寿元", v: 5, max: 100, end: true }, { k: "xiu", name: "修为", v: 90, max: 100 }], [{ k: "life", d: -9 }, { k: "修为", d: 30 }]);
+assert.deepStrictEqual(st.map(s => s.v), [0, 100]);
+assert.strictEqual(K.deadBy(st).name, "寿元");
+// 抽牌不重复
+const g = { deck: [{ t: "a" }, { t: "b" }], used: [0] };
+assert.strictEqual(K.drawEvent(g), 1);
+assert.strictEqual(K.drawEvent({ deck: [{ t: "a" }], used: [0] }), null);
+// 说明：开局备齐料、每段把她排的事和抽到的牌都带上、角色自己行动
+const g2 = { world: "修仙", unit: "年", maxTurns: 10, turn: 2, title: "青崖", stats: [{ name: "寿元", v: 40, max: 100, end: true }], people: [{ name: "甲", goal: "结丹", secret: "偷看禁书" }], rels: [{ a: "me", b: "甲", v: 3 }], segs: [{ gist: "后山异象", story: "很长" }], deck: [{ t: "大旱", desc: "三月无雨" }] };
+const open = K.openInstruction(g2, { userName: "小U", castNames: ["甲"] });
+assert.ok(/deck：三十张左右的事件牌/.test(open) && /goal/.test(open) && /end 写 true/.test(open));
+const turn = K.turnInstruction(g2, { self: "闭关", meet: [{ name: "甲", text: "借书" }], give: "", stir: "", events: [0] }, { userName: "小U" });
+assert.ok(/这一段自己：闭关/.test(turn) && /找甲：借书/.test(turn) && /大旱：三月无雨/.test(turn) && /后山异象/.test(turn) && /照自己想要的东西行动/.test(turn));
+assert.ok(/小U—甲 3/.test(turn), "关系里她写成名字");
+assert.ok(!/【小U这一段什么都没排/.test(turn));
+assert.ok(/【小U这一段什么都没排/.test(K.turnInstruction(g2, { events: [] }, { userName: "小U" })));
+// 接线
+const app = src("js/app.js");
+assert.ok(/screen === "sim"\) body = h\(window\.SimApp/.test(app) && /tag: "sim", logLabel: "模拟器·"/.test(app) && /prose: true, story: true, noBi: true, tag: "sim"/.test(app));
+assert.ok(/data-lazy="sim"/.test(src("index.html")));
+assert.ok(/sim: \{ kind: "app", zh: "模拟器"/.test(src("js/components.js")) && /placeNewAppOnce\(st, "sim", "trpg", "x_simPlaced"\)/.test(src("js/components.js")));
+assert.ok(/\{ key: "sim", zh: "模拟器", pre: \["模拟器"\] \}/.test(src("js/engine.js")) && /"x_sims"/.test(src("js/engine.js")));
+assert.ok(/zh:"模拟器",pages:Object\.freeze\(\["sim"\]\)/.test(src("js/theme-studio.js")));
+assert.ok(/id: "sim", app: "sim", zh: "模拟器"/.test(src("js/assistant-manual.js")));
+console.log("sim ok");
