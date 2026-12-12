@@ -48,6 +48,8 @@
     };
     const preview = () => {
       if (!element) return;
+      // 同一路流不再重新挂（她 2026-12-12「点开相机会闪」）：相机页每次重画都会 attach 一遍，iOS 上 srcObject 一重设画面就黑一下
+      if (element.srcObject === stream) { if (stream && element.paused) { const p0 = element.play(); if (p0 && p0.catch) p0.catch(() => {}); } return; }
       element.srcObject = stream;
       if (stream) { const p = element.play(); if (p && p.catch) p.catch(() => {}); }
     };

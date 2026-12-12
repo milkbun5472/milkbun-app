@@ -309,7 +309,7 @@
       // 半身（她 2026-11-26「生成全身之后只想显示半身」）：只画上面 crop 那一截，下面裁掉
       const cr = st.crop || 1, ar2 = im ? im.naturalHeight / im.naturalWidth || 1 : 1, ih2 = size * ar2 * cr;
       if (st.flip) ctx.scale(-1, 1);
-      if (im) ctx.drawImage(im, 0, 0, im.naturalWidth, im.naturalHeight * cr, -size / 2, -ih2 / 2, size, ih2);
+      if (im) ctx.drawImage(im, 0, im.naturalHeight * (1 - cr) * (st.oy == null ? 0 : st.oy), im.naturalWidth, im.naturalHeight * cr, -size / 2, -ih2 / 2, size, ih2);
       ctx.restore(); return;
     }
     const half = size / 2, bd = st.style === "plain" ? 0 : size * 0.06;
@@ -324,7 +324,10 @@
       ctx.clip();
       if (st.style === "plain") ctx.drawImage(im, -half, -ih / 2, size, ih);
       else { const s = Math.max(inner / im.naturalWidth, inner / im.naturalHeight), w = im.naturalWidth * s, hh = im.naturalHeight * s, top = st.style === "card" ? -size * 0.56 + bd : -inner / 2;
-        ctx.drawImage(im, -w / 2, top + (inner - hh) / 2, w, hh); }
+        // 调画面（她 2026-12-12「不能调整显示的部分」）：ox/oy 是露哪一块（跟 CSS object-position 一样），z 是框里再放大多少（绕那一点放大，跟预览的 transform-origin 一样）
+        const ox = st.ox == null ? 0.5 : st.ox, oy = st.oy == null ? 0.5 : st.oy, z = st.z || 1;
+        const l0 = -inner / 2 - (w - inner) * ox, t0 = top - (hh - inner) * oy, px = -inner / 2 + inner * ox, py = top + inner * oy;
+        ctx.drawImage(im, px + (l0 - px) * z, py + (t0 - py) * z, w * z, hh * z); }
       ctx.restore();
     } else {
       // 没头像图：跟预览一样画一个灰底首字
@@ -370,6 +373,9 @@
     const [bg, setBg] = useState(null);          // 不开镜头、从相册挑一张当背景
     const [stickers, setStickers] = useState([]);
     const [sel, setSel] = useState(null);
+    // 调画面（她 2026-12-12）：开着时拖贴纸是挪框里露哪一块、两指捏是框里放大；换一张贴纸就关掉
+    const [panMode, setPanMode] = useState(false);
+    useEffect(() => { setPanMode(false); }, [sel]);
     const [filter, setFilter] = useState("none");
     const [adj, setAdj] = useState(ADJ0);
     const [npcOpen, setNpcOpen] = useState(false);   // 配角那一格展开没有（三处挑人共用一个）
@@ -518,7 +524,8 @@
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {}
       const st = stickers.find(s => s.id === id); if (!st) return;
       touches.current[e.pointerId] = { x: e.clientX, y: e.clientY };
-      const ids = Object.keys(touches.current);
+      // _base 是记起点的那一格，不是手指（她 2026-12-12「上下左右移动还是不行」：第一次拖完它留在里面，之后一根手指被当成两根、拖不动）
+      const ids = Object.keys(touches.current).filter(k => k !== "_base");
       touches.current._base = { st: Object.assign({}, st), pts: ids.map(k => Object.assign({}, touches.current[k])) };
     };
     const onMove = (e, id) => {
@@ -526,6 +533,19 @@
       touches.current[e.pointerId] = { x: e.clientX, y: e.clientY };
       const base = touches.current._base; if (!base) return;
       const R = rect(), ids = Object.keys(touches.current).filter(k => k !== "_base"), pts = ids.map(k => touches.current[k]);
+      // 调画面：贴纸不动，拖的是框里露哪一块；两指捏是框里放大
+      if (panMode) {
+        const W = Math.max(1, base.st.s * R.width), cl = v => Math.max(0, Math.min(1, v));
+        if (base.st.style === "cut") { if (pts.length === 1 && base.pts.length === 1) patch(id, { oy: cl((base.st.oy == null ? 0 : base.st.oy) - (pts[0].y - base.pts[0].y) / W) }); return; }
+        if (pts.length >= 2 && base.pts.length >= 2) {
+          const d0 = Math.hypot(base.pts[1].x - base.pts[0].x, base.pts[1].y - base.pts[0].y) || 1, d1 = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          patch(id, { z: Math.max(1, Math.min(4, (base.st.z || 1) * d1 / d0)) });
+        } else if (pts.length === 1 && base.pts.length === 1) {
+          const z = base.st.z || 1;
+          patch(id, { ox: cl((base.st.ox == null ? 0.5 : base.st.ox) - (pts[0].x - base.pts[0].x) / (W * z)), oy: cl((base.st.oy == null ? 0.5 : base.st.oy) - (pts[0].y - base.pts[0].y) / (W * z)) });
+        }
+        return;
+      }
       if (pts.length >= 2 && base.pts.length >= 2) {
         const d0 = Math.hypot(base.pts[1].x - base.pts[0].x, base.pts[1].y - base.pts[0].y) || 1, d1 = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
         const a0 = Math.atan2(base.pts[1].y - base.pts[0].y, base.pts[1].x - base.pts[0].x), a1 = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
@@ -910,7 +930,7 @@
           style: { position: "absolute", left: st.x * 100 + "%", top: st.y * 100 + "%", width: st.s * 100 + "%", transform: "translate(-50%,-50%) rotate(" + st.r + "deg)", touchAction: "none",
             outline: on ? "1.5px dashed rgba(255,255,255,.9)" : "none", outlineOffset: 4 } },
           u ? h("div", { style: { width: "100%", aspectRatio: st.ar ? "1 / " + (st.ar * (st.crop || 1)) : "auto", overflow: "hidden", filter: "drop-shadow(0 6px 10px rgba(0,0,0,.28))" } },
-            h("img", { src: u, draggable: false, onLoad: e => { const t = e.currentTarget, a = t.naturalHeight / t.naturalWidth; if (a && Math.abs(a - (st.ar || 0)) > .01) patch(st.id, { ar: a }); }, style: { display: "block", width: "100%", height: "auto", pointerEvents: "none", transform: st.flip ? "scaleX(-1)" : "none" } })) : null);
+            h("img", { src: u, draggable: false, onLoad: e => { const t = e.currentTarget, a = t.naturalHeight / t.naturalWidth; if (a && Math.abs(a - (st.ar || 0)) > .01) patch(st.id, { ar: a }); }, style: { display: "block", width: "100%", height: "auto", pointerEvents: "none", transform: "translateY(" + (-(1 - (st.crop || 1)) * (st.oy == null ? 0 : st.oy) * 100) + "%)" + (st.flip ? " scaleX(-1)" : "") } })) : null);
       }
       const p = people.find(x => x.id === st.pid) || {}, src = srcOf(p), on = st.id === sel;
       const shape = st.style === "round" ? { borderRadius: "50%", border: "0.06em solid #fff", background: "#fff" } : st.style === "card" ? { border: "0.06em solid #fff", borderBottomWidth: "0.18em", background: "#fff" } : {};
@@ -919,7 +939,7 @@
         style: { position: "absolute", left: st.x * 100 + "%", top: st.y * 100 + "%", width: st.s * 100 + "%", transform: "translate(-50%,-50%) rotate(" + st.r + "deg)", touchAction: "none",
           outline: on ? "1.5px dashed rgba(255,255,255,.9)" : "none", outlineOffset: 4 } },
         h("div", { style: Object.assign({ fontSize: st.s * 100 + "vw", boxSizing: "border-box", overflow: "hidden", boxShadow: "0 0.03em 0.08em rgba(0,0,0,.28)", aspectRatio: st.style === "plain" ? "auto" : st.style === "card" ? "1 / 1.12" : "1 / 1" }, shape) },
-          src ? h("img", { src, draggable: false, onLoad: e => { const t = e.currentTarget, a = t.naturalHeight / t.naturalWidth; if (st.style === "plain" && a && Math.abs(a - (st.ar || 0)) > .01) patch(st.id, { ar: a }); }, style: { display: "block", width: "100%", height: st.style === "plain" ? "auto" : "100%", objectFit: "cover", pointerEvents: "none" } })
+          src ? h("img", { src, draggable: false, onLoad: e => { const t = e.currentTarget, a = t.naturalHeight / t.naturalWidth; if (st.style === "plain" && a && Math.abs(a - (st.ar || 0)) > .01) patch(st.id, { ar: a }); }, style: Object.assign({ display: "block", width: "100%", height: st.style === "plain" ? "auto" : "100%", objectFit: "cover", pointerEvents: "none" }, st.style === "plain" ? {} : (() => { const ox = st.ox == null ? 50 : st.ox * 100, oy = st.oy == null ? 50 : st.oy * 100; return { objectPosition: ox + "% " + oy + "%", transform: "scale(" + (st.z || 1) + ")", transformOrigin: ox + "% " + oy + "%" }; })()) })
             : h("div", { style: { width: "100%", aspectRatio: "1 / 1", display: "flex", alignItems: "center", justifyContent: "center", background: "#ddd", color: "#555", fontSize: ".3em" } }, (p.name || "?").slice(0, 1))));
     };
 
@@ -979,6 +999,7 @@
               selSt.crop && selSt.crop < 1 ? h("label", { "data-wk": "camcrop", style: { display: "flex", alignItems: "center", gap: 6, color: "#fff", fontSize: FS(11.5), padding: "0 6px", width: "100%" } }, "露多少",
                 h("input", { type: "range", min: 25, max: 95, step: 1, value: Math.round(selSt.crop * 100), onChange: e => patch(selSt.id, { crop: (+e.target.value) / 100 }), style: { flex: 1, accentColor: "#ff8fa8" } })) : null)
             : STYLES.map(([k, zh]) => h(React.Fragment, { key: k }, btn(zh, () => patch(selSt.id, { style: k }), selSt.style === k, "style"))),
+          (selSt.style === "round" || selSt.style === "card" || (selSt.style === "cut" && selSt.crop && selSt.crop < 1)) ? btn(panMode ? "调好了" : "调画面", () => setPanMode(v => !v), panMode, "pan") : null,
           selSt.pid && selSt.pid !== "me" && props.onLook ? btn(talkBusy === selSt.id ? "在想…" : selSt.say ? "换一句" : "TA说一句", () => talk(selSt), !!selSt.say, "talk") : null,
           btn("删掉", () => { setStickers(l => l.filter(s => s.id !== selSt.id)); setSel(null); }, false, "del"))) : null,
       // 底下：磨砂底板（面板开着时整块托起来），快门那一排
