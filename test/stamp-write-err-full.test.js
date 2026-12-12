@@ -21,3 +21,8 @@ assert.strictEqual(hb({ name: "雨夜" }, "R"), false);
 assert.strictEqual(hb({ name: "雨夜", narration: "他把伞往你那边偏了一点" }, "R"), true);
 assert.strictEqual(hb({ name: "雨夜", line: "" }, "SR"), false);
 console.log("ok stamp-has-body");
+assert.strictEqual(hb({ name: "x", sections: [] }, "SSR"), false);
+assert.strictEqual(hb({ name: "x", sections: [{ narr: "他站在门口等了很久很久" }] }, "SSR"), true);
+const st = fs.readFileSync(path.join(__dirname, "../js/stamps.js"), "utf8");
+assert.ok(/C\(\)\.hasBody\(c\.text, c\.rarity\)\) return c; n\+\+; return Object\.assign\(\{\}, c, \{ text: null/.test(st), "旧的空卡打开册子时标成没写好");
+console.log("ok stamp-blank-repair");

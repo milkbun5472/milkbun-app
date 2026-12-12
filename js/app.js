@@ -19984,14 +19984,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const x = arr[i];
         // 撞名了：重写的这张原来那个名字没被别人占，就留着新写的内容、名字照旧；新卡没有旧名字可用，才算没写好
         const old = String(((c.text || {}).name) || "").trim();
-        if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids) && old && !stampNameTaken(char.id, c.id, old, seen, ids)) { seen.push(old); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(Object.assign({}, x, { name: old }), c.rarity) }); }
+        if (x && x.name && window.StampsCore.hasBody(window.StampsCore.cleanText(x, c.rarity), c.rarity) && stampNameTaken(char.id, c.id, x.name, seen, ids) && old && !stampNameTaken(char.id, c.id, old, seen, ids)) { seen.push(old); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(Object.assign({}, x, { name: old }), c.rarity) }); }
         else if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids)) stampSaveCard(c.id, { writing: false, err: "卡名跟前面那张重了，点一下重写" });
-        else if (x && x.name && !window.StampsCore.hasBody(window.StampsCore.cleanText(x, c.rarity), c.rarity)) stampSaveCard(c.id, { writing: false, err: "这一张只写出了卡名，正文是空的（模型这次交回来的很短，多半是线路那头截断了，换条线路或者少几张一起写）。点一下重写" });
+        else if (x && x.name && !window.StampsCore.hasBody(window.StampsCore.cleanText(x, c.rarity), c.rarity)) stampSaveCard(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "这一张只写出了卡名，正文是空的（模型这次交回来的很短，多半是线路那头截断了，换条线路或者少几张一起写）。点一下重写" });
         else if (x && x.name) { seen.push(String(x.name).trim()); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(x, c.rarity) }); }
-        else stampSaveCard(c.id, { writing: false, err: "这一张没写出来：这一批 " + list.length + " 张，模型只交回了 " + arr.filter(y => y && y.name).length + " 张能用的（多半是写到一半断了，或者漏了几张）。点一下重写" });
+        else stampSaveCard(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "这一张没写出来：这一批 " + list.length + " 张，模型只交回了 " + arr.filter(y => y && y.name).length + " 张能用的（多半是写到一半断了，或者漏了几张）。点一下重写" });
       });
       await stampFillShots(char, list.map(c => c.id));
-    } catch (e) { list.forEach(c => stampSaveCard(c.id, { writing: false, err: "没写出来：" + stampErrText(e) })); }
+    } catch (e) { list.forEach(c => stampSaveCard(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "没写出来：" + stampErrText(e) })); }
   };
   const stampWriteSSR = async (char, c) => {
     stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: false, err: "" });

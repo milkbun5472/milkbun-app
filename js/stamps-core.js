@@ -294,6 +294,7 @@
   function hasBody(tx, rarity) {
     if (!tx || typeof tx !== "object") return false;
     const t = v => String(v || "").replace(/\s+/g, "").length >= 8;
+    if (rarity === "SSR") return Array.isArray(tx.sections) && tx.sections.some(x => x && t(typeof x === "string" ? x : JSON.stringify(x)));
     return rarity === "SR" ? (t(tx.open) || t(tx.rest) || t(tx.line)) : (t(tx.narration) || t(tx.thought));
   }
   // 领聊天里那封「今天的信」：一封只能领一次
