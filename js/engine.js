@@ -624,10 +624,17 @@ async function pumpSSE(r, opts, consume, hooks) {
     let silenceTimer;
     let chunk;
     try {
-      chunk = await Promise.race([
-        reader.read(),
-        new Promise((resolve, rej) => { silenceTimer = setTimeout(() => grace != null ? resolve({ done: true, finished: true }) : rej(new Error("__stream_silence__")), grace != null ? grace : (gotBytes > 2048 ? SILENCE_MS : FIRST_SILENCE_MS)); })
-      ]);
+      // 切到别的 App 那段不算静默（她 2026-12-13 群友：跑去站子后台看日志，回来就「静默超过 90 秒」）：手机把这页挂起时字节送不进来，
+      //   等的这一段里页面藏起来过，就再等一轮，真断了下一轮照样会报
+      const readP = reader.read();
+      const waitOnce = () => new Promise((resolve, rej) => { let hid = typeof document !== "undefined" && document.hidden;
+        const onVis = () => { if (document.hidden) hid = true; };
+        if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVis);
+        silenceTimer = setTimeout(() => { if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVis);
+          if (grace != null) resolve({ done: true, finished: true }); else if (hid && Date.now() - t0 <= TOTAL_MS) resolve({ again: true }); else rej(new Error("__stream_silence__")); },
+          grace != null ? grace : (gotBytes > 2048 ? SILENCE_MS : FIRST_SILENCE_MS)); });
+      chunk = await Promise.race([readP, waitOnce()]);
+      while (chunk && chunk.again) { clearTimeout(silenceTimer); chunk = await Promise.race([readP, waitOnce()]); }
     } catch (e) {
       cancelReader();
       if (String(e && e.message).indexOf("__stream_silence__") >= 0) throw new Error("流式回复中途静默超过 " + Math.round((gotBytes > 2048 ? SILENCE_MS : FIRST_SILENCE_MS) / 1000) + " 秒（桥或网关可能断了），已断开——请重试");
@@ -13327,6 +13334,8 @@ if (typeof window !== "undefined") window.probeBiLine = probeBiLine;
 async function runProbeInner(p, ctx, probe) {
   // 等多久、能不能中途掐断：调用方传 probe.timeout / probe.signal，原样交给 callAI——
   //   别在外面拿 Promise.race 自己赛跑（赛输了请求还在后台跑、照样计费）。2026-10-20 收
+  // 写一整篇的（probe.story，别册番外这种）没说等多久就按长文给（她 2026-12-13 群友截图：站子 4 分钟写完 1.1 万字，App 这边 90 秒就判断线）
+  if (probe && probe.story && !probe.timeout) probe = { ...probe, timeout: LONG_WRITE.timeout, stream: probe.stream != null ? probe.stream : LONG_WRITE.stream };
   const _probeWait = { ...(probe && probe.timeout ? { timeout: probe.timeout } : {}), ...(probe && probe.signal ? { signal: probe.signal } : {}), ...(probe && probe.stream ? { stream: true } : {}) };   // stream：写长文那几枪（LONG_WRITE）边写边收
   // ⚠️站的位置（four-surfaces-same-context 里 v55.91 那一条）：
   // 这个开场白把模型放在【分析师的椅子】上——「不要扮演角色对话，冷静推演」。
