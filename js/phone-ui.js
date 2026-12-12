@@ -6527,7 +6527,7 @@ function PhoneCarry({
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, "每间房一部手机，app 还是这些，里面是那间房里的他；跟主聊天那部分开存，互不影响。第一次打开哪个 app 才生成。"),
     h("div", { "data-wk": "phoneroomlist", className: "space-y-1 max-h-72 overflow-y-auto" }, (phoneRooms || []).map(r => { const on = (phoneRoomId || "main") === r.id;
       return h("button", { key: r.id, "data-on": on ? "1" : "0", onClick: () => { onPhoneRoom(r.id); setRoomPick(false); setOpen(null); }, className: "w-full text-left py-2.5 active:opacity-60", style: { display: "block", borderBottom: "1px solid " + t.line } },
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: on ? t.ink : t.sub, fontWeight: on ? 700 : 400 } }, (on ? "● " : "") + PTX(r.name)),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: on ? t.ink : t.sub, fontWeight: on ? 700 : 400 } }, on ? "● " : null, PTX(r.name)),   // 译文那一份是元素，不能拿字符串拼（拼了显示成 [object Object]）
         r.scenario ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, PTX(r.scenario)) : null); }))),
   pick && h(Sheet, {
     onClose: () => setPick(false)
