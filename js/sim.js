@@ -158,7 +158,7 @@
   const pageStyle = { background: P.bg + " " , backgroundImage: grainBg, color: P.ink };
 
   function NewGame({ chars, onStart, busy, props }) {
-    const [ids, setIds] = useState([]), [world, setWorld] = useState(""), [unit, setUnit] = useState("年"), [turns, setTurns] = useState(16);
+    const [ids, setIds] = useState([]), [world, setWorld] = useState(""), [unit, setUnit] = useState("年"), [turns, setTurns] = useState(16), [wantUI, setWantUI] = useState(false);
     const tog = id => setIds(l => l.indexOf(id) >= 0 ? l.filter(x => x !== id) : l.concat([id]));
     const GENRES = ["修仙", "宫斗", "末世求生", "民国", "江湖", "校园", "经营一家店", "西幻"];
     const UNIT_SUB = { 年: "适合过完一生、看谁走到最后", 季: "适合一两年里的起落", 月: "适合一段很紧的日子" };
@@ -182,7 +182,12 @@
           h("span", { style: { fontFamily: SERIF, fontSize: fs(24), color: P.red } }, turns, h("span", { style: { fontSize: fs(13), color: P.sub, marginLeft: 4 } }, "段"))),
         h("input", { type: "range", min: 4, max: 60, step: 1, value: turns, onChange: e => setTurns(clampTurns(e.target.value)), style: { width: "100%", accentColor: P.red, marginTop: 6 } }),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, lineHeight: 1.55 } }, "开局一次、每段一次、收尾一次，大约 " + (turns + 2) + " 次调用。中途有人没了、大局定了，会提前收尾。")),
-      mainBtn(busy ? "在铺开这个世界" : "开 局", () => { if (!ids.length) return window.toast && toast("先挑谁在里面"); if (!S(world)) return window.toast && toast("先写这是什么世界"); onStart({ ids, world: S(world), unit, maxTurns: clampTurns(turns) }); }, !!busy, "simgo", "open", busy),
+      // 专属界面不强制（她 2026-12-13「不是强制要新写界面的吧」）：默认不写，用内置那套；打开才在开局后多写一页，进了一局也能随时点「生成界面」
+      h("button", { "data-wk": "simwantui", "data-on": wantUI ? "1" : "0", onClick: () => setWantUI(v => !v), className: "w-full text-left active:opacity-80", style: { display: "flex", alignItems: "center", gap: 12, marginTop: 16, padding: "12px 14px", borderRadius: 14, background: P.paper, border: "1px solid " + (wantUI ? P.gold : P.line) } },
+        h("span", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(14.5), color: P.ink } }, "让模型照这个世界写一套专属界面"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 3, lineHeight: 1.55 } }, "开局后多花一次调用、多等一会儿；不开就用内置的界面，进了一局以后想要也能再点「生成界面」。")),
+        h("span", { style: { width: 42, height: 24, borderRadius: 999, background: wantUI ? P.red : "rgba(43,38,32,.18)", position: "relative", flexShrink: 0, transition: "background .2s" } }, h("span", { style: { position: "absolute", top: 3, left: wantUI ? 21 : 3, width: 18, height: 18, borderRadius: 999, background: "#fff", transition: "left .2s" } }))),
+      mainBtn(busy ? "在铺开这个世界" : "开 局", () => { if (!ids.length) return window.toast && toast("先挑谁在里面"); if (!S(world)) return window.toast && toast("先写这是什么世界"); onStart({ ids, world: S(world), unit, maxTurns: clampTurns(turns), wantUI }); }, !!busy, "simgo", "open", busy),
       busy ? h("div", { style: { marginTop: 8, textAlign: "center", fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog } }, "身份、数值、每个人的心事、三十来张事件牌一起备，要一两分钟") : null);
   }
 
@@ -413,7 +418,7 @@
       } catch (e) { patchOne(g.id, () => ({ uiErr: String(e && e.message || e).slice(0, 120) })); setErr("界面没生成：" + String(e && e.message || e).slice(0, 100)); }
       finally { setBusy(""); }
     };
-    useEffect(() => { if (!g.ui && !g.uiTried && props.genUI) { patchOne(g.id, () => ({ uiTried: true })); genUI(); } }, []);
+    useEffect(() => { if (g.wantUI && !g.ui && !g.uiTried && props.genUI) { patchOne(g.id, () => ({ uiTried: true })); genUI(); } }, []);
     const uiFail = msg => { patchOne(g.id, () => ({ uiMode: "builtin", uiErr: msg })); window.toast && toast("生成的界面没画出来，先用内置的：" + String(msg).slice(0, 40)); };
     const onAct = (k, a) => {
       if (k === "choose") { applyChoice(g, Number(a[0]) || 0); return; }
@@ -580,7 +585,7 @@
     const back = () => { if (view !== "shelf") { setView("shelf"); setOpenId(""); } else props.onBack && props.onBack(); };
     const start = async cfg => {
       if (busy) return; setBusy(true);
-      const g0 = { id: uid(), ts: Date.now(), world: cfg.world, unit: cfg.unit, maxTurns: cfg.maxTurns, charIds: cfg.ids, turn: 0, segs: [], used: [] };
+      const g0 = { id: uid(), ts: Date.now(), world: cfg.world, unit: cfg.unit, maxTurns: cfg.maxTurns, charIds: cfg.ids, turn: 0, segs: [], used: [], wantUI: !!cfg.wantUI };
       try {
         const d = await props.gen("open", g0, ctx => openInstruction(g0, ctx), SCHEMA_OPEN);
         if (!d || !Array.isArray(d.people)) throw new Error("这个世界没搭起来，再点一次试试");

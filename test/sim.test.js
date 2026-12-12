@@ -60,3 +60,4 @@ console.log("sim scene ok");
   assert.ok(/genUI: \(g, instruction\) =>/.test(app) && /logLabel: "模拟器·界面"/.test(app) && /\.\.\.LONG_WRITE, logLabel: "模拟器·界面"/.test(app), "界面走长文，不写 maxTokens");
 }
 console.log("sim ui ok");
+assert.ok(/g\.wantUI && !g\.ui && !g\.uiTried/.test(src("js/sim.js")) && /"data-wk": "simwantui"/.test(src("js/sim.js")), "专属界面不强制，开局时自己选"); console.log("sim optional ui ok");
