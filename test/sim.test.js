@@ -48,3 +48,15 @@ console.log("sim ok");
   assert.ok(/drawScene: async g =>/.test(src("js/app.js")) && /画面里不要有人物/.test(src("js/app.js")), "画这一幕只画场景");
 }
 console.log("sim scene ok");
+// 模型写的界面（她 2026-12-13「写了 prompt 让模型生成这种界面」）：开局后写一整页，往后只递数据；隔离小窗、只能调固定动作；出错退回内置
+{
+  const s = src("js/sim.js"), app = src("js/app.js");
+  const ins = K.uiInstruction({ world: "修仙", title: "青崖", me: { role: "弟子" }, people: [{ name: "甲" }] }, { userName: "小U" });
+  assert.ok(/render\(data\)/.test(ins) && /choose\(/.test(ins) && /不引用任何外部图片、字体、脚本或网址/.test(ins) && /textContent/.test(ins), "界面说明：render、动作、不外链、转义");
+  assert.ok(/sandbox: "allow-scripts"/.test(s) && !/allow-same-origin/.test(s), "小窗隔离，不同源");
+  assert.ok(/e\.source !== f\.contentWindow/.test(s), "只认自己那个小窗的消息");
+  assert.ok(/failRef\.current\("界面十几秒没画出来"\)/.test(s) && /uiMode: "builtin", uiErr: msg/.test(s), "画不出来退回内置");
+  assert.strictEqual(K.pickHtml("说明```html\n<!doctype html><html><body><div>x</div></body></html>\n```"), "<!doctype html><html><body><div>x</div></body></html>");
+  assert.ok(/genUI: \(g, instruction\) =>/.test(app) && /logLabel: "模拟器·界面"/.test(app) && /\.\.\.LONG_WRITE, logLabel: "模拟器·界面"/.test(app), "界面走长文，不写 maxTokens");
+}
+console.log("sim ui ok");

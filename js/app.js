@@ -41991,6 +41991,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         { prose: true, story: true, noBi: true, tag: "sim", logLabel: "模拟器·" + (kind === "open" ? "开局" : kind === "end" ? "收尾" : "一段"), schemaHint,
           instruction: "【这一局里的人】（照他们本人的人设，落进这个世界）\n" + castLines + "\n\n" + ins });
     },
+    // 这一局专属的界面（她 2026-12-13「写了 prompt 让模型生成这种界面」）：交的是一整页 HTML，不走 JSON，所以直接 callAI；写长的按长文等
+    genUI: (g, instruction) => {
+      const lead = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)[0];
+      const api = lead ? (offlineApiFor(lead.id) || apiFor(lead.id)) : null;
+      if (!api) return Promise.reject(new Error("这一局里的人找不到了"));
+      return callAI(api, "你是一个手机游戏的前端设计师，照要求交出一整份能直接运行的 HTML。", [{ role: "user", content: instruction({ userName: userName(profile) }) }], { ...LONG_WRITE, logLabel: "模拟器·界面", tag: "sim" });
+    },
     // 「画这一幕」：只画场景、不画人（立绘叠在上面），走主用的生图站
     drawScene: async g => {
       if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");

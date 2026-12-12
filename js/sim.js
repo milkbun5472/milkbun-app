@@ -229,6 +229,96 @@
   };
   const icon = (d, c) => h("svg", { viewBox: "0 0 24 24", width: 20, height: 20, fill: "none", stroke: c || "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d }));
 
+  // ── 模型自己写的界面（她 2026-12-13「我是想要写了 prompt 让模型生成这种界面」）──
+  //   开局以后让模型照这个世界写一整页界面（HTML＋CSS＋一点脚本），存在这一局里；往后每段只把新数据递进去，界面自己重画，不另调用。
+  //   界面关在一个隔离的小窗里（sandbox，只开脚本，不同源）：碰不到存档、钥匙、别的页面，只能用下面这几个动作跟模拟器传话，
+  //   真正存档、调模型的还是这边的代码。画不出来、报错、按钮没接上——自动退回内置界面，右上角也永远能换回去
+  const UI_ACTIONS = "choose(选项序号 0/1/2)、plan(字段对象：self 自己做什么／give 送东西托人／stir 往世界丢一件事，传哪个改哪个)、meet(人名, 想说的话)、place(地名)、draw()、go()、open(页名：scene 对话／plan 行事簿／diary 日记／news 小报／rel 关系图／who 人物／map 地图／end 结局)、finish()";
+  function uiInstruction(g, ctx) {
+    const u = ctx.userName || "她";
+    return "给一个手机上的文字模拟游戏写一整页界面。这一局的世界是：" + g.world + "（这一局叫「" + (g.title || "") + "」，" + u + "在里面是" + S(g.me && g.me.role) + "，同在这个世界的有 " + (g.people || []).map(p => p.name + (p.role ? "（" + p.role + "）" : "")).join("、") + "）。\n\n"
+      + "【风格】照这个世界来定：配色、字体感、装饰、布局都要一眼看出是这个世界的游戏界面，像一款精心做过美术的手游主界面。用纯 CSS 画装饰（渐变、边框、阴影、纹理、形状），不引用任何外部图片、字体、脚本或网址。\n"
+      + "【尺寸】竖屏手机，宽 360～430px，整页铺满（html、body 高 100%），四周留出安全区：顶部至少 env(safe-area-inset-top)+12px，底部至少 env(safe-area-inset-bottom)+12px。页面本身可以上下滚，横向不许超出。字号不小于 12px。\n"
+      + "【数据】页面加载时 window.SIM 已经在了。你必须定义一个全局函数 render(data)，每次数据变了都会被调用一次，界面要完全照 data 重画（第一次也是它画的）。data 的样子：\n"
+      + "{ title, world, unit(年/季/月), turn(已经过了几段), maxTurns, done(收尾了), atEnd(该收尾了), busy(正在写：\"turn\"/\"end\"/\"\"), error,\n"
+      + "  me:{name, role, desc, avatar}, stats:[{name, v, max, end(归零就结束), delta(上一段变了多少)}],\n"
+      + "  people:[{name, role, goal, fear, status, tags:[印象词], affection(0-100 好感), avatar, portrait}],\n"
+      + "  places:[地名], agenda:[这一段的安排], plan:{self, give, stir, meet:[{name,text}], events:[抽到的事件名]}, deckLeft(事件牌还剩几张),\n"
+      + "  scene:{place, who(对话的角色), lines:[{who,text}], choices:[选项文字], chosen(选了第几个，没选是 null), reply:[{who,text}]} 或 null,\n"
+      + "  last:{gist, diary, story, news:[{t,b}], results:[{act,res}], happen:[{who,did}]} 或 null }\n"
+      + "avatar、portrait 是图片地址，可能是空字符串（空的话画一个带名字头一个字的圆）。\n"
+      + "【按钮】界面上要有按钮让" + u + "玩，按钮只调用 SIM 上的这几个函数：" + UI_ACTIONS + "。至少要有：看这一段的对话并选选项（scene 有 choices 且 chosen 为 null 时直接把选项做成按钮调 choose）、排这一段的事（输入框＋按钮调 plan／meet／place，或者 open('plan')）、抽事件牌、过这一段（go，busy 时按钮变成等待的样子并禁用）、去看日记／小报／关系图／人物（open）；atEnd 时显示收尾按钮调 finish，done 时显示看结局 open('end')。error 不为空时在显眼处显示出来。\n"
+      + "【主界面要摆出来的】" + u + "的头像身份、几项数值（带条和 delta）、现在第几段、人物和好感、这一段的安排或" + u + "排了的事、今日事件（scene 的第一句或 last.gist）。\n"
+      + "【写法】所有文字用 textContent 或自己转义后再放进页面，别直接拼 innerHTML 里的数据。脚本只写原生 JS，不要模块、不要框架。整页控制在两万字符以内。\n"
+      + "【交出来】只交一整份 HTML（从 <!doctype html> 到 </html>），前后不要任何说明，不要用代码块包起来。";
+  }
+  // 递进小窗的那份数据：只给界面要用的，图换成 data: 地址（隔离的小窗读不到这边的 blob 地址）
+  const _dataUrlCache = {};
+  async function asDataUrl(src) {
+    if (!src) return "";
+    if (/^data:/.test(src)) return src;
+    if (_dataUrlCache[src]) return _dataUrlCache[src];
+    try { const b = await (await fetch(src)).blob(); const u = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result || "")); fr.onerror = () => r(""); fr.readAsDataURL(b); }); _dataUrlCache[src] = u; return u; } catch (e) { return ""; }
+  }
+  async function uiData(g, props, plan, busy, err, userName) {
+    const last = (g.segs || [])[(g.segs || []).length - 1] || null, sc = g.scene;
+    const pics = {}; for (const p of (g.people || [])) { pics[p.name] = { a: await asDataUrl(avatarOf(props, p.name)), p: await asDataUrl(portraitOf(props, p.name)) }; }
+    const chosen = sc && sc.chosen != null ? (sc.choices || [])[sc.chosen] : null;
+    return { title: g.title || "", world: g.world || "", unit: unitZh(g), turn: g.turn || 0, maxTurns: g.maxTurns, done: !!g.end, atEnd: !g.end && ((g.turn || 0) >= g.maxTurns || !!g.over || !!deadBy(g.stats)), busy: busy || "", error: err || "",
+      me: { name: userName || "我", role: S(g.me && g.me.role), desc: S(g.me && g.me.desc), avatar: await asDataUrl(props.meAvatar) },
+      stats: (g.stats || []).map(s => { const dd = last && (last.delta || []).find(x => x.k === s.k); return { name: s.name, v: s.v, max: s.max, end: !!s.end, delta: dd ? dd.d : 0 }; }),
+      people: (g.people || []).map(p => ({ name: p.name, role: p.role, goal: p.goal, fear: p.fear, status: p.status, tags: p.tags || [], affection: pct((relWithMe(g, p.name) || {}).v), avatar: pics[p.name].a, portrait: pics[p.name].p })),
+      places: g.places || [], agenda: g.agenda || [], plan: { self: plan.self || "", give: plan.give || "", stir: plan.stir || "", meet: plan.meet || [], events: (plan.events || []).map(i => (g.deck[i] || {}).t).filter(Boolean) },
+      deckLeft: Math.max(0, (g.deck || []).length - (g.used || []).length - (plan.events || []).length),
+      scene: sc ? { place: S(sc.place), who: S(sc.who), lines: (sc.lines || []).map(l => ({ who: S(l.who), text: S(l.text) })), choices: (sc.choices || []).map(c => S(c.text)), chosen: sc.chosen != null ? sc.chosen : null, reply: chosen ? (chosen.reply || []).map(l => ({ who: S(l.who), text: S(l.text) })) : [] } : null,
+      last: last ? { gist: last.gist, diary: last.diary || "", story: last.story, news: last.news || [], results: last.results || [], happen: last.happen || [] } : null };
+  }
+  const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;"
+    + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
+    + "window.addEventListener('error',function(e){P('error',[String(e.message||e)])});"
+    + "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;window.SIM.data=d.data;try{if(typeof window.render!=='function')throw new Error('没有 render(data)');window.render(d.data);if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}});"
+    + "P('ready')})();<\/script>";
+  function pickHtml(raw) {
+    let t = String(raw || "");
+    const fence = t.match(/```(?:html)?\s*([\s\S]*?)```/i); if (fence && /<html|<body|<div/i.test(fence[1])) t = fence[1];
+    const a = t.search(/<!doctype html|<html/i); if (a > 0) t = t.slice(a);
+    const b = t.toLowerCase().lastIndexOf("</html>"); if (b > 0) t = t.slice(0, b + 7);
+    return /<(html|body|div)/i.test(t) ? t : "";
+  }
+  function withBridge(html) {
+    return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + BRIDGE) : BRIDGE + html;
+  }
+  function GenView({ g, props, plan, busy, err, userName, onAct, onFail }) {
+    const ref = React.useRef(null), okRef = React.useRef(false), readyRef = React.useRef(false);
+    // 监听只挂一次，动作一律走最新那一份（不然拿到的是第一次画时的 busy、plan）
+    const actRef = React.useRef(onAct), failRef = React.useRef(onFail); actRef.current = onAct; failRef.current = onFail;
+    const cur = React.useRef(null); cur.current = { g, plan, busy, err };
+    const push = async () => { const f = ref.current; if (!f || !f.contentWindow || !readyRef.current) return; const c = cur.current; try { f.contentWindow.postMessage({ __simData: 1, data: await uiData(c.g, props, c.plan, c.busy, c.err, userName) }, "*"); } catch (e) {} };
+    useEffect(() => {
+      const on = e => {
+        const f = ref.current; if (!f || e.source !== f.contentWindow) return;
+        const d = e.data || {}; if (!d.__sim) return;
+        if (d.type === "ready") { readyRef.current = true; push(); }
+        else if (d.type === "rendered") okRef.current = true;
+        else if (d.type === "error") { if (!okRef.current) failRef.current(String((d.args || [])[0] || "界面出错了")); }
+        else if (d.type === "act") actRef.current(String((d.args || [])[0] || ""), (d.args || []).slice(1));
+      };
+      window.addEventListener("message", on);
+      const tm = setTimeout(() => { if (!okRef.current) failRef.current("界面十几秒没画出来"); }, 15000);
+      return () => { window.removeEventListener("message", on); clearTimeout(tm); };
+    }, [g.ui]);
+    useEffect(() => { push(); }, [g, plan, busy, err]);
+    return h("iframe", { ref, "data-wk": "simgenui", title: g.title || "模拟器", sandbox: "allow-scripts", srcDoc: withBridge(g.ui || ""), style: { position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", background: "transparent" } });
+  }
+
+  // 选一个选项（对话页和模型写的界面共用）：好感当场加减，选了什么记下来给下一段
+  function applyChoice(g, k) {
+    const sc = g.scene || {}, c = (sc.choices || [])[k], lead = S(sc.who);
+    if (!c || sc.chosen != null) return false;
+    patchOne(g.id, x => ({ scene: Object.assign({}, x.scene, { chosen: k }), rels: applyRels(x.rels, lead ? [{ a: ME, b: lead, d: Number(c.d) || 0, note: S(c.text).slice(0, 18) }] : []),
+      lastChoice: { who: lead, text: S(c.text), reply: (c.reply || []).map(r => S(r.text)).join(" ").slice(0, 160) } }));
+    return true;
+  }
   // 那场对话：立绘、名字牌、点一下往下走；走完给三个选项，选了以后对方接几句，好感当场加减（不调用）
   function SceneView({ g, props, userName, onClose }) {
     const sc = g.scene || {}, lines = Array.isArray(sc.lines) ? sc.lines : [], choices = Array.isArray(sc.choices) ? sc.choices : [];
@@ -239,12 +329,7 @@
     const cur = i < lines.length ? lines[i] : chosen ? reply[Math.min(ri, reply.length - 1)] : lines[lines.length - 1] || null;
     const who = S(cur && cur.who), narr = !who || who === "旁白";
     const lead = S(sc.who);
-    const pick = k => {
-      const c = choices[k]; if (!c || sc.chosen != null) return;
-      patchOne(g.id, x => ({ scene: Object.assign({}, x.scene, { chosen: k }), rels: applyRels(x.rels, lead ? [{ a: ME, b: lead, d: Number(c.d) || 0, note: S(c.text).slice(0, 18) }] : []),
-        lastChoice: { who: lead, text: S(c.text), reply: (c.reply || []).map(r => S(r.text)).join(" ").slice(0, 160) } }));
-      setRi(0);
-    };
+    const pick = k => { if (applyChoice(g, k)) setRi(0); };
     const next = () => { if (i < lines.length) setI(i + 1); else if (chosen && ri < reply.length - 1) setRi(ri + 1); };
     const atChoices = i >= lines.length && !chosen;
     const ended = chosen && ri >= reply.length - 1;
@@ -317,6 +402,29 @@
     const meetOf = name => (plan.meet || []).find(m => m.name === name);
     const togMeet = name => setP({ meet: meetOf(name) ? plan.meet.filter(m => m.name !== name) : (plan.meet || []).concat([{ name, text: "" }]) });
     const del = () => { const ok = () => { save(load().filter(x => x.id !== g.id)); onBack(); }; if (typeof requestAppConfirm === "function") requestAppConfirm("删掉这一局？", "这一局的经过、小报和结局都会删掉，删了找不回来。", ok, "删掉"); else ok(); };
+    // 模型写的界面：开局以后自动写一次；写不出来、画不出来就退回内置，她也能随时换回去或者换一套
+    const uiOn = !!g.ui && g.uiMode !== "builtin";
+    const genUI = async () => {
+      if (busy || !props.genUI) return; setBusy("ui"); setErr("");
+      try {
+        const html = pickHtml(await props.genUI(g, ctx => uiInstruction(g, ctx)));
+        if (!html) throw new Error("没写出一整页界面，再试一次");
+        patchOne(g.id, () => ({ ui: html, uiMode: "gen", uiErr: "" }));
+      } catch (e) { patchOne(g.id, () => ({ uiErr: String(e && e.message || e).slice(0, 120) })); setErr("界面没生成：" + String(e && e.message || e).slice(0, 100)); }
+      finally { setBusy(""); }
+    };
+    useEffect(() => { if (!g.ui && !g.uiTried && props.genUI) { patchOne(g.id, () => ({ uiTried: true })); genUI(); } }, []);
+    const uiFail = msg => { patchOne(g.id, () => ({ uiMode: "builtin", uiErr: msg })); window.toast && toast("生成的界面没画出来，先用内置的：" + String(msg).slice(0, 40)); };
+    const onAct = (k, a) => {
+      if (k === "choose") { applyChoice(g, Number(a[0]) || 0); return; }
+      if (k === "plan") { const o = a[0] && typeof a[0] === "object" ? a[0] : {}; const pp = {}; ["self", "give", "stir"].forEach(f => { if (typeof o[f] === "string") pp[f] = o[f].slice(0, 400); }); setP(pp); return; }
+      if (k === "meet") { const name = S(a[0]), text = String(a[1] == null ? "" : a[1]).slice(0, 400); if (!(g.people || []).some(p => p.name === name)) return; setP({ meet: (plan.meet || []).filter(m => m.name !== name).concat(text || !meetOf(name) ? [{ name, text }] : []) }); return; }
+      if (k === "place") { const pl = S(a[0]); if (!pl) return; const has = S(plan.self).indexOf("去" + pl) >= 0; setP({ self: has ? S(plan.self).replace("去" + pl, "").replace(/^[，、\s]+|[，、\s]+$/g, "") : (S(plan.self) ? S(plan.self) + "，" : "") + "去" + pl }); return; }
+      if (k === "draw") { draw(); return; }
+      if (k === "go") { if (!done && !atEnd) go(); return; }
+      if (k === "finish") { if (atEnd) finish(); return; }
+      if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (g.scene) setSceneOpen(true); } else if (["plan", "diary", "news", "rel", "who", "map"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
+    };
     const planned = [S(plan.self)].concat((plan.meet || []).map(m => "找" + m.name)).concat(S(plan.give) ? ["送东西／托人"] : []).concat(S(plan.stir) ? ["丢一件事"] : []).concat((plan.events || []).map(i => (g.deck[i] || {}).t)).filter(Boolean);
 
     // ── 顶上状态栏 ──
@@ -328,6 +436,7 @@
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), color: P.fog, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, g.me ? S(g.me.role) : ""))),
       h("div", { "data-wk": "simstats", style: { flex: 1, minWidth: 0, display: "flex", gap: 4, overflowX: "auto", padding: "3px 6px", borderRadius: 999, background: "rgba(255,255,255,.85)" } }, (g.stats || []).map(s => h("div", { key: s.k, "data-wk": "simstat", style: { flexShrink: 0, textAlign: "center", padding: "0 5px" } },
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(9.5), color: s.end ? P.red : P.fog, whiteSpace: "nowrap" } }, s.name), h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: s.end && s.v <= s.max * .2 ? P.red : P.ink, lineHeight: 1.1 } }, s.v)))),
+      props.genUI ? h("button", { "data-wk": "simuitoggle", "data-part": g.ui ? "gen" : "make", onClick: () => g.ui ? patchOne(g.id, () => ({ uiMode: "gen", uiErr: "" })) : genUI(), disabled: !!busy, style: { flexShrink: 0, padding: "6px 8px", borderRadius: 12, background: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: fs(10.5), color: P.sub, lineHeight: 1.2, width: 40, whiteSpace: "normal" } }, busy === "ui" ? "在写…" : g.ui ? "专属界面" : "生成界面") : null,
       h("div", { style: { flexShrink: 0, textAlign: "center", padding: "4px 9px", borderRadius: 12, background: "rgba(255,255,255,.85)" } },
         h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.ink, lineHeight: 1.2 } }, done ? "终" : turnNow ? "第" + cnNum(turnNow) + unitZh(g) : "开局"),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(9.5), color: P.fog } }, "共 " + g.maxTurns)));
@@ -453,7 +562,13 @@
       h("button", { "data-wk": "simdel", onClick: del, style: { display: "block", margin: "28px auto 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "删掉这一局")));
 
     return h("div", { "data-wk": "simpage", "data-part": "game", className: "h-full flex flex-col", style: { position: "relative", background: "linear-gradient(180deg,#f7e8e8,#efe2d6)", color: P.ink } }, STYLE_TAG,
-      hud, stage, footer, sheetEl,
+      uiOn ? h("div", { style: { position: "absolute", inset: 0 } },
+          h(GenView, { key: g.ui.length, g, props, plan, busy, err, userName, onAct, onFail: uiFail }),
+          h("div", { "data-wk": "simuibar", style: { position: "absolute", right: 8, bottom: "calc(env(safe-area-inset-bottom) + 6px)", display: "flex", gap: 6, zIndex: 5, opacity: .85 } },
+            h("button", { "data-wk": "simuibtn", "data-part": "builtin", onClick: () => patchOne(g.id, () => ({ uiMode: "builtin" })), style: { padding: "4px 9px", borderRadius: 999, background: "rgba(30,26,22,.55)", color: "#fff", fontFamily: F_BODY, fontSize: fs(10.5) } }, "内置界面"),
+            h("button", { "data-wk": "simuibtn", "data-part": "regen", onClick: genUI, disabled: !!busy, style: { padding: "4px 9px", borderRadius: 999, background: "rgba(30,26,22,.55)", color: "#fff", fontFamily: F_BODY, fontSize: fs(10.5) } }, busy === "ui" ? "在写…" : "换一套"),
+            h("button", { "data-wk": "simuibtn", "data-part": "back", onClick: onBack, style: { padding: "4px 9px", borderRadius: 999, background: "rgba(30,26,22,.55)", color: "#fff", fontFamily: F_BODY, fontSize: fs(10.5) } }, "退出")))
+      : h(React.Fragment, null, hud, stage, footer), sheetEl,
       sceneOpen && g.scene ? h(SceneView, { g, props, userName, onClose: () => setSceneOpen(false) }) : null);
   }
 
@@ -508,5 +623,5 @@
             x.end ? h("span", { style: { position: "absolute", right: 12, top: 10, transform: "rotate(-12deg)", border: "1.5px solid " + P.red, color: P.red, borderRadius: 6, padding: "1px 6px", fontFamily: SERIF, fontSize: fs(12), letterSpacing: ".1em" } }, "终") : null); })));
   }
   window.SimApp = Sim;
-  window.SimKit = { load, save, patchOne, applyRels, applyStats, drawEvent, deadBy, openInstruction, turnInstruction, endInstruction, SCHEMA_OPEN, SCHEMA_TURN, SCHEMA_END };
+  window.SimKit = { uiInstruction, pickHtml, withBridge, load, save, patchOne, applyRels, applyStats, drawEvent, deadBy, openInstruction, turnInstruction, endInstruction, SCHEMA_OPEN, SCHEMA_TURN, SCHEMA_END };
 })();
