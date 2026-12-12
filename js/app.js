@@ -28039,7 +28039,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 上一轮那份：号码/账号/住址/忌口这些身份项要沿用，不能每刷一次换一个人
       const known = ((phonesRef.current || {})[char.id] || {})[key];
       const spec = phoneRemarkSpec(char, key, phoneProbeSpec(key, char, relatedNames(char), key === "wechat" ? phoneWechatDigest(char) : "", avoid, known, phoneMoneyFor(char), weekly, phoneBondBlock(char), phoneLangRef.current));
-      let d = await runProbe(bgActive, phoneCtx(char), Object.assign({ logFrom: "查手机" }, phoneBi(char, spec)));
+      // 相册对号（群友 2026-12-12）：他在聊天里真发过的照片编好号交给模型，写到哪一张就带上编号，那一格直接用聊天里那张原图
+      const _chatPh = key === "album" ? phoneChatPhotos(char.id).slice(0, 12).map((x, i) => ({ ...x, code: "C" + (i + 1) })) : [];
+      const _spec = _chatPh.length ? { ...spec, instruction: spec.instruction + "\n\n【他在聊天里真发过的照片】下面这几张已经真的拍了、发给过她；相册里要是有其中哪一张，那一格照它写，并在 fromChat 填它的编号，没有就不填：\n" + _chatPh.map(x => x.code + "：" + (x.desc || "（没写画面）")).join("\n"),
+        schemaHint: String(spec.schemaHint || "").replace('\"thought\":', '\"fromChat\":\"对上的聊天照片编号，没有就不写\",\"thought\":') } : spec;
+      let d = await runProbe(bgActive, phoneCtx(char), Object.assign({ logFrom: "查手机" }, phoneBi(char, _spec)));
+      if (_chatPh.length && d && Array.isArray(d.items)) d = { ...d, items: d.items.map(x => { if (!x || typeof x !== "object") return x; const m = _chatPh.find(c => c.code === String(x.fromChat || "").trim()); const { fromChat, ...rest } = x; return m ? { ...rest, imageRef: m.ref } : rest; }) };
       // ⚠️模型会把 schemaHint 里的占位说明原样抄回来当数据（她 2026-09-01：想吃清单
       // 刷完「什么时候会想起它」那句变成了灰的——那不是空，是占位词被逐字照抄，
       // 还把上一轮真写的那句盖掉了）。凡是跟这个 app 自己 schemaHint 里某条字符串
@@ -31180,6 +31185,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   所以按钮也只给收着的那几张（二十五张都配一个按钮＝劝人烧额度）。
   // ⚠️重画时沿用同一个 img_ 键：换个新键的话旧那张 blob 谁也删不掉，一路攒在保险箱里。
   // override：她在「改画面描述再画」里亲手写的画面，有就照它画
+  // 他在聊天里真发过的照片（群友 2026-12-12「相册里写的是聊天发过的那张，点生成又画成另一张」）：
+  //   查手机相册拿来对号（生成时编号交给模型）和手动换图都用这一份。只认存进保险箱的那种（iv_／data:），最近 24 张
+  const phoneChatPhotos = charId => (chatsRef.current[charId] || []).filter(m => m && !m.recalled && m.role === "assistant" && (m.kind === "selfie" || m.kind === "photo") && /^(iv_|data:)/.test(String(m.imageRef || "")))
+    .slice(-24).map(m => ({ ref: m.imageRef, desc: String(m.desc || m.content || "").replace(/^\[[^\]]*\]\s*/, "").slice(0, 80), ts: m.ts || 0 })).reverse();
+  // 相册这一张换成指定的图：跟「把这张画出来」写同一个地方（x_phoneKeep 里那一张的 imageRef），没收着的顺手收进去
+  const setKeptPhotoImage = async (char, photo, key, ref) => {
+    if (!char || !photo || !key || !ref) return false;
+    const sigOf = (window.PhoneKit && window.PhoneKit.photoSig) || (x => (x && x.id) || "");
+    const _kp = (window.PhoneKit && window.PhoneKit.keptPhotos) || (v => Array.isArray(v) ? v : []);
+    const all = loadJSON("x_phoneKeep", {}) || {}, list = _kp(all[char.id]), prev = list.find(x => sigOf(x) === key);
+    const nl = prev ? list.map(x => sigOf(x) === key ? { ...x, imageRef: ref, imageUrl: "" } : x) : [{ ...photo, imageRef: ref, imageUrl: "", _at: Date.now() }, ...list];
+    saveJSON("x_phoneKeep", { ...all, [char.id]: nl });
+    toast("换好了"); return true;
+  };
   const drawKeptPhoto = async (char, photo, key, override) => {
     if (!char || !photo || !key) return false;
     // ⚠️她 2026-09-10：「收藏的生图生不出来」。原来这一句一律说「去配一下」——
@@ -40604,6 +40623,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     lastAll: phoneLastAll,
     weekAt: phoneWeekAt,
     onDrawPhoto: _v(drawKeptPhoto),
+    onSetPhotoImage: _v(setKeptPhotoImage),
+    chatPhotosFor: phoneChatPhotos,
     // 相册回收站进出（她 2026-09-10）：走现成的 savePhoneApp，
     // ⚠️patched＋noArchive——这是【就地改一条】，不是整份覆盖，不能过累积层、也不该归档。
     onPhotoEdit: _v((char, items) => {
