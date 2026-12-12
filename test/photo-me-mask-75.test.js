@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const app = require("fs").readFileSync(require("path").join(__dirname, "..", "js/app.js"), "utf8");
 test("photoMe / canShootMe 认 who；单聊、线下、群、照相馆都把人带进去", () => {
-  assert.ok(/const meOf = who => !who \? profile : String\(who\)\.indexOf\("g:"\) === 0 \? meOfGroup/.test(app));
+  assert.ok(/const meOf = who => !who \? profile : String\(who\)\.indexOf\("mk:"\) === 0 \? [\s\S]{0,120}: String\(who\)\.indexOf\("g:"\) === 0 \? meOfGroup/.test(app));
   assert.ok(/const photoMe = \(fallbackName, who\) => \{ const P = meOf\(who\);/.test(app));
   assert.ok(/const canShootMe = who => \{ const P = meOf\(who\);/.test(app));
   assert.ok(!/canShootMe\(\)/.test(app), "还有不带人的 canShootMe()");

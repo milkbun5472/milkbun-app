@@ -24,7 +24,7 @@ test("一本账：单聊、群聊、线下、主题都记在 LookHist；挂在 s
   assert.match(ts, /g\.ThemeStudio = \{[^}]*\bhistCount, undoStep, /);   // 前面可以再挂别的（v75.893 加了 CHAT_CSS_MAX）
 });
 
-test("一直点「上一版」就一直往前退；「换回来」能回去；正常改一次清掉换回来", () => {
+test("一直点「上一版」就一直往前退；「换回来」能回去；退回去以后再改，往后那几版也留着（群里 2026-12-09 退到第一版丢了 26 版）", () => {
   const { store, LookHist } = lookEnv();
   const save = (id, css, prevAll) => { const next = { ...prevAll, [id]: { customCSS: css } }; LookHist.noteStore("x_chatSettings", next); store.x_chatSettings = JSON.stringify(next); return next; };
   let s = {};
@@ -39,7 +39,7 @@ test("一直点「上一版」就一直往前退；「换回来」能回去；�
   assert.equal(r.v.customCSS, "B");
   s = { c1: { customCSS: "B" } }; LookHist.noteStore("x_chatSettings", s); store.x_chatSettings = JSON.stringify(s);
   s = save("c1", "D", s);
-  assert.equal(LookHist.count("chat:c1").fwd, 0);
+  assert.equal(LookHist.count("chat:c1").fwd, 1, "C 还在「换回来」那一摞里");
 });
 
 test("设置页一保存把排版铺满默认值、字体两格空，不算一次改动", () => {

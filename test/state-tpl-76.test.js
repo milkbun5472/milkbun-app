@@ -34,7 +34,7 @@ test("接线：设置存得住、每轮要、回来存、卡上用", () => {
   assert.match(app, /stateTpl: typeof cleanStateTpl === "function" \? cleanStateTpl\(s\.stateTpl\) : null/);
   assert.match(app, /stateExtraSpec\(stateTplFor\(settingsFor\(charId\)\)\)/);
   assert.match(app, /st\.extra = pickStateExtra\(_tp, parsed\.extra\)/);
-  assert.match(app, /tpl: roomCard \|\| typeof stateTplFor !== "function" \? null : stateTplFor\(settingsFor\(scc\.id\)\)/);
+  assert.match(app, /tpl: roomCard \|\| typeof stateTplFor !== "function" \? null : \(\(\) => \{ const own = stateTplFor\(settingsFor\(scc\.id\)\);/);
   assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist \}\)/);
   assert.match(comp, /stateTpl: cleanStateTpl\(stateTpl\),/);
 });

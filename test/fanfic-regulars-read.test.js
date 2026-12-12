@@ -11,8 +11,8 @@ test("论坛十个熟面孔在同人文书评区换成读书 id（2026-10-26）"
   assert.doesNotMatch(reg.slice(reg.indexOf("npc_anon_thirdcat")), /read:/);   // 匿名吧那几位不来
   assert.match(app, /ficRegulars: \(\) => \{ const book = forumPublicTies\(\);/);
   assert.match(fic, /onFicImage: props\.onFicImage, ficRegulars: props\.ficRegulars/);
-  assert.match(fic, /props\.ficRegulars \? props\.ficRegulars\(\) : null\)/);
-  assert.match(core, /async function genReviews\(active, fic, tab, worldbook, characters, userName, regs\)/);
+  assert.match(fic, /props\.ficRegulars \? props\.ficRegulars\(\) : null, chapIdx\)/);
+  assert.match(core, /async function genReviews\(active, fic, tab, worldbook, characters, userName, regs, chapIdx\)/);
   assert.match(core, /window\.ShuaKit\.regularsBlock\(regs\.list, regs\.pairs \|\| \[\], regs\.me \|\| "她", "看同人文、写书评",/);
   assert.match(shua, /function regularsBlock\(regs, pairs, me, doing, tail\)/);
 });

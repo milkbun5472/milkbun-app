@@ -129,14 +129,17 @@
     const pr = personsOf(st);
     const who = (p, name, isHer) => p === 1 ? "「我」" : p === 2 ? "「你」" : "「" + (isHer ? "她" : "他／她") + "」或名字" + name;
     // 她不在故事里时（她 2026-12-05「我选的我是第三人称、不在故事里，还是写『你』」）：她那一行人称不作数，叙述里也没有她
-    const herIn = st.withMe !== false, herP = herIn ? pr.me : 0, taP = !herIn && pr.ta === 2 ? 3 : pr.ta;
+    const herIn = st.withMe !== false, herP = herIn ? pr.me : 0;
+    // 执笔的人不在故事里（接力时只执笔，2026-12-08）：TA 那一行人称不作数，叙述里也没有 TA
+    const wIn = st.writerIn !== false, taP = !wIn ? 0 : !herIn && pr.ta === 2 ? 3 : pr.ta;
     const pov = (taP === 1 ? "用你自己（" + w + "）的第一人称" : herP === 1 ? "用" + me + "的第一人称" : "用旁观的叙述")
-      + "：文里" + w + "写作" + who(taP, w, false) + (herIn ? "，" + me + "写作" + who(herP, me, true) : "") + "；人称从头到尾不换"
+      + "：文里" + [wIn ? w + "写作" + who(taP, w, false) : "", herIn ? me + "写作" + who(herP, me, true) : ""].filter(Boolean).join("，") + "；人称从头到尾不换"
       // 「你」只在真选了第二人称的那一边出现。别的情况整篇叙述里没有「你」（人物台词里互相说「你」不算）
       + (taP !== 2 && herP !== 2 ? "。叙述里不用第二人称：不拿「你」去指" + me + "、指读者或任何人，只有人物台词里当面说话才有「你」" : "")
-      + (herIn ? "" : "。" + me + "不在这个故事里，一次都不出场、不被提起；她只是读这篇的人");
+      + (herIn ? "" : "。" + me + "不在这个故事里，一次都不出场、不被提起；她只是读这篇的人")
+      + (wIn ? "" : "。你（" + w + "）这一段只执笔，不在故事里：一次都不出场、不被提起，故事里的人是下面「出场的人」那几位");
     return [
-      "【这是一篇番外】你亲手给" + me + "写一篇番外：不是真发生过的事，是另一种可能里的故事" + (st.withMe !== false ? "，里面有你们俩" : "，这一篇里没有她，她是读者") + "。由你执笔，文字是你的手笔、你的偏好。",
+      "【这是一篇番外】你亲手给" + me + "写一篇番外：不是真发生过的事，是另一种可能里的故事" + (st.writerIn === false ? (st.withMe !== false ? "，里面有她，没有你" : "，里面没有她，也没有你：你是写的人，她是读的人") : st.withMe !== false ? "，里面有你们俩" : "，这一篇里没有她，她是读者") + "。由你执笔，文字是你的手笔、你的偏好。",
       // 站位（她 2026-12-05「番外对话说出来的话有点奇怪」）：runProbe 的 voice 开场白是「你正拿着手机打字、该回两个字就两个字」，
       //   那是聊天的站位；写小说时台词会被带成发消息的腔调。这里把站位说清楚（梗和口头禅她要带：「聊天里的梗口头禅那些可以带」）
       "【这一次是写小说，不是发消息】上面「拿着手机打字」那层是你平时聊天的样子，这一次不适用：你是坐下来写一篇故事的人。故事里的台词，是那个场景里的人当面说出口的话——" +
@@ -171,7 +174,7 @@
       contBlock(st, ctx),
       "【她给的梗和设定（照这个写，设定里写明的规则一律守住）】\n" + S(st.prompt || ((st.seq || 1) > 1 ? "她这一段没给新的梗：顺着前面的故事，自然往下写下一段。" : "没有指定，你自己挑一个你想写给她看的。")),
       st.setting ? "【世界／背景】" + S(st.setting) : "",
-      "【出场的人】" + (st.withMe ? me + "（就是她本人）、" : "") + w + (cast ? "，还有下面这几位（人设整份照着写，别写走样）：\n\n" + cast : ""),
+      "【出场的人】" + [st.withMe ? me + "（就是她本人）" : "", wIn ? w : ""].filter(Boolean).join("、") + (cast ? (st.withMe || wIn ? "，还有" : "") + "下面这几位（人设整份照着写，别写走样）：\n\n" + cast : ""),
       // 她的样子这一块撤掉了（她 2026-12-06「会不会就是因为强调外貌所以更加这样了」）：专门开一格写她长什么样、穿什么、
       //   别借衣着写她，等于每篇都把「她的外貌和衣服」摆到最显眼的地方——加了以后宽大衣服反而一篇不落。外貌只在人设、记忆里自然带着
       ctx.relLines ? "【他们之间是什么关系（关系网里写好的，照这个写）】\n" + ctx.relLines : "",
@@ -218,12 +221,12 @@
   }
 
   // 画封面（她 2026-12-05「封面图可以」）：点了才画、一次生图；存进本机图库 img_biece_…，读的时候走 useIdbImgUrl。
-  //   不锁脸、不画清楚的正脸：封面是这篇的气氛，人可以是背影、侧影、局部
+  //   人可以露正脸（她 2026-12-11「为啥不做正脸照」→「改吧」）：参考照已经带上了，露脸就照参考照锁
   async function drawCover(id, lookOf) {
     if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
     const st = load().find(x => x.id === id); if (!st || !st.body) throw new Error("这篇还没写好");
     const prompt = "一本短篇小说的封面插画，竖版。小说题目「" + (st.title || "") + "」，写的是：" + (st.gist || "") + (st.setting ? "。世界／背景：" + st.setting : "")
-      + "。画这篇故事里最有气氛的一个场景或一样东西，色调和光线照故事的情绪来。人物可以出现，但只画背影、侧影或手这些局部，不画清楚的正脸。画面里不要任何文字、标题、字母、水印。";
+      + "。画这篇故事里最有气氛的一个场景，色调和光线照故事的情绪来。人物正面、侧面、背影都行，照这一幕最好看的构图挑；露脸的人，脸要照参考照画，认得出是同一个人。画面里不要任何文字、标题、字母、水印。";
     // 锁人（群友 2026-12-06「番外封面不锁脸，明明是浅金色头发，一直给生成黑色的，相机自拍都没问题」）：原来一个字没给出场的人长什么样、也不带参考照，
     //   画出来的人是模型随手编的。现在跟相机一样：出场那几位的外貌原文＋参考照一起给，背影侧影的发色发型也照着画
     const look = typeof lookOf === "function" ? (lookOf(st) || {}) : {};
@@ -337,8 +340,11 @@
   function Compose({ t, chars, props, onDone, cont }) {
     const d0 = cont ? {} : (lj(DRAFT, null) || {});
     const contSeq = cont ? Math.max.apply(null, seriesOf(cont).map(x => x.seq || 1)) + 1 : 1;
+    // 这个故事里一直有谁（她 2026-12-08「别的角色写，他应该出场还是不出场还是可以选」）：每段出场的人＋真在故事里的执笔人。
+    //   换人接力时这串人都留着（原来前一棒的执笔人会从故事里消失）；接手的人本来就在故事里才出场，不在就只执笔——开关可以改
+    const storyPeople = cont ? (() => { const ids = []; seriesOf(cont).forEach(x => [x.writerIn !== false ? x.writerId : ""].concat(x.castIds || []).forEach(id => { if (id && ids.indexOf(id) < 0) ids.push(id); })); return ids; })() : [];
     const [f, setF] = useState(() => cont
-      ? Object.assign({}, BLANK, { writerId: cont.writerId, castIds: (cont.castIds || []).slice(), withMe: cont.withMe !== false, prompt: "", setting: cont.setting || "", taP: cont.taP || 1, meP: cont.meP || 2, len: cont.len || 4000, remember: false, styleIds: (cont.styleIds || []).slice(), taste: cont.taste })
+      ? Object.assign({}, BLANK, { writerId: cont.writerId, writerIn: cont.writerIn !== false, castIds: storyPeople.filter(id => id !== cont.writerId), withMe: cont.withMe !== false, prompt: "", setting: cont.setting || "", taP: cont.taP || 1, meP: cont.meP || 2, len: cont.len || 4000, remember: false, styleIds: (cont.styleIds || []).slice(), taste: cont.taste })
       : Object.assign({}, BLANK, { writerId: (chars[0] || {}).id || "" }, d0));
     const [busy, setBusy] = useState(false);
     const [presetName, setPresetName] = useState(null);   // null＝没在存；字符串＝正在起名
@@ -364,7 +370,7 @@
     const styles = styleChoices();
     const go = async () => {
       if (!writer || busy) return; setBusy(true); keep();
-      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), taP: personsOf(f).ta, meP: personsOf(f).me, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice(), taste: Object.assign({}, f.taste || {}), writerName: writer.name };
+      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), taP: personsOf(f).ta, meP: personsOf(f).me, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice(), taste: Object.assign({}, f.taste || {}), writerName: writer.name, writerIn: cont ? f.writerIn !== false : true };
       if (cont) { // 接上那个系列：第一段补上自己的 seriesId／seq，新这段排在最后
         const sid = seriesKey(cont); if (!cont.seriesId) patchOne(cont.id, () => ({ seriesId: sid, seq: 1 }));
         Object.assign(st, { seriesId: sid, seq: contSeq, prevId: cont.id }); }
@@ -385,7 +391,13 @@
             h("button", { "data-wk": "biecepreset", onClick: () => setF(Object.assign({}, BLANK, p.f)), className: "active:opacity-60", style: { fontFamily: F_DISPLAY, fontSize: fs(13.5), color: t.ink } }, p.name),
             h("button", { onClick: () => setCfg({ presets: cfgOf().presets.filter(x => x.id !== p.id) }), "aria-label": "删掉这套", className: "active:opacity-50", style: { width: 24, height: 24, color: t.fog, fontSize: fs(12) } }, "×"))))) : null,
       label("谁来写", "这篇由 TA 执笔，用 TA 的口气和偏好写"),
-      h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 10, paddingBottom: 2 } }, chars.map(c => face(c, f.writerId === c.id, () => set({ writerId: c.id }), { "data-wk": "biecewriter" }))),
+      h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 10, paddingBottom: 2 } }, chars.map(c => face(c, f.writerId === c.id, () => set(cont ? { writerId: c.id, writerIn: storyPeople.indexOf(c.id) >= 0, castIds: storyPeople.filter(id => id !== c.id) } : { writerId: c.id }), { "data-wk": "biecewriter" }))),
+      cont ? h("div", { "data-wk": "biecewriterin", "data-on": f.writerIn !== false ? "1" : "0", className: "flex items-center justify-between", style: { marginTop: 10, gap: 12 } },
+        h("div", { style: { minWidth: 0 } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink } }, (writer ? writer.name : "TA") + " 自己也出场"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 2, lineHeight: 1.6 } }, f.writerIn !== false
+            ? (storyPeople.indexOf(f.writerId) >= 0 ? "TA 本来就在这个故事里，接着演自己" : "TA 会走进这个故事里，成为里面的一个人")
+            : "TA 只执笔，故事里的人还是前面那几位，TA 不出场、不被提起")),
+        h(Toggle, { on: f.writerIn !== false, onChange: v => set({ writerIn: !!v }) })) : null,
       label("还有谁出场", "可以不选；点头像加进来"),
       h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 10, paddingBottom: 2 } }, chars.filter(c => c.id !== f.writerId).map(c => face(c, f.castIds.indexOf(c.id) >= 0, () => set({ castIds: f.castIds.indexOf(c.id) >= 0 ? f.castIds.filter(x => x !== c.id) : f.castIds.concat([c.id]) }), { "data-wk": "biececast" }))),
       h("div", { "data-wk": "biecewithme", className: "flex items-center justify-between", style: { marginTop: 12, minHeight: 40 } },

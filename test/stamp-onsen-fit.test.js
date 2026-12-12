@@ -9,5 +9,5 @@ test('温泉：穿法写进分镜 outfit 那一格的说明；画图照分镜画
   // 2026-11-30 改：不在画图那头替换（治标），分镜 outfit 那一格自己的说明里写这一期的穿法
   assert.match(a,/const stampShotSpecFor = card =>/); assert.match(a,/STAMP_SHOT_SPEC\.replace\("outfit＝穿什么；"/);
   assert.match(a,/和 shot。" \+ stampShotSpecFor\(list\[0\]\)/); assert.match(a,/"\\n" \+ stampShotSpecFor\(card\) \+ stampRecentPoses/);
-  assert.match(a,/\n    \+ stampShotFit\(card\);/);
+  assert.match(a,/\+ \(w === "她" \? "" : stampShotFit\(card\)\); \};/);
 });

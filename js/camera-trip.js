@@ -162,6 +162,16 @@
     show: ["M4 7h16v11H4z", "M8 3l4 4 4-4", "M8 12h3", "M8 15h6", "M16 11.5h1"]
   };
   const icon = (d, size, color) => h("svg", { viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: color || "#fff", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }, d.map((x, i) => h("path", { key: i, d: x })));
+  // 能改的格子里装着「原文 | 中文」（群友 2026-12-09 寻物截图：竖线原样摆在框里，长的那几项一行看不全也看不出有没有中文）：
+  //   框里只放原文，中文收成框下面一颗「译」（全库那份 TransText），点开才看；改原文时那份中文跟着留着。相机这几页的格子都走这一个
+  function biWrap(v, on, render, opt) {
+    const sp = typeof splitBilingual === "function" && v ? splitBilingual(String(v)) : null;
+    if (!sp || !sp.zh) return render(v, on);
+    const o = opt || {};
+    // 中文走全库唯一那条出屏的路（TransText），只是原文已经在框里了，那边只摆「译」
+    return h("div", null, render(sp.text, x => on(String(x || "").trim() ? x + " | " + sp.zh : "")),
+      typeof TransText === "function" ? h("div", { "data-wk": "camzh", style: { marginTop: 3, fontSize: o.fs || 12, color: o.color || SUB } }, h(TransText, { text: sp.text, zhReady: sp.zh, ink: o.color || SUB, btnOnly: true, size: o.fs })) : null);
+  }
   function makeUI(wk, themeId) {
     const th = THEMES[themeId] || THEMES.trip;
     const card = (part, title, hint, kid) => h("div", { "data-wk": wk.card, "data-part": part, style: { padding: "14px 2px 20px", borderBottom: "1px solid " + th.line } },
@@ -178,8 +188,8 @@
       typeof Head === "function" ? h(Head, { zh: title, bg: "transparent", onBack, ...(th.dark ? { ink: th.ink, lineInk: th.line } : {}) }) : null,
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 16px 18px" } }, body),
       foot ? h("div", { style: { flexShrink: 0, padding: "10px 16px 14px", paddingBottom: "calc(14px + " + (typeof COMPOSER_PAD_BOTTOM !== "undefined" ? COMPOSER_PAD_BOTTOM : "0px") + ")" } }, foot) : null);
-    const inp = (v, on, ph, part, rows) => h(rows ? "textarea" : "input", { value: v, placeholder: ph, rows: rows ? Math.max(rows, Math.ceil(String(v || "").length / 18)) : undefined, "data-part": part, onChange: e => on(e.target.value),
-      style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid " + th.line, borderRadius: 0, padding: "8px 2px", fontSize: FS(13.5), color: th.ink, background: "transparent", outline: "none", resize: "none", lineHeight: 1.6 } });
+    const inp = (v, on, ph, part, rows) => biWrap(v, on, (v2, on2) => h(rows ? "textarea" : "input", { value: v2, placeholder: ph, rows: rows ? Math.max(rows, Math.ceil(String(v2 || "").length / 18)) : undefined, "data-part": part, onChange: e => on2(e.target.value),
+      style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid " + th.line, borderRadius: 0, padding: "8px 2px", fontSize: FS(13.5), color: th.ink, background: "transparent", outline: "none", resize: "none", lineHeight: 1.6 } }), { color: th.sub, line: th.line, fs: FS(12) });
     // 列表页顶上那块：大图标＋一句这是什么＋要花几次调用
     const hero = (title, line, cost) => h("div", { key: "hero", "data-wk": wk.page.replace("page", "hero"), style: { textAlign: "center", padding: "18px 12px 22px", marginBottom: 8, color: th.ink } },
       h("div", { style: { display: "inline-block", opacity: .9 } }, icon(ICONS[themeId] || ICONS.trip, 34, th.accent)),
@@ -237,6 +247,7 @@
     const chars = props.characters || [];
     const [trips, setTrips] = useLiveList(KEY, load);
     const [openId, setOpenId] = useState(null);
+    const [npcOpen, setNpcOpen] = useState(false);   // 配角那一格展开没有（camera.js 的 npcFold）
     // 新建：{ids, meGo, remember, place, stops}；没按出发就退出去的那一版留着（useDraft，三样共用）
     const [draft, setDraft, loadDraft, clearDraft] = useDraft("x_tripDraft", v => Array.isArray(v.ids) && Array.isArray(v.stops) && (v.stops.length || String(v.place || "").trim()));
     const [busy, setBusy] = useBusy(KEY);
@@ -268,10 +279,10 @@
       };
       return page("新的旅行", () => setDraft(null), [
         card("who", "谁去", "可以多选", h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: "12px 6px" } },
-          chars.map(p => { const on = d.ids.indexOf(p.id) >= 0;
+          (() => { const f = window.CameraKit.npcFold(chars, p => d.ids.indexOf(p.id) >= 0, npcOpen); return f.list.map(p => { const on = d.ids.indexOf(p.id) >= 0;
             return h("button", { key: p.id, "data-wk": "tripone", "data-on": on ? "1" : "0", onClick: () => tog(p.id), style: { border: "none", background: "transparent", color: INK, textAlign: "center", padding: 0 } },
               h("div", { style: { display: "inline-block", borderRadius: "50%", padding: 3, background: on ? GRAD : "transparent" } }, h("div", { style: { borderRadius: "50%", padding: 2, background: "#f4efe5" } }, typeof Avatar === "function" ? h(Avatar, { character: p, size: 48 }) : null)),
-              h("div", { style: { fontSize: FS(11.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name)); }))),
+              h("div", { style: { fontSize: FS(11.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name)); }).concat([window.CameraKit.npcFoldBtn(f, npcOpen, () => setNpcOpen(v => !v), { color: SUB })]); })())),
         card("opts", "出发前", null, h("div", null,
           h("div", { style: { display: "flex", gap: 8, marginBottom: 8, alignItems: "center" } }, h("span", { style: { fontSize: FS(12.5), width: 56, flexShrink: 0 } }, "你去吗"),
             pill("一起去", d.meGo, () => set({ meGo: true }), "mego"), pill("在家等明信片", !d.meGo, () => set({ meGo: false }), "mestay")),
@@ -476,5 +487,5 @@
   // 包一层：先问，再拍；拍完把那句收回来，别带到下一张
   //   ask＝false（还没出过图、这是补拍）就不问
   const fixThen = (fn, ask) => async (...a) => { const why = ask === false ? "" : await askFix(); if (why === null) return; window.__camFix = why; try { return await fn(...a); } finally { window.__camFix = ""; } };
-  window.CameraTrip.kit = { askFix, fixThen, StoryFold, WearLock, lockOf, useBusy, useLiveList, saveLive,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
+  window.CameraTrip.kit = { biWrap, askFix, fixThen, StoryFold, WearLock, lockOf, useBusy, useLiveList, saveLive,  makeUI, useDraft, THEMES, wrap, loadImg, HAND, GRAD: "linear-gradient(135deg,#ff5f9e 0%,#ff8a7a 55%,#ffb36b 100%)", INK, SUB, PINK, FS, dateZh, AIRMAIL, SERIF };
 })();

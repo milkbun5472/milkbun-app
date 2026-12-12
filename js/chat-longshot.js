@@ -3,7 +3,7 @@
 //   画在 canvas 上，不去拍真实的 DOM：美化 CSS、外链字体图片都不会把它弄坏；画不出来的图就写成一行字。
 (function (g) {
   "use strict";
-  const W = 750, PAD = 32, AV = 64, GAP = 18, BUB_MAX = 470, FS = 28, LH = 42, SCALE = 1;
+  const W = 750, PAD = 32, AV = 64, GAP = 18, BUB_MAX = 470, FS = 28, LH = 42, ZFS = 23, ZLH = 34, SCALE = 1;
   const C = { bg: "#f4f0ea", head: "#3b332a", fog: "#9a8a76", me: "#3b332a", meText: "#fffaf3", ta: "#ffffff", taText: "#2e261e", sys: "#a4968a" };
   const FONT = "-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
 
@@ -17,9 +17,23 @@
   });
   const resolve = v => (typeof g.resolveImg === "function" ? g.resolveImg(v) : v) || "";
   // 外链图要是不许跨域，画上去整张就存不了：先试一下能不能读，读不了就当没有
+  // 表情、相册图存的是 iv_ 引用：屏幕上没刚显示过的话内存里没有，要去本机图库现取（跟 EmoteBubble 同一条路，群里 2026-12-08 长图里表情只剩「[表情]」）
+  async function srcOf(src) {
+    let u = resolve(src);
+    if (!u && typeof src === "string" && src.indexOf("iv_") === 0 && typeof g.imgVaultFetchBlob === "function") {
+      try { const b = await g.imgVaultFetchBlob(src); if (b) u = URL.createObjectURL(b); } catch (e) {}
+    }
+    return u;
+  }
   async function safeImg(src) {
-    const im = await loadImg(resolve(src)); if (!im) return null;
-    try { const c = document.createElement("canvas"); c.width = c.height = 2; const x = c.getContext("2d"); x.drawImage(im, 0, 0, 2, 2); x.getImageData(0, 0, 1, 1); return im; } catch (e) { return null; }
+    const u = await srcOf(src);
+    let im = await loadImg(u);
+    // 外链图不许跨域读：再试一次整张拿下来，拿得到就能画
+    if ((!im || !canRead(im)) && /^https?:/i.test(u || "")) { im = null; try { const r = await fetch(u, { mode: "cors" }); if (r.ok) im = await loadImg(URL.createObjectURL(await r.blob())); } catch (e) {} }
+    return im && canRead(im) ? im : null;
+  }
+  function canRead(im) {
+    try { const c = document.createElement("canvas"); c.width = c.height = 2; const x = c.getContext("2d"); x.drawImage(im, 0, 0, 2, 2); x.getImageData(0, 0, 1, 1); return true; } catch (e) { return false; }
   }
   function wrap(ctx, text, max) {
     const out = [];
@@ -37,10 +51,22 @@
     const k = m.kind || "";
     if (k === "system" || k === "narration" || k === "pat" || k === "ooc") return { t: "sys", text: String(m.content || "").replace(/\s+/g, " ").slice(0, 120) };
     const src = m.imageRef || m.url || m.img || (m.imgKey ? m.imgKey : "");
-    if ((k === "emote" || k === "photo" || k === "selfie" || k === "image") && src) return { t: "img", src, alt: k === "emote" ? "[表情]" : "[照片]" + (m.desc ? " " + String(m.desc).slice(0, 40) : ""), small: k === "emote" };
-    let text = String(m.content || m.desc || "").trim();
+    if ((k === "emote" || k === "photo" || k === "selfie" || k === "image") && src) return { t: "img", src, alt: k === "emote" ? "[表情]" + (m.keyword ? " " + String(m.keyword).slice(0, 20) : "") : "[照片]" + (m.desc ? " " + String(m.desc).slice(0, 40) : ""), small: k === "emote" };
+    const raw0 = String(m.content || m.desc || "").trim();
+    // 存长图跟屏幕上同一份字（群里 2026-12-08：日语那几条没带译文，语音那条 (chuckle)、<#0.4#> 原样印在图上）：
+    //   声音标签、停顿记号走 showClean 擦掉；译文用随消息来的那份，没有就用点开翻过的那份缓存
+    let text = typeof g.showClean === "function" ? String(g.showClean(raw0, m.role === "user") || "").trim() : raw0;
     if (LABEL[k]) text = "[" + LABEL[k] + "] " + text;
-    return text ? { t: "text", text } : null;
+    let zh = "";
+    try {
+      const cg = x => (typeof g.transCacheGet === "function" && x && (g.transCacheGet(x) || {}).zh) || "";
+      zh = String(m.zh || cg(raw0) || cg(text) || "").trim();
+      if (zh && typeof g.stripPauseMarks === "function") zh = g.stripPauseMarks(zh);
+      if (zh && typeof g.showClean === "function") zh = String(g.showClean(zh, m.role === "user") || "").trim();
+      if (zh && typeof g.toSimplified === "function") zh = g.toSimplified(zh);
+      if (zh === text) zh = "";
+    } catch (e) { zh = ""; }
+    return text ? { t: "text", text, zh } : null;
   }
 
   async function render(opt) {
@@ -65,8 +91,11 @@
       }
       ctx.font = FS + "px " + FONT;
       const ls = wrap(ctx, s.text, BUB_MAX - 44);
-      const w = Math.min(BUB_MAX, Math.max(...ls.map(l => ctx.measureText(l).width)) + 44);
-      rows.push({ s, me, ls, w, h: ls.length * LH + 26 + (name ? 30 : 0), name });
+      let w = Math.min(BUB_MAX, Math.max(...ls.map(l => ctx.measureText(l).width)) + 44);
+      // 译文排在原文底下、隔一道细线，字小一号
+      let zs = [];
+      if (s.zh) { ctx.font = ZFS + "px " + FONT; zs = wrap(ctx, s.zh, BUB_MAX - 44); w = Math.min(BUB_MAX, Math.max(w, Math.max(...zs.map(l => ctx.measureText(l).width)) + 44)); }
+      rows.push({ s, me, ls, zs, w, h: ls.length * LH + 26 + (zs.length ? 17 + zs.length * ZLH : 0) + (name ? 30 : 0), name });
     }
     const HEAD = 120, FOOT = 70;
     const H = HEAD + rows.reduce((a, r) => a + Math.max(r.s.t === "sys" ? 0 : AV, r.h) + GAP, 0) + FOOT;
@@ -101,6 +130,12 @@
         ctx.fillStyle = r.me ? C.me : C.ta; round(bx, by, r.w, r.h - (r.name ? 30 : 0), 22); ctx.fill();
         ctx.fillStyle = r.me ? C.meText : C.taText; ctx.font = FS + "px " + FONT;
         r.ls.forEach((l, i) => ctx.fillText(l, bx + 22, by + 13 + i * LH + (LH - FS) / 2));
+        if (r.zs && r.zs.length) {
+          const zy = by + 13 + r.ls.length * LH + 8;
+          ctx.fillStyle = r.me ? "rgba(255,255,255,.28)" : "rgba(0,0,0,.1)"; ctx.fillRect(bx + 22, zy, r.w - 44, 1);
+          ctx.fillStyle = r.me ? "rgba(255,255,255,.78)" : C.fog; ctx.font = ZFS + "px " + FONT;
+          r.zs.forEach((l, i) => ctx.fillText(l, bx + 22, zy + 9 + i * ZLH + (ZLH - ZFS) / 2));
+        }
       }
       y += Math.max(AV, r.h) + GAP;
     }

@@ -2182,8 +2182,28 @@
 
   // ---- 书评：一次生成 N 条（NPC 泛读者 + 作者至少下场一次）------------
   // regs＝论坛那几位熟面孔在书评区的读书 id（{ list, pairs, me }，app 那头拼好），说明跟片刻、一起听共用 ShuaKit.regularsBlock
-  async function genReviews(active, fic, tab, worldbook, characters, userName, regs) {
-    const excerpt = ((fic.chapters || [])[0] || {}).content || fic.body || "";
+  function cpWhoBlock(fic, characters) {
+    let cs = [];
+    try { cs = cpChars(fic.cp || [], characters || [], null, fic.meMask); } catch (e) { cs = []; }
+    if (!cs.length) return "";
+    return "【tag 上这几位是谁（圈里人都认得，各自的设定和别的叫法都知道）】\n" + cs.map(function (c) {
+      return "「" + c.name + "」" + (c.isMe ? "（这篇里的她）" : "") + "：" + String(c.persona || c.description || "").replace(/\s+/g, " ").slice(0, 400);
+    }).join("\n") + "\n正文里叫的是设定里出现过的别名、小名、外号，那还是这个人。每个人的设定是各自的，别安到另一个人身上；设定里没写、正文里也没写的，读者不知道。\n";
+  }
+  // 书评区读的是哪一章（群里 2026-12-08「一条书评写偏了会把后面的也带偏」）：查下来书评之间互相看不见，
+  //   真正的原因是节选永远取第一章开头——读到第几章刷，大家评的都是同一段，同一个印象一批批重复出现。
+  //   现在评她正在读的那一章；前面几章只给每章结在哪儿，知道前情，评的是眼前这一章
+  function ficReviewExcerpt(fic, chapIdx, n) {
+    const chs = (fic && fic.chapters) || [];
+    if (!chs.length) return { label: "正文节选", text: String((fic && fic.body) || "").slice(0, n) };
+    const i = Math.max(0, Math.min(chs.length - 1, chapIdx == null ? chs.length - 1 : Number(chapIdx) || 0));
+    const prior = chs.slice(Math.max(0, i - 8), i).map(function (c, k) { return "第" + (Math.max(0, i - 8) + k + 1) + "章结束在：" + (String((c && c.endHook) || "").trim() || "（没记）"); });
+    return { label: (chs.length > 1 ? "第" + (i + 1) + "章" : "正文") + "节选",
+      prior: prior.length ? "【前情：前面几章各结在哪儿】\n" + prior.join("\n").slice(0, 700) + "\n" : "",
+      text: String((chs[i] && chs[i].content) || "").slice(0, n) };
+  }
+  async function genReviews(active, fic, tab, worldbook, characters, userName, regs, chapIdx) {
+    const ex = ficReviewExcerpt(fic, chapIdx, 1500), excerpt = ex.text;
     const authorName = fic.author || ficPenName(fic.id);
     // ⚠️她 2026-09-11：「上一轮书评他们也都觉得皇帝和王爷不是 cp，写的是王爷和精怪」
     //   「tag 他们也看不到也是编的」。查下来读者说的是实话——**这一枪根本没告诉他们这篇挂的是谁**：
@@ -2199,14 +2219,17 @@
         + "⚠️他们看的是【正文】：正文写的跟挂的这一对对不上时，读者会直说——"
         + "就像在站子上看到一篇挂错 tag 的文（「说好的谁和谁呢」）。对得上就一个字都别提这件事。\n"
       : "";
+    // tag 上这几位是谁（她 2026-12-09：角色有两个名字，文里用的是另一个常用名，读者就说打错 tag；没写出来的设定还被安到了别人头上）：
+    //   读者是这个圈子的人，本来就认得每个人、知道各自的别名，所以把设定递过去——只拿来认人，评的还是正文
+    const cpWho = cpWhoBlock(fic, characters);
     const regBlock = (regs && regs.list && regs.list.length && window.ShuaKit && window.ShuaKit.regularsBlock)
       ? window.ShuaKit.regularsBlock(regs.list, regs.pairs || [], regs.me || "她", "看同人文、写书评",
           "\n这一批书评里混进一两位就够（也可以一位都不来，别回回都是他们）：author 照抄上面的读书 id，照各自看文的习惯写；其余照旧是现编的读者。")
       : "";
     const sys = ANTI_CLICHE + "\n\n" + READER_VOICE + "\n\n" +
-      "他们刚读完一篇发在【" + tab.name + "】同人版、作者笔名「" + authorName + "」的同人文《" + fic.title + "》（标签：" + (fic.tags || []).join("、") + "）。" + cpLine +
+      "他们刚读完一篇发在【" + tab.name + "】同人版、作者笔名「" + authorName + "」的同人文《" + fic.title + "》（标签：" + (fic.tags || []).join("、") + "）。" + cpLine + cpWho +
       "下面是正文节选，据此写具体的书评/短评（可夸可挑刺可玩梗可催更），别泛泛，别剧透式复述剧情。\n" +
-      "【正文节选】\n" + String(excerpt).slice(0, 1200) + criticBlock(critics, fic) + regBlock + "\n\n" +
+      (ex.prior || "") + "【" + ex.label + "】\n" + String(excerpt) + criticBlock(critics, fic) + regBlock + "\n\n" +
       "【输出】只输出合法 JSON 数组，5-8 条书评：\n" +
       "[{\"author\":\"读者马甲（同人圈网名，别用真名，别带@）\",\"content\":\"书评正文\",\"replies\":[{\"author\":\"另一读者马甲\",\"content\":\"楼中楼回复\",\"isAuthor\":false}]}]\n" +
       "**其中必须至少有一条**（某条书评本身、或某条楼中楼回复）是作者「" + authorName + "」本人下场回复读者的——署名就写「" + authorName + "」、把那条的 isAuthor 设为 true，像作者回评那样（道谢/回应读者的梗/害羞解释/回怼黑评，符合太太本人语气）。其余 replies 大多留空，只 1-2 条带楼中楼。语气各异别雷同。";
@@ -2251,13 +2274,13 @@
 
   // ---- 我评论/回复 → 生成 NPC（含作者）的回复（item 3）--------------
   // 返回 [{id,author,content,isAuthor}]；挂到我那条书评/楼层的 replies 下
-  async function genReplyToUser(active, fic, tab, myText, threadCtx) {
+  async function genReplyToUser(active, fic, tab, myText, threadCtx, chapIdx, characters) {
     const authorName = fic.author || ficPenName(fic.id);
-    const excerpt = ((fic.chapters || [])[0] || {}).content || fic.body || "";
+    const ex = ficReviewExcerpt(fic, chapIdx, 900), excerpt = ex.text;
     const sys = ANTI_CLICHE + "\n\n" + READER_VOICE + "\n\n" +
       "在同人文《" + fic.title + "》（作者「" + authorName + "」）的书评区，一个读者刚发了下面这条评论/回复，其他读者和作者本人陆续来接话。\n" +
-      (threadCtx ? "【所在楼层的上文】\n" + threadCtx + "\n" : "") +
-      "【正文节选（供理解在聊什么）】\n" + String(excerpt).slice(0, 700) + "\n" +
+      (threadCtx ? "【所在楼层的上文】\n" + threadCtx + "\n" : "") + cpWhoBlock(fic, characters) +
+      (ex.prior || "") + "【" + ex.label + "（供理解在聊什么）】\n" + String(excerpt) + "\n" +
       "【读者刚发的这条】\n" + myText + "\n\n" +
       "【输出】只输出合法 JSON 数组，2-4 条回复这条评论的话（自然接话/共鸣/抬杠/补充/玩梗）：\n" +
       "[{\"author\":\"马甲\",\"content\":\"回复\",\"isAuthor\":false}]\n" +

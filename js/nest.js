@@ -1361,8 +1361,21 @@
         if (!title && got.title) setTitle(got.title);
       } catch (err) { props.toast((err && err.message) || "这份文件读不出来"); }
     };
-    // 截图：一张一张压，压完还太大的（极少数，比如带透明的 PNG）就说一声跳过
+    // 截图：一张一张压。大图和缩略图各有一个上限，压不进就缩一档边、降一点画质再压，一档一档往下走。
+    //   原来大图只有两档、缩略图只有一档，字多的长截图缩略图一档压不进 46KB 就整张不收（她 2026-12-08：截原图也传不上）。
+    //   最后一档还压不进才说一声跳过。
+    // 「说两句」上限：小窝后端 clipPara(body.intro, INTRO_MAX) 按同一个数收，两头要一起改（她 2026-12-08：原来 200 字，写长了被截）
+    const INTRO_MAX = 1000;
     const dataBytes = u => Math.round((String(u).length - String(u).indexOf(",") - 1) * 3 / 4);
+    const SHOT_FULL = { cap: 250 * 1024, tiers: [[900, .78], [720, .62], [600, .55], [480, .5], [400, .45]] };
+    const SHOT_THUMB = { cap: 46 * 1024, tiers: [[640, .72], [520, .62], [420, .55], [340, .5], [280, .45]] };
+    const shrinkUnder = async (f, spec) => {
+      for (const [dim, q] of spec.tiers) {
+        const u = await resizeImageFile(f, dim, q);
+        if (dataBytes(u) <= spec.cap) return u;
+      }
+      return "";
+    };
     const pickShots = async e => {
       const files = [...(e.target.files || [])]; e.target.value = "";
       const room = 3 - shots.length; if (!files.length) return;
@@ -1370,10 +1383,9 @@
       const got = [];
       for (const f of files.slice(0, Math.max(0, room))) {
         try {
-          let full = await resizeImageFile(f, 900, 0.78);
-          if (dataBytes(full) > 250 * 1024) full = await resizeImageFile(f, 720, 0.62);
-          const thumb = await resizeImageFile(f, 640, 0.72);
-          if (dataBytes(full) > 250 * 1024 || dataBytes(thumb) > 46 * 1024) { props.toast("有一张图压完还是太大，换一张试试"); continue; }
+          const full = await shrinkUnder(f, SHOT_FULL);
+          const thumb = full && await shrinkUnder(f, SHOT_THUMB);
+          if (!full || !thumb) { props.toast("有一张图压到最小还是太大，换一张试试"); continue; }
           got.push({ full, thumb });
         } catch (err) { props.toast("有一张图读不出来"); }
       }
@@ -1487,7 +1499,7 @@
           field(text, v => { setText(v); if (v) { setFile(null); setPick({}); } }, kind === "css" ? "[data-wk=\"bubble\"] { … }" : kind === "doc" ? "提示词、开局设定、教程……原样贴" : "{ \"kind\": … }", 1600 * 1024, true)) : null,
         // ③ 名字、简介、署名
         h("div", { style: { marginTop: 18 } }, label(t, isPost ? "标题" : isTopic ? "叫它什么（可不填，不填就用开头几个字）" : "名字"), field(title, setTitle, isPost ? "一句话说是什么事" : isTopic ? "猫猫测试" : "别人在列表里看到的名字", 40)),
-        isPost ? null : h("div", { style: { marginTop: 12 } }, label(t, "说两句（可不填）"), field(intro, setIntro, "适合什么、怎么用", 200, true)),
+        isPost ? null : h("div", { style: { marginTop: 12 } }, label(t, "说两句（可不填，最多 " + INTRO_MAX + " 字）"), field(intro, setIntro, "适合什么、怎么用", INTRO_MAX, true)),
         // ④ 预览截图：别人逛的时候先看个大概再决定要不要
         h("div", { "data-wk": "nestshotpick", style: { marginTop: 14 } }, label(t, isPost ? "截图（可不放，最多 3 张）" : isTopic ? "截图（可不放：比如你家 TA 是怎么接的）" : "预览截图（可不放，最多 3 张；第一张会贴在墙上那张纸条上）"),
           h("div", { className: "flex flex-wrap", style: { gap: 10 } },

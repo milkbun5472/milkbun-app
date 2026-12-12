@@ -43,7 +43,7 @@ test("拨通那一刻定下来，通话中改设置不半路变脸", () => {
 test("两项都存得下来（设置页交出来、存档那头接住）", () => {
   assert.match(C, /const \[callAuto, setCallAuto\] = useState\(settings\.callAuto == null \? callAutoVoice\(\) : !!settings\.callAuto\);/);
   assert.match(C, /const \[callStream, setCallStream\] = useState\(!!settings\.callStream\);/);
-  assert.match(C, /\n      callAuto,\n      callStream,\n/, "保存键里没带上");
+  assert.match(C, /\n      callAuto: settings\.callAuto == null && callAuto === callAutoVoice\(\) \? undefined : callAuto,\n      callStream,\n/, "保存键里没带上（没改过的不抄成死值）");
   assert.match(A, /callAuto: s\.callAuto == null \? null : !!s\.callAuto,/, "写进存档时被 !! 归一了，「没设过」会变成「设过而且是关」");
   assert.match(A, /callStream: !!s\.callStream,/);
 });

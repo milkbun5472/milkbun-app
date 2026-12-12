@@ -119,7 +119,12 @@
   const QCOL = { "很成功": "#4f8a4a", "还不错": "#6a9a74", "一般": "#9a8a5a", "有点糊": "#c07a35", "翻车了": "#c0503f" };
   function Img({ k, alt }) {
     const url = useIdbImgUrl(k || null);
-    return url ? h("img", { src: url, alt: alt || "", style: { width: "100%", borderRadius: 12, display: "block", marginTop: 10 } }) : null;
+    // 存图（群友 2026-12-10 许愿「冰箱那里生成的图片可以保存」）：走公共那一条 saveImgOriginal，认 img_ 键
+    const t = useTheme();
+    return url ? h("div", { "data-wk": "fridgeimg" },
+      h("img", { src: url, alt: alt || "", style: { width: "100%", borderRadius: 12, display: "block", marginTop: 10 } }),
+      h("button", { "data-wk": "fridgeimgsave", onClick: () => { if (typeof saveImgOriginal === "function") saveImgOriginal(k, (alt || "冰箱") + "-" + new Date().toISOString().slice(0, 10)).then(ok => { if (!ok && window.__toast) window.__toast("没存成"); }); },
+        className: "active:opacity-60", style: { display: "block", marginLeft: "auto", minHeight: 32, padding: "4px 2px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, background: "transparent" } }, "存图")) : null;
   }
 
   // 冰箱页自己一套浅色（厨房里那种白和淡蓝），不跟深色主题走：冰箱里面亮着灯，字要压得住。

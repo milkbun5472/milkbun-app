@@ -1725,9 +1725,10 @@ function RelComposer({ comp, setComp, characters, profile, draftProfile, maskPic
     // 让 TA 写（她 2026-09-15：「如果我想把他连 b 我得自己写了」）。
     // ⚠️写完落进输入框【给她改】，不是直接存——生成的东西一律先过她的眼睛。
     // ⚠️不是配角专用：主角色之间同样可以先拟一版（一层写在两处的事今天已经踩过）。
-    (onDraftRel && c.tab === "chars" && c.pair.filter(Boolean).length === 2) ? h("div", { className: "mb-5" },
+    // 「我」那一页也有（群友 2026-12-08）：一头是她时，写的是你们现在走到哪一步
+    (onDraftRel && ((c.tab === "chars" && c.pair.filter(Boolean).length === 2) || (c.tab === "me" && c.meChar))) ? h("div", { className: "mb-5" },
       h("button", { "data-wk": "tiesdraftbtn",
-        onClick: () => onDraftRel(c.pair[0], c.pair[1], d => set({
+        onClick: () => onDraftRel(c.tab === "me" ? "me" : c.pair[0], c.tab === "me" ? c.meChar : c.pair[1], d => set({
           label: d.label || d.aToB || c.label,
           note: "", noteFwd: d.aToB || "", noteBwd: d.bToA || "",
           // 两头写得不一样本来就是内容，所以默认摊开成两段；一样的话就不折腾她
@@ -2283,7 +2284,7 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
     error ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.accent, lineHeight: 1.5, marginTop: 12 } }, error) : null,
     h("button", { "data-wk": "loresave", onClick: save, className: "w-full active:opacity-80", style: { marginTop: 14, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.bg2, background: t.ink, border: "none", padding: "14px" } }, many ? "全部导入（" + many.list.length + " 条）" : "保存并交给筛选器")));
 }
-function charWorldsSave(d) { try { localStorage.setItem(CHAR_WORLDS_KEY, JSON.stringify({ worlds: d.worlds || [], of: d.of || {} })); } catch (e) {} }
+function charWorldsSave(d) { try { const sl = d.sameLore != null ? d.sameLore : charWorldsLoad().sameLore; localStorage.setItem(CHAR_WORLDS_KEY, JSON.stringify({ worlds: d.worlds || [], of: d.of || {}, ...(sl ? { sameLore: sl } : {}) })); } catch (e) {} }
 function forumSetWorld(w) { try { localStorage.setItem(FORUM_WORLD_KEY, w || ""); } catch (e) {} try { window.dispatchEvent(new CustomEvent("lisa-forum-world")); } catch (e) {} }
 // 论坛是一叠正在被翻动的社区小报，不再借用全 App 的通用白底列表。
 // 六个版块只换一处识别色；纸张、墨色和层级共用，免得像六个互不相干的 App。
@@ -2453,6 +2454,9 @@ function ForumWorlds({ characters, forumOff, onToggleForumChar, charToggles }) {
   const editLore = w => requestAppPrompt("「" + w.name + "」的世界观", "写几句这是个什么世界：朝代/年代、地方、日常用的东西。这个世界的论坛里，路人发帖、回帖都照这个写；空着＝普通现代论坛。最多 6000 字。", w.lore || "", v => {
     put({ worlds: d.worlds.map(x => x.id === w.id ? Object.assign({}, x, { lore: String(v || "").trim().slice(0, 6000) }) : x), of: d.of });
   }, "存好了", { multiline: true });
+  const editSameLore = () => requestAppPrompt("「同一个世界」的世界观", "没分到别的世界的角色都在这里。写几句这是个什么世界：朝代/年代、地方、日常用的东西。这个世界的论坛里，路人发帖、回帖都照这个写；空着＝普通现代论坛。最多 6000 字。", d.sameLore || "", v => {
+    put({ worlds: d.worlds, of: d.of, sameLore: String(v || "").trim().slice(0, 6000) });
+  }, "存好了", { multiline: true });
   const [cur, setCur] = useState(forumCurWorld);
   const pick = id => { forumSetWorld(id); setCur(id); };
   const drop = w => requestAppConfirm("拆掉「" + w.name + "」？", "里面的角色回到「同一个世界」。", () => {
@@ -2474,9 +2478,9 @@ function ForumWorlds({ characters, forumOff, onToggleForumChar, charToggles }) {
         (characters || []).length === 0 ? h(Empty, { text: "还没有角色", sub: "" }) : charToggles)),
     fold("worlds", "世界", d.worlds.length ? "分了 " + d.worlds.length + " 个世界" : "还没分",
       h("div", null,
-        note("角色各跟你是不同的线、时间点对不上？给他们分到不同的世界，再切到那个世界去逛：那里只有同一个世界的人碰面。在「全部」里大家照旧混着。"),
+        note("只想给所有角色换一套世界观：点「同一个世界」写进去就行，不用另开。角色各跟你是不同的线、时间点对不上？才给他们分到不同的世界，再切到那个世界去逛：那里只有同一个世界的人碰面。新开的世界里一开始没有人，要在下面把角色换进去。在「全部」里大家照旧混着。"),
     h("div", { className: "flex flex-wrap", style: { gap: 6, marginBottom: d.worlds.length ? 10 : 0 } },
-      h("span", { style: Object.assign({}, chip, { display: "inline-flex", alignItems: "center", color: t.sub }) }, "同一个世界 · " + cntOf("") + " 人"),
+      h("button", { onClick: editSameLore, className: "active:opacity-70", style: Object.assign({}, chip, { display: "inline-flex", alignItems: "center", color: d.sameLore ? t.ink : t.sub }) }, "同一个世界 · " + cntOf("") + " 人" + (d.sameLore ? " · 有世界观" : "")),
       d.worlds.map(w => h("span", { key: w.id, className: "inline-flex items-center", style: Object.assign({}, chip, { padding: 0 }) },
         h("button", { onClick: () => editLore(w), className: "active:opacity-70", style: { minHeight: 34, padding: "0 4px 0 12px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, w.name + " · " + cntOf(w.id) + " 人" + (w.lore ? " · 有世界观" : "")),
         h("button", { onClick: () => drop(w), "aria-label": "拆掉" + w.name, className: "active:opacity-70", style: { minWidth: 34, minHeight: 34, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "×"))),
@@ -7479,7 +7483,10 @@ function ChangelogView({ list }) {
   // 点进来就算看过最新那天
   useEffect(() => { if (all[0]) { try { localStorage.setItem(CHANGELOG_SEEN, all[0].d); } catch (e) {} } }, []);
   const toggle = d => setOpen(o => Object.assign({}, o, { [d]: !o[d] }));
+  // 左上角印着这台手机现在跑的是哪一版（她 2026-12-10：「点进去就知道是几」）
+  const curVer = typeof APP_VERSION === "string" ? APP_VERSION : "";
   return h("div", { "data-wk": "cldays", style: { paddingTop: 12, paddingBottom: 30 } },
+    curVer ? h("div", { "data-wk": "clver", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginBottom: 10 } }, "当前版本 " + curVer) : null,
     words.length ? null : h(NoticeUnread, null),
     words.length ? null : h(NoticeArchive, null),
     h("input", { "data-wk": "clsearch", type: "search", value: q, onChange: e => setQ(e.target.value), placeholder: "搜一样东西，比如 片刻、亲属卡、照相馆",
@@ -7565,7 +7572,10 @@ function ApiMeterCard({ toast }) {
   const refresh = () => setDays(window.ApiMeter ? window.ApiMeter.recent(7) : []);
   useEffect(() => { const i = setInterval(refresh, 4000); return () => clearInterval(i); }, []);
   const today = days[0] || { day: "", n: 0, by: {} };
-  const rows = Object.keys(today.by || {}).map(k => [k, today.by[k]]).sort((a, b) => b[1] - a[1]);
+  // 早先记下的是英文 tag（astro、mom-xxx）和细名：显示时归到同一个大类，跟现在记账的分法一样
+  const fam = k => { const l = (typeof callTagLabel === "function" && /^[\x00-\x7f]+$/.test(k) && callTagLabel(k)) || k; return String(l).split("·")[0].trim() || "其它"; };
+  const _by = {}; Object.keys(today.by || {}).forEach(k => { const f = fam(k); _by[f] = (_by[f] || 0) + today.by[k]; });
+  const rows = Object.keys(_by).map(k => [k, _by[k]]).sort((a, b) => b[1] - a[1]);
   const max = rows.length ? rows[0][1] : 1;
   const week = days.reduce((n, d) => n + (d.n || 0), 0);
   return h("div", { style: { marginBottom: 22, borderRadius: 16, border: "1px solid " + t.line, background: t.bg2, padding: "14px 15px 12px" } },
@@ -7897,7 +7907,7 @@ function Config(props) {
       // 各聊天窗自己写的 CSS：一格一行，点「清空」先问一句
       page === "chatCss" && section(h("div", { "data-wk": "chatcsslist" },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.7, marginBottom: 10 } },
-          "某个聊天窗的 CSS 写坏了、把按钮挡住进不去设置的时候，在这儿清掉那一格。清掉的只是那一个聊天窗（或群、线下）自己写的那份，皮肤、气泡、背景图和全 App 的主题都不动。想先留一份，进得去时在那个聊天窗的 CSS 格子底下点「导出 .css」。"),
+          "某个聊天窗的 CSS 写坏了、把按钮挡住进不去设置的时候，在这儿清掉那一格。清掉的只是那一个聊天窗（或群、频道、线下）自己写的那份，皮肤、气泡、背景图和全 App 的主题都不动。想先留一份，进得去时在那个聊天窗的 CSS 格子底下点「导出 .css」。"),
         (props.chatCssRows || []).length ? (props.chatCssRows || []).map(r => h("div", { key: r.kind + r.id, className: "flex items-center", style: { gap: 10, padding: "10px 0", borderBottom: "1px solid " + CFG_LINE(t) } },
           h("div", { className: "flex-1 min-w-0" }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink } }, r.name), h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, r.len + " 字")),
           h("button", { "data-wk": "chatcssclear", onClick: () => requestAppConfirm("清空「" + r.name + "」自己写的 CSS？", "这一格会回到默认样子，清掉找不回来（进得去时可以先在那儿导出一份）。", () => props.onClearChatCss && props.onClearChatCss(r.kind, r.id), "清空"),
@@ -8609,7 +8619,7 @@ function SenseConfig({
   })), typeof VClockMasks === "function" ? h(VClockMasks, { masks, primaryId: maskPrimary,
     clocks: { ...(p.vclock ? { main: p.vclock } : {}), ...(p.vclocks || {}) },
     // 旧的那一只（vclock）并进 vclocks.main 以后就不再单放
-    onChange: c => { const old = { ...(p.vclock ? { main: p.vclock } : {}), ...(p.vclocks || {}) }; const np = { ...p, vclocks: typeof vclockKeepHist === "function" ? vclockKeepHist(old, c) : c }; delete np.vclock; save(np); } }) : null, h("div", {
+    onChange: c => { const old = { ...(p.vclock ? { main: p.vclock } : {}), ...(p.vclocks || {}) }; const np = { ...p, vclocks: typeof vclockKeepHist === "function" ? vclockKeepHist(old, c) : c }; delete np.vclock; save(np); } }) : null, typeof AppLockSetting === "function" ? h(AppLockSetting, null) : null, h("div", {
     className: "flex items-center justify-between py-4",
     style: { borderBottom: `1px solid ${t.line}` }
   }, h("div", { style: { paddingRight: 12 } }, h("div", {
@@ -13080,6 +13090,8 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
   const setGif = setKind === "gif";
   // 打字联想（她 2026-11-04）：输入框里打字时底下冒一排对得上名字的表情包。默认开，关了存 x_emoteSuggestOff
   const [sugOn, setSugOn] = useState(() => !loadJSON("x_emoteSuggestOff", false));
+  // TA 看图还是看字（她 2026-12-09）：聊天、群聊、朋友圈里她发的表情包，开了就把图送给 TA 看；默认只给「[表情] 关键词」
+  const [seeImg, setSeeImg] = useState(() => !!loadJSON("x_emoteSeeImg", false));
   const t = useTheme();
   const list = packs || [];
   const [moveCopy, setMoveCopy] = useState(false);
@@ -13154,6 +13166,11 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "打字时联想表情包"),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, "聊天里打的字对得上某张表情包的名字，输入框上面冒出一排，点一下就发")),
         h(Toggle, { on: sugOn, wk: "emosuggesttoggle", onChange: v => { const on = typeof v === "boolean" ? v : !sugOn; setSugOn(on); saveJSON("x_emoteSuggestOff", !on); } })),
+      h("div", { "data-wk": "emoseeimgrow", className: "flex items-center justify-between", style: { marginTop: 14, gap: 12 } },
+        h("div", { className: "min-w-0" },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "让 TA 看见表情包的图"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, seeImg ? "聊天、群聊、朋友圈里你发的表情包，TA 看得到那张图" : "关着时 TA 只看到表情包的名字，不看图，也省一点读图的用量")),
+        h(Toggle, { on: seeImg, wk: "emoseeimgtoggle", onChange: v => { const on = typeof v === "boolean" ? v : !seeImg; setSeeImg(on); saveJSON("x_emoteSeeImg", on); } })),
       // 让 TA 出一套自己的表情包（她 2026-10-13）：挑人 → 一次生图九张，存进「TA 的表情」那一组
       onMakeSet ? h("div", { "data-wk": "emomakeset", style: { marginTop: 14 } },
         h("button", { onClick: () => setSetPick(v => !v), disabled: !!setBusy, className: "w-full active:opacity-70 disabled:opacity-50",

@@ -241,7 +241,26 @@
     return { modules, presets: [{ id: "sp_pl_" + tag, name: (String(fallbackName || "").trim() || "导入的预设").slice(0, 24), mods: on }] };
   }
   // preset: { id, name, mods:[moduleId...]（数组顺序就是喂进去的顺序）, free:"手写/导入的整段", freePos:"before"|"after", ts }
-  function list() { const a = loadJ(KEY, []); return Array.isArray(a) ? a : []; }
+  // 线下老的那排文风搬进来（她 2026-12-12「这俩是不是一样的，收一下」）：内置五种和她以前自定义、导入的（x_offlineStyles），
+  //   各变成一份只有手写段的预设，id 固定是 sp_old_<原来的 key>，以前选了它的那一局照这个 id 接上；x_offlineStyles 原样留着不删。
+  //   只补没有的：她删掉某一份以后不会再冒出来（记在 x_spOldDone 里）
+  const OLD_ID = key => "sp_old_" + String(key || "");
+  function migrateOld(cur) {
+    const done = loadJ("x_spOldDone", []), seen = Array.isArray(done) ? done : [];
+    let builtin = [];
+    try { builtin = (typeof OFFLINE_STYLES !== "undefined" ? OFFLINE_STYLES : []).filter(x => x && x.key !== "default" && String(x.prompt || "").trim()); } catch (e) {}
+    const custom = (loadJ("x_offlineStyles", []) || []).filter(x => x && x.key && String(x.prompt || "").trim());
+    const add = builtin.concat(custom).filter(x => seen.indexOf(x.key) < 0 && !cur.some(p => p && p.id === OLD_ID(x.key)))
+      .map((x, i) => ({ id: OLD_ID(x.key), name: String(x.name || "文风").slice(0, 24), mods: [], free: String(x.prompt), freePos: "after", ts: Date.now() + i, fromOld: x.key }));
+    const all = builtin.concat(custom).map(x => x.key);
+    if (!add.length && all.every(k => seen.indexOf(k) >= 0)) return cur;
+    const next = cur.concat(add);
+    if (add.length) saveJ(KEY, next);
+    saveJ("x_spOldDone", Array.from(new Set(seen.concat(all))));
+    return next;
+  }
+  // 每次都看一眼：秋秋那张 style 卡还是往 x_offlineStyles 写，写进来的下一次打开文风就出现在这一排
+  function list() { let a = loadJ(KEY, []); a = Array.isArray(a) ? a : []; try { a = migrateOld(a); } catch (e) {} return a; }
   function save(next) { saveJ(KEY, next || []); return next || []; }
   function byId(id) { return list().find(p => p && p.id === id) || null; }
   function upsert(p) {
@@ -455,7 +474,7 @@
     return { text: text, chars: final, notes: notes };
   }
 
-  window.StylePresets = {
+  window.StylePresets = { oldId: OLD_ID,
     CATS: CATS, MODULES: MODULES, TEST_SCENES: TEST_SCENES,
     allCats: allCats, moduleById: moduleById, userModules: userModules,
     canEditModule: canEditModule, saveModuleEdit: saveModuleEdit, resetModule: resetModule, addUserModule: addUserModule,

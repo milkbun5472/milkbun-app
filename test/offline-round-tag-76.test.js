@@ -7,3 +7,8 @@ test("按一次生成算一轮，多人线下一轮好几拍只算一轮", () =>
   assert.equal(f({ msgs: [{ role: "char", content: "b", ts: 0 }, { role: "char", content: "c", ts: 60000 }] }), " · 第 2 轮");
   assert.equal((c.match(/offRoundTag\(activeSession\)/g) || []).length, 2);
 });
+test("结束了的线下记录也标一共几轮：列表那一行、回看顶栏都有", () => {
+  const c = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(c.includes("function offRoundCount(sess)"));
+  assert.ok((c.match(/" · 共 " \+ offRoundCount\(/g) || []).length >= 2);
+});
