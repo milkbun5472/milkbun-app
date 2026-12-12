@@ -621,26 +621,26 @@
     const toast = m => props.toast && props.toast(m);
     const put = l => { setList(l); storeL(KEY, l); };
     const { card, pill, big, small, page, inp, hero, empty, item, th } = k.makeUI({ page: "tourpage", card: "tourcard", btn: "tourbtn" }, "tour");
-    const nameOf = id => (chars.find(c => c.id === id) || {}).name || "TA";
+    const nameOf = id => id === "me" ? (props.meName || "我") : ((chars.find(c => c.id === id) || {}).name || "TA");
 
     if (draft) {
       const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = idsOf(d);
       const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]), charId: "" });
       const plan = async () => {
-        if (busy) return; if (!ids.length) { toast("先挑谁上台"); return; } setBusy("plan");
-        try { const p = await props.onTourPlan(ids, d.brief); if (!p.stops.length) throw new Error("没排出来，再试一次"); set(p); }
+        if (busy) return; if (!ids.some(x => x !== "me")) { toast("先挑谁上台"); return; } setBusy("plan");
+        try { const p = await props.onTourPlan(ids.filter(x => x !== "me"), d.brief, ids.indexOf("me") >= 0); if (!p.stops.length) throw new Error("没排出来，再试一次"); set(p); }
         catch (e) { busyErr(toast, "没排成")(e); } finally { setBusy(""); }
       };
       const setStop = (i, p) => set({ stops: d.stops.map((s, j) => j === i ? Object.assign({}, s, p) : s) });
       const go = () => {
-        const stops = d.stops.filter(s => String(s.city || "").trim()); if (!ids.length || !stops.length) { toast("至少一个人、一站"); return; }
-        const t = { id: "tr_" + Date.now().toString(36), ts: Date.now(), ids, meGo: !!d.meGo, brief: d.brief, title: String(d.title || "").trim() || nameOf(ids[0]) + "巡演", kind: d.kind || "", stops: stops.map(s => ({ city: s.city, venue: s.venue || "", done: null, cheer: "" })), costumes: (d.costumes || []).filter(x => String(x.look || "").trim()), finale: null };
+        const stops = d.stops.filter(s => String(s.city || "").trim()); if (!ids.some(x => x !== "me") || !stops.length) { toast("至少一个人、一站"); return; }
+        const t = { id: "tr_" + Date.now().toString(36), ts: Date.now(), ids: ids.filter(x => x !== "me"), meIn: ids.indexOf("me") >= 0, meGo: !!d.meGo || ids.indexOf("me") >= 0, brief: d.brief, title: String(d.title || "").trim() || nameOf(ids.filter(x => x !== "me")[0]) + "巡演", kind: d.kind || "", stops: stops.map(s => ({ city: s.city, venue: s.venue || "", done: null, cheer: "" })), costumes: (d.costumes || []).filter(x => String(x.look || "").trim()), finale: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       return page("巡演", () => setDraft(null), [
-        card("who", "谁上台", "一个人，或者挑几个组成组合", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "tourone" })),
+        card("who", "谁上台", "一个人，或者挑几个组成组合；点上你就是你也上台", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids, onToggle: tog, withMe: true, wk: "tourone" })),
         // 你去吗：两张并排的选项卡，选中的那张亮起来
-        card("mego", "你去吗", null, h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } },
+        ids.indexOf("me") >= 0 ? null : card("mego", "你去吗", null, h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } },
           [[true, "跟着巡演走", "每站都在后台，后台照里可以有你", "mego"], [false, "在家看", "TA 在后台写字给你", "mestay"]].map(([v, t1, t2, part]) => { const on = !!d.meGo === v;
             return h("button", { key: part, "data-wk": "tourbtn", "data-part": part, "data-on": on ? "1" : "0", onClick: () => set({ meGo: v }),
               style: { padding: "12px 12px 11px", borderRadius: 14, textAlign: "left", border: "1px solid " + (on ? th.accent : th.line), background: on ? "rgba(201,146,90,.16)" : "rgba(255,255,255,.03)", color: th.ink } },
@@ -655,7 +655,7 @@
           h("div", { style: { textAlign: "center", fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".4em" } }, (d.kind ? flat(d.kind) : "巡演") + " · 巡演日程"),
           h("input", { "data-wk": "tourtitle", value: d.title || "", placeholder: "巡演名", onChange: e => set({ title: e.target.value }),
             style: { display: "block", width: "100%", boxSizing: "border-box", margin: "6px 0 2px", padding: "4px 0", border: "none", outline: "none", background: "transparent", textAlign: "center", color: "#fff", fontSize: k.FS(24), fontWeight: 800, letterSpacing: ".06em", fontFamily: k.SERIF || "inherit" } }),
-          h("div", { style: { textAlign: "center", fontSize: k.FS(11.5), color: th.sub, marginBottom: 14 } }, ids.map(nameOf).join(" · ") + (d.meGo ? "　你跟着走" : "")),
+          h("div", { style: { textAlign: "center", fontSize: k.FS(11.5), color: th.sub, marginBottom: 14 } }, ids.map(nameOf).join(" · ") + (d.meGo && ids.indexOf("me") < 0 ? "　你跟着走" : "")),
           d.stops.map((s, i) => h("div", { key: i, "data-wk": "tourrow", style: { display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderTop: "1px dashed " + th.line } },
             h("div", { style: { width: 30, flexShrink: 0, textAlign: "center", fontSize: k.FS(18), fontWeight: 800, color: th.accent, fontVariantNumeric: "tabular-nums" } }, String(i + 1).padStart(2, "0")),
             h("div", { style: { flex: 1, minWidth: 0 } },

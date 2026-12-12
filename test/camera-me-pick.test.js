@@ -16,3 +16,13 @@ test("写字和出图都认 meIn", () => {
     assert.match(app, new RegExp("storyCast\\(camMeIds\\(ids, " + v + "\\.meIn\\)\\)"));
   }
 });
+
+test("巡演也能点上你上台", () => {
+  const ui = rd("js/camera-story.js"), app = rd("js/app.js");
+  assert.match(ui, /withMe: true, wk: "tourone"/);
+  assert.match(ui, /meIn: ids\.indexOf\("me"\) >= 0, meGo: !!d\.meGo \|\| ids\.indexOf\("me"\) >= 0/);
+  assert.match(rd("js/camera.js"), /h\(window\.CameraTour, \{ characters: chars, meName: props\.meName/);
+  assert.match(app, /const tourPlan = async \(ids, brief, meIn\)/);
+  assert.match(app, /camInFrame\(camMeIds\(ids, tour\.meIn\), d && d\.stageIn\)/);
+  assert.match(app, /uName \+ " 也在台上，跟大家一起演。"/);
+});
