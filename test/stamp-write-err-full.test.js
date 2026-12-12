@@ -11,3 +11,13 @@ assert.ok(fn(new Error(long)).includes("〔某模型｜等了 3 秒〕"), "诊�
 assert.ok(!/err: "没写出来：" \+ String\(e && e\.message \|\| e\)\.slice\(0, 60\)/.test(app), "写卡不再截 60 字");
 assert.ok(/模型只交回了/.test(app), "缺张时说清楚缺了几张");
 console.log("ok stamp-write-err-full");
+// 只有卡名没有正文的不算写好
+global.window = global.window || {};
+const core = fs.readFileSync(path.join(__dirname, "../js/stamps-core.js"), "utf8");
+assert.ok(/function hasBody\(tx, rarity\)/.test(core));
+assert.ok(/StampsCore\.hasBody\(/.test(app), "写卡那里用上了");
+const hb = new Function(core.slice(core.indexOf("function hasBody"), core.indexOf("  // 领聊天里那封")) + "; return hasBody;")();
+assert.strictEqual(hb({ name: "雨夜" }, "R"), false);
+assert.strictEqual(hb({ name: "雨夜", narration: "他把伞往你那边偏了一点" }, "R"), true);
+assert.strictEqual(hb({ name: "雨夜", line: "" }, "SR"), false);
+console.log("ok stamp-has-body");
