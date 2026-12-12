@@ -427,6 +427,8 @@
     const [fitBusy, setFitBusy] = useState("");
     // 给TA看（她 2026-11-26 挑的前三个好玩的）：拍完挑一个人看这张——TA 说一句、在相纸白边上写一行；还能发进TA的聊天
     const [look, setLook] = useState(null);       // {pid, busy, say, caption}
+    // 直接发（她 2026-12-12「相机拍的照片能不能直接发到聊天」）：开着时点头像就把这张原样发进 TA 的聊天，不先给 TA 看、不花调用
+    const [direct, setDirect] = useState(false);
     const [talkBusy, setTalkBusy] = useState("");  // 一起逛：哪张贴纸正在想说什么
     // 一起逛说过的话都记着，能回看（她 2026-11-27「可以回看一下」）：x_camTalkLog，最近 200 段；回看是整页
     const [talkLog, setTalkLog] = useState(() => { try { const v = typeof loadJSON === "function" ? loadJSON("x_camTalkLog", []) : []; return Array.isArray(v) ? v : []; } catch (e) { return []; } });
@@ -655,6 +657,12 @@
       const cv = document.createElement("canvas"); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); return cv.toDataURL("image/jpeg", 0.82); };
     // 存／发出去的那一张：TA 写了字就是带白边那张拍立得，没写就是原片
     const finalBlob = async () => look && look.caption ? await polaroid(shot.blob, look.caption, loadImg) : shot.blob;
+    const sendDirect = async pid => {
+      if (!shot || !props.onShare) return;
+      const p = people.find(x => x.id === pid);
+      try { await props.onShare(pid, shot.blob, ""); setDirect(false); props.toast && props.toast("发给" + ((p && p.name) || "TA") + "了"); }
+      catch (e) { props.toast && props.toast("没发出去：" + String(e && e.message || e).slice(0, 300)); }
+    };
     const sendTo = async () => {
       if (!shot || !look || !props.onShare) return;
       try { await props.onShare(look.pid, await finalBlob(), look.caption || ""); } catch (e) { props.toast && props.toast("没发出去：" + String(e && e.message || e).slice(0, 80)); }
@@ -750,11 +758,14 @@
           props.onShare ? h("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: 6 } },
             h("button", { "data-wk": "cambtn", "data-part": "sendto", onClick: sendTo, style: { height: 30, padding: "0 14px", borderRadius: 15, border: "none", background: GRAD, color: "#fff", fontSize: FS(12), fontWeight: 600 } }, "发给" + ((lp && lp.name) || "TA"))) : null) : null,
         h("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
-          h("span", { style: { flexShrink: 0, color: "rgba(255,255,255,.7)", fontSize: FS(12) } }, lk && lk.busy ? "在看…" : "给TA看"),
+          h("span", { style: { flexShrink: 0, color: direct ? "#ffb3c9" : "rgba(255,255,255,.7)", fontSize: FS(12) } }, direct ? "发给谁" : lk && lk.busy ? "在看…" : "给TA看"),
           h("div", { style: { display: "flex", gap: 8, overflowX: "auto", padding: "2px 0" } },
-            order.map(p => h("button", { key: p.id, "data-wk": "camlookone", "data-on": lk && lk.pid === p.id ? "1" : "0", onClick: () => showTo(p.id), "aria-label": p.name,
+            order.map(p => h("button", { key: p.id, "data-wk": "camlookone", "data-on": lk && lk.pid === p.id ? "1" : "0", onClick: () => direct ? sendDirect(p.id) : showTo(p.id), "aria-label": p.name,
               style: { flexShrink: 0, border: "none", background: "transparent", padding: 0, opacity: lk && lk.busy && lk.pid !== p.id ? .4 : 1 } },
-              avatarRing(p, lk && lk.pid === p.id, 36)))))) : null;
+              avatarRing(p, lk && lk.pid === p.id, 36)))),
+          props.onShare ? h("button", { "data-wk": "cambtn", "data-part": "senddirect", onClick: () => setDirect(v => !v),
+            style: { flexShrink: 0, marginLeft: "auto", height: 30, padding: "0 12px", borderRadius: 15, border: direct ? "none" : "1px solid rgba(255,255,255,.3)", background: direct ? GRAD : "transparent", color: "#fff", fontSize: FS(12) } }, direct ? "取消" : "直接发") : null),
+        direct ? h("div", { "data-wk": "camdirectnote", style: { marginTop: 6, color: "rgba(255,255,255,.6)", fontSize: FS(11) } }, "点一个人，这张原样发进你们的聊天，不花调用；TA 等你说话再回。") : null) : null;
       return h("div", { "data-wk": "campage", "data-part": "result", className: "h-full", style: { position: "relative", background: "radial-gradient(120% 70% at 50% 0%, #3a2433 0%, #17121a 60%)", display: "flex", flexDirection: "column" } },
         h("div", { style: { paddingTop: safeTop(8), paddingLeft: 12, paddingRight: 12, display: "flex", alignItems: "center" } },
           roundBtn(IC.back, () => setShot(null), "back", "返回"),
