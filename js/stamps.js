@@ -634,7 +634,7 @@
                 h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(14) } }, "一键盖到 " + nextGate + " 级"), h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), opacity: .75 } }, "共消耗 " + toGate)) : null)) : null) : null,
         // 还没写好
         !tx ? h("div", { "data-wk": "stampbox", style: { marginTop: 16, padding: "12px 14px", borderRadius: 12, border: "1px solid " + LINE } },
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P5 } }, card.writing && !stale ? PT("他还在写，等一会儿。") : (card.err || "这一张没写出来。")),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), lineHeight: 1.6, color: P5, wordBreak: "break-word", userSelect: "text", WebkitUserSelect: "text" } }, card.writing && !stale ? PT("他还在写，等一会儿。") : (card.err || "这一张没写出来。")),
             (!card.writing || stale) ? h("button", { onClick: () => onRewrite(card), className: "active:opacity-70", style: { marginTop: 8, padding: "7px 16px", borderRadius: 999, border: "1px solid " + P, color: P, fontFamily: F_BODY, fontSize: fs(12.5) } }, "重写这一张") : null) : null,
         // 时刻回廊：卡上那句台词摆在这儿；R 卡就是他心里那句（她 2026-11-03：不塞进「那一刻」里）
         tx ? h(React.Fragment, null,

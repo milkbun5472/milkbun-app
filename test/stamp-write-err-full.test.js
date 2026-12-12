@@ -1,0 +1,13 @@
+// 邮票册写卡失败：原因整段留着，不截到 60 字（她 2026-12-12）
+const assert = require("assert");
+const fs = require("fs"), path = require("path");
+const app = fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8");
+assert.ok(/const stampErrText = e =>/.test(app), "公共的那一个");
+const a = app.indexOf("const stampErrText = e =>");
+const body = app.slice(a, a + 200);
+const fn = new Function("return " + body.slice(body.indexOf("e =>"), body.indexOf(";\n")))();
+const long = "上游返回 500 " + "x".repeat(200) + "〔某模型｜等了 3 秒〕";
+assert.ok(fn(new Error(long)).includes("〔某模型｜等了 3 秒〕"), "诊断那段不能被截掉");
+assert.ok(!/err: "没写出来：" \+ String\(e && e\.message \|\| e\)\.slice\(0, 60\)/.test(app), "写卡不再截 60 字");
+assert.ok(/模型只交回了/.test(app), "缺张时说清楚缺了几张");
+console.log("ok stamp-write-err-full");
