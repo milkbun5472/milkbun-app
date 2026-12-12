@@ -19652,11 +19652,34 @@ function OfflineStylePromptPreview({ style, t }) {
 // 「吃入文风预设」小节。线下单人和群线下共用一份——两边这块以前各写各的，
 // 一改就得改两遍还容易只改一边（自定义文风那块就吃过这个亏）。
 // 开关默认关：不开＝下面那套原本的文风预选照旧生效，一个字都不变。
-function OfflineStylePresetSection({ t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab, online }) {
+function OfflineStylePresetSection({ t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab, online, styleKey, setStyleKey }) {
   const SP = window.StylePresets;
   const presets = SP ? SP.list() : [];
   const cur = presetId && SP ? SP.byId(presetId) : null;
   const body = SP && cur ? SP.textFor(cur, online ? "online" : "offline", {}) : "";
+  // 线下只剩这一个「文风」（她 2026-12-12「这俩是不是一样的，收一下」）：最前面「默认」＝不指定，后面就是文风台里的每一份；
+  //   老的那排（电影感、细腻抒情……和她自己加的）已经搬进文风台。这一局还记着老的 styleKey 的，打开时接到搬过去的那一份上
+  const oldKey = !online && !presetOn && styleKey && styleKey !== "default" && SP && SP.oldId ? SP.oldId(styleKey) : "";
+  useEffect(() => { if (oldKey && SP.byId(oldKey)) { setPresetOn(true); setPresetId(oldKey); setStyleKey && setStyleKey("default"); } }, [oldKey]);
+  if (!online) {
+    const chip = (key, label, on, onClick) => h("button", { key, "data-wk": "offstylechip", "data-on": on ? "1" : "0", onClick, className: "px-3 py-1.5",
+      style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub } }, label);
+    const useDefault = !presetOn || !cur;
+    return h("div", { "data-wk": "offstyle", className: "pt-5", style: { borderTop: "1px solid " + t.line, marginTop: 18 } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.sub } }, "文风"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, marginBottom: 10, lineHeight: 1.5 } }, "这一局照哪份写。「默认」不另外指定，照角色自己的人设来；别的都是文风台里的预设，想加、想改、想导入一份，去文风台。中途换了，下一拍起生效。"),
+      h("div", { className: "flex flex-wrap gap-2 mb-2" },
+        [chip("__default", "默认", useDefault, () => { setPresetOn(false); setStyleKey && setStyleKey("default"); })]
+          .concat(presets.map(p => chip(p.id, p.name, !useDefault && presetId === p.id, () => { setPresetOn(true); setPresetId(p.id); setStyleKey && setStyleKey("default"); })))),
+      h("div", { "data-wk": "block", className: "p-3", style: { background: t.bg, borderRadius: 8, border: "1px solid " + t.line } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1, color: t.fog, marginBottom: 4 } },
+          useDefault ? "提示词 · 默认" : ((cur.mods || []).length ? (cur.mods || []).length + " 个模块" + (String(cur.free || "").trim() ? " ＋ 手写" : "") : "手写") + " · 共 " + String(body).replace(/\s/g, "").length + " 字"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub, whiteSpace: "pre-wrap", maxHeight: 110, overflow: "hidden" } },
+          useDefault ? "不额外指定文风，由角色本身的人设决定叙事口吻。" : (body || "（这条预设是空的）"))),
+      h("button", { "data-wk": "offstylelab", onClick: () => onOpenStyleLab && onOpenStyleLab(), className: "mt-3 px-3 py-1.5 active:opacity-60",
+        style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", borderRadius: 999, border: "1px dashed " + t.line, background: "transparent", color: t.tint } },
+        "去文风台搭一份、导入 →"));
+  }
   return h("div", { className: "pt-5", style: { borderTop: "1px solid " + t.line, marginTop: 18 } },
     h("div", { className: "flex items-center justify-between" },
       h("div", { className: "pr-3" },
@@ -20378,9 +20401,8 @@ function OfflineMode({
         h("span", { style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, sRawN + " 拍")),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 10, lineHeight: 1.55 } }, "正在进行的这一场，TA 每轮读的是还没浓缩的那几拍原文（TA 的和你的一起数）。攒到这个数，较早的就浓缩成前情提要（多花一次后台调用），只留最近三分之一原样。调小了每轮输入少、花得少，更早的细节只剩提要；默认 50。"),
       h(Slider, { value: sRawN, min: 10, max: 50, step: 5, onChange: setSRawN }))),
-      offShow("style", "preset", "吃入文风预设",
-    h(OfflineStylePresetSection, { t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab })),
-      offShow("style", "custom", "自定义文风", styleSection),
+      offShow("style", "preset", "文风",
+    h(OfflineStylePresetSection, { t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab, styleKey, setStyleKey })),
       offShow("style", "example", "好吃片段库", exampleSection),
       offShow("scene", "autoshot", characterText(char, "他会不会自己拍照"),
     h("button", { "data-wk": "offautoshot", "data-on": sNoShot ? "0" : "1", onClick: () => setSNoShot(v => !v), className: "w-full pt-5 flex items-center justify-between active:opacity-70", style: { gap: 12, textAlign: "left" } },
@@ -20458,7 +20480,6 @@ function OfflineMode({
   const scroller = useRef(null);
   const [pick, setPick] = useState(null);   // 线下多选收进时刻：null＝没在选
   // 设置弹层里的「文风预设」小节（进行中随时改）
-  const styleSection = h(OfflineCustomStyleSection, { t, editor: styleEditor });
   const exampleSection = h("div", { className: "pt-5", style: { borderTop: "1px solid " + t.line, marginTop: 18 } },
     h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.sub } }, "好吃片段库 · " + ((os.examples || []).length) + "/12"),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, marginBottom: 10, lineHeight: 1.6 } }, "在角色写得特别对味的卡片上点 ✦ 收藏。生成时本地挑最多两段，只学声纹和节奏，不照抄旧剧情，也不额外调用模型。"),
@@ -20517,9 +20538,8 @@ function OfflineMode({
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginBottom: 18 } }, "进入线下后，你和 " + cName + " 默认身处同一个地方，Ta 会带动作、心理与旁白地演绎。" + (room && !room.main ? "这场只属于「" + room.name + "」，心声和记录不写回主时间线。" : "") + "可以先铺垫一句开场，选一个文风。"),
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, marginBottom: 6 } }, "开场白 / 铺垫第一句剧情"),
         h("textarea", { "data-wk": "textarea", value: opening, onChange: e => setOpening(e.target.value), rows: 3, placeholder: "如：*雨下得很大，我推门进了那家咖啡馆，看见你已经坐在窗边*（可留空；进去后你先说，或点「让 Ta 演绎」让 Ta 起头）", className: "w-full outline-none p-3 mb-5", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink, background: "#fff", border: `1px solid ${t.line}`, borderRadius: 8, resize: "none" } }),
-        h(OfflineSetupStyleSection, { t, editor: styleEditor }),
-        // 预设台也在进门这一页选（群里反馈 2026-09-27：「进线下的时候也让我选一下预设台的文风，现在进去先来一段默认的」）
-        h(OfflineStylePresetSection, { t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab }),
+        // 进门这一页也选文风（群里反馈 2026-09-27）；老的那排已经收进这一个（她 2026-12-12）
+        h(OfflineStylePresetSection, { t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab, styleKey, setStyleKey }),
         h(OfflineTastePanel, { t, compact: true, pace: sTastePace, setPace: setSTastePace, focus: sTasteFocus, setFocus: setSTasteFocus, density: sTasteDensity, setDensity: setSTasteDensity }),
         h("button", { "data-wk": "block", onClick: enter, className: "w-full py-3 mb-8", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", background: t.ink, color: t.bg2, borderRadius: 8 } }, "进入线下 →"),
         h(OfflineSetupHistory, { sessions, t, fmtStamp, onSelect: setReadView, onDelSession, who: cName })),
@@ -21505,7 +21525,6 @@ function GroupOfflineMode({
   const [pick, setPick] = useState(null);   // 线下多选收进时刻：null＝没在选
   const memberLine = members.map(c => c.name).join("、");
   // 设置弹层里的「文风预设」小节（进行中随时改）
-  const styleSection = h(OfflineCustomStyleSection, { t, editor: styleEditor });
   useEffect(() => {
     if (activeSession && view === "setup") setView("live");
   }, [activeSession]);
@@ -21556,9 +21575,8 @@ function GroupOfflineMode({
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginBottom: 18 } }, "进入线下后，你和 " + memberLine + " 默认身处同一个地方，他们会带动作、心理与旁白地彼此互动、跟你相处。可以先铺垫一句开场，选一个文风。"),
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, marginBottom: 6 } }, "开场白 / 铺垫第一句剧情"),
         h("textarea", { "data-wk": "textarea", value: opening, onChange: e => setOpening(e.target.value), rows: 3, placeholder: "如：*包厢里灯光暖黄，我推门进去，他们几个已经围着桌子坐下了*（可留空；进去后你先说，或点「让他们演绎」让他们起头）", className: "w-full outline-none p-3 mb-5", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink, background: "#fff", border: `1px solid ${t.line}`, borderRadius: 8, resize: "none" } }),
-        h(OfflineSetupStyleSection, { t, editor: styleEditor }),
-        // 预设台也在进门这一页选（群里反馈 2026-09-27：「进线下的时候也让我选一下预设台的文风，现在进去先来一段默认的」）
-        h(OfflineStylePresetSection, { t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab }),
+        // 进门这一页也选文风（群里反馈 2026-09-27）；老的那排已经收进这一个（她 2026-12-12）
+        h(OfflineStylePresetSection, { t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab, styleKey, setStyleKey }),
         h(OfflineTastePanel, { t, compact: true, pace: sTastePace, setPace: setSTastePace, focus: sTasteFocus, setFocus: setSTasteFocus, density: sTasteDensity, setDensity: setSTasteDensity }),
         h("button", { "data-wk": "block", onClick: enter, className: "w-full py-3 mb-8", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", background: t.ink, color: t.bg2, borderRadius: 8 } }, "进入线下 →"),
         h(OfflineSetupHistory, { sessions, t, fmtStamp, onSelect: setReadView, onDelSession, who: gName, members })),
@@ -21664,9 +21682,8 @@ function GroupOfflineMode({
         h("span", { style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, sMemN + " 条")),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 10, lineHeight: 1.55 } }, "额外带入与群成员相关的记忆库条目；0=不带。群聊未开启记忆互通时不会注入。"),
       h(Slider, { value: sMemN, min: 0, max: 20, step: 1, onChange: setSMemN }))),
-      gShow("style", "preset", "吃入文风预设",
-    h(OfflineStylePresetSection, { t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab })),
-      gShow("style", "custom", "自定义文风", styleSection),
+      gShow("style", "preset", "文风",
+    h(OfflineStylePresetSection, { t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab, styleKey, setStyleKey })),
       gShow("style", "desc", "让角色描写我的行动",
     h("div", { className: "flex items-center justify-between pt-5" },
       h("div", { className: "pr-3" },
