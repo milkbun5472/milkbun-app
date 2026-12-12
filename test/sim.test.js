@@ -34,7 +34,7 @@ assert.ok(/【小U这一段什么都没排/.test(K.turnInstruction(g2, { events:
 const app = src("js/app.js");
 assert.ok(/screen === "sim"\) body = h\(window\.SimApp/.test(app) && /tag: "sim", logLabel: "模拟器·"/.test(app) && /prose: true, story: true, noBi: true, tag: "sim"/.test(app));
 assert.ok(/data-lazy="sim"/.test(src("index.html")));
-assert.ok(/sim: \{ kind: "app", zh: "模拟器"/.test(src("js/components.js")) && /placeNewAppOnce\(st, "sim", "trpg", "x_simPlaced"\)/.test(src("js/components.js")));
+assert.ok(/sim: \{ kind: "app", zh: "模拟器"/.test(src("js/components.js")) && /joinAppOnce\("sim", "camera", "x_simJoinDo"\)/.test(src("js/components.js")));
 assert.ok(/\{ key: "sim", zh: "模拟器", pre: \["模拟器"\] \}/.test(src("js/engine.js")) && /"x_sims"/.test(src("js/engine.js")));
 assert.ok(/zh:"模拟器",pages:Object\.freeze\(\["sim"\]\)/.test(src("js/theme-studio.js")));
 assert.ok(/id: "sim", app: "sim", zh: "模拟器"/.test(src("js/assistant-manual.js")));
