@@ -21637,24 +21637,24 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     });
     return { picks: (Array.isArray(d && d.picks) ? d.picks : []).map(x => ({ who: camT(x && x.who), pick: camT(x && x.pick), why: camT(x && x.why) })).filter(x => x.who), reveal: camT(d && d.reveal), ending: camT(d && d.ending), mine: love ? pickName : "", love };
   };
-  const worldsPlan = async (charId, brief) => {
+  const worldsPlan = async (charId, brief, meIn) => {
     const { c, r } = storyLead([charId]), uName = (camHerOf(c.id) || {}).name || "她";
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
-      instruction: "想几个平行世界里的你：同一个你，换了一个世界、一种人生。" + (String(brief || "").trim() ? "她想看的是：「" + String(brief).trim() + "」。" : "")
+      instruction: "想几个平行世界里的你：同一个你，换了一个世界、一种人生。" + (meIn ? uName + " 也跟着一起去，每个世界里也有一个那个世界的她。" : "") + (String(brief || "").trim() ? "她想看的是：「" + String(brief).trim() + "」。" : "")
         + "每个世界 world 写那是个什么世界（短），who 写那个世界里的你是什么人、在过什么日子。世界之间要拉开。那个世界里的你可以是另一个年纪、另一种身份、另一种活法，性子也可以被那个世界磨成另一个样子——底下还是你，但不用处处跟现在的你一样。",
       schemaHint: "{\"worlds\":[{\"world\":\"什么世界\",\"who\":\"那个世界的你\"}]}",
       plan: true, logFrom: "相机·平行人生"
     });
     return (Array.isArray(d && d.worlds) ? d.worlds : []).map(x => ({ world: String((x && x.world) || "").trim(), who: String((x && x.who) || "").trim() })).filter(x => x.world);
   };
-  const worldCard = async (charId, w, done) => {
+  const worldCard = async (charId, w, done, meIn) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
     const { c, r } = storyLead([charId]), uName = (camHerOf(c.id) || {}).name || "她";
     const d = await runProbe(r, ctxFor(c), {
       voice: true,
       instruction: "在一个平行世界里：" + w.world + "。那个世界的你：" + (w.who || "照这个世界和你的性格去想") + "\n"
         + (done && done.length ? "【已经写过的别的世界】\n" + done.map(x => "- " + x).join("\n") + "\n" : "")
-        + "photo 是那个世界的你的一张写真：穿什么、在哪、在干嘛、什么神情、光从哪来，照那个世界和那个世界里的你来拍（年纪、打扮、气质跟着那个世界的你走，不用跟现在一样），要好看；"
+        + (meIn ? "这一趟 " + uName + " 也跟着来了：photo 是那个世界里你和那个世界的她同框的一张写真，她是下面 her 写的那个人，" : "photo 是那个世界的你的一张写真：") + "穿什么、在哪、在干嘛、什么神情、光从哪来，照那个世界和那个世界里的你来拍（年纪、打扮、气质跟着那个世界的你走，不用跟现在一样），要好看；"
         + "letter 是那个世界的你写给 " + uName + " 的信：那个世界里你们是怎么遇见的、或者还没遇见，那个你想对她说什么，长短跟着那个世界的你的心情和说话的样子来。"
         + "\n" + CAM_SHOT_SPEC
         // 世界档案、那个世界的她、留给现在的暗号（她 2026-11-27「平行人生丰富点好玩点」）
@@ -21666,7 +21666,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     });
     const scene = "平行世界「" + w.world + "」里的" + c.name + "：" + String((d && d.photo) || w.who || "").trim();
     // 穿那个世界的衣服：不拿他现在的衣柜、此刻穿着、钉住的常服（跟电影剧照同一个开关）
-    const blob = await castShotBlob([{ ...c, closet: "", outfit: "", photoOutfit: "" }], camShotScene(scene + "。穿的是那个世界里他会穿的衣服，照那个世界的年代和他在那儿的身份来。", d && d.shot), { kind: "other", costume: true, popts: { cinematic: true, closet: "", ...camShotOpts(d && d.shot) } });
+    // 她也跟着来（她 2026-12-12「补吧」）：写真里是两个人，她穿那个世界的她会穿的
+    const _her = meIn ? storyCast(["me"]).map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })) : [];
+    const blob = await castShotBlob([{ ...c, closet: "", outfit: "", photoOutfit: "" }].concat(_her), camShotScene(scene + (_her.length && d && d.her ? "。同框的是那个世界的她：" + String(d.her).trim() : "") + "。穿的是那个世界里" + (_her.length ? "他们" : "他") + "会穿的衣服，照那个世界的年代和" + (_her.length ? "各自" : "他") + "在那儿的身份来。", d && d.shot), { kind: _her.length ? "group" : "other", costume: true, popts: { cinematic: true, closet: "", ...camShotOpts(d && d.shot) } });
     const T = v => String(v == null ? "" : v).trim(), pf = (d && d.profile) || {};
     return { blob, photo: T(d && d.photo), shot: T(d && d.shot), letter: T(d && d.letter), profile: { name: T(pf.name), age: T(pf.age), job: T(pf.job), people: T(pf.people), habit: T(pf.habit) }, her: T(d && d.her), secret: T(d && d.secret) };
   };

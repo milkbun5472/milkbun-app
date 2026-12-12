@@ -360,21 +360,21 @@
       const think = async () => {
         if (busy) return; if (!d.charId) { toast("先挑一个人"); return; }
         setBusy("plan");
-        try { const ws = await props.onWorldsPlan(d.charId, d.brief); if (!ws.length) throw new Error("没想出来，再试一次"); set({ worlds: ws }); }
+        try { const ws = await props.onWorldsPlan(d.charId, d.brief, !!d.meIn); if (!ws.length) throw new Error("没想出来，再试一次"); set({ worlds: ws }); }
         catch (e) { toast("没想成：" + String(e && e.message || e).slice(0, 80)); } finally { setBusy(""); }
       };
       const go = () => {
         const ws = d.worlds.filter(w => String(w.world || "").trim()); if (!d.charId || !ws.length) { toast("至少一个世界"); return; }
-        const t = { id: "pw_" + Date.now().toString(36), ts: Date.now(), charId: d.charId, brief: d.brief, worlds: ws.map(w => ({ world: w.world, who: w.who || "", card: null })) };
+        const t = { id: "pw_" + Date.now().toString(36), ts: Date.now(), charId: d.charId, meIn: !!d.meIn, brief: d.brief, worlds: ws.map(w => ({ world: w.world, who: w.who || "", card: null })) };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       const setW = (i, p) => set({ worlds: d.worlds.map((w, j) => j === i ? Object.assign({}, w, p) : w) });
       return page("平行人生", () => setDraft(null), [
-        card("who", "谁", "挑一个", h(PeoplePick, { th, chars, ids: d.charId ? [d.charId] : [], onToggle: id => set({ charId: id }), wk: "worldone" })),
+        card("who", "谁", "挑一个；点上你就是你也一起去，每个世界的写真里都有那个世界的你", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, withMe: true, ids: (d.charId ? [d.charId] : []).concat(d.meIn ? ["me"] : []), onToggle: id => id === "me" ? set({ meIn: !d.meIn }) : set({ charId: id }), wk: "worldone" })),
         card("brief", "想看哪种人生", "可以空着，让TA自己想", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在想…" : d.worlds.length ? "重新想几个" : "让TA想几个世界", think, "plan", busy),
-            h(ClearDraft, { th, wk: "worldbtn", show: d.charId || d.worlds.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft({ charId: "", brief: "", worlds: [] }); } })))),
+            h(ClearDraft, { th, wk: "worldbtn", show: d.charId || d.worlds.length || String(d.brief || "").trim(), onClear: () => { clearDraft(); setDraft({ charId: "", meIn: false, brief: "", worlds: [] }); } })))),
         card("worlds", "几个世界", d.worlds.length ? d.worlds.length + " 个，一个一张写真一封信" : "还没有", h("div", null,
           d.worlds.map((w, i) => h("div", { key: i, "data-wk": "worldrow", style: { padding: "2px 0", marginBottom: 18 } },
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", marginBottom: 6 } },
@@ -391,7 +391,7 @@
       // 去第 idx 个世界；去过的就是重来一张（写真和信一起换），新的成了才换掉旧图
       const visitAt = async idx => {
         const wi = pw.worlds[idx]; if (busy || !wi) return; setBusy("go:" + idx);
-        try { const r = await props.onWorldCard(pw.charId, wi, pw.worlds.filter((w, i) => w.card && i !== idx).map(w => w.world + "：" + String(w.card.letter || "").slice(0, 80)));
+        try { const r = await props.onWorldCard(pw.charId, wi, pw.worlds.filter((w, i) => w.card && i !== idx).map(w => w.world + "：" + String(w.card.letter || "").slice(0, 80)), !!pw.meIn);
           const key = await putImg("img_world_", r.blob);
           put(loadL(KEY).map(t => t.id === pw.id ? Object.assign({}, t, { worlds: t.worlds.map((w, i) => i === idx ? Object.assign({}, w, { card: { imgKey: key, photo: r.photo, shot: r.shot || "", letter: r.letter, profile: r.profile || null, her: r.her || "", secret: r.secret || "", ts: Date.now() } }) : w) }) : t));
           if (wi.card) delImgs(cardKeys(wi.card)); }

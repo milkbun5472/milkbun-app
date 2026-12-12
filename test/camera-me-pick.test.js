@@ -26,3 +26,12 @@ test("巡演也能点上你上台", () => {
   assert.match(app, /camInFrame\(camMeIds\(ids, tour\.meIn\), d && d\.stageIn\)/);
   assert.match(app, /uName \+ " 也在台上，跟大家一起演。"/);
 });
+
+test("异世界也能点上你一起去", () => {
+  const ui = rd("js/camera-story.js"), app = rd("js/app.js");
+  assert.match(ui, /onToggle: id => id === "me" \? set\(\{ meIn: !d\.meIn \}\) : set\(\{ charId: id \}\), wk: "worldone"/);
+  assert.match(ui, /ts: Date\.now\(\), charId: d\.charId, meIn: !!d\.meIn/);
+  assert.match(rd("js/camera.js"), /h\(window\.CameraWorlds, \{ characters: chars, meName: props\.meName/);
+  assert.match(app, /const worldCard = async \(charId, w, done, meIn\)/);
+  assert.match(app, /kind: _her\.length \? "group" : "other"/);
+});
