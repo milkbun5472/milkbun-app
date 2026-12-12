@@ -65,3 +65,13 @@ assert.ok(/g\.wantUI && !g\.ui && !g\.uiTried/.test(src("js/sim.js")) && /"data-
 assert.ok(/ideasRule\(u\)/.test(src("js/sim.js")) && /"data-wk": "simidea"/.test(src("js/sim.js")) && /\\"ideas\\":\{\\"self\\"/.test(K.SCHEMA_TURN.replace(/"/g, "\\\"")) === false || /"ideas":\{"self"/.test(K.SCHEMA_TURN), "行事簿给现成的几样，跟这一段同一次写"); console.log("sim ideas ok");
 assert.ok(/var fixRows=function\(\)/.test(src("js/sim.js")) && /window\.render\(d\.data\);fixRows\(\);/.test(src("js/sim.js")) && /那一排自己要能左右滑/.test(K.uiInstruction({ world: "x", me: {}, people: [] }, {})), "横着放不下的那一排能滑"); console.log("sim rows ok");
 assert.ok(/这几块都要在你这一页里做出来/.test(K.uiInstruction({ world: "x", me: {}, people: [] }, {})) && /history: \(g\.segs \|\| \[\]\)\.map/.test(src("js/sim.js")) && /drawn: \(plan\.events/.test(src("js/sim.js")), "对话、行事簿、日记、小报、人物、关系、结局都在专属界面里做"); console.log("sim panels ok");
+// 结局分支＋图鉴（她 2026-12-13 可玩性第一样）
+{
+  const g = { stats: [{ k: "fame", name: "名声", v: 70 }], rels: [{ a: "me", b: "甲", v: 6 }], threads: [{ text: "你答应替甲保密" }], routes: [{ name: "A", aff: [{ name: "甲", op: ">=", v: 90 }] }, { name: "B", stats: [{ k: "fame", op: ">=", v: 60 }], threads: ["保密"] }] };
+  const p = K.routeProgress(g, g.routes[1]); assert.strictEqual(p.done, true); assert.strictEqual(K.routeProgress(g, g.routes[0]).met, 0);
+  assert.strictEqual(K.bestRoute(g).r.name, "B", "收尾照满足得最多的那条");
+  const s = src("js/sim.js");
+  assert.ok(/routes：这一局可能走到的四到六种结局/.test(s) && /这一局走到的结局/.test(s) && /saveJSON\(ACH,/.test(s) && /"data-wk": "simachieve"/.test(s), "开局定结局、收尾照它写、收进图鉴");
+  assert.ok(/"x_simEndings"/.test(src("js/engine.js")), "图鉴跟着存档走");
+}
+console.log("sim routes ok");
