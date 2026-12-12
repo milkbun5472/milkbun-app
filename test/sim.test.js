@@ -39,3 +39,12 @@ assert.ok(/\{ key: "sim", zh: "模拟器", pre: \["模拟器"\] \}/.test(src("js
 assert.ok(/zh:"模拟器",pages:Object\.freeze\(\["sim"\]\)/.test(src("js/theme-studio.js")));
 assert.ok(/id: "sim", app: "sim", zh: "模拟器"/.test(src("js/assistant-manual.js")));
 console.log("sim ok");
+// 韩剧式互动（她 2026-12-13）：每段同一次调用写好一场带三个选项的对话，选项后面怎么接、好感加减提前写好，点着走不调用；选了什么带进下一段
+{
+  const s = src("js/sim.js");
+  assert.ok(/\\"choices\\":\[\{\\"text\\":\\"她可以怎么回\\",\\"reply\\"/.test(s) && /choices 是三个/.test(s), "对话和选项跟正文同一次写");
+  assert.ok(/lastChoice: \{ who: lead, text: S\(c\.text\)/.test(s) && /上一段那场对话/.test(K.turnInstruction({ world: "x", unit: "年", maxTurns: 5, turn: 1, lastChoice: { who: "甲", text: "好啊" } }, { events: [] }, { userName: "小U" })), "选了什么带进下一段");
+  assert.ok(/rels: applyRels\(x\.rels, lead \? \[\{ a: ME, b: lead, d: Number\(c\.d\) \|\| 0/.test(s), "好感当场加减");
+  assert.ok(/drawScene: async g =>/.test(src("js/app.js")) && /画面里不要有人物/.test(src("js/app.js")), "画这一幕只画场景");
+}
+console.log("sim scene ok");

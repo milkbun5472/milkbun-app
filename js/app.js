@@ -41991,6 +41991,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         { prose: true, story: true, noBi: true, tag: "sim", logLabel: "模拟器·" + (kind === "open" ? "开局" : kind === "end" ? "收尾" : "一段"), schemaHint,
           instruction: "【这一局里的人】（照他们本人的人设，落进这个世界）\n" + castLines + "\n\n" + ins });
     },
+    // 「画这一幕」：只画场景、不画人（立绘叠在上面），走主用的生图站
+    drawScene: async g => {
+      if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
+      const sc = g.scene || {}, lines = (sc.lines || []).map(l => String(l && l.text || "")).join(" ").slice(0, 300);
+      const prompt = "一张竖版的游戏场景背景插画，柔和明亮、细节丰富、有空气感，像视觉小说里的背景图。地点：" + String(sc.place || (g.places || [])[0] || "") + "。这个世界：" + String(g.world || "").slice(0, 400)
+        + "。这一刻发生的事：" + lines + "。只画场景本身（建筑、室内、街道、自然、光线、天气、季节），画面里不要有人物、不要有文字。";
+      const out = await generateSelfieImage(prompt, null, { size: "1024x1536" });
+      const blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
+      if (!blob) throw new Error("没拿到图");
+      const key = "img_sim_" + g.id + "_" + Date.now().toString(36);
+      await idbImgPut(key, blob);
+      return key;
+    },
     toast: toast,
     onBack: () => setScreen("home")
   });else if (screen === "biece") body = h(window.BieceApp, {

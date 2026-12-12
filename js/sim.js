@@ -56,8 +56,8 @@
   const whenLabel = (g, n) => "第 " + n + " " + (g.unit === "季" ? "季" : g.unit === "月" ? "个月" : "年");
 
   // ── 给模型的说明（人设、记忆由 app.js 那边整份带上；这里只说这一次要什么）──
-  const SCHEMA_OPEN = "{\"title\":\"这一局的名字\",\"intro\":\"开局一段\",\"me\":{\"role\":\"她在这个世界是谁\",\"desc\":\"她的处境\"},\"stats\":[{\"k\":\"英文短键\",\"name\":\"数值名\",\"v\":50,\"max\":100,\"end\":false}],\"people\":[{\"name\":\"角色原名\",\"role\":\"在这个世界是谁\",\"goal\":\"想要什么\",\"fear\":\"怕什么\",\"secret\":\"藏着的事\",\"status\":\"开局时在做什么\"}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"v\":0,\"note\":\"几个字\"}],\"places\":[\"地名\"],\"deck\":[{\"t\":\"事件名\",\"desc\":\"起因和可能的走向\"}]}";
-  const SCHEMA_TURN = "{\"story\":\"这一段的经过\",\"happen\":[{\"who\":\"名字\",\"did\":\"这段做了什么\"}],\"results\":[{\"act\":\"她排的那件事\",\"res\":\"结果\"}],\"news\":[{\"t\":\"标题\",\"b\":\"正文\"}],\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"d\":0,\"note\":\"几个字\"}],\"people\":[{\"name\":\"名字\",\"status\":\"现在在做什么\",\"goal\":\"想要的东西变了才写\"}],\"gist\":\"一句话记下这一段\",\"hooks\":\"留给下一段的伏笔\",\"over\":false,\"why\":\"\"}";
+  const SCHEMA_OPEN = "{\"title\":\"这一局的名字\",\"intro\":\"开局一段\",\"me\":{\"role\":\"她在这个世界是谁\",\"desc\":\"她的处境\"},\"stats\":[{\"k\":\"英文短键\",\"name\":\"数值名\",\"v\":50,\"max\":100,\"end\":false}],\"people\":[{\"name\":\"角色原名\",\"role\":\"在这个世界是谁\",\"goal\":\"想要什么\",\"fear\":\"怕什么\",\"secret\":\"藏着的事\",\"status\":\"开局时在做什么\"}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"v\":0,\"note\":\"几个字\"}],\"places\":[\"地名\"],\"deck\":[{\"t\":\"事件名\",\"desc\":\"起因和可能的走向\"}],\"scene\":{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0}]},\"agenda\":[\"开头这段的安排（几个字）\"]}";
+  const SCHEMA_TURN = "{\"story\":\"这一段的经过\",\"happen\":[{\"who\":\"名字\",\"did\":\"这段做了什么\"}],\"results\":[{\"act\":\"她排的那件事\",\"res\":\"结果\"}],\"news\":[{\"t\":\"标题\",\"b\":\"正文\"}],\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"d\":0,\"note\":\"几个字\"}],\"people\":[{\"name\":\"名字\",\"status\":\"现在在做什么\",\"goal\":\"想要的东西变了才写\"}],\"gist\":\"一句话记下这一段\",\"hooks\":\"留给下一段的伏笔\",\"scene\":{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0}]},\"diary\":\"她这一段的日记\",\"impress\":[{\"name\":\"名字\",\"tags\":[\"几个字\"]}],\"agenda\":[\"下一段开头的安排（几个字）\"],\"over\":false,\"why\":\"\"}";
   const SCHEMA_END = "{\"chronicle\":[{\"when\":\"第几段\",\"line\":\"一句\"}],\"endings\":[{\"name\":\"名字\",\"end\":\"这个人的结局\"}],\"me\":\"她的结局\",\"epilogue\":\"收尾一段\"}";
 
   function worldBlock(g, ctx) {
@@ -70,6 +70,10 @@
       + (g.rels && g.rels.length ? "\n【关系】（-10 到 10）\n" + g.rels.map(r => (r.a === ME ? u : r.a) + "—" + (r.b === ME ? u : r.b) + " " + r.v + (r.note ? "（" + r.note + "）" : "")).join("\n") : "")
       + (g.places && g.places.length ? "\n【地方】" + g.places.join("、") : "");
   }
+  // 一场带选项的对话（她 2026-12-13 贴的韩剧式互动截图「界面有按钮互动」）：跟正文同一次调用写好，选项后面怎么接、好感加减多少也提前写好，
+  //   她点着往下走不再调用；选了什么记下来，下一段带进去
+  const sceneRule = (u, first) => "· scene：" + (first ? "开局" : "这一段里") + "挑一个最有意思的瞬间，写成一场" + u + "在场的面对面对话：place 在哪；who 是跟她对话的那个角色；lines 是对话本身，五到十句，who 写说话的人（叙述写「旁白」），每句短，像真人说话；"
+    + "choices 是三个" + u + "可以怎么回的选项，口吻、方向各不一样（不分对错，也不是好坏两头加一个中间），每个选项的 reply 是对方接下来两三句怎么回，d 是这么回以后那个角色对她的关系变多少（-3 到 3）。\n";
   function openInstruction(g, ctx) {
     const u = ctx.userName || "她", names = (ctx.castNames || []).join("、");
     return "要开一局模拟：时间一段一段往前走，" + names + " 和 " + u + " 都在这个世界里过日子。世界是：" + g.world + "\n"
@@ -81,6 +85,8 @@
       + "· places：这个世界里会反复出现的几处地方。\n"
       + "· deck：三十张左右的事件牌，是往后可能发生的事：奇遇、灾祸、来人、节日、冲突、机会、谣言、旧事翻出来……各种分量都要有，有的只关一个人，有的牵动所有人。desc 写起因和几种可能的走向，不写定结局。牌和牌之间要拉开，别都是同一种事。\n"
       + "· intro：开局一段，交代世界、" + u + "的处境、几个人此刻各在哪里。\n"
+      + sceneRule(u, true)
+      + "· agenda：开局这一段" + u + "大概会经过的几件事，三到五条，每条几个字。\n"
       + "title 起一个这一局的名字。";
   }
   function turnInstruction(g, plan, ctx) {
@@ -93,6 +99,7 @@
       + (gists ? "【前面几段】\n" + gists + "\n" : "")
       + (last ? "【上一段的经过（后半）】\n" + last.slice(-2500) + "\n" : "")
       + (g.hooks ? "【上一段留下的伏笔】" + g.hooks + "\n" : "")
+      + (g.lastChoice ? "【上一段那场对话，" + u + "是这么回" + g.lastChoice.who + "的】「" + g.lastChoice.text + "」" + (g.lastChoice.reply ? "，对方接的是：" + g.lastChoice.reply : "") + "——这一段从这里接着往下，别当没发生过。\n" : "")
       + "\n现在写" + whenLabel(g, n) + "这一整段。\n"
       + (acts.length ? "【" + u + "这一段排的事】\n" + acts.map(a => "· " + a).join("\n") + "\n" : "【" + u + "这一段什么都没排，就看他们自己过】\n")
       + (ev.length ? "【这一段碰上的事】（从事件牌里抽的，照这个世界和人物来展开，走向由人物自己的选择定）\n" + ev.map(e => "· " + e.t + "：" + e.desc).join("\n") + "\n" : "")
@@ -105,6 +112,10 @@
       + "· rels：这一段谁和谁的关系变了，d 是变多少（-4 到 4），note 几个字写为什么；没变的不写。\n"
       + "· people：谁现在在做什么；想要的东西变了才写 goal。\n"
       + "· gist 一句话记下这一段，hooks 留给下一段的伏笔。\n"
+      + sceneRule(u, false)
+      + "· diary：" + u + "用自己的口吻写的这一段的日记，三五句，记她自己看见的、在意的，她不知道的事不写进去。\n"
+      + "· impress：每个角色在" + u + "眼里现在是什么印象，各两三个短词。\n"
+      + "· agenda：下一段开头" + u + "大概会经过的几件事，三到五条，每条几个字。\n"
       + "· over：这一段走完这个世界里" + u + "的路就真到头了（死了、离开了、大局已定）才写 true，why 写为什么；平常都是 false。";
   }
   function endInstruction(g, ctx) {
@@ -198,23 +209,89 @@
         h("span", { style: { fontFamily: SERIF, fontSize: fs(16), color: col(r.v), minWidth: 30, textAlign: "right" } }, (r.v > 0 ? "+" : "") + r.v))));
   }
 
+  // ── 一局里：游戏主界面（她 2026-12-13 贴的「韩剧式剧情互动」那几张：「不是照抄，但我想要这种的，界面有按钮互动」）──
+  //   顶上一条状态栏，中间一块场景（可以画成图），左边一列按钮，右边一张这一段的安排便签，底下「今日事件」点开就是那场带选项的对话。
+  //   按钮打开的都是这一页里的一张纸：行事簿、地图、人物、日记、小报、关系
+  const pct = v => Math.round((clamp(Number(v) || 0, -10, 10) + 10) * 5);
+  const relWithMe = (g, name) => (g.rels || []).find(r => (r.a === ME && r.b === name) || (r.b === ME && r.a === name));
+  const portraitOf = (props, name) => { const c = (props.characters || []).find(x => x && x.name === name); const src = c && (c.refPhoto || c.avatarImage); return src ? (typeof resolveImg === "function" ? resolveImg(src) : src) : avatarOf(props, name); };
+  function SceneImg({ k }) {
+    const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k || null) : null;
+    return url ? h("img", { src: url, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } }) : null;
+  }
+  const ICONS = {
+    plan: "M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5",
+    map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14",
+    who: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M16 11a2.5 2.5 0 1 0 0-5 M18 14c1.8.6 3 2.2 3 4.5",
+    diary: "M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2z M6 19a2 2 0 0 1 2-2h11 M10 7h5",
+    news: "M4 5h13v14H6a2 2 0 0 1-2-2z M17 9h3v8a2 2 0 0 1-2 2 M7 9h7 M7 13h7 M7 16h4",
+    rel: "M7 7a2.5 2.5 0 1 0 0 .1z M17 7a2.5 2.5 0 1 0 0 .1z M12 18a2.5 2.5 0 1 0 0 .1z M8.5 9l2.5 6.5 M15.5 9L13 15.5 M9.5 7h5"
+  };
+  const icon = (d, c) => h("svg", { viewBox: "0 0 24 24", width: 20, height: 20, fill: "none", stroke: c || "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d }));
+
+  // 那场对话：立绘、名字牌、点一下往下走；走完给三个选项，选了以后对方接几句，好感当场加减（不调用）
+  function SceneView({ g, props, userName, onClose }) {
+    const sc = g.scene || {}, lines = Array.isArray(sc.lines) ? sc.lines : [], choices = Array.isArray(sc.choices) ? sc.choices : [];
+    const chosen = sc.chosen != null ? choices[sc.chosen] : null;
+    const [i, setI] = useState(sc.chosen != null ? lines.length : 0), [ri, setRi] = useState(sc.chosen != null ? 99 : 0);
+    const reply = chosen && Array.isArray(chosen.reply) ? chosen.reply : [];
+    // 到了选的时候，最后那句留在框里（问的是什么得看得见）
+    const cur = i < lines.length ? lines[i] : chosen ? reply[Math.min(ri, reply.length - 1)] : lines[lines.length - 1] || null;
+    const who = S(cur && cur.who), narr = !who || who === "旁白";
+    const lead = S(sc.who);
+    const pick = k => {
+      const c = choices[k]; if (!c || sc.chosen != null) return;
+      patchOne(g.id, x => ({ scene: Object.assign({}, x.scene, { chosen: k }), rels: applyRels(x.rels, lead ? [{ a: ME, b: lead, d: Number(c.d) || 0, note: S(c.text).slice(0, 18) }] : []),
+        lastChoice: { who: lead, text: S(c.text), reply: (c.reply || []).map(r => S(r.text)).join(" ").slice(0, 160) } }));
+      setRi(0);
+    };
+    const next = () => { if (i < lines.length) setI(i + 1); else if (chosen && ri < reply.length - 1) setRi(ri + 1); };
+    const atChoices = i >= lines.length && !chosen;
+    const ended = chosen && ri >= reply.length - 1;
+    return h("div", { "data-wk": "simscene", style: { position: "absolute", inset: 0, zIndex: 30, background: "#1d1a17", display: "flex", flexDirection: "column" } },
+      h("div", { style: { position: "relative", flex: 1, overflow: "hidden" } },
+        h(SceneImg, { k: g.sceneImg }),
+        !g.sceneImg ? h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg,#e9d7cf,#c9b3a8 55%,#8e776c)" } }) : null,
+        h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,.25), transparent 30%, transparent 55%, rgba(0,0,0,.55))" } }),
+        h("div", { style: { position: "absolute", left: 14, top: "calc(env(safe-area-inset-top) + 12px)", padding: "5px 12px", borderRadius: 999, background: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: fs(12), color: P.ink } }, "第" + cnNum((g.turn || 0) || 1) + unitZh(g) + (S(sc.place) ? " · " + S(sc.place) : "")),
+        h("button", { "data-wk": "simsceneclose", onClick: onClose, style: { position: "absolute", right: 14, top: "calc(env(safe-area-inset-top) + 10px)", width: 34, height: 34, borderRadius: 999, background: "rgba(255,255,255,.85)", color: P.ink, fontSize: fs(16) } }, "×"),
+        lead && portraitOf(props, lead) ? h("img", { src: portraitOf(props, lead), alt: "", style: { position: "absolute", left: "50%", bottom: 0, transform: "translateX(-50%)", height: "78%", maxWidth: "92%", objectFit: "cover", objectPosition: "top", borderRadius: "18px 18px 0 0", maskImage: "linear-gradient(180deg,#000 75%,transparent)", WebkitMaskImage: "linear-gradient(180deg,#000 75%,transparent)", filter: narr ? "brightness(.8)" : "none", transition: "filter .3s" } }) : null),
+      h("div", { style: { padding: "0 14px calc(env(safe-area-inset-bottom) + 16px)", marginTop: -70, position: "relative" } },
+        cur ? h("div", { "data-wk": "simsceneline", onClick: next, style: { position: "relative", padding: narr ? "14px 16px" : "22px 16px 14px", borderRadius: 18, background: "rgba(255,252,248,.96)", boxShadow: "0 10px 30px -12px rgba(0,0,0,.5)", minHeight: 84 } },
+          !narr ? h("span", { style: { position: "absolute", left: 14, top: -13, padding: "3px 12px", borderRadius: 999, background: who === userName ? P.red : "#7f6f9d", color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, who) : null,
+          h("div", { style: { fontFamily: SERIF, fontSize: fs(15), lineHeight: 1.75, color: narr ? P.sub : P.ink, fontStyle: narr ? "italic" : "normal" } }, S(cur.text)),
+          !atChoices && !ended ? h("span", { style: { position: "absolute", right: 14, bottom: 8, color: P.fog, fontSize: fs(11), animation: "simpulse 1.2s infinite" } }, "▼") : null) : null,
+        atChoices ? h("div", { "data-wk": "simchoices", style: { display: "flex", flexDirection: "column", gap: 8, marginTop: 10 } }, choices.map((c, k) => h("button", { key: k, "data-wk": "simchoice", onClick: () => pick(k), className: "active:opacity-80",
+          style: { display: "flex", gap: 10, alignItems: "center", textAlign: "left", padding: "12px 14px", borderRadius: 14, background: k === 0 ? "#fbe3e6" : "rgba(255,252,248,.95)", border: "1px solid rgba(255,255,255,.7)", boxShadow: "0 4px 14px -8px rgba(0,0,0,.4)" } },
+          h("span", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.red, width: 16 } }, "ABC"[k] || ""), h("span", { style: { fontFamily: F_BODY, fontSize: fs(14), color: P.ink, lineHeight: 1.5 } }, S(c.text))))) : null,
+        ended ? h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10 } },
+          h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.85)" } }, lead ? lead + " 的好感 " + pct((relWithMe(g, lead) || {}).v) + "%" + (Number(chosen.d) ? "（" + (chosen.d > 0 ? "+" : "") + chosen.d + "）" : "") : ""),
+          h("button", { "data-wk": "simsceneback", onClick: onClose, style: { padding: "8px 16px", borderRadius: 999, background: "rgba(255,255,255,.92)", fontFamily: F_BODY, fontSize: fs(13), color: P.ink } }, "回到这一" + unitZh(g))) : null));
+  }
+
   function Game({ g, props, userName, onBack }) {
-    const [tab, setTab] = useState("log"), [busy, setBusy] = useState(""), [err, setErr] = useState("");
+    const [sheet, setSheet] = useState(""), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [sceneOpen, setSceneOpen] = useState(false), [whoOpen, setWhoOpen] = useState("");
     const [plan, setPlan] = useState(() => Object.assign({ self: "", meet: [], give: "", stir: "", events: [] }, g.draft || {}));
     const setP = p => { const next = Object.assign({}, plan, p); setPlan(next); patchOne(g.id, () => ({ draft: next })); };
     const done = !!g.end, atEnd = !done && ((g.turn || 0) >= g.maxTurns || !!g.over || !!deadBy(g.stats));
+    const turnNow = g.turn || 0, last = (g.segs || [])[(g.segs || []).length - 1];
+    const nm = n => n === ME ? userName || "我" : n;
     const go = async () => {
-      if (busy) return; setBusy("turn"); setErr("");
-      const auto = drawEvent(Object.assign({}, g, { used: (g.used || []).concat(plan.events || []) }));   // 每段代码再抽一张碰上的事
+      if (busy) return; setBusy("turn"); setErr(""); setSheet("");
+      const auto = drawEvent(Object.assign({}, g, { used: (g.used || []).concat(plan.events || []) }));
       const p2 = Object.assign({}, plan, { events: (plan.events || []).concat(auto != null ? [auto] : []) });
       try {
         const d = await props.gen("turn", g, ctx => turnInstruction(g, p2, ctx), SCHEMA_TURN);
         if (!d || !S(d.story)) throw new Error("这一段没写出来，再过一次试试");
-        const seg = { n: (g.turn || 0) + 1, story: S(d.story), gist: S(d.gist).slice(0, 120), happen: Array.isArray(d.happen) ? d.happen : [], results: Array.isArray(d.results) ? d.results : [], news: Array.isArray(d.news) ? d.news : [], plan: p2, ts: Date.now() };
         patchOne(g.id, x => {
-          const people = (x.people || []).map(pp => { const u = (d.people || []).find(q => q && q.name === pp.name); return u ? Object.assign({}, pp, S(u.status) ? { status: S(u.status) } : {}, S(u.goal) ? { goal: S(u.goal) } : {}) : pp; });
+          const people = (x.people || []).map(pp => { const u = (d.people || []).find(q => q && q.name === pp.name), im = (d.impress || []).find(q => q && q.name === pp.name);
+            return Object.assign({}, pp, u && S(u.status) ? { status: S(u.status) } : {}, u && S(u.goal) ? { goal: S(u.goal) } : {}, im && Array.isArray(im.tags) ? { tags: im.tags.map(S).filter(Boolean).slice(0, 4) } : {}); });
           const stats = applyStats(x.stats, d.stats);
-          return { segs: (x.segs || []).concat([seg]), turn: (x.turn || 0) + 1, stats, rels: applyRels(x.rels, d.rels), people, used: (x.used || []).concat(p2.events || []), hooks: S(d.hooks), over: !!d.over, overWhy: d.over ? S(d.why) : (deadBy(stats) ? deadBy(stats).name + "归零了" : ""), draft: null, ts: Date.now() };
+          const seg = { n: (x.turn || 0) + 1, story: S(d.story), gist: S(d.gist).slice(0, 120), diary: S(d.diary), happen: Array.isArray(d.happen) ? d.happen : [], results: Array.isArray(d.results) ? d.results : [], news: Array.isArray(d.news) ? d.news : [], plan: p2,
+            delta: stats.map((s, k) => ({ k: s.k, d: s.v - ((x.stats || [])[k] || s).v })), ts: Date.now() };
+          return { segs: (x.segs || []).concat([seg]), turn: (x.turn || 0) + 1, stats, rels: applyRels(x.rels, d.rels), people, used: (x.used || []).concat(p2.events || []), hooks: S(d.hooks),
+            scene: d.scene && Array.isArray(d.scene.lines) ? d.scene : null, sceneImg: "", agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], lastChoice: null,
+            over: !!d.over, overWhy: d.over ? S(d.why) : (deadBy(stats) ? deadBy(stats).name + "归零了" : ""), draft: null, ts: Date.now() };
         });
         setPlan({ self: "", meet: [], give: "", stir: "", events: [] });
       } catch (e) { setErr(String(e && e.message || e).slice(0, 160)); }
@@ -226,62 +303,83 @@
         const d = await props.gen("end", g, ctx => endInstruction(g, ctx), SCHEMA_END);
         if (!d) throw new Error("收尾没写出来，再试一次");
         patchOne(g.id, () => ({ end: { chronicle: Array.isArray(d.chronicle) ? d.chronicle : [], endings: Array.isArray(d.endings) ? d.endings : [], me: S(d.me), epilogue: S(d.epilogue), ts: Date.now() } }));
-        setTab("end");
+        setSheet("end");
       } catch (e) { setErr(String(e && e.message || e).slice(0, 160)); }
       finally { setBusy(""); }
     };
+    const drawScene = async () => {
+      if (busy || !props.drawScene) return; setBusy("img"); setErr("");
+      try { const k = await props.drawScene(g); if (k) patchOne(g.id, () => ({ sceneImg: k })); }
+      catch (e) { setErr("没画成：" + String(e && e.message || e).slice(0, 100)); }
+      finally { setBusy(""); }
+    };
     const draw = () => { const i = drawEvent(Object.assign({}, g, { used: (g.used || []).concat(plan.events || []) })); if (i == null) return window.toast && toast("事件牌抽完了"); setP({ events: (plan.events || []).concat([i]) }); };
-    const tabs = [["log", "经过"], ["rel", "关系"], ["who", "人物"], ["news", "小报"]].concat(done ? [["end", "结局"]] : []);
     const meetOf = name => (plan.meet || []).find(m => m.name === name);
     const togMeet = name => setP({ meet: meetOf(name) ? plan.meet.filter(m => m.name !== name) : (plan.meet || []).concat([{ name, text: "" }]) });
-    const nm = n => n === ME ? userName || "我" : n;
-    const turnNow = g.turn || 0;
-    const nextLabel = "过这一" + unitZh(g);
     const del = () => { const ok = () => { save(load().filter(x => x.id !== g.id)); onBack(); }; if (typeof requestAppConfirm === "function") requestAppConfirm("删掉这一局？", "这一局的经过、小报和结局都会删掉，删了找不回来。", ok, "删掉"); else ok(); };
+    const planned = [S(plan.self)].concat((plan.meet || []).map(m => "找" + m.name)).concat(S(plan.give) ? ["送东西／托人"] : []).concat(S(plan.stir) ? ["丢一件事"] : []).concat((plan.events || []).map(i => (g.deck[i] || {}).t)).filter(Boolean);
 
-    // 顶上这一卷：书名、世界一句、一串纪年点、数值
-    const top = h("div", { "data-wk": "simhead", className: "shrink-0 px-5", style: { paddingBottom: 10 } },
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, g.world),
-      h("div", { "data-wk": "simtimeline", style: { display: "flex", alignItems: "center", gap: 3, margin: "10px 0 2px", flexWrap: g.maxTurns > 30 ? "wrap" : "nowrap" } },
-        Array.from({ length: g.maxTurns }, (_, i) => h("span", { key: i, style: { flex: g.maxTurns > 30 ? "0 0 6px" : 1, height: i < turnNow ? 4 : 2, minWidth: 4, borderRadius: 2, background: i < turnNow ? P.red : i === turnNow && !done ? P.gold : P.line, animation: i === turnNow && busy === "turn" ? "simpulse 1.2s infinite" : "none" } }))),
-      h("div", { style: { display: "flex", justifyContent: "space-between", fontFamily: F_BODY, fontSize: fs(11), color: P.fog } }, h("span", null, done ? "已收尾" : turnNow ? "第" + cnNum(turnNow) + unitZh(g) : "开局"), h("span", null, "共 " + g.maxTurns + " " + unitZh(g))),
-      (g.stats || []).length ? h("div", { "data-wk": "simstats", style: { display: "grid", gridTemplateColumns: "repeat(" + Math.min(3, g.stats.length) + ", 1fr)", gap: 8, marginTop: 10 } }, g.stats.map(s => { const low = s.end && s.v <= (s.max || 100) * .2;
-        return h("div", { key: s.k, "data-wk": "simstat", style: { padding: "8px 10px", borderRadius: 12, background: P.paper, border: "1px solid " + (low ? "rgba(168,67,47,.45)" : P.line) } },
-          h("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 4 } },
-            h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: s.end ? P.red : P.sub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, s.name),
-            h("span", { style: { fontFamily: SERIF, fontSize: fs(17), color: low ? P.red : P.ink } }, s.v)),
-          h("div", { style: { height: 3, borderRadius: 2, background: "rgba(43,38,32,.08)", marginTop: 5, overflow: "hidden" } }, h("div", { style: { width: clamp(100 * s.v / (s.max || 100), 0, 100) + "%", height: "100%", background: s.end ? P.red : P.gold, transition: "width .6s" } }))); })) : null);
+    // ── 顶上状态栏 ──
+    const hud = h("div", { "data-wk": "simhud", className: "shrink-0", style: { padding: "calc(env(safe-area-inset-top) + 8px) 12px 8px", display: "flex", alignItems: "center", gap: 8 } },
+      h("button", { "data-wk": "simback", onClick: onBack, style: { width: 32, height: 32, borderRadius: 999, background: "rgba(255,255,255,.8)", color: P.ink, flexShrink: 0, fontSize: fs(16) } }, "‹"),
+      h("div", { style: { display: "flex", alignItems: "center", gap: 7, padding: "4px 10px 4px 4px", borderRadius: 999, background: "rgba(255,255,255,.85)", flexShrink: 0, maxWidth: "38%" } },
+        h(Face, { src: props.meAvatar, name: userName, size: 30, ring: P.red }),
+        h("div", { style: { minWidth: 0 } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, userName),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), color: P.fog, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, g.me ? S(g.me.role) : ""))),
+      h("div", { "data-wk": "simstats", style: { flex: 1, minWidth: 0, display: "flex", gap: 4, overflowX: "auto", padding: "3px 6px", borderRadius: 999, background: "rgba(255,255,255,.85)" } }, (g.stats || []).map(s => h("div", { key: s.k, "data-wk": "simstat", style: { flexShrink: 0, textAlign: "center", padding: "0 5px" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(9.5), color: s.end ? P.red : P.fog, whiteSpace: "nowrap" } }, s.name), h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: s.end && s.v <= s.max * .2 ? P.red : P.ink, lineHeight: 1.1 } }, s.v)))),
+      h("div", { style: { flexShrink: 0, textAlign: "center", padding: "4px 9px", borderRadius: 12, background: "rgba(255,255,255,.85)" } },
+        h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.ink, lineHeight: 1.2 } }, done ? "终" : turnNow ? "第" + cnNum(turnNow) + unitZh(g) : "开局"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(9.5), color: P.fog } }, "共 " + g.maxTurns)));
 
-    const tabBar = h("div", { "data-wk": "simtabs", className: "shrink-0 flex px-3", style: { borderBottom: "1px solid " + P.line } }, tabs.map(([k, zh]) => h("button", { key: k, "data-wk": "simtab", "data-on": tab === k ? "1" : "0", onClick: () => setTab(k),
-      style: { flex: 1, padding: "10px 0 9px", fontFamily: SERIF, fontSize: fs(14), letterSpacing: ".08em", color: tab === k ? P.ink : P.fog, position: "relative" } }, zh,
-      tab === k ? h("span", { style: { position: "absolute", left: "50%", bottom: -1, width: 22, height: 2, marginLeft: -11, background: P.red, borderRadius: 2 } }) : null)));
+    // ── 中间场景 ──
+    const navBtn = (k, zh) => h("button", { key: k, "data-wk": "simnav", "data-part": k, onClick: () => setSheet(k), className: "active:scale-95", style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 2, width: 54, padding: "7px 0 5px", borderRadius: 14, background: "rgba(255,252,248,.9)", boxShadow: "0 4px 12px -8px rgba(60,40,30,.6)", color: P.ink, transition: "transform .1s" } },
+      icon(ICONS[k], "#8d6e74"), h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5) } }, zh));
+    const agenda = planned.length ? planned : (g.agenda || []);
+    const stage = h("div", { "data-wk": "simstage", style: { position: "relative", flex: 1, minHeight: 0, margin: "0 12px", borderRadius: 22, overflow: "hidden", boxShadow: "0 14px 30px -18px rgba(60,40,30,.7)" } },
+      h(SceneImg, { k: g.sceneImg }),
+      !g.sceneImg ? h("div", { style: { position: "absolute", inset: 0, background: "radial-gradient(ellipse at 30% 20%, #fdf0ee 0, transparent 60%), linear-gradient(170deg,#f3dfe0,#e7d3c4 60%,#d8c2b4)" } },
+        h("div", { style: { position: "absolute", left: 0, right: 0, top: "34%", textAlign: "center", fontFamily: SERIF, color: "rgba(110,80,70,.55)" } },
+          h("div", { style: { fontSize: fs(26), letterSpacing: ".3em" } }, S(g.scene && g.scene.place) || (g.places || [])[0] || g.title || ""),
+          props.drawScene && g.scene ? h("button", { "data-wk": "simdrawscene", onClick: drawScene, disabled: !!busy, style: { marginTop: 10, padding: "6px 14px", borderRadius: 999, border: "1px dashed rgba(110,80,70,.45)", fontFamily: F_BODY, fontSize: fs(12), color: "rgba(110,80,70,.8)" } }, busy === "img" ? "在画…" : "画这一幕（用生图）") : null)) : null,
+      h("div", { style: { position: "absolute", left: 10, top: 10, display: "flex", flexDirection: "column", gap: 8 } },
+        [["plan", "行事"], ["map", "地图"], ["who", "人物"], ["diary", "日记"], ["news", "小报"], ["rel", "关系"]].map(([k, zh]) => navBtn(k, zh))),
+      agenda.length ? h("div", { "data-wk": "simagenda", style: { position: "absolute", right: 10, top: 12, width: 132, padding: "16px 12px 10px", background: "#fffdf8", borderRadius: 4, transform: "rotate(1.5deg)", boxShadow: "0 6px 16px -10px rgba(60,40,30,.6)" } },
+        h("span", { style: { position: "absolute", left: "50%", top: -7, width: 46, height: 14, marginLeft: -23, background: "rgba(232,180,190,.75)", transform: "rotate(-3deg)" } }),
+        h("div", { style: { fontFamily: SERIF, fontSize: fs(12.5), color: "#b06a78", textAlign: "center", marginBottom: 6 } }, planned.length ? "这一段要做" : "这一段安排"),
+        agenda.map((a, i) => h("div", { key: i, style: { display: "flex", gap: 6, fontFamily: F_BODY, fontSize: fs(11.5), color: P.sub, lineHeight: 1.6 } }, h("span", { style: { color: "#d7a1ab" } }, "·"), h("span", null, a)))) : null,
+      g.sceneImg && props.drawScene && g.scene ? h("button", { "data-wk": "simdrawscene", onClick: drawScene, disabled: !!busy, style: { position: "absolute", right: 10, bottom: 92, padding: "4px 10px", borderRadius: 999, background: "rgba(255,255,255,.75)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub } }, busy === "img" ? "在画…" : "重画") : null,
+      h("div", { style: { position: "absolute", left: 10, right: 10, bottom: 10 } },
+        g.scene ? h("button", { "data-wk": "simevent", onClick: () => setSceneOpen(true), className: "w-full active:opacity-90", style: { display: "block", textAlign: "left", position: "relative", padding: "18px 40px 12px 14px", borderRadius: 16, background: "rgba(255,252,248,.95)", boxShadow: "0 8px 20px -12px rgba(60,40,30,.6)" } },
+          h("span", { style: { position: "absolute", left: 12, top: -11, padding: "2px 10px", borderRadius: 999, background: "#8a7aa8", color: "#fff", fontFamily: F_BODY, fontSize: fs(11) } }, g.scene.chosen != null ? "看过了 · 再看一遍" : "今日事件"),
+          h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.ink, lineHeight: 1.6, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, S(last ? last.gist : "") || S((g.scene.lines || [])[0] && g.scene.lines[0].text) || S(g.intro).slice(0, 60)),
+          h("span", { style: { position: "absolute", right: 14, top: "50%", marginTop: -9, color: P.fog, fontSize: fs(14) } }, "›")) : null));
 
-    const chapter = s => h("section", { key: s.n, "data-wk": "simseg", style: { marginTop: 22 } },
-      h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 10 } },
-        h("span", { style: { fontFamily: SERIF, fontSize: fs(20), color: P.ink, letterSpacing: ".08em", whiteSpace: "nowrap" } }, "第" + cnNum(s.n) + unitZh(g)),
-        h("span", { style: { flex: 1, height: 1, background: "linear-gradient(90deg," + P.gold + ", transparent)" } })),
-      s.gist ? h("div", { style: { fontFamily: SERIF, fontSize: fs(12.5), color: P.fog, fontStyle: "italic", margin: "-4px 0 12px" } }, s.gist) : null,
-      paras(s.story, true),
-      (s.results || []).length ? h("div", { "data-wk": "simresult", style: { margin: "6px 0 12px", padding: "10px 12px", borderLeft: "3px solid " + P.red, background: "rgba(168,67,47,.05)", borderRadius: "0 10px 10px 0" } },
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.red, letterSpacing: ".2em", marginBottom: 4 } }, "你排的事"),
-        s.results.map((r, i) => h("div", { key: i, style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P.sub, lineHeight: 1.7 } }, h("span", { style: { color: P.ink } }, S(r.act)), "　→　" + S(r.res)))) : null,
-      (s.happen || []).length ? h("div", { "data-wk": "simhappen", style: { display: "flex", flexDirection: "column", gap: 8, margin: "4px 0 6px" } }, s.happen.map((x, i) => h("div", { key: i, style: { display: "flex", gap: 9, alignItems: "flex-start" } },
-        h(Face, { src: avatarOf(props, S(x.who)), name: S(x.who), size: 26 }),
-        h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: fs(12.5), color: P.sub, lineHeight: 1.65, paddingTop: 3 } }, h("span", { style: { color: P.ink, marginRight: 6 } }, S(x.who)), S(x.did))))) : null);
+    // ── 底下的大按钮 ──
+    const footer = h("div", { className: "shrink-0", style: { padding: "10px 12px calc(env(safe-area-inset-bottom) + 12px)" } },
+      err ? h("div", { "data-wk": "simerr", style: { marginBottom: 6, fontFamily: F_BODY, fontSize: fs(11.5), color: P.red, lineHeight: 1.5 } }, err) : null,
+      done ? mainBtn("看结局", () => setSheet("end"), false, "simgo", "seeend")
+      : atEnd ? mainBtn(busy === "end" ? "在写年表和结局" : "收 尾", finish, !!busy, "simgo", "end", busy === "end")
+      : h("div", { style: { display: "flex", gap: 8 } },
+          h("button", { "data-wk": "simgo", "data-part": "plan", onClick: () => setSheet("plan"), className: "active:opacity-80", style: { flex: "0 0 auto", padding: "0 16px", borderRadius: 14, background: "rgba(255,255,255,.9)", border: "1px solid " + P.line, fontFamily: F_BODY, fontSize: fs(13.5), color: P.ink } }, planned.length ? "改安排（" + planned.length + "）" : "排一排"),
+          h("div", { style: { flex: 1 } }, h("div", { style: { marginTop: -16 } }, mainBtn(busy === "turn" ? "这一" + unitZh(g) + "正在发生" : "过这一" + unitZh(g), go, !!busy, "simgo", "turn", busy === "turn")))),
+      busy === "turn" ? h("div", { style: { marginTop: 6, textAlign: "center", fontFamily: F_BODY, fontSize: fs(11), color: P.fog } }, "整段一次写完，要一两分钟；可以先去别处，回来就有了") : null);
 
-    const planBox = h("div", { "data-wk": "simplan", style: { marginTop: 26, padding: "16px 14px 14px", borderRadius: 18, background: P.paper, border: "1px solid " + P.line, boxShadow: "0 10px 24px -18px rgba(60,45,25,.5)" } },
-      h("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between" } },
-        h("div", { style: { fontFamily: SERIF, fontSize: fs(17), color: P.ink, letterSpacing: ".06em" } }, "第" + cnNum(turnNow + 1) + unitZh(g) + " · 行事簿"),
-        h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog } }, "都可以空着")),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, marginTop: 4, lineHeight: 1.55 } }, "排好了点最下面那颗，一次调用把这一" + unitZh(g) + "整段写完；另外还会随机碰上一件事。"),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "14px 0 6px" } }, "自己"), field(plan.self, v => setP({ self: v }), "这一段做什么、去哪、跟谁", 2, "simself"),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "14px 0 6px" } }, "找谁 · 点头像，再写想跟 TA 说什么、做什么"),
+    // ── 一张张纸（按钮打开的）──
+    const sheetPage = (title, body) => h("div", { "data-wk": "simsheet", style: { position: "absolute", inset: 0, zIndex: 20, display: "flex", flexDirection: "column", background: P.bg, backgroundImage: grainBg } },
+      h(Head, { zh: title, onBack: () => { setSheet(""); setWhoOpen(""); }, bg: "transparent", ink: P.ink }),
+      h("div", { className: "flex-1 overflow-y-auto px-5 pb-16", style: { paddingTop: 6 } }, body));
+    let sheetEl = null;
+    if (sheet === "plan") sheetEl = sheetPage("第" + cnNum(turnNow + 1) + unitZh(g) + " · 行事簿", h("div", { "data-wk": "simplan" },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.55 } }, "都可以空着。排好了回去点「过这一" + unitZh(g) + "」，一次调用把整段写完；另外还会随机碰上一件事。"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "自己"), field(plan.self, v => setP({ self: v }), "这一段做什么、去哪、跟谁", 2, "simself"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "找谁 · 点头像，再写想跟 TA 说什么、做什么"),
       h("div", { style: { display: "flex", gap: 12, overflowX: "auto", paddingBottom: 2 } }, (g.people || []).map(p => { const on = !!meetOf(p.name);
         return h("button", { key: p.name, "data-wk": "simmeet", "data-on": on ? "1" : "0", onClick: () => togMeet(p.name), style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4, flexShrink: 0, opacity: on ? 1 : .75 } },
-          h(Face, { src: avatarOf(props, p.name), name: p.name, size: 40, ring: on ? P.red : null }), h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: on ? P.ink : P.fog } }, p.name)); })),
+          h(Face, { src: avatarOf(props, p.name), name: p.name, size: 42, ring: on ? P.red : null }), h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: on ? P.ink : P.fog } }, p.name)); })),
       (plan.meet || []).map(m => h("div", { key: m.name, style: { marginTop: 8 } }, field(m.text, v => setP({ meet: plan.meet.map(x => x.name === m.name ? Object.assign({}, x, { text: v }) : x) }), "找" + m.name + "：说什么、做什么", 2, "simmeettext"))),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "14px 0 6px" } }, "送东西、托人办事"), field(plan.give, v => setP({ give: v }), "送谁什么，托谁去做什么", 2, "simgive"),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "14px 0 6px" } }, "往世界里丢一件事"), field(plan.stir, v => setP({ stir: v }), "比如今年大旱、城里来了个陌生人", 2, "simstir"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "送东西、托人办事"), field(plan.give, v => setP({ give: v }), "送谁什么，托谁去做什么", 2, "simgive"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "往世界里丢一件事"), field(plan.stir, v => setP({ stir: v }), "比如今年大旱、城里来了个陌生人", 2, "simstir"),
       h("div", { style: { display: "flex", gap: 10, overflowX: "auto", padding: "12px 2px 4px" } },
         (plan.events || []).map((i, k) => g.deck[i] ? h("div", { key: i, "data-wk": "simcardev", style: { flexShrink: 0, width: 116, minHeight: 150, padding: "10px 10px 12px", borderRadius: 10, background: "linear-gradient(160deg,#2f2923,#4a3b2c)", color: "#f3e7cf", transform: "rotate(" + (k % 2 ? 2 : -2) + "deg)", boxShadow: "0 6px 14px -8px rgba(30,20,10,.7)", border: "1px solid " + P.gold } },
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(9.5), color: P.gold, letterSpacing: ".25em" } }, "事件"),
@@ -290,56 +388,73 @@
           h("button", { "data-wk": "simcardevdrop", onClick: () => setP({ events: plan.events.filter(x => x !== i) }), style: { marginTop: 8, fontFamily: F_BODY, fontSize: fs(10.5), color: P.gold } }, "放回去")) : null),
         h("button", { "data-wk": "simdraw", onClick: draw, className: "active:opacity-70", style: { flexShrink: 0, width: 116, minHeight: 150, borderRadius: 10, border: "1.5px dashed " + P.gold, color: P.gold, fontFamily: SERIF, fontSize: fs(13.5), background: "transparent", lineHeight: 1.6 } },
           "抽一张", h("br"), "事件牌", h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), color: P.fog, marginTop: 4 } }, "还剩 " + Math.max(0, (g.deck || []).length - (g.used || []).length - (plan.events || []).length) + " 张"))),
-      mainBtn(busy === "turn" ? "这一" + unitZh(g) + "正在发生" : nextLabel, go, !!busy, "simgo", "turn", busy === "turn"),
-      busy === "turn" ? h("div", { style: { marginTop: 8, textAlign: "center", fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog } }, "整段一次写完，要一两分钟；可以先去别处，回来就有了") : null);
+      mainBtn("排好了", () => setSheet(""), false, "simplandone"),
+      h("button", { "data-wk": "simdel", onClick: del, style: { display: "block", margin: "22px auto 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "删掉这一局")));
+    else if (sheet === "map") sheetEl = sheetPage("地图", h("div", { "data-wk": "simmap" },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.55, marginBottom: 12 } }, "点一处，就把「去这里」排进这一段。"),
+      h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } }, (g.places || []).map((pl, i) => { const on = S(plan.self).indexOf(pl) >= 0;
+        return h("button", { key: pl, "data-wk": "simplace", "data-on": on ? "1" : "0", onClick: () => setP({ self: on ? S(plan.self).replace("去" + pl, "").replace(/^[，、\s]+|[，、\s]+$/g, "") : (S(plan.self) ? S(plan.self) + "，" : "") + "去" + pl }), className: "active:opacity-80",
+          style: { height: 84, borderRadius: 16, position: "relative", overflow: "hidden", background: ["linear-gradient(150deg,#f4dfe1,#e6cfd6)", "linear-gradient(150deg,#e3ecdf,#cfdccd)", "linear-gradient(150deg,#efe5d2,#e0d1b6)", "linear-gradient(150deg,#dfe5ef,#c9d3e3)"][i % 4], border: "2px solid " + (on ? P.red : "transparent") } },
+          h("span", { style: { position: "absolute", left: 12, bottom: 10, fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, pl),
+          on ? h("span", { style: { position: "absolute", right: 10, top: 8, fontFamily: F_BODY, fontSize: fs(11), color: P.red } }, "这段要去") : null); }))));
+    else if (sheet === "who") { const p = whoOpen ? (g.people || []).find(x => x.name === whoOpen) : null;
+      sheetEl = sheetPage(p ? p.name : "人物关系", p ? h("div", { "data-wk": "simpersondetail" },
+          h("div", { style: { display: "flex", gap: 14, alignItems: "center" } },
+            h("div", { style: { width: 96, height: 120, borderRadius: 16, overflow: "hidden", background: "#e6dccb", flexShrink: 0 } }, portraitOf(props, p.name) ? h("img", { src: portraitOf(props, p.name), alt: "", style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" } }) : null),
+            h("div", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(20), color: P.ink } }, p.name), h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog, marginTop: 2 } }, p.role),
+              h("div", { style: { display: "flex", alignItems: "center", gap: 6, marginTop: 10 } }, h("span", { style: { color: "#e07a8f" } }, "♥"), h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: P.ink } }, "好感 " + pct((relWithMe(g, p.name) || {}).v) + "%")),
+              h("div", { style: { height: 6, borderRadius: 3, background: "rgba(43,38,32,.08)", marginTop: 5, overflow: "hidden" } }, h("div", { style: { width: pct((relWithMe(g, p.name) || {}).v) + "%", height: "100%", background: "linear-gradient(90deg,#f0a5b4,#e07a8f)" } })))),
+          (p.tags || []).length ? h("div", null, h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "18px 0 8px" } }, "印象"), h("div", { className: "flex flex-wrap gap-2" }, p.tags.map(t2 => h("span", { key: t2, style: { padding: "4px 12px", borderRadius: 999, background: "#f3e6e8", fontFamily: F_BODY, fontSize: fs(12), color: "#8d5d68" } }, t2)))) : null,
+          [["想要", p.goal], ["怕", p.fear], ["现在", p.status]].filter(x => S(x[1])).map(([k, v]) => h("div", { key: k, style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, background: P.paper, border: "1px solid " + P.line } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog } }, k), h("div", { style: { fontFamily: SERIF, fontSize: fs(14), color: P.ink, marginTop: 2, lineHeight: 1.6 } }, v))),
+          p.secret ? h("div", { style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, background: P.paper, border: "1px dashed " + P.line } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.red } }, done ? "藏着的事" : "藏着的事 · 收尾后揭开"), h("div", { style: { fontFamily: SERIF, fontSize: fs(14), marginTop: 2, lineHeight: 1.6, color: done ? P.ink : "transparent", textShadow: done ? "none" : "0 0 8px rgba(93,85,74,.6)", userSelect: done ? "auto" : "none" } }, p.secret)) : null)
+        : h("div", { "data-wk": "simwho2", style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 } }, (g.people || []).map(p2 => h("button", { key: p2.name, "data-wk": "simperson", onClick: () => setWhoOpen(p2.name), className: "active:opacity-80", style: { borderRadius: 14, overflow: "hidden", background: P.paper, border: "1px solid " + P.line, textAlign: "center", paddingBottom: 8 } },
+            h("div", { style: { aspectRatio: "1 / 1.05", background: "#e6dccb", overflow: "hidden" } }, portraitOf(props, p2.name) ? h("img", { src: portraitOf(props, p2.name), alt: "", style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" } }) : null),
+            h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.ink, marginTop: 6 } }, p2.name),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, margin: "1px 6px 0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, p2.role),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "#d0647d", marginTop: 3 } }, "♥ " + pct((relWithMe(g, p2.name) || {}).v) + "%"))))); }
+    else if (sheet === "diary") sheetEl = sheetPage("日记", h("div", { "data-wk": "simdiary" },
+      (g.stats || []).length ? h("div", { "data-wk": "simgrow", style: { padding: "12px 14px", borderRadius: 16, background: P.paper, border: "1px solid " + P.line, marginBottom: 16 } },
+        h("div", { style: { fontFamily: SERIF, fontSize: fs(14.5), color: P.ink, marginBottom: 8 } }, "成长记录"),
+        g.stats.map(s => { const dd = last && (last.delta || []).find(x => x.k === s.k); return h("div", { key: s.k, style: { display: "flex", alignItems: "center", gap: 8, margin: "6px 0" } },
+          h("span", { style: { width: 54, fontFamily: F_BODY, fontSize: fs(12), color: P.sub, whiteSpace: "nowrap", overflow: "hidden" } }, s.name),
+          h("span", { style: { flex: 1, height: 6, borderRadius: 3, background: "rgba(43,38,32,.08)", overflow: "hidden" } }, h("span", { style: { display: "block", width: clamp(100 * s.v / (s.max || 100), 0, 100) + "%", height: "100%", background: s.end ? P.red : "linear-gradient(90deg,#a9b8d6,#7f93bd)" } })),
+          h("span", { style: { width: 30, textAlign: "right", fontFamily: SERIF, fontSize: fs(13), color: P.ink } }, s.v),
+          h("span", { style: { width: 30, fontFamily: F_BODY, fontSize: fs(11), color: dd && dd.d > 0 ? P.green : dd && dd.d < 0 ? P.red : P.fog } }, dd && dd.d ? (dd.d > 0 ? "+" : "") + dd.d : "")); })) : null,
+      g.intro ? h("details", { style: { marginBottom: 12 } }, h("summary", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "开局"), h("div", { style: { marginTop: 8 } }, paras(g.intro, true))) : null,
+      (g.segs || []).slice().reverse().map(s => h("div", { key: s.n, "data-wk": "simdiarypage", style: { position: "relative", marginBottom: 16, padding: "16px 16px 8px 26px", borderRadius: 8, background: "repeating-linear-gradient(180deg, transparent 0 27px, rgba(150,170,200,.25) 27px 28px) 0 22px / 100% 28px #fffdf8", boxShadow: "0 4px 14px -10px rgba(60,40,30,.5)" } },
+        h("span", { style: { position: "absolute", left: 12, top: 0, bottom: 0, width: 1, background: "rgba(220,120,130,.4)" } }),
+        h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: "#b06a78", marginBottom: 6 } }, "第" + cnNum(s.n) + unitZh(g) + (s.gist ? " · " + s.gist : "")),
+        s.diary ? h("div", { style: { fontFamily: SERIF, fontSize: fs(14), color: P.ink, lineHeight: "28px", marginBottom: 8 } }, s.diary) : null,
+        h("details", null, h("summary", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, marginBottom: 6 } }, "这一段完整的经过"),
+          paras(s.story, false),
+          (s.results || []).length ? h("div", { style: { margin: "6px 0 10px", padding: "8px 10px", borderLeft: "3px solid " + P.red, background: "rgba(168,67,47,.05)" } }, s.results.map((r, i) => h("div", { key: i, style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, lineHeight: 1.7 } }, S(r.act) + " → " + S(r.res)))) : null,
+          (s.happen || []).map((x, i) => h("div", { key: i, style: { display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 6 } }, h(Face, { src: avatarOf(props, S(x.who)), name: S(x.who), size: 22 }), h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, lineHeight: 1.6 } }, S(x.who) + "：" + S(x.did))))))),
+      (g.segs || []).length ? null : h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, marginTop: 30 } }, "过完第一段，第一页日记就有了")));
+    else if (sheet === "news") sheetEl = sheetPage("小报", h("div", { "data-wk": "simnewswrap" }, (g.segs || []).slice().reverse().filter(s => (s.news || []).length).map(s => h("article", { key: s.n, "data-wk": "simnews", style: { margin: "6px 0 18px", padding: "14px 14px 6px", background: "#f7f1e2", border: "1px solid " + P.line } },
+        h("div", { style: { textAlign: "center", borderBottom: "3px double " + P.ink, paddingBottom: 6, marginBottom: 10 } },
+          h("div", { style: { fontFamily: SERIF, fontSize: fs(20), color: P.ink, letterSpacing: ".3em", fontWeight: 700 } }, "坊间小报"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, marginTop: 2 } }, (g.title || "") + " · 第" + cnNum(s.n) + unitZh(g) + " · 传闻不保真")),
+        s.news.map((x, i) => h("div", { key: i, style: { marginBottom: 10, paddingBottom: 10, borderBottom: i < s.news.length - 1 ? "1px solid " + P.line : "none" } },
+          h("div", { style: { fontFamily: SERIF, fontSize: fs(i === 0 ? 17 : 15), color: P.ink, fontWeight: 700, lineHeight: 1.4 } }, S(x.t)),
+          h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.sub, lineHeight: 1.8, marginTop: 4 } }, S(x.b)))))),
+      (g.segs || []).some(s => (s.news || []).length) ? null : h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, marginTop: 30 } }, "过完第一段，第一期小报就出来了")));
+    else if (sheet === "rel") sheetEl = sheetPage("关系", h(RelGraph, { g, props, userName }));
+    else if (sheet === "end" && g.end) sheetEl = sheetPage("结局", h("div", { "data-wk": "simend" },
+      h("div", { style: { textAlign: "center", margin: "6px 0 16px" } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.gold, letterSpacing: ".4em" } }, "终 章"), h("div", { style: { fontFamily: SERIF, fontSize: fs(22), color: P.ink, marginTop: 6 } }, g.title || "")),
+      g.end.epilogue ? paras(g.end.epilogue, true) : null,
+      h("div", { style: { display: "flex", flexDirection: "column", gap: 10, margin: "16px 0" } },
+        (g.end.me ? [{ name: ME, end: g.end.me }] : []).concat(g.end.endings || []).map((e, i) => h("div", { key: i, "data-wk": "simending", style: { display: "flex", gap: 12, padding: 12, borderRadius: 16, background: P.paper, border: "1px solid " + P.line } },
+          h(Face, { src: avatarOf(props, S(e.name)), name: nm(S(e.name)), size: 40, ring: e.name === ME ? P.red : P.gold }),
+          h("div", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, nm(S(e.name))), h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.sub, lineHeight: 1.8, marginTop: 3 } }, S(e.end)))))),
+      (g.end.chronicle || []).length ? h("div", { "data-wk": "simchron", style: { marginTop: 20 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(16), color: P.ink, marginBottom: 10, letterSpacing: ".1em" } }, "年 表"),
+        h("div", { style: { borderLeft: "1.5px solid " + P.gold, marginLeft: 6, paddingLeft: 16 } }, g.end.chronicle.map((c, i) => h("div", { key: i, style: { position: "relative", paddingBottom: 12 } },
+          h("span", { style: { position: "absolute", left: -22, top: 6, width: 9, height: 9, borderRadius: "50%", background: P.red, boxShadow: "0 0 0 3px " + P.bg } }),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.gold } }, S(c.when)), h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.ink, lineHeight: 1.7 } }, S(c.line)))))) : null,
+      h("button", { "data-wk": "simdel", onClick: del, style: { display: "block", margin: "28px auto 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "删掉这一局")));
 
-    const body = tab === "log" ? h("div", { "data-wk": "simlog" },
-        g.intro ? h("section", { "data-wk": "simseg", "data-part": "intro" },
-          h("div", { style: { textAlign: "center", margin: "6px 0 14px" } },
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.gold, letterSpacing: ".4em" } }, "开 局"),
-            g.me ? h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.sub, marginTop: 6 } }, (userName || "你") + " · " + S(g.me.role)) : null),
-          paras(g.intro, true)) : null,
-        (g.segs || []).map(chapter),
-        done ? h("button", { onClick: () => setTab("end"), style: { display: "block", margin: "26px auto 0", fontFamily: SERIF, fontSize: fs(14), color: P.red, letterSpacing: ".1em" } }, "这一局走完了 · 看结局 →")
-        : atEnd ? h("div", { style: { marginTop: 26, padding: 16, borderRadius: 18, background: P.paper, border: "1px solid " + P.line, textAlign: "center" } },
-            h("div", { style: { fontFamily: SERIF, fontSize: fs(16), color: P.ink } }, g.overWhy ? "走到头了" : "走满 " + g.maxTurns + " " + unitZh(g) + "了"),
-            g.overWhy ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P.sub, marginTop: 6, lineHeight: 1.6 } }, g.overWhy) : null,
-            mainBtn(busy === "end" ? "在写年表和结局" : "收 尾", finish, !!busy, "simgo", "end", busy === "end"))
-        : planBox,
-        err ? h("div", { "data-wk": "simerr", style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(12), color: P.red, lineHeight: 1.6 } }, err) : null)
-      : tab === "rel" ? h(RelGraph, { g, props, userName })
-      : tab === "who" ? h("div", { "data-wk": "simwho2", style: { display: "flex", flexDirection: "column", gap: 10, paddingTop: 4 } },
-          [{ name: ME, role: g.me && g.me.role, status: g.me && g.me.desc }].concat(g.people || []).map(p => h("div", { key: p.name, "data-wk": "simperson", style: { display: "flex", gap: 12, padding: 12, borderRadius: 16, background: P.paper, border: "1px solid " + P.line } },
-            h(Face, { src: avatarOf(props, p.name), name: nm(p.name), size: 44, ring: p.name === ME ? P.red : P.gold }),
-            h("div", { style: { flex: 1, minWidth: 0 } },
-              h("div", { style: { display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" } }, h("span", { style: { fontFamily: SERIF, fontSize: fs(15.5), color: P.ink } }, nm(p.name)), p.role ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.gold, border: "1px solid rgba(176,138,74,.5)", borderRadius: 999, padding: "0 7px" } }, p.role) : null),
-              [["想要", p.goal, P.green], ["怕", p.fear, P.blue], ["现在", p.status, P.sub]].filter(x => S(x[1])).map(([k, v, c]) => h("div", { key: k, style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P.sub, lineHeight: 1.65, marginTop: 4 } }, h("span", { style: { color: c, marginRight: 6, fontSize: fs(11) } }, k), v)),
-              p.secret ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), lineHeight: 1.65, marginTop: 4, color: done ? P.sub : "transparent", textShadow: done ? "none" : "0 0 7px rgba(93,85,74,.6)", userSelect: done ? "auto" : "none" } }, h("span", { style: { color: P.red, marginRight: 6, fontSize: fs(11), textShadow: "none" } }, done ? "藏着的事" : "藏着的事 · 收尾后揭开"), p.secret) : null))))
-      : tab === "news" ? h("div", { "data-wk": "simnewswrap" }, (g.segs || []).slice().reverse().filter(s => (s.news || []).length).map(s => h("article", { key: s.n, "data-wk": "simnews", style: { margin: "6px 0 18px", padding: "14px 14px 6px", background: "#f7f1e2", border: "1px solid " + P.line, boxShadow: "0 1px 0 " + P.line } },
-          h("div", { style: { textAlign: "center", borderBottom: "3px double " + P.ink, paddingBottom: 6, marginBottom: 10 } },
-            h("div", { style: { fontFamily: SERIF, fontSize: fs(20), color: P.ink, letterSpacing: ".3em", fontWeight: 700 } }, "坊间小报"),
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, marginTop: 2, letterSpacing: ".1em" } }, (g.title || "") + " · 第" + cnNum(s.n) + unitZh(g) + " · 传闻不保真")),
-          s.news.map((x, i) => h("div", { key: i, style: { marginBottom: 10, paddingBottom: 10, borderBottom: i < s.news.length - 1 ? "1px solid " + P.line : "none" } },
-            h("div", { style: { fontFamily: SERIF, fontSize: fs(i === 0 ? 17 : 15), color: P.ink, fontWeight: 700, lineHeight: 1.4 } }, S(x.t)),
-            h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.sub, lineHeight: 1.8, marginTop: 4, textAlign: "justify" } }, S(x.b)))))),
-          (g.segs || []).some(s => (s.news || []).length) ? null : h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, marginTop: 40 } }, "过完第一段，第一期小报就出来了"))
-      : g.end ? h("div", { "data-wk": "simend" },
-          h("div", { style: { textAlign: "center", margin: "10px 0 16px" } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.gold, letterSpacing: ".4em" } }, "终 章"), h("div", { style: { fontFamily: SERIF, fontSize: fs(22), color: P.ink, marginTop: 6 } }, g.title || "")),
-          g.end.epilogue ? paras(g.end.epilogue, true) : null,
-          h("div", { style: { display: "flex", flexDirection: "column", gap: 10, margin: "16px 0" } },
-            (g.end.me ? [{ name: ME, end: g.end.me }] : []).concat(g.end.endings || []).map((e, i) => h("div", { key: i, "data-wk": "simending", style: { display: "flex", gap: 12, padding: 12, borderRadius: 16, background: P.paper, border: "1px solid " + P.line } },
-              h(Face, { src: avatarOf(props, S(e.name)), name: nm(S(e.name)), size: 40, ring: e.name === ME ? P.red : P.gold }),
-              h("div", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, nm(S(e.name))), h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.sub, lineHeight: 1.8, marginTop: 3 } }, S(e.end)))))),
-          (g.end.chronicle || []).length ? h("div", { "data-wk": "simchron", style: { marginTop: 20 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(16), color: P.ink, marginBottom: 10, letterSpacing: ".1em" } }, "年 表"),
-            h("div", { style: { borderLeft: "1.5px solid " + P.gold, marginLeft: 6, paddingLeft: 16 } }, g.end.chronicle.map((c, i) => h("div", { key: i, style: { position: "relative", paddingBottom: 12 } },
-              h("span", { style: { position: "absolute", left: -22, top: 6, width: 9, height: 9, borderRadius: "50%", background: P.red, boxShadow: "0 0 0 3px " + P.bg } }),
-              h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.gold } }, S(c.when)), h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.ink, lineHeight: 1.7 } }, S(c.line)))))) : null)
-      : null;
-
-    return h("div", { "data-wk": "simpage", "data-part": "game", className: "h-full flex flex-col", style: pageStyle }, STYLE_TAG,
-      h(Head, { zh: g.title || "模拟器", onBack, bg: "transparent", ink: P.ink, right: h("button", { "data-wk": "simdel", onClick: del, style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog, padding: "4px 6px" } }, "删掉") }),
-      top, tabBar,
-      h("div", { className: "flex-1 overflow-y-auto px-5 pb-16", style: { paddingTop: 8 } }, body));
+    return h("div", { "data-wk": "simpage", "data-part": "game", className: "h-full flex flex-col", style: { position: "relative", background: "linear-gradient(180deg,#f7e8e8,#efe2d6)", color: P.ink } }, STYLE_TAG,
+      hud, stage, footer, sheetEl,
+      sceneOpen && g.scene ? h(SceneView, { g, props, userName, onClose: () => setSceneOpen(false) }) : null);
   }
 
   function Sim(props) {
@@ -359,7 +474,7 @@
         const people = d.people.filter(p => p && S(p.name)).map(p => ({ name: S(p.name), role: S(p.role), goal: S(p.goal), fear: S(p.fear), secret: S(p.secret), status: S(p.status) }));
         names.forEach(n => { if (!people.some(p => p.name === n)) people.push({ name: n, role: "", goal: "", fear: "", secret: "", status: "" }); });
         const g = Object.assign(g0, { title: S(d.title) || "模拟器", intro: S(d.intro), me: d.me || null, stats, people, rels: applyRels([], (Array.isArray(d.rels) ? d.rels : []).map(r => ({ a: r.a, b: r.b, d: r.v, note: r.note }))),
-          places: (Array.isArray(d.places) ? d.places : []).map(S).filter(Boolean).slice(0, 12), deck: (Array.isArray(d.deck) ? d.deck : []).filter(e => e && S(e.t)).map(e => ({ t: S(e.t), desc: S(e.desc) })) });
+          scene: d.scene && Array.isArray(d.scene.lines) ? d.scene : null, agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], places: (Array.isArray(d.places) ? d.places : []).map(S).filter(Boolean).slice(0, 12), deck: (Array.isArray(d.deck) ? d.deck : []).filter(e => e && S(e.t)).map(e => ({ t: S(e.t), desc: S(e.desc) })) });
         save([g].concat(load())); setOpenId(g.id); setView("game");
       } catch (e) { window.toast && toast("没开成：" + String(e && e.message || e).slice(0, 80)); }
       finally { setBusy(false); }
