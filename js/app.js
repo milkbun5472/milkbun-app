@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.185";
+const APP_VERSION = "v91.191";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -19870,6 +19870,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     window.StampsCore.save(st);
   };
   // 一批卡：同一个人的 R、SR 一次写完；每张 SSR 单独一次
+  // 写卡失败的原因整段留着（她 2026-12-12「写卡失败有报错看得出来是为啥错了」）：原来截到 60 字，
+  //   后面那段〔模型｜等了几秒｜…〕诊断正好被切掉，只剩「没写出来：上游返回」半句。
+  const stampErrText = e => String((e && e.message) || e || "").trim().slice(0, 600);
   // 写卡：同一个人的 R、SR 每十张并成一次调用（跟一个十连一样大），SSR 一张一次；最多同时跑两次，其余排队
   //   （她 2026-10-26：开幕一口气抽了一百多张，全并成一次、全一起发，大半没写出来）
   const stampWrite = async cards => {
@@ -19888,7 +19891,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       big.forEach(c => q.push(() => stampWriteSSR(char, c)));
       queues.push(q);
     });
-    (cards || []).forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: true, err: "" }));
+    (cards || []).forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: true, writingBoot: (window.__stampBoot = window.__stampBoot || Date.now()), err: "" }));
     let next = 0;
     const lane = async () => { while (next < queues.length) { const q = queues[next++]; for (const t of q) { try { await t(); } catch (e) {} } } };
     // 写完说一声（她 2026-12-02「重写有时候会写完还是显示旧的…分不清到底有没有成功可能会多重试」）：成没成以存下来的为准，不看页面
@@ -19955,7 +19958,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     } catch (e) {}
   };
   const stampWriteSmall = async (char, list) => {
-    list.forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: false, err: "" }));
+    // 这一次写的凭条（她 2026-12-12：前一次还在写，又点了重写，两次都写完，晚到的那次把先到的整批盖掉了）：
+    //   结果回来时卡上的凭条已经换了＝后面又开了一次，这次的结果就不落盘
+    const tok = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), boot = (window.__stampBoot = window.__stampBoot || Date.now());
+    const saveT = (id, patch) => stampSaveCard(id, c0 => c0.writeTok && c0.writeTok !== tok ? c0 : { ...c0, ...patch });
+    list.forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), writingBoot: boot, writeTok: tok, queued: false, err: "" }));
     try {
       const ser = stampSeriesOf(list), prev = stampPrev(char.id, list.map(c => c.id), ser && ser.series);
       const d = await stampRun(char, list, { ...LONG_WRITE, salvage: stampLooseJSON,
@@ -19981,16 +19988,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const x = arr[i];
         // 撞名了：重写的这张原来那个名字没被别人占，就留着新写的内容、名字照旧；新卡没有旧名字可用，才算没写好
         const old = String(((c.text || {}).name) || "").trim();
-        if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids) && old && !stampNameTaken(char.id, c.id, old, seen, ids)) { seen.push(old); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(Object.assign({}, x, { name: old }), c.rarity) }); }
-        else if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids)) stampSaveCard(c.id, { writing: false, err: "卡名跟前面那张重了，点一下重写" });
-        else if (x && x.name) { seen.push(String(x.name).trim()); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(x, c.rarity) }); }
-        else stampSaveCard(c.id, { writing: false, err: "这一张没写出来，点一下重写" });
+        if (x && x.name && window.StampsCore.hasBody(window.StampsCore.cleanText(x, c.rarity), c.rarity) && stampNameTaken(char.id, c.id, x.name, seen, ids) && old && !stampNameTaken(char.id, c.id, old, seen, ids)) { seen.push(old); saveT(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(Object.assign({}, x, { name: old }), c.rarity) }); }
+        else if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids)) saveT(c.id, { writing: false, err: "卡名跟前面那张重了，点一下重写" });
+        else if (x && x.name && !window.StampsCore.hasBody(window.StampsCore.cleanText(x, c.rarity), c.rarity)) saveT(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "这一张只写出了卡名，正文是空的（模型这次交回来的很短，多半是线路那头截断了，换条线路或者少几张一起写）。点一下重写" });
+        else if (x && x.name) { seen.push(String(x.name).trim()); saveT(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(x, c.rarity) }); }
+        else saveT(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "这一张没写出来：这一批 " + list.length + " 张，模型只交回了 " + arr.filter(y => y && y.name).length + " 张能用的（多半是写到一半断了，或者漏了几张）。点一下重写" });
       });
       await stampFillShots(char, list.map(c => c.id));
-    } catch (e) { list.forEach(c => stampSaveCard(c.id, { writing: false, err: "没写出来：" + String(e && e.message || e).slice(0, 60) })); }
+    } catch (e) { list.forEach(c => saveT(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "没写出来：" + stampErrText(e) })); }
   };
   const stampWriteSSR = async (char, c) => {
-    stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: false, err: "" });
+    const tok = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), boot = (window.__stampBoot = window.__stampBoot || Date.now());
+    const saveT = (id, patch) => stampSaveCard(id, c0 => c0.writeTok && c0.writeTok !== tok ? c0 : { ...c0, ...patch });
+    stampSaveCard(c.id, { writing: true, writingTs: Date.now(), writingBoot: boot, writeTok: tok, queued: false, err: "" });
     try {
       const ser = stampSeriesOf([c]), prev = stampPrev(char.id, [c.id], ser && ser.series), me = userName(meOf(char.id));
       const d = await stampRun(char, [c], { ...LONG_WRITE, salvage: stampLooseJSON,
@@ -20040,9 +20050,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (!add.length) break;
         secs = secs.concat(add);
       }
-      stampSaveCard(c.id, { writing: false, err: "", text: { name: d.name, line: d.line || "", highlight: d.highlight || "", gist: d.gist || "", allEndsLine: d.allEndsLine || "", shot: d.shot || "", sections: secs } });
+      saveT(c.id, { writing: false, err: "", text: { name: d.name, line: d.line || "", highlight: d.highlight || "", gist: d.gist || "", allEndsLine: d.allEndsLine || "", shot: d.shot || "", sections: secs } });
       await stampFillShots(char, [c.id]);
-    } catch (e) { stampSaveCard(c.id, { writing: false, err: "没写出来：" + String(e && e.message || e).slice(0, 60) }); }
+    } catch (e) { saveT(c.id, { writing: false, err: "没写出来：" + stampErrText(e) }); }
   };
   // 画卡面：竖版，只画他一个人；分镜照写卡时那份。alt＝SSR 满级的第二张（第二批再接双人）
   // 戳卡面（SSR 满级）：头、胸口、手各几句，第一次戳时写一次存着，之后戳不花钱
@@ -20081,13 +20091,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + (wish0 ? "\n她点了题，想看的是：「" + wish0 + "」。就写这个，落到这张卡的故事和你们真实的关系里；她说得不细的地方由你补。" : "")
           + "\n番外是这段故事外面的一段：结局之后的某一天、故事里没写到的那一晚，或者同一件事里你那边没让她看到的部分" + (wish0 ? "。" : "，挑一个最想补上的。") + stampPov(char, "八百到一千二百字，一个完整的小场景，有开头有收尾。旁白里她是「你」，你是「他」。")
           + (had.length ? "\n这张卡已经有的番外：\n" + had.join("\n") + "\n这一段写别的。" : "")
-          + "\n照乙游剧情那样一句一句写在 beats 里：who 是 he＝你说的话、me＝她说的话、narr＝旁白动作，text 是这一句；" + STAMP_NARR_POV(char) + ((StampsCoreSafe().opt || {}).meQuiet ? "她基本不开口，往前推的是你的话、你的动作和旁白。" : "她那句（me）照她平时的样子写，少一点。") + "\ntitle 是番外的名字（八个字以内）；gist 一句话记下写的是什么；shot 是给画卡面的人看的一句分镜（横版 CG，主要的人放正中间，画这段里最想留住的那一下：谁在、在干嘛、在哪、什么光）；duo 是这一下她在不在画里（true/false）。",
+          + "\n照乙游剧情那样一句一句写在 beats 里：who 是 he＝你说的话、me＝她说的话、narr＝旁白动作，text 是这一句；" + STAMP_NARR_POV(char) + ((StampsCoreSafe().opt || {}).meQuiet ? "她基本不开口，往前推的是你的话、你的动作和旁白。" : "她那句（me）照她平时的样子写，少一点。") + "\ntitle 是番外的名字（八个字以内）；gist 一句话记下写的是什么；shot 是给画卡面的人看的一句分镜（横版 CG，主要的人放正中间，画这段里最想留住的那一下：谁在、在干嘛、各自穿着什么（番外多半是另一天，照这一刻该穿的写，不一定是卡上那一身）、在哪、什么光）；duo 是这一下她在不在画里（true/false）。",
         schemaHint: "{\"title\":\"\",\"beats\":[{\"who\":\"narr|he|me\",\"text\":\"\"}],\"gist\":\"\",\"shot\":\"\",\"duo\":false}" });
       const beats = Array.isArray(d && d.beats) ? d.beats.filter(b => b && b.text && /^(he|me|narr)$/.test(b.who)).map(b => ({ who: b.who, text: String(b.text) })) : [];
       const meN = userName(meOf(char.id)), plain = beats.length ? beats.map(b => b.who === "he" ? char.name + "：" + b.text : b.who === "me" ? meN + "：" + b.text : b.text).join("\n") : String((d && d.text) || "");
       if (!plain.trim()) throw new Error("没写出来");
       stampSaveCard(cardId, c0 => ({ ...c0, extras: (c0.extras || []).map(x => x.id === xid ? { ...x, writing: false, err: "", title: String(d.title || "番外").slice(0, 20), text: plain, beats: beats.length ? beats : undefined, gist: String(d.gist || "").slice(0, 120), shot: String(d.shot || "").slice(0, 400), duo: d.duo === true || d.duo === "true" } : x) }));
-    } catch (e) { stampSaveCard(cardId, c0 => ({ ...c0, extras: (c0.extras || []).map(x => x.id === xid ? { ...x, writing: false, err: String(e && e.message || e).slice(0, 60) } : x) })); }
+    } catch (e) { stampSaveCard(cardId, c0 => ({ ...c0, extras: (c0.extras || []).map(x => x.id === xid ? { ...x, writing: false, err: stampErrText(e) } : x) })); }
   };
   // 番外发给他看（她 2026-10-27）：像邮票那样进你们的聊天，他看得到、会回；第一次发、他回了那一轮给一点印泥（跟邮票共用 sharePend）
   const stampExtraSend = (card, x) => {
@@ -20110,12 +20120,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     setX({ drawing: true, drawingTs: Date.now(), drawingBoot: (window.__stampBoot = window.__stampBoot || Date.now()), drawErr: "" });
     try {
       const st = statesRef.current[char.id] || {}, duo = !!x.duo, lover = spaceLover((couplesRef.current || {})[char.id]);
-      const meP = duo ? Object.assign({}, photoMe("她", char.id), { outfit: stampHerFree(card) ? stampHerFit(card) : "", closet: "" }) : null;
+      // 番外是卡外面的另一天（她 2026-12-12「番外如果是卡后的剧情是不是锁衣服就不合理了」）：不锁卡上那一身，
+      //   穿什么照这段番外的分镜；只有 IF 还在那个世界里，留那个主题的打扮
+      const exIF = card.kind === "if";
+      const meP = duo ? Object.assign({}, photoMe("她", char.id), { outfit: exIF ? stampHerFit(card) : "", closet: "" }) : null;
       const paint = String(((StampsCoreSafe().opt || {}).paint) || "").trim();
       let scene = "一张横版的乙游番外 CG：「" + (x.title || "") + "」。平时会裁成竖的、只显示正中间那一块当卡面，所以主要的人和动作放在画面正中间那三分之一，左右两边是场景和氛围。这一下：" + (x.shot || String(x.text).slice(-300)) + "\n景别拉开到看得见这一刻在哪、什么光，不是一张脸部近照。"
         + (duo ? "画面里是你们两个人。" + (lover ? "你们是恋人，距离和手就是恋人的样子。" : "你们之间是什么关系就是什么距离，不画成恋人。") : "画面里只画你一个人。") + "\n画面里不要任何文字。";
       if (card.kind === "if") scene += "\n这张是 IF「" + (card.theme || "") + "」" + (stampLim(card).themeLine ? "：" + String(stampLim(card).themeLine).slice(0, 300) : "") + "。" + (stampLim(card).themeLook || "") + "衣服、场景和光照这个主题来。他的长相照他本人，发型可以跟着主题来，主题换的是衣服、发型、场景和道具。";
-      const base = Object.assign({}, char, { photoOutfit: stampDayFit(card, "他") });
+      if (!exIF) scene += "\n这段番外不在卡上那一天：两个人穿什么照上面这一刻写的来；没写就照这个地方、这个时候平常会穿的，不用是卡上那一身，也不用是参考照里那一件。";
+      const base = Object.assign({}, char, { photoOutfit: exIF ? stampDayFit(card, "他") : "" });
       const prompt = buildPhotoPrompt(paint === "real" ? Object.assign({}, base, { photoStyle: "realistic" }) : base, scene, Object.assign({}, st, { wearing: "", wearingUpdatedAt: 0 }),
         Object.assign({ hairFree: card.kind === "if" }, duo ? { kind: "duo", me: meP, notLover: !lover, cinematic: true, poseLine: "【两个人的姿势】两个人在一起做着这一刻的事，有互动、有动势，身体之间的距离照你们的关系，不是并排对着镜头站好。" + stampDuoAngle() } : { kind: "other" }, { shotLine: stampCam() + "这张番外 CG 里他的脸一定要看得见：正脸或者侧脸，不拍背影、不拍后脑勺；两个人在一起时，镜头在他们对面或者斜对面，不从他身后越肩拍。他们看着彼此、看着手上的事，不看镜头。" }, { closet: "" }, paint && paint !== "real" ? { paint } : {}));
       const refs = [char.refPhoto, duo && meP && meP.refPhoto].filter(Boolean);
@@ -20124,7 +20138,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const key = "img_stamp_ex_" + xid + "_" + Date.now().toString(36);
       await idbImgPut(key, blob);
       setX({ drawing: false, img: key, drawErr: "" });
-    } catch (e) { setX({ drawing: false, drawErr: String(e && e.message || e).slice(0, 100) }); toast("插图没画成：" + String(e && e.message || e).slice(0, 60)); }
+    } catch (e) { setX({ drawing: false, drawErr: stampErrText(e) }); toast("插图没画成：" + String(e && e.message || e).slice(0, 60)); }
   };
   // 只重写卡面描述（shot），卡上的字一个不动（群里 2026-11-01）。上次被图像站拒了的，叫他写含蓄一点
   const stampReshot = async card => {
@@ -20265,7 +20279,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       await idbImgPut(key, blob);
       stampSaveCard(cardId, alt ? c0 => ({ ...c0, drawing: false, drawErr: "", faceAlt: key, faceAltMode: duo ? "duo" : "solo",
         faces: Object.assign({}, c0.faceAlt ? { [c0.faceAltMode || "solo"]: c0.faceAlt } : {}, c0.faces || {}, { [duo ? "duo" : "solo"]: key }) }) : { drawing: false, face: key, drawErr: "" });
-    } catch (e) { stampSaveCard(cardId, { drawing: false, drawErr: String(e && e.message || e).slice(0, 120), drawErrTs: Date.now() }); toast("卡面没画成：" + String(e && e.message || e).slice(0, 60)); }
+    } catch (e) { stampSaveCard(cardId, { drawing: false, drawErr: stampErrText(e), drawErrTs: Date.now() }); toast("卡面没画成：" + String(e && e.message || e).slice(0, 60)); }
   };
   // 双人卡面两张脸都要看得清（她 2026-12-04「不要我只是后脑勺，但是也不要全部都是一个角度的脸」）：
   //   两个人都露脸（正脸、四分之三侧、侧脸都行），谁也不是背影；机位每次随机挑一种，册子里不会一排同一个角度
