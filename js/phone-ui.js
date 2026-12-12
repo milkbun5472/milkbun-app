@@ -2010,6 +2010,10 @@ function AlbumView({ d, char, t, onBack, onRefresh, refreshing, onPeek, onDrawPh
       h("div", { "data-wk": "palbuminfo", style: { padding: "20px 20px 30px", background: "#000", color: "#fff" } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: "#fff" } }, PTX(photo.caption || "照片")),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.8, color: "rgba(255,255,255,.6)", marginTop: 8, whiteSpace: "pre-wrap" } }, PTX(photo.desc || "没有留下介绍。")),
+        // 存图（她 2026-12-12「查手机相册的图能不能搞个存图」）：画出来的那几张才有真图可存；走公共那一支 saveImgOriginal（iv_／img_／网址都认）
+        (drawnRef(photo) || drawnUrl(photo)) ? h("button", { "data-wk": "palbumsave", className: "active:opacity-60",
+          onClick: async () => { let ok = false; try { ok = typeof window.saveImgOriginal === "function" && await window.saveImgOriginal(drawnRef(photo) || drawnUrl(photo), (char && char.name || "相册") + "-" + String(photo.caption || "照片").slice(0, 16)); } catch (e) {} if (!ok && window.__toast) window.__toast("没存成，图可能已经不在了"); },
+          style: { marginTop: 12, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px solid rgba(255,255,255,.35)", background: "transparent", color: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "存图") : null,
         // TA的想法：黑底上用一道细线分栏，不再套一块浅灰圆角卡
         h("div", { style: { marginTop: 20, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,.14)" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(255,255,255,.42)", marginBottom: 9 } }, char.name + " 对这张照片的想法"),
