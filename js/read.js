@@ -807,26 +807,31 @@
       finally { setPulling(false); }
     };
 
-    const doAnnotate = async function () {
-      if (busy) return;
+    // 自动批（她 2026-12-12「为啥不能把现在这个按钮的范围做个自动开关」）：就是替她按这颗按钮——同一套「每次批几条」「范围几页」，
+    //   一次调用。翻到一页 TA 还没批过就从这页起批；读到批过那一段的最后一页，后台先把下一段批好。批过哪几页记在 annDone[角色id]
+    //   （TA 一段里可能有几页一条都没落，不能拿「这页有没有批注」当判据，不然会反复重批）。自动那一枪不占 busy，讨论照常能发
+    const autoRun = useRef(false);
+    const doAnnotate = async function (from, auto) {
+      const startP = typeof from === "number" ? from : pageIdx;
+      if (auto ? autoRun.current : busy) return;
       // ⚠️问的要是【真正会被拿去调的那条线路】：这三处用的是 bg（bgActive || active），
       //   却拦在 props.active 上——只配了后台便宜线路的时候，明明能跑却被挡住。
       if (!bg) { props.toast && props.toast("请先到设置配置 API"); return; }
-      if (!partner) { setPickOpen(true); return; }
-      setBusy(true);
+      if (!partner) { if (!auto) setPickOpen(true); return; }
+      if (auto) autoRun.current = true; else setBusy(true);
       try {
         // 批注范围：从当前页起、跨 span 页（span=1 就是本页）。把这些页的段落拍平成一串，让 TA 批。
         const span = book.annSpan || 1;
-        const endP = Math.min(totalPages - 1, pageIdx + span - 1);
+        const endP = Math.min(totalPages - 1, startP + span - 1);
         const flat = [];
-        for (let pg = pageIdx; pg <= endP; pg++) {
+        for (let pg = startP; pg <= endP; pg++) {
           (pages[pg] || []).forEach(function (txt, pi) { flat.push({ page: pg, para: pi, text: txt }); });
         }
         if (!flat.length) { props.toast && props.toast("这一段没有正文"); return; }
         const want = book.perPass || 3;
         const texts = flat.map(function (f) { return f.text; });
         // 已有的（本范围内、同角色）批注，作为「别重复」的底子
-        const priorNotes = (book.annotations || []).filter(function (a) { return a.page >= pageIdx && a.page <= endP && a.charId === partner.id; }).map(function (a) { return { note: a.note }; });
+        const priorNotes = (book.annotations || []).filter(function (a) { return a.page >= startP && a.page <= endP && a.charId === partner.id; }).map(function (a) { return { note: a.note }; });
         // 数量不够就自动补一轮：把已批的告诉它别重复，再要剩下的。按次计费、输出免费，多调一两次不心疼。
         let notes = [];
         for (let round = 0; round < 3 && notes.length < want; round++) {
@@ -835,17 +840,29 @@
           if (!got.length) break; // 这轮一条都没补出来，别再空转
           notes = notes.concat(got);
         }
-        if (!notes.length) { props.toast && props.toast("Ta 没批出新东西，换一段再试"); return; }
+        const doneNow = function (b) { const all = Object.assign({}, b.annDone || {}), mine = (all[partner.id] || []).slice(); for (let pg = startP; pg <= endP; pg++) if (mine.indexOf(pg) < 0) mine.push(pg); all[partner.id] = mine; return all; };
+        if (!notes.length) { if (auto) props.onPatch(function (b) { return { annDone: doneNow(b) }; }); else props.toast && props.toast("Ta 没批出新东西，换一段再试"); return; }
         notes = notes.slice(0, want);
         const add = notes.map(function (nn) {
           const f = flat[nn.i] || flat[0];
           return { id: "an_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), page: f.page, para: f.para, note: nn.note, charId: partner.id, charName: partner.name, ts: Date.now() };
         });
-        props.onPatch(function (b) { return { annotations: (b.annotations || []).concat(add), lastReadTs: Date.now() }; });
-        props.toast && props.toast(partner.name + " 批了 " + add.length + " 条" + (span > 1 ? "（跨 " + (endP - pageIdx + 1) + " 页）" : ""));
-      } catch (e) { props.toast && props.toast("批注失败：" + (e.message || "重试")); }
-      finally { setBusy(false); }
+        props.onPatch(function (b) { return { annotations: (b.annotations || []).concat(add), annDone: doneNow(b), lastReadTs: Date.now() }; });
+        if (!auto) props.toast && props.toast(partner.name + " 批了 " + add.length + " 条" + (span > 1 ? "（跨 " + (endP - startP + 1) + " 页）" : ""));
+      } catch (e) { if (!auto) props.toast && props.toast("批注失败：" + (e.message || "重试")); }
+      finally { if (auto) autoRun.current = false; else setBusy(false); }
     };
+    // 停在一页满 4 秒才算在读（一路快翻过去的不批）；言秋走亲读通道，不自动送
+    useEffect(function () {
+      if (!book.annAuto || !partner || isYanqiu || !bg || !pages || !totalPages) return;
+      const tm = setTimeout(function () {
+        const done = (book.annDone || {})[partner.id] || [];
+        const had = function (pg) { return done.indexOf(pg) >= 0 || (book.annotations || []).some(function (a) { return a.page === pg && a.charId === partner.id; }); };
+        if (!had(pageIdx)) doAnnotate(pageIdx, true);
+        else if (pageIdx + 1 < totalPages && !had(pageIdx + 1)) doAnnotate(pageIdx + 1, true);
+      }, 4000);
+      return function () { clearTimeout(tm); };
+    }, [pageIdx, book.annAuto, partner && partner.id, pages && pages.length, (book.annDone || {})[partner && partner.id] && (book.annDone || {})[partner.id].length]);
 
     const sendDiscuss = async function () {
       const v = draft.trim();
@@ -978,6 +995,9 @@
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, whiteSpace: "nowrap" } }, "范围"),
           h(Stepper, { value: span, min: 1, max: 8, onChange: function (v) { props.onPatch({ annSpan: v }); } }),
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, whiteSpace: "nowrap" } }, span > 1 ? "页（从当前起）" : "页")) : null,
+        partner && !isYanqiu ? h("button", { "data-wk": "readannauto", "data-on": book.annAuto ? "1" : "0", onClick: function () { props.onPatch({ annAuto: !book.annAuto }); },
+          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "3px 10px", borderRadius: 999, color: book.annAuto ? t.bg2 : t.sub, background: book.annAuto ? t.ink : "transparent", border: "1px solid " + (book.annAuto ? t.ink : t.line) } },
+          book.annAuto ? "自动批：开" : "自动批：关") : null,
         partner && span > 1 ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.tint, whiteSpace: "nowrap" } }, "本页～第 " + Math.min(totalPages, pageIdx + span) + " 页") : null
       ) : null);
 
@@ -1055,7 +1075,7 @@
         ? h(Fragment, null,
             h("button", { "data-wk": "block", onClick: queueForYanqiu, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff", background: "#3f6ea8", borderRadius: 999, padding: "9px 15px", boxShadow: "0 3px 12px rgba(63,110,168,.3)" }, "data-wk": "readreaderbtn", "data-part": "10" }, "📨 送这页给言秋"),
             h("button", { "data-wk": "block", onClick: pullYanqiuReplies, disabled: pulling, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#3f6ea8", background: t.bg2, border: "1px solid #3f6ea855", borderRadius: 999, padding: "9px 14px", opacity: pulling ? .6 : 1 }, "data-wk": "readreaderbtn", "data-part": "11" }, pulling ? "取…" : "📥 取批注"))
-        : h("button", { "data-wk": "block", onClick: doAnnotate, disabled: busy, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#f3efe6", background: t.ink, borderRadius: 999, padding: "9px 15px", boxShadow: "0 3px 12px rgba(0,0,0,.22)", opacity: busy ? .6 : 1 }, "data-wk": "readreaderbtn", "data-part": "12" }, "✎ 批注"),
+        : h("button", { "data-wk": "block", onClick: function () { doAnnotate(); }, disabled: busy, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#f3efe6", background: t.ink, borderRadius: 999, padding: "9px 15px", boxShadow: "0 3px 12px rgba(0,0,0,.22)", opacity: busy ? .6 : 1 }, "data-wk": "readreaderbtn", "data-part": "12" }, "✎ 批注"),
       h("button", { "data-wk": "readnarr", "data-on": narr ? "1" : "0", onClick: function () { if (narr) narrStop(); else narrStart(pageIdx, 0); },
         style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: narr ? "#fff" : t.ink, background: narr ? t.tint : t.bg2, border: "1px solid " + (narr ? t.tint : t.line), borderRadius: 999, padding: "9px 14px" } },
         narr ? (narr.st === "gen" ? "… 准备念" : "⏸ 停下") : "🔈 TA 念"),
