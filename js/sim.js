@@ -56,8 +56,8 @@
   const whenLabel = (g, n) => "第 " + n + " " + (g.unit === "季" ? "季" : g.unit === "月" ? "个月" : "年");
 
   // ── 给模型的说明（人设、记忆由 app.js 那边整份带上；这里只说这一次要什么）──
-  const SCHEMA_OPEN = "{\"title\":\"这一局的名字\",\"intro\":\"开局一段\",\"me\":{\"role\":\"她在这个世界是谁\",\"desc\":\"她的处境\"},\"stats\":[{\"k\":\"英文短键\",\"name\":\"数值名\",\"v\":50,\"max\":100,\"end\":false}],\"people\":[{\"name\":\"角色原名\",\"role\":\"在这个世界是谁\",\"goal\":\"想要什么\",\"fear\":\"怕什么\",\"secret\":\"藏着的事\",\"status\":\"开局时在做什么\"}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"v\":0,\"note\":\"几个字\"}],\"places\":[\"地名\"],\"deck\":[{\"t\":\"事件名\",\"desc\":\"起因和可能的走向\"}],\"scene\":{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0}]},\"agenda\":[\"开头这段的安排（几个字）\"]}";
-  const SCHEMA_TURN = "{\"story\":\"这一段的经过\",\"happen\":[{\"who\":\"名字\",\"did\":\"这段做了什么\"}],\"results\":[{\"act\":\"她排的那件事\",\"res\":\"结果\"}],\"news\":[{\"t\":\"标题\",\"b\":\"正文\"}],\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"d\":0,\"note\":\"几个字\"}],\"people\":[{\"name\":\"名字\",\"status\":\"现在在做什么\",\"goal\":\"想要的东西变了才写\"}],\"gist\":\"一句话记下这一段\",\"hooks\":\"留给下一段的伏笔\",\"scene\":{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0}]},\"diary\":\"她这一段的日记\",\"impress\":[{\"name\":\"名字\",\"tags\":[\"几个字\"]}],\"agenda\":[\"下一段开头的安排（几个字）\"],\"over\":false,\"why\":\"\"}";
+  const SCHEMA_OPEN = "{\"title\":\"这一局的名字\",\"intro\":\"开局一段\",\"me\":{\"role\":\"她在这个世界是谁\",\"desc\":\"她的处境\"},\"stats\":[{\"k\":\"英文短键\",\"name\":\"数值名\",\"v\":50,\"max\":100,\"end\":false}],\"people\":[{\"name\":\"角色原名\",\"role\":\"在这个世界是谁\",\"goal\":\"想要什么\",\"fear\":\"怕什么\",\"secret\":\"藏着的事\",\"status\":\"开局时在做什么\"}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"v\":0,\"note\":\"几个字\"}],\"places\":[\"地名\"],\"deck\":[{\"t\":\"事件名\",\"desc\":\"起因和可能的走向\"}],\"scene\":{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0}]},\"agenda\":[\"开头这段的安排（几个字）\"],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]}}";
+  const SCHEMA_TURN = "{\"story\":\"这一段的经过\",\"happen\":[{\"who\":\"名字\",\"did\":\"这段做了什么\"}],\"results\":[{\"act\":\"她排的那件事\",\"res\":\"结果\"}],\"news\":[{\"t\":\"标题\",\"b\":\"正文\"}],\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"d\":0,\"note\":\"几个字\"}],\"people\":[{\"name\":\"名字\",\"status\":\"现在在做什么\",\"goal\":\"想要的东西变了才写\"}],\"gist\":\"一句话记下这一段\",\"hooks\":\"留给下一段的伏笔\",\"scene\":{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0}]},\"diary\":\"她这一段的日记\",\"impress\":[{\"name\":\"名字\",\"tags\":[\"几个字\"]}],\"agenda\":[\"下一段开头的安排（几个字）\"],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]},\"over\":false,\"why\":\"\"}";
   const SCHEMA_END = "{\"chronicle\":[{\"when\":\"第几段\",\"line\":\"一句\"}],\"endings\":[{\"name\":\"名字\",\"end\":\"这个人的结局\"}],\"me\":\"她的结局\",\"epilogue\":\"收尾一段\"}";
 
   function worldBlock(g, ctx) {
@@ -74,6 +74,8 @@
   //   她点着往下走不再调用；选了什么记下来，下一段带进去
   const sceneRule = (u, first) => "· scene：" + (first ? "开局" : "这一段里") + "挑一个最有意思的瞬间，写成一场" + u + "在场的面对面对话：place 在哪；who 是跟她对话的那个角色；lines 是对话本身，五到十句，who 写说话的人（叙述写「旁白」），每句短，像真人说话；"
     + "choices 是三个" + u + "可以怎么回的选项，口吻、方向各不一样（不分对错，也不是好坏两头加一个中间），每个选项的 reply 是对方接下来两三句怎么回，d 是这么回以后那个角色对她的关系变多少（-3 到 3）。\n";
+  // 行事簿里给她现成的几样（她 2026-12-13「排一排那里能不能给我几个选项，有时候会懒得自己写」）：跟这一段同一次写好，点一下填进去
+  const ideasRule = u => "· ideas：下一段" + u + "可以排的事，给她挑：self 三条她自己可以做的事；meet 三条可以找谁做什么（name 写角色原名）；give 两条可以送什么、托谁办什么；stir 两条可以往这个世界里丢的事。每条一句、具体、照眼下的局面和人物来，方向彼此拉开，有稳的也有冒险的。\n";
   function openInstruction(g, ctx) {
     const u = ctx.userName || "她", names = (ctx.castNames || []).join("、");
     return "要开一局模拟：时间一段一段往前走，" + names + " 和 " + u + " 都在这个世界里过日子。世界是：" + g.world + "\n"
@@ -87,6 +89,7 @@
       + "· intro：开局一段，交代世界、" + u + "的处境、几个人此刻各在哪里。\n"
       + sceneRule(u, true)
       + "· agenda：开局这一段" + u + "大概会经过的几件事，三到五条，每条几个字。\n"
+      + ideasRule(u)
       + "title 起一个这一局的名字。";
   }
   function turnInstruction(g, plan, ctx) {
@@ -116,6 +119,7 @@
       + "· diary：" + u + "用自己的口吻写的这一段的日记，三五句，记她自己看见的、在意的，她不知道的事不写进去。\n"
       + "· impress：每个角色在" + u + "眼里现在是什么印象，各两三个短词。\n"
       + "· agenda：下一段开头" + u + "大概会经过的几件事，三到五条，每条几个字。\n"
+      + ideasRule(u)
       + "· over：这一段走完这个世界里" + u + "的路就真到头了（死了、离开了、大局已定）才写 true，why 写为什么；平常都是 false。";
   }
   function endInstruction(g, ctx) {
@@ -380,7 +384,7 @@
           const seg = { n: (x.turn || 0) + 1, story: S(d.story), gist: S(d.gist).slice(0, 120), diary: S(d.diary), happen: Array.isArray(d.happen) ? d.happen : [], results: Array.isArray(d.results) ? d.results : [], news: Array.isArray(d.news) ? d.news : [], plan: p2,
             delta: stats.map((s, k) => ({ k: s.k, d: s.v - ((x.stats || [])[k] || s).v })), ts: Date.now() };
           return { segs: (x.segs || []).concat([seg]), turn: (x.turn || 0) + 1, stats, rels: applyRels(x.rels, d.rels), people, used: (x.used || []).concat(p2.events || []), hooks: S(d.hooks),
-            scene: d.scene && Array.isArray(d.scene.lines) ? d.scene : null, sceneImg: "", agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], lastChoice: null,
+            scene: d.scene && Array.isArray(d.scene.lines) ? d.scene : null, sceneImg: "", agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], ideas: d.ideas && typeof d.ideas === "object" ? d.ideas : null, lastChoice: null,
             over: !!d.over, overWhy: d.over ? S(d.why) : (deadBy(stats) ? deadBy(stats).name + "归零了" : ""), draft: null, ts: Date.now() };
         });
         setPlan({ self: "", meet: [], give: "", stir: "", events: [] });
@@ -430,21 +434,34 @@
       if (k === "finish") { if (atEnd) finish(); return; }
       if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (g.scene) setSceneOpen(true); } else if (["plan", "diary", "news", "rel", "who", "map"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
     };
+    // 现成的几样：点一下填进框里（再点同一条就拿掉）；找人那几条点了直接加上那个人和那句话
+    const ideaRow = (k, put) => { const list = ((g.ideas || {})[k] || []).slice(0, 3); if (!list.length) return null;
+      return h("div", { "data-wk": "simideas", "data-part": k, style: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 } }, list.map((it, i) => {
+        const txt = k === "meet" ? S(it && it.text) : S(it), who = k === "meet" ? S(it && it.name) : "";
+        const on = k === "meet" ? !!(plan.meet || []).find(m => m.name === who && m.text === txt) : S(plan[k]) === txt;
+        if (!txt) return null;
+        return h("button", { key: i, "data-wk": "simidea", "data-on": on ? "1" : "0", className: "active:opacity-70", onClick: () => {
+            if (k === "meet") { if (!(g.people || []).some(p => p.name === who)) return; setP({ meet: (plan.meet || []).filter(m => m.name !== who).concat(on ? [] : [{ name: who, text: txt }]) }); }
+            else put(on ? "" : txt); },
+          style: { textAlign: "left", padding: "6px 11px", borderRadius: 12, border: "1px solid " + (on ? P.red : "rgba(176,138,74,.45)"), background: on ? "rgba(168,67,47,.08)" : "rgba(251,247,238,.8)", fontFamily: F_BODY, fontSize: fs(12), color: on ? P.red : P.sub, lineHeight: 1.45 } }, (who ? who + "：" : "") + txt); })); };
     const planned = [S(plan.self)].concat((plan.meet || []).map(m => "找" + m.name)).concat(S(plan.give) ? ["送东西／托人"] : []).concat(S(plan.stir) ? ["丢一件事"] : []).concat((plan.events || []).map(i => (g.deck[i] || {}).t)).filter(Boolean);
 
     // ── 顶上状态栏 ──
-    const hud = h("div", { "data-wk": "simhud", className: "shrink-0", style: { padding: "calc(env(safe-area-inset-top) + 8px) 12px 8px", display: "flex", alignItems: "center", gap: 8 } },
+    // 两行（她 2026-12-13 截图「看不清顶上」：一行塞不下，字号一大数值就被挤成一条缝）：上面你和第几段，下面数值铺满一整行
+    const hud = h("div", { "data-wk": "simhud", className: "shrink-0", style: { padding: "calc(env(safe-area-inset-top) + 8px) 12px 8px" } }, h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
       h("button", { "data-wk": "simback", onClick: onBack, style: { width: 32, height: 32, borderRadius: 999, background: "rgba(255,255,255,.8)", color: P.ink, flexShrink: 0, fontSize: fs(16) } }, "‹"),
-      h("div", { style: { display: "flex", alignItems: "center", gap: 7, padding: "4px 10px 4px 4px", borderRadius: 999, background: "rgba(255,255,255,.85)", flexShrink: 0, maxWidth: "38%" } },
+      h("div", { style: { display: "flex", alignItems: "center", gap: 7, padding: "4px 12px 4px 4px", borderRadius: 999, background: "rgba(255,255,255,.85)", flex: 1, minWidth: 0 } },
         h(Face, { src: props.meAvatar, name: userName, size: 30, ring: P.red }),
         h("div", { style: { minWidth: 0 } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, userName),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), color: P.fog, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, g.me ? S(g.me.role) : ""))),
-      h("div", { "data-wk": "simstats", style: { flex: 1, minWidth: 0, display: "flex", gap: 4, overflowX: "auto", padding: "3px 6px", borderRadius: 999, background: "rgba(255,255,255,.85)" } }, (g.stats || []).map(s => h("div", { key: s.k, "data-wk": "simstat", style: { flexShrink: 0, textAlign: "center", padding: "0 5px" } },
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(9.5), color: s.end ? P.red : P.fog, whiteSpace: "nowrap" } }, s.name), h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: s.end && s.v <= s.max * .2 ? P.red : P.ink, lineHeight: 1.1 } }, s.v)))),
-      props.genUI ? h("button", { "data-wk": "simuitoggle", "data-part": g.ui ? "gen" : "make", onClick: () => g.ui ? patchOne(g.id, () => ({ uiMode: "gen", uiErr: "" })) : genUI(), disabled: !!busy, style: { flexShrink: 0, padding: "6px 8px", borderRadius: 12, background: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: fs(10.5), color: P.sub, lineHeight: 1.2, width: 40, whiteSpace: "normal" } }, busy === "ui" ? "在写…" : g.ui ? "专属界面" : "生成界面") : null,
+      props.genUI ? h("button", { "data-wk": "simuitoggle", "data-part": g.ui ? "gen" : "make", onClick: () => g.ui ? patchOne(g.id, () => ({ uiMode: "gen", uiErr: "" })) : genUI(), disabled: !!busy, style: { flexShrink: 0, padding: "6px 8px", borderRadius: 12, background: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub, lineHeight: 1.2, whiteSpace: "nowrap" } }, busy === "ui" ? "在写…" : g.ui ? "专属界面" : "生成界面") : null,
       h("div", { style: { flexShrink: 0, textAlign: "center", padding: "4px 9px", borderRadius: 12, background: "rgba(255,255,255,.85)" } },
         h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.ink, lineHeight: 1.2 } }, done ? "终" : turnNow ? "第" + cnNum(turnNow) + unitZh(g) : "开局"),
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(9.5), color: P.fog } }, "共 " + g.maxTurns)));
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(9.5), color: P.fog } }, "共 " + g.maxTurns))),
+      (g.stats || []).length ? h("div", { "data-wk": "simstats", style: { display: "flex", gap: 6, marginTop: 8, overflowX: "auto" } }, g.stats.map(s => { const low = s.end && s.v <= s.max * .2;
+        return h("div", { key: s.k, "data-wk": "simstat", style: { flex: "1 0 auto", minWidth: 70, padding: "5px 10px 6px", borderRadius: 12, background: "rgba(255,255,255,.88)", border: "1px solid " + (low ? "rgba(168,67,47,.45)" : "transparent") } },
+          h("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 6 } }, h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: s.end ? P.red : P.sub, whiteSpace: "nowrap" } }, s.name), h("span", { style: { fontFamily: SERIF, fontSize: fs(15), color: low ? P.red : P.ink } }, s.v)),
+          h("div", { style: { height: 3, borderRadius: 2, background: "rgba(43,38,32,.08)", marginTop: 4, overflow: "hidden" } }, h("div", { style: { width: clamp(100 * s.v / (s.max || 100), 0, 100) + "%", height: "100%", background: s.end ? P.red : P.gold } }))); })) : null);
 
     // ── 中间场景 ──
     const navBtn = (k, zh) => h("button", { key: k, "data-wk": "simnav", "data-part": k, onClick: () => setSheet(k), className: "active:scale-95", style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 2, width: 54, padding: "7px 0 5px", borderRadius: 14, background: "rgba(255,252,248,.9)", boxShadow: "0 4px 12px -8px rgba(60,40,30,.6)", color: P.ink, transition: "transform .1s" } },
@@ -486,14 +503,15 @@
     let sheetEl = null;
     if (sheet === "plan") sheetEl = sheetPage("第" + cnNum(turnNow + 1) + unitZh(g) + " · 行事簿", h("div", { "data-wk": "simplan" },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.55 } }, "都可以空着。排好了回去点「过这一" + unitZh(g) + "」，一次调用把整段写完；另外还会随机碰上一件事。"),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "自己"), field(plan.self, v => setP({ self: v }), "这一段做什么、去哪、跟谁", 2, "simself"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "自己"), ideaRow("self", v => setP({ self: v })), field(plan.self, v => setP({ self: v }), "这一段做什么、去哪、跟谁", 2, "simself"),
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "找谁 · 点头像，再写想跟 TA 说什么、做什么"),
       h("div", { style: { display: "flex", gap: 12, overflowX: "auto", paddingBottom: 2 } }, (g.people || []).map(p => { const on = !!meetOf(p.name);
         return h("button", { key: p.name, "data-wk": "simmeet", "data-on": on ? "1" : "0", onClick: () => togMeet(p.name), style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4, flexShrink: 0, opacity: on ? 1 : .75 } },
           h(Face, { src: avatarOf(props, p.name), name: p.name, size: 42, ring: on ? P.red : null }), h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: on ? P.ink : P.fog } }, p.name)); })),
+      ideaRow("meet", null),
       (plan.meet || []).map(m => h("div", { key: m.name, style: { marginTop: 8 } }, field(m.text, v => setP({ meet: plan.meet.map(x => x.name === m.name ? Object.assign({}, x, { text: v }) : x) }), "找" + m.name + "：说什么、做什么", 2, "simmeettext"))),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "送东西、托人办事"), field(plan.give, v => setP({ give: v }), "送谁什么，托谁去做什么", 2, "simgive"),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "往世界里丢一件事"), field(plan.stir, v => setP({ stir: v }), "比如今年大旱、城里来了个陌生人", 2, "simstir"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "送东西、托人办事"), ideaRow("give", v => setP({ give: v })), field(plan.give, v => setP({ give: v }), "送谁什么，托谁去做什么", 2, "simgive"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "往世界里丢一件事"), ideaRow("stir", v => setP({ stir: v })), field(plan.stir, v => setP({ stir: v }), "比如今年大旱、城里来了个陌生人", 2, "simstir"),
       h("div", { style: { display: "flex", gap: 10, overflowX: "auto", padding: "12px 2px 4px" } },
         (plan.events || []).map((i, k) => g.deck[i] ? h("div", { key: i, "data-wk": "simcardev", style: { flexShrink: 0, width: 116, minHeight: 150, padding: "10px 10px 12px", borderRadius: 10, background: "linear-gradient(160deg,#2f2923,#4a3b2c)", color: "#f3e7cf", transform: "rotate(" + (k % 2 ? 2 : -2) + "deg)", boxShadow: "0 6px 14px -8px rgba(30,20,10,.7)", border: "1px solid " + P.gold } },
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(9.5), color: P.gold, letterSpacing: ".25em" } }, "事件"),
@@ -594,7 +612,7 @@
         const people = d.people.filter(p => p && S(p.name)).map(p => ({ name: S(p.name), role: S(p.role), goal: S(p.goal), fear: S(p.fear), secret: S(p.secret), status: S(p.status) }));
         names.forEach(n => { if (!people.some(p => p.name === n)) people.push({ name: n, role: "", goal: "", fear: "", secret: "", status: "" }); });
         const g = Object.assign(g0, { title: S(d.title) || "模拟器", intro: S(d.intro), me: d.me || null, stats, people, rels: applyRels([], (Array.isArray(d.rels) ? d.rels : []).map(r => ({ a: r.a, b: r.b, d: r.v, note: r.note }))),
-          scene: d.scene && Array.isArray(d.scene.lines) ? d.scene : null, agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], places: (Array.isArray(d.places) ? d.places : []).map(S).filter(Boolean).slice(0, 12), deck: (Array.isArray(d.deck) ? d.deck : []).filter(e => e && S(e.t)).map(e => ({ t: S(e.t), desc: S(e.desc) })) });
+          scene: d.scene && Array.isArray(d.scene.lines) ? d.scene : null, agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], ideas: d.ideas && typeof d.ideas === "object" ? d.ideas : null, places: (Array.isArray(d.places) ? d.places : []).map(S).filter(Boolean).slice(0, 12), deck: (Array.isArray(d.deck) ? d.deck : []).filter(e => e && S(e.t)).map(e => ({ t: S(e.t), desc: S(e.desc) })) });
         save([g].concat(load())); setOpenId(g.id); setView("game");
       } catch (e) { window.toast && toast("没开成：" + String(e && e.message || e).slice(0, 80)); }
       finally { setBusy(false); }
