@@ -19891,7 +19891,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       big.forEach(c => q.push(() => stampWriteSSR(char, c)));
       queues.push(q);
     });
-    (cards || []).forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: true, err: "" }));
+    (cards || []).forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: true, writingBoot: (window.__stampBoot = window.__stampBoot || Date.now()), err: "" }));
     let next = 0;
     const lane = async () => { while (next < queues.length) { const q = queues[next++]; for (const t of q) { try { await t(); } catch (e) {} } } };
     // 写完说一声（她 2026-12-02「重写有时候会写完还是显示旧的…分不清到底有没有成功可能会多重试」）：成没成以存下来的为准，不看页面
@@ -19958,7 +19958,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     } catch (e) {}
   };
   const stampWriteSmall = async (char, list) => {
-    list.forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: false, err: "" }));
+    // 这一次写的凭条（她 2026-12-12：前一次还在写，又点了重写，两次都写完，晚到的那次把先到的整批盖掉了）：
+    //   结果回来时卡上的凭条已经换了＝后面又开了一次，这次的结果就不落盘
+    const tok = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), boot = (window.__stampBoot = window.__stampBoot || Date.now());
+    const saveT = (id, patch) => stampSaveCard(id, c0 => c0.writeTok && c0.writeTok !== tok ? c0 : { ...c0, ...patch });
+    list.forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), writingBoot: boot, writeTok: tok, queued: false, err: "" }));
     try {
       const ser = stampSeriesOf(list), prev = stampPrev(char.id, list.map(c => c.id), ser && ser.series);
       const d = await stampRun(char, list, { ...LONG_WRITE, salvage: stampLooseJSON,
@@ -19984,17 +19988,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const x = arr[i];
         // 撞名了：重写的这张原来那个名字没被别人占，就留着新写的内容、名字照旧；新卡没有旧名字可用，才算没写好
         const old = String(((c.text || {}).name) || "").trim();
-        if (x && x.name && window.StampsCore.hasBody(window.StampsCore.cleanText(x, c.rarity), c.rarity) && stampNameTaken(char.id, c.id, x.name, seen, ids) && old && !stampNameTaken(char.id, c.id, old, seen, ids)) { seen.push(old); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(Object.assign({}, x, { name: old }), c.rarity) }); }
-        else if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids)) stampSaveCard(c.id, { writing: false, err: "卡名跟前面那张重了，点一下重写" });
-        else if (x && x.name && !window.StampsCore.hasBody(window.StampsCore.cleanText(x, c.rarity), c.rarity)) stampSaveCard(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "这一张只写出了卡名，正文是空的（模型这次交回来的很短，多半是线路那头截断了，换条线路或者少几张一起写）。点一下重写" });
-        else if (x && x.name) { seen.push(String(x.name).trim()); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(x, c.rarity) }); }
-        else stampSaveCard(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "这一张没写出来：这一批 " + list.length + " 张，模型只交回了 " + arr.filter(y => y && y.name).length + " 张能用的（多半是写到一半断了，或者漏了几张）。点一下重写" });
+        if (x && x.name && window.StampsCore.hasBody(window.StampsCore.cleanText(x, c.rarity), c.rarity) && stampNameTaken(char.id, c.id, x.name, seen, ids) && old && !stampNameTaken(char.id, c.id, old, seen, ids)) { seen.push(old); saveT(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(Object.assign({}, x, { name: old }), c.rarity) }); }
+        else if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids)) saveT(c.id, { writing: false, err: "卡名跟前面那张重了，点一下重写" });
+        else if (x && x.name && !window.StampsCore.hasBody(window.StampsCore.cleanText(x, c.rarity), c.rarity)) saveT(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "这一张只写出了卡名，正文是空的（模型这次交回来的很短，多半是线路那头截断了，换条线路或者少几张一起写）。点一下重写" });
+        else if (x && x.name) { seen.push(String(x.name).trim()); saveT(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(x, c.rarity) }); }
+        else saveT(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "这一张没写出来：这一批 " + list.length + " 张，模型只交回了 " + arr.filter(y => y && y.name).length + " 张能用的（多半是写到一半断了，或者漏了几张）。点一下重写" });
       });
       await stampFillShots(char, list.map(c => c.id));
-    } catch (e) { list.forEach(c => stampSaveCard(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "没写出来：" + stampErrText(e) })); }
+    } catch (e) { list.forEach(c => saveT(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "没写出来：" + stampErrText(e) })); }
   };
   const stampWriteSSR = async (char, c) => {
-    stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: false, err: "" });
+    const tok = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), boot = (window.__stampBoot = window.__stampBoot || Date.now());
+    const saveT = (id, patch) => stampSaveCard(id, c0 => c0.writeTok && c0.writeTok !== tok ? c0 : { ...c0, ...patch });
+    stampSaveCard(c.id, { writing: true, writingTs: Date.now(), writingBoot: boot, writeTok: tok, queued: false, err: "" });
     try {
       const ser = stampSeriesOf([c]), prev = stampPrev(char.id, [c.id], ser && ser.series), me = userName(meOf(char.id));
       const d = await stampRun(char, [c], { ...LONG_WRITE, salvage: stampLooseJSON,
@@ -20044,9 +20050,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (!add.length) break;
         secs = secs.concat(add);
       }
-      stampSaveCard(c.id, { writing: false, err: "", text: { name: d.name, line: d.line || "", highlight: d.highlight || "", gist: d.gist || "", allEndsLine: d.allEndsLine || "", shot: d.shot || "", sections: secs } });
+      saveT(c.id, { writing: false, err: "", text: { name: d.name, line: d.line || "", highlight: d.highlight || "", gist: d.gist || "", allEndsLine: d.allEndsLine || "", shot: d.shot || "", sections: secs } });
       await stampFillShots(char, [c.id]);
-    } catch (e) { stampSaveCard(c.id, { writing: false, err: "没写出来：" + stampErrText(e) }); }
+    } catch (e) { saveT(c.id, { writing: false, err: "没写出来：" + stampErrText(e) }); }
   };
   // 画卡面：竖版，只画他一个人；分镜照写卡时那份。alt＝SSR 满级的第二张（第二批再接双人）
   // 戳卡面（SSR 满级）：头、胸口、手各几句，第一次戳时写一次存着，之后戳不花钱

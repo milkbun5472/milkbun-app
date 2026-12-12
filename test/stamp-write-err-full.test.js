@@ -26,3 +26,8 @@ assert.strictEqual(hb({ name: "x", sections: [{ narr: "他站在门口等了很�
 const st = fs.readFileSync(path.join(__dirname, "../js/stamps.js"), "utf8");
 assert.ok(/C\(\)\.hasBody\(c\.text, c\.rarity\)\) return c; n\+\+; return Object\.assign\(\{\}, c, \{ text: null/.test(st), "旧的空卡打开册子时标成没写好");
 console.log("ok stamp-blank-repair");
+// 前一次还在写就不放重写；晚到的结果不盖新的
+assert.ok(/const WRITE_STALE_MS = 660000/.test(core));
+assert.ok(!/1800000 : 180000/.test(st), "邮票册界面不再自己写 3 分钟");
+assert.ok((app.match(/c0\.writeTok && c0\.writeTok !== tok \? c0/g) || []).length >= 2, "批量和 SSR 都看凭条");
+console.log("ok stamp-write-token");
