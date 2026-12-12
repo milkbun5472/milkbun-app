@@ -1061,21 +1061,21 @@
       const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = d.ids || [];
       const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]) });
       const plan = async () => {
-        if (busy) return; if (!ids.length) { toast("先挑谁来代言"); return; } setBusy("plan");
-        try { const p = await props.onAdPlan(ids, d.brief); if (!p.shots.length) throw new Error("没想出来，再试一次"); set(p); }
+        if (busy) return; if (!ids.some(x => x !== "me")) { toast("先挑谁来代言"); return; } setBusy("plan");
+        try { const p = await props.onAdPlan(ids.filter(x => x !== "me"), d.brief, ids.indexOf("me") >= 0); if (!p.shots.length) throw new Error("没想出来，再试一次"); set(p); }
         catch (e) { busyErr(toast, "没排成")(e); } finally { setBusy(""); }
       };
       const setShot = (i, p) => set({ shots: d.shots.map((x, j) => j === i ? Object.assign({}, x, p) : x) });
       const go = () => {
-        const shots = (d.shots || []).filter(x => String(x.idea || "").trim()); if (!ids.length || !shots.length || !String(d.brand || "").trim()) { toast("至少一个人、一个品牌、一张广告"); return; }
-        const t = { id: "ad_" + Date.now().toString(36), ts: Date.now(), ids, brief: d.brief, brand: d.brand, product: d.product || "", cat: d.cat || "", title: String(d.title || "").trim() || d.brand, looks: (d.looks || []).filter(x => String(x.look || "").trim()), shots: shots.map(x => ({ idea: x.idea, done: null })), wrap: null };
+        const shots = (d.shots || []).filter(x => String(x.idea || "").trim()); if (!ids.some(x => x !== "me") || !shots.length || !String(d.brand || "").trim()) { toast("至少一个人、一个品牌、一张广告"); return; }
+        const t = { id: "ad_" + Date.now().toString(36), ts: Date.now(), ids: ids.filter(x => x !== "me"), meIn: ids.indexOf("me") >= 0, brief: d.brief, brand: d.brand, product: d.product || "", cat: d.cat || "", title: String(d.title || "").trim() || d.brand, looks: (d.looks || []).filter(x => String(x.look || "").trim()), shots: shots.map(x => ({ idea: x.idea, done: null })), wrap: null };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       const field = (label, v, key, ph) => h("div", { style: { display: "flex", alignItems: "center", gap: 10, padding: "6px 0", borderTop: "1px solid " + th.line } },
         h("span", { style: { width: 52, flexShrink: 0, fontSize: k.FS(12), color: th.sub } }, label),
         h("input", { "data-wk": "adfield", "data-part": key, value: v || "", placeholder: ph, onChange: e => set({ [key]: e.target.value }), style: { flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", color: th.ink, fontSize: k.FS(14.5), padding: "4px 0" } }));
       return page("代言广告", () => setDraft(null), [
-        card("who", "谁来代言", "一个人，或者几个人一起", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "adone" })),
+        card("who", "谁来代言", "一个人，或者几个人一起；点上你就是你也在里面", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids, onToggle: tog, withMe: true, wk: "adone" })),
         card("brief", "代言什么", "品牌、品类、一个感觉都行，也可以空着让TA自己定", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在谈…" : (d.shots || []).length ? "重新谈一个" : "让TA接一个代言", plan, "plan", busy),
@@ -1201,13 +1201,13 @@
       const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = d.ids || [];
       const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]) });
       const plan = async () => {
-        if (busy) return; if (!ids.length) { toast("先挑谁走秀"); return; } setBusy("plan");
-        try { const p = await props.onFashionPlan(ids, d.brief); if (!p.house) throw new Error("没想出来，再试一次"); set(p); }
+        if (busy) return; if (!ids.some(x => x !== "me")) { toast("先挑谁走秀"); return; } setBusy("plan");
+        try { const p = await props.onFashionPlan(ids.filter(x => x !== "me"), d.brief, ids.indexOf("me") >= 0); if (!p.house) throw new Error("没想出来，再试一次"); set(p); }
         catch (e) { busyErr(toast, "没排成")(e); } finally { setBusy(""); }
       };
       const go = () => {
-        if (!ids.length || !String(d.house || "").trim()) { toast("至少一个人、一个品牌"); return; }
-        const t = { id: "fw_" + Date.now().toString(36), ts: Date.now(), ids, brief: d.brief, house: d.house, season: d.season || "", city: d.city || "", title: String(d.title || "").trim() || d.house, theme: d.theme || "", looks: (d.looks || []).filter(x => String(x.look || "").trim()), stages: FASHION_ZH.map(() => ({ done: null })) };
+        if (!ids.some(x => x !== "me") || !String(d.house || "").trim()) { toast("至少一个人、一个品牌"); return; }
+        const t = { id: "fw_" + Date.now().toString(36), ts: Date.now(), ids: ids.filter(x => x !== "me"), meIn: ids.indexOf("me") >= 0, brief: d.brief, house: d.house, season: d.season || "", city: d.city || "", title: String(d.title || "").trim() || d.house, theme: d.theme || "", looks: (d.looks || []).filter(x => String(x.look || "").trim()), stages: FASHION_ZH.map(() => ({ done: null })) };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       const field = (label, v, key, ph, rows) => h("div", { style: { display: "flex", alignItems: "flex-start", gap: 10, padding: "6px 0", borderTop: "1px solid " + th.line } },
@@ -1215,7 +1215,7 @@
         h("div", { style: { flex: 1, minWidth: 0 } }, inp(v, x => set({ [key]: x }), ph, key, rows || 1)));
       const planned = String(d.house || "").trim();
       return page("时装周", () => setDraft(null), [
-        card("who", "谁走秀", "一个人，或者几个人一起", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "fashionone" })),
+        card("who", "谁走秀", "一个人，或者几个人一起；点上你就是你也在里面", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids, onToggle: tog, withMe: true, wk: "fashionone" })),
         card("brief", "走什么秀", "品牌、风格、一个感觉都行，也可以空着让TA自己定", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),
           h("div", { style: { marginTop: 8 } }, small(busy === "plan" ? "在排…" : planned ? "重新排一场" : "让TA排一场秀", plan, "plan", busy),
@@ -1369,18 +1369,18 @@
       const d = draft, set = p => setDraft(x => Object.assign({}, x, p)), ids = d.ids || [], months = d.months || [];
       const tog = id => set({ ids: ids.indexOf(id) >= 0 ? ids.filter(x => x !== id) : ids.concat([id]) });
       const plan = async () => {
-        if (busy) return; if (!ids.length) { toast("先挑谁来拍"); return; } setBusy("plan");
-        try { const p = await props.onCalPlan(ids, d.brief, d.year || defYear); if (!p.months.some(x => x.theme)) throw new Error("没想出来，再试一次"); set(p); }
+        if (busy) return; if (!ids.some(x => x !== "me")) { toast("先挑谁来拍"); return; } setBusy("plan");
+        try { const p = await props.onCalPlan(ids.filter(x => x !== "me"), d.brief, d.year || defYear, ids.indexOf("me") >= 0); if (!p.months.some(x => x.theme)) throw new Error("没想出来，再试一次"); set(p); }
         catch (e) { busyErr(toast, "没排成")(e); } finally { setBusy(""); }
       };
       const setM = (i, v) => { const ms = months.length ? months.slice() : Array.from({ length: 12 }, () => ({ theme: "" })); ms[i] = { theme: v }; set({ months: ms }); };
       const go = () => {
-        if (!ids.length) { toast("先挑谁来拍"); return; }
-        const t = { id: "cal_" + Date.now().toString(36), ts: Date.now(), ids, brief: d.brief, year: d.year || defYear, title: String(d.title || "").trim() || (d.year || defYear) + " 月历", months: Array.from({ length: 12 }, (_, i) => ({ theme: (months[i] || {}).theme || "", done: null })) };
+        if (!ids.some(x => x !== "me")) { toast("先挑谁来拍"); return; }
+        const t = { id: "cal_" + Date.now().toString(36), ts: Date.now(), ids: ids.filter(x => x !== "me"), meIn: ids.indexOf("me") >= 0, brief: d.brief, year: d.year || defYear, title: String(d.title || "").trim() || (d.year || defYear) + " 月历", months: Array.from({ length: 12 }, (_, i) => ({ theme: (months[i] || {}).theme || "", done: null })) };
         put([t].concat(loadL(KEY))); clearDraft(); setDraft(null); setOpenId(t.id); setView(0);
       };
       return page("月历写真", () => setDraft(null), [
-        card("who", "谁来拍", "一个人，或者几个人一起", h(PeoplePick, { th, chars, ids, onToggle: tog, wk: "calone" })),
+        card("who", "谁来拍", "一个人，或者几个人一起；点上你就是你也在里面", h(PeoplePick, { th, chars, meName: props.meName, meAvatar: props.meAvatar, ids, onToggle: tog, withMe: true, wk: "calone" })),
         card("year", "哪一年", null, h("div", { style: { display: "flex", gap: 8 } }, [y0, y0 + 1].map(y => pill(y + " 年", (d.year || defYear) === y, () => set({ year: y }), "y" + y)))),
         card("brief", "想拍成什么样", "一个感觉、一个调子都行，也可以空着", h("div", null,
           inp(d.brief, v => set({ brief: v }), "写一句，或者留空", "brief", 2),

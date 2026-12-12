@@ -21011,15 +21011,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 代言广告大片（她 2026-12-01 记下、2026-12-04「做吧」）：TA 接了一个代言，一张一张拍品牌广告大片；
   //   排代言一次（品牌、产品、这一季的主题、几张广告、每人一套代言造型）→ 每张先写字存下、再出图（巡演那样分步存）→ 收工一段片场花絮
-  const adPlan = async (ids, brief) => {
+  // 代言、时装周、月历也能点上她自己（她 2026-12-12「相机有几个不能选自己的补一下」）：跟进画同一个做法，ids 只放角色、meIn 记她在不在
+  const camMeIds = (ids, meIn) => meIn ? ids.concat(["me"]) : ids;
+  const adPlan = async (ids, brief, meIn) => {
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids).concat(meIn ? [uName] : []), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 一起接了一个代言，是这个品牌这一季的代言人。" : "你接了一个代言，是这个品牌这一季的代言人。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "代言什么，照" + (many ? "你们各自" : "你") + "的气质、所在的世界和平时的样子来定：什么品牌会找上" + (many ? "你们" : "你") + "。")
         + "brand 品牌名；product 这一季主推的产品（具体到一样东西）；cat 品类（几个字）；title 这一季广告的主题名；"
         + "shots 是这一季要拍的几张广告大片，每张 idea 一句：这张拍什么、什么感觉，几张之间各不一样；"
-        + "looks 是代言造型，每个代言人一套（who 名字，look 一两句：款式、颜色、材质、配饰），照品牌的调性和各人自己的风格来定，整季广告都穿这套。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+        + "looks 是代言造型，每个代言人一套（who 名字，look 一两句：款式、颜色、材质、配饰），照品牌的调性和各人自己的风格来定，整季广告都穿这套。" + (many ? "\n" + tripCastLines(ids, !!meIn, uName) : ""),
       schemaHint: "{\"brand\":\"品牌\",\"product\":\"产品\",\"cat\":\"品类\",\"title\":\"主题名\",\"shots\":[{\"idea\":\"这张拍什么\"}],\"looks\":[{\"who\":\"名字\",\"look\":\"代言造型\"}]}",
       plan: true, logFrom: "相机·代言策划"
     });
@@ -21031,7 +21033,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 一张广告：只写字（画面、分镜、入镜的人、广告语、一行产品文案、拍这张时片场的一件小事）；图由页面那头接着拍（adReshoot），各存一次
   const adShot = async (ad, idx) => {
     camNeedImg();
-    const ids = adIds(ad), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, sh = ad.shots[idx] || {};
+    const ids = adIds(ad), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids).concat(ad.meIn ? [uName] : []), many = who.length > 1, sh = ad.shots[idx] || {};
     const before = ad.shots.slice(0, idx).filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.scene).slice(0, 60) + "；广告语「" + camT(x.done.headline) + "」").join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
@@ -21043,31 +21045,31 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 字写足（她 2026-12-04「是不是有点敷衍」）：每张多一段品牌那边的介绍
         + "blurb 是品牌放在这张广告旁边的一小段介绍：这件产品本身（香水就写前中后调、表就写机芯和表盘、衣服就写面料和剪裁……照品类来）、这一季想说的东西，跟这张画面对得上，三四句；"
         + "bts 是拍这张的时候片场的一件小事，写给 " + uName + " 看的：" + (many ? "几个人之间、" : "") + "跟摄影师、跟这个产品、或者想到她的那一下，照" + (many ? "各人" : "你") + "的性子来。\n"
-        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, !!ad.meIn, uName) : ""),
       schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"headline\":\"广告语\",\"copy\":\"产品文案\",\"blurb\":\"品牌介绍\",\"bts\":\"片场的一件小事\"}",
       logFrom: "相机·代言一张"
     });
-    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), headline: camT(d && d.headline), copy: camT(d && d.copy), blurb: camT(d && d.blurb), bts: camT(d && d.bts) };
+    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(camMeIds(ids, ad.meIn), d && d.inFrame).map(x => x.name), headline: camT(d && d.headline), copy: camT(d && d.copy), blurb: camT(d && d.blurb), bts: camT(d && d.bts) };
   };
   // 一张广告的图：开拍和「重拍这张」共用。商业广告摄影：打光、构图干净、留出放品牌和广告语的位置，产品在画面里；穿排代言时定的那套
   const adReshoot = async (ad, idx) => {
     camNeedImg();
     const dn = (ad.shots[idx] || {}).done; if (!dn) throw new Error("这一张还没写");
     const ids = adIds(ad);
-    let cast = camInFrame(ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
+    let cast = camInFrame(camMeIds(ids, ad.meIn), dn.inFrame); if (!cast.length) cast = storyCast(camMeIds(ids, ad.meIn));
     cast = camApplyWear(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), (ad.looks || []).map(x => ({ who: x.who, outfit: x.look })));
     return await castShotBlob(cast, camShotScene("品牌「" + ad.brand + "」" + ad.product + "的广告大片：" + camT(dn.scene) + "。这是一张商业广告摄影：专业打光、构图干净、质感高级，产品「" + ad.product + "」在画面里看得清；画面上方或一侧留出干净的空间放品牌名和广告语（图里不要写字）。穿的是这一季的代言造型。", camT(dn.shot)),
       { kind: cast.length > 1 ? "group" : "other", costume: true, popts: { cinematic: true, closet: "", shotLine: "机位：广告摄影师在影棚或外景掌镜，代言人是画面主体、脸看得清，构图像杂志和户外广告牌上的品牌大片。" } });
   };
   // 收工：一段片场花絮，写给她
   const adWrap = async (ad) => {
-    const ids = adIds(ad), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const ids = adIds(ad), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids).concat(ad.meIn ? [uName] : []), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
       instruction: "品牌「" + ad.brand + "」这一季的广告「" + ad.title + "」拍完了，代言人是 " + who.join("、") + "。这一季拍了：\n" + ad.shots.filter(x => x.done).map((x, i) => "- 第" + (i + 1) + "张：" + camT(x.done.scene).slice(0, 60) + "；「" + camT(x.done.headline) + "」").join("\n")
         // 收工多一篇代言人访谈（她 2026-12-04）：品牌那边发的，问为什么接、拍的时候怎么想
         + "\ninterview 是品牌发布这一季时的一篇代言人访谈：lede 一段导语（这一季、这个人、拍摄那几天）；qa 五六问，问为什么接这个代言、跟这个产品有什么关系、拍哪一张时在想什么，跟着答话追问，答是" + (many ? "各人" : "你") + "本人说话的样子（几个人的话 a 里写明是谁答的）。"
-        + "\nnotes 是收工以后写给 " + uName + " 的话（who 名字，text 写的话）" + (many ? "：几个人各写各的一段" : "") + "：这一季拍下来怎么样、想跟她说什么，照" + (many ? "各人" : "你") + "平时说话的样子。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+        + "\nnotes 是收工以后写给 " + uName + " 的话（who 名字，text 写的话）" + (many ? "：几个人各写各的一段" : "") + "：这一季拍下来怎么样、想跟她说什么，照" + (many ? "各人" : "你") + "平时说话的样子。" + (many ? "\n" + tripCastLines(ids, !!ad.meIn, uName) : ""),
       schemaHint: "{\"interview\":{\"lede\":\"导语\",\"qa\":[{\"q\":\"问\",\"a\":\"答\"}]},\"notes\":[{\"who\":\"名字\",\"text\":\"写给她的\"}]}",
       logFrom: "相机·代言收工"
     });
@@ -21085,14 +21087,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     { kind: "mag", zh: "杂志内页", ask: "秀后为这一季拍的杂志内页人像", text: "text 是这一页的杂志标题（一句，短）；lede 是编辑写的导语，一段：这个人、这场秀、见面那天他的样子和一两个细节；qa 是这篇专访，五六问，问得具体，跟着上一句答话往下追问，问这场秀、这一季、最近的日子，答是他本人说话的样子，有长有短；pull 是从他的答里拎出来的一句，排成大字放在版面上", shot: "机位：杂志影棚人像，打光讲究，构图像高级时尚杂志的内页大片。", wear: "on" }
   ];
   const fashionIds = f => Array.isArray(f.ids) && f.ids.length ? f.ids : [];
-  const fashionPlan = async (ids, brief) => {
+  const fashionPlan = async (ids, brief, meIn) => {
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids).concat(meIn ? [uName] : []), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 要一起走一场时装周的秀。" : "你要走一场时装周的秀。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "哪一家、什么风格的秀，照" + (many ? "你们各自" : "你") + "的气质、所在的世界和平时的样子来定。")
         + "house 品牌或设计师名；season 哪一季（几个字）；city 在哪座城；title 这场秀的名字；theme 这场秀的主题，一两句；"
-        + "looks 是秀上的造型，每个走秀的人一套（who 名字，look 一两句：款式、颜色、材质、配饰），照这场秀的主题和各人自己的样子来定。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+        + "looks 是秀上的造型，每个走秀的人一套（who 名字，look 一两句：款式、颜色、材质、配饰），照这场秀的主题和各人自己的样子来定。" + (many ? "\n" + tripCastLines(ids, !!meIn, uName) : ""),
       schemaHint: "{\"house\":\"品牌\",\"season\":\"哪一季\",\"city\":\"城市\",\"title\":\"秀名\",\"theme\":\"主题\",\"looks\":[{\"who\":\"名字\",\"look\":\"上台造型\"}]}",
       plan: true, logFrom: "相机·时装周策划"
     });
@@ -21102,7 +21104,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 一站：只写字（画面、分镜、入镜的人、这一站那段字）；图由页面那头接着拍（fashionReshoot）
   const fashionStage = async (f, idx) => {
     camNeedImg();
-    const ids = fashionIds(f), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, S = FASHION_STAGES[idx];
+    const ids = fashionIds(f), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids).concat(f.meIn ? [uName] : []), many = who.length > 1, S = FASHION_STAGES[idx];
     const before = f.stages.slice(0, idx).filter(x => x && x.done).map((x, i) => "- " + FASHION_STAGES[i].zh + "：" + camT(x.done.scene).slice(0, 60)).join("\n");
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
@@ -21110,11 +21112,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "走秀的是他们本人：平时什么样，在秀场就是什么样，最近的日子也接得上。\n"
         + (before ? "【前面几站】\n" + before + "\n" : "")
         + "scene 是这一站的一张照片的画面，shot 是它的分镜，inFrame 是入镜的人（名字数组）；" + S.text + "。\n"
-        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, !!f.meIn, uName) : ""),
       schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"text\":\"这一站的字\"" + (S.kind === "mag" ? ",\"lede\":\"导语\",\"qa\":[{\"q\":\"问\",\"a\":\"答\"}],\"pull\":\"拎出来的一句\"" : S.kind === "street" ? ",\"caption\":\"街拍说明\"" : S.kind === "backstage" ? ",\"bts\":\"后台花絮\"" : "") + "}",
       logFrom: "相机·时装周一站"
     });
-    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), text: camT(d && d.text),
+    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(camMeIds(ids, f.meIn), d && d.inFrame).map(x => x.name), text: camT(d && d.text),
       lede: camT(d && d.lede), pull: camT(d && d.pull), caption: camT(d && d.caption), bts: camT(d && d.bts),
       qa: (Array.isArray(d && d.qa) ? d.qa : []).map(x => ({ q: camT(x && x.q), a: camT(x && x.a) })).filter(x => x.q && x.a) };
   };
@@ -21122,7 +21124,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     camNeedImg();
     const dn = (f.stages[idx] || {}).done, S = FASHION_STAGES[idx]; if (!dn || !S) throw new Error("这一站还没走");
     const ids = fashionIds(f);
-    let cast = camInFrame(ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
+    let cast = camInFrame(camMeIds(ids, f.meIn), dn.inFrame); if (!cast.length) cast = storyCast(camMeIds(ids, f.meIn));
     // 走台、杂志穿秀上那套；后台是化到一半、衣服还没上身；街拍是秀后自己的衣服
     if (S.wear !== "own") cast = camApplyWear(cast.map(x => ({ ...x, closet: "", outfit: "", photoOutfit: "" })), (f.looks || []).map(x => ({ who: x.who, outfit: S.wear === "half" ? "开秀前在后台：秀上那套「" + x.look + "」还没完全上身，套着后台的罩袍或者只穿了一半，妆化到一半" : x.look })));
     return await castShotBlob(cast, camShotScene(f.house + " " + f.season + " 时装周「" + f.title + "」，" + S.ask + "：" + camT(dn.scene) + "。", camT(dn.shot)),
@@ -21132,13 +21134,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 月历写真（她 2026-12-01 记下、2026-12-04「继续吧」）：十二个月的台历，一月一张写真、一个季节主题；
   //   排一次（十二个月各一个主题）→ 每月先写字存下、再出图；他在那个月的日子上圈一两天，写个小注
   const calIds = cal => Array.isArray(cal.ids) && cal.ids.length ? cal.ids : [];
-  const calPlan = async (ids, brief, year) => {
+  const calPlan = async (ids, brief, year, meIn) => {
     ids = Array.isArray(ids) ? ids : [ids];
-    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1;
+    const { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids).concat(meIn ? [uName] : []), many = who.length > 1;
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 要一起拍一本 " + year + " 年的月历写真，送给 " + uName + "。" : "你要拍一本 " + year + " 年的月历写真，送给 " + uName + "。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "")
-        + "title 这本月历的名字；months 正好 12 个，按一月到十二月，每个 theme 一句：这个月拍什么——跟着那个月的季节、天气、节日和" + (many ? "你们" : "你") + "自己的日子走，十二个月各不一样。" + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+        + "title 这本月历的名字；months 正好 12 个，按一月到十二月，每个 theme 一句：这个月拍什么——跟着那个月的季节、天气、节日和" + (many ? "你们" : "你") + "自己的日子走，十二个月各不一样。" + (many ? "\n" + tripCastLines(ids, !!meIn, uName) : ""),
       schemaHint: "{\"title\":\"月历名\",\"months\":[{\"theme\":\"这个月拍什么\"}]}",
       plan: true, logFrom: "相机·月历策划"
     });
@@ -21148,7 +21150,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const calMonth = async (cal, idx) => {
     camNeedImg();
-    const ids = calIds(cal), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids), many = who.length > 1, m = cal.months[idx] || {};
+    const ids = calIds(cal), { c, r } = storyLead(ids), uName = (camHerOf(c.id) || {}).name || "她", who = tripNames(ids).concat(cal.meIn ? [uName] : []), many = who.length > 1, m = cal.months[idx] || {};
     const days = new Date(cal.year, idx + 1, 0).getDate();
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       voice: true,
@@ -21157,18 +21159,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "scene 是这一页的写真画面（季节、天气、光、在做什么、穿着跟着这个月走），shot 是它的分镜，inFrame 是入镜的人（名字数组）；"
         + "line 是印在这一页上的一句，写给 " + uName + " 的，照" + (many ? "各人" : "你") + "平时说话的样子；"
         + "marks 是" + (many ? "他们" : "你") + "在这个月的日子上圈出来的一两天（day 是 1 到 " + days + " 的数字，note 几个字的小注），圈什么照你们自己的日子来，没有想圈的就空着。\n"
-        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, false, uName) : ""),
+        + CAM_SHOT_SPEC + (many ? "\n" + tripCastLines(ids, !!cal.meIn, uName) : ""),
       schemaHint: "{\"scene\":\"画面\",\"shot\":\"分镜\",\"inFrame\":[\"名字\"],\"line\":\"印在这页的一句\",\"marks\":[{\"day\":1,\"note\":\"小注\"}]}",
       logFrom: "相机·月历一页"
     });
     const marks = (Array.isArray(d && d.marks) ? d.marks : []).map(x => ({ day: Math.round(Number(x && x.day)), note: camT(x && x.note).slice(0, 12) })).filter(x => x.day >= 1 && x.day <= days).slice(0, 3);
-    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(ids, d && d.inFrame).map(x => x.name), line: camT(d && d.line), marks };
+    return { scene: camT(d && d.scene), shot: camT(d && d.shot), inFrame: camInFrame(camMeIds(ids, cal.meIn), d && d.inFrame).map(x => x.name), line: camT(d && d.line), marks };
   };
   const calReshoot = async (cal, idx) => {
     camNeedImg();
     const dn = (cal.months[idx] || {}).done; if (!dn) throw new Error("这个月还没拍");
     const ids = calIds(cal);
-    let cast = camInFrame(ids, dn.inFrame); if (!cast.length) cast = storyCast(ids);
+    let cast = camInFrame(camMeIds(ids, cal.meIn), dn.inFrame); if (!cast.length) cast = storyCast(camMeIds(ids, cal.meIn));
     return await castShotBlob(cast, camShotScene("月历写真 " + (idx + 1) + " 月这一页：" + camT(dn.scene) + "。季节和光照着 " + (idx + 1) + " 月来，画面干净好看，像真的台历写真。", camT(dn.shot)),
       { kind: cast.length > 1 ? "group" : "other", popts: Object.assign({ cinematic: true }, camShotOpts(camT(dn.shot))) });
   };
