@@ -62,3 +62,4 @@ console.log("sim scene ok");
 console.log("sim ui ok");
 assert.ok(/g\.wantUI && !g\.ui && !g\.uiTried/.test(src("js/sim.js")) && /"data-wk": "simwantui"/.test(src("js/sim.js")), "专属界面不强制，开局时自己选"); console.log("sim optional ui ok");
 assert.ok(/ideasRule\(u\)/.test(src("js/sim.js")) && /"data-wk": "simidea"/.test(src("js/sim.js")) && /\\"ideas\\":\{\\"self\\"/.test(K.SCHEMA_TURN.replace(/"/g, "\\\"")) === false || /"ideas":\{"self"/.test(K.SCHEMA_TURN), "行事簿给现成的几样，跟这一段同一次写"); console.log("sim ideas ok");
+assert.ok(/var fixRows=function\(\)/.test(src("js/sim.js")) && /window\.render\(d\.data\);fixRows\(\);/.test(src("js/sim.js")) && /那一排自己要能左右滑/.test(K.uiInstruction({ world: "x", me: {}, people: [] }, {})), "横着放不下的那一排能滑"); console.log("sim rows ok");

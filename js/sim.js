@@ -247,7 +247,7 @@
     const u = ctx.userName || "她";
     return "给一个手机上的文字模拟游戏写一整页界面。这一局的世界是：" + g.world + "（这一局叫「" + (g.title || "") + "」，" + u + "在里面是" + S(g.me && g.me.role) + "，同在这个世界的有 " + (g.people || []).map(p => p.name + (p.role ? "（" + p.role + "）" : "")).join("、") + "）。\n\n"
       + "【风格】照这个世界来定：配色、字体感、装饰、布局都要一眼看出是这个世界的游戏界面，像一款精心做过美术的手游主界面。用纯 CSS 画装饰（渐变、边框、阴影、纹理、形状），不引用任何外部图片、字体、脚本或网址。\n"
-      + "【尺寸】竖屏手机，宽 360～430px，整页铺满（html、body 高 100%），四周留出安全区：顶部至少 env(safe-area-inset-top)+12px，底部至少 env(safe-area-inset-bottom)+12px。页面本身可以上下滚，横向不许超出。字号不小于 12px。\n"
+      + "【尺寸】竖屏手机，宽 360～430px，整页铺满（html、body 高 100%），四周留出安全区：顶部至少 env(safe-area-inset-top)+12px，底部至少 env(safe-area-inset-bottom)+12px。页面本身可以上下滚，整页不横向滚；一排横着摆、可能超出屏幕宽的东西（人物卡、事件牌这类），那一排自己要能左右滑（overflow-x:auto），或者换成多行。字号不小于 12px。\n"
       + "【数据】页面加载时 window.SIM 已经在了。你必须定义一个全局函数 render(data)，每次数据变了都会被调用一次，界面要完全照 data 重画（第一次也是它画的）。data 的样子：\n"
       + "{ title, world, unit(年/季/月), turn(已经过了几段), maxTurns, done(收尾了), atEnd(该收尾了), busy(正在写：\"turn\"/\"end\"/\"\"), error,\n"
       + "  me:{name, role, desc, avatar}, stats:[{name, v, max, end(归零就结束), delta(上一段变了多少)}],\n"
@@ -282,10 +282,10 @@
       scene: sc ? { place: S(sc.place), who: S(sc.who), lines: (sc.lines || []).map(l => ({ who: S(l.who), text: S(l.text) })), choices: (sc.choices || []).map(c => S(c.text)), chosen: sc.chosen != null ? sc.chosen : null, reply: chosen ? (chosen.reply || []).map(l => ({ who: S(l.who), text: S(l.text) })) : [] } : null,
       last: last ? { gist: last.gist, diary: last.diary || "", story: last.story, news: last.news || [], results: last.results || [], happen: last.happen || [] } : null };
   }
-  const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;"
+  const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;var fixRows=function(){try{var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length<2||e.scrollWidth<=e.clientWidth+4)continue;var cs=getComputedStyle(e);if(cs.overflowX==='auto'||cs.overflowX==='scroll')continue;if(cs.display.indexOf('flex')<0&&cs.display.indexOf('grid')<0&&cs.whiteSpace!=='nowrap')continue;e.style.overflowX='auto';e.style.webkitOverflowScrolling='touch';e.style.maxWidth='100%'}}catch(x){}};"
     + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
     + "window.addEventListener('error',function(e){P('error',[String(e.message||e)])});"
-    + "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;window.SIM.data=d.data;try{if(typeof window.render!=='function')throw new Error('没有 render(data)');window.render(d.data);if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}});"
+    + "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;window.SIM.data=d.data;try{if(typeof window.render!=='function')throw new Error('没有 render(data)');window.render(d.data);fixRows();if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}});"
     + "P('ready')})();<\/script>";
   function pickHtml(raw) {
     let t = String(raw || "");
@@ -413,6 +413,7 @@
     const del = () => { const ok = () => { save(load().filter(x => x.id !== g.id)); onBack(); }; if (typeof requestAppConfirm === "function") requestAppConfirm("删掉这一局？", "这一局的经过、小报和结局都会删掉，删了找不回来。", ok, "删掉"); else ok(); };
     // 模型写的界面：开局以后自动写一次；写不出来、画不出来就退回内置，她也能随时换回去或者换一套
     const uiOn = !!g.ui && g.uiMode !== "builtin";
+    const [barOpen, setBarOpen] = useState(false);
     const genUI = async () => {
       if (busy || !props.genUI) return; setBusy("ui"); setErr("");
       try {
@@ -587,7 +588,9 @@
     return h("div", { "data-wk": "simpage", "data-part": "game", className: "h-full flex flex-col", style: { position: "relative", background: "linear-gradient(180deg,#f7e8e8,#efe2d6)", color: P.ink } }, STYLE_TAG,
       uiOn ? h("div", { style: { position: "absolute", inset: 0 } },
           h(GenView, { key: g.ui.length, g, props, plan, busy, err, userName, onAct, onFail: uiFail }),
-          h("div", { "data-wk": "simuibar", style: { position: "absolute", right: 8, bottom: "calc(env(safe-area-inset-bottom) + 6px)", display: "flex", gap: 6, zIndex: 5, opacity: .85 } },
+          // 三颗收成一颗小的（她 2026-12-13 截图：那三颗压在界面的输入框上）：点开才摆出来
+          !barOpen ? h("button", { "data-wk": "simuibtn", "data-part": "more", onClick: () => setBarOpen(true), style: { position: "absolute", right: 6, bottom: "calc(env(safe-area-inset-bottom) + 70px)", zIndex: 5, width: 30, height: 30, borderRadius: 999, background: "rgba(30,26,22,.45)", color: "#fff", fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1 } }, "⋯") :
+          h("div", { "data-wk": "simuibar", onClick: () => setBarOpen(false), style: { position: "absolute", right: 6, bottom: "calc(env(safe-area-inset-bottom) + 70px)", display: "flex", gap: 6, zIndex: 5 } },
             h("button", { "data-wk": "simuibtn", "data-part": "builtin", onClick: () => patchOne(g.id, () => ({ uiMode: "builtin" })), style: { padding: "4px 9px", borderRadius: 999, background: "rgba(30,26,22,.55)", color: "#fff", fontFamily: F_BODY, fontSize: fs(10.5) } }, "内置界面"),
             h("button", { "data-wk": "simuibtn", "data-part": "regen", onClick: genUI, disabled: !!busy, style: { padding: "4px 9px", borderRadius: 999, background: "rgba(30,26,22,.55)", color: "#fff", fontFamily: F_BODY, fontSize: fs(10.5) } }, busy === "ui" ? "在写…" : "换一套"),
             h("button", { "data-wk": "simuibtn", "data-part": "back", onClick: onBack, style: { padding: "4px 9px", borderRadius: 999, background: "rgba(30,26,22,.55)", color: "#fff", fontFamily: F_BODY, fontSize: fs(10.5) } }, "退出")))
