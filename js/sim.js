@@ -254,11 +254,24 @@
       + "  people:[{name, role, goal, fear, status, tags:[印象词], affection(0-100 好感), avatar, portrait}],\n"
       + "  places:[地名], agenda:[这一段的安排], plan:{self, give, stir, meet:[{name,text}], events:[抽到的事件名]}, deckLeft(事件牌还剩几张),\n"
       + "  scene:{place, who(对话的角色), lines:[{who,text}], choices:[选项文字], chosen(选了第几个，没选是 null), reply:[{who,text}]} 或 null,\n"
-      + "  last:{gist, diary, story, news:[{t,b}], results:[{act,res}], happen:[{who,did}]} 或 null }\n"
+      + "  last:{gist, diary, story, news:[{t,b}], results:[{act,res}], happen:[{who,did}]} 或 null,\n"
+      + "  history:[{n(第几段), gist, diary, news:[{t,b}]}](从早到晚), rels:[{a, b, v(-10 到 10), note}](a/b 是名字，" + u + "写成 me 的名字),\n"
+      + "  ideas:{self:[句子], meet:[{name,text}], give:[句子], stir:[句子]}(给" + u + "现成挑的几样), drawn:[{t, desc}](这一段已经抽到的事件牌),\n"
+      + "  end:{epilogue, me, endings:[{name,end}], chronicle:[{when,line}]} 或 null }\n"
       + "avatar、portrait 是图片地址，可能是空字符串（空的话画一个带名字头一个字的圆）。\n"
-      + "【按钮】界面上要有按钮让" + u + "玩，按钮只调用 SIM 上的这几个函数：" + UI_ACTIONS + "。至少要有：看这一段的对话并选选项（scene 有 choices 且 chosen 为 null 时直接把选项做成按钮调 choose）、排这一段的事（输入框＋按钮调 plan／meet／place，或者 open('plan')）、抽事件牌、过这一段（go，busy 时按钮变成等待的样子并禁用）、去看日记／小报／关系图／人物（open）；atEnd 时显示收尾按钮调 finish，done 时显示看结局 open('end')。error 不为空时在显眼处显示出来。\n"
+      + "【按钮】界面上要有按钮让" + u + "玩，改动只通过 SIM 上的这几个函数：" + UI_ACTIONS + "。\n"
+      // 她 2026-12-13：「这个界面为啥不会被模型写的美化渲染到」——点开的几页原来是 open() 弹出内置页；现在都要在它自己这一页里做
+      + "【这几块都要在你这一页里做出来，用你同一套风格】（做成能切换的面板、抽屉或弹层，点了在页面里打开，不要跳走）：\n"
+      + "· 对话：scene 的 lines 一句一句点着往下看（像视觉小说，名字牌＋对话框），看完出 choices 做成按钮调 choose；chosen 不为 null 时显示选了哪个和 reply。\n"
+      + "· 行事簿：自己／送东西托人／往世界丢一件事三个输入框（改完调 plan，值从 data.plan 回填），每个人一个「找 TA」（调 meet），ideas 里的现成几样做成可点的小签（点了把那句填进去调 plan 或 meet），地点（places，点了调 place），抽事件牌按钮（draw）和已抽到的 drawn（标题和完整说明都看得清），以及过这一段的大按钮（go）。\n"
+      + "· 日记：history 每段一页（gist、diary），加上几项数值和它们的 delta。\n"
+      + "· 小报：history 里每段的 news，最新的在上面。\n"
+      + "· 人物：每个人点开看详情（portrait 大图、role、affection、tags、goal、fear、status）。\n"
+      + "· 关系：rels 列出来（谁和谁、v 的好坏、note），能画成图更好。\n"
+      + "· 结局：done 且 end 不为空时显示 epilogue、每个人的 endings、me 的结局和 chronicle 年表。\n"
+      + "open() 只在你实在做不出某一块时当退路用。atEnd 时显示收尾按钮调 finish。busy 不为空时过这一段、收尾的按钮变成等待的样子并禁用。error 不为空时在显眼处显示出来。\n"
       + "【主界面要摆出来的】" + u + "的头像身份、几项数值（带条和 delta）、现在第几段、人物和好感、这一段的安排或" + u + "排了的事、今日事件（scene 的第一句或 last.gist）。\n"
-      + "【写法】所有文字用 textContent 或自己转义后再放进页面，别直接拼 innerHTML 里的数据。脚本只写原生 JS，不要模块、不要框架。整页控制在两万字符以内。\n"
+      + "【写法】所有文字用 textContent 或自己转义后再放进页面，别直接拼 innerHTML 里的数据。脚本只写原生 JS，不要模块、不要框架。整页控制在三万五千字符以内。\n"
       + "【交出来】只交一整份 HTML（从 <!doctype html> 到 </html>），前后不要任何说明，不要用代码块包起来。";
   }
   // 递进小窗的那份数据：只给界面要用的，图换成 data: 地址（隔离的小窗读不到这边的 blob 地址）
@@ -280,7 +293,12 @@
       places: g.places || [], agenda: g.agenda || [], plan: { self: plan.self || "", give: plan.give || "", stir: plan.stir || "", meet: plan.meet || [], events: (plan.events || []).map(i => (g.deck[i] || {}).t).filter(Boolean) },
       deckLeft: Math.max(0, (g.deck || []).length - (g.used || []).length - (plan.events || []).length),
       scene: sc ? { place: S(sc.place), who: S(sc.who), lines: (sc.lines || []).map(l => ({ who: S(l.who), text: S(l.text) })), choices: (sc.choices || []).map(c => S(c.text)), chosen: sc.chosen != null ? sc.chosen : null, reply: chosen ? (chosen.reply || []).map(l => ({ who: S(l.who), text: S(l.text) })) : [] } : null,
-      last: last ? { gist: last.gist, diary: last.diary || "", story: last.story, news: last.news || [], results: last.results || [], happen: last.happen || [] } : null };
+      last: last ? { gist: last.gist, diary: last.diary || "", story: last.story, news: last.news || [], results: last.results || [], happen: last.happen || [] } : null,
+      history: (g.segs || []).map(x => ({ n: x.n, gist: x.gist || "", diary: x.diary || "", news: x.news || [] })),
+      rels: (g.rels || []).map(r => ({ a: r.a === ME ? userName || "我" : r.a, b: r.b === ME ? userName || "我" : r.b, v: r.v, note: r.note || "" })),
+      ideas: g.ideas || { self: [], meet: [], give: [], stir: [] },
+      drawn: (plan.events || []).map(i => g.deck[i]).filter(Boolean).map(e => ({ t: e.t, desc: e.desc })),
+      end: g.end ? { epilogue: g.end.epilogue || "", me: g.end.me || "", endings: g.end.endings || [], chronicle: g.end.chronicle || [] } : null };
   }
   const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;var fixRows=function(){try{var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length<2||e.scrollWidth<=e.clientWidth+4)continue;var cs=getComputedStyle(e);if(cs.overflowX==='auto'||cs.overflowX==='scroll')continue;if(cs.display.indexOf('flex')<0&&cs.display.indexOf('grid')<0&&cs.whiteSpace!=='nowrap')continue;e.style.overflowX='auto';e.style.webkitOverflowScrolling='touch';e.style.maxWidth='100%'}}catch(x){}};"
     + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
