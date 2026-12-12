@@ -207,6 +207,42 @@
   }
   // 绿幕去底：背景色取四条边的中位数（模型画的绿不一定正好 #00FF00），从四边往里漫，像这个颜色的都去掉；
   //   夹在胳膊和身子中间那种围起来的绿也去（更严一点的门槛）；挨着背景的那一圈按颜色远近给半透明，再把反上去的绿压掉
+  // 去绿边（她 2026-12-12「这种绿色太多咋办」：头发丝里一圈绿）：抠完以后挨着透明的那一带再洗一遍——
+  //   发丝缝里夹着的绿底（跟外面不连着，第一遍漫水进不去）直接抠掉；带里偏绿的像素按偏绿多少降透明度、把绿压回去。
+  //   带宽 6 像素：只碰边上那一圈，衣服本身是绿的也不会被洗掉。现生抠图和「去绿边」那颗按钮共用这一份
+  function cleanGreen(d, W, H, gone, keyRGB) {
+    const N = W * H, kr = keyRGB[0], kg = keyRGB[1], kb = keyRGB[2];
+    const greenOf = o => d[o + 1] - Math.max(d[o], d[o + 2]);
+    const near = o => { const r = d[o] - kr, g = d[o + 1] - kg, b = d[o + 2] - kb; return Math.sqrt(r * r + g * g + b * b); };
+    for (let i = 0; i < N; i++) { const o = i * 4; if (!gone[i] && near(o) < 120 && greenOf(o) > 60) gone[i] = 1; }
+    const band = new Uint8Array(N); let src = gone;
+    for (let pass = 0; pass < 6; pass++) { const nx = band.slice();
+      for (let i = 0; i < N; i++) { if (gone[i] || band[i]) continue; const x = i % W;
+        if ((x > 0 && src[i - 1]) || (x < W - 1 && src[i + 1]) || (i >= W && src[i - W]) || (i < N - W && src[i + W])) nx[i] = 1; }
+      band.set(nx); src = band.map((v, i) => v | gone[i]); }
+    for (let i = 0; i < N; i++) {
+      const o = i * 4;
+      if (gone[i]) { d[o + 3] = 0; continue; }
+      if (!band[i]) continue;
+      const gr = greenOf(o);
+      if (gr > 0) {
+        const a = Math.max(0, Math.min(1, 1 - (gr - 25) / 90));
+        d[o + 3] = Math.round(d[o + 3] * a);
+        d[o + 1] = Math.max(d[o], d[o + 2]);
+      }
+    }
+  }
+  // 已经抠好存着的那张再洗一遍：透明的就是背景，底色当正绿算
+  async function regreen(blob) {
+    const im = await blobImg(blob); if (!im) throw new Error("这张图没读出来");
+    const W = im.naturalWidth, H = im.naturalHeight, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d"); ctx.drawImage(im, 0, 0);
+    const img = ctx.getImageData(0, 0, W, H), d = img.data, gone = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) if (d[i * 4 + 3] < 8) gone[i] = 1;
+    cleanGreen(d, W, H, gone, [0, 255, 0]);
+    ctx.putImageData(img, 0, 0);
+    return toPng(trimCanvas(cv));
+  }
   async function keyGreen(blob) {
     const im = await blobImg(blob); if (!im) throw new Error("这张图没读出来");
     const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), W = Math.round(im.naturalWidth * k), H = Math.round(im.naturalHeight * k);
@@ -228,6 +264,7 @@
     for (let i = 0; i < N; i++) if (!bg[i] && dist(i) < TIGHT) bg[i] = 1;
     let bgN = 0; for (let i = 0; i < N; i++) bgN += bg[i];
     if (bgN < N * 0.15) throw new Error("背景太少，像是没画成绿底；再生一张试试");
+    cleanGreen(d, W, H, bg, [kr, kg, kb]);
     // 挨着背景两圈以内的算边
     const edge = new Uint8Array(N);
     for (let pass = 0; pass < 2; pass++) { const src = pass ? edge.slice() : bg;
@@ -999,6 +1036,9 @@
       selSt && !sheetOn ? h("div", { "data-wk": "camtool", style: { position: "absolute", left: 0, right: 0, bottom: "calc(118px + " + COMPOSER_PAD_BOTTOM + ")", display: "flex", justifyContent: "center", padding: "0 12px" } },
         h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center", padding: 6, borderRadius: 22, background: "rgba(20,16,22,.5)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" } },
           selSt.style === "cut" ? h(React.Fragment, null, btn("左右翻", () => patch(selSt.id, { flip: !selSt.flip }), !!selSt.flip, "flip"),
+              btn(cutBusy === "regreen" ? "在洗…" : "去绿边", async () => { if (cutBusy || typeof idbImgGet !== "function") return; setCutBusy("regreen");
+                try { const b0 = await idbImgGet(selSt.k); if (!b0) throw new Error("原图找不到了"); const png = await regreen(b0); const k = await cutSave(selSt.pid, png, "photo"); cutDrop(selSt.pid, selSt.k); setCutRev(n => n + 1); patch(selSt.id, { k }); }
+                catch (e) { props.toast && props.toast("没洗成：" + String(e && e.message || e).slice(0, 60)); } finally { setCutBusy(""); } }, false, "regreen"),
               btn("半身", () => patch(selSt.id, { crop: selSt.crop && selSt.crop < 1 ? 1 : 0.55 }), !!(selSt.crop && selSt.crop < 1), "halfcrop"),
               selSt.crop && selSt.crop < 1 ? h("label", { "data-wk": "camcrop", style: { display: "flex", alignItems: "center", gap: 6, color: "#fff", fontSize: FS(11.5), padding: "0 6px", width: "100%" } }, "露多少",
                 h("input", { type: "range", min: 25, max: 95, step: 1, value: Math.round(selSt.crop * 100), onChange: e => patch(selSt.id, { crop: (+e.target.value) / 100 }), style: { flex: 1, accentColor: "#ff8fa8" } })) : null)
