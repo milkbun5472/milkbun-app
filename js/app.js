@@ -41976,6 +41976,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   走第一个角色的线下线路（写成段的正文，跟线下同一类活）；人设整份、记忆跟别册同一个取法
     characters: liveChars,
     userName: userName(profile),
+    meAvatar: profile && profile.avatarImage ? (typeof resolveImg === "function" ? resolveImg(profile.avatarImage) : profile.avatarImage) : "",
     gen: (kind, g, instruction, schemaHint) => {
       const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
       const lead = ppl[0]; if (!lead) return Promise.reject(new Error("这一局里的人找不到了"));
