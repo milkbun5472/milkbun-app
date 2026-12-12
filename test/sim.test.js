@@ -42,9 +42,10 @@ console.log("sim ok");
 // 韩剧式互动（她 2026-12-13）：每段同一次调用写好一场带三个选项的对话，选项后面怎么接、好感加减提前写好，点着走不调用；选了什么带进下一段
 {
   const s = src("js/sim.js");
-  assert.ok(/\\"choices\\":\[\{\\"text\\":\\"她可以怎么回\\",\\"reply\\"/.test(s) && /choices 是三个/.test(s), "对话和选项跟正文同一次写");
-  assert.ok(/lastChoice: \{ who: lead, text: S\(c\.text\)/.test(s) && /上一段那场对话/.test(K.turnInstruction({ world: "x", unit: "年", maxTurns: 5, turn: 1, lastChoice: { who: "甲", text: "好啊" } }, { events: [] }, { userName: "小U" })), "选了什么带进下一段");
-  assert.ok(/rels: applyRels\(x\.rels, lead \? \[\{ a: ME, b: lead, d: Number\(c\.d\) \|\| 0/.test(s), "好感当场加减");
+  assert.ok(/\\"scenes\\":\[\{\\"place\\"/.test(s) && /choices 是三个/.test(s) && /plant 是这么回会埋下的一件事/.test(s), "对话和选项跟正文同一次写");
+  assert.ok(/chosenLog: \(x\.chosenLog \|\| \[\]\)\.concat/.test(s) && /上一段那几场对话/.test(K.turnInstruction({ world: "x", unit: "年", maxTurns: 5, turn: 1, chosenLog: [{ who: "甲", text: "好啊", plant: "答应保密" }], pending: [{ text: "后山起火" }], threads: [{ text: "答应保密", from: 1 }] }, { events: [] }, { userName: "小U" })), "选了什么带进下一段");
+  { const ti = K.turnInstruction({ world: "x", unit: "年", maxTurns: 5, turn: 1, pending: [{ text: "后山起火" }], threads: [{ text: "答应保密", from: 1 }] }, { events: [] }, { userName: "小U" }); assert.ok(/这一段一定会发生的事[\s\S]*后山起火/.test(ti) && /还没了结的伏笔[\s\S]*答应保密/.test(ti) && /resolved/.test(ti), "点出的事必须发生、伏笔一直带着"); }
+  assert.ok(/const relD = \(lead \? \[\{ a: ME, b: lead, d: Number\(c\.d\) \|\| 0/.test(s) && /stats: applyStats\(x\.stats, statD\)/.test(s) && /threads: \(x\.threads \|\| \[\]\)\.concat\(plant/.test(s), "好感、数值当场加减，埋下的记成伏笔");
   assert.ok(/drawScene: async g =>/.test(src("js/app.js")) && /画面里不要有人物/.test(src("js/app.js")), "画这一幕只画场景");
 }
 console.log("sim scene ok");

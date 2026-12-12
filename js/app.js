@@ -42001,7 +42001,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 「画这一幕」：只画场景、不画人（立绘叠在上面），走主用的生图站
     drawScene: async g => {
       if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
-      const sc = g.scene || {}, lines = (sc.lines || []).map(l => String(l && l.text || "")).join(" ").slice(0, 300);
+      const _scs = Array.isArray(g.scenes) && g.scenes.length ? g.scenes : g.scene ? [g.scene] : [], sc = _scs.find(x => x && x.chosen == null) || _scs[_scs.length - 1] || {}, lines = (sc.lines || []).map(l => String(l && l.text || "")).join(" ").slice(0, 300);
       const prompt = "一张竖版的游戏场景背景插画，柔和明亮、细节丰富、有空气感，像视觉小说里的背景图。地点：" + String(sc.place || (g.places || [])[0] || "") + "。这个世界：" + String(g.world || "").slice(0, 400)
         + "。这一刻发生的事：" + lines + "。只画场景本身（建筑、室内、街道、自然、光线、天气、季节），画面里不要有人物、不要有文字。";
       const out = await generateSelfieImage(prompt, null, { size: "1024x1536" });
