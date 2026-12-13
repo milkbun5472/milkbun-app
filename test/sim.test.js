@@ -45,7 +45,7 @@ console.log("sim ok");
   assert.ok(/\\"scenes\\":\[\{\\"place\\"/.test(s) && /choices 是三个/.test(s) && /plant 是这么回会埋下的一件事/.test(s), "对话和选项跟正文同一次写");
   assert.ok(/chosenLog: \(x\.chosenLog \|\| \[\]\)\.concat/.test(s) && /上一段那几场对话/.test(K.turnInstruction({ world: "x", unit: "年", maxTurns: 5, turn: 1, chosenLog: [{ who: "甲", text: "好啊", plant: "答应保密" }], pending: [{ text: "后山起火" }], threads: [{ text: "答应保密", from: 1 }] }, { events: [] }, { userName: "小U" })), "选了什么带进下一段");
   { const ti = K.turnInstruction({ world: "x", unit: "年", maxTurns: 5, turn: 1, pending: [{ text: "后山起火" }], threads: [{ text: "答应保密", from: 1 }] }, { events: [] }, { userName: "小U" }); assert.ok(/这一段一定会发生的事[\s\S]*后山起火/.test(ti) && /还没了结的伏笔[\s\S]*答应保密/.test(ti) && /resolved/.test(ti), "点出的事必须发生、伏笔一直带着"); }
-  assert.ok(/const relD = \(lead \? \[\{ a: ME, b: lead, d: Number\(c\.d\) \|\| 0/.test(s) && /stats: applyStats\(x\.stats, statD\)/.test(s) && /threads: \(x\.threads \|\| \[\]\)\.concat\(plant/.test(s), "好感、数值当场加减，埋下的记成伏笔");
+  assert.ok(/const relD = \(lead \? \[\{ a: ME, b: lead, d: dd/.test(s) && /stats: applyStats\(x\.stats, statD\), items: applyItems/.test(s) && /threads: \(x\.threads \|\| \[\]\)\.concat\(plant/.test(s), "好感、数值当场加减，埋下的记成伏笔");
   assert.ok(/drawScene: async g =>/.test(src("js/app.js")) && /画面里不要有人物/.test(src("js/app.js")), "画这一幕只画场景");
 }
 console.log("sim scene ok");
@@ -101,3 +101,21 @@ assert.ok(/touched = !!g\.end \|\| scenesOf\(g\)\.some/.test(src("js/sim.js")) &
   assert.ok(/secrets：一到两段/.test(s) && /新窥见的事/.test(s) && /\{ n: x\.n, open: false, hint: x\.hint \|\| "", need: gateZh\(g, x\) \}/.test(s), "同一次写好先藏着；没解锁的不给专属界面看内容；看过的下一段算她知道");
 }
 console.log("sim secrets ok");
+// 物品、危机、主动找她、掷骰子（她 2026-12-13「小的这种可以一次多做几个」）
+{
+  assert.deepStrictEqual(K.parseItem("沈家玉佩：刻着家徽"), { name: "沈家玉佩", desc: "刻着家徽" });
+  const it = K.applyItems([{ name: "钥匙", desc: "" }], [{ name: "信", desc: "密信" }, { name: "钥匙", desc: "" }], ["钥匙"], 2);
+  assert.deepStrictEqual(it.map(x => x.name), ["信"], "用掉的拿走、得到的加上、不重复");
+  mem.x_sims = JSON.stringify([]);
+  const sc = { who: "甲", lines: [{ who: "甲", text: "?" }], choices: [{ text: "硬闯", odds: 1, reply: [{ who: "甲", text: "成了" }], failReply: [{ who: "甲", text: "没成" }], d: 3, failD: -2, failPlant: "被巡夜看见了" }, { text: "用钥匙", need: "钥匙", reply: [], d: 1 }, { text: "走开", reply: [], d: 0 }] };
+  K.save([{ id: "gd", turn: 1, scenes: [sc], rels: [], stats: [], items: [] }]);
+  assert.strictEqual(K.applyChoice(K.load()[0], 1, 0), "", "没有那件东西不能选");
+  const r = K.applyChoice(K.load()[0], 0, 0);
+  const g = K.load()[0];
+  assert.ok(/掷出 \d+ \/ 要 ≤ 1/.test(r));
+  if (g.scenes[0].ok === false) { assert.strictEqual(g.rels[0].v, -2); assert.ok(g.threads.some(t => /巡夜/.test(t.text)), "没成走失败那一套"); }
+  const ti = K.turnInstruction({ world: "x", unit: "年", maxTurns: 9, turn: 2, items: [{ name: "信", desc: "密信" }], crisis: { title: "大水", desc: "要淹城", fail: "城没了", due: 3, done: false }, people: [{ name: "甲" }], rels: [{ a: "me", b: "甲", v: 8 }] }, { events: [] }, { userName: "小U" });
+  assert.ok(/身上的东西】信/.test(ti) && /眼下的危机】「大水」/.test(ti) && /会主动来找小U的人】甲/.test(ti), "东西、危机、主动找她都写进下一段");
+  assert.ok(/危机到期了/.test(K.turnInstruction({ world: "x", unit: "年", maxTurns: 9, turn: 3, crisis: { title: "大水", fail: "城没了", due: 3, done: false } }, { events: [] }, { userName: "小U" })));
+}
+console.log("sim 4in1 ok");

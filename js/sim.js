@@ -58,6 +58,10 @@
       Object.keys(x).forEach(f => { if (!(f in out)) out[f] = undefined; });
       return out; });
   }
+  // 东西：{name, desc, from}。「名字：说明」拆开；得到同名的不重复
+  const parseItem = v => { const t = S(v); if (!t) return null; const i = t.search(/[：:]/); return i > 0 ? { name: t.slice(0, i).trim().slice(0, 12), desc: t.slice(i + 1).trim().slice(0, 60) } : { name: t.slice(0, 12), desc: "" }; };
+  const hasItem = (g, nm) => (g.items || []).some(it => it.name === S(nm) || S(nm).indexOf(it.name) >= 0 || it.name.indexOf(S(nm)) >= 0);
+  const applyItems = (items, gain, lose, n) => (items || []).filter(it => !(lose || []).some(l => l === it.name || it.name.indexOf(l) >= 0 || l.indexOf(it.name) >= 0)).concat((gain || []).filter(gi => !(items || []).some(it => it.name === gi.name)).map(gi => Object.assign({ from: n }, gi)));
   // 背着她的戏能不能看：好感／伏笔／数值到了就解锁
   function secretOpen(g, x) {
     const gt = x && x.gate || {}, v = Number(gt.v) || 0;
@@ -96,8 +100,8 @@
   const whenLabel = (g, n) => "第 " + n + " " + (g.unit === "季" ? "季" : g.unit === "月" ? "个月" : "年");
 
   // ── 给模型的说明（人设、记忆由 app.js 那边整份带上；这里只说这一次要什么）──
-  const SCHEMA_OPEN = "{\"title\":\"这一局的名字\",\"intro\":\"开局一段\",\"me\":{\"role\":\"她在这个世界是谁\",\"desc\":\"她的处境\"},\"stats\":[{\"k\":\"英文短键\",\"name\":\"数值名\",\"v\":50,\"max\":100,\"end\":false}],\"people\":[{\"name\":\"角色原名\",\"role\":\"在这个世界是谁\",\"goal\":\"想要什么\",\"fear\":\"怕什么\",\"secret\":\"藏着的事\",\"status\":\"开局时在做什么\"}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"v\":0,\"note\":\"几个字\"}],\"places\":[\"地名\"],\"deck\":[{\"t\":\"事件名\",\"desc\":\"起因和可能的走向\"}],\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\"}]}],\"agenda\":[\"开头这段的安排（几个字）\"],\"routes\":[{\"name\":\"结局名\",\"desc\":\"这个结局大概是什么样\",\"hint\":\"怎么才走得到（一句）\",\"stats\":[{\"k\":\"数值键\",\"op\":\">=\",\"v\":0}],\"aff\":[{\"name\":\"角色原名\",\"op\":\">=\",\"v\":0}],\"threads\":[\"要埋下过的伏笔里会出现的词\"]}],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]}}";
-  const SCHEMA_TURN = "{\"story\":\"这一段的经过\",\"happen\":[{\"who\":\"名字\",\"did\":\"这段做了什么\"}],\"results\":[{\"act\":\"她排的那件事\",\"res\":\"结果\"}],\"news\":[{\"t\":\"标题\",\"b\":\"正文\"}],\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"d\":0,\"note\":\"几个字\"}],\"people\":[{\"name\":\"名字\",\"status\":\"现在在做什么\",\"goal\":\"想要的东西变了才写\"}],\"gist\":\"一句话记下这一段\",\"hooks\":\"留给下一段的伏笔\",\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\"}]}],\"diary\":\"她这一段的日记\",\"impress\":[{\"name\":\"名字\",\"tags\":[\"几个字\"]}],\"agenda\":[\"下一段开头的安排（几个字）\"],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]},\"resolved\":[\"这一段了结了的伏笔（照原文抄）\"],\"secrets\":[{\"who\":[\"角色原名\"],\"place\":\"在哪\",\"title\":\"几个字\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"gate\":{\"type\":\"aff|thread|stat\",\"name\":\"角色原名或数值键\",\"v\":70,\"word\":\"伏笔里的词\"},\"hint\":\"怎么才窥见得到（一句）\"}],\"caused\":[\"这一段里因为她之前的选择才发生的事\"],\"over\":false,\"why\":\"\"}";
+  const SCHEMA_OPEN = "{\"title\":\"这一局的名字\",\"intro\":\"开局一段\",\"me\":{\"role\":\"她在这个世界是谁\",\"desc\":\"她的处境\"},\"stats\":[{\"k\":\"英文短键\",\"name\":\"数值名\",\"v\":50,\"max\":100,\"end\":false}],\"people\":[{\"name\":\"角色原名\",\"role\":\"在这个世界是谁\",\"goal\":\"想要什么\",\"fear\":\"怕什么\",\"secret\":\"藏着的事\",\"status\":\"开局时在做什么\"}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"v\":0,\"note\":\"几个字\"}],\"places\":[\"地名\"],\"deck\":[{\"t\":\"事件名\",\"desc\":\"起因和可能的走向\"}],\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\",\"need\":\"要有哪件东西才能这么选（没有就空）\",\"gain\":[\"选了得到的东西：一句说明\"],\"lose\":[\"选了失去的东西名\"],\"odds\":0,\"failReply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"failD\":0,\"failPlant\":\"\"}]}],\"agenda\":[\"开头这段的安排（几个字）\"],\"items\":[\"开局她身上的东西：一句说明\"],\"routes\":[{\"name\":\"结局名\",\"desc\":\"这个结局大概是什么样\",\"hint\":\"怎么才走得到（一句）\",\"stats\":[{\"k\":\"数值键\",\"op\":\">=\",\"v\":0}],\"aff\":[{\"name\":\"角色原名\",\"op\":\">=\",\"v\":0}],\"threads\":[\"要埋下过的伏笔里会出现的词\"]}],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]}}";
+  const SCHEMA_TURN = "{\"story\":\"这一段的经过\",\"happen\":[{\"who\":\"名字\",\"did\":\"这段做了什么\"}],\"results\":[{\"act\":\"她排的那件事\",\"res\":\"结果\"}],\"news\":[{\"t\":\"标题\",\"b\":\"正文\"}],\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"d\":0,\"note\":\"几个字\"}],\"people\":[{\"name\":\"名字\",\"status\":\"现在在做什么\",\"goal\":\"想要的东西变了才写\"}],\"gist\":\"一句话记下这一段\",\"hooks\":\"留给下一段的伏笔\",\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\",\"need\":\"要有哪件东西才能这么选（没有就空）\",\"gain\":[\"选了得到的东西：一句说明\"],\"lose\":[\"选了失去的东西名\"],\"odds\":0,\"failReply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"failD\":0,\"failPlant\":\"\"}]}],\"diary\":\"她这一段的日记\",\"impress\":[{\"name\":\"名字\",\"tags\":[\"几个字\"]}],\"agenda\":[\"下一段开头的安排（几个字）\"],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]},\"resolved\":[\"这一段了结了的伏笔（照原文抄）\"],\"gain\":[\"这一段她得到的东西：一句说明\"],\"lose\":[\"这一段她失去的东西名\"],\"crisis\":{\"title\":\"\",\"desc\":\"\",\"within\":3,\"fail\":\"不管它的后果\"},\"crisisDone\":false,\"secrets\":[{\"who\":[\"角色原名\"],\"place\":\"在哪\",\"title\":\"几个字\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"gate\":{\"type\":\"aff|thread|stat\",\"name\":\"角色原名或数值键\",\"v\":70,\"word\":\"伏笔里的词\"},\"hint\":\"怎么才窥见得到（一句）\"}],\"caused\":[\"这一段里因为她之前的选择才发生的事\"],\"over\":false,\"why\":\"\"}";
   const SCHEMA_END = "{\"chronicle\":[{\"when\":\"第几段\",\"line\":\"一句\"}],\"endings\":[{\"name\":\"名字\",\"end\":\"这个人的结局\"}],\"me\":\"她的结局\",\"epilogue\":\"收尾一段\"}";
 
   function worldBlock(g, ctx) {
@@ -116,7 +120,10 @@
   //   每个选项事先写好后果——数值、关系、埋一件事（记成伏笔，几段以后还能炸）、点一件事（下一段一定发生）；点着走不调用，下一段必须接
   const sceneRule = (u, first) => "· scenes：" + (first ? "开局" : "这一段里") + "挑两到三个不同的时刻，各写成一场" + u + "在场的面对面对话。每场：place 在哪；who 是跟她对话的那个角色；lines 是对话本身，五到十句，who 写说话的人（叙述写「旁白」），每句短，像真人说话。"
     + "choices 是三个" + u + "可以怎么回的选项，口吻、方向各不一样（不分对错，也不是好坏两头加一个中间）。每个选项写好选了以后的后果：reply 是对方接下来两三句；d 是那个角色对她的关系变多少（-3 到 3）；stats 是数值变多少（用开局那几项的键，没有就空数组）；rels 是还牵动了谁和谁的关系（没有就空数组）；"
-    + "plant 是这么回会埋下的一件事，写成一句已经成立的事实（比如答应了什么、拿走了什么、被谁看见了），以后会有后果，没有就空；trigger 是选了以后下一段一定会发生的一件事，没有就空。三个选项的后果要真的不一样，至少有一个选项带 plant 或 trigger。\n";
+    + "plant 是这么回会埋下的一件事，写成一句已经成立的事实（比如答应了什么、拿走了什么、被谁看见了），以后会有后果，没有就空；trigger 是选了以后下一段一定会发生的一件事，没有就空。三个选项的后果要真的不一样，至少有一个选项带 plant 或 trigger。"
+    // 物品、掷骰子（她 2026-12-13 可玩性第四、七样）
+    + "选项还可以：need 写要有她身上哪件东西才能这么选（照下面她身上的东西写原名，没有就空）；gain 是选了得到的东西（「名字：一句说明」）；lose 是选了失去的东西名。"
+    + "冒险的选项写 odds（成功率 1 到 99，照她相关数值的高低定；稳的选项不写或写 0），并写好失败时的 failReply（对方两三句）、failD（失败时关系变多少）、failPlant（失败埋下的事，没有就空）；reply／d／plant 是成功时的。三个选项里最多一个带 odds。\n";
   // 行事簿里给她现成的几样（她 2026-12-13「排一排那里能不能给我几个选项，有时候会懒得自己写」）：跟这一段同一次写好，点一下填进去
   const ideasRule = u => "· ideas：下一段" + u + "可以排的事，给她挑：self 三条她自己可以做的事；meet 三条可以找谁做什么（name 写角色原名）；give 两条可以送什么、托谁办什么；stir 两条可以往这个世界里丢的事。每条一句、具体、照眼下的局面和人物来，方向彼此拉开，有稳的也有冒险的。\n";
   function openInstruction(g, ctx) {
@@ -133,6 +140,7 @@
       + sceneRule(u, true)
       + "· agenda：开局这一段" + u + "大概会经过的几件事，三到五条，每条几个字。\n"
       + ideasRule(u)
+      + "· items：开局" + u + "身上带着的一两样东西，照她的身份来，「名字：一句说明」。\n"
       // 结局分支（她 2026-12-13「都可以，一个一个来」第一样）：开局就定好几条路和走到的条件，条件由这边算，收尾照走到的那条写
       + "· routes：这一局可能走到的四到六种结局，有好有坏、方向拉开（跟谁的关系走到底、名利、离开、毁灭……照这个世界来）。每种写 name、desc、hint（" + u + "怎么才走得到，一句，不剧透细节），以及达成条件：stats 是数值条件（k 用上面数值的键，op 是 >= 或 <=，v 是数），aff 是对某个角色的好感条件（0 到 100），threads 是一路上要埋下过的伏笔里会出现的几个字（可以空）。每种一到三个条件，别都靠同一项数值；至少一种坏结局是数值掉下去走到的。\n"
       + "title 起一个这一局的名字。";
@@ -150,6 +158,11 @@
       + (g.lastChoice ? "【上一段那场对话，" + u + "是这么回" + g.lastChoice.who + "的】「" + g.lastChoice.text + "」" + (g.lastChoice.reply ? "，对方接的是：" + g.lastChoice.reply : "") + "——这一段从这里接着往下，别当没发生过。\n" : "")
       + ((g.chosenLog || []).length ? "【上一段那几场对话，" + u + "是这么选的】（都已经发生了，这一段要写出它们的后果）\n" + g.chosenLog.map(c => "· 对" + c.who + "：「" + c.text + "」" + (c.reply ? "，对方：" + c.reply : "") + (c.plant ? "；埋下：" + c.plant : "")).join("\n") + "\n" : "")
       + ((g.pending || []).length ? "【这一段一定会发生的事】（是" + u + "之前的选择点出来的，必须在这一段里发生，写进 caused）\n" + g.pending.map(t => "· " + t.text).join("\n") + "\n" : "")
+      + ((g.items || []).length ? "【" + u + "身上的东西】" + g.items.map(it => it.name + (it.desc ? "（" + it.desc + "）" : "")).join("、") + "——选项和经过里可以用到，用掉了写进 lose。\n" : "")
+      + (g.crisis && !g.crisis.done ? ((g.crisis.due - n) < 0 ? "【危机到期了】「" + g.crisis.title + "」没解决：这一段必须写出后果——" + g.crisis.fail + "\n" : "【眼下的危机】「" + g.crisis.title + "」：" + g.crisis.desc + "（还剩 " + (g.crisis.due - n + 1) + " 段，不管的后果：" + g.crisis.fail + "）——这一段解决了就把 crisisDone 写 true。\n") : "")
+      + (() => { const hot = (g.people || []).map(pp => { const r = (g.rels || []).find(y => (y.a === ME && y.b === pp.name) || (y.b === ME && y.a === pp.name)); return { name: pp.name, v: Math.round(((r ? r.v : 0) + 10) * 5) }; }).filter(x => x.v >= 80 || x.v <= 20);
+          // 角色主动找她（她 2026-12-13 可玩性第六样）：好感很高或很低的人，这一段的第一场由 TA 主动开口
+          return hot.length ? "【这一段会主动来找" + u + "的人】" + hot.map(x => x.name + "（好感 " + x.v + "，" + (x.v >= 80 ? "很亲近：求她帮忙、交心、表白、拉她一起做什么" : "很糟：找她算账、摊牌、警告、拉拢她的对手") + "）").join("、") + "——scenes 的第一场写成 TA 主动来找她，照 TA 的性子开口。\n" : ""; })()
       + ((g.secrets || []).filter(x => x.seen && !x.told).length ? "【" + u + "新窥见的事】（她背地里看到了这些，现在她知道了；这一段可以写她知道以后的变化，但角色们不一定知道她知道）\n" + g.secrets.filter(x => x.seen && !x.told).map(x => "· " + (x.who || []).join("和") + "：" + x.title + "——" + (x.lines || []).map(l => S(l.text)).join(" ").slice(0, 200)).join("\n") + "\n" : "")
       + ((g.threads || []).filter(t => !t.done).length ? "【还没了结的伏笔】（之前" + u + "的选择埋下的，可以这一段炸，也可以再压着；了结了的照原文抄进 resolved）\n" + g.threads.filter(t => !t.done).map(t => "· " + t.text + "（第" + t.from + "段埋下）").join("\n") + "\n" : "")
       + "\n现在写" + whenLabel(g, n) + "这一整段。\n"
@@ -168,6 +181,8 @@
       // 背着她的戏（她 2026-12-13 可玩性第三样）：同一次写好先藏起来，条件到了才看得见；看过的下一段算她知道了
       + "· secrets：一到两段" + u + "不在场时角色之间发生的事：两个角色背着她说的话，或者某个人独自做的事，跟这一段的局面和各人想要的东西有关，有她不知道的真相。每段：who 是在场的角色（一两个），place，title 几个字，lines 五到十句（叙述写「旁白」）。"
       + "gate 是" + u + "怎么才窥见得到：type 为 aff 时 name 写角色原名、v 写对她的好感要到多少（0 到 100）；type 为 thread 时 word 写她要埋下过的伏笔里会出现的几个字；type 为 stat 时 name 写数值键、v 写要到多少。条件要比眼下高一点，要她努力才够得着。hint 写一句怎么才窥见得到，不剧透内容。\n"
+      + "· gain／lose：这一段" + u + "得到的东西（「名字：一句说明」）和失去的东西（原名）；东西要具体、以后用得上（信、钥匙、药、信物、证据……照这个世界来），没有就空数组。\n"
+      + "· crisis：偶尔（不是每段）出一件必须在几段内解决的大事：title、desc、within（几段内，2 到 4）、fail（不管它的后果）；眼下已经有一件没解决的危机就不要再出，写 null。crisisDone：眼下那件危机这一段被解决了才写 true。\n"
       + "· caused：这一段里哪几件事是因为" + u + "之前的选择才发生的，一件一句；没有就空数组。\n"
       + "· resolved：哪几条伏笔这一段了结了，照上面原文一字不改抄过来；没有就空数组。\n"
       + "· diary：" + u + "用自己的口吻写的这一段的日记，三五句，记她自己看见的、在意的，她不知道的事不写进去。\n"
@@ -289,6 +304,7 @@
     who: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M16 11a2.5 2.5 0 1 0 0-5 M18 14c1.8.6 3 2.2 3 4.5",
     diary: "M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2z M6 19a2 2 0 0 1 2-2h11 M10 7h5",
     news: "M4 5h13v14H6a2 2 0 0 1-2-2z M17 9h3v8a2 2 0 0 1-2 2 M7 9h7 M7 13h7 M7 16h4",
+    bag: "M5 8h14l-1 12H6z M9 8V6a3 3 0 0 1 6 0v2",
     secret: "M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z M4 4l16 16",
     saves: "M4 12a8 8 0 1 0 2.3-5.6 M4 4v4h4 M12 8v4l3 2",
     route: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
@@ -300,7 +316,7 @@
   //   开局以后让模型照这个世界写一整页界面（HTML＋CSS＋一点脚本），存在这一局里；往后每段只把新数据递进去，界面自己重画，不另调用。
   //   界面关在一个隔离的小窗里（sandbox，只开脚本，不同源）：碰不到存档、钥匙、别的页面，只能用下面这几个动作跟模拟器传话，
   //   真正存档、调模型的还是这边的代码。画不出来、报错、按钮没接上——自动退回内置界面，右上角也永远能换回去
-  const UI_ACTIONS = "choose(选项序号 0/1/2, 第几场 0 起，不传就是还没选的第一场)、plan(字段对象：self 自己做什么／give 送东西托人／stir 往世界丢一件事，传哪个改哪个)、meet(人名, 想说的话)、place(地名)、draw()、go()、open(页名：scene 对话／plan 行事簿／diary 日记／news 小报／rel 关系图／who 人物／map 地图／route 结局分支／saves 读档／end 结局)、finish()、seen(暗处第几条)";
+  const UI_ACTIONS = "choose(选项序号 0/1/2, 第几场 0 起，不传就是还没选的第一场)、plan(字段对象：self 自己做什么／give 送东西托人／stir 往世界丢一件事，传哪个改哪个)、meet(人名, 想说的话)、place(地名)、draw()、go()、open(页名：scene 对话／plan 行事簿／diary 日记／news 小报／rel 关系图／who 人物／map 地图／route 结局分支／saves 读档／bag 背包／secret 暗处／end 结局)、finish()、seen(暗处第几条)";
   function uiInstruction(g, ctx) {
     const u = ctx.userName || "她";
     return "给一个手机上的文字模拟游戏写一整页界面。这一局的世界是：" + g.world + "（这一局叫「" + (g.title || "") + "」，" + u + "在里面是" + S(g.me && g.me.role) + "，同在这个世界的有 " + (g.people || []).map(p => p.name + (p.role ? "（" + p.role + "）" : "")).join("、") + "）。\n\n"
@@ -313,6 +329,8 @@
       + "  places:[地名], agenda:[这一段的安排], plan:{self, give, stir, meet:[{name,text}], events:[抽到的事件名]}, deckLeft(事件牌还剩几张),\n"
       + "  scene:{place, who(对话的角色), lines:[{who,text}], choices:[选项文字], chosen(选了第几个，没选是 null), reply:[{who,text}]} 或 null,\n"
       + "  scenes:[跟 scene 一样的几场，另加 effect(选完的后果，一句)](这一段的两三场对话，scene 是其中还没选的第一场),\n"
+      + "  scenes 里每场还有 choiceInfo:[{odds(成功率，0 是稳的), need(要的东西), locked(身上没有，不能选)}] 和 roll／ok(掷骰结果)；\n"
+      + "  items:[{name, desc}](她身上的东西), crisis:{title, desc, fail, left(还剩几段)} 或 null,\n"
       + "  secrets:[{n, open, title, who, place, lines} 或 {n, open:false, hint, need}](背着她发生的事；没解锁的只有提示，内容看不到),\n"
       + "  routes:[{name, hint, desc(收尾后才有), met, total, done, conds:[{text, ok, now}]}](这一局的几种结局和达成进度), reached(走到的结局名，收尾后才有),\n"
       + "  threads:[{text, from, done}](她的选择埋下的伏笔), pending:[下一段一定会发生的事], caused:[上一段因为她的选择才发生的事],\n"
@@ -331,6 +349,7 @@
       + "· 小报：history 里每段的 news，最新的在上面。\n"
       + "· 人物：每个人点开看详情（portrait 大图、role、affection、tags、goal、fear、status）。\n"
       + "· 关系：rels 列出来（谁和谁、v 的好坏、note），能画成图更好。\n"
+      + "· 背包：items 一格一格摆出来。危机：crisis 不为 null 时在主界面显眼处挂着倒计时。选项：odds 大于 0 的标成功率、locked 的置灰写需要什么；选完 roll 不为空时把掷出的点数和成没成显示出来。\n"
       + "· 暗处：secrets 里解锁了的能点开一句句看，没解锁的显示成上了锁的卡（hint 和 need）。她点开一段解锁了的就调 seen(第几条，从 0 数) 记成看过了。\n"
       + "· 结局分支：routes 每条一张卡，hint、进度条和每个条件满没满（ok）；离得最近的那条标出来。\n"
       + "· 结局：done 且 end 不为空时显示 epilogue、每个人的 endings、me 的结局和 chronicle 年表。\n"
@@ -359,8 +378,10 @@
       places: g.places || [], agenda: g.agenda || [], plan: { self: plan.self || "", give: plan.give || "", stir: plan.stir || "", meet: plan.meet || [], events: (plan.events || []).map(i => (g.deck[i] || {}).t).filter(Boolean) },
       deckLeft: Math.max(0, (g.deck || []).length - (g.used || []).length - (plan.events || []).length),
       scene: sc ? { place: S(sc.place), who: S(sc.who), lines: (sc.lines || []).map(l => ({ who: S(l.who), text: S(l.text) })), choices: (sc.choices || []).map(c => S(c.text)), chosen: sc.chosen != null ? sc.chosen : null, reply: chosen ? (chosen.reply || []).map(l => ({ who: S(l.who), text: S(l.text) })) : [] } : null,
-      scenes: scl.map(y => { const ch = y.chosen != null ? (y.choices || [])[y.chosen] : null; return { place: S(y.place), who: S(y.who), lines: (y.lines || []).map(l => ({ who: S(l.who), text: S(l.text) })), choices: (y.choices || []).map(c => S(c.text)), chosen: y.chosen != null ? y.chosen : null, reply: ch ? (ch.reply || []).map(l => ({ who: S(l.who), text: S(l.text) })) : [], effect: ch ? [S(ch.plant) && "记下了：" + S(ch.plant), S(ch.trigger) && "下一段会发生：" + S(ch.trigger)].filter(Boolean).join(" · ") : "" }; }),
+      scenes: scl.map(y => { const ch = y.chosen != null ? (y.choices || [])[y.chosen] : null; return { place: S(y.place), who: S(y.who), lines: (y.lines || []).map(l => ({ who: S(l.who), text: S(l.text) })), choices: (y.choices || []).map(c => S(c.text)), choiceInfo: (y.choices || []).map(c => ({ odds: Number(c.odds) || 0, need: S(c.need), locked: !!(S(c.need) && !hasItem(g, c.need)) })), chosen: y.chosen != null ? y.chosen : null, roll: y.roll || null, ok: y.ok !== false, reply: ch ? ((y.ok === false ? ch.failReply : ch.reply) || []).map(l => ({ who: S(l.who), text: S(l.text) })) : [], effect: ch ? [S(ch.plant) && "记下了：" + S(ch.plant), S(ch.trigger) && "下一段会发生：" + S(ch.trigger)].filter(Boolean).join(" · ") : "" }; }),
       threads: (g.threads || []).map(t => ({ text: t.text, from: t.from, done: !!t.done })),
+      items: (g.items || []).map(it => ({ name: it.name, desc: it.desc || "" })),
+      crisis: g.crisis && !g.crisis.done ? { title: g.crisis.title, desc: g.crisis.desc, fail: g.crisis.fail, left: Math.max(1, g.crisis.due - (g.turn || 0)) } : null,
       secrets: (g.secrets || []).map(x => { const op = !!x.seen || secretOpen(g, x); return op ? { n: x.n, open: true, title: x.title, who: x.who || [], place: x.place, lines: (x.lines || []).map(l => ({ who: S(l.who), text: S(l.text) })) } : { n: x.n, open: false, hint: x.hint || "", need: gateZh(g, x) }; }),
       routes: (g.routes || []).map(rt => { const pr = routeProgress(g, rt); return { name: rt.name, hint: rt.hint, desc: g.end ? rt.desc : "", met: pr.met, total: pr.total, done: pr.done, conds: pr.conds.map(c => ({ text: c.zh, ok: c.ok, now: c.now == null ? null : c.now })) }; }), reached: g.end && g.end.route ? g.end.route.name : "", pending: (g.pending || []).map(t => t.text), caused: last ? last.caused || [] : [],
       last: last ? { gist: last.gist, diary: last.diary || "", story: last.story, news: last.news || [], results: last.results || [], happen: last.happen || [] } : null,
@@ -416,16 +437,23 @@
   function applyChoice(g, k, si) {
     const list = scenesOf(g), idx = si == null ? curIdx(g) : si, sc = list[idx] || {}, c = (sc.choices || [])[k], lead = S(sc.who);
     if (!c || sc.chosen != null) return "";
-    const plant = S(c.plant), trig = S(c.trigger), n = (g.turn || 0) || 1;
-    const relD = (lead ? [{ a: ME, b: lead, d: Number(c.d) || 0, note: S(c.text).slice(0, 18) }] : []).concat((Array.isArray(c.rels) ? c.rels : []).map(r => ({ a: meName(S(r.a)), b: meName(S(r.b)), d: Number(r.d) || 0 })));
-    const statD = Array.isArray(c.stats) ? c.stats : [];
-    patchOne(g.id, x => { const sl = scenesOf(x).map((y, i) => i === idx ? Object.assign({}, y, { chosen: k }) : y);
-      return { scenes: sl, scene: null, rels: applyRels(x.rels, relD), stats: applyStats(x.stats, statD),
+    if (S(c.need) && !hasItem(g, c.need)) return "";
+    // 掷骰子：odds 是成功率，掷 1-100，≤ odds 就成；不成走 failReply／failD／failPlant
+    const odds = Number(c.odds) || 0, roll = odds > 0 ? 1 + Math.floor(Math.random() * 100) : 0, ok = !odds || roll <= odds;
+    const plant = S(ok ? c.plant : c.failPlant), trig = ok ? S(c.trigger) : "", n = (g.turn || 0) || 1;
+    const gain = ok ? (Array.isArray(c.gain) ? c.gain : []).map(parseItem).filter(Boolean) : [], lose = ok ? (Array.isArray(c.lose) ? c.lose : []).map(S).filter(Boolean) : [];
+    const dd = ok ? Number(c.d) || 0 : Number(c.failD) || 0;
+    const relD = (lead ? [{ a: ME, b: lead, d: dd, note: S(c.text).slice(0, 18) }] : []).concat((Array.isArray(c.rels) ? c.rels : []).map(r => ({ a: meName(S(r.a)), b: meName(S(r.b)), d: Number(r.d) || 0 })));
+    const statD = ok && Array.isArray(c.stats) ? c.stats : [];
+    patchOne(g.id, x => { const sl = scenesOf(x).map((y, i) => i === idx ? Object.assign({}, y, { chosen: k, roll: roll || null, ok }) : y);
+      return { scenes: sl, scene: null, rels: applyRels(x.rels, relD), stats: applyStats(x.stats, statD), items: applyItems(x.items, gain, lose, n),
         threads: (x.threads || []).concat(plant ? [{ text: plant, from: n, done: false }] : []), pending: (x.pending || []).concat(trig ? [{ text: trig, from: n }] : []),
-        chosenLog: (x.chosenLog || []).concat([{ who: lead, text: S(c.text), reply: (c.reply || []).map(r => S(r.text)).join(" ").slice(0, 160), plant, trigger: trig }]) }; });
+        chosenLog: (x.chosenLog || []).concat([{ who: lead, text: S(c.text) + (odds ? (ok ? "（掷成了）" : "（没成）") : ""), reply: ((ok ? c.reply : c.failReply) || []).map(r => S(r.text)).join(" ").slice(0, 160), plant, trigger: trig }]) }; });
     // 选完弹一行看得见的后果
     const bits = (g.stats || []).map(st => { const d = statD.find(x => x && (x.k === st.k || x.k === st.name)); return d && Number(d.d) ? st.name + " " + (d.d > 0 ? "+" : "") + d.d : ""; }).filter(Boolean)
-      .concat(lead && Number(c.d) ? [lead + " " + (c.d > 0 ? "+" : "") + c.d] : []).concat(plant ? ["记下了：" + plant] : []).concat(trig ? ["下一段会发生：" + trig] : []);
+      .concat(lead && dd ? [lead + " " + (dd > 0 ? "+" : "") + dd] : []).concat(plant ? ["记下了：" + plant] : []).concat(trig ? ["下一段会发生：" + trig] : [])
+      .concat(gain.map(it => "得到：" + it.name)).concat(lose.map(nm => "失去：" + nm));
+    if (odds) bits.unshift("掷出 " + roll + " / 要 ≤ " + odds + "：" + (ok ? "成了" : "没成"));
     return bits.join(" · ") || "记下了";
   }
   // 那场对话：立绘、名字牌、点一下往下走；走完给三个选项，选了以后对方接几句，好感当场加减（不调用）
@@ -433,7 +461,7 @@
     const all = scenesOf(g), sc = all[si] || {}, lines = Array.isArray(sc.lines) ? sc.lines : [], choices = Array.isArray(sc.choices) ? sc.choices : [];
     const chosen = sc.chosen != null ? choices[sc.chosen] : null;
     const [i, setI] = useState(sc.chosen != null ? lines.length : 0), [ri, setRi] = useState(sc.chosen != null ? 99 : 0);
-    const reply = chosen && Array.isArray(chosen.reply) ? chosen.reply : [];
+    const reply = chosen ? ((sc.ok === false ? chosen.failReply : chosen.reply) || []) : [];
     // 到了选的时候，最后那句留在框里（问的是什么得看得见）
     const cur = i < lines.length ? lines[i] : chosen ? reply[Math.min(ri, reply.length - 1)] : lines[lines.length - 1] || null;
     const who = S(cur && cur.who), narr = !who || who === "旁白";
@@ -456,11 +484,16 @@
           !narr ? h("span", { style: { position: "absolute", left: 14, top: -13, padding: "3px 12px", borderRadius: 999, background: who === userName ? P.red : "#7f6f9d", color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, who) : null,
           h("div", { style: { fontFamily: SERIF, fontSize: fs(15), lineHeight: 1.75, color: narr ? P.sub : P.ink, fontStyle: narr ? "italic" : "normal" } }, S(cur.text)),
           !atChoices && !ended ? h("span", { style: { position: "absolute", right: 14, bottom: 8, color: P.fog, fontSize: fs(11), animation: "simpulse 1.2s infinite" } }, "▼") : null) : null,
-        atChoices ? h("div", { "data-wk": "simchoices", style: { display: "flex", flexDirection: "column", gap: 8, marginTop: 10 } }, choices.map((c, k) => h("button", { key: k, "data-wk": "simchoice", onClick: () => pick(k), className: "active:opacity-80",
-          style: { display: "flex", gap: 10, alignItems: "center", textAlign: "left", padding: "12px 14px", borderRadius: 14, background: k === 0 ? "#fbe3e6" : "rgba(255,252,248,.95)", border: "1px solid rgba(255,255,255,.7)", boxShadow: "0 4px 14px -8px rgba(0,0,0,.4)" } },
-          h("span", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.red, width: 16 } }, "ABC"[k] || ""), h("span", { style: { fontFamily: F_BODY, fontSize: fs(14), color: P.ink, lineHeight: 1.5 } }, S(c.text))))) : null,
+        atChoices ? h("div", { "data-wk": "simchoices", style: { display: "flex", flexDirection: "column", gap: 8, marginTop: 10 } }, choices.map((c, k) => { const locked = S(c.need) && !hasItem(g, c.need), odds = Number(c.odds) || 0;
+          return h("button", { key: k, "data-wk": "simchoice", "data-part": locked ? "locked" : odds ? "risk" : "", onClick: () => { if (!locked) pick(k); }, className: "active:opacity-80",
+          style: { display: "flex", gap: 10, alignItems: "center", textAlign: "left", padding: "12px 14px", borderRadius: 14, background: locked ? "rgba(230,224,216,.75)" : k === 0 ? "#fbe3e6" : "rgba(255,252,248,.95)", border: "1px solid rgba(255,255,255,.7)", boxShadow: "0 4px 14px -8px rgba(0,0,0,.4)", opacity: locked ? .7 : 1 } },
+          h("span", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.red, width: 16 } }, "ABC"[k] || ""),
+          h("span", { style: { flex: 1, fontFamily: F_BODY, fontSize: fs(14), color: P.ink, lineHeight: 1.5 } }, S(c.text),
+            locked ? h("span", { style: { display: "block", fontSize: fs(11), color: P.fog, marginTop: 2 } }, "需要：" + S(c.need) + "（身上没有）") : null,
+            !locked && S(c.need) ? h("span", { style: { display: "block", fontSize: fs(11), color: P.green, marginTop: 2 } }, "用上：" + S(c.need)) : null),
+          odds ? h("span", { style: { flexShrink: 0, padding: "2px 8px", borderRadius: 999, background: "rgba(43,38,32,.08)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub } }, "成功率 " + odds + "%") : null); })) : null,
         ended && (fx || chosen) ? h("div", { "data-wk": "simscenefx", style: { marginTop: 10, padding: "8px 12px", borderRadius: 12, background: "rgba(255,248,236,.92)", fontFamily: F_BODY, fontSize: fs(12.5), color: P.red, lineHeight: 1.55 } },
-          fx || [chosen.plant && "记下了：" + S(chosen.plant), chosen.trigger && "下一段会发生：" + S(chosen.trigger)].filter(Boolean).join(" · ") || "选过了") : null,
+          fx || [sc.roll ? "掷出 " + sc.roll + " / 要 ≤ " + chosen.odds + "：" + (sc.ok ? "成了" : "没成") : "", sc.ok !== false && chosen.plant && "记下了：" + S(chosen.plant), sc.ok === false && chosen.failPlant && "记下了：" + S(chosen.failPlant), sc.ok !== false && chosen.trigger && "下一段会发生：" + S(chosen.trigger)].filter(Boolean).join(" · ") || "选过了") : null,
         ended ? h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10 } },
           h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.85)" } }, lead ? lead + " 的好感 " + pct((relWithMe(g, lead) || {}).v) + "%" + (Number(chosen.d) ? "（" + (chosen.d > 0 ? "+" : "") + chosen.d + "）" : "") : ""),
           si < all.length - 1 ? h("button", { "data-wk": "simscenenext", onClick: onNext, style: { padding: "8px 16px", borderRadius: 999, background: P.red, fontFamily: F_BODY, fontSize: fs(13), color: "#fff" } }, "下一场（" + (si + 2) + "/" + all.length + "）")
@@ -494,6 +527,13 @@
             scenes: (Array.isArray(d.scenes) ? d.scenes : d.scene ? [d.scene] : []).filter(y => y && Array.isArray(y.lines)).slice(0, 4), scene: null, sceneImg: "",
             threads: (x.threads || []).map(t => !t.done && (d.resolved || []).some(r => S(r) && (S(r) === t.text || t.text.indexOf(S(r)) >= 0 || S(r).indexOf(t.text) >= 0)) ? Object.assign({}, t, { done: true, doneAt: (x.turn || 0) + 1 }) : t),
             pending: [], chosenLog: [],
+            items: applyItems(x.items, (Array.isArray(d.gain) ? d.gain : []).map(parseItem).filter(Boolean), (Array.isArray(d.lose) ? d.lose : []).map(S).filter(Boolean), (x.turn || 0) + 1),
+            crisis: (() => { const nn = (x.turn || 0) + 1, cur = x.crisis && !x.crisis.done ? x.crisis : null;
+              if (cur && d.crisisDone) return Object.assign({}, cur, { done: true, result: "解决了", at: nn });
+              if (cur && cur.due < nn) return Object.assign({}, cur, { done: true, result: "没解决", at: nn });   // 到期那一段写了后果，就收掉
+              if (cur) return cur;
+              const c2 = d.crisis && typeof d.crisis === "object" && S(d.crisis.title) ? d.crisis : null;
+              return c2 ? { title: S(c2.title), desc: S(c2.desc), fail: S(c2.fail), due: nn + clamp(Math.round(Number(c2.within) || 3), 2, 4), from: nn, done: false } : (x.crisis || null); })(),
             secrets: (x.secrets || []).map(y => y.seen ? Object.assign({}, y, { told: true }) : y).concat((Array.isArray(d.secrets) ? d.secrets : []).filter(y => y && Array.isArray(y.lines) && y.lines.length).slice(0, 2).map(y => ({ n: (x.turn || 0) + 1, who: (Array.isArray(y.who) ? y.who : [y.who]).map(S).filter(Boolean), place: S(y.place), title: S(y.title) || "背着你的事", lines: y.lines, gate: y.gate || {}, hint: S(y.hint), seen: false }))), agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], ideas: d.ideas && typeof d.ideas === "object" ? d.ideas : null, lastChoice: null,
             over: !!d.over, overWhy: d.over ? S(d.why) : (deadBy(stats) ? deadBy(stats).name + "归零了" : ""), draft: null, ts: Date.now() };
         }, true);
@@ -546,7 +586,7 @@
       if (k === "seen") { const i = Number(a[0]); const x = (g.secrets || [])[i]; if (x && !x.seen && secretOpen(g, x)) patchOne(g.id, y => ({ secrets: (y.secrets || []).map((z, j) => j === i ? Object.assign({}, z, { seen: true }) : z) })); return; }
       if (k === "go") { if (!done && !atEnd) go(); return; }
       if (k === "finish") { if (atEnd) finish(); return; }
-      if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (scs.length) openScene(); } else if (["plan", "diary", "news", "rel", "who", "map", "route", "saves", "secret"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
+      if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (scs.length) openScene(); } else if (["plan", "diary", "news", "rel", "who", "map", "route", "saves", "secret", "bag"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
     };
     // 现成的几样：点一下填进框里（再点同一条就拿掉）；找人那几条点了直接加上那个人和那句话
     const ideaRow = (k, put) => { const list = ((g.ideas || {})[k] || []).slice(0, 3); if (!list.length) return null;
@@ -578,7 +618,7 @@
           h("div", { style: { height: 3, borderRadius: 2, background: "rgba(43,38,32,.08)", marginTop: 4, overflow: "hidden" } }, h("div", { style: { width: clamp(100 * s.v / (s.max || 100), 0, 100) + "%", height: "100%", background: s.end ? P.red : P.gold } }))); })) : null);
 
     // ── 中间场景 ──
-    const navBtn = (k, zh) => h("button", { key: k, "data-wk": "simnav", "data-part": k, onClick: () => setSheet(k), className: "active:scale-95", style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 2, width: 54, padding: "7px 0 5px", borderRadius: 14, background: "rgba(255,252,248,.9)", boxShadow: "0 4px 12px -8px rgba(60,40,30,.6)", color: P.ink, transition: "transform .1s" } },
+    const navBtn = (k, zh) => h("button", { key: k, "data-wk": "simnav", "data-part": k, onClick: () => setSheet(k), className: "active:scale-95", style: { flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 2, width: 54, padding: "7px 0 5px", borderRadius: 14, background: "rgba(255,252,248,.9)", boxShadow: "0 4px 12px -8px rgba(60,40,30,.6)", color: P.ink, transition: "transform .1s" } },
       icon(ICONS[k], "#8d6e74"), h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5) } }, zh));
     const agenda = planned.length ? planned : (g.agenda || []);
     const stage = h("div", { "data-wk": "simstage", style: { position: "relative", flex: 1, minHeight: 0, margin: "0 12px", borderRadius: 22, overflow: "hidden", boxShadow: "0 14px 30px -18px rgba(60,40,30,.7)" } },
@@ -587,14 +627,19 @@
         h("div", { style: { position: "absolute", left: 0, right: 0, top: "34%", textAlign: "center", fontFamily: SERIF, color: "rgba(110,80,70,.55)" } },
           h("div", { style: { fontSize: fs(26), letterSpacing: ".3em" } }, S(sc0 && sc0.place) || (g.places || [])[0] || g.title || ""),
           props.drawScene && sc0 ? h("button", { "data-wk": "simdrawscene", onClick: drawScene, disabled: !!busy, style: { marginTop: 10, padding: "6px 14px", borderRadius: 999, border: "1px dashed rgba(110,80,70,.45)", fontFamily: F_BODY, fontSize: fs(12), color: "rgba(110,80,70,.8)" } }, busy === "img" ? "在画…" : "画这一幕（用生图）") : null)) : null,
-      h("div", { style: { position: "absolute", left: 10, top: 10, display: "flex", flexDirection: "column", gap: 8 } },
-        [["plan", "行事"], ["map", "地图"], ["who", "人物"], ["diary", "日记"], ["news", "小报"], ["rel", "关系"]].concat((g.routes || []).length ? [["route", "结局"]] : []).concat((g.secrets || []).length ? [["secret", "暗处"]] : []).concat([["saves", "读档"]]).map(([k, zh]) => navBtn(k, zh))),
+      // 按钮一多就在这一列里上下滑，不压到底下的危机条和今日事件（她 2026-12-13 那一版加到九颗）
+      h("div", { "data-wk": "simnavcol", style: { position: "absolute", left: 10, top: 10, bottom: (g.crisis && !g.crisis.done && !done ? 214 : 140), display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", paddingBottom: 4, scrollbarWidth: "none" } },
+        [["plan", "行事"], ["map", "地图"], ["who", "人物"], ["diary", "日记"], ["news", "小报"], ["rel", "关系"]].concat((g.routes || []).length ? [["route", "结局"]] : []).concat((g.secrets || []).length ? [["secret", "暗处"]] : []).concat([["bag", "背包"]]).concat([["saves", "读档"]]).map(([k, zh]) => navBtn(k, zh))),
       agenda.length ? h("div", { "data-wk": "simagenda", style: { position: "absolute", right: 10, top: 12, width: 132, padding: "16px 12px 10px", background: "#fffdf8", borderRadius: 4, transform: "rotate(1.5deg)", boxShadow: "0 6px 16px -10px rgba(60,40,30,.6)" } },
         h("span", { style: { position: "absolute", left: "50%", top: -7, width: 46, height: 14, marginLeft: -23, background: "rgba(232,180,190,.75)", transform: "rotate(-3deg)" } }),
         h("div", { style: { fontFamily: SERIF, fontSize: fs(12.5), color: "#b06a78", textAlign: "center", marginBottom: 6 } }, planned.length ? "这一段要做" : "这一段安排"),
         agenda.map((a, i) => h("div", { key: i, style: { display: "flex", gap: 6, fontFamily: F_BODY, fontSize: fs(11.5), color: P.sub, lineHeight: 1.6 } }, h("span", { style: { color: "#d7a1ab" } }, "·"), h("span", null, a)))) : null,
       g.sceneImg && props.drawScene && sc0 ? h("button", { "data-wk": "simdrawscene", onClick: drawScene, disabled: !!busy, style: { position: "absolute", right: 10, bottom: 92, padding: "4px 10px", borderRadius: 999, background: "rgba(255,255,255,.75)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub } }, busy === "img" ? "在画…" : "重画") : null,
       h("div", { style: { position: "absolute", left: 10, right: 10, bottom: 10 } },
+        g.crisis && !g.crisis.done && !done ? h("div", { "data-wk": "simcrisis", style: { marginBottom: 14, padding: "8px 12px", borderRadius: 12, background: "rgba(150,40,30,.9)", color: "#fff" } },
+          h("div", { style: { display: "flex", alignItems: "baseline", gap: 8 } }, h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), letterSpacing: ".2em", opacity: .85 } }, "危机"), h("span", { style: { flex: 1, fontFamily: SERIF, fontSize: fs(14) } }, g.crisis.title),
+            h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), fontWeight: 700 } }, "还剩 " + Math.max(1, g.crisis.due - turnNow) + " 段")),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), opacity: .9, marginTop: 3, lineHeight: 1.5 } }, g.crisis.desc + (g.crisis.fail ? "　不管的话：" + g.crisis.fail : ""))) : null,
         !done && (g.routes || []).length ? (() => { const br = bestRoute(g); return br && br.p.met ? h("button", { "data-wk": "simroutechip", onClick: () => setSheet("route"), style: { display: "inline-block", marginBottom: 14, marginRight: 6, padding: "3px 10px", borderRadius: 999, background: "rgba(47,41,35,.82)", color: "#f6ecd8", fontFamily: F_BODY, fontSize: fs(11) } }, "离「" + br.r.name + "」" + (br.p.done ? "条件已满足" : "还差 " + (br.p.total - br.p.met) + " 条")) : null; })() : null,
         (g.secrets || []).some(x => !x.seen && secretOpen(g, x)) ? h("button", { "data-wk": "simsecretchip", onClick: () => setSheet("secret"), style: { display: "inline-block", marginBottom: 14, marginRight: 6, padding: "3px 10px", borderRadius: 999, background: "rgba(60,48,90,.85)", color: "#fff", fontFamily: F_BODY, fontSize: fs(11) } }, "有背着你的事能看了") : null,
         openThreads.length ? h("button", { "data-wk": "simthreadchip", onClick: () => setSheet("diary"), style: { display: "inline-block", marginBottom: 14, padding: "3px 10px", borderRadius: 999, background: "rgba(168,67,47,.85)", color: "#fff", fontFamily: F_BODY, fontSize: fs(11) } }, "伏笔 " + openThreads.length) : null,
@@ -696,6 +741,15 @@
           h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.sub, lineHeight: 1.8, marginTop: 4 } }, S(x.b)))))),
       (g.segs || []).some(s => (s.news || []).length) ? null : h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, marginTop: 30 } }, "过完第一段，第一期小报就出来了")));
     else if (sheet === "rel") sheetEl = sheetPage("关系", h(RelGraph, { g, props, userName }));
+    else if (sheet === "bag") sheetEl = sheetPage("背包", h("div", { "data-wk": "simbag" },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.6, marginBottom: 12 } }, "你身上的东西。有些对话选项要有某样东西才能选；排事时点「用上」把它写进这一段。"),
+      (g.items || []).length ? h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } }, g.items.map((it, i) => h("div", { key: i, "data-wk": "simitem", style: { padding: "12px 12px 10px", borderRadius: 14, background: P.paper, border: "1px solid " + P.line } },
+        h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, it.name),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.sub, lineHeight: 1.55, marginTop: 3 } }, it.desc || ""),
+        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 } }, h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog } }, it.from ? "第" + cnNum(it.from) + "段得到" : "开局带着"),
+          !done ? h("button", { "data-wk": "simuseitem", onClick: () => { setP({ self: (S(plan.self) ? S(plan.self) + "，" : "") + "用上" + it.name }); setSheet("plan"); }, style: { padding: "3px 10px", borderRadius: 999, background: P.ink, color: "#f5eddc", fontFamily: F_BODY, fontSize: fs(11) } }, "用上") : null)))) :
+        h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, marginTop: 30 } }, "身上还什么都没有"),
+      (g.crisis && g.crisis.done) ? h("div", { style: { marginTop: 18, fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "上一件危机「" + g.crisis.title + "」：" + g.crisis.result) : null));
     else if (sheet === "secret") sheetEl = sheetPage("暗处", h("div", { "data-wk": "simsecrets" },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.6, marginBottom: 12 } }, "你不在的时候，他们背着你发生的事。条件够了才窥见得到；看过的，下一段就算你知道了。"),
       (g.secrets || []).slice().reverse().map((x, ri) => { const k = (g.secrets || []).length - 1 - ri, open = x.seen || secretOpen(g, x), [rd, setRd] = [readSec === k, v => setReadSec(v ? k : -1)];
@@ -775,7 +829,7 @@
         const people = d.people.filter(p => p && S(p.name)).map(p => ({ name: S(p.name), role: S(p.role), goal: S(p.goal), fear: S(p.fear), secret: S(p.secret), status: S(p.status) }));
         names.forEach(n => { if (!people.some(p => p.name === n)) people.push({ name: n, role: "", goal: "", fear: "", secret: "", status: "" }); });
         const g = Object.assign(g0, { title: S(d.title) || "模拟器", intro: S(d.intro), me: d.me || null, stats, people, rels: applyRels([], (Array.isArray(d.rels) ? d.rels : []).map(r => ({ a: r.a, b: r.b, d: r.v, note: r.note }))),
-          scenes: (Array.isArray(d.scenes) ? d.scenes : d.scene ? [d.scene] : []).filter(y => y && Array.isArray(y.lines)).slice(0, 4), agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], ideas: d.ideas && typeof d.ideas === "object" ? d.ideas : null, routes: (Array.isArray(d.routes) ? d.routes : []).filter(r => r && S(r.name)).slice(0, 6).map(r => ({ name: S(r.name).slice(0, 16), desc: S(r.desc), hint: S(r.hint), stats: Array.isArray(r.stats) ? r.stats : [], aff: Array.isArray(r.aff) ? r.aff : [], threads: Array.isArray(r.threads) ? r.threads : [] })), places: (Array.isArray(d.places) ? d.places : []).map(S).filter(Boolean).slice(0, 12), deck: (Array.isArray(d.deck) ? d.deck : []).filter(e => e && S(e.t)).map(e => ({ t: S(e.t), desc: S(e.desc) })) });
+          scenes: (Array.isArray(d.scenes) ? d.scenes : d.scene ? [d.scene] : []).filter(y => y && Array.isArray(y.lines)).slice(0, 4), agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], ideas: d.ideas && typeof d.ideas === "object" ? d.ideas : null, items: (Array.isArray(d.items) ? d.items : []).map(parseItem).filter(Boolean).slice(0, 4).map(it => Object.assign({ from: 0 }, it)), routes: (Array.isArray(d.routes) ? d.routes : []).filter(r => r && S(r.name)).slice(0, 6).map(r => ({ name: S(r.name).slice(0, 16), desc: S(r.desc), hint: S(r.hint), stats: Array.isArray(r.stats) ? r.stats : [], aff: Array.isArray(r.aff) ? r.aff : [], threads: Array.isArray(r.threads) ? r.threads : [] })), places: (Array.isArray(d.places) ? d.places : []).map(S).filter(Boolean).slice(0, 12), deck: (Array.isArray(d.deck) ? d.deck : []).filter(e => e && S(e.t)).map(e => ({ t: S(e.t), desc: S(e.desc) })) });
         g.snaps = [{ n: 0, ts: Date.now(), gist: "开局", state: snapOf(g) }];
         save([g].concat(load())); setOpenId(g.id); setView("game");
       } catch (e) { window.toast && toast("没开成：" + String(e && e.message || e).slice(0, 80)); }
@@ -817,5 +871,5 @@
             x.end ? h("span", { style: { position: "absolute", right: 12, top: 10, transform: "rotate(-12deg)", border: "1.5px solid " + P.red, color: P.red, borderRadius: 6, padding: "1px 6px", fontFamily: SERIF, fontSize: fs(12), letterSpacing: ".1em" } }, "终") : null); })));
   }
   window.SimApp = Sim;
-  window.SimKit = { secretOpen, snapOf, withSnap, restoreSnap, routeProgress, bestRoute, uiInstruction, pickHtml, withBridge, load, save, patchOne, applyRels, applyStats, drawEvent, deadBy, openInstruction, turnInstruction, endInstruction, SCHEMA_OPEN, SCHEMA_TURN, SCHEMA_END };
+  window.SimKit = { parseItem, hasItem, applyItems, applyChoice, secretOpen, snapOf, withSnap, restoreSnap, routeProgress, bestRoute, uiInstruction, pickHtml, withBridge, load, save, patchOne, applyRels, applyStats, drawEvent, deadBy, openInstruction, turnInstruction, endInstruction, SCHEMA_OPEN, SCHEMA_TURN, SCHEMA_END };
 })();
