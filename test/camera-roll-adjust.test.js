@@ -35,7 +35,7 @@ test("拍过的按角色分：画面里有谁写在键尾，开相机时读回�
   assert.match(cam, /ps\.map\(encodeURIComponent\)\.join\("~"\)/);
   assert.match(cam, /rest\.slice\(j \+ 1\)\.split\("~"\)/);
   assert.match(cam, /toRoll\(blob, "拍的", stickers\.map\(s => s\.pid\)\)/);
-  assert.match(cam, /toRoll\(blob, "画的", genIds, genScene\)/);
+  assert.match(cam, /toRoll\(job\.blob, "画的", genIds, genScene, true\)/);
   assert.ok(ts.includes('["camrollwho"') && cam.includes('"data-wk": "camrollwhoone"'));
 });
 test("旅行：一站一站寄；样子可以定也可以让TA挑；出发前选她去不去、记不记", () => {
@@ -87,7 +87,7 @@ test("全身／半身、穿什么（衣柜或配一套新的）、抠好的再�
   assert.match(app, /const camDress = \(c, o\) =>[^\n]*outfit: f, photoOutfit: f/);
   assert.match(app, /onClosetOf: cameraClosetOf, onGenFit: cameraGenFit/);
   assert.match(cam, /props\.onGen\(genIds, genScene, genWho, \{ frame: genFrame, fits: fitsFor\(genIds\) \}\)/);
-  assert.match(cam, /props\.onGenCutout\(cutFor, cutPose, \{ frame: cutFrame, fits: fitsFor\(\[cutFor\]\) \}\)/);
+  assert.match(cam, /opt = \{ frame: cutFrame, fits: fitsFor\(\[cutFor\]\) \}[\s\S]{0,160}props\.onGenCutout\(pid, pose, opt\)/);
   assert.match(cam, /ctx\.drawImage\(im, 0, im\.naturalHeight \* \(1 - cr\) \* \(st\.oy == null \? 0 : st\.oy\), im\.naturalWidth, im\.naturalHeight \* cr,/);   // v91.174 起能调露哪一块（oy）
   assert.match(app, /bust: "【景别】胸像近景/);
   assert.match(cam, /\["bust", "到胸"\]/);
@@ -148,7 +148,7 @@ test("拍过的：可以多选删除、全选删除，走 App 确认框", () => 
 test("拍过的：整页相册（三列大图）、画的那张记着画面，能复制、照这句再画", () => {
   assert.match(cam, /if \(mode === "roll"\) return/);
   assert.match(cam, /gridTemplateColumns: "repeat\(3, 1fr\)"/);
-  assert.match(cam, /toRoll\(blob, "画的", genIds, genScene\)/);
+  assert.match(cam, /toRoll\(job\.blob, "画的", genIds, genScene, true\)/);
   assert.match(cam, /loadJSON\("x_camRollMeta", \{\}\)/);
   for (const k of ["rollopen", "copyprompt", "reuseprompt"]) { assert.ok(cam.includes('"data-part": "' + k + '"'), k); assert.ok(ts.includes(k), k); }
   assert.ok(ts.includes('["camprompt"'));

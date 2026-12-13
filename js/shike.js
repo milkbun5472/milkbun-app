@@ -342,6 +342,8 @@
           h("div", { "data-wk": "shikemenu", onClick: e => e.stopPropagation(), style: { position: "absolute", right: 14, top: "calc(env(safe-area-inset-top) + 56px)", minWidth: 150, background: t.bg2, border: "1px solid " + t.line,
             borderRadius: 12, boxShadow: "0 10px 28px rgba(40,30,20,.18)", overflow: "hidden" } },
             [props.onGenCover ? [busy === cur.id ? "正在画封面…" : (covers[cur.id] ? "重画封面" : "生成封面"), () => gen(cur)] : null,
+             // 封面存到手机（群友 2026-12-13「时刻生成的封面图也能保存」）：存的是画出来的那张原图
+             covers[cur.id] ? ["存封面", async () => { let ok = false; try { ok = typeof saveImgOriginal === "function" && await saveImgOriginal(covers[cur.id], (cur.name || "时刻") + "-封面"); } catch (e) {} if (!ok && props.toast) props.toast("没存成，图可能已经不在了"); }] : null,
              covers[cur.id] ? ["用回头像", () => setCover(cur.id, null)] : null,
              ["开一张时刻", () => setCreating({ date: dayKey(Date.now()), title: "", text: "" })],
              list.length ? [exporting ? "正在拼…" : "存成长图", () => exportLong(cur, all[cur.id] || [])] : null,
