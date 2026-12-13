@@ -193,5 +193,8 @@ console.log("sim del+narrate ok");
   r = K2.addXp({ name: "x", stages: ["a", "b"], i: 1, xp: 90 }, 50); if (r.lv.i !== 1 || r.lv.xp !== 100) throw new Error("顶级封顶");
   if (K2.sysOn({}, "money") !== true || K2.sysOn({}, "level") !== false || K2.sysOn({ systems: ["level"] }, "money") !== false) throw new Error("旧局照旧有钱、新局照挑的");
   const q = K2.normQuests([{ title: "送信", from: "乙", reward: { money: 5, d: 9 } }], 2); if (q[0].reward.d !== 3 || q[0].status !== "open") throw new Error("委托规整");
-  for (const re of [/const sysRule = u =>/, /const takeQuest = id =>/, /const setDate = \(name, place, idea\) =>/, /questFold: \{ m: mD/, /'takeQuest','date'\]/, /scenes 的第一场就写成这次约会/]) if (!re.test(s)) throw new Error("系统：" + re);
+  for (const re of [/const sysRule = u =>/, /const takeQuest = id =>/, /const setDate = \(name, place, idea\) =>/, /questFold: \{ m: mD/, /'takeQuest','date'/, /scenes 的第一场就写成这次约会/]) if (!re.test(s)) throw new Error("系统：" + re);
   console.log("sim systems ok"); }
+{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
+  for (const re of [/const SLOTS = 4;/, /const applyFactions = /, /const findCollect = /, /const setWeek = \(i, nm\) =>/, /'takeQuest','date','week'\]/, /sheet === "faction"/, /sheet === "collect" && g\.collect/, /stats 里别再重复算它们/]) if (!re.test(s)) throw new Error("日程阵营收集：" + re);
+  console.log("sim systems2 ok"); }
