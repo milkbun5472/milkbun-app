@@ -165,3 +165,4 @@ console.log("sim del+narrate ok");
   if (!/canDraw: !!props\.drawScene, drawing: drawing/.test(s)) throw new Error("画图状态递给专属界面");
   console.log("sim genui draw ok"); }
 { const a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8"); if (!/CameraKit\.regreen\(blob\)/.test(a)) throw new Error("立绘抠完再去一遍绿边"); console.log("sim regreen ok"); }
+{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/const base = \{ position: "absolute", bottom: 0,/.test(s)) throw new Error("立绘贴底"); console.log("sim portrait bottom ok"); }

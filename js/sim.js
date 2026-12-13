@@ -311,7 +311,7 @@
   function Portrait({ g, props, name, style }) {
     const k = (g.portraits || {})[name] || null, url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null, src = url || (!k && name !== MEPIC ? portraitOf(props, name) : "");
     // 画出来的是抠好的透明底：整个人放进去、脚下对齐，不裁、不加圆角
-    return src ? h("img", { src, alt: "", style: url ? Object.assign({}, style, { objectFit: "contain", objectPosition: "center bottom", borderRadius: 0, background: "transparent" }) : style }) : null;
+    return src ? h("img", { src, alt: "", style: url ? Object.assign({}, style, { objectFit: "contain", objectPosition: "center bottom", borderRadius: 0, background: "transparent", maskImage: "none", WebkitMaskImage: "none" }) : style }) : null;
   }
   function SceneImg({ k }) {
     const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k || null) : null;
@@ -524,13 +524,14 @@
         h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,.25), transparent 30%, transparent 55%, rgba(0,0,0,.55))" } }),
         h("div", { style: { position: "absolute", left: 14, right: 58, top: "calc(env(safe-area-inset-top) + 12px)", width: "fit-content", maxWidth: "calc(100% - 72px)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", padding: "5px 12px", borderRadius: 999, background: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: fs(12), color: P.ink } }, "第" + cnNum((g.turn || 0) || 1) + unitZh(g) + (all.length > 1 ? " · 第 " + (si + 1) + "/" + all.length + " 场" : "") + (S(sc.place) ? " · " + S(sc.place) : "")),
         h("button", { "data-wk": "simsceneclose", onClick: onClose, style: { position: "absolute", right: 14, top: "calc(env(safe-area-inset-top) + 10px)", width: 34, height: 34, borderRadius: 999, background: "rgba(255,255,255,.85)", color: P.ink, fontSize: fs(16) } }, "×"),
+        // 立绘脚下贴着屏幕底、身子接到对话框后面去（她 2026-12-13「而且被截断了」：原来底边浮在对话框上面，人像被拦腰切了一刀）
         // 自己画了立绘的话，两个人一左一右站着，谁说话谁亮（她 2026-12-13）；说话的是这一局里别的人，右边就换成那个人
         (() => { const meK = (g.portraits || {})[MEPIC], other = (g.people || []).some(x => x.name === who) ? who : lead, meTalk = !!userName && who === userName;
-          const base = { position: "absolute", bottom: "calc(env(safe-area-inset-bottom) + 120px)", objectFit: "cover", objectPosition: "top", borderRadius: "18px 18px 0 0", maskImage: "linear-gradient(180deg,#000 75%,transparent)", WebkitMaskImage: "linear-gradient(180deg,#000 75%,transparent)", transition: "filter .3s, opacity .3s" };
-          if (!meK) return other ? h(Portrait, { g, props, name: other, style: Object.assign({}, base, { left: "50%", transform: "translateX(-50%)", height: "50vh", maxWidth: "82%", filter: narr ? "brightness(.8)" : "none" }) }) : null;
+          const base = { position: "absolute", bottom: 0, objectFit: "cover", objectPosition: "top", borderRadius: "18px 18px 0 0", maskImage: "linear-gradient(180deg,#000 75%,transparent)", WebkitMaskImage: "linear-gradient(180deg,#000 75%,transparent)", transition: "filter .3s, opacity .3s" };
+          if (!meK) return other ? h(Portrait, { g, props, name: other, style: Object.assign({}, base, { left: "50%", transform: "translateX(-50%)", height: "62vh", maxWidth: "86%", filter: narr ? "brightness(.8)" : "none" }) }) : null;
           return h(React.Fragment, null,
-            other ? h(Portrait, { g, props, name: other, style: Object.assign({}, base, { right: "0", height: "46vh", maxWidth: "56%", filter: meTalk || narr ? "brightness(.6)" : "none" }) }) : null,
-            h(Portrait, { g, props, name: MEPIC, style: Object.assign({}, base, { left: "0", height: "46vh", maxWidth: "56%", filter: meTalk ? "none" : "brightness(.6)", zIndex: meTalk ? 1 : 0 }) })); })()),
+            other ? h(Portrait, { g, props, name: other, style: Object.assign({}, base, { right: "0", height: "56vh", maxWidth: "58%", filter: meTalk || narr ? "brightness(.6)" : "none" }) }) : null,
+            h(Portrait, { g, props, name: MEPIC, style: Object.assign({}, base, { left: "0", height: "56vh", maxWidth: "58%", filter: meTalk ? "none" : "brightness(.6)", zIndex: meTalk ? 1 : 0 }) })); })()),
       h("div", { "data-wk": "simscenebox", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "16px 14px calc(env(safe-area-inset-bottom) + 16px)", maxHeight: "70%", overflowY: "auto" } },
         cur ? h("div", { "data-wk": "simsceneline", onClick: next, style: { position: "relative", padding: narr ? "14px 16px" : "22px 16px 14px", borderRadius: 18, background: "rgba(255,252,248,.96)", boxShadow: "0 10px 30px -12px rgba(0,0,0,.5)", minHeight: 84 } },
           !narr ? h("span", { style: { position: "absolute", left: 14, top: -13, padding: "3px 12px", borderRadius: 999, background: who === userName ? P.red : "#7f6f9d", color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, who) : null,
