@@ -494,10 +494,10 @@
     return bits.join(" · ") || "记下了";
   }
   // 那场对话：立绘、名字牌、点一下往下走；走完给三个选项，选了以后对方接几句，好感当场加减（不调用）
-  function SceneView({ g, props, userName, onClose, si, onNext }) {
+  function SceneView({ g, props, userName, onClose, si, onNext, onJump, fresh }) {
     const all = scenesOf(g), sc = all[si] || {}, lines = Array.isArray(sc.lines) ? sc.lines : [], choices = Array.isArray(sc.choices) ? sc.choices : [];
     const chosen = sc.chosen != null ? choices[sc.chosen] : null;
-    const [i, setI] = useState(sc.chosen != null ? lines.length : 0), [ri, setRi] = useState(sc.chosen != null ? 99 : 0);
+    const [i, setI] = useState(sc.chosen != null && !fresh ? lines.length : 0), [ri, setRi] = useState(sc.chosen != null && !fresh ? 99 : 0);
     const reply = chosen ? ((sc.ok === false ? chosen.failReply : chosen.reply) || []) : [];
     // 到了选的时候，最后那句留在框里（问的是什么得看得见）
     const cur = i < lines.length ? lines[i] : chosen ? reply[Math.min(ri, reply.length - 1)] : lines[lines.length - 1] || null;
@@ -521,7 +521,7 @@
         if (k >= 0) pick(k, true); }, 100);
       return () => clearInterval(iv);
     }, [atChoices, play]);
-    const ended = chosen && ri >= reply.length - 1;
+    const ended = chosen && i >= lines.length && ri >= reply.length - 1;
     // 背景和立绘按整屏固定，对话框浮在底下（她 2026-12-13「这个图片会跟着气泡动」：原来立绘按对话框上面剩的空间算高，一句话长了立绘就缩、就挪）
     return h("div", { "data-wk": "simscene", style: { position: "absolute", inset: 0, zIndex: 30, background: "#1d1a17", overflow: "hidden" } },
       h("div", { style: { position: "absolute", inset: 0, overflow: "hidden" } },
@@ -556,16 +556,17 @@
           odds ? h("span", { style: { flexShrink: 0, padding: "2px 8px", borderRadius: 999, background: "rgba(43,38,32,.08)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub } }, "成功率 " + odds + "%") : null); })) : null,
         ended && (fx || chosen) ? h("div", { "data-wk": "simscenefx", style: { marginTop: 10, padding: "8px 12px", borderRadius: 12, background: "rgba(255,248,236,.92)", fontFamily: F_BODY, fontSize: fs(12.5), color: P.red, lineHeight: 1.55 } },
           fx || [sc.roll ? "掷出 " + sc.roll + " / 要 ≤ " + chosen.odds + "：" + (sc.ok ? "成了" : "没成") : "", sc.ok !== false && chosen.plant && "记下了：" + S(chosen.plant), sc.ok === false && chosen.failPlant && "记下了：" + S(chosen.failPlant), sc.ok !== false && chosen.trigger && "下一段会发生：" + S(chosen.trigger)].filter(Boolean).join(" · ") || "选过了") : null,
-        ended ? h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10 } },
-          h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.85)" } }, lead ? lead + " 的好感 " + pct((relWithMe(g, lead) || {}).v) + "%" + (Number(chosen.d) ? "（" + (chosen.d > 0 ? "+" : "") + chosen.d + "）" : "") : ""),
+        ended ? h("div", { style: { display: "flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: 8, marginTop: 10 } },
+          h("span", { style: { flex: 1, minWidth: 120, fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.85)" } }, lead ? lead + " 的好感 " + pct((relWithMe(g, lead) || {}).v) + "%" + (Number(chosen.d) ? "（" + (chosen.d > 0 ? "+" : "") + chosen.d + "）" : "") : ""),
           si < all.length - 1 ? h("button", { "data-wk": "simscenenext", onClick: onNext, style: { padding: "8px 16px", borderRadius: 999, background: P.red, fontFamily: F_BODY, fontSize: fs(13), color: "#fff" } }, "下一场（" + (si + 2) + "/" + all.length + "）")
-          : h("button", { "data-wk": "simsceneback", onClick: onClose, style: { padding: "8px 16px", borderRadius: 999, background: "rgba(255,255,255,.92)", fontFamily: F_BODY, fontSize: fs(13), color: P.ink } }, "回到这一" + unitZh(g))) : null));
+          : h(React.Fragment, null, all.length > 1 && onJump ? h("button", { "data-wk": "simscenefirst", onClick: () => onJump(0), style: { padding: "8px 16px", borderRadius: 999, background: "rgba(255,255,255,.92)", fontFamily: F_BODY, fontSize: fs(13), color: P.ink } }, "从第一场重看") : null,
+            h("button", { "data-wk": "simsceneback", onClick: onClose, style: { padding: "8px 16px", borderRadius: 999, background: "rgba(255,255,255,.92)", fontFamily: F_BODY, fontSize: fs(13), color: P.ink } }, "回到这一" + unitZh(g)))) : null));
   }
 
   function Game({ g, props, userName, onBack }) {
     const [readSec, setReadSec] = useState(-1);
-    const [sheet, setSheet] = useState(""), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [sceneOpen, setSceneOpen] = useState(false), [whoOpen, setWhoOpen] = useState(""), [si, setSi] = useState(0);
-    const scs = scenesOf(g), sc0 = scs[curIdx(g)] || null, openScene = i => { setSi(i == null ? curIdx(g) : i); setSceneOpen(true); };
+    const [sheet, setSheet] = useState(""), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [sceneOpen, setSceneOpen] = useState(false), [whoOpen, setWhoOpen] = useState(""), [si, setSi] = useState(0), [fresh, setFresh] = useState(false);
+    const scs = scenesOf(g), sc0 = scs[curIdx(g)] || null, openScene = i => { setSi(i == null ? (scs.length && scs.every(x => x.chosen != null) ? 0 : curIdx(g)) : i); setFresh(i == null && scs.length > 0 && scs.every(x => x.chosen != null)); setSceneOpen(true); };
     const openThreads = (g.threads || []).filter(t => !t.done);
     const [plan, setPlan] = useState(() => Object.assign({ self: "", meet: [], give: "", stir: "", events: [] }, g.draft || {}));
     const setP = p => { const next = Object.assign({}, plan, p); setPlan(next); patchOne(g.id, () => ({ draft: next })); };
@@ -925,7 +926,7 @@
             h("button", { "data-wk": "simuibtn", "data-part": "regen", onClick: genUI, disabled: !!busy, style: { padding: "4px 9px", borderRadius: 999, background: "rgba(30,26,22,.55)", color: "#fff", fontFamily: F_BODY, fontSize: fs(10.5) } }, busy === "ui" ? "在写…" : "换一套"),
             h("button", { "data-wk": "simuibtn", "data-part": "back", onClick: onBack, style: { padding: "4px 9px", borderRadius: 999, background: "rgba(30,26,22,.55)", color: "#fff", fontFamily: F_BODY, fontSize: fs(10.5) } }, "退出")))
       : h(React.Fragment, null, hud, stage, footer), sheetEl,
-      sceneOpen && scs[si] ? h(SceneView, { key: si, g, props, userName, si, onNext: () => setSi(si + 1), onClose: () => setSceneOpen(false) }) : null);
+      sceneOpen && scs[si] ? h(SceneView, { key: si + (fresh ? "f" : ""), g, props, userName, si, fresh, onNext: () => setSi(si + 1), onJump: k => { setFresh(true); setSi(k); }, onClose: () => setSceneOpen(false) }) : null);
   }
 
   function Sim(props) {
