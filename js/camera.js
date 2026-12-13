@@ -5,6 +5,7 @@
 //   ⚠️预览和导出用同一份 FILTERS 字串：预览挂 CSS filter，导出挂 ctx.filter；不认 ctx.filter 的浏览器逐像素按同一串算。
 (function () {
   const h = React.createElement, useState = React.useState, useRef = React.useRef, useEffect = React.useEffect;
+  let camGenJob = null;   // 正在画的那一张（页外，离开相机再回来还认得）
   const FS = n => "calc(" + n + "px * var(--app-fs, 1))";
   const FILTERS = [
     { id: "none", zh: "原图", css: "" },
@@ -514,7 +515,7 @@
     // 画的那张当时写的画面也留着（群友 2026-11-28「希望能显示提示词，有些好看但忘了哪个提示词」）：x_camRollMeta[键] = { prompt }
     const rollMeta = () => { try { return (typeof loadJSON === "function" ? loadJSON("x_camRollMeta", {}) : {}) || {}; } catch (e) { return {}; } };
     const setRollMeta = fn => { try { if (typeof saveJSON === "function") saveJSON("x_camRollMeta", fn(rollMeta())); } catch (e) {} };
-    const toRoll = async (blob, desc, pids, prompt) => { try { if (typeof idbImgPut !== "function") return; const ps = (pids || []).filter(x => x && x !== "me"), ts = Date.now(), k = "img_camroll_" + ts.toString(36) + "_" + (desc === "画的" ? "g" : "s") + (ps.length ? "_" + ps.map(encodeURIComponent).join("~") : ""); await idbImgPut(k, blob); if (String(prompt || "").trim()) setRollMeta(m => Object.assign({}, m, { [k]: { prompt: String(prompt).trim() } })); setRoll(l => [{ imgKey: k, ts, desc, pids: ps }].concat(l)); return k; } catch (e) { return ""; } };
+    const toRoll = async (blob, desc, pids, prompt, quiet) => { try { if (typeof idbImgPut !== "function") return; const ps = (pids || []).filter(x => x && x !== "me"), ts = Date.now(), k = "img_camroll_" + ts.toString(36) + "_" + (desc === "画的" ? "g" : "s") + (ps.length ? "_" + ps.map(encodeURIComponent).join("~") : ""); await idbImgPut(k, blob); if (String(prompt || "").trim()) setRollMeta(m => Object.assign({}, m, { [k]: { prompt: String(prompt).trim() } })); if (!quiet) setRoll(l => [{ imgKey: k, ts, desc, pids: ps }].concat(l)); return k; } catch (e) { return ""; } };
     useEffect(() => { let live = true;
       (async () => { try { if (typeof idbAllKeys !== "function" || typeof idbImgOpen !== "function") return;
         const ks = (await idbAllKeys(idbImgOpen) || []).map(String).filter(k => k.indexOf("img_camroll_") === 0);
@@ -539,13 +540,22 @@
       if (m !== "live") { camRef.current && camRef.current.close(); }
       else if (!bg) camRef.current && camRef.current.open(cs.facing || "environment");
     };
+    // 画到一半离开相机（群友 2026-12-13「相机里拍合照，中途去别的地方的话，就没东西了」）：原来这张图挂在这一页身上，
+    //   人一走，图画好了也只是悄悄进了胶卷，回来的那一页既不知道还在画、也不会刷新胶卷。现在画的这一张记在页外（camGenJob），
+    //   存胶卷也在页外做；回到相机看到「还在画」，画好了直接摆出来
+    const showDone = (job, k) => { setShot({ url: URL.createObjectURL(job.blob), blob: job.blob, gen: true, pids: job.ids.filter(x => x !== "me"), prompt: job.scene, k: k || "" }); setLook(null);
+      if (k) setRoll(l => l.some(y => y.imgKey === k) ? l : [{ imgKey: k, ts: Date.now(), desc: "画的", pids: job.ids.filter(x => x && x !== "me") }].concat(l)); };
+    const watchJob = job => { setGenBusy(true);
+      job.p.then(k => { if (camGenJob === job) camGenJob = null; if (job.blob) showDone(job, k); else if (job.err) props.toast && props.toast("没画成：" + String(job.err).slice(0, 80)); })
+        .finally(() => setGenBusy(false)); };
+    useEffect(() => { if (camGenJob) watchJob(camGenJob); }, []);
     const runGen = async () => {
-      if (genBusy || !props.onGen) return;
+      if (genBusy || camGenJob || !props.onGen) return;
       if (!genIds.length) { props.toast && props.toast("先挑画面里有谁"); return; }
-      setGenBusy(true);
-      try { const blob = await props.onGen(genIds, genScene, genWho, { frame: genFrame, fits: fitsFor(genIds) }); setShot({ url: URL.createObjectURL(blob), blob, gen: true, pids: genIds.filter(x => x !== "me"), prompt: genScene }); setLook(null); toRoll(blob, "画的", genIds, genScene).then(k => k && setShot(s => s && s.blob === blob ? Object.assign({}, s, { k }) : s)); }
-      catch (e) { props.toast && props.toast("没画成：" + String(e && e.message || e).slice(0, 80)); }
-      finally { setGenBusy(false); }
+      const job = { ids: genIds.slice(), scene: genScene, blob: null, err: "" };
+      job.p = (async () => { try { job.blob = await props.onGen(genIds, genScene, genWho, { frame: genFrame, fits: fitsFor(genIds) }); return await toRoll(job.blob, "画的", genIds, genScene, true); }
+        catch (e) { job.err = String(e && e.message || e); return ""; } })();
+      camGenJob = job; watchJob(job);
     };
     // 画好的那张拿去实景那边：当背景，照样能贴人、上滤镜，再按快门
     const genToEdit = () => { if (!shot) return; if (bg) URL.revokeObjectURL(bg); setBg(URL.createObjectURL(shot.blob)); setShot(null); setMode("live"); };
