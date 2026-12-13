@@ -363,7 +363,7 @@
       + "【这几块都要在你这一页里做出来，用你同一套风格】（做成能切换的面板、抽屉或弹层，点了在页面里打开，不要跳走）：\n"
       + "· 对话：scenes 一场接一场，每场的 lines 一句一句点着往下看（像视觉小说，名字牌＋对话框），看完出 choices 做成按钮调 choose(选项序号, 第几场)；chosen 不为 null 时显示选了哪个、reply 和 effect，再接下一场。\n"
       + "· 伏笔：threads 里没了结的显眼地挂着（了结的划掉），pending 写成「下一段会发生」，caused 写成「因为你之前的选择」。\n"
-      + "· 行事簿：自己／送东西托人／往世界丢一件事三个输入框（改完调 plan，值从 data.plan 回填），每个人一个「找 TA」（调 meet），ideas 里的现成几样做成可点的小签（点了把那句填进去调 plan 或 meet），地点（places，点了调 place），抽事件牌按钮（draw）和已抽到的 drawn（标题和完整说明都看得清），以及过这一段的大按钮（go）。\n"
+      + "· 行事簿：自己／送东西托人／往世界丢一件事三个输入框（改完调 plan，值从 data.plan 回填），每个人一个「找 TA」（调 meet），ideas 里的现成几样做成可点的小签（点了把那句填进去调 plan 或 meet），地点（places，点了调 place；data.plan.self 里有「去某地」的那个地点画成选中的样子），找 TA（data.plan.meet 里有这个人的就画成已约的样子，按钮字换成「已约」，再点取消），抽事件牌按钮（draw）和已抽到的 drawn（标题和完整说明都看得清），以及过这一段的大按钮（go）。\n"
       + "· 日记：history 每段一页（gist、diary），加上几项数值和它们的 delta。\n"
       + "· 小报：history 里每段的 news，最新的在上面。\n"
       + "· 人物：每个人点开看详情（portrait 大图、role、affection、tags、goal、fear、status）。\n"
@@ -645,18 +645,20 @@
     useEffect(() => { if (g.wantUI && !g.ui && !g.uiTried && props.genUI) { patchOne(g.id, () => ({ uiTried: true })); genUI(); } }, []);
     const uiFail = msg => { patchOne(g.id, () => ({ uiMode: "builtin", uiErr: msg })); window.toast && toast("生成的界面没画出来，先用内置的：" + String(msg).slice(0, 40)); };
     const doRemember = () => { if (!props.remember || g.remembered || !window.confirm("给这一局里的每个人记一条记忆？")) return; Promise.resolve(props.remember(g)).then(n => { if (n) { patchOne(g.id, () => ({ remembered: Date.now() })); window.toast && toast("记好了"); } }).catch(e => window.toast && toast("没记成：" + String(e && e.message || e).slice(0, 40))); };
+    // 专属界面里点了排进去的事，界面自己不一定画出选中的样子（她 2026-12-13「点了看不出来有没有反应」）：这边统一冒一句
+    const say = t => { if (window.toast) toast(t); };
     const onAct = (k, a) => {
       if (k === "choose") { const r = applyChoice(g, Number(a[0]) || 0, a[1] == null ? null : Number(a[1])); if (r && window.toast) toast(r); return; }
       if (k === "plan") { const o = a[0] && typeof a[0] === "object" ? a[0] : {}; const pp = {}; ["self", "give", "stir"].forEach(f => { if (typeof o[f] === "string") pp[f] = o[f].slice(0, 400); }); setP(pp); return; }
-      if (k === "meet") { const name = S(a[0]), text = String(a[1] == null ? "" : a[1]).slice(0, 400); if (!(g.people || []).some(p => p.name === name)) return; setP({ meet: (plan.meet || []).filter(m => m.name !== name).concat(text || !meetOf(name) ? [{ name, text }] : []) }); return; }
-      if (k === "place") { const pl = S(a[0]); if (!pl) return; const has = S(plan.self).indexOf("去" + pl) >= 0; setP({ self: has ? S(plan.self).replace("去" + pl, "").replace(/^[，、\s]+|[，、\s]+$/g, "") : (S(plan.self) ? S(plan.self) + "，" : "") + "去" + pl }); return; }
+      if (k === "meet") { const name = S(a[0]), text = String(a[1] == null ? "" : a[1]).slice(0, 400); if (!(g.people || []).some(p => p.name === name)) return; const keep = text || !meetOf(name); setP({ meet: (plan.meet || []).filter(m => m.name !== name).concat(keep ? [{ name, text }] : []) }); say(keep ? "这一段去找" + name + (text ? "：" + text.slice(0, 24) : "") : "不找" + name + "了"); return; }
+      if (k === "place") { const pl = S(a[0]); if (!pl) return; const has = S(plan.self).indexOf("去" + pl) >= 0; setP({ self: has ? S(plan.self).replace("去" + pl, "").replace(/^[，、\s]+|[，、\s]+$/g, "") : (S(plan.self) ? S(plan.self) + "，" : "") + "去" + pl }); say(has ? "不去" + pl + "了" : "这一段去" + pl); return; }
       if (k === "draw") { draw(); return; }
       // 画图、存图、用东西、记进记忆（她 2026-12-13「为啥不能加一个让他们写这个的页面」：原来只在内置界面里有）
-      if (k === "drawWho") { const n = S(a[0]); if ((g.people || []).some(p => p.name === n)) drawOne({ name: n }, "w:" + n); return; }
-      if (k === "drawMe") { drawOne({ me: true }, "me"); return; }
-      if (k === "drawPlace") { const pl = S(a[0]) || S(sc0 && sc0.place); if (pl) drawOne({ place: pl }, "p:" + pl); return; }
+      if (k === "drawWho") { const n = S(a[0]); if ((g.people || []).some(p => p.name === n)) { if (!drawing) say("在画" + n + "的立绘，画好了会换上"); drawOne({ name: n }, "w:" + n); } return; }
+      if (k === "drawMe") { if (!drawing) say("在画你的立绘"); drawOne({ me: true }, "me"); return; }
+      if (k === "drawPlace") { const pl = S(a[0]) || S(sc0 && sc0.place); if (pl) { if (!drawing) say("在画" + pl); drawOne({ place: pl }, "p:" + pl); } return; }
       if (k === "saveImg") { const kind = S(a[0]), n = S(a[1]); saveImg(kind === "me" ? (g.portraits || {})[MEPIC] : kind === "place" ? (g.bgs || {})[n] : (g.portraits || {})[n]); return; }
-      if (k === "useItem") { const n = S(a[0]); if (!done && hasItem(g, n)) setP({ self: (S(plan.self) ? S(plan.self) + "，" : "") + "用上" + n }); return; }
+      if (k === "useItem") { const n = S(a[0]); if (!done && hasItem(g, n)) { setP({ self: (S(plan.self) ? S(plan.self) + "，" : "") + "用上" + n }); say("这一段用上" + n); } return; }
       if (k === "remember") { if (done && !g.remembered) doRemember(); return; }
       if (k === "seen") { const i = Number(a[0]); const x = (g.secrets || [])[i]; if (x && !x.seen && secretOpen(g, x)) patchOne(g.id, y => ({ secrets: (y.secrets || []).map((z, j) => j === i ? Object.assign({}, z, { seen: true }) : z) })); return; }
       if (k === "go") { if (!done && !atEnd) go(); return; }

@@ -167,3 +167,4 @@ console.log("sim del+narrate ok");
 { const a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8"); if (!/CameraKit\.regreen\(blob\)/.test(a)) throw new Error("立绘抠完再去一遍绿边"); console.log("sim regreen ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/const base = \{ position: "absolute", bottom: 0,/.test(s)) throw new Error("立绘贴底"); console.log("sim portrait bottom ok"); }
 { const a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8"); if (!/两边的肩膀、手臂和手都在画面里面/.test(a)) throw new Error("立绘不出画"); console.log("sim portrait frame ok"); }
+{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/say\(has \? "不去" \+ pl/.test(s) || !/按钮字换成「已约」/.test(s)) throw new Error("专属界面点了要有回应"); console.log("sim act toast ok"); }
