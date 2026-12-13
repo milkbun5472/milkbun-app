@@ -453,6 +453,28 @@
     return out;
   }
   // 「这一局怎么玩」（她 2026-12-13「3」）：照这一局开着的东西现编，开局第一次进来自动弹一次
+  // 一局排成一篇能读的（她 2026-12-13「6」）：开局、每一段的正文和她在那一段做的选择、结局，按顺序接起来
+  function storyText(g, userName) {
+    const u = userName || "我", out = ["《" + (g.title || "模拟器") + "》", ""];
+    if (S(g.world)) out.push("（" + S(g.world).slice(0, 120) + "）", "");
+    if (S(g.intro)) out.push(S(g.intro), "");
+    (g.segs || []).forEach(sg => {
+      out.push("—— " + whenLabel(g, sg.n) + " ——", "");
+      if (S(sg.story)) out.push(S(sg.story), "");
+      const picks = (g.choiceHist || []).filter(c => c.n === sg.n);
+      if (picks.length) out.push(picks.map(c => "（" + (c.who ? "对" + c.who + "，" : "") + u + "选了：" + S(c.text) + (c.ok === false ? "，没成" : "") + "）").join("\n"), "");
+    });
+    const e = g.end;
+    if (e) {
+      out.push("—— 终 ——", "");
+      if (e.route && e.route.name) out.push("结局 · " + e.route.name, "");
+      if (S(e.epilogue)) out.push(S(e.epilogue), "");
+      (e.endings || []).forEach(x => { if (S(x.name) && S(x.end)) out.push(S(x.name) + "：" + S(x.end)); });
+      if (S(e.me)) out.push(u + "：" + S(e.me));
+      if ((e.chronicle || []).length) out.push("", "年表", ...(e.chronicle || []).map(c => "· " + S(c.when) + "  " + S(c.line)));
+    }
+    return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
   function helpLines(g) {
     const L = [["每一段", "先在「行事」里排这一段要做的事：自己做什么、找谁、送东西或托人、往世界里丢一件事，还能抽事件牌。排好了点底下的大按钮过这一段。过完会有两三场对话，点「今日事件」看，看完做选择，选什么当场算。"],
       ["地图", "「地图」上红圈是你在哪。每一段能走 " + AP + " 步，走到相邻的地方算一步；带问号的地方藏着事，走到才碰上，没走到就错过。"]];
@@ -935,7 +957,7 @@
       if (k === "seen") { const i = Number(a[0]); const x = (g.secrets || [])[i]; if (x && !x.seen && secretOpen(g, x)) patchOne(g.id, y => ({ secrets: (y.secrets || []).map((z, j) => j === i ? Object.assign({}, z, { seen: true }) : z) })); return; }
       if (k === "go") { if (!done && !atEnd) go(); return; }
       if (k === "finish") { if (atEnd) finish(); return; }
-      if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (scs.length) openScene(); } else if (["plan", "diary", "news", "rel", "who", "map", "route", "saves", "secret", "bag", "shop", "level", "quest", "date", "week", "faction", "collect", "more", "help", "recap"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
+      if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (scs.length) openScene(); } else if (["plan", "diary", "news", "rel", "who", "map", "route", "saves", "secret", "bag", "shop", "level", "quest", "date", "week", "faction", "collect", "more", "help", "recap", "story"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
     };
     // 现成的几样：点一下填进框里（再点同一条就拿掉）；找人那几条点了直接加上那个人和那句话
     const ideaRow = (k, put) => { const list = ((g.ideas || {})[k] || []).slice(0, 3); if (!list.length) return null;
@@ -1167,6 +1189,16 @@
         !done ? mainBtn(g.date ? "改成这样约" : "约 " + (dd.name || "TA"), () => { if (!dd.name) return say("先挑约谁"); say(setDate(dd.name, dd.place, dd.idea)); }, false, "simdatego") : null,
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.6, marginTop: 10 } }, "一段约一个人。过这一段以后，下一段的第一场就写成这次约会，里面的选项照常算好感。")));
     }
+    else if (sheet === "story") { const txt = storyText(g, userName);
+      const copy = () => { try { navigator.clipboard.writeText(txt).then(() => say("复制好了"), () => say("没复制成")); } catch (e) { say("没复制成"); } };
+      const file = () => { try { const f = new File([txt], (g.title || "模拟器") + ".txt", { type: "text/plain" }); if (typeof saveFile === "function") saveFile(f); } catch (e) { say("没存成"); } };
+      sheetEl = sheetPage("整理成一篇", h("div", { "data-wk": "simstory" },
+        h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 } },
+          h("button", { "data-wk": "simstorybtn", "data-part": "copy", onClick: copy, style: { padding: "6px 14px", borderRadius: 999, background: P.ink, color: "#f5eddc", fontFamily: F_BODY, fontSize: fs(12.5) } }, "复制"),
+          h("button", { "data-wk": "simstorybtn", "data-part": "file", onClick: file, style: { padding: "6px 14px", borderRadius: 999, border: "1px solid " + P.line, color: P.sub, fontFamily: F_BODY, fontSize: fs(12.5) } }, "存成文件"),
+          props.toBiece ? h("button", { "data-wk": "simstorybtn", "data-part": "biece", disabled: !!g.bieceId, onClick: () => { const id = props.toBiece(g, txt); if (id) { patchOne(g.id, () => ({ bieceId: id })); say("放进别册了"); } }, style: { padding: "6px 14px", borderRadius: 999, border: "1px solid " + P.line, color: P.sub, fontFamily: F_BODY, fontSize: fs(12.5), opacity: g.bieceId ? .5 : 1 } }, g.bieceId ? "已经在别册里了" : "放进别册") : null),
+        h("div", { style: { whiteSpace: "pre-wrap", fontFamily: SERIF, fontSize: fs(14.5), color: P.ink, lineHeight: 1.85 } }, txt)));
+    }
     else if (sheet === "help") sheetEl = sheetPage("这一局怎么玩", h("div", { "data-wk": "simhelp" },
       helpLines(g).map(([k, t]) => h("div", { key: k, "data-wk": "simhelprow", style: { padding: "11px 14px", marginBottom: 8, borderRadius: 14, background: P.paper, border: "1px solid " + P.line } },
         h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, k), h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P.sub, lineHeight: 1.65, marginTop: 3 } }, t))),
@@ -1291,6 +1323,9 @@
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.gold } }, S(c.when)), h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.ink, lineHeight: 1.7 } }, S(c.line)))))) : null,
       h("button", { "data-wk": "simreplay", onClick: () => props.onReplay && props.onReplay(g), style: { display: "block", width: "100%", marginTop: 26, padding: "12px 0", borderRadius: 14, border: "1.5px dashed " + P.gold, fontFamily: SERIF, fontSize: fs(15), color: "#8a6a34", background: "rgba(251,247,238,.6)" } }, "同一个世界，再开一局"),
       // 进不进记忆由她定（她 2026-12-13「4 选择进不进记忆」）：点了才给这一局里每个人记一条，写明是一起玩过的一局，不当成真发生过
+      h("button", { "data-wk": "simtostory", onClick: () => setSheet("story"), className: "active:opacity-80", style: { display: "block", width: "100%", marginTop: 22, padding: "12px 14px", borderRadius: 14, background: P.paper, border: "1px solid " + P.line, textAlign: "left" } },
+        h("div", { style: { fontFamily: SERIF, fontSize: fs(14), color: P.ink } }, "整理成一篇"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, marginTop: 3, lineHeight: 1.55 } }, "把开局、每一段的经过和你做的选择、结局按顺序排成一篇，能复制、存成文件，或者放进别册。")),
       props.remember ? h("div", { "data-wk": "simremember", "data-on": g.remembered ? "1" : "0", style: { marginTop: 22, padding: "12px 14px", borderRadius: 14, background: P.paper, border: "1px solid " + P.line } },
         h("div", { style: { fontFamily: SERIF, fontSize: fs(14), color: P.ink } }, g.remembered ? "他们记得这一局了" : "让他们记得这一局"),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, marginTop: 3, lineHeight: 1.55 } }, g.remembered ? "已经给每个人记了一条，写的是你们一起玩过的一局，聊天里可能会提起。要撤回去记忆库里删。" : "给这一局里每个人记一条记忆：你们一起玩过这一局、走到了哪个结局、他在里面的结局。记了以后聊天里他可能会提起。不点就不记。"),
@@ -1386,5 +1421,5 @@
             manage ? h("button", { "data-wk": "simcarddel", onClick: () => delGame(x), style: { position: "absolute", right: 10, top: 18, zIndex: 2, padding: "6px 14px", borderRadius: 999, background: P.red, color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5), boxShadow: "0 4px 10px -6px rgba(0,0,0,.5)" } }, "删掉") : null); })));
   }
   window.SimApp = Sim;
-  window.SimKit = { schemaTurn, addXp, normQuests, sysOn, regionsOf, placesOf, parseItem, hasItem, applyItems, applyChoice, secretOpen, snapOf, withSnap, restoreSnap, routeProgress, bestRoute, uiInstruction, pickHtml, withBridge, load, save, patchOne, applyRels, applyStats, drawEvent, deadBy, openInstruction, turnInstruction, endInstruction, SCHEMA_OPEN, SCHEMA_TURN, SCHEMA_END };
+  window.SimKit = { storyText, schemaTurn, addXp, normQuests, sysOn, regionsOf, placesOf, parseItem, hasItem, applyItems, applyChoice, secretOpen, snapOf, withSnap, restoreSnap, routeProgress, bestRoute, uiInstruction, pickHtml, withBridge, load, save, patchOne, applyRels, applyStats, drawEvent, deadBy, openInstruction, turnInstruction, endInstruction, SCHEMA_OPEN, SCHEMA_TURN, SCHEMA_END };
 })();

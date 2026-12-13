@@ -42077,6 +42077,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           tags: ["模拟器", "一起玩"], charIds: [c.id], knownBy: [c.id], source: "manual" }); });
       return ppl.length;
     },
+    // 「整理成一篇」放进别册（她 2026-12-13「6」）：记成第一个角色执笔的一篇，跟别册写好的那种同一个样子（status done）
+    toBiece: (g, body) => {
+      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean), lead = ppl[0]; if (!lead) return "";
+      const id = "bc_sim_" + Date.now().toString(36), list = loadJSON("x_biece", []);
+      const st = { id, ts: Date.now(), writerId: lead.id, castIds: ppl.slice(1).map(c => c.id), withMe: true, prompt: "模拟器《" + String(g.title || "") + "》整理", setting: String(g.world || "").slice(0, 600), taP: 1, meP: 2, len: String(body).length, remember: false, styleIds: [], taste: {}, writerName: lead.name, writerIn: true,
+        status: "done", title: String(g.title || "模拟器").slice(0, 40), body: String(body), gist: String((g.end && g.end.route && g.end.route.name) || (g.end && g.end.epilogue) || "").slice(0, 80), plan: "", doneTs: Date.now(), fromSim: g.id };
+      saveJSON("x_biece", [st].concat(Array.isArray(list) ? list : []));
+      try { window.dispatchEvent(new CustomEvent("biece-changed")); } catch (e) {}
+      return id;
+    },
     saveImg: k => typeof saveImgOriginal === "function" ? saveImgOriginal(k, "模拟器_" + Date.now() + ".png") : Promise.resolve(false),
     toast: toast,
     onBack: () => setScreen("home")

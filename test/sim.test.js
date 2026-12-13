@@ -203,3 +203,8 @@ console.log("sim del+narrate ok");
   if (!(slim.length < full.length) || /questResults|\"xp\"|dateIdeas|incomeWhy/.test(slim) || !/questResults/.test(full)) throw new Error("没开的玩法不进格式");
   for (const re of [/const navMain = /, /const navMore = /, /function recapOf\(a, b\)/, /function helpLines\(g\)/, /setSheet\("recap"\)/, /helpSeen: true/]) if (!re.test(s)) throw new Error("整理：" + re);
   console.log("sim tidy ok"); }
+{ const K4 = window.SimKit, s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
+  const t = K4.storyText({ title: "青崖", unit: "年", world: "修仙", intro: "山门开了。", segs: [{ n: 1, story: "第一年的事。" }], choiceHist: [{ n: 1, who: "甲", text: "一起走" }], end: { route: { name: "同归" }, epilogue: "后来。", endings: [{ name: "甲", end: "成仙" }], me: "回家", chronicle: [{ when: "第一年", line: "入门" }] } }, "小U");
+  for (const w of ["《青崖》", "山门开了。", "第一年的事。", "对甲，小U选了：一起走", "结局 · 同归", "甲：成仙", "小U：回家", "· 第一年  入门"]) if (t.indexOf(w) < 0) throw new Error("整理成一篇少了 " + w);
+  if (!/toBiece: \(g, body\) =>/.test(a) || !/sheet === "story"/.test(s)) throw new Error("整理成一篇的按钮");
+  console.log("sim story ok"); }
