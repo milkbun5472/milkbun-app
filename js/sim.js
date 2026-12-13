@@ -386,19 +386,19 @@
       + "【写法】所有文字用 textContent 或自己转义后再放进页面，别直接拼 innerHTML 里的数据。脚本只写原生 JS，不要模块、不要框架。整页控制在三万五千字符以内。\n"
       + "【交出来】只交一整份 HTML（从 <!doctype html> 到 </html>），前后不要任何说明，不要用代码块包起来。";
   }
-  // 递进小窗的那份数据：只给界面要用的，图换成 data: 地址（隔离的小窗读不到这边的 blob 地址）
-  const _dataUrlCache = {};
+  // 递进小窗的那份数据：只给界面要用的。图递 Blob 过去（小窗那边自己开成地址）：
+  //   原来换成 data: 地址，每点一下就把几张图的整串 base64 再抄一遍递过去，手机上点了要卡好一会儿（她 2026-12-13「点了很卡点不动」）
+  const _picCache = {};
   async function asDataUrl(src) {
     if (!src) return "";
-    if (/^data:/.test(src)) return src;
-    if (_dataUrlCache[src]) return _dataUrlCache[src];
-    try { const b = await (await fetch(src)).blob(); const u = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result || "")); fr.onerror = () => r(""); fr.readAsDataURL(b); }); _dataUrlCache[src] = u; return u; } catch (e) { return ""; }
+    if (_picCache[src]) return _picCache[src];
+    try { const b = await (await fetch(src)).blob(); return (_picCache[src] = b); } catch (e) { return ""; }
   }
-  // 这一局里画好的图（存在 idb 的键）换成 data: 地址，按键记住，不每次重读
+  // 这一局里画好的图（存在 idb 的键），按键记住，不每次重读
   async function keyUrl(k) {
-    if (!k) return ""; if (_dataUrlCache[k]) return _dataUrlCache[k];
+    if (!k) return ""; if (_picCache[k]) return _picCache[k];
     if (typeof idbImgGet !== "function") return "";
-    try { const b = await idbImgGet(k); if (!b) return ""; const bu = URL.createObjectURL(b); const u = await asDataUrl(bu); delete _dataUrlCache[bu]; URL.revokeObjectURL(bu); return (_dataUrlCache[k] = u); } catch (e) { return ""; }
+    try { const b = await idbImgGet(k); return b ? (_picCache[k] = b) : ""; } catch (e) { return ""; }
   }
   async function uiData(g, props, plan, busy, err, userName, drawing) {
     const bgs = {}; for (const pl of Object.keys(g.bgs || {})) { const u = await keyUrl(g.bgs[pl]); if (u) bgs[pl] = u; }
@@ -430,7 +430,7 @@
   const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;var CSS=document.createElement('style');CSS.textContent='html,body{max-width:100%!important;overflow-x:hidden!important}*,*::before,*::after{box-sizing:border-box}img,svg,canvas,video{max-width:100%}';(document.head||document.documentElement).appendChild(CSS);var fixWide=function(){try{var vw=document.documentElement.clientWidth;var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];var r=e.getBoundingClientRect();if(r.right<=vw+2&&r.width<=vw+2)continue;var p=e.parentElement,inRow=false;while(p&&p!==document.body){var o=getComputedStyle(p).overflowX;if(o==='auto'||o==='scroll'){inRow=true;break}p=p.parentElement}if(inRow)continue;e.style.maxWidth='100%';e.style.minWidth='0';if(r.width>vw+2){e.style.width='auto'}e.style.overflowWrap='anywhere'}}catch(x){}};var fixRows=function(){try{var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length<2||e.scrollWidth<=e.clientWidth+4)continue;var cs=getComputedStyle(e);if(cs.overflowX==='auto'||cs.overflowX==='scroll')continue;if(cs.display.indexOf('flex')<0&&cs.display.indexOf('grid')<0&&cs.whiteSpace!=='nowrap')continue;e.style.overflowX='auto';e.style.webkitOverflowScrolling='touch';e.style.maxWidth='100%'}}catch(x){}};"
     + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish','seen','drawWho','drawMe','drawPlace','saveImg','useItem','remember'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
     + "window.addEventListener('error',function(e){P('error',[String(e.message||e)])});"
-    + "var typing=function(){var a=document.activeElement;return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)};var held=null;window.addEventListener('resize',function(e){if(typing())e.stopImmediatePropagation()},true);document.addEventListener('focusout',function(){setTimeout(function(){if(held&&!typing()){var d=held;held=null;draw(d)}},0)});window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;window.SIM.data=d.data;if(typing()){held=d;return}draw(d)});var draw=function(d){try{if(typeof window.render!=='function')throw new Error('没有 render(data)');window.render(d.data);fixWide();fixRows();if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}};"
+    + "var typing=function(){var a=document.activeElement;return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)};var held=null;window.addEventListener('resize',function(e){if(typing())e.stopImmediatePropagation()},true);document.addEventListener('focusout',function(){setTimeout(function(){if(held&&!typing()){var d=held;held=null;draw(d)}},0)});var urls=[],old=[];var pics=function(o){if(o instanceof Blob){var u=URL.createObjectURL(o);urls.push(u);return u}if(Array.isArray(o))return o.map(pics);if(o&&typeof o==='object'){var r={};for(var k in o)r[k]=pics(o[k]);return r}return o};window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;old=old.concat(urls);urls=[];d={__simData:1,data:pics(d.data)};window.SIM.data=d.data;if(typing()){held=d;return}draw(d)});var draw=function(d){try{if(typeof window.render!=='function')throw new Error('没有 render(data)');window.render(d.data);fixWide();fixRows();setTimeout(function(){var o=old;old=[];o.forEach(function(u){try{URL.revokeObjectURL(u)}catch(x){}})},3000);if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}};"
     + "P('ready')})();<\/script>";
   function pickHtml(raw) {
     let t = String(raw || "");
@@ -447,7 +447,8 @@
     // 监听只挂一次，动作一律走最新那一份（不然拿到的是第一次画时的 busy、plan）
     const actRef = React.useRef(onAct), failRef = React.useRef(onFail); actRef.current = onAct; failRef.current = onFail;
     const cur = React.useRef(null); cur.current = { g, plan, busy, err, drawing };
-    const push = async () => { const f = ref.current; if (!f || !f.contentWindow || !readyRef.current) return; const c = cur.current; try { f.contentWindow.postMessage({ __simData: 1, data: await uiData(c.g, props, c.plan, c.busy, c.err, userName, c.drawing) }, "*"); } catch (e) {} };
+    const shownIdx = React.useRef(null);
+    const push = async () => { const f = ref.current; if (!f || !f.contentWindow || !readyRef.current) return; const c = cur.current; shownIdx.current = curIdx(c.g); try { f.contentWindow.postMessage({ __simData: 1, data: await uiData(c.g, props, c.plan, c.busy, c.err, userName, c.drawing) }, "*"); } catch (e) {} };
     useEffect(() => {
       const on = e => {
         const f = ref.current; if (!f || e.source !== f.contentWindow) return;
@@ -455,7 +456,7 @@
         if (d.type === "ready") { readyRef.current = true; push(); }
         else if (d.type === "rendered") okRef.current = true;
         else if (d.type === "error") { if (!okRef.current) failRef.current(String((d.args || [])[0] || "界面出错了")); }
-        else if (d.type === "act") actRef.current(String((d.args || [])[0] || ""), (d.args || []).slice(1));
+        else if (d.type === "act") actRef.current(String((d.args || [])[0] || ""), (d.args || []).slice(1), shownIdx.current);
       };
       window.addEventListener("message", on);
       const tm = setTimeout(() => { if (!okRef.current) failRef.current("界面十几秒没画出来"); }, 15000);
@@ -654,8 +655,10 @@
     const doRemember = () => { if (!props.remember || g.remembered || !window.confirm("给这一局里的每个人记一条记忆？")) return; Promise.resolve(props.remember(g)).then(n => { if (n) { patchOne(g.id, () => ({ remembered: Date.now() })); window.toast && toast("记好了"); } }).catch(e => window.toast && toast("没记成：" + String(e && e.message || e).slice(0, 40))); };
     // 专属界面里点了排进去的事，界面自己不一定画出选中的样子（她 2026-12-13「点了看不出来有没有反应」）：这边统一冒一句
     const say = t => { if (window.toast) toast(t); };
-    const onAct = (k, a) => {
-      if (k === "choose") { const r = applyChoice(g, Number(a[0]) || 0, a[1] == null ? null : Number(a[1])); if (r && window.toast) toast(r); return; }
+    // 选项：没说第几场的，算界面眼下显示的那一场（不是「还没选的第一场」）——卡住时连点几下，原来会一场接一场全替她选掉
+    const lastChoose = React.useRef(0);
+    const onAct = (k, a, shown) => {
+      if (k === "choose") { if (Date.now() - lastChoose.current < 900) return; lastChoose.current = Date.now(); const r = applyChoice(g, Number(a[0]) || 0, a[1] != null ? Number(a[1]) : shown != null ? shown : null); if (r && window.toast) toast(r); return; }
       if (k === "plan") { const o = a[0] && typeof a[0] === "object" ? a[0] : {}; const pp = {}; ["self", "give", "stir"].forEach(f => { if (typeof o[f] === "string") pp[f] = o[f].slice(0, 400); }); setP(pp); return; }
       if (k === "meet") { const name = S(a[0]), text = String(a[1] == null ? "" : a[1]).slice(0, 400); if (!(g.people || []).some(p => p.name === name)) return; const keep = text || !meetOf(name); setP({ meet: (plan.meet || []).filter(m => m.name !== name).concat(keep ? [{ name, text }] : []) }); say(keep ? "这一段去找" + name + (text ? "：" + text.slice(0, 24) : "") : "不找" + name + "了"); return; }
       if (k === "place") { const pl = S(a[0]); if (!pl) return; const has = S(plan.self).indexOf("去" + pl) >= 0; setP({ self: has ? S(plan.self).replace("去" + pl, "").replace(/^[，、\s]+|[，、\s]+$/g, "") : (S(plan.self) ? S(plan.self) + "，" : "") + "去" + pl }); say(has ? "不去" + pl + "了" : "这一段去" + pl); return; }
