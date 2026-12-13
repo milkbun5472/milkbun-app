@@ -9714,32 +9714,46 @@ function CharPhotoAlbum({ characters, toast }) {
   const [urls, setUrls] = useState({}), [at, setAt] = useState(-1);
   // 多选删（她 2026-11-01「搞个多选」）：点「多选」后点格子是勾，底下一排「全选／删掉 N 张」
   const [pick, setPick] = useState(null);   // null＝没在多选；Set＝勾着的键
-  const delKeys = ks => (typeof requestAppConfirm === "function" ? requestAppConfirm : (a, b, go) => { if (window.confirm(a + "\n" + b)) go(); })(
+  const delKeys = ks => { const only = ks.filter(k => srcOf(k) === "chat"); if (!only.length) { toast && toast("相机和邮票的图到相机、邮票册里删"); return; } return delKeys0(only); };
+  const delKeys0 = ks => (typeof requestAppConfirm === "function" ? requestAppConfirm : (a, b, go) => { if (window.confirm(a + "\n" + b)) go(); })(
     "删掉这 " + ks.length + " 张照片？", "照片和聊天里发这张的那条消息会一起删掉，删了就没了。想留着先点开存到手机。",
     // 删一处、处处没（她 2026-11-02）：走 app 那一份 purgeImages——消息、照片库、像素一起
     async () => { if (window.__purgeImages) await window.__purgeImages(ks); else for (const k of ks) { try { await idbImgDel(k); await idbImgDel(k + "_raw").catch(() => {}); } catch (e) {} }
       const gone = new Set(ks); setKeys(x => (x || []).filter(k => !gone.has(k))); setPick(null); setAt(-1); toast && toast("删掉了 " + ks.length + " 张"); }, "删掉");
   useEffect(() => { let live = true; (typeof idbImgKeys === "function" ? idbImgKeys() : Promise.resolve([])).then(k => { if (live) setKeys(k.filter(x => !String(x).endsWith("_raw"))); }); return () => { live = false; }; }, []);
-  const mine = c => (keys || []).filter(k => k.indexOf("img_" + c.id + "_") === 0 || k.indexOf("img_pdiary_" + c.id + "_") === 0).reverse();
-  const people = (characters || []).filter(c => c && !c.npc).map(c => ({ c, n: mine(c).length })).filter(x => x.n);
+  // 相机拍的、邮票画的也收进来（群友 2026-12-13「邮票、照相馆生过的图可以堆放分类在一起看」；她「不占内存就行」）：
+  //   它们本来就在同一个本机图库里，这儿只认键、不另存一份。相机键尾写着画面里有谁（img_camroll_时间_g|s_人~人），邮票键里是卡号，卡上写着是谁的
+  const [src, setSrc] = useState("all");
+  const stampOwner = useMemo(() => { const m = {}; try { ((loadJSON("x_stamps", {}) || {}).cards || []).forEach(cd => { if (cd && cd.id && cd.charId) m[cd.id] = cd.charId; }); } catch (e) {} return m; }, [keys && keys.length]);
+  const srcOf = k => k.indexOf("img_camroll_") === 0 ? "cam" : k.indexOf("img_stamp_") === 0 ? "stamp" : "chat";
+  const camHas = (k, id) => { const r = k.slice(12), i = r.indexOf("_"), rest = i < 0 ? "" : r.slice(i + 1), j = rest.indexOf("_"); return j >= 0 && rest.slice(j + 1).split("~").some(x => { try { return decodeURIComponent(x) === id; } catch (e) { return x === id; } }); };
+  const stampHas = (k, id) => { const r = k.slice(10).replace(/^ex_/, ""); return Object.keys(stampOwner).some(cid => stampOwner[cid] === id && r.indexOf(cid + "_") === 0); };
+  const mineAll = c => (keys || []).filter(k => k.indexOf("img_" + c.id + "_") === 0 || k.indexOf("img_pdiary_" + c.id + "_") === 0
+    || (k.indexOf("img_camroll_") === 0 && camHas(k, c.id)) || (k.indexOf("img_stamp_") === 0 && stampHas(k, c.id))).reverse();
+  const mine = c => mineAll(c).filter(k => src === "all" || srcOf(k) === src);
+  const people = (characters || []).filter(c => c && !c.npc).map(c => ({ c, n: mineAll(c).length })).filter(x => x.n);
   const list = who ? mine(who).slice(0, shown) : [];
   useEffect(() => {
     let live = true; const made = [];
     (async () => { for (const k of list) { if (urls[k]) continue; const b = await idbImgGet(k).catch(() => null); if (!live) return; if (b && b.size) { const u = URL.createObjectURL(b); made.push(u); setUrls(x => Object.assign({}, x, { [k]: u })); } } })();
     return () => { live = false; };
-  }, [who && who.id, shown, keys && keys.length]);
+  }, [who && who.id, shown, keys && keys.length, src]);
   useEffect(() => () => { Object.values(urls).forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} }); }, []);
   const save = k => window.saveImgOriginal ? window.saveImgOriginal(k, (who && who.name) || "照片").then(ok => toast && toast(ok ? "已经存下来了" : "这张取不到原图")) : toast && toast("这台设备存不了图");
   return h("div", { "data-wk": "charphotos", style: { margin: "18px 0", border: "1px solid " + t.line, borderRadius: 12, padding: 14 } },
     h("div", { className: "flex items-center", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, gap: 8 } },
-      h("span", { className: "flex-1 min-w-0" }, who ? h("button", { onClick: () => { setWho(null); setShown(30); setAt(-1); setPick(null); }, style: { color: t.ink } }, "← " + who.name + " 拍的 · " + mine(who).length) : "TA 们拍的照片"),
+      h("span", { className: "flex-1 min-w-0" }, who ? h("button", { onClick: () => { setWho(null); setShown(30); setAt(-1); setPick(null); setSrc("all"); }, style: { color: t.ink } }, "← " + who.name + " 拍的 · " + mine(who).length) : "TA 们拍的照片"),
       who && list.length ? h("button", { "data-wk": "charphotopick", "data-on": pick ? "1" : "0", onClick: () => setPick(p => p ? null : new Set()), className: "active:opacity-60 shrink-0", style: { minHeight: 34, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: pick ? t.ink : t.sub } }, pick ? "完成" : "多选") : null),
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 6, lineHeight: 1.55 } }, "他们在单聊、群聊、线下发的照片和照片日记都在这儿，按人分开，新的在前。点开能左右划、存到手机。图只在这台手机上，换手机前先导出全部数据。"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 6, lineHeight: 1.55 } }, "他们在单聊、群聊、线下发的照片和照片日记，相机里拍到他的、邮票上画的他，都在这儿（相机和邮票的只是从那边借来看，不多占地方），按人分开，新的在前。点开能左右划、存到手机。图只在这台手机上，换手机前先导出全部数据。"),
     keys == null ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 10 } }, "在数……")
     : !who ? (people.length ? h("div", { style: { marginTop: 10 } }, people.map(({ c, n }) => h("button", { key: c.id, "data-wk": "charphotowho", onClick: () => setWho(c), className: "w-full flex items-center justify-between active:opacity-70",
         style: { minHeight: 44, borderTop: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, h("span", { className: "truncate" }, c.name), h("span", { style: { fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, n + " 张 ›"))))
       : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 10 } }, "还没有谁拍过照片。"))
     : h(React.Fragment, null,
+      (() => { const all = mineAll(who), n = x => all.filter(k => x === "all" || srcOf(k) === x).length;
+        const tabs = [["all", "全部"], ["chat", "聊天"], ["cam", "相机"], ["stamp", "邮票"]].filter(([x]) => x === "all" || n(x));
+        return tabs.length > 2 ? h("div", { "data-wk": "charphotosrc", className: "flex flex-wrap", style: { gap: 6, marginTop: 12 } }, tabs.map(([x, zh]) => h("button", { key: x, "data-on": src === x ? "1" : "0", onClick: () => { setSrc(x); setShown(30); setAt(-1); setPick(null); }, className: "active:opacity-70",
+          style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + (src === x ? t.ink : t.line), background: src === x ? t.ink : "transparent", color: src === x ? t.bg : t.sub, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, zh + " " + n(x)))) : null; })(),
       h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 6, marginTop: 12 } },
         list.map((k, i) => h("button", { key: k, "data-wk": "charphoto", "data-on": pick && pick.has(k) ? "1" : "0", onClick: () => pick ? setPick(p => { const n = new Set(p); n.has(k) ? n.delete(k) : n.add(k); return n; }) : setAt(i), style: { position: "relative", aspectRatio: "1", borderRadius: 8, overflow: "hidden", background: t.line, outline: pick && pick.has(k) ? "3px solid #c25a4a" : "none", outlineOffset: -3 } },
           urls[k] ? h("img", { src: urls[k], alt: "", style: { width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: pick && !pick.has(k) ? .75 : 1 } }) : null,
@@ -9748,7 +9762,7 @@ function CharPhotoAlbum({ characters, toast }) {
       at >= 0 && typeof ImageViewer === "function" ? h(ImageViewer, { onClose: () => setAt(-1), at: at, items: list.map(k => ({ src: urls[k] || "", key: k })),
         actions: item => [{ label: "⬇ 保存到手机（原图）", wk: "charphotosave", onClick: () => save(item.key) },
           // 彻底删掉这一张（群里 2026-11-01「TA 们拍的照片可以彻底删掉吗」）：图库里那张（连原图）一起删，聊天里那条消息还在、图那块会空着
-          { label: "删掉这张", wk: "charphotodel", onClick: () => delKeys([item.key]) }] }) : null,
+          srcOf(item.key) === "chat" ? { label: "删掉这张", wk: "charphotodel", onClick: () => delKeys([item.key]) } : null].filter(Boolean) }) : null,
       pick ? h("div", { "data-wk": "charphotopickbar", className: "flex items-center", style: { gap: 10, marginTop: 12 } },
         h("button", { onClick: () => setPick(p => p && p.size === list.length ? new Set() : new Set(list)), className: "active:opacity-60", style: { minHeight: 40, padding: "0 12px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub } }, pick.size === list.length && list.length ? "全不选" : "全选"),
         h("div", { className: "flex-1" }),
