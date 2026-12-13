@@ -41992,6 +41992,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     characters: liveChars,
     userName: userName(profile),
     meAvatar: profile && profile.avatarImage ? (typeof resolveImg === "function" ? resolveImg(profile.avatarImage) : profile.avatarImage) : "",
+    // 这一局挑了面具就用那张；没挑照旧
+    masks: (masks || []).filter(m => m && m.id).map(m => ({ id: m.id, name: userName(m) || "我", avatar: m.avatarImage ? (typeof resolveImg === "function" ? resolveImg(m.avatarImage) : m.avatarImage) : "" })),
     gen: (kind, g, instruction, schemaHint) => {
       const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
       const lead = ppl[0]; if (!lead) return Promise.reject(new Error("这一局里的人找不到了"));
@@ -42000,12 +42002,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const pick = lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 20));
         const lt = String(memories[c.id] || "").trim();
         // 带最近聊天（她 2026-12-13「搞开关吧」，开局时选）：只拿来认这两天你们之间的气氛和口吻
-        const tail = g.withChat ? (chatsRef.current[c.id] || []).filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m)).slice(-16).map(m => (m.role === "user" ? userName(profile) : c.name) + "：" + String(m.content).slice(0, 200)).join("\n") : "";
+        const tail = g.withChat ? (chatsRef.current[c.id] || []).filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m)).slice(-16).map(m => (m.role === "user" ? userName((g.maskId ? meOf("mk:" + g.maskId) : profile)) : c.name) + "：" + String(m.content).slice(0, 200)).join("\n") : "";
         return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
-          + (tail ? "\n最近和" + userName(profile) + "的聊天（这一局之外的现实里；只用来认你们这两天的关系、气氛和说话的口吻，里面的事是另一个世界的，不搬进这一局）：\n" + tail : "");
+          + (tail ? "\n最近和" + userName((g.maskId ? meOf("mk:" + g.maskId) : profile)) + "的聊天（这一局之外的现实里；只用来认你们这两天的关系、气氛和说话的口吻，里面的事是另一个世界的，不搬进这一局）：\n" + tail : "");
       }).join("\n\n");
-      const ins = instruction({ userName: userName(profile), castNames: ppl.map(c => c.name) });
-      return runProbe(offlineApiFor(lead.id) || apiFor(lead.id), { ...ctxFor(lead, { loreScope: "creative", loreText: String(g.world || "").slice(0, 3000) }), recentChat: "" },
+      const ins = instruction({ userName: userName((g.maskId ? meOf("mk:" + g.maskId) : profile)), castNames: ppl.map(c => c.name) });
+      return runProbe(offlineApiFor(lead.id) || apiFor(lead.id), { ...ctxFor(lead, { loreScope: "creative", loreText: String(g.world || "").slice(0, 3000) }), recentChat: "", ...(g.maskId ? { profile: meOf("mk:" + g.maskId) } : {}) },
         { narrate: true, prose: true, story: true, noBi: true, tag: "sim", logLabel: "模拟器·" + (kind === "open" ? "开局" : kind === "end" ? "收尾" : "一段"), schemaHint,
           instruction: "【这一局里的人】（照他们本人的人设，落进这个世界）\n" + castLines + "\n\n" + ins });
     },
@@ -42014,7 +42016,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const lead = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)[0];
       const api = lead ? (offlineApiFor(lead.id) || apiFor(lead.id)) : null;
       if (!api) return Promise.reject(new Error("这一局里的人找不到了"));
-      return callAI(api, "你是一个手机游戏的前端设计师，照要求交出一整份能直接运行的 HTML。", [{ role: "user", content: instruction({ userName: userName(profile) }) }], { ...LONG_WRITE, logLabel: "模拟器·界面", tag: "sim" });
+      return callAI(api, "你是一个手机游戏的前端设计师，照要求交出一整份能直接运行的 HTML。", [{ role: "user", content: instruction({ userName: userName((g.maskId ? meOf("mk:" + g.maskId) : profile)) }) }], { ...LONG_WRITE, logLabel: "模拟器·界面", tag: "sim" });
     },
     // 「画这一幕」：只画场景、不画人（立绘叠在上面），走主用的生图站
     // 「画这一幕／画这里／画立绘」（她 2026-12-13「加一个画他们立绘和场景的按钮然后事件时候用那个 然后也可以存图」）：
@@ -42027,7 +42029,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const GREEN = "背景是一整片均匀的纯绿色（#00FF00），像摄影棚的绿幕：没有地面、墙、影子、道具和其他人，也没有渐变；人完整地站在画面正中间，从头顶画到大腿，头顶、两边的肩膀、手臂和手都在画面里面、不碰到画面边缘，四周都留出一圈绿色（抠出来要能整个人放进别的场景里）。人身上不要穿绿色，不要文字。";
       let prompt, refs = null;
       if (o.me) {
-        const lead0 = (g.charIds || [])[0], me = photoMe(userName(profile), lead0);
+        const lead0 = (g.charIds || [])[0], me = photoMe(userName((g.maskId ? meOf("mk:" + g.maskId) : profile)), g.maskId ? "mk:" + g.maskId : lead0);
         prompt = "一张视觉小说里的女主角立绘，竖版，画到大腿的站姿，人物正对或微侧着看向前方，表情自然，手自然地放着。" + artLine + "她在这个世界里是" + String((g.me && g.me.role) || "主角") + "。"
           + (String(me.appearance || "").trim() ? "外貌：" + String(me.appearance).trim().slice(0, 600) + "。" : "")
           + "穿着贴合这个世界和她身份的衣服。这个世界：" + String(g.world || "").slice(0, 300) + "。" + GREEN;
@@ -42054,7 +42056,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     },
     // 一局玩完，她点了「记进记忆」才写：每人一条，写明是一起玩的一局模拟器，不是真发生过的事
     remember: g => {
-      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean), e = g.end || {}, u = userName(profile);
+      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean), e = g.end || {}, u = userName((g.maskId ? meOf("mk:" + g.maskId) : profile));
       ppl.forEach(c => { const mine = (e.endings || []).find(x => x && String(x.name || "") === c.name);
         addMemEntry({ text: "和" + u + "一起玩过一局模拟器《" + String(g.title || "") + "》（一个虚构的世界：" + String(g.world || "").slice(0, 80) + "）。" + u + "在里面是" + String((g.me && g.me.role) || "主角") + "，我在里面是" + String(((g.people || []).find(p => p.name === c.name) || {}).role || "其中一个人") + "。"
           + (e.route && e.route.name ? "最后走到了「" + e.route.name + "」。" : "") + (mine && mine.end ? "我在那个世界的结局：" + String(mine.end).slice(0, 160) + "。" : "") + (e.me ? u + "的结局：" + String(e.me).slice(0, 120) + "。" : ""),

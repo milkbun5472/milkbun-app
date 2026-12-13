@@ -236,7 +236,7 @@
 
   function NewGame({ chars, onStart, busy, props, preset }) {
     const pr = preset || {};
-    const [ids, setIds] = useState(() => (pr.ids || []).filter(id => chars.some(c => c.id === id))), [world, setWorld] = useState(pr.world || ""), [unit, setUnit] = useState(pr.unit || "年"), [turns, setTurns] = useState(pr.maxTurns || 16), [wantUI, setWantUI] = useState(false), [withChat, setWithChat] = useState(!!pr.withChat), [useLegend, setUseLegend] = useState(!!pr.legend);
+    const [ids, setIds] = useState(() => (pr.ids || []).filter(id => chars.some(c => c.id === id))), [world, setWorld] = useState(pr.world || ""), [unit, setUnit] = useState(pr.unit || "年"), [turns, setTurns] = useState(pr.maxTurns || 16), [wantUI, setWantUI] = useState(false), [withChat, setWithChat] = useState(!!pr.withChat), [maskId, setMaskId] = useState(pr.maskId || ""), [useLegend, setUseLegend] = useState(!!pr.legend);
     const tog = id => setIds(l => l.indexOf(id) >= 0 ? l.filter(x => x !== id) : l.concat([id]));
     const GENRES = ["都市恋爱", "同居日常", "合租室友", "青梅竹马", "校园", "职场", "娱乐圈", "小镇生活", "经营一家店", "修仙", "宫斗", "江湖", "民国", "末世求生", "西幻"];
     const UNIT_SUB = { 年: "适合过完一生、看谁走到最后", 季: "适合一两年里的起落", 月: "适合一段很紧的日子" };
@@ -249,6 +249,12 @@
         return h("button", { key: c.id, "data-wk": "simwho", "data-on": on ? "1" : "0", onClick: () => tog(c.id), className: "active:opacity-70", style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "10px 4px 8px", borderRadius: 14, background: on ? "#efe3cd" : "transparent", border: "1px solid " + (on ? P.gold : "transparent") } },
           h(Face, { src: c.avatarImage ? (typeof resolveImg === "function" ? resolveImg(c.avatarImage) : c.avatarImage) : "", name: c.name, size: 46, ring: on ? P.red : null }),
           h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: on ? P.ink : P.sub, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, c.remark || c.name)); })),
+      // 你在这个世界用哪张面具（她 2026-12-13）：不挑就照旧跟着第一个角色认的那张
+      (props.masks || []).length ? h("div", { "data-wk": "simmask", style: { marginTop: 14 } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, marginBottom: 8 } }, "你是谁"),
+        h("div", { className: "flex flex-wrap gap-2" },
+          [{ id: "", name: "跟着第一个人认的面具" }].concat(props.masks).map(m => h("button", { key: m.id || "auto", "data-wk": "simmaskpick", "data-on": maskId === m.id ? "1" : "0", onClick: () => setMaskId(m.id), className: "active:opacity-70", style: { display: "flex", alignItems: "center", gap: 6, padding: m.id ? "3px 12px 3px 3px" : "6px 12px", borderRadius: 999, background: maskId === m.id ? "#efe3cd" : P.paper, border: "1px solid " + (maskId === m.id ? P.red : P.line), fontFamily: F_BODY, fontSize: fs(12), color: maskId === m.id ? P.ink : P.sub } },
+            m.id ? h(Face, { src: m.avatar || "", name: m.name, size: 24 }) : null, m.name)))) : null,
       sectionHead("二", "什么世界", "一句也行，几千字的设定也行。点下面的词先垫一个，再往后补。"),
       h("div", { className: "flex flex-wrap gap-2", style: { marginBottom: 10 } }, GENRES.map(x => pill(false, x, () => setWorld(w => S(w) ? w + "，" + x : x), "simgenre", x))),
       field(world, setWorld, "这个世界是什么样，你们在里面过什么日子", 5, "simworld", true),
@@ -272,7 +278,7 @@
         h("span", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(14.5), color: P.ink } }, "带上最近的聊天"),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 3, lineHeight: 1.55 } }, "每个人和你最近十几句聊天一起带进去，只用来认你们这两天的气氛和口吻，聊过的事不会搬进这个世界。不开就只带人设和记忆。")),
         h("span", { style: { width: 42, height: 24, borderRadius: 999, background: withChat ? P.red : "rgba(43,38,32,.18)", position: "relative", flexShrink: 0, transition: "background .2s" } }, h("span", { style: { position: "absolute", top: 3, left: withChat ? 21 : 3, width: 18, height: 18, borderRadius: 999, background: "#fff", transition: "left .2s" } }))),
-      mainBtn(busy ? "在铺开这个世界" : "开 局", () => { if (!ids.length) return window.toast && toast("先挑谁在里面"); if (!S(world)) return window.toast && toast("先写这是什么世界"); onStart({ ids, world: S(world), unit, maxTurns: clampTurns(turns), wantUI, withChat, legend: pr.legend && useLegend ? pr.legend : null }); }, !!busy, "simgo", "open", busy),
+      mainBtn(busy ? "在铺开这个世界" : "开 局", () => { if (!ids.length) return window.toast && toast("先挑谁在里面"); if (!S(world)) return window.toast && toast("先写这是什么世界"); onStart({ ids, world: S(world), unit, maxTurns: clampTurns(turns), wantUI, withChat, maskId, legend: pr.legend && useLegend ? pr.legend : null }); }, !!busy, "simgo", "open", busy),
       busy ? h("div", { style: { marginTop: 8, textAlign: "center", fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog } }, "身份、数值、每个人的心事、三十来张事件牌一起备，要一两分钟") : null);
   }
 
@@ -927,14 +933,14 @@
     // 在架子上删一局（她 2026-12-13「再搞个删除一局」）：右上「管理」，每局右边出一个「删掉」，先问一次
     const delGame = x => { const ok = () => { save(load().filter(y => y.id !== x.id)); }; if (typeof requestAppConfirm === "function") requestAppConfirm("删掉《" + (x.title || "这一局") + "》？", "这一局的经过、对话、存档点都会删掉，删了找不回来；结局图鉴里收过的那张留着。", ok, "删掉"); else ok(); };
     // 同一个世界再开一局（她 2026-12-13 可玩性第九样）：世界那句、人照旧填好（都能改），上一局怎么收的当成这个世界流传的旧事
-    const replay = g => { setPreset({ world: g.world, ids: g.charIds || [], unit: g.unit, maxTurns: g.maxTurns, withChat: !!g.withChat, legend: { title: g.title || "", route: g.end && g.end.route ? g.end.route.name : "", epilogue: S(g.end && g.end.epilogue).slice(0, 300), me: S(g.end && g.end.me).slice(0, 120), endings: ((g.end && g.end.endings) || []).map(e => S(e.name) + "：" + S(e.end)).join("；").slice(0, 300) } }); setOpenId(""); setView("new"); };
+    const replay = g => { setPreset({ world: g.world, ids: g.charIds || [], unit: g.unit, maxTurns: g.maxTurns, withChat: !!g.withChat, maskId: g.maskId || "", legend: { title: g.title || "", route: g.end && g.end.route ? g.end.route.name : "", epilogue: S(g.end && g.end.epilogue).slice(0, 300), me: S(g.end && g.end.me).slice(0, 120), endings: ((g.end && g.end.endings) || []).map(e => S(e.name) + "：" + S(e.end)).join("；").slice(0, 300) } }); setOpenId(""); setView("new"); };
     useEffect(() => { const f = () => setList(load()); window.addEventListener("sim-changed", f); return () => window.removeEventListener("sim-changed", f); }, []);
     const chars = (props.characters || []).filter(c => c && !c.npc);
     const userName = props.userName || "我";
     const back = () => { if (view !== "shelf") { setView("shelf"); setOpenId(""); } else props.onBack && props.onBack(); };
     const start = async cfg => {
       if (busy) return; setBusy(true);
-      const g0 = { id: uid(), ts: Date.now(), world: cfg.world, unit: cfg.unit, maxTurns: cfg.maxTurns, charIds: cfg.ids, turn: 0, segs: [], used: [], wantUI: !!cfg.wantUI, withChat: !!cfg.withChat, legend: cfg.legend || null };
+      const g0 = { id: uid(), ts: Date.now(), world: cfg.world, unit: cfg.unit, maxTurns: cfg.maxTurns, charIds: cfg.ids, turn: 0, segs: [], used: [], wantUI: !!cfg.wantUI, withChat: !!cfg.withChat, maskId: cfg.maskId || "", legend: cfg.legend || null };
       try {
         const d = await props.gen("open", g0, ctx => openInstruction(g0, ctx), SCHEMA_OPEN);
         if (!d || !Array.isArray(d.people)) throw new Error("这个世界没搭起来，再点一次试试");
@@ -950,7 +956,9 @@
       finally { setBusy(false); }
     };
     const g = openId ? list.find(x => x.id === openId) : null;
-    if (view === "game" && g) return h(Game, { key: g.id, g, props: Object.assign({}, props, { onReplay: replay }), userName, onBack: back });
+    // 这一局挑了面具的：名字、头像都换成那张面具的
+    const mk = g && g.maskId ? (props.masks || []).find(m => m.id === g.maskId) : null;
+    if (view === "game" && g) return h(Game, { key: g.id, g, props: Object.assign({}, props, { onReplay: replay }, mk ? { meAvatar: mk.avatar || "", userName: mk.name } : {}), userName: mk ? mk.name : userName, onBack: back });
     if (view === "new") return h("div", { "data-wk": "simpage", "data-part": "new", className: "h-full flex flex-col", style: pageStyle }, STYLE_TAG,
       h(Head, { zh: preset ? "同一个世界，再开一局" : "新开一局", onBack: () => { setPreset(null); back(); }, bg: "transparent", ink: P.ink }), h(NewGame, { key: preset ? "re" : "new", chars, onStart: start, busy, props, preset }));
     return h("div", { "data-wk": "simpage", "data-part": "shelf", className: "h-full flex flex-col", style: pageStyle }, STYLE_TAG,
