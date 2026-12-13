@@ -479,7 +479,7 @@
     const plant = S(ok ? c.plant : c.failPlant), trig = ok ? S(c.trigger) : "", n = (g.turn || 0) || 1;
     const gain = ok ? (Array.isArray(c.gain) ? c.gain : []).map(parseItem).filter(Boolean) : [], lose = ok ? (Array.isArray(c.lose) ? c.lose : []).map(S).filter(Boolean) : [];
     const dd = ok ? Number(c.d) || 0 : Number(c.failD) || 0;
-    const relD = (lead ? [{ a: ME, b: lead, d: dd, note: S(c.text).slice(0, 18) }] : []).concat((Array.isArray(c.rels) ? c.rels : []).map(r => ({ a: meName(S(r.a)), b: meName(S(r.b)), d: Number(r.d) || 0 })));
+    const relD = (lead ? [{ a: ME, b: lead, d: dd }] : []).concat((Array.isArray(c.rels) ? c.rels : []).map(r => ({ a: meName(S(r.a)), b: meName(S(r.b)), d: Number(r.d) || 0 })));
     const statD = ok && Array.isArray(c.stats) ? c.stats : [];
     patchOne(g.id, x => { const sl = scenesOf(x).map((y, i) => i === idx ? Object.assign({}, y, { chosen: k, roll: roll || null, ok }) : y);
       return { scenes: sl, scene: null, rels: applyRels(x.rels, relD), stats: applyStats(x.stats, statD), items: applyItems(x.items, gain, lose, n),
