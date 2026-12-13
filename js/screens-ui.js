@@ -280,7 +280,6 @@ function CastForm({
   onDelete,
   onDemote,
   onGenAvatar,
-  onGenYoung,
   onApplyRef
 }) {
   const t = useTheme();
@@ -307,8 +306,6 @@ function CastForm({
   const [photoStyle, setPhotoStyle] = useState(initial && initial.photoStyle || "realistic");
   // 小时候（群友 2026-12-13「char 小的时候的照片也可以放提示词和生图」）：画小时候那几张照这一段和这张，不再从长大后的样子猜
   const [youngLook, setYoungLook] = useState(initial && initial.youngLook || "");
-  const [youngRef, setYoungRef] = useState(initial && initial.youngRef || null);
-  const [youngBusy, setYoungBusy] = useState(false);
   const [birthday, setBirthday] = useState(initial && initial.birthday || "");
   // 年龄和生日分开（v63.65）：留空＝跟着生日走；填了＝钉死，不再自动加一
   const [ageInput, setAgeInput] = useState(initial && initial.age != null ? String(initial.age) : "");
@@ -342,7 +339,6 @@ function CastForm({
       refPhoto: refPhoto,
       refExtras: (refExtras || []).filter(Boolean).slice(0, 2),
       youngLook: youngLook.trim(),
-      youngRef: youngRef || null,
       photoStyle: photoStyle,
       birthday: birthday.trim(),
       age: ageInput.trim(),
@@ -449,16 +445,9 @@ function CastForm({
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 9, marginBottom: 4 } }, "随身不摘的东西"),
     h(LineArea, { value: photoAccessories, onChange: e => setPhotoAccessories(e.target.value), rows: 2, placeholder: "眼镜、耳钉、戒指等固定配件" }),
     h("div", { "data-wk": "youngbox", style: { marginTop: 14, paddingTop: 12, borderTop: "1px dashed " + t.line } },
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "小时候"),
-      h("div", { className: "flex items-center gap-3 mb-2" },
-        h(AvatarPicker, { character: { name: "小时候", avatarImage: youngRef, color }, size: 56, radius: 12, imageMaxDim: 1024, imageQuality: 0.94, onPick: setYoungRef, onClear: () => setYoungRef(null) }),
-        h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5 } }, "放一张 TA 小时候的照片，画小时候、上学那会儿的照片就照这张认脸；没有就照下面这段画，也可以先照这段生一张。")),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginBottom: 4 } }, "小时候"),
       h(LineArea, { value: youngLook, onChange: e => setYoungLook(e.target.value), rows: 3, placeholder: "小时候长什么样：脸型、发型、常穿的、神气……" }),
-      onGenYoung ? h("button", { "data-wk": "younggen", type: "button", disabled: youngBusy, onClick: async () => {
-        if (!youngLook.trim() && !refPhoto && !appearance.trim()) { toast && toast("先写几句小时候的样子，或者先传一张参考照"); return; }
-        setYoungBusy(true);
-        try { const url = await onGenYoung({ name, appearance, youngLook, photoStyle, refPhoto }); if (url) setYoungRef(url); } finally { setYoungBusy(false); }
-      }, className: "active:opacity-70", style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line, borderRadius: 999, padding: "6px 14px", opacity: youngBusy ? 0.5 : 1 } }, youngBusy ? "在画……" : (youngRef ? "照这段再生一张" : "照这段生一张小时候的")) : null));
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 6 } }, "画 TA 小时候、上学那会儿的照片时照这段画，脸还是从参考照认。不写就从长大后的样子推。")));
   // 预置那排只是 MiniMax 的 ID；换了别家就只留手填框，免得点了一个那家不认的
   const ttsProv = typeof loadTtsApi === "function" ? loadTtsApi().provider : "minimax";
   const voiceFields = h("div", null,

@@ -306,7 +306,7 @@
         try {
           const value = JSON.parse(dump[key] || (key === "x_characters" ? "[]" : "{}")), list = Array.isArray(value) ? value : [value];
           for (const row of list) if (row && typeof idbVaultGet === "function" && typeof blobToDataUrl === "function") {
-            for (const field of ["avatarImage", "refPhoto", "youngRef"]) {
+            for (const field of ["avatarImage", "refPhoto"]) {
               const ref = row[field];
               if (typeof ref !== "string" || ref.indexOf("iv_") !== 0) continue;
               const blob = await idbVaultGet(ref); if (blob) row[field] = await blobToDataUrl(blob);
@@ -464,7 +464,7 @@
             const rows = Array.isArray(parsed) ? parsed : [parsed];
             for (const row of rows) {
               if (!row || typeof row !== "object") continue;
-              for (const f of ["avatarImage", "refPhoto", "youngRef"]) {
+              for (const f of ["avatarImage", "refPhoto"]) {
                 if (typeof row[f] === "string" && row[f].indexOf("data:") === 0) {
                   try { row[f] = await imgToVault(row[f]); } catch (e) { row[f] = ""; }
                 }

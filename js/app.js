@@ -633,8 +633,6 @@ function App() {
   const [characters, setCharacters] = useState([]);
   const charactersRef = useRef([]);
   charactersRef.current = characters; // 顶上那条消息提醒在异步回调里认人，闭包拿不到最新的 characters
-  // 小时候那张认脸照登记给出图那头（engine.js youngRefSwap）
-  if (typeof YOUNG_REF_MAP === "object") { for (const k of Object.keys(YOUNG_REF_MAP)) delete YOUNG_REF_MAP[k]; (characters || []).forEach(c => { if (c && c.refPhoto && c.youngRef && typeof c.refPhoto === "string") YOUNG_REF_MAP[c.refPhoto] = c.youngRef; }); }
   const [groups, setGroups] = useState([]);
   // 顶上那一摞消息提醒（她 2026-09-11）。只是提示，不落盘——错过了看红点就行。
   const [banners, setBanners] = useState([]);
@@ -2618,7 +2616,7 @@ function App() {
         //   迁图要一张张等，等的这段时间里新建、改动的人会被那份旧名单盖掉
         const chars = loadJSON("x_characters", []);
         const moved = {};
-        for (const ch of chars) { if (!ch || !ch.id) continue; for (const f of ["avatarImage", "refPhoto", "youngRef"]) { if (isB64(ch[f])) { (moved[ch.id] = moved[ch.id] || {})[f] = await imgToVault(ch[f]); } } }
+        for (const ch of chars) { if (!ch || !ch.id) continue; for (const f of ["avatarImage", "refPhoto"]) { if (isB64(ch[f])) { (moved[ch.id] = moved[ch.id] || {})[f] = await imgToVault(ch[f]); } } }
         for (const ch of chars) { if (!ch || !ch.id || !Array.isArray(ch.refExtras) || !ch.refExtras.some(isB64)) continue; const ex = []; for (const x of ch.refExtras) ex.push(isB64(x) ? await imgToVault(x) : x); (moved[ch.id] = moved[ch.id] || {}).refExtras = ex; }
         if (cancelled) return;
         if (Object.keys(moved).length) pC(p => p.map(c => c && moved[c.id] ? { ...c, ...moved[c.id] } : c));
@@ -40233,23 +40231,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 生成头像（她 2026-08-25：「为啥别的小手机能生成真的像头像的图，我们只有 emoji」）。
     // 图像 API 早就在跑自拍/合照/剧照，只是从来没接过头像这个字段。有参考照就拿它锁脸
     //（走 images/edits），没有就按【外貌】那栏画。方图 1024，存进图库只留一个 iv_ 键。
-    // 照「小时候」那段生一张小时候的照片，当小时候的认脸照（群友 2026-12-13）
-    onGenYoung: async draft => {
-      if (typeof imgApiReady !== "function" || !imgApiReady(loadImgApi())) { toast("先去 设置 · 图像 API 配一条线路"); return null; }
-      try {
-        const look = String(draft.youngLook || "").trim(), grown = String(draft.appearance || "").trim();
-        const prompt = PHOTO_YOUNGER_MARK + "画「" + (draft.name || "TA") + "」小时候的一张照片：一个孩子的半身照，正脸看镜头，光线清楚，背景简单。"
-          + (look ? "TA 小时候长这样：" + look + "。" : "")
-          + (grown ? "TA 长大以后的外貌是：" + grown.slice(0, 300) + "。只用来认得出是同一个人，按孩子的比例画，" : "")
-          + (draft.refPhoto ? "参考照是 TA 长大以后的样子，只用来认人：眼型、眉形、鼻梁、嘴型、痣留着，长在孩子脸上，不照搬成年的脸和身材。" : "")
-          + (draft.photoStyle === "anime" ? "画成二次元插画。" : draft.photoStyle === "reference" ? "画风照参考照。" : "写实照片。") + "画面里不要任何文字、水印。";
-        const r = await generateSelfieImage(prompt, draft.refPhoto ? [draft.refPhoto] : null, { size: "1024x1024", still: true });
-        const key = await imgResultToVault(r);
-        if (!key) throw new Error("上游没有返回图片");
-        toast("小时候那张好了，记得点右上角保存");
-        return key;
-      } catch (e) { toast("生成失败：" + ((e && e.message) || e)); return null; }
-    },
     onGenAvatar: async draft => {
       if (typeof imgApiReady !== "function" || !imgApiReady(loadImgApi())) { toast("先去 设置 · 图像 API 配一条线路"); return null; }
       try {
