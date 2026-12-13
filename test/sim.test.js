@@ -185,5 +185,13 @@ console.log("sim del+narrate ok");
   for (const re of [/const buy = nm =>/, /const sell = nm =>/, /const trade = i =>/, /const gift = \(nm, to\) =>/, /if \(!canPay\(g, Number\(c\.money\) \|\| 0\)\) return "";/, /money: addMoney\(x\.money, d\.income\)/, /\\"money\\":\{\\"name\\":\\"这个世界里钱叫什么\\"/, /'buy','sell','trade','gift'/]) if (!re.test(s)) throw new Error("钱和商店：" + re);
   console.log("sim shop ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
-  for (const re of [/const regionsOf = g =>/, /const walk = pl =>/, /function SimMap\(/, /\\"regions\\":\[\{\\"name\\":\\"区域名\\"/, /spots: normSpots\(d\.spots\), walked: \[\]/, /'walk'\]/, /const spotRule = u =>/]) if (!re.test(s)) throw new Error("地图：" + re);
+  for (const re of [/const regionsOf = g =>/, /const walk = pl =>/, /function SimMap\(/, /\\"regions\\":\[\{\\"name\\":\\"区域名\\"/, /spots: normSpots\(d\.spots\), walked: \[\]/, /'walk'/, /const spotRule = u =>/]) if (!re.test(s)) throw new Error("地图：" + re);
   console.log("sim map ok"); }
+{ const K2 = window.SimKit, s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
+  const lv = { name: "境界", stages: ["练气", "筑基", "金丹"], i: 0, xp: 80 };
+  let r = K2.addXp(lv, 30); if (r.lv.i !== 1 || r.lv.xp !== 10 || r.up !== "筑基") throw new Error("升级算错 " + JSON.stringify(r));
+  r = K2.addXp({ name: "x", stages: ["a", "b"], i: 1, xp: 90 }, 50); if (r.lv.i !== 1 || r.lv.xp !== 100) throw new Error("顶级封顶");
+  if (K2.sysOn({}, "money") !== true || K2.sysOn({}, "level") !== false || K2.sysOn({ systems: ["level"] }, "money") !== false) throw new Error("旧局照旧有钱、新局照挑的");
+  const q = K2.normQuests([{ title: "送信", from: "乙", reward: { money: 5, d: 9 } }], 2); if (q[0].reward.d !== 3 || q[0].status !== "open") throw new Error("委托规整");
+  for (const re of [/const sysRule = u =>/, /const takeQuest = id =>/, /const setDate = \(name, place, idea\) =>/, /questFold: \{ m: mD/, /'takeQuest','date'\]/, /scenes 的第一场就写成这次约会/]) if (!re.test(s)) throw new Error("系统：" + re);
+  console.log("sim systems ok"); }
