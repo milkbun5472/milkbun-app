@@ -1129,5 +1129,5 @@
       h("div", { style: { width: size + 6, height: size + 6, margin: "0 auto", borderRadius: "50%", border: "1px dashed currentColor", display: "flex", alignItems: "center", justifyContent: "center", fontSize: FS(11), opacity: .8 } }, open ? "收起" : "+" + f.hidden),
       h("div", { style: { fontSize: FS(11), marginTop: 4, whiteSpace: "nowrap", opacity: .75 } }, open ? "收起配角" : "配角"));
   }
-  window.CameraKit = { FILTERS, pixelFilter, drawSticker, keyGreen, segmentPerson, npcFold, npcFoldBtn };
+  window.CameraKit = { FILTERS, pixelFilter, drawSticker, keyGreen, regreen, segmentPerson, npcFold, npcFoldBtn };
 })();

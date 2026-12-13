@@ -164,3 +164,4 @@ console.log("sim del+narrate ok");
   for (const k of ["drawWho", "drawMe", "drawPlace", "saveImg", "useItem", "remember"]) { if (s.indexOf("'" + k + "'") < 0 || s.indexOf('k === "' + k + '"') < 0) throw new Error("专属界面少了 " + k); }
   if (!/canDraw: !!props\.drawScene, drawing: drawing/.test(s)) throw new Error("画图状态递给专属界面");
   console.log("sim genui draw ok"); }
+{ const a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8"); if (!/CameraKit\.regreen\(blob\)/.test(a)) throw new Error("立绘抠完再去一遍绿边"); console.log("sim regreen ok"); }

@@ -42047,7 +42047,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const out = await generateSelfieImage(prompt, refs, { size: "1024x1536" });
       let blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
       if (!blob) throw new Error("没拿到图");
-      if (o.me || o.name) { if (!window.CameraKit && window.LazyMods) await window.LazyMods.load("camera"); if (window.CameraKit && window.CameraKit.keyGreen) blob = await window.CameraKit.keyGreen(blob); }
+      if (o.me || o.name) { if (!window.CameraKit && window.LazyMods) await window.LazyMods.load("camera"); if (window.CameraKit && window.CameraKit.keyGreen) { blob = await window.CameraKit.keyGreen(blob); if (window.CameraKit.regreen) blob = await window.CameraKit.regreen(blob); } }
       const key = "img_sim_" + g.id + "_" + Date.now().toString(36);
       await idbImgPut(key, blob);
       return key;
