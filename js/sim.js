@@ -170,10 +170,10 @@
       + (acts.length ? "【" + u + "这一段排的事】\n" + acts.map(a => "· " + a).join("\n") + "\n" : "【" + u + "这一段什么都没排，就看他们自己过】\n")
       + (ev.length ? "【这一段碰上的事】（从事件牌里抽的，照这个世界和人物来展开，走向由人物自己的选择定）\n" + ev.map(e => "· " + e.t + "：" + e.desc).join("\n") + "\n" : "")
       + "\n这一段里每个角色都在照自己想要的东西行动：结盟、闹翻、暗中做事、示好、失手、得手，有的事" + u + "知道，有的不知道（不知道的也照写，读的人能看见）。" + u + "排的每件事都要有结果，结果照人物的性子和世界的规矩来，不一定顺她的意。\n"
-      + "· story：这一段的经过，写成几段正文，有具体的场面和几句人物原话。\n"
+      + "· story：这一段的经过，写成几段正文，有具体的场面和几句人物原话；像一个人在给朋友讲这一年出了什么事，平常话，一件事接一件事讲清楚，不写成大事记也不写成散文诗。\n"
       + "· happen：每个角色这一段各自做了什么，一人一条。\n"
       + "· results：" + u + "排的每件事各一条结果；她没排就留空数组。\n"
-      + "· news：一份这个世界的小报或传闻，两三条，坊间是怎么传这一段的事的，传得不一定准。\n"
+      + "· news：一份这个世界的小报或传闻，两三条，坊间是怎么传这一段的事的，传得不一定准；口气是街头巷尾的人添油加醋地传话，不是公文、不是新闻通稿。\n"
       + "· stats：这一段数值怎么变，k 用开局那几项的键，d 是变多少（一段一般在 -20 到 20 之间）。\n"
       + "· rels：这一段谁和谁的关系变了，d 是变多少（-4 到 4），note 几个字写为什么；没变的不写。\n"
       + "· people：谁现在在做什么；想要的东西变了才写 goal。\n"
@@ -186,7 +186,7 @@
       + "· crisis：偶尔（不是每段）出一件必须在几段内解决的大事：title、desc、within（几段内，2 到 4）、fail（不管它的后果）；眼下已经有一件没解决的危机就不要再出，写 null。crisisDone：眼下那件危机这一段被解决了才写 true。\n"
       + "· caused：这一段里哪几件事是因为" + u + "之前的选择才发生的，一件一句；没有就空数组。\n"
       + "· resolved：哪几条伏笔这一段了结了，照上面原文一字不改抄过来；没有就空数组。\n"
-      + "· diary：" + u + "用自己的口吻写的这一段的日记，三五句，记她自己看见的、在意的，她不知道的事不写进去。\n"
+      + "· diary：" + u + "用自己的口吻写的这一段的日记，三五句，记她自己看见的、在意的，她不知道的事不写进去；像她晚上随手记几笔，想到哪写到哪，不总结、不抒情升华。\n"
       + "· impress：每个角色在" + u + "眼里现在是什么印象，各两三个短词。\n"
       + "· agenda：下一段开头" + u + "大概会经过的几件事，三到五条，每条几个字。\n"
       + ideasRule(u)
@@ -828,7 +828,9 @@
   }
 
   function Sim(props) {
-    const [list, setList] = useState(load), [openId, setOpenId] = useState(""), [view, setView] = useState("shelf"), [busy, setBusy] = useState(false), [preset, setPreset] = useState(null);
+    const [list, setList] = useState(load), [openId, setOpenId] = useState(""), [view, setView] = useState("shelf"), [busy, setBusy] = useState(false), [preset, setPreset] = useState(null), [manage, setManage] = useState(false);
+    // 在架子上删一局（她 2026-12-13「再搞个删除一局」）：右上「管理」，每局右边出一个「删掉」，先问一次
+    const delGame = x => { const ok = () => { save(load().filter(y => y.id !== x.id)); }; if (typeof requestAppConfirm === "function") requestAppConfirm("删掉《" + (x.title || "这一局") + "》？", "这一局的经过、对话、存档点都会删掉，删了找不回来；结局图鉴里收过的那张留着。", ok, "删掉"); else ok(); };
     // 同一个世界再开一局（她 2026-12-13 可玩性第九样）：世界那句、人照旧填好（都能改），上一局怎么收的当成这个世界流传的旧事
     const replay = g => { setPreset({ world: g.world, ids: g.charIds || [], unit: g.unit, maxTurns: g.maxTurns, legend: { title: g.title || "", route: g.end && g.end.route ? g.end.route.name : "", epilogue: S(g.end && g.end.epilogue).slice(0, 300), me: S(g.end && g.end.me).slice(0, 120), endings: ((g.end && g.end.endings) || []).map(e => S(e.name) + "：" + S(e.end)).join("；").slice(0, 300) } }); setOpenId(""); setView("new"); };
     useEffect(() => { const f = () => setList(load()); window.addEventListener("sim-changed", f); return () => window.removeEventListener("sim-changed", f); }, []);
@@ -857,7 +859,7 @@
     if (view === "new") return h("div", { "data-wk": "simpage", "data-part": "new", className: "h-full flex flex-col", style: pageStyle }, STYLE_TAG,
       h(Head, { zh: preset ? "同一个世界，再开一局" : "新开一局", onBack: () => { setPreset(null); back(); }, bg: "transparent", ink: P.ink }), h(NewGame, { key: preset ? "re" : "new", chars, onStart: start, busy, props, preset }));
     return h("div", { "data-wk": "simpage", "data-part": "shelf", className: "h-full flex flex-col", style: pageStyle }, STYLE_TAG,
-      h(Head, { zh: "", onBack: back, bg: "transparent", ink: P.ink }),
+      h(Head, { zh: "", onBack: back, bg: "transparent", ink: P.ink, right: list.length ? h("button", { "data-wk": "simmanage", "data-on": manage ? "1" : "0", onClick: () => setManage(v => !v), style: { fontFamily: F_BODY, fontSize: fs(13), color: manage ? P.red : P.sub, padding: "4px 6px" } }, manage ? "完成" : "管理") : null }),
       h("div", { className: "flex-1 overflow-y-auto px-5 pb-16" },
         h("div", { "data-wk": "simhero", style: { textAlign: "center", padding: "18px 10px 6px" } },
           h("div", { style: { fontFamily: SERIF, fontSize: fs(26), color: P.ink, letterSpacing: ".32em", marginLeft: ".32em" } }, "模拟器"),
@@ -875,7 +877,7 @@
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), color: P.gold, marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, "《" + a.title + "》"))))) : null,
         list.length ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, letterSpacing: ".3em", margin: "24px 0 4px" } }, "卷 宗") : null,
         list.map(x => { const ppl = x.people || [], pct = x.end ? 100 : clamp(100 * (x.turn || 0) / (x.maxTurns || 1), 0, 100);
-          return h("button", { key: x.id, "data-wk": "simcard", onClick: () => { setOpenId(x.id); setView("game"); }, className: "w-full text-left active:opacity-80",
+          return h("div", { key: x.id, style: { position: "relative" } }, h("button", { "data-wk": "simcard", onClick: () => { if (manage) return; setOpenId(x.id); setView("game"); }, className: "w-full text-left active:opacity-80",
             style: { position: "relative", display: "flex", marginTop: 12, borderRadius: 16, overflow: "hidden", background: P.paper, border: "1px solid " + P.line, boxShadow: "0 8px 20px -16px rgba(60,45,25,.6)" } },
             h("span", { style: { width: 52, flexShrink: 0, background: "linear-gradient(180deg,#3a322a,#231e19)", color: "#e9dcc2", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: SERIF, fontSize: fs(24) } }, S(x.title).slice(0, 1) || "局"),
             h("span", { style: { flex: 1, minWidth: 0, padding: "12px 14px" } },
@@ -885,7 +887,8 @@
                 h("span", { style: { display: "flex" } }, ppl.slice(0, 5).map((p, i) => h("span", { key: p.name, style: { marginLeft: i ? -7 : 0 } }, h(Face, { src: avatarOf(props, p.name), name: p.name, size: 22 })))),
                 h("span", { style: { flex: 1, height: 3, borderRadius: 2, background: "rgba(43,38,32,.08)", margin: "0 10px", overflow: "hidden" } }, h("span", { style: { display: "block", width: pct + "%", height: "100%", background: x.end ? P.gold : P.red } })),
                 h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.sub, whiteSpace: "nowrap" } }, x.end ? "已收尾" : (x.turn || 0) + " / " + x.maxTurns + " " + unitZh(x)))),
-            x.end ? h("span", { style: { position: "absolute", right: 12, top: 10, transform: "rotate(-12deg)", border: "1.5px solid " + P.red, color: P.red, borderRadius: 6, padding: "1px 6px", fontFamily: SERIF, fontSize: fs(12), letterSpacing: ".1em" } }, "终") : null); })));
+            x.end ? h("span", { style: { position: "absolute", right: 12, top: 10, transform: "rotate(-12deg)", border: "1.5px solid " + P.red, color: P.red, borderRadius: 6, padding: "1px 6px", fontFamily: SERIF, fontSize: fs(12), letterSpacing: ".1em" } }, "终") : null),
+            manage ? h("button", { "data-wk": "simcarddel", onClick: () => delGame(x), style: { position: "absolute", right: 10, top: 18, zIndex: 2, padding: "6px 14px", borderRadius: 999, background: P.red, color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5), boxShadow: "0 4px 10px -6px rgba(0,0,0,.5)" } }, "删掉") : null); })));
   }
   window.SimApp = Sim;
   window.SimKit = { parseItem, hasItem, applyItems, applyChoice, secretOpen, snapOf, withSnap, restoreSnap, routeProgress, bestRoute, uiInstruction, pickHtml, withBridge, load, save, patchOne, applyRels, applyStats, drawEvent, deadBy, openInstruction, turnInstruction, endInstruction, SCHEMA_OPEN, SCHEMA_TURN, SCHEMA_END };

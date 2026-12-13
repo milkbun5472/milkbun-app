@@ -128,3 +128,11 @@ console.log("sim 4in1 ok");
   assert.ok(/流传的旧事[\s\S]*青崖山[\s\S]*剑道大成/.test(oi) && /别把这一局写成那一局的重复/.test(oi));
 }
 console.log("sim last ok");
+// 架子上删一局；叙事不八股（她 2026-12-13）
+{
+  const s = src("js/sim.js"), e = src("js/engine.js");
+  assert.ok(/"data-wk": "simmanage"/.test(s) && /"data-wk": "simcarddel", onClick: \(\) => delGame\(x\)/.test(s), "架子右上管理，每局能删");
+  assert.ok(/: probe\.narrate \? "你在讲一个有好几个人的故事/.test(e), "讲故事的开头，不是冷静推演");
+  assert.ok(/\{ narrate: true, prose: true, story: true, noBi: true, tag: "sim"/.test(src("js/app.js")), "模拟器用讲故事的开头，反八股那几份照带");
+}
+console.log("sim del+narrate ok");

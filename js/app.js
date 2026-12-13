@@ -41988,7 +41988,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }).join("\n\n");
       const ins = instruction({ userName: userName(profile), castNames: ppl.map(c => c.name) });
       return runProbe(offlineApiFor(lead.id) || apiFor(lead.id), { ...ctxFor(lead, { loreScope: "creative", loreText: String(g.world || "").slice(0, 3000) }), recentChat: "" },
-        { prose: true, story: true, noBi: true, tag: "sim", logLabel: "模拟器·" + (kind === "open" ? "开局" : kind === "end" ? "收尾" : "一段"), schemaHint,
+        { narrate: true, prose: true, story: true, noBi: true, tag: "sim", logLabel: "模拟器·" + (kind === "open" ? "开局" : kind === "end" ? "收尾" : "一段"), schemaHint,
           instruction: "【这一局里的人】（照他们本人的人设，落进这个世界）\n" + castLines + "\n\n" + ins });
     },
     // 这一局专属的界面（她 2026-12-13「写了 prompt 让模型生成这种界面」）：交的是一整页 HTML，不走 JSON，所以直接 callAI；写长的按长文等
