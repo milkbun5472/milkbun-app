@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.257";
+const APP_VERSION = "v91.259";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -42076,6 +42076,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + (e.route && e.route.name ? "最后走到了「" + e.route.name + "」。" : "") + (mine && mine.end ? "我在那个世界的结局：" + String(mine.end).slice(0, 160) + "。" : "") + (e.me ? u + "的结局：" + String(e.me).slice(0, 120) + "。" : ""),
           tags: ["模拟器", "一起玩"], charIds: [c.id], knownBy: [c.id], source: "manual" }); });
       return ppl.length;
+    },
+    // 「整理成一篇」放进别册（她 2026-12-13「6」）：记成第一个角色执笔的一篇，跟别册写好的那种同一个样子（status done）
+    toBiece: (g, body) => {
+      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean), lead = ppl[0]; if (!lead) return "";
+      const id = "bc_sim_" + Date.now().toString(36), list = loadJSON("x_biece", []);
+      const st = { id, ts: Date.now(), writerId: lead.id, castIds: ppl.slice(1).map(c => c.id), withMe: true, prompt: "模拟器《" + String(g.title || "") + "》整理", setting: String(g.world || "").slice(0, 600), taP: 1, meP: 2, len: String(body).length, remember: false, styleIds: [], taste: {}, writerName: lead.name, writerIn: true,
+        status: "done", title: String(g.title || "模拟器").slice(0, 40), body: String(body), gist: String((g.end && g.end.route && g.end.route.name) || (g.end && g.end.epilogue) || "").slice(0, 80), plan: "", doneTs: Date.now(), fromSim: g.id };
+      saveJSON("x_biece", [st].concat(Array.isArray(list) ? list : []));
+      try { window.dispatchEvent(new CustomEvent("biece-changed")); } catch (e) {}
+      return id;
     },
     saveImg: k => typeof saveImgOriginal === "function" ? saveImgOriginal(k, "模拟器_" + Date.now() + ".png") : Promise.resolve(false),
     toast: toast,
