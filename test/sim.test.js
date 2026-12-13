@@ -136,3 +136,4 @@ console.log("sim last ok");
   assert.ok(/\{ narrate: true, prose: true, story: true, noBi: true, tag: "sim"/.test(src("js/app.js")), "模拟器用讲故事的开头，反八股那几份照带");
 }
 console.log("sim del+narrate ok");
+{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/if\(typing\(\)\)\{held=d;return\}/.test(s) || !/'resize',function\(e\)\{if\(typing\(\)\)e\.stopImmediatePropagation/.test(s)) throw new Error("生成界面输入时不该重画"); console.log("sim typing hold ok"); }
