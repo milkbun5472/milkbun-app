@@ -198,3 +198,8 @@ console.log("sim del+narrate ok");
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
   for (const re of [/const SLOTS = 4;/, /const applyFactions = /, /const findCollect = /, /const setWeek = \(i, nm\) =>/, /'takeQuest','date','week'\]/, /sheet === "faction"/, /sheet === "collect" && g\.collect/, /stats 里别再重复算它们/]) if (!re.test(s)) throw new Error("日程阵营收集：" + re);
   console.log("sim systems2 ok"); }
+{ const K3 = window.SimKit, s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
+  const full = K3.schemaTurn({ systems: ["level", "quests", "dates", "money", "factions"], level: { stages: ["a", "b"] }, factions: [{ name: "x" }], money: { name: "钱", v: 1 } }), slim = K3.schemaTurn({});
+  if (!(slim.length < full.length) || /questResults|\"xp\"|dateIdeas|incomeWhy/.test(slim) || !/questResults/.test(full)) throw new Error("没开的玩法不进格式");
+  for (const re of [/const navMain = /, /const navMore = /, /function recapOf\(a, b\)/, /function helpLines\(g\)/, /setSheet\("recap"\)/, /helpSeen: true/]) if (!re.test(s)) throw new Error("整理：" + re);
+  console.log("sim tidy ok"); }
