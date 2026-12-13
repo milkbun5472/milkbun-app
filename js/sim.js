@@ -69,6 +69,15 @@
   const parseItem = v => { const t = S(v); if (!t) return null; const i = t.search(/[：:]/); return i > 0 ? { name: t.slice(0, i).trim().slice(0, 12), desc: t.slice(i + 1).trim().slice(0, 60) } : { name: t.slice(0, 12), desc: "" }; };
   const hasItem = (g, nm) => (g.items || []).some(it => it.name === S(nm) || S(nm).indexOf(it.name) >= 0 || it.name.indexOf(S(nm)) >= 0);
   const applyItems = (items, gain, lose, n) => (items || []).filter(it => !(lose || []).some(l => l === it.name || it.name.indexOf(l) >= 0 || l.indexOf(it.name) >= 0)).concat((gain || []).filter(gi => !(items || []).some(it => it.name === gi.name)).map(gi => Object.assign({ from: n }, gi)));
+  // 钱、商店、兑换（她 2026-12-13「加物资和商店兑换所」）：钱名和数由模型照世界定；商店每段一批；东西带价钱的能卖回一半
+  const moneyOf = g => g && g.money && S(g.money.name) ? g.money : null;
+  const canPay = (g, cost) => !(cost < 0) || !!(moneyOf(g) && (Number(g.money.v) || 0) >= -cost);
+  const addMoney = (m, d) => m ? Object.assign({}, m, { v: Math.max(0, Math.round((Number(m.v) || 0) + (Number(d) || 0))) }) : m;
+  const KINDS = ["gift", "tool", "special"];
+  const normShop = a => (Array.isArray(a) ? a : []).filter(x => x && S(x.name)).slice(0, 6).map(x => ({ name: S(x.name).slice(0, 12), price: Math.max(0, Math.round(Number(x.price) || 0)), desc: S(x.desc).slice(0, 60), kind: KINDS.indexOf(S(x.kind)) >= 0 ? S(x.kind) : "tool", for: S(x.for) }));
+  const normTrades = a => (Array.isArray(a) ? a : []).filter(x => x && Array.isArray(x.give) && x.give.map(S).filter(Boolean).length && parseItem(x.get)).slice(0, 3).map(x => ({ give: x.give.map(S).filter(Boolean).slice(0, 3), get: S(x.get) }));
+  const tradeOk0 = (g, t) => !!t && !t.done && t.give.every(nm => hasItem(g, nm));
+  const sellPrice = it => it && it.price ? Math.max(1, Math.floor(it.price / 2)) : 0;
   // 背着她的戏能不能看：好感／伏笔／数值到了就解锁
   function secretOpen(g, x) {
     const gt = x && x.gate || {}, v = Number(gt.v) || 0;
@@ -89,6 +98,8 @@
     const conds = [];
     (rt.stats || []).forEach(c => { const st = (g.stats || []).find(x => x.k === c.k || x.name === c.k); if (!st) return; const ok = c.op === "<=" ? st.v <= Number(c.v) : st.v >= Number(c.v); conds.push({ zh: st.name + (c.op === "<=" ? " ≤ " : " ≥ ") + c.v, ok, now: st.v }); });
     (rt.aff || []).forEach(c => { const r = (g.rels || []).find(x => (x.a === "me" && x.b === c.name) || (x.b === "me" && x.a === c.name)); const v = Math.round(((r ? r.v : 0) + 10) * 5); const ok = c.op === "<=" ? v <= Number(c.v) : v >= Number(c.v); conds.push({ zh: c.name + " 好感" + (c.op === "<=" ? " ≤ " : " ≥ ") + c.v, ok, now: v }); });
+    (Array.isArray(rt.items) ? rt.items : []).forEach(w => { const ww = S(w); if (!ww) return; conds.push({ zh: "拿到「" + ww + "」", ok: hasItem(g, ww) }); });
+    if (rt.money && Number(rt.money.v) > 0 && moneyOf(g)) { const v = Number(g.money.v) || 0, ok = rt.money.op === "<=" ? v <= Number(rt.money.v) : v >= Number(rt.money.v); conds.push({ zh: g.money.name + (rt.money.op === "<=" ? " ≤ " : " ≥ ") + rt.money.v, ok, now: v }); }
     (rt.threads || []).forEach(w => { const ww = String(w || "").trim(); if (!ww) return; const ok = (g.threads || []).some(t => String(t.text || "").indexOf(ww) >= 0); conds.push({ zh: "埋下过「" + ww + "」", ok }); });
     const met = conds.filter(c => c.ok).length;
     return { conds, met, total: conds.length, pct: conds.length ? met / conds.length : 0, done: conds.length > 0 && met === conds.length };
@@ -107,8 +118,8 @@
   const whenLabel = (g, n) => "第 " + n + " " + (g.unit === "季" ? "季" : g.unit === "月" ? "个月" : "年");
 
   // ── 给模型的说明（人设、记忆由 app.js 那边整份带上；这里只说这一次要什么）──
-  const SCHEMA_OPEN = "{\"title\":\"这一局的名字\",\"art\":\"这一局画立绘和场景用的画风（一句：画法、色调、光感，照这个世界的气质）\",\"intro\":\"开局一段\",\"me\":{\"role\":\"她在这个世界是谁\",\"desc\":\"她的处境\"},\"stats\":[{\"k\":\"英文短键\",\"name\":\"数值名\",\"v\":50,\"max\":100,\"end\":false}],\"people\":[{\"name\":\"角色原名\",\"role\":\"在这个世界是谁\",\"goal\":\"想要什么\",\"fear\":\"怕什么\",\"secret\":\"藏着的事\",\"status\":\"开局时在做什么\"}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"v\":0,\"note\":\"几个字\"}],\"places\":[\"地名\"],\"deck\":[{\"t\":\"事件名\",\"desc\":\"起因和可能的走向\"}],\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"play\":\"\",\"secs\":0,\"def\":0,\"right\":0,\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\",\"need\":\"要有哪件东西才能这么选（没有就空）\",\"gain\":[\"选了得到的东西：一句说明\"],\"lose\":[\"选了失去的东西名\"],\"odds\":0,\"failReply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"failD\":0,\"failPlant\":\"\"}]}],\"agenda\":[\"开头这段的安排（几个字）\"],\"items\":[\"开局她身上的东西：一句说明\"],\"routes\":[{\"name\":\"结局名\",\"desc\":\"这个结局大概是什么样\",\"hint\":\"怎么才走得到（一句）\",\"stats\":[{\"k\":\"数值键\",\"op\":\">=\",\"v\":0}],\"aff\":[{\"name\":\"角色原名\",\"op\":\">=\",\"v\":0}],\"threads\":[\"要埋下过的伏笔里会出现的词\"]}],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]}}";
-  const SCHEMA_TURN = "{\"story\":\"这一段的经过\",\"happen\":[{\"who\":\"名字\",\"did\":\"这段做了什么\"}],\"results\":[{\"act\":\"她排的那件事\",\"res\":\"结果\"}],\"news\":[{\"t\":\"标题\",\"b\":\"正文\"}],\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"d\":0,\"note\":\"几个字\"}],\"people\":[{\"name\":\"名字\",\"status\":\"现在在做什么\",\"goal\":\"想要的东西变了才写\"}],\"gist\":\"一句话记下这一段\",\"hooks\":\"留给下一段的伏笔\",\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"play\":\"\",\"secs\":0,\"def\":0,\"right\":0,\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\",\"need\":\"要有哪件东西才能这么选（没有就空）\",\"gain\":[\"选了得到的东西：一句说明\"],\"lose\":[\"选了失去的东西名\"],\"odds\":0,\"failReply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"failD\":0,\"failPlant\":\"\"}]}],\"diary\":\"她这一段的日记\",\"impress\":[{\"name\":\"名字\",\"tags\":[\"几个字\"]}],\"agenda\":[\"下一段开头的安排（几个字）\"],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]},\"resolved\":[\"这一段了结了的伏笔（照原文抄）\"],\"gain\":[\"这一段她得到的东西：一句说明\"],\"lose\":[\"这一段她失去的东西名\"],\"crisis\":{\"title\":\"\",\"desc\":\"\",\"within\":3,\"fail\":\"不管它的后果\"},\"crisisDone\":false,\"secrets\":[{\"who\":[\"角色原名\"],\"place\":\"在哪\",\"title\":\"几个字\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"gate\":{\"type\":\"aff|thread|stat\",\"name\":\"角色原名或数值键\",\"v\":70,\"word\":\"伏笔里的词\"},\"hint\":\"怎么才窥见得到（一句）\"}],\"caused\":[\"这一段里因为她之前的选择才发生的事\"],\"over\":false,\"why\":\"\"}";
+  const SCHEMA_OPEN = "{\"title\":\"这一局的名字\",\"money\":{\"name\":\"这个世界里钱叫什么\",\"v\":100},\"shop\":[{\"name\":\"东西名\",\"price\":10,\"desc\":\"一句说明\",\"kind\":\"gift\",\"for\":\"最会喜欢它的角色原名（没有就空）\"}],\"trades\":[{\"give\":[\"要交出去的东西名\"],\"get\":\"换来的东西：一句说明\"}],\"art\":\"这一局画立绘和场景用的画风（一句：画法、色调、光感，照这个世界的气质）\",\"intro\":\"开局一段\",\"me\":{\"role\":\"她在这个世界是谁\",\"desc\":\"她的处境\"},\"stats\":[{\"k\":\"英文短键\",\"name\":\"数值名\",\"v\":50,\"max\":100,\"end\":false}],\"people\":[{\"name\":\"角色原名\",\"role\":\"在这个世界是谁\",\"goal\":\"想要什么\",\"fear\":\"怕什么\",\"secret\":\"藏着的事\",\"status\":\"开局时在做什么\"}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"v\":0,\"note\":\"几个字\"}],\"places\":[\"地名\"],\"deck\":[{\"t\":\"事件名\",\"desc\":\"起因和可能的走向\"}],\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"play\":\"\",\"secs\":0,\"def\":0,\"right\":0,\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\",\"need\":\"要有哪件东西才能这么选（没有就空）\",\"gain\":[\"选了得到的东西：一句说明\"],\"lose\":[\"选了失去的东西名\"],\"odds\":0,\"money\":0,\"failReply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"failD\":0,\"failPlant\":\"\"}]}],\"agenda\":[\"开头这段的安排（几个字）\"],\"items\":[\"开局她身上的东西：一句说明\"],\"routes\":[{\"name\":\"结局名\",\"desc\":\"这个结局大概是什么样\",\"hint\":\"怎么才走得到（一句）\",\"stats\":[{\"k\":\"数值键\",\"op\":\">=\",\"v\":0}],\"aff\":[{\"name\":\"角色原名\",\"op\":\">=\",\"v\":0}],\"threads\":[\"要埋下过的伏笔里会出现的词\"],\"items\":[\"要拿到手的东西名（没有就空）\"],\"money\":{\"op\":\">=\",\"v\":0}}],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]}}";
+  const SCHEMA_TURN = "{\"story\":\"这一段的经过\",\"income\":0,\"incomeWhy\":\"钱为什么变\",\"shop\":[{\"name\":\"东西名\",\"price\":10,\"desc\":\"一句说明\",\"kind\":\"gift\",\"for\":\"\"}],\"trades\":[],\"happen\":[{\"who\":\"名字\",\"did\":\"这段做了什么\"}],\"results\":[{\"act\":\"她排的那件事\",\"res\":\"结果\"}],\"news\":[{\"t\":\"标题\",\"b\":\"正文\"}],\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"d\":0,\"note\":\"几个字\"}],\"people\":[{\"name\":\"名字\",\"status\":\"现在在做什么\",\"goal\":\"想要的东西变了才写\"}],\"gist\":\"一句话记下这一段\",\"hooks\":\"留给下一段的伏笔\",\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"play\":\"\",\"secs\":0,\"def\":0,\"right\":0,\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\",\"need\":\"要有哪件东西才能这么选（没有就空）\",\"gain\":[\"选了得到的东西：一句说明\"],\"lose\":[\"选了失去的东西名\"],\"odds\":0,\"money\":0,\"failReply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"failD\":0,\"failPlant\":\"\"}]}],\"diary\":\"她这一段的日记\",\"impress\":[{\"name\":\"名字\",\"tags\":[\"几个字\"]}],\"agenda\":[\"下一段开头的安排（几个字）\"],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]},\"resolved\":[\"这一段了结了的伏笔（照原文抄）\"],\"gain\":[\"这一段她得到的东西：一句说明\"],\"lose\":[\"这一段她失去的东西名\"],\"crisis\":{\"title\":\"\",\"desc\":\"\",\"within\":3,\"fail\":\"不管它的后果\"},\"crisisDone\":false,\"secrets\":[{\"who\":[\"角色原名\"],\"place\":\"在哪\",\"title\":\"几个字\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"gate\":{\"type\":\"aff|thread|stat\",\"name\":\"角色原名或数值键\",\"v\":70,\"word\":\"伏笔里的词\"},\"hint\":\"怎么才窥见得到（一句）\"}],\"caused\":[\"这一段里因为她之前的选择才发生的事\"],\"over\":false,\"why\":\"\"}";
   const SCHEMA_END = "{\"chronicle\":[{\"when\":\"第几段\",\"line\":\"一句\"}],\"endings\":[{\"name\":\"名字\",\"end\":\"这个人的结局\"}],\"me\":\"她的结局\",\"epilogue\":\"收尾一段\"}";
 
   function worldBlock(g, ctx) {
@@ -129,7 +140,7 @@
     + "choices 是三个" + u + "可以怎么回的选项，口吻、方向各不一样（不分对错，也不是好坏两头加一个中间）。每个选项写好选了以后的后果：reply 是对方接下来两三句；d 是那个角色对她的关系变多少（-3 到 3）；stats 是数值变多少（用开局那几项的键，没有就空数组）；rels 是还牵动了谁和谁的关系（没有就空数组）；"
     + "plant 是这么回会埋下的一件事，写成一句已经成立的事实（比如答应了什么、拿走了什么、被谁看见了），以后会有后果，没有就空；trigger 是选了以后下一段一定会发生的一件事，没有就空。三个选项的后果要真的不一样，至少有一个选项带 plant 或 trigger。"
     // 物品、掷骰子（她 2026-12-13 可玩性第四、七样）
-    + "选项还可以：need 写要有她身上哪件东西才能这么选（照下面她身上的东西写原名，没有就空）；gain 是选了得到的东西（「名字：一句说明」）；lose 是选了失去的东西名。"
+    + "选项还可以：money 写选了以后她的钱变多少（花钱写负数，不涉及钱就 0）；need 写要有她身上哪件东西才能这么选（照下面她身上的东西写原名，没有就空）；gain 是选了得到的东西（「名字：一句说明」）；lose 是选了失去的东西名。"
     + "冒险的选项写 odds（成功率 1 到 99，照她相关数值的高低定；稳的选项不写或写 0），并写好失败时的 failReply（对方两三句）、failD（失败时关系变多少）、failPlant（失败埋下的事，没有就空）；reply／d／plant 是成功时的。三个选项里最多一个带 odds。"
     // 单场里的小玩法（她 2026-12-13「134 可以」第三样）：同一次写好，换一种选法，不多调用
     + "几场里可以有一场换个玩法（不是每段都要，照这一刻合不合适来）：play 写 timed 是来不及多想的时刻——secs 是给她几秒（5 到 12），def 是时间到了没选时算选了第几个（从 0 数，通常是最被动的那个）；play 写 guess 是猜对方此刻心里在想什么——三个选项写成三种猜测，right 是猜中的那个（从 0 数），猜中的那个 d 高一些，reply 是对方被说中或者没被说中的反应。普通的一场 play 留空。\n";
@@ -151,10 +162,15 @@
       + "· agenda：开局这一段" + u + "大概会经过的几件事，三到五条，每条几个字。\n"
       + ideasRule(u)
       + "· items：开局" + u + "身上带着的一两样东西，照她的身份来，「名字：一句说明」。\n"
+      + shopRule(u, true)
       // 结局分支（她 2026-12-13「都可以，一个一个来」第一样）：开局就定好几条路和走到的条件，条件由这边算，收尾照走到的那条写
       + "· routes：这一局可能走到的四到六种结局，有好有坏、方向拉开（跟谁的关系走到底、名利、离开、毁灭……照这个世界来）。每种写 name、desc、hint（" + u + "怎么才走得到，一句，不剧透细节），以及达成条件：stats 是数值条件（k 用上面数值的键，op 是 >= 或 <=，v 是数），aff 是对某个角色的好感条件（0 到 100），threads 是一路上要埋下过的伏笔里会出现的几个字（可以空）。每种一到三个条件，别都靠同一项数值；至少一种坏结局是数值掉下去走到的。\n"
       + "title 起一个这一局的名字。";
   }
+  const shopRule = (u, first) => (first ? "· money：这个世界里的钱叫什么（照世界来，不一定是钱）、" + u + "开局手上有多少（照她的身份，够买两三样东西）。\n" : "· income：这一段" + u + "手上的钱因为她做的事和经过（打工、受赏、交易、被偷、花销）变了多少，可正可负，平常一段在开局钱数的一到两成上下；incomeWhy 一句写为什么。\n")
+    + "· shop：" + (first ? "开局" : "下一段") + "在这个世界里能买到的四五样东西，name、price（照这个世界的物价和她手头的钱）、desc。kind 写 gift 是适合送人的（for 写最会喜欢它的那个角色原名），tool 是用得上的道具（选项里 need 写得到它），special 是能换来线索、门路或者打开一件事的。\n"
+    + "· trades：" + (first ? "" : "这一段新冒出来的") + "一两条拿东西换东西的门路：give 写要交出去的东西名（可以是她现在还没有、要去拿的），get 写换来的东西（「名字：一句说明」）；没有就空数组。\n"
+    + "钱和东西是用来推动故事、换来关系和门路的：东西要跟人物和局面有关，买到、送出、换到都会在后面的经过里有回响，不是让她攒数字。\n";
   function turnInstruction(g, plan, ctx) {
     const u = ctx.userName || "她", n = (g.turn || 0) + 1;
     const segs = g.segs || [], gists = segs.map((s, i) => "· " + whenLabel(g, i + 1) + "：" + S(s.gist)).join("\n");
@@ -169,6 +185,8 @@
       + ((g.chosenLog || []).length ? "【上一段那几场对话，" + u + "是这么选的】（都已经发生了，这一段要写出它们的后果）\n" + g.chosenLog.map(c => "· 对" + c.who + "：「" + c.text + "」" + (c.reply ? "，对方：" + c.reply : "") + (c.plant ? "；埋下：" + c.plant : "")).join("\n") + "\n" : "")
       + ((g.pending || []).length ? "【这一段一定会发生的事】（是" + u + "之前的选择点出来的，必须在这一段里发生，写进 caused）\n" + g.pending.map(t => "· " + t.text).join("\n") + "\n" : "")
       + ((g.items || []).length ? "【" + u + "身上的东西】" + g.items.map(it => it.name + (it.desc ? "（" + it.desc + "）" : "")).join("、") + "——选项和经过里可以用到，用掉了写进 lose。\n" : "")
+      + (moneyOf(g) ? "【" + u + "手上的" + g.money.name + "】" + g.money.v + "\n" : "")
+      + ((g.gifts || []).length ? "【" + u + "这一段送出去的东西】（对方收到了，这一段写出收下以后的反应和变化）" + g.gifts.map(x => "给" + x.to + "：" + x.item).join("；") + "\n" : "")
       + (g.crisis && !g.crisis.done ? ((g.crisis.due - n) < 0 ? "【危机到期了】「" + g.crisis.title + "」没解决：这一段必须写出后果——" + g.crisis.fail + "\n" : "【眼下的危机】「" + g.crisis.title + "」：" + g.crisis.desc + "（还剩 " + (g.crisis.due - n + 1) + " 段，不管的后果：" + g.crisis.fail + "）——这一段解决了就把 crisisDone 写 true。\n") : "")
       + (() => { const hot = (g.people || []).map(pp => { const r = (g.rels || []).find(y => (y.a === ME && y.b === pp.name) || (y.b === ME && y.a === pp.name)); return { name: pp.name, v: Math.round(((r ? r.v : 0) + 10) * 5) }; }).filter(x => x.v >= 80 || x.v <= 20);
           // 角色主动找她（她 2026-12-13 可玩性第六样）：好感很高或很低的人，这一段的第一场由 TA 主动开口
@@ -198,6 +216,7 @@
       + "· diary：" + u + "用自己的口吻写的这一段的日记，三五句，记她自己看见的、在意的，她不知道的事不写进去；像她晚上随手记几笔，想到哪写到哪，不总结、不抒情升华。\n"
       + "· impress：每个角色在" + u + "眼里现在是什么印象，各两三个短词。\n"
       + "· agenda：下一段开头" + u + "大概会经过的几件事，三到五条，每条几个字。\n"
+      + shopRule(u, false)
       + ideasRule(u)
       + "· over：这一段走完这个世界里" + u + "的路就真到头了（死了、离开了、大局已定）才写 true，why 写为什么；平常都是 false。";
   }
@@ -339,6 +358,7 @@
     diary: "M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2z M6 19a2 2 0 0 1 2-2h11 M10 7h5",
     news: "M4 5h13v14H6a2 2 0 0 1-2-2z M17 9h3v8a2 2 0 0 1-2 2 M7 9h7 M7 13h7 M7 16h4",
     bag: "M5 8h14l-1 12H6z M9 8V6a3 3 0 0 1 6 0v2",
+    shop: "M4 9l1.5-5h13L20 9 M4 9h16v11H4z M4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3 M10 20v-5h4v5",
     secret: "M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z M4 4l16 16",
     saves: "M4 12a8 8 0 1 0 2.3-5.6 M4 4v4h4 M12 8v4l3 2",
     route: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
@@ -350,7 +370,7 @@
   //   开局以后让模型照这个世界写一整页界面（HTML＋CSS＋一点脚本），存在这一局里；往后每段只把新数据递进去，界面自己重画，不另调用。
   //   界面关在一个隔离的小窗里（sandbox，只开脚本，不同源）：碰不到存档、钥匙、别的页面，只能用下面这几个动作跟模拟器传话，
   //   真正存档、调模型的还是这边的代码。画不出来、报错、按钮没接上——自动退回内置界面，右上角也永远能换回去
-  const UI_ACTIONS = "choose(选项序号 0/1/2, 第几场 0 起，不传就是还没选的第一场)、plan(字段对象：self 自己做什么／give 送东西托人／stir 往世界丢一件事，传哪个改哪个)、meet(人名, 想说的话)、place(地名)、draw()、go()、open(页名：scene 对话／plan 行事簿／diary 日记／news 小报／rel 关系图／who 人物／map 地图／route 结局分支／saves 读档／bag 背包／secret 暗处／end 结局)、finish()、seen(暗处第几条)、drawWho(人名) 画这个人的立绘、drawMe() 画她自己的立绘、drawPlace(地名) 画这个地方的场景图、saveImg('who'/'me'/'place', 人名或地名) 把画好的图存进相册、useItem(东西名) 把用上这件东西排进这一段、remember() 收尾以后把这一局记进他们的记忆";
+  const UI_ACTIONS = "choose(选项序号 0/1/2, 第几场 0 起，不传就是还没选的第一场)、plan(字段对象：self 自己做什么／give 送东西托人／stir 往世界丢一件事，传哪个改哪个)、meet(人名, 想说的话)、place(地名)、draw()、go()、open(页名：scene 对话／plan 行事簿／diary 日记／news 小报／rel 关系图／who 人物／map 地图／route 结局分支／saves 读档／bag 背包／secret 暗处／end 结局)、finish()、seen(暗处第几条)、drawWho(人名) 画这个人的立绘、drawMe() 画她自己的立绘、drawPlace(地名) 画这个地方的场景图、saveImg('who'/'me'/'place', 人名或地名) 把画好的图存进相册、useItem(东西名) 把用上这件东西排进这一段、remember() 收尾以后把这一局记进他们的记忆、buy(东西名) 从商店买、sell(东西名) 把身上带价钱的东西卖回一半、trade(第几条，从 0 数) 兑换、gift(东西名, 人名) 把身上的东西送给这个人";
   function uiInstruction(g, ctx) {
     const u = ctx.userName || "她";
     return "给一个手机上的文字模拟游戏写一整页界面。这一局的世界是：" + g.world + "（这一局叫「" + (g.title || "") + "」，" + u + "在里面是" + S(g.me && g.me.role) + "，同在这个世界的有 " + (g.people || []).map(p => p.name + (p.role ? "（" + p.role + "）" : "")).join("、") + "）。\n\n"
@@ -360,6 +380,7 @@
       + "{ title, world, unit(年/季/月), now(现在走到哪，比如「第三月」「开局」「终」，顶上显示进度就用它), next(下一段是第几，行事簿标题用它), turn(已经过了几段), maxTurns, done(收尾了), atEnd(该收尾了), busy(正在写：\"turn\"/\"end\"/\"\"), error,\n"
       + "  me:{name, role, desc, avatar}, stats:[{name, v, max, end(归零就结束), delta(上一段变了多少)}],\n"
       + "  people:[{name, role, goal, fear, status, tags:[印象词], affection(0-100 好感), avatar, portrait}],\n"
+      + "  money:{name, v} 或 null(她的钱), shop:[{name, price, desc, kind(gift 送人／tool 道具／special 门路), for(最会喜欢它的人), canBuy}], trades:[{give:[要交的东西], get(换来的「名字：说明」), ok(凑齐了), done(换过了)}],\n"
       + "  places:[地名], agenda:[这一段的安排], plan:{self, give, stir, meet:[{name,text}], events:[抽到的事件名]}, deckLeft(事件牌还剩几张),\n"
       + "  scene:{place, who(对话的角色), lines:[{who,text}], choices:[选项文字], chosen(选了第几个，没选是 null), reply:[{who,text}]} 或 null,\n"
       + "  scenes:[跟 scene 一样的几场，另加 effect(选完的后果，一句)](这一段的两三场对话，scene 是其中还没选的第一场),\n"
@@ -389,6 +410,7 @@
       + "· 结局：done 且 end 不为空时显示 epilogue、每个人的 endings、me 的结局和 chronicle 年表。\n"
       + "· 读档：放一个按钮调 open('saves')（这一块用模拟器自己的页面，不用你做）。\n"
       + "· 画图（canDraw 为真时）：人物详情里有「画立绘／重画」（drawWho）和画好以后的「存图」（saveImg('who', 名字)）；她自己那块有「画我的立绘」（drawMe）；地图上每个地方有「画这里」（drawPlace）和画好以后的「存图」；对话场面的背景用 bgs 里这场地点的图，立绘用说话那个人画好的 portrait，她说话时有 myPortrait 就把她也放上去。\n"
+      + "· 钱和商店（money 不为空时）：主界面显眼处写着 money.name 和数目；做一个商店面板，shop 每样写名字、价钱、说明，canBuy 为真才能点「买」（buy）；兑换所列 trades（give 交出去的、get 换来的，ok 为真才能点「换」调 trade，done 是换过了）；背包里 sell 大于 0 的东西有「卖」（sell，写能卖多少）；人物详情里有「送礼物」，从背包里挑一样调 gift(东西名, 人名)，for 是这个人的东西标出来「他会喜欢」；选项的 choiceInfo.money 不为 0 时标出花多少、得多少。\n"
       + "· 背包里每样东西有「用上」（useItem）。结局页有「记进他们的记忆」（remember，remembered 为真就显示已经记了）。\n"
       + "open() 只在你实在做不出某一块时当退路用。atEnd 时显示收尾按钮调 finish。busy 不为空时过这一段、收尾的按钮变成等待的样子并禁用。error 不为空时在显眼处显示出来。\n"
       + "【主界面要摆出来的】" + u + "的头像身份、几项数值（带条和 delta）、现在第几段、人物和好感、这一段的安排或" + u + "排了的事、今日事件（scene 的第一句或 last.gist）。\n"
@@ -420,12 +442,13 @@
       me: { name: userName || "我", role: S(g.me && g.me.role), desc: S(g.me && g.me.desc), avatar: await asDataUrl(props.meAvatar) },
       stats: (g.stats || []).map(s => { const dd = last && (last.delta || []).find(x => x.k === s.k); return { name: s.name, v: s.v, max: s.max, end: !!s.end, delta: dd ? dd.d : 0 }; }),
       people: (g.people || []).map(p => ({ name: p.name, role: p.role, goal: p.goal, fear: p.fear, status: p.status, tags: p.tags || [], affection: pct((relWithMe(g, p.name) || {}).v), avatar: pics[p.name].a, portrait: pics[p.name].p })),
+      money: moneyOf(g) ? { name: g.money.name, v: g.money.v } : null, shop: (g.shop || []).map(x => Object.assign({ canBuy: !!moneyOf(g) && (Number(g.money.v) || 0) >= x.price }, x)), trades: (g.trades || []).map(t => ({ give: t.give, get: t.get, done: !!t.done, ok: tradeOk0(g, t) })),
       places: g.places || [], agenda: g.agenda || [], plan: { self: plan.self || "", give: plan.give || "", stir: plan.stir || "", meet: plan.meet || [], events: (plan.events || []).map(i => (g.deck[i] || {}).t).filter(Boolean) },
       deckLeft: Math.max(0, (g.deck || []).length - (g.used || []).length - (plan.events || []).length),
       scene: sc ? { place: S(sc.place), who: S(sc.who), lines: (sc.lines || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))), choices: (sc.choices || []).map(c => S(c.text)), chosen: sc.chosen != null ? sc.chosen : null, reply: chosen ? (chosen.reply || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))) : [] } : null,
-      scenes: scl.map(y => { const ch = y.chosen != null ? (y.choices || [])[y.chosen] : null; return { place: S(y.place), who: S(y.who), play: S(y.play), secs: clamp(Number(y.secs) || 8, 4, 15), def: Number(y.def) || 0, right: y.chosen != null ? Number(y.right) || 0 : null, lines: (y.lines || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))), choices: (y.choices || []).map(c => S(c.text)), choiceInfo: (y.choices || []).map(c => ({ odds: Number(c.odds) || 0, need: S(c.need), locked: !!(S(c.need) && !hasItem(g, c.need)) })), chosen: y.chosen != null ? y.chosen : null, roll: y.roll || null, ok: y.ok !== false, reply: ch ? ((y.ok === false ? ch.failReply : ch.reply) || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))) : [], effect: ch ? [S(ch.plant) && "记下了：" + S(ch.plant), S(ch.trigger) && "下一段会发生：" + S(ch.trigger)].filter(Boolean).join(" · ") : "" }; }),
+      scenes: scl.map(y => { const ch = y.chosen != null ? (y.choices || [])[y.chosen] : null; return { place: S(y.place), who: S(y.who), play: S(y.play), secs: clamp(Number(y.secs) || 8, 4, 15), def: Number(y.def) || 0, right: y.chosen != null ? Number(y.right) || 0 : null, lines: (y.lines || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))), choices: (y.choices || []).map(c => S(c.text)), choiceInfo: (y.choices || []).map(c => ({ odds: Number(c.odds) || 0, need: S(c.need), money: Number(c.money) || 0, locked: !!(S(c.need) && !hasItem(g, c.need)) || !canPay(g, Number(c.money) || 0) })), chosen: y.chosen != null ? y.chosen : null, roll: y.roll || null, ok: y.ok !== false, reply: ch ? ((y.ok === false ? ch.failReply : ch.reply) || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))) : [], effect: ch ? [S(ch.plant) && "记下了：" + S(ch.plant), S(ch.trigger) && "下一段会发生：" + S(ch.trigger)].filter(Boolean).join(" · ") : "" }; }),
       threads: (g.threads || []).map(t => ({ text: t.text, from: t.from, done: !!t.done })),
-      items: (g.items || []).map(it => ({ name: it.name, desc: it.desc || "" })),
+      items: (g.items || []).map(it => ({ name: it.name, desc: it.desc || "", kind: it.kind || "", for: it.for || "", sell: sellPrice(it) })),
       crisis: g.crisis && !g.crisis.done ? { title: g.crisis.title, desc: g.crisis.desc, fail: g.crisis.fail, left: Math.max(1, g.crisis.due - (g.turn || 0)) } : null,
       secrets: (g.secrets || []).map(x => { const op = !!x.seen || secretOpen(g, x); return op ? { n: x.n, open: true, title: x.title, who: x.who || [], place: x.place, lines: (x.lines || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))) } : { n: x.n, open: false, hint: x.hint || "", need: gateZh(g, x) }; }),
       routes: (g.routes || []).map(rt => { const pr = routeProgress(g, rt); return { name: rt.name, hint: rt.hint, desc: g.end ? rt.desc : "", met: pr.met, total: pr.total, done: pr.done, conds: pr.conds.map(c => ({ text: c.zh, ok: c.ok, now: c.now == null ? null : c.now })) }; }), reached: g.end && g.end.route ? g.end.route.name : "", pending: (g.pending || []).map(t => t.text), caused: last ? last.caused || [] : [],
@@ -439,7 +462,7 @@
   // render 里又调 render（先搭架子再调一次自己填内容、或者写成了无限套）：里面那次不立刻进去，等外面这次画完再补跑，最多连补三次，不会爆栈也不会漏画
   // 正在输入时不重画、也不让它自己的 resize 重画：键盘一弹视口就变，整页重画会把正在点的输入框拆掉，键盘跟着收回去（她 2026-12-13「约见男主那个框键盘跳不出来」）
   const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;var CSS=document.createElement('style');CSS.textContent='html,body{max-width:100%!important;overflow-x:hidden!important}*,*::before,*::after{box-sizing:border-box}img,svg,canvas,video{max-width:100%}';(document.head||document.documentElement).appendChild(CSS);var fixWide=function(){try{var vw=document.documentElement.clientWidth;if(document.documentElement.scrollWidth<=vw+2&&document.body.scrollWidth<=vw+2)return;var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];var r=e.getBoundingClientRect();if(r.right<=vw+2&&r.width<=vw+2)continue;var p=e.parentElement,inRow=false;while(p&&p!==document.body){var o=getComputedStyle(p).overflowX;if(o==='auto'||o==='scroll'){inRow=true;break}p=p.parentElement}if(inRow)continue;e.style.maxWidth='100%';e.style.minWidth='0';if(r.width>vw+2){e.style.width='auto'}e.style.overflowWrap='anywhere'}}catch(x){}};var fixTall=function(){try{var vh=window.innerHeight;var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];var cs=getComputedStyle(e);if(cs.webkitLineClamp&&cs.webkitLineClamp!=='none'){e.style.webkitLineClamp='unset';if(cs.display==='-webkit-box')e.style.display='block';e.style.overflow='visible'}if(e.scrollHeight<=e.clientHeight+2)continue;var oy=cs.overflowY;if(oy!=='hidden'&&oy!=='clip'&&!(oy==='auto'&&e.style.overflowX==='auto'))continue;if(e.getBoundingClientRect().height>vh*0.85)continue;e.style.height='auto';e.style.maxHeight='none';if(oy==='hidden'||oy==='clip')e.style.overflowY='visible'}}catch(x){}};var fixRows=function(){try{var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length<2||e.scrollWidth<=e.clientWidth+4)continue;var cs=getComputedStyle(e);if(cs.overflowX==='auto'||cs.overflowX==='scroll')continue;if(cs.display.indexOf('flex')<0&&cs.display.indexOf('grid')<0&&cs.whiteSpace!=='nowrap')continue;e.style.overflowX='auto';e.style.webkitOverflowScrolling='touch';e.style.maxWidth='100%'}}catch(x){}};"
-    + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish','seen','drawWho','drawMe','drawPlace','saveImg','useItem','remember'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
+    + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish','seen','drawWho','drawMe','drawPlace','saveImg','useItem','remember','buy','sell','trade','gift'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
     + "window.addEventListener('error',function(e){P('error',[String(e.message||e)])});window.addEventListener('unhandledrejection',function(e){P('error',[String(e.reason&&e.reason.message||e.reason||'')])});"
     + "var typing=function(){var a=document.activeElement;return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)};var held=null;window.addEventListener('resize',function(e){if(typing())e.stopImmediatePropagation()},true);document.addEventListener('focusout',function(){setTimeout(function(){if(held&&!typing()){var d=held;held=null;draw(d)}},0)});var fixT=0,later=function(){clearTimeout(fixT);fixT=setTimeout(function(){try{fixWide();fixRows();fixTall()}catch(x){}},60)};var guard=function(){var f=window.render;if(f.__sim)return;var depth=0,again=null;var w=function(){if(depth>0){again=arguments;return}depth++;var r,n=0;try{r=f.apply(this,arguments);var top=arguments;while(again&&n<3){var a=again[0]!=null?again:top;again=null;n++;r=f.apply(this,a)}}finally{again=null;depth--}later();return r};w.__sim=1;window.render=w};var urls=[],old=[];var pics=function(o){if(o instanceof Blob){var u=URL.createObjectURL(o);urls.push(u);return u}if(Array.isArray(o))return o.map(pics);if(o&&typeof o==='object'){var r={};for(var k in o)r[k]=pics(o[k]);return r}return o};window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;old=old.concat(urls);urls=[];d={__simData:1,data:pics(d.data)};window.SIM.data=d.data;if(typing()){held=d;return}draw(d)});var draw=function(d){try{if(typeof window.render!=='function')throw new Error('没有 render(data)');if(!window.SIM.ui||typeof window.SIM.ui!=='object')window.SIM.ui={};guard();window.render(d.data);try{var bc=getComputedStyle(document.body).backgroundColor,hc=getComputedStyle(document.documentElement).backgroundColor,ok2=function(c){return c&&c!=='transparent'&&c!=='rgba(0, 0, 0, 0)'};P('bg',[ok2(bc)?bc:ok2(hc)?hc:''])}catch(x){}setTimeout(function(){var o=old;old=[];o.forEach(function(u){try{URL.revokeObjectURL(u)}catch(x){}})},3000);if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}};"
     + "P('ready')})();<\/script>";
@@ -494,6 +517,7 @@
     const list = scenesOf(g), idx = si == null ? curIdx(g) : si, sc = list[idx] || {}, c = (sc.choices || [])[k], lead = S(sc.who);
     if (!c || sc.chosen != null) return "";
     if (S(c.need) && !hasItem(g, c.need)) return "";
+    if (!canPay(g, Number(c.money) || 0)) return "";
     // 掷骰子：odds 是成功率，掷 1-100，≤ odds 就成；不成走 failReply／failD／failPlant
     const odds = Number(c.odds) || 0, roll = odds > 0 ? 1 + Math.floor(Math.random() * 100) : 0, ok = !odds || roll <= odds;
     const plant = S(ok ? c.plant : c.failPlant), trig = ok ? S(c.trigger) : "", n = (g.turn || 0) || 1;
@@ -502,14 +526,14 @@
     const relD = (lead ? [{ a: ME, b: lead, d: dd }] : []).concat((Array.isArray(c.rels) ? c.rels : []).map(r => ({ a: meName(S(r.a)), b: meName(S(r.b)), d: Number(r.d) || 0 })));
     const statD = ok && Array.isArray(c.stats) ? c.stats : [];
     patchOne(g.id, x => { const sl = scenesOf(x).map((y, i) => i === idx ? Object.assign({}, y, { chosen: k, roll: roll || null, ok }) : y);
-      return { scenes: sl, scene: null, rels: applyRels(x.rels, relD), stats: applyStats(x.stats, statD), items: applyItems(x.items, gain, lose, n),
+      return { money: ok ? addMoney(x.money, c.money) : x.money, scenes: sl, scene: null, rels: applyRels(x.rels, relD), stats: applyStats(x.stats, statD), items: applyItems(x.items, gain, lose, n),
         threads: (x.threads || []).concat(plant ? [{ text: plant, from: n, done: false }] : []), pending: (x.pending || []).concat(trig ? [{ text: trig, from: n }] : []),
         choiceHist: (x.choiceHist || []).concat([{ n, who: lead, text: S(c.text), ok: odds ? ok : null }]).slice(-60),
         chosenLog: (x.chosenLog || []).concat([{ who: lead, text: S(c.text) + (odds ? (ok ? "（掷成了）" : "（没成）") : ""), reply: ((ok ? c.reply : c.failReply) || []).map(r => S(r.text)).join(" ").slice(0, 160), plant, trigger: trig }]) }; });
     // 选完弹一行看得见的后果
     const bits = (g.stats || []).map(st => { const d = statD.find(x => x && (x.k === st.k || x.k === st.name)); return d && Number(d.d) ? st.name + " " + (d.d > 0 ? "+" : "") + d.d : ""; }).filter(Boolean)
       .concat(lead && dd ? [lead + " " + (dd > 0 ? "+" : "") + dd] : []).concat(plant ? ["记下了：" + plant] : []).concat(trig ? ["下一段会发生：" + trig] : [])
-      .concat(gain.map(it => "得到：" + it.name)).concat(lose.map(nm => "失去：" + nm));
+      .concat(gain.map(it => "得到：" + it.name)).concat(lose.map(nm => "失去：" + nm)).concat(ok && Number(c.money) && moneyOf(g) ? [g.money.name + " " + (c.money > 0 ? "+" : "") + Math.round(c.money)] : []);
     if (odds) bits.unshift("掷出 " + roll + " / 要 ≤ " + odds + "：" + (ok ? "成了" : "没成"));
     return bits.join(" · ") || "记下了";
   }
@@ -568,12 +592,12 @@
         atChoices ? h("div", { "data-wk": "simchoices", "data-part": play, style: { display: "flex", flexDirection: "column", gap: 8, marginTop: 10 } },
           play === "timed" && left != null ? h("div", { "data-wk": "simtimer", style: { height: 6, borderRadius: 3, background: "rgba(255,255,255,.35)", overflow: "hidden" } }, h("div", { style: { width: Math.max(0, left / secs * 100) + "%", height: "100%", background: left < 3 ? P.red : "#f6ecd8", transition: "width .1s linear" } })) : null,
           play === "guess" ? h("div", { "data-wk": "simguess", style: { alignSelf: "flex-start", padding: "3px 12px", borderRadius: 999, background: "rgba(47,41,35,.8)", color: "#f6ecd8", fontFamily: F_BODY, fontSize: fs(12) } }, "猜猜" + (lead || "对方") + "这会儿在想什么") : null,
-          choices.map((c, k) => { const locked = S(c.need) && !hasItem(g, c.need), odds = Number(c.odds) || 0;
+          choices.map((c, k) => { const poor = !canPay(g, Number(c.money) || 0), locked = (S(c.need) && !hasItem(g, c.need)) || poor, odds = Number(c.odds) || 0;
           return h("button", { key: k, "data-wk": "simchoice", "data-part": locked ? "locked" : odds ? "risk" : "", onClick: () => { if (!locked) pick(k); }, className: "active:opacity-80",
           style: { display: "flex", gap: 10, alignItems: "center", textAlign: "left", padding: "12px 14px", borderRadius: 14, background: locked ? "rgba(230,224,216,.75)" : k === 0 ? "#fbe3e6" : "rgba(255,252,248,.95)", border: "1px solid rgba(255,255,255,.7)", boxShadow: "0 4px 14px -8px rgba(0,0,0,.4)", opacity: locked ? .7 : 1 } },
           h("span", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.red, width: 16 } }, "ABC"[k] || ""),
           h("span", { style: { flex: 1, fontFamily: F_BODY, fontSize: fs(14), color: P.ink, lineHeight: 1.5 } }, S(c.text),
-            locked ? h("span", { style: { display: "block", fontSize: fs(11), color: P.fog, marginTop: 2 } }, "需要：" + S(c.need) + "（身上没有）") : null,
+            locked ? h("span", { style: { display: "block", fontSize: fs(11), color: P.fog, marginTop: 2 } }, poor ? "要花 " + (-Math.round(c.money)) + " " + g.money.name + "（不够）" : "需要：" + S(c.need) + "（身上没有）") : (Number(c.money) && moneyOf(g) ? h("span", { style: { display: "block", fontSize: fs(11), color: P.fog, marginTop: 2 } }, (c.money < 0 ? "花 " : "得 ") + Math.abs(Math.round(c.money)) + " " + g.money.name) : null),
             !locked && S(c.need) ? h("span", { style: { display: "block", fontSize: fs(11), color: P.green, marginTop: 2 } }, "用上：" + S(c.need)) : null),
           odds ? h("span", { style: { flexShrink: 0, padding: "2px 8px", borderRadius: 999, background: "rgba(43,38,32,.08)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub } }, "成功率 " + odds + "%") : null); })) : null,
         ended && (fx || chosen) ? h("div", { "data-wk": "simscenefx", style: { marginTop: 10, padding: "8px 12px", borderRadius: 12, background: "rgba(255,248,236,.92)", fontFamily: F_BODY, fontSize: fs(12.5), color: P.red, lineHeight: 1.55 } },
@@ -612,6 +636,7 @@
             scenes: (Array.isArray(d.scenes) ? d.scenes : d.scene ? [d.scene] : []).filter(y => y && Array.isArray(y.lines)).slice(0, 4), scene: null, sceneImg: "",
             threads: (x.threads || []).map(t => !t.done && (d.resolved || []).some(r => S(r) && (S(r) === t.text || t.text.indexOf(S(r)) >= 0 || S(r).indexOf(t.text) >= 0)) ? Object.assign({}, t, { done: true, doneAt: (x.turn || 0) + 1 }) : t),
             pending: [], chosenLog: [],
+            money: addMoney(x.money, d.income), shop: Array.isArray(d.shop) && d.shop.length ? normShop(d.shop) : x.shop, trades: (x.trades || []).filter(t => !t.done).concat(normTrades(d.trades)).slice(-4), gifts: [],
             items: applyItems(x.items, (Array.isArray(d.gain) ? d.gain : []).map(parseItem).filter(Boolean), (Array.isArray(d.lose) ? d.lose : []).map(S).filter(Boolean), (x.turn || 0) + 1),
             crisis: (() => { const nn = (x.turn || 0) + 1, cur = x.crisis && !x.crisis.done ? x.crisis : null;
               if (cur && d.crisisDone) return Object.assign({}, cur, { done: true, result: "解决了", at: nn });
@@ -653,6 +678,22 @@
       catch (e) { window.toast && toast("没画成：" + String(e && e.message || e).slice(0, 60)); }
       finally { setDrawing(""); }
     };
+    // 买、卖、换、送（她 2026-12-13）：都是这边当场算，不调用；送出去的记进 gifts，下一段的经过里写对方的反应
+    const buy = nm => { const it = (g.shop || []).find(x => x.name === S(nm)); if (!it || done) return ""; if (!moneyOf(g)) return "这一局没有钱"; if ((Number(g.money.v) || 0) < it.price) return g.money.name + "不够";
+      patchOne(g.id, x => ({ money: addMoney(x.money, -it.price), shop: (x.shop || []).filter(y => y.name !== it.name), items: (x.items || []).filter(y => y.name !== it.name).concat([{ name: it.name, desc: it.desc, from: (x.turn || 0) || 1, price: it.price, kind: it.kind, for: it.for }]) }));
+      return "买下了" + it.name + "（-" + it.price + " " + g.money.name + "）"; };
+    const sell = nm => { const it = (g.items || []).find(x => x.name === S(nm)), p = sellPrice(it); if (!it || !p || done || !moneyOf(g)) return "";
+      patchOne(g.id, x => ({ money: addMoney(x.money, p), items: (x.items || []).filter(y => y.name !== it.name) }));
+      return "卖掉了" + it.name + "（+" + p + " " + g.money.name + "）"; };
+    const tradeOk = t => t && !t.done && t.give.every(nm => hasItem(g, nm));
+    const trade = i => { const t = (g.trades || [])[i]; if (!tradeOk(t) || done) return ""; const got = parseItem(t.get);
+      patchOne(g.id, x => ({ trades: (x.trades || []).map((y, j) => j === i ? Object.assign({}, y, { done: true }) : y), items: applyItems(x.items, [got], t.give, (x.turn || 0) || 1) }));
+      return "换到了" + got.name; };
+    const gift = (nm, to) => { const it = (g.items || []).find(x => x.name === S(nm)); if (!it || done || !(g.people || []).some(p => p.name === to)) return "";
+      const d = it.for === to ? (it.kind === "gift" ? 3 : 2) : it.kind === "gift" ? 1 : 0;
+      patchOne(g.id, x => ({ items: (x.items || []).filter(y => y.name !== it.name), rels: applyRels(x.rels, d ? [{ a: ME, b: to, d }] : []), gifts: (x.gifts || []).concat([{ to, item: it.name }]) }));
+      return "把" + it.name + "送给了" + to + (d ? "（好感 +" + d + "）" : "") + "，下一段看" + to + "的反应"; };
+    const [giftOpen, setGiftOpen] = useState(false);
     const saveImg = async k => { if (!k || !props.saveImg) return; try { const ok = await props.saveImg(k); if (!ok && window.toast) toast("没存成"); } catch (e) { window.toast && toast("没存成"); } };
     const picBtn = (wk, part, label, on, dis) => h("button", { "data-wk": wk, "data-part": part, onClick: on, disabled: !!dis, className: "active:opacity-70", style: { padding: "5px 12px", borderRadius: 999, background: P.paper, border: "1px solid " + P.line, fontFamily: F_BODY, fontSize: fs(12), color: P.sub, opacity: dis ? .5 : 1 } }, label);
     const draw = () => { const i = drawEvent(Object.assign({}, g, { used: (g.used || []).concat(plan.events || []) })); if (i == null) return window.toast && toast("事件牌抽完了"); setP({ events: (plan.events || []).concat([i]) }); };
@@ -697,10 +738,14 @@
       if (k === "saveImg") { const kind = S(a[0]), n = S(a[1]); saveImg(kind === "me" ? (g.portraits || {})[MEPIC] : kind === "place" ? (g.bgs || {})[n] : (g.portraits || {})[n]); return; }
       if (k === "useItem") { const n = S(a[0]); if (!done && hasItem(g, n)) { setP({ self: (S(plan.self) ? S(plan.self) + "，" : "") + "用上" + n }); say("这一段用上" + n); } return; }
       if (k === "remember") { if (done && !g.remembered) doRemember(); return; }
+      if (k === "buy") { say(buy(a[0]) || "买不了"); return; }
+      if (k === "sell") { say(sell(a[0]) || "这样东西卖不了"); return; }
+      if (k === "trade") { say(trade(Number(a[0]) || 0) || "东西还没凑齐"); return; }
+      if (k === "gift") { say(gift(a[0], S(a[1])) || "送不了"); return; }
       if (k === "seen") { const i = Number(a[0]); const x = (g.secrets || [])[i]; if (x && !x.seen && secretOpen(g, x)) patchOne(g.id, y => ({ secrets: (y.secrets || []).map((z, j) => j === i ? Object.assign({}, z, { seen: true }) : z) })); return; }
       if (k === "go") { if (!done && !atEnd) go(); return; }
       if (k === "finish") { if (atEnd) finish(); return; }
-      if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (scs.length) openScene(); } else if (["plan", "diary", "news", "rel", "who", "map", "route", "saves", "secret", "bag"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
+      if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (scs.length) openScene(); } else if (["plan", "diary", "news", "rel", "who", "map", "route", "saves", "secret", "bag", "shop"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
     };
     // 现成的几样：点一下填进框里（再点同一条就拿掉）；找人那几条点了直接加上那个人和那句话
     const ideaRow = (k, put) => { const list = ((g.ideas || {})[k] || []).slice(0, 3); if (!list.length) return null;
@@ -721,7 +766,8 @@
       h("div", { style: { display: "flex", alignItems: "center", gap: 7, padding: "4px 12px 4px 4px", borderRadius: 999, background: "rgba(255,255,255,.85)", flex: 1, minWidth: 0 } },
         h(Face, { src: props.meAvatar, name: userName, size: 30, ring: P.red }),
         h("div", { style: { minWidth: 0 } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, userName),
-          h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), color: P.fog, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, g.me ? S(g.me.role) : ""))),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), color: P.fog, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, g.me ? S(g.me.role) : "")),
+        moneyOf(g) ? h("button", { "data-wk": "simmoney", onClick: () => setSheet("shop"), style: { marginLeft: "auto", flexShrink: 0, padding: "2px 8px", borderRadius: 999, background: "#f3e6c8", fontFamily: F_BODY, fontSize: fs(11), color: "#7a5a1e", whiteSpace: "nowrap" } }, g.money.name + " " + g.money.v) : null),
       props.genUI ? h("button", { "data-wk": "simuitoggle", "data-part": g.ui ? "gen" : "make", onClick: () => g.ui ? patchOne(g.id, () => ({ uiMode: "gen", uiErr: "" })) : genUI(), disabled: !!busy, style: { flexShrink: 0, padding: "6px 8px", borderRadius: 12, background: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub, lineHeight: 1.2, whiteSpace: "nowrap" } }, busy === "ui" ? "在写…" : g.ui ? "专属界面" : "生成界面") : null,
       h("div", { style: { flexShrink: 0, textAlign: "center", padding: "4px 9px", borderRadius: 12, background: "rgba(255,255,255,.85)" } },
         h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.ink, lineHeight: 1.2 } }, done ? "终" : turnNow ? "第" + cnNum(turnNow) + unitZh(g) : "开局"),
@@ -743,7 +789,7 @@
           props.drawScene && sc0 ? h("button", { "data-wk": "simdrawscene", onClick: drawScene, disabled: !!busy, style: { marginTop: 10, padding: "6px 14px", borderRadius: 999, border: "1px dashed rgba(110,80,70,.45)", fontFamily: F_BODY, fontSize: fs(12), color: "rgba(110,80,70,.8)" } }, busy === "img" ? "在画…" : "画这一幕（用生图）") : null)) : null,
       // 按钮一多就在这一列里上下滑，不压到底下的危机条和今日事件（她 2026-12-13 那一版加到九颗）
       h("div", { "data-wk": "simnavcol", style: { position: "absolute", left: 10, top: 10, bottom: (g.crisis && !g.crisis.done && !done ? 214 : 140), display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", paddingBottom: 4, scrollbarWidth: "none" } },
-        [["plan", "行事"], ["map", "地图"], ["who", "人物"], ["diary", "日记"], ["news", "小报"], ["rel", "关系"]].concat((g.routes || []).length ? [["route", "结局"]] : []).concat((g.secrets || []).length ? [["secret", "暗处"]] : []).concat([["bag", "背包"]]).concat([["saves", "读档"]]).map(([k, zh]) => navBtn(k, zh))),
+        [["plan", "行事"], ["map", "地图"], ["who", "人物"], ["diary", "日记"], ["news", "小报"], ["rel", "关系"]].concat((g.routes || []).length ? [["route", "结局"]] : []).concat((g.secrets || []).length ? [["secret", "暗处"]] : []).concat([["bag", "背包"]]).concat(moneyOf(g) || (g.shop || []).length ? [["shop", "商店"]] : []).concat([["saves", "读档"]]).map(([k, zh]) => navBtn(k, zh))),
       agenda.length ? h("div", { "data-wk": "simagenda", style: { position: "absolute", right: 10, top: 12, width: 132, padding: "16px 12px 10px", background: "#fffdf8", borderRadius: 4, transform: "rotate(1.5deg)", boxShadow: "0 6px 16px -10px rgba(60,40,30,.6)" } },
         h("span", { style: { position: "absolute", left: "50%", top: -7, width: 46, height: 14, marginLeft: -23, background: "rgba(232,180,190,.75)", transform: "rotate(-3deg)" } }),
         h("div", { style: { fontFamily: SERIF, fontSize: fs(12.5), color: "#b06a78", textAlign: "center", marginBottom: 6 } }, planned.length ? "这一段要做" : "这一段安排"),
@@ -828,6 +874,9 @@
             h("div", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(20), color: P.ink } }, p.name), h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog, marginTop: 2 } }, p.role),
               h("div", { style: { display: "flex", alignItems: "center", gap: 6, marginTop: 10 } }, h("span", { style: { color: "#e07a8f" } }, "♥"), h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: P.ink } }, "好感 " + pct((relWithMe(g, p.name) || {}).v) + "%")),
               h("div", { style: { height: 6, borderRadius: 3, background: "rgba(43,38,32,.08)", marginTop: 5, overflow: "hidden" } }, h("div", { style: { width: pct((relWithMe(g, p.name) || {}).v) + "%", height: "100%", background: "linear-gradient(90deg,#f0a5b4,#e07a8f)" } })))),
+          !done && (g.items || []).length ? h("div", { "data-wk": "simgift", style: { marginTop: 12 } },
+            h("button", { "data-wk": "simgiftbtn", onClick: () => setGiftOpen(v => !v), style: { padding: "5px 12px", borderRadius: 999, background: giftOpen ? P.ink : P.paper, color: giftOpen ? "#f5eddc" : P.sub, border: "1px solid " + P.line, fontFamily: F_BODY, fontSize: fs(12) } }, giftOpen ? "收起" : "送礼物"),
+            giftOpen ? h("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 } }, g.items.map(it => h("button", { key: it.name, "data-wk": "simgiftitem", onClick: () => { say(gift(it.name, p.name)); setGiftOpen(false); }, style: { padding: "5px 11px", borderRadius: 12, background: it.for === p.name ? "#fbe3e6" : P.paper, border: "1px solid " + (it.for === p.name ? P.red : P.line), fontFamily: F_BODY, fontSize: fs(12), color: P.ink } }, it.name + (it.for === p.name ? " · 会喜欢" : "")))) : null) : null,
           props.drawScene ? h("div", { "data-wk": "simportraitbar", style: { display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" } },
             picBtn("simdrawwho", "draw", drawing === "w:" + p.name ? "在画…" : (g.portraits || {})[p.name] ? "重画立绘" : "画立绘", () => drawOne({ name: p.name }, "w:" + p.name), drawing),
             (g.portraits || {})[p.name] ? picBtn("simdrawwho", "save", "存图", () => saveImg(g.portraits[p.name])) : null,
@@ -873,12 +922,28 @@
           h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.sub, lineHeight: 1.8, marginTop: 4 } }, S(x.b)))))),
       (g.segs || []).some(s => (s.news || []).length) ? null : h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, marginTop: 30 } }, "过完第一段，第一期小报就出来了")));
     else if (sheet === "rel") sheetEl = sheetPage("关系", h(RelGraph, { g, props, userName }));
+    else if (sheet === "shop") { const m = moneyOf(g), KZ = { gift: "送人", tool: "道具", special: "门路" };
+      sheetEl = sheetPage("商店", h("div", { "data-wk": "simshop" },
+        m ? h("div", { "data-wk": "simmoneybig", style: { display: "flex", alignItems: "baseline", gap: 8, marginBottom: 14 } }, h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "手上的" + m.name), h("span", { style: { fontFamily: SERIF, fontSize: fs(24), color: P.ink } }, m.v)) : null,
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, marginBottom: 8 } }, "这一段能买到的"),
+        (g.shop || []).length ? h("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, g.shop.map(it => { const ok = !done && m && m.v >= it.price;
+          return h("div", { key: it.name, "data-wk": "simshopitem", "data-part": it.kind, style: { display: "flex", gap: 10, alignItems: "center", padding: "10px 12px", borderRadius: 14, background: P.paper, border: "1px solid " + P.line } },
+            h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: { display: "flex", alignItems: "center", gap: 6 } }, h("span", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, it.name), h("span", { style: { padding: "0 6px", borderRadius: 6, background: "#f1e7d6", fontFamily: F_BODY, fontSize: fs(10), color: P.sub } }, KZ[it.kind] || "")),
+              h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.sub, lineHeight: 1.55, marginTop: 2 } }, it.desc + (it.for ? "　" + it.for + "会喜欢" : ""))),
+            h("button", { "data-wk": "simbuy", disabled: !ok, onClick: () => say(buy(it.name)), style: { flexShrink: 0, padding: "6px 12px", borderRadius: 999, background: ok ? P.ink : "rgba(43,38,32,.12)", color: ok ? "#f5eddc" : P.fog, fontFamily: F_BODY, fontSize: fs(12) } }, (m ? it.price + " " + m.name : "买"))); })) :
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "这一段没什么可买的，下一段会进新货"),
+        (g.trades || []).length ? h("div", { "data-wk": "simtrades", style: { marginTop: 20 } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, marginBottom: 8 } }, "兑换所"),
+          g.trades.map((t, i) => { const ok = !done && tradeOk(t); return h("div", { key: i, "data-wk": "simtrade", "data-on": t.done ? "1" : "0", style: { display: "flex", gap: 10, alignItems: "center", padding: "10px 12px", marginBottom: 8, borderRadius: 14, background: P.paper, border: "1px dashed " + P.line, opacity: t.done ? .55 : 1 } },
+            h("div", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(12.5), color: P.ink, lineHeight: 1.6 } }, t.give.map(nm => h("span", { key: nm, style: { color: hasItem(g, nm) ? P.ink : P.fog } }, nm)).reduce((a2, b2, j) => j ? a2.concat(["、", b2]) : [b2], []), " → ", h("b", null, (parseItem(t.get) || {}).name), h("div", { style: { fontSize: fs(11), color: P.fog } }, (parseItem(t.get) || {}).desc || "")),
+            t.done ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog } }, "换过了") : h("button", { "data-wk": "simdotrade", disabled: !ok, onClick: () => say(trade(i)), style: { flexShrink: 0, padding: "6px 12px", borderRadius: 999, background: ok ? P.red : "rgba(43,38,32,.12)", color: ok ? "#fff" : P.fog, fontFamily: F_BODY, fontSize: fs(12) } }, ok ? "换" : "没凑齐")); })) : null,
+        (g.items || []).some(it => sellPrice(it)) && m ? h("div", { style: { marginTop: 18, fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog } }, "买来的东西在背包里能卖回一半的价。") : null)); }
     else if (sheet === "bag") sheetEl = sheetPage("背包", h("div", { "data-wk": "simbag" },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.6, marginBottom: 12 } }, "你身上的东西。有些对话选项要有某样东西才能选；排事时点「用上」把它写进这一段。"),
       (g.items || []).length ? h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } }, g.items.map((it, i) => h("div", { key: i, "data-wk": "simitem", style: { padding: "12px 12px 10px", borderRadius: 14, background: P.paper, border: "1px solid " + P.line } },
         h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, it.name),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.sub, lineHeight: 1.55, marginTop: 3 } }, it.desc || ""),
         h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 } }, h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog } }, it.from ? "第" + cnNum(it.from) + "段得到" : "开局带着"),
+          !done && sellPrice(it) && moneyOf(g) ? h("button", { "data-wk": "simsellitem", onClick: () => say(sell(it.name)), style: { padding: "3px 8px", marginRight: 4, borderRadius: 999, border: "1px solid " + P.line, fontFamily: F_BODY, fontSize: fs(11), color: P.sub } }, "卖 " + sellPrice(it)) : null,
           !done ? h("button", { "data-wk": "simuseitem", onClick: () => { setP({ self: (S(plan.self) ? S(plan.self) + "，" : "") + "用上" + it.name }); setSheet("plan"); }, style: { padding: "3px 10px", borderRadius: 999, background: P.ink, color: "#f5eddc", fontFamily: F_BODY, fontSize: fs(11) } }, "用上") : null)))) :
         h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, marginTop: 30 } }, "身上还什么都没有"),
       (g.crisis && g.crisis.done) ? h("div", { style: { marginTop: 18, fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "上一件危机「" + g.crisis.title + "」：" + g.crisis.result) : null));
@@ -981,7 +1046,7 @@
         const people = d.people.filter(p => p && S(p.name)).map(p => ({ name: S(p.name), role: S(p.role), goal: S(p.goal), fear: S(p.fear), secret: S(p.secret), status: S(p.status) }));
         names.forEach(n => { if (!people.some(p => p.name === n)) people.push({ name: n, role: "", goal: "", fear: "", secret: "", status: "" }); });
         const g = Object.assign(g0, { title: S(d.title) || "模拟器", art: S(d.art).slice(0, 80), intro: S(d.intro), me: d.me || null, stats, people, rels: applyRels([], (Array.isArray(d.rels) ? d.rels : []).map(r => ({ a: r.a, b: r.b, d: r.v, note: r.note }))),
-          scenes: (Array.isArray(d.scenes) ? d.scenes : d.scene ? [d.scene] : []).filter(y => y && Array.isArray(y.lines)).slice(0, 4), agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], ideas: d.ideas && typeof d.ideas === "object" ? d.ideas : null, items: (Array.isArray(d.items) ? d.items : []).map(parseItem).filter(Boolean).slice(0, 4).map(it => Object.assign({ from: 0 }, it)), routes: (Array.isArray(d.routes) ? d.routes : []).filter(r => r && S(r.name)).slice(0, 6).map(r => ({ name: S(r.name).slice(0, 16), desc: S(r.desc), hint: S(r.hint), stats: Array.isArray(r.stats) ? r.stats : [], aff: Array.isArray(r.aff) ? r.aff : [], threads: Array.isArray(r.threads) ? r.threads : [] })), places: (Array.isArray(d.places) ? d.places : []).map(S).filter(Boolean).slice(0, 12), deck: (Array.isArray(d.deck) ? d.deck : []).filter(e => e && S(e.t)).map(e => ({ t: S(e.t), desc: S(e.desc) })) });
+          scenes: (Array.isArray(d.scenes) ? d.scenes : d.scene ? [d.scene] : []).filter(y => y && Array.isArray(y.lines)).slice(0, 4), agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], ideas: d.ideas && typeof d.ideas === "object" ? d.ideas : null, money: d.money && S(d.money.name) ? { name: S(d.money.name).slice(0, 8), v: Math.max(0, Math.round(Number(d.money.v) || 0)) } : null, shop: normShop(d.shop), trades: normTrades(d.trades), items: (Array.isArray(d.items) ? d.items : []).map(parseItem).filter(Boolean).slice(0, 4).map(it => Object.assign({ from: 0 }, it)), routes: (Array.isArray(d.routes) ? d.routes : []).filter(r => r && S(r.name)).slice(0, 6).map(r => ({ name: S(r.name).slice(0, 16), desc: S(r.desc), hint: S(r.hint), stats: Array.isArray(r.stats) ? r.stats : [], aff: Array.isArray(r.aff) ? r.aff : [], threads: Array.isArray(r.threads) ? r.threads : [] })), places: (Array.isArray(d.places) ? d.places : []).map(S).filter(Boolean).slice(0, 12), deck: (Array.isArray(d.deck) ? d.deck : []).filter(e => e && S(e.t)).map(e => ({ t: S(e.t), desc: S(e.desc) })) });
         g.snaps = [{ n: 0, ts: Date.now(), gist: "开局", state: snapOf(g) }];
         save([g].concat(load())); setOpenId(g.id); setView("game");
       } catch (e) { window.toast && toast("没开成：" + String(e && e.message || e).slice(0, 80)); }
