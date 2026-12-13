@@ -438,7 +438,7 @@
   // 正在输入时不重画、也不让它自己的 resize 重画：键盘一弹视口就变，整页重画会把正在点的输入框拆掉，键盘跟着收回去（她 2026-12-13「约见男主那个框键盘跳不出来」）
   const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;var CSS=document.createElement('style');CSS.textContent='html,body{max-width:100%!important;overflow-x:hidden!important}*,*::before,*::after{box-sizing:border-box}img,svg,canvas,video{max-width:100%}';(document.head||document.documentElement).appendChild(CSS);var fixWide=function(){try{var vw=document.documentElement.clientWidth;if(document.documentElement.scrollWidth<=vw+2&&document.body.scrollWidth<=vw+2)return;var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];var r=e.getBoundingClientRect();if(r.right<=vw+2&&r.width<=vw+2)continue;var p=e.parentElement,inRow=false;while(p&&p!==document.body){var o=getComputedStyle(p).overflowX;if(o==='auto'||o==='scroll'){inRow=true;break}p=p.parentElement}if(inRow)continue;e.style.maxWidth='100%';e.style.minWidth='0';if(r.width>vw+2){e.style.width='auto'}e.style.overflowWrap='anywhere'}}catch(x){}};var fixRows=function(){try{var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length<2||e.scrollWidth<=e.clientWidth+4)continue;var cs=getComputedStyle(e);if(cs.overflowX==='auto'||cs.overflowX==='scroll')continue;if(cs.display.indexOf('flex')<0&&cs.display.indexOf('grid')<0&&cs.whiteSpace!=='nowrap')continue;e.style.overflowX='auto';e.style.webkitOverflowScrolling='touch';e.style.maxWidth='100%'}}catch(x){}};"
     + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish','seen','drawWho','drawMe','drawPlace','saveImg','useItem','remember'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
-    + "window.addEventListener('error',function(e){P('error',[String(e.message||e)])});"
+    + "window.addEventListener('error',function(e){P('error',[String(e.message||e)])});window.addEventListener('unhandledrejection',function(e){P('error',[String(e.reason&&e.reason.message||e.reason||'')])});"
     + "var typing=function(){var a=document.activeElement;return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)};var held=null;window.addEventListener('resize',function(e){if(typing())e.stopImmediatePropagation()},true);document.addEventListener('focusout',function(){setTimeout(function(){if(held&&!typing()){var d=held;held=null;draw(d)}},0)});var urls=[],old=[];var pics=function(o){if(o instanceof Blob){var u=URL.createObjectURL(o);urls.push(u);return u}if(Array.isArray(o))return o.map(pics);if(o&&typeof o==='object'){var r={};for(var k in o)r[k]=pics(o[k]);return r}return o};window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;old=old.concat(urls);urls=[];d={__simData:1,data:pics(d.data)};window.SIM.data=d.data;if(typing()){held=d;return}draw(d)});var draw=function(d){try{if(typeof window.render!=='function')throw new Error('没有 render(data)');window.render(d.data);fixWide();fixRows();setTimeout(function(){var o=old;old=[];o.forEach(function(u){try{URL.revokeObjectURL(u)}catch(x){}})},3000);if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}};"
     + "P('ready')})();<\/script>";
   function pickHtml(raw) {
@@ -456,7 +456,7 @@
     // 监听只挂一次，动作一律走最新那一份（不然拿到的是第一次画时的 busy、plan）
     const actRef = React.useRef(onAct), failRef = React.useRef(onFail); actRef.current = onAct; failRef.current = onFail;
     const cur = React.useRef(null); cur.current = { g, plan, busy, err, drawing };
-    const shownIdx = React.useRef(null);
+    const shownIdx = React.useRef(null); const seenErr = React.useRef([]);
     const push = async () => { const f = ref.current; if (!f || !f.contentWindow || !readyRef.current) return; const c = cur.current; shownIdx.current = curIdx(c.g); try { f.contentWindow.postMessage({ __simData: 1, data: await uiData(c.g, props, c.plan, c.busy, c.err, userName, c.drawing) }, "*"); } catch (e) {} };
     useEffect(() => {
       const on = e => {
@@ -464,7 +464,7 @@
         const d = e.data || {}; if (!d.__sim) return;
         if (d.type === "ready") { readyRef.current = true; push(); }
         else if (d.type === "rendered") okRef.current = true;
-        else if (d.type === "error") { if (!okRef.current) failRef.current(String((d.args || [])[0] || "界面出错了")); }
+        else if (d.type === "error") { const m = String((d.args || [])[0] || "界面出错了"); if (!okRef.current) failRef.current(m); else if (seenErr.current.indexOf(m) < 0) { seenErr.current.push(m); window.toast && toast("这套界面这里出错了：" + m.slice(0, 60) + "（点右下「⋯」能用内置的）"); } }
         else if (d.type === "act") actRef.current(String((d.args || [])[0] || ""), (d.args || []).slice(1), shownIdx.current);
       };
       window.addEventListener("message", on);
