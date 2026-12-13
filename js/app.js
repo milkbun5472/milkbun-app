@@ -28942,7 +28942,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const _momPinSpec = ",\"pin\":\"（可选）想把这条钉在自己朋友圈主页最上面就填 true，别人点进你主页先看到它；不想就不填" + (_momPinned.length ? "。你现在已经钉着：" + _momPinned.slice(0, 3).map(m => "「" + String(m.content || "").slice(0, 24) + "」").join("") : "") + "\"";
       const _momBi = ProbeZh.on(settingsFor(char.id));
       // 他也能配一张自己的表情包（她 2026-12-09「朋友圈能不能发表情包，我和 c 都可以」）：从他自己那几份里挑，照抄关键词；不配就不填
-      const _momEms = (typeof emotesForChar === "function" ? emotesForChar(char.id) : []).filter(e => e && e.url && e.keyword);
+      const _momEms = loadJSON("x_momentEmote", true) === false ? [] : (typeof emotesForChar === "function" ? emotesForChar(char.id) : []).filter(e => e && e.url && e.keyword);
       const _momEmSpec = _momEms.length ? "\"emote\":\"（可选）想配一张你的表情包就照抄它的关键词，从这些里挑一个：" + [...new Set(_momEms.map(e => String(e.keyword).trim()))].slice(0, 60).join("、") + "；不配就不填\"," : "";
       // 评论也一起译（她 2026-10-03：「朋友圈评论的外语能不能也翻译了」）——在同一轮里要，不额外花钱。说法走公共的 ProbeZh
       const _momBiSpec = _momBi ? ProbeZh.spec("这条朋友圈正文", "下面那些评论里，不是中文的那几条也各自给一份中译，填在那条评论自己的 zh 里。") : "";

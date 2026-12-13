@@ -11388,7 +11388,7 @@ function MomentsFeed({
             h("div", { className: "flex", style: { gap: 6, overflowX: "auto", overscrollBehaviorX: "contain", WebkitOverflowScrolling: "touch", scrollbarWidth: "none", paddingBottom: 2 } },
               [{ id: null, name: "全部" }].concat(ms).map(mk => { const on = maskView === mk.id;
                 return h("button", { key: String(mk.id), "data-on": on ? "1" : "0", onClick: () => { setMaskView(mk.id); setCamOpen(false); }, style: { padding: "4px 10px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flexShrink: 0 } }, mk.id === null ? "全部" : mk.name); }))); })(),
-        h("div", { style: { padding: "6px 14px 8px", borderTop: "1px solid " + t.line } }, h(MomentAutoImgSwitch, null))) : null,
+        h("div", { style: { padding: "6px 14px 8px", borderTop: "1px solid " + t.line } }, h(MomentAutoImgSwitch, null), h(MomentEmoteSwitch, null))) : null,
       maskView !== null ? h("button", { "data-wk": "momaskchip", onClick: () => setMaskView(null), style: { position: "absolute", top: 16, left: 14, padding: "5px 11px", borderRadius: 999, background: "rgba(0,0,0,.35)", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } },
         "只看「" + (((window.__momentMasks ? window.__momentMasks() : []).find(x => x.id === maskView) || {}).name || "这张面具") + "」 ×") : null,
       h("div", { className: "flex items-end", style: { position: "absolute", right: 16, bottom: -30, gap: 12 } },
@@ -11708,6 +11708,8 @@ function MomMuteToggle({ id }) {
 }
 // 这颗只管角色发的；她自己发的那条画不画，发的时候在编辑框里挑（群友 2026-12-01「我和角色的能不能分开」）
 function MomentAutoImgSwitch() { return h(AutoImgSwitch, { storeKey: "x_momentAutoImg", label: "TA 们发的自动配图" }); }
+// TA 们发朋友圈配不配表情包（她 2026-12-13「朋友圈表情包能不能选开啊默认开」）：关了就不把表情包单子给 TA，TA 也就不配
+function MomentEmoteSwitch() { return h(AutoImgSwitch, { storeKey: "x_momentEmote", label: "TA 们发的配表情包", def: true }); }
 // 「不看 TA 的朋友圈」（群友 2026-10-31）：她这边刷朋友圈时把这几位的藏起来；TA 照常发，TA 那头什么都不知道。
 function momMutedIds() { try { const v = loadJSON("x_momMute", []); return Array.isArray(v) ? v.map(String) : []; } catch (e) { return []; } }
 // 朋友圈个人页（仿微信「我的相册/TA 的朋友圈」）：封面 + 头像 + 签名 + 此人所有动态；me 可发/删/换封面
