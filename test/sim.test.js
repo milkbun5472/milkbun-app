@@ -141,7 +141,7 @@ console.log("sim del+narrate ok");
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/文字不截成省略号/.test(s)) throw new Error("生成界面不该截省略号"); console.log("sim no ellipsis ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
   if (!/const bgOf = \(g, place\) => \(g\.bgs \|\| \{\}\)\[S\(place\)\]/.test(s)) throw new Error("场景按地点存");
-  if (!/h\(Portrait, \{ g, props, name: lead/.test(s)) throw new Error("对话页用画好的立绘");
+  if (!/h\(Portrait, \{ g, props, name: other/.test(s)) throw new Error("对话页用画好的立绘");
   if (!/delete c\.portraits; delete c\.bgs/.test(s) || !/portraits: x\.portraits, bgs: x\.bgs/.test(s)) throw new Error("读档不该丢画好的图");
   if (!/\\"art\\":/.test(s) || !/g\.art/.test(a) || !/saveImg: k =>/.test(a)) throw new Error("画风和存图");
   console.log("sim pics ok"); }
