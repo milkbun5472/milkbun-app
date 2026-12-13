@@ -595,7 +595,8 @@ async function pumpSSE(r, opts, consume, hooks) {
   const cancelReader = () => { try { Promise.resolve(reader.cancel()).catch(() => {}); } catch (e) {} };
   // 写长文那几枪（timeout ≥ 5 分钟）流起来以后中途停顿也多给一点：几路一起写时中转慢下来，停个一两分钟很常见（她 2026-11-30「重写好几张卡就容易被掐」）；
   //   平时聊天回一句照旧 90 秒
-  const SILENCE_MS = (opts && opts.streamSilenceMs) || (opts && opts.timeout >= 300000 ? 180000 : 90000);
+  // 中途停顿：边收边念的（通话）有人正听着，90 秒就报；别的都是收完才拼起来的，给 3 分钟（她 2026-12-13「所有不应该只等90秒」）
+  const SILENCE_MS = (opts && opts.streamSilenceMs) || (opts && typeof opts.onDelta === "function" && !(opts.timeout >= 300000) ? 90000 : 180000);
   // 正文还没开始流之前可以多等（群友 2026-11-27 同人文「流式回复中途静默超过 90 秒」）：思考型模型先在心里想，
   //   有的中转那段时间一个字节都不发，长文想上两三分钟很常见——那不是断线。开头只来几个小包（role、空 delta）也还算没开始；
   //   真流起来（收过 2KB 以上）以后照旧 90 秒判断线
@@ -608,7 +609,7 @@ async function pumpSSE(r, opts, consume, hooks) {
   const _saidSilence = !!(opts && opts.streamSilenceMs);
   const FIRST_SILENCE_MS = (opts && opts.streamFirstSilenceMs)
     || (opts && opts.timeout >= 300000 ? 300000
-      : (_liveDelta || _saidSilence ? SILENCE_MS : Math.max(SILENCE_MS, 180000)));
+      : (_liveDelta || _saidSilence ? SILENCE_MS : 300000));
   let gotBytes = 0;
   const TOTAL_MS = (opts && opts.streamTotalMs) || 600000;
   const t0 = Date.now();
@@ -624,10 +625,17 @@ async function pumpSSE(r, opts, consume, hooks) {
     let silenceTimer;
     let chunk;
     try {
-      chunk = await Promise.race([
-        reader.read(),
-        new Promise((resolve, rej) => { silenceTimer = setTimeout(() => grace != null ? resolve({ done: true, finished: true }) : rej(new Error("__stream_silence__")), grace != null ? grace : (gotBytes > 2048 ? SILENCE_MS : FIRST_SILENCE_MS)); })
-      ]);
+      // 切到别的 App 那段不算静默（她 2026-12-13 群友：跑去站子后台看日志，回来就「静默超过 90 秒」）：手机把这页挂起时字节送不进来，
+      //   等的这一段里页面藏起来过，就再等一轮，真断了下一轮照样会报
+      const readP = reader.read();
+      const waitOnce = () => new Promise((resolve, rej) => { let hid = typeof document !== "undefined" && document.hidden;
+        const onVis = () => { if (document.hidden) hid = true; };
+        if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVis);
+        silenceTimer = setTimeout(() => { if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVis);
+          if (grace != null) resolve({ done: true, finished: true }); else if (hid && Date.now() - t0 <= TOTAL_MS) resolve({ again: true }); else rej(new Error("__stream_silence__")); },
+          grace != null ? grace : (gotBytes > 2048 ? SILENCE_MS : FIRST_SILENCE_MS)); });
+      chunk = await Promise.race([readP, waitOnce()]);
+      while (chunk && chunk.again) { clearTimeout(silenceTimer); chunk = await Promise.race([readP, waitOnce()]); }
     } catch (e) {
       cancelReader();
       if (String(e && e.message).indexOf("__stream_silence__") >= 0) throw new Error("流式回复中途静默超过 " + Math.round((gotBytes > 2048 ? SILENCE_MS : FIRST_SILENCE_MS) / 1000) + " 秒（桥或网关可能断了），已断开——请重试");
@@ -904,7 +912,7 @@ if (typeof window !== "undefined") window.CallLog = CallLog;
 const CALL_FN_LABEL = Object.freeze({"collectRealSongs": "歌单·找真歌", "stampRun": "邮票册·写卡", "generateEssay": "日记·随记", "saveTemperamentAnchors": "写性格·定锚", "onDuelChat": "集邮·对局时聊天", "cameraGenFit": "相机·配一套衣服", "cameraWriteShot": "相机·写一版画面", "cameraLook": "相机·给TA看", "cameraShare": "相机·发给TA", "tripPlan": "相机·旅行排行程", "tripCard": "相机·旅行明信片", "tripMore": "相机·旅行回信／手账", "moviePlan": "相机·电影剧本", "moviePoster": "相机·电影海报", "movieScene": "相机·电影剧照", "moviePremiere": "相机·电影首映", "worldsPlan": "相机·平行人生", "worldCard": "相机·平行人生写真", "worldMore": "相机·平行人生", "driftShot": "相机·漂流相机", "driftReshoot": "相机·漂流相机重拍", "driftDevelop": "相机·漂流相机冲洗", "tourPlan": "相机·巡演排期", "adPlan": "相机·代言策划", "fashionPlan": "相机·时装周策划", "calPlan": "相机·月历策划", "paintPlan": "相机·进画策划", "paintRoom": "相机·进画一幅", "paintWrap": "相机·进画出画廊", "cosPlan": "相机·出cos策划", "cosShot": "相机·出cos一张", "cosWrap": "相机·出cos收工", "ballPlan": "相机·舞会策划", "ballShot": "相机·舞会一张", "ballWrap": "相机·舞会散场", "seriesPlan": "相机·一张接一张策划", "seriesShot": "相机·一张接一张", "seriesWrap": "相机·一张接一张散场", "bookPlan": "相机·入书策划", "bookChapter": "相机·入书一章", "bookWrap": "相机·入书合上书", "calMonth": "相机·月历一页", "fashionStage": "相机·时装周一站", "adShot": "相机·代言一张", "adWrap": "相机·代言收工", "tourStop": "相机·巡演一站", "tourFinale": "相机·巡演谢幕", "showPlan": "相机·真人秀策划", "showGenres": "相机·真人秀想题材", "showEp": "相机·真人秀一期", "showFinale": "相机·真人秀告白夜", "onGenAlt": "小号房·起小号", "onGenPatSig": "拍一拍后缀", "replyDrawerMine": "情侣空间·抽屉回信", "peekDailyEnsure": "查手机·日常联系人", "writeBdayLetter": "生日信", "openBdayPlan": "生日计划", "suggestGroupName": "起群名", "drawLuckyChat": "幸运字符", "stampBeg": "集邮·生日池讨卡", "stampWriteSmall": "集邮·写小卡", "stampWriteSSR": "集邮·写 SSR", "stampInner": "集邮·SSR 换他视角重读", "stampExtra": "集邮·加一面", "stampReshot": "集邮·重拍", "stampPoke": "集邮·戳卡面", "genMyWeek": "我的一周", "regenCharAlt": "论坛·重起小号", "askForumWechat": "论坛·要微信", "spaceHomeTa": "情侣空间·TA 动手", "spaceBookTa": "情侣空间·TA 动笔", "collageArrange": "拼贴·TA 摆", "collageLook": "拼贴·TA 看看动几下", "collageChoose": "拼贴·TA 挑一个", "collageDraft": "拼贴·TA 起稿", "tripBookSearch": "旅行·查机票酒店", "comicFromMessages": "聊天变漫画", "coverCopy": "封面上的字", "studioShoot": "照相馆·拍", "replyToQA": "情侣问答·回答", "pickEmoteNine": "表情包·挑九宫格", "pickMyEmoteNine": "表情包·挑我的九宫格", "extractMemories": "记忆·提取", "extractGroupMemories": "记忆·群聊提取", "splitMemoryToEntries": "记忆·拆条", "generateRelation": "生成关系", "generateMyNpc": "生成我的配角", "generateNpcs": "生成配角", "generateNpc": "生成配角", "generateOfflineGroup": "群线下", "oocAsk": "场外问一句", "oocAskGroup": "群里场外问一句", "generateDiary": "日记", "gachaRedeem": "抽卡兑换", "mkThread": "查手机·聊天记录", "desireTendAllToday": "念头", "sendForumPM": "论坛私信", "openAnon": "匿名提问", "makeupOpen": "和好间", "callSend": "通话", "askYesNo": "问TA答不答应", "askAnonMe": "匿名提问", "_replyTurn": "聊天回复", "wearMatch": "穿搭", "watchKnock": "一起看", "unlinkCouple": "解除情侣", "tripPlanGen": "旅行行程", "summarizeChatRoom": "小房间小结", "schedMaybeSelfRevise": "日程自己改", "runProbeRetry": "重试", "routeWorld": "地图路线", "rerollCoupleQA": "情侣问答", "requestKinshipRaise": "亲属卡加额度", "replyGroup": "群聊", "refreshAnonPersona": "匿名主页", "reactToUserMoment": "回你的朋友圈", "radioAsk": "电台", "pinWishAsChar": "愿望板", "openAnonBox": "匿名箱", "observeRelationshipBShadow": "关系观察", "notifyChapterToChars": "同人文通知", "myClosetGen": "我的衣柜", "momentReplies": "朋友圈评论", "makeupSay": "和好间", "leaveInCoupleSpace": "情侣空间留言", "leaveAtHis": "去TA那儿留言", "ifOpen": "另一种我们", "ifAdvance": "另一种我们", "handPhoneTo": "给TA看手机", "generateTemperamentDraft": "写性格", "genWorldNodes": "地图", "genWorld": "地图", "genWhisper": "悄悄话", "genWeekSpend": "一周消费", "genWatchSession": "一起看", "genWalletProfile": "钱包档案", "genTimelineMusing": "时光轴感慨", "genTakeout": "外卖", "genSnoop": "查手机", "genShop": "购物", "genScheduleWeek": "一周日程", "genScheduleDay": "日程", "genPollVotes": "群投票", "genPhoneApp": "查手机", "genPhoneAll": "查手机", "genNetizenQ": "网友提问", "genMoment": "朋友圈", "genLetterReply": "情书回信", "genGiftThought": "礼物心声", "genExDiaryReply": "交换日记", "genDwellPlace": "去处", "genDateOutfits": "约会穿搭", "genDailySpend": "每日消费", "genCoupleRecall": "情侣回忆", "genCoupleLetter": "情书", "genCoupleDisc": "情侣唱片", "genClosetMore": "衣柜", "genCharPlaylist": "TA的歌单", "genCarrySection": "随身物品", "genCarryAll": "随身物品", "genCalMonth": "日历", "genAnonMe": "匿名主页", "gazeCall": "Ta 眼里", "gardenPlantGen": "种花", "ensureCharForumMeta": "论坛主页", "endCall": "通话小结", "desireMuseFor": "念头", "decidePayLater": "代付", "decideGroupPayLater": "群代付", "charReceiveGiftReact": "收到礼物", "brewAnonPool": "匿名箱", "blockedReaction": "拉黑反应", "backfillMemEmotion": "记忆补情绪", "autoForumForChar": "论坛发帖", "autoBuryCapsuleForChar": "时光胶囊", "astroSignSweep": "星盘", "askAnon": "匿名提问", "answerCoupleQA": "情侣问答", "_pageTheme": "页面配色", "summarizeGroup": "总结群聊", "summarizeChatBlock": "总结聊天", "summarizeChat": "总结聊天", "scenePhotoBrief": "线下照片", "offlineSummaryCall": "线下小结", "offlineRewriteScene": "线下改写", "naiTagsFor": "生图标签", "jpKanaReading": "日文注音", "generateDiaryComment": "日记评论", "_transModel": "翻译", "probeAs": "直播", "probeMany": "直播", "askStranger": "刷视频", "probeStranger": "刷视频", "onSummarizePin": "回忆卡", "onRecall": "回忆卡", "onConnect": "电台", "onStudio": "电台", "onWheelReact": "转盘", "phoneCalendarFor": "查手机·日历", "genForumBoard": "论坛", "loadForumComments": "论坛评论", "genMoreComments": "论坛评论", "refreshForumPMs": "论坛私信", "startForumPM": "论坛私信", "forumMineTick": "论坛", "genRepliesToMe": "论坛回复", "genForumSearch": "论坛搜索"});
 const CALL_FILE_LABEL = Object.freeze({"health-core": "健康", "netroom": "联机", "netroom-trpg": "联机·跑团", "pomodoro-core": "番茄钟", "fanfic-core": "同人", "impression-core": "印象卡", "ledger-core": "记账", "zhaoying-core": "照影·性格小测", "assistant": "秋秋", "astro": "星盘", "capsule": "时光胶囊", "fridge": "冰箱", "companion": "桌宠", "debate": "擂台", "dream": "梦境", "dreamjournal": "梦境日记", "fairy-garden": "小世界", "fanfic": "同人文", "games": "小游戏", "health": "健康", "impression": "月度印象", "ledger": "记账", "listen-talk": "一起听", "memo": "备忘录", "pomodoro": "番茄钟", "read": "一起读", "study": "一起学", "style-presets": "文风预设", "tarot": "塔罗", "theater": "小剧场", "trpg": "跑团", "watch": "一起看", "weekly": "周刊"});
 // tag 是调用点自己起的名字：中文直接用；英文那几个翻一下，认不出的不显示（落到「其他」），别把英文摆到她眼前
-const CALL_TAG_LABEL = Object.freeze({ netroom: "联机房间", zhaoying: "照影·性格小测", shike: "时刻", biece: "别册·番外", radio: "电台", mydaily: "查手机·日常联系人", drawer: "情侣空间·抽屉回信", friendreq: "加好友", stamps: "集邮·信里附言", stampstory: "集邮·剧情闯关", stampshop: "集邮·小店", stamppatrol: "集邮·巡查", stampduel: "集邮·对局", stampdispatch: "集邮·派遣", stampcoach: "集邮·教练", live: "直播", shua: "刷视频", phoneWatch: "查手机", "notif-test": "测试通知", astro: "星盘", tarot: "塔罗", "wh-": "悄悄话", "mom-": "朋友圈", health: "健康" });
+const CALL_TAG_LABEL = Object.freeze({ netroom: "联机房间", zhaoying: "照影·性格小测", shike: "时刻", biece: "别册·番外", sim: "模拟器", radio: "电台", mydaily: "查手机·日常联系人", drawer: "情侣空间·抽屉回信", friendreq: "加好友", stamps: "集邮·信里附言", stampstory: "集邮·剧情闯关", stampshop: "集邮·小店", stamppatrol: "集邮·巡查", stampduel: "集邮·对局", stampdispatch: "集邮·派遣", stampcoach: "集邮·教练", live: "直播", shua: "刷视频", phoneWatch: "查手机", "notif-test": "测试通知", astro: "星盘", tarot: "塔罗", "wh-": "悄悄话", "mom-": "朋友圈", health: "健康" });
 function callTagLabel(tag) {
   const t = String(tag || "");
   if (!t) return "";
@@ -1001,6 +1009,7 @@ const APP_ROUTE_APPS = Object.freeze([
   { key: "collage", zh: "拼贴、漫画与表情包", pre: ["拼贴", "聊天变漫画", "封面上的字", "表情包"] },
   { key: "fanfic", zh: "同人文", pre: ["同人"] },
   { key: "biece", zh: "别册", pre: ["别册"] },
+  { key: "sim", zh: "模拟器", pre: ["模拟器"] },
   { key: "radio", zh: "电台", pre: ["电台"] },
   { key: "theater", zh: "小剧场", pre: ["小剧场"] },
   { key: "ifworld", zh: "另一种我们", pre: ["另一种我们"] },
@@ -1192,7 +1201,9 @@ async function callAI(p, system, messages, opts) {
 async function callAIOnce(p, system, messages, opts) {
   if (!p) throw new Error("没有可用的文字模型，请到设置检查主模型或已选择的后台模型");
   opts = opts || {};
-  const reqTimeout = opts.timeout || 120000;
+  // 等多久一律不少于 5 分钟（她 2026-12-13「我们所有不应该只等90秒啊」）：各处写的 90 秒、两分钟、两分半是按「平常多久写完」估的，
+  //   可思考型模型、慢中转、写长的那几枪常常要三四分钟，到点一掐，站子那头照样写完扣钱。只有一分钟以内的（测一下线路这种）照它自己的
+  const reqTimeout = opts.timeout && opts.timeout < 60000 ? opts.timeout : Math.max(opts.timeout || 0, 300000);
   // 失败时她在手机上看不到 console，只能看气泡。把「这一次到底发了多大、等了多久」
   // 一起报出来：几乎瞬间失败 = 上游把请求打回来了（拦截/格式/配额）；
   // 等了几十秒才失败 = 超时/冷启动。这两种的修法完全不同，不该靠猜。
@@ -8795,7 +8806,7 @@ const DURABLE_TEXT_KEYS = new Set([
   "x_couple", "x_couples", "x_coupleProfile", "x_coupleHome", "x_coupleBreakup",
   "x_coupleNotes", "x_coupleQA", "x_coupleQATitle", "x_coupleQACustom",
   "x_coupleExDiary", "x_coupleTimeline", "x_coupleAnniv", "x_coupleLetters", "x_coupleDrawer", "x_coupleTrips", "x_coupleGarden", "x_studio", "x_coupleShots", "x_makeup", "x_openers", "x_myCloset", "x_phoneLastAll", "x_ifLines",
-  "x_coupleLetterCfg", "x_coupleSweet", "x_spaceBooks", "x_spaceHome", "x_fridge", "x_biece", "x_radioShows", "x_radioSfx",
+  "x_coupleLetterCfg", "x_coupleSweet", "x_spaceBooks", "x_spaceHome", "x_fridge", "x_biece", "x_sims", "x_simEndings", "x_radioShows", "x_radioSfx",
   // v72.19（她 2026-09-20：「全都带进 indexdb 取消上限」）：这一批同样是【会一直长大的她的东西】，
   // 却还留在 5MB 那个池子里，于是各自被一个上限挤着——而那些上限本来就是为 localStorage 定的。
   // 搬进来之后墙没了，上限也跟着撤（见 app.js 各处的注释）。
@@ -13327,6 +13338,8 @@ if (typeof window !== "undefined") window.probeBiLine = probeBiLine;
 async function runProbeInner(p, ctx, probe) {
   // 等多久、能不能中途掐断：调用方传 probe.timeout / probe.signal，原样交给 callAI——
   //   别在外面拿 Promise.race 自己赛跑（赛输了请求还在后台跑、照样计费）。2026-10-20 收
+  // 写一整篇的（probe.story，别册番外这种）没说等多久就按长文给（她 2026-12-13 群友截图：站子 4 分钟写完 1.1 万字，App 这边 90 秒就判断线）
+  if (probe && probe.story && !probe.timeout) probe = { ...probe, timeout: LONG_WRITE.timeout, stream: probe.stream != null ? probe.stream : LONG_WRITE.stream };
   const _probeWait = { ...(probe && probe.timeout ? { timeout: probe.timeout } : {}), ...(probe && probe.signal ? { signal: probe.signal } : {}), ...(probe && probe.stream ? { stream: true } : {}) };   // stream：写长文那几枪（LONG_WRITE）边写边收
   // ⚠️站的位置（four-surfaces-same-context 里 v55.91 那一条）：
   // 这个开场白把模型放在【分析师的椅子】上——「不要扮演角色对话，冷静推演」。
@@ -13342,11 +13355,17 @@ async function runProbeInner(p, ctx, probe) {
       // 点名「她」是谁（群友 2026-10-22：情书、悄悄话写给了他认识的另一个角色）：任务里只写「用户／她／对方」，
       //   他上下文里还有别的人，模型就会挑一个现成的名字。所有「TA亲口写给她」的那几处共用这一句。
       + ((ctx.profile && String(ctx.profile.name || "").trim()) ? "下面任务里说的「她」「用户」「对方」，都是「" + String(ctx.profile.name).trim() + "」——一直跟你聊天的那个人，不是你认识的别的谁；任务里点了别人的名字时才是别人。" : "")
+    // probe.narrate：讲一个好几个人的故事（模拟器，她 2026-12-13「确认一下叙事本身不会八股，要说人话」）：
+    //   不扮其中一个人（voice 那句「你就是 X 本人」不对），也不是冷静推演（那句会把正文写成判词）——是一个会讲故事的人
+    : probe.narrate ? "你在讲一个有好几个人的故事。下面是这些人各自的设定、记忆和这一局的局面。叙述用平常人讲故事的话，具体、有画面；每个人开口说的是他本人此刻会说的话，照他的人设、年纪、身份和脾气，口语，有停顿、会说半句、会岔开。输出严格按 JSON，但每一句正文都是给人读的故事，不是分析、不是总结、不是判词。"
     : "你是角色状态推演引擎。不要扮演角色对话，而是基于背景冷静推演，严格输出 JSON。";
   const thoughtHead = probe.voiceThought
     ? "你就是「" + ((ctx.char && ctx.char.name) || "TA") + "」本人。下面是完整设定和实际已知的上下文。这次只写未说出口的内心片段，按任务输出合法 JSON。" : head;
+  // probe.narrate：讲一个好几个人的故事（模拟器，她 2026-12-13「确认一下叙事本身不会八股，要说人话」）：
+  //   不扮其中一个人（voice 那句「你就是 X 本人」不对），也不是冷静推演（那句会把正文写成判词）——是一个会讲故事的人
   const sceneHead = probe.voiceScene
-    ? "你就是「" + ((ctx.char && ctx.char.name) || "TA") + "」本人。按下方现场事实和完整设定，写真实说出口的话；当前说话对象由现场任务确定。输出严格按 JSON。" : head;
+    ? "你就是「" + ((ctx.char && ctx.char.name) || "TA") + "」本人。按下方现场事实和完整设定，写真实说出口的话；当前说话对象由现场任务确定。输出严格按 JSON。"
+    : head;
   // TA 亲口说话的那几处（戳卡面、情书、悄悄话、朋友圈……）也要「这个人是谁」的后两层（她 2026-11-29「戳戳卡面带上人设反八股声纹那一套了吗」）：
   //   语气锚（语气和年龄感照人设、惯性不算成长）、整张卡（别只演卡上最响的那个词）。单聊／群聊／一起学都有，公共推演这条原来没有。
   //   长出来的自我那层已经带着整张卡的就不再发一遍

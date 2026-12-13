@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.181";
+const APP_VERSION = "v91.218";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -19871,6 +19871,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     window.StampsCore.save(st);
   };
   // 一批卡：同一个人的 R、SR 一次写完；每张 SSR 单独一次
+  // 写卡失败的原因整段留着（她 2026-12-12「写卡失败有报错看得出来是为啥错了」）：原来截到 60 字，
+  //   后面那段〔模型｜等了几秒｜…〕诊断正好被切掉，只剩「没写出来：上游返回」半句。
+  const stampErrText = e => String((e && e.message) || e || "").trim().slice(0, 600);
   // 写卡：同一个人的 R、SR 每十张并成一次调用（跟一个十连一样大），SSR 一张一次；最多同时跑两次，其余排队
   //   （她 2026-10-26：开幕一口气抽了一百多张，全并成一次、全一起发，大半没写出来）
   const stampWrite = async cards => {
@@ -19889,7 +19892,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       big.forEach(c => q.push(() => stampWriteSSR(char, c)));
       queues.push(q);
     });
-    (cards || []).forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: true, err: "" }));
+    (cards || []).forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: true, writingBoot: (window.__stampBoot = window.__stampBoot || Date.now()), err: "" }));
     let next = 0;
     const lane = async () => { while (next < queues.length) { const q = queues[next++]; for (const t of q) { try { await t(); } catch (e) {} } } };
     // 写完说一声（她 2026-12-02「重写有时候会写完还是显示旧的…分不清到底有没有成功可能会多重试」）：成没成以存下来的为准，不看页面
@@ -19956,7 +19959,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     } catch (e) {}
   };
   const stampWriteSmall = async (char, list) => {
-    list.forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: false, err: "" }));
+    // 这一次写的凭条（她 2026-12-12：前一次还在写，又点了重写，两次都写完，晚到的那次把先到的整批盖掉了）：
+    //   结果回来时卡上的凭条已经换了＝后面又开了一次，这次的结果就不落盘
+    const tok = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), boot = (window.__stampBoot = window.__stampBoot || Date.now());
+    const saveT = (id, patch) => stampSaveCard(id, c0 => c0.writeTok && c0.writeTok !== tok ? c0 : { ...c0, ...patch });
+    list.forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), writingBoot: boot, writeTok: tok, queued: false, err: "" }));
     try {
       const ser = stampSeriesOf(list), prev = stampPrev(char.id, list.map(c => c.id), ser && ser.series);
       const d = await stampRun(char, list, { ...LONG_WRITE, salvage: stampLooseJSON,
@@ -19982,16 +19989,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const x = arr[i];
         // 撞名了：重写的这张原来那个名字没被别人占，就留着新写的内容、名字照旧；新卡没有旧名字可用，才算没写好
         const old = String(((c.text || {}).name) || "").trim();
-        if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids) && old && !stampNameTaken(char.id, c.id, old, seen, ids)) { seen.push(old); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(Object.assign({}, x, { name: old }), c.rarity) }); }
-        else if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids)) stampSaveCard(c.id, { writing: false, err: "卡名跟前面那张重了，点一下重写" });
-        else if (x && x.name) { seen.push(String(x.name).trim()); stampSaveCard(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(x, c.rarity) }); }
-        else stampSaveCard(c.id, { writing: false, err: "这一张没写出来，点一下重写" });
+        if (x && x.name && window.StampsCore.hasBody(window.StampsCore.cleanText(x, c.rarity), c.rarity) && stampNameTaken(char.id, c.id, x.name, seen, ids) && old && !stampNameTaken(char.id, c.id, old, seen, ids)) { seen.push(old); saveT(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(Object.assign({}, x, { name: old }), c.rarity) }); }
+        else if (x && x.name && stampNameTaken(char.id, c.id, x.name, seen, ids)) saveT(c.id, { writing: false, err: "卡名跟前面那张重了，点一下重写" });
+        else if (x && x.name && !window.StampsCore.hasBody(window.StampsCore.cleanText(x, c.rarity), c.rarity)) saveT(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "这一张只写出了卡名，正文是空的（模型这次交回来的很短，多半是线路那头截断了，换条线路或者少几张一起写）。点一下重写" });
+        else if (x && x.name) { seen.push(String(x.name).trim()); saveT(c.id, { writing: false, err: "", text: window.StampsCore.cleanText(x, c.rarity) }); }
+        else saveT(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "这一张没写出来：这一批 " + list.length + " 张，模型只交回了 " + arr.filter(y => y && y.name).length + " 张能用的（多半是写到一半断了，或者漏了几张）。点一下重写" });
       });
       await stampFillShots(char, list.map(c => c.id));
-    } catch (e) { list.forEach(c => stampSaveCard(c.id, { writing: false, err: "没写出来：" + String(e && e.message || e).slice(0, 60) })); }
+    } catch (e) { list.forEach(c => saveT(c.id, { writing: false, text: window.StampsCore.hasBody(c.text, c.rarity) ? c.text : null, err: "没写出来：" + stampErrText(e) })); }
   };
   const stampWriteSSR = async (char, c) => {
-    stampSaveCard(c.id, { writing: true, writingTs: Date.now(), queued: false, err: "" });
+    const tok = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), boot = (window.__stampBoot = window.__stampBoot || Date.now());
+    const saveT = (id, patch) => stampSaveCard(id, c0 => c0.writeTok && c0.writeTok !== tok ? c0 : { ...c0, ...patch });
+    stampSaveCard(c.id, { writing: true, writingTs: Date.now(), writingBoot: boot, writeTok: tok, queued: false, err: "" });
     try {
       const ser = stampSeriesOf([c]), prev = stampPrev(char.id, [c.id], ser && ser.series), me = userName(meOf(char.id));
       const d = await stampRun(char, [c], { ...LONG_WRITE, salvage: stampLooseJSON,
@@ -20041,9 +20051,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (!add.length) break;
         secs = secs.concat(add);
       }
-      stampSaveCard(c.id, { writing: false, err: "", text: { name: d.name, line: d.line || "", highlight: d.highlight || "", gist: d.gist || "", allEndsLine: d.allEndsLine || "", shot: d.shot || "", sections: secs } });
+      saveT(c.id, { writing: false, err: "", text: { name: d.name, line: d.line || "", highlight: d.highlight || "", gist: d.gist || "", allEndsLine: d.allEndsLine || "", shot: d.shot || "", sections: secs } });
       await stampFillShots(char, [c.id]);
-    } catch (e) { stampSaveCard(c.id, { writing: false, err: "没写出来：" + String(e && e.message || e).slice(0, 60) }); }
+    } catch (e) { saveT(c.id, { writing: false, err: "没写出来：" + stampErrText(e) }); }
   };
   // 画卡面：竖版，只画他一个人；分镜照写卡时那份。alt＝SSR 满级的第二张（第二批再接双人）
   // 戳卡面（SSR 满级）：头、胸口、手各几句，第一次戳时写一次存着，之后戳不花钱
@@ -20082,13 +20092,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + (wish0 ? "\n她点了题，想看的是：「" + wish0 + "」。就写这个，落到这张卡的故事和你们真实的关系里；她说得不细的地方由你补。" : "")
           + "\n番外是这段故事外面的一段：结局之后的某一天、故事里没写到的那一晚，或者同一件事里你那边没让她看到的部分" + (wish0 ? "。" : "，挑一个最想补上的。") + stampPov(char, "八百到一千二百字，一个完整的小场景，有开头有收尾。旁白里她是「你」，你是「他」。")
           + (had.length ? "\n这张卡已经有的番外：\n" + had.join("\n") + "\n这一段写别的。" : "")
-          + "\n照乙游剧情那样一句一句写在 beats 里：who 是 he＝你说的话、me＝她说的话、narr＝旁白动作，text 是这一句；" + STAMP_NARR_POV(char) + ((StampsCoreSafe().opt || {}).meQuiet ? "她基本不开口，往前推的是你的话、你的动作和旁白。" : "她那句（me）照她平时的样子写，少一点。") + "\ntitle 是番外的名字（八个字以内）；gist 一句话记下写的是什么；shot 是给画卡面的人看的一句分镜（横版 CG，主要的人放正中间，画这段里最想留住的那一下：谁在、在干嘛、在哪、什么光）；duo 是这一下她在不在画里（true/false）。",
+          + "\n照乙游剧情那样一句一句写在 beats 里：who 是 he＝你说的话、me＝她说的话、narr＝旁白动作，text 是这一句；" + STAMP_NARR_POV(char) + ((StampsCoreSafe().opt || {}).meQuiet ? "她基本不开口，往前推的是你的话、你的动作和旁白。" : "她那句（me）照她平时的样子写，少一点。") + "\ntitle 是番外的名字（八个字以内）；gist 一句话记下写的是什么；shot 是给画卡面的人看的一句分镜（横版 CG，主要的人放正中间，画这段里最想留住的那一下：谁在、在干嘛、各自穿着什么（番外多半是另一天，照这一刻该穿的写，不一定是卡上那一身）、在哪、什么光）；duo 是这一下她在不在画里（true/false）。",
         schemaHint: "{\"title\":\"\",\"beats\":[{\"who\":\"narr|he|me\",\"text\":\"\"}],\"gist\":\"\",\"shot\":\"\",\"duo\":false}" });
       const beats = Array.isArray(d && d.beats) ? d.beats.filter(b => b && b.text && /^(he|me|narr)$/.test(b.who)).map(b => ({ who: b.who, text: String(b.text) })) : [];
       const meN = userName(meOf(char.id)), plain = beats.length ? beats.map(b => b.who === "he" ? char.name + "：" + b.text : b.who === "me" ? meN + "：" + b.text : b.text).join("\n") : String((d && d.text) || "");
       if (!plain.trim()) throw new Error("没写出来");
       stampSaveCard(cardId, c0 => ({ ...c0, extras: (c0.extras || []).map(x => x.id === xid ? { ...x, writing: false, err: "", title: String(d.title || "番外").slice(0, 20), text: plain, beats: beats.length ? beats : undefined, gist: String(d.gist || "").slice(0, 120), shot: String(d.shot || "").slice(0, 400), duo: d.duo === true || d.duo === "true" } : x) }));
-    } catch (e) { stampSaveCard(cardId, c0 => ({ ...c0, extras: (c0.extras || []).map(x => x.id === xid ? { ...x, writing: false, err: String(e && e.message || e).slice(0, 60) } : x) })); }
+    } catch (e) { stampSaveCard(cardId, c0 => ({ ...c0, extras: (c0.extras || []).map(x => x.id === xid ? { ...x, writing: false, err: stampErrText(e) } : x) })); }
   };
   // 番外发给他看（她 2026-10-27）：像邮票那样进你们的聊天，他看得到、会回；第一次发、他回了那一轮给一点印泥（跟邮票共用 sharePend）
   const stampExtraSend = (card, x) => {
@@ -20111,12 +20121,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     setX({ drawing: true, drawingTs: Date.now(), drawingBoot: (window.__stampBoot = window.__stampBoot || Date.now()), drawErr: "" });
     try {
       const st = statesRef.current[char.id] || {}, duo = !!x.duo, lover = spaceLover((couplesRef.current || {})[char.id]);
-      const meP = duo ? Object.assign({}, photoMe("她", char.id), { outfit: stampHerFree(card) ? stampHerFit(card) : "", closet: "" }) : null;
+      // 番外是卡外面的另一天（她 2026-12-12「番外如果是卡后的剧情是不是锁衣服就不合理了」）：不锁卡上那一身，
+      //   穿什么照这段番外的分镜；只有 IF 还在那个世界里，留那个主题的打扮
+      const exIF = card.kind === "if";
+      const meP = duo ? Object.assign({}, photoMe("她", char.id), { outfit: exIF ? stampHerFit(card) : "", closet: "" }) : null;
       const paint = String(((StampsCoreSafe().opt || {}).paint) || "").trim();
       let scene = "一张横版的乙游番外 CG：「" + (x.title || "") + "」。平时会裁成竖的、只显示正中间那一块当卡面，所以主要的人和动作放在画面正中间那三分之一，左右两边是场景和氛围。这一下：" + (x.shot || String(x.text).slice(-300)) + "\n景别拉开到看得见这一刻在哪、什么光，不是一张脸部近照。"
         + (duo ? "画面里是你们两个人。" + (lover ? "你们是恋人，距离和手就是恋人的样子。" : "你们之间是什么关系就是什么距离，不画成恋人。") : "画面里只画你一个人。") + "\n画面里不要任何文字。";
       if (card.kind === "if") scene += "\n这张是 IF「" + (card.theme || "") + "」" + (stampLim(card).themeLine ? "：" + String(stampLim(card).themeLine).slice(0, 300) : "") + "。" + (stampLim(card).themeLook || "") + "衣服、场景和光照这个主题来。他的长相照他本人，发型可以跟着主题来，主题换的是衣服、发型、场景和道具。";
-      const base = Object.assign({}, char, { photoOutfit: stampDayFit(card, "他") });
+      if (!exIF) scene += "\n这段番外不在卡上那一天：两个人穿什么照上面这一刻写的来；没写就照这个地方、这个时候平常会穿的，不用是卡上那一身，也不用是参考照里那一件。";
+      const base = Object.assign({}, char, { photoOutfit: exIF ? stampDayFit(card, "他") : "" });
       const prompt = buildPhotoPrompt(paint === "real" ? Object.assign({}, base, { photoStyle: "realistic" }) : base, scene, Object.assign({}, st, { wearing: "", wearingUpdatedAt: 0 }),
         Object.assign({ hairFree: card.kind === "if" }, duo ? { kind: "duo", me: meP, notLover: !lover, cinematic: true, poseLine: "【两个人的姿势】两个人在一起做着这一刻的事，有互动、有动势，身体之间的距离照你们的关系，不是并排对着镜头站好。" + stampDuoAngle() } : { kind: "other" }, { shotLine: stampCam() + "这张番外 CG 里他的脸一定要看得见：正脸或者侧脸，不拍背影、不拍后脑勺；两个人在一起时，镜头在他们对面或者斜对面，不从他身后越肩拍。他们看着彼此、看着手上的事，不看镜头。" }, { closet: "" }, paint && paint !== "real" ? { paint } : {}));
       const refs = [char.refPhoto, duo && meP && meP.refPhoto].filter(Boolean);
@@ -20125,7 +20139,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const key = "img_stamp_ex_" + xid + "_" + Date.now().toString(36);
       await idbImgPut(key, blob);
       setX({ drawing: false, img: key, drawErr: "" });
-    } catch (e) { setX({ drawing: false, drawErr: String(e && e.message || e).slice(0, 100) }); toast("插图没画成：" + String(e && e.message || e).slice(0, 60)); }
+    } catch (e) { setX({ drawing: false, drawErr: stampErrText(e) }); toast("插图没画成：" + String(e && e.message || e).slice(0, 60)); }
   };
   // 只重写卡面描述（shot），卡上的字一个不动（群里 2026-11-01）。上次被图像站拒了的，叫他写含蓄一点
   const stampReshot = async card => {
@@ -20266,7 +20280,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       await idbImgPut(key, blob);
       stampSaveCard(cardId, alt ? c0 => ({ ...c0, drawing: false, drawErr: "", faceAlt: key, faceAltMode: duo ? "duo" : "solo",
         faces: Object.assign({}, c0.faceAlt ? { [c0.faceAltMode || "solo"]: c0.faceAlt } : {}, c0.faces || {}, { [duo ? "duo" : "solo"]: key }) }) : { drawing: false, face: key, drawErr: "" });
-    } catch (e) { stampSaveCard(cardId, { drawing: false, drawErr: String(e && e.message || e).slice(0, 120), drawErrTs: Date.now() }); toast("卡面没画成：" + String(e && e.message || e).slice(0, 60)); }
+    } catch (e) { stampSaveCard(cardId, { drawing: false, drawErr: stampErrText(e), drawErrTs: Date.now() }); toast("卡面没画成：" + String(e && e.message || e).slice(0, 60)); }
   };
   // 双人卡面两张脸都要看得清（她 2026-12-04「不要我只是后脑勺，但是也不要全部都是一个角度的脸」）：
   //   两个人都露脸（正脸、四分之三侧、侧脸都行），谁也不是背影；机位每次随机挑一种，册子里不会一排同一个角度
@@ -38672,7 +38686,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 有自己整页的那几条，直接去那一页，不停在信息首页
       const BY_ENTRY = { emotes: "emotes", favorites: "favorites", closet: "mycloset" };
       const sc = BY_ENTRY[entryId] || ALIAS[app] || app;
-      const OK = ["camera", "anon", "astro", "biece", "selfchat", "radio", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
+      const OK = ["camera", "anon", "astro", "biece", "sim", "selfchat", "radio", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
       if (OK.indexOf(sc) < 0) return false;
       setScreen(sc);
       return true;
@@ -41972,6 +41986,84 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const imageRef = await blobToVaultRef(blob);
       pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: kind, content: "[照片] " + what, ts: Date.now(), read: true }]);
     }
+  });else if (screen === "sim") body = h(window.SimApp, {
+    // 模拟器（她 2026-12-13）：一局几个角色同在一个世界，时间一段一段往前走。开局一次、每段一次、收尾一次
+    //   走第一个角色的线下线路（写成段的正文，跟线下同一类活）；人设整份、记忆跟别册同一个取法
+    characters: liveChars,
+    userName: userName(profile),
+    meAvatar: profile && profile.avatarImage ? (typeof resolveImg === "function" ? resolveImg(profile.avatarImage) : profile.avatarImage) : "",
+    gen: (kind, g, instruction, schemaHint) => {
+      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
+      const lead = ppl[0]; if (!lead) return Promise.reject(new Error("这一局里的人找不到了"));
+      const castLines = ppl.map(c => {
+        const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(c.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(c.id) >= 0));
+        const pick = lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 20));
+        const lt = String(memories[c.id] || "").trim();
+        // 带最近聊天（她 2026-12-13「搞开关吧」，开局时选）：只拿来认这两天你们之间的气氛和口吻
+        const tail = g.withChat ? (chatsRef.current[c.id] || []).filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m)).slice(-16).map(m => (m.role === "user" ? userName(profile) : c.name) + "：" + String(m.content).slice(0, 200)).join("\n") : "";
+        return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
+          + (tail ? "\n最近和" + userName(profile) + "的聊天（这一局之外的现实里；只用来认你们这两天的关系、气氛和说话的口吻，里面的事是另一个世界的，不搬进这一局）：\n" + tail : "");
+      }).join("\n\n");
+      const ins = instruction({ userName: userName(profile), castNames: ppl.map(c => c.name) });
+      return runProbe(offlineApiFor(lead.id) || apiFor(lead.id), { ...ctxFor(lead, { loreScope: "creative", loreText: String(g.world || "").slice(0, 3000) }), recentChat: "" },
+        { narrate: true, prose: true, story: true, noBi: true, tag: "sim", logLabel: "模拟器·" + (kind === "open" ? "开局" : kind === "end" ? "收尾" : "一段"), schemaHint,
+          instruction: "【这一局里的人】（照他们本人的人设，落进这个世界）\n" + castLines + "\n\n" + ins });
+    },
+    // 这一局专属的界面（她 2026-12-13「写了 prompt 让模型生成这种界面」）：交的是一整页 HTML，不走 JSON，所以直接 callAI；写长的按长文等
+    genUI: (g, instruction) => {
+      const lead = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)[0];
+      const api = lead ? (offlineApiFor(lead.id) || apiFor(lead.id)) : null;
+      if (!api) return Promise.reject(new Error("这一局里的人找不到了"));
+      return callAI(api, "你是一个手机游戏的前端设计师，照要求交出一整份能直接运行的 HTML。", [{ role: "user", content: instruction({ userName: userName(profile) }) }], { ...LONG_WRITE, logLabel: "模拟器·界面", tag: "sim" });
+    },
+    // 「画这一幕」：只画场景、不画人（立绘叠在上面），走主用的生图站
+    // 「画这一幕／画这里／画立绘」（她 2026-12-13「加一个画他们立绘和场景的按钮然后事件时候用那个 然后也可以存图」）：
+    //   场景按地点画、不画人；立绘照角色卡的外貌和参考照，纯色底的半身像。两样都套这一局开局定的那句画风（g.art），一局里一张写实一张动漫就不像一个游戏了
+    drawScene: async (g, o) => {
+      if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
+      o = o || {};
+      const art = String(g.art || "").trim(), artLine = art ? "画风：" + art + "。" : "";
+      // 立绘画在绿幕上、跟相机抠图人同一套抠掉（她 2026-12-13「做立绘是不是做相机那种把人抠出来的比较好」）：人直接站进场景里，不是一张方框贴上去
+      const GREEN = "背景是一整片均匀的纯绿色（#00FF00），像摄影棚的绿幕：没有地面、墙、影子、道具和其他人，也没有渐变；头顶上方留一点空，不裁掉头发。人身上不要穿绿色，不要文字。";
+      let prompt, refs = null;
+      if (o.me) {
+        const lead0 = (g.charIds || [])[0], me = photoMe(userName(profile), lead0);
+        prompt = "一张视觉小说里的女主角立绘，竖版半身像，人物正对或微侧着看向前方，表情自然。" + artLine + "她在这个世界里是" + String((g.me && g.me.role) || "主角") + "。"
+          + (String(me.appearance || "").trim() ? "外貌：" + String(me.appearance).trim().slice(0, 600) + "。" : "")
+          + "穿着贴合这个世界和她身份的衣服。这个世界：" + String(g.world || "").slice(0, 300) + "。" + GREEN;
+        if (me.refPhoto) refs = [me.refPhoto];
+      } else if (o.name) {
+        const c = liveChars.find(x => x && x.name === o.name); const p = (g.people || []).find(x => x.name === o.name) || {};
+        prompt = "一张视觉小说里的角色立绘，竖版半身像，人物正对或微侧着看向前方，表情自然。" + artLine + "这个人：" + o.name + (p.role ? "，在这个世界里是" + p.role : "") + "。"
+          + (c && String(c.appearance || "").trim() ? "外貌：" + String(c.appearance).trim().slice(0, 600) + "。" : "")
+          + "穿着贴合这个世界和他身份的衣服。这个世界：" + String(g.world || "").slice(0, 300) + "。" + GREEN;
+        if (c && c.refPhoto) refs = [c.refPhoto];
+      } else {
+        const _scs = Array.isArray(g.scenes) && g.scenes.length ? g.scenes : g.scene ? [g.scene] : [], sc = _scs.find(x => x && x.chosen == null) || _scs[_scs.length - 1] || {};
+        const place = String(o.place || sc.place || (g.places || [])[0] || ""), lines = !o.place || o.place === sc.place ? (sc.lines || []).map(l => String(l && l.text || "")).join(" ").slice(0, 300) : "";
+        prompt = "一张竖版的游戏场景背景插画，细节丰富、有空气感，像视觉小说里的背景图。" + artLine + "地点：" + place + "。这个世界：" + String(g.world || "").slice(0, 400)
+          + (lines ? "。这里正在发生的事：" + lines : "") + "。只画场景本身（建筑、室内、街道、自然、光线、天气、季节），画面里不要有人物、不要有文字。";
+      }
+      const out = await generateSelfieImage(prompt, refs, { size: "1024x1536" });
+      let blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
+      if (!blob) throw new Error("没拿到图");
+      if (o.me || o.name) { if (!window.CameraKit && window.LazyMods) await window.LazyMods.load("camera"); if (window.CameraKit && window.CameraKit.keyGreen) blob = await window.CameraKit.keyGreen(blob); }
+      const key = "img_sim_" + g.id + "_" + Date.now().toString(36);
+      await idbImgPut(key, blob);
+      return key;
+    },
+    // 一局玩完，她点了「记进记忆」才写：每人一条，写明是一起玩的一局模拟器，不是真发生过的事
+    remember: g => {
+      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean), e = g.end || {}, u = userName(profile);
+      ppl.forEach(c => { const mine = (e.endings || []).find(x => x && String(x.name || "") === c.name);
+        addMemEntry({ text: "和" + u + "一起玩过一局模拟器《" + String(g.title || "") + "》（一个虚构的世界：" + String(g.world || "").slice(0, 80) + "）。" + u + "在里面是" + String((g.me && g.me.role) || "主角") + "，我在里面是" + String(((g.people || []).find(p => p.name === c.name) || {}).role || "其中一个人") + "。"
+          + (e.route && e.route.name ? "最后走到了「" + e.route.name + "」。" : "") + (mine && mine.end ? "我在那个世界的结局：" + String(mine.end).slice(0, 160) + "。" : "") + (e.me ? u + "的结局：" + String(e.me).slice(0, 120) + "。" : ""),
+          tags: ["模拟器", "一起玩"], charIds: [c.id], knownBy: [c.id], source: "manual" }); });
+      return ppl.length;
+    },
+    saveImg: k => typeof saveImgOriginal === "function" ? saveImgOriginal(k, "模拟器_" + Date.now() + ".png") : Promise.resolve(false),
+    toast: toast,
+    onBack: () => setScreen("home")
   });else if (screen === "biece") body = h(window.BieceApp, {
     // 别册（她 2026-12-05）：角色执笔写一篇番外。走 runProbe 的 voice＋prose：人设全文、反八股整份带上
     characters: liveChars,

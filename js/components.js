@@ -2441,7 +2441,7 @@ function lazyScreen(name, group, zh) {
  // 下面这一排都在 screens-ui.js（screens.js 的页面那一半，2026-10-18 拆出来）：点开其中哪一页，整组一起装上
  // 瘦身第八批：秋秋小窝整份；跑团、片刻、番茄钟的页面那半（开机那半在 trpg-core.js / shua-core.js / pomodoro-core.js）
  // 瘦身第九批：健康、星测、时刻、月度印象、同居、一起看的页面那半（开机那半在各自的 *-core.js）
- ["HealthApp", "health", "健康"], ["AstroApp", "astro", "星测"], ["BieceApp", "biece", "别册"], ["RadioApp", "radio", "电台"], ["ZhaoyingApp", "zhaoying", "照影"], ["NetRoomApp", "netroom", "联机"], ["StampBookApp", "stamps", "邮票册"], ["ShikeApp", "shike", "时刻"], ["ImpressionApp", "impression", "月度印象"], ["DwellApp", "dwell", "同居"], ["WatchTogether", "watch", "一起看"],
+ ["HealthApp", "health", "健康"], ["AstroApp", "astro", "星测"], ["BieceApp", "biece", "别册"], ["SimApp", "sim", "模拟器"], ["RadioApp", "radio", "电台"], ["ZhaoyingApp", "zhaoying", "照影"], ["NetRoomApp", "netroom", "联机"], ["StampBookApp", "stamps", "邮票册"], ["ShikeApp", "shike", "时刻"], ["ImpressionApp", "impression", "月度印象"], ["DwellApp", "dwell", "同居"], ["WatchTogether", "watch", "一起看"],
  ["Us", "screens", "情侣空间"], ["NestApp", "nest", "秋秋小窝"], ["StyleLabApp", "stylelab", "文风台"], ["TrpgApp", "trpg", "跑团"], ["ShuaApp", "shua", "片刻"], ["Pomodoro", "pomodoro", "番茄钟"],
  ["Cast", "screens", "人格档案馆"], ["CastForm", "screens", "角色档案"], ["Ties", "screens", "关系网"], ["WorldBook", "screens", "世界书"], ["ForumAnonWrap", "screens", "匿名"], ["Shop", "screens", "购物"], ["Takeout", "screens", "外卖"], ["MyKinPage", "screens", "亲属卡"], ["KinshipBill", "screens", "亲属卡账单"], ["ListenTogether", "screens", "一起听"], ["Config", "screens", "设置"], ["MemoryLib", "screens", "记忆库"], ["Diary", "screens", "日记"], ["MyWallet", "screens", "钱包"], ["CharWallet", "screens", "TA 的钱包"], ["EmoteMatrix", "screens", "表情包"], ["Favorites", "screens", "收藏"], ["Carry", "screens", "随身"], ["MyCloset", "screens", "衣柜"]].forEach(a => lazyScreen(a[0], a[1], a[2]));
 function ImageViewer({ items, at, onClose, actions, zoomable }) {
@@ -7380,7 +7380,7 @@ const DEFAULT_FOLDERS = {
   f_def_daily: { name: "每日看", keys: ["cwallet", "tarot", "shop", "takeout", "astro", "health"] },
   f_def_ties:  { name: "角色关系", keys: ["ties", "cast", "lore"] },
   f_def_play:  { name: "一起玩", keys: ["games", "theater", "radio", "trpg", "shua", "netroom"] },
-  f_def_do:    { name: "一起做", keys: ["study", "read", "watch", "pomodoro", "camera"] },
+  f_def_do:    { name: "一起做", keys: ["study", "read", "watch", "pomodoro", "camera", "sim"] },
   // ⚠️id 里带上「脑洞」的拼音不是随手起的：文件夹的颜色是【按 key 哈希】出来的，
   //   f_def_mind 那个名字算出来的色相和它左边的匿名问答只差 24，
   //   撞色那道闸（home-tone-58-45）当场就红。换个 id ＝换个色。
@@ -7511,7 +7511,7 @@ function Home({
   const [dragKey, setDragKey] = useState(null);
   // ⚠️不替老用户挪图标（她 2026-11-15「只给第一次开的人」）：joinAppOnce 留着备用，这里不调；第一次开的人走 DEFAULT_FOLDERS（外卖本来就跟购物在「每日看」）
   // 相机（她 2026-11-26「放在一起做的文件夹里面」）：挪进「一起做」，挨着一起学；先改存档再读布局，只挪一次
-  const [layout, setLayout] = useState(function () { joinAppOnce("camera", "study", "x_cameraJoined"); return loadJSON("x_homeLayout", {}); });
+  const [layout, setLayout] = useState(function () { joinAppOnce("camera", "study", "x_cameraJoined"); joinAppOnce("sim", "camera", "x_simJoinDo"); return loadJSON("x_homeLayout", {}); });
   // 一页能放几行，是【量出来的】不是拍的。行高钉死成 82 之后这个数就算得准了：
   // 原来写死 6 行，在高屏上底下白白空掉一大截、还放不进东西（她 2026-09-03 截图）。
   // 第一页顶上有时钟，所以比别的页少一行。
@@ -7721,6 +7721,7 @@ function Home({
     impression: { kind: "app", zh: "月度印象", G: FG("impression", () => window.GImpression || GDream) },
     shike: { kind: "app", zh: "时刻", G: FG("shike", () => window.GShike || GDream) },
     biece: { kind: "app", zh: "别册", G: FG("biece", () => GDream) },
+    sim: { kind: "app", zh: "模拟器", G: FG("sim", () => window.GTrpg || GGame) },
     radio: { kind: "app", zh: "电台", G: FG("radio", () => GDream) },
     assistant: { kind: "app", zh: "秋秋", G: window.GAssist || GDuty },
     stylelab: { kind: "app", zh: "文风台", G: window.GStyleLab || GDuty },

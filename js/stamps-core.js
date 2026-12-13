@@ -289,6 +289,14 @@
     return out;
   }
 
+  // 写出来的卡有没有正文（她 2026-12-12：重写十张，回来的只有卡名、卡面空着）：
+  //   只认 name 不够，线路截断时模型常常只吐出几个 name。R 要有叙述或心里话，SR 要有台词或正文
+  function hasBody(tx, rarity) {
+    if (!tx || typeof tx !== "object") return false;
+    const t = v => String(v || "").replace(/\s+/g, "").length >= 8;
+    if (rarity === "SSR") return Array.isArray(tx.sections) && tx.sections.some(x => x && t(typeof x === "string" ? x : JSON.stringify(x)));
+    return rarity === "SR" ? (t(tx.open) || t(tx.rest) || t(tx.line)) : (t(tx.narration) || t(tx.thought));
+  }
   // 领聊天里那封「今天的信」：一封只能领一次
   function claimLetter(id) { const st = load(); st.claimed = st.claimed || {}; if (st.claimed[id]) return false; st.claimed[id] = 1; st.singles = (st.singles || 0) + 1; save(st); return true; }
   function claimBdLetter(id, bdKey, n) { const st = load(); st.claimed = st.claimed || {}; if (st.claimed[id]) return false; st.claimed[id] = 1; if (bdKey) { st.bdTickets = st.bdTickets || {}; st.bdTickets[bdKey] = (st.bdTickets[bdKey] || 0) + (Number(n) || 0); } else st.tickets += Number(n) || 0; st.ink += (Number(n) || 0) * INK_PER_TEN; save(st); return true; }
@@ -297,7 +305,12 @@
   // SR 也能熔（她 2026-11-08）：一张 100；写过番外、画过满级面、动起来过的 SR 不熔——那些都花过调用
   const MELT_SR = 100;
   // 「在写」卡住超过三分钟（排队的半小时）就当没在写，没写好的卡也能熔（群里 2026-11-09：一堆「没写好」的熔不掉）
-  const busyNow = c => !!c.writing && Date.now() - Number(c.writingTs || 0) < (c.queued ? 1800000 : 180000);
+  // 「在写」多久算断了（她 2026-12-12）：写卡最多等 10 分钟（LONG_WRITE），原来 3 分钟就当没在写、放人重写，
+  //   前一次还在路上又开一次，晚到的那次把先到的盖掉。现在跟着等的时长走；App 重开过（boot 换了）那一次已经断了，马上放
+  const WRITE_STALE_MS = 660000;
+  const writeStale = c => !!c && !!c.writing && (c.queued ? Date.now() - Number(c.writingTs || 0) > 1800000
+    : (!!c.writingBoot && c.writingBoot !== (typeof window !== "undefined" ? window.__stampBoot : undefined)) || Date.now() - Number(c.writingTs || 0) > WRITE_STALE_MS);
+  const busyNow = c => !!c.writing && !writeStale(c);
   const meltable = c => !!c && !busyNow(c) && (c.rarity === "R" || (c.rarity === "SR" && !(c.extras || []).some(x => x && (x.text || x.img)) && !c.faceAlt && !Object.keys(c.faces || {}).length && !c.video && !Object.keys(c.videos || {}).length));
   function meltValue(c) { if (!meltable(c)) return 0; let spent = 0; for (let l = 1; l < (c.lv || 1); l++) spent += levelCost(c.rarity, l); return (c.rarity === "SR" ? MELT_SR : MELT_R) + Math.floor(spent / 2); }
   function melt(ids) { const st = load(), set = new Set(ids || []), gone = st.cards.filter(c => set.has(c.id) && meltable(c));
@@ -316,7 +329,7 @@
   function ssrUnlocked(lv) { return { sections: Math.min(4, 1 + Math.floor(lv / 10)), ending: lv >= 40, hidden: lv >= 50 }; }
 
   g.StampsCore = { PRICE_ONE, PRICE_TEN, RATE, SOFT_FROM, HARD_AT, SR_EVERY, BDAY, CAP, FULL_COST, GIFT, GAIN, LIMITED,
-    bdTicketCount, EXTRA_INK, buyExtra, MELT_R, MELT_SR, meltable, busyNow, meltValue, melt, dropCards, INK_PER_TEN, claimLetter, claimBdLetter, letterClaimed, cleanText, nextLimited, allLimited, DUPE_INK, UNLOCK, levelUp, canBeg, markBeg, load, save, gain, grantOnOpen, activeLimited, bdayWindow, rollRarity, pay, levelCost, isGate, gateBlocked, ssrUnlocked };
+    bdTicketCount, EXTRA_INK, buyExtra, MELT_R, MELT_SR, meltable, busyNow, meltValue, melt, dropCards, INK_PER_TEN, claimLetter, claimBdLetter, letterClaimed, cleanText, hasBody, writeStale, nextLimited, allLimited, DUPE_INK, UNLOCK, levelUp, canBeg, markBeg, load, save, gain, grantOnOpen, activeLimited, bdayWindow, rollRarity, pay, levelCost, isGate, gateBlocked, ssrUnlocked };
   // 各处喊一声就记上
   g.stampGain = gain; g.stampEarnFor = earnFor; g.stampEarnKindOf = earnKindOf;
   // 别的玩法不一处处去挂：callAI 成功一枪（她按下去的、不是后台）会广播 ai-ok，这儿按它是干嘛的分进几档。
