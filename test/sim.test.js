@@ -46,7 +46,7 @@ console.log("sim ok");
   assert.ok(/chosenLog: \(x\.chosenLog \|\| \[\]\)\.concat/.test(s) && /上一段那几场对话/.test(K.turnInstruction({ world: "x", unit: "年", maxTurns: 5, turn: 1, chosenLog: [{ who: "甲", text: "好啊", plant: "答应保密" }], pending: [{ text: "后山起火" }], threads: [{ text: "答应保密", from: 1 }] }, { events: [] }, { userName: "小U" })), "选了什么带进下一段");
   { const ti = K.turnInstruction({ world: "x", unit: "年", maxTurns: 5, turn: 1, pending: [{ text: "后山起火" }], threads: [{ text: "答应保密", from: 1 }] }, { events: [] }, { userName: "小U" }); assert.ok(/这一段一定会发生的事[\s\S]*后山起火/.test(ti) && /还没了结的伏笔[\s\S]*答应保密/.test(ti) && /resolved/.test(ti), "点出的事必须发生、伏笔一直带着"); }
   assert.ok(/const relD = \(lead \? \[\{ a: ME, b: lead, d: dd/.test(s) && /stats: applyStats\(x\.stats, statD\), items: applyItems/.test(s) && /threads: \(x\.threads \|\| \[\]\)\.concat\(plant/.test(s), "好感、数值当场加减，埋下的记成伏笔");
-  assert.ok(/drawScene: async g =>/.test(src("js/app.js")) && /画面里不要有人物/.test(src("js/app.js")), "画这一幕只画场景");
+  assert.ok(/drawScene: async \(g, o\) =>/.test(src("js/app.js")) && /画面里不要有人物/.test(src("js/app.js")), "画这一幕只画场景");
 }
 console.log("sim scene ok");
 // 模型写的界面（她 2026-12-13「写了 prompt 让模型生成这种界面」）：开局后写一整页，往后只递数据；隔离小窗、只能调固定动作；出错退回内置
@@ -139,3 +139,9 @@ console.log("sim del+narrate ok");
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/if\(typing\(\)\)\{held=d;return\}/.test(s) || !/'resize',function\(e\)\{if\(typing\(\)\)e\.stopImmediatePropagation/.test(s)) throw new Error("生成界面输入时不该重画"); console.log("sim typing hold ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/"data-part": "scene", onClick: \(\) => openScene\(\)/.test(s)) throw new Error("专属界面要能回到对话"); console.log("sim gen scene btn ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/文字不截成省略号/.test(s)) throw new Error("生成界面不该截省略号"); console.log("sim no ellipsis ok"); }
+{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
+  if (!/const bgOf = \(g, place\) => \(g\.bgs \|\| \{\}\)\[S\(place\)\]/.test(s)) throw new Error("场景按地点存");
+  if (!/h\(Portrait, \{ g, props, name: lead/.test(s)) throw new Error("对话页用画好的立绘");
+  if (!/delete c\.portraits; delete c\.bgs/.test(s) || !/portraits: x\.portraits, bgs: x\.bgs/.test(s)) throw new Error("读档不该丢画好的图");
+  if (!/\\"art\\":/.test(s) || !/g\.art/.test(a) || !/saveImg: k =>/.test(a)) throw new Error("画风和存图");
+  console.log("sim pics ok"); }

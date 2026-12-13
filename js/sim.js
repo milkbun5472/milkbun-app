@@ -49,11 +49,11 @@
   // 存档点（她 2026-12-13 可玩性第二样）：每段刚写完（对话还没选）存一份，开局那份是第 0 段；最多留 8 份。
   //   读档＝回到那一刻：可以重选那一段的对话、重排下一段的事再过。专属界面那页（很长、跟进度无关）不进存档点
   const SNAP_MAX = 8;
-  const snapOf = x => { const c = Object.assign({}, x); delete c.snaps; delete c.ui; delete c.uiMode; delete c.uiErr; delete c.uiTried; delete c.draft; return JSON.parse(JSON.stringify(c)); };
+  const snapOf = x => { const c = Object.assign({}, x); delete c.snaps; delete c.ui; delete c.uiMode; delete c.uiErr; delete c.uiTried; delete c.draft; delete c.portraits; delete c.bgs; return JSON.parse(JSON.stringify(c)); };
   const withSnap = (x, next) => { const merged = Object.assign({}, x, next); return Object.assign(next, { snaps: (x.snaps || []).concat([{ n: merged.turn || 0, ts: Date.now(), gist: (merged.segs || []).length ? S(merged.segs[merged.segs.length - 1].gist) : "开局", state: snapOf(merged) }]).slice(-SNAP_MAX) }); };
   function restoreSnap(gid, k) {
     patchOne(gid, x => { const sn = (x.snaps || [])[k]; if (!sn) return {};
-      const keep = { snaps: (x.snaps || []).slice(0, k + 1), ui: x.ui, uiMode: x.uiMode, uiErr: x.uiErr, uiTried: x.uiTried, draft: null };
+      const keep = { snaps: (x.snaps || []).slice(0, k + 1), ui: x.ui, uiMode: x.uiMode, uiErr: x.uiErr, uiTried: x.uiTried, draft: null, portraits: x.portraits, bgs: x.bgs };
       const out = Object.assign({}, sn.state, keep);
       Object.keys(x).forEach(f => { if (!(f in out)) out[f] = undefined; });
       return out; });
@@ -100,7 +100,7 @@
   const whenLabel = (g, n) => "第 " + n + " " + (g.unit === "季" ? "季" : g.unit === "月" ? "个月" : "年");
 
   // ── 给模型的说明（人设、记忆由 app.js 那边整份带上；这里只说这一次要什么）──
-  const SCHEMA_OPEN = "{\"title\":\"这一局的名字\",\"intro\":\"开局一段\",\"me\":{\"role\":\"她在这个世界是谁\",\"desc\":\"她的处境\"},\"stats\":[{\"k\":\"英文短键\",\"name\":\"数值名\",\"v\":50,\"max\":100,\"end\":false}],\"people\":[{\"name\":\"角色原名\",\"role\":\"在这个世界是谁\",\"goal\":\"想要什么\",\"fear\":\"怕什么\",\"secret\":\"藏着的事\",\"status\":\"开局时在做什么\"}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"v\":0,\"note\":\"几个字\"}],\"places\":[\"地名\"],\"deck\":[{\"t\":\"事件名\",\"desc\":\"起因和可能的走向\"}],\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\",\"need\":\"要有哪件东西才能这么选（没有就空）\",\"gain\":[\"选了得到的东西：一句说明\"],\"lose\":[\"选了失去的东西名\"],\"odds\":0,\"failReply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"failD\":0,\"failPlant\":\"\"}]}],\"agenda\":[\"开头这段的安排（几个字）\"],\"items\":[\"开局她身上的东西：一句说明\"],\"routes\":[{\"name\":\"结局名\",\"desc\":\"这个结局大概是什么样\",\"hint\":\"怎么才走得到（一句）\",\"stats\":[{\"k\":\"数值键\",\"op\":\">=\",\"v\":0}],\"aff\":[{\"name\":\"角色原名\",\"op\":\">=\",\"v\":0}],\"threads\":[\"要埋下过的伏笔里会出现的词\"]}],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]}}";
+  const SCHEMA_OPEN = "{\"title\":\"这一局的名字\",\"art\":\"这一局画立绘和场景用的画风（一句：画法、色调、光感，照这个世界的气质）\",\"intro\":\"开局一段\",\"me\":{\"role\":\"她在这个世界是谁\",\"desc\":\"她的处境\"},\"stats\":[{\"k\":\"英文短键\",\"name\":\"数值名\",\"v\":50,\"max\":100,\"end\":false}],\"people\":[{\"name\":\"角色原名\",\"role\":\"在这个世界是谁\",\"goal\":\"想要什么\",\"fear\":\"怕什么\",\"secret\":\"藏着的事\",\"status\":\"开局时在做什么\"}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"v\":0,\"note\":\"几个字\"}],\"places\":[\"地名\"],\"deck\":[{\"t\":\"事件名\",\"desc\":\"起因和可能的走向\"}],\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\",\"need\":\"要有哪件东西才能这么选（没有就空）\",\"gain\":[\"选了得到的东西：一句说明\"],\"lose\":[\"选了失去的东西名\"],\"odds\":0,\"failReply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"failD\":0,\"failPlant\":\"\"}]}],\"agenda\":[\"开头这段的安排（几个字）\"],\"items\":[\"开局她身上的东西：一句说明\"],\"routes\":[{\"name\":\"结局名\",\"desc\":\"这个结局大概是什么样\",\"hint\":\"怎么才走得到（一句）\",\"stats\":[{\"k\":\"数值键\",\"op\":\">=\",\"v\":0}],\"aff\":[{\"name\":\"角色原名\",\"op\":\">=\",\"v\":0}],\"threads\":[\"要埋下过的伏笔里会出现的词\"]}],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]}}";
   const SCHEMA_TURN = "{\"story\":\"这一段的经过\",\"happen\":[{\"who\":\"名字\",\"did\":\"这段做了什么\"}],\"results\":[{\"act\":\"她排的那件事\",\"res\":\"结果\"}],\"news\":[{\"t\":\"标题\",\"b\":\"正文\"}],\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"d\":0,\"note\":\"几个字\"}],\"people\":[{\"name\":\"名字\",\"status\":\"现在在做什么\",\"goal\":\"想要的东西变了才写\"}],\"gist\":\"一句话记下这一段\",\"hooks\":\"留给下一段的伏笔\",\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\",\"need\":\"要有哪件东西才能这么选（没有就空）\",\"gain\":[\"选了得到的东西：一句说明\"],\"lose\":[\"选了失去的东西名\"],\"odds\":0,\"failReply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"failD\":0,\"failPlant\":\"\"}]}],\"diary\":\"她这一段的日记\",\"impress\":[{\"name\":\"名字\",\"tags\":[\"几个字\"]}],\"agenda\":[\"下一段开头的安排（几个字）\"],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]},\"resolved\":[\"这一段了结了的伏笔（照原文抄）\"],\"gain\":[\"这一段她得到的东西：一句说明\"],\"lose\":[\"这一段她失去的东西名\"],\"crisis\":{\"title\":\"\",\"desc\":\"\",\"within\":3,\"fail\":\"不管它的后果\"},\"crisisDone\":false,\"secrets\":[{\"who\":[\"角色原名\"],\"place\":\"在哪\",\"title\":\"几个字\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"gate\":{\"type\":\"aff|thread|stat\",\"name\":\"角色原名或数值键\",\"v\":70,\"word\":\"伏笔里的词\"},\"hint\":\"怎么才窥见得到（一句）\"}],\"caused\":[\"这一段里因为她之前的选择才发生的事\"],\"over\":false,\"why\":\"\"}";
   const SCHEMA_END = "{\"chronicle\":[{\"when\":\"第几段\",\"line\":\"一句\"}],\"endings\":[{\"name\":\"名字\",\"end\":\"这个人的结局\"}],\"me\":\"她的结局\",\"epilogue\":\"收尾一段\"}";
 
@@ -299,6 +299,12 @@
   const pct = v => Math.round((clamp(Number(v) || 0, -10, 10) + 10) * 5);
   const relWithMe = (g, name) => (g.rels || []).find(r => (r.a === ME && r.b === name) || (r.b === ME && r.a === name));
   const portraitOf = (props, name) => { const c = (props.characters || []).find(x => x && x.name === name); const src = c && (c.refPhoto || c.avatarImage); return src ? (typeof resolveImg === "function" ? resolveImg(src) : src) : avatarOf(props, name); };
+  // 画好的场景按地点存（g.bgs），立绘按人存（g.portraits）；没画的地点退回「画这一幕」那张，没画立绘的退回角色卡的参考照
+  const bgOf = (g, place) => (g.bgs || {})[S(place)] || g.sceneImg || "";
+  function Portrait({ g, props, name, style }) {
+    const k = (g.portraits || {})[name] || null, url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null, src = url || (!k ? portraitOf(props, name) : "");
+    return src ? h("img", { src, alt: "", style }) : null;
+  }
   function SceneImg({ k }) {
     const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k || null) : null;
     return url ? h("img", { src: url, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" } }) : null;
@@ -374,7 +380,7 @@
   }
   async function uiData(g, props, plan, busy, err, userName) {
     const last = (g.segs || [])[(g.segs || []).length - 1] || null, scl = scenesOf(g), sc = scl[curIdx(g)] || null;
-    const pics = {}; for (const p of (g.people || [])) { pics[p.name] = { a: await asDataUrl(avatarOf(props, p.name)), p: await asDataUrl(portraitOf(props, p.name)) }; }
+    const pics = {}; for (const p of (g.people || [])) { const pk = (g.portraits || {})[p.name]; let pu = ""; if (pk && _dataUrlCache[pk]) pu = _dataUrlCache[pk]; else if (pk && typeof idbImgGet === "function") { try { const b = await idbImgGet(pk); if (b) { const bu = URL.createObjectURL(b); pu = await asDataUrl(bu); delete _dataUrlCache[bu]; URL.revokeObjectURL(bu); _dataUrlCache[pk] = pu; } } catch (e) {} } pics[p.name] = { a: await asDataUrl(avatarOf(props, p.name)), p: pu || await asDataUrl(portraitOf(props, p.name)) }; }
     const chosen = sc && sc.chosen != null ? (sc.choices || [])[sc.chosen] : null;
     return { title: g.title || "", world: g.world || "", unit: unitZh(g), turn: g.turn || 0, maxTurns: g.maxTurns, done: !!g.end, atEnd: !g.end && ((g.turn || 0) >= g.maxTurns || !!g.over || !!deadBy(g.stats)), busy: busy || "", error: err || "",
       me: { name: userName || "我", role: S(g.me && g.me.role), desc: S(g.me && g.me.desc), avatar: await asDataUrl(props.meAvatar) },
@@ -481,12 +487,12 @@
     // 背景和立绘按整屏固定，对话框浮在底下（她 2026-12-13「这个图片会跟着气泡动」：原来立绘按对话框上面剩的空间算高，一句话长了立绘就缩、就挪）
     return h("div", { "data-wk": "simscene", style: { position: "absolute", inset: 0, zIndex: 30, background: "#1d1a17", overflow: "hidden" } },
       h("div", { style: { position: "absolute", inset: 0, overflow: "hidden" } },
-        h(SceneImg, { k: g.sceneImg }),
-        !g.sceneImg ? h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg,#e9d7cf,#c9b3a8 55%,#8e776c)" } }) : null,
+        h(SceneImg, { k: bgOf(g, sc.place) }),
+        !bgOf(g, sc.place) ? h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg,#e9d7cf,#c9b3a8 55%,#8e776c)" } }) : null,
         h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,.25), transparent 30%, transparent 55%, rgba(0,0,0,.55))" } }),
         h("div", { style: { position: "absolute", left: 14, right: 58, top: "calc(env(safe-area-inset-top) + 12px)", width: "fit-content", maxWidth: "calc(100% - 72px)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", padding: "5px 12px", borderRadius: 999, background: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: fs(12), color: P.ink } }, "第" + cnNum((g.turn || 0) || 1) + unitZh(g) + (all.length > 1 ? " · 第 " + (si + 1) + "/" + all.length + " 场" : "") + (S(sc.place) ? " · " + S(sc.place) : "")),
         h("button", { "data-wk": "simsceneclose", onClick: onClose, style: { position: "absolute", right: 14, top: "calc(env(safe-area-inset-top) + 10px)", width: 34, height: 34, borderRadius: 999, background: "rgba(255,255,255,.85)", color: P.ink, fontSize: fs(16) } }, "×"),
-        lead && portraitOf(props, lead) ? h("img", { src: portraitOf(props, lead), alt: "", style: { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom) + 120px)", height: "64vh", maxWidth: "92%", objectFit: "cover", objectPosition: "top", borderRadius: "18px 18px 0 0", maskImage: "linear-gradient(180deg,#000 75%,transparent)", WebkitMaskImage: "linear-gradient(180deg,#000 75%,transparent)", filter: narr ? "brightness(.8)" : "none", transition: "filter .3s" } }) : null),
+        lead ? h(Portrait, { g, props, name: lead, style: { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom) + 120px)", height: "64vh", maxWidth: "92%", objectFit: "cover", objectPosition: "top", borderRadius: "18px 18px 0 0", maskImage: "linear-gradient(180deg,#000 75%,transparent)", WebkitMaskImage: "linear-gradient(180deg,#000 75%,transparent)", filter: narr ? "brightness(.8)" : "none", transition: "filter .3s" } }) : null),
       h("div", { "data-wk": "simscenebox", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "16px 14px calc(env(safe-area-inset-bottom) + 16px)", maxHeight: "70%", overflowY: "auto" } },
         cur ? h("div", { "data-wk": "simsceneline", onClick: next, style: { position: "relative", padding: narr ? "14px 16px" : "22px 16px 14px", borderRadius: 18, background: "rgba(255,252,248,.96)", boxShadow: "0 10px 30px -12px rgba(0,0,0,.5)", minHeight: 84 } },
           !narr ? h("span", { style: { position: "absolute", left: 14, top: -13, padding: "3px 12px", borderRadius: 999, background: who === userName ? P.red : "#7f6f9d", color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, who) : null,
@@ -563,10 +569,21 @@
     };
     const drawScene = async () => {
       if (busy || !props.drawScene) return; setBusy("img"); setErr("");
-      try { const k = await props.drawScene(g); if (k) patchOne(g.id, () => ({ sceneImg: k })); }
+      const pl = S(sc0 && sc0.place);
+      try { const k = await props.drawScene(g, { place: pl }); if (k) patchOne(g.id, x => pl ? { bgs: Object.assign({}, x.bgs, { [pl]: k }) } : { sceneImg: k }); }
       catch (e) { setErr("没画成：" + String(e && e.message || e).slice(0, 100)); }
       finally { setBusy(""); }
     };
+    // 画一个地点／一个人的立绘：一次一张，画的时候那颗按钮写「在画…」
+    const [drawing, setDrawing] = useState("");
+    const drawOne = async (o, tag) => {
+      if (drawing || !props.drawScene) return; setDrawing(tag);
+      try { const k = await props.drawScene(g, o); if (k) patchOne(g.id, x => o.name ? { portraits: Object.assign({}, x.portraits, { [o.name]: k }) } : { bgs: Object.assign({}, x.bgs, { [o.place]: k }) }); }
+      catch (e) { window.toast && toast("没画成：" + String(e && e.message || e).slice(0, 60)); }
+      finally { setDrawing(""); }
+    };
+    const saveImg = async k => { if (!k || !props.saveImg) return; try { const ok = await props.saveImg(k); if (!ok && window.toast) toast("没存成"); } catch (e) { window.toast && toast("没存成"); } };
+    const picBtn = (wk, part, label, on, dis) => h("button", { "data-wk": wk, "data-part": part, onClick: on, disabled: !!dis, className: "active:opacity-70", style: { padding: "5px 12px", borderRadius: 999, background: P.paper, border: "1px solid " + P.line, fontFamily: F_BODY, fontSize: fs(12), color: P.sub, opacity: dis ? .5 : 1 } }, label);
     const draw = () => { const i = drawEvent(Object.assign({}, g, { used: (g.used || []).concat(plan.events || []) })); if (i == null) return window.toast && toast("事件牌抽完了"); setP({ events: (plan.events || []).concat([i]) }); };
     const meetOf = name => (plan.meet || []).find(m => m.name === name);
     const togMeet = name => setP({ meet: meetOf(name) ? plan.meet.filter(m => m.name !== name) : (plan.meet || []).concat([{ name, text: "" }]) });
@@ -630,8 +647,8 @@
       icon(ICONS[k], "#8d6e74"), h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5) } }, zh));
     const agenda = planned.length ? planned : (g.agenda || []);
     const stage = h("div", { "data-wk": "simstage", style: { position: "relative", flex: 1, minHeight: 0, margin: "0 12px", borderRadius: 22, overflow: "hidden", boxShadow: "0 14px 30px -18px rgba(60,40,30,.7)" } },
-      h(SceneImg, { k: g.sceneImg }),
-      !g.sceneImg ? h("div", { style: { position: "absolute", inset: 0, background: "radial-gradient(ellipse at 30% 20%, #fdf0ee 0, transparent 60%), linear-gradient(170deg,#f3dfe0,#e7d3c4 60%,#d8c2b4)" } },
+      h(SceneImg, { k: bgOf(g, sc0 && sc0.place) }),
+      !bgOf(g, sc0 && sc0.place) ? h("div", { style: { position: "absolute", inset: 0, background: "radial-gradient(ellipse at 30% 20%, #fdf0ee 0, transparent 60%), linear-gradient(170deg,#f3dfe0,#e7d3c4 60%,#d8c2b4)" } },
         h("div", { style: { position: "absolute", left: 0, right: 0, top: "34%", textAlign: "center", fontFamily: SERIF, color: "rgba(110,80,70,.55)" } },
           h("div", { style: { fontSize: fs(26), letterSpacing: ".3em" } }, S(sc0 && sc0.place) || (g.places || [])[0] || g.title || ""),
           props.drawScene && sc0 ? h("button", { "data-wk": "simdrawscene", onClick: drawScene, disabled: !!busy, style: { marginTop: 10, padding: "6px 14px", borderRadius: 999, border: "1px dashed rgba(110,80,70,.45)", fontFamily: F_BODY, fontSize: fs(12), color: "rgba(110,80,70,.8)" } }, busy === "img" ? "在画…" : "画这一幕（用生图）") : null)) : null,
@@ -642,7 +659,7 @@
         h("span", { style: { position: "absolute", left: "50%", top: -7, width: 46, height: 14, marginLeft: -23, background: "rgba(232,180,190,.75)", transform: "rotate(-3deg)" } }),
         h("div", { style: { fontFamily: SERIF, fontSize: fs(12.5), color: "#b06a78", textAlign: "center", marginBottom: 6 } }, planned.length ? "这一段要做" : "这一段安排"),
         agenda.map((a, i) => h("div", { key: i, style: { display: "flex", gap: 6, fontFamily: F_BODY, fontSize: fs(11.5), color: P.sub, lineHeight: 1.6 } }, h("span", { style: { color: "#d7a1ab" } }, "·"), h("span", null, a)))) : null,
-      g.sceneImg && props.drawScene && sc0 ? h("button", { "data-wk": "simdrawscene", onClick: drawScene, disabled: !!busy, style: { position: "absolute", right: 10, bottom: 92, padding: "4px 10px", borderRadius: 999, background: "rgba(255,255,255,.75)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub } }, busy === "img" ? "在画…" : "重画") : null,
+      bgOf(g, sc0 && sc0.place) && props.drawScene && sc0 ? h("button", { "data-wk": "simdrawscene", onClick: drawScene, disabled: !!busy, style: { position: "absolute", right: 10, bottom: 92, padding: "4px 10px", borderRadius: 999, background: "rgba(255,255,255,.75)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub } }, busy === "img" ? "在画…" : "重画") : null,
       h("div", { style: { position: "absolute", left: 10, right: 10, bottom: 10 } },
         g.crisis && !g.crisis.done && !done ? h("div", { "data-wk": "simcrisis", style: { marginBottom: 14, padding: "8px 12px", borderRadius: 12, background: "rgba(150,40,30,.9)", color: "#fff" } },
           h("div", { style: { display: "flex", alignItems: "baseline", gap: 8 } }, h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), letterSpacing: ".2em", opacity: .85 } }, "危机"), h("span", { style: { flex: 1, fontFamily: SERIF, fontSize: fs(14) } }, g.crisis.title),
@@ -697,22 +714,31 @@
     else if (sheet === "map") sheetEl = sheetPage("地图", h("div", { "data-wk": "simmap" },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.55, marginBottom: 12 } }, "点一处，就把「去这里」排进这一段。"),
       h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } }, (g.places || []).map((pl, i) => { const on = S(plan.self).indexOf(pl) >= 0;
-        return h("button", { key: pl, "data-wk": "simplace", "data-on": on ? "1" : "0", onClick: () => setP({ self: on ? S(plan.self).replace("去" + pl, "").replace(/^[，、\s]+|[，、\s]+$/g, "") : (S(plan.self) ? S(plan.self) + "，" : "") + "去" + pl }), className: "active:opacity-80",
-          style: { height: 84, borderRadius: 16, position: "relative", overflow: "hidden", background: ["linear-gradient(150deg,#f4dfe1,#e6cfd6)", "linear-gradient(150deg,#e3ecdf,#cfdccd)", "linear-gradient(150deg,#efe5d2,#e0d1b6)", "linear-gradient(150deg,#dfe5ef,#c9d3e3)"][i % 4], border: "2px solid " + (on ? P.red : "transparent") } },
-          h("span", { style: { position: "absolute", left: 12, bottom: 10, fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, pl),
-          on ? h("span", { style: { position: "absolute", right: 10, top: 8, fontFamily: F_BODY, fontSize: fs(11), color: P.red } }, "这段要去") : null); }))));
+        const bk = (g.bgs || {})[pl];
+        return h("div", { key: pl }, h("button", { "data-wk": "simplace", "data-on": on ? "1" : "0", onClick: () => setP({ self: on ? S(plan.self).replace("去" + pl, "").replace(/^[，、\s]+|[，、\s]+$/g, "") : (S(plan.self) ? S(plan.self) + "，" : "") + "去" + pl }), className: "active:opacity-80",
+          style: { width: "100%", height: 84, borderRadius: 16, position: "relative", overflow: "hidden", background: ["linear-gradient(150deg,#f4dfe1,#e6cfd6)", "linear-gradient(150deg,#e3ecdf,#cfdccd)", "linear-gradient(150deg,#efe5d2,#e0d1b6)", "linear-gradient(150deg,#dfe5ef,#c9d3e3)"][i % 4], border: "2px solid " + (on ? P.red : "transparent") } },
+          bk ? h(SceneImg, { k: bk }) : null,
+          h("span", { style: { position: "absolute", left: 8, bottom: 8, padding: bk ? "1px 8px" : 0, borderRadius: 8, background: bk ? "rgba(255,252,248,.85)" : "transparent", fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, pl),
+          on ? h("span", { style: { position: "absolute", right: 8, top: 8, padding: "1px 6px", borderRadius: 8, background: "rgba(255,252,248,.85)", fontFamily: F_BODY, fontSize: fs(11), color: P.red } }, "这段要去") : null),
+          props.drawScene ? h("div", { style: { display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" } },
+            picBtn("simdrawplace", "draw", drawing === "p:" + pl ? "在画…" : bk ? "重画" : "画这里", () => drawOne({ place: pl }, "p:" + pl), drawing),
+            bk ? picBtn("simdrawplace", "save", "存图", () => saveImg(bk)) : null) : null); }))));
     else if (sheet === "who") { const p = whoOpen ? (g.people || []).find(x => x.name === whoOpen) : null;
       sheetEl = sheetPage(p ? p.name : "人物关系", p ? h("div", { "data-wk": "simpersondetail" },
           h("div", { style: { display: "flex", gap: 14, alignItems: "center" } },
-            h("div", { style: { width: 96, height: 120, borderRadius: 16, overflow: "hidden", background: "#e6dccb", flexShrink: 0 } }, portraitOf(props, p.name) ? h("img", { src: portraitOf(props, p.name), alt: "", style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" } }) : null),
+            h("div", { style: { width: 96, height: 120, borderRadius: 16, overflow: "hidden", background: "#e6dccb", flexShrink: 0 } }, h(Portrait, { g, props, name: p.name, style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" } })),
             h("div", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(20), color: P.ink } }, p.name), h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog, marginTop: 2 } }, p.role),
               h("div", { style: { display: "flex", alignItems: "center", gap: 6, marginTop: 10 } }, h("span", { style: { color: "#e07a8f" } }, "♥"), h("span", { style: { fontFamily: F_BODY, fontSize: fs(13), color: P.ink } }, "好感 " + pct((relWithMe(g, p.name) || {}).v) + "%")),
               h("div", { style: { height: 6, borderRadius: 3, background: "rgba(43,38,32,.08)", marginTop: 5, overflow: "hidden" } }, h("div", { style: { width: pct((relWithMe(g, p.name) || {}).v) + "%", height: "100%", background: "linear-gradient(90deg,#f0a5b4,#e07a8f)" } })))),
+          props.drawScene ? h("div", { "data-wk": "simportraitbar", style: { display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" } },
+            picBtn("simdrawwho", "draw", drawing === "w:" + p.name ? "在画…" : (g.portraits || {})[p.name] ? "重画立绘" : "画立绘", () => drawOne({ name: p.name }, "w:" + p.name), drawing),
+            (g.portraits || {})[p.name] ? picBtn("simdrawwho", "save", "存图", () => saveImg(g.portraits[p.name])) : null,
+            (g.portraits || {})[p.name] ? picBtn("simdrawwho", "ref", "换回参考照", () => patchOne(g.id, x => { const o = Object.assign({}, x.portraits); delete o[p.name]; return { portraits: o }; })) : null) : null,
           (p.tags || []).length ? h("div", null, h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "18px 0 8px" } }, "印象"), h("div", { className: "flex flex-wrap gap-2" }, p.tags.map(t2 => h("span", { key: t2, style: { padding: "4px 12px", borderRadius: 999, background: "#f3e6e8", fontFamily: F_BODY, fontSize: fs(12), color: "#8d5d68" } }, t2)))) : null,
           [["想要", p.goal], ["怕", p.fear], ["现在", p.status]].filter(x => S(x[1])).map(([k, v]) => h("div", { key: k, style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, background: P.paper, border: "1px solid " + P.line } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog } }, k), h("div", { style: { fontFamily: SERIF, fontSize: fs(14), color: P.ink, marginTop: 2, lineHeight: 1.6 } }, v))),
           p.secret ? h("div", { style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, background: P.paper, border: "1px dashed " + P.line } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.red } }, done ? "藏着的事" : "藏着的事 · 收尾后揭开"), h("div", { style: { fontFamily: SERIF, fontSize: fs(14), marginTop: 2, lineHeight: 1.6, color: done ? P.ink : "transparent", textShadow: done ? "none" : "0 0 8px rgba(93,85,74,.6)", userSelect: done ? "auto" : "none" } }, p.secret)) : null)
         : h("div", { "data-wk": "simwho2", style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 } }, (g.people || []).map(p2 => h("button", { key: p2.name, "data-wk": "simperson", onClick: () => setWhoOpen(p2.name), className: "active:opacity-80", style: { borderRadius: 14, overflow: "hidden", background: P.paper, border: "1px solid " + P.line, textAlign: "center", paddingBottom: 8 } },
-            h("div", { style: { aspectRatio: "1 / 1.05", background: "#e6dccb", overflow: "hidden" } }, portraitOf(props, p2.name) ? h("img", { src: portraitOf(props, p2.name), alt: "", style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" } }) : null),
+            h("div", { style: { aspectRatio: "1 / 1.05", background: "#e6dccb", overflow: "hidden" } }, h(Portrait, { g, props, name: p2.name, style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" } })),
             h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.ink, marginTop: 6 } }, p2.name),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, margin: "1px 6px 0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, p2.role),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "#d0647d", marginTop: 3 } }, "♥ " + pct((relWithMe(g, p2.name) || {}).v) + "%"))))); }
@@ -850,7 +876,7 @@
         const stats = (Array.isArray(d.stats) ? d.stats : []).filter(s => s && S(s.name)).slice(0, 5).map((s, i) => ({ k: S(s.k) || "s" + i, name: S(s.name).slice(0, 8), v: clamp(Math.round(Number(s.v) || 50), 0, Number(s.max) || 100), max: Math.max(1, Math.round(Number(s.max) || 100)), end: !!s.end }));
         const people = d.people.filter(p => p && S(p.name)).map(p => ({ name: S(p.name), role: S(p.role), goal: S(p.goal), fear: S(p.fear), secret: S(p.secret), status: S(p.status) }));
         names.forEach(n => { if (!people.some(p => p.name === n)) people.push({ name: n, role: "", goal: "", fear: "", secret: "", status: "" }); });
-        const g = Object.assign(g0, { title: S(d.title) || "模拟器", intro: S(d.intro), me: d.me || null, stats, people, rels: applyRels([], (Array.isArray(d.rels) ? d.rels : []).map(r => ({ a: r.a, b: r.b, d: r.v, note: r.note }))),
+        const g = Object.assign(g0, { title: S(d.title) || "模拟器", art: S(d.art).slice(0, 80), intro: S(d.intro), me: d.me || null, stats, people, rels: applyRels([], (Array.isArray(d.rels) ? d.rels : []).map(r => ({ a: r.a, b: r.b, d: r.v, note: r.note }))),
           scenes: (Array.isArray(d.scenes) ? d.scenes : d.scene ? [d.scene] : []).filter(y => y && Array.isArray(y.lines)).slice(0, 4), agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], ideas: d.ideas && typeof d.ideas === "object" ? d.ideas : null, items: (Array.isArray(d.items) ? d.items : []).map(parseItem).filter(Boolean).slice(0, 4).map(it => Object.assign({ from: 0 }, it)), routes: (Array.isArray(d.routes) ? d.routes : []).filter(r => r && S(r.name)).slice(0, 6).map(r => ({ name: S(r.name).slice(0, 16), desc: S(r.desc), hint: S(r.hint), stats: Array.isArray(r.stats) ? r.stats : [], aff: Array.isArray(r.aff) ? r.aff : [], threads: Array.isArray(r.threads) ? r.threads : [] })), places: (Array.isArray(d.places) ? d.places : []).map(S).filter(Boolean).slice(0, 12), deck: (Array.isArray(d.deck) ? d.deck : []).filter(e => e && S(e.t)).map(e => ({ t: S(e.t), desc: S(e.desc) })) });
         g.snaps = [{ n: 0, ts: Date.now(), gist: "开局", state: snapOf(g) }];
         save([g].concat(load())); setOpenId(g.id); setView("game");
