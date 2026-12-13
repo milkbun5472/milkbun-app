@@ -335,7 +335,7 @@
   //   开局以后让模型照这个世界写一整页界面（HTML＋CSS＋一点脚本），存在这一局里；往后每段只把新数据递进去，界面自己重画，不另调用。
   //   界面关在一个隔离的小窗里（sandbox，只开脚本，不同源）：碰不到存档、钥匙、别的页面，只能用下面这几个动作跟模拟器传话，
   //   真正存档、调模型的还是这边的代码。画不出来、报错、按钮没接上——自动退回内置界面，右上角也永远能换回去
-  const UI_ACTIONS = "choose(选项序号 0/1/2, 第几场 0 起，不传就是还没选的第一场)、plan(字段对象：self 自己做什么／give 送东西托人／stir 往世界丢一件事，传哪个改哪个)、meet(人名, 想说的话)、place(地名)、draw()、go()、open(页名：scene 对话／plan 行事簿／diary 日记／news 小报／rel 关系图／who 人物／map 地图／route 结局分支／saves 读档／bag 背包／secret 暗处／end 结局)、finish()、seen(暗处第几条)";
+  const UI_ACTIONS = "choose(选项序号 0/1/2, 第几场 0 起，不传就是还没选的第一场)、plan(字段对象：self 自己做什么／give 送东西托人／stir 往世界丢一件事，传哪个改哪个)、meet(人名, 想说的话)、place(地名)、draw()、go()、open(页名：scene 对话／plan 行事簿／diary 日记／news 小报／rel 关系图／who 人物／map 地图／route 结局分支／saves 读档／bag 背包／secret 暗处／end 结局)、finish()、seen(暗处第几条)、drawWho(人名) 画这个人的立绘、drawMe() 画她自己的立绘、drawPlace(地名) 画这个地方的场景图、saveImg('who'/'me'/'place', 人名或地名) 把画好的图存进相册、useItem(东西名) 把用上这件东西排进这一段、remember() 收尾以后把这一局记进他们的记忆";
   function uiInstruction(g, ctx) {
     const u = ctx.userName || "她";
     return "给一个手机上的文字模拟游戏写一整页界面。这一局的世界是：" + g.world + "（这一局叫「" + (g.title || "") + "」，" + u + "在里面是" + S(g.me && g.me.role) + "，同在这个世界的有 " + (g.people || []).map(p => p.name + (p.role ? "（" + p.role + "）" : "")).join("、") + "）。\n\n"
@@ -357,7 +357,7 @@
       + "  history:[{n(第几段), gist, diary, news:[{t,b}]}](从早到晚), rels:[{a, b, v(-10 到 10), note}](a/b 是名字，" + u + "写成 me 的名字),\n"
       + "  ideas:{self:[句子], meet:[{name,text}], give:[句子], stir:[句子]}(给" + u + "现成挑的几样), drawn:[{t, desc}](这一段已经抽到的事件牌),\n"
       + "  end:{epilogue, me, endings:[{name,end}], chronicle:[{when,line}]} 或 null }\n"
-      + "avatar、portrait 是图片地址，可能是空字符串（空的话画一个带名字头一个字的圆）。\n"
+      + "avatar、portrait 是图片地址，可能是空字符串（空的话画一个带名字头一个字的圆）。画好的图：drawnPortraits 是已经画了立绘的人名（这些人的 portrait 就是透明底、抠好的立绘，可以直接叠在场景上），myPortrait 是她自己的立绘（空就是没画），bgs 是 {地名: 场景图地址}；canDraw 为真才有画图功能，drawing 不为空时表示正在画（\"w:人名\"／\"me\"／\"p:地名\"），那颗按钮显示成在画、禁用。remembered 是已经记进记忆了，canRemember 为真才有这个功能。\n"
       + "【按钮】界面上要有按钮让" + u + "玩，改动只通过 SIM 上的这几个函数：" + UI_ACTIONS + "。\n"
       // 她 2026-12-13：「这个界面为啥不会被模型写的美化渲染到」——点开的几页原来是 open() 弹出内置页；现在都要在它自己这一页里做
       + "【这几块都要在你这一页里做出来，用你同一套风格】（做成能切换的面板、抽屉或弹层，点了在页面里打开，不要跳走）：\n"
@@ -373,6 +373,8 @@
       + "· 结局分支：routes 每条一张卡，hint、进度条和每个条件满没满（ok）；离得最近的那条标出来。\n"
       + "· 结局：done 且 end 不为空时显示 epilogue、每个人的 endings、me 的结局和 chronicle 年表。\n"
       + "· 读档：放一个按钮调 open('saves')（这一块用模拟器自己的页面，不用你做）。\n"
+      + "· 画图（canDraw 为真时）：人物详情里有「画立绘／重画」（drawWho）和画好以后的「存图」（saveImg('who', 名字)）；她自己那块有「画我的立绘」（drawMe）；地图上每个地方有「画这里」（drawPlace）和画好以后的「存图」；对话场面的背景用 bgs 里这场地点的图，立绘用说话那个人画好的 portrait，她说话时有 myPortrait 就把她也放上去。\n"
+      + "· 背包里每样东西有「用上」（useItem）。结局页有「记进他们的记忆」（remember，remembered 为真就显示已经记了）。\n"
       + "open() 只在你实在做不出某一块时当退路用。atEnd 时显示收尾按钮调 finish。busy 不为空时过这一段、收尾的按钮变成等待的样子并禁用。error 不为空时在显眼处显示出来。\n"
       + "【主界面要摆出来的】" + u + "的头像身份、几项数值（带条和 delta）、现在第几段、人物和好感、这一段的安排或" + u + "排了的事、今日事件（scene 的第一句或 last.gist）。\n"
       + "【写法】所有文字用 textContent 或自己转义后再放进页面，别直接拼 innerHTML 里的数据。脚本只写原生 JS，不要模块、不要框架。整页控制在三万五千字符以内。\n"
@@ -386,11 +388,19 @@
     if (_dataUrlCache[src]) return _dataUrlCache[src];
     try { const b = await (await fetch(src)).blob(); const u = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result || "")); fr.onerror = () => r(""); fr.readAsDataURL(b); }); _dataUrlCache[src] = u; return u; } catch (e) { return ""; }
   }
-  async function uiData(g, props, plan, busy, err, userName) {
+  // 这一局里画好的图（存在 idb 的键）换成 data: 地址，按键记住，不每次重读
+  async function keyUrl(k) {
+    if (!k) return ""; if (_dataUrlCache[k]) return _dataUrlCache[k];
+    if (typeof idbImgGet !== "function") return "";
+    try { const b = await idbImgGet(k); if (!b) return ""; const bu = URL.createObjectURL(b); const u = await asDataUrl(bu); delete _dataUrlCache[bu]; URL.revokeObjectURL(bu); return (_dataUrlCache[k] = u); } catch (e) { return ""; }
+  }
+  async function uiData(g, props, plan, busy, err, userName, drawing) {
+    const bgs = {}; for (const pl of Object.keys(g.bgs || {})) { const u = await keyUrl(g.bgs[pl]); if (u) bgs[pl] = u; }
     const last = (g.segs || [])[(g.segs || []).length - 1] || null, scl = scenesOf(g), sc = scl[curIdx(g)] || null;
-    const pics = {}; for (const p of (g.people || [])) { const pk = (g.portraits || {})[p.name]; let pu = ""; if (pk && _dataUrlCache[pk]) pu = _dataUrlCache[pk]; else if (pk && typeof idbImgGet === "function") { try { const b = await idbImgGet(pk); if (b) { const bu = URL.createObjectURL(b); pu = await asDataUrl(bu); delete _dataUrlCache[bu]; URL.revokeObjectURL(bu); _dataUrlCache[pk] = pu; } } catch (e) {} } pics[p.name] = { a: await asDataUrl(avatarOf(props, p.name)), p: pu || await asDataUrl(portraitOf(props, p.name)) }; }
+    const pics = {}; for (const p of (g.people || [])) { const pu = await keyUrl((g.portraits || {})[p.name]); pics[p.name] = { a: await asDataUrl(avatarOf(props, p.name)), p: pu || await asDataUrl(portraitOf(props, p.name)) }; }
     const chosen = sc && sc.chosen != null ? (sc.choices || [])[sc.chosen] : null;
-    return { title: g.title || "", world: g.world || "", unit: unitZh(g), turn: g.turn || 0, maxTurns: g.maxTurns, done: !!g.end, atEnd: !g.end && ((g.turn || 0) >= g.maxTurns || !!g.over || !!deadBy(g.stats)), busy: busy || "", error: err || "",
+    return { canDraw: !!props.drawScene, drawing: drawing || "", bgs, myPortrait: await keyUrl((g.portraits || {})[MEPIC]), drawnPortraits: Object.keys(g.portraits || {}).filter(n => n !== MEPIC), remembered: !!g.remembered, canRemember: !!props.remember,
+      title: g.title || "", world: g.world || "", unit: unitZh(g), turn: g.turn || 0, maxTurns: g.maxTurns, done: !!g.end, atEnd: !g.end && ((g.turn || 0) >= g.maxTurns || !!g.over || !!deadBy(g.stats)), busy: busy || "", error: err || "",
       me: { name: userName || "我", role: S(g.me && g.me.role), desc: S(g.me && g.me.desc), avatar: await asDataUrl(props.meAvatar) },
       stats: (g.stats || []).map(s => { const dd = last && (last.delta || []).find(x => x.k === s.k); return { name: s.name, v: s.v, max: s.max, end: !!s.end, delta: dd ? dd.d : 0 }; }),
       people: (g.people || []).map(p => ({ name: p.name, role: p.role, goal: p.goal, fear: p.fear, status: p.status, tags: p.tags || [], affection: pct((relWithMe(g, p.name) || {}).v), avatar: pics[p.name].a, portrait: pics[p.name].p })),
@@ -412,7 +422,7 @@
   }
   // 正在输入时不重画、也不让它自己的 resize 重画：键盘一弹视口就变，整页重画会把正在点的输入框拆掉，键盘跟着收回去（她 2026-12-13「约见男主那个框键盘跳不出来」）
   const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;var fixRows=function(){try{var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length<2||e.scrollWidth<=e.clientWidth+4)continue;var cs=getComputedStyle(e);if(cs.overflowX==='auto'||cs.overflowX==='scroll')continue;if(cs.display.indexOf('flex')<0&&cs.display.indexOf('grid')<0&&cs.whiteSpace!=='nowrap')continue;e.style.overflowX='auto';e.style.webkitOverflowScrolling='touch';e.style.maxWidth='100%'}}catch(x){}};"
-    + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish','seen'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
+    + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish','seen','drawWho','drawMe','drawPlace','saveImg','useItem','remember'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
     + "window.addEventListener('error',function(e){P('error',[String(e.message||e)])});"
     + "var typing=function(){var a=document.activeElement;return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)};var held=null;window.addEventListener('resize',function(e){if(typing())e.stopImmediatePropagation()},true);document.addEventListener('focusout',function(){setTimeout(function(){if(held&&!typing()){var d=held;held=null;draw(d)}},0)});window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;window.SIM.data=d.data;if(typing()){held=d;return}draw(d)});var draw=function(d){try{if(typeof window.render!=='function')throw new Error('没有 render(data)');window.render(d.data);fixRows();if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}};"
     + "P('ready')})();<\/script>";
@@ -426,12 +436,12 @@
   function withBridge(html) {
     return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + BRIDGE) : BRIDGE + html;
   }
-  function GenView({ g, props, plan, busy, err, userName, onAct, onFail }) {
+  function GenView({ g, props, plan, busy, err, userName, onAct, onFail, drawing }) {
     const ref = React.useRef(null), okRef = React.useRef(false), readyRef = React.useRef(false);
     // 监听只挂一次，动作一律走最新那一份（不然拿到的是第一次画时的 busy、plan）
     const actRef = React.useRef(onAct), failRef = React.useRef(onFail); actRef.current = onAct; failRef.current = onFail;
-    const cur = React.useRef(null); cur.current = { g, plan, busy, err };
-    const push = async () => { const f = ref.current; if (!f || !f.contentWindow || !readyRef.current) return; const c = cur.current; try { f.contentWindow.postMessage({ __simData: 1, data: await uiData(c.g, props, c.plan, c.busy, c.err, userName) }, "*"); } catch (e) {} };
+    const cur = React.useRef(null); cur.current = { g, plan, busy, err, drawing };
+    const push = async () => { const f = ref.current; if (!f || !f.contentWindow || !readyRef.current) return; const c = cur.current; try { f.contentWindow.postMessage({ __simData: 1, data: await uiData(c.g, props, c.plan, c.busy, c.err, userName, c.drawing) }, "*"); } catch (e) {} };
     useEffect(() => {
       const on = e => {
         const f = ref.current; if (!f || e.source !== f.contentWindow) return;
@@ -445,7 +455,7 @@
       const tm = setTimeout(() => { if (!okRef.current) failRef.current("界面十几秒没画出来"); }, 15000);
       return () => { window.removeEventListener("message", on); clearTimeout(tm); };
     }, [g.ui]);
-    useEffect(() => { push(); }, [g, plan, busy, err]);
+    useEffect(() => { push(); }, [g, plan, busy, err, drawing]);
     return h("iframe", { ref, "data-wk": "simgenui", title: g.title || "模拟器", sandbox: "allow-scripts", srcDoc: withBridge(g.ui || ""), style: { position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", background: "transparent" } });
   }
 
@@ -633,12 +643,20 @@
     };
     useEffect(() => { if (g.wantUI && !g.ui && !g.uiTried && props.genUI) { patchOne(g.id, () => ({ uiTried: true })); genUI(); } }, []);
     const uiFail = msg => { patchOne(g.id, () => ({ uiMode: "builtin", uiErr: msg })); window.toast && toast("生成的界面没画出来，先用内置的：" + String(msg).slice(0, 40)); };
+    const doRemember = () => { if (!props.remember || g.remembered || !window.confirm("给这一局里的每个人记一条记忆？")) return; Promise.resolve(props.remember(g)).then(n => { if (n) { patchOne(g.id, () => ({ remembered: Date.now() })); window.toast && toast("记好了"); } }).catch(e => window.toast && toast("没记成：" + String(e && e.message || e).slice(0, 40))); };
     const onAct = (k, a) => {
       if (k === "choose") { const r = applyChoice(g, Number(a[0]) || 0, a[1] == null ? null : Number(a[1])); if (r && window.toast) toast(r); return; }
       if (k === "plan") { const o = a[0] && typeof a[0] === "object" ? a[0] : {}; const pp = {}; ["self", "give", "stir"].forEach(f => { if (typeof o[f] === "string") pp[f] = o[f].slice(0, 400); }); setP(pp); return; }
       if (k === "meet") { const name = S(a[0]), text = String(a[1] == null ? "" : a[1]).slice(0, 400); if (!(g.people || []).some(p => p.name === name)) return; setP({ meet: (plan.meet || []).filter(m => m.name !== name).concat(text || !meetOf(name) ? [{ name, text }] : []) }); return; }
       if (k === "place") { const pl = S(a[0]); if (!pl) return; const has = S(plan.self).indexOf("去" + pl) >= 0; setP({ self: has ? S(plan.self).replace("去" + pl, "").replace(/^[，、\s]+|[，、\s]+$/g, "") : (S(plan.self) ? S(plan.self) + "，" : "") + "去" + pl }); return; }
       if (k === "draw") { draw(); return; }
+      // 画图、存图、用东西、记进记忆（她 2026-12-13「为啥不能加一个让他们写这个的页面」：原来只在内置界面里有）
+      if (k === "drawWho") { const n = S(a[0]); if ((g.people || []).some(p => p.name === n)) drawOne({ name: n }, "w:" + n); return; }
+      if (k === "drawMe") { drawOne({ me: true }, "me"); return; }
+      if (k === "drawPlace") { const pl = S(a[0]) || S(sc0 && sc0.place); if (pl) drawOne({ place: pl }, "p:" + pl); return; }
+      if (k === "saveImg") { const kind = S(a[0]), n = S(a[1]); saveImg(kind === "me" ? (g.portraits || {})[MEPIC] : kind === "place" ? (g.bgs || {})[n] : (g.portraits || {})[n]); return; }
+      if (k === "useItem") { const n = S(a[0]); if (!done && hasItem(g, n)) setP({ self: (S(plan.self) ? S(plan.self) + "，" : "") + "用上" + n }); return; }
+      if (k === "remember") { if (done && !g.remembered) doRemember(); return; }
       if (k === "seen") { const i = Number(a[0]); const x = (g.secrets || [])[i]; if (x && !x.seen && secretOpen(g, x)) patchOne(g.id, y => ({ secrets: (y.secrets || []).map((z, j) => j === i ? Object.assign({}, z, { seen: true }) : z) })); return; }
       if (k === "go") { if (!done && !atEnd) go(); return; }
       if (k === "finish") { if (atEnd) finish(); return; }
@@ -882,14 +900,14 @@
       props.remember ? h("div", { "data-wk": "simremember", "data-on": g.remembered ? "1" : "0", style: { marginTop: 22, padding: "12px 14px", borderRadius: 14, background: P.paper, border: "1px solid " + P.line } },
         h("div", { style: { fontFamily: SERIF, fontSize: fs(14), color: P.ink } }, g.remembered ? "他们记得这一局了" : "让他们记得这一局"),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, marginTop: 3, lineHeight: 1.55 } }, g.remembered ? "已经给每个人记了一条，写的是你们一起玩过的一局，聊天里可能会提起。要撤回去记忆库里删。" : "给这一局里每个人记一条记忆：你们一起玩过这一局、走到了哪个结局、他在里面的结局。记了以后聊天里他可能会提起。不点就不记。"),
-        !g.remembered ? h("button", { "data-wk": "simrememberbtn", onClick: () => { if (!window.confirm("给这一局里的每个人记一条记忆？")) return; Promise.resolve(props.remember(g)).then(n => { if (n) { patchOne(g.id, () => ({ remembered: Date.now() })); window.toast && toast("记好了"); } }).catch(e => window.toast && toast("没记成：" + String(e && e.message || e).slice(0, 40))); }, className: "active:opacity-80", style: { marginTop: 10, padding: "6px 14px", borderRadius: 999, background: P.red, color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, "记进记忆") : null) : null,
+        !g.remembered ? h("button", { "data-wk": "simrememberbtn", onClick: doRemember, className: "active:opacity-80", style: { marginTop: 10, padding: "6px 14px", borderRadius: 999, background: P.red, color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, "记进记忆") : null) : null,
       (g.snaps || []).length ? h("button", { "data-wk": "simtosaves", onClick: () => setSheet("saves"), style: { display: "block", margin: "24px auto 0", fontFamily: SERIF, fontSize: fs(14), color: P.red } }, "不满意这个结局？读档回去重走 →") : null,
       h("button", { "data-wk": "simdel", onClick: del, style: { display: "block", margin: "18px auto 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "删掉这一局")),
       typeof PhoneShotBtn === "function" ? h(PhoneShotBtn, { color: P.ink, name: (g.title || "模拟器") + "·结局" }) : null);
 
     return h("div", { "data-wk": "simpage", "data-part": "game", className: "h-full flex flex-col", style: { position: "relative", background: "linear-gradient(180deg,#f7e8e8,#efe2d6)", color: P.ink } }, STYLE_TAG,
       uiOn ? h("div", { style: { position: "absolute", inset: 0 } },
-          h(GenView, { key: g.ui.length, g, props, plan, busy, err, userName, onAct, onFail: uiFail }),
+          h(GenView, { key: g.ui.length, g, props, plan, busy, err, userName, onAct, onFail: uiFail, drawing }),
           // 三颗收成一颗小的（她 2026-12-13 截图：那三颗压在界面的输入框上）：点开才摆出来
           !barOpen ? h("button", { "data-wk": "simuibtn", "data-part": "more", onClick: () => setBarOpen(true), style: { position: "absolute", right: 6, bottom: "calc(env(safe-area-inset-bottom) + 70px)", zIndex: 5, width: 30, height: 30, borderRadius: 999, background: "rgba(30,26,22,.45)", color: "#fff", fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1 } }, "⋯") :
           h("div", { "data-wk": "simuibar", onClick: () => setBarOpen(false), style: { position: "absolute", right: 6, bottom: "calc(env(safe-area-inset-bottom) + 70px)", display: "flex", gap: 6, zIndex: 5 } },
