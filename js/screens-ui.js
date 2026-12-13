@@ -9714,7 +9714,7 @@ function CharPhotoAlbum({ characters, toast }) {
   const [urls, setUrls] = useState({}), [at, setAt] = useState(-1);
   // 多选删（她 2026-11-01「搞个多选」）：点「多选」后点格子是勾，底下一排「全选／删掉 N 张」
   const [pick, setPick] = useState(null);   // null＝没在多选；Set＝勾着的键
-  const delKeys = ks => { const only = ks.filter(k => srcOf(k) === "chat"); if (!only.length) { toast && toast("相机和邮票的图到相机、邮票册里删"); return; } return delKeys0(only); };
+  const delKeys = ks => { const only = ks.filter(k => srcOf(k) === "chat"); if (!only.length) { toast && toast("这几张到画它的那一页里删"); return; } return delKeys0(only); };
   const delKeys0 = ks => (typeof requestAppConfirm === "function" ? requestAppConfirm : (a, b, go) => { if (window.confirm(a + "\n" + b)) go(); })(
     "删掉这 " + ks.length + " 张照片？", "照片和聊天里发这张的那条消息会一起删掉，删了就没了。想留着先点开存到手机。",
     // 删一处、处处没（她 2026-11-02）：走 app 那一份 purgeImages——消息、照片库、像素一起
@@ -9725,13 +9725,22 @@ function CharPhotoAlbum({ characters, toast }) {
   //   它们本来就在同一个本机图库里，这儿只认键、不另存一份。相机键尾写着画面里有谁（img_camroll_时间_g|s_人~人），邮票键里是卡号，卡上写着是谁的
   const [src, setSrc] = useState("all");
   const stampOwner = useMemo(() => { const m = {}; try { ((loadJSON("x_stamps", {}) || {}).cards || []).forEach(cd => { if (cd && cd.id && cd.charId) m[cd.id] = cd.charId; }); } catch (e) {} return m; }, [keys && keys.length]);
-  const srcOf = k => k.indexOf("img_camroll_") === 0 ? "cam" : k.indexOf("img_stamp_") === 0 ? "stamp" : "chat";
+  // 别处画的（她 2026-12-13「其他地方的能不能也收进来」）：多数键里没写是谁，就不分人，按哪个功能画的分；照相馆、冰箱的键里有人，也放进那个人底下
+  const OTHER = { world: "相机玩法", movie: "相机玩法", drift: "相机玩法", trip: "相机玩法", tour: "相机玩法", show: "相机玩法", cos: "相机玩法", ball: "相机玩法", ad: "相机玩法", paint: "相机玩法", book: "相机玩法", if: "相机玩法", fw: "相机玩法", cal: "相机玩法", camshare: "相机玩法",
+    studio: "照相馆", biece: "别册", fridge: "冰箱", weekly: "周刊", fic: "同人", radio: "电台", sim: "模拟器", garden: "花园", call: "视频通话", quest: "学习" };
+  const otherOf = k => { const m = /^img_([a-z]+)_/.exec(k); return m && OTHER[m[1]] ? OTHER[m[1]] : ""; };
+  const srcOf = k => k.indexOf("img_camroll_") === 0 ? "cam" : k.indexOf("img_stamp_") === 0 ? "stamp" : otherOf(k) ? "other" : "chat";
   const camHas = (k, id) => { const r = k.slice(12), i = r.indexOf("_"), rest = i < 0 ? "" : r.slice(i + 1), j = rest.indexOf("_"); return j >= 0 && rest.slice(j + 1).split("~").some(x => { try { return decodeURIComponent(x) === id; } catch (e) { return x === id; } }); };
   const stampHas = (k, id) => { const r = k.slice(10).replace(/^ex_/, ""); return Object.keys(stampOwner).some(cid => stampOwner[cid] === id && r.indexOf(cid + "_") === 0); };
   const mineAll = c => (keys || []).filter(k => k.indexOf("img_" + c.id + "_") === 0 || k.indexOf("img_pdiary_" + c.id + "_") === 0
-    || (k.indexOf("img_camroll_") === 0 && camHas(k, c.id)) || (k.indexOf("img_stamp_") === 0 && stampHas(k, c.id))).reverse();
-  const mine = c => mineAll(c).filter(k => src === "all" || srcOf(k) === src);
+    || (k.indexOf("img_camroll_") === 0 && camHas(k, c.id)) || (k.indexOf("img_stamp_") === 0 && stampHas(k, c.id))
+    || k.indexOf("img_studio_" + c.id + "_") === 0 || k.indexOf("img_fridge_" + c.id + "_") === 0).reverse();
+  const OTHER_WHO = { id: "__other", name: "别处画的" };
+  const isOther = c => c && c.id === "__other";
+  const mineAllOf = c => isOther(c) ? (keys || []).filter(k => otherOf(k)).reverse() : mineAll(c);
+  const mine = c => mineAllOf(c).filter(k => src === "all" || (isOther(c) ? otherOf(k) === src : srcOf(k) === src));
   const people = (characters || []).filter(c => c && !c.npc).map(c => ({ c, n: mineAll(c).length })).filter(x => x.n);
+  const otherN = (keys || []).filter(k => otherOf(k)).length;
   const list = who ? mine(who).slice(0, shown) : [];
   useEffect(() => {
     let live = true; const made = [];
@@ -9742,16 +9751,17 @@ function CharPhotoAlbum({ characters, toast }) {
   const save = k => window.saveImgOriginal ? window.saveImgOriginal(k, (who && who.name) || "照片").then(ok => toast && toast(ok ? "已经存下来了" : "这张取不到原图")) : toast && toast("这台设备存不了图");
   return h("div", { "data-wk": "charphotos", style: { margin: "18px 0", border: "1px solid " + t.line, borderRadius: 12, padding: 14 } },
     h("div", { className: "flex items-center", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, gap: 8 } },
-      h("span", { className: "flex-1 min-w-0" }, who ? h("button", { onClick: () => { setWho(null); setShown(30); setAt(-1); setPick(null); setSrc("all"); }, style: { color: t.ink } }, "← " + who.name + " 拍的 · " + mine(who).length) : "TA 们拍的照片"),
+      h("span", { className: "flex-1 min-w-0" }, who ? h("button", { onClick: () => { setWho(null); setShown(30); setAt(-1); setPick(null); setSrc("all"); }, style: { color: t.ink } }, "← " + who.name + (isOther(who) ? "" : " 拍的") + " · " + mine(who).length) : "TA 们拍的照片"),
       who && list.length ? h("button", { "data-wk": "charphotopick", "data-on": pick ? "1" : "0", onClick: () => setPick(p => p ? null : new Set()), className: "active:opacity-60 shrink-0", style: { minHeight: 34, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: pick ? t.ink : t.sub } }, pick ? "完成" : "多选") : null),
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 6, lineHeight: 1.55 } }, "他们在单聊、群聊、线下发的照片和照片日记，相机里拍到他的、邮票上画的他，都在这儿（相机和邮票的只是从那边借来看，不多占地方），按人分开，新的在前。点开能左右划、存到手机。图只在这台手机上，换手机前先导出全部数据。"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 6, lineHeight: 1.55 } }, "他们在单聊、群聊、线下发的照片和照片日记，相机、邮票、照相馆、冰箱里画到他的，都在这儿；别处画的不分人，放在最底下「别处画的」（这些只是从那边借来看，不多占地方），按人分开，新的在前。点开能左右划、存到手机。图只在这台手机上，换手机前先导出全部数据。"),
     keys == null ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 10 } }, "在数……")
-    : !who ? (people.length ? h("div", { style: { marginTop: 10 } }, people.map(({ c, n }) => h("button", { key: c.id, "data-wk": "charphotowho", onClick: () => setWho(c), className: "w-full flex items-center justify-between active:opacity-70",
+    : !who ? (people.length || otherN ? h("div", { style: { marginTop: 10 } }, (otherN ? people.concat([{ c: OTHER_WHO, n: otherN }]) : people).map(({ c, n }) => h("button", { key: c.id, "data-wk": "charphotowho", onClick: () => setWho(c), className: "w-full flex items-center justify-between active:opacity-70",
         style: { minHeight: 44, borderTop: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, h("span", { className: "truncate" }, c.name), h("span", { style: { fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, n + " 张 ›"))))
       : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 10 } }, "还没有谁拍过照片。"))
     : h(React.Fragment, null,
-      (() => { const all = mineAll(who), n = x => all.filter(k => x === "all" || srcOf(k) === x).length;
-        const tabs = [["all", "全部"], ["chat", "聊天"], ["cam", "相机"], ["stamp", "邮票"]].filter(([x]) => x === "all" || n(x));
+      (() => { const all = mineAllOf(who), n = x => all.filter(k => x === "all" || (isOther(who) ? otherOf(k) === x : srcOf(k) === x)).length;
+        const tabs = (isOther(who) ? [["all", "全部"]].concat(Array.from(new Set(Object.values(OTHER))).map(x => [x, x]))
+          : [["all", "全部"], ["chat", "聊天"], ["cam", "相机"], ["stamp", "邮票"], ["other", "别处"]]).filter(([x]) => x === "all" || n(x));
         return tabs.length > 2 ? h("div", { "data-wk": "charphotosrc", className: "flex flex-wrap", style: { gap: 6, marginTop: 12 } }, tabs.map(([x, zh]) => h("button", { key: x, "data-on": src === x ? "1" : "0", onClick: () => { setSrc(x); setShown(30); setAt(-1); setPick(null); }, className: "active:opacity-70",
           style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + (src === x ? t.ink : t.line), background: src === x ? t.ink : "transparent", color: src === x ? t.bg : t.sub, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, zh + " " + n(x)))) : null; })(),
       h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 6, marginTop: 12 } },
