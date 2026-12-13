@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.255";
+const APP_VERSION = "v91.257";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -29085,9 +29085,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const ph = x && forumPhotoOf(x);
     const nd = String(newDesc || "").trim();
     if (!ph || (ph.imageRef && !force) || !(nd || ph.desc)) return false;
-    const char = characters.find(c => c.id === x.authorId && !x.anon);
+    // 论坛生图认脸（群友 2026-12-13「npc 都上传了锁脸图，出了图都不知道是谁」）：发帖的路人 NPC 不是角色卡，id 对不上就一律当没人画。
+    //   现在：id 对得上照旧；发帖人名字对得上哪张带锁脸照的卡（npc 也算）就用那张；还不行，描述里点了名、且只点了一个有锁脸照的人，就画那个人
+    const desc0 = nd || ph.desc;
+    const faced = c => c && (c.refPhoto || c.appearance);
+    const char = x.anon ? null : (characters.find(c => c.id === x.authorId)
+      || characters.find(c => faced(c) && x.authorName && (c.name === x.authorName || c.remark === x.authorName))
+      || (() => { const hit = []; for (const c of (characters || [])) if (c && c.refPhoto && c.name && c.name.length >= 2 && String(desc0).indexOf(c.name) >= 0) hit.push(c); return hit.length === 1 ? hit[0] : null; })());
     try {
-      const desc = nd || ph.desc;
+      const desc = desc0;
       const ref = await drawFromDesc(char || null, desc, ph.who);
       const photo = { imageRef: ref, desc: desc };
       if (post) setForumPosts(prev => { const n = prev.map(p => p.id === itemId ? { ...p, photo } : p); saveJSON("x_forumPosts", n); return n; });

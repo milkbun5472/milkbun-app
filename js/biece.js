@@ -541,6 +541,8 @@
             st.body && onCont ? link("写续集", onCont, { "data-wk": "biececont" }) : null,
             link("重写", redo, { "data-wk": "biecereroll" }),
             st.body ? link(drawing ? "在画…" : (st.cover ? "重画封面" : "画一张封面"), () => { if (drawing) return; setDrawing(true); drawCover(st.id, props.coverLook).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawing(false)); }, { "data-wk": "biecedraw" }) : null,
+            // 封面单独存一张（群友 2026-12-13「别册的封面能单独存，不和文字放一起」）：存的是画出来的那张原图，不带标题和字
+            st.cover ? link("存封面", async () => { let ok = false; try { ok = typeof saveImgOriginal === "function" && await saveImgOriginal(st.cover, "别册-" + String(st.title || "封面").slice(0, 16)); } catch (e) {} if (!ok && props.toast) props.toast("没存成，图可能已经不在了"); }, { "data-wk": "biececoversave" }) : null,
             link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : P.fog)) : null)));
   }
 
