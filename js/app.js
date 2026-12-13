@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.218";
+const APP_VERSION = "v91.220";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -17000,6 +17000,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const m = msgs[idx];
     if (act === "fav") { addFavorite(activeChar.id, m); return; }
     if (act === "shike") { pinToShike(activeChar.id, m); return; }
+    if (act === "reshoot" && m && m.selfDrawn) { selfRedraw(threadKey, idx); return; }
     if (act === "reshoot") { reshootChatSelfie(threadKey, idx, activeChar.id); return; }
     if (act === "saveimg") { const ref = window.msgSaveRef && window.msgSaveRef(m); if (ref && typeof saveImgOriginal === "function") saveImgOriginal(ref, (m.kind === "emote" ? "表情" : "图片") + "-" + new Date().toISOString().slice(0, 10)).then(ok => { if (!ok) toast("没存成，图可能已经不在了"); }).catch(() => toast("没存成")); return; }
     if (act === "copy") {
@@ -31217,6 +31218,23 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     saveJSON("x_phoneKeep", { ...all, [char.id]: nl });
     toast("换好了"); return true;
   };
+  // 「给自己」里画的那张重拍（她 2026-12-13）：照原来那句、原来那种（自拍带参考照／别的不带）再画一张，换掉这一条的图
+  const selfDrawBlob = async (kind, what) => {
+    if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
+    if (kind === "self") { const nm = userName(profile); return await castShotBlob([{ ...meSubject(null, nm, null), id: "me", name: nm }], what, { kind: "self" }); }
+    const out = await generateSelfieImage("一张照片：" + what + "。画面里不要任何文字、水印。", null, { size: "1024x1024" });
+    return typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
+  };
+  const blobToVaultRef = async blob => { const d = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result || "")); fr.onerror = no; fr.readAsDataURL(blob); }); return typeof imgToVault === "function" ? await imgToVault(d) : d; };
+  const selfRedraw = async (threadKey, idx) => {
+    const m = (chatsRef.current[threadKey] || [])[idx]; if (!m || !m.selfDrawn) return;
+    toast("在重拍…");
+    try { const blob = await selfDrawBlob(m.selfDrawn, m.desc || String(m.content || "").replace(/^\[照片\]\s*/, ""));
+      if (!blob) throw new Error("没拿到图");
+      const ref = await blobToVaultRef(blob), ts0 = m.ts;
+      pChat(threadKey, p => p.map(x => x && x.ts === ts0 && x.selfDrawn ? { ...x, imageRef: ref } : x)); toast("重拍好了"); }
+    catch (e) { toast("没拍成：" + ((e && e.message) || e)); }
+  };
   const drawKeptPhoto = async (char, photo, key, override) => {
     if (!char || !photo || !key) return false;
     // ⚠️她 2026-09-10：「收藏的生图生不出来」。原来这一句一律说「去配一下」——
@@ -41963,12 +41981,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 画：自拍照当前面具的外貌、参考照锁脸（走相机那条），别的只发文字；画好落成她发的一张照片
     onSelfDraw: async (kind, what) => {
       if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
-      let blob;
-      if (kind === "self") { const nm = userName(profile); blob = await castShotBlob([{ ...meSubject(null, nm, null), id: "me", name: nm }], what, { kind: "self" }); }
-      else { const out = await generateSelfieImage("一张照片：" + what + "。画面里不要任何文字、水印。", null, { size: "1024x1024" }); blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null; }
+      const blob = await selfDrawBlob(kind, what);
       if (!blob) throw new Error("没拿到图");
-      const d = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result || "")); fr.onerror = no; fr.readAsDataURL(blob); });
-      const imageRef = typeof imgToVault === "function" ? await imgToVault(d) : d;
+      const imageRef = await blobToVaultRef(blob);
       pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: kind, content: "[照片] " + what, ts: Date.now(), read: true }]);
     }
   });else if (screen === "sim") body = h(window.SimApp, {

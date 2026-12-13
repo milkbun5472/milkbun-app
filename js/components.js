@@ -19067,6 +19067,8 @@ if (typeof window !== "undefined") window.msgSaveRef = msgSaveRef;
 function menuItemsForKind(m, canSpeak) {
   const g = menuItemsForKind0(m, canSpeak);
   if (msgSaveRef(m) && !g.some(x => x.indexOf("saveimg") >= 0)) g[0] = (g[0] || []).concat(["saveimg"]);
+  // 「给自己」里画的那张（她 2026-12-13「自己的生图能不能重拍」）：跟 TA 的照片一样给「只重拍这张图」
+  if (m && m.selfDrawn && m.role === "user" && !g.some(x => x.indexOf("reshoot") >= 0)) g[1] = (g[1] || []).concat(["reshoot"]);
   return g;
 }
 function menuItemsForKind0(m, canSpeak) {
