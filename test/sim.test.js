@@ -90,3 +90,14 @@ console.log("sim routes ok");
 }
 console.log("sim saves ok");
 assert.ok(/touched = !!g\.end \|\| scenesOf\(g\)\.some/.test(src("js/sim.js")) && /"data-wk": "simsaveload"/.test(src("js/sim.js")), "最新那份选过对话以后也能读回去重选"); console.log("sim resel ok");
+// 背着她的戏（她 2026-12-13 可玩性第三样）
+{
+  const g = { rels: [{ a: "me", b: "甲", v: 6 }], threads: [{ text: "你偷看了账簿" }], stats: [{ k: "fame", name: "名声", v: 30 }] };
+  assert.strictEqual(K.secretOpen(g, { gate: { type: "aff", name: "甲", v: 80 } }), true);
+  assert.strictEqual(K.secretOpen(g, { gate: { type: "aff", name: "甲", v: 81 } }), false);
+  assert.strictEqual(K.secretOpen(g, { gate: { type: "thread", word: "账簿" } }), true);
+  assert.strictEqual(K.secretOpen(g, { gate: { type: "stat", name: "fame", v: 40 } }), false);
+  const s = src("js/sim.js");
+  assert.ok(/secrets：一到两段/.test(s) && /新窥见的事/.test(s) && /\{ n: x\.n, open: false, hint: x\.hint \|\| "", need: gateZh\(g, x\) \}/.test(s), "同一次写好先藏着；没解锁的不给专属界面看内容；看过的下一段算她知道");
+}
+console.log("sim secrets ok");
