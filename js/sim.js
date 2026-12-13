@@ -102,23 +102,26 @@
   // 背着她的戏能不能看：好感／伏笔／数值到了就解锁
   function secretOpen(g, x) {
     const gt = x && x.gate || {}, v = Number(gt.v) || 0;
-    if (gt.type === "aff") { const r = (g.rels || []).find(y => (y.a === "me" && y.b === gt.name) || (y.b === "me" && y.a === gt.name)); return Math.round(((r ? r.v : 0) + 10) * 5) >= v; }
+    if (gt.type === "aff") { const r = (g.rels || []).find(y => (y.a === "me" && y.b === gt.name) || (y.b === "me" && y.a === gt.name)); return Math.round(((r ? r.v : 0) + 10) * 5) >= affV(gt.v); }
     if (gt.type === "thread") { const w = String(gt.word || "").trim(); return !!w && (g.threads || []).some(t => String(t.text || "").indexOf(w) >= 0); }
     if (gt.type === "stat") { const st = (g.stats || []).find(y => y.k === gt.name || y.name === gt.name); return !!st && st.v >= v; }
     return false;
   }
   function gateZh(g, x) {
     const gt = x && x.gate || {};
-    if (gt.type === "aff") { const r = (g.rels || []).find(y => (y.a === "me" && y.b === gt.name) || (y.b === "me" && y.a === gt.name)); return gt.name + " 好感到 " + gt.v + "（现在 " + Math.round(((r ? r.v : 0) + 10) * 5) + "）"; }
+    if (gt.type === "aff") { const r = (g.rels || []).find(y => (y.a === "me" && y.b === gt.name) || (y.b === "me" && y.a === gt.name)); return gt.name + " 好感到 " + affV(gt.v) + "（现在 " + Math.round(((r ? r.v : 0) + 10) * 5) + "）"; }
     if (gt.type === "thread") return "埋下过跟「" + S(gt.word) + "」有关的事";
     if (gt.type === "stat") { const st = (g.stats || []).find(y => y.k === gt.name || y.name === gt.name); return (st ? st.name : gt.name) + " 到 " + gt.v + (st ? "（现在 " + st.v + "）" : ""); }
     return "";
   }
   // 结局条件：每条算满没满（数值看当前值、好感看 0-100、伏笔看埋过的里有没有那几个字），进度＝满了几条/一共几条
+  // 好感门槛：说好的是 0 到 100，模型时常照关系那套 -10 到 10、或者 0 到 20 来写（她 2026-12-13 截图「好感 ≥ 18」，实际早就九十多了）。
+  //   20 以内的照那两种尺子折成 0 到 100
+  const affV = v => { const n = Number(v) || 0; return n <= 10 ? clamp(Math.round((n + 10) * 5), 0, 100) : n <= 20 ? Math.round(n * 5) : clamp(Math.round(n), 0, 100); };
   function routeProgress(g, rt) {
     const conds = [];
     (rt.stats || []).forEach(c => { const st = (g.stats || []).find(x => x.k === c.k || x.name === c.k); if (!st) return; const ok = c.op === "<=" ? st.v <= Number(c.v) : st.v >= Number(c.v); conds.push({ zh: st.name + (c.op === "<=" ? " ≤ " : " ≥ ") + c.v, ok, now: st.v }); });
-    (rt.aff || []).forEach(c => { const r = (g.rels || []).find(x => (x.a === "me" && x.b === c.name) || (x.b === "me" && x.a === c.name)); const v = Math.round(((r ? r.v : 0) + 10) * 5); const ok = c.op === "<=" ? v <= Number(c.v) : v >= Number(c.v); conds.push({ zh: c.name + " 好感" + (c.op === "<=" ? " ≤ " : " ≥ ") + c.v, ok, now: v }); });
+    (rt.aff || []).forEach(c => { const r = (g.rels || []).find(x => (x.a === "me" && x.b === c.name) || (x.b === "me" && x.a === c.name)); const v = Math.round(((r ? r.v : 0) + 10) * 5); const cv = affV(c.v), ok = c.op === "<=" ? v <= cv : v >= cv; conds.push({ zh: c.name + " 好感" + (c.op === "<=" ? " ≤ " : " ≥ ") + cv, ok, now: v }); });
     (Array.isArray(rt.items) ? rt.items : []).forEach(w => { const ww = S(w); if (!ww) return; conds.push({ zh: "拿到「" + ww + "」", ok: hasItem(g, ww) }); });
     if (rt.money && Number(rt.money.v) > 0 && moneyOf(g)) { const v = Number(g.money.v) || 0, ok = rt.money.op === "<=" ? v <= Number(rt.money.v) : v >= Number(rt.money.v); conds.push({ zh: g.money.name + (rt.money.op === "<=" ? " ≤ " : " ≥ ") + rt.money.v, ok, now: v }); }
     (rt.threads || []).forEach(w => { const ww = String(w || "").trim(); if (!ww) return; const ok = (g.threads || []).some(t => String(t.text || "").indexOf(ww) >= 0); conds.push({ zh: "埋下过「" + ww + "」", ok }); });
@@ -1421,5 +1424,5 @@
             manage ? h("button", { "data-wk": "simcarddel", onClick: () => delGame(x), style: { position: "absolute", right: 10, top: 18, zIndex: 2, padding: "6px 14px", borderRadius: 999, background: P.red, color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5), boxShadow: "0 4px 10px -6px rgba(0,0,0,.5)" } }, "删掉") : null); })));
   }
   window.SimApp = Sim;
-  window.SimKit = { storyText, schemaTurn, addXp, normQuests, sysOn, regionsOf, placesOf, parseItem, hasItem, applyItems, applyChoice, secretOpen, snapOf, withSnap, restoreSnap, routeProgress, bestRoute, uiInstruction, pickHtml, withBridge, load, save, patchOne, applyRels, applyStats, drawEvent, deadBy, openInstruction, turnInstruction, endInstruction, SCHEMA_OPEN, SCHEMA_TURN, SCHEMA_END };
+  window.SimKit = { affV, storyText, schemaTurn, addXp, normQuests, sysOn, regionsOf, placesOf, parseItem, hasItem, applyItems, applyChoice, secretOpen, snapOf, withSnap, restoreSnap, routeProgress, bestRoute, uiInstruction, pickHtml, withBridge, load, save, patchOne, applyRels, applyStats, drawEvent, deadBy, openInstruction, turnInstruction, endInstruction, SCHEMA_OPEN, SCHEMA_TURN, SCHEMA_END };
 })();

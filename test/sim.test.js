@@ -208,3 +208,4 @@ console.log("sim del+narrate ok");
   for (const w of ["《青崖》", "山门开了。", "第一年的事。", "对甲，小U选了：一起走", "结局 · 同归", "甲：成仙", "小U：回家", "· 第一年  入门"]) if (t.indexOf(w) < 0) throw new Error("整理成一篇少了 " + w);
   if (!/toBiece: \(g, body\) =>/.test(a) || !/sheet === "story"/.test(s)) throw new Error("整理成一篇的按钮");
   console.log("sim story ok"); }
+{ const K5 = window.SimKit; if (K5.affV(18) !== 90 || K5.affV(5) !== 75 || K5.affV(70) !== 70 || K5.affV(-10) !== 0) throw new Error("好感门槛折算 " + [K5.affV(18), K5.affV(5), K5.affV(70)]); console.log("sim affV ok"); }
