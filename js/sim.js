@@ -355,7 +355,7 @@
     const u = ctx.userName || "她";
     return "给一个手机上的文字模拟游戏写一整页界面。这一局的世界是：" + g.world + "（这一局叫「" + (g.title || "") + "」，" + u + "在里面是" + S(g.me && g.me.role) + "，同在这个世界的有 " + (g.people || []).map(p => p.name + (p.role ? "（" + p.role + "）" : "")).join("、") + "）。\n\n"
       + "【风格】照这个世界来定：配色、字体感、装饰、布局都要一眼看出是这个世界的游戏界面，像一款精心做过美术的手游主界面。用纯 CSS 画装饰（渐变、边框、阴影、纹理、形状），不引用任何外部图片、字体、脚本或网址。\n"
-      + "【尺寸】竖屏手机，屏幕宽度不定（常见 360～430px），所有宽度用百分比、flex 或 grid 自适应，不写死像素宽度，整页铺满（html、body 高 100%、宽 100%），手机顶上的状态栏和底下的横条已经在外面让开了，这一页就是能用的那块：四周留 12px 左右的边就好，不要再用 env(safe-area-inset-*)，弹层、关闭按钮放在这一页里面。页面本身可以上下滚，整页不横向滚；一排横着摆、可能超出屏幕宽的东西（人物卡、事件牌这类），那一排自己要能左右滑（overflow-x:auto），或者换成多行。字号不小于 12px。文字不截成省略号（不用 text-overflow:ellipsis、line-clamp）：放不下的就换行，或者点一下展开看全，" + u + "的身份介绍、人物的 goal／fear／status 这些都要能看全。\n"
+      + "【尺寸】竖屏手机，屏幕宽度不定（常见 360～430px），所有宽度用百分比、flex 或 grid 自适应，不写死像素宽度，整页铺满（html、body 高 100%、宽 100%），整页铺满全屏，四周留出安全区：顶部至少 env(safe-area-inset-top)+12px，底部至少 env(safe-area-inset-bottom)+12px（会换成这台手机真实的数）；关闭按钮、弹层顶上的标题也要照这个让开状态栏。页面本身可以上下滚，整页不横向滚；一排横着摆、可能超出屏幕宽的东西（人物卡、事件牌这类），那一排自己要能左右滑（overflow-x:auto），或者换成多行。字号不小于 12px。文字不截成省略号（不用 text-overflow:ellipsis、line-clamp）：放不下的就换行，或者点一下展开看全，" + u + "的身份介绍、人物的 goal／fear／status 这些都要能看全。\n"
       + "【数据】页面加载时 window.SIM 已经在了。你必须定义一个全局函数 render(data)，每次数据变了都会被调用一次，界面要完全照 data 重画（第一次也是它画的）。data 的样子：\n"
       + "{ title, world, unit(年/季/月), now(现在走到哪，比如「第三月」「开局」「终」，顶上显示进度就用它), next(下一段是第几，行事簿标题用它), turn(已经过了几段), maxTurns, done(收尾了), atEnd(该收尾了), busy(正在写：\"turn\"/\"end\"/\"\"), error,\n"
       + "  me:{name, role, desc, avatar}, stats:[{name, v, max, end(归零就结束), delta(上一段变了多少)}],\n"
@@ -453,6 +453,12 @@
   function withBridge(html) {
     return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + BRIDGE) : BRIDGE + html;
   }
+  // 小窗里读不到手机的安全区（env() 在里面是 0）：照外面量出来的像素，把页面里写的 env(safe-area-inset-*) 换成实数再放进去。
+  //   整页还是铺满全屏，只是它让开状态栏的那段边距真的有了（她 2026-12-13：先挪小窗让开，页面就不是全屏了）
+  function safeInsets() {
+    try { const d = document.createElement("div"); d.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"; document.body.appendChild(d); const cs = getComputedStyle(d), o = { top: cs.paddingTop, right: cs.paddingRight, bottom: cs.paddingBottom, left: cs.paddingLeft }; d.remove(); return o; } catch (e) { return { top: "0px", right: "0px", bottom: "0px", left: "0px" }; }
+  }
+  function withSafe(html) { const o = safeInsets(); return String(html).replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,[^)]*)?\)/g, (m, k) => o[k] || "0px"); }
   function GenView({ g, props, plan, busy, err, userName, onAct, onFail, drawing, onBg }) {
     const onBgRef = React.useRef(onBg); onBgRef.current = onBg;
     const ref = React.useRef(null), okRef = React.useRef(false), readyRef = React.useRef(false);
@@ -476,7 +482,7 @@
       return () => { window.removeEventListener("message", on); clearTimeout(tm); };
     }, [g.ui]);
     useEffect(() => { push(); }, [g, plan, busy, err, drawing]);
-    return h("iframe", { ref, "data-wk": "simgenui", title: g.title || "模拟器", sandbox: "allow-scripts", srcDoc: withBridge(g.ui || ""), style: { position: "absolute", left: 0, right: 0, top: "env(safe-area-inset-top)", bottom: "env(safe-area-inset-bottom)", width: "100%", height: "calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom))", border: "none", background: "transparent" } });
+    return h("iframe", { ref, "data-wk": "simgenui", title: g.title || "模拟器", sandbox: "allow-scripts", srcDoc: withSafe(withBridge(g.ui || "")), style: { position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", background: "transparent" } });
   }
 
   // 这一段的几场对话（老存档只有一场 scene）；「当前那场」＝还没选的第一场，都选完了就是最后一场
