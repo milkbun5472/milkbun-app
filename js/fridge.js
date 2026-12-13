@@ -147,7 +147,7 @@
     const run = async (kind, fn) => { if (busy) return; setBusy(kind); try { await fn(); } catch (e) { toast(String((e && e.message) || e).slice(0, 80)); } finally { setBusy(""); } };
     const opts = () => props.optsFor ? props.optsFor(char) : null;
     const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
-    if (!char || !f) return h("div", { "data-wk": "fridgepage", className: "h-full flex flex-col", style: { background: t.bg } }, h(Head, { zh: "冰箱", onBack: props.onBack }),
+    if (!char || !f) return h("div", { "data-wk": "fridgepage", className: "h-full flex flex-col", style: { background: "transparent" } }, h(Head, { zh: "冰箱", onBack: props.onBack }),
       h("div", { style: { padding: 40, textAlign: "center", fontFamily: F_BODY, color: t.fog } }, "没找到 TA"));
     const mine = f.items.filter(x => x.by === "me"), his = f.items.filter(x => x.by !== "me");
     // ── 少框少胶囊（她 2026-12-05「一堆框框胶囊」）：东西是架子上的一行字，按钮是字，只有「做一道」一个实心键 ──
@@ -190,7 +190,7 @@
     const days = []; f.dishes.forEach(d => { const k = dayOf(d.ts); const g = days[days.length - 1]; if (g && g.k === k) g.list.push(d); else days.push({ k, list: [d] }); });
     const cfg = f.cfg;
     const setCfg = p => patch(char.id, cur => ({ cfg: Object.assign({}, cur.cfg, p) }));
-    return h("div", { "data-wk": "fridgepage", className: "h-full flex flex-col", style: { background: t.bg } },
+    return h("div", { "data-wk": "fridgepage", className: "h-full flex flex-col", style: { background: "transparent" } },
       h(Head, { zh: book ? "菜谱本" : "冰箱", en: char.name, onBack: book ? () => setBook(false) : props.onBack, right: book ? null : h("button", { "data-wk": "fridgecfgbtn", onClick: () => setCfgOpen(v => !v), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: F_BODY, fontSize: fs(12), color: t.ink } }, cfgOpen ? "收起" : "设置") }),
       book ? h("div", { "data-wk": "fridgebook", className: "flex-1 overflow-y-auto px-5 pb-10" },
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, margin: "10px 0 4px" } }, char.name + " 一共做过 " + f.dishes.length + " 道"),
