@@ -182,7 +182,7 @@ console.log("sim del+narrate ok");
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/var a=again\[0\]!=null\?again:top;/.test(s)) throw new Error("补跑时没带数据用外面那份"); console.log("sim guard args ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/srcDoc: withSafe\(withBridge/.test(s)) throw new Error("专属界面让开安全区"); console.log("sim genui safe ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), K = (global.window && window.SimKit) || null;
-  for (const re of [/const buy = nm =>/, /const sell = nm =>/, /const trade = i =>/, /const gift = \(nm, to\) =>/, /if \(!canPay\(g, Number\(c\.money\) \|\| 0\)\) return "";/, /money: addMoney\(x\.money, d\.income\)/, /\\"money\\":\{\\"name\\":\\"这个世界里钱叫什么\\"/, /'buy','sell','trade','gift'\]/]) if (!re.test(s)) throw new Error("钱和商店：" + re);
+  for (const re of [/const buy = nm =>/, /const sell = nm =>/, /const trade = i =>/, /const gift = \(nm, to\) =>/, /if \(!canPay\(g, Number\(c\.money\) \|\| 0\)\) return "";/, /money: addMoney\(x\.money, d\.income\)/, /\\"money\\":\{\\"name\\":\\"这个世界里钱叫什么\\"/, /'buy','sell','trade','gift'/]) if (!re.test(s)) throw new Error("钱和商店：" + re);
   console.log("sim shop ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
   for (const re of [/const regionsOf = g =>/, /const walk = pl =>/, /function SimMap\(/, /\\"regions\\":\[\{\\"name\\":\\"区域名\\"/, /spots: normSpots\(d\.spots\), walked: \[\]/, /'walk'\]/, /const spotRule = u =>/]) if (!re.test(s)) throw new Error("地图：" + re);
