@@ -47,7 +47,8 @@ test("旁观群有自己的身份铁律：不许对她说话，不是「不许�
   // 两份都要保住「name 是唯一作者」那半句——那是输出格式，跟在不在场无关
   assert.equal((seg.match(/每个输出对象的 name 是该条唯一作者/g) || []).length, 2, "有一份漏了作者那半句");
   // v76.121 起中间夹了一段「改安排」：铁律照样紧挨着【成员】拼进 system
-  assert.match(app, /gPollHint \+ [^\n]*?gIdRule \+ "\\n\\n【成员】/, "算出来了没拼进 system");
+  // 2026-12-13 起【成员】前面多一段 GROUP_VOICES（群里怎么把人分开），铁律照样紧挨着拼进去
+  assert.match(app, /gPollHint \+ [^\n]*?gIdRule \+ "\\n\\n" \+ GROUP_VOICES \+ "\\n\\n【成员】/, "算出来了没拼进 system");
 });
 
 test("她不在场 ≠ 她不存在：好感、情侣、关系铁律、她是谁、想要清单，一层都不许少", () => {
