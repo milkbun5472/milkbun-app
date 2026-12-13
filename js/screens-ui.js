@@ -304,8 +304,6 @@ function CastForm({
   const [refPhoto, setRefPhoto] = useState(initial && initial.refPhoto || null);
   const [refExtras, setRefExtras] = useState(() => ((initial && initial.refExtras) || []).slice(0, 2));   // 锁脸的别的角度（侧脸、微侧脸）
   const [photoStyle, setPhotoStyle] = useState(initial && initial.photoStyle || "realistic");
-  // 小时候（群友 2026-12-13「char 小的时候的照片也可以放提示词和生图」）：画小时候那几张照这一段和这张，不再从长大后的样子猜
-  const [youngLook, setYoungLook] = useState(initial && initial.youngLook || "");
   const [birthday, setBirthday] = useState(initial && initial.birthday || "");
   // 年龄和生日分开（v63.65）：留空＝跟着生日走；填了＝钉死，不再自动加一
   const [ageInput, setAgeInput] = useState(initial && initial.age != null ? String(initial.age) : "");
@@ -338,7 +336,6 @@ function CastForm({
       photoAccessories: photoAccessories.trim(),
       refPhoto: refPhoto,
       refExtras: (refExtras || []).filter(Boolean).slice(0, 2),
-      youngLook: youngLook.trim(),
       photoStyle: photoStyle,
       birthday: birthday.trim(),
       age: ageInput.trim(),
@@ -443,11 +440,8 @@ function CastForm({
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 9, marginBottom: 4 } }, "固定服装锁"),
     h(LineArea, { value: photoOutfit, onChange: e => setPhotoOutfit(e.target.value), rows: 3, placeholder: "每张图都必须保留的服装" }),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 9, marginBottom: 4 } }, "随身不摘的东西"),
-    h(LineArea, { value: photoAccessories, onChange: e => setPhotoAccessories(e.target.value), rows: 2, placeholder: "眼镜、耳钉、戒指等固定配件" }),
-    h("div", { "data-wk": "youngbox", style: { marginTop: 14, paddingTop: 12, borderTop: "1px dashed " + t.line } },
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginBottom: 4 } }, "小时候"),
-      h(LineArea, { value: youngLook, onChange: e => setYoungLook(e.target.value), rows: 3, placeholder: "小时候长什么样：脸型、发型、常穿的、神气……" }),
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 6 } }, "画 TA 小时候、上学那会儿的照片时照这段画，脸还是从参考照认。不写就从长大后的样子推。")));
+    h(LineArea, { value: photoAccessories, onChange: e => setPhotoAccessories(e.target.value), rows: 2, placeholder: "眼镜、耳钉、戒指等固定配件" }));
+
   // 预置那排只是 MiniMax 的 ID；换了别家就只留手填框，免得点了一个那家不认的
   const ttsProv = typeof loadTtsApi === "function" ? loadTtsApi().provider : "minimax";
   const voiceFields = h("div", null,

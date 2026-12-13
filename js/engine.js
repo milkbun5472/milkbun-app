@@ -7144,8 +7144,7 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // 小时候也要认得出是谁（她 2026-10-27：「像同一个人小时候嘛」——发型对上了，脸成了一张通用的可爱小孩）：
   //   外貌写了就把那段当线索；没写就叫它自己看参考照挑。表情照描述（描述写板着脸，别画成甜笑）。
   const _yKid = younger && younger.teen ? "中学生" : "孩子";
-  const _yLook = younger && String(char.youngLook || "").trim() && _yNames.length <= 1 ? "【TA 小时候长这样】" + String(char.youngLook).trim().slice(0, 300) + "。照这段画；参考照是长大后的样子，只用来认得出是同一个人。神情照描述来。"
-    : younger ? "【小时候也要认得出是谁】" + (String(char.appearance || "").trim() ? "TA 长大后的外貌是：" + String(char.appearance).trim().slice(0, 300) + "。从里面挑最认得出的几样（眼型和眼尾走向、眉形、鼻梁、嘴型、痣这类长在脸上的），" : "")
+  const _yLook = younger ? "【小时候也要认得出是谁】" + (String(char.appearance || "").trim() ? "TA 长大后的外貌是：" + String(char.appearance).trim().slice(0, 300) + "。从里面挑最认得出的几样（眼型和眼尾走向、眉形、鼻梁、嘴型、痣这类长在脸上的），" : "")
     + (char.refPhoto || _yNames.length > 1 ? "看参考照，找出这个人脸上最认得出的几样（眼型和眼尾走向、眉形、鼻梁、嘴型和嘴角、痣），" : "")
     + "" + (younger.teen ? "按那个年纪中学生的样子长，脸比现在嫩、骨架还没长开；不要画成一张谁都像的中学生脸。" : "按孩子的比例缩小、柔和一点，长在孩子脸上；不要画成一张谁都像的可爱小孩脸。") + "神情照描述来，描述写的是板着脸、严肃、发呆，就别画成甜甜地笑。" : "";
   const _nowAge = (() => { const m = /(^|[^0-9０-９])(1[89]|[2-9][0-9])\s*周?岁(?!那|时|的时候|起|以前|之前|前|后)/.exec(identityText); return m ? Number(m[2]) : 0; })();
@@ -7197,6 +7196,8 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   if ((opts && opts.kind === "duo" && opts.me) && _imgIds.indexOf("me") < 0) _imgIds.push("me");
   const _imgLore = typeof imgLorePart !== "function" ? "" : imgLorePart(_imgIds, sceneDesc);
   if (_imgLore) parts.push(_imgLore);
+  // 小时候的样子写在世界书·生图里（她 2026-12-13「她不能直接放世界书或者生图描述吗」）：翻出来了就照那段，别再拿长大后的外貌往小里推
+  if (_imgLore && younger) parts.push("【小时候照世界书】上面画面设定里要是写了谁小时候长什么样，画小时候的那个人就照那段来；长大后的外貌和参考照只用来认得出是同一个人。");
   // 外貌提前（她 2026-10-05：「要不要把外貌移前一点」）：原来单人照的外貌排在手、体态、身体锁、人设那一长串后面，
   //   提示词一长就被稀释。单人照挪到画风后面第一句；双人／多人照按名字对应参考图，仍在下面各自那一段里写。
   const soloLook = !(kind === "duo" || multi) && char.appearance && char.appearance.trim();
