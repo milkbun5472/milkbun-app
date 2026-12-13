@@ -320,6 +320,8 @@
   const portraitOf = (props, name) => { const c = (props.characters || []).find(x => x && x.name === name); const src = c && (c.refPhoto || c.avatarImage); return src ? (typeof resolveImg === "function" ? resolveImg(src) : src) : avatarOf(props, name); };
   // 画好的场景按地点存（g.bgs），立绘按人存（g.portraits）；没画的地点退回「画这一幕」那张，没画立绘的退回角色卡的参考照
   const MEPIC = "__me";
+  // 双语角色（她 2026-12-13 截图「翻译键没接上」）：台词是「原文 | 中译」，跟聊天里同一个劈法，原文照常显示，译文点「译」才出
+  const biOf = t => { const r = typeof splitBilingual === "function" ? splitBilingual(S(t), false) : null; return r && r.zh ? { text: S(r.text), zh: S(r.zh) } : { text: S(t), zh: "" }; };
   const bgOf = (g, place) => (g.bgs || {})[S(place)] || g.sceneImg || "";
   function Portrait({ g, props, name, style }) {
     const k = (g.portraits || {})[name] || null, url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null, src = url || (!k && name !== MEPIC ? portraitOf(props, name) : "");
@@ -370,7 +372,7 @@
       + "  history:[{n(第几段), gist, diary, news:[{t,b}]}](从早到晚), rels:[{a, b, v(-10 到 10), note}](a/b 是名字，" + u + "写成 me 的名字),\n"
       + "  ideas:{self:[句子], meet:[{name,text}], give:[句子], stir:[句子]}(给" + u + "现成挑的几样), drawn:[{t, desc}](这一段已经抽到的事件牌),\n"
       + "  end:{epilogue, me, endings:[{name,end}], chronicle:[{when,line}]} 或 null }\n"
-      + "avatar、portrait 是图片地址，可能是空字符串（空的话画一个带名字头一个字的圆）。画好的图：drawnPortraits 是已经画了立绘的人名（这些人的 portrait 就是透明底、抠好的立绘，可以直接叠在场景上），myPortrait 是她自己的立绘（空就是没画），bgs 是 {地名: 场景图地址}；canDraw 为真才有画图功能，drawing 不为空时表示正在画（\"w:人名\"／\"me\"／\"p:地名\"），那颗按钮显示成在画、禁用。remembered 是已经记进记忆了，canRemember 为真才有这个功能。\n"
+      + "lines、reply 里每句可能带 zh（外语台词的中文翻译）：有 zh 的那句旁边放一个小小的「译」，点了在下面显示翻译，默认不显示。avatar、portrait 是图片地址，可能是空字符串（空的话画一个带名字头一个字的圆）。画好的图：drawnPortraits 是已经画了立绘的人名（这些人的 portrait 就是透明底、抠好的立绘，可以直接叠在场景上），myPortrait 是她自己的立绘（空就是没画），bgs 是 {地名: 场景图地址}；canDraw 为真才有画图功能，drawing 不为空时表示正在画（\"w:人名\"／\"me\"／\"p:地名\"），那颗按钮显示成在画、禁用。remembered 是已经记进记忆了，canRemember 为真才有这个功能。\n"
       + "【按钮】界面上要有按钮让" + u + "玩，改动只通过 SIM 上的这几个函数：" + UI_ACTIONS + "。\n"
       // 她 2026-12-13：「这个界面为啥不会被模型写的美化渲染到」——点开的几页原来是 open() 弹出内置页；现在都要在它自己这一页里做
       + "【这几块都要在你这一页里做出来，用你同一套风格】（做成能切换的面板、抽屉或弹层，点了在页面里打开，不要跳走）：\n"
@@ -419,12 +421,12 @@
       people: (g.people || []).map(p => ({ name: p.name, role: p.role, goal: p.goal, fear: p.fear, status: p.status, tags: p.tags || [], affection: pct((relWithMe(g, p.name) || {}).v), avatar: pics[p.name].a, portrait: pics[p.name].p })),
       places: g.places || [], agenda: g.agenda || [], plan: { self: plan.self || "", give: plan.give || "", stir: plan.stir || "", meet: plan.meet || [], events: (plan.events || []).map(i => (g.deck[i] || {}).t).filter(Boolean) },
       deckLeft: Math.max(0, (g.deck || []).length - (g.used || []).length - (plan.events || []).length),
-      scene: sc ? { place: S(sc.place), who: S(sc.who), lines: (sc.lines || []).map(l => ({ who: S(l.who), text: S(l.text) })), choices: (sc.choices || []).map(c => S(c.text)), chosen: sc.chosen != null ? sc.chosen : null, reply: chosen ? (chosen.reply || []).map(l => ({ who: S(l.who), text: S(l.text) })) : [] } : null,
-      scenes: scl.map(y => { const ch = y.chosen != null ? (y.choices || [])[y.chosen] : null; return { place: S(y.place), who: S(y.who), play: S(y.play), secs: clamp(Number(y.secs) || 8, 4, 15), def: Number(y.def) || 0, right: y.chosen != null ? Number(y.right) || 0 : null, lines: (y.lines || []).map(l => ({ who: S(l.who), text: S(l.text) })), choices: (y.choices || []).map(c => S(c.text)), choiceInfo: (y.choices || []).map(c => ({ odds: Number(c.odds) || 0, need: S(c.need), locked: !!(S(c.need) && !hasItem(g, c.need)) })), chosen: y.chosen != null ? y.chosen : null, roll: y.roll || null, ok: y.ok !== false, reply: ch ? ((y.ok === false ? ch.failReply : ch.reply) || []).map(l => ({ who: S(l.who), text: S(l.text) })) : [], effect: ch ? [S(ch.plant) && "记下了：" + S(ch.plant), S(ch.trigger) && "下一段会发生：" + S(ch.trigger)].filter(Boolean).join(" · ") : "" }; }),
+      scene: sc ? { place: S(sc.place), who: S(sc.who), lines: (sc.lines || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))), choices: (sc.choices || []).map(c => S(c.text)), chosen: sc.chosen != null ? sc.chosen : null, reply: chosen ? (chosen.reply || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))) : [] } : null,
+      scenes: scl.map(y => { const ch = y.chosen != null ? (y.choices || [])[y.chosen] : null; return { place: S(y.place), who: S(y.who), play: S(y.play), secs: clamp(Number(y.secs) || 8, 4, 15), def: Number(y.def) || 0, right: y.chosen != null ? Number(y.right) || 0 : null, lines: (y.lines || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))), choices: (y.choices || []).map(c => S(c.text)), choiceInfo: (y.choices || []).map(c => ({ odds: Number(c.odds) || 0, need: S(c.need), locked: !!(S(c.need) && !hasItem(g, c.need)) })), chosen: y.chosen != null ? y.chosen : null, roll: y.roll || null, ok: y.ok !== false, reply: ch ? ((y.ok === false ? ch.failReply : ch.reply) || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))) : [], effect: ch ? [S(ch.plant) && "记下了：" + S(ch.plant), S(ch.trigger) && "下一段会发生：" + S(ch.trigger)].filter(Boolean).join(" · ") : "" }; }),
       threads: (g.threads || []).map(t => ({ text: t.text, from: t.from, done: !!t.done })),
       items: (g.items || []).map(it => ({ name: it.name, desc: it.desc || "" })),
       crisis: g.crisis && !g.crisis.done ? { title: g.crisis.title, desc: g.crisis.desc, fail: g.crisis.fail, left: Math.max(1, g.crisis.due - (g.turn || 0)) } : null,
-      secrets: (g.secrets || []).map(x => { const op = !!x.seen || secretOpen(g, x); return op ? { n: x.n, open: true, title: x.title, who: x.who || [], place: x.place, lines: (x.lines || []).map(l => ({ who: S(l.who), text: S(l.text) })) } : { n: x.n, open: false, hint: x.hint || "", need: gateZh(g, x) }; }),
+      secrets: (g.secrets || []).map(x => { const op = !!x.seen || secretOpen(g, x); return op ? { n: x.n, open: true, title: x.title, who: x.who || [], place: x.place, lines: (x.lines || []).map(l => Object.assign({ who: S(l.who) }, biOf(l.text))) } : { n: x.n, open: false, hint: x.hint || "", need: gateZh(g, x) }; }),
       routes: (g.routes || []).map(rt => { const pr = routeProgress(g, rt); return { name: rt.name, hint: rt.hint, desc: g.end ? rt.desc : "", met: pr.met, total: pr.total, done: pr.done, conds: pr.conds.map(c => ({ text: c.zh, ok: c.ok, now: c.now == null ? null : c.now })) }; }), reached: g.end && g.end.route ? g.end.route.name : "", pending: (g.pending || []).map(t => t.text), caused: last ? last.caused || [] : [],
       last: last ? { gist: last.gist, diary: last.diary || "", story: last.story, news: last.news || [], results: last.results || [], happen: last.happen || [] } : null,
       history: (g.segs || []).map(x => ({ n: x.n, gist: x.gist || "", diary: x.diary || "", news: x.news || [] })),
@@ -511,7 +513,7 @@
     const cur = i < lines.length ? lines[i] : chosen ? reply[Math.min(ri, reply.length - 1)] : lines[lines.length - 1] || null;
     const who = S(cur && cur.who), narr = !who || who === "旁白";
     const lead = S(sc.who);
-    const [fx, setFx] = useState("");
+    const [fx, setFx] = useState(""), [showZh, setShowZh] = useState(false), bi = biOf(cur && cur.text);
     const play = S(sc.play), secs = clamp(Number(sc.secs) || 8, 4, 15), right = clamp(Number(sc.right) || 0, 0, Math.max(0, choices.length - 1));
     const pick = (k, late) => { const r = applyChoice(g, k, si); if (r) { setRi(0); setFx((late ? "时间到了 · " : "") + (play === "guess" ? (k === right ? "猜中了 · " : "没猜中 · ") : "") + r); } };
     const next = () => { if (i < lines.length) setI(i + 1); else if (chosen && ri < reply.length - 1) setRi(ri + 1); };
@@ -549,7 +551,9 @@
       h("div", { "data-wk": "simscenebox", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "16px 14px calc(env(safe-area-inset-bottom) + 16px)", maxHeight: "70%", overflowY: "auto" } },
         cur ? h("div", { "data-wk": "simsceneline", onClick: next, style: { position: "relative", padding: narr ? "14px 16px" : "22px 16px 14px", borderRadius: 18, background: "rgba(255,252,248,.96)", boxShadow: "0 10px 30px -12px rgba(0,0,0,.5)", minHeight: 84 } },
           !narr ? h("span", { style: { position: "absolute", left: 14, top: -13, padding: "3px 12px", borderRadius: 999, background: who === userName ? P.red : "#7f6f9d", color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, who) : null,
-          h("div", { style: { fontFamily: SERIF, fontSize: fs(15), lineHeight: 1.75, color: narr ? P.sub : P.ink, fontStyle: narr ? "italic" : "normal" } }, S(cur.text)),
+          h("div", { style: { fontFamily: SERIF, fontSize: fs(15), lineHeight: 1.75, color: narr ? P.sub : P.ink, fontStyle: narr ? "italic" : "normal" } }, bi.text),
+          bi.zh && showZh ? h("div", { "data-wk": "simscenezh", style: { marginTop: 6, paddingTop: 6, borderTop: "1px dashed " + P.line, fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.6, color: P.sub } }, bi.zh) : null,
+          bi.zh ? h("button", { "data-wk": "simscenetr", "data-on": showZh ? "1" : "0", onClick: e => { e.stopPropagation(); setShowZh(v => !v); }, style: { position: "absolute", right: 34, bottom: 6, padding: "1px 8px", borderRadius: 999, border: "1px solid " + P.line, background: showZh ? P.ink : "transparent", color: showZh ? "#fff" : P.sub, fontFamily: F_BODY, fontSize: fs(11) } }, "译") : null,
           !atChoices && !ended ? h("span", { style: { position: "absolute", right: 14, bottom: 8, color: P.fog, fontSize: fs(11), animation: "simpulse 1.2s infinite" } }, "▼") : null) : null,
         atChoices ? h("div", { "data-wk": "simchoices", "data-part": play, style: { display: "flex", flexDirection: "column", gap: 8, marginTop: 10 } },
           play === "timed" && left != null ? h("div", { "data-wk": "simtimer", style: { height: 6, borderRadius: 3, background: "rgba(255,255,255,.35)", overflow: "hidden" } }, h("div", { style: { width: Math.max(0, left / secs * 100) + "%", height: "100%", background: left < 3 ? P.red : "#f6ecd8", transition: "width .1s linear" } })) : null,
