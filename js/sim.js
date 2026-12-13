@@ -234,7 +234,7 @@
 
   function NewGame({ chars, onStart, busy, props, preset }) {
     const pr = preset || {};
-    const [ids, setIds] = useState(() => (pr.ids || []).filter(id => chars.some(c => c.id === id))), [world, setWorld] = useState(pr.world || ""), [unit, setUnit] = useState(pr.unit || "年"), [turns, setTurns] = useState(pr.maxTurns || 16), [wantUI, setWantUI] = useState(false), [useLegend, setUseLegend] = useState(!!pr.legend);
+    const [ids, setIds] = useState(() => (pr.ids || []).filter(id => chars.some(c => c.id === id))), [world, setWorld] = useState(pr.world || ""), [unit, setUnit] = useState(pr.unit || "年"), [turns, setTurns] = useState(pr.maxTurns || 16), [wantUI, setWantUI] = useState(false), [withChat, setWithChat] = useState(!!pr.withChat), [useLegend, setUseLegend] = useState(!!pr.legend);
     const tog = id => setIds(l => l.indexOf(id) >= 0 ? l.filter(x => x !== id) : l.concat([id]));
     const GENRES = ["修仙", "宫斗", "末世求生", "民国", "江湖", "校园", "经营一家店", "西幻"];
     const UNIT_SUB = { 年: "适合过完一生、看谁走到最后", 季: "适合一两年里的起落", 月: "适合一段很紧的日子" };
@@ -266,7 +266,11 @@
         h("span", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(14.5), color: P.ink } }, "让模型照这个世界写一套专属界面"),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 3, lineHeight: 1.55 } }, "开局后多花一次调用、多等一会儿；不开就用内置的界面，进了一局以后想要也能再点「生成界面」。")),
         h("span", { style: { width: 42, height: 24, borderRadius: 999, background: wantUI ? P.red : "rgba(43,38,32,.18)", position: "relative", flexShrink: 0, transition: "background .2s" } }, h("span", { style: { position: "absolute", top: 3, left: wantUI ? 21 : 3, width: 18, height: 18, borderRadius: 999, background: "#fff", transition: "left .2s" } }))),
-      mainBtn(busy ? "在铺开这个世界" : "开 局", () => { if (!ids.length) return window.toast && toast("先挑谁在里面"); if (!S(world)) return window.toast && toast("先写这是什么世界"); onStart({ ids, world: S(world), unit, maxTurns: clampTurns(turns), wantUI, legend: pr.legend && useLegend ? pr.legend : null }); }, !!busy, "simgo", "open", busy),
+      h("button", { "data-wk": "simwithchat", "data-on": withChat ? "1" : "0", onClick: () => setWithChat(v => !v), className: "w-full text-left active:opacity-80", style: { display: "flex", alignItems: "center", gap: 12, marginTop: 10, padding: "12px 14px", borderRadius: 14, background: P.paper, border: "1px solid " + (withChat ? P.gold : P.line) } },
+        h("span", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(14.5), color: P.ink } }, "带上最近的聊天"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 3, lineHeight: 1.55 } }, "每个人和你最近十几句聊天一起带进去，只用来认你们这两天的气氛和口吻，聊过的事不会搬进这个世界。不开就只带人设和记忆。")),
+        h("span", { style: { width: 42, height: 24, borderRadius: 999, background: withChat ? P.red : "rgba(43,38,32,.18)", position: "relative", flexShrink: 0, transition: "background .2s" } }, h("span", { style: { position: "absolute", top: 3, left: withChat ? 21 : 3, width: 18, height: 18, borderRadius: 999, background: "#fff", transition: "left .2s" } }))),
+      mainBtn(busy ? "在铺开这个世界" : "开 局", () => { if (!ids.length) return window.toast && toast("先挑谁在里面"); if (!S(world)) return window.toast && toast("先写这是什么世界"); onStart({ ids, world: S(world), unit, maxTurns: clampTurns(turns), wantUI, withChat, legend: pr.legend && useLegend ? pr.legend : null }); }, !!busy, "simgo", "open", busy),
       busy ? h("div", { style: { marginTop: 8, textAlign: "center", fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog } }, "身份、数值、每个人的心事、三十来张事件牌一起备，要一两分钟") : null);
   }
 
@@ -300,9 +304,10 @@
   const relWithMe = (g, name) => (g.rels || []).find(r => (r.a === ME && r.b === name) || (r.b === ME && r.a === name));
   const portraitOf = (props, name) => { const c = (props.characters || []).find(x => x && x.name === name); const src = c && (c.refPhoto || c.avatarImage); return src ? (typeof resolveImg === "function" ? resolveImg(src) : src) : avatarOf(props, name); };
   // 画好的场景按地点存（g.bgs），立绘按人存（g.portraits）；没画的地点退回「画这一幕」那张，没画立绘的退回角色卡的参考照
+  const MEPIC = "__me";
   const bgOf = (g, place) => (g.bgs || {})[S(place)] || g.sceneImg || "";
   function Portrait({ g, props, name, style }) {
-    const k = (g.portraits || {})[name] || null, url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null, src = url || (!k ? portraitOf(props, name) : "");
+    const k = (g.portraits || {})[name] || null, url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null, src = url || (!k && name !== MEPIC ? portraitOf(props, name) : "");
     return src ? h("img", { src, alt: "", style }) : null;
   }
   function SceneImg({ k }) {
@@ -492,7 +497,13 @@
         h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,.25), transparent 30%, transparent 55%, rgba(0,0,0,.55))" } }),
         h("div", { style: { position: "absolute", left: 14, right: 58, top: "calc(env(safe-area-inset-top) + 12px)", width: "fit-content", maxWidth: "calc(100% - 72px)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", padding: "5px 12px", borderRadius: 999, background: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: fs(12), color: P.ink } }, "第" + cnNum((g.turn || 0) || 1) + unitZh(g) + (all.length > 1 ? " · 第 " + (si + 1) + "/" + all.length + " 场" : "") + (S(sc.place) ? " · " + S(sc.place) : "")),
         h("button", { "data-wk": "simsceneclose", onClick: onClose, style: { position: "absolute", right: 14, top: "calc(env(safe-area-inset-top) + 10px)", width: 34, height: 34, borderRadius: 999, background: "rgba(255,255,255,.85)", color: P.ink, fontSize: fs(16) } }, "×"),
-        lead ? h(Portrait, { g, props, name: lead, style: { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom) + 120px)", height: "64vh", maxWidth: "92%", objectFit: "cover", objectPosition: "top", borderRadius: "18px 18px 0 0", maskImage: "linear-gradient(180deg,#000 75%,transparent)", WebkitMaskImage: "linear-gradient(180deg,#000 75%,transparent)", filter: narr ? "brightness(.8)" : "none", transition: "filter .3s" } }) : null),
+        // 自己画了立绘的话，两个人一左一右站着，谁说话谁亮（她 2026-12-13）；说话的是这一局里别的人，右边就换成那个人
+        (() => { const meK = (g.portraits || {})[MEPIC], other = (g.people || []).some(x => x.name === who) ? who : lead, meTalk = !!userName && who === userName;
+          const base = { position: "absolute", bottom: "calc(env(safe-area-inset-bottom) + 120px)", objectFit: "cover", objectPosition: "top", borderRadius: "18px 18px 0 0", maskImage: "linear-gradient(180deg,#000 75%,transparent)", WebkitMaskImage: "linear-gradient(180deg,#000 75%,transparent)", transition: "filter .3s, opacity .3s" };
+          if (!meK) return other ? h(Portrait, { g, props, name: other, style: Object.assign({}, base, { left: "50%", transform: "translateX(-50%)", height: "64vh", maxWidth: "92%", filter: narr ? "brightness(.8)" : "none" }) }) : null;
+          return h(React.Fragment, null,
+            other ? h(Portrait, { g, props, name: other, style: Object.assign({}, base, { right: "-4%", height: "58vh", maxWidth: "62%", filter: meTalk || narr ? "brightness(.6)" : "none" }) }) : null,
+            h(Portrait, { g, props, name: MEPIC, style: Object.assign({}, base, { left: "-4%", height: "58vh", maxWidth: "62%", filter: meTalk ? "none" : "brightness(.6)", zIndex: meTalk ? 1 : 0 }) })); })()),
       h("div", { "data-wk": "simscenebox", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "16px 14px calc(env(safe-area-inset-bottom) + 16px)", maxHeight: "70%", overflowY: "auto" } },
         cur ? h("div", { "data-wk": "simsceneline", onClick: next, style: { position: "relative", padding: narr ? "14px 16px" : "22px 16px 14px", borderRadius: 18, background: "rgba(255,252,248,.96)", boxShadow: "0 10px 30px -12px rgba(0,0,0,.5)", minHeight: 84 } },
           !narr ? h("span", { style: { position: "absolute", left: 14, top: -13, padding: "3px 12px", borderRadius: 999, background: who === userName ? P.red : "#7f6f9d", color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, who) : null,
@@ -578,7 +589,7 @@
     const [drawing, setDrawing] = useState("");
     const drawOne = async (o, tag) => {
       if (drawing || !props.drawScene) return; setDrawing(tag);
-      try { const k = await props.drawScene(g, o); if (k) patchOne(g.id, x => o.name ? { portraits: Object.assign({}, x.portraits, { [o.name]: k }) } : { bgs: Object.assign({}, x.bgs, { [o.place]: k }) }); }
+      try { const k = await props.drawScene(g, o); if (k) patchOne(g.id, x => o.name || o.me ? { portraits: Object.assign({}, x.portraits, { [o.me ? MEPIC : o.name]: k }) } : { bgs: Object.assign({}, x.bgs, { [o.place]: k }) }); }
       catch (e) { window.toast && toast("没画成：" + String(e && e.message || e).slice(0, 60)); }
       finally { setDrawing(""); }
     };
@@ -723,7 +734,16 @@
           props.drawScene ? h("div", { style: { display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" } },
             picBtn("simdrawplace", "draw", drawing === "p:" + pl ? "在画…" : bk ? "重画" : "画这里", () => drawOne({ place: pl }, "p:" + pl), drawing),
             bk ? picBtn("simdrawplace", "save", "存图", () => saveImg(bk)) : null) : null); }))));
-    else if (sheet === "who") { const p = whoOpen ? (g.people || []).find(x => x.name === whoOpen) : null;
+    else if (sheet === "who") { const meK = (g.portraits || {})[MEPIC];
+      const meRow = props.drawScene ? h("div", { "data-wk": "simmerow", style: { display: "flex", gap: 12, alignItems: "center", padding: 10, marginBottom: 12, borderRadius: 14, background: P.paper, border: "1px solid " + P.line } },
+        h("div", { style: { width: 56, height: 70, borderRadius: 10, overflow: "hidden", background: "#e6dccb", flexShrink: 0 } }, meK ? h(Portrait, { g, props, name: MEPIC, style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" } }) : null),
+        h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(14.5), color: P.ink } }, (userName || "我") + (S(g.me && g.me.role) ? " · " + S(g.me.role) : "")),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 2, lineHeight: 1.5 } }, meK ? "对话里你说话时站在左边" : "画了以后，对话里你和对面一左一右站着"),
+          h("div", { style: { display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" } },
+            picBtn("simdrawme", "draw", drawing === "me" ? "在画…" : meK ? "重画我的立绘" : "画我的立绘", () => drawOne({ me: true }, "me"), drawing),
+            meK ? picBtn("simdrawme", "save", "存图", () => saveImg(meK)) : null,
+            meK ? picBtn("simdrawme", "off", "不用了", () => patchOne(g.id, x => { const o = Object.assign({}, x.portraits); delete o[MEPIC]; return { portraits: o }; })) : null))) : null;
+      const p = whoOpen ? (g.people || []).find(x => x.name === whoOpen) : null;
       sheetEl = sheetPage(p ? p.name : "人物关系", p ? h("div", { "data-wk": "simpersondetail" },
           h("div", { style: { display: "flex", gap: 14, alignItems: "center" } },
             h("div", { style: { width: 96, height: 120, borderRadius: 16, overflow: "hidden", background: "#e6dccb", flexShrink: 0 } }, h(Portrait, { g, props, name: p.name, style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" } })),
@@ -737,11 +757,11 @@
           (p.tags || []).length ? h("div", null, h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "18px 0 8px" } }, "印象"), h("div", { className: "flex flex-wrap gap-2" }, p.tags.map(t2 => h("span", { key: t2, style: { padding: "4px 12px", borderRadius: 999, background: "#f3e6e8", fontFamily: F_BODY, fontSize: fs(12), color: "#8d5d68" } }, t2)))) : null,
           [["想要", p.goal], ["怕", p.fear], ["现在", p.status]].filter(x => S(x[1])).map(([k, v]) => h("div", { key: k, style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, background: P.paper, border: "1px solid " + P.line } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog } }, k), h("div", { style: { fontFamily: SERIF, fontSize: fs(14), color: P.ink, marginTop: 2, lineHeight: 1.6 } }, v))),
           p.secret ? h("div", { style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, background: P.paper, border: "1px dashed " + P.line } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.red } }, done ? "藏着的事" : "藏着的事 · 收尾后揭开"), h("div", { style: { fontFamily: SERIF, fontSize: fs(14), marginTop: 2, lineHeight: 1.6, color: done ? P.ink : "transparent", textShadow: done ? "none" : "0 0 8px rgba(93,85,74,.6)", userSelect: done ? "auto" : "none" } }, p.secret)) : null)
-        : h("div", { "data-wk": "simwho2", style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 } }, (g.people || []).map(p2 => h("button", { key: p2.name, "data-wk": "simperson", onClick: () => setWhoOpen(p2.name), className: "active:opacity-80", style: { borderRadius: 14, overflow: "hidden", background: P.paper, border: "1px solid " + P.line, textAlign: "center", paddingBottom: 8 } },
+        : h("div", null, meRow, h("div", { "data-wk": "simwho2", style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 } }, (g.people || []).map(p2 => h("button", { key: p2.name, "data-wk": "simperson", onClick: () => setWhoOpen(p2.name), className: "active:opacity-80", style: { borderRadius: 14, overflow: "hidden", background: P.paper, border: "1px solid " + P.line, textAlign: "center", paddingBottom: 8 } },
             h("div", { style: { aspectRatio: "1 / 1.05", background: "#e6dccb", overflow: "hidden" } }, h(Portrait, { g, props, name: p2.name, style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" } })),
             h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.ink, marginTop: 6 } }, p2.name),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, margin: "1px 6px 0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, p2.role),
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "#d0647d", marginTop: 3 } }, "♥ " + pct((relWithMe(g, p2.name) || {}).v) + "%"))))); }
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: "#d0647d", marginTop: 3 } }, "♥ " + pct((relWithMe(g, p2.name) || {}).v) + "%")))))); }
     else if (sheet === "diary") sheetEl = sheetPage("日记", h("div", { "data-wk": "simdiary" },
       (g.stats || []).length ? h("div", { "data-wk": "simgrow", style: { padding: "12px 14px", borderRadius: 16, background: P.paper, border: "1px solid " + P.line, marginBottom: 16 } },
         h("div", { style: { fontFamily: SERIF, fontSize: fs(14.5), color: P.ink, marginBottom: 8 } }, "成长记录"),
@@ -861,14 +881,14 @@
     // 在架子上删一局（她 2026-12-13「再搞个删除一局」）：右上「管理」，每局右边出一个「删掉」，先问一次
     const delGame = x => { const ok = () => { save(load().filter(y => y.id !== x.id)); }; if (typeof requestAppConfirm === "function") requestAppConfirm("删掉《" + (x.title || "这一局") + "》？", "这一局的经过、对话、存档点都会删掉，删了找不回来；结局图鉴里收过的那张留着。", ok, "删掉"); else ok(); };
     // 同一个世界再开一局（她 2026-12-13 可玩性第九样）：世界那句、人照旧填好（都能改），上一局怎么收的当成这个世界流传的旧事
-    const replay = g => { setPreset({ world: g.world, ids: g.charIds || [], unit: g.unit, maxTurns: g.maxTurns, legend: { title: g.title || "", route: g.end && g.end.route ? g.end.route.name : "", epilogue: S(g.end && g.end.epilogue).slice(0, 300), me: S(g.end && g.end.me).slice(0, 120), endings: ((g.end && g.end.endings) || []).map(e => S(e.name) + "：" + S(e.end)).join("；").slice(0, 300) } }); setOpenId(""); setView("new"); };
+    const replay = g => { setPreset({ world: g.world, ids: g.charIds || [], unit: g.unit, maxTurns: g.maxTurns, withChat: !!g.withChat, legend: { title: g.title || "", route: g.end && g.end.route ? g.end.route.name : "", epilogue: S(g.end && g.end.epilogue).slice(0, 300), me: S(g.end && g.end.me).slice(0, 120), endings: ((g.end && g.end.endings) || []).map(e => S(e.name) + "：" + S(e.end)).join("；").slice(0, 300) } }); setOpenId(""); setView("new"); };
     useEffect(() => { const f = () => setList(load()); window.addEventListener("sim-changed", f); return () => window.removeEventListener("sim-changed", f); }, []);
     const chars = (props.characters || []).filter(c => c && !c.npc);
     const userName = props.userName || "我";
     const back = () => { if (view !== "shelf") { setView("shelf"); setOpenId(""); } else props.onBack && props.onBack(); };
     const start = async cfg => {
       if (busy) return; setBusy(true);
-      const g0 = { id: uid(), ts: Date.now(), world: cfg.world, unit: cfg.unit, maxTurns: cfg.maxTurns, charIds: cfg.ids, turn: 0, segs: [], used: [], wantUI: !!cfg.wantUI, legend: cfg.legend || null };
+      const g0 = { id: uid(), ts: Date.now(), world: cfg.world, unit: cfg.unit, maxTurns: cfg.maxTurns, charIds: cfg.ids, turn: 0, segs: [], used: [], wantUI: !!cfg.wantUI, withChat: !!cfg.withChat, legend: cfg.legend || null };
       try {
         const d = await props.gen("open", g0, ctx => openInstruction(g0, ctx), SCHEMA_OPEN);
         if (!d || !Array.isArray(d.people)) throw new Error("这个世界没搭起来，再点一次试试");

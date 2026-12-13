@@ -41984,7 +41984,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(c.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(c.id) >= 0));
         const pick = lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 20));
         const lt = String(memories[c.id] || "").trim();
-        return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "");
+        // 带最近聊天（她 2026-12-13「搞开关吧」，开局时选）：只拿来认这两天你们之间的气氛和口吻
+        const tail = g.withChat ? (chatsRef.current[c.id] || []).filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m)).slice(-16).map(m => (m.role === "user" ? userName(profile) : c.name) + "：" + String(m.content).slice(0, 200)).join("\n") : "";
+        return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
+          + (tail ? "\n最近和" + userName(profile) + "的聊天（这一局之外的现实里；只用来认你们这两天的关系、气氛和说话的口吻，里面的事是另一个世界的，不搬进这一局）：\n" + tail : "");
       }).join("\n\n");
       const ins = instruction({ userName: userName(profile), castNames: ppl.map(c => c.name) });
       return runProbe(offlineApiFor(lead.id) || apiFor(lead.id), { ...ctxFor(lead, { loreScope: "creative", loreText: String(g.world || "").slice(0, 3000) }), recentChat: "" },
@@ -42006,7 +42009,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       o = o || {};
       const art = String(g.art || "").trim(), artLine = art ? "画风：" + art + "。" : "";
       let prompt, refs = null;
-      if (o.name) {
+      if (o.me) {
+        const lead0 = (g.charIds || [])[0], me = photoMe(userName(profile), lead0);
+        prompt = "一张视觉小说里的女主角立绘，竖版半身像，人物正对或微侧着看向前方，表情自然。" + artLine + "她在这个世界里是" + String((g.me && g.me.role) || "主角") + "。"
+          + (String(me.appearance || "").trim() ? "外貌：" + String(me.appearance).trim().slice(0, 600) + "。" : "")
+          + "穿着贴合这个世界和她身份的衣服。这个世界：" + String(g.world || "").slice(0, 300) + "。背景是干净的浅色纯色，不画场景、不要文字。";
+        if (me.refPhoto) refs = [me.refPhoto];
+      } else if (o.name) {
         const c = liveChars.find(x => x && x.name === o.name); const p = (g.people || []).find(x => x.name === o.name) || {};
         prompt = "一张视觉小说里的角色立绘，竖版半身像，人物正对或微侧着看向前方，表情自然。" + artLine + "这个人：" + o.name + (p.role ? "，在这个世界里是" + p.role : "") + "。"
           + (c && String(c.appearance || "").trim() ? "外貌：" + String(c.appearance).trim().slice(0, 600) + "。" : "")
