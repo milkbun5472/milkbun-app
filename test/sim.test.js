@@ -75,3 +75,18 @@ assert.ok(/这几块都要在你这一页里做出来/.test(K.uiInstruction({ wo
   assert.ok(/"x_simEndings"/.test(src("js/engine.js")), "图鉴跟着存档走");
 }
 console.log("sim routes ok");
+// 存档点／读档（她 2026-12-13 可玩性第二样）
+{
+  mem.x_sims = JSON.stringify([]);
+  const g0 = { id: "gs", turn: 0, segs: [], stats: [{ k: "a", name: "A", v: 10, max: 100 }], ui: "<html>界面</html>", uiMode: "gen" };
+  g0.snaps = [{ n: 0, ts: 1, gist: "开局", state: K.snapOf(g0) }];
+  K.save([g0]);
+  K.patchOne("gs", x => ({ turn: 1, segs: [{ n: 1, gist: "第一段" }], stats: [{ k: "a", name: "A", v: 30, max: 100 }], end: { epilogue: "x" } }), true);
+  let g = K.load()[0];
+  assert.strictEqual(g.snaps.length, 2); assert.strictEqual(g.snaps[1].n, 1); assert.ok(!("ui" in g.snaps[1].state), "存档点不带界面");
+  K.restoreSnap("gs", 0); g = K.load()[0];
+  assert.strictEqual(g.turn, 0); assert.strictEqual(g.stats[0].v, 10); assert.ok(!g.end, "读回开局，结局没了"); assert.strictEqual(g.snaps.length, 1, "后面的存档点丢掉");
+  assert.strictEqual(g.ui, "<html>界面</html>", "专属界面留着");
+}
+console.log("sim saves ok");
+assert.ok(/touched = !!g\.end \|\| scenesOf\(g\)\.some/.test(src("js/sim.js")) && /"data-wk": "simsaveload"/.test(src("js/sim.js")), "最新那份选过对话以后也能读回去重选"); console.log("sim resel ok");

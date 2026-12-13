@@ -19,7 +19,7 @@
   const load = () => { const v = lj(KEY, []); return Array.isArray(v) ? v : []; };
   const ping = () => { try { window.dispatchEvent(new CustomEvent("sim-changed")); } catch (e) {} };
   const save = list => { try { saveJSON(KEY, list); } catch (e) {} ping(); };
-  const patchOne = (id, fn) => save(load().map(x => x.id === id ? Object.assign({}, x, fn(x) || {}) : x));
+  const patchOne = (id, fn, snap) => save(load().map(x => { if (x.id !== id) return x; const next = fn(x) || {}; return Object.assign({}, x, snap ? withSnap(x, next) : next); }));
   const uid = () => "sim_" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const UNITS = [{ k: "年", zh: "一年" }, { k: "季", zh: "一季" }, { k: "月", zh: "一个月" }];
   const clampTurns = n => Math.max(4, Math.min(60, Math.round(Number(n) || 16)));
@@ -45,6 +45,18 @@
     const out = (stats || []).map(s => Object.assign({}, s));
     (deltas || []).forEach(d => { const s = out.find(x => x.k === d.k || x.name === d.k); if (s) s.v = clamp(Math.round((Number(s.v) || 0) + (Number(d.d) || 0)), 0, Number(s.max) || 100); });
     return out;
+  }
+  // 存档点（她 2026-12-13 可玩性第二样）：每段刚写完（对话还没选）存一份，开局那份是第 0 段；最多留 8 份。
+  //   读档＝回到那一刻：可以重选那一段的对话、重排下一段的事再过。专属界面那页（很长、跟进度无关）不进存档点
+  const SNAP_MAX = 8;
+  const snapOf = x => { const c = Object.assign({}, x); delete c.snaps; delete c.ui; delete c.uiMode; delete c.uiErr; delete c.uiTried; delete c.draft; return JSON.parse(JSON.stringify(c)); };
+  const withSnap = (x, next) => { const merged = Object.assign({}, x, next); return Object.assign(next, { snaps: (x.snaps || []).concat([{ n: merged.turn || 0, ts: Date.now(), gist: (merged.segs || []).length ? S(merged.segs[merged.segs.length - 1].gist) : "开局", state: snapOf(merged) }]).slice(-SNAP_MAX) }); };
+  function restoreSnap(gid, k) {
+    patchOne(gid, x => { const sn = (x.snaps || [])[k]; if (!sn) return {};
+      const keep = { snaps: (x.snaps || []).slice(0, k + 1), ui: x.ui, uiMode: x.uiMode, uiErr: x.uiErr, uiTried: x.uiTried, draft: null };
+      const out = Object.assign({}, sn.state, keep);
+      Object.keys(x).forEach(f => { if (!(f in out)) out[f] = undefined; });
+      return out; });
   }
   // 结局条件：每条算满没满（数值看当前值、好感看 0-100、伏笔看埋过的里有没有那几个字），进度＝满了几条/一共几条
   function routeProgress(g, rt) {
@@ -258,6 +270,7 @@
     who: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M16 11a2.5 2.5 0 1 0 0-5 M18 14c1.8.6 3 2.2 3 4.5",
     diary: "M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2z M6 19a2 2 0 0 1 2-2h11 M10 7h5",
     news: "M4 5h13v14H6a2 2 0 0 1-2-2z M17 9h3v8a2 2 0 0 1-2 2 M7 9h7 M7 13h7 M7 16h4",
+    saves: "M4 12a8 8 0 1 0 2.3-5.6 M4 4v4h4 M12 8v4l3 2",
     route: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
     rel: "M7 7a2.5 2.5 0 1 0 0 .1z M17 7a2.5 2.5 0 1 0 0 .1z M12 18a2.5 2.5 0 1 0 0 .1z M8.5 9l2.5 6.5 M15.5 9L13 15.5 M9.5 7h5"
   };
@@ -267,7 +280,7 @@
   //   开局以后让模型照这个世界写一整页界面（HTML＋CSS＋一点脚本），存在这一局里；往后每段只把新数据递进去，界面自己重画，不另调用。
   //   界面关在一个隔离的小窗里（sandbox，只开脚本，不同源）：碰不到存档、钥匙、别的页面，只能用下面这几个动作跟模拟器传话，
   //   真正存档、调模型的还是这边的代码。画不出来、报错、按钮没接上——自动退回内置界面，右上角也永远能换回去
-  const UI_ACTIONS = "choose(选项序号 0/1/2, 第几场 0 起，不传就是还没选的第一场)、plan(字段对象：self 自己做什么／give 送东西托人／stir 往世界丢一件事，传哪个改哪个)、meet(人名, 想说的话)、place(地名)、draw()、go()、open(页名：scene 对话／plan 行事簿／diary 日记／news 小报／rel 关系图／who 人物／map 地图／end 结局)、finish()";
+  const UI_ACTIONS = "choose(选项序号 0/1/2, 第几场 0 起，不传就是还没选的第一场)、plan(字段对象：self 自己做什么／give 送东西托人／stir 往世界丢一件事，传哪个改哪个)、meet(人名, 想说的话)、place(地名)、draw()、go()、open(页名：scene 对话／plan 行事簿／diary 日记／news 小报／rel 关系图／who 人物／map 地图／route 结局分支／saves 读档／end 结局)、finish()";
   function uiInstruction(g, ctx) {
     const u = ctx.userName || "她";
     return "给一个手机上的文字模拟游戏写一整页界面。这一局的世界是：" + g.world + "（这一局叫「" + (g.title || "") + "」，" + u + "在里面是" + S(g.me && g.me.role) + "，同在这个世界的有 " + (g.people || []).map(p => p.name + (p.role ? "（" + p.role + "）" : "")).join("、") + "）。\n\n"
@@ -299,6 +312,7 @@
       + "· 关系：rels 列出来（谁和谁、v 的好坏、note），能画成图更好。\n"
       + "· 结局分支：routes 每条一张卡，hint、进度条和每个条件满没满（ok）；离得最近的那条标出来。\n"
       + "· 结局：done 且 end 不为空时显示 epilogue、每个人的 endings、me 的结局和 chronicle 年表。\n"
+      + "· 读档：放一个按钮调 open('saves')（这一块用模拟器自己的页面，不用你做）。\n"
       + "open() 只在你实在做不出某一块时当退路用。atEnd 时显示收尾按钮调 finish。busy 不为空时过这一段、收尾的按钮变成等待的样子并禁用。error 不为空时在显眼处显示出来。\n"
       + "【主界面要摆出来的】" + u + "的头像身份、几项数值（带条和 delta）、现在第几段、人物和好感、这一段的安排或" + u + "排了的事、今日事件（scene 的第一句或 last.gist）。\n"
       + "【写法】所有文字用 textContent 或自己转义后再放进页面，别直接拼 innerHTML 里的数据。脚本只写原生 JS，不要模块、不要框架。整页控制在三万五千字符以内。\n"
@@ -457,7 +471,7 @@
             threads: (x.threads || []).map(t => !t.done && (d.resolved || []).some(r => S(r) && (S(r) === t.text || t.text.indexOf(S(r)) >= 0 || S(r).indexOf(t.text) >= 0)) ? Object.assign({}, t, { done: true, doneAt: (x.turn || 0) + 1 }) : t),
             pending: [], chosenLog: [], agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], ideas: d.ideas && typeof d.ideas === "object" ? d.ideas : null, lastChoice: null,
             over: !!d.over, overWhy: d.over ? S(d.why) : (deadBy(stats) ? deadBy(stats).name + "归零了" : ""), draft: null, ts: Date.now() };
-        });
+        }, true);
         setPlan({ self: "", meet: [], give: "", stir: "", events: [] });
       } catch (e) { setErr(String(e && e.message || e).slice(0, 160)); }
       finally { setBusy(""); }
@@ -506,7 +520,7 @@
       if (k === "draw") { draw(); return; }
       if (k === "go") { if (!done && !atEnd) go(); return; }
       if (k === "finish") { if (atEnd) finish(); return; }
-      if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (scs.length) openScene(); } else if (["plan", "diary", "news", "rel", "who", "map"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
+      if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (scs.length) openScene(); } else if (["plan", "diary", "news", "rel", "who", "map", "route", "saves"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
     };
     // 现成的几样：点一下填进框里（再点同一条就拿掉）；找人那几条点了直接加上那个人和那句话
     const ideaRow = (k, put) => { const list = ((g.ideas || {})[k] || []).slice(0, 3); if (!list.length) return null;
@@ -548,7 +562,7 @@
           h("div", { style: { fontSize: fs(26), letterSpacing: ".3em" } }, S(sc0 && sc0.place) || (g.places || [])[0] || g.title || ""),
           props.drawScene && sc0 ? h("button", { "data-wk": "simdrawscene", onClick: drawScene, disabled: !!busy, style: { marginTop: 10, padding: "6px 14px", borderRadius: 999, border: "1px dashed rgba(110,80,70,.45)", fontFamily: F_BODY, fontSize: fs(12), color: "rgba(110,80,70,.8)" } }, busy === "img" ? "在画…" : "画这一幕（用生图）") : null)) : null,
       h("div", { style: { position: "absolute", left: 10, top: 10, display: "flex", flexDirection: "column", gap: 8 } },
-        [["plan", "行事"], ["map", "地图"], ["who", "人物"], ["diary", "日记"], ["news", "小报"], ["rel", "关系"]].concat((g.routes || []).length ? [["route", "结局"]] : []).map(([k, zh]) => navBtn(k, zh))),
+        [["plan", "行事"], ["map", "地图"], ["who", "人物"], ["diary", "日记"], ["news", "小报"], ["rel", "关系"]].concat((g.routes || []).length ? [["route", "结局"]] : []).concat([["saves", "读档"]]).map(([k, zh]) => navBtn(k, zh))),
       agenda.length ? h("div", { "data-wk": "simagenda", style: { position: "absolute", right: 10, top: 12, width: 132, padding: "16px 12px 10px", background: "#fffdf8", borderRadius: 4, transform: "rotate(1.5deg)", boxShadow: "0 6px 16px -10px rgba(60,40,30,.6)" } },
         h("span", { style: { position: "absolute", left: "50%", top: -7, width: 46, height: 14, marginLeft: -23, background: "rgba(232,180,190,.75)", transform: "rotate(-3deg)" } }),
         h("div", { style: { fontFamily: SERIF, fontSize: fs(12.5), color: "#b06a78", textAlign: "center", marginBottom: 6 } }, planned.length ? "这一段要做" : "这一段安排"),
@@ -655,6 +669,18 @@
           h("div", { style: { fontFamily: SERIF, fontSize: fs(13), color: P.sub, lineHeight: 1.8, marginTop: 4 } }, S(x.b)))))),
       (g.segs || []).some(s => (s.news || []).length) ? null : h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, marginTop: 30 } }, "过完第一段，第一期小报就出来了")));
     else if (sheet === "rel") sheetEl = sheetPage("关系", h(RelGraph, { g, props, userName }));
+    else if (sheet === "saves") sheetEl = sheetPage("读档", h("div", { "data-wk": "simsaves" },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.6, marginBottom: 12 } }, "每一段刚写完、对话还没选的时候自动存一份，最多留 " + SNAP_MAX + " 份。读档就回到那一刻：那一段的对话可以重选，下一段可以重新排事再过。读回去以后，后面写过的几段就没了。读档本身不花调用，重过一段照常算一次。"),
+      (g.snaps || []).slice().reverse().map((sn, ri) => { const k = (g.snaps || []).length - 1 - ri, latest = sn.n === (g.turn || 0) && ri === 0, touched = !!g.end || scenesOf(g).some(x => x && x.chosen != null), now = latest && !touched;
+        return h("div", { key: k, "data-wk": "simsave", style: { display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", marginBottom: 8, borderRadius: 14, background: P.paper, border: "1px solid " + (now ? P.gold : P.line) } },
+          h("div", { style: { flex: 1, minWidth: 0 } },
+            h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, sn.n ? "第" + cnNum(sn.n) + unitZh(g) + "刚写完" : "开局"),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, (sn.gist || "") + " · " + new Date(sn.ts).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))),
+          now ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.gold } }, "就是现在") :
+          h("button", { "data-wk": "simsaveload", onClick: () => { const go2 = () => { restoreSnap(g.id, k); setSheet(""); window.toast && toast("回到" + (sn.n ? "第" + cnNum(sn.n) + unitZh(g) : "开局") + "了"); };
+              if (typeof requestAppConfirm === "function") requestAppConfirm("读这一档？", "回到" + (sn.n ? "第" + cnNum(sn.n) + unitZh(g) + "刚写完" : "开局") + "的时候，之后写过的几段、选过的对话都会没掉。", go2, "读档"); else go2(); },
+            style: { padding: "6px 14px", borderRadius: 999, background: P.ink, color: "#f5eddc", fontFamily: F_BODY, fontSize: fs(12.5) } }, latest ? "重选这一段" : "读档")); }),
+      (g.snaps || []).length ? null : h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, marginTop: 30 } }, "这一局是有存档点以前开的，过完下一段就有了")));
     else if (sheet === "route") { const br = bestRoute(g);
       sheetEl = sheetPage("结局分支", h("div", { "data-wk": "simroutes" },
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.6, marginBottom: 12 } }, "这一局可能走到的几种结局。收尾时照条件满足得最多的那一条写；集到的结局会收进架子上的「结局图鉴」。"),
@@ -678,7 +704,8 @@
         h("div", { style: { borderLeft: "1.5px solid " + P.gold, marginLeft: 6, paddingLeft: 16 } }, g.end.chronicle.map((c, i) => h("div", { key: i, style: { position: "relative", paddingBottom: 12 } },
           h("span", { style: { position: "absolute", left: -22, top: 6, width: 9, height: 9, borderRadius: "50%", background: P.red, boxShadow: "0 0 0 3px " + P.bg } }),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.gold } }, S(c.when)), h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.ink, lineHeight: 1.7 } }, S(c.line)))))) : null,
-      h("button", { "data-wk": "simdel", onClick: del, style: { display: "block", margin: "28px auto 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "删掉这一局")));
+      (g.snaps || []).length ? h("button", { "data-wk": "simtosaves", onClick: () => setSheet("saves"), style: { display: "block", margin: "24px auto 0", fontFamily: SERIF, fontSize: fs(14), color: P.red } }, "不满意这个结局？读档回去重走 →") : null,
+      h("button", { "data-wk": "simdel", onClick: del, style: { display: "block", margin: "18px auto 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "删掉这一局")));
 
     return h("div", { "data-wk": "simpage", "data-part": "game", className: "h-full flex flex-col", style: { position: "relative", background: "linear-gradient(180deg,#f7e8e8,#efe2d6)", color: P.ink } }, STYLE_TAG,
       uiOn ? h("div", { style: { position: "absolute", inset: 0 } },
@@ -711,6 +738,7 @@
         names.forEach(n => { if (!people.some(p => p.name === n)) people.push({ name: n, role: "", goal: "", fear: "", secret: "", status: "" }); });
         const g = Object.assign(g0, { title: S(d.title) || "模拟器", intro: S(d.intro), me: d.me || null, stats, people, rels: applyRels([], (Array.isArray(d.rels) ? d.rels : []).map(r => ({ a: r.a, b: r.b, d: r.v, note: r.note }))),
           scenes: (Array.isArray(d.scenes) ? d.scenes : d.scene ? [d.scene] : []).filter(y => y && Array.isArray(y.lines)).slice(0, 4), agenda: Array.isArray(d.agenda) ? d.agenda.map(S).filter(Boolean).slice(0, 6) : [], ideas: d.ideas && typeof d.ideas === "object" ? d.ideas : null, routes: (Array.isArray(d.routes) ? d.routes : []).filter(r => r && S(r.name)).slice(0, 6).map(r => ({ name: S(r.name).slice(0, 16), desc: S(r.desc), hint: S(r.hint), stats: Array.isArray(r.stats) ? r.stats : [], aff: Array.isArray(r.aff) ? r.aff : [], threads: Array.isArray(r.threads) ? r.threads : [] })), places: (Array.isArray(d.places) ? d.places : []).map(S).filter(Boolean).slice(0, 12), deck: (Array.isArray(d.deck) ? d.deck : []).filter(e => e && S(e.t)).map(e => ({ t: S(e.t), desc: S(e.desc) })) });
+        g.snaps = [{ n: 0, ts: Date.now(), gist: "开局", state: snapOf(g) }];
         save([g].concat(load())); setOpenId(g.id); setView("game");
       } catch (e) { window.toast && toast("没开成：" + String(e && e.message || e).slice(0, 80)); }
       finally { setBusy(false); }
@@ -751,5 +779,5 @@
             x.end ? h("span", { style: { position: "absolute", right: 12, top: 10, transform: "rotate(-12deg)", border: "1.5px solid " + P.red, color: P.red, borderRadius: 6, padding: "1px 6px", fontFamily: SERIF, fontSize: fs(12), letterSpacing: ".1em" } }, "终") : null); })));
   }
   window.SimApp = Sim;
-  window.SimKit = { routeProgress, bestRoute, uiInstruction, pickHtml, withBridge, load, save, patchOne, applyRels, applyStats, drawEvent, deadBy, openInstruction, turnInstruction, endInstruction, SCHEMA_OPEN, SCHEMA_TURN, SCHEMA_END };
+  window.SimKit = { snapOf, withSnap, restoreSnap, routeProgress, bestRoute, uiInstruction, pickHtml, withBridge, load, save, patchOne, applyRels, applyStats, drawEvent, deadBy, openInstruction, turnInstruction, endInstruction, SCHEMA_OPEN, SCHEMA_TURN, SCHEMA_END };
 })();
