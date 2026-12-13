@@ -19,10 +19,10 @@ const KEY = (inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 
 const I_PLUS = KEY(`<path d='M17 8 C20 14 23 16.5 23 19.5 A6 6 0 0 1 11 19.5 C11 16.5 14 14 17 8Z' fill='${C.teal}'/>`);
 const I_SEND = KEY(`<path d='M10 17h13M18 11.5l5.5 5.5-5.5 5.5' stroke='${C.teal}' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/>`);
 const I_REPLY = KEY(`<path d='M9 21 L11 13 L14 17 L17 11 L20 17 L23 13 L25 21Z' fill='${C.teal}' stroke='${C.teal}' stroke-width='1' stroke-linejoin='round'/>`);
-const HK = (inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'><circle cx='17' cy='17' r='15.6' fill='rgba(245,217,138,.10)' stroke='${C.gold2}' stroke-width='1.1'/><circle cx='17' cy='17' r='13' fill='none' stroke='${C.gold2}' stroke-opacity='.35' stroke-width='.6'/>${inner}</svg>`;
-const H_BACK = HK(`<path d='M19.5 11 L13.5 17 L19.5 23' fill='none' stroke='${C.gold2}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>`);
-const H_HOME = HK(`<path d='M10.5 16.5 L17 10.5 L23.5 16.5 M12.5 15 V23.5 H21.5 V15' fill='none' stroke='${C.gold2}' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/><path d='M17 17.2 C18.2 19.2 19.2 20 19.2 21 A2.2 2.2 0 0 1 14.8 21 C14.8 20 15.8 19.2 17 17.2Z' fill='${C.gold2}'/>`);
-const H_MORE = HK(`<circle cx='11.5' cy='17' r='1.5' fill='${C.gold2}'/><path d='M17 14.2 L19 17 L17 19.8 L15 17Z' fill='${C.gold2}'/><circle cx='22.5' cy='17' r='1.5' fill='${C.gold2}'/>`);
+const HK = (inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'>${inner}</svg>`;
+const H_BACK = HK(`<path d='M19.5 11 L13.5 17 L19.5 23' fill='none' stroke='${C.gold2}' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>`);
+const H_HOME = HK(`<path d='M10.5 16.5 L17 10.5 L23.5 16.5 M12.5 15 V23.5 H21.5 V15' fill='none' stroke='${C.gold2}' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/>`);
+const H_MORE = HK(`<circle cx='11.5' cy='17' r='1.5' fill='${C.gold2}'/><circle cx='17' cy='17' r='1.5' fill='${C.gold2}'/><circle cx='22.5' cy='17' r='1.5' fill='${C.gold2}'/>`);
 const I_MORE = KEY(`<circle cx='11' cy='17' r='1.8' fill='${C.teal}'/><circle cx='17' cy='17' r='1.8' fill='${C.teal}'/><circle cx='23' cy='17' r='1.8' fill='${C.teal}'/>`);
 
 const bubble = { myBg: C.teal, myText: C.cream, myBorder: "none", charBg: C.sheet, charText: C.ink, charBorder: "none", radius: 16, shadow: "none", myAlpha: 100, charAlpha: 100 };
@@ -57,13 +57,12 @@ const css = `
 [data-wk="now"] [data-wk="headdim"],[data-wk="now"] [data-wk="headdim"] *{color:${C.teal} !important;font-weight:600 !important;opacity:1 !important}
 [data-wk="nowdot"]{background:${C.gold} !important}
 [data-wk="now"] svg{stroke:${C.fog} !important}
-[data-wk="chathead"] img[data-wk="avatar"],[data-wk="chathead"] [data-wk="headme"] > *{box-shadow:0 0 0 2px ${C.deep},0 0 0 3.4px ${C.gold2},0 0 0 5.5px ${C.deep},0 0 0 6.3px rgba(245,217,138,.55) !important}
+[data-wk="chathead"] img[data-wk="avatar"],[data-wk="chathead"] [data-wk="headme"] > *{box-shadow:0 0 0 1.5px ${C.gold2} !important}
 
-/* 头像：她的是米白衬一圈金、外面再一道细金，右下角一滴金水；我的是孔雀青衬一圈浅金 */
-button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:0 0 0 2px ${C.sheet},0 0 0 3.4px ${C.gold},0 0 0 5.4px ${C.sheet},0 0 0 6.2px rgba(217,182,90,.55) !important}
-[data-wk="msg"][data-me="1"] [data-wk="avatar"],[data-wk="cardrow"][data-me="1"] [data-wk="avatar"]{box-shadow:0 0 0 2px ${C.sheet},0 0 0 3.6px ${C.teal},0 0 0 5px ${C.sheet},0 0 0 5.8px ${C.gold} !important}
+/* 头像：一道细线圈，她的金、我的孔雀青（她 2026-12-13：多圈加小章太土） */
+button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:0 0 0 1.5px ${C.gold} !important}
+[data-wk="msg"][data-me="1"] [data-wk="avatar"],[data-wk="cardrow"][data-me="1"] [data-wk="avatar"]{box-shadow:0 0 0 1.5px ${C.teal} !important}
 [data-wk="msg"][data-me="0"] [data-wk="avatar"]:not(img),[data-wk="cardrow"][data-me="0"] [data-wk="avatar"]:not(img){position:relative !important;overflow:visible !important}
-[data-wk="msg"][data-me="0"] [data-wk="avatar"]:not(img)::after,[data-wk="cardrow"][data-me="0"] [data-wk="avatar"]:not(img)::after{content:"" !important;position:absolute !important;right:-4px !important;bottom:-3px !important;width:13px !important;height:13px !important;border-radius:50% !important;background:${svg(DROP(C.teal))} center/7px 8px no-repeat,${C.gold2} !important;box-shadow:0 0 0 1.5px ${C.sheet} !important;z-index:2 !important;pointer-events:none !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
 
 /* ───── 气泡 ───── */
