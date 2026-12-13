@@ -151,3 +151,6 @@ console.log("sim del+narrate ok");
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
   if (!/h\(Portrait, \{ g, props, name: MEPIC/.test(s) || !/if \(o\.me\) \{/.test(a)) throw new Error("我的立绘");
   console.log("sim me portrait ok"); }
+{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
+  if (!/play 写 timed/.test(s) || !/if \(k >= 0\) pick\(k, true\)/.test(s) || !/k === right \? "猜中了 · "/.test(s)) throw new Error("单场小玩法");
+  console.log("sim play ok"); }
