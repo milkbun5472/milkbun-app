@@ -9584,7 +9584,7 @@ function privateBracketFix(text) {
 const ProbeZh = {
   on: (settings) => !!(settings && settings.bilingual && !settings.engineerEyes),
   spec: (what, extra) => "\n\n【" + what + "要带中译】你用的不是中文的话，在 zh 里给出" + what + "的简体中文翻译："
-    + "只译正文、保留原话的语气和口吻，不要注音、不要解释、不要引号。" + (extra || "") + "本来就用中文写的，zh 填 null。",
+    + "只译正文、保留原话的语气和口吻，不要注音、不要解释、不要引号。" + (extra || "") + "本来就用中文写的（只夹一两个外文词也算），zh 填 null。zh 只是翻译：要说的话全部写在原文里写完，不要写到一半把后面的话挪进 zh。",
   field: (key, what) => ",\"" + key + "\":\"" + what + "的中译或null\"",
   take: v => { const z = String(v == null ? "" : v).trim(); return z && z.toLowerCase() !== "null" ? z : ""; }
 };

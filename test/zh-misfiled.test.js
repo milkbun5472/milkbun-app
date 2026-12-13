@@ -1,0 +1,10 @@
+const fs = require("fs"), assert = require("assert");
+const s = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
+const f = new Function(s.match(/function zhMisfiled[\s\S]*?\n\}/)[0] + ";return zhMisfiled;")();
+const t = "生煎包在平底锅里重新热得滋滋响，焦底配香醋yysd。顺手给昨晚用力过猛的某些人类科普一句，打沙袋后别直接灌冰水，Methinks";
+assert.strictEqual(f(t, "我琢磨着，不如老老实实找个热水袋贴着，不然明天手腕抬不起来连开摆都不利索。"), "cont");
+assert.strictEqual(f(t, "生煎包在平底锅里重新热得滋滋响，焦底配香醋永远的神。顺手给昨晚用力过猛的某些人类科普一句"), "dup");
+assert.strictEqual(f("Methinks we should go home now, it is late and cold outside.", "我觉得我们该回家了，很晚了，外面也很冷。"), "");
+assert.strictEqual(f("今日も一緒に帰ろうね、待ってるよ", "今天也一起回去吧，我等你哦"), "");
+assert(/zhMisfiled\(text, zhReady\) : ""/.test(s));
+console.log("ok");

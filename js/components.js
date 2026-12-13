@@ -15820,12 +15820,24 @@ function transShow(v, zh) {
   return h(TransText, { text: s, zhReady: zh || undefined, ink: "currentColor", inline: true });
 }
 if (typeof window !== "undefined") window.transShow = transShow;
+function zhMisfiled(text, zh) {
+  const t = String(text || ""), z = String(zh || "");
+  const cjk = (t.match(/[\u4e00-\u9fff]/g) || []).length, other = (t.match(/[A-Za-z\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff]/g) || []).length;
+  if (cjk < 12 || cjk / Math.max(1, cjk + other / 4) < 0.8) return "";   // 外文词按 4 个字母约一个字算
+  const bg = x => { const c = (x.match(/[\u4e00-\u9fff]/g) || []).join(""), o = []; for (let i = 0; i + 1 < c.length; i++) o.push(c.slice(i, i + 2)); return o; };
+  const zb = bg(z), tb = new Set(bg(t)); if (zb.length < 4) return "";
+  const hit = zb.filter(b => tb.has(b)).length / zb.length;
+  return hit >= 0.35 ? "dup" : "cont";
+}
 function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langHint, zhSave, zhBy, btnOnly }) {
   const [autoShow] = useOnlineTranslationAuto();
   // <#0.4#> 这种停顿记号是念给语音听的，屏幕上一律不摆（群里 2026-10-10 截图：通话里漏了一串）。
   //   全库正文都从这一处画，剥在这儿，单聊、群聊、通话、引用一起管；原文照旧留着给 TTS。
   //   这几样现在都收在 engine.js 的 showClean 一处（公共兜底），这里只调它。
   if (typeof text === "string" && typeof showClean === "function") text = showClean(text, isU);
+  // 原文本来就几乎全是中文、只夹了一两个外文词，却挂着一份「译文」（她 2026-12-13 截图：朋友圈正文写到「Methinks」就断了，
+  //   后半段跑进了译文框）：译文跟原文大半重合＝白翻，不挂；不重合＝模型把正文后半截错塞进译文，接回正文后面
+  if (zhReady && typeof text === "string") { const _mf = typeof zhMisfiled === "function" ? zhMisfiled(text, zhReady) : ""; if (_mf === "dup") zhReady = null; else if (_mf === "cont") { text = text.replace(/\s+$/, "") + " " + String(zhReady).trim(); zhReady = null; } }
   // (snorts)(clear-throat) 这种声音标签也一样（她 2026-10-19 截图：漏成文字气泡，标签原样摆在字前头）：
   //   本该变成语音的那条哪条路漏了，屏幕上都不露；「听一下」照旧念原文，声音还在。她自己打的不动。
 
