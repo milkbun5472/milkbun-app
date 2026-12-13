@@ -348,7 +348,7 @@
       + "【风格】照这个世界来定：配色、字体感、装饰、布局都要一眼看出是这个世界的游戏界面，像一款精心做过美术的手游主界面。用纯 CSS 画装饰（渐变、边框、阴影、纹理、形状），不引用任何外部图片、字体、脚本或网址。\n"
       + "【尺寸】竖屏手机，屏幕宽度不定（常见 360～430px），所有宽度用百分比、flex 或 grid 自适应，不写死像素宽度，整页铺满（html、body 高 100%、宽 100%），四周留出安全区：顶部至少 env(safe-area-inset-top)+12px，底部至少 env(safe-area-inset-bottom)+12px。页面本身可以上下滚，整页不横向滚；一排横着摆、可能超出屏幕宽的东西（人物卡、事件牌这类），那一排自己要能左右滑（overflow-x:auto），或者换成多行。字号不小于 12px。文字不截成省略号（不用 text-overflow:ellipsis、line-clamp）：放不下的就换行，或者点一下展开看全，" + u + "的身份介绍、人物的 goal／fear／status 这些都要能看全。\n"
       + "【数据】页面加载时 window.SIM 已经在了。你必须定义一个全局函数 render(data)，每次数据变了都会被调用一次，界面要完全照 data 重画（第一次也是它画的）。data 的样子：\n"
-      + "{ title, world, unit(年/季/月), turn(已经过了几段), maxTurns, done(收尾了), atEnd(该收尾了), busy(正在写：\"turn\"/\"end\"/\"\"), error,\n"
+      + "{ title, world, unit(年/季/月), now(现在走到哪，比如「第三月」「开局」「终」，顶上显示进度就用它), next(下一段是第几，行事簿标题用它), turn(已经过了几段), maxTurns, done(收尾了), atEnd(该收尾了), busy(正在写：\"turn\"/\"end\"/\"\"), error,\n"
       + "  me:{name, role, desc, avatar}, stats:[{name, v, max, end(归零就结束), delta(上一段变了多少)}],\n"
       + "  people:[{name, role, goal, fear, status, tags:[印象词], affection(0-100 好感), avatar, portrait}],\n"
       + "  places:[地名], agenda:[这一段的安排], plan:{self, give, stir, meet:[{name,text}], events:[抽到的事件名]}, deckLeft(事件牌还剩几张),\n"
@@ -405,7 +405,7 @@
     const last = (g.segs || [])[(g.segs || []).length - 1] || null, scl = scenesOf(g), sc = scl[curIdx(g)] || null;
     const pics = {}; for (const p of (g.people || [])) { const pu = await keyUrl((g.portraits || {})[p.name]); pics[p.name] = { a: await asDataUrl(avatarOf(props, p.name)), p: pu || await asDataUrl(portraitOf(props, p.name)) }; }
     const chosen = sc && sc.chosen != null ? (sc.choices || [])[sc.chosen] : null;
-    return { canDraw: !!props.drawScene, drawing: drawing || "", bgs, myPortrait: await keyUrl((g.portraits || {})[MEPIC]), drawnPortraits: Object.keys(g.portraits || {}).filter(n => n !== MEPIC), remembered: !!g.remembered, canRemember: !!props.remember,
+    return { now: g.end ? "终" : (g.turn || 0) ? "第" + cnNum(g.turn) + unitZh(g) : "开局", next: "第" + cnNum(Math.min(g.maxTurns, (g.turn || 0) + 1)) + unitZh(g), canDraw: !!props.drawScene, drawing: drawing || "", bgs, myPortrait: await keyUrl((g.portraits || {})[MEPIC]), drawnPortraits: Object.keys(g.portraits || {}).filter(n => n !== MEPIC), remembered: !!g.remembered, canRemember: !!props.remember,
       title: g.title || "", world: g.world || "", unit: unitZh(g), turn: g.turn || 0, maxTurns: g.maxTurns, done: !!g.end, atEnd: !g.end && ((g.turn || 0) >= g.maxTurns || !!g.over || !!deadBy(g.stats)), busy: busy || "", error: err || "",
       me: { name: userName || "我", role: S(g.me && g.me.role), desc: S(g.me && g.me.desc), avatar: await asDataUrl(props.meAvatar) },
       stats: (g.stats || []).map(s => { const dd = last && (last.delta || []).find(x => x.k === s.k); return { name: s.name, v: s.v, max: s.max, end: !!s.end, delta: dd ? dd.d : 0 }; }),
@@ -920,7 +920,7 @@
 
     return h("div", { "data-wk": "simpage", "data-part": "game", className: "h-full flex flex-col", style: { position: "relative", background: "linear-gradient(180deg,#f7e8e8,#efe2d6)", color: P.ink } }, STYLE_TAG,
       uiOn ? h("div", { style: { position: "absolute", inset: 0 } },
-          h(GenView, { key: g.ui.length, g, props, plan, busy, err, userName, onAct, onFail: uiFail, drawing }),
+          h(GenView, { key: g.ui.length + "_" + (g.turn || 0) + (g.end ? "e" : ""), g, props, plan, busy, err, userName, onAct, onFail: uiFail, drawing }),
           // 三颗收成一颗小的（她 2026-12-13 截图：那三颗压在界面的输入框上）：点开才摆出来
           !barOpen ? h("button", { "data-wk": "simuibtn", "data-part": "more", onClick: () => setBarOpen(true), style: { position: "absolute", right: 6, bottom: "calc(env(safe-area-inset-bottom) + 70px)", zIndex: 5, width: 30, height: 30, borderRadius: 999, background: "rgba(30,26,22,.45)", color: "#fff", fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1 } }, "⋯") :
           h("div", { "data-wk": "simuibar", onClick: () => setBarOpen(false), style: { position: "absolute", right: 6, bottom: "calc(env(safe-area-inset-bottom) + 70px)", display: "flex", gap: 6, zIndex: 5 } },
