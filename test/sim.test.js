@@ -157,3 +157,6 @@ console.log("sim del+narrate ok");
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
   if (!/props\.remember \? h\("div", \{ "data-wk": "simremember"/.test(s) || !/remember: g => \{/.test(a) || !/一起玩过一局模拟器/.test(a)) throw new Error("结局记进记忆要她点");
   console.log("sim remember ok"); }
+{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
+  if (!/CameraKit\.keyGreen\(blob\)/.test(a) || !/objectPosition: "center bottom", borderRadius: 0/.test(s)) throw new Error("立绘抠图");
+  console.log("sim cutout ok"); }

@@ -310,7 +310,8 @@
   const bgOf = (g, place) => (g.bgs || {})[S(place)] || g.sceneImg || "";
   function Portrait({ g, props, name, style }) {
     const k = (g.portraits || {})[name] || null, url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null, src = url || (!k && name !== MEPIC ? portraitOf(props, name) : "");
-    return src ? h("img", { src, alt: "", style }) : null;
+    // 画出来的是抠好的透明底：整个人放进去、脚下对齐，不裁、不加圆角
+    return src ? h("img", { src, alt: "", style: url ? Object.assign({}, style, { objectFit: "contain", objectPosition: "center bottom", borderRadius: 0, background: "transparent" }) : style }) : null;
   }
   function SceneImg({ k }) {
     const url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k || null) : null;
