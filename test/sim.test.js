@@ -178,4 +178,4 @@ console.log("sim del+narrate ok");
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/const biOf = t =>/.test(s) || !/"data-wk": "simscenetr"/.test(s)) throw new Error("双语台词的译"); console.log("sim bi ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/这套界面这里出错了/.test(s)) throw new Error("专属界面画好以后出错要说"); console.log("sim genui err ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/window\.SIM=\{data:null,ui:\{\}\}/.test(s) || !/全部存在 window\.SIM\.ui/.test(s)) throw new Error("界面状态存 SIM.ui"); console.log("sim ui state ok"); }
-{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/var guard=function\(\)\{var f=window\.render;if\(f\.__sim\)return;/.test(s)) throw new Error("render 里套 render 不许爆栈"); console.log("sim guard ok"); }
+{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/var guard=function\(\)\{var f=window\.render;if\(f\.__sim\)return;var depth=0,again=null;/.test(s)) throw new Error("render 里套 render 不许爆栈"); console.log("sim guard ok"); }
