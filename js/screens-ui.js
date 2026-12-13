@@ -9714,9 +9714,11 @@ function CharPhotoAlbum({ characters, toast }) {
   const [urls, setUrls] = useState({}), [at, setAt] = useState(-1);
   // 多选删（她 2026-11-01「搞个多选」）：点「多选」后点格子是勾，底下一排「全选／删掉 N 张」
   const [pick, setPick] = useState(null);   // null＝没在多选；Set＝勾着的键
-  const delKeys = ks => { const only = ks.filter(k => srcOf(k) === "chat"); if (!only.length) { toast && toast("这几张到画它的那一页里删"); return; } return delKeys0(only); };
-  const delKeys0 = ks => (typeof requestAppConfirm === "function" ? requestAppConfirm : (a, b, go) => { if (window.confirm(a + "\n" + b)) go(); })(
-    "删掉这 " + ks.length + " 张照片？", "照片和聊天里发这张的那条消息会一起删掉，删了就没了。想留着先点开存到手机。",
+  // 相机、邮票、别处画的也能在这儿删（群友 2026-12-13「存的图删不掉了，原来的 char 都清了根本找不到」）：
+  //   v91.261 起只许删聊天那几张，可画它的那一页／那个角色已经没了的，就哪儿都删不掉了。现在都能删，先说清楚那边的也一起没
+  const delKeys = ks => delKeys0(ks, ks.some(k => srcOf(k) !== "chat"));
+  const delKeys0 = (ks, elsewhere) => (typeof requestAppConfirm === "function" ? requestAppConfirm : (a, b, go) => { if (window.confirm(a + "\n" + b)) go(); })(
+    "删掉这 " + ks.length + " 张照片？", (elsewhere ? "相机、邮票册这些地方里的这几张也会一起空掉；" : "") + "照片和聊天里发这张的那条消息会一起删掉，删了就没了。想留着先点开存到手机。",
     // 删一处、处处没（她 2026-11-02）：走 app 那一份 purgeImages——消息、照片库、像素一起
     async () => { if (window.__purgeImages) await window.__purgeImages(ks); else for (const k of ks) { try { await idbImgDel(k); await idbImgDel(k + "_raw").catch(() => {}); } catch (e) {} }
       const gone = new Set(ks); setKeys(x => (x || []).filter(k => !gone.has(k))); setPick(null); setAt(-1); toast && toast("删掉了 " + ks.length + " 张"); }, "删掉");
@@ -9772,7 +9774,7 @@ function CharPhotoAlbum({ characters, toast }) {
       at >= 0 && typeof ImageViewer === "function" ? h(ImageViewer, { onClose: () => setAt(-1), at: at, items: list.map(k => ({ src: urls[k] || "", key: k })),
         actions: item => [{ label: "⬇ 保存到手机（原图）", wk: "charphotosave", onClick: () => save(item.key) },
           // 彻底删掉这一张（群里 2026-11-01「TA 们拍的照片可以彻底删掉吗」）：图库里那张（连原图）一起删，聊天里那条消息还在、图那块会空着
-          srcOf(item.key) === "chat" ? { label: "删掉这张", wk: "charphotodel", onClick: () => delKeys([item.key]) } : null].filter(Boolean) }) : null,
+          { label: "删掉这张", wk: "charphotodel", onClick: () => delKeys([item.key]) }] }) : null,
       pick ? h("div", { "data-wk": "charphotopickbar", className: "flex items-center", style: { gap: 10, marginTop: 12 } },
         h("button", { onClick: () => setPick(p => p && p.size === list.length ? new Set() : new Set(list)), className: "active:opacity-60", style: { minHeight: 40, padding: "0 12px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub } }, pick.size === list.length && list.length ? "全不选" : "全选"),
         h("div", { className: "flex-1" }),
