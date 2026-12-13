@@ -21,8 +21,8 @@ const I_SEND = KEY(`<path d='M10 17h13M18 11.5l5.5 5.5-5.5 5.5' stroke='${C.teal
 const I_REPLY = KEY(`<path d='M9 21 L11 13 L14 17 L17 11 L20 17 L23 13 L25 21Z' fill='${C.teal}' stroke='${C.teal}' stroke-width='1' stroke-linejoin='round'/>`);
 const HK = (inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'>${inner}</svg>`;
 const H_BACK = HK(`<path d='M19.5 11 L13.5 17 L19.5 23' fill='none' stroke='${C.gold2}' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>`);
-const H_HOME = HK(`<path d='M10.5 16.5 L17 10.5 L23.5 16.5 M12.5 15 V23.5 H21.5 V15' fill='none' stroke='${C.gold2}' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/>`);
-const H_MORE = HK(`<circle cx='11.5' cy='17' r='1.5' fill='${C.gold2}'/><circle cx='17' cy='17' r='1.5' fill='${C.gold2}'/><circle cx='22.5' cy='17' r='1.5' fill='${C.gold2}'/>`);
+const H_HOME = HK(`<path d='M17 8.5 L22.5 15 M17 8.5 L11.5 15 M11.5 15 C10.6 15 9.8 14.3 9.6 13.4 M22.5 15 C23.4 15 24.2 14.3 24.4 13.4 M13 15 L21 15 M10.5 19 L17 13.5 L23.5 19 M10.5 19 C9.8 19 9.2 18.4 9 17.7 M23.5 19 C24.2 19 24.8 18.4 25 17.7 M13 19 V25 H21 V19 M16 25 V21.5 H18 V25 M17 8.5 V6.8' fill='none' stroke='${C.gold2}' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/>`);
+const H_MORE = HK(`<g fill='${C.gold2}'><path d='M10.5 14.2 C11.6 16.1 12.4 16.9 12.4 17.8 A1.9 1.9 0 0 1 8.6 17.8 C8.6 16.9 9.4 16.1 10.5 14.2Z' opacity='.55'/><path d='M17 12.6 C18.4 15 19.4 16 19.4 17.2 A2.4 2.4 0 0 1 14.6 17.2 C14.6 16 15.6 15 17 12.6Z'/><path d='M23.5 14.2 C24.6 16.1 25.4 16.9 25.4 17.8 A1.9 1.9 0 0 1 21.6 17.8 C21.6 16.9 22.4 16.1 23.5 14.2Z' opacity='.55'/></g>`);
 const I_MORE = KEY(`<circle cx='11' cy='17' r='1.8' fill='${C.teal}'/><circle cx='17' cy='17' r='1.8' fill='${C.teal}'/><circle cx='23' cy='17' r='1.8' fill='${C.teal}'/>`);
 
 const bubble = { myBg: C.teal, myText: C.cream, myBorder: "none", charBg: C.sheet, charText: C.ink, charBorder: "none", radius: 16, shadow: "none", myAlpha: 100, charAlpha: 100 };
