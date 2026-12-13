@@ -2357,12 +2357,29 @@ function forumWorldPlaces0(post) {
     if (!mw && window.MapKit && window.MapKit.charRealm) { const ids = Object.keys(d.of || {}).filter(id => d.of[id] === w); const chs = (loadJSON("x_characters", []) || []).filter(c => c && ids.includes(c.id));
       for (const c of chs) { const rl = window.MapKit.charRealm(c, maps); if (rl && rl.kind === "world" && rl.world) { mw = rl.world; break; } } }
     const regs = ((mw && mw.regions) || []).map(r => r && r.name).filter(Boolean);
-    return regs.length ? regs : [fw.name];
+    if (regs.length) return regs;
+    // 没有同名地图：从这个世界的世界观里认地名（群友 2026-12-13「以前会按照世界观里的设定自动分成不同 ip，现在全显示新世界的名字」）
+    const lp = forumLorePlaces(String(fw.lore || ""));
+    return lp.length ? lp : [fw.name];
   } catch (e) { return null; }
+}
+// 世界观正文里的地名：先按标点和「的、在、来自、分为」这类虚词切成小段，小段末尾是城、国、州、镇、村、岛、港、都、市、大陆这类字收尾的两到六个字，才算地名
+function forumLorePlaces(txt) {
+  const out = [], seen = {};
+  const segs = String(txt || "").split(/[，。、；：！？\s,.;:!?()（）「」『』“”"'【】《》\-—…]|的|在|于|和|与|及|是|为|了|着|从|到|叫|名为|分为|分成|来自|住在|位于|生活|出生|后来|包括|以及|还有|其中|这个|那个|这里|那里|世界|大家|都在|就在|一个|主角|故事|发生/);
+  const end = /([\u4e00-\u9fff]{1,4}(?:王国|帝国|联邦|大陆|群岛|城|国|州|郡|镇|村|岛|港|都|市|境|域|府|省|山|谷|湾|洲|区))$/;
+  const bad = /^(?:一|这|那|每|各|整|全|本|该|其|某|两|几|多|大|小|中|外|内|上|下)./;
+  for (const sg of segs) { const m = end.exec(sg); if (!m) continue; const w = m[1];
+    if (w.length < 2 || w.length > 6 || bad.test(w) || seen[w]) continue; seen[w] = 1; out.push(w); if (out.length >= 16) break; }
+  return out;
 }
 function forumIpOf(x, ch, post) {
   // 钉进架空世界的角色就住在那个世界（跟地图同一个判据 charRealm）：显示他钉的那个地名，不读现实里的家
   try { if (ch && window.MapKit && window.MapKit.charRealm && typeof loadJSON === "function") { const rl = window.MapKit.charRealm(ch, loadJSON("x_worlds", [])); if (rl && rl.kind === "world") { const rg = rl.node && rl.world ? (rl.world.regions || []).find(r => (r.nodes || []).some(n => n && n.name === rl.node)) : null; return forumIpTrim((rg && rg.name) || (rl.world && rl.world.name) || rl.node); } } } catch (e) {}
+  // 角色划进了论坛的某个架空世界、但没钉进地图（群友 2026-12-13「新档后论坛 ip 有的直接显示成了现实 ip」）：
+  //   原来这一类掉到下面认现实的家、人设里的城市；他住在那个世界，就照那个世界的地名散，不读现实
+  try { if (ch && typeof charWorldsLoad === "function") { const d = charWorldsLoad(), w = d && d.of && d.of[ch.id];
+    if (w && w !== "*") { const pl = forumWorldPlaces({ world: w, authorId: ch.id }); if (pl && pl.length) { let hh = 0; for (const z of String(ch.id)) hh = (hh * 31 + z.charCodeAt(0)) >>> 0; return forumIpTrim(pl[hh % pl.length]); } } } } catch (e) {}
   const city = ch && ch.home && ch.home.city ? String(ch.home.city).trim() : "";
   if (city) return forumIpTrim(city);
   try {
