@@ -154,3 +154,6 @@ console.log("sim del+narrate ok");
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
   if (!/play 写 timed/.test(s) || !/if \(k >= 0\) pick\(k, true\)/.test(s) || !/k === right \? "猜中了 · "/.test(s)) throw new Error("单场小玩法");
   console.log("sim play ok"); }
+{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
+  if (!/props\.remember \? h\("div", \{ "data-wk": "simremember"/.test(s) || !/remember: g => \{/.test(a) || !/一起玩过一局模拟器/.test(a)) throw new Error("结局记进记忆要她点");
+  console.log("sim remember ok"); }

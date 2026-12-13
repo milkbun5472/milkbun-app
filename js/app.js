@@ -42034,6 +42034,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       await idbImgPut(key, blob);
       return key;
     },
+    // 一局玩完，她点了「记进记忆」才写：每人一条，写明是一起玩的一局模拟器，不是真发生过的事
+    remember: g => {
+      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean), e = g.end || {}, u = userName(profile);
+      ppl.forEach(c => { const mine = (e.endings || []).find(x => x && String(x.name || "") === c.name);
+        addMemEntry({ text: "和" + u + "一起玩过一局模拟器《" + String(g.title || "") + "》（一个虚构的世界：" + String(g.world || "").slice(0, 80) + "）。" + u + "在里面是" + String((g.me && g.me.role) || "主角") + "，我在里面是" + String(((g.people || []).find(p => p.name === c.name) || {}).role || "其中一个人") + "。"
+          + (e.route && e.route.name ? "最后走到了「" + e.route.name + "」。" : "") + (mine && mine.end ? "我在那个世界的结局：" + String(mine.end).slice(0, 160) + "。" : "") + (e.me ? u + "的结局：" + String(e.me).slice(0, 120) + "。" : ""),
+          tags: ["模拟器", "一起玩"], charIds: [c.id], knownBy: [c.id], source: "manual" }); });
+      return ppl.length;
+    },
     saveImg: k => typeof saveImgOriginal === "function" ? saveImgOriginal(k, "模拟器_" + Date.now() + ".png") : Promise.resolve(false),
     toast: toast,
     onBack: () => setScreen("home")
