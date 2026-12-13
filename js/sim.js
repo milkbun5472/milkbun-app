@@ -129,6 +129,7 @@
   function openInstruction(g, ctx) {
     const u = ctx.userName || "她", names = (ctx.castNames || []).join("、");
     return "要开一局模拟：时间一段一段往前走，" + names + " 和 " + u + " 都在这个世界里过日子。世界是：" + g.world + "\n"
+      + (g.legend ? "【这个世界里流传的旧事】很久以前（或者就在不远的过去）这个世界里发生过《" + g.legend.title + "》那一局：" + (g.legend.route ? "最后走到了「" + g.legend.route + "」。" : "") + g.legend.epilogue + (g.legend.endings ? "那时候的人：" + g.legend.endings : "") + "——这一局是新的故事，那些事在这里是人们口耳相传的旧事、传说或者留下的痕迹，可以有人提起、有遗物、有后人，但别把这一局写成那一局的重复。\n" : "")
       + "这是开局，把这一局要用的料一次备齐，往后每一段都从这里取：\n"
       + "· me：" + u + "在这个世界是什么身份、开局处境如何。\n"
       + "· stats：三到五项这个世界里要紧的数值（照世界来定，比如修行的世界有修为和寿元、宫里有圣宠、开店有本钱），v 是开局值，max 是上限；有一项归零就算这一局走到头的，end 写 true，最多两项。\n"
@@ -231,12 +232,16 @@
   const STYLE_TAG = h("style", { key: "simcss" }, "@keyframes simslide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}@keyframes simpulse{0%,100%{opacity:.35}50%{opacity:1}}");
   const pageStyle = { background: P.bg + " " , backgroundImage: grainBg, color: P.ink };
 
-  function NewGame({ chars, onStart, busy, props }) {
-    const [ids, setIds] = useState([]), [world, setWorld] = useState(""), [unit, setUnit] = useState("年"), [turns, setTurns] = useState(16), [wantUI, setWantUI] = useState(false);
+  function NewGame({ chars, onStart, busy, props, preset }) {
+    const pr = preset || {};
+    const [ids, setIds] = useState(() => (pr.ids || []).filter(id => chars.some(c => c.id === id))), [world, setWorld] = useState(pr.world || ""), [unit, setUnit] = useState(pr.unit || "年"), [turns, setTurns] = useState(pr.maxTurns || 16), [wantUI, setWantUI] = useState(false), [useLegend, setUseLegend] = useState(!!pr.legend);
     const tog = id => setIds(l => l.indexOf(id) >= 0 ? l.filter(x => x !== id) : l.concat([id]));
     const GENRES = ["修仙", "宫斗", "末世求生", "民国", "江湖", "校园", "经营一家店", "西幻"];
     const UNIT_SUB = { 年: "适合过完一生、看谁走到最后", 季: "适合一两年里的起落", 月: "适合一段很紧的日子" };
     return h("div", { className: "flex-1 overflow-y-auto px-5 pb-16" },
+      pr.legend ? h("button", { "data-wk": "simlegend", "data-on": useLegend ? "1" : "0", onClick: () => setUseLegend(v => !v), className: "w-full text-left active:opacity-80", style: { display: "block", marginTop: 14, padding: "12px 14px", borderRadius: 14, background: useLegend ? "#2f2923" : P.paper, color: useLegend ? "#f6ecd8" : P.ink, border: "1px solid " + (useLegend ? P.gold : P.line) } },
+        h("div", { style: { fontFamily: SERIF, fontSize: fs(14.5) } }, (useLegend ? "● " : "○ ") + "让上一局成为这个世界的传说"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), opacity: .75, marginTop: 4, lineHeight: 1.55 } }, "《" + pr.legend.title + "》" + (pr.legend.route ? "走到了「" + pr.legend.route + "」" : "") + "。打开的话，这一局里的人会听说过那时候的事；关掉就是全新的一局。")) : null,
       sectionHead("一", "谁在这个世界里", "挑一个或几个。他们照原来的人设落进去，身份跟着世界换，性子还是自己的。"),
       h("div", { "data-wk": "simwhogrid", style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(70px, 1fr))", gap: 10 } }, chars.map(c => { const on = ids.indexOf(c.id) >= 0;
         return h("button", { key: c.id, "data-wk": "simwho", "data-on": on ? "1" : "0", onClick: () => tog(c.id), className: "active:opacity-70", style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "10px 4px 8px", borderRadius: 14, background: on ? "#efe3cd" : "transparent", border: "1px solid " + (on ? P.gold : "transparent") } },
@@ -261,7 +266,7 @@
         h("span", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(14.5), color: P.ink } }, "让模型照这个世界写一套专属界面"),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 3, lineHeight: 1.55 } }, "开局后多花一次调用、多等一会儿；不开就用内置的界面，进了一局以后想要也能再点「生成界面」。")),
         h("span", { style: { width: 42, height: 24, borderRadius: 999, background: wantUI ? P.red : "rgba(43,38,32,.18)", position: "relative", flexShrink: 0, transition: "background .2s" } }, h("span", { style: { position: "absolute", top: 3, left: wantUI ? 21 : 3, width: 18, height: 18, borderRadius: 999, background: "#fff", transition: "left .2s" } }))),
-      mainBtn(busy ? "在铺开这个世界" : "开 局", () => { if (!ids.length) return window.toast && toast("先挑谁在里面"); if (!S(world)) return window.toast && toast("先写这是什么世界"); onStart({ ids, world: S(world), unit, maxTurns: clampTurns(turns), wantUI }); }, !!busy, "simgo", "open", busy),
+      mainBtn(busy ? "在铺开这个世界" : "开 局", () => { if (!ids.length) return window.toast && toast("先挑谁在里面"); if (!S(world)) return window.toast && toast("先写这是什么世界"); onStart({ ids, world: S(world), unit, maxTurns: clampTurns(turns), wantUI, legend: pr.legend && useLegend ? pr.legend : null }); }, !!busy, "simgo", "open", busy),
       busy ? h("div", { style: { marginTop: 8, textAlign: "center", fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog } }, "身份、数值、每个人的心事、三十来张事件牌一起备，要一两分钟") : null);
   }
 
@@ -448,6 +453,7 @@
     patchOne(g.id, x => { const sl = scenesOf(x).map((y, i) => i === idx ? Object.assign({}, y, { chosen: k, roll: roll || null, ok }) : y);
       return { scenes: sl, scene: null, rels: applyRels(x.rels, relD), stats: applyStats(x.stats, statD), items: applyItems(x.items, gain, lose, n),
         threads: (x.threads || []).concat(plant ? [{ text: plant, from: n, done: false }] : []), pending: (x.pending || []).concat(trig ? [{ text: trig, from: n }] : []),
+        choiceHist: (x.choiceHist || []).concat([{ n, who: lead, text: S(c.text), ok: odds ? ok : null }]).slice(-60),
         chosenLog: (x.chosenLog || []).concat([{ who: lead, text: S(c.text) + (odds ? (ok ? "（掷成了）" : "（没成）") : ""), reply: ((ok ? c.reply : c.failReply) || []).map(r => S(r.text)).join(" ").slice(0, 160), plant, trigger: trig }]) }; });
     // 选完弹一行看得见的后果
     const bits = (g.stats || []).map(st => { const d = statD.find(x => x && (x.k === st.k || x.k === st.name)); return d && Number(d.d) ? st.name + " " + (d.d > 0 ? "+" : "") + d.d : ""; }).filter(Boolean)
@@ -659,8 +665,8 @@
       busy === "turn" ? h("div", { style: { marginTop: 6, textAlign: "center", fontFamily: F_BODY, fontSize: fs(11), color: P.fog } }, "整段一次写完，要一两分钟；可以先去别处，回来就有了") : null);
 
     // ── 一张张纸（按钮打开的）──
-    const sheetPage = (title, body) => h("div", { "data-wk": "simsheet", style: { position: "absolute", inset: 0, zIndex: 20, display: "flex", flexDirection: "column", background: P.bg, backgroundImage: grainBg } },
-      h(Head, { zh: title, onBack: () => { setSheet(""); setWhoOpen(""); }, bg: "transparent", ink: P.ink }),
+    const sheetPage = (title, body, right) => h("div", { "data-wk": "simsheet", style: { position: "absolute", inset: 0, zIndex: 20, display: "flex", flexDirection: "column", background: P.bg, backgroundImage: grainBg } },
+      h(Head, { zh: title, onBack: () => { setSheet(""); setWhoOpen(""); }, bg: "transparent", ink: P.ink, right: right || null }),
       h("div", { className: "flex-1 overflow-y-auto px-5 pb-16", style: { paddingTop: 6 } }, body));
     let sheetEl = null;
     if (sheet === "plan") sheetEl = sheetPage("第" + cnNum(turnNow + 1) + unitZh(g) + " · 行事簿", h("div", { "data-wk": "simplan" },
@@ -784,7 +790,11 @@
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: got ? "rgba(246,236,216,.8)" : P.sub, marginTop: 4, lineHeight: 1.6 } }, done || got ? rt.desc : rt.hint),
             pr.total ? h("div", { style: { height: 4, borderRadius: 2, background: got ? "rgba(255,255,255,.15)" : "rgba(43,38,32,.08)", margin: "8px 0 6px", overflow: "hidden" } }, h("div", { style: { width: Math.round(pr.pct * 100) + "%", height: "100%", background: pr.done ? P.red : P.gold } })) : null,
             h("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 } }, pr.conds.map((c, k) => h("span", { key: k, style: { fontFamily: F_BODY, fontSize: fs(11), padding: "2px 8px", borderRadius: 999, background: c.ok ? "rgba(168,67,47,.12)" : got ? "rgba(255,255,255,.08)" : "rgba(43,38,32,.06)", color: c.ok ? P.red : got ? "rgba(246,236,216,.7)" : P.fog } }, (c.ok ? "✓ " : "") + c.zh + (c.now != null && !c.ok ? "（现在 " + c.now + "）" : ""))))); }))); }
+    // 一局的长图回顾（她 2026-12-13 可玩性第八样）：结局页本身就排成一张能存的长图——谁、什么世界、走到哪个结局、关键的几个选择、每个人的结局、年表；右上「存图」走公共那颗
     else if (sheet === "end" && g.end) sheetEl = sheetPage("结局", h("div", { "data-wk": "simend" },
+      h("div", { "data-wk": "simrecaphead", style: { textAlign: "center", padding: "6px 0 2px" } },
+        h("div", { style: { display: "flex", justifyContent: "center", marginBottom: 8 } }, [ME].concat((g.people || []).map(pp => pp.name)).slice(0, 6).map((nmx, i) => h("span", { key: nmx, style: { marginLeft: i ? -8 : 0 } }, h(Face, { src: avatarOf(props, nmx), name: nm(nmx), size: 34, ring: nmx === ME ? P.red : P.gold })))),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, lineHeight: 1.5 } }, S(g.world).slice(0, 60) + " · 共 " + (g.turn || 0) + " " + unitZh(g))),
       h("div", { style: { textAlign: "center", margin: "6px 0 16px" } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.gold, letterSpacing: ".4em" } }, "终 章"), h("div", { style: { fontFamily: SERIF, fontSize: fs(22), color: P.ink, marginTop: 6 } }, g.title || ""),
         g.end.route ? h("div", { "data-wk": "simendroute", style: { display: "inline-block", marginTop: 10, padding: "6px 16px", borderRadius: 999, background: "#2f2923", color: "#f6ecd8", fontFamily: SERIF, fontSize: fs(14), letterSpacing: ".1em" } }, "结局 · " + g.end.route.name + (g.end.route.full ? "" : "（差一点）")) : null),
       g.end.epilogue ? paras(g.end.epilogue, true) : null,
@@ -792,12 +802,17 @@
         (g.end.me ? [{ name: ME, end: g.end.me }] : []).concat(g.end.endings || []).map((e, i) => h("div", { key: i, "data-wk": "simending", style: { display: "flex", gap: 12, padding: 12, borderRadius: 16, background: P.paper, border: "1px solid " + P.line } },
           h(Face, { src: avatarOf(props, S(e.name)), name: nm(S(e.name)), size: 40, ring: e.name === ME ? P.red : P.gold }),
           h("div", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, nm(S(e.name))), h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.sub, lineHeight: 1.8, marginTop: 3 } }, S(e.end)))))),
+      (g.choiceHist || []).length ? h("div", { "data-wk": "simkeychoices", style: { marginTop: 20 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(16), color: P.ink, marginBottom: 8, letterSpacing: ".1em" } }, "你的选择"),
+        g.choiceHist.slice(-12).map((c, i) => h("div", { key: i, style: { display: "flex", gap: 8, fontFamily: F_BODY, fontSize: fs(12.5), lineHeight: 1.65, color: P.sub, marginBottom: 2 } },
+          h("span", { style: { color: P.gold, flexShrink: 0, minWidth: 44 } }, "第" + cnNum(c.n) + unitZh(g)), h("span", null, (c.who ? "对" + c.who + "：" : "") + "「" + c.text + "」" + (c.ok === true ? " 成了" : c.ok === false ? " 没成" : ""))))) : null,
       (g.end.chronicle || []).length ? h("div", { "data-wk": "simchron", style: { marginTop: 20 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(16), color: P.ink, marginBottom: 10, letterSpacing: ".1em" } }, "年 表"),
         h("div", { style: { borderLeft: "1.5px solid " + P.gold, marginLeft: 6, paddingLeft: 16 } }, g.end.chronicle.map((c, i) => h("div", { key: i, style: { position: "relative", paddingBottom: 12 } },
           h("span", { style: { position: "absolute", left: -22, top: 6, width: 9, height: 9, borderRadius: "50%", background: P.red, boxShadow: "0 0 0 3px " + P.bg } }),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.gold } }, S(c.when)), h("div", { style: { fontFamily: SERIF, fontSize: fs(13.5), color: P.ink, lineHeight: 1.7 } }, S(c.line)))))) : null,
+      h("button", { "data-wk": "simreplay", onClick: () => props.onReplay && props.onReplay(g), style: { display: "block", width: "100%", marginTop: 26, padding: "12px 0", borderRadius: 14, border: "1.5px dashed " + P.gold, fontFamily: SERIF, fontSize: fs(15), color: "#8a6a34", background: "rgba(251,247,238,.6)" } }, "同一个世界，再开一局"),
       (g.snaps || []).length ? h("button", { "data-wk": "simtosaves", onClick: () => setSheet("saves"), style: { display: "block", margin: "24px auto 0", fontFamily: SERIF, fontSize: fs(14), color: P.red } }, "不满意这个结局？读档回去重走 →") : null,
-      h("button", { "data-wk": "simdel", onClick: del, style: { display: "block", margin: "18px auto 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "删掉这一局")));
+      h("button", { "data-wk": "simdel", onClick: del, style: { display: "block", margin: "18px auto 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, "删掉这一局")),
+      typeof PhoneShotBtn === "function" ? h(PhoneShotBtn, { color: P.ink, name: (g.title || "模拟器") + "·结局" }) : null);
 
     return h("div", { "data-wk": "simpage", "data-part": "game", className: "h-full flex flex-col", style: { position: "relative", background: "linear-gradient(180deg,#f7e8e8,#efe2d6)", color: P.ink } }, STYLE_TAG,
       uiOn ? h("div", { style: { position: "absolute", inset: 0 } },
@@ -813,14 +828,16 @@
   }
 
   function Sim(props) {
-    const [list, setList] = useState(load), [openId, setOpenId] = useState(""), [view, setView] = useState("shelf"), [busy, setBusy] = useState(false);
+    const [list, setList] = useState(load), [openId, setOpenId] = useState(""), [view, setView] = useState("shelf"), [busy, setBusy] = useState(false), [preset, setPreset] = useState(null);
+    // 同一个世界再开一局（她 2026-12-13 可玩性第九样）：世界那句、人照旧填好（都能改），上一局怎么收的当成这个世界流传的旧事
+    const replay = g => { setPreset({ world: g.world, ids: g.charIds || [], unit: g.unit, maxTurns: g.maxTurns, legend: { title: g.title || "", route: g.end && g.end.route ? g.end.route.name : "", epilogue: S(g.end && g.end.epilogue).slice(0, 300), me: S(g.end && g.end.me).slice(0, 120), endings: ((g.end && g.end.endings) || []).map(e => S(e.name) + "：" + S(e.end)).join("；").slice(0, 300) } }); setOpenId(""); setView("new"); };
     useEffect(() => { const f = () => setList(load()); window.addEventListener("sim-changed", f); return () => window.removeEventListener("sim-changed", f); }, []);
     const chars = (props.characters || []).filter(c => c && !c.npc);
     const userName = props.userName || "我";
     const back = () => { if (view !== "shelf") { setView("shelf"); setOpenId(""); } else props.onBack && props.onBack(); };
     const start = async cfg => {
       if (busy) return; setBusy(true);
-      const g0 = { id: uid(), ts: Date.now(), world: cfg.world, unit: cfg.unit, maxTurns: cfg.maxTurns, charIds: cfg.ids, turn: 0, segs: [], used: [], wantUI: !!cfg.wantUI };
+      const g0 = { id: uid(), ts: Date.now(), world: cfg.world, unit: cfg.unit, maxTurns: cfg.maxTurns, charIds: cfg.ids, turn: 0, segs: [], used: [], wantUI: !!cfg.wantUI, legend: cfg.legend || null };
       try {
         const d = await props.gen("open", g0, ctx => openInstruction(g0, ctx), SCHEMA_OPEN);
         if (!d || !Array.isArray(d.people)) throw new Error("这个世界没搭起来，再点一次试试");
@@ -836,9 +853,9 @@
       finally { setBusy(false); }
     };
     const g = openId ? list.find(x => x.id === openId) : null;
-    if (view === "game" && g) return h(Game, { key: g.id, g, props, userName, onBack: back });
+    if (view === "game" && g) return h(Game, { key: g.id, g, props: Object.assign({}, props, { onReplay: replay }), userName, onBack: back });
     if (view === "new") return h("div", { "data-wk": "simpage", "data-part": "new", className: "h-full flex flex-col", style: pageStyle }, STYLE_TAG,
-      h(Head, { zh: "新开一局", onBack: back, bg: "transparent", ink: P.ink }), h(NewGame, { chars, onStart: start, busy, props }));
+      h(Head, { zh: preset ? "同一个世界，再开一局" : "新开一局", onBack: () => { setPreset(null); back(); }, bg: "transparent", ink: P.ink }), h(NewGame, { key: preset ? "re" : "new", chars, onStart: start, busy, props, preset }));
     return h("div", { "data-wk": "simpage", "data-part": "shelf", className: "h-full flex flex-col", style: pageStyle }, STYLE_TAG,
       h(Head, { zh: "", onBack: back, bg: "transparent", ink: P.ink }),
       h("div", { className: "flex-1 overflow-y-auto px-5 pb-16" },
@@ -846,7 +863,7 @@
           h("div", { style: { fontFamily: SERIF, fontSize: fs(26), color: P.ink, letterSpacing: ".32em", marginLeft: ".32em" } }, "模拟器"),
           h("div", { style: { width: 36, height: 2, background: P.red, margin: "10px auto" } }),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P.sub, lineHeight: 1.75 } }, "挑几个人、写一个世界，日子一段一段往前过。", h("br"), "他们各有想要的东西，你不在的时候也照样动。")),
-        h("button", { "data-wk": "simnew", onClick: () => setView("new"), className: "w-full active:opacity-80", style: { display: "flex", alignItems: "center", gap: 14, marginTop: 18, padding: "16px 16px", borderRadius: 18, border: "1.5px dashed " + P.gold, background: "rgba(251,247,238,.6)", textAlign: "left" } },
+        h("button", { "data-wk": "simnew", onClick: () => { setPreset(null); setView("new"); }, className: "w-full active:opacity-80", style: { display: "flex", alignItems: "center", gap: 14, marginTop: 18, padding: "16px 16px", borderRadius: 18, border: "1.5px dashed " + P.gold, background: "rgba(251,247,238,.6)", textAlign: "left" } },
           h("span", { style: { width: 44, height: 44, borderRadius: "50%", background: P.ink, color: "#f5eddc", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: SERIF, fontSize: fs(24), flexShrink: 0 } }, "＋"),
           h("span", null, h("div", { style: { fontFamily: SERIF, fontSize: fs(16), color: P.ink } }, "新开一局"), h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, marginTop: 3 } }, "修仙、宫斗、末世、开店……你来定"))),
         achList().length ? h("div", { "data-wk": "simachieve", style: { marginTop: 22 } },

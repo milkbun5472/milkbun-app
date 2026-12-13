@@ -119,3 +119,12 @@ console.log("sim secrets ok");
   assert.ok(/危机到期了/.test(K.turnInstruction({ world: "x", unit: "年", maxTurns: 9, turn: 3, crisis: { title: "大水", fail: "城没了", due: 3, done: false } }, { events: [] }, { userName: "小U" })));
 }
 console.log("sim 4in1 ok");
+// 长图回顾、同一个世界再开一局（她 2026-12-13 可玩性第八、九样）
+{
+  const s = src("js/sim.js");
+  assert.ok(/choiceHist: \(x\.choiceHist \|\| \[\]\)\.concat/.test(s) && /"data-wk": "simkeychoices"/.test(s) && /h\(PhoneShotBtn, \{ color: P\.ink, name: \(g\.title \|\| "模拟器"\) \+ "·结局" \}\)/.test(s), "结局页排成长图、带关键选择、右上存图");
+  assert.ok(/const replay = g =>/.test(s) && /"data-wk": "simreplay"/.test(s) && /"data-wk": "simlegend"/.test(s), "同一个世界再开一局，可选上一局当传说");
+  const oi = K.openInstruction({ world: "修仙", legend: { title: "青崖山", route: "剑道大成", epilogue: "山还在", endings: "" } }, { userName: "小U", castNames: ["甲"] });
+  assert.ok(/流传的旧事[\s\S]*青崖山[\s\S]*剑道大成/.test(oi) && /别把这一局写成那一局的重复/.test(oi));
+}
+console.log("sim last ok");
