@@ -2227,12 +2227,13 @@ function ChatJumpArrows({ scroller, onTop, t }) {
     const el = scroller && scroller.current; if (!el) return;
     const upd = () => { const ch = el.clientHeight || 1, fromBottom = el.scrollHeight - el.scrollTop - ch;
       const down = fromBottom > ch * 1.2, up = down && el.scrollTop > ch * 0.5;
-      setSt(o => o.down === down && o.up === up && o.r ? o : { down, up, r: el.getBoundingClientRect() }); };
+      const r = el.getBoundingClientRect(); setSt(o => o.down === down && o.up === up && o.r && Math.abs(o.r.bottom - r.bottom) < 2 && Math.abs(o.r.right - r.right) < 2 ? o : { down, up, r }); };
     const onScroll = () => { upd(); wake(); };
     upd(); wake(); el.addEventListener("scroll", onScroll, { passive: true }); window.addEventListener("resize", upd);
     return () => { el.removeEventListener("scroll", onScroll); window.removeEventListener("resize", upd); };
   }, [scroller && scroller.current]);
   if (!st.down || !st.r) return null;
+  // 贴着聊天区的底往上排（她 2026-12-13「群聊上下滑按钮太上了」：原来按「底往上 180」定顶，字号一放大四颗就顶出去压到顶栏；聊天区大小变了也不跟着重量）
   // 挂点名必须是写死的字面量，所以按【转交】那一支写：组件里原样放上去，名字由调用点给字面量
   //   （施工规则 theme-hooks：拼不进变量，调用点那一半靠挂点名必须写成字面量来守）
   const btn = ({ wk, label, d, onClick }) => h("button", { "data-wk": wk || undefined, "aria-label": label, onClick, className: "active:opacity-70",
@@ -2253,7 +2254,7 @@ function ChatJumpArrows({ scroller, onTop, t }) {
     el.scrollTo({ top: el.scrollTop + target, behavior: "smooth" });
   };
   return h("div", { "data-wk": "chatjump", "data-on": awake ? "1" : "0", onPointerDown: hold, onPointerUp: wake, onPointerCancel: wake,
-    style: { opacity: awake ? 1 : 0, pointerEvents: awake ? "auto" : "none", transition: "opacity .35s ease", position: "fixed", right: Math.max(10, window.innerWidth - st.r.right + 12), top: st.r.bottom - (st.up ? 180 : 136), zIndex: 30, display: "flex", flexDirection: "column", gap: 8 } },
+    style: { opacity: awake ? 1 : 0, pointerEvents: awake ? "auto" : "none", transition: "opacity .35s ease", position: "fixed", right: Math.max(10, window.innerWidth - st.r.right + 12), bottom: Math.max(12, window.innerHeight - st.r.bottom + 12), zIndex: 30, display: "flex", flexDirection: "column", gap: 8 } },
     st.up ? btn({ wk: "chatjumptop", label: "跳到最早", d: "M6 13l6-6 6 6M6 18l6-6 6 6", onClick: () => { onTop && onTop(); requestAnimationFrame(() => requestAnimationFrame(() => go(0))); } }) : null,
     btn({ wk: "chatjumpprev", label: "上一条", d: "M6 15l6-6 6 6", onClick: () => step(-1) }),
     btn({ wk: "chatjumpnext", label: "下一条", d: "M6 9l6 6 6-6", onClick: () => step(1) }),
