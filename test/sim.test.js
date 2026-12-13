@@ -137,3 +137,4 @@ console.log("sim last ok");
 }
 console.log("sim del+narrate ok");
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/if\(typing\(\)\)\{held=d;return\}/.test(s) || !/'resize',function\(e\)\{if\(typing\(\)\)e\.stopImmediatePropagation/.test(s)) throw new Error("生成界面输入时不该重画"); console.log("sim typing hold ok"); }
+{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/"data-part": "scene", onClick: \(\) => openScene\(\)/.test(s)) throw new Error("专属界面要能回到对话"); console.log("sim gen scene btn ok"); }
