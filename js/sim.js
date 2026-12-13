@@ -477,15 +477,16 @@
     const next = () => { if (i < lines.length) setI(i + 1); else if (chosen && ri < reply.length - 1) setRi(ri + 1); };
     const atChoices = i >= lines.length && !chosen;
     const ended = chosen && ri >= reply.length - 1;
-    return h("div", { "data-wk": "simscene", style: { position: "absolute", inset: 0, zIndex: 30, background: "#1d1a17", display: "flex", flexDirection: "column" } },
-      h("div", { style: { position: "relative", flex: 1, overflow: "hidden" } },
+    // 背景和立绘按整屏固定，对话框浮在底下（她 2026-12-13「这个图片会跟着气泡动」：原来立绘按对话框上面剩的空间算高，一句话长了立绘就缩、就挪）
+    return h("div", { "data-wk": "simscene", style: { position: "absolute", inset: 0, zIndex: 30, background: "#1d1a17", overflow: "hidden" } },
+      h("div", { style: { position: "absolute", inset: 0, overflow: "hidden" } },
         h(SceneImg, { k: g.sceneImg }),
         !g.sceneImg ? h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg,#e9d7cf,#c9b3a8 55%,#8e776c)" } }) : null,
         h("div", { style: { position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,.25), transparent 30%, transparent 55%, rgba(0,0,0,.55))" } }),
         h("div", { style: { position: "absolute", left: 14, top: "calc(env(safe-area-inset-top) + 12px)", padding: "5px 12px", borderRadius: 999, background: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: fs(12), color: P.ink } }, "第" + cnNum((g.turn || 0) || 1) + unitZh(g) + (S(sc.place) ? " · " + S(sc.place) : "") + (all.length > 1 ? " · 第 " + (si + 1) + "/" + all.length + " 场" : "")),
         h("button", { "data-wk": "simsceneclose", onClick: onClose, style: { position: "absolute", right: 14, top: "calc(env(safe-area-inset-top) + 10px)", width: 34, height: 34, borderRadius: 999, background: "rgba(255,255,255,.85)", color: P.ink, fontSize: fs(16) } }, "×"),
-        lead && portraitOf(props, lead) ? h("img", { src: portraitOf(props, lead), alt: "", style: { position: "absolute", left: "50%", bottom: 0, transform: "translateX(-50%)", height: "78%", maxWidth: "92%", objectFit: "cover", objectPosition: "top", borderRadius: "18px 18px 0 0", maskImage: "linear-gradient(180deg,#000 75%,transparent)", WebkitMaskImage: "linear-gradient(180deg,#000 75%,transparent)", filter: narr ? "brightness(.8)" : "none", transition: "filter .3s" } }) : null),
-      h("div", { style: { padding: "0 14px calc(env(safe-area-inset-bottom) + 16px)", marginTop: -70, position: "relative" } },
+        lead && portraitOf(props, lead) ? h("img", { src: portraitOf(props, lead), alt: "", style: { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom) + 120px)", height: "64vh", maxWidth: "92%", objectFit: "cover", objectPosition: "top", borderRadius: "18px 18px 0 0", maskImage: "linear-gradient(180deg,#000 75%,transparent)", WebkitMaskImage: "linear-gradient(180deg,#000 75%,transparent)", filter: narr ? "brightness(.8)" : "none", transition: "filter .3s" } }) : null),
+      h("div", { "data-wk": "simscenebox", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "0 14px calc(env(safe-area-inset-bottom) + 16px)", maxHeight: "70%", overflowY: "auto" } },
         cur ? h("div", { "data-wk": "simsceneline", onClick: next, style: { position: "relative", padding: narr ? "14px 16px" : "22px 16px 14px", borderRadius: 18, background: "rgba(255,252,248,.96)", boxShadow: "0 10px 30px -12px rgba(0,0,0,.5)", minHeight: 84 } },
           !narr ? h("span", { style: { position: "absolute", left: 14, top: -13, padding: "3px 12px", borderRadius: 999, background: who === userName ? P.red : "#7f6f9d", color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, who) : null,
           h("div", { style: { fontFamily: SERIF, fontSize: fs(15), lineHeight: 1.75, color: narr ? P.sub : P.ink, fontStyle: narr ? "italic" : "normal" } }, S(cur.text)),
