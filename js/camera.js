@@ -6,6 +6,18 @@
 (function () {
   const h = React.createElement, useState = React.useState, useRef = React.useRef, useEffect = React.useEffect;
   let camGenJob = null;   // 正在画的那一张（页外，离开相机再回来还认得）
+  // 其余几样也挂在页外（她 2026-12-13「你全部管一下呢」）：帮写画面、配衣服、生抠图。在跑的标记和结果都存在 CAM_JOBS，
+  //   离开相机再回来还显示在写／在配／在抠，结果回来了就接上（页面已经不在时先存着，下次打开相机再交给它）
+  const CAM_JOBS = {};
+  const camJobTick = name => { try { window.dispatchEvent(new CustomEvent("camjob", { detail: name })); } catch (e) {} };
+  const camJobRun = (name, meta, fn) => { const j = { meta, done: false, used: false }; CAM_JOBS[name] = j; camJobTick(name);
+    j.p = Promise.resolve().then(fn).then(v => { j.v = v; }, e => { j.err = String(e && e.message || e); }).then(() => { j.done = true; camJobTick(name); }); return j; };
+  function useCamJob(name, onDone) {
+    const [, bump] = useState(0), ref = useRef(onDone); ref.current = onDone;
+    const take = () => { const j = CAM_JOBS[name]; if (j && j.done && !j.used) { j.used = true; delete CAM_JOBS[name]; ref.current(j); } };
+    useEffect(() => { const on = e => { if (e.detail === name) { bump(n => n + 1); take(); } }; window.addEventListener("camjob", on); take(); return () => window.removeEventListener("camjob", on); }, [name]);
+    const j = CAM_JOBS[name]; return j && !j.done ? j : null;
+  }
   const FS = n => "calc(" + n + "px * var(--app-fs, 1))";
   const FILTERS = [
     { id: "none", zh: "原图", css: "" },
@@ -425,7 +437,6 @@
     const [genFrame, setGenFrame] = useState("");
     const [cutFrame, setCutFrame] = useState("full");
     const [fitPick, setFitPick] = useState({});      // {人id: [挑的那几件的名字]}
-    const [fitBusy, setFitBusy] = useState("");
     // 给TA看（她 2026-11-26 挑的前三个好玩的）：拍完挑一个人看这张——TA 说一句、在相纸白边上写一行；还能发进TA的聊天
     const [look, setLook] = useState(null);       // {pid, busy, say, caption}
     // 直接发（她 2026-12-12「相机拍的照片能不能直接发到聊天」）：开着时点头像就把这张原样发进 TA 的聊天，不先给 TA 看、不花调用
@@ -449,15 +460,14 @@
     const [genBusy, setGenBusy] = useState(false);
     const [genMulti, setGenMulti] = useState(true);
     // 「让 AI 先写一版」：她写一句，模型扩成一份分镜填回框里；写的时候那颗按钮转圈（她 2026-11-26）
-    const [writing, setWriting] = useState("");
+    const writeJob = useCamJob("write", j => { if (j.err) { props.toast && props.toast("没写成：" + j.err.slice(0, 80)); return; } if (j.meta.cut) setCutPose(j.v); else setGenScene(j.v); });
+    const writing = writeJob ? (writeJob.meta.cut ? "cut" : "gen") : "";
     const writeShot = async (cut) => {
       if (writing || !props.onWriteShot) return;
       const ids = cut ? [cutFor] : genIds;
       if (!ids.length) { props.toast && props.toast("先挑画面里有谁"); return; }
-      setWriting(cut ? "cut" : "gen");
-      try { const t = await props.onWriteShot(ids, cut ? cutPose : genScene, genWho, !!cut); if (cut) setCutPose(t); else setGenScene(t); }
-      catch (e) { props.toast && props.toast("没写成：" + String(e && e.message || e).slice(0, 80)); }
-      finally { setWriting(""); }
+      const a = cut ? cutPose : genScene, w = genWho;
+      camJobRun("write", { cut: !!cut }, () => props.onWriteShot(ids, a, w, !!cut));
     };   // 首页点的是「单人写真」还是「多人合照」
     // 这一趟拍的、画的都排进胶卷：拼贴那边直接从这里挑（存进图库，拼贴读图走 imgKey）
     const [roll, setRoll] = useState([]);
@@ -467,7 +477,7 @@
     const [pTab, setPTab] = useState("avatar");   // 加人面板里两格：头像贴纸 / 抠出来的人（底栏不再多塞一颗，挤不下）
     const [cutFor, setCutFor] = useState(() => (chars[0] && chars[0].id) || "me");
     const [cutPose, setCutPose] = useState("");
-    const [cutBusy, setCutBusy] = useState("");
+    const [cutBusy0, setCutBusy] = useState("");
     const [cutRev, setCutRev] = useState(0);
     const [cutUrls, setCutUrls] = useState({});
     const cutFileRef = useRef(null);
@@ -487,19 +497,21 @@
     const fitText = id => { const sets = closetOf(id), names = fitPick[id] || []; return names.map(n => { const x = sets.find(y => y.name === n); return x ? x.name + (x.note ? "（" + x.note + "）" : "") : n; }).join("、"); };
     const fitsFor = ids => { const o = {}; ids.forEach(id => { const t = fitText(id); if (t) o[id] = t; }); return o; };
     const togFit = (id, n) => setFitPick(m => { const l = m[id] || []; return Object.assign({}, m, { [id]: l.indexOf(n) >= 0 ? l.filter(x => x !== n) : l.concat([n]) }); });
+    const fitJob = useCamJob("fit", j => { if (j.err) { props.toast && props.toast("没配成：" + j.err.slice(0, 80)); return; } if (j.v && j.v.name) setFitPick(m => Object.assign({}, m, { [j.meta.id]: [j.v.name] })); });
+    const fitBusy = fitJob ? fitJob.meta.id : "";
     const genFit = async (id, hint) => {
-      if (fitBusy || !props.onGenFit) return; setFitBusy(id);
-      try { const x = await props.onGenFit(id, hint); setFitPick(m => Object.assign({}, m, { [id]: [x.name] })); }
-      catch (e) { props.toast && props.toast("没配成：" + String(e && e.message || e).slice(0, 80)); } finally { setFitBusy(""); }
+      if (fitBusy || !props.onGenFit) return;
+      camJobRun("fit", { id }, () => props.onGenFit(id, hint));
     };
     const outfitFor = (id, hint, dark) => { const p = people.find(x => x.id === id); if (!p || id === "me") return null;
       return h(OutfitPick, { key: "fit" + id, name: p.name, sets: closetOf(id), picked: fitPick[id] || [], onToggle: n => togFit(id, n), onClear: () => setFitPick(m => Object.assign({}, m, { [id]: [] })), onGen: props.onGenFit ? () => genFit(id, hint) : null, busy: fitBusy === id, dark }); };
+    // 生抠图在页外跑：抠好的那张先存进他的抠图库（cutSave 只写图库），回到相机再贴上
+    const cutJob = useCamJob("cut", j => { if (j.err) { props.toast && props.toast("没抠成：" + j.err.slice(0, 80)); return; } if (j.v) { setCutRev(n => n + 1); addCut(j.meta.pid, j.v); } });
+    const cutBusy = cutJob ? "gen" : cutBusy0;
     const genCut = async () => {
-      if (cutBusy || !props.onGenCutout) return;
-      setCutBusy("gen");
-      try { const raw = await props.onGenCutout(cutFor, cutPose, { frame: cutFrame, fits: fitsFor([cutFor]) }); const png = await keyGreen(raw); const k = await cutSave(cutFor, png, "gen"); setCutRev(n => n + 1); addCut(cutFor, k); }
-      catch (e) { props.toast && props.toast("没抠成：" + String(e && e.message || e).slice(0, 80)); }
-      finally { setCutBusy(""); }
+      if (cutBusy || cutJob || !props.onGenCutout) return;
+      const pid = cutFor, pose = cutPose, opt = { frame: cutFrame, fits: fitsFor([cutFor]) };
+      camJobRun("cut", { pid }, async () => { const raw = await props.onGenCutout(pid, pose, opt); const png = await keyGreen(raw); return await cutSave(pid, png, "gen"); });
     };
     const pickCut = async e => {
       const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f || cutBusy) return;
