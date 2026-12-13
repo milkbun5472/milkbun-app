@@ -20707,7 +20707,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const camClosetOf = (id, leadId) => { try { const box = id === "me" ? myBoxOf(camMe() || leadId) : ((carryRef.current || {})[id] || {}).outfit;
     return (typeof closetGroups === "function" ? closetGroups(box) : []).flatMap(g => (g.sets || []).map(x => String(x.name || "").trim() + (x.note ? "：" + String(x.note).replace(/\s+/g, " ").trim().slice(0, 40) : ""))).filter(Boolean).slice(0, 30); } catch (e) { return []; } };
   const camWearOf = d => (Array.isArray(d && d.wear) ? d.wear : []).map(x => ({ who: camT(x && x.who), outfit: camT(x && x.outfit) })).filter(x => x.who && x.outfit);
-  const camApplyWear = (cast, wear) => cast.map(x => { const w = (wear || []).find(y => y.who && x.name && (y.who.indexOf(x.name) >= 0 || x.name.indexOf(y.who) >= 0));
+  // 她那份造型认不出来（她 2026-12-13「约拍选了自己和角色 不写我的造型」）：策划写的是她在这个角色那儿的面具名，画面里她用的是相机面具/主面具名，
+  //   名字对不上就套不上。她那一格再兜一次：认「她」、认她的各个名字，都不行就拿不属于桌上任何别人的那一套。
+  const camHit = (who, name) => !!(who && name && (who.indexOf(name) >= 0 || name.indexOf(who) >= 0));
+  const camApplyWear = (cast, wear) => cast.map(x => { let w = (wear || []).find(y => camHit(y.who, x.name));
+    if (!w && x && x.id === "me") {
+      const herNames = [x.name, "她", (camP() || {}).name].concat((characters || []).map(c => (profileFor(c.id) || {}).name)).filter(Boolean);
+      w = (wear || []).find(y => herNames.some(n => camHit(y.who, n)) && !cast.some(o => o !== x && camHit(y.who, o.name)))
+        || (wear || []).find(y => y.who && !cast.some(o => o !== x && camHit(y.who, o.name)) && !(characters || []).some(c => camHit(y.who, c.name)));
+    }
     return w ? { ...x, outfit: w.outfit, photoOutfit: w.outfit, closet: "" } : x; });
   const TRIP_KIND = { self: "自拍", other: "别人帮忙拍的", group: "大家一起的合照" };
   const tripCard = async (trip, idx, styles) => {
@@ -21036,7 +21044,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "代言什么，照" + (many ? "你们各自" : "你") + "的气质、所在的世界和平时的样子来定：什么品牌会找上" + (many ? "你们" : "你") + "。")
         + "brand 品牌名；product 这一季主推的产品（具体到一样东西）；cat 品类（几个字）；title 这一季广告的主题名；"
         + "shots 是这一季要拍的几张广告大片，每张 idea 一句：这张拍什么、什么感觉，几张之间各不一样；"
-        + "looks 是代言造型，每个代言人一套（who 名字，look 一两句：款式、颜色、材质、配饰），照品牌的调性和各人自己的风格来定，整季广告都穿这套。" + (many ? "\n" + tripCastLines(ids, !!meIn, uName) : ""),
+        + "looks 是代言造型，每个代言人一套（who 名字，look 一两句：款式、颜色、材质、配饰），照品牌的调性和各人自己的风格来定，整季广告都穿这套。" + (meIn ? uName + " 也是代言人，她也要一套，who 写「" + uName + "」。" : "") + (many ? "\n" + tripCastLines(ids, !!meIn, uName) : ""),
       schemaHint: "{\"brand\":\"品牌\",\"product\":\"产品\",\"cat\":\"品类\",\"title\":\"主题名\",\"shots\":[{\"idea\":\"这张拍什么\"}],\"looks\":[{\"who\":\"名字\",\"look\":\"代言造型\"}]}",
       plan: true, logFrom: "相机·代言策划"
     });
@@ -21109,7 +21117,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       instruction: (many ? who.join("、") + " 要一起走一场时装周的秀。" : "你要走一场时装周的秀。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "哪一家、什么风格的秀，照" + (many ? "你们各自" : "你") + "的气质、所在的世界和平时的样子来定。")
         + "house 品牌或设计师名；season 哪一季（几个字）；city 在哪座城；title 这场秀的名字；theme 这场秀的主题，一两句；"
-        + "looks 是秀上的造型，每个走秀的人一套（who 名字，look 一两句：款式、颜色、材质、配饰），照这场秀的主题和各人自己的样子来定。" + (many ? "\n" + tripCastLines(ids, !!meIn, uName) : ""),
+        + "looks 是秀上的造型，每个走秀的人一套（who 名字，look 一两句：款式、颜色、材质、配饰），照这场秀的主题和各人自己的样子来定。" + (meIn ? uName + " 也走秀，她也要一套，who 写「" + uName + "」。" : "") + (many ? "\n" + tripCastLines(ids, !!meIn, uName) : ""),
       schemaHint: "{\"house\":\"品牌\",\"season\":\"哪一季\",\"city\":\"城市\",\"title\":\"秀名\",\"theme\":\"主题\",\"looks\":[{\"who\":\"名字\",\"look\":\"上台造型\"}]}",
       plan: true, logFrom: "相机·时装周策划"
     });
@@ -21403,7 +21411,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       instruction: (many ? who.join("、") + " 要去一场舞会。" : "你要去一场舞会。") + (meIn ? uName + " 是" + (many ? "其中一个人" : "你") + "的舞伴，一起去。" : uName + " 没去。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "什么样的舞会，照" + (many ? "你们" : "你") + "所在的世界、年代和最近的日子来想。")
         + "ball 这场舞会（在哪、什么主题、什么时候，一句）；title 这一晚的名字；dance 今晚主要跳的舞（华尔兹、探戈、狐步……或者那个世界里的舞）；"
-        + "looks 是今晚的礼服，跟这场舞会的主题对得上（who 名字，look 一两句：款式、颜色、材质、配饰）" + (meIn ? "，" + uName + " 也要一套" : "") + "。" + (many ? "\n" + tripCastLines(ids, !!meIn, uName) : ""),
+        + "looks 是今晚的礼服，跟这场舞会的主题对得上（who 名字，look 一两句：款式、颜色、材质、配饰）" + (meIn ? "，" + uName + " 也要一套，who 写「" + uName + "」" : "") + "。" + (many ? "\n" + tripCastLines(ids, !!meIn, uName) : ""),
       schemaHint: "{\"ball\":\"舞会\",\"title\":\"名字\",\"dance\":\"舞种\",\"looks\":[{\"who\":\"名字\",\"look\":\"礼服\"}]}",
       plan: true, logFrom: "相机·舞会策划"
     });
@@ -21485,7 +21493,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const d = await runProbe(r, ctxFor(c), { loreFromTask: true,
       instruction: (many ? who.join("、") + " 一起" : "你") + S.go + "。" + (meIn ? uName + " 跟着一起。" : uName + " 没去。")
         + (camT(brief) ? "她想看的是：「" + camT(brief) + "」。" : "照" + (many ? "你们" : "你") + "的性子、所在的世界和最近的日子来想。")
-        + "title 这一趟的名字；" + S.plan + (S.plan.indexOf("looks") >= 0 ? "（looks：who 名字，look 一两句：款式、颜色、材质、配饰" + (meIn && kind === "award" ? "，" + uName + " 陪着走红毯，也要一套" : "") + "）" : "") + (many ? "\n" + tripCastLines(ids, !!meIn, uName) : ""),
+        + "title 这一趟的名字；" + S.plan + (S.plan.indexOf("looks") >= 0 ? "（looks：who 名字，look 一两句：款式、颜色、材质、配饰" + (meIn ? (kind === "award" ? "，" + uName + " 陪着走红毯，也要一套" : "，" + uName + " 也一起，她也要一套，who 写「" + uName + "」") : "") + "）" : "") + (many ? "\n" + tripCastLines(ids, !!meIn, uName) : ""),
       schemaHint: "{\"title\":\"名字\",\"place\":\"一句\",\"sub\":\"一句\",\"list\":[\"一项\"],\"looks\":[{\"who\":\"名字\",\"look\":\"造型\"}]}",
       plan: true, logFrom: "相机·" + S.zh + "策划"
     });
