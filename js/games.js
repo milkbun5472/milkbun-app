@@ -2950,11 +2950,28 @@
         const suggestions = (nightAI && nightAI.wolfVotes || []).filter(function (v) { return v && v.name; });
         pick = { title: suggestions.length ? "🐺 狼队秘密会议" : "选今晚要刀的人", sub: suggestions.length ? "队友先报刀口和理由，最后由你拍板" : "只剩你决定今晚刀口", body: h("div", null,
         suggestions.length ? h("div", { "data-wk": "block", style: { marginBottom: 12, display: "flex", flexDirection: "column", gap: 6 } }, suggestions.map(function (v, i) { return h("div", { key: i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.55, color: t.sub, background: t.bg2, border: "1px solid " + t.line, borderRadius: 10, padding: "8px 10px" } }, h("b", { style: { color: t.ink } }, v.name + "："), "我想刀 " + (v.target || "空刀") + "。" + (v.privateReason || "")); })) : null,
-        (alive.some(function (p) { return !p.isUser && isWolfRole(p.role); }) ? h("div", { "data-wk": "wolfchat", style: { marginBottom: 12 } },
-          h("div", { style: { display: "flex", flexDirection: "column", gap: 4, maxHeight: 180, overflowY: "auto", marginBottom: 6 } }, wolfTalkRef.current.filter(function (x) { return x.n === nightNoRef.current; }).map(function (x, i) { return h("div", { key: i, style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.ink } }, h("b", null, x.who), "：", x.text); }), wolfChatBusy ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "队友在想…") : null),
-          h("div", { style: { display: "flex", gap: 6 } },
-            h("input", { "data-wk": "wolfchatinput", value: wolfDraft, onChange: function (e) { setWolfDraft(e.target.value); }, onKeyDown: function (e) { if (e.key === "Enter") sendWolfChat(); }, placeholder: "跟狼队友说…", style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line, borderRadius: 10, padding: "7px 10px" } }),
-            h("button", { "data-wk": "wolfchatsend", onClick: sendWolfChat, disabled: wolfChatBusy || !wolfDraft.trim(), className: "active:opacity-80", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#f3efe6", background: t.ink, borderRadius: 10, padding: "7px 12px", opacity: wolfChatBusy || !wolfDraft.trim() ? 0.5 : 1 } }, "发送"))) : null),
+        (alive.some(function (p) { return !p.isUser && isWolfRole(p.role); }) ? (function () {
+          const myName = (me && me.name) || "";
+          const rows = wolfTalkRef.current.filter(function (x) { return x.n === nightNoRef.current; });
+          const can = !wolfChatBusy && !!wolfDraft.trim();
+          return h("div", { "data-wk": "wolfchat", style: { marginBottom: 12, background: "linear-gradient(180deg, #2a2326 0%, #1f1a1d 100%)", border: "1px solid rgba(192,85,63,.35)", borderRadius: 14, padding: "10px 10px 8px", boxShadow: "inset 0 1px 0 rgba(255,255,255,.04)" } },
+            h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, padding: "0 2px" } },
+              h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", fontWeight: 700, color: "#e9b3a6", letterSpacing: ".08em" } }, "狼队夜聊"),
+              h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "rgba(233,220,214,.45)" } }, "只有狼队听得到")),
+            h("div", { "data-wk": "wolfchatlog", ref: function (el) { if (el) el.scrollTop = el.scrollHeight; }, style: { display: "flex", flexDirection: "column", gap: 7, maxHeight: 200, overflowY: "auto", padding: "2px 2px 8px" } },
+              rows.length ? null : h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "rgba(233,220,214,.4)", padding: "8px 0" } }, "先跟队友对一对今晚刀谁"),
+              rows.map(function (x, i) {
+                const mine = x.who === myName, sys = x.who === "（系统）";
+                if (sys) return h("div", { key: i, style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(233,220,214,.45)" } }, x.text);
+                return h("div", { key: i, style: { display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start" } },
+                  mine ? null : h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#d98c79", margin: "0 0 2px 4px" } }, x.who),
+                  h("div", { style: { maxWidth: "82%", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.5, color: mine ? "#2a1f1c" : "#f1e6e1", background: mine ? "#e3a593" : "rgba(255,255,255,.07)", borderRadius: mine ? "12px 12px 4px 12px" : "12px 12px 12px 4px", padding: "6px 10px", wordBreak: "break-word" } }, x.text));
+              }),
+              wolfChatBusy ? h("div", { style: { alignSelf: "flex-start", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "rgba(233,220,214,.5)", background: "rgba(255,255,255,.05)", borderRadius: 12, padding: "5px 10px" } }, "队友在想……") : null),
+            h("div", { style: { display: "flex", gap: 6, alignItems: "center", background: "rgba(0,0,0,.25)", borderRadius: 999, padding: 4 } },
+              h("input", { "data-wk": "wolfchatinput", value: wolfDraft, onChange: function (e) { setWolfDraft(e.target.value); }, onKeyDown: function (e) { if (e.key === "Enter" && !e.nativeEvent.isComposing) sendWolfChat(); }, placeholder: "小声跟队友说……", style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#f1e6e1", background: "transparent", border: "none", outline: "none", padding: "6px 10px" } }),
+              h("button", { "data-wk": "wolfchatsend", onClick: sendWolfChat, disabled: !can, className: "active:opacity-80", style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: 700, color: "#fff", background: "#c0553f", borderRadius: 999, padding: "6px 14px", opacity: can ? 1 : 0.4 } }, "发送")));
+        })() : null),
         pickRow(alive.filter(function (p) { return !p.isUser && !isWolfRole(p.role); }), null, function (nm) { submitWolfKill(nm); }),
         h("div", { "data-wk": "block", style: { display: "flex", justifyContent: "center" } }, h("button", { onClick: function () { submitWolfKill("空刀"); }, className: "active:opacity-80", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, background: t.bg2, border: "1px solid " + t.line, borderRadius: 999, padding: "6px 16px" } }, "🔪 空刀（今晚不杀）"))) };
       }
