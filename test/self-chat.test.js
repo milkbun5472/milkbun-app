@@ -11,3 +11,8 @@ test("给自己：就是平常那个聊天框（selfMode），按时间排，画
   assert.ok(/generateSelfieImage\("一张照片：" \+ what \+ "。画面里不要任何文字、水印。", null,/.test(seg));
   assert.ok(/!selfMode \|\| \["voice", "video", "calllog", "transfer", "packet", "ask", "mykin", "pat", "peekphone", "dateinvite", "topics"\]\.indexOf\(key\) < 0/.test(comp));
 });
+test("给自己里画的那张长按能「只重拍这张图」，照原句原种类再画", () => {
+  assert.ok(/if \(m && m\.selfDrawn && m\.role === "user" && !g\.some\(x => x\.indexOf\("reshoot"\) >= 0\)\)/.test(comp));
+  assert.ok(/if \(act === "reshoot" && m && m\.selfDrawn\) \{ selfRedraw\(threadKey, idx\); return; \}/.test(app));
+  assert.ok(/const selfRedraw = async \(threadKey, idx\) =>/.test(app) && /selfDrawBlob\(m\.selfDrawn,/.test(app));
+});
