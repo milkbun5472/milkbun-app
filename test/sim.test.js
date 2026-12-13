@@ -63,7 +63,7 @@ console.log("sim scene ok");
 console.log("sim ui ok");
 assert.ok(/g\.wantUI && !g\.ui && !g\.uiTried/.test(src("js/sim.js")) && /"data-wk": "simwantui"/.test(src("js/sim.js")), "专属界面不强制，开局时自己选"); console.log("sim optional ui ok");
 assert.ok(/ideasRule\(u\)/.test(src("js/sim.js")) && /"data-wk": "simidea"/.test(src("js/sim.js")) && /\\"ideas\\":\{\\"self\\"/.test(K.SCHEMA_TURN.replace(/"/g, "\\\"")) === false || /"ideas":\{"self"/.test(K.SCHEMA_TURN), "行事簿给现成的几样，跟这一段同一次写"); console.log("sim ideas ok");
-assert.ok(/var fixRows=function\(\)/.test(src("js/sim.js")) && /window\.render\(d\.data\);fixRows\(\);/.test(src("js/sim.js")) && /那一排自己要能左右滑/.test(K.uiInstruction({ world: "x", me: {}, people: [] }, {})), "横着放不下的那一排能滑"); console.log("sim rows ok");
+assert.ok(/var fixRows=function\(\)/.test(src("js/sim.js")) && /window\.render\(d\.data\);fixWide\(\);fixRows\(\);/.test(src("js/sim.js")) && /那一排自己要能左右滑/.test(K.uiInstruction({ world: "x", me: {}, people: [] }, {})), "横着放不下的那一排能滑"); console.log("sim rows ok");
 assert.ok(/这几块都要在你这一页里做出来/.test(K.uiInstruction({ world: "x", me: {}, people: [] }, {})) && /history: \(g\.segs \|\| \[\]\)\.map/.test(src("js/sim.js")) && /drawn: \(plan\.events/.test(src("js/sim.js")), "对话、行事簿、日记、小报、人物、关系、结局都在专属界面里做"); console.log("sim panels ok");
 // 结局分支＋图鉴（她 2026-12-13 可玩性第一样）
 {
