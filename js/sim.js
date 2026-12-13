@@ -16,9 +16,16 @@
   const S = v => String(v == null ? "" : v).trim();
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
   const lj = (k, fb) => (typeof loadJSON === "function" ? loadJSON(k, fb) : fb);
-  const load = () => { const v = lj(KEY, []); return Array.isArray(v) ? v : []; };
+  // 读写都走内存里那一份（她 2026-12-13「对话还是卡」）：几局连着存档点一起有一两兆，原来每选一下都要整份解析、整份写一遍、再整份解析回来。
+  //   现在点了先改内存、马上刷新界面；真正写进存储等手停下来四百毫秒再写一次，切到后台、关页前立刻写掉
+  let _mem = null, _flushT = 0, _dirty = false;
+  const flush = () => { clearTimeout(_flushT); _flushT = 0; if (_mem && _dirty) { _dirty = false; try { saveJSON(KEY, _mem); } catch (e) {} } };
+  // 离开模拟器就写掉、丢掉内存那份：别处（导入、云端恢复）改过的存档，下次进来照存储里的读，不会被旧的盖回去
+  const release = () => { flush(); _mem = null; };
+  const load = () => { if (_mem) return _mem; const v = lj(KEY, []); return (_mem = Array.isArray(v) ? v : []); };
   const ping = () => { try { window.dispatchEvent(new CustomEvent("sim-changed")); } catch (e) {} };
-  const save = list => { try { saveJSON(KEY, list); } catch (e) {} ping(); };
+  const save = list => { _mem = list; _dirty = true; clearTimeout(_flushT); _flushT = setTimeout(flush, 400); ping(); };
+  try { document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); }); window.addEventListener("pagehide", flush); } catch (e) {}
   const patchOne = (id, fn, snap) => save(load().map(x => { if (x.id !== id) return x; const next = fn(x) || {}; return Object.assign({}, x, snap ? withSnap(x, next) : next); }));
   const uid = () => "sim_" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const UNITS = [{ k: "年", zh: "一年" }, { k: "季", zh: "一季" }, { k: "月", zh: "一个月" }];
@@ -427,7 +434,7 @@
       end: g.end ? { epilogue: g.end.epilogue || "", me: g.end.me || "", endings: g.end.endings || [], chronicle: g.end.chronicle || [] } : null };
   }
   // 正在输入时不重画、也不让它自己的 resize 重画：键盘一弹视口就变，整页重画会把正在点的输入框拆掉，键盘跟着收回去（她 2026-12-13「约见男主那个框键盘跳不出来」）
-  const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;var CSS=document.createElement('style');CSS.textContent='html,body{max-width:100%!important;overflow-x:hidden!important}*,*::before,*::after{box-sizing:border-box}img,svg,canvas,video{max-width:100%}';(document.head||document.documentElement).appendChild(CSS);var fixWide=function(){try{var vw=document.documentElement.clientWidth;var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];var r=e.getBoundingClientRect();if(r.right<=vw+2&&r.width<=vw+2)continue;var p=e.parentElement,inRow=false;while(p&&p!==document.body){var o=getComputedStyle(p).overflowX;if(o==='auto'||o==='scroll'){inRow=true;break}p=p.parentElement}if(inRow)continue;e.style.maxWidth='100%';e.style.minWidth='0';if(r.width>vw+2){e.style.width='auto'}e.style.overflowWrap='anywhere'}}catch(x){}};var fixRows=function(){try{var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length<2||e.scrollWidth<=e.clientWidth+4)continue;var cs=getComputedStyle(e);if(cs.overflowX==='auto'||cs.overflowX==='scroll')continue;if(cs.display.indexOf('flex')<0&&cs.display.indexOf('grid')<0&&cs.whiteSpace!=='nowrap')continue;e.style.overflowX='auto';e.style.webkitOverflowScrolling='touch';e.style.maxWidth='100%'}}catch(x){}};"
+  const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;var CSS=document.createElement('style');CSS.textContent='html,body{max-width:100%!important;overflow-x:hidden!important}*,*::before,*::after{box-sizing:border-box}img,svg,canvas,video{max-width:100%}';(document.head||document.documentElement).appendChild(CSS);var fixWide=function(){try{var vw=document.documentElement.clientWidth;if(document.documentElement.scrollWidth<=vw+2&&document.body.scrollWidth<=vw+2)return;var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];var r=e.getBoundingClientRect();if(r.right<=vw+2&&r.width<=vw+2)continue;var p=e.parentElement,inRow=false;while(p&&p!==document.body){var o=getComputedStyle(p).overflowX;if(o==='auto'||o==='scroll'){inRow=true;break}p=p.parentElement}if(inRow)continue;e.style.maxWidth='100%';e.style.minWidth='0';if(r.width>vw+2){e.style.width='auto'}e.style.overflowWrap='anywhere'}}catch(x){}};var fixRows=function(){try{var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length<2||e.scrollWidth<=e.clientWidth+4)continue;var cs=getComputedStyle(e);if(cs.overflowX==='auto'||cs.overflowX==='scroll')continue;if(cs.display.indexOf('flex')<0&&cs.display.indexOf('grid')<0&&cs.whiteSpace!=='nowrap')continue;e.style.overflowX='auto';e.style.webkitOverflowScrolling='touch';e.style.maxWidth='100%'}}catch(x){}};"
     + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish','seen','drawWho','drawMe','drawPlace','saveImg','useItem','remember'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
     + "window.addEventListener('error',function(e){P('error',[String(e.message||e)])});"
     + "var typing=function(){var a=document.activeElement;return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)};var held=null;window.addEventListener('resize',function(e){if(typing())e.stopImmediatePropagation()},true);document.addEventListener('focusout',function(){setTimeout(function(){if(held&&!typing()){var d=held;held=null;draw(d)}},0)});var urls=[],old=[];var pics=function(o){if(o instanceof Blob){var u=URL.createObjectURL(o);urls.push(u);return u}if(Array.isArray(o))return o.map(pics);if(o&&typeof o==='object'){var r={};for(var k in o)r[k]=pics(o[k]);return r}return o};window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;old=old.concat(urls);urls=[];d={__simData:1,data:pics(d.data)};window.SIM.data=d.data;if(typing()){held=d;return}draw(d)});var draw=function(d){try{if(typeof window.render!=='function')throw new Error('没有 render(data)');window.render(d.data);fixWide();fixRows();setTimeout(function(){var o=old;old=[];o.forEach(function(u){try{URL.revokeObjectURL(u)}catch(x){}})},3000);if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}};"
@@ -933,12 +940,12 @@
   }
 
   function Sim(props) {
-    const [list, setList] = useState(load), [openId, setOpenId] = useState(""), [view, setView] = useState("shelf"), [busy, setBusy] = useState(false), [preset, setPreset] = useState(null), [manage, setManage] = useState(false);
+    const [list, setList] = useState(() => { release(); return load(); }), [openId, setOpenId] = useState(""), [view, setView] = useState("shelf"), [busy, setBusy] = useState(false), [preset, setPreset] = useState(null), [manage, setManage] = useState(false);
     // 在架子上删一局（她 2026-12-13「再搞个删除一局」）：右上「管理」，每局右边出一个「删掉」，先问一次
     const delGame = x => { const ok = () => { save(load().filter(y => y.id !== x.id)); }; if (typeof requestAppConfirm === "function") requestAppConfirm("删掉《" + (x.title || "这一局") + "》？", "这一局的经过、对话、存档点都会删掉，删了找不回来；结局图鉴里收过的那张留着。", ok, "删掉"); else ok(); };
     // 同一个世界再开一局（她 2026-12-13 可玩性第九样）：世界那句、人照旧填好（都能改），上一局怎么收的当成这个世界流传的旧事
     const replay = g => { setPreset({ world: g.world, ids: g.charIds || [], unit: g.unit, maxTurns: g.maxTurns, withChat: !!g.withChat, maskId: g.maskId || "", legend: { title: g.title || "", route: g.end && g.end.route ? g.end.route.name : "", epilogue: S(g.end && g.end.epilogue).slice(0, 300), me: S(g.end && g.end.me).slice(0, 120), endings: ((g.end && g.end.endings) || []).map(e => S(e.name) + "：" + S(e.end)).join("；").slice(0, 300) } }); setOpenId(""); setView("new"); };
-    useEffect(() => { const f = () => setList(load()); window.addEventListener("sim-changed", f); return () => window.removeEventListener("sim-changed", f); }, []);
+    useEffect(() => { const f = () => setList(load()); window.addEventListener("sim-changed", f); return () => { window.removeEventListener("sim-changed", f); release(); }; }, []);
     const chars = (props.characters || []).filter(c => c && !c.npc);
     const userName = props.userName || "我";
     const back = () => { if (view !== "shelf") { setView("shelf"); setOpenId(""); } else props.onBack && props.onBack(); };
