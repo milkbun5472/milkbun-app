@@ -355,7 +355,7 @@
     const u = ctx.userName || "她";
     return "给一个手机上的文字模拟游戏写一整页界面。这一局的世界是：" + g.world + "（这一局叫「" + (g.title || "") + "」，" + u + "在里面是" + S(g.me && g.me.role) + "，同在这个世界的有 " + (g.people || []).map(p => p.name + (p.role ? "（" + p.role + "）" : "")).join("、") + "）。\n\n"
       + "【风格】照这个世界来定：配色、字体感、装饰、布局都要一眼看出是这个世界的游戏界面，像一款精心做过美术的手游主界面。用纯 CSS 画装饰（渐变、边框、阴影、纹理、形状），不引用任何外部图片、字体、脚本或网址。\n"
-      + "【尺寸】竖屏手机，屏幕宽度不定（常见 360～430px），所有宽度用百分比、flex 或 grid 自适应，不写死像素宽度，整页铺满（html、body 高 100%、宽 100%），四周留出安全区：顶部至少 env(safe-area-inset-top)+12px，底部至少 env(safe-area-inset-bottom)+12px。页面本身可以上下滚，整页不横向滚；一排横着摆、可能超出屏幕宽的东西（人物卡、事件牌这类），那一排自己要能左右滑（overflow-x:auto），或者换成多行。字号不小于 12px。文字不截成省略号（不用 text-overflow:ellipsis、line-clamp）：放不下的就换行，或者点一下展开看全，" + u + "的身份介绍、人物的 goal／fear／status 这些都要能看全。\n"
+      + "【尺寸】竖屏手机，屏幕宽度不定（常见 360～430px），所有宽度用百分比、flex 或 grid 自适应，不写死像素宽度，整页铺满（html、body 高 100%、宽 100%），手机顶上的状态栏和底下的横条已经在外面让开了，这一页就是能用的那块：四周留 12px 左右的边就好，不要再用 env(safe-area-inset-*)，弹层、关闭按钮放在这一页里面。页面本身可以上下滚，整页不横向滚；一排横着摆、可能超出屏幕宽的东西（人物卡、事件牌这类），那一排自己要能左右滑（overflow-x:auto），或者换成多行。字号不小于 12px。文字不截成省略号（不用 text-overflow:ellipsis、line-clamp）：放不下的就换行，或者点一下展开看全，" + u + "的身份介绍、人物的 goal／fear／status 这些都要能看全。\n"
       + "【数据】页面加载时 window.SIM 已经在了。你必须定义一个全局函数 render(data)，每次数据变了都会被调用一次，界面要完全照 data 重画（第一次也是它画的）。data 的样子：\n"
       + "{ title, world, unit(年/季/月), now(现在走到哪，比如「第三月」「开局」「终」，顶上显示进度就用它), next(下一段是第几，行事簿标题用它), turn(已经过了几段), maxTurns, done(收尾了), atEnd(该收尾了), busy(正在写：\"turn\"/\"end\"/\"\"), error,\n"
       + "  me:{name, role, desc, avatar}, stats:[{name, v, max, end(归零就结束), delta(上一段变了多少)}],\n"
@@ -441,7 +441,7 @@
   const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;var CSS=document.createElement('style');CSS.textContent='html,body{max-width:100%!important;overflow-x:hidden!important}*,*::before,*::after{box-sizing:border-box}img,svg,canvas,video{max-width:100%}';(document.head||document.documentElement).appendChild(CSS);var fixWide=function(){try{var vw=document.documentElement.clientWidth;if(document.documentElement.scrollWidth<=vw+2&&document.body.scrollWidth<=vw+2)return;var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];var r=e.getBoundingClientRect();if(r.right<=vw+2&&r.width<=vw+2)continue;var p=e.parentElement,inRow=false;while(p&&p!==document.body){var o=getComputedStyle(p).overflowX;if(o==='auto'||o==='scroll'){inRow=true;break}p=p.parentElement}if(inRow)continue;e.style.maxWidth='100%';e.style.minWidth='0';if(r.width>vw+2){e.style.width='auto'}e.style.overflowWrap='anywhere'}}catch(x){}};var fixRows=function(){try{var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length<2||e.scrollWidth<=e.clientWidth+4)continue;var cs=getComputedStyle(e);if(cs.overflowX==='auto'||cs.overflowX==='scroll')continue;if(cs.display.indexOf('flex')<0&&cs.display.indexOf('grid')<0&&cs.whiteSpace!=='nowrap')continue;e.style.overflowX='auto';e.style.webkitOverflowScrolling='touch';e.style.maxWidth='100%'}}catch(x){}};"
     + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish','seen','drawWho','drawMe','drawPlace','saveImg','useItem','remember'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
     + "window.addEventListener('error',function(e){P('error',[String(e.message||e)])});window.addEventListener('unhandledrejection',function(e){P('error',[String(e.reason&&e.reason.message||e.reason||'')])});"
-    + "var typing=function(){var a=document.activeElement;return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)};var held=null;window.addEventListener('resize',function(e){if(typing())e.stopImmediatePropagation()},true);document.addEventListener('focusout',function(){setTimeout(function(){if(held&&!typing()){var d=held;held=null;draw(d)}},0)});var guard=function(){var f=window.render;if(f.__sim)return;var depth=0,again=null;var w=function(){if(depth>0){again=arguments;return}depth++;var r,n=0;try{r=f.apply(this,arguments);var top=arguments;while(again&&n<3){var a=again[0]!=null?again:top;again=null;n++;r=f.apply(this,a)}}finally{again=null;depth--}return r};w.__sim=1;window.render=w};var urls=[],old=[];var pics=function(o){if(o instanceof Blob){var u=URL.createObjectURL(o);urls.push(u);return u}if(Array.isArray(o))return o.map(pics);if(o&&typeof o==='object'){var r={};for(var k in o)r[k]=pics(o[k]);return r}return o};window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;old=old.concat(urls);urls=[];d={__simData:1,data:pics(d.data)};window.SIM.data=d.data;if(typing()){held=d;return}draw(d)});var draw=function(d){try{if(typeof window.render!=='function')throw new Error('没有 render(data)');if(!window.SIM.ui||typeof window.SIM.ui!=='object')window.SIM.ui={};guard();window.render(d.data);fixWide();fixRows();setTimeout(function(){var o=old;old=[];o.forEach(function(u){try{URL.revokeObjectURL(u)}catch(x){}})},3000);if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}};"
+    + "var typing=function(){var a=document.activeElement;return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)};var held=null;window.addEventListener('resize',function(e){if(typing())e.stopImmediatePropagation()},true);document.addEventListener('focusout',function(){setTimeout(function(){if(held&&!typing()){var d=held;held=null;draw(d)}},0)});var guard=function(){var f=window.render;if(f.__sim)return;var depth=0,again=null;var w=function(){if(depth>0){again=arguments;return}depth++;var r,n=0;try{r=f.apply(this,arguments);var top=arguments;while(again&&n<3){var a=again[0]!=null?again:top;again=null;n++;r=f.apply(this,a)}}finally{again=null;depth--}return r};w.__sim=1;window.render=w};var urls=[],old=[];var pics=function(o){if(o instanceof Blob){var u=URL.createObjectURL(o);urls.push(u);return u}if(Array.isArray(o))return o.map(pics);if(o&&typeof o==='object'){var r={};for(var k in o)r[k]=pics(o[k]);return r}return o};window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;old=old.concat(urls);urls=[];d={__simData:1,data:pics(d.data)};window.SIM.data=d.data;if(typing()){held=d;return}draw(d)});var draw=function(d){try{if(typeof window.render!=='function')throw new Error('没有 render(data)');if(!window.SIM.ui||typeof window.SIM.ui!=='object')window.SIM.ui={};guard();window.render(d.data);fixWide();fixRows();try{var bc=getComputedStyle(document.body).backgroundColor,hc=getComputedStyle(document.documentElement).backgroundColor,ok2=function(c){return c&&c!=='transparent'&&c!=='rgba(0, 0, 0, 0)'};P('bg',[ok2(bc)?bc:ok2(hc)?hc:''])}catch(x){}setTimeout(function(){var o=old;old=[];o.forEach(function(u){try{URL.revokeObjectURL(u)}catch(x){}})},3000);if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}};"
     + "P('ready')})();<\/script>";
   function pickHtml(raw) {
     let t = String(raw || "");
@@ -453,7 +453,8 @@
   function withBridge(html) {
     return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + BRIDGE) : BRIDGE + html;
   }
-  function GenView({ g, props, plan, busy, err, userName, onAct, onFail, drawing }) {
+  function GenView({ g, props, plan, busy, err, userName, onAct, onFail, drawing, onBg }) {
+    const onBgRef = React.useRef(onBg); onBgRef.current = onBg;
     const ref = React.useRef(null), okRef = React.useRef(false), readyRef = React.useRef(false);
     // 监听只挂一次，动作一律走最新那一份（不然拿到的是第一次画时的 busy、plan）
     const actRef = React.useRef(onAct), failRef = React.useRef(onFail); actRef.current = onAct; failRef.current = onFail;
@@ -466,6 +467,7 @@
         const d = e.data || {}; if (!d.__sim) return;
         if (d.type === "ready") { readyRef.current = true; push(); }
         else if (d.type === "rendered") okRef.current = true;
+        else if (d.type === "bg") { const c = String((d.args || [])[0] || ""); if (/^(rgb|#)/.test(c) && onBgRef.current) onBgRef.current(c); }
         else if (d.type === "error") { const m = String((d.args || [])[0] || "界面出错了"); if (!okRef.current) failRef.current(m); else if (seenErr.current.indexOf(m) < 0) { seenErr.current.push(m); window.toast && toast("这套界面这里出错了：" + m.slice(0, 60) + "（点右下「⋯」能用内置的）"); } }
         else if (d.type === "act") actRef.current(String((d.args || [])[0] || ""), (d.args || []).slice(1), shownIdx.current);
       };
@@ -474,7 +476,7 @@
       return () => { window.removeEventListener("message", on); clearTimeout(tm); };
     }, [g.ui]);
     useEffect(() => { push(); }, [g, plan, busy, err, drawing]);
-    return h("iframe", { ref, "data-wk": "simgenui", title: g.title || "模拟器", sandbox: "allow-scripts", srcDoc: withBridge(g.ui || ""), style: { position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", background: "transparent" } });
+    return h("iframe", { ref, "data-wk": "simgenui", title: g.title || "模拟器", sandbox: "allow-scripts", srcDoc: withBridge(g.ui || ""), style: { position: "absolute", left: 0, right: 0, top: "env(safe-area-inset-top)", bottom: "env(safe-area-inset-bottom)", width: "100%", height: "calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom))", border: "none", background: "transparent" } });
   }
 
   // 这一段的几场对话（老存档只有一场 scene）；「当前那场」＝还没选的第一场，都选完了就是最后一场
@@ -652,7 +654,7 @@
     const togMeet = name => setP({ meet: meetOf(name) ? plan.meet.filter(m => m.name !== name) : (plan.meet || []).concat([{ name, text: "" }]) });
     const del = () => { const ok = () => { save(load().filter(x => x.id !== g.id)); onBack(); }; if (typeof requestAppConfirm === "function") requestAppConfirm("删掉这一局？", "这一局的经过、小报和结局都会删掉，删了找不回来。", ok, "删掉"); else ok(); };
     // 模型写的界面：开局以后自动写一次；写不出来、画不出来就退回内置，她也能随时换回去或者换一套
-    const uiOn = !!g.ui && g.uiMode !== "builtin";
+    const uiOn = !!g.ui && g.uiMode !== "builtin"; const [uiBg, setUiBg] = useState("");
     const [barOpen, setBarOpen] = useState(false);
     const genUI = async () => {
       if (busy || !props.genUI) return; setBusy("ui"); setErr("");
@@ -932,8 +934,9 @@
       typeof PhoneShotBtn === "function" ? h(PhoneShotBtn, { color: P.ink, name: (g.title || "模拟器") + "·结局" }) : null);
 
     return h("div", { "data-wk": "simpage", "data-part": "game", className: "h-full flex flex-col", style: { position: "relative", background: "linear-gradient(180deg,#f7e8e8,#efe2d6)", color: P.ink } }, STYLE_TAG,
-      uiOn ? h("div", { style: { position: "absolute", inset: 0 } },
-          h(GenView, { key: g.ui.length + "_" + (g.turn || 0) + (g.end ? "e" : ""), g, props, plan, busy, err, userName, onAct, onFail: uiFail, drawing }),
+      // 专属界面让开状态栏和底下横条（小窗里读不到安全区，模型写的 env() 是 0，关闭按钮会画进状态栏点不到）；让出来的那两条涂成界面自己的底色
+      uiOn ? h("div", { style: { position: "absolute", inset: 0, background: uiBg || "#141218" } },
+          h(GenView, { onBg: c => setUiBg(c), key: g.ui.length + "_" + (g.turn || 0) + (g.end ? "e" : ""), g, props, plan, busy, err, userName, onAct, onFail: uiFail, drawing }),
           // 三颗收成一颗小的（她 2026-12-13 截图：那三颗压在界面的输入框上）：点开才摆出来
           !barOpen ? h("button", { "data-wk": "simuibtn", "data-part": "more", onClick: () => setBarOpen(true), style: { position: "absolute", right: 6, bottom: "calc(env(safe-area-inset-bottom) + 70px)", zIndex: 5, width: 30, height: 30, borderRadius: 999, background: "rgba(30,26,22,.45)", color: "#fff", fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1 } }, "⋯") :
           h("div", { "data-wk": "simuibar", onClick: () => setBarOpen(false), style: { position: "absolute", right: 6, bottom: "calc(env(safe-area-inset-bottom) + 70px)", display: "flex", gap: 6, zIndex: 5 } },
