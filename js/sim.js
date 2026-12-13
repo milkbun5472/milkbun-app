@@ -238,7 +238,7 @@
     const pr = preset || {};
     const [ids, setIds] = useState(() => (pr.ids || []).filter(id => chars.some(c => c.id === id))), [world, setWorld] = useState(pr.world || ""), [unit, setUnit] = useState(pr.unit || "年"), [turns, setTurns] = useState(pr.maxTurns || 16), [wantUI, setWantUI] = useState(false), [withChat, setWithChat] = useState(!!pr.withChat), [maskId, setMaskId] = useState(pr.maskId || ""), [useLegend, setUseLegend] = useState(!!pr.legend);
     const tog = id => setIds(l => l.indexOf(id) >= 0 ? l.filter(x => x !== id) : l.concat([id]));
-    const GENRES = ["都市恋爱", "同居日常", "合租室友", "青梅竹马", "校园", "职场", "娱乐圈", "小镇生活", "经营一家店", "修仙", "宫斗", "江湖", "民国", "末世求生", "西幻"];
+    const GENRES = ["恋爱", "同居日常", "合租室友", "青梅竹马", "校园", "职场", "娱乐圈", "小镇生活", "经营一家店", "修仙", "宫斗", "江湖", "民国", "末世求生", "西幻"];
     const UNIT_SUB = { 年: "适合过完一生、看谁走到最后", 季: "适合一两年里的起落", 月: "适合一段很紧的日子" };
     return h("div", { className: "flex-1 overflow-y-auto px-5 pb-16" },
       pr.legend ? h("button", { "data-wk": "simlegend", "data-on": useLegend ? "1" : "0", onClick: () => setUseLegend(v => !v), className: "w-full text-left active:opacity-80", style: { display: "block", marginTop: 14, padding: "12px 14px", borderRadius: 14, background: useLegend ? "#2f2923" : P.paper, color: useLegend ? "#f6ecd8" : P.ink, border: "1px solid " + (useLegend ? P.gold : P.line) } },
