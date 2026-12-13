@@ -42024,17 +42024,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       o = o || {};
       const art = String(g.art || "").trim(), artLine = art ? "画风：" + art + "。" : "";
       // 立绘画在绿幕上、跟相机抠图人同一套抠掉（她 2026-12-13「做立绘是不是做相机那种把人抠出来的比较好」）：人直接站进场景里，不是一张方框贴上去
-      const GREEN = "背景是一整片均匀的纯绿色（#00FF00），像摄影棚的绿幕：没有地面、墙、影子、道具和其他人，也没有渐变；头顶上方留一点空，不裁掉头发。人身上不要穿绿色，不要文字。";
+      const GREEN = "背景是一整片均匀的纯绿色（#00FF00），像摄影棚的绿幕：没有地面、墙、影子、道具和其他人，也没有渐变；人完整地站在画面正中间，从头顶画到大腿，头顶、两边的肩膀、手臂和手都在画面里面、不碰到画面边缘，四周都留出一圈绿色（抠出来要能整个人放进别的场景里）。人身上不要穿绿色，不要文字。";
       let prompt, refs = null;
       if (o.me) {
         const lead0 = (g.charIds || [])[0], me = photoMe(userName(profile), lead0);
-        prompt = "一张视觉小说里的女主角立绘，竖版半身像，人物正对或微侧着看向前方，表情自然。" + artLine + "她在这个世界里是" + String((g.me && g.me.role) || "主角") + "。"
+        prompt = "一张视觉小说里的女主角立绘，竖版，画到大腿的站姿，人物正对或微侧着看向前方，表情自然，手自然地放着。" + artLine + "她在这个世界里是" + String((g.me && g.me.role) || "主角") + "。"
           + (String(me.appearance || "").trim() ? "外貌：" + String(me.appearance).trim().slice(0, 600) + "。" : "")
           + "穿着贴合这个世界和她身份的衣服。这个世界：" + String(g.world || "").slice(0, 300) + "。" + GREEN;
         if (me.refPhoto) refs = [me.refPhoto];
       } else if (o.name) {
         const c = liveChars.find(x => x && x.name === o.name); const p = (g.people || []).find(x => x.name === o.name) || {};
-        prompt = "一张视觉小说里的角色立绘，竖版半身像，人物正对或微侧着看向前方，表情自然。" + artLine + "这个人：" + o.name + (p.role ? "，在这个世界里是" + p.role : "") + "。"
+        prompt = "一张视觉小说里的角色立绘，竖版，画到大腿的站姿，人物正对或微侧着看向前方，表情自然，手自然地放着。" + artLine + "这个人：" + o.name + (p.role ? "，在这个世界里是" + p.role : "") + "。"
           + (c && String(c.appearance || "").trim() ? "外貌：" + String(c.appearance).trim().slice(0, 600) + "。" : "")
           + "穿着贴合这个世界和他身份的衣服。这个世界：" + String(g.world || "").slice(0, 300) + "。" + GREEN;
         if (c && c.refPhoto) refs = [c.refPhoto];
