@@ -2068,7 +2068,27 @@
       return null;
     }
   // 每个人自己知道的那一句（身份＋手里的私密信息）；info：{ seerKnown, pot:{heal,poison}, graveKnown }
+  // 狼队夜聊（她 2026-12-13「加吧」）：真人当狼时，落刀前能跟狼队友私下说几句；白天狼队友记得
   function wolfPrivText(p, list, info) {
+    const base = wolfPrivBase(p, list, info);
+    const talk = (info && info.wolfTalk) || [];
+    if (!isWolfRole(p.role) || !talk.length) return base;
+    return base + "\n【狼队夜里私下商量过的（只有狼队知道，白天别说漏）】\n" + talk.slice(-16).map(function (x) { return "· 第" + x.n + "夜 " + x.who + "：" + x.text; }).join("\n");
+  }
+  async function genWolfChat(api, opts) {
+    const wolves = (opts.wolves || []).map(function (w) { return seatIdentity(w) + "（真实水平：" + (w.skill || "普通") + "）"; }).join("\n");
+    const hist = (opts.history || []).map(function (x) { return x.who + "：" + x.text; }).join("\n");
+    const sys = AC + SKILL_RULE + "\n\n狼人杀·天黑，狼队私下夜聊（只有狼队听得到）。真人狼是「" + opts.userName + "」。\n【狼队友】\n" + wolves
+      + "\n【今晚能刀的人】" + (opts.targets || []).join("、") + (opts.ctx ? "\n【白天发生过的】\n" + String(opts.ctx).slice(-2500) : "")
+      + "\n【这晚已经说过的】\n" + (hist || "（刚开始）")
+      + "\n\n接着她刚说的，狼队友各自回一句（不必每个人都说，一到两人即可）。按各自人设的口吻和真实水平说话：可以附和、反对、提刀口、分析谁像神、开玩笑。口语、短。最后的刀口由她拍板，不要替她决定。"
+      + '\n只输出 JSON：{"replies":[{"name":"狼队友名","line":"说的话"}]}';
+    const raw = await callRetry(api, sys, [{ role: "user", content: String(opts.history[opts.history.length - 1].text) }], {});
+    const j = extractJSON(raw) || {};
+    const names = new Set((opts.wolves || []).map(function (w) { return w.name; }));
+    return (Array.isArray(j.replies) ? j.replies : []).filter(function (x) { return x && names.has(x.name) && x.line; }).slice(0, 3);
+  }
+  function wolfPrivBase(p, list, info) {
     info = info || {};
       if (isWolfRole(p.role)) { const team = list.filter(function (x) { return isWolfRole(x.role) && x.name !== p.name && x.alive; }).map(function (x) { return x.name; }); const sp = p.role === "wolfking" ? "你是【狼王】：被投票或被狼刀……其实狼刀不到你，主要是被投出局时，可以开枪带走【一个】人（被女巫毒死则开不了枪）——优先带走关键神或强好人。" : p.role === "whitewolf" ? "你是【白狼王】：只能在【白天自爆】时带走一个人（被投票/被毒/被刀出局都不能带人）。自爆＝亮身份、带一人、直接天黑，用来搅局止损或炸关键神。" : ""; return "你是狼人。" + (team.length ? "狼队友：" + team.join("、") + "。" : "只剩你一头狼。") + sp + "目标：伪装好人、必要时悍跳预言家、带偏好人。护队友——但当某个队友已经被架住、明显保不住时，**按你的水平决定要不要弃车保帅**：可以切割、甚至顺水推舟投掉这个队友，保住自己的身份和信任，别为一个救不回的同伙陪葬（水平越高越懂止损；讲义气或水平低的才死保到底）。"; }
       if (p.role === "seer") { const k = info.seerKnown || []; return "你是预言家。查验记录：" + (k.length ? k.map(function (x) { return x.name + "=" + (x.isWolf ? "狼人" : "好人"); }).join("、") : "还没查过") + "。可跳预言家报验人建信任，或视情况隐藏。"; }
@@ -2332,6 +2352,11 @@
     const logRef = useRef(null);
     const logDataRef = useRef([]);                  // 同步日志镜像：阶段紧接着切换时也能读到刚发生的发言/投票
     const started = useRef(false);
+    const wolfTalkRef = useRef([]); // [{n,who,text}] 狼队夜聊
+    const nightNoRef = useRef(1);
+    const [wolfDraft, setWolfDraft] = useState("");
+    const [wolfChatBusy, setWolfChatBusy] = useState(false);
+    const [, setWolfTick] = useState(0);
     const seerKnowRef = useRef({});                 // { seerName: [{name,isWolf}] }
     const stanceRef = useRef({});                   // { name: {claim,reads,plan} } 立场纪要(模型自写)，防前后矛盾，不显示
     const claimsRef = useRef([]);                    // [{day,name,text}] 全场公开声明台账，跨天累积防集体失忆
@@ -2368,7 +2393,7 @@
     useEffect(function () {
       if (phase === "result") { clearWolf(); return; }
       if (phase === "reveal" || phase === "night" || phase === "day") {
-        saveWolf({ v: 1, runId: gameRunId.current, config: cfg, phase: phase, cycle: cycle, players: serializePlayers(players), log: logDataRef.current, seerKnow: seerKnowRef.current, witchPot: witchPotRef.current, guardLast: guardLastRef.current, graveKnow: graveKnowRef.current, stance: stanceRef.current, claims: claimsRef.current, lastDeath: lastDeathRef.current, ts: Date.now() });
+        saveWolf({ v: 1, runId: gameRunId.current, config: cfg, phase: phase, cycle: cycle, players: serializePlayers(players), log: logDataRef.current, seerKnow: seerKnowRef.current, witchPot: witchPotRef.current, guardLast: guardLastRef.current, graveKnow: graveKnowRef.current, wolfTalk: wolfTalkRef.current, stance: stanceRef.current, claims: claimsRef.current, lastDeath: lastDeathRef.current, ts: Date.now() });
       }
     }, [phase, cycle]);
     useEffect(function () {
@@ -2401,7 +2426,7 @@
 
     // 胜负：好人=狼全灭胜。狼胜——屠城=剩余好人≤狼数(平局及以下)；屠边=神营 或 民营 被杀绝（该营原本存在才算）
     const computeWin = function (list) { return wolfWinner(list, cfg.winMode); };
-    const privateFor = function (p, list) { return wolfPrivText(p, list, { seerKnown: seerKnowRef.current[p.name] || [], pot: witchPotRef.current, graveKnown: graveKnowRef.current[p.name] || [] }); };
+    const privateFor = function (p, list) { return wolfPrivText(p, list, { seerKnown: seerKnowRef.current[p.name] || [], pot: witchPotRef.current, graveKnown: graveKnowRef.current[p.name] || [], wolfTalk: wolfTalkRef.current }); };
     const shortLog = function () { return logDataRef.current.filter(function (it) { return it.type === "speech" || it.type === "vote" || it.type === "death" || it.type === "out"; }).slice(-32).map(function (it) { if (it.type === "speech") return it.name + "发言：" + it.text; if (it.type === "vote") return it.name + "投给" + (it.target || "弃票") + "（" + (it.reason || "") + "）"; return it.text; }).join("\n"); };
 
     // ---- 开局 ----
@@ -2416,6 +2441,7 @@
         witchPotRef.current = s.witchPot || { heal: true, poison: true };
         guardLastRef.current = s.guardLast || null;
         graveKnowRef.current = s.graveKnow || {};
+        wolfTalkRef.current = Array.isArray(s.wolfTalk) ? s.wolfTalk : [];
         stanceRef.current = s.stance || {};
         claimsRef.current = s.claims || [];
         const list = hydratePlayers(s.players || []);
@@ -2461,6 +2487,7 @@
 
     // ---- 夜晚 ----
     const enterNight = async function (list, n) {
+      nightNoRef.current = n || nightNoRef.current; setWolfDraft("");
       setPhase("night"); setNightStage("run"); setSeerResult(null); setBusy(true);
       // 工程师之眼是实时设置，不能只信开局/旧存档里那份 engineer 快照。
       // 否则开局后才打开言秋亲打，或从旧局恢复时，狼人夜里根本不会创建 CC 票。
@@ -2613,6 +2640,21 @@
       applyShot(c.list, c.hunter, name, c.dayNum, c.cont);
     };
     // 用户狼：先看队友密谈建议，再由真人最终拍板；不再把真人决定丢进机械多数决。
+    const sendWolfChat = async function () {
+      const text = wolfDraft.trim(); if (!text || wolfChatBusy || !nightAI) return;
+      const list = nightAI.list || [];
+      const userName = (list.find(function (p) { return p.isUser; }) || {}).name || "你";
+      const n = nightNoRef.current;
+      wolfTalkRef.current = wolfTalkRef.current.concat([{ n: n, who: userName, text: text }]);
+      setWolfDraft(""); setWolfChatBusy(true); setWolfTick(function (x) { return x + 1; });
+      try {
+        const wolves = list.filter(function (p) { return p.alive && !p.isUser && isWolfRole(p.role); });
+        const tonight = wolfTalkRef.current.filter(function (x) { return x.n === n; });
+        const reps = await genWolfChat(api, { wolves: wolves, userName: userName, history: tonight, targets: list.filter(function (p) { return p.alive && !isWolfRole(p.role); }).map(function (p) { return p.name; }), ctx: (logDataRef.current || []).filter(function (it) { return it && (it.type === "speech" || it.type === "death" || it.type === "out"); }).slice(-30).map(function (it) { return it.type === "speech" ? (it.name + "：" + it.text) : it.text; }).join("\n") });
+        wolfTalkRef.current = wolfTalkRef.current.concat(reps.map(function (x) { return { n: n, who: x.name, text: String(x.line).slice(0, 200) }; }));
+      } catch (e) { wolfTalkRef.current = wolfTalkRef.current.concat([{ n: n, who: "（系统）", text: "队友没接上话，再说一次试试" }]); }
+      setWolfChatBusy(false); setWolfTick(function (x) { return x + 1; });
+    };
     const submitWolfKill = function (name) {
       const info = nightAI;
       const userName = (info.list.find(function (p) { return p.isUser; }) || {}).name || "你";
@@ -2908,6 +2950,11 @@
         const suggestions = (nightAI && nightAI.wolfVotes || []).filter(function (v) { return v && v.name; });
         pick = { title: suggestions.length ? "🐺 狼队秘密会议" : "选今晚要刀的人", sub: suggestions.length ? "队友先报刀口和理由，最后由你拍板" : "只剩你决定今晚刀口", body: h("div", null,
         suggestions.length ? h("div", { "data-wk": "block", style: { marginBottom: 12, display: "flex", flexDirection: "column", gap: 6 } }, suggestions.map(function (v, i) { return h("div", { key: i, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.55, color: t.sub, background: t.bg2, border: "1px solid " + t.line, borderRadius: 10, padding: "8px 10px" } }, h("b", { style: { color: t.ink } }, v.name + "："), "我想刀 " + (v.target || "空刀") + "。" + (v.privateReason || "")); })) : null,
+        (alive.some(function (p) { return !p.isUser && isWolfRole(p.role); }) ? h("div", { "data-wk": "wolfchat", style: { marginBottom: 12 } },
+          h("div", { style: { display: "flex", flexDirection: "column", gap: 4, maxHeight: 180, overflowY: "auto", marginBottom: 6 } }, wolfTalkRef.current.filter(function (x) { return x.n === nightNoRef.current; }).map(function (x, i) { return h("div", { key: i, style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.ink } }, h("b", null, x.who), "：", x.text); }), wolfChatBusy ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "队友在想…") : null),
+          h("div", { style: { display: "flex", gap: 6 } },
+            h("input", { "data-wk": "wolfchatinput", value: wolfDraft, onChange: function (e) { setWolfDraft(e.target.value); }, onKeyDown: function (e) { if (e.key === "Enter") sendWolfChat(); }, placeholder: "跟狼队友说…", style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line, borderRadius: 10, padding: "7px 10px" } }),
+            h("button", { "data-wk": "wolfchatsend", onClick: sendWolfChat, disabled: wolfChatBusy || !wolfDraft.trim(), className: "active:opacity-80", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#f3efe6", background: t.ink, borderRadius: 10, padding: "7px 12px", opacity: wolfChatBusy || !wolfDraft.trim() ? 0.5 : 1 } }, "发送"))) : null),
         pickRow(alive.filter(function (p) { return !p.isUser && !isWolfRole(p.role); }), null, function (nm) { submitWolfKill(nm); }),
         h("div", { "data-wk": "block", style: { display: "flex", justifyContent: "center" } }, h("button", { onClick: function () { submitWolfKill("空刀"); }, className: "active:opacity-80", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, background: t.bg2, border: "1px solid " + t.line, borderRadius: 999, padding: "6px 16px" } }, "🔪 空刀（今晚不杀）"))) };
       }

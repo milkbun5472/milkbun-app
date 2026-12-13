@@ -263,7 +263,7 @@
     const list = load();
     const charOf = id => chars.find(c => c.id === id);
     const back = () => { if (view === "new" && contId) { setView("read"); setOpenId(contId); setContId(""); return; } if (view !== "shelf") { setView("shelf"); setOpenId(""); } else props.onBack && props.onBack(); };
-    if (view === "new") return h("div", { "data-wk": "biecepage", "data-part": "new", className: "h-full flex flex-col", style: { background: t.bg } },
+    if (view === "new") return h("div", { "data-wk": "biecepage", "data-part": "new", className: "h-full flex flex-col", style: { background: "transparent" } },
       h(Head, { zh: contId ? "接着写" : "写一篇", onBack: back }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-12" }, h(Compose, { key: contId || "new", t, chars, props, cont: contId ? list.find(x => x.id === contId) || null : null, onDone: id => { setContId(""); setOpenId(id); setView("read"); } })));
     if (view === "read") { const st = list.find(x => x.id === openId); if (st) return h(Reader, { key: st.id, t, st, writer: charOf(st.writerId), props, onBack: back, onGone: () => setView("shelf"), onOpen: id => setOpenId(id), onCont: () => { const ser = seriesOf(st); setContId(ser[ser.length - 1].id); setView("new"); } }); }
 
@@ -296,7 +296,7 @@
           h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(10.5), color: "rgba(255,255,255,.92)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (() => { const ss = segsOf(st), ws = []; ss.forEach(x => { const n = (charOf(x.writerId) || {}).name || x.writerName; if (n && ws.indexOf(n) < 0) ws.push(n); });
             return (ws.join("、") || (c ? c.name : "")) + (ss.length > 1 ? " · " + ss.length + " 段" : "") + " · " + dayOf(ss[ss.length - 1].ts); })()),
           st.memId ? h("span", { title: "记在 TA 的记忆里", style: { width: 6, height: 6, borderRadius: 999, background: "#fff", opacity: .85 } }) : null)); };
-    return h("div", { "data-wk": "biecepage", "data-part": "shelf", className: "h-full flex flex-col", style: { background: t.bg } },
+    return h("div", { "data-wk": "biecepage", "data-part": "shelf", className: "h-full flex flex-col", style: { background: "transparent" } },
       h(Head, { zh: "别册", onBack: back }),
       h("div", { className: "flex-1 overflow-y-auto px-5 pb-12" },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(13), color: t.sub, marginTop: 6, letterSpacing: ".08em" } }, "正文之外的另一种你们"),
