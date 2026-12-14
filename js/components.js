@@ -26956,7 +26956,7 @@ function ChatSettings({
         callBg ? h("button", { onClick: () => setCallBg(""), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.accent } }, "清除") : null,
         h("input", { ref: callBgFileRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: e => { const f = e.target.files && e.target.files[0];
           if (f) resizeImageFile(f, 1200, 0.82).then(d => typeof imgToVault === "function" ? imgToVault(d) : d).then(r => setCallBg(r)); e.target.value = ""; } })))),
-  show("dress", { title: "自己写 CSS · 心声卡 · 整套导出导入", ...sec("look-css") },
+  show("dress", { title: "自己写 CSS · 整套导出导入", ...sec("look-css") },
     h(ChatLookPack, { fileBase: (settings.remark || (character && character.name) || "TA"),
       getLook: () => ({ skin, bubble, font, chatBg, layout, customCSS, stateTpl: cleanStateTpl(stateTpl) }),
       // 换一整套就是整套替换（群友 2026-11-30：导入过一套带「只给 TA 的气泡」的，再换别的套，对方气泡的黑边一直留着）：
@@ -26975,8 +26975,9 @@ function ChatSettings({
         const F = window.FontChoice, cus = ((window.ThemeStudio && window.ThemeStudio.current()) || {}).customFonts || [];
         setFont(F ? F.clean(L.font, cus) : (L.font || { body: "", display: "" }));
         setChatBg(L.chatBg || ""); setCallBg(L.callBg || ""); setLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setCustomCSS(L.customCSS || ""); } }) : null,
-    // 心声卡自己写（她 2026-10-18：放「TA 的聊天长相」里）——跟自己写 CSS 同一节：都是「自己动手写它长什么样」
-    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub, marginTop: 22, paddingTop: 14, borderTop: "1px solid " + t.line } }, "心声卡自己写"),
+    ),
+  // 心声卡自己写（她 2026-10-18：放「TA 的聊天长相」里；2026-12-14 从 CSS 那节分出来单独一节，HTML、导入、我存的心声卡都在这儿）
+  show("dress", { title: "心声卡 · 自己写 HTML", ...sec("look-state") },
     h(StateTplEditor, { value: stateTpl, onChange: setStateTpl })), show("act", { title: "主动消息 · 朋友圈 / 主动找你", ...sec("act") },
   // 申请信（v74.507；她 2026-10-02：「移下去到主动消息那里」）：还没开空间时，TA自己想更进一步就能写一封；关掉就不会
   //   名字不叫「主动表白」了（她 2026-10-17：「现在空间不止是情侣」）
