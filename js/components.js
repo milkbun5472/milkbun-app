@@ -19530,7 +19530,7 @@ function StateTplShelf({ cur, onApply }) {
       : pill("把上面这张存成我的一张", () => setNaming("")));
 }
 // 设置页里那一块：写 HTML、加栏、存成全局
-function StateTplEditor({ value, onChange, group }) {
+function StateTplEditor({ value, onChange, group, fileBase }) {
   const t = useTheme();
   const v = value || { html: "", fields: [] };
   const fields = Array.isArray(v.fields) ? v.fields : [];
@@ -19555,6 +19555,11 @@ function StateTplEditor({ value, onChange, group }) {
     h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 8 } },
       h("button", { "data-wk": "statetplimport", onClick: () => fileRef.current && fileRef.current.click(), className: "active:opacity-70",
         style: { padding: "6px 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, background: "transparent" } }, "从文件导入 .html"),
+      // 导出（她 2026-12-14「忘记做导出了」）：一个文件就是一整张——手填的栏要是 HTML 里没写，就补一段 <!--栏 … --> 放在最前面，导进别处栏也跟着来
+      h("button", { "data-wk": "statetplexport", onClick: () => { const c = cleanStateTpl(v); if (!c || !String(c.html || "").trim()) { if (window.__toast) window.__toast("这张还是空的"); return; }
+          const txt = stateTplHtmlFields(c.html) || !c.fields.length ? c.html : "<!--栏\n" + c.fields.map(f => f.name + " ｜ " + (f.desc || "")).join("\n") + "\n-->\n" + c.html;
+          if (typeof saveTextFile === "function") saveTextFile((fileBase || "心声卡") + "-心声卡.html", txt, "text/html"); },
+        className: "active:opacity-70", style: { padding: "6px 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, background: "transparent" } }, "导出成 .html"),
       h("input", { ref: fileRef, type: "file", accept: ANY_FILE, style: { display: "none" },
         onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; readTextFileGuarded(f, "这不像 HTML 文件，换一份 .html 或 .txt").then(txt => { if (txt != null) { takeHtml(txt); if (window.__toast) window.__toast("导进来了"); } }); } })),
     h(StateTplShelf, { cur: v, onApply: tpl => onChange({ html: tpl.html || "", fields: Array.isArray(tpl.fields) ? tpl.fields : [] }) }),
@@ -27012,7 +27017,7 @@ function ChatSettings({
     ),
   // 心声卡自己写（她 2026-10-18：放「TA 的聊天长相」里；2026-12-14 从 CSS 那节分出来单独一节，HTML、导入、我存的心声卡都在这儿）
   show("dress", { title: "心声卡 · 自己写 HTML", ...sec("look-state") },
-    h(StateTplEditor, { value: stateTpl, onChange: setStateTpl })), show("act", { title: "主动消息 · 朋友圈 / 主动找你", ...sec("act") },
+    h(StateTplEditor, { value: stateTpl, onChange: setStateTpl, fileBase: (settings.remark || (character && character.name) || "TA") })), show("act", { title: "主动消息 · 朋友圈 / 主动找你", ...sec("act") },
   // 申请信（v74.507；她 2026-10-02：「移下去到主动消息那里」）：还没开空间时，TA自己想更进一步就能写一封；关掉就不会
   //   名字不叫「主动表白」了（她 2026-10-17：「现在空间不止是情侣」）
   h("div", { className: "flex items-center justify-between pt-5" },

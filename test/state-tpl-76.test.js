@@ -124,3 +124,10 @@ test("{{TA}} 照性别给代词，跟状态卡顶上同一个出处", () => {
     assert.equal(f({ name: "顾朝" }, {}, "", 0).TA, "他");
   } finally { delete global.window; }
 });
+
+test("心声卡能导出成一个 .html；手填的栏补成 <!--栏 --> 一起带走", () => {
+  const ed = slice(comp, "function StateTplEditor(", "function dateTapTs(");
+  assert.match(ed, /"data-wk": "statetplexport"/);
+  assert.match(ed, /saveTextFile\(\(fileBase \|\| "心声卡"\) \+ "-心声卡\.html", txt, "text\/html"\)/);
+  assert.match(ed, /"<!--栏\\n" \+ c\.fields\.map/);
+});
