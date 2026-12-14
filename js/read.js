@@ -606,6 +606,57 @@
 
     const totalPages = pages ? pages.length : 1;
     const curParas = pages ? (pages[Math.min(pageIdx, totalPages - 1)] || []) : [];
+    // ---- 一起读 × 一起学（她 2026-12-14「都做吧」）：开成一门课、考考我、划线收闪卡。账都记进一起学那门课（study-core.js bookCourseFor）
+    const SCk = typeof window !== "undefined" ? window.StudyCore : null;
+    const course = SCk && SCk.bookCourseFor ? SCk.bookCourseFor(book, null, false) : null;
+    const ensureCourse = function () {
+      if (!SCk || !SCk.bookCourseFor) { props.toast && props.toast("一起学还没准备好"); return null; }
+      if (!partner && !course) { props.toast && props.toast("先邀一个人一起读，TA 来当这门课的老师"); setPickOpen(true); return null; }
+      const c = SCk.bookCourseFor(book, partner && partner.id, true);
+      if (c && book.courseId !== c.id) props.onPatch({ courseId: c.id });
+      return c;
+    };
+    const [quiz, setQuiz] = useState(null);   // { list:[{q,opts,ans,explain}], ans:{i:选了哪个}, from, to }
+    const [quizBusy, setQuizBusy] = useState(false);
+    const doQuiz = async function () {
+      if (quizBusy) return;
+      if (!partner) { props.toast && props.toast("先邀一个人一起读，TA 来出题"); setPickOpen(true); return; }
+      const c = ensureCourse(); if (!c || !pages) return;
+      const from = Math.max(0, pageIdx - 2), text = pages.slice(from, pageIdx + 1).map(function (pg) { return pg.join("\n"); }).join("\n").slice(-7000);
+      setQuizBusy(true);
+      try {
+        const sys = readHead(props.ctxFor, partner) + "你和「" + (((props.profile || {}).name) || "她") + "」一起读《" + (book.title || "这本书") + "》，她刚读完下面这几页，你来考考她记住了没有、读懂了没有。"
+          + "\n【她刚读的】\n" + text
+          + "\n\n出 3 道单选题，只考这几页里真写了的东西：情节、人物做了什么为什么、关键的词句和意思；别考这几页之外的，也别考太细的数字。每题 4 个选项，只有一个对。"
+          + "explain 用你自己说话的样子讲一句为什么是这个答案。\n只输出 JSON：{\"quiz\":[{\"q\":\"题目\",\"opts\":[\"选项\",\"选项\",\"选项\",\"选项\"],\"ans\":正确选项的下标从0数,\"explain\":\"为什么\"}]}";
+        const raw = await callAI(bg, sys, [{ role: "user", content: "出题吧。" }], { biFor: partner });
+        const d = extractJSON(raw) || {};
+        const list = (Array.isArray(d.quiz) ? d.quiz : []).filter(function (x) { return x && x.q && Array.isArray(x.opts) && x.opts.length >= 2 && Number(x.ans) >= 0 && Number(x.ans) < x.opts.length; }).slice(0, 5);
+        if (!list.length) throw new Error("TA 没出成题，再试一次");
+        setQuiz({ list: list, ans: {}, from: from, to: pageIdx, curId: c.id });
+      } catch (e) { props.toast && props.toast(String((e && e.message) || e).slice(0, 80)); }
+      finally { setQuizBusy(false); }
+    };
+    const answerQuiz = function (i, k) {
+      if (!quiz || quiz.ans[i] != null) return;
+      const x = quiz.list[i], ok = Number(k) === Number(x.ans);
+      try { SCk.radioAnswer(quiz.curId, { id: "book_" + book.id + "_" + quiz.to + "_" + i, key: "book_" + book.id + "_" + quiz.to + "_" + i, q: x.q, opts: x.opts, ans: x.ans, explain: x.explain }, ok); } catch (e) {}
+      const ans = Object.assign({}, quiz.ans, { [i]: k }), nq = Object.assign({}, quiz, { ans: ans });
+      setQuiz(nq);
+      if (Object.keys(ans).length === quiz.list.length) {
+        const right = quiz.list.filter(function (y, j) { return Number(ans[j]) === Number(y.ans); }).length, wrong = quiz.list.filter(function (y, j) { return Number(ans[j]) !== Number(y.ans); }).map(function (y) { return String(y.q).slice(0, 30); });
+        try { SCk.pushCurriculumSummary(quiz.curId, "book_" + book.id + "_" + quiz.to, "在一起读里读完《" + (book.title || "") + "》第 " + (quiz.from + 1) + "–" + (quiz.to + 1) + " 页，" + partner.name + " 考了 " + quiz.list.length + " 道，对 " + right + " 道" + (wrong.length ? "，错在：" + wrong.join("／") : "") + "。"); } catch (e) {}
+      }
+    };
+    // 划的线、圈的词、她批的那句收成闪卡：正面是那几个字；外语的背面先放中文意思，再接批语
+    const toFlash = async function (a) {
+      const c = ensureCourse(); if (!c) return;
+      const front = String(a.quote || a.anchor || a.note || "").trim().slice(0, 200); if (!front) return;
+      let back = String(a.note || "").trim();
+      try { if (typeof translatableLang === "function" && translatableLang(front) && typeof translateToZh === "function") { const z = await translateToZh(front); const zz = String((z && z.zh) || z || "").trim(); if (zz && zz !== front) back = zz + (back ? "\n" + back : ""); } } catch (e) {}
+      const n = SCk.bookFlashAdd(c.id, [{ id: Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6), pointId: "book", front: front, back: (back || "（《" + (book.title || "") + "》里划的）").slice(0, 400), aside: "", createdAt: Date.now() }]);
+      props.toast && props.toast(n ? "收进「" + c.subject + "」的闪卡了" : "这张已经有了");
+    };
     const pageAnns = (book.annotations || []).filter(function (a) { return a.page === pageIdx; });
     const annsForPara = function (i) { return pageAnns.filter(function (a) { return a.para === i; }); };
 
@@ -1029,6 +1080,9 @@
       setOpen ? h("div", { "data-wk": "block", style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 14, marginTop: 9, padding: "9px 11px", borderRadius: 12, background: skinAlpha(t.bg2, "cc"), border: "1px solid " + t.line } },
         // 正文字体（群友 2026-10-14：「希望能让一起读界面字体修改为默认系统字体」，她：「不能多搞几个字体选择吗」）：
         //   名单只问 FontChoice 那一份（跟主题换字体同一份，one-public-mechanism），书宋＝原来那支，记在这本书上
+        h("button", { "data-wk": "readcourse", "data-on": course ? "1" : "0", onClick: function () { if (course) { props.toast && props.toast("这本已经是一起学里的「" + course.subject + "」，去一起学就能上课"); return; } const c = ensureCourse(); if (c) props.toast && props.toast("开好了：一起学里的「" + c.subject + "」，" + (partner ? partner.name : "TA") + " 当老师"); },
+          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "3px 10px", borderRadius: 999, color: course ? t.bg2 : t.sub, background: course ? t.ink : "transparent", border: "1px solid " + (course ? t.ink : t.line) } },
+          course ? "已开成课" : "开成一门课"),
         h("button", { "data-wk": "readnight", "data-on": night ? "1" : "0", onClick: function () { const v = !night; setNight(v); try { saveJSON("x_readNight", v); } catch (e) {} },
           style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "3px 10px", borderRadius: 999, color: night ? t.bg : t.sub, background: night ? t.ink : "transparent", border: "1px solid " + (night ? t.ink : t.line) } },
           night ? "夜间：开" : "夜间：关"),
@@ -1107,7 +1161,8 @@
                   h("div", { style: { flex: 1 } },
                     h("div", { style: { display: "flex", alignItems: "center", gap: 4, marginBottom: 2 } },
                       h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: isRead ? "#3f6ea8" : t.tint } }, a.who === "user" ? "我批" + (a.anchor ? "「" + a.anchor.slice(0, 14) + (a.anchor.length > 14 ? "…" : "") + "」" : "") : a.charName + (isRead ? " · 亲读" : a.replyOf ? " · 回你的批语" : "") + (a.quote ? " · " + a.mark + "「" + a.quote.slice(0, 12) + (a.quote.length > 12 ? "…" : "") + "」" : "") + (a.tag ? " · " + a.tag : "")),
-                      (tp && typeof TtsDot === "function") ? h(TtsDot, { k: "rann" + a.id, text: a.note, spk: ch, tp: tp }) : null),
+                      (tp && typeof TtsDot === "function") ? h(TtsDot, { k: "rann" + a.id, text: a.note, spk: ch, tp: tp }) : null,
+                      (a.quote || a.anchor) ? h("button", { "data-wk": "readflash", onClick: function (e) { e.stopPropagation(); toFlash(a); }, style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, border: "1px solid " + t.line, borderRadius: 999, padding: "0 7px" } }, "收进闪卡") : null),
                     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: isRead ? t.ink : t.sub } }, transShow(a.note))));
               }));
           }));
@@ -1129,6 +1184,7 @@
             h("button", { "data-wk": "block", onClick: queueForYanqiu, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff", background: "#3f6ea8", borderRadius: 999, padding: "9px 15px", boxShadow: "0 3px 12px rgba(63,110,168,.3)" }, "data-wk": "readreaderbtn", "data-part": "10" }, "📨 送这页给言秋"),
             h("button", { "data-wk": "block", onClick: pullYanqiuReplies, disabled: pulling, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#3f6ea8", background: t.bg2, border: "1px solid #3f6ea855", borderRadius: 999, padding: "9px 14px", opacity: pulling ? .6 : 1 }, "data-wk": "readreaderbtn", "data-part": "11" }, pulling ? "取…" : "📥 取批注"))
         : h("button", { "data-wk": "block", onClick: function () { doAnnotate(); }, disabled: busy, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#f3efe6", background: t.ink, borderRadius: 999, padding: "9px 15px", boxShadow: "0 3px 12px rgba(0,0,0,.22)", opacity: busy ? .6 : 1 }, "data-wk": "readreaderbtn", "data-part": "12" }, "✎ 批注"),
+      h("button", { "data-wk": "readquiz", onClick: doQuiz, disabled: quizBusy, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line, borderRadius: 999, padding: "9px 14px", opacity: quizBusy ? .6 : 1 } }, quizBusy ? "在出题…" : "考考我"),
       h("button", { "data-wk": "readnarr", "data-on": narr ? "1" : "0", onClick: function () { if (narr) narrStop(); else narrStart(pageIdx, 0); },
         style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: narr ? "#fff" : t.ink, background: narr ? t.tint : t.bg2, border: "1px solid " + (narr ? t.tint : t.line), borderRadius: 999, padding: "9px 14px" } },
         narr ? (narr.st === "gen" ? "… 准备念" : "⏸ 停下") : "🔈 TA 念"),
@@ -1149,6 +1205,22 @@
     return h("div", { className: "h-full flex flex-col", style: night ? { position: "relative", background: READ_NIGHT.bg, color: READ_NIGHT.ink } : { position: "relative" }, "data-wk": "readreader", "data-part": "r2", "data-night": night ? "1" : "0" },
       full ? h("div", { className: "shrink-0", style: { height: "env(safe-area-inset-top)" } }) : h(Head, { zh: book.title, sub: partner ? "和 " + partner.name + " 一起读" : "还没邀人", onBack: props.onBack }),
       full ? null : topbar, full ? null : yqHead, reader, selBar, full ? null : actionBar, footer,
+      // 考考我那几道题：一题一块，点选项当场判对错、给 TA 那句解释；答完一并记进那门课（错的进错题本）
+      quiz ? h("div", { "data-wk": "readquizsheet", onClick: function () { setQuiz(null); }, style: { position: "absolute", inset: 0, zIndex: 40, background: "rgba(0,0,0,.35)", display: "flex", alignItems: "flex-end" } },
+        h("div", { onClick: function (e) { e.stopPropagation(); }, style: { width: "100%", maxHeight: "80%", overflowY: "auto", background: t.bg, borderRadius: "16px 16px 0 0", padding: "16px 16px calc(16px + env(safe-area-inset-bottom))" } },
+          h("div", { className: "flex items-center justify-between", style: { marginBottom: 10 } },
+            h("span", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, fontWeight: 600 } }, (partner ? partner.name : "TA") + " 考你 · 第 " + (quiz.from + 1) + "–" + (quiz.to + 1) + " 页"),
+            h("button", { onClick: function () { setQuiz(null); }, style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, Object.keys(quiz.ans).length === quiz.list.length ? "完成" : "关上")),
+          quiz.list.map(function (x, i) { const got = quiz.ans[i];
+            return h("div", { key: i, "data-wk": "readquizq", style: { marginBottom: 14 } },
+              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.6, marginBottom: 6 } }, (i + 1) + ". " + x.q),
+              x.opts.map(function (o, k) { const isAns = Number(k) === Number(x.ans), picked = got != null && Number(got) === k;
+                return h("button", { key: k, "data-wk": "readquizopt", onClick: function () { answerQuiz(i, k); }, className: "w-full", style: { display: "block", textAlign: "left", marginBottom: 5, padding: "8px 11px", borderRadius: 9,
+                  fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink,
+                  border: "1px solid " + (got != null && isAns ? "#3f8a5a" : picked ? "#b0503f" : t.line), background: got != null && isAns ? "#3f8a5a1a" : picked ? "#b0503f14" : t.bg2 } }, String.fromCharCode(65 + k) + "  " + o); }),
+              got != null ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: Number(got) === Number(x.ans) ? "#3f8a5a" : "#b0503f", marginTop: 4, lineHeight: 1.6 } },
+                (Number(got) === Number(x.ans) ? "对了。" : "不对，是 " + String.fromCharCode(65 + Number(x.ans)) + "。") + (x.explain ? x.explain : "")) : null); }),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "答过的记在一起学「" + ((course && course.subject) || "") + "」里，错的进错题本。"))) : null,
       noteSheet ? h(NoteSheet, { anchor: noteSheet.anchor, t: t, mine: !!noteSheet.mine, who: partner ? partner.name : "Ta", onSave: function (v) { if (noteSheet.mine) saveMyNote(noteSheet.anchor, v); else saveNoteForYanqiu(noteSheet.anchor, v); }, onClose: function () { setNoteSheet(null); } }) : null,
       pickOpen ? h(PartnerPicker, { characters: props.characters, currentId: book.partnerId, t: t,
         roomId: book.roomId || "main",

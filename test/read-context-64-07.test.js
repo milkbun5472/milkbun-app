@@ -24,7 +24,7 @@ test("上下文这条线真的接进来了——一路从 App 传到 Reader", ()
   // 七处调用都得接上：批注 / 讲这页 / 讲这段 / 讲这句 / 讨论 / 把这本记住 / 折进这本书
   // ⚠️v67.54 起这几处后面还跟着 talkTail()，所以别再钉「ctxFor 是最后一个参数」——
   //   钉的是【每一处都把它传进去了】（8＝七处调用 + 一处往下传的 props）。
-  assert.equal((code.match(/props\.ctxFor/g) || []).length, 9, "有调用点没把 ctxFor 传进去");
+  assert.equal((code.match(/props\.ctxFor/g) || []).length, 10, "有调用点没把 ctxFor 传进去");
 });
 
 test("readHead 只此一份：接得上就发整份 bundle，接不上才退回老两条", () => {

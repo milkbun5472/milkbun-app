@@ -11,7 +11,7 @@ const fn = name => { const i = src.indexOf("function " + name + "("); assert.ok(
 
 // 桩照 addMaterial 写的那一份：课身上 materials:[{id,name,kind,chars,addedAt}]，正文进 MAT_CACHE / 那张表
 function harness() {
-  const ctx = { Math, JSON, Number, String, Array, Object, Set };
+  const ctx = { Math, JSON, Number, String, Array, Object, Set, SC: {} };
   vm.createContext(ctx);
   vm.runInContext("const MAT_BUDGET = 6000, MAT_CHUNK = 700; const MAT_CACHE = {};\n"
     + ["materialChunks", "cnToInt", "askedPages", "chunkScore", "queryGrams", "materialText"].map(fn).join("\n")

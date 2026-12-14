@@ -915,12 +915,15 @@
   const MAT_BUDGET = 25000, MAT_CHUNK = 700;
   let _matStore = null;
   function matStore() { if (!_matStore && typeof makeTextStore === "function") _matStore = makeTextStore("StudyDocsDB", "docs"); return _matStore; }
-  const MAT_CACHE = {};   // id → 全文；读一次留着，拼提示词那一步是同步的
+  const MAT_CACHE = {};
+  let _bookStore = null;   // id → 全文；读一次留着，拼提示词那一步是同步的
   async function loadMaterials(cur) {
     const st = matStore(), list = (cur && cur.materials) || [];
     if (!st) return;
     for (let i = 0; i < list.length; i++) {
       const m = list[i];
+      // 一起读那本书（bookId）：正文不另存一份，去一起读那张表取（她 2026-12-14 一起读 × 一起学）
+      if (MAT_CACHE[m.id] == null && m.bookId) { try { if (!_bookStore && typeof makeTextStore === "function") _bookStore = makeTextStore("LisaReadDB", "books"); MAT_CACHE[m.id] = String((_bookStore && await _bookStore.get(m.bookId)) || ""); } catch (e) { MAT_CACHE[m.id] = ""; } continue; }
       if (MAT_CACHE[m.id] == null) { try { MAT_CACHE[m.id] = String(await st.get(m.id) || ""); } catch (e) { MAT_CACHE[m.id] = ""; } }
     }
   }
@@ -999,6 +1002,7 @@
     return "【她传上来的资料（" + (total <= cap ? "全部" : "挑了跟这节有关的几段") + "）】\n"
       + picked.map(function (c) { const head = c.name !== last ? "〔" + c.name + "〕\n" : ""; last = c.name; return head + c.text; }).join(total <= cap ? "\n\n" : "\n…\n")
       + "\n这是她正在学的那份东西：讲法、术语、例题尽量跟着它走；它没讲到的，你照自己会的补，顺口说一句这是资料外的。"
+      + (SC.bookProgressLine && SC.bookProgressLine(cur) ? "\n" + SC.bookProgressLine(cur) : "")
       + (picked.some(function (c) { return c.page; }) ? "\n〔PDF 第 N 页〕是文件里的第几页。她说「第几页」多半指书上印的页码，可能跟它差几页——对不上时先在那几页正文里找印着的页码再对；资料里真没有那一页，就直说没看到，别编那页上有什么。" : "");
   }
   // 按数字筛（群友 2026-10-08：「让他找词频大于等于 8 的，他一直漏掉单词，换了模型也一样」）。
@@ -5004,6 +5008,7 @@
     // 各人桌上的进度条（群友 2026-10-25「有个进度条更真实，有种他们真的在干活的感觉」）：跟着这一次开口一起报，不另花调用
     const desks = sess.desks || {};
     const deskLines = chars.map(function (c) { const d = desks[c.id]; return d && d.doing ? "· " + c.name + "：" + d.doing + "，做到 " + (Number(d.pct) || 0) + "%" : null; }).filter(Boolean);
+    if (sess.link_book) { const _bk = (loadJSON("x_read_books", []) || []).find(function (b) { return b && b.id === sess.link_book; }); if (_bk) deskLines.push("· " + uName + "：在读《" + (_bk.title || "") + "》，从第 " + ((sess.bookStartPage || 0) + 1) + " 页读起，现在翻到第 " + ((Number(_bk.page) || 0) + 1) + " 页"); }
     if (sess.myPct != null) deskLines.push("· " + uName + "：" + (sess.task || "自习") + "，她自己标的是 " + sess.myPct + "%");
     if (deskLines.length) parts.push("【各自桌上的进度】\n" + deskLines.join("\n"));
     parts.push("【这一下】" + why);
@@ -5062,6 +5067,9 @@
     const [task, setTask] = useState("");
     const [dur, setDur] = useState(45);
     const [link, setLink] = useState(props.initialLink || "");   // "cur:<id>" / "paper:<id>" / ""
+    // 这轮在读哪本书（她 2026-12-14 一起读 × 一起学）：读了几页记下来，那本书开成了课就记到那门课上
+    const [bookId, setBookId] = useState("");
+    const books = (typeof loadJSON === "function" ? loadJSON("x_read_books", []) || [] : []).slice().sort(function (a, b) { return (b.lastReadTs || 0) - (a.lastReadTs || 0); }).slice(0, 12);
     const curs = loadCurricula().slice().sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); });
     const papers = loadSessions().filter(function (s) { return s && !s.curriculum_id && s.mode === "costudy"; }).sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); });
     const toggle = function (id) { setPicked(function (p) { return p.indexOf(id) >= 0 ? p.filter(function (x) { return x !== id; }) : p.concat([id]); }); };
@@ -5073,6 +5081,7 @@
       if (!ok) return;
       const sess = { id: "st_" + Date.now(), mode: "selfstudy", curriculum_id: null, character_ids: picked.slice(), teacher_id: null,
         link_cur: link.indexOf("cur:") === 0 ? link.slice(4) : null, link_paper: link.indexOf("paper:") === 0 ? link.slice(6) : null,
+        link_book: bookId || null, bookStartPage: bookId ? Number((books.find(function (b) { return b.id === bookId; }) || {}).page) || 0 : 0,
         subject: task.trim() || (function () { const c = link.indexOf("cur:") === 0 ? findCurriculum(link.slice(4)) : null; return c ? c.subject : "自习"; })(),
         task: task.trim(), durationMin: dur, startTs: Date.now(), endTs: 0, halfSaid: false, opened: false,
         roomId: props.roomId || null, created_at: Date.now(), updated_at: Date.now(), progress: {}, transcript: [] };
@@ -5094,6 +5103,10 @@
           chip("none", "不挂", !link, function () { setLink(""); }),
           curs.map(function (c) { return chip("c" + c.id, c.subject, link === "cur:" + c.id, function () { setLink("cur:" + c.id); }); }),
           papers.map(function (p) { return chip("p" + p.id, "研究纸 · " + p.subject, link === "paper:" + p.id, function () { setLink("paper:" + p.id); }); })),
+        books.length ? label("这轮读哪本书（可以不选）") : null,
+        books.length ? h("div", { "data-wk": "selfbook", style: { display: "flex", flexWrap: "wrap" } },
+          chip("nb", "不读书", !bookId, function () { setBookId(""); }),
+          books.map(function (b) { return chip("b" + b.id, "《" + String(b.title || "").slice(0, 14) + "》", bookId === b.id, function () { setBookId(b.id); }); })) : null,
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: STUDY_SKIN.fog, lineHeight: 1.7, marginTop: 4 } }, "挂了课：这轮的时长算进那门课，收尾写一条自习小结挂在那门课里，下一节课老师看得到你自习时做到哪。")),
       h(StudyFooter, null,
         h("button", { "data-wk": "selfstart", onClick: create, disabled: !ok, className: "w-full active:opacity-80", style: { fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", fontWeight: 700, color: STUDY_SKIN.paper, background: ok ? skin.accent : STUDY_SKIN.line, borderRadius: 13, padding: "13px" } }, ok ? "开始自习" : "先挑至少一个人")));
@@ -5142,10 +5155,14 @@
     const finish = async function () {
       if (sessRef.current.endTs) return;
       commit(Object.assign({}, sessRef.current, { endTs: Date.now() }));
-      const r = await talk("这轮自习到点了（" + uName + " 一共学了 " + selfElapsedMin(sessRef.current) + " 分钟）。各说一句收尾，照各自的性子。", { summary: !!(sessRef.current.link_cur || sessRef.current.link_paper) });
+      const r = await talk("这轮自习到点了（" + uName + " 一共学了 " + selfElapsedMin(sessRef.current) + " 分钟）。各说一句收尾，照各自的性子。", { summary: !!(sessRef.current.link_cur || sessRef.current.link_paper || sessRef.current.link_book) });
       const sum = r && r.summary;
-      if (sum) {
-        const s = sessRef.current, text = "〔自习 " + selfElapsedMin(s) + " 分钟" + (s.task ? "：" + s.task : "") + "〕" + sum;
+      // 读了哪本、从第几页读到第几页：照一起读存着的进度现算
+      const _bk = sessRef.current.link_book ? (loadJSON("x_read_books", []) || []).find(function (b) { return b && b.id === sessRef.current.link_book; }) : null;
+      const readLine = _bk ? "读《" + (_bk.title || "") + "》第 " + ((sessRef.current.bookStartPage || 0) + 1) + "–" + ((Number(_bk.page) || 0) + 1) + " 页" : "";
+      if (sum || readLine) {
+        const s = sessRef.current, text = "〔自习 " + selfElapsedMin(s) + " 分钟" + (s.task ? "：" + s.task : "") + (readLine ? "；" + readLine : "") + "〕" + (sum || "");
+        if (_bk && SC.bookCourseFor) { const bc = SC.bookCourseFor(_bk, null, false); if (bc && bc.id !== s.link_cur && typeof pushCurriculumSummary === "function") pushCurriculumSummary(bc.id, s.id, text); }
         commit(Object.assign({}, s, { summary: text }));
         if (s.link_cur && typeof pushCurriculumSummary === "function") pushCurriculumSummary(s.link_cur, s.id, text);
         if (s.link_paper) saveSessions(loadSessions().map(function (x) { return x.id === s.link_paper ? Object.assign({}, x, { updated_at: Date.now(), transcript: (x.transcript || []).concat([{ id: "n_" + Date.now(), role: "note", name: "自习记录", content: text, ts: Date.now() }]) }) : x; }));
