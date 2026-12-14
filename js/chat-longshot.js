@@ -52,7 +52,9 @@
     if (k === "system" || k === "narration" || k === "pat" || k === "ooc") return { t: "sys", text: String(m.content || "").replace(/\s+/g, " ").slice(0, 120) };
     const src = m.imageRef || m.url || m.img || (m.imgKey ? m.imgKey : "");
     if ((k === "emote" || k === "photo" || k === "selfie" || k === "image") && src) return { t: "img", src, alt: k === "emote" ? "[表情]" + (m.keyword ? " " + String(m.keyword).slice(0, 20) : "") : "[照片]" + (m.desc ? " " + String(m.desc).slice(0, 40) : ""), small: k === "emote" };
-    const raw0 = String(m.content || m.desc || "").trim();
+    let raw0 = String(m.content || m.desc || "").trim();
+    // 语音存成一整串 {"voice":"…","emo":"…"} 的（她 2026-12-14 存图）：跟屏幕上的语音条一样只取里面那句话
+    if (k === "voice" && typeof g.unwrapVoiceJson === "function") { const u = g.unwrapVoiceJson(raw0); if (u && typeof u === "object" && typeof u.voice === "string") raw0 = u.voice.trim(); }
     // 存长图跟屏幕上同一份字（群里 2026-12-08：日语那几条没带译文，语音那条 (chuckle)、<#0.4#> 原样印在图上）：
     //   声音标签、停顿记号走 showClean 擦掉；译文用随消息来的那份，没有就用点开翻过的那份缓存
     let text = typeof g.showClean === "function" ? String(g.showClean(raw0, m.role === "user") || "").trim() : raw0;

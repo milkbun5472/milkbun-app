@@ -15973,6 +15973,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 「原文 | 中文」写进语音的：念原文，中文另存成译文（群友 2026-10-26）
         const _vbi = typeof splitBilingual === "function" ? splitBilingual(vt, hanLangOf(char)) : null;
         if (_vbi) vt = _vbi.text;
+        // 写成「{"voice":…} | 中文」的（她 2026-12-14 存图：语音那条印成一整串 JSON）：竖线劈开后左边才是一串 JSON，再拆一次
+        if (_vbi && typeof unwrapVoiceJson === "function") { const _u2 = unwrapVoiceJson(String(vt).trim()); if (_u2 && typeof _u2 === "object" && typeof _u2.voice === "string" && _u2.voice.trim()) vt = _u2.voice.trim(); }
         pChat(chatKey, p => [...p, { role: "assistant", kind: "voice", content: vt, ...(_vbi ? { zh: _vbi.zh } : {}), emo: vEmo, dur: Math.max(1, Math.min(60, Math.round(vt.replace(/\s/g, "").length / 3))), ts: Date.now(), turnId, read: false }]);
       };
       // 粤语这类角色开着双语，模型漏了竖线的那几泡自己补上中译（她 2026-10-11：「档案里用粤语的角色强制出翻译」）——
@@ -18402,6 +18404,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             let vt = stripEchoedMeta(stripAiStamp(typeof splitVoiceEmote === "function" ? splitVoiceEmote(item.text).voice : item.text));
             const _gvbi = typeof splitBilingual === "function" ? splitBilingual(vt, hanLangOf(spk)) : null;   // 念原文，中文另存成译文
             if (_gvbi) vt = _gvbi.text;
+            if (_gvbi && typeof unwrapVoiceJson === "function") { const _gu2 = unwrapVoiceJson(String(vt).trim()); if (_gu2 && typeof _gu2 === "object" && typeof _gu2.voice === "string" && _gu2.voice.trim()) vt = _gu2.voice.trim(); }
             const gEmo = item.voiceEmo && ["happy","sad","angry","fearful","disgusted","surprised","neutral"].includes(String(item.voiceEmo)) ? String(item.voiceEmo) : undefined;
             const q = gQuoteIn(item, i);
             pGChat(groupId, p => [...p, { role: "assistant", senderId: spk.id, senderName: spk.name, kind: "voice", content: vt, ...(_gvbi ? { zh: _gvbi.zh } : {}), emo: gEmo, dur: Math.max(1, Math.min(60, Math.round(vt.replace(/\s/g, "").length / 3))), ...q, mid: "gvm_" + Date.now() + "_" + i, ts: Date.now(), turnId: gTurnId }]);
