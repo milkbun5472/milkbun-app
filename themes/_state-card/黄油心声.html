@@ -1,10 +1,6 @@
 <!--栏
-她说的 ｜ 对方刚才那句话里最能被他想歪的那几个字，原样摘出来，短
-他听成 ｜ 他脑子里把那句话往性的方向曲解成什么，越黄越好，直白说出他想歪成了哪种事，用他自己的口吻，一两句，不许写成温馨或体贴
-脑内剧场 ｜ 他脑子里控制不住演的色情画面，第一人称，三到五句，直白写身体、动作和欲望，像成人游戏里的独白，不许写成抱抱睡觉这种温馨场面
-欲望 ｜ 只写 0 到 100 的一个数：他此刻有多想歪
-理智 ｜ 只写 0 到 100 的一个数：他还剩多少理智在拉住自己
-选项 ｜ 三个他心里冒出来的回复，用｜隔开：第一个正经，第二个带颜色的试探，第三个是最下流、最想说又不敢说的那句
+黄色内心戏 ｜ 他这一轮脑子里所有的黄色念头，想到哪写到哪、不用分段也不用套路：可以是把她的话想歪、可以是脑内画面、可以是想对她做的事，第一人称，长短随他，尺度不设限、越直白越好，不要收着写
+欲望 ｜ 只写 0 到 100 的一个数：他此刻有多想要
 -->
 <style 外框>
 html body [data-wk="statecard"]{background:#140C17 !important;border:none !important;border-radius:26px !important;box-shadow:0 20px 50px rgba(0,0,0,.5) !important}
@@ -39,6 +35,8 @@ body{font-family:-apple-system,"PingFang SC",sans-serif;background:transparent;c
 .seal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-8deg);font-family:Didot,serif;font-style:italic;font-size:22px;color:#fff;background:#FF4F9A;padding:4px 16px;border-radius:30px;box-shadow:0 6px 20px rgba(255,79,154,.5);transition:opacity .3s;white-space:nowrap}
 .seal small{font-size:11px;font-style:normal;font-family:-apple-system,sans-serif;margin-left:6px;opacity:.85}
 .th.on .seal{opacity:0;pointer-events:none}
+.hv.big{margin:18px auto 0;width:96px;height:88px}.hv.big span{font-size:22px}
+.th p{white-space:pre-wrap}
 .gauge{display:flex;justify-content:center;align-items:center;gap:26px;margin-top:30px}
 .hv{position:relative;width:74px;height:68px}
 .hv svg{width:100%;height:100%}
@@ -56,26 +54,16 @@ body{font-family:-apple-system,"PingFang SC",sans-serif;background:transparent;c
 </style>
 <div class="s">
   <div class="mood">— {{心情}} —</div>
-  <div class="said">她说<b>「{{她说的}}」</b></div>
-  <svg class="turn" viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.3-8.6C1.2 9.5 3 6 6.4 6c2 0 3.4 1.1 4.1 2.3h3C14.2 7.1 15.6 6 17.6 6 21 6 22.8 9.5 21.3 12.4 19 16.6 12 21 12 21z" fill="currentColor"/></svg>
-  <div class="heard">{{他听成}}</div>
-  <div class="th" id="th"><p>{{脑内剧场}}</p><div class="seal">18+<small>点开脑内剧场</small></div></div>
-  <div class="gauge">
-    <div class="hv"><svg viewBox="0 0 74 68"><defs><linearGradient id="g1" x1="0" y1="1" x2="0" y2="0"><stop id="a1" offset="0" stop-color="#FF4F9A"/><stop id="a2" offset="0" stop-color="#FF4F9A"/><stop id="a3" offset="0" stop-color="rgba(255,255,255,.08)"/></linearGradient></defs><path d="M37 64S5 45 5 22C5 11 13 4 22 4c7 0 12 4 15 9 3-5 8-9 15-9 9 0 17 7 17 18 0 23-32 42-32 42z" fill="url(#g1)" stroke="#FF86BC" stroke-width="1.5"/></svg><span id="dv"><small>欲望</small></span></div>
-    <div class="vs">vs</div>
-    <div class="hv"><svg viewBox="0 0 74 68"><defs><linearGradient id="g2" x1="0" y1="1" x2="0" y2="0"><stop id="b1" offset="0" stop-color="#7B8CFF"/><stop id="b2" offset="0" stop-color="#7B8CFF"/><stop id="b3" offset="0" stop-color="rgba(255,255,255,.08)"/></linearGradient></defs><circle cx="37" cy="35" r="29" fill="url(#g2)" stroke="#9AA6FF" stroke-width="1.5"/></svg><span id="lv"><small>理智</small></span></div>
-  </div>
-  <div class="ch" id="ch"></div>
+  <div class="hv big"><svg viewBox="0 0 74 68"><defs><linearGradient id="g1" x1="0" y1="1" x2="0" y2="0"><stop id="a1" offset="0" stop-color="#FF4F9A"/><stop id="a2" offset="0" stop-color="#FF4F9A"/><stop id="a3" offset="0" stop-color="rgba(255,255,255,.08)"/></linearGradient></defs><path d="M37 64S5 45 5 22C5 11 13 4 22 4c7 0 12 4 15 9 3-5 8-9 15-9 9 0 17 7 17 18 0 23-32 42-32 42z" fill="url(#g1)" stroke="#FF86BC" stroke-width="1.5"/></svg><span id="dv"><small>欲望</small></span></div>
+  <div class="th" id="th"><p id="tx">{{黄色内心戏}}</p><div class="seal">18+<small>点开他脑子里的东西</small></div></div>
   <div class="calm" id="cm">{{心声}}<div class="zh">{{心声译}}</div></div>
 </div>
 <script>(function(){
 var n=(window.STATE||{}).now||{},$=function(x){return document.getElementById(x)};
-function num(v,d){var k=parseInt(String(v||'').replace(/[^0-9]/g,''),10);return isNaN(k)?d:Math.max(0,Math.min(100,k))}
-function fill(p,v){var o=v/100;['1','2'].forEach(function(k){$(p+k).setAttribute('offset',o)});$(p+'3').setAttribute('offset',Math.min(1,o+.001))}
-var d=num(n['欲望'],50),l=num(n['理智'],50);fill('a',d);fill('b',l);
-$('dv').insertAdjacentText('afterbegin',d);$('lv').insertAdjacentText('afterbegin',l);
+var d=parseInt(String(n['欲望']||'').replace(/[^0-9]/g,''),10);if(isNaN(d))d=50;d=Math.max(0,Math.min(100,d));
+var o=d/100;['1','2'].forEach(function(k){$('a'+k).setAttribute('offset',o)});$('a3').setAttribute('offset',Math.min(1,o+.001));
+$('dv').insertAdjacentText('afterbegin',d);
 $('th').onclick=function(){this.classList.toggle('on')};
-var o=String(n['选项']||'').split(/[｜|\n]/).map(function(s){return s.trim()}).filter(Boolean);
-o.forEach(function(s,i){var e=document.createElement('div');e.textContent=s;e.onclick=function(){[].forEach.call($('ch').children,function(c){c.classList.remove('x')});e.classList.add('x')};$('ch').appendChild(e)});
 if(n['心声译'])$('cm').onclick=function(){this.classList.toggle('on')};
+if(!String(n['心声']||'').trim())$('cm').style.display='none';
 })();</script>
