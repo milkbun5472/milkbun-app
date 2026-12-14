@@ -14,7 +14,7 @@ assert.strictEqual(SC.bookFlashAdd(c.id, [{ id: "f", front: "玫瑰", back: "ros
 assert.strictEqual(SC.bookFlashAdd(c.id, [{ id: "g", front: "玫瑰", back: "rose" }]), 0, "同一张不收两次");
 assert.ok(/读到第 5 页/.test(SC.bookProgressLine(SC.findCurriculum(c.id))));
 const r = fs.readFileSync(__dirname + "/../js/read.js", "utf8"), st = fs.readFileSync(__dirname + "/../js/study.js", "utf8");
-assert(/course ? h\("button", \{ "data-wk": "readquiz"/.test(r) && /SCk\.radioAnswer\(quiz\.curId/.test(r) && /SCk\.bookFlashAdd\(c\.id/.test(r));
+assert(/course \? h\("button", \{ "data-wk": "readquiz"/.test(r) && /SCk\.radioAnswer\(quiz\.curId/.test(r) && /SCk\.bookFlashAdd\(c\.id/.test(r));
 assert(/m\.bookId\) \{ try \{ if \(!_bookStore/.test(st), "资料从一起读那张表取");
 assert(/link_book: bookId \|\| null/.test(st), "自习室挂书");
 console.log("ok");
