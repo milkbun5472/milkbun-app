@@ -2283,7 +2283,9 @@ function useChatWindow(ref, total, resetKey, recentLimit = 0) {
   const growRef = useRef(0);
   const growMore = () => {
     const el = ref.current;
-    if (!el || winStart <= 0 || limit) return;
+    // 一次只补一段（群友 2026-12-14「一翻聊天记录就卡死」）：手指一滑会连着来好几下 scroll，原来每一下都再加一段，
+    //   还没画完就叠成好几段，聊得久的一下子把几百上千条全摆上去，手机当场卡住。上一段的位置还没顶回去就先不补
+    if (!el || winStart <= 0 || limit || growRef.current) return;
     growRef.current = el.scrollHeight - el.scrollTop;
     setWinN(n => n + CHAT_WINDOW);
   };
