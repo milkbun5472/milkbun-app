@@ -19352,7 +19352,7 @@ function CenterCard({ children, onClose, maxWidth, wk }) {
 // ── 心声卡自己写（群里 2026-10-18：「能把整个心声卡片替换掉……能自己写角色的心声怎么显示，然后美化呀交互什么的」）──
 //   { html: 她写的 HTML（留空＝原来那张卡）, fields: [{name, desc}] 自己加的栏，每轮让他多填这几格 }
 //   一个人一套存在他的聊天设置里（stateTpl）；x_stateTplGlobal 是全局那套，谁没单独写就用它。
-const STATE_TPL_MAX_FIELDS = 10, STATE_TPL_HTML_MAX = 60000, STATE_TPL_VAL_MAX = 600;
+const STATE_TPL_MAX_FIELDS = 10, STATE_TPL_HTML_MAX = 60000, STATE_TPL_VAL_MAX = 600, STATE_TPL_DESC_MAX = 400;
 // 一张 HTML 就能装（她 2026-12-14「为啥不支持直接一张html就能弄完非要两张」）：
 //   HTML 里写一段 <!--栏 … --> ，每行「栏名 ｜ 这一格填什么」，就当成自己加的栏。写了这段，栏就以它为准。
 function stateTplHtmlFields(html) {
@@ -19370,7 +19370,8 @@ function cleanStateTpl(v) {
   const declared = stateTplHtmlFields(html);
   const fields = (declared || (Array.isArray(v.fields) ? v.fields : [])).map(f => ({
     name: String((f && f.name) || "").replace(/[{}"\n\r]/g, "").trim().slice(0, 12),
-    desc: String((f && f.desc) || "").replace(/\s+/g, " ").trim().slice(0, 120)
+    // 说明放到 400 字（她 2026-12-14 黄油心声卡：要把「怎么写才不八股、尺度多大」讲清楚，120 字装不下）
+    desc: String((f && f.desc) || "").replace(/\s+/g, " ").trim().slice(0, STATE_TPL_DESC_MAX)
   })).filter(f => f.name && !seen[f.name] && (seen[f.name] = 1)).slice(0, STATE_TPL_MAX_FIELDS);
   return html.trim() || fields.length ? { html, fields } : null;
 }
@@ -19539,7 +19540,7 @@ function StateTplEditor({ value, onChange, group }) {
       "这几栏是上面 HTML 里那段 <!--栏 … --> 写的，要改就改那一段：" + fields.map(f => f.name).filter(Boolean).join("、")) : null,
     !declared && fields.map((f, i) => h("div", { key: i, "data-wk": "statetplfield", className: "flex items-start", style: { gap: 6, marginBottom: 6 } },
       h("input", { value: f.name || "", onChange: e => set({ fields: fields.map((x, j) => j === i ? { ...x, name: e.target.value.slice(0, 12) } : x) }), placeholder: "栏名", style: Object.assign({}, inp, { width: 84, flexShrink: 0 }) }),
-      h("input", { value: f.desc || "", onChange: e => set({ fields: fields.map((x, j) => j === i ? { ...x, desc: e.target.value.slice(0, 120) } : x) }), placeholder: "这一格填什么", style: Object.assign({}, inp, { flex: 1, minWidth: 0 }) }),
+      h("input", { value: f.desc || "", onChange: e => set({ fields: fields.map((x, j) => j === i ? { ...x, desc: e.target.value.slice(0, STATE_TPL_DESC_MAX) } : x) }), placeholder: "这一格填什么", style: Object.assign({}, inp, { flex: 1, minWidth: 0 }) }),
       h("button", { onClick: () => set({ fields: fields.filter((_, j) => j !== i) }), className: "active:opacity-60 shrink-0", style: { padding: "8px 6px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "删"))),
     !declared && fields.length < STATE_TPL_MAX_FIELDS ? h("button", { "data-wk": "statetpladd", onClick: () => set({ fields: fields.concat([{ name: "", desc: "" }]) }), className: "active:opacity-70",
       style: { padding: "6px 12px", borderRadius: 999, border: "1px dashed " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, background: "transparent" } }, "＋ 加一栏") : null,
