@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.289";
+const APP_VERSION = "v91.290";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -30076,7 +30076,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   所以这儿从一个数变成四个数；说出来的那句话由 forumPublicTieLines 按这四个数现拼。
   // ⚠️照旧只存计数，不存帖子正文，更不碰私聊——这一层的边界没变。
   const TIE_TONES = { warm: 1, spar: 1 };
-  const touchForumPublicTie = (npcId, dir, tone) => {
+  // 她 2026-12-14「不能多记点吗」：除了次数，再记最近三回在哪个帖子、说了什么（只记公开楼里的原话，截一小段；私信、私聊照旧不碰）
+  const tieNote = (post, who, text) => { const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 36); return t ? "在《" + String((post && post.title) || "某个帖子").slice(0, 20) + "》里" + who + "：「" + t + "」" : ""; };
+  const touchForumPublicTie = (npcId, dir, tone, note) => {
     if (!FORUM_NPC_REGISTRY.some(n => n.id === npcId && !(n.boards || []).includes("匿名吧"))) return;
     const book = forumPublicTies(), old = book.items[npcId] || {};
     const bump = (k, on) => Math.min(999, (Number(old[k]) || 0) + (on ? 1 : 0));
@@ -30084,14 +30086,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       encounters: Math.min(999, (Number(old.encounters) || 0) + 1),
       mine: bump("mine", dir === "mine"), theirs: bump("theirs", dir === "theirs"),
       warm: bump("warm", tone === "warm"), spar: bump("spar", tone === "spar"),
-      lastTs: Date.now()
+      lastTs: Date.now(), notes: note ? [{ ts: Date.now(), t: String(note).slice(0, 80) }].concat(Array.isArray(old.notes) ? old.notes : []).slice(0, 3) : (Array.isArray(old.notes) ? old.notes : [])
     };
     saveJSON("x_forumPublicTies", book);
   };
   const forumPublicTieLines = board => {
     const book = forumPublicTies(), handle = forumMe.handle || userName(profile);
     return forumNpcPool(board).map(n => ({ n, tie: book.items[n.id] })).filter(x => x.tie && Number(x.tie.encounters) > 0)
-      .sort((a, b) => Number(b.tie.lastTs || 0) - Number(a.tie.lastTs || 0)).slice(0, 5)
+      .sort((a, b) => Number(b.tie.lastTs || 0) - Number(a.tie.lastTs || 0)).slice(0, 12)
       .map(x => {
         const t = x.tie, n0 = Math.min(9, Number(t.encounters) || 1);
         const mine = Number(t.mine) || 0, theirs = Number(t.theirs) || 0;
@@ -30104,7 +30106,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           : spar >= warm * 2 && spar > 1 ? "碰上多半要抬两句杠" : "";
         return "· 「" + x.n.name + "」曾在公开楼里和 @" + handle + " 碰过 " + n0 + " 次"
           + (who ? "，" + who : "") + (how ? "，" + how : "")
-          + "；再次正面遇见时可以自然认出账号" + (how ? "、也可以接着这个调子" : "")
+          + ((t.notes || []).length ? "；最近几回：" + t.notes.map(z => z.t).join("；") : "")
+          + "；再次正面遇见时可以自然认出账号" + (how ? "、也可以接着这个调子" : "") + ((t.notes || []).length ? "、记得那几回说过的话" : "")
           + "，但不能声称知道她的私生活";
       });
   };
@@ -32278,7 +32281,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const floorNo = ((forumCommentsRef.current[post.id] || []).length) + 2;
     const floor = { id: fid, authorId: "me", authorType: "me", ...(usingAlt(post) ? { alt: true } : {}), ...myMaskTag(post), authorName: myForumName(post), authorHandle: myForumName(post) === "匿名者" ? "匿名者" : (forumMe.handle || profile.name || "me"), ...(myForumName(post) === "匿名者" ? { anon: true } : {}), floor: floorNo, content: text, ...(Array.isArray(mentions) && mentions.length ? { mentions: mentions.slice(0, 12) } : {}), ...(forumPhotoOf({ photo }) ? { photo: forumPhotoOf({ photo }) } : {}), ts: base, likeCount: 0, replies: [] };
     setForumComments(prev => { const n = { ...prev, [post.id]: forumFloorOrder([...(prev[post.id] || []), floor]) }; saveForumComments(n); return n; });
-    if (post.authorType === "npc") touchForumPublicTie(post.authorId, "mine");   // 她去接他的话
+    if (post.authorType === "npc" && !usingAlt(post)) touchForumPublicTie(post.authorId, "mine", "", tieNote(post, "她回了他的帖", text));   // 她去接他的话
     bumpReplyBy(post.id, 1);
     if (fansCount(post)) growMyFans(0.3);
     genRepliesToMe(post, fid, forumWithPhoto(text, floor), "", floor, [{ ids: floor.mentions || [], ts: base - 1, where: "她刚开的这一楼", who: floor.authorName }]);
@@ -32291,7 +32294,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const addForumSubReply = (post, floorId, text, toName, mentions) => {
     const subTs = Date.now();
     const targetFloor = (forumCommentsRef.current[post.id] || []).find(f => f.id === floorId);
-    if (targetFloor && targetFloor.authorType === "npc") touchForumPublicTie(targetFloor.authorId, "mine");
+    if (targetFloor && targetFloor.authorType === "npc" && !usingAlt(post)) touchForumPublicTie(targetFloor.authorId, "mine", "", tieNote(post, "她回了他", text));
     const to = String(toName || "").trim();
     setForumComments(prev => {
       const list = (prev[post.id] || []).map(f => f.id === floorId ? { ...f, replies: [...(f.replies || []), { ...(usingAlt(post) ? { alt: true } : {}), ...myMaskTag(post), ...(Array.isArray(mentions) && mentions.length ? { mentions: mentions.slice(0, 12) } : {}), authorName: myForumName(post), authorHandle: myForumName(post) === "匿名者" ? "匿名者" : (forumMe.handle || profile.name || "me"), ...(myForumName(post) === "匿名者" ? { anon: true } : {}), authorType: "me", authorId: "me", content: text, toName: to, ts: Date.now() }] } : f);
@@ -32434,14 +32437,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const keptReps = reps.filter(r => r && !forumIsMine(r)).filter((r, j, arr) => !(j > 0 && forumSameAsPrev(r, arr[j - 1])));
       // 同一批里同一熟面孔即使连回两句也只算一次公开碰面，避免生成长度把熟悉度灌高。
       // ⚠️调子取【这一批里他第一条】报的那个：同一个人连回两句，调子按第一句算。
-      const toneById = new Map();
+      const toneById = new Map(), noteById = new Map();
       items.forEach((x, i) => {
         const r = reps[i];
         if (!r || r.authorType !== "npc" || !r.authorId || toneById.has(r.authorId)) return;
         const t = String(x && x.toMe || "").trim();
         toneById.set(r.authorId, TIE_TONES[t] ? t : "");
+        noteById.set(r.authorId, tieNote(post, "他回了她", r.content || r.text));
       });
-      if (!usingAlt(post)) [...toneById.keys()].forEach(id => touchForumPublicTie(id, "theirs", toneById.get(id)));   // 小号攒下的交情不算到她大号头上
+      if (!usingAlt(post)) [...toneById.keys()].forEach(id => touchForumPublicTie(id, "theirs", toneById.get(id), noteById.get(id)));   // 小号攒下的交情不算到她大号头上
       setForumComments(prev => {
         const list = (prev[post.id] || []).map(f => f.id === floorId ? { ...f, replies: [...(f.replies || []), ...keptReps] } : f);
         const n = { ...prev, [post.id]: list }; saveForumComments(n); return n;

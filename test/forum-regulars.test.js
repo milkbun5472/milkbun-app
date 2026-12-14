@@ -116,19 +116,21 @@ test("常驻网友之间有稳定公开关系网，且明确不进入私聊记�
   assert.doesNotMatch(block[1], /私聊|memory|memLib/);
 });
 
-test("熟面孔能记住与用户公开账号碰过几次，但不保存正文或私生活", () => {
+test("熟面孔能记住与用户公开账号碰过几次和最近几回公开楼里说的话，但不碰私聊或私生活", () => {
   assert.match(app, /saveJSON\("x_forumPublicTies", \{ version: 1, items: \{\} \}\)/);
   assert.match(app, /encounters: Math\.min\(999/);
   assert.match(app, /【与用户公开账号的既往碰面】/);
   assert.match(app, /不能声称知道她的私生活/);
-  // v68.51 起这本账从「一个数」变成四个（次数 / 谁先开口 / 暖 / 杠），签名跟着多两个参数。
-  // ⚠️核的还是那条边界：只存计数，不碰正文、不碰私聊。
-  const helper = app.match(/const touchForumPublicTie = \(npcId, dir, tone\) => \{([\s\S]*?)\n  \};/);
+  // v68.51 起这本账从「一个数」变成四个（次数 / 谁先开口 / 暖 / 杠）。
+  // 2026-12-14 她：「不能多记点吗」→ 再记最近三回【公开楼里】的一小段原话（tieNote 截 36 字，最多三条）；私聊、记忆照旧不碰。
+  const helper = app.match(/const touchForumPublicTie = \(npcId, dir, tone, note\) => \{([\s\S]*?)\n  \};/);
   assert.ok(helper, "碰面账那个函数找不着了");
-  assert.doesNotMatch(helper[1], /content|body|私聊|memLib|memory/);
+  assert.doesNotMatch(helper[1], /私聊|memLib|memory/);
   assert.match(helper[1], /mine: bump\("mine", dir === "mine"\), theirs: bump\("theirs", dir === "theirs"\)/);
-  assert.match(app, /if \(post\.authorType === "npc"\) touchForumPublicTie\(post\.authorId, "mine"\)/);
-  assert.match(app, /targetFloor && targetFloor\.authorType === "npc"/);
+  assert.match(helper[1], /\.slice\(0, 3\)/, "最多记三回");
+  assert.match(app, /const tieNote = \(post, who, text\) => \{[^\n]*slice\(0, 36\)/, "每回只截一小段");
+  assert.match(app, /if \(post\.authorType === "npc" && !usingAlt\(post\)\) touchForumPublicTie\(post\.authorId, "mine", "", tieNote\(/);
+  assert.match(app, /targetFloor && targetFloor\.authorType === "npc" && !usingAlt\(post\)/);
 });
 
 test("论坛延迟楼层按帖子保存已读水位，不再每 30 秒全站误标已读", () => {
