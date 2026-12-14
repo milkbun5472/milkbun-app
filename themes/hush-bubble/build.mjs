@@ -20,7 +20,7 @@ const H_SEARCH = H(`<circle cx='15' cy='15' r='7' fill='none' stroke='${C.ink}' 
 const H_MORE = H(`<circle cx='17' cy='10' r='2' fill='${C.ink}'/><circle cx='17' cy='17' r='2' fill='${C.ink}'/><circle cx='17' cy='24' r='2' fill='${C.ink}'/>`);
 const bubble = { myBg: C.purple, myText: "#FFFFFF", myBorder: "none", charBg: C.white, charText: C.ink, charBorder: "none", radius: 18, shadow: "none", myAlpha: 100, charAlpha: 100 };
 const layout = { bubble: "bubble", avatar: "all", name: true, gap: "normal", time: "show" };
-const HERS = `background:${C.white} !important;color:${C.ink} !important;border:none !important;border-radius:20px !important;box-shadow:0 1px 3px rgba(120,90,180,.10) !important`;
+const HERS = `background:${C.white} !important;color:${C.ink} !important;border:1px solid #EDE7F8 !important;border-radius:20px !important;box-shadow:0 2px 8px rgba(120,90,180,.12) !important`;
 const MINE = `background:${C.purple} !important;color:#fff !important;border:none !important;border-radius:20px !important;box-shadow:none !important`;
 const BTN = (img, w = 34) => `width:${w}px !important;min-width:${w}px !important;height:${w}px !important;padding:0 !important;border:none !important;box-shadow:none !important;border-radius:50% !important;font-size:0 !important;color:transparent !important;background:${svg(img)} center/contain no-repeat !important`;
 
