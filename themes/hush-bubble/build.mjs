@@ -1,4 +1,5 @@
 // 雾紫泡泡（给장산하做的，她 2026-12-14 选的 Bubble 风·更淡的雾紫）：像偶像私信软件，白顶栏、雾紫白底；
+// 2026-12-14 照真 Bubble 截图改：顶栏居中名字+「bubble ♡」，她的话不包气泡、名字前 ARTIST 小牌、下面一道虚线，底是雾紫波点；
 // 名字后面挂一枚小小的 HUSH；她的气泡白色软阴影，我的雾紫深紫字；时间两边各一小段声波；按键雾紫圆。用法：node themes/hush-bubble/build.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -11,18 +12,19 @@ const C = { bg: "#F8F6FC", white: "#FFFFFF", lilac: "#D6CBF4", lilac2: "#CBBDF0"
 const WAVE = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 10'><g fill='${C.lilac2}'><rect x='1' y='4' width='2' height='2' rx='1'/><rect x='5' y='2.5' width='2' height='5' rx='1'/><rect x='9' y='0.5' width='2' height='9' rx='1'/><rect x='13' y='3' width='2' height='4' rx='1'/><rect x='17' y='1.5' width='2' height='7' rx='1'/><rect x='21' y='4' width='2' height='2' rx='1'/></g></svg>`;
 const KEY = (inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'><circle cx='17' cy='17' r='16' fill='${C.lilac}'/>${inner}</svg>`;
 const I_PLUS = KEY(`<path d='M17 11v12M11 17h12' stroke='${C.deep}' stroke-width='2' stroke-linecap='round'/>`);
-const I_SEND = KEY(`<path d='M10.5 16.2 L23.5 10.5 L19.5 24 L16.6 18.6 Z' fill='${C.deep}' stroke='${C.deep}' stroke-width='1' stroke-linejoin='round'/><path d='M16.6 18.6 L23.5 10.5' stroke='${C.lilac}' stroke-width='1'/>`);
+const I_SEND = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'><circle cx='17' cy='17' r='16' fill='${C.accent}'/><path d='M17 24V10.5M11 16.5L17 10.5L23 16.5' stroke='#fff' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>`;
 const I_REPLY = KEY(`<g fill='${C.deep}'><rect x='9.5' y='15' width='2.2' height='4' rx='1.1'/><rect x='13.4' y='12' width='2.2' height='10' rx='1.1'/><rect x='17.3' y='9.5' width='2.2' height='15' rx='1.1'/><rect x='21.2' y='13' width='2.2' height='8' rx='1.1'/></g>`);
 
 const bubble = { myBg: C.lilac, myText: C.deep, myBorder: "none", charBg: C.white, charText: C.ink, charBorder: "none", radius: 18, shadow: "none", myAlpha: 100, charAlpha: 100 };
-const layout = { bubble: "bubble", avatar: "all", name: false, gap: "normal", time: "show" };
+const layout = { bubble: "bubble", avatar: "all", name: true, gap: "normal", time: "show" };
 const HERS = `background:${C.white} !important;color:${C.ink} !important;border:none !important;border-radius:20px !important;box-shadow:0 1px 3px rgba(120,90,180,.10) !important`;
 const MINE = `background:${C.lilac} !important;color:${C.deep} !important;border:none !important;border-radius:20px !important;box-shadow:none !important`;
 const BTN = (img, w = 34) => `width:${w}px !important;min-width:${w}px !important;height:${w}px !important;padding:0 !important;border:none !important;box-shadow:none !important;border-radius:50% !important;font-size:0 !important;color:transparent !important;background:${svg(img)} center/contain no-repeat !important`;
 
 const css = `
 /* ───── ${NAME} · 底：雾紫白 ───── */
-[data-wk="chat"]{background-color:${C.bg} !important}
+[data-wk="chat"]{background-color:${C.white} !important}
+[data-wk="chat"]:not([style*="url("]){background:radial-gradient(circle,${C.soft} 3px,transparent 3.6px) 0 0/34px 34px,radial-gradient(circle,${C.soft} 3px,transparent 3.6px) 17px 17px/34px 34px,${C.white} !important}
 [data-wk="body"]{background:transparent !important}
 
 /* 顶栏：白，名字后面挂一枚 HUSH */
@@ -31,6 +33,12 @@ const css = `
 [data-wk="headname"] > [data-wk="headink"]{font-weight:700 !important;display:inline-flex !important;align-items:baseline !important;gap:6px !important}
 [data-wk="chat"] [data-wk="chathead"] [data-wk="headname"] > [data-wk="headink"]::after{content:"HUSH" !important;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif !important;font-size:10px !important;font-weight:600 !important;letter-spacing:.08em !important;color:${C.accent} !important;background:${C.soft} !important;padding:1px 7px !important;border-radius:9px !important}
 [data-wk="headdim"],[data-wk="headname"] > div:last-child{color:${C.fog} !important}
+/* 照真的 Bubble：顶栏不放头像，名字居中，底下一行斜体小字「bubble ♡」（点它照旧切换模式） */
+[data-wk="chat"] [data-wk="chathead"] img[data-wk="avatar"],[data-wk="chat"] [data-wk="chathead"] [data-wk="headme"]{display:none !important}
+[data-wk="chat"] [data-wk="chathead"] [data-wk="headname"]{flex:1 1 auto !important;align-items:center !important;text-align:center !important}
+[data-wk="chat"] [data-wk="chathead"] button:has(> [data-wk="headname"]){flex:1 1 auto !important;justify-content:center !important}
+[data-wk="chat"] [data-wk="chathead"] [data-wk="headname"] > div:last-child{font-size:0 !important}
+[data-wk="chat"] [data-wk="chathead"] [data-wk="headname"] > div:last-child::before{content:"bubble ♡" !important;font-size:12px !important;font-style:italic !important;font-weight:800 !important;letter-spacing:.02em !important;color:${C.deep} !important;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif !important}
 [data-wk="chatback"] svg,[data-wk="chatmore"] svg,[data-wk="sameroom"] svg{stroke:${C.deep} !important}
 [data-wk="chatback"],[data-wk="chatmore"],[data-wk="sameroom"]{color:${C.deep} !important}
 [data-wk="now"]{border-bottom:none !important}
@@ -42,18 +50,23 @@ const css = `
 /* 头像：圆，一圈雾紫细线 */
 button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:0 0 0 1.5px ${C.lilac} !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
+[data-wk="msg"][data-me="0"] [data-wk="avatar"]{box-shadow:0 0 0 2px #fff,0 0 0 3.6px ${C.accent} !important}
 
 /* ───── 气泡 ───── */
 [data-wk="bubble"][data-kind="text"]{line-height:1.5 !important}
-[data-wk="bubble"][data-kind="text"][data-me="0"]{${HERS};border-bottom-left-radius:3px !important}
+[data-wk="bubble"][data-kind="text"][data-me="0"]{background:transparent !important;box-shadow:none !important;border:none !important;border-radius:0 !important;padding:2px 2px 10px !important;color:${C.ink} !important;border-bottom:1.5px dashed ${C.line} !important;min-width:200px !important;font-size:15.5px !important}
 [data-wk="bubble"][data-kind="text"][data-me="1"]{${MINE};border-bottom-right-radius:3px !important}
 [data-wk="bubble"][data-kind="text"]{position:relative !important;overflow:visible !important}
 [data-wk="bubble"][data-kind="text"]::before,[data-wk="bubble"][data-kind="text"]::after{content:none !important}
 /* 小尖角：贴头像那一角伸出一小片，和气泡同色 */
-[data-wk="bubble"][data-kind="text"][data-me="0"]::before{content:"" !important;position:absolute !important;left:-6px !important;bottom:0 !important;width:10px !important;height:12px !important;background:${C.white} !important;clip-path:path("M10 0 V12 H0 C5 11 8 7 10 0Z") !important;border:none !important;pointer-events:none !important}
+[data-wk="bubble"][data-kind="text"][data-me="0"]::before{display:none !important;content:"" !important;position:absolute !important;left:-6px !important;bottom:0 !important;width:10px !important;height:12px !important;background:${C.white} !important;clip-path:path("M10 0 V12 H0 C5 11 8 7 10 0Z") !important;border:none !important;pointer-events:none !important}
 [data-wk="bubble"][data-kind="text"][data-me="1"]::before{content:"" !important;position:absolute !important;right:-6px !important;bottom:0 !important;width:10px !important;height:12px !important;background:${C.lilac} !important;clip-path:path("M0 0 V12 H10 C5 11 2 7 0 0Z") !important;border:none !important;pointer-events:none !important}
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:2px solid ${C.lilac2} !important;padding-left:8px !important;opacity:.75 !important}
-[data-wk="translatebody"]{border-top:1px dashed ${C.line} !important}
+[data-wk="translatebody"]{border-top:none !important;color:${C.accent} !important}
+/* 名字前一枚 ARTIST 小牌 */
+[data-wk="msg"][data-me="1"] [data-wk="name"]{display:none !important}
+[data-wk="msg"][data-me="0"] [data-wk="name"]{display:inline-flex !important;align-items:center !important;gap:6px !important;color:${C.ink} !important;font-size:12.5px !important;font-weight:600 !important}
+[data-wk="msg"][data-me="0"] [data-wk="name"]::before{content:"ARTIST" !important;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif !important;font-size:9.5px !important;font-weight:800 !important;letter-spacing:.06em !important;color:#fff !important;background:${C.accent} !important;padding:2px 6px !important;border-radius:3px !important}
 [data-wk="bubble"][data-kind="typing"]{${HERS}}
 [data-wk="bubble"][data-kind="typing"]::before,[data-wk="bubble"][data-kind="typing"]::after{content:none !important}
 [data-wk="typingdot"]{background:${C.lilac2} !important}
