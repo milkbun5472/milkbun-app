@@ -38248,7 +38248,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const emoteSetItems = d => {
     const arr = Array.isArray(d) ? d : d && typeof d === "object" ? (Array.isArray(d.items) ? d.items : Object.values(d).find(Array.isArray) || []) : [];
     return arr.map(x => typeof x === "string" ? { name: x, look: x } : x)
-      .map(x => ({ name: String((x && (x.name || x.keyword)) || "").trim().slice(0, 8), look: String((x && (x.look || x.desc || x.name)) || "").trim().slice(0, 60) }))
+      // 双语角色的表情名是「원문 | 中文」（她 2026-12-14 截图：「산하 왔어 |」后半截全被截掉）：原来整串一起截 8 个字，竖线后面的中文先没了。两边各留 8 个字
+      .map(x => ({ name: (n0 => { const p = n0.split(/\s*[|｜]\s*/); return p.length === 2 && p[0] && p[1] ? p[0].slice(0, 8) + " | " + p[1].slice(0, 8) : n0.slice(0, 8); })(String((x && (x.name || x.keyword)) || "").trim()), look: String((x && (x.look || x.desc || x.name)) || "").trim().slice(0, 60) }))
       .filter(x => x.name && x.look).slice(0, 9);
   };
   // 九宫格那张图的说法，角色和她自己共用这一份（她 2026-10-30：两套画风不一样——她传的是真人照，
