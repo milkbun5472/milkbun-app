@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const svg = s => "url(\"data:image/svg+xml;base64," + Buffer.from(s.replace(/>\s+</g, "><")).toString("base64") + "\")";
 const NAME = "雾紫泡泡";
-const C = { bg: "#F8F6FC", white: "#FFFFFF", lilac: "#D6CBF4", lilac2: "#CBBDF0", soft: "#F2EEFC", deep: "#4A3D72", accent: "#9A86D4", ink: "#222222", fog: "#B2A8C6", line: "#ECE7F6" };
+const C = { purple: "#A47CF3", bg: "#F8F6FC", white: "#FFFFFF", lilac: "#D6CBF4", lilac2: "#CBBDF0", soft: "#F2EEFC", deep: "#4A3D72", accent: "#9B6BEF", ink: "#222222", fog: "#B2A8C6", line: "#ECE7F6" };
 
 const WAVE = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 10'><g fill='${C.lilac2}'><rect x='1' y='4' width='2' height='2' rx='1'/><rect x='5' y='2.5' width='2' height='5' rx='1'/><rect x='9' y='0.5' width='2' height='9' rx='1'/><rect x='13' y='3' width='2' height='4' rx='1'/><rect x='17' y='1.5' width='2' height='7' rx='1'/><rect x='21' y='4' width='2' height='2' rx='1'/></g></svg>`;
 const KEY = (inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'><circle cx='17' cy='17' r='16' fill='${C.lilac}'/>${inner}</svg>`;
@@ -18,10 +18,10 @@ const I_REPLY = KEY(`<g fill='${C.deep}'><rect x='9.5' y='15' width='2.2' height
 const H = (inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'>${inner}</svg>`;
 const H_SEARCH = H(`<circle cx='15' cy='15' r='7' fill='none' stroke='${C.ink}' stroke-width='2'/><path d='M20.2 20.2 L25.5 25.5' stroke='${C.ink}' stroke-width='2.2' stroke-linecap='round'/>`);
 const H_MORE = H(`<circle cx='17' cy='10' r='2' fill='${C.ink}'/><circle cx='17' cy='17' r='2' fill='${C.ink}'/><circle cx='17' cy='24' r='2' fill='${C.ink}'/>`);
-const bubble = { myBg: C.lilac, myText: C.deep, myBorder: "none", charBg: C.white, charText: C.ink, charBorder: "none", radius: 18, shadow: "none", myAlpha: 100, charAlpha: 100 };
+const bubble = { myBg: C.purple, myText: "#FFFFFF", myBorder: "none", charBg: C.white, charText: C.ink, charBorder: "none", radius: 18, shadow: "none", myAlpha: 100, charAlpha: 100 };
 const layout = { bubble: "bubble", avatar: "all", name: true, gap: "normal", time: "show" };
 const HERS = `background:${C.white} !important;color:${C.ink} !important;border:none !important;border-radius:20px !important;box-shadow:0 1px 3px rgba(120,90,180,.10) !important`;
-const MINE = `background:${C.lilac} !important;color:${C.deep} !important;border:none !important;border-radius:20px !important;box-shadow:none !important`;
+const MINE = `background:${C.purple} !important;color:#fff !important;border:none !important;border-radius:20px !important;box-shadow:none !important`;
 const BTN = (img, w = 34) => `width:${w}px !important;min-width:${w}px !important;height:${w}px !important;padding:0 !important;border:none !important;box-shadow:none !important;border-radius:50% !important;font-size:0 !important;color:transparent !important;background:${svg(img)} center/contain no-repeat !important`;
 
 const css = `
@@ -57,21 +57,22 @@ const css = `
 /* 头像：圆，一圈雾紫细线 */
 button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:0 0 0 1.5px ${C.lilac} !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
-[data-wk="msg"][data-me="0"] [data-wk="avatar"]{box-shadow:0 0 0 2px #fff,0 0 0 3.6px ${C.accent} !important}
+[data-wk="msg"][data-me="0"] [data-wk="avatar"]{box-shadow:0 0 0 2px #fff,0 0 0 3.6px ${C.accent},0 0 0 4.4px #F3A6D8 !important}
 
 /* ───── 气泡 ───── */
 [data-wk="bubble"][data-kind="text"]{line-height:1.5 !important}
-[data-wk="bubble"][data-kind="text"][data-me="0"]{background:transparent !important;box-shadow:none !important;border:none !important;border-radius:0 !important;padding:2px 2px 10px !important;color:${C.ink} !important;border-bottom:1.5px dashed ${C.line} !important;min-width:200px !important;font-size:15.5px !important}
+[data-wk="bubble"][data-kind="text"][data-me="0"]{${HERS};border-radius:22px !important;padding:11px 16px !important}
 [data-wk="bubble"][data-kind="text"][data-me="1"]{${MINE};border-radius:22px !important}
 [data-wk="bubble"][data-kind="text"]{position:relative !important;overflow:visible !important}
 [data-wk="bubble"][data-kind="text"]::before,[data-wk="bubble"][data-kind="text"]::after{content:none !important}
 /* 我的照 Bubble 是一颗圆角胶囊，不带尖角（她 2026-12-14） */
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:2px solid ${C.lilac2} !important;padding-left:8px !important;opacity:.75 !important}
-[data-wk="translatebody"]{border-top:none !important;color:${C.accent} !important}
+[data-wk="translatebody"]{border-top:1.5px dashed ${C.line} !important;color:${C.accent} !important}
+[data-wk="msg"][data-me="1"] [data-wk="translatebody"]{border-top-color:rgba(255,255,255,.35) !important;color:#fff !important}
 /* 名字前一枚 ARTIST 小牌 */
 [data-wk="msg"][data-me="1"] [data-wk="name"]{display:none !important}
 [data-wk="msg"][data-me="0"] [data-wk="name"]{display:inline-flex !important;align-items:center !important;gap:6px !important;color:${C.ink} !important;font-size:12.5px !important;font-weight:600 !important}
-[data-wk="msg"][data-me="0"] [data-wk="name"]::before{content:"ARTIST" !important;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif !important;font-size:9.5px !important;font-weight:800 !important;letter-spacing:.06em !important;color:#fff !important;background:${C.accent} !important;padding:2px 6px !important;border-radius:3px !important}
+[data-wk="msg"][data-me="0"] [data-wk="name"]::before{content:"ARTIST" !important;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif !important;font-size:9.5px !important;font-weight:800 !important;letter-spacing:.06em !important;color:#fff !important;background:${C.accent} !important;padding:2px 6px !important;border-radius:10px !important}
 [data-wk="bubble"][data-kind="typing"]{${HERS}}
 [data-wk="bubble"][data-kind="typing"]::before,[data-wk="bubble"][data-kind="typing"]::after{content:none !important}
 [data-wk="typingdot"]{background:${C.lilac2} !important}
@@ -113,9 +114,9 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="voice"][data-me="1"]{${MINE}}
 [data-wk="voice"] > *{background:transparent !important;border:none !important;box-shadow:none !important}
 [data-wk="voice"][data-me="0"] *{color:${C.accent} !important}
-[data-wk="voice"][data-me="1"] *{color:${C.deep} !important}
+[data-wk="voice"][data-me="1"] *{color:#fff !important}
 [data-wk="voice"][data-me="0"] [data-wk="voicewave"] span{background:${C.lilac2} !important}
-[data-wk="voice"][data-me="1"] [data-wk="voicewave"] span{background:${C.deep} !important}
+[data-wk="voice"][data-me="1"] [data-wk="voicewave"] span{background:#fff !important}
 [data-wk="note"][data-part="pat"],[data-wk="note"][data-part="call"],[data-wk="note"][data-part="callsum"]{background:transparent !important;border:none !important;box-shadow:none !important;color:${C.fog} !important;font-size:11.5px !important}
 [data-wk="chatpanel"]{background:${C.white} !important;border-top:1px solid ${C.line} !important}
 [data-wk="chattoolicon"]{background:${C.soft} !important;border:none !important;border-radius:16px !important;box-shadow:none !important}
