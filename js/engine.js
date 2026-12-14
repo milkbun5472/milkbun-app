@@ -6583,7 +6583,8 @@ function pullPhotoEcho(list) {
 function pullPhotoMarker(words) {
   // 一整泡只剩个占位「[photo]」「[图片]」（她 2026-11-18 截图）：照片走 photo 那一格另发，这一泡是模型把位置也写成了字，丢掉
   const list = (Array.isArray(words) ? words : []).map(w => String(w == null ? "" : w))
-    .filter(w => !/^\s*[\[【(（]\s*(?:photo|image|img|picture|pic|selfie|图片|照片|自拍|相片)\s*[\]】)）]\s*$/i.test(w));
+    // 外语角色写成自己那门话的占位、或者带着「| 中译」的（她 2026-12-14 截图：「[사진] | [照片]」挂成一泡带译文）也丢
+    .filter(w => !/^\s*[\[【(（]\s*(?:photo|image|img|picture|pic|selfie|图片|照片|自拍|相片|사진|셀카|이미지|写真|画像|自撮り|foto|photo)\s*[\]】)）]\s*(?:[|｜]\s*[\[【(（]?\s*(?:photo|image|图片|照片|自拍|相片)\s*[\]】)）]?\s*)?$/i.test(String(w)));
   const start = list.findIndex(w => /\[\s*photo\s*[:：]/i.test(w));
   if (start < 0) return typeof pullPhotoEcho === "function" ? pullPhotoEcho(list) : { words: list, photo: null };
   let end = start, text = list[start];
