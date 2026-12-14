@@ -1,0 +1,42 @@
+<!-- 乙女状态栏（她 2026-12-14 选的）：栏 状态｜任务｜体力｜理智，见 乙女状态栏-栏.txt -->
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,"PingFang SC",sans-serif;background:transparent;color:#5B4250}
+.g{background:linear-gradient(#FFF6FA,#FFFFFF 40%);border-radius:24px;padding:14px;box-shadow:0 6px 20px rgba(230,140,170,.22);border:1.5px solid #FFD9E6}
+.hd{display:flex;gap:12px;align-items:center}.pt{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#FFC2D6,#FFE3B3);display:flex;align-items:center;justify-content:center;font-size:0;box-shadow:0 0 0 3px #fff,0 0 0 4.5px #FFB3CB}.pt:after{content:"♡";font-size:24px;color:#fff}
+.nm{flex:1}.nm b{font-size:16px;color:#4A3240}.lv{font-size:11px;color:#fff;background:#FF8FB1;border-radius:10px;padding:1px 7px;margin-left:6px}
+.bar{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:10.5px}.bar span:first-child{width:30px;color:#C58FA3;font-weight:700}
+.tr{flex:1;height:8px;border-radius:6px;background:#FFE8F0;position:relative;overflow:hidden}.tr i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#FFB3CB,#FF7FA6)}#sn{background:linear-gradient(90deg,#BFD8FF,#8EB4FF)}
+.bar em{font-style:normal;width:40px;text-align:right;color:#C58FA3}
+.t{font-size:10.5px;letter-spacing:.15em;color:#D9A3B6;margin:14px 0 7px;font-weight:700}.t:before{content:"✦ "}
+.bf{display:flex;flex-wrap:wrap;gap:6px}.b{display:flex;flex-wrap:wrap;gap:4px;font-size:12px;padding:5px 11px;border-radius:14px;cursor:pointer}
+.b.up{background:#FFEAF1;color:#E0648C}.b.dn{background:#EEF0F8;color:#7D86A8}.b small{display:none;font-size:11px;opacity:.85}.b.on small{display:inline}
+.q{background:#FFF8E6;border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.55;color:#7A5A2E}.q b{display:block;font-size:10px;color:#E0A43C;letter-spacing:.12em;margin-bottom:2px}
+.inv{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}.inv div{background:#FAF6FF;border-radius:12px;padding:7px 10px;line-height:1.45;color:#5B4250}.inv em{font-style:normal;font-size:10px;color:#B59BC9;display:block}
+.dlg{margin-top:16px;background:#fff;border:2px solid #FFB3CB;border-radius:18px;padding:14px 14px 16px;font-size:14px;line-height:1.7;position:relative;cursor:pointer;color:#4A3240}
+.dlg .who{position:absolute;top:-11px;left:14px;background:#FF8FB1;color:#fff;font-size:11px;padding:1px 10px;border-radius:10px;font-weight:700}.dlg .nx{position:absolute;right:12px;bottom:4px;color:#FF8FB1;font-size:10px;animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}</style>
+<div class="g">
+  <div class="hd"><div class="pt">🗡</div>
+    <div class="nm"><b>{{名字}}</b><span class="lv">Lv.<span id="lv"></span></span>
+      <div class="bar"><span>HP</span><div class="tr"><i id="hp" style="--c:#E5484D;--d:#9E2B30"></i></div><em id="hpn"></em></div>
+      <div class="bar"><span>SAN</span><div class="tr"><i id="sn" style="--c:#4C8DFF;--d:#2A57A8"></i></div><em id="snn"></em></div>
+    </div></div>
+  <div class="t">状态效果 · 点开看</div><div class="bf" id="bf"></div>
+  <div class="t">当前任务</div><div class="q"><b>▶ QUEST</b><span>{{任务}}</span></div>
+  <div class="t">装备 / 所在</div><div class="inv"><div><em>装备</em>{{穿着}}</div><div><em>所在</em>{{动作}}</div></div>
+  <div class="dlg" id="dl"><span class="who">{{名字}} · {{心情}}</span><span id="tx"></span><span class="nx">▼</span></div>
+</div>
+<script>(function(){
+var n=(window.STATE||{}).now||{},$=function(x){return document.getElementById(x)};
+function num(v,d){var k=parseInt(String(v||'').replace(/[^0-9]/g,''),10);return isNaN(k)?d:Math.max(0,Math.min(100,k))}
+var hp=num(n['体力'],70),sn=num(n['理智'],60);
+$('hp').style.width=hp+'%';$('hpn').textContent=hp+'/100';$('sn').style.width=sn+'%';$('snn').textContent=sn+'/100';
+var a=parseInt(n['好感'],10);$('lv').textContent=isNaN(a)?'?':Math.max(1,Math.round(a/10));
+String(n['状态']||'').split(/[｜|\n]/).map(function(s){return s.trim()}).filter(Boolean).forEach(function(s){
+  var dn=/^[-－−]/.test(s);s=s.replace(/^[+＋\-－−]\s*/,'');var p=s.split(/[:：]/);
+  var e=document.createElement('div');e.className='b '+(dn?'dn':'up');
+  e.innerHTML=(dn?'▼ ':'▲ ')+'<span></span><small></small>';
+  e.children[0].textContent=p[0];e.children[1].textContent=p[1]?'· '+p.slice(1).join('：'):'';
+  e.onclick=function(){e.classList.toggle('on')};$('bf').appendChild(e)});
+var t=String(n['心声']||''),k=0;
+(function ty(){$('tx').textContent=t.slice(0,k);if(k++<t.length)setTimeout(ty,35)})();
+$('dl').onclick=function(){k=t.length+1;$('tx').textContent=t};
+})();</script>
