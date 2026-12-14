@@ -479,8 +479,12 @@
   // ============================================================
   // 阅读器
   // ============================================================
+  // 夜间模式（群友 2026-12-14「一起读书能换成夜间模式」）：只换读书这一页的底和字，暗底暖灰字，不动全 app 的主题；记在本机
+  const READ_NIGHT = { bg: "#1b1a18", bg2: "#262420", ink: "#d9d1c3", sub: "#aaa192", fog: "#7d7669", line: "#3a3631" };
   function Reader(props) {
-    const t = useTheme();
+    const t0 = useTheme();
+    const [night, setNight] = useState(function () { try { return !!loadJSON("x_readNight", false); } catch (e) { return false; } });
+    const t = night ? Object.assign({}, t0, READ_NIGHT) : t0;
     const book = props.book;
     // 挑过要下载的字体（站酷、手写这几支）：重开这本书时也得把它拉回来，不然退回书宋（ensure 自己会查重）
     if (book && book.font) readEnsureFont(book.font);
@@ -979,6 +983,9 @@
       setOpen ? h("div", { "data-wk": "block", style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 14, marginTop: 9, padding: "9px 11px", borderRadius: 12, background: skinAlpha(t.bg2, "cc"), border: "1px solid " + t.line } },
         // 正文字体（群友 2026-10-14：「希望能让一起读界面字体修改为默认系统字体」，她：「不能多搞几个字体选择吗」）：
         //   名单只问 FontChoice 那一份（跟主题换字体同一份，one-public-mechanism），书宋＝原来那支，记在这本书上
+        h("button", { "data-wk": "readnight", "data-on": night ? "1" : "0", onClick: function () { const v = !night; setNight(v); try { saveJSON("x_readNight", v); } catch (e) {} },
+          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "3px 10px", borderRadius: 999, color: night ? t.bg : t.sub, background: night ? t.ink : "transparent", border: "1px solid " + (night ? t.ink : t.line) } },
+          night ? "夜间：开" : "夜间：关"),
         h("div", { "data-wk": "readfont", style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 5, width: "100%" } },
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, whiteSpace: "nowrap" } }, "字体"),
           readFaces().map(function (o) { const on = (book.font || "") === o.key;
@@ -1093,7 +1100,7 @@
     const yqHead = (isYanqiu && (pageUserNotes.length || pendingHere.length)) ? h("div", { className: "shrink-0", style: { padding: "8px 16px", borderBottom: "1px solid " + t.line, background: t.bg2, maxHeight: 130, overflowY: "auto" } },
       pendingHere.length ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#3f6ea8", marginBottom: pageUserNotes.length ? 6 : 0 } }, characterText(partner, "📨 这页已送给言秋 · 去 CC 戳他，他写回后点「📥 取批注」")) : null,
       pageUserNotes.map(function (a) { return h("div", { key: a.id, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#c96a94", lineHeight: 1.5, marginTop: 4 }, "data-wk": "readreader" }, "✎ " + (a.anchor ? "「" + a.anchor.slice(0, 20) + "…」 " : "") + a.note); })) : null;
-    return h("div", { className: "h-full flex flex-col", style: { position: "relative" }, "data-wk": "readreader", "data-part": "r2" },
+    return h("div", { className: "h-full flex flex-col", style: night ? { position: "relative", background: READ_NIGHT.bg, color: READ_NIGHT.ink } : { position: "relative" }, "data-wk": "readreader", "data-part": "r2", "data-night": night ? "1" : "0" },
       full ? h("div", { className: "shrink-0", style: { height: "env(safe-area-inset-top)" } }) : h(Head, { zh: book.title, sub: partner ? "和 " + partner.name + " 一起读" : "还没邀人", onBack: props.onBack }),
       full ? null : topbar, full ? null : yqHead, reader, selBar, full ? null : actionBar, footer,
       noteSheet ? h(NoteSheet, { anchor: noteSheet.anchor, t: t, mine: !!noteSheet.mine, who: partner ? partner.name : "Ta", onSave: function (v) { if (noteSheet.mine) saveMyNote(noteSheet.anchor, v); else saveNoteForYanqiu(noteSheet.anchor, v); }, onClose: function () { setNoteSheet(null); } }) : null,
