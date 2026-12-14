@@ -62,12 +62,10 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 /* ───── 气泡 ───── */
 [data-wk="bubble"][data-kind="text"]{line-height:1.5 !important}
 [data-wk="bubble"][data-kind="text"][data-me="0"]{background:transparent !important;box-shadow:none !important;border:none !important;border-radius:0 !important;padding:2px 2px 10px !important;color:${C.ink} !important;border-bottom:1.5px dashed ${C.line} !important;min-width:200px !important;font-size:15.5px !important}
-[data-wk="bubble"][data-kind="text"][data-me="1"]{${MINE};border-bottom-right-radius:3px !important}
+[data-wk="bubble"][data-kind="text"][data-me="1"]{${MINE};border-radius:22px !important}
 [data-wk="bubble"][data-kind="text"]{position:relative !important;overflow:visible !important}
 [data-wk="bubble"][data-kind="text"]::before,[data-wk="bubble"][data-kind="text"]::after{content:none !important}
-/* 小尖角：贴头像那一角伸出一小片，和气泡同色 */
-[data-wk="bubble"][data-kind="text"][data-me="0"]::before{display:none !important;content:"" !important;position:absolute !important;left:-6px !important;bottom:0 !important;width:10px !important;height:12px !important;background:${C.white} !important;clip-path:path("M10 0 V12 H0 C5 11 8 7 10 0Z") !important;border:none !important;pointer-events:none !important}
-[data-wk="bubble"][data-kind="text"][data-me="1"]::before{content:"" !important;position:absolute !important;right:-6px !important;bottom:0 !important;width:10px !important;height:12px !important;background:${C.lilac} !important;clip-path:path("M0 0 V12 H10 C5 11 2 7 0 0Z") !important;border:none !important;pointer-events:none !important}
+/* 我的照 Bubble 是一颗圆角胶囊，不带尖角（她 2026-12-14） */
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:2px solid ${C.lilac2} !important;padding-left:8px !important;opacity:.75 !important}
 [data-wk="translatebody"]{border-top:none !important;color:${C.accent} !important}
 /* 名字前一枚 ARTIST 小牌 */
