@@ -24,7 +24,10 @@ console.log("ok stamp-has-body");
 assert.strictEqual(hb({ name: "x", sections: [] }, "SSR"), false);
 assert.strictEqual(hb({ name: "x", sections: [{ narr: "他站在门口等了很久很久" }] }, "SSR"), true);
 const st = fs.readFileSync(path.join(__dirname, "../js/stamps.js"), "utf8");
-assert.ok(/C\(\)\.hasBody\(c\.text, c\.rarity\)\) return c; n\+\+; return Object\.assign\(\{\}, c, \{ text: null/.test(st), "旧的空卡打开册子时标成没写好");
+// 2026-12-14 起只标原因、不清字：卡名和画面描述留着；「一起重写」照「没正文」认
+assert.ok(/C\(\)\.hasBody\(c\.text, c\.rarity\)\) return c; n\+\+; return Object\.assign\(\{\}, c, \{ err: "这一张只写出了卡名/.test(st), "旧的空卡打开册子时标成没写好");
+assert.ok(!/hasBody\(c\.text, c\.rarity\)\) return c; n\+\+; return Object\.assign\(\{\}, c, \{ text: null/.test(st), "不再把卡名一起清掉");
+assert.ok(/const bad = \(st\.cards \|\| \[\]\)\.filter\(c => \(!c\.text \|\| \(C\(\)\.hasBody && !C\(\)\.hasBody\(c\.text, c\.rarity\)\)\)/.test(st), "一起重写认得出没正文的");
 console.log("ok stamp-blank-repair");
 // 前一次还在写就不放重写；晚到的结果不盖新的
 assert.ok(/const WRITE_STALE_MS = 660000/.test(core));

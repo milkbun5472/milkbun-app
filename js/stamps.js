@@ -862,8 +862,9 @@
       // 早先写坏的：该是一段字的栏被写成了对象（SR「开头」「接着」全空），洗成字
       st0.cards = st0.cards.map(c => { if (!c.text || c.rarity === "SSR") return c; const bad = ["open", "rest", "sequel", "hidden", "his", "line", "narration", "thought", "real", "sound", "back"].some(k => c.text[k] && typeof c.text[k] === "object"); if (!bad) return c; n++; return Object.assign({}, c, { text: C().cleanText(c.text, c.rarity) }); });
       st0.cards = st0.cards.map(c => { if (!c.text || c.rarity === "SSR" && !/[（(]\s*S?S?R\s*[）)]/.test(JSON.stringify(c.text))) return c; const t2 = C().cleanText(c.text, c.rarity); if (JSON.stringify(t2) === JSON.stringify(c.text)) return c; n++; return Object.assign({}, c, { text: t2 }); });
-      // 只有卡名、正文空着的卡（线路截断那次存下来的，她 2026-12-12）：当成没写好，好让「一起重写」认得出、卡上显示原因
-      if (C().hasBody) st0.cards = st0.cards.map(c => { if (!c.text || c.writing || C().hasBody(c.text, c.rarity)) return c; n++; return Object.assign({}, c, { text: null, err: "这一张只写出了卡名，正文是空的，点一下重写" }); });
+      // 只有卡名、正文空着的卡（线路截断那次存下来的，她 2026-12-12）：标出原因，好让「一起重写」认得出、卡上显示原因。
+      //   卡名和画面描述留着不清（她 2026-12-14「改吧」：原来整份清掉，图上压着的卡名也跟着没了）；重写时整份换掉
+      if (C().hasBody) st0.cards = st0.cards.map(c => { if (!c.text || c.writing || c.err || C().hasBody(c.text, c.rarity)) return c; n++; return Object.assign({}, c, { err: "这一张只写出了卡名，正文是空的，点一下重写" }); });
       if (n) C().save(st0); } catch (e) {} }, []);
     useEffect(() => { const got = C().grantOnOpen(Date.now(), characters.map(c => { const w = c.birthday ? C().bdayWindow(c.birthday, Date.now(), c.id) : null; return w ? { id: c.id, name: c.remark || c.name, year: w.year } : null; }).filter(Boolean)
       .concat((props.myBdays || []).map(m => { const w = m.birthday ? C().bdayWindow(m.birthday, Date.now(), "me_" + m.id) : null; return w ? { id: "me_" + m.id, name: "你（" + (m.name || "你") + "）", year: w.year } : null; }).filter(Boolean)),
@@ -1274,7 +1275,7 @@
             h("button", { "data-wk": "stamporphanhide", onClick: hide, "aria-label": "收起", className: "active:opacity-60", style: { padding: "0 4px", fontSize: "calc(13px * var(--app-fs, 1))", color: "rgba(47,42,34,.4)" } }, "×")); })(),
         // 写失败的（或者写了三分钟还没回来的）一起重写：同一个人的 R、SR 还是并成一次调用，SSR 各一次
         //   筛了某个人（她 2026-12-11「切到某一个角色分类下面显示他自己有几张没写的，只写他的」）：只数他的、只写他的
-        (() => { const bad = (st.cards || []).filter(c => !c.text && (!c.writing || C().writeStale(c)) && (albumChar === "all" || c.charId === albumChar));
+        (() => { const bad = (st.cards || []).filter(c => (!c.text || (C().hasBody && !C().hasBody(c.text, c.rarity))) && (!c.writing || C().writeStale(c)) && (albumChar === "all" || c.charId === albumChar));
           const held = bad.filter(c => c.held).length, who = albumChar === "all" ? "" : (((charOf(albumChar) || {}).remark || (charOf(albumChar) || {}).name || "TA") + " ");
           return bad.length ? h("button", { "data-wk": "stamprewriteall", onClick: () => { onWrite(bad); toast((held === bad.length ? "在写 " : "在重写 ") + bad.length + " 张"); }, className: "w-full active:opacity-70",
             style: { marginTop: 12, minHeight: 40, borderRadius: 10, border: "1px dashed #b23a2e", color: "#b23a2e", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, held === bad.length ? who + "攒了 " + bad.length + " 张还没写 · " + (who ? "只写这几张" : "一起写") : who + "有 " + bad.length + " 张没写好 · " + (who ? "" : "一起") + (held ? "写" : "重写")) : null; })(),
