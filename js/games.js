@@ -5603,6 +5603,9 @@
     }
     return { value: await callRetry(api, sys, msgs, o.ai || {}), delegated: false };
   }
+  // 角色喊没喊 UNO 看他桌上真说出口的那句（群友 2026-12-14「char 和 npc 剩最后一张没喊 uno 也不罚」）：
+  //   原来照 JSON 里那一栏，示例写着 "uno":true，模型一律照抄，于是谁都没喊、谁都不罚
+  function unoShouted(say) { return /uno|ｕｎｏ|乌诺|優諾|우노|ウノ/i.test(String(say || "")); }
   function unoJson(raw) { if (raw && typeof raw === "object") return raw; return extractJSON(String(raw || "")) || {}; }
   function unoPlayers(props, max) {
     const cfg = props.config || {}, chars = props.characters || [], out = [];
@@ -7931,12 +7934,13 @@
       const sys = gameVoiceRules() + seatIdentity(current) + "你正在亲自玩 UNO，不是评论牌局。保持你本人的声纹和性格，但首先遵守牌规。" +
         "\n你的私人手牌：" + current.hand.map(function (c) { return c.code + "=" + UnoCore.describe(c); }).join("，") +
         "\n可出的 code：" + (legal.join("、") || "无") + (state.pendingDraw && state.rules && state.rules.stackD2 ? "。本局是 +2 叠加规则；你可以出任意颜色 +2 把累计罚牌转给下一家，也可以选择 draw 接受全部罚牌。" : "") + (drawn ? "。你刚摸过牌，只能出刚摸的那张，否则 pass。" : "") +
-        "\n只输出 JSON，不解释：出牌 {\"kind\":\"play\",\"code\":\"R5\",\"color\":\"R\",\"uno\":true,\"say\":\"可空的一句桌上话\"}；无牌可出 {\"kind\":\"draw\",\"say\":\"\"}；摸后不出 {\"kind\":\"pass\",\"say\":\"\"}。万能牌 color 必须 R/Y/G/B。W4 官方该在没有当前颜色时才打——你也可以冒险诈打，但被下家质疑抓到要替 TA 罚 4，按你的性格权衡。手里出完后剩 1 张必须 uno=true。桌上话可以接上一手、得意、吐槽、求饶或挑衅；不必每手都说，别写裁判报告。";
+        "\n出完这张手里只剩一张时，要在 say 里亲口喊出「UNO」才算喊了；say 里没有这个词就是没喊，照规矩罚摸 2 张。" +
+        "\n只输出 JSON，不解释：出牌 {\"kind\":\"play\",\"code\":\"R5\",\"color\":\"R\",\"say\":\"可空的一句桌上话\"}；无牌可出 {\"kind\":\"draw\",\"say\":\"\"}；摸后不出 {\"kind\":\"pass\",\"say\":\"\"}。万能牌 color 必须 R/Y/G/B。W4 官方该在没有当前颜色时才打——你也可以冒险诈打，但被下家质疑抓到要替 TA 罚 4，按你的性格权衡。手里出完后剩 1 张必须 uno=true。桌上话可以接上一手、得意、吐槽、求饶或挑衅；不必每手都说，别写裁判报告。";
       const msgs = [{ role: "user", content: unoPublic(state) + "\n现在轮到你。" }];
-      routeSeatCall(current, api, sys, msgs, { turnId: turnId, expect: "{\"kind\":\"play|draw|pass\",\"code\":\"R5\",\"color\":\"R\",\"uno\":true,\"say\":\"...\"}", timeout: 150000, ai: {} })
+      routeSeatCall(current, api, sys, msgs, { turnId: turnId, expect: "{\"kind\":\"play|draw|pass\",\"code\":\"R5\",\"color\":\"R\",\"say\":\"...\"}", timeout: 150000, ai: {} })
         .then(function (r) {
           const a = unoJson(r.value), n = clone(); let action;
-          if (a.kind === "play" && legal.indexOf(String(a.code || "")) >= 0) action = { kind: "play", code: String(a.code), color: String(a.color || "R"), uno: !!a.uno, say: a.say, delegated: r.delegated };
+          if (a.kind === "play" && legal.indexOf(String(a.code || "")) >= 0) action = { kind: "play", code: String(a.code), color: String(a.color || "R"), uno: unoShouted(a.say), say: a.say, delegated: r.delegated };
           else if (state.drawnUid) action = { kind: "pass", say: a.say, delegated: r.delegated };
           else action = { kind: "draw", say: a.say, delegated: r.delegated };
           UnoCore.act(n, action); if (r.delegated && n.log.length) n.log[n.log.length - 1].text += "（代）"; setState(n);
