@@ -198,7 +198,9 @@
   function bookCourseFor(book, teacherId, create) {
     if (!book || !book.id) return null;
     const all = loadCurricula();
-    let c = (book.courseId && all.find(function (x) { return x && x.id === book.courseId; })) || all.find(function (x) { return x && x.bookId === book.id; }) || null;
+    // 一门课可以挂好几本书（她 2026-12-14「一门课想要好几本书咋办」）：认资料里有没有指向这本的那一条
+    const hasBook = function (x) { return x && (x.bookId === book.id || (x.materials || []).some(function (m) { return m && m.bookId === book.id; })); };
+    let c = (book.courseId && all.find(function (x) { return x && x.id === book.courseId && hasBook(x); })) || all.find(hasBook) || null;
     if (c || !create) return c;
     const now = Date.now(), title = String(book.title || "这本书").slice(0, 40);
     c = { id: "cur_" + now, subject: "读《" + title + "》", level: "", mode: "teach", character_ids: teacherId ? [String(teacherId)] : [], teacher_id: teacherId ? String(teacherId) : null,
@@ -206,6 +208,14 @@
       materials: [{ id: "book_" + book.id, name: "《" + title + "》", kind: "book", bookId: book.id, chars: Number(book.size) || 0, addedAt: now }] };
     saveCurriculum(c);
     return c;
+  }
+  // 把一本书放进已有的一门课：资料里多一条指向它的，正文照旧不另存
+  function bookAttachTo(curId, book) {
+    const c = findCurriculum(curId); if (!c || !book || !book.id) return null;
+    if ((c.materials || []).some(function (m) { return m && m.bookId === book.id; })) return c;
+    const n = Object.assign({}, c, { materials: (c.materials || []).concat([{ id: "book_" + book.id, name: "《" + String(book.title || "这本书").slice(0, 40) + "》", kind: "book", bookId: book.id, chars: Number(book.size) || 0, addedAt: Date.now() }]), updated_at: Date.now() });
+    saveCurriculum(n);
+    return n;
   }
   function bookFlashAdd(curId, cards) {
     const c = findCurriculum(curId); if (!c) return null;
@@ -217,14 +227,17 @@
   }
   // 她在一起读里读到哪了：老师上课时说的一句
   function bookProgressLine(cur) {
-    if (!cur || !cur.bookId || typeof loadJSON !== "function") return "";
-    const b = (loadJSON("x_read_books", []) || []).find(function (x) { return x && x.id === cur.bookId; }); if (!b) return "";
-    const pages = Math.max(1, Math.ceil((Number(b.size) || 0) / 1600));
-    const at = Math.min(pages, (Number(b.page) || 0) + 1);
-    return "【她在一起读里读这本书】《" + (b.title || "") + "》读到第 " + at + " 页，大约 " + Math.round(at / pages * 100) + "%。她还没读到的部分别提前讲出来。";
+    if (!cur || typeof loadJSON !== "function") return "";
+    const ids = (cur.materials || []).filter(function (m) { return m && m.bookId; }).map(function (m) { return m.bookId; });
+    if (cur.bookId && ids.indexOf(cur.bookId) < 0) ids.push(cur.bookId);
+    const all = loadJSON("x_read_books", []) || [];
+    const lines = ids.map(function (id) { const b = all.find(function (x) { return x && x.id === id; }); if (!b) return "";
+      const pages = Math.max(1, Math.ceil((Number(b.size) || 0) / 1600)), at = Math.min(pages, (Number(b.page) || 0) + 1);
+      return "《" + (b.title || "") + "》读到第 " + at + " 页，大约 " + Math.round(at / pages * 100) + "%"; }).filter(Boolean);
+    return lines.length ? "【她在一起读里读这" + (lines.length > 1 ? "几" : "") + "本书】" + lines.join("；") + "。她还没读到的部分别提前讲出来。" : "";
   }
 
-  const API = { bookCourseFor: bookCourseFor, bookFlashAdd: bookFlashAdd, bookProgressLine: bookProgressLine, K_SESS: K_SESS, K_CUR: K_CUR, loadSessions: loadSessions, saveSessions: saveSessions, loadCurricula: loadCurricula, saveCurricula: saveCurricula,
+  const API = { bookAttachTo: bookAttachTo, bookCourseFor: bookCourseFor, bookFlashAdd: bookFlashAdd, bookProgressLine: bookProgressLine, K_SESS: K_SESS, K_CUR: K_CUR, loadSessions: loadSessions, saveSessions: saveSessions, loadCurricula: loadCurricula, saveCurricula: saveCurricula,
     findCurriculum: findCurriculum, findCurriculumBySubject: findCurriculumBySubject, saveCurriculum: saveCurriculum, pushCurriculumSummary: pushCurriculumSummary,
     newProgress: newProgress, initSessionProgress: initSessionProgress, migrate: migrate, dueReviewItems: dueReviewItems, studyCoursesOf: studyCoursesOf, setCourseRoom: setCourseRoom,
     radioCourseFor: radioCourseFor, radioStudyBrief: radioStudyBrief, radioAnswer: radioAnswer, radioWriteback: radioWriteback };

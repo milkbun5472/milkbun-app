@@ -616,6 +616,15 @@
       if (c && book.courseId !== c.id) props.onPatch({ courseId: c.id });
       return c;
     };
+    // 「开成一门课」先问：新开一门，还是放进已有的哪门课（一门课可以挂好几本书）
+    const [coursePick, setCoursePick] = useState(false);
+    const attachTo = function (curId) {
+      setCoursePick(false);
+      const c = curId ? SCk.bookAttachTo(curId, book) : ensureCourse();
+      if (!c) return;
+      if (book.courseId !== c.id) props.onPatch({ courseId: c.id });
+      props.toast && props.toast(curId ? "放进了一起学的「" + c.subject + "」" : "开好了：一起学里的「" + c.subject + "」");
+    };
     const [quiz, setQuiz] = useState(null);   // { list:[{q,opts,ans,explain}], ans:{i:选了哪个}, from, to }
     const [quizBusy, setQuizBusy] = useState(false);
     const doQuiz = async function () {
@@ -1080,7 +1089,7 @@
       setOpen ? h("div", { "data-wk": "block", style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 14, marginTop: 9, padding: "9px 11px", borderRadius: 12, background: skinAlpha(t.bg2, "cc"), border: "1px solid " + t.line } },
         // 正文字体（群友 2026-10-14：「希望能让一起读界面字体修改为默认系统字体」，她：「不能多搞几个字体选择吗」）：
         //   名单只问 FontChoice 那一份（跟主题换字体同一份，one-public-mechanism），书宋＝原来那支，记在这本书上
-        h("button", { "data-wk": "readcourse", "data-on": course ? "1" : "0", onClick: function () { if (course) { props.toast && props.toast("这本已经是一起学里的「" + course.subject + "」，去一起学就能上课"); return; } const c = ensureCourse(); if (c) props.toast && props.toast("开好了：一起学里的「" + c.subject + "」，" + (partner ? partner.name : "TA") + " 当老师"); },
+        h("button", { "data-wk": "readcourse", "data-on": course ? "1" : "0", onClick: function () { if (course) { props.toast && props.toast("这本已经在一起学的「" + course.subject + "」里，去一起学就能上课"); return; } if (!partner && !((SCk && SCk.loadCurricula && SCk.loadCurricula()) || []).length) { ensureCourse(); return; } setCoursePick(true); },
           style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "3px 10px", borderRadius: 999, color: course ? t.bg2 : t.sub, background: course ? t.ink : "transparent", border: "1px solid " + (course ? t.ink : t.line) } },
           course ? "已开成课" : "开成一门课"),
         h("button", { "data-wk": "readnight", "data-on": night ? "1" : "0", onClick: function () { const v = !night; setNight(v); try { saveJSON("x_readNight", v); } catch (e) {} },
@@ -1207,6 +1216,14 @@
       full ? h("div", { className: "shrink-0", style: { height: "env(safe-area-inset-top)" } }) : h(Head, { zh: book.title, sub: partner ? "和 " + partner.name + " 一起读" : "还没邀人", onBack: props.onBack }),
       full ? null : topbar, full ? null : yqHead, reader, selBar, full ? null : actionBar, footer,
       // 考考我那几道题：一题一块，点选项当场判对错、给 TA 那句解释；答完一并记进那门课（错的进错题本）
+      coursePick ? h("div", { "data-wk": "readcoursepick", onClick: function () { setCoursePick(false); }, style: { position: "absolute", inset: 0, zIndex: 40, background: "rgba(0,0,0,.35)", display: "flex", alignItems: "flex-end" } },
+        h("div", { onClick: function (e) { e.stopPropagation(); }, style: { width: "100%", maxHeight: "70%", overflowY: "auto", background: t.bg, borderRadius: "16px 16px 0 0", padding: "16px 16px calc(16px + env(safe-area-inset-bottom))" } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, fontWeight: 600, marginBottom: 10 } }, "《" + (book.title || "") + "》放进哪门课"),
+          partner ? h("button", { "data-wk": "readcoursenew", onClick: function () { attachTo(null); }, className: "w-full", style: { display: "block", textAlign: "left", padding: "10px 12px", marginBottom: 6, borderRadius: 10, background: t.ink, color: t.bg, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))" } }, "新开一门「读《" + String(book.title || "").slice(0, 16) + "》」，" + partner.name + " 当老师") : null,
+          ((SCk && SCk.loadCurricula && SCk.loadCurricula()) || []).slice().sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); }).map(function (c) {
+            const nb = (c.materials || []).filter(function (m) { return m && m.bookId; }).length;
+            return h("button", { key: c.id, "data-wk": "readcourseitem", onClick: function () { attachTo(c.id); }, className: "w-full", style: { display: "block", textAlign: "left", padding: "10px 12px", marginBottom: 6, borderRadius: 10, background: t.bg2, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))" } },
+              "放进「" + c.subject + "」" + (nb ? "（已有 " + nb + " 本书）" : "")); }))) : null,
       quiz ? h("div", { "data-wk": "readquizsheet", onClick: function () { setQuiz(null); }, style: { position: "absolute", inset: 0, zIndex: 40, background: "rgba(0,0,0,.35)", display: "flex", alignItems: "flex-end" } },
         h("div", { onClick: function (e) { e.stopPropagation(); }, style: { width: "100%", maxHeight: "80%", overflowY: "auto", background: t.bg, borderRadius: "16px 16px 0 0", padding: "16px 16px calc(16px + env(safe-area-inset-bottom))" } },
           h("div", { className: "flex items-center justify-between", style: { marginBottom: 10 } },

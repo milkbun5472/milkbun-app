@@ -18,3 +18,12 @@ assert(/course \? h\("button", \{ "data-wk": "readquiz"/.test(r) && /SCk\.radioA
 assert(/m\.bookId\) \{ try \{ if \(!_bookStore/.test(st), "资料从一起读那张表取");
 assert(/link_book: bookId \|\| null/.test(st), "自习室挂书");
 console.log("ok");
+const book2 = { id: "bk2", title: "夜航西飞", size: 3200, page: 0 };
+store.x_read_books.push(book2);
+SC.bookAttachTo(c.id, book2);
+assert.strictEqual(SC.bookCourseFor(book2, null, false).id, c.id, "第二本放进同一门课");
+assert.strictEqual(SC.findCurriculum(c.id).materials.filter(m => m.bookId).length, 2);
+SC.bookAttachTo(c.id, book2);
+assert.strictEqual(SC.findCurriculum(c.id).materials.filter(m => m.bookId).length, 2, "不重复放");
+assert.ok(/小王子》读到第 5 页.*夜航西飞》读到第 1 页/.test(SC.bookProgressLine(SC.findCurriculum(c.id))));
+console.log("multi ok");
