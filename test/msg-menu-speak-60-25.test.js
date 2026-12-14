@@ -20,7 +20,7 @@ test("中英对照那一套整套删掉", () => {
 
 test("按「这个动作对这句话做了什么」分组，不是一长条", () => {
   const f = comp.slice(comp.indexOf("function menuItemsForKind("), comp.indexOf("// 编辑消息弹层"));
-  const fn = new Function("return " + f.slice(f.indexOf("function menuItemsForKind")))();
+  const fn = new Function("const msgSaveRef = () => null;\n" + f.slice(f.indexOf("function menuItemsForKind")) + "\nreturn menuItemsForKind;")();
   const g = fn({ kind: null }, false);
   assert.equal(g.length, 3, "三组：拿走它 / 动它 / 撤掉它");
   // v74.661 拿走它那一组多了「收进时刻」（她 2026-10-03）
@@ -35,7 +35,7 @@ test("按「这个动作对这句话做了什么」分组，不是一长条", ()
 
 test("气泡转语音：不是语音条也能听", () => {
   const f = comp.slice(comp.indexOf("function menuItemsForKind("), comp.indexOf("// 编辑消息弹层"));
-  const fn = new Function("return " + f.slice(f.indexOf("function menuItemsForKind")))();
+  const fn = new Function("const msgSaveRef = () => null;\n" + f.slice(f.indexOf("function menuItemsForKind")) + "\nreturn menuItemsForKind;")();
   assert.ok(fn({ kind: null }, true)[1].indexOf("speak") >= 0, "配了音色的普通气泡要能念");
   assert.ok(fn({ kind: null }, false)[1].indexOf("speak") < 0, "没音色还摆出来，点了没反应");
   // 语音条自己气泡上就有 ▶，别再给一份

@@ -11388,7 +11388,7 @@ function MomentsFeed({
             h("div", { className: "flex", style: { gap: 6, overflowX: "auto", overscrollBehaviorX: "contain", WebkitOverflowScrolling: "touch", scrollbarWidth: "none", paddingBottom: 2 } },
               [{ id: null, name: "全部" }].concat(ms).map(mk => { const on = maskView === mk.id;
                 return h("button", { key: String(mk.id), "data-on": on ? "1" : "0", onClick: () => { setMaskView(mk.id); setCamOpen(false); }, style: { padding: "4px 10px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flexShrink: 0 } }, mk.id === null ? "全部" : mk.name); }))); })(),
-        h("div", { style: { padding: "6px 14px 8px", borderTop: "1px solid " + t.line } }, h(MomentAutoImgSwitch, null))) : null,
+        h("div", { style: { padding: "6px 14px 8px", borderTop: "1px solid " + t.line } }, h(MomentAutoImgSwitch, null), h(MomentEmoteSwitch, null))) : null,
       maskView !== null ? h("button", { "data-wk": "momaskchip", onClick: () => setMaskView(null), style: { position: "absolute", top: 16, left: 14, padding: "5px 11px", borderRadius: 999, background: "rgba(0,0,0,.35)", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } },
         "只看「" + (((window.__momentMasks ? window.__momentMasks() : []).find(x => x.id === maskView) || {}).name || "这张面具") + "」 ×") : null,
       h("div", { className: "flex items-end", style: { position: "absolute", right: 16, bottom: -30, gap: 12 } },
@@ -11708,6 +11708,8 @@ function MomMuteToggle({ id }) {
 }
 // 这颗只管角色发的；她自己发的那条画不画，发的时候在编辑框里挑（群友 2026-12-01「我和角色的能不能分开」）
 function MomentAutoImgSwitch() { return h(AutoImgSwitch, { storeKey: "x_momentAutoImg", label: "TA 们发的自动配图" }); }
+// TA 们发朋友圈配不配表情包（她 2026-12-13「朋友圈表情包能不能选开啊默认开」）：关了就不把表情包单子给 TA，TA 也就不配
+function MomentEmoteSwitch() { return h(AutoImgSwitch, { storeKey: "x_momentEmote", label: "TA 们发的配表情包", def: true }); }
 // 「不看 TA 的朋友圈」（群友 2026-10-31）：她这边刷朋友圈时把这几位的藏起来；TA 照常发，TA 那头什么都不知道。
 function momMutedIds() { try { const v = loadJSON("x_momMute", []); return Array.isArray(v) ? v.map(String) : []; } catch (e) { return []; } }
 // 朋友圈个人页（仿微信「我的相册/TA 的朋友圈」）：封面 + 头像 + 签名 + 此人所有动态；me 可发/删/换封面
@@ -15818,12 +15820,24 @@ function transShow(v, zh) {
   return h(TransText, { text: s, zhReady: zh || undefined, ink: "currentColor", inline: true });
 }
 if (typeof window !== "undefined") window.transShow = transShow;
+function zhMisfiled(text, zh) {
+  const t = String(text || ""), z = String(zh || "");
+  const cjk = (t.match(/[\u4e00-\u9fff]/g) || []).length, other = (t.match(/[A-Za-z\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff]/g) || []).length;
+  if (cjk < 12 || cjk / Math.max(1, cjk + other / 4) < 0.8) return "";   // 外文词按 4 个字母约一个字算
+  const bg = x => { const c = (x.match(/[\u4e00-\u9fff]/g) || []).join(""), o = []; for (let i = 0; i + 1 < c.length; i++) o.push(c.slice(i, i + 2)); return o; };
+  const zb = bg(z), tb = new Set(bg(t)); if (zb.length < 4) return "";
+  const hit = zb.filter(b => tb.has(b)).length / zb.length;
+  return hit >= 0.35 ? "dup" : "cont";
+}
 function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langHint, zhSave, zhBy, btnOnly }) {
   const [autoShow] = useOnlineTranslationAuto();
   // <#0.4#> 这种停顿记号是念给语音听的，屏幕上一律不摆（群里 2026-10-10 截图：通话里漏了一串）。
   //   全库正文都从这一处画，剥在这儿，单聊、群聊、通话、引用一起管；原文照旧留着给 TTS。
   //   这几样现在都收在 engine.js 的 showClean 一处（公共兜底），这里只调它。
   if (typeof text === "string" && typeof showClean === "function") text = showClean(text, isU);
+  // 原文本来就几乎全是中文、只夹了一两个外文词，却挂着一份「译文」（她 2026-12-13 截图：朋友圈正文写到「Methinks」就断了，
+  //   后半段跑进了译文框）：译文跟原文大半重合＝白翻，不挂；不重合＝模型把正文后半截错塞进译文，接回正文后面
+  if (zhReady && typeof text === "string") { const _mf = typeof zhMisfiled === "function" ? zhMisfiled(text, zhReady) : ""; if (_mf === "dup") zhReady = null; else if (_mf === "cont") { text = text.replace(/\s+$/, "") + " " + String(zhReady).trim(); zhReady = null; } }
   // (snorts)(clear-throat) 这种声音标签也一样（她 2026-10-19 截图：漏成文字气泡，标签原样摆在字前头）：
   //   本该变成语音的那条哪条路漏了，屏幕上都不露；「听一下」照旧念原文，声音还在。她自己打的不动。
 
@@ -16000,6 +16014,8 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
   // 随消息来的译文要是繁体（模型没照「右边写简体」办），显示前换成简体（js/t2s.js）
   if (zhReady && typeof toSimplified === "function") zhReady = toSimplified(zhReady);
   if (zhReady && typeof fixGarbledText === "function") zhReady = fixGarbledText(zhReady);   // 译文里的乱码还原（engine.js 那一份）
+  // 译文里也剥掉声音标签（她 2026-12-14 截图：原文那行已经不露，译文开头还挂着「(chuckle)」）：原文走 showClean，译文跟同一份
+  if (zhReady && /\(/.test(zhReady) && typeof ttsHasSoundTag === "function" && typeof ttsMarkStrip === "function" && ttsHasSoundTag(zhReady)) zhReady = ttsMarkStrip(zhReady).trim();
   // langHint：同一段里别的句子已经认出语种（粤语那种全是汉字、单句认不出的）——这句自己认不出时照它
   const _lang = (long && typeof translatableLangLong === "function" ? translatableLangLong(text)
     : typeof translatableLang === "function" ? translatableLang(text) : "") || (langHint && /[\u4e00-\u9fff]/.test(String(text || "")) ? langHint : "");
@@ -19090,7 +19106,8 @@ function menuItemsForKind0(m, canSpeak) {
   if (textLike) return [["copy", "fav", "shike", "quote"], ["edit", "reroll"].concat(listen), ["multi", "recall", "del"]];
   // 语音有转文字内容 → 可复制/引用（引用的是转文字），别只给收藏/删除；它自己气泡上就有 ▶，不再给念出来
   // 语音也能改字（群友 2026-10-20 许愿「改单句语音回复」）：改的是转文字那一句，再点 ▶ 就照新字重新念（合成本来就读 m.content）
-  if (k === "voice") return [["copy", "fav", "quote"], ["edit"], ["multi", "recall", "del"]];
+  // TA 发的语音也能重 Roll（她 2026-12-14「语音长按为啥没有重roll」）：跟文字一样把这一轮整个重来；她自己的语音没什么可 roll 的
+  if (k === "voice") return [["copy", "fav", "quote"], m && m.role === "assistant" ? ["edit", "reroll"] : ["edit"], ["multi", "recall", "del"]];
   // TA 发的照片：「只重拍这张图」只换像素；「重Roll」照旧把这一轮整个重来
   if (k === "selfie" && m.role === "assistant" && m.sid) return [["fav", "shike"], m.pending ? ["reroll"] : ["edit", "reshoot", "reroll"], ["multi", "recall", "del"]];
   return [[  "fav"], listen, ["multi", "recall", "del"]];

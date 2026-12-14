@@ -2357,12 +2357,29 @@ function forumWorldPlaces0(post) {
     if (!mw && window.MapKit && window.MapKit.charRealm) { const ids = Object.keys(d.of || {}).filter(id => d.of[id] === w); const chs = (loadJSON("x_characters", []) || []).filter(c => c && ids.includes(c.id));
       for (const c of chs) { const rl = window.MapKit.charRealm(c, maps); if (rl && rl.kind === "world" && rl.world) { mw = rl.world; break; } } }
     const regs = ((mw && mw.regions) || []).map(r => r && r.name).filter(Boolean);
-    return regs.length ? regs : [fw.name];
+    if (regs.length) return regs;
+    // 没有同名地图：从这个世界的世界观里认地名（群友 2026-12-13「以前会按照世界观里的设定自动分成不同 ip，现在全显示新世界的名字」）
+    const lp = forumLorePlaces(String(fw.lore || ""));
+    return lp.length ? lp : [fw.name];
   } catch (e) { return null; }
+}
+// 世界观正文里的地名：先按标点和「的、在、来自、分为」这类虚词切成小段，小段末尾是城、国、州、镇、村、岛、港、都、市、大陆这类字收尾的两到六个字，才算地名
+function forumLorePlaces(txt) {
+  const out = [], seen = {};
+  const segs = String(txt || "").split(/[，。、；：！？\s,.;:!?()（）「」『』“”"'【】《》\-—…]|的|在|于|和|与|及|是|为|了|着|从|到|叫|名为|分为|分成|来自|住在|位于|生活|出生|后来|包括|以及|还有|其中|这个|那个|这里|那里|世界|大家|都在|就在|一个|主角|故事|发生/);
+  const end = /([\u4e00-\u9fff]{1,4}(?:王国|帝国|联邦|大陆|群岛|城|国|州|郡|镇|村|岛|港|都|市|境|域|府|省|山|谷|湾|洲|区))$/;
+  const bad = /^(?:一|这|那|每|各|整|全|本|该|其|某|两|几|多|大|小|中|外|内|上|下)./;
+  for (const sg of segs) { const m = end.exec(sg); if (!m) continue; const w = m[1];
+    if (w.length < 2 || w.length > 6 || bad.test(w) || seen[w]) continue; seen[w] = 1; out.push(w); if (out.length >= 16) break; }
+  return out;
 }
 function forumIpOf(x, ch, post) {
   // 钉进架空世界的角色就住在那个世界（跟地图同一个判据 charRealm）：显示他钉的那个地名，不读现实里的家
   try { if (ch && window.MapKit && window.MapKit.charRealm && typeof loadJSON === "function") { const rl = window.MapKit.charRealm(ch, loadJSON("x_worlds", [])); if (rl && rl.kind === "world") { const rg = rl.node && rl.world ? (rl.world.regions || []).find(r => (r.nodes || []).some(n => n && n.name === rl.node)) : null; return forumIpTrim((rg && rg.name) || (rl.world && rl.world.name) || rl.node); } } } catch (e) {}
+  // 角色划进了论坛的某个架空世界、但没钉进地图（群友 2026-12-13「新档后论坛 ip 有的直接显示成了现实 ip」）：
+  //   原来这一类掉到下面认现实的家、人设里的城市；他住在那个世界，就照那个世界的地名散，不读现实
+  try { if (ch && typeof charWorldsLoad === "function") { const d = charWorldsLoad(), w = d && d.of && d.of[ch.id];
+    if (w && w !== "*") { const pl = forumWorldPlaces({ world: w, authorId: ch.id }); if (pl && pl.length) { let hh = 0; for (const z of String(ch.id)) hh = (hh * 31 + z.charCodeAt(0)) >>> 0; return forumIpTrim(pl[hh % pl.length]); } } } } catch (e) {}
   const city = ch && ch.home && ch.home.city ? String(ch.home.city).trim() : "";
   if (city) return forumIpTrim(city);
   try {
@@ -9714,9 +9731,11 @@ function CharPhotoAlbum({ characters, toast }) {
   const [urls, setUrls] = useState({}), [at, setAt] = useState(-1);
   // 多选删（她 2026-11-01「搞个多选」）：点「多选」后点格子是勾，底下一排「全选／删掉 N 张」
   const [pick, setPick] = useState(null);   // null＝没在多选；Set＝勾着的键
-  const delKeys = ks => { const only = ks.filter(k => srcOf(k) === "chat"); if (!only.length) { toast && toast("这几张到画它的那一页里删"); return; } return delKeys0(only); };
-  const delKeys0 = ks => (typeof requestAppConfirm === "function" ? requestAppConfirm : (a, b, go) => { if (window.confirm(a + "\n" + b)) go(); })(
-    "删掉这 " + ks.length + " 张照片？", "照片和聊天里发这张的那条消息会一起删掉，删了就没了。想留着先点开存到手机。",
+  // 相机、邮票、别处画的也能在这儿删（群友 2026-12-13「存的图删不掉了，原来的 char 都清了根本找不到」）：
+  //   v91.261 起只许删聊天那几张，可画它的那一页／那个角色已经没了的，就哪儿都删不掉了。现在都能删，先说清楚那边的也一起没
+  const delKeys = ks => delKeys0(ks, ks.some(k => srcOf(k) !== "chat"));
+  const delKeys0 = (ks, elsewhere) => (typeof requestAppConfirm === "function" ? requestAppConfirm : (a, b, go) => { if (window.confirm(a + "\n" + b)) go(); })(
+    "删掉这 " + ks.length + " 张照片？", (elsewhere ? "相机、邮票册这些地方里的这几张也会一起空掉；" : "") + "照片和聊天里发这张的那条消息会一起删掉，删了就没了。想留着先点开存到手机。",
     // 删一处、处处没（她 2026-11-02）：走 app 那一份 purgeImages——消息、照片库、像素一起
     async () => { if (window.__purgeImages) await window.__purgeImages(ks); else for (const k of ks) { try { await idbImgDel(k); await idbImgDel(k + "_raw").catch(() => {}); } catch (e) {} }
       const gone = new Set(ks); setKeys(x => (x || []).filter(k => !gone.has(k))); setPick(null); setAt(-1); toast && toast("删掉了 " + ks.length + " 张"); }, "删掉");
@@ -9772,7 +9791,7 @@ function CharPhotoAlbum({ characters, toast }) {
       at >= 0 && typeof ImageViewer === "function" ? h(ImageViewer, { onClose: () => setAt(-1), at: at, items: list.map(k => ({ src: urls[k] || "", key: k })),
         actions: item => [{ label: "⬇ 保存到手机（原图）", wk: "charphotosave", onClick: () => save(item.key) },
           // 彻底删掉这一张（群里 2026-11-01「TA 们拍的照片可以彻底删掉吗」）：图库里那张（连原图）一起删，聊天里那条消息还在、图那块会空着
-          srcOf(item.key) === "chat" ? { label: "删掉这张", wk: "charphotodel", onClick: () => delKeys([item.key]) } : null].filter(Boolean) }) : null,
+          { label: "删掉这张", wk: "charphotodel", onClick: () => delKeys([item.key]) }] }) : null,
       pick ? h("div", { "data-wk": "charphotopickbar", className: "flex items-center", style: { gap: 10, marginTop: 12 } },
         h("button", { onClick: () => setPick(p => p && p.size === list.length ? new Set() : new Set(list)), className: "active:opacity-60", style: { minHeight: 40, padding: "0 12px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub } }, pick.size === list.length && list.length ? "全不选" : "全选"),
         h("div", { className: "flex-1" }),

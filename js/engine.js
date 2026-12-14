@@ -6583,7 +6583,8 @@ function pullPhotoEcho(list) {
 function pullPhotoMarker(words) {
   // 一整泡只剩个占位「[photo]」「[图片]」（她 2026-11-18 截图）：照片走 photo 那一格另发，这一泡是模型把位置也写成了字，丢掉
   const list = (Array.isArray(words) ? words : []).map(w => String(w == null ? "" : w))
-    .filter(w => !/^\s*[\[【(（]\s*(?:photo|image|img|picture|pic|selfie|图片|照片|自拍|相片)\s*[\]】)）]\s*$/i.test(w));
+    // 外语角色写成自己那门话的占位、或者带着「| 中译」的（她 2026-12-14 截图：「[사진] | [照片]」挂成一泡带译文）也丢
+    .filter(w => !/^\s*[\[【(（]\s*(?:photo|image|img|picture|pic|selfie|图片|照片|自拍|相片|사진|셀카|이미지|写真|画像|自撮り|foto|photo)\s*[\]】)）]\s*(?:[|｜]\s*[\[【(（]?\s*(?:photo|image|图片|照片|自拍|相片)\s*[\]】)）]?\s*)?$/i.test(String(w)));
   const start = list.findIndex(w => /\[\s*photo\s*[:：]/i.test(w));
   if (start < 0) return typeof pullPhotoEcho === "function" ? pullPhotoEcho(list) : { words: list, photo: null };
   let end = start, text = list[start];
@@ -9584,7 +9585,7 @@ function privateBracketFix(text) {
 const ProbeZh = {
   on: (settings) => !!(settings && settings.bilingual && !settings.engineerEyes),
   spec: (what, extra) => "\n\n【" + what + "要带中译】你用的不是中文的话，在 zh 里给出" + what + "的简体中文翻译："
-    + "只译正文、保留原话的语气和口吻，不要注音、不要解释、不要引号。" + (extra || "") + "本来就用中文写的，zh 填 null。",
+    + "只译正文、保留原话的语气和口吻，不要注音、不要解释、不要引号。" + (extra || "") + "本来就用中文写的（只夹一两个外文词也算），zh 填 null。zh 只是翻译：要说的话全部写在原文里写完，不要写到一半把后面的话挪进 zh。",
   field: (key, what) => ",\"" + key + "\":\"" + what + "的中译或null\"",
   take: v => { const z = String(v == null ? "" : v).trim(); return z && z.toLowerCase() !== "null" ? z : ""; }
 };
@@ -10494,6 +10495,8 @@ function bilingualRule(who, hanLang) {
     + "右边一律写简体、普通话的说法。" + (hanLang ? "粤语、上海话这类本来就用汉字写的话也算外语，照样写成「原文 | 普通话」。" : "")
     // 心声也带（她 2026-10-18：「翻译能不能让他顺手带上中文用竖线隔开跟消息一样」）——心声那颗「译」走免费翻译，网一断就翻不成
     + "心声（thought）是外语的话，也照这个写成「原文 | 中文」，一段心声只用一根竖线；动作、穿着这些状态字段不加。"
+    // 语音条一般不带译文（她 2026-12-14「为啥语音气泡里面的一般不写译文」）：语音那种写法是一小段 JSON，模型当成另一种东西，不往里写竖线
+    + "语音也一样：发语音时 voice 里的那句是外语，就写成「原文 | 中文」放在 voice 的引号里面，竖线和中文都在引号里，不写到 JSON 外面；念出来的只有原文。"
     // 礼物附言、存进时刻也是 TA 亲手写给她看的（群友 2026-11-29：礼物附言俄语没译文、存进时刻干脆写成了中文）
     // 不再一处一处点名（她 2026-11-29「每次都会有漏」）：规矩改成按【这段字给谁看】判，凡是 TA 写给她看的字段一律带
     + "这一轮 JSON 里【凡是 TA 亲手写、会摆到她眼前的文字】都算：消息、附言、转账和红包的备注、情书、悄悄话、朋友圈正文和评论、备忘、存进时刻的标题和那一句、邀请她时说的那句、卡片和便签上的字……不管字段叫什么，TA 平时说外语就用 TA 的语言写，照样写成「原文 | 中文」。"

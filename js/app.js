@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.269";
+const APP_VERSION = "v91.282";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -10323,7 +10323,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         directorNoteToast(_dn.left);
       }
       setTimeout(() => maybeSummarizeOffline(scopeKey), 120); // 侧房函数内硬隔离，不进入主记忆
-      setTimeout(() => maybeAutoExtractOffline(scopeKey), 200);
+      if (!(workSess && workSess.rerollAvoid)) setTimeout(() => maybeAutoExtractOffline(scopeKey), 200);   // 重 roll 不算一轮
     } catch (e) {
       if (!_abort.signal.aborted) toast("生成失败：" + (e.message || "重试"));
     } finally {
@@ -11289,7 +11289,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _gCharBeats = (beats || []).filter(b => b && (b.senderId || b.kind === "novel")).length;
       if (_gCharBeats && !(offlineGroup && offlineGroup.id === group.id) && viewRef.current.charId !== group.id) bumpUnread(group.id, _gCharBeats);
       setTimeout(() => maybeSummarizeGroupOffline(group.id), 120); // 群线下防失忆：攒够就滚动总结
-      setTimeout(() => maybeAutoExtractGroupOffline(group.id), 240); // 群线下多发言人离散抽取（各点按 who 归属）
+      if (!(effectiveSess && effectiveSess.rerollAvoid)) setTimeout(() => maybeAutoExtractGroupOffline(group.id), 240); // 群线下多发言人离散抽取（各点按 who 归属）；重 roll 不算一轮
     } catch (e) {
       if (!_abort.signal.aborted) toast("生成失败：" + (e.message || "重试"));
     } finally {
@@ -13919,7 +13919,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           //   于是开口永远是报备行程（她 2026-09-22 转群里读者报的就是这个，
           //   而且**不只线下**——纯线上的人撞上的是同一句话）。
           //   现在把两件事拆开：**不许续演的是情绪**，不是话题。
-          ? "\n\n【此刻·隔了一阵后主动开口】用户还没发新消息，是你过了一段真实生活后忽然想主动找 Ta。这是一段新的聊天开场。\n"
+          ? "\n\n【此刻·隔了一阵后主动开口】用户还没发新消息，是你过了一段真实生活后主动给 Ta 发消息。这是一段新的聊天开场。\n"
+            // 刚认识就「想你了」（她 2026-12-14「我们刚认识，给她开了主动发消息，她的心声都会说想我了」）：主动开口不等于想念。
+            //   为什么来找、心里怎么想，都照你俩现在到哪一步了来；不点名该是什么由头（点了就是给方向）
+            + "主动发消息不等于想念 Ta：为什么这会儿来找、心里是什么念头，照你俩现在的关系和熟悉程度来，熟到哪一步就是哪一步，心声里也一样，不要把还没有的感情提前说出来。\n"
             // ⚠️「简短」两个字撤了（她 2026-10-09 截图：主动来的永远两条——「在干嘛」「到家没」＋翻一句旧话）。
             //   「允许普通」治的是硬编新鲜事，「简短」却被读成了「主动就该短」。长短归这个人自己。
             + "按你与当前收件人的关系和此刻来意开口，允许普通，不必每次有新鲜事或独特表达。"
@@ -14510,7 +14513,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (!_peekTurn && !(room && !room.main) && !_body && !_inv && !charInviteOf(charId) && (_askedInvite || (!_moodNeg && !_harshNow && dateAskReady(charId) && Math.random() < _dateAskP))) {
         openCaps.push("dateAsk");
         const _dp = window.DatePlaces ? window.DatePlaces.list(charId).slice(0, 8).map(x => "「" + x.name + "」").join("") : "";
-        capState.push((_askedInvite ? "" : "你们有" + (_askDays >= 7 ? "一阵子" : "几天") + "没一起出去了，你心里有点想她、想见面。") + "dateAsk：你要是此刻正好想约她出来见一面，可以发一张邀约：dateAsk:{\"place\":\"地方\",\"note\":\"一句为什么（可空）\",\"when\":\"哪天几点，口语就行（可空）\",\"say\":\"你想对她说的那句\"}。"
+        // 从没约过的不说「有一阵子没出去了、心里想她」（她 2026-12-14「刚认识，心声都说想我了」）：没出去过就不是「好久没」，想不想她也照关系来，不替 TA 定
+        const _askedEver = !!((loadJSON("x_dateAskLast", {}) || {})[charId]);
+        capState.push((_askedInvite || !_askedEver ? "" : "你们有" + (_askDays >= 7 ? "一阵子" : "几天") + "没一起出去了。") + "dateAsk：你要是此刻正好想约她出来见一面，可以发一张邀约：dateAsk:{\"place\":\"地方\",\"note\":\"一句为什么（可空）\",\"when\":\"哪天几点，口语就行（可空）\",\"say\":\"你想对她说的那句\"}。"
           + (_dp ? "你俩城里钉过的地方：" + _dp + "，可以挑一个，也可以是你自己想带她去的。" : "") + (_askedInvite ? "她刚叫你发邀约：要发就一定填 dateAsk，卡片才会出现在她那边——只在旁白里写「发过去了」她是收不到的。" : "没这个心思就不填；") + "话照常写在 word 里。");
       }
       // TA 约她打一把邮票对局（她 2026-11-08「TA 主动约战」）：手上得有这个人的卡；三天最多一次；
@@ -15651,7 +15656,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 带译文的外语句不按逗号拆（她 2026-11-01：「Tu vois, j'avais raison !」劈成两泡，译文只挂在后一泡）：只在整句结束处拆，译文才对得上
         // 本体模式开了「拆成短气泡」：逗号、空格也算断句，跟普通角色一样（她 2026-11-01：「开了切泡怎么没切」——一整段只靠空格断句）
         const _commaOk = !_body || _s.bodySplit === true;
-        const parts = _splitOn ? splitLongBubble(bi ? bi.text : w, bi ? false : _commaOk) : [bi ? bi.text : w];
+        let parts = _splitOn ? splitLongBubble(bi ? bi.text : w, bi ? false : _commaOk) : [bi ? bi.text : w];
+        // 原文切成几泡、中文却分不成同样几句（她 2026-12-14 截图：「…아닌가? 응?」切成两泡，整段中文全挂在「응?」上、前一泡又被机翻了一遍）：
+        //   对不上就不切，原文合回一泡、挂整段中文（通话字幕那条早就这么做）
+        if (bi && parts.length > 1 && !bilingualSpread(parts, bi.zh, _commaOk).every(Boolean)) parts = [parts.join(" ")];
         // 键要归一化：②.5 那一步会削掉句尾那个句号，原样存就对不上了
         if (bi && parts.length) bilingualSpread(parts, bi.zh, _commaOk).forEach((z, k) => { if (z) _biZh.set(bilingualKey(parts[k]), z); else _biCovered.add(bilingualKey(parts[k])); });
         return acc.concat(parts, bi && bi.emote ? [bi.emote] : []);
@@ -15968,6 +15976,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 「原文 | 中文」写进语音的：念原文，中文另存成译文（群友 2026-10-26）
         const _vbi = typeof splitBilingual === "function" ? splitBilingual(vt, hanLangOf(char)) : null;
         if (_vbi) vt = _vbi.text;
+        // 写成「{"voice":…} | 中文」的（她 2026-12-14 存图：语音那条印成一整串 JSON）：竖线劈开后左边才是一串 JSON，再拆一次
+        if (_vbi && typeof unwrapVoiceJson === "function") { const _u2 = unwrapVoiceJson(String(vt).trim()); if (_u2 && typeof _u2 === "object" && typeof _u2.voice === "string" && _u2.voice.trim()) vt = _u2.voice.trim(); }
         pChat(chatKey, p => [...p, { role: "assistant", kind: "voice", content: vt, ...(_vbi ? { zh: _vbi.zh } : {}), emo: vEmo, dur: Math.max(1, Math.min(60, Math.round(vt.replace(/\s/g, "").length / 3))), ts: Date.now(), turnId, read: false }]);
       };
       // 粤语这类角色开着双语，模型漏了竖线的那几泡自己补上中译（她 2026-10-11：「档案里用粤语的角色强制出翻译」）——
@@ -16637,7 +16647,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   抽的是【这间房自己的聊天】，落点由那个开关定（主线记忆库 / 这间房名下）。
       if (!room || room.main) {
         setTimeout(() => maybeSummarize(charId), 100);
-        setTimeout(() => maybeAutoExtract(charId), 300);
+        // 重 roll 不算一轮（她 2026-12-14「本来就不应该算吧」）：重来那一下不推抽取的计数
+        if (!(opts && opts.rerollAvoid)) setTimeout(() => maybeAutoExtract(charId), 300);
       }
       // ⚠️房里那份浓缩【不看 memoryCandidate】：它只存在这间房里、只喂这间房，
       //   不进长期记忆、不进记忆库、不出门，所以「不带出门」一个字都没破。
@@ -18396,6 +18407,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             let vt = stripEchoedMeta(stripAiStamp(typeof splitVoiceEmote === "function" ? splitVoiceEmote(item.text).voice : item.text));
             const _gvbi = typeof splitBilingual === "function" ? splitBilingual(vt, hanLangOf(spk)) : null;   // 念原文，中文另存成译文
             if (_gvbi) vt = _gvbi.text;
+            if (_gvbi && typeof unwrapVoiceJson === "function") { const _gu2 = unwrapVoiceJson(String(vt).trim()); if (_gu2 && typeof _gu2 === "object" && typeof _gu2.voice === "string" && _gu2.voice.trim()) vt = _gu2.voice.trim(); }
             const gEmo = item.voiceEmo && ["happy","sad","angry","fearful","disgusted","surprised","neutral"].includes(String(item.voiceEmo)) ? String(item.voiceEmo) : undefined;
             const q = gQuoteIn(item, i);
             pGChat(groupId, p => [...p, { role: "assistant", senderId: spk.id, senderName: spk.name, kind: "voice", content: vt, ...(_gvbi ? { zh: _gvbi.zh } : {}), emo: gEmo, dur: Math.max(1, Math.min(60, Math.round(vt.replace(/\s/g, "").length / 3))), ...q, mid: "gvm_" + Date.now() + "_" + i, ts: Date.now(), turnId: gTurnId }]);
@@ -18422,7 +18434,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
               .reduce((acc, x) => {
                 if (typeof htmlCardOf === "function" && htmlCardOf(x)) return acc.concat([x]);
                 const bi = gBiOn ? splitBilingual(x, hanLangOf(spk)) : null;
-                const parts = splitLongBubble(bi ? bi.text : x, bi ? false : gAllowComma);   // 带译文的不按逗号拆，跟单聊同一条
+                let parts = splitLongBubble(bi ? bi.text : x, bi ? false : gAllowComma);   // 带译文的不按逗号拆，跟单聊同一条
+                if (bi && parts.length > 1 && !bilingualSpread(parts, bi.zh, gAllowComma).every(Boolean)) parts = [parts.join(" ")];   // 中文分不成同样几句就不切
                 if (bi && parts.length) bilingualSpread(parts, bi.zh, gAllowComma).forEach((z, k) => { if (z) gBiZh.set(bilingualKey(parts[k]), z); else gBiCovered.add(bilingualKey(parts[k])); });
                 return acc.concat(parts, bi && bi.emote ? [bi.emote] : []);   // 写进译文里的表情摘出来单独一泡（engine.js liftBilingualEmote）
               }, []);
@@ -18904,7 +18917,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       laneAbortEnd("g:" + groupId, _abort);
       if (!autoCancelled()) {
         maybeSummarizeGroup(groupId);
-        setTimeout(() => { if (!autoCancelled()) maybeAutoExtractGroup(groupId); }, 260);
+        if (!rgOpts.rerollAvoid) setTimeout(() => { if (!autoCancelled()) maybeAutoExtractGroup(groupId); }, 260);   // 重 roll 不算一轮
       }
     }
   };
@@ -28942,7 +28955,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const _momPinSpec = ",\"pin\":\"（可选）想把这条钉在自己朋友圈主页最上面就填 true，别人点进你主页先看到它；不想就不填" + (_momPinned.length ? "。你现在已经钉着：" + _momPinned.slice(0, 3).map(m => "「" + String(m.content || "").slice(0, 24) + "」").join("") : "") + "\"";
       const _momBi = ProbeZh.on(settingsFor(char.id));
       // 他也能配一张自己的表情包（她 2026-12-09「朋友圈能不能发表情包，我和 c 都可以」）：从他自己那几份里挑，照抄关键词；不配就不填
-      const _momEms = (typeof emotesForChar === "function" ? emotesForChar(char.id) : []).filter(e => e && e.url && e.keyword);
+      const _momEms = loadJSON("x_momentEmote", true) === false ? [] : (typeof emotesForChar === "function" ? emotesForChar(char.id) : []).filter(e => e && e.url && e.keyword);
       const _momEmSpec = _momEms.length ? "\"emote\":\"（可选）想配一张你的表情包就照抄它的关键词，从这些里挑一个：" + [...new Set(_momEms.map(e => String(e.keyword).trim()))].slice(0, 60).join("、") + "；不配就不填\"," : "";
       // 评论也一起译（她 2026-10-03：「朋友圈评论的外语能不能也翻译了」）——在同一轮里要，不额外花钱。说法走公共的 ProbeZh
       const _momBiSpec = _momBi ? ProbeZh.spec("这条朋友圈正文", "下面那些评论里，不是中文的那几条也各自给一份中译，填在那条评论自己的 zh 里。") : "";
@@ -38235,7 +38248,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const emoteSetItems = d => {
     const arr = Array.isArray(d) ? d : d && typeof d === "object" ? (Array.isArray(d.items) ? d.items : Object.values(d).find(Array.isArray) || []) : [];
     return arr.map(x => typeof x === "string" ? { name: x, look: x } : x)
-      .map(x => ({ name: String((x && (x.name || x.keyword)) || "").trim().slice(0, 8), look: String((x && (x.look || x.desc || x.name)) || "").trim().slice(0, 60) }))
+      // 双语角色的表情名是「원문 | 中文」（她 2026-12-14 截图：「산하 왔어 |」后半截全被截掉）：原来整串一起截 8 个字，竖线后面的中文先没了。两边各留 8 个字
+      .map(x => ({ name: (n0 => { const p = n0.split(/\s*[|｜]\s*/); return p.length === 2 && p[0] && p[1] ? p[0].slice(0, 8) + " | " + p[1].slice(0, 8) : n0.slice(0, 8); })(String((x && (x.name || x.keyword)) || "").trim()), look: String((x && (x.look || x.desc || x.name)) || "").trim().slice(0, 60) }))
       .filter(x => x.name && x.look).slice(0, 9);
   };
   // 九宫格那张图的说法，角色和她自己共用这一份（她 2026-10-30：两套画风不一样——她传的是真人照，
