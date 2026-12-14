@@ -28,7 +28,9 @@
   try { document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); }); window.addEventListener("pagehide", flush); } catch (e) {}
   const patchOne = (id, fn, snap) => save(load().map(x => { if (x.id !== id) return x; const next = fn(x) || {}; return Object.assign({}, x, snap ? withSnap(x, next) : next); }));
   const uid = () => "sim_" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
-  const UNITS = [{ k: "年", zh: "一年" }, { k: "季", zh: "一季" }, { k: "月", zh: "一个月" }];
+  // 一段多长（群友 2026-12-14 许愿：开头想玩细一点、后面想快进）：多了「一小时」「一天」；一局里每段都能换（见 g.segUnit）
+  const UNITS = [{ k: "时", zh: "一小时" }, { k: "日", zh: "一天" }, { k: "月", zh: "一个月" }, { k: "季", zh: "一季" }, { k: "年", zh: "一年" }];
+  const UNIT_ONE = { 时: "小时", 日: "天", 月: "个月", 季: "季", 年: "年" };
   const clampTurns = n => Math.max(4, Math.min(60, Math.round(Number(n) || 16)));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const ME = "me";
@@ -144,7 +146,9 @@
     if (!left.length) return null;
     return left[Math.floor(Math.random() * left.length)];
   }
-  const whenLabel = (g, n) => "第 " + n + " " + (g.unit === "季" ? "季" : g.unit === "月" ? "个月" : "年");
+  // 段的单位：中途换过就按「第几段（多长）」说；没换过照原来「第几年」
+  const segUnitOf = (g, n) => { const sg = (g.segs || [])[n - 1]; return (sg && sg.unit) || (n === (g.turn || 0) + 1 && g.segUnit) || g.unit; };
+  const whenLabel = (g, n) => g.mixedUnit ? "第 " + n + " 段（" + ((UNITS.find(x => x.k === segUnitOf(g, n)) || {}).zh || "") + "）" : "第 " + n + " " + (UNIT_ONE[g.unit] || "年");
 
   // ── 给模型的说明（人设、记忆由 app.js 那边整份带上；这里只说这一次要什么）──
   const SCHEMA_OPEN = "{\"title\":\"这一局的名字\",\"systems\":[\"挑中的玩法\"],\"level\":{\"name\":\"这条阶梯叫什么\",\"stages\":[\"从低到高每一级的名字\"]},\"quests\":[{\"title\":\"委托名\",\"from\":\"托的人\",\"desc\":\"要做什么\",\"reward\":{\"money\":0,\"item\":\"\",\"d\":0}}],\"dateIdeas\":[{\"name\":\"角色原名\",\"idea\":\"适合约 TA 去做的事\"}],\"schedule\":[{\"name\":\"一件日常的事\",\"desc\":\"一句\",\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"money\":0,\"xp\":0}],\"factions\":[{\"name\":\"势力名\",\"desc\":\"一句\",\"v\":0}],\"collect\":{\"name\":\"这一套叫什么\",\"items\":[{\"name\":\"一样\",\"hint\":\"去哪、怎么才可能找到（一句）\"}],\"reward\":\"集齐以后会怎样\"},\"money\":{\"name\":\"这个世界里钱叫什么\",\"v\":100},\"shop\":[{\"name\":\"东西名\",\"price\":10,\"desc\":\"一句说明\",\"kind\":\"gift\",\"for\":\"最会喜欢它的角色原名（没有就空）\"}],\"trades\":[{\"give\":[\"要交出去的东西名\"],\"get\":\"换来的东西：一句说明\"}],\"art\":\"这一局画立绘和场景用的画风（一句：画法、色调、光感，照这个世界的气质）\",\"intro\":\"开局一段\",\"me\":{\"role\":\"她在这个世界是谁\",\"desc\":\"她的处境\"},\"stats\":[{\"k\":\"英文短键\",\"name\":\"数值名\",\"v\":50,\"max\":100,\"end\":false}],\"people\":[{\"name\":\"角色原名\",\"role\":\"在这个世界是谁\",\"goal\":\"想要什么\",\"fear\":\"怕什么\",\"secret\":\"藏着的事\",\"status\":\"开局时在做什么\",\"at\":\"开局待在哪（地名）\"}],\"rels\":[{\"a\":\"名字或 me\",\"b\":\"名字或 me\",\"v\":0,\"note\":\"几个字\"}],\"regions\":[{\"name\":\"区域名\",\"terrain\":\"城郭\",\"adj\":[\"挨着的区域名\"],\"nodes\":[{\"name\":\"地名\",\"kind\":\"住处\"}]}],\"spots\":[{\"place\":\"地名\",\"title\":\"几个字\",\"who\":\"在场的角色原名（没有就空）\",\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么做\",\"reply\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"d\":0,\"stats\":[],\"plant\":\"\",\"gain\":[],\"money\":0}]}],\"deck\":[{\"t\":\"事件名\",\"desc\":\"起因和可能的走向\"}],\"scenes\":[{\"place\":\"在哪\",\"who\":\"这场对话的主角（角色原名）\",\"play\":\"\",\"secs\":0,\"def\":0,\"right\":0,\"lines\":[{\"who\":\"名字或旁白\",\"text\":\"一句\"}],\"choices\":[{\"text\":\"她可以怎么回\",\"reply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"d\":0,\"stats\":[{\"k\":\"数值键\",\"d\":0}],\"rels\":[{\"a\":\"名字\",\"b\":\"名字或 me\",\"d\":0}],\"plant\":\"选了会埋下的事（没有就空）\",\"trigger\":\"选了以后下一段一定会发生的事（没有就空）\",\"need\":\"要有哪件东西才能这么选（没有就空）\",\"gain\":[\"选了得到的东西：一句说明\"],\"lose\":[\"选了失去的东西名\"],\"odds\":0,\"money\":0,\"xp\":0,\"factions\":[],\"found\":[],\"failReply\":[{\"who\":\"名字\",\"text\":\"一句\"}],\"failD\":0,\"failPlant\":\"\"}]}],\"agenda\":[\"开头这段的安排（几个字）\"],\"items\":[\"开局她身上的东西：一句说明\"],\"routes\":[{\"name\":\"结局名\",\"desc\":\"这个结局大概是什么样\",\"hint\":\"怎么才走得到（一句）\",\"stats\":[{\"k\":\"数值键\",\"op\":\">=\",\"v\":0}],\"aff\":[{\"name\":\"角色原名\",\"op\":\">=\",\"v\":0}],\"threads\":[\"要埋下过的伏笔里会出现的词\"],\"items\":[\"要拿到手的东西名（没有就空）\"],\"money\":{\"op\":\">=\",\"v\":0}}],\"ideas\":{\"self\":[\"自己可以做的事\"],\"meet\":[{\"name\":\"名字\",\"text\":\"可以找 TA 做什么\"}],\"give\":[\"可以送什么、托谁办什么\"],\"stir\":[\"可以往世界里丢的事\"]}}";
@@ -171,7 +175,7 @@
   function worldBlock(g, ctx) {
     const u = ctx.userName || "她";
     return "【这一局】" + (g.title || "") + "\n世界：" + g.world
-      + "\n时间一段是" + (UNITS.find(x => x.k === g.unit) || UNITS[0]).zh + "，一共 " + g.maxTurns + " 段，现在走到" + whenLabel(g, g.turn || 0) + "。"
+      + "\n时间一段是" + ((UNITS.find(x => x.k === segUnitOf(g, (g.turn || 0) + 1)) || {}).zh || "一年") + (g.mixedUnit ? "（这一局每段长短不一，前面几段各是多长见下面的记录）" : "") + "，一共 " + g.maxTurns + " 段，现在走到" + whenLabel(g, g.turn || 0) + "。"
       + (g.me ? "\n" + u + "在这里是：" + S(g.me.role) + (g.me.desc ? "。" + S(g.me.desc) : "") : "")
       + (g.stats && g.stats.length ? "\n【数值】" + g.stats.map(s => s.name + " " + s.v + "/" + s.max + (s.end ? "（归零就结束）" : "")).join("、") : "")
       + (g.people && g.people.length ? "\n【人物】\n" + g.people.map(p => "· " + p.name + "：" + [p.role, p.goal && "想要" + p.goal, p.fear && "怕" + p.fear, p.secret && "藏着：" + p.secret, p.status && "现在：" + p.status].filter(Boolean).join("；")).join("\n") : "")
@@ -194,7 +198,8 @@
   const ideasRule = u => "· ideas：下一段" + u + "可以排的事，给她挑：self 三条她自己可以做的事；meet 三条可以找谁做什么（name 写角色原名）；give 两条可以送什么、托谁办什么；stir 两条可以往这个世界里丢的事。每条一句、具体、照眼下的局面和人物来，方向彼此拉开，有稳的也有冒险的。\n";
   function openInstruction(g, ctx) {
     const u = ctx.userName || "她", names = (ctx.castNames || []).join("、");
-    return "要开一局模拟：时间一段一段往前走，" + names + " 和 " + u + " 都在这个世界里过日子。世界是：" + g.world + "\n"
+    const sa = g.startAff && Object.keys(g.startAff).length ? "【开局时每个人对" + u + "的好感】（0 到 100，她自己定的，rels 里他们和 me 那一条照这个写，intro 和开头几场也照这个亲疏来）" + Object.keys(g.startAff).map(n => n + " " + g.startAff[n]).join("；") + "\n" : "";
+    return "要开一局模拟：时间一段一段往前走，" + names + " 和 " + u + " 都在这个世界里过日子。世界是：" + g.world + "\n" + sa
       + (g.legend ? "【这个世界里流传的旧事】很久以前（或者就在不远的过去）这个世界里发生过《" + g.legend.title + "》那一局：" + (g.legend.route ? "最后走到了「" + g.legend.route + "」。" : "") + g.legend.epilogue + (g.legend.endings ? "那时候的人：" + g.legend.endings : "") + "——这一局是新的故事，那些事在这里是人们口耳相传的旧事、传说或者留下的痕迹，可以有人提起、有遗物、有后人，但别把这一局写成那一局的重复。\n" : "")
       + "这是开局，把这一局要用的料一次备齐，往后每一段都从这里取：\n"
       + "· me：" + u + "在这个世界是什么身份、开局处境如何。\n"
@@ -242,9 +247,10 @@
       + (last ? "【上一段的经过（后半）】\n" + last.slice(-2500) + "\n" : "")
       + (g.hooks ? "【上一段留下的伏笔】" + g.hooks + "\n" : "")
       + (g.lastChoice ? "【上一段那场对话，" + u + "是这么回" + g.lastChoice.who + "的】「" + g.lastChoice.text + "」" + (g.lastChoice.reply ? "，对方接的是：" + g.lastChoice.reply : "") + "——这一段从这里接着往下，别当没发生过。\n" : "")
-      + ((g.chosenLog || []).length ? "【上一段那几场对话，" + u + "是这么选的】（都已经发生了，这一段要写出它们的后果）\n" + g.chosenLog.map(c => "· 对" + c.who + "：「" + c.text + "」" + (c.reply ? "，对方：" + c.reply : "") + (c.plant ? "；埋下：" + c.plant : "")).join("\n") + "\n" : "")
+      + ((g.chosenLog || []).length ? "【上一段那几场对话，" + u + "是这么选的】（都已经发生了，这一段要写出它们的后果）\n" + g.chosenLog.map(c => "· 对" + c.who + "：「" + c.text + "」" + (c.custom ? "（这句是她自己说的，不在给她的选项里：这一段先写对方当场怎么接，再写它带来的后果，关系怎么变写进 rels）" : "") + (c.reply ? "，对方：" + c.reply : "") + (c.plant ? "；埋下：" + c.plant : "")).join("\n") + "\n" : "")
       + ((g.pending || []).length ? "【这一段一定会发生的事】（是" + u + "之前的选择点出来的，必须在这一段里发生，写进 caused）\n" + g.pending.map(t => "· " + t.text).join("\n") + "\n" : "")
       + ((g.items || []).length ? "【" + u + "身上的东西】" + g.items.map(it => it.name + (it.desc ? "（" + it.desc + "）" : "")).join("、") + "——选项和经过里可以用到，用掉了写进 lose。\n" : "")
+      + ((g.edits || []).length ? "【" + u + "刚改了这一局的设定】（从这一段起照新的写，自然地过渡过去，不用在正文里解释为什么变了）" + g.edits.join("；") + "\n" : "")
       + (moneyOf(g) ? "【" + u + "手上的" + g.money.name + "】" + g.money.v + "\n" : "")
       + (sysOn(g, "level") && g.level ? "【" + u + "的" + g.level.name + "】" + g.level.stages[g.level.i || 0] + "（" + (g.level.xp || 0) + "/" + LV_NEED + "）" + (g.lvUp ? "；她刚升到「" + g.lvUp + "」，这一段写出升上去以后的变化：别人的眼光、能做的事、新的麻烦" : "") + "\n" : "")
       + ((g.quests || []).filter(q => q.status === "taken").length ? "【" + u + "这一段接下的委托】（这一段里写她去办，写进 questResults）\n" + g.quests.filter(q => q.status === "taken").map(q => "· " + q.title + "（" + q.from + " 托的）：" + q.desc).join("\n") + "\n" : "")
@@ -265,7 +271,7 @@
       + (acts.length ? "【" + u + "这一段排的事】\n" + acts.map(a => "· " + a).join("\n") + "\n" : "【" + u + "这一段什么都没排，就看他们自己过】\n")
       + (ev.length ? "【这一段碰上的事】（从事件牌里抽的，照这个世界和人物来展开，走向由人物自己的选择定）\n" + ev.map(e => "· " + e.t + "：" + e.desc).join("\n") + "\n" : "")
       + "\n这一段里每个角色都在照自己想要的东西行动：结盟、闹翻、暗中做事、示好、失手、得手，有的事" + u + "知道，有的不知道（不知道的也照写，读的人能看见）。" + u + "排的每件事都要有结果，结果照人物的性子和世界的规矩来，不一定顺她的意。\n"
-      + "· story：这一段的经过，写成几段正文，有具体的场面和几句人物原话；像一个人在给朋友讲这一年出了什么事，平常话，一件事接一件事讲清楚，不写成大事记也不写成散文诗。\n"
+      + "· story：这一段的经过，写成几段正文。挑这一段里最要紧的一两个场面写细：在哪、谁说了什么原话、手上在做什么、气氛怎么变；其余的事几句带过，不用每个人、每件事都挨个交代一遍。像一个人在给朋友讲这段日子，平常话，有详有略，不写成大事记，也不写成散文诗。\n"
       + "· happen：每个角色这一段各自做了什么，一人一条。\n"
       + "· results：" + u + "排的每件事各一条结果；她没排就留空数组。\n"
       + "· news：一份这个世界的小报或传闻，两三条，坊间是怎么传这一段的事的，传得不一定准；口气是街头巷尾的人添油加醋地传话，不是公文、不是新闻通稿。\n"
@@ -307,7 +313,7 @@
   const grainBg = "radial-gradient(rgba(120,95,60,.06) 1px, transparent 1.3px) 0 0 / 6px 6px";
   const CN = "〇一二三四五六七八九";
   const cnNum = n => n <= 10 ? (n === 10 ? "十" : CN[n]) : n < 20 ? "十" + CN[n - 10] : n < 100 ? CN[Math.floor(n / 10)] + "十" + (n % 10 ? CN[n % 10] : "") : String(n);
-  const unitZh = g => g.unit === "季" ? "季" : g.unit === "月" ? "月" : "年";
+  const unitZh = g => g.mixedUnit ? "段" : g.unit === "时" ? "小时" : g.unit === "日" ? "天" : g.unit === "季" ? "季" : g.unit === "月" ? "月" : "年";
   const avatarOf = (props, name) => { if (name === ME) return props.meAvatar || ""; const c = (props.characters || []).find(x => x && x.name === name); return c && c.avatarImage ? (typeof resolveImg === "function" ? resolveImg(c.avatarImage) : c.avatarImage) : ""; };
   function Face({ src, name, size, ring }) {
     const s = size || 36;
@@ -333,10 +339,10 @@
 
   function NewGame({ chars, onStart, busy, props, preset }) {
     const pr = preset || {};
-    const [ids, setIds] = useState(() => (pr.ids || []).filter(id => chars.some(c => c.id === id))), [world, setWorld] = useState(pr.world || ""), [unit, setUnit] = useState(pr.unit || "年"), [turns, setTurns] = useState(pr.maxTurns || 16), [wantUI, setWantUI] = useState(false), [withChat, setWithChat] = useState(!!pr.withChat), [maskId, setMaskId] = useState(pr.maskId || ""), [useLegend, setUseLegend] = useState(!!pr.legend);
+    const [ids, setIds] = useState(() => (pr.ids || []).filter(id => chars.some(c => c.id === id))), [world, setWorld] = useState(pr.world || ""), [unit, setUnit] = useState(pr.unit || "年"), [turns, setTurns] = useState(pr.maxTurns || 16), [wantUI, setWantUI] = useState(false), [withChat, setWithChat] = useState(!!pr.withChat), [maskId, setMaskId] = useState(pr.maskId || ""), [aff, setAff] = useState(() => Object.assign({}, pr.aff || {})), [loreIds, setLoreIds] = useState(() => (pr.loreIds || []).slice()), [useLegend, setUseLegend] = useState(!!pr.legend);
     const tog = id => setIds(l => l.indexOf(id) >= 0 ? l.filter(x => x !== id) : l.concat([id]));
     const GENRES = ["恋爱", "同居日常", "合租室友", "青梅竹马", "校园", "职场", "娱乐圈", "小镇生活", "经营一家店", "修仙", "宫斗", "江湖", "民国", "末世求生", "西幻"];
-    const UNIT_SUB = { 年: "适合过完一生、看谁走到最后", 季: "适合一两年里的起落", 月: "适合一段很紧的日子" };
+    const UNIT_SUB = { 时: "一段就是一两个场面，写得最细", 日: "一天里的来回", 月: "适合一段很紧的日子", 季: "适合一两年里的起落", 年: "适合过完一生、看谁走到最后" };
     return h("div", { className: "flex-1 overflow-y-auto px-5 pb-16" },
       pr.legend ? h("button", { "data-wk": "simlegend", "data-on": useLegend ? "1" : "0", onClick: () => setUseLegend(v => !v), className: "w-full text-left active:opacity-80", style: { display: "block", marginTop: 14, padding: "12px 14px", borderRadius: 14, background: useLegend ? "#2f2923" : P.paper, color: useLegend ? "#f6ecd8" : P.ink, border: "1px solid " + (useLegend ? P.gold : P.line) } },
         h("div", { style: { fontFamily: SERIF, fontSize: fs(14.5) } }, (useLegend ? "● " : "○ ") + "让上一局成为这个世界的传说"),
@@ -352,11 +358,24 @@
         h("div", { className: "flex flex-wrap gap-2" },
           [{ id: "", name: "跟着第一个人认的面具" }].concat(props.masks).map(m => h("button", { key: m.id || "auto", "data-wk": "simmaskpick", "data-on": maskId === m.id ? "1" : "0", onClick: () => setMaskId(m.id), className: "active:opacity-70", style: { display: "flex", alignItems: "center", gap: 6, padding: m.id ? "3px 12px 3px 3px" : "6px 12px", borderRadius: 999, background: maskId === m.id ? "#efe3cd" : P.paper, border: "1px solid " + (maskId === m.id ? P.red : P.line), fontFamily: F_BODY, fontSize: fs(12), color: maskId === m.id ? P.ink : P.sub } },
             m.id ? h(Face, { src: m.avatar || "", name: m.name, size: 24 }) : null, m.name)))) : null,
+      // 每个人开局对你的好感（群友 2026-12-14）：不动就照这个世界和人设自己来
+      ids.length ? h("div", { "data-wk": "simstartaff", style: { marginTop: 14 } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, marginBottom: 6 } }, "开局的好感（不动就让这个世界自己定）"),
+        ids.map(id => { const c = chars.find(x => x.id === id); if (!c) return null; const v = aff[id] == null ? 50 : aff[id];
+          return h("div", { key: id, style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 6 } },
+            h("span", { style: { width: 64, flexShrink: 0, fontFamily: F_BODY, fontSize: fs(12.5), color: P.ink, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" } }, c.remark || c.name),
+            h("input", { "data-wk": "simaffslider", type: "range", min: 0, max: 100, step: 5, value: v, onChange: e => setAff(o => Object.assign({}, o, { [id]: Number(e.target.value) })), style: { flex: 1, accentColor: P.red } }),
+            h("span", { style: { width: 64, flexShrink: 0, textAlign: "right", fontFamily: F_BODY, fontSize: fs(11.5), color: v === 50 ? P.fog : P.ink } }, v === 50 ? "自己定" : v + (v >= 80 ? " 很亲" : v >= 60 ? " 熟" : v <= 20 ? " 敌对" : v <= 40 ? " 疏远" : ""))); })) : null,
       sectionHead("二", "什么世界", "一句也行，几千字的设定也行。点下面的词先垫一个，再往后补。"),
       h("div", { className: "flex flex-wrap gap-2", style: { marginBottom: 10 } }, GENRES.map(x => pill(false, x, () => setWorld(w => S(w) ? w + "，" + x : x), "simgenre", x))),
       field(world, setWorld, "这个世界是什么样，你们在里面过什么日子", 5, "simworld", true),
-      sectionHead("三", "时间怎么走", "每过一段调用一次。一段越长，一局花的次数越少。"),
-      h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 } }, UNITS.map(u => { const on = unit === u.k;
+      // 另外挂几条世界书（群友 2026-12-14「设定有点多的情况下」）：这一局开局和每一段都整条带上
+      (props.lores || []).length ? h("div", { "data-wk": "simlores", style: { marginTop: 10 } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, marginBottom: 6 } }, "另外挂世界书" + (loreIds.length ? "（" + loreIds.length + "）" : "") + "：勾上的整条带进这一局"),
+        h("div", { className: "flex flex-wrap gap-2", style: { maxHeight: 150, overflowY: "auto" } }, props.lores.map(e => { const on = loreIds.indexOf(e.id) >= 0;
+          return h("button", { key: e.id, "data-wk": "simlore", "data-on": on ? "1" : "0", onClick: () => setLoreIds(l => on ? l.filter(x => x !== e.id) : l.concat([e.id]).slice(0, 12)), style: { padding: "4px 11px", borderRadius: 999, background: on ? P.ink : P.paper, color: on ? "#f5eddc" : P.sub, border: "1px solid " + (on ? P.ink : P.line), fontFamily: F_BODY, fontSize: fs(12) } }, e.title); }))) : null,
+      sectionHead("三", "时间怎么走", "每过一段调用一次。先定一个，玩的时候每一段过之前都还能换长短。"),
+      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8 } }, UNITS.map(u => { const on = unit === u.k;
         return h("button", { key: u.k, "data-wk": "simunit", "data-on": on ? "1" : "0", onClick: () => setUnit(u.k), className: "active:opacity-70", style: { padding: "12px 8px", borderRadius: 14, textAlign: "left", background: on ? P.ink : P.paper, border: "1px solid " + (on ? P.ink : P.line) } },
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: on ? "rgba(245,237,220,.65)" : P.fog } }, "每段"), h("div", { style: { fontFamily: SERIF, fontSize: fs(17), color: on ? "#f5eddc" : P.ink, marginTop: 1 } }, u.zh),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: on ? "rgba(245,237,220,.7)" : P.fog, marginTop: 4, lineHeight: 1.45 } }, UNIT_SUB[u.k])); })),
@@ -375,7 +394,7 @@
         h("span", { style: { flex: 1 } }, h("div", { style: { fontFamily: SERIF, fontSize: fs(14.5), color: P.ink } }, "带上最近的聊天"),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 3, lineHeight: 1.55 } }, "每个人和你最近十几句聊天一起带进去，只用来认你们这两天的气氛和口吻，聊过的事不会搬进这个世界。不开就只带人设和记忆。")),
         h("span", { style: { width: 42, height: 24, borderRadius: 999, background: withChat ? P.red : "rgba(43,38,32,.18)", position: "relative", flexShrink: 0, transition: "background .2s" } }, h("span", { style: { position: "absolute", top: 3, left: withChat ? 21 : 3, width: 18, height: 18, borderRadius: 999, background: "#fff", transition: "left .2s" } }))),
-      mainBtn(busy ? "在铺开这个世界" : "开 局", () => { if (!ids.length) return window.toast && toast("先挑谁在里面"); if (!S(world)) return window.toast && toast("先写这是什么世界"); onStart({ ids, world: S(world), unit, maxTurns: clampTurns(turns), wantUI, withChat, maskId, legend: pr.legend && useLegend ? pr.legend : null }); }, !!busy, "simgo", "open", busy),
+      mainBtn(busy ? "在铺开这个世界" : "开 局", () => { if (!ids.length) return window.toast && toast("先挑谁在里面"); if (!S(world)) return window.toast && toast("先写这是什么世界"); onStart({ ids, world: S(world), unit, maxTurns: clampTurns(turns), wantUI, withChat, maskId, aff, loreIds, legend: pr.legend && useLegend ? pr.legend : null }); }, !!busy, "simgo", "open", busy),
       busy ? h("div", { style: { marginTop: 8, textAlign: "center", fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog } }, "身份、数值、每个人的心事、三十来张事件牌一起备，要一两分钟") : null);
   }
 
@@ -515,6 +534,8 @@
     level: "M4 20h4v-5H4z M10 20h4V10h-4z M16 20h4V4h-4z",
     quest: "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h3 M12 3v2",
     date: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
+    endnow: "M5 4v16 M5 4h12l-2 4 2 4H5",
+    edit: "M4 20h4L19 9l-4-4L4 16z M13 7l4 4",
     more: "M5 12h.01 M12 12h.01 M19 12h.01",
     recap: "M4 19V5 M4 19h16 M8 15l3-4 3 2 4-6",
     help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M9.5 9a2.5 2.5 0 0 1 4.8 1c0 1.7-2.3 2-2.3 3.5 M12 17h.01",
@@ -530,7 +551,7 @@
   //   开局以后让模型照这个世界写一整页界面（HTML＋CSS＋一点脚本），存在这一局里；往后每段只把新数据递进去，界面自己重画，不另调用。
   //   界面关在一个隔离的小窗里（sandbox，只开脚本，不同源）：碰不到存档、钥匙、别的页面，只能用下面这几个动作跟模拟器传话，
   //   真正存档、调模型的还是这边的代码。画不出来、报错、按钮没接上——自动退回内置界面，右上角也永远能换回去
-  const UI_ACTIONS = "choose(选项序号 0/1/2, 第几场 0 起，不传就是还没选的第一场)、plan(字段对象：self 自己做什么／give 送东西托人／stir 往世界丢一件事，传哪个改哪个)、meet(人名, 想说的话)、place(地名)、draw()、go()、open(页名：scene 对话／plan 行事簿／diary 日记／news 小报／rel 关系图／who 人物／map 地图／route 结局分支／saves 读档／bag 背包／secret 暗处／end 结局)、finish()、seen(暗处第几条)、drawWho(人名) 画这个人的立绘、drawMe() 画她自己的立绘、drawPlace(地名) 画这个地方的场景图、saveImg('who'/'me'/'place', 人名或地名) 把画好的图存进相册、useItem(东西名) 把用上这件东西排进这一段、remember() 收尾以后把这一局记进他们的记忆、buy(东西名) 从商店买、sell(东西名) 把身上带价钱的东西卖回一半、trade(第几条，从 0 数) 兑换、gift(东西名, 人名) 把身上的东西送给这个人、walk(地名) 在地图上走到相邻的地方（走到藏着事的地方会自动打开那场对话）、takeQuest(第几张，从 0 数) 接下或放下一张委托、date(人名, 地名, 想做什么) 约这个人（人名传空就是取消）、week(第几格从 0 数, 事情名) 排这一段的日程（事情名传空就是空出这格）";
+  const UI_ACTIONS = "choose(选项序号 0/1/2, 第几场 0 起，不传就是还没选的第一场)、plan(字段对象：self 自己做什么／give 送东西托人／stir 往世界丢一件事，传哪个改哪个)、meet(人名, 想说的话)、place(地名)、draw()、go()、open(页名：scene 对话／plan 行事簿／diary 日记／news 小报／rel 关系图／who 人物／map 地图／route 结局分支／saves 读档／bag 背包／secret 暗处／end 结局)、finish()、seen(暗处第几条)、drawWho(人名) 画这个人的立绘、drawMe() 画她自己的立绘、drawPlace(地名) 画这个地方的场景图、saveImg('who'/'me'/'place', 人名或地名) 把画好的图存进相册、useItem(东西名) 把用上这件东西排进这一段、remember() 收尾以后把这一局记进他们的记忆、buy(东西名) 从商店买、sell(东西名) 把身上带价钱的东西卖回一半、trade(第几条，从 0 数) 兑换、gift(东西名, 人名) 把身上的东西送给这个人、walk(地名) 在地图上走到相邻的地方（走到藏着事的地方会自动打开那场对话）、takeQuest(第几张，从 0 数) 接下或放下一张委托、date(人名, 地名, 想做什么) 约这个人（人名传空就是取消）、week(第几格从 0 数, 事情名) 排这一段的日程（事情名传空就是空出这格）、say(她自己写的一句话, 第几场) 不用选项、她自己回一句（每场选项下面放一个输入框）、segUnit(时/日/月/季/年) 改这一段多长";
   function uiInstruction(g, ctx) {
     const u = ctx.userName || "她";
     return "给一个手机上的文字模拟游戏写一整页界面。这一局的世界是：" + g.world + "（这一局叫「" + (g.title || "") + "」，" + u + "在里面是" + S(g.me && g.me.role) + "，同在这个世界的有 " + (g.people || []).map(p => p.name + (p.role ? "（" + p.role + "）" : "")).join("、") + "）。\n\n"
@@ -636,7 +657,7 @@
   // render 里又调 render（先搭架子再调一次自己填内容、或者写成了无限套）：里面那次不立刻进去，等外面这次画完再补跑，最多连补三次，不会爆栈也不会漏画
   // 正在输入时不重画、也不让它自己的 resize 重画：键盘一弹视口就变，整页重画会把正在点的输入框拆掉，键盘跟着收回去（她 2026-12-13「约见男主那个框键盘跳不出来」）
   const BRIDGE = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;var CSS=document.createElement('style');CSS.textContent='html,body{max-width:100%!important;overflow-x:hidden!important}*,*::before,*::after{box-sizing:border-box}img,svg,canvas,video{max-width:100%}';(document.head||document.documentElement).appendChild(CSS);var fixWide=function(){try{var vw=document.documentElement.clientWidth;if(document.documentElement.scrollWidth<=vw+2&&document.body.scrollWidth<=vw+2)return;var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];var r=e.getBoundingClientRect();if(r.right<=vw+2&&r.width<=vw+2)continue;var p=e.parentElement,inRow=false;while(p&&p!==document.body){var o=getComputedStyle(p).overflowX;if(o==='auto'||o==='scroll'){inRow=true;break}p=p.parentElement}if(inRow)continue;e.style.maxWidth='100%';e.style.minWidth='0';if(r.width>vw+2){e.style.width='auto'}e.style.overflowWrap='anywhere'}}catch(x){}};var fixTall=function(){try{var vh=window.innerHeight;var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];var cs=getComputedStyle(e);if(cs.webkitLineClamp&&cs.webkitLineClamp!=='none'){e.style.webkitLineClamp='unset';if(cs.display==='-webkit-box')e.style.display='block';e.style.overflow='visible'}if(e.scrollHeight<=e.clientHeight+2)continue;var oy=cs.overflowY;if(oy!=='hidden'&&oy!=='clip'&&!(oy==='auto'&&e.style.overflowX==='auto'))continue;if(e.getBoundingClientRect().height>vh*0.85)continue;e.style.height='auto';e.style.maxHeight='none';if(oy==='hidden'||oy==='clip')e.style.overflowY='visible'}}catch(x){}};var fixRows=function(){try{var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length<2||e.scrollWidth<=e.clientWidth+4)continue;var cs=getComputedStyle(e);if(cs.overflowX==='auto'||cs.overflowX==='scroll')continue;if(cs.display.indexOf('flex')<0&&cs.display.indexOf('grid')<0&&cs.whiteSpace!=='nowrap')continue;e.style.overflowX='auto';e.style.webkitOverflowScrolling='touch';e.style.maxWidth='100%'}}catch(x){}};"
-    + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish','seen','drawWho','drawMe','drawPlace','saveImg','useItem','remember','buy','sell','trade','gift','walk','takeQuest','date','week'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
+    + "window.SIM={data:null};['choose','plan','meet','place','draw','go','open','finish','seen','drawWho','drawMe','drawPlace','saveImg','useItem','remember','buy','sell','trade','gift','walk','takeQuest','date','week','say','segUnit'].forEach(function(k){window.SIM[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
     + "window.addEventListener('error',function(e){P('error',[String(e.message||e)])});window.addEventListener('unhandledrejection',function(e){P('error',[String(e.reason&&e.reason.message||e.reason||'')])});"
     + "var typing=function(){var a=document.activeElement;return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)};var held=null;window.addEventListener('resize',function(e){if(typing())e.stopImmediatePropagation()},true);document.addEventListener('focusout',function(){setTimeout(function(){if(held&&!typing()){var d=held;held=null;draw(d)}},0)});var fixT=0,later=function(){clearTimeout(fixT);fixT=setTimeout(function(){try{fixWide();fixRows();fixTall()}catch(x){}},60)};var guard=function(){var f=window.render;if(f.__sim)return;var depth=0,again=null;var w=function(){if(depth>0){again=arguments;return}depth++;var r,n=0;try{r=f.apply(this,arguments);var top=arguments;while(again&&n<3){var a=again[0]!=null?again:top;again=null;n++;r=f.apply(this,a)}}finally{again=null;depth--}later();return r};w.__sim=1;window.render=w};var urls=[],old=[];var pics=function(o){if(o instanceof Blob){var u=URL.createObjectURL(o);urls.push(u);return u}if(Array.isArray(o))return o.map(pics);if(o&&typeof o==='object'){var r={};for(var k in o)r[k]=pics(o[k]);return r}return o};window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;old=old.concat(urls);urls=[];d={__simData:1,data:pics(d.data)};window.SIM.data=d.data;if(typing()){held=d;return}draw(d)});var draw=function(d){try{if(typeof window.render!=='function')throw new Error('没有 render(data)');if(!window.SIM.ui||typeof window.SIM.ui!=='object')window.SIM.ui={};guard();window.render(d.data);try{var bc=getComputedStyle(document.body).backgroundColor,hc=getComputedStyle(document.documentElement).backgroundColor,ok2=function(c){return c&&c!=='transparent'&&c!=='rgba(0, 0, 0, 0)'};P('bg',[ok2(bc)?bc:ok2(hc)?hc:''])}catch(x){}setTimeout(function(){var o=old;old=[];o.forEach(function(u){try{URL.revokeObjectURL(u)}catch(x){}})},3000);if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}};"
     + "P('ready')})();<\/script>";
@@ -687,6 +708,16 @@
   const curIdx = g => { const l = scenesOf(g); const i = l.findIndex(x => x && x.chosen == null); return i >= 0 ? i : Math.max(0, l.length - 1); };
   const meName = (n, g) => n === "me" || n === "她" ? ME : n;
   // 选一个选项（对话页和模型写的界面共用）：后果当场生效——好感、数值、牵动的关系；埋下的记成伏笔，点出的下一段一定发生；选了什么都记下给下一段
+  // 自己说的那一句：接到这场的选项后面当它选了，不算数值，下一段照这句写后果（对方怎么接、好感怎么变由那一段的 rels 算）
+  function applyCustom(g, si, text) {
+    const t = S(text).slice(0, 300); if (!t) return "";
+    const list = scenesOf(g), idx = si == null ? curIdx(g) : si, sc = list[idx]; if (!sc || sc.chosen != null) return "";
+    const lead = S(sc.who), n = (g.turn || 0) || 1;
+    patchOne(g.id, x => { const sl = scenesOf(x).map((y, i) => i === idx ? Object.assign({}, y, { choices: (y.choices || []).concat([{ text: t, custom: true, reply: [{ who: "旁白", text: "（" + (lead || "对方") + "怎么接这句，下一段写）" }], d: 0 }]), chosen: (y.choices || []).length, ok: true }) : y);
+      return { scenes: sl, scene: null, choiceHist: (x.choiceHist || []).concat([{ n, who: lead, text: t, ok: null, custom: true }]).slice(-60),
+        chosenLog: (x.chosenLog || []).concat([{ who: lead, text: t, custom: true, reply: "", plant: "", trigger: "" }]) }; });
+    return "记下了，下一段接着写";
+  }
   function applyChoice(g, k, si) {
     const list = scenesOf(g), idx = si == null ? curIdx(g) : si, sc = list[idx] || {}, c = (sc.choices || [])[k], lead = S(sc.who);
     if (!c || sc.chosen != null) return "";
@@ -722,6 +753,7 @@
     const cur = i < lines.length ? lines[i] : chosen ? reply[Math.min(ri, reply.length - 1)] : lines[lines.length - 1] || null;
     const who = S(cur && cur.who), narr = !who || who === "旁白";
     const lead = S(sc.who);
+    const [own, setOwn] = useState("");
     const [fx, setFx] = useState(""), [showZh, setShowZh] = useState(false), bi = biOf(cur && cur.text);
     const play = S(sc.play), secs = clamp(Number(sc.secs) || 8, 4, 15), right = clamp(Number(sc.right) || 0, 0, Math.max(0, choices.length - 1));
     const pick = (k, late) => { const r = applyChoice(g, k, si); if (r) { setRi(0); setFx((late ? "时间到了 · " : "") + (play === "guess" ? (k === right ? "猜中了 · " : "没猜中 · ") : "") + r); } };
@@ -774,7 +806,11 @@
           h("span", { style: { flex: 1, fontFamily: F_BODY, fontSize: fs(14), color: P.ink, lineHeight: 1.5 } }, S(c.text),
             locked ? h("span", { style: { display: "block", fontSize: fs(11), color: P.fog, marginTop: 2 } }, poor ? "要花 " + (-Math.round(c.money)) + " " + g.money.name + "（不够）" : "需要：" + S(c.need) + "（身上没有）") : (Number(c.money) && moneyOf(g) ? h("span", { style: { display: "block", fontSize: fs(11), color: P.fog, marginTop: 2 } }, (c.money < 0 ? "花 " : "得 ") + Math.abs(Math.round(c.money)) + " " + g.money.name) : null),
             !locked && S(c.need) ? h("span", { style: { display: "block", fontSize: fs(11), color: P.green, marginTop: 2 } }, "用上：" + S(c.need)) : null),
-          odds ? h("span", { style: { flexShrink: 0, padding: "2px 8px", borderRadius: 999, background: "rgba(43,38,32,.08)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub } }, "成功率 " + odds + "%") : null); })) : null,
+          odds ? h("span", { style: { flexShrink: 0, padding: "2px 8px", borderRadius: 999, background: "rgba(43,38,32,.08)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub } }, "成功率 " + odds + "%") : null); }),
+          // 自己说（群友 2026-12-14「选项可以留个自定义」）：不另调用，当场只记下你是这么回的；后果和好感下一段写
+          play !== "timed" ? h("div", { "data-wk": "simcustom", style: { display: "flex", gap: 8, alignItems: "flex-end", marginTop: 2 } },
+            h("textarea", { "data-wk": "simtext", value: own, onChange: e => setOwn(e.target.value), rows: 1, placeholder: "或者自己说……", style: { flex: 1, minWidth: 0, padding: "10px 12px", borderRadius: 14, border: "1px solid rgba(255,255,255,.7)", background: "rgba(255,252,248,.95)", fontFamily: F_BODY, fontSize: fs(14), color: P.ink, resize: "none" } }),
+            h("button", { "data-wk": "simcustomgo", disabled: !S(own), onClick: () => { const r = applyCustom(g, si, own); if (r) { setRi(0); setFx(r); setOwn(""); } }, style: { flexShrink: 0, padding: "10px 14px", borderRadius: 14, background: S(own) ? P.ink : "rgba(43,38,32,.25)", color: "#f5eddc", fontFamily: F_BODY, fontSize: fs(13) } }, "就这么说")) : null) : null,
         ended && (fx || chosen) ? h("div", { "data-wk": "simscenefx", style: { marginTop: 10, padding: "8px 12px", borderRadius: 12, background: "rgba(255,248,236,.92)", fontFamily: F_BODY, fontSize: fs(12.5), color: P.red, lineHeight: 1.55 } },
           fx || [sc.roll ? "掷出 " + sc.roll + " / 要 ≤ " + chosen.odds + "：" + (sc.ok ? "成了" : "没成") : "", sc.ok !== false && chosen.plant && "记下了：" + S(chosen.plant), sc.ok === false && chosen.failPlant && "记下了：" + S(chosen.failPlant), sc.ok !== false && chosen.trigger && "下一段会发生：" + S(chosen.trigger)].filter(Boolean).join(" · ") || "选过了") : null,
         ended ? h("div", { style: { display: "flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: 8, marginTop: 10 } },
@@ -805,13 +841,13 @@
           const people = (x.people || []).map(pp => { const u = (d.people || []).find(q => q && q.name === pp.name), im = (d.impress || []).find(q => q && q.name === pp.name);
             return Object.assign({}, pp, u && S(u.status) ? { status: S(u.status) } : {}, u && S(u.at) ? { at: S(u.at) } : {}, u && S(u.goal) ? { goal: S(u.goal) } : {}, im && Array.isArray(im.tags) ? { tags: im.tags.map(S).filter(Boolean).slice(0, 4) } : {}); });
           const stats = applyStats(x.stats, d.stats);
-          const seg = { n: (x.turn || 0) + 1, story: S(d.story), gist: S(d.gist).slice(0, 120), diary: S(d.diary), caused: (Array.isArray(d.caused) ? d.caused : []).map(S).filter(Boolean).slice(0, 6), happen: Array.isArray(d.happen) ? d.happen : [], results: Array.isArray(d.results) ? d.results : [], news: Array.isArray(d.news) ? d.news : [], plan: p2,
+          const seg = { n: (x.turn || 0) + 1, unit: x.segUnit || x.unit, story: S(d.story), gist: S(d.gist).slice(0, 120), diary: S(d.diary), caused: (Array.isArray(d.caused) ? d.caused : []).map(S).filter(Boolean).slice(0, 6), happen: Array.isArray(d.happen) ? d.happen : [], results: Array.isArray(d.results) ? d.results : [], news: Array.isArray(d.news) ? d.news : [], plan: p2,
             delta: stats.map((s, k) => ({ k: s.k, d: s.v - ((x.stats || [])[k] || s).v })), ts: Date.now() };
           return { segs: (x.segs || []).concat([seg]), turn: (x.turn || 0) + 1, stats, rels: applyRels(x.rels, d.rels), people, used: (x.used || []).concat(p2.events || []), hooks: S(d.hooks),
             scenes: (Array.isArray(d.scenes) ? d.scenes : d.scene ? [d.scene] : []).filter(y => y && Array.isArray(y.lines)).slice(0, 4), scene: null, sceneImg: "",
             threads: (x.threads || []).map(t => !t.done && (d.resolved || []).some(r => S(r) && (S(r) === t.text || t.text.indexOf(S(r)) >= 0 || S(r).indexOf(t.text) >= 0)) ? Object.assign({}, t, { done: true, doneAt: (x.turn || 0) + 1 }) : t),
             pending: [], chosenLog: [],
-            spots: normSpots(d.spots), walked: [], walkFrom: x.at || "", date: null,
+            spots: normSpots(d.spots), walked: [], walkFrom: x.at || "", date: null, edits: [],
             ...(() => { const n = (x.turn || 0) + 1, lx = addXp(x.level, sysOn(x, "level") ? d.xp : 0), res = Array.isArray(d.questResults) ? d.questResults : [];
               let mD = 0, items2 = null, relD2 = [];
               const qs = (x.quests || []).map(q => { if (q.status !== "taken") return q; const r = res.find(y => y && qKey(y.title) && (qKey(y.title) === qKey(q.title) || qKey(q.title).indexOf(qKey(y.title)) >= 0 || qKey(y.title).indexOf(qKey(q.title)) >= 0)); if (!r) return q;
@@ -886,6 +922,16 @@
       patchOne(g.id, x => ({ items: (x.items || []).filter(y => y.name !== it.name), rels: applyRels(x.rels, d ? [{ a: ME, b: to, d }] : []), gifts: (x.gifts || []).concat([{ to, item: it.name }]) }));
       return "把" + it.name + "送给了" + to + (d ? "（好感 +" + d + "）" : "") + "，下一段看" + to + "的反应"; };
     const [giftOpen, setGiftOpen] = useState(false);
+    // 改设定（群友 2026-12-14「玩的过程中能修改」）：世界、另外挂的世界书、每个人的身份；改了的下一段起照新的写，也告诉模型改了什么
+    const [ed, setEd] = useState(null);
+    useEffect(() => { if (sheet !== "edit" && ed) setEd(null); }, [sheet]);
+    const edOpen = () => setEd({ world: g.world || "", loreIds: (g.loreIds || []).slice(), roles: Object.fromEntries((g.people || []).map(p => [p.name, p.role || ""])) });
+    const edSave = () => { if (!ed) return; const ch = [];
+      if (S(ed.world) && S(ed.world) !== S(g.world)) ch.push("世界改成：" + S(ed.world).slice(0, 300));
+      (g.people || []).forEach(p => { const r = S(ed.roles[p.name]); if (r !== S(p.role)) ch.push(p.name + " 的身份改成：" + r); });
+      if (JSON.stringify(ed.loreIds) !== JSON.stringify(g.loreIds || [])) ch.push("挂的世界书换了");
+      patchOne(g.id, x => ({ world: S(ed.world) || x.world, loreIds: ed.loreIds.slice(0, 12), people: (x.people || []).map(p => ed.roles[p.name] != null ? Object.assign({}, p, { role: S(ed.roles[p.name]) }) : p), edits: (x.edits || []).concat(ch).slice(-8) }));
+      setEd(null); setSheet(""); say(ch.length ? "改好了，下一段起照新的写" : "没改什么"); };
     // 委托：一段最多接两张；约会：一段约一个人，下一段第一场写成那次约会
     const takeQuest = id => { const q = (g.quests || []).find(y => y.id === id); if (!q || done) return ""; if (q.status === "taken") { patchOne(g.id, x => ({ quests: (x.quests || []).map(y => y.id === id ? Object.assign({}, y, { status: "open" }) : y) })); return "放下了「" + q.title + "」"; }
       if (q.status !== "open") return ""; if ((g.quests || []).filter(y => y.status === "taken").length >= 2) return "一段最多接两张";
@@ -954,6 +1000,8 @@
       if (k === "saveImg") { const kind = S(a[0]), n = S(a[1]); saveImg(kind === "me" ? (g.portraits || {})[MEPIC] : kind === "place" ? (g.bgs || {})[n] : (g.portraits || {})[n]); return; }
       if (k === "useItem") { const n = S(a[0]); if (!done && hasItem(g, n)) { setP({ self: (S(plan.self) ? S(plan.self) + "，" : "") + "用上" + n }); say("这一段用上" + n); } return; }
       if (k === "remember") { if (done && !g.remembered) doRemember(); return; }
+      if (k === "say") { const r = applyCustom(g, a[1] != null ? Number(a[1]) : shown, S(a[0])); say(r || "这一场已经回过了"); return; }
+      if (k === "segUnit") { const u = S(a[0]); if (UNITS.some(x => x.k === u) && !done) { patchOne(g.id, x => ({ segUnit: u, mixedUnit: x.mixedUnit || u !== x.unit })); say("这一段改成" + UNITS.find(x => x.k === u).zh); } return; }
       if (k === "week") { say(setWeek(Number(a[0]) || 0, S(a[1])) || "排不了"); return; }
       if (k === "takeQuest") { const q = (g.quests || [])[Number(a[0]) || 0]; say((q && takeQuest(q.id)) || "接不了"); return; }
       if (k === "date") { say(setDate(S(a[0]), S(a[1]), S(a[2])) || "约不了"); return; }
@@ -965,7 +1013,7 @@
       if (k === "seen") { const i = Number(a[0]); const x = (g.secrets || [])[i]; if (x && !x.seen && secretOpen(g, x)) patchOne(g.id, y => ({ secrets: (y.secrets || []).map((z, j) => j === i ? Object.assign({}, z, { seen: true }) : z) })); return; }
       if (k === "go") { if (!done && !atEnd) go(); return; }
       if (k === "finish") { if (atEnd) finish(); return; }
-      if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (scs.length) openScene(); } else if (["plan", "diary", "news", "rel", "who", "map", "route", "saves", "secret", "bag", "shop", "level", "quest", "date", "week", "faction", "collect", "more", "help", "recap", "story"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
+      if (k === "open") { const pg = S(a[0]); if (pg === "scene") { if (scs.length) openScene(); } else if (["plan", "diary", "news", "rel", "who", "map", "route", "saves", "secret", "bag", "shop", "level", "quest", "date", "week", "faction", "collect", "more", "help", "recap", "story", "endnow", "edit"].indexOf(pg) >= 0) setSheet(pg); else if (pg === "end" && g.end) setSheet("end"); }
     };
     // 现成的几样：点一下填进框里（再点同一条就拿掉）；找人那几条点了直接加上那个人和那句话
     const ideaRow = (k, put) => { const list = ((g.ideas || {})[k] || []).slice(0, 3); if (!list.length) return null;
@@ -1000,7 +1048,7 @@
     // ── 中间场景 ──
     // 左边那列只放这一段要动手的（她 2026-12-13「2」：十几颗挤不下）；翻看的收进「更多」
     const navMain = [["plan", "行事"], ["map", "地图"], ["who", "人物"]].concat(sysOn(g, "schedule") ? [["week", "日程"]] : []).concat(sysOn(g, "quests") ? [["quest", "委托"]] : []).concat(sysOn(g, "dates") ? [["date", "约会"]] : []).concat(moneyOf(g) || (g.shop || []).length ? [["shop", "商店"]] : []).concat([["bag", "背包"]]);
-    const navMore = [["diary", "日记"], ["news", "小报"], ["rel", "关系"]].concat((g.routes || []).length ? [["route", "结局"]] : []).concat((g.secrets || []).length ? [["secret", "暗处"]] : []).concat(sysOn(g, "level") && g.level ? [["level", g.level.name.slice(0, 4)]] : []).concat(sysOn(g, "factions") ? [["faction", "阵营"]] : []).concat(sysOn(g, "collect") && g.collect ? [["collect", g.collect.name.slice(0, 4)]] : []).concat(g.recap ? [["recap", "这一" + unitZh(g)]] : []).concat([["help", "怎么玩"], ["saves", "读档"]]);
+    const navMore = [["diary", "日记"], ["news", "小报"], ["rel", "关系"]].concat((g.routes || []).length ? [["route", "结局"]] : []).concat((g.secrets || []).length ? [["secret", "暗处"]] : []).concat(sysOn(g, "level") && g.level ? [["level", g.level.name.slice(0, 4)]] : []).concat(sysOn(g, "factions") ? [["faction", "阵营"]] : []).concat(sysOn(g, "collect") && g.collect ? [["collect", g.collect.name.slice(0, 4)]] : []).concat(g.recap ? [["recap", "这一" + unitZh(g)]] : []).concat([["help", "怎么玩"], ["edit", "改设定"], ["saves", "读档"]]).concat(!done && !atEnd ? [["endnow", "提前收尾"]] : []);
     const navBtn = (k, zh) => h("button", { key: k, "data-wk": "simnav", "data-part": k, onClick: () => setSheet(k), className: "active:scale-95", style: { flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 2, width: 54, padding: "7px 0 5px", borderRadius: 14, background: "rgba(255,252,248,.9)", boxShadow: "0 4px 12px -8px rgba(60,40,30,.6)", color: P.ink, transition: "transform .1s" } },
       icon(ICONS[k], "#8d6e74"), h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5) } }, zh));
     const agenda = planned.length ? planned : (g.agenda || []);
@@ -1023,7 +1071,7 @@
           h("div", { style: { display: "flex", alignItems: "baseline", gap: 8 } }, h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), letterSpacing: ".2em", opacity: .85 } }, "危机"), h("span", { style: { flex: 1, fontFamily: SERIF, fontSize: fs(14) } }, g.crisis.title),
             h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), fontWeight: 700 } }, "还剩 " + Math.max(1, g.crisis.due - turnNow) + " 段")),
           h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), opacity: .9, marginTop: 3, lineHeight: 1.5 } }, g.crisis.desc + (g.crisis.fail ? "　不管的话：" + g.crisis.fail : ""))) : null,
-        !done && (g.routes || []).length ? (() => { const br = bestRoute(g); return br && br.p.met ? h("button", { "data-wk": "simroutechip", onClick: () => setSheet("route"), style: { display: "inline-block", marginBottom: 14, marginRight: 6, padding: "3px 10px", borderRadius: 999, background: "rgba(47,41,35,.82)", color: "#f6ecd8", fontFamily: F_BODY, fontSize: fs(11) } }, "离「" + br.r.name + "」" + (br.p.done ? "条件已满足" : "还差 " + (br.p.total - br.p.met) + " 条")) : null; })() : null,
+        !done && (g.routes || []).length ? (() => { const br = bestRoute(g); return br && br.p.done && !atEnd ? h("button", { "data-wk": "simroutechip", "data-part": "done", onClick: () => setSheet("endnow"), style: { display: "inline-block", marginBottom: 14, marginRight: 6, padding: "3px 10px", borderRadius: 999, background: P.red, color: "#fff", fontFamily: F_BODY, fontSize: fs(11) } }, "已经走到「" + br.r.name + "」了 · 可以收尾") : br && br.p.met ? h("button", { "data-wk": "simroutechip", onClick: () => setSheet("route"), style: { display: "inline-block", marginBottom: 14, marginRight: 6, padding: "3px 10px", borderRadius: 999, background: "rgba(47,41,35,.82)", color: "#f6ecd8", fontFamily: F_BODY, fontSize: fs(11) } }, "离「" + br.r.name + "」" + (br.p.done ? "条件已满足" : "还差 " + (br.p.total - br.p.met) + " 条")) : null; })() : null,
         (g.secrets || []).some(x => !x.seen && secretOpen(g, x)) ? h("button", { "data-wk": "simsecretchip", onClick: () => setSheet("secret"), style: { display: "inline-block", marginBottom: 14, marginRight: 6, padding: "3px 10px", borderRadius: 999, background: "rgba(60,48,90,.85)", color: "#fff", fontFamily: F_BODY, fontSize: fs(11) } }, "有背着你的事能看了") : null,
         openThreads.length ? h("button", { "data-wk": "simthreadchip", onClick: () => setSheet("diary"), style: { display: "inline-block", marginBottom: 14, padding: "3px 10px", borderRadius: 999, background: "rgba(168,67,47,.85)", color: "#fff", fontFamily: F_BODY, fontSize: fs(11) } }, "伏笔 " + openThreads.length) : null,
         sc0 ? h("button", { "data-wk": "simevent", onClick: () => openScene(), className: "w-full active:opacity-90", style: { display: "block", textAlign: "left", position: "relative", padding: "18px 40px 12px 14px", borderRadius: 16, background: "rgba(255,252,248,.95)", boxShadow: "0 8px 20px -12px rgba(60,40,30,.6)" } },
@@ -1047,6 +1095,11 @@
       h("div", { className: "flex-1 overflow-y-auto px-5 pb-16", style: { paddingTop: 6 } }, body));
     let sheetEl = null;
     if (sheet === "plan") sheetEl = sheetPage("第" + cnNum(turnNow + 1) + unitZh(g) + " · 行事簿", h("div", { "data-wk": "simplan" },
+      // 这一段多长（群友 2026-12-14）：每段过之前都能换；换成跟开局不一样的，这一局就按「第几段」记
+      !done ? h("div", { "data-wk": "simsegunit", style: { marginBottom: 14 } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, marginBottom: 6 } }, "这一段多长"),
+        h("div", { className: "flex flex-wrap gap-2" }, UNITS.map(u => { const on = (g.segUnit || g.unit) === u.k;
+          return h("button", { key: u.k, "data-wk": "simsegunitpick", "data-on": on ? "1" : "0", onClick: () => patchOne(g.id, x => ({ segUnit: u.k, mixedUnit: x.mixedUnit || u.k !== x.unit })), style: { padding: "5px 12px", borderRadius: 999, background: on ? P.ink : P.paper, color: on ? "#f5eddc" : P.sub, border: "1px solid " + (on ? P.ink : P.line), fontFamily: F_BODY, fontSize: fs(12.5) } }, u.zh); }))) : null,
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.55 } }, "都可以空着。排好了回去点「过这一" + unitZh(g) + "」，一次调用把整段写完；另外还会随机碰上一件事。"),
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "自己"), ideaRow("self", v => setP({ self: v })), field(plan.self, v => setP({ self: v }), "这一段做什么、去哪、跟谁", 2, "simself"),
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "16px 0 6px" } }, "找谁 · 点头像，再写想跟 TA 说什么、做什么"),
@@ -1207,6 +1260,29 @@
           props.toBiece ? h("button", { "data-wk": "simstorybtn", "data-part": "biece", disabled: !!g.bieceId, onClick: () => { const id = props.toBiece(g, txt); if (id) { patchOne(g.id, () => ({ bieceId: id })); say("放进别册了"); } }, style: { padding: "6px 14px", borderRadius: 999, border: "1px solid " + P.line, color: P.sub, fontFamily: F_BODY, fontSize: fs(12.5), opacity: g.bieceId ? .5 : 1 } }, g.bieceId ? "已经在别册里了" : "放进别册") : null),
         h("div", { style: { whiteSpace: "pre-wrap", fontFamily: SERIF, fontSize: fs(14.5), color: P.ink, lineHeight: 1.85 } }, txt)));
     }
+    // 提前收尾（群友 2026-12-14）：不用走完设好的段数，照眼下的进度写结局
+    else if (sheet === "endnow") { const br = bestRoute(g);
+      sheetEl = sheetPage("提前收尾", h("div", { "data-wk": "simendnow" },
+        h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink, lineHeight: 1.7 } }, "现在走到" + whenLabel(g, turnNow || 1) + "，原定一共 " + g.maxTurns + " 段。"),
+        br ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P.sub, lineHeight: 1.65, marginTop: 8 } }, br.p.done ? "已经满足「" + br.r.name + "」的条件，收尾就照这个结局写。" : "离得最近的是「" + br.r.name + "」（" + br.p.met + "/" + br.p.total + "），条件没满，收尾时照眼下的局面写一个结局。") : null,
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.6, marginTop: 8 } }, "收尾花一次调用，写年表、每个人的结局和你的结局。收完这一局就结束了；不满意可以去读档回到前面。"),
+        mainBtn(busy === "end" ? "在写年表和结局" : "现在收尾", () => { setSheet(""); finish(); }, !!busy, "simendnowgo", "end", busy === "end")));
+    }
+    else if (sheet === "edit") { const e = ed;
+      if (!e) { setTimeout(edOpen, 0); sheetEl = null; }
+      else sheetEl = sheetPage("改设定", h("div", { "data-wk": "simedit" },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.6, marginBottom: 12 } }, "改了的下一段起照新的写，模型也会知道你改了哪些。已经写过的几段不会变。"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, marginBottom: 6 } }, "世界"),
+        h("textarea", { "data-wk": "simtext", value: e.world, onChange: ev => setEd(Object.assign({}, e, { world: ev.target.value })), rows: 5, style: { width: "100%", padding: "10px 12px", borderRadius: 12, border: "1px solid " + P.line, background: P.paper, fontFamily: F_BODY, fontSize: fs(13.5), color: P.ink, resize: "vertical" } }),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "14px 0 6px" } }, "每个人在这个世界是谁"),
+        (g.people || []).map(p => h("div", { key: p.name, style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 6 } },
+          h("span", { style: { width: 64, flexShrink: 0, fontFamily: F_BODY, fontSize: fs(12.5), color: P.ink } }, p.name),
+          h("input", { "data-wk": "simtext", value: e.roles[p.name] || "", onChange: ev => setEd(Object.assign({}, e, { roles: Object.assign({}, e.roles, { [p.name]: ev.target.value }) })), style: { flex: 1, minWidth: 0, padding: "8px 10px", borderRadius: 10, border: "1px solid " + P.line, background: P.paper, fontFamily: F_BODY, fontSize: fs(13), color: P.ink } }))),
+        (props.lores || []).length ? h("div", null, h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.sub, margin: "14px 0 6px" } }, "另外挂的世界书"),
+          h("div", { className: "flex flex-wrap gap-2", style: { maxHeight: 150, overflowY: "auto" } }, props.lores.map(l => { const on = e.loreIds.indexOf(l.id) >= 0;
+            return h("button", { key: l.id, "data-wk": "simlore", "data-on": on ? "1" : "0", onClick: () => setEd(Object.assign({}, e, { loreIds: on ? e.loreIds.filter(x => x !== l.id) : e.loreIds.concat([l.id]).slice(0, 12) })), style: { padding: "4px 11px", borderRadius: 999, background: on ? P.ink : P.paper, color: on ? "#f5eddc" : P.sub, border: "1px solid " + (on ? P.ink : P.line), fontFamily: F_BODY, fontSize: fs(12) } }, l.title); }))) : null,
+        mainBtn("存好", edSave, false, "simeditsave")));
+    }
     else if (sheet === "help") sheetEl = sheetPage("这一局怎么玩", h("div", { "data-wk": "simhelp" },
       helpLines(g).map(([k, t]) => h("div", { key: k, "data-wk": "simhelprow", style: { padding: "11px 14px", marginBottom: 8, borderRadius: 14, background: P.paper, border: "1px solid " + P.line } },
         h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, k), h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P.sub, lineHeight: 1.65, marginTop: 3 } }, t))),
@@ -1362,14 +1438,14 @@
     // 在架子上删一局（她 2026-12-13「再搞个删除一局」）：右上「管理」，每局右边出一个「删掉」，先问一次
     const delGame = x => { const ok = () => { save(load().filter(y => y.id !== x.id)); }; if (typeof requestAppConfirm === "function") requestAppConfirm("删掉《" + (x.title || "这一局") + "》？", "这一局的经过、对话、存档点都会删掉，删了找不回来；结局图鉴里收过的那张留着。", ok, "删掉"); else ok(); };
     // 同一个世界再开一局（她 2026-12-13 可玩性第九样）：世界那句、人照旧填好（都能改），上一局怎么收的当成这个世界流传的旧事
-    const replay = g => { setPreset({ world: g.world, ids: g.charIds || [], unit: g.unit, maxTurns: g.maxTurns, withChat: !!g.withChat, maskId: g.maskId || "", legend: { title: g.title || "", route: g.end && g.end.route ? g.end.route.name : "", epilogue: S(g.end && g.end.epilogue).slice(0, 300), me: S(g.end && g.end.me).slice(0, 120), endings: ((g.end && g.end.endings) || []).map(e => S(e.name) + "：" + S(e.end)).join("；").slice(0, 300) } }); setOpenId(""); setView("new"); };
+    const replay = g => { setPreset({ world: g.world, ids: g.charIds || [], unit: g.unit, maxTurns: g.maxTurns, withChat: !!g.withChat, maskId: g.maskId || "", loreIds: g.loreIds || [], legend: { title: g.title || "", route: g.end && g.end.route ? g.end.route.name : "", epilogue: S(g.end && g.end.epilogue).slice(0, 300), me: S(g.end && g.end.me).slice(0, 120), endings: ((g.end && g.end.endings) || []).map(e => S(e.name) + "：" + S(e.end)).join("；").slice(0, 300) } }); setOpenId(""); setView("new"); };
     useEffect(() => { const f = () => setList(load()); window.addEventListener("sim-changed", f); return () => { window.removeEventListener("sim-changed", f); release(); }; }, []);
     const chars = (props.characters || []).filter(c => c && !c.npc);
     const userName = props.userName || "我";
     const back = () => { if (view !== "shelf") { setView("shelf"); setOpenId(""); } else props.onBack && props.onBack(); };
     const start = async cfg => {
       if (busy) return; setBusy(true);
-      const g0 = { id: uid(), ts: Date.now(), world: cfg.world, unit: cfg.unit, maxTurns: cfg.maxTurns, charIds: cfg.ids, turn: 0, segs: [], used: [], wantUI: !!cfg.wantUI, withChat: !!cfg.withChat, maskId: cfg.maskId || "", legend: cfg.legend || null };
+      const g0 = { id: uid(), ts: Date.now(), world: cfg.world, unit: cfg.unit, maxTurns: cfg.maxTurns, charIds: cfg.ids, turn: 0, segs: [], used: [], wantUI: !!cfg.wantUI, withChat: !!cfg.withChat, maskId: cfg.maskId || "", loreIds: (cfg.loreIds || []).slice(0, 12), startAff: (() => { const o = {}; (cfg.ids || []).forEach(id => { const c = chars.find(x => x.id === id); if (c && cfg.aff && cfg.aff[id] != null && Number(cfg.aff[id]) !== 50) o[c.name] = clamp(Math.round(Number(cfg.aff[id])), 0, 100); }); return Object.keys(o).length ? o : null; })(), legend: cfg.legend || null };
       try {
         const d = await props.gen("open", g0, ctx => openInstruction(g0, ctx), SCHEMA_OPEN);
         if (!d || !Array.isArray(d.people)) throw new Error("这个世界没搭起来，再点一次试试");
@@ -1384,6 +1460,8 @@
         if (g.systems && g.systems.indexOf("level") >= 0 && !g.level) g.systems = g.systems.filter(k => k !== "level");
         if (g.systems) { if (!g.schedule.length) g.systems = g.systems.filter(k => k !== "schedule"); if (!g.factions.length) g.systems = g.systems.filter(k => k !== "factions"); if (!g.collect) g.systems = g.systems.filter(k => k !== "collect"); }
         if (g.quests && g.quests.length) g.quests = fillReward(g.quests, g);
+        // 起始好感照她定的（群友 2026-12-14）：0-100 折成关系那一套 -10 到 10，模型写的那条照这个改
+        if (g.startAff) Object.keys(g.startAff).forEach(n => { const v = clamp(Math.round((Number(g.startAff[n]) - 50) / 5), -10, 10); const r = (g.rels || []).find(y => (y.a === ME && y.b === n) || (y.b === ME && y.a === n)); if (r) r.v = v; else (g.rels = g.rels || []).push({ a: ME, b: n, v, note: "" }); });
         if (g.regions.length) g.places = placesOf(g);
         { const home = g.regions.reduce((a, r) => a || ((r.nodes || []).find(n => n && n.kind === "住处") || {}).name, ""); g.at = S(home) || (g.places || [])[0] || ""; g.walkFrom = g.at; }
         g.snaps = [{ n: 0, ts: Date.now(), gist: "开局", state: snapOf(g) }];

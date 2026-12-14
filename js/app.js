@@ -6289,6 +6289,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 画图那一口拿「生图」世界书（engine.js imgLorePart 读它）。只此一处挂
   window.__loreImg = (charIds, sceneText) => loreImgText(loreRef.current, charIds, sceneText);
   // extra：除了最近聊天，再拿这段去对按话题触发的条目（邮票卡、番外这类：卡面写的事也该翻得出相关的世界书，她 2026-11-29「还有世界书」）
+  // 模拟器这一局另外挂的那几条世界书：整条带上，不看关键词
+  const simLore = g => { const ids = (g && g.loreIds) || []; if (!ids.length) return ""; const es = (loreRef.current || []).filter(e => e && ids.indexOf(e.id) >= 0 && e.enabled !== false && String(e.payload || "").trim()); return es.length ? "【这一局另外挂的世界书】（这一局的设定，照着写）\n" + es.map(e => typeof loreLine === "function" ? loreLine(e) : String(e.payload)).join("\n\n") + "\n\n" : ""; };
   const loreFor = (char, scope, extra) => loreForContext(scope || "chat", char ? [char.id] : [], (char ? recentChatText(char) : "") + (extra ? "\n" + extra : ""));
   const yanqiuWallFor = (char, ctxOpts) => {
     const y = ledgerYanqiu();
@@ -42233,6 +42235,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     userName: userName(profile),
     meAvatar: profile && profile.avatarImage ? (typeof resolveImg === "function" ? resolveImg(profile.avatarImage) : profile.avatarImage) : "",
     // 这一局挑了面具就用那张；没挑照旧
+    // 这一局另外挂的世界书（群友 2026-12-14）：挑的时候只给名字，写的时候整条带上
+    lores: (loreRef.current || []).filter(e => e && e.id && e.enabled !== false && String(e.payload || "").trim() && e.category !== "生图").map(e => ({ id: e.id, title: String(e.title || e.keyword || e.payload || "").trim().slice(0, 16) })),
     masks: (masks || []).filter(m => m && m.id).map(m => ({ id: m.id, name: userName(m) || "我", avatar: m.avatarImage ? (typeof resolveImg === "function" ? resolveImg(m.avatarImage) : m.avatarImage) : "" })),
     gen: (kind, g, instruction, schemaHint) => {
       const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
@@ -42249,7 +42253,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const ins = instruction({ userName: userName((g.maskId ? meOf("mk:" + g.maskId) : profile)), castNames: ppl.map(c => c.name) });
       return runProbe(offlineApiFor(lead.id) || apiFor(lead.id), { ...ctxFor(lead, { loreScope: "creative", loreText: String(g.world || "").slice(0, 3000) }), recentChat: "", ...(g.maskId ? { profile: meOf("mk:" + g.maskId) } : {}) },
         { narrate: true, prose: true, story: true, noBi: true, tag: "sim", logLabel: "模拟器·" + (kind === "open" ? "开局" : kind === "end" ? "收尾" : "一段"), schemaHint,
-          instruction: "【这一局里的人】（照他们本人的人设，落进这个世界）\n" + castLines + "\n\n" + ins });
+          instruction: "【这一局里的人】（照他们本人的人设，落进这个世界）\n" + castLines + "\n\n" + simLore(g) + ins });
     },
     // 这一局专属的界面（她 2026-12-13「写了 prompt 让模型生成这种界面」）：交的是一整页 HTML，不走 JSON，所以直接 callAI；写长的按长文等
     genUI: (g, instruction) => {

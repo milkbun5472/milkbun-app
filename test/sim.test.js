@@ -197,7 +197,7 @@ console.log("sim del+narrate ok");
   for (const re of [/const sysRule = u =>/, /const takeQuest = id =>/, /const setDate = \(name, place, idea\) =>/, /questFold: \{ m: mD/, /'takeQuest','date'/, /scenes 的第一场就写成这次约会/]) if (!re.test(s)) throw new Error("系统：" + re);
   console.log("sim systems ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
-  for (const re of [/const SLOTS = 4;/, /const applyFactions = /, /const findCollect = /, /const setWeek = \(i, nm\) =>/, /'takeQuest','date','week'\]/, /sheet === "faction"/, /sheet === "collect" && g\.collect/, /stats 里别再重复算它们/]) if (!re.test(s)) throw new Error("日程阵营收集：" + re);
+  for (const re of [/const SLOTS = 4;/, /const applyFactions = /, /const findCollect = /, /const setWeek = \(i, nm\) =>/, /'takeQuest','date','week'/, /sheet === "faction"/, /sheet === "collect" && g\.collect/, /stats 里别再重复算它们/]) if (!re.test(s)) throw new Error("日程阵营收集：" + re);
   console.log("sim systems2 ok"); }
 { const K3 = window.SimKit, s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
   const full = K3.schemaTurn({ systems: ["level", "quests", "dates", "money", "factions"], level: { stages: ["a", "b"] }, factions: [{ name: "x" }], money: { name: "钱", v: 1 } }), slim = K3.schemaTurn({});
@@ -216,3 +216,7 @@ console.log("sim del+narrate ok");
   if (K6.qKey("「找回 灵鹤」") !== K6.qKey("找回灵鹤")) throw new Error("委托名对得上");
   if (!/\(Number\(d\.income\) \|\| 0\) - Math\.max\(0, Number\(d\.spend\) \|\| 0\)/.test(s)) throw new Error("收入和开销分开算");
   console.log("sim money balance ok"); }
+{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
+  for (const re of [/k: "时", zh: "一小时"/, /const segUnitOf = /, /unit: x\.segUnit \|\| x\.unit, story/, /function applyCustom\(g, si, text\)/, /这句是她自己说的/, /sheet === "endnow"/, /const sa = g\.startAff/, /if \(g\.startAff\) Object\.keys/, /sheet === "edit"/, /刚改了这一局的设定/, /'say','segUnit'/, /挑这一段里最要紧的一两个场面写细/]) if (!re.test(s)) throw new Error("许愿七条：" + re);
+  if (!/const simLore = g =>/.test(a) || !/simLore\(g\) \+ ins/.test(a)) throw new Error("另外挂的世界书带进去");
+  console.log("sim wishes ok"); }
