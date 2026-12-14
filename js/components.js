@@ -2217,7 +2217,7 @@ const CHAT_WINDOW = 200;
 //   onTop：先把窗口撑开到第 0 条（reveal(0)），再滚到顶——不然一到顶就触发往上补，又被顶回中间。
 //   停下来不滑 2 秒就淡掉、不挡内容（群友 2026-10-16 许愿），一滑又出来；手指按在箭头上时不淡。
 const CHAT_JUMP_IDLE_MS = 2000;
-function ChatJumpArrows({ scroller, onTop, t }) {
+function ChatJumpArrows({ scroller, onTop, onBottom, t }) {
   const [st, setSt] = useState({ down: false, up: false, r: null });
   const [awake, setAwake] = useState(true);
   const idle = useRef(null);
@@ -2243,7 +2243,9 @@ function ChatJumpArrows({ scroller, onTop, t }) {
   const go = top => { const el = scroller.current; if (el) el.scrollTo({ top, behavior: "smooth" }); };
   // 一下到底（群友 2026-10-26：线下点一下只滑一轮）：平滑滚动途中下面还在长（图、卡片撑开），停在半路。
   //   直接跳到底，再补两帧，长出来的那截也跟上
-  const toBottom = () => { const el = scroller.current; if (!el) return; const f = () => { el.scrollTop = el.scrollHeight; }; f(); requestAnimationFrame(() => { f(); requestAnimationFrame(f); }); };
+  const toBottom = () => { const el = scroller.current; if (!el) return; const f = () => { el.scrollTop = el.scrollHeight; };
+    if (onBottom && onBottom()) { setTimeout(() => { f(); requestAnimationFrame(f); }, 60); return; }   // 跳着看的：先回到最新那一截再到底
+    f(); requestAnimationFrame(() => { f(); requestAnimationFrame(f); }); };
   // 上一条／下一条（群友 2026-10-26 许愿）：按一条消息（线下是一张卡）跳，把它的头顶对到屏幕上沿
   const step = dir => {
     const el = scroller.current; if (!el) return;
@@ -2264,14 +2266,23 @@ function ChatJumpArrows({ scroller, onTop, t }) {
 function useChatWindow(ref, total, resetKey, recentLimit = 0) {
   const limit = Math.max(0, Math.floor(Number(recentLimit) || 0));
   const [winN, setWinN] = useState(CHAT_WINDOW);
+  // 跳过去看（她 2026-12-14 群友几千条的聊天「跳得过去吗」）：原来跳到哪一条就把那条往后到最新的全画出来，
+  //   几千条的聊天跳到最早＝一口气画几千条，当场卡死。现在跳得远时只画那条前后一截（endN＝画到第几条），往下翻再续，
+  //   来了新消息或点「回到最新」就回到平常那样（只画最近一截）
+  const [endN, setEndN] = useState(null);
+  const JUMP_MAX = 300;
   // 换个人／换个房间／换个群：窗口收回去，别把上一处翻开的那一大段带过来
-  useEffect(() => { setWinN(CHAT_WINDOW); }, [resetKey]);
+  useEffect(() => { setWinN(CHAT_WINDOW); setEndN(null); }, [resetKey]);
   // 来了新消息：窗口跟着撑大同样的条数，起点不动（她 2026-10-31：往上翻着看，每来一条就往下跳一截）。
   //   原来窗口是「最近 N 条」，新来一条，顶上最老那条就被摘掉——上面少了一截，她正在看的那段就往上窜一截。
   //   这一拍要在画之前补上（同一次渲染里算 winStart），所以不走 effect，直接按上一拍的 total 补。
   const lastTotalRef = useRef(total), lastKeyRef = useRef(resetKey);
   let winNow = winN;
   if (lastKeyRef.current !== resetKey) { lastKeyRef.current = resetKey; lastTotalRef.current = total; winNow = CHAT_WINDOW; }
+  else if (total > lastTotalRef.current && !limit && endN != null) {
+    // 跳着看的时候来了新消息：回到最新那一截
+    lastTotalRef.current = total; winNow = CHAT_WINDOW; setEndN(null); setWinN(CHAT_WINDOW);
+  }
   else if (total > lastTotalRef.current && !limit) {
     const add = total - lastTotalRef.current; lastTotalRef.current = total;
     winNow = winN + add;
@@ -2279,6 +2290,7 @@ function useChatWindow(ref, total, resetKey, recentLimit = 0) {
     if (winNow !== winN) setWinN(winNow);
   } else lastTotalRef.current = total;
   const winStart = Math.max(0, total - (limit || winNow));
+  const winEnd = endN == null || limit ? total - 1 : Math.min(total - 1, endN);
   // 往上补一段。⚠️补完要把滚动位置顶回原处：DOM 前面凭空多出几百条，
   //   不补这一下，她正在看的那一段会当场往下窜掉一大截。
   const growRef = useRef(0);
@@ -2302,9 +2314,19 @@ function useChatWindow(ref, total, resetKey, recentLimit = 0) {
   // startRef：定位那一拍是在【重画之后】才去数 DOM 的，闭包里的 winStart 已经是旧的。
   const startRef = useRef(winStart);
   startRef.current = winStart;
-  const reveal = i => { if (!limit && i < winStart) setWinN(Math.max(CHAT_WINDOW, total - i + 20)); };
+  const reveal = i => {
+    if (limit) return;
+    if (i >= winStart && i <= winEnd) return;
+    const span = total - i + 20;
+    if (span <= JUMP_MAX) { setEndN(null); setWinN(Math.max(CHAT_WINDOW, span)); return; }
+    setWinN(total - Math.max(0, i - 20)); setEndN(i + 80);
+  };
+  // 跳着看时往下翻到底：再续一截；续到最新了就回到平常
+  const growDown = () => { if (endN == null) return; setEndN(e => (e == null || e + CHAT_WINDOW >= total - 1) ? null : e + CHAT_WINDOW); };
+  // 「回到最新」：跳着看的那一截收起来；返回 true＝这一拍窗口换了，滚到底要等重画
+  const toLatest = () => { if (endN == null) return false; setEndN(null); setWinN(CHAT_WINDOW); return true; };
   // growing()＝这一拍是【她在往上翻】，不是来了新消息：滚到底那一下要躲开它
-  return { winStart, growMore, growing: () => !!growRef.current, reveal, startRef };
+  return { winStart, winEnd, growMore, growDown, toLatest, jumped: endN != null, growing: () => !!growRef.current, reveal, startRef };
 }
 // 长名单只画一截，往下翻到底再续一截（她 2026-09-18：「记忆库记忆多的话也会很卡
 // 有没有办法也做懒加载啊」）。记忆库两千条全画出来，光是 DOM 就要几万个节点，
@@ -12677,7 +12699,7 @@ function ChatThread({
     if ((dests || []).length > 1 && toast) toast("已转发给 " + dests.length + " 个");
   };
   const fwdMoment = onToMoments && chatSelImgItems(messages, selIds).length ? () => { const picked = selIds.slice().sort((a, b) => a - b).map(i => messages[i]).filter(Boolean); exitSel(); onToMoments(picked); } : null;
-  const { winStart, growMore, growing, reveal: revealMsg, startRef: winStartRef } = useChatWindow(ref, messages.length, (character && character.id) + "|" + (room && room.id || ""), recentLimit);
+  const { winStart, winEnd, growMore, growDown, toLatest, growing, reveal: revealMsg, startRef: winStartRef } = useChatWindow(ref, messages.length, (character && character.id) + "|" + (room && room.id || ""), recentLimit);
   useLocateAt(locateAt, onLocated, messages, revealMsg, ref, archCount, winStartRef, true);
   const nb = useNewBelow(ref, (character && character.id) + "|" + (room && room.id || ""));
   const lastHRef = useRef(0), turnTopRef = useRef(null);   // 上一拍的内容高度、这一轮TA第一条从哪儿开始
@@ -13034,10 +13056,10 @@ function ChatThread({
     ref: ref,
     "data-wk": "body",
     // 翻到顶上那一小段就自动补下一批（她手指还在滑的时候就补好，不用等她撞到头）
-    onScroll: e => { if (e.target.scrollTop < 320) growMore(); },
+    onScroll: e => { const el = e.target; if (el.scrollTop < 320) growMore(); if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) growDown(); },
     style: { overflowX: "hidden", touchAction: "pan-y pinch-zoom" },
     className: "flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-1"
-  }, h(ChatJumpArrows, { scroller: ref, t, onTop: () => revealMsg(0) }), winStart > 0 && !recentLimit ? h("button", {
+  }, h(ChatJumpArrows, { scroller: ref, t, onTop: () => revealMsg(0), onBottom: toLatest }), winStart > 0 && !recentLimit ? h("button", {
     onClick: growMore, className: "w-full active:opacity-70",
     style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, padding: "8px 0", marginBottom: 2 }
   }, "↑ 上面还有 " + winStart + " 条 · 点开或往上翻") : null,
@@ -13051,7 +13073,7 @@ function ChatThread({
     // ⚠️窗口外的直接不画。**用 early-return，不用 slice**：i 是这条消息在
     //   messages 里的【原始下标】，撤回、多选、编辑、转发全靠它定位
     //   （selIds.map(i => messages[i])）。切一刀重新编号，错一位就是删错消息。
-    if (i < winStart) return [];
+    if (i < winStart || i > winEnd) return [];
     // 账本回流（CC/Stack-chan）的一行可能是逐字摘录的长段落：显示时按空行拆成多个气泡，数据不动
     if (m && m.ledgerImported && !m.recalled && !m.kind && typeof m.content === "string" && /\n\s*\n/.test(m.content)) {
       const parts = m.content.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
@@ -22046,7 +22068,7 @@ function GroupThread({
   const inited = useRef(false);
   const gs = settings || {};
   // 跟单聊共用那一份窗口（施工规则/one-public-mechanism.md）：群聊更容易攒到上千条
-  const { winStart, growMore, growing, reveal: revealMsg, startRef: winStartRef } = useChatWindow(ref, messages.length, group && group.id);
+  const { winStart, winEnd, growMore, growDown, toLatest, growing, reveal: revealMsg, startRef: winStartRef } = useChatWindow(ref, messages.length, group && group.id);
   useLocateAt(locateAt, onLocated, messages, revealMsg, ref, archCount, winStartRef, false);
   // 新消息跟不跟到底：跟单聊同一份 useNewBelow
   const nb = useNewBelow(ref, group && group.id);
@@ -22408,10 +22430,10 @@ function GroupThread({
   h("div", {
     ref: ref,
     style: { overflowX: "hidden", touchAction: "pan-y pinch-zoom" },
-    onScroll: e => { if (e.target.scrollTop < 320) growMore(); },
+    onScroll: e => { const el = e.target; if (el.scrollTop < 320) growMore(); if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) growDown(); },
     "data-wk": "body",
     className: "flex-1 overflow-y-auto px-4 py-4 space-y-2"
-  }, h(ChatJumpArrows, { scroller: ref, t, onTop: () => revealMsg(0) }), (openUnread > 0 && messages.length - openUnread >= 0) ? h("div", { style: { position: "sticky", top: 0, zIndex: 6, height: 0, display: "flex", justifyContent: "flex-end" } },
+  }, h(ChatJumpArrows, { scroller: ref, t, onTop: () => revealMsg(0), onBottom: toLatest }), (openUnread > 0 && messages.length - openUnread >= 0) ? h("div", { style: { position: "sticky", top: 0, zIndex: 6, height: 0, display: "flex", justifyContent: "flex-end" } },
     h("button", { "data-wk": "gunreadjump", onClick: () => {
         const idx = gFirstUnreadIdx(messages, openUnread);
         stopPin(ref.current);
@@ -22449,7 +22471,7 @@ function GroupThread({
   }), messages.map((m, i) => {
     // ⚠️窗口外的不画。**early-return，不切片**：i 是原始下标，撤回/多选/删除
     //   全靠它定位（onDeleteMessages([i])），重新编号错一位就是删错消息。
-    if (i < winStart) return null;
+    if (i < winStart || i > winEnd) return null;
     // 系统提示这一族全走 SysNote（v63.49）：和单聊、线下同一个长相，右上角都能 ✕ 掉
     if (m.kind === "ooc") return h(SysNote, { key: i, label: m.role === "user" ? "OOC · 我问" : "OOC · 回", text: m.content, copyable: m.role !== "user",
       onClose: onDeleteMessages ? function () { onDeleteMessages([i]); } : null });

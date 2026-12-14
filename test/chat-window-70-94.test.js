@@ -21,8 +21,8 @@ test("她定的是 200", () => {
 //   （selIds.map(i => messages[i]) / onDeleteMessages([i])）。
 //   窗口外的必须 early-return，不许 slice 之后重新编号——错一位就是删错。
 test("窗口外的用 early-return 跳过，绝不许切片重新编号", () => {
-  assert.match(ONE, /if \(i < winStart\) return \[\];/, "单聊");
-  assert.match(GRP, /if \(i < winStart\) return null;/, "群聊");
+  assert.match(ONE, /if \(i < winStart \|\| i > winEnd\) return \[\];/, "单聊");   // 2026-12-14 跳着看时也只画那一截（winEnd）
+  assert.match(GRP, /if \(i < winStart \|\| i > winEnd\) return null;/, "群聊");
   assert.match(ONE, /messages\.flatMap\(\(m, i\) => \{/, "单聊改成切片了——下标会错位");
   assert.match(GRP, /messages\.map\(\(m, i\) => \{/, "群聊改成切片了");
   assert.ok(!/messages\.slice\([^)]*\)\.(map|flatMap)\(\(m, i\)/.test(comp), "有人把 messages 切了再编号");
@@ -33,7 +33,7 @@ test("窗口外的用 early-return 跳过，绝不许切片重新编号", () => 
 
 test("往上翻要能一路翻回第一条，而且看得见还剩多少", () => {
   [["单聊", ONE], ["群聊", GRP]].forEach(([zh, seg]) => {
-    assert.match(seg, /onScroll: e => \{ if \(e\.target\.scrollTop < 320\) growMore\(\); \}/, zh + " 翻到顶不会自动补");
+    assert.match(seg, /onScroll: e => \{ const el = e\.target; if \(el\.scrollTop < 320\) growMore\(\); if \(el\.scrollHeight - el\.scrollTop - el\.clientHeight < 320\) growDown\(\); \}/, zh + " 翻到顶不会自动补");
     assert.match(seg, /"↑ 上面还有 " \+ winStart \+ " 条 · 点开或往上翻"/, zh + " 没告诉她上面还有多少");
     assert.match(seg, /winStart > 0(?: && !recentLimit)? \? h\("button", \{\n\s*onClick: growMore/, zh + " 那颗按钮点不动");
   });
@@ -61,7 +61,7 @@ test("她正在往上翻的时候，来了新消息也别把她甩回最新的",
 });
 
 test("换个人／换个群，窗口收回去", () => {
-  assert.match(HOOK, /useEffect\(\(\) => \{ setWinN\(CHAT_WINDOW\); \}, \[resetKey\]\);/);
+  assert.match(HOOK, /useEffect\(\(\) => \{ setWinN\(CHAT_WINDOW\); setEndN\(null\); \}, \[resetKey\]\);/);
   assert.match(ONE, /useChatWindow\(ref, messages\.length, \(character && character\.id\) \+ "\|" \+ \(room && room\.id \|\| ""\)(?:, recentLimit)?\)/);
   assert.match(GRP, /useChatWindow\(ref, messages\.length, group && group\.id\)/);
 });
