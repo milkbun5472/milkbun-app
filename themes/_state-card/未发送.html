@@ -1,0 +1,21 @@
+<!-- 未发送：栏 草稿（几条用｜隔开）｜最后发出去的 -->
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,"PingFang SC",sans-serif;background:transparent}
+.w{background:#F2F2F7;border-radius:20px;overflow:hidden}
+.hd{background:#fff;padding:12px 16px;text-align:center;font-size:15px;font-weight:600;border-bottom:1px solid #E5E5EA}
+.hd small{display:block;font-size:11px;color:#8E8E93;font-weight:400;margin-top:2px}
+.c{padding:14px 12px;display:flex;flex-direction:column;gap:10px}
+.d{align-self:flex-end;max-width:82%;position:relative}
+.b{background:#fff;color:#8E8E93;border:1.5px dashed #C7C7CC;border-radius:18px 18px 4px 18px;padding:8px 12px;font-size:14.5px;line-height:1.45}
+.d.gone .b{text-decoration:line-through;opacity:.55}
+.s{font-size:10.5px;color:#C7C7CC;text-align:right;margin-top:3px}
+.sent{align-self:flex-end;max-width:82%;background:#0A84FF;color:#fff;border-radius:18px 18px 4px 18px;padding:8px 12px;font-size:14.5px;line-height:1.45}
+.ok{font-size:10.5px;color:#8E8E93;text-align:right}
+.in{margin:0 12px 12px;background:#fff;border-radius:18px;padding:8px 14px;font-size:14px;color:#3A3A3C;border:1px solid #E5E5EA}
+.in span{animation:k 1s steps(1) infinite;color:#0A84FF}@keyframes k{50%{opacity:0}}
+</style>
+<div class="w"><div class="hd">{{名字}}<small>写了又删的 · {{心情}}</small></div><div class="c" id="C"></div>
+<div class="in" id="I"><span>|</span></div></div>
+<script>(function(){var n=(window.STATE||{}).now||{},C=document.getElementById('C');
+var ds=String(n['草稿']||'').split(/[｜|\n]/).map(function(s){return s.trim()}).filter(Boolean);
+ds.forEach(function(s,k){var d=document.createElement('div');d.className='d'+(k<ds.length-1?' gone':'');d.innerHTML='<div class="b"></div><div class="s">'+(k<ds.length-1?'已删除':'还在输入框里')+'</div>';d.firstChild.textContent=s;C.appendChild(d)});
+if(n['最后发出去的']){var s=document.createElement('div');s.className='sent';s.textContent=n['最后发出去的'];C.appendChild(s);var o=document.createElement('div');o.className='ok';o.textContent='最后只发了这句';C.appendChild(o)}})();</script>
