@@ -104,7 +104,7 @@ test("自动抽取：抽的是这间房自己的聊天，开关只定落点；�
   assert.ok(!/open: /.test(roomSide), "房里的约定接进了开环——到点TA会从主聊天来找她，等于漏出门");
   assert.match(app, /if \(room && !room\.main\) setTimeout\(\(\) => maybeAutoExtractRoom\(/);
   // 侧房不再去抽主聊天那一份
-  assert.match(app, /if \(!room \|\| room\.main\) \{\n\s*setTimeout\(\(\) => maybeSummarize\(charId\), 100\);\n\s*setTimeout\(\(\) => maybeAutoExtract\(charId\), 300\);/);
+  assert.match(app, /if \(!room \|\| room\.main\) \{\n\s*setTimeout\(\(\) => maybeSummarize\(charId\), 100\);\n[^\n]*\n\s*if \(!\(opts && opts\.rerollAvoid\)\) setTimeout\(\(\) => maybeAutoExtract\(charId\), 300\);/);
   assert.match(app, /await maybeAutoExtractRoom\(char, room, \(sess\.msgs \|\| \[\]\)/);
 });
 

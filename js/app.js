@@ -10323,7 +10323,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         directorNoteToast(_dn.left);
       }
       setTimeout(() => maybeSummarizeOffline(scopeKey), 120); // 侧房函数内硬隔离，不进入主记忆
-      setTimeout(() => maybeAutoExtractOffline(scopeKey), 200);
+      if (!(workSess && workSess.rerollAvoid)) setTimeout(() => maybeAutoExtractOffline(scopeKey), 200);   // 重 roll 不算一轮
     } catch (e) {
       if (!_abort.signal.aborted) toast("生成失败：" + (e.message || "重试"));
     } finally {
@@ -11289,7 +11289,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _gCharBeats = (beats || []).filter(b => b && (b.senderId || b.kind === "novel")).length;
       if (_gCharBeats && !(offlineGroup && offlineGroup.id === group.id) && viewRef.current.charId !== group.id) bumpUnread(group.id, _gCharBeats);
       setTimeout(() => maybeSummarizeGroupOffline(group.id), 120); // 群线下防失忆：攒够就滚动总结
-      setTimeout(() => maybeAutoExtractGroupOffline(group.id), 240); // 群线下多发言人离散抽取（各点按 who 归属）
+      if (!(effectiveSess && effectiveSess.rerollAvoid)) setTimeout(() => maybeAutoExtractGroupOffline(group.id), 240); // 群线下多发言人离散抽取（各点按 who 归属）；重 roll 不算一轮
     } catch (e) {
       if (!_abort.signal.aborted) toast("生成失败：" + (e.message || "重试"));
     } finally {
@@ -16642,7 +16642,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   抽的是【这间房自己的聊天】，落点由那个开关定（主线记忆库 / 这间房名下）。
       if (!room || room.main) {
         setTimeout(() => maybeSummarize(charId), 100);
-        setTimeout(() => maybeAutoExtract(charId), 300);
+        // 重 roll 不算一轮（她 2026-12-14「本来就不应该算吧」）：重来那一下不推抽取的计数
+        if (!(opts && opts.rerollAvoid)) setTimeout(() => maybeAutoExtract(charId), 300);
       }
       // ⚠️房里那份浓缩【不看 memoryCandidate】：它只存在这间房里、只喂这间房，
       //   不进长期记忆、不进记忆库、不出门，所以「不带出门」一个字都没破。
@@ -18909,7 +18910,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       laneAbortEnd("g:" + groupId, _abort);
       if (!autoCancelled()) {
         maybeSummarizeGroup(groupId);
-        setTimeout(() => { if (!autoCancelled()) maybeAutoExtractGroup(groupId); }, 260);
+        if (!rgOpts.rerollAvoid) setTimeout(() => { if (!autoCancelled()) maybeAutoExtractGroup(groupId); }, 260);   // 重 roll 不算一轮
       }
     }
   };
