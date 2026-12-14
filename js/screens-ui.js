@@ -12464,7 +12464,55 @@ const slipSkin = t => ({
   boxShadow: "0 3px 10px rgba(0,0,0,.10)"
 });
 // ---- 我的钱包（聊天软件「我」下面）----
-function MyWallet({ asks, balance, log, cards, characters, groups, onBack, onSetBalance, onAddEntry, onOpenCard, view, onView, myCards, onOpenMyKin, myCur, myCurKey, myCurOwn, onSetMyCur, onTrace, recur, onSaveRecur, onDelLog, pockets, pocket, onPocket }) {
+// 信用卡（群友 2026-12-14「想搞信用卡」）：开卡、额度、账单、还款、利息、让 TA 知道。账都在 app.js 那头算，这里只摆和点
+function CreditCardBox({ credit, overdue, onPatch, onRepay, mainBalance }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false), [pay, setPay] = useState(""), [lim, setLim] = useState("");
+  const c = credit || {}, m = v => "¥" + (Math.round((Number(v) || 0) * 100) / 100);
+  const unpaid = (c.bills || []).filter(b => b && b.amount - (b.paid || 0) > 0.005);
+  const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const chip = (on, label, fn, wk) => h("button", { "data-wk": wk, "data-on": on ? "1" : "0", onClick: fn, className: "active:opacity-70",
+    style: { minHeight: 34, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: fs(12.5) } }, label);
+  const box = { margin: "0 20px 14px", padding: "12px 14px", borderRadius: 12, background: t.bg2, border: "1px solid " + (overdue ? t.accent : t.line) };
+  if (!c.on) return h("div", { "data-wk": "creditcard", "data-on": "0", style: box },
+    h("div", { className: "flex items-center justify-between" },
+      h("span", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink } }, "信用卡"),
+      h("button", { "data-wk": "creditopen", onClick: () => onPatch({ on: true }), className: "active:opacity-70", style: { minHeight: 34, padding: "0 14px", borderRadius: 999, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fs(12.5) } }, "开通")),
+    h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 6, lineHeight: 1.6 } }, "开了以后，余额不够时差的那截自动刷卡；每月账单日出账，10 天内还清。"));
+  const avail = overdue ? 0 : Math.max(0, c.limit - c.used);
+  return h("div", { "data-wk": "creditcard", "data-on": "1", "data-overdue": overdue ? "1" : "0", style: box },
+    h("div", { className: "flex items-center justify-between" },
+      h("span", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: t.ink } }, "信用卡" + (overdue ? " · 逾期，已冻结" : "")),
+      h("button", { "data-wk": "creditset", onClick: () => setOpen(!open), style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, open ? "收起" : "设置")),
+    h("div", { className: "flex", style: { gap: 16, marginTop: 8, fontFamily: F_BODY, fontSize: fs(12), color: t.sub } },
+      h("span", null, "欠着 ", h("b", { style: { color: overdue ? t.accent : t.ink } }, m(c.used))),
+      h("span", null, "还能刷 " + m(avail)),
+      h("span", null, "额度 " + m(c.limit))),
+    (c.cycle || 0) > 0.005 ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 4 } }, "这一期还没出账 " + m(c.cycle) + "，每月 " + (c.billDay || 1) + " 号出账") : null,
+    unpaid.length ? h("div", { "data-wk": "creditbills", style: { marginTop: 8 } }, unpaid.map(b => { const d = new Date(b.due), late = Date.now() > b.due;
+      return h("div", { key: b.id, className: "flex justify-between", style: { fontFamily: F_BODY, fontSize: fs(12), color: late ? t.accent : t.sub, padding: "3px 0" } },
+        h("span", null, (new Date(b.ts).getMonth() + 1) + " 月账单" + (late ? " · 逾期" : " · " + (d.getMonth() + 1) + "/" + d.getDate() + " 前还")), h("span", null, "还差 " + m(b.amount - (b.paid || 0)))); })) : null,
+    c.used > 0.005 ? h("div", { className: "flex items-center", style: { gap: 6, marginTop: 10 } },
+      h("input", { "data-wk": "creditpayinput", value: pay, onChange: e => setPay(e.target.value), type: "number", inputMode: "decimal", placeholder: "还多少（钱包里有 " + m(mainBalance) + "）",
+        style: { flex: 1, minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fs(13) } }),
+      h("button", { "data-wk": "creditpay", onClick: () => { onRepay(pay ? Number(pay) : c.used); setPay(""); }, className: "active:opacity-70 shrink-0", style: { minHeight: 36, padding: "0 14px", borderRadius: 8, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fs(13) } }, pay ? "还款" : "全部还清")) : null,
+    open ? h("div", { "data-wk": "creditsettings", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + t.line, display: "flex", flexDirection: "column", gap: 10 } },
+      h("div", { className: "flex items-center", style: { gap: 6 } },
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, whiteSpace: "nowrap" } }, "额度"),
+        h("input", { "data-wk": "creditlimit", value: lim, onChange: e => setLim(e.target.value), type: "number", inputMode: "numeric", placeholder: String(c.limit),
+          style: { flex: 1, minWidth: 0, padding: "6px 10px", borderRadius: 8, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fs(13) } }),
+        h("button", { onClick: () => { if (lim) { onPatch({ limit: Number(lim) }); setLim(""); } }, style: { minHeight: 32, padding: "0 12px", borderRadius: 8, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: fs(12.5) } }, "改")),
+      h("div", { className: "flex items-center", style: { gap: 6 } },
+        h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, whiteSpace: "nowrap" } }, "账单日"),
+        h("select", { "data-wk": "creditbillday", value: c.billDay || 1, onChange: e => onPatch({ billDay: Number(e.target.value) }), style: { padding: "6px", borderRadius: 8, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: fs(13) } },
+          Array.from({ length: 28 }, (_, i) => h("option", { key: i, value: i + 1 }, "每月 " + (i + 1) + " 号")))),
+      h("div", { className: "flex flex-wrap", style: { gap: 6 } },
+        chip(!!c.interest, c.interest ? "逾期计息：开" : "逾期计息：关", () => onPatch({ interest: !c.interest }), "creditinterest"),
+        chip(!!c.taKnows, c.taKnows ? "让 TA 知道：开" : "让 TA 知道：关", () => onPatch({ taKnows: !c.taKnows }), "creditta"),
+        chip(false, "关掉这张卡", () => onPatch({ on: false }), "creditclose")),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, lineHeight: 1.6 } }, "逾期计息：过了还款日没还的那截每天加 0.05%。让 TA 知道：聊天时 TA 知道你欠着多少、有没有逾期。")) : null);
+}
+function MyWallet({ credit, creditOverdue, onCreditPatch, onCreditRepay, mainBalance, asks, balance, log, cards, characters, groups, onBack, onSetBalance, onAddEntry, onOpenCard, view, onView, myCards, onOpenMyKin, myCur, myCurKey, myCurOwn, onSetMyCur, onTrace, recur, onSaveRecur, onDelLog, pockets, pocket, onPocket }) {
   const CK = myCurKey || "__me__";   // 正在看的这张面具用哪个币种（没单独设就是主面具那个）
   const t = useTheme();
   // ⚠️这个 view 原来是组件自己的 useState：从【亲属卡汇总】点进某张卡的账单页时
@@ -12648,6 +12696,7 @@ function MyWallet({ asks, balance, log, cards, characters, groups, onBack, onSet
           h("input", { "data-wk": "input", value: entry.amt, onChange: e => setEntry(Object.assign({}, entry, { amt: e.target.value })), placeholder: "多少", type: "number", inputMode: "decimal", className: "flex-1 min-w-0 outline-none px-3 py-2 rounded-lg", style: { fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, background: t.bg, border: "1px solid " + t.line } }),
           h("button", { "data-wk": "block", onClick: saveEntry, className: "px-4 py-2 active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", background: t.ink, color: t.bg2, borderRadius: 8 } }, "记下"),
           h("button", { onClick: () => setEntry(null), className: "px-3 py-2 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "取消"))),
+      credit && onCreditPatch ? h(CreditCardBox, { credit, overdue: creditOverdue, onPatch: onCreditPatch, onRepay: onCreditRepay, mainBalance }) : null,
       // 固定进出：工资、零花钱、房租、会员费……每条自己起名、定多少、多久一次；到日子本地自己记一笔，不花调用
       onSaveRecur ? h("div", { "data-wk": "walletrecur", className: "px-5", style: { marginBottom: 14 } },
         rcEdit ? (function () {

@@ -850,7 +850,7 @@
     // 充电：真金白银，从她钱包出、进TA钱包；TA会记得有人充过（用大号充的知道是她）
     const charge = (v, amt) => {
       const c = charOf(v.charId); if (!c || !props.pay) return;
-      if (typeof props.wallet === "number" && props.wallet < amt) { toast("钱包余额不够"); return; }
+      if (typeof props.wallet === "number" && props.wallet + (typeof window.__creditAvail === "function" ? window.__creditAvail() : 0) < amt) { toast("钱包余额不够"); return; }
       props.pay(-amt, "片刻充电 · " + v.author);
       // 平台抽成（她 2026-10-08：「b站我打赏他只能收到75%」）
       if (props.charPay) props.charPay(c.id, Math.floor(amt * (1 - CHARGE_CUT)), "片刻收到充电（平台抽走 " + Math.round(CHARGE_CUT * 100) + "%）");

@@ -97,8 +97,12 @@
       players: st.players.map(p => ({ key: p.key, name: p.name, n: p.hand.length })), log: logOf(st) }),
     privOf: (st, i) => ({ hand: st.players[i].hand.slice(), drawnUid: st.turn === i ? st.drawnUid || null : null }),
     turn: v => v.turn,
-    act(st, i, mv) { const a = { kind: cut(mv.kind, 10), uid: cut(mv.uid, 12), color: cut(mv.color, 1), say: cut(mv.say, 100) }; a.uno = st.players[i].hand.length === 2; CD().uno.C.act(st, a, Math.random); },
-    npc: (st, i, inv, slip) => CD().uno.local(st, Math.random, slip == null ? npcSlip(st, inv) : slip),
+    act(st, i, mv) { const a = { kind: cut(mv.kind, 10), uid: cut(mv.uid, 12), color: cut(mv.color, 1), say: cut(mv.say, 100) };
+      // 喊没喊 UNO 照这一手自己带的（她 2026-12-14「联机为啥不弄」）：原来一律当喊过，谁都不罚。真人是出牌前点「UNO」；
+      //   角色、NPC 由手机替着出，照水平偶尔忘喊（跟它们出错牌同一个 slip）
+      a.uno = mv.uno === true; CD().uno.C.act(st, a, Math.random); },
+    npc: (st, i, inv, slip) => { const s0 = slip == null ? npcSlip(st, inv) : slip, mv = CD().uno.local(st, Math.random, s0);
+      return mv && mv.uno && Math.random() < Math.max(.08, s0) ? Object.assign({}, mv, { uno: false }) : mv; },
     local(v, i, pv) {
       return { status: "playing", turn: v.turn, direction: v.direction, color: v.color, pendingDraw: v.pendingDraw, drawnUid: pv.drawnUid || null, w4: v.w4, rules: v.rules,
         discard: v.top ? [v.top] : [], deck: [], log: [], players: v.players.map((p, j) => ({ key: p.key, name: p.name, hand: j === i ? pv.hand : placeholders(p.n) })) };
@@ -600,9 +604,10 @@
   function UnoTable({ inv, view, priv, me, onMove }) {
     const t = useTheme(), U = CD().uno.C, m = useMine(inv, view, me, v => v.turn);
     const [pick, setPick] = useState(null); useEffect(() => setPick(null), [view.log.length]);
+    const [uno, setUno] = useState(false); useEffect(() => setUno(false), [view.log.length]);
     const hand = (priv && priv.hand) || [], st = { discard: view.top ? [view.top] : [], color: view.color, pendingDraw: view.pendingDraw, rules: view.rules };
     const ok = c => m.myTurn && U.playable(c, st, hand) && (!priv.drawnUid || c.uid === priv.drawnUid);
-    const play = (c, color) => onMove(m.ti, { kind: "play", uid: c.uid, color });
+    const play = (c, color) => onMove(m.ti, { kind: "play", uid: c.uid, color, uno });
     return wrap("uno", [
       h(Seats, { key: "s", t, inv, view, ti: m.ti, subOf: p => p.n + " 张", cardsOf: p => p.n }),
       h("div", { key: "c", className: "flex items-center justify-center", style: { gap: 10 } }, view.top ? h(UnoChip, { c: view.top, hand: false }) : null,
@@ -612,7 +617,9 @@
       pick ? h("div", { key: "w", className: "flex justify-center", style: { gap: 6 } }, ["R", "Y", "G", "B"].map(col => h("button", { key: col, "data-wk": "nrunocolor", onClick: () => play(hand.find(c => c.uid === pick), col), style: Object.assign(small(t, false), { background: UNO_BG[col], color: "#fff", border: 0 }) }, U.LABEL[col]))) : null,
       m.myTurn ? h("div", { key: "a", "data-wk": "nrcardact", className: "flex flex-wrap justify-center", style: { gap: 6 } },
         view.pendingDraw ? h("button", { onClick: () => onMove(m.ti, { kind: "draw" }), style: small(t, true) }, "摸 " + view.pendingDraw + " 张") : priv && priv.drawnUid ? h("button", { onClick: () => onMove(m.ti, { kind: "pass" }), style: small(t, false) }, "不出") : h("button", { onClick: () => onMove(m.ti, { kind: "draw" }), style: small(t, false) }, "摸一张"),
-        view.pendingDraw && view.w4 ? h("button", { onClick: () => onMove(m.ti, { kind: "challenge" }), style: small(t, false) }, "质疑 +4") : null) : null,
+        view.pendingDraw && view.w4 ? h("button", { onClick: () => onMove(m.ti, { kind: "challenge" }), style: small(t, false) }, "质疑 +4") : null,
+        // 出完只剩一张要先点它再出牌，忘了就罚摸 2 张（跟单机同一条规矩）
+        h("button", { "data-wk": "nrunoshout", "data-on": uno ? "1" : "0", onClick: () => setUno(!uno), style: small(t, uno) }, uno ? "UNO！（已喊）" : "喊 UNO")) : null,
       h(Log, { key: "l", t, log: view.log })]);
   }
   const seatOf = k => { const m = /^s(\d+)$/.exec(String(k || "")); return m ? +m[1] : -1; };

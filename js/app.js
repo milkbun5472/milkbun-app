@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.283";
+const APP_VERSION = "v91.289";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -1023,7 +1023,14 @@ function App() {
   const [walletPocket, setWalletPocket] = useState("");   // 钱包页正在看哪张面具的钱（""＝主面具）
   const [maskWallets, setMaskWallets] = useState({});   // 副面具各自的钱（见 changeWallet 上面那段）
   const maskWalletsRef = useRef(maskWallets); maskWalletsRef.current = maskWallets;
-  const walletRef = useRef(200); walletRef.current = wallet;   // 刷她亲属卡时要读最新余额（回调里不读渲染期那份）
+  const walletRef = useRef(200); walletRef.current = wallet;
+  // 信用卡（群友 2026-12-14「想搞信用卡」，她「可以做到 4」）：x_credit = { on, limit, used, cycle, billDay, interest, taKnows, bills:[{id,ts,amount,paid,due,intTs}], lastBill }
+  //   used＝一共欠着多少（出了账没还的＋这一期还没出账的 cycle）。余额不够时差的那截自动刷卡；每月账单日把这一期出成一张账单，出账后 10 天内要还，
+  //   过了还款日还没还清＝逾期：卡冻住刷不了，开着利息就每天按没还的那截加 0.05%。全是本地算，不花调用
+  const CREDIT_DEF = { on: false, limit: 5000, used: 0, cycle: 0, billDay: 1, interest: false, taKnows: false, bills: [], lastBill: 0 };
+  const [credit, setCreditState] = useState(CREDIT_DEF);
+  const creditRef = useRef(credit); creditRef.current = credit;
+  const saveCredit = c => { creditRef.current = c; setCreditState(c); saveJSON("x_credit", c); };   // 刷她亲属卡时要读最新余额（回调里不读渲染期那份）
   // ============================================================
   // 外卖 Takeout —— 按饭点刷店 / 一次只在一家店里凑一单 / 骑手按分钟送
   // ============================================================
@@ -1084,7 +1091,7 @@ function App() {
     const total = item.price;
     const byMode = {
       buy: () => {
-        if (balanceOf(payMask) < total) { toast("余额不足"); return false; }
+        if (spendableOf(payMask) < total) { toast("余额不足"); return false; }
         changeWallet(-total, "外卖 " + item.name.slice(0, 18), "shop", { where: "外卖", mask: payMask });
         addOrder({ ...item, mask: payMask });
         toast("下单成功，骑手接单了");
@@ -1107,7 +1114,7 @@ function App() {
       forchar: () => {
         const char = target && target.type === "char" ? characters.find(c => c.id === target.id) : null;
         if (!char) { toast("请选择给谁点"); return false; }
-        if (balanceOf(maskKeyOf(char.id)) < total) { toast("余额不足"); return false; }
+        if (spendableOf(maskKeyOf(char.id)) < total) { toast("余额不足"); return false; }
         changeWallet(-total, "给 " + (char.remark || char.name) + " 点外卖 " + item.takeout.shop, "shop", { where: "外卖", charId: char.id });
         const now = Date.now();
         const _arr = item.arriveTs || (now + deliverMsForCat("food", item.name));
@@ -2493,6 +2500,7 @@ function App() {
     }
     setCouples(cps);
     setWallet(loadJSON("x_wallet", 200));
+    { const cr = loadJSON("x_credit", null); if (cr && typeof cr === "object") { const c0 = Object.assign({}, CREDIT_DEF, cr); creditRef.current = c0; setCreditState(c0); } }
     { const mw = loadJSON("x_maskWallets", {}); setMaskWallets(mw && typeof mw === "object" ? mw : {}); }
     setWalletLog(loadJSON("x_walletLog", []));
     { const rl = recurFromOld(); myRecurRef.current = rl; setMyRecurState(rl); if (!Array.isArray(loadJSON("x_myRecur", null)) && rl.length) saveJSON("x_myRecur", rl); }
@@ -13281,7 +13289,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const amt = AskSlip.amountOf(card.amount), mine = card.role === "user", what = String(card.what || "").slice(0, 20);
     // 这笔从她钱包出的（她递的准了／TA递的她说我出）：先看够不够
     const herPays = amt && ((mine && status === "approved") || (!mine && status === "paid"));
-    if (herPays && balanceOf(maskKeyOf(charId)) < amt) { toast("钱包里的钱不够这一笔"); return false; }
+    if (herPays && spendableOf(maskKeyOf(charId)) < amt) { toast("钱包里的钱不够这一笔"); return false; }
     if (herPays) changeWallet(-amt, mine ? "请示批准 · " + what : "替 " + char.name + " 出了「" + what + "」", "ask", { where: "单聊", charId });
     else if (amt && status !== "rejected") adjustCharBalance(charId, -amt, mine ? "替你出了「" + what + "」" : "请示批准 · " + what, "ask");
     const done = { ...card, status, judge: judge || "", note: String(note || "").trim().slice(0, 60), ...(status === "approved" && String(cond || "").trim() ? { cond: String(cond).trim().slice(0, 40) } : {}) };
@@ -14572,6 +14580,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // ⚠️从被删的旧基线里救回来的（v2 迁移没跟过来）：协议里只有 gift 的字段形状，
       //   「这笔钱会真的从你钱包里扣掉」这半句一直没发出去，TA自然会乱送。
       // takeout 单独一条、以「takeout：」起头——旁观房按冒号前那个字段名把整条摘掉。
+      // 她的信用卡欠着多少（开关「让 TA 知道」开着才说）：只给事实，怎么想、管不管照这个人
+      { const _cr = creditRef.current; if (_cr && _cr.on && _cr.taKnows && _cr.used > 0.005) {
+        const _od = (_cr.bills || []).filter(b => b && b.amount - (b.paid || 0) > 0.005 && Date.now() > b.due);
+        capState.push("【你知道的事】" + uName + " 的信用卡现在一共欠着 " + Math.round(_cr.used) + " 元（额度 " + Math.round(_cr.limit) + "）"
+          + (_od.length ? "，有 " + _od.length + " 期过了还款日还没还清，卡已经被冻住了。" : "。")); } }
       capState.push("takeout：你给 " + uName + " 点外卖时填它（不填 gift）。shop 是你下单的那家店——外卖是送到 " + uName + " 那儿的，店就开在 " + uName + " 此刻在的地方附近（看【" + uName + " 当前位置】那一条），不是你自己住的城市；items 列你点的每一样；"
         + "它由骑手十几分钟送到，没有盒子可拆。它和 gift 怎么分只看一句：**现在送过去、Ta 当下就吃掉喝掉的，填 takeout；会留在 Ta 身边的东西，填 gift。**"
         + "同一样吃的两边都说得通时，看你这句话是在说「现在给你叫一份」，还是「寄一份给你」。");
@@ -19155,7 +19168,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     let unpaid = false;
     if (tl.status === "approved" && amt && !groupClosed(groupId)) {
       if (poll.role === "user") {
-        if (balanceOf(walletMaskFor({ groupId })) < amt) { unpaid = true; toast("钱包里的钱不够这一笔，请示准了但没扣"); }
+        if (spendableOf(walletMaskFor({ groupId })) < amt) { unpaid = true; toast("钱包里的钱不够这一笔，请示准了但没扣"); }
         else changeWallet(-amt, "请示批准 · " + what, "ask", { where: "群聊", groupId });
       } else if (poll.senderId) adjustCharBalance(poll.senderId, -amt, "请示批准 · " + what, "ask");
     }
@@ -19299,7 +19312,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const kin = !closed && kinId && kinId !== toId ? kinId : null;
     if (kin) { if (!kinCharge(kin, a, "在群里发红包", "redpacket")) return; }
     else if (!closed) {
-      if (balanceOf(maskKeyOf("g:" + groupId)) < a) { toast("余额不足"); return; }
+      if (spendableOf(maskKeyOf("g:" + groupId)) < a) { toast("余额不足"); return; }
       changeWallet(-a, "发红包", "redpacket", { where: "群聊", groupId: groupId });
     }
     const splits = splitRedPacket(a, to ? 1 : count);
@@ -25220,10 +25233,26 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const pocketOf = mask => { const m = String(mask || ""); return m && (masksRef.current || []).some(x => x && x.id === m && x.id !== maskPrimary) ? m : ""; };
   const walletMaskFor = ref => walletMaskOf({ mask: ref && ref.mask != null ? ref.mask : undefined, ref: ref && typeof ref === "object" ? ref : null });
   const balanceOf = mask => { const k = pocketOf(mask); return k ? (Number((maskWalletsRef.current || {})[k]) || 0) : (walletRef.current != null ? Number(walletRef.current) || 0 : wallet); };
+  const creditOverdue = c => !!(c && (c.bills || []).some(b => b && (b.paid || 0) < b.amount - 0.005 && Date.now() > b.due));
+  const creditAvail = () => { const c = creditRef.current; return c && c.on && !creditOverdue(c) ? Math.max(0, Math.round((c.limit - c.used) * 100) / 100) : 0; };
+  // 花钱前看够不够：余额＋信用卡还能刷的那截（各处「余额不足」的判断都问这一份）
+  const spendableOf = mask => balanceOf(mask) + creditAvail();
+  if (typeof window !== "undefined") window.__creditAvail = creditAvail;   // 转账、红包框判断够不够时也算上
   const changeWallet = (delta, label, kind, ref) => {
-    const d = Math.round(Number(delta) * 100) / 100;
+    let d = Math.round(Number(delta) * 100) / 100;
     if (!d) return;
     const mask = walletMaskFor(ref), pocket = pocketOf(mask);
+    // 余额不够的那截刷信用卡：手动改余额、记一笔、还卡这几种不刷
+    if (d < 0 && !/^(manual|entry|credit_repay)$/.test(String(kind || ""))) {
+      const have = balanceOf(mask), short = Math.round(Math.min(Math.max(0, -(have + d)), creditAvail()) * 100) / 100;
+      if (short > 0) {
+        const c = creditRef.current;
+        saveCredit(Object.assign({}, c, { used: Math.round((c.used + short) * 100) / 100, cycle: Math.round(((c.cycle || 0) + short) * 100) / 100 }));
+        d = Math.round((d + short) * 100) / 100;
+        label = (label || "支出") + "（信用卡刷了 " + short + "）";
+        if (!d) { setWalletLog(log => { const nl = [{ id: "wl_" + Date.now() + "_" + Math.floor(Math.random() * 1000), ts: Date.now(), delta: -short, after: have, label, kind: kind || "misc", credit: short, mask: pocket || "", ref: ref && typeof ref === "object" ? Object.assign({}, ref) : undefined }, ...log].slice(0, WALLET_LOG_KEEP); saveJSON("x_walletLog", nl); return nl; }); return; }
+      }
+    }
     const writeLog = n => setWalletLog(log => {
         const entry = { id: "wl_" + Date.now() + "_" + Math.floor(Math.random() * 1000), ts: Date.now(), delta: d, after: n, label: label || (d > 0 ? "进账" : "支出"), kind: kind || "misc", ref: ref && typeof ref === "object" ? Object.assign({ ts: Date.now() }, ref) : null };
         // 这一笔算哪张面具：调用方给了 ref.mask 就照它；没给就按写着的那人／那个群认的那张，都没有算主面具
@@ -25317,6 +25346,58 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const iv = setInterval(payMyRecur, 10 * 60000);
     return () => { clearTimeout(t0); clearInterval(iv); };
   }, [loaded]);
+  // 信用卡出账、计息：开 App 时和每十分钟各看一次
+  const creditTick = () => {
+    const c = creditRef.current; if (!c || !c.on) return;
+    const now = Date.now(), d0 = new Date(now), bd0 = Math.min(28, Math.max(1, Number(c.billDay) || 1));
+    let bd = new Date(d0.getFullYear(), d0.getMonth(), bd0).getTime();
+    if (bd > now) bd = new Date(d0.getFullYear(), d0.getMonth() - 1, bd0).getTime();
+    const n = Object.assign({}, c, { bills: (c.bills || []).map(b => Object.assign({}, b)) });
+    let changed = false;
+    if ((c.lastBill || 0) < bd) {
+      if (c.lastBill && (c.cycle || 0) > 0.005) {
+        n.bills.push({ id: "cb_" + bd, ts: bd, amount: Math.round(c.cycle * 100) / 100, paid: 0, due: bd + 10 * 86400000 });
+        n.cycle = 0;
+        toast("信用卡出账了：这一期 ¥" + Math.round(c.cycle * 100) / 100 + "，10 天内还", 6000);
+      }
+      n.lastBill = bd; changed = true;
+    }
+    if (c.interest) n.bills.forEach(b => {
+      const owe = b.amount - (b.paid || 0); if (owe <= 0.005 || now <= b.due) return;
+      const from = b.intTs || b.due, days = Math.floor((now - from) / 86400000); if (days < 1) return;
+      const add = Math.round(owe * 0.0005 * days * 100) / 100;
+      b.intTs = from + days * 86400000;
+      if (add > 0) { b.amount = Math.round((b.amount + add) * 100) / 100; n.used = Math.round((n.used + add) * 100) / 100; }
+      changed = true;
+    });
+    if (changed) saveCredit(n);
+  };
+  useEffect(() => {
+    if (!loaded) return;
+    const t0 = setTimeout(creditTick, 5000);
+    const iv = setInterval(creditTick, 10 * 60000);
+    return () => { clearTimeout(t0); clearInterval(iv); };
+  }, [loaded]);
+  // 还信用卡：从主钱包里扣，先还最早那张账单，还多了的抵这一期没出账的
+  const creditRepay = amount => {
+    const c = creditRef.current; if (!c || !c.on) return;
+    const amt = Math.round(Math.min(Number(amount) || 0, c.used, balanceOf(null)) * 100) / 100;
+    if (!(amt > 0)) { toast(balanceOf(null) <= 0 ? "钱包里没钱还" : "没有要还的"); return; }
+    changeWallet(-amt, "还信用卡", "credit_repay", { where: "信用卡" });
+    let left = amt;
+    const bills = (c.bills || []).map(b => { const owe = b.amount - (b.paid || 0); if (left <= 0 || owe <= 0.005) return b; const x = Math.min(owe, left); left -= x; return Object.assign({}, b, { paid: Math.round(((b.paid || 0) + x) * 100) / 100 }); });
+    const cycle = Math.max(0, Math.round(((c.cycle || 0) - left) * 100) / 100);
+    saveCredit(Object.assign({}, c, { used: Math.max(0, Math.round((c.used - amt) * 100) / 100), cycle, bills: bills.filter(b => b.amount - (b.paid || 0) > 0.005 || Date.now() - b.ts < 90 * 86400000) }));
+    toast("还了 ¥" + amt);
+  };
+  const creditPatch = p => {
+    const c = creditRef.current;
+    if (p && p.on === false && c.used > 0.005) { toast("还清了才能关"); return; }
+    const n = Object.assign({}, c, p);
+    if (p && p.on && !c.on) n.lastBill = 0;   // 新开卡：从下一个账单日起出账
+    if (p && p.limit != null) n.limit = Math.max(100, Math.min(1000000, Math.round(Number(p.limit) || 0)));
+    saveCredit(n);
+  };
   // 手动改余额到指定值（记一条调整流水）
   const setWalletTo = (target, mask) => {
     const tv = Math.round(Number(target) * 100) / 100;
@@ -26197,7 +26278,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (a <= 0) return;
     // 刷别人给她的亲属卡转（不许刷收款人自己那张——拿他的钱转给他）
     const kin = extra && extra.kin && extra.kin !== charId ? extra.kin : null;
-    if (kin ? kinRemainOf(kin) < a : balanceOf(maskKeyOf(charId)) < a) {
+    if (kin ? kinRemainOf(kin) < a : spendableOf(maskKeyOf(charId)) < a) {
       toast(kin ? "亲属卡额度不足" : "余额不足");
       return;
     }
@@ -26291,7 +26372,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const a = Math.round(Number(amount) * 100) / 100;
     if (a <= 0) return;
     const kin = kinId && kinId !== memberId && !groupClosed(groupId) ? kinId : null;
-    if (!groupClosed(groupId) && (kin ? kinRemainOf(kin) < a : balanceOf(maskKeyOf("g:" + groupId)) < a)) {
+    if (!groupClosed(groupId) && (kin ? kinRemainOf(kin) < a : spendableOf(maskKeyOf("g:" + groupId)) < a)) {
       toast(kin ? "亲属卡额度不足" : "余额不足");
       return;
     }
@@ -32410,7 +32491,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!d || !jarOpen(cid)) return false;
     const j = jarOf(cid), c = characters.find(x => x.id === cid);
     if (d < 0 && j.balance + d < -0.001) { if (who === "me") toast("罐子里没这么多"); return false; }
-    if (d > 0 && who === "me" && balanceOf(maskKeyOf(cid)) < d) { toast("钱包里没这么多"); return false; }
+    if (d > 0 && who === "me" && spendableOf(maskKeyOf(cid)) < d) { toast("钱包里没这么多"); return false; }
     if (d > 0 && who === "char" && charBalanceOf(cid) < d) return false;
     const nm = (c && c.name) || "TA", n2 = String(note || "").trim().slice(0, 60);
     if (who === "me") changeWallet(-d, (d > 0 ? "存进和 " + nm + " 的存钱罐" : "从和 " + nm + " 的存钱罐取出") + (n2 ? " · " + n2 : ""), "jar", { where: "couple", charId: cid });
@@ -33671,7 +33752,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!fl || !ho || !(total > 0)) return;
     const label = "「" + trip.dest + "」机票酒店 · " + (fl.no || "去程") + (bk ? " + " + (bk.no || "回程") : "") + " + " + ho.name + " " + b.nights + " 晚";
     // who：me 我付／ta 他请客／aa 一人一半／kin 刷他给我的亲属卡
-    const myPay = amt => { const have = balanceOf(maskKeyOf(char.id)); if (have < amt) { toast("钱包余额不够，还差 ¥" + Math.ceil(amt - have)); return false; }
+    const myPay = amt => { const have = spendableOf(maskKeyOf(char.id)); if (have < amt) { toast("钱包余额不够，还差 ¥" + Math.ceil(amt - have)); return false; }
       changeWallet(-amt, label + (who === "aa" ? "（AA 我那一半）" : ""), "travel", { where: "旅行", charId: char.id, ts: Date.now() }); return true; };
     const noTaWallet = () => toast(characterText(char, "他的钱包还没开通，先去钱包里点开他"));
     if (who === "ta") { if (!walletSpend(char.id, total, label, "gift")) { noTaWallet(); return; } }
@@ -37569,7 +37650,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!items.length) { toast("请先选择商品"); return; }
     const total = Math.round(items.reduce((s, x) => s + (Number(x.price) || 0), 0) * 100) / 100;
     if (mode === "buy") {
-      if (balanceOf(payMask) < total) { toast("余额不足"); return; }
+      if (spendableOf(payMask) < total) { toast("余额不足"); return; }
       changeWallet(-total, "购物 " + items.map(x => x.name).join("、").slice(0, 18), "shop", { where: "购物", mask: payMask });
       items.forEach(it => addOrder({ name: it.name, price: it.price, cat: it.cat, kind: it.kind, takeout: it.takeout, ...(it.arriveTs ? { arriveTs: it.arriveTs } : {}), mask: payMask }));
       takeFromCart(uids, pick);
@@ -37584,7 +37665,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const inGroup = target && target.type === "group";
       const toId = target && (inGroup ? target.toId : target.type === "char" ? target.id : null);
       if (!toId) { toast(inGroup ? "请选择送给群里的谁" : "请选择送礼对象"); return; }
-      if (balanceOf(walletMaskFor(inGroup ? { groupId: target.id } : { charId: toId })) < total) { toast("余额不足"); return; }
+      if (spendableOf(walletMaskFor(inGroup ? { groupId: target.id } : { charId: toId })) < total) { toast("余额不足"); return; }
       changeWallet(-total, "送礼 " + items.map(x => x.name).join("、").slice(0, 18), "shop", inGroup ? { where: "群聊", groupId: target.id } : toId ? { where: "单聊", charId: toId } : { where: "购物" });
       // 她自己写的那件（购物车「自己写一件」）：描述跟着礼物一起去，TA 收到时才知道她挑的是什么样的
       items.forEach(it => sendGiftToChar(toId, it.custom && it.desc ? it.name + "（" + String(it.desc).slice(0, 120) + "）" : it.name, it.cat, false, inGroup ? target.id : null));
@@ -40405,6 +40486,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onBack: () => { setMomTarget(null); setScreen("messages"); }
   });else if (screen === "wallet") body = h(MyWallet, {
     recur: myRecur, onSaveRecur: upsertMyRecur,
+    credit: peekMaskView() ? null : credit, creditOverdue: creditOverdue(credit), onCreditPatch: creditPatch, onCreditRepay: creditRepay, mainBalance: balanceOf(null),
     // 请示档案（她 2026-10-29「5 可以放钱包里」）：单聊、群里递过的每一张；被翻手机的时候不给
     asks: peekMaskView() ? null : askArchive(),
     // 各张面具的钱：挑哪张就看哪张的余额和流水（挂着面具被翻的时候不给这一排，照旧）
