@@ -19227,11 +19227,22 @@ function CenterCard({ children, onClose, maxWidth, wk }) {
 //   { html: 她写的 HTML（留空＝原来那张卡）, fields: [{name, desc}] 自己加的栏，每轮让他多填这几格 }
 //   一个人一套存在他的聊天设置里（stateTpl）；x_stateTplGlobal 是全局那套，谁没单独写就用它。
 const STATE_TPL_MAX_FIELDS = 5, STATE_TPL_HTML_MAX = 60000, STATE_TPL_VAL_MAX = 160;
+// 一张 HTML 就能装（她 2026-12-14「为啥不支持直接一张html就能弄完非要两张」）：
+//   HTML 里写一段 <!--栏 … --> ，每行「栏名 ｜ 这一格填什么」，就当成自己加的栏。写了这段，栏就以它为准。
+function stateTplHtmlFields(html) {
+  const m = /<!--\s*栏\s*([\s\S]*?)-->/.exec(String(html || ""));
+  if (!m) return null;
+  return m[1].split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const k = l.search(/[｜|]/);
+    return k > 0 ? { name: l.slice(0, k).trim(), desc: l.slice(k + 1).trim() } : { name: l, desc: "" };
+  });
+}
 function cleanStateTpl(v) {
   if (!v || typeof v !== "object") return null;
   const html = String(v.html || "").slice(0, STATE_TPL_HTML_MAX);
   const seen = {};
-  const fields = (Array.isArray(v.fields) ? v.fields : []).map(f => ({
+  const declared = stateTplHtmlFields(html);
+  const fields = (declared || (Array.isArray(v.fields) ? v.fields : [])).map(f => ({
     name: String((f && f.name) || "").replace(/[{}"\n\r]/g, "").trim().slice(0, 12),
     desc: String((f && f.desc) || "").replace(/\s+/g, " ").trim().slice(0, 120)
   })).filter(f => f.name && !seen[f.name] && (seen[f.name] = 1)).slice(0, STATE_TPL_MAX_FIELDS);
@@ -19280,22 +19291,26 @@ function StateTplEditor({ value, onChange }) {
   const v = value || { html: "", fields: [] };
   const fields = Array.isArray(v.fields) ? v.fields : [];
   const set = patch => onChange(Object.assign({ html: v.html || "", fields }, patch));
+  const declared = stateTplHtmlFields(v.html);
   const inp = { width: "100%", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "8px 10px" };
   const [glob, setGlob] = useState(() => !!(typeof loadJSON === "function" && cleanStateTpl(loadJSON("x_stateTplGlobal", null))));
   const names = ["名字", "心情", "心声", "动作", "穿着", "好感"].concat(fields.map(f => f.name).filter(Boolean));
   return h("div", { "data-wk": "statetpledit", style: { paddingTop: 4 } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 8 } },
       "点他头像弹出来的那张心声卡，可以整张换成你写的 HTML。用 {{心声}} 这种写法留空，打开时填进这一轮的内容；能用的有：" + names.map(n => "{{" + n + "}}").join(" ")
-      + "。想做翻页、往回翻：window.STATE.history 是最近几轮。留空就是原来那张卡。"),
-    h("textarea", { "data-wk": "statetplhtml", value: v.html || "", onChange: e => set({ html: e.target.value }), rows: 7, placeholder: "在这里贴 HTML", style: Object.assign({}, inp, { fontFamily: "ui-monospace,Menlo,monospace", fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5 }) }),
+      + "。想做翻页、往回翻：window.STATE.history 是最近几轮。留空就是原来那张卡。"
+      + "HTML 里带一段 <!--栏 … -->（每行「栏名 ｜ 填什么」），贴进来栏就自动加好，不用再到下面一格格填。"),
+    h("textarea", { "data-wk": "statetplhtml", value: v.html || "", onChange: e => { const d = stateTplHtmlFields(e.target.value); set(d ? { html: e.target.value, fields: d.slice(0, STATE_TPL_MAX_FIELDS) } : { html: e.target.value }); }, rows: 7, placeholder: "在这里贴 HTML", style: Object.assign({}, inp, { fontFamily: "ui-monospace,Menlo,monospace", fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5 }) }),
     h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub, marginTop: 14 } }, "自己加的栏"),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "3px 0 8px" } },
       "每轮他会把这几格也填上，跟心声一起存。名字就是模板里 {{}} 里写的那个；说明写这一格填什么，原样交给他。最多 " + STATE_TPL_MAX_FIELDS + " 栏，每多一栏每轮多花一点。"),
-    fields.map((f, i) => h("div", { key: i, "data-wk": "statetplfield", className: "flex items-start", style: { gap: 6, marginBottom: 6 } },
+    declared ? h("div", { "data-wk": "statetpldeclared", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, marginBottom: 8 } },
+      "这几栏是上面 HTML 里那段 <!--栏 … --> 写的，要改就改那一段：" + fields.map(f => f.name).filter(Boolean).join("、")) : null,
+    !declared && fields.map((f, i) => h("div", { key: i, "data-wk": "statetplfield", className: "flex items-start", style: { gap: 6, marginBottom: 6 } },
       h("input", { value: f.name || "", onChange: e => set({ fields: fields.map((x, j) => j === i ? { ...x, name: e.target.value.slice(0, 12) } : x) }), placeholder: "栏名", style: Object.assign({}, inp, { width: 84, flexShrink: 0 }) }),
       h("input", { value: f.desc || "", onChange: e => set({ fields: fields.map((x, j) => j === i ? { ...x, desc: e.target.value.slice(0, 120) } : x) }), placeholder: "这一格填什么", style: Object.assign({}, inp, { flex: 1, minWidth: 0 }) }),
       h("button", { onClick: () => set({ fields: fields.filter((_, j) => j !== i) }), className: "active:opacity-60 shrink-0", style: { padding: "8px 6px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "删"))),
-    fields.length < STATE_TPL_MAX_FIELDS ? h("button", { "data-wk": "statetpladd", onClick: () => set({ fields: fields.concat([{ name: "", desc: "" }]) }), className: "active:opacity-70",
+    !declared && fields.length < STATE_TPL_MAX_FIELDS ? h("button", { "data-wk": "statetpladd", onClick: () => set({ fields: fields.concat([{ name: "", desc: "" }]) }), className: "active:opacity-70",
       style: { padding: "6px 12px", borderRadius: 999, border: "1px dashed " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, background: "transparent" } }, "＋ 加一栏") : null,
     h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 14 } },
       h("button", { "data-wk": "statetplglobal", onClick: () => { const c = cleanStateTpl(v); if (typeof saveJSON === "function") saveJSON("x_stateTplGlobal", c); setGlob(!!c); if (window.__toast) window.__toast(c ? "存成全局了：没单独写的人都用这一套" : "全局那套清掉了"); },

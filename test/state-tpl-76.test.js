@@ -5,7 +5,7 @@ const read = f => fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8");
 const comp = read("components.js"), app = read("app.js");
 const slice = (src, a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
 const helpers = slice(comp, "const STATE_TPL_MAX_FIELDS", "function StateTplCard");
-const api = new Function("loadJSON", helpers + "; return { cleanStateTpl, stateTplFor, pickStateExtra, stateExtraSpec, stateTplVars, stateTplFill };")(() => null);
+const api = new Function("loadJSON", helpers + "; return { stateTplHtmlFields, cleanStateTpl, stateTplFor, pickStateExtra, stateExtraSpec, stateTplVars, stateTplFill };")(() => null);
 
 test("只收她定过的栏，多的、空的扔掉；最多 5 栏", () => {
   const tpl = api.cleanStateTpl({ html: "", fields: [{ name: "小算盘", desc: "心里在打的算盘" }, { name: "小算盘", desc: "重复" }, { name: "", desc: "x" }] });
@@ -37,4 +37,21 @@ test("接线：设置存得住、每轮要、回来存、卡上用", () => {
   assert.match(app, /tpl: roomCard \|\| typeof stateTplFor !== "function" \? null : stateTplFor\(settingsFor\(scc\.id\)\)/);
   assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist \}\)/);
   assert.match(comp, /stateTpl: cleanStateTpl\(stateTpl\),/);
+});
+
+test("一张 HTML 就能装：<!--栏 --> 里写的栏就是自己加的栏，写了就以它为准", () => {
+  const html = "<!--栏\n状态 ｜ 两到四个状态效果\n任务|一个小任务\n体力\n-->\n<div>{{状态}}</div>";
+  assert.deepEqual(api.stateTplHtmlFields(html), [{ name: "状态", desc: "两到四个状态效果" }, { name: "任务", desc: "一个小任务" }, { name: "体力", desc: "" }]);
+  const tpl = api.cleanStateTpl({ html, fields: [{ name: "旧栏", desc: "x" }] });
+  assert.deepEqual(tpl.fields.map(f => f.name), ["状态", "任务", "体力"]);
+  assert.equal(api.stateTplHtmlFields("<div>没写栏</div>"), null);
+  assert.deepEqual(api.cleanStateTpl({ html: "<div>没写栏</div>", fields: [{ name: "旧栏" }] }).fields.map(f => f.name), ["旧栏"]);
+  assert.match(api.stateExtraSpec(tpl), /「状态」＝两到四个状态效果/);
+});
+
+test("设置页：贴进带栏的 HTML 当场把栏换上，手填那一格收起来", () => {
+  const ed = slice(comp, "function StateTplEditor(", "function dateTapTs(");
+  assert.ok(ed.length > 100, "抠不出 StateTplEditor");
+  assert.match(ed, /const d = stateTplHtmlFields\(e\.target\.value\)/);
+  assert.match(ed, /!declared && fields\.map/);
 });
