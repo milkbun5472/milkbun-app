@@ -1311,7 +1311,8 @@ function quoteFromOf(list, i, m) {
   if (!m || !m.replyTo) return "";
   if (m.replyToSenderId) return "ta";
   const q = String(m.replyTo).trim();
-  for (let k = Math.min(i, (list || []).length) - 1; k >= 0; k--) {
+  // 只往回找 300 条（群友 2026-12-14 几千条的聊天一翻就卡）：引的话对不上原文时，原来要从这条一路找回第一条，每画一次、每一条引用都找一遍
+  for (let k = Math.min(i, (list || []).length) - 1, stop = Math.max(0, i - 300); k >= stop; k--) {
     const x = list[k];
     if (x && typeof x.content === "string" && x.content.trim() && (x.content.trim() === q || x.content.indexOf(q) >= 0)) return x.role === "user" ? "me" : "ta";
   }
