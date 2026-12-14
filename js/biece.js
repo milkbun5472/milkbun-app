@@ -479,7 +479,8 @@
     const paras = unesc(String(st.body || "")).split(/\n\s*\n|\n/).map(S).filter(Boolean);
     const link = (lb, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(13), color: col || P.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: P.fog } }, wkp), lb);
     const chip = (on, lb, onClick, wkp, st2) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: Object.assign({ flexShrink: 0, minHeight: 34, padding: "0 4px", fontSize: fs(13), color: on ? P.ink : P.fog, borderBottom: "2px solid " + (on ? P.ink : "transparent") }, st2) }, wkp), lb);
-    const body = stack ? { fontFamily: stack } : { fontFamily: F_BODY };
+    // 正文能长按选字复制（她 2026-12-14「是开放可以复制正文」）：全 app 默认不让选字，这一页的题目和正文单独放开
+    const body = Object.assign(stack ? { fontFamily: stack } : { fontFamily: F_BODY }, { WebkitUserSelect: "text", userSelect: "text", WebkitTouchCallout: "default" });
     // 系列：这是第几段、前后两段（续写／接力，2026-12-08）。顶上、底下各一条，点了直接翻过去
     const ser = seriesOf(st), si = ser.findIndex(x => x.id === st.id), prevSeg = si > 0 ? ser[si - 1] : null, nextSeg = si >= 0 && si < ser.length - 1 ? ser[si + 1] : null;
     const serBar = (pos) => ser.length > 1 ? h("div", { "data-wk": "bieceseries", "data-pos": pos, className: "flex items-center", style: { gap: 10, margin: pos === "top" ? "0 0 14px" : "22px 0 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } },
@@ -490,8 +491,6 @@
       h(Head, { zh: "", onBack, bg: P.bg, ink: P.ink, right: h("span", { className: "flex items-center" },
         // 存图走公共那一颗（日记、情书、查手机同一个）：整篇连纸一起画成一张长图进相册
         st.body && typeof PhoneShotBtn === "function" ? h(PhoneShotBtn, { color: P.ink, name: (st.title || "别册") + "·" + nm }) : null,
-        // 复制整篇（她 2026-12-14「别册能不能复制一下」）：题目、谁写的、正文一起进剪贴板
-        st.body ? h("button", { "data-wk": "biececopy", onClick: async () => { const ok = typeof copyText === "function" && await copyText((st.title || "") + "\n" + nm + " 写\n\n" + paras.join("\n\n")); if (props.toast) props.toast(ok ? "整篇复制好了" : "没复制上，试试「导出」存成 txt"); }, className: "active:opacity-50", style: { minWidth: 36, height: 36, fontFamily: F_BODY, fontSize: fs(12), color: P.ink } }, "复制") : null,
         st.body && typeof saveTextFile === "function" ? h("button", { "data-wk": "biecetxt", onClick: () => saveTextFile((st.title || "别册") + ".txt", (st.title || "") + "\n" + nm + " 写\n\n" + paras.join("\n\n"), "text/plain;charset=utf-8"), className: "active:opacity-50", style: { minWidth: 36, height: 36, fontFamily: F_BODY, fontSize: fs(12), color: P.ink } }, "导出") : null,
         h("button", { "data-wk": "bieceaa", onClick: () => setAa(v => !v), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: "Georgia,serif", fontSize: fs(16), color: P.ink } }, "Aa")) }),
       // 换纸、字体、字号（展开在顶上，不是半窗）
