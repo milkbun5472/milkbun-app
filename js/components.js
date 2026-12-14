@@ -19398,7 +19398,22 @@ function stateTplVars(character, state, mood, affinity) {
   const S = v => String(v == null ? "" : v).trim();
   const base = { 名字: S(character && character.name), 心情: S(mood && (mood.label || mood)), 心声: S(state && state.thought),
     动作: S(state && state.action), 穿着: S(state && state.wearing), 好感: typeof affinity === "number" ? String(affinity) : "" };
-  return Object.assign(base, (state && state.extra) || {});
+  const all = Object.assign(base, (state && state.extra) || {});
+  // 「原文 | 中文」劈开（她 2026-12-14：心声卡里日文心声没有翻译键）：{{心声}} 只放原文，译文放进 {{心声译}}，每一格都这样
+  if (typeof splitBilingual === "function") Object.keys(all).forEach(k => {
+    const bi = /[|｜│︱┃】]/.test(all[k]) ? splitBilingual(all[k], false) : null;
+    if (bi && bi.text && bi.zh) { all[k] = String(bi.text).trim(); all[k + "译"] = String(bi.zh).trim(); }
+  });
+  return all;
+}
+// 心声卡 HTML 里的 <style 外框>…</style>：管外面那层（头像那栏、此刻/Ta眼里、卡片底色），卡开着时才挂上（她 2026-12-14「外面这个框没办法改吗」）
+const STATE_TPL_OUTER_RE = /<style\s+外框[^>]*>([\s\S]*?)<\/style>/i;
+function stateTplOuterCss(html) {
+  const m = STATE_TPL_OUTER_RE.exec(String(html || ""));
+  if (!m) return "";
+  const css = m[1];
+  const TS = typeof window !== "undefined" && window.ThemeStudio;
+  return TS && TS.unsafeReason && TS.unsafeReason(css) ? "" : css;
 }
 function stateTplEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
 function stateTplFill(html, vars, data) {
@@ -19409,7 +19424,10 @@ function stateTplFill(html, vars, data) {
 function StateTplCard({ tpl, character, state, mood, affinity, history }) {
   const vars = stateTplVars(character, state, mood, affinity);
   const data = { now: vars, history: (history || []).slice(0, 30).map(x => Object.assign({ 心声: x.thought || "", 心情: x.mood && (x.mood.label || x.mood) || "", 动作: x.action || "", 穿着: x.wearing || "", 时间: x.ts || 0 }, x.extra || {})) };
-  return h("div", { "data-wk": "statetplcard", style: { padding: "8px 10px 12px" } }, h(HtmlCard, { html: stateTplFill(tpl.html, vars, data) }));
+  const outer = stateTplOuterCss(tpl.html);
+  return h("div", { "data-wk": "statetplcard", style: { padding: "8px 10px 12px" } },
+    outer ? h("style", { "data-wk": "statetplouter" }, outer) : null,
+    h(HtmlCard, { html: stateTplFill(String(tpl.html).replace(STATE_TPL_OUTER_RE, ""), vars, data) }));
 }
 // 设置页里那一块：写 HTML、加栏、存成全局
 function StateTplEditor({ value, onChange, group }) {
@@ -19668,7 +19686,8 @@ function StateCard({
     h("div", { className: "flex-1 min-h-0 overflow-y-auto" },
       (page === "gaze" && gazeOn && window.GazePage)
         ? h("div", { style: { padding: "13px 15px 18px" } }, h(window.GazePage, { charId: character.id, charName: character.name, uName: uName || "你", ta: scTa, onSeed: onGazeSeed, seedBusy: gazeSeedBusy, onReview: onGazeReview, reviewBusy: gazeReviewBusy }))
-        : (tpl && String(tpl.html || "").trim() && !showHist) ? h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist })
+        // 自己写的心声卡底下照样留「翻旧的」那颗（她 2026-12-14「看不到旧历史了」）：翻进去还是原来那页旧心声
+        : (tpl && String(tpl.html || "").trim() && !showHist) ? h(Fragment, null, h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist }), h("div", { style: { padding: "0 15px 12px" } }, histBtn(false)))
         : body),
     (page === "now" && !showHist && !(tpl && String(tpl.html || "").trim())) ? scale : null);
 }

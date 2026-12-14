@@ -66,3 +66,20 @@ test("心声卡能从文件导入，读文件跟 CSS 框共用一份；贴进显
   assert.match(css, /readTextFileGuarded\(f, /);
   assert.ok(!/f\.text\(\)/.test(css), "CSS 框不许再自己读一份");
 });
+
+test("双语一格劈开：{{心声}} 放原文、{{心声译}} 放译文；没劈开的原样", () => {
+  const split = t => { const i = t.indexOf("|"); return i > 0 ? { text: t.slice(0, i).trim(), zh: t.slice(i + 1).trim() } : null; };
+  const f = new Function("loadJSON", "splitBilingual", helpers + "; return stateTplVars;")(() => null, split);
+  const v = f({ name: "江识" }, { thought: "うわ、最悪 | 哇，糟透了", action: "躺着", extra: { 状态: "+醒了：精神 +1" } }, "慌", 70);
+  assert.equal(v.心声, "うわ、最悪"); assert.equal(v.心声译, "哇，糟透了");
+  assert.equal(v.动作, "躺着"); assert.equal(v.动作译, undefined);
+});
+
+test("外框样式从 HTML 里摘出来挂在页面上，卡里不留；翻旧的那颗还在", () => {
+  const card = slice(comp, "function StateTplCard(", "function StateTplEditor(");
+  assert.match(card, /stateTplOuterCss\(tpl\.html\)/);
+  assert.match(card, /replace\(STATE_TPL_OUTER_RE, ""\)/);
+  const re = new Function(slice(comp, "const STATE_TPL_OUTER_RE", "function StateTplCard(") + "; return STATE_TPL_OUTER_RE;")();
+  assert.equal(re.exec('<style 外框>[data-wk="statecard"]{color:red}</style><div>x</div>')[1], '[data-wk="statecard"]{color:red}');
+  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist \}\), h\("div", \{ style: \{ padding: "0 15px 12px" \} \}, histBtn\(false\)\)/);
+});

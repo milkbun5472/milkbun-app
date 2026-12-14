@@ -4,6 +4,18 @@
 体力 ｜ 只写 0 到 100 的一个数：他此刻的体力/精神
 理智 ｜ 只写 0 到 100 的一个数：他此刻还剩多少理智，越被对方撩越低
 -->
+<style 外框>
+[data-wk="statecard"]{background:#FFF6FA !important;border:1.5px solid #FFD9E6 !important;border-top:1.5px solid #FFD9E6 !important;border-radius:26px !important;box-shadow:0 16px 40px rgba(230,140,170,.28) !important}
+[data-wk="statehead"]{background:transparent !important;border-bottom:1px dashed #FFD9E6 !important}
+[data-wk="statehead"] *{color:#4A3240 !important}
+[data-wk="statehead"] [data-wk="statemood"]{color:#E0648C !important}
+[data-wk="statehead"] button{border-color:#FFD9E6 !important;background:#fff !important}
+[data-wk="statecard"] button[aria-pressed]{color:#D9A3B6 !important;border-bottom:2px solid transparent !important;letter-spacing:.2em !important}
+[data-wk="statecard"] button[aria-pressed="true"]{color:#E0648C !important;border-bottom-color:#FF8FB1 !important}
+[data-wk="statecard"] div:has(> button[aria-pressed]){border-bottom:1px solid #FFE3EC !important}
+[data-wk="statetplcard"]{padding:6px 8px 4px !important}
+[data-wk="statehistbtn"]{color:#E0648C !important}
+</style>
 <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,"PingFang SC",sans-serif;background:transparent;color:#5B4250}
 .g{background:linear-gradient(#FFF6FA,#FFFFFF 40%);border-radius:24px;padding:14px;box-shadow:0 6px 20px rgba(230,140,170,.22);border:1.5px solid #FFD9E6}
 .hd{display:flex;gap:12px;align-items:center}.pt{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#FFC2D6,#FFE3B3);display:flex;align-items:center;justify-content:center;font-size:0;box-shadow:0 0 0 3px #fff,0 0 0 4.5px #FFB3CB}.pt:after{content:"♡";font-size:24px;color:#fff}
@@ -17,7 +29,8 @@
 .q{background:#FFF8E6;border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.55;color:#7A5A2E}.q b{display:block;font-size:10px;color:#E0A43C;letter-spacing:.12em;margin-bottom:2px}
 .inv{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}.inv div{background:#FAF6FF;border-radius:12px;padding:7px 10px;line-height:1.45;color:#5B4250}.inv em{font-style:normal;font-size:10px;color:#B59BC9;display:block}
 .dlg{margin-top:16px;background:#fff;border:2px solid #FFB3CB;border-radius:18px;padding:14px 14px 16px;font-size:14px;line-height:1.7;position:relative;cursor:pointer;color:#4A3240}
-.dlg .who{position:absolute;top:-11px;left:14px;background:#FF8FB1;color:#fff;font-size:11px;padding:1px 10px;border-radius:10px;font-weight:700}.dlg .nx{position:absolute;right:12px;bottom:4px;color:#FF8FB1;font-size:10px;animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}</style>
+.dlg .who{position:absolute;top:-11px;left:14px;background:#FF8FB1;color:#fff;font-size:11px;padding:1px 10px;border-radius:10px;font-weight:700}.dlg .nx{position:absolute;right:12px;bottom:4px;color:#FF8FB1;font-size:10px;animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}.zh{display:none;margin-top:8px}.zh.has{display:block}.zh button{border:1px solid #FFB3CB;background:#fff;color:#E0648C;border-radius:10px;font-size:11px;padding:2px 10px}.zh div{display:none;margin-top:6px;font-size:13px;line-height:1.65;color:#7A6070;background:#FFF0F5;border-radius:12px;padding:8px 12px}.zh.on div{display:block}
+</style>
 <div class="g">
   <div class="hd"><div class="pt">🗡</div>
     <div class="nm"><b>{{名字}}</b><span class="lv">Lv.<span id="lv"></span></span>
@@ -28,6 +41,7 @@
   <div class="t">当前任务</div><div class="q"><b>▶ QUEST</b><span>{{任务}}</span></div>
   <div class="t">装备 / 所在</div><div class="inv"><div><em>装备</em>{{穿着}}</div><div><em>所在</em>{{动作}}</div></div>
   <div class="dlg" id="dl"><span class="who">{{名字}} · {{心情}}</span><span id="tx"></span><span class="nx">▼</span></div>
+  <div class="zh" id="zh"><button id="zb">译</button><div id="zt"></div></div>
 </div>
 <script>(function(){
 var n=(window.STATE||{}).now||{},$=function(x){return document.getElementById(x)};
@@ -44,4 +58,5 @@ String(n['状态']||'').split(/[｜|\n]/).map(function(s){return s.trim()}).filt
 var t=String(n['心声']||''),k=0;
 (function ty(){$('tx').textContent=t.slice(0,k);if(k++<t.length)setTimeout(ty,35)})();
 $('dl').onclick=function(){k=t.length+1;$('tx').textContent=t};
+var z=String(n['心声译']||'');if(z){$('zt').textContent=z;$('zh').classList.add('has');$('zb').onclick=function(){$('zh').classList.toggle('on');this.textContent=$('zh').classList.contains('on')?'收起':'译'}}
 })();</script>
