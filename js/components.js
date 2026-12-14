@@ -25900,6 +25900,34 @@ function ChatLorePicker({ character, entries, onBulk, groupId }) {
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, flexShrink: 0 } }, (e.groupIds || []).length ? ((e.groupIds || []).includes(groupId) ? "只在这里" : "绑在别的群") : (e.charIds || []).length ? "绑人" : "所有人"))));
     }));
 }
+// 导入别处的聊天记录（她 2026-12-14）：挑文件 → 拆好了给她看几个名字、挑哪个是她 → 放进聊天 or 只抽成记忆；导过的每一批能整批删
+function ChatImportBox({ cNm, onRead, onApply, list, onDrop }) {
+  const t = useTheme();
+  const [parsed, setParsed] = useState(null), [me, setMe] = useState(""), [mode, setMode] = useState("chat"), [busy, setBusy] = useState("");
+  const fileRef = useRef(null), fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const pick = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+    setBusy("read"); try { const p = await onRead(f); setParsed(p); setMe(p.names.length > 1 ? p.names[1].name : (p.names[0] || {}).name || ""); } catch (err) { if (window.__toast) window.__toast(String((err && err.message) || err).slice(0, 80)); } setBusy(""); };
+  const go = async () => { if (!parsed || !me) return; setBusy("go"); try { await onApply(parsed, me, mode); setParsed(null); } catch (err) { if (window.__toast) window.__toast(String((err && err.message) || err).slice(0, 80)); } setBusy(""); };
+  const chip = (on, label, fn, key) => h("button", { key, "data-on": on ? "1" : "0", onClick: fn, className: "active:opacity-70", style: { minHeight: 34, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: fs(12.5) } }, label);
+  const day = ts => { const d = new Date(ts); return (d.getMonth() + 1) + "/" + d.getDate(); };
+  return h("div", { className: "pt-6", "data-wk": "csimport" },
+    h(Eyebrow, { style: { marginBottom: 6 } }, "导入聊天记录"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginBottom: 8, lineHeight: 1.5 } }, "把别处跟 " + cNm + " 的聊天记录（txt、pdf、docx）导进来。导之前先去 设置 → 数据 → 导入与导出 → 导出全部数据 存一份备份。"),
+    h("input", { ref: fileRef, type: "file", accept: ".txt,.pdf,.docx,.md,text/plain,application/pdf", style: { display: "none" }, onChange: pick }),
+    !parsed ? h("button", { "data-wk": "csimportpick", disabled: !!busy, onClick: () => fileRef.current && fileRef.current.click(), className: "w-full rounded-xl py-3 active:opacity-70", style: { border: "1px solid " + t.line, color: t.ink, fontFamily: F_DISPLAY, fontSize: fs(14) } }, busy === "read" ? "在读……" : "选一份文件")
+    : h("div", { "data-wk": "csimportpreview", style: { padding: "12px 14px", borderRadius: 12, background: t.bg2, border: "1px solid " + t.line } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.ink, marginBottom: 8 } }, "拆出 " + parsed.msgs.length + " 条" + (parsed.byModel ? "（格式认不出，模型帮着拆的，可能有出入）" : "") + "。哪个是你？"),
+      h("div", { className: "flex flex-wrap", style: { gap: 6, marginBottom: 10 } }, parsed.names.slice(0, 8).map(x => chip(me === x.name, x.name + " · " + x.n, () => setMe(x.name), x.name))),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginBottom: 6 } }, "别的名字都算 " + cNm + " 说的。开头几条：" + parsed.msgs.slice(0, 3).map(x => x.name + "：" + String(x.text).slice(0, 14)).join(" ／ ")),
+      h("div", { className: "flex flex-wrap", style: { gap: 6, marginBottom: 6 } }, chip(mode === "chat", "放进聊天", () => setMode("chat"), "c"), chip(mode === "mem", "只抽成记忆", () => setMode("mem"), "m")),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginBottom: 10, lineHeight: 1.5 } }, mode === "chat" ? "按时间排进这段聊天（没写时间的排在最前面），" + cNm + " 看得见、能往上翻到；每条标着是导入的，能整批删掉。不花调用。" : "不进聊天，交给记忆抽取一段段记成长期记忆。大约要花 " + Math.ceil(parsed.msgs.length / 80) + " 次调用，在后台模型上跑。"),
+      h("div", { className: "flex", style: { gap: 8 } },
+        h("button", { "data-wk": "csimportgo", disabled: !!busy || !me, onClick: go, className: "flex-1 rounded-xl py-3 active:opacity-70", style: { background: t.ink, color: t.bg2, fontFamily: F_DISPLAY, fontSize: fs(14), opacity: busy || !me ? .5 : 1 } }, busy === "go" ? "在导……" : "导入"),
+        h("button", { onClick: () => setParsed(null), className: "rounded-xl py-3 px-4 active:opacity-70", style: { border: "1px solid " + t.line, color: t.fog, fontFamily: F_DISPLAY, fontSize: fs(14) } }, "算了"))),
+    (list || []).length ? h("div", { "data-wk": "csimportlist", style: { marginTop: 10 } }, list.map(r => h("div", { key: r.id, className: "flex items-center justify-between", style: { padding: "6px 0", borderTop: "1px solid " + t.line, fontFamily: F_BODY, fontSize: fs(12), color: t.sub } },
+      h("span", null, (r.mode === "mem" ? "抽成记忆 · " : "放进聊天 · ") + r.n + " 条 · " + day(r.from) + "–" + day(r.to)),
+      r.mode === "mem" ? h("span", { style: { color: t.fog } }, "记忆在记忆库里删") : h("button", { "data-wk": "csimportdrop", onClick: () => requestAppConfirm("删掉这一批导入的？", r.n + " 条导入的聊天会从这段聊天里拿掉，别的不动。", () => onDrop && onDrop(r.id), "删掉"), style: { color: t.accent } }, "删掉这批")))) : null);
+}
 function ChatSettings({
   lucky, onDrawLucky, onPickLucky,   // 你俩的幸运字符（2026-10-26）
   onSetProactive,  // 「允许 Ta 主动发消息」点了当场存（群友 2026-10-31：开了、点返回出去，再进来又是关的——原来要点右上角 ✓ 才存）
@@ -25907,6 +25935,7 @@ function ChatSettings({
   onLoreBulk,
   onOpenStyleLab,
   onExportChat,
+  onImportRead, onImportApply, importList, onImportDrop,
   character,
   meProfile,
   settings,
@@ -27186,6 +27215,7 @@ function ChatSettings({
     h("label", { className: "flex items-center gap-2", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 8 } },
       h("input", { type: "checkbox", checked: exportWithOff, onChange: e => setExportWithOff(e.target.checked) }), "线下的记录也一起，按时间排进去"),
     h("button", { "data-wk": "csexportbtn", onClick: () => onExportChat(exportWithOff), className: "w-full rounded-xl py-3 active:opacity-70", style: { border: "1px solid " + t.line, color: t.ink, fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", minHeight: 44 } }, "导出 txt")),
+  onImportRead && onImportApply ? h(ChatImportBox, { cNm, onRead: onImportRead, onApply: onImportApply, list: importList || [], onDrop: onImportDrop }) : null,
   onClearChat && h("div", { className: "pt-6" },
     h(Eyebrow, { style: { marginBottom: 6 } }, "清除 / 重置"),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 8, lineHeight: 1.5 } }, "想跟 " + cNm + " 重新开始：点开挑要清哪几样——只清聊天，还是连记忆、好感、日程一起清，像第一次见面。卷宗和这页的设置都留着。"),

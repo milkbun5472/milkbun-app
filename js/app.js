@@ -34820,6 +34820,61 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 单人聊天导出成 txt：每条「时间 谁：说了什么」；照片、语音、转账这些写成「[照片] …」那种字。
   //   连线下一起时，每一场线下按开始时间插进线上聊天中间，格式跟线下自己的导出同一支（offlineSessionsText）。
+  // ── 导入别处的聊天记录（她 2026-12-14「都做吧」）──────────────────────────
+  //   读文件 → 拆成一条条（engine.js parseChatLog；拆不出就交给模型拆）→ 她挑哪个名字是她 →
+  //   「放进聊天」按时间插进这段聊天（标着 imported＝哪一批，能整批删）；或者「只抽成记忆」一段段交给记忆抽取，不进聊天
+  const chatImportRead = async file => {
+    if (!file) throw new Error("没选文件");
+    const text = String(await readTextFileSmart(file) || "");
+    if (!text.trim()) throw new Error("文件里没读出字（扫描版的 pdf 没有文字层，读不出来）");
+    let parsed = parseChatLog(text);
+    if (parsed.msgs.length < 3) {
+      // 认不出格式：一段段交给模型拆（最多六段，每段一万字）
+      const api = bgActive || active; if (!api) throw new Error("认不出这份记录的格式，又没配模型帮忙拆。先去 设置 配好模型");
+      const out = [];
+      for (let i = 0; i < Math.min(6, Math.ceil(text.length / 10000)); i++) {
+        const part = text.slice(i * 10000, (i + 1) * 10000);
+        const raw = await callAI(api, "下面是一段从别处导出的聊天记录，格式不规整。把它拆成一条一条的消息：照原文顺序，who 写说这句话的人在原文里的名字或称呼，text 原样照抄那一句（不改写、不总结、不补字），能看出时间的写在 time（原文写法），看不出就空着。只输出 JSON：{\"msgs\":[{\"who\":\"\",\"text\":\"\",\"time\":\"\"}]}", [{ role: "user", content: part }], { tag: "导入聊天记录·拆" });
+        const d = extractJSON(raw) || {};
+        (Array.isArray(d.msgs) ? d.msgs : []).forEach(x => { if (x && x.who && x.text) out.push({ name: String(x.who).trim().slice(0, 24), text: String(x.text).trim(), ts: chatLogTime(x.time) }); });
+      }
+      const cnt = {}; out.forEach(x => { cnt[x.name] = (cnt[x.name] || 0) + 1; });
+      parsed = { msgs: out, names: Object.keys(cnt).map(k => ({ name: k, n: cnt[k] })).sort((a, b) => b.n - a.n), byModel: true };
+    }
+    if (!parsed.msgs.length) throw new Error("没拆出一条消息来");
+    return parsed;
+  };
+  const chatImportApply = async (char, chatKey, parsed, meName, mode) => {
+    if (!char || !parsed || !parsed.msgs.length) return 0;
+    const batch = "imp_" + Date.now().toString(36);
+    const cur = chatsRef.current[chatKey] || [];
+    const first = cur.reduce((m, x) => x && x.ts && x.ts < m ? x.ts : m, Date.now());
+    const N = parsed.msgs.length, allNoTs = parsed.msgs.every(x => !x.ts);
+    const msgs = parsed.msgs.map((x, k) => ({ id: batch + "_" + k, role: x.name === meName ? "user" : "assistant", content: String(x.text).slice(0, 4000),
+      ts: (allNoTs || !x.ts ? first - (N - k) * 60000 : x.ts) + k, read: true, imported: batch }));
+    const logs = loadJSON("x_chatImports", {}) || {};
+    const rec = { id: batch, ts: Date.now(), n: msgs.length, mode, from: msgs[0].ts, to: msgs[msgs.length - 1].ts };
+    if (mode === "mem") {
+      let got = 0;
+      for (let i = 0; i < msgs.length; i += 80) {
+        toast("在抽记忆：" + Math.min(msgs.length, i + 80) + " / " + msgs.length, 4000);
+        try { got += (await extractAndAddForChar(char.id, msgs.slice(i, i + 80), { liveMessages: msgs })) || 0; } catch (e) {}
+      }
+      saveJSON("x_chatImports", { ...logs, [chatKey]: [rec, ...(logs[chatKey] || [])].slice(0, 30) });
+      toast("抽好了：记住了 " + got + " 件事，在记忆库里", 6000);
+      return got;
+    }
+    pChat(chatKey, p => [...p, ...msgs].sort((a, b) => (a.ts || 0) - (b.ts || 0)));
+    saveJSON("x_chatImports", { ...logs, [chatKey]: [rec, ...(logs[chatKey] || [])].slice(0, 30) });
+    toast("放进聊天了：" + msgs.length + " 条，排在最前面", 5000);
+    return msgs.length;
+  };
+  const chatImportDrop = (chatKey, batch) => {
+    pChat(chatKey, p => p.filter(m => !(m && m.imported === batch)));
+    const logs = loadJSON("x_chatImports", {}) || {};
+    saveJSON("x_chatImports", { ...logs, [chatKey]: (logs[chatKey] || []).filter(r => r.id !== batch) });
+    toast("那一批删掉了");
+  };
   const exportChatText = async (char, key, withOff) => {
     if (!char) return;
     const me = (profile && profile.name) || "我", who = char.remark || char.name;
@@ -43858,6 +43913,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onClearChat: () => { setChatSettingsOpen(false); setResetAsk({ id: activeChar.id, preset: "chat" }); },
     // 导出这一段线上聊天（群友 2026-10-14 问「单人的聊天记录可以导出吗」）：一份 txt，可连线下一起按时间排
     onExportChat: withOff => exportChatText(activeChar, window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id, withOff),
+    onImportRead: chatImportRead,
+    onImportApply: (parsed, meName, mode) => chatImportApply(activeChar, window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id, parsed, meName, mode),
+    importList: (loadJSON("x_chatImports", {}) || {})[window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id] || [],
+    onImportDrop: batch => chatImportDrop(window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id, batch),
     iBlocked: !!(blocks[blockChatKey(activeChar.id)] && blocks[blockChatKey(activeChar.id)].iBlocked),
     onToggleBlock: () => toggleBlock(activeChar.id, blockChatKey(activeChar.id)),
     friendDeleted: !!(blocks[activeChar.id] && blocks[activeChar.id].deleted),

@@ -9161,6 +9161,43 @@ async function imgResultToVault(r) {
 // 她 2026-08-30 报「导不出来，没有文件出来但是显示已导出数据」，就是这条：
 // 之前那份代码用的是没插进文档的 <a>、点完立刻 revokeObjectURL，然后不管成没成一律弹「已导出」。
 // 拿不到结果就抛，别再骗她说导出成功了。
+// ── 导入别处的聊天记录（她 2026-12-14「pdf 或者 txt 的聊天记录能导入吗」→「都做吧」）──
+//   认两种常见写法：一行一条「[时间] 名字：内容」；或者微信那种「名字 时间」单独一行、下面几行是内容。
+//   认不出来的交给模型拆（app.js 那头）。返回 { msgs:[{name,text,ts}], names:[{name,n}] }，ts 认不出就是 0
+function chatLogTime(s) {
+  const m = /(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?(?:\s*|T)(\d{1,2})[:：](\d{2})(?:[:：](\d{2}))?/.exec(String(s || ""));
+  if (!m) return 0;
+  const t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime();
+  return Number.isFinite(t) ? t : 0;
+}
+function parseChatLog(text) {
+  const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+  const TS = "(?:\\[?\\d{4}[-/.年]\\d{1,2}[-/.月]\\d{1,2}日?[ T]?\\d{1,2}[:：]\\d{2}(?:[:：]\\d{2})?\\]?|\\[?\\d{1,2}[:：]\\d{2}(?:[:：]\\d{2})?\\]?)";
+  const inline = new RegExp("^\\s*(" + TS + ")?\\s*([^:：\\s][^:：]{0,23}?)\\s*[:：]\\s*(.+)$");
+  const header = new RegExp("^\\s*([^:：\\d][^:：]{0,23}?)\\s+(" + TS + ")\\s*$|^\\s*(" + TS + ")\\s+([^:：\\d][^:：]{0,23}?)\\s*$");
+  // 先看是哪一种：「名字 时间」单独一行的有两行以上，就是那一种——这时正文里的冒号不当说话人
+  const headerMode = lines.filter(l => header.test(l)).length >= 2;
+  const msgs = []; let cur = null, lastTs = 0;
+  const push = () => { if (cur && cur.text.trim()) msgs.push({ name: cur.name.trim(), text: cur.text.trim(), ts: cur.ts }); cur = null; };
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, "");
+    if (!line.trim()) { if (cur) cur.text += "\n"; continue; }
+    let m = header.exec(line);
+    if (m) { push(); const name = m[1] || m[4], ts = chatLogTime(m[2] || m[3]) || lastTs; lastTs = ts || lastTs; cur = { name, text: "", ts }; continue; }
+    m = headerMode ? null : inline.exec(line);
+    // 名字太像一句话（带句号、问号、太长）就不当说话人
+    if (m && !/[。！？!?，,]/.test(m[2]) && m[2].length <= 16 && !/^https?$/i.test(m[2].trim())) { push(); const ts = chatLogTime(m[1]) || lastTs; lastTs = ts || lastTs; cur = { name: m[2], text: m[3], ts }; continue; }
+    if (cur) cur.text += (cur.text ? "\n" : "") + line.trim();
+  }
+  push();
+  const cnt = {}; msgs.forEach(x => { cnt[x.name] = (cnt[x.name] || 0) + 1; });
+  // 只出现一两次的「名字」多半是误认（正文里恰好有冒号）：并回上一条
+  const names = Object.keys(cnt).map(k => ({ name: k, n: cnt[k] })).sort((a, b) => b.n - a.n);
+  const real = new Set(names.filter((x, i) => i < 2 || x.n >= 3).map(x => x.name));
+  const out = [];
+  msgs.forEach(x => { if (real.has(x.name) || !out.length) out.push(x); else out[out.length - 1].text += "\n" + x.name + "：" + x.text; });
+  return { msgs: out, names: names.filter(x => real.has(x.name)) };
+}
 async function saveTextFile(filename, text, mime) {
   mime = mime || "application/json";
   const bridge = typeof window !== "undefined" && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeExport;

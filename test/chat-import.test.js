@@ -1,0 +1,14 @@
+const fs = require("fs"), assert = require("assert");
+const e = fs.readFileSync(__dirname + "/../js/engine.js", "utf8");
+const f = new Function(e.slice(e.indexOf("function chatLogTime"), e.indexOf("async function saveTextFile")) + ";return parseChatLog;")();
+let r = f("2024-05-01 12:30 小鹿：今天好累\n2024-05-01 12:31 阿川：怎么了？\n还好吗\n2024-05-01 12:33 小鹿：加班到现在\n阿川：心疼");
+assert.deepStrictEqual(r.msgs.map(x => x.name), ["小鹿", "阿川", "小鹿", "阿川"]);
+assert.strictEqual(r.msgs[1].text, "怎么了？\n还好吗", "接着的一行并进上一条");
+r = f("小鹿 2024-05-01 12:30\n今天好累\n\n阿川 2024-05-01 12:31\n怎么了：说说\n小鹿 2024-05-01 12:40\n没事");
+assert.deepStrictEqual(r.msgs.map(x => x.name), ["小鹿", "阿川", "小鹿"]);
+assert.strictEqual(r.msgs[1].text, "怎么了：说说", "微信那种格式里正文的冒号不当说话人");
+assert.strictEqual(f("今天天气很好。\n我们去了公园。").msgs.length, 0, "不是聊天记录就拆不出");
+const a = fs.readFileSync(__dirname + "/../js/app.js", "utf8"), c = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
+assert(/const chatImportApply = async/.test(a) && /imported: batch/.test(a) && /m\.imported === batch/.test(a));
+assert(/function ChatImportBox/.test(c) && /h\(ChatImportBox,/.test(c));
+console.log("ok");
