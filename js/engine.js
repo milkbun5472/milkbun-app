@@ -9794,6 +9794,10 @@ function voiceDescHead(w) {
 }
 // 单聊（markPauseVoice）和群聊每一条都走这一份。模型把 {"voice":"…","emo":"…"} 写成了一串字（她 2026-10-17 截图：语音条下面的字幕就是那一整串）：拆回对象再认
 function unwrapVoiceJson(w) {
+  // 外壳后面还拖着「| 原文 | 中文」（她 2026-12-14 截图：{"voice":"韩文","emo":"happy"} | 韩文 | 中文）：取外壳里那句，后面拖着的最后一段当译文
+  if (typeof w === "string") { const hm = /^\s*[{｛]\s*["“”]\s*(?:voice|语音)\s*["“”]\s*[:：]\s*["“”]([\s\S]*?)["“”]\s*(?:[,，]\s*["“”]\s*emo\s*["“”]\s*[:：]\s*["“”]([^"“”]*)["“”])?\s*[}｝]\s*[|｜]\s*([\s\S]+)$/i.exec(w);
+    if (hm) { const v = hm[1].trim(), tail = hm[3].split(/\s*[|｜]\s*/).map(x => x.trim()).filter(Boolean), zh = tail.length ? tail[tail.length - 1] : "";
+      const voice = /[|｜]/.test(v) || !zh || zh === v ? v : v + " | " + zh; return hm[2] ? { voice, emo: hm[2] } : { voice }; } }
   if (typeof w !== "string" || !/^\s*[{｛][\s\S]*[}｝]\s*$/.test(w)) return w;
   try { const o = JSON.parse(w.trim().replace(/^｛/, "{").replace(/｝$/, "}")); return o && typeof o === "object" && !Array.isArray(o) ? o : w; } catch (e) {}
   const m = /["“”']\s*(?:voice|语音)\s*["“”']\s*[:：]\s*["“”']([\s\S]*?)["“”']\s*(?:[,，]\s*["“”']\s*emo\s*["“”']\s*[:：]\s*["“”']([^"“”']*)["“”'])?\s*[}｝]\s*$/i.exec(w);
