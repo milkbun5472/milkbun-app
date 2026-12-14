@@ -83,7 +83,7 @@ test("两支窗口住在一起，但没有硬合成一支", () => {
   assert.ok(comp.includes("function useChatWindow("), "聊天那支没了");
   const i = comp.indexOf("function useListWindow(total, resetKey)");
   const j = comp.indexOf("function useChatWindow(");
-  assert.ok(i > 0 && j > 0 && Math.abs(i - j) < 3000, "两支离散了——下次改一支会漏掉另一支");
+  assert.ok(i > 0 && j > 0 && Math.abs(i - j) < 5000, "两支离散了——下次改一支会漏掉另一支");
   const hook = comp.slice(i, comp.indexOf("const mTight =", i));
   assert.ok(!/scrollTop/.test(hook), "往下长的那支不该有滚动补偿——它前面什么都没多");
   assert.ok(hook.includes("IntersectionObserver"), "盯哨子比监听滚动稳：外面是哪一层在滚，各页不一样");

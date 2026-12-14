@@ -49,6 +49,43 @@
   };
   const lastShape = () => { try { return JSON.parse(localStorage.getItem(SHAPE_MARK) || "null"); } catch (e) { return null; } };
   const noteShape = shape => { try { localStorage.setItem(SHAPE_MARK, JSON.stringify(shape)); } catch (e) {} };
+  // ⭐存档压缩（她 2026-12-12：「我的云端超 50mb 了存不进去」）：云端一次最多收 50 MB。
+  //   整份超过 SAVE_PACK_OVER_MB 才压：没超的人存档一个字节不变，旧版本拉下来照样认得。
+  //   压的时候【服务器那头直接读的键留明文】（下面这张表），其余键 gzip 后塞进一个 __qqz 字段；
+  //   pull() 拉下来先解开，所以 app 里所有读存档的地方看到的都还是原样。
+  //   ⚠️往 SAVE_PLAIN 加键随便加；减键之前先查 tools/、scripts/、supabase/functions/ 有没有人在读它。
+  //   ⚠️整类归零闸（saveShape）量的是压之前那一份，别挪到压之后。
+  const SAVE_PACK_OVER_MB = 40;
+  const SAVE_PLAIN = new Set(["x_characters", "x_chatSettings", "x_profile", "x_memLib", "x_memories", "x_loreEntries",
+    "x_toy", "x_moods", "x_jiwen", "x_desires", "x_diaries", "x_tokens", "x_api", "x_activeApi"]);
+  const savePlainKey = k => SAVE_PLAIN.has(k) || k.indexOf("x_chat:") === 0;
+  const saveMb = o => { try { return new Blob([JSON.stringify(o)]).size / 1048576; } catch (e) { return 0; } };
+  async function gzipB64(text) {
+    const buf = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+    let bin = ""; for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 32768));
+    return btoa(bin);
+  }
+  async function gunzipB64(b64) {
+    const bin = atob(b64), buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    return await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  }
+  async function packSave(dump) {
+    if (!dump || typeof CompressionStream !== "function" || saveMb(dump) <= SAVE_PACK_OVER_MB) return dump;
+    const out = {}, rest = {};
+    for (const k of Object.keys(dump)) (savePlainKey(k) ? out : rest)[k] = dump[k];
+    out.__qqz = { v: 1, keys: Object.keys(rest).length, b64: await gzipB64(JSON.stringify(rest)) };
+    return out;
+  }
+  async function unpackSave(data) {
+    if (!data || typeof data !== "object" || !data.__qqz) return data;
+    if (typeof DecompressionStream !== "function") throw new Error("这台设备的浏览器太旧，解不开压缩过的云端存档；换一个新一点的浏览器打开再恢复");
+    const rest = JSON.parse(await gunzipB64(data.__qqz.b64));
+    const out = Object.assign({}, rest, data); delete out.__qqz;
+    return out;
+  }
+  // 测试用：只读，不碰存档
+  if (typeof window !== "undefined") window.__savePack = { packSave, unpackSave, SAVE_PACK_OVER_MB };
   const PUSH_TIMEOUT_MS = 45000;         // 在途 upsert 的硬超时：iOS 切后台时 socket 会被挂起
   const PUSH_WARN_MS = 24 * 3600 * 1000; // 离上次成功备份超过这么久，界面上必须变成红的
   // 本机最后一次把整份导出成文件（无 x_ 前缀，只记这台设备）。群友 2026-10-23：
@@ -78,7 +115,14 @@
     upsert: "云端拒绝了这次写入",
     gutted: "这台手机上的聊天一条都不剩了，上一次备份时还有——先导出一份存好、弄清本机为什么空了，不敢拿它去盖云上那份"
   };
-  const pushWhy = b => (b && (PUSH_WHY[b.reason] || b.reason)) || "";
+  // 被云端退回、查不到云端这几种，把云端回的原话也挂上（她 2026-12-10：光说「拒绝了」看不出是登录过期还是太大）
+  const PUSH_SHOW_DETAIL = { upsert: 1, stale_unknown: 1 };
+  const pushWhy = b => {
+    if (!b) return "";
+    const base = PUSH_WHY[b.reason] || b.reason || "";
+    const d = PUSH_SHOW_DETAIL[b.reason] && b.detail ? String(b.detail).replace(/\s+/g, " ").trim().slice(0, 160) : "";
+    return d ? base + "（云端回的原话：" + d + "）" : base;
+  };
   // 三个备份入口共用状态分类、时间口径和文字，页面只负责展示。
   const pushStatusText = st => {
     const needsAttention = !!(st.never || st.overdue || st.blocked);
@@ -688,14 +732,15 @@
       if (!client) throw new Error("云服务未就绪");
       const user = await this.getUser();
       if (!user) throw new Error("未登录");
-      const saveData = await this.collectForSave(user.id);
+      const rawSave = await this.collectForSave(user.id);
+      const saveData = await packSave(rawSave);
       // ⚠️手动备份也要盖 MARK（她 2026-09-07 报「toast 说成功、横幅还警告 5 小时前」）：
       //   成功戳原来只有 autoPush 在写，这条手动路推完不留痕，pushState 只能拿旧账说话。
       //   同一层写在两处的老病：写库和写戳必须同进退。
       const ts = new Date().toISOString();
       // 太大的存档服务器门口直接拒（nginx 上限 52MB），拒的那一下不带跨域头，浏览器只报一句「Failed to fetch」——
       //   开梯子换网都没用（群友 2026-10-15）。先量一下，超了就说清是多大、该怎么办；没超但还是连不上，也把大小带上便于判断。
-      let mb = 0; try { mb = new Blob([JSON.stringify(saveData)]).size / 1048576; } catch (e) {}
+      const mb = saveMb(saveData);   // 量的是压过之后真要传的那一份
       // 50 MB 是她那台 VPS 门口 nginx 的上限（tools/vps/lisa-cloud/nginx.conf）。连自己 Supabase 的人没有这道门（她 2026-11-13），
       //   不挡，照传；真传不上去，下面那句报错里带着这次多大
       if (mb > 50 && /yanqiu-vps/.test(String((client && client.supabaseUrl) || VPS_SUPABASE_URL))) throw new Error("存档有 " + mb.toFixed(1) + " MB，超过云端一次能收的 50 MB，传不上去。先去 设置 → 数据 → 本地空间 看谁占地方、清掉一些（大图、超长聊天可以先归档），或者导出一份 json 存好");
@@ -704,7 +749,7 @@
       catch (e) { throw new Error((e && e.message || "连不上云端") + "（这次要传 " + mb.toFixed(1) + " MB）"); }
       const error = res && res.error;
       if (error) { if (/fetch|load failed|network/i.test(error.message || "")) error.message = (error.message || "") + "（这次要传 " + mb.toFixed(1) + " MB）"; throw error; }
-      noteShape(saveShape(saveData));
+      noteShape(saveShape(rawSave));
       this.markSynced(ts);
     },
 
@@ -719,6 +764,7 @@
         .eq("user_id", user.id)
         .maybeSingle();
       if (error) throw error;
+      if (data && data.data) data.data = await unpackSave(data.data);
       return data || null;
     },
 
@@ -1713,11 +1759,12 @@
           //   这道闸管的是没人看着的时候。
           const shape = saveShape(saveData), was = lastShape();
           if (was && was.chats > 0 && shape.chats === 0) { block("gutted", { was: was.chats, now: 0 }); return; }
+          const packed = await packSave(saveData);
           // ⚠️在途 upsert 必须有硬超时。iOS 切后台时 socket 会被挂起，fetch 既不成功
           //   也不失败：pushInFlight 永不 resolve → 此后每一次 autoPush 都在开头
           //   `return pushInFlight`，**这个标签页从此再也不备份**，直到整页重载。
           const { error } = await withTimeout(
-            client.from("saves").upsert({ user_id: user.id, data: saveData, updated_at: ts }),
+            client.from("saves").upsert({ user_id: user.id, data: packed, updated_at: ts }),
             PUSH_TIMEOUT_MS);
           if (error) { block("upsert", { detail: String(error.message || error) }); return; }
           noteShape(shape);

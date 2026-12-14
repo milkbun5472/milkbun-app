@@ -202,7 +202,7 @@
             h("div", { style: { display: "flex", flexDirection: "column", gap: 9 } },
               [["1", "先从上面挑一样起手：「＋新建」从字条搭一块，「⇧导入文件」把你写好的整篇塞进来，「搬旧文风」把线下那边已有的搬过来（原来那条不动）。"],
                ["2", "在字盘里挑几根字条，它们会按顺序卡进槽里——越往下模型看得越重。"],
-               ["3", "去线下／小剧场／同人文的设置里打开「吃入文风预设」并选中它。不打开＝三处行为和以前完全一样。"]]
+               ["3", "线下在「文风」那一排直接点它；小剧场、同人文在设置里打开「吃入文风预设」再选中它。"]]
                 .map(function (row) {
                   return h("div", { "data-wk": "slrow", key: row[0], style: { display: "flex", gap: 9, alignItems: "flex-start" } },
                     h("span", { style: { width: 18, height: 18, flexShrink: 0, borderRadius: 2, background: t.ink, color: t.bg2,

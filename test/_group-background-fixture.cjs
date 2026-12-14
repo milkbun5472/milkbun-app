@@ -63,6 +63,9 @@ function wire(env) {
   env.memberLabel = evaluate(cut(engine, 'function memberLabel(members, c) {', 'function pickMember('), env, 'memberLabel');
   // 重名提醒也挨着名单发（v72.86），同样接真的那一份
   env.Set = Set;
+  // 2026-12-09 起重名按简繁算（nameKey／sameName），sameNameNote 里要用到，照真的那一份接上
+  env.nameKey = evaluate(cut(engine, 'function nameKey(n) {', 'function sameName('), env, 'nameKey');
+  env.sameName = evaluate(cut(engine, 'function sameName(a, b) {', 'if (typeof window !== "undefined") { window.nameKey'), env, 'sameName');
   env.sameNameNote = evaluate(cut(engine, 'function sameNameNote(members) {', '// 模型回填的那个名字'), env, 'sameNameNote');
   env.liveStateContext = evaluate(cut(app, "  const liveStateContext =", "  // 心声历史："), env, "liveStateContext");
   env.wishRef = {current:[]};

@@ -14,6 +14,8 @@ const SYS = new Set("name label zh _zh en id emoji icon time t n g s k l r v a l
 const RE = /\}\s*\}\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+([a-zA-Z_$][\w$]*))(?:\s*\|\|\s*"[^"]*")?\s*\)/g;
 // 不走 transShow 的几处（给自定义组件当参数、不是直接出屏的那几格）：文件 + 表达式
 const ALLOW = new Set([
+  // 花札卡的日文月名（如「睦月」）：游戏自带的固定资料，不是谁写给她看的字，旁边已有中文月名（2026-12-09）
+  "games.js mo.jp",
   // 衣柜平铺排序时那一组的组名：只会是「最近挂的在前／最常穿的在前」两个系统标签（2026-12-07）
   "screens-ui.js g.occasion",
   // 歌名：歌本身的名字，不是谁写给她看的字；英文歌名旁边冒一颗「译」反倒奇怪（2026-12-02）

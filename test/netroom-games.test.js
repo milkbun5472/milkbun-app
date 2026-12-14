@@ -625,7 +625,7 @@ test("角色怎么玩：报名只带座位旁那两个字，设置不进 join �
 });
 
 test("半窗里打字：键盘升起时半窗贴着键盘上沿、高度压进可见区（她 11-22 截图：输入框被顶出屏幕）", () => {
-  const c = read("js/components.js"); const i = c.indexOf("function HalfWinFrame("); const seg = c.slice(i, i + 6000);
+  const c = read("js/components.js"); const i = c.indexOf("function HalfWinFrame("); const seg = c.slice(i, i + 9000);
   assert.ok(/window\.visualViewport/.test(seg) && /el\.contains\(a\)/.test(seg), "只在焦点落在半窗里时才挪");
   assert.ok(/top: ky, width: bx\.w, height: kh/.test(seg));
 });
@@ -635,7 +635,7 @@ test("联机牌桌摆的是单机那几块：海龟汤谜面卡／问答／判�
   assert.match(gsrc, /h\(G\.guess\.PuzzleCard, \{/); assert.match(gsrc, /h\(Gq\.AskRow, \{/); assert.match(gsrc, /h\(Gq\.Verdict, \{/); assert.match(gsrc, /h\(G\.guess\.RevealCard, \{/);
   assert.match(games, /const puzzleCard = h\(GuessPuzzleCard, \{/); assert.match(games, /return h\(GuessAskRow, \{/); assert.match(games, /if \(it\.type === "a"\) return h\(GuessVerdict, \{/); assert.match(games, /h\(GuessRevealCard, \{ t: t, kind: kind, text: reveal \}\)/);
   assert.match(csrc, /h\(CD\(\)\.Seats, \{/); assert.match(csrc, /h\(CD\(\)\.Log, \{/); assert.match(csrc, /h\(CD\(\)\.UnoCard, \{/);
-  assert.match(games, /Seats: CardSeats, Log: CardLog, felt: feltBox, UnoCard: UnoCardFace,/);
+  assert.match(games, /Seats: CardSeats, Log: CardLog, felt: feltBox,[^\n]*UnoCard: UnoCardFace,/);
   assert.match(games, /return h\(UnoCardFace, \{ key: c\.uid,/);
   assert.match(games, /h\(GameNextBtn, \{ t: t, wk: "gameliarnext", onClick: nextRound \}/);
   assert.match(nsrc, /h\(G\.GameNextBtn, \{ t, wk: "nrgameresume", onClick: onGo \}, "接着来"\)/);

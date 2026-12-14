@@ -221,12 +221,12 @@
   }
 
   // 画封面（她 2026-12-05「封面图可以」）：点了才画、一次生图；存进本机图库 img_biece_…，读的时候走 useIdbImgUrl。
-  //   不锁脸、不画清楚的正脸：封面是这篇的气氛，人可以是背影、侧影、局部
+  //   人可以露正脸（她 2026-12-11「为啥不做正脸照」→「改吧」）：参考照已经带上了，露脸就照参考照锁
   async function drawCover(id, lookOf) {
     if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
     const st = load().find(x => x.id === id); if (!st || !st.body) throw new Error("这篇还没写好");
     const prompt = "一本短篇小说的封面插画，竖版。小说题目「" + (st.title || "") + "」，写的是：" + (st.gist || "") + (st.setting ? "。世界／背景：" + st.setting : "")
-      + "。画这篇故事里最有气氛的一个场景或一样东西，色调和光线照故事的情绪来。人物可以出现，但只画背影、侧影或手这些局部，不画清楚的正脸。画面里不要任何文字、标题、字母、水印。";
+      + "。画这篇故事里最有气氛的一个场景，色调和光线照故事的情绪来。人物正面、侧面、背影都行，照这一幕最好看的构图挑；露脸的人，脸要照参考照画，认得出是同一个人。画面里不要任何文字、标题、字母、水印。";
     // 锁人（群友 2026-12-06「番外封面不锁脸，明明是浅金色头发，一直给生成黑色的，相机自拍都没问题」）：原来一个字没给出场的人长什么样、也不带参考照，
     //   画出来的人是模型随手编的。现在跟相机一样：出场那几位的外貌原文＋参考照一起给，背影侧影的发色发型也照着画
     const look = typeof lookOf === "function" ? (lookOf(st) || {}) : {};
@@ -263,7 +263,7 @@
     const list = load();
     const charOf = id => chars.find(c => c.id === id);
     const back = () => { if (view === "new" && contId) { setView("read"); setOpenId(contId); setContId(""); return; } if (view !== "shelf") { setView("shelf"); setOpenId(""); } else props.onBack && props.onBack(); };
-    if (view === "new") return h("div", { "data-wk": "biecepage", "data-part": "new", className: "h-full flex flex-col", style: { background: t.bg } },
+    if (view === "new") return h("div", { "data-wk": "biecepage", "data-part": "new", className: "h-full flex flex-col", style: { background: "transparent" } },
       h(Head, { zh: contId ? "接着写" : "写一篇", onBack: back }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-12" }, h(Compose, { key: contId || "new", t, chars, props, cont: contId ? list.find(x => x.id === contId) || null : null, onDone: id => { setContId(""); setOpenId(id); setView("read"); } })));
     if (view === "read") { const st = list.find(x => x.id === openId); if (st) return h(Reader, { key: st.id, t, st, writer: charOf(st.writerId), props, onBack: back, onGone: () => setView("shelf"), onOpen: id => setOpenId(id), onCont: () => { const ser = seriesOf(st); setContId(ser[ser.length - 1].id); setView("new"); } }); }
 
@@ -296,7 +296,7 @@
           h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: fs(10.5), color: "rgba(255,255,255,.92)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (() => { const ss = segsOf(st), ws = []; ss.forEach(x => { const n = (charOf(x.writerId) || {}).name || x.writerName; if (n && ws.indexOf(n) < 0) ws.push(n); });
             return (ws.join("、") || (c ? c.name : "")) + (ss.length > 1 ? " · " + ss.length + " 段" : "") + " · " + dayOf(ss[ss.length - 1].ts); })()),
           st.memId ? h("span", { title: "记在 TA 的记忆里", style: { width: 6, height: 6, borderRadius: 999, background: "#fff", opacity: .85 } }) : null)); };
-    return h("div", { "data-wk": "biecepage", "data-part": "shelf", className: "h-full flex flex-col", style: { background: t.bg } },
+    return h("div", { "data-wk": "biecepage", "data-part": "shelf", className: "h-full flex flex-col", style: { background: "transparent" } },
       h(Head, { zh: "别册", onBack: back }),
       h("div", { className: "flex-1 overflow-y-auto px-5 pb-12" },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(13), color: t.sub, marginTop: 6, letterSpacing: ".08em" } }, "正文之外的另一种你们"),
@@ -479,7 +479,8 @@
     const paras = unesc(String(st.body || "")).split(/\n\s*\n|\n/).map(S).filter(Boolean);
     const link = (lb, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(13), color: col || P.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: P.fog } }, wkp), lb);
     const chip = (on, lb, onClick, wkp, st2) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: Object.assign({ flexShrink: 0, minHeight: 34, padding: "0 4px", fontSize: fs(13), color: on ? P.ink : P.fog, borderBottom: "2px solid " + (on ? P.ink : "transparent") }, st2) }, wkp), lb);
-    const body = stack ? { fontFamily: stack } : { fontFamily: F_BODY };
+    // 正文能长按选字复制（她 2026-12-14「是开放可以复制正文」）：全 app 默认不让选字，这一页的题目和正文单独放开
+    const body = Object.assign(stack ? { fontFamily: stack } : { fontFamily: F_BODY }, { WebkitUserSelect: "text", userSelect: "text", WebkitTouchCallout: "default" });
     // 系列：这是第几段、前后两段（续写／接力，2026-12-08）。顶上、底下各一条，点了直接翻过去
     const ser = seriesOf(st), si = ser.findIndex(x => x.id === st.id), prevSeg = si > 0 ? ser[si - 1] : null, nextSeg = si >= 0 && si < ser.length - 1 ? ser[si + 1] : null;
     const serBar = (pos) => ser.length > 1 ? h("div", { "data-wk": "bieceseries", "data-pos": pos, className: "flex items-center", style: { gap: 10, margin: pos === "top" ? "0 0 14px" : "22px 0 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } },
@@ -541,6 +542,8 @@
             st.body && onCont ? link("写续集", onCont, { "data-wk": "biececont" }) : null,
             link("重写", redo, { "data-wk": "biecereroll" }),
             st.body ? link(drawing ? "在画…" : (st.cover ? "重画封面" : "画一张封面"), () => { if (drawing) return; setDrawing(true); drawCover(st.id, props.coverLook).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawing(false)); }, { "data-wk": "biecedraw" }) : null,
+            // 封面单独存一张（群友 2026-12-13「别册的封面能单独存，不和文字放一起」）：存的是画出来的那张原图，不带标题和字
+            st.cover ? link("存封面", async () => { let ok = false; try { ok = typeof saveImgOriginal === "function" && await saveImgOriginal(st.cover, "别册-" + String(st.title || "封面").slice(0, 16)); } catch (e) {} if (!ok && props.toast) props.toast("没存成，图可能已经不在了"); }, { "data-wk": "biececoversave" }) : null,
             link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : P.fog)) : null)));
   }
 

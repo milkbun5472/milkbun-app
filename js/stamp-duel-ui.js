@@ -409,10 +409,12 @@
               info.terrain ? sec("格子", "#5a5248", info.terrain, D().TERRAIN[info.terrain]) : null,
               u.lines && u.lines.enter ? h("div", { style: { marginTop: 6, padding: "10px 12px", borderRadius: 3, background: "rgba(47,42,34,.05)", borderLeft: "3px solid " + col, fontFamily: FD, fontSize: fz(12.5), color: "#5a4f40", lineHeight: 1.7 } }, "「" + u.lines.enter + "」") : null)));
   }
-  function StampDuelPage({ characters, cards: cardsAll, onBack, onRemember, closeOf, meName, toast, useThumb, onChat, onReport, preset, onRun, runBattle, initialMode, onEntryBack, onShop3D }) {
+  function StampDuelPage({ characters, cards: cardsAll, onBack, onRemember, closeOf, meName: meName0, meNameFor, toast, useThumb, onChat, onReport, preset, onRun, runBattle, initialMode, onEntryBack, onShop3D }) {
     const cards = Dispatch.filter(cardsAll);   // 派遣在外的票这段时间不能上场
     const [dpPick, setDpPick] = useState([]), [dpPlace, setDpPlace] = useState("海边"), [dpHours, setDpHours] = useState(4), [dpBusy, setDpBusy] = useState(""), [dpShow, setDpShow] = useState(""), [, dpBump] = useState(0);
     const [foeId, setFoeId] = useState(() => { if (runBattle) return runBattle.foeId || ""; if (preset && preset.foeId) return preset.foeId; const has = (characters || []).find(c => (cards || []).some(x => x.charId === c.id)); return (has || (characters || [])[0] || {}).id; });
+    // 我叫什么照对面那位认的面具（她 2026-12-10「你倒是核对一下呢」）：对局里的气泡、记进他记忆的那一句都用它
+    const meName = meNameFor && foeId ? meNameFor(foeId) : meName0;
     const [blind, setBlind] = useState(false);
     const [st, setSt] = useState(() => { if (!runBattle) return null;
       const b = runBattle, x = D().newDuel(b.meDeck, b.foeDeck, b.seed, b); x.run = true; x.events = x.events || []; return x; });

@@ -51,7 +51,7 @@
   // 信匣里每一种往来叫什么（她 2026-11-08）
   const KIND_ZH = { returned: "退件", letter: "回信", postcard: "明信片", note: "卡背面的便条", memory: "回忆卡", oneline: "一句话的回信", ask: "问答卡", future: "寄给以后的信", swap: "交换邮票时的话" };
   function StampRunPage(props) {
-    const { characters, onBack, meName, toast, closeOf, onChat, onPhoto, useThumb } = props;
+    const { characters, onBack, meName: meName0, toast, closeOf, onChat, onPhoto, useThumb } = props;
     const cards = window.StampDispatch ? window.StampDispatch.filter(props.cards) : props.cards;   // 派遣在外的票这一趟用不了
     curThumb = useThumb || null; curCards = cards || [];
     const [run, setRun] = useState(() => { const v = load(SAVE, null); return v && v.run && !v.run.done ? v.run : null; });
@@ -75,6 +75,8 @@
     const toName = nameOf(run ? run.toId : toId) || "TA";
     // 陪你走的人（她 2026-11-08「可以」）：路上聊天、过站冒的话、路上的信都是 TA；明信片和寄给以后的信照旧是收信的人写
     const withId = run ? (run.withId || run.toId) : (withPick || toId), withName = nameOf(withId) || toName;
+    // 落款、路上的话里我叫什么：照收信那位认的面具（她 2026-12-10）
+    const meName = props.meNameFor && (run ? run.toId : toId) ? props.meNameFor(run ? run.toId : toId) : meName0;
     // 图鉴：碰到过的信物、岔路、路上的麻烦（每走一步合一次）
     const dexMerge = r => { if (!r) return; const d = load(DEX, { relics: [], events: [], troubles: [] }), add = (k, xs) => { (xs || []).forEach(x => { if (x && !d[k].includes(x)) d[k].push(x); }); };
       add("relics", r.relics); add("events", r.evSeen); add("troubles", r.dexT); save(DEX, d); };

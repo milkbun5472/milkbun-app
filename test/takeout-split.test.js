@@ -14,7 +14,7 @@ function makeTakeout() {
   const st = { w: { c1: { init: true, balance: 500, ledger: [] } }, chat: [], orders: [] };
   const ref = { current: st.w };
   const api = new Function("charWalletRef", "characters", "profile", "setCharWallet", "saveJSON", "numClean", "r2", "pChat", "addOrder", "Date", "userName", "deliverMsForCat", "ordersRef", "loadJSON", "chatsRef",
-    "var profileFor = () => profile;\n" + src + "\nreturn { postCharGift, postCharTakeout };")(
+    "var profileFor = () => profile; var spendableOf = m => (typeof balanceOf === \"function\" ? balanceOf(m) : 1e9);\n" + src + "\nreturn { postCharGift, postCharTakeout };")(
     ref, [{ id: "c1", name: "江识" }], { name: "Lisa" },
     fn => { const n = fn(ref.current); if (n) { ref.current = n; st.w = n; } },
     () => {},
@@ -131,7 +131,7 @@ function makeOrder(wallet) {
     + grab(app, "  const orderTakeout = (bag, mode, target, opts) => {", "  // 吃完了：", "下单");
   const st = { wallet: [], orders: [], kin: [], pay: [], chat: [], toasts: [] };
   const api = new Function("wallet", "toast", "changeWallet", "addOrder", "payWithKinship", "requestPayLater", "characters", "pChat", "deliverMsForCat", "Date",
-    "const maskKeyOf = () => \"\", balanceOf = () => wallet, goodsImgOfList = () => null;\n" + src + "\nreturn { orderTakeout };")(
+    "const maskKeyOf = () => \"\", balanceOf = () => wallet, spendableOf = () => wallet, goodsImgOfList = () => null;\n" + src + "\nreturn { orderTakeout };")(
     wallet, m => st.toasts.push(m), (d, l) => st.wallet.push([d, l]), o => st.orders.push(o),
     (id, items, total) => st.kin.push({ id, items, total }), (items, total, target) => st.pay.push({ items, total, target }),
     [{ id: "c1", name: "江识" }], (id, fn) => { st.chat = fn(st.chat); }, () => 600000, Date);

@@ -14,8 +14,9 @@ function count(file) {
   }
   return n;
 }
-const BASE = {"app.js": 15, "assistant-manual.js": 13, "assistant.js": 3, "astro-core.js": 2, "camera-story.js": 1, "camera-trip.js": 2, "changelog-data.js": 1, "collage.js": 22, "companion.js": 6, "components.js": 266, "date-game.js": 41, "engine.js": 36, "fanfic-core.js": 1, "fanfic.js": 1, "games-list.js": 27, "games.js": 74, "health.js": 2, "ledger-core.js": 18, "ledger.js": 22, "live.js": 1, "map.js": 6, "netroom-games.js": 2, "netroom-social.js": 2, "netroom-stamps.js": 2, "netroom-trpg.js": 9, "phone-ui.js": 4, "read.js": 10, "screens-ui.js": 104, "screens.js": 9, "shike-core.js": 4, "shua.js": 4, "stamp-duel-ui.js": 6, "stamp-run-ui.js": 5, "stamp-run.js": 2, "stamps-core.js": 3, "stamps.js": 11, "stories.js": 12, "study.js": 10, "tarot.js": 1, "theater.js": 9, "theme-studio.js": 9, "trpg.js": 108, "zhaoying-core.js": 1, "zhaoying.js": 1};
+const BASE = {"app.js": 15, "assistant-manual.js": 13, "assistant.js": 3, "astro-core.js": 2, "camera-story.js": 1, "camera-trip.js": 2, "changelog-data.js": 1, "collage.js": 22, "companion.js": 6, "components.js": 266, "date-game.js": 41, "engine.js": 36, "fanfic-core.js": 1, "fanfic.js": 1, "games-list.js": 28, "games.js": 74, "health.js": 2, "ledger-core.js": 18, "ledger.js": 22, "live.js": 1, "map.js": 6, "netroom-games.js": 2, "netroom-social.js": 2, "netroom-stamps.js": 2, "netroom-trpg.js": 9, "phone-ui.js": 4, "read.js": 10, "screens-ui.js": 104, "screens.js": 9, "shike-core.js": 4, "shua.js": 4, "stamp-duel-ui.js": 6, "stamp-run-ui.js": 5, "stamp-run.js": 2, "stamps-core.js": 3, "stamps.js": 11, "stories.js": 12, "study.js": 10, "tarot.js": 1, "theater.js": 9, "theme-studio.js": 9, "trpg.js": 108, "zhaoying-core.js": 1, "zhaoying.js": 1};
 // games-list.js 22→26（2026-12-05 另一个窗口加了情书、花火、恋爱剧本、政变）：那一张表每个游戏都有一格 emoji 数据，新游戏照同一个格式填，不是界面上新画的记号
+// games-list.js 27→28（2026-12-08 另一个窗口加花札）：同上，目录那一格 emoji 数据
 // games-list.js 26→27（2026-12-06 加传画本）：同上，目录那一格 emoji 数据；界面上架子画的是盒面，不用它
 const dir = path.join(__dirname, "..", "js");
 const grew = [];

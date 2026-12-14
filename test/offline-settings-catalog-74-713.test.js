@@ -57,11 +57,11 @@ test("④ 原来那十来块一块都没丢", () => {
   const must = [
     ["场景背景图", SINGLE], ["本场口味", SINGLE], ["单次输出上限", SINGLE],
     ["关联记忆条数", SINGLE], ["带入线上私聊条数", SINGLE], ["高级 · 最低字数目标", SINGLE],
-    ["人称", SINGLE], ["让角色描写我的行动", SINGLE], ["吃入文风预设", SINGLE],
-    ["自定义文风", SINGLE], ["好吃片段库", SINGLE], ["上一轮到底发生了什么", SINGLE],
+    ["人称", SINGLE], ["让角色描写我的行动", SINGLE], ["文风", SINGLE],
+    ["好吃片段库", SINGLE], ["上一轮到底发生了什么", SINGLE],
     ["场景背景图", GROUP], ["本场口味", GROUP], ["入场前群聊条数", GROUP],
     ["关联记忆条数", GROUP], ["单次输出上限", GROUP], ["输出下限（约字数）", GROUP],
-    ["吃入文风预设", GROUP], ["自定义文风", GROUP], ["让角色描写我的行动", GROUP]
+    ["文风", GROUP], ["让角色描写我的行动", GROUP]
   ];
   must.forEach(([zh, src]) => assert.ok(src.includes('"' + zh + '"'), "少了这一节：" + zh));
   // 控件本身也得跟着搬，不是只剩标题

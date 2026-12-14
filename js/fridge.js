@@ -119,7 +119,12 @@
   const QCOL = { "很成功": "#4f8a4a", "还不错": "#6a9a74", "一般": "#9a8a5a", "有点糊": "#c07a35", "翻车了": "#c0503f" };
   function Img({ k, alt }) {
     const url = useIdbImgUrl(k || null);
-    return url ? h("img", { src: url, alt: alt || "", style: { width: "100%", borderRadius: 12, display: "block", marginTop: 10 } }) : null;
+    // 存图（群友 2026-12-10 许愿「冰箱那里生成的图片可以保存」）：走公共那一条 saveImgOriginal，认 img_ 键
+    const t = useTheme();
+    return url ? h("div", { "data-wk": "fridgeimg" },
+      h("img", { src: url, alt: alt || "", style: { width: "100%", borderRadius: 12, display: "block", marginTop: 10 } }),
+      h("button", { "data-wk": "fridgeimgsave", onClick: () => { if (typeof saveImgOriginal === "function") saveImgOriginal(k, (alt || "冰箱") + "-" + new Date().toISOString().slice(0, 10)).then(ok => { if (!ok && window.__toast) window.__toast("没存成"); }); },
+        className: "active:opacity-60", style: { display: "block", marginLeft: "auto", minHeight: 32, padding: "4px 2px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, background: "transparent" } }, "存图")) : null;
   }
 
   // 冰箱页自己一套浅色（厨房里那种白和淡蓝），不跟深色主题走：冰箱里面亮着灯，字要压得住。
@@ -142,7 +147,7 @@
     const run = async (kind, fn) => { if (busy) return; setBusy(kind); try { await fn(); } catch (e) { toast(String((e && e.message) || e).slice(0, 80)); } finally { setBusy(""); } };
     const opts = () => props.optsFor ? props.optsFor(char) : null;
     const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
-    if (!char || !f) return h("div", { "data-wk": "fridgepage", className: "h-full flex flex-col", style: { background: t.bg } }, h(Head, { zh: "冰箱", onBack: props.onBack }),
+    if (!char || !f) return h("div", { "data-wk": "fridgepage", className: "h-full flex flex-col", style: { background: "transparent" } }, h(Head, { zh: "冰箱", onBack: props.onBack }),
       h("div", { style: { padding: 40, textAlign: "center", fontFamily: F_BODY, color: t.fog } }, "没找到 TA"));
     const mine = f.items.filter(x => x.by === "me"), his = f.items.filter(x => x.by !== "me");
     // ── 少框少胶囊（她 2026-12-05「一堆框框胶囊」）：东西是架子上的一行字，按钮是字，只有「做一道」一个实心键 ──
@@ -185,7 +190,7 @@
     const days = []; f.dishes.forEach(d => { const k = dayOf(d.ts); const g = days[days.length - 1]; if (g && g.k === k) g.list.push(d); else days.push({ k, list: [d] }); });
     const cfg = f.cfg;
     const setCfg = p => patch(char.id, cur => ({ cfg: Object.assign({}, cur.cfg, p) }));
-    return h("div", { "data-wk": "fridgepage", className: "h-full flex flex-col", style: { background: t.bg } },
+    return h("div", { "data-wk": "fridgepage", className: "h-full flex flex-col", style: { background: "transparent" } },
       h(Head, { zh: book ? "菜谱本" : "冰箱", en: char.name, onBack: book ? () => setBook(false) : props.onBack, right: book ? null : h("button", { "data-wk": "fridgecfgbtn", onClick: () => setCfgOpen(v => !v), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: F_BODY, fontSize: fs(12), color: t.ink } }, cfgOpen ? "收起" : "设置") }),
       book ? h("div", { "data-wk": "fridgebook", className: "flex-1 overflow-y-auto px-5 pb-10" },
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, margin: "10px 0 4px" } }, char.name + " 一共做过 " + f.dishes.length + " 道"),

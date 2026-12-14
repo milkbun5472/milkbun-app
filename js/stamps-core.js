@@ -72,7 +72,8 @@
       hook: "今晚敲开他的门，会收到糖果，还是别的惊喜？",
       line: "主题是万圣夜：南瓜灯、变装、糖果、讨糖、夜色里的派对和一点点吓人。先看这个人是哪个世界、哪个年代的人，再决定万圣夜怎么落到他身上。",
       // 变装只属于万圣夜（她 2026-11-04「万圣节明明扮啥都可以」；11-06 深秋也被写成吸血鬼，才从公共那段挪到这里）
-      look: "这一身是扮成一个具体的角色或怪物：一眼看得出扮的是谁、是什么，不是一身只有气氛的衣服。扮什么照这个人挑——他会觉得哪个好玩、会拿什么逗她、会不会故意扮得很烂；gist 里写上这张扮的是什么，这一期前面扮过的，这张扮别的。" },
+      look: "这一身是扮成一个具体的角色或怪物：一眼看得出扮的是谁、是什么，不是一身只有气氛的衣服。扮什么照这个人挑——他会觉得哪个好玩、会拿什么逗她、会不会故意扮得很烂；gist 里写上这张扮的是什么，这一期前面扮过的，这张扮别的。",
+      rolls: ["在家里", "出门在外", "只有你们两个人", "照常上班或忙着自己的事"] },
     { id: "lateautumn26", series: "lateautumn", name: "深秋", from: "2026-11-15T00:00:00+08:00", to: "2026-12-01T00:00:00+08:00",
       stamp: "落叶邮票", deco: "autumn",
       hook: "风一吹，叶子就落满了他走过的路。这个秋天，你想和他去哪儿？",
@@ -80,7 +81,8 @@
       // 她 2026-11-05 改：原来那句「不必点明季节」配上「不套秋日意象」，模型最省事的写法就是一张普通日常卡、顺口提一句天凉——
       //   万圣夜那批跑偏就是这个形状。现在要季节落进事情里，并且照钩子用「你们俩」这层看
       line: "主题是「深秋：一年快到头的那段日子」。先想清楚你是哪个世界、哪个年代、什么地方的人，你那儿这个时候真实有些什么变化。这一刻是你们俩之间的事（一起，或者隔着距离牵着彼此），深秋是它发生的时候：天短了、冷了、一年快到头了，这些会改变你们怎么待在一起、想起什么、说出什么——不是一张平常日子的卡、背景里顺带天凉。不写干活——修理、加固、防寒、收拾过冬这类活儿都不当这一刻的事。不把常见的秋日意象直接套进来，不借季节抒情；不预设情绪，也不强求故事一定有深意。",
-      look: "画面要看得出是那个季节、那一天的光，不靠堆道具。人物穿着照这个季节、照这个人的世界来，是天冷下来时会穿的样子，不画夏装或跟季节对不上的常服。" },
+      look: "画面要看得出是那个季节、那一天的光，不靠堆道具。人物穿着照这个季节、照这个人的世界来，是天冷下来时会穿的样子，不画夏装或跟季节对不上的常服。",
+      rolls: ["在家里", "出门在外", "只有你们两个人", "照常上班或忙着自己的事"] },
     { id: "onsen26", series: "onsen", name: "温泉旅行", from: "2026-12-01T00:00:00+08:00", to: "2026-12-16T00:00:00+08:00",
       stamp: "汤屋邮票", deco: "onsen",
       // 这一期穿的样子（她 2026-11-30 截图「有点多」：一排卫衣大衣毛衣）：写卡和画卡都用这一句，换掉限定池那句「外套、上衣到下装整套换」
@@ -90,24 +92,31 @@
       hook: "雪落在屋檐上，热气从水面升起来。这一趟，他会带你去哪儿？",
       line: "主题是「温泉旅行」：你（或者你们）去了一个有温泉的地方住几天。先想清楚你是哪个世界、哪个年代的人，你那儿的温泉是什么样的地方、去那儿意味着什么（照你那个世界真有的来，不默认是日式旅馆），从这趟旅行里真会发生的事找故事。不预设情绪，也不强求故事一定有深意。",
       // 不硬要求穿衣服（她 2026-10-26：「泳衣本来也行吧」）——只挡裸体，免得图像接口直接拦
-      look: "画面要看得出是在这趟温泉旅行里。穿的照这个人自己和那个地方来，不默认换上浴袍、浴衣或和服。进汤之前、泡着、刚出水都可以画，身上露得多一点没关系：用水汽、光和角度把该遮的遮住，画出来是热气里的那种氛围。镜头往后退一些，常用中景和全景，看得见这一刻身在什么地方，人在环境里，不总是胸口以上的近照。" },   // 她 2026-11-29「为啥温泉写的都是这种近景」；不写「景别」（会读成「景，别多拉开」）、不列东西（会被照抄）   // 她 2026-11-17：别都穿浴衣；想要一点吸溜的，不点名裸体、用氛围带过，免得图像接口拦
+      look: "画面要看得出是在这趟温泉旅行里。穿的照这个人自己和那个地方来，不默认换上浴袍、浴衣或和服。进汤之前、泡着、刚出水都可以画，身上露得多一点没关系：用水汽、光和角度把该遮的遮住，画出来是热气里的那种氛围。镜头往后退一些，常用中景和全景，看得见这一刻身在什么地方，人在环境里，不总是胸口以上的近照。",
+      rolls: ["刚到、安顿下来", "泡汤前后", "在旅馆里吃饭或歇着", "出去逛附近", "夜里"] },   // 她 2026-11-29「为啥温泉写的都是这种近景」；不写「景别」（会读成「景，别多拉开」）、不列东西（会被照抄）   // 她 2026-11-17：别都穿浴衣；想要一点吸溜的，不点名裸体、用氛围带过，免得图像接口拦
     // 圣诞（她 2026-10-27）：没有圣诞的世界，就落到他们那儿年底最像它的那一天
     { id: "xmas26", series: "xmas", name: "圣诞", from: "2026-12-16T00:00:00+08:00", to: "2027-01-01T00:00:00+08:00",
       stamp: "冬青邮票", deco: "xmas",
       hook: "雪还没落，礼物已经藏好了。\n猜猜是什么？",   // \n：在句号后面断行，不让「什么？」被挤到下一行开头
-      line: "主题是「圣诞」：一年里最后那个大家都在过的节。先想清楚你是哪个世界、哪个年代的人，你那儿有没有圣诞、过的是什么样的节——没有圣诞的世界，就是你们那儿年底最像它的那个日子。从这个节在你们日子里真实会发生的事找故事，不把常见的圣诞意象直接套进来。读的人要能认出是圣诞前后，不必每张都点明；不预设情绪，也不强求故事一定有深意。",
-      look: "画面要看得出是圣诞前后的那几天，不靠堆道具。" },
+      line: "主题是「圣诞」：一年里最后那个大家都在过的节。先想清楚你是哪个世界、哪个年代的人，你那儿有没有圣诞、过的是什么样的节——没有圣诞的世界，就是你们那儿年底最像它的那个日子。写的是过节里的一刻：照这个人的身份、日子和你们的关系。过节这几天会经过好些不同的时候：节前在准备、平安夜、圣诞当天、出门在外、只有你们俩的时候——写的是这一刻正在发生的事，像卡面那样好看、心动、有这个人的味道。读的人要能认出是圣诞前后，不必每张都点明；不预设情绪，也不强求故事一定有深意。",
+      look: "画面要看得出是圣诞前后的那几天，不靠堆道具。",
+      // 穿过圣诞的衣服（她 2026-12-10「就是过圣诞的衣服」）：原来只走通用那句「整套换、一眼看得出」，没说是哪种
+      fit: "这一期身上是过圣诞穿的一身：照这张的场合、照这个人的世界和年代过这个节会穿的样子，从外套、上衣到下装整套换上，一眼看得出是为了过节特意穿的，不是平时那身加一个配饰。",
+      // 每张抽一个场合（她 2026-12-10 截图：十几张全是一个人在家摆弄小东西）：只定是哪种场面，干什么、穿什么不定
+      rolls: ["快过节了，在准备", "平安夜", "圣诞当天", "出门在外", "只有你们两个人", "照常上班或忙着自己的事"] },   // 她 2026-12-11「现在出来的都是这种动作」：通用那副每格都能落成在家摆弄小东西，换成只属于圣诞的几格
     { id: "newyear27", series: "newyear", name: "新年", from: "2027-01-01T00:00:00+08:00", to: "2027-01-16T00:00:00+08:00",
       stamp: "新岁邮票", deco: "newyear",
       hook: "零点过了。\n新的一年，第一个见的是谁？",
       line: "主题是「新年」：旧的一年刚过去、新的一年刚开头的那几天。先想清楚你是哪个世界、哪个年代的人，你那儿怎么跨过这一年，从这几天里真实会发生的事找故事，不把常见的跨年意象直接套进来。读的人要能认出是新年头几天，不必每张都点明；不预设情绪，也不强求故事一定有深意。",
-      look: "画面要看得出是新年头几天，不靠堆道具。" },
+      look: "画面要看得出是新年头几天，不靠堆道具。",
+      rolls: ["在家里", "出门在外", "只有你们两个人", "照常上班或忙着自己的事"] },
     // 春节（她 2026-10-27）：放 1 下、就写年前那半个月；要中式——没有这个年的世界不落回自己的新年，是把他丢进一个中国的年里（跟 1 上新年分开）
     { id: "spring27", series: "spring", name: "年前", from: "2027-01-16T00:00:00+08:00", to: "2027-02-01T00:00:00+08:00",
       stamp: "窗花邮票", deco: "spring",
       hook: "灯笼挂上了，窗花贴好了，\n还差一个人进门。",
       line: "主题是「年前」：一个中国的年快到了的那半个月，忙年、置办、赶路、等团圆。你本来就是这样过年的人，就照你自己的过法；你那个世界没有这个年，就把你丢进来，过一回中国的年，看什么都新鲜，这本身就是故事。从年前这段日子里真实会发生的事找故事，不把常见的年货意象直接套进来。读的人要能认出是年前，不必每张都点明；不预设情绪，也不强求故事一定有深意。",
-      look: "画面要看得出是中式的年前，不靠堆道具。" }
+      look: "画面要看得出是中式的年前，不靠堆道具。",
+      rolls: ["在家里忙年", "出门办年货", "只有你们两个人", "照常上班或忙着自己的事"] }
   ];
 
   const S = () => (typeof loadJSON === "function" ? loadJSON("x_stamps", null) : null) || {};
@@ -280,6 +289,14 @@
     return out;
   }
 
+  // 写出来的卡有没有正文（她 2026-12-12：重写十张，回来的只有卡名、卡面空着）：
+  //   只认 name 不够，线路截断时模型常常只吐出几个 name。R 要有叙述或心里话，SR 要有台词或正文
+  function hasBody(tx, rarity) {
+    if (!tx || typeof tx !== "object") return false;
+    const t = v => String(v || "").replace(/\s+/g, "").length >= 8;
+    if (rarity === "SSR") return Array.isArray(tx.sections) && tx.sections.some(x => x && t(typeof x === "string" ? x : JSON.stringify(x)));
+    return rarity === "SR" ? (t(tx.open) || t(tx.rest) || t(tx.line)) : (t(tx.narration) || t(tx.thought));
+  }
   // 领聊天里那封「今天的信」：一封只能领一次
   function claimLetter(id) { const st = load(); st.claimed = st.claimed || {}; if (st.claimed[id]) return false; st.claimed[id] = 1; st.singles = (st.singles || 0) + 1; save(st); return true; }
   function claimBdLetter(id, bdKey, n) { const st = load(); st.claimed = st.claimed || {}; if (st.claimed[id]) return false; st.claimed[id] = 1; if (bdKey) { st.bdTickets = st.bdTickets || {}; st.bdTickets[bdKey] = (st.bdTickets[bdKey] || 0) + (Number(n) || 0); } else st.tickets += Number(n) || 0; st.ink += (Number(n) || 0) * INK_PER_TEN; save(st); return true; }
@@ -288,7 +305,12 @@
   // SR 也能熔（她 2026-11-08）：一张 100；写过番外、画过满级面、动起来过的 SR 不熔——那些都花过调用
   const MELT_SR = 100;
   // 「在写」卡住超过三分钟（排队的半小时）就当没在写，没写好的卡也能熔（群里 2026-11-09：一堆「没写好」的熔不掉）
-  const busyNow = c => !!c.writing && Date.now() - Number(c.writingTs || 0) < (c.queued ? 1800000 : 180000);
+  // 「在写」多久算断了（她 2026-12-12）：写卡最多等 10 分钟（LONG_WRITE），原来 3 分钟就当没在写、放人重写，
+  //   前一次还在路上又开一次，晚到的那次把先到的盖掉。现在跟着等的时长走；App 重开过（boot 换了）那一次已经断了，马上放
+  const WRITE_STALE_MS = 660000;
+  const writeStale = c => !!c && !!c.writing && (c.queued ? Date.now() - Number(c.writingTs || 0) > 1800000
+    : (!!c.writingBoot && c.writingBoot !== (typeof window !== "undefined" ? window.__stampBoot : undefined)) || Date.now() - Number(c.writingTs || 0) > WRITE_STALE_MS);
+  const busyNow = c => !!c.writing && !writeStale(c);
   const meltable = c => !!c && !busyNow(c) && (c.rarity === "R" || (c.rarity === "SR" && !(c.extras || []).some(x => x && (x.text || x.img)) && !c.faceAlt && !Object.keys(c.faces || {}).length && !c.video && !Object.keys(c.videos || {}).length));
   function meltValue(c) { if (!meltable(c)) return 0; let spent = 0; for (let l = 1; l < (c.lv || 1); l++) spent += levelCost(c.rarity, l); return (c.rarity === "SR" ? MELT_SR : MELT_R) + Math.floor(spent / 2); }
   function melt(ids) { const st = load(), set = new Set(ids || []), gone = st.cards.filter(c => set.has(c.id) && meltable(c));
@@ -307,7 +329,7 @@
   function ssrUnlocked(lv) { return { sections: Math.min(4, 1 + Math.floor(lv / 10)), ending: lv >= 40, hidden: lv >= 50 }; }
 
   g.StampsCore = { PRICE_ONE, PRICE_TEN, RATE, SOFT_FROM, HARD_AT, SR_EVERY, BDAY, CAP, FULL_COST, GIFT, GAIN, LIMITED,
-    bdTicketCount, EXTRA_INK, buyExtra, MELT_R, MELT_SR, meltable, meltValue, melt, dropCards, INK_PER_TEN, claimLetter, claimBdLetter, letterClaimed, cleanText, nextLimited, allLimited, DUPE_INK, UNLOCK, levelUp, canBeg, markBeg, load, save, gain, grantOnOpen, activeLimited, bdayWindow, rollRarity, pay, levelCost, isGate, gateBlocked, ssrUnlocked };
+    bdTicketCount, EXTRA_INK, buyExtra, MELT_R, MELT_SR, meltable, busyNow, meltValue, melt, dropCards, INK_PER_TEN, claimLetter, claimBdLetter, letterClaimed, cleanText, hasBody, writeStale, nextLimited, allLimited, DUPE_INK, UNLOCK, levelUp, canBeg, markBeg, load, save, gain, grantOnOpen, activeLimited, bdayWindow, rollRarity, pay, levelCost, isGate, gateBlocked, ssrUnlocked };
   // 各处喊一声就记上
   g.stampGain = gain; g.stampEarnFor = earnFor; g.stampEarnKindOf = earnKindOf;
   // 别的玩法不一处处去挂：callAI 成功一枪（她按下去的、不是后台）会广播 ai-ok，这儿按它是干嘛的分进几档。

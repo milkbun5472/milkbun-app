@@ -48,8 +48,9 @@ test("三处线路合到同一份，别再各写各的（one-public-mechanism）
   // 线下多了一档「无」（她 2026-12-04）：选了无就是空，其余照旧走公共那份
   ["const offlineActive = offlineApiId === \"__off__\" ? null : pickRoute(offlineApiId, active);",
    "const bgActive = pickRoute(bgApiId, active);",
-   "const apiFor = id => pickRoute((chatSettings[id] || {}).apiId, active);",
-   "const offlineApiFor = id => { const s = chatSettings[id] || {}; return s.offlineApiId === OFFLINE_ROUTE_GLOBAL ? offlineActive : pickRoute(s.offlineApiId || s.apiId, offlineActive); };"]
+   // 2026-12-08 起专线那两条读 routeLiveRef 里此刻的设置（后台排着写的中途换线路也跟着换），找法还是同一份 pickRoute 的写法
+   "const apiFor = id => { const L = routeLiveRef.current; return pickRouteLive((L.chatSettings[id] || {}).apiId, L.active); };",
+   "const offlineApiFor = id => { const L = routeLiveRef.current, s = L.chatSettings[id] || {}; return s.offlineApiId === OFFLINE_ROUTE_GLOBAL ? L.offlineActive : pickRouteLive(s.offlineApiId || s.apiId, L.offlineActive); };"]
     .forEach(l => assert.ok(app.indexOf(l) >= 0, "没走公共那份：" + l));
   // 旧那个「找不到就 null」的写法不许回来
   assert.doesNotMatch(app, /bgApiId \? \(apiProfiles\.find/);

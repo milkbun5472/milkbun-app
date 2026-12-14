@@ -23,7 +23,7 @@
         back ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: col } }, card && card.rarity !== "R" ? "★" : "")
           : h(React.Fragment, null,
             !face ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: 6, textAlign: "center",
-              fontFamily: F_DISPLAY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "#6a5f4e", lineHeight: 1.4 } }, card && card.text ? card.text.name : card && card.writing && Date.now() - Number(card.writingTs || 0) < (card.queued ? 1800000 : 180000) ? "还在写…" : card && card.held ? "还没写" : "没写好 · 点开重写") : null,
+              fontFamily: F_DISPLAY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "#6a5f4e", lineHeight: 1.4 } }, card && card.text ? card.text.name : card && card.writing && !(window.StampsCore && window.StampsCore.writeStale(card)) ? "还在写…" : card && card.held ? "还没写" : "没写好 · 点开重写") : null,
             h("span", { style: { position: "absolute", left: 4, top: 3, fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", fontWeight: 700, color: "#fff", background: col, borderRadius: 3, padding: "0 4px" } }, RZH[card.rarity]),
             face && card.text ? h("span", { style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "10px 5px 4px", background: "linear-gradient(transparent, rgba(0,0,0,.6))", color: "#fff",
               fontFamily: F_DISPLAY, fontSize: "calc(10.5px * var(--app-fs, 1))", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, card.text.name) : null)));
@@ -424,7 +424,7 @@
     // 升级页：一本打开的集邮册。奶油纸底、象牙白的卡、鼠尾草绿的盖印面板、旧铜金的邮戳；稀有度只让邮票本身变特别，整页不跟着变
     const P = "#39382F", P7 = "rgba(57,56,47,.78)", P5 = "#827C6F", GOLD = "#285C4B", LINE = "rgba(87,119,103,.38)", COPPER = "#B58C55", FRAME = "#577767";
     const rcL = card.rarity === "R" ? P : RC[card.rarity];
-    const stale = card.writing && Date.now() - Number(card.writingTs || 0) > (card.queued ? 1800000 : 180000);
+    const stale = C().writeStale(card);
     const S = C().load(), U = C().UNLOCK, ink = S.ink, cap = C().CAP[card.rarity] || 30;
     const starsAll = Math.round(cap / 10), stars = Math.min(starsAll, Math.floor(lv / 10));
     const tierFrom = Math.floor(lv / 10) * 10 || 1, nextGate = Math.min(cap, (Math.floor(lv / 10) + 1) * 10);
@@ -634,7 +634,7 @@
                 h("span", { style: { fontFamily: F_DISPLAY, fontSize: fs(14) } }, "一键盖到 " + nextGate + " 级"), h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), opacity: .75 } }, "共消耗 " + toGate)) : null)) : null) : null,
         // 还没写好
         !tx ? h("div", { "data-wk": "stampbox", style: { marginTop: 16, padding: "12px 14px", borderRadius: 12, border: "1px solid " + LINE } },
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: P5 } }, card.writing && !stale ? PT("他还在写，等一会儿。") : (card.err || "这一张没写出来。")),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), lineHeight: 1.6, color: P5, wordBreak: "break-word", userSelect: "text", WebkitUserSelect: "text" } }, card.writing && !stale ? PT("他还在写，等一会儿。") : (card.err || "这一张没写出来。")),
             (!card.writing || stale) ? h("button", { onClick: () => onRewrite(card), className: "active:opacity-70", style: { marginTop: 8, padding: "7px 16px", borderRadius: 999, border: "1px solid " + P, color: P, fontFamily: F_BODY, fontSize: fs(12.5) } }, "重写这一张") : null) : null,
         // 时刻回廊：卡上那句台词摆在这儿；R 卡就是他心里那句（她 2026-11-03：不塞进「那一刻」里）
         tx ? h(React.Fragment, null,
@@ -862,6 +862,9 @@
       // 早先写坏的：该是一段字的栏被写成了对象（SR「开头」「接着」全空），洗成字
       st0.cards = st0.cards.map(c => { if (!c.text || c.rarity === "SSR") return c; const bad = ["open", "rest", "sequel", "hidden", "his", "line", "narration", "thought", "real", "sound", "back"].some(k => c.text[k] && typeof c.text[k] === "object"); if (!bad) return c; n++; return Object.assign({}, c, { text: C().cleanText(c.text, c.rarity) }); });
       st0.cards = st0.cards.map(c => { if (!c.text || c.rarity === "SSR" && !/[（(]\s*S?S?R\s*[）)]/.test(JSON.stringify(c.text))) return c; const t2 = C().cleanText(c.text, c.rarity); if (JSON.stringify(t2) === JSON.stringify(c.text)) return c; n++; return Object.assign({}, c, { text: t2 }); });
+      // 只有卡名、正文空着的卡（线路截断那次存下来的，她 2026-12-12）：标出原因，好让「一起重写」认得出、卡上显示原因。
+      //   卡名和画面描述留着不清（她 2026-12-14「改吧」：原来整份清掉，图上压着的卡名也跟着没了）；重写时整份换掉
+      if (C().hasBody) st0.cards = st0.cards.map(c => { if (!c.text || c.writing || c.err || C().hasBody(c.text, c.rarity)) return c; n++; return Object.assign({}, c, { err: "这一张只写出了卡名，正文是空的，点一下重写" }); });
       if (n) C().save(st0); } catch (e) {} }, []);
     useEffect(() => { const got = C().grantOnOpen(Date.now(), characters.map(c => { const w = c.birthday ? C().bdayWindow(c.birthday, Date.now(), c.id) : null; return w ? { id: c.id, name: c.remark || c.name, year: w.year } : null; }).filter(Boolean)
       .concat((props.myBdays || []).map(m => { const w = m.birthday ? C().bdayWindow(m.birthday, Date.now(), "me_" + m.id) : null; return w ? { id: "me_" + m.id, name: "你（" + (m.name || "你") + "）", year: w.year } : null; }).filter(Boolean)),
@@ -970,10 +973,10 @@
             h(Avatar, { character: c, size: 46, radius: 10 }),
             on ? h("span", { style: { position: "absolute", right: -5, bottom: -5, width: 18, height: 18, borderRadius: 999, background: "#2f5d4a", color: "#15121f", fontSize: 11, lineHeight: "18px", textAlign: "center", fontWeight: 700 } }, "✓") : null),
           h("div", { style: { maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: on ? "#2f5d4a" : "rgba(47,42,34,.75)" } }, c.remark || c.name)); }));
-    if (open) { const card = (st.cards || []).find(c => c.id === open) || null; if (card) return h(CardPage, { key: card.id, onSwipe: d => { const ids = albumIds.current, k = ids.indexOf(card.id); if (k < 0) return; const nx = ids[k + d]; if (nx) setOpen(nx); else toast(d > 0 ? "已经是最后一张了" : "已经是第一张了"); }, t, card, char: charOf(card.charId), meName, onBack: () => setOpen(null), onDraw, onRewrite: c => onWrite([c]), toast, onPoke: (c, sd) => props.onPoke ? props.onPoke(c, sd) : null, onInner: c => props.onInner ? props.onInner(c) : null, onExtra: (id, xid, wish) => props.onExtra ? props.onExtra(id, xid, wish) : null, onExtraSend: (c, x) => props.onExtraSend && props.onExtraSend(c, x), onTheater: c => props.onTheater && props.onTheater(c), onReshot: c => props.onReshot ? props.onReshot(c) : null, onTheaterLine: id => props.onTheaterLine && props.onTheaterLine(id, card.id), onExtraDraw: (id, xid) => props.onExtraDraw ? props.onExtraDraw(id, xid) : null,
+    if (open) { const card = (st.cards || []).find(c => c.id === open) || null; if (card) return h(CardPage, { key: card.id, onSwipe: d => { const ids = albumIds.current, k = ids.indexOf(card.id); if (k < 0) return; const nx = ids[k + d]; if (nx) setOpen(nx); else toast(d > 0 ? "已经是最后一张了" : "已经是第一张了"); }, t, card, char: charOf(card.charId), meName: props.meNameFor ? props.meNameFor(card.charId) : meName, onBack: () => setOpen(null), onDraw, onRewrite: c => onWrite([c]), toast, onPoke: (c, sd) => props.onPoke ? props.onPoke(c, sd) : null, onInner: c => props.onInner ? props.onInner(c) : null, onExtra: (id, xid, wish) => props.onExtra ? props.onExtra(id, xid, wish) : null, onExtraSend: (c, x) => props.onExtraSend && props.onExtraSend(c, x), onTheater: c => props.onTheater && props.onTheater(c), onReshot: c => props.onReshot ? props.onReshot(c) : null, onTheaterLine: id => props.onTheaterLine && props.onTheaterLine(id, card.id), onExtraDraw: (id, xid) => props.onExtraDraw ? props.onExtraDraw(id, xid) : null,
       onSend: c => { props.onSend && props.onSend(c); }, onCanon: c => { props.onCanon && props.onCanon(c); } }); }
 
-    const isBad = c => !c.text && (!c.writing || Date.now() - Number(c.writingTs || 0) > (c.queued ? 1800000 : 180000));
+    const isBad = c => !c.text && (!c.writing || C().writeStale(c));
     const byChar = (st.cards || []).filter(c => albumChar === "all" || c.charId === albumChar);
     const themeOf = c => c.kind === "if" ? (c.theme || "IF") : c.kind === "bday" ? "生日" : c.kind === "mybday" ? "你的生日" : c.kind === "anniv" ? "纪念日" : c.kind === "time" ? (c.timeText || TIME_ZH[c.timeAt] || "别的时间") : "日常";
     const album = byChar.filter(c => (albumRar === "all" || (albumRar === "bad" ? isBad(c) : albumRar === "extra" ? (c.extras || []).some(x => x.text) : c.rarity === albumRar)) && (albumTheme === "all" || themeOf(c) === albumTheme)).slice().reverse();
@@ -1210,7 +1213,9 @@
           h("button", { onClick: () => { setMeltSel(null); setMeltArm(false); }, style: { padding: "6px 12px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "rgba(47,42,34,.55)" } }, "取消"),
           h("button", { "data-wk": "stampmeltgo", disabled: !picked.length, onClick: () => { if (!meltArm) { setMeltArm(true); return; } const r = C().melt(meltSel); (r.keys || []).forEach(k => { try { idbImgDel(k); idbImgDel("th_" + k); idbImgDel("th2_" + k); } catch (e) {} }); setMeltSel(null); setMeltArm(false); toast("熔了 " + r.n + " 张 R，得 " + r.ink + " 印泥"); },
             className: "active:opacity-70 disabled:opacity-40", style: { marginLeft: "auto", padding: "6px 16px", borderRadius: 999, background: meltArm ? "#b23a2e" : "#285C4B", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, meltArm ? "再点一次：熔掉" : "熔掉"))); })() : null;
-    const reOk = c => !!c.text && !c.writing;
+    // 能挑来重写的（她 2026-12-09「为啥不给我重写」截图：挑了 0 张）：原来认死 writing 这个标记——写到一半断掉、标记没收的那几张就永远点不动；
+    //   没写出字的那几张也挑不了，可它们才最该重写。现在只躲开【真的正在写】的那几张（跟熔卡同一个判断：超时就不算在写）
+    const reOk = c => !(C().busyNow ? C().busyNow(c) : c.writing);
     const reCalls = cs => { const by = {}; let n = 0; cs.forEach(c => { if (c.rarity === "SSR") n++; else by[c.charId] = (by[c.charId] || 0) + 1; }); Object.keys(by).forEach(k => { n += Math.ceil(by[k] / 10); }); return n; };
     const reBar = reSel != null ? (() => { const picked = (st.cards || []).filter(c => reSel.includes(c.id));
       return h("div", { "data-wk": "stamprebar", style: { position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 40, padding: "10px 16px calc(env(safe-area-inset-bottom) + 12px)", background: "#FFF8E9", borderTop: "1px solid rgba(47,42,34,.15)", boxShadow: "0 -4px 14px rgba(40,30,20,.1)" } },
@@ -1222,9 +1227,9 @@
           h("button", { "data-wk": "stamprego", disabled: !picked.length, onClick: () => { if (!reAllArm) { setReAllArm(true); return; } onWrite(picked); setReSel(null); setReAllArm(false); toast("在重写 " + picked.length + " 张"); },
             className: "active:opacity-70 disabled:opacity-40", style: { marginLeft: "auto", padding: "6px 16px", borderRadius: 999, background: reAllArm ? "#b23a2e" : "#285C4B", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, reAllArm ? "再点一次：重写" : "重写"))); })() : null;
     // 远信（她 2026-11-08）：对局页「远信」进来
-    if (tab === "run" && window.StampRunPage) return h(window.StampRunPage, { characters, cards: (st.cards || []).filter(c => c && !c.writing), meName, toast,
+    if (tab === "run" && window.StampRunPage) return h(window.StampRunPage, { characters, cards: (st.cards || []).filter(c => c && !c.writing), meName, meNameFor: props.meNameFor, toast,
       onBack: () => setTab("duel"), onRemember: props.onDuelRemember, closeOf: props.duelCloseOf, onChat: props.onDuelChat, onPhoto: props.onRunPhoto, useThumb: useStampThumb });
-    if (tab === "duel") return !window.StampDuelPage ? h("div", { "data-wk": "stampduelwait", className: "h-full flex flex-col", style: { background: "linear-gradient(#f1e9d8, #e9dfca)" } }, h(Head, { zh: "对局", bg: "transparent", ink: "#2f2a22", onBack: () => setTab("pull") }), h("div", { className: "px-6", style: { fontFamily: F_BODY, color: "#2f2a22", lineHeight: 1.8 } }, "对局这页还没下载下来。把 App 完全关掉再打开一次就好。")) : h(window.StampDuelPage, { characters, cards: (st.cards || []).filter(c => c && !c.writing), meName, toast,
+    if (tab === "duel") return !window.StampDuelPage ? h("div", { "data-wk": "stampduelwait", className: "h-full flex flex-col", style: { background: "linear-gradient(#f1e9d8, #e9dfca)" } }, h(Head, { zh: "对局", bg: "transparent", ink: "#2f2a22", onBack: () => setTab("pull") }), h("div", { className: "px-6", style: { fontFamily: F_BODY, color: "#2f2a22", lineHeight: 1.8 } }, "对局这页还没下载下来。把 App 完全关掉再打开一次就好。")) : h(window.StampDuelPage, { characters, cards: (st.cards || []).filter(c => c && !c.writing), meName, meNameFor: props.meNameFor, toast,
       onBack: () => setTab("pull"), onRemember: props.onDuelRemember, closeOf: props.duelCloseOf, onChat: props.onDuelChat, onReport: props.onDuelReport, preset: duelPreset, initialMode: entry.mode, onEntryBack: entry.back ? () => props.onReturnToWorld?.(entry.back) : null, onShop3D: props.onReturnToWorld ? () => props.onReturnToWorld("fairy-shop") : null, onRun: window.StampRunPage ? () => setTab("run") : null, useThumb: useStampThumb });
     if (tab === "album") return h("div", { "data-wk": "stampalbumpage", "data-page": "1", className: "h-full flex flex-col overflow-hidden", style: { background: "repeating-linear-gradient(180deg, transparent 0 116px, rgba(47,42,34,.07) 116px 117px, transparent 117px 120px), linear-gradient(#f1e9d8, #e9dfca)" } },
       // 融卡放右上角（她 2026-10-29）
@@ -1269,17 +1274,18 @@
             h("button", { "data-wk": "stamporphango", onClick: go, className: "active:opacity-60", style: { color: orphArm ? "#b23a2e" : "#577767", textDecoration: "underline", whiteSpace: "nowrap" } }, orphArm ? "再点一次删掉，回不来" : "清掉"),
             h("button", { "data-wk": "stamporphanhide", onClick: hide, "aria-label": "收起", className: "active:opacity-60", style: { padding: "0 4px", fontSize: "calc(13px * var(--app-fs, 1))", color: "rgba(47,42,34,.4)" } }, "×")); })(),
         // 写失败的（或者写了三分钟还没回来的）一起重写：同一个人的 R、SR 还是并成一次调用，SSR 各一次
-        (() => { const bad = (st.cards || []).filter(c => !c.text && (!c.writing || Date.now() - Number(c.writingTs || 0) > (c.queued ? 1800000 : 180000)));
-          const held = bad.filter(c => c.held).length;
+        //   筛了某个人（她 2026-12-11「切到某一个角色分类下面显示他自己有几张没写的，只写他的」）：只数他的、只写他的
+        (() => { const bad = (st.cards || []).filter(c => (!c.text || (C().hasBody && !C().hasBody(c.text, c.rarity))) && (!c.writing || C().writeStale(c)) && (albumChar === "all" || c.charId === albumChar));
+          const held = bad.filter(c => c.held).length, who = albumChar === "all" ? "" : (((charOf(albumChar) || {}).remark || (charOf(albumChar) || {}).name || "TA") + " ");
           return bad.length ? h("button", { "data-wk": "stamprewriteall", onClick: () => { onWrite(bad); toast((held === bad.length ? "在写 " : "在重写 ") + bad.length + " 张"); }, className: "w-full active:opacity-70",
-            style: { marginTop: 12, minHeight: 40, borderRadius: 10, border: "1px dashed #b23a2e", color: "#b23a2e", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, held === bad.length ? "攒了 " + bad.length + " 张还没写 · 一起写" : "有 " + bad.length + " 张没写好 · 一起" + (held ? "写" : "重写")) : null; })(),
+            style: { marginTop: 12, minHeight: 40, borderRadius: 10, border: "1px dashed #b23a2e", color: "#b23a2e", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, held === bad.length ? who + "攒了 " + bad.length + " 张还没写 · " + (who ? "只写这几张" : "一起写") : who + "有 " + bad.length + " 张没写好 · " + (who ? "" : "一起") + (held ? "写" : "重写")) : null; })(),
         album.length ? h("div", { "data-wk": "stampalbum", className: "grid", style: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 14, justifyItems: "center" } },
           album.slice(0, pgN).map(c => { const ch = albumChar === "all" ? charOf(c.charId) : null;   // 「全部」时每枚下面写是谁的
             return h("div", { key: c.id, className: "flex flex-col items-center", style: { gap: 3, minWidth: 0 } }, h("div", Object.assign({}, meltSel == null && reSel == null ? imgPick.press(c.id) : null, { style: Object.assign({}, meltSel == null && reSel == null ? imgPick.press(c.id).style : null, { position: "relative", opacity: (meltSel != null && !C().meltable(c)) || (reSel != null && !reOk(c)) ? .35 : 1 }) }), h(ImgPickMark, { pick: imgPick, id: c.id }), h(StampFace, { t, card: c, size: 88, onClick: imgPick.click(c.id, () => { if (reSel != null) { if (!reOk(c)) return; setReAllArm(false); return setReSel(s0 => s0.includes(c.id) ? s0.filter(x => x !== c.id) : s0.concat([c.id])); } if (meltSel == null) return setOpen(c.id); if (!C().meltable(c)) return; setMeltArm(false); setMeltSel(s0 => s0.includes(c.id) ? s0.filter(x => x !== c.id) : s0.concat([c.id])); }) }),
                 meltSel != null && meltSel.includes(c.id) ? h("span", { "data-wk": "stampmeltpick", style: { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 30, height: 30, borderRadius: 999, background: "rgba(178,58,46,.9)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, pointerEvents: "none" } }, "✓") : null,
                 reSel != null && reSel.includes(c.id) ? h("span", { "data-wk": "stamprepick", style: { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 30, height: 30, borderRadius: 999, background: "rgba(40,92,75,.9)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, pointerEvents: "none" } }, "✓") : null,
                 // 写好的卡正在重写：盖一层「在重写」（她 2026-11-03：多选重写以后看不出哪几张在写）
-                c.text && c.writing && Date.now() - Number(c.writingTs || 0) < (c.queued ? 1800000 : 180000) ? h("span", { "data-wk": "stamprewriting", style: { position: "absolute", left: 6, right: 6, bottom: 8, padding: "3px 0", borderRadius: 999, background: "rgba(40,92,75,.88)", color: "#fff", textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", pointerEvents: "none" } }, c.queued ? "排队重写" : "在重写…") : null,
+                c.text && c.writing && !C().writeStale(c) ? h("span", { "data-wk": "stamprewriting", style: { position: "absolute", left: 6, right: 6, bottom: 8, padding: "3px 0", borderRadius: 999, background: "rgba(40,92,75,.88)", color: "#fff", textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", pointerEvents: "none" } }, c.queued ? "排队重写" : "在重写…") : null,
                 // 没点开过的：右上角一个小点，淡淡的（她 2026-10-27：不要太明显）
                 // 有番外的 SSR：右上角折起一个小角（她 2026-10-27：纸边太显眼）
                 (c.extras || []).some(x => x.text) ? h("span", { "data-wk": "stampextratab", style: { position: "absolute", right: 5, top: 5, width: 14, height: 14, background: "linear-gradient(225deg, #ece3cf 0 50%, #d9c9a6 50% 100%)", boxShadow: "-1px 1px 2px rgba(40,30,20,.25)", borderBottomLeftRadius: 2, pointerEvents: "none" } }) : null,

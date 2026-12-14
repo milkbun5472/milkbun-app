@@ -7,12 +7,11 @@ const comp = fs.readFileSync(path.join(__dirname, "..", "js/components.js"), "ut
 // 她 2026-08-22：「我设了文风想修改编辑不了」。
 // 自定义文风以前只有「删除此预设」，没有编辑——她那份有四千字，删一次就得整份重贴。
 
-test("四个入口都有「编辑此预设」（单人/群 × 开局页/设置页）", () => {
-  assert.equal((comp.match(/编辑此预设/g) || []).length, 2);
-  assert.equal((comp.match(/删除此预设/g) || []).length, 2);
-  assert.equal((comp.match(/h\(OfflineSetupStyleSection, /g) || []).length, 2);
-  assert.equal((comp.match(/h\(OfflineSetupStyleEditor, /g) || []).length, 2);
-  assert.equal((comp.match(/h\(OfflineCustomStyleSection, \{ t, editor: styleEditor \}\)/g) || []).length, 2, "设置区复用同一组件");
+// 她 2026-12-12「这俩是不是一样的，收一下」：线下老的那排文风收进文风台，四个入口（单人/群 × 开局页/设置页）只摆一个「文风」
+test("四个入口都只摆一个「文风」，老的那排不再出现", () => {
+  assert.equal((comp.match(/h\(OfflineSetupStyleSection, /g) || []).length, 0);
+  assert.equal((comp.match(/h\(OfflineCustomStyleSection, /g) || []).length, 0);
+  assert.equal((comp.match(/h\(OfflineStylePresetSection, \{ t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab, styleKey, setStyleKey \}\)/g) || []).length, 4);
   assert.equal((comp.match(/const editCustomStyle = /g) || []).length, 1, "编辑只维护公共一份");
 });
 

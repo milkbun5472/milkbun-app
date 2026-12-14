@@ -1810,7 +1810,10 @@ function AlbumNavIcon({ kind, active }) {
 const ALBUM_ACCENT = "#8a6478";   // 藕：这一路谁都没用过（外卖暖、购物靛、健康草药）
 const ALBUM_ALERT = "#a8524a";    // 只给「删了又没真删的」和「锁起来的」
 const ALBUM_DIM = "#948e96";
-function AlbumView({ d, char, t, onBack, onRefresh, refreshing, onPeek, onDrawPhoto, drawing, drive, onPhotoEdit }) {
+function AlbumView({ d, char, t, onBack, onRefresh, refreshing, onPeek, onDrawPhoto, drawing, drive, onPhotoEdit, onSetPhotoImage, chatPhotos }) {
+  // 换图（群友 2026-12-12：「相册里写到的是聊天里发过的那张，点生成又画成另一张」）：从他聊天里发过的照片挑，或者从她手机里选
+  const [swap, setSwap] = useState(false);
+  const swapFile = useRef(null);
   const [keep, setKeep] = useState(() => phoneKeepLoad());
   const [tab, setTab] = useState("collections");
   const [opened, setOpened] = useState(null);
@@ -2010,6 +2013,24 @@ function AlbumView({ d, char, t, onBack, onRefresh, refreshing, onPeek, onDrawPh
       h("div", { "data-wk": "palbuminfo", style: { padding: "20px 20px 30px", background: "#000", color: "#fff" } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))", color: "#fff" } }, PTX(photo.caption || "照片")),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.8, color: "rgba(255,255,255,.6)", marginTop: 8, whiteSpace: "pre-wrap" } }, PTX(photo.desc || "没有留下介绍。")),
+        onSetPhotoImage ? h("button", { "data-wk": "palbumswap", className: "active:opacity-60", onClick: () => setSwap(true),
+          style: { marginTop: 12, marginRight: 8, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px solid rgba(255,255,255,.35)", background: "transparent", color: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "换成别的图") : null,
+        swap && onSetPhotoImage ? h(Sheet, { onClose: () => setSwap(false) },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "这张换成哪一张"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, margin: "4px 0 10px", lineHeight: 1.6 } }, "挑一张他在聊天里发过的，或者从你手机里选一张。换上的会收进「我收着的」，不花调用。"),
+          h("input", { ref: swapFile, type: "file", accept: "image/*", style: { display: "none" }, onChange: async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+            try { const dUrl = await resizeImageFile(f, 1600, 0.88); const ref = typeof imgToVault === "function" ? await imgToVault(dUrl) : dUrl; await onSetPhotoImage(photo, sig(photo), ref); setSwap(false); } catch (er) { window.__toast && window.__toast("这张图没读出来"); } } }),
+          h("button", { "data-wk": "palbumswapfile", onClick: () => swapFile.current && swapFile.current.click(), className: "w-full active:opacity-70",
+            style: { minHeight: 42, borderRadius: 12, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", marginBottom: 10 } }, "从我手机里选"),
+          (chatPhotos || []).length ? h("div", { "data-wk": "palbumswaplist", style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, maxHeight: "50vh", overflowY: "auto" } },
+            chatPhotos.map((c, i) => h("button", { key: c.ref + i, onClick: async () => { await onSetPhotoImage(photo, sig(photo), c.ref); setSwap(false); }, className: "active:opacity-70",
+              style: { position: "relative", aspectRatio: "1 / 1", borderRadius: 8, overflow: "hidden", background: "#ddd", padding: 0 } },
+              h("img", { src: String(c.ref).indexOf("iv_") === 0 && typeof resolveImg === "function" ? resolveImg(c.ref) : c.ref, alt: "", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }))))
+            : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, textAlign: "center", padding: "10px 0" } }, "他在聊天里还没发过照片")) : null,
+        // 存图（她 2026-12-12「查手机相册的图能不能搞个存图」）：画出来的那几张才有真图可存；走公共那一支 saveImgOriginal（iv_／img_／网址都认）
+        (drawnRef(photo) || drawnUrl(photo)) ? h("button", { "data-wk": "palbumsave", className: "active:opacity-60",
+          onClick: async () => { let ok = false; try { ok = typeof window.saveImgOriginal === "function" && await window.saveImgOriginal(drawnRef(photo) || drawnUrl(photo), (char && char.name || "相册") + "-" + String(photo.caption || "照片").slice(0, 16)); } catch (e) {} if (!ok && window.__toast) window.__toast("没存成，图可能已经不在了"); },
+          style: { marginTop: 12, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px solid rgba(255,255,255,.35)", background: "transparent", color: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "存图") : null,
         // TA的想法：黑底上用一道细线分栏，不再套一块浅灰圆角卡
         h("div", { style: { marginTop: 20, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,.14)" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(255,255,255,.42)", marginBottom: 9 } }, char.name + " 对这张照片的想法"),
@@ -5047,7 +5068,7 @@ function renderPhoneModule(key, d, ctx) {
   if (key === "browser") return h(BrowserView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek });
   if (key === "shopping") return h(ShoppingView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek, monthStats: (ctx.monthStats || {})["shopping"] });
   if (key === "takeout") return h(TakeoutView, { drive: ctx.drive, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek, monthStats: (ctx.monthStats || {})["takeout"] });
-  if (key === "album") return h(AlbumView, { drive: ctx.drive, onPhotoEdit: ctx.onPhotoEdit, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek, onDrawPhoto: ctx.onDrawPhoto, drawing: ctx.drawing });
+  if (key === "album") return h(AlbumView, { drive: ctx.drive, onPhotoEdit: ctx.onPhotoEdit, d, char, t, onBack: ctx.onBack, onRefresh: ctx.onRefresh, refreshing: ctx.refreshing, onPeek: ctx.onPeek, onDrawPhoto: ctx.onDrawPhoto, drawing: ctx.drawing, onSetPhotoImage: ctx.onSetPhotoImage, chatPhotos: ctx.chatPhotos });
   // ── 论坛：接【真论坛】，不再另生成一份光有标题的假货 ──
   // 论坛界面里她只看得见「匿名用户」和一个不认识的小号；哪些是TA发的，
   // 只有翻TA手机才知道。所以三个账号并排摆在这儿——查手机就是面具掉下来的地方。
@@ -5273,6 +5294,8 @@ function PhoneCarry({
   onDrawPhoto,
   onPhotoEdit,
   drawingPhoto,
+  onSetPhotoImage,   // (char, photo, key, ref)：相册这一张换成指定的图（聊天里他发过的、或她从手机里挑的）
+  chatPhotosFor,     // charId → 他在聊天里发过的真照片 [{ref, desc, ts}]
   onWatchStart,
   onWatchSend,
   onWatchReply,
@@ -5907,6 +5930,8 @@ function PhoneCarry({
     // 的指纹，不是 true/false——同屏两张的按钮不能一起转圈。
     onDrawPhoto: (photo, key, override) => onDrawPhoto && onDrawPhoto(char, photo, key, override),
     onPhotoEdit: items => onPhotoEdit && onPhotoEdit(char, items),
+    onSetPhotoImage: onSetPhotoImage ? (photo, key, ref) => onSetPhotoImage(char, photo, key, ref) : null,
+    chatPhotos: chatPhotosFor ? chatPhotosFor(char.id) : [],
     drawing: drawingPhoto || ""
   };
   // ── 时间线 + delta ──────────────────────────────────────────
@@ -6527,7 +6552,7 @@ function PhoneCarry({
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, "每间房一部手机，app 还是这些，里面是那间房里的他；跟主聊天那部分开存，互不影响。第一次打开哪个 app 才生成。"),
     h("div", { "data-wk": "phoneroomlist", className: "space-y-1 max-h-72 overflow-y-auto" }, (phoneRooms || []).map(r => { const on = (phoneRoomId || "main") === r.id;
       return h("button", { key: r.id, "data-on": on ? "1" : "0", onClick: () => { onPhoneRoom(r.id); setRoomPick(false); setOpen(null); }, className: "w-full text-left py-2.5 active:opacity-60", style: { display: "block", borderBottom: "1px solid " + t.line } },
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: on ? t.ink : t.sub, fontWeight: on ? 700 : 400 } }, (on ? "● " : "") + PTX(r.name)),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: on ? t.ink : t.sub, fontWeight: on ? 700 : 400 } }, on ? "● " : null, PTX(r.name)),   // 译文那一份是元素，不能拿字符串拼（拼了显示成 [object Object]）
         r.scenario ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, PTX(r.scenario)) : null); }))),
   pick && h(Sheet, {
     onClose: () => setPick(false)

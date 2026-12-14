@@ -15,7 +15,7 @@ test("对不上就整段挂最后，前面是空的（不补机翻）", () => {
   assert.equal(r[2], "晚安。不用勉强回复我。");
 });
 test("单聊、群聊都走这一份，挂了的不再拿机翻补", () => {
-  assert.equal((app.match(/bilingualSpread\(parts, bi\.zh,/g) || []).length, 2);
+  assert.ok((app.match(/bilingualSpread\(parts, bi\.zh,/g) || []).length >= 2);   // 单聊、群聊各一处分译文，各一处先查对不对得上（对不上不切）
   assert.match(app, /!_biCovered\.has\(bilingualKey\(w\)\)/);
   assert.match(app, /!gBiCovered\.has\(bilingualKey\(w\)\)/);
 });

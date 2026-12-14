@@ -54,7 +54,7 @@ test("手动推送不走这道闸，但一样记规模", () => {
   assert.ok(m, "抠不出 push()");
   const body = m[1];
   assert.ok(body.indexOf('block("gutted"') < 0, "手动推送她自己点过确认，不许拦");
-  assert.match(body, /noteShape\(saveShape\(saveData\)\)/, "手动推完没记规模，下一次自动备份会被自己的闸拦住");
+  assert.match(body, /noteShape\(saveShape\(rawSave\)\)/, "手动推完没记规模，下一次自动备份会被自己的闸拦住");
 });
 
 test("拦下来的理由要有人话，而且算【值得当场打断】的那一类", () => {

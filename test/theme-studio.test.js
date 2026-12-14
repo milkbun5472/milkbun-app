@@ -20,7 +20,8 @@ function loadStudio() {
 test("页面 CSS 会自动限定到选择的页面", () => {
   const s = loadStudio();
   const css = s.compile({ pageCSS: { thread: ".bubble, body { color:red }" } });
-  assert.match(css, /html\[data-lisa-screen="thread"\] \.bubble/);
+  // 2026-12 起聊天窗美化不再漏进从聊天里打开的页（话题卡、表情包页这些 pagesheet）
+  assert.match(css, /html\[data-lisa-screen="thread"\] body > :not\(\[data-wk="pagesheet"\]\) \.bubble/);
   // 2026-10-19 起 body 落到真的 body 上（群里：写 body 刷不到聊天页底下那一条米色，原来被换成了 html）
   assert.match(css, /html\[data-lisa-screen="thread"\] body\{ color:red \}/);
 });

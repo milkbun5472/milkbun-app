@@ -245,7 +245,7 @@ test("她敲的数要折回人民币再送出去，而且当场告诉她钱包�
   assert.ok(!/onSend\(a, note\.trim\(\)\)/.test(seg), "旧的 Number(amount) 那条路还在");
   assert.match(seg, /"从你钱包扣 ¥"\) \+ cny\.toFixed\(2\)/, "不是人民币时没说清真正扣多少");
   // 余额不够就按不下去——原来一按就是一条「余额不足」的 toast，钱先发出去了才知道
-  assert.match(seg, /const enough = cny != null && cny > 0 && \(payBal == null \|\| cny <= Number\(payBal\) \+ 1e-9\);/);
+  assert.match(seg, /const enough = cny != null && cny > 0 && \(payBal == null \|\| cny <= Number\(payBal\) \+ \(kinCard \|\| typeof window\.__creditAvail !== "function" \? 0 : window\.__creditAvail\(\)\) \+ 1e-9\);/);
   assert.match(seg, /disabled: !enough/);
 });
 

@@ -178,6 +178,7 @@ const runMonthly = (rec, nowStr) => {
   let state = { c1: rec };
   const ctx = {
     pad2: n => String(n).padStart(2, "0"),
+    setTimeout: () => 0, charCardSweep: () => {},
     r2: n => Math.round(n * 100) / 100,
     charWalletRef: { current: state },
     setCharWallet: fn => { state = fn(state); },

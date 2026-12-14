@@ -143,6 +143,33 @@
   // ---- 模型：让角色对给定段落（可跨多页）批注若干条 ----
   //   paras 是一段扁平的段落文本数组（可能跨好几页）；返回 [{i, note}]，i 是 paras 里的 0 基下标。
   //   输出走「逐行」而非 JSON 数组——弱模型逐行写「正好 N 条」比塞 JSON 数组可靠得多。
+  // 留痕的方式和标签（她 2026-12-14）：方式决定正文里画成什么样，标签是这条的口味，旁边小字
+  const ANN_MARKS = [{ k: "划线", zh: "在一句下面划线" }, { k: "波浪线", zh: "划一道波浪线" }, { k: "荧光笔", zh: "涂一笔荧光" }, { k: "圈", zh: "圈出一个词" },
+    { k: "问号", zh: "在旁边打个问号" }, { k: "感叹号", zh: "打个感叹号" }, { k: "星标", zh: "画颗星" }, { k: "旁批", zh: "在页边写一句话" }];
+  const ANN_TAGS = ["吐槽", "共鸣", "想到自己", "猜剧情", "心疼", "较劲", "好笑", "看穿了"];
+  // 正文里画出 TA 留的痕：划线、波浪线、荧光笔、圈词、问号、感叹号、星标。只画这一段里原样找得到的那几个字，叠在一起的只画先到的那条
+  const ANN_GLYPH = { 问号: "？", 感叹号: "！", 星标: "＊" };
+  function markPara(text, anns, t) {
+    const marks = (anns || []).filter(function (a) { return a && a.quote && a.mark && a.mark !== "旁批"; })
+      .map(function (a) { return { a: a, at: String(text).indexOf(a.quote) }; }).filter(function (x) { return x.at >= 0; }).sort(function (x, y) { return x.at - y.at; });
+    if (!marks.length) return text;
+    const out = []; let pos = 0;
+    marks.forEach(function (x, k) {
+      if (x.at < pos) return;
+      if (x.at > pos) out.push(text.slice(pos, x.at));
+      const a = x.a, c = t.tint, st = { textDecorationColor: c, textUnderlineOffset: "4px" };
+      if (a.mark === "划线") Object.assign(st, { textDecorationLine: "underline", textDecorationThickness: "1.5px" });
+      else if (a.mark === "波浪线") Object.assign(st, { textDecorationLine: "underline", textDecorationStyle: "wavy", textDecorationThickness: "1px" });
+      else if (a.mark === "荧光笔") Object.assign(st, { background: "linear-gradient(transparent 55%, " + skinAlpha(c, "55") + " 55%)" });
+      else if (a.mark === "圈") Object.assign(st, { border: "1.5px solid " + skinAlpha(c, "cc"), borderRadius: 999, padding: "0 3px" });
+      else Object.assign(st, { textDecorationLine: "underline", textDecorationStyle: "dotted" });
+      out.push(h("span", { key: "mk" + k, "data-wk": "readmark", "data-mark": a.mark, style: st }, x.a.quote));
+      if (ANN_GLYPH[a.mark]) out.push(h("sup", { key: "gl" + k, "data-wk": "readmarkglyph", style: { color: c, fontWeight: 700, fontSize: ".72em", marginLeft: 1 } }, ANN_GLYPH[a.mark]));
+      pos = x.at + x.a.quote.length;
+    });
+    if (pos < text.length) out.push(text.slice(pos));
+    return out;
+  }
   async function genAnnotations(active, char, profile, worldbook, paras, n, prior, ctxFor, talk) {
     const uName = (profile && profile.name) || "对方";
     const maxPara = paras.length;
@@ -153,7 +180,13 @@
       (talk || "") +
       (prior && prior.length ? "\n\n【你之前已经批注过的（别重复这些）】\n" + prior.map(function (a) { return "· " + a.note; }).join("\n") : "") +
       "\n\n【正文（按段落编号，可能跨好几页）】\n" + numbered +
-      "\n\n请就上面这段，写**正好 " + n + " 条**批注，可以分布在不同段落、也可多条落在同一段。\n【输出格式·务必严格遵守】只输出 " + n + " 行，每行一条批注，格式为 `段<段号>：<批注>`（段号是上面正文里的方括号编号，一行一条，冒号后直接写批注）。\n不要写 JSON、不要总起语、不要空行、不要任何多余的话——就这 " + n + " 行，一行都不能少。";
+      "\n\n请就上面这段，写**正好 " + n + " 条**批注，可以分布在不同段落、也可多条落在同一段。" +
+      // 批注的样子（她 2026-12-14「批注要是类型多一点就好了」→ 选 a＋b）：真人在书上留的痕迹不止一句话，划线、圈词、打个问号都是
+      "\n每条先挑一种留痕的方式，照你这一下真想怎么做来挑，几条之间换着用：" + ANN_MARKS.map(function (m) { return m.k + "（" + m.zh + "）"; }).join("、") + "。" +
+      "除了「旁批」，都要在「划的字」里照原文一字不差地抄出你划、圈、打记号的那几个字（一个词到一句话，必须是那一段里原样有的）；旁批这一格空着。" +
+      "批注那一格写你的话：划线、圈、记号可以很短甚至只写两三个字，旁批照你平时那样。标签从这几个里挑一个最贴的：" + ANN_TAGS.join("、") + "。" +
+      "\n【输出格式·务必严格遵守】只输出 " + n + " 行，每行一条，五格用竖线隔开：`段<段号>｜<方式>｜<划的字>｜<标签>｜<批注>`（段号是上面正文里的方括号编号）。" +
+      "\n不要写 JSON、不要总起语、不要空行、不要任何多余的话——就这 " + n + " 行，一行都不能少。";
     // 开满（她 2026-09-05：「顺便 maxtoken 也放开吧 65535」）。
     // ⚠️这一处原来是 Math.min(8000, 1200 + maxPara*280)——一页只有五六段时算出来才 2900，
     //   思考型模型光想就把它吃光，于是返回空、界面上写「Ta 没讲出来，换一页再试」。
@@ -168,6 +201,18 @@
     lines.forEach(function (line) {
       if (/[：:]\s*$/.test(line)) return;                        // 以冒号结尾的开场白（如「好的，这就来：」）
       if (/^(好的|没问题|以下|如下|这就|收到|明白|ok|okay)/i.test(line) && line.length < 14) return; // 短套话
+      // 新格式：段N｜方式｜划的字｜标签｜批注
+      const f5 = line.match(/^\s*(?:段|第)?\s*\[?\s*(\d+)\s*\]?\s*[｜|]\s*([^｜|]*)[｜|]\s*([^｜|]*)[｜|]\s*([^｜|]*)[｜|]\s*(.*)$/);
+      if (f5) {
+        let p5 = Math.max(1, Math.min(maxPara, Number(f5[1]) || 1));
+        const mk = ANN_MARKS.find(function (x) { return x.k === f5[2].trim(); }), q = f5[3].trim().replace(/^[「“"']|[」”"']$/g, ""), tag = f5[4].trim(), nt = f5[5].trim();
+        // 划的字得真在那一段里：模型抄错段号就在附近几段找；找不到就退回成普通旁批，不划错地方
+        let quote = "";
+        if (mk && mk.k !== "旁批" && q) { if (paras[p5 - 1] && paras[p5 - 1].indexOf(q) >= 0) quote = q; else { const k2 = paras.findIndex(function (pp) { return pp && pp.indexOf(q) >= 0; }); if (k2 >= 0) { p5 = k2 + 1; quote = q; } } }
+        if (!nt && !quote) return;
+        out.push({ i: p5 - 1, note: nt || "", mark: quote ? mk.k : "旁批", quote: quote, tag: ANN_TAGS.indexOf(tag) >= 0 ? tag : "" });
+        return;
+      }
       const m = line.match(/^\s*(?:段|第)?\s*\[?\s*(\d+)\s*\]?\s*[：:.、)\-\s]+(.+)$/);
       let para, note;
       if (m) { para = Number(m[1]); note = m[2].trim(); }
@@ -479,8 +524,12 @@
   // ============================================================
   // 阅读器
   // ============================================================
+  // 夜间模式（群友 2026-12-14「一起读书能换成夜间模式」）：只换读书这一页的底和字，暗底暖灰字，不动全 app 的主题；记在本机
+  const READ_NIGHT = { bg: "#1b1a18", bg2: "#262420", ink: "#d9d1c3", sub: "#aaa192", fog: "#7d7669", line: "#3a3631" };
   function Reader(props) {
-    const t = useTheme();
+    const t0 = useTheme();
+    const [night, setNight] = useState(function () { try { return !!loadJSON("x_readNight", false); } catch (e) { return false; } });
+    const t = night ? Object.assign({}, t0, READ_NIGHT) : t0;
     const book = props.book;
     // 挑过要下载的字体（站酷、手写这几支）：重开这本书时也得把它拉回来，不然退回书宋（ensure 自己会查重）
     if (book && book.font) readEnsureFont(book.font);
@@ -557,6 +606,66 @@
 
     const totalPages = pages ? pages.length : 1;
     const curParas = pages ? (pages[Math.min(pageIdx, totalPages - 1)] || []) : [];
+    // ---- 一起读 × 一起学（她 2026-12-14「都做吧」）：开成一门课、考考我、划线收闪卡。账都记进一起学那门课（study-core.js bookCourseFor）
+    const SCk = typeof window !== "undefined" ? window.StudyCore : null;
+    const course = SCk && SCk.bookCourseFor ? SCk.bookCourseFor(book, null, false) : null;
+    const ensureCourse = function () {
+      if (!SCk || !SCk.bookCourseFor) { props.toast && props.toast("一起学还没准备好"); return null; }
+      if (!partner && !course) { props.toast && props.toast("先邀一个人一起读，TA 来当这门课的老师"); setPickOpen(true); return null; }
+      const c = SCk.bookCourseFor(book, partner && partner.id, true);
+      if (c && book.courseId !== c.id) props.onPatch({ courseId: c.id });
+      return c;
+    };
+    // 「开成一门课」先问：新开一门，还是放进已有的哪门课（一门课可以挂好几本书）
+    const [coursePick, setCoursePick] = useState(false);
+    const attachTo = function (curId) {
+      setCoursePick(false);
+      const c = curId ? SCk.bookAttachTo(curId, book) : ensureCourse();
+      if (!c) return;
+      if (book.courseId !== c.id) props.onPatch({ courseId: c.id });
+      props.toast && props.toast(curId ? "放进了一起学的「" + c.subject + "」" : "开好了：一起学里的「" + c.subject + "」");
+    };
+    const [quiz, setQuiz] = useState(null);   // { list:[{q,opts,ans,explain}], ans:{i:选了哪个}, from, to }
+    const [quizBusy, setQuizBusy] = useState(false);
+    const doQuiz = async function () {
+      if (quizBusy) return;
+      if (!partner) { props.toast && props.toast("先邀一个人一起读，TA 来出题"); setPickOpen(true); return; }
+      const c = ensureCourse(); if (!c || !pages) return;
+      const from = Math.max(0, pageIdx - 2), text = pages.slice(from, pageIdx + 1).map(function (pg) { return pg.join("\n"); }).join("\n").slice(-7000);
+      setQuizBusy(true);
+      try {
+        const sys = readHead(props.ctxFor, partner) + "你和「" + (((props.profile || {}).name) || "她") + "」一起读《" + (book.title || "这本书") + "》，她刚读完下面这几页，你来考考她记住了没有、读懂了没有。"
+          + "\n【她刚读的】\n" + text
+          + "\n\n出 3 道单选题，只考这几页里真写了的东西：情节、人物做了什么为什么、关键的词句和意思；别考这几页之外的，也别考太细的数字。每题 4 个选项，只有一个对。"
+          + "explain 用你自己说话的样子讲一句为什么是这个答案。\n只输出 JSON：{\"quiz\":[{\"q\":\"题目\",\"opts\":[\"选项\",\"选项\",\"选项\",\"选项\"],\"ans\":正确选项的下标从0数,\"explain\":\"为什么\"}]}";
+        const raw = await callAI(bg, sys, [{ role: "user", content: "出题吧。" }], { biFor: partner });
+        const d = extractJSON(raw) || {};
+        const list = (Array.isArray(d.quiz) ? d.quiz : []).filter(function (x) { return x && x.q && Array.isArray(x.opts) && x.opts.length >= 2 && Number(x.ans) >= 0 && Number(x.ans) < x.opts.length; }).slice(0, 5);
+        if (!list.length) throw new Error("TA 没出成题，再试一次");
+        setQuiz({ list: list, ans: {}, from: from, to: pageIdx, curId: c.id });
+      } catch (e) { props.toast && props.toast(String((e && e.message) || e).slice(0, 80)); }
+      finally { setQuizBusy(false); }
+    };
+    const answerQuiz = function (i, k) {
+      if (!quiz || quiz.ans[i] != null) return;
+      const x = quiz.list[i], ok = Number(k) === Number(x.ans);
+      try { SCk.radioAnswer(quiz.curId, { id: "book_" + book.id + "_" + quiz.to + "_" + i, key: "book_" + book.id + "_" + quiz.to + "_" + i, q: x.q, opts: x.opts, ans: x.ans, explain: x.explain }, ok); } catch (e) {}
+      const ans = Object.assign({}, quiz.ans, { [i]: k }), nq = Object.assign({}, quiz, { ans: ans });
+      setQuiz(nq);
+      if (Object.keys(ans).length === quiz.list.length) {
+        const right = quiz.list.filter(function (y, j) { return Number(ans[j]) === Number(y.ans); }).length, wrong = quiz.list.filter(function (y, j) { return Number(ans[j]) !== Number(y.ans); }).map(function (y) { return String(y.q).slice(0, 30); });
+        try { SCk.pushCurriculumSummary(quiz.curId, "book_" + book.id + "_" + quiz.to, "在一起读里读完《" + (book.title || "") + "》第 " + (quiz.from + 1) + "–" + (quiz.to + 1) + " 页，" + partner.name + " 考了 " + quiz.list.length + " 道，对 " + right + " 道" + (wrong.length ? "，错在：" + wrong.join("／") : "") + "。"); } catch (e) {}
+      }
+    };
+    // 划的线、圈的词、她批的那句收成闪卡：正面是那几个字；外语的背面先放中文意思，再接批语
+    const toFlash = async function (a) {
+      const c = ensureCourse(); if (!c) return;
+      const front = String(a.quote || a.anchor || a.note || "").trim().slice(0, 200); if (!front) return;
+      let back = String(a.note || "").trim();
+      try { if (typeof translatableLang === "function" && translatableLang(front) && typeof translateToZh === "function") { const z = await translateToZh(front); const zz = String((z && z.zh) || z || "").trim(); if (zz && zz !== front) back = zz + (back ? "\n" + back : ""); } } catch (e) {}
+      const n = SCk.bookFlashAdd(c.id, [{ id: Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6), pointId: "book", front: front, back: (back || "（《" + (book.title || "") + "》里划的）").slice(0, 400), aside: "", createdAt: Date.now() }]);
+      props.toast && props.toast(n ? "收进「" + c.subject + "」的闪卡了" : "这张已经有了");
+    };
     const pageAnns = (book.annotations || []).filter(function (a) { return a.page === pageIdx; });
     const annsForPara = function (i) { return pageAnns.filter(function (a) { return a.para === i; }); };
 
@@ -807,26 +916,31 @@
       finally { setPulling(false); }
     };
 
-    const doAnnotate = async function () {
-      if (busy) return;
+    // 自动批（她 2026-12-12「为啥不能把现在这个按钮的范围做个自动开关」）：就是替她按这颗按钮——同一套「每次批几条」「范围几页」，
+    //   一次调用。翻到一页 TA 还没批过就从这页起批；读到批过那一段的最后一页，后台先把下一段批好。批过哪几页记在 annDone[角色id]
+    //   （TA 一段里可能有几页一条都没落，不能拿「这页有没有批注」当判据，不然会反复重批）。自动那一枪不占 busy，讨论照常能发
+    const autoRun = useRef(false);
+    const doAnnotate = async function (from, auto) {
+      const startP = typeof from === "number" ? from : pageIdx;
+      if (auto ? autoRun.current : busy) return;
       // ⚠️问的要是【真正会被拿去调的那条线路】：这三处用的是 bg（bgActive || active），
       //   却拦在 props.active 上——只配了后台便宜线路的时候，明明能跑却被挡住。
       if (!bg) { props.toast && props.toast("请先到设置配置 API"); return; }
-      if (!partner) { setPickOpen(true); return; }
-      setBusy(true);
+      if (!partner) { if (!auto) setPickOpen(true); return; }
+      if (auto) autoRun.current = true; else setBusy(true);
       try {
         // 批注范围：从当前页起、跨 span 页（span=1 就是本页）。把这些页的段落拍平成一串，让 TA 批。
         const span = book.annSpan || 1;
-        const endP = Math.min(totalPages - 1, pageIdx + span - 1);
+        const endP = Math.min(totalPages - 1, startP + span - 1);
         const flat = [];
-        for (let pg = pageIdx; pg <= endP; pg++) {
+        for (let pg = startP; pg <= endP; pg++) {
           (pages[pg] || []).forEach(function (txt, pi) { flat.push({ page: pg, para: pi, text: txt }); });
         }
         if (!flat.length) { props.toast && props.toast("这一段没有正文"); return; }
         const want = book.perPass || 3;
         const texts = flat.map(function (f) { return f.text; });
         // 已有的（本范围内、同角色）批注，作为「别重复」的底子
-        const priorNotes = (book.annotations || []).filter(function (a) { return a.page >= pageIdx && a.page <= endP && a.charId === partner.id; }).map(function (a) { return { note: a.note }; });
+        const priorNotes = (book.annotations || []).filter(function (a) { return a.page >= startP && a.page <= endP && a.charId === partner.id; }).map(function (a) { return { note: a.note }; });
         // 数量不够就自动补一轮：把已批的告诉它别重复，再要剩下的。按次计费、输出免费，多调一两次不心疼。
         let notes = [];
         for (let round = 0; round < 3 && notes.length < want; round++) {
@@ -835,17 +949,30 @@
           if (!got.length) break; // 这轮一条都没补出来，别再空转
           notes = notes.concat(got);
         }
-        if (!notes.length) { props.toast && props.toast("Ta 没批出新东西，换一段再试"); return; }
+        const doneNow = function (b) { const all = Object.assign({}, b.annDone || {}), mine = (all[partner.id] || []).slice(); for (let pg = startP; pg <= endP; pg++) if (mine.indexOf(pg) < 0) mine.push(pg); all[partner.id] = mine; return all; };
+        if (!notes.length) { if (auto) props.onPatch(function (b) { return { annDone: doneNow(b) }; }); else props.toast && props.toast("Ta 没批出新东西，换一段再试"); return; }
         notes = notes.slice(0, want);
         const add = notes.map(function (nn) {
           const f = flat[nn.i] || flat[0];
-          return { id: "an_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), page: f.page, para: f.para, note: nn.note, charId: partner.id, charName: partner.name, ts: Date.now() };
+          return Object.assign({ id: "an_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), page: f.page, para: f.para, note: nn.note, charId: partner.id, charName: partner.name, ts: Date.now() },
+            nn.quote ? { mark: nn.mark, quote: nn.quote } : {}, nn.tag ? { tag: nn.tag } : {});
         });
-        props.onPatch(function (b) { return { annotations: (b.annotations || []).concat(add), lastReadTs: Date.now() }; });
-        props.toast && props.toast(partner.name + " 批了 " + add.length + " 条" + (span > 1 ? "（跨 " + (endP - pageIdx + 1) + " 页）" : ""));
-      } catch (e) { props.toast && props.toast("批注失败：" + (e.message || "重试")); }
-      finally { setBusy(false); }
+        props.onPatch(function (b) { return { annotations: (b.annotations || []).concat(add), annDone: doneNow(b), lastReadTs: Date.now() }; });
+        if (!auto) props.toast && props.toast(partner.name + " 批了 " + add.length + " 条" + (span > 1 ? "（跨 " + (endP - startP + 1) + " 页）" : ""));
+      } catch (e) { if (!auto) props.toast && props.toast("批注失败：" + (e.message || "重试")); }
+      finally { if (auto) autoRun.current = false; else setBusy(false); }
     };
+    // 停在一页满 4 秒才算在读（一路快翻过去的不批）；言秋走亲读通道，不自动送
+    useEffect(function () {
+      if (!book.annAuto || !partner || isYanqiu || !bg || !pages || !totalPages) return;
+      const tm = setTimeout(function () {
+        const done = (book.annDone || {})[partner.id] || [];
+        const had = function (pg) { return done.indexOf(pg) >= 0 || (book.annotations || []).some(function (a) { return a.page === pg && a.charId === partner.id; }); };
+        if (!had(pageIdx)) doAnnotate(pageIdx, true);
+        else if (pageIdx + 1 < totalPages && !had(pageIdx + 1)) doAnnotate(pageIdx + 1, true);
+      }, 4000);
+      return function () { clearTimeout(tm); };
+    }, [pageIdx, book.annAuto, partner && partner.id, pages && pages.length, (book.annDone || {})[partner && partner.id] && (book.annDone || {})[partner.id].length]);
 
     const sendDiscuss = async function () {
       const v = draft.trim();
@@ -962,6 +1089,12 @@
       setOpen ? h("div", { "data-wk": "block", style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 14, marginTop: 9, padding: "9px 11px", borderRadius: 12, background: skinAlpha(t.bg2, "cc"), border: "1px solid " + t.line } },
         // 正文字体（群友 2026-10-14：「希望能让一起读界面字体修改为默认系统字体」，她：「不能多搞几个字体选择吗」）：
         //   名单只问 FontChoice 那一份（跟主题换字体同一份，one-public-mechanism），书宋＝原来那支，记在这本书上
+        h("button", { "data-wk": "readcourse", "data-on": course ? "1" : "0", onClick: function () { if (course) { props.toast && props.toast("这本已经在一起学的「" + course.subject + "」里，去一起学就能上课"); return; } if (!partner && !((SCk && SCk.loadCurricula && SCk.loadCurricula()) || []).length) { ensureCourse(); return; } setCoursePick(true); },
+          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "3px 10px", borderRadius: 999, color: course ? t.bg2 : t.sub, background: course ? t.ink : "transparent", border: "1px solid " + (course ? t.ink : t.line) } },
+          course ? "已开成课" : "开成一门课"),
+        h("button", { "data-wk": "readnight", "data-on": night ? "1" : "0", onClick: function () { const v = !night; setNight(v); try { saveJSON("x_readNight", v); } catch (e) {} },
+          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "3px 10px", borderRadius: 999, color: night ? t.bg : t.sub, background: night ? t.ink : "transparent", border: "1px solid " + (night ? t.ink : t.line) } },
+          night ? "夜间：开" : "夜间：关"),
         h("div", { "data-wk": "readfont", style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 5, width: "100%" } },
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, whiteSpace: "nowrap" } }, "字体"),
           readFaces().map(function (o) { const on = (book.font || "") === o.key;
@@ -978,6 +1111,9 @@
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, whiteSpace: "nowrap" } }, "范围"),
           h(Stepper, { value: span, min: 1, max: 8, onChange: function (v) { props.onPatch({ annSpan: v }); } }),
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, whiteSpace: "nowrap" } }, span > 1 ? "页（从当前起）" : "页")) : null,
+        partner && !isYanqiu ? h("button", { "data-wk": "readannauto", "data-on": book.annAuto ? "1" : "0", onClick: function () { props.onPatch({ annAuto: !book.annAuto }); },
+          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "3px 10px", borderRadius: 999, color: book.annAuto ? t.bg2 : t.sub, background: book.annAuto ? t.ink : "transparent", border: "1px solid " + (book.annAuto ? t.ink : t.line) } },
+          book.annAuto ? "自动批：开" : "自动批：关") : null,
         partner && span > 1 ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.tint, whiteSpace: "nowrap" } }, "本页～第 " + Math.min(totalPages, pageIdx + span) + " 页") : null
       ) : null);
 
@@ -1003,7 +1139,7 @@
                 paddingLeft: 11, marginLeft: -11,
                 // 页边那道记号：TA批过就实线、只讲解过就虚一点，两种一眼分得开
                 borderLeft: hot ? ("2px " + (anns.length ? "solid" : "dotted") + " " + skinAlpha(t.tint, anns.length ? "bb" : "77")) : "2px solid transparent",
-                WebkitUserSelect: "text", userSelect: "text" } }, p),
+                WebkitUserSelect: "text", userSelect: "text" } }, markPara(p, anns, t)),
               // 中译中·逐段讲解卡片
               ex ? h("div", Object.assign({ key: "ex_" + i }, pagePressProps(function () {
                   requestAppConfirm("删掉这条讲解？", String(ex.text || "").replace(/\s+/g, " ").slice(0, 40) + "…",
@@ -1033,8 +1169,9 @@
                   ch ? h(Avatar, { character: ch, size: 18, radius: 6 }) : null,
                   h("div", { style: { flex: 1 } },
                     h("div", { style: { display: "flex", alignItems: "center", gap: 4, marginBottom: 2 } },
-                      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: isRead ? "#3f6ea8" : t.tint } }, a.who === "user" ? "我批" + (a.anchor ? "「" + a.anchor.slice(0, 14) + (a.anchor.length > 14 ? "…" : "") + "」" : "") : a.charName + (isRead ? " · 亲读" : a.replyOf ? " · 回你的批语" : "")),
-                      (tp && typeof TtsDot === "function") ? h(TtsDot, { k: "rann" + a.id, text: a.note, spk: ch, tp: tp }) : null),
+                      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: isRead ? "#3f6ea8" : t.tint } }, a.who === "user" ? "我批" + (a.anchor ? "「" + a.anchor.slice(0, 14) + (a.anchor.length > 14 ? "…" : "") + "」" : "") : a.charName + (isRead ? " · 亲读" : a.replyOf ? " · 回你的批语" : "") + (a.quote ? " · " + a.mark + "「" + a.quote.slice(0, 12) + (a.quote.length > 12 ? "…" : "") + "」" : "") + (a.tag ? " · " + a.tag : "")),
+                      (tp && typeof TtsDot === "function") ? h(TtsDot, { k: "rann" + a.id, text: a.note, spk: ch, tp: tp }) : null,
+                      course && (a.quote || a.anchor) ? h("button", { "data-wk": "readflash", onClick: function (e) { e.stopPropagation(); toFlash(a); }, style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, border: "1px solid " + t.line, borderRadius: 999, padding: "0 7px" } }, "收进闪卡") : null),
                     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: isRead ? t.ink : t.sub } }, transShow(a.note))));
               }));
           }));
@@ -1055,7 +1192,9 @@
         ? h(Fragment, null,
             h("button", { "data-wk": "block", onClick: queueForYanqiu, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff", background: "#3f6ea8", borderRadius: 999, padding: "9px 15px", boxShadow: "0 3px 12px rgba(63,110,168,.3)" }, "data-wk": "readreaderbtn", "data-part": "10" }, "📨 送这页给言秋"),
             h("button", { "data-wk": "block", onClick: pullYanqiuReplies, disabled: pulling, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#3f6ea8", background: t.bg2, border: "1px solid #3f6ea855", borderRadius: 999, padding: "9px 14px", opacity: pulling ? .6 : 1 }, "data-wk": "readreaderbtn", "data-part": "11" }, pulling ? "取…" : "📥 取批注"))
-        : h("button", { "data-wk": "block", onClick: doAnnotate, disabled: busy, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#f3efe6", background: t.ink, borderRadius: 999, padding: "9px 15px", boxShadow: "0 3px 12px rgba(0,0,0,.22)", opacity: busy ? .6 : 1 }, "data-wk": "readreaderbtn", "data-part": "12" }, "✎ 批注"),
+        : h("button", { "data-wk": "block", onClick: function () { doAnnotate(); }, disabled: busy, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#f3efe6", background: t.ink, borderRadius: 999, padding: "9px 15px", boxShadow: "0 3px 12px rgba(0,0,0,.22)", opacity: busy ? .6 : 1 }, "data-wk": "readreaderbtn", "data-part": "12" }, "✎ 批注"),
+      // 只看小说的书不出这颗（她 2026-12-14「也不是强制的对吧，有时候也只是看小说」）：开成过课的才有
+      course ? h("button", { "data-wk": "readquiz", onClick: doQuiz, disabled: quizBusy, style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line, borderRadius: 999, padding: "9px 14px", opacity: quizBusy ? .6 : 1 } }, quizBusy ? "在出题…" : "考考我") : null,
       h("button", { "data-wk": "readnarr", "data-on": narr ? "1" : "0", onClick: function () { if (narr) narrStop(); else narrStart(pageIdx, 0); },
         style: { pointerEvents: "auto", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: narr ? "#fff" : t.ink, background: narr ? t.tint : t.bg2, border: "1px solid " + (narr ? t.tint : t.line), borderRadius: 999, padding: "9px 14px" } },
         narr ? (narr.st === "gen" ? "… 准备念" : "⏸ 停下") : "🔈 TA 念"),
@@ -1073,9 +1212,33 @@
     const yqHead = (isYanqiu && (pageUserNotes.length || pendingHere.length)) ? h("div", { className: "shrink-0", style: { padding: "8px 16px", borderBottom: "1px solid " + t.line, background: t.bg2, maxHeight: 130, overflowY: "auto" } },
       pendingHere.length ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#3f6ea8", marginBottom: pageUserNotes.length ? 6 : 0 } }, characterText(partner, "📨 这页已送给言秋 · 去 CC 戳他，他写回后点「📥 取批注」")) : null,
       pageUserNotes.map(function (a) { return h("div", { key: a.id, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#c96a94", lineHeight: 1.5, marginTop: 4 }, "data-wk": "readreader" }, "✎ " + (a.anchor ? "「" + a.anchor.slice(0, 20) + "…」 " : "") + a.note); })) : null;
-    return h("div", { className: "h-full flex flex-col", style: { position: "relative" }, "data-wk": "readreader", "data-part": "r2" },
+    return h("div", { className: "h-full flex flex-col", style: night ? { position: "relative", background: READ_NIGHT.bg, color: READ_NIGHT.ink } : { position: "relative" }, "data-wk": "readreader", "data-part": "r2", "data-night": night ? "1" : "0" },
       full ? h("div", { className: "shrink-0", style: { height: "env(safe-area-inset-top)" } }) : h(Head, { zh: book.title, sub: partner ? "和 " + partner.name + " 一起读" : "还没邀人", onBack: props.onBack }),
       full ? null : topbar, full ? null : yqHead, reader, selBar, full ? null : actionBar, footer,
+      // 考考我那几道题：一题一块，点选项当场判对错、给 TA 那句解释；答完一并记进那门课（错的进错题本）
+      coursePick ? h("div", { "data-wk": "readcoursepick", onClick: function () { setCoursePick(false); }, style: { position: "absolute", inset: 0, zIndex: 40, background: "rgba(0,0,0,.35)", display: "flex", alignItems: "flex-end" } },
+        h("div", { onClick: function (e) { e.stopPropagation(); }, style: { width: "100%", maxHeight: "70%", overflowY: "auto", background: t.bg, borderRadius: "16px 16px 0 0", padding: "16px 16px calc(16px + env(safe-area-inset-bottom))" } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, fontWeight: 600, marginBottom: 10 } }, "《" + (book.title || "") + "》放进哪门课"),
+          partner ? h("button", { "data-wk": "readcoursenew", onClick: function () { attachTo(null); }, className: "w-full", style: { display: "block", textAlign: "left", padding: "10px 12px", marginBottom: 6, borderRadius: 10, background: t.ink, color: t.bg, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))" } }, "新开一门「读《" + String(book.title || "").slice(0, 16) + "》」，" + partner.name + " 当老师") : null,
+          ((SCk && SCk.loadCurricula && SCk.loadCurricula()) || []).slice().sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); }).map(function (c) {
+            const nb = (c.materials || []).filter(function (m) { return m && m.bookId; }).length;
+            return h("button", { key: c.id, "data-wk": "readcourseitem", onClick: function () { attachTo(c.id); }, className: "w-full", style: { display: "block", textAlign: "left", padding: "10px 12px", marginBottom: 6, borderRadius: 10, background: t.bg2, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))" } },
+              "放进「" + c.subject + "」" + (nb ? "（已有 " + nb + " 本书）" : "")); }))) : null,
+      quiz ? h("div", { "data-wk": "readquizsheet", onClick: function () { setQuiz(null); }, style: { position: "absolute", inset: 0, zIndex: 40, background: "rgba(0,0,0,.35)", display: "flex", alignItems: "flex-end" } },
+        h("div", { onClick: function (e) { e.stopPropagation(); }, style: { width: "100%", maxHeight: "80%", overflowY: "auto", background: t.bg, borderRadius: "16px 16px 0 0", padding: "16px 16px calc(16px + env(safe-area-inset-bottom))" } },
+          h("div", { className: "flex items-center justify-between", style: { marginBottom: 10 } },
+            h("span", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, fontWeight: 600 } }, (partner ? partner.name : "TA") + " 考你 · 第 " + (quiz.from + 1) + "–" + (quiz.to + 1) + " 页"),
+            h("button", { onClick: function () { setQuiz(null); }, style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, Object.keys(quiz.ans).length === quiz.list.length ? "完成" : "关上")),
+          quiz.list.map(function (x, i) { const got = quiz.ans[i];
+            return h("div", { key: i, "data-wk": "readquizq", style: { marginBottom: 14 } },
+              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.6, marginBottom: 6 } }, (i + 1) + ". " + x.q),
+              x.opts.map(function (o, k) { const isAns = Number(k) === Number(x.ans), picked = got != null && Number(got) === k;
+                return h("button", { key: k, "data-wk": "readquizopt", onClick: function () { answerQuiz(i, k); }, className: "w-full", style: { display: "block", textAlign: "left", marginBottom: 5, padding: "8px 11px", borderRadius: 9,
+                  fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink,
+                  border: "1px solid " + (got != null && isAns ? "#3f8a5a" : picked ? "#b0503f" : t.line), background: got != null && isAns ? "#3f8a5a1a" : picked ? "#b0503f14" : t.bg2 } }, String.fromCharCode(65 + k) + "  " + o); }),
+              got != null ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: Number(got) === Number(x.ans) ? "#3f8a5a" : "#b0503f", marginTop: 4, lineHeight: 1.6 } },
+                (Number(got) === Number(x.ans) ? "对了。" : "不对，是 " + String.fromCharCode(65 + Number(x.ans)) + "。") + (x.explain ? x.explain : "")) : null); }),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "答过的记在一起学「" + ((course && course.subject) || "") + "」里，错的进错题本。"))) : null,
       noteSheet ? h(NoteSheet, { anchor: noteSheet.anchor, t: t, mine: !!noteSheet.mine, who: partner ? partner.name : "Ta", onSave: function (v) { if (noteSheet.mine) saveMyNote(noteSheet.anchor, v); else saveNoteForYanqiu(noteSheet.anchor, v); }, onClose: function () { setNoteSheet(null); } }) : null,
       pickOpen ? h(PartnerPicker, { characters: props.characters, currentId: book.partnerId, t: t,
         roomId: book.roomId || "main",

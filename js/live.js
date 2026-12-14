@@ -924,13 +924,13 @@
     const pickSong = t2 => addEvent(x => ({ ...x, song: t2 }), (get(curId).as === "mask" ? get(curId).maskName : (get(curId).meName || uName)) + " 点了一首《" + t2 + "》", true);
     const buy = item => {
       const s = get(curId); if (!s || !item || !props.buy) return;
-      if (typeof props.wallet === "number" && props.wallet < item.price) { toast("钱包余额不够"); return; }
+      if (typeof props.wallet === "number" && props.wallet + (typeof window.__creditAvail === "function" ? window.__creditAvail() : 0) < item.price) { toast("钱包余额不够"); return; }
       props.buy(item, s.host || "主播");
       addEvent(x => x, meName() + " 在直播间下单了「" + item.name + "」", false);
     };
     const gift = (g, amount) => {
       const s = get(curId); if (!s) return;
-      if (typeof props.wallet === "number" && props.wallet < amount) { toast("钱包余额不够"); return; }
+      if (typeof props.wallet === "number" && props.wallet + (typeof window.__creditAvail === "function" ? window.__creditAvail() : 0) < amount) { toast("钱包余额不够"); return; }
       const name = s.as === "mask" ? s.maskName : (s.meName || uName);
       props.pay(-amount, "直播打赏 · " + (s.host || "主播") + "「" + g + "」");
       // 主播只到手一半（平台抽成）

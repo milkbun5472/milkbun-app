@@ -34,7 +34,7 @@ test("接线：设置存得住、每轮要、回来存、卡上用", () => {
   assert.match(app, /stateTpl: typeof cleanStateTpl === "function" \? cleanStateTpl\(s\.stateTpl\) : null/);
   assert.match(app, /stateExtraSpec\(stateTplFor\(settingsFor\(charId\)\)\)/);
   assert.match(app, /st\.extra = pickStateExtra\(_tp, parsed\.extra\)/);
-  assert.match(app, /tpl: roomCard \|\| typeof stateTplFor !== "function" \? null : stateTplFor\(settingsFor\(scc\.id\)\)/);
+  assert.match(app, /tpl: roomCard \|\| typeof stateTplFor !== "function" \? null : \(\(\) => \{ const own = stateTplFor\(settingsFor\(scc\.id\)\);/);
   assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist \}\)/);
   assert.match(comp, /stateTpl: cleanStateTpl\(stateTpl\),/);
 });
@@ -52,6 +52,6 @@ test("一张 HTML 就能装：<!--栏 --> 里写的栏就是自己加的栏，�
 test("设置页：贴进带栏的 HTML 当场把栏换上，手填那一格收起来", () => {
   const ed = slice(comp, "function StateTplEditor(", "function dateTapTs(");
   assert.ok(ed.length > 100, "抠不出 StateTplEditor");
-  assert.match(ed, /const d = stateTplHtmlFields\(e\.target\.value\)/);
+  assert.match(ed, /const d = group \? null : stateTplHtmlFields\(e\.target\.value\)/);
   assert.match(ed, /!declared && fields\.map/);
 });

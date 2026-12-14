@@ -97,8 +97,12 @@
       players: st.players.map(p => ({ key: p.key, name: p.name, n: p.hand.length })), log: logOf(st) }),
     privOf: (st, i) => ({ hand: st.players[i].hand.slice(), drawnUid: st.turn === i ? st.drawnUid || null : null }),
     turn: v => v.turn,
-    act(st, i, mv) { const a = { kind: cut(mv.kind, 10), uid: cut(mv.uid, 12), color: cut(mv.color, 1), say: cut(mv.say, 100) }; a.uno = st.players[i].hand.length === 2; CD().uno.C.act(st, a, Math.random); },
-    npc: (st, i, inv, slip) => CD().uno.local(st, Math.random, slip == null ? npcSlip(st, inv) : slip),
+    act(st, i, mv) { const a = { kind: cut(mv.kind, 10), uid: cut(mv.uid, 12), color: cut(mv.color, 1), say: cut(mv.say, 100) };
+      // 喊没喊 UNO 照这一手自己带的（她 2026-12-14「联机为啥不弄」）：原来一律当喊过，谁都不罚。真人是出牌前点「UNO」；
+      //   角色、NPC 由手机替着出，照水平偶尔忘喊（跟它们出错牌同一个 slip）
+      a.uno = mv.uno === true; CD().uno.C.act(st, a, Math.random); },
+    npc: (st, i, inv, slip) => { const s0 = slip == null ? npcSlip(st, inv) : slip, mv = CD().uno.local(st, Math.random, s0);
+      return mv && mv.uno && Math.random() < Math.max(.08, s0) ? Object.assign({}, mv, { uno: false }) : mv; },
     local(v, i, pv) {
       return { status: "playing", turn: v.turn, direction: v.direction, color: v.color, pendingDraw: v.pendingDraw, drawnUid: pv.drawnUid || null, w4: v.w4, rules: v.rules,
         discard: v.top ? [v.top] : [], deck: [], log: [], players: v.players.map((p, j) => ({ key: p.key, name: p.name, hand: j === i ? pv.hand : placeholders(p.n) })) };
@@ -518,6 +522,56 @@
   ADAPTERS.spy.roundLabel = v => nth(v.round, "轮");
   ADAPTERS.lingxi.roundLabel = v => nth(((v.rounds || []).length) + (v.phase === "done" ? 0 : 1), "轮");
 
+  // ───────────── 花札（こいこい，2~4 人）─────────────
+  //   手牌只发到自己那台；桌上摊着的、每家收进来的、喊没喊こいこい都是公开的。角色喊不喊照 TA 自己的人设（带 TA 来的那台掂量，不花调用）
+  const HF = () => root.HanafudaCore;
+  const HF_ID = /^(1[0-2]|[1-9])[a-d]$/;
+  const cleanHf = v => { const s = cut(v, 3); return HF_ID.test(s) ? s : null; };
+  const cleanHfs = (a, n) => arr(a, n).map(cleanHf).filter(Boolean);
+  const hfSettle = st => { for (let k = 0; k < 20 && st.phase === "done"; k++) { st.lastShow = { roundNo: st.roundNo, result: st.result }; if (st.status !== "playing") break; HF().nextRound(st); } return st; };
+  // 角色那台：只有自己那手牌，别家手里按张数摆空位；牌堆只要张数
+  const hfLocal = (v, i, pv) => Object.assign({}, v, { pending: v.ask || null, deck: Array(v.deckN || 0).fill("x"), koiBy: v.koiBy || [], log: [],
+    players: v.players.map((p, j) => Object.assign({}, p, { hand: j === i ? pv.hand.slice() : Array(p.n || 0).fill("x") })) });
+  handAdapter("hanafuda", {
+    zh: "花札", seatRange: () => ({ min: 2, max: 4 }),
+    // 发牌当场就能结束一盘（手四）：结完接着发，直到有人要出手或者整局打完
+    init(inv, ctx) { const c = ctx.cfg || {}; return hfSettle(HF().newGame(playersOf(inv), { rounds: c.hfRounds })); },
+    act(st, i, mv) { const k = ["play", "pick", "koi"].indexOf(mv.kind) >= 0 ? mv.kind : "play"; HF().apply(st, i, { kind: k, id: cleanHf(mv.id), go: !!mv.go }); },
+    after(st) { hfSettle(st); },
+    hide: st => ({ status: st.status, winner: st.winner, rounds: st.rounds, roundNo: st.roundNo, dealer: st.dealer, phase: st.phase, turn: st.turn, field: st.field.slice(), deckN: st.deck.length, koiBy: (st.koiBy || []).slice(),
+      ask: st.pending ? (st.phase === "koi" ? { pts: st.pending.pts, yaku: st.pending.yaku } : { id: st.pending.id, opts: st.pending.opts.slice() }) : null,
+      lastShow: st.lastShow || null, players: st.players.map(p => ({ key: p.key, name: p.name, pts: p.pts, n: p.hand.length, took: p.took.slice(), koi: p.koi, stopAt: p.stopAt, risk: p.risk })), log: logOf(st) }),
+    privOf: (st, i) => ({ hand: st.players[i].hand.slice() }),
+    turn: v => v.phase === "done" ? -1 : v.turn,
+    npc: (st, i, inv, slip) => HF().botStep(st, i, slip == null ? npcSlip(st, inv) : slip),
+    local: (v, i, pv) => hfLocal(v, i, pv),
+    result: st => ({ winners: String(st.winner || "").split(",").map(seatOfKey).filter(x => x >= 0), text: "花札打了 " + st.roundNo + " 盘：" + rankLine(st.players, p => p.pts) + "。" }),
+    cleanView(v) {
+      const pd = v.ask, ls = v.lastShow, Y = ys => arr(ys, 12).map(y => ({ key: cut(y && y.key, 16), zh: cut(y && y.zh, 12), pt: int(y && y.pt, 0, 99, 0) }));
+      return { status: v.status === "finished" ? "finished" : "playing", winner: cut(v.winner, 16), rounds: int(v.rounds, 1, 12, 6), roundNo: int(v.roundNo, 0, 12, 0), dealer: int(v.dealer, 0, 3, 0),
+        phase: ["play", "pickHand", "pickDraw", "koi", "done"].indexOf(v.phase) >= 0 ? v.phase : "play", turn: int(v.turn, -1, 3, -1), field: cleanHfs(v.field, 48), deckN: int(v.deckN, 0, 48, 0),
+        koiBy: arr(v.koiBy, 4).map(x => int(x, 0, 3, 0)),
+        ask: pd ? (pd.opts ? { id: cleanHf(pd.id), opts: cleanHfs(pd.opts, 3) } : { pts: int(pd.pts, 0, 999, 0), yaku: Y(pd.yaku) }) : null,
+        lastShow: ls ? { roundNo: int(ls.roundNo, 0, 12, 0), result: ls.result ? { winner: ls.result.winner == null ? null : int(ls.result.winner, 0, 3, 0), pts: int(ls.result.pts, 0, 9999, 0), yaku: Y(ls.result.yaku), why: cut(ls.result.why, 40), notes: arr(ls.result.notes, 4).map(x => cut(x, 30)) } : null } : null,
+        players: arr(v.players, 4).map((p, i) => ({ key: "s" + i, name: cut(p && p.name, 40), pts: int(p && p.pts, -1e5, 1e5, 0), n: int(p && p.n, 0, 8, 0), took: cleanHfs(p && p.took, 48), koi: int(p && p.koi, 0, 9, 0), stopAt: int(p && p.stopAt, 0, 999, 0), risk: Math.max(0, Math.min(1, num(p && p.risk, .5))) })),
+        log: cleanLog(v.log) };
+    },
+    text(v, i, inv, pv) {
+      const H = HF(), yl = p => { const ys = H.yakuOf(p.took); return ys.length ? ys.map(y => y.zh + y.pt).join("、") : "还没成役"; };
+      return "花札（こいこい）第 " + v.roundNo + " / " + v.rounds + " 盘，牌堆还剩 " + v.deckN + " 张。桌上摊着：" + v.field.map(H.name).join("、") + "。\n"
+        + v.players.map(p => p.name + "：总分 " + p.pts + "，这一盘收了 " + p.took.length + " 张（" + yl(p) + "）" + (p.koi ? "，喊过 " + p.koi + " 次こいこい" : "") + "，手里 " + p.n + " 张").join("\n")
+        + (pv && pv.hand ? "\n你手里：" + pv.hand.map(H.name).join("、") : "") + (v.status === "finished" ? "" : "\n轮到 " + nmOf(inv, v.turn) + "。");
+    }
+  });
+  // 角色那台：喊不喊こいこい照 TA 自己的人设（单机那一份 hfRisk）
+  ADAPTERS.hanafuda.charMove = function (view, i, inv, ctx) {
+    if (!ctx.priv) return { pass: true };
+    const st = hfLocal(clone(view), i, ctx.priv);
+    const rk = CD().hfRisk && ctx.char ? CD().hfRisk({ key: String(ctx.char.id || ""), persona: String(ctx.char.persona || "") }) : .5;
+    st.players[i].risk = rk;
+    return HF().botStep(st, i, charSlip(ctx, inv));
+  };
+  ADAPTERS.hanafuda.roundLabel = v => nth(v.roundNo, "盘");
   // ───────────── 界面 ─────────────
   if (typeof React === "undefined" || !root.NetGameUI) return;
   const h = React.createElement, { useState, useEffect } = React;
@@ -550,9 +604,10 @@
   function UnoTable({ inv, view, priv, me, onMove }) {
     const t = useTheme(), U = CD().uno.C, m = useMine(inv, view, me, v => v.turn);
     const [pick, setPick] = useState(null); useEffect(() => setPick(null), [view.log.length]);
+    const [uno, setUno] = useState(false); useEffect(() => setUno(false), [view.log.length]);
     const hand = (priv && priv.hand) || [], st = { discard: view.top ? [view.top] : [], color: view.color, pendingDraw: view.pendingDraw, rules: view.rules };
     const ok = c => m.myTurn && U.playable(c, st, hand) && (!priv.drawnUid || c.uid === priv.drawnUid);
-    const play = (c, color) => onMove(m.ti, { kind: "play", uid: c.uid, color });
+    const play = (c, color) => onMove(m.ti, { kind: "play", uid: c.uid, color, uno });
     return wrap("uno", [
       h(Seats, { key: "s", t, inv, view, ti: m.ti, subOf: p => p.n + " 张", cardsOf: p => p.n }),
       h("div", { key: "c", className: "flex items-center justify-center", style: { gap: 10 } }, view.top ? h(UnoChip, { c: view.top, hand: false }) : null,
@@ -562,7 +617,9 @@
       pick ? h("div", { key: "w", className: "flex justify-center", style: { gap: 6 } }, ["R", "Y", "G", "B"].map(col => h("button", { key: col, "data-wk": "nrunocolor", onClick: () => play(hand.find(c => c.uid === pick), col), style: Object.assign(small(t, false), { background: UNO_BG[col], color: "#fff", border: 0 }) }, U.LABEL[col]))) : null,
       m.myTurn ? h("div", { key: "a", "data-wk": "nrcardact", className: "flex flex-wrap justify-center", style: { gap: 6 } },
         view.pendingDraw ? h("button", { onClick: () => onMove(m.ti, { kind: "draw" }), style: small(t, true) }, "摸 " + view.pendingDraw + " 张") : priv && priv.drawnUid ? h("button", { onClick: () => onMove(m.ti, { kind: "pass" }), style: small(t, false) }, "不出") : h("button", { onClick: () => onMove(m.ti, { kind: "draw" }), style: small(t, false) }, "摸一张"),
-        view.pendingDraw && view.w4 ? h("button", { onClick: () => onMove(m.ti, { kind: "challenge" }), style: small(t, false) }, "质疑 +4") : null) : null,
+        view.pendingDraw && view.w4 ? h("button", { onClick: () => onMove(m.ti, { kind: "challenge" }), style: small(t, false) }, "质疑 +4") : null,
+        // 出完只剩一张要先点它再出牌，忘了就罚摸 2 张（跟单机同一条规矩）
+        h("button", { "data-wk": "nrunoshout", "data-on": uno ? "1" : "0", onClick: () => setUno(!uno), style: small(t, uno) }, uno ? "UNO！（已喊）" : "喊 UNO")) : null,
       h(Log, { key: "l", t, log: view.log })]);
   }
   const seatOf = k => { const m = /^s(\d+)$/.exec(String(k || "")); return m ? +m[1] : -1; };
@@ -733,7 +790,38 @@
       (r.rows || []).map((x, i) => h("div", { key: "r" + i }, x)),
       h("div", { style: { borderTop: "1px solid " + t.line, marginTop: 8, paddingTop: 8, color: t.sub, fontSize: fs(12) } }, (r.log || []).map((x, i) => h("div", { key: i }, x))));
   }
-  const TABLES = { uno: UnoTable, liar: LiarTable, poker: PokerTable, oldmaid: OldMaidTable, blackjack: BjTable, doudizhu: DdzTable, mahjong: MjTable, spy: SpyTable, lingxi: LingxiTable };
+  // 花札那张桌：牌堆＋摊着的牌（能配的亮边）、每家收了什么、自己那手牌；单机那张牌（GameShared.cards.HfCard）
+  function HfTable({ inv, view, priv, me, onMove }) {
+    const t = useTheme(), H = HF(), m = useMine(inv, view, me, v => v.phase === "done" ? -1 : v.turn), Hc = CD().HfCard;
+    const [pick, setPick] = useState(null); useEffect(() => setPick(null), [view.log.length]);
+    const hand = (priv && priv.hand) || [], pd = view.ask, choosing = m.myTurn && (view.phase === "pickHand" || view.phase === "pickDraw") && pd && pd.opts;
+    const yl = p => { const ys = H.yakuOf(p.took); return ys.length ? ys.map(y => y.zh + y.pt).join("、") : "还没成役"; };
+    const W = typeof window !== "undefined" ? window.innerWidth : 390, fw = Math.max(32, Math.min(44, Math.floor((Math.min(420, W) - 60) / 6) - 6)), hw = Math.max(32, Math.min(48, Math.floor((Math.min(420, W) - 40) / Math.max(5, hand.length)) - 5));
+    const ls = view.lastShow && view.lastShow.result;
+    return wrap("hanafuda", [
+      h(Seats, { key: "s", t, inv, view, ti: m.ti, cardsOf: p => p.n, subOf: p => (p.koi ? "こいこい×" + p.koi + " · " : "") + (p.pts > 0 ? "+" : "") + p.pts }),
+      h("div", { key: "f", "data-wk": "nrhffield", className: "flex justify-center", style: { gap: 8, alignItems: "flex-start" } },
+        h("div", { style: { textAlign: "center" } }, h(Hc, { back: true, w: fw }), sub(t, "牌堆 " + view.deckN)),
+        h("div", { className: "flex flex-wrap", style: { gap: 5, maxWidth: (fw + 5) * 6 } }, view.field.map(id => {
+          const can = choosing && pd.opts.indexOf(id) >= 0, near = pick && H.monthOf(pick) === H.monthOf(id);
+          return h(Hc, { key: id, id, w: fw, hot: can || near, onClick: can ? () => onMove(m.ti, { kind: "pick", id }) : null });
+        }))),
+      pd && pd.id ? h("div", { key: "pd", className: "flex items-center justify-center", style: { gap: 8 } }, h(Hc, { id: pd.id, w: Math.round(fw * .8) }), sub(t, m.myTurn ? "能配两张，点桌上亮着的那张" : nmOf(inv, m.ti) + " 在挑收哪张…")) : null,
+      h("div", { key: "tk", "data-wk": "nrhftook" }, view.players.map((p, i) => p.took.length ? h("div", { key: i, style: { marginBottom: 6 } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginBottom: 3 } }, nmOf(inv, i) + " · " + yl(p)),
+        h("div", { className: "flex flex-wrap" }, CD().hfTookRows(p.took, 22))) : null)),
+      ls ? sub(t, "第 " + view.lastShow.roundNo + " 盘：" + (ls.winner == null ? "谁也没收，不算分" : nmOf(inv, ls.winner) + " 收了，" + ls.yaku.map(y => y.zh + " " + y.pt).join("、") + "，一家 " + ls.pts + " 点" + (ls.notes.length ? "（" + ls.notes.join("，") + "）" : ""))) : null,
+      view.status === "finished" ? note(t, "打完了：" + String(view.winner || "").split(",").map(k => nmOf(inv, seatOf(k))).join("、") + " 分最多")
+        : note(t, m.myTurn ? (view.phase === "koi" ? "凑出役了：" + pd.yaku.map(y => y.zh + y.pt).join("、") + "，收还是こいこい？" : choosing ? "点桌上亮着的那张收走" : pick ? "再点一下出 " + H.name(pick) : "轮到你：挑一张出（亮边的能配上）") : waitLine(inv, m.ti, m.seat, view.phase === "koi" ? "在想喊不喊こいこい…" : "在出牌…")),
+      m.mySeat >= 0 ? h(Row, { key: "h", wk: "nrhfhand" }, hand.map(id => h(Hc, { key: id, id, w: hw, lift: pick === id, hot: m.myTurn && view.phase === "play" && view.field.some(f => H.monthOf(f) === H.monthOf(id)), dim: !(m.myTurn && view.phase === "play"),
+        onClick: m.myTurn && view.phase === "play" ? () => pick === id ? onMove(m.ti, { kind: "play", id }) : setPick(id) : null }))) : null,
+      m.myTurn && view.phase === "koi" ? h("div", { key: "k", "data-wk": "nrcardact", className: "flex justify-center", style: { gap: 8 } },
+        h("button", { onClick: () => onMove(m.ti, { kind: "koi", go: false }), style: small(t, true) }, "收 · " + pd.pts + " 点"),
+        h("button", { onClick: () => onMove(m.ti, { kind: "koi", go: true }), style: small(t, false) }, "こいこい")) : null,
+      h(Log, { key: "l", t, log: view.log, n: 6 })]);
+  }
+
+  const TABLES = { uno: UnoTable, liar: LiarTable, poker: PokerTable, oldmaid: OldMaidTable, blackjack: BjTable, doudizhu: DdzTable, mahjong: MjTable, hanafuda: HfTable, spy: SpyTable, lingxi: LingxiTable };
   Object.keys(TABLES).forEach(k => { ADAPTERS[k].Table = TABLES[k]; ADAPTERS[k].Replay = CardReplay; });
   // 别的牌桌文件（netroom-boardgames.js）摆同一排座位、同一块记录、同一层外壳、同一句「谁在想」、同一张回看，不另写一份
   root.NetGameUI.cards = { Seats, Log, wrap, waitLine, small, sub, Replay: CardReplay };
