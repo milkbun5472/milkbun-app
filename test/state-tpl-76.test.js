@@ -91,3 +91,13 @@ test("头像缩成像素小人递进心声卡：{{头像像素}}，画在这边�
   assert.match(card, /const pix = usePixelAvatar\(character, 24\);/);
   assert.match(card, /\{ 头像像素: pix \}/);
 });
+
+test("我存的心声卡：存在 x_stateTpls，点一张把 HTML 和栏一起换上", () => {
+  const sh = slice(comp, "function stateTplShelf(", "function StateTplEditor(");
+  assert.ok(sh.length > 200, "抠不出 StateTplShelf");
+  assert.match(sh, /loadJSON\("x_stateTpls", \[\]\)/);
+  assert.match(sh, /saveJSON\("x_stateTpls", list\)/);
+  assert.match(sh, /tpl: c, at: Date\.now\(\)/);
+  const ed = slice(comp, "function StateTplEditor(", "function dateTapTs(");
+  assert.match(ed, /h\(StateTplShelf, \{ cur: v, onApply: tpl => onChange\(\{ html: tpl\.html \|\| "", fields:/);
+});
