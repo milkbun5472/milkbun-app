@@ -143,6 +143,33 @@
   // ---- 模型：让角色对给定段落（可跨多页）批注若干条 ----
   //   paras 是一段扁平的段落文本数组（可能跨好几页）；返回 [{i, note}]，i 是 paras 里的 0 基下标。
   //   输出走「逐行」而非 JSON 数组——弱模型逐行写「正好 N 条」比塞 JSON 数组可靠得多。
+  // 留痕的方式和标签（她 2026-12-14）：方式决定正文里画成什么样，标签是这条的口味，旁边小字
+  const ANN_MARKS = [{ k: "划线", zh: "在一句下面划线" }, { k: "波浪线", zh: "划一道波浪线" }, { k: "荧光笔", zh: "涂一笔荧光" }, { k: "圈", zh: "圈出一个词" },
+    { k: "问号", zh: "在旁边打个问号" }, { k: "感叹号", zh: "打个感叹号" }, { k: "星标", zh: "画颗星" }, { k: "旁批", zh: "在页边写一句话" }];
+  const ANN_TAGS = ["吐槽", "共鸣", "想到自己", "猜剧情", "心疼", "较劲", "好笑", "看穿了"];
+  // 正文里画出 TA 留的痕：划线、波浪线、荧光笔、圈词、问号、感叹号、星标。只画这一段里原样找得到的那几个字，叠在一起的只画先到的那条
+  const ANN_GLYPH = { 问号: "？", 感叹号: "！", 星标: "＊" };
+  function markPara(text, anns, t) {
+    const marks = (anns || []).filter(function (a) { return a && a.quote && a.mark && a.mark !== "旁批"; })
+      .map(function (a) { return { a: a, at: String(text).indexOf(a.quote) }; }).filter(function (x) { return x.at >= 0; }).sort(function (x, y) { return x.at - y.at; });
+    if (!marks.length) return text;
+    const out = []; let pos = 0;
+    marks.forEach(function (x, k) {
+      if (x.at < pos) return;
+      if (x.at > pos) out.push(text.slice(pos, x.at));
+      const a = x.a, c = t.tint, st = { textDecorationColor: c, textUnderlineOffset: "4px" };
+      if (a.mark === "划线") Object.assign(st, { textDecorationLine: "underline", textDecorationThickness: "1.5px" });
+      else if (a.mark === "波浪线") Object.assign(st, { textDecorationLine: "underline", textDecorationStyle: "wavy", textDecorationThickness: "1px" });
+      else if (a.mark === "荧光笔") Object.assign(st, { background: "linear-gradient(transparent 55%, " + skinAlpha(c, "55") + " 55%)" });
+      else if (a.mark === "圈") Object.assign(st, { border: "1.5px solid " + skinAlpha(c, "cc"), borderRadius: 999, padding: "0 3px" });
+      else Object.assign(st, { textDecorationLine: "underline", textDecorationStyle: "dotted" });
+      out.push(h("span", { key: "mk" + k, "data-wk": "readmark", "data-mark": a.mark, style: st }, x.a.quote));
+      if (ANN_GLYPH[a.mark]) out.push(h("sup", { key: "gl" + k, "data-wk": "readmarkglyph", style: { color: c, fontWeight: 700, fontSize: ".72em", marginLeft: 1 } }, ANN_GLYPH[a.mark]));
+      pos = x.at + x.a.quote.length;
+    });
+    if (pos < text.length) out.push(text.slice(pos));
+    return out;
+  }
   async function genAnnotations(active, char, profile, worldbook, paras, n, prior, ctxFor, talk) {
     const uName = (profile && profile.name) || "对方";
     const maxPara = paras.length;
@@ -153,7 +180,13 @@
       (talk || "") +
       (prior && prior.length ? "\n\n【你之前已经批注过的（别重复这些）】\n" + prior.map(function (a) { return "· " + a.note; }).join("\n") : "") +
       "\n\n【正文（按段落编号，可能跨好几页）】\n" + numbered +
-      "\n\n请就上面这段，写**正好 " + n + " 条**批注，可以分布在不同段落、也可多条落在同一段。\n【输出格式·务必严格遵守】只输出 " + n + " 行，每行一条批注，格式为 `段<段号>：<批注>`（段号是上面正文里的方括号编号，一行一条，冒号后直接写批注）。\n不要写 JSON、不要总起语、不要空行、不要任何多余的话——就这 " + n + " 行，一行都不能少。";
+      "\n\n请就上面这段，写**正好 " + n + " 条**批注，可以分布在不同段落、也可多条落在同一段。" +
+      // 批注的样子（她 2026-12-14「批注要是类型多一点就好了」→ 选 a＋b）：真人在书上留的痕迹不止一句话，划线、圈词、打个问号都是
+      "\n每条先挑一种留痕的方式，照你这一下真想怎么做来挑，几条之间换着用：" + ANN_MARKS.map(function (m) { return m.k + "（" + m.zh + "）"; }).join("、") + "。" +
+      "除了「旁批」，都要在「划的字」里照原文一字不差地抄出你划、圈、打记号的那几个字（一个词到一句话，必须是那一段里原样有的）；旁批这一格空着。" +
+      "批注那一格写你的话：划线、圈、记号可以很短甚至只写两三个字，旁批照你平时那样。标签从这几个里挑一个最贴的：" + ANN_TAGS.join("、") + "。" +
+      "\n【输出格式·务必严格遵守】只输出 " + n + " 行，每行一条，五格用竖线隔开：`段<段号>｜<方式>｜<划的字>｜<标签>｜<批注>`（段号是上面正文里的方括号编号）。" +
+      "\n不要写 JSON、不要总起语、不要空行、不要任何多余的话——就这 " + n + " 行，一行都不能少。";
     // 开满（她 2026-09-05：「顺便 maxtoken 也放开吧 65535」）。
     // ⚠️这一处原来是 Math.min(8000, 1200 + maxPara*280)——一页只有五六段时算出来才 2900，
     //   思考型模型光想就把它吃光，于是返回空、界面上写「Ta 没讲出来，换一页再试」。
@@ -168,6 +201,18 @@
     lines.forEach(function (line) {
       if (/[：:]\s*$/.test(line)) return;                        // 以冒号结尾的开场白（如「好的，这就来：」）
       if (/^(好的|没问题|以下|如下|这就|收到|明白|ok|okay)/i.test(line) && line.length < 14) return; // 短套话
+      // 新格式：段N｜方式｜划的字｜标签｜批注
+      const f5 = line.match(/^\s*(?:段|第)?\s*\[?\s*(\d+)\s*\]?\s*[｜|]\s*([^｜|]*)[｜|]\s*([^｜|]*)[｜|]\s*([^｜|]*)[｜|]\s*(.*)$/);
+      if (f5) {
+        let p5 = Math.max(1, Math.min(maxPara, Number(f5[1]) || 1));
+        const mk = ANN_MARKS.find(function (x) { return x.k === f5[2].trim(); }), q = f5[3].trim().replace(/^[「“"']|[」”"']$/g, ""), tag = f5[4].trim(), nt = f5[5].trim();
+        // 划的字得真在那一段里：模型抄错段号就在附近几段找；找不到就退回成普通旁批，不划错地方
+        let quote = "";
+        if (mk && mk.k !== "旁批" && q) { if (paras[p5 - 1] && paras[p5 - 1].indexOf(q) >= 0) quote = q; else { const k2 = paras.findIndex(function (pp) { return pp && pp.indexOf(q) >= 0; }); if (k2 >= 0) { p5 = k2 + 1; quote = q; } } }
+        if (!nt && !quote) return;
+        out.push({ i: p5 - 1, note: nt || "", mark: quote ? mk.k : "旁批", quote: quote, tag: ANN_TAGS.indexOf(tag) >= 0 ? tag : "" });
+        return;
+      }
       const m = line.match(/^\s*(?:段|第)?\s*\[?\s*(\d+)\s*\]?\s*[：:.、)\-\s]+(.+)$/);
       let para, note;
       if (m) { para = Number(m[1]); note = m[2].trim(); }
@@ -849,7 +894,8 @@
         notes = notes.slice(0, want);
         const add = notes.map(function (nn) {
           const f = flat[nn.i] || flat[0];
-          return { id: "an_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), page: f.page, para: f.para, note: nn.note, charId: partner.id, charName: partner.name, ts: Date.now() };
+          return Object.assign({ id: "an_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), page: f.page, para: f.para, note: nn.note, charId: partner.id, charName: partner.name, ts: Date.now() },
+            nn.quote ? { mark: nn.mark, quote: nn.quote } : {}, nn.tag ? { tag: nn.tag } : {});
         });
         props.onPatch(function (b) { return { annotations: (b.annotations || []).concat(add), annDone: doneNow(b), lastReadTs: Date.now() }; });
         if (!auto) props.toast && props.toast(partner.name + " 批了 " + add.length + " 条" + (span > 1 ? "（跨 " + (endP - startP + 1) + " 页）" : ""));
@@ -1030,7 +1076,7 @@
                 paddingLeft: 11, marginLeft: -11,
                 // 页边那道记号：TA批过就实线、只讲解过就虚一点，两种一眼分得开
                 borderLeft: hot ? ("2px " + (anns.length ? "solid" : "dotted") + " " + skinAlpha(t.tint, anns.length ? "bb" : "77")) : "2px solid transparent",
-                WebkitUserSelect: "text", userSelect: "text" } }, p),
+                WebkitUserSelect: "text", userSelect: "text" } }, markPara(p, anns, t)),
               // 中译中·逐段讲解卡片
               ex ? h("div", Object.assign({ key: "ex_" + i }, pagePressProps(function () {
                   requestAppConfirm("删掉这条讲解？", String(ex.text || "").replace(/\s+/g, " ").slice(0, 40) + "…",
@@ -1060,7 +1106,7 @@
                   ch ? h(Avatar, { character: ch, size: 18, radius: 6 }) : null,
                   h("div", { style: { flex: 1 } },
                     h("div", { style: { display: "flex", alignItems: "center", gap: 4, marginBottom: 2 } },
-                      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: isRead ? "#3f6ea8" : t.tint } }, a.who === "user" ? "我批" + (a.anchor ? "「" + a.anchor.slice(0, 14) + (a.anchor.length > 14 ? "…" : "") + "」" : "") : a.charName + (isRead ? " · 亲读" : a.replyOf ? " · 回你的批语" : "")),
+                      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: isRead ? "#3f6ea8" : t.tint } }, a.who === "user" ? "我批" + (a.anchor ? "「" + a.anchor.slice(0, 14) + (a.anchor.length > 14 ? "…" : "") + "」" : "") : a.charName + (isRead ? " · 亲读" : a.replyOf ? " · 回你的批语" : "") + (a.quote ? " · " + a.mark + "「" + a.quote.slice(0, 12) + (a.quote.length > 12 ? "…" : "") + "」" : "") + (a.tag ? " · " + a.tag : "")),
                       (tp && typeof TtsDot === "function") ? h(TtsDot, { k: "rann" + a.id, text: a.note, spk: ch, tp: tp }) : null),
                     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: isRead ? t.ink : t.sub } }, transShow(a.note))));
               }));
