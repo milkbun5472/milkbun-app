@@ -83,3 +83,11 @@ test("外框样式从 HTML 里摘出来挂在页面上，卡里不留；翻旧�
   assert.equal(re.exec('<style 外框>[data-wk="statecard"]{color:red}</style><div>x</div>')[1], '[data-wk="statecard"]{color:red}');
   assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist \}\), h\("div", \{ style: \{ padding: "0 15px 12px" \} \}, histBtn\(false\)\)/);
 });
+
+test("头像缩成像素小人递进心声卡：{{头像像素}}，画在这边、只递 data: 进框", () => {
+  const card = slice(comp, "function usePixelAvatar(", "function StateTplEditor(");
+  assert.ok(card.length > 100, "抠不出 usePixelAvatar");
+  assert.match(card, /c\.toDataURL\("image\/png"\)/);
+  assert.match(card, /const pix = usePixelAvatar\(character, 24\);/);
+  assert.match(card, /\{ 头像像素: pix \}/);
+});

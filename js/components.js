@@ -19421,8 +19421,29 @@ function stateTplFill(html, vars, data) {
   // 给想做翻页、时间线的人：整份数据也递进去（window.STATE），JSON 里的 < 换掉，免得把 script 提前关上
   return "<script>window.STATE=" + JSON.stringify(data).replace(/</g, "\\u003c") + ";</script>" + body;
 }
+// 头像缩成一格一格的像素小人给心声卡用（她 2026-12-14「头像能不能搞个像素小人」）：在这边画成 n×n 的小图转成 data:，
+//   卡是关在没同源权限的框里跑的，拿不到 app 里的 objectURL，只能递一张现成的小图进去。外站图画不了（跨域）就留空
+function usePixelAvatar(character, n) {
+  const raw = character && character.avatarImage;
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    let dead = false; setUrl("");
+    const src = raw ? (typeof resolveImg === "function" ? resolveImg(raw) : raw) : "";
+    if (!src || typeof Image !== "function") return;
+    const img = new Image();
+    img.onload = () => { if (dead) return; try {
+      const c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d"); g.imageSmoothingEnabled = true;
+      const w = img.naturalWidth, hh = img.naturalHeight, side = Math.min(w, hh);
+      g.drawImage(img, (w - side) / 2, (hh - side) / 2, side, side, 0, 0, n, n); setUrl(c.toDataURL("image/png"));
+    } catch (e) {} };
+    img.src = src;
+    return () => { dead = true; };
+  }, [raw, n]);
+  return url;
+}
 function StateTplCard({ tpl, character, state, mood, affinity, history }) {
-  const vars = stateTplVars(character, state, mood, affinity);
+  const pix = usePixelAvatar(character, 24);
+  const vars = Object.assign(stateTplVars(character, state, mood, affinity), { 头像像素: pix });
   const data = { now: vars, history: (history || []).slice(0, 30).map(x => Object.assign({ 心声: x.thought || "", 心情: x.mood && (x.mood.label || x.mood) || "", 动作: x.action || "", 穿着: x.wearing || "", 时间: x.ts || 0 }, x.extra || {})) };
   const outer = stateTplOuterCss(tpl.html);
   return h("div", { "data-wk": "statetplcard", style: { padding: "8px 10px 12px" } },
