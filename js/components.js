@@ -16014,6 +16014,8 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
   // 随消息来的译文要是繁体（模型没照「右边写简体」办），显示前换成简体（js/t2s.js）
   if (zhReady && typeof toSimplified === "function") zhReady = toSimplified(zhReady);
   if (zhReady && typeof fixGarbledText === "function") zhReady = fixGarbledText(zhReady);   // 译文里的乱码还原（engine.js 那一份）
+  // 译文里也剥掉声音标签（她 2026-12-14 截图：原文那行已经不露，译文开头还挂着「(chuckle)」）：原文走 showClean，译文跟同一份
+  if (zhReady && /\(/.test(zhReady) && typeof ttsHasSoundTag === "function" && typeof ttsMarkStrip === "function" && ttsHasSoundTag(zhReady)) zhReady = ttsMarkStrip(zhReady).trim();
   // langHint：同一段里别的句子已经认出语种（粤语那种全是汉字、单句认不出的）——这句自己认不出时照它
   const _lang = (long && typeof translatableLangLong === "function" ? translatableLangLong(text)
     : typeof translatableLang === "function" ? translatableLang(text) : "") || (langHint && /[\u4e00-\u9fff]/.test(String(text || "")) ? langHint : "");
