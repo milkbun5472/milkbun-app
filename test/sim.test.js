@@ -182,7 +182,7 @@ console.log("sim del+narrate ok");
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/var a=again\[0\]!=null\?again:top;/.test(s)) throw new Error("补跑时没带数据用外面那份"); console.log("sim guard args ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/srcDoc: withSafe\(withBridge/.test(s)) throw new Error("专属界面让开安全区"); console.log("sim genui safe ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), K = (global.window && window.SimKit) || null;
-  for (const re of [/const buy = nm =>/, /const sell = nm =>/, /const trade = i =>/, /const gift = \(nm, to\) =>/, /if \(!canPay\(g, Number\(c\.money\) \|\| 0\)\) return "";/, /money: addMoney\(x\.money, d\.income\)/, /\\"money\\":\{\\"name\\":\\"这个世界里钱叫什么\\"/, /'buy','sell','trade','gift'/]) if (!re.test(s)) throw new Error("钱和商店：" + re);
+  for (const re of [/const buy = nm =>/, /const sell = nm =>/, /const trade = i =>/, /const gift = \(nm, to\) =>/, /if \(!canPay\(g, Number\(c\.money\) \|\| 0\)\) return "";/, /\\"money\\":\{\\"name\\":\\"这个世界里钱叫什么\\"/, /'buy','sell','trade','gift'/]) if (!re.test(s)) throw new Error("钱和商店：" + re);
   console.log("sim shop ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
   for (const re of [/const regionsOf = g =>/, /const walk = pl =>/, /function SimMap\(/, /\\"regions\\":\[\{\\"name\\":\\"区域名\\"/, /spots: normSpots\(d\.spots\), walked: \[\]/, /'walk'/, /const spotRule = u =>/]) if (!re.test(s)) throw new Error("地图：" + re);
@@ -209,3 +209,9 @@ console.log("sim del+narrate ok");
   if (!/toBiece: \(g, body\) =>/.test(a) || !/sheet === "story"/.test(s)) throw new Error("整理成一篇的按钮");
   console.log("sim story ok"); }
 { const K5 = window.SimKit; if (K5.affV(18) !== 90 || K5.affV(5) !== 75 || K5.affV(70) !== 70 || K5.affV(-10) !== 0) throw new Error("好感门槛折算 " + [K5.affV(18), K5.affV(5), K5.affV(70)]); console.log("sim affV ok"); }
+{ const K6 = window.SimKit, s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
+  const q = K6.fillReward([{ title: "x", reward: { money: 0, item: "", d: 0 } }, { title: "y", reward: { money: 5, item: "", d: 0 } }], { money: { name: "钱", v: 40, start: 200 } });
+  if (q[0].reward.money !== 50 || q[1].reward.money !== 5) throw new Error("委托补报酬 " + JSON.stringify(q));
+  if (K6.qKey("「找回 灵鹤」") !== K6.qKey("找回灵鹤")) throw new Error("委托名对得上");
+  if (!/\(Number\(d\.income\) \|\| 0\) - Math\.max\(0, Number\(d\.spend\) \|\| 0\)/.test(s)) throw new Error("收入和开销分开算");
+  console.log("sim money balance ok"); }
