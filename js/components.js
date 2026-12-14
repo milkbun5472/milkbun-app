@@ -19432,6 +19432,30 @@ function stateTplFill(html, vars, data) {
 }
 // 头像缩成一格一格的像素小人给心声卡用（她 2026-12-14「头像能不能搞个像素小人」）：在这边画成 n×n 的小图转成 data:，
 //   卡是关在没同源权限的框里跑的，拿不到 app 里的 objectURL，只能递一张现成的小图进去。外站图画不了（跨域）就留空
+// 照片直接缩小只是一片马赛克（她 2026-12-14「这个像素有点丑」）：提一点对比和饱和，再收成 k 种颜色，色块干净才像像素画。
+//   k-means 从亮到暗挑初始色，同一张图每次出来一样
+function pixelArtify(g, n, k) {
+  const d = g.getImageData(0, 0, n, n), p = d.data, N = n * n;
+  for (let i = 0; i < p.length; i += 4) {
+    const l = (p[i] + p[i + 1] + p[i + 2]) / 3;
+    for (let c = 0; c < 3; c++) p[i + c] = Math.max(0, Math.min(255, ((l + (p[i + c] - l) * 1.15) - 128) * 1.08 + 128));
+  }
+  const lum = q => p[q * 4] + p[q * 4 + 1] + p[q * 4 + 2];
+  const ord = Array.from({ length: N }, (_, q) => q).sort((a, b) => lum(a) - lum(b));
+  let C = Array.from({ length: k }, (_, j) => { const i = ord[Math.floor((j + 0.5) / k * N)] * 4; return [p[i], p[i + 1], p[i + 2]]; });
+  const lab = new Array(N);
+  for (let it = 0; it < 8; it++) {
+    const S = C.map(() => [0, 0, 0, 0]);
+    for (let q = 0; q < N; q++) {
+      const i = q * 4; let bi = 0, bd = Infinity;
+      for (let j = 0; j < k; j++) { const a = p[i] - C[j][0], b = p[i + 1] - C[j][1], e = p[i + 2] - C[j][2], dd = a * a + b * b + e * e; if (dd < bd) { bd = dd; bi = j; } }
+      lab[q] = bi; S[bi][0] += p[i]; S[bi][1] += p[i + 1]; S[bi][2] += p[i + 2]; S[bi][3]++;
+    }
+    C = C.map((c0, j) => S[j][3] ? [S[j][0] / S[j][3], S[j][1] / S[j][3], S[j][2] / S[j][3]] : c0);
+  }
+  for (let q = 0; q < N; q++) { const i = q * 4, c0 = C[lab[q]]; p[i] = c0[0]; p[i + 1] = c0[1]; p[i + 2] = c0[2]; }
+  g.putImageData(d, 0, 0);
+}
 function usePixelAvatar(character, n) {
   // 聊天里显示的是聊天头像（chatAvatar）就用它，跟顶栏那张对得上（她 2026-12-14「我的头像是图片但是显示不出来像素」）
   const face = typeof chatFace === "function" ? chatFace(character) : character;
@@ -19451,7 +19475,8 @@ function usePixelAvatar(character, n) {
       img.onload = () => { if (dead) return; try {
         const c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d"); g.imageSmoothingEnabled = true;
         const w = img.naturalWidth, hh = img.naturalHeight, side = Math.min(w, hh);
-        g.drawImage(img, (w - side) / 2, (hh - side) / 2, side, side, 0, 0, n, n); setUrl(c.toDataURL("image/png"));
+        g.drawImage(img, (w - side) / 2, (hh - side) / 2, side, side, 0, 0, n, n);
+        pixelArtify(g, n, 12); setUrl(c.toDataURL("image/png"));
       } catch (e) {} };
       img.src = src;
     };
@@ -19461,7 +19486,7 @@ function usePixelAvatar(character, n) {
   return url;
 }
 function StateTplCard({ tpl, character, state, mood, affinity, history }) {
-  const pix = usePixelAvatar(character, 24);
+  const pix = usePixelAvatar(character, 40);
   const vars = Object.assign(stateTplVars(character, state, mood, affinity), { 头像像素: pix });
   const data = { now: vars, history: (history || []).slice(0, 30).map(x => Object.assign({ 心声: x.thought || "", 心情: x.mood && (x.mood.label || x.mood) || "", 动作: x.action || "", 穿着: x.wearing || "", 时间: x.ts || 0 }, x.extra || {})) };
   const outer = stateTplOuterCss(tpl.html);

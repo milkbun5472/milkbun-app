@@ -88,7 +88,7 @@ test("头像缩成像素小人递进心声卡：{{头像像素}}，画在这边�
   const card = slice(comp, "function usePixelAvatar(", "function StateTplEditor(");
   assert.ok(card.length > 100, "抠不出 usePixelAvatar");
   assert.match(card, /c\.toDataURL\("image\/png"\)/);
-  assert.match(card, /const pix = usePixelAvatar\(character, 24\);/);
+  assert.match(card, /const pix = usePixelAvatar\(character, 40\);/);
   assert.match(card, /\{ 头像像素: pix \}/);
 });
 
