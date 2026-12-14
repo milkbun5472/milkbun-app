@@ -8939,6 +8939,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // 天气由头一天只给同一个人用一回（群友 2026-10-31：08:18「外头冷，披件厚实衣裳」、08:56「外头起风了，披件厚实衣裳」）：
       //   他那边变天、她那边变天是两路，各自每天一次，同一个人两路都中就是同一句叮嘱来两遍
       const wxWhoToday = () => { const r = loadJSON("x_wxWhoDay", null); return r && r.day === dayKey && Array.isArray(r.ids) ? r.ids : []; };
+      // 谁上回发过她这边的天气卡（跨天留着）：轮着来，不总是好感最高的那一个（她 2026-12-14「天气卡为啥一直都是同一个人发」）
+      const wxSentAt = () => { const r = loadJSON("x_wxWhoDay", null); return r && r.sent && typeof r.sent === "object" ? r.sent : {}; };
+      const wxMark = (id, card) => { const sent = Object.assign({}, wxSentAt()); if (card) sent[id] = Date.now(); saveJSON("x_wxWhoDay", { day: dayKey, ids: [...(wxWhoToday()), id], sent }); };
       // —— 特殊天气主动：TA 那边雨/雪/雷雾/极端温度 → 一位在聊的角色主动发条被天气牵动的消息（全局每天最多一条，读天气缓存零请求）——
       try {
         if (loadJSON("x_wxReactDay", "") !== dayKey && typeof wxSpecial === "function") {
@@ -8959,7 +8962,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             pOnce("wx:" + c.id,
               "weather:" + dayKey,
               () => replyNow(c.id, "", null, { proactive: true, wx: { kind: sp, line: weatherLine(w) } }),
-              () => { saveJSON("x_wxReactDay", dayKey); saveJSON("x_wxWhoDay", { day: dayKey, ids: [...(wxWhoToday()), c.id] }); }
+              () => { saveJSON("x_wxReactDay", dayKey); wxMark(c.id, false); }
             );
             return;                                             // 一次一个，错峰
           }
@@ -8974,12 +8977,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const nowHr = new Date().getHours();
           if (nowHr >= 7 && nowHr <= 21) {
             const npool = liveChars.filter(c => hist(c).length >= 2 && wxShareOn(c.id, _wc) && !wxWhoToday().includes(c.id) && !laneBusy("c:" + c.id) && viewRef.current.charId !== c.id && spOf((userWxFor(c.id) || {}).w));
-            const c = npool.length ? npool.slice().sort((a2, b2) => (affinities[b2.id] || 50) - (affinities[a2.id] || 50))[0] : null;
+            const _sa = wxSentAt(), c = npool.length ? npool.slice().sort((a2, b2) => ((_sa[a2.id] || 0) - (_sa[b2.id] || 0)) || ((affinities[b2.id] || 50) - (affinities[a2.id] || 50)))[0] : null;
             const uw = c ? userWxFor(c.id).w : null, usp = c ? spOf(uw) : null;
             if (c && !pSkip("wxu:" + c.id)) {
               pOnce("wxu:" + c.id, "weatheru:" + dayKey,
                 () => replyNow(c.id, "", null, { proactive: true, wx: { kind: usp, line: weatherLine(uw), forUser: true } }),
-                () => { saveJSON("x_wxNudgeDay", dayKey); saveJSON("x_wxWhoDay", { day: dayKey, ids: [...(wxWhoToday()), c.id] }); });
+                () => { saveJSON("x_wxNudgeDay", dayKey); wxMark(c.id, true); });
               return;
             }
           }
