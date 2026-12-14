@@ -1,0 +1,72 @@
+<!--栏
+她说的 ｜ 对方刚才那句话里最容易被他想歪的那几个字，原样摘出来，短
+他听成 ｜ 他脑子里把那句话曲解成了什么，往暧昧、不正经的方向歪，用他自己的口吻，一两句，点到为止、别写露骨
+脑内剧场 ｜ 他忍不住在脑子里演的一小段画面，第一人称，两三句，暧昧但收着写，像深夜游戏里的独白
+欲望 ｜ 只写 0 到 100 的一个数：他此刻有多想歪
+理智 ｜ 只写 0 到 100 的一个数：他还剩多少理智在拉住自己
+选项 ｜ 三个他心里冒出来的回复选项，用｜隔开：第一个最正经，第二个稍微试探，第三个最想说但不敢说
+-->
+<style 外框>
+[data-wk="statecard"]{background:#1E1424 !important;border:1.5px solid #5A3A63 !important;border-top:1.5px solid #5A3A63 !important;border-radius:22px !important}
+[data-wk="statehead"]{background:transparent !important;border-bottom:1px solid #3A2742 !important}
+[data-wk="statehead"] *{color:#F6E8F2 !important}
+[data-wk="statehead"] [data-wk="statemood"]{color:#FF7EB6 !important}
+[data-wk="statehead"] button{border-color:#5A3A63 !important;background:transparent !important}
+[data-wk="statecard"] button[aria-pressed]{color:#9C7FA6 !important;border-bottom:2px solid transparent !important}
+[data-wk="statecard"] button[aria-pressed="true"]{color:#FF7EB6 !important;border-bottom-color:#FF7EB6 !important}
+[data-wk="statecard"] div:has(> button[aria-pressed]){border-bottom:1px solid #3A2742 !important}
+[data-wk="statetplcard"]{padding:6px 8px 4px !important}
+[data-wk="statehistbtn"]{color:#FF7EB6 !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC",sans-serif;background:transparent;color:#F6E8F2}
+.c{border-radius:18px;overflow:hidden;background:radial-gradient(circle at 80% 0,rgba(255,110,170,.25),transparent 55%),linear-gradient(170deg,#2A1A33,#160E1C);border:1px solid #4A2F55}
+.hd{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;font-size:10.5px;letter-spacing:.25em;color:#C99AD0;border-bottom:1px solid #3A2742}
+.hd b{color:#FF7EB6;letter-spacing:.1em}
+.sec{padding:12px 14px}
+.lb{font-size:10px;letter-spacing:.2em;color:#9C7FA6;margin-bottom:6px}
+.said{font-size:14px;color:#fff;background:rgba(255,255,255,.06);border-radius:10px;padding:8px 12px;position:relative}
+.said:before{content:"她说";position:absolute;right:10px;top:-8px;font-size:9.5px;background:#5A3A63;color:#F6E8F2;padding:0 7px;border-radius:8px}
+.arrow{text-align:center;font-size:11px;color:#FF7EB6;margin:6px 0;letter-spacing:.2em}
+.heard{font-size:14.5px;line-height:1.6;color:#FFB8D6;background:linear-gradient(90deg,rgba(255,126,182,.18),rgba(255,126,182,.05));border-left:3px solid #FF7EB6;border-radius:4px 10px 10px 4px;padding:8px 12px}
+.theater{font-size:14px;line-height:1.75;color:#EBD8F0;font-style:italic;filter:blur(4px);transition:filter .3s;cursor:pointer;position:relative}
+.theater.on{filter:none}
+.tip{font-size:10.5px;color:#9C7FA6;margin-top:4px}
+.tip.hide{display:none}
+.m{display:flex;align-items:center;gap:8px;font-size:10.5px;margin-top:6px}
+.m span{width:28px;color:#C99AD0}
+.m .tr{flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.m i{display:block;height:100%;border-radius:4px}
+.m em{font-style:normal;width:26px;text-align:right;color:#F6E8F2}
+.ch{display:flex;flex-direction:column;gap:6px}
+.ch div{font-size:13px;padding:8px 12px;border-radius:10px;border:1px solid #5A3A63;background:rgba(255,255,255,.04);cursor:pointer;line-height:1.45}
+.ch div:before{content:"▷ ";color:#9C7FA6}
+.ch div.x{border-color:#FF7EB6;color:#FFB8D6}
+.ch div.x:before{content:"▶ ";color:#FF7EB6}
+.ch div:last-child{opacity:.75}
+.dlg{margin:0 14px 14px;padding:11px 13px;border-radius:12px;background:rgba(0,0,0,.35);border:1px solid #5A3A63;font-size:13.5px;line-height:1.7;position:relative}
+.dlg b{position:absolute;top:-9px;left:12px;font-size:10px;background:#FF7EB6;color:#1E1424;padding:0 8px;border-radius:8px}
+.zh{display:none;margin-top:6px;font-size:12.5px;color:#C99AD0}
+.dlg.on .zh{display:block}
+</style>
+<div class="c">
+  <div class="hd"><span>MONOLOGUE · <b>{{心情}}</b></span><span>好感 {{好感}}</span></div>
+  <div class="sec"><div class="lb">他 听 到 的</div>
+    <div class="said">{{她说的}}</div><div class="arrow">▼ 脑内自动转换 ▼</div><div class="heard">{{他听成}}</div></div>
+  <div class="sec"><div class="lb">脑 内 剧 场 · 点开看</div><div class="theater" id="th">{{脑内剧场}}</div><div class="tip" id="tp">（打了码，点一下）</div></div>
+  <div class="sec"><div class="m"><span>欲望</span><div class="tr"><i id="dy" style="background:linear-gradient(90deg,#FF9AC8,#FF4F9A)"></i></div><em id="dv"></em></div>
+    <div class="m"><span>理智</span><div class="tr"><i id="ly" style="background:linear-gradient(90deg,#8FB8FF,#5A7DFF)"></i></div><em id="lv"></em></div></div>
+  <div class="sec"><div class="lb">他 心 里 的 选 项</div><div class="ch" id="ch"></div></div>
+  <div class="dlg" id="dl"><b>强行冷静后的心声</b>{{心声}}<div class="zh">{{心声译}}</div></div>
+</div>
+<script>(function(){
+var n=(window.STATE||{}).now||{},$=function(x){return document.getElementById(x)};
+function num(v,d){var k=parseInt(String(v||'').replace(/[^0-9]/g,''),10);return isNaN(k)?d:Math.max(0,Math.min(100,k))}
+var d=num(n['欲望'],50),l=num(n['理智'],50);$('dy').style.width=d+'%';$('dv').textContent=d;$('ly').style.width=l+'%';$('lv').textContent=l;
+$('th').onclick=function(){this.classList.toggle('on');$('tp').classList.toggle('hide')};
+var o=String(n['选项']||'').split(/[｜|\n]/).map(function(s){return s.trim()}).filter(Boolean);
+o.forEach(function(s){var e=document.createElement('div');e.textContent=s;e.onclick=function(){[].forEach.call($('ch').children,function(c){c.classList.remove('x')});e.classList.add('x')};$('ch').appendChild(e)});
+if(o.length)$('ch').children[0].classList.add('x');
+if(n['心声译'])$('dl').onclick=function(){this.classList.toggle('on')};
+})();</script>
