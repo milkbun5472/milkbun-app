@@ -19352,7 +19352,7 @@ function CenterCard({ children, onClose, maxWidth, wk }) {
 // ── 心声卡自己写（群里 2026-10-18：「能把整个心声卡片替换掉……能自己写角色的心声怎么显示，然后美化呀交互什么的」）──
 //   { html: 她写的 HTML（留空＝原来那张卡）, fields: [{name, desc}] 自己加的栏，每轮让他多填这几格 }
 //   一个人一套存在他的聊天设置里（stateTpl）；x_stateTplGlobal 是全局那套，谁没单独写就用它。
-const STATE_TPL_MAX_FIELDS = 10, STATE_TPL_HTML_MAX = 60000, STATE_TPL_VAL_MAX = 600, STATE_TPL_DESC_MAX = 400;
+const STATE_TPL_MAX_FIELDS = 10, STATE_TPL_HTML_MAX = 60000, STATE_TPL_VAL_MAX = 1500, STATE_TPL_DESC_MAX = 400;
 // 一张 HTML 就能装（她 2026-12-14「为啥不支持直接一张html就能弄完非要两张」）：
 //   HTML 里写一段 <!--栏 … --> ，每行「栏名 ｜ 这一格填什么」，就当成自己加的栏。写了这段，栏就以它为准。
 function stateTplHtmlFields(html) {
