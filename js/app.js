@@ -15656,7 +15656,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 带译文的外语句不按逗号拆（她 2026-11-01：「Tu vois, j'avais raison !」劈成两泡，译文只挂在后一泡）：只在整句结束处拆，译文才对得上
         // 本体模式开了「拆成短气泡」：逗号、空格也算断句，跟普通角色一样（她 2026-11-01：「开了切泡怎么没切」——一整段只靠空格断句）
         const _commaOk = !_body || _s.bodySplit === true;
-        const parts = _splitOn ? splitLongBubble(bi ? bi.text : w, bi ? false : _commaOk) : [bi ? bi.text : w];
+        let parts = _splitOn ? splitLongBubble(bi ? bi.text : w, bi ? false : _commaOk) : [bi ? bi.text : w];
+        // 原文切成几泡、中文却分不成同样几句（她 2026-12-14 截图：「…아닌가? 응?」切成两泡，整段中文全挂在「응?」上、前一泡又被机翻了一遍）：
+        //   对不上就不切，原文合回一泡、挂整段中文（通话字幕那条早就这么做）
+        if (bi && parts.length > 1 && !bilingualSpread(parts, bi.zh, _commaOk).every(Boolean)) parts = [parts.join(" ")];
         // 键要归一化：②.5 那一步会削掉句尾那个句号，原样存就对不上了
         if (bi && parts.length) bilingualSpread(parts, bi.zh, _commaOk).forEach((z, k) => { if (z) _biZh.set(bilingualKey(parts[k]), z); else _biCovered.add(bilingualKey(parts[k])); });
         return acc.concat(parts, bi && bi.emote ? [bi.emote] : []);
@@ -18431,7 +18434,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
               .reduce((acc, x) => {
                 if (typeof htmlCardOf === "function" && htmlCardOf(x)) return acc.concat([x]);
                 const bi = gBiOn ? splitBilingual(x, hanLangOf(spk)) : null;
-                const parts = splitLongBubble(bi ? bi.text : x, bi ? false : gAllowComma);   // 带译文的不按逗号拆，跟单聊同一条
+                let parts = splitLongBubble(bi ? bi.text : x, bi ? false : gAllowComma);   // 带译文的不按逗号拆，跟单聊同一条
+                if (bi && parts.length > 1 && !bilingualSpread(parts, bi.zh, gAllowComma).every(Boolean)) parts = [parts.join(" ")];   // 中文分不成同样几句就不切
                 if (bi && parts.length) bilingualSpread(parts, bi.zh, gAllowComma).forEach((z, k) => { if (z) gBiZh.set(bilingualKey(parts[k]), z); else gBiCovered.add(bilingualKey(parts[k])); });
                 return acc.concat(parts, bi && bi.emote ? [bi.emote] : []);   // 写进译文里的表情摘出来单独一泡（engine.js liftBilingualEmote）
               }, []);
