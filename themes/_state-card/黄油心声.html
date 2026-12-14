@@ -1,5 +1,6 @@
 <!--栏
-脑内小剧场 ｜ 他脑子里自己演开的一段黄色小故事，写成小说正文，不是梗概：别把一整件事从头到尾报一遍流水账，挑其中一小段放慢了写，写得出温度、气味、声音、手感，有她说的话、有他当下脑子里闪过的念头、有停顿和来回，读起来是一场戏而不是一份经过报告。六七百字左右，人称随他。不管她这一轮聊的是什么，都从她这一轮的某个具体细节拐进去，话题越正经拐得越离谱。尺度不设限，身体和动作直接写，不写成文艺片或纯情场面；用词照他这个人平时说话的样子：黄文里那套现成的形容、比喻和叠字形容词一个都别搬，也别一句话里堆好几个形容词；宁可直白朴素，写他此刻真会注意到的那一点具体的东西。故事是此刻在他脑子里上演的，不是对以后的打算，也不拿她的反应打赌；他想对她怎样，从他自己的人设和口味里长出来，不默认往支配占有那头写。心疼、体贴、担心写进心声，这一格只放故事。
+她说的 ｜ 她这一轮的话里把他勾歪了的那一句或那几个字，原样摘出来，短
+脑内小剧场 ｜ 他脑子里自己演开的一段黄色小故事，写成小说正文，不是梗概：别把一整件事从头到尾报一遍流水账，挑其中一小段放慢了写，写得出温度、气味、声音、手感，有对话、有他当下的念头、有停顿和来回，是一场戏不是经过报告。四五百字左右，人称随他。它是被「她说的」那一格那句话勾起来的：他把那句话想歪成了什么，故事就从那个歪掉的意思长出来、一路绕着它走，一眼看得出是被哪句话勾的，他此刻在哪、在干什么也带进去，不是另起一段黄文。她聊的越正经，歪得越离谱。尺度不设限，身体和动作直接写，不写成文艺片或纯情场面；用词照他这个人平时说话的样子：黄文里那套现成的形容、比喻和叠字形容词一个都别搬，也别一句话里堆好几个形容词；宁可直白朴素，写他此刻真会注意到的那一点具体的东西。故事是此刻在他脑子里上演的，不是对以后的打算，也不拿她的反应打赌；他想对她怎样，从人设和口味里长，不默认支配占有。心疼体贴写进心声。
 欲望 ｜ 只写 0 到 100 的一个数：他此刻有多想要
 -->
 <style 外框>
@@ -54,6 +55,7 @@ body{font-family:-apple-system,"PingFang SC",sans-serif;background:transparent;c
 </style>
 <div class="s">
   <div class="mood">— {{心情}} —</div>
+  <div class="said" id="sd">她说<b>「{{她说的}}」</b></div>
   <div class="hv big"><svg viewBox="0 0 74 68"><defs><linearGradient id="g1" x1="0" y1="1" x2="0" y2="0"><stop id="a1" offset="0" stop-color="#FF4F9A"/><stop id="a2" offset="0" stop-color="#FF4F9A"/><stop id="a3" offset="0" stop-color="rgba(255,255,255,.08)"/></linearGradient></defs><path d="M37 64S5 45 5 22C5 11 13 4 22 4c7 0 12 4 15 9 3-5 8-9 15-9 9 0 17 7 17 18 0 23-32 42-32 42z" fill="url(#g1)" stroke="#FF86BC" stroke-width="1.5"/></svg><span id="dv"><small>欲望</small></span></div>
   <div class="th" id="th"><p id="tx">{{脑内小剧场}}</p><div class="seal">18+<small>点开他脑子里的东西</small></div></div>
   <div class="calm" id="cm">{{心声}}<div class="zh">{{心声译}}</div></div>
@@ -66,4 +68,5 @@ $('dv').insertAdjacentText('afterbegin',d);
 $('th').onclick=function(){this.classList.toggle('on')};
 if(n['心声译'])$('cm').onclick=function(){this.classList.toggle('on')};
 if(!String(n['心声']||'').trim())$('cm').style.display='none';
+if(!String(n['她说的']||'').trim())$('sd').style.display='none';
 })();</script>
