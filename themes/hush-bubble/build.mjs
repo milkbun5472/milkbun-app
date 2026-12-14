@@ -68,7 +68,9 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 /* 照 Bubble：她的左上角是直角、我的右下角是直角，其余圆角（她 2026-12-14） */
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:2px solid ${C.lilac2} !important;padding-left:8px !important;opacity:.75 !important}
 [data-wk="translatebody"]{border-top:1.5px dashed ${C.line} !important;color:${C.accent} !important}
+[data-wk="translatebody"] > span:last-child{color:${C.accent} !important}
 [data-wk="msg"][data-me="1"] [data-wk="translatebody"]{border-top-color:rgba(255,255,255,.35) !important;color:#fff !important}
+[data-wk="msg"][data-me="1"] [data-wk="translatebody"] > span:last-child{color:#fff !important}
 /* 名字前一枚 ARTIST 小牌 */
 [data-wk="msg"][data-me="1"] [data-wk="name"]{display:none !important}
 [data-wk="msg"][data-me="0"] [data-wk="name"]{display:inline-flex !important;align-items:center !important;gap:6px !important;color:${C.ink} !important;font-size:12.5px !important;font-weight:600 !important}
