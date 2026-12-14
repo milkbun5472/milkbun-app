@@ -1,5 +1,5 @@
 <!--栏
-状态 ｜ 这一轮聊完他身上的两到四个状态效果，用｜隔开；好的在前面写 +，坏的写 -；每条写成「名字：效果」，比如「+被她回了消息：心情 +30%」「-假装不在意：理智每分钟 -2」，要跟这一轮刚发生的事有关
+状态 ｜ 这一轮刚发生的事给他带来的两到四个状态，用｜隔开；好的前面写 +，坏的写 -；每条写成「名字：效果：他心里的一句吐槽」，如「-假装不在意：理智每分钟 -2：她头像我已经点开看了八遍」
 任务 ｜ 他眼下给自己定的一个小任务，跟对方有关，结尾带进度，比如（0/1）
 体力 ｜ 只写 0 到 100 的一个数：他此刻的体力/精神
 理智 ｜ 只写 0 到 100 的一个数：他此刻还剩多少理智，越被对方撩越低
@@ -13,7 +13,7 @@
 .bar em{font-style:normal;width:40px;text-align:right;color:#C58FA3}
 .t{font-size:10.5px;letter-spacing:.15em;color:#D9A3B6;margin:14px 0 7px;font-weight:700}.t:before{content:"✦ "}
 .bf{display:flex;flex-wrap:wrap;gap:6px}.b{display:flex;flex-wrap:wrap;gap:4px;font-size:12px;padding:5px 11px;border-radius:14px;cursor:pointer}
-.b.up{background:#FFEAF1;color:#E0648C}.b.dn{background:#EEF0F8;color:#7D86A8}.b small{display:none;font-size:11px;opacity:.85}.b.on small{display:inline}
+.b.up{background:#FFEAF1;color:#E0648C}.b.dn{background:#EEF0F8;color:#7D86A8}.b small{display:none;font-size:11px;opacity:.85}.b.on small{display:inline}.b i{display:none;font-style:normal;width:100%;font-size:11.5px;line-height:1.5;color:#7A6070;margin-top:3px;padding-top:4px;border-top:1px dashed currentColor}.b.on i{display:block}.b.on{border-radius:12px}
 .q{background:#FFF8E6;border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.55;color:#7A5A2E}.q b{display:block;font-size:10px;color:#E0A43C;letter-spacing:.12em;margin-bottom:2px}
 .inv{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}.inv div{background:#FAF6FF;border-radius:12px;padding:7px 10px;line-height:1.45;color:#5B4250}.inv em{font-style:normal;font-size:10px;color:#B59BC9;display:block}
 .dlg{margin-top:16px;background:#fff;border:2px solid #FFB3CB;border-radius:18px;padding:14px 14px 16px;font-size:14px;line-height:1.7;position:relative;cursor:pointer;color:#4A3240}
@@ -38,8 +38,8 @@ var a=parseInt(n['好感'],10);$('lv').textContent=isNaN(a)?'?':Math.max(1,Math.
 String(n['状态']||'').split(/[｜|\n]/).map(function(s){return s.trim()}).filter(Boolean).forEach(function(s){
   var dn=/^[-－−]/.test(s);s=s.replace(/^[+＋\-－−]\s*/,'');var p=s.split(/[:：]/);
   var e=document.createElement('div');e.className='b '+(dn?'dn':'up');
-  e.innerHTML=(dn?'▼ ':'▲ ')+'<span></span><small></small>';
-  e.children[0].textContent=p[0];e.children[1].textContent=p[1]?'· '+p.slice(1).join('：'):'';
+  e.innerHTML=(dn?'▼ ':'▲ ')+'<span></span><small></small><i></i>';
+  e.children[0].textContent=p[0];e.children[1].textContent=p[1]?'· '+p[1]:'';e.children[2].textContent=p.length>2?'「'+p.slice(2).join('：')+'」':'';if(p.length<=2)e.children[2].remove();
   e.onclick=function(){e.classList.toggle('on')};$('bf').appendChild(e)});
 var t=String(n['心声']||''),k=0;
 (function ty(){$('tx').textContent=t.slice(0,k);if(k++<t.length)setTimeout(ty,35)})();

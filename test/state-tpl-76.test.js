@@ -7,13 +7,13 @@ const slice = (src, a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexO
 const helpers = slice(comp, "const STATE_TPL_MAX_FIELDS", "function StateTplCard");
 const api = new Function("loadJSON", helpers + "; return { stateTplHtmlFields, cleanStateTpl, stateTplFor, pickStateExtra, stateExtraSpec, stateTplVars, stateTplFill };")(() => null);
 
-test("只收她定过的栏，多的、空的扔掉；最多 5 栏", () => {
+test("只收她定过的栏，多的、空的扔掉；最多 10 栏", () => {
   const tpl = api.cleanStateTpl({ html: "", fields: [{ name: "小算盘", desc: "心里在打的算盘" }, { name: "小算盘", desc: "重复" }, { name: "", desc: "x" }] });
   assert.equal(tpl.fields.length, 1);
   assert.deepEqual(api.pickStateExtra(tpl, { 小算盘: " 想约她 ", 别的: "不要" }), { 小算盘: "想约她" });
   assert.equal(api.pickStateExtra(tpl, { 小算盘: "null" }), null);
-  const many = api.cleanStateTpl({ fields: Array.from({ length: 9 }, (_, i) => ({ name: "f" + i })) });
-  assert.equal(many.fields.length, 5);
+  const many = api.cleanStateTpl({ fields: Array.from({ length: 14 }, (_, i) => ({ name: "f" + i })) });
+  assert.equal(many.fields.length, 10);
   assert.equal(api.cleanStateTpl({ html: "  ", fields: [] }), null);
 });
 
