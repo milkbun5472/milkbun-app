@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.300";
+const APP_VERSION = "v91.307";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -24284,7 +24284,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     };
     const due = [];
     if (autoRefreshOn("whisper", charId) && isCouple && n.whisper >= 15) due.push("whisper");
-    if (autoRefreshOn("moments", charId) && n.moment >= 30 && momRoomFor(charId)) due.push("moment");
+    // 一到点好几个人一起发（她 2026-12-14「怎么感觉一到点就好几个人发朋友圈」）：后台每十分钟给每个人同时记一拍、门槛都是 30，
+    //   挨得近的就一起满。现在每个人的门槛按 id 错开在 26～35；而且谁发完 30 分钟内别人先不发，计数留着，下一拍再说
+    const _momGate = 26 + ([...String(charId)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 10);
+    const _momLastAny = Number(loadJSON("x_momLastAny", 0)) || 0;
+    if (autoRefreshOn("moments", charId) && n.moment >= _momGate && momRoomFor(charId) && Date.now() - _momLastAny >= 30 * 60000) { due.push("moment"); saveJSON("x_momLastAny", Date.now()); }
     if (autoRefreshOn("forum", charId) && !isBody(charId) && (n.forum >= 50 || Date.now() - (n.lastForumTs || Date.now()) >= 3 * 86400000) && !(forumOffRef.current || []).includes(charId)) due.push("forum");
     // 时光胶囊要比朋友圈/悄悄话稀：≥80 轮、14 天冷却，而且同一角色不能有两颗未拆信同时在路上（v53.94）。
     // 被冷却/未拆闸拦住时不清计数；条件一满足，下一轮即可自然补发。
@@ -24308,25 +24312,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     ambientCountRef.current = np; setAmbientCount(np); saveJSON("x_ambientCount", np);
     due.forEach(k => bgJob(k === "moment" ? "moments" : k, char, () => forceAmbient(char, k)));
   };
-  // 切在后台时也按时间攒（开着后台保活时）：每 10 分钟给醒着的每个人记一拍，跟聊一轮同一个计数——
-  //   朋友圈 30 拍、悄悄话 15 拍、论坛 50 拍，攒满了照常发、照常推锁屏通知。回到前台就停，聊天那边接着按轮数算
+  // 朋友圈、悄悄话、论坛只按聊天轮数攒（她 2026-12-14「为什么后台也在算，不应该就是纯聊天计数吗」）：
+  //   原来开着后台保活时每 10 分钟给每个人同时记一次，大家一起满、一起发。那一段拿掉了
   const tickAmbientRef = useRef(null); tickAmbientRef.current = tickAmbient;
-  useEffect(() => {
-    if (!loaded) return;
-    const timer = setInterval(() => {
-      try {
-        if (document.visibilityState !== "hidden" || quietNow("pro") || !tickAmbientRef.current) return;
-        (charactersRef.current || []).forEach(c => {
-          if (!c || c.npc) return;
-          const sg = typeof schedNowSegFor === "function" ? schedNowSegFor(c) : null;
-          if (sg && sg.cur && sg.cur.type === "sleep") return;
-          tickAmbientRef.current(c.id);
-        });
-      } catch (e) {}
-    }, 10 * 60 * 1000);
-    return () => clearInterval(timer);
-    // eslint-disable-next-line
-  }, [loaded]);
   // ---- 心上·每日发呆（v48.22 P1，引擎在 js/heart.js）----
   // 角色独处发呆：想起盒子里的旧念想、偶尔长出一条新芽。独白/念想内容全由「以角色身份的生成调用」落笔，
   // 这里只干体力活（没接住/落灰/记碰触/时间戳）。走便宜后台池 bgActive，挂在和行程完全同一套 tick 上。
@@ -25355,8 +25343,25 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return () => { clearTimeout(t0); clearInterval(iv); };
   }, [loaded]);
   // 信用卡出账、计息：开 App 时和每十分钟各看一次
+  // 空间邀请七天没回就作废（她 2026-12-14「情侣空间邀请能不能七天后自动作废啊」）：卡标成作废，空间回到没邀请的样子，可以再邀
+  const COUPLE_INVITE_TTL = 7 * 86400000;
+  const expireCoupleInvites = () => {
+    const cps = couplesRef.current || {}, now = Date.now();
+    Object.keys(cps).forEach(id => {
+      if (!cps[id] || cps[id].status !== "pending") return;
+      const keys = Object.keys(chatsRef.current || {}).filter(k => k === id || k.indexOf(id + "::") === 0);
+      let latest = 0;
+      keys.forEach(k => (chatsRef.current[k] || []).forEach(m => { if (m && m.kind === "couple_invite" && (m.status === "pending" || m.status === "failed")) latest = Math.max(latest, m.ts || 0); }));
+      if (!latest || now - latest < COUPLE_INVITE_TTL) return;
+      keys.forEach(k => { if ((chatsRef.current[k] || []).some(m => m && m.kind === "couple_invite" && (m.status === "pending" || m.status === "failed"))) pChat(k, p => p.map(m => m && m.kind === "couple_invite" && (m.status === "pending" || m.status === "failed") ? { ...m, status: "expired" } : m)); });
+      setCoupleFor(id, null);
+      const c = characters.find(x => x.id === id);
+      toast("给 " + ((c && (c.remark || c.name)) || "TA") + " 的空间邀请过了七天没回，作废了", 5000);
+    });
+  };
   const creditTick = () => {
-    try { charCardSweep(); } catch (e) {}   // 角色的卡也在这一拍出账、还款、刷卡
+    try { charCardSweep(); } catch (e) {}
+    try { expireCoupleInvites(); } catch (e) {}   // 角色的卡也在这一拍出账、还款、刷卡
     const c = creditRef.current; if (!c || !c.on) return;
     const now = Date.now(), d0 = new Date(now), bd0 = Math.min(28, Math.max(1, Number(c.billDay) || 1));
     let bd = new Date(d0.getFullYear(), d0.getMonth(), bd0).getTime();
@@ -34820,6 +34825,61 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 单人聊天导出成 txt：每条「时间 谁：说了什么」；照片、语音、转账这些写成「[照片] …」那种字。
   //   连线下一起时，每一场线下按开始时间插进线上聊天中间，格式跟线下自己的导出同一支（offlineSessionsText）。
+  // ── 导入别处的聊天记录（她 2026-12-14「都做吧」）──────────────────────────
+  //   读文件 → 拆成一条条（engine.js parseChatLog；拆不出就交给模型拆）→ 她挑哪个名字是她 →
+  //   「放进聊天」按时间插进这段聊天（标着 imported＝哪一批，能整批删）；或者「只抽成记忆」一段段交给记忆抽取，不进聊天
+  const chatImportRead = async file => {
+    if (!file) throw new Error("没选文件");
+    const text = String(await readTextFileSmart(file) || "");
+    if (!text.trim()) throw new Error("文件里没读出字（扫描版的 pdf 没有文字层，读不出来）");
+    let parsed = parseChatLog(text);
+    if (parsed.msgs.length < 3) {
+      // 认不出格式：一段段交给模型拆（最多六段，每段一万字）
+      const api = bgActive || active; if (!api) throw new Error("认不出这份记录的格式，又没配模型帮忙拆。先去 设置 配好模型");
+      const out = [];
+      for (let i = 0; i < Math.min(6, Math.ceil(text.length / 10000)); i++) {
+        const part = text.slice(i * 10000, (i + 1) * 10000);
+        const raw = await callAI(api, "下面是一段从别处导出的聊天记录，格式不规整。把它拆成一条一条的消息：照原文顺序，who 写说这句话的人在原文里的名字或称呼，text 原样照抄那一句（不改写、不总结、不补字），能看出时间的写在 time（原文写法），看不出就空着。只输出 JSON：{\"msgs\":[{\"who\":\"\",\"text\":\"\",\"time\":\"\"}]}", [{ role: "user", content: part }], { tag: "导入聊天记录·拆" });
+        const d = extractJSON(raw) || {};
+        (Array.isArray(d.msgs) ? d.msgs : []).forEach(x => { if (x && x.who && x.text) out.push({ name: String(x.who).trim().slice(0, 24), text: String(x.text).trim(), ts: chatLogTime(x.time) }); });
+      }
+      const cnt = {}; out.forEach(x => { cnt[x.name] = (cnt[x.name] || 0) + 1; });
+      parsed = { msgs: out, names: Object.keys(cnt).map(k => ({ name: k, n: cnt[k] })).sort((a, b) => b.n - a.n), byModel: true };
+    }
+    if (!parsed.msgs.length) throw new Error("没拆出一条消息来");
+    return parsed;
+  };
+  const chatImportApply = async (char, chatKey, parsed, meName, mode) => {
+    if (!char || !parsed || !parsed.msgs.length) return 0;
+    const batch = "imp_" + Date.now().toString(36);
+    const cur = chatsRef.current[chatKey] || [];
+    const first = cur.reduce((m, x) => x && x.ts && x.ts < m ? x.ts : m, Date.now());
+    const N = parsed.msgs.length, allNoTs = parsed.msgs.every(x => !x.ts);
+    const msgs = parsed.msgs.map((x, k) => ({ id: batch + "_" + k, role: x.name === meName ? "user" : "assistant", content: String(x.text).slice(0, 4000),
+      ts: (allNoTs || !x.ts ? first - (N - k) * 60000 : x.ts) + k, read: true, imported: batch }));
+    const logs = loadJSON("x_chatImports", {}) || {};
+    const rec = { id: batch, ts: Date.now(), n: msgs.length, mode, from: msgs[0].ts, to: msgs[msgs.length - 1].ts };
+    if (mode === "mem") {
+      let got = 0;
+      for (let i = 0; i < msgs.length; i += 80) {
+        toast("在抽记忆：" + Math.min(msgs.length, i + 80) + " / " + msgs.length, 4000);
+        try { got += (await extractAndAddForChar(char.id, msgs.slice(i, i + 80), { liveMessages: msgs })) || 0; } catch (e) {}
+      }
+      saveJSON("x_chatImports", { ...logs, [chatKey]: [rec, ...(logs[chatKey] || [])].slice(0, 30) });
+      toast("抽好了：记住了 " + got + " 件事，在记忆库里", 6000);
+      return got;
+    }
+    pChat(chatKey, p => [...p, ...msgs].sort((a, b) => (a.ts || 0) - (b.ts || 0)));
+    saveJSON("x_chatImports", { ...logs, [chatKey]: [rec, ...(logs[chatKey] || [])].slice(0, 30) });
+    toast("放进聊天了：" + msgs.length + " 条，排在最前面", 5000);
+    return msgs.length;
+  };
+  const chatImportDrop = (chatKey, batch) => {
+    pChat(chatKey, p => p.filter(m => !(m && m.imported === batch)));
+    const logs = loadJSON("x_chatImports", {}) || {};
+    saveJSON("x_chatImports", { ...logs, [chatKey]: (logs[chatKey] || []).filter(r => r.id !== batch) });
+    toast("那一批删掉了");
+  };
   const exportChatText = async (char, key, withOff) => {
     if (!char) return;
     const me = (profile && profile.name) || "我", who = char.remark || char.name;
@@ -43858,6 +43918,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onClearChat: () => { setChatSettingsOpen(false); setResetAsk({ id: activeChar.id, preset: "chat" }); },
     // 导出这一段线上聊天（群友 2026-10-14 问「单人的聊天记录可以导出吗」）：一份 txt，可连线下一起按时间排
     onExportChat: withOff => exportChatText(activeChar, window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id, withOff),
+    onImportRead: chatImportRead,
+    onImportApply: (parsed, meName, mode) => chatImportApply(activeChar, window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id, parsed, meName, mode),
+    importList: (loadJSON("x_chatImports", {}) || {})[window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id] || [],
+    onImportDrop: batch => chatImportDrop(window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id, batch),
     iBlocked: !!(blocks[blockChatKey(activeChar.id)] && blocks[blockChatKey(activeChar.id)].iBlocked),
     onToggleBlock: () => toggleBlock(activeChar.id, blockChatKey(activeChar.id)),
     friendDeleted: !!(blocks[activeChar.id] && blocks[activeChar.id].deleted),

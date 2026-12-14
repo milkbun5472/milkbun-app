@@ -479,7 +479,8 @@
     const paras = unesc(String(st.body || "")).split(/\n\s*\n|\n/).map(S).filter(Boolean);
     const link = (lb, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(13), color: col || P.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: P.fog } }, wkp), lb);
     const chip = (on, lb, onClick, wkp, st2) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: Object.assign({ flexShrink: 0, minHeight: 34, padding: "0 4px", fontSize: fs(13), color: on ? P.ink : P.fog, borderBottom: "2px solid " + (on ? P.ink : "transparent") }, st2) }, wkp), lb);
-    const body = stack ? { fontFamily: stack } : { fontFamily: F_BODY };
+    // 正文能长按选字复制（她 2026-12-14「是开放可以复制正文」）：全 app 默认不让选字，这一页的题目和正文单独放开
+    const body = Object.assign(stack ? { fontFamily: stack } : { fontFamily: F_BODY }, { WebkitUserSelect: "text", userSelect: "text", WebkitTouchCallout: "default" });
     // 系列：这是第几段、前后两段（续写／接力，2026-12-08）。顶上、底下各一条，点了直接翻过去
     const ser = seriesOf(st), si = ser.findIndex(x => x.id === st.id), prevSeg = si > 0 ? ser[si - 1] : null, nextSeg = si >= 0 && si < ser.length - 1 ? ser[si + 1] : null;
     const serBar = (pos) => ser.length > 1 ? h("div", { "data-wk": "bieceseries", "data-pos": pos, className: "flex items-center", style: { gap: 10, margin: pos === "top" ? "0 0 14px" : "22px 0 0", fontFamily: F_BODY, fontSize: fs(12), color: P.fog } },

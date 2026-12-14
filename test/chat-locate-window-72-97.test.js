@@ -51,7 +51,7 @@ test("群聊：那条是旁白／卡片（没挂 data-i）就落到后面最近�
 });
 
 test("两处都先把窗口撑到目标，再按重画后的起点去数", () => {
-  assert.match(src, /const reveal = i => \{ if \((?:!limit && )?i < winStart\)/);
+  assert.match(src, /const reveal = i => \{\s*if \(limit\) return;\s*if \(i >= winStart && i <= winEnd\) return;/);   // 2026-12-14 跳得远时只画那一截
   const calls = src.match(/onLocate: i => \{ setSearchOpen\(false\); revealMsg\(i\); setTimeout\(\(\) => locateMsgIn\(ref\.current, i, messages, archCount > 0, \{ start: winStartRef\.current/g) || [];
   assert.equal(calls.length, 2, "单聊和群聊得都接上");
 });
