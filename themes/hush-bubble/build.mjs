@@ -15,6 +15,9 @@ const I_PLUS = KEY(`<path d='M17 11v12M11 17h12' stroke='${C.deep}' stroke-width
 const I_SEND = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'><circle cx='17' cy='17' r='16' fill='${C.accent}'/><path d='M17 24V10.5M11 16.5L17 10.5L23 16.5' stroke='#fff' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>`;
 const I_REPLY = KEY(`<g fill='${C.deep}'><rect x='9.5' y='15' width='2.2' height='4' rx='1.1'/><rect x='13.4' y='12' width='2.2' height='10' rx='1.1'/><rect x='17.3' y='9.5' width='2.2' height='15' rx='1.1'/><rect x='21.2' y='13' width='2.2' height='8' rx='1.1'/></g>`);
 
+const H = (inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'>${inner}</svg>`;
+const H_SEARCH = H(`<circle cx='15' cy='15' r='7' fill='none' stroke='${C.ink}' stroke-width='2'/><path d='M20.2 20.2 L25.5 25.5' stroke='${C.ink}' stroke-width='2.2' stroke-linecap='round'/>`);
+const H_MORE = H(`<circle cx='17' cy='10' r='2' fill='${C.ink}'/><circle cx='17' cy='17' r='2' fill='${C.ink}'/><circle cx='17' cy='24' r='2' fill='${C.ink}'/>`);
 const bubble = { myBg: C.lilac, myText: C.deep, myBorder: "none", charBg: C.white, charText: C.ink, charBorder: "none", radius: 18, shadow: "none", myAlpha: 100, charAlpha: 100 };
 const layout = { bubble: "bubble", avatar: "all", name: true, gap: "normal", time: "show" };
 const HERS = `background:${C.white} !important;color:${C.ink} !important;border:none !important;border-radius:20px !important;box-shadow:0 1px 3px rgba(120,90,180,.10) !important`;
@@ -39,8 +42,12 @@ const css = `
 [data-wk="chat"] [data-wk="chathead"] button:has(> [data-wk="headname"]){flex:1 1 auto !important;justify-content:center !important}
 [data-wk="chat"] [data-wk="chathead"] [data-wk="headname"] > div:last-child{font-size:0 !important}
 [data-wk="chat"] [data-wk="chathead"] [data-wk="headname"] > div:last-child::before{content:"bubble ♡" !important;font-size:12px !important;font-style:italic !important;font-weight:800 !important;letter-spacing:.02em !important;color:${C.deep} !important;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif !important}
-[data-wk="chatback"] svg,[data-wk="chatmore"] svg,[data-wk="sameroom"] svg{stroke:${C.deep} !important}
-[data-wk="chatback"],[data-wk="chatmore"],[data-wk="sameroom"]{color:${C.deep} !important}
+[data-wk="chatback"] svg{stroke:${C.ink} !important}
+[data-wk="chatback"]{color:${C.ink} !important}
+/* 右上照 Bubble：放大镜 + 竖三点（她 2026-12-14）。放大镜还是原来那颗「同屋」键，点了照旧 */
+[data-wk="sameroom"]{${BTN(H_SEARCH, 32)}}
+[data-wk="chatmore"]{${BTN(H_MORE, 32)}}
+[data-wk="sameroom"] *,[data-wk="chatmore"] *{opacity:0 !important}
 [data-wk="now"]{border-bottom:none !important}
 [data-wk="now"][data-dev="0"]{background:${C.soft} !important}
 [data-wk="now"] [data-wk="headink"],[data-wk="now"] [data-wk="headink"] *{color:${C.ink} !important}
