@@ -19405,7 +19405,8 @@ function stateExtraSpec(tpl) {
 // 把一轮的状态拼成模板能用的那几样
 function stateTplVars(character, state, mood, affinity) {
   const S = v => String(v == null ? "" : v).trim();
-  const base = { 名字: S(character && character.name), 心情: S(mood && (mood.label || mood)), 心声: S(state && state.thought),
+  // {{TA}}：照他的性别给「他／她／TA」（她 2026-12-14「点开他，这个他能不能跟性别走」），跟状态卡顶上那一份同一个出处
+  const base = { TA: typeof window !== "undefined" && window.PhonePronoun ? window.PhonePronoun.ta(character) : "TA", 名字: S(character && character.name), 心情: S(mood && (mood.label || mood)), 心声: S(state && state.thought),
     动作: S(state && state.action), 穿着: S(state && state.wearing), 好感: typeof affinity === "number" ? String(affinity) : "" };
   const all = Object.assign(base, (state && state.extra) || {});
   // 「原文 | 中文」劈开（她 2026-12-14：心声卡里日文心声没有翻译键）：{{心声}} 只放原文，译文放进 {{心声译}}，每一格都这样
@@ -19541,7 +19542,7 @@ function StateTplEditor({ value, onChange, group }) {
   const notSource = String(v.html || "").trim().length > 20 && !/<[a-z!]/i.test(v.html);
   const inp = { width: "100%", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "8px 10px" };
   const [glob, setGlob] = useState(() => !!(typeof loadJSON === "function" && cleanStateTpl(loadJSON("x_stateTplGlobal", null))));
-  const names = ["名字", "心情", "心声", "动作", "穿着", "好感"].concat(fields.map(f => f.name).filter(Boolean));
+  const names = ["名字", "TA", "心情", "心声", "动作", "穿着", "好感"].concat(fields.map(f => f.name).filter(Boolean));
   return h("div", { "data-wk": "statetpledit", style: { paddingTop: 4 } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 8 } },
       (group ? "群里点谁的头像，弹出来的心声卡都换成这一张；留空就用各人自己单聊里那套。用 {{心声}} 这种写法留空，打开时填进那个人这一轮的内容；能用的有：{{名字}} {{心情}} {{心声}} {{动作}} {{穿着}} {{好感}}，各人单聊心声卡里自己加的栏也能用 {{栏名}}。"

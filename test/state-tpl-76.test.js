@@ -115,3 +115,12 @@ test("自己加的栏过心声守卫：「收拾她」那一句拿掉，别的�
     assert.equal(out.欲望, "80");
   } finally { delete global.window; }
 });
+
+test("{{TA}} 照性别给代词，跟状态卡顶上同一个出处", () => {
+  global.window = { PhonePronoun: { ta: c => c && c.gender === "female" ? "她" : "他" } };
+  try {
+    const f = new Function("loadJSON", helpers + "; return stateTplVars;")(() => null);
+    assert.equal(f({ name: "张山河", gender: "female" }, {}, "", 0).TA, "她");
+    assert.equal(f({ name: "顾朝" }, {}, "", 0).TA, "他");
+  } finally { delete global.window; }
+});
