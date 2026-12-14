@@ -114,10 +114,13 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="transferfoot"]{background:transparent !important;border-top:1px solid ${C.line} !important}
 [data-wk="transferbtn"][data-part="take"]{background:${C.lilac} !important;color:${C.deep} !important;border:none !important}
 [data-wk="transferbtn"][data-part="back"]{background:transparent !important;border:1px solid ${C.line} !important}
-[data-wk="voice"][data-me="0"]{${HERS}}
-[data-wk="voice"][data-me="1"]{${MINE}}
+[data-wk="voice"][data-me="0"]{${HERS};border-radius:4px 22px 22px 22px !important}
+[data-wk="voice"][data-me="1"]{${MINE};border-radius:22px 22px 4px 22px !important}
 [data-wk="voice"] > *{background:transparent !important;border:none !important;box-shadow:none !important}
-[data-wk="voice"][data-me="0"] *{color:${C.accent} !important}
+/* 她的语音：转写正文是黑字（跟文字气泡一样），只有波形和秒数是紫的（她 2026-12-14：语音没套） */
+[data-wk="voice"][data-me="0"]{color:${C.ink} !important}
+[data-wk="voice"][data-me="0"] [data-wk="voicetime"]{color:${C.accent} !important;opacity:1 !important}
+[data-wk="voice"][data-me="0"] [data-wk="voicebar"] button{color:${C.accent} !important}
 [data-wk="voice"][data-me="1"] *{color:#fff !important}
 [data-wk="voice"][data-me="0"] [data-wk="voicewave"] span{background:${C.lilac2} !important}
 [data-wk="voice"][data-me="1"] [data-wk="voicewave"] span{background:#fff !important}
