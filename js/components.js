@@ -18893,7 +18893,7 @@ function TransferComposeSheet({ cName, myBalance, charId, onClose, onSend, packe
   const cny = M ? M.parse(amount, charId) : (Number(amount) || null);
   const kinCard = kin && window.KinPay ? window.KinPay.cards().find(c => c.charId === kin) : null;
   const payBal = kinCard ? kinCard.remain : myBalance;
-  const enough = cny != null && cny > 0 && (payBal == null || cny <= Number(payBal) + 1e-9);
+  const enough = cny != null && cny > 0 && (payBal == null || cny <= Number(payBal) + (kinCard || typeof window.__creditAvail !== "function" ? 0 : window.__creditAvail()) + 1e-9);   // 开着信用卡：差的那截刷卡
   const submit = () => { if (enough) onSend(cny, note.trim(), kinCard ? kin : ""); };
   const balText = payBal == null ? "—" : (M ? M.fmt(payBal, charId) : "¥" + payBal);
   const sym = h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: t.fog, lineHeight: 1 } }, cur.symbol);
@@ -23308,7 +23308,7 @@ function RedPacketComposeSheet({ memberCount, members, myBalance, onSubmit, onCl
   const a = Math.round(Number(total) * 100) / 100;
   const c = Math.max(1, parseInt(count, 10) || 1);
   const kinCard = kin && window.KinPay ? window.KinPay.cards().find(c => c.charId === kin) : null;
-  const insufficient = !noWallet && a > ((kinCard ? kinCard.remain : myBalance) || 0);
+  const insufficient = !noWallet && a > ((kinCard ? kinCard.remain : myBalance) || 0) + (kinCard || typeof window.__creditAvail !== "function" ? 0 : window.__creditAvail());
   const canSend = a > 0 && !insufficient;
   const lbl = { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, margin: "14px 0 5px" };
   return h(Sheet, { onClose: onClose, tall: true },
