@@ -24284,7 +24284,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     };
     const due = [];
     if (autoRefreshOn("whisper", charId) && isCouple && n.whisper >= 15) due.push("whisper");
-    if (autoRefreshOn("moments", charId) && n.moment >= 30 && momRoomFor(charId)) due.push("moment");
+    // 一到点好几个人一起发（她 2026-12-14「怎么感觉一到点就好几个人发朋友圈」）：后台每十分钟给每个人同时记一拍、门槛都是 30，
+    //   挨得近的就一起满。现在每个人的门槛按 id 错开在 26～35；而且谁发完 30 分钟内别人先不发，计数留着，下一拍再说
+    const _momGate = 26 + ([...String(charId)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 10);
+    const _momLastAny = Number(loadJSON("x_momLastAny", 0)) || 0;
+    if (autoRefreshOn("moments", charId) && n.moment >= _momGate && momRoomFor(charId) && Date.now() - _momLastAny >= 30 * 60000) { due.push("moment"); saveJSON("x_momLastAny", Date.now()); }
     if (autoRefreshOn("forum", charId) && !isBody(charId) && (n.forum >= 50 || Date.now() - (n.lastForumTs || Date.now()) >= 3 * 86400000) && !(forumOffRef.current || []).includes(charId)) due.push("forum");
     // 时光胶囊要比朋友圈/悄悄话稀：≥80 轮、14 天冷却，而且同一角色不能有两颗未拆信同时在路上（v53.94）。
     // 被冷却/未拆闸拦住时不清计数；条件一满足，下一轮即可自然补发。
