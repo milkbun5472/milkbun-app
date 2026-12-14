@@ -101,3 +101,17 @@ test("我存的心声卡：存在 x_stateTpls，点一张把 HTML 和栏一起�
   const ed = slice(comp, "function StateTplEditor(", "function dateTapTs(");
   assert.match(ed, /h\(StateTplShelf, \{ cur: v, onApply: tpl => onChange\(\{ html: tpl\.html \|\| "", fields:/);
 });
+
+test("自己加的栏过心声守卫：「收拾她」那一句拿掉，别的留着；称呼照换", () => {
+  const G = require("../js/thought-voice-guard.js");
+  global.window = { ThoughtVoiceGuard: G };
+  try {
+    const f = new Function("loadJSON", helpers + "; return pickStateExtra;")(() => null);
+    const tpl = { fields: [{ name: "脑内剧场" }, { name: "欲望" }] };
+    const out = f(tpl, { 脑内剧场: "她软软地靠过来，我脑子一下就空了。这女人真会撩。待会儿回去看我怎么收拾她。", 欲望: "80" });
+    assert.ok(!/收拾/.test(out.脑内剧场), out.脑内剧场);
+    assert.match(out.脑内剧场, /^她软软地靠过来，我脑子一下就空了。/);
+    assert.ok(!/这女人/.test(out.脑内剧场));
+    assert.equal(out.欲望, "80");
+  } finally { delete global.window; }
+});

@@ -19352,7 +19352,7 @@ function CenterCard({ children, onClose, maxWidth, wk }) {
 // ── 心声卡自己写（群里 2026-10-18：「能把整个心声卡片替换掉……能自己写角色的心声怎么显示，然后美化呀交互什么的」）──
 //   { html: 她写的 HTML（留空＝原来那张卡）, fields: [{name, desc}] 自己加的栏，每轮让他多填这几格 }
 //   一个人一套存在他的聊天设置里（stateTpl）；x_stateTplGlobal 是全局那套，谁没单独写就用它。
-const STATE_TPL_MAX_FIELDS = 10, STATE_TPL_HTML_MAX = 60000, STATE_TPL_VAL_MAX = 160;
+const STATE_TPL_MAX_FIELDS = 10, STATE_TPL_HTML_MAX = 60000, STATE_TPL_VAL_MAX = 600;
 // 一张 HTML 就能装（她 2026-12-14「为啥不支持直接一张html就能弄完非要两张」）：
 //   HTML 里写一段 <!--栏 … --> ，每行「栏名 ｜ 这一格填什么」，就当成自己加的栏。写了这段，栏就以它为准。
 function stateTplHtmlFields(html) {
@@ -19384,7 +19384,13 @@ function stateTplFor(charSettings) {
 function pickStateExtra(tpl, extra) {
   if (!tpl || !tpl.fields || !tpl.fields.length || !extra || typeof extra !== "object") return null;
   const out = {};
-  tpl.fields.forEach(f => { const v = extra[f.name]; if (v != null && String(v).trim() && String(v).trim().toLowerCase() !== "null") out[f.name] = String(v).trim().slice(0, STATE_TPL_VAL_MAX); });
+  // 这几格跟心声一样是他心里的东西，过同一个心声守卫（她 2026-12-14「心声里面 ban 了在这里冒出来了」：脑内剧场里「好好收拾她」）：
+  //   一句一句过，撞上判词／记账／导演腔的那一句拿掉，剩下的留着；称呼「这女人」照样换成「她」。数字那种格子碰不到
+  const g = typeof window !== "undefined" && window.ThoughtVoiceGuard;
+  const guard = txt => !g || !g.inspect ? txt : (String(txt).match(/[^。！？!?…\n]+[。！？!?…]*\n?/g) || [txt])
+    .map(x => g.normalizeAppellation ? x.replace(/\S[\s\S]*\S|\S/, y => g.normalizeAppellation(y)) : x)
+    .filter(x => !x.trim() || g.inspect(x).ok || g.inspect(x).reason === "empty").join("").trim();
+  tpl.fields.forEach(f => { const v = extra[f.name]; if (v != null && String(v).trim() && String(v).trim().toLowerCase() !== "null") { const k = guard(String(v).trim()); if (k) out[f.name] = k.slice(0, STATE_TPL_VAL_MAX); } });
   return Object.keys(out).length ? out : null;
 }
 // 每轮的格式要求里多出来的那一段（只有她加了栏才有）
@@ -19392,7 +19398,8 @@ function stateExtraSpec(tpl) {
   if (!tpl || !tpl.fields || !tpl.fields.length) return "";
   return "extra: object，每轮都填，键名照下面原样写：" + tpl.fields.map(f => "「" + f.name + "」" + (f.desc ? "＝" + f.desc : "")).join("；")
     // 每格的写法以她写的那句说明为准（她 2026-12-14 黄油心声卡「怎么如此正经」：原来这句统一要求「真实状态、一两句」，把她要的尺度和长度都压回去了）
-    + "。每格怎么写、写多长、写到什么尺度，都照这一格自己那句说明来；说明没提的，就用第一人称简短写。跟 word、thought 不重复。";
+    + "。每格怎么写、写多长、写到什么尺度，都照这一格自己那句说明来；说明没提的，就用第一人称简短写。跟 word、thought 不重复。"
+    + "这几格也是你心里冒出来的东西，上面给 thought 的那几条照样管它们：是正在想、不是事后结案，不给她的行为定性，不记账、不撂「回头收拾她」这种狠话。";
 }
 // 把一轮的状态拼成模板能用的那几样
 function stateTplVars(character, state, mood, affinity) {
