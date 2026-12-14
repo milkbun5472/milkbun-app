@@ -19391,7 +19391,8 @@ function pickStateExtra(tpl, extra) {
 function stateExtraSpec(tpl) {
   if (!tpl || !tpl.fields || !tpl.fields.length) return "";
   return "extra: object，每轮都填，键名照下面原样写：" + tpl.fields.map(f => "「" + f.name + "」" + (f.desc ? "＝" + f.desc : "")).join("；")
-    + "。每格都是你此刻真实的状态，第一人称，一两句话说完；跟 word、thought 不重复。";
+    // 每格的写法以她写的那句说明为准（她 2026-12-14 黄油心声卡「怎么如此正经」：原来这句统一要求「真实状态、一两句」，把她要的尺度和长度都压回去了）
+    + "。每格怎么写、写多长、写到什么尺度，都照这一格自己那句说明来；说明没提的，就用第一人称简短写。跟 word、thought 不重复。";
 }
 // 把一轮的状态拼成模板能用的那几样
 function stateTplVars(character, state, mood, affinity) {
