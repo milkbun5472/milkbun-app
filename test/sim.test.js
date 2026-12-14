@@ -85,7 +85,8 @@ console.log("sim routes ok");
   let g = K.load()[0];
   assert.strictEqual(g.snaps.length, 2); assert.strictEqual(g.snaps[1].n, 1); assert.ok(!("ui" in g.snaps[1].state), "存档点不带界面");
   K.restoreSnap("gs", 0); g = K.load()[0];
-  assert.strictEqual(g.turn, 0); assert.strictEqual(g.stats[0].v, 10); assert.ok(!g.end, "读回开局，结局没了"); assert.strictEqual(g.snaps.length, 1, "后面的存档点丢掉");
+  assert.strictEqual(g.turn, 0); assert.strictEqual(g.stats[0].v, 10); assert.ok(!g.end, "读回开局，结局没了"); assert.strictEqual(g.snaps.length, 3, "后面的存档点留着，另存一份读档前"); assert.ok(g.snaps[2].before && g.snaps[2].state.turn === 1, "读档前那份是读之前的进度");
+  K.restoreSnap("gs", 2); g = K.load()[0]; assert.strictEqual(g.turn, 1, "读回读档前"); assert.ok(g.end, "读档前的结局也回来了");
   assert.strictEqual(g.ui, "<html>界面</html>", "专属界面留着");
 }
 console.log("sim saves ok");

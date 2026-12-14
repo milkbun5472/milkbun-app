@@ -55,12 +55,14 @@
   }
   // 存档点（她 2026-12-13 可玩性第二样）：每段刚写完（对话还没选）存一份，开局那份是第 0 段；最多留 8 份。
   //   读档＝回到那一刻：可以重选那一段的对话、重排下一段的事再过。专属界面那页（很长、跟进度无关）不进存档点
-  const SNAP_MAX = 8;
+  const SNAP_MAX = 12;
   const snapOf = x => { const c = Object.assign({}, x); delete c.snaps; delete c.ui; delete c.uiMode; delete c.uiErr; delete c.uiTried; delete c.draft; delete c.portraits; delete c.bgs; return JSON.parse(JSON.stringify(c)); };
   const withSnap = (x, next) => { const merged = Object.assign({}, x, next); return Object.assign(next, { snaps: (x.snaps || []).concat([{ n: merged.turn || 0, ts: Date.now(), gist: (merged.segs || []).length ? S(merged.segs[merged.segs.length - 1].gist) : "开局", state: snapOf(merged) }]).slice(-SNAP_MAX) }); };
   function restoreSnap(gid, k) {
     patchOne(gid, x => { const sn = (x.snaps || [])[k]; if (!sn) return {};
-      const keep = { snaps: (x.snaps || []).slice(0, k + 1), ui: x.ui, uiMode: x.uiMode, uiErr: x.uiErr, uiTried: x.uiTried, draft: null, portraits: x.portraits, bgs: x.bgs };
+      // 读档不吞后面的（群友 2026-12-14「怎么读档把后面都读没了」）：后面的存档点都留着，读之前的这一刻也另存一份「读档前」，想回来再读它
+      const before = { n: x.turn || 0, ts: Date.now(), before: true, gist: "读档前的进度" + ((x.segs || []).length ? "：" + S(x.segs[x.segs.length - 1].gist).slice(0, 40) : ""), state: snapOf(x) };
+      const keep = { snaps: (x.snaps || []).concat([before]).slice(-SNAP_MAX), ui: x.ui, uiMode: x.uiMode, uiErr: x.uiErr, uiTried: x.uiTried, draft: null, portraits: x.portraits, bgs: x.bgs };
       const out = Object.assign({}, sn.state, keep);
       Object.keys(x).forEach(f => { if (!(f in out)) out[f] = undefined; });
       return out; });
@@ -1286,15 +1288,15 @@
           open && rd ? h("div", { style: { padding: "0 14px 14px" } }, (x.lines || []).map((l, i) => { const who = S(l.who), narr = !who || who === "旁白";
             return h("div", { key: i, style: { marginTop: 8, fontFamily: SERIF, fontSize: fs(14), lineHeight: 1.75, color: narr ? "rgba(236,228,243,.65)" : "#ece4f3", fontStyle: narr ? "italic" : "normal" } }, narr ? S(l.text) : [h("span", { key: "n", style: { color: "#c9b2ef", marginRight: 6 } }, who), S(l.text)]); })) : null); })));
     else if (sheet === "saves") sheetEl = sheetPage("读档", h("div", { "data-wk": "simsaves" },
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.6, marginBottom: 12 } }, "每一段刚写完、对话还没选的时候自动存一份，最多留 " + SNAP_MAX + " 份。读档就回到那一刻：那一段的对话可以重选，下一段可以重新排事再过。读回去以后，后面写过的几段就没了。读档本身不花调用，重过一段照常算一次。"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.6, marginBottom: 12 } }, "每一段刚写完、对话还没选的时候自动存一份，最多留 " + SNAP_MAX + " 份。读档就回到那一刻：那一段的对话可以重选，下一段可以重新排事再过。读之前的进度会另存一份「读档前」，后面的存档点也都留着，想回来就再读回去。读档本身不花调用，重过一段照常算一次。"),
       (g.snaps || []).slice().reverse().map((sn, ri) => { const k = (g.snaps || []).length - 1 - ri, latest = sn.n === (g.turn || 0) && ri === 0, touched = !!g.end || scenesOf(g).some(x => x && x.chosen != null), now = latest && !touched;
         return h("div", { key: k, "data-wk": "simsave", style: { display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", marginBottom: 8, borderRadius: 14, background: P.paper, border: "1px solid " + (now ? P.gold : P.line) } },
           h("div", { style: { flex: 1, minWidth: 0 } },
-            h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, sn.n ? "第" + cnNum(sn.n) + unitZh(g) + "刚写完" : "开局"),
+            h("div", { style: { fontFamily: SERIF, fontSize: fs(15), color: P.ink } }, sn.before ? "读档前 · 第" + cnNum(sn.n || 0) + unitZh(g) : sn.n ? "第" + cnNum(sn.n) + unitZh(g) + "刚写完" : "开局"),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, (sn.gist || "") + " · " + new Date(sn.ts).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))),
           now ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.gold } }, "就是现在") :
           h("button", { "data-wk": "simsaveload", onClick: () => { const go2 = () => { restoreSnap(g.id, k); setSheet(""); window.toast && toast("回到" + (sn.n ? "第" + cnNum(sn.n) + unitZh(g) : "开局") + "了"); };
-              if (typeof requestAppConfirm === "function") requestAppConfirm("读这一档？", "回到" + (sn.n ? "第" + cnNum(sn.n) + unitZh(g) + "刚写完" : "开局") + "的时候，之后写过的几段、选过的对话都会没掉。", go2, "读档"); else go2(); },
+              if (typeof requestAppConfirm === "function") requestAppConfirm("读这一档？", (sn.before ? "回到上次读档之前的进度。" : "回到" + (sn.n ? "第" + cnNum(sn.n) + unitZh(g) + "刚写完" : "开局") + "的时候。") + "现在的进度会另存成一份「读档前」，想回来再读它。", go2, "读档"); else go2(); },
             style: { padding: "6px 14px", borderRadius: 999, background: P.ink, color: "#f5eddc", fontFamily: F_BODY, fontSize: fs(12.5) } }, latest ? "重选这一段" : "读档")); }),
       (g.snaps || []).length ? null : h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12.5), color: P.fog, marginTop: 30 } }, "这一局是有存档点以前开的，过完下一段就有了")));
     else if (sheet === "route") { const br = bestRoute(g);
