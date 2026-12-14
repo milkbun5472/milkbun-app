@@ -36,6 +36,8 @@ const css = `
 [data-wk="headname"] > [data-wk="headink"]{font-weight:700 !important;display:inline-flex !important;align-items:baseline !important;gap:6px !important}
 [data-wk="chat"] [data-wk="chathead"] [data-wk="headname"] > [data-wk="headink"]::after{content:"HUSH" !important;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif !important;font-size:10px !important;font-weight:600 !important;letter-spacing:.08em !important;color:${C.accent} !important;background:${C.soft} !important;padding:1px 7px !important;border-radius:9px !important}
 [data-wk="headdim"],[data-wk="headname"] > div:last-child{color:${C.fog} !important}
+/* 名字旁边那颗下拉小箭头藏掉（她 2026-12-14）；点名字照旧能切换 */
+[data-wk="chathead"] [data-wk="headink"] > svg[data-wk="headdim"]{display:none !important}
 /* 照真的 Bubble：顶栏不放头像，名字居中，底下一行斜体小字「bubble ♡」（点它照旧切换模式） */
 [data-wk="chat"] [data-wk="chathead"] img[data-wk="avatar"],[data-wk="chat"] [data-wk="chathead"] [data-wk="headme"]{display:none !important}
 [data-wk="chat"] [data-wk="chathead"] [data-wk="headname"]{flex:1 1 auto !important;align-items:center !important;text-align:center !important}
