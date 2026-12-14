@@ -16,8 +16,8 @@ const I_REPLY = KEY(`<g fill='${C.deep}'><rect x='9.5' y='15' width='2.2' height
 
 const bubble = { myBg: C.lilac, myText: C.deep, myBorder: "none", charBg: C.white, charText: C.ink, charBorder: "none", radius: 18, shadow: "none", myAlpha: 100, charAlpha: 100 };
 const layout = { bubble: "bubble", avatar: "all", name: false, gap: "normal", time: "show" };
-const HERS = `background:${C.white} !important;color:${C.ink} !important;border:none !important;border-radius:18px !important;box-shadow:0 1px 3px rgba(120,90,180,.10) !important`;
-const MINE = `background:${C.lilac} !important;color:${C.deep} !important;border:none !important;border-radius:18px !important;box-shadow:none !important`;
+const HERS = `background:${C.white} !important;color:${C.ink} !important;border:none !important;border-radius:20px !important;box-shadow:0 1px 3px rgba(120,90,180,.10) !important`;
+const MINE = `background:${C.lilac} !important;color:${C.deep} !important;border:none !important;border-radius:20px !important;box-shadow:none !important`;
 const BTN = (img, w = 34) => `width:${w}px !important;min-width:${w}px !important;height:${w}px !important;padding:0 !important;border:none !important;box-shadow:none !important;border-radius:50% !important;font-size:0 !important;color:transparent !important;background:${svg(img)} center/contain no-repeat !important`;
 
 const css = `
@@ -45,9 +45,13 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 
 /* ───── 气泡 ───── */
 [data-wk="bubble"][data-kind="text"]{line-height:1.5 !important}
-[data-wk="bubble"][data-kind="text"][data-me="0"]{${HERS};border-bottom-left-radius:5px !important}
-[data-wk="bubble"][data-kind="text"][data-me="1"]{${MINE};border-bottom-right-radius:5px !important}
+[data-wk="bubble"][data-kind="text"][data-me="0"]{${HERS};border-bottom-left-radius:3px !important}
+[data-wk="bubble"][data-kind="text"][data-me="1"]{${MINE};border-bottom-right-radius:3px !important}
+[data-wk="bubble"][data-kind="text"]{position:relative !important;overflow:visible !important}
 [data-wk="bubble"][data-kind="text"]::before,[data-wk="bubble"][data-kind="text"]::after{content:none !important}
+/* 小尖角：贴头像那一角伸出一小片，和气泡同色 */
+[data-wk="bubble"][data-kind="text"][data-me="0"]::before{content:"" !important;position:absolute !important;left:-6px !important;bottom:0 !important;width:10px !important;height:12px !important;background:${C.white} !important;clip-path:path("M10 0 V12 H0 C5 11 8 7 10 0Z") !important;border:none !important;pointer-events:none !important}
+[data-wk="bubble"][data-kind="text"][data-me="1"]::before{content:"" !important;position:absolute !important;right:-6px !important;bottom:0 !important;width:10px !important;height:12px !important;background:${C.lilac} !important;clip-path:path("M0 0 V12 H10 C5 11 2 7 0 0Z") !important;border:none !important;pointer-events:none !important}
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:2px solid ${C.lilac2} !important;padding-left:8px !important;opacity:.75 !important}
 [data-wk="translatebody"]{border-top:1px dashed ${C.line} !important}
 [data-wk="bubble"][data-kind="typing"]{${HERS}}
