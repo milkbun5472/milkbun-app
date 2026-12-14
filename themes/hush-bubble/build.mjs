@@ -61,11 +61,11 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 
 /* ───── 气泡 ───── */
 [data-wk="bubble"][data-kind="text"]{line-height:1.5 !important}
-[data-wk="bubble"][data-kind="text"][data-me="0"]{${HERS};border-radius:22px !important;padding:11px 16px !important}
-[data-wk="bubble"][data-kind="text"][data-me="1"]{${MINE};border-radius:22px !important}
+[data-wk="bubble"][data-kind="text"][data-me="0"]{${HERS};border-radius:4px 22px 22px 22px !important;padding:11px 16px !important}
+[data-wk="bubble"][data-kind="text"][data-me="1"]{${MINE};border-radius:22px 22px 4px 22px !important}
 [data-wk="bubble"][data-kind="text"]{position:relative !important;overflow:visible !important}
 [data-wk="bubble"][data-kind="text"]::before,[data-wk="bubble"][data-kind="text"]::after{content:none !important}
-/* 我的照 Bubble 是一颗圆角胶囊，不带尖角（她 2026-12-14） */
+/* 照 Bubble：她的左上角是直角、我的右下角是直角，其余圆角（她 2026-12-14） */
 [data-wk="bubble"] [data-wk="quotetext"]{display:block !important;border-left:2px solid ${C.lilac2} !important;padding-left:8px !important;opacity:.75 !important}
 [data-wk="translatebody"]{border-top:1.5px dashed ${C.line} !important;color:${C.accent} !important}
 [data-wk="msg"][data-me="1"] [data-wk="translatebody"]{border-top-color:rgba(255,255,255,.35) !important;color:#fff !important}
