@@ -59,7 +59,7 @@ const css = `
 /* 头像：圆，一圈雾紫细线 */
 button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:0 0 0 1.5px ${C.lilac} !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
-[data-wk="msg"][data-me="0"] [data-wk="avatar"]{box-shadow:0 0 0 2px #fff,0 0 0 3.6px ${C.accent},0 0 0 4.4px #F3A6D8 !important}
+[data-wk="msg"][data-me="0"] [data-wk="avatar"],[data-wk="cardrow"][data-me="0"] [data-wk="avatar"]{box-shadow:0 0 0 2px #fff,0 0 0 3.6px ${C.accent},0 0 0 4.4px #F3A6D8 !important}
 
 /* ───── 气泡 ───── */
 [data-wk="bubble"][data-kind="text"]{line-height:1.5 !important}
@@ -74,9 +74,9 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="msg"][data-me="1"] [data-wk="translatebody"]{border-top-color:rgba(255,255,255,.35) !important;color:#fff !important}
 [data-wk="msg"][data-me="1"] [data-wk="translatebody"] > span:last-child{color:#fff !important}
 /* 名字前一枚 ARTIST 小牌 */
-[data-wk="msg"][data-me="1"] [data-wk="name"]{display:none !important}
-[data-wk="msg"][data-me="0"] [data-wk="name"]{display:inline-flex !important;align-items:center !important;gap:6px !important;color:${C.ink} !important;font-size:12.5px !important;font-weight:600 !important}
-[data-wk="msg"][data-me="0"] [data-wk="name"]::before{content:"ARTIST" !important;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif !important;font-size:9.5px !important;font-weight:800 !important;letter-spacing:.06em !important;color:#fff !important;background:${C.accent} !important;padding:2px 6px !important;border-radius:10px !important}
+[data-wk="msg"] [data-wk="name"][data-me="1"]{display:none !important}
+[data-wk="msg"] [data-wk="name"][data-me="0"]{display:inline-flex !important;align-items:center !important;gap:6px !important;color:${C.ink} !important;font-size:12.5px !important;font-weight:600 !important}
+[data-wk="msg"] [data-wk="name"][data-me="0"]::before{content:"ARTIST" !important;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif !important;font-size:9.5px !important;font-weight:800 !important;letter-spacing:.06em !important;color:#fff !important;background:${C.accent} !important;padding:2px 6px !important;border-radius:10px !important}
 [data-wk="bubble"][data-kind="typing"]{${HERS}}
 [data-wk="bubble"][data-kind="typing"]::before,[data-wk="bubble"][data-kind="typing"]::after{content:none !important}
 [data-wk="typingdot"]{background:${C.lilac2} !important}
@@ -122,7 +122,10 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important
 [data-wk="voice"][data-me="0"] [data-wk="voicetime"]{color:${C.accent} !important;opacity:1 !important}
 [data-wk="voice"][data-me="0"] [data-wk="voicebar"] button{color:${C.accent} !important}
 [data-wk="voice"][data-me="1"] *{color:#fff !important}
-[data-wk="voice"][data-me="0"] [data-wk="voicewave"] span{background:${C.lilac2} !important}
+[data-wk="voice"][data-me="0"] [data-wk="voicewave"] span{background:${C.accent} !important;opacity:.75 !important}
+/* 语音那一行 app 不给名字：至少照 Bubble 在框上面挂一枚 ARTIST */
+[data-wk="cardrow"][data-me="0"][data-kind="voice"] [data-wk="voice"]{margin-top:24px !important}
+[data-wk="cardrow"][data-me="0"][data-kind="voice"] [data-wk="voice"]::before{content:"ARTIST" !important;position:absolute !important;left:6px !important;top:-24px !important;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif !important;font-size:9.5px !important;font-weight:800 !important;letter-spacing:.06em !important;line-height:1.6 !important;color:#fff !important;background:${C.accent} !important;padding:1px 7px !important;border-radius:10px !important;pointer-events:none !important}
 [data-wk="voice"][data-me="1"] [data-wk="voicewave"] span{background:#fff !important}
 [data-wk="note"][data-part="pat"],[data-wk="note"][data-part="call"],[data-wk="note"][data-part="callsum"]{background:transparent !important;border:none !important;box-shadow:none !important;color:${C.fog} !important;font-size:11.5px !important}
 [data-wk="chatpanel"]{background:${C.white} !important;border-top:1px solid ${C.line} !important}
