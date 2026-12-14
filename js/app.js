@@ -24312,25 +24312,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     ambientCountRef.current = np; setAmbientCount(np); saveJSON("x_ambientCount", np);
     due.forEach(k => bgJob(k === "moment" ? "moments" : k, char, () => forceAmbient(char, k)));
   };
-  // 切在后台时也按时间攒（开着后台保活时）：每 10 分钟给醒着的每个人记一拍，跟聊一轮同一个计数——
-  //   朋友圈 30 拍、悄悄话 15 拍、论坛 50 拍，攒满了照常发、照常推锁屏通知。回到前台就停，聊天那边接着按轮数算
+  // 朋友圈、悄悄话、论坛只按聊天轮数攒（她 2026-12-14「为什么后台也在算，不应该就是纯聊天计数吗」）：
+  //   原来开着后台保活时每 10 分钟给每个人同时记一次，大家一起满、一起发。那一段拿掉了
   const tickAmbientRef = useRef(null); tickAmbientRef.current = tickAmbient;
-  useEffect(() => {
-    if (!loaded) return;
-    const timer = setInterval(() => {
-      try {
-        if (document.visibilityState !== "hidden" || quietNow("pro") || !tickAmbientRef.current) return;
-        (charactersRef.current || []).forEach(c => {
-          if (!c || c.npc) return;
-          const sg = typeof schedNowSegFor === "function" ? schedNowSegFor(c) : null;
-          if (sg && sg.cur && sg.cur.type === "sleep") return;
-          tickAmbientRef.current(c.id);
-        });
-      } catch (e) {}
-    }, 10 * 60 * 1000);
-    return () => clearInterval(timer);
-    // eslint-disable-next-line
-  }, [loaded]);
   // ---- 心上·每日发呆（v48.22 P1，引擎在 js/heart.js）----
   // 角色独处发呆：想起盒子里的旧念想、偶尔长出一条新芽。独白/念想内容全由「以角色身份的生成调用」落笔，
   // 这里只干体力活（没接住/落灰/记碰触/时间戳）。走便宜后台池 bgActive，挂在和行程完全同一套 tick 上。
