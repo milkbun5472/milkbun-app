@@ -14,3 +14,8 @@ test('「[语音] {…}」【voice】{…}【/voice】这种：剥完外壳在�
   assert.match(seg,/unwrapVoiceJson\(String\(vt\)\.trim\(\)\)/);
   assert.match(seg,/_ujEmo/);
 });
+test('语音描述后面又跟一整串 {"voice":…}：拆开再认；已存下被劈成两半的，两头外壳剥掉（2026-12-14）',()=>{
+  assert.match(eng,/const r2 = unwrapVoiceJson\(vd\.rest\)/);
+  assert.match(cp,/const vShell = x =>/);
+  assert.match(cp,/const vText = vShell\(vBi \? vBi\.text : vText0\), vZh = vShell\(/);
+});

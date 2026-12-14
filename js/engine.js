@@ -9833,7 +9833,9 @@ function markPauseVoice(words) {
     // 把「这条要用语音说」写成一段描述挂在前面：认法在 voiceDescHead（单聊、群聊共用）
     if (typeof w === "string") {
       const vd = voiceDescHead(w);
-      if (vd) { flush(); out.push(VOICE_SLOT_TOKEN(voice.length)); voice.push({ t: vd.rest, emo: vd.emo }); return; }
+      // 描述后面跟着的又是一整串 {"voice":"…","emo":"…"}（她 2026-12-14 截图：「她笑着说的」下面是半截韩文加「","emo":"happy"}」）：再拆一层
+      if (vd) { const r2 = unwrapVoiceJson(vd.rest), inner = r2 && typeof r2 === "object" ? String(r2.voice || r2.t || r2.text || "").trim() : "";
+        flush(); out.push(VOICE_SLOT_TOKEN(voice.length)); voice.push(inner ? { t: inner, emo: (r2.emo && String(r2.emo)) || vd.emo } : { t: vd.rest, emo: vd.emo }); return; }
     }
     const vo = (w && typeof w === "object") ? String(w.voice || w.t || w.text || "").trim()
       : (/^\s*[\[【]语音[\]】]\s*[:：]?\s*/.test(w) ? w.replace(/^\s*[\[【]语音[\]】]\s*[:：]?\s*/, "").trim() : null);

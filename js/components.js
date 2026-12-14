@@ -16136,7 +16136,9 @@ function VoiceMsg({ m, isU, speaker }) {
   // 语音里写成「原文 | 中文」「原文【中文】」的（群友 2026-10-26：「带翻译的语音条会把翻译也读一遍」）：
   //   念的只念原文，中文挂成译文；她自己发的不动
   const vBi = !isU && !m.zh && typeof splitBilingual === "function" ? splitBilingual(vText0, false) : null;
-  const vText = vBi ? vBi.text : vText0, vZh = m.zh || (vBi && vBi.zh) || "";
+  // 已经存下来、被「原文 | 中文」劈成两半的那一串（她 2026-12-14 截图：译文开头挂着「{"voice":"」、原文结尾挂着「","emo":"happy"}」）：两头的外壳剥掉
+  const vShell = x => String(x || "").replace(/^\s*[{｛]\s*["“”]\s*(?:voice|语音)\s*["“”]\s*[:：]\s*["“”]\s*/i, "").replace(/\s*["“”]\s*[,，]\s*["“”]\s*emo\s*["“”]\s*[:：]\s*["“”][^"“”]*["“”]\s*[}｝]\s*$/i, "").replace(/\s*["“”]\s*[}｝]\s*$/, "");
+  const vText = vShell(vBi ? vBi.text : vText0), vZh = vShell(m.zh || (vBi && vBi.zh) || "");
   const say = typeof ttsMarkStrip === "function" ? ttsMarkStrip(vText) : String(vText || "");
   const dur = m.dur || Math.max(1, Math.round(say.replace(/\s/g, "").length / 3));
   const mmss = Math.floor(dur / 60) + ":" + String(dur % 60).padStart(2, "0");
