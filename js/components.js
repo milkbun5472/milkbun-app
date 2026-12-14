@@ -313,7 +313,7 @@ function ChatCssFields({ css: savedCSS, setCSS: saveCSS, fileBase, seedName, see
   const importCSS = e => {
     const f = e.target.files && e.target.files[0]; e.target.value = "";
     // 选文件一律放行（ANY_FILE）：挑了图片、压缩包这种就拦下，不把乱码塞进 CSS 框
-    if (f) f.text().then(txt => { const t2 = String(txt || ""); if ((t2.match(/[\uFFFD\u0000]/g) || []).length > Math.max(8, t2.length * 0.02)) { typeof toast === "function" && toast("这不像 CSS 文件，换一份 .css 或 .txt"); return; } setCSS(t2); }).catch(() => {});
+    readTextFileGuarded(f, "这不像 CSS 文件，换一份 .css 或 .txt").then(t2 => { if (t2 != null) setCSS(t2); });
   };
   const btn = (label, fn, dis) => h("button", { onClick: fn, disabled: !!dis, className: "active:opacity-70",
     style: { minHeight: 34, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: dis ? t.fog : t.ink, opacity: dis ? .5 : 1 } }, label);
@@ -340,6 +340,17 @@ function ChatCssFields({ css: savedCSS, setCSS: saveCSS, fileBase, seedName, see
     // 抓得住哪些挂点：跟主题工作台同一个名单同一个组件
     window.CssHookPicker ? h(window.CssHookPicker, { page: page || "thread", css: css, setCSS: setCSS }) : null,
     h("input", { ref: fileRef, type: "file", accept: ANY_FILE, onChange: importCSS, style: { display: "none" } }));
+}
+// 选一个文本文件读成字（CSS 框、心声卡 HTML 框共用）：选文件一律放行（ANY_FILE），挑了图片、压缩包这种就拦下，不把乱码塞进框里。
+//   读不出来或不像文本 → toast 那句 bad，返回 null
+function readTextFileGuarded(f, bad) {
+  if (!f) return Promise.resolve(null);
+  // 字节交给 core.js 的 decodeTextBytes：GBK、带 BOM 的也认得，不只按 UTF-8 解
+  return f.arrayBuffer().then(buf => {
+    const t2 = String((typeof decodeTextBytes === "function" ? decodeTextBytes(new Uint8Array(buf)) : new TextDecoder("utf-8").decode(buf)) || "");
+    if ((t2.match(/[\uFFFD\u0000]/g) || []).length > Math.max(8, t2.length * 0.02)) { if (typeof window !== "undefined" && window.__toast) window.__toast(bad); return null; }
+    return t2;
+  }).catch(() => null);
 }
 // ── 整套美化打包（她 2026-09-30：「美化打包分享」）──────────────────────────────
 //   皮肤、气泡、字、背景、排版、头像框、自己写的 CSS 装进一个 .json；里面用到的保险箱图片（iv_…）一起装进去，
@@ -19407,6 +19418,10 @@ function StateTplEditor({ value, onChange, group }) {
   const fields = Array.isArray(v.fields) ? v.fields : [];
   const set = patch => onChange(Object.assign({ html: v.html || "", fields }, patch));
   const declared = stateTplHtmlFields(v.html);
+  const fileRef = useRef(null);
+  const takeHtml = txt => { const d = group ? null : stateTplHtmlFields(txt); set(d ? { html: txt, fields: d.slice(0, STATE_TPL_MAX_FIELDS) } : { html: txt }); };
+  // 贴进来的是网页上显示出来的字、不是源码（她 2026-12-14：在浏览器里打开 html 再全选复制，贴进来一堆乱码）
+  const notSource = String(v.html || "").trim().length > 20 && !/<[a-z!]/i.test(v.html);
   const inp = { width: "100%", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "8px 10px" };
   const [glob, setGlob] = useState(() => !!(typeof loadJSON === "function" && cleanStateTpl(loadJSON("x_stateTplGlobal", null))));
   const names = ["名字", "心情", "心声", "动作", "穿着", "好感"].concat(fields.map(f => f.name).filter(Boolean));
@@ -19416,7 +19431,14 @@ function StateTplEditor({ value, onChange, group }) {
         : "点他头像弹出来的那张心声卡，可以整张换成你写的 HTML。用 {{心声}} 这种写法留空，打开时填进这一轮的内容；能用的有：" + names.map(n => "{{" + n + "}}").join(" ") + "。")
       + "想做翻页、往回翻：window.STATE.history 是最近几轮。留空就是原来那张卡。"
       + (group ? "" : "HTML 里带一段 <!--栏 … -->（每行「栏名 ｜ 填什么」），贴进来栏就自动加好，不用再到下面一格格填。")),
-    h("textarea", { "data-wk": "statetplhtml", value: v.html || "", onChange: e => { const d = group ? null : stateTplHtmlFields(e.target.value); set(d ? { html: e.target.value, fields: d.slice(0, STATE_TPL_MAX_FIELDS) } : { html: e.target.value }); }, rows: 7, placeholder: "在这里贴 HTML", style: Object.assign({}, inp, { fontFamily: "ui-monospace,Menlo,monospace", fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5 }) }),
+    h("textarea", { "data-wk": "statetplhtml", value: v.html || "", onChange: e => takeHtml(e.target.value), rows: 7, placeholder: "在这里贴 HTML", style: Object.assign({}, inp, { fontFamily: "ui-monospace,Menlo,monospace", fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5 }) }),
+    notSource ? h("div", { "data-wk": "statetplnotsource", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.accent, marginTop: 4, lineHeight: 1.6 } },
+      "这段不像 HTML 源码：多半是在浏览器里打开以后复制了显示出来的字。点下面「从文件导入」直接选那个 .html 文件。") : null,
+    h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 8 } },
+      h("button", { "data-wk": "statetplimport", onClick: () => fileRef.current && fileRef.current.click(), className: "active:opacity-70",
+        style: { padding: "6px 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, background: "transparent" } }, "从文件导入 .html"),
+      h("input", { ref: fileRef, type: "file", accept: ANY_FILE, style: { display: "none" },
+        onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; readTextFileGuarded(f, "这不像 HTML 文件，换一份 .html 或 .txt").then(txt => { if (txt != null) { takeHtml(txt); if (window.__toast) window.__toast("导进来了"); } }); } })),
     group ? null : h(React.Fragment, null,
     h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub, marginTop: 14 } }, "自己加的栏"),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "3px 0 8px" } },

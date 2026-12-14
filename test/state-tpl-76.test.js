@@ -52,6 +52,17 @@ test("一张 HTML 就能装：<!--栏 --> 里写的栏就是自己加的栏，�
 test("设置页：贴进带栏的 HTML 当场把栏换上，手填那一格收起来", () => {
   const ed = slice(comp, "function StateTplEditor(", "function dateTapTs(");
   assert.ok(ed.length > 100, "抠不出 StateTplEditor");
-  assert.match(ed, /const d = group \? null : stateTplHtmlFields\(e\.target\.value\)/);
+  assert.match(ed, /const takeHtml = txt => \{ const d = group \? null : stateTplHtmlFields\(txt\)/);
   assert.match(ed, /!declared && fields\.map/);
+});
+
+test("心声卡能从文件导入，读文件跟 CSS 框共用一份；贴进显示出来的字会当场说", () => {
+  const ed = slice(comp, "function StateTplEditor(", "function dateTapTs(");
+  assert.match(ed, /"data-wk": "statetplimport"/);
+  assert.match(ed, /readTextFileGuarded\(f, /);
+  assert.match(ed, /"data-wk": "statetplnotsource"/);
+  assert.match(comp, /function readTextFileGuarded\(f, bad\)/);
+  const css = slice(comp, "  const importCSS = e => {", "  const btn = (label, fn, dis)");
+  assert.match(css, /readTextFileGuarded\(f, /);
+  assert.ok(!/f\.text\(\)/.test(css), "CSS 框不许再自己读一份");
 });
