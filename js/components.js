@@ -19424,20 +19424,30 @@ function stateTplFill(html, vars, data) {
 // 头像缩成一格一格的像素小人给心声卡用（她 2026-12-14「头像能不能搞个像素小人」）：在这边画成 n×n 的小图转成 data:，
 //   卡是关在没同源权限的框里跑的，拿不到 app 里的 objectURL，只能递一张现成的小图进去。外站图画不了（跨域）就留空
 function usePixelAvatar(character, n) {
-  const raw = character && character.avatarImage;
+  // 聊天里显示的是聊天头像（chatAvatar）就用它，跟顶栏那张对得上（她 2026-12-14「我的头像是图片但是显示不出来像素」）
+  const face = typeof chatFace === "function" ? chatFace(character) : character;
+  const raw = face && face.avatarImage;
   const [url, setUrl] = useState("");
   useEffect(() => {
-    let dead = false; setUrl("");
-    const src = raw ? (typeof resolveImg === "function" ? resolveImg(raw) : raw) : "";
-    if (!src || typeof Image !== "function") return;
-    const img = new Image();
-    img.onload = () => { if (dead) return; try {
-      const c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d"); g.imageSmoothingEnabled = true;
-      const w = img.naturalWidth, hh = img.naturalHeight, side = Math.min(w, hh);
-      g.drawImage(img, (w - side) / 2, (hh - side) / 2, side, side, 0, 0, n, n); setUrl(c.toDataURL("image/png"));
-    } catch (e) {} };
-    img.src = src;
-    return () => { dead = true; };
+    let dead = false, tries = 0, timer = null; setUrl("");
+    const draw = () => {
+      if (dead) return;
+      const src = raw ? (typeof resolveImg === "function" ? resolveImg(raw) : raw) : "";
+      // iv_ 图库里的图第一次问常常还没从库里取出来（resolveImg 先给空、后台去拉）：隔一会儿再问，问十次为止
+      if (!src) { if (raw && tries++ < 10) timer = setTimeout(draw, 300); return; }
+      if (typeof Image !== "function") return;
+      const img = new Image();
+      // 外站图要对方许跨域才画得进来；不许就画不了，留空
+      if (/^https?:/i.test(src)) img.crossOrigin = "anonymous";
+      img.onload = () => { if (dead) return; try {
+        const c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d"); g.imageSmoothingEnabled = true;
+        const w = img.naturalWidth, hh = img.naturalHeight, side = Math.min(w, hh);
+        g.drawImage(img, (w - side) / 2, (hh - side) / 2, side, side, 0, 0, n, n); setUrl(c.toDataURL("image/png"));
+      } catch (e) {} };
+      img.src = src;
+    };
+    draw();
+    return () => { dead = true; clearTimeout(timer); };
   }, [raw, n]);
   return url;
 }
