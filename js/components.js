@@ -18695,6 +18695,7 @@ function CoupleInviteCard({
     ? { label: nm + " 收下了这封信 · " + rl.together, tone: "#d16a86" }
     : st === "declined" ? { label: nm + " 把信退回来了", tone: t.fog }
     : st === "failed" ? { label: "这封信没送到，可以再递一次", tone: t.fog }
+    : st === "expired" ? { label: "过了七天 " + nm + " 都没拆，这封信作废了", tone: t.fog }
     : { label: asking ? nm + " 正在拆开……" : "话说完了，等 TA 拆开", tone: t.sub };
   const canAsk = (st === "pending" || st === "failed") && typeof onAsk === "function";
   // 封蜡：三种状态三种形状，不是只换个颜色

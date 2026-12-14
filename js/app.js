@@ -25355,8 +25355,25 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return () => { clearTimeout(t0); clearInterval(iv); };
   }, [loaded]);
   // 信用卡出账、计息：开 App 时和每十分钟各看一次
+  // 空间邀请七天没回就作废（她 2026-12-14「情侣空间邀请能不能七天后自动作废啊」）：卡标成作废，空间回到没邀请的样子，可以再邀
+  const COUPLE_INVITE_TTL = 7 * 86400000;
+  const expireCoupleInvites = () => {
+    const cps = couplesRef.current || {}, now = Date.now();
+    Object.keys(cps).forEach(id => {
+      if (!cps[id] || cps[id].status !== "pending") return;
+      const keys = Object.keys(chatsRef.current || {}).filter(k => k === id || k.indexOf(id + "::") === 0);
+      let latest = 0;
+      keys.forEach(k => (chatsRef.current[k] || []).forEach(m => { if (m && m.kind === "couple_invite" && (m.status === "pending" || m.status === "failed")) latest = Math.max(latest, m.ts || 0); }));
+      if (!latest || now - latest < COUPLE_INVITE_TTL) return;
+      keys.forEach(k => { if ((chatsRef.current[k] || []).some(m => m && m.kind === "couple_invite" && (m.status === "pending" || m.status === "failed"))) pChat(k, p => p.map(m => m && m.kind === "couple_invite" && (m.status === "pending" || m.status === "failed") ? { ...m, status: "expired" } : m)); });
+      setCoupleFor(id, null);
+      const c = characters.find(x => x.id === id);
+      toast("给 " + ((c && (c.remark || c.name)) || "TA") + " 的空间邀请过了七天没回，作废了", 5000);
+    });
+  };
   const creditTick = () => {
-    try { charCardSweep(); } catch (e) {}   // 角色的卡也在这一拍出账、还款、刷卡
+    try { charCardSweep(); } catch (e) {}
+    try { expireCoupleInvites(); } catch (e) {}   // 角色的卡也在这一拍出账、还款、刷卡
     const c = creditRef.current; if (!c || !c.on) return;
     const now = Date.now(), d0 = new Date(now), bd0 = Math.min(28, Math.max(1, Number(c.billDay) || 1));
     let bd = new Date(d0.getFullYear(), d0.getMonth(), bd0).getTime();
