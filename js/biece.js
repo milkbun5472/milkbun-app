@@ -472,7 +472,18 @@
   function Reader({ t, st, writer, props, onBack, onGone, onOpen, onCont }) {
     const [sure, setSure] = useState(false);
     const [aa, setAa] = useState(false), [drawing, setDrawing] = useState(false);
-    const cfg = cfgOf(), P = paperOf(cfg.paper), stack = fontStack(cfg.font) || "", lay = cfg.layout === "book" ? "book" : "plain";
+    const cfg = cfgOf(), stack = fontStack(cfg.font) || "", lay = cfg.layout === "book" ? "book" : "plain";
+    // 自己的图当纸（她 2026-12-14「别册能不能自定义壁纸」）：图铺满、上面蒙一层纱好读字；纱的浓淡、字深字浅她自己挑。图存本机图库 img_biecewall_
+    const wallUrl = typeof useIdbImgUrl === "function" ? useIdbImgUrl(cfg.wall || null) : null;
+    const wallOn = cfg.paper === "custom" && !!wallUrl, veil = cfg.wallVeil == null ? .45 : Number(cfg.wallVeil);
+    const P = wallOn ? (cfg.wallLight
+        ? { k: "custom", zh: "自己的图", bg: "#1f1e1b", ink: "#f4efe6", fog: "#cfc6b8", tex: "linear-gradient(rgba(20,18,16," + veil + "), rgba(20,18,16," + veil + ")), url(" + wallUrl + ") center / cover no-repeat", fixed: true }
+        : { k: "custom", zh: "自己的图", bg: "#efe8d9", ink: "#2b2622", fog: "#6d6458", tex: "linear-gradient(rgba(255,252,246," + veil + "), rgba(255,252,246," + veil + ")), url(" + wallUrl + ") center / cover no-repeat", fixed: true })
+      : paperOf(cfg.paper);
+    const wallRef = useRef(null);
+    const pickWall = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+      try { const k = "img_biecewall_" + Date.now().toString(36); await idbImgPut(k, f); const old = cfg.wall; setCfg({ wall: k, paper: "custom" }); if (old && typeof idbImgDel === "function") idbImgDel(old).catch(() => {}); }
+      catch (err) { if (props.toast) props.toast("这张图没存上，换一张试试"); } };
     useEffect(() => { ensureFont(cfg.font); }, [cfg.font]);
     const nm = writer ? writer.name : "TA";
     const redo = () => write(Object.assign({}, st, { title: "", body: "", gist: "", plan: "" }), props.gen, done => { if (done.memId && props.onRemember) props.onRemember(done); });
@@ -498,7 +509,15 @@
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 4 } }, "纸"),
         h("div", { className: "flex overflow-x-auto", style: { gap: 10, marginTop: 6, paddingBottom: 2 } }, PAPERS.map(p => h("button", { key: p.k, "data-wk": "biecepaper", "data-on": P.k === p.k ? "1" : "0", onClick: () => setCfg({ paper: p.k }), className: "flex flex-col items-center active:opacity-60", style: { flexShrink: 0, width: 50 } },
           h("span", { style: { width: 34, height: 42, borderRadius: 3, background: (p.tex ? p.tex + ", " : "") + p.bg, border: "1.5px solid " + (P.k === p.k ? P.ink : "rgba(128,128,128,.3)"), boxShadow: "0 2px 4px rgba(0,0,0,.12)" } }),
-          h("span", { style: { marginTop: 4, fontFamily: F_BODY, fontSize: fs(10.5), color: P.k === p.k ? P.ink : P.fog, whiteSpace: "nowrap" } }, p.zh)))),
+          h("span", { style: { marginTop: 4, fontFamily: F_BODY, fontSize: fs(10.5), color: P.k === p.k ? P.ink : P.fog, whiteSpace: "nowrap" } }, p.zh))),
+          h("input", { ref: wallRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: pickWall }),
+          h("button", { key: "custom", "data-wk": "biecepaper", "data-part": "custom", "data-on": P.k === "custom" ? "1" : "0", onClick: () => { if (cfg.wall) setCfg({ paper: "custom" }); else if (wallRef.current) wallRef.current.click(); }, className: "flex flex-col items-center shrink-0 active:opacity-70" },
+            h("span", { style: { width: 34, height: 42, borderRadius: 3, background: wallUrl ? "url(" + wallUrl + ") center / cover" : "repeating-linear-gradient(45deg, rgba(128,128,128,.15) 0 4px, transparent 4px 8px)", border: "1.5px " + (wallUrl ? "solid " : "dashed ") + (P.k === "custom" ? P.ink : "rgba(128,128,128,.45)"), boxShadow: "0 2px 4px rgba(0,0,0,.12)", display: "flex", alignItems: "center", justifyContent: "center", color: P.fog, fontSize: fs(16) } }, wallUrl ? null : "＋"),
+            h("span", { style: { marginTop: 4, fontFamily: F_BODY, fontSize: fs(10.5), color: P.k === "custom" ? P.ink : P.fog, whiteSpace: "nowrap" } }, "自己的图"))),
+        P.k === "custom" ? h("div", { "data-wk": "biecewallset", className: "flex flex-wrap items-center", style: { gap: 12, marginTop: 8 } },
+          chip(false, "换一张", () => wallRef.current && wallRef.current.click(), { "data-wk": "biecewallpick" }),
+          [[.25, "纱淡"], [.45, "纱中"], [.65, "纱浓"]].map(([v, zh]) => chip(Math.abs(veil - v) < .01, zh, () => setCfg({ wallVeil: v }), { key: zh, "data-wk": "biecewallveil" })),
+          chip(!!cfg.wallLight, cfg.wallLight ? "浅色字" : "深色字", () => setCfg({ wallLight: !cfg.wallLight }), { "data-wk": "biecewallink" })) : null,
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 10 } }, "排版"),
         h("div", { className: "flex overflow-x-auto", style: { gap: 14, marginTop: 2 } }, LAYOUTS.map(l => chip(lay === l.k, l.zh, () => setCfg({ layout: l.k }), { key: l.k, "data-wk": "biecelayout" }))),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 10 } }, "字体"),
@@ -507,7 +526,7 @@
           faces().map(f => chip(cfg.font === f.key, f.zh, () => { ensureFont(f.key); setCfg({ font: f.key }); }, { key: f.key, "data-wk": "biecefont" }, { fontFamily: f.stack || F_BODY }))),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: P.fog, marginTop: 10 } }, "字号"),
         h("div", { className: "flex", style: { gap: 14, marginTop: 2 } }, SIZES.map(n => chip(cfg.size === n, String(n), () => setCfg({ size: n }), { key: n, "data-wk": "biecesize" })))) : null,
-      h("div", { "data-layout": lay, className: "flex-1 overflow-y-auto", style: { background: (P.tex ? P.tex + ", " : "") + P.bg, backgroundAttachment: "local" } },
+      h("div", { "data-layout": lay, className: "flex-1 overflow-y-auto", style: { background: (P.tex ? P.tex + ", " : "") + P.bg, backgroundAttachment: P.fixed ? "scroll" : "local" } },
         h("div", { style: { maxWidth: 640, margin: "0 auto", padding: "18px 26px 60px " + (P.pad || 26) + "px" } },
           serBar("top"),
           st.status === "writing" ? h("div", { style: { padding: "80px 0", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: P.fog, lineHeight: 2 } }, nm + " 正在写。", h("br"), "可以先去别处，写完会在架子上。") : null,
