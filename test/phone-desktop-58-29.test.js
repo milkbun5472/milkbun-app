@@ -52,7 +52,7 @@ test("四种桌面的节奏真的不一样，不是换几个名字", () => {
 
 test("装饰件不是 app：点表什么都不做，相框去相册，一句话去便签", () => {
   DECOR.forEach(k => assert.ok(APPS.indexOf(k) < 0, k + " 跑进 PHONE_APPS 了，它不是一个能打开的 app"));
-  const w = grab("const deskWidget = spec => {", "  const pages = layout.pages.map(");
+  const w = grab("const deskWidget = spec => {", "  // ── 桌面排法：一页 24 个");
   assert.match(w, /if \(key === "clock"\) return;/, "点表会去开一个不存在的 app");
   assert.match(w, /key === "frame" \? "album"/, "相框没有落点");
   assert.match(w, /key === "saying" \? "notes"/, "一句话没有落点");

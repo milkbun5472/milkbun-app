@@ -9,7 +9,7 @@ test("查手机桌面是全屏双页、可横滑并保留底部 Dock", () => {
   assert.match(src, /const PHONE_DESKTOP_LAYOUTS = \[/);
   assert.match(src, /scrollSnapType: "x mandatory"/);
   assert.match(src, /scrollSnapAlign: "start"/);
-  assert.match(src, /layout\.dock\.map/);
+  assert.match(src, /desk\.dock\.map/);   // 底栏照桌面排法（phoneDeskArrange）出
   assert.match(src, /deskRef\.current\.scrollTo/);
 });
 
@@ -60,7 +60,7 @@ test("不同布局可改变 Dock、分页和组件尺寸，但都保留全部 Ap
   }
   assert.match(block, /size: "hero"/);
   assert.match(block, /size: "wide"/);
-  assert.match(src, /layout\.dock\.map/);
-  assert.match(src, /layout\.pages\.map/);
+  assert.match(src, /desk\.dock\.map/);
+  assert.match(src, /layout\.pages\.map/);   // 没排过的时候照布局池分页（phoneDeskArrange 里）
   assert.match(src, /layout\.widgets\[pageIndex\]/);
 });

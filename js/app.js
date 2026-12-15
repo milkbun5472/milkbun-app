@@ -28346,7 +28346,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       } catch (e) { phoneMarkFail(char.id, key); /* 单个失败不中断其余 */ }
     }
     // 应用商店里自己做的那几个也一起刷（她 2026-12-15）：只换内容、不重画界面；失败的那个照旧是原来那份
-    if (window.PhoneCustom && window.PhoneCustomHost) for (const ca of window.PhoneCustom.listFor(char.id)) {
+    if (window.PhoneCustom && window.PhoneCustomHost) for (const ca of window.PhoneCustom.listFor(char.id).filter(x => x.auto !== false)) {   // 商店里关了「跟着每周刷新」的跳过
       if (phoneAllStopRef.current || (weekly && (!autoRefreshOn("phone", char.id) || !bgActiveRef.current))) break;
       try { setGen(g => ({ ...g, phoneApp: "__all__:c:" + ca.id }));
         const d = await window.PhoneCustomHost.data(char, window.PhoneCustom.dataInstruction(ca, char.remark || char.name), ca.data, weekly);
