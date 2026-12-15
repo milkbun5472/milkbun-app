@@ -986,24 +986,26 @@
       try {
         const cpText = cpLabel(f.cp, props.characters, props.userName);
         const painters = (f.reviews || []).filter(function (r) { return r && r.art; }).map(function (r) { return r.author; }).join("、");
-        const d = await window.Fanfic.genFicArtBrief(props.active, f, kind, kind === "fanart" ? chapIdx : null, cpText, painters);
+        const d = await window.Fanfic.genFicArtBrief(props.active, f, kind, kind === "fanart" ? chapIdx : null, cpText, painters, (f.art && f.art.scenes) || []);
+        // 画过的画面记下来，下次挑别的（头图、约稿、出本共用一份）
+        const noteScene = function (x) { x.art = Object.assign({}, x.art || {}, { scenes: (((x.art || {}).scenes) || []).concat([String(d.scene).slice(0, 160)]).slice(-12) }); return x; };
         if (kind === "book") {
           const cover = await props.onFicImage({ kind: "cover", cp: f.cp, scene: d.scene,
             poster: { title: f.title, tagline: String(d.tagline || "").slice(0, 24), genre: d.genre, mood: d.mood, credit: "by " + authorName } });
           if (!cover) return;
           const mark = await props.onFicImage({ kind: "bookmark", cp: f.cp, scene: d.scene });
-          props.onUpdate(f.id, function (x) { x.book = { cover: cover, mark: mark || "", ts: Date.now() }; return x; });
+          props.onUpdate(f.id, function (x) { x.book = { cover: cover, mark: mark || "", ts: Date.now() }; return noteScene(x); });
           props.toast && props.toast("本子出好了，在点赞那一排底下");
         } else if (kind === "head") {
           const k = await props.onFicImage({ kind: "head", cp: f.cp, scene: d.scene });
-          if (k) props.onUpdate(f.id, function (x) { x.art = Object.assign({}, x.art || {}, { head: k }); return x; });
+          if (k) props.onUpdate(f.id, function (x) { x.art = Object.assign({}, x.art || {}, { head: k }); return noteScene(x); });
         } else {
           const name = String(d.name || "").trim().slice(0, 12) || "路过的画手";
           const k = await props.onFicImage({ kind: "fanart", cp: f.cp, scene: d.scene, style: String(d.style || "").trim() });
           if (k) props.onUpdate(f.id, function (x) {
             x.reviews = (x.reviews || []).concat([{ id: uid("rv"), author: name, painter: true, art: k, artChap: chapIdx,
               content: String(d.say || "").trim() || "看完这一章没忍住，画了。", replies: [] }]);
-            return x;
+            return noteScene(x);
           });
         }
       } catch (e) { props.toast && props.toast("没画成：" + String((e && e.message) || e)); }

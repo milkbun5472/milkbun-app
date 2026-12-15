@@ -2883,7 +2883,7 @@
     const c = String((chs[i] || {}).content || fic.body || "");
     return c.length > 3200 ? c.slice(0, 1600) + "\n……\n" + c.slice(-1600) : c;
   }
-  async function genFicArtBrief(active, fic, kind, chapIdx, cpText, painters) {
+  async function genFicArtBrief(active, fic, kind, chapIdx, cpText, painters, drawn) {
     const tags = (fic.tags || []).slice(0, 8).join("、");
     const ask = kind === "head" ? "给这篇配一张头图：一眼看得出这篇是什么味道、这几个人是什么关系的一幕，不必是某个具体情节。"
       : kind === "fanart" ? "圈里一位画手读完这一章，被里面某个名场面戳中，画了一张同人图交到书评区。先编这位画手：name＝她的圈名（2~6 字，像真的圈名）；"
@@ -2891,6 +2891,8 @@
         + (painters ? "已经交过图的画手：" + painters + "，这次换一位。" : "")
       : "这篇要出同人本了，画本子的封面。再写 tagline＝封面上一句小字文案（8~18 字，从文里化出来，不剧透）；genre＝这本的类型（四个字左右）；mood＝气质（两三个字）。";
     const sys = "你是同人圈里的美术编辑。读下面这篇同人文。" + ask + "\n"
+      // 头图、约稿总挑到同一幕（群友 2026-12-14「约稿和头图总是选到同一个画面」）：原来不告诉它画过什么，它每次都挑最显眼那一幕
+      + ((drawn || []).length ? "这篇已经画过这几幕，这次挑一个不同的时刻，地点、动作、构图都换开，别再画这几幕的变体：\n" + drawn.slice(-8).map(function (x) { return "· " + String(x).slice(0, 90); }).join("\n") + "\n" : "")
       + "scene＝要画的画面（中文，80~160 字）：谁在哪儿、在做什么、几个人之间什么距离和姿态、光和天气、这一刻的情绪。只写画面里看得见的，不写心理活动，不写对白。画面里的人只用 CP 里的名字。\n"
       + "只输出 JSON：" + (kind === "fanart" ? "{\"name\":\"\",\"style\":\"\",\"say\":\"\",\"scene\":\"\"}" : kind === "book" ? "{\"scene\":\"\",\"tagline\":\"\",\"genre\":\"\",\"mood\":\"\"}" : "{\"scene\":\"\"}");
     const user = "《" + (fic.title || "") + "》\nCP：" + cpText + (tags ? "\n标签：" + tags : "") + (fic.groupWay ? "\n关系：" + fic.groupWay : "") + "\n\n" + ficArtText(fic, chapIdx);
