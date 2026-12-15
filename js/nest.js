@@ -35,6 +35,9 @@
     // 文档（她 2026-10-19：「不能单独一个放各种文档可以下载复制的吗」——有人传的是一整份给角色的玩法提示词，
     //   哪一类都不是）：一段纯文字，不导进哪里，别人点进去整份看、复制、存成文件
     { key: "doc", zh: "文档", seal: "档", color: "#5d7a8c", hint: "提示词、玩法开局、教程、说明……不导进哪里，别人点进去整份复制或者存成文件" },
+    // 桌面组件（她 2026-12-15「桌面组件的html能不能也做个小窝分类」）：主屏「自己写」那件导出的 .html，
+    //   连 {{图N}} 的图一起装在文件里；别人点「摆上桌面」就新摆一件，图回到「＋ 加一张图」那一排
+    { key: "widget", zh: "桌面组件", seal: "件", color: "#9a6b8a", hint: "主屏「自己写」那件装饰导出的 .html：别人导进来直接摆上桌面" },
     // 梗与话题（她 2026-10-31，群里许愿「上传聊天梗和聊天话题的地方」）：一条一个梗/话题，一段短字＋可配截图；
     //   详情里「放进聊天」能勾好几个人，进到那几个人聊天 ＋ 面板的「话题卡」里，点一张填进输入框（「只我用」那行只给自己用；「我俩都能用」那行 TA 偶尔也会拿来问）
     { key: "topic", zh: "梗与话题", seal: "梗", color: "#b5654a", hint: "一个聊天梗、一个话题、一句能逗 TA 的话；别人能放进自己的聊天里用" },
@@ -166,7 +169,8 @@
     style: ".txt,.md,.docx,.json,text/plain",
     preset: ".json,application/json",
     persona: ".json,.txt,.md,.docx,application/json,text/plain",
-    doc: ".txt,.md,.docx,.json,text/plain"
+    doc: ".txt,.md,.docx,.json,text/plain",
+    widget: ".html,.htm,.txt,text/html,text/plain"
   };
   const MULTI_FILE = { persona: 1, doc: 1, lore: 1 };
   const stem = name => String(name || "").replace(/\.[a-z0-9]+$/i, "").trim().slice(0, 40);
@@ -214,6 +218,12 @@
       return { payload: t, title: base || ((d.presets || [])[0] || {}).name || "", note: (d.presets || []).length + " 份预设" + ((d.modules || []).length ? "、" + d.modules.length + " 个模块" : "") };
     }
     if (kind === "doc") return { payload: t, title: base, note: t.length + " 字的文档" };
+    if (kind === "widget") {
+      if (!/<[a-z!]/i.test(t)) throw new Error("这不像 HTML：要主屏「自己写」那件点「导出成 .html」存的文件");
+      // 图不跟着传（她 2026-12-15「不要带图啊」）：文件末尾那段图拆掉，只留代码；{{图N}} 留着，别人摆上去自己加图
+      const code = typeof splitDecorImport === "function" ? splitDecorImport(t).code : t;
+      return { payload: code.trim(), title: base.replace(/-组件$/, ""), note: "桌面组件" + (/\{\{图\d+\}\}/.test(code) ? "（图不传，摆上去的人自己加）" : "") };
+    }
     if (kind === "persona") {
       // 角色卡认法跟档案馆「导入角色卡」同一份（json 卡、带小标题的 txt 都认）
       return mergePersona([personaPart(t, name)], base);
@@ -223,7 +233,18 @@
 
   // ── 导进来：每一类落进它本来住的那个库 ──────────────────────
   //   CSS 和整套聊天美化要先问放哪儿，不走这一条（见 Detail 的 placing）。
+  // 桌面组件摆上桌面：末尾那段图拆出来进图库，代码和图交给主屏「自己写」同一个口子（秋秋的卡也走它）
+  async function widgetInto(payload) {
+    if (typeof window.__homePutCodeDecor !== "function" || typeof splitDecorImport !== "function") throw new Error("主屏还没打开过：回主屏待一下再来点");
+    const got = splitDecorImport(payload), refs = [];
+    for (let k = 0; k < Math.min(got.imgs.length, 8); k++) {
+      try { refs.push(got.imgs[k] ? (typeof imgToVault === "function" ? await imgToVault(got.imgs[k]) : got.imgs[k]) : ""); } catch (e) { refs.push(""); }
+    }
+    window.__homePutCodeDecor("", got.code, "square", refs);
+    return /\{\{图\d+\}\}/.test(got.code) ? "摆上桌面了：它要用图，主屏长按它，在「写什么」里点「＋ 加一张图」放自己的" : "摆上桌面了：主屏长按它能挪、能改大小";
+  }
   function importInto(kind, payload, title, props, opts) {
+    if (kind === "widget") return widgetInto(payload);
     const d = kind === "css" ? null : JSON.parse(payload);
     if (kind === "theme" || kind === "look" || kind === "css") {
       // 交给主题工作台：它打开时接过这一份，跟手动导入同一条路（先预览、确认才落盘）
@@ -629,7 +650,7 @@
       setBusy(true);
       try {
         const d = await api("/item/" + id + "?import=1");
-        const msg = importInto(d.kind, d.payload, d.title, props);
+        const msg = await importInto(d.kind, d.payload, d.title, props);
         if (msg) props.toast(msg);
       } catch (e) { props.toast("导入失败：" + e.message); }
       setBusy(false);
@@ -671,6 +692,14 @@
       const reason = retText.trim(); if (!reason) { props.toast("写一句为什么退回"); return; }
       setBusy(true);
       try { await api("/admin/return", { method: "POST", body: { item: it.id, reason } }); setIt(x => Object.assign({}, x, { returned: reason })); setRetOpen(false); setRetText(""); props.toast("退回去了，作者会收到小纸条"); }
+      catch (e) { props.toast(e.message); }
+      setBusy(false);
+    };
+    // 挪分类（她 2026-12-15「她把组件文件放文档分类了我能不能给她移过去」）：只有管理口令看得到，后端照新那一格再验一遍内容
+    const [moveOpen, setMoveOpen] = useState(false);
+    const doMove = async to => {
+      setBusy(true);
+      try { await api("/admin/kind", { method: "POST", body: { item: it.id, kind: to } }); setIt(x => Object.assign({}, x, { kind: to })); setMoveOpen(false); props.toast("挪到「" + KZH[to] + "」了"); }
       catch (e) { props.toast(e.message); }
       setBusy(false);
     };
@@ -720,6 +749,7 @@
     if (it) {
       try {
         if (it.kind === "css" || it.kind === "post" || it.kind === "doc" || it.kind === "topic") preview = it.payload;
+        else if (it.kind === "widget") preview = typeof splitDecorImport === "function" ? splitDecorImport(it.payload).code : it.payload;
         else {
           const d = JSON.parse(it.payload);
           if (it.kind === "lore") preview = (d.entries || []).map(e => "【" + (e.title || "未命名") + "】" + String(e.payload || "").slice(0, 140)).join("\n\n");
@@ -757,7 +787,7 @@
             !KIND[it.kind] ? h("div", { "data-wk": "nestunknownkind", className: "flex-1", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, alignSelf: "center" } }, "这一类要更新 app 才能用：把 app 关掉重开一次就好")
             : isPost ? null : isDoc ? h(Btn, { t, solid: true, wide: true, onClick: doCopy, wk: "nestdoccopy" }, "复制全文")
               : isTopic ? h(Btn, { t, solid: true, wide: true, disabled: busy, onClick: placeWithHeart, wk: "nesttopicplace" }, it.liked ? "放进聊天" : "点个心并放进聊天")
-              : h(Btn, { t, solid: true, wide: true, disabled: busy, onClick: importWithHeart, wk: "nestimport" }, busy ? "……" : it.liked ? "导进我的手机" : "点个心并导入"),
+              : h(Btn, { t, solid: true, wide: true, disabled: busy, onClick: importWithHeart, wk: "nestimport" }, busy ? "……" : it.kind === "widget" ? (it.liked ? "摆上桌面" : "点个心并摆上桌面") : it.liked ? "导进我的手机" : "点个心并导入"),
             pill({ on: it.liked, onClick: () => toggle("like"), icon: h(IHeart, { size: 15, color: it.liked ? "#c0717f" : t.ink, filled: it.liked }), txt: it.likes || 0, wk: "nestlike" }),
             pill({ on: it.faved, onClick: () => toggle("fav"), icon: h(IBookmark, { size: 15, color: it.faved ? "#c0717f" : t.ink }), txt: it.faved ? "已收" : "收藏", wk: "nestfav" })),
           // ⚠️这一排不要再往上面那行挤：导入那颗是整行最宽的，四件并排它就折成两行了（2026-11-29 试过）
@@ -773,6 +803,12 @@
                   h(Btn, { t, onClick: () => setRetOpen(false), wk: "nestreturncancel" }, "算了"),
                   h(Btn, { t, solid: true, wide: true, disabled: busy, onClick: doReturn, wk: "nestreturnsend" }, "退回给作者")))
             : h("div", { className: "flex", style: { marginTop: 8 } }, h(Btn, { t, onClick: () => setRetOpen(true), wk: "nestreturn" }, "退回给作者改"))) : null,
+          admin && !isPost ? (moveOpen
+            ? h("div", { "data-wk": "nestmoveform", style: { marginTop: 10 } }, label(t, "挪到哪一格（内容会照那一格再验一遍，对不上就挪不过去）"),
+                h("div", { className: "flex flex-wrap", style: { gap: 8 } },
+                  KINDS.filter(k => k.key !== "post" && k.key !== it.kind).map(k => h(Btn, { key: k.key, t, disabled: busy, onClick: () => doMove(k.key), wk: "nestmoveto" }, k.zh)),
+                  h(Btn, { t, onClick: () => setMoveOpen(false), wk: "nestmovecancel" }, "算了")))
+            : h("div", { className: "flex", style: { marginTop: 8 } }, h(Btn, { t, onClick: () => setMoveOpen(true), wk: "nestmove" }, "挪到别的分类"))) : null,
           // 她（管理口令）给帖子打标：别人只看得到标记，看不到这一排
           isPost && admin ? h("div", { "data-wk": "nestpostmark", className: "flex", style: { gap: 8, marginTop: 8 } },
             ["got", "fixed", ""].map(st => h(Btn, { key: st || "none", t, solid: (it.status || "") === st, onClick: () => setStatus(st), wk: "nestmark" }, st ? "标「" + STATUS[st].zh + "」" : "不标"))) : null,
@@ -781,15 +817,26 @@
             onPick: placeMany, onAll: it.kind === "css" ? doImport : null, note: it.kind === "topic" ? "勾几个人：放进 TA 们聊天 ＋ 面板的「话题卡」里，想用的时候点一张填进输入框，自己改了再发。" : "", extra: it.kind === "topic" && typeof window.PairPick === "function" ? h(window.PairPick, { wk: "nesttopicrow", value: topicBoth, onPick: setTopicBoth, t, options: window.TOPIC_ROWS }) : null,
             onCancel: () => setPlacing(false) }) : null,
           h(Shots, { t, it, props }),
+          it.kind === "widget" ? h(WidgetLive, { t, payload: it.payload }) : null,
           preview && !isPost && !isDoc && !isTopic ? h("div", { style: { marginTop: 18 } },
             h("div", { className: "flex items-baseline", style: { gap: 8 } }, label(t, "里面是什么"),
               h("span", { style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, preview.length + " 字" + (preview.length > 6000 ? " · 只看得到前 6000 字" : ""))),
             // 原来是框里自己滚（maxHeight 46vh）：一页里套一个滚动框，手指在上面滑经常滑不动外面那层。
             //   换成跟正文同一套折叠——收着八行，要看整份点「展开全文」。
             h(LongBody, { t, text: preview.slice(0, 6000), kind: it.kind, wk: "nestpreview",
-              mono: it.kind === "css", fs: 12.5, lh: 1.7, pad: "14px 14px 14px 13px", terse: true })) : null,
+              mono: it.kind === "css" || it.kind === "widget", fs: 12.5, lh: 1.7, pad: "14px 14px 14px 13px", terse: true })) : null,
           h("div", { style: { marginTop: 22, paddingTop: 18, borderTop: "1px dashed " + t.line } },
             h(Guestbook, { t, item: it, me, props, onUser, onLogin, onCount: n => setIt(x => Object.assign({}, x, { comments: n })) })))));
+  }
+
+  // ── 桌面组件的活预览：跟桌面上一样关在隔离小窗里跑（不给 same-origin，读不到 app 的存档），{{图N}} 换成文件里带的图
+  function WidgetLive({ t, payload }) {
+    const got = typeof splitDecorImport === "function" ? splitDecorImport(payload) : { code: String(payload || ""), imgs: [] };
+    const doc = got.code.replace(/\{\{图(\d+)\}\}/g, (m, n) => got.imgs[Number(n) - 1] || "");
+    return h("div", { "data-wk": "nestwidgetlive", style: { marginTop: 18 } }, label(t, "摆在桌面上的样子"),
+      h("div", { style: { height: 200, borderRadius: 16, overflow: "hidden", border: "1px dashed " + t.line, background: "repeating-linear-gradient(45deg,rgba(120,110,96,.07) 0 7px,transparent 7px 14px)", display: "flex", alignItems: "center", justifyContent: "center" } },
+        h("iframe", { title: "桌面组件预览", sandbox: "allow-scripts", srcDoc: "<!doctype html><meta charset=utf-8><style>html,body{margin:0;background:transparent}</style>" + doc,
+          style: { width: 180, height: 180, border: 0, background: "transparent" } })));
   }
 
   // ── 预览截图：详情里那一排小相片，点开整屏看，左右翻 ─────────────────
@@ -1403,7 +1450,7 @@
       }
       if (got.length) setShots(x => x.concat(got).slice(0, 3));
     };
-    const pasteKind = kind === "theme" || kind === "look" || kind === "css" || kind === "doc";
+    const pasteKind = kind === "theme" || kind === "look" || kind === "css" || kind === "doc" || kind === "widget";
     const isPost = kind === "post", isTopic = kind === "topic";
     const build = async () => {
       if (isTopic) { const s = String(text || "").trim(); if (!s) throw new Error("写下这个梗或话题"); return s; }
@@ -1417,9 +1464,9 @@
       }
       if (pasteKind) {
         const s = String(text || "").replace(/^﻿/, "").trim();
-        if (!s) throw new Error(kind === "css" ? "先选一份文件，或者把 CSS 贴进来" : kind === "doc" ? "先选一份文件，或者把内容贴进来" : "先选导出的那份文件，或者整份贴进来");
+        if (!s) throw new Error(kind === "css" ? "先选一份文件，或者把 CSS 贴进来" : kind === "doc" ? "先选一份文件，或者把内容贴进来" : kind === "widget" ? "先选一份 .html，或者把组件代码贴进来" : "先选导出的那份文件，或者整份贴进来");
         if (kind === "css" && isStateHtml(s)) return fromFile("css", s, "").payload;
-        return kind === "css" || kind === "doc" ? s : fromFile(kind, s, "").payload;
+        return kind === "css" || kind === "doc" ? s : fromFile(kind, s, "").payload;   // 桌面组件贴进来的也走 fromFile，图拆掉
       }
       if (!chosen.length) throw new Error("先选一份文件，或者从下面挑一样");
       if (kind === "lore") return packLore(lore.filter(e => pick[e.id]));
@@ -1471,6 +1518,7 @@
       : kind === "style" ? "一份 txt／docx／md，整份就是这条文风"
       : kind === "preset" ? "文风台导出的预设 json"
       : kind === "doc" ? "txt／md／docx（Word 里的字会读出来），原样传上去；一次选好几份会按顺序接成一份"
+      : kind === "widget" ? "主屏长按「自己写」那件装饰，在「写什么」里点「导出成 .html」存的文件；加的图不传，只传代码，别人摆上去自己加图"
       : "角色卡 json，或者 txt／docx（照档案馆导入角色卡那样认，卡里自带的世界书、开场白一起带上）；人设拆成好几个 Word、或者另有一份世界书 json 的，一次全选上，接成这一个人";
     return h("div", { "data-wk": "nestupload", className: "h-full flex flex-col", style: shell(t) },
       h(Head, { zh: edit ? "改一改" : "传一个上去", onBack: onClose, bg: "transparent" }),
@@ -1507,9 +1555,9 @@
         isTopic ? h("div", { "data-wk": "nesttopicwrite" }, label(t, "这个梗 / 话题（最多 1000 字）"),
           h("textarea", { "data-wk": "textarea", value: text, maxLength: 1000, rows: 6, placeholder: "比如：问 TA「如果我变成一只猫，你还会爱我吗」——看 TA 怎么接",
             onChange: e => setText(e.target.value), className: "w-full outline-none", style: Object.assign({}, inputStyle, { resize: "vertical" }) })) : null,
-        pasteKind ? h("div", { style: { marginTop: 14 } }, label(t, kind === "css" ? "或者直接把 CSS 贴在这儿" : kind === "doc" ? "或者直接把整份内容贴在这儿" : "也可以把导出的那份文件内容整份贴进来"),
+        pasteKind ? h("div", { style: { marginTop: 14 } }, label(t, kind === "css" ? "或者直接把 CSS 贴在这儿" : kind === "doc" ? "或者直接把整份内容贴在这儿" : kind === "widget" ? "或者直接把组件代码贴在这儿" : "也可以把导出的那份文件内容整份贴进来"),
           // 上限跟小窝后端那一道同：整份最多 1.6MB（D1 一行 2MB）
-          field(text, v => { setText(v); if (v) { setFile(null); setPick({}); } }, kind === "css" ? "[data-wk=\"bubble\"] { … }" : kind === "doc" ? "提示词、开局设定、教程……原样贴" : "{ \"kind\": … }", 1600 * 1024, true)) : null,
+          field(text, v => { setText(v); if (v) { setFile(null); setPick({}); } }, kind === "css" ? "[data-wk=\"bubble\"] { … }" : kind === "doc" ? "提示词、开局设定、教程……原样贴" : kind === "widget" ? "<div>早安</div>" : "{ \"kind\": … }", 1600 * 1024, true)) : null,
         // ③ 名字、简介、署名
         h("div", { style: { marginTop: 18 } }, label(t, isPost ? "标题" : isTopic ? "叫它什么（可不填，不填就用开头几个字）" : "名字"), field(title, setTitle, isPost ? "一句话说是什么事" : isTopic ? "猫猫测试" : "别人在列表里看到的名字", 40)),
         isPost ? null : h("div", { style: { marginTop: 12 } }, label(t, "说两句（可不填，最多 " + INTRO_MAX + " 字）"), field(intro, setIntro, "适合什么、怎么用", INTRO_MAX, true)),

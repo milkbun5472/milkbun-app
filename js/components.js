@@ -8281,13 +8281,14 @@ function Home({
     if (typeof toast === "function") toast("装饰已经放到桌面上");
   }
   // 秋秋写的「自己写」小组件（她 2026-10-22：「秋秋能帮忙写不」）：id 是桌面上已有的那一件就换掉它的代码，否则新摆一件。返回那一件的 id。
-  if (typeof window !== "undefined") window.__homePutCodeDecor = function (id, code, size) {
+  //   第四个参数是「＋ 加一张图」那一排（小窝的桌面组件带着图来，2026-12-15）
+  if (typeof window !== "undefined") window.__homePutCodeDecor = function (id, code, size, imageRefs) {
     var html = String(code || "").slice(0, HOME_DECOR_CODE_MAX);
     if (!html.trim()) throw new Error("代码是空的");
     var cur = id && REG[id] && REG[id].kind === "decor" ? REG[id] : null;
     if (cur) { if (cur.which !== "code") throw new Error("那一件不是「自己写」的组件"); updateDecoration(id, { detail: html }); return id; }
     var nid = "d_" + Date.now().toString(36) + Math.floor(Math.random() * 100).toString(36);
-    placeNewDecoration({ id: nid, type: "code", text: "", detail: html, createdAt: Date.now() }, "bare", HOME_SIZE_PRESETS.some(function (x) { return x.id === size; }) ? size : "square", null);
+    placeNewDecoration({ id: nid, type: "code", text: "", detail: html, imageRefs: (Array.isArray(imageRefs) ? imageRefs : []).map(function (r) { return typeof r === "string" ? r : ""; }).slice(0, HOME_DECOR_CODE_IMGS), createdAt: Date.now() }, "bare", HOME_SIZE_PRESETS.some(function (x) { return x.id === size; }) ? size : "square", null);
     return nid;
   };
   function saveStyleDecoration() {

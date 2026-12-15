@@ -202,7 +202,7 @@ test("只按时间排：没有按导入数排这一档", () => {
 test("文档一类：格子柜里有；传的时候能选 txt/md/docx 或整份贴；点进去没有「导入」，有复制全文和存成文件", () => {
   assert.match(nest, /\{ key: "doc", zh: "文档", seal: "档"/);
   assert.match(nest, /if \(kind === "doc"\) return \{ payload: t, title: base, note: t\.length \+ " 字的文档" \};/);
-  assert.match(nest, /const pasteKind = kind === "theme" \|\| kind === "look" \|\| kind === "css" \|\| kind === "doc";/);
+  assert.match(nest, /const pasteKind = kind === "theme" \|\| kind === "look" \|\| kind === "css" \|\| kind === "doc" \|\| kind === "widget";/);
   assert.match(nest, /isPost \? null : isDoc \? h\(Btn, \{ t, solid: true, wide: true, onClick: doCopy, wk: "nestdoccopy" \}, "复制全文"\)/);
   assert.match(nest, /isDoc \? h\(Btn, \{ t, onClick: doSave, wk: "nestdocsave" \}, "存成文件"\)/);
   assert.match(nest, /await saveTextFile\(name \+ "\.txt", it\.payload, "text\/plain"\)/);
