@@ -14,7 +14,7 @@
   const PRICE_ONE = 100, PRICE_TEN = 900;
   const RATE = { SSR: 0.05, SR: 0.25 };          // 其余是 R
   const SOFT_FROM = 50, HARD_AT = 60;           // 第 50 抽起 SSR 概率往上加，第 60 抽必出
-  const SSR_LEVELS = [{ rate: RATE.SSR, soft: SOFT_FROM, hard: HARD_AT }, { rate: 0.15, soft: 16, hard: 20 }, { rate: 0.30, soft: 8, hard: 10 }];
+  const SSR_LEVELS = [{ rate: RATE.SSR, soft: SOFT_FROM, hard: HARD_AT }, { rate: 0.10, soft: 25, hard: 30 }, { rate: 0.20, soft: 12, hard: 15 }];
   const SR_EVERY = 10;                          // 每十抽至少一张 SR 以上
   const BDAY = { rate: 0.10, dayRate: 0.25, hard: 40, beg: 20 };   // 生日池：平时 10%、当天 25%、40 抽保底、20 抽起能求情
   const CAP = { R: 30, SR: 40, SSR: 50 };
@@ -215,8 +215,8 @@
       return r() < RATE.SR / (1 - p) ? "SR" : "R";
     }
     st.pulls++; st.sinceSSR++; st.sinceSR++;
-    // 常驻池的 SSR 档（她 2026-12-15）：5% / 15% / 30%，保底跟着缩；限定池、生日池不走这里的档（调用处只给常驻池传 ssrRate）
-    const lv = SSR_LEVELS.find(x => x.rate === Number(opts && opts.ssrRate)) || SSR_LEVELS[0];
+    // 常驻池的 SSR 档（她 2026-12-15）：5% / 10% / 20%，保底跟着缩；限定池、生日池不走这里的档（调用处只给常驻池传 ssrRate）
+    const want = Number(opts && opts.ssrRate) || 0, lv = SSR_LEVELS.slice().reverse().find(x => want >= x.rate) || SSR_LEVELS[0];   // 旧的 15%/30% 档往下落到最近那一档
     let pSSR = lv.rate;
     if (st.sinceSSR >= lv.soft) pSSR += (st.sinceSSR - lv.soft + 1) * 0.06;   // 快到保底那几抽每抽多 6%
     if (st.sinceSSR >= lv.hard || r() < pSSR) { st.sinceSSR = 0; st.sinceSR = 0; return "SSR"; }

@@ -1162,7 +1162,7 @@
           style: { width: "100%", marginTop: 8, padding: "9px 12px", borderRadius: 10, border: "1px solid rgba(47,42,34,.22)", background: "rgba(47,42,34,.07)", color: "#2f2a22", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }),
         h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "只管以后画的和重画的卡面，画好的不会变。"),
         h(Eyebrow, { style: { color: "rgba(47,42,34,.55)", marginTop: 18 } }, "常驻池出 SSR 的概率"),
-        h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 6 } }, C().SSR_LEVELS.map(x => chip((Number(opt.ssrRate) || C().RATE.SSR) === x.rate, Math.round(x.rate * 100) + "%（" + x.hard + " 抽保底）", () => setOpt({ ssrRate: x.rate }), "ssr" + x.rate))),
+        h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 6 } }, C().SSR_LEVELS.map(x => chip((C().SSR_LEVELS.slice().reverse().find(L => (Number(opt.ssrRate) || 0) >= L.rate) || C().SSR_LEVELS[0]).rate === x.rate, Math.round(x.rate * 100) + "%（" + x.hard + " 抽保底）", () => setOpt({ ssrRate: x.rate }), "ssr" + x.rate))),
         h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "只管混池和单人池；限定池、生日池、纪念日池照旧。SSR 的剧情最长，出得越多，抽卡花的调用越多。"),
         h(Eyebrow, { style: { color: "rgba(47,42,34,.55)", marginTop: 18 } }, "今天的信由谁来寄（不勾就是所有人里随机）"),
         peoplePick((opt.letterPick || []).filter(id => characters.some(c => c.id === id)), (id, on) => { const cu = opt.letterPick || []; setOpt({ letterPick: on ? cu.filter(x => x !== id) : cu.concat(id) }); }),
