@@ -773,7 +773,8 @@
           return h(React.Fragment, null,
             other ? h(Portrait, { g, props, name: other, style: Object.assign({}, base, { right: "0", height: "56vh", maxWidth: "58%", filter: meTalk || narr ? "brightness(.6)" : "none" }) }) : null,
             h(Portrait, { g, props, name: MEPIC, style: Object.assign({}, base, { left: "0", height: "56vh", maxWidth: "58%", filter: meTalk ? "none" : "brightness(.6)", zIndex: meTalk ? 1 : 0 }) })); })()),
-      h("div", { "data-wk": "simscenebox", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "16px 14px calc(env(safe-area-inset-bottom) + 16px)", maxHeight: "70%", overflowY: "auto" } },
+      // 对话框压在立绘上面（她 2026-12-14 截图：她说话时她那张立绘 zIndex:1，盖住了对话框里的字）
+      h("div", { "data-wk": "simscenebox", style: { position: "absolute", zIndex: 5, left: 0, right: 0, bottom: 0, padding: "16px 14px calc(env(safe-area-inset-bottom) + 16px)", maxHeight: "70%", overflowY: "auto" } },
         cur ? h("div", { "data-wk": "simsceneline", onClick: next, style: { position: "relative", padding: narr ? "14px 16px" : "22px 16px 14px", borderRadius: 18, background: "rgba(255,252,248,.96)", boxShadow: "0 10px 30px -12px rgba(0,0,0,.5)", minHeight: 84 } },
           !narr ? h("span", { style: { position: "absolute", left: 14, top: -13, padding: "3px 12px", borderRadius: 999, background: who === userName ? P.red : "#7f6f9d", color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, who) : null,
           h("div", { style: { fontFamily: SERIF, fontSize: fs(15), lineHeight: 1.75, color: narr ? P.sub : P.ink, fontStyle: narr ? "italic" : "normal" } }, bi.text),
