@@ -169,3 +169,9 @@ test("守卫只拿掉「定性记账」那一族：别人在说话的那格（�
     assert.equal(out.AI答, advice);
   } finally { delete global.window; }
 });
+
+test("心声卡能清空：先问一句，HTML 和栏一起清", () => {
+  const ed = slice(comp, "function StateTplEditor(", "function dateTapTs(");
+  assert.match(ed, /"data-wk": "statetplclear", onClick: \(\) => requestAppConfirm\("清空这张心声卡？"/);
+  assert.match(ed, /\(\) => onChange\(\{ html: "", fields: \[\] \}\), "清空"\)/);
+});

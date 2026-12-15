@@ -19619,6 +19619,9 @@ function StateTplEditor({ value, onChange, group, fileBase }) {
     h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 8 } },
       h("button", { "data-wk": "statetplimport", onClick: () => fileRef.current && fileRef.current.click(), className: "active:opacity-70",
         style: { padding: "6px 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, background: "transparent" } }, "从文件导入 .html"),
+      // 清空（她 2026-12-15「心声卡 html 能不能也有清空」）：HTML 和自己加的栏一起清掉，卡回到原来那张；点右上角 ✓ 才算数
+      String(v.html || "").trim() || fields.length ? h("button", { "data-wk": "statetplclear", onClick: () => requestAppConfirm("清空这张心声卡？", "HTML 和自己加的栏一起清掉，卡回到原来那张。想留着先点「导出成 .html」或存成我的一张；清完点右上角 ✓ 才算数，不点就还在。", () => onChange({ html: "", fields: [] }), "清空"),
+        className: "active:opacity-70", style: { padding: "6px 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, background: "transparent" } }, "清空") : null,
       // 导出（她 2026-12-14「忘记做导出了」）：一个文件就是一整张——手填的栏要是 HTML 里没写，就补一段 <!--栏 … --> 放在最前面，导进别处栏也跟着来
       h("button", { "data-wk": "statetplexport", onClick: () => { const c = cleanStateTpl(v); if (!c || !String(c.html || "").trim()) { if (window.__toast) window.__toast("这张还是空的"); return; }
           const txt = stateTplHtmlFields(c.html) || !c.fields.length ? c.html : "<!--栏\n" + c.fields.map(f => f.name + " ｜ " + (f.desc || "")).join("\n") + "\n-->\n" + c.html;
