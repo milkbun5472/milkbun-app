@@ -1,6 +1,6 @@
 "use strict";
 // 她 2026-12-14：「不能做跟美化放一起然后如果存的是html就换上聊天吗」
-//   小窝「聊天美化」那格也收心声卡 .html：手机这头包成只有 stateTpl 的 chat-look 再传（后台只认 chat-look），
+//   → 她又说「就是css那格」：心声卡 .html 传在 CSS 格（原样传），导入时包成只有 stateTpl 的 chat-look 交给 lookInto，
 //   放进谁的聊天就换上谁的心声卡；群里也能放。
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -23,22 +23,24 @@ function load() {
   return ctx;
 }
 
-test("聊天美化那格收 .html，包成只有心声卡的一套", () => {
+test("CSS 格收 .html，原样传、认成心声卡；带脚本的不收", () => {
   const ctx = load(), N = ctx.window.Nest;
   const html = "<!--栏\n天气 ｜ 窗外\n-->\n<div>{{心声}} {{天气}}</div>";
-  const r = N.fromFile("look", html, "雨天.html");
-  const d = JSON.parse(r.payload);
-  assert.equal(d.kind, "chat-look");
-  assert.deepEqual(Object.keys(d.look), ["stateTpl"]);
-  assert.equal(d.look.stateTpl.html, html);
-  assert.equal(d.look.stateTpl.fields[0].name, "天气");
+  const r = N.fromFile("css", html, "雨天.html");
+  assert.equal(r.payload, html);
   assert.equal(r.note, "心声卡");
-  assert.match(fs.readFileSync("js/nest.js", "utf8"), /look: "\.json,\.html/);
+  assert.throws(() => N.fromFile("css", "<div></div><script>x</script>", "a.html"), /脚本/);
+  // 普通 CSS 照旧
+  assert.match(N.fromFile("css", "a{color:red}", "a.css").note, /CSS/);
+  const nest = fs.readFileSync("js/nest.js", "utf8");
+  assert.match(nest, /css: "\.css,\.html/);
+  assert.match(nest, /isStateCard \? \["chat", "group"\]/);
+  assert.match(nest, /if \(isStateCard\) await lookInto\(where, x\.id, stateHtmlLook\(d\.payload\), props\)/);
 });
 
 test("放进单聊换上心声卡；放进群也收", async () => {
   const ctx = load(), N = ctx.window.Nest;
-  const payload = N.fromFile("look", "<div>{{心声}}</div>", "a.html").payload;
+  const payload = JSON.stringify({ kind: "chat-look", v: 1, look: { stateTpl: { html: "<div>{{心声}}</div>", fields: [] } }, assets: {} });
   const got = [];
   const props = { onPatchLook: (where, id, patch) => got.push([where, id, patch]) };
   await N.lookInto("chat", "c1", payload, props);
@@ -48,7 +50,7 @@ test("放进单聊换上心声卡；放进群也收", async () => {
   assert.equal(got[1][2].stateTpl.html, "<div>{{心声}}</div>");
 });
 
-test("不是 html 也不是 json 的照旧拒", () => {
+test("聊天美化那格不收 html", () => {
   const N = load().window.Nest;
-  assert.throws(() => N.fromFile("look", "随便一段字", "x.txt"), /不是聊天美化/);
+  assert.throws(() => N.fromFile("look", "<div>{{心声}}</div>", "x.html"), /不是聊天美化/);
 });

@@ -26,8 +26,8 @@
   // 每一类一个色：列表里那枚小印章、详情顶上那条色带都用它（不靠颜色认类别，印章上还写着字）
   const KINDS = [
     { key: "theme", zh: "主题", seal: "主", color: "#a8794a", hint: "整套主题包：配色、页面 CSS、字体、气泡" },
-    { key: "look", zh: "聊天美化", seal: "美", color: "#c0717f", hint: "聊天设置里「整套美化」导出的那一套，「聊天气泡」导出的气泡包，或心声卡的 .html" },
-    { key: "css", zh: "CSS", seal: "C", color: "#5f86a3", hint: "一段 CSS：导进来时选放给全 App，还是只给某一个聊天" },
+    { key: "look", zh: "聊天美化", seal: "美", color: "#c0717f", hint: "聊天设置里「整套美化」导出的那一套，或「聊天气泡」导出的气泡包" },
+    { key: "css", zh: "CSS", seal: "C", color: "#5f86a3", hint: "一段 CSS：导进来时选放给全 App，还是只给某一个聊天；心声卡的 .html 也放这一格" },
     { key: "lore", zh: "世界书", seal: "书", color: "#71834f", hint: "一组世界书词条" },
     { key: "style", zh: "文风", seal: "文", color: "#8f72a8", hint: "一条文风：导进去落在文风台，当一条预设用" },
     { key: "preset", zh: "预设", seal: "预", color: "#b38a35", hint: "文风预设台里搭好的一份预设" },
@@ -160,8 +160,8 @@
   //   返回 { payload, title, note }，note 是给她看的一句「读到了什么」。
   const ACCEPT = {
     theme: ".json,application/json",
-    look: ".json,.html,.htm,.txt,application/json,text/html,text/plain",
-    css: ".css,.txt,.docx,text/css,text/plain",
+    look: ".json,application/json",
+    css: ".css,.html,.htm,.txt,.docx,text/css,text/html,text/plain",
     lore: ".json,.txt,.md,.docx,application/json,text/plain",
     style: ".txt,.md,.docx,.json,text/plain",
     preset: ".json,application/json",
@@ -177,6 +177,10 @@
     }
     return (await file.text()).replace(/^﻿/, "");
   }
+  // CSS 里不会出现标签；出现 <div 这类就是心声卡的 HTML
+  const isStateHtml = s => /<[a-z!][\s\S]*>/i.test(String(s || ""));
+  // 心声卡 HTML → 只有心声卡的一套聊天美化，交给 lookInto 换上（单聊、群都走这一份）
+  const stateHtmlLook = html => JSON.stringify({ kind: "chat-look", v: 1, look: { stateTpl: cleanStateTpl({ html, fields: stateTplHtmlFields(html) || [] }) }, assets: {} });
   const tryJSON = s => { try { return JSON.parse(s); } catch (e) { return null; } };
   function fromFile(kind, text, name) {
     const t = String(text || "").trim(), base = stem(name), d = tryJSON(t);
@@ -187,14 +191,13 @@
       return { payload: t, title: base, note: "主题包" };
     }
     if (kind === "look") {
-      // 心声卡的 html（她 2026-12-14「跟美化放一起，存的是 html 就换上聊天」）：包成一套只有心声卡的美化再传，后台照常收
-      if (!d && /<[a-z!]/i.test(t)) {
-        const tpl = typeof cleanStateTpl === "function" ? cleanStateTpl({ html: t, fields: (typeof stateTplHtmlFields === "function" && stateTplHtmlFields(t)) || [] }) : null;
-        if (!tpl) throw new Error("这份 html 读不出心声卡");
-        return { payload: JSON.stringify({ kind: "chat-look", v: 1, look: { stateTpl: tpl }, assets: {} }), title: base, note: "心声卡" };
-      }
       if (!d || !(d.kind === "chat-look" || (/-theme$/.test(String(d.kind || "")) && d.bubbleSkin))) throw new Error("这不是聊天美化：要聊天设置里「整套美化」导出的，或「聊天气泡」那一栏导出的 json");
       return { payload: t, title: base, note: d.kind === "chat-look" ? "整套聊天美化" : "气泡包" };
+    }
+    // 心声卡的 html（她 2026-12-14「就是css那格」）：原样传；导进来时放给谁，就换上谁点头像弹的心声卡
+    if (kind === "css" && isStateHtml(t)) {
+      if (/<\s*script|javascript:/i.test(t)) throw new Error("这张心声卡带着脚本，小窝的 CSS 格不收脚本：把 <script> 那段去掉再传");
+      return { payload: t, title: base, note: "心声卡" };
     }
     if (kind === "css") return { payload: /\.docx$/i.test(name || "") ? unWord(t) : t, title: base, note: t.length + " 字的 CSS" };
     if (kind === "lore") {
@@ -617,7 +620,8 @@
     const needsPlace = !!(it && (it.kind === "css" || isChatLook));
     // CSS：这段原来放在哪一格（上传时写在第一行的那句注释，老纸条靠挂点猜）。
     //   只用来把「放哪儿」默认挪到对的那一格、并在上面说一句来处；三格照旧都能放。
-    const cssFrom = it && it.kind === "css" ? cssSlotOf(it.payload) : "";
+    const isStateCard = !!(it && it.kind === "css" && isStateHtml(it.payload));
+    const cssFrom = it && it.kind === "css" && !isStateCard ? cssSlotOf(it.payload) : "";
     const cssSlots = ["chat", "group", "offline"];
     const placeSlots = cssFrom && cssSlots.indexOf(cssFrom) >= 0
       ? [cssFrom].concat(cssSlots.filter(k => k !== cssFrom)) : cssSlots;
@@ -645,7 +649,7 @@
             const text = String(d.payload || "").trim(), card0 = Object.assign({ id: "nest:" + it.id, title: d.title || "", text, ts: Date.now() }, topicBoth ? { both: true } : {});
             window.topicCardsPut(x.id, l => [card0].concat(l.filter(y => y.id !== card0.id)).slice(0, 60)); done.push(x.name); continue;
           }
-          try { if (it.kind === "css") cssInto(where, x.id, d.payload, d.title, props); else await lookInto(where, x.id, d.payload, props); done.push(x.name); } catch (_) {}
+          try { if (isStateCard) await lookInto(where, x.id, stateHtmlLook(d.payload), props); else if (it.kind === "css") cssInto(where, x.id, d.payload, d.title, props); else await lookInto(where, x.id, d.payload, props); done.push(x.name); } catch (_) {}
         }
         if (!done.length) throw new Error("一处都没放成");
         if (it.kind === "topic") { props.toast("放进 " + (done.length === 1 ? "「" + done[0] + "」" : done.length + " 个人") + " 的聊天了：聊天里点 ＋ →「话题卡」，点一张就填进输入框"); setPlacing(false); setBusy(false); return; }
@@ -773,7 +777,7 @@
           // 她（管理口令）给帖子打标：别人只看得到标记，看不到这一排
           isPost && admin ? h("div", { "data-wk": "nestpostmark", className: "flex", style: { gap: 8, marginTop: 8 } },
             ["got", "fixed", ""].map(st => h(Btn, { key: st || "none", t, solid: (it.status || "") === st, onClick: () => setStatus(st), wk: "nestmark" }, st ? "标「" + STATUS[st].zh + "」" : "不标"))) : null,
-          placing ? h(Place, { t, props, busy, slots: it.kind === "css" ? placeSlots : it.kind === "topic" ? ["chat"] : ["chat", "group"],
+          placing ? h(Place, { t, props, busy, slots: isStateCard ? ["chat", "group"] : it.kind === "css" ? placeSlots : it.kind === "topic" ? ["chat"] : ["chat", "group"],
             from: it.kind === "css" ? cssFrom : "",
             onPick: placeMany, onAll: it.kind === "css" ? doImport : null, note: it.kind === "topic" ? "勾几个人：放进 TA 们聊天 ＋ 面板的「话题卡」里，想用的时候点一张填进输入框，自己改了再发。" : "", extra: it.kind === "topic" && typeof window.PairPick === "function" ? h(window.PairPick, { wk: "nesttopicrow", value: topicBoth, onPick: setTopicBoth, t, options: window.TOPIC_ROWS }) : null,
             onCancel: () => setPlacing(false) }) : null,
@@ -1415,6 +1419,7 @@
       if (pasteKind) {
         const s = String(text || "").replace(/^﻿/, "").trim();
         if (!s) throw new Error(kind === "css" ? "先选一份文件，或者把 CSS 贴进来" : kind === "doc" ? "先选一份文件，或者把内容贴进来" : "先选导出的那份文件，或者整份贴进来");
+        if (kind === "css" && isStateHtml(s)) return fromFile("css", s, "").payload;
         return kind === "css" || kind === "doc" ? s : fromFile(kind, s, "").payload;
       }
       if (!chosen.length) throw new Error("先选一份文件，或者从下面挑一样");
