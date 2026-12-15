@@ -10,4 +10,5 @@ assert.ok(/await importInto\(d\.kind/.test(nest), "doImport 等得住异步的�
 assert.ok(/sandbox: "allow-scripts", srcDoc/.test(nest) && !/allow-same-origin/.test(nest.slice(nest.indexOf("function WidgetLive"), nest.indexOf("function WidgetLive") + 1200)), "活预览关在隔离小窗里");
 assert.ok(/__homePutCodeDecor = function \(id, code, size, imageRefs\)/.test(comp), "主屏口子收图");
 assert.ok(/detail: html, imageRefs:/.test(comp), "新摆的那件带上图");
+assert.ok(/const code = typeof splitDecorImport === "function" \? splitDecorImport\(t\)\.code : t;/.test(nest), "传上去前把图拆掉");
 console.log("nest-widget-kind ok");

@@ -220,8 +220,9 @@
     if (kind === "doc") return { payload: t, title: base, note: t.length + " 字的文档" };
     if (kind === "widget") {
       if (!/<[a-z!]/i.test(t)) throw new Error("这不像 HTML：要主屏「自己写」那件点「导出成 .html」存的文件");
-      const n = typeof splitDecorImport === "function" ? splitDecorImport(t).imgs.filter(Boolean).length : 0;
-      return { payload: t, title: base.replace(/-组件$/, ""), note: "桌面组件" + (n ? "，带 " + n + " 张图" : "") };
+      // 图不跟着传（她 2026-12-15「不要带图啊」）：文件末尾那段图拆掉，只留代码；{{图N}} 留着，别人摆上去自己加图
+      const code = typeof splitDecorImport === "function" ? splitDecorImport(t).code : t;
+      return { payload: code.trim(), title: base.replace(/-组件$/, ""), note: "桌面组件" + (/\{\{图\d+\}\}/.test(code) ? "（图不传，摆上去的人自己加）" : "") };
     }
     if (kind === "persona") {
       // 角色卡认法跟档案馆「导入角色卡」同一份（json 卡、带小标题的 txt 都认）
@@ -240,7 +241,7 @@
       try { refs.push(got.imgs[k] ? (typeof imgToVault === "function" ? await imgToVault(got.imgs[k]) : got.imgs[k]) : ""); } catch (e) { refs.push(""); }
     }
     window.__homePutCodeDecor("", got.code, "square", refs);
-    return "摆上桌面了：主屏长按它能挪、能改大小，图在「写什么」里能换";
+    return /\{\{图\d+\}\}/.test(got.code) ? "摆上桌面了：它要用图，主屏长按它，在「写什么」里点「＋ 加一张图」放自己的" : "摆上桌面了：主屏长按它能挪、能改大小";
   }
   function importInto(kind, payload, title, props, opts) {
     if (kind === "widget") return widgetInto(payload);
@@ -1451,7 +1452,7 @@
         const s = String(text || "").replace(/^﻿/, "").trim();
         if (!s) throw new Error(kind === "css" ? "先选一份文件，或者把 CSS 贴进来" : kind === "doc" ? "先选一份文件，或者把内容贴进来" : kind === "widget" ? "先选一份 .html，或者把组件代码贴进来" : "先选导出的那份文件，或者整份贴进来");
         if (kind === "css" && isStateHtml(s)) return fromFile("css", s, "").payload;
-        return kind === "css" || kind === "doc" ? s : fromFile(kind, s, "").payload;
+        return kind === "css" || kind === "doc" ? s : fromFile(kind, s, "").payload;   // 桌面组件贴进来的也走 fromFile，图拆掉
       }
       if (!chosen.length) throw new Error("先选一份文件，或者从下面挑一样");
       if (kind === "lore") return packLore(lore.filter(e => pick[e.id]));
@@ -1503,7 +1504,7 @@
       : kind === "style" ? "一份 txt／docx／md，整份就是这条文风"
       : kind === "preset" ? "文风台导出的预设 json"
       : kind === "doc" ? "txt／md／docx（Word 里的字会读出来），原样传上去；一次选好几份会按顺序接成一份"
-      : kind === "widget" ? "主屏长按「自己写」那件装饰，在「写什么」里点「导出成 .html」存的文件；加的图会一起带上"
+      : kind === "widget" ? "主屏长按「自己写」那件装饰，在「写什么」里点「导出成 .html」存的文件；加的图不传，只传代码，别人摆上去自己加图"
       : "角色卡 json，或者 txt／docx（照档案馆导入角色卡那样认，卡里自带的世界书、开场白一起带上）；人设拆成好几个 Word、或者另有一份世界书 json 的，一次全选上，接成这一个人";
     return h("div", { "data-wk": "nestupload", className: "h-full flex flex-col", style: shell(t) },
       h(Head, { zh: edit ? "改一改" : "传一个上去", onBack: onClose, bg: "transparent" }),
