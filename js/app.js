@@ -22576,6 +22576,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     + "\nmood＝{\"label\":\"此刻中文心情词\"}；action＝此刻正在做什么，第一人称一句。"
     + "\n" + (typeof SCHED_NOW_SPEC === "string" ? SCHED_NOW_SPEC : "") + "（被拉黑以后，原来跟她在一块儿的那些安排多半已经不成立了）";
   const BLOCK_STATE_SHAPE = ",\"thought\":\"没说出口的心声，长短随念头\",\"mood\":{\"label\":\"心情词\"},\"action\":\"此刻在做什么\",\"schedNow\":null";
+  // 心声卡自己加的栏，拉黑那几轮也照填（她 2026-12-15「拉黑时的回复好像不会填 html」）：跟平时聊天同一份 stateExtraSpec；只在主聊天，侧房不动主线状态卡
+  const blockStateSpec = (charId, chatKey) => BLOCK_STATE_SPEC + (String(chatKey) === String(charId) && typeof stateExtraSpec === "function" && typeof stateTplFor === "function"
+    ? (x => x ? "\n" + x : "")(stateExtraSpec(stateTplFor(settingsFor(charId)))) : "");
   const applyBlockTurnState = (charId, chatKey, d) => {
     try {
       if (!d) return;
@@ -22594,6 +22597,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (d.thought && String(d.thought).toLowerCase() !== "null") Object.assign(st, TVG.turnPatch(live, String(d.thought), now));
       const act = TVG.normalizeAction(d.action, char && char.name);
       if (act && String(act).trim()) { st.action = String(act).trim(); st.actionUpdatedAt = now; }
+      if (typeof pickStateExtra === "function") { const _tp = stateTplFor(settingsFor(charId)); if (_tp && _tp.fields.length) st.extra = pickStateExtra(_tp, d.extra); }
       if (!Object.keys(st).length && !(mood && mood.label)) return;
       const ns = { ...live, ...st, mood: mood && mood.label ? mood.label : live.mood, ts: now };
       setStateFor(charId, ns);
@@ -22716,7 +22720,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ? "\n\n【场景】你之前被用户拉黑了，你发了解除申请，她刚刚同意、把你放出来了——从这一刻起你说的话她都收得到。按你这个人和刚才闹的那件事，说你这会儿真会说的话；也可以什么都不说（say 给空数组）。mode 填 mutter。"
         : "\n\n【场景】用户把你拉黑了——你发的消息 Ta 暂时收不到，而你知道自己被拉黑了。" + progress + herLine + _blkAxes
           // 她按了「回复」就是想看你说点什么（她 2026-11-30「不能强制它说话吗」）：不想多说，也是说出口的那一句（「算了」「……」都算）
-          + "\n这一轮 say 里至少有一句你发出去的话，长短、说什么随你；不想多说，说出口的就是那一句「不想说」本身。") + onlineRerollHint(rerollAvoid) + "\n完全代入「" + char.name + "」，按人设、此刻心情、对用户的好感说话。说完之后给这一轮归个档填进 mode：mutter=你只是自己在说话；angry=你是冲着她发火；appeal=你决定低头，想和好（填了它会真的给她发出一张『解除拉黑申请』，所以只有真想和好才填）。\n【输出】只输出 JSON：{\"mode\":\"mutter|angry|appeal\",\"say\":[\"气泡1\",\"气泡2\"],\"reason\":\"appeal 时的申请理由，否则 null\"" + BLOCK_STATE_SHAPE + "}" + BLOCK_STATE_SPEC, [{ role: "user", content: freed ? "（她解除了拉黑）" : "（你被拉黑了）" }], { logFrom: "拉黑反应" });
+          + "\n这一轮 say 里至少有一句你发出去的话，长短、说什么随你；不想多说，说出口的就是那一句「不想说」本身。") + onlineRerollHint(rerollAvoid) + "\n完全代入「" + char.name + "」，按人设、此刻心情、对用户的好感说话。说完之后给这一轮归个档填进 mode：mutter=你只是自己在说话；angry=你是冲着她发火；appeal=你决定低头，想和好（填了它会真的给她发出一张『解除拉黑申请』，所以只有真想和好才填）。\n【输出】只输出 JSON：{\"mode\":\"mutter|angry|appeal\",\"say\":[\"气泡1\",\"气泡2\"],\"reason\":\"appeal 时的申请理由，否则 null\"" + BLOCK_STATE_SHAPE + "}" + blockStateSpec(charId, chatKey), [{ role: "user", content: freed ? "（她解除了拉黑）" : "（你被拉黑了）" }], { logFrom: "拉黑反应" });
       const d = extractJSON(raw) || {};
       // 没按格式交（她 2026-11-30「拉黑后他发不了消息」）：原来 say 那一格没有就当一句没说——不显示、不报错。
       //   认几个常见的别名；还是没有、而模型实打实写了一段话，就把那段话拆成气泡照发；真一个字都没有才说
@@ -22780,7 +22784,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const judge = floor
         ? "\n\n完全代入「" + char.name + "」。TA 已经来求了 " + tries + " 次，你这一次【解除拉黑】——气不一定消了，但你不打算再把 TA 关在外面。"
           + "\n用你这个人会用的方式解：可以嘴硬、别扭、记着账、提条件，也可以干脆心软；把你真正在意的那件事说出来。"
-          + "\n用即时通讯口吻回几句。\n【输出】只输出 JSON：{\"accept\":true,\"say\":[\"气泡1\",\"气泡2\"]" + BLOCK_STATE_SHAPE + "}" + BLOCK_STATE_SPEC
+          + "\n用即时通讯口吻回几句。\n【输出】只输出 JSON：{\"accept\":true,\"say\":[\"气泡1\",\"气泡2\"]" + BLOCK_STATE_SHAPE + "}" + blockStateSpec(charId, chatKey)
         : "\n\n完全代入「" + char.name + "」，按【你自己的性格】决定接不接受——不是按「该不该原谅」这种公道话，是按你这种人会怎么做。"
           + "\n【看这几件事，别只看态度好不好】"
           + "\n· TA 这次说的，有没有真的碰到【你当初生气的那件事】？只是笼统道歉、撒娇、催你、或者反过来讲道理压你——那没碰到。"
@@ -22790,7 +22794,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             ? "\n【对方是谁】网上一个你不认识的号。"
             : "\n【松紧】这不是闯关，别为难 TA：只要 TA 说到点子上、或者你本来就是心软的人，就接受。求得越多、隔得越久，越该松。")
           + "\n拒绝时要说清【你到底在意什么、想听到什么】，别只甩一句「还没消气」让 TA 猜。"
-          + "\n用即时通讯口吻回几句。\n【输出】只输出 JSON：{\"accept\":true或false,\"say\":[\"气泡1\",\"气泡2\"]" + BLOCK_STATE_SHAPE + "}" + BLOCK_STATE_SPEC;
+          + "\n用即时通讯口吻回几句。\n【输出】只输出 JSON：{\"accept\":true或false,\"say\":[\"气泡1\",\"气泡2\"]" + BLOCK_STATE_SHAPE + "}" + blockStateSpec(charId, chatKey);
       const r0 = await askYesNo(apiFor(char.id), head + judge, [{ role: "user", content: pleaText || "（申请解除拉黑）" }], {});
       // 读不出来就把申请留在 pending，别记这一次 tries，也别当成TA拒绝了
       if (!r0.ok) { failCard(); toast("没读懂 TA 的回应，点卡上的「再试一次」"); return; }
