@@ -11,4 +11,6 @@ assert.ok(/sandbox: "allow-scripts", srcDoc/.test(nest) && !/allow-same-origin/.
 assert.ok(/__homePutCodeDecor = function \(id, code, size, imageRefs\)/.test(comp), "主屏口子收图");
 assert.ok(/detail: html, imageRefs:/.test(comp), "新摆的那件带上图");
 assert.ok(/const code = typeof splitDecorImport === "function" \? splitDecorImport\(t\)\.code : t;/.test(nest), "传上去前把图拆掉");
+assert.ok(/api\("\/admin\/kind", \{ method: "POST", body: \{ item: it\.id, kind: to \} \}\)/.test(nest), "管理员能挪分类");
+assert.ok(/admin && !isPost \? \(moveOpen/.test(nest), "挪分类只给管理口令、帖子不挪");
 console.log("nest-widget-kind ok");

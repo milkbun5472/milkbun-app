@@ -695,6 +695,14 @@
       catch (e) { props.toast(e.message); }
       setBusy(false);
     };
+    // 挪分类（她 2026-12-15「她把组件文件放文档分类了我能不能给她移过去」）：只有管理口令看得到，后端照新那一格再验一遍内容
+    const [moveOpen, setMoveOpen] = useState(false);
+    const doMove = async to => {
+      setBusy(true);
+      try { await api("/admin/kind", { method: "POST", body: { item: it.id, kind: to } }); setIt(x => Object.assign({}, x, { kind: to })); setMoveOpen(false); props.toast("挪到「" + KZH[to] + "」了"); }
+      catch (e) { props.toast(e.message); }
+      setBusy(false);
+    };
     const setStatus = async st => {
       try { await api("/admin/status", { method: "POST", body: { item: it.id, status: st } }); setIt(x => Object.assign({}, x, { status: st })); props.toast(st ? "标好了" : "标记擦掉了"); }
       catch (e) { props.toast(e.message); }
@@ -795,6 +803,12 @@
                   h(Btn, { t, onClick: () => setRetOpen(false), wk: "nestreturncancel" }, "算了"),
                   h(Btn, { t, solid: true, wide: true, disabled: busy, onClick: doReturn, wk: "nestreturnsend" }, "退回给作者")))
             : h("div", { className: "flex", style: { marginTop: 8 } }, h(Btn, { t, onClick: () => setRetOpen(true), wk: "nestreturn" }, "退回给作者改"))) : null,
+          admin && !isPost ? (moveOpen
+            ? h("div", { "data-wk": "nestmoveform", style: { marginTop: 10 } }, label(t, "挪到哪一格（内容会照那一格再验一遍，对不上就挪不过去）"),
+                h("div", { className: "flex flex-wrap", style: { gap: 8 } },
+                  KINDS.filter(k => k.key !== "post" && k.key !== it.kind).map(k => h(Btn, { key: k.key, t, disabled: busy, onClick: () => doMove(k.key), wk: "nestmoveto" }, k.zh)),
+                  h(Btn, { t, onClick: () => setMoveOpen(false), wk: "nestmovecancel" }, "算了")))
+            : h("div", { className: "flex", style: { marginTop: 8 } }, h(Btn, { t, onClick: () => setMoveOpen(true), wk: "nestmove" }, "挪到别的分类"))) : null,
           // 她（管理口令）给帖子打标：别人只看得到标记，看不到这一排
           isPost && admin ? h("div", { "data-wk": "nestpostmark", className: "flex", style: { gap: 8, marginTop: 8 } },
             ["got", "fixed", ""].map(st => h(Btn, { key: st || "none", t, solid: (it.status || "") === st, onClick: () => setStatus(st), wk: "nestmark" }, st ? "标「" + STATUS[st].zh + "」" : "不标"))) : null,
