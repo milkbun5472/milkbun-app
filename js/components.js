@@ -15676,14 +15676,18 @@ const HTML_CARD_BOOT = tok => '<script>(function(){function r(){try{var w=docume
   + '})()<\/script>';
 const HTML_CARD_CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
   + 'img-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; font-src data:">';
-function htmlCardDoc(html, tok) {
+// 心声卡整张接管时给卡里一组按钮接口（她 2026-12-15「整个外面都变成 html」）：window.card.close() / gaze() / history() /
+//   setWearing(字) / delThought("now"|"all"|第几条)。只喊外面一声，外面认这张卡的 tok 才照办
+const HTML_CARD_API = tok => '<script>window.card={};["close","gaze","history","setWearing","delThought"].forEach(function(k){'
+  + 'window.card[k]=function(a){parent.postMessage({wkCard:"' + tok + '",act:k,arg:a===undefined?null:a},"*")}});<\/script>';
+function htmlCardDoc(html, tok, api) {
   return '<!DOCTYPE html><html><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
     + HTML_CARD_CSP
     + '<style>html,body{margin:0;padding:0;background:transparent}'
     + 'body{overflow-x:hidden}img{max-width:100%}'
     + '#wk-wrap{display:flow-root}</style></head><body>'
-    + '<div id="wk-wrap">' + html + '</div>' + HTML_CARD_BOOT(tok) + '</body></html>';
+    + (api ? HTML_CARD_API(tok) : '') + '<div id="wk-wrap">' + html + '</div>' + HTML_CARD_BOOT(tok) + '</body></html>';
 }
 // 卡片不套气泡（她 2026-09-20 报「格式难看」）：
 // 气泡那层皮是给【一句话】设计的——72% 宽、自己的底色、自己的圆角和内边距。
@@ -15748,17 +15752,19 @@ function cardLayout(content) {
     bubble: { padding: 0, background: "transparent", border: "none", boxShadow: "none", borderRadius: 0 }
   };
 }
-function HtmlCard({ html }) {
+function HtmlCard({ html, onAct }) {
   const t = useTheme();
   const tok = React.useMemo(() => "c" + Math.random().toString(36).slice(2, 10), [html]);
   const [hgt, setHgt] = useState(160);
   const frame = useRef(null);
+  const actRef = useRef(onAct); actRef.current = onAct;
   useEffect(() => {
     const on = e => {
       const d = e && e.data;
       if (!d || d.wkCard !== tok) return;
       // 卡片里头认到了长按：从这张卡的位置往外冒一个事件，聊天那头按它所在那一行弹菜单
       if (d.press) { if (frame.current) frame.current.dispatchEvent(new CustomEvent("qq-card-press", { bubbles: true })); return; }
+      if (d.act) { if (actRef.current) actRef.current(String(d.act), d.arg); return; }
       const n = Number(d.h);
       // ⚠️这儿不许再加余量。量的是内容层，但 ResizeObserver 会把我们设的高度
       //   再吹回来一次；加一点就涨一点，正是 258→260→262 那条爬升回路。
@@ -15770,7 +15776,7 @@ function HtmlCard({ html }) {
   return h("iframe", {
     ref: frame,
     "data-wk": "htmlcard",
-    srcDoc: htmlCardDoc(html, tok),
+    srcDoc: htmlCardDoc(html, tok, !!onAct),
     sandbox: "allow-scripts",     // ⚠️不许加 allow-same-origin，见上面那段
     referrerPolicy: "no-referrer",
     scrolling: "no",
@@ -19321,7 +19327,7 @@ const SC_HEART_MASK = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmln
 const scMask = st => Object.assign({ position: "absolute", WebkitMaskImage: "var(--sc-heart-mask, " + SC_HEART_MASK + ")", maskImage: "var(--sc-heart-mask, " + SC_HEART_MASK + ")",
   WebkitMaskSize: "contain", maskSize: "contain", WebkitMaskRepeat: "no-repeat", maskRepeat: "no-repeat",
   WebkitMaskPosition: "center", maskPosition: "center", overflow: "hidden" }, st);
-function CenterCard({ children, onClose, maxWidth, wk }) {
+function CenterCard({ children, onClose, maxWidth, wk, bare }) {
   const t = useTheme();
   return h("div", {
     className: "absolute inset-0 z-50 flex items-center justify-center",
@@ -19333,8 +19339,8 @@ function CenterCard({ children, onClose, maxWidth, wk }) {
     // ⚠️挂点（她 2026-09-22 转群里读者：「单聊的点头像的那个卡片，不可以美化的嘛？」）——
     //   这张卡从来没有 data-wk，主题工作台的页面 CSS 一条都抓不住它。挂点只写在这一层，
     //   名单归 ThemeStudio 的 WK_SCOPED 那一份（one-public-mechanism）。
-    "data-wk": wk || undefined,
-    style: {
+    "data-wk": wk || undefined, "data-bare": bare ? "1" : undefined,
+    style: Object.assign({
       maxWidth: maxWidth || 400, maxHeight: "82vh",
       // 一张白框太空（她 2026-09-01：「这一个白框还是无聊」）：加一层极淡的纸纹，
       // 斜着走的一道道细线——不抢字，但这张卡不再是一块纯色。
@@ -19346,7 +19352,7 @@ function CenterCard({ children, onClose, maxWidth, wk }) {
       //   原来是 overflow:hidden，超出的直接被裁掉。自己有滚动区的卡不受影响——它们本来就不超高。
       overflowX: "hidden", overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch",
       animation: "qqIn .22s ease both"
-    }
+    }, bare ? { background: "transparent", border: "none", borderTop: "none", boxShadow: "none", borderRadius: 0, position: "relative" } : null)
   }, children));
 }
 // ── 心声卡自己写（群里 2026-10-18：「能把整个心声卡片替换掉……能自己写角色的心声怎么显示，然后美化呀交互什么的」）──
@@ -19485,7 +19491,9 @@ function useCardAvatar(raw, n, k) {
   }, [raw, n, k]);
   return url;
 }
-function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar }) {
+// 整张接管：HTML 里写一行 <!--整张-->，点头像弹出来的就只剩这张 HTML，原来的头像栏、此刻/Ta 眼里、关闭键都不画
+function stateTplWhole(html) { return /<!--\s*整张\s*-->/.test(String(html || "")); }
+function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar, onAct }) {
   // 聊天里显示的是聊天头像（chatAvatar）就用它，跟顶栏那张对得上
   const face = typeof chatFace === "function" ? chatFace(character) : character;
   const raw = face && face.avatarImage;
@@ -19497,9 +19505,9 @@ function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar
   const vars = Object.assign(stateTplVars(character, state, mood, affinity), { 头像像素: pix, 头像: big, 我的头像: mine });
   const data = { now: vars, history: (history || []).slice(0, 30).map(x => Object.assign({ 心声: x.thought || "", 心情: x.mood && (x.mood.label || x.mood) || "", 动作: x.action || "", 穿着: x.wearing || "", 时间: x.ts || 0 }, x.extra || {})) };
   const outer = stateTplOuterCss(tpl.html);
-  return h("div", { "data-wk": "statetplcard", style: { padding: "8px 10px 12px" } },
+  return h("div", { "data-wk": "statetplcard", style: { padding: onAct ? 0 : "8px 10px 12px" } },
     outer ? h("style", { "data-wk": "statetplouter" }, outer) : null,
-    h(HtmlCard, { html: stateTplFill(String(tpl.html).replace(STATE_TPL_OUTER_RE, ""), vars, data) }));
+    h(HtmlCard, { html: stateTplFill(String(tpl.html).replace(STATE_TPL_OUTER_RE, ""), vars, data), onAct }));
 }
 // 我存的心声卡（她 2026-12-14「html 能不能也搞成存成我的一套，和 css 一样方便来回切换和套用别的角色上」）：
 //   存在 x_stateTpls（大仓库），一张 = { id, name, tpl:{html,fields}, at }；单聊、群里的心声卡设置都看得到同一架
@@ -19794,6 +19802,29 @@ function StateCard({
         h("div", { className: "flex items-center justify-between", style: { position: "relative" } }, label("心里想的", t.accent), delBtn("删", () => onDelThought("now"))),
         h("div", { style: { position: "relative", fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(15.5px * var(--app-fs, 1))", lineHeight: 1.85, color: t.ink, whiteSpace: "pre-line", marginTop: 8 } }, "“", h(TransText, { text: S(state.thought), ink: t.ink, inline: true, size: 15, noModel: true }), "”")) : null,
       h("div", { style: { padding: "0 15px" } }, histBtn(false)));
+  // 整张接管（她 2026-12-15）：此刻这一页整张交给 HTML。卡里用 window.card 那几样按钮接管哪样，app 就让出哪样；
+  //   没接管的照样补上——关闭键在右上角，「Ta 眼里」「翻旧的」在底下一排，丢不了。翻旧的、Ta 眼里那两页还是原来的卡
+  const tplHtml = tpl ? String(tpl.html || "") : "";
+  if (tplHtml.trim() && stateTplWhole(tplHtml) && page === "now" && !showHist) {
+    const has = k => new RegExp("card\\s*\\.\\s*" + k + "\\b").test(tplHtml);
+    const onAct = (k, a) => {
+      if (k === "close") onClose && onClose();
+      else if (k === "gaze") { if (gazeOn && window.GazePage) setPage("gaze"); }
+      else if (k === "history") { if (hist.length) setShowHist(true); }
+      else if (k === "setWearing") { if (onSetWearing && a != null && String(a).trim()) onSetWearing(String(a).trim().slice(0, 80)); }
+      else if (k === "delThought") { if (onDelThought && a != null) onDelThought(a); }
+    };
+    const chip = (label, fn, wk2) => h("button", { "data-wk": wk2, onClick: fn, className: "active:opacity-70",
+      style: { padding: "6px 14px", borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", boxShadow: "0 2px 8px rgba(0,0,0,.15)" } }, label);
+    const needGaze = gazeOn && window.GazePage && !has("gaze"), needHist = hist.length > 0 && !has("history");
+    return h(CenterCard, { onClose: onClose, wk: "statecard", bare: true },
+      h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct }),
+      has("close") ? null : h("button", { "data-wk": "statewholeclose", onClick: onClose, "aria-label": "关闭", className: "active:opacity-70",
+        style: { position: "absolute", top: 8, right: 8, width: 30, height: 30, borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontSize: 15, lineHeight: "30px", textAlign: "center", boxShadow: "0 2px 8px rgba(0,0,0,.15)", zIndex: 2 } }, "×"),
+      (needGaze || needHist) ? h("div", { "data-wk": "statewholebar", className: "flex justify-center", style: { gap: 8, marginTop: 10, flexShrink: 0 } },
+        needGaze ? chip("Ta 眼里", () => setPage("gaze"), "statewholegaze") : null,
+        needHist ? chip("翻旧的 · " + hist.length, () => setShowHist(true), "statewholehist") : null) : null);
+  }
   return h(CenterCard, { onClose: onClose, wk: "statecard" }, head, tabs,
     h("div", { className: "flex-1 min-h-0 overflow-y-auto" },
       (page === "gaze" && gazeOn && window.GazePage)

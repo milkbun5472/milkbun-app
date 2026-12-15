@@ -42,3 +42,16 @@ test("线上、线下与群线下按真实发生时间合并给 CC", () => {
   assert.match(prompt,/App线下.*线下见到了/);
   assert.match(prompt,/App群线下.*旁边的人也说了一句/);
 });
+
+// 2026-12-15 书房记忆钩子超时：整只封顶在设置里的 12 秒之内；下 body 也受超时管；写完就退
+import { readFileSync as _rf } from "node:fs";
+import { HOOK_BUDGET_MS } from "../scripts/cc-shared-continuity.mjs";
+test("钩子封顶在 12 秒超时之内，续话和召回并行、写完就退", () => {
+  const src = _rf(new URL("../scripts/cc-shared-continuity.mjs", import.meta.url), "utf8");
+  assert.ok(HOOK_BUDGET_MS < 12000);
+  assert.match(src, /return await r\.json\(\);/);
+  assert.match(src, /const recallP=/);
+  assert.match(src, /const contP=/);
+  assert.match(src, /\.finally\(\(\)=>process\.exit\(0\)\)/);
+  assert.match(src, /"--refresh-char"/);
+});
