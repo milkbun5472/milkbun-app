@@ -106,7 +106,7 @@
     const [a, setA] = React.useState(app), [busy, setBusy] = React.useState(false), [err, setErr] = React.useState("");
     const refresh = async () => {
       if (busy || !host) return; setBusy(true); setErr("");
-      try { const d = await host.data(char, dataInstruction(a, char.remark || char.name), a.data);
+      try { const d = await host.data(char, dataInstruction(a, char.remark || char.name), a.data, false, null, a.id);   // 最后一个：避重时不拿它自己
         if (!d || typeof d !== "object") throw new Error("没写出来");
         const l = patchApp(char.id, a.id, () => ({ data: d, dataTs: Date.now() })); setA(l.find(x => x.id === a.id) || a); toast && toast("「" + a.name + "」的内容换新了");
       } catch (e) { setErr(S(e && e.message || e)); } finally { setBusy(false); }

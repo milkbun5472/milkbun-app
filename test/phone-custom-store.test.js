@@ -48,3 +48,9 @@ test("料跟别的 app 一样：界面那次也带 phoneCtx 全套，内容那�
   for (const re of [/relatedNames\(c\)/, /phoneMoneyNowBlock\("__custom", phoneMoneyFor\(c\)\)/, /phoneWechatDigest\(c\)/, /phoneBondBlock\(c\)/, /phoneOwnOnlyBlock/, /PHONE_WORLD_RULE/]) assert.ok(re.test(b), String(re));
   assert.ok(/phoneRoundDigest\(fresh, "c:" \+ ca\.id\)/.test(app));
 });
+test("别的 app 刷新也避开自定义 app 写过的；自定义 app 刷自己时不拿自己当避重", () => {
+  const app = rd("js/app.js"), pc = rd("js/phone-custom.js");
+  assert.ok(/phoneRoundDigest\(\(phones \|\| \{\}\)\[char\.id\] \|\| \{\}, key\)\.concat\(pcDigest\(char\.id\)\)/.test(app));
+  assert.ok(/phoneRoundDigest\(fresh, key\)\.concat\(pcDigest\(char\.id\)\)/.test(app));
+  assert.ok(/a\.data, false, null, a\.id\)/.test(pc) && /pcDigest\(c\.id, exceptId\)/.test(app));
+});

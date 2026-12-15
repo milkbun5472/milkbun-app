@@ -19933,6 +19933,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const pcLang = c => (typeof phoneLangBlock === "function" ? phoneLangBlock(phoneLangRef.current) : "") + phoneBiLine(phoneRealChar(c));
   //   料跟手机里别的 app 一样（她 2026-12-15「自定义app生成给的材料跟其他app一样吗」→「补吧」）：底子是 phoneCtx 那一份，
   //   再加别的 app 各自拿的那几样里通用的：只写他自己的、先认准他在哪个世界、他身边的人、他现在的钱、微信近况、跟她的关系；全刷时还带上别的 app 已经写了什么
+  // 自定义 app 写过的事，摘成跟 phoneRoundDigest 一样的一行行，给别的 app 刷新时避开（她 2026-12-15「那别的app刷新也避开自定义的吧」）
+  const pcDigest = (cid, exceptId) => (window.PhoneCustom ? window.PhoneCustom.listFor(cid) : []).filter(x => x && x.id !== exceptId && x.data).map(x => {
+    const bits = []; const walk = v => { if (bits.length >= 4 || v == null) return; if (typeof v === "string") { const t = v.replace(/\s+/g, " ").trim(); if (t.length >= 4) bits.push(t.slice(0, 30)); } else if (Array.isArray(v)) v.slice(0, 6).forEach(walk); else if (typeof v === "object") Object.keys(v).slice(0, 12).forEach(k => walk(v[k])); };
+    walk(x.data); return bits.length ? "- " + x.name + "：" + bits.join("｜") : ""; }).filter(Boolean).slice(0, 8);
   const pcFacts = (c, avoid) => {
     const rel = relatedNames(c) || [], wx = String(phoneWechatDigest(c) || "").slice(0, 2000), bond = phoneBondBlock(c) || "";
     return (typeof phoneOwnOnlyBlock === "function" ? phoneOwnOnlyBlock(c.name) : "") + (typeof PHONE_WORLD_RULE === "string" ? PHONE_WORLD_RULE : "")
@@ -19940,7 +19944,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + (typeof phoneMoneyNowBlock === "function" ? phoneMoneyNowBlock("__custom", phoneMoneyFor(c)) : "")
       + (wx ? "\n\n【他微信里最近】（只用来认他这几天在忙什么、跟谁来往，不照抄原话）\n" + wx : "")
       + (bond ? "\n\n" + bond : "")
-      + (avoid ? "\n\n【这一轮别的 app 已经写过的事】换一件写，别重复：\n" + avoid : "");
+      + (avoid && avoid.length ? "\n\n【这一轮别的 app 已经写过的事】换一件写，别重复：\n" + (Array.isArray(avoid) ? avoid.join("\n") : avoid) : "");
   };
   window.PhoneCustomHost = {
     // 界面是一整页 HTML，不走 JSON，直接 callAI；料全放 system，user 只一句（施工规则/prompt-send-shape.md）
@@ -19951,8 +19955,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "\n" + instruction + pcFacts(c) + pcLang(c);
       return callAI(api, sys, [{ role: "user", content: "交出这一份。" }], { ...LONG_WRITE, logLabel: "查手机·应用商店·界面", tag: "phone" });
     },
-    data: (char, instruction, cur, bg, avoid) => { const c = pcChar(char); return runProbe(bg ? bgActiveRef.current : apiFor(phoneRealChar(c).id), phoneCtx(c), { tag: "phone", logLabel: "查手机·应用商店·内容",
-      instruction: instruction + pcFacts(c, avoid != null ? avoid : phoneRoundDigest((phonesRef.current || {})[c.id] || {}, null)) + "\n【现在的内容】\n" + JSON.stringify(cur == null ? {} : cur).slice(0, 12000) + pcLang(c), schemaHint: "跟【现在的内容】同一套键名的 JSON" }); }
+    data: (char, instruction, cur, bg, avoid, exceptId) => { const c = pcChar(char); return runProbe(bg ? bgActiveRef.current : apiFor(phoneRealChar(c).id), phoneCtx(c), { tag: "phone", logLabel: "查手机·应用商店·内容",
+      instruction: instruction + pcFacts(c, (avoid != null ? avoid : phoneRoundDigest((phonesRef.current || {})[c.id] || {}, null)).concat(pcDigest(c.id, exceptId))) + "\n【现在的内容】\n" + JSON.stringify(cur == null ? {} : cur).slice(0, 12000) + pcLang(c), schemaHint: "跟【现在的内容】同一套键名的 JSON" }); }
   };
   const stampWrite = async cards => {
     // 同一个人的几批一批接一批写（后一批看得见前一批起了什么名、写了什么事，不会一口气全撞到同一个点子上；
@@ -28278,7 +28282,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     try {
       // 单个 app 重刷：拿手机里【已经存着的别的 app】当避重清单，
       // 免得单独刷备忘录时又把微信里那件事重写一遍。
-      const avoid = phoneRoundDigest((phones || {})[char.id] || {}, key);
+      const avoid = phoneRoundDigest((phones || {})[char.id] || {}, key).concat(pcDigest(char.id));   // 应用商店里自己做的那几个写过的也避开
       // 上一轮那份：号码/账号/住址/忌口这些身份项要沿用，不能每刷一次换一个人
       const known = ((phonesRef.current || {})[char.id] || {})[key];
       const spec = phoneRemarkSpec(char, key, phoneProbeSpec(key, char, relatedNames(char), key === "wechat" ? phoneWechatDigest(char) : "", avoid, known, phoneMoneyFor(char), weekly, phoneBondBlock(char), phoneLangRef.current));
@@ -28345,7 +28349,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (phoneAllStopRef.current) break;   // 每周补刷正在翻这个人时点「停下」，也停这个人这一趟
       try {
         setGen(g => ({ ...g, phoneApp: "__all__:" + key }));
-        const avoid = phoneRoundDigest(fresh, key);
+        const avoid = phoneRoundDigest(fresh, key).concat(pcDigest(char.id));
         // 避重从空开始（旧的马上要被换掉），但【身份】还得读旧那份——
         // 全刷不是换一个人，TA的号码住址忌口一律沿用。
         const known = ((phonesRef.current || {})[char.id] || {})[key];
@@ -28360,7 +28364,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (window.PhoneCustom && window.PhoneCustomHost) for (const ca of window.PhoneCustom.listFor(char.id).filter(x => x.auto !== false)) {   // 商店里关了「跟着每周刷新」的跳过
       if (phoneAllStopRef.current || (weekly && (!autoRefreshOn("phone", char.id) || !bgActiveRef.current))) break;
       try { setGen(g => ({ ...g, phoneApp: "__all__:c:" + ca.id }));
-        const d = await window.PhoneCustomHost.data(char, window.PhoneCustom.dataInstruction(ca, char.remark || char.name), ca.data, weekly, phoneRoundDigest(fresh, "c:" + ca.id));
+        const d = await window.PhoneCustomHost.data(char, window.PhoneCustom.dataInstruction(ca, char.remark || char.name), ca.data, weekly, phoneRoundDigest(fresh, "c:" + ca.id), ca.id);
         if (d && typeof d === "object") window.PhoneCustom.patchApp(char.id, ca.id, () => ({ data: d, dataTs: Date.now() }));
       } catch (e) {}
     }
