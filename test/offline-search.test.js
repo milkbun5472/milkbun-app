@@ -1,0 +1,17 @@
+const fs = require("fs"), assert = require("assert"), vm = require("vm");
+const src = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
+let qv = "";
+const ctx = { h: (type, props, ...children) => ({ type, props, children }), F_BODY: "", useState: v => [qv || v, () => {}] };
+vm.createContext(ctx);
+vm.runInContext(src.slice(src.indexOf("function OfflineSearch("), src.indexOf("function offLocateCard(")), ctx);
+const act = { id: "a", startTs: 3, msgs: [{ role: "assistant", content: "今天的月亮好圆" }] };
+const past = [{ id: "p1", startTs: 1, msgs: [{ role: "user", content: "我们去看海吧" }, { role: "narration", content: "海风很大，月亮挂在天边" }] }];
+qv = "月亮";
+let picked = null;
+const tree = ctx.OfflineSearch({ sessions: past, active: act, t: {}, onPick: (s, i) => { picked = [s.id, i]; }, fmtStamp: ts => "d" + ts });
+const hits = tree.children[1].children[1];
+assert.strictEqual(hits.length, 2, "这一场和往期都搜到");
+hits[1].props.onClick(); assert.deepStrictEqual(picked, ["p1", 1], "点往期那条带着场次和第几张");
+const c = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
+assert((c.match(/i < offWin \|\| i > offEnd \? null/g) || []).length === 2 && /i < rWin \|\| i > rEnd \? null/.test(c), "线下这一场和往期都只画一截");
+console.log("ok");

@@ -13,7 +13,10 @@ const ctx = { h: (type, props, ...children) => ({ type, props, children }), F_BO
   // 往期补收进时刻那一套（她 2026-10-13）：挑选态、包卡、底栏、那颗星
   useState: v => [typeof v === 'function' ? v() : v, () => {}], offPickCard: card => card, OffPickBar: 'pickbar', CGlyph: 'glyph',
   // 书页（她 2026-11-30）：读设置、切换、那一页
-  offBookLoad: () => ({ on: false }), OFFBOOK_KEY: 'x_offBook', OfflineBookView: 'book', saveJSON: () => {} };
+  offBookLoad: () => ({ on: false }), OFFBOOK_KEY: 'x_offBook', OfflineBookView: 'book', saveJSON: () => {},
+  // 往期也只画一截、能从查找记录跳过来（2026-12-14）：窗口、箭头、定位
+  useRef: v => ({ current: v }), useEffect: () => {}, ChatJumpArrows: 'jump', offLocateCard: () => {}, offRoundCount: () => 0,
+  useChatWindow: (ref, n) => ({ winStart: 0, winEnd: n - 1, growMore() {}, growDown() {}, toLatest() { return false; }, reveal() {}, startRef: { current: 0 } }) };
 vm.createContext(ctx);
 vm.runInContext(src.slice(src.indexOf('function OfflineSessionReader('), src.indexOf('function OfflinePastSessions(')), ctx);
 function fixture(extra = {}) {
@@ -25,7 +28,7 @@ function fixture(extra = {}) {
 test('单人群聊共享只读详情，身份和状态入口完整传递', () => {
   assert.equal((src.match(/h\(OfflineSessionReader, /g) || []).length, 2);
   for (const extra of [{ char: { id: 'c' } }, { members: [{ id: 'g' }], showNotes: true, onOpenState: () => {} }]) {
-    const f = fixture(extra), card = f.tree.children[1].children[3][0];   // [2] 是「补拍」那一块（没开时 null）
+    const f = fixture(extra), card = f.tree.children[1].children[4][0];   // [0] 是上下跳的箭头（2026-12-14），[3] 是「补拍」那一块（没开时 null）
     assert.equal(card.props.m, f.props.session.msgs[0]);
     assert.equal(card.props.editable, false);
     assert.equal(card.props.char, extra.char);
@@ -43,8 +46,8 @@ test('返回只关闭当前详情，删除先关闭再传原 ID 与原列表索�
   assert.equal(fixture({ onDelSession: null }).tree.children[0].children[4], null);
 });
 test('便签仅显式启用时展示，正文层级与原滚动样式不变', () => {
-  assert.equal(fixture().tree.children[1].children[1], false);
-  const tree = fixture({ showNotes: true }).tree, notes = tree.children[1].children[1];
+  assert.equal(fixture().tree.children[1].children[2], false);
+  const tree = fixture({ showNotes: true }).tree, notes = tree.children[1].children[2];   // [0] 箭头、[1] 总结
   assert.equal(notes.children[1][0].children[0], '· 旧便签');
   assert.equal(notes.children[1][1].children[0], '· 新便签');
   assert.equal(tree.props.className, 'absolute inset-0 z-20 flex flex-col');

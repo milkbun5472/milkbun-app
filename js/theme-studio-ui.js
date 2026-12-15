@@ -130,6 +130,10 @@
     const shelfSave = list => { saveJSON(THEME_SHELF_KEY, list); setShelf(list); };
     const [pendingHome, setPendingHome] = useState(null);
     const [pick, setPick] = useState(() => studio.cleanPick(null));
+    // 整套换掉（群友 2026-12-14「换主题怎么让每次都是全部替换，换了新的总有几个是上一个主题的」）：
+    //   新包里没带的那几样，原来留着旧主题的；开着这一格就退回出厂，换完就是干干净净这一套。主屏布局不碰（那是她自己摆的）
+    const [whole, setWhole] = useState(true);
+    const wholeRef = React.useRef(true); wholeRef.current = whole;
     // 导出也要能只挑一样（她 2026-09-22：「没有单独导入导出某一种美化的选项，
     // 比如只导入 app 图标 或者只导入背景」）。默认整套，取消勾的那几样不进包。
     const [xPick, setXPick] = useState(() => studio.cleanPick(null));
@@ -249,7 +253,13 @@
     // 勾了哪几样，就把那几样从包里合到【她现在这份】上——没勾的原样留着。
     // ⚠️一定是合到当前那份上，不是拿包整个顶掉：她自己调了半天的别处不该被一份包抹平。
     const mergePick = (pack, sel) => {
-      const cur = studio.normalize(studio.load()), inc = pack.profile;
+      const has = {}; studio.packParts(pack).forEach(x => { has[x.key] = x.has; });
+      const cur0 = studio.normalize(studio.load()), blank = studio.fresh ? studio.normalize(studio.fresh()) : cur0, inc = pack.profile;
+      // 整套换：包里没带的那一格当成「换成出厂」
+      const cur = wholeRef.current ? Object.assign({}, cur0,
+        has.css ? {} : { globalCSS: blank.globalCSS, pageCSS: blank.pageCSS, pageTokens: blank.pageTokens, pageZoom: blank.pageZoom, madeOn: blank.madeOn },
+        has.icons ? {} : { icons: blank.icons, iconPack: blank.iconPack, iconBare: blank.iconBare },
+        has.fonts ? {} : { fonts: blank.fonts, customFonts: blank.customFonts, fontScale: blank.fontScale }) : cur0;
       return Object.assign({}, cur, {
         name: inc.name || cur.name,
         globalCSS: sel.css ? inc.globalCSS : cur.globalCSS,
@@ -270,9 +280,11 @@
     const livePick = (pack, sel) => {
       const next = mergePick(pack, sel);
       setDraft(next);
-      setPendingBase(sel.base ? (pack.baseTheme || null) : null);
-      setPendingWallpaper(sel.wall && typeof pack.wallpaper === "string" ? pack.wallpaper : undefined);
-      setPendingBubble(sel.bubble ? (pack.bubbleSkin || null) : null);
+      const has = {}; studio.packParts(pack).forEach(x => { has[x.key] = x.has; });
+      const W = wholeRef.current;
+      setPendingBase(sel.base ? (pack.baseTheme || null) : (W && !has.base && typeof DEFAULT_THEME === "object" ? Object.assign({}, DEFAULT_THEME) : null));
+      setPendingWallpaper(sel.wall && typeof pack.wallpaper === "string" ? pack.wallpaper : (W && !has.wall ? "" : undefined));
+      setPendingBubble(sel.bubble ? (pack.bubbleSkin || null) : (W && !has.bubble ? {} : null));
       setPendingHome(sel.home ? (pack.home || null) : null);
       try { studio.preview(next); clearTimeout(previewTimer.current); previewTimer.current = setTimeout(() => setPreviewing(false), 30050); setPreviewing(true); } catch (_) {}
     };
@@ -751,6 +763,10 @@
             "这份包里带了这些，勾掉的不会动你现在的："),
           fitNow ? fitBtn(fitNow) : null,
           partRows(studio.packParts(incoming), pick, togglePick, "（这份包里没有）"),
+          h("button", { "data-wk": "themewhole", "data-on": whole ? "1" : "0", onClick: () => { const v = !whole; setWhole(v); wholeRef.current = v; if (incoming) livePick(incoming, pick); },
+            className: "w-full flex items-center active:opacity-70", style: { gap: 9, minHeight: 40, textAlign: "left", marginTop: 4, borderTop: "1px dashed " + t.line, paddingTop: 6 } },
+            h("span", { style: { flexShrink: 0, width: 17, height: 17, borderRadius: 5, border: "1px solid " + (whole ? t.ink : t.line), background: whole ? t.ink : "transparent", color: t.bg2, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: "15px", textAlign: "center" } }, whole ? "✓" : ""),
+            h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, "整套换掉：这份包里没有的几样退回出厂，不留上一套的（主屏布局不动）")),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.7, marginTop: 6 } },
             "现在看到的是预览。点下面「正式应用」才真的落盘；基础配色、壁纸、气泡也一样。顶栏会自动让开这台手机的刘海，不会钻进状态栏。")) : null,
         // 贴一份：手机上挑不开文件的时候，这条路永远死不了（照表情包「贴上去」那个先例）
