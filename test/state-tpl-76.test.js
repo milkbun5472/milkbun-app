@@ -35,7 +35,7 @@ test("接线：设置存得住、每轮要、回来存、卡上用", () => {
   assert.match(app, /stateExtraSpec\(stateTplFor\(settingsFor\(charId\)\)\)/);
   assert.match(app, /st\.extra = pickStateExtra\(_tp, parsed\.extra\)/);
   assert.match(app, /tpl: roomCard \|\| typeof stateTplFor !== "function" \? null : \(\(\) => \{ const own = stateTplFor\(settingsFor\(scc\.id\)\);/);
-  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist \}\)/);
+  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar \}\)/);
   assert.match(comp, /stateTpl: cleanStateTpl\(stateTpl\),/);
 });
 
@@ -81,15 +81,20 @@ test("外框样式从 HTML 里摘出来挂在页面上，卡里不留；翻旧�
   assert.match(card, /replace\(STATE_TPL_OUTER_RE, ""\)/);
   const re = new Function(slice(comp, "const STATE_TPL_OUTER_RE", "function StateTplCard(") + "; return STATE_TPL_OUTER_RE;")();
   assert.equal(re.exec('<style 外框>[data-wk="statecard"]{color:red}</style><div>x</div>')[1], '[data-wk="statecard"]{color:red}');
-  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist \}\), h\("div", \{ style: \{ padding: "0 15px 12px" \} \}, histBtn\(false\)\)/);
+  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar \}\), h\("div", \{ style: \{ padding: "0 15px 12px" \} \}, histBtn\(false\)\)/);
 });
 
-test("头像缩成像素小人递进心声卡：{{头像像素}}，画在这边、只递 data: 进框", () => {
-  const card = slice(comp, "function usePixelAvatar(", "function StateTplEditor(");
-  assert.ok(card.length > 100, "抠不出 usePixelAvatar");
-  assert.match(card, /c\.toDataURL\("image\/png"\)/);
-  assert.match(card, /const pix = usePixelAvatar\(character, 40\);/);
-  assert.match(card, /\{ 头像像素: pix \}/);
+test("头像递进心声卡：{{头像像素}}／{{头像}}／{{我的头像}}，画在这边、只递 data: 进框，模板用到才画", () => {
+  const card = slice(comp, "function useCardAvatar(", "function StateTplEditor(");
+  assert.ok(card.length > 100, "抠不出 useCardAvatar");
+  assert.match(card, /c\.toDataURL\(k \? "image\/png" : "image\/jpeg", 0\.88\)/);
+  assert.match(card, /const pix = useCardAvatar\(.*头像像素.*\? raw : "", 40, 12\);/);
+  assert.match(card, /const big = useCardAvatar\(.*\? raw : "", 240, 0\);/);
+  assert.match(card, /const mine = useCardAvatar\(\/我的头像\/\.test\(html\) \? meAvatar : "", 240, 0\);/);
+  assert.match(card, /\{ 头像像素: pix, 头像: big, 我的头像: mine \}/);
+  // 「我」的头像从写聊天窗那一处的同一个顺序来：这个聊天单独设的，没有就是资料／面具那张
+  assert.match(app, /meAvatar: \(scc\.myChatAvatar && /);
+  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar \}\)/);
 });
 
 test("我存的心声卡：存在 x_stateTpls，点一张把 HTML 和栏一起换上", () => {
