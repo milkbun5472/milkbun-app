@@ -2101,6 +2101,81 @@
   // ── 错题本（她 2026-09-23）：一整页，不是半窗 ──────────────────────────────
   // 每张：哪个要点、题目、她上次怎么答、正确答案、解析；可以当场重做，要不要移出去她自己定。
   // 重做答对了也不自动移走——只把那句「最近一次答对了」亮出来，移不移她说了算。
+  // ── 跟读（她 2026-12-14「我觉得可以」）：老师照这门课学过的写几句让她念；先听（老师的声音，没配就用手机自带的朗读），
+  //   再自己念，手机的语音识别听写下来，跟原句比哪儿没念对。一摞存在课上 cur.shadow = { lang, lines:[{text,zh}], best:{i:分}, made }
+  function shadowNorm(t) { return String(t || "").toLowerCase().replace(/[\s.,!?;:'"`~，。！？；：、“”‘’（）()\-…·]/g, ""); }
+  function shadowScore(target, said) {
+    const a = shadowNorm(target), b = shadowNorm(said); if (!a || !b) return 0;
+    const dp = Array(b.length + 1).fill(0);
+    for (let i = 1; i <= a.length; i++) { let prev = 0; for (let j = 1; j <= b.length; j++) { const tmp = dp[j]; dp[j] = a[i - 1] === b[j - 1] ? prev + 1 : Math.max(dp[j], dp[j - 1]); prev = tmp; } }
+    return Math.round(dp[b.length] / Math.max(a.length, b.length) * 100);
+  }
+  // 原句里哪几个字没念到：按最长公共子序列标出来
+  function shadowMiss(target, said) {
+    const A = Array.from(String(target || "")), b = shadowNorm(said), keep = A.map(function (ch) { return shadowNorm(ch) === ""; });
+    const a = A.map(function (ch, i) { return { ch: shadowNorm(ch), i: i }; }).filter(function (x) { return x.ch; });
+    const L = Array.from({ length: a.length + 1 }, function () { return Array(b.length + 1).fill(0); });
+    for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i].ch === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    let i = 0, j = 0; while (i < a.length && j < b.length) { if (a[i].ch === b[j]) { keep[a[i].i] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+    return A.map(function (ch, k) { return { ch: ch, ok: keep[k] }; });
+  }
+  async function genShadowLines(active, cur, sessions, teacher) {
+    const points = curriculumPoints(cur, sessions || []).slice(0, 40);
+    const sys = CB() + "你是「" + (teacher && teacher.name || "老师") + "」，在教她『" + cur.subject + "』。给她写 6 句跟读练习：照这门课学过的词和句型来，由短到长，最后一两句稍长一点；是平时真会说的话，不念课本腔。"
+      + "\n【学过的要点】\n" + (points.length ? points.map(function (p) { return "· " + p.label + (p.vocab && p.vocab.length ? "（" + p.vocab.join("、") + "）" : ""); }).join("\n") : "（还没上过课，照这门课的目标写入门的句子）")
+      + "\nlang 写这门课要念的那门语言的 BCP-47 代码（如 ja-JP、en-US、ko-KR、fr-FR、zh-CN）；每句 zh 写它的中文意思。"
+      + "\n只输出 JSON：{\"lang\":\"\",\"lines\":[{\"text\":\"\",\"zh\":\"\"}]}";
+    const raw = await callAI(active, sys, [{ role: "user", content: "写吧。" }], { tag: "一起学·跟读" });
+    const d = extractJSON(raw) || {};
+    const lines = (Array.isArray(d.lines) ? d.lines : []).filter(function (x) { return x && String(x.text || "").trim(); }).map(function (x) { return { text: String(x.text).trim().slice(0, 200), zh: String(x.zh || "").trim().slice(0, 200) }; }).slice(0, 8);
+    if (!lines.length) throw new Error("老师没写出来，再点一次");
+    const lang = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(String(d.lang || "")) ? String(d.lang) : "en-US";
+    const fresh = findCurriculum(cur.id);
+    saveCurriculum(Object.assign({}, fresh, { shadow: { lang: lang, lines: lines, best: {}, made: Date.now() }, updated_at: Date.now() }));
+  }
+  function ShadowDrill(props) {
+    const cur0 = props.curriculum, teacher = (props.characters || []).find(function (c) { return c && c.id === cur0.teacher_id; }) || null;
+    const skin = studyModeSkin(cur0.mode), accent = skin.accent;
+    const [, bump] = useState(0), [busy, setBusy] = useState(false), [rec, setRec] = useState(-1), [said, setSaid] = useState({}), [showZh, setShowZh] = useState(false);
+    const cur = findCurriculum(cur0.id) || cur0, sh = cur.shadow;
+    const SR = typeof window !== "undefined" ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
+    const make = async function () { if (busy) return; setBusy(true); try { await genShadowLines(props.bgActive || props.active, cur, props.sessions, teacher); setSaid({}); bump(function (n) { return n + 1; }); } catch (e) { props.toast && props.toast(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(false); } };
+    const listen = async function (text) {
+      if (teacher && teacher.voiceId && typeof ttsSpeak === "function") { try { const blob = await ttsSpeak(text, teacher.voiceId); const u = URL.createObjectURL(blob), a = new Audio(u); a.onended = function () { URL.revokeObjectURL(u); }; await a.play(); return; } catch (e) {} }
+      try { const ut = new SpeechSynthesisUtterance(text); ut.lang = sh.lang; ut.rate = .9; window.speechSynthesis.cancel(); window.speechSynthesis.speak(ut); } catch (e) { props.toast && props.toast("这台设备念不出来"); }
+    };
+    const speak = function (i) {
+      if (!SR) { props.toast && props.toast("这台设备听不了你念：iPhone 要在 Safari 里、并在设置里开着语音识别"); return; }
+      try { const r = new SR(); r.lang = sh.lang; r.interimResults = false; r.maxAlternatives = 1; setRec(i);
+        r.onresult = function (e) { const t = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript) || ""; const sc = shadowScore(sh.lines[i].text, t);
+          setSaid(function (m) { return Object.assign({}, m, { [i]: { t: t, sc: sc } }); });
+          const fresh = findCurriculum(cur.id); if (fresh && fresh.shadow && sc > ((fresh.shadow.best || {})[i] || 0)) saveCurriculum(Object.assign({}, fresh, { shadow: Object.assign({}, fresh.shadow, { best: Object.assign({}, fresh.shadow.best || {}, { [i]: sc }) }) })); };
+        r.onerror = function (e) { props.toast && props.toast(e && e.error === "not-allowed" ? "没给麦克风权限" : "没听清，再念一次"); };
+        r.onend = function () { setRec(-1); };
+        r.start(); } catch (e) { setRec(-1); props.toast && props.toast("没开起来，再点一次"); }
+    };
+    const btn = function (on) { return { minHeight: 34, padding: "4px 12px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", borderRadius: "4px 10px 4px 4px", border: "1px solid " + (on ? accent : STUDY_SKIN.line), background: on ? accent : STUDY_SKIN.paper, color: on ? STUDY_SKIN.paper : STUDY_SKIN.ink }; };
+    return h("div", { "data-wk": "studypage", "data-part": "shadow", className: "h-full flex flex-col", style: { background: STUDY_SKIN.desk } },
+      h(StudyHead, { zh: "跟读", en: cur.subject, mode: cur.mode, onBack: props.onBack }),
+      h("div", { className: "flex-1 min-h-0 overflow-y-auto px-4 pb-8" },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: STUDY_SKIN.fog, lineHeight: 1.7, margin: "12px 2px" } },
+          "先点「听」听一遍，再点「我来念」开口念，手机听写下来跟原句比，没念到的字标红。" + (SR ? "" : "这台设备不支持语音识别，只能听。") + (teacher && teacher.voiceId ? "" : "老师没配声音，用的是手机自带的朗读。")),
+        !sh ? h("button", { "data-wk": "studyshadowmake", disabled: busy, onClick: make, className: "w-full active:opacity-70", style: Object.assign(btn(true), { minHeight: 44 }) }, busy ? "老师在写……" : "让老师写几句跟读（花一次调用）")
+        : h(React.Fragment, null,
+          h("div", { className: "flex", style: { gap: 8, marginBottom: 10 } },
+            h("button", { onClick: function () { setShowZh(!showZh); }, style: btn(showZh) }, showZh ? "藏起中文" : "看中文"),
+            h("button", { "data-wk": "studyshadowmake", disabled: busy, onClick: make, style: btn(false) }, busy ? "在写……" : "换一摞")),
+          sh.lines.map(function (ln, i) { const r = said[i], best = (sh.best || {})[i];
+            return h("div", { key: i, "data-wk": "studyshadowline", style: { marginBottom: 10, padding: "12px 14px", background: STUDY_SKIN.paper, border: "1px solid " + STUDY_SKIN.line, borderLeft: "3px solid " + accent, borderRadius: "4px 12px 12px 4px" } },
+              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: 1.7 } },
+                r ? shadowMiss(ln.text, r.t).map(function (x, k) { return h("span", { key: k, style: x.ok ? null : { color: STUDY_SKIN.red, textDecoration: "underline" } }, x.ch); }) : ln.text),
+              showZh && ln.zh ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: STUDY_SKIN.fog, marginTop: 2 } }, ln.zh) : null,
+              r ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: r.sc >= 85 ? "#4a7a4a" : r.sc >= 60 ? "#9a7745" : STUDY_SKIN.red, marginTop: 6 } }, "听到你念：" + (r.t || "（没听到）") + " · " + r.sc + " 分") : null,
+              h("div", { className: "flex items-center", style: { gap: 8, marginTop: 8 } },
+                h("button", { "data-wk": "studyshadowlisten", onClick: function () { listen(ln.text); }, style: btn(false) }, "听"),
+                h("button", { "data-wk": "studyshadowspeak", disabled: rec >= 0, onClick: function () { speak(i); }, style: btn(rec === i) }, rec === i ? "在听你念……" : r ? "再念一次" : "我来念"),
+                best ? h("span", { style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: STUDY_SKIN.fog } }, "最好 " + best + " 分") : null)); }))));
+  }
   function MistakeBook(props) {
     const cur = props.curriculum;
     const skin = studyModeSkin(cur.mode), accent = skin.accent;
@@ -3701,6 +3776,7 @@
       onBack: function () { setBookOpen(false); } });
     if (bookOpen === "mats") return h(MaterialShelf, { curriculum: cur, toast: props.toast,
       onRefresh: props.onRefresh, onBack: function () { setBookOpen(false); props.onRefresh && props.onRefresh(); } });
+    if (bookOpen === "shadow") return h(ShadowDrill, { curriculum: cur, sessions: props.sessions, characters: props.characters, active: props.active, bgActive: props.bgActive, toast: props.toast, onBack: function () { setBookOpen(null); } });
     if (bookOpen === "flash") return h(FlashDeck, { curriculum: cur, sessions: props.sessions, characters: props.characters, active: props.active, bgActive: props.bgActive,
       worldbook: props.worldbook, worldbookFor: props.worldbookFor, toast: props.toast,
       onRefresh: props.onRefresh, onBack: function () { setBookOpen(false); props.onRefresh && props.onRefresh(); } });
@@ -3817,6 +3893,11 @@
           style: { minHeight: 48, marginTop: 8, padding: "10px 14px", gap: 8, background: STUDY_SKIN.paper, border: "1px solid " + STUDY_SKIN.line, borderLeft: "3px solid " + accent, borderRadius: "4px 12px 12px 4px", textAlign: "left" } },
           h("span", { style: { flex: 1, fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink } }, "闪卡"),
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: flashDue ? accent : STUDY_SKIN.fog } }, flashTotal ? (flashDue ? flashDue + " 张该翻了 ›" : flashTotal + " 张 ›") : "还没有 ›")),
+        // 跟读（她 2026-12-14）：老师写几句，先听再念，手机听写下来比对
+        h("button", { "data-wk": "studyshadow", onClick: function () { setBookOpen("shadow"); }, className: "w-full flex items-center active:opacity-70",
+          style: { minHeight: 48, marginTop: 8, padding: "10px 14px", gap: 8, background: STUDY_SKIN.paper, border: "1px solid " + STUDY_SKIN.line, borderLeft: "3px solid " + accent, borderRadius: "4px 12px 12px 4px", textAlign: "left" } },
+          h("span", { style: { flex: 1, fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink } }, "跟读"),
+          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: STUDY_SKIN.fog } }, cur.shadow ? cur.shadow.lines.length + " 句 ›" : "听一句、念一句 ›")),
         // 出一期听力（她 2026-12-07）：去电台开（或找到）这门课的听力台直接录一期——该复习的先上、题能点着答、答完写回这门课
         typeof window.radioListenFor === "function" ? h("button", { "data-wk": "studyradio", onClick: function () { window.radioListenFor(cur.id); }, className: "w-full flex items-center active:opacity-70",
           style: { minHeight: 48, marginTop: 8, padding: "10px 14px", gap: 8, background: STUDY_SKIN.paper, border: "1px solid " + STUDY_SKIN.line, borderLeft: "3px solid " + accent, borderRadius: "4px 12px 12px 4px", textAlign: "left" } },
