@@ -1,0 +1,52 @@
+<!--栏
+问AI ｜ 他这一轮偷偷打开 ChatGPT，打给它的那段话，问的是这一轮跟她之间让他拿不准的事；用他自己打字的样子写，这里没人看得到，所以是他最真实的样子
+AI答 ｜ ChatGPT 给他的回复，用 ChatGPT 的腔调和排版写（这个腔调只在这一格，他自己回她的话不沾）；需要强调的地方用 **两个星号** 包住
+他追问 ｜ 他看完回复以后又打的一句，照他这个人此刻真会有的反应写；短
+AI再答 ｜ ChatGPT 对那一句的回复，短
+采纳 ｜ 只写「采纳」「没采纳」「半采纳」三个之一：他最后发给她的话有没有用 ChatGPT 的建议
+-->
+<!--整张-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;background:transparent;color:#0d0d0d}
+.ph{border-radius:30px;background:#fff;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.28);position:relative}
+.top{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;padding:12px;z-index:2;background:linear-gradient(#fff 60%,rgba(255,255,255,0))}
+.pill{display:flex;align-items:center;gap:18px;height:44px;padding:0 16px;border-radius:22px;background:rgba(255,255,255,.85);box-shadow:0 1px 8px rgba(0,0,0,.08),inset 0 0 0 1px rgba(0,0,0,.04)}
+.pill svg{width:22px;height:22px}
+.c{padding:70px 18px 12px;display:flex;flex-direction:column;gap:18px;min-height:360px}
+.u{align-self:flex-end;max-width:80%;background:#f1f1f1;border-radius:22px;padding:10px 15px;font-size:15.5px;line-height:1.5;white-space:pre-wrap}
+.a{font-size:16px;line-height:1.75;white-space:pre-wrap}
+.a b{font-weight:700}
+.acts{display:flex;gap:20px;margin-top:10px;color:#5d5d5d}
+.acts svg{width:20px;height:20px}
+.dots span{display:inline-block;width:10px;height:10px;border-radius:50%;background:#0d0d0d;animation:p 1s infinite}
+@keyframes p{50%{transform:scale(.6);opacity:.4}}
+.verdict{align-self:center;font-size:12px;padding:4px 12px;border-radius:12px;background:#f4f4f4;color:#5d5d5d}
+.inp{display:flex;align-items:center;gap:12px;margin:6px 14px 14px;padding:7px 7px 7px 16px;border-radius:30px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.1),inset 0 0 0 1px rgba(0,0,0,.05)}
+.inp .plus{font-size:26px;font-weight:300;line-height:1}
+.inp .ph2{flex:1;color:#8f8f8f;font-size:17px}
+.inp .mic svg{width:22px;height:22px}
+.inp .go{width:44px;height:44px;border-radius:50%;background:#0d0d0d;display:flex;align-items:center;justify-content:center}
+.inp .go svg{width:20px;height:20px}
+.foot{display:flex;justify-content:center;gap:8px;margin-top:10px}
+.foot button{border:none;border-radius:999px;background:rgba(255,255,255,.92);padding:6px 14px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+</style>
+<div class="ph">
+  <div class="top">
+    <div class="pill" onclick="card.close()"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 15h10"/></svg></div>
+    <div class="pill"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/></svg><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></div>
+  </div>
+  <div class="c" id="c"></div>
+  <div class="inp"><span class="plus">+</span><span class="ph2">Ask ChatGPT</span><span class="mic"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="go"><svg viewBox="0 0 24 24" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M5 10v4M9 7v10M13 9v6M17 6v12M21 10v4"/></svg></span></div>
+</div>
+<div class="foot"><button onclick="card.gaze()">Ta 眼里</button><button onclick="card.history()">翻旧的</button></div>
+<script>(function(){
+var n=(window.STATE||{}).now||{},C=document.getElementById('c'),T=n['TA']||'他';
+var ACT='<div class="acts"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 3 2l-1 4h5a2 2 0 0 1 2 2l-2 6a2 2 0 0 1-2 2H7"/></svg><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/></svg><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></div>';
+function md(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')}
+var seq=[['u',n['问AI']],['a',n['AI答']],['u',n['他追问']],['a',n['AI再答']]].filter(function(x){return String(x[1]||'').trim()});
+function bub(k,t){var e=document.createElement('div');if(k==='u'){e.className='u';e.textContent=t}else{e.className='a';e.innerHTML=md(t)+ACT}C.appendChild(e);C.scrollTop=1e6}
+var i=0;(function next(){if(i>=seq.length){var v=String(n['采纳']||'').trim();if(v){var e=document.createElement('div');e.className='verdict';e.textContent=v==='采纳'?'✓ '+T+'照着 GPT 说的回了':v==='没采纳'?'✗ '+T+'没听 GPT 的':'△ '+T+'只听了一半';C.appendChild(e);C.scrollTop=1e6}return}
+  var s=seq[i++];if(s[0]==='a'){var w=document.createElement('div');w.className='dots';w.innerHTML='<span></span>';C.appendChild(w);setTimeout(function(){w.remove();bub('a',s[1]);setTimeout(next,500)},700)}else{bub('u',s[1]);setTimeout(next,500)}})();
+if(!seq.length)bub('a','（这一轮'+T+'没来问）');
+})();</script>

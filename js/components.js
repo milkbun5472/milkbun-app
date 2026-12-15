@@ -19353,7 +19353,8 @@ function CenterCard({ children, onClose, maxWidth, wk, bare }) {
       overflowX: "hidden", overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch",
       animation: "qqIn .22s ease both"
     }, bare ? { background: "transparent", border: "none", borderTop: "none", boxShadow: "none", borderRadius: 0, position: "relative" } : null)
-  }, children));
+  }, bare ? h("style", null, 'html body [data-wk="' + (wk || "card") + '"][data-bare="1"]{background:transparent!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important}'
+    + 'html body [data-wk="' + (wk || "card") + '"][data-bare="1"]::before,html body [data-wk="' + (wk || "card") + '"][data-bare="1"]::after{display:none!important}') : null, children));
 }
 // ── 心声卡自己写（群里 2026-10-18：「能把整个心声卡片替换掉……能自己写角色的心声怎么显示，然后美化呀交互什么的」）──
 //   { html: 她写的 HTML（留空＝原来那张卡）, fields: [{name, desc}] 自己加的栏，每轮让他多填这几格 }
@@ -19406,7 +19407,9 @@ function stateExtraSpec(tpl) {
   return "extra: object，每轮都填，键名照下面原样写：" + tpl.fields.map(f => "「" + f.name + "」" + (f.desc ? "＝" + f.desc : "")).join("；")
     // 每格的写法以她写的那句说明为准（她 2026-12-14 黄油心声卡「怎么如此正经」：原来这句统一要求「真实状态、一两句」，把她要的尺度和长度都压回去了）
     + "。每格怎么写、写多长、写到什么尺度，都照这一格自己那句说明来；说明没提的，就用第一人称简短写。跟 word、thought 不重复。"
-    + "这几格也是你心里冒出来的东西，上面给 thought 的那几条照样管它们：是正在想、不是事后结案，不给她的行为定性，不记账、不撂「回头收拾她」这种狠话。";
+    + "这几格也是你心里冒出来的东西，上面给 thought 的那几条照样管它们：是正在想、不是事后结案，不给她的行为定性，不记账、不撂「回头收拾她」这种狠话。"
+    // 她 2026-12-15：心声卡里有一格是别的软件在说话，它那套腔调漏进了他回她的话，「回复跟着变人机」
+    + "格子里要是有一格写的是别人（别的人、别的软件）说的话，那个腔调只留在那一格；你回她的 word 和你的 thought 照旧是你自己的口气。";
 }
 // 把一轮的状态拼成模板能用的那几样
 function stateTplVars(character, state, mood, affinity) {

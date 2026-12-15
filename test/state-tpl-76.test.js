@@ -150,3 +150,8 @@ test("整张接管：<!--整张--> 才接管；卡里写了 card.xxx 的那样 a
   assert.match(sc, /needGaze = gazeOn && window\.GazePage && !has\("gaze"\), needHist = hist\.length > 0 && !has\("history"\)/);
   assert.match(sc, /onSetWearing\(String\(a\)\.trim\(\)\.slice\(0, 80\)\)/);
 });
+
+test("别人说话的那一格，腔调不许漏进他回她的话；整张接管时聊天皮肤盖不回外框", () => {
+  assert.match(comp, /格子里要是有一格写的是别人（别的人、别的软件）说的话，那个腔调只留在那一格/);
+  assert.match(comp, /bare \? h\("style", null, 'html body \[data-wk="' \+ \(wk \|\| "card"\) \+ '"\]\[data-bare="1"\]\{background:transparent!important/);
+});
