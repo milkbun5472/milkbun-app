@@ -404,7 +404,12 @@
     // 上回没等完的任务：回来接着查（哪一面在等就接哪一面）
     useEffect(() => { const V = window.VideoApi; if (!V || vidRunning[card.id]) return; const sl = card.videoSlot || "main", r = V.job(vidJid(card, sl));
       if (r && r.taskId) runStampVideo(card, toast, false, sl, r.imageRef); }, [card.id]);   // 上回没等完的任务：回来接着查
-    useEffect(() => { if (!card.unread) return; const st0 = C().load(); st0.cards = st0.cards.map(c => c.id === card.id ? Object.assign({}, c, { unread: false }) : c); C().save(st0); }, [card.id]);   // 点开过就不算新
+    // 看过＝正文翻到底（她 2026-12-15「很多时候只是点进去生个图就退出了」）：点开、生图、马上退出都不算；一屏放得下的停够五秒才算
+    const setUnread = v => { const st0 = C().load(); st0.cards = st0.cards.map(c => c.id === card.id ? Object.assign({}, c, { unread: v }) : c); C().save(st0); };
+    const readRef = useRef(null), readDone = useRef(false);
+    const readCheck = () => { const el = readRef.current; if (!el || readDone.current || !card.unread || !card.text) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 60) { readDone.current = true; setUnread(false); } };
+    useEffect(() => { readDone.current = false; const el = readRef.current; if (!el || !card.unread || !card.text) return;
+      const tm = setTimeout(() => { if (el.scrollHeight <= el.clientHeight + 60) readCheck(); }, 5000); return () => clearTimeout(tm); }, [card.id, !!card.text]);
     // 「画着」超过八分钟还没回来＝那次没了（多半是画到一半关了 app）：按钮放开，能再画（她 2026-10-27：有人一直卡在重画中）
     const drawing = !!card.drawing && !!card.drawingBoot && card.drawingBoot === window.__stampBoot && Date.now() - (card.drawingTs || 0) < 8 * 60000;   // 关掉 app 再打开：上一回没画完的那次一定没了，直接放开
     const swipe = useRef(null), swiped = useRef(0);
@@ -535,7 +540,9 @@
       h(Head, { right: isExCard ? h("button", { "data-wk": "stampextk", onClick: () => { setBuyN(1); setBuyOpen(true); }, className: "flex items-center active:opacity-70", style: { gap: 4, padding: "3px 8px 3px 6px", borderRadius: 6, border: "1px dashed " + COPPER, background: "#FFF8E9", color: "#8a6a3a", fontFamily: F_BODY, fontSize: fs(11.5) } },
           h("svg", { viewBox: "0 0 24 16", style: { width: 20, height: 14 } }, h("path", { d: "M2 2h20v4a2 2 0 0 0 0 4v4H2v-4a2 2 0 0 0 0-4z", fill: "#f6efe0", stroke: "#B58C55", strokeWidth: 1.4 }), h("path", { d: "M9 5l1.2 2.4 2.6.4-1.9 1.8.5 2.6L9 11l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z", fill: "#B58C55" })),
           exTk, h("span", { style: { marginLeft: 2, fontSize: fs(14), lineHeight: 1, color: COPPER } }, "+")) : null, zh: tx ? tx.name : "一枚邮票", sub: card.rarity + " · " + (char ? char.name : "") + (card.kind === "if" ? " · IF「" + (card.theme || "") + "」" + (card.limYear ? " · " + card.limYear : "") : card.kind === "bday" ? " · 生日限定" : card.kind === "mybday" ? " · 你的生日" : card.kind === "anniv" ? " · 纪念日「" + (card.annivName || "") + "」" : card.kind === "time" ? " · " + (card.timeText || TIME_ZH[card.timeAt] || "别的时间") : " · 日常"), bg: "transparent", ink: P, onBack }),
-      h("div", { className: "flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-5", style: { paddingBottom: "calc(env(safe-area-inset-bottom) * 0.4 + 28px)" } },
+      h("div", { ref: readRef, onScroll: readCheck, className: "flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-5", style: { paddingBottom: "calc(env(safe-area-inset-bottom) * 0.4 + 28px)" } },
+        // 测试券开着时才有：手动标看过／没看过（她 2026-12-15「测试模式里加个已读标记，退出就看不到」）
+        (C().load().opt || {}).testInf && card.text ? h("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: 6 } }, h("button", { "data-wk": "stampreadmark", "data-on": card.unread ? "0" : "1", onClick: () => { readDone.current = true; setUnread(!card.unread); toast(card.unread ? "标成看过了" : "标成没看过"); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "rgba(47,42,34,.45)", textDecoration: "underline" } }, card.unread ? "测试 · 标成看过" : "测试 · 标成没看过")) : null,
         // 卡
         // 在卡面这一块左右滑：换册子里的上一张、下一张（群里 2026-10-27）；底下回廊那排自己能横滑，不在这儿抢
         h("div", { "data-wk": "stampshow", className: "flex flex-col items-center", style: { position: "relative", paddingTop: 14, touchAction: "pan-y" },

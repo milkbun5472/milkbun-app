@@ -258,7 +258,7 @@
     const cap = CAP[card.rarity] || 30; let n = 0, msg = "";
     card.lv = card.lv || 1;
     while (n < steps && card.lv < cap) {
-      const block = gateBlocked(card, card.lv); if (block) { msg = block; break; }
+      const block = st.opt && st.opt.testInf ? "" : gateBlocked(card, card.lv); if (block) { msg = block; break; }   // 测试券开着时这一坎也跳过，不用先发给他（她 2026-12-15）
       const cost = levelCost(card.rarity, card.lv);
       const free = !!(st.opt && st.opt.testInf);   // 测试券开着时印泥也不扣，方便她试剧情和卡面
       if (!free && st.ink < cost) { msg = "印泥不够：下一级要 " + cost; break; }
