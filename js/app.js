@@ -8472,16 +8472,21 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   const autoOfflineRef = useRef(null);
   useEffect(() => {
-    if (screen !== "thread" || !activeChar || activeRoomId !== "main") { autoOfflineRef.current = null; return; }
+    if (screen !== "thread" || !activeChar) { autoOfflineRef.current = null; return; }
     const cid = activeChar.id;
-    if (autoOfflineRef.current === cid) return;
-    autoOfflineRef.current = cid;
+    // 小房间也一样（群友 2026-12-15：「小房间的线下总是不见，前一晚还在聊，第二天退出去就不见了」）：
+    //   那场一直都在 x_offline:<房的 chatKey> 里，只是进房从来不回线下，看着像没了。按房各算各的。
+    const room = activeRoomId !== "main" && window.ChatRooms ? window.ChatRooms.get(cid, activeRoomId) : null;
+    const sk = room && window.ChatRooms ? window.ChatRooms.chatKey(cid, activeRoomId) : cid;
+    if (autoOfflineRef.current === sk) return;
+    autoOfflineRef.current = sk;
     if (offlineChar || offlineGroup) return;
-    const list = offlinesRef.current[cid] || loadJSON("x_offline:" + cid, []);
+    const list = offlinesRef.current[sk] || loadJSON("x_offline:" + sk, []);
     const hasActive = (list || []).some(s => s && !s.endTs);
     // 回哪边看【最晚那一条】在哪边（她 2026-10-02：「线下最后一条明明比线上晚，退出去重进还是线上」）。
     //   一样晚才看上次停在哪。那一场得还没散。
-    const backToScene = hasActive && placeByLatest(list, chatsRef.current[cid], lastPlaceOf(cid));
+    const backToScene = hasActive && placeByLatest(list, chatsRef.current[sk], lastPlaceOf(sk));
+    if (room) { if (backToScene) openOffline(activeChar, room); return; }
     if (!settingsFor(cid).defaultOffline && !backToScene) return;
     // 他翻她手机时点开的（群友 2026-10-26 查一遍）：正在进行的那场照旧摊开给他看，但不替她新开一场见面；
     //   打开的这一层记给录像，翻去别处时一起收掉
@@ -44211,8 +44216,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onDelSession: (sid, idx) => offlineDelSession(activeOfflineScopeKey, sid, idx),
     onEnd: () => endOffline(activeOfflineScopeKey),
     // 「说话」切回线上＝下回从线上进；顶栏「离开」＝退到信息页，下回点进来还在线下（只记主线那一场）
-    onClose: () => { if (offlineRoomId === "main" && offlineChar) setLastPlace(offlineChar.id, "online"); setOfflineChar(null); setOfflineRoomId("main"); },
-    onExit: () => { if (offlineRoomId === "main" && offlineChar) setLastPlace(offlineChar.id, "offline"); setOfflineChar(null); setOfflineRoomId("main"); setScreen("messages"); },
+    onClose: () => { if (offlineChar) setLastPlace(activeOfflineScopeKey, "online"); setOfflineChar(null); setOfflineRoomId("main"); },
+    onExit: () => { if (offlineChar) setLastPlace(activeOfflineScopeKey, "offline"); setOfflineChar(null); setOfflineRoomId("main"); setScreen("messages"); },
     onOpenState: () => { setStateCardRoomKey(offlineIsRoom(activeOfflineScopeKey) ? activeOfflineScopeKey : null); setStateCardChar(null); setStateCardGroup(false); setStateCardOpen(true); },
     schedNow: roomTimeAwareFor(activeOfflineRoom, offlineChar.id) ? schedNowShowFor(offlineChar) : null,
     onOpenStyleLab: goStyleLab,
