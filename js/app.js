@@ -10379,7 +10379,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       datePlace: opts.datePlace || null,
       msgs: opening ? [{ id: "n_" + Date.now(), role: "narration", content: opening, ts: Date.now() }] : []
     };
-    pOffline(scopeKey, list => [sess, ...list.filter(s => s.endTs)]);
+    // 没散的那场不许跟着新开的这场消失（群友 2026-12-15「小房间的线下总是不见」）：原来这里只留 endTs 的，
+    //   还在演的整场被直接丢掉、往期里也没有。现在收进往期再开：不调模型、不写总结，空的那场才不留。
+    const _now = Date.now();
+    pOffline(scopeKey, list => [sess, ...list.flatMap(s => !s ? [] : s.endTs ? [s] : (s.msgs || []).some(m => m && m.role !== "narration") ? [{ ...s, endTs: _now }] : [])]);
     // 进了线下不自己开口（她 2026-10-02：「除了邀约不要主动调用，让我选择要不要开口或者让他们开口」）：
     //   场景铺好就停，她说一句、或点「让 Ta 演绎」才开始。只有约好的那一场（autoGen）一到就接着演。
     if (opts.autoGen) await genOfflineFrom(scopeKey, sess);

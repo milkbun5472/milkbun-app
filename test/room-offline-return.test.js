@@ -8,3 +8,9 @@ test("进小房间也回那场没散的线下", () => {
   assert.ok(/lastPlaceOf\(sk\)/.test(body));
   assert.ok(/setLastPlace\(activeOfflineScopeKey, "offline"\)/.test(src));
 });
+test("开新一场时没散的那场收进往期不丢", () => {
+  const i = src.indexOf("const startOffline = async");
+  const body = src.slice(i, i + 3500);
+  assert.ok(!/\[sess, \.\.\.list\.filter\(s => s\.endTs\)\]/.test(body));
+  assert.ok(/endTs: _now/.test(body));
+});
