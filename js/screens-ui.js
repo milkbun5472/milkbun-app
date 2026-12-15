@@ -3903,6 +3903,7 @@ function Forum({
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: FORUM_SKIN.fog, marginTop: 1 } }, x[1]))),
         // 角色发帖带配图时要不要顺手画出来（她 2026-09-28，跟朋友圈那个是同一个开关件）
         h("div", { style: { padding: "0 11px", borderTop: "1px solid " + FORUM_SKIN.line } }, h(AutoImgSwitch, { storeKey: "x_forumAutoImg" })))),
+    // 悬浮发帖按钮（主页/搜索）
     // 指定谁来这个吧发（群友 2026-12-15「指定不了谁来特定的吧」）
     whoPick && h(Sheet, { onClose: () => setWhoPick(null) },
       h("div", { "data-wk": "fowhopick", style: { padding: "4px 4px 8px" } },
@@ -3917,7 +3918,6 @@ function Forum({
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: FORUM_SKIN.ink, marginBottom: 10 } }, "让" + (boardPick.remark || boardPick.name) + "发在哪个吧"),
         h("div", { className: "flex flex-wrap", style: { gap: 8 } }, (typeof forumBoardsAll === "function" ? forumBoardsAll() : ["日常吧"]).map(b => h("button", { key: b, "data-wk": "foboardpickone", onClick: () => { const c = boardPick; setBoardPick(null); onGenCharPost(c, b); }, className: "active:opacity-70",
           style: { minHeight: 36, padding: "5px 13px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: FORUM_SKIN.sub, border: "1px solid " + FORUM_SKIN.line } }, b))))),
-    // 悬浮发帖按钮（主页/搜索）
     // 转发 picker
     fwd && h(Sheet, { onClose: () => setFwd(null) },
       h(Eyebrow, { style: { marginBottom: 10 } }, "转发「" + (fwd.title || "").slice(0, 14) + "」到"),
