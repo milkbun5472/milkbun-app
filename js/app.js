@@ -31203,7 +31203,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!pool.length) { toast(_cw === "*" ? "没有在逛论坛的 char——去论坛设置里打开" : "这个世界里没有在逛论坛的 char——去论坛设置，把角色换进这个世界"); return; }
     const want = Array.isArray(ids) && ids.length ? pool.filter(c => ids.indexOf(c.id) >= 0) : null;
     if (want && !want.length) { toast("勾的这几个不在这里逛论坛"); return; }
-    const pick = want ? want.slice(0, 6) : pool.slice().sort(() => Math.random() - 0.5).slice(0, FORUM_CHAR_BATCH);
+    const batchN = Math.max(1, Math.min(10, Math.round(Number(loadJSON("x_forumCharBatch", FORUM_CHAR_BATCH)) || FORUM_CHAR_BATCH)));   // 她自己在刷新单子里调（2026-12-15）
+    const pick = want ? want.slice(0, 10) : pool.slice().sort(() => Math.random() - 0.5).slice(0, batchN);
     const board = typeof forumBoardsAll === "function" && forumBoardsAll().includes(tab) ? tab : "";
     setGen(g => ({ ...g, forum: "chars" }));
     try {

@@ -6,4 +6,5 @@ assert.ok(/"data-wk": "fogencharpost", onClick: \(\) => setBoardPick\(c\)/.test(
 assert.ok(/onGenCharPost\(c, b\)/.test(ui), "挑了哪个吧发哪个吧");
 assert.ok(/\["指定谁来发"/.test(ui) && /onGenCharPosts\(tab, ids\)/.test(ui), "吧里能指定人");
 assert.ok(/const genForumCharPosts = async \(tab, ids\) =>/.test(app) && /pool\.filter\(c => ids\.indexOf\(c\.id\) >= 0\)/.test(app), "按勾的人请");
+assert.ok(/function ForumBatchStepper\(\)/.test(ui) && /saveJSON\("x_forumCharBatch", x\)/.test(ui) && /loadJSON\("x_forumCharBatch", FORUM_CHAR_BATCH\)/.test(app), "一次请几个能自己调");
 console.log("forum pick who/board ok");

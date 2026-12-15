@@ -2563,6 +2563,14 @@ function ForumPoll({ post, floors, onVote }) {
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: FORUM_SKIN.fog, flexShrink: 0 } }, cnt[i] + " 票 · " + pct + "%")),
         who[i].length ? h("span", { style: { position: "relative", display: "block", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: FORUM_SKIN.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, who[i].slice(0, 6).join("、") + (who[i].length > 6 ? " 等" : "")) : null); }));
 }
+function ForumBatchStepper() {
+  const [n, setN] = useState(() => { const v = Number(typeof loadJSON === "function" ? loadJSON("x_forumCharBatch", 4) : 4); return Math.max(1, Math.min(10, Math.round(v) || 4)); });
+  const put = v => { const x = Math.max(1, Math.min(10, v)); setN(x); try { saveJSON("x_forumCharBatch", x); } catch (e) {} };
+  const btn = (label, fn, dis) => h("button", { onClick: fn, disabled: dis, className: "active:opacity-60", style: { width: 30, height: 30, borderRadius: 999, border: "1px solid " + FORUM_SKIN.line, color: FORUM_SKIN.ink, opacity: dis ? .35 : 1, fontSize: "calc(15px * var(--app-fs, 1))" } }, label);
+  return h("div", { "data-wk": "fobatch", className: "flex items-center", style: { gap: 8, padding: "8px 11px", borderTop: "1px solid " + FORUM_SKIN.line } },
+    h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: FORUM_SKIN.ink } }, "一次请几个"), h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: FORUM_SKIN.fog } }, "「请TA们发帖」随机挑这么多，每人一次调用")),
+    btn("－", () => put(n - 1), n <= 1), h("span", { style: { minWidth: 18, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: FORUM_SKIN.ink } }, n), btn("＋", () => put(n + 1), n >= 10));
+}
 function Forum({
   characters, profile, posts, comments, follows, followBack, followingOf, pms, groups, gen, forumMe, charMetaOf, forumOff, forumMasks, forumMaskNow,
   onBack, onGenBoard, onGenSearch, onLoadComments, onMoreComments, onRegenFloors, onReplyFloor, onReplySub,
@@ -3902,7 +3910,9 @@ function Forum({
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: FORUM_SKIN.ink } }, x[0]),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: FORUM_SKIN.fog, marginTop: 1 } }, x[1]))),
         // 角色发帖带配图时要不要顺手画出来（她 2026-09-28，跟朋友圈那个是同一个开关件）
-        h("div", { style: { padding: "0 11px", borderTop: "1px solid " + FORUM_SKIN.line } }, h(AutoImgSwitch, { storeKey: "x_forumAutoImg" })))),
+        h("div", { style: { padding: "0 11px", borderTop: "1px solid " + FORUM_SKIN.line } }, h(AutoImgSwitch, { storeKey: "x_forumAutoImg" })),
+        // 「请TA们发帖」一次请几个（她 2026-12-15「做成可以自己调」）：每人一次调用
+        h(ForumBatchStepper, null))),
     // 悬浮发帖按钮（主页/搜索）
     // 指定谁来这个吧发（群友 2026-12-15「指定不了谁来特定的吧」）
     whoPick && h(Sheet, { onClose: () => setWhoPick(null) },
