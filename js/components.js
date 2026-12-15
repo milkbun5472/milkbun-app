@@ -6059,6 +6059,21 @@ const HOME_DECOR_TYPES = [
 // 「自己写」那一件的上限和外壳。上限是怕一整份几百 K 的网页塞进桌面布局那一格（布局每次挪动都整份重存）。
 const HOME_DECOR_CODE_MAX = 40000;
 const HOME_DECOR_CODE_IMGS = 8;
+// 「自己写」导出成一个 .html：{{图N}} 换成那张图本身（data:），一个文件就是一整件，别人导进去不用再传图
+async function exportDecorCode(code, photos, name) {
+  var txt = String(code || "");
+  if (!txt.trim()) { if (window.__toast) window.__toast("还没写代码"); return; }
+  var list = (Array.isArray(photos) ? photos : []).filter(Boolean);
+  for (var i = 0; i < list.length; i++) {
+    var key = "{{图" + (i + 1) + "}}"; if (txt.indexOf(key) < 0) continue;
+    try {
+      var src = typeof resolveImg === "function" ? resolveImg(list[i]) : list[i];
+      var data = /^data:/.test(src) ? src : await fetch(src).then(function (r) { return r.blob(); }).then(function (b) { return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.onerror = no; fr.readAsDataURL(b); }); });
+      txt = txt.split(key).join(data);
+    } catch (e) {}
+  }
+  if (typeof saveTextFile === "function") saveTextFile(String(name || "桌面组件").replace(/[\\/:*?"<>|]/g, "").slice(0, 20) + "-组件.html", txt, "text/html");
+}
 // 「自己写」里用到的图（她 2026-10-22：「自己写能写出能放图的嘛」）：她传的图进图库，代码里写 {{图1}}、{{图2}}…
 //   ⚠️隔离小窗是个空白来源，app 这边的 blob: 地址它读不到（试过，onerror）——所以画之前把图读成 data: 地址换进去。
 //   读过的记在这儿，桌面每分钟重画一次也不用再读一遍。
@@ -9229,6 +9244,14 @@ function Home({
                   }),
                   (Array.isArray(A.photos) ? A.photos.filter(Boolean).length : 0) < HOME_DECOR_CODE_IMGS ? h("label", { style: { minHeight: 44, padding: "0 12px", display: "flex", alignItems: "center", borderRadius: 12, border: "1px dashed " + t.line, color: t.sub, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", opacity: decorBusy ? .5 : 1 } }, "＋ 加一张图",
                     h("input", { type: "file", accept: "image/*", disabled: decorBusy, style: { display: "none" }, onChange: function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) takeDecorGround(f, A.target, function (ref) { A.setPhotos(function (prev) { return (prev || []).filter(Boolean).concat([ref]).slice(0, HOME_DECOR_CODE_IMGS); }); }, true); } })) : null),
+                // 导入导出（她 2026-12-15「桌面组件也支持导入导出文档」）：导出时 {{图N}} 换成图本身一起装进文件，别处打开、导进来都是同一张；
+                //   导入就是把文件里的字原样放进上面这格，读文件跟 CSS、心声卡共用一份
+                h("div", { "data-wk": "decorcodeio", style: { display: "flex", gap: 8, marginTop: 9, flexWrap: "wrap" } },
+                  h("label", { className: "active:opacity-70", style: { minHeight: 36, padding: "0 12px", display: "flex", alignItems: "center", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: 12, color: t.ink } }, "从文件导入",
+                    h("input", { type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: function (e) { var f = e.target.files && e.target.files[0]; e.target.value = "";
+                      readTextFileGuarded(f, "这不像 HTML 文件，换一份 .html 或 .txt").then(function (txt) { if (txt != null) { A.setDetail(String(txt).slice(0, HOME_DECOR_CODE_MAX)); if (window.__toast) window.__toast("导进来了，看看上面的预览"); } }); } })),
+                  h("button", { onClick: function () { exportDecorCode(A.detail, A.photos, A.text || meta.name); }, className: "active:opacity-70",
+                    style: { minHeight: 36, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: 12, color: t.ink, background: "transparent" } }, "导出成 .html")),
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 7, lineHeight: 1.7 } },
                   "代码里写 {{图1}} 就是第一张图，比如 <img src=\"{{图1}}\" style=\"width:100%\">。上面的预览就是放到桌面的样子。不会写就跟秋秋说想要什么样的，她写好出一张卡，点应用就摆上桌面。它画在一个隔开的小窗里：动画、时钟这些都能跑，但读不到 app 里的角色和聊天，也不能点——长按照样拿起来拖、改样子。"))
             : A.type === "shortcut" ? h("div", { style: { marginTop: 6 } },
