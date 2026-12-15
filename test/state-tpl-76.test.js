@@ -175,3 +175,9 @@ test("心声卡能清空：先问一句，HTML 和栏一起清", () => {
   assert.match(ed, /"data-wk": "statetplclear", onClick: \(\) => requestAppConfirm\("清空这张心声卡？"/);
   assert.match(ed, /\(\) => onChange\(\{ html: "", fields: \[\] \}\), "清空"\)/);
 });
+
+test("整张接管的卡比屏幕高时，框只开到一截、里面自己滑", () => {
+  assert.match(comp, /scrolling: maxH && hgt > maxH \? "yes" : "no"/);
+  assert.match(comp, /height: \(maxH \? Math\.min\(hgt, maxH\) : hgt\) \+ "px"/);
+  assert.match(comp, /onAct, maxH: onAct && typeof window !== "undefined" \? Math\.round\(\(window\.innerHeight \|\| 700\) \* 0\.74\) : 0/);
+});

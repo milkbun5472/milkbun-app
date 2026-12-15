@@ -15789,7 +15789,7 @@ function cardLayout(content) {
     bubble: { padding: 0, background: "transparent", border: "none", boxShadow: "none", borderRadius: 0 }
   };
 }
-function HtmlCard({ html, onAct }) {
+function HtmlCard({ html, onAct, maxH }) {
   const t = useTheme();
   const tok = React.useMemo(() => "c" + Math.random().toString(36).slice(2, 10), [html]);
   const [hgt, setHgt] = useState(160);
@@ -15816,8 +15816,10 @@ function HtmlCard({ html, onAct }) {
     srcDoc: htmlCardDoc(html, tok, !!onAct),
     sandbox: "allow-scripts",     // ⚠️不许加 allow-same-origin，见上面那段
     referrerPolicy: "no-referrer",
-    scrolling: "no",
-    style: { display: "block", width: "100%", height: hgt + "px", border: "none",
+    // maxH：整张接管的心声卡（她 2026-12-15「超出屏幕了」）——手指按在框里时外面那层滑不动，
+    //   所以比屏幕高时框只开到 maxH，多出来的在框里面自己滑
+    scrolling: maxH && hgt > maxH ? "yes" : "no",
+    style: { display: "block", width: "100%", height: (maxH ? Math.min(hgt, maxH) : hgt) + "px", border: "none",
       background: "transparent", borderRadius: 10, colorScheme: "light" }
   });
 }
@@ -19557,7 +19559,7 @@ function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar
   const outer = stateTplOuterCss(tpl.html);
   return h("div", { "data-wk": "statetplcard", style: { padding: onAct ? 0 : "8px 10px 12px" } },
     outer ? h("style", { "data-wk": "statetplouter" }, outer) : null,
-    h(HtmlCard, { html: stateTplFill(String(tpl.html).replace(STATE_TPL_OUTER_RE, ""), vars, data), onAct }));
+    h(HtmlCard, { html: stateTplFill(String(tpl.html).replace(STATE_TPL_OUTER_RE, ""), vars, data), onAct, maxH: onAct && typeof window !== "undefined" ? Math.round((window.innerHeight || 700) * 0.74) : 0 }));
 }
 // 我存的心声卡（她 2026-12-14「html 能不能也搞成存成我的一套，和 css 一样方便来回切换和套用别的角色上」）：
 //   存在 x_stateTpls（大仓库），一张 = { id, name, tpl:{html,fields}, at }；单聊、群里的心声卡设置都看得到同一架
