@@ -26,7 +26,7 @@
   // 每一类一个色：列表里那枚小印章、详情顶上那条色带都用它（不靠颜色认类别，印章上还写着字）
   const KINDS = [
     { key: "theme", zh: "主题", seal: "主", color: "#a8794a", hint: "整套主题包：配色、页面 CSS、字体、气泡" },
-    { key: "look", zh: "聊天美化", seal: "美", color: "#c0717f", hint: "聊天设置里「整套美化」导出的那一套，或「聊天气泡」导出的气泡包" },
+    { key: "look", zh: "聊天美化", seal: "美", color: "#c0717f", hint: "聊天设置里「整套美化」导出的那一套，「聊天气泡」导出的气泡包，或心声卡的 .html" },
     { key: "css", zh: "CSS", seal: "C", color: "#5f86a3", hint: "一段 CSS：导进来时选放给全 App，还是只给某一个聊天" },
     { key: "lore", zh: "世界书", seal: "书", color: "#71834f", hint: "一组世界书词条" },
     { key: "style", zh: "文风", seal: "文", color: "#8f72a8", hint: "一条文风：导进去落在文风台，当一条预设用" },
@@ -160,7 +160,7 @@
   //   返回 { payload, title, note }，note 是给她看的一句「读到了什么」。
   const ACCEPT = {
     theme: ".json,application/json",
-    look: ".json,application/json",
+    look: ".json,.html,.htm,.txt,application/json,text/html,text/plain",
     css: ".css,.txt,.docx,text/css,text/plain",
     lore: ".json,.txt,.md,.docx,application/json,text/plain",
     style: ".txt,.md,.docx,.json,text/plain",
@@ -187,6 +187,12 @@
       return { payload: t, title: base, note: "主题包" };
     }
     if (kind === "look") {
+      // 心声卡的 html（她 2026-12-14「跟美化放一起，存的是 html 就换上聊天」）：包成一套只有心声卡的美化再传，后台照常收
+      if (!d && /<[a-z!]/i.test(t)) {
+        const tpl = typeof cleanStateTpl === "function" ? cleanStateTpl({ html: t, fields: (typeof stateTplHtmlFields === "function" && stateTplHtmlFields(t)) || [] }) : null;
+        if (!tpl) throw new Error("这份 html 读不出心声卡");
+        return { payload: JSON.stringify({ kind: "chat-look", v: 1, look: { stateTpl: tpl }, assets: {} }), title: base, note: "心声卡" };
+      }
       if (!d || !(d.kind === "chat-look" || (/-theme$/.test(String(d.kind || "")) && d.bubbleSkin))) throw new Error("这不是聊天美化：要聊天设置里「整套美化」导出的，或「聊天气泡」那一栏导出的 json");
       return { payload: t, title: base, note: d.kind === "chat-look" ? "整套聊天美化" : "气泡包" };
     }
@@ -292,12 +298,15 @@
   }
   // 整套聊天美化放给一个聊天：跟聊天设置里「导入一套」同一份拆包（importChatLook），整套换上。
   //   群里用不上皮肤／气泡／字那三样，跳过（跟群设置里导入的规矩一样）。
-  const GROUP_LOOK_KEYS = ["chatBg", "layout", "customCSS"];
+  const GROUP_LOOK_KEYS = ["chatBg", "layout", "customCSS", "stateTpl"];
   async function lookInto(where, id, text, props) {
     const look = await importChatLook(text);
     const patch = {};
     Object.keys(look).forEach(k => { if (where !== "group" || GROUP_LOOK_KEYS.indexOf(k) >= 0) patch[k] = look[k]; });
-    if (!Object.keys(patch).length) throw new Error("这套美化里没有群里用得上的东西（群里只吃背景、排版、CSS）");
+    // 群里的心声卡只用 HTML，不带自己加的栏（跟群设置里那一格一样）
+    if (where === "group" && patch.stateTpl) patch.stateTpl = cleanStateTpl({ html: (patch.stateTpl || {}).html || "", fields: [] });
+    if (where === "group" && !patch.stateTpl) delete patch.stateTpl;
+    if (!Object.keys(patch).length) throw new Error("这套美化里没有群里用得上的东西（群里只吃背景、排版、CSS、心声卡）");
     props.onPatchLook(where, id, patch);
   }
 
@@ -714,7 +723,7 @@
           else if (it.kind === "style") preview = d.prompt;
           else if (it.kind === "persona") preview = (d.tagline ? d.tagline + "\n\n" : "") + (d.persona || d.description || "") + ((d.lore || []).length ? "\n\n自带世界书 " + d.lore.length + " 条：" + d.lore.map(e => e.title || "未命名").join("、") : "");
           else if (it.kind === "preset") preview = (d.presets || []).map(p => p.name + "：" + (p.mods || []).length + " 个模块" + (p.free ? "，另有一段手写" : "")).join("\n") + ((d.modules || []).length ? "\n\n自带模块：" + d.modules.map(m => m.name).join("、") : "");
-          else if (isChatLook) preview = "一整套聊天美化，里面有：" + Object.keys(d.look || {}).map(k => ({ skin: "皮肤", bubble: "气泡", font: "字体", chatBg: "背景", layout: "排版", customCSS: "CSS" })[k] || k).join("、") + "。\n导进来时选放给哪个人的聊天窗或哪个群。";
+          else if (isChatLook) preview = "一整套聊天美化，里面有：" + Object.keys(d.look || {}).map(k => ({ skin: "皮肤", bubble: "气泡", font: "字体", chatBg: "背景", layout: "排版", customCSS: "CSS", stateTpl: "心声卡" })[k] || k).join("、") + "。\n导进来时选放给哪个人的聊天窗或哪个群。";
           else preview = "这是一份" + KZH[it.kind] + "包，导进来会先在主题工作台里预览，挑好要哪几样再换上。";
         }
       } catch (e) { preview = ""; }
@@ -1452,7 +1461,7 @@
       onChange: e => set(e.target.value), className: "w-full outline-none", style: inputStyle });
     const k = KIND[kind];
     const where = kind === "theme" ? "「设置 → 主题工作台」点「导出」存的 json（自己传的字体那一样别勾）"
-      : kind === "look" ? "聊天设置里「整套美化」导出的 json，或「设置 → 聊天气泡」导出的 json（头像框、挂件、背景图都能带）"
+      : kind === "look" ? "聊天设置里「整套美化」导出的 json，「设置 → 聊天气泡」导出的 json（头像框、挂件、背景图都能带），或心声卡的 .html（导进来就换上那个人的心声卡）"
       : kind === "css" ? ".css、.txt，或者老师给的 Word（.docx）；Word 改坏的引号和破折号会自动改回来"
       : kind === "lore" ? "世界书 json，或者 txt／docx（每份当一条词条）；能一次选好几份"
       : kind === "style" ? "一份 txt／docx／md，整份就是这条文风"
