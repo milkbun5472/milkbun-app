@@ -6242,7 +6242,7 @@ function PhoneCarry({
     const host = window.PhoneCustomHost, toast0 = m => window.__toast && window.__toast(m);
     if (custom === "store") return watchSkin(h(PC.StorePage, { char: pcChar, host, toast: toast0, onBack: () => setCustom(null), onOpen: x => setCustom(x.id) }));
     const ca = customApps.find(x => x.id === custom);
-    if (ca) return watchSkin(h(PC.AppPage, { key: ca.id, char: pcChar, app: ca, host, toast: toast0, onBack: () => setCustom(null) }));
+    if (ca) return watchSkin(h(PC.AppPage, { key: ca.id, char: pcChar, app: ca, onPeek: onPeek ? p => onPeek(char, p) : null, host, toast: toast0, onBack: () => setCustom(null) }));
   }
   if (open) return watchSkin(h(PhoneApp, {
     appKey: open,

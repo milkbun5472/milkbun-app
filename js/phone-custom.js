@@ -48,7 +48,7 @@
       + "\n照" + who + "这个人（他的人设、身份、生活、跟她的关系），把这个 app 做出来：交一整份能直接运行的 HTML。"
       + "\n【样子】这个 app 有自己的气质，界面照它是什么东西来设计：配色、字体、排版、装饰都可以有个性，不用像系统自带的 app；手机竖屏 390 宽左右，不写死像素宽度，不出现横向滚动。顶上要让开状态栏：最外层顶部留 padding: calc(env(safe-area-inset-top) + 12px)；左上角留出 56×44 的空位（外面会放一颗返回键浮在那里）。"
       + "\n【内容和界面分开】页面里除了标签名、按钮名、栏目标题这类固定的字，其余看得见的内容一律从数据里读出来画：简介、名字、数字、统计、列表里的每一条、详情页里的字都算内容，一个字都不直接写在 HTML 或脚本里（以后刷新只换数据，写死在页面里的永远不会变）。定义 window.render = function(data){…}，每次被调用就照 data 把整页画出来（可以反复调用）。内容另外写在一段 <script type=\"application/json\" id=\"appdata\">…</script> 里：这是" + who + "手机里这个 app 现在真有的东西，用他的口气和生活写，结构由你定，键名起得稳定，以后刷新内容会照同一套键名重写。"
-      + "\n【能点进去、有好几层】这是一个真能用的 app，不是一张海报：每个标签页都有自己的内容，点得开；列表里的每一条点开都有详情页（更多信息、他的备注、相关的东西），详情页左上有返回回到原来那一层；按钮按了要有结果（切过去、展开、筛选、打勾这类在界面里就能完成的）。所以 appdata 里每一条都要写够详情页要用的那些字段，每个标签页的内容都要有。小游戏这类本地交互也可以有；需要记住的东西（玩到第几关、勾了哪几项）调用 window.APP.save(对象) 存下来，下次 render 时在 data.__state 里读回来。"
+      + "\n【能点进去、有好几层】这是一个真能用的 app，不是一张海报：每个标签页都有自己的内容，点得开；列表里的每一条点开都有详情页（更多信息、他的备注、相关的东西），详情页左上有返回回到原来那一层；按钮按了要有结果（切过去、展开、筛选、打勾这类在界面里就能完成的）。所以 appdata 里每一条都要写够详情页要用的那些字段，每个标签页的内容都要有。小游戏这类本地交互也可以有；需要记住的东西（玩到第几关、勾了哪几项）调用 window.APP.save(对象) 存下来，下次 render 时在 data.__state 里读回来。每个详情页里放一颗「发给他」，点了调用 window.APP.forward(这一条的标题, 这一条的正文)，把她翻到的这一条发给他看（data.__canForward 为 false 时不放这颗）。"
       + "\n" + (g.GenFrame && g.GenFrame.uiRules ? g.GenFrame.uiRules("APP") : "")
       + "\n【图标】另外画一个桌面图标，放在 <script type=\"image/svg+xml\" id=\"appicon\">…</script> 里：一个 viewBox=\"0 0 24 24\" 的 svg，只用线条（fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" 圆头圆角），不写颜色、不写字，一眼看得出这个 app 是做什么的。"
       + "\n【限制】不引用任何外部文件、字体、图片链接、CDN；图形用 CSS 或 SVG 画，不用 emoji。全部写在这一个 HTML 里。界面和内容的字用哪种语言，照最后那段语言要求。"
@@ -67,12 +67,12 @@
   const blankOf = v => typeof v === "string" ? "" : Array.isArray(v) ? [] : v && typeof v === "object" ? Object.keys(v).reduce((o, k) => (o[k] = blankOf(v[k]), o), {}) : v;
   // 写死的判法：内容清空以后还剩一大半看得见的字，而且不是只剩几个标签名那么点
   const looksBaked = (blank, full) => blank > 0 && full > 0 && blank >= 60 && blank / full > 0.45;
-  function Frame({ html, data, state, onSave, onFail, onOk, onBaked, title }) {
+  function Frame({ html, data, state, onSave, onFail, onOk, onBaked, onForward, title }) {
     const ref = React.useRef(null), ready = React.useRef(false), ok = React.useRef(false);
     const cur = React.useRef(null); cur.current = { data, state }; const seen = React.useRef([]);
-    const saveRef = React.useRef(onSave), failRef = React.useRef(onFail), okRef = React.useRef(onOk), bakedRef = React.useRef(onBaked), probeRef = React.useRef({}); saveRef.current = onSave; failRef.current = onFail; okRef.current = onOk; bakedRef.current = onBaked;
+    const saveRef = React.useRef(onSave), failRef = React.useRef(onFail), okRef = React.useRef(onOk), bakedRef = React.useRef(onBaked), probeRef = React.useRef({}); saveRef.current = onSave; failRef.current = onFail; okRef.current = onOk; bakedRef.current = onBaked; const fwdRef = React.useRef(onForward); fwdRef.current = onForward;
     const push = () => { const f = ref.current; if (!f || !f.contentWindow || !ready.current) return; const c = cur.current;
-      try { f.contentWindow.postMessage({ __simData: 1, data: Object.assign({}, (c.data && typeof c.data === "object" && !Array.isArray(c.data)) ? c.data : { items: c.data }, { __state: c.state || null }) }, "*"); } catch (e) {} };
+      try { f.contentWindow.postMessage({ __simData: 1, data: Object.assign({}, (c.data && typeof c.data === "object" && !Array.isArray(c.data)) ? c.data : { items: c.data }, { __state: c.state || null, __canForward: !!fwdRef.current }) }, "*"); } catch (e) {} };
     React.useEffect(() => {
       const on = e => { const f = ref.current; if (!f || e.source !== f.contentWindow) return; const d = e.data || {}; if (!d.__sim) return;
         if (d.type === "ready") { ready.current = true; push(); }
@@ -84,14 +84,15 @@
         // 「Script error.」是小窗里跨源脚本报的空话（她 2026-12-15 截图：页面明明画出来了，底下还挂着这句），不带任何信息，不当出错；
         //   画出来之前报的错先记着，等它真画出来了就收回去——只有十几秒都没画出来才算这一版坏了
         else if (d.type === "error") { const m = S((d.args || [])[0] || "界面出错了"); if (/^script error\.?$/i.test(m.trim())) return; if (!ok.current && failRef.current) failRef.current(m); else if (ok.current && seen.current.indexOf(m) < 0) { seen.current.push(m); g.__toast && g.__toast("这个界面这里出错了：" + m.slice(0, 60) + "（不满意可以去应用商店重做界面）"); } }
-        else if (d.type === "act" && (d.args || [])[0] === "save" && saveRef.current) saveRef.current((d.args || [])[1]); };
+        else if (d.type === "act" && (d.args || [])[0] === "save" && saveRef.current) saveRef.current((d.args || [])[1]);
+        else if (d.type === "act" && (d.args || [])[0] === "forward" && fwdRef.current) fwdRef.current(S((d.args || [])[1]), S((d.args || [])[2])); };
       g.addEventListener("message", on);
       const tm = setTimeout(() => { if (!ok.current && failRef.current) failRef.current("界面十几秒没画出来"); }, 15000);
       return () => { g.removeEventListener("message", on); clearTimeout(tm); };
     }, [html]);
     React.useEffect(() => { push(); }, [data]);
     const GF = g.GenFrame;
-    return React.createElement("iframe", { ref, "data-wk": "phonecustomframe", title: title || "app", sandbox: "allow-scripts", srcDoc: GF.withSafe(GF.withBridge(S(html), "APP", ["save"])),
+    return React.createElement("iframe", { ref, "data-wk": "phonecustomframe", title: title || "app", sandbox: "allow-scripts", srcDoc: GF.withSafe(GF.withBridge(S(html), "APP", ["save", "forward"])),
       style: { position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", background: "#fff" } });
   }
 
@@ -110,7 +111,9 @@
     h("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M15 18l-6-6 6-6" })));
 
   // 一个已经留下的 app：整屏是它的界面；左上返回，右上刷新内容
-  function AppPage({ char, app, onBack, host, toast }) {
+  // 转给他（她 2026-12-15「这里面的能不能加转发给他」）：走查手机现成那条 onPeek——跟邮件、账本里「发给他看」同一条路，
+  //   落进你们的聊天、他知道你翻了他手机。小房间那部没有这条（房间里不碰主线）
+  function AppPage({ char, app, onBack, host, toast, onPeek }) {
     const [a, setA] = React.useState(app), [busy, setBusy] = React.useState(false), [err, setErr] = React.useState("");
     const refresh = async () => {
       if (busy || !host) return; setBusy(true); setErr("");
@@ -120,8 +123,14 @@
       } catch (e) { setErr(S(e && e.message || e)); } finally { setBusy(false); }
     };
     return h("div", { "data-wk": "phonecustomapp", style: { position: "fixed", inset: 0, zIndex: 40, background: "#fff" } },
-      h(Frame, { html: a.ui, data: a.data, state: a.state, title: a.name, onSave: st => { const l = patchApp(char.id, a.id, () => ({ state: st })); setA(l.find(x => x.id === a.id) || a); }, onFail: m => setErr("界面出错了：" + m), onOk: () => setErr("") }),
+      h(Frame, { html: a.ui, data: a.data, state: a.state, title: a.name,
+        onForward: onPeek ? (tt, tx) => { if (!S(tt).trim() && !S(tx).trim()) return; onPeek({ tier: "quiet", label: a.name, what: a.name, title: S(tt).slice(0, 200), text: S(tx).slice(0, 3000) }); toast && toast("发给他了"); } : null, onSave: st => { const l = patchApp(char.id, a.id, () => ({ state: st })); setA(l.find(x => x.id === a.id) || a); }, onFail: m => setErr("界面出错了：" + m), onOk: () => setErr("") }),
       floatBack(onBack),
+      // 整个 app 发给他：界面里没做「发给他」的（早先生成的那几版）也能转；摘这一份内容里的字，最多三千字
+      onPeek ? h("button", { "data-wk": "phonecustomfwd", className: "active:opacity-70", onClick: () => { const bits = []; const walk = v => { if (bits.join("").length > 2800 || v == null) return; if (typeof v === "string") { const t = v.replace(/\s+/g, " ").trim(); if (t) bits.push(t); } else if (Array.isArray(v)) v.forEach(walk); else if (typeof v === "object") Object.keys(v).forEach(k => k.indexOf("__") === 0 ? null : walk(v[k])); };
+          walk(a.data); if (!bits.length) return toast && toast("里面还没有内容");
+          onPeek({ tier: "quiet", label: a.name, what: a.name, title: a.name, text: bits.join("｜").slice(0, 3000) }); toast && toast("发给他了"); },
+        style: btn({ position: "absolute", zIndex: 5, right: 100, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 12px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, "发给他") : null,
       h("button", { "data-wk": "phonecustomrefresh", onClick: refresh, disabled: busy, className: "active:opacity-70",
         style: btn({ position: "absolute", zIndex: 5, right: 8, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 14px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, busy ? "在写…" : "刷新内容"),
       err ? h("div", { style: { position: "absolute", zIndex: 5, left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom) * 0.4 + 12px)", padding: "10px 12px", borderRadius: 12, background: "rgba(180,60,50,.92)", color: "#fff", fontSize: fs(12), lineHeight: 1.5 } }, err) : null);
