@@ -22577,6 +22577,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     + "\n" + (typeof SCHED_NOW_SPEC === "string" ? SCHED_NOW_SPEC : "") + "（被拉黑以后，原来跟她在一块儿的那些安排多半已经不成立了）";
   const BLOCK_STATE_SHAPE = ",\"thought\":\"没说出口的心声，长短随念头\",\"mood\":{\"label\":\"心情词\"},\"action\":\"此刻在做什么\",\"schedNow\":null";
   // 心声卡自己加的栏，拉黑那几轮也照填（她 2026-12-15「拉黑时的回复好像不会填 html」）：跟平时聊天同一份 stateExtraSpec；只在主聊天，侧房不动主线状态卡
+  // 拉黑期间也能发语音、表情包（她 2026-12-15「拉黑是不是发不了文件之类的」→「加」）：跟平时一样想发才发，发了照样挂红感叹号
+  const blockMediaSpec = charId => {
+    const em = typeof emotesForChar === "function" ? emotesForChar(charId) : [];
+    return "\nvoice＝想发语音就把要说的话写进这个数组，一条一段，跟平时发语音一样；不想发就留空数组。"
+      + (em.length ? "\nemote＝想甩一张表情包就写关键词（从你能用的表情包里挑：" + em.slice(0, 40).map(e => e.keyword).filter(Boolean).join("、") + "），不想就 null。" : "\nemote 填 null。");
+  };
   const blockStateSpec = (charId, chatKey) => BLOCK_STATE_SPEC + (String(chatKey) === String(charId) && typeof stateExtraSpec === "function" && typeof stateTplFor === "function"
     ? (x => x ? "\n" + x : "")(stateExtraSpec(stateTplFor(settingsFor(charId)))) : "");
   const applyBlockTurnState = (charId, chatKey, d) => {
@@ -22646,6 +22652,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (charId && String(chatKey) === String(charId)) {
       setTimeout(() => { try { maybeAutoExtract(charId); } catch (e) {} }, delay + says.length * 650 + 1200);
     }
+  };
+  // 拉黑那几轮的语音和表情包：接在文字后面一条条落，跟文字一样挂 blocked（她那边算没送到）
+  const queueBlockMedia = (chatKey, charId, d, delay, blocked) => {
+    const base = { read: false, ...(blocked ? { blocked: true } : {}) };
+    const out = [];
+    (Array.isArray(d && d.voice) ? d.voice : []).forEach(v => {
+      const vt = String((v && typeof v === "object" ? (v.t || v.text) : v) || "").trim();
+      if (vt) out.push({ role: "assistant", kind: "voice", content: vt, ...(v && v.emo ? { emo: v.emo } : {}), dur: Math.max(1, Math.min(60, Math.round(vt.replace(/\s/g, "").length / 3))), ...base });
+    });
+    const kw = d && d.emote && String(d.emote).toLowerCase() !== "null" ? String(d.emote).trim() : "";
+    if (kw) { const em = typeof emotesForChar === "function" ? emotesForChar(charId) : [], m = em.length ? emoteMatch(em, kw) : null;
+      if (m) out.push({ role: "assistant", kind: "emote", url: m.url, keyword: m.keyword, content: "[表情] " + m.keyword, ...base }); }
+    out.forEach((m, i) => setTimeout(() => pChat(chatKey, p => [...p, { ...m, ts: Date.now() }]), delay + i * 650));
   };
   // 我拉黑 TA 后按「回复」：TA 依人设/心情 碎碎念 / 生气 / 发解除申请
   const blockedReaction = async (charId, chatKey = charId, rerollAvoid, opts) => {
@@ -22720,7 +22739,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ? "\n\n【场景】你之前被用户拉黑了，你发了解除申请，她刚刚同意、把你放出来了——从这一刻起你说的话她都收得到。按你这个人和刚才闹的那件事，说你这会儿真会说的话；也可以什么都不说（say 给空数组）。mode 填 mutter。"
         : "\n\n【场景】用户把你拉黑了——你发的消息 Ta 暂时收不到，而你知道自己被拉黑了。" + progress + herLine + _blkAxes
           // 她按了「回复」就是想看你说点什么（她 2026-11-30「不能强制它说话吗」）：不想多说，也是说出口的那一句（「算了」「……」都算）
-          + "\n这一轮 say 里至少有一句你发出去的话，长短、说什么随你；不想多说，说出口的就是那一句「不想说」本身。") + onlineRerollHint(rerollAvoid) + "\n完全代入「" + char.name + "」，按人设、此刻心情、对用户的好感说话。说完之后给这一轮归个档填进 mode：mutter=你只是自己在说话；angry=你是冲着她发火；appeal=你决定低头，想和好（填了它会真的给她发出一张『解除拉黑申请』，所以只有真想和好才填）。\n【输出】只输出 JSON：{\"mode\":\"mutter|angry|appeal\",\"say\":[\"气泡1\",\"气泡2\"],\"reason\":\"appeal 时的申请理由，否则 null\"" + BLOCK_STATE_SHAPE + "}" + blockStateSpec(charId, chatKey), [{ role: "user", content: freed ? "（她解除了拉黑）" : "（你被拉黑了）" }], { logFrom: "拉黑反应" });
+          + "\n这一轮 say 里至少有一句你发出去的话，长短、说什么随你；不想多说，说出口的就是那一句「不想说」本身。") + onlineRerollHint(rerollAvoid) + "\n完全代入「" + char.name + "」，按人设、此刻心情、对用户的好感说话。说完之后给这一轮归个档填进 mode：mutter=你只是自己在说话；angry=你是冲着她发火；appeal=你决定低头，想和好（填了它会真的给她发出一张『解除拉黑申请』，所以只有真想和好才填）。\n【输出】只输出 JSON：{\"mode\":\"mutter|angry|appeal\",\"say\":[\"气泡1\",\"气泡2\"],\"voice\":[],\"emote\":null,\"reason\":\"appeal 时的申请理由，否则 null\"" + BLOCK_STATE_SHAPE + "}" + blockStateSpec(charId, chatKey) + blockMediaSpec(charId), [{ role: "user", content: freed ? "（她解除了拉黑）" : "（你被拉黑了）" }], { logFrom: "拉黑反应" });
       const d = extractJSON(raw) || {};
       // 没按格式交（她 2026-11-30「拉黑后他发不了消息」）：原来 say 那一格没有就当一句没说——不显示、不报错。
       //   认几个常见的别名；还是没有、而模型实打实写了一段话，就把那段话拆成气泡照发；真一个字都没有才说
@@ -22729,9 +22748,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (!says.length && !extractJSON(raw)) { const plain = String(raw || "").replace(/```[a-z]*|```/gi, "").trim(); if (plain) says = plain.split(/\n+/).map(x => x.trim()).filter(Boolean); }
       // 这一轮没开口：提示里本来就允许「决定不说了」——那也说一声，别让她看着「输入中」几秒就没了、以为坏了（她 2026-11-30）。
       //   只递了解除申请（appeal）的照常往下走、不提示；连格式都没交回来的才收工
-      if (!says.length && d.mode !== "appeal") toast((char.remark || char.name) + (d.mode ? " 这一轮没开口，就那么看着手机" : " 这一轮没说出话来，再点一次"));
-      if (!says.length && !d.mode) return;
+      const _hasMedia = (Array.isArray(d.voice) && d.voice.some(v => String((v && (v.t || v.text)) || v || "").trim())) || (d.emote && String(d.emote).toLowerCase() !== "null");
+      if (!says.length && !_hasMedia && d.mode !== "appeal") toast((char.remark || char.name) + (d.mode ? " 这一轮没开口，就那么看着手机" : " 这一轮没说出话来，再点一次"));
+      if (!says.length && !d.mode && !_hasMedia) return;
       queueUnblockSpeech(chatKey, says.filter(x => typeof x === "string" && x.trim()), 250, charId, !freed);
+      queueBlockMedia(chatKey, charId, d, 250 + says.length * 650, !freed);
       applyBlockTurnState(charId, chatKey, d);
       // 日程也跟着场景走（她 2026-10-03：拉黑了他还站在门口淋雨，顶上 NOW 却写着「搂在身上摩挲她手臂」）——
       //   跟聊天、线下同一个口子 applySchedChange

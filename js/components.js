@@ -12850,6 +12850,16 @@ function ChatThread({
   // 双击头像拍一拍（她 2026-10-02）。单击原来的动作（看心声）往后让 260ms，等第二下
   const avTapRef = useRef({ t: 0, timer: null });
   // 消息行左右TA那颗头像：气泡、表情包、卡片、正在输入共用这一份（挪到这一层，正在输入那行也够得着）
+  // 拉黑那颗红感叹号：文字气泡、语音、表情包都挂同一颗（她 2026-12-15：拉黑期间他也能发语音、表情了，这几种原来没有）
+  const blockDot = (m, isU) => h(isU && bk.theyBlocked ? "button" : "div", {
+      onClick: (isU && bk.theyBlocked) ? () => setUnblockDraft(String(m.content || "")) : undefined,
+      title: (isU && bk.theyBlocked) ? "点这里写一句话，求 TA 解除拉黑" : "拉黑中",
+      "data-wk": "blockdot",
+      "data-me": isU ? "1" : "0",
+      className: "shrink-0 self-center active:opacity-60",
+      // 微信那颗红（她 2026-10-01）。原来是 t.accent——换个蓝主题，感叹号就成了蓝的，认不出是「发不出去」。
+      style: { order: isU ? -1 : 1, width: 18, height: 18, borderRadius: 999, background: "#FA5151", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", cursor: (isU && bk.theyBlocked) ? "pointer" : "default" }
+    }, "!");
   const charAvEl = () => h("button", { onClick: avTap(onOpenState), className: "shrink-0 active:opacity-70", title: "查看 " + cName + " 的心声", "data-wk": "avatar" }, h(Avatar, { character: character, size: 40, radius: 10 }));
   // 双击自己的头像＝拍拍自己（她 2026-11-04）：跟拍TA同一种 pat 消息，只是拍的是自己
   const meTapRef = useRef(0);
@@ -13352,7 +13362,7 @@ function ChatThread({
     // 沉默权：TA 看了没回——一行居中灰斜体，已读不回本身就是态度
     if (m.kind === "silence") return h("div", { key: i, className: "text-center my-2" }, h("span", { "data-wk": "note", "data-part": "silence", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog, opacity: 0.8, ...plate() } }, cName + " 看了你的消息，没有回"));
     if (m.kind === "emote") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
-      m.role !== "user" && charAvEl(),
+      m.role !== "user" && charAvEl(), m.blocked && blockDot(m, m.role === "user"),
       h("div", {
         onTouchStart: selMode ? undefined : () => startPress(i),
         onTouchEnd: endPress,
@@ -13385,7 +13395,7 @@ function ChatThread({
       h(PhonePeekCard, { m: m, isU: m.role === "user", character: character }),
       m.role === "user" && meAvEl());
     if (m.kind === "voice") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
-      m.role !== "user" && charAvEl(),
+      m.role !== "user" && charAvEl(), m.blocked && blockDot(m, m.role === "user"),
       h("div", {
         onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress,
         onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
@@ -13622,15 +13632,7 @@ function ChatThread({
       }
     }, m.dir === "toChar" ? "转账" : "转账给你"))) : (isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && typeof hanLangHintOf === "function" ? hanLangHintOf(character) : "") }))), msgStickOut(m, isU), msgFoot(i, m, !selMode && !m.kind && last && subLine(m))),
     // 她自己那颗也包一层挂点壳：头像框/挂件要叠在壳上（头像本身裁成圆角，叠在里面会被裁掉）——跟 TA 那颗外面的按钮同一个位置
-    isU && dsp.myAvatar && h("span", { onClick: meTap, "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 40, radius: 10 })), m.blocked && h(isU && bk.theyBlocked ? "button" : "div", {
-      onClick: (isU && bk.theyBlocked) ? () => setUnblockDraft(String(m.content || "")) : undefined,
-      title: (isU && bk.theyBlocked) ? "点这里写一句话，求 TA 解除拉黑" : "拉黑中",
-      "data-wk": "blockdot",
-      "data-me": isU ? "1" : "0",
-      className: "shrink-0 self-center active:opacity-60",
-      // 微信那颗红（她 2026-10-01）。原来是 t.accent——换个蓝主题，感叹号就成了蓝的，认不出是「发不出去」。
-      style: { order: isU ? -1 : 1, width: 18, height: 18, borderRadius: 999, background: "#FA5151", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", cursor: (isU && bk.theyBlocked) ? "pointer" : "default" }
-    }, "!")));
+    isU && dsp.myAvatar && h("span", { onClick: meTap, "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 40, radius: 10 })), m.blocked && blockDot(m, isU)));
   })(_row))),
   // 重 Roll 留下的几版：贴着 TA 最后那条气泡底下，左右翻
   !sending && !selMode && rerollNav && onRerollFlip ? h(RerollNav, { nav: rerollNav, onFlip: onRerollFlip }) : null, (sending || fakeTyping) && h("div", {

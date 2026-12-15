@@ -12,3 +12,14 @@ test("拉黑那两条链也要填心声/心情/动作，并写回状态卡", () 
   assert.ok(fn.includes("TVG.turnPatch") && fn.includes("setMoodFor") && fn.includes("setStateFor"));
   assert.ok(fn.includes("st.extra = pickStateExtra(_tp, d.extra);"), "拉黑那几轮没把心声卡的栏写回去");
 });
+
+test("拉黑那几轮也能发语音、表情包，挂同一颗红感叹号（她 2026-12-15）", () => {
+  assert.match(app, /\\"voice\\":\[\],\\"emote\\":null,/);
+  assert.match(app, /\+ blockStateSpec\(charId, chatKey\) \+ blockMediaSpec\(charId\)/);
+  assert.match(app, /queueBlockMedia\(chatKey, charId, d, 250 \+ says\.length \* 650, !freed\)/);
+  const q = app.slice(app.indexOf("const queueBlockMedia"), app.indexOf("// 我拉黑 TA 后按「回复」"));
+  assert.ok(q.includes('kind: "voice"') && q.includes('kind: "emote"') && q.includes("blocked: true"));
+  const comp = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
+  assert.ok((comp.match(/m\.role !== "user" && charAvEl\(\), m\.blocked && blockDot\(m, m\.role === "user"\),/g) || []).length >= 2, "语音、表情包那两种没挂红感叹号");
+  assert.match(comp, /m\.blocked && blockDot\(m, isU\)/);
+});

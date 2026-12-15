@@ -8,8 +8,10 @@ test("charLinesToMsgs：认得出发成表情，包里没有的不发，字照�
   const slot = eng.slice(eng.indexOf("function emoteSlotOf"), eng.indexOf("\n}\n", eng.indexOf("function emoteSlotOf")) + 3);
   const em = [{ id: "e1", keyword: "老公在哄宝宝", url: "u1" }];
   const norm = s => String(s || "").replace(/[\s\[\]【】]/g, "");
-  const fn = new Function("emotesForChar", "emoteNorm", "emoteMatch", (eng.match(/const EMOTE_SLOT[^\n]*\n/) || [""])[0] + es + slot + body.replace(/^\s*const charLinesToMsgs = /, "return "))(
-    () => em, norm, (list, kw) => list.find(e => norm(e.keyword) === norm(kw)) || null);
+  const fn = new Function("emotesForChar", "emoteNorm", "emoteMatch", "charBiLines", (eng.match(/const EMOTE_SLOT[^\n]*\n/) || [""])[0] + es + slot + body.replace(/^\s*const charLinesToMsgs = /, "return "))(
+    () => em, norm, (list, kw) => list.find(e => norm(e.keyword) === norm(kw)) || null,
+    // 双语那一层（charBiLines）照写入方的形状桩：没开双语就是原句原样
+    (id, lines) => lines.map(w => ({ w })));
   const out = fn("c1", ["头还晕不晕？", "[表情] 老公在哄宝宝", "[表情] 不存在的表情", "把我加回来好不好"], { blocked: true });
   assert.equal(out.length, 3);
   assert.equal(out[1].kind, "emote"); assert.equal(out[1].url, "u1"); assert.equal(out[1].blocked, true);
