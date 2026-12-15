@@ -19925,6 +19925,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const stampErrText = e => String((e && e.message) || e || "").trim().slice(0, 600);
   // 写卡：同一个人的 R、SR 每十张并成一次调用（跟一个十连一样大），SSR 一张一次；最多同时跑两次，其余排队
   //   （她 2026-10-26：开幕一口气抽了一百多张，全并成一次、全一起发，大半没写出来）
+  // 查手机 · 应用商店的两次调用（她 2026-12-15）：界面是一整页 HTML，不走 JSON，跟模拟器的专属界面一样直接 callAI；
+  //   内容是一份 JSON，走 runProbe 带上他这个人的全部上下文。phone-custom.js 那头只认这两样
+  window.PhoneCustomHost = {
+    ui: (char, instruction) => {
+      const api = offlineApiFor(char.id) || apiFor(char.id);
+      if (!api) return Promise.reject(new Error("他没配线路"));
+      const lt = String(memories[char.id] || "").trim();
+      const who = "【" + (char.remark || char.name) + "】\n" + String(char.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt.slice(0, 3000) : "");
+      return callAI(api, "你是一个手机 app 的前端设计师，照要求交出一整份能直接运行的 HTML。", [{ role: "user", content: who + "\n\n" + instruction }], { ...LONG_WRITE, logLabel: "查手机·应用商店·界面", tag: "phone" });
+    },
+    data: (char, instruction, cur) => runProbe(apiFor(char.id), ctxFor(char), { tag: "phone", logLabel: "查手机·应用商店·内容",
+      instruction: instruction + "\n【现在的内容】\n" + JSON.stringify(cur == null ? {} : cur).slice(0, 12000), schemaHint: "跟【现在的内容】同一套键名的 JSON" })
+  };
   const stampWrite = async cards => {
     // 同一个人的几批一批接一批写（后一批看得见前一批起了什么名、写了什么事，不会一口气全撞到同一个点子上；
     //   她 2026-10-26：生日池一堆「霜降」），不同的人之间最多三个一起写

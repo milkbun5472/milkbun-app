@@ -1,0 +1,32 @@
+// ============================================================
+// 生成界面的小窗（公共的一份）：模型写的整页 HTML 放进隔离的 iframe 跑。
+//   模拟器、查手机的自定义 app 都走这一份（施工规则/one-public-mechanism.md）——
+//   黑屏、无限 render、键盘一弹就重画、安全区这些坑修在这儿，两边一起好。
+//   页面里只认 window.<ns>.data 和 window.render(data)；动作名单由调用方给。
+// ============================================================
+(function (g) {
+  const TPL = "<script>(function(){var P=function(t,a){parent.postMessage({__sim:1,type:t,args:a||[]},'*')};var ok=false;var CSS=document.createElement('style');CSS.textContent='html,body{max-width:100%!important;overflow-x:hidden!important}*,*::before,*::after{box-sizing:border-box}img,svg,canvas,video{max-width:100%}';(document.head||document.documentElement).appendChild(CSS);var fixWide=function(){try{var vw=document.documentElement.clientWidth;if(document.documentElement.scrollWidth<=vw+2&&document.body.scrollWidth<=vw+2)return;var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];var r=e.getBoundingClientRect();if(r.right<=vw+2&&r.width<=vw+2)continue;var p=e.parentElement,inRow=false;while(p&&p!==document.body){var o=getComputedStyle(p).overflowX;if(o==='auto'||o==='scroll'){inRow=true;break}p=p.parentElement}if(inRow)continue;e.style.maxWidth='100%';e.style.minWidth='0';if(r.width>vw+2){e.style.width='auto'}e.style.overflowWrap='anywhere'}}catch(x){}};var fixTall=function(){try{var vh=window.innerHeight;var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];var cs=getComputedStyle(e);if(cs.webkitLineClamp&&cs.webkitLineClamp!=='none'){e.style.webkitLineClamp='unset';if(cs.display==='-webkit-box')e.style.display='block';e.style.overflow='visible'}if(e.scrollHeight<=e.clientHeight+2)continue;var oy=cs.overflowY;if(oy!=='hidden'&&oy!=='clip'&&!(oy==='auto'&&e.style.overflowX==='auto'))continue;if(e.getBoundingClientRect().height>vh*0.85)continue;e.style.height='auto';e.style.maxHeight='none';if(oy==='hidden'||oy==='clip')e.style.overflowY='visible'}}catch(x){}};var fixRows=function(){try{var all=document.body.getElementsByTagName('*');for(var i=0;i<all.length;i++){var e=all[i];if(e.children.length<2||e.scrollWidth<=e.clientWidth+4)continue;var cs=getComputedStyle(e);if(cs.overflowX==='auto'||cs.overflowX==='scroll')continue;if(cs.display.indexOf('flex')<0&&cs.display.indexOf('grid')<0&&cs.whiteSpace!=='nowrap')continue;e.style.overflowX='auto';e.style.webkitOverflowScrolling='touch';e.style.maxWidth='100%'}}catch(x){}};"
+    + "window.__NS__={data:null};__ACTS__.forEach(function(k){window.__NS__[k]=function(){P('act',[k].concat([].slice.call(arguments)))}});"
+    + "window.addEventListener('error',function(e){P('error',[String(e.message||e)])});window.addEventListener('unhandledrejection',function(e){P('error',[String(e.reason&&e.reason.message||e.reason||'')])});"
+    + "var typing=function(){var a=document.activeElement;return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable)};var held=null;window.addEventListener('resize',function(e){if(typing())e.stopImmediatePropagation()},true);document.addEventListener('focusout',function(){setTimeout(function(){if(held&&!typing()){var d=held;held=null;draw(d)}},0)});var fixT=0,later=function(){clearTimeout(fixT);fixT=setTimeout(function(){try{fixWide();fixRows();fixTall()}catch(x){}},60)};var guard=function(){var f=window.render;if(f.__sim)return;var depth=0,again=null;var w=function(){if(depth>0){again=arguments;return}depth++;var r,n=0;try{r=f.apply(this,arguments);var top=arguments;while(again&&n<3){var a=again[0]!=null?again:top;again=null;n++;r=f.apply(this,a)}}finally{again=null;depth--}later();return r};w.__sim=1;window.render=w};var urls=[],old=[];var pics=function(o){if(o instanceof Blob){var u=URL.createObjectURL(o);urls.push(u);return u}if(Array.isArray(o))return o.map(pics);if(o&&typeof o==='object'){var r={};for(var k in o)r[k]=pics(o[k]);return r}return o};window.addEventListener('message',function(e){var d=e.data;if(!d||!d.__simData)return;old=old.concat(urls);urls=[];d={__simData:1,data:pics(d.data)};window.__NS__.data=d.data;if(typing()){held=d;return}draw(d)});var draw=function(d){try{if(typeof window.render!=='function')throw new Error('没有 render(data)');if(!window.__NS__.ui||typeof window.__NS__.ui!=='object')window.__NS__.ui={};guard();window.render(d.data);try{var bc=getComputedStyle(document.body).backgroundColor,hc=getComputedStyle(document.documentElement).backgroundColor,ok2=function(c){return c&&c!=='transparent'&&c!=='rgba(0, 0, 0, 0)'};P('bg',[ok2(bc)?bc:ok2(hc)?hc:''])}catch(x){}setTimeout(function(){var o=old;old=[];o.forEach(function(u){try{URL.revokeObjectURL(u)}catch(x){}})},3000);if(!ok){ok=true;P('rendered')}}catch(x){P('error',[String(x&&x.message||x)])}};"
+    + "P('ready')})();<\/script>";
+  const bridge = (ns, acts) => TPL.split("__NS__").join(ns || "SIM").replace("__ACTS__", JSON.stringify(acts || []).replace(/"/g, "'"));
+  function pickHtml(raw) {
+    let t = String(raw || "");
+    const fence = t.match(/```(?:html)?\s*([\s\S]*?)```/i); if (fence && /<html|<body|<div/i.test(fence[1])) t = fence[1];
+    const a = t.search(/<!doctype html|<html/i); if (a > 0) t = t.slice(a);
+    const b = t.toLowerCase().lastIndexOf("</html>"); if (b > 0) t = t.slice(0, b + 7);
+    return /<(html|body|div)/i.test(t) ? t : "";
+  }
+  function withBridge(html, ns, acts) {
+    const B = bridge(ns, acts);
+    return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + B) : B + html;
+  }
+  // 小窗里读不到手机的安全区（env() 在里面是 0）：照外面量出来的像素，把页面里写的 env(safe-area-inset-*) 换成实数再放进去。
+  //   整页还是铺满全屏，只是它让开状态栏的那段边距真的有了（她 2026-12-13：先挪小窗让开，页面就不是全屏了）
+  function safeInsets() {
+    try { const d = document.createElement("div"); d.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"; document.body.appendChild(d); const cs = getComputedStyle(d), o = { top: cs.paddingTop, right: cs.paddingRight, bottom: cs.paddingBottom, left: cs.paddingLeft }; d.remove(); return o; } catch (e) { return { top: "0px", right: "0px", bottom: "0px", left: "0px" }; }
+  }
+  function withSafe(html) { const o = safeInsets(); return String(html).replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,[^)]*)?\)/g, (m, k) => o[k] || "0px"); }
+  g.GenFrame = { bridge, pickHtml, withBridge, safeInsets, withSafe };
+})(typeof window !== "undefined" ? window : globalThis);

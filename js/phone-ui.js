@@ -5748,6 +5748,8 @@ function PhoneCarry({
   // ⚠️必须declare在下面那个 effect 之前：const 有暂时性死区，effect 体里引用它
   // 而它在下面才声明的话，一渲染就抛 ReferenceError 整页白。
   const [lookOpen, setLookOpen] = useState(false);
+  // 应用商店（她 2026-12-15）：custom＝"store" 是商店那一页，或者正开着的那个自定义 app 的 id
+  const [custom, setCustom] = useState(null);
   // 数据设置（清空重生 / 写哪种语言）跟外观一样是【整页顶掉桌面】的，所以同一条规矩：
   // declare 在下面那个 effect 之前，并且写进它的依赖里，不然退回来又弹到第一页。
   const [dataOpen, setDataOpen] = useState(false);
@@ -6051,6 +6053,19 @@ function PhoneCarry({
         })));
   };
 
+  // 应用商店那一格和自己做的那几个 app（她 2026-12-15）：长得跟别的图标一样大，自己做的用名字头一个字配一块颜色
+  const PC = window.PhoneCustom;
+  const customApps = PC ? PC.listFor(char && char.id) : [];
+  const plainIcon = (key, label, face, onClick) => h("button", { key, "data-wk": "phoneicon", "data-app": key, "data-watch": "app:" + key, onClick, className: "flex flex-col items-center active:opacity-60", style: { gap: 7, minWidth: 0 } },
+    h("div", { className: "relative flex items-center justify-center", style: { width: 56, height: 56, borderRadius: 17, overflow: "hidden", border: "1px solid rgba(255,255,255,.72)", boxShadow: "0 8px 22px rgba(28,25,20,.10)" } }, face),
+    h("div", { className: "truncate", style: { maxWidth: 64, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: (look.iconPreset || "own") === "own" ? phoneOwnInk(char && char.id) : t.sub, textAlign: "center" } }, label));
+  const customIcons = () => customApps.map(x => plainIcon("c:" + x.id, x.name,
+    h("div", { style: { width: "100%", height: "100%", background: "hsl(" + (x.hue || 0) + ",42%,62%)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: "calc(22px * var(--app-fs, 1))" } }, String(x.name || "").slice(0, 1)),
+    () => setCustom(x.id)));
+  const storeIcon = () => !PC ? null : plainIcon("__store", "应用商店",
+    h("div", { style: { width: "100%", height: "100%", background: "rgba(255,255,255,.62)", display: "flex", alignItems: "center", justifyContent: "center" } },
+      h("svg", { width: 26, height: 26, viewBox: "0 0 24 24", fill: "none", stroke: phoneOwnInk(char && char.id), strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M4 7h16l-1.5 12.5a1.5 1.5 0 01-1.5 1.5H7a1.5 1.5 0 01-1.5-1.5L4 7z" }), h("path", { d: "M9 7V5.5a3 3 0 016 0V7" }), h("path", { d: "M12 11v6M9 14h6" }))),
+    () => setCustom("store"));
   const openApp = a => {
     if (!a || a.soon) return;
     // 原来的匿名正门首次打开会自动准备马甲；从查手机进也保持同一体验。
@@ -6122,6 +6137,12 @@ function PhoneCarry({
     }
   }, a.zh));
   };
+  if (custom && PC) {
+    const host = window.PhoneCustomHost, toast0 = m => window.__toast && window.__toast(m);
+    if (custom === "store") return watchSkin(h(PC.StorePage, { char, host, toast: toast0, onBack: () => setCustom(null), onOpen: x => setCustom(x.id) }));
+    const ca = customApps.find(x => x.id === custom);
+    if (ca) return watchSkin(h(PC.AppPage, { key: ca.id, char, app: ca, host, toast: toast0, onBack: () => setCustom(null) }));
+  }
   if (open) return watchSkin(h(PhoneApp, {
     appKey: open,
     char,
@@ -6472,7 +6493,7 @@ function PhoneCarry({
       .map(k => appIcon(appByKey(k), false))
       // 外观设置：她 2026-09-01「做他们 app 的一个图标，不要放在上面」。
       // 只摆在最后一页，跟别的 app 一样是个图标——顶栏那一格还给搜索。
-      .concat(pageIndex === layout.pages.length - 1 ? [lookIcon(), dataIcon()] : []))));
+      .concat(pageIndex === layout.pages.length - 1 ? customIcons().concat([storeIcon(), lookIcon(), dataIcon()]) : []))));
   return watchSkin(h("div", {
     "data-wk": "phonepage", "data-view": "desk",
     className: "h-full flex flex-col overflow-hidden",

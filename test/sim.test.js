@@ -8,6 +8,7 @@ global.CustomEvent = function () {};
 global.React = { createElement() {}, useState() {}, useEffect() {} };
 require(path.join(__dirname, "..", "js", "sim.js"));
 const K = window.SimKit, src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+const simAll = () => src("js/sim.js") + "\n" + src("js/gen-frame.js");   // 生成界面的小窗搬进 gen-frame.js 公共的一份了
 // 关系：加减、夹在 -10..10、两头顺序不算
 let rels = K.applyRels([], [{ a: "me", b: "甲", d: 3, note: "同门" }]);
 rels = K.applyRels(rels, [{ a: "甲", b: "me", d: 9 }, { a: "甲", b: "乙", d: -2, note: "旧怨" }]);
@@ -63,8 +64,8 @@ console.log("sim scene ok");
 console.log("sim ui ok");
 assert.ok(/g\.wantUI && !g\.ui && !g\.uiTried/.test(src("js/sim.js")) && /"data-wk": "simwantui"/.test(src("js/sim.js")), "专属界面不强制，开局时自己选"); console.log("sim optional ui ok");
 assert.ok(/ideasRule\(u\)/.test(src("js/sim.js")) && /"data-wk": "simidea"/.test(src("js/sim.js")) && /\\"ideas\\":\{\\"self\\"/.test(K.SCHEMA_TURN.replace(/"/g, "\\\"")) === false || /"ideas":\{"self"/.test(K.SCHEMA_TURN), "行事簿给现成的几样，跟这一段同一次写"); console.log("sim ideas ok");
-assert.ok(/var fixRows=function\(\)/.test(src("js/sim.js")) && /try\{fixWide\(\);fixRows\(\);fixTall\(\)\}catch\(x\)\{\}\},60\)/.test(src("js/sim.js")) && /那一排自己要能左右滑/.test(K.uiInstruction({ world: "x", me: {}, people: [] }, {})), "横着放不下的那一排能滑"); console.log("sim rows ok");
-assert.ok(/这几块都要在你这一页里做出来/.test(K.uiInstruction({ world: "x", me: {}, people: [] }, {})) && /history: \(g\.segs \|\| \[\]\)\.map/.test(src("js/sim.js")) && /drawn: \(plan\.events/.test(src("js/sim.js")), "对话、行事簿、日记、小报、人物、关系、结局都在专属界面里做"); console.log("sim panels ok");
+assert.ok(/var fixRows=function\(\)/.test(simAll()) && /try\{fixWide\(\);fixRows\(\);fixTall\(\)\}catch\(x\)\{\}\},60\)/.test(simAll()) && /那一排自己要能左右滑/.test(K.uiInstruction({ world: "x", me: {}, people: [] }, {})), "横着放不下的那一排能滑"); console.log("sim rows ok");
+assert.ok(/这几块都要在你这一页里做出来/.test(K.uiInstruction({ world: "x", me: {}, people: [] }, {})) && /history: \(g\.segs \|\| \[\]\)\.map/.test(simAll()) && /drawn: \(plan\.events/.test(simAll()), "对话、行事簿、日记、小报、人物、关系、结局都在专属界面里做"); console.log("sim panels ok");
 // 结局分支＋图鉴（她 2026-12-13 可玩性第一样）
 {
   const g = { stats: [{ k: "fame", name: "名声", v: 70 }], rels: [{ a: "me", b: "甲", v: 6 }], threads: [{ text: "你答应替甲保密" }], routes: [{ name: "A", aff: [{ name: "甲", op: ">=", v: 90 }] }, { name: "B", stats: [{ k: "fame", op: ">=", v: 60 }], threads: ["保密"] }] };
@@ -137,8 +138,8 @@ console.log("sim last ok");
   assert.ok(/\{ narrate: true, prose: true, story: true, noBi: true, tag: "sim"/.test(src("js/app.js")), "模拟器用讲故事的开头，反八股那几份照带");
 }
 console.log("sim del+narrate ok");
-{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/if\(typing\(\)\)\{held=d;return\}/.test(s) || !/'resize',function\(e\)\{if\(typing\(\)\)e\.stopImmediatePropagation/.test(s)) throw new Error("生成界面输入时不该重画"); console.log("sim typing hold ok"); }
-{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/"data-part": "scene", onClick: \(\) => openScene\(\)/.test(s)) throw new Error("专属界面要能回到对话"); console.log("sim gen scene btn ok"); }
+{ const s = simAll(); if (!/if\(typing\(\)\)\{held=d;return\}/.test(s) || !/'resize',function\(e\)\{if\(typing\(\)\)e\.stopImmediatePropagation/.test(s)) throw new Error("生成界面输入时不该重画"); console.log("sim typing hold ok"); }
+{ const s = simAll(); if (!/"data-part": "scene", onClick: \(\) => openScene\(\)/.test(s)) throw new Error("专属界面要能回到对话"); console.log("sim gen scene btn ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/文字不截成省略号/.test(s)) throw new Error("生成界面不该截省略号"); console.log("sim no ellipsis ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
   if (!/const bgOf = \(g, place\) => \(g\.bgs \|\| \{\}\)\[S\(place\)\]/.test(s)) throw new Error("场景按地点存");
@@ -162,7 +163,7 @@ console.log("sim del+narrate ok");
   if (!/CameraKit\.keyGreen\(blob\)/.test(a) || !/objectPosition: "center bottom", borderRadius: 0/.test(s)) throw new Error("立绘抠图");
   console.log("sim cutout ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
-  for (const k of ["drawWho", "drawMe", "drawPlace", "saveImg", "useItem", "remember"]) { if (s.indexOf("'" + k + "'") < 0 || s.indexOf('k === "' + k + '"') < 0) throw new Error("专属界面少了 " + k); }
+  for (const k of ["drawWho", "drawMe", "drawPlace", "saveImg", "useItem", "remember"]) { if (s.indexOf("'" + k + "'") < 0 && s.indexOf('"' + k + '",') < 0 && s.indexOf('"' + k + '"]') < 0 || s.indexOf('k === "' + k + '"') < 0) throw new Error("专属界面少了 " + k); }
   if (!/canDraw: !!props\.drawScene, drawing: drawing/.test(s)) throw new Error("画图状态递给专属界面");
   console.log("sim genui draw ok"); }
 { const a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8"); if (!/CameraKit\.regreen\(blob\)/.test(a)) throw new Error("立绘抠完再去一遍绿边"); console.log("sim regreen ok"); }
@@ -170,23 +171,23 @@ console.log("sim del+narrate ok");
 { const a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8"); if (!/两边的肩膀、手臂和手都在画面里面/.test(a)) throw new Error("立绘不出画"); console.log("sim portrait frame ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/say\(has \? "不去" \+ pl/.test(s) || !/按钮字换成「已约」/.test(s)) throw new Error("专属界面点了要有回应"); console.log("sim act toast ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8"); if (!/maskId: cfg\.maskId/.test(s) || !/profile: meOf\("mk:" \+ g\.maskId\)/.test(a) || !/g\.maskId \? "mk:" \+ g\.maskId : lead0/.test(a)) throw new Error("一局挑面具"); console.log("sim mask ok"); }
-{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/try\{fixWide\(\);fixRows\(\);fixTall\(\)\}catch\(x\)\{\}\},60\)/.test(s) || !/不写死像素宽度/.test(s)) throw new Error("专属界面不许比屏幕宽"); console.log("sim wide ok"); }
-{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/"data-wk": "simscenefirst", onClick: \(\) => onJump\(0\)/.test(s) || !/const ended = chosen && i >= lines\.length/.test(s)) throw new Error("看完能从头重看"); console.log("sim rewatch ok"); }
+{ const s = simAll(); if (!/try\{fixWide\(\);fixRows\(\);fixTall\(\)\}catch\(x\)\{\}\},60\)/.test(s) || !/不写死像素宽度/.test(s)) throw new Error("专属界面不许比屏幕宽"); console.log("sim wide ok"); }
+{ const s = simAll(); if (!/"data-wk": "simscenefirst", onClick: \(\) => onJump\(0\)/.test(s) || !/const ended = chosen && i >= lines\.length/.test(s)) throw new Error("看完能从头重看"); console.log("sim rewatch ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (/note: S\(c\.text\)\.slice/.test(s)) throw new Error("选项原话不该当关系备注"); console.log("sim relnote ok"); }
-{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/if\(o instanceof Blob\)\{var u=URL\.createObjectURL\(o\)/.test(s) || !/Date\.now\(\) - lastChoose\.current < 600/.test(s) || !/const ch = Number\(a\[0\]\) \|\| 0, tries = /.test(s)) throw new Error("专属界面不卡、不连选"); console.log("sim genui fast ok"); }
-{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/key: g\.ui\.length \+ "_" \+ \(g\.turn \|\| 0\)/.test(s) || !/now: g\.end \? "终"/.test(s)) throw new Error("专属界面进度跟着走"); console.log("sim genui turn ok"); }
+{ const s = simAll(); if (!/if\(o instanceof Blob\)\{var u=URL\.createObjectURL\(o\)/.test(s) || !/Date\.now\(\) - lastChoose\.current < 600/.test(s) || !/const ch = Number\(a\[0\]\) \|\| 0, tries = /.test(s)) throw new Error("专属界面不卡、不连选"); console.log("sim genui fast ok"); }
+{ const s = simAll(); if (!/key: g\.ui\.length \+ "_" \+ \(g\.turn \|\| 0\)/.test(s) || !/now: g\.end \? "终"/.test(s)) throw new Error("专属界面进度跟着走"); console.log("sim genui turn ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/const save = list => \{ _mem = list; _dirty = true;/.test(s) || !/release\(\); \}; \}, \[\]\);/.test(s)) throw new Error("存档走内存、离开写掉"); console.log("sim mem ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/const biOf = t =>/.test(s) || !/"data-wk": "simscenetr"/.test(s)) throw new Error("双语台词的译"); console.log("sim bi ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/这套界面这里出错了/.test(s)) throw new Error("专属界面画好以后出错要说"); console.log("sim genui err ok"); }
-{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/if\(!window\.SIM\.ui\|\|typeof window\.SIM\.ui!=='object'\)window\.SIM\.ui=\{\}/.test(s) || !/全部存在 window\.SIM\.ui/.test(s)) throw new Error("界面状态存 SIM.ui"); console.log("sim ui state ok"); }
-{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/var guard=function\(\)\{var f=window\.render;if\(f\.__sim\)return;var depth=0,again=null;/.test(s)) throw new Error("render 里套 render 不许爆栈"); console.log("sim guard ok"); }
-{ const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/var a=again\[0\]!=null\?again:top;/.test(s)) throw new Error("补跑时没带数据用外面那份"); console.log("sim guard args ok"); }
+{ const s = simAll(); if (!/if\(!window\.__NS__\.ui\|\|typeof window\.__NS__\.ui!=='object'\)window\.__NS__\.ui=\{\}/.test(s) || !/全部存在 window\.SIM\.ui/.test(s)) throw new Error("界面状态存 SIM.ui"); console.log("sim ui state ok"); }
+{ const s = simAll(); if (!/var guard=function\(\)\{var f=window\.render;if\(f\.__sim\)return;var depth=0,again=null;/.test(s)) throw new Error("render 里套 render 不许爆栈"); console.log("sim guard ok"); }
+{ const s = simAll(); if (!/var a=again\[0\]!=null\?again:top;/.test(s)) throw new Error("补跑时没带数据用外面那份"); console.log("sim guard args ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"); if (!/srcDoc: withSafe\(withBridge/.test(s)) throw new Error("专属界面让开安全区"); console.log("sim genui safe ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), K = (global.window && window.SimKit) || null;
-  for (const re of [/const buy = nm =>/, /const sell = nm =>/, /const trade = i =>/, /const gift = \(nm, to\) =>/, /if \(!canPay\(g, Number\(c\.money\) \|\| 0\)\) return "";/, /\\"money\\":\{\\"name\\":\\"这个世界里钱叫什么\\"/, /'buy','sell','trade','gift'/]) if (!re.test(s)) throw new Error("钱和商店：" + re);
+  for (const re of [/const buy = nm =>/, /const sell = nm =>/, /const trade = i =>/, /const gift = \(nm, to\) =>/, /if \(!canPay\(g, Number\(c\.money\) \|\| 0\)\) return "";/, /\\"money\\":\{\\"name\\":\\"这个世界里钱叫什么\\"/, /"buy", "sell", "trade", "gift"/]) if (!re.test(s)) throw new Error("钱和商店：" + re);
   console.log("sim shop ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
-  for (const re of [/const regionsOf = g =>/, /const walk = pl =>/, /function SimMap\(/, /\\"regions\\":\[\{\\"name\\":\\"区域名\\"/, /spots: normSpots\(d\.spots\), walked: \[\]/, /'walk'/, /const spotRule = u =>/]) if (!re.test(s)) throw new Error("地图：" + re);
+  for (const re of [/const regionsOf = g =>/, /const walk = pl =>/, /function SimMap\(/, /\\"regions\\":\[\{\\"name\\":\\"区域名\\"/, /spots: normSpots\(d\.spots\), walked: \[\]/, /["']walk["']/, /const spotRule = u =>/]) if (!re.test(s)) throw new Error("地图：" + re);
   console.log("sim map ok"); }
 { const K2 = window.SimKit, s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
   const lv = { name: "境界", stages: ["练气", "筑基", "金丹"], i: 0, xp: 80 };
@@ -194,10 +195,10 @@ console.log("sim del+narrate ok");
   r = K2.addXp({ name: "x", stages: ["a", "b"], i: 1, xp: 90 }, 50); if (r.lv.i !== 1 || r.lv.xp !== 100) throw new Error("顶级封顶");
   if (K2.sysOn({}, "money") !== true || K2.sysOn({}, "level") !== false || K2.sysOn({ systems: ["level"] }, "money") !== false) throw new Error("旧局照旧有钱、新局照挑的");
   const q = K2.normQuests([{ title: "送信", from: "乙", reward: { money: 5, d: 9 } }], 2); if (q[0].reward.d !== 3 || q[0].status !== "open") throw new Error("委托规整");
-  for (const re of [/const sysRule = u =>/, /const takeQuest = id =>/, /const setDate = \(name, place, idea\) =>/, /questFold: \{ m: mD/, /'takeQuest','date'/, /scenes 的第一场就写成这次约会/]) if (!re.test(s)) throw new Error("系统：" + re);
+  for (const re of [/const sysRule = u =>/, /const takeQuest = id =>/, /const setDate = \(name, place, idea\) =>/, /questFold: \{ m: mD/, /"takeQuest", "date"/, /scenes 的第一场就写成这次约会/]) if (!re.test(s)) throw new Error("系统：" + re);
   console.log("sim systems ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
-  for (const re of [/const SLOTS = 4;/, /const applyFactions = /, /const findCollect = /, /const setWeek = \(i, nm\) =>/, /'takeQuest','date','week'/, /sheet === "faction"/, /sheet === "collect" && g\.collect/, /stats 里别再重复算它们/]) if (!re.test(s)) throw new Error("日程阵营收集：" + re);
+  for (const re of [/const SLOTS = 4;/, /const applyFactions = /, /const findCollect = /, /const setWeek = \(i, nm\) =>/, /"takeQuest", "date", "week"/, /sheet === "faction"/, /sheet === "collect" && g\.collect/, /stats 里别再重复算它们/]) if (!re.test(s)) throw new Error("日程阵营收集：" + re);
   console.log("sim systems2 ok"); }
 { const K3 = window.SimKit, s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8");
   const full = K3.schemaTurn({ systems: ["level", "quests", "dates", "money", "factions"], level: { stages: ["a", "b"] }, factions: [{ name: "x" }], money: { name: "钱", v: 1 } }), slim = K3.schemaTurn({});
@@ -217,6 +218,6 @@ console.log("sim del+narrate ok");
   if (!/\(Number\(d\.income\) \|\| 0\) - Math\.max\(0, Number\(d\.spend\) \|\| 0\)/.test(s)) throw new Error("收入和开销分开算");
   console.log("sim money balance ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
-  for (const re of [/k: "时", zh: "一小时"/, /const segUnitOf = /, /unit: x\.segUnit \|\| x\.unit, story/, /function applyCustom\(g, si, text\)/, /这句是她自己说的/, /sheet === "endnow"/, /const sa = g\.startAff/, /if \(g\.startAff\) Object\.keys/, /sheet === "edit"/, /刚改了这一局的设定/, /'say','segUnit'/, /挑这一段里最要紧的一两个场面写细/]) if (!re.test(s)) throw new Error("许愿七条：" + re);
+  for (const re of [/k: "时", zh: "一小时"/, /const segUnitOf = /, /unit: x\.segUnit \|\| x\.unit, story/, /function applyCustom\(g, si, text\)/, /这句是她自己说的/, /sheet === "endnow"/, /const sa = g\.startAff/, /if \(g\.startAff\) Object\.keys/, /sheet === "edit"/, /刚改了这一局的设定/, /"say", "segUnit"/, /挑这一段里最要紧的一两个场面写细/]) if (!re.test(s)) throw new Error("许愿七条：" + re);
   if (!/const simLore = g =>/.test(a) || !/simLore\(g\) \+ ins/.test(a)) throw new Error("另外挂的世界书带进去");
   console.log("sim wishes ok"); }
