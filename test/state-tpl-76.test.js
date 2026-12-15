@@ -153,7 +153,10 @@ test("整张接管：<!--整张--> 才接管；卡里写了 card.xxx 的那样 a
 
 test("别人说话的那一格，腔调不许漏进他回她的话；整张接管时聊天皮肤盖不回外框", () => {
   assert.match(comp, /格子里要是有一格写的是别人（别的人、别的软件）说的话，那个腔调只留在那一格/);
-  assert.match(comp, /bare \? h\("style", null, 'html body \[data-wk="' \+ \(wk \|\| "card"\) \+ '"\]\[data-bare="1"\]\{background:transparent!important/);
+  // 聊天皮肤的 CSS 带好几层范围，样式表压不过：外框用行内 + important；伪元素靠叠属性压
+  assert.match(comp, /ref: bare \? \(el => \{ if \(el\) BARE_CARD_STYLE\.forEach\(kv => el\.style\.setProperty\(kv\[0\], kv\[1\], "important"\)\); \}\)/);
+  assert.match(comp, /\["position", "relative"\], \["top", "auto"\], \["bottom", "auto"\]/);
+  assert.match(comp, /'\[data-bare="1"\]'\.repeat\(6\)/);
 });
 
 test("守卫只拿掉「定性记账」那一族：别人在说话的那格（建议怎么回）留着", () => {

@@ -19364,6 +19364,8 @@ const SC_HEART_MASK = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmln
 const scMask = st => Object.assign({ position: "absolute", WebkitMaskImage: "var(--sc-heart-mask, " + SC_HEART_MASK + ")", maskImage: "var(--sc-heart-mask, " + SC_HEART_MASK + ")",
   WebkitMaskSize: "contain", maskSize: "contain", WebkitMaskRepeat: "no-repeat", maskRepeat: "no-repeat",
   WebkitMaskPosition: "center", maskPosition: "center", overflow: "hidden" }, st);
+const BARE_CARD_STYLE = [["background", "transparent"], ["background-image", "none"], ["border", "none"], ["box-shadow", "none"], ["border-radius", "0"], ["padding", "0"],
+  ["position", "relative"], ["top", "auto"], ["bottom", "auto"], ["left", "auto"], ["right", "auto"], ["width", "100%"], ["max-width", "420px"], ["height", "auto"], ["min-height", "0"], ["max-height", "82vh"], ["margin", "0 auto"]];
 function CenterCard({ children, onClose, maxWidth, wk, bare }) {
   const t = useTheme();
   return h("div", {
@@ -19377,6 +19379,9 @@ function CenterCard({ children, onClose, maxWidth, wk, bare }) {
     //   这张卡从来没有 data-wk，主题工作台的页面 CSS 一条都抓不住它。挂点只写在这一层，
     //   名单归 ThemeStudio 的 WK_SCOPED 那一份（one-public-mechanism）。
     "data-wk": wk || undefined, "data-bare": bare ? "1" : undefined,
+    // 整张接管时外框什么都不画（她 2026-12-15 粉色日记：皮肤把心声卡做成贴满左边的一整页，整张接管时照样撑满）：
+    //   聊天皮肤的 CSS 带好几层范围、还是 !important，样式表压不过；行内 + important 是唯一一定赢的写法
+    ref: bare ? (el => { if (el) BARE_CARD_STYLE.forEach(kv => el.style.setProperty(kv[0], kv[1], "important")); }) : undefined,
     style: Object.assign({
       maxWidth: maxWidth || 400, maxHeight: "82vh",
       // 一张白框太空（她 2026-09-01：「这一个白框还是无聊」）：加一层极淡的纸纹，
@@ -19390,8 +19395,11 @@ function CenterCard({ children, onClose, maxWidth, wk, bare }) {
       overflowX: "hidden", overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch",
       animation: "qqIn .22s ease both"
     }, bare ? { background: "transparent", border: "none", borderTop: "none", boxShadow: "none", borderRadius: 0, position: "relative" } : null)
-  }, bare ? h("style", null, 'html body [data-wk="' + (wk || "card") + '"][data-bare="1"]{background:transparent!important;background-image:none!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important;height:auto!important;min-height:0!important;width:100%!important;max-width:420px!important}'
-    + 'html body [data-wk="' + (wk || "card") + '"][data-bare="1"]::before,html body [data-wk="' + (wk || "card") + '"][data-bare="1"]::after{display:none!important}') : null, children));
+  }, bare ? h("style", null, (function () {
+      // 伪元素没法写行内样式，只能靠选择器压：聊天自己的 CSS 会被套上好几层范围，这里把属性叠够，压得过它
+      const sel = 'html body [data-wk="' + (wk || "card") + '"]' + '[data-bare="1"]'.repeat(6);
+      return sel + "::before," + sel + "::after{display:none!important;content:none!important}";
+    })()) : null, children));
 }
 // ── 心声卡自己写（群里 2026-10-18：「能把整个心声卡片替换掉……能自己写角色的心声怎么显示，然后美化呀交互什么的」）──
 //   { html: 她写的 HTML（留空＝原来那张卡）, fields: [{name, desc}] 自己加的栏，每轮让他多填这几格 }
