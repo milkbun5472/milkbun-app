@@ -6059,20 +6059,29 @@ const HOME_DECOR_TYPES = [
 // 「自己写」那一件的上限和外壳。上限是怕一整份几百 K 的网页塞进桌面布局那一格（布局每次挪动都整份重存）。
 const HOME_DECOR_CODE_MAX = 40000;
 const HOME_DECOR_CODE_IMGS = 8;
-// 「自己写」导出成一个 .html：{{图N}} 换成那张图本身（data:），一个文件就是一整件，别人导进去不用再传图
+// 「自己写」导出成一个 .html（她 2026-12-15：图要还能换）：代码原样留着 {{图N}}，加的图装在文件末尾一段 <!--组件图 … --> 里，
+//   导进来时图放回「＋ 加一张图」那一排、各归各位，想换哪张照样点掉重加
+const DECOR_IMG_BLOCK_RE = /\n?<!--组件图\n([\s\S]*?)\n-->\s*$/;
 async function exportDecorCode(code, photos, name) {
-  var txt = String(code || "");
+  var txt = String(code || "").replace(DECOR_IMG_BLOCK_RE, "");
   if (!txt.trim()) { if (window.__toast) window.__toast("还没写代码"); return; }
-  var list = (Array.isArray(photos) ? photos : []).filter(Boolean);
+  var list = (Array.isArray(photos) ? photos : []).filter(Boolean), lines = [];
   for (var i = 0; i < list.length; i++) {
-    var key = "{{图" + (i + 1) + "}}"; if (txt.indexOf(key) < 0) continue;
     try {
       var src = typeof resolveImg === "function" ? resolveImg(list[i]) : list[i];
       var data = /^data:/.test(src) ? src : await fetch(src).then(function (r) { return r.blob(); }).then(function (b) { return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.onerror = no; fr.readAsDataURL(b); }); });
-      txt = txt.split(key).join(data);
+      lines.push("{{图" + (i + 1) + "}} " + data);
     } catch (e) {}
   }
+  if (lines.length) txt = txt.replace(/\s*$/, "") + "\n<!--组件图\n" + lines.join("\n") + "\n-->\n";
   if (typeof saveTextFile === "function") saveTextFile(String(name || "桌面组件").replace(/[\\/:*?"<>|]/g, "").slice(0, 20) + "-组件.html", txt, "text/html");
+}
+// 导进来：把末尾那段图拆出来，按 {{图N}} 的号放回原位；返回 { code, imgs: [data…] }
+function splitDecorImport(txt) {
+  var s2 = String(txt || ""), m = DECOR_IMG_BLOCK_RE.exec(s2), imgs = [];
+  if (!m) return { code: s2, imgs: imgs };
+  m[1].split("\n").forEach(function (l) { var x = /^\{\{图(\d+)\}\}\s+(data:\S+)$/.exec(l.trim()); if (x) imgs[Number(x[1]) - 1] = x[2]; });
+  return { code: s2.replace(DECOR_IMG_BLOCK_RE, ""), imgs: imgs };
 }
 // 「自己写」里用到的图（她 2026-10-22：「自己写能写出能放图的嘛」）：她传的图进图库，代码里写 {{图1}}、{{图2}}…
 //   ⚠️隔离小窗是个空白来源，app 这边的 blob: 地址它读不到（试过，onerror）——所以画之前把图读成 data: 地址换进去。
@@ -9249,7 +9258,11 @@ function Home({
                 h("div", { "data-wk": "decorcodeio", style: { display: "flex", gap: 8, marginTop: 9, flexWrap: "wrap" } },
                   h("label", { className: "active:opacity-70", style: { minHeight: 36, padding: "0 12px", display: "flex", alignItems: "center", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: 12, color: t.ink } }, "从文件导入",
                     h("input", { type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: function (e) { var f = e.target.files && e.target.files[0]; e.target.value = "";
-                      readTextFileGuarded(f, "这不像 HTML 文件，换一份 .html 或 .txt").then(function (txt) { if (txt != null) { A.setDetail(String(txt).slice(0, HOME_DECOR_CODE_MAX)); if (window.__toast) window.__toast("导进来了，看看上面的预览"); } }); } })),
+                      readTextFileGuarded(f, "这不像 HTML 文件，换一份 .html 或 .txt").then(async function (txt) { if (txt == null) return;
+                        var got = splitDecorImport(txt), refs = [];
+                        for (var k = 0; k < Math.min(got.imgs.length, HOME_DECOR_CODE_IMGS); k++) { try { refs.push(got.imgs[k] ? (typeof imgToVault === "function" ? await imgToVault(got.imgs[k]) : got.imgs[k]) : null); } catch (e2) { refs.push(null); } }
+                        A.setDetail(got.code.slice(0, HOME_DECOR_CODE_MAX)); if (refs.some(Boolean)) A.setPhotos(refs.map(function (r) { return r || ""; }));
+                        if (window.__toast) window.__toast(refs.some(Boolean) ? "导进来了，图也放回去了，想换哪张点掉重加" : "导进来了，看看上面的预览"); }); } })),
                   h("button", { onClick: function () { exportDecorCode(A.detail, A.photos, A.text || meta.name); }, className: "active:opacity-70",
                     style: { minHeight: 36, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: 12, color: t.ink, background: "transparent" } }, "导出成 .html")),
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 7, lineHeight: 1.7 } },
