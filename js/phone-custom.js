@@ -175,7 +175,11 @@
           apps.length ? apps.map(x => h("div", { key: x.id, "data-wk": "phonestorerow", className: "flex items-center", style: { gap: 12, padding: "12px 0", borderBottom: "1px solid " + t.line } },
             h("button", { onClick: () => onOpen(x), className: "flex items-center flex-1 min-w-0 text-left active:opacity-70", style: { gap: 12 } },
               h("div", { style: { width: 46, height: 46, borderRadius: 14, flexShrink: 0, overflow: "hidden", border: "1px solid " + t.line } }, h(IconFace, { app: x, ink: t.ink, bg: t.bg2, size: 46 })),
-              h("div", { className: "min-w-0" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.ink } }, x.name), x.desc ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, x.desc) : null)),
+              h("div", { className: "min-w-0" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.ink } }, x.name), x.desc ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, x.desc) : null,
+                // 跟不跟每周刷新（她 2026-12-15）：关着的，「刷新全部」和每周那次都跳过它，只在打开它点「刷新内容」时才换
+                h("span", { "data-wk": "phonestoreauto", "data-on": x.auto === false ? "0" : "1", role: "button", onClick: e => { e.stopPropagation(); setApps(patchApp(char.id, x.id, y => ({ auto: y.auto === false }))); },
+                  style: { display: "inline-block", marginTop: 4, padding: "2px 9px", borderRadius: 999, border: "1px solid " + t.line, background: x.auto === false ? "transparent" : t.ink, color: x.auto === false ? t.fog : t.bg2, fontFamily: F_BODY, fontSize: fs(10.5) } },
+                  x.auto === false ? "不跟每周刷新" : "跟着每周刷新"))),
             h("button", { "data-wk": "phonestoreicon", disabled: iconBusy === x.id, onClick: async () => { if (iconBusy || !host) return; setIconBusy(x.id);
                 try { const ic = cleanIcon(await host.ui(char, iconInstruction(x))); if (!ic) throw new Error("这次没画出能用的图标"); const l = patchApp(char.id, x.id, () => ({ icon: ic })); setApps(l); toast && toast("「" + x.name + "」换上新图标了"); }
                 catch (e) { toast && toast(S(e && e.message || e)); } finally { setIconBusy(null); } },

@@ -73,6 +73,61 @@ const PHONE_DESKTOP_LAYOUTS = [{
             [{ key: "reading" }, { key: "takeout" }, { key: "calendar", span: 2, size: "wide" }]]
 }];
 const phoneDesktopLayout = char => PHONE_DESKTOP_LAYOUTS[phoneStableHash(char && (char.id || char.name)) % PHONE_DESKTOP_LAYOUTS.length];
+// ── 桌面排法（她 2026-12-15「能不能开第三页，app 可以移动，不然越滑越多」「24 个可以」「长按移动就行」）──
+//   一页最多 24 个图标，放不下自动开下一页；长按拖着走，排好的按这部手机（主聊天／每间房）记在 look.desk 里。
+//   组件那几块不动：还在原来那一页上面，只挪图标。没排过的照原来的样子（按页去掉已经有组件的那个）。
+const PHONE_DESK_PER_PAGE = 24;
+const PHONE_DESK_NO_DOCK = ["__look", "__data"];   // 外观、数据这两格不进底栏
+function phoneDeskChunk(pages, keepN) {
+  const out = [];
+  pages.forEach((p, i) => { let cur = p.slice(); if (!cur.length && i < keepN) out.push([]); while (cur.length) { out.push(cur.slice(0, PHONE_DESK_PER_PAGE)); cur = cur.slice(PHONE_DESK_PER_PAGE); } });
+  while (out.length < Math.max(1, keepN)) out.push([]);
+  return out;
+}
+function phoneDeskArrange(layout, extraKeys, saved) {
+  const keepN = (layout.widgets || []).length;
+  const def = layout.pages.map((keys, i) => keys.filter(k => !(layout.widgets[i] || []).some(w => w.key === k)));
+  const lastI = def.length - 1;
+  def[lastI] = def[lastI].concat(extraKeys || []);
+  const all = [].concat(...def, layout.dock);
+  if (!saved || !Array.isArray(saved.pages)) return { pages: phoneDeskChunk(def, keepN), dock: layout.dock.slice() };
+  const ok = new Set(all), seen = new Set();
+  const take = k => { if (!ok.has(k) || seen.has(k)) return false; seen.add(k); return true; };
+  const dock = (Array.isArray(saved.dock) ? saved.dock : layout.dock).filter(k => PHONE_DESK_NO_DOCK.indexOf(k) < 0 && take(k)).slice(0, 4);
+  const pages = saved.pages.map(p => (Array.isArray(p) ? p : []).filter(take));
+  // 新冒出来的（新装的 app、新做的自定义 app）排到最后一页末尾
+  const fresh = all.filter(k => !seen.has(k));
+  if (fresh.length) { if (!pages.length) pages.push([]); pages[pages.length - 1] = pages[pages.length - 1].concat(fresh); }
+  return { pages: phoneDeskChunk(pages, keepN), dock };
+}
+// 把一个图标挪到别处：to = { area: "page"|"dock", page, idx }（idx 不给＝放到那一页末尾）。
+//   底栏满了（四个）就跟落点那个换位置。挪完照 24 个一页重新分，空出来又没组件的页收掉。
+function phoneDeskMove(arr, key, to, keepN) {
+  const pages = arr.pages.map(p => p.slice()), dock = arr.dock.slice();
+  let from = null;
+  const di = dock.indexOf(key);
+  if (di >= 0) { dock.splice(di, 1); from = { area: "dock", idx: di }; }
+  else pages.forEach((p, pi) => { const i = p.indexOf(key); if (i >= 0) { p.splice(i, 1); from = { area: "page", page: pi, idx: i }; } });
+  if (!from || !to) return arr;
+  if (to.area === "dock") {
+    if (PHONE_DESK_NO_DOCK.indexOf(key) >= 0) return arr;
+    const at = to.idx == null ? dock.length : Math.min(to.idx, dock.length);
+    if (dock.length >= 4) {
+      const out = dock.splice(Math.min(at, 3), 1)[0];
+      if (from.area === "dock") dock.splice(from.idx, 0, out);
+      else pages[from.page].splice(from.idx, 0, out);
+    }
+    dock.splice(Math.min(at, dock.length), 0, key);
+  } else {
+    while (pages.length <= to.page) pages.push([]);
+    const p = pages[to.page];
+    p.splice(to.idx == null ? p.length : Math.min(to.idx, p.length), 0, key);
+  }
+  // 挪进一页满了的：多出来的往下一页挤
+  for (let i = 0; i < pages.length; i++) if (pages[i].length > PHONE_DESK_PER_PAGE) { if (!pages[i + 1]) pages.push([]); pages[i + 1] = pages[i].splice(PHONE_DESK_PER_PAGE).concat(pages[i + 1]); }
+  const kept = pages.filter((p, i) => p.length || i < (keepN || 0));
+  return { pages: kept.length ? kept : [[]], dock };
+}
 // 显示用的相对时间：按 _ts 现算，不用存着的那句话。
 // ⚠️phoneFreezeTime 只在【合并】那一刻跑（phoneGrowList 里），而合并只在刷新时发生。
 // 于是不刷新的话，昨天存进去的「1小时前」今天打开【还是写着「1小时前」】，
@@ -1210,6 +1265,10 @@ function PhoneLookSettings({ char, look, onPatch, onBack, t, extraApps }) {
         h("div", { style: { width: 34, height: 34, borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", background: p.key === "mono" ? "#ecebe7" : p.key === "glass" ? "rgba(255,255,255,.40)" : p.key === "soft" ? "linear-gradient(rgba(255,255,255,.46),rgba(255,255,255,.46))," + tone.wash : tone.wash } }, h(PGlyph, { k: "settings", size: 17, color: p.key === "mono" ? "#4d4b47" : tone.glyph })),
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, T(p.name))),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, PTX(p.sub))))),
+      h("div", { style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".16em", color: t.fog, margin: "24px 2px 10px" } }, "桌面排法"),
+      h("div", { className: "flex items-center", style: { gap: 10, padding: "12px 14px", borderRadius: 18, background: "rgba(255,255,255,.66)", border: "1px solid rgba(255,255,255,.80)" } },
+        h("div", { className: "flex-1", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6 } }, "在桌面上长按一个图标，就能拖着换位置；一页放 24 个，放不下自动开下一页。"),
+        look.desk ? h("button", { "data-wk": "phonedeskreset", onClick: () => onPatch({ desk: null }), className: "active:opacity-60", style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: tone.glyph } }, "恢复默认排法") : null),
       h("div", { style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".16em", color: t.fog, margin: "24px 2px 10px" } }, "逐个换图标"),
       h("div", { "data-wk": "block", style: { borderRadius: 22, overflow: "hidden", background: "rgba(255,255,255,.66)", border: "1px solid rgba(255,255,255,.80)" } }, apps.map((a, i) => {
         const custom = look.icons && look.icons[a.key];
@@ -5753,6 +5812,31 @@ function PhoneCarry({
   const [custom, setCustom] = useState(null);
   const [pcTick, setPcTick] = useState(0);   // 桌面上长按删掉一个自己做的 app 以后重画
   const pcPress = useRef(null);
+  // 桌面整理（她 2026-12-15）：长按一个图标就晃起来、手指不松直接拖；deskEdit＝在晃，drag＝正拖着的那个
+  const [deskEdit, setDeskEdit] = useState(false), [drag, setDrag] = useState(null);
+  const deskPress = useRef(null), dragRef = useRef(null), flipRef = useRef(null), dropRef = useRef(null), deskLive = useRef(null);
+  // 拖着走：手指的位置跟着一个浮起来的影子；碰到左右边缘停一下就翻页；松手落在哪一格就插到哪儿
+  useEffect(() => {
+    if (!drag) return;
+    const pt = e => e.touches && e.touches[0] ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : { x: e.clientX, y: e.clientY };
+    const move = e => { if (!dragRef.current) return; if (e.cancelable && e.type === "touchmove") e.preventDefault(); const q = pt(e); if (q.x == null) return;
+      dragRef.current = { ...dragRef.current, x: q.x, y: q.y }; setDrag(d => d ? { ...d, x: q.x, y: q.y } : d);
+      const W = window.innerWidth, el = deskRef.current, edge = q.x < 26 ? -1 : q.x > W - 26 ? 1 : 0;
+      if (!edge) { clearTimeout(flipRef.current); flipRef.current = null; return; }
+      if (!flipRef.current && el) flipRef.current = setTimeout(() => { flipRef.current = null; const n = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)) + edge; if (n >= 0 && n <= deskLive.current.desk.pages.length) el.scrollTo({ left: el.clientWidth * n, behavior: "smooth" }); }, 520); };
+    const up = () => { const d = dragRef.current; dragRef.current = null; clearTimeout(flipRef.current); flipRef.current = null; setDrag(null); if (!d) return; dropRef.current = 1; setTimeout(() => { dropRef.current = null; }, 350);
+      const hit = document.elementFromPoint(d.x, d.y); if (!hit) return;
+      const sl = hit.closest && hit.closest("[data-deskslot]"), pg = hit.closest && hit.closest("[data-deskpage]"), dk = hit.closest && hit.closest("[data-deskdock]");
+      let to = null;
+      if (sl) { const [area, page, idx] = sl.getAttribute("data-deskslot").split(":"); if (sl.querySelector("[data-app]") && sl.querySelector("[data-app]").getAttribute("data-app") === d.key) return; to = { area, page: Number(page), idx: Number(idx) }; }
+      else if (dk) to = { area: "dock" };
+      else if (pg) to = { area: "page", page: Number(pg.getAttribute("data-deskpage")) };
+      if (to) deskLive.current.save(phoneDeskMove(deskLive.current.desk, d.key, to, deskLive.current.keepN)); };
+    window.addEventListener("pointermove", move); window.addEventListener("touchmove", move, { passive: false });
+    window.addEventListener("pointerup", up); window.addEventListener("touchend", up);   // ⚠️不接 pointercancel：手机上手指一动浏览器就可能发它，接了就半路放下
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("touchmove", move); window.removeEventListener("pointerup", up); window.removeEventListener("touchend", up); };
+  }, [!!drag]);
+
   // 数据设置（清空重生 / 写哪种语言）跟外观一样是【整页顶掉桌面】的，所以同一条规矩：
   // declare 在下面那个 effect 之前，并且写进它的依赖里，不然退回来又弹到第一页。
   const [dataOpen, setDataOpen] = useState(false);
@@ -6078,7 +6162,7 @@ function PhoneCarry({
     const ink = preset === "own" ? phoneOwnInk(char && char.id) : preset === "mono" ? "#4d4b47" : tone.glyph;
     return h(PC.IconFace, { app: x, ink, bg, size: 56 }); };
   const customIcons = () => customApps.map(x => plainIcon("c:" + x.id, x.name, customFace(x),
-    () => setCustom(x.id), pcHold(x)));
+    () => setCustom(x.id)));
   const storeIcon = () => !PC ? null : plainIcon("__store", "应用商店",
     h("div", { style: { width: "100%", height: "100%", background: "rgba(255,255,255,.62)", display: "flex", alignItems: "center", justifyContent: "center" } },
       h("svg", { width: 26, height: 26, viewBox: "0 0 24 24", fill: "none", stroke: phoneOwnInk(char && char.id), strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M4 7h16l-1.5 12.5a1.5 1.5 0 01-1.5 1.5H7a1.5 1.5 0 01-1.5-1.5L4 7z" }), h("path", { d: "M9 7V5.5a3 3 0 016 0V7" }), h("path", { d: "M12 11v6M9 14h6" }))),
@@ -6492,25 +6576,50 @@ function PhoneCarry({
       decor && key === "clock" ? null : h(PGlyph, { k: decor ? jump : key, size: 19, color: dark ? "#fff" : tone.glyph })),
     deskBody(key, dark, hero));
   };
-  const pages = layout.pages.map((keys, pageIndex) => h("section", {
-    key: pageIndex, ref: keepScroll("phone:home:" + (char && char.id) + ":" + pageIndex),
+  // ── 桌面排法：一页 24 个，长按拖着走（排法见 phoneDeskArrange / phoneDeskMove）──
+  const deskScope = phoneRoomId && phoneRoomId !== "main" ? phoneRoomId : "main";
+  const extraKeys = customApps.map(x => "c:" + x.id).concat(PC ? ["__store"] : [], ["__look", "__data"]);
+  const desk = phoneDeskArrange(layout, extraKeys, ((look.desk || {})[deskScope]) || null);
+  const keepN = (layout.widgets || []).length;
+  const saveDesk = v => patchLook({ desk: Object.assign({}, look.desk || {}, { [deskScope]: v }) });
+  const iconOf = (k, compact) => k.indexOf("c:") === 0 ? (customApps.find(x => "c:" + x.id === k) ? customIcons().find(el => el && el.key === k) : null)
+    : k === "__store" ? storeIcon() : k === "__look" ? lookIcon() : k === "__data" ? dataIcon() : (appByKey(k) ? appIcon(appByKey(k), compact) : null);
+  const delCustom = k => { const x = customApps.find(y => "c:" + y.id === k); if (!x) return;
+    requestAppConfirm("删掉「" + x.name + "」？", "它的界面和里面的内容一起删掉，找不回来。", () => { PC.saveFor(pcChar.id, PC.listFor(pcChar.id).filter(y => y.id !== x.id)); setPcTick(n => n + 1); }, "删掉"); };
+  // 一格：长按 450ms 进整理并开始拖；晃着的时候按下就拖；拖着时点击一律不算（不然松手就把 app 打开了）
+  const slot = (k, area, page, idx, compact) => { const el = iconOf(k, compact); if (!el) return null;
+    const dragging = drag && drag.key === k;
+    return h("div", { key: k, "data-deskslot": area + ":" + page + ":" + idx, className: "relative" + (deskEdit ? " phonejiggle" : ""),
+      style: { opacity: dragging ? 0.25 : 1, touchAction: deskEdit ? "none" : undefined, animationDelay: ((idx % 3) * -0.09) + "s" },
+      onPointerDown: e => { const x0 = e.clientX, y0 = e.clientY; clearTimeout(deskPress.current && deskPress.current.t);
+        const start = () => { dragRef.current = { key: k, x: x0, y: y0 }; setDeskEdit(true); setDrag({ key: k, x: x0, y: y0 }); };
+        if (deskEdit) { deskPress.current = { x0, y0, t: setTimeout(start, 120) }; return; }
+        deskPress.current = { x0, y0, t: setTimeout(start, 450) }; },
+      onPointerMove: e => { const p = deskPress.current; if (p && !dragRef.current && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 9) { clearTimeout(p.t); deskPress.current = null; } },
+      onPointerUp: () => { const p = deskPress.current; if (p && !dragRef.current) { clearTimeout(p.t); deskPress.current = null; } },
+      onClickCapture: e => { if (e.target && e.target.closest && e.target.closest("[data-wk=phonedeskdel]")) return; if (deskEdit || dropRef.current) { e.stopPropagation(); e.preventDefault(); dropRef.current = null; } },
+      onContextMenu: e => e.preventDefault() }, el,
+      deskEdit && k.indexOf("c:") === 0 ? h("button", { "data-wk": "phonedeskdel", onPointerDown: e => e.stopPropagation(), onClick: e => { e.stopPropagation(); delCustom(k); },
+        style: { position: "absolute", top: -6, left: 2, width: 22, height: 22, borderRadius: 11, background: "rgba(40,38,34,.78)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2 } },
+        h("svg", { width: 10, height: 10, viewBox: "0 0 10 10", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" }, h("path", { d: "M2 2l6 6M8 2l-6 6" }))) : null); };
+  deskLive.current = { desk, keepN, save: saveDesk };
+  // 整理的时候在最后多摆一页空的，拖过去就是新开一页
+  const deskPages = deskEdit ? desk.pages.concat([[]]) : desk.pages;
+  const pages = deskPages.map((keys, pageIndex) => h("section", {
+    key: pageIndex, ref: keepScroll("phone:home:" + (char && char.id) + ":" + pageIndex), "data-deskpage": pageIndex,
     className: "h-full min-w-full overflow-y-auto px-5 pt-3",
     // ⚠️底部要让开那排 dock：pb-5 只有 20px，最后一排图标会被压在 dock 底下
     //（多加一格「外观」之后一眼看出来的）。
     // ⚠️每页钉死一屏宽（她 2026-09-27 截图：别人的查手机整页往左错开、字冲出卡片，她自己的没事）。
     //   原来只有 min-w-full：横排里的一页是按【内容最宽能有多宽】长的，谁的组件里有一行不换行的长字
     //  （很长的动态、很长的邮件标题），这一页就被撑得比屏幕宽，翻页对不齐。
+    onClick: e => { if (deskEdit && !drag && e.target === e.currentTarget) setDeskEdit(false); },
     style: { scrollSnapAlign: "start", scrollSnapStop: "always", paddingBottom: 104, flex: "0 0 100%", width: "100%", maxWidth: "100%" }
-  }, h("div", { className: "grid grid-cols-2 gap-3 mb-6" }, (layout.widgets[pageIndex] || []).map(deskWidget)),
-  // 这一页已经摆了组件的 app，就不在同一页再放一个图标——她 2026-08-30 问的
-  //「哪些留图标、哪些换组件」，答案是【按页去重】：组件已经把内容摊开了，
-  // 旁边再放个同名图标只是重复一次，而且把真正需要图标的那几个挤下去。
-  h("div", { className: "grid grid-cols-4 gap-x-2 gap-y-6" },
-    keys.filter(k => !(layout.widgets[pageIndex] || []).some(w => w.key === k))
-      .map(k => appIcon(appByKey(k), false))
-      // 外观设置：她 2026-09-01「做他们 app 的一个图标，不要放在上面」。
-      // 只摆在最后一页，跟别的 app 一样是个图标——顶栏那一格还给搜索。
-      .concat(pageIndex === layout.pages.length - 1 ? customIcons().concat([storeIcon(), lookIcon(), dataIcon()]) : []))));
+  }, (layout.widgets[pageIndex] || []).length ? h("div", { className: "grid grid-cols-2 gap-3 mb-6" }, (layout.widgets[pageIndex] || []).map(deskWidget)) : null,
+  // 没排过的时候，这一页已经摆了组件的 app 不再放图标（她 2026-08-30「哪些留图标、哪些换组件」：按页去重）；排过以后照她排的
+  h("div", { className: "grid grid-cols-4 gap-x-2 gap-y-6", style: { minHeight: deskEdit ? 160 : undefined } },
+    keys.map((k, i) => slot(k, "page", pageIndex, i, false))),
+  deskEdit && !keys.length ? h("div", { style: { marginTop: 20, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, "拖到这里，就是新的一页") : null));
   return watchSkin(h("div", {
     "data-wk": "phonepage", "data-view": "desk",
     className: "h-full flex flex-col overflow-hidden",
@@ -6570,6 +6679,12 @@ function PhoneCarry({
     h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, phoneRoomId && phoneRoomId !== "main" ? "在：" + (phoneRoomName || "小房间") : "主聊天的手机"),
     h("span", { style: { opacity: .7, flexShrink: 0 } }, "· 换房间")) : h("div", null),
   h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".04em", color: t.fog } }, layout.label)),
+  deskEdit ? h("style", null, "@keyframes phonejig{0%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg)}100%{transform:rotate(-1.6deg)}}.phonejiggle{animation:phonejig .3s ease-in-out infinite}") : null,
+  deskEdit && !q.trim() ? h("div", { className: "shrink-0 flex items-center justify-between px-5", style: { paddingBottom: 4 } },
+    h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "拖着图标换位置，拖到左右边上翻页"),
+    h("button", { "data-wk": "phonedeskdone", onClick: () => { setDeskEdit(false); setDrag(null); dragRef.current = null; }, className: "active:opacity-70",
+      style: { padding: "5px 14px", borderRadius: 999, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "完成")) : null,
+  drag ? h("div", { "data-wk": "phonedeskghost", style: { position: "fixed", zIndex: 80, left: drag.x - 32, top: drag.y - 34, width: 64, pointerEvents: "none", transform: "scale(1.12)", filter: "drop-shadow(0 10px 18px rgba(0,0,0,.22))" } }, iconOf(drag.key, false)) : null,
   !q.trim() && h("div", {
     ref: deskRef,
     className: "flex-1 min-h-0 flex overflow-x-auto",
@@ -6580,12 +6695,12 @@ function PhoneCarry({
     },
     style: { scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }
   }, pages),
-  !q.trim() && h("div", { className: "shrink-0 flex justify-center gap-1.5 py-1" }, layout.pages.map((_, i) => h("button", {
+  !q.trim() && h("div", { className: "shrink-0 flex justify-center gap-1.5 py-1" }, deskPages.map((_, i) => h("button", {
     key: i, onClick: () => deskRef.current && deskRef.current.scrollTo({ left: deskRef.current.clientWidth * i, behavior: "smooth" }),
     "aria-label": "第 " + (i + 1) + " 页",
     style: { width: i === deskPage ? 15 : 6, height: 6, borderRadius: 9, background: i === deskPage ? t.ink : "rgba(30,28,24,.25)", transition: "all .2s" }
   }))),
-  h("div", { "data-wk": "block", className: "shrink-0 mx-4 mb-3 px-3 py-2 grid grid-cols-4", style: { borderRadius: 25, background: "rgba(255,255,255,.66)", border: "1px solid rgba(255,255,255,.74)", boxShadow: "0 12px 30px rgba(35,31,25,.11)" } }, layout.dock.map(k => appIcon(appByKey(k), true))), roomPick && onPhoneRoom && h(Sheet, { onClose: () => setRoomPick(false) },
+  h("div", { "data-wk": "block", "data-deskdock": "1", className: "shrink-0 mx-4 mb-3 px-3 py-2 grid grid-cols-4", style: { borderRadius: 25, background: "rgba(255,255,255,.66)", border: "1px solid rgba(255,255,255,.74)", boxShadow: "0 12px 30px rgba(35,31,25,.11)" } }, desk.dock.map((k, i) => slot(k, "dock", 0, i, true))), roomPick && onPhoneRoom && h(Sheet, { onClose: () => setRoomPick(false) },
     h(Eyebrow, { style: { marginBottom: 6 } }, "看哪间房里的他"),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, "每间房一部手机，app 还是这些，里面是那间房里的他；跟主聊天那部分开存，互不影响。第一次打开哪个 app 才生成。"),
     h("div", { "data-wk": "phoneroomlist", className: "space-y-1 max-h-72 overflow-y-auto" }, (phoneRooms || []).map(r => { const on = (phoneRoomId || "main") === r.id;
