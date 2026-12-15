@@ -23,13 +23,14 @@ function load() {
   return ctx;
 }
 
-test("CSS 格收 .html，原样传、认成心声卡；带脚本的不收", () => {
+test("CSS 格收 .html，原样传、认成心声卡；带脚本的也收", () => {
   const ctx = load(), N = ctx.window.Nest;
   const html = "<!--栏\n天气 ｜ 窗外\n-->\n<div>{{心声}} {{天气}}</div>";
   const r = N.fromFile("css", html, "雨天.html");
   assert.equal(r.payload, html);
   assert.equal(r.note, "心声卡");
-  assert.throws(() => N.fromFile("css", "<div></div><script>x</script>", "a.html"), /脚本/);
+  // 带脚本的心声卡也收（她 2026-12-14 选了让后台放行）
+  assert.equal(N.fromFile("css", "<div></div><script>x</script>", "a.html").note, "心声卡");
   // 普通 CSS 照旧
   assert.match(N.fromFile("css", "a{color:red}", "a.css").note, /CSS/);
   const nest = fs.readFileSync("js/nest.js", "utf8");

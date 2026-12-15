@@ -196,7 +196,6 @@
     }
     // 心声卡的 html（她 2026-12-14「就是css那格」）：原样传；导进来时放给谁，就换上谁点头像弹的心声卡
     if (kind === "css" && isStateHtml(t)) {
-      if (/<\s*script|javascript:/i.test(t)) throw new Error("这张心声卡带着脚本，小窝的 CSS 格不收脚本：把 <script> 那段去掉再传");
       return { payload: t, title: base, note: "心声卡" };
     }
     if (kind === "css") return { payload: /\.docx$/i.test(name || "") ? unWord(t) : t, title: base, note: t.length + " 字的 CSS" };
