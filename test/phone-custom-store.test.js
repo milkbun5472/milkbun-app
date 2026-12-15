@@ -54,3 +54,11 @@ test("别的 app 刷新也避开自定义 app 写过的；自定义 app 刷自�
   assert.ok(/phoneRoundDigest\(fresh, key\)\.concat\(pcDigest\(char\.id\)\)/.test(app));
   assert.ok(/a\.data, false, null, a\.id\)/.test(pc) && /pcDigest\(c\.id, exceptId\)/.test(app));
 });
+test("写死检查：小窗能量字数；清空内容再画一遍，剩一大半就提示；刷新要求写一份新的", () => {
+  assert.ok(GenFrame.bridge("APP", ["save"]).includes("__simProbe"));
+  const pc = rd("js/phone-custom.js");
+  assert.ok(/const looksBaked = /.test(pc) && /"data-wk": "phonecustombaked"/.test(pc) && /__simProbe: 1, tag: "blank"/.test(pc));
+  assert.ok(/一个字都不直接写在 HTML 或脚本里/.test(PhoneCustom.uiInstruction({ name: "x" }, "甲", "", false)));
+  const d = PhoneCustom.dataInstruction({ name: "x" }, "甲");
+  assert.ok(/写一份新的/.test(d) && !/还成立的照抄沿用/.test(d));
+});

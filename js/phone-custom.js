@@ -47,7 +47,7 @@
       + (app.want ? "她想在里面看到：" + S(app.want) + "。" : "")
       + "\n照" + who + "这个人（他的人设、身份、生活、跟她的关系），把这个 app 做出来：交一整份能直接运行的 HTML。"
       + "\n【样子】这个 app 有自己的气质，界面照它是什么东西来设计：配色、字体、排版、装饰都可以有个性，不用像系统自带的 app；手机竖屏 390 宽左右，不写死像素宽度，不出现横向滚动。顶上要让开状态栏：最外层顶部留 padding: calc(env(safe-area-inset-top) + 12px)；左上角留出 56×44 的空位（外面会放一颗返回键浮在那里）。"
-      + "\n【内容和界面分开】页面里所有给人看的内容都从数据来：定义 window.render = function(data){…}，每次被调用就照 data 把整页画出来（可以反复调用）。内容另外写在一段 <script type=\"application/json\" id=\"appdata\">…</script> 里：这是" + who + "手机里这个 app 现在真有的东西，用他的口气和生活写，结构由你定，键名起得稳定，以后刷新内容会照同一套键名重写。"
+      + "\n【内容和界面分开】页面里除了标签名、按钮名、栏目标题这类固定的字，其余看得见的内容一律从数据里读出来画：简介、名字、数字、统计、列表里的每一条、详情页里的字都算内容，一个字都不直接写在 HTML 或脚本里（以后刷新只换数据，写死在页面里的永远不会变）。定义 window.render = function(data){…}，每次被调用就照 data 把整页画出来（可以反复调用）。内容另外写在一段 <script type=\"application/json\" id=\"appdata\">…</script> 里：这是" + who + "手机里这个 app 现在真有的东西，用他的口气和生活写，结构由你定，键名起得稳定，以后刷新内容会照同一套键名重写。"
       + "\n【能点进去、有好几层】这是一个真能用的 app，不是一张海报：每个标签页都有自己的内容，点得开；列表里的每一条点开都有详情页（更多信息、他的备注、相关的东西），详情页左上有返回回到原来那一层；按钮按了要有结果（切过去、展开、筛选、打勾这类在界面里就能完成的）。所以 appdata 里每一条都要写够详情页要用的那些字段，每个标签页的内容都要有。小游戏这类本地交互也可以有；需要记住的东西（玩到第几关、勾了哪几项）调用 window.APP.save(对象) 存下来，下次 render 时在 data.__state 里读回来。"
       + "\n" + (g.GenFrame && g.GenFrame.uiRules ? g.GenFrame.uiRules("APP") : "")
       + "\n【图标】另外画一个桌面图标，放在 <script type=\"image/svg+xml\" id=\"appicon\">…</script> 里：一个 viewBox=\"0 0 24 24\" 的 svg，只用线条（fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" 圆头圆角），不写颜色、不写字，一眼看得出这个 app 是做什么的。"
@@ -58,21 +58,29 @@
   }
   function dataInstruction(app, who) {
     return "在" + who + "的手机里有一个叫「" + S(app.name) + "」的 app" + (app.desc ? "（" + S(app.desc) + "）" : "") + "。下面是它现在的内容。"
-      + "\n照" + who + "这几天的生活和跟她的近况，把这份内容更新一遍：还成立的照抄沿用，过时的改掉，加上这几天新有的；用他的口气写。"
+      + "\n照" + who + "这几天的生活，写一份新的：这几天新发生、新记下的要加进来，跟着日子会变的（最近在做的、数字、进度、近况、心情）照现在改，过时的换掉；只有一直不变的那种（名字、账号、身份这类）才照抄。刷完要看得出是新的一份。用他的口气写。"
       + "\n键名和结构跟原来一模一样，不加不减键；只交 JSON。";
   }
 
   // 小窗：跟模拟器同一套 bridge，命名空间叫 APP，动作只有 save
-  function Frame({ html, data, state, onSave, onFail, onOk, title }) {
+  // 内容全清空的那一份：字变空、列表变空、数字留着（不然 0 也算字）；用来量界面里写死了多少
+  const blankOf = v => typeof v === "string" ? "" : Array.isArray(v) ? [] : v && typeof v === "object" ? Object.keys(v).reduce((o, k) => (o[k] = blankOf(v[k]), o), {}) : v;
+  // 写死的判法：内容清空以后还剩一大半看得见的字，而且不是只剩几个标签名那么点
+  const looksBaked = (blank, full) => blank > 0 && full > 0 && blank >= 60 && blank / full > 0.45;
+  function Frame({ html, data, state, onSave, onFail, onOk, onBaked, title }) {
     const ref = React.useRef(null), ready = React.useRef(false), ok = React.useRef(false);
     const cur = React.useRef(null); cur.current = { data, state }; const seen = React.useRef([]);
-    const saveRef = React.useRef(onSave), failRef = React.useRef(onFail), okRef = React.useRef(onOk); saveRef.current = onSave; failRef.current = onFail; okRef.current = onOk;
+    const saveRef = React.useRef(onSave), failRef = React.useRef(onFail), okRef = React.useRef(onOk), bakedRef = React.useRef(onBaked), probeRef = React.useRef({}); saveRef.current = onSave; failRef.current = onFail; okRef.current = onOk; bakedRef.current = onBaked;
     const push = () => { const f = ref.current; if (!f || !f.contentWindow || !ready.current) return; const c = cur.current;
       try { f.contentWindow.postMessage({ __simData: 1, data: Object.assign({}, (c.data && typeof c.data === "object" && !Array.isArray(c.data)) ? c.data : { items: c.data }, { __state: c.state || null }) }, "*"); } catch (e) {} };
     React.useEffect(() => {
       const on = e => { const f = ref.current; if (!f || e.source !== f.contentWindow) return; const d = e.data || {}; if (!d.__sim) return;
         if (d.type === "ready") { ready.current = true; push(); }
-        else if (d.type === "rendered") { ok.current = true; if (okRef.current) okRef.current(); }
+        else if (d.type === "rendered") { const first = !ok.current; ok.current = true; if (okRef.current) okRef.current();
+          // 预览时量一次：先照「内容全清空」画、再照原样画，比完了把真内容推回去（她看到的还是原样）
+          if (first && bakedRef.current) { const f = ref.current; try { f.contentWindow.postMessage({ __simProbe: 1, tag: "blank", data: Object.assign(blankOf(cur.current.data || {}), { __state: null }) }, "*"); f.contentWindow.postMessage({ __simProbe: 1, tag: "full", data: Object.assign({}, cur.current.data || {}, { __state: null }) }, "*"); } catch (x) {} } }
+        else if (d.type === "probe") { const n = Number((d.args || [])[0]), tag = (d.args || [])[1]; probeRef.current[tag] = n;
+          if (tag === "full") { push(); const b = probeRef.current.blank; if (bakedRef.current && n > 0 && b >= 0) bakedRef.current(looksBaked(b, n), b, n); } }
         // 「Script error.」是小窗里跨源脚本报的空话（她 2026-12-15 截图：页面明明画出来了，底下还挂着这句），不带任何信息，不当出错；
         //   画出来之前报的错先记着，等它真画出来了就收回去——只有十几秒都没画出来才算这一版坏了
         else if (d.type === "error") { const m = S((d.args || [])[0] || "界面出错了"); if (/^script error\.?$/i.test(m.trim())) return; if (!ok.current && failRef.current) failRef.current(m); else if (ok.current && seen.current.indexOf(m) < 0) { seen.current.push(m); g.__toast && g.__toast("这个界面这里出错了：" + m.slice(0, 60) + "（不满意可以去应用商店重做界面）"); } }
@@ -126,12 +134,13 @@
     const [apps, setApps] = React.useState(() => listFor(char.id));
     const [form, setForm] = React.useState(null);      // { id?, name, desc, want }
     const [draft, setDraft] = React.useState(null);    // { ui, data, n }
+    const [baked, setBaked] = React.useState(false);   // 预览量出来内容写死在界面里
     const [busy, setBusy] = React.useState(false), [err, setErr] = React.useState(""), [delArm, setDelArm] = React.useState(null); const [iconBusy, setIconBusy] = React.useState(null);
     const gen = async dir => {
       if (busy || !host || !form || !S(form.name).trim()) return; setBusy(true); setErr("");
       try { const raw = await host.ui(char, uiInstruction(form, who, dir, !!draft));
         const html0 = g.GenFrame.pickHtml(raw); if (!html0) throw new Error("没交回一页能用的界面，再生成一次");
-        const si = splitIcon(html0), sp = splitData(si.html); setDraft({ ui: sp.html, data: sp.data || {}, icon: si.icon, n: ((draft && draft.n) || 0) + 1 });
+        const si = splitIcon(html0), sp = splitData(si.html); setBaked(false); setDraft({ ui: sp.html, data: sp.data || {}, icon: si.icon, n: ((draft && draft.n) || 0) + 1 });
       } catch (e) { setErr(S(e && e.message || e)); } finally { setBusy(false); }
     };
     const keep = () => {
@@ -149,10 +158,11 @@
 
     // 预览：整屏是生成出来的界面，底下一排操作
     if (draft) return h("div", { "data-wk": "phonecustompreview", style: { position: "fixed", inset: 0, zIndex: 40, background: "#fff" } },
-      h(Frame, { html: draft.ui, data: draft.data, title: form.name, onFail: m => setErr("这一版出错了：" + m + "，可以重新生成"), onOk: () => setErr("") }),
+      h(Frame, { html: draft.ui, data: draft.data, title: form.name, onFail: m => setErr("这一版出错了：" + m + "，可以重新生成"), onOk: () => setErr(""), onBaked: bad => setBaked(bad) }),
       floatBack(() => setDraft(null)),
       h("div", { "data-wk": "phonecustombar", style: { position: "absolute", zIndex: 5, left: 0, right: 0, bottom: 0, padding: "10px 12px calc(env(safe-area-inset-bottom) * 0.4 + 10px)", background: "rgba(250,248,244,.94)", borderTop: "1px solid rgba(0,0,0,.08)" } },
         err ? h("div", { style: { marginBottom: 8, fontFamily: F_BODY, fontSize: fs(12), color: "#b4463a", lineHeight: 1.5 } }, err) : null,
+        baked ? h("div", { "data-wk": "phonecustombaked", style: { marginBottom: 8, fontFamily: F_BODY, fontSize: fs(12), color: "#9a6a1c", lineHeight: 1.5 } }, "这一版有不少内容直接写死在界面里，以后刷新内容这些字不会变。建议重新生成。") : null,
         h("div", { className: "flex", style: { gap: 8 } },
           h("button", { "data-wk": "phonecustomregen", onClick: () => gen(""), disabled: busy, className: "active:opacity-70", style: btn({ flex: 1, border: "1px solid rgba(0,0,0,.18)", color: "#333" }) }, busy ? "在生成…" : "重新生成"),
           h("button", { "data-wk": "phonecustomregendir", disabled: busy, className: "active:opacity-70", style: btn({ flex: 1, border: "1px solid rgba(0,0,0,.18)", color: "#333" }),
