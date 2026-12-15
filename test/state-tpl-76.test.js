@@ -136,3 +136,17 @@ test("心声卡能导出成一个 .html；手填的栏补成 <!--栏 --> 一起�
   assert.match(ed, /saveTextFile\(\(fileBase \|\| "心声卡"\) \+ "-心声卡\.html", txt, "text\/html"\)/);
   assert.match(ed, /"<!--栏\\n" \+ c\.fields\.map/);
 });
+
+test("整张接管：<!--整张--> 才接管；卡里写了 card.xxx 的那样 app 让出，没写的照样补上", () => {
+  assert.match(comp, /function stateTplWhole\(html\) \{ return \/<!--\\s\*整张\\s\*-->\/\.test/);
+  assert.match(comp, /const HTML_CARD_API = tok =>/);
+  assert.match(comp, /\["close","gaze","history","setWearing","delThought"\]/);
+  assert.match(comp, /\(api \? HTML_CARD_API\(tok\) : ''\)/);
+  assert.match(comp, /srcDoc: htmlCardDoc\(html, tok, !!onAct\)/);
+  const sc = slice(comp, "function StateCard(", "function readOfflineStyleDocument(");
+  assert.ok(sc.length > 500, "抠不出 StateCard");
+  assert.match(sc, /stateTplWhole\(tplHtml\) && page === "now" && !showHist/);
+  assert.match(sc, /has\("close"\) \? null : h\("button", \{ "data-wk": "statewholeclose"/);
+  assert.match(sc, /needGaze = gazeOn && window\.GazePage && !has\("gaze"\), needHist = hist\.length > 0 && !has\("history"\)/);
+  assert.match(sc, /onSetWearing\(String\(a\)\.trim\(\)\.slice\(0, 80\)\)/);
+});
