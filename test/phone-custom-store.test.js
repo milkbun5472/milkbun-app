@@ -30,3 +30,8 @@ test("小房间各一套、语言跟手机、全刷带上、桌面长按删", ()
   const i = ui.indexOf("const [custom, setCustom] = useState(null);"), j = ui.indexOf("if (lookOpen) return");
   assert.ok(i > 0 && ui.indexOf("const pcPress = useRef(null);") > i && ui.indexOf("const pcPress = useRef(null);") < j, "钩子放在提前 return 之前");
 });
+test("「Script error.」不当出错，画出来就收回报错（手机和模拟器都是）", () => {
+  const pc = rd("js/phone-custom.js"), sim = rd("js/sim.js");
+  assert.ok(/\/\^script error\\\.\?\$\/i\.test\(m\.trim\(\)\)\) return;/.test(pc) && /\/\^script error\\\.\?\$\/i\.test\(m\.trim\(\)\)\) return;/.test(sim));
+  assert.ok(/onOk: \(\) => setErr\(""\)/.test(pc));
+});

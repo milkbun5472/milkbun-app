@@ -42,17 +42,19 @@
   }
 
   // 小窗：跟模拟器同一套 bridge，命名空间叫 APP，动作只有 save
-  function Frame({ html, data, state, onSave, onFail, title }) {
+  function Frame({ html, data, state, onSave, onFail, onOk, title }) {
     const ref = React.useRef(null), ready = React.useRef(false), ok = React.useRef(false);
     const cur = React.useRef(null); cur.current = { data, state };
-    const saveRef = React.useRef(onSave), failRef = React.useRef(onFail); saveRef.current = onSave; failRef.current = onFail;
+    const saveRef = React.useRef(onSave), failRef = React.useRef(onFail), okRef = React.useRef(onOk); saveRef.current = onSave; failRef.current = onFail; okRef.current = onOk;
     const push = () => { const f = ref.current; if (!f || !f.contentWindow || !ready.current) return; const c = cur.current;
       try { f.contentWindow.postMessage({ __simData: 1, data: Object.assign({}, (c.data && typeof c.data === "object" && !Array.isArray(c.data)) ? c.data : { items: c.data }, { __state: c.state || null }) }, "*"); } catch (e) {} };
     React.useEffect(() => {
       const on = e => { const f = ref.current; if (!f || e.source !== f.contentWindow) return; const d = e.data || {}; if (!d.__sim) return;
         if (d.type === "ready") { ready.current = true; push(); }
-        else if (d.type === "rendered") ok.current = true;
-        else if (d.type === "error") { const m = S((d.args || [])[0] || "界面出错了"); if (!ok.current && failRef.current) failRef.current(m); }
+        else if (d.type === "rendered") { ok.current = true; if (okRef.current) okRef.current(); }
+        // 「Script error.」是小窗里跨源脚本报的空话（她 2026-12-15 截图：页面明明画出来了，底下还挂着这句），不带任何信息，不当出错；
+        //   画出来之前报的错先记着，等它真画出来了就收回去——只有十几秒都没画出来才算这一版坏了
+        else if (d.type === "error") { const m = S((d.args || [])[0] || "界面出错了"); if (/^script error\.?$/i.test(m.trim())) return; if (!ok.current && failRef.current) failRef.current(m); }
         else if (d.type === "act" && (d.args || [])[0] === "save" && saveRef.current) saveRef.current((d.args || [])[1]); };
       g.addEventListener("message", on);
       const tm = setTimeout(() => { if (!ok.current && failRef.current) failRef.current("界面十几秒没画出来"); }, 15000);
@@ -82,7 +84,7 @@
       } catch (e) { setErr(S(e && e.message || e)); } finally { setBusy(false); }
     };
     return h("div", { "data-wk": "phonecustomapp", style: { position: "fixed", inset: 0, zIndex: 40, background: "#fff" } },
-      h(Frame, { html: a.ui, data: a.data, state: a.state, title: a.name, onSave: st => { const l = patchApp(char.id, a.id, () => ({ state: st })); setA(l.find(x => x.id === a.id) || a); }, onFail: m => setErr("界面出错了：" + m) }),
+      h(Frame, { html: a.ui, data: a.data, state: a.state, title: a.name, onSave: st => { const l = patchApp(char.id, a.id, () => ({ state: st })); setA(l.find(x => x.id === a.id) || a); }, onFail: m => setErr("界面出错了：" + m), onOk: () => setErr("") }),
       floatBack(onBack),
       h("button", { "data-wk": "phonecustomrefresh", onClick: refresh, disabled: busy, className: "active:opacity-70",
         style: btn({ position: "absolute", zIndex: 5, right: 8, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 14px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, busy ? "在写…" : "刷新内容"),
@@ -119,7 +121,7 @@
 
     // 预览：整屏是生成出来的界面，底下一排操作
     if (draft) return h("div", { "data-wk": "phonecustompreview", style: { position: "fixed", inset: 0, zIndex: 40, background: "#fff" } },
-      h(Frame, { html: draft.ui, data: draft.data, title: form.name, onFail: m => setErr("这一版出错了：" + m + "，可以重新生成") }),
+      h(Frame, { html: draft.ui, data: draft.data, title: form.name, onFail: m => setErr("这一版出错了：" + m + "，可以重新生成"), onOk: () => setErr("") }),
       floatBack(() => setDraft(null)),
       h("div", { "data-wk": "phonecustombar", style: { position: "absolute", zIndex: 5, left: 0, right: 0, bottom: 0, padding: "10px 12px calc(env(safe-area-inset-bottom) * 0.4 + 10px)", background: "rgba(250,248,244,.94)", borderTop: "1px solid rgba(0,0,0,.08)" } },
         err ? h("div", { style: { marginBottom: 8, fontFamily: F_BODY, fontSize: fs(12), color: "#b4463a", lineHeight: 1.5 } }, err) : null,

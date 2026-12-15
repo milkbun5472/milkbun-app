@@ -703,7 +703,7 @@
         if (d.type === "ready") { readyRef.current = true; push(); }
         else if (d.type === "rendered") okRef.current = true;
         else if (d.type === "bg") { const c = String((d.args || [])[0] || ""); if (/^(rgb|#)/.test(c) && onBgRef.current) onBgRef.current(c); }
-        else if (d.type === "error") { const m = String((d.args || [])[0] || "界面出错了"); if (!okRef.current) failRef.current(m); else if (seenErr.current.indexOf(m) < 0) { seenErr.current.push(m); window.toast && toast("这套界面这里出错了：" + m.slice(0, 60) + "（点右下「⋯」能用内置的）"); } }
+        else if (d.type === "error") { const m = String((d.args || [])[0] || "界面出错了"); if (/^script error\.?$/i.test(m.trim())) return; if (!okRef.current) failRef.current(m); else if (seenErr.current.indexOf(m) < 0) { seenErr.current.push(m); window.toast && toast("这套界面这里出错了：" + m.slice(0, 60) + "（点右下「⋯」能用内置的）"); } }
         else if (d.type === "act") actRef.current(String((d.args || [])[0] || ""), (d.args || []).slice(1), shownIdx.current);
       };
       window.addEventListener("message", on);
