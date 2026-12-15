@@ -1,9 +1,9 @@
 <!--栏
-问AI ｜ 他这一轮偷偷打开 AI 聊天软件，打给 AI 的那段话：想问她刚才那句是什么意思、该怎么回、自己是不是做错了什么之类，从这一轮的具体事情里来；用他自己打字的样子写，可以带错字、口语、省略，别人看不到所以很真实
-AI答 ｜ AI 给他的回复：一本正经、条理分明、有点像在写分析报告，可能分点、可能给出几种回法，也可能完全没抓住重点；用 AI 那种客气周到的腔调
+问AI ｜ 他这一轮偷偷打开 ChatGPT，打给它的那段话：想问她刚才那句是什么意思、该怎么回、自己是不是做错了什么之类，从这一轮的具体事情里来；用他自己打字的样子写，可以带错字、口语、省略，别人看不到所以很真实
+AI答 ｜ ChatGPT 给他的回复：一本正经、条理分明、有点像在写分析报告，可能分点、可能给出几种回法，也可能完全没抓住重点；用 ChatGPT 那种客气周到的腔调
 他追问 ｜ 他看完回复以后又打的一句：不服、追问、吐槽 AI，或者干脆说算了；短
-AI再答 ｜ AI 对那一句的回复，短，一两句
-采纳 ｜ 只写「采纳」「没采纳」「半采纳」三个之一：他最后发给她的话有没有用 AI 的建议
+AI再答 ｜ ChatGPT 对那一句的回复，短，一两句
+采纳 ｜ 只写「采纳」「没采纳」「半采纳」三个之一：他最后发给她的话有没有用 ChatGPT 的建议
 -->
 <!--整张-->
 <style>
@@ -12,13 +12,13 @@ body{font-family:-apple-system,"PingFang SC",sans-serif;background:transparent;c
 .ph{border-radius:34px;background:#fff;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.28);border:8px solid #111}
 .bar{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 10px;border-bottom:1px solid #eee;background:#fafafa}
 .bar .t{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px}
-.bar .t i{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,#7c6cff,#4ec2ff);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:12px}
+.bar .t i{width:22px;height:22px;border-radius:7px;background:#10a37f;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:12px}
 .bar button{border:none;background:none;font-size:18px;color:#888;padding:0 4px}
 .who{font-size:11px;color:#999;text-align:center;padding:8px 0 2px}
 .c{padding:10px 12px 14px;display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow-y:auto}
 .u{align-self:flex-end;max-width:84%;background:#f1f1f1;border-radius:18px 18px 4px 18px;padding:9px 13px;font-size:14px;line-height:1.55;white-space:pre-wrap}
 .a{align-self:flex-start;max-width:92%;display:flex;gap:8px}
-.a i{flex-shrink:0;width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#7c6cff,#4ec2ff);color:#fff;font-style:normal;font-size:11px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.a i{flex-shrink:0;width:24px;height:24px;border-radius:50%;background:#10a37f;color:#fff;font-style:normal;font-size:11px;display:flex;align-items:center;justify-content:center;margin-top:2px}
 .a div{font-size:14px;line-height:1.65;white-space:pre-wrap}
 .typing span{display:inline-block;width:6px;height:6px;margin-right:3px;border-radius:50%;background:#bbb;animation:b 1s infinite}
 .typing span:nth-child(2){animation-delay:.15s}.typing span:nth-child(3){animation-delay:.3s}
@@ -31,17 +31,17 @@ body{font-family:-apple-system,"PingFang SC",sans-serif;background:transparent;c
 .foot button{border:none;border-radius:999px;background:rgba(255,255,255,.9);padding:6px 14px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 </style>
 <div class="ph">
-  <div class="bar"><span class="t"><i>✦</i>AI 助手</span><button onclick="card.close()">×</button></div>
+  <div class="bar"><span class="t"><i>✦</i>ChatGPT</span><button onclick="card.close()">×</button></div>
   <div class="who">{{名字}} 的手机 · {{心情}}</div>
   <div class="c" id="c"></div>
-  <div class="inp">给 AI 发消息…<b>↑</b></div>
+  <div class="inp">询问任何问题<b>↑</b></div>
 </div>
 <div class="foot"><button onclick="card.gaze()">Ta 眼里</button><button onclick="card.history()">翻旧的</button></div>
 <script>(function(){
 var n=(window.STATE||{}).now||{},C=document.getElementById('c');
 var seq=[['u',n['问AI']],['a',n['AI答']],['u',n['他追问']],['a',n['AI再答']]].filter(function(x){return String(x[1]||'').trim()});
 function bub(k,t){var e=document.createElement('div');if(k==='u'){e.className='u';e.textContent=t}else{e.className='a';e.innerHTML='<i>✦</i><div></div>';e.lastChild.textContent=t}C.appendChild(e);C.scrollTop=1e6;return e}
-var i=0;(function next(){if(i>=seq.length){var v=String(n['采纳']||'').trim();if(v){var e=document.createElement('div');e.className='verdict'+(v==='没采纳'?' no':'');var T=n['TA']||'他';e.textContent=v==='采纳'?'✓ '+T+'照着 AI 说的回了':v==='没采纳'?'✗ '+T+'没听 AI 的':'△ '+T+'只听了一半';C.appendChild(e)}return}
+var i=0;(function next(){if(i>=seq.length){var v=String(n['采纳']||'').trim();if(v){var e=document.createElement('div');e.className='verdict'+(v==='没采纳'?' no':'');var T=n['TA']||'他';e.textContent=v==='采纳'?'✓ '+T+'照着 GPT 说的回了':v==='没采纳'?'✗ '+T+'没听 GPT 的':'△ '+T+'只听了一半';C.appendChild(e)}return}
   var s=seq[i++];if(s[0]==='a'){var w=document.createElement('div');w.className='a typing';w.innerHTML='<i>✦</i><div><span></span><span></span><span></span></div>';C.appendChild(w);setTimeout(function(){w.remove();bub('a',s[1]);setTimeout(next,500)},700)}else{bub('u',s[1]);setTimeout(next,500)}})();
 if(!seq.length){bub('a','（这一轮'+(n['TA']||'他')+'没来问）')}
 })();</script>
