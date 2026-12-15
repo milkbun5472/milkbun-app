@@ -109,5 +109,5 @@ test("真配用半窗的那一处，皮也得穿对", () => {
   // 同人文「新世界观」那块：父页铺的是 pageSkin("paper")，掀起来那块退回平色
   // 就等于从纸上掀起一块塑料板（no-half-sheet.md 的 skin 那一节）
   assert.match(fanfic, /className: "w-full rounded-t-3xl px-6 pt-5 pb-8", style: pageSkin\("paper", t, \{ strength: \.6, corner: false \}\)/);
-  assert.match(fanfic, /style: pageSkin\("paper", t, \{ strength: \.6 \}\)/, "父页那张纸不见了，两边就不是同一张了");
+  assert.match(fanfic, /(?:style: |: )pageSkin\("paper", t, \{ strength: \.6 \}\)/, "父页那张纸不见了，两边就不是同一张了");   // 2026-12-14 选了「自己的图」时阅读页铺那张图
 });

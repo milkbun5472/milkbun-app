@@ -173,12 +173,18 @@
     { id: "kraft", label: "牛皮", hint: "毛边本", bg: "#e2d4ba", bg2: "#ece1cb", ink: "#3b2f1e", sub: "#63523a", fog: "#a39070", line: "#d0bd9c", accent: "#9d4f34", tint: "#4c6350" },
     { id: "bamboo", label: "竹青", hint: "线装书", bg: "#e4e8dd", bg2: "#eef1e8", ink: "#242a22", sub: "#4b5347", fog: "#93998c", line: "#d2d8c8", accent: "#8a5340", tint: "#3f6459" },
     { id: "night", label: "深夜", hint: "关灯读", bg: "#191919", bg2: "#232322", ink: "#e6e1d6", sub: "#b4aea1", fog: "#7e796e", line: "#333230", accent: "#c98d5a", tint: "#7ba0b8" },
-    { id: "ink", label: "墨蓝", hint: "深夜·冷", bg: "#161a20", bg2: "#1f242c", ink: "#dfe4ea", sub: "#a9b1bb", fog: "#767e88", line: "#2c323a", accent: "#c98d7a", tint: "#7fa8c4" }
+    { id: "ink", label: "墨蓝", hint: "深夜·冷", bg: "#161a20", bg2: "#1f242c", ink: "#dfe4ea", sub: "#a9b1bb", fog: "#767e88", line: "#2c323a", accent: "#c98d7a", tint: "#7fa8c4" },
+    // 自己的图（她 2026-12-14「同人文也弄」，跟别册同一件事）：图在设置里 wall（本机图库 img_ficwall_），上面蒙一层纱；字深字浅照 wallLight
+    { id: "custom", label: "自己的图", hint: "挑一张图", bg: "#efe8d9", bg2: "#f6f1e6", ink: "#2b2622", sub: "#4f463c", fog: "#6d6458", line: "#d6cbb7", accent: "#a8543f", tint: "#4a6484", custom: true }
   ];
+  const FIC_CUSTOM_LIGHT = { bg: "#1f1e1b", bg2: "#2a2825", ink: "#f4efe6", sub: "#ddd5c8", fog: "#b8af9f", line: "#45413b", accent: "#e0a27a", tint: "#9cc0d6" };
   const FIC_PAPER_DEFAULT = "cream";
   function ficPaper(cfg) {
     const want = (cfg && cfg.paper) || FIC_PAPER_DEFAULT;
-    return FIC_PAPERS.find(function (p) { return p.id === want; }) || FIC_PAPERS[0];
+    const p0 = FIC_PAPERS.find(function (p) { return p.id === want; }) || FIC_PAPERS[0];
+    if (!p0.custom) return p0;
+    const c = loadCfg();
+    return Object.assign({}, p0, c.wallLight ? FIC_CUSTOM_LIGHT : {}, { wall: c.wall || "", veil: c.wallVeil == null ? .45 : Number(c.wallVeil), light: !!c.wallLight });
   }
   // 纸的小样。⚠️示范用「A × B」这种【格式示范】，不写「裴照川 × 我」——
   // 那是【内容示范】，跟 施工规则/prompt-no-content-samples.md 说的是同一件事：
