@@ -31192,7 +31192,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 从逛论坛的角色里随手挑两位，各发一条到她正在看的这一版；在「关注」「收藏」上按就让 TA 们自己挑吧。
   // ⚠️一位一次调用（各走各的线路）——两位是按次计费下的折中：一次刷新能看到两个人，不至于一按扣一大笔。
   const FORUM_CHAR_BATCH = 2;
-  const genForumCharPosts = async tab => {
+  // ids：她在吧里「指定谁来发」勾的那几个（群友 2026-12-15）；不给就照旧随机挑两个
+  const genForumCharPosts = async (tab, ids) => {
     if (!active) { toast("请先到设置配置 API"); return; }
     const off = forumOffRef.current || [];
     // 切在某个世界里：只请这个世界的人（群友 2026-12-08：在她自己开的世界里点「请TA们发帖」，说发了，点进去没有——
@@ -31200,7 +31201,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const _cw = typeof forumCurWorld === "function" ? forumCurWorld() : "*";
     const pool = liveChars.filter(c => !off.includes(c.id) && !isBody(c.id) && (_cw === "*" || charWorldOf(c.id) === _cw));
     if (!pool.length) { toast(_cw === "*" ? "没有在逛论坛的 char——去论坛设置里打开" : "这个世界里没有在逛论坛的 char——去论坛设置，把角色换进这个世界"); return; }
-    const pick = pool.slice().sort(() => Math.random() - 0.5).slice(0, FORUM_CHAR_BATCH);
+    const want = Array.isArray(ids) && ids.length ? pool.filter(c => ids.indexOf(c.id) >= 0) : null;
+    if (want && !want.length) { toast("勾的这几个不在这里逛论坛"); return; }
+    const pick = want ? want.slice(0, 6) : pool.slice().sort(() => Math.random() - 0.5).slice(0, FORUM_CHAR_BATCH);
     const board = typeof forumBoardsAll === "function" && forumBoardsAll().includes(tab) ? tab : "";
     setGen(g => ({ ...g, forum: "chars" }));
     try {

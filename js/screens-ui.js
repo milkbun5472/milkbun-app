@@ -2599,6 +2599,8 @@ function Forum({
   const [noticeTab, setNoticeTab] = useState("cmt");   // 小红书消息页：评论和@ / 赞和收藏 / 新增关注
   const [searchSort, setSearchSort] = useState("hot");
   const [xhsPage, setXhsPage] = useState(0);            // 多图笔记现在翻到第几张 // 小红书搜索结果：最热 / 最新   // 小红书主页那三栏：笔记 / 收藏 / 赞过  // 置顶吧规那块牌子，默认只露第一条
+  const [whoPick, setWhoPick] = useState(null);   // 吧里「指定谁来发」（群友 2026-12-15）：null＝没开；数组＝勾上的角色 id
+  const [boardPick, setBoardPick] = useState(null); // 主页「让 TA 发一条」先挑发在哪个吧：null＝没开；角色对象＝在给谁挑
   const [refreshMenu, setRefreshMenu] = useState(false);  // 右上角刷新键点开的那张小单子
   const [pick, setPick] = useState(null);
   const [editPost, setEditPost] = useState(null);   // 改自己的帖：{ id, title, body }   // 多选删帖：null＝没在选；数组＝选中的帖 id
@@ -3482,7 +3484,7 @@ function Forum({
           [[false, "单列"], [true, "双列 · 小红书"]].map(([v, zh]) => h("button", { key: zh, "data-wk": "folayout", "data-on": cardLayout === v ? "1" : "0", onClick: () => setCardLayout(v),
             className: "active:opacity-70", style: { minHeight: 32, padding: "0 12px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))",
               color: cardLayout === v ? FORUM_SKIN.paper : FORUM_SKIN.sub, background: cardLayout === v ? FORUM_SKIN.accent : "transparent", border: "1px solid " + (cardLayout === v ? FORUM_SKIN.accent : FORUM_SKIN.line) } }, zh))),
-        !isMe && h("button", { onClick: () => onGenCharPost(c, "日常吧"), disabled: gen && gen.forum === "char_" + c.id, className: "mt-3 px-3.5 py-1.5 active:opacity-70 disabled:opacity-40", style: { borderRadius: 999, border: `1px solid ${t.line}`, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, gen && gen.forum === "char_" + c.id ? "发帖中…" : "＋ 让 TA 发一条")),
+        !isMe && h("button", { "data-wk": "fogencharpost", onClick: () => setBoardPick(c), disabled: gen && gen.forum === "char_" + c.id, className: "mt-3 px-3.5 py-1.5 active:opacity-70 disabled:opacity-40", style: { borderRadius: 999, border: `1px solid ${t.line}`, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, gen && gen.forum === "char_" + c.id ? "发帖中…" : "＋ 让 TA 发一条")),
       cardLayout ? xhsProfile(mine, isMe) : null,
       !cardLayout && mine.length === 0 && h(Empty, { text: isMe ? "你还没发过帖" : "TA 还没有公开发帖", sub: isMe ? "" : "匿名吧的帖子不会显示在这里" }),
       !cardLayout && mine.map(p => postRow(p, true)));
@@ -3893,6 +3895,7 @@ function Forum({
       h("div", { "data-wk": "block", style: { position: "absolute", top: safeTop(46), right: 12, zIndex: 41, minWidth: 168, padding: 5, borderRadius: 10, background: FORUM_SKIN.paper, border: "1px solid " + FORUM_SKIN.line, boxShadow: "0 12px 28px rgba(39,49,38,.18)", animation: "qqIn .16s ease both" } },
         [tab !== "关注" && ["刷新", tab === "发现" ? "网友来发笔记，话题随机" : "网友来发帖", () => onGenBoard(tab === "发现" ? xhsRandBoard() : tab)],
          onGenCharPosts && ["请TA们发帖", tab === "关注" || tab === "发现" ? "你的 char，自己挑吧" : "你的 char，发到「" + tab + "」", () => onGenCharPosts(tab === "发现" ? "关注" : tab)],
+         onGenCharPosts && tab !== "关注" && tab !== "发现" && ["指定谁来发", "勾几个 char，发到「" + tab + "」", () => setWhoPick([])],
          onDeletePosts && ["多选", "点几帖勾上，一起收藏或删掉", () => setPick([])]]
           .filter(Boolean).map((x, k) => h("button", { key: k, onClick: () => { setRefreshMenu(false); x[2](); }, className: "w-full text-left active:opacity-60",
             style: { display: "block", minHeight: 44, padding: "7px 11px", borderRadius: 7, borderTop: k ? "1px solid " + FORUM_SKIN.line : "none" } },
@@ -3900,6 +3903,20 @@ function Forum({
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: FORUM_SKIN.fog, marginTop: 1 } }, x[1]))),
         // 角色发帖带配图时要不要顺手画出来（她 2026-09-28，跟朋友圈那个是同一个开关件）
         h("div", { style: { padding: "0 11px", borderTop: "1px solid " + FORUM_SKIN.line } }, h(AutoImgSwitch, { storeKey: "x_forumAutoImg" })))),
+    // 指定谁来这个吧发（群友 2026-12-15「指定不了谁来特定的吧」）
+    whoPick && h(Sheet, { onClose: () => setWhoPick(null) },
+      h("div", { "data-wk": "fowhopick", style: { padding: "4px 4px 8px" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: FORUM_SKIN.ink, marginBottom: 10 } }, "请谁来「" + tab + "」发帖"),
+        h("div", { className: "flex flex-wrap", style: { gap: 8 } }, (characters || []).filter(c => c && !c.npc && !(forumOff || []).includes(c.id)).map(c => { const on = whoPick.includes(c.id);
+          return h("button", { key: c.id, "data-wk": "fowhopickone", "data-on": on ? "1" : "0", onClick: () => setWhoPick(on ? whoPick.filter(x => x !== c.id) : whoPick.concat([c.id])), className: "active:opacity-70",
+            style: { minHeight: 36, padding: "5px 13px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: on ? FORUM_SKIN.paper : FORUM_SKIN.sub, background: on ? FORUM_SKIN.accent : "transparent", border: "1px solid " + (on ? FORUM_SKIN.accent : FORUM_SKIN.line) } }, c.remark || c.name); })),
+        h("button", { "data-wk": "fowhopickgo", disabled: !whoPick.length, onClick: () => { const ids = whoPick; setWhoPick(null); onGenCharPosts(tab, ids); }, className: "w-full active:opacity-80", style: { marginTop: 14, minHeight: 44, borderRadius: 12, background: whoPick.length ? FORUM_SKIN.accent : FORUM_SKIN.line, color: FORUM_SKIN.paper, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, whoPick.length ? "请这 " + whoPick.length + " 个人来发" : "先勾人"))),
+    // 「让 TA 发一条」挑发在哪个吧（她 2026-12-15「不要写死日常吧」）
+    boardPick && h(Sheet, { onClose: () => setBoardPick(null) },
+      h("div", { "data-wk": "foboardpick", style: { padding: "4px 4px 8px" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: FORUM_SKIN.ink, marginBottom: 10 } }, "让" + (boardPick.remark || boardPick.name) + "发在哪个吧"),
+        h("div", { className: "flex flex-wrap", style: { gap: 8 } }, (typeof forumBoardsAll === "function" ? forumBoardsAll() : ["日常吧"]).map(b => h("button", { key: b, "data-wk": "foboardpickone", onClick: () => { const c = boardPick; setBoardPick(null); onGenCharPost(c, b); }, className: "active:opacity-70",
+          style: { minHeight: 36, padding: "5px 13px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: FORUM_SKIN.sub, border: "1px solid " + FORUM_SKIN.line } }, b))))),
     // 悬浮发帖按钮（主页/搜索）
     // 转发 picker
     fwd && h(Sheet, { onClose: () => setFwd(null) },
