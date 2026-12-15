@@ -792,6 +792,11 @@
         if (!card.writing || stale) rows.push([{ "data-wk": "stamprewrite" }, reArm ? "再点一次：原来的文字会被换掉" : "✎ 重写这张卡（文字和分镜）", "花一次调用", () => { if (!reArm) { setReArm(true); return; } close();
           const st0 = C().load(); st0.cards = st0.cards.map(c => c.id === card.id ? Object.assign({}, c, { seen: {}, pokes: null, pokesSolo: null, pokesDuo: null }) : c); C().save(st0);
           onRewrite(card); toast("在重写这张：文字、分镜都换新的，写好以后点「重画」让卡面也跟上"); }, true]);
+        // 带一句方向重写（她 2026-12-15：「每次出框也很烦」）：平时照上面那行直接重写；想指定才点这行，写的那句只管这一次
+        if (!card.writing || stale) rows.push([{ "data-wk": "stamprewritedir" }, "✎ 带一句方向重写", "写一句想要的方向，只管这一次；花一次调用", () => { close();
+          requestAppPrompt("带一句方向重写", "想让这张往哪儿写（比如换个季节、写他吃醋）。只管这一次重写，原来的文字会被换掉。", "", v => { const dir = String(v || "").trim(); if (!dir) return;
+            const st0 = C().load(); st0.cards = st0.cards.map(c => c.id === card.id ? Object.assign({}, c, { seen: {}, pokes: null, pokesSolo: null, pokesDuo: null }) : c); C().save(st0);
+            onRewrite(Object.assign({}, card, { reDir: dir })); toast("在照这个方向重写，写好以后点「重画」让卡面也跟上"); }, "重写"); }]);
         return h("div", { "data-wk": "stampmoresheet", onClick: close, className: "fixed inset-0 flex items-end", style: { zIndex: 250, background: "rgba(20,18,14,.4)" } },
           h("div", { onClick: e => e.stopPropagation(), style: { width: "100%", padding: "8px 0 calc(env(safe-area-inset-bottom) + 10px)", background: "#FFF8E9", borderRadius: "16px 16px 0 0" } },
             rows.map(r => h("button", { key: r[1], ...r[0], onClick: r[3], className: "w-full text-left flex items-center active:opacity-70", style: { padding: "13px 20px", borderBottom: "1px solid rgba(47,42,34,.07)", gap: 10 } },
@@ -1239,7 +1244,10 @@
           h("button", { onClick: () => { const ok = album.filter(reOk).map(c => c.id); setReAllArm(false); setReSel(reSel.length === ok.length ? [] : ok); }, style: { padding: "6px 12px", borderRadius: 999, border: "1px solid rgba(87,119,103,.4)", color: "#577767", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "这一页全选"),
           h("button", { onClick: () => { setReSel(null); setReAllArm(false); }, style: { padding: "6px 12px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "rgba(47,42,34,.55)" } }, "取消"),
           h("button", { "data-wk": "stamprego", disabled: !picked.length, onClick: () => { if (!reAllArm) { setReAllArm(true); return; } onWrite(picked); setReSel(null); setReAllArm(false); toast("在重写 " + picked.length + " 张"); },
-            className: "active:opacity-70 disabled:opacity-40", style: { marginLeft: "auto", padding: "6px 16px", borderRadius: 999, background: reAllArm ? "#b23a2e" : "#285C4B", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, reAllArm ? "再点一次：重写" : "重写"))); })() : null;
+            className: "active:opacity-70 disabled:opacity-40", style: { marginLeft: "auto", padding: "6px 16px", borderRadius: 999, background: reAllArm ? "#b23a2e" : "#285C4B", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, reAllArm ? "再点一次：重写" : "重写"),
+          h("button", { "data-wk": "stampregodir", disabled: !picked.length, onClick: () => requestAppPrompt("带一句方向重写", "这 " + picked.length + " 张都照这一句的方向重写，只管这一次。", "", v => { const dir = String(v || "").trim(); if (!dir) return;
+              onWrite(picked.map(c => Object.assign({}, c, { reDir: dir }))); setReSel(null); setReAllArm(false); toast("在照这个方向重写 " + picked.length + " 张"); }, "重写"),
+            className: "active:opacity-70 disabled:opacity-40", style: { padding: "6px 12px", borderRadius: 999, border: "1px solid rgba(40,92,75,.45)", color: "#285C4B", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "带方向"))); })() : null;
     // 远信（她 2026-11-08）：对局页「远信」进来
     if (tab === "run" && window.StampRunPage) return h(window.StampRunPage, { characters, cards: (st.cards || []).filter(c => c && !c.writing), meName, meNameFor: props.meNameFor, toast,
       onBack: () => setTab("duel"), onRemember: props.onDuelRemember, closeOf: props.duelCloseOf, onChat: props.onDuelChat, onPhoto: props.onRunPhoto, useThumb: useStampThumb });

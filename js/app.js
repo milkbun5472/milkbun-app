@@ -19819,8 +19819,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 去重（10-26 起几轮）：只给前面写过什么事、卡上那句，说清这只用来避开重复——卡名不给（会照着学），名字重了由下面的代码认
   //   重写时不给这几张自己的旧版本；限时池只拿同一期比，节照样过
-  const stampPrev = (charId, skip, series) => (StampsCoreSafe().cards || []).filter(c => c.charId === charId && c.text && !c.writing && !(skip || []).includes(c.id) && (!series || c.series === series))
-    .slice(-30).map(c => "- " + (c.text.gist ? String(c.text.gist).slice(0, 50) : "（没记）") + (c.text.line ? "（卡上那句：" + String(c.text.line).slice(0, 30) + "）" : ""));
+  //   同一个主题的先全给（她 2026-12-15 群友「有几张剧情重复了」：原来只看最近 30 张，卡一多，早先同主题写过的就看不见了），再补最近的，一共最多 60 句
+  const stampPrev = (charId, skip, series, theme) => {
+    const cs = (StampsCoreSafe().cards || []).filter(c => c.charId === charId && c.text && !c.writing && !(skip || []).includes(c.id) && (!series || c.series === series));
+    const th = String(theme || "").trim(), same = !series && th ? cs.filter(c => String(c.theme || "").trim() === th).slice(-40) : [];
+    const pick = series ? cs.slice(-60) : cs.filter(c => same.indexOf(c) < 0).slice(-(60 - same.length)).concat(same);
+    return pick.map(c => "- " + (c.text.gist ? String(c.text.gist).slice(0, 50) : "（没记）") + (c.text.line ? "（卡上那句：" + String(c.text.line).slice(0, 30) + "）" : ""));
+  };
   const stampPrevLine = (prev, theme) => prev.length ? "\n你已经写过的" + (theme ? "「" + theme + "」" : "") + "卡，只用来避开重复：\n" + prev.join("\n")
     + "\n新写的换一件事、换个走向，卡上那句也别说一样的话" + (theme ? "；这个节照样过，节日里的东西可以再出现" : "") + "。" : "";
   // 卡名重了（群里 2026-11-10：张张「马德里夜风」）：代码比，不靠提示词——同一个人已有的卡、这一批里前面的卡，名字一样就算没写好
@@ -19958,7 +19963,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   存的性别不是男，就把任务里指他的「他」换掉（CharacterPronoun.replace：他们、其他、吉他这些词不动）
   //   换成他的名字，不换成「她」：任务里「她」已经是抽卡的那个人，两个「她」模型分不清谁是谁
   const stampHe = (char, t) => { try { const P = window.CharacterPronoun; const nm = String((char && char.name) || "").trim(); return P && P.replace && P.ta && nm && P.ta(char) !== "他" ? P.replace(t, nm) : t; } catch (e) { return t; } };
-  const stampRun = (char, cards, o) => runProbe(offlineApiFor(char.id), stampCtx(char, cards), { ...o, instruction: stampHe(char, o.instruction) });
+  // 带一句方向重写（她 2026-12-15）：她写的那句只跟着这一次重写走，挂在卡对象上传进来，不存进册子
+  const stampDirLine = cards => { const ds = (cards || []).map((c, i) => c && c.reDir ? ((cards.length > 1 ? "第 " + (i + 1) + " 张" : "这一张") + "：" + String(c.reDir).trim().slice(0, 200)) : "").filter(Boolean);
+    return ds.length ? "\n【她这次重写想要的方向】" + ds.join("；") + "。照这个方向重新想这一刻，其余照常写。" : ""; };
+  const stampRun = (char, cards, o) => runProbe(offlineApiFor(char.id), stampCtx(char, cards), { ...o, instruction: stampHe(char, o.instruction) + stampDirLine(cards) });
   const stampCtx = (char, cards) => { const x = ctxFor(char, { loreScope: "offline", loreText: stampLoreText(cards) }); return (cards || []).every(STAMP_FREE_FIT) ? Object.assign({}, x, { carryLog: "" }) : x; };
   // 写卡的 JSON 坏了多半是正文里带了没转义的英文引号或换行（她 2026-11-05：「解析失败：{"cards":[{"name":"月圆夜的狼爪"…」）：
   //   逐字走一遍，在字符串里碰到的引号后面不是 , } ] : 的，就当成正文里的引号转义掉；换行转成 \n
@@ -20009,7 +20017,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const saveT = (id, patch) => stampSaveCard(id, c0 => c0.writeTok && c0.writeTok !== tok ? c0 : { ...c0, ...patch });
     list.forEach(c => stampSaveCard(c.id, { writing: true, writingTs: Date.now(), writingBoot: boot, writeTok: tok, queued: false, err: "" }));
     try {
-      const ser = stampSeriesOf(list), prev = stampPrev(char.id, list.map(c => c.id), ser && ser.series);
+      const ser = stampSeriesOf(list), prev = stampPrev(char.id, list.map(c => c.id), ser && ser.series, list.every(c => c.theme && c.theme === list[0].theme) ? list[0].theme : "");
       const d = await stampRun(char, list, { ...LONG_WRITE, salvage: stampLooseJSON,
         voice: true,
         prose: true, loreFromTask: true, logFrom: "邮票册·写剧情", instruction: STAMP_CORE() + stampVoice(char) + stampBi(char) + "她在「邮票册」里抽到了几张印着你的邮票，每张是你的一个样子。下面按顺序写这几张。\n"
@@ -20047,7 +20055,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const saveT = (id, patch) => stampSaveCard(id, c0 => c0.writeTok && c0.writeTok !== tok ? c0 : { ...c0, ...patch });
     stampSaveCard(c.id, { writing: true, writingTs: Date.now(), writingBoot: boot, writeTok: tok, queued: false, err: "" });
     try {
-      const ser = stampSeriesOf([c]), prev = stampPrev(char.id, [c.id], ser && ser.series), me = userName(meOf(char.id));
+      const ser = stampSeriesOf([c]), prev = stampPrev(char.id, [c.id], ser && ser.series, c.theme), me = userName(meOf(char.id));
       const d = await stampRun(char, [c], { ...LONG_WRITE, salvage: stampLooseJSON,
         voice: true,
         prose: true, loreFromTask: true, logFrom: "邮票册·写剧情", instruction: STAMP_CORE() + stampVoice(char) + stampBi(char) + "她在「邮票册」里抽到了一张印着你的 SSR 邮票。" + stampKindLine(c, char)

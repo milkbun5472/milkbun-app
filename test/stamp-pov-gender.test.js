@@ -28,8 +28,8 @@ test("R 卡心里那句摆在时刻回廊下面，不塞进「那一刻」", () 
   assert.match(ui, /zh: "那一刻", lv: 1, body: h\("div", null, para\(tx\.narration \|\| ""\)\)/);
 });
 test("重写时不把这张自己的旧版本给他看", () => {
-  assert.match(src, /stampPrev\(char\.id, list\.map\(c => c\.id\), ser && ser\.series\)/);
-  assert.match(src, /stampPrev\(char\.id, \[c\.id\], ser && ser\.series\)/);
+  assert.match(src, /stampPrev\(char\.id, list\.map\(c => c\.id\), ser && ser\.series,/);
+  assert.match(src, /stampPrev\(char\.id, \[c\.id\], ser && ser\.series,/);
 });
 test("册子里正在重写的卡有标记", () => {
   const ui = fs.readFileSync(__dirname + "/../js/stamps.js", "utf8");
@@ -109,7 +109,7 @@ test("去重：前面的卡不给卡名、gist 不记在哪；只用来避开重
   assert.ok(!/不算你的设定/.test(src), "不专门点地名：卡里写的本来就可能是设定里有的");
   assert.ok(!/这些卡名已经用过了/.test(src));
   assert.ok(!/写的是什么事、在哪、怎么收的尾/.test(src));
-  assert.match(src, /const stampPrev = \(charId, skip, series\) =>[^\n]*\(!series \|\| c\.series === series\)/);
+  assert.match(src, /const stampPrev = \(charId, skip, series, theme\) => \{\n[^\n]*\(!series \|\| c\.series === series\)/);
 });
 test("卡名重了由代码认：同一个人已有的、这一批前面的", () => {
   const i = src.indexOf("  const stampNameTaken"), j = src.indexOf("\n", src.indexOf("\n", i) + 1);
