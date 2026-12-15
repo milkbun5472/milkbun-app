@@ -28,5 +28,10 @@
     try { const d = document.createElement("div"); d.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"; document.body.appendChild(d); const cs = getComputedStyle(d), o = { top: cs.paddingTop, right: cs.paddingRight, bottom: cs.paddingBottom, left: cs.paddingLeft }; d.remove(); return o; } catch (e) { return { top: "0px", right: "0px", bottom: "0px", left: "0px" }; }
   }
   function withSafe(html) { const o = safeInsets(); return String(html).replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,[^)]*)?\)/g, (m, k) => o[k] || "0px"); }
-  g.GenFrame = { bridge, pickHtml, withBridge, safeInsets, withSafe };
+  // 写给模型的「界面自己的状态 / 写法」：模拟器和查手机的自定义 app 共用这一份（她 2026-12-15「为啥在里面点不动」——
+  //   原来只有模拟器那边写了，自定义 app 的界面把进度记在局部变量里、或者 onclick 字符串调不到函数，点了就没反应）
+  const uiRules = ns => { const n = ns || "SIM";
+    return ("【界面自己的状态】看到第几句、开着哪个面板、选中了哪个人这类只属于界面的状态，全部存在 window.SIM.ui 这个对象里：脚本一开头写 window.SIM.ui = window.SIM.ui || { 每一项的初始值 }（嵌套的对象、列表也在这里给好初始值，用的时候不会读到 undefined），之后它一直在、不会被清空，render(data) 每次都从 SIM.ui 读回来接着画；不要在 render 里把它们重置成初始值，也不要用 render 里的局部变量记——每次数据一变 render 就会重新跑一遍，记在局部变量里的进度会回到开头。点「下一句」这类按钮时，在按钮的点击处理里改 SIM.ui 里的进度，再调 render(SIM.data) 重画；render 自己里面不要再调 render。\n" + "【写法】所有文字用 textContent 或自己转义后再放进页面，别直接拼 innerHTML 里的数据。脚本只写原生 JS，不要模块、不要框架。整页控制在三万五千字符以内。\n").split("window.SIM").join("window." + n).split("SIM.ui").join(n + ".ui").split("SIM.data").join(n + ".data")
+      + "【点了要有反应】按钮、标签、卡片的点击在 render 画完以后用 addEventListener 绑上（或者在最外层用一个监听按 data- 属性分发），不要写成 onclick=\"某函数()\" 这种字符串：小窗里那样常常找不到函数，点了没反应。\n"; };
+  g.GenFrame = { bridge, pickHtml, withBridge, safeInsets, withSafe, uiRules };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -35,3 +35,12 @@ test("「Script error.」不当出错，画出来就收回报错（手机和模�
   assert.ok(/\/\^script error\\\.\?\$\/i\.test\(m\.trim\(\)\)\) return;/.test(pc) && /\/\^script error\\\.\?\$\/i\.test\(m\.trim\(\)\)\) return;/.test(sim));
   assert.ok(/onOk: \(\) => setErr\(""\)/.test(pc));
 });
+test("图标：线条 svg 拆出来、剥掉脚本和事件；点得动和多层写进说明（跟模拟器共用 uiRules）", () => {
+  const r = PhoneCustom.splitIcon('<html><script type="image/svg+xml" id="appicon"><svg viewBox="0 0 24 24" onload="x()"><path d="M1 1h2" onclick="y()"/><a href="javascript:1"><path d="M2 2"/></a></svg></script></html>');
+  assert.ok(!/appicon/.test(r.html));
+  assert.strictEqual(PhoneCustom.cleanIcon('<svg viewBox="0 0 24 24" onload="x()"><path d="M1 1h2"/></svg>'), '<svg viewBox="0 0 24 24"><path d="M1 1h2"/></svg>');
+  assert.strictEqual(r.icon, "", "带 <a> 这类不认的标签就整个不要");
+  const ins = PhoneCustom.uiInstruction({ name: "x" }, "甲", "", false);
+  assert.ok(/详情页/.test(ins) && /window\.APP\.ui/.test(ins) && /addEventListener/.test(ins) && /appicon/.test(ins));
+  assert.ok(/GF\(\)\.uiRules\("SIM"\)/.test(rd("js/sim.js")));
+});

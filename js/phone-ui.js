@@ -1163,9 +1163,10 @@ function PhoneDataSettings({ char, t, look, lang, onLang, saved, onReset, onBack
       h("div", { "data-wk": "block", style: { borderRadius: 22, overflow: "hidden", background: "rgba(255,255,255,.66)", border: "1px solid rgba(255,255,255,.80)" } }, apps.map(row))));
 }
 
-function PhoneLookSettings({ char, look, onPatch, onBack, t }) {
+function PhoneLookSettings({ char, look, onPatch, onBack, t, extraApps }) {
   // 桌面上「外观」「数据」那两格也能换图（她 2026-10-19：查手机这俩美化不了）；PGlyph 用它们桌面上那个图案
-  const apps = PHONE_APPS.filter(a => !a.soon).concat([{ key: "__look", zh: "外观", glyph: "settings" }, { key: "__data", zh: "数据", glyph: "notes" }]);
+  // 应用商店里自己做的那几个也能在这儿换成自己的图（她 2026-12-15）
+  const apps = PHONE_APPS.filter(a => !a.soon).concat([{ key: "__look", zh: "外观", glyph: "settings" }, { key: "__data", zh: "数据", glyph: "notes" }], extraApps || []);
   const tone = phoneTone("phone");
   const uploadCard = (kind, title, sub) => {
     const ref = look[kind];
@@ -5883,7 +5884,7 @@ function PhoneCarry({
               }, "每周") : null,
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(20px * var(--app-fs, 1))", color: t.fog, flexShrink: 0 } }, "\u203a")))))));
   }
-  if (lookOpen) return h(PhoneLookSettings, { char, look, onPatch: patchLook, onBack: () => setLookOpen(false), t });
+  if (lookOpen) return h(PhoneLookSettings, { char, look, onPatch: patchLook, onBack: () => setLookOpen(false), t, extraApps: (window.PhoneCustom && char ? window.PhoneCustom.listFor(phoneRoomId && phoneRoomId !== "main" ? char.id + "@" + phoneRoomId : char.id) : []).map(x => ({ key: "c:" + x.id, zh: x.name, glyph: "notes" })) });
   if (dataOpen) return h(PhoneDataSettings, {
     char, t, look, lang, onLang,
     saved: phones[char.id] || {},
@@ -6070,8 +6071,13 @@ function PhoneCarry({
   const plainIcon = (key, label, face, onClick, more) => h("button", { key, "data-wk": "phoneicon", "data-app": key, "data-watch": "app:" + key, ...(more || {}), onClick: e => { if (pcPress.current === "fired") { pcPress.current = null; return; } onClick(e); }, className: "flex flex-col items-center active:opacity-60", style: { gap: 7, minWidth: 0 } },
     h("div", { className: "relative flex items-center justify-center", style: { width: 56, height: 56, borderRadius: 17, overflow: "hidden", border: "1px solid rgba(255,255,255,.72)", boxShadow: "0 8px 22px rgba(28,25,20,.10)" } }, face),
     h("div", { className: "truncate", style: { maxWidth: 64, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: (look.iconPreset || "own") === "own" ? phoneOwnInk(char && char.id) : t.sub, textAlign: "center" } }, label));
-  const customIcons = () => customApps.map(x => plainIcon("c:" + x.id, x.name,
-    h("div", { style: { width: "100%", height: "100%", background: "hsl(" + (x.hue || 0) + ",42%,62%)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: "calc(22px * var(--app-fs, 1))" } }, String(x.name || "").slice(0, 1)),
+  //   图标：外观里换过图的用那张图；模型画过线条图标的，底色和线条颜色跟别的 app 一套（照外观里的图标样式）；都没有就是名字头一个字
+  const customFace = x => { const img = phoneImage(look.icons && look.icons["c:" + x.id]); if (img) return h("img", { src: img, alt: "", style: { width: "100%", height: "100%", objectFit: "cover" } });
+    const preset = look.iconPreset || "own", tone = phoneTone("notes");
+    const bg = preset === "own" ? "rgba(255,255,255,.62)" : preset === "mono" ? "linear-gradient(145deg,#f4f2ed,#d8d5ce)" : preset === "glass" ? "rgba(255,255,255,.38)" : preset === "soft" ? "linear-gradient(rgba(255,255,255,.46),rgba(255,255,255,.46))," + tone.wash : tone.wash;
+    const ink = preset === "own" ? phoneOwnInk(char && char.id) : preset === "mono" ? "#4d4b47" : tone.glyph;
+    return h(PC.IconFace, { app: x, ink, bg, size: 56 }); };
+  const customIcons = () => customApps.map(x => plainIcon("c:" + x.id, x.name, customFace(x),
     () => setCustom(x.id), pcHold(x)));
   const storeIcon = () => !PC ? null : plainIcon("__store", "应用商店",
     h("div", { style: { width: "100%", height: "100%", background: "rgba(255,255,255,.62)", display: "flex", alignItems: "center", justifyContent: "center" } },

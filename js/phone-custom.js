@@ -22,6 +22,25 @@
     return { html: S(html).replace(m[0], ""), data };
   }
 
+  // 图标：<script type="image/svg+xml" id="appicon"><svg …></svg></script>。只留 svg 里的图形标签和几何属性，脚本、事件、外链一律剥掉
+  const ICON_TAGS = /^(svg|g|path|circle|ellipse|rect|line|polyline|polygon)$/i, ICON_ATTRS = /^(viewBox|d|cx|cy|r|rx|ry|x|y|x1|y1|x2|y2|width|height|points|transform|fill|stroke|stroke-width|stroke-linecap|stroke-linejoin|opacity|fill-rule)$/i;
+  function cleanIcon(svg) {
+    const m = /<svg[\s\S]*?<\/svg>/i.exec(S(svg)); if (!m) return "";
+    let ok = true; const out = m[0].replace(/<\/?([a-zA-Z]+)([^>]*)>/g, (tag, name, attrs) => {
+      if (!ICON_TAGS.test(name)) { ok = ok && /^(title|desc)$/i.test(name); return ""; }
+      if (tag[1] === "/") return "</" + name.toLowerCase() + ">";
+      const kept = []; attrs.replace(/([a-zA-Z:-]+)\s*=\s*("[^"]*"|'[^']*')/g, (x, k, v) => { if (ICON_ATTRS.test(k) && !/url\(|javascript:/i.test(v)) kept.push(k + "=" + v); return ""; });
+      return "<" + name.toLowerCase() + (kept.length ? " " + kept.join(" ") : "") + (/\/\s*$/.test(attrs) ? "/>" : ">");
+    });
+    return ok && out.length < 6000 ? out : "";
+  }
+  function splitIcon(html) {
+    const m = /<script[^>]*id=["']appicon["'][^>]*>([\s\S]*?)<\/script>/i.exec(S(html));
+    return m ? { html: S(html).replace(m[0], ""), icon: cleanIcon(m[1]) } : { html: S(html), icon: "" };
+  }
+  function iconInstruction(app) {
+    return "给手机里一个叫「" + S(app.name) + "」的 app 画一个桌面图标" + (app.desc ? "（它是：" + S(app.desc) + "）" : "") + "：一个 viewBox=\"0 0 24 24\" 的 svg，只用线条（fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" 圆头圆角），不写颜色、不写字，一眼看得出它是做什么的。只交这一个 <svg>…</svg>，不要解释。";
+  }
   // 生成界面的说明：只说要什么、怎么接，不给内容示范（施工规则/prompt-no-content-samples.md）
   function uiInstruction(app, who, dir, prev) {
     return "在" + who + "的手机里，有一个叫「" + S(app.name) + "」的 app。" + (app.desc ? "它是：" + S(app.desc) + "。" : "")
@@ -29,7 +48,9 @@
       + "\n照" + who + "这个人（他的人设、身份、生活、跟她的关系），把这个 app 做出来：交一整份能直接运行的 HTML。"
       + "\n【样子】这个 app 有自己的气质，界面照它是什么东西来设计：配色、字体、排版、装饰都可以有个性，不用像系统自带的 app；手机竖屏 390 宽左右，不写死像素宽度，不出现横向滚动。顶上要让开状态栏：最外层顶部留 padding: calc(env(safe-area-inset-top) + 12px)；左上角留出 56×44 的空位（外面会放一颗返回键浮在那里）。"
       + "\n【内容和界面分开】页面里所有给人看的内容都从数据来：定义 window.render = function(data){…}，每次被调用就照 data 把整页画出来（可以反复调用）。内容另外写在一段 <script type=\"application/json\" id=\"appdata\">…</script> 里：这是" + who + "手机里这个 app 现在真有的东西，用他的口气和生活写，结构由你定，键名起得稳定，以后刷新内容会照同一套键名重写。"
-      + "\n【能点的】可以有切换页、展开、筛选、小游戏这类本地交互；需要记住的东西（玩到第几关、勾了哪几项）调用 window.APP.save(对象) 存下来，下次 render 时在 data.__state 里读回来。"
+      + "\n【能点进去、有好几层】这是一个真能用的 app，不是一张海报：每个标签页都有自己的内容，点得开；列表里的每一条点开都有详情页（更多信息、他的备注、相关的东西），详情页左上有返回回到原来那一层；按钮按了要有结果（切过去、展开、筛选、打勾这类在界面里就能完成的）。所以 appdata 里每一条都要写够详情页要用的那些字段，每个标签页的内容都要有。小游戏这类本地交互也可以有；需要记住的东西（玩到第几关、勾了哪几项）调用 window.APP.save(对象) 存下来，下次 render 时在 data.__state 里读回来。"
+      + "\n" + (g.GenFrame && g.GenFrame.uiRules ? g.GenFrame.uiRules("APP") : "")
+      + "\n【图标】另外画一个桌面图标，放在 <script type=\"image/svg+xml\" id=\"appicon\">…</script> 里：一个 viewBox=\"0 0 24 24\" 的 svg，只用线条（fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" 圆头圆角），不写颜色、不写字，一眼看得出这个 app 是做什么的。"
       + "\n【限制】不引用任何外部文件、字体、图片链接、CDN；图形用 CSS 或 SVG 画，不用 emoji。全部写在这一个 HTML 里。界面和内容的字用哪种语言，照最后那段语言要求。"
       + (prev ? "\n【上一版】她看过上一版界面了，这次换一套新的设计。" : "")
       + (dir ? "\n【她这次想要的方向】" + S(dir).slice(0, 300) : "")
@@ -44,7 +65,7 @@
   // 小窗：跟模拟器同一套 bridge，命名空间叫 APP，动作只有 save
   function Frame({ html, data, state, onSave, onFail, onOk, title }) {
     const ref = React.useRef(null), ready = React.useRef(false), ok = React.useRef(false);
-    const cur = React.useRef(null); cur.current = { data, state };
+    const cur = React.useRef(null); cur.current = { data, state }; const seen = React.useRef([]);
     const saveRef = React.useRef(onSave), failRef = React.useRef(onFail), okRef = React.useRef(onOk); saveRef.current = onSave; failRef.current = onFail; okRef.current = onOk;
     const push = () => { const f = ref.current; if (!f || !f.contentWindow || !ready.current) return; const c = cur.current;
       try { f.contentWindow.postMessage({ __simData: 1, data: Object.assign({}, (c.data && typeof c.data === "object" && !Array.isArray(c.data)) ? c.data : { items: c.data }, { __state: c.state || null }) }, "*"); } catch (e) {} };
@@ -54,7 +75,7 @@
         else if (d.type === "rendered") { ok.current = true; if (okRef.current) okRef.current(); }
         // 「Script error.」是小窗里跨源脚本报的空话（她 2026-12-15 截图：页面明明画出来了，底下还挂着这句），不带任何信息，不当出错；
         //   画出来之前报的错先记着，等它真画出来了就收回去——只有十几秒都没画出来才算这一版坏了
-        else if (d.type === "error") { const m = S((d.args || [])[0] || "界面出错了"); if (/^script error\.?$/i.test(m.trim())) return; if (!ok.current && failRef.current) failRef.current(m); }
+        else if (d.type === "error") { const m = S((d.args || [])[0] || "界面出错了"); if (/^script error\.?$/i.test(m.trim())) return; if (!ok.current && failRef.current) failRef.current(m); else if (ok.current && seen.current.indexOf(m) < 0) { seen.current.push(m); g.__toast && g.__toast("这个界面这里出错了：" + m.slice(0, 60) + "（不满意可以去应用商店重做界面）"); } }
         else if (d.type === "act" && (d.args || [])[0] === "save" && saveRef.current) saveRef.current((d.args || [])[1]); };
       g.addEventListener("message", on);
       const tm = setTimeout(() => { if (!ok.current && failRef.current) failRef.current("界面十几秒没画出来"); }, 15000);
@@ -67,6 +88,13 @@
   }
 
   const h = (...a) => React.createElement(...a);
+  // 图标那一块：画过图标就照它（线条跟着 ink 的颜色），没画过是名字头一个字配一块颜色
+  function IconFace({ app, ink, bg, size }) {
+    const z = size || 46;
+    if (app && app.icon) return h("div", { style: { width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: bg || "rgba(255,255,255,.62)", color: ink || "#333" } },
+      h("span", { "data-wk": "phonecustomicon", style: { width: Math.round(z * 0.5), height: Math.round(z * 0.5), display: "block" }, dangerouslySetInnerHTML: { __html: S(app.icon).replace(/<svg/i, '<svg width="100%" height="100%"') } }));
+    return h("div", { style: { width: "100%", height: "100%", background: "hsl(" + ((app && app.hue) || 0) + ",42%,62%)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: typeof F_BODY !== "undefined" ? F_BODY : "inherit", fontSize: "calc(" + Math.round(z * 0.4) + "px * var(--app-fs, 1))" } }, S(app && app.name).slice(0, 1));
+  }
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
   const btn = (extra) => Object.assign({ padding: "9px 14px", borderRadius: 999, fontFamily: typeof F_BODY !== "undefined" ? F_BODY : "inherit", fontSize: fs(13) }, extra || {});
   const floatBack = onClick => h("button", { "data-wk": "phonecustomback", onClick, className: "active:opacity-70",
@@ -98,17 +126,17 @@
     const [apps, setApps] = React.useState(() => listFor(char.id));
     const [form, setForm] = React.useState(null);      // { id?, name, desc, want }
     const [draft, setDraft] = React.useState(null);    // { ui, data, n }
-    const [busy, setBusy] = React.useState(false), [err, setErr] = React.useState(""), [delArm, setDelArm] = React.useState(null);
+    const [busy, setBusy] = React.useState(false), [err, setErr] = React.useState(""), [delArm, setDelArm] = React.useState(null); const [iconBusy, setIconBusy] = React.useState(null);
     const gen = async dir => {
       if (busy || !host || !form || !S(form.name).trim()) return; setBusy(true); setErr("");
       try { const raw = await host.ui(char, uiInstruction(form, who, dir, !!draft));
         const html0 = g.GenFrame.pickHtml(raw); if (!html0) throw new Error("没交回一页能用的界面，再生成一次");
-        const sp = splitData(html0); setDraft({ ui: sp.html, data: sp.data || {}, n: ((draft && draft.n) || 0) + 1 });
+        const si = splitIcon(html0), sp = splitData(si.html); setDraft({ ui: sp.html, data: sp.data || {}, icon: si.icon, n: ((draft && draft.n) || 0) + 1 });
       } catch (e) { setErr(S(e && e.message || e)); } finally { setBusy(false); }
     };
     const keep = () => {
       if (!draft || !form) return;
-      const base = { name: S(form.name).trim().slice(0, 12), desc: S(form.desc).trim().slice(0, 200), want: S(form.want).trim().slice(0, 300), ui: draft.ui, data: draft.data, ts: Date.now(), dataTs: Date.now() };
+      const base = { name: S(form.name).trim().slice(0, 12), desc: S(form.desc).trim().slice(0, 200), want: S(form.want).trim().slice(0, 300), ui: draft.ui, data: draft.data, ts: Date.now(), dataTs: Date.now(), ...(draft.icon ? { icon: draft.icon } : {}) };
       const l = form.id ? listFor(char.id).map(x => x.id === form.id ? Object.assign({}, x, base, { state: null }) : x)
         : listFor(char.id).concat([Object.assign({ id: "ca_" + Date.now().toString(36), hue: hueOf(form.name + Date.now()), state: null }, base)]);
       saveFor(char.id, l); setApps(l); setDraft(null); setForm(null); toast && toast("「" + base.name + "」放到他桌面上了");
@@ -146,8 +174,12 @@
         : h("div", null,
           apps.length ? apps.map(x => h("div", { key: x.id, "data-wk": "phonestorerow", className: "flex items-center", style: { gap: 12, padding: "12px 0", borderBottom: "1px solid " + t.line } },
             h("button", { onClick: () => onOpen(x), className: "flex items-center flex-1 min-w-0 text-left active:opacity-70", style: { gap: 12 } },
-              h("div", { style: { width: 46, height: 46, borderRadius: 14, flexShrink: 0, background: "hsl(" + (x.hue || 0) + ",42%,62%)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: fs(19) } }, S(x.name).slice(0, 1)),
+              h("div", { style: { width: 46, height: 46, borderRadius: 14, flexShrink: 0, overflow: "hidden", border: "1px solid " + t.line } }, h(IconFace, { app: x, ink: t.ink, bg: t.bg2, size: 46 })),
               h("div", { className: "min-w-0" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.ink } }, x.name), x.desc ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, x.desc) : null)),
+            h("button", { "data-wk": "phonestoreicon", disabled: iconBusy === x.id, onClick: async () => { if (iconBusy || !host) return; setIconBusy(x.id);
+                try { const ic = cleanIcon(await host.ui(char, iconInstruction(x))); if (!ic) throw new Error("这次没画出能用的图标"); const l = patchApp(char.id, x.id, () => ({ icon: ic })); setApps(l); toast && toast("「" + x.name + "」换上新图标了"); }
+                catch (e) { toast && toast(S(e && e.message || e)); } finally { setIconBusy(null); } },
+              style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, padding: "6px 4px" } }, iconBusy === x.id ? "在画…" : x.icon ? "换图标" : "画图标"),
             h("button", { onClick: () => { setForm({ id: x.id, name: x.name, desc: x.desc, want: x.want }); setErr(""); }, style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, padding: "6px 4px" } }, "重做界面"),
             h("button", { onClick: () => { if (delArm !== x.id) { setDelArm(x.id); setTimeout(() => setDelArm(d => d === x.id ? null : d), 3000); return; } const l = listFor(char.id).filter(y => y.id !== x.id); saveFor(char.id, l); setApps(l); setDelArm(null); },
               style: { fontFamily: F_BODY, fontSize: fs(12), color: delArm === x.id ? "#b4463a" : t.fog, padding: "6px 4px" } }, delArm === x.id ? "再点删掉" : "删除")))
@@ -155,5 +187,5 @@
           h("button", { "data-wk": "phonestorenew", onClick: () => { setForm({ name: "", desc: "", want: "" }); setErr(""); }, className: "active:opacity-70", style: btn({ marginTop: 16, width: "100%", border: "1px dashed " + t.line, color: t.ink, padding: "12px 14px" }) }, "新建一个 app"))));
   }
 
-  g.PhoneCustom = { KEY, listFor, saveFor, patchApp, splitData, uiInstruction, dataInstruction, StorePage, AppPage, Frame, hueOf };
+  g.PhoneCustom = { KEY, listFor, saveFor, patchApp, splitData, splitIcon, cleanIcon, iconInstruction, IconFace, uiInstruction, dataInstruction, StorePage, AppPage, Frame, hueOf };
 })(typeof window !== "undefined" ? window : globalThis);
