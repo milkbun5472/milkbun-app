@@ -933,7 +933,7 @@
       if (!how) { toast("邮资不够：单抽 " + C().PRICE_ONE + "，十连 " + C().PRICE_TEN + "。多聊聊天就攒起来了"); return; }
       const now = Date.now(), cards = [];
       for (let i = 0; i < n; i++) {
-        const rar = bd ? C().rollRarity(s, { bday: bd.key, isDay: bd.win.isDay }) : C().rollRarity(s);
+        const rar = bd ? C().rollRarity(s, { bday: bd.key, isDay: bd.win.isDay }) : C().rollRarity(s, lim ? null : { ssrRate: opt.ssrRate });
         // 出了 SSR、池里又不止一个人：八成落到这池里 SSR 最少的人身上（限定池一期一人一张，免得老抽到重复；大混池先补齐、再补张数少的）
         let cid = pool0[Math.floor(Math.random() * pool0.length)];
         if (rar === "SSR" && pool0.length > 1) {
@@ -1156,6 +1156,9 @@
           onChange: e => setPaintDraft(e.target.value), onBlur: () => { if (paintDraft != null) { const v = paintDraft.trim(); setOpt({ paint: v }); setPaintDraft(null); } },
           style: { width: "100%", marginTop: 8, padding: "9px 12px", borderRadius: 10, border: "1px solid rgba(47,42,34,.22)", background: "rgba(47,42,34,.07)", color: "#2f2a22", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }),
         h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "只管以后画的和重画的卡面，画好的不会变。"),
+        h(Eyebrow, { style: { color: "rgba(47,42,34,.55)", marginTop: 18 } }, "常驻池出 SSR 的概率"),
+        h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 6 } }, C().SSR_LEVELS.map(x => chip((Number(opt.ssrRate) || C().RATE.SSR) === x.rate, Math.round(x.rate * 100) + "%（" + x.hard + " 抽保底）", () => setOpt({ ssrRate: x.rate }), "ssr" + x.rate))),
+        h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "只管混池和单人池；限定池、生日池、纪念日池照旧。SSR 的剧情最长，出得越多，抽卡花的调用越多。"),
         h(Eyebrow, { style: { color: "rgba(47,42,34,.55)", marginTop: 18 } }, "今天的信由谁来寄（不勾就是所有人里随机）"),
         peoplePick((opt.letterPick || []).filter(id => characters.some(c => c.id === id)), (id, on) => { const cu = opt.letterPick || []; setOpt({ letterPick: on ? cu.filter(x => x !== id) : cu.concat(id) }); }),
         h("div", { className: "flex items-center justify-between", style: { marginTop: 18 } },

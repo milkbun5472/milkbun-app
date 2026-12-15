@@ -14,6 +14,7 @@
   const PRICE_ONE = 100, PRICE_TEN = 900;
   const RATE = { SSR: 0.05, SR: 0.25 };          // 其余是 R
   const SOFT_FROM = 50, HARD_AT = 60;           // 第 50 抽起 SSR 概率往上加，第 60 抽必出
+  const SSR_LEVELS = [{ rate: RATE.SSR, soft: SOFT_FROM, hard: HARD_AT }, { rate: 0.15, soft: 16, hard: 20 }, { rate: 0.30, soft: 8, hard: 10 }];
   const SR_EVERY = 10;                          // 每十抽至少一张 SR 以上
   const BDAY = { rate: 0.10, dayRate: 0.25, hard: 40, beg: 20 };   // 生日池：平时 10%、当天 25%、40 抽保底、20 抽起能求情
   const CAP = { R: 30, SR: 40, SSR: 50 };
@@ -214,10 +215,12 @@
       return r() < RATE.SR / (1 - p) ? "SR" : "R";
     }
     st.pulls++; st.sinceSSR++; st.sinceSR++;
-    let pSSR = RATE.SSR;
-    if (st.sinceSSR >= SOFT_FROM) pSSR += (st.sinceSSR - SOFT_FROM + 1) * 0.06;   // 第 50 抽起每抽多 6%
-    if (st.sinceSSR >= HARD_AT || r() < pSSR) { st.sinceSSR = 0; st.sinceSR = 0; return "SSR"; }
-    if (st.sinceSR >= SR_EVERY || r() < RATE.SR / (1 - RATE.SSR)) { st.sinceSR = 0; return "SR"; }
+    // 常驻池的 SSR 档（她 2026-12-15）：5% / 15% / 30%，保底跟着缩；限定池、生日池不走这里的档（调用处只给常驻池传 ssrRate）
+    const lv = SSR_LEVELS.find(x => x.rate === Number(opts && opts.ssrRate)) || SSR_LEVELS[0];
+    let pSSR = lv.rate;
+    if (st.sinceSSR >= lv.soft) pSSR += (st.sinceSSR - lv.soft + 1) * 0.06;   // 快到保底那几抽每抽多 6%
+    if (st.sinceSSR >= lv.hard || r() < pSSR) { st.sinceSSR = 0; st.sinceSR = 0; return "SSR"; }
+    if (st.sinceSR >= SR_EVERY || r() < RATE.SR / (1 - lv.rate)) { st.sinceSR = 0; return "SR"; }
     return "R";
   }
   // 求情：生日池抽到第 20 次还没出他的 SSR，可以去跟他求一次；求了下一张一定出。每个生日一次
@@ -328,7 +331,7 @@
   // 剧情按等级解锁：SSR 每十级一节（1 级第一节，40 级结局，50 级隐藏的路）
   function ssrUnlocked(lv) { return { sections: Math.min(4, 1 + Math.floor(lv / 10)), ending: lv >= 40, hidden: lv >= 50 }; }
 
-  g.StampsCore = { PRICE_ONE, PRICE_TEN, RATE, SOFT_FROM, HARD_AT, SR_EVERY, BDAY, CAP, FULL_COST, GIFT, GAIN, LIMITED,
+  g.StampsCore = { PRICE_ONE, PRICE_TEN, RATE, SOFT_FROM, HARD_AT, SSR_LEVELS, SR_EVERY, BDAY, CAP, FULL_COST, GIFT, GAIN, LIMITED,
     bdTicketCount, EXTRA_INK, buyExtra, MELT_R, MELT_SR, meltable, busyNow, meltValue, melt, dropCards, INK_PER_TEN, claimLetter, claimBdLetter, letterClaimed, cleanText, hasBody, writeStale, nextLimited, allLimited, DUPE_INK, UNLOCK, levelUp, canBeg, markBeg, load, save, gain, grantOnOpen, activeLimited, bdayWindow, rollRarity, pay, levelCost, isGate, gateBlocked, ssrUnlocked };
   // 各处喊一声就记上
   g.stampGain = gain; g.stampEarnFor = earnFor; g.stampEarnKindOf = earnKindOf;
