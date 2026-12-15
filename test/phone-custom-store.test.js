@@ -6,9 +6,9 @@ test("界面和内容分开：初始内容从 appdata 里拆出来", () => {
   const r = PhoneCustom.splitData('<html><body><script>window.render=function(){}</script><script type="application/json" id="appdata">{"a":[1]}</script></body></html>');
   assert.deepStrictEqual(r.data, { a: [1] }); assert.ok(!/appdata/.test(r.html));
 });
-test("小窗跟模拟器同一份：APP 命名空间，只有 save", () => {
+test("小窗跟模拟器同一份：APP 命名空间，只有 save 和 forward", () => {
   const b = GenFrame.bridge("APP", ["save"]); assert.ok(b.includes("window.APP={data:null};['save']"));
-  assert.ok(/GF\.withBridge\(S\(html\), "APP", \["save"\]\)/.test(rd("js/phone-custom.js")));
+  assert.ok(/GF\.withBridge\(S\(html\), "APP", \["save", "forward"\]\)/.test(rd("js/phone-custom.js")));
   assert.ok(/GF\(\)\.withBridge\(html, "SIM", SIM_ACTS\)/.test(rd("js/sim.js")));
 });
 test("说明不带内容示范，要求 render(data) 和 appdata", () => {
