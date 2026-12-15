@@ -24593,8 +24593,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const pickIds = ((st.opt || {}).letterPick || []).filter(id => liveChars.some(c => c.id === id));   // 卡池设置里挑了谁寄，就只在这几个人里轮；没挑＝所有人
     const pool = liveChars.filter(c => c && !c.npc && !settingsFor(c.id).engineerEyes && (!pickIds.length || pickIds.includes(c.id)));
     if (!pool.length) return;
-    const c = pool[Math.floor(Math.random() * pool.length)], id = "sl_" + Date.now().toString(36);
-    st.lastDaily = today; window.StampsCore.save(st);
+    // 轮着来（她 2026-12-15：「连续三天都是同一个人给我发，我选了十几个」）：原来每天纯随机、不记谁寄过。
+    //   现在记每人上次寄信的时间，只在最久没寄的那三分之一里随机挑；一圈下来人人都轮得到，也不排成死顺序。
+    const sentAt = (st.letterSentAt && typeof st.letterSentAt === "object") ? st.letterSentAt : {};
+    const byOld = pool.slice().sort((a, b) => (sentAt[a.id] || 0) - (sentAt[b.id] || 0));
+    const head = byOld.slice(0, Math.max(1, Math.ceil(byOld.length / 3)));
+    const c = head[Math.floor(Math.random() * head.length)], id = "sl_" + Date.now().toString(36);
+    st.lastDaily = today; st.letterSentAt = { ...sentAt, [c.id]: Date.now() }; window.StampsCore.save(st);
     // 设置里开了「信里带他一句话」：多一次调用，让他写一两句附言（跟今日签一样，用他的口气）；没开或没写出来就只寄券
     let note = "";
     if ((st.opt || {}).letterLine && active && !(st.opt || {}).noLetters) {   // 信不寄进聊天就不写附言，省一次调用
