@@ -42,7 +42,8 @@ test("读来处：先认注释，老纸条才看挂点", () => {
 test("导入：先翻到来处那一格，但三格都还在", () => {
   assert.match(nest, /const placeSlots = cssFrom && cssSlots\.indexOf\(cssFrom\) >= 0/);
   assert.match(nest, /\[cssFrom\]\.concat\(cssSlots\.filter\(k => k !== cssFrom\)\) : cssSlots/);
-  assert.match(nest, /slots: it\.kind === "css" \? placeSlots/);
+  // 心声卡的 HTML 只放聊天窗和群，在它前面先分一岔（她 2026-12-14「就是css那格」）
+  assert.match(nest, /slots: isStateCard \? \["chat", "group"\] : it\.kind === "css" \? placeSlots/);
   // 说清来处，并说明想放别处也行（施工规则/explain-in-place.md）
   assert.match(nest, /那一格传出来的，已经先翻到这一格。想放到别处也行/);
 });
