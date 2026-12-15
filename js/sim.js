@@ -1077,7 +1077,11 @@
         h("div", { style: { fontFamily: SERIF, fontSize: fs(12.5), color: "#b06a78", textAlign: "center", marginBottom: 6 } }, planned.length ? "这一段要做" : "这一段安排"),
         agenda.map((a, i) => h("div", { key: i, style: { display: "flex", gap: 6, fontFamily: F_BODY, fontSize: fs(11.5), color: P.sub, lineHeight: 1.6 } }, h("span", { style: { color: "#d7a1ab" } }, "·"), h("span", null, a)))) : null,
       bgOf(g, sc0 && sc0.place) && props.drawScene && sc0 ? h("button", { "data-wk": "simdrawscene", onClick: drawScene, disabled: !!busy, style: { position: "absolute", right: 10, bottom: 92, padding: "4px 10px", borderRadius: 999, background: "rgba(255,255,255,.75)", fontFamily: F_BODY, fontSize: fs(11), color: P.sub } }, busy === "img" ? "在画…" : "重画") : null,
-      h("div", { style: { position: "absolute", left: 10, right: 10, bottom: 10 } },
+      // 左边那列按钮照底下这一摞的真高度让位（群友 2026-12-14「危机弹窗盖住更多，点更多没反应」）：原来固定让 214，危机那段字一长就压上去
+      h("div", { ref: el => { if (!el) return; const nav = el.parentElement && el.parentElement.querySelector('[data-wk="simnavcol"]'); if (!nav) return;
+          const fit = () => { nav.style.bottom = (el.offsetHeight + 18) + "px"; }; fit();
+          if (!el.__simRo && typeof ResizeObserver === "function") { el.__simRo = new ResizeObserver(fit); el.__simRo.observe(el); } },
+        style: { position: "absolute", left: 10, right: 10, bottom: 10 } },
         g.crisis && !g.crisis.done && !done ? h("div", { "data-wk": "simcrisis", style: { marginBottom: 14, padding: "8px 12px", borderRadius: 12, background: "rgba(150,40,30,.9)", color: "#fff" } },
           h("div", { style: { display: "flex", alignItems: "baseline", gap: 8 } }, h("span", { style: { fontFamily: F_BODY, fontSize: fs(10.5), letterSpacing: ".2em", opacity: .85 } }, "危机"), h("span", { style: { flex: 1, fontFamily: SERIF, fontSize: fs(14) } }, g.crisis.title),
             h("span", { style: { fontFamily: F_BODY, fontSize: fs(11.5), fontWeight: 700 } }, "还剩 " + Math.max(1, g.crisis.due - turnNow) + " 段")),
