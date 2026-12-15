@@ -7,3 +7,5 @@ assert.ok(z > pz, "对话框要压在立绘上面");
 console.log("ok");
 assert(/async function trimAlphaUrl\(k\)/.test(s) && /url = useTrimmedUrl\(k\)/.test(s), "立绘显示前裁掉透明空边");
 console.log("trim ok");
+assert(/nav\.style\.bottom = \(el\.offsetHeight \+ 18\) \+ "px"/.test(s), "左边那列照底下一摞的真高度让位");
+console.log("nav ok");
