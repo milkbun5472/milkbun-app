@@ -19457,10 +19457,9 @@ function pixelArtify(g, n, k) {
   for (let q = 0; q < N; q++) { const i = q * 4, c0 = C[lab[q]]; p[i] = c0[0]; p[i + 1] = c0[1]; p[i + 2] = c0[2]; }
   g.putImageData(d, 0, 0);
 }
-function usePixelAvatar(character, n) {
-  // 聊天里显示的是聊天头像（chatAvatar）就用它，跟顶栏那张对得上（她 2026-12-14「我的头像是图片但是显示不出来像素」）
-  const face = typeof chatFace === "function" ? chatFace(character) : character;
-  const raw = face && face.avatarImage;
+// 头像缩成小图递进心声卡（她 2026-12-14 像素小人；群里 2026-12-15 要原图和「我」的头像）：在这边画成 data:——
+//   卡是关在没同源权限的框里跑的，拿不到 app 里的 objectURL，只能递一张现成的图进去。k>0 再收成 k 色做像素画。外站图画不了（跨域）就留空
+function useCardAvatar(raw, n, k) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     let dead = false, tries = 0, timer = null; setUrl("");
@@ -19471,24 +19470,31 @@ function usePixelAvatar(character, n) {
       if (!src) { if (raw && tries++ < 10) timer = setTimeout(draw, 300); return; }
       if (typeof Image !== "function") return;
       const img = new Image();
-      // 外站图要对方许跨域才画得进来；不许就画不了，留空
       if (/^https?:/i.test(src)) img.crossOrigin = "anonymous";
       img.onload = () => { if (dead) return; try {
         const c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d"); g.imageSmoothingEnabled = true;
         const w = img.naturalWidth, hh = img.naturalHeight, side = Math.min(w, hh);
         g.drawImage(img, (w - side) / 2, (hh - side) / 2, side, side, 0, 0, n, n);
-        pixelArtify(g, n, 12); setUrl(c.toDataURL("image/png"));
+        if (k) pixelArtify(g, n, k);
+        setUrl(c.toDataURL(k ? "image/png" : "image/jpeg", 0.88));
       } catch (e) {} };
       img.src = src;
     };
     draw();
     return () => { dead = true; clearTimeout(timer); };
-  }, [raw, n]);
+  }, [raw, n, k]);
   return url;
 }
-function StateTplCard({ tpl, character, state, mood, affinity, history }) {
-  const pix = usePixelAvatar(character, 40);
-  const vars = Object.assign(stateTplVars(character, state, mood, affinity), { 头像像素: pix });
+function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar }) {
+  // 聊天里显示的是聊天头像（chatAvatar）就用它，跟顶栏那张对得上
+  const face = typeof chatFace === "function" ? chatFace(character) : character;
+  const raw = face && face.avatarImage;
+  const html = String(tpl.html || "");
+  // 模板里写了才画：没用到的那几张不白算
+  const pix = useCardAvatar(/\{\{\s*头像像素\s*\}\}|头像像素/.test(html) ? raw : "", 40, 12);
+  const big = useCardAvatar(/\{\{\s*头像\s*\}\}|['"]头像['"]/.test(html) ? raw : "", 240, 0);
+  const mine = useCardAvatar(/我的头像/.test(html) ? meAvatar : "", 240, 0);
+  const vars = Object.assign(stateTplVars(character, state, mood, affinity), { 头像像素: pix, 头像: big, 我的头像: mine });
   const data = { now: vars, history: (history || []).slice(0, 30).map(x => Object.assign({ 心声: x.thought || "", 心情: x.mood && (x.mood.label || x.mood) || "", 动作: x.action || "", 穿着: x.wearing || "", 时间: x.ts || 0 }, x.extra || {})) };
   const outer = stateTplOuterCss(tpl.html);
   return h("div", { "data-wk": "statetplcard", style: { padding: "8px 10px 12px" } },
@@ -19542,7 +19548,7 @@ function StateTplEditor({ value, onChange, group, fileBase }) {
   const notSource = String(v.html || "").trim().length > 20 && !/<[a-z!]/i.test(v.html);
   const inp = { width: "100%", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "8px 10px" };
   const [glob, setGlob] = useState(() => !!(typeof loadJSON === "function" && cleanStateTpl(loadJSON("x_stateTplGlobal", null))));
-  const names = ["名字", "TA", "心情", "心声", "动作", "穿着", "好感"].concat(fields.map(f => f.name).filter(Boolean));
+  const names = ["名字", "TA", "头像", "我的头像", "头像像素", "心情", "心声", "动作", "穿着", "好感"].concat(fields.map(f => f.name).filter(Boolean));
   return h("div", { "data-wk": "statetpledit", style: { paddingTop: 4 } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 8 } },
       (group ? "群里点谁的头像，弹出来的心声卡都换成这一张；留空就用各人自己单聊里那套。用 {{心声}} 这种写法留空，打开时填进那个人这一轮的内容；能用的有：{{名字}} {{心情}} {{心声}} {{动作}} {{穿着}} {{好感}}，各人单聊心声卡里自己加的栏也能用 {{栏名}}。"
@@ -19641,7 +19647,7 @@ function FriendReqPage({ t, reqs, onAnswer, onClose }) {
         : h("div", { style: { padding: 40, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "还没有人来加你")));
 }
 function StateCard({
-  character, affinity, isNpc, mood, state, history, hideWearAction,
+  meAvatar, character, affinity, isNpc, mood, state, history, hideWearAction,
   onClose, gazeOn, uName, onGazeSeed, gazeSeedBusy, onGazeReview, gazeReviewBusy, roomName, onDelThought, onSetWearing, wearSets, tpl
 }) {
   const t = useTheme();
@@ -19793,7 +19799,7 @@ function StateCard({
       (page === "gaze" && gazeOn && window.GazePage)
         ? h("div", { style: { padding: "13px 15px 18px" } }, h(window.GazePage, { charId: character.id, charName: character.name, uName: uName || "你", ta: scTa, onSeed: onGazeSeed, seedBusy: gazeSeedBusy, onReview: onGazeReview, reviewBusy: gazeReviewBusy }))
         // 自己写的心声卡底下照样留「翻旧的」那颗（她 2026-12-14「看不到旧历史了」）：翻进去还是原来那页旧心声
-        : (tpl && String(tpl.html || "").trim() && !showHist) ? h(Fragment, null, h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist }), h("div", { style: { padding: "0 15px 12px" } }, histBtn(false)))
+        : (tpl && String(tpl.html || "").trim() && !showHist) ? h(Fragment, null, h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar }), h("div", { style: { padding: "0 15px 12px" } }, histBtn(false)))
         : body),
     (page === "now" && !showHist && !(tpl && String(tpl.html || "").trim())) ? scale : null);
 }
