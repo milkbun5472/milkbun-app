@@ -9855,7 +9855,9 @@ function markPauseVoice(words) {
     }
     raw.push(a);
   }
-  const list = raw.map(unwrapVoiceJson).map(w => (w && typeof w === "object") ? w : String(w == null ? "" : w));
+  // 一串 JSON 被拆碎了落成几泡（她 2026-12-14 截图：单独一泡「,」，下一泡开头挂着「} |」）：头上的「, } ]」和跟着的「|」剥掉，剥完是空的就不要
+  const deJunk = w => typeof w !== "string" ? w : w.replace(/^\s*[,，}\]]+\s*(?:[|｜]\s*)?/, "").replace(/\s*[,，{]+\s*$/, "");
+  const list = raw.map(deJunk).filter(w => !(typeof w === "string" && !w.trim() && raw.length > 1)).map(unwrapVoiceJson).map(w => (w && typeof w === "object") ? w : String(w == null ? "" : w));
   const out = [], voice = [];
   let run = null;
   const flush = () => { if (run != null) { out.push(VOICE_SLOT_TOKEN(voice.length)); voice.push(run); run = null; } };

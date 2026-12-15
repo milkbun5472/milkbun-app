@@ -5,7 +5,7 @@ test('语音写成一串 JSON：拆包是公共一份，单聊、群聊、已存
   const fn=new Function(eng.slice(i,eng.indexOf('\nfunction markPauseVoice',i))+'\nreturn unwrapVoiceJson;')();
   assert.deepEqual(fn('{"voice":"(sighs) 哼，不过你高兴就好。","emo":"neutral"}'),{voice:"(sighs) 哼，不过你高兴就好。",emo:"neutral"});
   assert.equal(fn('普通一句'),'普通一句');
-  assert.match(eng,/raw\.map\(unwrapVoiceJson\)/);
+  assert.match(eng,/\.map\(unwrapVoiceJson\)/);
   assert.match(app,/const _uj = unwrapVoiceJson\(item\.text\)/);
   assert.match(cp,/unwrapVoiceJson\(raw\)/);
 });
@@ -24,4 +24,8 @@ test('外壳后面还拖着「| 原文 | 中文」：取外壳那句，最后一
   const fn=new Function(eng.slice(i,eng.indexOf('\nfunction markPauseVoice',i))+'\nreturn unwrapVoiceJson;')();
   assert.deepEqual(fn('{"voice":"치.","emo":"happy"} | 치. | 哼。'),{voice:"치. | 哼。",emo:"happy"});
   assert.match(cp,/const mZh = /);
+});
+test('拆碎的 JSON 落成几泡：单独一泡「,」不要，开头挂着的「} |」剥掉（2026-12-14）',()=>{
+  assert.match(eng,/const deJunk = w =>/);
+  assert.match(eng,/raw\.map\(deJunk\)\.filter\(/);
 });
