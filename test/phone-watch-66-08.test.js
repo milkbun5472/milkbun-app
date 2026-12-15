@@ -524,7 +524,7 @@ test("切到别的 app 时那一栏要清掉，不然它跟着串门", () => {
   // ⚠️图标在桌面第二页时，先看着它翻过去再点开——瞬移等于「没翻页就开了」
   // ⚠️420 毫秒是拍出来的，平滑滚常常还没走完：改成【等它真停下来】再点开
   assert.match(phone, /if \(still >= 2 \|\| Date\.now\(\) - t0 > 380\) \{ go\(\); return; \}/);
-  assert.match(phone, /a\.kind === "home"\) \{ setOpen\(null\); setWatch\(w => w \? \{ \.\.\.w, item: null, page: null, tab: null,/);
+  assert.match(phone, /a\.kind === "home"\) \{ setOpen\(null\); setCustom\(null\); setWatch\(w => w \? \{ \.\.\.w, item: null, page: null, tab: null,/);   // setCustom：她装的 app 也一起收掉
 });
 
 test("「他自己」在两屏上叫的名字不一样，别一律换成微信昵称", () => {
@@ -623,7 +623,7 @@ test("别老在同几个 app 之间来回", () => {
   // 代码这一头：上次刷过的排到队尾，并且真的记下来
   // v67.62：排队那条规矩搬进 PhoneWatch.appQueue（能单测；沉底的能沉多少沉多少，
   // 但永远给他留最久没碰过的那两个）。见 test/phone-watch-two-bugs-67-61.test.js
-  assert.match(app, /const canApps = WK\.appQueue\(has, seenApps\)/);
+  assert.match(app, /const canApps = WK\.appQueue\(has\.concat\(pcList\.map\(x => "c:" \+ x\.id\)\), seenApps\)/);
   assert.match(app, /saveJSON\("x_phoneWatchSeen", n\)/);
 });
 

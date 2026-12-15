@@ -852,6 +852,8 @@
       now.push("〔健康 health〕今天这几张读数（openItem 的 name 就是那一项的名字）：" + (cs || "（今天还没有读数）"));
     }
     // 星测：按生日算的那一页（今天的运势、跟她的配对），只能看
+    // 她在应用商店给他装的那几个（她 2026-12-15）：只能看——open 打开、scroll 往下翻、back 退出来；里面不写、不改
+    (Array.isArray(o && o.custom) ? o.custom : []).forEach(x => { if (x && can.indexOf(x.key) >= 0) now.push("〔" + S(x.name) + " " + x.key + "〕他手机里的「" + S(x.name) + "」" + (x.desc ? "（" + S(x.desc) + "）" : "") + "：" + (x.gist ? "里面现在有：" + S(x.gist).slice(0, 160) + "。" : "") + "只能看：open 打开、scroll 往下翻、back 退出来，里面的东西不改。"); });
     if (can.indexOf("astro") >= 0) now.push(characterText(c, "〔星测 astro〕他手机里的星测：点开能看到他自己今天的运势，还有他跟你的配对。只能看（openPage）。"));
     if (can.indexOf("calendar") >= 0) {
       const cs = arr(((o && o.calendar) || {}).items).slice(0, 12).map(x => "· " + (x.title || "?") + (x.date ? "（" + x.date + "）" : "")).join("\n");

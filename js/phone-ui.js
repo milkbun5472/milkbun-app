@@ -5533,11 +5533,13 @@ function PhoneCarry({
     const stopDot = watchDotTo(WK.watchTargetSel(a), a.name || a.at || "",
       a.kind === "openItem" || a.kind === "look");
     // ② 这一下的效果
-    if (a.kind === "wake") { setLocked(false); setOpen(null); }
-    else if (a.kind === "lock") { setLocked(true); setOpen(null); setWatch(w => w ? { ...w, item: null, page: null, lastQ: "", searchQ: "", typing: null } : w); }
-    else if (a.kind === "home") { setOpen(null); setWatch(w => w ? { ...w, item: null, page: null, tab: null, lastQ: "", searchQ: "", typing: null } : w); }
+    if (a.kind === "wake") { setLocked(false); setOpen(null); setCustom(null); }
+    else if (a.kind === "lock") { setLocked(true); setOpen(null); setCustom(null); setWatch(w => w ? { ...w, item: null, page: null, lastQ: "", searchQ: "", typing: null } : w); }
+    else if (a.kind === "home") { setOpen(null); setCustom(null); setWatch(w => w ? { ...w, item: null, page: null, tab: null, lastQ: "", searchQ: "", typing: null } : w); }
+    // 应用商店里她给他装的那几个（她 2026-12-15「看他玩手机能选到吗」→「加吧」）：只看不改——点开就是那个 app 的真界面，翻、退出，里面的东西不动
+    else if (a.kind === "open" && String(a.app || "").indexOf("c:") === 0) { setOpen(null); setCustom(String(a.app).slice(2)); setWatch(w => w ? { ...w, item: null, page: null, tab: null, typing: null } : w); }
     else if (a.kind === "open") {
-      const app = appByKey(a.app);
+      const app = appByKey(a.app); setCustom(null);
       // ⚠️tab 也要清掉：它是【上一个 app 里切到哪一栏】，跟着进下一个 app 就成了
       //   「在邮件里切到 sms」——那一栏不存在，于是整页空着（真机上抓到的）。
       if (app) {
@@ -5572,7 +5574,7 @@ function PhoneCarry({
       const w0 = watchRef.current;
       const inner = !!(w0 && (w0.item || w0.page));
       setWatch(w => w ? { ...w, item: null, page: null, typing: WATCH_SEARCH_APPS.indexOf(openRef.current) >= 0 ? "" : null } : w);
-      if (!inner) setOpen(null);
+      if (!inner) { setOpen(null); setCustom(null); }
     }
     else if (a.kind === "tab") setWatch(w => w ? { ...w, tab: a.name, item: null, typing: null } : w);
     else if (a.kind === "openItem") setWatch(w => w ? {

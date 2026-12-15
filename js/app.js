@@ -28457,7 +28457,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const seenApps = Array.isArray(seen0) ? seen0 : ((seen0 && seen0.ra) || seen || []);
       // ⚠️排队那条规矩写在 PhoneWatch 里（跟别的看TA玩规矩住一起，而且能单测）：
       //   沉底的只许是【一半】——全都沉底等于谁也没沉底。
-      const canApps = WK.appQueue(has, seenApps);
+      // 她在应用商店给他装的、里面有东西的那几个也能点开（只看不改）
+      const pcList = (window.PhoneCustom ? window.PhoneCustom.listFor(char.id) : []).filter(x => x && x.ui && x.data);
+      const canApps = WK.appQueue(has.concat(pcList.map(x => "c:" + x.id)), seenApps);
       if (!canApps.length) { toast(characterText(char, "他手机里还什么都没有，先翻一次再看他玩")); return null; }
       const out = await runProbe(p, phoneCtx(char), {
         voice: true, tag: "phoneWatch",
@@ -28476,14 +28478,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             ? (phoneForumFor(char) || []).reduce((all, a) => all.concat(Array.isArray(a && a.posts) ? a.posts : []), [])
             : []),
           // 匿名信箱那几问也发回去（openItem 才点得着；这一路只看不写）
-          anon: (((anon || {})[char.id] || {}).records || []).slice(0, 12) }),
+          anon: (((anon || {})[char.id] || {}).records || []).slice(0, 12),
+          custom: pcList.map(x => ({ key: "c:" + x.id, name: x.name, desc: x.desc, gist: pcDigest(char.id).find(l => l.indexOf("- " + x.name + "：") === 0) || "" })) }),
         schemaHint: WK.watchSchemaHint(),
         // ⚠️她 2026-09-10：「是不是 token 给少了给 65535 然后多给几个动作」。
         //   两万确实紧：一段一百来个动作、加上TA打的字和心声，写到一半就得收着写。
         //   她按【次】计费，token 给足不多花钱（施工规则/max-tokens-floor.md）。
       });
       // 打得开的那几个：第一批微信，第二批加相册和便签。名单从 PHONE_APPS 里取，不另手写一份。
-      const openable = (typeof PHONE_APPS !== "undefined" ? PHONE_APPS : []).filter(a => canApps.indexOf(a.key) >= 0);
+      const openable = (typeof PHONE_APPS !== "undefined" ? PHONE_APPS : []).filter(a => canApps.indexOf(a.key) >= 0)
+        .concat(pcList.filter(x => canApps.indexOf("c:" + x.id) >= 0).map(x => ({ key: "c:" + x.id, zh: x.name })));
       const got = WK.normalizeActs(out && (out.acts || out.actions || (Array.isArray(out) ? out : null)), openable);
       // 跟她的那个会话，模型替她写的「回复」一律拿掉（群友 2026-10-26：看TA玩手机时TA给我发消息，还能看到「我」的回复，
       //   退出来以后TA照着那句编的回复往下说，就怪了）——她回什么是她自己真回的
