@@ -1654,10 +1654,27 @@
   // ── 答一张复习卡（她 2026-09-28 抽出来）：「该复习了」和快刷两页共用 ─────────
   // ⚠️原来这两段写在 MistakeBook 里；快刷要的是同一件事，照抄一份就是两处各改各的（one-public-mechanism）。
   // 返回 { ok, result, when }；判不出来（复核失败）时什么都不改，ok:false。
-  async function answerReviewItem(active, curId, x, value, sessionTag) {
+  // 复习换个问法（她 2026-12-14「我觉得可以」）：到点的复习原来是原题原样再做一遍，做几次就成了背答案。
+  //   重做时先让老师照同一个要点、同一种题型换个问法（换数字、换说法、换情境，答案跟着变），答的是新题，记在同一张复习卡上；出不来就照旧用原题
+  async function reviewVariant(active, cur, x) {
+    if (!x || x.type === "flashcard" || !active) return null;
+    const sys = CB() + "她在复习『" + (cur && cur.subject || "") + "』。下面是她以前做过的一道题。把它换个问法出一道新题：考的是同一个要点、同一种题型（" + x.type + "），"
+      + "换数字、换说法、换情境都行，答案跟着变；别只改一两个字，也别换成另一个要点。" + (x.type === "choice" ? "选择题给 3 到 4 个选项，选项 id 用 A B C D。" : x.type === "true_false" ? "判断题的 answer 写 true 或 false。" : "填空题的 answer 写标准答案，aliases 写也算对的几种写法。")
+      + "explanation 一两句讲为什么。\n只输出 JSON：{\"quiz\":{\"prompt\":\"\",\"options\":[{\"id\":\"A\",\"label\":\"\"}],\"answer\":\"\",\"aliases\":[],\"explanation\":\"\"}}";
+    const user = "原题：" + x.prompt + (x.options && x.options.length ? "\n选项：" + x.options.map(function (o) { return o.id + ". " + o.label; }).join("；") : "") + "\n原答案：" + quizAnswerText(x, x.answer) + (x.explanation ? "\n原解析：" + x.explanation : "");
+    try {
+      const raw = await callAI(active, sys, [{ role: "user", content: user }], { tag: "一起学·复习换问法" });
+      const d = extractJSON(raw) || {}; if (!d.quiz) return null;
+      d.quiz.type = x.type; d.quiz.point_id = x.pointId;
+      const q = parseQuiz(JSON.stringify(d));
+      return q && q.prompt !== x.prompt ? q : null;
+    } catch (e) { return null; }
+  }
+  async function answerReviewItem(active, curId, x, value, sessionTag, variant) {
     const val = String(value == null ? "" : value).trim();
     if (!val) return { ok: false, empty: true };
-    const quiz = { type: x.type, prompt: x.prompt, pointId: x.pointId, options: x.options || [], answer: x.answer, multi: !!x.multi, aliases: x.aliases || [], isReview: true, reviewKey: x.key };
+    const src = variant || x;
+    const quiz = { type: x.type, prompt: src.prompt, pointId: x.pointId, options: src.options || [], answer: src.answer, multi: !!src.multi, aliases: src.aliases || [], explanation: variant ? variant.explanation : x.explanation, isReview: true, reviewKey: x.key };
     const g = await gradeQuizAnswer(active, quiz, val);
     if (g.reviewFailed) return { ok: false, reviewFailed: true };
     updateCurriculumReview(curId, { id: sessionTag || "review" }, quiz, { result: g.result, support: "none", confidence: "sure", ts: Date.now(), answer: quizAnswerText(x, val) });
@@ -2048,6 +2065,7 @@
     const skin = studyModeSkin(cur.mode), accent = skin.accent;
     const [, bump] = useState(0);
     const [redo, setRedo] = useState(null);        // 正在重做的那张卡的 key
+    const [vari, setVari] = useState(null);        // 换了问法的那道：{ key, q } ／ { key, loading:true }
     const [draft, setDraft] = useState("");
     const [busy, setBusy] = useState(false);
     const fresh = findCurriculum(cur.id) || cur;
@@ -2061,11 +2079,12 @@
     async function answer(x, v) {
       if (busy) return;
       if (!String(v == null ? "" : v).trim()) { props.toast && props.toast("先作答"); return; }
+      if (vari && vari.key === x.key && vari.loading) { props.toast && props.toast("等一下，老师还在换问法"); return; }
       setBusy(true);
       try {
-        const r = await answerReviewItem(props.bgActive || props.active, cur.id, x, v, "mistake-book");
+        const r = await answerReviewItem(props.bgActive || props.active, cur.id, x, v, "mistake-book", vari && vari.key === x.key ? vari.q : null);
         if (r.reviewFailed) { props.toast && props.toast("这次没判出来，什么都没改；稍后再试"); return; }
-        setRedo(null); setDraft(""); bump(function (n) { return n + 1; });
+        setRedo(null); setDraft(""); setVari(null); bump(function (n) { return n + 1; });
         props.onRefresh && props.onRefresh();
         if (due) props.toast && props.toast(r.result === "correct" ? "记住了，" + r.when.replace("复习", "再见") : "还没对，4 小时后再来一次");
         else props.toast && props.toast(r.result === "correct" ? "做对了——要不要移出错题本，你来定" : "还没对，这道先留着");
@@ -2101,6 +2120,7 @@
           const hinted = !!x.lastSupport && x.lastSupport !== "none";
           const stageInfo = reviewStageText(x);
           const open = redo === x.key;
+          const vq = open && vari && vari.key === x.key ? vari : null, qv = vq && vq.q ? vq.q : x;
           return h("div", { key: x.key, style: card },
             h("div", { className: "flex items-center", style: { gap: 6, flexWrap: "wrap" } },
               h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: accent, border: "1px solid " + accent, borderRadius: 4, padding: "0 6px" } }, label[x.pointId] || "要点"),
@@ -2123,14 +2143,16 @@
             x.explanation ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: STUDY_SKIN.fog, lineHeight: 1.7, marginTop: 5 } }, (typeof transShow === "function" ? transShow(x.explanation) : x.explanation)) : null,
             // 重做：选择/判断直接点，填空写一行
             open ? h("div", { style: { marginTop: 10, paddingTop: 10, borderTop: "1px dashed " + STUDY_SKIN.line } },
+              x.type !== "flashcard" ? h("div", { "data-wk": "studyreviewvariant", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: 1.7, marginBottom: 8, whiteSpace: "pre-wrap" } },
+                vq && vq.loading ? h("span", { style: { color: STUDY_SKIN.fog } }, "老师在换个问法出……") : vq && vq.q ? [h("span", { key: "l", style: { display: "block", fontSize: "calc(11px * var(--app-fs, 1))", color: accent, marginBottom: 2 } }, "换个问法再考"), vq.q.prompt] : h("span", { style: { color: STUDY_SKIN.fog } }, "就照原题再做一遍")) : null,
               x.type === "flashcard" ? h("div", { className: "flex", style: { gap: 6 } }, [["miss", "不记得"], ["fuzzy", "模糊"], ["good", "记得"]].map(function (o) {
                 return h("button", { key: o[0], onClick: function () { rateCard(x, o[0]); }, className: "active:opacity-70", style: btn(o[0] === "good") }, o[1]);
               }))
-              : x.type === "choice" && x.multi ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, (x.options || []).map(function (o) {
+              : x.type === "choice" && qv.multi ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, (qv.options || []).map(function (o) {
                 const on = String(draft).split(",").includes(o.id);
                 return h("button", { key: o.id, disabled: busy, onClick: function () { setDraft(quizMultiToggle(draft, o.id)); }, className: "active:opacity-70", style: btn(on) }, (on ? "✓ " : "") + o.id + ". " + o.label);
               }).concat([h("button", { key: "__go", disabled: busy || !draft, onClick: function () { answer(x, draft); setDraft(""); }, className: "active:opacity-70 disabled:opacity-40", style: btn(true) }, "选好了")]))
-              : x.type === "choice" ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, (x.options || []).map(function (o) {
+              : x.type === "choice" ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, (qv.options || []).map(function (o) {
                 return h("button", { key: o.id, disabled: busy, onClick: function () { answer(x, o.id); }, className: "active:opacity-70", style: btn(false) }, o.id + ". " + o.label);
               }))
               : x.type === "true_false" ? h("div", { className: "flex", style: { gap: 6 } }, [["true", "正确"], ["false", "错误"]].map(function (o) {
@@ -2144,7 +2166,8 @@
             // 错因：没过的、还在本子里的才问（翻闪卡不问——那只是记没记住）
             x.type !== "flashcard" && (!last || hinted || inMistakeBook(x)) ? h(CauseChips, { key: "c" + x.key + (x.cause || ""), curId: cur.id, itemKey: x.key, value: x.cause }) : null,
             h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },
-              h("button", { onClick: function () { setRedo(open ? null : x.key); setDraft(""); }, className: "active:opacity-70", style: btn(!open) }, open ? "先不做了" : x.type === "flashcard" ? "翻开" : "重做"),
+              h("button", { onClick: function () { setRedo(open ? null : x.key); setDraft("");
+                if (!open && x.type !== "flashcard") { setVari({ key: x.key, loading: true }); reviewVariant(props.bgActive || props.active, cur, x).then(function (q) { setVari(function (v) { return v && v.key === x.key ? { key: x.key, q: q } : v; }); }); } else setVari(null); }, className: "active:opacity-70", style: btn(!open) }, open ? "先不做了" : x.type === "flashcard" ? "翻开" : "重做"),
               due ? null : h("button", { onClick: function () { drop(x); }, className: "active:opacity-70", style: btn(false) }, "移出错题本")));
         })));
   }
