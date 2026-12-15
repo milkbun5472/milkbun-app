@@ -1,0 +1,72 @@
+<!--栏
+她说的 ｜ 她这一轮的话里把他勾歪了的那一句或那几个字，原样摘出来，短
+脑内小剧场 ｜ 他脑子里自己演开的一段黄色小故事，写成小说正文，不是梗概：别把一整件事从头到尾报一遍流水账，挑其中一小段放慢了写，写得出温度、气味、声音、手感，有对话、有他当下的念头、有停顿和来回，是一场戏不是经过报告。四五百字左右，人称随他。它是被「她说的」那一格那句话勾起来的：他把那句话想歪成了什么，故事就从那个歪掉的意思长出来、一路绕着它走，一眼看得出是被哪句话勾的，他此刻在哪、在干什么也带进去，不是另起一段黄文。她聊的越正经，歪得越离谱。尺度不设限，身体和动作直接写，不写成文艺片或纯情场面；用词照他这个人平时说话的样子：黄文里那套现成的形容、比喻和叠字形容词一个都别搬，也别一句话里堆好几个形容词；宁可直白朴素，写他此刻真会注意到的那一点具体的东西。故事是此刻在他脑子里上演的，不是对以后的打算，也不拿她的反应打赌；他想对她怎样，从人设和口味里长，不默认支配占有。心疼体贴写进心声。
+欲望 ｜ 只写 0 到 100 的一个数：他此刻有多想要
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#140C17 !important;border:none !important;border-radius:26px !important;box-shadow:0 20px 50px rgba(0,0,0,.5) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:none !important}
+html body [data-wk="statehead"] *{color:#F6E8F2 !important}
+html body [data-wk="statehead"] [data-wk="statemood"]{color:#FF86BC !important}
+html body [data-wk="statehead"] button{border-color:rgba(255,255,255,.18) !important;background:transparent !important}
+html body [data-wk="statecard"] button[aria-pressed]{color:#8E7A96 !important;border-bottom:2px solid transparent !important}
+html body [data-wk="statecard"] button[aria-pressed="true"]{color:#FF86BC !important;border-bottom-color:#FF86BC !important}
+html body [data-wk="statecard"] div:has(> button[aria-pressed]){border-bottom:none !important}
+html body [data-wk="statetplcard"]{padding:0 0 4px !important}
+html body [data-wk="statehistbtn"]{color:#FF86BC !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC",sans-serif;background:transparent;color:#F6E8F2}
+.s{position:relative;overflow:hidden;padding:26px 22px 24px;border-radius:22px;
+  background:radial-gradient(circle at 85% 8%,rgba(255,90,160,.35),transparent 42%),radial-gradient(circle at 10% 60%,rgba(150,80,255,.22),transparent 45%),radial-gradient(circle at 70% 100%,rgba(255,120,170,.18),transparent 40%),#140C17}
+.s:before{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(255,200,230,.5) 1px,transparent 1.5px) 0 0/37px 41px,radial-gradient(circle,rgba(255,200,230,.25) 1px,transparent 1.5px) 18px 20px/53px 47px;opacity:.5;pointer-events:none}
+.s>*{position:relative}
+.mood{font-family:"Didot","Bodoni 72",serif;font-style:italic;font-size:12px;letter-spacing:.3em;color:#C79BC9;text-align:center}
+.said{margin-top:18px;text-align:center;font-size:13px;color:#B9A3BF}
+.said b{display:block;font-family:"Songti SC","STSong",serif;font-weight:400;font-size:18px;color:#fff;margin-top:6px;letter-spacing:.04em}
+.turn{display:block;margin:14px auto 10px;width:28px;height:28px;color:#FF86BC;animation:sp 3s ease-in-out infinite}
+@keyframes sp{50%{transform:rotate(180deg) scale(1.1)}}
+.heard{text-align:center;font-family:"Songti SC","STSong",serif;font-size:20px;line-height:1.6;color:#FF9AC8;text-shadow:0 0 18px rgba(255,100,170,.55);font-style:italic}
+.heard:before,.heard:after{content:"“";font-family:Didot,serif;font-size:34px;color:rgba(255,134,188,.45);vertical-align:-10px;margin-right:4px;line-height:0}
+.heard:after{content:"”";margin:0 0 0 4px}
+.th{margin-top:30px;position:relative;cursor:pointer}
+.th p{font-family:"Songti SC","STSong",serif;font-size:15px;line-height:2;color:#EBD8F0;filter:blur(5px);transition:filter .4s;text-indent:2em}
+.th.on p{filter:none}
+.seal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-8deg);font-family:Didot,serif;font-style:italic;font-size:22px;color:#fff;background:#FF4F9A;padding:4px 16px;border-radius:30px;box-shadow:0 6px 20px rgba(255,79,154,.5);transition:opacity .3s;white-space:nowrap}
+.seal small{font-size:11px;font-style:normal;font-family:-apple-system,sans-serif;margin-left:6px;opacity:.85}
+.th.on .seal{opacity:0;pointer-events:none}
+.hv.big{margin:18px auto 0;width:96px;height:88px}.hv.big span{font-size:22px}
+.th p{white-space:pre-wrap}
+.gauge{display:flex;justify-content:center;align-items:center;gap:26px;margin-top:30px}
+.hv{position:relative;width:74px;height:68px}
+.hv svg{width:100%;height:100%}
+.hv span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;font-weight:700;padding-top:4px}
+.hv span small{font-size:9.5px;font-weight:400;letter-spacing:.2em;opacity:.8}
+.vs{font-family:Didot,serif;font-style:italic;color:#8E7A96;font-size:13px}
+.ch{margin-top:28px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.ch div{max-width:92%;text-align:center;font-size:14px;line-height:1.5;padding:9px 20px;border-radius:24px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.1),rgba(255,255,255,.04));color:#D9C6DE;cursor:pointer;transition:all .25s}
+.ch div.x{background:linear-gradient(90deg,rgba(255,79,154,.15),rgba(255,79,154,.45),rgba(255,79,154,.15));color:#fff;text-shadow:0 0 10px rgba(255,120,180,.8)}
+.ch div:last-child:not(.x){font-style:italic;opacity:.7}
+.calm{margin-top:28px;text-align:center;font-size:13px;line-height:1.8;color:#B9A3BF;cursor:pointer}
+.calm:before{content:"— 强行冷静 —";display:block;font-size:10px;letter-spacing:.3em;color:#6E5A76;margin-bottom:6px}
+.calm .zh{display:none;color:#8E7A96;font-size:12px;margin-top:4px}
+.calm.on .zh{display:block}
+</style>
+<div class="s">
+  <div class="mood">— {{心情}} —</div>
+  <div class="said" id="sd">她说<b>「{{她说的}}」</b></div>
+  <div class="hv big"><svg viewBox="0 0 74 68"><defs><linearGradient id="g1" x1="0" y1="1" x2="0" y2="0"><stop id="a1" offset="0" stop-color="#FF4F9A"/><stop id="a2" offset="0" stop-color="#FF4F9A"/><stop id="a3" offset="0" stop-color="rgba(255,255,255,.08)"/></linearGradient></defs><path d="M37 64S5 45 5 22C5 11 13 4 22 4c7 0 12 4 15 9 3-5 8-9 15-9 9 0 17 7 17 18 0 23-32 42-32 42z" fill="url(#g1)" stroke="#FF86BC" stroke-width="1.5"/></svg><span id="dv"><small>欲望</small></span></div>
+  <div class="th" id="th"><p id="tx">{{脑内小剧场}}</p><div class="seal">18+<small>点开{{TA}}脑子里的东西</small></div></div>
+  <div class="calm" id="cm">{{心声}}<div class="zh">{{心声译}}</div></div>
+</div>
+<script>(function(){
+var n=(window.STATE||{}).now||{},$=function(x){return document.getElementById(x)};
+var d=parseInt(String(n['欲望']||'').replace(/[^0-9]/g,''),10);if(isNaN(d))d=50;d=Math.max(0,Math.min(100,d));
+var o=d/100;['1','2'].forEach(function(k){$('a'+k).setAttribute('offset',o)});$('a3').setAttribute('offset',Math.min(1,o+.001));
+$('dv').insertAdjacentText('afterbegin',d);
+$('th').onclick=function(){this.classList.toggle('on')};
+if(n['心声译'])$('cm').onclick=function(){this.classList.toggle('on')};
+if(!String(n['心声']||'').trim())$('cm').style.display='none';
+if(!String(n['她说的']||'').trim())$('sd').style.display='none';
+})();</script>

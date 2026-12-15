@@ -1,0 +1,68 @@
+<!--栏
+状态 ｜ 这一轮刚发生的事在他身上留下的状态，**正好三条**，用｜隔开，少一条都不行，三条里至少一条是 -；每条写成「±名字：效果：他心里的一句吐槽」，好的写 +、坏的写 -。名字和效果都从这一轮的具体事情里来，换一轮、换一个人就不成立的那种；吐槽用他自己说话的口气
+任务 ｜ 他眼下给自己定的一个跟对方有关的小任务，从这一轮的事情里来，结尾带进度（已完成/总数）
+体力 ｜ 只写 0 到 100 的一个数：他此刻的体力/精神
+小表情 ｜ 只从这几个里挑一个写：汗 爱心 怒 问号 叹号 音符 睡 灯泡 闪光 泪 害羞 黑线——此刻头顶最该冒的那个
+理智 ｜ 只写 0 到 100 的一个数：他此刻还剩多少理智，越被对方撩越低
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#FFF6FA !important;border:1.5px solid #FFD9E6 !important;border-top:1.5px solid #FFD9E6 !important;border-radius:26px !important;box-shadow:0 16px 40px rgba(230,140,170,.28) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:1px dashed #FFD9E6 !important}
+html body [data-wk="statehead"] *{color:#4A3240 !important}
+html body [data-wk="statehead"] [data-wk="statemood"]{color:#E0648C !important}
+html body [data-wk="statehead"] button{border-color:#FFD9E6 !important;background:#fff !important}
+html body [data-wk="statecard"] button[aria-pressed]{color:#D9A3B6 !important;border-bottom:2px solid transparent !important;letter-spacing:.2em !important}
+html body [data-wk="statecard"] button[aria-pressed="true"]{color:#E0648C !important;border-bottom-color:#FF8FB1 !important}
+html body [data-wk="statecard"] div:has(> button[aria-pressed]){border-bottom:1px solid #FFE3EC !important}
+html body [data-wk="statetplcard"]{padding:6px 8px 4px !important}
+html body [data-wk="statehistbtn"]{color:#E0648C !important}
+</style>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,"PingFang SC",sans-serif;background:transparent;color:#5B4250}
+.g{background:linear-gradient(#FFF6FA,#FFFFFF 40%);border-radius:24px;padding:14px;box-shadow:0 6px 20px rgba(230,140,170,.22);border:1.5px solid #FFD9E6}
+.hd{display:flex;gap:12px;align-items:center}.pt{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#FFC2D6,#FFE3B3);display:flex;align-items:center;justify-content:center;font-size:0;box-shadow:0 0 0 3px #fff,0 0 0 4.5px #FFB3CB}.pt:after{content:"♡";font-size:24px;color:#fff}
+.nm{flex:1}.nm b{font-size:16px;color:#4A3240}.lv{font-size:11px;color:#fff;background:#FF8FB1;border-radius:10px;padding:1px 7px;margin-left:6px}
+.bar{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:10.5px}.bar span:first-child{width:30px;color:#C58FA3;font-weight:700}
+.tr{flex:1;height:8px;border-radius:6px;background:#FFE8F0;position:relative;overflow:hidden}.tr i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#FFB3CB,#FF7FA6)}#sn{background:linear-gradient(90deg,#BFD8FF,#8EB4FF)}
+.bar em{font-style:normal;width:40px;text-align:right;color:#C58FA3}
+.t{font-size:10.5px;letter-spacing:.15em;color:#D9A3B6;margin:14px 0 7px;font-weight:700}.t:before{content:"✦ "}
+.bf{display:flex;flex-wrap:wrap;gap:6px}.b{display:flex;flex-wrap:wrap;gap:4px;font-size:12px;padding:5px 11px;border-radius:14px;cursor:pointer}
+.b.up{background:#FFEAF1;color:#E0648C}.b.dn{background:#EEF0F8;color:#7D86A8}.b small{display:none;font-size:11px;opacity:.85}.b.on small{display:inline}.b i{display:none;font-style:normal;width:100%;font-size:11.5px;line-height:1.5;color:#7A6070;margin-top:3px;padding-top:4px;border-top:1px dashed currentColor}.b.on i{display:block}.b.on{border-radius:12px}
+.q{background:#FFF8E6;border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.55;color:#7A5A2E}.q b{display:block;font-size:10px;color:#E0A43C;letter-spacing:.12em;margin-bottom:2px}
+.inv{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}.inv div{background:#FAF6FF;border-radius:12px;padding:7px 10px;line-height:1.45;color:#5B4250}.inv em{font-style:normal;font-size:10px;color:#B59BC9;display:block}
+.dlg{margin-top:16px;background:#fff;border:2px solid #FFB3CB;border-radius:18px;padding:14px 14px 16px;font-size:14px;line-height:1.7;position:relative;cursor:pointer;color:#4A3240}
+.dlg .who{position:absolute;top:-11px;left:14px;background:#FF8FB1;color:#fff;font-size:11px;padding:1px 10px;border-radius:10px;font-weight:700}.dlg .nx{position:absolute;right:12px;bottom:4px;color:#FF8FB1;font-size:10px;animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}.zh{display:none;margin-top:8px}.zh.has{display:block}.zh button{border:1px solid #FFB3CB;background:#fff;color:#E0648C;border-radius:10px;font-size:11px;padding:2px 10px}.zh div{display:none;margin-top:6px;font-size:13px;line-height:1.65;color:#7A6070;background:#FFF0F5;border-radius:12px;padding:8px 12px}.zh.on div{display:block}
+.pt{position:relative;overflow:visible}.pt img{display:none;width:100%;height:100%;border-radius:50%;image-rendering:pixelated;image-rendering:crisp-edges}.pt.has img{display:block}.pt.has:after{content:none}
+.emo{position:absolute;right:-8px;top:-10px;min-width:26px;height:26px;padding:0 4px;border-radius:13px;background:#fff;border:2px solid #FFB3CB;display:none;align-items:center;justify-content:center;font-size:14px;line-height:1;animation:bob 1.6s ease-in-out infinite}.emo.on{display:flex}.emo:after{content:"";position:absolute;left:4px;bottom:-5px;width:6px;height:6px;background:#fff;border-left:2px solid #FFB3CB;border-bottom:2px solid #FFB3CB;transform:rotate(-45deg)}
+@keyframes bob{50%{transform:translateY(-3px)}}
+</style>
+<div class="g">
+  <div class="hd"><div class="pt" id="pt"><img id="px" alt=""><span class="emo" id="emo"></span></div>
+    <div class="nm"><b>{{名字}}</b><span class="lv">Lv.<span id="lv"></span></span>
+      <div class="bar"><span>HP</span><div class="tr"><i id="hp" style="--c:#E5484D;--d:#9E2B30"></i></div><em id="hpn"></em></div>
+      <div class="bar"><span>SAN</span><div class="tr"><i id="sn" style="--c:#4C8DFF;--d:#2A57A8"></i></div><em id="snn"></em></div>
+    </div></div>
+  <div class="t">状态效果 · 点开看</div><div class="bf" id="bf"></div>
+  <div class="t">当前任务</div><div class="q"><b>▶ QUEST</b><span>{{任务}}</span></div>
+  <div class="t">装备 / 所在</div><div class="inv"><div><em>装备</em>{{穿着}}</div><div><em>所在</em>{{动作}}</div></div>
+  <div class="dlg" id="dl"><span class="who">{{名字}} · {{心情}}</span><span id="tx"></span><span class="nx">▼</span></div>
+  <div class="zh" id="zh"><button id="zb">译</button><div id="zt"></div></div>
+</div>
+<script>(function(){
+var n=(window.STATE||{}).now||{},$=function(x){return document.getElementById(x)};
+function num(v,d){var k=parseInt(String(v||'').replace(/[^0-9]/g,''),10);return isNaN(k)?d:Math.max(0,Math.min(100,k))}
+var px=n['头像像素'];if(px){$('px').src=px;$('pt').classList.add('has')}
+var EM={汗:'💦',爱心:'💗',怒:'💢',问号:'❓',叹号:'❗',音符:'🎵',睡:'💤',灯泡:'💡',闪光:'✨',泪:'💧',害羞:'///',黑线:'…'};var em=String(n['小表情']||'').trim(),ev=EM[em]||'';if(ev){$('emo').textContent=ev;$('emo').classList.add('on')}
+var hp=num(n['体力'],70),sn=num(n['理智'],60);
+$('hp').style.width=hp+'%';$('hpn').textContent=hp+'/100';$('sn').style.width=sn+'%';$('snn').textContent=sn+'/100';
+var a=parseInt(n['好感'],10);$('lv').textContent=isNaN(a)?'?':Math.max(1,Math.round(a/10));
+String(n['状态']||'').split(/[｜|\n]/).map(function(s){return s.trim()}).filter(Boolean).forEach(function(s){
+  var dn=/^[-－−]/.test(s);s=s.replace(/^[+＋\-－−]\s*/,'');var p=s.split(/[:：]/);
+  var e=document.createElement('div');e.className='b '+(dn?'dn':'up');
+  e.innerHTML=(dn?'▼ ':'▲ ')+'<span></span><small></small><i></i>';
+  e.children[0].textContent=p[0];e.children[1].textContent=p[1]?'· '+p[1]:'';e.children[2].textContent=p.length>2?'「'+p.slice(2).join('：')+'」':'';if(p.length<=2)e.children[2].remove();
+  e.onclick=function(){e.classList.toggle('on')};$('bf').appendChild(e)});
+var t=String(n['心声']||''),k=0;
+(function ty(){$('tx').textContent=t.slice(0,k);if(k++<t.length)setTimeout(ty,35)})();
+$('dl').onclick=function(){k=t.length+1;$('tx').textContent=t};
+var z=String(n['心声译']||'');if(z){$('zt').textContent=z;$('zh').classList.add('has');$('zb').onclick=function(){$('zh').classList.toggle('on');this.textContent=$('zh').classList.contains('on')?'收起':'译'}}
+})();</script>

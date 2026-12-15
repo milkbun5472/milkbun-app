@@ -1,0 +1,20 @@
+<!-- 迷你日记：栏 天气｜日记｜涂鸦 -->
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:"Kaiti SC","STKaiti","KaiTi","Songti SC",serif;background:transparent}
+.pg{position:relative;background:#FFFDF6;border-radius:6px 16px 16px 6px;padding:18px 18px 16px 34px;color:#3A3128;box-shadow:0 6px 18px rgba(90,70,40,.15);background-image:linear-gradient(90deg,transparent 22px,#F1B9B0 22px 23px,transparent 23px),repeating-linear-gradient(transparent 0 29px,#E9E1CF 29px 30px)}
+.pg:before{content:"";position:absolute;left:6px;top:14px;bottom:14px;width:8px;background:radial-gradient(circle,#D8CDB8 3px,transparent 3.5px) 0 0/8px 22px}
+.hd{display:flex;align-items:baseline;justify-content:space-between;font-size:13px;color:#8C7B66;height:30px}
+.hd b{font-size:18px;color:#3A3128}
+.tape{position:absolute;right:22px;top:-8px;width:64px;height:20px;background:rgba(240,200,140,.55);transform:rotate(4deg)}
+.body{font-size:16px;line-height:30px;min-height:120px;white-space:pre-wrap}
+.ft{display:flex;justify-content:space-between;align-items:center;height:30px;font-size:13px;color:#8C7B66}
+.doodle{font-size:26px;transform:rotate(-8deg);display:inline-block}
+.nav{display:flex;gap:10px;font-size:13px}.nav span{cursor:pointer;color:#B06C5A}.nav span.x{opacity:.3}
+</style>
+<div class="pg"><div class="tape"></div>
+<div class="hd"><b id="d"></b><span id="w">{{天气}} · {{心情}}</span></div>
+<div class="body" id="t">{{日记}}</div>
+<div class="ft"><span class="doodle" id="g">{{涂鸦}}</span><div class="nav"><span id="pv">‹ 前一页</span><span id="nx">后一页 ›</span></div></div></div>
+<script>(function(){var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)};
+function dt(ts){var t=ts?new Date(ts):new Date();return (t.getMonth()+1)+'月'+t.getDate()+'日 '+'日一二三四五六'.charAt(t.getDay()).replace(/^/,'星期')}
+function show(d,ts){if(d){$('w').textContent=(d['天气']||'')+' · '+(d['心情']||'');$('t').textContent=d['日记']||d['心声']||'';$('g').textContent=d['涂鸦']||'✎'}$('d').textContent=dt(ts);$('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i],H[i]['时间'])}};$('nx').onclick=function(){if(i>=0){i--;i<0?show(S.now):show(H[i],H[i]['时间'])}};show(null)})();</script>

@@ -1,0 +1,73 @@
+<!--栏
+没说出口 ｜ 此刻想对对方说、却咽回去没说的一句话，用他自己的口吻
+想做的事 ｜ 此刻最想对对方做的一件具体的小事（不一定会做）
+小动作 ｜ 对方没注意到的、他刚才的一个小动作或表情
+手机里 ｜ 他手机屏幕上此刻开着的东西：在看什么、搜了什么、打了又删了什么
+心跳 ｜ 只写 0 到 100 的一个数：此刻因为对方，心跳有多快
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif;background:transparent}
+.paper{--bg:#FFFFFF;--bg2:#F6F5F2;--ink:#26241F;--sub:#8C877C;--line:#ECE9E2;--acc:#2F2C26;--accText:#fff;--bar1:#D9D5CC;--bar2:#2F2C26}
+.night{--bg:#1C1D24;--bg2:#262833;--ink:#EDEBF2;--sub:#8E8CA0;--line:#30323E;--acc:#C9B8FF;--accText:#1C1D24;--bar1:#3A3C4A;--bar2:#C9B8FF}
+.note{--bg:#FFFBF2;--bg2:#FBF1DE;--ink:#3B2F25;--sub:#A3907A;--line:#EADCC4;--acc:#E0876A;--accText:#fff;--bar1:#F3DCCB;--bar2:#E0876A}
+.note .card{background-image:repeating-linear-gradient(transparent 0 27px,var(--line) 27px 28px)}
+.card{background:var(--bg);color:var(--ink);border-radius:20px;overflow:hidden;border:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:8px;padding:14px 16px 10px}
+.top b{font-size:16px;letter-spacing:.02em}
+.mood{margin-left:auto;font-size:11.5px;font-weight:600;background:var(--acc);color:var(--accText);padding:3px 10px;border-radius:12px}
+.lb{font-size:10px;letter-spacing:.2em;color:var(--sub);font-weight:700;margin-bottom:6px}
+.sec{padding:11px 16px;border-top:1px dashed var(--line)}
+.big{font-size:15px;line-height:1.7}
+.quote{position:relative;padding-left:14px;font-size:14px;line-height:1.6}
+.quote:before{content:"";position:absolute;left:0;top:3px;bottom:3px;width:3px;border-radius:2px;background:var(--acc)}
+.hide{cursor:pointer;background:var(--bg2);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6}
+.hide .veil{color:var(--sub);font-size:12.5px}
+.hide .txt{display:none}
+.hide.on .veil{display:none}.hide.on .txt{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;background:var(--bg2);border-radius:12px;padding:4px 10px;line-height:1.5}
+.chip em{font-style:normal;color:var(--sub);margin-right:4px}
+.beat{display:flex;align-items:flex-end;gap:3px;height:26px}
+.beat i{flex:1;border-radius:2px;background:var(--bar1)}
+.beat i.on{background:var(--bar2)}
+.brow{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin-top:4px}
+.brow b{color:var(--ink);font-size:12.5px}
+.foot{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-top:1px dashed var(--line);font-size:11.5px;color:var(--sub)}
+.foot b{color:var(--ink)}
+.nav{display:flex;gap:6px}
+.nav button{border:none;background:var(--bg2);color:var(--ink);border-radius:10px;padding:3px 10px;font-size:11px;font-weight:600}
+.nav button:disabled{opacity:.3}
+.when{font-size:10.5px;color:var(--sub);padding:0 16px 8px;display:none}
+</style>
+<body class="paper">
+<div class="card">
+  <div class="top"><b id="nm">{{名字}}</b><span class="mood" id="md">{{心情}}</span></div>
+  <div class="when" id="wh"></div>
+  <div class="sec"><div class="lb">心里在想</div><div class="big" id="th">{{心声}}</div></div>
+  <div class="sec"><div class="lb">没说出口的</div><div class="hide" id="hd"><div class="veil">轻点一下，看{{TA}}咽回去的那句</div><div class="txt" id="un">{{没说出口}}</div></div></div>
+  <div class="sec"><div class="lb">最想对你做的事</div><div class="quote" id="wt">{{想做的事}}</div></div>
+  <div class="sec"><div class="lb">你没注意到的小动作</div><div class="quote" id="lm">{{小动作}}</div></div>
+  <div class="sec"><div class="lb">手机屏幕上</div><div class="quote" id="ph">{{手机里}}</div></div>
+  <div class="sec"><div class="lb">心跳</div><div class="beat" id="bt"></div><div class="brow"><span>平静</span><b id="bv">{{心跳}}</b><span>快要藏不住</span></div></div>
+  <div class="sec"><div class="chips"><span class="chip"><em>在做</em><span id="ac">{{动作}}</span></span><span class="chip"><em>穿着</em><span id="wr">{{穿着}}</span></span></div></div>
+  <div class="foot"><span>好感 <b id="af">{{好感}}</b></span><div class="nav"><button id="pv">‹ 前一轮</button><button id="nx">后一轮 ›</button></div></div>
+</div>
+<script>
+(function(){
+  var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)};
+  function beat(v){var n=parseInt(String(v||'').replace(/[^0-9]/g,''),10);if(isNaN(n))n=40;n=Math.max(0,Math.min(100,n));var b=$('bt');b.innerHTML='';for(var k=0;k<20;k++){var e=document.createElement('i');var hh=6+Math.abs(Math.sin(k*1.7+n/9))*20*(0.4+n/170);e.style.height=Math.min(26,hh)+'px';if(k/20<n/100)e.className='on';b.appendChild(e)}$('bv').textContent=n}
+  function set(id,v){$(id).textContent=v||'—'}
+  function show(d,ts){
+    if(d){set('md',d['心情']);set('th',d['心声']);set('un',d['没说出口']);set('wt',d['想做的事']);set('lm',d['小动作']);set('ph',d['手机里']);set('ac',d['动作']);set('wr',d['穿着'])}
+    beat((d||S.now||{})['心跳']);$('hd').classList.remove('on');
+    var w=$('wh');if(ts){var t=new Date(ts);w.textContent='第 '+(i+1)+' 轮前 · '+(t.getMonth()+1)+'/'+t.getDate()+' '+('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);w.style.display='block'}else w.style.display='none';
+    $('pv').disabled=i>=H.length-1;$('nx').disabled=i<0;
+  }
+  $('hd').onclick=function(){this.classList.toggle('on')};
+  $('pv').onclick=function(){if(i<H.length-1){i++;show(H[i],H[i]['时间'])}};
+  $('nx').onclick=function(){if(i>=0){i--;i<0?show(S.now):show(H[i],H[i]['时间'])}};
+  show(null);
+})();
+</script>
+</body>
