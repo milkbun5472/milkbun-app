@@ -155,3 +155,14 @@ test("别人说话的那一格，腔调不许漏进他回她的话；整张接�
   assert.match(comp, /格子里要是有一格写的是别人（别的人、别的软件）说的话，那个腔调只留在那一格/);
   assert.match(comp, /bare \? h\("style", null, 'html body \[data-wk="' \+ \(wk \|\| "card"\) \+ '"\]\[data-bare="1"\]\{background:transparent!important/);
 });
+
+test("守卫只拿掉「定性记账」那一族：别人在说话的那格（建议怎么回）留着", () => {
+  const G = require("../js/thought-voice-guard.js");
+  global.window = { ThoughtVoiceGuard: G };
+  try {
+    const f = new Function("loadJSON", helpers + "; return pickStateExtra;")(() => null);
+    const advice = "她这样说可能是想让你多关心她。建议你先回应她的情绪，再问问她今天怎么了。";
+    const out = f({ fields: [{ name: "AI答" }] }, { AI答: advice });
+    assert.equal(out.AI答, advice);
+  } finally { delete global.window; }
+});

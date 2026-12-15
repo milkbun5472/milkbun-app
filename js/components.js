@@ -19390,7 +19390,7 @@ function CenterCard({ children, onClose, maxWidth, wk, bare }) {
       overflowX: "hidden", overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch",
       animation: "qqIn .22s ease both"
     }, bare ? { background: "transparent", border: "none", borderTop: "none", boxShadow: "none", borderRadius: 0, position: "relative" } : null)
-  }, bare ? h("style", null, 'html body [data-wk="' + (wk || "card") + '"][data-bare="1"]{background:transparent!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important}'
+  }, bare ? h("style", null, 'html body [data-wk="' + (wk || "card") + '"][data-bare="1"]{background:transparent!important;background-image:none!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important;height:auto!important;min-height:0!important;width:100%!important;max-width:420px!important}'
     + 'html body [data-wk="' + (wk || "card") + '"][data-bare="1"]::before,html body [data-wk="' + (wk || "card") + '"][data-bare="1"]::after{display:none!important}') : null, children));
 }
 // ── 心声卡自己写（群里 2026-10-18：「能把整个心声卡片替换掉……能自己写角色的心声怎么显示，然后美化呀交互什么的」）──
@@ -19434,7 +19434,9 @@ function pickStateExtra(tpl, extra) {
   const g = typeof window !== "undefined" && window.ThoughtVoiceGuard;
   const guard = txt => !g || !g.inspect ? txt : (String(txt).match(/[^。！？!?…\n]+[。！？!?…]*\n?/g) || [txt])
     .map(x => g.normalizeAppellation ? x.replace(/\S[\s\S]*\S|\S/, y => g.normalizeAppellation(y)) : x)
-    .filter(x => !x.trim() || g.inspect(x).ok || g.inspect(x).reason === "empty").join("").trim();
+    // 只拿掉「定性 + 记账 / 回头收拾她」这一族：别的那几种（复述对方再盘算怎么回、导演腔）是写给心声的，
+    //   这几格常是别人在说话（她 2026-12-15 偷问AI：ChatGPT 那几句全是「建议你这样回」，被一句句拿光，卡上只剩他那句提问）
+    .filter(x => { if (!x.trim()) return true; const r = g.inspect(x); return r.ok || r.reason !== "verdict-and-filing"; }).join("").trim();
   tpl.fields.forEach(f => { const v = extra[f.name]; if (v != null && String(v).trim() && String(v).trim().toLowerCase() !== "null") { const k = guard(String(v).trim()); if (k) out[f.name] = k.slice(0, STATE_TPL_VAL_MAX); } });
   return Object.keys(out).length ? out : null;
 }
