@@ -42,3 +42,9 @@ test("图标：线条 svg 拆出来、剥掉脚本和事件；点得动和多层
   assert.ok(/详情页/.test(ins) && /window\.APP\.ui/.test(ins) && /addEventListener/.test(ins) && /appicon/.test(ins));
   assert.ok(/GF\(\)\.uiRules\("SIM"\)/.test(rd("js/sim.js")));
 });
+test("料跟别的 app 一样：界面那次也带 phoneCtx 全套，内容那次补上身边的人、钱、微信、关系、避重", () => {
+  const app = rd("js/app.js"), i = app.indexOf("const pcFacts = "), b = app.slice(i, i + 4000);
+  assert.ok(/buildBundle\(phoneCtx\(c\)\)/.test(b) && /content: "交出这一份。"/.test(b));
+  for (const re of [/relatedNames\(c\)/, /phoneMoneyNowBlock\("__custom", phoneMoneyFor\(c\)\)/, /phoneWechatDigest\(c\)/, /phoneBondBlock\(c\)/, /phoneOwnOnlyBlock/, /PHONE_WORLD_RULE/]) assert.ok(re.test(b), String(re));
+  assert.ok(/phoneRoundDigest\(fresh, "c:" \+ ca\.id\)/.test(app));
+});

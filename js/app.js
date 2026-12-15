@@ -19931,17 +19931,28 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   字用哪种语言、要不要双语，跟手机里别的 app 同一套（phoneLangBlock + phoneBiLine）
   const pcChar = c => { const sid = String((c && c.id) || ""), at = sid.indexOf("@"); if (at < 0) return c; const real = liveChars.find(x => x.id === sid.slice(0, at)); return real ? phoneRoomChar(real, sid.slice(at + 1)) : c; };
   const pcLang = c => (typeof phoneLangBlock === "function" ? phoneLangBlock(phoneLangRef.current) : "") + phoneBiLine(phoneRealChar(c));
+  //   料跟手机里别的 app 一样（她 2026-12-15「自定义app生成给的材料跟其他app一样吗」→「补吧」）：底子是 phoneCtx 那一份，
+  //   再加别的 app 各自拿的那几样里通用的：只写他自己的、先认准他在哪个世界、他身边的人、他现在的钱、微信近况、跟她的关系；全刷时还带上别的 app 已经写了什么
+  const pcFacts = (c, avoid) => {
+    const rel = relatedNames(c) || [], wx = String(phoneWechatDigest(c) || "").slice(0, 2000), bond = phoneBondBlock(c) || "";
+    return (typeof phoneOwnOnlyBlock === "function" ? phoneOwnOnlyBlock(c.name) : "") + (typeof PHONE_WORLD_RULE === "string" ? PHONE_WORLD_RULE : "")
+      + (rel.length ? "\n\n【他身边的人】" + rel.join("、") + "：这个 app 里要出现别人时，优先是这些人。" : "")
+      + (typeof phoneMoneyNowBlock === "function" ? phoneMoneyNowBlock("__custom", phoneMoneyFor(c)) : "")
+      + (wx ? "\n\n【他微信里最近】（只用来认他这几天在忙什么、跟谁来往，不照抄原话）\n" + wx : "")
+      + (bond ? "\n\n" + bond : "")
+      + (avoid ? "\n\n【这一轮别的 app 已经写过的事】换一件写，别重复：\n" + avoid : "");
+  };
   window.PhoneCustomHost = {
+    // 界面是一整页 HTML，不走 JSON，直接 callAI；料全放 system，user 只一句（施工规则/prompt-send-shape.md）
     ui: (char, instruction) => {
       const c = pcChar(char), real = phoneRealChar(c), api = offlineApiFor(real.id) || apiFor(real.id);
       if (!api) return Promise.reject(new Error("他没配线路"));
-      const lt = String(memories[real.id] || "").trim();
-      const who = "【" + (real.remark || real.name) + "】\n" + String(real.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt.slice(0, 3000) : "")
-        + (c._roomId ? "\n（这是他在小房间「" + (c._roomName || "") + "」里的那部手机：照那间房里的他来想）" : "");
-      return callAI(api, "你是一个手机 app 的前端设计师，照要求交出一整份能直接运行的 HTML。", [{ role: "user", content: who + "\n\n" + instruction + pcLang(c) }], { ...LONG_WRITE, logLabel: "查手机·应用商店·界面", tag: "phone" });
+      const sys = buildBundle(phoneCtx(c)) + "\n\n【这一次要做的】你同时是一个手机 app 的前端设计师。" + (c._roomId ? "这是他在小房间「" + (c._roomName || "") + "」里的那部手机：照那间房里的他来想。" : "")
+        + "\n" + instruction + pcFacts(c) + pcLang(c);
+      return callAI(api, sys, [{ role: "user", content: "交出这一份。" }], { ...LONG_WRITE, logLabel: "查手机·应用商店·界面", tag: "phone" });
     },
-    data: (char, instruction, cur, bg) => { const c = pcChar(char); return runProbe(bg ? bgActiveRef.current : apiFor(phoneRealChar(c).id), phoneCtx(c), { tag: "phone", logLabel: "查手机·应用商店·内容",
-      instruction: instruction + "\n【现在的内容】\n" + JSON.stringify(cur == null ? {} : cur).slice(0, 12000) + pcLang(c), schemaHint: "跟【现在的内容】同一套键名的 JSON" }); }
+    data: (char, instruction, cur, bg, avoid) => { const c = pcChar(char); return runProbe(bg ? bgActiveRef.current : apiFor(phoneRealChar(c).id), phoneCtx(c), { tag: "phone", logLabel: "查手机·应用商店·内容",
+      instruction: instruction + pcFacts(c, avoid != null ? avoid : phoneRoundDigest((phonesRef.current || {})[c.id] || {}, null)) + "\n【现在的内容】\n" + JSON.stringify(cur == null ? {} : cur).slice(0, 12000) + pcLang(c), schemaHint: "跟【现在的内容】同一套键名的 JSON" }); }
   };
   const stampWrite = async cards => {
     // 同一个人的几批一批接一批写（后一批看得见前一批起了什么名、写了什么事，不会一口气全撞到同一个点子上；
@@ -28349,7 +28360,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (window.PhoneCustom && window.PhoneCustomHost) for (const ca of window.PhoneCustom.listFor(char.id).filter(x => x.auto !== false)) {   // 商店里关了「跟着每周刷新」的跳过
       if (phoneAllStopRef.current || (weekly && (!autoRefreshOn("phone", char.id) || !bgActiveRef.current))) break;
       try { setGen(g => ({ ...g, phoneApp: "__all__:c:" + ca.id }));
-        const d = await window.PhoneCustomHost.data(char, window.PhoneCustom.dataInstruction(ca, char.remark || char.name), ca.data, weekly);
+        const d = await window.PhoneCustomHost.data(char, window.PhoneCustom.dataInstruction(ca, char.remark || char.name), ca.data, weekly, phoneRoundDigest(fresh, "c:" + ca.id));
         if (d && typeof d === "object") window.PhoneCustom.patchApp(char.id, ca.id, () => ({ data: d, dataTs: Date.now() }));
       } catch (e) {}
     }
