@@ -10315,8 +10315,11 @@ function splitBilingual(text, hanLang) {
   const t = String(text == null ? "" : text).replace(/[｜│︱┃]/g, "|");
   const br = typeof bracketBilingual === "function" ? bracketBilingual(t) : null;
   if (br) return br.zh && br.zh.indexOf("<#") >= 0 && typeof stripPauseMarks === "function" ? Object.assign({}, br, { zh: stripPauseMarks(br.zh).trim() }) : br;
-  const i = t.indexOf("|");
+  let i = t.indexOf("|");
   if (i <= 0) return null;
+  // 原文抄了两遍（她 2026-12-15 截图：「韩文 | 同一句韩文 | 中文」）：挨着的两截一模一样就只留一截，再照常劈
+  if (i !== t.lastIndexOf("|")) { const segs = t.split("|"), key = x => x.replace(/[\s.。…,，!！?？~～"“”'‘’]/g, ""), kept = segs.filter((x, k) => !k || !key(x) || key(x) !== key(segs[k - 1]));
+    if (kept.length < segs.length) return splitBilingualRaw(kept.join(" | "), hanLang); }
   if (i !== t.lastIndexOf("|")) return splitBilingualMany(t);
   const orig = t.slice(0, i).trim(), zh = t.slice(i + 1).trim();
   if (!orig || !zh) return null;
