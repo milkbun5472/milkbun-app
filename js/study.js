@@ -312,7 +312,8 @@
     const out = [];
     const ex = examCountdown(cur);
     if (ex && ex.days >= 0) out.push("【她在备考】「" + ex.name + "」在 " + ex.date + (ex.days === 0 ? "，就是今天。" : "，还有 " + ex.days + " 天。")
-      + "排进度、挑复习的量照着这个日子来：离得远就稳着往前走；只剩几周了，就先把还不稳的点和错题本里的清掉，新东西少开。");
+      + "排进度、挑复习的量照着这个日子来：离得远就稳着往前走；只剩几周了，就先把还不稳的点和错题本里的清掉，新东西少开。"
+      + (examPlanToday(cur) ? "\n你给她排的冲刺计划里，今天是：" + examPlanToday(cur).todo.join("；") + (examPlanToday(cur).done ? "（她已经标了做完）" : "") + "。" : ""));
     if (!cur.memory) return out.join("\n\n");
     const sums = Array.isArray(cur.memory.summaries) ? cur.memory.summaries : [];
     if (sums.length) out.push("【这门课前几次一起学到哪了（跨 session 记忆，自然衔接、别生硬复述、别从零重来）】\n" +
@@ -1503,6 +1504,46 @@
     const today = new Date(now || Date.now()); today.setHours(0, 0, 0, 0);
     return { name: String(ex.name || "考试").slice(0, 30), date: ex.date, days: Math.round((day - today.getTime()) / DAY_MS) };
   }
+  // ── 冲刺计划（她 2026-12-14「我觉得可以」）：设了考试日期，让老师排一份到考试那天每天做什么；课页上摆今天那几件，能勾掉 ──
+  //   cur.examPlan = { examDate, made, note, days:[{ date:"YYYY-MM-DD", todo:[...] }], done:{ date:true } }；考试日期一改，这份就作废
+  function ymdOf(ts) { const d = new Date(ts); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function examPlanOf(cur) { const p = cur && cur.examPlan, ex = examCountdown(cur); return p && ex && p.examDate === ex.date && Array.isArray(p.days) ? p : null; }
+  function examPlanToday(cur) {
+    const p = examPlanOf(cur); if (!p) return null;
+    const today = ymdOf(Date.now());
+    // 按周排的那种：落在今天所在的那一格（最后一个不晚于今天的）
+    const row = p.days.filter(function (d) { return d && d.date <= today; }).slice(-1)[0];
+    return row ? { date: row.date, todo: row.todo || [], done: !!(p.done || {})[row.date] } : null;
+  }
+  async function genExamPlan(active, cur, sessions, teacher) {
+    const ex = examCountdown(cur); if (!ex || ex.days < 0) throw new Error("先设个考试日期");
+    const weekly = ex.days > 35;
+    const points = curriculumPoints(cur, sessions || []).slice(0, 60);
+    const book = mistakeBookItems(cur).slice(0, 20), due = dueReviewItems(cur).length;
+    const sys = CB() + "你是「" + (teacher && teacher.name || "老师") + "」，在教她『" + cur.subject + "』。她「" + ex.name + "」在 " + ex.date + "，今天 " + ymdOf(Date.now()) + "，还有 " + ex.days + " 天。"
+      + "\n【角色人设】\n" + (teacher && teacher.persona || "（暂无）").slice(0, 1200)
+      + "\n\n【这门课学过的要点】\n" + (points.length ? points.map(function (p) { return "· " + p.label + (p.note ? "：" + p.note : ""); }).join("\n") : "（还没上过课，照这门课的目标排）")
+      + (book.length ? "\n\n【错题本里还没过的】\n" + book.map(function (x) { return "· " + String(x.prompt || "").slice(0, 50); }).join("\n") : "")
+      + (due ? "\n\n现在到点该复习的有 " + due + " 道。" : "")
+      + (curriculumMemoryText(cur) ? "\n\n" + curriculumMemoryText(cur).slice(0, 3000) : "")
+      + "\n\n给她排一份到考试那天的冲刺计划，" + (weekly ? "离得还远，按周排：每周一条，date 写那周的周一。" : "按天排：从今天到考前一天，每天一条。")
+      + "每条 todo 写一到三件具体能做完的事（学哪一块、复习哪些点、做什么练习、模拟一套），越靠近考试越偏复习和查漏，新东西越少；考前一天放轻。量照她真能做到的来，别排满。"
+      + "note 是你对她说的一句话，用你自己说话的样子。\n只输出 JSON：{\"days\":[{\"date\":\"YYYY-MM-DD\",\"todo\":[\"\"]}],\"note\":\"\"}";
+    const raw = await callAI(active, sys, [{ role: "user", content: "排吧。" }], { tag: "一起学·冲刺计划" });
+    const d = extractJSON(raw) || {};
+    const days = (Array.isArray(d.days) ? d.days : []).filter(function (x) { return x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && Array.isArray(x.todo) && x.todo.length; })
+      .map(function (x) { return { date: String(x.date), todo: x.todo.map(function (t) { return String(t).trim().slice(0, 80); }).filter(Boolean).slice(0, 3) }; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 60);
+    if (!days.length) throw new Error("老师没排出来，再点一次");
+    const fresh = findCurriculum(cur.id);
+    saveCurriculum(Object.assign({}, fresh, { examPlan: { examDate: ex.date, made: Date.now(), weekly: weekly, note: String(d.note || "").trim().slice(0, 120), days: days, done: {} }, updated_at: Date.now() }));
+    return days.length;
+  }
+  function markExamPlanDone(curId, date, on) {
+    const fresh = findCurriculum(curId); if (!fresh || !fresh.examPlan) return;
+    const done = Object.assign({}, fresh.examPlan.done || {}); if (on) done[date] = true; else delete done[date];
+    saveCurriculum(Object.assign({}, fresh, { examPlan: Object.assign({}, fresh.examPlan, { done: done }), updated_at: Date.now() }));
+  }
   function setExam(curId, exam) {
     const fresh = findCurriculum(curId);
     if (!fresh) return null;
@@ -2415,6 +2456,12 @@
     const [exName, setExName] = useState("");
     const [exDate, setExDate] = useState("");
     const ex = props.cur ? examCountdown(props.cur) : null;
+    const [planBusy, setPlanBusy] = useState(false), [planOpen, setPlanOpen] = useState(false);
+    const makePlan = async function () {
+      if (planBusy || !props.active) return; setPlanBusy(true);
+      try { const n = await genExamPlan(props.active, findCurriculum(props.cur.id) || props.cur, props.sessions, props.teacher); props.toast && props.toast("排好了，" + n + (examPlanOf(findCurriculum(props.cur.id)) && examPlanOf(findCurriculum(props.cur.id)).weekly ? " 周" : " 天")); props.onRefresh && props.onRefresh(); }
+      catch (e) { props.toast && props.toast(String((e && e.message) || e).slice(0, 60)); }
+      finally { setPlanBusy(false); } };
     const openExam = function () { setExName(ex ? ex.name : ""); setExDate(ex ? ex.date : ""); setExamEdit(true); };
     const saveExam = function (clear) {
       setExam(props.cur.id, clear ? null : { name: exName, date: exDate });
@@ -2450,6 +2497,25 @@
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: STUDY_SKIN.fog } }, ex.date + " ›"))
       : h("button", { onClick: openExam, className: "active:opacity-70", style: { display: "block", marginBottom: 10, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: accent } },
           ex ? "「" + ex.name + "」已经考完了 · 设下一场 ›" : "＋ 设个考试日期，倒着数"),
+      // 冲刺计划：今天那几件摆在倒计时底下，能勾掉；没排就一颗「让老师排」
+      !examEdit && ex && ex.days >= 0 ? (function () {
+        const cc = findCurriculum(props.cur.id) || props.cur, plan = examPlanOf(cc), today = examPlanToday(cc);   // 读存着的最新那份：刚排完、刚勾掉的立刻看得到
+        const small = { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: STUDY_SKIN.fog };
+        if (!plan) return h("button", { "data-wk": "studyplanmake", disabled: !!planBusy || !props.active, onClick: makePlan, className: "active:opacity-70", style: { display: "block", margin: "-6px 0 14px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: accent } },
+          planBusy ? "老师在排……" : "＋ 让" + ((props.teacher && props.teacher.name) || "老师") + "排一份冲刺计划，每天做什么");
+        return h("div", { "data-wk": "studyplan", style: { margin: "-6px 0 14px", paddingBottom: 12, borderBottom: "1px dashed " + STUDY_SKIN.line } },
+          plan.note ? h("div", { style: Object.assign({}, small, { marginBottom: 6, fontStyle: "italic" }) }, "「" + plan.note + "」") : null,
+          today ? h("button", { "data-wk": "studyplantoday", "data-on": today.done ? "1" : "0", onClick: function () { markExamPlanDone(props.cur.id, today.date, !today.done); props.onRefresh && props.onRefresh(); }, className: "w-full flex active:opacity-70", style: { gap: 8, textAlign: "left", alignItems: "flex-start" } },
+            h("span", { style: { flexShrink: 0, width: 18, height: 18, marginTop: 2, borderRadius: 5, border: "1.5px solid " + accent, background: today.done ? accent : "transparent", color: STUDY_SKIN.paper, fontSize: 12, lineHeight: "15px", textAlign: "center" } }, today.done ? "✓" : ""),
+            h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: 1.6, textDecoration: today.done ? "line-through" : "none", opacity: today.done ? .6 : 1 } }, (plan.weekly ? "这周：" : "今天：") + today.todo.join("；")))
+            : h("div", { style: small }, "计划从 " + plan.days[0].date + " 开始"),
+          h("div", { className: "flex", style: { gap: 14, marginTop: 6 } },
+            h("button", { "data-wk": "studyplanall", onClick: function () { setPlanOpen(!planOpen); }, style: Object.assign({}, small, { color: accent }) }, planOpen ? "收起" : "看整份计划"),
+            h("button", { "data-wk": "studyplanredo", disabled: !!planBusy, onClick: makePlan, style: small }, planBusy ? "在重排……" : "重排")),
+          planOpen ? h("div", { style: { marginTop: 8 } }, plan.days.map(function (d) { const done = !!(plan.done || {})[d.date], isT = today && today.date === d.date;
+            return h("div", { key: d.date, style: { display: "flex", gap: 8, padding: "4px 0", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: isT ? STUDY_SKIN.ink : STUDY_SKIN.sub, fontWeight: isT ? 600 : 400, opacity: done ? .55 : 1 } },
+              h("span", { style: { flexShrink: 0, width: 46 } }, d.date.slice(5).replace("-", "/")), h("span", { style: { textDecoration: done ? "line-through" : "none", lineHeight: 1.55 } }, d.todo.join("；"))); })) : null);
+      })() : null,
       // 学了几天 ＋ 连续几天
       h("div", { className: "flex items-baseline", style: { gap: 6 } },
         h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: STUDY_SKIN.sub } }, "学了"),
@@ -3653,6 +3719,7 @@
           cur.level ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: accent, border: "1px solid " + accent, borderRadius: 4, padding: "0px 6px" } }, cur.level) : null,
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: STUDY_SKIN.fog } }, chars.map(function (ch) { return ch.name; }).join("、") + " · 已上 " + sess.length + " 节" + (dueCount ? " · " + dueCount + " 个待复习" : "")))),
         h(StudyDash, { dash: studyDashboard(cur, props.sessions), accent: accent, cur: cur, onRefresh: props.onRefresh,
+          active: props.bgActive || props.active, sessions: props.sessions, toast: props.toast, teacher: (props.characters || []).find(function (c) { return c && c.id === cur.teacher_id; }) || null,
           time: studyTime(cur, props.sessions, loadJSON("x_pomodoro_saves", [])),
           onPits: function () { setBookOpen("book"); }, onDue: function () { setBookOpen("due"); } }),
         // 言秋的投递箱（新到的备课，收下后存进课程自己的存档）
