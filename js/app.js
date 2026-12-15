@@ -19951,12 +19951,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     ui: (char, instruction) => {
       const c = pcChar(char), real = phoneRealChar(c), api = offlineApiFor(real.id) || apiFor(real.id);
       if (!api) return Promise.reject(new Error("他没配线路"));
-      const sys = buildBundle(phoneCtx(c)) + "\n\n【这一次要做的】你同时是一个手机 app 的前端设计师。" + (c._roomId ? "这是他在小房间「" + (c._roomName || "") + "」里的那部手机：照那间房里的他来想。" : "")
+      // 说人话（她 2026-12-15「这些app里面的他不说人话」）：原来内容那次走的是「冷静推演」的站位，写出来是判词；
+      //   现在两次都站在他本人那儿——app 里的字是他自己记的、写的，口气照他平时跟她说话的样子（stampVoice 那一份）
+      const voice = "你就是「" + (real.remark || real.name) + "」本人，下面是你的一切。这个 app 是你自己手机里的，里面的字是你自己记的、写的、存的，用你平常的口气，该短就短、该随手就随手，不写成一条条冷静的判语。"
+        + "\n\n" + (typeof PERSONA_REGISTER_ANCHOR === "string" ? PERSONA_REGISTER_ANCHOR + "\n\n" : "") + (typeof WHOLE_CARD_RULE === "string" ? WHOLE_CARD_RULE + "\n\n" : "");
+      const sys = voice + buildBundle(phoneCtx(c)) + (stampVoice(real) ? "\n\n" + stampVoice(real) : "") + "\n\n【这一次要做的】你同时也是把这个 app 做出来的那个人，照下面的要求把它写成一页。" + (c._roomId ? "这是他在小房间「" + (c._roomName || "") + "」里的那部手机：照那间房里的他来想。" : "")
         + "\n" + instruction + pcFacts(c) + pcLang(c);
       return callAI(api, sys, [{ role: "user", content: "交出这一份。" }], { ...LONG_WRITE, logLabel: "查手机·应用商店·界面", tag: "phone" });
     },
-    data: (char, instruction, cur, bg, avoid, exceptId) => { const c = pcChar(char); return runProbe(bg ? bgActiveRef.current : apiFor(phoneRealChar(c).id), phoneCtx(c), { tag: "phone", logLabel: "查手机·应用商店·内容",
-      instruction: instruction + pcFacts(c, (avoid != null ? avoid : phoneRoundDigest((phonesRef.current || {})[c.id] || {}, null)).concat(pcDigest(c.id, exceptId))) + "\n【现在的内容】\n" + JSON.stringify(cur == null ? {} : cur).slice(0, 12000) + pcLang(c), schemaHint: "跟【现在的内容】同一套键名的 JSON" }); }
+    data: (char, instruction, cur, bg, avoid, exceptId) => { const c = pcChar(char), vs = stampVoice(phoneRealChar(c)); return runProbe(bg ? bgActiveRef.current : apiFor(phoneRealChar(c).id), phoneCtx(c), { voice: true, tag: "phone", logLabel: "查手机·应用商店·内容",
+      instruction: (vs ? vs + "\n\n" : "") + instruction + pcFacts(c, (avoid != null ? avoid : phoneRoundDigest((phonesRef.current || {})[c.id] || {}, null)).concat(pcDigest(c.id, exceptId))) + "\n【现在的内容】\n" + JSON.stringify(cur == null ? {} : cur).slice(0, 12000) + pcLang(c), schemaHint: "跟【现在的内容】同一套键名的 JSON" }); }
   };
   const stampWrite = async cards => {
     // 同一个人的几批一批接一批写（后一批看得见前一批起了什么名、写了什么事，不会一口气全撞到同一个点子上；

@@ -67,3 +67,8 @@ test("转给他：小窗多一个 forward，走查手机那条 onPeek；整个 a
   assert.ok(/"APP", \["save", "forward"\]/.test(pc) && /APP\.forward/.test(PhoneCustom.uiInstruction({ name: "x" }, "甲", "", false)));
   assert.ok(/"data-wk": "phonecustomfwd"/.test(pc) && /onPeek: onPeek \? p => onPeek\(char, p\) : null/.test(ui));
 });
+test("说人话：内容那次 voice:true，界面那次站在他本人那儿、带他平时说话的样子", () => {
+  const app = rd("js/app.js"), i = app.indexOf("window.PhoneCustomHost = {"), b = app.slice(i, i + 3000);
+  assert.ok(/\{ voice: true, tag: "phone", logLabel: "查手机·应用商店·内容"/.test(b));
+  assert.ok(/你就是「" \+ \(real\.remark \|\| real\.name\) \+ "」本人/.test(b) && /stampVoice\(real\)/.test(b) && /PERSONA_REGISTER_ANCHOR/.test(b));
+});
