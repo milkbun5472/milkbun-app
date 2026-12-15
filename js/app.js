@@ -19927,16 +19927,21 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   （她 2026-10-26：开幕一口气抽了一百多张，全并成一次、全一起发，大半没写出来）
   // 查手机 · 应用商店的两次调用（她 2026-12-15）：界面是一整页 HTML，不走 JSON，跟模拟器的专属界面一样直接 callAI；
   //   内容是一份 JSON，走 runProbe 带上他这个人的全部上下文。phone-custom.js 那头只认这两样
+  //   房间里的手机：phone-ui 那头传来的 id 是「人@房间」，在这儿换回那间房版的他，上下文照那间房（phoneCtx）
+  //   字用哪种语言、要不要双语，跟手机里别的 app 同一套（phoneLangBlock + phoneBiLine）
+  const pcChar = c => { const sid = String((c && c.id) || ""), at = sid.indexOf("@"); if (at < 0) return c; const real = liveChars.find(x => x.id === sid.slice(0, at)); return real ? phoneRoomChar(real, sid.slice(at + 1)) : c; };
+  const pcLang = c => (typeof phoneLangBlock === "function" ? phoneLangBlock(phoneLangRef.current) : "") + phoneBiLine(phoneRealChar(c));
   window.PhoneCustomHost = {
     ui: (char, instruction) => {
-      const api = offlineApiFor(char.id) || apiFor(char.id);
+      const c = pcChar(char), real = phoneRealChar(c), api = offlineApiFor(real.id) || apiFor(real.id);
       if (!api) return Promise.reject(new Error("他没配线路"));
-      const lt = String(memories[char.id] || "").trim();
-      const who = "【" + (char.remark || char.name) + "】\n" + String(char.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt.slice(0, 3000) : "");
-      return callAI(api, "你是一个手机 app 的前端设计师，照要求交出一整份能直接运行的 HTML。", [{ role: "user", content: who + "\n\n" + instruction }], { ...LONG_WRITE, logLabel: "查手机·应用商店·界面", tag: "phone" });
+      const lt = String(memories[real.id] || "").trim();
+      const who = "【" + (real.remark || real.name) + "】\n" + String(real.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt.slice(0, 3000) : "")
+        + (c._roomId ? "\n（这是他在小房间「" + (c._roomName || "") + "」里的那部手机：照那间房里的他来想）" : "");
+      return callAI(api, "你是一个手机 app 的前端设计师，照要求交出一整份能直接运行的 HTML。", [{ role: "user", content: who + "\n\n" + instruction + pcLang(c) }], { ...LONG_WRITE, logLabel: "查手机·应用商店·界面", tag: "phone" });
     },
-    data: (char, instruction, cur) => runProbe(apiFor(char.id), ctxFor(char), { tag: "phone", logLabel: "查手机·应用商店·内容",
-      instruction: instruction + "\n【现在的内容】\n" + JSON.stringify(cur == null ? {} : cur).slice(0, 12000), schemaHint: "跟【现在的内容】同一套键名的 JSON" })
+    data: (char, instruction, cur, bg) => { const c = pcChar(char); return runProbe(bg ? bgActiveRef.current : apiFor(phoneRealChar(c).id), phoneCtx(c), { tag: "phone", logLabel: "查手机·应用商店·内容",
+      instruction: instruction + "\n【现在的内容】\n" + JSON.stringify(cur == null ? {} : cur).slice(0, 12000) + pcLang(c), schemaHint: "跟【现在的内容】同一套键名的 JSON" }); }
   };
   const stampWrite = async cards => {
     // 同一个人的几批一批接一批写（后一批看得见前一批起了什么名、写了什么事，不会一口气全撞到同一个点子上；
@@ -28339,6 +28344,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         phoneRemarkDone(char, key);
         ok++;
       } catch (e) { phoneMarkFail(char.id, key); /* 单个失败不中断其余 */ }
+    }
+    // 应用商店里自己做的那几个也一起刷（她 2026-12-15）：只换内容、不重画界面；失败的那个照旧是原来那份
+    if (window.PhoneCustom && window.PhoneCustomHost) for (const ca of window.PhoneCustom.listFor(char.id)) {
+      if (phoneAllStopRef.current || (weekly && (!autoRefreshOn("phone", char.id) || !bgActiveRef.current))) break;
+      try { setGen(g => ({ ...g, phoneApp: "__all__:c:" + ca.id }));
+        const d = await window.PhoneCustomHost.data(char, window.PhoneCustom.dataInstruction(ca, char.remark || char.name), ca.data, weekly);
+        if (d && typeof d === "object") window.PhoneCustom.patchApp(char.id, ca.id, () => ({ data: d, dataTs: Date.now() }));
+      } catch (e) {}
     }
     setGen(g => ({
       ...g,

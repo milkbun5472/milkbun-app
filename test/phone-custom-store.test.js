@@ -21,3 +21,12 @@ test("桌面上有商店和自己做的 app，app 那头给了两次调用", () 
   assert.ok(/window\.PhoneCustomHost = \{/.test(app));
   assert.ok(idx.indexOf("js/gen-frame.js") < idx.indexOf("data-src=\"js/sim.js") && /js\/phone-custom\.js/.test(idx));
 });
+test("小房间各一套、语言跟手机、全刷带上、桌面长按删", () => {
+  const ui = rd("js/phone-ui.js"), app = rd("js/app.js");
+  assert.ok(/char\.id \+ "@" \+ phoneRoomId/.test(ui) && /PC\.listFor\(pcChar\.id\)/.test(ui));
+  assert.ok(/phoneLangBlock\(phoneLangRef\.current\)/.test(app) && /phoneBiLine\(phoneRealChar\(c\)\)/.test(app));
+  assert.ok(/window\.PhoneCustom\.listFor\(char\.id\)\) \{/.test(app));
+  assert.ok(/requestAppConfirm\("删掉「" \+ x\.name/.test(ui));
+  const i = ui.indexOf("const [custom, setCustom] = useState(null);"), j = ui.indexOf("if (lookOpen) return");
+  assert.ok(i > 0 && ui.indexOf("const pcPress = useRef(null);") > i && ui.indexOf("const pcPress = useRef(null);") < j, "钩子放在提前 return 之前");
+});
