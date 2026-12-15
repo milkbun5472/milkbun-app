@@ -5,4 +5,5 @@ assert.ok(!/useEffect\(\(\) => \{ if \(!card\.unread\) return; const st0 = C\(\)
 assert.ok(/el\.scrollTop \+ el\.clientHeight >= el\.scrollHeight - 60/.test(st) && /ref: readRef, onScroll: readCheck/.test(st), "翻到底才算看过");
 assert.ok(/"data-wk": "stampreadmark"/.test(st) && /\.testInf && card\.text \? h\("div"/.test(st), "测试券开着才有手动标");
 assert.ok(/const block = st\.opt && st\.opt\.testInf \? "" : gateBlocked\(card, card\.lv\)/.test(core), "测试券开着时坎也跳过");
+assert.ok(/"data-wk": "stampunreadall"/.test(st) && /if \(!c\.text \|\| c\.unread\) return c; n\+\+; return Object\.assign\(\{\}, c, \{ unread: true \}\)/.test(st), "小点能一次全放回来");
 console.log("stamp read/test gate ok");

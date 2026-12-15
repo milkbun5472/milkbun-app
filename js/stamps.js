@@ -1166,6 +1166,10 @@
           h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: "#2f2a22" } }, "抽到就画卡面"),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, opt.autoDraw ? "开着：每张都画，十连就是十次生图" : "关着：点开哪张、想看再画哪张，省钱")),
           h(Toggle, { on: !!opt.autoDraw, onChange: () => setOpt({ autoDraw: !opt.autoDraw }) })),
+        // 小点全部放回来（她 2026-12-15「1100 多张卡其实也就看了十几张」）：写好了的卡都标成没看过，看过的那几张再进去翻到底就消了
+        h("button", { "data-wk": "stampunreadall", onClick: () => { const go = () => { const st0 = C().load(); let n = 0; st0.cards = st0.cards.map(c => { if (!c.text || c.unread) return c; n++; return Object.assign({}, c, { unread: true }); }); C().save(st0); setSt(st0); toast(n ? "放回了 " + n + " 张的小点" : "都已经有小点了"); };
+            if (typeof requestAppConfirm === "function") requestAppConfirm("全部标成没看过？", "写好的卡右上角都会冒出小点，看过的那几张进去把正文翻到底就会消掉。", go, "全部标上"); else go(); },
+          className: "w-full active:opacity-70", style: { marginTop: 18, minHeight: 40, borderRadius: 10, border: "1px dashed rgba(47,42,34,.3)", color: "rgba(47,42,34,.7)", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "把所有卡的小点放回来（全部标成没看过）"),
         h("div", { className: "flex items-center justify-between", style: { marginTop: 18 } },
           h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: "#2f2a22" } }, "信寄进聊天"),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, opt.noLetters ? "关着：今天的信、生日信、纪念日信、里程碑信都不在聊天里发，券直接到账" : "开着：他把信寄进你们的私聊，点「领取」才到账")),
