@@ -432,8 +432,35 @@
   // 双语角色（她 2026-12-13 截图「翻译键没接上」）：台词是「原文 | 中译」，跟聊天里同一个劈法，原文照常显示，译文点「译」才出
   const biOf = t => { const r = typeof splitBilingual === "function" ? splitBilingual(S(t), false) : null; return r && r.zh ? { text: S(r.text), zh: S(r.zh) } : { text: S(t), zh: "" }; };
   const bgOf = (g, place) => (g.bgs || {})[S(place)] || g.sceneImg || "";
+  // 立绘四周透明的空边裁掉再摆（她 2026-12-14「为啥 u 比 c 大那么多」）：抠完绿幕，有的图左右还留着大片透明，
+  //   框子宽度一卡住整个人就被缩小；裁到人身上那一圈，两个人才一样高。只在显示时裁，存着的原图不动；裁过的记在这一份里
+  const TRIM = {};
+  async function trimAlphaUrl(k) {
+    if (TRIM[k]) return TRIM[k];
+    const blob = typeof idbImgGet === "function" ? await idbImgGet(k).catch(() => null) : null; if (!blob) return null;
+    const url0 = URL.createObjectURL(blob);
+    try {
+      const im = await new Promise((ok, no) => { const x = new Image(); x.onload = () => ok(x); x.onerror = no; x.src = url0; });
+      const W = im.naturalWidth, H = im.naturalHeight, sc = Math.min(1, 400 / Math.max(W, H));
+      const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(W * sc)); cv.height = Math.max(1, Math.round(H * sc));
+      const cx = cv.getContext("2d"); cx.drawImage(im, 0, 0, cv.width, cv.height);
+      const d = cx.getImageData(0, 0, cv.width, cv.height).data; let x0 = cv.width, y0 = cv.height, x1 = -1, y1 = -1;
+      for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 < 0 || (x0 <= 1 && y0 <= 1 && x1 >= cv.width - 2 && y1 >= cv.height - 2)) { TRIM[k] = url0; return url0; }   // 没有透明边（没抠过的图）就原样
+      const pad = 2, X0 = Math.max(0, (x0 - pad) / sc), Y0 = Math.max(0, (y0 - pad) / sc), X1 = Math.min(W, (x1 + 1 + pad) / sc), Y1 = Math.min(H, (y1 + 1 + pad) / sc);
+      const out = document.createElement("canvas"); out.width = Math.round(X1 - X0); out.height = Math.round(Y1 - Y0);
+      out.getContext("2d").drawImage(im, X0, Y0, X1 - X0, Y1 - Y0, 0, 0, out.width, out.height);
+      const b2 = await new Promise(ok => out.toBlob(ok, "image/png")); URL.revokeObjectURL(url0);
+      TRIM[k] = b2 ? URL.createObjectURL(b2) : null; return TRIM[k];
+    } catch (e) { TRIM[k] = url0; return url0; }
+  }
+  function useTrimmedUrl(k) {
+    const [u, setU] = useState(k ? TRIM[k] || null : null);
+    useEffect(() => { let live = true; if (!k) { setU(null); return; } if (TRIM[k]) { setU(TRIM[k]); return; } trimAlphaUrl(k).then(x => { if (live) setU(x); }); return () => { live = false; }; }, [k]);
+    return u;
+  }
   function Portrait({ g, props, name, style }) {
-    const k = (g.portraits || {})[name] || null, url = typeof useIdbImgUrl === "function" ? useIdbImgUrl(k) : null, src = url || (!k && name !== MEPIC ? portraitOf(props, name) : "");
+    const k = (g.portraits || {})[name] || null, url = useTrimmedUrl(k), src = url || (!k && name !== MEPIC ? portraitOf(props, name) : "");
     // 画出来的是抠好的透明底：整个人放进去、脚下对齐，不裁、不加圆角
     return src ? h("img", { src, alt: "", style: url ? Object.assign({}, style, { objectFit: "contain", objectPosition: "center bottom", borderRadius: 0, background: "transparent", maskImage: "none", WebkitMaskImage: "none" }) : style }) : null;
   }
@@ -773,7 +800,8 @@
           return h(React.Fragment, null,
             other ? h(Portrait, { g, props, name: other, style: Object.assign({}, base, { right: "0", height: "56vh", maxWidth: "58%", filter: meTalk || narr ? "brightness(.6)" : "none" }) }) : null,
             h(Portrait, { g, props, name: MEPIC, style: Object.assign({}, base, { left: "0", height: "56vh", maxWidth: "58%", filter: meTalk ? "none" : "brightness(.6)", zIndex: meTalk ? 1 : 0 }) })); })()),
-      h("div", { "data-wk": "simscenebox", style: { position: "absolute", left: 0, right: 0, bottom: 0, padding: "16px 14px calc(env(safe-area-inset-bottom) + 16px)", maxHeight: "70%", overflowY: "auto" } },
+      // 对话框压在立绘上面（她 2026-12-14 截图：她说话时她那张立绘 zIndex:1，盖住了对话框里的字）
+      h("div", { "data-wk": "simscenebox", style: { position: "absolute", zIndex: 5, left: 0, right: 0, bottom: 0, padding: "16px 14px calc(env(safe-area-inset-bottom) + 16px)", maxHeight: "70%", overflowY: "auto" } },
         cur ? h("div", { "data-wk": "simsceneline", onClick: next, style: { position: "relative", padding: narr ? "14px 16px" : "22px 16px 14px", borderRadius: 18, background: "rgba(255,252,248,.96)", boxShadow: "0 10px 30px -12px rgba(0,0,0,.5)", minHeight: 84 } },
           !narr ? h("span", { style: { position: "absolute", left: 14, top: -13, padding: "3px 12px", borderRadius: 999, background: who === userName ? P.red : "#7f6f9d", color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, who) : null,
           h("div", { style: { fontFamily: SERIF, fontSize: fs(15), lineHeight: 1.75, color: narr ? P.sub : P.ink, fontStyle: narr ? "italic" : "normal" } }, bi.text),
