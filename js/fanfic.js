@@ -695,6 +695,15 @@
     const t = useTheme();
     const _paper = props.paper || ficPaper(loadCfg());
     const [paperOpen, setPaperOpen] = useState(false);
+    // 自己的图当书页（她 2026-12-14「同人文也弄」）：图铺满、上面一层纱；图和纱浓淡、字深浅记在设置里，用这张纸的篇都一样
+    const _wallUrl = typeof useIdbImgUrl === "function" ? useIdbImgUrl(_paper.custom ? (_paper.wall || null) : null) : null;
+    const _wallRef = React.useRef(null);
+    const [, _bump] = useState(0);
+    const setWall = function (p) { saveCfg(Object.assign(loadCfg(), p)); _bump(function (n) { return n + 1; }); props.onSetPaper && props.onSetPaper(f.paper === "custom" ? "custom" : (f.paper || "")); };
+    const pickWall = async function (e) { const fl = e.target.files && e.target.files[0]; e.target.value = ""; if (!fl) return;
+      try { const k = "img_ficwall_" + Date.now().toString(36); await idbImgPut(k, fl); const old = loadCfg().wall; saveCfg(Object.assign(loadCfg(), { wall: k })); if (old && typeof idbImgDel === "function") idbImgDel(old).catch(function () {}); props.onSetPaper && props.onSetPaper("custom"); _bump(function (n) { return n + 1; }); }
+      catch (err) { window.__toast && window.__toast("这张图没存上，换一张试试"); } };
+    const _veilC = _paper.light ? "20,18,16" : "255,252,246";
     const f = props.fic;
     // 导出这一篇（她 2026-11-30「同人文之类的能不能也顺手弄了导出」）：长图走往期线下书页那一支（OfflineBook），纸就是这一篇的纸
     const [expOpen, setExpOpen] = useState(false), [expBusy, setExpBusy] = useState(false);
@@ -1058,7 +1067,7 @@
         h("div", { className: "flex-1 min-w-0" }, node));
     };
     // 阅读页的皮肤压到六成：这一页要读几千字，纹理不能跟正文抢。
-    return h("div", { className: "h-full flex flex-col", style: pageSkin("paper", t, { strength: .6 }), "data-wk": "ficreadermetarow", "data-part": "r2" },
+    return h("div", { className: "h-full flex flex-col", style: _paper.custom && _wallUrl ? { background: "linear-gradient(rgba(" + _veilC + "," + _paper.veil + "), rgba(" + _veilC + "," + _paper.veil + ")), url(" + _wallUrl + ") center / cover no-repeat, " + _paper.bg } : pageSkin("paper", t, { strength: .6 }), "data-wk": "ficreadermetarow", "data-part": "r2" },
       // 顶栏走共用的 Head（施工规则/mobile-ui-layout.md §1）：手写那条身上一个挂点都没有，
       // 「同人文」这一页的主题 CSS 因此抓不到顶栏。纸底铺在外壳上，所以 bg 传 transparent。
       h(Head, { zh: f.title, sub: props.tab.name, onBack: props.onBack, bg: "transparent", noLine: true,
@@ -1323,9 +1332,14 @@
             FIC_PAPERS.map(function (pp) {
               return h(PaperSwatch, {
                 key: pp.id, paper: pp, on: _paper.id === pp.id,
-                onPick: function () { props.onSetPaper && props.onSetPaper(pp.id); setPaperOpen(false); }
+                onPick: function () { if (pp.custom && !loadCfg().wall) { _wallRef.current && _wallRef.current.click(); return; } props.onSetPaper && props.onSetPaper(pp.id); if (!pp.custom) setPaperOpen(false); }
               });
             })),
+          h("input", { ref: _wallRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: pickWall }),
+          _paper.custom ? h("div", { "data-wk": "ficwallset", className: "flex flex-wrap", style: { gap: 8, marginTop: 12 } },
+            [["换一张图", function () { _wallRef.current && _wallRef.current.click(); }, false]].concat([[.25, "纱淡"], [.45, "纱中"], [.65, "纱浓"]].map(function (x) { return [x[1], function () { setWall({ wallVeil: x[0] }); }, Math.abs(_paper.veil - x[0]) < .01]; }),
+              [[_paper.light ? "浅色字" : "深色字", function () { setWall({ wallLight: !_paper.light }); }, _paper.light]]).map(function (b, i) {
+              return h("button", { key: i, "data-wk": "ficwallbtn", "data-on": b[2] ? "1" : "0", onClick: b[1], className: "active:opacity-70", style: { minHeight: 34, padding: "0 12px", borderRadius: 999, border: "1px solid " + (b[2] ? t.ink : t.line), background: b[2] ? t.ink : "transparent", color: b[2] ? t.bg : t.sub, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, b[0]); })) : null,
           // 跟着默认走＝把这一篇的单独设置撤掉，不是再选一张
           f.paper ? h("button", {
             onClick: function () { props.onSetPaper && props.onSetPaper(""); setPaperOpen(false); },
