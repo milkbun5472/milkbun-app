@@ -123,7 +123,9 @@
       } catch (e) { setErr(S(e && e.message || e)); } finally { setBusy(false); }
     };
     return h("div", { "data-wk": "phonecustomapp", style: { position: "fixed", inset: 0, zIndex: 40, background: "#fff" } },
-      h(Frame, { html: a.ui, data: a.data, state: a.state, title: a.name,
+      // 刷新完整页重开一遍（她 2026-12-15「刷新好了不会直接换，要退出重进」）：有的界面只在第一次 render 时把内容画上去，
+      //   后来再递新数据也不重画——跟退出重进一样从头载一次最稳；玩到哪儿存在 __state 里，不会丢
+      h(Frame, { key: "f" + (a.dataTs || 0), html: a.ui, data: a.data, state: a.state, title: a.name,
         onForward: onPeek ? (tt, tx) => { if (!S(tt).trim() && !S(tx).trim()) return; onPeek({ tier: "quiet", label: a.name, what: a.name, title: S(tt).slice(0, 200), text: S(tx).slice(0, 3000) }); toast && toast("发给他了"); } : null, onSave: st => { const l = patchApp(char.id, a.id, () => ({ state: st })); setA(l.find(x => x.id === a.id) || a); }, onFail: m => setErr("界面出错了：" + m), onOk: () => setErr("") }),
       floatBack(onBack),
       // 整个 app 发给他：界面里没做「发给他」的（早先生成的那几版）也能转；摘这一份内容里的字，最多三千字

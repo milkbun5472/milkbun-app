@@ -72,3 +72,6 @@ test("说人话：内容那次 voice:true，界面那次站在他本人那儿、
   assert.ok(/\{ voice: true, tag: "phone", logLabel: "查手机·应用商店·内容"/.test(b));
   assert.ok(/你就是「" \+ \(real\.remark \|\| real\.name\) \+ "」本人/.test(b) && /stampVoice\(real\)/.test(b) && /PERSONA_REGISTER_ANCHOR/.test(b));
 });
+test("刷新完整页重开：小窗跟着 dataTs 换 key", () => {
+  assert.ok(/h\(Frame, \{ key: "f" \+ \(a\.dataTs \|\| 0\)/.test(rd("js/phone-custom.js")));
+});
