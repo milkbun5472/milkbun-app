@@ -1329,6 +1329,11 @@
       d = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {};
       d.looked = want;
     }
+    // 话说到一半断了（她 2026-12-16 截图：「把后台挂载的「<」「这次保证好好看、不」就没了）：reply 里夹了一个没转义的双引号
+    //   （写到 <标签 属性="…"> 或者给一个词加 "引号"），宽松解析在那儿就当这句结束了，后面整段丢掉。
+    //   原文里照字段名读到下一个字段为止再取一遍，读出来更长、开头又对得上，就用这份
+    try { const _rl = salvageField(raw, "reply"), _r0 = String(d.reply || "");
+      if (_rl && _rl.length > _r0.length + 2 && _rl.replace(/\s+/g, "").indexOf(_r0.replace(/\s+/g, "").slice(0, 40)) === 0) d = Object.assign({}, d, { reply: _rl }); } catch (e) {}
     // 卡掉了救回来（她 2026-10-14：「经常说点应用就可以了但是卡没发出来，有时候好几轮才成功」）：
     //   最常见的是 CSS 里的 [data-wk="bubble"] 那种双引号没转义，整段 JSON 一下就坏了，所有卡一起丢。
     //   ① 先在原文里一张张抠：认 "target" 打头，text 读到下一个字段名为止（里头有没转义的引号也不怕）
