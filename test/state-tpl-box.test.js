@@ -5,7 +5,8 @@ const shelf = [{ id: "a", name: "甲", tpl: { html: "<b>a</b>", fields: [] } }, 
 const ctx = { Math, loadJSON: k => k === "x_stateTpls" ? shelf : null, STATE_TPL_HTML_MAX: 60000, STATE_TPL_MAX_FIELDS: 10, STATE_TPL_DESC_MAX: 400 };
 vm.runInNewContext(["stateTplHtmlFields", "cleanStateTpl", "stateTplFor", "stateTplShelf", "stateTplBoxOf", "stateTplRoll", "stateTplForTurn"].map(grab).join("\n") + ";this.roll=stateTplRoll;this.turn=stateTplForTurn;", ctx);
 for (let i = 0; i < 40; i++) { const r = ctx.roll({ stateTplBox: ["a", "b"] }, "a"); assert.strictEqual(r.id, "b", "不跟上一轮重样"); }
-assert.strictEqual(ctx.roll({ stateTplBox: ["a"] }, null), null, "不到两张不开盲盒");
+assert.strictEqual(ctx.roll({ stateTplBox: ["a"] }, "a").id, "a", "只勾一张就固定用它");
+assert.strictEqual(ctx.roll({}, null), null, "不勾照旧");
 const seen = new Set(); for (let i = 0; i < 200; i++) seen.add(ctx.roll({ stateTplBox: ["a", "b", "c"] }, null).id);
 assert.strictEqual(seen.size, 3, "每张都抽得到");
 assert.strictEqual(ctx.turn({}, "c").html, "<b>c</b>", "翻当时那张");

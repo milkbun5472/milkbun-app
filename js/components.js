@@ -19464,13 +19464,14 @@ function stateTplFor(charSettings) {
 //   抽中的 id 记在这一轮的心声上（tplId），往回翻也照当时那张。不够两张就照旧用上面那一套
 function stateTplBoxOf(charSettings) {
   const ids = Array.isArray(charSettings && charSettings.stateTplBox) ? charSettings.stateTplBox : [];
-  if (ids.length < 2) return [];
+  if (!ids.length) return [];
   const shelf = stateTplShelf();
   return ids.map(id => shelf.find(x => x.id === id)).filter(Boolean).map(x => ({ id: x.id, name: x.name, tpl: cleanStateTpl(x.tpl) })).filter(x => x.tpl);
 }
 function stateTplRoll(charSettings, lastId) {
   const box = stateTplBoxOf(charSettings);
-  if (box.length < 2) return null;
+  if (!box.length) return null;
+  if (box.length === 1) return box[0];   // 只勾一张＝固定用这张（她 2026-12-16「不设盲盒怎么就选一个啊」）
   const pool = box.filter(x => x.id !== lastId);
   return (pool.length ? pool : box)[Math.floor(Math.random() * (pool.length ? pool : box).length)];
 }
@@ -19643,11 +19644,11 @@ function StateTplShelf({ cur, onApply }) {
 function StateTplBoxPick({ box, onBox }) {
   const t = useTheme(), shelf = stateTplShelf(), on = id => box.includes(id);
   return h("div", { "data-wk": "statetplbox", style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "盲盒" + (box.length >= 2 ? " · 开着，" + box.length + " 张轮着出" : "")),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "盲盒" + (box.length >= 2 ? " · 开着，" + box.length + " 张轮着出" : box.length === 1 ? " · 固定用勾的这一张" : "")),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 8px" } },
-      shelf.length < 2 ? "先把两张以上的心声卡「存成我的一张」，再回这里勾。"
-        : "从我存的心声卡里勾两张以上，每轮随机出一张（不跟上一轮重样），他按抽到那张的栏填。勾了就不用上面那一套；不到两张就照旧用上面那套。"),
-    shelf.length >= 2 ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, shelf.map(it => h("button", { key: it.id, "data-wk": "statetplboxpick", "data-on": on(it.id) ? "1" : "0",
+      !shelf.length ? "先把心声卡「存成我的一张」，再回这里勾。"
+        : "从我存的心声卡里勾：只勾一张就一直用那张；勾两张以上，每轮随机出一张（不跟上一轮重样），他按抽到那张的栏填。勾了就不用上面那一套；一张不勾照旧用上面那套。"),
+    shelf.length ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, shelf.map(it => h("button", { key: it.id, "data-wk": "statetplboxpick", "data-on": on(it.id) ? "1" : "0",
       onClick: () => onBox(on(it.id) ? box.filter(x => x !== it.id) : box.concat(it.id)), className: "active:opacity-70",
       style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on(it.id) ? t.ink : t.line), background: on(it.id) ? t.ink : "transparent", color: on(it.id) ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, it.name))) : null);
 }
