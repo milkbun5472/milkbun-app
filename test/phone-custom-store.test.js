@@ -75,3 +75,9 @@ test("说人话：内容那次 voice:true，界面那次站在他本人那儿、
 test("刷新完整页重开：小窗跟着 dataTs 换 key", () => {
   assert.ok(/h\(Frame, \{ key: "f" \+ \(a\.dataTs \|\| 0\)/.test(rd("js/phone-custom.js")));
 });
+
+// 她 2026-12-15 截图「有点挤」：按钮挪到名字底下单独一排，放不下折行
+{
+  const src = require("fs").readFileSync(require("path").join(__dirname, "../js/phone-custom.js"), "utf8");
+  require("assert").ok(/"data-wk": "phonestoreacts", className: "flex flex-wrap items-center"/.test(src), "应用商店那一排按钮能折行");
+}
