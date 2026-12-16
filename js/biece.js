@@ -533,7 +533,8 @@
           st.status === "fail" ? h("div", { style: { marginTop: 18, fontFamily: F_BODY, fontSize: fs(12.5), color: "#b0503f", lineHeight: 1.7 } }, "没写成：" + (st.err || "")) : null,
           st.body && lay === "book" ? h("div", { "data-wk": "biecebook" },
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, textAlign: "center", letterSpacing: ".08em", paddingBottom: 6, borderBottom: "1px solid " + P.fog + "66" } }, "《", tx(st.title || "无题"), "》 · " + nm),
-            st.cover ? h("div", { style: { position: "relative", width: "100%", aspectRatio: "3 / 2", marginTop: 22, overflow: "hidden", filter: "sepia(.15)" } }, h(CoverImg, { k: st.cover })) : null,
+            // 封面整张露出来（她 2026-12-16「我的封面截断了」）：原来框死 3:2、cover 裁掉了上下
+            st.cover ? h("div", { "data-wk": "biecereadcover", style: { width: "100%", marginTop: 22, filter: "sepia(.15)" } }, h(CoverImg, { k: st.cover, style: { position: "static", height: "auto", objectFit: "contain", display: "block" } })) : null,
             h("div", { style: Object.assign({}, body, { fontSize: fs(cfg.size + 10), color: P.ink, lineHeight: 1.3, marginTop: 30, fontWeight: 700, wordBreak: "break-all" }) }, tx(st.title || "无题")),
             h("div", { style: Object.assign({}, body, { fontSize: fs(12.5), color: P.ink, marginTop: 12, opacity: .8 }) }, "by: " + nm),
             h("div", { "aria-hidden": "true", style: { width: 36, height: 1.5, background: P.ink, opacity: .7, margin: "22px 0 24px" } }),
