@@ -15952,9 +15952,18 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
     if (_bi && _bi.text) { text = _bi.text; if (!zhReady) zhReady = _bi.zh; }
   }
   // 一段里夹着一句「外语 | 中文」（她 2026-12-16 别册截图：旁白是中文，引号里一句关西腔后面已经跟着「｜中文」）：
-  //   整段劈不开，于是整段被认成日文、连旁白带自带的中文一起送去翻，回来一串胡话。自己已经带了中文，就不再翻
-  if (!isU && !zhReady && typeof text === "string" && /[\u3040-\u30ffA-Za-z\u0400-\u04ff\uac00-\ud7af][^|｜│︱┃\n]{0,600}?[?？!！。.…」』"”]?\s*[|｜│︱┃]\s*[\u4e00-\u9fff“「『"]/.test(text)
-    && /[\u4e00-\u9fff]{4,}/.test(text.split(/[|｜│︱┃]/).slice(1).join(""))) return text;
+  //   原来整段劈不开，整段被认成日文、连旁白带自带的中文一起送去翻，回来一串胡话。
+  //   现在引号里那几句就地劈开：正文只留外语，竖线后面那半收成这一段的译文（「她 2026-12-16：为啥不能把竖线后的当翻译」），不花调用；
+  //   劈不成形状的，至少不再整段乱翻
+  if (!isU && !zhReady && typeof text === "string" && /[|｜│︱┃]/.test(text)) {
+    const _fx = /[\u3040-\u30ffA-Za-z\u0400-\u04ff\uac00-\ud7af]/, _gl = [];
+    const _t2 = text.replace(/([「『“"])([^「」『』“”"]*?)\s*[|｜│︱┃]\s*([^「」『』“”"|｜│︱┃]*?)([」』”"])/g, (m, a, fo, zh, b) => {
+      if (!_fx.test(fo) || !/[\u4e00-\u9fff]/.test(zh) || _fx.test(zh.replace(/[A-Za-z]{1,3}/g, ""))) return m;
+      _gl.push(zh.trim()); return a + fo.trim() + b; });
+    if (_gl.length) { text = _t2; zhReady = _gl.join(" "); }
+    else if (/[\u3040-\u30ffA-Za-z\u0400-\u04ff\uac00-\ud7af][^|｜│︱┃\n]{0,600}?\s*[|｜│︱┃]\s*[\u4e00-\u9fff“「『"]/.test(text)
+      && /[\u4e00-\u9fff]{4,}/.test(text.split(/[|｜│︱┃]/).slice(1).join(""))) return text;
+  }
   // 翻译状态属于原文和自带译文这一对内容。编辑、窗口复用、译文晚到时
   // 重建内部状态；旧异步请求只会结束在旧实例，不能把结果写进新气泡。
   // 译文前头挂一串省略号、原文没有（群友 2026-10-26：模型卡顿时译文开头冒出「…」）：画的时候剥掉
