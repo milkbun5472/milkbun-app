@@ -9,7 +9,7 @@ test("要情头却只有一张时，把那一张当一对", () => {
   assert.match(app, /const _myAvatarAsked = !_pairPick && !_pairSplit && /);
 });
 test("他填了 yours 才切，切完照一对换（同一个 applyPairAvatar，没另写一份）", () => {
-  assert.match(app, /const _halves = await splitPairImage\(_pairSplit\.imageRef, parsed\.pairAvatar\.faces\);\n\s+if \(_halves && applyPairAvatar\(charId, \[\{ imageRef: _halves\[0\] \}, \{ imageRef: _halves\[1\] \}\], parsed\.pairAvatar\.yours\)/);
+  assert.match(app, /const _halves = await splitPairImage\(_pairSplit\.imageRef, parsed\.pairAvatar\.faces\);\n\s+if \(_halves && applyPairAvatar\(charId, \[\{ imageRef: _halves\[0\] \}, \{ imageRef: _halves\[1\] \}\], pairYoursBySex\(charId, parsed\.pairAvatar\)\)/);
   const seg = app.slice(app.indexOf("const splitPairImage"), app.indexOf("// 一对里他挑一张自己用"));
   assert.match(seg, /wide = W >= H, fb = faceBoxes\(faces\)/); assert.match(seg, /imgToVault/);
 });
