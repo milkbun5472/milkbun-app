@@ -436,7 +436,7 @@
     const pct = lv >= cap ? 100 : Math.round((lv - tierFrom) / Math.max(1, nextGate - tierFrom) * 100);
     let toGate = 0; for (let l = lv; l < nextGate; l++) toGate += C().levelCost(card.rarity, l);
     const cost1 = C().levelCost(card.rarity, lv);
-    const blockNow = C().gateBlocked(card, lv);
+    const blockNow = S.opt && S.opt.testInf ? "" : C().gateBlocked(card, lv);   // 测试券开着时这一坎不拦（跟 levelUp 同一条：她 2026-12-16「开着测试模式怎么还是要先发给他才能升级」）
     const canPoke = card.rarity === "SSR" && lv >= cap && !!tx && !!url && !exSel;
     const pokeAud = useRef(null);
     const speakPoke = txt => {
