@@ -10,3 +10,11 @@ assert.strictEqual(f([ph(1, 0), ph(2, 1000)], 40), null, "只有一对照旧走�
 assert(/pairAvatar:\{\\"pair\\":第几对,\\"yours\\":1 或 2\}/.test(a), "能挑第几对");
 assert(/【情头·第 " \+ \(k \+ 1\) \+ " 对·第 1 张】/.test(a), "历史里标第几对");
 console.log("ok");
+const j = a.indexOf("const pairYoursBySex = "), src2 = a.slice(j, a.indexOf("\n  };", j) + 5);
+const mk = gender => new Function("characters", "window", src2.replace("const pairYoursBySex = ", "return ").replace(/;\s*$/, ""))([{ id: "c", gender }], { CharacterPronoun: { ta: ch => /女/.test(ch.gender) ? "她" : /男/.test(ch.gender) ? "他" : "TA" } });
+assert.strictEqual(mk("男")("c", { yours: 2, who: ["男", "女"] }), 1, "男角色挑了女头就照性别改回男头");
+assert.strictEqual(mk("女")("c", { yours: 1, who: ["男", "女"] }), 2, "女角色拿女头");
+assert.strictEqual(mk("")("c", { yours: 2, who: ["男", "女"] }), 2, "没设性别照它挑的");
+assert.strictEqual(mk("男")("c", { yours: 2, who: ["不确定", "男"] }), 2);
+assert.strictEqual(mk("男")("c", { yours: 1, who: ["男", "男"] }), 1, "两张都男就照它挑的");
+console.log("ok2");

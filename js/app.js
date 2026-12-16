@@ -14781,6 +14781,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         capState.push("pairAvatar：" + uName + " 想让你俩一起换上一对头像（情头），她发来的是【一张图】，一对就在这一张里。"
           + "两个人的合照、或者两张头像拼在一起的图都行：图里有两个人（两只），就各框出一张脸，app 照框把两个人分别取成头像，脸在正中。"
           + "要换就填 pairAvatar:{\"yours\":1 或 2,\"faces\":[[左,上,宽,高],[左,上,宽,高]]}——faces 是两张脸各自的框，四个数都是占整张图的比例（0~1，从左上角量），框住那个人的头和脸；第一个框是第 1 张、第二个框是第 2 张；yours 是你自己用哪一张，另一张换到 " + uName + " 那边。看图挑：通常男生那半给男生、女生那半给女生，或者按谁像谁。"
+          + "\n· 另外填 who：挑中那一对两张图各是男头还是女头，按第 1、第 2 张的顺序写，比如 \"who\":[\"男\",\"女\"]；看不出来的写 \"不确定\"。app 会照你本人的性别把对应那张给你。"
           + "\n· 只换你们这个聊天窗里的头像，档案和 " + uName + " 的资料都不动。"
           + "\n· 这张图要是根本不是一对、切开不像两个头像，就省略 pairAvatar，在话里说清楚。⚠️没填就等于没换，绝不许说「换好了」。");
       }
@@ -14794,6 +14795,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           + (_pairList ? "要换就填 pairAvatar:{\"pair\":第几对,\"yours\":1 或 2}——pair 是挑中的那一对，yours 是这一对里你自己用哪一张，另一张就换到 " + uName + " 那边。"
           : "要换就填 pairAvatar:{\"yours\":1 或 2}——yours 是你自己用哪一张，另一张就换到 " + uName + " 那边。")
           + "看图挑：通常男生那张给男生、女生那张给女生，或者按两张图里谁像谁来。"
+          + "\n· 另外填 who：挑中那一对两张图各是男头还是女头，按第 1、第 2 张的顺序写，比如 \"who\":[\"男\",\"女\"]；看不出来的写 \"不确定\"。app 会照你本人的性别把对应那张给你。"
           + "\n· 只换你们这个聊天窗里的头像，档案和 " + uName + " 的资料都不动。"
           + "\n· 不想换就省略 pairAvatar，并在话里说清楚。⚠️没填就等于没换，绝不许说「换好了」。");
       }
@@ -16122,12 +16124,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 情头先落：落了就别再让单张那一格把他那张又换回去（photoSeen 里的 note 照记）
       const _pairChosen = _pairList && parsed.pairAvatar && typeof parsed.pairAvatar === "object" ? (_pairList[Math.round(Number(parsed.pairAvatar.pair)) - 1] || _pairPick) : _pairPick;
       const _pairDone = !!(_pairChosen && parsed.pairAvatar && typeof parsed.pairAvatar === "object"
-        && applyPairAvatar(charId, _pairChosen, parsed.pairAvatar.yours));
+        && applyPairAvatar(charId, _pairChosen, pairYoursBySex(charId, parsed.pairAvatar)));
       if (_pairDone && parsed.photoSeen && typeof parsed.photoSeen === "object") parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
       // 一张图切成一对：他挑了哪半，就切开两半各存一张，照一对来换
-      if (_pairSplit && parsed.pairAvatar && typeof parsed.pairAvatar === "object" && (Number(parsed.pairAvatar.yours) === 1 || Number(parsed.pairAvatar.yours) === 2)) {
+      if (_pairSplit && parsed.pairAvatar && typeof parsed.pairAvatar === "object" && (Number(parsed.pairAvatar.yours) === 1 || Number(parsed.pairAvatar.yours) === 2 || Array.isArray(parsed.pairAvatar.who))) {
         const _halves = await splitPairImage(_pairSplit.imageRef, parsed.pairAvatar.faces);
-        if (_halves && applyPairAvatar(charId, [{ imageRef: _halves[0] }, { imageRef: _halves[1] }], parsed.pairAvatar.yours) && parsed.photoSeen && typeof parsed.photoSeen === "object") parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
+        if (_halves && applyPairAvatar(charId, [{ imageRef: _halves[0] }, { imageRef: _halves[1] }], pairYoursBySex(charId, parsed.pairAvatar)) && parsed.photoSeen && typeof parsed.photoSeen === "object") parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
       }
       // 情头那一轮填错了格（她 2026-10-10：「给两张只换他自己的」）：没填 pairAvatar，却在单张那格 photoSeen.avatar=true。
       //   单张那格指的就是他挑的那张——认得出是这一对里的第几张，就照这一对补齐：他用那张，另一张换给她。
@@ -34221,6 +34223,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 一对里他挑一张自己用，另一张就是她的。两张都只换【这个聊天窗】里的那张（chatAvatar / myChatAvatar），
   //   档案、她自己的资料都不动。
+  // 照性别把对的那张给他（她 2026-12-16「情头有时候会换反，比如他拿女头」）：让模型直接挑「我用哪张」常挑反，
+  //   看图说「这张男头、那张女头」它准得多。角色明确设了男/女，而且 who 里正好一张对得上，就以这个为准；设成 TA、没设、看不出的照旧用它挑的
+  const pairYoursBySex = (charId, pa) => {
+    const yours = Number(pa && pa.yours), who = Array.isArray(pa && pa.who) ? pa.who.map(x => String(x || "")) : [];
+    const ch = characters.find(c => c.id === charId), g = String((ch && ch.gender) || "").trim();
+    const ta = g && window.CharacterPronoun ? window.CharacterPronoun.ta(ch) : "";
+    const want = ta === "他" ? /男/ : ta === "她" ? /女/ : null;
+    if (!want || who.length !== 2) return yours;
+    const hit = [0, 1].filter(k => want.test(who[k]) && !/不确定/.test(who[k]));
+    return hit.length === 1 ? hit[0] + 1 : yours;
+  };
   const applyPairAvatar = (charId, pair, yours) => {
     const k = Number(yours);
     if (!pair || pair.length !== 2 || (k !== 1 && k !== 2)) return false;
