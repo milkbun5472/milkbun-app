@@ -40,7 +40,7 @@ test("正文和预览共用这一处，不许再各写一份", () => {
 });
 
 test("正文外面不许多包一层（别人的美化照 data-wk 写子选择器）", () => {
-  assert.ok(/isPost \|\| isDoc \|\| isTopic \? h\(LongBody, /.test(src), "正文被包进了一个新的 div");
+  assert.ok(/isPost \|\| isDoc \|\| isTopic \|\| isApp \? h\(LongBody, /.test(src), "正文被包进了一个新的 div");
 });
 
 test("复制走的是整份 payload，收着也复制全文", () => {
