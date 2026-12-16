@@ -14251,6 +14251,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _pairPick = _pairAsked ? freshPhotoPairIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK) : _pairAuto;
       const _pairList = _pairAsked && _pairPick ? freshPhotoPairsIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK) : null;   // 好几对时：第几对由他挑
       // 一张图里并排的一对（她 2026-10-25「我发一张图然后他一分为二换成情头」）：要情头、往回只找得到一张，就把这一张当成一对，他挑哪半是自己的
+      // 心声卡盲盒（她 2026-12-16）：回复之前先抽这一轮用哪张，只把那张的栏交给他；收回来照同一张收、记下 tplId
+      const _tplRoll = !sideRoom && typeof stateTplRoll === "function" ? stateTplRoll(settingsFor(charId), (statesRef.current[charId] || {}).tplId) : null;
+      const _tplTurn = _tplRoll ? _tplRoll.tpl : (typeof stateTplFor === "function" ? stateTplFor(settingsFor(charId)) : null);
       const _pairSplit = _pairAsked && !_pairPick ? (freshUserPhoto(charId) || freshPhotoIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK)) : null;
       // 她要他帮【她自己】换头像（她 2026-10-22「能不能让他帮我换·我的头像，不是情头的时候」）：
       //   只在她开口、往回找得到她发的一张真照片时给；情头那一档优先
@@ -14855,7 +14858,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
 mood、action、wearing 与能力字段只记录已经形成的反应、状态或决定，不用来提前铺排剧情，也不用来给 word 补一段解释；没有真实变化或实际触发时，不要为了填字段制造内容。
 只输出一个合法 JSON 对象，不要代码块。
 【核心字段】
-thought: string，【每轮必须写，禁止 null、空串或省略】。${_biThoughtSpec}${THOUGHT_FIRST}${THOUGHT_MEANING_CHAR}${typeof THOUGHT_VOICE === "string" ? THOUGHT_VOICE : ""}${typeof stateExtraSpec === "function" && typeof stateTplFor === "function" && !sideRoom ? (x => x ? "\n" + x : "")(stateExtraSpec(stateTplFor(settingsFor(charId)))) : ""}
+thought: string，【每轮必须写，禁止 null、空串或省略】。${_biThoughtSpec}${THOUGHT_FIRST}${THOUGHT_MEANING_CHAR}${typeof THOUGHT_VOICE === "string" ? THOUGHT_VOICE : ""}${typeof stateExtraSpec === "function" && typeof stateTplFor === "function" && !sideRoom ? (x => x ? "\n" + x : "")(stateExtraSpec(_tplTurn)) : ""}
 word: string[]，角色实际发送的消息。【一个元素＝一句话】：说了几句就给几个元素，别把几句话用逗号缝进同一个元素。**这一格不能空着**——她那头看到的就是这几条；只填了 action 而 word 是空的，她收到的是一行动作、一个字都没有。这一轮你确实不想开口，就用 silent 那一格（那是专门给「已读不回」的），别交一个空 word。${_biWordSpec}
 mood: {"label":"中文短词"}，本轮回应完成后的当前主导心情；重新判断不等于必须变化。
 【实时动作字段·普通角色每轮必填】
@@ -16693,7 +16696,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         }
       }
       // 她在心声卡里自己加的栏（v76）：只收她定过的那几格，跟心声一起存
-      if (!sideRoom && typeof pickStateExtra === "function") { const _tp = stateTplFor(settingsFor(charId)); if (_tp && _tp.fields.length) st.extra = pickStateExtra(_tp, parsed.extra); }
+      if (!sideRoom && typeof pickStateExtra === "function") { const _tp = _tplTurn; if (_tp && _tp.fields.length) st.extra = pickStateExtra(_tp, parsed.extra); }
+      if (!sideRoom) st.tplId = _tplRoll ? _tplRoll.id : null;   // 盲盒抽中的那张；没开盲盒记空，翻旧的就用平常那套
       if (sideRoom) delete st.thought;
       if (Object.keys(st).length && (!sideRoom || _roomSharesState)) {
         const liveState = statesRef.current[charId] || {};
@@ -43806,7 +43810,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       onDelThought: what => delThought(!!roomCard, roomCard ? stateCardRoomKey : scc.id, what),
       wearSets: roomCard ? null : closetSetsOf((carryRef.current || {})[scc.id]),
       // 群里点开的：这个群写了心声卡就用群那张，栏还是这个人自己那套里加的（她 2026-12-10「群聊也要可以 html」）
-      tpl: roomCard || typeof stateTplFor !== "function" ? null : (() => { const own = stateTplFor(settingsFor(scc.id)); const gt = stateCardGroup && activeGroup && typeof cleanStateTpl === "function" ? cleanStateTpl((gsFor(activeGroup.id) || {}).stateTpl) : null;
+      tpl: roomCard || typeof stateTplFor !== "function" ? null : (() => { const own = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(scc.id), (statesRef.current[scc.id] || {}).tplId) : stateTplFor(settingsFor(scc.id)); const gt = stateCardGroup && activeGroup && typeof cleanStateTpl === "function" ? cleanStateTpl((gsFor(activeGroup.id) || {}).stateTpl) : null;
         return gt && String(gt.html || "").trim() ? { html: gt.html, fields: (own && own.fields) || [] } : own; })(),
       onSetWearing: roomCard ? null : v => { const live = statesRef.current[scc.id] || {}, now = Date.now(); setStateFor(scc.id, { ...live, wearing: v, wearingUpdatedAt: now, wearingRefreshPending: false, ts: now }); toast(characterText(scc, "改好了，下一轮他照这身来")); },
       roomName: roomMeta && roomMeta.name,

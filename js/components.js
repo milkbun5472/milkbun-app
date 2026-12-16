@@ -19459,6 +19459,26 @@ function stateTplFor(charSettings) {
   if (own) return own;
   try { return cleanStateTpl(typeof loadJSON === "function" ? loadJSON("x_stateTplGlobal", null) : null); } catch (e) { return null; }
 }
+// 心声卡盲盒（她 2026-12-16「设定好几套，然后随机每一轮出现哪个」→「纯随机可以」）：
+//   聊天设置里从「我存的心声卡」勾几张进盲盒（stateTplBox：那几张的 id），勾了两张以上就每轮随机抽一张，跟上一轮不重样；
+//   抽中的 id 记在这一轮的心声上（tplId），往回翻也照当时那张。不够两张就照旧用上面那一套
+function stateTplBoxOf(charSettings) {
+  const ids = Array.isArray(charSettings && charSettings.stateTplBox) ? charSettings.stateTplBox : [];
+  if (ids.length < 2) return [];
+  const shelf = stateTplShelf();
+  return ids.map(id => shelf.find(x => x.id === id)).filter(Boolean).map(x => ({ id: x.id, name: x.name, tpl: cleanStateTpl(x.tpl) })).filter(x => x.tpl);
+}
+function stateTplRoll(charSettings, lastId) {
+  const box = stateTplBoxOf(charSettings);
+  if (box.length < 2) return null;
+  const pool = box.filter(x => x.id !== lastId);
+  return (pool.length ? pool : box)[Math.floor(Math.random() * (pool.length ? pool : box).length)];
+}
+// 这一轮那张：记着 tplId 就照它，那张后来从盲盒或架子上拿掉了就退回平常那套
+function stateTplForTurn(charSettings, tplId) {
+  if (tplId) { const hit = stateTplShelf().find(x => x.id === tplId); const c = hit && cleanStateTpl(hit.tpl); if (c) return c; }
+  return stateTplFor(charSettings);
+}
 // 自己加的栏：从模型这一轮交上来的 extra 里只收她定过的那几格
 function pickStateExtra(tpl, extra) {
   if (!tpl || !tpl.fields || !tpl.fields.length || !extra || typeof extra !== "object") return null;
@@ -19619,8 +19639,20 @@ function StateTplShelf({ cur, onApply }) {
       h("button", { onClick: add, className: "active:opacity-70", style: { minHeight: 36, padding: "0 14px", borderRadius: 10, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "存"))
       : pill("把上面这张存成我的一张", () => setNaming("")));
 }
+// 盲盒那一格：从「我存的心声卡」里勾几张
+function StateTplBoxPick({ box, onBox }) {
+  const t = useTheme(), shelf = stateTplShelf(), on = id => box.includes(id);
+  return h("div", { "data-wk": "statetplbox", style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "盲盒" + (box.length >= 2 ? " · 开着，" + box.length + " 张轮着出" : "")),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 8px" } },
+      shelf.length < 2 ? "先把两张以上的心声卡「存成我的一张」，再回这里勾。"
+        : "从我存的心声卡里勾两张以上，每轮随机出一张（不跟上一轮重样），他按抽到那张的栏填。勾了就不用上面那一套；不到两张就照旧用上面那套。"),
+    shelf.length >= 2 ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, shelf.map(it => h("button", { key: it.id, "data-wk": "statetplboxpick", "data-on": on(it.id) ? "1" : "0",
+      onClick: () => onBox(on(it.id) ? box.filter(x => x !== it.id) : box.concat(it.id)), className: "active:opacity-70",
+      style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on(it.id) ? t.ink : t.line), background: on(it.id) ? t.ink : "transparent", color: on(it.id) ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, it.name))) : null);
+}
 // 设置页里那一块：写 HTML、加栏、存成全局
-function StateTplEditor({ value, onChange, group, fileBase }) {
+function StateTplEditor({ value, onChange, group, fileBase, box, onBox }) {
   const t = useTheme();
   const v = value || { html: "", fields: [] };
   const fields = Array.isArray(v.fields) ? v.fields : [];
@@ -19656,6 +19688,7 @@ function StateTplEditor({ value, onChange, group, fileBase }) {
       h("input", { ref: fileRef, type: "file", accept: ANY_FILE, style: { display: "none" },
         onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; readTextFileGuarded(f, "这不像 HTML 文件，换一份 .html 或 .txt").then(txt => { if (txt != null) { takeHtml(txt); if (window.__toast) window.__toast("导进来了"); } }); } })),
     h(StateTplShelf, { cur: v, onApply: tpl => onChange({ html: tpl.html || "", fields: Array.isArray(tpl.fields) ? tpl.fields : [] }) }),
+    !group && onBox ? h(StateTplBoxPick, { box: box || [], onBox }) : null,
     group ? null : h(React.Fragment, null,
     h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub, marginTop: 14 } }, "自己加的栏"),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "3px 0 8px" } },
@@ -26410,6 +26443,7 @@ function ChatSettings({
   const [busyReroll, setBusyReroll] = useState(settings.busyReroll === true); // 子开关：每轮都按忙碌度重新掷
   const [autoReplySec, setAutoReplySec] = useState(Math.max(0, Number(settings.autoReplySec) || 0)); // 停手几秒自己回，0＝关
   const [stateTpl, setStateTpl] = useState(() => cleanStateTpl(settings.stateTpl) || { html: "", fields: [] });
+  const [stateTplBox, setStateTplBox] = useState(() => Array.isArray(settings.stateTplBox) ? settings.stateTplBox : []);
   const [onlinePresetOn, setOnlinePresetOn] = useState(settings.onlinePresetOn === true);
   const [onlinePresetId, setOnlinePresetId] = useState(settings.onlinePresetId || "");
   const [busyHold, setBusyHold] = useState(settings.busyHold === true); // 忙的时候晚点回（默认关：不是每个人设都有「忙」）
@@ -26766,6 +26800,7 @@ function ChatSettings({
       mcpOff,
       noLoveLetter: !loveLetter,
       stateTpl: cleanStateTpl(stateTpl),
+      stateTplBox: stateTplBox.slice(0, 20),
       dongnianMsgOnly,
       busyHold: busyHold,
       busyReroll: busyReroll,
@@ -27177,7 +27212,7 @@ function ChatSettings({
     ),
   // 心声卡自己写（她 2026-10-18：放「TA 的聊天长相」里；2026-12-14 从 CSS 那节分出来单独一节，HTML、导入、我存的心声卡都在这儿）
   show("dress", { title: "心声卡 · 自己写 HTML", ...sec("look-state") },
-    h(StateTplEditor, { value: stateTpl, onChange: setStateTpl, fileBase: (settings.remark || (character && character.name) || "TA") })), show("act", { title: "主动消息 · 朋友圈 / 主动找你", ...sec("act") },
+    h(StateTplEditor, { value: stateTpl, onChange: setStateTpl, box: stateTplBox, onBox: setStateTplBox, fileBase: (settings.remark || (character && character.name) || "TA") })), show("act", { title: "主动消息 · 朋友圈 / 主动找你", ...sec("act") },
   // 申请信（v74.507；她 2026-10-02：「移下去到主动消息那里」）：还没开空间时，TA自己想更进一步就能写一封；关掉就不会
   //   名字不叫「主动表白」了（她 2026-10-17：「现在空间不止是情侣」）
   h("div", { className: "flex items-center justify-between pt-5" },
