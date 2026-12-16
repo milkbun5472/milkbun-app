@@ -11,4 +11,6 @@ const seen = new Set(); for (let i = 0; i < 200; i++) seen.add(ctx.roll({ stateT
 assert.strictEqual(seen.size, 3, "每张都抽得到");
 assert.strictEqual(ctx.turn({}, "c").html, "<b>c</b>", "翻当时那张");
 assert(/stateExtraSpec\(_tplTurn\)/.test(a) && /st\.tplId = _tplRoll \? _tplRoll\.id : null/.test(a), "回复前抽、收回来照同一张、记 tplId");
+
+assert(/stateTplBox: Array\.isArray\(s\.stateTplBox\)/.test(a), "保存时盲盒那几张要存进去");
 console.log("ok");

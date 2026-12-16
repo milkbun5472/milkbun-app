@@ -44105,6 +44105,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             // 允许TA主动写申请信（v74.732）：存成「关掉了没有」，没设过＝允许
             noLoveLetter: !!s.noLoveLetter,
             stateTpl: typeof cleanStateTpl === "function" ? cleanStateTpl(s.stateTpl) : null,
+            // 盲盒勾的那几张（她 2026-12-16「勾了三条怎么一直都是同一套」：这一格原来没往这里抄，保存时被扔掉了）
+            stateTplBox: Array.isArray(s.stateTplBox) ? s.stateTplBox.filter(x => typeof x === "string").slice(0, 20) : [],
             dongnianMsgOnly: s.dongnianMsgOnly === true,
             busyHold: s.busyHold === true,
             busyReroll: s.busyReroll === true,
