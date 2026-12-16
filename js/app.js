@@ -15009,6 +15009,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           : (_lockSrc.from === "her" ? "她最近发来的那张图（" + _lockSrc.desc + "）" : "你最近发的那张照片") + "，你想设成自己手机的锁屏／壁纸的话，在回复 JSON 里加 \"lockscreen\":true；不想就不填，也不用在话里提这件事。")
         + "⚠️只在话里说「换好了」、JSON 里没填，手机上什么都不会变——说了换就一定要填。" + (_lockNow ? "你现在的锁屏是：" + _lockNow + "。" : "") : "";
       const _rerollHint = onlineRerollHint(opts && opts.rerollAvoid);
+      // 隔几轮又写一大段，整篇照前一段重写（她 2026-12-16「好不容易让他写两次小作文 怎么一模一样」）：
+      //   前一篇就在上文里，模型最省事的写法就是把它的经过和句子再铺一遍。把TA最近写过的长段开头点出来，要这一篇说新话
+      const _longEchoHint = (() => {
+        const byTurn = [];
+        (chatsRef.current[chatKey || charId] || []).forEach(m => {
+          if (!m || m.role !== "assistant" || m.kind || m.recalled || !m.content) return;
+          const l = byTurn[byTurn.length - 1];
+          if (l && m.turnId && l.turnId === m.turnId) l.content += String(m.content); else byTurn.push({ turnId: m.turnId, content: String(m.content) });
+        });
+        const ls = byTurn.filter(x => x.content.length >= 300).slice(-2);
+        if (!ls.length) return "";
+        return "\n\n【写长段别照抄自己】你前面已经写过" + (ls.length > 1 ? "这几大段" : "一大段") + "：" + ls.map(m => "『" + String(m.content).replace(/\s+/g, " ").slice(0, 80) + "……』").join("、")
+          + "。这一回要是又写长的，那些经过、比喻和句子已经说过了，不要按原来的顺序再铺一遍、不要换几个词重写；只写这一刻新的东西：她刚才说了什么、你现在新想明白了什么、这几轮之间发生了什么。";
+      })();
       const _halfSeen = halfWinRef.current && halfWinRef.current.charId === charId && screenRef.current !== "thread" ? halfWinScreenText() : null;
       // 半窗：她一边开着别的页一边跟你聊（她 2026-10-06）。屏幕上的字是【她手机上此刻显示的】，都可以看。
       // 锁屏那句跟着半窗这句一起挂（只在她刚发图／他刚发照片那一轮非空）
@@ -15019,7 +15033,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "。这一轮 photo 一定要填，kind 填 " + (["self", "other", "duo"].includes(_askPh.kind) ? _askPh.kind : "self")
         + "；画面照你此刻真实在哪、在做什么、穿什么来，她这句里要看什么就拍什么。嘴上怎么接照你这个人，愿不愿意都可以说，但照片要发。" : "";
       const _halfHint = _askPhotoHint + _lockHint + (_halfSeen ? "\n\n【她此刻在看的屏幕】她把聊天缩成了半窗，上半屏开着「" + _halfSeen.zh + "」，你看得到她屏幕上这会儿显示的东西：\n" + _halfSeen.text + "\n——她说的「这个」「这篇」「这里」多半指的是这一页上的东西；想聊就顺着聊，没提到就不扯。" : "");
-      const _normalTaskV2 = ("\n\n【本轮】你就是「" + char.name + "」。先想一下 TA 此刻怎么看她刚说的这句话，再从那个判断回过去；聊天先发生，状态随后记录。" + _halfHint + _stateBootstrapHint + _wearRefreshHint + paceHint + callHint + busyHint + proactiveHintAll + dongnianHint + gapHint + pendHint + crossChannelHint + _saidElsewhereHint + eAfterglowHint + desireHint + topicCardHint + _recallHint + _clockStampHint + capabilityHint + _normalThoughtTurnHint + "\n" + MOOD_TURN_RULE + _biTurnLine + _rerollHint + _threatTailHint + _bossTailHint + _seeThroughHint + _turnClosing + _gazeNudgeHint).replace(/用户/g, uName);
+      const _normalTaskV2 = ("\n\n【本轮】你就是「" + char.name + "」。先想一下 TA 此刻怎么看她刚说的这句话，再从那个判断回过去；聊天先发生，状态随后记录。" + _halfHint + _stateBootstrapHint + _wearRefreshHint + paceHint + callHint + busyHint + proactiveHintAll + dongnianHint + gapHint + pendHint + crossChannelHint + _saidElsewhereHint + eAfterglowHint + desireHint + topicCardHint + _recallHint + _clockStampHint + capabilityHint + _normalThoughtTurnHint + "\n" + MOOD_TURN_RULE + _biTurnLine + _rerollHint + _longEchoHint + _threatTailHint + _bossTailHint + _seeThroughHint + _turnClosing + _gazeNudgeHint).replace(/用户/g, uName);
       const _roomHint = roomPromptFor(charId, room, true);
       // 线上导演便签：只给模型看，不算她说的话；放在本轮任务末尾，离生成最近
       const _dirLive = chatDirNotesLive(chatKey);
