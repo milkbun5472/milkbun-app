@@ -40800,6 +40800,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       : (momTarget ? (((((phones[momTarget.id] || {}).wechat || {}).me || {}).signature)
         || (anon[momTarget.id] && anon[momTarget.id].bio) || "") : ""),
     coverText: (momTarget && !momTarget.isMe) ? ((((phones[momTarget.id] || {}).wechat || {}).me || {}).cover || "") : "",
+    // 照封面那句描述画一张（群友 2026-12-16）：是一张他挑的图，不是他本人照片，不带参考照；画好直接设成他的朋友圈封面
+    onDrawCover: (momTarget && !momTarget.isMe && typeof imgApiReady === "function" && imgApiReady()) ? async text => {
+      const id = momTarget.id;
+      try { const out = await generateSelfieImage("A wide landscape cover photo for a social media profile, no people unless described, no text: " + String(text || "").slice(0, 400), null, {});
+        const uri = out && (out.dataUrl || (out.blob && typeof blobToDataUrl === "function" ? await blobToDataUrl(out.blob) : ""));
+        if (!uri) throw new Error("没画出来");
+        setMomentCover(id, uri); toast("封面换好了");
+      } catch (e) { toast("没画成：" + ((e && e.message) || "再试一次")); } } : null,
     gen: gen.moment,
     friendGroups: friendGroups,
     onSetCover: uri => setMomentCover(momTarget && momTarget.isMe ? "me" : (momTarget && momTarget.id), uri),

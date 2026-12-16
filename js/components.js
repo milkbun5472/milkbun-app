@@ -10643,6 +10643,12 @@ function MomentGrid({ refs }) {
       h("img", { src: resolveImg(r), style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }))),
     at >= 0 && h(ImageViewer, { items: list.map(r => ({ src: resolveImg(r) })), at, onClose: () => setAt(-1) }));
 }
+function MomCoverDraw({ text, onDraw }) {
+  const [busy, setBusy] = useState(false);
+  return h("button", { "data-wk": "momcoverdraw", disabled: busy, onClick: async () => { if (busy) return; setBusy(true); try { await onDraw(text); } finally { setBusy(false); } }, className: "active:opacity-70 disabled:opacity-60",
+    style: { marginTop: 8, minHeight: 32, padding: "0 12px", borderRadius: 999, background: "rgba(0,0,0,.38)", border: "1px solid rgba(255,255,255,.5)", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } },
+    busy ? "在画…" : "照这句画出来当封面");
+}
 // 朋友圈封面右上角那颗换封面的小图标：首页和个人主页同一份（她 2026-11-14「跟自己朋友圈主页那块一样做个公共的」）
 //   点了从相册挑一张，缩到 1400 宽交给 onPicked
 function MomentCoverPick({ onPicked, style }) {
@@ -11830,7 +11836,7 @@ function useCoverAdj(cover, coverPos, onSetCoverPos) {
   const picked = () => { if (onSetCoverPos) { onSetCoverPos(""); setAdj({ x: 50, y: 50 }); } };
   return { adj, posNow, boxProps, overlay, btn, picked };
 }
-function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter, profile, characters: rawCharacters, moments, cover, coverPos, onSetCoverPos, coverText, gen, friendGroups, signature, onSetCover, onDelMoment, onTopMoment, onLikeMoment, onCommentMoment, onPostMoment, onBack }) {
+function MomentsProfile({ onDrawCover, momRange, onSetMomRange, isMe, character: rawCharacter, profile, characters: rawCharacters, moments, cover, coverPos, onSetCoverPos, coverText, gen, friendGroups, signature, onSetCover, onDelMoment, onTopMoment, onLikeMoment, onCommentMoment, onPostMoment, onBack }) {
   const [pgN, setPgN] = useState(30);   // 分批画（她 2026-12-03「你看看别处有没有同样的问题」：跟朋友圈首页一样，几百条一口气画就卡）：先画 30，滑到底再接 30
   const [stArch, setStArch] = useState(null);   // 点开的那条过往限时动态（hook 放最前，下面有提前 return）
   const [moreFor, setMoreFor] = useState(null);   // 哪一条的「··」点开了
@@ -11896,7 +11902,10 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
       // 没自己设过图时，把查手机里生成的那句【封面描述】当封面：一张TA挑的图，
       // 我们只有那句描述，那就把描述本身摆上去，别拿一块灰渐变糊弄过去
       (!cover && coverText) ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "flex-end", padding: "0 18px 44px" } },
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: "rgba(255,255,255,.88)", textShadow: "0 1px 5px rgba(0,0,0,.5)", maxWidth: 250 } }, coverText)) : null,
+        h("div", { style: { maxWidth: 250 } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: "rgba(255,255,255,.88)", textShadow: "0 1px 5px rgba(0,0,0,.5)" } }, coverText),
+          // 照这句描述画出来当封面（群友 2026-12-16「char 的朋友圈背景可以直接生图么？右上角打开的是自己手机相册」）
+          onDrawCover ? h(MomCoverDraw, { text: coverText, onDraw: onDrawCover }) : null)) : null,
       h("button", { onClick: onBack, className: "active:opacity-60", style: { position: "absolute", top: "calc(env(safe-area-inset-top) + 10px)", left: 14, width: 34, height: 34, borderRadius: 999, background: "rgba(0,0,0,0.32)", display: "flex", alignItems: "center", justifyContent: "center" } }, h(IArrow, { size: 19, color: "#fff" })),
       onSetCover ? h(MomentCoverPick, { onPicked: d => { onSetCover(d); CA.picked(); }, style: { position: "absolute", top: "calc(env(safe-area-inset-top) + 10px)", right: 14 } }) : null,
       CA.btn(),
