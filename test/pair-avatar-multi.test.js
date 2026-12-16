@@ -1,0 +1,12 @@
+const fs = require("fs"), assert = require("assert");
+const a = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
+const i = a.indexOf("const freshPhotoPairsIn = "), src = a.slice(i, a.indexOf("\n  };", i) + 5);
+const f = new Function("FRESH_PHOTO_LOOKBACK", src.replace("const freshPhotoPairsIn = ", "return ").replace(/;\s*$/, ""))(6);
+const ph = (n, ts) => ({ role: "user", kind: "photo", imageRef: "iv_" + n, ts });
+const rows = [ph("old", 0), { role: "user", content: "x", ts: 1000 }, ph(1, 3600000), ph(2, 3601000), ph(3, 3602000), ph(4, 3603000), ph(5, 3604000), ph(6, 3605000), { role: "user", content: "换情头", ts: 3606000 }];
+const r = f(rows, 40);
+assert.strictEqual(r.length, 3, "三对都认出来"); assert.strictEqual(r[0][0].imageRef, "iv_1"); assert.strictEqual(r[2][1].imageRef, "iv_6");
+assert.strictEqual(f([ph(1, 0), ph(2, 1000)], 40), null, "只有一对照旧走一对那条");
+assert(/pairAvatar:\{\\"pair\\":第几对,\\"yours\\":1 或 2\}/.test(a), "能挑第几对");
+assert(/【情头·第 " \+ \(k \+ 1\) \+ " 对·第 1 张】/.test(a), "历史里标第几对");
+console.log("ok");

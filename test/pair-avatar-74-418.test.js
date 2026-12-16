@@ -35,7 +35,7 @@ test("只在她开口时给，而且换的能力真发下去了", () => {
   assert.match(app, /const _pairPick = _pairAsked \? freshPhotoPairIn\(/);
   assert.match(app, /if \(!_pairDone && \(!_pairPick \|\| _pairAuto\) && !_pairAsked && _avatarMsg/, "提过情头时单张兜底不许替它换");
   assert.match(app, /if \(_pairPick\) \{\n\s*openCaps\.push\("pairAvatar"\);/);
-  assert.match(app, /const _pairDone = !!\(_pairPick && parsed\.pairAvatar/);
+  assert.match(app, /const _pairDone = !!\(_pairChosen && parsed\.pairAvatar/);
 });
 
 test("单张换头像那三档提示都真发下去了（原来只有「刚发」那档）", () => {

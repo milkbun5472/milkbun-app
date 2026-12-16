@@ -14249,6 +14249,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _pairAsked = !opts.proactive && askedRecently(history, PAIR_AVATAR_ASK_RE, 10);
       const _pairAuto = !_pairAsked && !opts.proactive ? pairInLastTurn(chatsRef.current[charId] || []) : null;
       const _pairPick = _pairAsked ? freshPhotoPairIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK) : _pairAuto;
+      const _pairList = _pairAsked && _pairPick ? freshPhotoPairsIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK) : null;   // 好几对时：第几对由他挑
       // 一张图里并排的一对（她 2026-10-25「我发一张图然后他一分为二换成情头」）：要情头、往回只找得到一张，就把这一张当成一对，他挑哪半是自己的
       const _pairSplit = _pairAsked && !_pairPick ? (freshUserPhoto(charId) || freshPhotoIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK)) : null;
       // 她要他帮【她自己】换头像（她 2026-10-22「能不能让他帮我换·我的头像，不是情头的时候」）：
@@ -14269,6 +14270,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _pairNo = m => { if (_pairSplit && (m === _pairSplit || (m.imageRef && m.imageRef === _pairSplit.imageRef))) return "【情头·这一张就是一对】"; if (!_pairPick) return ""; const same = (a, b) => a && b && (a === b || (a.id && a.id === b.id) || (a.ts && a.ts === b.ts && a.imageRef === b.imageRef));
         // 她没开口的那两张只标第几张，不先替他叫成「情头」（她 2026-11-09：「发两张图不代表是换情头」「让模型自己判定想不想换」）
         const _pn = _pairAuto ? "【第 " : "【情头·第 ";
+        if (_pairList) { for (let k = 0; k < _pairList.length; k++) { if (same(m, _pairList[k][0])) return "【情头·第 " + (k + 1) + " 对·第 1 张】"; if (same(m, _pairList[k][1])) return "【情头·第 " + (k + 1) + " 对·第 2 张】"; } return ""; }
         return same(m, _pairPick[0]) ? _pn + "1 张】" : same(m, _pairPick[1]) ? _pn + "2 张】" : ""; };
       // 她要换的是她自己的头像时，「换成你的头像」那一问整个不给，免得两格打架
       // 同一张照片只问一次换不换（群里 2026-11-12「角色还是在随便换头像」）：原来她发完一张，往后好几轮每轮都再问一遍，
@@ -14786,9 +14788,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         openCaps.push("pairAvatar");
         capState.push("pairAvatar：" + (_pairAuto
           ? uName + " 刚连着发来两张照片，没说要做什么，历史里标着【第 1 张】【第 2 张】。这一格是让你俩拿这两张换成一对头像的；换不换是你自己的主意：看这两张是什么、你们正聊着什么、你自己想不想跟她用这一对。"
+          : _pairList ? uName + " 想让你俩一起换上一对头像（情头），她一口气发来了 " + _pairList.length + " 对，历史里每张都标着【情头·第几对·第几张】。先挑你想用哪一对（看你喜欢哪对、跟你们像不像、她话里偏哪对），再挑这一对里你自己用哪张。"
           : uName + " 想让你俩一起换上一对头像（情头）。上面历史里 " + uName
           + " 发过的最近两张真实照片就是这一对，历史里那两张已经标着【情头·第 1 张】【情头·第 2 张】。")
-          + "要换就填 pairAvatar:{\"yours\":1 或 2}——yours 是你自己用哪一张，另一张就换到 " + uName + " 那边。"
+          + (_pairList ? "要换就填 pairAvatar:{\"pair\":第几对,\"yours\":1 或 2}——pair 是挑中的那一对，yours 是这一对里你自己用哪一张，另一张就换到 " + uName + " 那边。"
+          : "要换就填 pairAvatar:{\"yours\":1 或 2}——yours 是你自己用哪一张，另一张就换到 " + uName + " 那边。")
           + "看图挑：通常男生那张给男生、女生那张给女生，或者按两张图里谁像谁来。"
           + "\n· 只换你们这个聊天窗里的头像，档案和 " + uName + " 的资料都不动。"
           + "\n· 不想换就省略 pairAvatar，并在话里说清楚。⚠️没填就等于没换，绝不许说「换好了」。");
@@ -16116,8 +16120,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (_myAvCand && !_myAvCand.myAvAsked) { const _mm = _myAvCand; pChat(chatKey || charId, p => p.map(m => m === _mm || (m && m.imageRef && m.imageRef === _mm.imageRef && m.ts === _mm.ts) ? { ...m, myAvAsked: true } : m)); }
       if (_myDone && _myAvatarPick && parsed.photoSeen && typeof parsed.photoSeen === "object") parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
       // 情头先落：落了就别再让单张那一格把他那张又换回去（photoSeen 里的 note 照记）
-      const _pairDone = !!(_pairPick && parsed.pairAvatar && typeof parsed.pairAvatar === "object"
-        && applyPairAvatar(charId, _pairPick, parsed.pairAvatar.yours));
+      const _pairChosen = _pairList && parsed.pairAvatar && typeof parsed.pairAvatar === "object" ? (_pairList[Math.round(Number(parsed.pairAvatar.pair)) - 1] || _pairPick) : _pairPick;
+      const _pairDone = !!(_pairChosen && parsed.pairAvatar && typeof parsed.pairAvatar === "object"
+        && applyPairAvatar(charId, _pairChosen, parsed.pairAvatar.yours));
       if (_pairDone && parsed.photoSeen && typeof parsed.photoSeen === "object") parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
       // 一张图切成一对：他挑了哪半，就切开两半各存一张，照一对来换
       if (_pairSplit && parsed.pairAvatar && typeof parsed.pairAvatar === "object" && (Number(parsed.pairAvatar.yours) === 1 || Number(parsed.pairAvatar.yours) === 2)) {
@@ -16127,8 +16132,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 情头那一轮填错了格（她 2026-10-10：「给两张只换他自己的」）：没填 pairAvatar，却在单张那格 photoSeen.avatar=true。
       //   单张那格指的就是他挑的那张——认得出是这一对里的第几张，就照这一对补齐：他用那张，另一张换给她。
       if (!_pairDone && _pairPick && !_pairAuto && _avatarMsg && parsed.photoSeen && typeof parsed.photoSeen === "object" && parsed.photoSeen.avatar === true) {
-        const _k = _pairPick.findIndex(m => m === _avatarMsg || (m.imageRef && m.imageRef === _avatarMsg.imageRef));
-        if (_k >= 0 && applyPairAvatar(charId, _pairPick, _k + 1)) parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
+        const _sameAv = m => m === _avatarMsg || (m.imageRef && m.imageRef === _avatarMsg.imageRef);
+        const _pp = (_pairList || [_pairPick]).find(pr => pr.some(_sameAv)) || _pairPick, _k = _pp.findIndex(_sameAv);
+        if (_k >= 0 && applyPairAvatar(charId, _pp, _k + 1)) parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
       }
       if (_doodleFresh && parsed.drawBack) drawBackOn(charId, chatKey, _seenMsg, parsed.drawBack, turnId);
       if (parsed.photoSeen && typeof parsed.photoSeen === "object" && parsed.photoSeen.avatar === true && (!avatarTalkOk(parsed.word) || (_pairAsked && !_pairPick)))
@@ -34157,6 +34163,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const freshUserPhoto = charId => freshPhotoIn(chatsRef.current[charId] || []);
   // 情头（她 2026-10-02：「我在这个聊天里发一对情头，他能帮我们都换上」）：
   //   往回找她发的最近两张真照片，按发出的先后排好——第 1 张是早发的那张。
+  // 好几对一起发（她 2026-12-16「我给他发三对情头他只会换最后一对」）：原来只拿最后两张。
+  //   往回收她这一批发的照片（最多 8 张），按发的先后两张一对；单出来的那张（最早的）不算。不到两对就回 null，照旧走一对那条
+  const freshPhotoPairsIn = (rows, lookback) => {
+    const tail = (Array.isArray(rows) ? rows : []).filter(m => m && !m.recalled).slice(-(lookback || FRESH_PHOTO_LOOKBACK));
+    const all = tail.filter(m => m.role === "user" && (m.kind === "photo" || m.kind === "selfie") && m.imageRef);
+    // 只算同一批：从最新那张往回，前后两张隔了十分钟以上就停（不把很早以前发的照片也凑成一对）
+    let from = all.length - 1; while (from > 0 && (Number(all[from].ts) || 0) - (Number(all[from - 1].ts) || 0) <= 600000) from--;
+    const got = all.slice(from).slice(-8);
+    const even = got.slice(got.length % 2), pairs = [];
+    for (let i = 0; i < even.length; i += 2) pairs.push([even[i], even[i + 1]]);
+    return pairs.length >= 2 ? pairs : null;
+  };
   const freshPhotoPairIn = (rows, lookback) => {
     const tail = (Array.isArray(rows) ? rows : []).filter(m => m && !m.recalled).slice(-(lookback || FRESH_PHOTO_LOOKBACK));
     const got = [];
