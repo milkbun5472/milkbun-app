@@ -147,6 +147,13 @@
     const [draft, setDraft] = React.useState(null);    // { ui, data, n }
     const [baked, setBaked] = React.useState(false);   // 预览量出来内容写死在界面里
     const [busy, setBusy] = React.useState(false), [err, setErr] = React.useState(""), [delArm, setDelArm] = React.useState(null); const [iconBusy, setIconBusy] = React.useState(null);
+    // 秋秋小窝「查手机」那一格带回来的点子（她 2026-12-15）：只有三格字，界面照这个 TA 现生成
+    const IDEA_KEY = (g.Nest && g.Nest.APPIDEA_KEY) || "nest_appIdea";
+    const [idea, setIdea] = React.useState(() => { try { const d = JSON.parse(localStorage.getItem(IDEA_KEY) || "null"); return d && d.name ? d : null; } catch (e) { return null; } });
+    const useIdea = () => { if (!idea) return; setForm({ name: S(idea.name).slice(0, 12), desc: S(idea.desc), want: S(idea.want) }); setErr(""); try { localStorage.removeItem(IDEA_KEY); } catch (e) {} setIdea(null); };
+    const dropIdea = () => { try { localStorage.removeItem(IDEA_KEY); } catch (e) {} setIdea(null); };
+    // 传到小窝：只带三格字（界面是照他生成的，带过去别人也用不上）
+    const share = x => { g.__nestPending = { kind: "appidea", title: S(x.name), text: S(x.desc), want: S(x.want) }; if (typeof g.__goScreen === "function") g.__goScreen("nest"); else toast && toast("去主屏打开秋秋小窝，选「查手机」那一格传"); };
     const gen = async dir => {
       if (busy || !host || !form || !S(form.name).trim()) return; setBusy(true); setErr("");
       try { const raw = await host.ui(char, uiInstruction(form, who, dir, !!draft));
@@ -193,6 +200,13 @@
           err ? h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(12), color: "#b4463a" } }, err) : null,
           h("button", { "data-wk": "phonecustomgen", onClick: () => gen(""), disabled: busy || !S(form.name).trim(), className: "active:opacity-70 disabled:opacity-40", style: btn({ marginTop: 16, width: "100%", background: t.ink, color: t.bg2, padding: "12px 14px" }) }, busy ? "在生成界面…" : "生成界面"))
         : h("div", null,
+          idea ? h("div", { "data-wk": "phonestoreidea", style: { margin: "4px 0 10px", padding: "12px 14px", borderRadius: 14, border: "1px dashed " + t.line, background: t.bg2 } },
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, "从秋秋小窝带来的点子"),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.ink, marginTop: 4 } }, idea.name),
+            idea.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 2, lineHeight: 1.5 } }, idea.desc) : null,
+            h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },
+              h("button", { onClick: useIdea, className: "active:opacity-70", style: btn({ flex: 1, background: t.ink, color: t.bg2 }) }, "用它新建"),
+              h("button", { onClick: dropIdea, className: "active:opacity-70", style: btn({ border: "1px solid " + t.line, color: t.sub }) }, "不要了"))) : null,
           apps.length ? apps.map(x => h("div", { key: x.id, "data-wk": "phonestorerow", className: "flex items-center", style: { gap: 12, padding: "12px 0", borderBottom: "1px solid " + t.line } },
             h("button", { onClick: () => onOpen(x), className: "flex items-center flex-1 min-w-0 text-left active:opacity-70", style: { gap: 12 } },
               h("div", { style: { width: 46, height: 46, borderRadius: 14, flexShrink: 0, overflow: "hidden", border: "1px solid " + t.line } }, h(IconFace, { app: x, ink: t.ink, bg: t.bg2, size: 46 })),
@@ -205,6 +219,7 @@
                 try { const ic = cleanIcon(await host.ui(char, iconInstruction(x))); if (!ic) throw new Error("这次没画出能用的图标"); const l = patchApp(char.id, x.id, () => ({ icon: ic })); setApps(l); toast && toast("「" + x.name + "」换上新图标了"); }
                 catch (e) { toast && toast(S(e && e.message || e)); } finally { setIconBusy(null); } },
               style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, padding: "6px 4px" } }, iconBusy === x.id ? "在画…" : x.icon ? "换图标" : "画图标"),
+            h("button", { "data-wk": "phonestoreshare", onClick: () => share(x), style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, padding: "6px 4px" } }, "传到小窝"),
             h("button", { onClick: () => { setForm({ id: x.id, name: x.name, desc: x.desc, want: x.want }); setErr(""); }, style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, padding: "6px 4px" } }, "重做界面"),
             h("button", { onClick: () => { if (delArm !== x.id) { setDelArm(x.id); setTimeout(() => setDelArm(d => d === x.id ? null : d), 3000); return; } const l = listFor(char.id).filter(y => y.id !== x.id); saveFor(char.id, l); setApps(l); setDelArm(null); },
               style: { fontFamily: F_BODY, fontSize: fs(12), color: delArm === x.id ? "#b4463a" : t.fog, padding: "6px 4px" } }, delArm === x.id ? "再点删掉" : "删除")))
