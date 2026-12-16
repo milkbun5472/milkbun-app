@@ -15,5 +15,5 @@ const c = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
 assert(/\["重写", \(\) => window\.__rewriteLongFile\(m\)\]/.test(c), "长文件卡底下有重写");
 assert(/\.slice\(-60\)\.map\(m => \(m\.role === "user"/.test(a), "写的时候往回给到 12 万字");
 assert(/不许另编没发生过的经过/.test(e), "不许编没发生的事");
-assert(/先看要求要的是哪一种东西/.test(e) && /不套跟内容不搭的模板格式/.test(e), "按文件种类写，别写成套话");
-assert(/一律写成一整封连贯的话/.test(e), "自己口吻写给她的不分章节列条");
+assert(/不套跟内容不搭的模板格式/.test(e), "按文件种类写，别写成套话");
+assert(/只要是TA以自己的身份对她说话，就写成一整篇连贯的话/.test(e) && !/信、检讨、道歉/.test(e), "不点名分类");
