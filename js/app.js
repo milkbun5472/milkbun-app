@@ -16773,12 +16773,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 长文件单独写（她 2026-12-15「为啥我让他写8000字文件他不写」）：先落一张「写着」的文件，另一次调用写好全文再填进去。
   //   不占聊天那条道，她可以接着聊；写失败就把那张改成失败、说一声，不留半截
   // 写的时候给它看真聊过的东西（她 2026-12-16「模型直接编了一堆不存在的东西」）：原来只给最近 8 条，前因后果全靠它编。
-  //   现在交最近 60 条、标清谁说的，并要它只写这里面真发生过的
+  //   现在往回交到 12 万字、标清谁说的，并要它只写这里面真发生过的
   const longFileHistory = chatKey => {
     const uN = (profile && profile.name) || "她";
     const char = characters.find(c => c.id === (String(chatKey).split("::room::")[0]));
     return (chatsRef.current[chatKey] || []).filter(m => m && !m.recalled && !isOocMsg(m) && contextAllowsMessage(m) && m.content && m.kind !== "file")
-      .slice(-60).map(m => (m.role === "user" ? uN : m.role === "assistant" ? ((char && char.name) || "TA") : "旁白") + (m.ts ? "（" + fmtStampAI(m.ts) + "）" : "") + "：" + String(m.content).slice(0, 400)).join("\n");
+      .slice(-1500).map(m => (m.role === "user" ? uN : m.role === "assistant" ? ((char && char.name) || "TA") : "旁白") + (m.ts ? "（" + fmtStampAI(m.ts) + "）" : "") + "：" + String(m.content).slice(0, 600))
+      // 从最新往回装，装到 12 万字为止（她 2026-12-16「60 条不够，光骂他就骂了三百多条」）：一天吵下来几百条都进得去
+      .reduceRight((acc, line) => { if (acc.n + line.length > 120000) acc.full = true; if (!acc.full) { acc.out.unshift(line); acc.n += line.length; } return acc; }, { out: [], n: 0, full: false }).out.join("\n");
   };
   const runLongFile = (chatKey, charId, fid, spec, kind) => {
     const char = characters.find(c => c.id === charId);

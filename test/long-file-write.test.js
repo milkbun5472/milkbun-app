@@ -13,5 +13,6 @@ console.log("ok");
 assert(/说发就一定要填/.test(a), "只在话里说传过去了不算发");
 const c = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
 assert(/\["重写", \(\) => window\.__rewriteLongFile\(m\)\]/.test(c), "长文件卡底下有重写");
-assert(/\.slice\(-60\)\.map\(m => \(m\.role === "user"/.test(a), "写的时候给最近 60 条真聊过的");
+assert(/\.slice\(-60\)\.map\(m => \(m\.role === "user"/.test(a), "写的时候往回给到 12 万字");
 assert(/不许另编没发生过的经过/.test(e), "不许编没发生的事");
+assert(/不分条列保证和誓言/.test(e), "别写成八股");
