@@ -10,3 +10,4 @@ assert(/oocCtx\.canFile = true/.test(a) && /if \(res\.file\) sendLongFile/.test(
 assert(/const _lf = typeof longFileSpec === "function" \? longFileSpec\(parsed\.file\)/.test(a), "正常聊天也能");
 assert(/没有什么字数硬上限/.test(e) && /没有字数硬上限/.test(a), "提示词说清没有硬上限");
 console.log("ok");
+assert(/说发就一定要填/.test(a), "只在话里说传过去了不算发");
