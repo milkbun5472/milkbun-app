@@ -1319,13 +1319,15 @@
     // 写长人设（她 2026-10-06：「可以写完整长文人设，边写边改」）：一篇几千字的人设 180 秒常常写不完——
     //   走流式（边写边收，连接不会因为久没动静被断）、给 10 分钟
     let sysText = buildSystem(ctx, text, history);
-    let raw = await callAI(active, sysText, msgs, { timeout: 600000, stream: true, signal: signal || undefined });
+    // 被输出上限截断就记下来（她 2026-12-16：秋秋老停在半句）：话尾补一句说清是截断了，不让她以为秋秋在装傻
+    let cutByLimit = false; const onFinish = r => { cutByLimit = r === "length"; };
+    let raw = await callAI(active, sysText, msgs, { timeout: 600000, stream: true, signal: signal || undefined, onFinish });
     let d = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {};
     // 它说要翻攻略（lookup）：把那几条正文递给它，再问一次——只有字面挑偏的时候才多花这一枪
     const M0 = MAN(), want = Array.isArray(d.lookup) ? d.lookup.map(x => String(x || "").replace(/[\[\]]/g, "").trim()).filter(id => M0 && M0.byId(id)).slice(0, 3) : [];
     if (want.length && !(Array.isArray(d.patches) && d.patches.length) && !(signal && signal.aborted)) {
       sysText = buildSystem(ctx, text, history, want);
-      raw = await callAI(active, sysText, msgs, { timeout: 600000, stream: true, signal: signal || undefined });
+      raw = await callAI(active, sysText, msgs, { timeout: 600000, stream: true, signal: signal || undefined, onFinish });
       d = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {};
       d.looked = want;
     }
@@ -1435,6 +1437,7 @@
     const outFile = codeFile || (d.file && typeof d.file === "object" && String(d.file.text || "").trim()
       ? { name: (String(d.file.name || "秋秋给你的文件.txt").replace(/[\\/:*?"<>|\n]/g, "").trim().slice(0, 60) || "秋秋给你的文件.txt"), text: String(d.file.text).slice(0, 400000) } : null);
     let reply = scrubCode(String(d.reply || "").trim());
+    if (cutByLimit && reply) reply += "\n\n〔这句没说完：线路那头到了输出上限，停在了半句（中转站或模型自己限了一次能写多少，思考型模型想得多也会把额度吃掉）。换一条线路再问一次，或者让它说短一点〕";
     // 它说了有卡、一张都没留下：照实告诉她，别让她对着「快点应用」找半天
     // 她扔来一份分条写好的预设 json（她 2026-10-16「扔给秋秋也能拆」）：不靠模型抄——几万字的预设模型抄一遍必走样，
     //   照文风台导入同一个拆法（StylePresets.fromPromptList）原样拆好，直接摆一张文风台预设卡；模型自己出了预设卡就不另加

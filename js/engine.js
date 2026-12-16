@@ -1198,6 +1198,9 @@ async function callAI(p, system, messages, opts) {
     throw e;
   }
 }
+// 这一枪是怎么停的（她 2026-12-16 秋秋回话老停在半句）：原来停止原因只在「整段空」时才报，写到一半被输出上限截断的悄悄就过去了。
+//   调用方要知道就传 opts.onFinish，收到的是统一成 "length"（被上限截断）/"stop"/其它原样
+const _finishSay = (opts, r) => { try { if (opts && typeof opts.onFinish === "function") { const x = String(r || "").toLowerCase(); opts.onFinish(/^(length|max_tokens|max_output_tokens)$/.test(x) ? "length" : x || "stop"); } } catch (e) {} };
 async function callAIOnce(p, system, messages, opts) {
   if (!p) throw new Error("没有可用的文字模型，请到设置检查主模型或已选择的后台模型");
   opts = opts || {};
@@ -1471,6 +1474,7 @@ async function callAIOnce(p, system, messages, opts) {
     _putMeta((d.content || []).filter(b => b && b.type === "thinking").map(b => b.thinking || b.text || "").join("\n"), "anthropic:thinking");
     const t = (d.content || []).filter(b => b.type === "text").map(b => b.text).join("\n").trim();
     if (!t) throw new Error("模型返回为空" + (d.stop_reason ? "（停止原因：" + d.stop_reason + "）" : "（上游没有返回正文）") + "\n" + callDiag(model, _promptChars, maxTokens, _t0));
+    _finishSay(opts, d.stop_reason);
     return assertNotUpstreamError(t, model, callDiag(model, _promptChars, maxTokens, _t0));
   }
   if (fmt === "gemini") {
@@ -1623,6 +1627,7 @@ async function callAIOnce(p, system, messages, opts) {
       throw new Error("模型返回为空" + (reason || blocked ? "（停止原因：" + (reason || blocked) + "）" : "（上游没有返回正文）") + "\n" + callDiag(model, _promptChars, maxTokens, _t0));
     }
     assertNotBlocked(d.candidates && d.candidates[0] && d.candidates[0].finishReason, t, model, callDiag(model, _promptChars, maxTokens, _t0));
+    _finishSay(opts, d.candidates && d.candidates[0] && d.candidates[0].finishReason);
     return assertNotUpstreamError(t, model, callDiag(model, _promptChars, maxTokens, _t0));
   }
   const root = oaRootOf(base);   // 自带版本号的、结尾写了 # 的都不再补 /v1
@@ -1770,6 +1775,7 @@ async function callAIOnce(p, system, messages, opts) {
   const t = (_msg && _msg.content || "").trim();
   if (!t) throw new Error("模型返回为空" + (choice && choice.finish_reason ? "（停止原因：" + choice.finish_reason + "）" : "（上游没有返回正文）") + "\n" + callDiag(model, _promptChars, maxTokens, _t0));
   assertNotBlocked(choice && choice.finish_reason, t, model, callDiag(model, _promptChars, maxTokens, _t0));
+  _finishSay(opts, choice && choice.finish_reason);
   return assertNotUpstreamError(t, model, callDiag(model, _promptChars, maxTokens, _t0));
 }
 function repairJSON(t) {
