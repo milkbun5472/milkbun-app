@@ -1,0 +1,11 @@
+const fs = require("fs"), assert = require("assert");
+const s = fs.readFileSync(__dirname + "/../js/study.js", "utf8");
+const i = s.indexOf("  function ymdOf(ts)"), j = s.indexOf("  async function genExamPlan");
+const DAY_MS = 864e5;
+const ex = new Function("DAY_MS", s.slice(s.indexOf("  function examCountdown(cur, now)"), s.indexOf("  function setExam(curId, exam)")).replace(/async function genExamPlan[\s\S]*?\n  \}\n  function markExamPlanDone[\s\S]*?\n  \}\n/, "") + "; return { examPlanOf, examPlanToday, ymdOf };")(DAY_MS);
+const d = n => ex.ymdOf(Date.now() + n * DAY_MS);
+const cur = { exam: { name: "期末", date: d(10) }, examPlan: { examDate: d(10), days: [{ date: d(-1), todo: ["a"] }, { date: d(0), todo: ["今天做的"] }, { date: d(1), todo: ["b"] }], done: {} } };
+assert.deepStrictEqual(ex.examPlanToday(cur).todo, ["今天做的"]);
+assert.strictEqual(ex.examPlanOf({ exam: { name: "x", date: d(11) }, examPlan: cur.examPlan }), null, "改了考试日期旧计划作废");
+assert(/"data-wk": "studyplanmake"/.test(s) && /你给她排的冲刺计划里，今天是/.test(s));
+console.log("ok");

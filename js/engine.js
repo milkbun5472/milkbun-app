@@ -13263,7 +13263,27 @@ function oocResult(parsed, existing) {
   // 只管接下来几轮的安排（她 2026-10-13）：轮数封顶 10，更长的该是长期准则
   const sn = !refused && parsed.soon && typeof parsed.soon === "object" && String(parsed.soon.text || "").trim()
     ? { text: String(parsed.soon.text).trim().slice(0, 200), turns: Math.max(1, Math.min(10, Math.round(Number(parsed.soon.turns) || 1))) } : null;
-  return { reply: parsed.reply.trim(), directive: (parsed.directive && String(parsed.directive).trim()) || null, refused, replaced, soon: sn };
+  return { reply: parsed.reply.trim(), directive: (parsed.directive && String(parsed.directive).trim()) || null, refused, replaced, soon: sn, file: refused ? null : longFileSpec(parsed.file) };
+}
+// 长文件（她 2026-12-15「为啥我让他写8000字文件他不写」）：一轮聊天回复要同时交台词、动作和一整份文件，
+//   几千上万字塞不进来，模型就推说「单次回复有字数上限」。现在聊天／OOC 只交一份 write（写什么），
+//   全文交给单独一次调用照它写：走写长文那一套等待（LONG_WRITE），只写这一份正文。
+const OOC_FILE_RULE = "\n\n【发文件】她要你写一份长东西（几千上万字的文稿、设定、剧本、整篇改稿）时，JSON 里再加一栏 file:{\"name\":\"文件名（带扩展名）\",\"write\":\"这份文件要写什么：内容、结构、风格、要求，说清楚\",\"chars\":字数}：reply 里只说一两句，全文由另一次专门的调用照 write 写成文件发给她。单次回复没有什么字数硬上限，别跟她说做不到、也别拆成好几轮硬塞进 reply。不写文件就不填这一栏。";
+function longFileSpec(f) {
+  if (!f || typeof f !== "object") return null;
+  const write = String(f.write || "").trim();
+  if (!write || String(f.text || "").trim()) return null;
+  const name = String(f.name || "").trim().replace(/[\\/:*?"<>|]/g, "").slice(0, 60) || "文件.txt";
+  const n = Math.round(Number(f.chars) || 0);
+  return { name: /\.[a-z0-9]{1,5}$/i.test(name) ? name : name + ".txt", write: write.slice(0, 2000), chars: n > 0 ? Math.min(60000, n) : 0 };
+}
+async function writeLongFile(p, spec, opts) {
+  const o = opts || {};
+  const sys = (o.who ? o.who + "\n\n" : "") + "现在只做一件事：写一份文件的全文，文件名「" + spec.name + "」。" + (spec.chars ? "篇幅约 " + spec.chars + " 字，写足，不要缩水、不要中途收尾。" : "篇幅照要求写足。")
+    + "\n只输出文件正文本身：不要开场白、不要解释、不要代码块、不要 JSON。" + (o.context ? "\n\n【你们真聊过的（按时间先后）】\n" + o.context + "\n\n⚠️写到发生过的事，只能用上面真有的：时间、地点、天气、谁说了哪句话、谁做了什么，都照上面来，不许另编没发生过的经过、对白、人物和细节，也不许改掉上面写明的数字。上面没写到的就不写，篇幅靠把真发生的事和此刻的心里话写深写透来撑，不靠编情节。" : "") + "\n\n【怎么写】照要求要的那种东西本来的样子写。要求里列的要点是要写到的内容，不是章节提纲，别照着它排结构；标题、编号、分条只在这份东西本身就是查阅用的资料时才用。只要是TA以自己的身份对她说话，就写成一整篇连贯的话，用TA自己的嗓子：上面TA发过的消息就是TA平时怎么说话，用词、句子长短、脾气照那个来，像TA本人坐下来写的，不是代笔的范文。别写成套话：不套跟内容不搭的模板格式，不为凑字数排比、堆形容词和成串比喻、喊口号、总结升华；写具体的东西，说人话。这些写法要求是给你看的，别在文里提到它们。";
+  const clean = r => String(r || "").replace(/^```[a-z]*\n?|\n?```\s*$/gi, "");
+  let text = clean(await callAI(p, sys, [{ role: "user", content: "要求：\n" + spec.write }], { ...LONG_WRITE, logFrom: o.logFrom || "写长文件" })).trim();
+  return text.trim();
 }
 // OOC 的前几个来回（群友 2026-11-02 许愿：「同一轮我前面刚指导完，后面让它改完那段发我，它就不知道之前聊的是哪段了」）：
 //   原来线下、群的 OOC 一句旧的都不带，线上那处只带 8 句、每句截 300 字——它改好的那一大段正好被截掉。
@@ -13291,7 +13311,7 @@ function oocWrap(question) {
 // OOC：跳出角色，直接和模型对话（调整/问状态/问剧情）
 async function oocAsk(p, ctx, question) {
   const existing = (ctx.directives || []).map(d => (typeof d === "string" ? d : d && d.text) || "").filter(s => s.trim());
-  const system = "你现在跳出角色扮演，作为幕后的 AI 助手，用简体中文直接回答用户（OOC，越过角色本身）。你了解当前角色的人设、关系、此刻心情与剧情背景。\n\n用户这句 OOC 通常是两类之一：\n(A) 问角色此刻为什么这样 / 状态动机心理 / 剧情走向——就基于【角色人设 + 上文给你的此刻心情、好感度、近期对话】冷静分析讲给 Ta 听，别扮演。\n(B) 要求你调整角色接下来的说话或行为方式（想立一条长期规矩，如「以后对我别这么客气」「多主动关心我」）——你要判断这条要求和角色核心人设是否冲突：\n   · 合理（人设范围内做得到）：在 reply 里简短确认会照做，并把这条要求凝练成【一句、祈使句、对角色说的长期准则】填进 directive（例：『对用户更随意亲近，少用敬语』）。**只要你在 reply 里表示会照做，就【必须】同时把它填进 directive、绝不许留 null——reply 答应了却 directive 留空，这条准则就没被记下、角色下一轮又忘、等于骗用户，严禁。**\n   · 会严重崩人设、把角色变成另一个人：refused 填 true，directive 填 null，在 reply 里解释为什么这条你没法照做、它会怎样破坏这个角色，并可提议一个不崩人设的折中。\n(C) 不是长期规矩，而是【只管接下来几轮】的安排（让角色下一轮去做某件事、这几轮先别提某件事、接下来怎么接某段剧情）——这种别填 directive，改填 soon：text 写成一句对角色说的祈使句，turns 是管几轮（用户说「下一轮」就是 1；没说清就按这件事大概要几轮做完来估；用户说了数字就照它；最多 10，更长的就是长期规矩、走 B）。同样要先判断会不会崩人设，崩的话照 B 的办法拒绝。reply 里答应了就必须填上，别让角色下一轮又不知道。\n若只是 A 类提问，directive 和 soon 一律 null、refused 一律 false。" + (existing.length ? "\n\n【当前已生效的用户准则】\n" + existing.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" + OOC_REPLACE_RULE + "" : "") + "\n\n" + buildBundle(ctx, { ooc: true }) + "\n\n【输出】只输出一个 JSON，不要代码块：\n{\"reply\":\"给用户看的话（简洁直接）\",\"directive\":\"要新增/更新的一句长期准则，或 null\",\"replaces\":[被替换或取消的旧准则序号],\"soon\":{\"text\":\"只管接下来几轮的那句安排\",\"turns\":1}或 null,\"refused\":false}";
+  const system = "你现在跳出角色扮演，作为幕后的 AI 助手，用简体中文直接回答用户（OOC，越过角色本身）。你了解当前角色的人设、关系、此刻心情与剧情背景。\n\n用户这句 OOC 通常是两类之一：\n(A) 问角色此刻为什么这样 / 状态动机心理 / 剧情走向——就基于【角色人设 + 上文给你的此刻心情、好感度、近期对话】冷静分析讲给 Ta 听，别扮演。\n(B) 要求你调整角色接下来的说话或行为方式（想立一条长期规矩，如「以后对我别这么客气」「多主动关心我」）——你要判断这条要求和角色核心人设是否冲突：\n   · 合理（人设范围内做得到）：在 reply 里简短确认会照做，并把这条要求凝练成【一句、祈使句、对角色说的长期准则】填进 directive（例：『对用户更随意亲近，少用敬语』）。**只要你在 reply 里表示会照做，就【必须】同时把它填进 directive、绝不许留 null——reply 答应了却 directive 留空，这条准则就没被记下、角色下一轮又忘、等于骗用户，严禁。**\n   · 会严重崩人设、把角色变成另一个人：refused 填 true，directive 填 null，在 reply 里解释为什么这条你没法照做、它会怎样破坏这个角色，并可提议一个不崩人设的折中。\n(C) 不是长期规矩，而是【只管接下来几轮】的安排（让角色下一轮去做某件事、这几轮先别提某件事、接下来怎么接某段剧情）——这种别填 directive，改填 soon：text 写成一句对角色说的祈使句，turns 是管几轮（用户说「下一轮」就是 1；没说清就按这件事大概要几轮做完来估；用户说了数字就照它；最多 10，更长的就是长期规矩、走 B）。同样要先判断会不会崩人设，崩的话照 B 的办法拒绝。reply 里答应了就必须填上，别让角色下一轮又不知道。\n若只是 A 类提问，directive 和 soon 一律 null、refused 一律 false。" + (existing.length ? "\n\n【当前已生效的用户准则】\n" + existing.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" + OOC_REPLACE_RULE + "" : "") + "\n\n" + buildBundle(ctx, { ooc: true }) + "\n\n【输出】只输出一个 JSON，不要代码块：\n{\"reply\":\"给用户看的话（简洁直接）\",\"directive\":\"要新增/更新的一句长期准则，或 null\",\"replaces\":[被替换或取消的旧准则序号],\"soon\":{\"text\":\"只管接下来几轮的那句安排\",\"turns\":1}或 null,\"refused\":false}" + (ctx.canFile ? OOC_FILE_RULE : "");
   // 放宽 token：gemini 等思考型模型思考也吃额度，900 太紧会把 reply(尤其A类分析)截在半句、或塞不完 JSON（输出免费）
   const raw = await callAI(p, system, [...oocTurns(ctx.oocMsgs, question), { role: "user", content: oocWrap(question) }], { logFrom: "场外问一句" });
   const parsed = extractJSONKey(raw, "reply");

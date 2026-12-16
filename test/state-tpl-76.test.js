@@ -153,5 +153,31 @@ test("整张接管：<!--整张--> 才接管；卡里写了 card.xxx 的那样 a
 
 test("别人说话的那一格，腔调不许漏进他回她的话；整张接管时聊天皮肤盖不回外框", () => {
   assert.match(comp, /格子里要是有一格写的是别人（别的人、别的软件）说的话，那个腔调只留在那一格/);
-  assert.match(comp, /bare \? h\("style", null, 'html body \[data-wk="' \+ \(wk \|\| "card"\) \+ '"\]\[data-bare="1"\]\{background:transparent!important/);
+  // 聊天皮肤的 CSS 带好几层范围，样式表压不过：外框用行内 + important；伪元素靠叠属性压
+  assert.match(comp, /ref: bare \? \(el => \{ if \(el\) BARE_CARD_STYLE\.forEach\(kv => el\.style\.setProperty\(kv\[0\], kv\[1\], "important"\)\); \}\)/);
+  assert.match(comp, /\["position", "relative"\], \["top", "auto"\], \["bottom", "auto"\]/);
+  assert.match(comp, /'\[data-bare="1"\]'\.repeat\(6\)/);
+});
+
+test("守卫只拿掉「定性记账」那一族：别人在说话的那格（建议怎么回）留着", () => {
+  const G = require("../js/thought-voice-guard.js");
+  global.window = { ThoughtVoiceGuard: G };
+  try {
+    const f = new Function("loadJSON", helpers + "; return pickStateExtra;")(() => null);
+    const advice = "她这样说可能是想让你多关心她。建议你先回应她的情绪，再问问她今天怎么了。";
+    const out = f({ fields: [{ name: "AI答" }] }, { AI答: advice });
+    assert.equal(out.AI答, advice);
+  } finally { delete global.window; }
+});
+
+test("心声卡能清空：先问一句，HTML 和栏一起清", () => {
+  const ed = slice(comp, "function StateTplEditor(", "function dateTapTs(");
+  assert.match(ed, /"data-wk": "statetplclear", onClick: \(\) => requestAppConfirm\("清空这张心声卡？"/);
+  assert.match(ed, /\(\) => onChange\(\{ html: "", fields: \[\] \}\), "清空"\)/);
+});
+
+test("整张接管的卡比屏幕高时，框只开到一截、里面自己滑", () => {
+  assert.match(comp, /scrolling: maxH && hgt > maxH \? "yes" : "no"/);
+  assert.match(comp, /height: \(maxH \? Math\.min\(hgt, maxH\) : hgt\) \+ "px"/);
+  assert.match(comp, /onAct, maxH: onAct && typeof window !== "undefined" \? Math\.round\(\(window\.innerHeight \|\| 700\) \* 0\.74\) : 0/);
 });

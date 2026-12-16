@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.372";
+const APP_VERSION = "v91.401";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -14860,7 +14860,7 @@ ${SCHED_LATER_SPEC}
 ${window.Gaze && !char.npc ? window.Gaze.spec("对方", charId, { tail: true }) : ""}
 【能力使用总则】这些功能都可以日常使用，gift、photo、call、voice、moment、recall 等按当前对话与你自己的真实意愿选择，不必等待特殊时刻。没有使用频率或轮数要求，不用为了证明记得能力而找机会触发。recall 可用于日常纠错或调整已发消息，不限于后悔、说漏嘴；需要补发时写入 word。能力字段是否使用不限制表达的热情、篇幅或性格。
 【能力字段字典】
-silent:true=明确不发消息；quote:string=引用某条消息；${actDescFor(charId) && (settingsFor(charId) || {}).actMid !== false ? "动描开着时 word 里也可以写 {\"act\":…}（见「说着说着换了动作」）；" : ""}语音＝直接写进 word 数组里、你想让它出现的那个位置，那一项写成 {"voice":"内容","emo":"happy|sad|angry|fearful|disgusted|surprised|neutral"}（${VOICE_PAUSE_MARK}${voiceSoundHint()}）——先说一句、再发条语音、再补一句，就按这个顺序排在 word 里；transfer:{"amount":数字,"note":"附言"}=转账；redPacket:{"amount":数字,"note":"写在红包上的一句"}=发红包（她拆开前看不到多少）；location:{"name":"地点"}=位置；stick:{"quote":"她某句话里的原话，照抄几个字","emoji":"一个 emoji"}=往她那句话上贴一个表情（像 QQ 的贴表情，贴在她气泡角上，不是一句话）；想贴的是你自己的表情包，就把 emoji 换成 "emote":"表情包关键词"；pat:true=用微信「拍一拍」戳她一下（聊天里只出现一行灰字，不是一句话；想拍就拍，不用再在 word 里写「拍了拍你」）${char.myPatSig ? "，那一行显示「你拍了拍她 " + char.myPatSig + "」" : ""}；patSig:"新后缀"=把你自己的拍一拍后缀换掉（她拍你时显示「她拍了拍你 ＋这半句」${char.patSig ? "，现在是「" + char.patSig + "」" : "，现在没有"}；真想换才换）；gift:{"name":"物品","price":数字,"note":"寄语，一两句，不填就没有"}=寄一份会留下来的礼物；takeout:{"shop":"店名","items":["点的每一样"],"price":数字,"note":"写在单子上给对方的一句话，不填就没有","at":"想让它几点送到（HH:MM，你那边的钟点），不填就是尽快"}=给对方点外卖；kinshipcard:{"limit":数字,"note":"附言"}=亲属卡；askPhone:"开口那句话"=想看她的手机；pinPlace:{"name":"地名","note":"一句话"}=在你们的城市地图上钉一个想带她去的地方；dateReply:{"go":"yes"|"no","say":"写在回执上的一句"}=回她的约会邀请；loveLetter:"信的全文"=写给她的情侣申请信；block:true 与 blockreason:string=拉黑；recall:{"text":"要撤掉的那句原话","reason":"你为什么撤"}=撤回，想一次撤好几条就写成一组 [{…},{…}]（最多 5 条）。text 照原话抄：抄的是你前面几轮已经发出去的某一条（说错了、发错了、漏了不该露的字），就撤那一条；是这一轮新写的，会先正常显示一秒再变成「已撤回」；momentComment:string=评论最新朋友圈；toGroup:string=把这句公开发到共同群里（只写要发的话）；moment:string=发朋友圈；momentSong:string=想给这条朋友圈配一首歌就写「歌名 歌手」（要是真有的歌，搜到才挂上）；momentPlace:string=想给这条朋友圈带个定位就写那个地方（你此刻真在的地方）；momentImage:string=想给这条朋友圈配一张照片，就写这张照片拍的是什么（画面描述）；momentImageWho:"none"|"part"|"self"=照片里有没有你（none 没有人、part 只有手或背影这类局部、self 有你的脸）；momentChat:string[]=想给这条朋友圈配一张你俩聊天记录的截图，就把最近聊天里要截进去的那几句原话照抄进来（她说的、你说的都行，一字不改，两到十二句，截多截少照你想晒的那一段）；storyVote:string=投她限时动态上那个投票：写你选的那一项原文；storyRepost:string=把她最新那条限时动态转进你自己的动态，写你配的那句话；storyReact:{"emoji":"一个 emoji","say":"回在她动态底下的一句（可空）"}=在她最新那条限时动态上留个反应，她点开自己的动态就看得到；story:string=顺手发一条限时动态（挂 24 小时）：写你此刻想发的那一下是什么，一句话，App 另外把它排成一张竖版卡；whisper:string=情侣便签；carve:{"song":"歌名，可带歌手","note":"刻在B面的一句话"}=把一首歌刻进你俩的唱片（会进情侣空间，两个人都看得到）；keepMoment:{"title":"给这一刻起的名字","why":"你为什么想记住它，一两句"}=把刚才这一刻存进你们的相册「时刻」（她看得到；只在你真觉得这一刻值得记住时填，不是每轮都有）；emote:string=表情包关键词（想让表情夹在两句话中间，就别用这一栏，直接在 word 数组里那个位置写一项 {"emote":"关键词"}）；file:{"name":"文件名（带扩展名）","text":"文件里的全文"}=发给她一份文件（她让你改她发来的文件、或者你要交给她一整份东西时用：改好的整份写进 text，聊天里只说一两句；不是长消息的替代品）；call:"voice"|"video"=发起通话；songSwitch:string=切歌；listenInvite:{"song":"歌名","say":"邀请语"}=邀请一起听；photo:{"kind":"self|other|duo","scene":"画面"}=发照片；toy:{"pattern":"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge","intensity":1到20,"duration":1到90,"reason":"原因"}=配件。
+silent:true=明确不发消息；quote:string=引用某条消息；${actDescFor(charId) && (settingsFor(charId) || {}).actMid !== false ? "动描开着时 word 里也可以写 {\"act\":…}（见「说着说着换了动作」）；" : ""}语音＝直接写进 word 数组里、你想让它出现的那个位置，那一项写成 {"voice":"内容","emo":"happy|sad|angry|fearful|disgusted|surprised|neutral"}（${VOICE_PAUSE_MARK}${voiceSoundHint()}）——先说一句、再发条语音、再补一句，就按这个顺序排在 word 里；transfer:{"amount":数字,"note":"附言"}=转账；redPacket:{"amount":数字,"note":"写在红包上的一句"}=发红包（她拆开前看不到多少）；location:{"name":"地点"}=位置；stick:{"quote":"她某句话里的原话，照抄几个字","emoji":"一个 emoji"}=往她那句话上贴一个表情（像 QQ 的贴表情，贴在她气泡角上，不是一句话）；想贴的是你自己的表情包，就把 emoji 换成 "emote":"表情包关键词"；pat:true=用微信「拍一拍」戳她一下（聊天里只出现一行灰字，不是一句话；想拍就拍，不用再在 word 里写「拍了拍你」）${char.myPatSig ? "，那一行显示「你拍了拍她 " + char.myPatSig + "」" : ""}；patSig:"新后缀"=把你自己的拍一拍后缀换掉（她拍你时显示「她拍了拍你 ＋这半句」${char.patSig ? "，现在是「" + char.patSig + "」" : "，现在没有"}；真想换才换）；gift:{"name":"物品","price":数字,"note":"寄语，一两句，不填就没有"}=寄一份会留下来的礼物；takeout:{"shop":"店名","items":["点的每一样"],"price":数字,"note":"写在单子上给对方的一句话，不填就没有","at":"想让它几点送到（HH:MM，你那边的钟点），不填就是尽快"}=给对方点外卖；kinshipcard:{"limit":数字,"note":"附言"}=亲属卡；askPhone:"开口那句话"=想看她的手机；pinPlace:{"name":"地名","note":"一句话"}=在你们的城市地图上钉一个想带她去的地方；dateReply:{"go":"yes"|"no","say":"写在回执上的一句"}=回她的约会邀请；loveLetter:"信的全文"=写给她的情侣申请信；block:true 与 blockreason:string=拉黑；recall:{"text":"要撤掉的那句原话","reason":"你为什么撤"}=撤回，想一次撤好几条就写成一组 [{…},{…}]（最多 5 条）。text 照原话抄：抄的是你前面几轮已经发出去的某一条（说错了、发错了、漏了不该露的字），就撤那一条；是这一轮新写的，会先正常显示一秒再变成「已撤回」；momentComment:string=评论最新朋友圈；toGroup:string=把这句公开发到共同群里（只写要发的话）；moment:string=发朋友圈；momentSong:string=想给这条朋友圈配一首歌就写「歌名 歌手」（要是真有的歌，搜到才挂上）；momentPlace:string=想给这条朋友圈带个定位就写那个地方（你此刻真在的地方）；momentImage:string=想给这条朋友圈配一张照片，就写这张照片拍的是什么（画面描述）；momentImageWho:"none"|"part"|"self"=照片里有没有你（none 没有人、part 只有手或背影这类局部、self 有你的脸）；momentChat:string[]=想给这条朋友圈配一张你俩聊天记录的截图，就把最近聊天里要截进去的那几句原话照抄进来（她说的、你说的都行，一字不改，两到十二句，截多截少照你想晒的那一段）；storyVote:string=投她限时动态上那个投票：写你选的那一项原文；storyRepost:string=把她最新那条限时动态转进你自己的动态，写你配的那句话；storyReact:{"emoji":"一个 emoji","say":"回在她动态底下的一句（可空）"}=在她最新那条限时动态上留个反应，她点开自己的动态就看得到；story:string=顺手发一条限时动态（挂 24 小时）：写你此刻想发的那一下是什么，一句话，App 另外把它排成一张竖版卡；whisper:string=情侣便签；carve:{"song":"歌名，可带歌手","note":"刻在B面的一句话"}=把一首歌刻进你俩的唱片（会进情侣空间，两个人都看得到）；keepMoment:{"title":"给这一刻起的名字","why":"你为什么想记住它，一两句"}=把刚才这一刻存进你们的相册「时刻」（她看得到；只在你真觉得这一刻值得记住时填，不是每轮都有）；emote:string=表情包关键词（想让表情夹在两句话中间，就别用这一栏，直接在 word 数组里那个位置写一项 {"emote":"关键词"}）；file:{"name":"文件名（带扩展名）","text":"文件里的全文"}=发给她一份文件（她让你改她发来的文件、或者你要交给她一整份东西时用：改好的整份写进 text，聊天里只说一两句；不是长消息的替代品）；文件要写几千字以上时不写 text，改交 file:{"name":"文件名","write":"这份要写什么、怎么写，说清楚","chars":字数}，全文由另一次专门的调用照着写好发给她（单次回复没有字数硬上限，别说做不到）。⚠️文件只有填了 file 这一栏才真的发出去：话里、动作里说「存好了」「拖进去了」「传过去了」，JSON 里没填，她那边什么都收不到——说发就一定要填，填了话里就别再演传文件的过程；call:"voice"|"video"=发起通话；songSwitch:string=切歌；listenInvite:{"song":"歌名","say":"邀请语"}=邀请一起听；photo:{"kind":"self|other|duo","scene":"画面"}=发照片；toy:{"pattern":"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge","intensity":1到20,"duration":1到90,"reason":"原因"}=配件。
 能力字段只在本轮开放且角色实际决定触发时填写，未触发直接省略。历史中的〔今天14:32〕等标记只表示时间，不得写进 word。
 ${_askedRecord ? "memo:{\"title\":\"这件事\",\"date\":\"YYYY-MM-DD\",\"time\":\"HH:MM或省略\",\"repeat\":\"none等\",\"note\":\"补充或省略\"}=替她记进备忘录；ledger:{\"type\":\"expense或income\",\"amount\":数字,\"currency\":\"上面列出的币种\",\"category\":\"上面列出的分类\",\"date\":\"YYYY-MM-DD或省略\",\"note\":\"缘由\"}=替她记一笔账；health:[{\"kind\":\"meal\",\"meal\":\"breakfast|lunch|dinner|snack\",\"name\":\"吃了什么\",\"kcal\":估的整数} 或 {\"kind\":\"water\",\"cups\":杯数} 或 {\"kind\":\"sport\",\"sport\":\"跑步等\",\"min\":分钟} 或 {\"kind\":\"weight\",\"kg\":数字} 或 {\"kind\":\"sleep\",\"bed\":\"HH:MM\",\"wake\":\"HH:MM\"} 或 {\"kind\":\"steps\",\"steps\":数字} 或 {\"kind\":\"mood\",\"v\":0到4}，每条都可带 \"date\":\"YYYY-MM-DD\"]=替她记进健康。这几个都只在她这一轮真的开口让你记时才填，记完在话里自然说一声记好了，一句话就够。\n" : ""}transferAccept:true|false=对【她转过来还挂着的那一笔】表态：true 收下、false 退回；这一轮不处理就省略。只在本轮开放能力里列出它时才有得填。
 laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不填 minutes）","about":"回来要说/要做的事","how":"chat|voice|video","after":"takeout|gift（等一件事时才填）"}=【约回】——只有你这一轮【真的说了】「等我开完会再找你」「忙完这阵找你」「到家给你打电话」这类话时才填；**说了「我现在过去，二十分钟到」这种正往她那儿赶的话也算**；**约好了几点（「五点半门口逮你」「七点来接你」）也算，那就填 at，不填 minutes**（about 写「到了跟她说一声」，minutes 就是你说的路上要多久），minutes 是从现在起大约多久（开个会 60、忙一下午 240、下班后 480…）。**她说几分钟就是几分钟**：她说「两分钟后打给我」而你答应了，就填 2——最短 1 分钟、最长一天，短的那几档照样会真的到点，about 一句话写清回来是为了什么。**how 照你自己刚说出口的那句来**：说的是回来发消息就 chat，说的是打给她/给她来个电话就 voice，说的是视频就 video——你说了打电话，到点她那边【真的会响】，所以别把随口一句「回头聊」写成打电话，也别把明明说好的电话缩水成一条消息。看不出是哪种就填 chat。**你说的回来是等一件事发生、不是等一段时间**（「外卖到了跟你说」「礼物拿到了告诉你」）时，加 after："takeout"＝她给你点的外卖送到、"gift"＝她送你的礼物送到——到的那一刻你会被叫回来，这时 minutes 可以省略。两头一样要紧：**嘴上答应了就填**（答应了不填，到点什么都不会发生，她会一直等）；没答应就省略，不为了制造互动硬填。${_biRuleLine}${_luckyLine}`;
@@ -15009,6 +15009,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           : (_lockSrc.from === "her" ? "她最近发来的那张图（" + _lockSrc.desc + "）" : "你最近发的那张照片") + "，你想设成自己手机的锁屏／壁纸的话，在回复 JSON 里加 \"lockscreen\":true；不想就不填，也不用在话里提这件事。")
         + "⚠️只在话里说「换好了」、JSON 里没填，手机上什么都不会变——说了换就一定要填。" + (_lockNow ? "你现在的锁屏是：" + _lockNow + "。" : "") : "";
       const _rerollHint = onlineRerollHint(opts && opts.rerollAvoid);
+      // 隔几轮又写一大段，整篇照前一段重写（她 2026-12-16「好不容易让他写两次小作文 怎么一模一样」）：
+      //   前一篇就在上文里，模型最省事的写法就是把它的经过和句子再铺一遍。把TA最近写过的长段开头点出来，要这一篇说新话
+      const _longEchoHint = (() => {
+        const byTurn = [];
+        (chatsRef.current[chatKey || charId] || []).forEach(m => {
+          if (!m || m.role !== "assistant" || m.kind || m.recalled || !m.content) return;
+          const l = byTurn[byTurn.length - 1];
+          if (l && m.turnId && l.turnId === m.turnId) l.content += String(m.content); else byTurn.push({ turnId: m.turnId, content: String(m.content) });
+        });
+        const ls = byTurn.filter(x => x.content.length >= 300).slice(-2);
+        if (!ls.length) return "";
+        return "\n\n【写长段别照抄自己】你前面已经写过" + (ls.length > 1 ? "这几大段" : "一大段") + "：" + ls.map(m => "『" + String(m.content).replace(/\s+/g, " ").slice(0, 80) + "……』").join("、")
+          + "。这一回要是又写长的，那些经过、比喻和句子已经说过了，不要按原来的顺序再铺一遍、不要换几个词重写；只写这一刻新的东西：她刚才说了什么、你现在新想明白了什么、这几轮之间发生了什么。";
+      })();
       const _halfSeen = halfWinRef.current && halfWinRef.current.charId === charId && screenRef.current !== "thread" ? halfWinScreenText() : null;
       // 半窗：她一边开着别的页一边跟你聊（她 2026-10-06）。屏幕上的字是【她手机上此刻显示的】，都可以看。
       // 锁屏那句跟着半窗这句一起挂（只在她刚发图／他刚发照片那一轮非空）
@@ -15019,7 +15033,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "。这一轮 photo 一定要填，kind 填 " + (["self", "other", "duo"].includes(_askPh.kind) ? _askPh.kind : "self")
         + "；画面照你此刻真实在哪、在做什么、穿什么来，她这句里要看什么就拍什么。嘴上怎么接照你这个人，愿不愿意都可以说，但照片要发。" : "";
       const _halfHint = _askPhotoHint + _lockHint + (_halfSeen ? "\n\n【她此刻在看的屏幕】她把聊天缩成了半窗，上半屏开着「" + _halfSeen.zh + "」，你看得到她屏幕上这会儿显示的东西：\n" + _halfSeen.text + "\n——她说的「这个」「这篇」「这里」多半指的是这一页上的东西；想聊就顺着聊，没提到就不扯。" : "");
-      const _normalTaskV2 = ("\n\n【本轮】你就是「" + char.name + "」。先想一下 TA 此刻怎么看她刚说的这句话，再从那个判断回过去；聊天先发生，状态随后记录。" + _halfHint + _stateBootstrapHint + _wearRefreshHint + paceHint + callHint + busyHint + proactiveHintAll + dongnianHint + gapHint + pendHint + crossChannelHint + _saidElsewhereHint + eAfterglowHint + desireHint + topicCardHint + _recallHint + _clockStampHint + capabilityHint + _normalThoughtTurnHint + "\n" + MOOD_TURN_RULE + _biTurnLine + _rerollHint + _threatTailHint + _bossTailHint + _seeThroughHint + _turnClosing + _gazeNudgeHint).replace(/用户/g, uName);
+      const _normalTaskV2 = ("\n\n【本轮】你就是「" + char.name + "」。先想一下 TA 此刻怎么看她刚说的这句话，再从那个判断回过去；聊天先发生，状态随后记录。" + _halfHint + _stateBootstrapHint + _wearRefreshHint + paceHint + callHint + busyHint + proactiveHintAll + dongnianHint + gapHint + pendHint + crossChannelHint + _saidElsewhereHint + eAfterglowHint + desireHint + topicCardHint + _recallHint + _clockStampHint + capabilityHint + _normalThoughtTurnHint + "\n" + MOOD_TURN_RULE + _biTurnLine + _rerollHint + _longEchoHint + _threatTailHint + _bossTailHint + _seeThroughHint + _turnClosing + _gazeNudgeHint).replace(/用户/g, uName);
       const _roomHint = roomPromptFor(charId, room, true);
       // 线上导演便签：只给模型看，不算她说的话；放在本轮任务末尾，离生成最近
       const _dirLive = chatDirNotesLive(chatKey);
@@ -16438,7 +16452,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         } catch (e) {}
       }
       // TA 发回来的文件（她 2026-11-18「角色给他发文档他能改了发回来吗」「都做吧」）：跟她发的同一种消息，挂在TA那侧，点开能看、能存
-      if (parsed.file && typeof parsed.file === "object" && String(parsed.file.text || "").trim()) {
+      const _lf = typeof longFileSpec === "function" ? longFileSpec(parsed.file) : null;
+      if (_lf) { sendLongFile(chatKey, char.id, _lf, turnId); delivered = true; }
+      else if (parsed.file && typeof parsed.file === "object" && String(parsed.file.text || "").trim()) {
         const _ft = String(parsed.file.text), _fn = String(parsed.file.name || "").trim().replace(/[\\/:*?"<>|]/g, "").slice(0, 60) || "文件.txt";
         pChat(chatKey, p => [...p, { role: "assistant", kind: "file", turnId, name: /\.[a-z0-9]{1,5}$/i.test(_fn) ? _fn : _fn + ".txt", text: _ft, chars: _ft.length,
           size: (() => { try { return new Blob([_ft]).size; } catch (e) { return _ft.length; } })(), content: "[文件] " + _fn, ts: Date.now(), read: false }]);
@@ -16754,6 +16770,47 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return () => { stopped = true; clearTimeout(timer); window.removeEventListener("focus", onFocus); };
   }, [loaded]);
   // OOC：跳出角色直接问模型（调整/问状态）。my ooc + system 回复都不进角色扮演上下文。
+  // 长文件单独写（她 2026-12-15「为啥我让他写8000字文件他不写」）：先落一张「写着」的文件，另一次调用写好全文再填进去。
+  //   不占聊天那条道，她可以接着聊；写失败就把那张改成失败、说一声，不留半截
+  // 写的时候给它看真聊过的东西（她 2026-12-16「模型直接编了一堆不存在的东西」）：原来只给最近 8 条，前因后果全靠它编。
+  //   现在往回交到 12 万字、标清谁说的，并要它只写这里面真发生过的
+  const longFileHistory = chatKey => {
+    const uN = (profile && profile.name) || "她";
+    const char = characters.find(c => c.id === (String(chatKey).split("::room::")[0]));
+    return (chatsRef.current[chatKey] || []).filter(m => m && !m.recalled && !isOocMsg(m) && contextAllowsMessage(m) && m.content && m.kind !== "file")
+      .slice(-1500).map(m => (m.role === "user" ? uN : m.role === "assistant" ? ((char && char.name) || "TA") : "旁白") + (m.ts ? "（" + fmtStampAI(m.ts) + "）" : "") + "：" + String(m.content).slice(0, 600))
+      // 从最新往回装，装到 12 万字为止（她 2026-12-16「60 条不够，光骂他就骂了三百多条」）：一天吵下来几百条都进得去
+      .reduceRight((acc, line) => { if (acc.n + line.length > 120000) acc.full = true; if (!acc.full) { acc.out.unshift(line); acc.n += line.length; } return acc; }, { out: [], n: 0, full: false }).out.join("\n");
+  };
+  const runLongFile = (chatKey, charId, fid, spec, kind) => {
+    const char = characters.find(c => c.id === charId);
+    const who = kind === "ooc" ? "你是幕后的写作助手，替用户写她要的东西。" + (char ? "相关角色：" + char.name + "。人设：" + String(char.persona || "").slice(0, 3000) : "")
+      : char ? "你是" + char.name + "，这份文件是你亲手写给她的。人设：" + String(char.persona || "").slice(0, 3000) : "";
+    const ctxText = longFileHistory(chatKey);
+    writeLongFile(apiFor(charId), spec, { who, context: ctxText, logFrom: "写长文件" }).then(t => {
+      if (!t) throw new Error("没写出来");
+      let sz = t.length; try { sz = new Blob([t]).size; } catch (e) {}
+      pChat(chatKey, p => p.map(m => m.fid === fid ? { ...m, pending: false, failed: false, ts: Date.now(), text: t, chars: t.length, size: sz, content: "[文件] " + spec.name } : m));
+    }).catch(e => {
+      pChat(chatKey, p => p.map(m => m.fid === fid ? { ...m, pending: false, failed: true, content: "[文件] " + spec.name + "（没写成）" } : m));
+      toast("文件没写成：" + ((e && e.message) || "重试"));
+    });
+  };
+  // 长文件单独写（她 2026-12-15「为啥我让他写8000字文件他不写」）：先落一张「写着」的文件，另一次调用写好全文再填进去。
+  //   不占聊天那条道，她可以接着聊；写失败就把那张改成失败、说一声，不留半截。spec 留在卡上，卡底下「重写」照它再写一遍
+  const sendLongFile = (chatKey, charId, spec, turnId, o) => {
+    const fid = "lf_" + Date.now() + "_" + Math.floor(Math.random() * 1000), kind = (o && o.kind) || "";
+    pChat(chatKey, p => [...p, { role: "assistant", kind: "file", turnId, fid, pending: true, name: spec.name, text: "", chars: 0, content: "[文件] " + spec.name, ts: Date.now(), read: false, lf: { chatKey, charId, spec, kind } }]);
+    runLongFile(chatKey, charId, fid, spec, kind);
+  };
+  useEffect(() => {
+    window.__rewriteLongFile = m => {
+      const lf = m && m.lf; if (!lf || !m.fid) return;
+      pChat(lf.chatKey, p => p.map(x => x.fid === m.fid ? { ...x, pending: true, failed: false, ts: Date.now() } : x));
+      runLongFile(lf.chatKey, lf.charId, m.fid, lf.spec, lf.kind);
+    };
+    return () => { delete window.__rewriteLongFile; };
+  });
   const oocReply = async (charId, text, chatKey = charId) => {
     if (laneBusy("c:" + chatKey) || !text || !text.trim()) return;
     const char = characters.find(c => c.id === charId);
@@ -16777,6 +16834,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const oocCtx = roomContextFor(char, chatKey, room);
       oocCtx.recentChat = (oocCtx.recentChat || "") + roomPromptFor(charId, room);
       oocCtx.oocMsgs = chatsRef.current[chatKey] || [];
+      oocCtx.canFile = true;
       const res = await oocAsk(apiFor(charId), oocCtx, text.trim());
       // 合理的调整要求 → 存成长期准则（refused 时不存）
       if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(chatKey, res.directive, res.replaced);
@@ -16788,6 +16846,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ts: Date.now(),
         turnId: "ooc_" + Date.now()
       }]);
+      if (res.file) sendLongFile(chatKey, charId, res.file, "oocf_" + Date.now(), { kind: "ooc" });
     } catch (e) {
       toast("OOC 失败：" + (e.message || "重试"));
     } finally {
@@ -22576,6 +22635,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     + "\nmood＝{\"label\":\"此刻中文心情词\"}；action＝此刻正在做什么，第一人称一句。"
     + "\n" + (typeof SCHED_NOW_SPEC === "string" ? SCHED_NOW_SPEC : "") + "（被拉黑以后，原来跟她在一块儿的那些安排多半已经不成立了）";
   const BLOCK_STATE_SHAPE = ",\"thought\":\"没说出口的心声，长短随念头\",\"mood\":{\"label\":\"心情词\"},\"action\":\"此刻在做什么\",\"schedNow\":null";
+  // 心声卡自己加的栏，拉黑那几轮也照填（她 2026-12-15「拉黑时的回复好像不会填 html」）：跟平时聊天同一份 stateExtraSpec；只在主聊天，侧房不动主线状态卡
+  // 拉黑期间也能发语音、表情包（她 2026-12-15「拉黑是不是发不了文件之类的」→「加」）：跟平时一样想发才发，发了照样挂红感叹号
+  const blockMediaSpec = charId => {
+    const em = typeof emotesForChar === "function" ? emotesForChar(charId) : [];
+    return "\nvoice＝想发语音就把要说的话写进这个数组，一条一段，跟平时发语音一样；不想发就留空数组。"
+      + (em.length ? "\nemote＝想甩一张表情包就写关键词（从你能用的表情包里挑：" + em.slice(0, 40).map(e => e.keyword).filter(Boolean).join("、") + "），不想就 null。" : "\nemote 填 null。");
+  };
+  const blockStateSpec = (charId, chatKey) => BLOCK_STATE_SPEC + (String(chatKey) === String(charId) && typeof stateExtraSpec === "function" && typeof stateTplFor === "function"
+    ? (x => x ? "\n" + x : "")(stateExtraSpec(stateTplFor(settingsFor(charId)))) : "");
   const applyBlockTurnState = (charId, chatKey, d) => {
     try {
       if (!d) return;
@@ -22594,6 +22662,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (d.thought && String(d.thought).toLowerCase() !== "null") Object.assign(st, TVG.turnPatch(live, String(d.thought), now));
       const act = TVG.normalizeAction(d.action, char && char.name);
       if (act && String(act).trim()) { st.action = String(act).trim(); st.actionUpdatedAt = now; }
+      if (typeof pickStateExtra === "function") { const _tp = stateTplFor(settingsFor(charId)); if (_tp && _tp.fields.length) st.extra = pickStateExtra(_tp, d.extra); }
       if (!Object.keys(st).length && !(mood && mood.label)) return;
       const ns = { ...live, ...st, mood: mood && mood.label ? mood.label : live.mood, ts: now };
       setStateFor(charId, ns);
@@ -22642,6 +22711,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (charId && String(chatKey) === String(charId)) {
       setTimeout(() => { try { maybeAutoExtract(charId); } catch (e) {} }, delay + says.length * 650 + 1200);
     }
+  };
+  // 拉黑那几轮的语音和表情包：接在文字后面一条条落，跟文字一样挂 blocked（她那边算没送到）
+  const queueBlockMedia = (chatKey, charId, d, delay, blocked) => {
+    const base = { read: false, ...(blocked ? { blocked: true } : {}) };
+    const out = [];
+    (Array.isArray(d && d.voice) ? d.voice : []).forEach(v => {
+      const vt = String((v && typeof v === "object" ? (v.t || v.text) : v) || "").trim();
+      if (vt) out.push({ role: "assistant", kind: "voice", content: vt, ...(v && v.emo ? { emo: v.emo } : {}), dur: Math.max(1, Math.min(60, Math.round(vt.replace(/\s/g, "").length / 3))), ...base });
+    });
+    const kw = d && d.emote && String(d.emote).toLowerCase() !== "null" ? String(d.emote).trim() : "";
+    if (kw) { const em = typeof emotesForChar === "function" ? emotesForChar(charId) : [], m = em.length ? emoteMatch(em, kw) : null;
+      if (m) out.push({ role: "assistant", kind: "emote", url: m.url, keyword: m.keyword, content: "[表情] " + m.keyword, ...base }); }
+    out.forEach((m, i) => setTimeout(() => pChat(chatKey, p => [...p, { ...m, ts: Date.now() }]), delay + i * 650));
   };
   // 我拉黑 TA 后按「回复」：TA 依人设/心情 碎碎念 / 生气 / 发解除申请
   const blockedReaction = async (charId, chatKey = charId, rerollAvoid, opts) => {
@@ -22716,7 +22798,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ? "\n\n【场景】你之前被用户拉黑了，你发了解除申请，她刚刚同意、把你放出来了——从这一刻起你说的话她都收得到。按你这个人和刚才闹的那件事，说你这会儿真会说的话；也可以什么都不说（say 给空数组）。mode 填 mutter。"
         : "\n\n【场景】用户把你拉黑了——你发的消息 Ta 暂时收不到，而你知道自己被拉黑了。" + progress + herLine + _blkAxes
           // 她按了「回复」就是想看你说点什么（她 2026-11-30「不能强制它说话吗」）：不想多说，也是说出口的那一句（「算了」「……」都算）
-          + "\n这一轮 say 里至少有一句你发出去的话，长短、说什么随你；不想多说，说出口的就是那一句「不想说」本身。") + onlineRerollHint(rerollAvoid) + "\n完全代入「" + char.name + "」，按人设、此刻心情、对用户的好感说话。说完之后给这一轮归个档填进 mode：mutter=你只是自己在说话；angry=你是冲着她发火；appeal=你决定低头，想和好（填了它会真的给她发出一张『解除拉黑申请』，所以只有真想和好才填）。\n【输出】只输出 JSON：{\"mode\":\"mutter|angry|appeal\",\"say\":[\"气泡1\",\"气泡2\"],\"reason\":\"appeal 时的申请理由，否则 null\"" + BLOCK_STATE_SHAPE + "}" + BLOCK_STATE_SPEC, [{ role: "user", content: freed ? "（她解除了拉黑）" : "（你被拉黑了）" }], { logFrom: "拉黑反应" });
+          + "\n这一轮 say 里至少有一句你发出去的话，长短、说什么随你；不想多说，说出口的就是那一句「不想说」本身。") + onlineRerollHint(rerollAvoid) + "\n完全代入「" + char.name + "」，按人设、此刻心情、对用户的好感说话。说完之后给这一轮归个档填进 mode：mutter=你只是自己在说话；angry=你是冲着她发火；appeal=你决定低头，想和好（填了它会真的给她发出一张『解除拉黑申请』，所以只有真想和好才填）。\n【输出】只输出 JSON：{\"mode\":\"mutter|angry|appeal\",\"say\":[\"气泡1\",\"气泡2\"],\"voice\":[],\"emote\":null,\"reason\":\"appeal 时的申请理由，否则 null\"" + BLOCK_STATE_SHAPE + "}" + blockStateSpec(charId, chatKey) + blockMediaSpec(charId), [{ role: "user", content: freed ? "（她解除了拉黑）" : "（你被拉黑了）" }], { logFrom: "拉黑反应" });
       const d = extractJSON(raw) || {};
       // 没按格式交（她 2026-11-30「拉黑后他发不了消息」）：原来 say 那一格没有就当一句没说——不显示、不报错。
       //   认几个常见的别名；还是没有、而模型实打实写了一段话，就把那段话拆成气泡照发；真一个字都没有才说
@@ -22725,9 +22807,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (!says.length && !extractJSON(raw)) { const plain = String(raw || "").replace(/```[a-z]*|```/gi, "").trim(); if (plain) says = plain.split(/\n+/).map(x => x.trim()).filter(Boolean); }
       // 这一轮没开口：提示里本来就允许「决定不说了」——那也说一声，别让她看着「输入中」几秒就没了、以为坏了（她 2026-11-30）。
       //   只递了解除申请（appeal）的照常往下走、不提示；连格式都没交回来的才收工
-      if (!says.length && d.mode !== "appeal") toast((char.remark || char.name) + (d.mode ? " 这一轮没开口，就那么看着手机" : " 这一轮没说出话来，再点一次"));
-      if (!says.length && !d.mode) return;
+      const _hasMedia = (Array.isArray(d.voice) && d.voice.some(v => String((v && (v.t || v.text)) || v || "").trim())) || (d.emote && String(d.emote).toLowerCase() !== "null");
+      if (!says.length && !_hasMedia && d.mode !== "appeal") toast((char.remark || char.name) + (d.mode ? " 这一轮没开口，就那么看着手机" : " 这一轮没说出话来，再点一次"));
+      if (!says.length && !d.mode && !_hasMedia) return;
       queueUnblockSpeech(chatKey, says.filter(x => typeof x === "string" && x.trim()), 250, charId, !freed);
+      queueBlockMedia(chatKey, charId, d, 250 + says.length * 650, !freed);
       applyBlockTurnState(charId, chatKey, d);
       // 日程也跟着场景走（她 2026-10-03：拉黑了他还站在门口淋雨，顶上 NOW 却写着「搂在身上摩挲她手臂」）——
       //   跟聊天、线下同一个口子 applySchedChange
@@ -22780,7 +22864,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const judge = floor
         ? "\n\n完全代入「" + char.name + "」。TA 已经来求了 " + tries + " 次，你这一次【解除拉黑】——气不一定消了，但你不打算再把 TA 关在外面。"
           + "\n用你这个人会用的方式解：可以嘴硬、别扭、记着账、提条件，也可以干脆心软；把你真正在意的那件事说出来。"
-          + "\n用即时通讯口吻回几句。\n【输出】只输出 JSON：{\"accept\":true,\"say\":[\"气泡1\",\"气泡2\"]" + BLOCK_STATE_SHAPE + "}" + BLOCK_STATE_SPEC
+          + "\n用即时通讯口吻回几句。\n【输出】只输出 JSON：{\"accept\":true,\"say\":[\"气泡1\",\"气泡2\"]" + BLOCK_STATE_SHAPE + "}" + blockStateSpec(charId, chatKey)
         : "\n\n完全代入「" + char.name + "」，按【你自己的性格】决定接不接受——不是按「该不该原谅」这种公道话，是按你这种人会怎么做。"
           + "\n【看这几件事，别只看态度好不好】"
           + "\n· TA 这次说的，有没有真的碰到【你当初生气的那件事】？只是笼统道歉、撒娇、催你、或者反过来讲道理压你——那没碰到。"
@@ -22790,7 +22874,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             ? "\n【对方是谁】网上一个你不认识的号。"
             : "\n【松紧】这不是闯关，别为难 TA：只要 TA 说到点子上、或者你本来就是心软的人，就接受。求得越多、隔得越久，越该松。")
           + "\n拒绝时要说清【你到底在意什么、想听到什么】，别只甩一句「还没消气」让 TA 猜。"
-          + "\n用即时通讯口吻回几句。\n【输出】只输出 JSON：{\"accept\":true或false,\"say\":[\"气泡1\",\"气泡2\"]" + BLOCK_STATE_SHAPE + "}" + BLOCK_STATE_SPEC;
+          + "\n用即时通讯口吻回几句。\n【输出】只输出 JSON：{\"accept\":true或false,\"say\":[\"气泡1\",\"气泡2\"]" + BLOCK_STATE_SHAPE + "}" + blockStateSpec(charId, chatKey);
       const r0 = await askYesNo(apiFor(char.id), head + judge, [{ role: "user", content: pleaText || "（申请解除拉黑）" }], {});
       // 读不出来就把申请留在 pending，别记这一次 tries，也别当成TA拒绝了
       if (!r0.ok) { failCard(); toast("没读懂 TA 的回应，点卡上的「再试一次」"); return; }

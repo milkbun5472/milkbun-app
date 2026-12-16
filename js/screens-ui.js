@@ -13424,6 +13424,7 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
             // ⚠️note 右边只收一格（第三个参数是上边距）——两颗按钮包进一个 span，不然「挑几张」被挤掉（v74.383 就这么丢过）
             h("span", { "data-wk": "emotools", className: "flex items-center shrink-0" },
             selMode && selEmotes.length === 1 && h("button", { "data-wk": "emotoolbtn", "data-part": "cover", onClick: () => { onUpdatePack(pack.id, { cover: selEmotes[0] }); setSelMode(false); setSelEmotes([]); }, className: "shrink-0 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, border: "1px solid " + t.line, borderRadius: 8, padding: "5px 12px", marginRight: 6 } }, "设成封面"),
+            selMode && (pack.emotes || []).length > 1 && h("button", { "data-wk": "emotoolbtn", "data-part": "all", onClick: () => setSelEmotes(selEmotes.length === pack.emotes.length ? [] : pack.emotes.map(e => e.id)), className: "shrink-0 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, padding: "6px 8px" } }, selEmotes.length === pack.emotes.length ? "全不选" : "全选"),
             (pack.emotes || []).length > 0 && h("button", { "data-wk": "emotoolbtn", "data-part": "select", "data-on": selMode ? "1" : "0", onClick: () => { setSelMode(m => !m); setSelEmotes([]); }, className: "shrink-0 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: selMode ? t.accent : t.ink, border: "1px solid " + (selMode ? t.accent : t.line), borderRadius: 8, padding: "5px 12px" } }, selMode ? "不挑了" : "挑几张"))),
           (pack.emotes || []).length === 0
             ? h("div", { "data-wk": "emoempty", "data-part": "emotes", className: "text-center", style: { border: "1px dashed " + t.line, borderRadius: 12, padding: "38px 0", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.9 } }, "这一版还是空的\n在下面把新的贴上来")
@@ -13455,6 +13456,16 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
               className: "active:opacity-70", style: { minHeight: 40, padding: "0 14px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, p.name || "未命名")))),
           // 挑中的这几张按原来的先后一起挪到这一版最前面
           selMode && selEmotes.length > 0 && onReorderEmotes && pack.emotes.length > selEmotes.length && h("button", { "data-wk": "emoselfirst", onClick: () => { onReorderEmotes(pack.id, selEmotes, "first"); setSelEmotes([]); setSelMode(false); }, className: "w-full active:opacity-70", style: { marginTop: 14, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, border: "1px solid " + t.line, background: t.bg2, borderRadius: 12, padding: "12px 0" } }, "把选中的 " + selEmotes.length + " 张挪到最前"),
+          // 挑中的存成图片（群友 2026-12-16「想把 char 表情包导出加到 QQ」）：导出表情包是一份 json，别的 app 不认；
+          //   这里直接存进相册，一个分享面板最多 30 张，没轮到的留着勾、再点一次接着存
+          selMode && selEmotes.length > 0 && typeof saveImgsBatch === "function" && h("button", { "data-wk": "emosavesel", onClick: async () => {
+              const items = pack.emotes.filter(em => selEmotes.includes(em.id) && em.url).map(em => ({ ref: em.url, name: String(em.keyword || "表情").replace(/[\\/:*?"<>|\s]+/g, "").slice(0, 20) || "表情", id: em.id }));
+              try { const r = await saveImgsBatch(items);
+                if (r.via === "cancel") return;
+                const leftIds = (r.left || []).map(x => x.id); setSelEmotes(leftIds); if (!leftIds.length) setSelMode(false);
+                window.__toast && window.__toast(r.n ? "存了 " + r.n + " 张" + (r.miss ? "，" + r.miss + " 张本机找不到图" : "") + (leftIds.length ? "，还剩 " + leftIds.length + " 张，再点一次接着存" : "") : "没存成，图可能已经不在了");
+              } catch (e) { window.__toast && window.__toast("没存成"); } },
+            className: "w-full active:opacity-70", style: { marginTop: 14, minHeight: 44, borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, "把这 " + selEmotes.length + " 张存到相册"),
           selMode && selEmotes.length > 0 && h("button", { "data-wk": "emodelsel", onClick: () => { onDeleteEmotes(pack.id, selEmotes); setSelEmotes([]); setSelMode(false); }, className: "w-full active:opacity-70", style: { marginTop: 14, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: "#fff", background: t.accent, borderRadius: 12, padding: "12px 0" } }, "撕掉选中的 " + selEmotes.length + " 张"),
           // ── 往这版上贴新的 ──
           note("往这版上贴新的"),

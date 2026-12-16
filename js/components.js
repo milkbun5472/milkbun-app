@@ -1067,24 +1067,31 @@ function pickTextFile(onMsg, opts) {
 function fileCardActions(m) {
   const text = String((m && m.text) || ""), name = (m && m.name) || "文件.txt";
   const toast = window.__toast || (() => {});
+  const live = m && m.pending && Date.now() - (m.ts || 0) <= 720000, dead = m && (m.failed || (m.pending && !live));
+  const re = m && m.lf && !live && typeof window.__rewriteLongFile === "function" ? [["重写", () => window.__rewriteLongFile(m)]] : [];
+  if (dead) return re;
   return [
     ["复制全部", async () => { const ok = typeof copyText === "function" && await copyText(text); toast(ok ? "整份复制好了" : "没复制上"); }],
     ["存成文件", async () => { try { await saveTextFile(name, text, /\.css$/i.test(name) ? "text/css" : /\.json$/i.test(name) ? "application/json" : /\.md$/i.test(name) ? "text/markdown" : "text/plain"); } catch (e) { toast("没存成：" + ((e && e.message) || e)); } }]
-  ];
+  ].concat(re);
 }
 function FileCard({ m, actions }) {
   const t = useTheme();
-  const [open, setOpen] = useState(false);
+  const [open0, setOpen] = useState(false);
+  const stale = m.pending && Date.now() - (m.ts || 0) > 720000;
+  if (stale) m = { ...m, pending: false, failed: true };
+  const blank = m.pending || m.failed, open = open0 && !blank;
+  if (m.pending) actions = null;
   const ext = (String(m.name || "").match(/\.([a-z0-9]+)$/i) || [, "txt"])[1].toUpperCase();
   const kb = m.size ? (m.size < 1024 ? m.size + " B" : (m.size / 1024).toFixed(m.size < 10240 ? 1 : 0) + " KB") : "";
   return h("div", { "data-wk": "filecard", style: { width: 240, maxWidth: "100%", background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, overflow: "hidden" } },
     h("button", { "data-wk": "block", onClick: () => setOpen(v => !v), className: "w-full text-left active:opacity-70", style: { display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", background: "transparent", border: "none" } },
       h("div", { style: { minWidth: 0, flex: 1 } },
         h("div", { "data-wk": "filename", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.35, overflowWrap: "anywhere" } }, m.name || "文件"),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3 } }, [kb, (m.chars || 0) + " 字", m.cut ? "只给了前 " + (m.max || FILE_MAX) + " 字" : ""].filter(Boolean).join(" · "))),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3 } }, (m.pending ? ["正在写，写好了会填进来"] : m.failed ? ["没写成"] : null) || [kb, (m.chars || 0) + " 字", m.cut ? "只给了前 " + (m.max || FILE_MAX) + " 字" : ""].filter(Boolean).join(" · "))),
       h("div", { style: { flexShrink: 0, width: 38, height: 46, borderRadius: 4, border: "1px solid " + t.line, background: t.bg, display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: 6, fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".04em", color: t.tint } }, ext)),
     open ? h("div", { "data-wk": "filebody", style: { borderTop: "1px solid " + t.line, maxHeight: 320, overflowY: "auto", padding: "10px 12px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, transShow(m.text || ""))
-      : h("div", { style: { borderTop: "1px solid " + t.line, padding: "6px 12px", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "点开看内容"),
+      : h("div", { style: { borderTop: "1px solid " + t.line, padding: "6px 12px", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, blank ? "" : "点开看内容"),
     actions && actions.length ? h("div", { className: "flex", style: { borderTop: "1px solid " + t.line } },
       actions.map((a, k) => h("button", { key: k, onClick: a[1], className: "active:opacity-60",
         style: { flex: 1, minHeight: 40, background: "transparent", border: "none", borderLeft: k ? "1px solid " + t.line : "none", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.tint } }, a[0]))) : null);
@@ -8281,13 +8288,14 @@ function Home({
     if (typeof toast === "function") toast("装饰已经放到桌面上");
   }
   // 秋秋写的「自己写」小组件（她 2026-10-22：「秋秋能帮忙写不」）：id 是桌面上已有的那一件就换掉它的代码，否则新摆一件。返回那一件的 id。
-  if (typeof window !== "undefined") window.__homePutCodeDecor = function (id, code, size) {
+  //   第四个参数是「＋ 加一张图」那一排（小窝的桌面组件带着图来，2026-12-15）
+  if (typeof window !== "undefined") window.__homePutCodeDecor = function (id, code, size, imageRefs) {
     var html = String(code || "").slice(0, HOME_DECOR_CODE_MAX);
     if (!html.trim()) throw new Error("代码是空的");
     var cur = id && REG[id] && REG[id].kind === "decor" ? REG[id] : null;
     if (cur) { if (cur.which !== "code") throw new Error("那一件不是「自己写」的组件"); updateDecoration(id, { detail: html }); return id; }
     var nid = "d_" + Date.now().toString(36) + Math.floor(Math.random() * 100).toString(36);
-    placeNewDecoration({ id: nid, type: "code", text: "", detail: html, createdAt: Date.now() }, "bare", HOME_SIZE_PRESETS.some(function (x) { return x.id === size; }) ? size : "square", null);
+    placeNewDecoration({ id: nid, type: "code", text: "", detail: html, imageRefs: (Array.isArray(imageRefs) ? imageRefs : []).map(function (r) { return typeof r === "string" ? r : ""; }).slice(0, HOME_DECOR_CODE_IMGS), createdAt: Date.now() }, "bare", HOME_SIZE_PRESETS.some(function (x) { return x.id === size; }) ? size : "square", null);
     return nid;
   };
   function saveStyleDecoration() {
@@ -12849,6 +12857,16 @@ function ChatThread({
   // 双击头像拍一拍（她 2026-10-02）。单击原来的动作（看心声）往后让 260ms，等第二下
   const avTapRef = useRef({ t: 0, timer: null });
   // 消息行左右TA那颗头像：气泡、表情包、卡片、正在输入共用这一份（挪到这一层，正在输入那行也够得着）
+  // 拉黑那颗红感叹号：文字气泡、语音、表情包都挂同一颗（她 2026-12-15：拉黑期间他也能发语音、表情了，这几种原来没有）
+  const blockDot = (m, isU) => h(isU && bk.theyBlocked ? "button" : "div", {
+      onClick: (isU && bk.theyBlocked) ? () => setUnblockDraft(String(m.content || "")) : undefined,
+      title: (isU && bk.theyBlocked) ? "点这里写一句话，求 TA 解除拉黑" : "拉黑中",
+      "data-wk": "blockdot",
+      "data-me": isU ? "1" : "0",
+      className: "shrink-0 self-center active:opacity-60",
+      // 微信那颗红（她 2026-10-01）。原来是 t.accent——换个蓝主题，感叹号就成了蓝的，认不出是「发不出去」。
+      style: { order: isU ? -1 : 1, width: 18, height: 18, borderRadius: 999, background: "#FA5151", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", cursor: (isU && bk.theyBlocked) ? "pointer" : "default" }
+    }, "!");
   const charAvEl = () => h("button", { onClick: avTap(onOpenState), className: "shrink-0 active:opacity-70", title: "查看 " + cName + " 的心声", "data-wk": "avatar" }, h(Avatar, { character: character, size: 40, radius: 10 }));
   // 双击自己的头像＝拍拍自己（她 2026-11-04）：跟拍TA同一种 pat 消息，只是拍的是自己
   const meTapRef = useRef(0);
@@ -13351,7 +13369,7 @@ function ChatThread({
     // 沉默权：TA 看了没回——一行居中灰斜体，已读不回本身就是态度
     if (m.kind === "silence") return h("div", { key: i, className: "text-center my-2" }, h("span", { "data-wk": "note", "data-part": "silence", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog, opacity: 0.8, ...plate() } }, cName + " 看了你的消息，没有回"));
     if (m.kind === "emote") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
-      m.role !== "user" && charAvEl(),
+      m.role !== "user" && charAvEl(), m.blocked && blockDot(m, m.role === "user"),
       h("div", {
         onTouchStart: selMode ? undefined : () => startPress(i),
         onTouchEnd: endPress,
@@ -13384,7 +13402,7 @@ function ChatThread({
       h(PhonePeekCard, { m: m, isU: m.role === "user", character: character }),
       m.role === "user" && meAvEl());
     if (m.kind === "voice") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
-      m.role !== "user" && charAvEl(),
+      m.role !== "user" && charAvEl(), m.blocked && blockDot(m, m.role === "user"),
       h("div", {
         onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress,
         onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
@@ -13621,15 +13639,7 @@ function ChatThread({
       }
     }, m.dir === "toChar" ? "转账" : "转账给你"))) : (isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && typeof hanLangHintOf === "function" ? hanLangHintOf(character) : "") }))), msgStickOut(m, isU), msgFoot(i, m, !selMode && !m.kind && last && subLine(m))),
     // 她自己那颗也包一层挂点壳：头像框/挂件要叠在壳上（头像本身裁成圆角，叠在里面会被裁掉）——跟 TA 那颗外面的按钮同一个位置
-    isU && dsp.myAvatar && h("span", { onClick: meTap, "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 40, radius: 10 })), m.blocked && h(isU && bk.theyBlocked ? "button" : "div", {
-      onClick: (isU && bk.theyBlocked) ? () => setUnblockDraft(String(m.content || "")) : undefined,
-      title: (isU && bk.theyBlocked) ? "点这里写一句话，求 TA 解除拉黑" : "拉黑中",
-      "data-wk": "blockdot",
-      "data-me": isU ? "1" : "0",
-      className: "shrink-0 self-center active:opacity-60",
-      // 微信那颗红（她 2026-10-01）。原来是 t.accent——换个蓝主题，感叹号就成了蓝的，认不出是「发不出去」。
-      style: { order: isU ? -1 : 1, width: 18, height: 18, borderRadius: 999, background: "#FA5151", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", cursor: (isU && bk.theyBlocked) ? "pointer" : "default" }
-    }, "!")));
+    isU && dsp.myAvatar && h("span", { onClick: meTap, "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 40, radius: 10 })), m.blocked && blockDot(m, isU)));
   })(_row))),
   // 重 Roll 留下的几版：贴着 TA 最后那条气泡底下，左右翻
   !sending && !selMode && rerollNav && onRerollFlip ? h(RerollNav, { nav: rerollNav, onFlip: onRerollFlip }) : null, (sending || fakeTyping) && h("div", {
@@ -15788,7 +15798,7 @@ function cardLayout(content) {
     bubble: { padding: 0, background: "transparent", border: "none", boxShadow: "none", borderRadius: 0 }
   };
 }
-function HtmlCard({ html, onAct }) {
+function HtmlCard({ html, onAct, maxH }) {
   const t = useTheme();
   const tok = React.useMemo(() => "c" + Math.random().toString(36).slice(2, 10), [html]);
   const [hgt, setHgt] = useState(160);
@@ -15815,8 +15825,10 @@ function HtmlCard({ html, onAct }) {
     srcDoc: htmlCardDoc(html, tok, !!onAct),
     sandbox: "allow-scripts",     // ⚠️不许加 allow-same-origin，见上面那段
     referrerPolicy: "no-referrer",
-    scrolling: "no",
-    style: { display: "block", width: "100%", height: hgt + "px", border: "none",
+    // maxH：整张接管的心声卡（她 2026-12-15「超出屏幕了」）——手指按在框里时外面那层滑不动，
+    //   所以比屏幕高时框只开到 maxH，多出来的在框里面自己滑
+    scrolling: maxH && hgt > maxH ? "yes" : "no",
+    style: { display: "block", width: "100%", height: (maxH ? Math.min(hgt, maxH) : hgt) + "px", border: "none",
       background: "transparent", borderRadius: 10, colorScheme: "light" }
   });
 }
@@ -19363,6 +19375,8 @@ const SC_HEART_MASK = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmln
 const scMask = st => Object.assign({ position: "absolute", WebkitMaskImage: "var(--sc-heart-mask, " + SC_HEART_MASK + ")", maskImage: "var(--sc-heart-mask, " + SC_HEART_MASK + ")",
   WebkitMaskSize: "contain", maskSize: "contain", WebkitMaskRepeat: "no-repeat", maskRepeat: "no-repeat",
   WebkitMaskPosition: "center", maskPosition: "center", overflow: "hidden" }, st);
+const BARE_CARD_STYLE = [["background", "transparent"], ["background-image", "none"], ["border", "none"], ["box-shadow", "none"], ["border-radius", "0"], ["padding", "0"],
+  ["position", "relative"], ["top", "auto"], ["bottom", "auto"], ["left", "auto"], ["right", "auto"], ["width", "100%"], ["max-width", "420px"], ["height", "auto"], ["min-height", "0"], ["max-height", "82vh"], ["margin", "0 auto"]];
 function CenterCard({ children, onClose, maxWidth, wk, bare }) {
   const t = useTheme();
   return h("div", {
@@ -19376,6 +19390,9 @@ function CenterCard({ children, onClose, maxWidth, wk, bare }) {
     //   这张卡从来没有 data-wk，主题工作台的页面 CSS 一条都抓不住它。挂点只写在这一层，
     //   名单归 ThemeStudio 的 WK_SCOPED 那一份（one-public-mechanism）。
     "data-wk": wk || undefined, "data-bare": bare ? "1" : undefined,
+    // 整张接管时外框什么都不画（她 2026-12-15 粉色日记：皮肤把心声卡做成贴满左边的一整页，整张接管时照样撑满）：
+    //   聊天皮肤的 CSS 带好几层范围、还是 !important，样式表压不过；行内 + important 是唯一一定赢的写法
+    ref: bare ? (el => { if (el) BARE_CARD_STYLE.forEach(kv => el.style.setProperty(kv[0], kv[1], "important")); }) : undefined,
     style: Object.assign({
       maxWidth: maxWidth || 400, maxHeight: "82vh",
       // 一张白框太空（她 2026-09-01：「这一个白框还是无聊」）：加一层极淡的纸纹，
@@ -19389,8 +19406,11 @@ function CenterCard({ children, onClose, maxWidth, wk, bare }) {
       overflowX: "hidden", overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch",
       animation: "qqIn .22s ease both"
     }, bare ? { background: "transparent", border: "none", borderTop: "none", boxShadow: "none", borderRadius: 0, position: "relative" } : null)
-  }, bare ? h("style", null, 'html body [data-wk="' + (wk || "card") + '"][data-bare="1"]{background:transparent!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important}'
-    + 'html body [data-wk="' + (wk || "card") + '"][data-bare="1"]::before,html body [data-wk="' + (wk || "card") + '"][data-bare="1"]::after{display:none!important}') : null, children));
+  }, bare ? h("style", null, (function () {
+      // 伪元素没法写行内样式，只能靠选择器压：聊天自己的 CSS 会被套上好几层范围，这里把属性叠够，压得过它
+      const sel = 'html body [data-wk="' + (wk || "card") + '"]' + '[data-bare="1"]'.repeat(6);
+      return sel + "::before," + sel + "::after{display:none!important;content:none!important}";
+    })()) : null, children));
 }
 // ── 心声卡自己写（群里 2026-10-18：「能把整个心声卡片替换掉……能自己写角色的心声怎么显示，然后美化呀交互什么的」）──
 //   { html: 她写的 HTML（留空＝原来那张卡）, fields: [{name, desc}] 自己加的栏，每轮让他多填这几格 }
@@ -19433,7 +19453,9 @@ function pickStateExtra(tpl, extra) {
   const g = typeof window !== "undefined" && window.ThoughtVoiceGuard;
   const guard = txt => !g || !g.inspect ? txt : (String(txt).match(/[^。！？!?…\n]+[。！？!?…]*\n?/g) || [txt])
     .map(x => g.normalizeAppellation ? x.replace(/\S[\s\S]*\S|\S/, y => g.normalizeAppellation(y)) : x)
-    .filter(x => !x.trim() || g.inspect(x).ok || g.inspect(x).reason === "empty").join("").trim();
+    // 只拿掉「定性 + 记账 / 回头收拾她」这一族：别的那几种（复述对方再盘算怎么回、导演腔）是写给心声的，
+    //   这几格常是别人在说话（她 2026-12-15 偷问AI：ChatGPT 那几句全是「建议你这样回」，被一句句拿光，卡上只剩他那句提问）
+    .filter(x => { if (!x.trim()) return true; const r = g.inspect(x); return r.ok || r.reason !== "verdict-and-filing"; }).join("").trim();
   tpl.fields.forEach(f => { const v = extra[f.name]; if (v != null && String(v).trim() && String(v).trim().toLowerCase() !== "null") { const k = guard(String(v).trim()); if (k) out[f.name] = k.slice(0, STATE_TPL_VAL_MAX); } });
   return Object.keys(out).length ? out : null;
 }
@@ -19546,7 +19568,7 @@ function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar
   const outer = stateTplOuterCss(tpl.html);
   return h("div", { "data-wk": "statetplcard", style: { padding: onAct ? 0 : "8px 10px 12px" } },
     outer ? h("style", { "data-wk": "statetplouter" }, outer) : null,
-    h(HtmlCard, { html: stateTplFill(String(tpl.html).replace(STATE_TPL_OUTER_RE, ""), vars, data), onAct }));
+    h(HtmlCard, { html: stateTplFill(String(tpl.html).replace(STATE_TPL_OUTER_RE, ""), vars, data), onAct, maxH: onAct && typeof window !== "undefined" ? Math.round((window.innerHeight || 700) * 0.74) : 0 }));
 }
 // 我存的心声卡（她 2026-12-14「html 能不能也搞成存成我的一套，和 css 一样方便来回切换和套用别的角色上」）：
 //   存在 x_stateTpls（大仓库），一张 = { id, name, tpl:{html,fields}, at }；单聊、群里的心声卡设置都看得到同一架
@@ -19608,6 +19630,9 @@ function StateTplEditor({ value, onChange, group, fileBase }) {
     h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 8 } },
       h("button", { "data-wk": "statetplimport", onClick: () => fileRef.current && fileRef.current.click(), className: "active:opacity-70",
         style: { padding: "6px 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, background: "transparent" } }, "从文件导入 .html"),
+      // 清空（她 2026-12-15「心声卡 html 能不能也有清空」）：HTML 和自己加的栏一起清掉，卡回到原来那张；点右上角 ✓ 才算数
+      String(v.html || "").trim() || fields.length ? h("button", { "data-wk": "statetplclear", onClick: () => requestAppConfirm("清空这张心声卡？", "HTML 和自己加的栏一起清掉，卡回到原来那张。想留着先点「导出成 .html」或存成我的一张；清完点右上角 ✓ 才算数，不点就还在。", () => onChange({ html: "", fields: [] }), "清空"),
+        className: "active:opacity-70", style: { padding: "6px 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, background: "transparent" } }, "清空") : null,
       // 导出（她 2026-12-14「忘记做导出了」）：一个文件就是一整张——手填的栏要是 HTML 里没写，就补一段 <!--栏 … --> 放在最前面，导进别处栏也跟着来
       h("button", { "data-wk": "statetplexport", onClick: () => { const c = cleanStateTpl(v); if (!c || !String(c.html || "").trim()) { if (window.__toast) window.__toast("这张还是空的"); return; }
           const txt = stateTplHtmlFields(c.html) || !c.fields.length ? c.html : "<!--栏\n" + c.fields.map(f => f.name + " ｜ " + (f.desc || "")).join("\n") + "\n-->\n" + c.html;

@@ -12,6 +12,26 @@
   const listFor = id => (Array.isArray(all()[id]) ? all()[id] : []).filter(Boolean);
   const saveFor = (id, list) => { const a = all(); a[id] = list; saveJSON(KEY, a); };
   const patchApp = (cid, aid, fn) => { const l = listFor(cid).map(x => x.id === aid ? Object.assign({}, x, fn(x)) : x); saveFor(cid, l); return l; };
+  // 想好还没生成的点子（她 2026-12-16「想不到的话让模型想几个备选，选留哪几个摆在那儿，想要就生成，不生就先放着占位」）：
+  //   单独存一份，不混进 x_phoneCustom——桌面、每周刷新、看他玩手机都只认生成好了的那几个，碰不到占位
+  const IDEA_STORE = "x_phoneCustomIdeas";
+  const ideasAll = () => { try { const v = loadJSON(IDEA_STORE, {}); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
+  const ideasFor = id => (Array.isArray(ideasAll()[id]) ? ideasAll()[id] : []).filter(x => x && x.name);
+  const saveIdeas = (id, list) => { const a = ideasAll(); a[id] = list; saveJSON(IDEA_STORE, a); };
+  // 想点子：只要名字、这是什么、想在里面看到什么三格，跟手填的一样；不给内容示范
+  function ideaInstruction(who, dir, have) {
+    return "替" + who + "的手机想几个他会装、会用的 app，交 6 个备选，彼此不重样。照他这个人（人设、身份、生活、爱好、跟她的关系）去想，是他真会天天打开的那种，不是泛泛的通用工具。"
+      + (dir ? "\n【她这次想要的方向】" + S(dir).slice(0, 300) : "")
+      + (have && have.length ? "\n【他手机里已经有的，别再想一样的】" + have.join("、") : "")
+      + "\n每个交三样：name＝名字（最多 12 个字）；desc＝一句话说它是个什么 app；want＝点开以后里面能看到些什么。"
+      + "\n只交一个 JSON 数组，每项是 {\"name\":…,\"desc\":…,\"want\":…}，不要解释。";
+  }
+  function parseIdeas(raw) {
+    const t = S(raw), i = t.indexOf("["), j = t.lastIndexOf("]");
+    if (i < 0 || j <= i) return [];
+    let arr = []; try { arr = JSON.parse(t.slice(i, j + 1)); } catch (e) { return []; }
+    return (Array.isArray(arr) ? arr : []).map(x => x && typeof x === "object" ? { name: S(x.name).trim().slice(0, 12), desc: S(x.desc).trim().slice(0, 200), want: S(x.want).trim().slice(0, 300) } : null).filter(x => x && x.name).slice(0, 8);
+  }
   const hueOf = s => [...S(s)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
 
   // 界面里交出来的那份初始内容：<script type="application/json" id="appdata">…</script>
@@ -114,7 +134,7 @@
   // 转给他（她 2026-12-15「这里面的能不能加转发给他」）：走查手机现成那条 onPeek——跟邮件、账本里「发给他看」同一条路，
   //   落进你们的聊天、他知道你翻了他手机。小房间那部没有这条（房间里不碰主线）
   function AppPage({ char, app, onBack, host, toast, onPeek }) {
-    const [a, setA] = React.useState(app), [busy, setBusy] = React.useState(false), [err, setErr] = React.useState("");
+    const [a, setA] = React.useState(app), [busy, setBusy] = React.useState(false), [err, setErr] = React.useState(""), [redo, setRedo] = React.useState(false);
     const refresh = async () => {
       if (busy || !host) return; setBusy(true); setErr("");
       try { const d = await host.data(char, dataInstruction(a, char.remark || char.name), a.data, false, null, a.id);   // 最后一个：避重时不拿它自己
@@ -122,6 +142,8 @@
         const l = patchApp(char.id, a.id, () => ({ data: d, dataTs: Date.now() })); setA(l.find(x => x.id === a.id) || a); toast && toast("「" + a.name + "」的内容换新了");
       } catch (e) { setErr(S(e && e.message || e)); } finally { setBusy(false); }
     };
+    // 在 app 里直接重画（她 2026-12-16）：就是应用商店那张重做表单，返回回到这儿，留着以后这儿换成新界面
+    if (redo) return h(StorePage, { char, host, toast, redo: a, onBack: () => setRedo(false), onOpen: () => {}, onKept: n => { if (n) setA(n); setRedo(false); } });
     return h("div", { "data-wk": "phonecustomapp", style: { position: "fixed", inset: 0, zIndex: 40, background: "#fff" } },
       // 刷新完整页重开一遍（她 2026-12-15「刷新好了不会直接换，要退出重进」）：有的界面只在第一次 render 时把内容画上去，
       //   后来再递新数据也不重画——跟退出重进一样从头载一次最稳；玩到哪儿存在 __state 里，不会丢
@@ -133,23 +155,50 @@
           walk(a.data); if (!bits.length) return toast && toast("里面还没有内容");
           onPeek({ tier: "quiet", label: a.name, what: a.name, title: a.name, text: bits.join("｜").slice(0, 3000) }); toast && toast("发给他了"); },
         style: btn({ position: "absolute", zIndex: 5, right: 100, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 12px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, "发给他") : null,
+      host ? h("button", { "data-wk": "phonecustomredo", onClick: () => setRedo(true), disabled: busy, className: "active:opacity-70",
+        style: btn({ position: "absolute", zIndex: 5, right: onPeek ? 170 : 100, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 12px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, "重画界面") : null,
       h("button", { "data-wk": "phonecustomrefresh", onClick: refresh, disabled: busy, className: "active:opacity-70",
         style: btn({ position: "absolute", zIndex: 5, right: 8, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 14px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, busy ? "在写…" : "刷新内容"),
       err ? h("div", { style: { position: "absolute", zIndex: 5, left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom) * 0.4 + 12px)", padding: "10px 12px", borderRadius: 12, background: "rgba(180,60,50,.92)", color: "#fff", fontSize: fs(12), lineHeight: 1.5 } }, err) : null);
   }
 
   // 应用商店：自己建的那几个 + 新建；新建 → 生成 → 预览 → 重来 / 带方向重来 / 留着
-  function StorePage({ char, onBack, onOpen, host, toast }) {
+  // redo：从 app 里面直接点「重画界面」进来（她 2026-12-16「不用退出到应用商店才能重画」）——一进来就是那个 app 的重做表单，返回回到 app，留着以后交给 onKept
+  function StorePage({ char, onBack, onOpen, host, toast, redo, onKept }) {
     const t = typeof useTheme === "function" ? useTheme() : { bg: "#f6f4ef", ink: "#222", sub: "#666", fog: "#999", line: "#ddd", bg2: "#fff" };
     const who = char.remark || char.name;
     const [apps, setApps] = React.useState(() => listFor(char.id));
-    const [form, setForm] = React.useState(null);      // { id?, name, desc, want }
+    const [form, setForm] = React.useState(() => redo ? { id: redo.id, name: redo.name, desc: redo.desc, want: redo.want } : null);      // { id?, name, desc, want, fromIdea? }
+    const [ideas, setIdeas] = React.useState(() => ideasFor(char.id));   // 摆着占位、还没生成的点子
+    const [picks, setPicks] = React.useState(null);                       // 刚想出来、等她挑的那一批
+    const [thinking, setThinking] = React.useState(false);
+    const think = async dir => {
+      if (thinking || !host) return; setThinking(true); setErr("");
+      try { const have = listFor(char.id).map(x => x.name).concat(ideasFor(char.id).map(x => x.name));
+        const list = parseIdeas(await host.ui(char, ideaInstruction(who, dir, have)));
+        if (!list.length) throw new Error("这次没想出能用的，再想一次");
+        setPicks(list.map(x => Object.assign({ on: false }, x)));
+      } catch (e) { setErr(S(e && e.message || e)); } finally { setThinking(false); }
+    };
+    const keepPicks = () => {
+      const chosen = (picks || []).filter(x => x.on); if (!chosen.length) { setPicks(null); return; }
+      const l = ideasFor(char.id).concat(chosen.map((x, i) => ({ id: "ci_" + Date.now().toString(36) + i, name: x.name, desc: x.desc, want: x.want })));
+      saveIdeas(char.id, l); setIdeas(l); setPicks(null); toast && toast("摆了 " + chosen.length + " 个，想要哪个再生成");
+    };
+    const dropIdeaRow = id => { const l = ideasFor(char.id).filter(x => x.id !== id); saveIdeas(char.id, l); setIdeas(l); };
     const [draft, setDraft] = React.useState(null);    // { ui, data, n }
     const [baked, setBaked] = React.useState(false);   // 预览量出来内容写死在界面里
     const [busy, setBusy] = React.useState(false), [err, setErr] = React.useState(""), [delArm, setDelArm] = React.useState(null); const [iconBusy, setIconBusy] = React.useState(null);
+    // 秋秋小窝「查手机」那一格带回来的点子（她 2026-12-15）：只有三格字，界面照这个 TA 现生成
+    const IDEA_KEY = (g.Nest && g.Nest.APPIDEA_KEY) || "nest_appIdea";
+    const [idea, setIdea] = React.useState(() => { try { const d = JSON.parse(localStorage.getItem(IDEA_KEY) || "null"); return d && d.name ? d : null; } catch (e) { return null; } });
+    const useIdea = () => { if (!idea) return; setForm({ name: S(idea.name).slice(0, 12), desc: S(idea.desc), want: S(idea.want) }); setErr(""); try { localStorage.removeItem(IDEA_KEY); } catch (e) {} setIdea(null); };
+    const dropIdea = () => { try { localStorage.removeItem(IDEA_KEY); } catch (e) {} setIdea(null); };
+    // 传到小窝：只带三格字（界面是照他生成的，带过去别人也用不上）
+    const share = x => { g.__nestPending = { kind: "appidea", title: S(x.name), text: S(x.desc), want: S(x.want) }; if (typeof g.__goScreen === "function") g.__goScreen("nest"); else toast && toast("去主屏打开秋秋小窝，选「查手机」那一格传"); };
     const gen = async dir => {
       if (busy || !host || !form || !S(form.name).trim()) return; setBusy(true); setErr("");
-      try { const raw = await host.ui(char, uiInstruction(form, who, dir, !!draft));
+      try { const raw = await host.ui(char, uiInstruction(form, who, dir, !!draft || !!form.id));
         const html0 = g.GenFrame.pickHtml(raw); if (!html0) throw new Error("没交回一页能用的界面，再生成一次");
         const si = splitIcon(html0), sp = splitData(si.html); setBaked(false); setDraft({ ui: sp.html, data: sp.data || {}, icon: si.icon, n: ((draft && draft.n) || 0) + 1 });
       } catch (e) { setErr(S(e && e.message || e)); } finally { setBusy(false); }
@@ -159,7 +208,11 @@
       const base = { name: S(form.name).trim().slice(0, 12), desc: S(form.desc).trim().slice(0, 200), want: S(form.want).trim().slice(0, 300), ui: draft.ui, data: draft.data, ts: Date.now(), dataTs: Date.now(), ...(draft.icon ? { icon: draft.icon } : {}) };
       const l = form.id ? listFor(char.id).map(x => x.id === form.id ? Object.assign({}, x, base, { state: null }) : x)
         : listFor(char.id).concat([Object.assign({ id: "ca_" + Date.now().toString(36), hue: hueOf(form.name + Date.now()), state: null }, base)]);
-      saveFor(char.id, l); setApps(l); setDraft(null); setForm(null); toast && toast("「" + base.name + "」放到他桌面上了");
+      saveFor(char.id, l); setApps(l); setDraft(null);
+      if (form.fromIdea) { const li = ideasFor(char.id).filter(x => x.id !== form.fromIdea); saveIdeas(char.id, li); setIdeas(li); }   // 占位那一格生成好了就收走
+      const kept = form.id ? l.find(x => x.id === form.id) : l[l.length - 1];
+      setForm(null); toast && toast(form.id ? "「" + base.name + "」换上新界面了" : "「" + base.name + "」放到他桌面上了");
+      if (onKept) onKept(kept);
     };
     const field = (k, label, ph, rows) => h("label", { className: "block", style: { marginTop: 12 } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginBottom: 6 } }, label),
@@ -181,7 +234,7 @@
           h("button", { "data-wk": "phonecustomkeep", onClick: keep, disabled: busy, className: "active:opacity-70", style: btn({ flex: 1, background: "#2f2a22", color: "#fff" }) }, "留着")),
         h("div", { style: { marginTop: 6, textAlign: "center", fontFamily: F_BODY, fontSize: fs(10.5), color: "#999" } }, "第 " + draft.n + " 版 · 每生成一次花一次调用")));
 
-    const head = typeof Head === "function" ? h(Head, { zh: form ? (form.id ? "重做「" + form.name + "」" : "新建一个 app") : "应用商店", sub: who + " 的手机", onBack: form ? () => { setForm(null); setErr(""); } : onBack }) : null;
+    const head = typeof Head === "function" ? h(Head, { zh: form ? (form.id ? "重做「" + form.name + "」" : "新建一个 app") : "应用商店", sub: who + " 的手机", onBack: form && !redo ? () => { setForm(null); setErr(""); } : onBack }) : null;
     return h("div", { "data-wk": "phonestore", className: "h-full flex flex-col", style: { position: "fixed", inset: 0, zIndex: 40, background: t.bg } },
       head,
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "8px 16px 24px" } },
@@ -193,24 +246,54 @@
           err ? h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(12), color: "#b4463a" } }, err) : null,
           h("button", { "data-wk": "phonecustomgen", onClick: () => gen(""), disabled: busy || !S(form.name).trim(), className: "active:opacity-70 disabled:opacity-40", style: btn({ marginTop: 16, width: "100%", background: t.ink, color: t.bg2, padding: "12px 14px" }) }, busy ? "在生成界面…" : "生成界面"))
         : h("div", null,
-          apps.length ? apps.map(x => h("div", { key: x.id, "data-wk": "phonestorerow", className: "flex items-center", style: { gap: 12, padding: "12px 0", borderBottom: "1px solid " + t.line } },
-            h("button", { onClick: () => onOpen(x), className: "flex items-center flex-1 min-w-0 text-left active:opacity-70", style: { gap: 12 } },
+          idea ? h("div", { "data-wk": "phonestoreidea", style: { margin: "4px 0 10px", padding: "12px 14px", borderRadius: 14, border: "1px dashed " + t.line, background: t.bg2 } },
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, "从秋秋小窝带来的点子"),
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.ink, marginTop: 4 } }, idea.name),
+            idea.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 2, lineHeight: 1.5 } }, idea.desc) : null,
+            h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },
+              h("button", { onClick: useIdea, className: "active:opacity-70", style: btn({ flex: 1, background: t.ink, color: t.bg2 }) }, "用它新建"),
+              h("button", { onClick: dropIdea, className: "active:opacity-70", style: btn({ border: "1px solid " + t.line, color: t.sub }) }, "不要了"))) : null,
+          // 帮我想几个：方向可填可不填，想出来一批让她勾，勾了的摆在下面占位
+          picks ? h("div", { "data-wk": "phonestorepicks", style: { margin: "4px 0 12px", padding: "12px 14px", borderRadius: 14, border: "1px solid " + t.line, background: t.bg2 } },
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, marginBottom: 6 } }, "勾上想留的，摆在这儿占个位，想要哪个再生成"),
+            picks.map((x, i) => h("button", { key: i, "data-wk": "phonestorepick", "data-on": x.on ? "1" : "0", onClick: () => setPicks(ps => ps.map((y, k) => k === i ? Object.assign({}, y, { on: !y.on }) : y)), className: "w-full text-left flex active:opacity-70",
+              style: { gap: 10, padding: "9px 0", borderTop: i ? "1px solid " + t.line : "none" } },
+              h("span", { style: { flexShrink: 0, width: 18, height: 18, marginTop: 2, borderRadius: 5, border: "1.5px solid " + (x.on ? t.ink : t.line), background: x.on ? t.ink : "transparent" } }),
+              h("span", { className: "min-w-0" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14), color: t.ink } }, x.name),
+                x.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 2, lineHeight: 1.5 } }, x.desc) : null))),
+            h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },
+              h("button", { "data-wk": "phonestorepickkeep", onClick: keepPicks, className: "active:opacity-70", style: btn({ flex: 1, background: t.ink, color: t.bg2 }) }, picks.some(x => x.on) ? "留下勾的 " + picks.filter(x => x.on).length + " 个" : "一个都不要"),
+              h("button", { onClick: () => requestAppPrompt("再想一批", "可以写个方向，也可以空着直接想。", "", v => think(S(v).trim()), "想"), disabled: thinking, className: "active:opacity-70", style: btn({ border: "1px solid " + t.line, color: t.sub }) }, thinking ? "在想…" : "换一批"))) : null,
+          err && !form ? h("div", { style: { margin: "4px 0 8px", fontFamily: F_BODY, fontSize: fs(12), color: "#b4463a" } }, err) : null,
+          apps.length ? apps.map(x => h("div", { key: x.id, "data-wk": "phonestorerow", style: { padding: "12px 0", borderBottom: "1px solid " + t.line } },
+            // 一行拆两层（她 2026-12-15 截图「有点挤」）：上面图标和名字，下面一排按钮，窄屏放不下就折行
+            h("button", { onClick: () => onOpen(x), className: "flex items-center w-full min-w-0 text-left active:opacity-70", style: { gap: 12 } },
               h("div", { style: { width: 46, height: 46, borderRadius: 14, flexShrink: 0, overflow: "hidden", border: "1px solid " + t.line } }, h(IconFace, { app: x, ink: t.ink, bg: t.bg2, size: 46 })),
-              h("div", { className: "min-w-0" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.ink } }, x.name), x.desc ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, x.desc) : null,
+              h("div", { className: "min-w-0" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.ink } }, x.name), x.desc ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, x.desc) : null)),
+            h("div", { "data-wk": "phonestoreacts", className: "flex flex-wrap items-center", style: { gap: "2px 10px", marginTop: 8, paddingLeft: 58 } },
                 // 跟不跟每周刷新（她 2026-12-15）：关着的，「刷新全部」和每周那次都跳过它，只在打开它点「刷新内容」时才换
                 h("span", { "data-wk": "phonestoreauto", "data-on": x.auto === false ? "0" : "1", role: "button", onClick: e => { e.stopPropagation(); setApps(patchApp(char.id, x.id, y => ({ auto: y.auto === false }))); },
-                  style: { display: "inline-block", marginTop: 4, padding: "2px 9px", borderRadius: 999, border: "1px solid " + t.line, background: x.auto === false ? "transparent" : t.ink, color: x.auto === false ? t.fog : t.bg2, fontFamily: F_BODY, fontSize: fs(10.5) } },
-                  x.auto === false ? "不跟每周刷新" : "跟着每周刷新"))),
+                  style: { display: "inline-block", whiteSpace: "nowrap", padding: "2px 9px", borderRadius: 999, border: "1px solid " + t.line, background: x.auto === false ? "transparent" : t.ink, color: x.auto === false ? t.fog : t.bg2, fontFamily: F_BODY, fontSize: fs(10.5) } },
+                  x.auto === false ? "不跟每周刷新" : "跟着每周刷新"),
             h("button", { "data-wk": "phonestoreicon", disabled: iconBusy === x.id, onClick: async () => { if (iconBusy || !host) return; setIconBusy(x.id);
                 try { const ic = cleanIcon(await host.ui(char, iconInstruction(x))); if (!ic) throw new Error("这次没画出能用的图标"); const l = patchApp(char.id, x.id, () => ({ icon: ic })); setApps(l); toast && toast("「" + x.name + "」换上新图标了"); }
                 catch (e) { toast && toast(S(e && e.message || e)); } finally { setIconBusy(null); } },
               style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, padding: "6px 4px" } }, iconBusy === x.id ? "在画…" : x.icon ? "换图标" : "画图标"),
+            h("button", { "data-wk": "phonestoreshare", onClick: () => share(x), style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, padding: "6px 4px" } }, "传到小窝"),
             h("button", { onClick: () => { setForm({ id: x.id, name: x.name, desc: x.desc, want: x.want }); setErr(""); }, style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, padding: "6px 4px" } }, "重做界面"),
             h("button", { onClick: () => { if (delArm !== x.id) { setDelArm(x.id); setTimeout(() => setDelArm(d => d === x.id ? null : d), 3000); return; } const l = listFor(char.id).filter(y => y.id !== x.id); saveFor(char.id, l); setApps(l); setDelArm(null); },
-              style: { fontFamily: F_BODY, fontSize: fs(12), color: delArm === x.id ? "#b4463a" : t.fog, padding: "6px 4px" } }, delArm === x.id ? "再点删掉" : "删除")))
+              style: { fontFamily: F_BODY, fontSize: fs(12), color: delArm === x.id ? "#b4463a" : t.fog, padding: "6px 4px" } }, delArm === x.id ? "再点删掉" : "删除"))))
             : h("div", { style: { padding: "28px 0 12px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(13), color: t.fog, lineHeight: 1.7 } }, "还没有自己做的 app。\n给他的手机装一个他会用的东西。"),
-          h("button", { "data-wk": "phonestorenew", onClick: () => { setForm({ name: "", desc: "", want: "" }); setErr(""); }, className: "active:opacity-70", style: btn({ marginTop: 16, width: "100%", border: "1px dashed " + t.line, color: t.ink, padding: "12px 14px" }) }, "新建一个 app"))));
+          ideas.length ? h("div", { "data-wk": "phonestoreideas", style: { marginTop: 14 } },
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, marginBottom: 2 } }, "摆着的点子 · 还没生成"),
+            ideas.map(x => h("div", { key: x.id, "data-wk": "phonestoreidearow", className: "flex items-center", style: { gap: 12, padding: "10px 0", borderBottom: "1px dashed " + t.line } },
+              h("div", { style: { width: 46, height: 46, borderRadius: 14, flexShrink: 0, border: "1.5px dashed " + t.line, display: "flex", alignItems: "center", justifyContent: "center", color: t.fog, fontFamily: F_BODY, fontSize: fs(16) } }, S(x.name).slice(0, 1)),
+              h("div", { className: "min-w-0 flex-1" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.sub } }, x.name), x.desc ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, x.desc) : null),
+              h("button", { "data-wk": "phonestoreideagen", onClick: () => { setForm({ name: x.name, desc: x.desc, want: x.want, fromIdea: x.id }); setErr(""); }, style: { fontFamily: F_BODY, fontSize: fs(12), color: t.ink, padding: "6px 4px" } }, "生成"),
+              h("button", { "data-wk": "phonestoreideadel", onClick: () => dropIdeaRow(x.id), style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, padding: "6px 4px" } }, "删除")))) : null,
+          h("button", { "data-wk": "phonestorethink", disabled: thinking, onClick: () => requestAppPrompt("帮我想几个", "可以写个方向，也可以空着，照他这个人去想。想一次花一次调用。", "", v => think(S(v).trim()), "想"), className: "active:opacity-70 disabled:opacity-50", style: btn({ marginTop: 16, width: "100%", border: "1px dashed " + t.line, color: t.ink, padding: "12px 14px" }) }, thinking ? "在想…" : "想不到？帮我想几个"),
+          h("button", { "data-wk": "phonestorenew", onClick: () => { setForm({ name: "", desc: "", want: "" }); setErr(""); }, className: "active:opacity-70", style: btn({ marginTop: 8, width: "100%", border: "1px dashed " + t.line, color: t.ink, padding: "12px 14px" }) }, "新建一个 app"))));
   }
 
-  g.PhoneCustom = { KEY, listFor, saveFor, patchApp, splitData, splitIcon, cleanIcon, iconInstruction, IconFace, uiInstruction, dataInstruction, StorePage, AppPage, Frame, hueOf };
+  g.PhoneCustom = { KEY, IDEA_STORE, ideasFor, saveIdeas, ideaInstruction, parseIdeas, listFor, saveFor, patchApp, splitData, splitIcon, cleanIcon, iconInstruction, IconFace, uiInstruction, dataInstruction, StorePage, AppPage, Frame, hueOf };
 })(typeof window !== "undefined" ? window : globalThis);

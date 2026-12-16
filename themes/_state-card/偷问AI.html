@@ -13,7 +13,7 @@ body{font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;background
 .top{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;padding:12px;z-index:2;background:linear-gradient(#fff 60%,rgba(255,255,255,0))}
 .pill{display:flex;align-items:center;gap:18px;height:44px;padding:0 16px;border-radius:22px;background:rgba(255,255,255,.85);box-shadow:0 1px 8px rgba(0,0,0,.08),inset 0 0 0 1px rgba(0,0,0,.04)}
 .pill svg{width:22px;height:22px}
-.c{padding:70px 18px 12px;display:flex;flex-direction:column;gap:18px;min-height:360px}
+.c{padding:70px 18px 12px;display:flex;flex-direction:column;gap:18px;min-height:520px}
 .u{align-self:flex-end;max-width:80%;background:#f1f1f1;border-radius:22px;padding:10px 15px;font-size:15.5px;line-height:1.5;white-space:pre-wrap}
 .a{font-size:16px;line-height:1.75;white-space:pre-wrap}
 .a b{font-weight:700}
@@ -28,6 +28,9 @@ body{font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;background
 .inp .mic svg{width:22px;height:22px}
 .inp .go{width:44px;height:44px;border-radius:50%;background:#0d0d0d;display:flex;align-items:center;justify-content:center}
 .inp .go svg{width:20px;height:20px}
+.sx{margin-top:12px;background:rgba(255,255,255,.92);border-radius:20px;padding:12px 16px;font-size:14px;line-height:1.7;color:#333;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.sx b{display:block;font-size:11px;color:#8f8f8f;font-weight:600;letter-spacing:.1em;margin-bottom:4px}
+.sx em{display:none;font-style:normal;font-size:12.5px;color:#8f8f8f;margin-top:4px}.sx.on em{display:block}
 .foot{display:flex;justify-content:center;gap:8px;margin-top:10px}
 .foot button{border:none;border-radius:999px;background:rgba(255,255,255,.92);padding:6px 14px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 </style>
@@ -39,6 +42,7 @@ body{font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;background
   <div class="c" id="c"></div>
   <div class="inp"><span class="plus">+</span><span class="ph2">Ask ChatGPT</span><span class="mic"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="go"><svg viewBox="0 0 24 24" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M5 10v4M9 7v10M13 9v6M17 6v12M21 10v4"/></svg></span></div>
 </div>
+<div class="sx" id="sx"><b>{{TA}}心里</b><span>{{心声}}</span><em id="sxz">{{心声译}}</em></div>
 <div class="foot"><button onclick="card.gaze()">Ta 眼里</button><button onclick="card.history()">翻旧的</button></div>
 <script>(function(){
 var n=(window.STATE||{}).now||{},C=document.getElementById('c'),T=n['TA']||'他';
@@ -48,5 +52,6 @@ var seq=[['u',n['问AI']],['a',n['AI答']],['u',n['他追问']],['a',n['AI再答
 function bub(k,t){var e=document.createElement('div');if(k==='u'){e.className='u';e.textContent=t}else{e.className='a';e.innerHTML=md(t)+ACT}C.appendChild(e);C.scrollTop=1e6}
 var i=0;(function next(){if(i>=seq.length){var v=String(n['采纳']||'').trim();if(v){var e=document.createElement('div');e.className='verdict';e.textContent=v==='采纳'?'✓ '+T+'照着 GPT 说的回了':v==='没采纳'?'✗ '+T+'没听 GPT 的':'△ '+T+'只听了一半';C.appendChild(e);C.scrollTop=1e6}return}
   var s=seq[i++];if(s[0]==='a'){var w=document.createElement('div');w.className='dots';w.innerHTML='<span></span>';C.appendChild(w);setTimeout(function(){w.remove();bub('a',s[1]);setTimeout(next,500)},700)}else{bub('u',s[1]);setTimeout(next,500)}})();
+var sx=document.getElementById('sx');if(!String(n['心声']||'').trim())sx.style.display='none';else if(n['心声译'])sx.onclick=function(){sx.classList.toggle('on')};
 if(!seq.length)bub('a','（这一轮'+T+'没来问）');
 })();</script>
