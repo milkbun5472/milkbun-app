@@ -29500,7 +29500,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const momLive = () => liveChars.filter(c => !(settingsFor(c.id) || {}).engineerEyes);
   const momBodyName = nm => { const c = momCharByName(nm); return !!(c && (settingsFor(c.id) || {}).engineerEyes); };
   // 朋友圈里一个人的人设摘要：评论区的几处共用这一份，口气才对得上
-  const momPersonaBrief = c => (typeof groupPersonaText === "function" ? groupPersonaText(c && c.persona, 300) : String((c && c.persona) || "").slice(0, 300)).replace(/\s+/g, " ");
+  // 300 字太少（她 2026-12-16「角色发朋友圈其他角色回复还是不贴他们的人设」）：300 字之后剩下的只是个标签，口气全靠模型猜，几个人一个味。放到 1200
+  const momPersonaBrief = c => (typeof groupPersonaText === "function" ? groupPersonaText(c && c.persona, 1200) : String((c && c.persona) || "").slice(0, 1200)).replace(/\s+/g, " ");
+  // 他平时跟她怎么说话：最近亲口打的几句短话，口气、用词、语气词照这个来（只给口气，不许拿这些话的内容当评论）
+  const momVoiceOf = c => { if (!c || c.npc) return "";
+    const said = ((chatsRef.current || {})[c.id] || []).filter(m => m && m.role === "assistant" && !m.recalled && !m.kind && typeof m.content === "string" && m.content.trim())
+      .slice(-40).map(m => m.content.replace(/\s+/g, " ").trim()).filter(x => x.length >= 2 && x.length <= 60).slice(-8);
+    return said.length ? "；平时说话的口气（只学口气、不搬内容）：" + said.map(x => "「" + x + "」").join("") : ""; };
   const momentReplies = async (mom, opts) => {
     const o = opts || {};
     const more = !!o.more, text = o.text || "", replyTo = o.replyTo || null;
@@ -29583,7 +29589,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         return rows.length ? "\n【评论区里谁是谁】" + rows.join("；") + "；「" + meName + "」＝用户本人，评论区里只有这一个是她。角色之间照各自的关系说话，别把另一个角色当成她。" : "";
       })();
       // 名单上除了主答的那位，别人原来连人设都没有，只有个名字——模型只能照名字猜口气（她 2026-10-26）
-      const _rosterPersona = [...new Set(roster.map(momCharByName).filter(c => c && c.id !== primary.id))].slice(0, 8).map(c => "- " + (c.remark || c.name) + (c.remark && c.remark !== c.name ? "（" + c.name + "）" : "") + "：" + momPersonaBrief(c)).join("\n");
+      const _relTo = c => author && c.id !== author.id ? (((rels[c.id + "->" + author.id] || rels[author.id + "->" + c.id] || {}).label || "").trim()) : "";
+      const _rosterPersona = [...new Set(roster.map(momCharByName).filter(c => c && c.id !== primary.id))].slice(0, 8).map(c => "- " + (c.remark || c.name) + (c.remark && c.remark !== c.name ? "（" + c.name + "）" : "")
+        + (_relTo(c) ? "〔跟" + author.name + "：" + _relTo(c) + "〕" : "") + "：" + momPersonaBrief(c) + (typeof charLangLine === "function" ? charLangLine(c) : "") + momVoiceOf(c)).join("\n");
       const _rosterBlock = _rosterPersona ? "\n【评论区里别人各自是什么样的人（他们开口照各自的人设和口气，别都写成一个味）】\n" + _rosterPersona + "\n" : "";
       const system = bundle + _rosterBlock + (isMine ? MOMENT_TAKEOUT_ASK + momentCartAsk() + momStrangerPairs([...new Set(roster.map(momCharByName).filter(Boolean))]) : "") + "\n\n【场景】" + scene + (thread ? "\n【评论区已有的往来（按时间先后，你都看得到、要接着聊，别重复也别跳戏）】\n" + thread + "\n" : "") + whoLines + (more ? "\n" + moreAsk + "\n只输出 JSON：{\"replies\":[{\"author\":\"说话的人\",\"replyTo\":\"回复谁（回这条朋友圈本身就填 null）\",\"text\":\"内容\",\"who\":\"（只有人设里提到的人才填）身份词\"}]}" : "\n用户「" + meName + "」" + lastLine + "可能回复的人：" + roster.concat(_threadPeople).join("、") + "。请生成他们对【用户这条最新评论「" + text + "」】的回复——**必须直接回应用户说的这句话的具体内容、并接住上面评论区已经聊到的脉络（像微信朋友圈里回复评论那样，有来有往、能接着上一轮往下聊），别答非所问、别自说自话、别把前面聊过的又重说一遍。绝对不许用「看到啦」「收到」这种敷衍空话搪塞**；至少一条（保底），谁最合适谁回，1-3 条，各自符合人设与关系，短句、有具体内容。这是大家在评论区一起聊：除了回用户，也可以接评论区里别人刚说的（包括这一轮前面那条），回谁就把那人的名字填进 replyTo。\n只输出 JSON：{\"replies\":[{\"author\":\"回复者名\",\"replyTo\":\"回复谁（回用户就填用户的名字）\",\"text\":\"回复内容\"}]}");
       // 顺手私聊（她 2026-11-21「为啥不能同一次调用」）：她在【他自己那条】底下留言时，同一次里让发帖的他决定要不要再私聊她几句；主动消息的闸照守
