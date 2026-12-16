@@ -9124,6 +9124,8 @@ async function saveImgOriginal(ref, name) {
 //   安卓、没有分享面板的：一张张走普通下载（安卓那条见 saveFile 的注释）。
 // items: [{ ref, name }]；回 { n: 存了几张, left: 没轮到的 items, miss: 取不到图的张数, via }
 const IMG_BATCH = 30;
+const _nativeImgBridge = () => { try { const b = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeExport; return b && typeof b.postMessage === "function" ? b : null; } catch (e) { return null; } };
+const _blobB64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result || "").split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
 async function saveImgsBatch(items) {
   const list = (Array.isArray(items) ? items : []).filter(x => x && x.ref);
   const take = list.slice(0, IMG_BATCH), left = list.slice(IMG_BATCH);
@@ -9133,6 +9135,24 @@ async function saveImgsBatch(items) {
     if (b && b.size) files.push(_imgFileOf(await _imgPhotoReady(b), take[i].name, take.length > 1 ? files.length + 1 : 0)); else miss++;
   }
   if (!files.length) return { n: 0, left: left, miss: miss, via: "none" };
+  // 苹果壳里直接写进相册（她 2026-12-16「苹果壳存图永远不行，都是只能存共享相册」）：壳里的分享面板只给「共享相簿」「存到文件」。
+  //   壳认得 saveImage 就一张张交给它存；旧壳不认（unknown_op）就照旧走分享面板。不受「一面板 30 张」的限制，没轮到的也一起存掉
+  const nb = _nativeImgBridge();
+  if (nb) {
+    let n = 0, denied = false, old = false;
+    for (let i = 0; i < list.length && !old && !denied; i++) {
+      let f = i < files.length ? files[i] : null;
+      if (!f) { const b = await _imgBlobOf(list[i].ref); if (!(b && b.size)) { miss++; continue; } f = _imgFileOf(await _imgPhotoReady(b), list[i].name, n + 1); }
+      try { const r = await nb.postMessage({ op: "saveImage", data: await _blobB64(f) });
+        if (r && r.ok === true) n++; else if (r && r.error === "unknown_op") old = true; else if (r && r.error === "denied") denied = true; else miss++;
+      } catch (e) { old = true; }
+    }
+    if (!old) {
+      if (denied && typeof window !== "undefined" && window.__toast) window.__toast("没有相册权限：去 iPhone 设置 → 这个 App → 照片，选「仅添加」", 6000);
+      else if (n && list.length === 1 && typeof window !== "undefined" && window.__toast) window.__toast("存进相册了");   // 壳里直接存不弹面板，单张说一声；好几张的由调用那头报张数
+      return { n: n, left: [], miss: miss, via: "native" };
+    }
+  }
   if (typeof navigator !== "undefined" && navigator.share && !_isAndroid() && (!navigator.canShare || navigator.canShare({ files: files }))) {
     const t0 = Date.now();
     try { await navigator.share({ files: files }); return { n: files.length, left: left, miss: miss, via: "share" }; }
