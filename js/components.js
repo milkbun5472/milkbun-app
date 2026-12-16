@@ -19469,7 +19469,7 @@ function stateTplFor(charSettings) {
   try { return cleanStateTpl(typeof loadJSON === "function" ? loadJSON("x_stateTplGlobal", null) : null); } catch (e) { return null; }
 }
 // 心声卡盲盒（她 2026-12-16「设定好几套，然后随机每一轮出现哪个」→「纯随机可以」）：
-//   聊天设置里从「我存的心声卡」勾几张进盲盒（stateTplBox：那几张的 id），勾了两张以上就每轮随机抽一张，跟上一轮不重样；
+//   聊天设置里从「我存的心声卡」勾几张进盲盒（stateTplBox：那几张的 id），勾了两张以上就每轮随机抽一张（纯随机，可能连着出同一张）；
 //   抽中的 id 记在这一轮的心声上（tplId），往回翻也照当时那张。不够两张就照旧用上面那一套
 function stateTplBoxOf(charSettings) {
   const ids = Array.isArray(charSettings && charSettings.stateTplBox) ? charSettings.stateTplBox : [];
@@ -19481,8 +19481,8 @@ function stateTplRoll(charSettings, lastId) {
   const box = stateTplBoxOf(charSettings);
   if (!box.length) return null;
   if (box.length === 1) return box[0];   // 只勾一张＝固定用这张（她 2026-12-16「不设盲盒怎么就选一个啊」）
-  const pool = box.filter(x => x.id !== lastId);
-  return (pool.length ? pool : box)[Math.floor(Math.random() * (pool.length ? pool : box).length)];
+  // 纯随机，可以连着出同一张（她 2026-12-16「只有三个不就是轮换了吗」：原来不许跟上一轮重样，三张里每轮只剩两张可抽，像在轮流）
+  return box[Math.floor(Math.random() * box.length)];
 }
 // 这一轮那张：记着 tplId 就照它，那张后来从盲盒或架子上拿掉了就退回平常那套
 function stateTplForTurn(charSettings, tplId) {
@@ -19656,7 +19656,7 @@ function StateTplBoxPick({ box, onBox }) {
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "盲盒" + (box.length >= 2 ? " · 开着，" + box.length + " 张轮着出" : box.length === 1 ? " · 固定用勾的这一张" : "")),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 8px" } },
       !shelf.length ? "先把心声卡「存成我的一张」，再回这里勾。"
-        : "从我存的心声卡里勾：只勾一张就一直用那张；勾两张以上，每轮随机出一张（不跟上一轮重样），他按抽到那张的栏填。勾了就不用上面那一套；一张不勾照旧用上面那套。"),
+        : "从我存的心声卡里勾：只勾一张就一直用那张；勾两张以上，每轮随机出一张（纯随机，可能连着出同一张），他按抽到那张的栏填。勾了就不用上面那一套；一张不勾照旧用上面那套。"),
     shelf.length ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, shelf.map(it => h("button", { key: it.id, "data-wk": "statetplboxpick", "data-on": on(it.id) ? "1" : "0",
       onClick: () => onBox(on(it.id) ? box.filter(x => x !== it.id) : box.concat(it.id)), className: "active:opacity-70",
       style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on(it.id) ? t.ink : t.line), background: on(it.id) ? t.ink : "transparent", color: on(it.id) ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, it.name))) : null);
