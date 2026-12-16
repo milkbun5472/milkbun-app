@@ -1067,10 +1067,13 @@ function pickTextFile(onMsg, opts) {
 function fileCardActions(m) {
   const text = String((m && m.text) || ""), name = (m && m.name) || "文件.txt";
   const toast = window.__toast || (() => {});
+  const live = m && m.pending && Date.now() - (m.ts || 0) <= 720000, dead = m && (m.failed || (m.pending && !live));
+  const re = m && m.lf && !live && typeof window.__rewriteLongFile === "function" ? [["重写", () => window.__rewriteLongFile(m)]] : [];
+  if (dead) return re;
   return [
     ["复制全部", async () => { const ok = typeof copyText === "function" && await copyText(text); toast(ok ? "整份复制好了" : "没复制上"); }],
     ["存成文件", async () => { try { await saveTextFile(name, text, /\.css$/i.test(name) ? "text/css" : /\.json$/i.test(name) ? "application/json" : /\.md$/i.test(name) ? "text/markdown" : "text/plain"); } catch (e) { toast("没存成：" + ((e && e.message) || e)); } }]
-  ];
+  ].concat(re);
 }
 function FileCard({ m, actions }) {
   const t = useTheme();
@@ -1078,7 +1081,7 @@ function FileCard({ m, actions }) {
   const stale = m.pending && Date.now() - (m.ts || 0) > 720000;
   if (stale) m = { ...m, pending: false, failed: true };
   const blank = m.pending || m.failed, open = open0 && !blank;
-  if (blank) actions = null;
+  if (m.pending) actions = null;
   const ext = (String(m.name || "").match(/\.([a-z0-9]+)$/i) || [, "txt"])[1].toUpperCase();
   const kb = m.size ? (m.size < 1024 ? m.size + " B" : (m.size / 1024).toFixed(m.size < 10240 ? 1 : 0) + " KB") : "";
   return h("div", { "data-wk": "filecard", style: { width: 240, maxWidth: "100%", background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, overflow: "hidden" } },

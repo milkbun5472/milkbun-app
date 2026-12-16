@@ -16453,7 +16453,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }
       // TA 发回来的文件（她 2026-11-18「角色给他发文档他能改了发回来吗」「都做吧」）：跟她发的同一种消息，挂在TA那侧，点开能看、能存
       const _lf = typeof longFileSpec === "function" ? longFileSpec(parsed.file) : null;
-      if (_lf) { sendLongFile(chatKey, char.id, _lf, turnId, { context: recentChatText(char) }); delivered = true; }
+      if (_lf) { sendLongFile(chatKey, char.id, _lf, turnId); delivered = true; }
       else if (parsed.file && typeof parsed.file === "object" && String(parsed.file.text || "").trim()) {
         const _ft = String(parsed.file.text), _fn = String(parsed.file.name || "").trim().replace(/[\\/:*?"<>|]/g, "").slice(0, 60) || "文件.txt";
         pChat(chatKey, p => [...p, { role: "assistant", kind: "file", turnId, name: /\.[a-z0-9]{1,5}$/i.test(_fn) ? _fn : _fn + ".txt", text: _ft, chars: _ft.length,
@@ -16772,21 +16772,43 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // OOC：跳出角色直接问模型（调整/问状态）。my ooc + system 回复都不进角色扮演上下文。
   // 长文件单独写（她 2026-12-15「为啥我让他写8000字文件他不写」）：先落一张「写着」的文件，另一次调用写好全文再填进去。
   //   不占聊天那条道，她可以接着聊；写失败就把那张改成失败、说一声，不留半截
-  const sendLongFile = (chatKey, charId, spec, turnId, o) => {
-    const fid = "lf_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-    pChat(chatKey, p => [...p, { role: "assistant", kind: "file", turnId, fid, pending: true, name: spec.name, text: "", chars: 0, content: "[文件] " + spec.name, ts: Date.now(), read: false }]);
+  // 写的时候给它看真聊过的东西（她 2026-12-16「模型直接编了一堆不存在的东西」）：原来只给最近 8 条，前因后果全靠它编。
+  //   现在交最近 60 条、标清谁说的，并要它只写这里面真发生过的
+  const longFileHistory = chatKey => {
+    const uN = (profile && profile.name) || "她";
+    const char = characters.find(c => c.id === (String(chatKey).split("::room::")[0]));
+    return (chatsRef.current[chatKey] || []).filter(m => m && !m.recalled && !isOocMsg(m) && contextAllowsMessage(m) && m.content && m.kind !== "file")
+      .slice(-60).map(m => (m.role === "user" ? uN : m.role === "assistant" ? ((char && char.name) || "TA") : "旁白") + (m.ts ? "（" + fmtStampAI(m.ts) + "）" : "") + "：" + String(m.content).slice(0, 400)).join("\n");
+  };
+  const runLongFile = (chatKey, charId, fid, spec, kind) => {
     const char = characters.find(c => c.id === charId);
-    const who = o && o.kind === "ooc" ? "你是幕后的写作助手，替用户写她要的东西。" + (char ? "相关角色：" + char.name + "。人设：" + String(char.persona || "").slice(0, 3000) : "")
+    const who = kind === "ooc" ? "你是幕后的写作助手，替用户写她要的东西。" + (char ? "相关角色：" + char.name + "。人设：" + String(char.persona || "").slice(0, 3000) : "")
       : char ? "你是" + char.name + "，这份文件是你亲手写给她的。人设：" + String(char.persona || "").slice(0, 3000) : "";
-    writeLongFile(apiFor(charId), spec, { who, context: String((o && o.context) || "").slice(-6000), logFrom: "写长文件" }).then(t => {
+    const ctxText = longFileHistory(chatKey);
+    writeLongFile(apiFor(charId), spec, { who, context: ctxText, logFrom: "写长文件" }).then(t => {
       if (!t) throw new Error("没写出来");
       let sz = t.length; try { sz = new Blob([t]).size; } catch (e) {}
-      pChat(chatKey, p => p.map(m => m.fid === fid ? { ...m, pending: false, text: t, chars: t.length, size: sz } : m));
+      pChat(chatKey, p => p.map(m => m.fid === fid ? { ...m, pending: false, failed: false, ts: Date.now(), text: t, chars: t.length, size: sz, content: "[文件] " + spec.name } : m));
     }).catch(e => {
       pChat(chatKey, p => p.map(m => m.fid === fid ? { ...m, pending: false, failed: true, content: "[文件] " + spec.name + "（没写成）" } : m));
       toast("文件没写成：" + ((e && e.message) || "重试"));
     });
   };
+  // 长文件单独写（她 2026-12-15「为啥我让他写8000字文件他不写」）：先落一张「写着」的文件，另一次调用写好全文再填进去。
+  //   不占聊天那条道，她可以接着聊；写失败就把那张改成失败、说一声，不留半截。spec 留在卡上，卡底下「重写」照它再写一遍
+  const sendLongFile = (chatKey, charId, spec, turnId, o) => {
+    const fid = "lf_" + Date.now() + "_" + Math.floor(Math.random() * 1000), kind = (o && o.kind) || "";
+    pChat(chatKey, p => [...p, { role: "assistant", kind: "file", turnId, fid, pending: true, name: spec.name, text: "", chars: 0, content: "[文件] " + spec.name, ts: Date.now(), read: false, lf: { chatKey, charId, spec, kind } }]);
+    runLongFile(chatKey, charId, fid, spec, kind);
+  };
+  useEffect(() => {
+    window.__rewriteLongFile = m => {
+      const lf = m && m.lf; if (!lf || !m.fid) return;
+      pChat(lf.chatKey, p => p.map(x => x.fid === m.fid ? { ...x, pending: true, failed: false, ts: Date.now() } : x));
+      runLongFile(lf.chatKey, lf.charId, m.fid, lf.spec, lf.kind);
+    };
+    return () => { delete window.__rewriteLongFile; };
+  });
   const oocReply = async (charId, text, chatKey = charId) => {
     if (laneBusy("c:" + chatKey) || !text || !text.trim()) return;
     const char = characters.find(c => c.id === charId);
@@ -16822,7 +16844,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ts: Date.now(),
         turnId: "ooc_" + Date.now()
       }]);
-      if (res.file) sendLongFile(chatKey, charId, res.file, "oocf_" + Date.now(), { kind: "ooc", context: oocCtx.recentChat });
+      if (res.file) sendLongFile(chatKey, charId, res.file, "oocf_" + Date.now(), { kind: "ooc" });
     } catch (e) {
       toast("OOC 失败：" + (e.message || "重试"));
     } finally {

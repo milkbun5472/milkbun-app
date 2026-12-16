@@ -13280,7 +13280,7 @@ function longFileSpec(f) {
 async function writeLongFile(p, spec, opts) {
   const o = opts || {};
   const sys = (o.who ? o.who + "\n\n" : "") + "现在只做一件事：写一份文件的全文，文件名「" + spec.name + "」。" + (spec.chars ? "篇幅约 " + spec.chars + " 字，写足，不要缩水、不要中途收尾。" : "篇幅照要求写足。")
-    + "\n只输出文件正文本身：不要开场白、不要解释、不要代码块、不要 JSON。" + (o.context ? "\n\n【写的时候要参考的上下文】\n" + o.context : "");
+    + "\n只输出文件正文本身：不要开场白、不要解释、不要代码块、不要 JSON。" + (o.context ? "\n\n【你们真聊过的（按时间先后）】\n" + o.context + "\n\n⚠️写到发生过的事，只能用上面真有的：时间、地点、天气、谁说了哪句话、谁做了什么，都照上面来，不许另编没发生过的经过、对白、人物和细节，也不许改掉上面写明的数字。上面没写到的就不写，篇幅靠把真发生的事和此刻的心里话写深写透来撑，不靠编情节。" : "");
   const raw = await callAI(p, sys, [{ role: "user", content: "要求：\n" + spec.write }], { ...LONG_WRITE, logFrom: o.logFrom || "写长文件" });
   return String(raw || "").replace(/^```[a-z]*\n?|\n?```\s*$/gi, "").trim();
 }
