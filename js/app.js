@@ -2665,6 +2665,9 @@ function App() {
     return () => { cancelled = true; };
   }, []);
   // 点锁屏通知回到 app：打开对应角色的私聊（index.html 的 SW 监听里会调这个）
+  // 通知头像先备好（她 2026-12-16「后台通知显示角色头像也不行」）：切到后台以后再去读图、缩图常常做不完，
+  //   app 开着时把每个人的小图缩好放着，后台那一下直接用。角色列表一变就补新的，已经缩过的不再做
+  useEffect(() => { const t = setTimeout(() => { try { if (window.Notify && window.Notify.warmIcons) window.Notify.warmIcons((characters || []).map(c => c && c.avatarImage)); } catch (e) {} }, 4000); return () => clearTimeout(t); }, [characters]);
   useEffect(() => {
     // 把以前聊天里她自己发过的真照片补进本机照片库（照片库 10-09 才开始自动收，之前发的没进去）。
     //   她在照片库里点了才跑；单聊、群聊、线下都翻一遍，已经在库里的不动。返回补进去几张

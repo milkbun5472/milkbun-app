@@ -385,7 +385,7 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         let url = FileManager.default.temporaryDirectory
           .appendingPathComponent("notif-\(UUID().uuidString).\(ext)")
         if (try? bytes.write(to: url)) != nil,
-           let att = try? UNNotificationAttachment(identifier: "avatar", url: url, options: nil) {
+           let att = try? UNNotificationAttachment(identifier: "avatar", url: url, options: [UNNotificationAttachmentOptionsTypeHintKey: ext == "png" ? "public.png" : "public.jpeg"]) {
           c.attachments = [att]
         }
       }
