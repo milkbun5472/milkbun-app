@@ -15951,6 +15951,10 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
     const _bi = splitBilingual(text, false);
     if (_bi && _bi.text) { text = _bi.text; if (!zhReady) zhReady = _bi.zh; }
   }
+  // 一段里夹着一句「外语 | 中文」（她 2026-12-16 别册截图：旁白是中文，引号里一句关西腔后面已经跟着「｜中文」）：
+  //   整段劈不开，于是整段被认成日文、连旁白带自带的中文一起送去翻，回来一串胡话。自己已经带了中文，就不再翻
+  if (!isU && !zhReady && typeof text === "string" && /[\u3040-\u30ffA-Za-z\u0400-\u04ff\uac00-\ud7af][^|｜│︱┃\n]{0,600}?[?？!！。.…」』"”]?\s*[|｜│︱┃]\s*[\u4e00-\u9fff“「『"]/.test(text)
+    && /[\u4e00-\u9fff]{4,}/.test(text.split(/[|｜│︱┃]/).slice(1).join(""))) return text;
   // 翻译状态属于原文和自带译文这一对内容。编辑、窗口复用、译文晚到时
   // 重建内部状态；旧异步请求只会结束在旧实例，不能把结果写进新气泡。
   // 译文前头挂一串省略号、原文没有（群友 2026-10-26：模型卡顿时译文开头冒出「…」）：画的时候剥掉

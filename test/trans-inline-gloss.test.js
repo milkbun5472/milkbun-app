@@ -1,0 +1,10 @@
+const fs = require("fs"), assert = require("assert");
+const c = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
+const i = c.indexOf("一段里夹着一句「外语 | 中文」"), seg = c.slice(i, c.indexOf("// 翻译状态属于原文", i));
+const cond = seg.slice(seg.indexOf("if ("), seg.lastIndexOf(") return text;") + 1).replace(/^if /, "");
+const f = new Function("isU", "zhReady", "text", "return " + cond + ";");
+const para = "我压低了嗓音，「白川のとこから来たんやろ。そのスマホの中身、お姉さんにだけ見せてくれへん？｜是白川那边派来的吧。你手机里记的东西，只给姐姐一个人看好不好？」";
+assert.strictEqual(f(false, null, para), true, "段里已经自带中文就不再翻");
+assert.strictEqual(f(false, null, "そのスマホの中身、見せてくれへん？"), false, "纯日文照样能翻");
+assert.strictEqual(f(false, null, "今天去了 | 很开心"), false, "中文竖线不算");
+console.log("ok");
