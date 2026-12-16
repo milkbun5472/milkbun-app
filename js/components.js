@@ -5345,7 +5345,7 @@ function ClassImportSheet({ ownerName, onParse, onSave, onClose }) {
             onClick: () => { const n = onSave(rows.filter(r => String(r.title || "").trim()), termStart, termEnd); window.__toast && window.__toast(n ? "存好了 " + n + " 节课" : "没存进去（学期日期对不上？）"); if (n) onClose(); },
             className: "active:opacity-70 disabled:opacity-40", style: { flex: 2, padding: "12px 0", borderRadius: 12, border: "none", background: t.ink, color: t.bg2, fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))" } }, "存进日历")))));
 }
-function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, schedules: rawSchedules, profile, period, busy, genWeekBusy, initialView, onBack, onSaveEvent, onCopyMaskSched, onParseTimetable, onSaveClasses, onDelEvent, onGenMonth, onGenMyWeek, myWeekBusy, myMasks, maskKeyOf, onSavePeriod, onRecordPeriod, onSaveTimed, onDelTimed, onGenWeek, schedWeekKeys, onDelSchedDay: rawDelSchedDay, onDelSchedWeek, onDelSchedSeq: rawDelSchedSeq, onEditSchedSeq: rawEditSchedSeq }) {
+function Calendar({ onGenWeekMany, schedKeepOf, onSchedKeep, characters, calendar, calEvents, schedules: rawSchedules, profile, period, busy, genWeekBusy, initialView, onBack, onSaveEvent, onCopyMaskSched, onParseTimetable, onSaveClasses, onDelEvent, onGenMonth, onGenMyWeek, myWeekBusy, myMasks, maskKeyOf, onSavePeriod, onRecordPeriod, onSaveTimed, onDelTimed, onGenWeek, schedWeekKeys, onDelSchedDay: rawDelSchedDay, onDelSchedWeek, onDelSchedSeq: rawDelSchedSeq, onEditSchedSeq: rawEditSchedSeq }) {
   rawSchedules = window.CharDayLink ? window.CharDayLink.publicSchedules(rawSchedules) : rawSchedules;
   const t = useTheme();
   // 从聊天页「看 TA 的日程」进来时直接落在那个人身上（原来那个入口指向已退场的行程 app）
@@ -5389,6 +5389,8 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
   useEffect(() => { if (_followRef.current === _followKey) return; _followRef.current = _followKey; setDaySel(todayKey); setYm({ y: today.getFullYear(), m: today.getMonth() }); }, [_followKey]);
   const [form, setForm] = useState(null);        // 新增/编辑手填日程
   const [fab, setFab] = useState(false);
+  // 几个人一起排（群友 2026-12-16）：勾几个人、可填一句方向，一个接一个排，互相对得上
+  const [batch, setBatch] = useState(null);   // null＝没开；{ sel: [id…], wish }
   const [dayEv, setDayEv] = useState(null);      // 点开某个块看详情
   const [seqEdit, setSeqEdit] = useState(null);  // 改 AI 排的那一段（她 2026-10-11：「日程能不能搞个编辑，现在只能删除手动加」）
   const [evTitle, setEvTitle] = useState("");
@@ -5700,6 +5702,20 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
     personRow,
     mode === "month" ? monthView() : dayView(),
 
+    batch && h("div", { "data-wk": "calbatch", onClick: () => setBatch(null), style: { position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.32)", display: "flex", alignItems: "flex-end" } },
+      h("div", { onClick: e => e.stopPropagation(), style: { width: "100%", maxHeight: "80vh", overflowY: "auto", background: t.bg, borderRadius: "16px 16px 0 0", padding: "14px 16px calc(env(safe-area-inset-bottom) + 14px)" } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "几个人一起排剩下这几天"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4, lineHeight: 1.6 } }, "按勾的先后一个接一个排，后排的看得见先排的，碰面的事两边对得上。每人一次调用，原来这几天的日程会换掉。"),
+        h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 12 } },
+          (characters || []).filter(c => c && !c.isGroup).map(c => { const k = batch.sel.indexOf(c.id);
+            return h("button", { key: c.id, "data-wk": "calbatchpick", "data-on": k >= 0 ? "1" : "0", onClick: () => setBatch(b => ({ ...b, sel: k >= 0 ? b.sel.filter(x => x !== c.id) : b.sel.concat(c.id) })),
+              style: { minHeight: 36, padding: "0 12px", borderRadius: 999, border: "1px solid " + (k >= 0 ? t.ink : t.line), background: k >= 0 ? t.ink : "transparent", color: k >= 0 ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } },
+              (k >= 0 ? (k + 1) + " · " : "") + (c.remark || c.name)); })),
+        h("textarea", { "data-wk": "textarea", value: batch.wish, maxLength: 200, rows: 2, onChange: e => { const v = e.target.value; setBatch(b => ({ ...b, wish: v })); }, placeholder: "可以不填：这几天想让他们怎么过，比如周六一起去海边",
+          style: { width: "100%", marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", resize: "none" } }),
+        h("button", { "data-wk": "calbatchgo", disabled: batch.sel.length < 2 || genWeekBusy, onClick: () => { const cs = batch.sel.map(id => (characters || []).find(c => c.id === id)).filter(Boolean), w = String(batch.wish || "").trim(); setBatch(null); onGenWeekMany(cs, w); },
+          className: "w-full active:opacity-70 disabled:opacity-40", style: { marginTop: 12, minHeight: 46, borderRadius: 12, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } },
+          batch.sel.length < 2 ? "至少勾两个人" : "排这 " + batch.sel.length + " 个人"))),
     // FAB
     h("div", { style: { position: "absolute", right: 18, bottom: 22, zIndex: 30 } },
       fab && h("div", { "data-wk": "calfabmenu", style: { position: "absolute", right: 0, bottom: 62, width: 190, background: t.bg2, borderRadius: 16, boxShadow: "0 10px 30px rgba(0,0,0,0.16)", overflow: "hidden" } },
@@ -5710,6 +5726,8 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
           const asked = requestAppPrompt("AI 排剩下这几天", characterText(curChar, "这几天想让 " + ((curChar && (curChar.remark || curChar.name)) || "他") + " 怎么过？可以不填，不填就他自己排。只给方向，具体怎么排还是他自己定。"), "",
             v => onGenWeek(curChar, String(v || "").trim()), "排", { multiline: true, maxLength: 200, placeholder: "比如：这周在赶稿，少出门；周三晚上约了我吃饭" });
           if (!asked) onGenWeek(curChar); }, disabled: genWeekBusy, className: "w-full text-left active:opacity-60 disabled:opacity-40", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, padding: "13px 16px", borderTop: "1px solid " + t.line } }, genWeekBusy ? "　　正在排…" : "✨　AI 排剩下这几天"),
+        onGenWeekMany && (characters || []).filter(c => c && !c.isGroup).length > 1 && h("button", { "data-wk": "calfabitem", "data-part": "genmany", onClick: () => { setFab(false); setBatch({ sel: isCharView && curChar ? [curChar.id] : [], wish: "" }); }, disabled: genWeekBusy,
+          className: "w-full text-left active:opacity-60 disabled:opacity-40", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, padding: "13px 16px", borderTop: "1px solid " + t.line } }, "几个人一起排"),
         // 排日程时一直记着（群友 2026-11-04）：许愿是这一次的，这一格是常驻的，自动排也带上
         isCharView && schedKeepOf && onSchedKeep && h("button", { "data-wk": "calfabitem", "data-part": "keep", onClick: () => { setFab(false);
           requestAppPrompt("排日程时一直记着", characterText(curChar, "以后每次给 " + ((curChar && (curChar.remark || curChar.name)) || "他") + " 排日程（自动排、手动排都算）都带着这句方向。只给方向，哪天放得进、怎么放还是他自己排。清空就不带了。"),
