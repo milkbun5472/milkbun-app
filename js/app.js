@@ -5786,13 +5786,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const schedNamesOf = c => [c && c.name, c && c.remark].map(x => String(x || "").trim()).filter((x, i, a) => x.length >= 2 && a.indexOf(x) === i);
   const schedMentions = (q, c) => { const txt = String((q && q.title) || "") + " " + String((q && q.location) || ""); return schedNamesOf(c).find(nm => txt.indexOf(nm) >= 0) || ""; };
   // 有关系＝关系网上连着线（哪个方向都算），或者一个是另一个身边的配角；还得在同一个世界里
-  // 几个人一起排（群友 2026-12-16「许愿排日程的时候可以勾选几个人一起批量生成，一个一个生成容易冲突和对不上」）：
-  //   排着的这一批互相都算「身边的人」，不看有没有关系线——她勾在一起就是要他们对得上；一个接一个排，后排的看得见先排的
-  const schedBatchRef = typeof window !== "undefined" ? (window.__schedBatch = window.__schedBatch || { current: null }) : { current: null };   // 不用 hook：同一份跨渲染不变
-  const schedInBatch = (a, b) => !!(schedBatchRef.current && schedBatchRef.current.has(a) && schedBatchRef.current.has(b));
   const schedPeersOf = char => (characters || []).filter(c => c && c.id !== char.id && !c.isGroup && c.name
-    && (schedInBatch(char.id, c.id) || ((rels[char.id + "->" + c.id] || rels[c.id + "->" + char.id] || String(c.ownerId || "") === String(char.id) || String(char.ownerId || "") === String(c.id))
-    && schedWorldKey(c) === schedWorldKey(char))));
+    && (rels[char.id + "->" + c.id] || rels[c.id + "->" + char.id] || String(c.ownerId || "") === String(char.id) || String(char.ownerId || "") === String(c.id))
+    && schedWorldKey(c) === schedWorldKey(char));
   // 别人此刻的安排里写着跟TA在一起（群里 2026-10-31：「C 的行程上显示和他朋友在一起，但我去问他朋友，他朋友回答不是」）：
   //   每个人的日程是各排各的，C 的日程写着「跟谁谁吃饭」，谁谁那边一个字都不知道。
   //   这里反过来查一遍：别人【此刻】那一项里点了TA的名字，就告诉TA「你此刻是跟他在一起的」。角色、配角都算。
@@ -23442,7 +23438,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const days0 = (Array.isArray(dayKeys) ? dayKeys : [dayKeys]).filter(Boolean).slice(0, SCHED_PEER_DAYS);
     const namesMe = c => days0.some(k => (((plans[c.id] || {})[k] || {}).seqs || []).some(q => schedMentions(q, char)));
     // 关系线上开了「日常在一块儿」的（群友 2026-11-17）：一定在名单里、排最前，不占那几个名额
-    const daily = c => (typeof relDailyOn === "function" && relDailyOn(char.id, c.id)) || schedInBatch(char.id, c.id);
+    const daily = c => typeof relDailyOn === "function" && relDailyOn(char.id, c.id);
     const has = schedPeersOf(char).filter(c => Object.keys(plans[c.id] || {}).length);
     const peers = has.filter(daily).concat(has.filter(c => !daily(c)).sort((a, b) => (namesMe(b) ? 1 : 0) - (namesMe(a) ? 1 : 0)).slice(0, SCHED_PEER_MAX));
     if (!peers.length) return "";
@@ -23686,7 +23682,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 一层只写一处——跟单天那边共用同一个 schedPeerBlock。
         + schedPeerBlock(char, want) + schedMapRule(char) + schedKeepLine(char.id)
         // 她给的方向（群友 2026-10-25）：跟重 Roll 带方向一个意思——给方向，不替他排
-        + (opts && opts.batchNote ? "\n【一起排】" + opts.batchNote : "")
         + (opts && opts.wish ? "\n【她希望这几天的方向】" + String(opts.wish).slice(0, 200) + "\n照这个方向排；具体哪天几点做什么，还是照你自己这个人和你的日子来。跟你的人设、你们之间说好的事对不上的地方，以人设和说好的为准。" : "")
         + "\n" + SCHED_WORLD_RULE + "\n" + SCHED_END_RULE + "\n" + SCHED_TENSE_RULE + window.CharDayLink.instruction(isDigital);
       // ⚠️同上：占位值只写说明，别给样例内容（一层写在两处，这是第二处）
@@ -43337,25 +43332,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const today = schedLocalDayKey(c), dowMon = (schedParseKey(today).getDay() + 6) % 7;
       const ok = await genScheduleWeek(c, { force: true, from: today, count: 7 - dowMon, wish: wish || "" });
       window.AutoGate.mark("schedule|" + c.id, schedMondayOf(today), ok);
-      return ok;
-    },
-    // 几个人一起排：一个接一个，这一批互相看得见（先排的已经换成新的，后排的对着新的排）
-    onGenWeekMany: async (list, wish) => {
-      const cs = (list || []).filter(Boolean); if (cs.length < 2) return;
-      schedBatchRef.current = new Set(cs.map(c => c.id));
-      const names = cs.map(c => c.remark || c.name).join("、");
-      let n = 0;
-      try {
-        for (let i = 0; i < cs.length; i++) {
-          const c = cs[i], today = schedLocalDayKey(c), dowMon = (schedParseKey(today).getDay() + 6) % 7;
-          toast("在排 " + (c.remark || c.name) + "（" + (i + 1) + "/" + cs.length + "）");
-          const ok = await genScheduleWeek(c, { force: true, from: today, count: 7 - dowMon, wish: wish || "",
-            batchNote: "这次是跟" + names + "一起排的：你们几个这几天的安排要互相对得上，碰面的事两边时间地点一致；没碰面的日子各过各的，别硬凑。" });
-          window.AutoGate.mark("schedule|" + c.id, schedMondayOf(today), ok);
-          if (ok) n++;
-        }
-      } finally { schedBatchRef.current = null; }
-      toast(n === cs.length ? "排好了：" + names : "排好了 " + n + "/" + cs.length + " 位，没排成的再单独排一次");
     },
     // 删：单天一处、整周一处，都落到同一个 delSchedDays 上
     schedWeekKeys: schedWeekKeysFrom,
