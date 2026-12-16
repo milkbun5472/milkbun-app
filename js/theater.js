@@ -46,10 +46,14 @@
   const rid = pre => pre + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
   // 前情提要改成小账本(结构化):
   // 一坨文字没法判断压缩有没有把东西压没了,也没法规定谁先被丢。
-  const LEDGER_KEYS = ["timeline", "facts", "openThreads", "objects"];
+  // 她 2026-12-16 群友「小剧场一演长就鬼打墙，一直重复已经做过的事，纠正也没用」：
+  //   pinned＝她自己记下的（长按「记进前情」、或在账本里手写），压缩不碰、永远不挤；
+  //   done＝已经做过的事，单独一栏、留得多、挤也最后挤——原来混在 timeline 里最先被丢，于是他理直气壮再做一遍
+  const LEDGER_KEYS = ["pinned", "done", "timeline", "facts", "openThreads", "objects"];
+  const LEDGER_CAP = { pinned: 40, done: 60, timeline: 20, facts: 20, openThreads: 20, objects: 14 };
   // 超长时的淘汰顺序:先丢流水与事实,【未了的线与物件最后才动】——
   // 最早的事件往往正是埋得最深的那条线,按时间一刀切会先把它扔掉。
-  const LEDGER_EVICT = ["timeline", "facts", "objects", "openThreads"];
+  const LEDGER_EVICT = ["timeline", "facts", "objects", "openThreads", "done"];   // pinned 不在里面：她记下的不挤
   const ledgerCount = L => LEDGER_KEYS.reduce((n, k) => n + ((L && L[k]) || []).length, 0);
   const ledgerChars = L => LEDGER_KEYS.reduce((n, k) => n + ((L && L[k]) || []).join("").length, 0);
   function shrinkLedger(L, maxChars) {
@@ -73,10 +77,11 @@
     if (p(prev, ["timeline", "facts"]) >= 4 && p(next, ["timeline", "facts"]) < 2) return false;
     return ledgerCount(next) > 0;
   }
+  const LEDGER_ZH = { pinned: "她记下的（一定照这个来）", done: "已经做过的事（不要再做一遍、也不要说没做过）", timeline: "已经发生", facts: "已确立的事实", openThreads: "还没了结的线", objects: "物件在谁手上" };
   const ledgerToText = L => LEDGER_KEYS.map(k => {
     const arr = (L && L[k]) || [];
     if (!arr.length) return "";
-    const zh = { timeline: "已经发生", facts: "已确立的事实", openThreads: "还没了结的线", objects: "物件在谁手上" }[k];
+    const zh = LEDGER_ZH[k];
     return "【" + zh + "】\n" + arr.map(x => "· " + x).join("\n");
   }).filter(Boolean).join("\n");
   // 覆盖到哪儿改用【内容哈希】而不是下标:删改过中间某条消息后,下标会静默错位,
@@ -251,6 +256,7 @@
     const [plusOpen, setPlusOpen] = useState(false); // + 菜单(骰子/便签/背景/出图)
     const [photoMenu, setPhotoMenu] = useState(null); // 长按剧照弹出的操作单:msg|null
     const [msgMenu, setMsgMenu] = useState(null);     // 长按正文弹出的操作单(分支):msg|null
+    const [ledgerEdit, setLedgerEdit] = useState(null); // 前情账本那一页：{ 栏: "一行一条的文字" }|null
     const pressRef = useRef(null);
     const fileRef = useRef(null);
     const [goalOpen, setGoalOpen] = useState(false); // 顶上那条目标条:缩成一行 / 展开全文
@@ -338,10 +344,18 @@
     // 滚动摘要(防长线失忆):超过 48 条后,把最老的部分浓缩进 line.summary,只留近 32 条逐句喂
     // 账本真实覆盖到第几条:sumSig 对不上当前前缀(中间删过图/改过话)就当没覆盖。
     // 压缩和演出两处都认这一个数,免得一处按哈希、一处按旧下标,中间漏掉一条。
+    // 账本之后的原文一律发、最多 150 条：账本跟得上时本来就只剩三四十条；跟不上（压缩失败）时，中间那段也不会掉进缝里
+    const HIST_CAP = 150;
     const sumDone = l => {
       const all = l.rounds.flatMap(r => r.msgs);
       return (l.sumSig && l.sumSig === histSig(all.slice(0, l.sumCount || 0))) ? (l.sumCount || 0) : 0;
     };
+    // 压缩没成：记一笔；连着两次没成就说一声（原来一声不响，账本停在旧的，中间那段哪儿都没有）。没压进去的那段照旧用原文发（见 HIST_CAP）
+    const sumFailed = lineId => { const l0 = (linesRef.current || []).find(x => x.id === lineId); const n = ((l0 && l0.sumFail) || 0) + 1;
+      update(list => list.map(x => x.id !== lineId ? x : { ...x, sumFail: n }));
+      if (n === 2) props.toast("前情账本这几次没整理成，先照原文接着演；演长了换条稳一点的线路"); };
+    // 改账本（记进前情、账本页里手改）都走这一处：账本和喂给模型的那段文字一起换
+    const setLedger = (lineId, fn) => update(list => list.map(x => { if (x.id !== lineId) return x; const L = fn(Object.assign({}, x.ledger || {})); return { ...x, ledger: L, summary: ledgerToText(L) }; }));
     const maybeSummarize = async lineId => {
       if (sumBusyRef.current || !props.active) return;
       const l = (linesRef.current || []).find(x => x.id === lineId);
@@ -356,24 +370,29 @@
       sumBusyRef.current = true;
       try {
         const prev = l.ledger && LEDGER_KEYS.some(k => (l.ledger[k] || []).length) ? l.ledger : null;
+        const pinned = (prev && prev.pinned) || [];
         const sys = "把小剧场剧情压缩进一本【前情账本】,不是写摘要散文。合并旧账本与新增剧情,输出四类条目,每条一句话:\n"
+          + "· done:【已经做过的事】,一件一句短话(谁对谁做了什么、去过哪儿、说开过什么、送过什么),旧账本里的一条不丢,新做的往后加。后面最怕的就是把做过的事再做一遍,所以这一栏宁可多留。\n"
           + "· timeline:已经发生的关键事件,按先后。\n"
           + "· facts:已经确立、后面不该被推翻的事实(身份、关系、真相、约定)。\n"
           + "· openThreads:【还没了结的线】——问了没答的、说了要做还没做的、悬着的威胁与承诺。这一类最要紧,宁可多留。\n"
           + "· objects:重要物件此刻在谁手上、什么状态(刀、信、底片、钥匙…)。没有就给空数组。\n"
           + "旧账本里的条目除非已经被剧情推翻或了结,否则一律保留;了结了的从 openThreads 挪进 timeline 或 facts。不要写文风渲染,不要复述对白。\n"
-          + "只输出 JSON:{\"timeline\":[],\"facts\":[],\"openThreads\":[],\"objects\":[]}";
-        const user = (prev ? "【旧账本】\n" + JSON.stringify(prev) + "\n\n" : "") + "【新增剧情】\n" + seg;
+          + "只输出 JSON:{\"done\":[],\"timeline\":[],\"facts\":[],\"openThreads\":[],\"objects\":[]}";
+        const prevNoPin = prev ? Object.assign({}, prev, { pinned: undefined }) : null;
+        const user = (pinned.length ? "【她记下的(只读,照着压,不用输出)】\n" + pinned.join("\n") + "\n\n" : "") + (prevNoPin ? "【旧账本】\n" + JSON.stringify(prevNoPin) + "\n\n" : "") + "【新增剧情】\n" + seg;
         const raw = await callAI(props.active, sys, [{ role: "user", content: user }], { timeout: 120000 });
         const p2 = extractJSON(raw) || {};
         const next = {};
-        LEDGER_KEYS.forEach(k => { next[k] = (Array.isArray(p2[k]) ? p2[k] : []).map(x => String(x || "").trim()).filter(Boolean).slice(0, 14); });
+        LEDGER_KEYS.forEach(k => { next[k] = k === "pinned" ? pinned.slice() : (Array.isArray(p2[k]) ? p2[k] : []).map(x => String(x || "").trim()).filter(Boolean).slice(-(LEDGER_CAP[k] || 14)); });
+        // 模型漏了 done 这一栏：旧的照留，不让「做过的事」被一次压缩清空
+        if (prev && (prev.done || []).length && !next.done.length) next.done = prev.done.slice();
         // 质量闸:压完发现受保护的记忆几乎没了,就当这次压缩没发生——
         // 宁可下一轮多喂点原文,也不能静默把几十轮剧情压成一句空话。
-        if (!ledgerOk(prev, next)) return;
-        const trimmed = shrinkLedger(next, 2400);
-        update(list => list.map(x => x.id !== lineId ? x : { ...x, ledger: trimmed, summary: ledgerToText(trimmed), sumCount: cut, sumSig: histSig(all.slice(0, cut)) }));
-      } catch (e) { /* 静默:下次再试 */ } finally { sumBusyRef.current = false; }
+        if (!ledgerOk(prev, next)) { sumFailed(lineId); return; }
+        const trimmed = shrinkLedger(next, 5000);
+        update(list => list.map(x => x.id !== lineId ? x : { ...x, ledger: trimmed, summary: ledgerToText(trimmed), sumCount: cut, sumSig: histSig(all.slice(0, cut)), sumFail: 0 }));
+      } catch (e) { sumFailed(lineId); } finally { sumBusyRef.current = false; }
     };
     const line = lines.find(l => l.id === playId) || null;
     const charOf = l => props.characters.find(c => c.id === l.charId) || {};
@@ -596,7 +615,7 @@
         ].filter(Boolean).join("\n\n");
         const base = allMsgs(line).slice(sumDone(line)).filter(m => m.role !== "photo");
         const hist = (text ? base.concat([{ role: "user", content: text, ts: Date.now() }]) : base)
-          .slice(-48).map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.content }));
+          .slice(-HIST_CAP).map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.content }));
         // 尾部守则(recency 最强处;史里有旧八股时 system 中段压不住自我模仿)
         // 尾部原先全是减法,冷淡角色被砍完就只剩「我看着你。」——必须在同一处补上加法
         const tail = line.vn ? characterText(char, "\n\n〔本拍守则〕只演我自己的一拍,绝不写「你」的动作、反应或台词,写到需要你行动处就停;用这个角色自己的说话方式,砍掉现成网文反应、连环强度词和总结旁白,不为凑篇幅加动作。")
@@ -1301,6 +1320,22 @@
                    .concat((window.StylePresets.list() || []).map(p => h("button", { "data-wk": "thrpreset", "data-on": line.presetOn && line.presetId === p.id ? "1" : "0", key: p.id,
                      onClick: () => update(list => list.map(l => l.id !== line.id ? l : { ...l, presetOn: true, presetId: p.id })),
                      style: S.btn(!!line.presetOn && line.presetId === p.id) }, p.name))))),
+             // 前情账本（她 2026-12-16「做吧」）：演长了他靠这本记早先的事；在这儿看他记了什么，错了改、漏了补。一行一条
+             h("div", { key: "lg", "data-wk": "thrledger", style: { marginBottom: 9 } },
+               h("div", { style: { display: "flex", alignItems: "center", gap: 6, marginBottom: 4 } },
+                 h("span", { style: S.lbl }, "前情账本"),
+                 h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, ledgerCount(line.ledger) ? ledgerCount(line.ledger) + " 条" : "还没整理过"),
+                 ledgerEdit ? null : h("button", { "data-wk": "thrledgeropen", onClick: () => setLedgerEdit(LEDGER_KEYS.reduce((o, k) => (o[k] = ((line.ledger || {})[k] || []).join("\n"), o), {})), style: S.btn(false) }, "看看 / 改")),
+               ledgerEdit ? h("div", null,
+                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 6 } }, "每一行是一条。早先的剧情演长了以后，他只靠这本记着；「她记下的」那一栏每一拍都带着，不会被挤掉。"),
+                 LEDGER_KEYS.map(k => h("div", { key: k, style: { marginBottom: 7 } },
+                   h("div", { style: S.lbl }, LEDGER_ZH[k]),
+                   h("textarea", { "data-wk": "input", value: ledgerEdit[k] || "", rows: Math.min(8, Math.max(2, String(ledgerEdit[k] || "").split("\n").length)),
+                     onChange: e => { const v = e.target.value; setLedgerEdit(o => Object.assign({}, o, { [k]: v })); },
+                     style: { width: "100%", padding: "7px 9px", borderRadius: 8, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6, resize: "vertical" } }))),
+                 h("div", { style: { display: "flex", gap: 8 } },
+                   h("button", { "data-wk": "thrledgersave", onClick: () => { const e2 = ledgerEdit; setLedger(line.id, () => LEDGER_KEYS.reduce((o, k) => (o[k] = String(e2[k] || "").split("\n").map(x => x.trim()).filter(Boolean).slice(-(LEDGER_CAP[k] || 20)), o), {})); setLedgerEdit(null); props.toast("前情账本改好了，下一拍就照这个"); }, style: S.btn(true) }, "存好"),
+                   h("button", { onClick: () => setLedgerEdit(null), style: S.btn(false) }, "取消"))) : null),
              h("div", { key: "gl", style: S.lbl }, "各轮目标"),
              line.rounds.map((r, i) => h("div", { "data-wk": "thrroundgoal", key: r.id, style: Object.assign({}, S.txt, { marginBottom: 3 }) }, "第" + (i + 1) + "轮:" + (r.goal || "自由演") + (r.goalDone ? " ✓" : r.failed ? " ✗失败" : i === line.rounds.length - 1 ? "(进行中)" : "(未完)"))),
              h("div", { key: "bt", style: { display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" } },
@@ -1351,7 +1386,7 @@
           : m.role === "user"
           // 你的那一拍写成剧本里的舞台提示:不套聊天气泡,左边一道细线、小一号、淡一点,
           // 和角色的正文同在一张纸上,读起来是一台戏而不是聊天框里夹了篇小说
-          ? h("div", { "data-wk": "thrmsg", "data-part": "user", "data-me": "1", key: m.id, style: { margin: "12px 14px 12px 22px", padding: "2px 0 2px 11px", borderLeft: "2px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(m.content) : m.content))
+          ? h("div", { "data-wk": "thrmsg", "data-part": "user", "data-me": "1", key: m.id, onPointerDown: () => pressMsg(m), onPointerUp: pressEnd, onPointerMove: pressEnd, onPointerLeave: pressEnd, onContextMenu: e => e.preventDefault(), style: { margin: "12px 14px 12px 22px", padding: "2px 0 2px 11px", borderLeft: "2px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(m.content) : m.content))
           : h("div", { "data-wk": "thrmsg", "data-part": "char", "data-me": "0", key: m.id, onPointerDown: () => pressMsg(m), onPointerUp: pressEnd, onPointerMove: pressEnd, onPointerLeave: pressEnd, onContextMenu: e => e.preventDefault(),
               style: Object.assign({ margin: "10px 14px" }, S.txt) }, m.content,
               // 这一拍的创作小稿（跟线下、同人文、穿书同一个展开）
@@ -1376,6 +1411,9 @@
              props.toast("在排长图…");
              try { const res = await OB.saveBook({ paras: OB.textParas(r.msgs.filter(m => m.role === "char" || m.role === "user").map(m => ({ text: m.content, me: m.role === "user" }))), paper: OB.paperOf("cream"), font: OB.fontOf("song"), fs: 17, lh: 1.9, title: (line.title || line.name || "小剧场"), sub: "", foot: "小剧场" });
                props.toast(OB.toastOf(res)); } catch (e) { props.toast("没存成：" + ((e && e.message) || e)); } }],
+           // 记进前情（她 2026-12-16）：纠正他的那句、要他一直记着的事，写进账本「她记下的」那一栏，每一拍都带着、不会被挤掉
+           ["记进前情", () => { const m = msgMenu; setMsgMenu(null); requestAppPrompt("记进前情", "这一句会一直带着，每一拍他都照着来，不会被挤掉。可以改成更清楚的一句，比如「已经一起去过海边了」。", String(m.content || "").slice(0, 200), v => { const t2 = String(v || "").trim(); if (!t2) return;
+               setLedger(line.id, L => Object.assign(L, { pinned: (L.pinned || []).concat([t2.slice(0, 200)]).slice(-40) })); props.toast("记下了，之后每一拍都带着"); }, "记下"); }],
            ["⑂ 从这里分支", () => branchFrom(msgMenu)],
            ["取消", () => setMsgMenu(null)]].map(([label, fn], i, arr) => h("button", { "data-wk": "thrsheetbtn", key: label, onClick: fn, style: { width: "100%", padding: "13px 0", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: i < arr.length - 1 ? t.ink : t.sub, background: "none", border: "none", borderTop: i ? "1px solid " + t.line : "none" } }, label))));
       return h("div", { "data-wk": "thrplay", style: S.wrap }, badges(),

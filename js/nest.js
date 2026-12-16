@@ -244,7 +244,7 @@
       try { refs.push(got.imgs[k] ? (typeof imgToVault === "function" ? await imgToVault(got.imgs[k]) : got.imgs[k]) : ""); } catch (e) { refs.push(""); }
     }
     window.__homePutCodeDecor("", got.code, "square", refs);
-    return /\{\{图\d+\}\}/.test(got.code) ? "摆上桌面了：它要用图，主屏长按它，在「写什么」里点「＋ 加一张图」放自己的" : "摆上桌面了：主屏长按它能挪、能改大小";
+    return /\{\{图\d+\}\}/.test(got.code) ? "摆上桌面了，在主屏最后一页：它要用图，长按它，在「写什么」里点「＋ 加一张图」放自己的" : "摆上桌面了，在主屏最后一页：长按它能挪、能改大小";
   }
   // 查手机点子 → 先记在这台手机上，应用商店点「新建一个 app」时填进那三格（谁的手机、哪间房她自己挑）
   const APPIDEA_KEY = "nest_appIdea";

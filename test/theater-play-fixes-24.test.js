@@ -21,7 +21,10 @@ test("演出切历史认 sumDone,和压缩用同一个数", () => {
 
 test("逐句喂的窗口不短于压缩阈值 48,中间不留空档", () => {
   const send = cut("const send = async", "const confirmGoal = ");
-  const n = +(send.match(/\.slice\(-(\d+)\)\.map\(m =>/) || [])[1];
+  // 窗口改成常量 HIST_CAP（她 2026-12-16：压缩失败时中间那段不能掉进缝里，放宽到 150）
+  assert.match(send, /\.slice\(-HIST_CAP\)\.map\(m =>/);
+  const src0 = require("fs").readFileSync(require("path").join(__dirname, "../js/theater.js"), "utf8");
+  const n = +(src0.match(/const HIST_CAP = (\d+);/) || [])[1];
   assert.ok(n >= 48, "窗口只有 " + n);
 });
 

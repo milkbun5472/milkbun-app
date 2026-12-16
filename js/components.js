@@ -7952,9 +7952,11 @@ function Home({
       var defPage = {};
       DEFAULT_LAYOUT.forEach(function (p, dp) { p.forEach(function (k) { defPage[k] = dp; }); });
       // v57.86 安全网扩容：widget 也救（widget 没有任何「重新添加」的 UI，掉了就是永久失踪；
+      // 装饰也算（她 2026-12-16「导入桌面组件找不到在哪儿」）：小窝里点「摆上桌面」时主屏没开着，那一件存进了装饰却没排进哪一页；
+      //   删装饰是从装饰表里删掉，表里还在的就是该摆着的，补到末页。
       // app/widget 一视同仁。故意退场的入口走「从 REG 删除」这条老路，见 v47.73 的 memo/diary）
       Object.keys(REG).forEach(function (key) {
-        if (REG[key] && (REG[key].kind === "app" || REG[key].kind === "widget") && hiddenW.indexOf(key) < 0 && !reach[key]) {
+        if (REG[key] && (REG[key].kind === "app" || REG[key].kind === "widget" || REG[key].kind === "decor") && hiddenW.indexOf(key) < 0 && !reach[key]) {
           var dp = REG[key].tail ? Math.max(0, out.length - 1) : defPage[key] != null ? defPage[key] : (out.length - 1);
           if (!out[dp]) out[dp] = [];
           out[dp].push(key);

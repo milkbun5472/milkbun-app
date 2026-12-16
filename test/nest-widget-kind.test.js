@@ -14,3 +14,7 @@ assert.ok(/const code = typeof splitDecorImport === "function" \? splitDecorImpo
 assert.ok(/api\("\/admin\/kind", \{ method: "POST", body: \{ item: it\.id, kind: to \} \}\)/.test(nest), "管理员能挪分类");
 assert.ok(/admin && !isPost \? \(moveOpen/.test(nest), "挪分类只给管理口令、帖子不挪");
 console.log("nest-widget-kind ok");
+
+// 她 2026-12-16「导入桌面组件找不到在哪儿」：小窝里摆的时候主屏没开着，装饰存了却没进哪一页 → 安全网把装饰也补到末页
+assert.ok(/REG\[key\]\.kind === "widget" \|\| REG\[key\]\.kind === "decor"\) && hiddenW\.indexOf\(key\) < 0 && !reach\[key\]/.test(comp), "没排进哪一页的装饰补回末页");
+console.log("nest-widget-kind orphan ok");
