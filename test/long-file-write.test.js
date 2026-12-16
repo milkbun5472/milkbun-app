@@ -17,9 +17,3 @@ assert(/\.slice\(-60\)\.map\(m => \(m\.role === "user"/.test(a), "写的时候�
 assert(/不许另编没发生过的经过/.test(e), "不许编没发生的事");
 assert(/不套跟内容不搭的模板格式/.test(e), "按文件种类写，别写成套话");
 assert(/只要是TA以自己的身份对她说话，就写成一整篇连贯的话/.test(e) && !/信、检讨、道歉/.test(e), "不点名分类");
-const cx = {}; vm.runInNewContext(grab("longFileCut") + ";this.f=longFileCut;", cx);
-assert.strictEqual(cx.f("对不起。\n\n沈屿白\n202"), true, "落款停在半截数字算断");
-assert.strictEqual(cx.f("我现在依然在楼下的便利店里坐着，电源插着，电脑"), true, "半句算断");
-assert.strictEqual(cx.f("对不起。\n\n沈屿白\n2026年12月15日"), false);
-assert.strictEqual(cx.f("好好睡一觉。"), false);
-assert(/for \(let k = 0; k < 3 && text && longFileCut\(text\); k\+\+\)/.test(e), "断了接着写，最多三次");

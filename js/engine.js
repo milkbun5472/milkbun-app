@@ -13277,28 +13277,12 @@ function longFileSpec(f) {
   const n = Math.round(Number(f.chars) || 0);
   return { name: /\.[a-z0-9]{1,5}$/i.test(name) ? name : name + ".txt", write: write.slice(0, 2000), chars: n > 0 ? Math.min(60000, n) : 0 };
 }
-// 结尾像不像收住了：最后一个字是句末标点、引号括号或省略号就算收住
-function longFileCut(t) {
-  const last = String(t || "").replace(/\s+$/, "").split("\n").pop().trim();
-  if (!last) return false;
-  if (/[。！？!?…」』”’）)\]】~～.—*]$/.test(last)) return false;   // 句末标点收住
-  if (last.length <= 16 && !/\d$/.test(last)) return false;         // 落款、署名、写全了的日期
-  return true;                                                       // 长句没收尾、落款停在半截数字
-}
 async function writeLongFile(p, spec, opts) {
   const o = opts || {};
   const sys = (o.who ? o.who + "\n\n" : "") + "现在只做一件事：写一份文件的全文，文件名「" + spec.name + "」。" + (spec.chars ? "篇幅约 " + spec.chars + " 字，写足，不要缩水、不要中途收尾。" : "篇幅照要求写足。")
     + "\n只输出文件正文本身：不要开场白、不要解释、不要代码块、不要 JSON。" + (o.context ? "\n\n【你们真聊过的（按时间先后）】\n" + o.context + "\n\n⚠️写到发生过的事，只能用上面真有的：时间、地点、天气、谁说了哪句话、谁做了什么，都照上面来，不许另编没发生过的经过、对白、人物和细节，也不许改掉上面写明的数字。上面没写到的就不写，篇幅靠把真发生的事和此刻的心里话写深写透来撑，不靠编情节。" : "") + "\n\n【怎么写】照要求要的那种东西本来的样子写。要求里列的要点是要写到的内容，不是章节提纲，别照着它排结构；标题、编号、分条只在这份东西本身就是查阅用的资料时才用。只要是TA以自己的身份对她说话，就写成一整篇连贯的话，用TA自己的嗓子：上面TA发过的消息就是TA平时怎么说话，用词、句子长短、脾气照那个来，像TA本人坐下来写的，不是代笔的范文。别写成套话：不套跟内容不搭的模板格式，不为凑字数排比、堆形容词和成串比喻、喊口号、总结升华；写具体的东西，说人话。这些写法要求是给你看的，别在文里提到它们。";
   const clean = r => String(r || "").replace(/^```[a-z]*\n?|\n?```\s*$/gi, "");
   let text = clean(await callAI(p, sys, [{ role: "user", content: "要求：\n" + spec.write }], { ...LONG_WRITE, logFrom: o.logFrom || "写长文件" })).trim();
-  // 写到一半断了就接着写（她 2026-12-16 两版都停在落款「202」）：很多线路一次最多吐八千来字，到顶就停在半句。
-  //   结尾不像收住了就把最后一截交回去，让它从断的那个字接着往下写，最多接三次
-  for (let k = 0; k < 3 && text && longFileCut(text); k++) {
-    const more = clean(await callAI(p, sys, [{ role: "user", content: "要求：\n" + spec.write }, { role: "assistant", content: text.slice(-3000) },
-      { role: "user", content: "上面写到这里断了。从最后一个字紧接着往下写，不要重复已经写过的任何一句，不要开场白，写完为止。" }], { ...LONG_WRITE, logFrom: o.logFrom || "写长文件" }));
-    if (!more.trim()) break;
-    text += more.replace(/^\s+/, m => /\n/.test(m) ? "\n" : "");
-  }
   return text.trim();
 }
 // OOC 的前几个来回（群友 2026-11-02 许愿：「同一轮我前面刚指导完，后面让它改完那段发我，它就不知道之前聊的是哪段了」）：
