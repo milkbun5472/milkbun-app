@@ -850,7 +850,9 @@
     const [show, setShow] = useState(null);
     const [open, setOpen] = useState(entry.cardId);   // 从小剧场退回来：直接打开那张卡
     const [albumChar, setAlbumChar] = useState("all");
-    const [albumRar, setAlbumRar] = useState("all");
+    const [albumRar0, setAlbumRar] = useState("all");
+    // 「没看过」只在测试券开着时有（她 2026-12-16「测试模式能不能稀有度那里也能 filter 没看过的」）：测试关了就回到全部
+    const albumRar = albumRar0 === "unread" && !((C().load().opt || {}).testInf) ? "all" : albumRar0;
     const [albumTheme, setAlbumTheme] = useState("all");   // 主题：日常 / 生日 / 你的生日 / IF 各主题
     useEffect(() => { setPgN(ALBUM_PG); }, [albumChar, albumRar, albumTheme]);   // 换筛选：回到头 100 张
     const [albumPick, setAlbumPick] = useState("");        // 正弹着哪一个下拉：who / rar / theme
@@ -991,7 +993,7 @@
     const isBad = c => !c.text && (!c.writing || C().writeStale(c));
     const byChar = (st.cards || []).filter(c => albumChar === "all" || c.charId === albumChar);
     const themeOf = c => c.kind === "if" ? (c.theme || "IF") : c.kind === "bday" ? "生日" : c.kind === "mybday" ? "你的生日" : c.kind === "anniv" ? "纪念日" : c.kind === "time" ? (c.timeText || TIME_ZH[c.timeAt] || "别的时间") : "日常";
-    const album = byChar.filter(c => (albumRar === "all" || (albumRar === "bad" ? isBad(c) : albumRar === "extra" ? (c.extras || []).some(x => x.text) : c.rarity === albumRar)) && (albumTheme === "all" || themeOf(c) === albumTheme)).slice().reverse();
+    const album = byChar.filter(c => (albumRar === "all" || (albumRar === "bad" ? isBad(c) : albumRar === "unread" ? !!(c.unread && c.text) : albumRar === "extra" ? (c.extras || []).some(x => x.text) : c.rarity === albumRar)) && (albumTheme === "all" || themeOf(c) === albumTheme)).slice().reverse();
     if (tab === "album") albumIds.current = album.map(c => c.id);
     // ── 卡池页像乙游那样：一整张大海报（一枚放大的邮票），左边一列小邮票换池，底下两颗大键；其余设置收进「⋯」 ──
     const NIGHT = "#15121f", PAPER = "#f4ecda", GOLD = "#e3b65c";
@@ -1270,11 +1272,11 @@
         // 一行三个下拉（她 2026-10-26：分类一行行往下加太高、往右滑不方便）：点开在下面弹一小块，选项换行平铺
         (() => { const chs = characters.filter(c => (st.cards || []).some(x => x.charId === c.id));
           const thAll = Array.from(new Set((st.cards || []).filter(c => albumChar === "all" || c.charId === albumChar).map(themeOf)));
-          const lab = { who: albumChar === "all" ? "全部" : ((charOf(albumChar) || {}).remark || (charOf(albumChar) || {}).name || "?"), rar: albumRar === "all" ? "全部" : albumRar === "bad" ? "没写好" : albumRar === "extra" ? "有番外" : albumRar, theme: albumTheme === "all" ? "全部" : albumTheme };
+          const lab = { who: albumChar === "all" ? "全部" : ((charOf(albumChar) || {}).remark || (charOf(albumChar) || {}).name || "?"), rar: albumRar === "all" ? "全部" : albumRar === "bad" ? "没写好" : albumRar === "unread" ? "没看过" : albumRar === "extra" ? "有番外" : albumRar, theme: albumTheme === "all" ? "全部" : albumTheme };
           const pill = (k, zh) => h("button", { key: k, "data-wk": "stampfilter", "data-part": k, "data-on": albumPick === k ? "1" : "0", onClick: () => setAlbumPick(albumPick === k ? "" : k), className: "flex-1 min-w-0 active:opacity-70",
             style: { padding: "7px 8px", borderRadius: 8, border: "1px solid " + (albumPick === k || lab[k] !== "全部" ? "#2f5d4a" : "rgba(47,42,34,.22)"), background: lab[k] !== "全部" ? "rgba(47,93,74,.08)" : "transparent", color: "#2f2a22", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, zh + "：" + lab[k] + " ▾");
           const opts = albumPick === "who" ? [["all", "全部 " + (st.cards || []).length]].concat(chs.map(c => [c.id, (c.remark || c.name) + " " + st.cards.filter(x => x.charId === c.id).length]))
-            : albumPick === "rar" ? [["all", "全部"], ["SSR", "SSR"], ["SR", "SR"], ["R", "R"]].concat(byChar.some(c => (c.extras || []).some(x => x.text)) ? [["extra", "有番外"]] : []).concat(byChar.some(isBad) ? [["bad", "没写好"]] : []).map(x => [x[0], x[1] + " " + (x[0] === "all" ? byChar.length : x[0] === "bad" ? byChar.filter(isBad).length : x[0] === "extra" ? byChar.filter(c => (c.extras || []).some(e => e.text)).length : byChar.filter(c => c.rarity === x[0]).length)])
+            : albumPick === "rar" ? [["all", "全部"], ["SSR", "SSR"], ["SR", "SR"], ["R", "R"]].concat(byChar.some(c => (c.extras || []).some(x => x.text)) ? [["extra", "有番外"]] : []).concat(byChar.some(isBad) ? [["bad", "没写好"]] : []).concat((st.opt || {}).testInf && byChar.some(c => c.unread && c.text) ? [["unread", "没看过"]] : []).map(x => [x[0], x[1] + " " + (x[0] === "all" ? byChar.length : x[0] === "bad" ? byChar.filter(isBad).length : x[0] === "extra" ? byChar.filter(c => (c.extras || []).some(e => e.text)).length : byChar.filter(c => c.rarity === x[0]).length)])
             : albumPick === "theme" ? [["all", "全部"]].concat(thAll.map(t2 => [t2, t2 + " " + byChar.filter(c => themeOf(c) === t2).length])) : [];
           const cur = albumPick === "who" ? albumChar : albumPick === "rar" ? albumRar : albumTheme;
           const set = v => { if (albumPick === "who") { setAlbumChar(v); setAlbumTheme("all"); } else if (albumPick === "rar") setAlbumRar(v); else setAlbumTheme(v); setAlbumPick(""); };
