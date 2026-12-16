@@ -6,3 +6,6 @@ f({ onFinish: r => { got = r; } }, "stop"); assert.strictEqual(got, "stop");
 assert.strictEqual((e.match(/_finishSay\(opts, /g) || []).length, 3, "三种方言都报");
 assert(/if \(cutByLimit && reply\) reply \+=/.test(a), "秋秋被截断就说一声");
 console.log("ok");
+assert(/if \(!streamDone && !finishAt && text\) finishReason = "cut";/.test(e), "流半路断了认成 cut");
+assert(/if \(cutByDrop && reply\) reply \+=/.test(a), "秋秋说清是半路断了");
+console.log("ok2");

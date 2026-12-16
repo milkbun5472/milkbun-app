@@ -1687,6 +1687,9 @@ async function callAIOnce(p, system, messages, opts) {
         stop: () => streamDone,
         tail: () => finishAt ? Math.max(0, 1000 - (Date.now() - finishAt)) : null
       });
+      // 既没收到 [DONE]、也没收到任何 finish_reason 就收工了：是连接半路断了，不是说完了（她 2026-12-16「秋秋也不应该有上限」——
+      //   原来这里默认填 "stop"，半路断掉的那截看起来跟正常说完一模一样）
+      if (!streamDone && !finishAt && text) finishReason = "cut";
       const _sseMsg = { content: text };
       if (rzn && rznKey) _sseMsg[rznKey] = rzn;
       return error ? { error } : { choices: [{ message: _sseMsg, finish_reason: finishReason }], usage: usage || {}, model: sseModel };
