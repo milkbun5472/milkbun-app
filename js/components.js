@@ -1074,17 +1074,21 @@ function fileCardActions(m) {
 }
 function FileCard({ m, actions }) {
   const t = useTheme();
-  const [open, setOpen] = useState(false);
+  const [open0, setOpen] = useState(false);
+  const stale = m.pending && Date.now() - (m.ts || 0) > 720000;
+  if (stale) m = { ...m, pending: false, failed: true };
+  const blank = m.pending || m.failed, open = open0 && !blank;
+  if (blank) actions = null;
   const ext = (String(m.name || "").match(/\.([a-z0-9]+)$/i) || [, "txt"])[1].toUpperCase();
   const kb = m.size ? (m.size < 1024 ? m.size + " B" : (m.size / 1024).toFixed(m.size < 10240 ? 1 : 0) + " KB") : "";
   return h("div", { "data-wk": "filecard", style: { width: 240, maxWidth: "100%", background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, overflow: "hidden" } },
     h("button", { "data-wk": "block", onClick: () => setOpen(v => !v), className: "w-full text-left active:opacity-70", style: { display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", background: "transparent", border: "none" } },
       h("div", { style: { minWidth: 0, flex: 1 } },
         h("div", { "data-wk": "filename", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.35, overflowWrap: "anywhere" } }, m.name || "文件"),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3 } }, [kb, (m.chars || 0) + " 字", m.cut ? "只给了前 " + (m.max || FILE_MAX) + " 字" : ""].filter(Boolean).join(" · "))),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3 } }, (m.pending ? ["正在写，写好了会填进来"] : m.failed ? ["没写成"] : null) || [kb, (m.chars || 0) + " 字", m.cut ? "只给了前 " + (m.max || FILE_MAX) + " 字" : ""].filter(Boolean).join(" · "))),
       h("div", { style: { flexShrink: 0, width: 38, height: 46, borderRadius: 4, border: "1px solid " + t.line, background: t.bg, display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: 6, fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".04em", color: t.tint } }, ext)),
     open ? h("div", { "data-wk": "filebody", style: { borderTop: "1px solid " + t.line, maxHeight: 320, overflowY: "auto", padding: "10px 12px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, transShow(m.text || ""))
-      : h("div", { style: { borderTop: "1px solid " + t.line, padding: "6px 12px", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "点开看内容"),
+      : h("div", { style: { borderTop: "1px solid " + t.line, padding: "6px 12px", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, blank ? "" : "点开看内容"),
     actions && actions.length ? h("div", { className: "flex", style: { borderTop: "1px solid " + t.line } },
       actions.map((a, k) => h("button", { key: k, onClick: a[1], className: "active:opacity-60",
         style: { flex: 1, minHeight: 40, background: "transparent", border: "none", borderLeft: k ? "1px solid " + t.line : "none", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.tint } }, a[0]))) : null);

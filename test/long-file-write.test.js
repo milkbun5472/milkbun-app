@@ -1,0 +1,12 @@
+const fs = require("fs"), assert = require("assert"), vm = require("vm");
+const e = fs.readFileSync(__dirname + "/../js/engine.js", "utf8"), a = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
+const grab = name => { const i = e.indexOf("function " + name + "("); let d = 0, j = e.indexOf("{", i); for (let k = j; k < e.length; k++) { if (e[k] === "{") d++; else if (e[k] === "}" && !--d) return e.slice(i, k + 1); } };
+const ctx = {}; vm.runInNewContext(grab("longFileSpec") + ";this.f=longFileSpec;", ctx);
+assert.strictEqual(JSON.stringify(ctx.f({ name: "设定", write: "写一份世界观", chars: 8000 })), JSON.stringify({ name: "设定.txt", write: "写一份世界观", chars: 8000 }));
+assert.strictEqual(ctx.f({ name: "a.txt", text: "全文", write: "x" }), null, "已有全文就照旧直接发");
+assert.strictEqual(ctx.f(null), null);
+assert(/LONG_WRITE, logFrom: o\.logFrom \|\| "写长文件"/.test(e), "全文走写长文那一套等待");
+assert(/oocCtx\.canFile = true/.test(a) && /if \(res\.file\) sendLongFile/.test(a), "线上出戏能发长文件");
+assert(/const _lf = typeof longFileSpec === "function" \? longFileSpec\(parsed\.file\)/.test(a), "正常聊天也能");
+assert(/没有什么字数硬上限/.test(e) && /没有字数硬上限/.test(a), "提示词说清没有硬上限");
+console.log("ok");

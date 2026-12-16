@@ -6,7 +6,8 @@ const eng = R("engine.js"), app = R("app.js");
 test("OOC 能判出「只管接下来几轮」的安排，轮数 1~10", () => {
   assert.match(eng, /\(C\) 不是长期规矩，而是【只管接下来几轮】的安排/);
   const i = eng.indexOf("function oocResult("), j = eng.indexOf("\n}", i) + 2;
-  const f = new Function(eng.slice(i, j) + "; return oocResult;")();
+  const li = eng.indexOf("function longFileSpec("), lj = eng.indexOf("\n}", li) + 2;
+  const f = new Function(eng.slice(li, lj) + eng.slice(i, j) + "; return oocResult;")();
   assert.deepEqual(f({ reply: "好", soon: { text: "下一轮主动提出去接她", turns: 1 } }, []).soon, { text: "下一轮主动提出去接她", turns: 1 });
   assert.equal(f({ reply: "好", soon: { text: "x", turns: 99 } }, []).soon.turns, 10);
   assert.equal(f({ reply: "不行", refused: true, soon: { text: "x", turns: 2 } }, []).soon, null, "拒绝了就不记");
