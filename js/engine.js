@@ -5529,7 +5529,10 @@ function buildBundle(ctx, opts) {
   const uName = userName(profile);
   // 本体模式：她写的人设就是这个 AI 的系统提示词，原样递过去，不套「角色人设」这个标题——
   //   一个「角色」的帽子扣上去，模型就又开始演了（她 2026-10-09）。言秋那份照旧。
-  if (ctx.notRoleplay && !ctx.ccSelf) parts.push(String(char.persona || "").trim() || "（她还没写设定）");
+  // 本体模式也认档案里选的语言（她 2026-12-16「本体模式不会说指定的语言吗」）：原来整段补充都拿掉了，语言那句跟着没了。
+  //   只说回复用哪种语言，不套「平时说的话」那种角色腔
+  if (ctx.notRoleplay && !ctx.ccSelf) { const _bl = String((char && char.lang) || "").trim();
+    parts.push((String(char.persona || "").trim() || "（她还没写设定）") + (_bl && !/^(中文|汉语|普通话|chinese|zh)$/i.test(_bl) ? "\n\n【回复用的语言】回复一律用" + _bl + "写；她用中文说话也照样用" + _bl + "回。" : "")); }
   else parts.push("【角色人设】\n" + (char.persona || "（暂无设定）") + (ctx.notRoleplay ? "" : charLangLine(char)));
   // 这场戏的设定（房间底子、小剧场、穿书……她写给这一场的那段）挨着人设放，当背景，不压在任务末尾当指令。
   //   说法全在 sceneSettingBlock 一处（见那里的由来）。
