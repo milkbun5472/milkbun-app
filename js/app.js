@@ -42490,6 +42490,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     key: "selfchat", selfMode: true, onBack: () => setScreen("messages"),
     onReply: extra => { const x = String(extra || "").trim(); if (x) pushUser(SELF_CHAT_ID, x, SELF_CHAT_ID); },
     onOpenState: null, onStartCall: null, onPat: null, onToggleSameRoom: null, autoReplySec: 0, ccLane: null,   // 聊天设置（美化、气泡这些）、半窗照旧给（她：「功能啥的也一样只不过没人回」）
+    // 发图片那里「生成自拍」（她 2026-12-16「给自己画自拍能出图，但发送图片那里生成自拍很慢」）：原来走的是聊天里「他帮我拍」那一套，
+    //   会多带世界风景参考图、上一张当连贯参考、整份长提示——给自己用不上，只是更慢。跟「画自拍」走同一条
+    onShootMe: async (scene, third) => {
+      if (!(typeof imgApiReady === "function" && imgApiReady())) { toast("先去 设置·图像API 接一个图像模型"); return; }
+      const what = String(scene || "").trim().slice(0, 300) || "随手一张";
+      toast("在画…");
+      try { const nm = userName(profile);
+        const blob = await castShotBlob([{ ...meSubject(null, nm, null), id: "me", name: nm }], what, { kind: third ? "other" : "self" });
+        if (!blob) throw new Error("没拿到图");
+        const imageRef = await blobToVaultRef(blob);
+        pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: "self", content: "[照片] " + what, ts: Date.now(), read: true }]);
+      } catch (e) { toast("没画成：" + ((e && e.message) || e)); }
+    },
     // 画：自拍照当前面具的外貌、参考照锁脸（走相机那条），别的只发文字；画好落成她发的一张照片
     onSelfDraw: async (kind, what) => {
       if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
