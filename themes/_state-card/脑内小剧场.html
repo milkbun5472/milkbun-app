@@ -1,0 +1,57 @@
+<!--栏
+剧名 ｜ 他给这出脑内戏起的名字，像一出小话剧的标题，短，带点他自己的幽默
+起因 ｜ 她这一轮话里让他脑子开始演戏的那几个字，原样摘出来，短
+场景 ｜ 这出戏发生在哪、什么时候，一句舞台提示，短。地方和情形从她这一轮说的事里长出来，可以夸张、可以离谱，不一定是现实
+剧本 ｜ 他脑子里自己演开的一小段戏，写成剧本格式，正好八行，每行单独一行：台词行写「角色名：台词」，动作行整行用中文括号括起来。角色就是他和她，也可以有别的路人或东西。剧情顺着她这一轮那句话往他自己的方向歪：他心里希望发生的、怕发生的、或者纯粹想得很好笑的，不是把这一轮的对话重演一遍。有起有落，最后一行留个反转或者小停顿。台词用他们平时说话的语言和口气，不写成文艺腔
+散场 ｜ 戏演完他回过神来的一句心里话，第一人称，短，可以有点不好意思
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#2A1416 !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(40,10,10,.35) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:none !important}
+html body [data-wk="statehead"] *{color:#F3E3CF !important}
+html body [data-wk="statehead"] button{border-color:rgba(243,227,207,.25) !important;background:transparent !important}
+html body [data-wk="statecard"] button[aria-pressed]{color:#C9A98A !important;border-bottom:2px solid transparent !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Songti SC","STSong","Noto Serif SC",serif;background:transparent;color:#3B2A22}
+.st{position:relative;border-radius:18px;overflow:hidden;background:#2A1416}
+.cur{position:relative;height:64px;background:repeating-linear-gradient(90deg,#8E1F24 0 14px,#A7282D 14px 22px,#7A191E 22px 30px);box-shadow:inset 0 -10px 14px rgba(0,0,0,.35)}
+.cur:after{content:"";position:absolute;left:0;right:0;bottom:-14px;height:28px;background:radial-gradient(ellipse at 50% 0,#8E1F24 60%,transparent 62%) 0 0/36px 28px repeat-x}
+.lamp{position:absolute;left:50%;top:40px;width:260px;height:260px;margin-left:-130px;background:radial-gradient(circle,rgba(255,226,170,.22),transparent 65%);pointer-events:none}
+.ttl{position:relative;text-align:center;padding:26px 16px 0;color:#F3E3CF}
+.ttl small{display:block;font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.4em;color:#C9A98A}
+.ttl b{display:block;font-size:21px;letter-spacing:.06em;margin-top:6px}
+.ttl i{display:block;font-style:normal;font-size:12px;color:#C9A98A;margin-top:6px}
+.pp{position:relative;margin:16px 14px 0;background:#F7EEDD;border-radius:4px;padding:16px 16px 14px;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.sc{font-size:12.5px;color:#8A6B55;line-height:1.6;padding-bottom:10px;border-bottom:1px dashed #D9C6A8;margin-bottom:10px}
+.sc:before{content:"场景　";font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.2em;color:#B39274}
+.ln{font-size:14.5px;line-height:1.75;margin:5px 0}
+.ln b{color:#8E1F24;font-weight:700;margin-right:2px}
+.ln.act{color:#8A6B55;font-style:italic;font-size:13.5px;text-align:center;margin:8px 0}
+.end{position:relative;margin:14px 18px 0;color:#F3E3CF;font-size:14px;line-height:1.7;text-align:center}
+.end:before{content:"— 散场 —";display:block;font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.3em;color:#C9A98A;margin-bottom:6px}
+.nav{position:relative;display:flex;justify-content:space-between;padding:14px 18px 16px;font-family:-apple-system,sans-serif;font-size:12px;color:#C9A98A}
+.nav span{cursor:pointer}.nav span.x{opacity:.3}
+</style>
+<div class="st">
+  <div class="cur"></div><div class="lamp"></div>
+  <div class="ttl"><small>今日上演</small><b id="nm">{{剧名}}</b><i id="why">{{起因}}</i></div>
+  <div class="pp"><div class="sc" id="sc">{{场景}}</div><div id="sp">{{剧本}}</div></div>
+  <div class="end" id="end">{{散场}}</div>
+  <div class="nav"><span id="pv">‹ 上一出</span><span id="nx">下一出 ›</span></div>
+</div>
+<script>(function(){
+var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)};
+function set(id,v){var e=$(id);e.textContent=v||'';e.style.display=v?'':'none'}
+function play(t){var box=$('sp');box.innerHTML='';String(t||'').split(/\n+/).forEach(function(l){l=l.trim();if(!l)return;var d=document.createElement('div');
+  if(/^[（(].*[）)]$/.test(l)){d.className='ln act';d.textContent=l}
+  else{var m=l.match(/^([^：:]{1,10})[：:]\s*(.*)$/);d.className='ln';if(m){var b=document.createElement('b');b.textContent=m[1]+'：';d.appendChild(b);d.appendChild(document.createTextNode(m[2]))}else d.textContent=l}
+  box.appendChild(d)})}
+function show(d){d=d||{};set('nm',d['剧名']||'无题');set('why',d['起因']?'起因：她说了「'+String(d['起因']).replace(/^[「“"]|[」”"]$/g,'')+'」':'');
+  set('sc',d['场景']);play(d['剧本']||d['心声']);set('end',d['散场']);
+  $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
+$('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};
+show(S.now);
+})();</script>

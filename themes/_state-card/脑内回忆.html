@@ -1,0 +1,58 @@
+<!--栏
+想起的 ｜ 她这一轮的话让他想起的一件和她有关的旧事，是被某个具体的东西勾出来的：一个词、一种天气、一个动作、一样东西，不是他坐下来总结你们的关系。只从之前聊天里真出现过、记忆里真有的事挑，找不到合适的大事就挑一件很小的、最近的，也不凭空编。跟前几轮想起过的别重复。写成他脑子里闪回的那一下画面，正好三句：当时在哪在干什么、她那一刻的样子、他到现在还记得的那个别人不会注意的小地方。回忆是他自己的版本，可以记得偏心、记得模糊。用他回想时会有的口气和他平时说话的语言，不下结论、不抒情
+那时她说 ｜ 那件旧事里她说过的一句话，照他记得的样子写，短；记不清原话就写大意，像他在脑子里复述
+当时没说 ｜ 那一刻他心里有、但当时没说出口的一句话，短，第一人称
+大概是 ｜ 那件事大概是什么时候，用他自己会说的说法，短，不写精确日期
+为什么想起 ｜ 她这一轮话里把这件事勾出来的那几个字，原样摘出来，短
+现在的他 ｜ 想起来以后他此刻的念头，一两句，第一人称：从回忆落回现在，跟她这一轮说的事接上，可以是想做点什么、想问她什么，不是感慨时间
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#EFE8DC !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(60,45,30,.25) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:none !important}
+html body [data-wk="statehead"] *{color:#4A3F35 !important}
+html body [data-wk="statehead"] button{border-color:rgba(74,63,53,.2) !important;background:transparent !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Songti SC","STSong","Noto Serif SC",serif;background:transparent;color:#4A3F35}
+.w{padding:14px 6px 8px}
+.ph{position:relative;width:78%;margin:6px auto 0;background:#FBF8F2;padding:12px 12px 46px;box-shadow:0 10px 24px rgba(60,45,30,.22);transform:rotate(-2.2deg)}
+.ph .im{position:relative;aspect-ratio:1/1;overflow:hidden;background:linear-gradient(135deg,#d9c7ae,#a99382)}
+.ph .im img{position:absolute;inset:-30%;width:160%;height:160%;object-fit:cover;filter:blur(22px) saturate(1.4) brightness(1.08)}
+.ph .im:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 78% 18%,rgba(255,214,160,.75),transparent 40%),radial-gradient(circle at 15% 90%,rgba(255,170,150,.45),transparent 45%),linear-gradient(rgba(255,240,220,.18),rgba(255,240,220,.18))}
+.ph .q{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;padding:18px;text-align:center;font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:19px;line-height:1.6;color:#fff;text-shadow:0 1px 8px rgba(80,50,30,.45)}
+.ph .q small{font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.3em;opacity:.85;margin-bottom:8px}
+.ph .cap{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:16px;color:#6B5A48}
+.tape{position:absolute;left:50%;top:-10px;width:70px;height:20px;margin-left:-35px;background:rgba(214,196,160,.6);transform:rotate(3deg)}
+.say{margin:22px 8px 0;font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:17px;line-height:1.7;color:#8A4B3C;text-align:center}
+.say:before{content:"她那时说";display:block;font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.3em;color:#A89683;margin-bottom:4px}
+.txt{margin:24px 8px 0;font-size:15px;line-height:1.95;white-space:pre-wrap;text-indent:2em}
+.miss{margin:12px 8px 0;font-size:13.5px;line-height:1.7;color:#9C7D62;font-style:italic}
+.miss:before{content:"当时没说出口的：";font-style:normal;font-size:11px;letter-spacing:.1em;color:#B4A38F}
+.hr{height:1px;margin:16px 8px;background:repeating-linear-gradient(90deg,#CDBFAC 0 4px,transparent 4px 8px)}
+.why{margin:0 8px;font-size:12.5px;line-height:1.7;color:#8C7B68}
+.now{margin:10px 8px 0;font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:16px;line-height:1.75;color:#4A3F35}
+.nav{display:flex;justify-content:space-between;margin:16px 8px 0;font-family:-apple-system,sans-serif;font-size:12px;color:#9C7D62}
+.nav span{cursor:pointer;padding:4px 0}.nav span.x{opacity:.3}
+</style>
+<div class="w">
+  <div class="ph"><div class="tape"></div><div class="im" id="im"><div class="q" id="qw"><small>她那时说</small><span id="say">{{那时她说}}</span></div></div><div class="cap" id="cap">{{大概是}}</div></div>
+  <div class="txt" id="txt">{{想起的}}</div>
+  <div class="miss" id="miss">{{当时没说}}</div>
+  <div class="hr"></div>
+  <div class="why" id="why">{{为什么想起}}</div>
+  <div class="now" id="now">{{现在的他}}</div>
+  <div class="nav"><span id="pv">‹ 更早想起的</span><span id="nx">后来的 ›</span></div>
+</div>
+<script>(function(){
+var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)};
+var av=(S.now||{})['头像'];
+if(av){var im=document.createElement('img');im.src=av;$('im').insertBefore(im,$('qw'))}
+function set(id,v){var e=$(id);e.textContent=v||'';e.style.display=v?'':'none'}
+function show(d){d=d||{};set('cap',d['大概是']);set('say',d['那时她说']);$('qw').style.display=d['那时她说']?'':'none';set('txt',d['想起的']||d['心声']);set('miss',d['当时没说']);
+  set('why',d['为什么想起']?'因为她说了「'+String(d['为什么想起']).replace(/^[「“"]|[」”"]$/g,'')+'」':'');set('now',d['现在的他']);
+  $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
+$('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};
+show(S.now);
+})();</script>
