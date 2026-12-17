@@ -9,7 +9,7 @@ const grab = (src, a, b, cap) => {
   assert.ok(i > 0 && j > i && (!cap || j - i < cap), "抠不出：" + a);
   return src.slice(i, j);
 };
-const box = grab(comp, "function AnonBox({", "\n}\n// 转账卡片", 16000);
+const box = grab(comp, "function AnonBox({", "\n}\n// 转账卡片", 20000);
 const net = grab(app, "  const genNetizenQ = async char => {", "  // 我问的:先【放进箱子】");
 const brew = grab(app, "  const brewAnonPool = async (cur, quiet) => {", "  const refillAnonPool = async () => {");
 
