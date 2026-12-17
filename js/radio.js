@@ -142,6 +142,7 @@
       show.type === "morning" ? "【早安台怎么做】这是一档短的早间节目：照主持此刻真实的时间和天气说，人刚醒、话不多、带点没睡醒或者精神过头的劲儿，说说今天打算干什么；歌挑醒神的。别写成励志早安语录，别「新的一天加油」。" + (show.min ? "" : "来电最多一通。") : "",
       // 听力台（她 2026-12-05「连接一起学那边做听力」）：料是她在一起学里正在学的
       show.type === "listen" ? "【听力台怎么做】这一期是给" + (ctx.userName || "她") + "练听力的。" + (ctx.study ? "她在「一起学」里正在学：\n" + ctx.study + "\n" : "她最近没在「一起学」里开课，就挑一门主持自己会、她可能想学的语言。") +
+        (show.lesson === "mistakes" ? "【这一期是错题广播】整期围着她错题本里还没过的那些题讲：一道一道来，先说题、说她当时怎么答的、错在哪，再讲对的为什么对，讲完换个说法再抛给她一次（带上原来的 key）。不讲新内容，错题讲完了就拿到期该复习的补。" : "") +
         (show.lesson === "new" ? "【这一期往下学新的】她不上文字课，就靠听这档节目往下学：接着上面「学到哪」和「电台里已经讲过的」往下讲下一小步——这一期只往前走一小步——学外语就新教五到十个词、一两个句型；学别的（数学、历史、编程、考证……）就新讲一两个知识点，配一个具体的例子或者一道算给她听的题。先用中文讲清楚是什么、为什么、怎么用，再在主持的话里换着说法反复用到；讲过的别重讲，难度一期只往上挪一点。题考的是这一期新讲的，到期的复习题最多穿插一道。" : "") +
         "学的是一门外语时：主持用这门外语说，语速比平常慢、句子短、多用最近学的词和句型；每一句单独一行，写成「原文 | 中文」（原文在前，竖线后面是中文意思）。中间隔一阵抛一个听力问题（也写成「原文 | 中文」），下一段先公布答案再往下讲。" +
         "抛题的那一段 talk 另带 quiz：{q 题目, opts 2 到 4 个选项, ans 对的是第几个（从 0 数）, right 她选对了主持接的一句, wrong 她选错了主持接的一句（顺口讲为什么）, key 出的是上面带 key 的复习题就原样抄、新题不写}；她听的时候能在屏幕上点选项，right／wrong 就是点完以后主持对她说的。整期另交 vocab：[{w 词或者要点, zh 一句中文解释}]，这一期里值得她记的五到十个（学外语是词，学别的是概念、公式、人名年份这类要点）。" +
@@ -335,7 +336,7 @@
         if (!hosts.length) { props.toast && props.toast("这门课还没有老师在，先去电台自己开一档听力台"); return; }
         sh = { id: uid("sh_"), name: S(cur.subject).slice(0, 14) + "听力台", type: "listen", hosts, listeners: [], curId: cur.id, desc: "", read: DEF_READ, calls: { on: true, who: "both", n: 1, voice: "" } };
         const made = sh; patch(d => ({ shows: d.shows.concat([made]) })); }
-      setView({ v: "show", id: sh.id, go: en.ts });
+      setView({ v: "show", id: sh.id, go: en.ts, lesson: en.lesson || "" });
     }, [props.entry && props.entry.ts]);
     const d = load();
     const charOf = id => chars.find(c => c.id === id);
@@ -344,7 +345,7 @@
       h(Head, { zh: title, onBack: back, right, bg: RT.bg, ink: RT.ink }), h("div", { className: "flex-1 overflow-y-auto px-5 pb-14" }, body));
     if (view.v === "sfx") return page("sfx", "音效", h(SfxPage, null));
     if (view.v === "edit") return page("edit", view.id ? "改节目" : "开一档节目", h(ShowEdit, { chars, show: d.shows.find(s => s.id === view.id), onDone: id => setView(id ? { v: "show", id } : { v: "list" }) }));
-    if (view.v === "show") { const show = d.shows.find(s => s.id === view.id); if (show) return page("show", "", h(ShowPage, { key: show.id + (view.go || ""), show, chars, charOf, props, autoGo: !!view.go, eps: d.eps.filter(e => e.showId === show.id || e.visitShowId === show.id), onEp: id => setView({ v: "ep", id }) }),
+    if (view.v === "show") { const show = d.shows.find(s => s.id === view.id); if (show) return page("show", "", h(ShowPage, { key: show.id + (view.go || ""), show, chars, charOf, props, autoGo: !!view.go, lessonOnce: view.lesson || "", eps: d.eps.filter(e => e.showId === show.id || e.visitShowId === show.id), onEp: id => setView({ v: "ep", id }) }),
       h("button", { "data-wk": "radioeditbtn", onClick: () => setView({ v: "edit", id: show.id }), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: F_BODY, fontSize: fs(13), color: RT.ink } }, "改")); }
     if (view.v === "ep") { const ep = d.eps.find(e => e.id === view.id), show = ep && d.shows.find(s => s.id === ep.showId); if (ep && show) return h(EpPage, { key: ep.id + "@" + (view.at || 0), ep, show, charOf, props, onBack: back, at: view.at }); }
     if (view.v === "fav") return h(FavPage, { d, charOf, props, tab0: view.tab, onBack: back, onEp: (id, at) => setView({ v: "ep", id, at, from: "fav" }) });
@@ -726,7 +727,9 @@
   // ── 一档节目：大台标、主持和收听、投信、录一期、往期 ──
   // 删一期（她 2026-12-06「往期能不能删掉」）：连收藏里指着这一期、这一期某一段的那几格一起拿掉；节目自己和别的期不动
   const delEp = id => patch(d => { const f = favOf(d); return { eps: d.eps.filter(e => e.id !== id), fav: Object.assign({}, f, { eps: f.eps.filter(x => x !== id), segs: f.segs.filter(x => x.split("|")[0] !== id) }) }; });
-  function ShowPage({ show, chars, charOf, props, eps, onEp, autoGo }) {
+  function ShowPage({ show: show0, chars, charOf, props, eps, onEp, autoGo, lessonOnce }) {
+    // 从一起学「错题广播」点进来的：这一期按错题讲，不改这档节目平时的设置
+    const show = lessonOnce ? Object.assign({}, show0, { lesson: lessonOnce }) : show0;
     const [sureDel, setSureDel] = useState("");
     const [mail, setMail] = useState("");
     // 拿哪张面具写信：空＝她本人
@@ -776,10 +779,10 @@
       // 听力台这一期学什么（她 2026-12-07「想要纯听力也能有新内容」「不上文字课就听」）：记在节目上，下次进来还是这个
       show.type === "listen" ? h("div", { "data-wk": "radiolesson", className: "flex flex-wrap items-baseline", style: { gap: "4px 18px", marginTop: 14 } },
         h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: RT.fog } }, "这一期"),
-        [["review", "复习学过的"], ["new", "往下学新的"]].map(([k, zh]) => { const on = (show.lesson || "review") === k;
+        [["review", "复习学过的"], ["new", "往下学新的"], ["mistakes", "错题广播"]].map(([k, zh]) => { const on = (show.lesson || "review") === k;
           return h("button", { key: k, "data-on": on ? "1" : "0", onClick: () => patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { lesson: k }) : x) })), className: "active:opacity-60",
             style: { padding: "5px 2px", fontFamily: F_BODY, fontSize: fs(13.5), color: on ? RT.ink : RT.fog, borderBottom: "2px solid " + (on ? c1 : "transparent") } }, zh); }),
-        h("div", { style: { width: "100%", fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, lineHeight: 1.6 } }, show.lesson === "new"
+        h("div", { style: { width: "100%", fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog, lineHeight: 1.6 } }, show.lesson === "mistakes" ? "整期讲错题本里还没过的题：错在哪、对的为什么对，再换个说法考一遍" : show.lesson === "new"
           ? "不用先上文字课：节目接着学到哪往下讲新的词和句型，一期一小步；讲过的记进那门课，下一期接着讲"
           : "拿学过的词、到期该复习的题、错题本出题")) : null,
       mode === "request" ? h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },

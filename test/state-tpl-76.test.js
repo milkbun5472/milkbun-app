@@ -191,3 +191,8 @@ test("心声卡能放歌：card.play/pause/next 走 app 自己的播放器（跟
   // 不整张接管的卡也能放
   assert.match(comp, /meAvatar, onAct: onSong \? \(k, a\) => \{ if \(k === "play" \|\| k === "pause" \|\| k === "next"\) onSong\(k, a\); \} : undefined \}\)/);
 });
+
+test("心声卡点歌按歌名+歌手挑，不只取搜索第一条", () => {
+  assert.match(app, /const neteaseSearchBest = async \(kw, opts\) =>/);
+  assert.match(app, /const s = await neteaseSearchBest\(want, \{ throwOnError: true \}\); if \(s\) playSong\(/);
+});

@@ -3320,6 +3320,18 @@ function groupNoticeBlock(notice) {
 // 她 2026-12-08（截图：心声里念「按照答应她的，一两句随性点，平视着来」）：原来写「你之前已经亲口答应过」，
 //   回几句、写多长这类写法规矩就成了角色自己的承诺，笨一点的模型会在心声里一条条复述。改成写这个角色时照着做的规矩；
 //   她当面问「不是说好了吗」那句照旧留着——那是角色被问到时怎么接
+// 准则管哪里（她 2026-12-16「ooc 很多时候只是规范打字」）：线上立的规矩多半是发消息的样子，拿去线下小说正文里不对。
+//   每条记 where：online 只管线上打字、offline 只管见面写正文、both 两边。早先立的没记，按字面认：说发消息／打字／气泡这一类的算线上
+const DIRECTIVE_TYPING_RE = /消息|打字|气泡|消息条|一条条|分条|几条|颜文字|表情包|emoji|标点|波浪号|句号|感叹号|语气词|回复.{0,4}(长|短)|聊天框|微信/;
+function directiveWhere(d) {
+  const w = d && typeof d === "object" ? d.where : "";
+  if (w === "online" || w === "offline" || w === "both") return w;
+  return DIRECTIVE_TYPING_RE.test(String((d && d.text) || d || "")) ? "online" : "both";
+}
+function directivesFor(list, offline) {
+  return (list || []).filter(d => { const w = directiveWhere(d); return offline ? w !== "online" : w !== "offline"; })
+    .map(d => (typeof d === "string" ? d : d && d.text) || "").filter(x => String(x).trim());
+}
 function directivesBlock(dirs) {
   return "【⚠️用户立下的长期准则·最高优先级，压过一般演绎习惯和对话惯性】\n这些是用户立下的写法和规矩，写这个角色时照着做，每一条【现在就生效、永久有效】：\n" + dirs.map((s, i) => (i + 1) + ". " + s.trim()).join("\n") + "\n——从这一轮起就严格照做，别因为上文的惯性、或你原本的说话习惯，聊着聊着又滑回旧样子（惯性和旧习惯都不是理由）；用户若问「不是说好了吗」，大方承认记得、并且已经在照做，绝不许【答应了又照旧】、更不许一脸茫然装不知道。（放心：这些准则在 OOC 立的时候已经确认过不违背你的核心人设，才会留下来，所以【不需要你再判断违不违背人设】，照做就是。）";
 }
@@ -5482,7 +5494,7 @@ function buildBundle(ctx, opts) {
     }
   }
   // 用户通过 OOC 立下的长期行为准则：高优先，凌驾于日常演绎习惯，但不得违背核心人设
-  const dirs = (ctx.directives || []).map(d => (typeof d === "string" ? d : d && d.text) || "").filter(s => s.trim());
+  const dirs = directivesFor(ctx.directives, !!(opts && opts.offline));   // 线上只带管线上的、线下只带管见面的，两边都管的都带
   if (dirs.length) parts.push(directivesBlock(dirs));
   // 文风台的预设带进线上（线下那边自己有一份，这里不重复）：说话方式照它，发消息的格式照线上
   if (!(opts && opts.offline) && !ctx.notRoleplay && String(ctx.onlinePreset || "").trim()) parts.push(onlinePresetBlock(ctx.onlinePreset));
@@ -5517,7 +5529,10 @@ function buildBundle(ctx, opts) {
   const uName = userName(profile);
   // 本体模式：她写的人设就是这个 AI 的系统提示词，原样递过去，不套「角色人设」这个标题——
   //   一个「角色」的帽子扣上去，模型就又开始演了（她 2026-10-09）。言秋那份照旧。
-  if (ctx.notRoleplay && !ctx.ccSelf) parts.push(String(char.persona || "").trim() || "（她还没写设定）");
+  // 本体模式也认档案里选的语言（她 2026-12-16「本体模式不会说指定的语言吗」）：原来整段补充都拿掉了，语言那句跟着没了。
+  //   只说回复用哪种语言，不套「平时说的话」那种角色腔
+  if (ctx.notRoleplay && !ctx.ccSelf) { const _bl = String((char && char.lang) || "").trim();
+    parts.push((String(char.persona || "").trim() || "（她还没写设定）") + (_bl && !/^(中文|汉语|普通话|chinese|zh)$/i.test(_bl) ? "\n\n【回复用的语言】回复一律用" + _bl + "写；她用中文说话也照样用" + _bl + "回。" : "")); }
   else parts.push("【角色人设】\n" + (char.persona || "（暂无设定）") + (ctx.notRoleplay ? "" : charLangLine(char)));
   // 这场戏的设定（房间底子、小剧场、穿书……她写给这一场的那段）挨着人设放，当背景，不压在任务末尾当指令。
   //   说法全在 sceneSettingBlock 一处（见那里的由来）。
@@ -11877,6 +11892,9 @@ async function generateOffline(p, ctx, session) {
       + "\n· 遇到需要用户本人选择的岔口时，可以在岔口之前充分写完本轮已有内容，但仍不可替用户作重大决定"
       + "（⚠️指的是【属于她本人】的决定：她的身体、她的去留、她要不要、她说什么。属于你自己的那些——去哪、做什么、说哪句、动不动手——你自己定了直接做，别改写成两个选项让她挑）。" : "") +
     (notes.length ? "\n【临时导演提示（务必遵循）】" + notes.join("；") : "") +
+    // 长期准则在开头那一大段里，线下提示很长、离正文太远，写着写着就忘了（群友 2026-12-16「ooc 的指令线下完全不管用，一会儿喊老师一会儿喊教练」）：
+    //   贴着写正文的地方再说一遍。照着准则的意思守，换个说法、换个场景也算在里面
+    (directivesFor(ctx.directives, true).length ? "\n【长期准则·这一拍照样要守】" + directivesFor(ctx.directives, true).map(x => "「" + x + "」").join("") + "——照这些话的意思守，正文、对白、旁白都算；准则禁止的那一类，换个说法、少一个字也照样不许。" : "") +
     // 衣服跟着人走（群里 2026-11-08：同一场出门一会儿灰外套一会儿黑外套、内搭圆领高领来回换）：
     //   原来那句给了「场景变了、隔了很久」两个出口，线下一场常常跨几个钟头，模型就拿「过了很久」当理由给他重新穿一身。
     //   衣服变不变只看剧情里有没有真动到衣服，跟过了多久、走到了哪儿无关
@@ -12632,7 +12650,7 @@ async function generateOfflineGroup(p, ctx, session) {
   const groupGrowthRule = groupGrowthLine(evolveNames);
   const relLines = members.map(c => directedRelationLines(c, ctx.rels, ctx.chars, ctx.profile)).join("\n") + (ctx.maskNote ? "\n" + ctx.maskNote : "");
   // 群 OOC 立的长期规矩：线上 replyGroup 有，线下也必须带着（否则一进线下角色就把规矩全忘了）
-  const gDirs = (ctx.directives || []).map(d => (typeof d === "string" ? d : d && d.text) || "").filter(s => s.trim());
+  const gDirs = directivesFor(ctx.directives, true);   // 群线下：只管线上打字的那几条不带
   const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib) : (ctx.memLib || "");
   const onlinePrelude = (session.onlinePrelude || []).map(m => {
     const who = m.role === "user" ? userName : m.role === "narration" ? "旁白" : (m.senderName || "群成员");
@@ -13313,11 +13331,13 @@ function oocResult(parsed, existing) {
   // 只管接下来几轮的安排（她 2026-10-13）：轮数封顶 10，更长的该是长期准则
   const sn = !refused && parsed.soon && typeof parsed.soon === "object" && String(parsed.soon.text || "").trim()
     ? { text: String(parsed.soon.text).trim().slice(0, 200), turns: Math.max(1, Math.min(10, Math.round(Number(parsed.soon.turns) || 1))) } : null;
-  return { reply: parsed.reply.trim(), directive: (parsed.directive && String(parsed.directive).trim()) || null, refused, replaced, soon: sn, file: refused ? null : longFileSpec(parsed.file) };
+  const where = ["online", "offline", "both"].includes(parsed.where) ? parsed.where : "";
+  return { reply: parsed.reply.trim(), directive: (parsed.directive && String(parsed.directive).trim()) || null, where, refused, replaced, soon: sn, file: refused ? null : longFileSpec(parsed.file) };
 }
 // 长文件（她 2026-12-15「为啥我让他写8000字文件他不写」）：一轮聊天回复要同时交台词、动作和一整份文件，
 //   几千上万字塞不进来，模型就推说「单次回复有字数上限」。现在聊天／OOC 只交一份 write（写什么），
 //   全文交给单独一次调用照它写：走写长文那一套等待（LONG_WRITE），只写这一份正文。
+const OOC_WHERE_RULE = "\n【where：这条长期准则管哪里】填了 directive 才填：只管线上发消息的样子（几条、长短、颜文字、表情包、标点、语气词、打字习惯这类）填 online；只管见面时写的正文（叙事、旁白、动作描写、场景）填 offline；人设、称呼、态度、关系这类两边都该守的填 both。";
 const OOC_FILE_RULE = "\n\n【发文件】她要你写一份长东西（几千上万字的文稿、设定、剧本、整篇改稿）时，JSON 里再加一栏 file:{\"name\":\"文件名（带扩展名）\",\"write\":\"这份文件要写什么：内容、结构、风格、要求，说清楚\",\"chars\":字数}：reply 里只说一两句，全文由另一次专门的调用照 write 写成文件发给她。单次回复没有什么字数硬上限，别跟她说做不到、也别拆成好几轮硬塞进 reply。不写文件就不填这一栏。";
 function longFileSpec(f) {
   if (!f || typeof f !== "object") return null;
@@ -13361,7 +13381,7 @@ function oocWrap(question) {
 // OOC：跳出角色，直接和模型对话（调整/问状态/问剧情）
 async function oocAsk(p, ctx, question) {
   const existing = (ctx.directives || []).map(d => (typeof d === "string" ? d : d && d.text) || "").filter(s => s.trim());
-  const system = "你现在跳出角色扮演，作为幕后的 AI 助手，用简体中文直接回答用户（OOC，越过角色本身）。你了解当前角色的人设、关系、此刻心情与剧情背景。\n\n用户这句 OOC 通常是两类之一：\n(A) 问角色此刻为什么这样 / 状态动机心理 / 剧情走向——就基于【角色人设 + 上文给你的此刻心情、好感度、近期对话】冷静分析讲给 Ta 听，别扮演。\n(B) 要求你调整角色接下来的说话或行为方式（想立一条长期规矩，如「以后对我别这么客气」「多主动关心我」）——你要判断这条要求和角色核心人设是否冲突：\n   · 合理（人设范围内做得到）：在 reply 里简短确认会照做，并把这条要求凝练成【一句、祈使句、对角色说的长期准则】填进 directive（例：『对用户更随意亲近，少用敬语』）。**只要你在 reply 里表示会照做，就【必须】同时把它填进 directive、绝不许留 null——reply 答应了却 directive 留空，这条准则就没被记下、角色下一轮又忘、等于骗用户，严禁。**\n   · 会严重崩人设、把角色变成另一个人：refused 填 true，directive 填 null，在 reply 里解释为什么这条你没法照做、它会怎样破坏这个角色，并可提议一个不崩人设的折中。\n(C) 不是长期规矩，而是【只管接下来几轮】的安排（让角色下一轮去做某件事、这几轮先别提某件事、接下来怎么接某段剧情）——这种别填 directive，改填 soon：text 写成一句对角色说的祈使句，turns 是管几轮（用户说「下一轮」就是 1；没说清就按这件事大概要几轮做完来估；用户说了数字就照它；最多 10，更长的就是长期规矩、走 B）。同样要先判断会不会崩人设，崩的话照 B 的办法拒绝。reply 里答应了就必须填上，别让角色下一轮又不知道。\n若只是 A 类提问，directive 和 soon 一律 null、refused 一律 false。" + (existing.length ? "\n\n【当前已生效的用户准则】\n" + existing.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" + OOC_REPLACE_RULE + "" : "") + "\n\n" + buildBundle(ctx, { ooc: true }) + "\n\n【输出】只输出一个 JSON，不要代码块：\n{\"reply\":\"给用户看的话（简洁直接）\",\"directive\":\"要新增/更新的一句长期准则，或 null\",\"replaces\":[被替换或取消的旧准则序号],\"soon\":{\"text\":\"只管接下来几轮的那句安排\",\"turns\":1}或 null,\"refused\":false}" + (ctx.canFile ? OOC_FILE_RULE : "");
+  const system = "你现在跳出角色扮演，作为幕后的 AI 助手，用简体中文直接回答用户（OOC，越过角色本身）。你了解当前角色的人设、关系、此刻心情与剧情背景。\n\n用户这句 OOC 通常是两类之一：\n(A) 问角色此刻为什么这样 / 状态动机心理 / 剧情走向——就基于【角色人设 + 上文给你的此刻心情、好感度、近期对话】冷静分析讲给 Ta 听，别扮演。\n(B) 要求你调整角色接下来的说话或行为方式（想立一条长期规矩，如「以后对我别这么客气」「多主动关心我」）——你要判断这条要求和角色核心人设是否冲突：\n   · 合理（人设范围内做得到）：在 reply 里简短确认会照做，并把这条要求凝练成【一句、祈使句、对角色说的长期准则】填进 directive（例：『对用户更随意亲近，少用敬语』）。**只要你在 reply 里表示会照做，就【必须】同时把它填进 directive、绝不许留 null——reply 答应了却 directive 留空，这条准则就没被记下、角色下一轮又忘、等于骗用户，严禁。**\n   · 会严重崩人设、把角色变成另一个人：refused 填 true，directive 填 null，在 reply 里解释为什么这条你没法照做、它会怎样破坏这个角色，并可提议一个不崩人设的折中。\n(C) 不是长期规矩，而是【只管接下来几轮】的安排（让角色下一轮去做某件事、这几轮先别提某件事、接下来怎么接某段剧情）——这种别填 directive，改填 soon：text 写成一句对角色说的祈使句，turns 是管几轮（用户说「下一轮」就是 1；没说清就按这件事大概要几轮做完来估；用户说了数字就照它；最多 10，更长的就是长期规矩、走 B）。同样要先判断会不会崩人设，崩的话照 B 的办法拒绝。reply 里答应了就必须填上，别让角色下一轮又不知道。\n若只是 A 类提问，directive 和 soon 一律 null、refused 一律 false。" + (existing.length ? "\n\n【当前已生效的用户准则】\n" + existing.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" + OOC_REPLACE_RULE + "" : "") + "\n\n" + buildBundle(ctx, { ooc: true }) + "\n\n【输出】只输出一个 JSON，不要代码块：\n{\"reply\":\"给用户看的话（简洁直接）\",\"directive\":\"要新增/更新的一句长期准则，或 null\",\"replaces\":[被替换或取消的旧准则序号],\"soon\":{\"text\":\"只管接下来几轮的那句安排\",\"turns\":1}或 null,\"where\":\"online／offline／both\",\"refused\":false}" + OOC_WHERE_RULE + (ctx.canFile ? OOC_FILE_RULE : "");
   // 放宽 token：gemini 等思考型模型思考也吃额度，900 太紧会把 reply(尤其A类分析)截在半句、或塞不完 JSON（输出免费）
   const raw = await callAI(p, system, [...oocTurns(ctx.oocMsgs, question), { role: "user", content: oocWrap(question) }], { logFrom: "场外问一句" });
   const parsed = extractJSONKey(raw, "reply");
@@ -13381,7 +13401,7 @@ async function oocAskGroup(p, ctx, question) {
   const memberDesc = members.map(c => "【" + c.name + "】" + groupPersonaText(c.persona, groupPersonaBudget(members.filter(x => !x.npc).length)) + charLangLine(c)).join("\n\n");
   const relLines = members.map(c => directedRelationLines(c, ctx.rels, ctx.chars, ctx.profile)).join("\n");
   const existing = (ctx.directives || []).map(d => (typeof d === "string" ? d : d && d.text) || "").filter(s => s.trim());
-  const system = "你现在跳出角色扮演，作为幕后的 AI 助手，用简体中文直接回答用户（OOC，越过群里所有角色）。你了解这个群里每个角色的人设、彼此关系与当前对话进展。语气是助手而非角色，简洁直接、不扮演。\n\n用户这句 OOC 通常是两类之一：\n(A) 问某角色/群里此刻的状态动机心理、关系张力、剧情走向——冷静说明。\n(B) 要求你调整接下来这些角色的演绎方式，或立一条【群里的长期规矩】（如「别再纠结那件事了」「都对我随和点」「少斗嘴」）——在 reply 里简短确认会照做，并把它凝练成【一句、祈使句、对全群成员今后都生效的长期准则】填进 directive（例：『别再揪着那件已经翻篇的旧事、往前聊』）。⚠️例子里的措辞只是示范格式，绝不许把示范里的任何具体事物（食物/地点/物件）照抄进你的回复或当成真发生过的事。若这条会严重崩掉某个角色的核心人设，refused 填 true、directive 填 null，并在 reply 里说明。只是 A 类提问就 directive 一律 null、refused 一律 false。\n\n【群成员】\n" + memberDesc + "\n\n【成员间关系】\n" + relLines + (ctx.worldbook && ctx.worldbook.trim() ? "\n\n【世界书】\n" + ctx.worldbook.trim() : "") + (ctx.historyText && ctx.historyText.trim() ? "\n\n【近期对话】\n" + ctx.historyText.trim() : "") + (existing.length ? "\n\n【当前群里已生效的准则】\n" + existing.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" + OOC_REPLACE_RULE + "" : "") + "\n\n【输出】只输出一个 JSON，不要代码块：\n{\"reply\":\"给用户看的话（简洁直接）\",\"directive\":\"要新增/更新的一句群规矩，或 null\",\"replaces\":[被替换或取消的旧规矩序号],\"refused\":false}";
+  const system = "你现在跳出角色扮演，作为幕后的 AI 助手，用简体中文直接回答用户（OOC，越过群里所有角色）。你了解这个群里每个角色的人设、彼此关系与当前对话进展。语气是助手而非角色，简洁直接、不扮演。\n\n用户这句 OOC 通常是两类之一：\n(A) 问某角色/群里此刻的状态动机心理、关系张力、剧情走向——冷静说明。\n(B) 要求你调整接下来这些角色的演绎方式，或立一条【群里的长期规矩】（如「别再纠结那件事了」「都对我随和点」「少斗嘴」）——在 reply 里简短确认会照做，并把它凝练成【一句、祈使句、对全群成员今后都生效的长期准则】填进 directive（例：『别再揪着那件已经翻篇的旧事、往前聊』）。⚠️例子里的措辞只是示范格式，绝不许把示范里的任何具体事物（食物/地点/物件）照抄进你的回复或当成真发生过的事。若这条会严重崩掉某个角色的核心人设，refused 填 true、directive 填 null，并在 reply 里说明。只是 A 类提问就 directive 一律 null、refused 一律 false。\n\n【群成员】\n" + memberDesc + "\n\n【成员间关系】\n" + relLines + (ctx.worldbook && ctx.worldbook.trim() ? "\n\n【世界书】\n" + ctx.worldbook.trim() : "") + (ctx.historyText && ctx.historyText.trim() ? "\n\n【近期对话】\n" + ctx.historyText.trim() : "") + (existing.length ? "\n\n【当前群里已生效的准则】\n" + existing.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" + OOC_REPLACE_RULE + "" : "") + "\n\n【输出】只输出一个 JSON，不要代码块：\n{\"reply\":\"给用户看的话（简洁直接）\",\"directive\":\"要新增/更新的一句群规矩，或 null\",\"replaces\":[被替换或取消的旧规矩序号],\"where\":\"online／offline／both\",\"refused\":false}" + OOC_WHERE_RULE;
   const raw = await callAI(p, system, [...oocTurns(ctx.oocMsgs, question), { role: "user", content: oocWrap(question) }], { logFrom: "群里场外问一句" });
   const parsed = extractJSONKey(raw, "reply");
   if (parsed && typeof parsed.reply === "string") return oocResult(parsed, existing);

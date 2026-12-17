@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.451";
+const APP_VERSION = "v91.458";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -1443,7 +1443,7 @@ function App() {
   const [studyEntry, setStudyEntry] = useState(null);
   // 课页「出一期听力」（她 2026-12-07）：带着那门课进电台，电台那头开好（或找到）这门课的听力台、直接录一期
   const [radioEntry, setRadioEntry] = useState(null);
-  useEffect(() => { window.radioListenFor = curId => { setRadioEntry({ curId, ts: Date.now() }); setScreen("radio"); }; return () => { if (window.radioListenFor) delete window.radioListenFor; }; }, []);
+  useEffect(() => { window.radioListenFor = (curId, lesson) => { setRadioEntry({ curId, lesson: lesson || "", ts: Date.now() }); setScreen("radio"); }; return () => { if (window.radioListenFor) delete window.radioListenFor; }; }, []);
   const [readEntry, setReadEntry] = useState(null);   // 从房间那张「接着读」卡进来时带的落点
   const [gameEntry, setGameEntry] = useState(null);
   // 带着某一间房进屋只有这一处机制：先把要落的那间记在 ref 上，再换角色——
@@ -3303,6 +3303,12 @@ function App() {
     const timer = setInterval(flush, 60000); setTimeout(flush, 3000);
     return () => { window.removeEventListener("online", flush); window.removeEventListener("focus", flush); document.removeEventListener("visibilitychange", visible); clearInterval(timer); };
   }, [characters, chatSettings]);
+  // 一起学·复习提醒：每天一次，有到点的卡/题就推一条（study-core 里判今天推过没有、开关关没关）
+  useEffect(() => {
+    const tick = () => { try { window.StudyCore && window.StudyCore.studyRemindTick && window.StudyCore.studyRemindTick(); } catch (e) {} };
+    const t0 = setTimeout(tick, 20000), iv = setInterval(tick, 30 * 60 * 1000);
+    return () => { clearTimeout(t0); clearInterval(iv); };
+  }, []);
   // 第 5 步 live：CC 原话只合并进唯一言秋私聊。先把完整新时间线写入本地，再提交独立游标；
   // 任一步失败都原位重拉，reconcileIncoming 以 message_key 幂等，不会重复气泡。
   useEffect(() => {
@@ -4710,7 +4716,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 用户经 OOC 立下的长期行为准则
   const oocReplacedNote = res => (!res || res.refused || !(res.replaced || []).length) ? "" : "\n\n〔" + (res.directive ? "换掉了旧的：" : "已取消：") + res.replaced.join("；") + "〕";
   // replaced：OOC 点名要换掉/取消的旧准则原文（engine.js oocResult）——先删它们，再补新的
-  const addDirective = (id, text, replaced) => {
+  const addDirective = (id, text, replaced, where) => {   // where：这条管哪里（online／offline／both，见 engine directiveWhere）
     const t = (text || "").trim();
     const drop = new Set((replaced || []).map(x => String(x).trim()).filter(Boolean));
     if (!t && !drop.size) return;
@@ -4718,7 +4724,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const list = (p[id] || []).filter(d => !drop.has(String(d.text || "").trim()));
       if (!t) { const n = { ...p, [id]: list }; saveJSON("x_directives", n); return n; }
       if (list.some(d => d.text === t)) { if (list.length === (p[id] || []).length) return p; const n = { ...p, [id]: list }; saveJSON("x_directives", n); return n; } // 完全相同不重复
-      const n = { ...p, [id]: [...list, { id: "dir_" + Date.now(), text: t, ts: Date.now() }] };
+      const n = { ...p, [id]: [...list, { id: "dir_" + Date.now(), text: t, ts: Date.now(), ...(["online", "offline", "both"].includes(where) ? { where } : {}) }] };
       saveJSON("x_directives", n);
       return n;
     });
@@ -5052,6 +5058,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         .then(() => { if (typeof syncMemVecsToCloud === "function") return syncMemVecsToCloud(memLibRef.current); })
         .catch(() => {});
       if (typeof hydrateLoreVecs === "function") hydrateLoreVecs().then(() => ensureLoreVecs(loreRef.current)).catch(() => {});
+      // 开屏那行「第几天」的起点：主屏没摆名片也要算一次，不然开屏永远是第 1 天（2026-12-17）
+      if (typeof homeFirstTs === "function") { try { homeFirstTs(); } catch (e) {} }
     }, 3500);
     return () => clearTimeout(t);
   }, []);
@@ -10443,7 +10451,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   （施工规则/four-surfaces-same-context：一层规则在八处都要接上，漏的那处要写明理由）。
       const oocRoom = offlineRoomFor(scopeKey);
       const res = await oocAsk(offlineApiFor(charId), { ...roomContextFor(char, scopeKey, oocRoom, {}), oocMsgs: sess.msgs || [] }, q);
-      if (!sideRoom && !res.refused && (res.directive || (res.replaced || []).length)) addDirective(charId, res.directive, res.replaced);
+      if (!sideRoom && !res.refused && (res.directive || (res.replaced || []).length)) addDirective(charId, res.directive, res.replaced, res.where);
       const _soonNote = !res.refused ? oocSoonNote(sideRoom ? scopeKey : charId, res.soon) : "";
       pushOffMsg(scopeKey, { id: "o_" + Date.now(), role: "char", kind: "ooc", content: res.reply + oocReplacedNote(res) + _soonNote + (!sideRoom && res.directive && !res.refused ? "\n\n〔已记为长期准则：" + res.directive + "〕" : sideRoom && res.directive && !res.refused ? "\n\n〔只在本房采用，不写进主房长期准则〕" : "") + (res.refused ? "\n\n〔这条我没照做——会破坏 " + char.name + " 的人设〕" : ""), ts: Date.now() });
     } catch (e) {
@@ -11471,7 +11479,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // 一条正戏根本不会注入的全局词条就能让群 OOC 永远被 Gemini 拦（正戏通/单聊OOC通/群OOC拦 的诡异组合）
       const oocLore = loreText(loreRef.current, { charIds: members.map(c => c.id), groupId: groupId, scope: "chat", text: histText });
       const res = await oocAskGroup(groupOfflineApiFor(groupId), { members, profile, rels, chars: characters, worldbook: oocLore, historyText: histText, directives: directives[groupId] || [], oocMsgs: sess.msgs || [] }, text.trim());
-      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced);
+      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced, res.where);
       pushGOffMsg(groupId, { id: "ooca_" + Date.now(), role: "assistant", kind: "ooc", content: res.reply + oocReplacedNote(res) + (res.directive && !res.refused ? "\n\n〔已记为群规矩：" + res.directive + "〕" : "") + (res.refused ? "\n\n〔这条我没照做——会破坏群里某位的人设〕" : ""), ts: Date.now() });
     } catch (e) {
       toast("OOC 失败：" + (e.message || "重试"));
@@ -16861,7 +16869,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       oocCtx.canFile = true;
       const res = await oocAsk(apiFor(charId), oocCtx, text.trim());
       // 合理的调整要求 → 存成长期准则（refused 时不存）
-      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(chatKey, res.directive, res.replaced);
+      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(chatKey, res.directive, res.replaced, res.where);
       const _soonNote = !res.refused ? oocSoonNote(chatKey, res.soon) : "";
       pChat(chatKey, p => [...p, {
         role: "assistant",
@@ -17879,7 +17887,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 世界书：按在场成员 + 近期群聊做检索式注入（全局词条 + 绑定到在场任一成员的词条，关键词命中才进）
       const gWorld = loreText(loreRef.current, { charIds: members.map(m => m.id), groupId: groupId, scope: "chat", text: hist });
       // 群规矩（用户 OOC 立的长期准则，复用 directives[groupId]）→ 注入，让群成员记得并遵守（item 4）
-      const gDirs = (directives[groupId] || []).map(d => {
+      const gDirs = (directives[groupId] || []).filter(d => typeof directiveWhere !== "function" || directiveWhere(d) !== "offline").map(d => {   // 只管见面的那几条不进线上群
         if (typeof d === "string") return d.trim();
         const txt = String((d && d.text) || "").trim();
         if (!txt) return "";
@@ -19052,7 +19060,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 世界书走和正戏同一个筛选引擎（v48.20，理由同群线下 OOC 处注释）
       const oocLore = loreText(loreRef.current, { charIds: members.map(c => c.id), groupId: groupId, scope: "chat", text: histText });
       const res = await oocAskGroup(groupApiFor(groupId), { members, profile, rels, chars: characters, worldbook: oocLore, historyText: histText, directives: directives[groupId] || [], oocMsgs: groupChatsRef.current[groupId] || [] }, text.trim());
-      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced); // 群准则复用 directives[groupId]，注入 replyGroup
+      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced, res.where); // 群准则复用 directives[groupId]，注入 replyGroup
       pGChat(groupId, p => [...p, { role: "assistant", kind: "ooc", content: res.reply + oocReplacedNote(res) + (res.directive && !res.refused ? "\n\n〔已记为群规矩：" + res.directive + "〕" : "") + (res.refused ? "\n\n〔这条我没照做——会破坏群里某位的人设〕" : ""), ts: Date.now() }]);
     } catch (e) {
       toast("OOC 失败：" + (e.message || "重试"));
@@ -36057,7 +36065,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 听力台：她在「一起学」里正在学什么——绑了课就是那门，没绑就挑主持在场的、最近的那门（StudyCore.radioStudyBrief：词、到期该复习的、错题本、学到哪）
     let study = "", studyCur = "";
     if (show.type === "listen" && window.StudyCore && window.StudyCore.radioStudyBrief) { try {
-      const b = window.StudyCore.radioStudyBrief(ex.curId || show.curId, hosts.map(c => c.id)); study = b.text; studyCur = b.curId;
+      const b = window.StudyCore.radioStudyBrief(ex.curId || show.curId, hosts.map(c => c.id), show.lesson); study = b.text; studyCur = b.curId;
     } catch (e) {} }
     const ins = instruction(show, Object.assign({ userName: userName(profile), hosts, study,
       hostBrief: hosts.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),
@@ -36571,7 +36579,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const hit = lib.find(s => s.title && (s.title === want || s.title.includes(want) || want.includes(s.title))) || null;
       if (hit) playSong(hit.id);
       else if (musicReady) { // 歌单里没有→去网易云搜来放（她 2026-07-13 想要的"TA自己搜歌"，做靠谱）
-        try { const s = await neteaseSearchOne(want, { throwOnError: true }); if (s) playSong(resultToSong(neteaseTrackInfo(s))); else toast("网易云也没搜到《" + want + "》"); } catch (e) { toast("搜歌失败：" + (e.message || "")); }
+        try { const s = await neteaseSearchBest(want, { throwOnError: true }); if (s) playSong(resultToSong(neteaseTrackInfo(s))); else toast("网易云也没搜到《" + want + "》"); } catch (e) { toast("搜歌失败：" + (e.message || "")); }
       }
       else toast("没找到《" + want + "》这首歌");
     }
@@ -37030,6 +37038,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const d = await musicRequest("/search?keywords=" + encodeURIComponent(kw) + "&limit=1", { cacheBust });
       return (d && d.result && d.result.songs && d.result.songs[0]) || null;
     } catch (e) { if (throwOnError || musicProvider === "gd") throw e; return null; }
+  };
+  // 「歌名 歌手」只取第一条会搜歪（她 2026-12-17：要《简单爱》周杰伦，放出来是蛋堡《爱简单》）：
+  //   多拿几条，歌名对得上、歌手也在关键词里的排前面；一条都对不上才退回第一条。
+  const neteaseSearchBest = async (kw, opts) => {
+    try {
+      const d = await musicRequest("/search?keywords=" + encodeURIComponent(kw) + "&limit=10", { cacheBust: !(opts && opts.cacheBust === false) });
+      const list = (d && d.result && d.result.songs) || [];
+      if (!list.length) return null;
+      const K = String(kw).toLowerCase().replace(/\s+/g, " ").trim();
+      const head = K.split(" ")[0];
+      const score = x => { const nm = String(x.name || "").toLowerCase().trim(); const ars = (x.artists || x.ar || []).map(a => String((a && a.name) || "").toLowerCase()).filter(Boolean);
+        return (nm === head || nm === K ? 4 : K.includes(nm) && nm ? 2 : 0) + (ars.some(a => K.includes(a)) ? 3 : 0); };
+      let best = list[0], bs = score(list[0]);
+      list.forEach(x => { const v = score(x); if (v > bs) { best = x; bs = v; } });
+      return best;
+    } catch (e) { if ((opts && opts.throwOnError) || musicProvider === "gd") throw e; return null; }
   };
   // 按【最后真进去几首】重试，不是按【模型给了几个候选】——候选到入库中间还有两道漏斗
   const collectRealSongs = async ({ probeOnce, existingIds, mkId, target, cap, rounds }) => {
