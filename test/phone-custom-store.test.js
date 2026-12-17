@@ -65,7 +65,7 @@ test("写死检查：小窗能量字数；清空内容再画一遍，剩一大�
 test("转给他：小窗多一个 forward，走查手机那条 onPeek；整个 app 也能发", () => {
   const pc = rd("js/phone-custom.js"), ui = rd("js/phone-ui.js");
   assert.ok(/"APP", \["save", "forward"\]/.test(pc) && /APP\.forward/.test(PhoneCustom.uiInstruction({ name: "x" }, "甲", "", false)));
-  assert.ok(/"data-wk": "phonecustomfwd"/.test(pc) && /onPeek: onPeek \? p => onPeek\(char, p\) : null/.test(ui));
+  assert.ok(/\["phonecustomfwd", "发给他"/.test(pc) && /onPeek: onPeek \? p => onPeek\(char, p\) : null/.test(ui));
 });
 test("说人话：内容那次 voice:true，界面那次站在他本人那儿、带他平时说话的样子", () => {
   const app = rd("js/app.js"), i = app.indexOf("window.PhoneCustomHost = {"), b = app.slice(i, i + 3000);

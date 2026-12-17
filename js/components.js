@@ -4115,7 +4115,7 @@ function PetsWidget({ characters, now, homeSize, editMode }) {
         h("div", { className: "min-w-0", style: { flex: 1 } },
           h("div", { className: "flex items-baseline min-w-0", style: { gap: 8 } },
             h("span", { "data-wk": "wtitle", style: { fontFamily: F_DISPLAY, fontSize: 13.5, color: t.ink, flexShrink: 0 } }, p.name),
-            h("span", { "data-wk": "wrow", className: "min-w-0", style: Object.assign({ flex: 1, fontFamily: F_BODY, fontSize: 12.5, color: t.ink }, line) }, p.doing)),
+            h("span", { "data-wk": "wrow", className: "min-w-0", style: Object.assign({ flex: 1, fontFamily: F_BODY, fontSize: 12.5, color: t.ink }, line) }, (typeof transShow === "function" ? transShow(p.doing) : p.doing))),
           bars))
     : h(GlassCard, { onClick: open, onPointerDown: hold, style: { padding: "12px 16px", cursor: "pointer", height: forced ? "100%" : "auto", display: "flex", flexDirection: "column", justifyContent: "center", overflow: "hidden" } },
         h("div", { className: "flex items-center gap-2", style: { marginBottom: 6 } },
@@ -4339,7 +4339,7 @@ function WheelWidget({ editMode, onReact }) {
   const lbl = glassLabelInk(onWall, t);
   return h("div", { onClick: () => { if (!editMode) setOpen(true); }, className: "w-full h-full flex flex-col items-center justify-center",
     style: { cursor: "pointer", position: "relative", overflow: "visible", padding: "2px 0" } },
-    data.title ? h("div", { "data-wk": "wtitle", className: "shrink-0", style: Object.assign({ fontFamily: F_BODY, fontSize: 10.5, marginBottom: 2, maxWidth: "96%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, lbl) }, data.title) : null,
+    data.title ? h("div", { "data-wk": "wtitle", className: "shrink-0", style: Object.assign({ fontFamily: F_BODY, fontSize: 10.5, marginBottom: 2, maxWidth: "96%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, lbl) }, (typeof transShow === "function" ? transShow(data.title) : data.title)) : null,
     h("div", { "data-wk": "wicon", "data-part": "wheel", className: "flex-1 min-h-0", style: { position: "relative", aspectRatio: "1 / 1", maxWidth: "100%", maxHeight: "100%", display: "flex", alignItems: "center", justifyContent: "center", filter: "drop-shadow(0 6px 16px rgba(30,26,22,.28))" } },
       h(WheelDisc, { items: items, angle: 0, spinning: false, size: "100%", labels: true, colors: wheelColorsFor(data, t), trim: wheelTrimFor(data, t) }),
       h("div", { style: { position: "absolute", top: "-3%", left: "50%", transform: "translateX(-50%)", width: "18%" } }, h(WheelNeedle, { size: "100%", trim: wheelTrimFor(data, t) }))),
@@ -14088,7 +14088,7 @@ function CallSubtitle({ line, onPhoto, actions = [] }) {
     className: "flex-1 min-h-0 overflow-y-auto px-7",
   }, h("div", { style: { minHeight: "100%", display: "flex", flexDirection: "column", gap: 14, padding: "12px 0" } },
     text && actions.length ? h("div", { "data-call-actions": true, style: { color: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.65, textAlign: "center", whiteSpace: "pre-wrap", overflowWrap: "anywhere", textShadow: "0 1px 8px rgba(0,0,0,.9)" } },
-      actions.map((m, i) => h("div", { key: i }, m.content))) : null,
+      actions.map((m, i) => h("div", { key: i }, (typeof transShow === "function" ? transShow(m.content) : m.content)))) : null,
     (text && who) ? h("div", { "data-call-subtitle-who": true, style: {
       width: "100%", alignSelf: "center", maxWidth: 560, textAlign: "center", marginBottom: -10,
       fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", letterSpacing: .5, color: "rgba(255,255,255,.55)",
@@ -15040,6 +15040,12 @@ function AnonMaskFill({ mask, onSave, A }) {
         h("button", { "data-wk": "anonbtn", "data-part": "savemask", disabled: !nm.trim(), onClick: () => { onSave({ name: nm.trim().slice(0, 16), bio: bio.trim().slice(0, 40), ts: Date.now(), own: true }); setOpen(false); },
           className: "w-full active:opacity-70 disabled:opacity-40", style: { marginTop: 18, padding: "12px 0", borderRadius: 12, border: "none", background: A.cool, color: "#fff", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, "就用这个"))), document.body) : null);
 }
+function AnonRedoPeek({ orig, A }) {
+  const [open, setOpen] = useState(false);
+  return h("div", { "data-wk": "anonredo", style: { marginTop: 6, paddingLeft: 10 } },
+    h("button", { onClick: () => setOpen(v => !v), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: A.fog } }, open ? "收起删之前那段" : "这条 Ta 删过重发 · 看删之前写的"),
+    open ? h("div", { "data-wk": "anonredoorig", style: { marginTop: 4, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6, color: A.fog, textDecoration: "line-through", textDecorationColor: A.fog + "88" } }, typeof transShow === "function" ? transShow(orig) : orig) : null);
+}
 function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, onSaveMask, onOpenMe, onBrew, onCharAsk, onOpen, onBack }) {
   const [askPick, setAskPick] = useState(false);   // 让角色出题：挑一个人
   const t = useTheme();
@@ -15419,6 +15425,12 @@ function AnonBox({
         : r.skip
           ? h("div", { "data-wk": "anona", "data-part": "skip", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: A.fog, paddingLeft: 10, borderLeft: `2px solid ${A.hot}66`, fontStyle: "italic" } }, r.note ? transShow("（" + r.note + "）", r.noteZh) : "（Ta 看见了，没答）")
           : h("div", { "data-wk": "anona", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, color: A.sub, paddingLeft: 10, borderLeft: `2px solid ${A.line}` } }, typeof TransText === "function" ? h(TransText, { text: r.a, zhReady: r.zh, ink: A.sub }) : r.a),
+      // 删掉重发过的（她 2026-12-16）：显示的是重发那句，原话点开能看
+      (!r.pending && r.redone && r.aOrig) ? h(AnonRedoPeek, { orig: r.aOrig, A }) : null,
+      // 底下的网友（她 2026-12-16）：追问、抬杠、起哄，他回的那几句标出来
+      (!r.pending && Array.isArray(r.thread) && r.thread.length) ? h("div", { "data-wk": "anonthread", style: { marginTop: 8, marginLeft: 10, padding: "8px 10px", borderRadius: 10, background: A.card, border: `1px solid ${A.line}` } },
+        r.thread.map((x, k) => h("div", { key: k, "data-wk": "anonthreadline", "data-me": x.from === "我" ? "1" : "0", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.6, color: A.sub, marginTop: k ? 4 : 0 } },
+          h("span", { style: { color: x.from === "我" ? A.hot : A.fog } }, (x.from === "我" ? "Ta" : x.from) + "："), typeof transShow === "function" ? transShow(x.text) : x.text))) : null,
       // 追问：接着这一条再问一句，同样先放进箱子
       (!r.pending && !r.skip && r.a) ? h("button", { "data-wk": "anonbtn", "data-part": "followup",
         onClick: () => { setReplyTo(r.id); setQ(""); setAsking(true); if (scrollRef.current) scrollRef.current.scrollTo({ top: 0, behavior: "smooth" }); },
@@ -16496,7 +16508,7 @@ function CallEndPill({ m, chars, clockId, onBg, i, selMode, selected, startPress
       m.shots.map(k => h(CallShotThumb, { key: k, imgKey: k }))) : null,
     m.sum && !open ? h("div", { "data-wk": "note", "data-part": "callsum", style: Object.assign({ fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4, maxWidth: "76%", textAlign: "center", lineHeight: 1.5 },
       // 这一行原来也是直接写在背景上的字，壁纸一来就看不清
-      onBg ? { background: "rgba(255,255,255,0.62)", backdropFilter: "blur(7px)", WebkitBackdropFilter: "blur(7px)", borderRadius: 9, padding: "3px 10px" } : {}) }, m.sum) : null,
+      onBg ? { background: "rgba(255,255,255,0.62)", backdropFilter: "blur(7px)", WebkitBackdropFilter: "blur(7px)", borderRadius: 9, padding: "3px 10px" } : {}) }, (typeof transShow === "function" ? transShow(m.sum) : m.sum)) : null,
     open ? h("div", { "data-wk": "block", style: { marginTop: 8, width: "88%", background: t.bg2, border: "1px dashed " + t.line, borderRadius: 12, padding: "10px 13px", maxHeight: 300, overflowY: "auto" } },
       log.map((l, j) => l.act
         ? h("div", { key: j, style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, textAlign: "center", margin: "5px 0" } }, (l.senderName ? l.senderName + " " : "") + "（" + l.content + "）")
@@ -24299,7 +24311,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
           key: d.id,
           style: { display: "flex", alignItems: "flex-start", gap: 8, padding: "9px 11px", background: t.bg, border: "1px solid " + t.line, borderRadius: 10 }
         }, h("div", { style: { flex: 1 } },
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.55, color: t.ink } }, (typeof transShow === "function" ? transShow(d.text) : d.text)),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.55, color: t.ink } }, h("span", { "data-wk": "dirwhere", style: { display: "inline-block", marginRight: 6, padding: "0 6px", borderRadius: 999, border: "1px solid " + t.line, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, verticalAlign: "1px" } }, ({ online: "只管线上打字", offline: "只管见面", both: "线上线下都管" })[typeof directiveWhere === "function" ? directiveWhere(d) : "both"]), (typeof transShow === "function" ? transShow(d.text) : d.text)),
           onSetDirectiveTurns && h("button", {
             onClick: () => onSetDirectiveTurns(d.id, temp ? null : 10), className: "active:opacity-60",
             style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: temp ? t.accent : t.fog, padding: "1px 0" }
@@ -25489,7 +25501,7 @@ function ContactDetail({
     key: d.id,
     "data-wk": "cdrule",
     style: { display: "flex", alignItems: "flex-start", gap: 8, padding: "9px 11px", background: t.bg, border: "1px solid " + t.line, borderRadius: 10 }
-  }, h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.55, color: t.ink } }, (typeof transShow === "function" ? transShow(d.text) : d.text)), onRemoveDirective && h("button", {
+  }, h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.55, color: t.ink } }, h("span", { "data-wk": "dirwhere", style: { display: "inline-block", marginRight: 6, padding: "0 6px", borderRadius: 999, border: "1px solid " + t.line, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, verticalAlign: "1px" } }, ({ online: "只管线上打字", offline: "只管见面", both: "线上线下都管" })[typeof directiveWhere === "function" ? directiveWhere(d) : "both"]), (typeof transShow === "function" ? transShow(d.text) : d.text)), onRemoveDirective && h("button", {
     onClick: () => onRemoveDirective(d.id),
     style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, padding: "0 2px" }
   }, "删除")))), h("div", { style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5 } }, "这些会作为高优先要求注入 " + character.name + " 的每轮对话；在聊天里用 OOC 说「以后…」即可新增。")), /*#__PURE__*/React.createElement("div", {

@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.430";
+const APP_VERSION = "v91.453";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -2603,6 +2603,9 @@ function App() {
     if (!window.ChatRooms || typeof window.ChatRooms.hydrateChats !== "function") {
       for (const ch of c) cm[ch.id] = loadJSON("x_chat:" + ch.id, []);
     }
+    // 「给自己」不在角色名单里，开机原来不读（她 2026-12-16「我退出刷新后我生的图记录也没了」）：内存里是空的，
+    //   一发新消息就拿「空 + 这一条」把存档整个盖掉，之前写的、画的全没了。开机一起读进来
+    if (!cm[SELF_CHAT_ID]) cm[SELF_CHAT_ID] = loadJSON("x_chat:" + SELF_CHAT_ID, []);
     const gs = loadJSON("x_groups", []);
     for (const g of gs) gm[g.id] = loadJSON("x_gchat:" + g.id, []);
     setChats(cm);
@@ -2698,6 +2701,8 @@ function App() {
     // ⚠️认人只许有这一处：十几处 Notify.push 本来就各自带着 charId，与其每处再补一句
     //   「顺手把头像也带上」（改一处漏十处），不如让通知自己拿 charId 来问。
     //   群里说话的是成员、通知不带 charId，那一路直接递 iconRef。
+    // 多人照里认性别（她 2026-12-16 周刊封面三个女生画成了男的）：engine 那头按 id 回来问
+    window.__charGenderOf = id => { const c = id && (charactersRef.current || []).find(x => x && x.id === id); return (c && c.gender) || ""; };
     window.__notifAvatarRef = charId => {
       const c = charId && (charactersRef.current || []).find(x => x && x.id === charId);
       return (c && c.avatarImage) || "";
@@ -2742,13 +2747,13 @@ function App() {
       toast("⚠️ 手机本地存储快满了，新内容可能存不进/会丢！去 设置·数据 看占用、清掉些图片，或先导出备份");
     };
     // 写进手机没成（engine.js txtWrite）：聊天、线下这些屏幕上还在，但没真存进去，重开就回到旧的
-    window.__saveFailed = (k, full) => {
+    window.__saveFailed = (k, full, why) => {
       const now = Date.now();
       if (now - storageWarnTs.current < 20000) return;
       storageWarnTs.current = now;
       const what = /^x_g?chat:/.test(String(k)) ? "刚才的聊天" : /^x_g?offline:/.test(String(k)) ? "刚才的线下" : "刚改的东西";
       // 没满就别叫人清图（群友 2026-11-01：「怎么只清理掉聊天记录的图片」）——不满时多半是 iOS 那一下卡住，过一会儿下一次保存会补上
-      toast("⚠️ " + what + "没存进手机" + (full ? "（存储满了）：现在关掉重开会丢。先去 设置 → 数据 → 导入与导出 导出一份，再删掉些用不上的旧聊天、同人文腾地方" : "：手机这一下没写进去，别关 app。再发一条消息（或者让 TA 回一句）就会把刚才那些一起重存一遍。老是弹这句就先去 设置 → 数据 → 导入与导出 导出一份"), 12000);
+      toast("⚠️ " + what + "没存进手机" + (full ? "（存储满了）：现在关掉重开会丢。先去 设置 → 数据 → 导入与导出 导出一份，再删掉些用不上的旧聊天、同人文腾地方" : "：手机这一下没写进去，别关 app。再发一条消息（或者让 TA 回一句）就会把刚才那些一起重存一遍。已经自己重存过一次也没成；老是弹这句就先去 设置 → 数据 → 导入与导出 导出一份，再把这句截图发群里" + (why ? "（手机报的是：" + why + "）" : "")), 12000);
     };
     return () => { if (window.__storageFull) delete window.__storageFull; if (window.__saveFailed) delete window.__saveFailed; };
   }, []);
@@ -4705,7 +4710,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 用户经 OOC 立下的长期行为准则
   const oocReplacedNote = res => (!res || res.refused || !(res.replaced || []).length) ? "" : "\n\n〔" + (res.directive ? "换掉了旧的：" : "已取消：") + res.replaced.join("；") + "〕";
   // replaced：OOC 点名要换掉/取消的旧准则原文（engine.js oocResult）——先删它们，再补新的
-  const addDirective = (id, text, replaced) => {
+  const addDirective = (id, text, replaced, where) => {   // where：这条管哪里（online／offline／both，见 engine directiveWhere）
     const t = (text || "").trim();
     const drop = new Set((replaced || []).map(x => String(x).trim()).filter(Boolean));
     if (!t && !drop.size) return;
@@ -4713,7 +4718,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const list = (p[id] || []).filter(d => !drop.has(String(d.text || "").trim()));
       if (!t) { const n = { ...p, [id]: list }; saveJSON("x_directives", n); return n; }
       if (list.some(d => d.text === t)) { if (list.length === (p[id] || []).length) return p; const n = { ...p, [id]: list }; saveJSON("x_directives", n); return n; } // 完全相同不重复
-      const n = { ...p, [id]: [...list, { id: "dir_" + Date.now(), text: t, ts: Date.now() }] };
+      const n = { ...p, [id]: [...list, { id: "dir_" + Date.now(), text: t, ts: Date.now(), ...(["online", "offline", "both"].includes(where) ? { where } : {}) }] };
       saveJSON("x_directives", n);
       return n;
     });
@@ -10438,7 +10443,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   （施工规则/four-surfaces-same-context：一层规则在八处都要接上，漏的那处要写明理由）。
       const oocRoom = offlineRoomFor(scopeKey);
       const res = await oocAsk(offlineApiFor(charId), { ...roomContextFor(char, scopeKey, oocRoom, {}), oocMsgs: sess.msgs || [] }, q);
-      if (!sideRoom && !res.refused && (res.directive || (res.replaced || []).length)) addDirective(charId, res.directive, res.replaced);
+      if (!sideRoom && !res.refused && (res.directive || (res.replaced || []).length)) addDirective(charId, res.directive, res.replaced, res.where);
       const _soonNote = !res.refused ? oocSoonNote(sideRoom ? scopeKey : charId, res.soon) : "";
       pushOffMsg(scopeKey, { id: "o_" + Date.now(), role: "char", kind: "ooc", content: res.reply + oocReplacedNote(res) + _soonNote + (!sideRoom && res.directive && !res.refused ? "\n\n〔已记为长期准则：" + res.directive + "〕" : sideRoom && res.directive && !res.refused ? "\n\n〔只在本房采用，不写进主房长期准则〕" : "") + (res.refused ? "\n\n〔这条我没照做——会破坏 " + char.name + " 的人设〕" : ""), ts: Date.now() });
     } catch (e) {
@@ -11466,7 +11471,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // 一条正戏根本不会注入的全局词条就能让群 OOC 永远被 Gemini 拦（正戏通/单聊OOC通/群OOC拦 的诡异组合）
       const oocLore = loreText(loreRef.current, { charIds: members.map(c => c.id), groupId: groupId, scope: "chat", text: histText });
       const res = await oocAskGroup(groupOfflineApiFor(groupId), { members, profile, rels, chars: characters, worldbook: oocLore, historyText: histText, directives: directives[groupId] || [], oocMsgs: sess.msgs || [] }, text.trim());
-      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced);
+      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced, res.where);
       pushGOffMsg(groupId, { id: "ooca_" + Date.now(), role: "assistant", kind: "ooc", content: res.reply + oocReplacedNote(res) + (res.directive && !res.refused ? "\n\n〔已记为群规矩：" + res.directive + "〕" : "") + (res.refused ? "\n\n〔这条我没照做——会破坏群里某位的人设〕" : ""), ts: Date.now() });
     } catch (e) {
       toast("OOC 失败：" + (e.message || "重试"));
@@ -12608,7 +12613,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (ls.length) out.push("【备忘录】\n" + ls.slice(0, 8).join("\n"));
     }
     if (on("journal")) {
-      const es = ((diariesRef.current || {})["__me"] || []).filter(e => e && !maskTrace(e.title) && !maskTrace((e.paras || []).map(p => p.text).join(" "))).slice(-3);
+      // 取最新的三篇（群友 2026-12-16「翻手机看到的是旧版」）：日记本是新的在前，原来 slice(-3) 拿到的是最早那三篇
+      const es = ((diariesRef.current || {})["__me"] || []).filter(e => e && !maskTrace(e.title) && !maskTrace((e.paras || []).map(p => p.text).join(" "))).slice(0, 3);
       if (es.length) out.push("【她的手记】\n" + es.map(e => "· " + md(e.ts) + "写的" + (e.title ? "《" + cut(e.title, 20) + "》" : "") + cut((e.paras || []).map(p => p.text).join(" "), 90)).join("\n"));
     }
     // 线下见面的往期（群友 2026-10-09 许愿：「线下和谁约会了之类的」）：哪天、跟谁、待了多久、做了什么。
@@ -13106,7 +13112,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const myPosts = (forumPostsRef.current || []).filter(p => p && p.authorType === "me" && p.title)
         .sort((a, b) => (seenT.has(a.title) - seenT.has(b.title)) || ((b.ts || 0) - (a.ts || 0)))
         .map(p => ({ title: String(p.title).slice(0, 30), anon: !!(p.anon || p.board === "匿名吧"), alt: !!p.alt }));
-      const myDiary = ((diariesRef.current || {})["__me"] || []).slice().reverse().map(e => String(e.title || "").slice(0, 30)).filter(Boolean)
+      const myDiary = ((diariesRef.current || {})["__me"] || []).slice().map(e => String(e.title || "").slice(0, 30)).filter(Boolean)   // 新的在前（原来 reverse 成了最早的在前）
         .sort((a, b) => seenT.has(a) - seenT.has(b));
       const clean = x => window.PeekPhone ? window.PeekPhone.cleanScript(x, apps, { forum: myPosts, diary: myDiary, who: others, gate: gateOpen, self: c.remark || c.name, selfNames: [c.remark, c.name].filter(Boolean) }) : [];
       script = clean(d);
@@ -16855,7 +16861,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       oocCtx.canFile = true;
       const res = await oocAsk(apiFor(charId), oocCtx, text.trim());
       // 合理的调整要求 → 存成长期准则（refused 时不存）
-      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(chatKey, res.directive, res.replaced);
+      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(chatKey, res.directive, res.replaced, res.where);
       const _soonNote = !res.refused ? oocSoonNote(chatKey, res.soon) : "";
       pChat(chatKey, p => [...p, {
         role: "assistant",
@@ -16950,7 +16956,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return await generateSelfieImage(prompt, refs.length ? refs : null, noFace ? {} : { contRef: !!contBlobKey, minimalPrompt: minimalPrompt });
   };
   const drawChatSelfie = async ({ chatKey, charId, sid, photoKind, photoScene, keySuffix, askAngle }) => {
-    const realChar = characters.find(c => c.id === charId);
+    // 「给自己」不在角色名单里（她 2026-12-16「给角色发自拍不用那么久，给自己就会很久」）：原来这儿找不到人就直接回去，
+    //   那张「拍照中」一直挂到超时——不是慢，是压根没画。给自己时拿一个只有名字的「对面」顶上，画的本来就是她
+    const realChar = characters.find(c => c.id === charId) || (charId === SELF_CHAT_ID ? { id: SELF_CHAT_ID, name: userName(profile), persona: "", isSelf: true } : null);
     if (!realChar) return;
     const uName = userName(profileFor(charId));
     // TA 帮我拍：被拍的是她，照「别人拍的」那一档画（见 meSubject）
@@ -17871,7 +17879,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 世界书：按在场成员 + 近期群聊做检索式注入（全局词条 + 绑定到在场任一成员的词条，关键词命中才进）
       const gWorld = loreText(loreRef.current, { charIds: members.map(m => m.id), groupId: groupId, scope: "chat", text: hist });
       // 群规矩（用户 OOC 立的长期准则，复用 directives[groupId]）→ 注入，让群成员记得并遵守（item 4）
-      const gDirs = (directives[groupId] || []).map(d => {
+      const gDirs = (directives[groupId] || []).filter(d => typeof directiveWhere !== "function" || directiveWhere(d) !== "offline").map(d => {   // 只管见面的那几条不进线上群
         if (typeof d === "string") return d.trim();
         const txt = String((d && d.text) || "").trim();
         if (!txt) return "";
@@ -19044,7 +19052,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 世界书走和正戏同一个筛选引擎（v48.20，理由同群线下 OOC 处注释）
       const oocLore = loreText(loreRef.current, { charIds: members.map(c => c.id), groupId: groupId, scope: "chat", text: histText });
       const res = await oocAskGroup(groupApiFor(groupId), { members, profile, rels, chars: characters, worldbook: oocLore, historyText: histText, directives: directives[groupId] || [], oocMsgs: groupChatsRef.current[groupId] || [] }, text.trim());
-      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced); // 群准则复用 directives[groupId]，注入 replyGroup
+      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced, res.where); // 群准则复用 directives[groupId]，注入 replyGroup
       pGChat(groupId, p => [...p, { role: "assistant", kind: "ooc", content: res.reply + oocReplacedNote(res) + (res.directive && !res.refused ? "\n\n〔已记为群规矩：" + res.directive + "〕" : "") + (res.refused ? "\n\n〔这条我没照做——会破坏群里某位的人设〕" : ""), ts: Date.now() }]);
     } catch (e) {
       toast("OOC 失败：" + (e.message || "重试"));
@@ -28254,6 +28262,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     + "\n\n【这是树洞，不是聊天】问你话的是一屋子跟你毫无关系的陌生人，不是你身边的人。"
     + "对他们说话的分寸、耐心和亲疏，跟你对熟人说话【本来就不一样】——想答就答，不想答就不答，"
     + "不用照顾谁的情绪，也不欠谁一个完整的解释。";
+  // 删掉重发（她 2026-12-16 挑的）：答完觉得说多了，回头删了换成一句敷衍的；原话留着给她点开看
+  const ANON_REDO_RULE = "\n【删掉重发（大多数时候没有）】你刚答完某一条，回头一看觉得说多了、说得太真、不想让人看到，可以把它删了重发成一句敷衍的——那条就在 redo 里写重发的那句，answer 照旧是你原来写的那段。整批最多一条，没有这种时候 redo 一律留空；别为了用这一格硬删。";
+  // 网友追问（她 2026-12-16 挑的）：答完底下冒出几个网友追问、抬杠、起哄，他想回就回
+  const ANON_THREAD_RULE = "\n【底下的网友（挑一两条，不是每条都有）】有的回答发出去以后底下会冒出几个陌生网友：追问、抬杠、起哄、站队、阴阳一句都行，各说各的、口气不一样。你看到了可以回一两句，也可以一句不回。写进那一条的 thread：每一句写清是谁说的，网友起个像样的网名，你自己回的那句 from 写「我」。整批里有 thread 的最多两条，其余留空数组。";
+  const anonThreadOf = it => (Array.isArray(it && it.thread) ? it.thread : []).map(x => ({ from: String((x && x.from) || "").trim().slice(0, 20) || "网友", text: String((x && x.text) || "").trim().slice(0, 300) })).filter(x => x.text).slice(0, 8);
+  const anonRedoOf = it => { const r = String((it && it.redo) || "").trim(); return r && r.toLowerCase() !== "null" && !it.skip ? r.slice(0, 200) : ""; };
   const genNetizenQ = async char => {
     if (!active) { toast("请先到设置配置 API"); return; }
     setAnonBusy(true);
@@ -28283,14 +28297,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "· 不是每条都要盖章定性。可以反问回去(但别把人家的原话原样抛回来当问句,那是回声,见下)、只挑其中半句接、嗤一声、说点只沾一点边的事、也可以承认自己也不知道。\n"
           + "· 你此刻的心情写在上面——烦的时候就短、就冲;松快的时候话会多一点。别每条都是同一个温度。\n"
           + "· 说人话:别背教科书、别客服腔、别用『其实/本质上/无非是』这种给人上课的开场。"
+          + ANON_REDO_RULE + ANON_THREAD_RULE
           + anonBans(),
-        schemaHint: "{\"items\":[{\"answer\":\"你的回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时,你当时的反应(一句,可空)\"}]}", logFrom: "网友提问"
+        schemaHint: "{\"items\":[{\"answer\":\"你的回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时,你当时的反应(一句,可空)\",\"redo\":\"删了重发的那句(多数留空)\",\"thread\":[{\"from\":\"谁说的\",\"text\":\"说了什么\"}]}]}", logFrom: "网友提问"
       });
       const outs = (d && Array.isArray(d.items)) ? d.items : [];
       const base = Date.now();
       const recs = qs.map((q, i) => {
         const it = outs[i] || {};
-        return { id: "ar_" + base + "_" + i, from: "netizen", q: q, a: it.skip ? "" : String(it.answer || ""), skip: !!it.skip, note: it.skip ? String(it.note || "") : "", ts: base - i, ansTs: base - i, ...(qBy[q] ? { byChar: qBy[q], byName: (c => c ? (c.remark || c.name) : "")(characters.find(c => c.id === qBy[q])) } : {}) };
+        const _redo = anonRedoOf(it), _th = it.skip ? [] : anonThreadOf(it);
+        return { ...(_redo ? { aOrig: String(it.answer || ""), redone: true } : {}), ...(_th.length ? { thread: _th } : {}), id: "ar_" + base + "_" + i, from: "netizen", q: q, a: it.skip ? "" : (_redo || String(it.answer || "")), skip: !!it.skip, note: it.skip ? String(it.note || "") : "", ts: base - i, ansTs: base - i, ...(qBy[q] ? { byChar: qBy[q], byName: (c => c ? (c.remark || c.name) : "")(characters.find(c => c.id === qBy[q])) } : {}) };
       });
       pAnon(char.id, cur => ({ ...cur, records: [...recs, ...(cur.records || [])].slice(0, 200) })); // v62.42 封顶（审计 P1）
       // 划账放在【答完之后】：抽完就划,这一枪一失败,那几条题就白白没了
@@ -28344,8 +28360,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "· 你此刻的心情写在上面——烦的时候就短、就冲;松快的时候话会多一点。让它真的影响这几条,别每条都是同一个温度。\n"
           + "· 说人话:别端着解释道理、别写成箴言警句、别用『其实/本质上/无非是』这种给人上课的开场。\n"
           + "如果看完这些你心里冒出了「这人是不是我认识的某某」,把那个念头写进 guess(一句,可以猜错、可以猜得很离谱);没冒出来就留空。"
+          + ANON_REDO_RULE
           + anonBans(),
-        schemaHint: "{\"items\":[{\"answer\":\"回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时你当时的反应(一句,可空)\"" + "}],\"guess\":\"你心里那句猜测(可空)\"}", logFrom: "匿名箱"
+        schemaHint: "{\"items\":[{\"answer\":\"回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时你当时的反应(一句,可空)\",\"redo\":\"删了重发的那句(多数留空)\"" + "}],\"guess\":\"你心里那句猜测(可空)\"}", logFrom: "匿名箱"
       });
       const items = (d && Array.isArray(d.items)) ? d.items : [];
       if (!items.length) throw new Error("没有生成内容");
@@ -28360,7 +28377,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         records: (c2.records || []).map(r => {
           const it = ansById[r.id];
           if (!it) return r;
-          return { ...r, pending: false, skip: !!it.skip, note: it.skip ? String(it.note || "") : "", a: it.skip ? "" : String(it.answer || ""), ansTs: now };
+          const _redo = anonRedoOf(it);
+          return { ...r, pending: false, skip: !!it.skip, note: it.skip ? String(it.note || "") : "", a: it.skip ? "" : (_redo || String(it.answer || "")), ...(_redo ? { aOrig: String(it.answer || ""), redone: true } : {}), ansTs: now };
         })
       }));
       const nSkip = items.filter(x => x && x.skip).length;
@@ -31687,7 +31705,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   who 写着「没有人」就一律不露脸；写着「他」照旧看描述里露不露脸（他的背影、他的手也是「他」）
       const faceShot = !her && whoK !== "none" && !!char.refPhoto && /脸|眼|嘴|唇|眉|鼻|表情|自拍|笑着|看向镜头|对着镜头|盯着镜头/.test(scene);
       const pFinal0 = her ? her.prompt
-        : faceShot ? buildPhotoPrompt(char, scene, (statesRef.current || {})[char.id] || {}, { kind: "selfie", closet: closetTextFor(char.id) }) + (again ? "【这是重画的一张】同一件事，换个拍法、换个角度和光。" : "")
+        // 相册里是以前拍的（她 2026-12-16「查手机相册如果是自拍会用他现在穿的衣服而不是根据场景」）：此刻穿着不给，
+        //   让衣柜／场景来定那天穿什么；锁死的那身（photoOutfit）照旧最优先
+        : faceShot ? buildPhotoPrompt(char, scene, { ...((statesRef.current || {})[char.id] || {}), wearing: "", wearingUpdatedAt: 0 }, { kind: "selfie", closet: closetTextFor(char.id) })
+          + "【这张的衣服】这是他手机相册里" + (photo.date ? " " + String(photo.date).slice(0, 16) + " " : "以前") + "拍的照片，不是此刻：穿什么照这张照片里的场合、天气和那天在做的事来定（衣柜里有合适的就用那身），别套他现在身上穿的。"
+          + (again ? "【这是重画的一张】同一件事，换个拍法、换个角度和光。" : "")
         : p0;
       // 画风选「照参考图」的（人格档案馆里那一格）：空景、局部照原来一张参考图都不带，模型不知道「他一贯的画风」是什么，只好画成写实
       //   （群友 2026-11-28「相册里的图都是写实的」）。带上他的参考照只当画风样本，画面里不放参考图里的人
@@ -35144,8 +35166,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const lead = people[0];
     // 每个人带上自己的衣服（她 2026-10-14：「封面中间是个王爷，但穿的现代装」——原来名单里只有脸，衣柜只给了第一个人，
     //   别人就跟着「时尚杂志大片」穿成现代装）：固定服装锁 → 衣柜 → 他此刻身上那身
-    const cast = people.length > 1 ? people.map(c => { const w = String(((statesRef.current[c.id] || {}).wearing) || "").trim();
-      return { id: c.id, name: c.name, appearance: c.appearance, refPhoto: c.refPhoto, outfit: c.photoOutfit || "", closet: closetTextFor(c.id, 240) || (w ? "他平时这几天穿的：" + w : "") }; }) : null;
+    // 杂志拍摄穿造型师配的（她 2026-12-16「衣服咋给的，周刊不是应该让杂志选吗」）：原来名单里每人塞了衣柜，逐人那一条「从衣柜挑一套」
+    //   比场景里「造型师配的」那句具体，模型就照衣柜穿了。现在不给衣柜，标 styled；锁死的出图服装（photoOutfit）照旧最优先
+    const cast = people.length > 1 ? people.map(c => ({ id: c.id, name: c.name, gender: c.gender || "", appearance: c.appearance, refPhoto: c.refPhoto, outfit: c.photoOutfit || "", closet: "", styled: true })) : null;
     const names = people.map(c => c.remark || c.name);
     let cp = null, plan = null;
     if (kind === "cover" && window.PosterLayout) {
@@ -40730,7 +40753,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       } catch (e) { toast("生成失败：" + ((e && e.message) || e)); return null; }
     }
   });else if (screen === "messages") body = /*#__PURE__*/React.createElement(Messages, {
-    onOpenSelfChat: () => { setActiveChar({ id: SELF_CHAT_ID, name: userName(profile), avatarImage: profile && profile.avatarImage, persona: "", isSelf: true }); setScreen("selfchat");
+    onOpenSelfChat: () => {
+      // 进来时内存里还没有就先从存档读（双保险：开机那一处漏了也不会拿空的去盖存档）
+      if (!Array.isArray(chatsRef.current[SELF_CHAT_ID])) { const saved = loadJSON("x_chat:" + SELF_CHAT_ID, []); setChats(p => Array.isArray(p[SELF_CHAT_ID]) ? p : { ...p, [SELF_CHAT_ID]: saved }); chatsRef.current = { ...chatsRef.current, [SELF_CHAT_ID]: saved }; }
+      setActiveChar({ id: SELF_CHAT_ID, name: userName(profile), avatarImage: profile && profile.avatarImage, persona: "", isSelf: true }); setScreen("selfchat");
       // 上一版（单独那一页）发过的搬进来：一次，搬完把旧的清掉
       (async () => { try { const old = loadJSON("x_selfChat", null); if (!Array.isArray(old) || !old.length) return;
         const out = [];
@@ -42490,12 +42516,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onReply: extra => { const x = String(extra || "").trim(); if (x) pushUser(SELF_CHAT_ID, x, SELF_CHAT_ID); },
     onOpenState: null, onStartCall: null, onPat: null, onToggleSameRoom: null, autoReplySec: 0, ccLane: null,   // 聊天设置（美化、气泡这些）、半窗照旧给（她：「功能啥的也一样只不过没人回」）
     // 画：自拍照当前面具的外貌、参考照锁脸（走相机那条），别的只发文字；画好落成她发的一张照片
+    // 先落一张「拍照中」，画好再换成照片（她 2026-12-16「拍自拍这个也可以改成落一张卡」）：原来画完才出现
     onSelfDraw: async (kind, what) => {
       if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
-      const blob = await selfDrawBlob(kind, what);
-      if (!blob) throw new Error("没拿到图");
-      const imageRef = await blobToVaultRef(blob);
-      pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: kind, content: "[照片] " + what, ts: Date.now(), read: true }]);
+      const sid = "sd_" + Date.now(), t0 = Date.now();
+      pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "selfie", sid, imgKey: null, pending: true, desc: what, photoKind: kind === "self" ? "myself" : "view", content: "[照片] " + what, ts: t0, read: true }]);
+      try {
+        const blob = await selfDrawBlob(kind, what);
+        if (!blob) throw new Error("没拿到图");
+        const imageRef = await blobToVaultRef(blob);
+        pChat(SELF_CHAT_ID, p => p.map(m => m && m.sid === sid ? { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: kind, content: "[照片] " + what, ts: t0, read: true } : m));
+      } catch (e) { pChat(SELF_CHAT_ID, p => p.filter(m => !(m && m.sid === sid))); throw e; }
     }
   });else if (screen === "sim") body = h(window.SimApp, {
     // 模拟器（她 2026-12-13）：一局几个角色同在一个世界，时间一段一段往前走。开局一次、每段一次、收尾一次

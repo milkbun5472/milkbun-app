@@ -1,0 +1,11 @@
+const fs = require("fs"), assert = require("assert");
+const e = fs.readFileSync(__dirname + "/../js/engine.js", "utf8");
+const i = e.indexOf("const DIRECTIVE_TYPING_RE"), j = e.indexOf("function directivesBlock(");
+const f = new Function(e.slice(i, j) + "; return { directiveWhere, directivesFor };")();
+const L = [{ text: "别一次发那么多条消息", where: "" }, { text: "别叫我老师", where: "both" }, { text: "旁白少写环境", where: "offline" }, { text: "不许用颜文字" }];
+assert.deepStrictEqual(f.directivesFor(L, true), ["别叫我老师", "旁白少写环境"], "线下不带打字那几条");
+assert.deepStrictEqual(f.directivesFor(L, false), ["别一次发那么多条消息", "别叫我老师", "不许用颜文字"], "线上不带只管见面的");
+assert.strictEqual(f.directiveWhere({ text: "称呼我名字" }), "both", "旧的没记管哪里、不是打字的算两边");
+const a = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
+assert((a.match(/res\.replaced, res\.where\)/g) || []).length >= 4, "四处出戏都把管哪里存下来");
+console.log("ok");

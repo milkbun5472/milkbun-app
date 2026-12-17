@@ -6591,7 +6591,9 @@ function PhoneCarry({
   // 一格：长按 450ms 进整理并开始拖；晃着的时候按下就拖；拖着时点击一律不算（不然松手就把 app 打开了）
   const slot = (k, area, page, idx, compact) => { const el = iconOf(k, compact); if (!el) return null;
     const dragging = drag && drag.key === k;
-    return h("div", { key: k, "data-deskslot": area + ":" + page + ":" + idx, className: "relative" + (deskEdit ? " phonejiggle" : ""),
+    // 图标在格子里居中（她 2026-12-16「查手机这几个变成靠左了」）：挪图标那一版在图标外面包了这一层，按钮缩成自己那么宽、贴在格子左边。
+    //   外层撑满格子、里面居中；删除的小叉跟着图标那一块（里面那层 relative），不跑到格子边上
+    return h("div", { key: k, "data-deskslot": area + ":" + page + ":" + idx, className: "flex justify-center" + (deskEdit ? " phonejiggle" : ""),
       style: { opacity: dragging ? 0.25 : 1, touchAction: deskEdit ? "none" : undefined, animationDelay: ((idx % 3) * -0.09) + "s" },
       onPointerDown: e => { const x0 = e.clientX, y0 = e.clientY; clearTimeout(deskPress.current && deskPress.current.t);
         const start = () => { dragRef.current = { key: k, x: x0, y: y0 }; setDeskEdit(true); setDrag({ key: k, x: x0, y: y0 }); };
@@ -6600,10 +6602,10 @@ function PhoneCarry({
       onPointerMove: e => { const p = deskPress.current; if (p && !dragRef.current && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 9) { clearTimeout(p.t); deskPress.current = null; } },
       onPointerUp: () => { const p = deskPress.current; if (p && !dragRef.current) { clearTimeout(p.t); deskPress.current = null; } },
       onClickCapture: e => { if (e.target && e.target.closest && e.target.closest("[data-wk=phonedeskdel]")) return; if (deskEdit || dropRef.current) { e.stopPropagation(); e.preventDefault(); dropRef.current = null; } },
-      onContextMenu: e => e.preventDefault() }, el,
+      onContextMenu: e => e.preventDefault() }, h("div", { className: "relative", style: { minWidth: 0, maxWidth: "100%" } }, el,
       deskEdit && k.indexOf("c:") === 0 ? h("button", { "data-wk": "phonedeskdel", onPointerDown: e => e.stopPropagation(), onClick: e => { e.stopPropagation(); delCustom(k); },
         style: { position: "absolute", top: -6, left: 2, width: 22, height: 22, borderRadius: 11, background: "rgba(40,38,34,.78)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2 } },
-        h("svg", { width: 10, height: 10, viewBox: "0 0 10 10", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" }, h("path", { d: "M2 2l6 6M8 2l-6 6" }))) : null); };
+        h("svg", { width: 10, height: 10, viewBox: "0 0 10 10", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" }, h("path", { d: "M2 2l6 6M8 2l-6 6" }))) : null)); };
   deskLive.current = { desk, keepN, save: saveDesk };
   // 整理的时候在最后多摆一页空的，拖过去就是新开一页
   const deskPages = deskEdit ? desk.pages.concat([[]]) : desk.pages;

@@ -491,7 +491,7 @@
   const small = (t, on) => Object.assign(pill(t, on), { minHeight: 34, padding: "0 12px", fontSize: fs(12.5) });
   const sub = (t, s) => h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, lineHeight: 1.55, textAlign: "center" } }, s);
   const wrap = (game, kids) => h("div", { "data-wk": "nrgametable", "data-game": game, style: { padding: "6px 14px 12px", display: "flex", flexDirection: "column", gap: 10 } }, kids);
-  const Log = ({ t, log, n }) => h("div", { "data-wk": "nrsoclog", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, lineHeight: 1.6 } }, (log || []).slice(-(n || 8)).map((x, i) => h("div", { key: i }, x.text)));
+  const Log = ({ t, log, n }) => h("div", { "data-wk": "nrsoclog", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, lineHeight: 1.6 } }, (log || []).slice(-(n || 8)).map((x, i) => h("div", { key: i }, (typeof transShow === "function" ? transShow(x.text) : x.text))));
   const mySeatOf = (inv, me) => inv.seats.findIndex(s => s.kind === "user" && s.peer === me);
   const waitLine = (inv, ti, verb) => { const s = inv.seats[ti]; return ti < 0 ? "" : s && s.away ? nmOf(inv, ti) + " 掉线了，NPC 先替着…" : nmOf(inv, ti) + " " + (verb || "在想…"); };
   // 我的身份那张小卡

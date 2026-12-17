@@ -1,0 +1,1 @@
+const fs=require("fs"),assert=require("assert");const s=fs.readFileSync(__dirname+"/../js/debate.js","utf8");assert(/p\.stance \? \(stageOpen && typeof transShow === "function" \? transShow\(p\.stance\) : p\.stance\) : "—"/.test(s),"立场牌挂译文");console.log("ok");

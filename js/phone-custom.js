@@ -135,6 +135,11 @@
   //   落进你们的聊天、他知道你翻了他手机。小房间那部没有这条（房间里不碰主线）
   function AppPage({ char, app, onBack, host, toast, onPeek }) {
     const [a, setA] = React.useState(app), [busy, setBusy] = React.useState(false), [err, setErr] = React.useState(""), [redo, setRedo] = React.useState(false);
+    const [menu, setMenu] = React.useState(false);
+    // 整个 app 发给他：界面里没做「发给他」的（早先生成的那几版）也能转；摘这一份内容里的字，最多三千字
+    const sendHim = () => { const bits = []; const walk = v => { if (bits.join("").length > 2800 || v == null) return; if (typeof v === "string") { const t = v.replace(/\s+/g, " ").trim(); if (t) bits.push(t); } else if (Array.isArray(v)) v.forEach(walk); else if (typeof v === "object") Object.keys(v).forEach(k => k.indexOf("__") === 0 ? null : walk(v[k])); };
+          walk(a.data); if (!bits.length) return toast && toast("里面还没有内容");
+          onPeek({ tier: "quiet", label: a.name, what: a.name, title: a.name, text: bits.join("｜").slice(0, 3000) }); toast && toast("发给他了"); };
     const refresh = async () => {
       if (busy || !host) return; setBusy(true); setErr("");
       try { const d = await host.data(char, dataInstruction(a, char.remark || char.name), a.data, false, null, a.id);   // 最后一个：避重时不拿它自己
@@ -150,15 +155,16 @@
       h(Frame, { key: "f" + (a.dataTs || 0), html: a.ui, data: a.data, state: a.state, title: a.name,
         onForward: onPeek ? (tt, tx) => { if (!S(tt).trim() && !S(tx).trim()) return; onPeek({ tier: "quiet", label: a.name, what: a.name, title: S(tt).slice(0, 200), text: S(tx).slice(0, 3000) }); toast && toast("发给他了"); } : null, onSave: st => { const l = patchApp(char.id, a.id, () => ({ state: st })); setA(l.find(x => x.id === a.id) || a); }, onFail: m => setErr("界面出错了：" + m), onOk: () => setErr("") }),
       floatBack(onBack),
-      // 整个 app 发给他：界面里没做「发给他」的（早先生成的那几版）也能转；摘这一份内容里的字，最多三千字
-      onPeek ? h("button", { "data-wk": "phonecustomfwd", className: "active:opacity-70", onClick: () => { const bits = []; const walk = v => { if (bits.join("").length > 2800 || v == null) return; if (typeof v === "string") { const t = v.replace(/\s+/g, " ").trim(); if (t) bits.push(t); } else if (Array.isArray(v)) v.forEach(walk); else if (typeof v === "object") Object.keys(v).forEach(k => k.indexOf("__") === 0 ? null : walk(v[k])); };
-          walk(a.data); if (!bits.length) return toast && toast("里面还没有内容");
-          onPeek({ tier: "quiet", label: a.name, what: a.name, title: a.name, text: bits.join("｜").slice(0, 3000) }); toast && toast("发给他了"); },
-        style: btn({ position: "absolute", zIndex: 5, right: 100, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 12px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, "发给他") : null,
-      host ? h("button", { "data-wk": "phonecustomredo", onClick: () => setRedo(true), disabled: busy, className: "active:opacity-70",
-        style: btn({ position: "absolute", zIndex: 5, right: onPeek ? 170 : 100, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 12px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, "重画界面") : null,
-      h("button", { "data-wk": "phonecustomrefresh", onClick: refresh, disabled: busy, className: "active:opacity-70",
-        style: btn({ position: "absolute", zIndex: 5, right: 8, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 14px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, busy ? "在写…" : "刷新内容"),
+      // 右上角三颗收进「⋯」（她 2026-12-16「上面那层能不能做成右上角的三个点，不然好挡」）：平时只占一个小圆点，点开才是那几样
+      h("button", { "data-wk": "phonecustommore", "aria-label": "更多", onClick: () => setMenu(v => !v), className: "active:opacity-70",
+        style: btn({ position: "absolute", zIndex: 6, right: 8, top: "calc(env(safe-area-inset-top) + 6px)", width: 40, height: 40, padding: 0, background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(16), letterSpacing: 1 }) }, busy ? "…" : "⋯"),
+      menu ? h("div", { onClick: () => setMenu(false), style: { position: "absolute", inset: 0, zIndex: 6 } },
+        h("div", { "data-wk": "phonecustommenu", onClick: e => e.stopPropagation(), style: { position: "absolute", right: 8, top: "calc(env(safe-area-inset-top) + 52px)", minWidth: 140, borderRadius: 12, overflow: "hidden", background: "rgba(28,26,24,.92)", boxShadow: "0 8px 24px rgba(0,0,0,.28)" } },
+          [["phonecustomrefresh", busy ? "在写…" : "刷新内容", () => refresh(), busy],
+            onPeek ? ["phonecustomfwd", "发给他", () => { sendHim(); }, false] : null,
+            host ? ["phonecustomredo", "重画界面", () => setRedo(true), busy] : null].filter(Boolean).map(([wk, zh, fn, dis], k) =>
+            h("button", { key: wk, "data-wk": wk, disabled: dis, onClick: () => { setMenu(false); fn(); }, className: "w-full text-left active:opacity-70 disabled:opacity-50",
+              style: { display: "block", minHeight: 44, padding: "0 16px", borderTop: k ? "1px solid rgba(255,255,255,.12)" : "none", color: "#fff", fontFamily: typeof F_BODY !== "undefined" ? F_BODY : "inherit", fontSize: fs(13.5) } }, zh)))) : null,
       err ? h("div", { style: { position: "absolute", zIndex: 5, left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom) * 0.4 + 12px)", padding: "10px 12px", borderRadius: 12, background: "rgba(180,60,50,.92)", color: "#fff", fontSize: fs(12), lineHeight: 1.5 } }, err) : null);
   }
 
@@ -249,7 +255,7 @@
           idea ? h("div", { "data-wk": "phonestoreidea", style: { margin: "4px 0 10px", padding: "12px 14px", borderRadius: 14, border: "1px dashed " + t.line, background: t.bg2 } },
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, "从秋秋小窝带来的点子"),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.ink, marginTop: 4 } }, idea.name),
-            idea.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 2, lineHeight: 1.5 } }, idea.desc) : null,
+            idea.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 2, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(idea.desc) : idea.desc)) : null,
             h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },
               h("button", { onClick: useIdea, className: "active:opacity-70", style: btn({ flex: 1, background: t.ink, color: t.bg2 }) }, "用它新建"),
               h("button", { onClick: dropIdea, className: "active:opacity-70", style: btn({ border: "1px solid " + t.line, color: t.sub }) }, "不要了"))) : null,
@@ -260,7 +266,7 @@
               style: { gap: 10, padding: "9px 0", borderTop: i ? "1px solid " + t.line : "none" } },
               h("span", { style: { flexShrink: 0, width: 18, height: 18, marginTop: 2, borderRadius: 5, border: "1.5px solid " + (x.on ? t.ink : t.line), background: x.on ? t.ink : "transparent" } }),
               h("span", { className: "min-w-0" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14), color: t.ink } }, x.name),
-                x.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 2, lineHeight: 1.5 } }, x.desc) : null))),
+                x.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.sub, marginTop: 2, lineHeight: 1.5 } }, (typeof transShow === "function" ? transShow(x.desc) : x.desc)) : null))),
             h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },
               h("button", { "data-wk": "phonestorepickkeep", onClick: keepPicks, className: "active:opacity-70", style: btn({ flex: 1, background: t.ink, color: t.bg2 }) }, picks.some(x => x.on) ? "留下勾的 " + picks.filter(x => x.on).length + " 个" : "一个都不要"),
               h("button", { onClick: () => requestAppPrompt("再想一批", "可以写个方向，也可以空着直接想。", "", v => think(S(v).trim()), "想"), disabled: thinking, className: "active:opacity-70", style: btn({ border: "1px solid " + t.line, color: t.sub }) }, thinking ? "在想…" : "换一批"))) : null,
@@ -269,7 +275,7 @@
             // 一行拆两层（她 2026-12-15 截图「有点挤」）：上面图标和名字，下面一排按钮，窄屏放不下就折行
             h("button", { onClick: () => onOpen(x), className: "flex items-center w-full min-w-0 text-left active:opacity-70", style: { gap: 12 } },
               h("div", { style: { width: 46, height: 46, borderRadius: 14, flexShrink: 0, overflow: "hidden", border: "1px solid " + t.line } }, h(IconFace, { app: x, ink: t.ink, bg: t.bg2, size: 46 })),
-              h("div", { className: "min-w-0" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.ink } }, x.name), x.desc ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, x.desc) : null)),
+              h("div", { className: "min-w-0" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.ink } }, x.name), x.desc ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, (typeof transShow === "function" ? transShow(x.desc) : x.desc)) : null)),
             h("div", { "data-wk": "phonestoreacts", className: "flex flex-wrap items-center", style: { gap: "2px 10px", marginTop: 8, paddingLeft: 58 } },
                 // 跟不跟每周刷新（她 2026-12-15）：关着的，「刷新全部」和每周那次都跳过它，只在打开它点「刷新内容」时才换
                 h("span", { "data-wk": "phonestoreauto", "data-on": x.auto === false ? "0" : "1", role: "button", onClick: e => { e.stopPropagation(); setApps(patchApp(char.id, x.id, y => ({ auto: y.auto === false }))); },
@@ -288,7 +294,7 @@
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, marginBottom: 2 } }, "摆着的点子 · 还没生成"),
             ideas.map(x => h("div", { key: x.id, "data-wk": "phonestoreidearow", className: "flex items-center", style: { gap: 12, padding: "10px 0", borderBottom: "1px dashed " + t.line } },
               h("div", { style: { width: 46, height: 46, borderRadius: 14, flexShrink: 0, border: "1.5px dashed " + t.line, display: "flex", alignItems: "center", justifyContent: "center", color: t.fog, fontFamily: F_BODY, fontSize: fs(16) } }, S(x.name).slice(0, 1)),
-              h("div", { className: "min-w-0 flex-1" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.sub } }, x.name), x.desc ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, x.desc) : null),
+              h("div", { className: "min-w-0 flex-1" }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(14.5), color: t.sub } }, x.name), x.desc ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, (typeof transShow === "function" ? transShow(x.desc) : x.desc)) : null),
               h("button", { "data-wk": "phonestoreideagen", onClick: () => { setForm({ name: x.name, desc: x.desc, want: x.want, fromIdea: x.id }); setErr(""); }, style: { fontFamily: F_BODY, fontSize: fs(12), color: t.ink, padding: "6px 4px" } }, "生成"),
               h("button", { "data-wk": "phonestoreideadel", onClick: () => dropIdeaRow(x.id), style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, padding: "6px 4px" } }, "删除")))) : null,
           h("button", { "data-wk": "phonestorethink", disabled: thinking, onClick: () => requestAppPrompt("帮我想几个", "可以写个方向，也可以空着，照他这个人去想。想一次花一次调用。", "", v => think(S(v).trim()), "想"), className: "active:opacity-70 disabled:opacity-50", style: btn({ marginTop: 16, width: "100%", border: "1px dashed " + t.line, color: t.ink, padding: "12px 14px" }) }, thinking ? "在想…" : "想不到？帮我想几个"),
