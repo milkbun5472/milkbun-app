@@ -29,8 +29,10 @@
     { key: "look", zh: "聊天美化", seal: "美", color: "#c0717f", hint: "聊天设置里「整套美化」导出的那一套，或「聊天气泡」导出的气泡包" },
     { key: "css", zh: "CSS", seal: "C", color: "#5f86a3", hint: "一段 CSS：导进来时选放给全 App，还是只给某一个聊天；心声卡的 .html 也放这一格" },
     { key: "lore", zh: "世界书", seal: "书", color: "#71834f", hint: "一组世界书词条" },
-    { key: "style", zh: "文风", seal: "文", color: "#8f72a8", hint: "一条文风：导进去落在文风台，当一条预设用" },
-    { key: "preset", zh: "预设", seal: "预", color: "#b38a35", hint: "文风预设台里搭好的一份预设" },
+    // 「文风」并进「文风预设」（她 2026-12-16：文风库和文风台合并了，没必要单独一格）：两样导进去本来都落在文风台。
+    //   style 这一类留着只为认出以前传上来的那些（印章、详情、导入照旧），格子柜里不再摆，列表里跟预设混在一格。
+    { key: "style", zh: "文风", seal: "文", color: "#8f72a8", hint: "以前单独传的一条文风，现在并进「文风预设」那一格", hidden: true },
+    { key: "preset", zh: "文风预设", seal: "预", color: "#b38a35", hint: "文风台里的一条预设；一份 txt／docx 整份当文风也行，导进去都落在文风台" },
     { key: "persona", zh: "人设", seal: "人", color: "#4f8e88", hint: "一个角色的名字、一句话简介和人设正文" },
     // 文档（她 2026-10-19：「不能单独一个放各种文档可以下载复制的吗」——有人传的是一整份给角色的玩法提示词，
     //   哪一类都不是）：一段纯文字，不导进哪里，别人点进去整份看、复制、存成文件
@@ -56,6 +58,7 @@
   const STATUS = { got: { zh: "收到了", color: "#b38a35" }, fixed: { zh: "修好了", color: "#71834f" } };
   const StatusChip = ({ st, big }) => STATUS[st] ? h("span", { "data-wk": "nestpoststatus", "data-st": st, style: { display: "inline-block", fontFamily: F_BODY, fontSize: big ? 12.5 : 11,
     color: STATUS[st].color, border: "1px solid " + STATUS[st].color, borderRadius: 4, padding: big ? "1px 7px" : "0 5px", transform: "rotate(-4deg)" } }, STATUS[st].zh) : null;
+  const SHOWN = KINDS.filter(k => !k.hidden);   // 格子柜、横条、挪去哪一格摆的这些；hidden 的只认老东西
   const KIND = {}; KINDS.forEach(k => { KIND[k.key] = k; });
   const KZH = {}; KINDS.forEach(k => { KZH[k.key] = k.zh; });
 
@@ -170,7 +173,7 @@
     css: ".css,.html,.htm,.txt,.docx,text/css,text/html,text/plain",
     lore: ".json,.txt,.md,.docx,application/json,text/plain",
     style: ".txt,.md,.docx,.json,text/plain",
-    preset: ".json,application/json",
+    preset: ".json,.txt,.md,.docx,application/json,text/plain",
     persona: ".json,.txt,.md,.docx,application/json,text/plain",
     doc: ".txt,.md,.docx,.json,text/plain",
     widget: ".html,.htm,.txt,text/html,text/plain"
@@ -217,7 +220,12 @@
       return { payload: packStyle({ name: base, prompt: t }), title: base, note: t.length + " 字的文风" };
     }
     if (kind === "preset") {
-      if (!d || (!Array.isArray(d.modules) && !Array.isArray(d.presets))) throw new Error("这不是预设台的预设：要文风台里导出的那种 json（里面有 modules 或 presets）");
+      // 不是预设 json：整份当一段文风，包成一条只有正文的预设（跟以前「文风」那一格导进去是同一个样子）
+      if (d && typeof d === "object" && !d.prompt && !Array.isArray(d.modules) && !Array.isArray(d.presets)) throw new Error("这份 json 不是文风台的预设（里面没有 modules 或 presets）；纯文风存成 txt 再选");
+      if (!d || (!Array.isArray(d.modules) && !Array.isArray(d.presets))) {
+        const nm = String((d && d.name) || base || "一段文风").slice(0, 40), body = String((d && d.prompt) || t).trim();
+        return { payload: JSON.stringify({ modules: [], presets: [{ id: "sp_up", name: nm, mods: [], free: body, freePos: "after" }] }), title: nm, note: body.length + " 字的文风" };
+      }
       return { payload: t, title: base || ((d.presets || [])[0] || {}).name || "", note: (d.presets || []).length + " 份预设" + ((d.modules || []).length ? "、" + d.modules.length + " 个模块" : "") };
     }
     if (kind === "doc") return { payload: t, title: base, note: t.length + " 字的文档" };
@@ -244,7 +252,7 @@
       try { refs.push(got.imgs[k] ? (typeof imgToVault === "function" ? await imgToVault(got.imgs[k]) : got.imgs[k]) : ""); } catch (e) { refs.push(""); }
     }
     window.__homePutCodeDecor("", got.code, "square", refs);
-    return /\{\{图\d+\}\}/.test(got.code) ? "摆上桌面了：它要用图，主屏长按它，在「写什么」里点「＋ 加一张图」放自己的" : "摆上桌面了：主屏长按它能挪、能改大小";
+    return /\{\{图\d+\}\}/.test(got.code) ? "摆上桌面了，在主屏最后一页：它要用图，长按它，在「写什么」里点「＋ 加一张图」放自己的" : "摆上桌面了，在主屏最后一页：长按它能挪、能改大小";
   }
   // 查手机点子 → 先记在这台手机上，应用商店点「新建一个 app」时填进那三格（谁的手机、哪间房她自己挑）
   const APPIDEA_KEY = "nest_appIdea";
@@ -284,7 +292,7 @@
       const modules = (d.modules || []).map((m, i) => { const id = "um_nest_" + stamp + "_" + i; remap[m.id] = id; return Object.assign({}, m, { id }); });
       const presets = (d.presets || []).map((p, i) => Object.assign({}, p, { id: "sp_nest_" + stamp + "_" + i, mods: (p.mods || []).map(x => remap[x] || x) }));
       const r = SP.importBundle({ modules, presets });
-      return "已放进预设台：" + r.presets + " 份预设" + (r.modules ? "、" + r.modules + " 个模块" : "");
+      return "已放进文风台：" + r.presets + " 份预设" + (r.modules ? "、" + r.modules + " 个模块" : "");
     }
     if (kind === "persona") {
       // 包是上传那一刻打好的：早先传上来的那些，整本世界书原样躺在人设正文里（那时候还不会拆）。
@@ -390,7 +398,7 @@
   // 墙那一页 2026-11-29 换成了横着滑的 KindStrip；这一份只剩传东西、放哪儿、我的小窝那几处在用，
   //   它们都是摊开挑一下就走，不再需要「收起来、换一格 ▾」那条岔路。
   function Cubbies({ t, kind, onPick, noAll, items, cols, flush }) {
-    const all = items || (noAll ? [] : [{ key: "", zh: "全部" }]).concat(KINDS);
+    const all = items || (noAll ? [] : [{ key: "", zh: "全部" }]).concat(SHOWN);
     // 排几列：整除哪个就用哪个，不留一行孤零零的两格。2026-10-19 加了「文档」以后：首页「全部」+九格＝十格排 5×2，
     //   传东西那页没有「全部」，九格排 3×3
     const n = cols || (all.length % 5 === 0 && all.length > 5 ? 5 : all.length % 4 && all.length % 3 === 0 ? 3 : 4);
@@ -467,7 +475,7 @@
   //   不再是一整块方阵：方阵十格要占掉三行高，首屏剩不下几件东西。
   //   横条一行高，十一格滑得过去，选中的那格带这一类的色。
   function KindStrip({ t, kind, onPick }) {
-    const all = [{ key: "", zh: "全部" }].concat(KINDS);
+    const all = [{ key: "", zh: "全部" }].concat(SHOWN);
     return h("div", { "data-wk": "neststrip", className: "shrink-0 flex items-end overflow-x-auto",
       style: { gap: 2, padding: "0 10px 0", borderBottom: "1px solid " + t.line, WebkitOverflowScrolling: "touch", scrollbarWidth: "none" } },
       all.map(k => { const on = k.key === kind, kc = (KIND[k.key] || {}).color;
@@ -768,6 +776,7 @@
           if (it.kind === "lore") preview = (d.entries || []).map(e => "【" + (e.title || "未命名") + "】" + String(e.payload || "").slice(0, 140)).join("\n\n");
           else if (it.kind === "style") preview = d.prompt;
           else if (it.kind === "persona") preview = (d.tagline ? d.tagline + "\n\n" : "") + (d.persona || d.description || "") + ((d.lore || []).length ? "\n\n自带世界书 " + d.lore.length + " 条：" + d.lore.map(e => e.title || "未命名").join("、") : "");
+          else if (it.kind === "preset" && (d.presets || []).length === 1 && !(d.presets[0].mods || []).length && d.presets[0].free) preview = d.presets[0].free;   // 只有一段文风正文的，直接看正文
           else if (it.kind === "preset") preview = (d.presets || []).map(p => p.name + "：" + (p.mods || []).length + " 个模块" + (p.free ? "，另有一段手写" : "")).join("\n") + ((d.modules || []).length ? "\n\n自带模块：" + d.modules.map(m => m.name).join("、") : "");
           else if (isChatLook) preview = "一整套聊天美化，里面有：" + Object.keys(d.look || {}).map(k => ({ skin: "皮肤", bubble: "气泡", font: "字体", chatBg: "背景", layout: "排版", customCSS: "CSS", stateTpl: "心声卡" })[k] || k).join("、") + "。\n导进来时选放给哪个人的聊天窗或哪个群。";
           else preview = "这是一份" + KZH[it.kind] + "包，导进来会先在主题工作台里预览，挑好要哪几样再换上。";
@@ -819,7 +828,7 @@
           admin && !isPost ? (moveOpen
             ? h("div", { "data-wk": "nestmoveform", style: { marginTop: 10 } }, label(t, "挪到哪一格（内容会照那一格再验一遍，对不上就挪不过去）"),
                 h("div", { className: "flex flex-wrap", style: { gap: 8 } },
-                  KINDS.filter(k => k.key !== "post" && k.key !== it.kind).map(k => h(Btn, { key: k.key, t, disabled: busy, onClick: () => doMove(k.key), wk: "nestmoveto" }, k.zh)),
+                  SHOWN.filter(k => k.key !== "post" && k.key !== it.kind).map(k => h(Btn, { key: k.key, t, disabled: busy, onClick: () => doMove(k.key), wk: "nestmoveto" }, k.zh)),
                   h(Btn, { t, onClick: () => setMoveOpen(false), wk: "nestmovecancel" }, "算了")))
             : h("div", { className: "flex", style: { marginTop: 8 } }, h(Btn, { t, onClick: () => setMoveOpen(true), wk: "nestmove" }, "挪到别的分类"))) : null,
           // 她（管理口令）给帖子打标：别人只看得到标记，看不到这一排
@@ -1394,7 +1403,7 @@
       : kind === "look" ? looks.map(x => ({ id: x.id, name: x.name, sub: x.sub }))
       : kind === "lore" ? lore.map(e => ({ id: e.id, name: e.title || "未命名", sub: String(e.payload || "").slice(0, 40) }))
       : kind === "style" ? styles.map(s => ({ id: s.key, name: s.name, sub: String(s.prompt).slice(0, 40) }))
-      : kind === "preset" ? presets.map(p => ({ id: p.id, name: p.name, sub: (p.mods || []).length + " 个模块" }))
+      : kind === "preset" ? presets.map(p => ({ id: p.id, name: p.name, sub: (p.mods || []).length ? (p.mods || []).length + " 个模块" : String(p.free || "").slice(0, 40) }))
       : kind === "persona" ? chars.map(c => {
           const n = personaLore(c).length;
           return { id: c.id, name: c.name, sub: (c.tagline || "") + (n ? (c.tagline ? " · " : "") + "连 " + n + " 条世界书一起传" : "") };
@@ -1532,7 +1541,7 @@
       : kind === "css" ? ".css、.txt，或者老师给的 Word（.docx）；Word 改坏的引号和破折号会自动改回来"
       : kind === "lore" ? "世界书 json，或者 txt／docx（每份当一条词条）；能一次选好几份"
       : kind === "style" ? "一份 txt／docx／md，整份就是这条文风"
-      : kind === "preset" ? "文风台导出的预设 json"
+      : kind === "preset" ? "文风台导出的预设 json，或者一份 txt／docx／md（整份当一段文风）"
       : kind === "doc" ? "txt／md／docx（Word 里的字会读出来），原样传上去；一次选好几份会按顺序接成一份"
       : kind === "widget" ? "主屏长按「自己写」那件装饰，在「写什么」里点「导出成 .html」存的文件；加的图不传，只传代码，别人摆上去自己加图"
       : "角色卡 json，或者 txt／docx（照档案馆导入角色卡那样认，卡里自带的世界书、开场白一起带上）；人设拆成好几个 Word、或者另有一份世界书 json 的，一次全选上，接成这一个人";

@@ -530,10 +530,16 @@
     useEffect(() => { const ho = window.__theaterHandoff; window.__theaterHandoff = null; if (!ho) return;
       if (ho.openLine && lines.some(l => l.id === ho.openLine)) { setPlayId(ho.openLine); setView("play"); }
       else if (ho.fromCard) genFromCard(ho.fromCard); }, []);
+    const draftBusyNow = () => !!(draftTask && draftTask.busy);
+    const keepDraftLine = () => { const l = lineFromDraft(); update(list => [l, ...list]); setDraft(null); props.toast("这一局留在那张卡的「小剧场」里了"); };
     const acceptDraft = () => {
+      const l = lineFromDraft();
+      update(list => [l, ...list]); setDraft(null); setKw(""); setPlayId(l.id); setView("play"); setPanelOpen(true);
+    };
+    const lineFromDraft = () => {
       const l = { id: rid("th_"), charId: draft.charId, title: draft.title, keywords: draft.keywords, difficulty: draft.difficulty || "normal", charRole: draft.charRole, userRole: draft.userRole, world: draft.world || draft.setting, hook: draft.hook || "", charOutfit: draft.charOutfit || "", userOutfit: draft.userOutfit || "", setting: draft.setting, presetId: draft.presetId || null, fromCard: draft.fromCard || null, fromCardName: draft.fromCardName || "", createdAt: Date.now(), rounds: [{ id: rid("tr_"), goal: freeGoal ? "" : draft.goal, goalDone: false, goalNote: null, pending: false, msgs: draft.opening ? [{ id: rid("tm_"), role: "char", content: draft.opening, ts: Date.now() }] : [], startTs: Date.now() }] };
       l.vn = true;   // 新开的线默认乙游风；老线不动，在线里自己切
-      update(list => [l, ...list]); setDraft(null); setKw(""); setPlayId(l.id); setView("play"); setPanelOpen(true);
+      return l;
     };
 
     // ---- 演出 ----
@@ -892,16 +898,11 @@
         saveGal(list => [{ id: rid("tg_"), charId: line.charId, lineId: line.id, lineTitle: line.title, img: ref, ts: Date.now() }].concat(list));
       } catch (e) { props.toast("出图失败:" + (e.message || "重试")); } finally { setBusy(false); setBusyWhat(""); }
     };
-    // 存进手机系统相册:iOS 在分享单里选「存储图像」
+    // 存进手机系统相册（群友 2026-12-16「保存小剧场的图弹出来是分享到别的应用，发出去才能下载到相册」）：
+    //   原来自己拼一个文件去分享，图是 webp 或类型空着时 iOS 不给「存储图像」。改走公共那一口 saveImgOriginal：先转成真 jpg/png 再交出去
     const saveToAlbum = async ref => {
-      try {
-        let blob = null;
-        if (String(ref).indexOf("iv_") === 0 && typeof imgVaultFetchBlob === "function") blob = await imgVaultFetchBlob(ref);
-        if (!blob) blob = await (await fetch(imgSrc(ref))).blob();
-        const file = new File([blob], "theater_" + Date.now() + ".png", { type: blob.type || "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
-        else { window.open(URL.createObjectURL(blob), "_blank"); props.toast("在新页长按图片存储"); }
-      } catch (e) { if (!/Abort/i.test(String(e && e.name || e))) props.toast("保存失败"); }
+      try { const ok = typeof saveImgOriginal === "function" && await saveImgOriginal(ref, "小剧场-" + new Date().toISOString().slice(0, 10)); if (!ok) props.toast("没存成，图可能已经不在了"); }
+      catch (e) { if (!/Abort/i.test(String(e && e.name || e))) props.toast("保存失败"); }
     };
     const rerollPhoto = (m, custom) => { if (busy) return; update(list => list.map(l => l.id !== line.id ? l : { ...l, rounds: l.rounds.map(r => ({ ...r, msgs: r.msgs.filter(x => x.id !== m.id) })) })); setTimeout(() => genPhoto(custom), 60); };
     const editRerollPhoto = m => {
@@ -1089,6 +1090,8 @@
               h("button", { "data-wk": "thrvnauto", onClick: e => { e.stopPropagation(); vnToggle("auto"); }, style: pill(!!vnPref.auto) }, "自动"),
               h("button", { "data-wk": "thrvnlog", onClick: e => { e.stopPropagation(); setVnAct(false); setVnLog(true); }, style: pill(false) }, "记录"),
               h("button", { "data-wk": "thrpov", "data-pov": povOf(line), onClick: e => { e.stopPropagation(); update(list => list.map(l => l.id !== line.id ? l : { ...l, pov: povOf(l) === "he" ? "me" : "he" })); props.toast(povOf(line) === "he" ? "下一拍起用「我」写" : "下一拍起用「" + taOf(char) + "」写，像卡面剧情"); }, style: pill(false) }, povOf(line) === "he" ? taOf(char) : "我"),
+              // 乙游风里直接存眼前这张（不用先切回原版再长按）
+              b.bg && b.bg !== "__card" ? h("button", { "data-wk": "thrvnsave", onClick: e => { e.stopPropagation(); setVnAct(false); saveToAlbum(b.bg); }, style: pill(false) }, "存这张图") : null,
               h("button", { "data-wk": "thrvnclassic", onClick: e => { e.stopPropagation(); setVnAct(false); update(list => list.map(l => l.id !== line.id ? l : { ...l, vn: false })); }, style: pill(false) }, "原版")),
             h("div", { style: { padding: "10px 20px 6px", fontSize: fs(12), color: "rgba(244,236,218,.6)" } }, (round && round.goal) ? "这一幕的目标：" + round.goal : "这一幕没设目标，自由演"),
             [["换个目标", "这一幕接着演，只换目标", () => genGoal("redo")], ["这一幕到这儿，开下一幕", "AI 想下一幕的目标", () => genGoal("next")], line.ended ? null : ["谢幕收线", "写一场终场戏，这条线完结（还能回看、重开）", endLine]]
@@ -1143,6 +1146,9 @@
               h("button", { onClick: () => setLogPick(null), style: { width: "100%", marginTop: 8, padding: "8px 0", color: "rgba(255,255,255,.6)", fontFamily: F_BODY, fontSize: fs(12.5) } }, "取消"))) : null) : null);
     };
     const back = () => {
+      // 从邮票卡开的局，没点开演就退出也留下来（群友 2026-12-16「每次玩小剧场退出来就没有那个剧场的记录了」）：
+      //   开局那一下已经花了调用，留成一条线挂在那张卡底下，回来接着演；不要就在线里删
+      if (fromStamps.current && view === "create" && draft && draft.fromCard && !draftBusyNow()) { keepDraftLine(); return props.onBack(); }
       if (fromStamps.current && (view === "play" || view === "create")) { setDraft(null); return props.onBack(); }
       if (view === "list") return props.onBack();
       if (view === "gallery") { setGalView(null); return galChar ? setGalChar(null) : setView("list"); }

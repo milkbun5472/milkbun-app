@@ -7952,9 +7952,11 @@ function Home({
       var defPage = {};
       DEFAULT_LAYOUT.forEach(function (p, dp) { p.forEach(function (k) { defPage[k] = dp; }); });
       // v57.86 安全网扩容：widget 也救（widget 没有任何「重新添加」的 UI，掉了就是永久失踪；
+      // 装饰也算（她 2026-12-16「导入桌面组件找不到在哪儿」）：小窝里点「摆上桌面」时主屏没开着，那一件存进了装饰却没排进哪一页；
+      //   删装饰是从装饰表里删掉，表里还在的就是该摆着的，补到末页。
       // app/widget 一视同仁。故意退场的入口走「从 REG 删除」这条老路，见 v47.73 的 memo/diary）
       Object.keys(REG).forEach(function (key) {
-        if (REG[key] && (REG[key].kind === "app" || REG[key].kind === "widget") && hiddenW.indexOf(key) < 0 && !reach[key]) {
+        if (REG[key] && (REG[key].kind === "app" || REG[key].kind === "widget" || REG[key].kind === "decor") && hiddenW.indexOf(key) < 0 && !reach[key]) {
           var dp = REG[key].tail ? Math.max(0, out.length - 1) : defPage[key] != null ? defPage[key] : (out.length - 1);
           if (!out[dp]) out[dp] = [];
           out[dp].push(key);
@@ -10641,6 +10643,12 @@ function MomentGrid({ refs }) {
       h("img", { src: resolveImg(r), style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }))),
     at >= 0 && h(ImageViewer, { items: list.map(r => ({ src: resolveImg(r) })), at, onClose: () => setAt(-1) }));
 }
+function MomCoverDraw({ text, onDraw }) {
+  const [busy, setBusy] = useState(false);
+  return h("button", { "data-wk": "momcoverdraw", disabled: busy, onClick: async () => { if (busy) return; setBusy(true); try { await onDraw(text); } finally { setBusy(false); } }, className: "active:opacity-70 disabled:opacity-60",
+    style: { marginTop: 8, minHeight: 32, padding: "0 12px", borderRadius: 999, background: "rgba(0,0,0,.38)", border: "1px solid rgba(255,255,255,.5)", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } },
+    busy ? "在画…" : "照这句画出来当封面");
+}
 // 朋友圈封面右上角那颗换封面的小图标：首页和个人主页同一份（她 2026-11-14「跟自己朋友圈主页那块一样做个公共的」）
 //   点了从相册挑一张，缩到 1400 宽交给 onPicked
 function MomentCoverPick({ onPicked, style }) {
@@ -11828,7 +11836,7 @@ function useCoverAdj(cover, coverPos, onSetCoverPos) {
   const picked = () => { if (onSetCoverPos) { onSetCoverPos(""); setAdj({ x: 50, y: 50 }); } };
   return { adj, posNow, boxProps, overlay, btn, picked };
 }
-function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter, profile, characters: rawCharacters, moments, cover, coverPos, onSetCoverPos, coverText, gen, friendGroups, signature, onSetCover, onDelMoment, onTopMoment, onLikeMoment, onCommentMoment, onPostMoment, onBack }) {
+function MomentsProfile({ onDrawCover, momRange, onSetMomRange, isMe, character: rawCharacter, profile, characters: rawCharacters, moments, cover, coverPos, onSetCoverPos, coverText, gen, friendGroups, signature, onSetCover, onDelMoment, onTopMoment, onLikeMoment, onCommentMoment, onPostMoment, onBack }) {
   const [pgN, setPgN] = useState(30);   // 分批画（她 2026-12-03「你看看别处有没有同样的问题」：跟朋友圈首页一样，几百条一口气画就卡）：先画 30，滑到底再接 30
   const [stArch, setStArch] = useState(null);   // 点开的那条过往限时动态（hook 放最前，下面有提前 return）
   const [moreFor, setMoreFor] = useState(null);   // 哪一条的「··」点开了
@@ -11894,7 +11902,10 @@ function MomentsProfile({ momRange, onSetMomRange, isMe, character: rawCharacter
       // 没自己设过图时，把查手机里生成的那句【封面描述】当封面：一张TA挑的图，
       // 我们只有那句描述，那就把描述本身摆上去，别拿一块灰渐变糊弄过去
       (!cover && coverText) ? h("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "flex-end", padding: "0 18px 44px" } },
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: "rgba(255,255,255,.88)", textShadow: "0 1px 5px rgba(0,0,0,.5)", maxWidth: 250 } }, coverText)) : null,
+        h("div", { style: { maxWidth: 250 } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: "rgba(255,255,255,.88)", textShadow: "0 1px 5px rgba(0,0,0,.5)" } }, coverText),
+          // 照这句描述画出来当封面（群友 2026-12-16「char 的朋友圈背景可以直接生图么？右上角打开的是自己手机相册」）
+          onDrawCover ? h(MomCoverDraw, { text: coverText, onDraw: onDrawCover }) : null)) : null,
       h("button", { onClick: onBack, className: "active:opacity-60", style: { position: "absolute", top: "calc(env(safe-area-inset-top) + 10px)", left: 14, width: 34, height: 34, borderRadius: 999, background: "rgba(0,0,0,0.32)", display: "flex", alignItems: "center", justifyContent: "center" } }, h(IArrow, { size: 19, color: "#fff" })),
       onSetCover ? h(MomentCoverPick, { onPicked: d => { onSetCover(d); CA.picked(); }, style: { position: "absolute", top: "calc(env(safe-area-inset-top) + 10px)", right: 14 } }) : null,
       CA.btn(),
@@ -12330,6 +12341,7 @@ function NarrBar({ kinds, kind, setKind, dirLong, setDirLong, dirNotes, onDelDir
       onDelDirNote ? h("button", { "data-wk": "block", onClick: () => onDelDirNote(n.id), "aria-label": "删掉这条", className: "active:opacity-60 shrink-0", style: { width: 28, height: 28, color: t.fog, background: "none", border: "none", fontSize: "calc(14px * var(--app-fs, 1))" } }, "×") : null)));
 }
 function ChatThread({
+  stateInline,   // (turnId) → 这一轮那张心声卡（聊天设置开了「每轮显示在聊天里」才有），画在他这一轮最后一条下面
   selfMode,      // 「给自己」（她 2026-12-11「做成跟角色聊天框一样的样子，不要另起一个」）：同一个聊天框，加号里只留发东西和画图
   onSelfDraw,    // (kind: "self"|"other", 画什么) → 画好落进这个对话
   lucky,   // 你俩的幸运字符，顶栏名字旁边挂着
@@ -13145,8 +13157,11 @@ function ChatThread({
       if (parts.length > 1) return [...(hasReasonRow(m) ? [{ m, i, part: -1, last: false }] : []),
         ...parts.map((p, k) => ({ m: { ...m, content: p }, i, part: k, last: k === parts.length - 1 }))];
     }
-    return hasReasonRow(m) ? [{ m, i, part: -1, last: false }, { m, i, part: 0, last: true }] : [{ m, i, part: 0, last: true }];
-  }).map(_row => soloStampWrap(_row, (({ m, i, part, last }) => {
+    const _rows = hasReasonRow(m) ? [{ m, i, part: -1, last: false }, { m, i, part: 0, last: true }] : [{ m, i, part: 0, last: true }];
+    // 他这一轮最后一条：后面跟一张这一轮的心声卡（她 2026-12-16「每轮显示在聊天里」）
+    if (stateInline && m && m.role === "assistant" && m.turnId && !m.recalled) { const nx = messages[i + 1]; if (!nx || nx.turnId !== m.turnId) _rows.push({ m, i, part: "card", last: false, card: true }); }
+    return _rows;
+  }).map(_row => _row.card ? (() => { const el = stateInline(_row.m.turnId); return el ? h("div", { key: "sc" + _row.i, "data-wk": "statetplinline", className: "py-1", style: { maxWidth: "92%", margin: "2px auto" } }, el) : null; })() : soloStampWrap(_row, (({ m, i, part, last }) => {
     // 居中那几行（系统行/撤回/沉默/拍一拍/旁白/通话小结）本来是【直接写在背景上】的字。
     // 素色背景上没事，一换壁纸就被图案打穿——她 2026-09-02 从记账卡起的疑，一路查下来
     // 这一类全中。跟顶栏同一个办法：设了壁纸就垫一层磨砂，没设壁纸时返回空对象、一个像素都不变。
@@ -15025,7 +15040,14 @@ function AnonMaskFill({ mask, onSave, A }) {
         h("button", { "data-wk": "anonbtn", "data-part": "savemask", disabled: !nm.trim(), onClick: () => { onSave({ name: nm.trim().slice(0, 16), bio: bio.trim().slice(0, 40), ts: Date.now(), own: true }); setOpen(false); },
           className: "w-full active:opacity-70 disabled:opacity-40", style: { marginTop: 18, padding: "12px 0", borderRadius: 12, border: "none", background: A.cool, color: "#fff", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, "就用这个"))), document.body) : null);
 }
-function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, onSaveMask, onOpenMe, onBrew, onOpen, onBack }) {
+function AnonRedoPeek({ orig, A }) {
+  const [open, setOpen] = useState(false);
+  return h("div", { "data-wk": "anonredo", style: { marginTop: 6, paddingLeft: 10 } },
+    h("button", { onClick: () => setOpen(v => !v), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: A.fog } }, open ? "收起删之前那段" : "这条 Ta 删过重发 · 看删之前写的"),
+    open ? h("div", { "data-wk": "anonredoorig", style: { marginTop: 4, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6, color: A.fog, textDecoration: "line-through", textDecorationColor: A.fog + "88" } }, typeof transShow === "function" ? transShow(orig) : orig) : null);
+}
+function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, onSaveMask, onOpenMe, onBrew, onCharAsk, onOpen, onBack }) {
+  const [askPick, setAskPick] = useState(false);   // 让角色出题：挑一个人
   const t = useTheme();
   const A = ANON_INK;
   const scrollRef = useRef(null);
@@ -15052,7 +15074,13 @@ function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, 
           h("div", { "data-wk": "anonpoolnote", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", lineHeight: 1.55, color: A.fog, marginTop: 2 } },
             "写这些问题的人不知道会是谁收到——所以它问不出你的身份，也没法照着答案倒着编。抽空了会自己补。")),
         h("button", { "data-wk": "anonbtn", "data-part": "brew", onClick: onBrew, disabled: busy, className: "shrink-0 active:opacity-70",
-          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: A.ink, border: `1px solid ${A.line}`, borderRadius: 999, padding: "6px 13px", opacity: busy ? .5 : 1 } }, busy ? "…" : "攒一批")),
+          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: A.ink, border: `1px solid ${A.line}`, borderRadius: 999, padding: "6px 13px", opacity: busy ? .5 : 1 } }, busy ? "…" : "攒一批"),
+        onCharAsk && (characters || []).length > 1 ? h("button", { "data-wk": "anonbtn", "data-part": "charask", onClick: () => setAskPick(v => !v), disabled: busy, className: "shrink-0 active:opacity-70",
+          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: A.ink, border: `1px solid ${A.line}`, borderRadius: 999, padding: "6px 13px", opacity: busy ? .5 : 1 } }, "角色出题") : null),
+      askPick ? h("div", { "data-wk": "anoncharask", style: { marginTop: -8, marginBottom: 16, padding: "11px 13px", borderRadius: 14, background: A.card, border: `1px solid ${A.line}` } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.55, color: A.fog, marginBottom: 8 } }, "挑一个人，花一次调用，让 Ta 匿名写一批问题混进题库。别人抽题时可能抽到，Ta 自己永远抽不到自己出的；答完那条会标是谁出的题。"),
+        h("div", { className: "flex flex-wrap", style: { gap: 6 } }, (characters || []).map(c => h("button", { key: c.id, "data-wk": "anoncharaskpick", disabled: busy, onClick: () => { setAskPick(false); onCharAsk(c); }, className: "active:opacity-70",
+          style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: `1px solid ${A.line}`, color: A.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", opacity: busy ? .5 : 1 } }, c.remark || c.name)))) : null,
       h("div", { "data-wk": "anongrid", className: "grid grid-cols-2 gap-3" },
         // 她自己那一张：跟角色的卡同一个形状（同一种东西＝同一种卡面），
         // 只在眉标上写明这是「你的」——不另画一张，不然这一页会变成两种卡拼起来的。
@@ -15385,7 +15413,7 @@ function AnonBox({
     return h("div", { "data-wk": "anonrow", "data-from": r.from || "", key: r.id || i, className: "px-5 py-4", "data-watch": "item:" + String(r.q || "").slice(0, 24), style: { borderBottom: `1px solid ${A.line}` } },
       h("div", { className: "flex items-center gap-1.5 mb-1.5" },
         h("span", { "data-wk": "anonfrom", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: A.bg, background: r.from === "me" ? A.hot : A.cool, borderRadius: 999, padding: "1px 8px", flexShrink: 0 } },
-          r.from === "me" ? "我问的" : "网友问的"),
+          r.from === "me" ? "我问的" : r.byName ? r.byName + " 出的题" : "网友问的"),
         // 日期 + 相对时间：她 2026-08-30「每个带日期」
         h("span", { "data-wk": "anontime", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: A.fog } }, dayOf(r.ts) + " · " + timeAgo(r.ts)),
         onDelRecord && h("button", { "data-wk": "anonbtn", "data-part": "delete", onClick: () => onDelRecord(r.id || r.ts), className: "active:opacity-50", style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: A.hot } }, "删除")),
@@ -15397,6 +15425,12 @@ function AnonBox({
         : r.skip
           ? h("div", { "data-wk": "anona", "data-part": "skip", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: A.fog, paddingLeft: 10, borderLeft: `2px solid ${A.hot}66`, fontStyle: "italic" } }, r.note ? transShow("（" + r.note + "）", r.noteZh) : "（Ta 看见了，没答）")
           : h("div", { "data-wk": "anona", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, color: A.sub, paddingLeft: 10, borderLeft: `2px solid ${A.line}` } }, typeof TransText === "function" ? h(TransText, { text: r.a, zhReady: r.zh, ink: A.sub }) : r.a),
+      // 删掉重发过的（她 2026-12-16）：显示的是重发那句，原话点开能看
+      (!r.pending && r.redone && r.aOrig) ? h(AnonRedoPeek, { orig: r.aOrig, A }) : null,
+      // 底下的网友（她 2026-12-16）：追问、抬杠、起哄，他回的那几句标出来
+      (!r.pending && Array.isArray(r.thread) && r.thread.length) ? h("div", { "data-wk": "anonthread", style: { marginTop: 8, marginLeft: 10, padding: "8px 10px", borderRadius: 10, background: A.card, border: `1px solid ${A.line}` } },
+        r.thread.map((x, k) => h("div", { key: k, "data-wk": "anonthreadline", "data-me": x.from === "我" ? "1" : "0", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.6, color: A.sub, marginTop: k ? 4 : 0 } },
+          h("span", { style: { color: x.from === "我" ? A.hot : A.fog } }, (x.from === "我" ? "Ta" : x.from) + "："), typeof transShow === "function" ? transShow(x.text) : x.text))) : null,
       // 追问：接着这一条再问一句，同样先放进箱子
       (!r.pending && !r.skip && r.a) ? h("button", { "data-wk": "anonbtn", "data-part": "followup",
         onClick: () => { setReplyTo(r.id); setQ(""); setAsking(true); if (scrollRef.current) scrollRef.current.scrollTo({ top: 0, behavior: "smooth" }); },
@@ -15723,8 +15757,8 @@ const HTML_CARD_BOOT = tok => '<script>(function(){function r(){try{var w=docume
 const HTML_CARD_CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
   + 'img-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; font-src data:">';
 // 心声卡整张接管时给卡里一组按钮接口（她 2026-12-15「整个外面都变成 html」）：window.card.close() / gaze() / history() /
-//   setWearing(字) / delThought("now"|"all"|第几条)。只喊外面一声，外面认这张卡的 tok 才照办
-const HTML_CARD_API = tok => '<script>window.card={};["close","gaze","history","setWearing","delThought"].forEach(function(k){'
+//   setWearing(字) / delThought("now"|"all"|第几条) / play("歌名 歌手") / pause() / next()（放歌走 app 自己的播放器，她 2026-12-16「能连歌播放」）。只喊外面一声，外面认这张卡的 tok 才照办
+const HTML_CARD_API = tok => '<script>window.card={};["close","gaze","history","setWearing","delThought","play","pause","next"].forEach(function(k){'
   + 'window.card[k]=function(a){parent.postMessage({wkCard:"' + tok + '",act:k,arg:a===undefined?null:a},"*")}});<\/script>';
 function htmlCardDoc(html, tok, api) {
   return '<!DOCTYPE html><html><head><meta charset="utf-8">'
@@ -15948,6 +15982,19 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
   if (!isU && typeof text === "string" && (/[|｜│︱┃]/.test(text.slice(1)) || /】\s*$/.test(text)) && typeof splitBilingual === "function") {
     const _bi = splitBilingual(text, false);
     if (_bi && _bi.text) { text = _bi.text; if (!zhReady) zhReady = _bi.zh; }
+  }
+  // 一段里夹着一句「外语 | 中文」（她 2026-12-16 别册截图：旁白是中文，引号里一句关西腔后面已经跟着「｜中文」）：
+  //   原来整段劈不开，整段被认成日文、连旁白带自带的中文一起送去翻，回来一串胡话。
+  //   现在引号里那几句就地劈开：正文只留外语，竖线后面那半收成这一段的译文（「她 2026-12-16：为啥不能把竖线后的当翻译」），不花调用；
+  //   劈不成形状的，至少不再整段乱翻
+  if (!isU && !zhReady && typeof text === "string" && /[|｜│︱┃]/.test(text)) {
+    const _fx = /[\u3040-\u30ffA-Za-z\u0400-\u04ff\uac00-\ud7af]/, _gl = [];
+    const _t2 = text.replace(/([「『“"])([^「」『』“”"]*?)\s*[|｜│︱┃]\s*([^「」『』“”"|｜│︱┃]*?)([」』”"])/g, (m, a, fo, zh, b) => {
+      if (!_fx.test(fo) || !/[\u4e00-\u9fff]/.test(zh) || _fx.test(zh.replace(/[A-Za-z]{1,3}/g, ""))) return m;
+      _gl.push(zh.trim()); return a + fo.trim() + b; });
+    if (_gl.length) { text = _t2; zhReady = _gl.join(" "); }
+    else if (/[\u3040-\u30ffA-Za-z\u0400-\u04ff\uac00-\ud7af][^|｜│︱┃\n]{0,600}?\s*[|｜│︱┃]\s*[\u4e00-\u9fff“「『"]/.test(text)
+      && /[\u4e00-\u9fff]{4,}/.test(text.split(/[|｜│︱┃]/).slice(1).join(""))) return text;
   }
   // 翻译状态属于原文和自带译文这一对内容。编辑、窗口复用、译文晚到时
   // 重建内部状态；旧异步请求只会结束在旧实例，不能把结果写进新气泡。
@@ -19415,7 +19462,8 @@ function CenterCard({ children, onClose, maxWidth, wk, bare }) {
 // ── 心声卡自己写（群里 2026-10-18：「能把整个心声卡片替换掉……能自己写角色的心声怎么显示，然后美化呀交互什么的」）──
 //   { html: 她写的 HTML（留空＝原来那张卡）, fields: [{name, desc}] 自己加的栏，每轮让他多填这几格 }
 //   一个人一套存在他的聊天设置里（stateTpl）；x_stateTplGlobal 是全局那套，谁没单独写就用它。
-const STATE_TPL_MAX_FIELDS = 10, STATE_TPL_HTML_MAX = 60000, STATE_TPL_VAL_MAX = 1500, STATE_TPL_DESC_MAX = 400;
+// 栏数 10→30、每栏 1500→4000（她 2026-12-16 转群友那张小宠物机：十几个图标，每个点进去还要翻好几页）：简单的卡照旧几栏就够，上限放宽给做大卡的人
+const STATE_TPL_MAX_FIELDS = 30, STATE_TPL_HTML_MAX = 60000, STATE_TPL_VAL_MAX = 4000, STATE_TPL_DESC_MAX = 400;
 // 一张 HTML 就能装（她 2026-12-14「为啥不支持直接一张html就能弄完非要两张」）：
 //   HTML 里写一段 <!--栏 … --> ，每行「栏名 ｜ 这一格填什么」，就当成自己加的栏。写了这段，栏就以它为准。
 function stateTplHtmlFields(html) {
@@ -19443,6 +19491,27 @@ function stateTplFor(charSettings) {
   const own = cleanStateTpl(charSettings && charSettings.stateTpl);
   if (own) return own;
   try { return cleanStateTpl(typeof loadJSON === "function" ? loadJSON("x_stateTplGlobal", null) : null); } catch (e) { return null; }
+}
+// 心声卡盲盒（她 2026-12-16「设定好几套，然后随机每一轮出现哪个」→「纯随机可以」）：
+//   聊天设置里从「我存的心声卡」勾几张进盲盒（stateTplBox：那几张的 id），勾了两张以上就每轮随机抽一张（纯随机，可能连着出同一张）；
+//   抽中的 id 记在这一轮的心声上（tplId），往回翻也照当时那张。不够两张就照旧用上面那一套
+function stateTplBoxOf(charSettings) {
+  const ids = Array.isArray(charSettings && charSettings.stateTplBox) ? charSettings.stateTplBox : [];
+  if (!ids.length) return [];
+  const shelf = stateTplShelf();
+  return ids.map(id => shelf.find(x => x.id === id)).filter(Boolean).map(x => ({ id: x.id, name: x.name, tpl: cleanStateTpl(x.tpl) })).filter(x => x.tpl);
+}
+function stateTplRoll(charSettings, lastId) {
+  const box = stateTplBoxOf(charSettings);
+  if (!box.length) return null;
+  if (box.length === 1) return box[0];   // 只勾一张＝固定用这张（她 2026-12-16「不设盲盒怎么就选一个啊」）
+  // 纯随机，可以连着出同一张（她 2026-12-16「只有三个不就是轮换了吗」：原来不许跟上一轮重样，三张里每轮只剩两张可抽，像在轮流）
+  return box[Math.floor(Math.random() * box.length)];
+}
+// 这一轮那张：记着 tplId 就照它，那张后来从盲盒或架子上拿掉了就退回平常那套
+function stateTplForTurn(charSettings, tplId) {
+  if (tplId) { const hit = stateTplShelf().find(x => x.id === tplId); const c = hit && cleanStateTpl(hit.tpl); if (c) return c; }
+  return stateTplFor(charSettings);
 }
 // 自己加的栏：从模型这一轮交上来的 extra 里只收她定过的那几格
 function pickStateExtra(tpl, extra) {
@@ -19554,7 +19623,7 @@ function useCardAvatar(raw, n, k) {
 }
 // 整张接管：HTML 里写一行 <!--整张-->，点头像弹出来的就只剩这张 HTML，原来的头像栏、此刻/Ta 眼里、关闭键都不画
 function stateTplWhole(html) { return /<!--\s*整张\s*-->/.test(String(html || "")); }
-function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar, onAct }) {
+function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar, onAct, whole }) {
   // 聊天里显示的是聊天头像（chatAvatar）就用它，跟顶栏那张对得上
   const face = typeof chatFace === "function" ? chatFace(character) : character;
   const raw = face && face.avatarImage;
@@ -19566,9 +19635,9 @@ function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar
   const vars = Object.assign(stateTplVars(character, state, mood, affinity), { 头像像素: pix, 头像: big, 我的头像: mine });
   const data = { now: vars, history: (history || []).slice(0, 30).map(x => Object.assign({ 心声: x.thought || "", 心情: x.mood && (x.mood.label || x.mood) || "", 动作: x.action || "", 穿着: x.wearing || "", 时间: x.ts || 0 }, x.extra || {})) };
   const outer = stateTplOuterCss(tpl.html);
-  return h("div", { "data-wk": "statetplcard", style: { padding: onAct ? 0 : "8px 10px 12px" } },
+  return h("div", { "data-wk": "statetplcard", style: { padding: whole ? 0 : "8px 10px 12px" } },
     outer ? h("style", { "data-wk": "statetplouter" }, outer) : null,
-    h(HtmlCard, { html: stateTplFill(String(tpl.html).replace(STATE_TPL_OUTER_RE, ""), vars, data), onAct, maxH: onAct && typeof window !== "undefined" ? Math.round((window.innerHeight || 700) * 0.74) : 0 }));
+    h(HtmlCard, { html: stateTplFill(String(tpl.html).replace(STATE_TPL_OUTER_RE, ""), vars, data), onAct, maxH: whole && typeof window !== "undefined" ? Math.round((window.innerHeight || 700) * 0.74) : 0 }));
 }
 // 我存的心声卡（她 2026-12-14「html 能不能也搞成存成我的一套，和 css 一样方便来回切换和套用别的角色上」）：
 //   存在 x_stateTpls（大仓库），一张 = { id, name, tpl:{html,fields}, at }；单聊、群里的心声卡设置都看得到同一架
@@ -19604,8 +19673,20 @@ function StateTplShelf({ cur, onApply }) {
       h("button", { onClick: add, className: "active:opacity-70", style: { minHeight: 36, padding: "0 14px", borderRadius: 10, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "存"))
       : pill("把上面这张存成我的一张", () => setNaming("")));
 }
+// 盲盒那一格：从「我存的心声卡」里勾几张
+function StateTplBoxPick({ box, onBox }) {
+  const t = useTheme(), shelf = stateTplShelf(), on = id => box.includes(id);
+  return h("div", { "data-wk": "statetplbox", style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "盲盒" + (box.length >= 2 ? " · 开着，" + box.length + " 张轮着出" : box.length === 1 ? " · 固定用勾的这一张" : "")),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 8px" } },
+      !shelf.length ? "先把心声卡「存成我的一张」，再回这里勾。"
+        : "从我存的心声卡里勾：只勾一张就一直用那张；勾两张以上，每轮随机出一张（纯随机，可能连着出同一张），他按抽到那张的栏填。勾了就不用上面那一套；一张不勾照旧用上面那套。"),
+    shelf.length ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, shelf.map(it => h("button", { key: it.id, "data-wk": "statetplboxpick", "data-on": on(it.id) ? "1" : "0",
+      onClick: () => onBox(on(it.id) ? box.filter(x => x !== it.id) : box.concat(it.id)), className: "active:opacity-70",
+      style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on(it.id) ? t.ink : t.line), background: on(it.id) ? t.ink : "transparent", color: on(it.id) ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, it.name))) : null);
+}
 // 设置页里那一块：写 HTML、加栏、存成全局
-function StateTplEditor({ value, onChange, group, fileBase }) {
+function StateTplEditor({ value, onChange, group, fileBase, box, onBox, inline, onInline }) {
   const t = useTheme();
   const v = value || { html: "", fields: [] };
   const fields = Array.isArray(v.fields) ? v.fields : [];
@@ -19641,6 +19722,12 @@ function StateTplEditor({ value, onChange, group, fileBase }) {
       h("input", { ref: fileRef, type: "file", accept: ANY_FILE, style: { display: "none" },
         onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; readTextFileGuarded(f, "这不像 HTML 文件，换一份 .html 或 .txt").then(txt => { if (txt != null) { takeHtml(txt); if (window.__toast) window.__toast("导进来了"); } }); } })),
     h(StateTplShelf, { cur: v, onApply: tpl => onChange({ html: tpl.html || "", fields: Array.isArray(tpl.fields) ? tpl.fields : [] }) }),
+    !group && onBox ? h(StateTplBoxPick, { box: box || [], onBox }) : null,
+    !group && onInline ? h("div", { "data-wk": "statetplinlineset", className: "flex items-center", style: { gap: 10, marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
+      h("div", { style: { flex: 1, minWidth: 0 } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "每轮显示在聊天里"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 2 } }, "开着时，他每回一轮，这一轮的心声卡就跟在他最后一条消息下面，能直接点着看；往上翻是每一轮当时那张。不开就只在点头像时看。")),
+      typeof Toggle === "function" ? h(Toggle, { on: !!inline, onChange: v => onInline(!!v) }) : h("button", { onClick: () => onInline(!inline) }, inline ? "开" : "关")) : null,
     group ? null : h(React.Fragment, null,
     h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub, marginTop: 14 } }, "自己加的栏"),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "3px 0 8px" } },
@@ -19719,7 +19806,7 @@ function FriendReqPage({ t, reqs, onAnswer, onClose }) {
         : h("div", { style: { padding: 40, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "还没有人来加你")));
 }
 function StateCard({
-  meAvatar, character, affinity, isNpc, mood, state, history, hideWearAction,
+  onSong, meAvatar, character, affinity, isNpc, mood, state, history, hideWearAction,
   onClose, gazeOn, uName, onGazeSeed, gazeSeedBusy, onGazeReview, gazeReviewBusy, roomName, onDelThought, onSetWearing, wearSets, tpl
 }) {
   const t = useTheme();
@@ -19877,12 +19964,13 @@ function StateCard({
       else if (k === "history") { if (hist.length) setShowHist(true); }
       else if (k === "setWearing") { if (onSetWearing && a != null && String(a).trim()) onSetWearing(String(a).trim().slice(0, 80)); }
       else if (k === "delThought") { if (onDelThought && a != null) onDelThought(a); }
+      else if (k === "play" || k === "pause" || k === "next") { if (onSong) onSong(k, a); }
     };
     const chip = (label, fn, wk2) => h("button", { "data-wk": wk2, onClick: fn, className: "active:opacity-70",
       style: { padding: "6px 14px", borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", boxShadow: "0 2px 8px rgba(0,0,0,.15)" } }, label);
     const needGaze = gazeOn && window.GazePage && !has("gaze"), needHist = hist.length > 0 && !has("history");
     return h(CenterCard, { onClose: onClose, wk: "statecard", bare: true },
-      h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct }),
+      h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct, whole: true }),
       has("close") ? null : h("button", { "data-wk": "statewholeclose", onClick: onClose, "aria-label": "关闭", className: "active:opacity-70",
         style: { position: "absolute", top: 8, right: 8, width: 30, height: 30, borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontSize: 15, lineHeight: "30px", textAlign: "center", boxShadow: "0 2px 8px rgba(0,0,0,.15)", zIndex: 2 } }, "×"),
       (needGaze || needHist) ? h("div", { "data-wk": "statewholebar", className: "flex justify-center", style: { gap: 8, marginTop: 10, flexShrink: 0 } },
@@ -19894,7 +19982,7 @@ function StateCard({
       (page === "gaze" && gazeOn && window.GazePage)
         ? h("div", { style: { padding: "13px 15px 18px" } }, h(window.GazePage, { charId: character.id, charName: character.name, uName: uName || "你", ta: scTa, onSeed: onGazeSeed, seedBusy: gazeSeedBusy, onReview: onGazeReview, reviewBusy: gazeReviewBusy }))
         // 自己写的心声卡底下照样留「翻旧的」那颗（她 2026-12-14「看不到旧历史了」）：翻进去还是原来那页旧心声
-        : (tpl && String(tpl.html || "").trim() && !showHist) ? h(Fragment, null, h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar }), h("div", { style: { padding: "0 15px 12px" } }, histBtn(false)))
+        : (tpl && String(tpl.html || "").trim() && !showHist) ? h(Fragment, null, h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct: onSong ? (k, a) => { if (k === "play" || k === "pause" || k === "next") onSong(k, a); } : undefined }), h("div", { style: { padding: "0 15px 12px" } }, histBtn(false)))
         : body),
     (page === "now" && !showHist && !(tpl && String(tpl.html || "").trim())) ? scale : null);
 }
@@ -26395,6 +26483,8 @@ function ChatSettings({
   const [busyReroll, setBusyReroll] = useState(settings.busyReroll === true); // 子开关：每轮都按忙碌度重新掷
   const [autoReplySec, setAutoReplySec] = useState(Math.max(0, Number(settings.autoReplySec) || 0)); // 停手几秒自己回，0＝关
   const [stateTpl, setStateTpl] = useState(() => cleanStateTpl(settings.stateTpl) || { html: "", fields: [] });
+  const [stateTplBox, setStateTplBox] = useState(() => Array.isArray(settings.stateTplBox) ? settings.stateTplBox : []);
+  const [stateTplInline, setStateTplInline] = useState(() => !!settings.stateTplInline);
   const [onlinePresetOn, setOnlinePresetOn] = useState(settings.onlinePresetOn === true);
   const [onlinePresetId, setOnlinePresetId] = useState(settings.onlinePresetId || "");
   const [busyHold, setBusyHold] = useState(settings.busyHold === true); // 忙的时候晚点回（默认关：不是每个人设都有「忙」）
@@ -26751,6 +26841,8 @@ function ChatSettings({
       mcpOff,
       noLoveLetter: !loveLetter,
       stateTpl: cleanStateTpl(stateTpl),
+      stateTplBox: stateTplBox.slice(0, 20),
+      stateTplInline: !!stateTplInline,
       dongnianMsgOnly,
       busyHold: busyHold,
       busyReroll: busyReroll,
@@ -27162,7 +27254,7 @@ function ChatSettings({
     ),
   // 心声卡自己写（她 2026-10-18：放「TA 的聊天长相」里；2026-12-14 从 CSS 那节分出来单独一节，HTML、导入、我存的心声卡都在这儿）
   show("dress", { title: "心声卡 · 自己写 HTML", ...sec("look-state") },
-    h(StateTplEditor, { value: stateTpl, onChange: setStateTpl, fileBase: (settings.remark || (character && character.name) || "TA") })), show("act", { title: "主动消息 · 朋友圈 / 主动找你", ...sec("act") },
+    h(StateTplEditor, { value: stateTpl, onChange: setStateTpl, box: stateTplBox, onBox: setStateTplBox, inline: stateTplInline, onInline: setStateTplInline, fileBase: (settings.remark || (character && character.name) || "TA") })), show("act", { title: "主动消息 · 朋友圈 / 主动找你", ...sec("act") },
   // 申请信（v74.507；她 2026-10-02：「移下去到主动消息那里」）：还没开空间时，TA自己想更进一步就能写一封；关掉就不会
   //   名字不叫「主动表白」了（她 2026-10-17：「现在空间不止是情侣」）
   h("div", { className: "flex items-center justify-between pt-5" },

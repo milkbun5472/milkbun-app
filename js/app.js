@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.402";
+const APP_VERSION = "v91.447";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -2603,6 +2603,9 @@ function App() {
     if (!window.ChatRooms || typeof window.ChatRooms.hydrateChats !== "function") {
       for (const ch of c) cm[ch.id] = loadJSON("x_chat:" + ch.id, []);
     }
+    // 「给自己」不在角色名单里，开机原来不读（她 2026-12-16「我退出刷新后我生的图记录也没了」）：内存里是空的，
+    //   一发新消息就拿「空 + 这一条」把存档整个盖掉，之前写的、画的全没了。开机一起读进来
+    if (!cm[SELF_CHAT_ID]) cm[SELF_CHAT_ID] = loadJSON("x_chat:" + SELF_CHAT_ID, []);
     const gs = loadJSON("x_groups", []);
     for (const g of gs) gm[g.id] = loadJSON("x_gchat:" + g.id, []);
     setChats(cm);
@@ -2665,6 +2668,9 @@ function App() {
     return () => { cancelled = true; };
   }, []);
   // 点锁屏通知回到 app：打开对应角色的私聊（index.html 的 SW 监听里会调这个）
+  // 通知头像先备好（她 2026-12-16「后台通知显示角色头像也不行」）：切到后台以后再去读图、缩图常常做不完，
+  //   app 开着时把每个人的小图缩好放着，后台那一下直接用。角色列表一变就补新的，已经缩过的不再做
+  useEffect(() => { const t = setTimeout(() => { try { if (window.Notify && window.Notify.warmIcons) window.Notify.warmIcons((characters || []).map(c => c && c.avatarImage)); } catch (e) {} }, 4000); return () => clearTimeout(t); }, [characters]);
   useEffect(() => {
     // 把以前聊天里她自己发过的真照片补进本机照片库（照片库 10-09 才开始自动收，之前发的没进去）。
     //   她在照片库里点了才跑；单聊、群聊、线下都翻一遍，已经在库里的不动。返回补进去几张
@@ -2695,6 +2701,8 @@ function App() {
     // ⚠️认人只许有这一处：十几处 Notify.push 本来就各自带着 charId，与其每处再补一句
     //   「顺手把头像也带上」（改一处漏十处），不如让通知自己拿 charId 来问。
     //   群里说话的是成员、通知不带 charId，那一路直接递 iconRef。
+    // 多人照里认性别（她 2026-12-16 周刊封面三个女生画成了男的）：engine 那头按 id 回来问
+    window.__charGenderOf = id => { const c = id && (charactersRef.current || []).find(x => x && x.id === id); return (c && c.gender) || ""; };
     window.__notifAvatarRef = charId => {
       const c = charId && (charactersRef.current || []).find(x => x && x.id === charId);
       return (c && c.avatarImage) || "";
@@ -4462,6 +4470,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       n[id][0].turnId = s.turnId || null;
       n[id][0].affinityBefore = s.affinityBefore;
       if (s.extra) n[id][0].extra = s.extra;
+      if (s.tplId) n[id][0].tplId = s.tplId;   // 盲盒那一轮抽到哪张：聊天里每轮那张卡照它画
       stateHistRef.current = n;
       saveJSON("x_stateHist", n);
       return n;
@@ -12604,7 +12613,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (ls.length) out.push("【备忘录】\n" + ls.slice(0, 8).join("\n"));
     }
     if (on("journal")) {
-      const es = ((diariesRef.current || {})["__me"] || []).filter(e => e && !maskTrace(e.title) && !maskTrace((e.paras || []).map(p => p.text).join(" "))).slice(-3);
+      // 取最新的三篇（群友 2026-12-16「翻手机看到的是旧版」）：日记本是新的在前，原来 slice(-3) 拿到的是最早那三篇
+      const es = ((diariesRef.current || {})["__me"] || []).filter(e => e && !maskTrace(e.title) && !maskTrace((e.paras || []).map(p => p.text).join(" "))).slice(0, 3);
       if (es.length) out.push("【她的手记】\n" + es.map(e => "· " + md(e.ts) + "写的" + (e.title ? "《" + cut(e.title, 20) + "》" : "") + cut((e.paras || []).map(p => p.text).join(" "), 90)).join("\n"));
     }
     // 线下见面的往期（群友 2026-10-09 许愿：「线下和谁约会了之类的」）：哪天、跟谁、待了多久、做了什么。
@@ -13102,7 +13112,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const myPosts = (forumPostsRef.current || []).filter(p => p && p.authorType === "me" && p.title)
         .sort((a, b) => (seenT.has(a.title) - seenT.has(b.title)) || ((b.ts || 0) - (a.ts || 0)))
         .map(p => ({ title: String(p.title).slice(0, 30), anon: !!(p.anon || p.board === "匿名吧"), alt: !!p.alt }));
-      const myDiary = ((diariesRef.current || {})["__me"] || []).slice().reverse().map(e => String(e.title || "").slice(0, 30)).filter(Boolean)
+      const myDiary = ((diariesRef.current || {})["__me"] || []).slice().map(e => String(e.title || "").slice(0, 30)).filter(Boolean)   // 新的在前（原来 reverse 成了最早的在前）
         .sort((a, b) => seenT.has(a) - seenT.has(b));
       const clean = x => window.PeekPhone ? window.PeekPhone.cleanScript(x, apps, { forum: myPosts, diary: myDiary, who: others, gate: gateOpen, self: c.remark || c.name, selfNames: [c.remark, c.name].filter(Boolean) }) : [];
       script = clean(d);
@@ -14246,7 +14256,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _pairAsked = !opts.proactive && askedRecently(history, PAIR_AVATAR_ASK_RE, 10);
       const _pairAuto = !_pairAsked && !opts.proactive ? pairInLastTurn(chatsRef.current[charId] || []) : null;
       const _pairPick = _pairAsked ? freshPhotoPairIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK) : _pairAuto;
+      const _pairList = _pairAsked && _pairPick ? freshPhotoPairsIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK) : null;   // 好几对时：第几对由他挑
       // 一张图里并排的一对（她 2026-10-25「我发一张图然后他一分为二换成情头」）：要情头、往回只找得到一张，就把这一张当成一对，他挑哪半是自己的
+      // 心声卡盲盒（她 2026-12-16）：回复之前先抽这一轮用哪张，只把那张的栏交给他；收回来照同一张收、记下 tplId
+      const _tplRoll = !sideRoom && typeof stateTplRoll === "function" ? stateTplRoll(settingsFor(charId), (statesRef.current[charId] || {}).tplId) : null;
+      const _tplTurn = _tplRoll ? _tplRoll.tpl : (typeof stateTplFor === "function" ? stateTplFor(settingsFor(charId)) : null);
       const _pairSplit = _pairAsked && !_pairPick ? (freshUserPhoto(charId) || freshPhotoIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK)) : null;
       // 她要他帮【她自己】换头像（她 2026-10-22「能不能让他帮我换·我的头像，不是情头的时候」）：
       //   只在她开口、往回找得到她发的一张真照片时给；情头那一档优先
@@ -14266,6 +14280,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _pairNo = m => { if (_pairSplit && (m === _pairSplit || (m.imageRef && m.imageRef === _pairSplit.imageRef))) return "【情头·这一张就是一对】"; if (!_pairPick) return ""; const same = (a, b) => a && b && (a === b || (a.id && a.id === b.id) || (a.ts && a.ts === b.ts && a.imageRef === b.imageRef));
         // 她没开口的那两张只标第几张，不先替他叫成「情头」（她 2026-11-09：「发两张图不代表是换情头」「让模型自己判定想不想换」）
         const _pn = _pairAuto ? "【第 " : "【情头·第 ";
+        if (_pairList) { for (let k = 0; k < _pairList.length; k++) { if (same(m, _pairList[k][0])) return "【情头·第 " + (k + 1) + " 对·第 1 张】"; if (same(m, _pairList[k][1])) return "【情头·第 " + (k + 1) + " 对·第 2 张】"; } return ""; }
         return same(m, _pairPick[0]) ? _pn + "1 张】" : same(m, _pairPick[1]) ? _pn + "2 张】" : ""; };
       // 她要换的是她自己的头像时，「换成你的头像」那一问整个不给，免得两格打架
       // 同一张照片只问一次换不换（群里 2026-11-12「角色还是在随便换头像」）：原来她发完一张，往后好几轮每轮都再问一遍，
@@ -14776,6 +14791,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         capState.push("pairAvatar：" + uName + " 想让你俩一起换上一对头像（情头），她发来的是【一张图】，一对就在这一张里。"
           + "两个人的合照、或者两张头像拼在一起的图都行：图里有两个人（两只），就各框出一张脸，app 照框把两个人分别取成头像，脸在正中。"
           + "要换就填 pairAvatar:{\"yours\":1 或 2,\"faces\":[[左,上,宽,高],[左,上,宽,高]]}——faces 是两张脸各自的框，四个数都是占整张图的比例（0~1，从左上角量），框住那个人的头和脸；第一个框是第 1 张、第二个框是第 2 张；yours 是你自己用哪一张，另一张换到 " + uName + " 那边。看图挑：通常男生那半给男生、女生那半给女生，或者按谁像谁。"
+          + "\n· 另外填 who：挑中那一对两张图各是男头还是女头，按第 1、第 2 张的顺序写，比如 \"who\":[\"男\",\"女\"]；看不出来的写 \"不确定\"。app 会照你本人的性别把对应那张给你。"
           + "\n· 只换你们这个聊天窗里的头像，档案和 " + uName + " 的资料都不动。"
           + "\n· 这张图要是根本不是一对、切开不像两个头像，就省略 pairAvatar，在话里说清楚。⚠️没填就等于没换，绝不许说「换好了」。");
       }
@@ -14783,10 +14799,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         openCaps.push("pairAvatar");
         capState.push("pairAvatar：" + (_pairAuto
           ? uName + " 刚连着发来两张照片，没说要做什么，历史里标着【第 1 张】【第 2 张】。这一格是让你俩拿这两张换成一对头像的；换不换是你自己的主意：看这两张是什么、你们正聊着什么、你自己想不想跟她用这一对。"
+          : _pairList ? uName + " 想让你俩一起换上一对头像（情头），她一口气发来了 " + _pairList.length + " 对，历史里每张都标着【情头·第几对·第几张】。先挑你想用哪一对（看你喜欢哪对、跟你们像不像、她话里偏哪对），再挑这一对里你自己用哪张。"
           : uName + " 想让你俩一起换上一对头像（情头）。上面历史里 " + uName
           + " 发过的最近两张真实照片就是这一对，历史里那两张已经标着【情头·第 1 张】【情头·第 2 张】。")
-          + "要换就填 pairAvatar:{\"yours\":1 或 2}——yours 是你自己用哪一张，另一张就换到 " + uName + " 那边。"
+          + (_pairList ? "要换就填 pairAvatar:{\"pair\":第几对,\"yours\":1 或 2}——pair 是挑中的那一对，yours 是这一对里你自己用哪一张，另一张就换到 " + uName + " 那边。"
+          : "要换就填 pairAvatar:{\"yours\":1 或 2}——yours 是你自己用哪一张，另一张就换到 " + uName + " 那边。")
           + "看图挑：通常男生那张给男生、女生那张给女生，或者按两张图里谁像谁来。"
+          + "\n· 另外填 who：挑中那一对两张图各是男头还是女头，按第 1、第 2 张的顺序写，比如 \"who\":[\"男\",\"女\"]；看不出来的写 \"不确定\"。app 会照你本人的性别把对应那张给你。"
           + "\n· 只换你们这个聊天窗里的头像，档案和 " + uName + " 的资料都不动。"
           + "\n· 不想换就省略 pairAvatar，并在话里说清楚。⚠️没填就等于没换，绝不许说「换好了」。");
       }
@@ -14846,7 +14865,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
 mood、action、wearing 与能力字段只记录已经形成的反应、状态或决定，不用来提前铺排剧情，也不用来给 word 补一段解释；没有真实变化或实际触发时，不要为了填字段制造内容。
 只输出一个合法 JSON 对象，不要代码块。
 【核心字段】
-thought: string，【每轮必须写，禁止 null、空串或省略】。${_biThoughtSpec}${THOUGHT_FIRST}${THOUGHT_MEANING_CHAR}${typeof THOUGHT_VOICE === "string" ? THOUGHT_VOICE : ""}${typeof stateExtraSpec === "function" && typeof stateTplFor === "function" && !sideRoom ? (x => x ? "\n" + x : "")(stateExtraSpec(stateTplFor(settingsFor(charId)))) : ""}
+thought: string，【每轮必须写，禁止 null、空串或省略】。${_biThoughtSpec}${THOUGHT_FIRST}${THOUGHT_MEANING_CHAR}${typeof THOUGHT_VOICE === "string" ? THOUGHT_VOICE : ""}${typeof stateExtraSpec === "function" && typeof stateTplFor === "function" && !sideRoom ? (x => x ? "\n" + x : "")(stateExtraSpec(_tplTurn)) : ""}
 word: string[]，角色实际发送的消息。【一个元素＝一句话】：说了几句就给几个元素，别把几句话用逗号缝进同一个元素。**这一格不能空着**——她那头看到的就是这几条；只填了 action 而 word 是空的，她收到的是一行动作、一个字都没有。这一轮你确实不想开口，就用 silent 那一格（那是专门给「已读不回」的），别交一个空 word。${_biWordSpec}
 mood: {"label":"中文短词"}，本轮回应完成后的当前主导心情；重新判断不等于必须变化。
 【实时动作字段·普通角色每轮必填】
@@ -15432,7 +15451,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }
       // 兜底补捞标量字段：坏 JSON / 只 salvage 到 word 时，动作 action、穿着 wearing、心声 thought、心情 mood 常常整条丢，
       // 状态卡就【冻住不变】（动作一直不改、衣服换场景也不换）。逐个从 raw 里正则抠回来，别只救气泡。
-      const salvageStr = key => { const m = String(raw || "").match(new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"')); if (m) { try { return JSON.parse('"' + m[1] + '"'); } catch (e) { return m[1]; } } return null; };
+      // ⚠️值里夹着没转义的引号（「低头看了眼"那条"消息」）时，老正则停在第一个引号上，动作只剩半句（她 2026-12-17 截图：动描停在「低头」）。
+      //   先找「引号后面紧跟着 ,"下一个键": 或 }」的那个收尾，找不到才退回老写法。
+      const salvageStr = key => { const r = String(raw || ""); const m2 = r.match(new RegExp('"' + key + '"\\s*:\\s*"([\\s\\S]*?)"\\s*(?=,\\s*"[A-Za-z_]+"\\s*:|\\})')); const m = m2 || r.match(new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"')); if (m) { const v = m2 ? m[1].replace(/(^|[^\\])"/g, '$1\\"') : m[1]; try { return JSON.parse('"' + v.replace(/\n/g, "\\n") + '"'); } catch (e) { return m[1]; } } return null; };
       // 约回：TA这轮说了「等我…再找你」→ 记下什么时候该回来。到点由 tick 直接发，不看动念。
       try {
         // 模型没填、可TA嘴上说了「拿到了跟你说」→ 照那句补上。
@@ -16113,19 +16134,21 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (_myAvCand && !_myAvCand.myAvAsked) { const _mm = _myAvCand; pChat(chatKey || charId, p => p.map(m => m === _mm || (m && m.imageRef && m.imageRef === _mm.imageRef && m.ts === _mm.ts) ? { ...m, myAvAsked: true } : m)); }
       if (_myDone && _myAvatarPick && parsed.photoSeen && typeof parsed.photoSeen === "object") parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
       // 情头先落：落了就别再让单张那一格把他那张又换回去（photoSeen 里的 note 照记）
-      const _pairDone = !!(_pairPick && parsed.pairAvatar && typeof parsed.pairAvatar === "object"
-        && applyPairAvatar(charId, _pairPick, parsed.pairAvatar.yours));
+      const _pairChosen = _pairList && parsed.pairAvatar && typeof parsed.pairAvatar === "object" ? (_pairList[Math.round(Number(parsed.pairAvatar.pair)) - 1] || _pairPick) : _pairPick;
+      const _pairDone = !!(_pairChosen && parsed.pairAvatar && typeof parsed.pairAvatar === "object"
+        && applyPairAvatar(charId, _pairChosen, pairYoursBySex(charId, parsed.pairAvatar)));
       if (_pairDone && parsed.photoSeen && typeof parsed.photoSeen === "object") parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
       // 一张图切成一对：他挑了哪半，就切开两半各存一张，照一对来换
-      if (_pairSplit && parsed.pairAvatar && typeof parsed.pairAvatar === "object" && (Number(parsed.pairAvatar.yours) === 1 || Number(parsed.pairAvatar.yours) === 2)) {
+      if (_pairSplit && parsed.pairAvatar && typeof parsed.pairAvatar === "object" && (Number(parsed.pairAvatar.yours) === 1 || Number(parsed.pairAvatar.yours) === 2 || Array.isArray(parsed.pairAvatar.who))) {
         const _halves = await splitPairImage(_pairSplit.imageRef, parsed.pairAvatar.faces);
-        if (_halves && applyPairAvatar(charId, [{ imageRef: _halves[0] }, { imageRef: _halves[1] }], parsed.pairAvatar.yours) && parsed.photoSeen && typeof parsed.photoSeen === "object") parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
+        if (_halves && applyPairAvatar(charId, [{ imageRef: _halves[0] }, { imageRef: _halves[1] }], pairYoursBySex(charId, parsed.pairAvatar)) && parsed.photoSeen && typeof parsed.photoSeen === "object") parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
       }
       // 情头那一轮填错了格（她 2026-10-10：「给两张只换他自己的」）：没填 pairAvatar，却在单张那格 photoSeen.avatar=true。
       //   单张那格指的就是他挑的那张——认得出是这一对里的第几张，就照这一对补齐：他用那张，另一张换给她。
       if (!_pairDone && _pairPick && !_pairAuto && _avatarMsg && parsed.photoSeen && typeof parsed.photoSeen === "object" && parsed.photoSeen.avatar === true) {
-        const _k = _pairPick.findIndex(m => m === _avatarMsg || (m.imageRef && m.imageRef === _avatarMsg.imageRef));
-        if (_k >= 0 && applyPairAvatar(charId, _pairPick, _k + 1)) parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
+        const _sameAv = m => m === _avatarMsg || (m.imageRef && m.imageRef === _avatarMsg.imageRef);
+        const _pp = (_pairList || [_pairPick]).find(pr => pr.some(_sameAv)) || _pairPick, _k = _pp.findIndex(_sameAv);
+        if (_k >= 0 && applyPairAvatar(charId, _pp, _k + 1)) parsed.photoSeen = { ...parsed.photoSeen, avatar: false };
       }
       if (_doodleFresh && parsed.drawBack) drawBackOn(charId, chatKey, _seenMsg, parsed.drawBack, turnId);
       if (parsed.photoSeen && typeof parsed.photoSeen === "object" && parsed.photoSeen.avatar === true && (!avatarTalkOk(parsed.word) || (_pairAsked && !_pairPick)))
@@ -16682,7 +16705,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         }
       }
       // 她在心声卡里自己加的栏（v76）：只收她定过的那几格，跟心声一起存
-      if (!sideRoom && typeof pickStateExtra === "function") { const _tp = stateTplFor(settingsFor(charId)); if (_tp && _tp.fields.length) st.extra = pickStateExtra(_tp, parsed.extra); }
+      if (!sideRoom && typeof pickStateExtra === "function") { const _tp = _tplTurn; if (_tp && _tp.fields.length) st.extra = pickStateExtra(_tp, parsed.extra); }
+      if (!sideRoom) st.tplId = _tplRoll ? _tplRoll.id : null;   // 盲盒抽中的那张；没开盲盒记空，翻旧的就用平常那套
       if (sideRoom) delete st.thought;
       if (Object.keys(st).length && (!sideRoom || _roomSharesState)) {
         const liveState = statesRef.current[charId] || {};
@@ -16932,7 +16956,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return await generateSelfieImage(prompt, refs.length ? refs : null, noFace ? {} : { contRef: !!contBlobKey, minimalPrompt: minimalPrompt });
   };
   const drawChatSelfie = async ({ chatKey, charId, sid, photoKind, photoScene, keySuffix, askAngle }) => {
-    const realChar = characters.find(c => c.id === charId);
+    // 「给自己」不在角色名单里（她 2026-12-16「给角色发自拍不用那么久，给自己就会很久」）：原来这儿找不到人就直接回去，
+    //   那张「拍照中」一直挂到超时——不是慢，是压根没画。给自己时拿一个只有名字的「对面」顶上，画的本来就是她
+    const realChar = characters.find(c => c.id === charId) || (charId === SELF_CHAT_ID ? { id: SELF_CHAT_ID, name: userName(profile), persona: "", isSelf: true } : null);
     if (!realChar) return;
     const uName = userName(profileFor(charId));
     // TA 帮我拍：被拍的是她，照「别人拍的」那一档画（见 meSubject）
@@ -28182,7 +28208,32 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     try { await brewAnonPool(anonPool, false); }
     catch (e) { toast("失败：" + e.message); }
     finally { setAnonBusy(false); }
+  };  // 角色出题（她 2026-12-16「花一次调用让某个角色出题，其他角色回答，跟网友的题混着出，自己永远抽不到自己的」）：
+  //   题照旧进那一个总库（一行一句），谁出的另记一张 x_anonQBy { 题: 角色id }——抽题时按这张把他自己出的筛掉
+  const anonQByOf = () => { try { const v = loadJSON("x_anonQBy", {}); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
+  const brewCharAnonQs = async char => {
+    if (!active || !char) { toast("请先到设置配置 API"); return; }
+    setAnonBusy(true);
+    try {
+      const have = (anonPool || []).slice(0, 60).join(" / ");
+      const d = await runProbe(apiFor(char.id), ctxFor(char), {
+        voice: true, logFrom: "匿名箱·角色出题",
+        instruction: "你在一个匿名树洞里，往箱子里丢几个问题。箱子会被随机递到某个人手上，你不知道是谁收到：可能是你认识的人，也可能完全不认识。\n"
+          + "写 8 个你自己真会想问的问题：照你这个人在意什么、好奇什么、最近心里搁着什么去问，用你平时说话的口气，长短、语气各不一样。\n"
+          + "这是匿名的：不许写你的名字、身份，也不许带能认出你是谁的细节；也别假设收到的人是谁、做什么的。每条是一句问完了的话。"
+          + (have ? "\n【箱子里已经有这些，别重复，也别换个说法再写一遍】" + have : ""),
+        schemaHint: "{\"items\":[{\"question\":\"一句问话\"}]}"
+      });
+      const seen = {}; (anonPool || []).forEach(q => { seen[q] = 1; });
+      const fresh = ((d && Array.isArray(d.items)) ? d.items : []).map(x => String((x && x.question) || x || "").trim()).filter(q => q && q.length <= 200 && !seen[q] && (seen[q] = 1)).slice(0, 12);
+      if (!fresh.length) throw new Error("这次没出成题");
+      const by = anonQByOf(); fresh.forEach(q => { by[q] = char.id; }); saveJSON("x_anonQBy", by);
+      const next = saveAnonPool([...(anonPool || []), ...fresh]);
+      toast((char.remark || char.name) + " 出了 " + fresh.length + " 道，混进题库了（现在 " + next.length + " 条），他自己不会抽到");
+    } catch (e) { toast("失败：" + e.message); }
+    finally { setAnonBusy(false); }
   };
+
   // 开箱时抽题:库存够就【一次调用都不花】,直接抽;不够了顺手补一批再抽。
   // ⚠️匿名信箱是【第七处】（她 2026-09-03：「还是语气不对为啥」）。
   // 病根和 v60.27 通话、v61.16 穿书那两次一字不差：这一层规则是【靠调用点一条条 push 的】，
@@ -28211,6 +28262,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     + "\n\n【这是树洞，不是聊天】问你话的是一屋子跟你毫无关系的陌生人，不是你身边的人。"
     + "对他们说话的分寸、耐心和亲疏，跟你对熟人说话【本来就不一样】——想答就答，不想答就不答，"
     + "不用照顾谁的情绪，也不欠谁一个完整的解释。";
+  // 删掉重发（她 2026-12-16 挑的）：答完觉得说多了，回头删了换成一句敷衍的；原话留着给她点开看
+  const ANON_REDO_RULE = "\n【删掉重发（大多数时候没有）】你刚答完某一条，回头一看觉得说多了、说得太真、不想让人看到，可以把它删了重发成一句敷衍的——那条就在 redo 里写重发的那句，answer 照旧是你原来写的那段。整批最多一条，没有这种时候 redo 一律留空；别为了用这一格硬删。";
+  // 网友追问（她 2026-12-16 挑的）：答完底下冒出几个网友追问、抬杠、起哄，他想回就回
+  const ANON_THREAD_RULE = "\n【底下的网友（挑一两条，不是每条都有）】有的回答发出去以后底下会冒出几个陌生网友：追问、抬杠、起哄、站队、阴阳一句都行，各说各的、口气不一样。你看到了可以回一两句，也可以一句不回。写进那一条的 thread：每一句写清是谁说的，网友起个像样的网名，你自己回的那句 from 写「我」。整批里有 thread 的最多两条，其余留空数组。";
+  const anonThreadOf = it => (Array.isArray(it && it.thread) ? it.thread : []).map(x => ({ from: String((x && x.from) || "").trim().slice(0, 20) || "网友", text: String((x && x.text) || "").trim().slice(0, 300) })).filter(x => x.text).slice(0, 8);
+  const anonRedoOf = it => { const r = String((it && it.redo) || "").trim(); return r && r.toLowerCase() !== "null" && !it.skip ? r.slice(0, 200) : ""; };
   const genNetizenQ = async char => {
     if (!active) { toast("请先到设置配置 API"); return; }
     setAnonBusy(true);
@@ -28220,9 +28277,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const n = 3 + Math.floor(Math.random() * 3);      // 一次来 3~5 个网友
       // 这个箱子已经收过的题不再抽第二遍(总库是全院共用的,别的箱子问过不算)
       const asked = {}; (box.records || []).forEach(r => { if (r.q) asked[r.q] = 1; });
+      const qBy = anonQByOf();   // 他自己出的题不抽给他
       let pool = anonPool || [];
-      let avail = pool.filter(q => !asked[q]);
-      if (avail.length < Math.max(n, ANON_POOL_LOW)) { pool = await brewAnonPool(pool, true); avail = pool.filter(q => !asked[q]); }
+      let avail = pool.filter(q => !asked[q] && qBy[q] !== char.id);
+      if (avail.length < Math.max(n, ANON_POOL_LOW)) { pool = await brewAnonPool(pool, true); avail = pool.filter(q => !asked[q] && qBy[q] !== char.id); }
       const qs = anonDraw(avail, Math.min(n, avail.length));
       if (!qs.length) throw new Error("题库是空的,先去攒一批");
       // 只这一枪带上下文:问题已经写死,TA倒推不了,人格照旧是完整的
@@ -28239,19 +28297,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "· 不是每条都要盖章定性。可以反问回去(但别把人家的原话原样抛回来当问句,那是回声,见下)、只挑其中半句接、嗤一声、说点只沾一点边的事、也可以承认自己也不知道。\n"
           + "· 你此刻的心情写在上面——烦的时候就短、就冲;松快的时候话会多一点。别每条都是同一个温度。\n"
           + "· 说人话:别背教科书、别客服腔、别用『其实/本质上/无非是』这种给人上课的开场。"
+          + ANON_REDO_RULE + ANON_THREAD_RULE
           + anonBans(),
-        schemaHint: "{\"items\":[{\"answer\":\"你的回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时,你当时的反应(一句,可空)\"}]}", logFrom: "网友提问"
+        schemaHint: "{\"items\":[{\"answer\":\"你的回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时,你当时的反应(一句,可空)\",\"redo\":\"删了重发的那句(多数留空)\",\"thread\":[{\"from\":\"谁说的\",\"text\":\"说了什么\"}]}]}", logFrom: "网友提问"
       });
       const outs = (d && Array.isArray(d.items)) ? d.items : [];
       const base = Date.now();
       const recs = qs.map((q, i) => {
         const it = outs[i] || {};
-        return { id: "ar_" + base + "_" + i, from: "netizen", q: q, a: it.skip ? "" : String(it.answer || ""), skip: !!it.skip, note: it.skip ? String(it.note || "") : "", ts: base - i, ansTs: base - i };
+        const _redo = anonRedoOf(it), _th = it.skip ? [] : anonThreadOf(it);
+        return { ...(_redo ? { aOrig: String(it.answer || ""), redone: true } : {}), ...(_th.length ? { thread: _th } : {}), id: "ar_" + base + "_" + i, from: "netizen", q: q, a: it.skip ? "" : (_redo || String(it.answer || "")), skip: !!it.skip, note: it.skip ? String(it.note || "") : "", ts: base - i, ansTs: base - i, ...(qBy[q] ? { byChar: qBy[q], byName: (c => c ? (c.remark || c.name) : "")(characters.find(c => c.id === qBy[q])) } : {}) };
       });
       pAnon(char.id, cur => ({ ...cur, records: [...recs, ...(cur.records || [])].slice(0, 200) })); // v62.42 封顶（审计 P1）
       // 划账放在【答完之后】：抽完就划,这一枪一失败,那几条题就白白没了
       const taken = {}; qs.forEach(q => { taken[q] = 1; });
       saveAnonPool(pool.filter(q => !taken[q]));
+      { const by = anonQByOf(); let ch = false; qs.forEach(q => { if (by[q]) { delete by[q]; ch = true; } }); if (ch) saveJSON("x_anonQBy", by); }   // 用掉的题，出题人记在那条回答上了
       const nSkip = recs.filter(r => r.skip).length;
       toast("来了 " + recs.length + " 条" + (nSkip ? "，其中 " + nSkip + characterText(char, " 条他没答") : ""));
     } catch (e) {
@@ -28299,8 +28360,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "· 你此刻的心情写在上面——烦的时候就短、就冲;松快的时候话会多一点。让它真的影响这几条,别每条都是同一个温度。\n"
           + "· 说人话:别端着解释道理、别写成箴言警句、别用『其实/本质上/无非是』这种给人上课的开场。\n"
           + "如果看完这些你心里冒出了「这人是不是我认识的某某」,把那个念头写进 guess(一句,可以猜错、可以猜得很离谱);没冒出来就留空。"
+          + ANON_REDO_RULE
           + anonBans(),
-        schemaHint: "{\"items\":[{\"answer\":\"回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时你当时的反应(一句,可空)\"" + "}],\"guess\":\"你心里那句猜测(可空)\"}", logFrom: "匿名箱"
+        schemaHint: "{\"items\":[{\"answer\":\"回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时你当时的反应(一句,可空)\",\"redo\":\"删了重发的那句(多数留空)\"" + "}],\"guess\":\"你心里那句猜测(可空)\"}", logFrom: "匿名箱"
       });
       const items = (d && Array.isArray(d.items)) ? d.items : [];
       if (!items.length) throw new Error("没有生成内容");
@@ -28315,7 +28377,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         records: (c2.records || []).map(r => {
           const it = ansById[r.id];
           if (!it) return r;
-          return { ...r, pending: false, skip: !!it.skip, note: it.skip ? String(it.note || "") : "", a: it.skip ? "" : String(it.answer || ""), ansTs: now };
+          const _redo = anonRedoOf(it);
+          return { ...r, pending: false, skip: !!it.skip, note: it.skip ? String(it.note || "") : "", a: it.skip ? "" : (_redo || String(it.answer || "")), ...(_redo ? { aOrig: String(it.answer || ""), redone: true } : {}), ansTs: now };
         })
       }));
       const nSkip = items.filter(x => x && x.skip).length;
@@ -29485,7 +29548,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const momLive = () => liveChars.filter(c => !(settingsFor(c.id) || {}).engineerEyes);
   const momBodyName = nm => { const c = momCharByName(nm); return !!(c && (settingsFor(c.id) || {}).engineerEyes); };
   // 朋友圈里一个人的人设摘要：评论区的几处共用这一份，口气才对得上
-  const momPersonaBrief = c => (typeof groupPersonaText === "function" ? groupPersonaText(c && c.persona, 300) : String((c && c.persona) || "").slice(0, 300)).replace(/\s+/g, " ");
+  // 300 字太少（她 2026-12-16「角色发朋友圈其他角色回复还是不贴他们的人设」）：300 字之后剩下的只是个标签，口气全靠模型猜，几个人一个味。放到 1200
+  const momPersonaBrief = c => (typeof groupPersonaText === "function" ? groupPersonaText(c && c.persona, 1200) : String((c && c.persona) || "").slice(0, 1200)).replace(/\s+/g, " ");
+  // 他平时跟她怎么说话：最近亲口打的几句短话，口气、用词、语气词照这个来（只给口气，不许拿这些话的内容当评论）
+  const momVoiceOf = c => { if (!c || c.npc) return "";
+    const said = ((chatsRef.current || {})[c.id] || []).filter(m => m && m.role === "assistant" && !m.recalled && !m.kind && typeof m.content === "string" && m.content.trim())
+      .slice(-40).map(m => m.content.replace(/\s+/g, " ").trim()).filter(x => x.length >= 2 && x.length <= 60).slice(-8);
+    return said.length ? "；平时说话的口气（只学口气、不搬内容）：" + said.map(x => "「" + x + "」").join("") : ""; };
   const momentReplies = async (mom, opts) => {
     const o = opts || {};
     const more = !!o.more, text = o.text || "", replyTo = o.replyTo || null;
@@ -29568,7 +29637,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         return rows.length ? "\n【评论区里谁是谁】" + rows.join("；") + "；「" + meName + "」＝用户本人，评论区里只有这一个是她。角色之间照各自的关系说话，别把另一个角色当成她。" : "";
       })();
       // 名单上除了主答的那位，别人原来连人设都没有，只有个名字——模型只能照名字猜口气（她 2026-10-26）
-      const _rosterPersona = [...new Set(roster.map(momCharByName).filter(c => c && c.id !== primary.id))].slice(0, 8).map(c => "- " + (c.remark || c.name) + (c.remark && c.remark !== c.name ? "（" + c.name + "）" : "") + "：" + momPersonaBrief(c)).join("\n");
+      const _relTo = c => author && c.id !== author.id ? (((rels[c.id + "->" + author.id] || rels[author.id + "->" + c.id] || {}).label || "").trim()) : "";
+      const _rosterPersona = [...new Set(roster.map(momCharByName).filter(c => c && c.id !== primary.id))].slice(0, 8).map(c => "- " + (c.remark || c.name) + (c.remark && c.remark !== c.name ? "（" + c.name + "）" : "")
+        + (_relTo(c) ? "〔跟" + author.name + "：" + _relTo(c) + "〕" : "") + "：" + momPersonaBrief(c) + (typeof charLangLine === "function" ? charLangLine(c) : "") + momVoiceOf(c)).join("\n");
       const _rosterBlock = _rosterPersona ? "\n【评论区里别人各自是什么样的人（他们开口照各自的人设和口气，别都写成一个味）】\n" + _rosterPersona + "\n" : "";
       const system = bundle + _rosterBlock + (isMine ? MOMENT_TAKEOUT_ASK + momentCartAsk() + momStrangerPairs([...new Set(roster.map(momCharByName).filter(Boolean))]) : "") + "\n\n【场景】" + scene + (thread ? "\n【评论区已有的往来（按时间先后，你都看得到、要接着聊，别重复也别跳戏）】\n" + thread + "\n" : "") + whoLines + (more ? "\n" + moreAsk + "\n只输出 JSON：{\"replies\":[{\"author\":\"说话的人\",\"replyTo\":\"回复谁（回这条朋友圈本身就填 null）\",\"text\":\"内容\",\"who\":\"（只有人设里提到的人才填）身份词\"}]}" : "\n用户「" + meName + "」" + lastLine + "可能回复的人：" + roster.concat(_threadPeople).join("、") + "。请生成他们对【用户这条最新评论「" + text + "」】的回复——**必须直接回应用户说的这句话的具体内容、并接住上面评论区已经聊到的脉络（像微信朋友圈里回复评论那样，有来有往、能接着上一轮往下聊），别答非所问、别自说自话、别把前面聊过的又重说一遍。绝对不许用「看到啦」「收到」这种敷衍空话搪塞**；至少一条（保底），谁最合适谁回，1-3 条，各自符合人设与关系，短句、有具体内容。这是大家在评论区一起聊：除了回用户，也可以接评论区里别人刚说的（包括这一轮前面那条），回谁就把那人的名字填进 replyTo。\n只输出 JSON：{\"replies\":[{\"author\":\"回复者名\",\"replyTo\":\"回复谁（回用户就填用户的名字）\",\"text\":\"回复内容\"}]}");
       // 顺手私聊（她 2026-11-21「为啥不能同一次调用」）：她在【他自己那条】底下留言时，同一次里让发帖的他决定要不要再私聊她几句；主动消息的闸照守
@@ -31634,7 +31705,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   who 写着「没有人」就一律不露脸；写着「他」照旧看描述里露不露脸（他的背影、他的手也是「他」）
       const faceShot = !her && whoK !== "none" && !!char.refPhoto && /脸|眼|嘴|唇|眉|鼻|表情|自拍|笑着|看向镜头|对着镜头|盯着镜头/.test(scene);
       const pFinal0 = her ? her.prompt
-        : faceShot ? buildPhotoPrompt(char, scene, (statesRef.current || {})[char.id] || {}, { kind: "selfie", closet: closetTextFor(char.id) }) + (again ? "【这是重画的一张】同一件事，换个拍法、换个角度和光。" : "")
+        // 相册里是以前拍的（她 2026-12-16「查手机相册如果是自拍会用他现在穿的衣服而不是根据场景」）：此刻穿着不给，
+        //   让衣柜／场景来定那天穿什么；锁死的那身（photoOutfit）照旧最优先
+        : faceShot ? buildPhotoPrompt(char, scene, { ...((statesRef.current || {})[char.id] || {}), wearing: "", wearingUpdatedAt: 0 }, { kind: "selfie", closet: closetTextFor(char.id) })
+          + "【这张的衣服】这是他手机相册里" + (photo.date ? " " + String(photo.date).slice(0, 16) + " " : "以前") + "拍的照片，不是此刻：穿什么照这张照片里的场合、天气和那天在做的事来定（衣柜里有合适的就用那身），别套他现在身上穿的。"
+          + (again ? "【这是重画的一张】同一件事，换个拍法、换个角度和光。" : "")
         : p0;
       // 画风选「照参考图」的（人格档案馆里那一格）：空景、局部照原来一张参考图都不带，模型不知道「他一贯的画风」是什么，只好画成写实
       //   （群友 2026-11-28「相册里的图都是写实的」）。带上他的参考照只当画风样本，画面里不放参考图里的人
@@ -34154,6 +34229,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const freshUserPhoto = charId => freshPhotoIn(chatsRef.current[charId] || []);
   // 情头（她 2026-10-02：「我在这个聊天里发一对情头，他能帮我们都换上」）：
   //   往回找她发的最近两张真照片，按发出的先后排好——第 1 张是早发的那张。
+  // 好几对一起发（她 2026-12-16「我给他发三对情头他只会换最后一对」）：原来只拿最后两张。
+  //   往回收她这一批发的照片（最多 8 张），按发的先后两张一对；单出来的那张（最早的）不算。不到两对就回 null，照旧走一对那条
+  const freshPhotoPairsIn = (rows, lookback) => {
+    const tail = (Array.isArray(rows) ? rows : []).filter(m => m && !m.recalled).slice(-(lookback || FRESH_PHOTO_LOOKBACK));
+    const all = tail.filter(m => m.role === "user" && (m.kind === "photo" || m.kind === "selfie") && m.imageRef);
+    // 只算同一批：从最新那张往回，前后两张隔了十分钟以上就停（不把很早以前发的照片也凑成一对）
+    let from = all.length - 1; while (from > 0 && (Number(all[from].ts) || 0) - (Number(all[from - 1].ts) || 0) <= 600000) from--;
+    const got = all.slice(from).slice(-8);
+    const even = got.slice(got.length % 2), pairs = [];
+    for (let i = 0; i < even.length; i += 2) pairs.push([even[i], even[i + 1]]);
+    return pairs.length >= 2 ? pairs : null;
+  };
   const freshPhotoPairIn = (rows, lookback) => {
     const tail = (Array.isArray(rows) ? rows : []).filter(m => m && !m.recalled).slice(-(lookback || FRESH_PHOTO_LOOKBACK));
     const got = [];
@@ -34200,6 +34287,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 一对里他挑一张自己用，另一张就是她的。两张都只换【这个聊天窗】里的那张（chatAvatar / myChatAvatar），
   //   档案、她自己的资料都不动。
+  // 照性别把对的那张给他（她 2026-12-16「情头有时候会换反，比如他拿女头」）：让模型直接挑「我用哪张」常挑反，
+  //   看图说「这张男头、那张女头」它准得多。角色明确设了男/女，而且 who 里正好一张对得上，就以这个为准；设成 TA、没设、看不出的照旧用它挑的
+  const pairYoursBySex = (charId, pa) => {
+    const yours = Number(pa && pa.yours), who = Array.isArray(pa && pa.who) ? pa.who.map(x => String(x || "")) : [];
+    const ch = characters.find(c => c.id === charId), g = String((ch && ch.gender) || "").trim();
+    const ta = g && window.CharacterPronoun ? window.CharacterPronoun.ta(ch) : "";
+    const want = ta === "他" ? /男/ : ta === "她" ? /女/ : null;
+    if (!want || who.length !== 2) return yours;
+    const hit = [0, 1].filter(k => want.test(who[k]) && !/不确定/.test(who[k]));
+    return hit.length === 1 ? hit[0] + 1 : yours;
+  };
   const applyPairAvatar = (charId, pair, yours) => {
     const k = Number(yours);
     if (!pair || pair.length !== 2 || (k !== 1 && k !== 2)) return false;
@@ -35068,8 +35166,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const lead = people[0];
     // 每个人带上自己的衣服（她 2026-10-14：「封面中间是个王爷，但穿的现代装」——原来名单里只有脸，衣柜只给了第一个人，
     //   别人就跟着「时尚杂志大片」穿成现代装）：固定服装锁 → 衣柜 → 他此刻身上那身
-    const cast = people.length > 1 ? people.map(c => { const w = String(((statesRef.current[c.id] || {}).wearing) || "").trim();
-      return { id: c.id, name: c.name, appearance: c.appearance, refPhoto: c.refPhoto, outfit: c.photoOutfit || "", closet: closetTextFor(c.id, 240) || (w ? "他平时这几天穿的：" + w : "") }; }) : null;
+    // 杂志拍摄穿造型师配的（她 2026-12-16「衣服咋给的，周刊不是应该让杂志选吗」）：原来名单里每人塞了衣柜，逐人那一条「从衣柜挑一套」
+    //   比场景里「造型师配的」那句具体，模型就照衣柜穿了。现在不给衣柜，标 styled；锁死的出图服装（photoOutfit）照旧最优先
+    const cast = people.length > 1 ? people.map(c => ({ id: c.id, name: c.name, gender: c.gender || "", appearance: c.appearance, refPhoto: c.refPhoto, outfit: c.photoOutfit || "", closet: "", styled: true })) : null;
     const names = people.map(c => c.remark || c.name);
     let cp = null, plan = null;
     if (kind === "cover" && window.PosterLayout) {
@@ -39853,6 +39952,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const activeOfflineRoom = activeOfflineScopeKey ? offlineRoomFor(activeOfflineScopeKey) : null;
   // 单聊那一屏抽成一块：整屏和半窗用的是同一个 ChatThread、同一套 props，不各写一份
   const mkThread = xtra => /*#__PURE__*/React.createElement(ChatThread, Object.assign({
+    // 心声卡每轮显示在聊天里（她 2026-12-16）：只在主聊天、开了这一格、而且心声卡真有 HTML 时给；
+    //   每一轮照那一轮存下的心声和栏画，往上翻看到的是当时那张
+    stateInline: activeChar && !(activeRoomId && activeRoomId !== "main") && settingsFor(activeChar.id).stateTplInline && typeof StateTplCard === "function" ? (turnId => {
+      const hist = (stateHistRef.current || {})[activeChar.id] || [], k = hist.findIndex(x => x && x.turnId === turnId);
+      if (k < 0) return null;
+      const e = hist[k], tpl = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(activeChar.id), e.tplId) : null;
+      if (!tpl || !String(tpl.html || "").trim()) return null;
+      return React.createElement(StateTplCard, { tpl, character: activeChar, state: e, mood: e.mood, affinity: affinities[activeChar.id], history: hist.slice(k),
+        meAvatar: (activeChar.myChatAvatar || ((profileFor(activeChar.id) || {}).avatarImage) || "") });
+    }) : null,
     lucky: activeChar && !(window.ChatRooms && activeRoomId && activeRoomId !== "main") ? luckyOf("c:" + activeChar.id) : null,
     key: activeChar.id + "::" + activeRoomId,
     dirNotes: chatDirNotes[activeRoomId && activeRoomId !== "main" && window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id] || [],
@@ -40628,7 +40737,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       } catch (e) { toast("生成失败：" + ((e && e.message) || e)); return null; }
     }
   });else if (screen === "messages") body = /*#__PURE__*/React.createElement(Messages, {
-    onOpenSelfChat: () => { setActiveChar({ id: SELF_CHAT_ID, name: userName(profile), avatarImage: profile && profile.avatarImage, persona: "", isSelf: true }); setScreen("selfchat");
+    onOpenSelfChat: () => {
+      // 进来时内存里还没有就先从存档读（双保险：开机那一处漏了也不会拿空的去盖存档）
+      if (!Array.isArray(chatsRef.current[SELF_CHAT_ID])) { const saved = loadJSON("x_chat:" + SELF_CHAT_ID, []); setChats(p => Array.isArray(p[SELF_CHAT_ID]) ? p : { ...p, [SELF_CHAT_ID]: saved }); chatsRef.current = { ...chatsRef.current, [SELF_CHAT_ID]: saved }; }
+      setActiveChar({ id: SELF_CHAT_ID, name: userName(profile), avatarImage: profile && profile.avatarImage, persona: "", isSelf: true }); setScreen("selfchat");
       // 上一版（单独那一页）发过的搬进来：一次，搬完把旧的清掉
       (async () => { try { const old = loadJSON("x_selfChat", null); if (!Array.isArray(old) || !old.length) return;
         const out = [];
@@ -40754,6 +40866,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       : (momTarget ? (((((phones[momTarget.id] || {}).wechat || {}).me || {}).signature)
         || (anon[momTarget.id] && anon[momTarget.id].bio) || "") : ""),
     coverText: (momTarget && !momTarget.isMe) ? ((((phones[momTarget.id] || {}).wechat || {}).me || {}).cover || "") : "",
+    // 照封面那句描述画一张（群友 2026-12-16）：是一张他挑的图，不是他本人照片，不带参考照；画好直接设成他的朋友圈封面
+    onDrawCover: (momTarget && !momTarget.isMe && typeof imgApiReady === "function" && imgApiReady()) ? async text => {
+      const id = momTarget.id;
+      try { const out = await generateSelfieImage("A wide landscape cover photo for a social media profile, no people unless described, no text: " + String(text || "").slice(0, 400), null, {});
+        const uri = out && (out.dataUrl || (out.blob && typeof blobToDataUrl === "function" ? await blobToDataUrl(out.blob) : ""));
+        if (!uri) throw new Error("没画出来");
+        setMomentCover(id, uri); toast("封面换好了");
+      } catch (e) { toast("没画成：" + ((e && e.message) || "再试一次")); } } : null,
     gen: gen.moment,
     friendGroups: friendGroups,
     onSetCover: uri => setMomentCover(momTarget && momTarget.isMe ? "me" : (momTarget && momTarget.id), uri),
@@ -40999,6 +41119,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onSaveMask: saveAnonMe,
     onOpenMe: () => setScreen("anonme"),
     onBrew: refillAnonPool,
+    onCharAsk: brewCharAnonQs,
     onOpen: openAnon,
     onBack: goHome
   });else if (screen === "anonme") body = h(AnonMeBox, {
@@ -42379,12 +42500,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onReply: extra => { const x = String(extra || "").trim(); if (x) pushUser(SELF_CHAT_ID, x, SELF_CHAT_ID); },
     onOpenState: null, onStartCall: null, onPat: null, onToggleSameRoom: null, autoReplySec: 0, ccLane: null,   // 聊天设置（美化、气泡这些）、半窗照旧给（她：「功能啥的也一样只不过没人回」）
     // 画：自拍照当前面具的外貌、参考照锁脸（走相机那条），别的只发文字；画好落成她发的一张照片
+    // 先落一张「拍照中」，画好再换成照片（她 2026-12-16「拍自拍这个也可以改成落一张卡」）：原来画完才出现
     onSelfDraw: async (kind, what) => {
       if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
-      const blob = await selfDrawBlob(kind, what);
-      if (!blob) throw new Error("没拿到图");
-      const imageRef = await blobToVaultRef(blob);
-      pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: kind, content: "[照片] " + what, ts: Date.now(), read: true }]);
+      const sid = "sd_" + Date.now(), t0 = Date.now();
+      pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "selfie", sid, imgKey: null, pending: true, desc: what, photoKind: kind === "self" ? "myself" : "view", content: "[照片] " + what, ts: t0, read: true }]);
+      try {
+        const blob = await selfDrawBlob(kind, what);
+        if (!blob) throw new Error("没拿到图");
+        const imageRef = await blobToVaultRef(blob);
+        pChat(SELF_CHAT_ID, p => p.map(m => m && m.sid === sid ? { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: kind, content: "[照片] " + what, ts: t0, read: true } : m));
+      } catch (e) { pChat(SELF_CHAT_ID, p => p.filter(m => !(m && m.sid === sid))); throw e; }
     }
   });else if (screen === "sim") body = h(window.SimApp, {
     // 模拟器（她 2026-12-13）：一局几个角色同在一个世界，时间一段一段往前走。开局一次、每段一次、收尾一次
@@ -43760,6 +43886,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 通话里点头像打开的（她 2026-10-25「不然还得小屏退出看好烦」）：通话是盖满屏的 z-70 那层，卡片得抬到它上面
     const _card = stateCardOpen && scc && /*#__PURE__*/React.createElement(StateCard, {
       character: chatFace(scc),   // 状态卡也跟着聊天头像走（她 2026-10-02）
+      // 心声卡里点放歌（她 2026-12-16「html 美化能连歌播放」）：走 app 自己的播放器，跟 TA 切歌同一个口子——歌单里有就放，没有就去搜
+      onSong: (k, a) => { if (k === "play") { if (a != null && String(a).trim()) { const _c = resolveSong(playerSongIdRef.current || player.songId); if (!(_c && _c.title && player.playing && String(a).includes(_c.title))) taSwitchSong(String(a).slice(0, 80)); } else togglePlay(); } else if (k === "pause") togglePlay(); else if (k === "next") stepSong(1); },
       // 心声卡模板要用「我」的头像（群里 2026-12-15）：跟聊天窗同一个顺序——这个聊天单独设的那张，没有就是 TA 认的那份资料／面具的
       meAvatar: (scc.myChatAvatar && (typeof resolveImg !== "function" || resolveImg(scc.myChatAvatar)) ? scc.myChatAvatar : ((profileFor(scc.id) || {}).avatarImage || "")),
       isNpc: !!scc.npc,
@@ -43772,7 +43900,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       onDelThought: what => delThought(!!roomCard, roomCard ? stateCardRoomKey : scc.id, what),
       wearSets: roomCard ? null : closetSetsOf((carryRef.current || {})[scc.id]),
       // 群里点开的：这个群写了心声卡就用群那张，栏还是这个人自己那套里加的（她 2026-12-10「群聊也要可以 html」）
-      tpl: roomCard || typeof stateTplFor !== "function" ? null : (() => { const own = stateTplFor(settingsFor(scc.id)); const gt = stateCardGroup && activeGroup && typeof cleanStateTpl === "function" ? cleanStateTpl((gsFor(activeGroup.id) || {}).stateTpl) : null;
+      tpl: roomCard || typeof stateTplFor !== "function" ? null : (() => { const own = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(scc.id), (statesRef.current[scc.id] || {}).tplId) : stateTplFor(settingsFor(scc.id)); const gt = stateCardGroup && activeGroup && typeof cleanStateTpl === "function" ? cleanStateTpl((gsFor(activeGroup.id) || {}).stateTpl) : null;
         return gt && String(gt.html || "").trim() ? { html: gt.html, fields: (own && own.fields) || [] } : own; })(),
       onSetWearing: roomCard ? null : v => { const live = statesRef.current[scc.id] || {}, now = Date.now(); setStateFor(scc.id, { ...live, wearing: v, wearingUpdatedAt: now, wearingRefreshPending: false, ts: now }); toast(characterText(scc, "改好了，下一轮他照这身来")); },
       roomName: roomMeta && roomMeta.name,
@@ -44051,6 +44179,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             // 允许TA主动写申请信（v74.732）：存成「关掉了没有」，没设过＝允许
             noLoveLetter: !!s.noLoveLetter,
             stateTpl: typeof cleanStateTpl === "function" ? cleanStateTpl(s.stateTpl) : null,
+            // 盲盒勾的那几张（她 2026-12-16「勾了三条怎么一直都是同一套」：这一格原来没往这里抄，保存时被扔掉了）
+            stateTplBox: Array.isArray(s.stateTplBox) ? s.stateTplBox.filter(x => typeof x === "string").slice(0, 20) : [],
+            stateTplInline: !!s.stateTplInline,
             dongnianMsgOnly: s.dongnianMsgOnly === true,
             busyHold: s.busyHold === true,
             busyReroll: s.busyReroll === true,

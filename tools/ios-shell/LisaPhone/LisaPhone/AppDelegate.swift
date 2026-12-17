@@ -9,6 +9,7 @@ import UIKit
 import WebKit
 import AVFoundation
 import UserNotifications
+import Photos
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -240,6 +241,30 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
       case "abort":
         if let id = body["id"] as? String { exportChunks[id] = nil }
         replyHandler(["ok": true], nil); return
+      // 直接存进相册（她 2026-12-16「苹果壳存图永远不行，都是只能存共享相册」）：
+      //   网页的分享面板在壳里交出去的是一个文件链接，iOS 只给「共享相簿」「存到文件」，没有「存储图像」。
+      //   这里拿到图的 base64，原样作为照片写进相册（动图照样是动图）；权限用 Info.plist 里那条「只往里存」。
+      case "saveImage":
+        guard let b64 = body["data"] as? String, let data = Data(base64Encoded: b64), !data.isEmpty else {
+          replyHandler(["ok": false, "error": "bad_image"], nil); return
+        }
+        let write = {
+          PHPhotoLibrary.shared().performChanges({
+            PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+          }) { ok, err in
+            DispatchQueue.main.async { replyHandler(ok ? ["ok": true] : ["ok": false, "error": err.map { "\(($0 as NSError).code)" } ?? "write_failed"], nil) }
+          }
+        }
+        let status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+        if status == .authorized || status == .limited { write(); return }
+        if status == .notDetermined {
+          PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
+            if st == .authorized || st == .limited { write() }
+            else { DispatchQueue.main.async { replyHandler(["ok": false, "error": "denied"], nil) } }
+          }
+          return
+        }
+        replyHandler(["ok": false, "error": "denied"], nil); return
       default:
         replyHandler(["ok": false, "error": "unknown_op"], nil); return
       }
@@ -360,7 +385,7 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         let url = FileManager.default.temporaryDirectory
           .appendingPathComponent("notif-\(UUID().uuidString).\(ext)")
         if (try? bytes.write(to: url)) != nil,
-           let att = try? UNNotificationAttachment(identifier: "avatar", url: url, options: nil) {
+           let att = try? UNNotificationAttachment(identifier: "avatar", url: url, options: [UNNotificationAttachmentOptionsTypeHintKey: ext == "png" ? "public.png" : "public.jpeg"]) {
           c.attachments = [att]
         }
       }

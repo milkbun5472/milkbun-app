@@ -5410,6 +5410,12 @@ function ListenTogether({ profile, active, ctxFor, toast, onToChat, onListenStat
   const [pickWho, setPickWho] = useState(false);  // 封套翻开＝挑和谁听
   const audioFileRef = useRef(null);
   const coverRef = useRef(null);
+  // 播放页那一排留哪几个在外面（她 2026-12-16「这几个按键太多了，选几个留着，其他放⋯里面，包括封面那俩」）：
+  //   留在外面的存 x_listenPins；其余都在「⋯」那一单里，单子里每一项右边能点「放外面／收进来」
+  const LISTEN_PIN_DEFAULT = ["fav", "lyric", "talk"];
+  const [pins, setPins] = useState(() => { const v = loadJSON("x_listenPins", null); return Array.isArray(v) ? v : LISTEN_PIN_DEFAULT; });
+  const togglePin = k => setPins(p => { const n = p.includes(k) ? p.filter(x => x !== k) : p.concat(k); saveJSON("x_listenPins", n); return n; });
+  const [moreOpen, setMoreOpen] = useState(false);
   // ---- 播放页歌词（v54.50 她要的）：点「词」在唱片位置换成滚动歌词，带当前句高亮 ----
   const [showLyric, setShowLyric] = useState(false);
   const [flOpen, setFlOpen] = useState(false);
@@ -5578,29 +5584,42 @@ function ListenTogether({ profile, active, ctxFor, toast, onToChat, onListenStat
       //   这儿只留一块透明的位子让它露出来，点一下换封面。碟上那 148px 的小封面跟整页的封面是同一张，
       //   留着就是同一样东西两份（她 2026-09-05：「封面整个代替掉页面」）。
       : h("div", { className: "w-full", style: { position: "relative", height: talk ? 130 : 280 } },
-          h("button", { onClick: () => coverRef.current && coverRef.current.click(), className: "active:opacity-90", "aria-label": "换封面",
+          !pins.includes("cover") ? null : h("button", { onClick: () => coverRef.current && coverRef.current.click(), className: "active:opacity-90", "aria-label": "换封面",
             style: { position: "absolute", inset: 0, width: "100%", display: "flex", alignItems: "flex-end", justifyContent: "flex-end", padding: "0 0 10px" } },
             h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, background: t.bg2 + "", border: "1px solid " + t.line, borderRadius: 999, padding: "3px 9px", opacity: .85 } }, coverSrc ? "换封面" : "加封面")),
-          coverSrc && onSetFixedCover ? h("button", { "data-wk": "listencoverall", onClick: () => onSetFixedCover(coverFixed ? "" : coverSrc), className: "active:opacity-70",
+          coverSrc && onSetFixedCover && pins.includes("coverall") ? h("button", { "data-wk": "listencoverall", onClick: () => onSetFixedCover(coverFixed ? "" : coverSrc), className: "active:opacity-70",
             style: { position: "absolute", left: 0, bottom: 0, minHeight: 40, padding: "0 4px", display: "flex", alignItems: "center" } },
             h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: coverFixed ? t.accent : t.fog, background: t.bg2 + "", border: "1px solid " + (coverFixed ? t.accent : t.line), borderRadius: 999, padding: "3px 9px", opacity: .85 } }, coverFixed ? "已设成每首都用这张" : "每首都用这张")) : null),
 
     h("div", { "data-wk": "listentitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(24px * var(--app-fs, 1))", color: t.ink, marginTop: 12, textAlign: "center", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, STX(now.title)),
     h("div", { "data-wk": "listenartist", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.fog, marginTop: 5, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, now.artist || (now.source === "netease" ? "网易云" : "本地")),
     // 一排六个按钮在窄屏或美化把按钮放大时会挤出屏幕（她 2026-10-26 截图）：按钮可以缩，缩的时候保持正圆
-    h("div", { "data-wk": "listenctrl", "data-fit": "", className: "flex items-center justify-center gap-3", style: { marginTop: 14, width: "100%", maxWidth: "100%" } },
-      cbtn(ic("heart", now.fav ? "solid" : t.fog, 20), () => onToggleFav(now.id), { fit: 1, bg: t.bg2 }),
-      // 加进本地歌单（复用底部选择层）
-      cbtn(ic("plus", t.fog, 20), () => setPickFor({ song: now }), { fit: 1, bg: t.bg2 }),
-      // 转给TA（她 2026-10-28 群里许愿：听到的歌转进TA的对话框）
-      onShareSquare ? cbtn(ic("regift", t.fog, 20), () => setSqShare({ song: now }), { fit: 1, bg: t.bg2 }) : null,
-      // 加进她真网易云歌单（仅网易云歌 + 已连账号；openCvAdd 在下方云村区声明，闭包延迟取用没有 TDZ 问题）
-      (now.source === "netease" && now.neteaseId && cookie) ? cbtn(ic("cloudplus", t.tint, 20), () => openCvAdd({ id: now.neteaseId, name: now.title, artist: now.artist, cover: now.cover }), { fit: 1, bg: t.bg2 }) : null,
-      // 歌词页开关
-      cbtn(h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: showLyric ? (t.accent || "#8a6d3b") : t.fog } }, "词"), () => setShowLyric(v => !v), { fit: 1, bg: showLyric ? (t.accent || "#8a6d3b") + "22" : t.bg2 }),
-      // 「浮」挪到顶栏齿轮旁边了（她 2026-10-26：这一排太挤）
-      // 这首歌的歌评（她 2026-10-17）：一首一页，刷过的留着
-      cbtn(h("span", { "data-wk": "listentalkopen", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "评"), () => { setTalkSong(now); setTalkBack("play"); setNav("songtalk"); }, { fit: 1, bg: t.bg2 })),
+    (() => {
+      // 每一样：[键, 名字, 圆钮里画什么, 点了做什么]；没有的（不是网易云、没封面）不列
+      const items = [
+        ["fav", now.fav ? "取消喜欢" : "喜欢", ic("heart", now.fav ? "solid" : t.fog, 20), () => onToggleFav(now.id)],
+        ["add", "加进歌单", ic("plus", t.fog, 20), () => setPickFor({ song: now })],
+        onShareSquare ? ["share", "转给TA", ic("regift", t.fog, 20), () => setSqShare({ song: now })] : null,
+        (now.source === "netease" && now.neteaseId && cookie) ? ["cloud", "加进网易云歌单", ic("cloudplus", t.tint, 20), () => openCvAdd({ id: now.neteaseId, name: now.title, artist: now.artist, cover: now.cover })] : null,
+        ["lyric", showLyric ? "收起歌词" : "歌词", h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: showLyric ? (t.accent || "#8a6d3b") : t.fog } }, "词"), () => setShowLyric(v => !v)],
+        ["talk", "歌评", h("span", { "data-wk": "listentalkopen", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "评"), () => { setTalkSong(now); setTalkBack("play"); setNav("songtalk"); }],
+        ["cover", coverSrc ? "换封面" : "加封面", null, () => coverRef.current && coverRef.current.click()],
+        coverSrc && onSetFixedCover ? ["coverall", coverFixed ? "不再每首都用这张" : "每首都用这张封面", null, () => onSetFixedCover(coverFixed ? "" : coverSrc)] : null
+      ].filter(Boolean);
+      const out = items.filter(x => x[2] && pins.includes(x[0]));
+      return h(React.Fragment, null,
+        // 一排按钮在窄屏或美化把按钮放大时会挤出屏幕（她 2026-10-26 截图）：按钮可以缩，缩的时候保持正圆
+        h("div", { "data-wk": "listenctrl", "data-fit": "", className: "flex items-center justify-center gap-3", style: { marginTop: 14, width: "100%", maxWidth: "100%" } },
+          out.map(x => h(React.Fragment, { key: x[0] }, cbtn(x[2], x[3], { fit: 1, bg: x[0] === "lyric" && showLyric ? (t.accent || "#8a6d3b") + "22" : t.bg2 }))),
+          cbtn(h("span", { "data-wk": "listenmore", style: { fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.fog, letterSpacing: 1 } }, "⋯"), () => setMoreOpen(true), { fit: 1, bg: t.bg2 })),
+        moreOpen ? h("div", { "data-wk": "listenmoresheet", onClick: () => setMoreOpen(false), style: { position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.32)", display: "flex", alignItems: "flex-end" } },
+          h("div", { onClick: e => e.stopPropagation(), style: { width: "100%", maxHeight: "75vh", overflowY: "auto", background: t.bg, borderRadius: "16px 16px 0 0", padding: "8px 16px calc(env(safe-area-inset-bottom) + 12px)" } },
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, padding: "8px 0 4px" } }, "右边「放外面」的会摆在播放页那一排；封面那两个放外面就摆回封面上"),
+            items.map(x => h("div", { key: x[0], "data-wk": "listenmorerow", className: "flex items-center", style: { gap: 10, borderTop: "1px solid " + t.line } },
+              h("button", { onClick: () => { setMoreOpen(false); x[3](); }, className: "flex-1 text-left active:opacity-60", style: { minHeight: 48, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, x[1]),
+              h("button", { "data-wk": "listenmorepin", "data-on": pins.includes(x[0]) ? "1" : "0", onClick: () => togglePin(x[0]), className: "active:opacity-60",
+                style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (pins.includes(x[0]) ? t.ink : t.line), background: pins.includes(x[0]) ? t.ink : "transparent", color: pins.includes(x[0]) ? t.bg : t.fog, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, pins.includes(x[0]) ? "在外面" : "放外面"))))) : null);
+    })(),
     flOpen ? h("div", { "data-wk": "floatlyricset", style: { width: "100%", marginTop: 12, padding: "12px 14px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, display: "flex", flexDirection: "column", gap: 10 } },
       h("div", { className: "flex items-center", style: { gap: 10 } },
         h("span", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "浮窗歌词", h("span", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", marginLeft: 6 } }, "放歌时在哪一页都浮着当前这句，点得穿")),
@@ -15840,6 +15859,13 @@ function CoupleLetters({ partner, letters, cfg, onGen, onAddMy, onReply, onRead,
       mine.length === 0 && !gen ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "还没有情书。让 TA 写一封，或点右上角 ＋ 自己写一封给 TA。") : null,
       h("div", null, sorted.map(timelineRow))));
 }
+// 大图下面那句说明：默认三行，点一下展开、在自己框里滑（长指令不再把图顶出屏幕）
+function AlbumZoomDesc({ text }) {
+  const [open, setOpen] = useState(false);
+  return h("div", { "data-wk": "albumzoomdesc", onClick: e => { e.stopPropagation(); setOpen(v => !v); },
+    style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.85)", marginTop: 14, textAlign: "center", maxWidth: 320, lineHeight: 1.6,
+      ...(open ? { maxHeight: "30vh", overflowY: "auto", textAlign: "left" } : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) } }, text);
+}
 // 情侣空间·合照墙：把和 TA 的聊天里生成的「我俩合照」(photoKind:"duo") 挂成一面墙，按月分组、点开放大。
 // 每月十二号有地方翻。图从 IndexedDB(x_selfies) 按 imgKey 读，读不出的静静跳过。
 // 一张图里画了好几格（照相馆四宫格、日记里的照片日记）：App 自己按格子切开，点哪格放大哪格（她 2026-10-12）。
@@ -15959,9 +15985,12 @@ function CoupleAlbum({ partner, photos, onBack, onDelete, onUpload, onArrange, o
               h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 } },
                 g.items.map((p, i) => h("button", { key: i, onClick: () => setZoom(p), className: "active:opacity-80", style: { aspectRatio: "1", borderRadius: 10, overflow: "hidden", border: "1px solid " + t.line, background: t.bg2, padding: 0 } },
                   h(AlbumPhoto, { photo: p }))))))),
-    zoom ? h("div", { onClick: () => setZoom(null), style: { position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.92)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 20 } },
-      h(AlbumPhoto, { photo: zoom, full: true }),
-      zoom.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.85)", marginTop: 14, textAlign: "center", maxWidth: 320, lineHeight: 1.6 } }, STX(zoom.desc)) : null,
+    // 说明很长时图被顶出屏幕（群友 2026-12-16「指令很长看不见图片」）：原来图、字、按钮整块居中、不能滑，字一长整块比屏幕高，
+    //   图就被挤出去了。现在这一层能滑（短的照旧居中），图最多六成屏高，字默认三行、点开在自己框里滑
+    zoom ? h("div", { "data-wk": "albumzoom", onClick: () => setZoom(null), style: { position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.92)", overflowY: "auto", WebkitOverflowScrolling: "touch", display: "flex", flexDirection: "column", alignItems: "center", padding: "calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px)" } },
+      h("div", { style: { margin: "auto 0", display: "flex", flexDirection: "column", alignItems: "center", width: "100%" } },
+      h("div", { style: { maxHeight: "60vh", display: "flex", justifyContent: "center" } }, h(AlbumPhoto, { photo: zoom, full: true })),
+      zoom.desc ? h(AlbumZoomDesc, { text: STX(zoom.desc) }) : null,
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(255,255,255,.5)", marginTop: 8 } }, vDate(zoom.ts, partner && partner.id).toLocaleString("zh-CN")),
       // 存到手机（她 2026-10-17：「合照墙的能不能保存图片」）：主屏幕网页版长按存不了，给一颗明着的键，走公共那条 saveImgOriginal
       (zoom.imgKey || zoom.imgUrl) ? h("button", {
@@ -15977,7 +16006,7 @@ function CoupleAlbum({ partner, photos, onBack, onDelete, onUpload, onArrange, o
         onClick: e => { e.stopPropagation(); onDelete(zoom); setZoom(null); },
         className: "active:opacity-60",
         style: { marginTop: 12, padding: "7px 18px", borderRadius: 999, border: "1px solid rgba(255,255,255,.28)", background: "transparent", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "rgba(255,255,255,.72)" }
-      }, "删掉这张") : null) : null,
+      }, "删掉这张") : null)) : null,
     up ? h("div", { style: { position: "fixed", inset: 0, zIndex: 200, background: t.bg, display: "flex", flexDirection: "column" } },
       h(Head, { zh: "挂一张上墙", bg: "transparent", onBack: () => { URL.revokeObjectURL(up.url); setUp(null); } }),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-10" },

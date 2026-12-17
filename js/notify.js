@@ -73,6 +73,12 @@
   const avatarRefOf = charId => { try { return (charId && window.__notifAvatarRef && window.__notifAvatarRef(charId)) || ""; } catch (e) { return ""; } };
   const ICON_PX = 128;
   const _iconCache = new Map();   // 门牌 → 小图 data:，一个会话里一张只做一次
+  // 头像缩成小图（她 2026-12-16「后台通知显示角色头像也不行」）：
+  //   ① 原来通知那一刻才去读图、缩图——切到后台的页面被系统压着，这一串常常做不完或者报错，就退成没头像；
+  //     现在 app 开着的时候先把每个人的小图备好（warmIcons），后台那一下直接拿现成的。
+  //   ② createImageBitmap 不行就退回 <img> 画到画布上。③ 失败的不记进缓存，下次还会再试。
+  const _drawSquare = (src, w, h) => { const side = Math.min(w, h); const cv = document.createElement("canvas"); cv.width = cv.height = ICON_PX;
+    cv.getContext("2d").drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, ICON_PX, ICON_PX); return cv.toDataURL("image/jpeg", 0.85); };
   async function iconDataUrl(ref) {
     if (!ref || typeof ref !== "string") return "";
     if (_iconCache.has(ref)) return _iconCache.get(ref);
@@ -80,17 +86,21 @@
     try {
       const blob = typeof _imgBlobOf === "function" ? await _imgBlobOf(ref) : null;
       if (blob) {
-        const bmp = await createImageBitmap(blob);
-        const side = Math.min(bmp.width, bmp.height);          // 正中间裁个方的，系统那一格本来就是方/圆的
-        const cv = document.createElement("canvas");
-        cv.width = cv.height = ICON_PX;
-        cv.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, ICON_PX, ICON_PX);
-        try { bmp.close(); } catch (e) {}
-        out = cv.toDataURL("image/jpeg", 0.85);
+        try { const bmp = await createImageBitmap(blob); out = _drawSquare(bmp, bmp.width, bmp.height); try { bmp.close(); } catch (e) {} }
+        catch (e) {
+          const url = URL.createObjectURL(blob);
+          try { out = await new Promise((ok, no) => { const im = new Image(); im.onload = () => { try { ok(_drawSquare(im, im.naturalWidth, im.naturalHeight)); } catch (er) { no(er); } }; im.onerror = no; im.src = url; }); }
+          finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+        }
       }
     } catch (e) { out = ""; }
-    _iconCache.set(ref, out);
+    if (out) _iconCache.set(ref, out);
     return out;
+  }
+  // app 开着时把这些人的头像先缩好（只在开了通知时做，一张只做一次）
+  async function warmIcons(refs) {
+    if (!isOn()) return;
+    for (const r of Array.from(new Set((refs || []).filter(x => typeof x === "string" && x)))) { if (!_iconCache.has(r)) { await iconDataUrl(r); await new Promise(ok => setTimeout(ok, 30)); } }
   }
 
   // 弹一条通知。onlyWhenHidden=true 时，页面在前台就不弹（默认 true，符合"切出去才提醒"）。
@@ -168,5 +178,5 @@
     } catch (e) {}
     return false;
   }
-  window.Notify = { supported, whyUnsupported, permission, isOn, enable, disable, push, chatBubble, groupBubble, test, badge };
+  window.Notify = { supported, whyUnsupported, permission, isOn, enable, disable, push, warmIcons, iconDataUrl, chatBubble, groupBubble, test, badge };
 })();

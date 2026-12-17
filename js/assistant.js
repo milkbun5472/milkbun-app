@@ -1319,16 +1319,23 @@
     // 写长人设（她 2026-10-06：「可以写完整长文人设，边写边改」）：一篇几千字的人设 180 秒常常写不完——
     //   走流式（边写边收，连接不会因为久没动静被断）、给 10 分钟
     let sysText = buildSystem(ctx, text, history);
-    let raw = await callAI(active, sysText, msgs, { timeout: 600000, stream: true, signal: signal || undefined });
+    // 被输出上限截断就记下来（她 2026-12-16：秋秋老停在半句）：话尾补一句说清是截断了，不让她以为秋秋在装傻
+    let cutByLimit = false, cutByDrop = false; const onFinish = r => { cutByLimit = r === "length"; cutByDrop = r === "cut"; };
+    let raw = await callAI(active, sysText, msgs, { timeout: 600000, stream: true, signal: signal || undefined, onFinish });
     let d = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {};
     // 它说要翻攻略（lookup）：把那几条正文递给它，再问一次——只有字面挑偏的时候才多花这一枪
     const M0 = MAN(), want = Array.isArray(d.lookup) ? d.lookup.map(x => String(x || "").replace(/[\[\]]/g, "").trim()).filter(id => M0 && M0.byId(id)).slice(0, 3) : [];
     if (want.length && !(Array.isArray(d.patches) && d.patches.length) && !(signal && signal.aborted)) {
       sysText = buildSystem(ctx, text, history, want);
-      raw = await callAI(active, sysText, msgs, { timeout: 600000, stream: true, signal: signal || undefined });
+      raw = await callAI(active, sysText, msgs, { timeout: 600000, stream: true, signal: signal || undefined, onFinish });
       d = (typeof parseJSONLoose === "function" ? parseJSONLoose(raw) : extractJSON(raw)) || {};
       d.looked = want;
     }
+    // 话说到一半断了（她 2026-12-16 截图：「把后台挂载的「<」「这次保证好好看、不」就没了）：reply 里夹了一个没转义的双引号
+    //   （写到 <标签 属性="…"> 或者给一个词加 "引号"），宽松解析在那儿就当这句结束了，后面整段丢掉。
+    //   原文里照字段名读到下一个字段为止再取一遍，读出来更长、开头又对得上，就用这份
+    try { const _rl = salvageField(raw, "reply"), _r0 = String(d.reply || "");
+      if (_rl && _rl.length > _r0.length + 2 && _rl.replace(/\s+/g, "").indexOf(_r0.replace(/\s+/g, "").slice(0, 40)) === 0) d = Object.assign({}, d, { reply: _rl }); } catch (e) {}
     // 卡掉了救回来（她 2026-10-14：「经常说点应用就可以了但是卡没发出来，有时候好几轮才成功」）：
     //   最常见的是 CSS 里的 [data-wk="bubble"] 那种双引号没转义，整段 JSON 一下就坏了，所有卡一起丢。
     //   ① 先在原文里一张张抠：认 "target" 打头，text 读到下一个字段名为止（里头有没转义的引号也不怕）
@@ -1430,6 +1437,8 @@
     const outFile = codeFile || (d.file && typeof d.file === "object" && String(d.file.text || "").trim()
       ? { name: (String(d.file.name || "秋秋给你的文件.txt").replace(/[\\/:*?"<>|\n]/g, "").trim().slice(0, 60) || "秋秋给你的文件.txt"), text: String(d.file.text).slice(0, 400000) } : null);
     let reply = scrubCode(String(d.reply || "").trim());
+    if (cutByDrop && reply) reply += "\n\n〔这句没说完：线路半路断了，只收到前面这一截（网络晃了一下，或者中转站中途掐了连接）。再问一次就好〕";
+    else if (cutByLimit && reply) reply += "\n\n〔这句没说完：线路那头到了输出上限，停在了半句（中转站或模型自己限了一次能写多少，思考型模型想得多也会把额度吃掉）。换一条线路再问一次，或者让它说短一点〕";
     // 它说了有卡、一张都没留下：照实告诉她，别让她对着「快点应用」找半天
     // 她扔来一份分条写好的预设 json（她 2026-10-16「扔给秋秋也能拆」）：不靠模型抄——几万字的预设模型抄一遍必走样，
     //   照文风台导入同一个拆法（StylePresets.fromPromptList）原样拆好，直接摆一张文风台预设卡；模型自己出了预设卡就不另加
