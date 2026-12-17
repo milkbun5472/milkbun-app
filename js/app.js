@@ -16953,7 +16953,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return await generateSelfieImage(prompt, refs.length ? refs : null, noFace ? {} : { contRef: !!contBlobKey, minimalPrompt: minimalPrompt });
   };
   const drawChatSelfie = async ({ chatKey, charId, sid, photoKind, photoScene, keySuffix, askAngle }) => {
-    const realChar = characters.find(c => c.id === charId);
+    // 「给自己」不在角色名单里（她 2026-12-16「给角色发自拍不用那么久，给自己就会很久」）：原来这儿找不到人就直接回去，
+    //   那张「拍照中」一直挂到超时——不是慢，是压根没画。给自己时拿一个只有名字的「对面」顶上，画的本来就是她
+    const realChar = characters.find(c => c.id === charId) || (charId === SELF_CHAT_ID ? { id: SELF_CHAT_ID, name: userName(profile), persona: "", isSelf: true } : null);
     if (!realChar) return;
     const uName = userName(profileFor(charId));
     // TA 帮我拍：被拍的是她，照「别人拍的」那一档画（见 meSubject）
@@ -42491,26 +42493,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     key: "selfchat", selfMode: true, onBack: () => setScreen("messages"),
     onReply: extra => { const x = String(extra || "").trim(); if (x) pushUser(SELF_CHAT_ID, x, SELF_CHAT_ID); },
     onOpenState: null, onStartCall: null, onPat: null, onToggleSameRoom: null, autoReplySec: 0, ccLane: null,   // 聊天设置（美化、气泡这些）、半窗照旧给（她：「功能啥的也一样只不过没人回」）
-    // 发图片那里「生成自拍」（她 2026-12-16「给自己画自拍能出图，但发送图片那里生成自拍很慢」）：原来走的是聊天里「他帮我拍」那一套，
-    //   会多带世界风景参考图、上一张当连贯参考、整份长提示——给自己用不上，只是更慢。跟「画自拍」走同一条
-    onShootMe: async (scene, third) => {
-      if (!(typeof imgApiReady === "function" && imgApiReady())) { toast("先去 设置·图像API 接一个图像模型"); return; }
-      const what = String(scene || "").trim().slice(0, 300) || "随手一张";
-      toast("在画…");
-      try { const nm = userName(profile);
-        const blob = await castShotBlob([{ ...meSubject(null, nm, null), id: "me", name: nm }], what, { kind: third ? "other" : "self" });
-        if (!blob) throw new Error("没拿到图");
-        const imageRef = await blobToVaultRef(blob);
-        pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: "self", content: "[照片] " + what, ts: Date.now(), read: true }]);
-      } catch (e) { toast("没画成：" + ((e && e.message) || e)); }
-    },
     // 画：自拍照当前面具的外貌、参考照锁脸（走相机那条），别的只发文字；画好落成她发的一张照片
+    // 先落一张「拍照中」，画好再换成照片（她 2026-12-16「拍自拍这个也可以改成落一张卡」）：原来画完才出现
     onSelfDraw: async (kind, what) => {
       if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
-      const blob = await selfDrawBlob(kind, what);
-      if (!blob) throw new Error("没拿到图");
-      const imageRef = await blobToVaultRef(blob);
-      pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: kind, content: "[照片] " + what, ts: Date.now(), read: true }]);
+      const sid = "sd_" + Date.now(), t0 = Date.now();
+      pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "selfie", sid, imgKey: null, pending: true, desc: what, photoKind: kind === "self" ? "myself" : "view", content: "[照片] " + what, ts: t0, read: true }]);
+      try {
+        const blob = await selfDrawBlob(kind, what);
+        if (!blob) throw new Error("没拿到图");
+        const imageRef = await blobToVaultRef(blob);
+        pChat(SELF_CHAT_ID, p => p.map(m => m && m.sid === sid ? { role: "user", kind: "photo", imageRef, desc: what, photoMode: "real", selfDrawn: kind, content: "[照片] " + what, ts: t0, read: true } : m));
+      } catch (e) { pChat(SELF_CHAT_ID, p => p.filter(m => !(m && m.sid === sid))); throw e; }
     }
   });else if (screen === "sim") body = h(window.SimApp, {
     // 模拟器（她 2026-12-13）：一局几个角色同在一个世界，时间一段一段往前走。开局一次、每段一次、收尾一次
