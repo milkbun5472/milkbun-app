@@ -148,7 +148,7 @@ test("题库摆在【选角色之前】那一页——出题跟谁都无关,它�
 
 // ── ③ 我问的 / 网友问的分开，每条带日期 ─────────────────────────────────────
 test("两种来源分得开，每条带日期", () => {
-  assert.match(box, /r\.from === "me" \? "我问的" : "网友问的"/, "两种来源的标签分不开");
+  assert.match(box, /r\.from === "me" \? "我问的" : r\.byName \? r\.byName \+ " 出的题" : "网友问的"/, "两种来源的标签分不开");
   assert.match(box, /dayOf\(r\.ts\) \+ " · " \+ timeAgo\(r\.ts\)/, "没有日期，只有相对时间");
   assert.match(box, /const dayOf = ts =>/, "没有算日期的地方");
   assert.match(box, /\["all", "全部"[\s\S]{0,220}\["netizen", "网友问的"/, "没有分开看的三格");
