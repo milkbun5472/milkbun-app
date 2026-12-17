@@ -1941,14 +1941,14 @@
       grid, roster,
       view.done ? note(t, "第 " + view.moves + " 手结算：" + (view.rank || []).map(i => view.players[i].name).join(" > ")) : note(t, "第 " + (view.moves + 1) + " / " + M.maxMoves(view.players.length) + " 手"),
       act,
-      h("div", { "data-wk": "nrmonolog", style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(12), color: t.sub, lineHeight: 1.6 } }, view.log.slice(-6).map((x, i) => h("div", { key: i }, x.say))),
+      h("div", { "data-wk": "nrmonolog", style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(12), color: t.sub, lineHeight: 1.6 } }, view.log.slice(-6).map((x, i) => h("div", { key: i }, (typeof transShow === "function" ? transShow(x.say) : x.say)))),
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, marginTop: 6 } }, "不买的地由银行拍卖，照各家现金和路数自动竞价走完；想跟谁讨价还价就在下面房间里说。"));
   }
   function MonoReplay({ rec }) {
     const t = useTheme(), r = rec.replay || {};
     return h("div", { style: { padding: "8px 16px", fontFamily: F_BODY, fontSize: fs(13), color: t.ink, lineHeight: 1.7 } },
       (r.rows || []).map((x, i) => h("div", { key: "r" + i }, (i + 1) + ". " + x)),
-      h("div", { style: { borderTop: "1px solid " + t.line, marginTop: 8, paddingTop: 8, color: t.sub, fontSize: fs(12) } }, (r.log || []).map((x, i) => h("div", { key: i }, x.say))));
+      h("div", { style: { borderTop: "1px solid " + t.line, marginTop: 8, paddingTop: 8, color: t.sub, fontSize: fs(12) } }, (r.log || []).map((x, i) => h("div", { key: i }, (typeof transShow === "function" ? transShow(x.say) : x.say)))));
   }
   // 飞行棋那张桌：棋盘是单机那一块（GameShared.cards.ludo.Board），轮到我这台的真人就掷骰子、点一架飞机
   function LudoTable({ inv, view, me, onMove }) {
@@ -1968,13 +1968,13 @@
         view.dice ? h(G.cards.Die, { v: view.dice, size: 28, hot: view.dice === 6 }) : null,
         view.players.map(p => L.COLORS[p.color].zh + "·" + p.name + " " + L.homeCount(p) + "/4").join("　")),
       act,
-      h("div", { "data-wk": "nrludolog", style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(12), color: t.sub, lineHeight: 1.6 } }, view.log.slice(-6).map((x, i) => h("div", { key: i }, x.text))));
+      h("div", { "data-wk": "nrludolog", style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(12), color: t.sub, lineHeight: 1.6 } }, view.log.slice(-6).map((x, i) => h("div", { key: i }, (typeof transShow === "function" ? transShow(x.text) : x.text)))));
   }
   function LudoReplay({ rec }) {
     const t = useTheme(), r = rec.replay || {};
     return h("div", { style: { padding: "8px 16px", fontFamily: F_BODY, fontSize: fs(13), color: t.ink, lineHeight: 1.7 } },
       (r.rows || []).map((x, i) => h("div", { key: "r" + i }, x)),
-      h("div", { style: { borderTop: "1px solid " + t.line, marginTop: 8, paddingTop: 8, color: t.sub, fontSize: fs(12) } }, (r.log || []).map((x, i) => h("div", { key: i }, x.text))));
+      h("div", { style: { borderTop: "1px solid " + t.line, marginTop: 8, paddingTop: 8, color: t.sub, fontSize: fs(12) } }, (r.log || []).map((x, i) => h("div", { key: i }, (typeof transShow === "function" ? transShow(x.text) : x.text)))));
   }
   ADAPTERS.ludo.Table = LudoTable; ADAPTERS.ludo.Replay = LudoReplay;
   ADAPTERS.haigui.Table = ADAPTERS.q25.Table = GuessTable; ADAPTERS.haigui.Replay = ADAPTERS.q25.Replay = GuessReplay;

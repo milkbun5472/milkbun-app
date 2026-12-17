@@ -37,6 +37,38 @@ test("出屏：像是人写的字一律过 transShow", () => {
   }
   assert.deepStrictEqual(raw, [], "这几处直接把字塞进卡片、没过翻译出口：是写给她看的就套 transShow，不是就加进 ALLOW 写清为什么");
 });
+// 另一种写法也要拦（她 2026-12-16「为什么说了几百次要全部挂上翻译还是能漏」）：上面那条只认 `} }, x.字段)`，
+//   `{ key: k }, x.字段)`、`...}) },\n x.字段 || "—")` 这种一个花括号的写法扫不到——周刊回答、吵架立场牌就是这么漏的。
+//   合并样式的 Object.assign({…}, sk.shell) 不是出屏的字，自动跳过；剩下真不是写给她看的，写进 ALLOW2 并写清为什么
+const ALLOW2 = new Set([
+  "components.js m.replyTo",     // 引用条：被引用的那条原话自己有译文，引用条只摆原样
+  "components.js m.senderName",  // 群里发言人的名字
+  "nest.js d.link",              // 小窝里的链接地址
+  "read.js x.a.quote",           // 书里划的那一句：书的原文，翻译走书自己那套
+  "char-day.js stage.title",     // <option> 里放不了按钮，下拉框选项只能是字
+  "netroom.js gp.body",          // 整块界面元素，不是字
+  "style-lab.js c.hint", "style-lab.js m.hint",   // 文风台自己写的提示语
+  "biece.js t.ink",              // 样式里的颜色，不是字
+  "netroom.js part.before",      // 传给写记忆那个函数的参数，不出屏
+  "fanfic.js r.author",          // 同人文作者名
+  "ledger.js props.submitLabel", // 记账提交键自己的字
+]);
+const RE3 = /\}\s*\)?\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+([a-zA-Z_$][\w$]*))(?:\s*\|\|\s*"[^"]*")?\s*\)/g;
+test("出屏：一个花括号那种写法（{ key }, x.字段）也要过 transShow", () => {
+  const raw = [];
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".js"))) {
+    const s = fs.readFileSync(path.join(dir, f), "utf8"); let m;
+    while ((m = RE3.exec(s))) {
+      if (SYS.has(m[2]) || ALLOW.has(f + " " + m[1]) || ALLOW2.has(f + " " + m[1])) continue;
+      const pre = s.slice(Math.max(0, m.index - 1000), m.index);   // 样式那一大串可能很长，往回看远一点才看得到 h("
+      if (pre.indexOf('h("') < 0 && pre.indexOf("createElement(") < 0) continue;            // 不在画界面
+      { const k = pre.lastIndexOf("Object.assign("), seg = k < 0 ? "" : pre.slice(k);       // 还在 Object.assign( … 的括号里＝在合并样式，不是出屏的字
+        if (k >= 0 && (seg.split("(").length - seg.split(")").length) > 0) continue; }
+      raw.push(f + " " + m[1] + "（第 " + s.slice(0, m.index).split("\n").length + " 行）");
+    }
+  }
+  assert.deepStrictEqual(raw, [], "这几处直接把字塞进卡片、没过翻译出口：是写给她看的就套 transShow，不是就加进 ALLOW2 写清为什么");
+});
 // 前面挂一截标签再拼上去的（「批：」+ x.text、「「」+ x.note + 「」」）也算：标签照写，那一截过 transShow
 const RE2 = /\} \}, "[^"]{0,12}" \+ ((?:[\w$]+\.)+(?:text|note|say|letter|reply|content|caption|message|summary|why|line|ask|wager|reason|what|secret|story|body|about|quote|said|words|answer|plea|comment))\b(?![.\w(])/g;
 test("出屏：「标签 + 人写的字」那种拼法也要过 transShow", () => {
@@ -56,7 +88,7 @@ test("写字：角色亲口写的推演自动带双语规矩；规矩按「写�
 // 她 2026-11-29「你去全部看一遍收成公共的」：自己劈、自己挂「译」、自己调翻译的那几份（邮票剧情、今天的信、星座签）都收进 transShow 了。
 //   以后也只许这一条路：界面文件里不许再自己调 translateToZh、不许再自己画一颗「译」
 test("翻译只有一条出屏的路：transShow／TransText", () => {
-  const OK = new Set(["engine.js", "components.js", "app.js"]);   // engine：翻译本体；components：TransText 本体；app：发消息那一刻补粤语译文（写进数据，不出屏）
+  const OK = new Set(["engine.js", "components.js", "app.js", "read.js"]);   // engine：翻译本体；components：TransText 本体；app：发消息那一刻补粤语译文（写进数据，不出屏）；read：划线收成闪卡时把中文意思写进卡背面（写进数据，不出屏）
   const own = [];
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".js"))) {
     if (OK.has(f)) continue;

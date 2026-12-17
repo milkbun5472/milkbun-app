@@ -368,7 +368,7 @@
         hand >= 0 ? h("button", { "data-wk": "nrstampskeep", onClick: () => { const u = work.me.hand[hand]; if (u) go(() => S.keep(work, "me", hand), { op: "keep", cardId: u.cardId }); }, style: btn(t, false) }, "留到下回合") : null,
         ops.length ? h("button", { "data-wk": "nrstampsundo", onClick: () => { setWork(clone(ds)); setOps([]); setHand(-1); setSel(-1); setMoving(false); }, style: btn(t, false) }, "重来这回合") : null,
         h("button", { "data-wk": "nrstampssend", onClick: () => onSend(ops), style: btn(t, true) }, mine === "puzzle" ? "就这么打" : "寄出")) : h("div", { "data-wk": "nrgamestatus", style: Object.assign(small(t), { textAlign: "center" }) }, waitLine || ""),
-      (work.log || []).length ? h("div", { "data-wk": "nrstampslog", style: Object.assign(small(t), { borderTop: "1px solid " + t.line, paddingTop: 6, maxHeight: 120, overflowY: "auto" }) }, (work.log || []).slice(-8).map((l, k) => h("div", { key: k }, l.text))) : null);
+      (work.log || []).length ? h("div", { "data-wk": "nrstampslog", style: Object.assign(small(t), { borderTop: "1px solid " + t.line, paddingTop: 6, maxHeight: 120, overflowY: "auto" }) }, (work.log || []).slice(-8).map((l, k) => h("div", { key: k }, (typeof transShow === "function" ? transShow(l.text) : l.text)))) : null);
   }
 
   function StampsTable({ inv, view, priv, me, onMove, charsById }) {

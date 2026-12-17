@@ -357,7 +357,7 @@
               d.status === "no_dream" ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, ({ calm_night: "那晚心里太平静，一夜无梦。", no_material: "那天没说上什么话，梦没有材料。" })[d.reason] || "一夜无梦。") : null,
               d.status === "generated" ? h(React.Fragment, null,
                 h("div", { "data-wk": "djtext", style: Object.assign({ fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: pageColor("dreamjournal", "ink", "#2c2822"), lineHeight: 1.8, whiteSpace: "pre-wrap" },
-                  openId === d.key ? null : { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, d.narrative),
+                  openId === d.key ? null : { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, (typeof transShow === "function" ? transShow(d.narrative) : d.narrative)),
                 // 展开＝她真的读了这场梦（她 2026-09-04：「看了他们的梦之后发给他们进上下文
                 // 记得这件事，但是不要做卡片就只是轻轻地让TA带着这段梦境的感受和我相处」）。
                 // ⚠️不弹卡片、不发消息、不写记忆——只在 x_dreamSeen 留一行，

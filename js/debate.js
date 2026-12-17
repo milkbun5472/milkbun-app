@@ -647,7 +647,7 @@
               // ⚠️放下来的时候不许锁行数：锁了就是「看不全」。收起来的时候只留一行。
               h("div", { style: Object.assign({ fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", lineHeight: 1.35, color: "#fff", background: p.color, borderRadius: 3, padding: "4px 6px 5px", width: "100%", textAlign: "center", wordBreak: "break-word", boxShadow: "0 2px 5px rgba(38,34,28,.28)" },
                 stageOpen ? null : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) },
-                p.stance || "—"));
+                p.stance ? (stageOpen && typeof transShow === "function" ? transShow(p.stance) : p.stance) : "—"));   // 外语立场挂译文（她 2026-12-16 截图：韩语牌子没翻译）；收起成一行时只摆原文
           }))),
       // 台沿上那个把手：牌子放下来 / 收上去
       h("button", { onClick: props.onToggle, className: "w-full active:opacity-60",

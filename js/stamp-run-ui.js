@@ -503,7 +503,7 @@
           h("div", { style: { fontSize: fz(12.5), color: SUB, lineHeight: 1.8, margin: "6px 0 14px" } }, win ? "走完了 " + run.log.length + " 站，信封还剩 " + run.hp + "。" + toName + " 拆开了你的信。" : "走到第 " + ((run.done && run.done.at) + 1) + " 站，信封被打空了。这封信没能送到 " + toName + " 手里。"),
           win && (run.rewards || []).length ? h("div", { "data-wk": "runreward", style: { margin: "0 0 12px", padding: "6px 10px", borderRadius: 5, background: "rgba(184,134,42,.1)", border: "1px solid rgba(184,134,42,.35)", fontSize: fz(11.5), lineHeight: 1.6, color: "#7a5a1a", textAlign: "center" } }, run.rewards.map((t, k) => h("div", { key: k }, t))) : null,
           win ? (run.letter ? h("div", { "data-wk": "runletter", style: { padding: "18px 18px 16px", borderRadius: 4, background: PAPER, border: "1px solid rgba(47,42,34,.15)", boxShadow: "0 4px 14px rgba(47,42,34,.15)", fontFamily: FD, fontSize: fz(13.5), lineHeight: 1.95, whiteSpace: "pre-wrap" } },
-                h("div", { style: { height: 5, margin: "-18px -18px 14px", background: AIR } }), run.letter)
+                h("div", { style: { height: 5, margin: "-18px -18px 14px", background: AIR } }), (typeof transShow === "function" ? transShow(run.letter) : run.letter))
               : h("button", { "data-wk": "runletterask", onClick: ask, disabled: busy, className: "w-full disabled:opacity-50", style: Object.assign(btn(RED, "#fff"), { padding: "12px 0", fontFamily: FD, fontSize: fz(14) }) }, busy ? toName + " 在写回信…" : "拆开 " + toName + " 的回信（花一次调用）")) : null,
           h("button", { onClick: () => { save(SAVE, null); setRun(null); setView({ at: "start" }); }, className: "w-full", style: Object.assign(btn("transparent", INK, INK), { marginTop: 16 }) }, "再寄一封"))]);
     }
