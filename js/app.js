@@ -4465,6 +4465,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       n[id][0].turnId = s.turnId || null;
       n[id][0].affinityBefore = s.affinityBefore;
       if (s.extra) n[id][0].extra = s.extra;
+      if (s.tplId) n[id][0].tplId = s.tplId;   // 盲盒那一轮抽到哪张：聊天里每轮那张卡照它画
       stateHistRef.current = n;
       saveJSON("x_stateHist", n);
       return n;
@@ -39899,6 +39900,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const activeOfflineRoom = activeOfflineScopeKey ? offlineRoomFor(activeOfflineScopeKey) : null;
   // 单聊那一屏抽成一块：整屏和半窗用的是同一个 ChatThread、同一套 props，不各写一份
   const mkThread = xtra => /*#__PURE__*/React.createElement(ChatThread, Object.assign({
+    // 心声卡每轮显示在聊天里（她 2026-12-16）：只在主聊天、开了这一格、而且心声卡真有 HTML 时给；
+    //   每一轮照那一轮存下的心声和栏画，往上翻看到的是当时那张
+    stateInline: activeChar && !(activeRoomId && activeRoomId !== "main") && settingsFor(activeChar.id).stateTplInline && typeof StateTplCard === "function" ? (turnId => {
+      const hist = (stateHistRef.current || {})[activeChar.id] || [], k = hist.findIndex(x => x && x.turnId === turnId);
+      if (k < 0) return null;
+      const e = hist[k], tpl = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(activeChar.id), e.tplId) : null;
+      if (!tpl || !String(tpl.html || "").trim()) return null;
+      return React.createElement(StateTplCard, { tpl, character: activeChar, state: e, mood: e.mood, affinity: affinities[activeChar.id], history: hist.slice(k),
+        meAvatar: (activeChar.myChatAvatar || ((profileFor(activeChar.id) || {}).avatarImage) || "") });
+    }) : null,
     lucky: activeChar && !(window.ChatRooms && activeRoomId && activeRoomId !== "main") ? luckyOf("c:" + activeChar.id) : null,
     key: activeChar.id + "::" + activeRoomId,
     dirNotes: chatDirNotes[activeRoomId && activeRoomId !== "main" && window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id] || [],
@@ -44107,6 +44118,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             stateTpl: typeof cleanStateTpl === "function" ? cleanStateTpl(s.stateTpl) : null,
             // 盲盒勾的那几张（她 2026-12-16「勾了三条怎么一直都是同一套」：这一格原来没往这里抄，保存时被扔掉了）
             stateTplBox: Array.isArray(s.stateTplBox) ? s.stateTplBox.filter(x => typeof x === "string").slice(0, 20) : [],
+            stateTplInline: !!s.stateTplInline,
             dongnianMsgOnly: s.dongnianMsgOnly === true,
             busyHold: s.busyHold === true,
             busyReroll: s.busyReroll === true,

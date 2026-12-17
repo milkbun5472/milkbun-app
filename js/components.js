@@ -12341,6 +12341,7 @@ function NarrBar({ kinds, kind, setKind, dirLong, setDirLong, dirNotes, onDelDir
       onDelDirNote ? h("button", { "data-wk": "block", onClick: () => onDelDirNote(n.id), "aria-label": "删掉这条", className: "active:opacity-60 shrink-0", style: { width: 28, height: 28, color: t.fog, background: "none", border: "none", fontSize: "calc(14px * var(--app-fs, 1))" } }, "×") : null)));
 }
 function ChatThread({
+  stateInline,   // (turnId) → 这一轮那张心声卡（聊天设置开了「每轮显示在聊天里」才有），画在他这一轮最后一条下面
   selfMode,      // 「给自己」（她 2026-12-11「做成跟角色聊天框一样的样子，不要另起一个」）：同一个聊天框，加号里只留发东西和画图
   onSelfDraw,    // (kind: "self"|"other", 画什么) → 画好落进这个对话
   lucky,   // 你俩的幸运字符，顶栏名字旁边挂着
@@ -13156,8 +13157,11 @@ function ChatThread({
       if (parts.length > 1) return [...(hasReasonRow(m) ? [{ m, i, part: -1, last: false }] : []),
         ...parts.map((p, k) => ({ m: { ...m, content: p }, i, part: k, last: k === parts.length - 1 }))];
     }
-    return hasReasonRow(m) ? [{ m, i, part: -1, last: false }, { m, i, part: 0, last: true }] : [{ m, i, part: 0, last: true }];
-  }).map(_row => soloStampWrap(_row, (({ m, i, part, last }) => {
+    const _rows = hasReasonRow(m) ? [{ m, i, part: -1, last: false }, { m, i, part: 0, last: true }] : [{ m, i, part: 0, last: true }];
+    // 他这一轮最后一条：后面跟一张这一轮的心声卡（她 2026-12-16「每轮显示在聊天里」）
+    if (stateInline && m && m.role === "assistant" && m.turnId && !m.recalled) { const nx = messages[i + 1]; if (!nx || nx.turnId !== m.turnId) _rows.push({ m, i, part: "card", last: false, card: true }); }
+    return _rows;
+  }).map(_row => _row.card ? (() => { const el = stateInline(_row.m.turnId); return el ? h("div", { key: "sc" + _row.i, "data-wk": "statetplinline", className: "py-1", style: { maxWidth: "92%", margin: "2px auto" } }, el) : null; })() : soloStampWrap(_row, (({ m, i, part, last }) => {
     // 居中那几行（系统行/撤回/沉默/拍一拍/旁白/通话小结）本来是【直接写在背景上】的字。
     // 素色背景上没事，一换壁纸就被图案打穿——她 2026-09-02 从记账卡起的疑，一路查下来
     // 这一类全中。跟顶栏同一个办法：设了壁纸就垫一层磨砂，没设壁纸时返回空对象、一个像素都不变。
@@ -19439,7 +19443,8 @@ function CenterCard({ children, onClose, maxWidth, wk, bare }) {
 // ── 心声卡自己写（群里 2026-10-18：「能把整个心声卡片替换掉……能自己写角色的心声怎么显示，然后美化呀交互什么的」）──
 //   { html: 她写的 HTML（留空＝原来那张卡）, fields: [{name, desc}] 自己加的栏，每轮让他多填这几格 }
 //   一个人一套存在他的聊天设置里（stateTpl）；x_stateTplGlobal 是全局那套，谁没单独写就用它。
-const STATE_TPL_MAX_FIELDS = 10, STATE_TPL_HTML_MAX = 60000, STATE_TPL_VAL_MAX = 1500, STATE_TPL_DESC_MAX = 400;
+// 栏数 10→30、每栏 1500→4000（她 2026-12-16 转群友那张小宠物机：十几个图标，每个点进去还要翻好几页）：简单的卡照旧几栏就够，上限放宽给做大卡的人
+const STATE_TPL_MAX_FIELDS = 30, STATE_TPL_HTML_MAX = 60000, STATE_TPL_VAL_MAX = 4000, STATE_TPL_DESC_MAX = 400;
 // 一张 HTML 就能装（她 2026-12-14「为啥不支持直接一张html就能弄完非要两张」）：
 //   HTML 里写一段 <!--栏 … --> ，每行「栏名 ｜ 这一格填什么」，就当成自己加的栏。写了这段，栏就以它为准。
 function stateTplHtmlFields(html) {
@@ -19662,7 +19667,7 @@ function StateTplBoxPick({ box, onBox }) {
       style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on(it.id) ? t.ink : t.line), background: on(it.id) ? t.ink : "transparent", color: on(it.id) ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, it.name))) : null);
 }
 // 设置页里那一块：写 HTML、加栏、存成全局
-function StateTplEditor({ value, onChange, group, fileBase, box, onBox }) {
+function StateTplEditor({ value, onChange, group, fileBase, box, onBox, inline, onInline }) {
   const t = useTheme();
   const v = value || { html: "", fields: [] };
   const fields = Array.isArray(v.fields) ? v.fields : [];
@@ -19699,6 +19704,11 @@ function StateTplEditor({ value, onChange, group, fileBase, box, onBox }) {
         onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; readTextFileGuarded(f, "这不像 HTML 文件，换一份 .html 或 .txt").then(txt => { if (txt != null) { takeHtml(txt); if (window.__toast) window.__toast("导进来了"); } }); } })),
     h(StateTplShelf, { cur: v, onApply: tpl => onChange({ html: tpl.html || "", fields: Array.isArray(tpl.fields) ? tpl.fields : [] }) }),
     !group && onBox ? h(StateTplBoxPick, { box: box || [], onBox }) : null,
+    !group && onInline ? h("div", { "data-wk": "statetplinlineset", className: "flex items-center", style: { gap: 10, marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
+      h("div", { style: { flex: 1, minWidth: 0 } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "每轮显示在聊天里"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 2 } }, "开着时，他每回一轮，这一轮的心声卡就跟在他最后一条消息下面，能直接点着看；往上翻是每一轮当时那张。不开就只在点头像时看。")),
+      typeof Toggle === "function" ? h(Toggle, { on: !!inline, onChange: v => onInline(!!v) }) : h("button", { onClick: () => onInline(!inline) }, inline ? "开" : "关")) : null,
     group ? null : h(React.Fragment, null,
     h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub, marginTop: 14 } }, "自己加的栏"),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "3px 0 8px" } },
@@ -26454,6 +26464,7 @@ function ChatSettings({
   const [autoReplySec, setAutoReplySec] = useState(Math.max(0, Number(settings.autoReplySec) || 0)); // 停手几秒自己回，0＝关
   const [stateTpl, setStateTpl] = useState(() => cleanStateTpl(settings.stateTpl) || { html: "", fields: [] });
   const [stateTplBox, setStateTplBox] = useState(() => Array.isArray(settings.stateTplBox) ? settings.stateTplBox : []);
+  const [stateTplInline, setStateTplInline] = useState(() => !!settings.stateTplInline);
   const [onlinePresetOn, setOnlinePresetOn] = useState(settings.onlinePresetOn === true);
   const [onlinePresetId, setOnlinePresetId] = useState(settings.onlinePresetId || "");
   const [busyHold, setBusyHold] = useState(settings.busyHold === true); // 忙的时候晚点回（默认关：不是每个人设都有「忙」）
@@ -26811,6 +26822,7 @@ function ChatSettings({
       noLoveLetter: !loveLetter,
       stateTpl: cleanStateTpl(stateTpl),
       stateTplBox: stateTplBox.slice(0, 20),
+      stateTplInline: !!stateTplInline,
       dongnianMsgOnly,
       busyHold: busyHold,
       busyReroll: busyReroll,
@@ -27222,7 +27234,7 @@ function ChatSettings({
     ),
   // 心声卡自己写（她 2026-10-18：放「TA 的聊天长相」里；2026-12-14 从 CSS 那节分出来单独一节，HTML、导入、我存的心声卡都在这儿）
   show("dress", { title: "心声卡 · 自己写 HTML", ...sec("look-state") },
-    h(StateTplEditor, { value: stateTpl, onChange: setStateTpl, box: stateTplBox, onBox: setStateTplBox, fileBase: (settings.remark || (character && character.name) || "TA") })), show("act", { title: "主动消息 · 朋友圈 / 主动找你", ...sec("act") },
+    h(StateTplEditor, { value: stateTpl, onChange: setStateTpl, box: stateTplBox, onBox: setStateTplBox, inline: stateTplInline, onInline: setStateTplInline, fileBase: (settings.remark || (character && character.name) || "TA") })), show("act", { title: "主动消息 · 朋友圈 / 主动找你", ...sec("act") },
   // 申请信（v74.507；她 2026-10-02：「移下去到主动消息那里」）：还没开空间时，TA自己想更进一步就能写一封；关掉就不会
   //   名字不叫「主动表白」了（她 2026-10-17：「现在空间不止是情侣」）
   h("div", { className: "flex items-center justify-between pt-5" },
