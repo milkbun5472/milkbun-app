@@ -36548,7 +36548,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const hit = lib.find(s => s.title && (s.title === want || s.title.includes(want) || want.includes(s.title))) || null;
       if (hit) playSong(hit.id);
       else if (musicReady) { // 歌单里没有→去网易云搜来放（她 2026-07-13 想要的"TA自己搜歌"，做靠谱）
-        try { const s = await neteaseSearchOne(want, { throwOnError: true }); if (s) playSong(resultToSong(neteaseTrackInfo(s))); else toast("网易云也没搜到《" + want + "》"); } catch (e) { toast("搜歌失败：" + (e.message || "")); }
+        try { const s = await neteaseSearchBest(want, { throwOnError: true }); if (s) playSong(resultToSong(neteaseTrackInfo(s))); else toast("网易云也没搜到《" + want + "》"); } catch (e) { toast("搜歌失败：" + (e.message || "")); }
       }
       else toast("没找到《" + want + "》这首歌");
     }
@@ -37007,6 +37007,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const d = await musicRequest("/search?keywords=" + encodeURIComponent(kw) + "&limit=1", { cacheBust });
       return (d && d.result && d.result.songs && d.result.songs[0]) || null;
     } catch (e) { if (throwOnError || musicProvider === "gd") throw e; return null; }
+  };
+  // 「歌名 歌手」只取第一条会搜歪（她 2026-12-17：要《简单爱》周杰伦，放出来是蛋堡《爱简单》）：
+  //   多拿几条，歌名对得上、歌手也在关键词里的排前面；一条都对不上才退回第一条。
+  const neteaseSearchBest = async (kw, opts) => {
+    try {
+      const d = await musicRequest("/search?keywords=" + encodeURIComponent(kw) + "&limit=10", { cacheBust: !(opts && opts.cacheBust === false) });
+      const list = (d && d.result && d.result.songs) || [];
+      if (!list.length) return null;
+      const K = String(kw).toLowerCase().replace(/\s+/g, " ").trim();
+      const head = K.split(" ")[0];
+      const score = x => { const nm = String(x.name || "").toLowerCase().trim(); const ars = (x.artists || x.ar || []).map(a => String((a && a.name) || "").toLowerCase()).filter(Boolean);
+        return (nm === head || nm === K ? 4 : K.includes(nm) && nm ? 2 : 0) + (ars.some(a => K.includes(a)) ? 3 : 0); };
+      let best = list[0], bs = score(list[0]);
+      list.forEach(x => { const v = score(x); if (v > bs) { best = x; bs = v; } });
+      return best;
+    } catch (e) { if ((opts && opts.throwOnError) || musicProvider === "gd") throw e; return null; }
   };
   // 按【最后真进去几首】重试，不是按【模型给了几个候选】——候选到入库中间还有两道漏斗
   const collectRealSongs = async ({ probeOnce, existingIds, mkId, target, cap, rounds }) => {
