@@ -14012,8 +14012,20 @@ const TXT_PAD_MAX = 256 * 1024;
 // 写进手机没成（她 2026-10-31：群友「正聊着天突然东西没了」）：原来只在后台记一行，界面照常——
 //   屏幕上看到的是内存里那份，iOS 一杀后台再打开，读到的是最后一次真存进去的旧版，中间那几个小时就没了。
 //   现在当场喊出来（app 那头 __saveFailed，20 秒内只喊一次），叫她先导出、腾地方。
+// 先自己再存一次再喊（她 2026-12-17「为啥经常弹这个，我换 api 保存也会」）：手机那一下没写进去，多半过一秒再写就成了——
+//   原来第一次没成就当场弹，她看到的是一句吓人的话、其实下一笔已经补上。现在头一次没成：记下原因、1.5 秒后拿最新那份重存一遍，
+//   十五秒内同一个键又没成才弹。满了（quota）照旧当场弹，那种再存一次也没用。弹的时候把手机报的原因一起记进错误日志，下次好查
+const _txtRetryAt = {};
 function txtWriteFailed(k, e) {
-  try { if (typeof window !== "undefined" && typeof window.__saveFailed === "function") window.__saveFailed(k, isQuotaError(e)); } catch (x) {}
+  const full = isQuotaError(e), why = String((e && (e.name || "") + (e.message ? ":" + e.message : "")) || e || "").slice(0, 120);
+  try { if (typeof window !== "undefined" && typeof window.errLog === "function") window.errLog("save", String(k).slice(0, 60) + " 没写进去", why); } catch (x) {}
+  const now = Date.now();
+  if (!full && !(_txtRetryAt[k] && now - _txtRetryAt[k] < 15000)) {
+    _txtRetryAt[k] = now;
+    setTimeout(() => { try { const v = _txtMirror().get(k); if (v != null) txtWrite(k, String(v)); } catch (x) {} }, 1500);
+    return;
+  }
+  try { if (typeof window !== "undefined" && typeof window.__saveFailed === "function") window.__saveFailed(k, full, why); } catch (x) {}
 }
 let _txtHasDataMarked = false;
 // 聊天一下子变短：先把变短之前那份留下来（她 2026-10-31：群友 Arlota 线上聊天中间一大段凭空没了，记忆还在，
