@@ -15859,6 +15859,13 @@ function CoupleLetters({ partner, letters, cfg, onGen, onAddMy, onReply, onRead,
       mine.length === 0 && !gen ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "还没有情书。让 TA 写一封，或点右上角 ＋ 自己写一封给 TA。") : null,
       h("div", null, sorted.map(timelineRow))));
 }
+// 大图下面那句说明：默认三行，点一下展开、在自己框里滑（长指令不再把图顶出屏幕）
+function AlbumZoomDesc({ text }) {
+  const [open, setOpen] = useState(false);
+  return h("div", { "data-wk": "albumzoomdesc", onClick: e => { e.stopPropagation(); setOpen(v => !v); },
+    style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.85)", marginTop: 14, textAlign: "center", maxWidth: 320, lineHeight: 1.6,
+      ...(open ? { maxHeight: "30vh", overflowY: "auto", textAlign: "left" } : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) } }, text);
+}
 // 情侣空间·合照墙：把和 TA 的聊天里生成的「我俩合照」(photoKind:"duo") 挂成一面墙，按月分组、点开放大。
 // 每月十二号有地方翻。图从 IndexedDB(x_selfies) 按 imgKey 读，读不出的静静跳过。
 // 一张图里画了好几格（照相馆四宫格、日记里的照片日记）：App 自己按格子切开，点哪格放大哪格（她 2026-10-12）。
@@ -15978,9 +15985,12 @@ function CoupleAlbum({ partner, photos, onBack, onDelete, onUpload, onArrange, o
               h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 } },
                 g.items.map((p, i) => h("button", { key: i, onClick: () => setZoom(p), className: "active:opacity-80", style: { aspectRatio: "1", borderRadius: 10, overflow: "hidden", border: "1px solid " + t.line, background: t.bg2, padding: 0 } },
                   h(AlbumPhoto, { photo: p }))))))),
-    zoom ? h("div", { onClick: () => setZoom(null), style: { position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.92)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 20 } },
-      h(AlbumPhoto, { photo: zoom, full: true }),
-      zoom.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.85)", marginTop: 14, textAlign: "center", maxWidth: 320, lineHeight: 1.6 } }, STX(zoom.desc)) : null,
+    // 说明很长时图被顶出屏幕（群友 2026-12-16「指令很长看不见图片」）：原来图、字、按钮整块居中、不能滑，字一长整块比屏幕高，
+    //   图就被挤出去了。现在这一层能滑（短的照旧居中），图最多六成屏高，字默认三行、点开在自己框里滑
+    zoom ? h("div", { "data-wk": "albumzoom", onClick: () => setZoom(null), style: { position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,.92)", overflowY: "auto", WebkitOverflowScrolling: "touch", display: "flex", flexDirection: "column", alignItems: "center", padding: "calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px)" } },
+      h("div", { style: { margin: "auto 0", display: "flex", flexDirection: "column", alignItems: "center", width: "100%" } },
+      h("div", { style: { maxHeight: "60vh", display: "flex", justifyContent: "center" } }, h(AlbumPhoto, { photo: zoom, full: true })),
+      zoom.desc ? h(AlbumZoomDesc, { text: STX(zoom.desc) }) : null,
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(255,255,255,.5)", marginTop: 8 } }, vDate(zoom.ts, partner && partner.id).toLocaleString("zh-CN")),
       // 存到手机（她 2026-10-17：「合照墙的能不能保存图片」）：主屏幕网页版长按存不了，给一颗明着的键，走公共那条 saveImgOriginal
       (zoom.imgKey || zoom.imgUrl) ? h("button", {
@@ -15996,7 +16006,7 @@ function CoupleAlbum({ partner, photos, onBack, onDelete, onUpload, onArrange, o
         onClick: e => { e.stopPropagation(); onDelete(zoom); setZoom(null); },
         className: "active:opacity-60",
         style: { marginTop: 12, padding: "7px 18px", borderRadius: 999, border: "1px solid rgba(255,255,255,.28)", background: "transparent", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "rgba(255,255,255,.72)" }
-      }, "删掉这张") : null) : null,
+      }, "删掉这张") : null)) : null,
     up ? h("div", { style: { position: "fixed", inset: 0, zIndex: 200, background: t.bg, display: "flex", flexDirection: "column" } },
       h(Head, { zh: "挂一张上墙", bg: "transparent", onBack: () => { URL.revokeObjectURL(up.url); setUp(null); } }),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-10" },
