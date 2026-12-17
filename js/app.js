@@ -5052,6 +5052,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         .then(() => { if (typeof syncMemVecsToCloud === "function") return syncMemVecsToCloud(memLibRef.current); })
         .catch(() => {});
       if (typeof hydrateLoreVecs === "function") hydrateLoreVecs().then(() => ensureLoreVecs(loreRef.current)).catch(() => {});
+      // 开屏那行「第几天」的起点：主屏没摆名片也要算一次，不然开屏永远是第 1 天（2026-12-17）
+      if (typeof homeFirstTs === "function") { try { homeFirstTs(); } catch (e) {} }
     }, 3500);
     return () => clearTimeout(t);
   }, []);

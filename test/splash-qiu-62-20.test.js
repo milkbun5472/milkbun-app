@@ -47,7 +47,12 @@ test("颜色按季节走，那行日子跟名片同一个数（v62.23）", () =>
   assert.ok(sp.indexOf("x_memLib") < 0, "开屏自己去翻档案了——那份在 IDB 里，这儿只会读到 null");
   assert.match(sp, /来这儿 · 第/, "那行日子没了");
   assert.ok(sp.indexOf("入秋 · 第") < 0, "还写着入秋第 N 天——冬天咋办");
-  // 写入方在名片那一处（stub-from-the-writer：钉住写的人，改了字段这条当场红）
+  // 写入方在 core.js 的 homeFirstTs 一处（stub-from-the-writer：钉住写的人，改了字段这条当场红）
+  const core = fs.readFileSync(path.join(__dirname, "..", "js/core.js"), "utf8");
+  assert.match(core, /function homeFirstTs\(\)[\s\S]*?localStorage\.setItem\("x_firstDayTs", String\(first\)\)/, "没人落起点了，开屏永远第 1 天");
+  // 主屏没摆名片也要算（2026-12-17 群里报「开屏显示第一天，里面数据还在」）：开机读完存档调一次，名片也调这一处
+  const app = fs.readFileSync(path.join(__dirname, "..", "js/app.js"), "utf8");
+  assert.match(app, /homeFirstTs\(\)/, "开机不算起点：主屏没摆名片的人开屏永远第 1 天");
   const comp = fs.readFileSync(path.join(__dirname, "..", "js/components.js"), "utf8");
-  assert.match(comp, /localStorage\.setItem\("x_firstDayTs", String\(first\)\)/, "名片不落起点了，开屏永远第 1 天");
+  assert.match(comp, /homeFirstTs\(\)/, "名片另算了一份起点");
 });
