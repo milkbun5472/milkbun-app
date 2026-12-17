@@ -65,5 +65,6 @@ if(!String(n['歌词译']||'').trim())$('lyz').style.display='none';
 if(!String(n['歌词']||'').trim())$('ly').style.display='none';
 $('pp').onclick=function(){if(!song)return;card.play(song+(singer?' '+singer:''));$('P').classList.add('on');
   $('ppi').innerHTML='<rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/>'};
+if(song)setTimeout(function(){$('pp').onclick()},150);
 if(!song){$('t').textContent='这一轮没挑歌';$('pp').style.opacity='.4'}
 })();</script>
