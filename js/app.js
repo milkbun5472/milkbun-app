@@ -31697,7 +31697,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   who 写着「没有人」就一律不露脸；写着「他」照旧看描述里露不露脸（他的背影、他的手也是「他」）
       const faceShot = !her && whoK !== "none" && !!char.refPhoto && /脸|眼|嘴|唇|眉|鼻|表情|自拍|笑着|看向镜头|对着镜头|盯着镜头/.test(scene);
       const pFinal0 = her ? her.prompt
-        : faceShot ? buildPhotoPrompt(char, scene, (statesRef.current || {})[char.id] || {}, { kind: "selfie", closet: closetTextFor(char.id) }) + (again ? "【这是重画的一张】同一件事，换个拍法、换个角度和光。" : "")
+        // 相册里是以前拍的（她 2026-12-16「查手机相册如果是自拍会用他现在穿的衣服而不是根据场景」）：此刻穿着不给，
+        //   让衣柜／场景来定那天穿什么；锁死的那身（photoOutfit）照旧最优先
+        : faceShot ? buildPhotoPrompt(char, scene, { ...((statesRef.current || {})[char.id] || {}), wearing: "", wearingUpdatedAt: 0 }, { kind: "selfie", closet: closetTextFor(char.id) })
+          + "【这张的衣服】这是他手机相册里" + (photo.date ? " " + String(photo.date).slice(0, 16) + " " : "以前") + "拍的照片，不是此刻：穿什么照这张照片里的场合、天气和那天在做的事来定（衣柜里有合适的就用那身），别套他现在身上穿的。"
+          + (again ? "【这是重画的一张】同一件事，换个拍法、换个角度和光。" : "")
         : p0;
       // 画风选「照参考图」的（人格档案馆里那一格）：空景、局部照原来一张参考图都不带，模型不知道「他一贯的画风」是什么，只好画成写实
       //   （群友 2026-11-28「相册里的图都是写实的」）。带上他的参考照只当画风样本，画面里不放参考图里的人
