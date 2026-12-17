@@ -715,8 +715,15 @@
   //   （采访、语录、来信、小报、头版都卡在 6000 以下）。这里兜一道底线：
   //   思考型模型的思考预算从 maxTokens 里扣，给紧了它想完就没配额写正文。
   //   见 施工规则/max-tokens-floor.md。
+  // 写到一半被掐断（她 2026-12-16 截图：花边停在「在公开频道第一时间发出了」）：线路半路断了或者到了输出上限，
+  //   补齐的 JSON 照样解析得出来，最后那一栏就断在半句。认出来就整份再写一遍，最多一次；还断就收下这份
   async function genJSON(active, sys, userContent) {
-    const raw = await callAI(active, sys, [{ role: "user", content: userContent }], { ...(typeof LONG_WRITE === "object" ? LONG_WRITE : {}) });
+    let raw = "";
+    for (let k = 0; k < 2; k++) {
+      let cut = false;
+      raw = await callAI(active, sys, [{ role: "user", content: userContent }], { ...(typeof LONG_WRITE === "object" ? LONG_WRITE : {}), onFinish: r => { cut = r === "cut" || r === "length"; } });
+      if (!cut) break;
+    }
     return extractJSON(raw);
   }
 
@@ -1710,7 +1717,7 @@
               splitAct(qa.a).map(function (seg, k) {
                 return seg.act
                   ? h("span", { key: k, style: { fontFamily: "'STKaiti','KaiTi',serif", fontStyle: "italic", color: L.muted } }, (typeof transShow === "function" ? transShow(seg.text) : seg.text))
-                  : h("span", { key: k }, seg.text);
+                  : h("span", { key: k }, (typeof transShow === "function" ? transShow(seg.text) : seg.text));   // 回答本身也挂译文（她 2026-12-16：韩语回答没有译键）
               }),
               // 老存档里那些接在句尾的 action 照旧显示得出来（新的一律夹在 a 里）
               qa.action ? h("span", { style: { fontFamily: "'STKaiti','KaiTi',serif", fontStyle: "italic", color: L.muted } }, "（" + qa.action + "）") : null,

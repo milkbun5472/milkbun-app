@@ -6858,15 +6858,23 @@ function buildMinimalPhotoPrompt(char, opts) {
   // （她 2026-08-22 截图）。要拿掉的只是【有风险的场景】，绝不是【这个人是谁】。
   const look = String((char && char.appearance) || "").replace(/\s+/g, " ").trim().slice(0, 120);
   const wear = String((char && char.photoOutfit) || "").replace(/\s+/g, " ").trim().slice(0, 60);
-  return "【最高优先级·就是这个人】画面里的" + (duo ? "两个人必须严格就是参考图里的这两位" : "人必须严格就是参考图里的那一位")
+  // 几个人、各是男是女（她 2026-12-16 周刊封面）：原来不管几个人都写「两个人」，性别也不提
+  const _cast = opts && Array.isArray(opts.cast) ? opts.cast.filter(x => x && x.name) : [];
+  const _nWord = _cast.length >= 3 ? _cast.length + " 个人" : "两个人";
+  const _sexLine = _cast.length ? (() => { const g = x => { const v = String(x.gender || (x.id && typeof window !== "undefined" && typeof window.__charGenderOf === "function" ? window.__charGenderOf(x.id) : "") || "").trim().toLowerCase();
+      return /^(女|她|女性|女生|f|female|woman)$/.test(v) ? "女性" : /^(男|他|男性|男生|m|male|man)$/.test(v) ? "男性" : ""; };
+    const rows = _cast.map(x => g(x) ? "「" + x.name + "」是" + g(x) : "").filter(Boolean);
+    return rows.length ? "【性别·不得改】" + rows.join("，") + "。\n" : ""; })() : "";
+  return "【最高优先级·就是这个人】画面里的" + (duo ? _nWord + "必须严格就是参考图里的这几位" : "人必须严格就是参考图里的那一位")
     + "：五官、脸型、发色瞳色、年龄感、性别、肤色完全照搬参考图，不许另造陌生人。\n"
+    + _sexLine
     + (look ? "【" + name + "的外貌·务必贴合】" + look + "\n" : "")
     + (wear ? "【穿着】" + wear + "\n" : (look ? "【穿着】按上述外貌里写的来；外貌没写明服装时，按这个人所处的时代与身份自然推导，别串到别的时代去。\n" : ""))
     + "照搬的只有【长相】：机位、视线方向和姿势按这张照片自己的情境另定，别沿用参考图的角度。\n"
     + (typeof photoShotPick === "function" && !duo ? "【这一张的机位】" + photoShotPick(kind) + "。\n" : "")
     + (opts && opts.paint ? "整张画成「" + String(opts.paint).slice(0, 40) + "」的画风，不是照片。" : anime ? "精致的二次元动画插画风格。" : "真实照片风格。")
     + (duo
-      ? "一张两人的自然合照：两人都清楚可辨，背景简单干净，画面平静、可公开展示。"
+      ? "一张" + _nWord + "的自然合照：每个人都清楚可辨，背景简单干净，画面平静、可公开展示。"
       : kind === "other"
         ? "一张由别人拍摄的自然生活照，不是自拍：人物清楚可辨，背景简单干净，画面平静、可公开展示。" + POV_HANDS_LINE + POV_FAR_LINE
         // v72.38：这一处跟 buildPhotoPrompt 里那句犯的是同一个病（同一层写在两处），
@@ -7293,6 +7301,12 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
       "。必须严格按各自的参考图还原各自的五官、脸型、" + (cast.some(cosWear) ? "肤色与年龄感（出 cos 的人只有发型、发色、瞳色照 cos 的角色，脸照参考图）" : "发色发型、瞳色、肤色与年龄感") + "；每张脸只许对应自己那张参考图，" +
       "绝不许互换、混合或平均化，也不许按下文的身份、种族或职业描述另造一张脸。"
       + (noRefIdx.length ? noRefIdx.map(i => names[i]).join("、") + "没有参考图，照下面写的外貌画，别借用任何一张参考图的脸。" : ""));
+    // 每个人是男是女写死（她 2026-12-16 周刊封面：三个女生画成了一男两女）：多人照里只给了脸和衣服，性别全靠模型看参考照猜。
+    //   档案里填了性别的照填；名单上没带就按 id 回去认（window.__charGenderOf，app.js 挂的）
+    const _sexOf = x => { const g = String(x.gender || (x.id && typeof window !== "undefined" && typeof window.__charGenderOf === "function" ? window.__charGenderOf(x.id) : "") || "").trim().toLowerCase();
+      return /^(女|她|女性|女生|f|female|woman)$/.test(g) ? "女性" : /^(男|他|男性|男生|m|male|man)$/.test(g) ? "男性" : ""; };
+    const _sexes = cast.map(_sexOf);
+    if (_sexes.some(Boolean)) parts.push("【每个人的性别·不得改】" + cast.map((x, i) => _sexes[i] ? names[i] + "是" + _sexes[i] : "").filter(Boolean).join("，") + "。照这个画：女性就画成女性、男性就画成男性，不许因为站位、衣着或气质把谁画成另一种性别。");
     cast.forEach((x, i) => {
       const ap = String(x.appearance || "").trim();
       // cos 那一张：出 cos 的人（衣服写着 cos）发型发色瞳色照角色；跟着逛的她照常
@@ -7304,7 +7318,9 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
       const of = String(x.outfit || x.photoOutfit || "").trim();
       // 名单里那个「我」（id 为 __me）也要能吃到自己的衣柜，别只有角色有
       const cl = of ? "" : String(x.closet || (x.id === "__me" ? meCloset : "")).trim();
-      parts.push(of
+      parts.push(!of && x.styled
+        ? names[i] + "的穿着：这是杂志拍摄，身上是造型师给 TA 配的这一期大片造型（照上面场景里说的）——照 TA 的世界、年代和风格，比平时讲究、更上镜；别照搬参考照里的衣服，也别穿 TA 平常那几件。"
+        : of
         ? "【" + names[i] + " 的固定服装锁】" + names[i] + "每张图都必须完整穿着：" + of + "。不得换装、不得照搬参考照里的衣服、不得按场景另搭一套。" + OUTFIT_LOCK_GESTURE
         : cl
         ? names[i] + "的穿着：**别照搬参考照里的那身衣服**，从 TA 衣柜里【真有的】这几身里挑一套合场景的：\n" + cl + "\n挑一套穿全，别拼、别另编。"
@@ -7424,7 +7440,9 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   else if (opts.editorial) {
     const _ed = "【这一张是专业摄影师拍的" + (opts.editorial === "movie" ? "电影海报剧照" : "时尚杂志封面大片") + "，绝对不是自拍】第三人称，摄影师站在几米外用相机拍；画面里的人手里都没有手机或相机，画面边缘没有伸向镜头的手臂，不要广角怼脸。"
       + (opts.editorial === "movie" ? "电影感布光、有景深和氛围，像正式定妆海报，站位要有戏。" : "棚拍或精心挑过的外景，讲究的打光，摆时尚大片的姿势，表情有态度，像真的杂志人物。")
-      + (opts.editorialSpace || "画面上方和一侧要留出排字的空间，人物别顶满画面。");
+      + (opts.editorialSpace || "画面上方和一侧要留出排字的空间，人物别顶满画面。")
+      // 人设里写的日常穿着不算这一张的衣服（她 2026-12-16：周刊专访、封面还是穿平常那身）：上面人设那段把「衣着」也列成 canon，会压过造型师那句
+      + (opts.editorial === "magazine" ? "【这一张的衣服】人设里写的平时穿着、常穿的那几件，这一张不照——这是杂志拍摄，穿造型师给配的那一身（照场景里说的）；只有标了「固定服装锁」的人照锁的那身。" : "");
     const _si = parts.findIndex(x => typeof x === "string" && x.indexOf("场景/正在做什么：") === 0);
     if (_si >= 0) parts.splice(_si + 1, 0, _ed); else parts.push(_ed);
   }
@@ -10186,6 +10204,9 @@ function translatableLang(text) {
   // 假名和谚文是【决定性】的：中文里不会出现，见到一个就是日文/韩文，哪怕句中还有汉字。
   // v56.54 从 ≥2 放到 ≥1：「明日は雨か」只有两个假名还行，可「今夜も残業」这种
   // 汉字为主的句子会被漏掉——而那正是她最需要翻的一类。
+  // 一大段中文里夹了几个假名／谚文（她 2026-12-16 周刊截图：中文问题里写了「Sanok」「팬싸」、引了一句韩语，整段被当成韩文送去翻，回来一串胡话）：
+  //   汉字够多、外文只占一小撮，就是中文——她读得懂，不挂译键。真的日文假名占比远高于这个，真的韩文谚文比汉字多
+  if (han >= 15 && kana + hangul > 0 && kana < han * 0.15 && hangul < han * 0.35) return "";
   if (kana >= 1) return "日文";
   if (hangul >= 1) return "韩文";
   if (cyr >= 2) return "俄文";

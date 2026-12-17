@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.432";
+const APP_VERSION = "v91.437";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -2698,6 +2698,8 @@ function App() {
     // ⚠️认人只许有这一处：十几处 Notify.push 本来就各自带着 charId，与其每处再补一句
     //   「顺手把头像也带上」（改一处漏十处），不如让通知自己拿 charId 来问。
     //   群里说话的是成员、通知不带 charId，那一路直接递 iconRef。
+    // 多人照里认性别（她 2026-12-16 周刊封面三个女生画成了男的）：engine 那头按 id 回来问
+    window.__charGenderOf = id => { const c = id && (charactersRef.current || []).find(x => x && x.id === id); return (c && c.gender) || ""; };
     window.__notifAvatarRef = charId => {
       const c = charId && (charactersRef.current || []).find(x => x && x.id === charId);
       return (c && c.avatarImage) || "";
@@ -31697,7 +31699,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   who 写着「没有人」就一律不露脸；写着「他」照旧看描述里露不露脸（他的背影、他的手也是「他」）
       const faceShot = !her && whoK !== "none" && !!char.refPhoto && /脸|眼|嘴|唇|眉|鼻|表情|自拍|笑着|看向镜头|对着镜头|盯着镜头/.test(scene);
       const pFinal0 = her ? her.prompt
-        : faceShot ? buildPhotoPrompt(char, scene, (statesRef.current || {})[char.id] || {}, { kind: "selfie", closet: closetTextFor(char.id) }) + (again ? "【这是重画的一张】同一件事，换个拍法、换个角度和光。" : "")
+        // 相册里是以前拍的（她 2026-12-16「查手机相册如果是自拍会用他现在穿的衣服而不是根据场景」）：此刻穿着不给，
+        //   让衣柜／场景来定那天穿什么；锁死的那身（photoOutfit）照旧最优先
+        : faceShot ? buildPhotoPrompt(char, scene, { ...((statesRef.current || {})[char.id] || {}), wearing: "", wearingUpdatedAt: 0 }, { kind: "selfie", closet: closetTextFor(char.id) })
+          + "【这张的衣服】这是他手机相册里" + (photo.date ? " " + String(photo.date).slice(0, 16) + " " : "以前") + "拍的照片，不是此刻：穿什么照这张照片里的场合、天气和那天在做的事来定（衣柜里有合适的就用那身），别套他现在身上穿的。"
+          + (again ? "【这是重画的一张】同一件事，换个拍法、换个角度和光。" : "")
         : p0;
       // 画风选「照参考图」的（人格档案馆里那一格）：空景、局部照原来一张参考图都不带，模型不知道「他一贯的画风」是什么，只好画成写实
       //   （群友 2026-11-28「相册里的图都是写实的」）。带上他的参考照只当画风样本，画面里不放参考图里的人
@@ -35154,8 +35160,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const lead = people[0];
     // 每个人带上自己的衣服（她 2026-10-14：「封面中间是个王爷，但穿的现代装」——原来名单里只有脸，衣柜只给了第一个人，
     //   别人就跟着「时尚杂志大片」穿成现代装）：固定服装锁 → 衣柜 → 他此刻身上那身
-    const cast = people.length > 1 ? people.map(c => { const w = String(((statesRef.current[c.id] || {}).wearing) || "").trim();
-      return { id: c.id, name: c.name, appearance: c.appearance, refPhoto: c.refPhoto, outfit: c.photoOutfit || "", closet: closetTextFor(c.id, 240) || (w ? "他平时这几天穿的：" + w : "") }; }) : null;
+    // 杂志拍摄穿造型师配的（她 2026-12-16「衣服咋给的，周刊不是应该让杂志选吗」）：原来名单里每人塞了衣柜，逐人那一条「从衣柜挑一套」
+    //   比场景里「造型师配的」那句具体，模型就照衣柜穿了。现在不给衣柜，标 styled；锁死的出图服装（photoOutfit）照旧最优先
+    const cast = people.length > 1 ? people.map(c => ({ id: c.id, name: c.name, gender: c.gender || "", appearance: c.appearance, refPhoto: c.refPhoto, outfit: c.photoOutfit || "", closet: "", styled: true })) : null;
     const names = people.map(c => c.remark || c.name);
     let cp = null, plan = null;
     if (kind === "cover" && window.PosterLayout) {
