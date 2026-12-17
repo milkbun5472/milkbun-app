@@ -7709,9 +7709,7 @@ function Home({
   useEffect(function () {
     if (document.getElementById("wk-jiggle-style")) return;
     var st = document.createElement("style"); st.id = "wk-jiggle-style";
-    st.textContent = "@keyframes wk-jiggle{0%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}100%{transform:rotate(-1.5deg)}}"
-      // 捏捏手感松手那一下：压扁的回弹，晃两下停住
-      + "@keyframes wk-squish{0%{transform:scale(1.06,.9)}30%{transform:scale(.94,1.07)}55%{transform:scale(1.03,.97)}78%{transform:scale(.99,1.01)}100%{transform:scale(1,1)}}";
+    st.textContent = "@keyframes wk-jiggle{0%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}100%{transform:rotate(-1.5deg)}}";
     document.head.appendChild(st);
   }, []);
   const flipRef = useRef(0); // 跨页拖拽翻页节流时间戳
@@ -8079,16 +8077,6 @@ function Home({
     return it.kind === "widget" ? h(ThemeContext.Provider, { value: homeWidgetGroundTheme(t, lookOf(key).ground) }, inner) : inner;
   }
   function lookOf(key) { var v = widgetLooks[key]; return v && typeof v === "object" ? v : {}; }
-  // 捏捏手感（她 2026-12-16「有一个组件想要这种，其他的不想」）：哪几个开了存 x_homeSquish { 组件／装饰的 key: true }，组件和装饰都管
-  var _sq = useState(function () { var v = typeof loadJSON === "function" ? loadJSON("x_homeSquish", {}) : {}; return v && typeof v === "object" ? v : {}; }), squishOn = _sq[0], setSquishOn = _sq[1];
-  function toggleSquish(key) { setSquishOn(function (p) { var n = Object.assign({}, p); if (n[key]) delete n[key]; else n[key] = true; if (typeof saveJSON === "function") saveJSON("x_homeSquish", n); return n; }); }
-  // 按下压扁、松手果冻回弹：直接改这一块的样式，不走重渲染（手指一按一放很快）
-  function squishProps(key) {
-    if (!squishOn[key] || editMode) return null;
-    var press = function (e) { var el = e.currentTarget; el.style.animation = "none"; el.style.transformOrigin = "50% 100%"; el.style.transition = "transform .12s cubic-bezier(.3,.7,.4,1)"; el.style.transform = "scale(1.06,.9)"; };
-    var release = function (e) { var el = e.currentTarget; if (!el.style.transform) return; el.style.transition = "none"; el.style.transform = ""; void el.offsetWidth; el.style.animation = "wk-squish .55s cubic-bezier(.2,.9,.3,1.3)"; };
-    return { "data-squish": "1", onPointerDown: press, onPointerUp: release, onPointerCancel: release, onPointerLeave: release };
-  }
   function setWidgetLook(key, patch) {
     setWidgetLooks(function (prev) {
       var n = Object.assign({}, prev), cur = Object.assign({}, n[key] || {}, patch || {});
@@ -8991,14 +8979,14 @@ function Home({
         borderRadius: 17,
         transition: "transform .15s ease"
       }
-    }, h("div", Object.assign({}, squishProps(key), { style: Object.assign({ pointerEvents: editMode ? "none" : "auto", width: "100%", height: "100%", minWidth: 0, minHeight: 0,
+    }, h("div", { style: Object.assign({ pointerEvents: editMode ? "none" : "auto", width: "100%", height: "100%", minWidth: 0, minHeight: 0,
         overflow: (it.kind === "decor" || tiltDeg) ? "visible" : ((homeSize === "auto" || asIcon) ? "visible" : "hidden") },
         // ⚠️只有【自己决定高度】的那几个才套 flex 对齐层。
         //   v63.53 我给所有格子都套上了，结果把名片弄坏了（她 2026-09-05 截图）：
         //   竖排 flex 里的孩子 flex-shrink 默认是 1，名片本来是「比一行高、靠 overflow:visible
         //   露出来」的那一种，一进 flex 就被【压扁】——93px 的内容压成 66px，底下两行直接没了。
         //   它是块级孩子的时候只会溢出，不会被压。
-        HOME_SHRINK[key] ? { display: "flex", flexDirection: "column", justifyContent: HOME_ALIGN_CSS[homeAlignOf(key, widgetAligns)] } : null) }), inner));
+        HOME_SHRINK[key] ? { display: "flex", flexDirection: "column", justifyContent: HOME_ALIGN_CSS[homeAlignOf(key, widgetAligns)] } : null) }, inner));
   }
   return /*#__PURE__*/React.createElement("div", {
     className: "flex flex-col relative",
@@ -9333,12 +9321,6 @@ function Home({
               onSurface: A.setSurface, onBorderMode: A.setBorderMode, onAccent: A.setAccent,
               onAlign: A.setAlign, onBadge: A.setBadge, onMark: A.setMark, onTilt: A.setTilt, onLayer: A.setLayer
             }))),
-        // 捏捏手感：这一件按下去软软地压扁、松手弹回来；只管开了的这一件
-        !A.isNew ? h("div", { "data-wk": "homesquishset", style: { display: "flex", alignItems: "center", gap: 10, margin: "4px 0 12px", padding: "11px 14px", borderRadius: 14, border: "1px solid " + t.line, background: t.bg2 } },
-          h("div", { style: { flex: 1, minWidth: 0 } },
-            h("div", { style: { fontFamily: F_BODY, fontSize: 13.5, color: t.ink } }, "捏捏手感"),
-            h("div", { style: { fontFamily: F_BODY, fontSize: 11, color: t.fog, marginTop: 2, lineHeight: 1.5 } }, "按下去软软地压扁，松手果冻似的弹回来。只管这一件，别的照旧。")),
-          typeof Toggle === "function" ? h(Toggle, { on: !!squishOn[styleKey], onChange: function () { toggleSquish(styleKey); } }) : h("button", { onClick: function () { toggleSquish(styleKey); } }, squishOn[styleKey] ? "开" : "关")) : null,
         // ⚠️她 2026-09-05：「设置的时候没有选大小」——新建那一页原来压根没有这一段，
         //   只有已经放上去之后长按才挑得到。两处本来就该是同一页。
         section("size", A.isWidget ? "2" : "4", "多大", sizeName,
