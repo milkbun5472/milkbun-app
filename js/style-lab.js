@@ -216,7 +216,10 @@
             //   别处那种预设是「一份里好多块、每块一个开关」。导入时每块拆成一个模块放在同一格里；
             //   选中这份时把那一格按原顺序整列摆出来，开就是勾进槽里、关就是取出来，开的关的都在眼前。
             (function () {
-              const tag = /^sp_pl_/.test(cur.id || "") ? cur.id.slice(6) : "";
+              // 认这份是哪一次导入的：原来只看 id（sp_pl_<tag>），做了副本换了 id 就认不出，整列开关没了，只剩勾着的那几块
+              //   （她 2026-12-17）。现在先看记着的 srcCat，再看 id，最后从勾着的块（um_pl_<tag>_n）倒推——已经做出来的副本也接得回来
+              const fromMods = ((cur.mods || []).map(x => /^um_pl_([^_]+)_\d+$/.exec(String(x))).find(Boolean) || [])[1] || "";
+              const tag = cur.srcCat ? String(cur.srcCat).replace(/^pl_/, "") : /^sp_pl_/.test(cur.id || "") ? cur.id.slice(6) : fromMods;
               const cat = tag ? SP.allCats().find(c => c.id === "pl_" + tag) : null;
               if (!cat || !cat.mods.length) return null;
               const order = cat.mods.map(m => m.id);
