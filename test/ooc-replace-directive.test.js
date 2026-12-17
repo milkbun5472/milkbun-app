@@ -15,7 +15,7 @@ r = sb.oocResult({ reply: "好", directive: "x", replaces: [9] }, ex);
 assert.strictEqual(r.replaced.length, 0, "越界序号忽略");
 assert.strictEqual((eng.match(/" \+ OOC_REPLACE_RULE \+ "/g) || []).length, 2, "单聊和群 OOC 都讲了怎么换");
 assert.strictEqual((eng.match(/\\"replaces\\":\[/g) || []).length, 2);
-assert.strictEqual((app.match(/addDirective\((charId|groupId|chatKey), res\.directive, res\.replaced\)/g) || []).length, 4, "四处 OOC 都会删旧条");
+assert.strictEqual((app.match(/addDirective\((charId|groupId|chatKey), res\.directive, res\.replaced, res\.where\)/g) || []).length, 4, "四处 OOC 都会删旧条");
 assert.strictEqual((app.match(/res\.reply \+ oocReplacedNote\(res\)/g) || []).length, 4, "四处都告诉她换掉了哪条");
 assert.ok(/const list = \(p\[id\] \|\| \[\]\)\.filter\(d => !drop\.has/.test(app));
 console.log("ooc-replace-directive ok");

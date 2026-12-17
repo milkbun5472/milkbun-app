@@ -4710,7 +4710,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 用户经 OOC 立下的长期行为准则
   const oocReplacedNote = res => (!res || res.refused || !(res.replaced || []).length) ? "" : "\n\n〔" + (res.directive ? "换掉了旧的：" : "已取消：") + res.replaced.join("；") + "〕";
   // replaced：OOC 点名要换掉/取消的旧准则原文（engine.js oocResult）——先删它们，再补新的
-  const addDirective = (id, text, replaced) => {
+  const addDirective = (id, text, replaced, where) => {   // where：这条管哪里（online／offline／both，见 engine directiveWhere）
     const t = (text || "").trim();
     const drop = new Set((replaced || []).map(x => String(x).trim()).filter(Boolean));
     if (!t && !drop.size) return;
@@ -4718,7 +4718,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const list = (p[id] || []).filter(d => !drop.has(String(d.text || "").trim()));
       if (!t) { const n = { ...p, [id]: list }; saveJSON("x_directives", n); return n; }
       if (list.some(d => d.text === t)) { if (list.length === (p[id] || []).length) return p; const n = { ...p, [id]: list }; saveJSON("x_directives", n); return n; } // 完全相同不重复
-      const n = { ...p, [id]: [...list, { id: "dir_" + Date.now(), text: t, ts: Date.now() }] };
+      const n = { ...p, [id]: [...list, { id: "dir_" + Date.now(), text: t, ts: Date.now(), ...(["online", "offline", "both"].includes(where) ? { where } : {}) }] };
       saveJSON("x_directives", n);
       return n;
     });
@@ -10443,7 +10443,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   （施工规则/four-surfaces-same-context：一层规则在八处都要接上，漏的那处要写明理由）。
       const oocRoom = offlineRoomFor(scopeKey);
       const res = await oocAsk(offlineApiFor(charId), { ...roomContextFor(char, scopeKey, oocRoom, {}), oocMsgs: sess.msgs || [] }, q);
-      if (!sideRoom && !res.refused && (res.directive || (res.replaced || []).length)) addDirective(charId, res.directive, res.replaced);
+      if (!sideRoom && !res.refused && (res.directive || (res.replaced || []).length)) addDirective(charId, res.directive, res.replaced, res.where);
       const _soonNote = !res.refused ? oocSoonNote(sideRoom ? scopeKey : charId, res.soon) : "";
       pushOffMsg(scopeKey, { id: "o_" + Date.now(), role: "char", kind: "ooc", content: res.reply + oocReplacedNote(res) + _soonNote + (!sideRoom && res.directive && !res.refused ? "\n\n〔已记为长期准则：" + res.directive + "〕" : sideRoom && res.directive && !res.refused ? "\n\n〔只在本房采用，不写进主房长期准则〕" : "") + (res.refused ? "\n\n〔这条我没照做——会破坏 " + char.name + " 的人设〕" : ""), ts: Date.now() });
     } catch (e) {
@@ -11471,7 +11471,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // 一条正戏根本不会注入的全局词条就能让群 OOC 永远被 Gemini 拦（正戏通/单聊OOC通/群OOC拦 的诡异组合）
       const oocLore = loreText(loreRef.current, { charIds: members.map(c => c.id), groupId: groupId, scope: "chat", text: histText });
       const res = await oocAskGroup(groupOfflineApiFor(groupId), { members, profile, rels, chars: characters, worldbook: oocLore, historyText: histText, directives: directives[groupId] || [], oocMsgs: sess.msgs || [] }, text.trim());
-      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced);
+      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced, res.where);
       pushGOffMsg(groupId, { id: "ooca_" + Date.now(), role: "assistant", kind: "ooc", content: res.reply + oocReplacedNote(res) + (res.directive && !res.refused ? "\n\n〔已记为群规矩：" + res.directive + "〕" : "") + (res.refused ? "\n\n〔这条我没照做——会破坏群里某位的人设〕" : ""), ts: Date.now() });
     } catch (e) {
       toast("OOC 失败：" + (e.message || "重试"));
@@ -16861,7 +16861,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       oocCtx.canFile = true;
       const res = await oocAsk(apiFor(charId), oocCtx, text.trim());
       // 合理的调整要求 → 存成长期准则（refused 时不存）
-      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(chatKey, res.directive, res.replaced);
+      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(chatKey, res.directive, res.replaced, res.where);
       const _soonNote = !res.refused ? oocSoonNote(chatKey, res.soon) : "";
       pChat(chatKey, p => [...p, {
         role: "assistant",
@@ -17879,7 +17879,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 世界书：按在场成员 + 近期群聊做检索式注入（全局词条 + 绑定到在场任一成员的词条，关键词命中才进）
       const gWorld = loreText(loreRef.current, { charIds: members.map(m => m.id), groupId: groupId, scope: "chat", text: hist });
       // 群规矩（用户 OOC 立的长期准则，复用 directives[groupId]）→ 注入，让群成员记得并遵守（item 4）
-      const gDirs = (directives[groupId] || []).map(d => {
+      const gDirs = (directives[groupId] || []).filter(d => typeof directiveWhere !== "function" || directiveWhere(d) !== "offline").map(d => {   // 只管见面的那几条不进线上群
         if (typeof d === "string") return d.trim();
         const txt = String((d && d.text) || "").trim();
         if (!txt) return "";
@@ -19052,7 +19052,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 世界书走和正戏同一个筛选引擎（v48.20，理由同群线下 OOC 处注释）
       const oocLore = loreText(loreRef.current, { charIds: members.map(c => c.id), groupId: groupId, scope: "chat", text: histText });
       const res = await oocAskGroup(groupApiFor(groupId), { members, profile, rels, chars: characters, worldbook: oocLore, historyText: histText, directives: directives[groupId] || [], oocMsgs: groupChatsRef.current[groupId] || [] }, text.trim());
-      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced); // 群准则复用 directives[groupId]，注入 replyGroup
+      if (!res.refused && (res.directive || (res.replaced || []).length)) addDirective(groupId, res.directive, res.replaced, res.where); // 群准则复用 directives[groupId]，注入 replyGroup
       pGChat(groupId, p => [...p, { role: "assistant", kind: "ooc", content: res.reply + oocReplacedNote(res) + (res.directive && !res.refused ? "\n\n〔已记为群规矩：" + res.directive + "〕" : "") + (res.refused ? "\n\n〔这条我没照做——会破坏群里某位的人设〕" : ""), ts: Date.now() }]);
     } catch (e) {
       toast("OOC 失败：" + (e.message || "重试"));

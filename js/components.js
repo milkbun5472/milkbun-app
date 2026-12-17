@@ -24311,7 +24311,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
           key: d.id,
           style: { display: "flex", alignItems: "flex-start", gap: 8, padding: "9px 11px", background: t.bg, border: "1px solid " + t.line, borderRadius: 10 }
         }, h("div", { style: { flex: 1 } },
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.55, color: t.ink } }, (typeof transShow === "function" ? transShow(d.text) : d.text)),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.55, color: t.ink } }, h("span", { "data-wk": "dirwhere", style: { display: "inline-block", marginRight: 6, padding: "0 6px", borderRadius: 999, border: "1px solid " + t.line, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, verticalAlign: "1px" } }, ({ online: "只管线上打字", offline: "只管见面", both: "线上线下都管" })[typeof directiveWhere === "function" ? directiveWhere(d) : "both"]), (typeof transShow === "function" ? transShow(d.text) : d.text)),
           onSetDirectiveTurns && h("button", {
             onClick: () => onSetDirectiveTurns(d.id, temp ? null : 10), className: "active:opacity-60",
             style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: temp ? t.accent : t.fog, padding: "1px 0" }
@@ -25501,7 +25501,7 @@ function ContactDetail({
     key: d.id,
     "data-wk": "cdrule",
     style: { display: "flex", alignItems: "flex-start", gap: 8, padding: "9px 11px", background: t.bg, border: "1px solid " + t.line, borderRadius: 10 }
-  }, h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.55, color: t.ink } }, (typeof transShow === "function" ? transShow(d.text) : d.text)), onRemoveDirective && h("button", {
+  }, h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.55, color: t.ink } }, h("span", { "data-wk": "dirwhere", style: { display: "inline-block", marginRight: 6, padding: "0 6px", borderRadius: 999, border: "1px solid " + t.line, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, verticalAlign: "1px" } }, ({ online: "只管线上打字", offline: "只管见面", both: "线上线下都管" })[typeof directiveWhere === "function" ? directiveWhere(d) : "both"]), (typeof transShow === "function" ? transShow(d.text) : d.text)), onRemoveDirective && h("button", {
     onClick: () => onRemoveDirective(d.id),
     style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, padding: "0 2px" }
   }, "删除")))), h("div", { style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5 } }, "这些会作为高优先要求注入 " + character.name + " 的每轮对话；在聊天里用 OOC 说「以后…」即可新增。")), /*#__PURE__*/React.createElement("div", {
