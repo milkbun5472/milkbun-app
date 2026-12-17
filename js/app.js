@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.424";
+const APP_VERSION = "v91.426";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -43825,6 +43825,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 通话里点头像打开的（她 2026-10-25「不然还得小屏退出看好烦」）：通话是盖满屏的 z-70 那层，卡片得抬到它上面
     const _card = stateCardOpen && scc && /*#__PURE__*/React.createElement(StateCard, {
       character: chatFace(scc),   // 状态卡也跟着聊天头像走（她 2026-10-02）
+      // 心声卡里点放歌（她 2026-12-16「html 美化能连歌播放」）：走 app 自己的播放器，跟 TA 切歌同一个口子——歌单里有就放，没有就去搜
+      onSong: (k, a) => { if (k === "play") { if (a != null && String(a).trim()) { const _c = resolveSong(playerSongIdRef.current || player.songId); if (!(_c && _c.title && player.playing && String(a).includes(_c.title))) taSwitchSong(String(a).slice(0, 80)); } else togglePlay(); } else if (k === "pause") togglePlay(); else if (k === "next") stepSong(1); },
       // 心声卡模板要用「我」的头像（群里 2026-12-15）：跟聊天窗同一个顺序——这个聊天单独设的那张，没有就是 TA 认的那份资料／面具的
       meAvatar: (scc.myChatAvatar && (typeof resolveImg !== "function" || resolveImg(scc.myChatAvatar)) ? scc.myChatAvatar : ((profileFor(scc.id) || {}).avatarImage || "")),
       isNpc: !!scc.npc,
