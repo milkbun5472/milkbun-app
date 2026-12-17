@@ -3303,6 +3303,12 @@ function App() {
     const timer = setInterval(flush, 60000); setTimeout(flush, 3000);
     return () => { window.removeEventListener("online", flush); window.removeEventListener("focus", flush); document.removeEventListener("visibilitychange", visible); clearInterval(timer); };
   }, [characters, chatSettings]);
+  // 一起学·复习提醒：每天一次，有到点的卡/题就推一条（study-core 里判今天推过没有、开关关没关）
+  useEffect(() => {
+    const tick = () => { try { window.StudyCore && window.StudyCore.studyRemindTick && window.StudyCore.studyRemindTick(); } catch (e) {} };
+    const t0 = setTimeout(tick, 20000), iv = setInterval(tick, 30 * 60 * 1000);
+    return () => { clearTimeout(t0); clearInterval(iv); };
+  }, []);
   // 第 5 步 live：CC 原话只合并进唯一言秋私聊。先把完整新时间线写入本地，再提交独立游标；
   // 任一步失败都原位重拉，reconcileIncoming 以 message_key 幂等，不会重复气泡。
   useEffect(() => {

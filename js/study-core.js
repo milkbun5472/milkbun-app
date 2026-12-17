@@ -237,7 +237,24 @@
     return lines.length ? "【她在一起读里读这" + (lines.length > 1 ? "几" : "") + "本书】" + lines.join("；") + "。她还没读到的部分别提前讲出来。" : "";
   }
 
-  const API = { bookAttachTo: bookAttachTo, bookCourseFor: bookCourseFor, bookFlashAdd: bookFlashAdd, bookProgressLine: bookProgressLine, K_SESS: K_SESS, K_CUR: K_CUR, loadSessions: loadSessions, saveSessions: saveSessions, loadCurricula: loadCurricula, saveCurricula: saveCurricula,
+  // 复习提醒（她 2026-12-17「都做吧」）：每天一次，有到点的闪卡/错题就推一条通知。x_studyRemind 关掉就不推。
+  function studyDueTotal(now) {
+    const t = now || Date.now();
+    return loadCurricula().reduce(function (n, c) { return n + dueReviewItems(c, t).length; }, 0);
+  }
+  function studyRemindTick(now) {
+    const t = now || Date.now();
+    if (typeof loadJSON !== "function" || loadJSON("x_studyRemind", false) !== true) return false;
+    const d = new Date(t); if (d.getHours() < 9 || d.getHours() >= 22) return false;
+    const day = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+    if (loadJSON("x_studyRemindDay", "") === day) return false;
+    const n = studyDueTotal(t); if (!n) return false;
+    saveJSON("x_studyRemindDay", day);
+    if (g.Notify && g.Notify.push) g.Notify.push({ title: "一起学", body: "有 " + n + " 张卡和题到复习时间了", tag: "study-due" });
+    return n;
+  }
+
+  const API = { studyDueTotal: studyDueTotal, studyRemindTick: studyRemindTick, bookAttachTo: bookAttachTo, bookCourseFor: bookCourseFor, bookFlashAdd: bookFlashAdd, bookProgressLine: bookProgressLine, K_SESS: K_SESS, K_CUR: K_CUR, loadSessions: loadSessions, saveSessions: saveSessions, loadCurricula: loadCurricula, saveCurricula: saveCurricula,
     findCurriculum: findCurriculum, findCurriculumBySubject: findCurriculumBySubject, saveCurriculum: saveCurriculum, pushCurriculumSummary: pushCurriculumSummary,
     newProgress: newProgress, initSessionProgress: initSessionProgress, migrate: migrate, dueReviewItems: dueReviewItems, studyCoursesOf: studyCoursesOf, setCourseRoom: setCourseRoom,
     radioCourseFor: radioCourseFor, radioStudyBrief: radioStudyBrief, radioAnswer: radioAnswer, radioWriteback: radioWriteback };

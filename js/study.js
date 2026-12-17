@@ -896,6 +896,98 @@
     saveCurriculum(next);
     return next;
   }
+  // ── 自己带卡进来（她 2026-12-17「都做吧」）：Anki/Quizlet 导出的文本、手写的单词表，一行一张 ──
+  // 一行里用 Tab、竖线、斜杠、破折号、冒号、逗号任一种隔开「正面 / 背面」；认第一个出现的那种。
+  function parseDeckText(text) {
+    const seen = new Set();
+    return String(text || "").replace(/\r/g, "").split("\n").map(function (line) {
+      const t = line.trim();
+      if (!t || /^#/.test(t)) return null;
+      const m = t.match(/^(.+?)\s*(?:\t|\s\|\s|｜|\s\/\s|\s[-—–]\s|[:：]|[,，;；])\s*(.+)$/);
+      if (!m) return null;
+      const front = m[1].replace(/^["']|["']$/g, "").trim().slice(0, 200), back = m[2].replace(/^["']|["']$/g, "").trim().slice(0, 400);
+      if (!front || !back || seen.has(front)) return null;
+      seen.add(front);
+      return { front: front, back: back };
+    }).filter(Boolean);
+  }
+  function importDeck(curId, text) {
+    const rows = parseDeckText(text);
+    if (!rows.length) return 0;
+    const cur = findCurriculum(curId); if (!cur) return 0;
+    const have = new Set((cur.flashcards || []).map(function (c) { return c.front; }));
+    const t = Date.now();
+    const cards = rows.filter(function (r) { return !have.has(r.front); }).map(function (r, i) {
+      return { id: t.toString(36) + "_im" + i + "_" + Math.random().toString(36).slice(2, 6), pointId: "import", front: r.front, back: r.back, aside: "", createdAt: t, imported: true };
+    });
+    if (!cards.length) return 0;
+    addFlashcards(curId, cards);
+    return cards.length;
+  }
+  // 念出来：老师有声线用老师的，没有就用这台设备自己的
+  async function speakCard(text, teacher, lang) {
+    const s = String(text || "").trim(); if (!s) return false;
+    if (teacher && teacher.voiceId && typeof ttsSpeak === "function") {
+      try { const blob = await ttsSpeak(s, teacher.voiceId); const u = URL.createObjectURL(blob), a = new Audio(u); a.onended = function () { URL.revokeObjectURL(u); }; await a.play(); return true; } catch (e) {}
+    }
+    try { const ut = new SpeechSynthesisUtterance(s); if (lang) ut.lang = lang; ut.rate = .9; window.speechSynthesis.cancel(); window.speechSynthesis.speak(ut); return true; } catch (e) { return false; }
+  }
+  // 照片缩到长边 1600 再送：手机原图十几兆，送出去又慢又贵
+  function photoToDataUrl(file) {
+    return new Promise(function (ok, no) {
+      const fr = new FileReader();
+      fr.onerror = no;
+      fr.onload = function () {
+        const img = new Image();
+        img.onerror = function () { ok(String(fr.result || "")); };
+        img.onload = function () {
+          try { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+            c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            ok(c.toDataURL("image/jpeg", .85)); } catch (e) { ok(String(fr.result || "")); }
+        };
+        img.src = String(fr.result || "");
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  // 拍题问：一张题目照片 → 老师讲 → 一键进错题本
+  async function askPhotoQuestion(active, cur, dataUrl, teacher, note) {
+    const sys = CB() + "你是「" + (teacher && teacher.name || "老师") + "」，在教她『" + cur.subject + "』。她拍了一道题来问你。" +
+      "\n【角色人设】\n" + (teacher && teacher.persona || "（暂无）") + (typeof charLangLine === "function" ? charLangLine(teacher) : "") +
+      "\n\n先把照片里的题目原样抄下来，再一步一步讲清楚怎么想、怎么做，最后给出答案。讲解用你自己说话的样子，讲到她能自己再做一遍为止。" +
+      "看不清或照片里没有题目，就在 prompt 里如实说看不清，其余留空。" +
+      "\n只输出 JSON：{\"prompt\":\"题目原文\",\"answer\":\"最终答案\",\"explain\":\"分步讲解\"}";
+    const raw = await callAI(active, sys, [{ role: "user", content: (note ? "她补充：" + note + "\n" : "") + "这道题。", imageDataUrls: [dataUrl] }], {});
+    const d = extractJSON(raw) || {};
+    const prompt = String(d.prompt || "").trim(), explain = String(d.explain || d.explanation || "").trim();
+    if (!prompt && !explain) throw new Error("老师没看出题目，换一张清楚点的再拍");
+    return { prompt: prompt.slice(0, 1200), answer: String(d.answer || "").trim().slice(0, 400), explain: explain.slice(0, 4000) };
+  }
+  function bookPhotoQuestion(curId, q) {
+    return updateCurriculumReview(curId, { id: "photo" }, {
+      type: "fill", prompt: q.prompt, answer: q.answer, explanation: q.explain, pointId: "photo", reviewKey: "photo_" + Date.now().toString(36), isReview: false
+    }, { result: "wrong", support: "none", confidence: "unsure", ts: Date.now(), answer: "（拍照来问的）" });
+  }
+  // 点词就查：选中一个词 → 释义、读音、例句 → 收成闪卡
+  async function lookupWord(active, cur, word, ctx, teacher) {
+    const sys = CB() + "你是「" + (teacher && teacher.name || "老师") + "」，在教她『" + cur.subject + "』。她在讲义里选中了一个词来问。" +
+      (typeof charLangLine === "function" ? charLangLine(teacher) : "") +
+      (ctx ? "\n\n【这个词所在的那段】\n" + String(ctx).slice(0, 600) : "") +
+      "\n\n按它在这段里的意思解释：reading 是读音（音标、假名、拼音等，这门课用得上的那种；用不上留空），meaning 是简短释义，example 是一句例句（带中文）。" +
+      "\n只输出 JSON：{\"word\":\"原词\",\"reading\":\"读音或空\",\"meaning\":\"释义\",\"example\":\"例句或空\"}";
+    const raw = await callAI(active, sys, [{ role: "user", content: String(word).slice(0, 80) }], {});
+    const d = extractJSON(raw) || {};
+    const meaning = String(d.meaning || "").trim();
+    if (!meaning) throw new Error("没查出来，再试一次");
+    return { word: String(d.word || word).trim().slice(0, 80), reading: String(d.reading || "").trim().slice(0, 80), meaning: meaning.slice(0, 300), example: String(d.example || "").trim().slice(0, 300) };
+  }
+  function lookupToCard(curId, r) {
+    const cur = findCurriculum(curId); if (!cur) return 0;
+    if ((cur.flashcards || []).some(function (c) { return c.front === r.word; })) return 0;
+    addFlashcards(curId, [{ id: Date.now().toString(36) + "_lk_" + Math.random().toString(36).slice(2, 6), pointId: "lookup", front: r.word,
+      back: (r.reading ? r.reading + "\n" : "") + r.meaning, aside: r.example || "", createdAt: Date.now() }]);
+    return 1;
+  }
   // 删一张卡：卡和它那张复习卡一起走（不然错题本里留着一张再也翻不到的）
   function removeFlashcard(curId, cardId) {
     const all = loadCurricula();
@@ -1866,6 +1958,7 @@
   }
 
   window.Study = {
+    parseDeckText: parseDeckText, importDeck: importDeck, speakCard: speakCard, askPhotoQuestion: askPhotoQuestion, bookPhotoQuestion: bookPhotoQuestion, lookupWord: lookupWord, lookupToCard: lookupToCard,
     planDates: planDates, planToday: planToday, genStudyPlan: genStudyPlan, savePlan: savePlan,
     loadSessions: loadSessions, saveSessions: saveSessions,
     loadCurricula: loadCurricula, findCurriculum: findCurriculum, findCurriculumBySubject: findCurriculumBySubject,
@@ -2184,7 +2277,21 @@
     const [vari, setVari] = useState(null);        // 换了问法的那道：{ key, q } ／ { key, loading:true }
     const [draft, setDraft] = useState("");
     const [busy, setBusy] = useState(false);
+    const [photo, setPhoto] = useState(null);      // 拍题问：{ loading } ／ { q, booked } ／ { err }
     const fresh = findCurriculum(cur.id) || cur;
+    const teacherP = (props.characters || []).find(function (c) { return c && c.id === (cur.teacher_id || (cur.character_ids || [])[0]); }) || null;
+    async function onPhoto(e) {
+      const f = e.target.files && e.target.files[0]; e.target.value = "";
+      if (!f) return;
+      if (!props.active && !props.bgActive) { props.toast && props.toast("请先到设置配置 API"); return; }
+      setPhoto({ loading: true });
+      try { const d = await photoToDataUrl(f); const q = await askPhotoQuestion(props.active || props.bgActive, fresh, d, teacherP); setPhoto({ q: q }); }
+      catch (err) { setPhoto({ err: String((err && err.message) || "没讲成，再拍一次").split("\n")[0] }); }
+    }
+    function bookPhoto() {
+      bookPhotoQuestion(cur.id, photo.q); setPhoto(Object.assign({}, photo, { booked: true })); bump(function (n) { return n + 1; }); props.onRefresh && props.onRefresh();
+      props.toast && props.toast("进错题本了");
+    }
     // 同一页两种用法：错题本（她留着的）／该复习了（艾宾浩斯那条线上到点的）——卡片、重做一模一样，只是挑哪几张不同
     const due = props.mode === "due";
     const items = due ? dueReviewItems(fresh) : mistakeBookItems(fresh);
@@ -2228,6 +2335,17 @@
           due
             ? (items.length ? "按遗忘曲线排的：刚学的隔一天，记住一次往后挪一格——2 天、4 天、一周、半个月、一个月。答错或靠提示，当天 4 小时后再来一次。" : "现在没有到点的。")
             : (items.length ? "答错的、靠提示才做对的都会进来。重做答对了也不会自己消失——觉得真会了，自己移出去；老师看得到这本子。" : "本子是空的：这门课还没有答错过、也没有靠提示才做对的题。")),
+        due ? null : h("label", { "data-wk": "studyphotoask", className: "flex items-center justify-center active:opacity-70", style: { minHeight: 42, marginBottom: 10, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: accent, border: "1px dashed " + accent, borderRadius: "4px 12px 4px 4px", background: STUDY_SKIN.paper } },
+          photo && photo.loading ? (teacherP ? teacherP.name : "老师") + "在看题…" : "拍一道题问" + (teacherP ? teacherP.name : "老师"),
+          h("input", { type: "file", accept: "image/*", style: { display: "none" }, disabled: !!(photo && photo.loading), onChange: onPhoto })),
+        photo && (photo.q || photo.err) ? h("div", { "data-wk": "studycard", style: Object.assign({}, card, { borderLeftColor: accent }) },
+          photo.err ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.red } }, photo.err) : [
+            h("div", { key: "p", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: 1.7, whiteSpace: "pre-wrap" } }, photo.q.prompt),
+            h("div", { key: "e", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: 1.8, marginTop: 8, paddingTop: 8, borderTop: "1px dashed " + STUDY_SKIN.line, whiteSpace: "pre-wrap" } }, typeof transShow === "function" ? transShow(photo.q.explain) : photo.q.explain),
+            photo.q.answer ? h("div", { key: "a", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "#4a7a4a", marginTop: 6 } }, "答案：", typeof transShow === "function" ? transShow(photo.q.answer) : photo.q.answer) : null],
+          h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },
+            photo.q ? h("button", { onClick: bookPhoto, disabled: photo.booked, className: "active:opacity-70 disabled:opacity-50", style: btn(!photo.booked) }, photo.booked ? "已进错题本" : "放进错题本") : null,
+            h("button", { onClick: function () { setPhoto(null); }, className: "active:opacity-70", style: btn(false) }, "收起"))) : null,
         // 往后几天各有几道要到期：看得见那条曲线怎么排
         due && upcoming.length ? h("div", { style: Object.assign({}, small, { margin: "-4px 2px 12px" }) },
           "接下来：" + upcoming.map(function (u) { return (u.day === 1 ? "明天" : u.day === 2 ? "后天" : u.day + " 天后") + " " + u.count + " 道"; }).join(" · ")) : null,
@@ -2239,7 +2357,7 @@
           const vq = open && vari && vari.key === x.key ? vari : null, qv = vq && vq.q ? vq.q : x;
           return h("div", { key: x.key, style: card },
             h("div", { className: "flex items-center", style: { gap: 6, flexWrap: "wrap" } },
-              h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: accent, border: "1px solid " + accent, borderRadius: 4, padding: "0 6px" } }, label[x.pointId] || "要点"),
+              h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: accent, border: "1px solid " + accent, borderRadius: 4, padding: "0 6px" } }, label[x.pointId] || ({ photo: "拍的题", import: "导入", lookup: "查的词" })[x.pointId] || "要点"),
               Number(x.wrongCount) > 1 ? h("span", { style: small }, "错过 " + x.wrongCount + " 次") : null,
               last && hinted ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#9a7745" } }, "靠提示才做对") : null,
               last && !hinted ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#4a7a4a" } }, "✓ 最近一次答对了") : null,
@@ -2306,6 +2424,7 @@
     const [flipped, setFlipped] = useState(false);
     const [busy, setBusy] = useState(false);
     const [round, setRound] = useState(null);      // 这一轮要翻的卡 id；null＝按曲线挑
+    const [imp, setImp] = useState(null);          // 导入卡组：null＝没开；字符串＝正在贴的文本
     const fresh = findCurriculum(cur.id) || cur;
     const all = fresh.flashcards || [];
     const queue = round ? round.map(function (id) { return all.find(function (c) { return c.id === id; }); }).filter(Boolean) : flashQueue(fresh);
@@ -2366,12 +2485,25 @@
           h("button", { onClick: function () { rate("miss"); }, className: "active:opacity-70", style: btn(STUDY_SKIN.paper, STUDY_SKIN.red) }, "不记得"),
           h("button", { onClick: function () { rate("fuzzy"); }, className: "active:opacity-70", style: btn(STUDY_SKIN.paper, "#9a7745") }, "模糊"),
           h("button", { onClick: function () { rate("good"); }, className: "active:opacity-70", style: btn(accent, STUDY_SKIN.paper) }, "记得")) : null,
-        card ? h("div", { className: "flex", style: { marginTop: 10 } },
+        card ? h("div", { className: "flex", style: { marginTop: 10, gap: 8 } },
+          h("button", { "data-wk": "studyflashspeak", onClick: function () { speakCard(flipped ? card.back : card.front, teacher).then(function (ok) { if (!ok) props.toast && props.toast("这台设备念不出来"); }); }, className: "active:opacity-70", style: Object.assign({}, small, { padding: "6px 4px", color: accent }) }, "念一遍"),
           h("button", { onClick: drop, className: "active:opacity-70", style: Object.assign({}, small, { marginLeft: "auto", padding: "6px 4px" }) }, "删掉这张")) : null),
       h(StudyFooter, null,
         h("button", { onClick: make, disabled: busy, className: "w-full py-3 active:opacity-70",
           style: { minHeight: 46, fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))", background: busy ? STUDY_SKIN.fog : accent, color: STUDY_SKIN.paper, borderRadius: "5px 14px 5px 5px" } },
-          busy ? (teacher ? teacher.name : "老师") + "在做卡…" : "让" + (teacher ? teacher.name : "老师") + "再做一摞")));
+          busy ? (teacher ? teacher.name : "老师") + "在做卡…" : "让" + (teacher ? teacher.name : "老师") + "再做一摞"),
+        h("button", { "data-wk": "studyflashimport", onClick: function () { setImp(""); }, className: "w-full active:opacity-70", style: Object.assign({}, small, { marginTop: 8, padding: "4px 0", color: accent }) }, "导入自己的卡组")),
+      imp != null ? h("div", { className: "fixed inset-0 z-50 flex items-end", style: { background: "rgba(0,0,0,.35)" }, onClick: function () { setImp(null); } },
+        h("div", { "data-wk": "studyimportsheet", onClick: function (e) { e.stopPropagation(); }, className: "w-full", style: { background: STUDY_SKIN.paper, borderRadius: "16px 16px 0 0", padding: "16px 16px calc(16px + env(safe-area-inset-bottom))" } },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: STUDY_SKIN.ink } }, "导入卡组"),
+          h("div", { style: Object.assign({}, small, { margin: "6px 0 8px" }) }, "一行一张：正面和背面之间用 Tab、竖线、斜杠、冒号或逗号隔开。Anki、Quizlet 导出的纯文本直接贴进来，或者选个 txt / csv 文件。"),
+          h("textarea", { "data-wk": "studyinput", value: imp, onChange: function (e) { setImp(e.target.value); }, rows: 8,
+            style: { width: "100%", fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink, background: "rgba(92,112,126,.06)", border: "1px solid " + STUDY_SKIN.line, borderRadius: 8, padding: 10 } }),
+          h("div", { style: Object.assign({}, small, { margin: "4px 2px" }) }, "认出 " + parseDeckText(imp).length + " 张"),
+          h("div", { className: "flex", style: { gap: 8, marginTop: 8 } },
+            h("label", { className: "active:opacity-70 flex items-center justify-center", style: btn(STUDY_SKIN.paper, STUDY_SKIN.ink) }, "选文件",
+              h("input", { type: "file", accept: ".txt,.csv,.tsv,text/plain", style: { display: "none" }, onChange: function (e) { const f = e.target.files && e.target.files[0]; if (!f) return; f.text().then(function (t) { setImp(String(t || "")); }); e.target.value = ""; } })),
+            h("button", { onClick: function () { const n = importDeck(cur.id, imp); props.toast && props.toast(n ? "导进来 " + n + " 张" : "没有新卡可导：格式不对，或者都已经有了"); if (n) { setImp(null); setRound(null); bump(function (k) { return k + 1; }); props.onRefresh && props.onRefresh(); } }, className: "active:opacity-70", style: btn(accent, STUDY_SKIN.paper) }, "导入")))) : null);
   }
 
   // 老师写的那份东西用的排版只有几样：# 标题、## 分节、- 列表、**重点**。只认这几样，别的原样显示。
@@ -2400,6 +2532,25 @@
     const m = props.entry, ho = m.handout || {};
     const skin = studyModeSkin(props.mode), accent = skin.accent;
     const [busy, setBusy] = useState("");
+    const [look, setLook] = useState(null);        // 点词就查：{ word, loading } ／ { r, kept } ／ { word, err }
+    const selRef = useRef({ word: "", ctx: "" });
+    // 手机上一点按钮，选区就没了：选区一变就先记下来
+    useEffect(function () {
+      function onSel() { try { const sel = window.getSelection(), t = String(sel || "").trim(); if (!t || t.length > 40) return;
+        const node = sel.anchorNode, par = node && (node.nodeType === 3 ? node.parentNode : node);
+        selRef.current = { word: t, ctx: String((par && par.textContent) || "").slice(0, 600) }; } catch (e) {} }
+      document.addEventListener("selectionchange", onSel);
+      return function () { document.removeEventListener("selectionchange", onSel); };
+    }, []);
+    async function lookUp() {
+      const w = selRef.current.word;
+      if (!w) { props.toast && props.toast("先长按选中讲义里的一个词"); return; }
+      if (!props.active || !props.curId) { props.toast && props.toast("请先到设置配置 API"); return; }
+      const cur = findCurriculum(props.curId); if (!cur) return;
+      setLook({ word: w, loading: true });
+      try { const r = await lookupWord(props.active, cur, w, selRef.current.ctx, props.teacher); setLook({ r: r }); }
+      catch (e) { setLook({ word: w, err: String((e && e.message) || "没查出来") }); }
+    }
     async function saveFile() {
       if (busy) return;
       setBusy("file");
@@ -2428,7 +2579,19 @@
       h(StudyFooter, null,
         h("div", { className: "flex", style: { gap: 8 } },
           h("button", { onClick: saveFile, disabled: !!busy, className: "active:opacity-70", style: btn(false) }, busy === "file" ? "存…" : "存成文件"),
-          props.curId ? h("button", { onClick: keep, disabled: !!busy || ho.kept, className: "active:opacity-70", style: btn(!ho.kept) }, ho.kept ? "已收进资料" : busy === "keep" ? "收…" : "收进资料") : null)));
+          props.curId ? h("button", { "data-wk": "studywordlook", onClick: lookUp, className: "active:opacity-70", style: btn(false) }, look && look.loading ? "查…" : "查选中的词") : null,
+          props.curId ? h("button", { onClick: keep, disabled: !!busy || ho.kept, className: "active:opacity-70", style: btn(!ho.kept) }, ho.kept ? "已收进资料" : busy === "keep" ? "收…" : "收进资料") : null)),
+      look && !look.loading ? h("div", { className: "fixed inset-0 z-50 flex items-end", style: { background: "rgba(0,0,0,.3)" }, onClick: function () { setLook(null); } },
+        h("div", { "data-wk": "studywordsheet", onClick: function (e) { e.stopPropagation(); }, className: "w-full", style: { background: STUDY_SKIN.paper, borderRadius: "16px 16px 0 0", padding: "16px 18px calc(16px + env(safe-area-inset-bottom))" } },
+          look.err ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.red } }, look.word + "：" + look.err) : [
+            h("div", { key: "w", style: { fontFamily: F_DISPLAY, fontSize: "calc(20px * var(--app-fs, 1))", color: STUDY_SKIN.ink } }, look.r.word,
+              look.r.reading ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.fog, marginLeft: 8 } }, look.r.reading) : null),
+            h("div", { key: "m", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: STUDY_SKIN.ink, lineHeight: 1.7, marginTop: 8 } }, typeof transShow === "function" ? transShow(look.r.meaning) : look.r.meaning),
+            look.r.example ? h("div", { key: "e", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: STUDY_SKIN.fog, lineHeight: 1.7, marginTop: 6 } }, typeof transShow === "function" ? transShow(look.r.example) : look.r.example) : null],
+          h("div", { className: "flex", style: { gap: 8, marginTop: 14 } },
+            look.r ? h("button", { onClick: function () { speakCard(look.r.word, props.teacher); }, className: "active:opacity-70", style: btn(false) }, "念") : null,
+            look.r ? h("button", { onClick: function () { const n = lookupToCard(props.curId, look.r); setLook(Object.assign({}, look, { kept: true })); props.toast && props.toast(n ? "收成闪卡了" : "闪卡里已经有这个词"); }, disabled: look.kept, className: "active:opacity-70 disabled:opacity-50", style: btn(!look.kept) }, look.kept ? "已收" : "收成闪卡") : null,
+            h("button", { onClick: function () { setLook(null); }, className: "active:opacity-70", style: btn(false) }, "关上")))) : null);
   }
 
   // 这门课的资料：她传上来的课本、讲义、笔记。老师讲课、起大纲、做闪卡都会翻它。
@@ -2543,6 +2706,8 @@
       setExamEdit(false); props.onRefresh && props.onRefresh();
     };
     const tm = props.time || { today: 0, week: 0, total: 0 };
+    const [remind, setRemind] = useState(function () { return loadJSON("x_studyRemind", false) === true; });
+    const toggleRemind = function () { const v = !remind; saveJSON("x_studyRemind", v); setRemind(v); props.toast && props.toast(v ? "每天推一条通知：有到点该复习的卡和题" : "不推通知了"); };
     const inp = { height: 36, borderRadius: 8, border: "1px solid " + STUDY_SKIN.line, background: STUDY_SKIN.paper2, padding: "0 10px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, outline: "none", minWidth: 0 };
     const tone = { steady: accent, ok: accent + "8c", review: DASH_TONES.review, fresh: DASH_TONES.fresh };
     const bands = [["steady", "稳"], ["ok", "基本会"], ["review", "待复习"], ["fresh", "新学"]];
@@ -2550,6 +2715,7 @@
     const since = d.since ? (function () { const x = new Date(d.since); return (x.getMonth() + 1) + "月" + x.getDate() + "日"; })() : "";
     const eyebrow = function (txt) { return h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".04em", color: accent, marginBottom: 7 } }, txt); };
     return h("section", { "data-kind": "study-dash", style: { marginTop: 10, padding: "15px 16px 14px", background: STUDY_SKIN.paper, border: "1px solid " + STUDY_SKIN.line, borderRadius: "4px 14px 14px 4px", boxShadow: "0 4px 12px " + STUDY_SKIN.shadow } },
+      h("button", { "data-wk": "studyremind", onClick: toggleRemind, className: "active:opacity-70", style: { float: "right", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: remind ? accent : STUDY_SKIN.fog } }, remind ? "复习通知 开" : "复习通知 关"),
       // 考试倒计时：设了就压在最上面；没设只留一行小字入口
       examEdit ? h("div", { style: { marginBottom: 14, paddingBottom: 12, borderBottom: "1px dashed " + STUDY_SKIN.line } },
         h("div", { className: "flex", style: { gap: 6 } },
@@ -3780,7 +3946,7 @@
     if (bookOpen === "flash") return h(FlashDeck, { curriculum: cur, sessions: props.sessions, characters: props.characters, active: props.active, bgActive: props.bgActive,
       worldbook: props.worldbook, worldbookFor: props.worldbookFor, toast: props.toast,
       onRefresh: props.onRefresh, onBack: function () { setBookOpen(false); props.onRefresh && props.onRefresh(); } });
-    if (bookOpen) return h(MistakeBook, { mode: bookOpen, curriculum: cur, sessions: sess, active: props.active, bgActive: props.bgActive, toast: props.toast,
+    if (bookOpen) return h(MistakeBook, { mode: bookOpen, curriculum: cur, sessions: sess, characters: props.characters, active: props.active, bgActive: props.bgActive, toast: props.toast,
       onRefresh: props.onRefresh, onBack: function () { setBookOpen(false); props.onRefresh && props.onRefresh(); } });
     return h("div", { "data-wk": "studypage", className: "h-full flex flex-col", style: { background: STUDY_SKIN.desk } },
       h(StudyHead, { zh: cur.subject, en: modeTag(cur.mode), mode: cur.mode, onBack: props.onBack,
@@ -4872,7 +5038,7 @@
     });
 
     const hoEntry = hoView ? (sess.transcript || []).find(function (m) { return m.id === hoView && m.handout && m.handout.status === "done"; }) : null;
-    if (hoEntry) return h(HandoutPage, { entry: hoEntry, mode: sess.mode, curId: sess.curriculum_id || null, toast: props.toast,
+    if (hoEntry) return h(HandoutPage, { entry: hoEntry, mode: sess.mode, curId: sess.curriculum_id || null, toast: props.toast, active: props.bgActive || props.active, teacher: teacher,
       onKept: function (id) { patchHandout(id, { kept: true }); }, onBack: function () { setHoView(""); } });
     return h("div", { "data-wk": "studypage", className: "h-full flex flex-col", style: { background: STUDY_SKIN.desk } },
       h(StudyHead, { zh: sess.subject, en: modeTag(sess.mode), mode: sess.mode, onBack: props.onBack,

@@ -150,7 +150,8 @@ const H2 = (() => {
   // findCurriculum / saveCurriculum 是一行的函数，按「到下一个 }」抠会抠过头——照写存档那一对的意思直接给
   vm.runInContext("const DAY_MS = 86400000;\nfunction findCurriculum(id) { return loadCurricula().find(function (c) { return c.id === id; }) || null; }\n"
     + "function saveCurriculum(c) { saveCurricula(loadCurricula().map(function (x) { return x.id === c.id ? c : x; })); }\n" + rd + "\n" + dayHelpers + "\n" + src.slice(src.indexOf("  const MISTAKE_CAUSE = {"), src.indexOf("  // ── 答一张复习卡"))
-    + ["updateCurriculumReview", "inMistakeBook", "quizAnswerText", "reviewStageText", "upcomingReviewDays", "weekStart", "examCountdown", "setExam", "studyTime", "minutesText", "pointLabels", "fileSafe", "todayStr", "ankiExport", "mistakeBookHtml", "weeklyReport", "saveWeeklyNote", "mistakeBookItems", "mistakeBookText", "curriculumMemoryText"].map(one).join("\n")
+    + "function ymdOf(ts) { const d = new Date(ts); return d.getFullYear() + \"-\" + String(d.getMonth() + 1).padStart(2, \"0\") + \"-\" + String(d.getDate()).padStart(2, \"0\"); }\nfunction examPlanOf(cur) { const p = cur && cur.examPlan, ex = examCountdown(cur); return p && ex && p.examDate === ex.date && Array.isArray(p.days) ? p : null; }\n"
+    + ["updateCurriculumReview", "inMistakeBook", "quizAnswerText", "reviewStageText", "upcomingReviewDays", "weekStart", "examCountdown", "examPlanToday", "setExam", "studyTime", "minutesText", "pointLabels", "fileSafe", "todayStr", "ankiExport", "mistakeBookHtml", "weeklyReport", "saveWeeklyNote", "mistakeBookItems", "mistakeBookText", "curriculumMemoryText"].map(one).join("\n")
     + asy("answerReviewItem")
     + "\nconst STUDY_GAP_MS = 10 * 60000;\nthis.api = { updateCurriculumReview, setMistakeCause, answerReviewItem, weeklyReport, saveWeeklyNote, mistakeBookText, weekStart, examCountdown, setExam, studyTime, curriculumMemoryText, ankiExport, mistakeBookHtml };", ctx);
   ctx.cur = () => store[0];
