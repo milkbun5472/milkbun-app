@@ -114,7 +114,7 @@ test("一批攒够多，别每次按最少来写", () => {
 });
 
 test("开箱:库存够就一次调用都不花在出题上", () => {
-  assert.match(net, /if \(avail\.length < Math\.max\(n, ANON_POOL_LOW\)\) \{ pool = await brewAnonPool\(pool, true\); avail = pool\.filter\(q => !asked\[q\]\); \}/,
+  assert.match(net, /if \(avail\.length < Math\.max\(n, ANON_POOL_LOW\)\) \{ pool = await brewAnonPool\(pool, true\); avail = pool\.filter\(q => !asked\[q\] && qBy\[q\] !== char\.id\); \}/,
     "不是「不够了才补」——那就回到每封信两次调用了");
   assert.match(net, /const qs = anonDraw\(avail, Math\.min\(n, avail\.length\)\);/, "没从库里抽题");
   assert.match(net, /saveAnonPool\(pool\.filter\(q => !taken\[q\]\)\)/, "抽走的没从总库划掉,会一直抽到同几条");

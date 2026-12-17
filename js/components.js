@@ -15040,7 +15040,8 @@ function AnonMaskFill({ mask, onSave, A }) {
         h("button", { "data-wk": "anonbtn", "data-part": "savemask", disabled: !nm.trim(), onClick: () => { onSave({ name: nm.trim().slice(0, 16), bio: bio.trim().slice(0, 40), ts: Date.now(), own: true }); setOpen(false); },
           className: "w-full active:opacity-70 disabled:opacity-40", style: { marginTop: 18, padding: "12px 0", borderRadius: 12, border: "none", background: A.cool, color: "#fff", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, "就用这个"))), document.body) : null);
 }
-function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, onSaveMask, onOpenMe, onBrew, onOpen, onBack }) {
+function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, onSaveMask, onOpenMe, onBrew, onCharAsk, onOpen, onBack }) {
+  const [askPick, setAskPick] = useState(false);   // 让角色出题：挑一个人
   const t = useTheme();
   const A = ANON_INK;
   const scrollRef = useRef(null);
@@ -15067,7 +15068,13 @@ function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, 
           h("div", { "data-wk": "anonpoolnote", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", lineHeight: 1.55, color: A.fog, marginTop: 2 } },
             "写这些问题的人不知道会是谁收到——所以它问不出你的身份，也没法照着答案倒着编。抽空了会自己补。")),
         h("button", { "data-wk": "anonbtn", "data-part": "brew", onClick: onBrew, disabled: busy, className: "shrink-0 active:opacity-70",
-          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: A.ink, border: `1px solid ${A.line}`, borderRadius: 999, padding: "6px 13px", opacity: busy ? .5 : 1 } }, busy ? "…" : "攒一批")),
+          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: A.ink, border: `1px solid ${A.line}`, borderRadius: 999, padding: "6px 13px", opacity: busy ? .5 : 1 } }, busy ? "…" : "攒一批"),
+        onCharAsk && (characters || []).length > 1 ? h("button", { "data-wk": "anonbtn", "data-part": "charask", onClick: () => setAskPick(v => !v), disabled: busy, className: "shrink-0 active:opacity-70",
+          style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: A.ink, border: `1px solid ${A.line}`, borderRadius: 999, padding: "6px 13px", opacity: busy ? .5 : 1 } }, "角色出题") : null),
+      askPick ? h("div", { "data-wk": "anoncharask", style: { marginTop: -8, marginBottom: 16, padding: "11px 13px", borderRadius: 14, background: A.card, border: `1px solid ${A.line}` } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.55, color: A.fog, marginBottom: 8 } }, "挑一个人，花一次调用，让 Ta 匿名写一批问题混进题库。别人抽题时可能抽到，Ta 自己永远抽不到自己出的；答完那条会标是谁出的题。"),
+        h("div", { className: "flex flex-wrap", style: { gap: 6 } }, (characters || []).map(c => h("button", { key: c.id, "data-wk": "anoncharaskpick", disabled: busy, onClick: () => { setAskPick(false); onCharAsk(c); }, className: "active:opacity-70",
+          style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: `1px solid ${A.line}`, color: A.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", opacity: busy ? .5 : 1 } }, c.remark || c.name)))) : null,
       h("div", { "data-wk": "anongrid", className: "grid grid-cols-2 gap-3" },
         // 她自己那一张：跟角色的卡同一个形状（同一种东西＝同一种卡面），
         // 只在眉标上写明这是「你的」——不另画一张，不然这一页会变成两种卡拼起来的。
@@ -15400,7 +15407,7 @@ function AnonBox({
     return h("div", { "data-wk": "anonrow", "data-from": r.from || "", key: r.id || i, className: "px-5 py-4", "data-watch": "item:" + String(r.q || "").slice(0, 24), style: { borderBottom: `1px solid ${A.line}` } },
       h("div", { className: "flex items-center gap-1.5 mb-1.5" },
         h("span", { "data-wk": "anonfrom", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: A.bg, background: r.from === "me" ? A.hot : A.cool, borderRadius: 999, padding: "1px 8px", flexShrink: 0 } },
-          r.from === "me" ? "我问的" : "网友问的"),
+          r.from === "me" ? "我问的" : r.byName ? r.byName + " 出的题" : "网友问的"),
         // 日期 + 相对时间：她 2026-08-30「每个带日期」
         h("span", { "data-wk": "anontime", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: A.fog } }, dayOf(r.ts) + " · " + timeAgo(r.ts)),
         onDelRecord && h("button", { "data-wk": "anonbtn", "data-part": "delete", onClick: () => onDelRecord(r.id || r.ts), className: "active:opacity-50", style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: A.hot } }, "删除")),
