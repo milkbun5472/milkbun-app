@@ -3843,9 +3843,22 @@ function App() {
     if (typeof document === "undefined" || document.visibilityState !== "hidden" || typeof ReactDOM === "undefined" || !ReactDOM || typeof ReactDOM.flushSync !== "function") return false;
     try { ReactDOM.flushSync(run); return true; } catch (e) { return false; }
   };
+  // 补发那一轮（她 2026-12-17「查一下顺便看看别类的消息有没有同样的问题」）：_replyTurn 带 backdateTs 时把这一轮登记在这儿，
+  //   这一轮里后来进来、还记着「现在」的东西（表情、语音、照片、邀请卡、文件、天气卡、灰字……四十来处各自写的 Date.now()）
+  //   一律接在这一轮上一条后面一秒，不一处处去改。登记十分钟后自动作废
+  const bdTurnsRef = useRef({});
   const pChatNext = (p, id, u) => {
     const pl = p[id] || [];
     let n = typeof u === "function" ? u(pl) : u;
+    if (Array.isArray(n) && n.length > pl.length && Object.keys(bdTurnsRef.current).length) {
+      const now = Date.now();
+      n = n.slice(0, pl.length).concat(n.slice(pl.length).map(m => {
+        const tid = m && (m.turnId || ""), bd = tid && bdTurnsRef.current[tid];
+        if (!bd || now - bd.at > 600000 || !(Number(m.ts) >= now - 5000)) return m;
+        const last = pl.concat(n.slice(pl.length)).reduce((x, y) => y && y !== m && y.turnId === tid && Number(y.ts) < now - 5000 ? Math.max(x, Number(y.ts) || 0) : x, 0);
+        return Object.assign({}, m, { ts: Math.min(now - 1000, last ? last + 1000 : bd.ts) });
+      }));
+    }
     // 他拉黑了她：她这会儿新发出去的每一条都送不到，挂红感叹号——打字、引用、照片、表情、转账……不管从哪条路发，都在这一处认
     //   （她 2026-10-20：「为啥是另一条路 不应该是公共的吗」）。调用方自己写了 blocked 的（拍一拍）照它的；申请解除、出戏、旁白不算。
     if (n.length > pl.length && (blocksRef.current[id] || {}).theyBlocked) {
@@ -15835,6 +15848,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ? window.GroupQuote.resolve({ quote: _quoteRaw }, window.GroupQuote.buildCatalog(chatsRef.current[chatKey] || [], userName(profile), 60)).replyTo
         : _quoteRaw;
       const turnId = "t_" + Date.now();
+      if (Number(opts && opts.backdateTs) > 0 && Number(opts.backdateTs) < Date.now()) bdTurnsRef.current = Object.assign({}, bdTurnsRef.current, { [turnId]: { ts: Number(opts.backdateTs), at: Date.now() } });
       if (roomStudyOn && parsed.studyInvite && typeof parsed.studyInvite === "object") {
         const inv = parsed.studyInvite;
         const mode = inv.mode === "resume" ? "resume" : "propose";
