@@ -20158,12 +20158,30 @@ function OfflineTastePanel({ t, pace, setPace, focus, setFocus, density, setDens
 //   像读小说那样一段段排，纸张、字体、字号、行距自己挑，也能拿自己的图当底；存长图走 OfflineBook.saveBook，跟屏幕上同一张纸
 const OFFBOOK_KEY = "x_offBook";
 const offBookLoad = () => Object.assign({ on: false, paper: "cream", font: "song", fs: 17, lh: 1.9, bgKey: "", bgDark: false }, (typeof loadJSON === "function" ? loadJSON(OFFBOOK_KEY, {}) : {}) || {});
-function OfflineBookView({ msgs, nameOf, cfg, setCfg, title, sub, foot }) {
+// 往期书页翻页（她 2026-12-17「有人想要分页」→「做吧，只给往期」）：一屏一页，左右滑或点两边翻，底下第几页、能拖着跳；
+//   退出再进停在上次那页（按这一场记，x_offBookPage）。cfg.paged 关着就是原来那样一直往下滑
+const OFFBOOK_PAGE_KEY = "x_offBookPage";
+function OfflineBookView({ msgs, nameOf, cfg, setCfg, title, sub, foot, pageKey }) {
   const OB = window.OfflineBook;
   const [panel, setPanel] = useState(false);
   const [saving, setSaving] = useState(false);
   const bgUrl = useIdbImgUrl(cfg.bgKey || null);
   const fileRef = useRef(null);
+  const pgRef = useRef(null), swipe = useRef(null);
+  const [pgW, setPgW] = useState(0), [pgN, setPgN] = useState(1);
+  const [pg, setPg] = useState(() => { try { return Math.max(0, Number(((loadJSON(OFFBOOK_PAGE_KEY, {}) || {})[pageKey || ""]) || 0)); } catch (e) { return 0; } });
+  const paged = !!cfg.paged;
+  // 量一页多宽、一共几页：换字号、行距、纸、转屏都重量；量完把位置挪到当前页
+  useEffect(() => {
+    if (!paged) return;
+    const el = pgRef.current; if (!el) return;
+    const measure = () => { const w = el.clientWidth; if (!w) return; setPgW(w); requestAnimationFrame(() => { const n = Math.max(1, Math.ceil((el.scrollWidth - 2) / w)); setPgN(n); setPg(p0 => { const p1 = Math.min(p0, n - 1); el.scrollLeft = p1 * w; return p1; }); }); };
+    measure();
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null; if (ro) ro.observe(el);
+    return () => { if (ro) ro.disconnect(); };
+  }, [paged, cfg.fs, cfg.lh, cfg.font, cfg.paper, (msgs || []).length, pgW]);
+  const goPage = n => { const el = pgRef.current; const p1 = Math.max(0, Math.min(pgN - 1, n)); setPg(p1); if (el && pgW) el.scrollLeft = p1 * pgW;
+    try { const m = loadJSON(OFFBOOK_PAGE_KEY, {}) || {}; if (pageKey) { m[pageKey] = p1; saveJSON(OFFBOOK_PAGE_KEY, m); } } catch (e) {} };
   if (!OB) return null;
   const p = cfg.bgKey ? OB.customPaper(cfg.bgDark) : OB.paperOf(cfg.paper), f = OB.fontOf(cfg.font);
   const lhCss = "calc(" + Math.round(cfg.fs * cfg.lh) + "px * var(--app-fs, 1))";
@@ -20186,8 +20204,9 @@ function OfflineBookView({ msgs, nameOf, cfg, setCfg, title, sub, foot }) {
     } catch (er) { window.__toast && window.__toast("没存成：" + ((er && er.message) || er)); }
     finally { setSaving(false); }
   };
-  return h("div", { "data-wk": "offbook", className: "flex-1 overflow-y-auto", style: page },
+  return h("div", { "data-wk": "offbook", className: paged ? "flex-1 min-h-0 flex flex-col overflow-hidden" : "flex-1 overflow-y-auto", style: page },
     h("div", { className: "flex items-center justify-end gap-2", style: { padding: "10px 16px 0" } },
+      chip(paged, paged ? "翻页" : "滚动", () => setCfg({ paged: !paged }), "pg"),
       chip(panel, panel ? "收起" : "纸张和字", () => setPanel(v => !v), "p"),
       chip(false, saving ? "在排…" : "存长图", saveLong, "s", { opacity: saving ? .5 : 1 })),
     panel ? h("div", { "data-wk": "offbookpanel", style: { margin: "8px 16px 0", padding: "4px 14px 14px", borderRadius: 14, background: p.veil || "rgba(255,255,255,.45)", border: "1px solid rgba(0,0,0,.08)" } },
@@ -20208,11 +20227,29 @@ function OfflineBookView({ msgs, nameOf, cfg, setCfg, title, sub, foot }) {
       h("div", { className: "flex gap-2" }, chip(false, "小一点", () => setCfg({ fs: Math.max(13, cfg.fs - 1) }), "a"), chip(false, "大一点", () => setCfg({ fs: Math.min(26, cfg.fs + 1) }), "b")),
       lab("行距"),
       h("div", { className: "flex gap-2" }, [[1.6, "紧"], [1.9, "适中"], [2.3, "松"]].map(([v, zh]) => chip(cfg.lh === v, zh, () => setCfg({ lh: v }), zh)))) : null,
-    h("div", { style: { padding: "22px 22px 60px", fontFamily: f.css, fontSize: "calc(" + cfg.fs + "px * var(--app-fs, 1))", lineHeight: lhCss, color: p.ink } },
+    paged ? null : h("div", { style: { padding: "22px 22px 60px", fontFamily: f.css, fontSize: "calc(" + cfg.fs + "px * var(--app-fs, 1))", lineHeight: lhCss, color: p.ink } },
       h("div", { style: { textAlign: "center", fontSize: "calc(" + (cfg.fs + 3) + "px * var(--app-fs, 1))", fontWeight: 600, marginBottom: 4 } }, title),
       sub ? h("div", { style: { textAlign: "center", fontSize: "calc(12px * var(--app-fs, 1))", color: p.sub, marginBottom: 18 } }, sub) : null,
       paras.length ? paras.map((x, i) => h("p", { key: i, "data-wk": "offbookpara", "data-me": x.me ? "1" : "0", style: { textIndent: "2em", margin: 0, marginBottom: p.pat === "lines" ? 0 : "0.45em", color: x.me || x.photo ? p.sub : p.ink, overflowWrap: "anywhere" } }, x.me || x.photo ? x.text : transShow(x.text)))
-        : h("div", { style: { textAlign: "center", color: p.sub } }, "这一场没有内容")));
+        : h("div", { style: { textAlign: "center", color: p.sub } }, "这一场没有内容")),
+    // 翻页：横着排成一栏一栏，每栏刚好一屏宽，翻页就是挪一栏。左右滑、点左右两边都能翻
+    paged ? h("div", { "data-wk": "offbookpager", className: "flex-1 min-h-0", style: { position: "relative" },
+        onPointerDown: e => { swipe.current = { x: e.clientX, y: e.clientY }; },
+        onPointerUp: e => { const s0 = swipe.current; swipe.current = null; if (!s0) return; const dx = e.clientX - s0.x, dy = e.clientY - s0.y;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { goPage(pg + (dx < 0 ? 1 : -1)); return; }
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { const r = e.currentTarget.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width; if (fx < 0.3) goPage(pg - 1); else if (fx > 0.7) goPage(pg + 1); } } },
+      h("div", { ref: pgRef, style: { position: "absolute", inset: 0, overflow: "hidden", padding: "18px 22px 14px", boxSizing: "border-box",
+          columnWidth: pgW ? (pgW - 44) + "px" : "auto", columnGap: "44px", columnFill: "auto",
+          fontFamily: f.css, fontSize: "calc(" + cfg.fs + "px * var(--app-fs, 1))", lineHeight: lhCss, color: p.ink } },
+      h("div", { style: { textAlign: "center", fontSize: "calc(" + (cfg.fs + 3) + "px * var(--app-fs, 1))", fontWeight: 600, marginBottom: 4 } }, title),
+      sub ? h("div", { style: { textAlign: "center", fontSize: "calc(12px * var(--app-fs, 1))", color: p.sub, marginBottom: 18 } }, sub) : null,
+      paras.length ? paras.map((x, i) => h("p", { key: i, "data-wk": "offbookpara", "data-me": x.me ? "1" : "0", style: { textIndent: "2em", margin: 0, marginBottom: p.pat === "lines" ? 0 : "0.45em", color: x.me || x.photo ? p.sub : p.ink, overflowWrap: "anywhere" } }, x.me || x.photo ? x.text : transShow(x.text)))
+        : h("div", { style: { textAlign: "center", color: p.sub } }, "这一场没有内容"))) : null,
+    paged ? h("div", { "data-wk": "offbookpagebar", className: "shrink-0 flex items-center gap-3", style: { padding: "6px 16px calc(env(safe-area-inset-bottom) * 0.4 + 8px)", color: p.sub, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } },
+      h("button", { "data-wk": "offbookprev", onClick: () => goPage(pg - 1), disabled: pg <= 0, className: "active:opacity-60 disabled:opacity-30", style: { padding: "4px 8px", color: p.ink } }, "上一页"),
+      h("input", { "data-wk": "offbookseek", type: "range", min: 0, max: Math.max(0, pgN - 1), value: pg, onChange: e => goPage(Number(e.target.value)), style: { flex: 1, accentColor: p.ink } }),
+      h("span", { "data-wk": "offbookpageno", style: { whiteSpace: "nowrap" } }, (pg + 1) + " / " + pgN),
+      h("button", { "data-wk": "offbooknext", onClick: () => goPage(pg + 1), disabled: pg >= pgN - 1, className: "active:opacity-60 disabled:opacity-30", style: { padding: "4px 8px", color: p.ink } }, "下一页")) : null);
 }
 // 线下的查找记录（她 2026-12-14「线下能不能查找记录」）：这一场和全部往期一起搜，本机搜不花调用；点一条跳到那张卡
 function OfflineSearch({ sessions, active, t, nameOf, onPick, fmtStamp, clockId }) {
@@ -20277,7 +20314,7 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
           style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.tint, whiteSpace: "nowrap" } }, book.on ? "卡片" : "书页") : null,
         onPinShike && !pick && !book.on ? h("button", { "data-wk": "offreadpin", onClick: () => setPick([]), className: "active:opacity-60 shrink-0", title: "挑几段收进时刻",
           style: { display: "flex", alignItems: "center", padding: 2 } }, h(CGlyph, { k: "shikeStar", size: 17, color: t.tint })) : null),
-      book.on && !pick ? h(OfflineBookView, { msgs, nameOf: bookName, cfg: book, setCfg: setBookCfg, title: (char && (char.remark || char.name)) || "线下", sub: fmtStamp(session.startTs, char ? char.id : undefined), foot: (() => { const d = new Date(); return (d.getMonth() + 1) + "月" + d.getDate() + "日"; })() }) :
+      book.on && !pick ? h(OfflineBookView, { pageKey: String((live && (live.id || live.startTs)) || ""), msgs, nameOf: bookName, cfg: book, setCfg: setBookCfg, title: (char && (char.remark || char.name)) || "线下", sub: fmtStamp(session.startTs, char ? char.id : undefined), foot: (() => { const d = new Date(); return (d.getMonth() + 1) + "月" + d.getDate() + "日"; })() }) :
       h("div", { ref: rScroll, className: "flex-1 overflow-y-auto px-5 py-5", onScroll: e => { const el = e.target; if (el.scrollTop < 320) rGrow(); if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) rDown(); } },
         h(ChatJumpArrows, { scroller: rScroll, t, onTop: () => rReveal(0), onBottom: rLatest }),
         session.summary && h("div", { "data-wk": "block", className: "mb-4 p-3", style: { background: t.bg2, borderRadius: 10, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub } }, "【当时总结】", (typeof transShow === "function" ? transShow(session.summary) : session.summary)),
