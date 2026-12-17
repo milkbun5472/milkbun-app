@@ -20752,6 +20752,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!who0) throw new Error("先挑是谁");
     const who = camDress(who0, o), half = o && o.frame === "half", bust = o && o.frame === "bust";
     const sc = String(pose || "").trim() || "自然地站着";
+    // Q版（她 2026-12-17「想要一个能拍q版立绘的把背景抠出来」）：不走写真那条（那条是照片），照立绘的画法画一个二到三头身的小人，同样画在绿幕上抠
+    if (o && o.style === "chibi") {
+      const ap = String(who.appearance || "").trim(), fit = String(who.photoOutfit || who.outfit || "").trim();
+      const prompt = "一张Q版角色立绘插画：二到三头身，大头小身子，脸圆、眼睛大，线条干净、上色柔和，像贴纸和周边上的那种Q版小人，不是照片。"
+        + "画的是：" + (who.name || "这个人") + "。" + (ap ? "外貌（发型、发色、瞳色、脸型这些照着来，比例换成Q版）：" + ap.slice(0, 600) + "。" : "")
+        + (fit ? "穿着：" + fit.slice(0, 200) + "。" : "穿着贴合这个人平时的样子。") + "动作和表情：" + sc.slice(0, 200) + "。"
+        + "整个小人从头顶到脚都在画面里、站在正中间，四周留空，不碰到画面边。"
+        + "背景是一整片均匀的纯绿色（#00FF00），像摄影棚的绿幕：没有地面、墙、影子、道具和其他人，也没有渐变。人身上不要用绿色。";
+      const out = await generateSelfieImage(prompt, who.refPhoto ? [who.refPhoto] : null, { size: "1024x1024" });
+      const blob = await imgOutBlob(out); if (!blob) throw new Error((out && out.err) || "没出图");
+      return blob;
+    }
     return castShotBlob([who], sc, { kind: "other", extraText: "\n\n【这张要拿去抠图】" + (bust ? "胸口以上的近景，像自拍那样脸占画面大半，头顶上方留一点空，不裁掉头发；人在画面正中。" : half ? "腰部以上的半身入镜，头顶上方留一点空，不裁掉头和肩；人在画面正中。" : "从头顶到鞋子整个人完整入镜，四周留一点空，不裁掉任何部位；人站在画面正中。")
       + "背景是一整片均匀的纯绿色（#00FF00），像摄影棚的绿幕：没有地面、墙、影子、道具和其他人，也没有渐变。人身上不要穿绿色。" });
   };

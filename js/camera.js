@@ -436,6 +436,8 @@
     // 全身／半身、挑的衣服（她 2026-11-26）：写真合照和抠图人各一份景别；衣服按人记，两处共用
     const [genFrame, setGenFrame] = useState("");
     const [cutFrame, setCutFrame] = useState("full");
+    // 抠图人画成真人还是Q版（她 2026-12-17）：Q版是二三头身的小人，整个人都画，不分全身半身
+    const [cutStyle, setCutStyle] = useState(() => (typeof loadJSON === "function" && loadJSON("x_camCutStyle", "real") === "chibi") ? "chibi" : "real");
     const [fitPick, setFitPick] = useState({});      // {人id: [挑的那几件的名字]}
     // 给TA看（她 2026-11-26 挑的前三个好玩的）：拍完挑一个人看这张——TA 说一句、在相纸白边上写一行；还能发进TA的聊天
     const [look, setLook] = useState(null);       // {pid, busy, say, caption}
@@ -510,8 +512,8 @@
     const cutBusy = cutJob ? "gen" : cutBusy0;
     const genCut = async () => {
       if (cutBusy || cutJob || !props.onGenCutout) return;
-      const pid = cutFor, pose = cutPose, opt = { frame: cutFrame, fits: fitsFor([cutFor]) };
-      camJobRun("cut", { pid }, async () => { const raw = await props.onGenCutout(pid, pose, opt); const png = await keyGreen(raw); return await cutSave(pid, png, "gen"); });
+      const pid = cutFor, pose = cutPose, opt = { frame: cutFrame, fits: fitsFor([cutFor]), style: cutStyle };
+      camJobRun("cut", { pid }, async () => { const raw = await props.onGenCutout(pid, pose, opt); const png = await keyGreen(raw); return await cutSave(pid, png, cutStyle === "chibi" ? "chibi" : "gen"); });
     };
     const pickCut = async e => {
       const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f || cutBusy) return;
@@ -1106,7 +1108,8 @@
                 cutUrls[x.k] ? h("img", { src: cutUrls[x.k], style: { width: "100%", height: "100%", objectFit: "contain" } }) : null),
               h("button", { "data-wk": "camcutdel", "aria-label": "不要这张", onClick: () => { cutDrop(cutFor, x.k); setCutRev(n => n + 1); },
                 style: { position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: "1.5px solid rgba(20,16,22,.9)", background: "#fff", color: "#2b2230", fontSize: FS(12), lineHeight: "18px", padding: 0 } }, "×")))),
-          h("div", { style: { display: "flex", gap: 6, marginBottom: 2 } }, [["full", "全身"], ["half", "半身"], ["bust", "到胸"]].map(([k, zh]) => h(React.Fragment, { key: k }, btn(zh, () => setCutFrame(k), cutFrame === k, "cutframe")))),
+          h("div", { "data-wk": "camcutstyle", style: { display: "flex", gap: 6, marginBottom: 6 } }, [["real", "真人"], ["chibi", "Q版"]].map(([k, zh]) => h(React.Fragment, { key: k }, btn(zh, () => { setCutStyle(k); try { saveJSON("x_camCutStyle", k); } catch (e) {} }, cutStyle === k, "cutstyle")))),
+          cutStyle === "chibi" ? null : h("div", { style: { display: "flex", gap: 6, marginBottom: 2 } }, [["full", "全身"], ["half", "半身"], ["bust", "到胸"]].map(([k, zh]) => h(React.Fragment, { key: k }, btn(zh, () => setCutFrame(k), cutFrame === k, "cutframe")))),
           outfitFor(cutFor, cutPose, true),
           h("div", { style: { display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 8, marginTop: 10 } },
             h("textarea", { "data-wk": "camcutpose", value: cutPose, onChange: e => setCutPose(e.target.value), placeholder: "姿势（选填，写一两个字也行）", rows: cutPose.split("\n").length > 1 ? 4 : 1,
