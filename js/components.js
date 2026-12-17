@@ -9351,6 +9351,17 @@ function Home({
           h("div", { style: { marginTop: 6 } },
             h(HomeStickerEditor, { list: A.stickers, busy: decorBusy, onChange: A.setStickers,
               onPick: function (f, id) { takeStickerPhoto(f, id, A.stickers, A.setStickers); } }))),
+        // CSS 点名这一件（她 2026-12-17「装饰不能单独写吗」）：装饰的 key 是做的时候随机起的，手机上看不见，
+        //   这里亮出来、一点就复制，贴进美化 CSS 就只管这一件（捏捏手感那种）。组件的 key 是固定的，也一并亮着
+        !A.isNew ? h("div", { "data-wk": "homecsskey", className: "flex items-center", style: { marginTop: 10, gap: 8, padding: "8px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
+          h("div", { className: "flex-1 min-w-0" },
+            h("div", { style: { fontFamily: F_BODY, fontSize: 11, color: t.fog } }, "美化 CSS 里只点名这一件，用这句"),
+            h("div", { style: { fontFamily: "ui-monospace,Menlo,monospace", fontSize: 12, color: t.ink, marginTop: 3, wordBreak: "break-all" } }, '[data-appkey="' + styleKey + '"]')),
+          h("button", { onClick: function () {
+              var txt = '[data-appkey="' + styleKey + '"]';
+              try { navigator.clipboard.writeText(txt).then(function () { if (typeof toast === "function") toast("复制好了"); }, function () { if (typeof toast === "function") toast("没复制上，长按那行字自己复制"); }); }
+              catch (e) { if (typeof toast === "function") toast("没复制上，长按那行字自己复制"); }
+            }, className: "shrink-0 active:opacity-65", style: { minHeight: 36, padding: "0 12px", borderRadius: 10, border: "1px solid " + t.line, background: "transparent", fontFamily: F_BODY, fontSize: 12.5, color: t.ink } }, "复制")) : null,
         // 已经在桌面上的那一件，才有得移走
         A.isWidget ? h("button", { "data-wk": "homewidgethide", onClick: function () { hideWidget(styleKey); }, className: "w-full active:opacity-65", style: { marginTop: 8, padding: "12px 0", borderRadius: 14, border: "1px solid rgba(194,90,74,.45)", background: "transparent", fontFamily: F_BODY, fontSize: 13, color: "#b4574a", minHeight: 44 } }, "从桌面移走（以后在「做一件装饰」里放回来）") : null,
         A.isWidget ? h("button", { onClick: function () { setStyleKey(null); setDecorStep("look"); setEditMode(true); }, className: "w-full active:opacity-65", style: { marginTop: 8, padding: "12px 0", borderRadius: 14, border: "1px solid " + t.line, background: "transparent", fontFamily: F_BODY, fontSize: 13, color: t.ink } }, "去整理位置")
