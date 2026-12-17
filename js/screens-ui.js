@@ -1564,7 +1564,9 @@ function RelComposer({ comp, setComp, characters, profile, draftProfile, maskPic
       h(Eyebrow, { style: { marginBottom: 10 } }, "算在谁身边"),
       h("div", { className: "grid grid-cols-2 gap-2 mb-5" },
         [pickCard("me", c.meChar === "me", () => set({ meChar: "me" }))].concat(
-          characters.map(ch => pickCard(ch.id, c.meChar === ch.id, () => set({ meChar: ch.id }))))),
+          characters.map(ch => pickCard(ch.id, c.meChar === ch.id, () => set({ meChar: ch.id }))),
+          // 配角也能当主人（她 2026-12-17）：挂在配角身边的人，生成照那个配角的简介编
+          (npcList || []).map(ch => pickCard(ch.id, c.meChar === ch.id, () => set({ meChar: ch.id }))))),
       // ⚠️她 2026-09-20：「给我自己的 npc 就让我自己写就行了，不用生成」。
       //   所以这一栏按主人分成两支：角色身边的人照旧【一枪生成】（她不认识那个世界里的人，
       //   让模型照人设编才省事）；她自己身边的人【她自己写】——闺蜜是什么样她比谁都清楚，

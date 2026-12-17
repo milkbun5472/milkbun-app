@@ -9803,6 +9803,8 @@ function Messages({
   characters,
   allChars,
   onCreateNpc,    // 配角页新建（她 2026-10-10）
+  onGenNpcs,      // 配角详情页「生成 TA 身边的人」（她 2026-12-17）
+  npcBusy,
   meName,
   onSaveNpcAvatar,
   friendReqs,
@@ -10502,7 +10504,7 @@ tab === "moments" && /*#__PURE__*/React.createElement(MomentsFeed, { onStoryRepl
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, (g.memberIds || []).length + " 人")),
             h(IChevR, { size: 15, color: t.line })))))
   , reqOpen && h(FriendReqPage, { t, reqs: friendReqs || [], onAnswer: onFriendReq, onClose: () => setReqOpen(false) })
-  , npcBook && h(NpcBook, { npcs: npcAll, owners: allChars || characters, meName: meName, onCreate: onCreateNpc, onSaveAvatar: onSaveNpcAvatar, onSaveBrief: onSaveNpcBrief, onChat: onChatNpc, onPromote: onPromoteNpc, onDelete: onDeleteNpc, onSetMem: onSetNpcMem, onSetMoments: onSetNpcMoments, onSetGender: onSetNpcGender, onSetOwner: onSetNpcOwner, onSetRef: onSetNpcRef, onClose: () => setNpcBook(false) })
+  , npcBook && h(NpcBook, { npcs: npcAll, owners: allChars || characters, meName: meName, onCreate: onCreateNpc, onGenNpcs: onGenNpcs, npcBusy: npcBusy, onSaveAvatar: onSaveNpcAvatar, onSaveBrief: onSaveNpcBrief, onChat: onChatNpc, onPromote: onPromoteNpc, onDelete: onDeleteNpc, onSetMem: onSetNpcMem, onSetMoments: onSetNpcMoments, onSetGender: onSetNpcGender, onSetOwner: onSetNpcOwner, onSetRef: onSetNpcRef, onClose: () => setNpcBook(false) })
   , rowMenu && h(Sheet, { onClose: () => setRowMenu(null) },
     h("div", { "data-wk": "mlrowmenu", className: "px-5 pb-6 pt-1" },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 10 } }, rowMenu.name || "配角"),
@@ -11039,12 +11041,13 @@ function MomentCompose({
 // 好友分组管理
 // 通讯录 → 配角：按主人分组的一本册子。整页，不是半窗（施工规则/no-half-sheet.md）。
 //   点头像就换（AvatarPicker 那一个，跟卷宗、群头像同一个）；换好的头像群聊和关系图都跟着用。
-function NpcBook({ npcs, owners, meName, onCreate, onSaveAvatar, onSaveBrief, onChat, onPromote, onDelete, onSetMem, onSetMoments, onSetGender, onSetOwner, onSetRef, onClose }) {
+function NpcBook({ npcs, owners, meName, onCreate, onGenNpcs, npcBusy, onSaveAvatar, onSaveBrief, onChat, onPromote, onDelete, onSetMem, onSetMoments, onSetGender, onSetOwner, onSetRef, onClose }) {
   const [promoArm, setPromoArm] = useState(null);   // 转正先问一句
   const t = useTheme();
   // 在这一页直接新建（她 2026-10-10：「不能创建的时候在 npc 页面弄吗」）：一步写好认识谁、各是什么关系，
   //   「在谁身边」可以不挂。落成走 app 那头的 addNpcLinked，跟关系页、秋秋同一处。
   const [making, setMaking] = useState(null);   // null | { name, brief, links: [{id, label}], owner }
+  const [kidAsk, setKidAsk] = useState({}), [kidN, setKidN] = useState({});   // 生成 TA 身边的人：每个配角各自那一格
   const people = [{ id: "me", name: meName || "我" }].concat((owners || []).filter(c => c && !c.npc), (npcs || []));
   // 删除要点两下：先问聊天要不要一起清（她 2026-10-07：通讯录这里原来只能发消息、删不掉）
   const [delArm, setDelArm] = useState(null);
@@ -11154,6 +11157,18 @@ function NpcBook({ npcs, owners, meName, onCreate, onSaveAvatar, onSaveBrief, on
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub } }, "自己发朋友圈"),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 3 } }, "开了就跟角色一样，偶尔自己发一条，你和认识TA的人能看见、能评论。每条算一次后台调用。")),
           h(Toggle, { on: !!cur.npcMoments, onChange: () => onSetMoments(cur.id, !cur.npcMoments), wk: "npcmomentson" }))) : null,
+      // 配角也能生成自己身边的人（她 2026-12-17「想要 npc 生成身边的 npc」→「可以做吧」）：跟正式角色那颗同一支 createNpc，
+      //   照这个配角的简介编、自动连上双向关系；生出来的挂在这个配角身边，层数不限
+      onGenNpcs ? h("div", { "data-wk": "npcgenkids", style: { marginTop: 12, background: t.bg2, border: "1px solid " + t.line, borderRadius: 14, padding: "12px 14px" } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub } }, "生成 TA 身边的人"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 3 } }, "照 TA 的简介想几个 TA 认识的人，挂在 TA 身边，自动连上关系。花一次后台调用。"),
+        h("input", { "data-wk": "npcgenask", value: (kidAsk[cur.id] || ""), onChange: e => { const v = e.target.value.slice(0, 120); setKidAsk(o => Object.assign({}, o, { [cur.id]: v })); }, placeholder: "想要什么样的人（可不填）",
+          style: { width: "100%", marginTop: 8, padding: "8px 10px", borderRadius: 10, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }),
+        h("div", { className: "flex items-center", style: { gap: 8, marginTop: 8 } },
+          [1, 2, 3].map(n => h("button", { key: n, "data-wk": "npcgenn", "data-on": (kidN[cur.id] || 1) === n ? "1" : "0", onClick: () => setKidN(o => Object.assign({}, o, { [cur.id]: n })),
+            style: { padding: "5px 12px", borderRadius: 999, border: "1px solid " + ((kidN[cur.id] || 1) === n ? t.ink : t.line), background: (kidN[cur.id] || 1) === n ? t.ink : "transparent", color: (kidN[cur.id] || 1) === n ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, n + " 个")),
+          h("button", { "data-wk": "npcgengo", disabled: !!npcBusy, onClick: () => { onGenNpcs(cur.id, String(kidAsk[cur.id] || "").trim(), kidN[cur.id] || 1); setKidAsk(o => Object.assign({}, o, { [cur.id]: "" })); }, className: "active:opacity-70 disabled:opacity-40",
+            style: { marginLeft: "auto", padding: "6px 16px", borderRadius: 999, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, npcBusy ? "在想…" : "生成"))) : null,
       onChat ? h("button", { onClick: () => onChat(cur.id), className: "w-full active:opacity-70",
         style: { marginTop: 16, padding: "12px 0", borderRadius: 12, background: t.ink, color: t.bg2, fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", border: "none" } }, "发消息") : null,
       // 转正（她 2026-10-15）：同一个 TA，只是从配角变成正式角色；先问一句再动
