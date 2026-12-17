@@ -22,7 +22,13 @@ body{font-family:"Songti SC","STSong","Noto Serif SC",serif;background:transpare
 .ttl small{display:block;font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.4em;color:#C9A98A}
 .ttl b{display:block;font-size:21px;letter-spacing:.06em;margin-top:6px}
 .ttl i{display:block;font-style:normal;font-size:12px;color:#C9A98A;margin-top:6px}
-.pp{position:relative;margin:16px 14px 0;background:#F7EEDD;border-radius:4px;padding:16px 16px 14px;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.pp{position:relative;margin:16px 14px 0;background:#EDE7E1;border-radius:14px;padding:0 12px 12px;box-shadow:0 10px 24px rgba(0,0,0,.35);overflow:hidden}
+.gh{margin:0 -12px 10px;padding:10px 0;text-align:center;font-family:-apple-system,sans-serif;font-size:13px;font-weight:600;color:#3B2A22;background:#F7F3EF;border-bottom:1px solid #DDD3C9}
+.msg{display:flex;gap:8px;margin:10px 0;align-items:flex-start}
+.msg i{flex:none;width:32px;height:32px;border-radius:9px;color:#fff;font-style:normal;font-family:-apple-system,sans-serif;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.msg small{display:block;font-family:-apple-system,sans-serif;font-size:11px;margin:0 0 3px 2px}
+.msg p{position:relative;display:inline-block;max-width:236px;background:#fff;border-radius:4px 12px 12px 12px;padding:8px 11px;font-family:-apple-system,"PingFang SC",sans-serif;font-size:14.5px;line-height:1.55;color:#2A221E;box-shadow:0 1px 1px rgba(0,0,0,.06)}
+.sys{margin:10px auto;width:max-content;max-width:90%;text-align:center;font-family:-apple-system,sans-serif;font-size:11.5px;color:#8A7C70;background:rgba(0,0,0,.06);border-radius:6px;padding:3px 8px}
 .act{margin:0 0 14px;font-size:14.5px;line-height:1.85}
 .act:last-child{margin-bottom:0}
 .act b{display:block;font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.3em;color:#8E1F24;margin-bottom:4px}
@@ -38,17 +44,20 @@ body{font-family:"Songti SC","STSong","Noto Serif SC",serif;background:transpare
 <div class="st">
   <div class="cur"></div><div class="lamp"></div>
   <div class="ttl"><small>脑内正在上演</small><b id="nm">{{剧名}}</b><i id="why">{{起因}}</i></div>
-  <div class="pp"><div id="sp">{{剧本}}</div></div>
+  <div class="pp"><div class="gh" id="gn">脑内群聊</div><div id="sp">{{剧本}}</div></div>
   <div class="end" id="end">{{回神}}</div>
   <div class="nav"><span id="pv">‹ 上一出</span><span id="nx">下一出 ›</span></div>
 </div>
 <script>(function(){
 var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)};
 function set(id,v){var e=$(id);e.textContent=v||'';e.style.display=v?'':'none'}
-function play(t){var box=$('sp');box.innerHTML='';var who={},C=['#8E1F24','#2F5D7C','#7A5C1E','#4E6B3A'];String(t||'').split(/\n+/).forEach(function(l){l=l.trim();if(!l)return;var d=document.createElement('div');
-  if(/^[（(].*[）)]$/.test(l)){d.className='ln act2';d.textContent=l}
-  else{var m=l.match(/^([^：:]{1,12})[：:]\s*(.*)$/);d.className='ln';if(m){if(!(m[1] in who))who[m[1]]=C[Object.keys(who).length%C.length];var b=document.createElement('b');b.style.color=who[m[1]];b.textContent=m[1]+'：';d.appendChild(b);d.appendChild(document.createTextNode(m[2]))}else d.textContent=l}
-  box.appendChild(d)})}
+function play(t){var box=$('sp');box.innerHTML='';var who={},C=['#C0504D','#4A7FA8','#B8892E','#5E8A4A'];String(t||'').split(/\n+/).forEach(function(l){l=l.trim();if(!l)return;var d=document.createElement('div');
+  if(/^[（(].*[）)]$/.test(l)){d.className='sys';d.textContent=l.replace(/^[（(]|[）)]$/g,'')}
+  else{var m=l.match(/^([^：:]{1,12})[：:]\s*(.*)$/);if(!m){d.className='sys';d.textContent=l}else{if(!(m[1] in who))who[m[1]]=C[Object.keys(who).length%C.length];var c=who[m[1]];d.className='msg';
+    var av=document.createElement('i');av.style.background=c;av.textContent=m[1].replace(/的?我$/,'').charAt(0)||'我';
+    var col=document.createElement('div');var nm=document.createElement('small');nm.textContent=m[1];nm.style.color=c;var bb=document.createElement('p');bb.textContent=m[2];
+    col.appendChild(nm);col.appendChild(bb);d.appendChild(av);d.appendChild(col)}}
+  box.appendChild(d)});$('gn').textContent='脑内群聊（'+(Object.keys(who).length||1)+'）'}
 function show(d){d=d||{};set('nm',d['剧名']||'无题');set('why',d['起因']?'起因：她说了「'+String(d['起因']).replace(/^[「“"]|[」”"]$/g,'')+'」':'');
   play(d['剧本']||d['心声']);set('end',d['回神']);
   $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
