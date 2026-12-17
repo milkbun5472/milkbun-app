@@ -2698,6 +2698,8 @@ function App() {
     // ⚠️认人只许有这一处：十几处 Notify.push 本来就各自带着 charId，与其每处再补一句
     //   「顺手把头像也带上」（改一处漏十处），不如让通知自己拿 charId 来问。
     //   群里说话的是成员、通知不带 charId，那一路直接递 iconRef。
+    // 多人照里认性别（她 2026-12-16 周刊封面三个女生画成了男的）：engine 那头按 id 回来问
+    window.__charGenderOf = id => { const c = id && (charactersRef.current || []).find(x => x && x.id === id); return (c && c.gender) || ""; };
     window.__notifAvatarRef = charId => {
       const c = charId && (charactersRef.current || []).find(x => x && x.id === charId);
       return (c && c.avatarImage) || "";

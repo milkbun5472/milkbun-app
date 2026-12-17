@@ -6858,15 +6858,23 @@ function buildMinimalPhotoPrompt(char, opts) {
   // （她 2026-08-22 截图）。要拿掉的只是【有风险的场景】，绝不是【这个人是谁】。
   const look = String((char && char.appearance) || "").replace(/\s+/g, " ").trim().slice(0, 120);
   const wear = String((char && char.photoOutfit) || "").replace(/\s+/g, " ").trim().slice(0, 60);
-  return "【最高优先级·就是这个人】画面里的" + (duo ? "两个人必须严格就是参考图里的这两位" : "人必须严格就是参考图里的那一位")
+  // 几个人、各是男是女（她 2026-12-16 周刊封面）：原来不管几个人都写「两个人」，性别也不提
+  const _cast = opts && Array.isArray(opts.cast) ? opts.cast.filter(x => x && x.name) : [];
+  const _nWord = _cast.length >= 3 ? _cast.length + " 个人" : "两个人";
+  const _sexLine = _cast.length ? (() => { const g = x => { const v = String(x.gender || (x.id && typeof window !== "undefined" && typeof window.__charGenderOf === "function" ? window.__charGenderOf(x.id) : "") || "").trim().toLowerCase();
+      return /^(女|她|女性|女生|f|female|woman)$/.test(v) ? "女性" : /^(男|他|男性|男生|m|male|man)$/.test(v) ? "男性" : ""; };
+    const rows = _cast.map(x => g(x) ? "「" + x.name + "」是" + g(x) : "").filter(Boolean);
+    return rows.length ? "【性别·不得改】" + rows.join("，") + "。\n" : ""; })() : "";
+  return "【最高优先级·就是这个人】画面里的" + (duo ? _nWord + "必须严格就是参考图里的这几位" : "人必须严格就是参考图里的那一位")
     + "：五官、脸型、发色瞳色、年龄感、性别、肤色完全照搬参考图，不许另造陌生人。\n"
+    + _sexLine
     + (look ? "【" + name + "的外貌·务必贴合】" + look + "\n" : "")
     + (wear ? "【穿着】" + wear + "\n" : (look ? "【穿着】按上述外貌里写的来；外貌没写明服装时，按这个人所处的时代与身份自然推导，别串到别的时代去。\n" : ""))
     + "照搬的只有【长相】：机位、视线方向和姿势按这张照片自己的情境另定，别沿用参考图的角度。\n"
     + (typeof photoShotPick === "function" && !duo ? "【这一张的机位】" + photoShotPick(kind) + "。\n" : "")
     + (opts && opts.paint ? "整张画成「" + String(opts.paint).slice(0, 40) + "」的画风，不是照片。" : anime ? "精致的二次元动画插画风格。" : "真实照片风格。")
     + (duo
-      ? "一张两人的自然合照：两人都清楚可辨，背景简单干净，画面平静、可公开展示。"
+      ? "一张" + _nWord + "的自然合照：每个人都清楚可辨，背景简单干净，画面平静、可公开展示。"
       : kind === "other"
         ? "一张由别人拍摄的自然生活照，不是自拍：人物清楚可辨，背景简单干净，画面平静、可公开展示。" + POV_HANDS_LINE + POV_FAR_LINE
         // v72.38：这一处跟 buildPhotoPrompt 里那句犯的是同一个病（同一层写在两处），
@@ -7293,6 +7301,12 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
       "。必须严格按各自的参考图还原各自的五官、脸型、" + (cast.some(cosWear) ? "肤色与年龄感（出 cos 的人只有发型、发色、瞳色照 cos 的角色，脸照参考图）" : "发色发型、瞳色、肤色与年龄感") + "；每张脸只许对应自己那张参考图，" +
       "绝不许互换、混合或平均化，也不许按下文的身份、种族或职业描述另造一张脸。"
       + (noRefIdx.length ? noRefIdx.map(i => names[i]).join("、") + "没有参考图，照下面写的外貌画，别借用任何一张参考图的脸。" : ""));
+    // 每个人是男是女写死（她 2026-12-16 周刊封面：三个女生画成了一男两女）：多人照里只给了脸和衣服，性别全靠模型看参考照猜。
+    //   档案里填了性别的照填；名单上没带就按 id 回去认（window.__charGenderOf，app.js 挂的）
+    const _sexOf = x => { const g = String(x.gender || (x.id && typeof window !== "undefined" && typeof window.__charGenderOf === "function" ? window.__charGenderOf(x.id) : "") || "").trim().toLowerCase();
+      return /^(女|她|女性|女生|f|female|woman)$/.test(g) ? "女性" : /^(男|他|男性|男生|m|male|man)$/.test(g) ? "男性" : ""; };
+    const _sexes = cast.map(_sexOf);
+    if (_sexes.some(Boolean)) parts.push("【每个人的性别·不得改】" + cast.map((x, i) => _sexes[i] ? names[i] + "是" + _sexes[i] : "").filter(Boolean).join("，") + "。照这个画：女性就画成女性、男性就画成男性，不许因为站位、衣着或气质把谁画成另一种性别。");
     cast.forEach((x, i) => {
       const ap = String(x.appearance || "").trim();
       // cos 那一张：出 cos 的人（衣服写着 cos）发型发色瞳色照角色；跟着逛的她照常
