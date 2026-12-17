@@ -2603,6 +2603,9 @@ function App() {
     if (!window.ChatRooms || typeof window.ChatRooms.hydrateChats !== "function") {
       for (const ch of c) cm[ch.id] = loadJSON("x_chat:" + ch.id, []);
     }
+    // 「给自己」不在角色名单里，开机原来不读（她 2026-12-16「我退出刷新后我生的图记录也没了」）：内存里是空的，
+    //   一发新消息就拿「空 + 这一条」把存档整个盖掉，之前写的、画的全没了。开机一起读进来
+    if (!cm[SELF_CHAT_ID]) cm[SELF_CHAT_ID] = loadJSON("x_chat:" + SELF_CHAT_ID, []);
     const gs = loadJSON("x_groups", []);
     for (const g of gs) gm[g.id] = loadJSON("x_gchat:" + g.id, []);
     setChats(cm);
@@ -40734,7 +40737,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       } catch (e) { toast("生成失败：" + ((e && e.message) || e)); return null; }
     }
   });else if (screen === "messages") body = /*#__PURE__*/React.createElement(Messages, {
-    onOpenSelfChat: () => { setActiveChar({ id: SELF_CHAT_ID, name: userName(profile), avatarImage: profile && profile.avatarImage, persona: "", isSelf: true }); setScreen("selfchat");
+    onOpenSelfChat: () => {
+      // 进来时内存里还没有就先从存档读（双保险：开机那一处漏了也不会拿空的去盖存档）
+      if (!Array.isArray(chatsRef.current[SELF_CHAT_ID])) { const saved = loadJSON("x_chat:" + SELF_CHAT_ID, []); setChats(p => Array.isArray(p[SELF_CHAT_ID]) ? p : { ...p, [SELF_CHAT_ID]: saved }); chatsRef.current = { ...chatsRef.current, [SELF_CHAT_ID]: saved }; }
+      setActiveChar({ id: SELF_CHAT_ID, name: userName(profile), avatarImage: profile && profile.avatarImage, persona: "", isSelf: true }); setScreen("selfchat");
       // 上一版（单独那一页）发过的搬进来：一次，搬完把旧的清掉
       (async () => { try { const old = loadJSON("x_selfChat", null); if (!Array.isArray(old) || !old.length) return;
         const out = [];
