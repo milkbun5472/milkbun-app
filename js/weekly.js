@@ -1717,7 +1717,7 @@
               splitAct(qa.a).map(function (seg, k) {
                 return seg.act
                   ? h("span", { key: k, style: { fontFamily: "'STKaiti','KaiTi',serif", fontStyle: "italic", color: L.muted } }, (typeof transShow === "function" ? transShow(seg.text) : seg.text))
-                  : h("span", { key: k }, seg.text);
+                  : h("span", { key: k }, (typeof transShow === "function" ? transShow(seg.text) : seg.text));   // 回答本身也挂译文（她 2026-12-16：韩语回答没有译键）
               }),
               // 老存档里那些接在句尾的 action 照旧显示得出来（新的一律夹在 a 里）
               qa.action ? h("span", { style: { fontFamily: "'STKaiti','KaiTi',serif", fontStyle: "italic", color: L.muted } }, "（" + qa.action + "）") : null,
