@@ -35160,8 +35160,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const lead = people[0];
     // 每个人带上自己的衣服（她 2026-10-14：「封面中间是个王爷，但穿的现代装」——原来名单里只有脸，衣柜只给了第一个人，
     //   别人就跟着「时尚杂志大片」穿成现代装）：固定服装锁 → 衣柜 → 他此刻身上那身
-    const cast = people.length > 1 ? people.map(c => { const w = String(((statesRef.current[c.id] || {}).wearing) || "").trim();
-      return { id: c.id, name: c.name, appearance: c.appearance, refPhoto: c.refPhoto, outfit: c.photoOutfit || "", closet: closetTextFor(c.id, 240) || (w ? "他平时这几天穿的：" + w : "") }; }) : null;
+    // 杂志拍摄穿造型师配的（她 2026-12-16「衣服咋给的，周刊不是应该让杂志选吗」）：原来名单里每人塞了衣柜，逐人那一条「从衣柜挑一套」
+    //   比场景里「造型师配的」那句具体，模型就照衣柜穿了。现在不给衣柜，标 styled；锁死的出图服装（photoOutfit）照旧最优先
+    const cast = people.length > 1 ? people.map(c => ({ id: c.id, name: c.name, gender: c.gender || "", appearance: c.appearance, refPhoto: c.refPhoto, outfit: c.photoOutfit || "", closet: "", styled: true })) : null;
     const names = people.map(c => c.remark || c.name);
     let cp = null, plan = null;
     if (kind === "cover" && window.PosterLayout) {

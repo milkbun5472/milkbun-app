@@ -7318,7 +7318,9 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
       const of = String(x.outfit || x.photoOutfit || "").trim();
       // 名单里那个「我」（id 为 __me）也要能吃到自己的衣柜，别只有角色有
       const cl = of ? "" : String(x.closet || (x.id === "__me" ? meCloset : "")).trim();
-      parts.push(of
+      parts.push(!of && x.styled
+        ? names[i] + "的穿着：这是杂志拍摄，身上是造型师给 TA 配的这一期大片造型（照上面场景里说的）——照 TA 的世界、年代和风格，比平时讲究、更上镜；别照搬参考照里的衣服，也别穿 TA 平常那几件。"
+        : of
         ? "【" + names[i] + " 的固定服装锁】" + names[i] + "每张图都必须完整穿着：" + of + "。不得换装、不得照搬参考照里的衣服、不得按场景另搭一套。" + OUTFIT_LOCK_GESTURE
         : cl
         ? names[i] + "的穿着：**别照搬参考照里的那身衣服**，从 TA 衣柜里【真有的】这几身里挑一套合场景的：\n" + cl + "\n挑一套穿全，别拼、别另编。"
@@ -7438,7 +7440,9 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   else if (opts.editorial) {
     const _ed = "【这一张是专业摄影师拍的" + (opts.editorial === "movie" ? "电影海报剧照" : "时尚杂志封面大片") + "，绝对不是自拍】第三人称，摄影师站在几米外用相机拍；画面里的人手里都没有手机或相机，画面边缘没有伸向镜头的手臂，不要广角怼脸。"
       + (opts.editorial === "movie" ? "电影感布光、有景深和氛围，像正式定妆海报，站位要有戏。" : "棚拍或精心挑过的外景，讲究的打光，摆时尚大片的姿势，表情有态度，像真的杂志人物。")
-      + (opts.editorialSpace || "画面上方和一侧要留出排字的空间，人物别顶满画面。");
+      + (opts.editorialSpace || "画面上方和一侧要留出排字的空间，人物别顶满画面。")
+      // 人设里写的日常穿着不算这一张的衣服（她 2026-12-16：周刊专访、封面还是穿平常那身）：上面人设那段把「衣着」也列成 canon，会压过造型师那句
+      + (opts.editorial === "magazine" ? "【这一张的衣服】人设里写的平时穿着、常穿的那几件，这一张不照——这是杂志拍摄，穿造型师给配的那一身（照场景里说的）；只有标了「固定服装锁」的人照锁的那身。" : "");
     const _si = parts.findIndex(x => typeof x === "string" && x.indexOf("场景/正在做什么：") === 0);
     if (_si >= 0) parts.splice(_si + 1, 0, _ed); else parts.push(_ed);
   }
