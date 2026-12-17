@@ -183,6 +183,10 @@ test("每一类都能从手机文件里选，认 app 自己导出的那种", () 
   const pe = JSON.parse(N.fromFile("persona", "他是个医生", "沈.txt").payload);
   assert.equal(pe.name, "沈"); assert.equal(pe.persona, "他是个医生");
   assert.throws(() => N.fromFile("preset", "{}", "p.json"), /预设/);
+  // 「文风」并进「文风预设」（她 2026-12-16）：预设那一格收一份纯文字，包成一条只有正文的预设
+  const tp = JSON.parse(N.fromFile("preset", "短句，冷", "冷调.txt").payload);
+  assert.equal(tp.presets.length, 1); assert.equal(tp.presets[0].name, "冷调"); assert.equal(tp.presets[0].free, "短句，冷"); assert.deepEqual(tp.presets[0].mods, []);
+  assert.ok(N.KINDS.find(k => k.key === "style").hidden, "文风那一格还摆在格子柜里");
 });
 
 test("Word 里的 CSS：弯引号、长破折号、全角标点改回来，别的不动", () => {
