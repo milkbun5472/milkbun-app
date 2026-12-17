@@ -9413,21 +9413,12 @@ function HomeCard({ card, profile, characters, onEditCard, onEditProfile, onOpen
     const rd = (k, d) => { try { return (typeof loadJSON === "function" ? loadJSON(k, d) : d); } catch (e) { return d; } };
     const lib = rd("x_memLib", []);
     const memN = Array.isArray(lib) ? lib.length : 0;
-    // 第几天：从这本档案里最早的那条东西算起（记忆 → 朋友圈 → 情书），一条都没有就是第 1 天
-    let first = 0;
-    const eat = ts => { const n = Number(ts) || 0; if (n && (!first || n < first)) first = n; };
-    (Array.isArray(lib) ? lib : []).forEach(m => eat(m && (m.ts || m.createdAt)));
-    const mom = rd("x_moments", []); (Array.isArray(mom) ? mom : []).forEach(m => eat(m && m.ts));
-    const lts = rd("x_coupleLetters", []); (Array.isArray(lts) ? lts : []).forEach(m => eat(m && m.createdAt));
+    // 第几天：从这本档案里最早的那条东西算起，一条都没有就是第 1 天。起点只在 core.js 的 homeFirstTs 一处算（顺手给开屏落缓存）
+    const first = typeof homeFirstTs === "function" ? homeFirstTs() : 0;
     // ⚠️数的是【日历天】不是【几个 24 小时】——算法只在 core.js 的 homeDayNo 一处
     //   （她 2026-09-05：「昨天就是 63 天了，今天还显示 63」：起点在晚上，
     //   原来那个数就在每天晚上翻，白天一整天都慢一天）。
     const dayN = typeof homeDayNo === "function" ? homeDayNo(first) : 1;
-    // 起点落一份小缓存给开屏读（v62.23，她：「开屏的天数跟名片一样」）。
-    // 开屏跑在一切脚本之前，loadJSON/IDB 都还不存在，它自己去算必然掉进
-    // 上面那个「直接读 localStorage 永远是 null」的坑——所以算法只在这儿一处，
-    // 开屏只读这个起点。写 ts 不写天数：天数每天都变，起点一旦有了就不动。
-    try { if (first) localStorage.setItem("x_firstDayTs", String(first)); } catch (e) {}
     return [[(characters || []).length, "认识"], [memN, "记忆"], [dayN, "天"]];
     // 只在名片挂上来时算一次：这几样都是慢慢长的，不值得每次重渲都翻一遍仓库
     // eslint-disable-next-line

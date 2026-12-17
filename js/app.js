@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.455";
+const APP_VERSION = "v91.456";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -5058,6 +5058,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         .then(() => { if (typeof syncMemVecsToCloud === "function") return syncMemVecsToCloud(memLibRef.current); })
         .catch(() => {});
       if (typeof hydrateLoreVecs === "function") hydrateLoreVecs().then(() => ensureLoreVecs(loreRef.current)).catch(() => {});
+      // 开屏那行「第几天」的起点：主屏没摆名片也要算一次，不然开屏永远是第 1 天（2026-12-17）
+      if (typeof homeFirstTs === "function") { try { homeFirstTs(); } catch (e) {} }
     }, 3500);
     return () => clearTimeout(t);
   }, []);

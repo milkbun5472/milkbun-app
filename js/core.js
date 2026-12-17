@@ -352,6 +352,20 @@ function homeDayNo(firstTs, now) {
   const B = new Date(b.getFullYear(), b.getMonth(), b.getDate());
   return Math.max(1, Math.round((B - A) / 86400000) + 1);
 }
+// 「来这儿第几天」的起点：这本档案里最早的那条东西（记忆 → 朋友圈 → 情书），算完顺手落一份 x_firstDayTs 给开屏读。
+//   开屏跑在一切脚本之前，读不了 IDB，只认这份小缓存。原来只有主屏名片挂上来时才算、才写：
+//   主屏没摆名片的人（她 2026-12-17 群里报「开屏显示第一天，里面数据还在」），开屏就永远是第 1 天。
+//   现在开机读完存档也算一次（app.js），名片照旧调这一处。
+function homeFirstTs() {
+  const rd = (k, d) => { try { return (typeof loadJSON === "function" ? loadJSON(k, d) : d); } catch (e) { return d; } };
+  let first = 0;
+  const eat = ts => { const n = Number(ts) || 0; if (n && (!first || n < first)) first = n; };
+  const lib = rd("x_memLib", []); (Array.isArray(lib) ? lib : []).forEach(m => eat(m && (m.ts || m.createdAt)));
+  const mom = rd("x_moments", []); (Array.isArray(mom) ? mom : []).forEach(m => eat(m && m.ts));
+  const lts = rd("x_coupleLetters", []); (Array.isArray(lts) ? lts : []).forEach(m => eat(m && m.createdAt));
+  try { if (first) localStorage.setItem("x_firstDayTs", String(first)); } catch (e) {}
+  return first;
+}
 // wmo 天气码 → 上面那七种画法（和 engine.js 的 wmoEmoji 一一对应）
 function wmoKind(c) {
   if (c === 0 || c === 1) return "sun";
