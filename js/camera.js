@@ -513,7 +513,7 @@
     const genCut = async () => {
       if (cutBusy || cutJob || !props.onGenCutout) return;
       const pid = cutFor, pose = cutPose, opt = { frame: cutFrame, fits: fitsFor([cutFor]), style: cutStyle };
-      camJobRun("cut", { pid }, async () => { const raw = await props.onGenCutout(pid, pose, opt); const png = await keyGreen(raw); return await cutSave(pid, png, cutStyle === "chibi" ? "chibi" : "gen"); });
+      camJobRun("cut", { pid }, async () => { const raw = await props.onGenCutout(pid, pose, opt); const png = await keyGreen(raw); const k = await cutSave(pid, png, cutStyle === "chibi" ? "chibi" : "gen"); await toRoll(png, cutStyle === "chibi" ? "Q版立绘" : "立绘", [pid], pose); return k; });
     };
     const pickCut = async e => {
       const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f || cutBusy) return;
@@ -524,12 +524,13 @@
     };
     // 胶卷（她 2026-11-26「拍完大退重进怎么就没了」）：图本来就进了本机图库，丢的是这张清单——
     //   清单不另存，开相机时照图库里 img_camroll_ 的键排出来；拍的/画的写在键尾，时间是键里那段 36 进制
-    const ROLL_DESC = { s: "拍的", g: "画的" };
+    // r／q：抠图人生出来的立绘，真人和Q版各存一份进胶卷（她 2026-12-17「立绘正版q版都单独存进相册」）
+    const ROLL_DESC = { s: "拍的", g: "画的", r: "立绘", q: "Q版立绘" };
     // 按角色分（她 2026-11-26）：画面里有谁也写在键尾（各自 encode、用 ~ 连），胶卷那一排按人筛
     // 画的那张当时写的画面也留着（群友 2026-11-28「希望能显示提示词，有些好看但忘了哪个提示词」）：x_camRollMeta[键] = { prompt }
     const rollMeta = () => { try { return (typeof loadJSON === "function" ? loadJSON("x_camRollMeta", {}) : {}) || {}; } catch (e) { return {}; } };
     const setRollMeta = fn => { try { if (typeof saveJSON === "function") saveJSON("x_camRollMeta", fn(rollMeta())); } catch (e) {} };
-    const toRoll = async (blob, desc, pids, prompt, quiet) => { try { if (typeof idbImgPut !== "function") return; const ps = (pids || []).filter(x => x && x !== "me"), ts = Date.now(), k = "img_camroll_" + ts.toString(36) + "_" + (desc === "画的" ? "g" : "s") + (ps.length ? "_" + ps.map(encodeURIComponent).join("~") : ""); await idbImgPut(k, blob); if (String(prompt || "").trim()) setRollMeta(m => Object.assign({}, m, { [k]: { prompt: String(prompt).trim() } })); if (!quiet) setRoll(l => [{ imgKey: k, ts, desc, pids: ps }].concat(l)); return k; } catch (e) { return ""; } };
+    const toRoll = async (blob, desc, pids, prompt, quiet) => { try { if (typeof idbImgPut !== "function") return; const ps = (pids || []).filter(x => x && x !== "me"), ts = Date.now(), k = "img_camroll_" + ts.toString(36) + "_" + (Object.keys(ROLL_DESC).find(c => ROLL_DESC[c] === desc) || "s") + (ps.length ? "_" + ps.map(encodeURIComponent).join("~") : ""); await idbImgPut(k, blob); if (String(prompt || "").trim()) setRollMeta(m => Object.assign({}, m, { [k]: { prompt: String(prompt).trim() } })); if (!quiet) setRoll(l => [{ imgKey: k, ts, desc, pids: ps }].concat(l)); return k; } catch (e) { return ""; } };
     useEffect(() => { let live = true;
       (async () => { try { if (typeof idbAllKeys !== "function" || typeof idbImgOpen !== "function") return;
         const ks = (await idbAllKeys(idbImgOpen) || []).map(String).filter(k => k.indexOf("img_camroll_") === 0);
@@ -693,7 +694,9 @@
     };
     // 拍过的那一排：点开就是拍完那一页（存到手机、给TA看照旧），左下换成「删除」——删的是本机图库里这一张
     const rollPeople = chars.filter(c => roll.some(x => (x.pids || []).indexOf(c.id) >= 0));
-    const rollShown = rollWho && rollPeople.some(c => c.id === rollWho) ? roll.filter(x => (x.pids || []).indexOf(rollWho) >= 0) : roll;
+    const [rollKind, setRollKind] = useState("");   // 按类筛：空＝全部；照片／立绘／Q版立绘
+    const rollShown = (rollWho && rollPeople.some(c => c.id === rollWho) ? roll.filter(x => (x.pids || []).indexOf(rollWho) >= 0) : roll)
+      .filter(x => !rollKind || (rollKind === "照片" ? x.desc !== "立绘" && x.desc !== "Q版立绘" : x.desc === rollKind));
     const openRoll = async p => {
       try { const blob = typeof idbImgGet === "function" ? await idbImgGet(p.imgKey) : null; if (!blob) throw new Error("这张在本机图库里找不到了");
         setLook(null); setShot({ url: URL.createObjectURL(blob), blob, k: p.imgKey, fromRoll: true, gen: p.desc === "画的", pids: p.pids || [], prompt: (rollMeta()[p.imgKey] || {}).prompt || "" }); }
@@ -818,6 +821,10 @@
               rollSel ? h("button", { "data-wk": "cambtn", "data-part": "rollall", onClick: () => { const all = rollShown.map(x => x.imgKey); setRollSel(rollSel.length === all.length ? [] : all); }, style: { border: "none", background: "transparent", color: "#4a3f47", fontSize: FS(12), padding: 0 } }, rollSel.length === rollShown.length ? "全不选" : "全选") : null,
               rollSel ? h("button", { "data-wk": "cambtn", "data-part": "rolldel", disabled: !rollSel.length, onClick: () => delRollMany(rollSel), style: { border: "none", background: "transparent", color: "#e0457b", fontSize: FS(12), fontWeight: 600, padding: 0, opacity: rollSel.length ? 1 : .4 } }, "删掉") : null,
               !grid ? h("button", { "data-wk": "cambtn", "data-part": "rollopen", onClick: () => { setRollSel(null); switchMode("roll"); }, style: { border: "none", background: "transparent", color: "#e0457b", fontSize: FS(12), fontWeight: 600, padding: 0 } }, "全部 " + roll.length + " 张 ›") : h("button", { "data-wk": "cambtn", "data-part": "rollpick", onClick: () => setRollSel(rollSel ? null : []), style: { border: "none", background: "transparent", color: "#9a8592", fontSize: FS(12), padding: 0 } }, rollSel ? "取消" : "选择")),
+            roll.some(x => x.desc === "立绘" || x.desc === "Q版立绘") ? h("div", { "data-wk": "camrollkind", style: { display: "flex", gap: 6, overflowX: "auto", paddingBottom: 8 } },
+              [["", "全部"], ["照片", "照片"], ["立绘", "立绘"], ["Q版立绘", "Q版立绘"]].map(([k, zh]) => { const on = rollKind === k;
+                return h("button", { key: k || "all", "data-wk": "camrollkindone", "data-on": on ? "1" : "0", onClick: () => setRollKind(k),
+                  style: { flexShrink: 0, height: 28, padding: "0 12px", borderRadius: 14, border: on ? "none" : "1px solid rgba(0,0,0,.1)", background: on ? GRAD : "#fff", color: on ? "#fff" : "#4a3f47", fontSize: FS(12) } }, zh); })) : null,
             rollPeople.length ? h("div", { "data-wk": "camrollwho", style: { display: "flex", gap: 6, overflowX: "auto", paddingBottom: 8 } },
               [{ id: "", name: "全部" }].concat(rollPeople).map(p => { const on = rollWho === p.id;
                 return h("button", { key: p.id || "all", "data-wk": "camrollwhoone", "data-on": on ? "1" : "0", onClick: () => setRollWho(p.id),
