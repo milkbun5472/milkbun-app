@@ -15444,7 +15444,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }
       // 兜底补捞标量字段：坏 JSON / 只 salvage 到 word 时，动作 action、穿着 wearing、心声 thought、心情 mood 常常整条丢，
       // 状态卡就【冻住不变】（动作一直不改、衣服换场景也不换）。逐个从 raw 里正则抠回来，别只救气泡。
-      const salvageStr = key => { const m = String(raw || "").match(new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"')); if (m) { try { return JSON.parse('"' + m[1] + '"'); } catch (e) { return m[1]; } } return null; };
+      // ⚠️值里夹着没转义的引号（「低头看了眼"那条"消息」）时，老正则停在第一个引号上，动作只剩半句（她 2026-12-17 截图：动描停在「低头」）。
+      //   先找「引号后面紧跟着 ,"下一个键": 或 }」的那个收尾，找不到才退回老写法。
+      const salvageStr = key => { const r = String(raw || ""); const m2 = r.match(new RegExp('"' + key + '"\\s*:\\s*"([\\s\\S]*?)"\\s*(?=,\\s*"[A-Za-z_]+"\\s*:|\\})')); const m = m2 || r.match(new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"')); if (m) { const v = m2 ? m[1].replace(/(^|[^\\])"/g, '$1\\"') : m[1]; try { return JSON.parse('"' + v.replace(/\n/g, "\\n") + '"'); } catch (e) { return m[1]; } } return null; };
       // 约回：TA这轮说了「等我…再找你」→ 记下什么时候该回来。到点由 tick 直接发，不看动念。
       try {
         // 模型没填、可TA嘴上说了「拿到了跟你说」→ 照那句补上。
