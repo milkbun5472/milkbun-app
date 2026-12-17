@@ -11,11 +11,18 @@ function ModelChips({ models, value, onPick }) {
   const t = useTheme();
   const [favs, setFavs] = useState(() => { try { const v = loadJSON("x_modelFavs", []); return Array.isArray(v) ? v : []; } catch (e) { return []; } });
   const pressT = useRef(null), fired = useRef(false);
+  // 搜（她 2026-12-17「拉取模型能搜索吗」）：本机筛、不重拉不花调用；空格隔开的几个词都得对上，不分大小写
+  const [mq, setMq] = useState("");
   if (!models || !models.length) return null;
   const toggle = m => { const n = favs.indexOf(m) >= 0 ? favs.filter(x => x !== m) : favs.concat([m]); setFavs(n); saveJSON("x_modelFavs", n); if (typeof window.__toast === "function") window.__toast(n.indexOf(m) >= 0 ? "收藏了 " + m : "取消收藏 " + m); };
-  const list = models.filter(m => favs.indexOf(m) >= 0).concat(models.filter(m => favs.indexOf(m) < 0));
+  const words = mq.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = m => !words.length || words.every(w => String(m).toLowerCase().indexOf(w) >= 0);
+  const list = models.filter(m => favs.indexOf(m) >= 0 && hit(m)).concat(models.filter(m => favs.indexOf(m) < 0 && hit(m)));
   return h("div", null,
     h("div", { "data-wk": "modelchiptip", style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "长按一个收藏，收藏的排最前；下架了也记着，再上架还在。"),
+    models.length > 6 ? h("input", { "data-wk": "modelsearch", value: mq, onChange: e => setMq(e.target.value), placeholder: "搜模型名（" + models.length + " 个）",
+      style: { width: "100%", marginTop: 6, padding: "6px 10px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }) : null,
+    words.length && !list.length ? h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "没有名字里带「" + mq.trim() + "」的模型") : null,
     h("div", { "data-wk": "block", className: "flex flex-wrap gap-1.5", style: { marginTop: 6, maxHeight: 118, overflowY: "auto" } },
     list.map(m => { const on = value === m, fav = favs.indexOf(m) >= 0;
       return h("button", { key: m, "data-wk": "modelchip", "data-on": fav ? "1" : "0",
