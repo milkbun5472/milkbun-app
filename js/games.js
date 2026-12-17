@@ -2962,10 +2962,10 @@
               rows.length ? null : h("div", { style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "rgba(233,220,214,.4)", padding: "8px 0" } }, "先跟队友对一对今晚刀谁"),
               rows.map(function (x, i) {
                 const mine = x.who === myName, sys = x.who === "（系统）";
-                if (sys) return h("div", { key: i, style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(233,220,214,.45)" } }, x.text);
+                if (sys) return h("div", { key: i, style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(233,220,214,.45)" } }, (typeof transShow === "function" ? transShow(x.text) : x.text));
                 return h("div", { key: i, style: { display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start" } },
                   mine ? null : h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#d98c79", margin: "0 0 2px 4px" } }, x.who),
-                  h("div", { style: { maxWidth: "82%", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.5, color: mine ? "#2a1f1c" : "#f1e6e1", background: mine ? "#e3a593" : "rgba(255,255,255,.07)", borderRadius: mine ? "12px 12px 4px 12px" : "12px 12px 12px 4px", padding: "6px 10px", wordBreak: "break-word" } }, x.text));
+                  h("div", { style: { maxWidth: "82%", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.5, color: mine ? "#2a1f1c" : "#f1e6e1", background: mine ? "#e3a593" : "rgba(255,255,255,.07)", borderRadius: mine ? "12px 12px 4px 12px" : "12px 12px 12px 4px", padding: "6px 10px", wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(x.text) : x.text)));
               }),
               wolfChatBusy ? h("div", { style: { alignSelf: "flex-start", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "rgba(233,220,214,.5)", background: "rgba(255,255,255,.05)", borderRadius: 12, padding: "5px 10px" } }, "队友在想……") : null),
             h("div", { style: { display: "flex", gap: 6, alignItems: "center", background: "rgba(0,0,0,.25)", borderRadius: 999, padding: 4 } },
@@ -7360,7 +7360,7 @@
         if (l.node) return h("div", { key: i, style: { alignSelf: "stretch" } }, (typeof transShow === "function" ? transShow(l.node) : l.node));   // 夹在对话里的一张卡（约会每站的小票）
         if (l.sys) return h("div", { key: i, style: { alignSelf: "center", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, l.sysWho ? saidOf(l.text, props.charOf ? props.charOf({}) : null) : l.text);
         if (l.me) return h("div", { key: i, "data-wk": "gametalkrow", "data-me": "1", style: { display: "flex", justifyContent: "flex-end", gap: 7, alignItems: "flex-start" } },
-          h("div", { style: bub(true) }, l.text), pAvatar({ isUser: true, name: props.uName, char: props.me }, 28));
+          h("div", { style: bub(true) }, (typeof transShow === "function" ? transShow(l.text) : l.text)), pAvatar({ isUser: true, name: props.uName, char: props.me }, 28));
         const c = props.charOf(l);
         return h("div", { key: i, "data-wk": "gametalkrow", "data-me": "0", style: { display: "flex", gap: 7, alignItems: "flex-start" } },
           pAvatar(c ? { char: c, name: l.name } : { name: l.name }, 28),

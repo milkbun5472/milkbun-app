@@ -11904,7 +11904,7 @@ function DiaryEntryView({ entry, char, isMe, chars, onBack, onDelete, onSetDate,
       (entry.paras || []).map((p, i) => {
         if (p.pasted) return h("div", { "data-wk": "block", key: i, style: { position: "relative", margin: "8px 2px 24px", padding: "13px 14px", background: "rgba(" + iRGB + ",.045)", border: "1px solid rgba(" + iRGB + ",.10)", borderRadius: 3, transform: "rotate(-.6deg)", boxShadow: "0 2px 10px rgba(0,0,0,.06)", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.8, color: t.sub, whiteSpace: "pre-wrap", textAlign: "center" } },
           h("span", { "aria-hidden": "true", style: { position: "absolute", top: -8, left: "42%", width: 46, height: 15, background: "rgba(" + iRGB + ",.07)", border: "1px solid rgba(" + iRGB + ",.06)", transform: "rotate(-3deg)" } }),
-          p.text);
+          (typeof transShow === "function" ? transShow(p.text) : p.text));
         const body = { fontFamily: F_BODY, fontSize: "calc(16.5px * var(--app-fs, 1))", lineHeight: 2.05, color: t.ink, marginBottom: 20 };
         // 划掉的、涂黑的也带中文（群友 2026-11-07：「日记中的划线和黑块块部分也没有翻译」）：
         //   写的时候交了中文就摆在底下（划掉的那句中文也划掉；黑块的中文点开才露）；没交就在原文上挂「译」
@@ -19077,7 +19077,7 @@ function SpaceBook({ partner, book, entries, busy, onAdd, onReply, onRemove, onT
             h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#fff", background: e.closed ? "#4f7a5a" : book.band, borderRadius: 999, padding: "2px 9px" } }, e.closed ? "到了" : "在路上"),
             h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "#8a7f70" } }, who(e.by) + " · " + date)),
           h("div", { key: "b", style: { position: "relative", paddingLeft: 20, marginTop: 10, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.6, color: ink, whiteSpace: "pre-wrap" } },
-            h("span", { style: { position: "absolute", left: 3, top: 5, width: 9, height: 9, borderRadius: 999, background: book.band } }), e.body)];
+            h("span", { style: { position: "absolute", left: 3, top: 5, width: 9, height: 9, borderRadius: 999, background: book.band } }), (typeof transShow === "function" ? transShow(e.body) : e.body))];
         else if (book.key === "favor") head = [
           h("div", { key: "r", className: "flex", style: { gap: 8, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: ink } },
             h("span", { style: { width: 42, flexShrink: 0, fontSize: "calc(11px * var(--app-fs, 1))", color: "#8a7f70", paddingTop: 2 } }, date),

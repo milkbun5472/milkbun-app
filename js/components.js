@@ -4115,7 +4115,7 @@ function PetsWidget({ characters, now, homeSize, editMode }) {
         h("div", { className: "min-w-0", style: { flex: 1 } },
           h("div", { className: "flex items-baseline min-w-0", style: { gap: 8 } },
             h("span", { "data-wk": "wtitle", style: { fontFamily: F_DISPLAY, fontSize: 13.5, color: t.ink, flexShrink: 0 } }, p.name),
-            h("span", { "data-wk": "wrow", className: "min-w-0", style: Object.assign({ flex: 1, fontFamily: F_BODY, fontSize: 12.5, color: t.ink }, line) }, p.doing)),
+            h("span", { "data-wk": "wrow", className: "min-w-0", style: Object.assign({ flex: 1, fontFamily: F_BODY, fontSize: 12.5, color: t.ink }, line) }, (typeof transShow === "function" ? transShow(p.doing) : p.doing))),
           bars))
     : h(GlassCard, { onClick: open, onPointerDown: hold, style: { padding: "12px 16px", cursor: "pointer", height: forced ? "100%" : "auto", display: "flex", flexDirection: "column", justifyContent: "center", overflow: "hidden" } },
         h("div", { className: "flex items-center gap-2", style: { marginBottom: 6 } },
@@ -4339,7 +4339,7 @@ function WheelWidget({ editMode, onReact }) {
   const lbl = glassLabelInk(onWall, t);
   return h("div", { onClick: () => { if (!editMode) setOpen(true); }, className: "w-full h-full flex flex-col items-center justify-center",
     style: { cursor: "pointer", position: "relative", overflow: "visible", padding: "2px 0" } },
-    data.title ? h("div", { "data-wk": "wtitle", className: "shrink-0", style: Object.assign({ fontFamily: F_BODY, fontSize: 10.5, marginBottom: 2, maxWidth: "96%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, lbl) }, data.title) : null,
+    data.title ? h("div", { "data-wk": "wtitle", className: "shrink-0", style: Object.assign({ fontFamily: F_BODY, fontSize: 10.5, marginBottom: 2, maxWidth: "96%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, lbl) }, (typeof transShow === "function" ? transShow(data.title) : data.title)) : null,
     h("div", { "data-wk": "wicon", "data-part": "wheel", className: "flex-1 min-h-0", style: { position: "relative", aspectRatio: "1 / 1", maxWidth: "100%", maxHeight: "100%", display: "flex", alignItems: "center", justifyContent: "center", filter: "drop-shadow(0 6px 16px rgba(30,26,22,.28))" } },
       h(WheelDisc, { items: items, angle: 0, spinning: false, size: "100%", labels: true, colors: wheelColorsFor(data, t), trim: wheelTrimFor(data, t) }),
       h("div", { style: { position: "absolute", top: "-3%", left: "50%", transform: "translateX(-50%)", width: "18%" } }, h(WheelNeedle, { size: "100%", trim: wheelTrimFor(data, t) }))),
@@ -14088,7 +14088,7 @@ function CallSubtitle({ line, onPhoto, actions = [] }) {
     className: "flex-1 min-h-0 overflow-y-auto px-7",
   }, h("div", { style: { minHeight: "100%", display: "flex", flexDirection: "column", gap: 14, padding: "12px 0" } },
     text && actions.length ? h("div", { "data-call-actions": true, style: { color: "rgba(255,255,255,.85)", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.65, textAlign: "center", whiteSpace: "pre-wrap", overflowWrap: "anywhere", textShadow: "0 1px 8px rgba(0,0,0,.9)" } },
-      actions.map((m, i) => h("div", { key: i }, m.content))) : null,
+      actions.map((m, i) => h("div", { key: i }, (typeof transShow === "function" ? transShow(m.content) : m.content)))) : null,
     (text && who) ? h("div", { "data-call-subtitle-who": true, style: {
       width: "100%", alignSelf: "center", maxWidth: 560, textAlign: "center", marginBottom: -10,
       fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", letterSpacing: .5, color: "rgba(255,255,255,.55)",
@@ -16508,7 +16508,7 @@ function CallEndPill({ m, chars, clockId, onBg, i, selMode, selected, startPress
       m.shots.map(k => h(CallShotThumb, { key: k, imgKey: k }))) : null,
     m.sum && !open ? h("div", { "data-wk": "note", "data-part": "callsum", style: Object.assign({ fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4, maxWidth: "76%", textAlign: "center", lineHeight: 1.5 },
       // 这一行原来也是直接写在背景上的字，壁纸一来就看不清
-      onBg ? { background: "rgba(255,255,255,0.62)", backdropFilter: "blur(7px)", WebkitBackdropFilter: "blur(7px)", borderRadius: 9, padding: "3px 10px" } : {}) }, m.sum) : null,
+      onBg ? { background: "rgba(255,255,255,0.62)", backdropFilter: "blur(7px)", WebkitBackdropFilter: "blur(7px)", borderRadius: 9, padding: "3px 10px" } : {}) }, (typeof transShow === "function" ? transShow(m.sum) : m.sum)) : null,
     open ? h("div", { "data-wk": "block", style: { marginTop: 8, width: "88%", background: t.bg2, border: "1px dashed " + t.line, borderRadius: 12, padding: "10px 13px", maxHeight: 300, overflowY: "auto" } },
       log.map((l, j) => l.act
         ? h("div", { key: j, style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, textAlign: "center", margin: "5px 0" } }, (l.senderName ? l.senderName + " " : "") + "（" + l.content + "）")

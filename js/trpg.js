@@ -3227,7 +3227,7 @@
             h("div", { style: S.txt }, transShow(m.content)),
             camp.ended && m.truth ? h("div", { style: { marginTop: 8, paddingTop: 8, borderTop: "1px dashed " + t.line } },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: 2, color: m.hidden ? "#a4442e" : t.fog, marginBottom: 4 } }, m.hidden ? "那边真正发生的(他们没全说)" : "那边真正发生的(他们说的是实话)"),
-              h("div", { style: Object.assign({}, S.txt, { fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub }) }, m.truth)) : null)
+              h("div", { style: Object.assign({}, S.txt, { fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub }) }, (typeof transShow === "function" ? transShow(m.truth) : m.truth))) : null)
         // 捎来的信:一张折过的纸,落款在右下
         : m.role === "letter"
         ? h("div", { "data-wk": "trpgmsg", "data-kind": "letter", key: m.id, style: { margin: "10px 22px", padding: "12px 14px", background: t.bg2, border: "1px solid " + t.line, borderRadius: 4, boxShadow: "2px 3px 0 " + t.line, transform: "rotate(-.6deg)" } },
@@ -3572,7 +3572,7 @@
           h("div", { style: { flex: 1, minWidth: 0, paddingRight: 26 } },
             h("div", { "data-wk": "trpgcamptitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, (typeof transShow === "function" ? transShow(c.title) : c.title)),
             c.branchedFrom ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, "⑂ 分支自「" + (c.branchedFrom.title || "原团") + "」第 " + (c.branchedFrom.at || 0) + " 拍") : null,
-            h("div", { "data-wk": "trpgcampsub", style: Object.assign({}, S.txt, { color: t.sub, fontSize: "calc(12px * var(--app-fs, 1))", marginTop: 4, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }) }, c.world))),
+            h("div", { "data-wk": "trpgcampsub", style: Object.assign({}, S.txt, { color: t.sub, fontSize: "calc(12px * var(--app-fs, 1))", marginTop: 4, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }) }, (typeof transShow === "function" ? transShow(c.world) : c.world)))),
         // 章节点：走过的实心、正在的空心大一圈、还不知道的虚线
         h("div", { style: { position: "relative", display: "flex", alignItems: "center", gap: 5, padding: "9px 13px 0" } },
           c.stages.map((st, i) => {
