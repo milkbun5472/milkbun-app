@@ -238,7 +238,7 @@
       if (x.on) on.push(id);
     });
     if (!modules.length) return null;
-    return { modules, presets: [{ id: "sp_pl_" + tag, name: (String(fallbackName || "").trim() || "导入的预设").slice(0, 24), mods: on }] };
+    return { modules, presets: [{ id: "sp_pl_" + tag, srcCat: cat, name: (String(fallbackName || "").trim() || "导入的预设").slice(0, 24), mods: on }] };   // srcCat：复制一份以后还认得是哪一格
   }
   // preset: { id, name, mods:[moduleId...]（数组顺序就是喂进去的顺序）, free:"手写/导入的整段", freePos:"before"|"after", ts }
   // 线下老的那排文风搬进来（她 2026-12-12「这俩是不是一样的，收一下」）：内置五种和她以前自定义、导入的（x_offlineStyles），
