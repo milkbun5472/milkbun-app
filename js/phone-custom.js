@@ -135,6 +135,11 @@
   //   落进你们的聊天、他知道你翻了他手机。小房间那部没有这条（房间里不碰主线）
   function AppPage({ char, app, onBack, host, toast, onPeek }) {
     const [a, setA] = React.useState(app), [busy, setBusy] = React.useState(false), [err, setErr] = React.useState(""), [redo, setRedo] = React.useState(false);
+    const [menu, setMenu] = React.useState(false);
+    // 整个 app 发给他：界面里没做「发给他」的（早先生成的那几版）也能转；摘这一份内容里的字，最多三千字
+    const sendHim = () => { const bits = []; const walk = v => { if (bits.join("").length > 2800 || v == null) return; if (typeof v === "string") { const t = v.replace(/\s+/g, " ").trim(); if (t) bits.push(t); } else if (Array.isArray(v)) v.forEach(walk); else if (typeof v === "object") Object.keys(v).forEach(k => k.indexOf("__") === 0 ? null : walk(v[k])); };
+          walk(a.data); if (!bits.length) return toast && toast("里面还没有内容");
+          onPeek({ tier: "quiet", label: a.name, what: a.name, title: a.name, text: bits.join("｜").slice(0, 3000) }); toast && toast("发给他了"); };
     const refresh = async () => {
       if (busy || !host) return; setBusy(true); setErr("");
       try { const d = await host.data(char, dataInstruction(a, char.remark || char.name), a.data, false, null, a.id);   // 最后一个：避重时不拿它自己
@@ -150,15 +155,16 @@
       h(Frame, { key: "f" + (a.dataTs || 0), html: a.ui, data: a.data, state: a.state, title: a.name,
         onForward: onPeek ? (tt, tx) => { if (!S(tt).trim() && !S(tx).trim()) return; onPeek({ tier: "quiet", label: a.name, what: a.name, title: S(tt).slice(0, 200), text: S(tx).slice(0, 3000) }); toast && toast("发给他了"); } : null, onSave: st => { const l = patchApp(char.id, a.id, () => ({ state: st })); setA(l.find(x => x.id === a.id) || a); }, onFail: m => setErr("界面出错了：" + m), onOk: () => setErr("") }),
       floatBack(onBack),
-      // 整个 app 发给他：界面里没做「发给他」的（早先生成的那几版）也能转；摘这一份内容里的字，最多三千字
-      onPeek ? h("button", { "data-wk": "phonecustomfwd", className: "active:opacity-70", onClick: () => { const bits = []; const walk = v => { if (bits.join("").length > 2800 || v == null) return; if (typeof v === "string") { const t = v.replace(/\s+/g, " ").trim(); if (t) bits.push(t); } else if (Array.isArray(v)) v.forEach(walk); else if (typeof v === "object") Object.keys(v).forEach(k => k.indexOf("__") === 0 ? null : walk(v[k])); };
-          walk(a.data); if (!bits.length) return toast && toast("里面还没有内容");
-          onPeek({ tier: "quiet", label: a.name, what: a.name, title: a.name, text: bits.join("｜").slice(0, 3000) }); toast && toast("发给他了"); },
-        style: btn({ position: "absolute", zIndex: 5, right: 100, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 12px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, "发给他") : null,
-      host ? h("button", { "data-wk": "phonecustomredo", onClick: () => setRedo(true), disabled: busy, className: "active:opacity-70",
-        style: btn({ position: "absolute", zIndex: 5, right: onPeek ? 170 : 100, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 12px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, "重画界面") : null,
-      h("button", { "data-wk": "phonecustomrefresh", onClick: refresh, disabled: busy, className: "active:opacity-70",
-        style: btn({ position: "absolute", zIndex: 5, right: 8, top: "calc(env(safe-area-inset-top) + 6px)", height: 40, padding: "0 14px", background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(12) }) }, busy ? "在写…" : "刷新内容"),
+      // 右上角三颗收进「⋯」（她 2026-12-16「上面那层能不能做成右上角的三个点，不然好挡」）：平时只占一个小圆点，点开才是那几样
+      h("button", { "data-wk": "phonecustommore", "aria-label": "更多", onClick: () => setMenu(v => !v), className: "active:opacity-70",
+        style: btn({ position: "absolute", zIndex: 6, right: 8, top: "calc(env(safe-area-inset-top) + 6px)", width: 40, height: 40, padding: 0, background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(16), letterSpacing: 1 }) }, busy ? "…" : "⋯"),
+      menu ? h("div", { onClick: () => setMenu(false), style: { position: "absolute", inset: 0, zIndex: 6 } },
+        h("div", { "data-wk": "phonecustommenu", onClick: e => e.stopPropagation(), style: { position: "absolute", right: 8, top: "calc(env(safe-area-inset-top) + 52px)", minWidth: 140, borderRadius: 12, overflow: "hidden", background: "rgba(28,26,24,.92)", boxShadow: "0 8px 24px rgba(0,0,0,.28)" } },
+          [["phonecustomrefresh", busy ? "在写…" : "刷新内容", () => refresh(), busy],
+            onPeek ? ["phonecustomfwd", "发给他", () => { sendHim(); }, false] : null,
+            host ? ["phonecustomredo", "重画界面", () => setRedo(true), busy] : null].filter(Boolean).map(([wk, zh, fn, dis], k) =>
+            h("button", { key: wk, "data-wk": wk, disabled: dis, onClick: () => { setMenu(false); fn(); }, className: "w-full text-left active:opacity-70 disabled:opacity-50",
+              style: { display: "block", minHeight: 44, padding: "0 16px", borderTop: k ? "1px solid rgba(255,255,255,.12)" : "none", color: "#fff", fontFamily: typeof F_BODY !== "undefined" ? F_BODY : "inherit", fontSize: fs(13.5) } }, zh)))) : null,
       err ? h("div", { style: { position: "absolute", zIndex: 5, left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom) * 0.4 + 12px)", padding: "10px 12px", borderRadius: 12, background: "rgba(180,60,50,.92)", color: "#fff", fontSize: fs(12), lineHeight: 1.5 } }, err) : null);
   }
 
