@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.426";
+const APP_VERSION = "v91.429";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -4465,6 +4465,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       n[id][0].turnId = s.turnId || null;
       n[id][0].affinityBefore = s.affinityBefore;
       if (s.extra) n[id][0].extra = s.extra;
+      if (s.tplId) n[id][0].tplId = s.tplId;   // 盲盒那一轮抽到哪张：聊天里每轮那张卡照它画
       stateHistRef.current = n;
       saveJSON("x_stateHist", n);
       return n;
@@ -28199,7 +28200,32 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     try { await brewAnonPool(anonPool, false); }
     catch (e) { toast("失败：" + e.message); }
     finally { setAnonBusy(false); }
+  };  // 角色出题（她 2026-12-16「花一次调用让某个角色出题，其他角色回答，跟网友的题混着出，自己永远抽不到自己的」）：
+  //   题照旧进那一个总库（一行一句），谁出的另记一张 x_anonQBy { 题: 角色id }——抽题时按这张把他自己出的筛掉
+  const anonQByOf = () => { try { const v = loadJSON("x_anonQBy", {}); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
+  const brewCharAnonQs = async char => {
+    if (!active || !char) { toast("请先到设置配置 API"); return; }
+    setAnonBusy(true);
+    try {
+      const have = (anonPool || []).slice(0, 60).join(" / ");
+      const d = await runProbe(apiFor(char.id), ctxFor(char), {
+        voice: true, logFrom: "匿名箱·角色出题",
+        instruction: "你在一个匿名树洞里，往箱子里丢几个问题。箱子会被随机递到某个人手上，你不知道是谁收到：可能是你认识的人，也可能完全不认识。\n"
+          + "写 8 个你自己真会想问的问题：照你这个人在意什么、好奇什么、最近心里搁着什么去问，用你平时说话的口气，长短、语气各不一样。\n"
+          + "这是匿名的：不许写你的名字、身份，也不许带能认出你是谁的细节；也别假设收到的人是谁、做什么的。每条是一句问完了的话。"
+          + (have ? "\n【箱子里已经有这些，别重复，也别换个说法再写一遍】" + have : ""),
+        schemaHint: "{\"items\":[{\"question\":\"一句问话\"}]}"
+      });
+      const seen = {}; (anonPool || []).forEach(q => { seen[q] = 1; });
+      const fresh = ((d && Array.isArray(d.items)) ? d.items : []).map(x => String((x && x.question) || x || "").trim()).filter(q => q && q.length <= 200 && !seen[q] && (seen[q] = 1)).slice(0, 12);
+      if (!fresh.length) throw new Error("这次没出成题");
+      const by = anonQByOf(); fresh.forEach(q => { by[q] = char.id; }); saveJSON("x_anonQBy", by);
+      const next = saveAnonPool([...(anonPool || []), ...fresh]);
+      toast((char.remark || char.name) + " 出了 " + fresh.length + " 道，混进题库了（现在 " + next.length + " 条），他自己不会抽到");
+    } catch (e) { toast("失败：" + e.message); }
+    finally { setAnonBusy(false); }
   };
+
   // 开箱时抽题:库存够就【一次调用都不花】,直接抽;不够了顺手补一批再抽。
   // ⚠️匿名信箱是【第七处】（她 2026-09-03：「还是语气不对为啥」）。
   // 病根和 v60.27 通话、v61.16 穿书那两次一字不差：这一层规则是【靠调用点一条条 push 的】，
@@ -28237,9 +28263,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const n = 3 + Math.floor(Math.random() * 3);      // 一次来 3~5 个网友
       // 这个箱子已经收过的题不再抽第二遍(总库是全院共用的,别的箱子问过不算)
       const asked = {}; (box.records || []).forEach(r => { if (r.q) asked[r.q] = 1; });
+      const qBy = anonQByOf();   // 他自己出的题不抽给他
       let pool = anonPool || [];
-      let avail = pool.filter(q => !asked[q]);
-      if (avail.length < Math.max(n, ANON_POOL_LOW)) { pool = await brewAnonPool(pool, true); avail = pool.filter(q => !asked[q]); }
+      let avail = pool.filter(q => !asked[q] && qBy[q] !== char.id);
+      if (avail.length < Math.max(n, ANON_POOL_LOW)) { pool = await brewAnonPool(pool, true); avail = pool.filter(q => !asked[q] && qBy[q] !== char.id); }
       const qs = anonDraw(avail, Math.min(n, avail.length));
       if (!qs.length) throw new Error("题库是空的,先去攒一批");
       // 只这一枪带上下文:问题已经写死,TA倒推不了,人格照旧是完整的
@@ -28263,12 +28290,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const base = Date.now();
       const recs = qs.map((q, i) => {
         const it = outs[i] || {};
-        return { id: "ar_" + base + "_" + i, from: "netizen", q: q, a: it.skip ? "" : String(it.answer || ""), skip: !!it.skip, note: it.skip ? String(it.note || "") : "", ts: base - i, ansTs: base - i };
+        return { id: "ar_" + base + "_" + i, from: "netizen", q: q, a: it.skip ? "" : String(it.answer || ""), skip: !!it.skip, note: it.skip ? String(it.note || "") : "", ts: base - i, ansTs: base - i, ...(qBy[q] ? { byChar: qBy[q], byName: (c => c ? (c.remark || c.name) : "")(characters.find(c => c.id === qBy[q])) } : {}) };
       });
       pAnon(char.id, cur => ({ ...cur, records: [...recs, ...(cur.records || [])].slice(0, 200) })); // v62.42 封顶（审计 P1）
       // 划账放在【答完之后】：抽完就划,这一枪一失败,那几条题就白白没了
       const taken = {}; qs.forEach(q => { taken[q] = 1; });
       saveAnonPool(pool.filter(q => !taken[q]));
+      { const by = anonQByOf(); let ch = false; qs.forEach(q => { if (by[q]) { delete by[q]; ch = true; } }); if (ch) saveJSON("x_anonQBy", by); }   // 用掉的题，出题人记在那条回答上了
       const nSkip = recs.filter(r => r.skip).length;
       toast("来了 " + recs.length + " 条" + (nSkip ? "，其中 " + nSkip + characterText(char, " 条他没答") : ""));
     } catch (e) {
@@ -39901,6 +39929,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const activeOfflineRoom = activeOfflineScopeKey ? offlineRoomFor(activeOfflineScopeKey) : null;
   // 单聊那一屏抽成一块：整屏和半窗用的是同一个 ChatThread、同一套 props，不各写一份
   const mkThread = xtra => /*#__PURE__*/React.createElement(ChatThread, Object.assign({
+    // 心声卡每轮显示在聊天里（她 2026-12-16）：只在主聊天、开了这一格、而且心声卡真有 HTML 时给；
+    //   每一轮照那一轮存下的心声和栏画，往上翻看到的是当时那张
+    stateInline: activeChar && !(activeRoomId && activeRoomId !== "main") && settingsFor(activeChar.id).stateTplInline && typeof StateTplCard === "function" ? (turnId => {
+      const hist = (stateHistRef.current || {})[activeChar.id] || [], k = hist.findIndex(x => x && x.turnId === turnId);
+      if (k < 0) return null;
+      const e = hist[k], tpl = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(activeChar.id), e.tplId) : null;
+      if (!tpl || !String(tpl.html || "").trim()) return null;
+      return React.createElement(StateTplCard, { tpl, character: activeChar, state: e, mood: e.mood, affinity: affinities[activeChar.id], history: hist.slice(k),
+        meAvatar: (activeChar.myChatAvatar || ((profileFor(activeChar.id) || {}).avatarImage) || "") });
+    }) : null,
     lucky: activeChar && !(window.ChatRooms && activeRoomId && activeRoomId !== "main") ? luckyOf("c:" + activeChar.id) : null,
     key: activeChar.id + "::" + activeRoomId,
     dirNotes: chatDirNotes[activeRoomId && activeRoomId !== "main" && window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id] || [],
@@ -41055,6 +41093,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onSaveMask: saveAnonMe,
     onOpenMe: () => setScreen("anonme"),
     onBrew: refillAnonPool,
+    onCharAsk: brewCharAnonQs,
     onOpen: openAnon,
     onBack: goHome
   });else if (screen === "anonme") body = h(AnonMeBox, {
@@ -44111,6 +44150,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             stateTpl: typeof cleanStateTpl === "function" ? cleanStateTpl(s.stateTpl) : null,
             // 盲盒勾的那几张（她 2026-12-16「勾了三条怎么一直都是同一套」：这一格原来没往这里抄，保存时被扔掉了）
             stateTplBox: Array.isArray(s.stateTplBox) ? s.stateTplBox.filter(x => typeof x === "string").slice(0, 20) : [],
+            stateTplInline: !!s.stateTplInline,
             dongnianMsgOnly: s.dongnianMsgOnly === true,
             busyHold: s.busyHold === true,
             busyReroll: s.busyReroll === true,
