@@ -15796,7 +15796,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const match = emotes.length ? emoteMatch(emotes, kw) : null;
         if (!match || _emoteSeen.has(match.id || match.keyword)) return;
         _emoteSeen.add(match.id || match.keyword);
-        pChat(chatKey, p => [...p, { role: "assistant", kind: "emote", url: match.url, keyword: match.keyword, content: "[表情] " + match.keyword, ts: Date.now(), turnId }]);
+        // 补发的那一轮（backdateTs）表情也落回那会儿（她 2026-12-17「主动消息补发表情包没有补回原来的时间」）：
+        //   原来字按那会儿往后错开，表情却记成现在，于是表情孤零零掉到一个多小时以后。跟在这一轮最后一泡后面一秒
+        pChat(chatKey, p => { const bd = Number(opts.backdateTs) || 0; let ts = Date.now();
+          if (bd && bd < ts) { const last = p.reduce((n, m) => m && m.turnId === turnId ? Math.max(n, Number(m.ts) || 0) : n, 0); ts = Math.min(Date.now() - 1000, last ? last + 1000 : bd); }
+          return [...p, { role: "assistant", kind: "emote", url: match.url, keyword: match.keyword, content: "[表情] " + match.keyword, ts, turnId }]; });
         delivered = true;
         notifyBubble("[表情] " + match.keyword, "emote-" + (match.id || match.keyword));
       };
