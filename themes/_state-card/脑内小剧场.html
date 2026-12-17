@@ -1,9 +1,8 @@
 <!--栏
-剧名 ｜ 他给这出脑内戏起的名字，像一出小话剧的标题，短，带点他自己的幽默
-起因 ｜ 她这一轮话里让他脑子开始演戏的那几个字，原样摘出来，短
-场景 ｜ 这出戏发生在哪、什么时候，一句舞台提示，短。地方和情形从她这一轮说的事里长出来，可以夸张、可以离谱，不一定是现实
-剧本 ｜ 他脑子里自己演开的一小段戏，写成剧本格式，正好八行，每行单独一行：台词行写「角色名：台词」，动作行整行用中文括号括起来。角色就是他和她，也可以有别的路人或东西。剧情顺着她这一轮那句话往他自己的方向歪：他心里希望发生的、怕发生的、或者纯粹想得很好笑的，不是把这一轮的对话重演一遍。有起有落，最后一行留个反转或者小停顿。台词用他们平时说话的语言和口气，不写成文艺腔
-散场 ｜ 戏演完他回过神来的一句心里话，第一人称，短，可以有点不好意思
+剧名 ｜ 他给自己这一通脑补起的名字，短，带点他自己的幽默
+起因 ｜ 她这一轮话里让他脑子开始乱想的那几个字，原样摘出来，短
+脑补 ｜ 他听了那句话以后，脑子里自己一个人想开的画面，正好三段，段与段之间空一行。不是剧本、不是演给谁看，是他在脑海里的想象：第一人称，现在时，像正在脑子里放的画面，每段两三句。三段往不同的方向想，越想越远，一段比一段离谱或者一段比一段当真，都从她那句话长出来，也带着他此刻在哪、在干什么。想的是他自己心里希望的、担心的、或者忍不住想歪的，照他的人设和口味来，用他平时说话的语言，不写成文艺腔
+回神 ｜ 他把自己从脑补里拽回现实的那一下，第一人称，一句，可以有点不好意思
 -->
 <style 外框>
 html body [data-wk="statecard"]{background:#2A1416 !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(40,10,10,.35) !important}
@@ -24,32 +23,30 @@ body{font-family:"Songti SC","STSong","Noto Serif SC",serif;background:transpare
 .ttl b{display:block;font-size:21px;letter-spacing:.06em;margin-top:6px}
 .ttl i{display:block;font-style:normal;font-size:12px;color:#C9A98A;margin-top:6px}
 .pp{position:relative;margin:16px 14px 0;background:#F7EEDD;border-radius:4px;padding:16px 16px 14px;box-shadow:0 10px 24px rgba(0,0,0,.35)}
-.sc{font-size:12.5px;color:#8A6B55;line-height:1.6;padding-bottom:10px;border-bottom:1px dashed #D9C6A8;margin-bottom:10px}
-.sc:before{content:"场景　";font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.2em;color:#B39274}
+.act{margin:0 0 14px;font-size:14.5px;line-height:1.85}
+.act:last-child{margin-bottom:0}
+.act b{display:block;font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.3em;color:#8E1F24;margin-bottom:4px}
 .ln{font-size:14.5px;line-height:1.75;margin:5px 0}
 .ln b{color:#8E1F24;font-weight:700;margin-right:2px}
 .ln.act{color:#8A6B55;font-style:italic;font-size:13.5px;text-align:center;margin:8px 0}
 .end{position:relative;margin:14px 18px 0;color:#F3E3CF;font-size:14px;line-height:1.7;text-align:center}
-.end:before{content:"— 散场 —";display:block;font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.3em;color:#C9A98A;margin-bottom:6px}
+.end:before{content:"— 回神 —";display:block;font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.3em;color:#C9A98A;margin-bottom:6px}
 .nav{position:relative;display:flex;justify-content:space-between;padding:14px 18px 16px;font-family:-apple-system,sans-serif;font-size:12px;color:#C9A98A}
 .nav span{cursor:pointer}.nav span.x{opacity:.3}
 </style>
 <div class="st">
   <div class="cur"></div><div class="lamp"></div>
-  <div class="ttl"><small>今日上演</small><b id="nm">{{剧名}}</b><i id="why">{{起因}}</i></div>
-  <div class="pp"><div class="sc" id="sc">{{场景}}</div><div id="sp">{{剧本}}</div></div>
-  <div class="end" id="end">{{散场}}</div>
+  <div class="ttl"><small>脑内正在上演</small><b id="nm">{{剧名}}</b><i id="why">{{起因}}</i></div>
+  <div class="pp"><div id="sp">{{脑补}}</div></div>
+  <div class="end" id="end">{{回神}}</div>
   <div class="nav"><span id="pv">‹ 上一出</span><span id="nx">下一出 ›</span></div>
 </div>
 <script>(function(){
 var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)};
 function set(id,v){var e=$(id);e.textContent=v||'';e.style.display=v?'':'none'}
-function play(t){var box=$('sp');box.innerHTML='';String(t||'').split(/\n+/).forEach(function(l){l=l.trim();if(!l)return;var d=document.createElement('div');
-  if(/^[（(].*[）)]$/.test(l)){d.className='ln act';d.textContent=l}
-  else{var m=l.match(/^([^：:]{1,10})[：:]\s*(.*)$/);d.className='ln';if(m){var b=document.createElement('b');b.textContent=m[1]+'：';d.appendChild(b);d.appendChild(document.createTextNode(m[2]))}else d.textContent=l}
-  box.appendChild(d)})}
+function play(t){var box=$('sp');box.innerHTML='';var N='一二三四五六';(function(r){var a=r.split(/\n\s*\n|\n(?=第?[一二三四五六1-6][幕、.．])/);return a.length<2?r.split(/\n+/):a})(String(t||'')).map(function(x){return x.replace(/^第?[一二三四五六1-6][幕、.．]\s*/,'').trim()}).filter(Boolean).forEach(function(x,k){var d=document.createElement('div');d.className='act';var b=document.createElement('b');b.textContent='第'+(N.charAt(k)||k+1)+'幕';d.appendChild(b);d.appendChild(document.createTextNode(x));box.appendChild(d)})}
 function show(d){d=d||{};set('nm',d['剧名']||'无题');set('why',d['起因']?'起因：她说了「'+String(d['起因']).replace(/^[「“"]|[」”"]$/g,'')+'」':'');
-  set('sc',d['场景']);play(d['剧本']||d['心声']);set('end',d['散场']);
+  play(d['脑补']||d['心声']);set('end',d['回神']);
   $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
 $('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
 $('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};
