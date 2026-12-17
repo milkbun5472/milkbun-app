@@ -35,7 +35,7 @@ test("接线：设置存得住、每轮要、回来存、卡上用", () => {
   assert.match(app, /stateExtraSpec\(stateTplFor\(settingsFor\(charId\)\)\)/);
   assert.match(app, /st\.extra = pickStateExtra\(_tp, parsed\.extra\)/);
   assert.match(app, /tpl: roomCard \|\| typeof stateTplFor !== "function" \? null : \(\(\) => \{ const own = typeof stateTplForTurn === "function" \? stateTplForTurn\(settingsFor\(scc\.id\), \(statesRef\.current\[scc\.id\] \|\| \{\}\)\.tplId\) : stateTplFor\(settingsFor\(scc\.id\)\);/);
-  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar \}\)/);
+  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct: onSong /);
   assert.match(comp, /stateTpl: cleanStateTpl\(stateTpl\),/);
 });
 
@@ -81,7 +81,7 @@ test("外框样式从 HTML 里摘出来挂在页面上，卡里不留；翻旧�
   assert.match(card, /replace\(STATE_TPL_OUTER_RE, ""\)/);
   const re = new Function(slice(comp, "const STATE_TPL_OUTER_RE", "function StateTplCard(") + "; return STATE_TPL_OUTER_RE;")();
   assert.equal(re.exec('<style 外框>[data-wk="statecard"]{color:red}</style><div>x</div>')[1], '[data-wk="statecard"]{color:red}');
-  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar \}\), h\("div", \{ style: \{ padding: "0 15px 12px" \} \}, histBtn\(false\)\)/);
+  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct: onSong [\s\S]{0,160}?\}\), h\("div", \{ style: \{ padding: "0 15px 12px" \} \}, histBtn\(false\)\)/);
 });
 
 test("头像递进心声卡：{{头像像素}}／{{头像}}／{{我的头像}}，画在这边、只递 data: 进框，模板用到才画", () => {
@@ -94,7 +94,7 @@ test("头像递进心声卡：{{头像像素}}／{{头像}}／{{我的头像}}�
   assert.match(card, /\{ 头像像素: pix, 头像: big, 我的头像: mine \}/);
   // 「我」的头像从写聊天窗那一处的同一个顺序来：这个聊天单独设的，没有就是资料／面具那张
   assert.match(app, /meAvatar: \(scc\.myChatAvatar && /);
-  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar \}\)/);
+  assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct: onSong /);
 });
 
 test("我存的心声卡：存在 x_stateTpls，点一张把 HTML 和栏一起换上", () => {
@@ -140,7 +140,7 @@ test("心声卡能导出成一个 .html；手填的栏补成 <!--栏 --> 一起�
 test("整张接管：<!--整张--> 才接管；卡里写了 card.xxx 的那样 app 让出，没写的照样补上", () => {
   assert.match(comp, /function stateTplWhole\(html\) \{ return \/<!--\\s\*整张\\s\*-->\/\.test/);
   assert.match(comp, /const HTML_CARD_API = tok =>/);
-  assert.match(comp, /\["close","gaze","history","setWearing","delThought"\]/);
+  assert.match(comp, /\["close","gaze","history","setWearing","delThought","play","pause","next"\]/);
   assert.match(comp, /\(api \? HTML_CARD_API\(tok\) : ''\)/);
   assert.match(comp, /srcDoc: htmlCardDoc\(html, tok, !!onAct\)/);
   const sc = slice(comp, "function StateCard(", "function readOfflineStyleDocument(");
@@ -179,7 +179,7 @@ test("心声卡能清空：先问一句，HTML 和栏一起清", () => {
 test("整张接管的卡比屏幕高时，框只开到一截、里面自己滑", () => {
   assert.match(comp, /scrolling: maxH && hgt > maxH \? "yes" : "no"/);
   assert.match(comp, /height: \(maxH \? Math\.min\(hgt, maxH\) : hgt\) \+ "px"/);
-  assert.match(comp, /onAct, maxH: onAct && typeof window !== "undefined" \? Math\.round\(\(window\.innerHeight \|\| 700\) \* 0\.74\) : 0/);
+  assert.match(comp, /onAct, maxH: whole && typeof window !== "undefined" \? Math\.round\(\(window\.innerHeight \|\| 700\) \* 0\.74\) : 0/);
 });
 
 test("心声卡能放歌：card.play/pause/next 走 app 自己的播放器（跟 TA 切歌同一个口子）", () => {
