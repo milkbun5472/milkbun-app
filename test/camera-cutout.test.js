@@ -5,7 +5,7 @@ test("现生：锁脸那一套画全身纯绿底，相机那头去绿", () => {
   assert.match(app, /const cameraGenCutout = async \(id, pose, o\) =>/);
   assert.match(app, /return castShotBlob\(\[who\], sc, \{ kind: "other", extraText:/);
   assert.match(app, /onGenCutout: cameraGenCutout/);
-  assert.match(cam, /const pid = cutFor, pose = cutPose, opt = \{ frame: cutFrame, fits: fitsFor\(\[cutFor\]\) \};[\s\S]{0,120}const raw = await props\.onGenCutout\(pid, pose, opt\); const png = await keyGreen\(raw\);/);
+  assert.match(cam, /const pid = cutFor, pose = cutPose, opt = \{ frame: cutFrame, fits: fitsFor\(\[cutFor\]\), style: cutStyle \};[\s\S]{0,120}const raw = await props\.onGenCutout\(pid, pose, opt\); const png = await keyGreen\(raw\);/);
   assert.match(cam, /if \(!\(kg > kr \+ 40 && kg > kb \+ 40\)\) throw new Error/, "底不是绿的就照实说，不硬抠");
 });
 test("从照片抠：先用自带的那份（vendor），载不下来再退 CDN", () => {

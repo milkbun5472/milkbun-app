@@ -13,8 +13,10 @@ test("抠图人：真人／Q版一排，Q版不分景别、换一条画法、照
   const blk = app.slice(i, i + 1600);
   assert.match(blk, /二到三头身/); assert.match(blk, /#00FF00/); assert.match(blk, /who\.refPhoto \? \[who\.refPhoto\] : null/);
 });
-test("立绘真人、Q版各自存进「拍过的」，能按类筛", () => {
-  assert.match(cam, /ROLL_DESC = \{ s: "拍的", g: "画的", r: "立绘", q: "Q版立绘" \}/);
-  assert.match(cam, /await toRoll\(png, cutStyle === "chibi" \? "Q版立绘" : "立绘", \[pid\], pose\)/);
-  assert.match(cam, /\[\["", "全部"\], \["照片", "照片"\], \["立绘", "立绘"\], \["Q版立绘", "Q版立绘"\]\]/);
+test("立绘单独一页：首页有入口，生在同一摞抠图库里，实景相机从那摞拿；在立绘页生的不往实景画面里塞", () => {
+  assert.match(cam, /\["lihui", "立绘",/);
+  assert.match(cam, /if \(mode === "lihui"\) \{/);
+  assert.match(cam, /if \(modeNow\.current !== "lihui"\) addCut\(j\.meta\.pid, j\.v\)/);
+  assert.match(cam, /btn\("拿去拍照", \(\) => \{ addCut\(cutFor, shown\.k\)/);
+  assert.doesNotMatch(cam, /Q版立绘"/, "不再往「拍过的」多存一份");
 });

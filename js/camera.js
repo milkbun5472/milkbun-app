@@ -451,7 +451,9 @@
     // 模式转盘（真相机快门上面那一排「照片·人像·视频」）：实景＝镜头叠人；生图＝挑人写一句画面，让生图画一张
     const PLAY_TABS = [["all", "万象"], ["out", "行旅"], ["stage", "粉墨"], ["shoot", "华章"]];   // 名字她 2026-12-04 挑的：包罗万象、行旅图、粉墨登场、华章
     const PLAY_GROUP = { trip: "out", drift: "out", worlds: "out", paint: "out", book: "out", hunt: "out", food: "out", work: "out", opera: "stage", award: "stage", shoot: "shoot", movie: "stage", tour: "stage", show: "stage", cos: "stage", ball: "stage", ad: "shoot", fashion: "shoot", cal: "shoot" };
-    const [mode, setMode] = useState("hub");   // hub＝首页那几块入口（她 2026-11-26「像美图秀秀那样分开」）
+    const [mode, setMode] = useState("hub");
+    const modeNow = useRef("hub"); modeNow.current = mode;
+    const [lhView, setLhView] = useState("");   // 立绘页：点开看大图的那张 img_ 键   // hub＝首页那几块入口（她 2026-11-26「像美图秀秀那样分开」）
     const [colTpl, setColTpl] = useState("booth");
     // 玩一玩分几格（她 2026-12-04「玩法越来越多 很难往下翻」→「搞个横tab」）：长得像相机快门上那排模式，选中的居中、字大、顶上一个点
     const [playTab, setPlayTab] = useState("all");
@@ -508,12 +510,12 @@
     const outfitFor = (id, hint, dark) => { const p = people.find(x => x.id === id); if (!p || id === "me") return null;
       return h(OutfitPick, { key: "fit" + id, name: p.name, sets: closetOf(id), picked: fitPick[id] || [], onToggle: n => togFit(id, n), onClear: () => setFitPick(m => Object.assign({}, m, { [id]: [] })), onGen: props.onGenFit ? () => genFit(id, hint) : null, busy: fitBusy === id, dark }); };
     // 生抠图在页外跑：抠好的那张先存进他的抠图库（cutSave 只写图库），回到相机再贴上
-    const cutJob = useCamJob("cut", j => { if (j.err) { props.toast && props.toast("没抠成：" + j.err.slice(0, 80)); return; } if (j.v) { setCutRev(n => n + 1); addCut(j.meta.pid, j.v); } });
+    const cutJob = useCamJob("cut", j => { if (j.err) { props.toast && props.toast("没抠成：" + j.err.slice(0, 80)); return; } if (j.v) { setCutRev(n => n + 1); if (modeNow.current !== "lihui") addCut(j.meta.pid, j.v); } });
     const cutBusy = cutJob ? "gen" : cutBusy0;
     const genCut = async () => {
       if (cutBusy || cutJob || !props.onGenCutout) return;
       const pid = cutFor, pose = cutPose, opt = { frame: cutFrame, fits: fitsFor([cutFor]), style: cutStyle };
-      camJobRun("cut", { pid }, async () => { const raw = await props.onGenCutout(pid, pose, opt); const png = await keyGreen(raw); const k = await cutSave(pid, png, cutStyle === "chibi" ? "chibi" : "gen"); await toRoll(png, cutStyle === "chibi" ? "Q版立绘" : "立绘", [pid], pose); return k; });
+      camJobRun("cut", { pid }, async () => { const raw = await props.onGenCutout(pid, pose, opt); const png = await keyGreen(raw); return await cutSave(pid, png, cutStyle === "chibi" ? "chibi" : "gen"); });
     };
     const pickCut = async e => {
       const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f || cutBusy) return;
@@ -524,8 +526,7 @@
     };
     // 胶卷（她 2026-11-26「拍完大退重进怎么就没了」）：图本来就进了本机图库，丢的是这张清单——
     //   清单不另存，开相机时照图库里 img_camroll_ 的键排出来；拍的/画的写在键尾，时间是键里那段 36 进制
-    // r／q：抠图人生出来的立绘，真人和Q版各存一份进胶卷（她 2026-12-17「立绘正版q版都单独存进相册」）
-    const ROLL_DESC = { s: "拍的", g: "画的", r: "立绘", q: "Q版立绘" };
+    const ROLL_DESC = { s: "拍的", g: "画的" };
     // 按角色分（她 2026-11-26）：画面里有谁也写在键尾（各自 encode、用 ~ 连），胶卷那一排按人筛
     // 画的那张当时写的画面也留着（群友 2026-11-28「希望能显示提示词，有些好看但忘了哪个提示词」）：x_camRollMeta[键] = { prompt }
     const rollMeta = () => { try { return (typeof loadJSON === "function" ? loadJSON("x_camRollMeta", {}) : {}) || {}; } catch (e) { return {}; } };
@@ -694,9 +695,7 @@
     };
     // 拍过的那一排：点开就是拍完那一页（存到手机、给TA看照旧），左下换成「删除」——删的是本机图库里这一张
     const rollPeople = chars.filter(c => roll.some(x => (x.pids || []).indexOf(c.id) >= 0));
-    const [rollKind, setRollKind] = useState("");   // 按类筛：空＝全部；照片／立绘／Q版立绘
-    const rollShown = (rollWho && rollPeople.some(c => c.id === rollWho) ? roll.filter(x => (x.pids || []).indexOf(rollWho) >= 0) : roll)
-      .filter(x => !rollKind || (rollKind === "照片" ? x.desc !== "立绘" && x.desc !== "Q版立绘" : x.desc === rollKind));
+    const rollShown = rollWho && rollPeople.some(c => c.id === rollWho) ? roll.filter(x => (x.pids || []).indexOf(rollWho) >= 0) : roll;
     const openRoll = async p => {
       try { const blob = typeof idbImgGet === "function" ? await idbImgGet(p.imgKey) : null; if (!blob) throw new Error("这张在本机图库里找不到了");
         setLook(null); setShot({ url: URL.createObjectURL(blob), blob, k: p.imgKey, fromRoll: true, gen: p.desc === "画的", pids: p.pids || [], prompt: (rollMeta()[p.imgKey] || {}).prompt || "" }); }
@@ -821,10 +820,6 @@
               rollSel ? h("button", { "data-wk": "cambtn", "data-part": "rollall", onClick: () => { const all = rollShown.map(x => x.imgKey); setRollSel(rollSel.length === all.length ? [] : all); }, style: { border: "none", background: "transparent", color: "#4a3f47", fontSize: FS(12), padding: 0 } }, rollSel.length === rollShown.length ? "全不选" : "全选") : null,
               rollSel ? h("button", { "data-wk": "cambtn", "data-part": "rolldel", disabled: !rollSel.length, onClick: () => delRollMany(rollSel), style: { border: "none", background: "transparent", color: "#e0457b", fontSize: FS(12), fontWeight: 600, padding: 0, opacity: rollSel.length ? 1 : .4 } }, "删掉") : null,
               !grid ? h("button", { "data-wk": "cambtn", "data-part": "rollopen", onClick: () => { setRollSel(null); switchMode("roll"); }, style: { border: "none", background: "transparent", color: "#e0457b", fontSize: FS(12), fontWeight: 600, padding: 0 } }, "全部 " + roll.length + " 张 ›") : h("button", { "data-wk": "cambtn", "data-part": "rollpick", onClick: () => setRollSel(rollSel ? null : []), style: { border: "none", background: "transparent", color: "#9a8592", fontSize: FS(12), padding: 0 } }, rollSel ? "取消" : "选择")),
-            roll.some(x => x.desc === "立绘" || x.desc === "Q版立绘") ? h("div", { "data-wk": "camrollkind", style: { display: "flex", gap: 6, overflowX: "auto", paddingBottom: 8 } },
-              [["", "全部"], ["照片", "照片"], ["立绘", "立绘"], ["Q版立绘", "Q版立绘"]].map(([k, zh]) => { const on = rollKind === k;
-                return h("button", { key: k || "all", "data-wk": "camrollkindone", "data-on": on ? "1" : "0", onClick: () => setRollKind(k),
-                  style: { flexShrink: 0, height: 28, padding: "0 12px", borderRadius: 14, border: on ? "none" : "1px solid rgba(0,0,0,.1)", background: on ? GRAD : "#fff", color: on ? "#fff" : "#4a3f47", fontSize: FS(12) } }, zh); })) : null,
             rollPeople.length ? h("div", { "data-wk": "camrollwho", style: { display: "flex", gap: 6, overflowX: "auto", paddingBottom: 8 } },
               [{ id: "", name: "全部" }].concat(rollPeople).map(p => { const on = rollWho === p.id;
                 return h("button", { key: p.id || "all", "data-wk": "camrollwhoone", "data-on": on ? "1" : "0", onClick: () => setRollWho(p.id),
@@ -890,8 +885,9 @@
              ["gen1", "单人写真", "linear-gradient(135deg,#ff7eb3,#ffa3c4)", I.gen, () => goGen("other", false)],
              ["genN", "多人合照", "linear-gradient(135deg,#46c6c0,#7fd9a8)", I.duo, () => goGen("other", true)],
              ["collage", "拼图", "linear-gradient(135deg,#ffb259,#ffd27a)", I.grid, () => { setColTpl("grid4"); switchMode("collage"); }],
-             ["booth", "大头贴", "linear-gradient(135deg,#5aa2ff,#8fc1ff)", I.booth, () => { setColTpl("booth"); switchMode("collage"); }]
-            ].map(([part, zh, g, ic, go]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: go, className: "active:opacity-70", style: { border: "none", background: "transparent", padding: "2px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#2b2230" } },
+             ["booth", "大头贴", "linear-gradient(135deg,#5aa2ff,#8fc1ff)", I.booth, () => { setColTpl("booth"); switchMode("collage"); }],
+             props.onGenCutout && ["lihui", "立绘", "linear-gradient(135deg,#ff8fa3,#c99bff)", I.gen, () => { setLhView(""); switchMode("lihui"); }]
+            ].filter(Boolean).map(([part, zh, g, ic, go]) => h("button", { key: part, "data-wk": "camhubtile", "data-part": part, onClick: go, className: "active:opacity-70", style: { border: "none", background: "transparent", padding: "2px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#2b2230" } },
               h("span", { style: { width: 46, height: 46, borderRadius: 16, background: g, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 6px 14px -8px rgba(120,40,80,.6)" } }, ico(ic)),
               h("span", { style: { fontSize: FS(11.5), whiteSpace: "nowrap" } }, zh)))),
           // 玩一玩（她 2026-12-04「既然都取了古风名字 界面要不要重做一下」→ 宣纸签条那版「有点不搭」→「换成现代古风元素」）：
@@ -1029,6 +1025,46 @@
     // 实景那一页：画面铺满；顶上两颗磨砂圆钮；底下一块磨砂底板——面板（加人／抠图人／滤镜）和快门那一排都在板子上，压在浅色照片上也看得清
     const sheetOn = !!panel;
     const label = t => h("div", { style: { fontSize: FS(11), color: "rgba(255,255,255,.62)", letterSpacing: ".06em", margin: "2px 2px 8px" } }, t);
+    // ── 立绘（她 2026-12-17「单独弄一块生成立绘抠出来的，然后相机也能从那儿拿图」）──
+    //   一个人一摞：真人／Q版都在这里生、抠好存进他的抠图库；实景相机「加人 → 抠图人」读的就是同一摞，点一下贴进画面
+    if (mode === "lihui") {
+      const who = people.find(p => p.id === cutFor) || people[0];
+      const shown = lhView ? cuts.find(x => x.k === lhView) : null;
+      const checker = { backgroundColor: "#2a2330", backgroundImage: "linear-gradient(45deg,#352d3b 25%,transparent 25%,transparent 75%,#352d3b 75%),linear-gradient(45deg,#352d3b 25%,transparent 25%,transparent 75%,#352d3b 75%)", backgroundSize: "16px 16px", backgroundPosition: "0 0,8px 8px" };
+      const saveOne = async k => { try { const b = typeof idbImgGet === "function" ? await idbImgGet(k) : null; if (!b) return; const f = new File([b], "立绘-" + ((who && who.name) || "") + "-" + Date.now().toString(36) + ".png", { type: "image/png" }); if (typeof saveFile === "function") saveFile(f); } catch (e) { props.toast && props.toast("没存成"); } };
+      const tag = x => x.how === "chibi" ? "Q版" : x.how === "photo" ? "照片抠的" : "真人";
+      return h("div", { "data-wk": "campage", "data-part": "lihui", className: "h-full flex flex-col", style: { background: "#1c161e", color: "#fff" } },
+        typeof Head === "function" ? h(Head, { zh: shown ? tag(shown) : "立绘", bg: "transparent", ink: "#fff", onBack: () => shown ? setLhView("") : switchMode("hub") }) : null,
+        shown ? h("div", { className: "flex-1 min-h-0 flex flex-col", style: { padding: "8px 16px 16px" } },
+          h("div", { className: "flex-1 min-h-0", style: Object.assign({ borderRadius: 18, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }, checker) },
+            cutUrls[shown.k] ? h("img", { src: cutUrls[shown.k], style: { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" } }) : null),
+          h("div", { style: { display: "flex", gap: 8, marginTop: 12, justifyContent: "center" } },
+            btn("存到手机", () => saveOne(shown.k), true, "lhsave"),
+            btn("拿去拍照", () => { addCut(cutFor, shown.k); setLhView(""); if (bg) { URL.revokeObjectURL(bg); setBg(null); } setMode("live"); setPanel(""); camRef.current && camRef.current.open(cs.facing || "environment"); }, false, "lhshoot"),
+            btn("删掉", () => { cutDrop(cutFor, shown.k); setCutRev(n => n + 1); setLhView(""); }, false, "lhdel")))
+        : h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 16px 28px" } },
+          label("给谁画"),
+          h("div", { "data-wk": "camcutwho", style: { display: "flex", gap: 12, overflowX: "auto", paddingBottom: 10 } },
+            (() => { const f = npcFold(people, p => cutFor === p.id, npcOpen); return f.list.map(p => h("button", { key: p.id, "data-wk": "camcutone", "data-on": cutFor === p.id ? "1" : "0", onClick: () => setCutFor(p.id),
+              style: { flexShrink: 0, border: "none", background: "transparent", color: "#fff", textAlign: "center", width: 54, padding: 0, opacity: cutFor === p.id ? 1 : .7 } },
+              avatarRing(p, cutFor === p.id, 40),
+              h("div", { style: { fontSize: FS(10.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name))).concat([npcFoldBtn(f, npcOpen, () => setNpcOpen(v => !v), { size: 40, color: "#fff", width: 54 })]); })()),
+          h("div", { "data-wk": "camcutstyle", style: { display: "flex", gap: 6, marginBottom: 8 } }, [["real", "真人"], ["chibi", "Q版"]].map(([k, zh]) => h(React.Fragment, { key: k }, btn(zh, () => { setCutStyle(k); try { saveJSON("x_camCutStyle", k); } catch (e) {} }, cutStyle === k, "cutstyle")))),
+          cutStyle === "chibi" ? null : h("div", { style: { display: "flex", gap: 6, marginBottom: 2 } }, [["full", "全身"], ["half", "半身"], ["bust", "到胸"]].map(([k, zh]) => h(React.Fragment, { key: k }, btn(zh, () => setCutFrame(k), cutFrame === k, "cutframe")))),
+          outfitFor(cutFor, cutPose, true),
+          h("textarea", { "data-wk": "camcutpose", value: cutPose, onChange: e => setCutPose(e.target.value), placeholder: "姿势、表情（选填）", rows: 2,
+            style: { width: "100%", marginTop: 10, borderRadius: 16, border: "1px solid rgba(255,255,255,.2)", background: "rgba(255,255,255,.08)", color: "#fff", padding: "9px 14px", fontSize: FS(13), lineHeight: 1.5, outline: "none", resize: "none", boxSizing: "border-box" } }),
+          h("div", { style: { display: "flex", gap: 8, marginTop: 10 } },
+            h("button", { "data-wk": "cambtn", "data-part": "lhgen", onClick: genCut, disabled: !!cutBusy, style: { flex: 1, height: 44, borderRadius: 22, border: "none", background: GRAD, color: "#fff", fontSize: FS(14), fontWeight: 600, opacity: cutBusy ? .6 : 1 } },
+              cutBusy === "gen" ? "在画…（可以先去别处）" : cutBusy === "seg" ? "在抠…" : "画一张" + (cutStyle === "chibi" ? "Q版" : "") + "立绘"),
+            h("button", { "data-wk": "cambtn", "data-part": "lhphoto", onClick: () => cutFileRef.current && cutFileRef.current.click(), disabled: !!cutBusy, style: { flexShrink: 0, height: 44, padding: "0 14px", borderRadius: 22, border: "1px solid rgba(255,255,255,.25)", background: "transparent", color: "#fff", fontSize: FS(12.5) } }, "从照片抠")),
+          h("input", { ref: cutFileRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: pickCut }),
+          label(cuts.length ? (who ? who.name : "") + "的立绘 · " + cuts.length + " 张（实景相机「加人 → 抠图人」里也能拿）" : "还没有立绘"),
+          h("div", { "data-wk": "camlihuigrid", style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 } },
+            cuts.map(x => h("button", { key: x.k, "data-wk": "camlihuione", onClick: () => setLhView(x.k), style: Object.assign({ position: "relative", aspectRatio: "3 / 4", borderRadius: 14, border: "none", padding: 6, overflow: "hidden" }, checker) },
+              cutUrls[x.k] ? h("img", { src: cutUrls[x.k], style: { width: "100%", height: "100%", objectFit: "contain" } }) : null,
+              h("span", { style: { position: "absolute", left: 6, bottom: 6, fontSize: FS(10), padding: "1px 7px", borderRadius: 8, background: "rgba(0,0,0,.5)", color: "#fff" } }, tag(x)))))));
+    }
     // 回看：一起逛时他说过的每一段，按天排，最新的在下面；整页，不是半窗
     if (talkView) {
       const nm = pid => ((people.find(x => x.id === pid) || {}).name) || "TA";
