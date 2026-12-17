@@ -1,8 +1,8 @@
 <!--栏
 剧名 ｜ 他给这出脑内戏起的名字，短，带点他自己的幽默
 起因 ｜ 她这一轮话里让他脑子里吵起来的那几个字，原样摘出来，短
-剧本 ｜ 他脑子里几个不同的自己在吵架、商量、互相拆台，写成对话，正好八行，每行单独一行「角色名：台词」，需要时可以有一行整行用中文括号括起来的小动作。角色全是他自己：两到三个心里不同的念头，各自代表他此刻真实拉扯的一面，名字由他按自己这次在纠结什么来起，不用固定的那几个名字。她不出场，只被他们提起。吵的是他此刻真在纠结的事，从她那句话长出来；最后一行给出谁赢了，或者一个反转。台词用他平时说话的语言，像他本人的不同口气，不写成文艺腔
-回神 ｜ 他吵完以后真正决定怎么做的那一下，第一人称，一句
+剧本 ｜ 他脑子里几个不同的自己在吵架、商量、互相拆台，写成对话，至少八行，每行单独一行「角色名：台词」，需要时可以有一行整行用中文括号括起来的小动作。角色全是他自己：两到六个心里不同的念头，各自代表他此刻真实拉扯的一面，名字由他按自己这次在纠结什么来起，不用固定的那几个名字。她不出场，只被他们提起。吵的是他此刻真在纠结的事，从她那句话长出来；最后一行给出谁赢了，或者一个反转。台词用他平时说话的语言，像他本人的不同口气，不写成文艺腔
+回神 ｜ 他吵完以后回过神来的一段，第一人称：最后怎么决定的、心里还剩下什么，接回他此刻在做的事
 -->
 <style 外框>
 html body [data-wk="statecard"]{background:#2A1416 !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(40,10,10,.35) !important}
@@ -36,7 +36,8 @@ body{font-family:"Songti SC","STSong","Noto Serif SC",serif;background:transpare
 .ln{font-size:14.5px;line-height:1.75;margin:5px 0}
 .ln b{color:#8E1F24;font-weight:700;margin-right:2px}
 .ln.act{color:#8A6B55;font-style:italic;font-size:13.5px;text-align:center;margin:8px 0}
-.end{position:relative;margin:14px 18px 0;color:#F3E3CF;font-size:14px;line-height:1.7;text-align:center}
+.end{position:relative;margin:14px 18px 0;color:#F3E3CF;font-size:14px;line-height:1.7;text-align:left;white-space:pre-wrap}
+.end:before{text-align:center}
 .end:before{content:"— 回神 —";display:block;font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.3em;color:#C9A98A;margin-bottom:6px}
 .nav{position:relative;display:flex;justify-content:space-between;padding:14px 18px 16px;font-family:-apple-system,sans-serif;font-size:12px;color:#C9A98A}
 .nav span{cursor:pointer}.nav span.x{opacity:.3}
@@ -51,7 +52,7 @@ body{font-family:"Songti SC","STSong","Noto Serif SC",serif;background:transpare
 <script>(function(){
 var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)};
 function set(id,v){var e=$(id);e.textContent=v||'';e.style.display=v?'':'none'}
-function play(t){var box=$('sp');box.innerHTML='';var who={},C=['#C0504D','#4A7FA8','#B8892E','#5E8A4A'];String(t||'').split(/\n+/).forEach(function(l){l=l.trim();if(!l)return;var d=document.createElement('div');
+function play(t){var box=$('sp');box.innerHTML='';var who={},C=['#C0504D','#4A7FA8','#B8892E','#5E8A4A','#8A5AA8','#3E9A9A'];String(t||'').split(/\n+/).forEach(function(l){l=l.trim();if(!l)return;var d=document.createElement('div');
   if(/^[（(].*[）)]$/.test(l)){d.className='sys';d.textContent=l.replace(/^[（(]|[）)]$/g,'')}
   else{var m=l.match(/^([^：:]{1,12})[：:]\s*(.*)$/);if(!m){d.className='sys';d.textContent=l}else{if(!(m[1] in who))who[m[1]]=C[Object.keys(who).length%C.length];var c=who[m[1]];d.className='msg';
     var av=document.createElement('i');av.style.background=c;av.textContent=m[1].replace(/的?我$/,'').charAt(0)||'我';
