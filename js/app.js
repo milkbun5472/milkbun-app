@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.460";
+const APP_VERSION = "v91.466";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -3843,9 +3843,22 @@ function App() {
     if (typeof document === "undefined" || document.visibilityState !== "hidden" || typeof ReactDOM === "undefined" || !ReactDOM || typeof ReactDOM.flushSync !== "function") return false;
     try { ReactDOM.flushSync(run); return true; } catch (e) { return false; }
   };
+  // 补发那一轮（她 2026-12-17「查一下顺便看看别类的消息有没有同样的问题」）：_replyTurn 带 backdateTs 时把这一轮登记在这儿，
+  //   这一轮里后来进来、还记着「现在」的东西（表情、语音、照片、邀请卡、文件、天气卡、灰字……四十来处各自写的 Date.now()）
+  //   一律接在这一轮上一条后面一秒，不一处处去改。登记十分钟后自动作废
+  const bdTurnsRef = useRef({});
   const pChatNext = (p, id, u) => {
     const pl = p[id] || [];
     let n = typeof u === "function" ? u(pl) : u;
+    if (Array.isArray(n) && n.length > pl.length && Object.keys(bdTurnsRef.current).length) {
+      const now = Date.now();
+      n = n.slice(0, pl.length).concat(n.slice(pl.length).map(m => {
+        const tid = m && (m.turnId || ""), bd = tid && bdTurnsRef.current[tid];
+        if (!bd || now - bd.at > 600000 || !(Number(m.ts) >= now - 5000)) return m;
+        const last = pl.concat(n.slice(pl.length)).reduce((x, y) => y && y !== m && y.turnId === tid && Number(y.ts) < now - 5000 ? Math.max(x, Number(y.ts) || 0) : x, 0);
+        return Object.assign({}, m, { ts: Math.min(now - 1000, last ? last + 1000 : bd.ts) });
+      }));
+    }
     // 他拉黑了她：她这会儿新发出去的每一条都送不到，挂红感叹号——打字、引用、照片、表情、转账……不管从哪条路发，都在这一处认
     //   （她 2026-10-20：「为啥是另一条路 不应该是公共的吗」）。调用方自己写了 blocked 的（拍一拍）照它的；申请解除、出戏、旁白不算。
     if (n.length > pl.length && (blocksRef.current[id] || {}).theyBlocked) {
@@ -15796,7 +15809,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const match = emotes.length ? emoteMatch(emotes, kw) : null;
         if (!match || _emoteSeen.has(match.id || match.keyword)) return;
         _emoteSeen.add(match.id || match.keyword);
-        pChat(chatKey, p => [...p, { role: "assistant", kind: "emote", url: match.url, keyword: match.keyword, content: "[表情] " + match.keyword, ts: Date.now(), turnId }]);
+        // 补发的那一轮（backdateTs）表情也落回那会儿（她 2026-12-17「主动消息补发表情包没有补回原来的时间」）：
+        //   原来字按那会儿往后错开，表情却记成现在，于是表情孤零零掉到一个多小时以后。跟在这一轮最后一泡后面一秒
+        pChat(chatKey, p => { const bd = Number(opts.backdateTs) || 0; let ts = Date.now();
+          if (bd && bd < ts) { const last = p.reduce((n, m) => m && m.turnId === turnId ? Math.max(n, Number(m.ts) || 0) : n, 0); ts = Math.min(Date.now() - 1000, last ? last + 1000 : bd); }
+          return [...p, { role: "assistant", kind: "emote", url: match.url, keyword: match.keyword, content: "[表情] " + match.keyword, ts, turnId }]; });
         delivered = true;
         notifyBubble("[表情] " + match.keyword, "emote-" + (match.id || match.keyword));
       };
@@ -15831,6 +15848,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ? window.GroupQuote.resolve({ quote: _quoteRaw }, window.GroupQuote.buildCatalog(chatsRef.current[chatKey] || [], userName(profile), 60)).replyTo
         : _quoteRaw;
       const turnId = "t_" + Date.now();
+      if (Number(opts && opts.backdateTs) > 0 && Number(opts.backdateTs) < Date.now()) bdTurnsRef.current = Object.assign({}, bdTurnsRef.current, { [turnId]: { ts: Number(opts.backdateTs), at: Date.now() } });
       if (roomStudyOn && parsed.studyInvite && typeof parsed.studyInvite === "object") {
         const inv = parsed.studyInvite;
         const mode = inv.mode === "resume" ? "resume" : "propose";
@@ -40804,6 +40822,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     allChars: characters,   // 聊天列表的群头像要按成员 id 找人，NPC 也在里头
     onSaveNpcBrief: (id, text) => { pC(p => p.map(c => c.id === id && c.npc ? { ...c, persona: String(text || "") } : c)); toast("已保存"); },
     onCreateNpc: data => !!addNpcLinked(data),
+    onGenNpcs: (hostId, ask, n) => createNpc(hostId, ask, n),
+    npcBusy: !!Object.keys(busyLanesRef.current || {}).some(k => k.indexOf("npc:") === 0),
     meName: userName(profile),
     onChatNpc: id => openChatById(id),
     onDeleteNpc: (id, wipeChat) => deleteNpc(id, wipeChat),

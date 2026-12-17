@@ -11,11 +11,18 @@ function ModelChips({ models, value, onPick }) {
   const t = useTheme();
   const [favs, setFavs] = useState(() => { try { const v = loadJSON("x_modelFavs", []); return Array.isArray(v) ? v : []; } catch (e) { return []; } });
   const pressT = useRef(null), fired = useRef(false);
+  // 搜（她 2026-12-17「拉取模型能搜索吗」）：本机筛、不重拉不花调用；空格隔开的几个词都得对上，不分大小写
+  const [mq, setMq] = useState("");
   if (!models || !models.length) return null;
   const toggle = m => { const n = favs.indexOf(m) >= 0 ? favs.filter(x => x !== m) : favs.concat([m]); setFavs(n); saveJSON("x_modelFavs", n); if (typeof window.__toast === "function") window.__toast(n.indexOf(m) >= 0 ? "收藏了 " + m : "取消收藏 " + m); };
-  const list = models.filter(m => favs.indexOf(m) >= 0).concat(models.filter(m => favs.indexOf(m) < 0));
+  const words = mq.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = m => !words.length || words.every(w => String(m).toLowerCase().indexOf(w) >= 0);
+  const list = models.filter(m => favs.indexOf(m) >= 0 && hit(m)).concat(models.filter(m => favs.indexOf(m) < 0 && hit(m)));
   return h("div", null,
     h("div", { "data-wk": "modelchiptip", style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "长按一个收藏，收藏的排最前；下架了也记着，再上架还在。"),
+    models.length > 6 ? h("input", { "data-wk": "modelsearch", value: mq, onChange: e => setMq(e.target.value), placeholder: "搜模型名（" + models.length + " 个）",
+      style: { width: "100%", marginTop: 6, padding: "6px 10px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }) : null,
+    words.length && !list.length ? h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "没有名字里带「" + mq.trim() + "」的模型") : null,
     h("div", { "data-wk": "block", className: "flex flex-wrap gap-1.5", style: { marginTop: 6, maxHeight: 118, overflowY: "auto" } },
     list.map(m => { const on = value === m, fav = favs.indexOf(m) >= 0;
       return h("button", { key: m, "data-wk": "modelchip", "data-on": fav ? "1" : "0",
@@ -1557,7 +1564,9 @@ function RelComposer({ comp, setComp, characters, profile, draftProfile, maskPic
       h(Eyebrow, { style: { marginBottom: 10 } }, "算在谁身边"),
       h("div", { className: "grid grid-cols-2 gap-2 mb-5" },
         [pickCard("me", c.meChar === "me", () => set({ meChar: "me" }))].concat(
-          characters.map(ch => pickCard(ch.id, c.meChar === ch.id, () => set({ meChar: ch.id }))))),
+          characters.map(ch => pickCard(ch.id, c.meChar === ch.id, () => set({ meChar: ch.id }))),
+          // 配角也能当主人（她 2026-12-17）：挂在配角身边的人，生成照那个配角的简介编
+          (npcList || []).map(ch => pickCard(ch.id, c.meChar === ch.id, () => set({ meChar: ch.id }))))),
       // ⚠️她 2026-09-20：「给我自己的 npc 就让我自己写就行了，不用生成」。
       //   所以这一栏按主人分成两支：角色身边的人照旧【一枪生成】（她不认识那个世界里的人，
       //   让模型照人设编才省事）；她自己身边的人【她自己写】——闺蜜是什么样她比谁都清楚，
@@ -1641,7 +1650,7 @@ function RelComposer({ comp, setComp, characters, profile, draftProfile, maskPic
         // 一次生成几位（群友 2026-10-26）：同一次调用，几位各不相同
         h(Eyebrow, { style: { margin: "14px 0 8px" } }, "生成几位"),
         h("div", { "data-wk": "tiesnpccount", style: { display: "flex", border: "1px solid " + t.line, borderRadius: 10, overflow: "hidden" } },
-          [1, 2, 3, 4, 5].map(k => { const on = (c.npcCount || 1) === k;
+          (typeof NPC_GEN_PICKS !== "undefined" ? NPC_GEN_PICKS : [1, 2, 3, 4, 5]).map(k => { const on = (c.npcCount || 1) === k;
             return h("button", { key: k, "data-on": on ? "1" : "0", onClick: () => set({ npcCount: k }),
               style: { flex: 1, minHeight: 40, border: "none", borderLeft: k > 1 ? "1px solid " + t.line : "none", background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))" } }, k); })),
         h("div", { "data-wk": "tiesnpchint", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "10px 0 14px" } },
