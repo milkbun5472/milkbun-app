@@ -12610,7 +12610,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (ls.length) out.push("【备忘录】\n" + ls.slice(0, 8).join("\n"));
     }
     if (on("journal")) {
-      const es = ((diariesRef.current || {})["__me"] || []).filter(e => e && !maskTrace(e.title) && !maskTrace((e.paras || []).map(p => p.text).join(" "))).slice(-3);
+      // 取最新的三篇（群友 2026-12-16「翻手机看到的是旧版」）：日记本是新的在前，原来 slice(-3) 拿到的是最早那三篇
+      const es = ((diariesRef.current || {})["__me"] || []).filter(e => e && !maskTrace(e.title) && !maskTrace((e.paras || []).map(p => p.text).join(" "))).slice(0, 3);
       if (es.length) out.push("【她的手记】\n" + es.map(e => "· " + md(e.ts) + "写的" + (e.title ? "《" + cut(e.title, 20) + "》" : "") + cut((e.paras || []).map(p => p.text).join(" "), 90)).join("\n"));
     }
     // 线下见面的往期（群友 2026-10-09 许愿：「线下和谁约会了之类的」）：哪天、跟谁、待了多久、做了什么。
@@ -13108,7 +13109,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const myPosts = (forumPostsRef.current || []).filter(p => p && p.authorType === "me" && p.title)
         .sort((a, b) => (seenT.has(a.title) - seenT.has(b.title)) || ((b.ts || 0) - (a.ts || 0)))
         .map(p => ({ title: String(p.title).slice(0, 30), anon: !!(p.anon || p.board === "匿名吧"), alt: !!p.alt }));
-      const myDiary = ((diariesRef.current || {})["__me"] || []).slice().reverse().map(e => String(e.title || "").slice(0, 30)).filter(Boolean)
+      const myDiary = ((diariesRef.current || {})["__me"] || []).slice().map(e => String(e.title || "").slice(0, 30)).filter(Boolean)   // 新的在前（原来 reverse 成了最早的在前）
         .sort((a, b) => seenT.has(a) - seenT.has(b));
       const clean = x => window.PeekPhone ? window.PeekPhone.cleanScript(x, apps, { forum: myPosts, diary: myDiary, who: others, gate: gateOpen, self: c.remark || c.name, selfNames: [c.remark, c.name].filter(Boolean) }) : [];
       script = clean(d);
