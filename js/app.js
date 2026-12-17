@@ -28252,6 +28252,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     + "\n\n【这是树洞，不是聊天】问你话的是一屋子跟你毫无关系的陌生人，不是你身边的人。"
     + "对他们说话的分寸、耐心和亲疏，跟你对熟人说话【本来就不一样】——想答就答，不想答就不答，"
     + "不用照顾谁的情绪，也不欠谁一个完整的解释。";
+  // 删掉重发（她 2026-12-16 挑的）：答完觉得说多了，回头删了换成一句敷衍的；原话留着给她点开看
+  const ANON_REDO_RULE = "\n【删掉重发（大多数时候没有）】你刚答完某一条，回头一看觉得说多了、说得太真、不想让人看到，可以把它删了重发成一句敷衍的——那条就在 redo 里写重发的那句，answer 照旧是你原来写的那段。整批最多一条，没有这种时候 redo 一律留空；别为了用这一格硬删。";
+  // 网友追问（她 2026-12-16 挑的）：答完底下冒出几个网友追问、抬杠、起哄，他想回就回
+  const ANON_THREAD_RULE = "\n【底下的网友（挑一两条，不是每条都有）】有的回答发出去以后底下会冒出几个陌生网友：追问、抬杠、起哄、站队、阴阳一句都行，各说各的、口气不一样。你看到了可以回一两句，也可以一句不回。写进那一条的 thread：每一句写清是谁说的，网友起个像样的网名，你自己回的那句 from 写「我」。整批里有 thread 的最多两条，其余留空数组。";
+  const anonThreadOf = it => (Array.isArray(it && it.thread) ? it.thread : []).map(x => ({ from: String((x && x.from) || "").trim().slice(0, 20) || "网友", text: String((x && x.text) || "").trim().slice(0, 300) })).filter(x => x.text).slice(0, 8);
+  const anonRedoOf = it => { const r = String((it && it.redo) || "").trim(); return r && r.toLowerCase() !== "null" && !it.skip ? r.slice(0, 200) : ""; };
   const genNetizenQ = async char => {
     if (!active) { toast("请先到设置配置 API"); return; }
     setAnonBusy(true);
@@ -28281,14 +28287,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "· 不是每条都要盖章定性。可以反问回去(但别把人家的原话原样抛回来当问句,那是回声,见下)、只挑其中半句接、嗤一声、说点只沾一点边的事、也可以承认自己也不知道。\n"
           + "· 你此刻的心情写在上面——烦的时候就短、就冲;松快的时候话会多一点。别每条都是同一个温度。\n"
           + "· 说人话:别背教科书、别客服腔、别用『其实/本质上/无非是』这种给人上课的开场。"
+          + ANON_REDO_RULE + ANON_THREAD_RULE
           + anonBans(),
-        schemaHint: "{\"items\":[{\"answer\":\"你的回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时,你当时的反应(一句,可空)\"}]}", logFrom: "网友提问"
+        schemaHint: "{\"items\":[{\"answer\":\"你的回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时,你当时的反应(一句,可空)\",\"redo\":\"删了重发的那句(多数留空)\",\"thread\":[{\"from\":\"谁说的\",\"text\":\"说了什么\"}]}]}", logFrom: "网友提问"
       });
       const outs = (d && Array.isArray(d.items)) ? d.items : [];
       const base = Date.now();
       const recs = qs.map((q, i) => {
         const it = outs[i] || {};
-        return { id: "ar_" + base + "_" + i, from: "netizen", q: q, a: it.skip ? "" : String(it.answer || ""), skip: !!it.skip, note: it.skip ? String(it.note || "") : "", ts: base - i, ansTs: base - i, ...(qBy[q] ? { byChar: qBy[q], byName: (c => c ? (c.remark || c.name) : "")(characters.find(c => c.id === qBy[q])) } : {}) };
+        const _redo = anonRedoOf(it), _th = it.skip ? [] : anonThreadOf(it);
+        return { ...(_redo ? { aOrig: String(it.answer || ""), redone: true } : {}), ...(_th.length ? { thread: _th } : {}), id: "ar_" + base + "_" + i, from: "netizen", q: q, a: it.skip ? "" : (_redo || String(it.answer || "")), skip: !!it.skip, note: it.skip ? String(it.note || "") : "", ts: base - i, ansTs: base - i, ...(qBy[q] ? { byChar: qBy[q], byName: (c => c ? (c.remark || c.name) : "")(characters.find(c => c.id === qBy[q])) } : {}) };
       });
       pAnon(char.id, cur => ({ ...cur, records: [...recs, ...(cur.records || [])].slice(0, 200) })); // v62.42 封顶（审计 P1）
       // 划账放在【答完之后】：抽完就划,这一枪一失败,那几条题就白白没了
@@ -28342,8 +28350,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "· 你此刻的心情写在上面——烦的时候就短、就冲;松快的时候话会多一点。让它真的影响这几条,别每条都是同一个温度。\n"
           + "· 说人话:别端着解释道理、别写成箴言警句、别用『其实/本质上/无非是』这种给人上课的开场。\n"
           + "如果看完这些你心里冒出了「这人是不是我认识的某某」,把那个念头写进 guess(一句,可以猜错、可以猜得很离谱);没冒出来就留空。"
+          + ANON_REDO_RULE
           + anonBans(),
-        schemaHint: "{\"items\":[{\"answer\":\"回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时你当时的反应(一句,可空)\"" + "}],\"guess\":\"你心里那句猜测(可空)\"}", logFrom: "匿名箱"
+        schemaHint: "{\"items\":[{\"answer\":\"回答(skip 为 true 时留空)\",\"skip\":false,\"note\":\"skip 为 true 时你当时的反应(一句,可空)\",\"redo\":\"删了重发的那句(多数留空)\"" + "}],\"guess\":\"你心里那句猜测(可空)\"}", logFrom: "匿名箱"
       });
       const items = (d && Array.isArray(d.items)) ? d.items : [];
       if (!items.length) throw new Error("没有生成内容");
@@ -28358,7 +28367,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         records: (c2.records || []).map(r => {
           const it = ansById[r.id];
           if (!it) return r;
-          return { ...r, pending: false, skip: !!it.skip, note: it.skip ? String(it.note || "") : "", a: it.skip ? "" : String(it.answer || ""), ansTs: now };
+          const _redo = anonRedoOf(it);
+          return { ...r, pending: false, skip: !!it.skip, note: it.skip ? String(it.note || "") : "", a: it.skip ? "" : (_redo || String(it.answer || "")), ...(_redo ? { aOrig: String(it.answer || ""), redone: true } : {}), ansTs: now };
         })
       }));
       const nSkip = items.filter(x => x && x.skip).length;

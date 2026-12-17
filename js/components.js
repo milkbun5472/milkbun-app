@@ -15040,6 +15040,12 @@ function AnonMaskFill({ mask, onSave, A }) {
         h("button", { "data-wk": "anonbtn", "data-part": "savemask", disabled: !nm.trim(), onClick: () => { onSave({ name: nm.trim().slice(0, 16), bio: bio.trim().slice(0, 40), ts: Date.now(), own: true }); setOpen(false); },
           className: "w-full active:opacity-70 disabled:opacity-40", style: { marginTop: 18, padding: "12px 0", borderRadius: 12, border: "none", background: A.cool, color: "#fff", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, "就用这个"))), document.body) : null);
 }
+function AnonRedoPeek({ orig, A }) {
+  const [open, setOpen] = useState(false);
+  return h("div", { "data-wk": "anonredo", style: { marginTop: 6, paddingLeft: 10 } },
+    h("button", { onClick: () => setOpen(v => !v), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: A.fog } }, open ? "收起删之前那段" : "这条 Ta 删过重发 · 看删之前写的"),
+    open ? h("div", { "data-wk": "anonredoorig", style: { marginTop: 4, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.6, color: A.fog, textDecoration: "line-through", textDecorationColor: A.fog + "88" } }, typeof transShow === "function" ? transShow(orig) : orig) : null);
+}
 function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, onSaveMask, onOpenMe, onBrew, onCharAsk, onOpen, onBack }) {
   const [askPick, setAskPick] = useState(false);   // 让角色出题：挑一个人
   const t = useTheme();
@@ -15419,6 +15425,12 @@ function AnonBox({
         : r.skip
           ? h("div", { "data-wk": "anona", "data-part": "skip", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: A.fog, paddingLeft: 10, borderLeft: `2px solid ${A.hot}66`, fontStyle: "italic" } }, r.note ? transShow("（" + r.note + "）", r.noteZh) : "（Ta 看见了，没答）")
           : h("div", { "data-wk": "anona", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, color: A.sub, paddingLeft: 10, borderLeft: `2px solid ${A.line}` } }, typeof TransText === "function" ? h(TransText, { text: r.a, zhReady: r.zh, ink: A.sub }) : r.a),
+      // 删掉重发过的（她 2026-12-16）：显示的是重发那句，原话点开能看
+      (!r.pending && r.redone && r.aOrig) ? h(AnonRedoPeek, { orig: r.aOrig, A }) : null,
+      // 底下的网友（她 2026-12-16）：追问、抬杠、起哄，他回的那几句标出来
+      (!r.pending && Array.isArray(r.thread) && r.thread.length) ? h("div", { "data-wk": "anonthread", style: { marginTop: 8, marginLeft: 10, padding: "8px 10px", borderRadius: 10, background: A.card, border: `1px solid ${A.line}` } },
+        r.thread.map((x, k) => h("div", { key: k, "data-wk": "anonthreadline", "data-me": x.from === "我" ? "1" : "0", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.6, color: A.sub, marginTop: k ? 4 : 0 } },
+          h("span", { style: { color: x.from === "我" ? A.hot : A.fog } }, (x.from === "我" ? "Ta" : x.from) + "："), typeof transShow === "function" ? transShow(x.text) : x.text))) : null,
       // 追问：接着这一条再问一句，同样先放进箱子
       (!r.pending && !r.skip && r.a) ? h("button", { "data-wk": "anonbtn", "data-part": "followup",
         onClick: () => { setReplyTo(r.id); setQ(""); setAsking(true); if (scrollRef.current) scrollRef.current.scrollTo({ top: 0, behavior: "smooth" }); },

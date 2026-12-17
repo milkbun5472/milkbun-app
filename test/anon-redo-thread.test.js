@@ -1,0 +1,12 @@
+const fs = require("fs"), assert = require("assert");
+const a = fs.readFileSync(__dirname + "/../js/app.js", "utf8"), c = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
+const i = a.indexOf("const anonThreadOf"), j = a.indexOf("\n", a.indexOf("const anonRedoOf"));
+const f = new Function(a.slice(i, j) + "; return { anonThreadOf, anonRedoOf };")();
+assert.strictEqual(f.anonRedoOf({ redo: " 算了不说了 " }), "算了不说了");
+assert.strictEqual(f.anonRedoOf({ redo: "null" }), "");
+assert.strictEqual(f.anonRedoOf({ redo: "x", skip: true }), "", "没答的不算删过");
+assert.deepStrictEqual(f.anonThreadOf({ thread: [{ from: "路人甲", text: "然后呢" }, { from: "", text: "" }] }), [{ from: "路人甲", text: "然后呢" }]);
+assert(/ANON_REDO_RULE \+ ANON_THREAD_RULE/.test(a) && /\+ ANON_REDO_RULE\n/.test(a), "网友提问两样都有，她的箱子只有删过重发");
+assert(/aOrig: String\(it\.answer \|\| ""\), redone: true/.test(a), "原话留着");
+assert(/h\(AnonRedoPeek, \{ orig: r\.aOrig, A \}\)/.test(c) && /"data-wk": "anonthread"/.test(c), "能点开看、网友那块画出来");
+console.log("ok");
