@@ -129,7 +129,7 @@ test("单元测：只收这个单元的要点，每道都走复习卡那条路�
 });
 test("控制台挂上了知识地图和单元测两格", () => {
   assert.match(src, /cell\("map", "知识地图"/);
-  assert.match(src, /cell\("test", "单元测"/);
+  assert.match(src, /cell\("test", "考场"/);
   assert.match(src, /if \(bookOpen === "map"\) return h\(KnowledgeMap,/);
   assert.match(src, /if \(bookOpen === "test"\) return h\(UnitTest,/);
 });

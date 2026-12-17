@@ -1443,7 +1443,7 @@ function App() {
   const [studyEntry, setStudyEntry] = useState(null);
   // 课页「出一期听力」（她 2026-12-07）：带着那门课进电台，电台那头开好（或找到）这门课的听力台、直接录一期
   const [radioEntry, setRadioEntry] = useState(null);
-  useEffect(() => { window.radioListenFor = curId => { setRadioEntry({ curId, ts: Date.now() }); setScreen("radio"); }; return () => { if (window.radioListenFor) delete window.radioListenFor; }; }, []);
+  useEffect(() => { window.radioListenFor = (curId, lesson) => { setRadioEntry({ curId, lesson: lesson || "", ts: Date.now() }); setScreen("radio"); }; return () => { if (window.radioListenFor) delete window.radioListenFor; }; }, []);
   const [readEntry, setReadEntry] = useState(null);   // 从房间那张「接着读」卡进来时带的落点
   const [gameEntry, setGameEntry] = useState(null);
   // 带着某一间房进屋只有这一处机制：先把要落的那间记在 ref 上，再换角色——
@@ -36065,7 +36065,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 听力台：她在「一起学」里正在学什么——绑了课就是那门，没绑就挑主持在场的、最近的那门（StudyCore.radioStudyBrief：词、到期该复习的、错题本、学到哪）
     let study = "", studyCur = "";
     if (show.type === "listen" && window.StudyCore && window.StudyCore.radioStudyBrief) { try {
-      const b = window.StudyCore.radioStudyBrief(ex.curId || show.curId, hosts.map(c => c.id)); study = b.text; studyCur = b.curId;
+      const b = window.StudyCore.radioStudyBrief(ex.curId || show.curId, hosts.map(c => c.id), show.lesson); study = b.text; studyCur = b.curId;
     } catch (e) {} }
     const ins = instruction(show, Object.assign({ userName: userName(profile), hosts, study,
       hostBrief: hosts.map((c, i) => charPublicBrief(c, i, all)).join("\n\n"),

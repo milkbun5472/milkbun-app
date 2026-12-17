@@ -142,14 +142,14 @@
     return String(x.answer || "");
   }
   // 给节目的料：这门课学什么、最近的词、到期该复习的、错题本里的、最近两节学到哪
-  function radioStudyBrief(curId, hostIds) {
+  function radioStudyBrief(curId, hostIds, lesson) {
     const cur = radioCourseFor(curId, hostIds);
     if (!cur) return { curId: "", text: "" };
     const ss = loadSessions().filter(function (s) { return s && s.curriculum_id === cur.id; }).sort(function (a, b) { return Number(a.updated_at || a.created_at || 0) - Number(b.updated_at || b.created_at || 0); });
     const words = ss.flatMap(function (s) { return ((s.outline && s.outline.units) || []).flatMap(function (u) { return u.vocab || []; }); }).slice(-40);
     const items = ((cur.memory && cur.memory.review_items) || []).filter(function (x) { return x && x.prompt; });
     const due = dueReviewItems(cur).filter(function (x) { return x.prompt; }).slice(0, 6);
-    const book = items.filter(function (x) { return x.inBook === true && due.indexOf(x) < 0; }).slice(-4);
+    const book = items.filter(function (x) { return x.inBook === true && due.indexOf(x) < 0; }).slice(lesson === "mistakes" ? -12 : -4);
     const sums = ((cur.memory && cur.memory.summaries) || []).slice(-2).map(function (x) { return String(x.text || "").slice(0, 300); }).filter(Boolean);
     const card = function (x) { return "  - key=" + x.key + "｜" + String(x.prompt).slice(0, 120) + "｜答案：" + answerText(x).slice(0, 60); };
     const lines = ["· 课：" + cur.subject + (cur.level ? "（" + cur.level + "）" : "") + (cur.goal ? "，目标：" + String(cur.goal).slice(0, 80) : "")];
