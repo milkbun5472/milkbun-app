@@ -1650,7 +1650,7 @@ function RelComposer({ comp, setComp, characters, profile, draftProfile, maskPic
         // 一次生成几位（群友 2026-10-26）：同一次调用，几位各不相同
         h(Eyebrow, { style: { margin: "14px 0 8px" } }, "生成几位"),
         h("div", { "data-wk": "tiesnpccount", style: { display: "flex", border: "1px solid " + t.line, borderRadius: 10, overflow: "hidden" } },
-          [1, 2, 3, 4, 5].map(k => { const on = (c.npcCount || 1) === k;
+          (typeof NPC_GEN_PICKS !== "undefined" ? NPC_GEN_PICKS : [1, 2, 3, 4, 5]).map(k => { const on = (c.npcCount || 1) === k;
             return h("button", { key: k, "data-on": on ? "1" : "0", onClick: () => set({ npcCount: k }),
               style: { flex: 1, minHeight: 40, border: "none", borderLeft: k > 1 ? "1px solid " + t.line : "none", background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))" } }, k); })),
         h("div", { "data-wk": "tiesnpchint", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "10px 0 14px" } },

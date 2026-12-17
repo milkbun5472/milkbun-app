@@ -10090,8 +10090,10 @@ if (typeof window !== "undefined") window.generateMyNpc = generateMyNpc;
 //   她 2026-09-20：「给我自己的 npc 就让我自己写就行了，不用生成」。
 // 一次生成几位（群友 2026-10-26「一次只能生成一个」）：说明跟一位的是同一份，只是要的人数和输出的形状不同；
 //   n<=1 照旧走一位的那条，返回一个人；n>1 返回一组，几位之间名字、身份都不重
+// 一次最多生成几位（她 2026-12-17「不能一次多生几个吗，一个反正也没很多字」）：原来 5，放到 10；两处挑数量的那排都照这个
+const NPC_GEN_MAX = 10, NPC_GEN_PICKS = [1, 2, 3, 5, 8, 10];
 async function generateNpcs(p, hostChar, ask, takenNames, n, world) {
-  const k = Math.max(1, Math.min(5, Math.round(Number(n) || 1)));
+  const k = Math.max(1, Math.min(NPC_GEN_MAX, Math.round(Number(n) || 1)));
   if (k === 1) return [await generateNpc(p, hostChar, ask, takenNames, world)];
   const sys = npcSysOf(hostChar, ask, takenNames, k, world);
   const raw = await callAI(p, sys, [{ role: "user", content: "生成这 " + k + " 位配角。" }], { timeout: 120000, logFrom: "生成配角" });
