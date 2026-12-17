@@ -43814,6 +43814,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 通话里点头像打开的（她 2026-10-25「不然还得小屏退出看好烦」）：通话是盖满屏的 z-70 那层，卡片得抬到它上面
     const _card = stateCardOpen && scc && /*#__PURE__*/React.createElement(StateCard, {
       character: chatFace(scc),   // 状态卡也跟着聊天头像走（她 2026-10-02）
+      // 心声卡里点放歌（她 2026-12-16「html 美化能连歌播放」）：走 app 自己的播放器，跟 TA 切歌同一个口子——歌单里有就放，没有就去搜
+      onSong: (k, a) => { if (k === "play") { if (a != null && String(a).trim()) taSwitchSong(String(a).slice(0, 80)); else togglePlay(); } else if (k === "pause") togglePlay(); else if (k === "next") stepSong(1); },
       // 心声卡模板要用「我」的头像（群里 2026-12-15）：跟聊天窗同一个顺序——这个聊天单独设的那张，没有就是 TA 认的那份资料／面具的
       meAvatar: (scc.myChatAvatar && (typeof resolveImg !== "function" || resolveImg(scc.myChatAvatar)) ? scc.myChatAvatar : ((profileFor(scc.id) || {}).avatarImage || "")),
       isNpc: !!scc.npc,

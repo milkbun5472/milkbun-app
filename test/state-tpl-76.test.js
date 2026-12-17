@@ -181,3 +181,11 @@ test("整张接管的卡比屏幕高时，框只开到一截、里面自己滑",
   assert.match(comp, /height: \(maxH \? Math\.min\(hgt, maxH\) : hgt\) \+ "px"/);
   assert.match(comp, /onAct, maxH: onAct && typeof window !== "undefined" \? Math\.round\(\(window\.innerHeight \|\| 700\) \* 0\.74\) : 0/);
 });
+
+test("心声卡能放歌：card.play/pause/next 走 app 自己的播放器（跟 TA 切歌同一个口子）", () => {
+  assert.match(comp, /\["close","gaze","history","setWearing","delThought","play","pause","next"\]/);
+  assert.match(comp, /else if \(k === "play" \|\| k === "pause" \|\| k === "next"\) \{ if \(onSong\) onSong\(k, a\); \}/);
+  assert.match(app, /onSong: \(k, a\) => \{ if \(k === "play"\) \{ if \(a != null && String\(a\)\.trim\(\)\) taSwitchSong\(/);
+  // 不整张接管的卡也能放
+  assert.match(comp, /meAvatar, onAct: onSong \? \(k, a\) => \{ if \(k === "play" \|\| k === "pause" \|\| k === "next"\) onSong\(k, a\); \} : undefined \}\)/);
+});

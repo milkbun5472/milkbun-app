@@ -15734,8 +15734,8 @@ const HTML_CARD_BOOT = tok => '<script>(function(){function r(){try{var w=docume
 const HTML_CARD_CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
   + 'img-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; font-src data:">';
 // 心声卡整张接管时给卡里一组按钮接口（她 2026-12-15「整个外面都变成 html」）：window.card.close() / gaze() / history() /
-//   setWearing(字) / delThought("now"|"all"|第几条)。只喊外面一声，外面认这张卡的 tok 才照办
-const HTML_CARD_API = tok => '<script>window.card={};["close","gaze","history","setWearing","delThought"].forEach(function(k){'
+//   setWearing(字) / delThought("now"|"all"|第几条) / play("歌名 歌手") / pause() / next()（放歌走 app 自己的播放器，她 2026-12-16「能连歌播放」）。只喊外面一声，外面认这张卡的 tok 才照办
+const HTML_CARD_API = tok => '<script>window.card={};["close","gaze","history","setWearing","delThought","play","pause","next"].forEach(function(k){'
   + 'window.card[k]=function(a){parent.postMessage({wkCard:"' + tok + '",act:k,arg:a===undefined?null:a},"*")}});<\/script>';
 function htmlCardDoc(html, tok, api) {
   return '<!DOCTYPE html><html><head><meta charset="utf-8">'
@@ -19599,7 +19599,7 @@ function useCardAvatar(raw, n, k) {
 }
 // 整张接管：HTML 里写一行 <!--整张-->，点头像弹出来的就只剩这张 HTML，原来的头像栏、此刻/Ta 眼里、关闭键都不画
 function stateTplWhole(html) { return /<!--\s*整张\s*-->/.test(String(html || "")); }
-function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar, onAct }) {
+function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar, onAct, whole }) {
   // 聊天里显示的是聊天头像（chatAvatar）就用它，跟顶栏那张对得上
   const face = typeof chatFace === "function" ? chatFace(character) : character;
   const raw = face && face.avatarImage;
@@ -19611,9 +19611,9 @@ function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar
   const vars = Object.assign(stateTplVars(character, state, mood, affinity), { 头像像素: pix, 头像: big, 我的头像: mine });
   const data = { now: vars, history: (history || []).slice(0, 30).map(x => Object.assign({ 心声: x.thought || "", 心情: x.mood && (x.mood.label || x.mood) || "", 动作: x.action || "", 穿着: x.wearing || "", 时间: x.ts || 0 }, x.extra || {})) };
   const outer = stateTplOuterCss(tpl.html);
-  return h("div", { "data-wk": "statetplcard", style: { padding: onAct ? 0 : "8px 10px 12px" } },
+  return h("div", { "data-wk": "statetplcard", style: { padding: whole ? 0 : "8px 10px 12px" } },
     outer ? h("style", { "data-wk": "statetplouter" }, outer) : null,
-    h(HtmlCard, { html: stateTplFill(String(tpl.html).replace(STATE_TPL_OUTER_RE, ""), vars, data), onAct, maxH: onAct && typeof window !== "undefined" ? Math.round((window.innerHeight || 700) * 0.74) : 0 }));
+    h(HtmlCard, { html: stateTplFill(String(tpl.html).replace(STATE_TPL_OUTER_RE, ""), vars, data), onAct, maxH: whole && typeof window !== "undefined" ? Math.round((window.innerHeight || 700) * 0.74) : 0 }));
 }
 // 我存的心声卡（她 2026-12-14「html 能不能也搞成存成我的一套，和 css 一样方便来回切换和套用别的角色上」）：
 //   存在 x_stateTpls（大仓库），一张 = { id, name, tpl:{html,fields}, at }；单聊、群里的心声卡设置都看得到同一架
@@ -19777,7 +19777,7 @@ function FriendReqPage({ t, reqs, onAnswer, onClose }) {
         : h("div", { style: { padding: 40, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "还没有人来加你")));
 }
 function StateCard({
-  meAvatar, character, affinity, isNpc, mood, state, history, hideWearAction,
+  onSong, meAvatar, character, affinity, isNpc, mood, state, history, hideWearAction,
   onClose, gazeOn, uName, onGazeSeed, gazeSeedBusy, onGazeReview, gazeReviewBusy, roomName, onDelThought, onSetWearing, wearSets, tpl
 }) {
   const t = useTheme();
@@ -19935,12 +19935,13 @@ function StateCard({
       else if (k === "history") { if (hist.length) setShowHist(true); }
       else if (k === "setWearing") { if (onSetWearing && a != null && String(a).trim()) onSetWearing(String(a).trim().slice(0, 80)); }
       else if (k === "delThought") { if (onDelThought && a != null) onDelThought(a); }
+      else if (k === "play" || k === "pause" || k === "next") { if (onSong) onSong(k, a); }
     };
     const chip = (label, fn, wk2) => h("button", { "data-wk": wk2, onClick: fn, className: "active:opacity-70",
       style: { padding: "6px 14px", borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", boxShadow: "0 2px 8px rgba(0,0,0,.15)" } }, label);
     const needGaze = gazeOn && window.GazePage && !has("gaze"), needHist = hist.length > 0 && !has("history");
     return h(CenterCard, { onClose: onClose, wk: "statecard", bare: true },
-      h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct }),
+      h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct, whole: true }),
       has("close") ? null : h("button", { "data-wk": "statewholeclose", onClick: onClose, "aria-label": "关闭", className: "active:opacity-70",
         style: { position: "absolute", top: 8, right: 8, width: 30, height: 30, borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontSize: 15, lineHeight: "30px", textAlign: "center", boxShadow: "0 2px 8px rgba(0,0,0,.15)", zIndex: 2 } }, "×"),
       (needGaze || needHist) ? h("div", { "data-wk": "statewholebar", className: "flex justify-center", style: { gap: 8, marginTop: 10, flexShrink: 0 } },
@@ -19952,7 +19953,7 @@ function StateCard({
       (page === "gaze" && gazeOn && window.GazePage)
         ? h("div", { style: { padding: "13px 15px 18px" } }, h(window.GazePage, { charId: character.id, charName: character.name, uName: uName || "你", ta: scTa, onSeed: onGazeSeed, seedBusy: gazeSeedBusy, onReview: onGazeReview, reviewBusy: gazeReviewBusy }))
         // 自己写的心声卡底下照样留「翻旧的」那颗（她 2026-12-14「看不到旧历史了」）：翻进去还是原来那页旧心声
-        : (tpl && String(tpl.html || "").trim() && !showHist) ? h(Fragment, null, h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar }), h("div", { style: { padding: "0 15px 12px" } }, histBtn(false)))
+        : (tpl && String(tpl.html || "").trim() && !showHist) ? h(Fragment, null, h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct: onSong ? (k, a) => { if (k === "play" || k === "pause" || k === "next") onSong(k, a); } : undefined }), h("div", { style: { padding: "0 15px 12px" } }, histBtn(false)))
         : body),
     (page === "now" && !showHist && !(tpl && String(tpl.html || "").trim())) ? scale : null);
 }
