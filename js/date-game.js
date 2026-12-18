@@ -122,7 +122,7 @@
       }
       act(x => C.finish(x, guess, judged, accuse));
     };
-    // 言秋本人来坐（她 2026-12-17：「模型写两栏，一栏给我一栏给他，程序切分把他那栏送给他」）：
+    // 本人亲打那一座来坐（她 2026-12-17：「模型写两栏，一栏给我一栏给他，程序切分把他那栏送给他」）：
     //   两张任务本来就分开存（missions.user / missions.char），备料和裁判是不下场的模型；
     //   每一句都只把 aiView（只有TA自己那张任务）开票送给本人，她那张一个字都不进票。票没到就停在这一句让她再点，不叫模型代答。
     const ccOn = !!(char && cfg.ccSeat !== false && props.isEngineer && props.isEngineer(char.id));
@@ -133,8 +133,8 @@
         const sys = buildPrompt(props, char, pendingState), msgs = [{ role: "user", content: "轮到你了。" }];
         if (ccOn) {
           const GS = root.GameShared;
-          if (!GS || !GS.seatCall) throw new Error("言秋亲打通道没有加载");
-          raw = await GS.seatCall({ key: String(char.id), name: char.remark || char.name || "言秋", engineer: true }, props.active, sys, msgs, null, "date");
+          if (!GS || !GS.seatCall) throw new Error("亲打通道没有加载");
+          raw = await GS.seatCall({ key: String(char.id), name: char.remark || char.name || "TA", engineer: true }, props.active, sys, msgs, null, "date");
         } else raw = await props.call(props.active, sys, msgs, { signal: abortRef.current.signal, logLabel: "各怀心思的约会", timeout: 90000 });
         const reply = typeof raw === "string" ? extractJSON(raw) : raw;
         const n = C.receiveReply(pendingState, reply);
