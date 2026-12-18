@@ -1,0 +1,92 @@
+<!--栏
+原话 ｜ 她这一轮话里最值得他琢磨的那一句，原样摘出来
+直译 ｜ 这句话字面上的意思，平平地说一遍，一句
+他的翻译 ｜ 他读出来的、她这句话底下真正的意思，一到两句，照他对她的了解来，可以读准也可以读歪
+其他释义 ｜ 他脑子里闪过的另外几种解读，正好三条，每条单独一行，条与条之间只用换行分开，每条写成「解读：可信度」，可信度是 0 到 100 的整数
+置信度 ｜ 只写一个 0 到 100 的整数，他对「他的翻译」那一格有多确定
+语气 ｜ 她这句话的语气，正好两个词，中间用空格隔开
+批注 ｜ 像词典里例句底下的小字批注，他给这句话添的一条用法说明，短，带点他自己的幽默
+他的回法 ｜ 翻译完以后他决定怎么接这句话，一句，第一人称
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#F3F5F9 !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(40,60,100,.16) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:none !important}
+html body [data-wk="statehead"] *{color:#1F2633 !important}
+html body [data-wk="statehead"] button{border-color:rgba(31,38,51,.14) !important;background:transparent !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;color:#1F2633}
+.w{background:#F3F5F9;border-radius:18px;padding:14px 14px 12px}
+.lang{display:flex;align-items:center;justify-content:space-between;padding:0 6px 10px;font-size:13.5px;font-weight:600;color:#3A63D8}
+.lang span:last-child{color:#E0588F}
+.lang i{width:30px;height:30px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(40,60,100,.08)}
+.lang svg{width:15px;height:15px}
+.src,.out{position:relative;background:#fff;border-radius:16px;padding:14px 16px}
+.src{font-size:19px;line-height:1.5;font-weight:500}
+.src small,.out small{display:block;font-size:11px;font-weight:500;color:#9AA3B4;margin-top:8px;line-height:1.5}
+.tone{display:flex;gap:6px;margin-top:10px}
+.tone b{font-size:11px;font-weight:600;color:#3A63D8;background:#EAF0FE;border-radius:999px;padding:3px 9px}
+.out{margin-top:8px;background:linear-gradient(135deg,#FFF3F8,#F4F0FF);min-height:92px}
+.out p{font-size:18px;line-height:1.55;font-weight:600;color:#2A2140;min-height:28px}
+.out p i{display:inline-block;width:2px;height:18px;background:#E0588F;vertical-align:-3px;margin-left:2px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.ld{display:flex;gap:4px;padding:8px 0}
+.ld span{width:6px;height:6px;border-radius:50%;background:#E0588F;opacity:.3;animation:ld 1s infinite}
+.ld span:nth-child(2){animation-delay:.15s}.ld span:nth-child(3){animation-delay:.3s}
+@keyframes ld{50%{opacity:1;transform:translateY(-3px)}}
+.cf{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11px;color:#9AA3B4}
+.cf .bar{flex:1;height:4px;border-radius:2px;background:rgba(0,0,0,.06);overflow:hidden}
+.cf .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7C9BFF,#E0588F);border-radius:2px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.cf b{font-weight:700;color:#2A2140;font-variant-numeric:tabular-nums}
+.sec{margin-top:16px;padding:0 4px}
+.sec>small{display:block;font-size:11px;font-weight:600;letter-spacing:.12em;color:#9AA3B4;margin-bottom:8px}
+.alt{display:flex;align-items:center;gap:8px;margin:9px 0;font-size:14px;line-height:1.45;opacity:0;transform:translateX(-6px);transition:.35s}
+.alt.on{opacity:1;transform:none}
+.alt em{flex:none;width:18px;font-style:normal;font-size:11px;color:#B4BBC8}
+.alt span{flex:1}
+.alt b{flex:none;width:40px;height:4px;border-radius:2px;background:rgba(0,0,0,.06);position:relative;overflow:hidden}
+.alt b i{position:absolute;left:0;top:0;bottom:0;width:0;background:#B9C6E6;border-radius:2px;transition:width .8s .2s}
+.alt u{flex:none;width:30px;text-align:right;text-decoration:none;font-size:11px;color:#9AA3B4;font-variant-numeric:tabular-nums}
+.note{font-family:"Songti SC","STSong",serif;font-size:13.5px;line-height:1.6;color:#5F6778;font-style:italic}
+.note:before{content:"注 ";font-style:normal;font-weight:700;color:#E0588F}
+.rep{display:flex;gap:10px;align-items:flex-start;margin-top:16px;background:#fff;border-radius:14px;padding:12px 14px}
+.rep svg{flex:none;width:18px;height:18px;margin-top:1px}
+.rep div{font-size:14px;line-height:1.55}
+.rep div small{display:block;font-size:11px;color:#9AA3B4;margin-bottom:2px}
+.nav{display:flex;justify-content:space-between;margin-top:12px;padding:0 4px;font-size:12px;color:#9AA3B4}
+.nav span{cursor:pointer}.nav span.x{opacity:.35}
+</style>
+<div class="w">
+  <div class="lang"><span>她说的</span><i><svg viewBox="0 0 24 24" fill="none" stroke="#6B7690" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg></i><span id="tl">{{名字}}读到的</span></div>
+  <div class="src"><div id="src">{{原话}}</div><small id="lit">{{直译}}</small><div class="tone" id="tone"></div></div>
+  <div class="out"><div class="ld" id="ld"><span></span><span></span><span></span></div><p id="out"></p>
+    <div class="cf" id="cf"><span>置信度</span><div class="bar"><i id="cfb"></i></div><b id="cfn"></b></div></div>
+  <div class="sec" id="alts"><small>其他释义</small></div>
+  <div class="sec" id="ns"><small>用法</small><div class="note" id="note">{{批注}}</div></div>
+  <div class="rep" id="rep"><svg viewBox="0 0 24 24" fill="none" stroke="#E0588F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/></svg><div><small>{{TA}}决定这么回</small><span id="rp">{{他的回法}}</span></div></div>
+  <div class="nav"><span id="pv">‹ 上一句</span><span id="again">再译一遍</span><span id="nx">下一句 ›</span></div>
+</div>
+<script>(function(){
+var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,cur=S.now,$=function(x){return document.getElementById(x)},T=[];
+function set(id,v){var e=$(id);e.textContent=v||'';return !!v}
+function lit(d){var a=d['直译']||'';if(d['直译译'])a=a+'｜'+d['直译译'];return a}
+function alts(d){var r=String(d['其他释义']||'');if(d['其他释义译'])r+='\n'+d['其他释义译'];return r.split(/\n+/).map(function(x){x=x.replace(/^[\s\-·•\d.、]+/,'').trim();if(!x)return null;var m=x.match(/^(.*?)[：:]\s*(\d{1,3})\s*%?\s*$/);return m?{t:m[1],n:Math.min(100,+m[2])}:{t:x,n:0}}).filter(Boolean).slice(0,5)}
+function run(d){T.forEach(clearTimeout);T=[];var at=function(f,ms){T.push(setTimeout(f,ms))};
+  var tn=$('tl');tn.textContent=(d['名字']||S.now['名字']||'他')+'读到的';
+  set('src',d['原话']||'（这一轮没摘）');$('lit').style.display=set('lit',d['直译'])?'':'none';
+  var tb=$('tone');tb.innerHTML='';String(d['语气']||'').split(/[\s、，,]+/).filter(Boolean).slice(0,3).forEach(function(w){var b=document.createElement('b');b.textContent=w;tb.appendChild(b)});
+  var out=$('out'),txt=String(d['他的翻译']||d['心声']||'');out.innerHTML='';$('ld').style.display='flex';$('cfb').style.width='0';$('cfn').textContent='';
+  var c=parseInt(String(d['置信度']||'').replace(/\D/g,''),10);$('cf').style.display=isNaN(c)?'none':'';
+  at(function(){$('ld').style.display='none'},900);
+  var k;for(k=1;k<=txt.length;k++)(function(k){at(function(){out.textContent=txt.slice(0,k);var c=document.createElement('i');out.appendChild(c)},900+k*45)})(k);
+  var tEnd=900+txt.length*45+200;at(function(){var x=out.querySelector('i');if(x)x.remove();if(!isNaN(c)){$('cfb').style.width=Math.min(100,c)+'%';var n=0;(function tick(){n=Math.min(c,n+Math.ceil(c/15)||1);$('cfn').textContent=n+'%';if(n<c)setTimeout(tick,40)})()}},tEnd);
+  var box=$('alts');[].slice.call(box.querySelectorAll('.alt')).forEach(function(e){e.remove()});var A=alts(d);box.style.display=A.length?'':'none';
+  A.forEach(function(a,j){var r=document.createElement('div');r.className='alt';r.innerHTML='<em></em><span></span><b><i></i></b><u></u>';r.children[0].textContent=(j+1)+'.';r.children[1].textContent=a.t;r.children[3].textContent=a.n?a.n+'%':'';box.appendChild(r);at(function(){r.classList.add('on');r.querySelector('b i').style.width=a.n+'%'},tEnd+300+j*180)});
+  $('ns').style.display=set('note',d['批注'])?'':'none';$('rep').style.display=set('rp',d['他的回法'])?'':'none'}
+function show(d){d=d||{};cur=d;run(d);$('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('again').onclick=function(){run(cur)};
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
+$('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};
+show(S.now);
+})();</script>
