@@ -1,0 +1,61 @@
+<!--栏
+标题 ｜ 这段「视频」的标题，像视频网站上的标题，短，带点他自己的幽默，跟她这一轮的话有关
+弹幕 ｜ 她这一轮的话让他脑子里同时冒出来的一堆念头，正好八条，每条单独一行，每条十个字以内。八条的口气和方向各不相同，有的互相打架，像好几个他在同时刷屏；都从她这一轮的话和他此刻在做的事里来，用他平时说话的语言
+真心话 ｜ 弹幕飘完以后停在画面正中的那一句，八条底下他最真的那个念头，第一人称，短
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#121214 !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(0,0,0,.45) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:none !important}
+html body [data-wk="statehead"] *{color:#EDEDED !important}
+html body [data-wk="statehead"] button{border-color:rgba(255,255,255,.18) !important;background:transparent !important}
+html body [data-wk="statecard"] button[aria-pressed]{color:#8A8A90 !important;border-bottom:2px solid transparent !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;color:#EDEDED}
+.w{padding:12px 12px 10px}
+.vid{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#2A2A2E}
+.vid>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.55) saturate(.9)}
+.vid:after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.25),transparent 30%,transparent 65%,rgba(0,0,0,.55));pointer-events:none}
+.dm{position:absolute;left:100%;white-space:nowrap;font-weight:600;text-shadow:0 0 2px #000,0 0 4px rgba(0,0,0,.8);animation:fly linear forwards;z-index:2}
+@keyframes fly{from{transform:translateX(0)}to{transform:translateX(calc(-100vw - 100%))}}
+.true{position:absolute;left:50%;top:50%;z-index:3;width:84%;transform:translate(-50%,-50%) scale(.9);opacity:0;text-align:center;font-size:20px;font-weight:700;line-height:1.45;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.7);transition:opacity .8s,transform .8s}
+.true.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.true small{display:block;font-size:10px;font-weight:500;letter-spacing:.3em;color:#FFD54A;margin-bottom:6px}
+.live{position:absolute;left:10px;top:10px;z-index:4;font-size:10.5px;background:#FB7299;color:#fff;border-radius:4px;padding:2px 6px;font-weight:600}
+.bar{position:absolute;left:0;right:0;bottom:0;z-index:4;height:3px;background:rgba(255,255,255,.2)}
+.bar i{display:block;height:100%;width:0;background:#FB7299}
+.bar.go i{width:100%;transition:width 10s linear}
+.tt{margin:12px 4px 0;font-size:15px;font-weight:600;line-height:1.45}
+.meta{display:flex;justify-content:space-between;align-items:center;margin:6px 4px 0;font-size:12px;color:#8A8A90}
+.meta button{border:none;background:rgba(255,255,255,.1);color:#EDEDED;font-size:12px;border-radius:999px;padding:5px 12px}
+.nav{display:flex;justify-content:space-between;margin:12px 4px 0;font-size:12px;color:#8A8A90}
+.nav span{cursor:pointer}.nav span.x{opacity:.3}
+</style>
+<div class="w">
+  <div class="vid" id="vid"><span class="live">脑内直播</span><div class="true" id="tr"><small>真 心 话</small><span id="trt">{{真心话}}</span></div><div class="bar" id="bar"><i></i></div></div>
+  <div class="tt" id="tt">{{标题}}</div>
+  <div class="meta"><span id="cnt"></span><button id="rp">再刷一遍</button></div>
+  <div class="nav"><span id="pv">‹ 上一段</span><span id="nx">下一段 ›</span></div>
+</div>
+<script>(function(){
+var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,cur=S.now,$=function(x){return document.getElementById(x)},timers=[];
+var av=(S.now||{})['头像'];
+if(av){var im=document.createElement('img');im.src=av;$('vid').insertBefore(im,$('vid').firstChild)}
+var COL=['#FFFFFF','#FFFFFF','#FFFFFF','#FFD54A','#7FD8FF','#FF9EC4','#B6F28A','#FFFFFF'],SZ=[14,15,16,17,19];
+function lines(d){return String(d['弹幕']||d['心声']||'').split(/\n+/).map(function(x){return x.replace(/^[\s\-·•\d.、]+/,'').trim()}).filter(Boolean)}
+function run(d){timers.forEach(clearTimeout);timers=[];var v=$('vid');[].slice.call(v.querySelectorAll('.dm')).forEach(function(e){e.remove()});
+  $('tr').classList.remove('on');var bar=$('bar');bar.classList.remove('go');void bar.offsetWidth;bar.classList.add('go');
+  var L=lines(d),H0=v.clientHeight||400,lanes=Math.max(5,Math.floor((H0*.7)/30)),used=[];
+  L.forEach(function(t,k){timers.push(setTimeout(function(){var e=document.createElement('span');e.className='dm';e.textContent=t;
+    var lane;do{lane=Math.floor(Math.random()*lanes)}while(used.indexOf(lane)>=0&&used.length<lanes);used.push(lane);if(used.length>2)used.shift();
+    e.style.top=(H0*.08+lane*30)+'px';e.style.color=COL[k%COL.length];e.style.fontSize=SZ[(k*3)%SZ.length]+'px';e.style.animationDuration=(5.5+((k*7)%4))+'s';v.appendChild(e)},k*900))});
+  timers.push(setTimeout(function(){if(d['真心话'])$('tr').classList.add('on')},Math.max(L.length*900+3500,6000)));
+  $('cnt').textContent=L.length+' 条弹幕 · '+(d['名字']||S.now['名字']||'')+' 的脑内'}
+function show(d){d=d||{};cur=d;$('tt').textContent=d['标题']||'无题';$('trt').textContent=d['真心话']||'';run(d);
+  $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('rp').onclick=function(){run(cur)};
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
+$('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};
+show(S.now);
+})();</script>
