@@ -46,10 +46,10 @@ var COL=['#FFFFFF','#FFFFFF','#FFFFFF','#FFD54A','#7FD8FF','#FF9EC4','#B6F28A','
 function lines(d){var r=String(d['弹幕']||d['心声']||'');if(d['弹幕译'])r+='\n'+d['弹幕译'];return r.replace(/\s*[|｜│︱┃/／]\s*/g,'\n').split(/\n+/).map(function(x){return x.replace(/^[\s\-·•\d.、]+/,'').trim()}).filter(Boolean)}
 function run(d){timers.forEach(clearTimeout);timers=[];var v=$('vid');[].slice.call(v.querySelectorAll('.dm')).forEach(function(e){e.remove()});
   $('tr').classList.remove('on');var bar=$('bar');bar.classList.remove('go');void bar.offsetWidth;bar.classList.add('go');
-  var L=lines(d),H0=v.clientHeight||400,lanes=Math.max(5,Math.floor((H0*.7)/30)),used=[];
+  var L=lines(d),H0=v.clientHeight||400,n=Math.max(L.length,4),gap=(H0*.78)/n,ord=[0,4,2,6,1,5,3,7,8,9,10,11].filter(function(x){return x<n});
   L.forEach(function(t,k){timers.push(setTimeout(function(){var e=document.createElement('span');e.className='dm';e.textContent=t;
-    var lane;do{lane=Math.floor(Math.random()*lanes)}while(used.indexOf(lane)>=0&&used.length<lanes);used.push(lane);if(used.length>2)used.shift();
-    e.style.top=(H0*.08+lane*30)+'px';e.style.color=COL[k%COL.length];e.style.fontSize=SZ[(k*3)%SZ.length]+'px';e.style.animationDuration=(4+((k*7)%3)*.6)+'s';v.appendChild(e)},k*450))});
+    var lane=ord[k%ord.length];
+    e.style.top=(H0*.1+lane*gap)+'px';e.style.color=COL[k%COL.length];e.style.fontSize=SZ[(k*3)%SZ.length]+'px';e.style.animationDuration=(4+((k*7)%3)*.6)+'s';v.appendChild(e)},k*450))});
   timers.push(setTimeout(function(){if(d['真心话'])$('tr').classList.add('on')},Math.max(L.length*450+2200,4000)));
   $('cnt').textContent=L.length+' 条弹幕 · '+(d['名字']||S.now['名字']||'')+' 的脑内'}
 function show(d){d=d||{};cur=d;$('tt').textContent=d['标题']||'无题';$('trt').textContent=d['真心话']||'';run(d);
