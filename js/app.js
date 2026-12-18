@@ -4449,6 +4449,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     //   原来这一行把 NPC 的心情单独拦掉，于是他在群里只有动作没有情绪——
     //   而好感【仍然不给】：那一层是「他跟用户之间」的事，配角有了会演出争宠吃醋
     //   （她 2026-08-25 拍的板，这次没动）。
+    if (data.extra) patch.extra = Object.assign({}, live.extra || {}, data.extra);   // 群心声卡那几栏：这一轮交了的盖上，没交的留着上一次的
     const mood = data.mood;
     if (!Object.keys(patch).length && !mood) return;
     const next = { ...live, ...patch, mood: mood || live.mood, ...(c.npc ? {} : { affinityBefore }), ts: now, turnId };
@@ -17820,9 +17821,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 她 2026-10-28：群里心声八股（「外面刮风，屋里暖，反正她窝我旁边」），单聊同一类人却想得很多。
         //   单聊协议开头有「先以TA第一人称把眼前这件事想一遍」，心声从那个判断里长出来；群里只剩场景可写。给它同一个来处
         + (typeof THOUGHT_ORIGIN === "string" ? THOUGHT_ORIGIN : "");
-      const thoughtHint = gs.memoryInterop ? "\n【心声与心情】开启了记忆互通：给本轮开口的成员各加一条 " + _gThoughtIs + (typeof THOUGHT_FIRST === "string" ? THOUGHT_FIRST : "") + "另可加 \"mood\"（必须填写中文心情词，如「愉快」「烦躁」，不要英文内部标签）、\"affinityDelta\"（" + AFFINITY_DELTA_SPEC + "）。【后台状态】每个真正发言的成员都要给 wearing 和 action：wearing 沿用上面的当前穿着，除非时间/地点/剧情明确导致换装；action 就是" + G_ACTION_SPEC + "两项只更新共享状态，绝不写进 text 气泡。\n" + MOOD_TURN_RULE
+      // 群心声卡自己加的栏（她 2026-12-18「我做的 html 我也想群聊用」→「做吧」）：群设置里那张卡带了栏，开口的人各交一份 extra，写进他那张卡
+      const gCardTpl = typeof cleanStateTpl === "function" ? cleanStateTpl(gs.stateTpl) : null;
+      const gExtraTpl = gCardTpl && String(gCardTpl.html || "").trim() && gCardTpl.fields && gCardTpl.fields.length ? gCardTpl : null;
+      const gExtraHint = gExtraTpl && typeof stateExtraSpec === "function" ? "\n【心声卡的栏】给本轮开口的成员各加一个 " + stateExtraSpec(gExtraTpl) : "";
+      const thoughtHint = gExtraHint + (gs.memoryInterop ? "\n【心声与心情】开启了记忆互通：给本轮开口的成员各加一条 " + _gThoughtIs + (typeof THOUGHT_FIRST === "string" ? THOUGHT_FIRST : "") + "另可加 \"mood\"（必须填写中文心情词，如「愉快」「烦躁」，不要英文内部标签）、\"affinityDelta\"（" + AFFINITY_DELTA_SPEC + "）。【后台状态】每个真正发言的成员都要给 wearing 和 action：wearing 沿用上面的当前穿着，除非时间/地点/剧情明确导致换装；action 就是" + G_ACTION_SPEC + "两项只更新共享状态，绝不写进 text 气泡。\n" + MOOD_TURN_RULE
         // 闭群：只要心声那一栏，不要心情／好感／穿着——那些是写回主线的，闭群只进不出
-        : "\n【心声】给本轮开口的成员各加一条 " + _gThoughtIs + (typeof THOUGHT_FIRST === "string" ? THOUGHT_FIRST : "") + "心声只留在这个群里，不会带回别处。";
+        : "\n【心声】给本轮开口的成员各加一条 " + _gThoughtIs + (typeof THOUGHT_FIRST === "string" ? THOUGHT_FIRST : "") + "心声只留在这个群里，不会带回别处。");
       // 群↔私聊打通（v53.96）：TA在群里说「待会私聊跟你说」，那句就该真的到私聊里去，
       // 而不是放空炮。内容在【同一轮】里写好，不额外发起一次调用——零成本。
       // 封闭群（没开记忆互通）是密封空间：记忆不进也不出，也就不许从群里牵一条线到私聊。
@@ -18939,7 +18944,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             if (spk && !_npcSpk) bumpAff(spk.id, aDelta);
             if (spk && moodLabel) setMoodFor(spk.id, { label: moodLabel, ts: Date.now() });
             if (spk && !_npcSpk && item.impression && window.Gaze && !noGaze(spk.id)) { try { window.Gaze.applyParsed(spk.id, item.impression); } catch (e) {} }
-            writeGroupLiveState(spk, { thought: item.thought, mood: moodLabel, wearing: gWear, action: gAction },
+            writeGroupLiveState(spk, { thought: item.thought, mood: moodLabel, wearing: gWear, action: gAction,
+              extra: gExtraTpl && typeof pickStateExtra === "function" ? pickStateExtra(gExtraTpl, item.extra) : null },
               gTurnId, affinityBefore, _thoughtOnce);
           }
           // dm 落地（v53.96）：群里承诺的「私聊说」真的进私聊，而不是停在嘴上。
@@ -43958,7 +43964,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       wearSets: roomCard ? null : closetSetsOf((carryRef.current || {})[scc.id]),
       // 群里点开的：这个群写了心声卡就用群那张，栏还是这个人自己那套里加的（她 2026-12-10「群聊也要可以 html」）
       tpl: roomCard || typeof stateTplFor !== "function" ? null : (() => { const own = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(scc.id), (statesRef.current[scc.id] || {}).tplId) : stateTplFor(settingsFor(scc.id)); const gt = stateCardGroup && activeGroup && typeof cleanStateTpl === "function" ? cleanStateTpl((gsFor(activeGroup.id) || {}).stateTpl) : null;
-        return gt && String(gt.html || "").trim() ? { html: gt.html, fields: (own && own.fields) || [] } : own; })(),
+        return gt && String(gt.html || "").trim() ? { html: gt.html, fields: (gt.fields && gt.fields.length) ? gt.fields : ((own && own.fields) || []) } : own; })(),   // 群那张自己带了栏就照群的
       onSetWearing: roomCard ? null : v => { const live = statesRef.current[scc.id] || {}, now = Date.now(); setStateFor(scc.id, { ...live, wearing: v, wearingUpdatedAt: now, wearingRefreshPending: false, ts: now }); toast(characterText(scc, "改好了，下一轮他照这身来")); },
       roomName: roomMeta && roomMeta.name,
       // 房间自己的动作、穿着也摆（她 2026-10-22「房间的动作怎么也被丢掉了」）：setRoomThought 早就把这间房的 action/wearing 记在 roomStates 里，

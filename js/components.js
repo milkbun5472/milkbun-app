@@ -19750,7 +19750,8 @@ function StateTplEditor({ value, onChange, group, fileBase, box, onBox, boxOff, 
   const set = patch => onChange(Object.assign({ html: v.html || "", fields }, patch));
   const declared = stateTplHtmlFields(v.html);
   const fileRef = useRef(null);
-  const takeHtml = txt => { const d = group ? null : stateTplHtmlFields(txt); set(d ? { html: txt, fields: d.slice(0, STATE_TPL_MAX_FIELDS) } : { html: txt }); };
+  // 群那张也认 <!--栏 … -->（她 2026-12-18「我做的 html 我也想群聊用」）
+  const takeHtml = txt => { const d = stateTplHtmlFields(txt); set(d ? { html: txt, fields: d.slice(0, STATE_TPL_MAX_FIELDS) } : { html: txt }); };
   // 贴进来的是网页上显示出来的字、不是源码（她 2026-12-14：在浏览器里打开 html 再全选复制，贴进来一堆乱码）
   const notSource = String(v.html || "").trim().length > 20 && !/<[a-z!]/i.test(v.html);
   const inp = { width: "100%", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "8px 10px" };
@@ -19761,7 +19762,7 @@ function StateTplEditor({ value, onChange, group, fileBase, box, onBox, boxOff, 
       (group ? "群里点谁的头像，弹出来的心声卡都换成这一张；留空就用各人自己单聊里那套。用 {{心声}} 这种写法留空，打开时填进那个人这一轮的内容；能用的有：{{名字}} {{心情}} {{心声}} {{动作}} {{穿着}} {{好感}}，各人单聊心声卡里自己加的栏也能用 {{栏名}}。"
         : "点他头像弹出来的那张心声卡，可以整张换成你写的 HTML。用 {{心声}} 这种写法留空，打开时填进这一轮的内容；能用的有：" + names.map(n => "{{" + n + "}}").join(" ") + "。")
       + "想做翻页、往回翻：window.STATE.history 是最近几轮。留空就是原来那张卡。"
-      + (group ? "" : "HTML 里带一段 <!--栏 … -->（每行「栏名 ｜ 填什么」），贴进来栏就自动加好，不用再到下面一格格填。")),
+      + ("HTML 里带一段 <!--栏 … -->（每行「栏名 ｜ 填什么」），贴进来栏就自动加好，不用再到下面一格格填。")),
     h("textarea", { "data-wk": "statetplhtml", value: v.html || "", onChange: e => takeHtml(e.target.value), rows: 7, placeholder: "在这里贴 HTML", style: Object.assign({}, inp, { fontFamily: "ui-monospace,Menlo,monospace", fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5 }) }),
     notSource ? h("div", { "data-wk": "statetplnotsource", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.accent, marginTop: 4, lineHeight: 1.6 } },
       "这段不像 HTML 源码：多半是在浏览器里打开以后复制了显示出来的字。点下面「从文件导入」直接选那个 .html 文件。") : null,
@@ -19785,8 +19786,9 @@ function StateTplEditor({ value, onChange, group, fileBase, box, onBox, boxOff, 
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "每轮显示在聊天里"),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 2 } }, "开着时，他每回一轮，这一轮的心声卡就跟在他最后一条消息下面，能直接点着看；往上翻是每一轮当时那张。不开就只在点头像时看。")),
       typeof Toggle === "function" ? h(Toggle, { on: !!inline, onChange: v => onInline(!!v) }) : h("button", { onClick: () => onInline(!inline) }, inline ? "开" : "关")) : null,
-    group ? null : h(React.Fragment, null,
+    h(React.Fragment, null,
     h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub, marginTop: 14 } }, "自己加的栏"),
+    group ? h("div", { "data-wk": "statetplgroupfieldnote", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 6px" } }, "群里每一轮，开口的那几位各自把这几格也填上，点谁的头像看的就是谁的。栏越多，群聊每轮越慢越贵。") : null,
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "3px 0 8px" } },
       "每轮他会把这几格也填上，跟心声一起存。名字就是模板里 {{}} 里写的那个；说明写这一格填什么，原样交给他。最多 " + STATE_TPL_MAX_FIELDS + " 栏，每多一栏每轮多花一点。"),
     declared ? h("div", { "data-wk": "statetpldeclared", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, marginBottom: 8 } },
@@ -19797,7 +19799,7 @@ function StateTplEditor({ value, onChange, group, fileBase, box, onBox, boxOff, 
       h("button", { onClick: () => set({ fields: fields.filter((_, j) => j !== i) }), className: "active:opacity-60 shrink-0", style: { padding: "8px 6px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "删"))),
     !declared && fields.length < STATE_TPL_MAX_FIELDS ? h("button", { "data-wk": "statetpladd", onClick: () => set({ fields: fields.concat([{ name: "", desc: "" }]) }), className: "active:opacity-70",
       style: { padding: "6px 12px", borderRadius: 999, border: "1px dashed " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, background: "transparent" } }, "＋ 加一栏") : null,
-    h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 14 } },
+    group ? null : h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 14 } },
       h("button", { "data-wk": "statetplglobal", onClick: () => { const c = cleanStateTpl(v); if (typeof saveJSON === "function") saveJSON("x_stateTplGlobal", c); setGlob(!!c); if (window.__toast) window.__toast(c ? "存成全局了：没单独写的人都用这一套" : "全局那套清掉了"); },
         className: "active:opacity-70", style: { padding: "6px 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, background: "transparent" } }, "把这一套存成全局"),
       glob ? h("button", { onClick: () => { if (typeof saveJSON === "function") saveJSON("x_stateTplGlobal", null); setGlob(false); if (window.__toast) window.__toast("全局那套清掉了"); },
@@ -24159,7 +24161,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
   //   跟单聊设置同一个形状：portal 出去铺满、紧凑顶栏、正文自己滚。
   return ReactDOM.createPortal(h("div", { "data-wk": "gsetpage", "data-page": "1", ref: pageShellPin, className: "h-full flex flex-col", style: pageShellStyle(240, { background: t.bg }) },
     h(Head, { bg: "transparent", zh: "群聊设置", sub: group && group.name ? group.name : undefined, onBack: onClose,
-      right: h("button", { onClick: () => { onSave({ apiId: gApiId, offlineApiId: gOffApiId, onlinePresetOn: gPresetOn, onlinePresetId: gPresetId, actLong: gActLong, keepRerolls: gKeepRerolls, memoryInterop: interop, privateCtxN: privN, preJoinN: preJoinN, ctxN: ctxN, sumThresh: sumThresh, sumBuffer: sumBuffer, selfP: selfP, userP: userP, describeMe: describeMe, showMyAvatar: showMyAvatar, showMyName: showMyName, showTime: showTime, timeSec: timeSec, showRead: showRead, chatBg: chatBg, chatBgFx: chatBgFx, autoChat: autoChat, autoChatMin: autoChatMin, autoChatRounds: autoChatRounds, autoChatMaxMsg: autoChatMaxMsg, autoChatResetHours: autoChatResetHours, drama: gDrama, defaultOffline: gDefaultOffline, actDesc: gActDesc, actPerson: gActPerson, userPerson: gUserPerson, name: gName, nameBy: gNameBy, titles: Object.fromEntries(Object.entries(gTitles).map(([k, v]) => [k, String(v || "").trim().slice(0, 12)]).filter(x => x[1])), owner: gOwner, admins: gAdmins.filter(x => x !== gOwner), mutes: gMutes, avatarImage: gAvatar, myAvatar: gMyAv || "", maskId: gMask, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: [] }) }); onClose(); } }, h(ICheck, { size: 19, color: t.ink })) }),
+      right: h("button", { onClick: () => { onSave({ apiId: gApiId, offlineApiId: gOffApiId, onlinePresetOn: gPresetOn, onlinePresetId: gPresetId, actLong: gActLong, keepRerolls: gKeepRerolls, memoryInterop: interop, privateCtxN: privN, preJoinN: preJoinN, ctxN: ctxN, sumThresh: sumThresh, sumBuffer: sumBuffer, selfP: selfP, userP: userP, describeMe: describeMe, showMyAvatar: showMyAvatar, showMyName: showMyName, showTime: showTime, timeSec: timeSec, showRead: showRead, chatBg: chatBg, chatBgFx: chatBgFx, autoChat: autoChat, autoChatMin: autoChatMin, autoChatRounds: autoChatRounds, autoChatMaxMsg: autoChatMaxMsg, autoChatResetHours: autoChatResetHours, drama: gDrama, defaultOffline: gDefaultOffline, actDesc: gActDesc, actPerson: gActPerson, userPerson: gUserPerson, name: gName, nameBy: gNameBy, titles: Object.fromEntries(Object.entries(gTitles).map(([k, v]) => [k, String(v || "").trim().slice(0, 12)]).filter(x => x[1])), owner: gOwner, admins: gAdmins.filter(x => x !== gOwner), mutes: gMutes, avatarImage: gAvatar, myAvatar: gMyAv || "", maskId: gMask, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }) }); onClose(); } }, h(ICheck, { size: 19, color: t.ink })) }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pt-3", style: { paddingBottom: "calc(env(safe-area-inset-bottom) + 28px)" } },
 
     // ⚠️原来一整条从上滚到底，什么都挨着（她 2026-09-30：「看起来有点乱，分成一个个框」）——
@@ -24370,7 +24372,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
     h("div", { style: { marginTop: 18, paddingTop: 10, borderTop: "1px dashed " + t.line, fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "排版 · 气泡怎么摆"),
     h(ChatLayoutFields, { layout: gLayout, setLayout: setGLayout, taName: "群成员", group: true, meNote: "（上面要打开「显示我的头像」才看得见）", onPeek: gPeekGo }),
     h(ChatLookPack, { group: true, fileBase: (group && group.name) || "群聊",
-      getLook: () => ({ chatBg, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: [] }) }),
+      getLook: () => ({ chatBg, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }) }),
       onApply: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || "");
         if (L.stateTpl && cleanStateTpl(L.stateTpl)) setGStateTpl({ html: cleanStateTpl(L.stateTpl).html, fields: [] }); } }),   // 整套替换，同单聊；心声卡带了才换
     h(ChatCssFields, { css: gCss, setCSS: setGCss, fileBase: (group && group.name) || "群聊", onPeek: gPeekGo, page: "gthread", title: "只给这个群写 CSS" }),

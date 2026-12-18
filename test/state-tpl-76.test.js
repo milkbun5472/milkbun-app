@@ -52,7 +52,7 @@ test("一张 HTML 就能装：<!--栏 --> 里写的栏就是自己加的栏，�
 test("设置页：贴进带栏的 HTML 当场把栏换上，手填那一格收起来", () => {
   const ed = slice(comp, "function StateTplEditor(", "function dateTapTs(");
   assert.ok(ed.length > 100, "抠不出 StateTplEditor");
-  assert.match(ed, /const takeHtml = txt => \{ const d = group \? null : stateTplHtmlFields\(txt\)/);
+  assert.match(ed, /const takeHtml = txt => \{ const d = stateTplHtmlFields\(txt\)/);
   assert.match(ed, /!declared && fields\.map/);
 });
 
