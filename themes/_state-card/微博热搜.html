@@ -61,7 +61,7 @@ var COL=['#F5A623','#7ED321','#4A90E2','#BD10E0','#50E3C2','#FF6F61'];
 function lines(v,v2){var r=String(v||'');if(v2)r+='\n'+v2;return r.split(/\n+/).map(function(x){return x.replace(/^[\s\-·•]*(\d+[.、)\s]+)?/,'').trim()}).filter(Boolean)}
 function fmt(n){n=+n||0;return n>=10000?(Math.round(n/1000)/10)+'万':String(n)}
 function show(d){d=d||{};T.forEach(clearTimeout);T=[];var at=function(f,ms){T.push(setTimeout(f,ms))};
-  $('sub').textContent=(d['名字']||S.now['名字']||'')+' 的脑子里 · 每轮更新';
+  $('sub').textContent='每轮更新';
   var L=lines(d['热搜'],d['热搜译']).slice(0,5),tags=String(d['标签']||'').replace(/[^爆沸热新荐]/g,'').split(''),box=$('list');box.innerHTML='';
   L.forEach(function(x,k){var m=x.match(/^(.*?)[：:]\s*([\d,，.万]+)\s*$/),t=m?m[1]:x,h=m?m[2].replace(/[,，]/g,''):'';if(/万/.test(h))h=parseFloat(h)*10000;
     var r=document.createElement('div');r.className='it'+(k===0?' up':'');r.innerHTML='<span class="n"></span><span class="t"><span class="tt"></span><span class="h"></span></span>';
