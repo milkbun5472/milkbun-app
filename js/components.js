@@ -19663,9 +19663,24 @@ function StateTplCard({ tpl, character, state, mood, affinity, history, meAvatar
 // 我存的心声卡（她 2026-12-14「html 能不能也搞成存成我的一套，和 css 一样方便来回切换和套用别的角色上」）：
 //   存在 x_stateTpls（大仓库），一张 = { id, name, tpl:{html,fields}, at }；单聊、群里的心声卡设置都看得到同一架
 function stateTplShelf() { const v = typeof loadJSON === "function" ? loadJSON("x_stateTpls", []) : []; return Array.isArray(v) ? v.filter(x => x && x.id && x.tpl) : []; }
+// 夹子（她 2026-12-18「html 能不能跟 css 一样可以分几套不同的文件夹」）：跟聊天美化「我的几套」同一个做法——
+//   每张记一个 folder 名字，夹子不另存一张表：有卡在里面它就在，空了就没了
+const stateTplDirs = list => Array.from(new Set((list || []).map(x => String(x.folder || "").trim()).filter(Boolean)));
+function StateTplDirTabs({ dirs, dir, onDir, count }) {
+  const t = useTheme();
+  if (!dirs.length) return null;
+  return h("div", { "data-wk": "statetpldirs", className: "flex items-center", style: { gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 0 8px" } },
+    [""].concat(dirs).map(d => { const on = dir === d;
+      return h("button", { key: d || "_all", "data-wk": "statetpldir", "data-on": on ? "1" : "0", onClick: () => onDir(d), className: "active:opacity-70",
+        style: { flexShrink: 0, minHeight: 28, padding: "0 10px", borderRadius: 8, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } },
+        (d || "全部") + (count ? " " + count(d) : "")); }));
+}
 function StateTplShelf({ cur, onApply }) {
   const t = useTheme();
   const [shelf, setShelf] = useState(stateTplShelf);
+  const [dir, setDir] = useState(""), [moving, setMoving] = useState(""), [newDir, setNewDir] = useState("");
+  const dirs = stateTplDirs(shelf), shown = dir ? shelf.filter(x => String(x.folder || "").trim() === dir) : shelf;
+  const moveTo = (id, folder) => { save(shelf.map(x => x.id === id ? Object.assign({}, x, { folder: String(folder || "").trim().slice(0, 12) }) : x)); setMoving(""); setNewDir(""); };
   const [naming, setNaming] = useState(null);
   const [edit, setEdit] = useState(false);
   const [sure, setSure] = useState("");
@@ -19673,7 +19688,7 @@ function StateTplShelf({ cur, onApply }) {
   const save = list => { saveJSON("x_stateTpls", list); setShelf(stateTplShelf()); };
   const add = () => { const c = cleanStateTpl(cur); if (!c) { toast("这张还是空的，先写好再存"); return; }
     const name = String(naming || "").trim().slice(0, 20) || ("心声卡 " + (shelf.length + 1));
-    save(shelf.concat([{ id: "st" + Date.now().toString(36), name, tpl: c, at: Date.now() }])); setNaming(null); toast("存好了，别的角色在这一栏点它就能用"); };
+    save(shelf.concat([Object.assign({ id: "st" + Date.now().toString(36), name, tpl: c, at: Date.now() }, dir ? { folder: dir } : {})])); setNaming(null); toast("存好了" + (dir ? "，放在「" + dir + "」里" : "") + "，别的角色在这一栏点它就能用"); };
   const pill = (label, fn, on) => h("button", { onClick: fn, className: "active:opacity-70",
     style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on ? t.accent : t.line), background: "transparent", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: on ? t.accent : t.ink, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, label);
   return h("div", { "data-wk": "statetplshelf", style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
@@ -19681,12 +19696,24 @@ function StateTplShelf({ cur, onApply }) {
       h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "我存的心声卡" + (shelf.length ? " · " + shelf.length + " 张" : "")),
       shelf.length ? h("button", { onClick: () => { setEdit(v => !v); setSure(""); }, className: "active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: edit ? t.accent : t.sub } }, edit ? "完成" : "管理") : null),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 8px" } },
-      edit ? "点一张：先点一下变红，再点一下删掉；「换成现在这张」拿上面写的盖掉它，名字不变。" : "点名字换上（HTML 和栏一起换），满意再点右上角 ✓ 保存。"),
-    shelf.length ? h("div", { className: "flex flex-wrap", style: { gap: 6, marginBottom: 8 } }, shelf.map(it => edit
+      edit ? "点一张：先点一下变红，再点一下删掉；「换成现在这张」拿上面写的盖掉它，名字不变；「放进夹子」挪到某个夹子里，或者新建一个。" : "点名字换上（HTML 和栏一起换），满意再点右上角 ✓ 保存。" + (dirs.length ? "" : "存多了可以在「管理」里分进夹子。")),
+    h(StateTplDirTabs, { dirs, dir, onDir: setDir, count: d => d ? shelf.filter(x => String(x.folder || "").trim() === d).length : shelf.length }),
+    moving ? h("div", { "data-wk": "statetplmove", style: { padding: "8px 10px", marginBottom: 8, borderRadius: 10, background: t.bg2, border: "1px solid " + t.line } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 6 } }, "把「" + ((shelf.find(x => x.id === moving) || {}).name || "") + "」放进："),
+      h("div", { className: "flex flex-wrap", style: { gap: 6 } },
+        dirs.map(d => h("span", { key: d }, pill(d, () => moveTo(moving, d), String((shelf.find(x => x.id === moving) || {}).folder || "") === d))),
+        pill("不放夹子", () => moveTo(moving, ""), false),
+        pill("算了", () => { setMoving(""); setNewDir(""); }, false)),
+      h("div", { className: "flex items-center", style: { gap: 6, marginTop: 6 } },
+        h("input", { "data-wk": "input", value: newDir, maxLength: 12, placeholder: "新建一个夹子", onChange: e => setNewDir(e.target.value),
+          style: { flex: 1, minWidth: 0, minHeight: 34, padding: "0 10px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: 16, outline: "none" } }),
+        h("button", { onClick: () => { if (String(newDir).trim()) moveTo(moving, newDir); }, className: "active:opacity-70", style: { minHeight: 34, padding: "0 12px", borderRadius: 10, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "放进去"))) : null,
+    shown.length ? h("div", { className: "flex flex-wrap", style: { gap: 6, marginBottom: 8 } }, shown.map(it => edit
       ? h("span", { key: it.id, className: "flex items-center", style: { gap: 4 } },
           pill((sure === it.id ? "再点删掉 · " : "") + it.name, () => { if (sure !== it.id) { setSure(it.id); return; } save(shelf.filter(x => x.id !== it.id)); setSure(""); }, sure === it.id),
           h("button", { onClick: () => { const c = cleanStateTpl(cur); if (!c) return; save(shelf.map(x => x.id === it.id ? Object.assign({}, x, { tpl: c, at: Date.now() }) : x)); toast("「" + it.name + "」换成了现在这张"); },
-            className: "active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub } }, "换成现在这张"))
+            className: "active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub } }, "换成现在这张"),
+          h("button", { "data-wk": "statetplmovebtn", onClick: () => { setMoving(moving === it.id ? "" : it.id); setNewDir(""); }, className: "active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: moving === it.id ? t.accent : t.sub } }, "放进夹子"))
       : h("span", { key: it.id }, pill(it.name, () => { onApply(JSON.parse(JSON.stringify(it.tpl))); toast("换上了「" + it.name + "」，满意再点右上角 ✓ 保存"); })))) : null,
     naming != null ? h("div", { className: "flex items-center", style: { gap: 6 } },
       h("input", { "data-wk": "input", value: naming, maxLength: 20, placeholder: "给这张起个名字", onChange: e => setNaming(e.target.value),
@@ -19696,12 +19723,14 @@ function StateTplShelf({ cur, onApply }) {
 }
 // 盲盒那一格：从「我存的心声卡」里勾几张
 function StateTplBoxPick({ box, onBox }) {
-  const t = useTheme(), shelf = stateTplShelf(), on = id => box.includes(id);
+  const t = useTheme(), all = stateTplShelf(), on = id => box.includes(id);
+  const [dir, setDir] = useState(""), dirs = stateTplDirs(all), shelf = dir ? all.filter(x => String(x.folder || "").trim() === dir) : all;
   return h("div", { "data-wk": "statetplbox", style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "盲盒" + (box.length >= 2 ? " · 开着，" + box.length + " 张轮着出" : box.length === 1 ? " · 固定用勾的这一张" : "")),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 8px" } },
       !shelf.length ? "先把心声卡「存成我的一张」，再回这里勾。"
         : "从我存的心声卡里勾：只勾一张就一直用那张；勾两张以上，每轮随机出一张（纯随机，可能连着出同一张），他按抽到那张的栏填。勾了就不用上面那一套；一张不勾照旧用上面那套。"),
+    h(StateTplDirTabs, { dirs, dir, onDir: setDir, count: d => (d ? all.filter(x => String(x.folder || "").trim() === d) : all).filter(x => on(x.id)).length }),
     shelf.length ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, shelf.map(it => h("button", { key: it.id, "data-wk": "statetplboxpick", "data-on": on(it.id) ? "1" : "0",
       onClick: () => onBox(on(it.id) ? box.filter(x => x !== it.id) : box.concat(it.id)), className: "active:opacity-70",
       style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on(it.id) ? t.ink : t.line), background: on(it.id) ? t.ink : "transparent", color: on(it.id) ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, it.name))) : null);
