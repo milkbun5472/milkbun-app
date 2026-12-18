@@ -1,0 +1,64 @@
+<!--栏
+文案 ｜ 他这一轮写了又设成仅自己可见的一条朋友圈正文，第一人称，一到三句，由她这一轮的话引起，但不点她的名，像写给自己看的，用他平时发朋友圈的口气
+配图 ｜ 这条配的那张照片拍的是什么，一句画面描述，是他此刻手边、眼前真有的东西，短
+定位 ｜ 他此刻在的地方，短
+为什么不发 ｜ 他把这条设成仅自己可见的原因，一句，第一人称，照他的人设
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#FFFFFF !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(0,0,0,.18) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:1px solid #EFEFEF !important}
+html body [data-wk="statehead"] *{color:#1F1F1F !important}
+html body [data-wk="statehead"] button{border-color:rgba(0,0,0,.12) !important;background:transparent !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;color:#1F1F1F}
+.w{padding:16px 16px 10px}
+.post{display:flex;gap:10px}
+.av{flex:none;width:42px;height:42px;border-radius:6px;overflow:hidden;background:#D8D8D8}
+.av img{width:100%;height:100%;object-fit:cover}
+.bd{flex:1;min-width:0}
+.nm{font-size:15px;font-weight:600;color:#576B95}
+.tx{font-size:15px;line-height:1.6;margin-top:4px;white-space:pre-wrap;word-break:break-word}
+.pic{position:relative;margin-top:8px;width:190px;height:190px;border-radius:4px;overflow:hidden;background:linear-gradient(135deg,#E7E2DA,#C9C2B8)}
+.pic img{position:absolute;inset:-25%;width:150%;height:150%;object-fit:cover;filter:blur(18px) saturate(1.2) brightness(1.05)}
+.pic p{position:absolute;inset:0;display:flex;align-items:flex-end;padding:12px;font-size:12.5px;line-height:1.5;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.45);background:linear-gradient(transparent 45%,rgba(0,0,0,.28))}
+.loc{font-size:12.5px;color:#576B95;margin-top:8px}
+.meta{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:#9B9B9B}
+.lock{display:inline-flex;align-items:center;gap:3px}
+.lock svg{width:11px;height:11px}
+.dots{margin-left:auto;width:30px;height:20px;border-radius:4px;background:#F2F2F2;display:flex;align-items:center;justify-content:center;gap:3px}
+.dots i{width:4px;height:4px;border-radius:50%;background:#576B95}
+.why{margin-top:12px;background:#F6F6F6;border-radius:6px;padding:9px 11px;font-size:13px;line-height:1.6;color:#6B6B6B}
+.why b{display:block;font-size:11px;font-weight:500;color:#A0A0A0;margin-bottom:2px}
+.nav{display:flex;justify-content:space-between;margin:14px 2px 0;font-size:12px;color:#9B9B9B}
+.nav span{cursor:pointer}.nav span.x{opacity:.35}
+</style>
+<div class="w">
+  <div class="post">
+    <div class="av" id="av"></div>
+    <div class="bd">
+      <div class="nm" id="nm">{{名字}}</div>
+      <div class="tx" id="tx">{{文案}}</div>
+      <div class="pic" id="pic"><p id="pd">{{配图}}</p></div>
+      <div class="loc" id="loc">{{定位}}</div>
+      <div class="meta"><span id="tm">刚刚</span><span class="lock"><svg viewBox="0 0 24 24" fill="#9B9B9B"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h6V7a3 3 0 0 0-6 0v3z"/></svg>仅自己可见</span><span class="dots"><i></i><i></i></span></div>
+    </div>
+  </div>
+  <div class="why" id="why"><b>为什么没发出去</b><span id="wy">{{为什么不发}}</span></div>
+  <div class="nav"><span id="pv">‹ 更早的</span><span id="nx">后来的 ›</span></div>
+</div>
+<script>(function(){
+var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)};
+var av=(S.now||{})['头像'];
+if(av){var a=document.createElement('img');a.src=av;$('av').appendChild(a);var b=document.createElement('img');b.src=av;$('pic').insertBefore(b,$('pd'))}
+function set(id,v){var e=$(id);e.textContent=v||'';e.style.display=v?'':'none'}
+function ago(ts){if(!ts)return '刚刚';var m=Math.round((Date.now()-ts)/60000);return m<1?'刚刚':m<60?m+'分钟前':m<1440?Math.round(m/60)+'小时前':Math.round(m/1440)+'天前'}
+function show(d,ts){d=d||{};$('nm').textContent=d['名字']||S.now['名字']||'';set('tx',d['文案']||d['心声']);
+  set('pd',d['配图']);$('pic').style.display=d['配图']?'':'none';set('loc',d['定位']);$('tm').textContent=ago(ts);
+  set('wy',d['为什么不发']);$('why').style.display=d['为什么不发']?'':'none';
+  $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i],H[i]['时间']||H[i].ts)}};
+$('nx').onclick=function(){if(i>=0){i--;i<0?show(S.now):show(H[i],H[i]['时间']||H[i].ts)}};
+show(S.now);
+})();</script>
