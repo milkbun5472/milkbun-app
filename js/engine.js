@@ -7295,6 +7295,11 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // cos 那一张不带：眼镜、耳钉这些会把角色还原搅掉
   if (accessories && !cosplay) parts.push("【随身不摘的东西·每张都要有】" + (kind === "duo" || multi ? "「" + cName + "」" : "人物") + "身上始终带着：" + accessories + "。它们与换不换衣服无关,不因场景、季节或服装变化而消失或改动;戴的位置、数量、款式每张保持一致。");
   if (visualCanon) parts.push("【最高优先级·身份锁】" + visualCanon + "。年龄、性别、种族、体型与身体特征不得擅自补全、成熟化、女性化、男性化或随机改变。" + (cosplay ? "这一张 cos：发型、发色、发饰、瞳色照 cos 的角色，不算改了身份。" : ""));
+  // 单人照也把性别写死（她 2026-12-18「朋友圈限时动态之类的生图都是送了人设和性别的对吧」→「加吧」）：
+  //   原来只有多人照单写一句性别，单人照全靠人设前 900 字和参考照——人设前面没写明、又没传参考照的就可能画反。档案里那一栏跟多人照同一个认法
+  if (!multi) { const _g = String(char.gender || (char.id && typeof window !== "undefined" && typeof window.__charGenderOf === "function" ? window.__charGenderOf(char.id) : "") || "").trim().toLowerCase();
+    const _sx = /^(女|她|女性|女生|f|female|woman)$/.test(_g) ? "女性" : /^(男|他|男性|男生|m|male|man)$/.test(_g) ? "男性" : "";
+    if (_sx) parts.push("【性别·不得改】" + (char.name || "画面里这个人") + "是" + _sx + "，照这个画，不许因为衣着、发型或气质画成另一种性别。"); }
   if (isMinor) parts.push("【未成年人安全与解剖硬锁】这是儿童／未成年角色：必须呈现明确、自然、符合设定年龄的儿童身体比例和第二性征；穿着完整、姿态与镜头完全非性化，禁止成人化、性感化、胸部曲线、乳沟或夸张身体特征。" + (isBoy ? "该角色是男孩／男童：胸廓必须是自然平坦的男童胸廓，绝对不能生成女性乳房或胸部隆起。" : "") + "即使参考图或场景有歧义，也以儿童身份锁为准。");
   // —— 主体人物 ——
   // 合影点名单（v53.85）：opts.cast = [{name, appearance, outfit}]，顺序【必须】等于参考图顺序。
