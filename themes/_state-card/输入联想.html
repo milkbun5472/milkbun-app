@@ -1,8 +1,11 @@
 <!--栏
 打的字 ｜ 他这一轮回她时在输入框里先打下的那几个字，短
 联想 ｜ 输入法照他最近老打的字弹出来的联想候选，正好六个，每个单独一行，条与条之间只用换行分开，每个短。都是他最近总在打、跟她有关的词，从你们之前的聊天和他此刻的心思里来，一眼看得出他老惦记什么，有一两个是他不想被看见的
-选了 ｜ 他最后点下去的那一个，照抄联想里的某一条
-最后发出去 ｜ 选完以后他真正发出去的那一句，可能跟想打的不一样，短
+选了 ｜ 他点下去的那一个，照抄联想里的某一条
+打了又删 ｜ 点完以后他接着往下打、打完又一个字一个字删掉的那半句，比发出去的更真、更露馅，短
+最后发出去 ｜ 删完重打、真正发出去的那一句，比删掉的收着，短
+剪贴板 ｜ 他剪贴板里此刻存着的一样东西：从她那儿复制来的一句话、一个地址、一个链接标题之类，短
+新造词 ｜ 输入法刚自动学会、存进他词库的一个新词，是他这阵子为她反复打才学会的，短
 本周最常打 ｜ 输入法统计里他这周打得最多的一个词，短，跟她有关
 -->
 <style 外框>
@@ -18,6 +21,9 @@ body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;c
 .chat{padding:14px 12px 10px;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px}
 .sent{align-self:flex-end;max-width:78%;background:#34C759;color:#fff;border-radius:16px 16px 4px 16px;padding:8px 12px;font-size:15px;line-height:1.45;opacity:0;transform:translateY(8px);transition:.35s}
 .sent.on{opacity:1;transform:none}
+.gone{align-self:flex-end;font-size:12px;color:#A49BB5;opacity:0;transition:.35s}
+.gone.on{opacity:1}
+.gone s{text-decoration-color:#E0679A}
 .stat{align-self:center;font-size:11px;color:#8E8E93}
 .inp{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#F2F2F7;border-top:1px solid #E1E1E6}
 .box{flex:1;min-height:34px;border:1px solid #D1D1D6;border-radius:18px;background:#fff;padding:7px 12px;font-size:15px;line-height:1.3}
@@ -29,6 +35,12 @@ body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;c
 .snd svg{width:14px;height:14px}
 .kb{position:relative;background:linear-gradient(160deg,#F6E3EC 0%,#E6E0F5 55%,#DCE8F6 100%);padding:0 4px 8px;overflow:hidden}
 .kb:before{content:"";position:absolute;right:-30px;top:40px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.7),transparent 70%);pointer-events:none}
+.clip{display:flex;gap:6px;align-items:center;margin:6px 8px 0;background:rgba(255,255,255,.65);border-radius:8px;padding:5px 9px;font-size:12px;color:#5B5070;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clip b{flex:none;font-size:10px;font-weight:600;color:#fff;background:#B9A2FF;border-radius:4px;padding:1px 5px}
+.clip span{overflow:hidden;text-overflow:ellipsis}
+.toast{position:absolute;left:50%;top:8px;z-index:5;transform:translate(-50%,-12px);opacity:0;background:rgba(60,45,80,.88);color:#fff;font-size:12px;border-radius:999px;padding:6px 14px;white-space:nowrap;transition:.35s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast span{color:#FFC2DD;font-weight:600}
 .tool{display:flex;align-items:center;gap:16px;padding:8px 10px 0;color:#8C7FA8}
 .tool svg{width:19px;height:19px}
 .tool em{margin-left:auto;font-style:normal;font-size:10.5px;letter-spacing:.1em;color:#A896C4;background:rgba(255,255,255,.6);border-radius:999px;padding:2px 8px}
@@ -49,10 +61,12 @@ body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;c
 .nav span{cursor:pointer}.nav span.x{opacity:.35}
 </style>
 <div class="w">
-  <div class="chat"><div class="stat" id="st"></div><div class="sent" id="sent">{{最后发出去}}</div></div>
+  <div class="chat"><div class="stat" id="st"></div><div class="gone" id="gone"></div><div class="sent" id="sent">{{最后发出去}}</div></div>
   <div class="inp"><div class="box" id="box"></div><div class="snd" id="snd"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 4l7 7-1.4 1.4L13 7.8V20h-2V7.8l-4.6 4.6L5 11z"/></svg></div></div>
   <div class="kb">
     <div class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0" stroke-linecap="round"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M10 8h4M10 12h4"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg><em>他的输入法</em></div>
+    <div class="clip" id="clip"><b>剪贴板</b><span id="clipt"></span></div>
+    <div class="toast" id="toast">词库新增 <span id="toastt"></span></div>
     <div class="cand" id="cand"></div>
     <div class="rows">
       <div class="row"><b>Q</b><b>W</b><b>E</b><b>R</b><b>T</b><b>Y</b><b>U</b><b>I</b><b>O</b><b>P</b></div>
@@ -69,13 +83,21 @@ function list(d){var r=String(d['联想']||'');if(d['联想译'])r+='\n'+d['联�
 function txt(el,s){el.textContent=s}
 var KEYS=[].slice.call(document.querySelectorAll('.row b:not(.d):not(.sp)'));KEYS.forEach(function(b){b.setAttribute('data-k',b.textContent)});
 function flash(){for(var n=0;n<2;n++)(function(n){setTimeout(function(){var b=KEYS[Math.floor(Math.random()*KEYS.length)];b.classList.add('hit');setTimeout(function(){b.classList.remove('hit')},110)},n*65)})(n)}
-function run(d){T.forEach(clearTimeout);T=[];var box=$('box'),cand=$('cand'),typed=String(d['打的字']||''),L=list(d),pick=String(d['选了']||'').trim(),sent=$('sent');
-  sent.classList.remove('on');$('snd').classList.remove('on');cand.innerHTML='';box.innerHTML='<i></i>';
-  var t=0;for(var k=1;k<=typed.length;k++)(function(k){T.push(setTimeout(function(){box.innerHTML='';var s=document.createElement('span');s.textContent=typed.slice(0,k);box.appendChild(s);box.appendChild(document.createElement('i'));flash()},t+=140))})(k);
-  t+=300;var pi=-1;L.forEach(function(w,k){var sp=document.createElement('span');sp.textContent=w;cand.appendChild(sp);if(pick&&(w===pick||w.indexOf(pick)>=0||pick.indexOf(w)>=0)&&pi<0)pi=k;T.push(setTimeout(function(){sp.classList.add('in')},t+k*90))});
-  t+=L.length*90+900;
-  T.push(setTimeout(function(){if(pi>=0){var e=cand.children[pi];e.classList.add('pick');e.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});box.innerHTML='';var s=document.createElement('span');s.textContent=(L[pi]||'').indexOf(typed)===0?L[pi]:typed+(L[pi]||'');box.appendChild(s);box.appendChild(document.createElement('i'))}$('snd').classList.add('on')},t));
-  t+=1100;T.push(setTimeout(function(){if(d['最后发出去']){txt(sent,d['最后发出去']);sent.classList.add('on')}box.innerHTML='<i></i>';$('snd').classList.remove('on')},t));
+function put(s){var box=$('box');box.innerHTML='';var e=document.createElement('span');e.textContent=s;box.appendChild(e);box.appendChild(document.createElement('i'))}
+function run(d){T.forEach(clearTimeout);T=[];var cand=$('cand'),typed=String(d['打的字']||''),L=list(d),pick=String(d['选了']||'').trim(),sent=$('sent'),del=String(d['打了又删']||''),fin=String(d['最后发出去']||''),at=function(f,ms){T.push(setTimeout(f,ms))};
+  sent.classList.remove('on');$('gone').classList.remove('on');$('snd').classList.remove('on');cand.innerHTML='';put('');$('toast').classList.remove('on');
+  var clip=String(d['剪贴板']||'');$('clip').style.display=clip?'':'none';$('clipt').textContent=clip;
+  var t=0,k;for(k=1;k<=typed.length;k++)(function(k){at(function(){put(typed.slice(0,k));flash()},t+=140)})(k);
+  t+=300;var pi=-1;L.forEach(function(w,k){var sp=document.createElement('span');sp.textContent=w;cand.appendChild(sp);if(pick&&(w===pick||w.indexOf(pick)>=0||pick.indexOf(w)>=0)&&pi<0)pi=k;at(function(){sp.classList.add('in')},t+k*90)});
+  t+=L.length*90+800;var base=typed;
+  if(pi>=0){base=L[pi].indexOf(typed)===0?L[pi]:typed+L[pi];at(function(){var e=cand.children[pi];e.classList.add('pick');e.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});put(base);$('snd').classList.add('on')},t);t+=700}
+  var full=base+del;
+  if(del){for(k=1;k<=del.length;k++)(function(k){at(function(){put(base+del.slice(0,k));flash()},t+=110)})(k);t+=700;
+    for(k=full.length-1;k>=0;k--)(function(k){at(function(){put(full.slice(0,k));$('snd').classList.toggle('on',k>0)},t+=45)})(k);t+=400}
+  else{at(function(){put('')},t+=500)}
+  for(k=1;k<=fin.length;k++)(function(k){at(function(){put(fin.slice(0,k));$('snd').classList.add('on');flash()},t+=90)})(k);
+  t+=500;at(function(){if(fin){txt(sent,fin);sent.classList.add('on')}if(del){var g=$('gone');g.textContent='删掉的：';var x=document.createElement('s');x.textContent=(base+del).trim();g.appendChild(x);g.classList.add('on')}put('');$('snd').classList.remove('on')},t);
+  if(d['新造词'])at(function(){$('toastt').textContent='「'+d['新造词']+'」';$('toast').classList.add('on')},t+600);
   $('st').textContent=d['本周最常打']?'本周最常打：「'+d['本周最常打']+'」':''}
 function show(d){d=d||{};cur=d;run(d);$('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
 $('rp').onclick=function(){run(cur)};
