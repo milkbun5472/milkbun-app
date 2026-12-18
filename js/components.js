@@ -19738,6 +19738,11 @@ function StateTplBoxPick({ box, onBox, boxOff, onBoxOff }) {
       !shelf.length ? "先把心声卡「存成我的一张」，再回这里勾。"
         : "从我存的心声卡里勾：只勾一张就一直用那张；勾两张以上，每轮随机出一张（纯随机，可能连着出同一张），他按抽到那张的栏填。勾了就不用上面那一套；一张不勾照旧用上面那套。"),
     h(StateTplDirTabs, { dirs, dir, onDir: setDir, count: d => (d ? all.filter(x => String(x.folder || "").trim() === d) : all).filter(x => on(x.id)).length }),
+    // 一键全勾：她 2026-12-18「不想十几张一个个点」——勾的是眼下这一夹（没选夹就是全部）
+    shelf.length >= 2 ? (() => { const allOn = shelf.every(x => on(x.id)); return h("button", { "data-wk": "statetplboxall", "data-on": allOn ? "1" : "0", className: "active:opacity-70",
+      onClick: () => onBox(allOn ? box.filter(id => !shelf.some(x => x.id === id)) : Array.from(new Set(box.concat(shelf.map(x => x.id))))),
+      style: { marginBottom: 6, minHeight: 28, padding: "0 10px", borderRadius: 999, border: "1px dashed " + t.line, background: "transparent", color: t.fog, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))" } },
+      (dir ? "这一夹" : "全部") + (allOn ? "全不勾" : "全勾")); })() : null,
     shelf.length ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, shelf.map(it => h("button", { key: it.id, "data-wk": "statetplboxpick", "data-on": on(it.id) ? "1" : "0",
       onClick: () => onBox(on(it.id) ? box.filter(x => x !== it.id) : box.concat(it.id)), className: "active:opacity-70",
       style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on(it.id) ? t.ink : t.line), background: on(it.id) ? t.ink : "transparent", color: on(it.id) ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, it.name))) : null);
