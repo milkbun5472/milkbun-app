@@ -2,7 +2,7 @@
 打的字 ｜ 他这一轮回她时在输入框里先打下的那几个字，短
 联想 ｜ 输入法照他最近老打的字弹出来的联想候选，正好六个，每个单独一行，条与条之间只用换行分开，每个短。都是他最近总在打、跟她有关的词，从你们之前的聊天和他此刻的心思里来，一眼看得出他老惦记什么，有一两个是他不想被看见的
 选了 ｜ 他点下去的那一个，照抄联想里的某一条
-打了又删 ｜ 点完以后他接着往下打、打完又一个字一个字删掉的那半句，比发出去的更真、更露馅，短
+打了又删 ｜ 点完以后他接着往下打、打完又一个字一个字删掉的那半句，只写接在选中那个词后面新打的字，不重复已经在输入框里的，比发出去的更真、更露馅，短
 最后发出去 ｜ 删完重打、真正发出去的那一句，比删掉的收着，短
 剪贴板 ｜ 他剪贴板里此刻存着的一样东西：从她那儿复制来的一句话、一个地址、一个链接标题之类，短
 新造词 ｜ 输入法刚自动学会、存进他词库的一个新词，是他这阵子为她反复打才学会的，短
@@ -64,7 +64,7 @@ body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;c
   <div class="chat"><div class="stat" id="st"></div><div class="gone" id="gone"></div><div class="sent" id="sent">{{最后发出去}}</div></div>
   <div class="inp"><div class="box" id="box"></div><div class="snd" id="snd"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 4l7 7-1.4 1.4L13 7.8V20h-2V7.8l-4.6 4.6L5 11z"/></svg></div></div>
   <div class="kb">
-    <div class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0" stroke-linecap="round"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M10 8h4M10 12h4"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg><em>他的输入法</em></div>
+    <div class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0" stroke-linecap="round"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M10 8h4M10 12h4"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg><em>{{TA}}的输入法</em></div>
     <div class="clip" id="clip"><b>剪贴板</b><span id="clipt"></span></div>
     <div class="toast" id="toast">词库新增 <span id="toastt"></span></div>
     <div class="cand" id="cand"></div>
@@ -91,7 +91,7 @@ function run(d){T.forEach(clearTimeout);T=[];var cand=$('cand'),typed=String(d['
   t+=300;var pi=-1;L.forEach(function(w,k){var sp=document.createElement('span');sp.textContent=w;cand.appendChild(sp);if(pick&&(w===pick||w.indexOf(pick)>=0||pick.indexOf(w)>=0)&&pi<0)pi=k;at(function(){sp.classList.add('in')},t+k*90)});
   t+=L.length*90+800;var base=typed;
   if(pi>=0){base=L[pi].indexOf(typed)===0?L[pi]:typed+L[pi];at(function(){var e=cand.children[pi];e.classList.add('pick');e.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});put(base);$('snd').classList.add('on')},t);t+=700}
-  var full=base+del;
+  for(var ov=Math.min(base.length,del.length);ov>0;ov--){if(base.slice(-ov)===del.slice(0,ov)){del=del.slice(ov);break}}if(base&&del.indexOf(base)===0)del=del.slice(base.length);var full=base+del;
   if(del){for(k=1;k<=del.length;k++)(function(k){at(function(){put(base+del.slice(0,k));flash()},t+=110)})(k);t+=700;
     for(k=full.length-1;k>=0;k--)(function(k){at(function(){put(full.slice(0,k));$('snd').classList.toggle('on',k>0)},t+=45)})(k);t+=400}
   else{at(function(){put('')},t+=500)}
