@@ -86,7 +86,7 @@ var CHV='<svg viewBox="0 0 24 24" fill="#5F6368"><path d="M16.6 8.6L12 13.2 7.4 
 function L(v,v2){var r=String(v||'');if(v2)r+='\n'+v2;return r.split(/\n+/).map(function(x){return x.replace(/^[\s\-·•]*(\d+[.、)\s]+)?/,'').trim()}).filter(Boolean)}
 function run(d){T.forEach(clearTimeout);T=[];var at=function(f,ms){T.push(setTimeout(f,ms))};
   var Q=L(d['搜索记录'],d['搜索记录译']).slice(0,6),last=Q.length?Q[Q.length-1]:'',prev=Q.slice(0,-1).reverse(),del=String(d['删掉的']||'').trim();
-  $('incs').textContent=(d['名字']||S.now['名字']||'')+' 忘了开无痕模式';
+  $('incs').textContent=(d['名字']||S.now['名字']||'')+' · 浏览记录';
   var hb=$('hist');hb.innerHTML='';var q=$('q');q.innerHTML='<i></i>';['res','paa','say'].forEach(function(x){$(x).classList.remove('on')});
   var rows=prev.slice();if(del)rows.splice(Math.min(1,rows.length),0,{del:del});
   rows.forEach(function(x,k){var r=document.createElement('div'),isDel=typeof x==='object';r.className='h'+(isDel?' del':'');r.innerHTML=CLK+'<span></span>'+(isDel?'<em>删除中</em>':'');r.querySelector('span').textContent=isDel?x.del:x;hb.appendChild(r);
