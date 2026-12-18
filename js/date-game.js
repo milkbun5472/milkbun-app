@@ -8,7 +8,7 @@
     return h("div", { style: Object.assign({ padding: 15, borderRadius: 16, marginBottom: 14, background: t.bg2, border: "1px solid " + t.line, boxShadow: "0 4px 12px rgba(30,20,10,.06)" }, extra || {}) }, children);
   }
   function DateGameSetup(props) {
-    const t = props.t, chars = (props.characters || []).filter(c => !(props.isEngineer && props.isEngineer(c.id)));
+    const t = props.t, chars = props.characters || [];
     const [id, setId] = useState((props.initialPicked || [])[0] || ""), [chat, setChat] = useState(false);
     return h("div", { "data-wk": "datepage", className: "h-full flex flex-col", style: props.table("date", t) },
       h(Head, { zh: "各怀心思的约会", onBack: props.onBack, bg: "transparent" }),
@@ -21,9 +21,9 @@
           h(Avatar, { character: c, size: 38, radius: 12 }), h("span", { style: { flex: 1 } }, c.remark || c.name), id === c.id ? "已选" : "")),
         !chars.length ? card(t, "先去人格档案馆建一个角色，再来约 TA。") : null,
         h("label", { style: { display: "flex", gap: 9, alignItems: "center", minHeight: 48, color: t.sub, fontSize: "calc(12px * var(--app-fs, 1))" } }, h("input", { type: "checkbox", checked: chat, onChange: e => setChat(e.target.checked) }), "读最近聊天，让这一局更熟悉（只读）"),
-        h("p", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7 } }, "独立小游戏。只保存本局，不写角色回忆，不改变真实关系；游戏币、玩偶和小物都只在这一局。")),
+        h("p", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7 } }, "独立小游戏。自己不写角色回忆，打完点「收进记忆」才写一条，不改变真实关系；游戏币、玩偶和小物都只在这一局。")),
       h("div", { className: "shrink-0 px-4 py-2.5", style: { borderTop: "1px solid " + t.line, paddingBottom: COMPOSER_PAD_BOTTOM } },
-        h("div", { style: { display: "grid" } }, button(t, "抽任务，出发", () => props.onStart({ charIds: [id], mode: "normal", injectChat: chat, ccSeat: false, npcFill: false }), !chars.some(c => c.id === id), "start", true))));
+        h("div", { style: { display: "grid" } }, button(t, "抽任务，出发", () => props.onStart({ charIds: [id], mode: "normal", injectChat: chat, npcFill: false }), !chars.some(c => c.id === id), "start", true))));
   }
   function buildPrompt(props, char, state) {
     // 这局沿用小游戏沙盒：人设全文、世界书、可选最近聊天；没有主线状态写口。
@@ -122,11 +122,20 @@
       }
       act(x => C.finish(x, guess, judged, accuse));
     };
+    // 本人亲打那一座来坐（她 2026-12-17：「模型写两栏，一栏给我一栏给他，程序切分把他那栏送给他」）：
+    //   两张任务本来就分开存（missions.user / missions.char），备料和裁判是不下场的模型；
+    //   每一句都只把 aiView（只有TA自己那张任务）开票送给本人，她那张一个字都不进票。票没到就停在这一句让她再点，不叫模型代答。
+    const ccOn = !!(char && cfg.ccSeat !== false && props.isEngineer && props.isEngineer(char.id));
     async function run(pendingState) {
-      if (busyRef.current || !char || (props.isEngineer && props.isEngineer(char.id))) return;
+      if (busyRef.current || !char) return;
       const seq = ++ticket.current; abortRef.current = new AbortController(); busyRef.current = true; setBusy(true); setErr(""); let raw = "";
       try {
-        raw = await props.call(props.active, buildPrompt(props, char, pendingState), [{ role: "user", content: "轮到你了。" }], { signal: abortRef.current.signal, logLabel: "各怀心思的约会", timeout: 90000 });
+        const sys = buildPrompt(props, char, pendingState), msgs = [{ role: "user", content: "轮到你了。" }];
+        if (ccOn) {
+          const GS = root.GameShared;
+          if (!GS || !GS.seatCall) throw new Error("亲打通道没有加载");
+          raw = await GS.seatCall({ key: String(char.id), name: char.remark || char.name || "TA", engineer: true }, props.active, sys, msgs, null, "date");
+        } else raw = await props.call(props.active, sys, msgs, { signal: abortRef.current.signal, logLabel: "各怀心思的约会", timeout: 90000 });
         const reply = typeof raw === "string" ? extractJSON(raw) : raw;
         const n = C.receiveReply(pendingState, reply);
         if (!alive.current || seq !== ticket.current) return;
@@ -198,7 +207,7 @@
     })();
     const sectionTitle = (label, sub) => h("div", { style: { margin: "4px 2px 10px", display: "flex", alignItems: "baseline", gap: 8 } },
       h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", color: t.ink } }, label), sub ? h("span", { style: { fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, sub) : null);
-    if (!char || (props.isEngineer && props.isEngineer(char.id))) return h("div", { "data-wk": "dategamepage", "data-part": "run", className: "h-full flex flex-col" }, h(Head, { zh: "各怀心思的约会", onBack: props.onBack }), card(t, "这一局的角色不可用。存档还留着，可以返回重新选人。"));
+    if (!char) return h("div", { "data-wk": "dategamepage", "data-part": "run", className: "h-full flex flex-col" }, h(Head, { zh: "各怀心思的约会", onBack: props.onBack }), card(t, "这一局的角色不可用。存档还留着，可以返回重新选人。"));
     // TA 的心情条（她 2026-10-14）：座位卡上一颗心＋数，最近一次涨跌跟在后面
     const mood = C.moodOf(s), lastMood = (s.moodLog || []).slice(-1)[0];
     const moodLine = (mood >= 80 ? "💗" : mood >= 60 ? "🙂" : mood >= 40 ? "😐" : "😕") + " 心情 " + mood + (lastMood && lastMood.round === s.round ? (lastMood.d > 0 ? " ↑" : " ↓") : "");
@@ -366,7 +375,7 @@
               h("button", { "data-part": "ticketcopy", onClick: () => { try { (typeof copyText === "function" ? copyText : x => navigator.clipboard.writeText(x))(text); setCopied(true); } catch (e) {} },
                 style: { marginTop: 8, fontSize: "calc(12px * var(--app-fs, 1))", color: "#a0603f", background: "none", border: "1px dashed #d8c9b0", borderRadius: 8, padding: "5px 12px", minHeight: 34 } }, copied ? "已复制" : "复制票根"));
           })(),
-          h("p", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, textAlign: "center", marginTop: 8 } }, "这局只留在游戏存档里。回忆、关系和主聊天都没有改。")) : null,
+          h("p", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, textAlign: "center", marginTop: 8 } }, "不点上面「收进记忆」，这局就只留在游戏存档里，关系和主聊天都没有改。")) : null,
         s.events.length ? h("details", { style: { color: t.sub, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.8, margin: "14px 0" } }, h("summary", { style: { minHeight: 36 } }, "回看你们走过的路"), s.events.map((e, i) => h("div", { key: i, style: { padding: "7px 0", borderTop: "1px dashed " + t.line } }, C.place(e.place).name + " · " + e.text))) : null,
         unsaved ? h("div", { style: { margin: "10px 4px" } }, h("p", { role: "alert", style: { color: t.tint, fontSize: "calc(13px * var(--app-fs, 1))", marginBottom: 8 } }, "这一局暂时没存好，先别退出。"), button(t, "重试保存", () => save(ref.current), false, "retry-save")) : null,
         err ? h("div", { style: { margin: "10px 4px" } }, h("div", { role: "alert", style: { color: t.tint, fontSize: "calc(13px * var(--app-fs, 1))" } }, "这一句没接上，进度留着。"), h("details", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 8, overflowWrap: "anywhere", whiteSpace: "pre-wrap" } }, h("summary", null, "看具体原因"), err)) : null,

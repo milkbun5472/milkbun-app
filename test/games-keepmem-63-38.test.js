@@ -37,7 +37,9 @@ test("按钮是唯一入口：九桌各一颗，点一次只写一条，全 NPC 
   assert.match(btn, /host\.keepGameMemory\(ids, \w+\.text\)/, "按钮没走那扇门");
   assert.match(btn, /这局上场的都是 NPC/, "全 NPC 局没有说法");
   const rc = cut(games, "function realCharIds(players)", "\n  }");
-  assert.match(rc, /!p\.isNpc && !p\.isUser && !p\.engineer/, "realCharIds 的过滤不对（言秋的记忆走 CC，不走 app 记忆库）");
+  // 她 2026-12-17 放开：言秋也收（app 记忆库和书房窗读同一份）
+  assert.match(rc, /!p\.isNpc && !p\.isUser; \}/, "realCharIds 的过滤不对（NPC 和她本人不收，言秋收）");
+  assert.ok(!/!p\.engineer/.test(rc), "言秋又被排除在「收进记忆」外了");
 });
 
 test("默认不写：games.js 里没有任何自动调用 keepGameMemory 的地方", () => {

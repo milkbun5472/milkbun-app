@@ -135,7 +135,7 @@ test("投票：不能投自己那页、不能投词那页；唱票取最多、�
   assert.match(vp, /\[0-1\]/); assert.match(vp, /不能投自己/);
   assert.ok(vp.indexOf("角色0") >= 0);
   // 界面：她点一页、AI 一次调用一起投，答不上的手机替 TA 随手投
-  assert.match(ui, /S\.call\(api, C\.votePrompt\(base, voters,/);
+  assert.match(ui, /S\.call\(api, vp\(mdV\)/);
   assert.match(ui, /r\.missing\.forEach\(/);
 });
 

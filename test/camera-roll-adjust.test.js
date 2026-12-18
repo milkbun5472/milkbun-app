@@ -87,7 +87,7 @@ test("全身／半身、穿什么（衣柜或配一套新的）、抠好的再�
   assert.match(app, /const camDress = \(c, o\) =>[^\n]*outfit: f, photoOutfit: f/);
   assert.match(app, /onClosetOf: cameraClosetOf, onGenFit: cameraGenFit/);
   assert.match(cam, /props\.onGen\(genIds, genScene, genWho, \{ frame: genFrame, fits: fitsFor\(genIds\) \}\)/);
-  assert.match(cam, /opt = \{ frame: cutFrame, fits: fitsFor\(\[cutFor\]\) \}[\s\S]{0,160}props\.onGenCutout\(pid, pose, opt\)/);
+  assert.match(cam, /opt = \{ frame: cutFrame, fits: fitsFor\(\[cutFor\]\), style: cutStyle \}[\s\S]{0,160}props\.onGenCutout\(pid, pose, opt\)/);
   assert.match(cam, /ctx\.drawImage\(im, 0, im\.naturalHeight \* \(1 - cr\) \* \(st\.oy == null \? 0 : st\.oy\), im\.naturalWidth, im\.naturalHeight \* cr,/);   // v91.174 起能调露哪一块（oy）
   assert.match(app, /bust: "【景别】胸像近景/);
   assert.match(cam, /\["bust", "到胸"\]/);

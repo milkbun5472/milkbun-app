@@ -541,12 +541,14 @@
   // 首页墙上管理员连着贴了一大串（她 2026-11-12「我自己上传美化太多了能不能不让我自己的全部一次性显示在主页」，「只给管理员这样」）：
   //   带管理员牌（badge）的人连着的只摆前 FOLD_KEEP 张，后面收成一张「还连着贴了 N 件」，点了去她的小窝看全的。
   //   普通人连着贴多少都照旧全摆。只在首页墙用，小窝、收藏、搜索照旧全摆。
+  //   换了一天就重新数（她 2026-12-17「过了一天日期变了就不要挡着」）：昨天那串和今天这串各算各的，按这台手机的日期分。
   const FOLD_KEEP = 3;
+  const dayKey = ms => { const d = new Date(ms || 0); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); };
   function foldRuns(items) {
     const out = []; let i = 0;
     while (i < items.length) {
       const uid = items[i].uid; let j = i + 1;
-      if (uid && items[i].badge) while (j < items.length && items[j].uid === uid) j++;
+      if (uid && items[i].badge) while (j < items.length && items[j].uid === uid && dayKey(items[j].created) === dayKey(items[i].created)) j++;
       const run = items.slice(i, j);
       if (run.length > FOLD_KEEP + 1) { out.push.apply(out, run.slice(0, FOLD_KEEP)); out.push({ fold: true, id: "fold:" + run[FOLD_KEEP].id, uid, nick: run[0].nick, n: run.length - FOLD_KEEP }); }
       else out.push.apply(out, run);
@@ -557,7 +559,7 @@
   const FoldSlip = ({ t, it, onUser }) => h("button", { "data-wk": "nestfold", onClick: () => onUser && onUser(it.uid), className: "active:opacity-70",
     style: { display: "block", width: "100%", margin: "0 0 16px", padding: "14px 11px", textAlign: "center", background: "transparent", border: "1px dashed " + t.line, borderRadius: 4,
       fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6 } },
-    (it.nick || "无名") + " 还连着贴了 " + it.n + " 件", h("br"), "去 TA 的小窝看全 ›");
+    (it.nick || "无名") + " 还连着贴了 " + it.n + " 件", h("br"), "去她的小窝看全 ›");
   // 有图的铺满一整行、没图的照旧两列并排（她 2026-11-29：「混着来：有图的占整行，没图的两列」）。
   //   原来是硬分左右两列：一张 160 宽的小纸条上要叠六行，图又小又挤。
   //   现在按顺序往下走，碰到有图的就自己占一行（图放大），只有字的两张凑一对。
