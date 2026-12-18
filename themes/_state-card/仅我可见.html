@@ -1,8 +1,12 @@
 <!--栏
-文案 ｜ 他这一轮写了又设成仅自己可见的一条朋友圈正文，第一人称，一到三句，由她这一轮的话引起，但不点她的名，像写给自己看的，用他平时发朋友圈的口气
+初稿 ｜ 他第一版打出来的朋友圈，最直白、最露馅，想说的全写上了，第一人称，一到两句；卡上会被划掉
+改稿 ｜ 删了重写的第二版，收着点，但还是看得出在说她，一到两句；卡上也会被划掉
+文案 ｜ 最后留下来的那版，装得最若无其事，一到两句，不点她的名，用他平时发朋友圈的口气；三版要看得出一路在往回缩
 配图 ｜ 这条配的那张照片拍的是什么，一句画面描述，是他此刻手边、眼前真有的东西，短
 定位 ｜ 他此刻在的地方，短
-为什么不发 ｜ 他把这条设成仅自己可见的原因，一句，第一人称，照他的人设
+差点设成 ｜ 他手指差点点下去的那个可见范围，短，跟她有关
+自评 ｜ 他在自己这条底下留的一条评论，自言自语，或者预演她看到了会怎么回、自己再怎么接，一句
+为什么不发 ｜ 他最后设成仅自己可见的原因，一句，第一人称，照他的人设
 -->
 <style 外框>
 html body [data-wk="statecard"]{background:#FFFFFF !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(0,0,0,.18) !important}
@@ -23,6 +27,13 @@ body{background:transparent;font-family:-apple-system,"PingFang SC","Helvetica N
 .pic{position:relative;margin-top:8px;width:190px;height:190px;border-radius:4px;overflow:hidden;background:linear-gradient(135deg,#E7E2DA,#C9C2B8)}
 .pic img{position:absolute;inset:-25%;width:150%;height:150%;object-fit:cover;filter:blur(18px) saturate(1.2) brightness(1.05)}
 .pic p{position:absolute;inset:0;display:flex;align-items:flex-end;padding:12px;font-size:12.5px;line-height:1.5;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.45);background:linear-gradient(transparent 45%,rgba(0,0,0,.28))}
+.drafts{margin-top:6px}
+.drafts p{font-size:13.5px;line-height:1.55;color:#A6A6A6;text-decoration:line-through;text-decoration-color:#C55;margin:2px 0}
+.drafts small{display:block;font-size:10.5px;color:#C0C0C0;margin-top:4px}
+.almost{margin-top:8px;font-size:12px;color:#9B9B9B}
+.almost s{color:#C55}
+.cm{margin-top:8px;background:#F6F6F6;border-radius:4px;padding:6px 9px;font-size:13.5px;line-height:1.5}
+.cm b{color:#576B95;font-weight:600}
 .loc{font-size:12.5px;color:#576B95;margin-top:8px}
 .meta{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:#9B9B9B}
 .lock{display:inline-flex;align-items:center;gap:3px}
@@ -40,9 +51,12 @@ body{background:transparent;font-family:-apple-system,"PingFang SC","Helvetica N
     <div class="bd">
       <div class="nm" id="nm">{{名字}}</div>
       <div class="tx" id="tx">{{文案}}</div>
+      <div class="drafts" id="dr"><small>编辑记录</small><p id="d1">{{初稿}}</p><p id="d2">{{改稿}}</p></div>
       <div class="pic" id="pic"><p id="pd">{{配图}}</p></div>
       <div class="loc" id="loc">{{定位}}</div>
       <div class="meta"><span id="tm">刚刚</span><span class="lock"><svg viewBox="0 0 24 24" fill="#9B9B9B"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h6V7a3 3 0 0 0-6 0v3z"/></svg>仅自己可见</span><span class="dots"><i></i><i></i></span></div>
+      <div class="almost" id="al">差点设成：<s id="as">{{差点设成}}</s> → 仅自己可见</div>
+      <div class="cm" id="cm"><b id="cn"></b>：<span id="ct">{{自评}}</span></div>
     </div>
   </div>
   <div class="why" id="why"><b>为什么没发出去</b><span id="wy">{{为什么不发}}</span></div>
@@ -56,6 +70,7 @@ function set(id,v){var e=$(id);e.textContent=v||'';e.style.display=v?'':'none'}
 function ago(ts){if(!ts)return '刚刚';var m=Math.round((Date.now()-ts)/60000);return m<1?'刚刚':m<60?m+'分钟前':m<1440?Math.round(m/60)+'小时前':Math.round(m/1440)+'天前'}
 function show(d,ts){d=d||{};$('nm').textContent=d['名字']||S.now['名字']||'';set('tx',d['文案']||d['心声']);
   set('pd',d['配图']);$('pic').style.display=d['配图']?'':'none';set('loc',d['定位']);$('tm').textContent=ago(ts);
+  set('d1',d['初稿']);set('d2',d['改稿']);$('dr').style.display=(d['初稿']||d['改稿'])?'':'none';set('as',d['差点设成']);$('al').style.display=d['差点设成']?'':'none';$('cn').textContent=d['名字']||S.now['名字']||'我';set('ct',d['自评']);$('cm').style.display=d['自评']?'':'none';
   set('wy',d['为什么不发']);$('why').style.display=d['为什么不发']?'':'none';
   $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
 $('pv').onclick=function(){if(i<H.length-1){i++;show(H[i],H[i]['时间']||H[i].ts)}};
