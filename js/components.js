@@ -19271,6 +19271,8 @@ function menuItemsForKind0(m, canSpeak) {
   if (k === "voice") return [["copy", "fav", "quote"], m && m.role === "assistant" ? ["edit", "reroll"] : ["edit"], ["multi", "recall", "del"]];
   // TA 发的照片：「只重拍这张图」只换像素；「重Roll」照旧把这一轮整个重来
   if (k === "selfie" && m.role === "assistant" && m.sid) return [["fav", "shike"], m.pending ? ["reroll"] : ["edit", "reshoot", "reroll"], ["multi", "recall", "del"]];
+  // 她自己「生成我的自拍」那张（她 2026-12-18「自拍没拍成还是不能重拍」）：只重拍这张；她那一句没什么可 roll 的
+  if (k === "selfie" && m.role === "user" && m.sid) return [["fav", "shike"], m.pending ? [] : ["reshoot"], ["multi", "recall", "del"]];
   return [[  "fav"], listen, ["multi", "recall", "del"]];
 }
 // 编辑消息弹层：替掉难看又不能放大的原生 prompt。大号可拉伸文本框，长内容自动撑高+可滚，风格随 app。

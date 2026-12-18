@@ -17090,15 +17090,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const reshootGroupSelfie = (groupId, idx) => {
     const m = (groupChatsRef.current[groupId] || [])[idx];
-    if (!m || m.kind !== "selfie" || m.role !== "assistant" || m.pending || !m.sid) return;
-    const spk = characters.find(c => c.id === m.senderId);
+    // 她自己那张（「生成我的自拍」）也能重拍（她 2026-12-18「为啥自拍没拍成还是不能重拍」）：画的人是「我」，照 shootMeGroup 那样递
+    if (!m || m.kind !== "selfie" || (m.role !== "assistant" && m.role !== "user") || m.pending || !m.sid) return;
+    const spk = m.role === "user" ? { id: "me" } : characters.find(c => c.id === m.senderId);
     if (!spk) return;
     pGChat(groupId, p => p.map(x => x.sid === m.sid ? { ...x, pending: true, failed: false, imgKey: null, imgUrl: null, pendingSince: Date.now() } : x));
     drawGroupSelfie({ groupId, spk, gsid: m.sid, gPhotoKind: m.photoKind, gPhotoScene: m.desc || "", gCast: m.cast || null, keySuffix: "_r" + Date.now() });
   };
   const reshootChatSelfie = (chatKey, idx, charId) => {
     const m = (chatsRef.current[chatKey] || [])[idx];
-    if (!m || m.kind !== "selfie" || m.role !== "assistant" || m.pending || !m.sid) return;
+    if (!m || m.kind !== "selfie" || (m.role !== "assistant" && m.role !== "user") || m.pending || !m.sid) return;   // 她自己生成的那张也能重拍，跟 shootMeOnline 同一支 drawChatSelfie
     pChat(chatKey, p => p.map(x => x.sid === m.sid ? { ...x, pending: true, failed: false, imgKey: null, imgUrl: null, pendingSince: Date.now() } : x));
     drawChatSelfie({ chatKey, charId, sid: m.sid, photoKind: m.photoKind, photoScene: m.desc || "", askAngle: m.askAngle || "", keySuffix: "_r" + Date.now() });
   };
