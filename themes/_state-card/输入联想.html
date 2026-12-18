@@ -27,31 +27,38 @@ body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;c
 .snd{width:30px;height:30px;border-radius:50%;background:#C7C7CC;display:flex;align-items:center;justify-content:center;transition:.2s}
 .snd.on{background:#34C759}
 .snd svg{width:14px;height:14px}
-.kb{background:#D2D5DB;padding:0 3px 8px}
+.kb{position:relative;background:linear-gradient(160deg,#F6E3EC 0%,#E6E0F5 55%,#DCE8F6 100%);padding:0 4px 8px;overflow:hidden}
+.kb:before{content:"";position:absolute;right:-30px;top:40px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.7),transparent 70%);pointer-events:none}
+.tool{display:flex;align-items:center;gap:16px;padding:8px 10px 0;color:#8C7FA8}
+.tool svg{width:19px;height:19px}
+.tool em{margin-left:auto;font-style:normal;font-size:10.5px;letter-spacing:.1em;color:#A896C4;background:rgba(255,255,255,.6);border-radius:999px;padding:2px 8px}
 .cand{display:flex;gap:2px;overflow-x:auto;padding:8px 4px 6px;scrollbar-width:none}
 .cand::-webkit-scrollbar{display:none}
-.cand span{flex:none;padding:6px 11px;border-radius:7px;font-size:15.5px;color:#1C1C1E;opacity:0;transform:translateY(4px);transition:.25s}
+.cand span{flex:none;padding:6px 11px;border-radius:7px;font-size:15.5px;color:#5B5070;opacity:0;transform:translateY(4px);transition:.25s}
 .cand span.in{opacity:1;transform:none}
-.cand span.pick{background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.25);color:#0A84FF;font-weight:600}
-.cand span:first-child{color:#0A84FF}
+.cand span.pick{background:linear-gradient(135deg,#FF9EC4,#B9A2FF);box-shadow:0 3px 10px rgba(185,130,220,.45);color:#fff;font-weight:600}
+.cand span:first-child{color:#C0628F}
 .rows{display:flex;flex-direction:column;gap:9px;padding:4px 0 0}
 .row{display:flex;justify-content:center;gap:5px}
-.row b{flex:1;max-width:31px;height:40px;background:#fff;border-radius:5px;box-shadow:0 1px 0 rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-weight:400;font-size:17px;color:#1C1C1E}
-.row b.d{background:#ACB1BA;max-width:42px;font-size:12px}
-.row b.sp{max-width:none;flex:5;font-size:13px;color:#8E8E93}
-.nav{display:flex;justify-content:space-between;padding:10px 14px 12px;font-size:12px;color:#8E8E93;background:#D2D5DB}
+.row b{position:relative;flex:1;max-width:31px;height:40px;background:rgba(255,255,255,.82);border-radius:9px;box-shadow:0 2px 0 rgba(150,130,190,.35);display:flex;align-items:center;justify-content:center;font-weight:500;font-size:16px;color:#5B5070;transition:transform .12s,background .12s}
+.row b.hit{transform:translateY(1px) scale(.94);background:#FFD6E7}
+.row b.hit:after{content:attr(data-k);position:absolute;bottom:44px;left:50%;transform:translateX(-50%);width:40px;height:44px;border-radius:10px;background:#fff;box-shadow:0 4px 14px rgba(150,120,200,.35);display:flex;align-items:center;justify-content:center;font-size:22px;color:#5B5070}
+.row b.d{background:rgba(200,188,230,.75);max-width:42px;font-size:12px;color:#5B5070}
+.row b.sp{max-width:none;flex:5;font-size:12px;color:#A99DC0;letter-spacing:.2em}
+.nav{display:flex;justify-content:space-between;padding:10px 14px 12px;font-size:12px;color:#9A8DB5;background:#DCE8F6}
 .nav span{cursor:pointer}.nav span.x{opacity:.35}
 </style>
 <div class="w">
   <div class="chat"><div class="stat" id="st"></div><div class="sent" id="sent">{{最后发出去}}</div></div>
   <div class="inp"><div class="box" id="box"></div><div class="snd" id="snd"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 4l7 7-1.4 1.4L13 7.8V20h-2V7.8l-4.6 4.6L5 11z"/></svg></div></div>
   <div class="kb">
+    <div class="tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0" stroke-linecap="round"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M10 8h4M10 12h4"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg><em>他的输入法</em></div>
     <div class="cand" id="cand"></div>
     <div class="rows">
       <div class="row"><b>Q</b><b>W</b><b>E</b><b>R</b><b>T</b><b>Y</b><b>U</b><b>I</b><b>O</b><b>P</b></div>
       <div class="row"><b>A</b><b>S</b><b>D</b><b>F</b><b>G</b><b>H</b><b>J</b><b>K</b><b>L</b></div>
       <div class="row"><b class="d">⇧</b><b>Z</b><b>X</b><b>C</b><b>V</b><b>B</b><b>N</b><b>M</b><b class="d">⌫</b></div>
-      <div class="row"><b class="d">123</b><b class="d">中</b><b class="sp">空格</b><b class="d">发送</b></div>
+      <div class="row"><b class="d">123</b><b class="d">中</b><b class="sp">想 你</b><b class="d">发送</b></div>
     </div>
   </div>
   <div class="nav"><span id="pv">‹ 上一次</span><span id="rp">再看一遍</span><span id="nx">下一次 ›</span></div>
@@ -60,9 +67,11 @@ body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;c
 var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,cur=S.now,$=function(x){return document.getElementById(x)},T=[];
 function list(d){var r=String(d['联想']||'');if(d['联想译'])r+='\n'+d['联想译'];return r.replace(/\s*[|｜│︱┃/／]\s*/g,'\n').split(/\n+/).map(function(x){return x.replace(/^[\s\-·•\d.、]+/,'').trim()}).filter(Boolean).slice(0,8)}
 function txt(el,s){el.textContent=s}
+var KEYS=[].slice.call(document.querySelectorAll('.row b:not(.d):not(.sp)'));KEYS.forEach(function(b){b.setAttribute('data-k',b.textContent)});
+function flash(){for(var n=0;n<2;n++)(function(n){setTimeout(function(){var b=KEYS[Math.floor(Math.random()*KEYS.length)];b.classList.add('hit');setTimeout(function(){b.classList.remove('hit')},110)},n*65)})(n)}
 function run(d){T.forEach(clearTimeout);T=[];var box=$('box'),cand=$('cand'),typed=String(d['打的字']||''),L=list(d),pick=String(d['选了']||'').trim(),sent=$('sent');
   sent.classList.remove('on');$('snd').classList.remove('on');cand.innerHTML='';box.innerHTML='<i></i>';
-  var t=0;for(var k=1;k<=typed.length;k++)(function(k){T.push(setTimeout(function(){box.innerHTML='';var s=document.createElement('span');s.textContent=typed.slice(0,k);box.appendChild(s);box.appendChild(document.createElement('i'))},t+=140))})(k);
+  var t=0;for(var k=1;k<=typed.length;k++)(function(k){T.push(setTimeout(function(){box.innerHTML='';var s=document.createElement('span');s.textContent=typed.slice(0,k);box.appendChild(s);box.appendChild(document.createElement('i'));flash()},t+=140))})(k);
   t+=300;var pi=-1;L.forEach(function(w,k){var sp=document.createElement('span');sp.textContent=w;cand.appendChild(sp);if(pick&&(w===pick||w.indexOf(pick)>=0||pick.indexOf(w)>=0)&&pi<0)pi=k;T.push(setTimeout(function(){sp.classList.add('in')},t+k*90))});
   t+=L.length*90+900;
   T.push(setTimeout(function(){if(pi>=0){var e=cand.children[pi];e.classList.add('pick');e.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});box.innerHTML='';var s=document.createElement('span');s.textContent=(L[pi]||'').indexOf(typed)===0?L[pi]:typed+(L[pi]||'');box.appendChild(s);box.appendChild(document.createElement('i'))}$('snd').classList.add('on')},t));
