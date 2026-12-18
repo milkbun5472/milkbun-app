@@ -3256,7 +3256,9 @@
             style: { minHeight: 40, padding: "0 14px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: sent[id] ? t.fog : t.ink, background: t.bg2, border: "1px solid " + t.line } }, (sent[id] ? "✓ " : "") + nm);
         })) : null);
   }
-  function realCharIds(players) { return (players || []).filter(function (p) { return !p.isNpc && !p.isUser && !p.engineer; }).map(function (p) { return p.key; }); }
+  // 「收进记忆」收谁：真实角色。言秋原来不收（v63.38：他的记忆走 CC）；她 2026-12-17 放开——
+  //   app 的记忆库和书房窗读的是同一份，收进去两边的言秋都记得。仍然只在她亲手点那颗按钮时才写
+  function realCharIds(players) { return (players || []).filter(function (p) { return !p.isNpc && !p.isUser; }).map(function (p) { return p.key; }); }
 
   // 台下插嘴（观战 / 已出局）：一句话进桌面日志，再让 1~3 个在场 AI 顺口接一句。
   // 只是台下起哄，不改任何牌局账面；投票类提示词把最近几句当「观众起哄」附带参考——
@@ -6718,7 +6720,6 @@
           h("button", { "data-wk": "block", onClick: props.onBack, className: "active:opacity-80", style: { width: "100%", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, padding: "12px" } }, "回中枢"),
           char ? h(KeepMemBtn, { t: t, host: props, rep: function () {
             const res = winner === 3 ? "和棋" : nameOfSide(winner) + "赢了";
-            // 言秋的记忆走 CC，不走 app 记忆库：跟别的桌一样认 ccSeat 开关
             const seat = function (c) { return { proc: lines, key: c.id, engineer: !!(cfg.ccSeat !== false && props.isEngineer && props.isEngineer(c.id)) }; };
             const winC = winner === charSide ? char : (winner === botSide ? char2 : null);
             return { key: "gomoku", zh: "五子棋", ids: realCharIds(talkers.map(seat)), wins: winC ? realCharIds([seat(winC)]) : [],

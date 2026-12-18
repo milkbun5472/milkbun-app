@@ -21,7 +21,7 @@
           h(Avatar, { character: c, size: 38, radius: 12 }), h("span", { style: { flex: 1 } }, c.remark || c.name), id === c.id ? "已选" : "")),
         !chars.length ? card(t, "先去人格档案馆建一个角色，再来约 TA。") : null,
         h("label", { style: { display: "flex", gap: 9, alignItems: "center", minHeight: 48, color: t.sub, fontSize: "calc(12px * var(--app-fs, 1))" } }, h("input", { type: "checkbox", checked: chat, onChange: e => setChat(e.target.checked) }), "读最近聊天，让这一局更熟悉（只读）"),
-        h("p", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7 } }, "独立小游戏。只保存本局，不写角色回忆，不改变真实关系；游戏币、玩偶和小物都只在这一局。")),
+        h("p", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7 } }, "独立小游戏。自己不写角色回忆，打完点「收进记忆」才写一条，不改变真实关系；游戏币、玩偶和小物都只在这一局。")),
       h("div", { className: "shrink-0 px-4 py-2.5", style: { borderTop: "1px solid " + t.line, paddingBottom: COMPOSER_PAD_BOTTOM } },
         h("div", { style: { display: "grid" } }, button(t, "抽任务，出发", () => props.onStart({ charIds: [id], mode: "normal", injectChat: chat, npcFill: false }), !chars.some(c => c.id === id), "start", true))));
   }
@@ -375,7 +375,7 @@
               h("button", { "data-part": "ticketcopy", onClick: () => { try { (typeof copyText === "function" ? copyText : x => navigator.clipboard.writeText(x))(text); setCopied(true); } catch (e) {} },
                 style: { marginTop: 8, fontSize: "calc(12px * var(--app-fs, 1))", color: "#a0603f", background: "none", border: "1px dashed #d8c9b0", borderRadius: 8, padding: "5px 12px", minHeight: 34 } }, copied ? "已复制" : "复制票根"));
           })(),
-          h("p", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, textAlign: "center", marginTop: 8 } }, "这局只留在游戏存档里。回忆、关系和主聊天都没有改。")) : null,
+          h("p", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.7, textAlign: "center", marginTop: 8 } }, "不点上面「收进记忆」，这局就只留在游戏存档里，关系和主聊天都没有改。")) : null,
         s.events.length ? h("details", { style: { color: t.sub, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.8, margin: "14px 0" } }, h("summary", { style: { minHeight: 36 } }, "回看你们走过的路"), s.events.map((e, i) => h("div", { key: i, style: { padding: "7px 0", borderTop: "1px dashed " + t.line } }, C.place(e.place).name + " · " + e.text))) : null,
         unsaved ? h("div", { style: { margin: "10px 4px" } }, h("p", { role: "alert", style: { color: t.tint, fontSize: "calc(13px * var(--app-fs, 1))", marginBottom: 8 } }, "这一局暂时没存好，先别退出。"), button(t, "重试保存", () => save(ref.current), false, "retry-save")) : null,
         err ? h("div", { style: { margin: "10px 4px" } }, h("div", { role: "alert", style: { color: t.tint, fontSize: "calc(13px * var(--app-fs, 1))" } }, "这一句没接上，进度留着。"), h("details", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 8, overflowWrap: "anywhere", whiteSpace: "pre-wrap" } }, h("summary", null, "看具体原因"), err)) : null,
