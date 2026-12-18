@@ -54,3 +54,19 @@ test("各盒都接上了口子", () => {
   assert.match(ch, /S\.seatCall\(\{ key: p\.key, name: p\.name, engineer: true \}, api, vp\(\[p\]\)/, "传画本投票没接");
   assert.ok(src.indexOf("Gemini 不会冒充") < 0, "开关文案还点名别家模型");
 });
+
+// 2026-12-17 第二批：斗地主／麻将／花札打完告诉言秋；约会放言秋进门，每一句只送TA自己那张任务
+test("斗地主、麻将、花札打完都发赛果回执", () => {
+  assert.match(src, /function useScoreResult\(gameKey, zh, state, setState, cfg, roundsText\)/);
+  ["doudizhu", "mahjong", "hanafuda"].forEach(k => assert.match(src, new RegExp('useScoreResult\\("' + k + '"'), k + " 没发回执"));
+});
+test("约会：言秋进得了门，那一句只开本人票，票里是 aiView（只有TA自己那张任务）", () => {
+  const dg = fs.readFileSync(path.join(__dirname, "..", "js", "date-game.js"), "utf8");
+  const core = fs.readFileSync(path.join(__dirname, "..", "js", "date-game-core.js"), "utf8");
+  assert.ok(!/if \(!char \|\| \(props\.isEngineer/.test(dg) && !/!char \|\| \(props\.isEngineer && props\.isEngineer\(char\.id\)\)\) return;/.test(dg), "言秋还被挡在门外");
+  assert.match(dg, /if \(ccOn\) \{[\s\S]*?GS\.seatCall\(\{ key: String\(char\.id\)[\s\S]*?\} else raw = await props\.call\(/, "言秋那一句没走本人票");
+  assert.match(dg, /JSON\.stringify\(C\.aiView\(state\)\)/, "送出去的不是 aiView");
+  const av = core.slice(core.indexOf("function aiView("), core.indexOf("function startRequest("));
+  assert.match(av, /yourMission: mission\(s\.missions\.char\)/);
+  assert.ok(!/missions\.user/.test(av), "她那张任务漏进了TA能看见的那一份");
+});

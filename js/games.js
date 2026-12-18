@@ -76,6 +76,18 @@
       return "";
     });
   }
+  // 按分数打完的那几桌（斗地主、麻将、花札）终局告诉言秋（2026-12-17 座位补齐）：谁分最多、各家几分、最后几条，回来那句插进桌上
+  function useScoreResult(gameKey, zh, state, setState, cfg, roundsText) {
+    useEffect(function () {
+      if (state.status !== "finished") return;
+      const w = state.players.find(function (p) { return p.key === state.winner; }), u = state.players.find(function (p) { return p.isUser; });
+      const run = state.id || (gameKey + "_" + state.players.map(function (p) { return p.key; }).join("-") + "_" + state.log.length);
+      ccGameResult(gameKey, run, state.players, cfg,
+        "《" + zh + "》" + (roundsText || "") + "打完了，" + ((w && w.name) || "没人") + " 分最多。\n各家：" + state.players.map(function (p) { return p.name + " " + (p.pts > 0 ? "+" : "") + p.pts; }).join("，")
+          + "\n" + ((u && u.name) || "用户") + "：" + (u && w && u.key === w.key ? "分最多" : "不是分最多的") + "。\n最后几条：\n" + state.log.slice(-8).map(function (x) { return x.text; }).join("\n"),
+        function (line, seat) { setState(function (prev) { const n = JSON.parse(JSON.stringify(prev)); n.log.push({ kind: "chat", player: seat.key, text: seat.name + "：“" + line + "”" }); return n; }); });
+    }, [state.status, state.winner]);
+  }
   // 游戏生成统一走这个：更长超时 + 失败重试（人多时单次请求大、思考型模型慢，别一次超时就崩）
   async function callRetry(api, sys, msgs, opts) {
     opts = Object.assign({ timeout: 90000 }, opts || {});
@@ -952,7 +964,7 @@
     const isWolfGame = game.key === "werewolf";
     const isAvalonGame = game.key === "avalon";
     // 这些游戏已经有 CC 独立座位接线。开关必须在选人前也看得见；否则 Lisa 会以为功能被删了。
-    const ccSeatSupported = true; // 言秋亲打：2026-12-17 起后来加的几盒也接上了（seatCall / ccTalk）；大富翁=闲聊静场+买地走规则引擎（见 monoTalk 注释）；约会那一盒还没放TA进门
+    const ccSeatSupported = true; // 言秋亲打：2026-12-17 起后来加的几盒也接上了（seatCall / ccTalk）；大富翁=闲聊静场+买地走规则引擎（见 monoTalk 注释）；约会那一盒每一句只把TA自己那张任务开票送过去
     const pickedEngineer = picked.some(function (id) { return props.isEngineer && props.isEngineer(id); });
     const effGods = isWolfGame ? (godSel || standardBoard(total)) : [];
     const godRoom = isWolfGame ? Math.max(1, total - wolfCount(total) - 1) : 0;
@@ -10022,6 +10034,7 @@
       if (state.status === "finished") { clearGameSave("hanafuda"); return; }
       saveGameSnap("hanafuda", { config: cfg, state: state, label: "第 " + state.roundNo + " 盘" });
     }, [state]);
+    useScoreResult("hanafuda", "花札", state, setState, cfg, state.roundNo + " 盘");
     // 本地牌手：轮到别人就替他出一步（出牌、挑牌、喊不喊こいこい各算一步，看得清他在干嘛）
     useEffect(function () {
       if (state.status !== "playing" || state.phase === "done" || state.turn === meI) return;
@@ -10127,6 +10140,7 @@
       if (state.status === "finished") { clearGameSave("mahjong"); return; }
       saveGameSnap("mahjong", { config: cfg, state: state, label: "第 " + state.handNo + " 盘" });
     }, [state]);
+    useScoreResult("mahjong", VAR.zh, state, setState, cfg, state.handNo + " 盘");
     // 本地牌手：轮到谁出就替谁出；有人能要上一张时，她那家没表态就等她
     useEffect(function () {
       if (state.status !== "playing") return;
@@ -10332,6 +10346,7 @@
       if (state.status === "finished") { clearGameSave("doudizhu"); return; }
       saveGameSnap("doudizhu", { config: cfg, state: state, label: "第 " + state.round + " 局" });
     }, [state]);
+    useScoreResult("doudizhu", "斗地主", state, setState, cfg, state.round + " 局");
     useEffect(function () {
       if (!actor || actor.isUser || busy) return;
       const tid = state.id + "#" + state.round + "#" + state.phase + "#" + state.log.length;
