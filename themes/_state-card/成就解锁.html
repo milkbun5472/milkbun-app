@@ -16,56 +16,57 @@ html body [data-wk="statecard"] button[aria-pressed]{color:#9A93AE !important;bo
 </style>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;color:#2C2640}
-.w{position:relative;background:radial-gradient(90% 55% at 50% 22%,#FFFFFF 0,#F4F1FA 75%);border-radius:18px;padding:22px 20px 14px;overflow:hidden;text-align:center;--c:#8E96A8;--g:rgba(142,150,168,.3)}
-.toast{position:relative;opacity:0;transform:scale(.6);transition:transform .6s cubic-bezier(.2,1.5,.4,1),opacity .3s}
+body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;color:#26221F}
+.w{position:relative;background:#FBFAF7;border-radius:18px;padding:20px 20px 14px;overflow:hidden;--c:#8E96A8;--g:rgba(142,150,168,.3)}
+.toast{display:flex;align-items:flex-start;gap:14px;opacity:0;transform:translateY(-10px);transition:.5s cubic-bezier(.2,1.2,.4,1)}
 .toast.on{opacity:1;transform:none}
-.badge{position:relative;width:132px;height:132px;margin:0 auto}
-.rays{position:absolute;inset:-34px;border-radius:50%;background:repeating-conic-gradient(var(--g) 0 8deg,transparent 8deg 22deg);-webkit-mask:radial-gradient(circle,#000 30%,transparent 70%);mask:radial-gradient(circle,#000 30%,transparent 70%);animation:spin 18s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.medal{position:absolute;inset:14px;border-radius:50%;background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.75),transparent 45%),var(--c);box-shadow:0 10px 26px var(--g),inset 0 -6px 12px rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center}
-.medal:before{content:"";position:absolute;inset:7px;border-radius:50%;border:2px dashed rgba(255,255,255,.55)}
-.medal svg{width:46px;height:46px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.15))}
-.tx small{display:inline-block;margin-top:16px;font-size:11px;letter-spacing:.32em;font-weight:700;color:var(--c)}
-.tx b{display:block;font-size:22px;line-height:1.35;margin-top:6px;letter-spacing:.02em}
-.tx i{display:block;font-style:normal;font-size:11.5px;color:#A8A1BA;margin-top:5px}
-.dt{opacity:0;transform:translateY(8px);transition:.5s .55s}
-.dt.on{opacity:1;transform:none}
-.cond{margin:16px auto 0;max-width:290px;font-size:13.5px;line-height:1.65;color:#6E6788}
-.rate{margin-top:10px;font-size:12px;color:#A8A1BA}
-.rate b{font-size:15px;font-weight:800;color:var(--c);margin:0 2px}
-.say{position:relative;margin:22px auto 0;max-width:300px;padding:0 22px;font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:17px;line-height:1.65;color:#2C2640}
-.say:before,.say:after{position:absolute;font-family:Georgia,serif;font-size:40px;line-height:1;color:var(--c);opacity:.35}
-.say:before{content:"\201C";left:0;top:-10px}
-.say:after{content:"\201D";right:0;bottom:-24px}
-.nx{margin:26px auto 0;max-width:260px}
-.nx .hd{display:flex;justify-content:space-between;font-size:12px;color:#8A83A0}
-.nx .hd b{color:#2C2640;font-weight:600}
-.pb{margin-top:7px;height:4px;border-radius:2px;background:rgba(44,38,64,.08);overflow:hidden}
-.pb i{display:block;height:100%;width:0;border-radius:2px;background:var(--c);transition:width 1.2s 1s cubic-bezier(.2,.8,.2,1)}
-.got{margin-top:22px;font-size:12px;line-height:2;color:#8A83A0}
-.got>small{display:block;font-size:10px;letter-spacing:.3em;color:#B8B1C8}
-.got div{display:inline;cursor:pointer;white-space:nowrap}
-.got div:not(:last-child):after{content:"·";margin:0 7px;color:#D3CDE0}
-.got div i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;vertical-align:1px}
-.got div span{display:none}
-.sp{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--c);opacity:0;pointer-events:none}
-.sp.go{animation:sp 1.1s ease-out forwards}
-@keyframes sp{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--x),var(--y))}}
-.nav{display:flex;justify-content:space-between;margin-top:14px;font-size:12px;color:#A8A1BA}
+.hex{position:relative;flex:none;width:58px;height:64px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--c);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.hex:before{content:"";position:absolute;inset:3px;clip-path:inherit;background:linear-gradient(160deg,rgba(255,255,255,.45),rgba(255,255,255,0) 55%)}
+.hex svg{position:relative;width:26px;height:26px}
+.hex:after{content:"";position:absolute;top:0;bottom:0;width:30%;left:-50%;background:rgba(255,255,255,.6);transform:skewX(-20deg)}
+.toast.on .hex:after{animation:sh 1s .4s ease-out}
+@keyframes sh{to{left:140%}}
+.tx{flex:1;min-width:0;padding-top:2px}
+.tx small{display:block;font-size:10px;letter-spacing:.28em;color:#A39C93}
+.tx small em{font-style:normal;color:var(--c);font-weight:700;letter-spacing:.2em}
+.tx b{display:block;font-family:"Songti SC","STSong","Noto Serif SC",serif;font-size:21px;font-weight:700;line-height:1.3;margin-top:6px}
+.tx i{display:block;font-style:normal;font-size:11px;color:#B5AEA5;margin-top:4px}
+.dt{opacity:0;transition:.5s .45s}
+.dt.on{opacity:1}
+.mid{display:flex;align-items:flex-end;gap:16px;margin-top:18px;padding-top:16px;border-top:1px solid #ECE8E1}
+.cond{flex:1;font-size:13px;line-height:1.65;color:#6F6860}
+.rate{flex:none;text-align:right}
+.rate b{display:block;font-size:34px;font-weight:200;letter-spacing:-.02em;line-height:1;color:var(--c);font-variant-numeric:tabular-nums}
+.rate b:after{content:"%";font-size:15px;font-weight:400;margin-left:1px}
+.rate span{font-size:10px;letter-spacing:.2em;color:#B5AEA5}
+.say{margin-top:18px;font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:16.5px;line-height:1.7;color:#3A342F}
+.say:before{content:"";display:inline-block;width:14px;height:2px;background:var(--c);vertical-align:5px;margin-right:8px}
+.nx{margin-top:18px}
+.nx .hd{display:flex;justify-content:space-between;font-size:11.5px;color:#A39C93}
+.nx .hd b{color:#26221F;font-weight:600}
+.seg{display:flex;gap:4px;margin-top:7px}
+.seg i{flex:1;height:4px;border-radius:2px;background:#ECE8E1;transition:background .3s}
+.seg i.f{background:var(--c)}
+.pb{display:none}
+.got{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:18px}
+.got>small{font-size:10px;letter-spacing:.25em;color:#B5AEA5;margin-right:4px}
+.got div{font-size:0;width:22px;height:24px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);cursor:pointer;opacity:.85}
+.got div.cur{opacity:1;transform:scale(1.18)}
+.got div i,.got div span{display:none}
+.sp{display:none}
+.nav{display:flex;justify-content:space-between;margin-top:16px;font-size:12px;color:#B5AEA5}
 .nav span{cursor:pointer}.nav span.x{opacity:.3}
 </style>
 <div class="w" id="w">
   <div class="toast" id="toast">
-    <div class="badge"><div class="rays"></div><div class="medal"><svg viewBox="0 0 24 24" fill="#fff"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3V3zm0 4H6v1a2 2 0 0 0 1 1.7V7zm10 0v2.7A2 2 0 0 0 18 8V7h-1z"/></svg></div></div>
-    <div class="tx"><small id="rr">成就解锁</small><b id="nm">{{成就名}}</b><i id="who"></i></div>
+    <div class="hex"><svg viewBox="0 0 24 24" fill="#fff"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3V3zm0 4H6v1a2 2 0 0 0 1 1.7V7zm10 0v2.7A2 2 0 0 0 18 8V7h-1z"/></svg></div>
+    <div class="tx"><small>ACHIEVEMENT · <em id="rr">普通</em></small><b id="nm">{{成就名}}</b><i id="who"></i></div>
   </div>
   <div class="dt" id="dt">
-    <div class="cond" id="cond">{{解锁条件}}</div>
-    <div class="rate" id="rate">仅<b id="pct">{{达成率}}</b>% 的玩家解锁</div>
+    <div class="mid"><div class="cond" id="cond">{{解锁条件}}</div><div class="rate" id="rate"><b id="pct">{{达成率}}</b><span>全服达成</span></div></div>
     <div class="say" id="say">{{心里话}}</div>
-    <div class="nx" id="nx"><div class="hd"><span>下一个 · <b id="nn">{{下一个}}</b></span><span id="pg">{{进度}}</span></div><div class="pb"><i id="pbi"></i></div></div>
-    <div class="got" id="got"><small>已解锁</small></div>
+    <div class="nx" id="nx"><div class="hd"><span>下一个　<b id="nn">{{下一个}}</b></span><span id="pg">{{进度}}</span></div><div class="seg" id="seg"></div><div class="pb"><i id="pbi"></i></div></div>
+    <div class="got" id="got"><small>收集</small></div>
   </div>
   <div class="nav"><span id="pv">‹ 上一个</span><span id="nxb">下一个 ›</span></div>
 </div>
@@ -76,12 +77,13 @@ function rk(v){v=String(v||'');for(var k in R)if(v.indexOf(k)>=0)return k;return
 function set(id,v){var e=$(id);e.textContent=v||'';return !!v}
 function sparks(){var w=$('w'),t=$('toast'),bx=t.offsetLeft+t.offsetWidth/2,by=t.offsetTop+66;for(var n=0;n<14;n++){var s=document.createElement('i');s.className='sp';var a=Math.random()*Math.PI*2,r=40+Math.random()*60;s.style.left=bx+'px';s.style.top=by+'px';s.style.setProperty('--x',Math.cos(a)*r+'px');s.style.setProperty('--y',Math.sin(a)*r+'px');w.appendChild(s);(function(s){setTimeout(function(){s.classList.add('go')},350);setTimeout(function(){s.remove()},1600)})(s)}}
 function list(){var g=$('got');[].slice.call(g.querySelectorAll('div')).forEach(function(e){e.remove()});var all=[S.now].concat(H).filter(function(d){return d&&d['成就名']}).slice(0,6);if(all.length<2){g.style.display='none';return}g.style.display='';
-  all.forEach(function(d,k){var r=document.createElement('div'),dot=document.createElement('i'),c=R[rk(d['稀有度'])][0];dot.style.background=c;r.appendChild(dot);r.appendChild(document.createTextNode(d['成就名']));var sp=document.createElement('span');sp.textContent=d['达成率']?d['达成率']+'%':'';r.appendChild(sp);r.onclick=function(){i=k-1;show(k?H[k-1]:S.now)};g.appendChild(r)})}
+  all.forEach(function(d,k){var r=document.createElement('div'),dot=document.createElement('i'),c=R[rk(d['稀有度'])][0];r.style.background=c;r.title=d['成就名'];if((k===0&&i<0)||k===i+1)r.className='cur';r.appendChild(dot);r.appendChild(document.createTextNode(d['成就名']));var sp=document.createElement('span');sp.textContent=d['达成率']?d['达成率']+'%':'';r.appendChild(sp);r.onclick=function(){i=k-1;show(k?H[k-1]:S.now)};g.appendChild(r)})}
 function show(d){d=d||{};var k=rk(d['稀有度']),w=$('w');w.style.setProperty('--c',R[k][0]);w.style.setProperty('--g',R[k][1]);
-  set('nm',d['成就名']||'这一轮没解锁');$('rr').textContent=k+' · 成就解锁';$('who').textContent=(d['名字']||S.now['名字']||'')+' 刚刚解锁';
+  set('nm',d['成就名']||'这一轮没解锁');$('rr').textContent=k;$('who').textContent=(d['名字']||S.now['名字']||'')+' 刚刚解锁';
   $('cond').style.display=set('cond',d['解锁条件'])?'':'none';var p=String(d['达成率']||'').replace(/[^\d.]/g,'');$('rate').style.display=p?'':'none';$('pct').textContent=p;
   $('say').style.display=set('say',d['心里话']||d['心声'])?'':'none';
   var pg=String(d['进度']||'').match(/(\d+)\s*[\/／]\s*(\d+)/);$('nx').style.display=d['下一个']?'':'none';set('nn',d['下一个']);$('pg').textContent=pg?pg[1]+' / '+pg[2]:'';
+  var sg=$('seg');sg.innerHTML='';if(pg){var tot=Math.min(12,+pg[2]||1),fill=Math.round(Math.min(1,pg[1]/Math.max(1,pg[2]))*tot);for(var q=0;q<tot;q++){var e=document.createElement('i');sg.appendChild(e);(function(e,q){setTimeout(function(){if(q<fill)e.classList.add('f')},900+q*90)})(e,q)}}
   var t=$('toast'),dt=$('dt'),pb=$('pbi');t.classList.remove('on');dt.classList.remove('on');pb.style.transition='none';pb.style.width='0';void t.offsetWidth;
   setTimeout(function(){t.classList.add('on');dt.classList.add('on');sparks();pb.style.transition='';pb.style.width=pg?Math.min(100,Math.round(pg[1]/Math.max(1,pg[2])*100))+'%':'0'},60);
   list();$('pv').className=i>=H.length-1?'x':'';$('nxb').className=i<0?'x':''}
