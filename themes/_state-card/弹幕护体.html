@@ -25,7 +25,7 @@ body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;c
 .live{position:absolute;left:10px;top:10px;z-index:4;font-size:10.5px;background:#FB7299;color:#fff;border-radius:4px;padding:2px 6px;font-weight:600}
 .bar{position:absolute;left:0;right:0;bottom:0;z-index:4;height:3px;background:rgba(255,255,255,.2)}
 .bar i{display:block;height:100%;width:0;background:#FB7299}
-.bar.go i{width:100%;transition:width 10s linear}
+.bar.go i{width:100%;transition:width 5.8s linear}
 .tt{margin:12px 4px 0;font-size:15px;font-weight:600;line-height:1.45}
 .meta{display:flex;justify-content:space-between;align-items:center;margin:6px 4px 0;font-size:12px;color:#8A8A90}
 .meta button{border:none;background:rgba(255,255,255,.1);color:#EDEDED;font-size:12px;border-radius:999px;padding:5px 12px}
@@ -49,12 +49,13 @@ function run(d){timers.forEach(clearTimeout);timers=[];var v=$('vid');[].slice.c
   var L=lines(d),H0=v.clientHeight||400,lanes=Math.max(5,Math.floor((H0*.7)/30)),used=[];
   L.forEach(function(t,k){timers.push(setTimeout(function(){var e=document.createElement('span');e.className='dm';e.textContent=t;
     var lane;do{lane=Math.floor(Math.random()*lanes)}while(used.indexOf(lane)>=0&&used.length<lanes);used.push(lane);if(used.length>2)used.shift();
-    e.style.top=(H0*.08+lane*30)+'px';e.style.color=COL[k%COL.length];e.style.fontSize=SZ[(k*3)%SZ.length]+'px';e.style.animationDuration=(5.5+((k*7)%4))+'s';v.appendChild(e)},k*900))});
-  timers.push(setTimeout(function(){if(d['真心话'])$('tr').classList.add('on')},Math.max(L.length*900+3500,6000)));
+    e.style.top=(H0*.08+lane*30)+'px';e.style.color=COL[k%COL.length];e.style.fontSize=SZ[(k*3)%SZ.length]+'px';e.style.animationDuration=(4+((k*7)%3)*.6)+'s';v.appendChild(e)},k*450))});
+  timers.push(setTimeout(function(){if(d['真心话'])$('tr').classList.add('on')},Math.max(L.length*450+2200,4000)));
   $('cnt').textContent=L.length+' 条弹幕 · '+(d['名字']||S.now['名字']||'')+' 的脑内'}
 function show(d){d=d||{};cur=d;$('tt').textContent=d['标题']||'无题';$('trt').textContent=d['真心话']||'';run(d);
   $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
 $('rp').onclick=function(){run(cur)};
+$('vid').onclick=function(){if(cur['真心话'])$('tr').classList.add('on')};
 $('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
 $('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};
 show(S.now);
