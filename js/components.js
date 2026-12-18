@@ -19685,6 +19685,10 @@ function StateTplShelf({ cur, onApply }) {
   const [dir, setDir] = useState(""), [moving, setMoving] = useState(""), [newDir, setNewDir] = useState("");
   const dirs = stateTplDirs(shelf), shown = dir ? shelf.filter(x => String(x.folder || "").trim() === dir) : shelf;
   const moveTo = (id, folder) => { save(shelf.map(x => x.id === id ? Object.assign({}, x, { folder: String(folder || "").trim().slice(0, 12) }) : x)); setMoving(""); setNewDir(""); };
+  const [dirName, setDirName] = useState("");
+  const renameDir = () => { const to = String(dirName || "").trim().slice(0, 12); if (!dir || !to || to === dir) return;
+    save(shelf.map(x => String(x.folder || "").trim() === dir ? Object.assign({}, x, { folder: to }) : x)); setDir(to); setDirName(to);
+    window.__toast && window.__toast(dirs.includes(to) ? "并进了「" + to + "」" : "改成「" + to + "」了"); };
   const [naming, setNaming] = useState(null);
   const [edit, setEdit] = useState(false);
   const [sure, setSure] = useState("");
@@ -19701,7 +19705,12 @@ function StateTplShelf({ cur, onApply }) {
       shelf.length ? h("button", { onClick: () => { setEdit(v => !v); setSure(""); }, className: "active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: edit ? t.accent : t.sub } }, edit ? "完成" : "管理") : null),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 8px" } },
       edit ? "点一张：先点一下变红，再点一下删掉；「换成现在这张」拿上面写的盖掉它，名字不变；「放进夹子」挪到某个夹子里，或者新建一个。" : "点名字换上（HTML 和栏一起换），满意再点右上角 ✓ 保存。" + (dirs.length ? "" : "存多了可以在「管理」里分进夹子。")),
-    h(StateTplDirTabs, { dirs, dir, onDir: setDir, count: d => d ? shelf.filter(x => String(x.folder || "").trim() === d).length : shelf.length }),
+    h(StateTplDirTabs, { dirs, dir, onDir: d => { setDir(d); setDirName(d); }, count: d => d ? shelf.filter(x => String(x.folder || "").trim() === d).length : shelf.length }),
+    // 夹子改名（她 2026-12-18「文件夹也没办法改名」）：管理里选中一个夹子才出现；改成已有的名字就并进那一夹
+    edit && dir ? h("div", { "data-wk": "statetpldirrename", className: "flex items-center", style: { gap: 6, marginBottom: 8 } },
+      h("input", { "data-wk": "input", value: dirName, maxLength: 12, placeholder: "夹子名", onChange: e => setDirName(e.target.value),
+        style: { flex: 1, minWidth: 0, minHeight: 34, padding: "0 10px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: 16, outline: "none" } }),
+      h("button", { onClick: renameDir, className: "active:opacity-70", style: { minHeight: 34, padding: "0 12px", borderRadius: 10, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "改名")) : null,
     moving ? h("div", { "data-wk": "statetplmove", style: { padding: "8px 10px", marginBottom: 8, borderRadius: 10, background: t.bg2, border: "1px solid " + t.line } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 6 } }, "把「" + ((shelf.find(x => x.id === moving) || {}).name || "") + "」放进："),
       h("div", { className: "flex flex-wrap", style: { gap: 6 } },
