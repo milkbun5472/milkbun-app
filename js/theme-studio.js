@@ -998,13 +998,17 @@
     // zoom 连 body 自己的宽高一起缩（群友 2026-10-11：调小以后右边、底下露出一圈灰底），
     //   所以宽高先除回去：缩完正好还是一整屏，调大也不会撑出屏外。
     // 大小排在她自己写的 CSS 【前面】：她想在 CSS 里再压一道，照样压得住。
+    // ⚠️新一点的安卓 Chrome 把 zoom 按新标准算：vw／vh 不再跟着 zoom 放大（Safari 还是放大）。
+    //   原来写的 100vw / z 在那边乘不回去，调大一点右边就露一条白边、底下空一截（群友 2026-12-18 截图）。
+    //   --lisa-vwz 是开机量出来的：这台按新标准算就是 1，那就再乘回一个 z；Safari 那种是 0，式子跟原来一样。
+    const fix = z => "*(var(--lisa-vwz,0)*" + (z - 1) + " + 1)";
     Object.entries(cleanZoom(p.pageZoom)).forEach(([page, z]) => {
       blocks.push("/* zoom " + page + " */\n"
-        + (page === "all" ? 'html:not([data-lisa-screen="home"]) body' : 'html[data-lisa-screen="' + page + '"] body') + "{zoom:" + z + ";width:calc(100vw / " + z + ");height:calc(100vh / " + z + ");}"
+        + (page === "all" ? 'html:not([data-lisa-screen="home"]) body' : 'html[data-lisa-screen="' + page + '"] body') + "{zoom:" + z + ";width:calc(100vw / " + z + fix(z) + ");height:calc(100vh / " + z + fix(z) + ");}"
         // #root 自己也写着 100vh（index.html），它在缩过的 body 里面，一样要除回去，不然底下还空一截（她 2026-10-11 截图）
         // app.js 那层 [data-wk="app"] 也内联写着 height:100vh（她 2026-10-11 第二张截图：#root 补了底下还空一截），内联的要 !important 才压得住
-        + (page === "all" ? 'html:not([data-lisa-screen="home"]) #root' : 'html[data-lisa-screen="' + page + '"] #root') + "{height:calc(100vh / " + z + ");}"
-        + (page === "all" ? 'html:not([data-lisa-screen="home"]) [data-wk="app"]' : 'html[data-lisa-screen="' + page + '"] [data-wk="app"]') + "{height:calc(100vh / " + z + ") !important;}");
+        + (page === "all" ? 'html:not([data-lisa-screen="home"]) #root' : 'html[data-lisa-screen="' + page + '"] #root') + "{height:calc(100vh / " + z + fix(z) + ");}"
+        + (page === "all" ? 'html:not([data-lisa-screen="home"]) [data-wk="app"]' : 'html[data-lisa-screen="' + page + '"] [data-wk="app"]') + "{height:calc(100vh / " + z + fix(z) + ") !important;}");
     });
     Object.entries(p.pageCSS || {}).forEach(([page, css]) => {
       if (!css || page === "all") return;
@@ -1012,6 +1016,21 @@
     });
     return resolveCSSImages(blocks.join("\n"));
   };
+  // 量一次这台的 zoom 怎么算 vw：一个 zoom:2、宽 50vw 的小条贴在左上角，看右边四分之三那个点盖没盖到。
+  //   盖到＝vw 跟着放大（Safari 老算法），式子不用改；没盖到＝新标准，--lisa-vwz 记 1。只读 elementFromPoint，不靠各家不一样的 getBoundingClientRect
+  const probeZoomVw = () => {
+    try {
+      const d = document.createElement("div");
+      d.style.cssText = "position:fixed;left:0;top:0;width:50vw;height:8px;zoom:2;z-index:2147483647;pointer-events:auto;background:transparent;";
+      document.documentElement.appendChild(d);
+      const W = document.documentElement.clientWidth || g.innerWidth, hit = document.elementFromPoint(Math.round(W * 0.75), 3) === d;
+      d.remove();
+      document.documentElement.style.setProperty("--lisa-vwz", hit ? "0" : "1");
+    } catch (_) {}
+  };
+  if (typeof document !== "undefined" && document.documentElement) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", probeZoomVw, { once: true }); else probeZoomVw();
+  }
   let active = load(), previewBase = null, timer = 0;
   const safeMode = () => {
     try { return new URLSearchParams(location.search).get("safe-theme") === "1"; }
