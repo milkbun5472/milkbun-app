@@ -1,13 +1,13 @@
 <!--栏
-成就名 ｜ 这一轮他解锁的成就名字，像游戏里的成就名，短，带点他自己的幽默，从这一轮真发生的事来
-稀有度 ｜ 只写普通、稀有、史诗、传说这四个词里的一个，看这一轮这件事对他来说有多难得
-解锁条件 ｜ 像游戏里成就说明那样的一句，写这一轮谁做了什么才解锁的，具体到这一轮的事
-达成率 ｜ 只写一个 0 到 100 之间的数字，可以带一位小数，表示「全服」有多少人解锁过，越难得越低
-下一个 ｜ 他正在攒、还没解锁的下一个成就名字，短，跟她有关
-进度 ｜ 只写两个整数，中间用斜杠隔开，前面是已经攒到的，后面是目标，表示下一个成就攒到哪了
-心里话 ｜ 弹出成就那一刻他心里冒出来的一句，第一人称，短，照他的人设
+类型 ｜ 只写成就、隐藏成就、翻车成就、被她解锁这四个词里的一个。成就是他自己做到了什么；隐藏成就是连他自己都没想到会触发的；翻车成就是他搞砸了、丢脸了、嘴硬失败了；被她解锁是她这一轮的话在他身上解锁了什么。照这一轮真发生的事挑，和前几轮换着来，别总是同一种
+成就名 ｜ 这个成就的名字，像游戏里的成就名，短，从这一轮真发生的事来，带点他自己的幽默；名字的说法每轮换个路子，别总用同一种句式
+稀有度 ｜ 只写普通、稀有、史诗、传说这四个词里的一个，看这件事对他来说有多难得
+解锁条件 ｜ 像游戏里成就说明那样的一句，写这一轮谁做了什么才触发的，具体到这一轮的事
+达成率 ｜ 只写一个 0 到 100 之间的数字，可以带一位小数，表示「全服」有多少人触发过，越难得越低
 图标 ｜ 只写一个字，从心、月、雷、盾、冠、火、星、钥、雨、杯、眼、刀里挑最贴这个成就的一个
-点数 ｜ 只写一个 5 到 100 之间的整数，这个成就值多少成就点，越难得越高
+心里话 ｜ 弹出成就那一刻他心里冒出来的一句，第一人称，短，照他的人设；跟类型对得上，翻车时是翻车的口气，被她解锁时是被戳中的口气，每轮的句式别重复
+下一个 ｜ 他正在攒、还没解锁的下一个成就名字，短，跟她有关，跟这一轮的事接得上
+进度 ｜ 只写两个整数，中间用斜杠隔开，前面是已经攒到的，后面是目标
 -->
 <style 外框>
 html body [data-wk="statecard"]{background:#F4F1FA !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(90,70,140,.18) !important}
@@ -67,6 +67,13 @@ body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;c
 .hexw{filter:drop-shadow(0 6px 10px var(--g))}
 #ico svg{position:relative;width:32px;height:32px}
 .tx{padding-top:56px}
+.w.fail .hex{filter:grayscale(.7)}
+.w.fail .hex:before{background:linear-gradient(115deg,transparent 46%,rgba(255,255,255,.9) 47%,rgba(255,255,255,.9) 49%,transparent 50%),linear-gradient(160deg,rgba(255,255,255,.3),transparent 55%)}
+.w.fail .rate b{color:#C0504D}
+.w.fail .toast.on .hex{animation:shake .5s .4s}
+@keyframes shake{20%,60%{transform:translateX(-4px) rotate(-4deg)}40%,80%{transform:translateX(4px) rotate(4deg)}}
+.w.her .tx b{color:#C2457E}
+.w.hid .tx b.q{letter-spacing:.3em;color:#B5AEA5}
 .nav{display:flex;justify-content:space-between;margin-top:16px;font-size:12px;color:#B5AEA5}
 .nav span{cursor:pointer}.nav span.x{opacity:.3}
 </style>
@@ -74,10 +81,10 @@ body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;c
   <div class="band"><div class="dots"></div><div class="wm" id="wm"></div><div class="pts" id="pts"></div></div>
   <div class="toast" id="toast">
     <div class="hexw"><div class="hex"><span id="ico"></span></div></div>
-    <div class="tx"><small>ACHIEVEMENT · <em id="rr">普通</em></small><b id="nm">{{成就名}}</b><i id="who"></i></div>
+    <div class="tx"><small><span id="lab">ACHIEVEMENT</span> · <em id="rr">普通</em></small><b id="nm">{{成就名}}</b><i id="who"></i></div>
   </div>
   <div class="dt" id="dt">
-    <div class="mid"><div class="cond" id="cond">{{解锁条件}}</div><div class="rate" id="rate"><b id="pct">{{达成率}}</b><span>全服达成</span></div></div>
+    <div class="mid"><div class="cond" id="cond">{{解锁条件}}</div><div class="rate" id="rate"><b id="pct">{{达成率}}</b><span id="rl">全服达成</span></div></div>
     <div class="say" id="say">{{心里话}}</div>
     <div class="nx" id="nx"><div class="hd"><span>下一个　<b id="nn">{{下一个}}</b></span><span id="pg">{{进度}}</span></div><div class="seg" id="seg"></div><div class="pb"><i id="pbi"></i></div></div>
     <div class="got" id="got"><small>收集</small></div>
@@ -90,13 +97,18 @@ var R={'普通':['#8E96A8','rgba(142,150,168,.3)','#C3CAD6'],'稀有':['#3E96F0'
 var IC={'心':'M12 21s-7-4.4-9.3-9A5 5 0 0 1 12 6a5 5 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z','月':'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z','雷':'M13 2L4 14h6l-1 8 9-12h-6z','盾':'M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z','冠':'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z','火':'M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.5 1.2-4 2.5-5 .2 2 1 3 2 3.2C11 8 11 5 12 2z','星':'M12 2l3 6.6 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.2l1.5-7L2 9.4l7-.8z','钥':'M14 3a7 7 0 0 0-6.6 9.3L2 17.7V22h4.3v-2.2h2.2v-2.2h2.2l1.4-1.4A7 7 0 1 0 14 3zm2.5 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z','雨':'M7 16a5 5 0 0 1-.5-10A6 6 0 0 1 18 7a4.5 4.5 0 0 1 0 9zM8 18l-1 3M12 18l-1 3M16 18l-1 3','杯':'M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3V3z','眼':'M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5zm0 3.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z','刀':'M20 2L8.5 13.5l2 2L22 4zM7.8 14.2L4 18l2 2 3.8-3.8zM3 19l-1 3 3-1z'};
 function svg(k){var d=IC[k]||IC['杯'],st=k==='雨';return '<svg viewBox="0 0 24 24" fill="'+(st?'none':'#fff')+'" stroke="'+(st?'#fff':'none')+'" stroke-width="'+(st?2:0)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>'}
 function ik(v){v=String(v||'');for(var k in IC)if(v.indexOf(k)>=0)return k;return '杯'}
+var TY={'隐藏成就':{l:'HIDDEN',w:'触发了隐藏成就',r:'全服达成',c:'hid'},'翻车成就':{l:'FAILED',w:'翻车了',r:'全服翻车率',c:'fail',col:['#9C8F8A','rgba(192,80,77,.3)','#E2A39B']},'被她解锁':{l:'UNLOCKED BY HER',w:'被她解锁',r:'全服被解锁',c:'her',col:['#E0679A','rgba(224,103,154,.4)','#FFB8A8']},'成就':{l:'ACHIEVEMENT',w:'刚刚解锁',r:'全服达成',c:''}};
+function tk(v){v=String(v||'');if(v.indexOf('隐藏')>=0)return '隐藏成就';if(v.indexOf('翻车')>=0||v.indexOf('失败')>=0)return '翻车成就';if(v.indexOf('她')>=0)return '被她解锁';return '成就'}
+var PTS={'普通':10,'稀有':25,'史诗':50,'传说':100};
 function rk(v){v=String(v||'');for(var k in R)if(v.indexOf(k)>=0)return k;return '普通'}
 function set(id,v){var e=$(id);e.textContent=v||'';return !!v}
 function sparks(){var w=$('w'),t=$('toast'),bx=t.offsetLeft+t.offsetWidth/2,by=t.offsetTop+66;for(var n=0;n<14;n++){var s=document.createElement('i');s.className='sp';var a=Math.random()*Math.PI*2,r=40+Math.random()*60;s.style.left=bx+'px';s.style.top=by+'px';s.style.setProperty('--x',Math.cos(a)*r+'px');s.style.setProperty('--y',Math.sin(a)*r+'px');w.appendChild(s);(function(s){setTimeout(function(){s.classList.add('go')},350);setTimeout(function(){s.remove()},1600)})(s)}}
 function list(){var g=$('got');[].slice.call(g.querySelectorAll('div')).forEach(function(e){e.remove()});var all=[S.now].concat(H).filter(function(d){return d&&d['成就名']}).slice(0,6);if(all.length<2){g.style.display='none';return}g.style.display='';
   all.forEach(function(d,k){var r=document.createElement('div'),dot=document.createElement('i'),c=R[rk(d['稀有度'])][0];r.style.background=c;r.title=d['成就名'];r.innerHTML=svg(ik(d['图标']));if((k===0&&i<0)||k===i+1)r.className='cur';r.appendChild(dot);r.appendChild(document.createTextNode(d['成就名']));var sp=document.createElement('span');sp.textContent=d['达成率']?d['达成率']+'%':'';r.appendChild(sp);r.onclick=function(){i=k-1;show(k?H[k-1]:S.now)};g.appendChild(r)})}
-function show(d){d=d||{};var k=rk(d['稀有度']),w=$('w');w.style.setProperty('--c',R[k][0]);w.style.setProperty('--g',R[k][1]);w.style.setProperty('--c2',R[k][2]);var I=ik(d['图标']);$('ico').innerHTML=svg(I);$('wm').innerHTML=svg(I);var P=parseInt(String(d['点数']||'').replace(/\D/g,''),10);$('pts').style.display=P?'':'none';if(P){var n0=0,pe=$('pts');(function tick(){n0=Math.min(P,n0+Math.ceil(P/18));pe.textContent='+'+n0+' 成就点';if(n0<P)setTimeout(tick,40)})()}
-  set('nm',d['成就名']||'这一轮没解锁');$('rr').textContent=k;$('who').textContent=(d['名字']||S.now['名字']||'')+' 刚刚解锁';
+function show(d){d=d||{};var k=rk(d['稀有度']),y=tk(d['类型']),Y=TY[y],w=$('w'),col=Y.col||R[k];w.className='w '+Y.c;w.style.setProperty('--c',col[0]);w.style.setProperty('--g',col[1]);w.style.setProperty('--c2',col[2]);var I=ik(d['图标']);$('ico').innerHTML=svg(I);$('wm').innerHTML=svg(I);
+  var P=PTS[k]*(y==='翻车成就'?-1:1),pe=$('pts'),n0=0;(function tick(){n0=P<0?Math.max(P,n0-Math.ceil(-P/16)):Math.min(P,n0+Math.ceil(P/16));pe.textContent=(n0>0?'+':'')+n0+' 成就点';if(n0!==P)setTimeout(tick,40)})();
+  $('rl').textContent=Y.r;$('lab').textContent=Y.l;
+  set('nm',d['成就名']||'这一轮没解锁');$('rr').textContent=k;$('who').textContent=(d['名字']||S.now['名字']||'')+' '+Y.w;var nb=$('nm');nb.className='';if(y==='隐藏成就'&&d['成就名']){var real=d['成就名'];nb.textContent='？？？';nb.className='q';setTimeout(function(){nb.className='';nb.textContent=real},1300);$('ico').innerHTML='<b style="position:relative;color:#fff;font-size:30px">?</b>';setTimeout(function(){$('ico').innerHTML=svg(I)},1300)}
   $('cond').style.display=set('cond',d['解锁条件'])?'':'none';var p=String(d['达成率']||'').replace(/[^\d.]/g,'');$('rate').style.display=p?'':'none';$('pct').textContent=p;
   $('say').style.display=set('say',d['心里话']||d['心声'])?'':'none';
   var pg=String(d['进度']||'').match(/(\d+)\s*[\/／]\s*(\d+)/);$('nx').style.display=d['下一个']?'':'none';set('nn',d['下一个']);$('pg').textContent=pg?pg[1]+' / '+pg[2]:'';
