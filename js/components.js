@@ -21807,12 +21807,19 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
   const meChar = { name: (meProfile && meProfile.name) || "我", avatarImage: meProfile && meProfile.avatarImage, color: (meProfile && meProfile.color) || "#7a6cf0" };
   // 线下当场拍下来的那一格（她 2026-08-29 要的合照）。和线上单聊同一个气泡组件，
   // 只是外面套的是线下这张卡：有头像、有名字、有时间、能删。
+  const groupShot = m.kind === "selfie" && (m.third || m.photoKind === "group") && Array.isArray(members) && members.length > 1 ? (() => {
+    const ids = Array.isArray(m.cast) && m.cast.length ? m.cast.map(x => x && typeof x === "object" ? x.id : x) : null;
+    const who = ids ? members.filter(c => c && ids.indexOf(c.id) >= 0) : [];
+    return (who.length > 1 ? who : members).slice(0, 4); })() : null;
   if (m.kind === "selfie") return h("div", { className: "my-2.5" },
     h("div", { style: offCardSkin(t, (spk && spk.color) || t.tint) },
       h("div", { className: "flex items-center gap-2.5 mb-2.5" },
-        spk ? h(Avatar, { character: spk, size: 28, radius: 14 }) : null,
+        // 群线下「这一幕」「大家的合影」拍的是在场好几个人（群友 2026-12-18「多人线下的这一幕好像还是显示单个角色的」）：
+        //   卡头不再只挂发起拍照那一个人，摆画面里那几位的小头像叠在一起，名字那格也不写他一个人
+        groupShot ? h("span", { "data-wk": "offshotcast", className: "flex shrink-0" }, groupShot.map((c, i) => h("span", { key: c.id || i, style: { marginLeft: i ? -8 : 0, borderRadius: 14, boxShadow: "0 0 0 2px " + (t.bg2 || "#fff") } }, h(Avatar, { character: c, size: 24, radius: 12 }))))
+          : spk ? h(Avatar, { character: spk, size: 28, radius: 14 }) : null,
         h("span", { className: "flex-1", style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
-          (m.senderName || (spk && spk.name) || "") + (m.third ? " · 这一幕" : m.photoKind === "part" ? " · " + PHOTO_PART_ZH : m.photoKind === "view" ? " · " + PHOTO_VIEW_ZH : m.photoKind === "group" ? " · 大家的合影" : m.photoKind === "duo" ? " · 我俩" : m.photoKind === "other" ? " · 我替 TA 拍的" : m.photoKind === "me" ? " · 给你拍的" : m.photoKind === "drawback" ? " · 接着画的" : " · 自拍")),
+          groupShot ? (m.third ? "这一幕" : "大家的合影") : (m.senderName || (spk && spk.name) || "") + (m.third ? " · 这一幕" : m.photoKind === "part" ? " · " + PHOTO_PART_ZH : m.photoKind === "view" ? " · " + PHOTO_VIEW_ZH : m.photoKind === "group" ? " · 大家的合影" : m.photoKind === "duo" ? " · 我俩" : m.photoKind === "other" ? " · 我替 TA 拍的" : m.photoKind === "me" ? " · 给你拍的" : m.photoKind === "drawback" ? " · 接着画的" : " · 自拍")),
         timeEl,
         // 她 2026-10-02：「线下的图不能编辑重roll」——重拍＝照原描述再画；改描述＝存下就照新描述重画。话一个字不动。
         ((editable || photoEditable) && onReroll && !m.pending) ? h("button", { onClick: () => onReroll(m.id), disabled: sending, className: "active:opacity-50 disabled:opacity-30", title: "重拍这张" }, h(IRefresh, { size: 15, color: t.fog })) : null,
