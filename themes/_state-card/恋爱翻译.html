@@ -16,61 +16,63 @@ html body [data-wk="statehead"] button{border-color:rgba(31,38,51,.14) !importan
 </style>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:transparent;font-family:"Songti SC","STSong","Noto Serif SC",serif;color:#2B2622}
-.w{position:relative;background:#FBF8F2;border-radius:18px;padding:22px 22px 14px;overflow:hidden}
-.w:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(#E9A6BE,#B9A8E8)}
-.lang{display:flex;align-items:center;gap:8px;font-family:-apple-system,sans-serif;font-size:10.5px;letter-spacing:.24em;color:#B0A79C}
-.lang i{flex:1;height:1px;background:#E6DFD3}
-.lang svg{display:none}
-.src{margin-top:14px}
-#src{font-size:30px;font-weight:700;line-height:1.3;letter-spacing:.02em}
-.src small{display:block;font-family:-apple-system,sans-serif;font-size:12px;color:#A39A8F;margin-top:6px;line-height:1.5}
-.src small:before{content:"字面　";color:#C9C0B4}
+body{background:transparent;font-family:"Google Sans",Roboto,-apple-system,"PingFang SC",sans-serif;color:#202124}
+.w{background:#fff;border-radius:18px;overflow:hidden}
+.lang{display:flex;align-items:center;gap:6px;padding:12px 12px;border-bottom:1px solid #E8EAED}
+.lang span{flex:1;text-align:center;font-size:14px;font-weight:500;color:#1A73E8;background:#E8F0FE;border-radius:999px;padding:8px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lang i{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.lang svg{width:20px;height:20px}
+.src{padding:16px 18px 12px}
+#src{font-size:24px;line-height:1.35;color:#202124}
+.src small{display:block;font-size:13px;color:#5F6368;margin-top:6px;line-height:1.5}
 .tone{display:flex;gap:6px;margin-top:10px}
-.tone b{font-family:-apple-system,sans-serif;font-size:11px;font-weight:500;color:#9B6B86;border:1px solid #E6C9D7;border-radius:4px;padding:1px 6px}
-.tone b:before{content:"[";color:#D7B6C6}.tone b:after{content:"]";color:#D7B6C6}
-.tone b{border:none;padding:0}
-.out{position:relative;margin-top:20px;padding:16px 0 4px;border-top:1px solid #E6DFD3}
-.out:before{content:"读出来的";position:absolute;top:-9px;left:0;background:#FBF8F2;padding-right:8px;font-family:-apple-system,sans-serif;font-size:10.5px;letter-spacing:.24em;color:#D0789E}
-.out p{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:21px;line-height:1.6;color:#B4416F;min-height:32px;padding-right:66px}
-.out p i{display:inline-block;width:2px;height:20px;background:#D0789E;vertical-align:-3px;margin-left:2px;animation:bl 1s steps(1) infinite}
+.tone b{font-size:12px;font-weight:500;color:#5F6368;border:1px solid #DADCE0;border-radius:8px;padding:3px 9px}
+.ico{display:flex;gap:18px;margin-top:12px}
+.ico svg{width:20px;height:20px}
+.out{position:relative;margin:0 10px;background:#F1F5FE;border-radius:16px;padding:16px 16px 12px}
+.out .h{font-size:12px;font-weight:500;color:#1A73E8;margin-bottom:6px}
+.out p{font-size:24px;line-height:1.35;color:#1A3E8C;min-height:32px}
+.out p i{display:inline-block;width:2px;height:24px;background:#1A73E8;vertical-align:-4px;margin-left:2px;animation:bl 1s steps(1) infinite}
 @keyframes bl{50%{opacity:0}}
-.ld{display:flex;gap:4px;padding:10px 0}
-.ld span{width:5px;height:5px;border-radius:50%;background:#D0789E;opacity:.3;animation:ld 1s infinite}
-.ld span:nth-child(2){animation-delay:.15s}.ld span:nth-child(3){animation-delay:.3s}
-@keyframes ld{50%{opacity:1;transform:translateY(-3px)}}
-.cf{position:absolute;right:0;top:12px;width:58px;height:58px;border-radius:50%;border:1.5px solid #D0789E;color:#D0789E;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-12deg) scale(1.6);opacity:0;transition:transform .35s cubic-bezier(.3,1.6,.5,1),opacity .2s}
-.cf.on{transform:rotate(-12deg) scale(1);opacity:.9}
-.cf:after{content:"";position:absolute;inset:3px;border-radius:50%;border:1px dashed rgba(208,120,158,.6)}
-.cf span{font-family:-apple-system,sans-serif;font-size:8.5px;letter-spacing:.15em}
-.cf b{font-family:-apple-system,sans-serif;font-size:16px;font-weight:800;line-height:1.1}
-.cf .bar{display:none}
-.sec{margin-top:18px}
-.sec>small{display:block;font-family:-apple-system,sans-serif;font-size:10.5px;letter-spacing:.24em;color:#B0A79C;margin-bottom:6px}
-.alt{display:flex;align-items:baseline;gap:8px;margin:6px 0;font-size:14.5px;line-height:1.55;color:#4A433C;opacity:0;transform:translateY(4px);transition:.35s}
-.alt.on{opacity:1;transform:none}
-.alt em{flex:none;font-style:normal;font-size:13px;color:#C49AB0}
-.alt span{flex:1}
+.ld{height:4px;border-radius:2px;background:linear-gradient(90deg,#D2E3FC 0,#8AB4F8 50%,#D2E3FC 100%) 0 0/200% 100%;animation:sh 1s linear infinite;margin:14px 0}
+@keyframes sh{to{background-position:-200% 0}}
+.cf{display:flex;align-items:center;gap:8px;margin-top:12px}
+.cf .ico2{display:flex;gap:16px;margin-right:auto}
+.cf .ico2 svg{width:20px;height:20px}
+.cf span{font-size:11px;color:#5F6368}
+.cf .bar{width:54px;height:4px;border-radius:2px;background:#D2E3FC;overflow:hidden}
+.cf .bar i{display:block;height:100%;width:0;background:#1A73E8;transition:width 1s}
+.cf b{font-size:12px;font-weight:500;color:#1A73E8;font-variant-numeric:tabular-nums;min-width:30px;text-align:right}
+.sec{margin:14px 10px 0;border:1px solid #E8EAED;border-radius:16px;padding:12px 14px}
+.sec>small{display:block;font-size:14px;font-weight:500;color:#202124;margin-bottom:6px}
+.alt{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #F1F3F4;font-size:14.5px;line-height:1.45;opacity:0;transition:.3s}
+.alt:first-of-type{border-top:none}
+.alt.on{opacity:1}
+.alt em{display:none}
+.alt span{flex:1;color:#202124}
 .alt b{display:none}
-.alt u{flex:none;text-decoration:none;font-family:-apple-system,sans-serif;font-size:10.5px;color:#B8AFA4;font-variant-numeric:tabular-nums}
-.note{font-size:13.5px;line-height:1.7;color:#7A7168;font-style:italic}
-.note:before{content:"例 ";font-style:normal;font-weight:700;color:#B9A8E8}
-.rep{display:flex;gap:10px;align-items:baseline;margin-top:18px;padding-top:14px;border-top:1px solid #E6DFD3}
-.rep svg{flex:none;width:14px;height:14px;transform:translateY(2px)}
-.rep div{font-size:15px;line-height:1.6;color:#2B2622}
-.rep div small{display:block;font-family:-apple-system,sans-serif;font-size:10.5px;letter-spacing:.2em;color:#B0A79C;margin-bottom:2px}
-.nav{display:flex;justify-content:space-between;margin-top:14px;font-family:-apple-system,sans-serif;font-size:12px;color:#B8AFA4}
-.nav span{cursor:pointer}.nav span.x{opacity:.35}
+.alt u{flex:none;display:flex;gap:2px;text-decoration:none;font-size:0}
+.alt u i{width:12px;height:6px;border-radius:1px;background:#DADCE0}
+.alt u i.f{background:#1A73E8}
+.note{font-size:14px;line-height:1.6;color:#5F6368}
+.note:before{content:"“";color:#1A73E8;font-weight:700;margin-right:2px}
+.note:after{content:"”";color:#1A73E8;font-weight:700;margin-left:2px}
+.rep{display:flex;gap:12px;align-items:flex-start;margin:14px 10px 0;border-radius:16px;background:#F8F9FA;padding:12px 14px}
+.rep svg{flex:none;width:20px;height:20px;margin-top:1px}
+.rep div{font-size:14.5px;line-height:1.55}
+.rep div small{display:block;font-size:12px;color:#5F6368;margin-bottom:2px}
+.nav{display:flex;justify-content:space-between;padding:12px 16px 14px;font-size:13px;font-weight:500;color:#1A73E8}
+.nav span{cursor:pointer}.nav span.x{color:#BDC1C6}
 </style>
 <div class="w">
-  <div class="lang"><span>她说的</span><i></i><span id="tl">{{名字}}读到的</span></div>
-  <div class="src"><div id="src">{{原话}}</div><small id="lit">{{直译}}</small><div class="tone" id="tone"></div></div>
-  <div class="out"><div class="ld" id="ld"><span></span><span></span><span></span></div><p id="out"></p>
-    <div class="cf" id="cf"><span>确定</span><b id="cfn"></b><div class="bar"><i id="cfb"></i></div></div></div>
-  <div class="sec" id="alts"><small>其他释义</small></div>
-  <div class="sec" id="ns"><small>用法</small><div class="note" id="note">{{批注}}</div></div>
-  <div class="rep" id="rep"><svg viewBox="0 0 24 24" fill="none" stroke="#B9A8E8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/></svg><div><small>{{TA}}决定这么回</small><span id="rp">{{他的回法}}</span></div></div>
-  <div class="nav"><span id="pv">‹ 上一句</span><span id="again">再译一遍</span><span id="nx">下一句 ›</span></div>
+  <div class="lang"><span>她的话</span><i><svg viewBox="0 0 24 24" fill="#5F6368"><path d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/></svg></i><span id="tl">{{名字}}的理解</span></div>
+  <div class="src"><div id="src">{{原话}}</div><small id="lit">{{直译}}</small><div class="tone" id="tone"></div><div class="ico"><svg viewBox="0 0 24 24" fill="#5F6368"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><svg viewBox="0 0 24 24" fill="#5F6368"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></div></div>
+  <div class="out"><div class="h" id="oh">{{名字}}的理解</div><div class="ld" id="ld"></div><p id="out"></p>
+    <div class="cf" id="cf"><div class="ico2"><svg viewBox="0 0 24 24" fill="#5F6368"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><svg viewBox="0 0 24 24" fill="#5F6368"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg><svg viewBox="0 0 24 24" fill="#5F6368"><path d="M12 17.3l6.2 3.7-1.6-7 5.4-4.7-7.2-.6L12 2 9.2 8.7 2 9.3l5.4 4.7-1.6 7z"/></svg></div><span>确定度</span><div class="bar"><i id="cfb"></i></div><b id="cfn"></b></div></div>
+  <div class="sec" id="alts"><small>其他翻译</small></div>
+  <div class="sec" id="ns"><small>例句</small><div class="note" id="note">{{批注}}</div></div>
+  <div class="rep" id="rep"><svg viewBox="0 0 24 24" fill="#1A73E8"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg><div><small>{{TA}}决定这么回</small><span id="rp">{{他的回法}}</span></div></div>
+  <div class="nav"><span id="pv">‹ 上一句</span><span id="again">重新翻译</span><span id="nx">下一句 ›</span></div>
 </div>
 <script>(function(){
 var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,cur=S.now,$=function(x){return document.getElementById(x)},T=[];
@@ -78,16 +80,16 @@ function set(id,v){var e=$(id);e.textContent=v||'';return !!v}
 function lit(d){var a=d['直译']||'';if(d['直译译'])a=a+'｜'+d['直译译'];return a}
 function alts(d){var r=String(d['其他释义']||'');if(d['其他释义译'])r+='\n'+d['其他释义译'];return r.split(/\n+/).map(function(x){x=x.replace(/^[\s\-·•\d.、]+/,'').trim();if(!x)return null;var m=x.match(/^(.*?)[：:]\s*(\d{1,3})\s*%?\s*$/);return m?{t:m[1],n:Math.min(100,+m[2])}:{t:x,n:0}}).filter(Boolean).slice(0,5)}
 function run(d){T.forEach(clearTimeout);T=[];var at=function(f,ms){T.push(setTimeout(f,ms))};
-  var tn=$('tl');tn.textContent=(d['名字']||S.now['名字']||'')+' 的理解';
+  var nmm=(d['名字']||S.now['名字']||'');$('tl').textContent=nmm+'的理解';$('oh').textContent=nmm+'的理解';
   set('src',d['原话']||'（这一轮没摘）');$('lit').style.display=set('lit',d['直译'])?'':'none';
   var tb=$('tone');tb.innerHTML='';String(d['语气']||'').split(/[\s、，,]+/).filter(Boolean).slice(0,3).forEach(function(w){var b=document.createElement('b');b.textContent=w;tb.appendChild(b)});
-  var out=$('out'),txt=String(d['他的翻译']||d['心声']||'');out.innerHTML='';$('ld').style.display='flex';$('cfb').style.width='0';$('cfn').textContent='';$('cf').classList.remove('on');
+  var out=$('out'),txt=String(d['他的翻译']||d['心声']||'');out.innerHTML='';$('ld').style.display='block';$('cfb').style.width='0';$('cfn').textContent='';
   var c=parseInt(String(d['置信度']||'').replace(/\D/g,''),10);$('cf').style.display=isNaN(c)?'none':'';
   at(function(){$('ld').style.display='none'},900);
   var k;for(k=1;k<=txt.length;k++)(function(k){at(function(){out.textContent=txt.slice(0,k);var c=document.createElement('i');out.appendChild(c)},900+k*45)})(k);
-  var tEnd=900+txt.length*45+200;at(function(){var x=out.querySelector('i');if(x)x.remove();if(!isNaN(c)){$('cf').classList.add('on');$('cfb').style.width=Math.min(100,c)+'%';var n=0;(function tick(){n=Math.min(c,n+Math.ceil(c/15)||1);$('cfn').textContent=n+'%';if(n<c)setTimeout(tick,40)})()}},tEnd);
+  var tEnd=900+txt.length*45+200;at(function(){var x=out.querySelector('i');if(x)x.remove();if(!isNaN(c)){$('cfb').style.width=Math.min(100,c)+'%';var n=0;(function tick(){n=Math.min(c,n+Math.ceil(c/15)||1);$('cfn').textContent=n+'%';if(n<c)setTimeout(tick,40)})()}},tEnd);
   var box=$('alts');[].slice.call(box.querySelectorAll('.alt')).forEach(function(e){e.remove()});var A=alts(d);box.style.display=A.length?'':'none';
-  A.forEach(function(a,j){var r=document.createElement('div');r.className='alt';r.innerHTML='<em></em><span></span><b><i></i></b><u></u>';r.children[0].textContent='①②③④⑤'.charAt(j);r.children[1].textContent=a.t;r.children[3].textContent=a.n?a.n+'%':'';box.appendChild(r);at(function(){r.classList.add('on');r.querySelector('b i').style.width=a.n+'%'},tEnd+300+j*180)});
+  A.forEach(function(a,j){var r=document.createElement('div');r.className='alt';r.innerHTML='<em></em><span></span><b><i></i></b><u></u>';r.children[1].textContent=a.t;var u=r.children[3],lv=a.n>=50?3:a.n>=20?2:a.n>0?1:0;for(var q=0;q<3;q++){var e=document.createElement('i');if(q<lv)e.className='f';u.appendChild(e)}box.appendChild(r);at(function(){r.classList.add('on');r.querySelector('b i').style.width=a.n+'%'},tEnd+300+j*180)});
   $('ns').style.display=set('note',d['批注'])?'':'none';$('rep').style.display=set('rp',d['他的回法'])?'':'none'}
 function show(d){d=d||{};cur=d;run(d);$('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
 $('again').onclick=function(){run(cur)};
