@@ -1,0 +1,78 @@
+<!--栏
+她的消息 ｜ 她这一轮发来的最后一句，原样摘出来，会显示成锁屏最上面那条消息
+通知 ｜ 他锁屏上这会儿堆着的其他通知，正好六条，每条单独一行，条与条之间只用换行分开，写成「应用名：标题：内容」。六条来自他手机上六个不同的应用，应用名照真实手机上会有的写，各自用自己那个应用一本正经的口气，对这一轮的事起了反应；内容一句，短
+专注模式 ｜ 他锁屏上开着的专注模式名字，他自己起的，短，跟这一轮的事有关
+心里话 ｜ 他看着这一屏通知时心里的一句，第一人称，短，照他的人设
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#E9ECF3 !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(50,60,90,.2) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:none !important}
+html body [data-wk="statehead"] *{color:#1C1C1E !important}
+html body [data-wk="statehead"] button{border-color:rgba(28,28,30,.14) !important;background:transparent !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;font-family:-apple-system,"SF Pro Display","PingFang SC",sans-serif;color:#1C1C1E}
+.ls{position:relative;border-radius:22px;overflow:hidden;min-height:560px;padding:16px 10px 14px;background:linear-gradient(170deg,#CFD8F2,#EBD9EC 55%,#F6E6DA)}
+.wp{position:absolute;inset:-15%;background-size:cover;background-position:center;filter:blur(30px) saturate(1.3) brightness(1.1);opacity:.6}
+.ls>*:not(.wp){position:relative}
+.fo{display:flex;justify-content:center}
+.fo span{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:rgba(28,28,30,.7);background:rgba(255,255,255,.45);backdrop-filter:blur(10px);border-radius:999px;padding:4px 11px}
+.fo svg{width:12px;height:12px}
+.dt{margin-top:10px;text-align:center;font-size:15px;font-weight:600;color:rgba(28,28,30,.7)}
+.tm{text-align:center;font-size:76px;font-weight:700;line-height:1;letter-spacing:-.02em;color:rgba(28,28,30,.82);margin-top:2px;font-variant-numeric:tabular-nums}
+.ns{margin-top:22px;display:flex;flex-direction:column;gap:8px}
+.n{display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.62);backdrop-filter:blur(18px) saturate(1.4);border-radius:18px;padding:11px 13px;box-shadow:0 2px 10px rgba(50,60,90,.08);opacity:0;transform:translateY(-14px) scale(.97);transition:opacity .35s,transform .45s cubic-bezier(.2,1.2,.4,1),margin .4s}
+.n.on{opacity:1;transform:none}
+.ic{flex:none;width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:700}
+.ic svg{width:20px;height:20px}
+.bd{flex:1;min-width:0}
+.hd{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:rgba(28,28,30,.55)}
+.hd b{font-weight:600;color:rgba(28,28,30,.75);text-transform:uppercase}
+.tt{font-size:14.5px;font-weight:600;margin-top:1px;line-height:1.35}
+.tx{font-size:14px;line-height:1.4;color:rgba(28,28,30,.85)}
+.stack .n.hid{display:none}
+.more{align-self:center;margin-top:2px;font-size:12px;font-weight:600;color:rgba(28,28,30,.55);background:rgba(255,255,255,.4);border-radius:999px;padding:4px 12px;cursor:pointer}
+.pile{position:relative;height:10px;margin:-6px 14px 0}
+.pile i{position:absolute;left:0;right:0;height:14px;border-radius:0 0 16px 16px;background:rgba(255,255,255,.45)}
+.pile i:nth-child(2){left:10px;right:10px;top:6px;background:rgba(255,255,255,.3)}
+.say{margin-top:14px;text-align:center;font-size:13px;line-height:1.6;color:rgba(28,28,30,.7);opacity:0;transition:.5s}
+.say.on{opacity:1}
+.bt{display:flex;justify-content:space-between;margin:18px 30px 0}
+.bt i{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.4);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center}
+.bt svg{width:20px;height:20px}
+.nav{display:flex;justify-content:space-between;margin-top:12px;padding:0 6px;font-size:12px;color:rgba(28,28,30,.55)}
+.nav span{cursor:pointer}.nav span.x{opacity:.35}
+</style>
+<div class="ls"><div class="wp" id="wp"></div>
+  <div class="fo" id="fo"><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><em id="fm" style="font-style:normal"></em></span></div>
+  <div class="dt" id="dt"></div><div class="tm" id="tm"></div>
+  <div class="ns stack" id="ns"></div>
+  <div class="say" id="say"></div>
+  <div class="bt"><i><svg viewBox="0 0 24 24" fill="#1C1C1E"><path d="M9 2h6v3l-1 2v13a2 2 0 0 1-4 0V7L9 5z"/></svg></i><i><svg viewBox="0 0 24 24" fill="#1C1C1E"><path d="M9 4l-2 3H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-3l-2-3zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/></svg></i></div>
+  <div class="nav"><span id="pv">‹ 上一屏</span><span id="again">再亮一次</span><span id="nx">下一屏 ›</span></div>
+</div>
+<script>(function(){
+var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,cur=S.now,$=function(x){return document.getElementById(x)},T=[];
+var av=(S.now||{})['头像'];if(av)$('wp').style.backgroundImage='url("'+av+'")';
+var P={msg:'M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.6 3.4 6L4.6 21l4.2-2.2c1 .3 2.1.4 3.2.4 5.5 0 10-3.6 10-8S17.5 3 12 3z',heart:'M12 21s-7-4.4-9.3-9A5 5 0 0 1 12 6a5 5 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z',cal:'M7 2v2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zM5 9h14v10H5z',note:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 5v2h10V8zm0 4v2h10v-2zm0 4v2h6v-2z',sun:'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3z',music:'M9 3v10.6A4 4 0 1 0 11 17V7h6V3z',clock:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5h-2v6l5 3 1-1.7-4-2.3z',bag:'M7 7V6a5 5 0 0 1 10 0v1h3l-1 14H5L4 7zm2 0h6V6a3 3 0 0 0-6 0z',map:'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z'};
+var RULE=[[/信息|短信|微信|QQ|消息/,'msg','#34C759'],[/健康|运动|心率|睡眠|手表/,'heart','#FF2D55'],[/日历|日程|提醒事项|提醒/,'cal','#FF3B30'],[/备忘|笔记/,'note','#FFCC00'],[/天气/,'sun','#3A8EF6'],[/音乐|网易云|播客|Spotify/i,'music','#FA2D48'],[/时钟|闹钟|屏幕使用/,'clock','#1C1C1E'],[/淘宝|外卖|美团|京东|购物/,'bag','#FF7A00'],[/地图|导航/,'map','#30B0C7']],COL=['#5E5CE6','#FF9F0A','#64D2FF','#BF5AF2','#30D158','#FF6482'];
+function icon(app){for(var k=0;k<RULE.length;k++)if(RULE[k][0].test(app))return {c:RULE[k][2],s:'<svg viewBox="0 0 24 24" fill="#fff" fill-rule="evenodd"><path d="'+P[RULE[k][1]]+'"/></svg>'};var h=0;for(var j=0;j<app.length;j++)h=(h*31+app.charCodeAt(j))>>>0;return {c:COL[h%COL.length],s:app.charAt(0)}}
+function L(v,v2){var r=String(v||'');if(v2)r+='\n'+v2;return r.split(/\n+/).map(function(x){return x.replace(/^[\s\-·•]*(\d+[.、)\s]+)?/,'').trim()}).filter(Boolean)}
+function card(app,title,text,ago){var o=icon(app),e=document.createElement('div');e.className='n';e.innerHTML='<div class="ic"></div><div class="bd"><div class="hd"><b></b><span></span></div><div class="tt"></div><div class="tx"></div></div>';var ic=e.querySelector('.ic');ic.style.background=o.c;ic.innerHTML=o.s;e.querySelector('.hd b').textContent=app;e.querySelector('.hd span').textContent=ago;var tt=e.querySelector('.tt');tt.textContent=title;if(!title)tt.style.display='none';e.querySelector('.tx').textContent=text;return e}
+function run(d){T.forEach(clearTimeout);T=[];var at=function(f,ms){T.push(setTimeout(f,ms))};
+  var now=new Date(),p=function(n){return (n<10?'0':'')+n};$('tm').textContent=p(now.getHours())+':'+p(now.getMinutes());$('dt').textContent=(now.getMonth()+1)+'月'+now.getDate()+'日 星期'+'日一二三四五六'.charAt(now.getDay());
+  $('fm').textContent=d['专注模式']||'';$('fo').style.display=d['专注模式']?'':'none';
+  var ns=$('ns');ns.innerHTML='';ns.classList.add('stack');$('say').classList.remove('on');
+  var items=[];if(d['她的消息'])items.push(['信息','她',d['她的消息'],'现在']);
+  L(d['通知'],d['通知译']).slice(0,8).forEach(function(x,k){var a=x.split(/[：:]/);var app=(a[0]||'').trim(),tt=a.length>2?a[1].trim():'',tx=(a.length>2?a.slice(2):a.slice(1)).join('：').trim();if(!tx){tx=app;app='通知'}items.push([app,tt,tx,(k+1)*3+' 分钟前'])});
+  var els=items.map(function(it,k){var e=card(it[0],it[1],it[2],it[3]);if(k>=3)e.classList.add('hid');ns.appendChild(e);at(function(){e.classList.add('on')},200+k*260);return e});
+  var hidden=items.length-3;if(hidden>0){var pl=document.createElement('div');pl.className='pile';pl.innerHTML='<i></i><i></i>';var mo=document.createElement('div');mo.className='more';mo.textContent='还有 '+hidden+' 条通知';ns.appendChild(pl);ns.appendChild(mo);
+    var open=function(){ns.classList.remove('stack');pl.remove();mo.remove();els.forEach(function(e,k){if(k>=3){e.classList.remove('hid');e.classList.remove('on');setTimeout(function(){e.classList.add('on')},(k-3)*120+30)}})};mo.onclick=open;at(open,200+3*260+1600)}
+  $('say').textContent=d['心里话']||d['心声']||'';if($('say').textContent)at(function(){$('say').classList.add('on')},200+items.length*260+2200)}
+function show(d){d=d||{};cur=d;run(d);$('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('again').onclick=function(){run(cur)};
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
+$('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};
+show(S.now);
+})();</script>
