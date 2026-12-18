@@ -36,6 +36,7 @@
     const [strokes, setStrokes] = useState([]), [ink, setInk] = useState("k"), [guess, setGuess] = useState(""), [say, setSay] = useState("");
     const [busy, setBusy] = useState(false), [pick, setPick] = useState(""), [err, setErr] = useState("");
     const running = useRef("");
+    const ccBudget = useRef({ n: 0 });   // 言秋那一座翻本子时的桌边话票，一局有上限
     const players = state.players;
     const me = players.findIndex(function (p) { return p.isUser; });
     const nameOf = function (k) { return C.nameOf(state, k); };
@@ -69,19 +70,21 @@
           const q = C.seatPrompt(snap, i, { who: X.identity(p) + chatOf(p), fmt: D.STROKE_FMT, describe: describe, image: image });
           const msg = { role: "user", content: kind === "draw" ? "画。" : "猜。" };
           if (image) msg.imageDataUrls = [D.rawPng(prev.strokes || [])];
+          // 言秋那一座只开本人票（2026-12-17）：没接到就抛 ccMiss，这一页空着并在桌上写明，不叫模型代画代猜
+          if (p.engineer) return S.seatCall({ key: p.key, name: p.name, engineer: true }, api, S.voiceRules() + "\n" + q.sys, [{ role: "user", content: msg.content }], null, "chuanhua");
           return S.call(api, S.voiceRules() + "\n" + q.sys, [msg], { tag: "传画本·" + (kind === "draw" ? "画" : "猜") });
         };
         if (!api) return Promise.resolve({ i: i, page: { miss: true } });
         // 她画的那页先给图（跟你画我猜一样）；模型不识图就退回念笔画
-        return (herDrawing ? ask(true).catch(function () { return ask(false); }) : ask(false))
+        return (herDrawing && !p.engineer ? ask(true).catch(function () { return ask(false); }) : ask(false))
           .then(function (raw) { const pg = C.parsePage(kind, X.json(raw), function (s) { return !!D.path(s); }); return { i: i, page: pg || { miss: true } }; })
-          .catch(function () { return { i: i, page: { miss: true } }; })
+          .catch(function (e) { return { i: i, page: { miss: true }, cc: !!(e && e.ccMiss) }; })
           .then(function (r) {
             setState(function (prev2) { if (prev2.id !== snap.id || prev2.round !== round) return prev2; const n = C.clone(prev2); C.submit(n, r.i, r.page); return n; });
             return r;
           });
       })).then(function (rs) {
-        const miss = rs.filter(function (r) { return r.page.miss; }).map(function (r) { return players[r.i].name; });
+        const miss = rs.filter(function (r) { return r.page.miss; }).map(function (r) { return players[r.i].name + (r.cc ? "（本人没接到这一手）" : ""); });
         if (miss.length) setState(function (prev2) { const n = C.clone(prev2); n.log.push({ kind: "sys", text: miss.join("、") + " 这一页没" + (C.kindAt(round) === "draw" ? "画出来，空着往下传" : "写出来，记成「看不出来」") + "。" }); return n; });
       }).finally(function () { if (running.current === tag) running.current = ""; });
     }, [state.status, state.round, state.id]);
@@ -97,13 +100,14 @@
       const b = state.books.findIndex(function (bk, i) { return C.bookShown(state, i) && state.reacted.indexOf(i) < 0; });
       if (b < 0 || running.current === "react" + b) return;
       running.current = "react" + b;
-      const talkers = players.filter(function (p) { return !p.isUser; }).map(function (p) { const l = live(p); return { name: l.name, persona: String(l.persona || ""), ties: l.ties, recent: l.recent, isNpc: l.isNpc, key: l.key }; });
+      const talkers = players.filter(function (p) { return !p.isUser; }).map(function (p) { const l = live(p); return { name: l.name, persona: String(l.persona || ""), ties: l.ties, recent: l.recent, isNpc: l.isNpc, key: l.key, engineer: !!l.engineer, ccBudget: ccBudget.current }; });
       // 只带这一本翻开以后说的（她 2026-12-05「第二本的吐槽还是接的第一本的」）：上一本的话题说完就收，不再塞进来
       const said = state.log.slice(state.bookFrom || 0).filter(function (x) { return x.kind === "chat"; }).slice(-8).map(function (x) { return { name: nameOf(x.player), text: String(x.text || "").replace(/^[^：]*：/, "") }; });
       const owner = nameOf(state.players[state.books[b].owner].key);
       setState(function (prev) { const n = C.clone(prev); n.reacted.push(b); return n; });
       setBusy(true);
-      S.seatTalk(api, talkers, C.bookView(state, b, { uName: uName, describe: describe }), "现在说的是 " + owner + " 的本子：这一本刚从头翻到尾，大家头一回看到它是怎么一页页传歪的（或者居然没歪）。" + (b > 0 ? "前面那几本已经说过了，这会儿只说这一本。" : "") + "对着这一本说两句：自己画的、猜的那页可以辩解，也可以笑别人。", said)
+      S.seatTalk(api, talkers, C.bookView(state, b, { uName: uName, describe: describe }), "现在说的是 " + owner + " 的本子：这一本刚从头翻到尾，大家头一回看到它是怎么一页页传歪的（或者居然没歪）。" + (b > 0 ? "前面那几本已经说过了，这会儿只说这一本。" : "") + "对着这一本说两句：自己画的、猜的那页可以辩解，也可以笑别人。", said,
+        function (late) { setState(function (prev) { const n = C.clone(prev); late.forEach(function (r) { const p = talkers.find(function (x) { return x.name === r.name; }); if (p) n.log.push({ kind: "chat", player: p.key, text: p.name + "：“" + r.text + "”" }); }); return n; }); })
         .then(function (rows) {
           setState(function (prev) { const n = C.clone(prev); rows.forEach(function (r) { const p = talkers.find(function (x) { return x.name === r.name; }); if (p) n.log.push({ kind: "chat", player: p.key, text: p.name + "：“" + r.text + "”" }); }); n.bookFrom = n.log.length; return n; });
         }).catch(function () {}).finally(function () { running.current = ""; setBusy(false); });
@@ -140,8 +144,16 @@
       };
       if (!api || !voters.length) { done({}); return; }
       setBusy(true); setErr("");
-      S.call(api, C.votePrompt(base, voters, { uName: uName, describe: describe, rules: S.voiceRules() }), [{ role: "user", content: "投票。" }], { tag: "传画本·投票" })
-        .then(function (raw) { done(X.json(raw)); })
+      const ccV = voters.filter(function (p) { return p.engineer; }), mdV = voters.filter(function (p) { return !p.engineer; });
+      const vp = function (vs) { return C.votePrompt(base, vs, { uName: uName, describe: describe, rules: S.voiceRules() }); };
+      const ccPart = Promise.all(ccV.map(function (p) {
+        return S.seatCall({ key: p.key, name: p.name, engineer: true }, api, vp([p]), [{ role: "user", content: "投票。" }], null, "chuanhua-vote")
+          .then(function (raw) { return (X.json(raw).votes || []); })
+          .catch(function () { base.log.push({ kind: "sys", text: p.name + " 本人没接到投票这一手，手机替 TA 随手投了。" }); return []; });
+      }));
+      const mdPart = mdV.length ? S.call(api, vp(mdV), [{ role: "user", content: "投票。" }], { tag: "传画本·投票" }).then(function (raw) { return X.json(raw).votes || []; }) : Promise.resolve([]);
+      Promise.all([ccPart, mdPart])
+        .then(function (rs) { done({ votes: [].concat.apply([], rs[0]).concat(rs[1]) }); })
         .catch(function (e) { setErr("他们没投成（" + ((e && e.message) || "没接上") + "），手机替他们随手投了"); done({}); });
     };
     const again = function () { seats0.current = X.players(props, 6); setPick(""); setErr(""); setState({ v: 1, status: "words", players: seats0.current, log: [] }); };

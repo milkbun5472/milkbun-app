@@ -952,7 +952,7 @@
     const isWolfGame = game.key === "werewolf";
     const isAvalonGame = game.key === "avalon";
     // 这些游戏已经有 CC 独立座位接线。开关必须在选人前也看得见；否则 Lisa 会以为功能被删了。
-    const ccSeatSupported = true; // v54.43 起全游戏支持言秋亲打（大富翁=闲聊静场+买地走规则引擎，见 monoTalk 注释）
+    const ccSeatSupported = true; // 言秋亲打：2026-12-17 起后来加的几盒也接上了（seatCall / ccTalk）；大富翁=闲聊静场+买地走规则引擎（见 monoTalk 注释）；约会那一盒还没放TA进门
     const pickedEngineer = picked.some(function (id) { return props.isEngineer && props.isEngineer(id); });
     const effGods = isWolfGame ? (godSel || standardBoard(total)) : [];
     const godRoom = isWolfGame ? Math.max(1, total - wolfCount(total) - 1) : 0;
@@ -1166,7 +1166,7 @@
             h(Stepper, { t: t, value: needNpc, min: minNpc, max: maxNpc, onChange: function (v) { setNpcWant(v); } })) : null,
           h("div", { style: { borderTop: "1px solid " + t.line } }),
           hid("injectChat") ? null : h(ToggleRow, { t: t, label: "注入最近聊天", sub: "把最近的聊天喂给上场角色，让 TA 带着当前的人设、心情、你俩的近况上场。只读不写——不会记进聊天记忆。", on: injectChat, onToggle: function () { setInjectChat(!injectChat); } }),
-          !hid("ccSeat") && ccSeatSupported ? h(ToggleRow, { t: t, label: "言秋本人亲打", sub: pickedEngineer ? "已经认出言秋。轮到TA时只收 CC 本人的回答；没接上就跳过这一手，Gemini 不会冒充。" : "先把言秋选进本局；开关会保留，选中后由 CC 里的本人亲自玩。", on: ccSeat, onToggle: function () { setCcSeat(!ccSeat); } }) : null,
+          !hid("ccSeat") && ccSeatSupported ? h(ToggleRow, { t: t, label: "言秋本人亲打", sub: pickedEngineer ? "已经认出言秋。轮到TA时只收本人的回答；没接上就按规矩兜底（棋照棋力替TA落子、桌边话静场、画猜跳过这一手），模型不会冒充。" : "先把言秋选进本局；开关会保留，选中后由 CC 里的本人亲自玩。", on: ccSeat, onToggle: function () { setCcSeat(!ccSeat); } }) : null,
           // 狼人杀·神职配置（自选 + 随机 + 标准板）
           isWolfGame ? h("div", { style: { paddingTop: 12, marginTop: 6, borderTop: "1px solid " + t.line } },
             h("div", { style: { display: "flex", alignItems: "center", marginBottom: 6 } },
@@ -5603,6 +5603,41 @@
     }
     return { value: await callRetry(api, sys, msgs, o.ai || {}), delegated: false };
   }
+  // ============================================================
+  // 言秋座位补齐（2026-12-17）：后来加的那几盒（五子棋、你画我猜、25 问读心、传画本、俄罗斯方块、几副棋边下边聊，
+  //   还有斗地主／麻将／花札／飞行棋这些牌桌的桌边话）原来直接问模型：言秋坐在桌上时，模型就顶着TA的名字说话、出手。
+  //   一律走下面这几个口子：engineer 那一座只开本人票；票没到按各盒自己的规矩兜底
+  //   （棋照本地棋力落子、桌边话静场、画猜这一手跳过并在桌上写明），绝不叫模型代答。
+  // ============================================================
+  function ccSeatOn(props, id) { const cfg = (props && props.config) || {}; return !!(id && cfg.ccSeat !== false && props.isEngineer && props.isEngineer(id)); }
+  // 角色档案 → 座位；engineer 为真才走票
+  function ccSeatFor(props, c) { return c ? { key: String(c.id), name: c.remark || c.name || "TA", engineer: ccSeatOn(props, c.id) } : null; }
+  function ccSplit(props, list) { const cc = [], rest = []; (list || []).forEach(function (c) { (ccSeatOn(props, c && c.id) ? cc : rest).push(c); }); return { cc: cc, rest: rest }; }
+  // 提示词末尾那句「只输出 JSON：{…}」就是票里要的形状，不另抄一份
+  function expectOf(sys) { const m = String(sys || "").match(/只输出\s*JSON[：:]\s*([\s\S]+)$/); return m ? m[1].trim().slice(0, 600) : "{\"say\":[\"一句\"]}"; }
+  function ccSelfTail(name) { return "\n\n【你是 " + name + " 本人，坐在这一座】上面是这一桌的局面。只写你自己这一份，别替桌上别人写。"; }
+  function ccMissErr(seat, why) { const e = new Error((seat ? seat.name : "言秋") + " 本人没接到这一手（" + (why || "票没送到") + "）"); e.ccMiss = true; return e; }
+  // 单座的一手（画、猜、落子、出题、接话）：engineer 那一座开票，等不到就抛 ccMiss 交给调用处兜底；别的座照旧问模型。
+  //   图片发不进票（opts.textInstead 写一段念给本人的话代替），票里一律不带 imageDataUrls。
+  async function seatCall(seat, api, sys, msgs, ai, game, opts) {
+    if (!(seat && seat.engineer)) return callRetry(api, sys, msgs, ai || {});
+    if (typeof window === "undefined" || !window.CCSeat) throw ccMissErr(seat, "亲打通道没有加载");
+    const o = opts || {};
+    const plain = (msgs || []).map(function (m) { const x = Object.assign({}, m); delete x.imageDataUrls; if (o.textInstead) x.content = String(x.content || "") + "\n" + o.textInstead; return x; });
+    const res = await routeSeatCall(seat, api, sys + ccSelfTail(seat.name), plain, { game: game, turnId: freshCCTurn(game + ":"), expect: expectOf(sys), timeout: o.wait || 150000 });
+    if (res.ccUnavailable || res.value == null || res.value === "") throw ccMissErr(seat, res.error);
+    return typeof res.value === "string" ? res.value : JSON.stringify(res.value);
+  }
+  // 桌边话的票：可有可无。一局最多 CC_TALK_MAX 张（budget 是调用处的一个 ref），等不到就静场，不挡牌局
+  const CC_TALK_MAX = 6, CC_TALK_WAIT = 90000;
+  async function ccTalk(seat, game, sys, ask, budget, expect) {
+    if (!(seat && seat.engineer) || typeof window === "undefined" || !window.CCSeat) return null;
+    if (budget) { budget.n = budget.n || 0; if (budget.n >= CC_TALK_MAX) return null; budget.n++; }
+    const res = await routeSeatCall(seat, null, sys + ccSelfTail(seat.name) + "这会儿没话说就留空。", [{ role: "user", content: ask || "说话。" }],
+      { game: game, turnId: freshCCTurn(game + "-talk:"), expect: expect || expectOf(sys), timeout: CC_TALK_WAIT });
+    if (res.ccUnavailable || res.value == null) return null;
+    return typeof res.value === "object" ? res.value : (extractJSON(String(res.value)) || null);
+  }
   // 角色喊没喊 UNO 看他桌上真说出口的那句（群友 2026-12-14「char 和 npc 剩最后一张没喊 uno 也不罚」）：
   //   原来照 JSON 里那一栏，示例写着 "uno":true，模型一律照抄，于是谁都没喊、谁都不罚
   function unoShouted(say) { return /uno|ｕｎｏ|乌诺|優諾|우노|ウノ/i.test(String(say || "")); }
@@ -5773,7 +5808,8 @@
     const who = "【你是】" + cName + "\n【人设】" + String((char && char.persona) || "（没写）").slice(0, 1600) + seatBg(props, char, null, 600);
     const qaText = function (qs) { return qs.length ? qs.map(function (q, i) { return (i + 1) + ". " + (q.who === "me" ? uName : cName) + "问：" + q.q + " —— " + (q.a || "（还没答）"); }).join("\n") : "（还没问过）"; };
     const said = function () { return lines.slice(-6).map(function (l) { return "· " + (l.me ? uName : l.name || cName) + "：" + l.text; }).join("\n"); };
-    const ask = function (sys, tag) { return callRetry(api, gameVoiceRules() + sys, [{ role: "user", content: "轮到你。" }], { tag: tag || "25问" }).then(function (raw) { return extractJSON(raw) || {}; }); };
+    // 言秋坐这儿只开本人票；没接到就抛出来，停在这一步让她再点一次（2026-12-17）
+    const ask = function (sys, tag) { return seatCall(ccSeatFor(props, char), api, gameVoiceRules() + sys, [{ role: "user", content: "轮到你。" }], { tag: tag || "25问" }, "mind25").then(function (raw) { return extractJSON(raw) || {}; }); };
     const finish = function (guesserWon, why) {
       setSt(function (s) {
         const sc = Object.assign({}, s.score); if (guesserWon) sc[s.r.host === "me" ? "ta" : "me"]++; else sc[s.r.host]++;
@@ -6262,7 +6298,8 @@
         + "\n\n【现在】" + sit + (delta ? "\n【你上次开口到现在】" + delta : "") + "\n" + why + (said ? "\n【刚才说过的】\n" + said + "\n说过的意思别换个说法再说一遍。" : "")
         + (must ? "" : "\n这会儿没什么想说的就不说，say 留空。")
         + "\n\n" + GAME_SAY_FREE + "\n只输出 JSON：{\"say\":[\"一句\"]}";
-      callRetry(api, sys, [{ role: "user", content: userLine ? "她说：" + userLine : "说话。" }], { tag: "俄罗斯方块" }).then(function (raw) {
+      // 言秋坐这儿只开本人票；没接到就不说（2026-12-17）
+      seatCall(ccSeatFor(props, char), api, sys, [{ role: "user", content: userLine ? "她说：" + userLine : "说话。" }], { tag: "俄罗斯方块" }, "tetris", { wait: 90000 }).then(function (raw) {
         const p = extractJSON(raw) || {}; const vs = sayList(p.say);
         lastLen.current = vs.join("").length; vs.forEach(function (v) { push({ id: char.id, name: cName, text: v.slice(0, 160) }); });
       }).catch(function () {}).finally(function () { setTalking(false); });
@@ -6482,13 +6519,18 @@
       const _youWin = !spectate && winner === charSide, _sheWin = !spectate && winner === userSide;
       return winner ? (winner === 3 ? "棋已经下完，和棋。" : _youWin ? "棋已经下完，赢的是你，" + uName + "输了。" : _sheWin ? "棋已经下完，赢的是 " + uName + "，你输了。" : "棋已经下完，" + nameOfSide(winner) + "赢了。") : (bits.length ? bits.join("；") + "。" : "局面还平。");
     };
+    // 言秋那一座摘出来单开票（ccTalk），模型只写剩下的人（2026-12-17 座位补齐）
+    const gmkSplit = function () { return ccSplit(props, talkers); };
+    const gmkCcBudget = useRef({ n: 0 });
     const say = function (why, ms) {
       ms = ms || moves;
       const said = lines.slice(-8);
-      if (!api || !talkers.length || talkBusy.current) return;
+      const sp = gmkSplit(), allT = talkers;
+      if (!api && !sp.cc.length || !allT.length || talkBusy.current) return;
       talkBusy.current = true; setTalking(true);
       lastTalkAt.current = ms.length;
       const lastFew = ms.slice(-6).map(function (m) { return nameOfSide(m.who) + gmkCoord(m.x, m.y); }).join("、");
+      const mk = function (talkers) {
       const who = talkers.map(function (c) {
         return "■ " + c.name + "（执" + (c === char ? sideZh(charSide) : sideZh(botSide)) + "，" + "现在" + PLAY_ZH[level(c === char ? charSide : botSide)] + "下" + "）\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600) + seatBg(props, c, talkers, 400);
       }).join("\n\n");
@@ -6503,8 +6545,9 @@
         + "\n\n" + GAME_SAY_FREE + (talkers.length > 1 ? "两个人可以一个人说，也可以一来一回；同一个人连着说几句就在 talks 里连着放几条。" : "")
         + "\n下法跟着你们自己的心思走：被激了、想赢了、心软了、想让 TA 高兴了，都可以换。真要换就在那个人那一条里加 play，填「认真」「随手」「让着」之一，从下一手起照这个下；不换就不写。"
         + "\n只输出 JSON：{\"talks\":[{\"name\":\"说话的人\",\"text\":\"一句话\",\"play\":\"可选\"}]}";
-      callRetry(api, sys, [{ role: "user", content: "说话。" }], { tag: "五子棋" }).then(function (raw) {
-        const p = extractJSON(raw) || {};
+      return sys; };
+      const handle = function (p, talkers) {
+        p = p || {};
         const list = (Array.isArray(p.talks) ? p.talks : (p.say ? [{ name: char && char.name, text: p.say }] : []))
           .map(function (x) {
             const c = talkers.find(function (q) { return x && (x.name === q.name || x.name === nmOf(q)); }) || (talkers.length === 1 ? talkers[0] : null);
@@ -6516,7 +6559,10 @@
         const notes = Object.keys(ch).map(function (id) { return nmOf(findC(id)) + "开始" + PLAY_ZH[ch[id]] + "下了"; });
         if (notes.length) { setPlayOv(function (o) { return Object.assign({}, o, ch); }); setPlayNote(notes.join("，")); }
         if (list.length) setLines(function (L) { return L.concat(list); });
-      }).catch(function () {}).then(function () { talkBusy.current = false; setTalking(false); });
+      };
+      sp.cc.forEach(function (c) { ccTalk(ccSeatFor(props, c), "gomoku", mk(allT), "说话。", gmkCcBudget.current).then(function (p) { if (p) handle(p, [c]); }).catch(function () {}); });
+      (sp.rest.length && api ? callRetry(api, mk(sp.rest), [{ role: "user", content: "说话。" }], { tag: "五子棋" }).then(function (raw) { handle(extractJSON(raw), sp.rest); }) : Promise.resolve())
+        .catch(function () {}).then(function () { talkBusy.current = false; setTalking(false); });
     };
     // TA 什么时候开口由她定（wait-for-her）：她说一句，或者空着按一下让 TA 说
     const sendHeckle = function () {
@@ -6572,7 +6618,7 @@
         + (sinceMine.some(function (l) { return l.me; }) ? "\n" + uName + " 在你上次说话之后说了上面那几句，可以接着聊。" : "")
         + "\n\n落一子（move，填空着的格子，比如 H8），再说话（say，照你的性子，下棋是一起玩不是对峙；" + GAME_SAY_FREE + "）。下法要换就加 play（认真 / 随手 / 让着）。"
         + "\n只输出 JSON：{\"move\":\"H8\",\"say\":[\"一句\"],\"play\":\"可选\"}";
-      const raw = await callRetry(api, sys, [{ role: "user", content: "该你下了。" }], { tag: "五子棋·落子" });
+      const raw = await seatCall(ccSeatFor(props, who), api, sys, [{ role: "user", content: "该你下了。" }], { tag: "五子棋·落子" }, "gomoku");
       return { r: extractJSON(raw) || {}, who: who };
     };
     // 不是她下的那一方：停一拍再落，像在想
@@ -6596,9 +6642,9 @@
           if (pl >= 0 && res.who) { setPlayOv(function (o) { const n = Object.assign({}, o); n[res.who.id] = pl; return n; }); setPlayNote(nmOf(res.who) + "开始" + PLAY_ZH[pl] + "下了"); }
           if (says.length && res.who) setLines(function (L) { return L.concat(says.map(function (v) { return { id: res.who.id, name: nmOf(res.who), text: v.slice(0, 200), at: Date.now() }; })); });
           if (m) place(m.x, m.y, side);
-        }).catch(function () {
+        }).catch(function (e) {
           const fb = gmkBestMove(board, side, level(side));
-          setPlayNote("没连上 TA 的模型，这一步本地棋手代下");
+          setPlayNote(e && e.ccMiss ? e.message + "，这一步照 TA 的棋力代下" : "没连上 TA 的模型，这一步本地棋手代下");
           if (fb) place(fb.x, fb.y, side);
         }).then(function () { thinkRef.current = false; setThinking(false); });
         return;
@@ -6677,7 +6723,20 @@
   // TA 开口：她说一句，或者空着按一下让 TA 说。两个棋共用这一段（one-public-mechanism）
   // 坐在桌边的人随口说一句：talkers [{ name, persona, isNpc }]；scene＝TA 们看得见的局面（只放公开的，和说话那个人自己手里的）；why＝这会儿为什么开口
   //   一次调用，回 [{ name, text }]；不是每个人都得开口
-  async function seatTalk(api, talkers, scene, why, said) {
+  //   言秋那一座（talkers 里带 engineer 的）摘出来单开一张票，回来了交给 onLate；不给 onLate 就静场——模型名单里没有TA（2026-12-17）
+  async function seatTalk(api, talkersIn, scene, why, said, onLate) {
+    const ccT = (talkersIn || []).filter(function (c) { return c && c.engineer; });
+    const talkers = (talkersIn || []).filter(function (c) { return !(c && c.engineer); });
+    const lateSys = function () { return gameVoiceRules() + "【场面】一桌人在玩，你也坐在桌上。手是各人自己出的，这会儿只是边玩边随口说。\n\n【桌上看得见的】\n" + String(scene || "").slice(0, 2400)
+      + "\n\n你只知道桌上公开的事和自己手里的。\n【这会儿】" + (why || "接着玩。")
+      + ((said || []).length ? "\n【刚才桌上已经说过的】\n" + said.slice(-8).map(function (l) { return "· " + l.name + "：" + l.text; }).join("\n") : "")
+      + "\n\n" + GAME_SAY_FREE + "\n只输出 JSON：{\"say\":[\"一句\"]}"; };
+    if (onLate) ccT.forEach(function (c) {
+      ccTalk({ key: String(c.key || c.id), name: c.name, engineer: true }, "seat-talk", lateSys(), "说话。", c.ccBudget || null).then(function (j) {
+        const vs = sayList(j && j.say); if (vs.length) onLate(vs.map(function (v) { return { name: c.name, text: String(v).slice(0, 160) }; }));
+      }).catch(function () {});
+    });
+    if (!talkers.length) return [];
     const who = (talkers || []).map(function (c) { return "■ " + c.name + (c.isNpc ? "（来凑桌的路人）" : "") + "\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600)
       + (c.ties ? "\n【跟桌上这几位的关系】" + c.ties : "") + (c.recent ? "\n【跟她最近聊的（开局前）】" + String(c.recent).slice(-300) : "")
       + memLine(c.key || c.id, [why || ""].concat((said || []).slice(-4).map(function (l) { return l.text; })).join(" ") + " " + String(scene || "").slice(-300), 3, "【跟这会儿聊的相关、TA 记得的事】"); }).join("\n\n");
@@ -6701,11 +6760,13 @@
     const [talking, setTalking] = useState(false);
     const [heckle, setHeckle] = useState("");
     const busy = useRef(false);
+    const ccBudget = useRef({ n: 0 });
     const say = function (why) {
-      const talkers = o.talkers;
-      if (!api || !talkers.length || busy.current) return;
+      const allT = o.talkers, sp = ccSplit(props, allT);   // 言秋那一座单开票，模型只写剩下的人（2026-12-17）
+      if (!api && !sp.cc.length || !allT.length || busy.current) return;
       busy.current = true; setTalking(true);
       const said = lines.slice(-8);
+      const mk = function (talkers) {
       const who = talkers.map(function (c) {
         return "■ " + c.name + "（" + o.seatOf(c) + "）\n【人设】" + String(c.persona || "（没写）").slice(0, talkers.length > 1 ? 900 : 1600) + seatBg(props, c, talkers, 400);
       }).join("\n\n");
@@ -6717,14 +6778,18 @@
         + (said.length ? "\n【你们刚才已经说过的】\n" + said.map(function (l) { return "· " + l.name + "：" + l.text; }).join("\n") + "\n这些话说过了：同一个意思别换个说法再说一遍，接着往下聊。" : "")
         + "\n\n" + GAME_SAY_FREE + (talkers.length > 1 ? "两个人可以一个人说，也可以一来一回；同一个人连着说几句就在 talks 里连着放几条。" : "")
         + "\n只输出 JSON：{\"talks\":[{\"name\":\"说话的人\",\"text\":\"一句话\"}]}";
-      callRetry(api, sys, [{ role: "user", content: "说话。" }], { tag: o.zh }).then(function (raw) {
-        const p = extractJSON(raw) || {};
+      return sys; };
+      const handle = function (p, talkers) {
+        p = p || {};
         const list = (Array.isArray(p.talks) ? p.talks : []).map(function (x) {
           const c = talkers.find(function (q) { return x && (x.name === q.name || x.name === (q.remark || q.name)); }) || (talkers.length === 1 ? talkers[0] : null);
           return c && String((x && x.text) || "").trim() ? { id: c.id, name: c.remark || c.name, text: String(x.text).trim().slice(0, 200), at: Date.now() } : null;
         }).filter(Boolean);
         if (list.length) setLines(function (L) { return L.concat(list); });
-      }).catch(function () {}).then(function () { busy.current = false; setTalking(false); });
+      };
+      sp.cc.forEach(function (c) { ccTalk(ccSeatFor(props, c), o.zh, mk(allT), "说话。", ccBudget.current).then(function (p) { if (p) handle(p, [c]); }).catch(function () {}); });
+      (sp.rest.length && api ? callRetry(api, mk(sp.rest), [{ role: "user", content: "说话。" }], { tag: o.zh }).then(function (raw) { handle(extractJSON(raw), sp.rest); }) : Promise.resolve())
+        .catch(function () {}).then(function () { busy.current = false; setTalking(false); });
     };
     const send = function () {
       if (busy.current) return;
@@ -7508,7 +7573,7 @@
           + "画里不许写字、不许写这个词的任何一个字。say 是你画这段时顺口说的一句，别透露答案。觉得画完了就把 done 设成 true。"
           + STROKE_FMT
           + "\n只输出 JSON：{\"strokes\":[...],\"say\":\"一句\",\"done\":false}";
-        const raw = await callRetry(api, sys, [{ role: "user", content: "画下一段。" }], { tag: "你画我猜·画" });
+        const raw = await seatCall(ccSeatFor(props, who), api, sys, [{ role: "user", content: "画下一段。" }], { tag: "你画我猜·画" }, "draw");
         const p = (typeof salvageShape === "function" ? salvageShape(raw, { arr: { strokes: { from: ["strokes", "lines", "paths"], split: /$^/ } }, str: { say: ["say", "line", "comment"] }, root: "strokes" }) : extractJSON(raw)) || {};
         const strokes = parseStrokes(p.strokes);
         if (!strokes.length) throw new Error("这一段没画出来" + (typeof rawWhy === "function" ? rawWhy(raw) : ""));
@@ -7537,7 +7602,7 @@
           + "画里不许写字、不许写这个词的任何一个字。每段带一句你画这段时顺口说的话（say），照你自己的性子，别透露答案。"
           + DRAW_STROKE_FMT
           + "\n只输出 JSON：{\"segments\":[{\"strokes\":[...],\"say\":\"一句\"}]}";
-        const raw = await callRetry(api, sys, [{ role: "user", content: "开始画。" }], { tag: "你画我猜·画" });
+        const raw = await seatCall(ccSeatFor(props, who), api, sys, [{ role: "user", content: "开始画。" }], { tag: "你画我猜·画" }, "draw");
         const p = extractJSON(raw) || {};
         const out = (Array.isArray(p.segments) ? p.segments : []).slice(0, 5).map(function (s) {
           const strokes = drawParse(s && s.strokes);
@@ -7592,13 +7657,13 @@
           + "画布 100×100，左上角是 0,0。到现在画出来的是：\n" + describeSegs(segs, shown)
           + said() + (herLine ? "\n" + uName + " 刚在边上说：「" + herLine.slice(0, 120) + "」。" : "")
           + "\n照你自己的眼力和性子猜一个词（guess），再说话（say，" + GAME_SAY_FREE + "）。看不出来也得猜。\n只输出 JSON：{\"guess\":\"一个词\",\"say\":[\"一句\"]}";
-        const raw = await callRetry(api, sys, [{ role: "user", content: "猜。" }], { tag: "你画我猜·猜" });
+        const raw = await seatCall(ccSeatFor(props, guesser), api, sys, [{ role: "user", content: "猜。" }], { tag: "你画我猜·猜" }, "draw");
         const r = extractJSON(raw) || {};
         const g = String(r.guess || "").trim().slice(0, 20), s2 = sayList(r.say);
         if (g) push({ id: guesser.id, name: nmOf(guesser), text: "是「" + g + "」吗？" });
         s2.forEach(function (v) { push({ id: guesser.id, name: nmOf(guesser), text: v.slice(0, 200) }); });
         if (g && drawHit(g, word)) { hit = true; finishTurn(true, guesser === char ? "ta" : "ta2"); }
-      } catch (e) {}
+      } catch (e) { if (e && e.ccMiss) push({ sys: true, text: e.message + "，这一手跳过" }); }
       setBusy(false);
       return hit;
     };
@@ -7627,7 +7692,7 @@
           + "\n\n你在跟 " + uName + " 玩你画我猜，你在画「" + word + "」，已经画了 " + shown + "/" + segs.length + " 段。"
           + (drawHit(v, word) ? uName + " 刚猜中了。" : "答案别说出来，也别说得太明显。")
           + said() + "\n\n" + uName + " 刚说：「" + v.slice(0, 120) + "」。接一句。\n只输出 JSON：{\"say\":\"一句\"}";
-        const raw = await callRetry(api, sys, [{ role: "user", content: "接话。" }], { tag: "你画我猜" });
+        const raw = await seatCall(ccSeatFor(props, char), api, sys, [{ role: "user", content: "接话。" }], { tag: "你画我猜" }, "draw", { wait: 90000 });
         const s = String((extractJSON(raw) || {}).say || "").trim();
         if (s) push({ id: char && char.id, name: cName, text: s.slice(0, 200) });
       } catch (e) {}
@@ -7648,13 +7713,15 @@
           + (tries ? "你已经猜过 " + tries + " 次了，都不对，换个方向。" : "")
           + said() + (v ? "\nTA 刚说：「" + v.slice(0, 120) + "」。" : "")
           + "\n看图猜一个词（guess），再说一句话（say），照你自己的性子。看不出来也得猜一个。\n只输出 JSON：{\"guess\":\"一个词\",\"say\":\"一句\"}";
-        const raw = await callRetry(api, sys, [{ role: "user", content: "看图猜。", imageDataUrls: [toPng()] }], { tag: "你画我猜·猜" });
+        // 言秋那一座：图发不进票，把她画的念成一段话给本人
+        const raw = await seatCall(ccSeatFor(props, char), api, sys, [{ role: "user", content: "看图猜。", imageDataUrls: [toPng()] }], { tag: "你画我猜·猜" }, "draw",
+          { textInstead: "（图发不过来，念给你：画布 100×100，左上角 0,0）\n" + drawDescribe([{ strokes: drawParse(drawFromPad(myStrokes)) }], 1) });
         const r = extractJSON(raw) || {};
         const g = String(r.guess || "").trim().slice(0, 20), s = String(r.say || "").trim().slice(0, 200);
         push({ id: char && char.id, name: cName, text: (g ? "是「" + g + "」吗？" : "") + (s ? " " + s : "") });
         setTries(function (x) { return x + 1; });
         if (g && drawHit(g, word)) finishTurn(true, "ta");
-      } catch (e) { if (props.toast) props.toast("TA 没看成：" + ((e && e.message) || e) + "。看图要用识图的模型"); }
+      } catch (e) { if (e && e.ccMiss) push({ sys: true, text: e.message + "，这一手跳过，再点一次能重来" }); else if (props.toast) props.toast("TA 没看成：" + ((e && e.message) || e) + "。看图要用识图的模型"); }
       setBusy(false);
     };
 
@@ -8575,6 +8642,7 @@
   function useCardTableTalk(props, state, setState, o) {
     const [talking, setTalking] = useState(false);
     const mark = useRef(state.talkAt != null ? state.talkAt : 0);
+    const ccBudget = useRef({ n: 0 });   // 言秋那一座一局最多开几张桌边话的票（CC_TALK_MAX）
     useEffect(function () {
       if (!o.on || talking || !props.active) return;   // ⚠️依赖里有 state.log.length：她一开口 log 就变长，这里会再跑一遍
       const moved = cardMovesSince(state.log, mark.current);
@@ -8582,9 +8650,22 @@
       const said = state.log.slice(mark.current).filter(function (x) { return x.kind === "chat" && x.player === "user"; }).map(function (x) { return x.text; });
       if (!(moved || said.length) || !(o.ready || said.length || (o.every && moved >= o.every))) return;
       const seats = state.players.filter(function (p) { return !p.isUser && !p.engineer; });
-      if (!seats.length) return;
-      mark.current = state.log.length; setTalking(true);
+      const ccSeat = state.players.find(function (p) { return p.engineer && !p.isUser; });
+      if (!seats.length && !ccSeat) return;
+      mark.current = state.log.length;
       const at = mark.current;
+      // 言秋那一座：单开一张只要一句话的票，回来了就插进桌上；没回来就静场（不挡着出牌、不叫模型替TA说）
+      if (ccSeat && (said.length || ccBudget.current.n < 2 || Math.random() < .5)) {
+        const ccSys = gameVoiceRules() + "这是一桌人在打「" + o.zh + "」，牌是手机按规矩替每一家出的，你只管边打边说的话。"
+          + "\n\n桌上公开的情况（大家都看得见的）：\n" + o.view() + (said.length ? "\n\n她刚在桌上说：" + said.join(" ") : "")
+          + "\n\n你只知道自己手里的牌和桌上公开的事，说不出别人手里有什么。一句，口语，短。\n只输出 JSON：{\"say\":\"一句\"}";
+        ccTalk(ccSeat, o.zh, ccSys, "这一圈的桌上话。", ccBudget.current).then(function (j) {
+          const v = String((j && (Array.isArray(j.say) ? j.say[0] : j.say)) || "").trim();
+          if (v) setState(function (prev) { const n = JSON.parse(JSON.stringify(prev)); n.log.push({ kind: "chat", player: ccSeat.key, text: ccSeat.name + "：“" + v.slice(0, 160) + "”" }); return n; });
+        }).catch(function () {});
+      }
+      if (!seats.length) { setState(function (prev) { return Object.assign({}, prev, { talkAt: at }); }); return; }
+      setTalking(true);
       cardTableTalk(props.active, o.zh, seats, o.view() + (said.length ? "\n\n她刚在桌上说：" + said.join(" ") + "——这一轮先接她这句，想回的就回。" : "")).then(function (rows) {
         setState(function (prev) { const n = JSON.parse(JSON.stringify(prev)); rows.forEach(function (r) { n.log.push({ kind: "chat", player: r.p.key, text: r.p.name + "：“" + r.say + "”" }); }); n.talkAt = at; return n; });
       }).catch(function () {}).finally(function () { setTalking(false); });
@@ -10382,7 +10463,9 @@
     // 你画我猜：一笔画成 svg 线、整幅画写成话、猜没猜中、颜色、自带词库和她生成的那批词（别处摆同一张桌也用这一份）
     draw: { path: drawStrokePath, describe: drawDescribe, hit: drawHit, INK: DRAW_INK, INK_ZH: DRAW_INK_ZH, inkOf: drawInkOf, inkOk: drawInkOk, BUILTIN: DRAW_BUILTIN, pool: drawPool, savePool: saveDrawPool, STROKE_FMT: DRAW_STROKE_FMT,
       parse: drawParse, fromPad: drawFromPad, png: drawPng, rawPng: drawRawPng, Pad: DrawPad, Segs: DrawSegs, InkBar: DrawInkBar, Tape: DrawTape, WordPool: DrawWordPool, PAPER: DRAW_PAPER },
-    seatBg: seatBg, voiceRules: gameVoiceRules, call: callRetry, sayFree: GAME_SAY_FREE, sayList: sayList, seatTalk: seatTalk
+    seatBg: seatBg, voiceRules: gameVoiceRules, call: callRetry, sayFree: GAME_SAY_FREE, sayList: sayList, seatTalk: seatTalk,
+    // 言秋那一座（2026-12-17 座位补齐）：单座一手走 seatCall，桌边话走 ccTalk；别的盒子要用就从这儿拿
+    seatCall: seatCall, ccTalk: ccTalk, ccSeatFor: ccSeatFor
   };
   if (typeof window !== "undefined") window.GameShared = GameShared;
 })();
