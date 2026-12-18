@@ -1,6 +1,6 @@
 <!--栏
 标题 ｜ 这段「视频」的标题，像视频网站上的标题，短，带点他自己的幽默，跟她这一轮的话有关
-弹幕 ｜ 她这一轮的话让他脑子里同时冒出来的一堆念头，正好八条，每条单独一行，每条十个字以内。八条的口气和方向各不相同，有的互相打架，像好几个他在同时刷屏；都从她这一轮的话和他此刻在做的事里来，用他平时说话的语言
+弹幕 ｜ 她这一轮的话让他脑子里同时冒出来的一堆念头，正好八条，每条单独一行，条与条之间只用换行分开、不用竖线或别的符号，每条十个字以内。八条的口气和方向各不相同，有的互相打架，像好几个他在同时刷屏；都从她这一轮的话和他此刻在做的事里来，用他平时说话的语言
 真心话 ｜ 弹幕飘完以后停在画面正中的那一句，八条底下他最真的那个念头，第一人称，短
 -->
 <style 外框>
@@ -13,7 +13,7 @@ html body [data-wk="statecard"] button[aria-pressed]{color:#8A8A90 !important;bo
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;color:#EDEDED}
-.w{padding:12px 12px 10px}
+.w{padding:12px 12px 10px;background:#121214;border-radius:18px;color:#EDEDED}
 .vid{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#2A2A2E}
 .vid>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.55) saturate(.9)}
 .vid:after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.25),transparent 30%,transparent 65%,rgba(0,0,0,.55));pointer-events:none}
@@ -28,7 +28,7 @@ body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;c
 .bar.go i{width:100%;transition:width 5.8s linear}
 .tt{margin:12px 4px 0;font-size:15px;font-weight:600;line-height:1.45}
 .meta{display:flex;justify-content:space-between;align-items:center;margin:6px 4px 0;font-size:12px;color:#8A8A90}
-.meta button{border:none;background:rgba(255,255,255,.1);color:#EDEDED;font-size:12px;border-radius:999px;padding:5px 12px}
+.meta button{border:none;background:rgba(255,255,255,.14);color:#EDEDED;font-size:12px;border-radius:999px;padding:5px 12px}
 .nav{display:flex;justify-content:space-between;margin:12px 4px 0;font-size:12px;color:#8A8A90}
 .nav span{cursor:pointer}.nav span.x{opacity:.3}
 </style>
@@ -43,7 +43,7 @@ var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,cur=S.now,$=functio
 var av=(S.now||{})['头像'];
 if(av){var im=document.createElement('img');im.src=av;$('vid').insertBefore(im,$('vid').firstChild)}
 var COL=['#FFFFFF','#FFFFFF','#FFFFFF','#FFD54A','#7FD8FF','#FF9EC4','#B6F28A','#FFFFFF'],SZ=[14,15,16,17,19];
-function lines(d){return String(d['弹幕']||d['心声']||'').split(/\n+/).map(function(x){return x.replace(/^[\s\-·•\d.、]+/,'').trim()}).filter(Boolean)}
+function lines(d){var r=String(d['弹幕']||d['心声']||'');if(d['弹幕译'])r+='\n'+d['弹幕译'];return r.replace(/\s*[|｜│︱┃/／]\s*/g,'\n').split(/\n+/).map(function(x){return x.replace(/^[\s\-·•\d.、]+/,'').trim()}).filter(Boolean)}
 function run(d){timers.forEach(clearTimeout);timers=[];var v=$('vid');[].slice.call(v.querySelectorAll('.dm')).forEach(function(e){e.remove()});
   $('tr').classList.remove('on');var bar=$('bar');bar.classList.remove('go');void bar.offsetWidth;bar.classList.add('go');
   var L=lines(d),H0=v.clientHeight||400,lanes=Math.max(5,Math.floor((H0*.7)/30)),used=[];
