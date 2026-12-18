@@ -1,0 +1,91 @@
+<!--栏
+搜索记录 ｜ 她这一轮的话让他偷偷去搜的东西，正好五条，每条单独一行，条与条之间只用换行分开，按搜的先后排，越往后越具体、越藏不住心思，最后一条是他此刻正在搜的
+删掉的 ｜ 他搜完又赶紧从历史里删掉的那一条，短，比上面五条都更露馅
+点开的 ｜ 最后那条搜出来以后他点开的结果，写网页标题，像真网页的标题
+摘要 ｜ 那个结果底下的两行摘要，一到两句，像网页摘要的口气
+停留 ｜ 他在那个网页上停了多久，只写一个时长
+大家还问 ｜ 搜索页里「相关问题」那一栏，正好三条，每条单独一行，都是网友会问的问题，跟他搜的事有关
+心里话 ｜ 关掉搜索页那一刻他心里的一句，第一人称，短，照他的人设
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#F1F3F4 !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(60,64,67,.18) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:none !important}
+html body [data-wk="statehead"] *{color:#202124 !important}
+html body [data-wk="statehead"] button{border-color:rgba(32,33,36,.14) !important;background:transparent !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;font-family:"Google Sans",Roboto,-apple-system,"PingFang SC",sans-serif;color:#202124}
+.w{background:#fff;border-radius:18px;overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;margin:14px 12px 4px;padding:10px 14px;border-radius:999px;background:#fff;box-shadow:0 1px 6px rgba(32,33,36,.18)}
+.bar svg{flex:none;width:18px;height:18px}
+.q{flex:1;min-width:0;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q i{display:inline-block;width:2px;height:17px;background:#1A73E8;vertical-align:-3px;margin-left:1px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.inc{display:flex;align-items:center;gap:6px;padding:4px 18px 0;font-size:11px;color:#80868B}
+.inc b{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5F6368}
+.hist{padding:4px 0 6px}
+.h{display:flex;align-items:center;gap:14px;padding:9px 18px;font-size:14.5px;color:#202124;opacity:0;transition:opacity .3s,max-height .4s,padding .4s;max-height:60px;overflow:hidden}
+.h.on{opacity:1}
+.h svg{flex:none;width:18px;height:18px}
+.h span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h.del span{text-decoration:line-through;text-decoration-color:#D93025;color:#9AA0A6}
+.h.gone{max-height:0;padding-top:0;padding-bottom:0;opacity:0}
+.h em{flex:none;font-style:normal;font-size:11px;color:#D93025}
+.dn{padding:2px 18px 4px 50px;font-size:11.5px;color:#9AA0A6;cursor:pointer;animation:fd .3s}
+.dn.op{color:#D93025}
+.res{border-top:8px solid #F1F3F4;padding:12px 18px 6px;display:none}
+.res.on{display:block;animation:fd .35s}
+@keyframes fd{from{opacity:0;transform:translateY(6px)}}
+.site{display:flex;align-items:center;gap:8px;font-size:12px;color:#4D5156}
+.site i{width:22px;height:22px;border-radius:50%;background:#E8F0FE;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;color:#1A73E8;font-weight:700}
+.tt{display:block;margin-top:6px;font-size:18px;line-height:1.35;color:#681DA8}
+.sn{margin-top:4px;font-size:13.5px;line-height:1.6;color:#4D5156}
+.vis{margin-top:6px;font-size:11.5px;color:#80868B}
+.paa{border-top:8px solid #F1F3F4;padding:12px 18px 4px;display:none}
+.paa.on{display:block;animation:fd .35s .2s both}
+.paa>small{display:block;font-size:16px;font-weight:500;color:#202124;margin-bottom:4px}
+.pq{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid #EBEBEB;font-size:14.5px}
+.pq:first-of-type{border-top:none}
+.pq svg{flex:none;width:18px;height:18px}
+.say{border-top:8px solid #F1F3F4;padding:14px 18px;font-size:14px;line-height:1.6;color:#3C4043;display:none}
+.say.on{display:block}
+.say small{display:block;font-size:11px;color:#80868B;margin-bottom:3px}
+.nav{display:flex;justify-content:space-between;padding:10px 18px 14px;font-size:13px;font-weight:500;color:#1A73E8;border-top:1px solid #F1F3F4}
+.nav span{cursor:pointer}.nav span.x{color:#BDC1C6}
+</style>
+<div class="w">
+  <div class="bar"><svg viewBox="0 0 24 24" fill="#9AA0A6"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg><div class="q" id="q"></div><svg viewBox="0 0 24 24" fill="#4285F4"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3c0 3-2.5 5.1-5.3 5.1S6.7 15 6.7 12H5c0 3.4 2.7 6.2 6 6.7V22h2v-3.3c3.3-.5 6-3.3 6-6.7h-1.7z"/></svg></div>
+  <div class="inc" id="inc"><b></b><span id="incs"></span></div>
+  <div class="hist" id="hist"></div>
+  <div class="res" id="res"><div class="site"><i id="fav"></i><span id="dom"></span></div><span class="tt" id="tt">{{点开的}}</span><div class="sn" id="sn">{{摘要}}</div><div class="vis" id="vis"></div></div>
+  <div class="paa" id="paa"><small>相关问题</small></div>
+  <div class="say" id="say"><small>关掉页面的时候</small><span id="sy">{{心里话}}</span></div>
+  <div class="nav"><span id="pv">‹ 更早</span><span id="again">再看一遍</span><span id="nx">后来 ›</span></div>
+</div>
+<script>(function(){
+var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,cur=S.now,$=function(x){return document.getElementById(x)},T=[];
+var CLK='<svg viewBox="0 0 24 24" fill="#9AA0A6"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"/></svg>';
+var CHV='<svg viewBox="0 0 24 24" fill="#5F6368"><path d="M16.6 8.6L12 13.2 7.4 8.6 6 10l6 6 6-6z"/></svg>';
+function L(v,v2){var r=String(v||'');if(v2)r+='\n'+v2;return r.split(/\n+/).map(function(x){return x.replace(/^[\s\-·•]*(\d+[.、)\s]+)?/,'').trim()}).filter(Boolean)}
+function run(d){T.forEach(clearTimeout);T=[];var at=function(f,ms){T.push(setTimeout(f,ms))};
+  var Q=L(d['搜索记录'],d['搜索记录译']).slice(0,6),last=Q.length?Q[Q.length-1]:'',prev=Q.slice(0,-1).reverse(),del=String(d['删掉的']||'').trim();
+  $('incs').textContent=(d['名字']||S.now['名字']||'')+' · 无痕模式没开';
+  var hb=$('hist');hb.innerHTML='';var q=$('q');q.innerHTML='<i></i>';['res','paa','say'].forEach(function(x){$(x).classList.remove('on')});
+  var rows=prev.slice();if(del)rows.splice(Math.min(1,rows.length),0,{del:del});
+  rows.forEach(function(x,k){var r=document.createElement('div'),isDel=typeof x==='object';r.className='h'+(isDel?' del':'');r.innerHTML=CLK+'<span></span>'+(isDel?'<em>删除中</em>':'');r.querySelector('span').textContent=isDel?x.del:x;hb.appendChild(r);
+    at(function(){r.classList.add('on')},100+k*90);if(isDel)at(function(){r.classList.add('gone');var n=document.createElement('div');n.className='dn';n.textContent='已删除 1 条记录 · 点开看看';n.onclick=function(){n.textContent='删掉的：'+x.del;n.classList.add('op')};hb.appendChild(n)},1700)});
+  var t0=400+rows.length*90;for(var k=1;k<=last.length;k++)(function(k){at(function(){q.textContent=last.slice(0,k);q.appendChild(document.createElement('i'))},t0+k*80)})(k);
+  var t1=t0+last.length*80+500;
+  var tt=d['点开的']||'',dom=(function(){var h=0;for(var j=0;j<tt.length;j++)h=(h*31+tt.charCodeAt(j))>>>0;return ['zhihu.com','baike.baidu.com','xiaohongshu.com','douban.com','jingyan.baidu.com'][h%5]})();
+  $('fav').textContent=dom.charAt(0).toUpperCase();$('dom').textContent=dom;$('tt').textContent=tt;$('sn').textContent=d['摘要']||'';$('vis').textContent=d['停留']?'你已访问过此网页 · 停留 '+d['停留']:'你已访问过此网页';
+  if(tt)at(function(){$('res').classList.add('on')},t1);
+  var pb=$('paa');[].slice.call(pb.querySelectorAll('.pq')).forEach(function(e){e.remove()});L(d['大家还问'],d['大家还问译']).slice(0,4).forEach(function(x){var r=document.createElement('div');r.className='pq';r.innerHTML='<span></span>'+CHV;r.querySelector('span').textContent=x;pb.appendChild(r)});
+  if(pb.querySelector('.pq'))at(function(){pb.classList.add('on')},t1+300);
+  $('sy').textContent=d['心里话']||d['心声']||'';if($('sy').textContent)at(function(){$('say').classList.add('on')},t1+700)}
+function show(d){d=d||{};cur=d;run(d);$('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('again').onclick=function(){run(cur)};
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
+$('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};
+show(S.now);
+})();</script>
