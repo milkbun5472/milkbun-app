@@ -1,0 +1,82 @@
+<!--栏
+热搜 ｜ 她这一轮的话在他脑子里冲上的热搜榜，正好五条，每条单独一行，条与条之间只用换行分开，写成「词条：热度」。词条像热搜标题那样，短，带点夸张；热度是一个整数。五条都从这一轮真发生的事和他此刻的心思里来，第一条是她这一轮最戳他的那件事，越往下越跑偏
+标签 ｜ 正好五个字，依次对应上面五条热搜，每个字从爆、沸、热、新、荐里挑，中间不用分隔
+导语 ｜ 第一条热搜点进去，话题页最上面那段导语，像话题主持人写的介绍，一到两句，一本正经地讲这一轮的事
+热评 ｜ 第一条底下的热门评论，正好三条，每条单独一行，写成「网名：评论」。网名像网友随手起的，评论是围观群众的口气，有人起哄、有人看穿、有人跑题
+他的评论 ｜ 他自己匿名在底下留的一条，第一人称，短，嘴上撇清，越描越黑
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#F6F6F6 !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(0,0,0,.14) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:none !important}
+html body [data-wk="statehead"] *{color:#1F1F1F !important}
+html body [data-wk="statehead"] button{border-color:rgba(0,0,0,.12) !important;background:transparent !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;color:#1F1F1F}
+.w{background:#fff;border-radius:18px;overflow:hidden}
+.top{position:relative;padding:16px 16px 12px;background:linear-gradient(160deg,#FF8A3D,#FF5A5F);color:#fff}
+.top b{display:block;font-size:19px;font-weight:800;letter-spacing:.04em}
+.top small{display:block;font-size:11px;opacity:.85;margin-top:3px}
+.top i{position:absolute;right:14px;top:16px;font-style:normal;font-size:11px;background:rgba(255,255,255,.22);border-radius:999px;padding:3px 9px}
+.list{padding:4px 0}
+.it{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid #F3F3F3;opacity:0;transform:translateY(10px);transition:opacity .3s,transform .45s cubic-bezier(.2,1.2,.4,1);cursor:pointer}
+.it.on{opacity:1;transform:none}
+.it:last-child{border-bottom:none}
+.it .n{flex:none;width:20px;text-align:center;font-size:16px;font-weight:800;font-style:italic;color:#B5B5B5}
+.it:nth-child(1) .n{color:#FF3B30}.it:nth-child(2) .n{color:#FF7A00}.it:nth-child(3) .n{color:#FFB300}
+.it .t{flex:1;min-width:0;font-size:15px;line-height:1.4}
+.it .h{display:block;font-size:11px;color:#A0A0A0;margin-top:2px;font-variant-numeric:tabular-nums}
+.tag{flex:none;width:18px;height:18px;border-radius:4px;font-size:11px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center}
+.t-爆{background:#E8243C}.t-沸{background:#FF6A00}.t-热{background:#FF9500}.t-新{background:#FF4D80}.t-荐{background:#3D8BFF}
+.it.up .t:after{content:"刚刚冲上第一";display:inline-block;margin-left:6px;font-size:10px;color:#FF3B30;border:1px solid #FFB3AE;border-radius:3px;padding:0 4px;vertical-align:2px;animation:pop .5s 1s both}
+@keyframes pop{from{opacity:0;transform:scale(.6)}}
+.topic{border-top:8px solid #F6F6F6;padding:14px 16px 4px;display:none}
+.topic.on{display:block;animation:fd .35s}
+@keyframes fd{from{opacity:0;transform:translateY(6px)}}
+.topic h4{font-size:16px;font-weight:700;color:#EB7350}
+.topic h4:before{content:"#"}.topic h4:after{content:"#"}
+.lead{margin-top:8px;font-size:13.5px;line-height:1.65;color:#555;background:#FAFAFA;border-radius:8px;padding:9px 11px}
+.lead:before{content:"导语 ";font-weight:700;color:#999}
+.cm{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid #F3F3F3}
+.cm:last-child{border-bottom:none}
+.av{flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff}
+.cm .bd{flex:1;min-width:0}
+.cm .nm{font-size:12.5px;color:#EB7350}
+.cm .tx{font-size:14px;line-height:1.55;margin-top:2px}
+.cm .lk{font-size:11px;color:#B0B0B0;margin-top:4px}
+.cm.me .nm:after{content:"匿名";margin-left:6px;font-size:10px;color:#999;border:1px solid #DDD;border-radius:3px;padding:0 3px}
+.nav{display:flex;justify-content:space-between;padding:12px 16px 14px;font-size:12px;color:#A0A0A0;border-top:8px solid #F6F6F6}
+.nav span{cursor:pointer}.nav span.x{opacity:.35}
+</style>
+<div class="w">
+  <div class="top"><b>脑内热搜</b><small id="sub"></small><i>实时</i></div>
+  <div class="list" id="list"></div>
+  <div class="topic" id="topic"><h4 id="tt"></h4><div class="lead" id="lead">{{导语}}</div><div id="cms"></div></div>
+  <div class="nav"><span id="pv">‹ 上一榜</span><span id="nx">下一榜 ›</span></div>
+</div>
+<script>(function(){
+var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)},T=[];
+var COL=['#F5A623','#7ED321','#4A90E2','#BD10E0','#50E3C2','#FF6F61'];
+function lines(v,v2){var r=String(v||'');if(v2)r+='\n'+v2;return r.split(/\n+/).map(function(x){return x.replace(/^[\s\-·•]*(\d+[.、)\s]+)?/,'').trim()}).filter(Boolean)}
+function fmt(n){n=+n||0;return n>=10000?(Math.round(n/1000)/10)+'万':String(n)}
+function show(d){d=d||{};T.forEach(clearTimeout);T=[];var at=function(f,ms){T.push(setTimeout(f,ms))};
+  $('sub').textContent=(d['名字']||S.now['名字']||'')+' 的脑子里 · 每轮更新';
+  var L=lines(d['热搜'],d['热搜译']).slice(0,5),tags=String(d['标签']||'').replace(/[^爆沸热新荐]/g,'').split(''),box=$('list');box.innerHTML='';
+  L.forEach(function(x,k){var m=x.match(/^(.*?)[：:]\s*([\d,，.万]+)\s*$/),t=m?m[1]:x,h=m?m[2].replace(/[,，]/g,''):'';if(/万/.test(h))h=parseFloat(h)*10000;
+    var r=document.createElement('div');r.className='it'+(k===0?' up':'');r.innerHTML='<span class="n"></span><span class="t"><span class="tt"></span><span class="h"></span></span>';
+    r.querySelector('.n').textContent=k+1;r.querySelector('.tt').textContent=t;r.querySelector('.h').textContent=h?fmt(h)+' 热度':'';
+    if(tags[k]){var g=document.createElement('span');g.className='tag t-'+tags[k];g.textContent=tags[k];r.appendChild(g)}
+    r.onclick=function(){$('topic').classList.add('on')};box.appendChild(r);at(function(){r.classList.add('on')},120+k*110)});
+  $('tt').textContent=L[0]?L[0].replace(/[：:]\s*[\d,，.万]+\s*$/,''):'';
+  $('lead').style.display=d['导语']?'':'none';$('lead').textContent=d['导语']||'';
+  var cms=$('cms');cms.innerHTML='';var C=lines(d['热评'],d['热评译']).slice(0,5);
+  C.forEach(function(x,k){var m=x.match(/^([^：:]{1,14})[：:]\s*(.*)$/);add(m?m[1]:'路人'+(k+1),m?m[2]:x,COL[k%COL.length],Math.round(9000/(k+1)+Math.random()*800),false)});
+  if(d['他的评论'])add('用户'+(1000+((d['他的评论'].length*7919)%9000)),d['他的评论'],'#9B9B9B',3,true);
+  function add(n,t,c,lk,me){var e=document.createElement('div');e.className='cm'+(me?' me':'');e.innerHTML='<div class="av"></div><div class="bd"><div class="nm"></div><div class="tx"></div><div class="lk"></div></div>';e.querySelector('.av').style.background=c;e.querySelector('.av').textContent=n.charAt(0);e.querySelector('.nm').textContent=n;e.querySelector('.tx').textContent=t;e.querySelector('.lk').textContent='赞 '+lk;cms.appendChild(e)}
+  $('topic').classList.remove('on');if(d['导语']||C.length)at(function(){$('topic').classList.add('on')},120+L.length*110+900);
+  $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
+$('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};
+show(S.now);
+})();</script>
