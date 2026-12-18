@@ -6118,7 +6118,7 @@ function HomeDecorCode({ code, refs, sub }) {
   if (!code.trim()) return h("div", { style: { width: "100%", height: "100%", minHeight: 54, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: 11, color: sub } }, "还没写内容");
   var html = code.replace(/\{\{图(\d+)\}\}/g, function (m, n) { return urls[+n - 1] || ""; });
   return h("iframe", { "data-wk": "decorcode", title: "自己写的小组件", sandbox: "allow-scripts", srcDoc: HOME_DECOR_CODE_DOC(html), tabIndex: -1, "aria-hidden": "true",
-    style: { width: "100%", height: "100%", minHeight: 54, border: 0, display: "block", background: "transparent", pointerEvents: "none", colorScheme: "normal" } });
+    style: { width: "1px", minWidth: "100%", maxWidth: "100%", height: "100%", minHeight: 54, border: 0, display: "block", background: "transparent", pointerEvents: "none", colorScheme: "normal" } });
 }
 function HOME_DECOR_CODE_DOC(code) {
   return "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
@@ -15879,7 +15879,9 @@ function HtmlCard({ html, onAct, maxH }) {
     // maxH：整张接管的心声卡（她 2026-12-15「超出屏幕了」）——手指按在框里时外面那层滑不动，
     //   所以比屏幕高时框只开到 maxH，多出来的在框里面自己滑
     scrolling: maxH && hgt > maxH ? "yes" : "no",
-    style: { display: "block", width: "100%", height: (maxH ? Math.min(hgt, maxH) : hgt) + "px", border: "none",
+    // width:1px + minWidth:100%：iOS 上 iframe 会无视 width:100%、照里面内容撑宽（群友 2026-12-18，iOS 26 主屏网页：
+    //   心声卡里的 HTML 一宽，框就撑出屏幕，整页被缩小一点，右边露一条白边）。这样写它就只能铺到外面那么宽
+    style: { display: "block", width: "1px", minWidth: "100%", maxWidth: "100%", height: (maxH ? Math.min(hgt, maxH) : hgt) + "px", border: "none",
       background: "transparent", borderRadius: 10, colorScheme: "light" }
   });
 }
@@ -19378,11 +19380,13 @@ function MsgMenu({ message, idx, onClose, onAction, items, isMine }) {
   };
   // ⚠️铺满【整个屏幕】、宽度写死成视口单位，不跟着外面哪一层的框走（群友 2026-10-12：换到「永恒浏览器」，
   //   这层遮罩被算成左上角一窄条，菜单挤在里面）。第三方浏览器套的内核排 absolute/百分比常算错，
-  //   毛玻璃也常画坏，所以这里一样都不用：fixed 四边贴死 + 100vw + 实色暗底。
+  //   毛玻璃也常画坏，所以这里一样都不用：fixed 四边贴死 + 宽 100% + 实色暗底。
   return h("div", {
     "data-wk": "msgmenu",
     className: "z-50 flex items-center justify-center",
-    style: { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, width: "100vw", background: "rgba(20,19,15,0.6)" },
+    // 宽度改成 100%（群友 2026-12-18，iOS 26 主屏网页：100vw 比页面宽一点，遮罩撑出屏幕，整页被缩小、右边露白边）。
+    //   fixed 的百分比跟着整个视口走，永恒浏览器那种四边贴死不认的内核照样能铺满
+    style: { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, width: "100%", background: "rgba(20,19,15,0.6)" },
     onClick: onClose
   }, h("div", { onClick: e => e.stopPropagation(), style: { width: "min(268px, 74vw)", maxHeight: "calc(100vh - 32px)", overflowY: "auto" } },
     // 被长按的那句话【原样端上来】：还是它在聊天里的那个气泡形状和颜色，
