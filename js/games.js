@@ -7780,7 +7780,9 @@
     const tape = h(DrawTape);
     const svgCanvas = taDraws
       ? h(DrawSegs, { segs: segs, shown: shown, drawing: drawing })
-      : h(DrawPad, { strokes: myStrokes, setStrokes: setMyStrokes, ink: ink, disabled: !!(result || busy) });
+      : h(DrawPad, { strokes: myStrokes, setStrokes: setMyStrokes, ink: ink, disabled: !!result });
+    // ↑ 只在这一张揭晓后锁笔。等 TA 看图时不锁（她 2026-12-18「笔用不了一直在上下滑」）：本人那一座要等好一会儿，
+    //   锁着她就干等；拿去看的是按下那一刻的图，接着画不影响这一次，下次再按「给 TA 看」带上新的
 
     const status = result
       ? (result.ok ? (result.by === "me" ? "你猜中了：「" + word + "」" : cName + " 猜中了：「" + word + "」") : "答案是「" + word + "」")
@@ -7871,7 +7873,7 @@
     const myStrokes = props.strokes || [], setMyStrokes = props.setStrokes, ink = props.ink || "k";
     const curStroke = useRef(null), padRef = useRef(null);
     const ptOf = function (e) { const r = padRef.current.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000) / 10, Math.round((e.clientY - r.top) / r.height * 1000) / 10]; };
-    const onDown = function (e) { if (props.disabled) return; e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} const cur = { k: ink, pts: [ptOf(e)] }; curStroke.current = cur; setMyStrokes(function (S) { return S.concat([{ k: cur.k, pts: cur.pts.slice() }]); }); };
+    const onDown = function (e) { e.preventDefault(); if (props.disabled) return; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} const cur = { k: ink, pts: [ptOf(e)] }; curStroke.current = cur; setMyStrokes(function (S) { return S.concat([{ k: cur.k, pts: cur.pts.slice() }]); }); };
     // ⚠️先把这一笔抓在手里再交给 setState：更新函数是稍后才跑的，那时手指可能已经抬起、curStroke 清空了，
     //   拿 null 拷出一笔没有 pts 的，画布一 map 就整页崩（她 2026-10-12 截图：pts.map）
     const onMove = function (e) { const cur = curStroke.current; if (!cur) return; cur.pts.push(ptOf(e)); const snap = { k: cur.k, pts: cur.pts.slice() }; setMyStrokes(function (S) { return S.slice(0, -1).concat([snap]); }); };
