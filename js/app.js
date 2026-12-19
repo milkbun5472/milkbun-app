@@ -42606,7 +42606,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onOpenState: null, onStartCall: null, onPat: null, onToggleSameRoom: null, autoReplySec: 0, ccLane: null,   // 聊天设置（美化、气泡这些）、半窗照旧给（她：「功能啥的也一样只不过没人回」）
     // 画：自拍照当前面具的外貌、参考照锁脸（走相机那条），别的只发文字；画好落成她发的一张照片
     // 先落一张「拍照中」，画好再换成照片（她 2026-12-16「拍自拍这个也可以改成落一张卡」）：原来画完才出现
-    onSelfDraw: async (kind, what) => {
+    // 照片面板里的「生成我的自拍」（群友 2026-12-19「给自己那里还是用不了生成自拍」）：原来走的是跟角色聊天那条（要对面那个人的画风、认的面具），
+    //   这里没有对面那个人，一点就失败。改成跟「画」同一条：照当前面具的外貌、参考照锁脸
+    onShootMe: (scene, third) => { const w = String(scene || "").trim(); if (!w) return;
+      Promise.resolve().then(() => window.__selfDrawNow("self", w)).catch(e => toast("没画出来：" + String((e && e.message) || e).slice(0, 80))); },
+    onSelfDraw: window.__selfDrawNow = async (kind, what) => {
       if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
       const sid = "sd_" + Date.now(), t0 = Date.now();
       pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "selfie", sid, imgKey: null, pending: true, desc: what, photoKind: kind === "self" ? "myself" : "view", content: "[照片] " + what, ts: t0, read: true }]);
