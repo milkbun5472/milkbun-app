@@ -832,7 +832,7 @@
               h("button", { "data-wk": "gameopenbtn", "data-part": "drop", onClick: r.drop, className: "active:opacity-60", style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, padding: "7px 2px" } }, "收了"));
           }));
         })(),
-        props.only ? null : h(GameStatsBook, { t: t, characters: props.characters || [] }),
+        props.only ? null : h(GameStatsBook, { t: t, characters: props.characters || [], sendGameReport: props.sendGameReport, toast: props.toast }),
         h("div", { "data-wk": "gameintro", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.7, margin: "2px 2px 16px" } }, (typeof transShow === "function" ? transShow(props.intro || "邀角色开一局派对游戏。派对游戏可选正常 / 放水 / 观战，人不够能拉 NPC 凑数；约会是你和 TA 的两人秘密任务局。（不写进聊天记忆）") : props.intro || "邀角色开一局派对游戏。派对游戏可选正常 / 放水 / 观战，人不够能拉 NPC 凑数；约会是你和 TA 的两人秘密任务局。（不写进聊天记忆）")),
         // 分四类（她 2026-12-05「分类就按你说的四类做吧……就单字」）：样子照相机「玩一玩」那排——选中的套月洞门
         props.only ? null : h("div", { "data-wk": "gameshelftabs", style: { display: "flex", justifyContent: "center", gap: 4, margin: "0 0 16px" } },
@@ -3142,6 +3142,9 @@
   function GameStatsBook(props) {
     const t = props.t;
     const [open, setOpen] = useState("");
+    // 整本收起（她 2026-12-19「战绩本能不能点击收起来」）：记在 x_ 里，下次进来还是那样
+    const [fold, setFold] = useState(function () { try { return !!loadJSON("x_gameStatsFold", false); } catch (e) { return false; } });
+    const [sentAt, setSentAt] = useState({});
     const all = loadGameStats();
     if (!all.length) return null;
     const rows = (props.characters || []).map(function (c) {
@@ -3154,12 +3157,16 @@
       });
       const me = mine.filter(function (r) { return r.meWin; }).length, ta = mine.filter(function (r) { return (r.wins || []).indexOf(c.id) >= 0; }).length;
       const fav = Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; })[0];
-      return { c: c, n: mine.length, me: me, ta: ta, fav: fav, by: by };
+      return { c: c, n: mine.length, me: me, ta: ta, fav: fav, by: by, list: mine.slice(0, 30) };
     }).filter(Boolean).sort(function (a, b) { return b.n - a.n; });
     if (!rows.length) return null;
     return h("div", { "data-wk": "gamestats", style: { marginBottom: 18, padding: "12px 14px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } },
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 6 } }, "战绩本"),
-      rows.map(function (r) {
+      h("button", { "data-wk": "gamestatshead", "data-on": fold ? "0" : "1", onClick: function () { const v = !fold; setFold(v); try { saveJSON("x_gameStatsFold", v); } catch (e) {} }, className: "active:opacity-70",
+          style: { width: "100%", display: "flex", alignItems: "baseline", gap: 8, marginBottom: fold ? 0 : 6, background: "transparent", border: "none", padding: 0, textAlign: "left" } },
+        h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, "战绩本"),
+        h("span", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, rows.length + " 个人 · 共 " + all.length + " 局"),
+        h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, fold ? "展开" : "收起")),
+      fold ? null : rows.map(function (r) {
         const on = open === r.c.id;
         return h("div", { key: r.c.id, style: { borderTop: "1px solid " + t.line } },
           h("button", { "data-wk": "gamestatsrow", "data-on": on ? "1" : "0", onClick: function () { setOpen(on ? "" : r.c.id); }, className: "active:opacity-70",
@@ -3168,6 +3175,18 @@
             h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
               "一起 " + r.n + " 局 · 你赢 " + r.me + " · TA 赢 " + r.ta + (r.fav ? " · 最常玩" + r.fav : "")),
             h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, on ? "收起" : "›")),
+          on ? h("div", { "data-wk": "gamestatsgames", style: { padding: "0 0 10px" } }, r.list.map(function (x) {
+              // 每一局的总结（战报那段字一直存在 sig 里，「key|战报」）；忘了发的在这儿补发
+              const text = String(x.sig || "").slice(String(x.key || "").length + 1), d = new Date(x.ts || 0), sk = r.c.id + "|" + x.ts;
+              return h("div", { key: x.ts + x.sig, "data-wk": "gamestatsgame", style: { padding: "8px 0", borderBottom: "1px dashed " + t.line } },
+                h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+                  h("span", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, (d.getMonth() + 1) + "/" + d.getDate() + " " + x.zh + (x.meWin === true ? " · 你赢" : (x.wins || []).indexOf(r.c.id) >= 0 ? " · TA 赢" : "")),
+                  props.sendGameReport && text ? h("button", { "data-wk": "gamestatssend", "data-on": sentAt[sk] ? "1" : "0", disabled: !!sentAt[sk], onClick: function () {
+                      props.sendGameReport(r.c.id, { key: x.key, zh: x.zh, text: text, ids: x.ids, wins: x.wins, meWin: x.meWin }, true);
+                      setSentAt(Object.assign({}, sentAt, { [sk]: true })); (props.toast || function () {})("发给 " + (r.c.remark || r.c.name) + " 了");
+                    }, className: "active:opacity-70", style: { flexShrink: 0, minHeight: 28, padding: "0 10px", borderRadius: 999, border: "1px solid " + t.line, background: "transparent", color: sentAt[sk] ? t.fog : t.ink, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, sentAt[sk] ? "已发" : "发给 TA") : null),
+                text ? h("div", { style: { marginTop: 4, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, whiteSpace: "pre-wrap" } }, text) : null);
+            })) : null,
           on ? h("div", { style: { padding: "0 0 10px", display: "flex", flexWrap: "wrap", gap: 6 } },
             Object.keys(r.by).map(function (k) { const g = r.by[k];
               return h("span", { key: k, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, padding: "4px 10px", borderRadius: 999, border: "1px solid " + t.line } }, k + " " + g.n + " 局 · 你 " + g.me + " : TA " + g.ta); })) : null);
