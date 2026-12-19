@@ -20944,6 +20944,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     return w ? { ...x, outfit: w.outfit, photoOutfit: w.outfit, closet: "" } : x; });
   const TRIP_KIND = { self: "自拍", other: "别人帮忙拍的", group: "大家一起的合照" };
+  // 只重拍这一站的照片（群友 2026-12-19「旅行没有重拍」）：字不动，照这张卡存着的画面、镜头、谁入镜再拍一张；原因走相机共用的 askFix
+  const tripReshoot = async (trip, idx) => {
+    if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
+    const stop = trip.stops[idx], c = stop && stop.card; if (!c) throw new Error("这一站还没寄");
+    const ids = trip.ids || [], lead = (characters || []).find(x => x.id === ((c.castPids || [])[0] || (stop.sender === "all" ? ids[0] : stop.sender))) || (characters || []).find(x => x.id === ids[0]);
+    if (!lead) throw new Error("找不到入镜的人");
+    const uName = (camHerOf(lead.id) || {}).name || "她", meName = userName(camP()), kind = c.kind || "self";
+    const castIds = kind === "group" ? ids.concat(trip.meGo ? ["me"] : []) : [lead.id];
+    const cast = castIds.map(id => id === "me" ? { ...meSubject(null, meName, trip.meMask ? "mk:" + trip.meMask : camMe()), id: "me", name: meName } : (characters || []).find(x => x && x.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX);
+    const shotTx = String(c.shot || "").trim();
+    return castShotBlob(camApplyWear(cast.map(x => ({ ...x, closet: "" })), camWithLock(c.wear || {}, trip.wearLock, uName)), camShotScene(String(c.scene || stop.place || ""), shotTx), { kind: kind === "other" ? "other" : "self", costume: true, keepHair: true, popts: { closet: "", ...camShotOpts(shotTx) } });
+  };
   const tripCard = async (trip, idx, styles) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
     const stop = trip.stops[idx], ids = trip.ids || [], all = stop.sender === "all";
@@ -20993,7 +21005,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       try { addMemEntry({ text: (trip.meGo ? "和" + uName + "、" : "") + names.join("、") + "一起旅行，到了「" + stop.place + "」" + (stop.plan ? "，" + stop.plan : "") + "。明信片上写：" + texts.map(t => (((characters || []).find(c => c.id === t.pid) || {}).name || "") + "「" + t.text + "」").join(" "), tags: ["旅行"], charIds: who, knownBy: who, source: "auto" }); } catch (e) {}
     }
     const sv = (d && d.souvenir) || {};
-    return { blob, kind, kindZh: TRIP_KIND[kind], scene, shot: shotTx, texts, style, castPids: kind === "group" ? ids : [lead.id], mishap: String((d && d.mishap) || "").trim(), story: camT(d && d.story), souvenir: String(sv.name || "").trim() ? { name: String(sv.name).trim(), why: String(sv.why || "").trim(), pid: lead.id } : null };
+    return { blob, wear: camWearOf(d), kind, kindZh: TRIP_KIND[kind], scene, shot: shotTx, texts, style, castPids: kind === "group" ? ids : [lead.id], mishap: String((d && d.mishap) || "").trim(), story: camT(d && d.story), souvenir: String(sv.name || "").trim() ? { name: String(sv.name).trim(), why: String(sv.why || "").trim(), pid: lead.id } : null };
   };
   // 旅行的后续（她 2026-11-28「都做吧」）：reply 回明信片／journal 走完以后的旅行手账（总结＋下一趟想带她去哪）
   const tripMore = async (kind, trip, idx, extra) => {
@@ -43033,7 +43045,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onFashionPlan: fashionPlan, onFashionStage: fashionStage, onFashionReshoot: fashionReshoot, onCalPlan: calPlan, onCalMonth: calMonth, onCalReshoot: calReshoot, onPaintPlan: paintPlan, onPaintRoom: paintRoom, onPaintReshoot: paintReshoot, onPaintWrap: paintWrap, onCosPlan: cosPlan, onCosShot: cosShot, onCosReshoot: cosReshoot, onCosWrap: cosWrap, onBallPlan: ballPlan, onBallShot: ballShot, onBallReshoot: ballReshoot, onBallWrap: ballWrap, onSeriesPlan: seriesPlan, onSeriesShot: seriesShot, onSeriesReshoot: seriesReshoot, onSeriesWrap: seriesWrap, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripReshoot: tripReshoot, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onFashionPlan: fashionPlan, onFashionStage: fashionStage, onFashionReshoot: fashionReshoot, onCalPlan: calPlan, onCalMonth: calMonth, onCalReshoot: calReshoot, onPaintPlan: paintPlan, onPaintRoom: paintRoom, onPaintReshoot: paintReshoot, onPaintWrap: paintWrap, onCosPlan: cosPlan, onCosShot: cosShot, onCosReshoot: cosReshoot, onCosWrap: cosWrap, onBallPlan: ballPlan, onBallShot: ballShot, onBallReshoot: ballReshoot, onBallWrap: ballWrap, onSeriesPlan: seriesPlan, onSeriesShot: seriesShot, onSeriesReshoot: seriesReshoot, onSeriesWrap: seriesWrap, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
      meName: userName(camP()), meAvatar: camP() && camP().avatarImage, masks: (masks || []).filter(m => m && m.id && m.id !== maskPrimary).map(m => ({ id: m.id, name: m.name || "未命名面具", avatarImage: m.avatarImage || "" })), primaryMe: { name: userName(profile), avatarImage: profile && profile.avatarImage }, camMask: camMask, onCamMask: setCamMask, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,
