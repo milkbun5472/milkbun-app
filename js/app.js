@@ -40785,7 +40785,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       setScreen("castForm");
     },
     onClone: cloneChar,
-    onUnshelve: id => setShelved(id, false)
+    onUnshelve: id => setShelved(id, false),
+    onFolder: (id, f) => pC(p => p.map(c => c && c.id === id ? Object.assign({}, c, { folder: f || "" }) : c)),
+    onRenameFolder: (from, to) => pC(p => p.map(c => c && !c.npc && String(c.folder || "").trim() === from ? Object.assign({}, c, { folder: to }) : c))
   });else if (screen === "castForm") body = /*#__PURE__*/React.createElement(CastForm, {
     onAskAssistant: () => setScreen("assistant"),
     initial: editingChar,
