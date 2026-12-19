@@ -4535,6 +4535,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     putLiveCondition(local, prev, meta && meta.state ? meta.state.condition : undefined, ts);
     const newMood = meta && meta.mood || "";
     const moodPatch = newMood && newMood !== prev.mood ? { mood: newMood, moodTs: ts } : { mood: prev.mood || newMood, moodTs: prev.moodTs || (newMood ? ts : 0) };
+    // 自己写的心声卡那几栏、盲盒抽中哪张：记在这间房自己那份，不碰主线
+    if (meta && meta.extra && typeof meta.extra === "object" && Object.keys(meta.extra).length) local.extra = meta.extra;
+    if (meta && "tplId" in meta) local.tplId = meta.tplId || null;
     const next = clean
       ? { ...prev, ...local, thought: clean, thoughtUpdatedAt: ts, ...moodPatch, ts, turnId: meta && meta.turnId || null }
       : { ...prev, ...local, thought: null, thoughtUpdatedAt: 0, ...moodPatch, ts, turnId: meta && meta.turnId || null };
@@ -14291,7 +14294,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _pairList = _pairAsked && _pairPick ? freshPhotoPairsIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK) : null;   // 好几对时：第几对由他挑
       // 一张图里并排的一对（她 2026-10-25「我发一张图然后他一分为二换成情头」）：要情头、往回只找得到一张，就把这一张当成一对，他挑哪半是自己的
       // 心声卡盲盒（她 2026-12-16）：回复之前先抽这一轮用哪张，只把那张的栏交给他；收回来照同一张收、记下 tplId
-      const _tplRoll = !sideRoom && typeof stateTplRoll === "function" ? stateTplRoll(settingsFor(charId), (statesRef.current[charId] || {}).tplId) : null;
+      const _tplRoll = typeof stateTplRoll === "function" ? stateTplRoll(settingsFor(charId), ((sideRoom ? roomStatesRef.current[chatKey] : statesRef.current[charId]) || {}).tplId) : null;
       const _tplTurn = _tplRoll ? _tplRoll.tpl : (typeof stateTplFor === "function" ? stateTplFor(settingsFor(charId)) : null);
       const _pairSplit = _pairAsked && !_pairPick ? (freshUserPhoto(charId) || freshPhotoIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK)) : null;
       // 她要他帮【她自己】换头像（她 2026-10-22「能不能让他帮我换·我的头像，不是情头的时候」）：
@@ -16722,7 +16725,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 线上是「有新的才覆盖」(与线下的每轮自清相反)。给它加两道时效:自己的时间戳,
       // 以及连续 N 轮没有新心声就判过期——否则守卫拒一次就永远挂着旧念头。
       if (sideRoom) {
-        setRoomThought(chatKey, parsed.thought, { mood: roomTurnState && roomTurnState.mood, state: roomTurnState, turnId });
+        setRoomThought(chatKey, parsed.thought, { mood: roomTurnState && roomTurnState.mood, state: roomTurnState, turnId,
+          extra: typeof pickStateExtra === "function" && _tplTurn && _tplTurn.fields.length ? pickStateExtra(_tplTurn, roomTurnState && roomTurnState.extra) : null, tplId: _tplRoll ? _tplRoll.id : null });
       } else {
         const _live = statesRef.current[charId] || {};
         if ((parsed.thought && String(parsed.thought).toLowerCase() !== "null") || !_body) {
@@ -44004,7 +44008,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       onDelThought: what => delThought(!!roomCard, roomCard ? stateCardRoomKey : scc.id, what),
       wearSets: roomCard ? null : closetSetsOf((carryRef.current || {})[scc.id]),
       // 群里点开的：这个群写了心声卡就用群那张，栏还是这个人自己那套里加的（她 2026-12-10「群聊也要可以 html」）
-      tpl: roomCard || typeof stateTplFor !== "function" ? null : (() => { const own = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(scc.id), (statesRef.current[scc.id] || {}).tplId) : stateTplFor(settingsFor(scc.id)); const gt = stateCardGroup && activeGroup && typeof cleanStateTpl === "function" ? cleanStateTpl((gsFor(activeGroup.id) || {}).stateTpl) : null;
+      // 小房间也用自己写的心声卡（她 2026-12-19「小房间是不是吃不到 html」→ 改）：抽中哪张照房间自己那份记的 tplId
+      tpl: typeof stateTplFor !== "function" ? null : roomCard ? (typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(scc.id), (roomStates[stateCardRoomKey] || {}).tplId) : stateTplFor(settingsFor(scc.id))) : (() => { const own = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(scc.id), (statesRef.current[scc.id] || {}).tplId) : stateTplFor(settingsFor(scc.id)); const gt = stateCardGroup && activeGroup && typeof cleanStateTpl === "function" ? cleanStateTpl((gsFor(activeGroup.id) || {}).stateTpl) : null;
         return gt && String(gt.html || "").trim() ? { html: gt.html, fields: (gt.fields && gt.fields.length) ? gt.fields : ((own && own.fields) || []) } : own; })(),   // 群那张自己带了栏就照群的
       onSetWearing: roomCard ? null : v => { const live = statesRef.current[scc.id] || {}, now = Date.now(); setStateFor(scc.id, { ...live, wearing: v, wearingUpdatedAt: now, wearingRefreshPending: false, ts: now }); toast(characterText(scc, "改好了，下一轮他照这身来")); },
       roomName: roomMeta && roomMeta.name,
