@@ -6136,7 +6136,16 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   // 聊天顶上 NOW 那一格显示他那边此刻几点（她 2026-12-08）：原来显示的是这一段日程从几点开始，接着昨晚那一觉的那段永远是 00:00，
   //   看着像「现在 00:00」。几点照他那只钟（开了虚拟时间就是虚拟的，设了时区就是他当地的），这一段从几点到几点点开日程看。只管屏幕上那一格，喂给模型的照旧
-  const schedNowShowFor = char => { const b = schedNowBriefFor(char); if (!b) return b;
+  // ⚠️挑「在干嘛」那一段也得跟显示的几点同一只钟（她 2026-12-19：拨了虚拟时间，那格写 10:30，挑的却是现实 11:42 那段「回家吃午饭」；
+  //   日程页红线照虚拟画在 10:35 的咖啡店上）。没开「日程照这只钟排」时 schedNowBriefFor 按现实分钟挑，这里照虚拟分钟重挑一次
+  const schedNowShowFor = char => { let b = schedNowBriefFor(char); if (!b) return b;
+    try { const fr = window.ScheduleClock.characterFrame(char, Date.now());
+      if (fr && fr.virtual && !fr.schedFollow) {
+        const s = schedPlanOf(char, schedulesRef.current[char.id] || {});
+        const disp = s && Array.isArray(s.seqs) ? schedDisplaySeqs(char, s.seqs) : [];
+        const i = disp.length ? window.ScheduleClock.currentSeqIdx(disp, fr.minute) : -1, cur = i >= 0 ? disp[i] : null;
+        if (cur) b = { time: cur._myLabel || cur.time || "", title: cur.title || "", location: cur.location || "", place: cur.place || "", type: cur.type || "other", dev: !!cur.deviation };
+      } } catch (e) {}
     try { const m = Math.floor(window.ScheduleClock.characterFrame(char, Date.now()).minute); if (isFinite(m)) return { ...b, time: String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, "0") + ":" + String(((m % 60) + 60) % 60).padStart(2, "0") }; } catch (e) {}
     return b; };
   const schedNowBriefFor = char => {
