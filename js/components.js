@@ -2198,9 +2198,12 @@ function useBrowserKbPad() {
     };
     vv.addEventListener("resize", put); vv.addEventListener("scroll", put); put();
     // 聚焦输入框那一下就先染好（键盘还没升起来，resize 还没来）
-    const onFocus = e => { if (ref.current && e.target && ref.current.contains(e.target)) tint(); };
+    // 第三方输入法（讯飞这类带一排工具栏的）升起来报的高度常慢半拍、事后不一定再发 resize：输入栏下半截被压着，
+    //   点发送那一下落在键盘上、键盘收了没发出去（群友 2026-12-19）。聚焦后隔几拍再量一次补上
+    const later = [];
+    const onFocus = e => { if (ref.current && e.target && ref.current.contains(e.target)) { tint(); later.splice(0).forEach(clearTimeout); [150, 400, 800, 1300].forEach(ms => later.push(setTimeout(put, ms))); } };
     document.addEventListener("focusin", onFocus);
-    return () => { vv.removeEventListener("resize", put); vv.removeEventListener("scroll", put); document.removeEventListener("focusin", onFocus); if (ref.current) ref.current.style.paddingBottom = ""; untint(); };
+    return () => { vv.removeEventListener("resize", put); vv.removeEventListener("scroll", put); document.removeEventListener("focusin", onFocus); later.forEach(clearTimeout); if (ref.current) ref.current.style.paddingBottom = ""; untint(); };
   }, []);
   return ref;
 }
