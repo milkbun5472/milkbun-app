@@ -23515,9 +23515,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 「这几天」＝跟「AI 排剩下这几天」写的是同一段：今天到本周日。
   // 过去那几天不在里面——它们带着碎碎念和偏差，是回看的料，要删得一天一天点。
-  const schedWeekKeysFrom = char => {
-    const today = schedLocalDayKey(char), dowMon = (schedParseKey(today).getDay() + 6) % 7;
-    return Array.from({ length: 7 - dowMon }, (_, i) => schedShiftDayKey(today, i));
+  // 管哪一周（她 2026-12-19「日程点在那一天就补那一周的」）：dayKey＝日历上点开的那一天；不给就是这一周。
+  //   这一周从今天起到周日；后面的周整周七天；已经过去的周一天都不给
+  const schedWeekKeysFrom = (char, dayKey) => {
+    const today = schedLocalDayKey(char);
+    const mon = schedShiftDayKey(dayKey || today, -((schedParseKey(dayKey || today).getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => schedShiftDayKey(mon, i)).filter(k => k >= today);
   };
   // ── 两个人的日程要对得上（她 2026-08-31：「有关系的两个人日程生成的时候会参考
   // 对方的，比如说 10 点去咖啡厅两边都会写」）──
@@ -43546,10 +43549,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onCopyMaskSched: copyMaskSched, onParseTimetable: parseTimetable, onSaveClasses: saveClassRows,
     onDelTimed: delCalTimedEvent,
     // 手动重排：只重排【今天到本周日】。手动这一下也记账，免得随后自动那档又跑一遍。
-    onGenWeek: async (c, wish) => {
-      const today = schedLocalDayKey(c), dowMon = (schedParseKey(today).getDay() + 6) % 7;
-      const ok = await genScheduleWeek(c, { force: true, from: today, count: 7 - dowMon, wish: wish || "" });
-      window.AutoGate.mark("schedule|" + c.id, schedMondayOf(today), ok);
+    onGenWeek: async (c, wish, dayKey) => {
+      const keys = schedWeekKeysFrom(c, dayKey);
+      if (!keys.length) { toast("那一周已经过去了"); return; }
+      const ok = await genScheduleWeek(c, { force: true, from: keys[0], count: keys.length, wish: wish || "" });
+      window.AutoGate.mark("schedule|" + c.id, schedMondayOf(keys[0]), ok);
     },
     // 删：单天一处、整周一处，都落到同一个 delSchedDays 上
     schedWeekKeys: schedWeekKeysFrom,
@@ -43565,9 +43569,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const n = delSchedDays(c.id, dayKey);
       if (n) toast((c.remark || c.name) + " 这天 AI 排的日程删了");
     },
-    onDelSchedWeek: c => {
-      const n = delSchedDays(c.id, schedWeekKeysFrom(c));
-      toast(n ? (c.remark || c.name) + " 今天到周日 AI 排的日程删了（" + n + " 天）" : "这几天本来就没有 AI 排的日程");
+    onDelSchedWeek: (c, dayKey) => {
+      const n = delSchedDays(c.id, schedWeekKeysFrom(c, dayKey));
+      toast(n ? (c.remark || c.name) + " 那一周 AI 排的日程删了（" + n + " 天）" : "这几天本来就没有 AI 排的日程");
     }
   });else if (screen === "config") body = /*#__PURE__*/React.createElement(Config, {
     // 预览台回来时直接落在主题工作台那一栏，不用她再翻一次（v65.00）

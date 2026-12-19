@@ -5688,6 +5688,11 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
   // ⚠️外壳 overflow-hidden 是第二道：日历这一页里有写死高度的格子和绝对定位的 FAB，
   //   哪天再有东西撑高，也只许它在自己那一格里出界，不许把整页顶出视口
   //   ——一旦顶出去，那一下滚动是【滚不回来的】（html/body overflow:hidden）。
+  // AI 排／删管的是点开那天所在的那一周（她 2026-12-19）：这一周从今天到周日，后面的周整周，过去的周不给
+  const wkKeys = isCharView && curChar && typeof schedWeekKeys === "function" ? (schedWeekKeys(curChar, daySel) || []) : [];
+  const wkThis = !wkKeys.length || wkKeys.indexOf(todayKey) >= 0;
+  const wkRange = wkKeys.length ? String(wkKeys[0]).slice(5).replace("-", "/").replace(/^0/, "") + "–" + String(wkKeys[wkKeys.length - 1]).slice(5).replace("-", "/").replace(/^0/, "") : "";
+  const wkLabel = wkThis ? "AI 排剩下这几天" : "AI 排 " + wkRange + " 这一周";
   return h("div", { "data-wk": "calpage", className: "h-full flex flex-col overflow-hidden", style: Object.assign({ position: "relative" },
       typeof pageSkin === "function" ? pageSkin("paper", t, { base: t.bg2, strength: 1.2 }) : { background: t.bg2 }) },
     // 顶栏收成一行：返回 + 年份在左，经期/今天在右。原来那个「日历 / CALENDAR」大标题
@@ -5712,9 +5717,10 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
         view === "mine" && onParseTimetable && onSaveClasses && h("button", { "data-wk": "calfabitem", "data-part": "classes", onClick: () => { setFab(false); setClassOpen(true); }, className: "w-full text-left active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, padding: "13px 16px" } }, "📚　导入课表"),
         isCharView && h("button", { "data-wk": "calfabitem", "data-part": "genweek", onClick: () => { setFab(false); if (!onGenWeek) return;
           // 排之前问一句方向（群友 2026-10-25：「许愿一个可以给 AI 排日程提供方向」）；不填就照旧让他自己排
-          const asked = requestAppPrompt("AI 排剩下这几天", characterText(curChar, "这几天想让 " + ((curChar && (curChar.remark || curChar.name)) || "他") + " 怎么过？可以不填，不填就他自己排。只给方向，具体怎么排还是他自己定。"), "",
-            v => onGenWeek(curChar, String(v || "").trim()), "排", { multiline: true, maxLength: 200, placeholder: "比如：这周在赶稿，少出门；周三晚上约了我吃饭" });
-          if (!asked) onGenWeek(curChar); }, disabled: genWeekBusy, className: "w-full text-left active:opacity-60 disabled:opacity-40", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, padding: "13px 16px", borderTop: "1px solid " + t.line } }, genWeekBusy ? "　　正在排…" : "✨　AI 排剩下这几天"),
+          // 排的是日历上点开那天所在的那一周（她 2026-12-19）：这一周从今天起，后面的周整周
+          const asked = requestAppPrompt(wkLabel, characterText(curChar, "这几天想让 " + ((curChar && (curChar.remark || curChar.name)) || "他") + " 怎么过？可以不填，不填就他自己排。只给方向，具体怎么排还是他自己定。"), "",
+            v => onGenWeek(curChar, String(v || "").trim(), daySel), "排", { multiline: true, maxLength: 200, placeholder: "比如：这周在赶稿，少出门；周三晚上约了我吃饭" });
+          if (!asked) onGenWeek(curChar, "", daySel); }, disabled: genWeekBusy || !wkKeys.length, className: "w-full text-left active:opacity-60 disabled:opacity-40", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, padding: "13px 16px", borderTop: "1px solid " + t.line } }, genWeekBusy ? "　　正在排…" : "✨　" + (wkKeys.length ? wkLabel : "那一周已经过去了")),
         // 排日程时一直记着（群友 2026-11-04）：许愿是这一次的，这一格是常驻的，自动排也带上
         isCharView && schedKeepOf && onSchedKeep && h("button", { "data-wk": "calfabitem", "data-part": "keep", onClick: () => { setFab(false);
           requestAppPrompt("排日程时一直记着", characterText(curChar, "以后每次给 " + ((curChar && (curChar.remark || curChar.name)) || "他") + " 排日程（自动排、手动排都算）都带着这句方向。只给方向，哪天放得进、怎么放还是他自己排。清空就不带了。"),
@@ -5724,14 +5730,14 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
         // 删掉这几天 AI 排的（她 2026-09-18）。算一下真有几天，按钮上写清删几天——
         // 「删除」两个字底下藏着多少东西，得让她在按之前就看见。
         isCharView && (() => {
-          const keys = typeof schedWeekKeys === "function" ? (schedWeekKeys(curChar) || []) : [];
+          const keys = wkKeys;
           const have = keys.filter(k => ((schedules || {})[curChar.id] || {})[k]).length;
           return h("button", { "data-wk": "calfabitem", "data-part": "delweek",
             onClick: () => {
               setFab(false);
               requestAppConfirm("删掉 " + (curChar.remark || curChar.name) + " 这 " + have + " 天 AI 排的日程？",
-                "删的是今天到周日、AI 排的那几天，手填的日程和过去那几天不动。删完不会自动再排，想重排点「AI 排剩下这几天」。",
-                () => onDelSchedWeek && onDelSchedWeek(curChar), "删掉");
+                "删的是" + (wkThis ? "今天到周日" : wkRange + " 这一周") + "、AI 排的那几天，手填的日程和过去那几天不动。删完不会自动再排，想重排点「" + wkLabel + "」。",
+                () => onDelSchedWeek && onDelSchedWeek(curChar, daySel), "删掉");
             },
             disabled: !have,
             className: "w-full text-left active:opacity-60 disabled:opacity-40",
