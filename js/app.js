@@ -11831,7 +11831,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       scope: { chat: true, subjects: false, lifestyle: false, diary: false, study: false, creative: false, social: false, debate: false } }, e, { charIds: [id] }));
     if (_cardLore.length) saveLore(_cardLore.concat(loreRef.current || []));
     // 卡里的开场白（first_mes）落成 TA 的第一句话——原来直接丢了
-    if (parsed.greeting) pChat(id, () => [{ role: "assistant", content: parsed.greeting, ts: Date.now(), read: false }]);
+    // 一行一条（导入页那一格已经按句拆好、她也可能改过）
+    if (parsed.greeting) { const now = Date.now(); pChat(id, () => String(parsed.greeting).split(/\n+/).map(x => x.trim()).filter(Boolean).map((x, i) => ({ role: "assistant", content: x, ts: now + i, read: false }))); }
     setCardImportOpen(false);
     toast("已导入「" + (parsed.name || "新角色") + "」：人设" + (parsed.longMem ? "＋长期记忆" : "") + ((parsed.seeds || []).length ? "＋" + parsed.seeds.length + " 条记忆种子" : "") + ((parsed.lore || []).length ? "＋" + parsed.lore.length + " 条世界书" : "") + (parsed.greeting ? "＋开场白" : "") + "，去人格档案馆点开补头像/线路吧");
   };

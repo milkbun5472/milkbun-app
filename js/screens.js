@@ -26,6 +26,17 @@ function cardStripScaffold(text) {
   if (at >= 0) out = out.slice(0, at);
   return out.replace(/\n{3,}/g, "\n\n").trim();
 }
+// 开场白一行一句（她 2026-12-19「为啥开场白不会分句」）：有的卡把几句写成「Riley: …Riley: …」首尾相连，
+//   在「名字:」前面断开、把名字去掉；导入时每一行落成一条消息
+function cardSplitGreeting(text, name) {
+  let t = String(text || "");
+  const nm = String(name || "").trim();
+  if (nm) {
+    const esc = nm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    t = t.replace(new RegExp("\\s*" + esc + "\\s*[:：]\\s*", "g"), "\n");
+  }
+  return t.split(/\n+/).map(x => x.trim()).filter(Boolean).join("\n");
+}
 // 一张卡里可能夹着的「跟 app 打架」的东西，导入前挑明，不偷偷吞掉
 function cardWarnings(text, hadExample) {
   const w = [];
@@ -174,7 +185,7 @@ function parseCharCard(raw, userName) {
   const nm = out.name || "TA";
   out.persona = cardFillNames(cardStripScaffold(out.persona), nm, userName);
   out.longMem = cardFillNames(out.longMem, nm, userName);
-  out.greeting = cardFillNames(cardStripScaffold(out.greeting), nm, userName);
+  out.greeting = cardSplitGreeting(cardFillNames(cardStripScaffold(out.greeting), nm, userName), nm);
   out.tagline = cardFillNames(out.tagline, nm, userName);
   out.seeds = (out.seeds || []).map(x => ({ text: cardFillNames(x.text, nm, userName), pinned: x.pinned })).filter(x => x.text);
   out.lore = (out.lore || []).map(x => Object.assign({}, x, { payload: cardFillNames(x.payload, nm, userName) }));
