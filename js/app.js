@@ -8577,7 +8577,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   睡觉那段不发，名额满了不发。上次看到在哪段记在本机：App 关着的时候 TA 换过段，下次打开也照样掷一次（只补一次，不按错过几段补好几条）——
       try {
         const segSeen = window.__storySeg = window.__storySeg || (typeof loadJSON === "function" ? loadJSON("x_storySeg", {}) : {}) || {};
-        let segDirty = false;
+        let segDirty = false, qDirty = false;
+        const storyQ = (loadJSON("x_storyQueue", []) || []).filter(x => typeof x === "string");
         (characters || []).forEach(c => {
           if (!c || c.npc || !storyOnFor(c.id)) return;
           // 跟朋友圈同一道闸（她 2026-11-20「是不是漏了时间段不刷新的闸」）：免打扰里勾了后台不跑／不发主动消息、面具在休息、收起来的人，都不自己发
@@ -8587,9 +8588,22 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const k = schedLocalDayKey(c) + "#" + (sg.cur.time || sg.idx), was = segSeen[c.id];
           if (was !== k) { segSeen[c.id] = k; segDirty = true; }
           if (!was || was === k || !storyRoomFor(c.id) || Math.random() >= 0.2) return;
-          storyMake(c, "");
+          // 掷中的先排队，不当场发（她 2026-12-19「一到六点一下子刷了三条」：免打扰一解除、或者一早打开，攒着的人同一轮一起掷）
+          if (storyQ.indexOf(c.id) < 0) { storyQ.push(c.id); qDirty = true; }
         });
         if (segDirty && typeof saveJSON === "function") saveJSON("x_storySeg", segSeen);
+        // 一轮最多发一条，任意两条之间隔 15 分钟（她定的）；排着的照顺序一条条错开发，发之前再看一眼还该不该发
+        const STORY_GAP = 15 * 60000, lastAt = Number(loadJSON("x_storyLastAt", 0)) || 0;
+        while (storyQ.length && !quietNow("pro") && Date.now() - lastAt >= STORY_GAP) {
+          const id = storyQ.shift(); qDirty = true;
+          const c = (characters || []).find(x => x && x.id === id);
+          if (!c || c.npc || !storyOnFor(c.id) || !autoRefreshOn("moments", c.id) || !storyRoomFor(c.id)) continue;
+          const sg = typeof schedNowSegFor === "function" ? schedNowSegFor(c) : null;
+          if (sg && sg.cur && sg.cur.type === "sleep") continue;
+          storyMake(c, ""); saveJSON("x_storyLastAt", Date.now());
+          break;
+        }
+        if (qDirty) saveJSON("x_storyQueue", storyQ.slice(0, 30));
       } catch (e) {}
       // —— 每天至少发几条朋友圈／论坛（她 2026-11-30：「给角色设一个每天必须发至少几条……我想让他们主动发，热闹起来」）——
       //   数一个全局、每人可覆盖（AutoRefreshPolicy.dailyTarget）。按 TA 自己的钟，醒着的 9 点到 23 点平均切几段，到了下一段还没发够就补一条；
