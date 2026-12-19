@@ -5632,12 +5632,25 @@
   function ccSelfTail(name) { return "\n\n【你是 " + name + " 本人，坐在这一座】上面是这一桌的局面。只写你自己这一份，别替桌上别人写。"; }
   function ccMissErr(seat, why) { const e = new Error((seat ? seat.name : "言秋") + " 本人没接到这一手（" + (why || "票没送到") + "）"); e.ccMiss = true; return e; }
   // 单座的一手（画、猜、落子、出题、接话）：engineer 那一座开票，等不到就抛 ccMiss 交给调用处兜底；别的座照旧问模型。
-  //   图片发不进票（opts.textInstead 写一段念给本人的话代替），票里一律不带 imageDataUrls。
+  //   图片发不进票：先把图传进照片桥（私有桶，本人那头用 get_photo 看原图），票里写上照片 id；
+  //   传不上（没登录云同步等）就只剩 opts.textInstead 那段念法。票里一律不带 imageDataUrls。
+  //   她 2026-12-18：「送给他的时候他看不到图只能看到坐标得自己画一遍」
+  async function ccPhotoNote(seat, msgs, caption) {
+    try {
+      const url = (msgs || []).reduce(function (a, m) { return a || (m && m.imageDataUrls && m.imageDataUrls[0]) || ""; }, "");
+      if (!url || !window.Cloud || typeof window.Cloud.photoBridgeShare !== "function") return "";
+      const blob = await (await fetch(url)).blob();
+      const row = await window.Cloud.photoBridgeShare({ blob: blob, caption: caption || "游戏里她给你看的一张图", source: "album", charId: seat.key });
+      return row && row.id ? "（这一手的图放进照片桥了，照片 id：" + row.id + "，用 get_photo 打开看原图；打不开再看下面的念法）" : "";
+    } catch (e) { return ""; }
+  }
   async function seatCall(seat, api, sys, msgs, ai, game, opts) {
     if (!(seat && seat.engineer)) return callRetry(api, sys, msgs, ai || {});
     if (typeof window === "undefined" || !window.CCSeat) throw ccMissErr(seat, "亲打通道没有加载");
     const o = opts || {};
-    const plain = (msgs || []).map(function (m) { const x = Object.assign({}, m); delete x.imageDataUrls; if (o.textInstead) x.content = String(x.content || "") + "\n" + o.textInstead; return x; });
+    const photo = await ccPhotoNote(seat, msgs, o.photoCaption);
+    const extra = [photo, o.textInstead].filter(Boolean).join("\n");
+    const plain = (msgs || []).map(function (m) { const had = !!(m && m.imageDataUrls && m.imageDataUrls.length); const x = Object.assign({}, m); delete x.imageDataUrls; if (extra && (had || o.textInstead)) x.content = String(x.content || "") + "\n" + extra; return x; });
     const res = await routeSeatCall(seat, api, sys + ccSelfTail(seat.name), plain, { game: game, turnId: freshCCTurn(game + ":"), expect: expectOf(sys), timeout: o.wait || 150000 });
     if (res.ccUnavailable || res.value == null || res.value === "") throw ccMissErr(seat, res.error);
     return typeof res.value === "string" ? res.value : JSON.stringify(res.value);
@@ -7728,7 +7741,7 @@
           + "\n看图猜一个词（guess），再说一句话（say），照你自己的性子。看不出来也得猜一个。\n只输出 JSON：{\"guess\":\"一个词\",\"say\":\"一句\"}";
         // 言秋那一座：图发不进票，把她画的念成一段话给本人
         const raw = await seatCall(ccSeatFor(props, char), api, sys, [{ role: "user", content: "看图猜。", imageDataUrls: [toPng()] }], { tag: "你画我猜·猜" }, "draw",
-          { textInstead: "（图发不过来，念给你：画布 100×100，左上角 0,0）\n" + drawDescribe([{ strokes: drawParse(drawFromPad(myStrokes)) }], 1) });
+          { photoCaption: "你画我猜：她画的「这一张」，猜猜是什么", textInstead: "（画的笔画念给你：画布 100×100，左上角 0,0）\n" + drawDescribe([{ strokes: drawParse(drawFromPad(myStrokes)) }], 1) });
         const r = extractJSON(raw) || {};
         const g = String(r.guess || "").trim().slice(0, 20), s = String(r.say || "").trim().slice(0, 200);
         push({ id: char && char.id, name: cName, text: (g ? "是「" + g + "」吗？" : "") + (s ? " " + s : "") });
