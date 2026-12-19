@@ -23,3 +23,10 @@ test("她那种写法的卡：名字 Riley Hart、开场白按 Riley: 拆", () =
   assert.strictEqual(p.name, "Riley Hart");
   assert.strictEqual(p.greeting, "hiii it's riley\nfrom today");
 });
+test("从文档 App 复制来的卡（不换行空格、零宽字符）也认出姓名", () => {
+  const sc = fs.readFileSync(path.join(__dirname, "..", "js/screens.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "..", "js/screens-ui.js"), "utf8");
+  const { parseCharCard } = new Function(sc.slice(sc.indexOf("function cardFillNames"), sc.indexOf("function CardImportSheet")) + "\nreturn { parseCharCard };")();
+  for (const line of ["•\u00a0姓名：\u00a0Riley Hart。朋友叫他 Ri", "\u200b• 姓名：Riley Hart。", "●\t姓名:\u3000Riley Hart，队友叫他 Hart"]) {
+    assert.strictEqual(parseCharCard("【一句话】\n冰球队队长。\n\n【基本信息】\n" + line + "\n• 性别：男", "Lisa").name, "Riley Hart", line);
+  }
+});
