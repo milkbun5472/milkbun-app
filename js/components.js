@@ -5359,7 +5359,9 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
   //   看角色那页：日程跟着钟排就问 schedNowDate；没跟着排、但他那只钟开着，红线和今天也照他的钟（她 2026-11-01「不行啊」：角色那页还停在现实）
   const _vcNow = id => typeof vclockMap === "function" && typeof vclockCfg === "function" && vclockCfg(id) ? new Date(vclockMap(Date.now(), id)) : null;
   const today = _viewChar
-    ? ((typeof schedNowDate === "function" && window.ScheduleClock && window.ScheduleClock.planFollows(_viewChar) ? schedNowDate(_viewChar) : null) || _vcNow(_viewChar.id) || new Date())
+    // 角色那页的「今天」和红线只在「日程照这只钟排」开着时跟他的钟（她 2026-12-19「改吧」：跟 NOW 那格、「此刻在干嘛」同一条规矩，
+    //   关着时日程照现实走，红线画在虚拟时刻上就对不上那一段）。我自己那页照旧跟主面具的钟
+    ? ((typeof schedNowDate === "function" && window.ScheduleClock && window.ScheduleClock.planFollows(_viewChar) ? schedNowDate(_viewChar) : null) || new Date())
     : (_vcNow(null) || new Date());
   const todayKey = calPadKey(today.getFullYear(), today.getMonth(), today.getDate());
   // 钟开着、但「日程照这只钟的日子排」关着（她 2026-11-03 转群友：「排过的点进去空的」）：
