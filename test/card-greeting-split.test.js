@@ -12,3 +12,14 @@ test("导入角色卡：开场白按「名字:」和换行拆句，导入时一�
   assert.ok(src.includes("out.greeting = cardSplitGreeting("));
   assert.ok(rd("js/app.js").includes('String(parsed.greeting).split(/\\n+/)'));
 });
+test("纯文本卡「• 姓名：Riley Hart。朋友叫他 Ri」认出名字是 Riley Hart", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "js/screens.js"), "utf8");
+  assert.ok(src.includes('out.name = m[1].split(/[。，,;；（(、！!？?]/)[0].trim()'));
+});
+test("她那种写法的卡：名字 Riley Hart、开场白按 Riley: 拆", () => {
+  const sc = fs.readFileSync(path.join(__dirname, "..", "js/screens.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "..", "js/screens-ui.js"), "utf8");
+  const { parseCharCard } = new Function(sc.slice(sc.indexOf("function cardFillNames"), sc.indexOf("function CardImportSheet")) + "\nreturn { parseCharCard };")();
+  const p = parseCharCard("【一句话】\nLaurel Ridge 高中冰球队队长。\n\n【基本信息】\n• 姓名：Riley Hart。朋友叫他 Ri，队友叫他 Hart。\n• 性别：男\n\n【开场白】\nRiley: hiii it's rileyRiley: from today", "Lisa");
+  assert.strictEqual(p.name, "Riley Hart");
+  assert.strictEqual(p.greeting, "hiii it's riley\nfrom today");
+});

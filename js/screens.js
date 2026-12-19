@@ -130,7 +130,8 @@ function parseCharCard(raw, userName) {
       || text.match(/^[ \t]*(?:[-*•+][ \t]*)?(?:#{1,6}[ \t]*)?(?:(?:\*\*|[【\[〔])[ \t]*)?(?:名字|姓名|角色名|人物名|name)[ \t]*(?:(?:\*\*|[】\]〕])[ \t]*)?(?:[:：][ \t]*)?[「"'\[]?([^\n」"'\]]{1,20})/im)
       || text.match(/名字[「"']([^」"']+)[」"']/)
       || text.match(/^#[ \t]*([^\n#]{1,20})[ \t]*$/m);
-    if (m) out.name = m[1].trim().replace(/[*_`]/g, "");
+    // 「姓名：Riley Hart。朋友叫他 Ri」：名字到第一个句读为止，后面的是介绍
+    if (m) out.name = m[1].split(/[。，,;；（(、！!？?]/)[0].trim().replace(/[*_`]/g, "");
     const secs = splitDocSections(text, CARD_SEC_KWS);
     const find = kws => secs.find(s => kws.some(k => s.title.toLowerCase().includes(k)));
     // 先挑种子再挑长期记忆：「记忆库种子」里也含着「记忆」两个字
