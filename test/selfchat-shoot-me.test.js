@@ -8,3 +8,7 @@ test("给自己「生成我的自拍」走完整那条：drawChatSelfie 里认�
   const sc = a.slice(a.indexOf('screen === "selfchat" && activeChar'), a.indexOf('screen === "sim") body'));
   assert.ok(!sc.includes("window.__selfDrawNow(\"self\", w)"), "不再绕路");
 });
+test("给自己的照片面板不显示「叫 TA 拍」", () => {
+  const c = fs.readFileSync(path.join(__dirname, "..", "js/components.js"), "utf8");
+  assert.ok(c.includes('...(selfMode ? [] : [["ask", "叫 TA 拍"]])'));
+});
