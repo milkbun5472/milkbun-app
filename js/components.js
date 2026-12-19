@@ -21740,6 +21740,16 @@ function offNovelPeople(chars, meChar, meAccent) {
 function offBody(t, text, accent, whoId, sayZh, people, msgId) {
   // <#0.5#> 停顿记号只给语音用，线下正文里不摆（群里 2026-10-10：「线下听说也会漏」）
   const segs = offSplit(typeof stripPauseMarks === "function" ? stripPauseMarks(text) : text);
+  // 台词后面紧跟「| 中文」（群友 2026-12-19 截图：模型在一段里写 "Yeah…" | 嗯…。"Come on…" | 走吧…——竖线和中文原样摆着、旁边又机翻一遍）：
+  //   把竖线后那句中文认成这句台词自带的译文，从叙述里摘掉，交给台词那颗「译」
+  const inlineZh = {};
+  for (let i = 0; i < segs.length - 1; i++) {
+    if (segs[i].k !== "say" || segs[i + 1].k !== "prose") continue;
+    const m = String(segs[i + 1].s).match(/^\s*[|｜]\s*([^\n"“「『|｜]+?)(?=\s*["“「『]|\n|$)/);
+    if (!m) continue;
+    inlineZh[i] = m[1].trim();
+    segs[i + 1] = Object.assign({}, segs[i + 1], { s: String(segs[i + 1].s).slice(m[0].length).replace(/^[ \t]+(?=\S)/, " ") });
+  }
   // 粤语台词里有的句子一个粤语专用字都没有（她 2026-10-30 截图：「陸啟架車下晝兩點幾到機場……」没有译键）：
   //   这一段台词里只要有一句认出是粤语，别的写着繁体的台词句也当粤语挂「译」——只看台词、只认繁体，叙述和简体普通话不碰
   const _yueHere = typeof translatableLang === "function" && segs.some(x => x.k === "say" && offSaySentences(x.s).some(sen => translatableLang(sen) === "粤语"));
@@ -21758,7 +21768,7 @@ function offBody(t, text, accent, whoId, sayZh, people, msgId) {
       color: ink, fontWeight: 600,
       background: "linear-gradient(180deg, transparent 12%, " + offA(ac || t.tint, d ? 0.16 : 0.13) + " 12%, " + offA(ac || t.tint, d ? 0.16 : 0.13) + " 92%, transparent 92%)",
       borderRadius: 2, padding: "0 1px", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone"
-    } }, typeof TransText === "function" ? offSaySentences(x.s).map((sen, k) => h(TransText, { key: k, text: sen, ink: ink, inline: true, size: 13, zhReady: offSayZhOf(sayZh, sen), zhSave: msgId && typeof window.__saveMsgZh === "function" ? z => window.__saveMsgZh(msgId, sen, z) : null, langHint: _hintOf(sen) })) : x.s); }));
+    } }, typeof TransText === "function" ? (inlineZh[i] ? [x.s] : offSaySentences(x.s)).map((sen, k) => h(TransText, { key: k, text: sen, ink: ink, inline: true, size: 13, zhReady: inlineZh[i] || offSayZhOf(sayZh, sen), zhSave: msgId && typeof window.__saveMsgZh === "function" ? z => window.__saveMsgZh(msgId, sen, z) : null, langHint: _hintOf(sen) })) : x.s); }));
   return whoId && typeof TransWho === "function" ? h(TransWho, { id: whoId }, out) : out;
   // ↑ 引号里那句话是外语时挂「译」（群友 2026-10-20：「线下外语不翻译」）：整段正文是中文叙述、只有台词是外语，
   //   按整段探语种永远探成中文，所以按一句句台词挂。中文台词原样返回、零开销；翻译走免费那条，跟线上气泡同一套。
