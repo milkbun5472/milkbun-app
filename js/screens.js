@@ -122,7 +122,8 @@ function parseCharCard(raw, userName) {
   if (!asJson) {
     // 整段用 <persona>…</persona> <world_info>…</world_info> 这种标签分块的卡也认：
     //   单独一行的开标签当成一节的标题，闭标签丢掉。大写的 <START> 不碰（那是对话示例的界碑）。
-    const text = text0.replace(/^[ \t]*<\/[a-z][a-z0-9_-]*>[ \t]*$/gm, "")
+    // 从文档 App 复制来的常带不换行空格、全角空格、零宽字符和各式圆点：先统一，不然「• 姓名：」那一行认不出
+    const text = text0.replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, " ").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/^([ \t]*)[●○◦▪▫・‣⁃∙](?=[ \t])/gm, "$1•").replace(/^[ \t]*<\/[a-z][a-z0-9_-]*>[ \t]*$/gm, "")
       .replace(/^[ \t]*<([a-z][a-z0-9_-]*)>[ \t]*$/gm, (_, tag) => "## " + tag);
     // 「# X · 角色卡」「名字：X」「【姓名】X」「**姓名**：X」「名字「X」」，最后才退到第一个 # 标题
     // 「# X · 角色卡」：只在一行里找，名字里不带空格以外的分隔——原来 \s* 能跨行、又跟名字那段的空格重叠，长串空格回溯卡死
