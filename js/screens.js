@@ -30,11 +30,15 @@ function cardStripScaffold(text) {
 //   在「名字:」前面断开、把名字去掉；导入时每一行落成一条消息
 function cardSplitGreeting(text, name) {
   let t = String(text || "");
-  const nm = String(name || "").trim();
-  if (nm) {
+  // 卡名常是全名（Riley Chen），句子前只写 Riley：卡名、卡名第一个词、开场白开头那个「X:」都认
+  let head = (t.trim().match(/^([A-Za-z0-9_\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]{1,20})\s*[:：]/) || [])[1] || "";
+  if (head && t.split(new RegExp(head + "\\s*[:：]")).length < 3) head = "";   // 开头那个「X:」要出现两次以上才算说话人
+  const full = String(name || "").trim();
+  const names = [full, full.split(/\s+/)[0], head].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => b.length - a.length);
+  names.forEach(nm => {
     const esc = nm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    t = t.replace(new RegExp("\\s*" + esc + "\\s*[:：]\\s*", "g"), "\n");
-  }
+    t = t.replace(new RegExp("(^|\\s*)" + esc + "\\s*[:：]\\s*", "g"), "\n");
+  });
   return t.split(/\n+/).map(x => x.trim()).filter(Boolean).join("\n");
 }
 // 一张卡里可能夹着的「跟 app 打架」的东西，导入前挑明，不偷偷吞掉
