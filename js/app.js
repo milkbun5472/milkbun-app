@@ -16999,7 +16999,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const drawChatSelfie = async ({ chatKey, charId, sid, photoKind, photoScene, keySuffix, askAngle }) => {
     // 「给自己」不在角色名单里（她 2026-12-16「给角色发自拍不用那么久，给自己就会很久」）：原来这儿找不到人就直接回去，
     //   那张「拍照中」一直挂到超时——不是慢，是压根没画。给自己时拿一个只有名字的「对面」顶上，画的本来就是她
-    const realChar = characters.find(c => c.id === charId) || (charId === SELF_CHAT_ID ? { id: SELF_CHAT_ID, name: userName(profile), persona: "", isSelf: true } : null);
+    // ⚠️这里不能写 userName(profile)：下面这个函数里另有一句 const profile，那一句之前读它就是「Cannot access 'profile' before initialization」，
+    //   给自己一走到这儿就炸（群友 2026-12-19「给自己那里还是用不了生成自拍」）
+    const realChar = characters.find(c => c.id === charId) || (charId === SELF_CHAT_ID ? { id: SELF_CHAT_ID, name: userName(profileFor(charId)), persona: "", isSelf: true } : null);
     if (!realChar) return;
     const uName = userName(profileFor(charId));
     // TA 帮我拍：被拍的是她，照「别人拍的」那一档画（见 meSubject）
@@ -42608,9 +42610,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 先落一张「拍照中」，画好再换成照片（她 2026-12-16「拍自拍这个也可以改成落一张卡」）：原来画完才出现
     // 照片面板里的「生成我的自拍」（群友 2026-12-19「给自己那里还是用不了生成自拍」）：原来走的是跟角色聊天那条（要对面那个人的画风、认的面具），
     //   这里没有对面那个人，一点就失败。改成跟「画」同一条：照当前面具的外貌、参考照锁脸
-    onShootMe: (scene, third) => { const w = String(scene || "").trim(); if (!w) return;
-      Promise.resolve().then(() => window.__selfDrawNow("self", w)).catch(e => toast("没画出来：" + String((e && e.message) || e).slice(0, 80))); },
-    onSelfDraw: window.__selfDrawNow = async (kind, what) => {
+    onSelfDraw: async (kind, what) => {
       if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
       const sid = "sd_" + Date.now(), t0 = Date.now();
       pChat(SELF_CHAT_ID, p => [...p, { role: "user", kind: "selfie", sid, imgKey: null, pending: true, desc: what, photoKind: kind === "self" ? "myself" : "view", content: "[照片] " + what, ts: t0, read: true }]);
