@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.511";
+const APP_VERSION = "v91.513";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -6141,8 +6141,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   // 聊天顶上 NOW 那一格显示他那边此刻几点（她 2026-12-08）：原来显示的是这一段日程从几点开始，接着昨晚那一觉的那段永远是 00:00，
   //   看着像「现在 00:00」。几点照他那只钟（开了虚拟时间就是虚拟的，设了时区就是他当地的），这一段从几点到几点点开日程看。只管屏幕上那一格，喂给模型的照旧
+  // ⚠️「几点」跟挑那一段用同一只钟（她 2026-12-19「开了日程按这个钟排才改」，规矩见 components.js 时钟那格 2026-10-20）：
+  //   开关关着＝日程照现实走，这里也显示现实钟点（含角色时区）；开着才显示虚拟的。12-08 那版一律照虚拟显示，结果写着虚拟的几点、挂着现实那一段
   const schedNowShowFor = char => { const b = schedNowBriefFor(char); if (!b) return b;
-    try { const m = Math.floor(window.ScheduleClock.characterFrame(char, Date.now()).minute); if (isFinite(m)) return { ...b, time: String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, "0") + ":" + String(((m % 60) + 60) % 60).padStart(2, "0") }; } catch (e) {}
+    try { const m = Math.floor(window.ScheduleClock.planMinute(char, Date.now(), -new Date().getTimezoneOffset())); if (isFinite(m)) return { ...b, time: String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, "0") + ":" + String(((m % 60) + 60) % 60).padStart(2, "0") }; } catch (e) {}
     return b; };
   const schedNowBriefFor = char => {
     if (!char) return null;
