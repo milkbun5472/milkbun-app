@@ -7,6 +7,5 @@ const ts = fs.readFileSync(path.join(__dirname, "..", "js", "theme-studio.js"), 
 test("zoom 的宽高带上 --lisa-vwz 那一乘；开机拿 elementFromPoint 量这台怎么算", () => {
   assert.match(ts, /const fix = z => "\*\(var\(--lisa-vwz,0\)\*" \+ \(z - 1\) \+ " \+ 1\)"/);
   assert.match(ts, /width:calc\(100vw \/ " \+ z \+ fix\(z\) \+ "\);height:calc\(100vh \/ " \+ z \+ fix\(z\)/);
-  assert.match(ts, /document\.elementFromPoint\(Math\.round\(W \* 0\.75\), 3\) === d/);
-  assert.match(ts, /setProperty\("--lisa-vwz", hit \? "0" : "1"\)/);
+  assert.match(ts, /el = document\.elementFromPoint\(Math\.round\(W \* 0\.75\), 3\)/); assert.match(ts, /el === d \? "0" : "1"/); assert.match(ts, /if \(!el \|\| !W\) return false;/);
 });

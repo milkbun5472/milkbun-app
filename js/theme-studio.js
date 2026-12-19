@@ -1023,13 +1023,20 @@
       const d = document.createElement("div");
       d.style.cssText = "position:fixed;left:0;top:0;width:50vw;height:8px;zoom:2;z-index:2147483647;pointer-events:auto;background:transparent;";
       document.documentElement.appendChild(d);
-      const W = document.documentElement.clientWidth || g.innerWidth, hit = document.elementFromPoint(Math.round(W * 0.75), 3) === d;
+      const W = document.documentElement.clientWidth || g.innerWidth, el = document.elementFromPoint(Math.round(W * 0.75), 3);
       d.remove();
-      document.documentElement.style.setProperty("--lisa-vwz", hit ? "0" : "1");
-    } catch (_) {}
+      // ⚠️iPhone 上开机那一下还没排版好，elementFromPoint 会给 null：原来 null 也当「没盖到」记成 1，
+      //   Safari（老算法）被多乘一个 z，缩小过的 App 右边空出一条（群友 2026-12-19：导入备份就变成那样）。量不准就先不认，等一会儿再量
+      if (!el || !W) return false;
+      document.documentElement.style.setProperty("--lisa-vwz", el === d ? "0" : "1");
+      return true;
+    } catch (_) { return false; }
   };
   if (typeof document !== "undefined" && document.documentElement) {
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", probeZoomVw, { once: true }); else probeZoomVw();
+    let tries = 0;
+    const run = () => { if (!probeZoomVw() && ++tries < 8) setTimeout(run, 400); };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run, { once: true }); else run();
+    if (g.addEventListener) g.addEventListener("load", () => setTimeout(probeZoomVw, 300), { once: true });
   }
   let active = load(), previewBase = null, timer = 0;
   const safeMode = () => {
