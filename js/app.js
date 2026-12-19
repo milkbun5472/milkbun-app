@@ -3085,10 +3085,14 @@ function App() {
     // 跟主题那头用同一支 scopeCSS 加前缀——各写一套迟早两边限法不一样
     try { return window.ThemeStudio.scopeCSS(hit[1], scope); } catch (e) { return ""; }
   };
+  // 整块编不过时一段一段来（群友 2026-12-19「小窝导入美化看不到，试了好几个都没用」）：小窝放进来的每段是接在后面的，
+  //   前面哪一段括号没配上，原来整块全不发——后面导进来的一段都看不见。按「/* 小窝：」那行切开，坏的那段自己丢，别的照用
+  const cssBySeg = (css, one) => { const all = one(css); return all || String(css || "").split(/\n(?=\/\* 小窝：)/).map(one).filter(Boolean).join("\n"); };
   // 这个聊天自己写的 CSS：同一支 scopeCSS 限到这个人这一页，图片门牌照工作台那样换成真地址；写坏了就整块不发
   const charCustomCSS = (css, scope) => {
     if (!css || !scope || !window.ThemeStudio) return "";
-    try { return window.ThemeStudio.resolveCSSImages(window.ThemeStudio.scopeCSS(css, scope)); } catch (e) { return ""; }
+    const TS = window.ThemeStudio, one = c => { try { return TS.resolveCSSImages(TS.scopeCSS(c, scope)); } catch (e) { return ""; } };
+    return cssBySeg(css, one);
   };
   // 这个聊天窗的长相发出去：存档那份，或者预览台递过来的一份草稿（draft 盖在存档上，不落盘）
   const paintChatLook = draft => {
@@ -3160,7 +3164,7 @@ function App() {
     const _gb = String(_gbRaw || "").replace(/["\\\r\n]/g, "");
     const bgCSS = _gb ? scope + ' [data-wk="chat"]{background-image:url("' + _gb + '") !important;background-size:cover !important;background-position:center !important;background-repeat:no-repeat !important;background-color:transparent !important;}'
       + scope + ' [data-wk="body"]{background:transparent !important;background-image:none !important;}' : "";
-    applyGroupLook([bgCSS, one(typeof chatLayoutCSS === "function" ? chatLayoutCSS(g.layout) : ""), one(g.customCSS || "")].filter(Boolean).join("\n"));
+    applyGroupLook([bgCSS, one(typeof chatLayoutCSS === "function" ? chatLayoutCSS(g.layout) : ""), cssBySeg(g.customCSS || "", one)].filter(Boolean).join("\n"));
   };
   useEffect(() => { paintGroupLook(null); }, [activeGroup && activeGroup.id, groupSettings, screen]);
   // 线下也给每个人单独一张皮（她 2026-10-03：「线下每个角色能不能单独做一个美化页面」）。
