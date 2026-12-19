@@ -20954,7 +20954,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const castIds = kind === "group" ? ids.concat(trip.meGo ? ["me"] : []) : [lead.id];
     const cast = castIds.map(id => id === "me" ? { ...meSubject(null, meName, trip.meMask ? "mk:" + trip.meMask : camMe()), id: "me", name: meName } : (characters || []).find(x => x && x.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX);
     const shotTx = String(c.shot || "").trim();
-    return castShotBlob(camApplyWear(cast.map(x => ({ ...x, closet: "" })), camWithLock(c.wear || {}, trip.wearLock, uName)), camShotScene(String(c.scene || stop.place || ""), shotTx), { kind: kind === "other" ? "other" : "self", costume: true, keepHair: true, popts: { closet: "", ...camShotOpts(shotTx) } });
+    return castShotBlob(camApplyWear(cast.map(x => ({ ...x, closet: "" })), camWithLock(Array.isArray(c.wear) ? c.wear : [], trip.wearLock, uName)), camShotScene(String(c.scene || stop.place || ""), shotTx), { kind: kind === "other" ? "other" : "self", costume: true, keepHair: true, popts: { closet: "", ...camShotOpts(shotTx) } });
   };
   const tripCard = async (trip, idx, styles) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
