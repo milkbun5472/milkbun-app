@@ -79,7 +79,7 @@ function cardFromJSON(text) {
   }).filter(x => x.payload.length > 4);
   return {
     name: String(d.name || "").trim(),
-    tagline: String(d.creator_notes || "").split("\n")[0].trim().slice(0, 40),
+    tagline: String(d.creator_notes || "").split("\n")[0].trim().slice(0, 200),
     persona: parts.join("\n\n"),
     longMem: "",
     seeds: seeds,
@@ -177,7 +177,7 @@ function parseCharCard(raw, userName) {
     else if (out.lore && out.lore.length) out.allLore = true;
     if (mSec) out.longMem = mSec.body.trim();
     if (gSec) out.greeting = gSec.body.trim();
-    if (tSec) out.tagline = tSec.body.trim().split("\n")[0].slice(0, 40);
+    if (tSec) out.tagline = tSec.body.trim().split("\n")[0].slice(0, 200);
     if (sSec) {
       out.seeds = sSec.body.split(/\n(?=\d+[\.、．)]\s*)/).map(x => x.replace(/^\d+[\.、．)]\s*/, "").replace(/\s+/g, " ").trim()).filter(x => x.length > 4).map(x => {
         const pinned = /[〔\[【]\s*置顶\s*[〕\]】]/.test(x);
@@ -304,7 +304,7 @@ function CardImportSheet({ onImport, onClose, userName }) {
         h("div", { className: "flex items-center gap-2", style: { marginBottom: 5 } },
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, width: 74, flexShrink: 0 } }, "一句话"),
           h("input", {
-            value: val("tagline"), onChange: e => setVal("tagline", e.target.value.slice(0, 40)), placeholder: "（可空）",
+            value: val("tagline"), onChange: e => setVal("tagline", e.target.value.slice(0, 200)), placeholder: "（可空）",
             className: "flex-1 min-w-0 bg-transparent outline-none",
             style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, borderBottom: "1px solid " + t.line, padding: "2px 0" }
           })),

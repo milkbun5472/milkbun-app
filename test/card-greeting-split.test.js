@@ -30,3 +30,10 @@ test("从文档 App 复制来的卡（不换行空格、零宽字符）也认出
     assert.strictEqual(parseCharCard("【一句话】\n冰球队队长。\n\n【基本信息】\n" + line + "\n• 性别：男", "Lisa").name, "Riley Hart", line);
   }
 });
+test("导入角色卡：「一句话」不在 40 字截断", () => {
+  const sc = fs.readFileSync(path.join(__dirname, "..", "js/screens.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "..", "js/screens-ui.js"), "utf8");
+  const { parseCharCard } = new Function(sc.slice(sc.indexOf("function cardFillNames"), sc.indexOf("function CardImportSheet")) + "\nreturn { parseCharCard };")();
+  const long = "Laurel Ridge 高中冰球队队长兼年级第一，高三这年对转校生{{user}}一见钟情。{{user}} 刚来，完全不知道他是谁，他也干脆不提。";
+  const p = parseCharCard("【一句话】\n" + long + "\n\n【基本信息】\n• 姓名：Riley Hart。\n", "Lisa");
+  assert.ok(p.tagline.endsWith("他也干脆不提。"), p.tagline);
+});
