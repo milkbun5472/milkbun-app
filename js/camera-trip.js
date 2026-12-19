@@ -448,13 +448,18 @@
           h("option", { value: "" }, "衣柜"), cl.map((x, i) => h("option", { key: i, value: x }, x.length > 18 ? x.slice(0, 18) + "…" : x))) : null); }));
   }
   function StoryFold({ th, text, label, wk, ink, bg }) {
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(false), [zh, setZh] = useState(false);
     if (!String(text || "").trim()) return null;
+    // 一段段「原文 | 中文」（群友 2026-12-19 旅行截图：竖线原样摆着、没有翻译键）：只摆原文，底下一颗「译」点了每段下面出中文
+    const lines = String(text).split("\n"), bis = lines.map(x => typeof splitBilingual === "function" && /[|｜│︱┃]/.test(x) ? splitBilingual(x.trim()) : null), hasBi = bis.some(b => b && b.zh);
     return h("button", { "data-wk": wk, "data-on": open ? "1" : "0", onClick: () => setOpen(!open),
       style: { display: "block", width: "100%", textAlign: "left", border: "none", margin: "12px 0 0", padding: "13px 14px 11px", borderRadius: 12, background: bg || "rgba(255,255,255,.06)", color: ink || th.ink || INK } },
       h("div", { style: { fontSize: FS(10.5), color: (th.accent || PINK), letterSpacing: ".2em", marginBottom: 6 } }, label),
-      h("div", { style: Object.assign({ fontSize: FS(13.5), lineHeight: 1.75, whiteSpace: "pre-wrap" }, open ? {} : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, TX(text)),
-      h("div", { style: { fontSize: FS(11), color: (th.accent || PINK), marginTop: 6, textAlign: "right" } }, open ? "收起" : "展开全文"));
+      h("div", { style: Object.assign({ fontSize: FS(13.5), lineHeight: 1.75, whiteSpace: "pre-wrap" }, open ? {} : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) },
+        hasBi ? lines.map((x, i) => { const b = bis[i]; return b && b.zh ? h("span", { key: i }, b.text, zh ? h("span", { "data-wk": "camstoryzh", style: { display: "block", fontSize: FS(12), color: SUB, opacity: .9 } }, b.zh) : null, i < lines.length - 1 ? "\n" : "") : (x + (i < lines.length - 1 ? "\n" : "")); }) : TX(text)),
+      h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 16, fontSize: FS(11), color: (th.accent || PINK), marginTop: 6 } },
+        hasBi ? h("span", { role: "button", "data-wk": "camstorytrans", "data-on": zh ? "1" : "0", onClick: e => { e.stopPropagation(); setZh(!zh); if (!open) setOpen(true); } }, zh ? "收起翻译" : "译") : null,
+        h("span", null, open ? "收起" : "展开全文")));
   }
 
   // 重拍先问哪里不对（群友 2026-12-07「cos 的兽耳容易漏掉，重新生图的时候可以选原因」）：相机所有玩法的「重拍这张」都从这儿过。
