@@ -20714,7 +20714,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const prompt = buildPhotoPrompt(lead, scene, st, { kind, cast: multi ? cast : null, closet: lead.id !== "me" ? closetTextFor(lead.id) : "", ...(o.costume && !o.keepHair ? { hairFree: true } : {}), ...(o.popts || {}) });
     const refs = cast.map(c => c.refPhoto).filter(Boolean).concat(o.extraRef ? [o.extraRef] : []);
     const out = await generateSelfieImage(prompt + (o.extraText || ""), refs.length ? refs : null, { minimalPrompt: buildMinimalPhotoPrompt(lead, { kind, cast: multi ? cast : null }) });
-    if (out && out.degraded && out.degraded !== "site-no-ref") toast(out.degraded === "softened" ? "审核不让真人照片配酒/烟/刀，画面里换掉了" : "审核挡了两次，这张只拍了人像、没带场景");
+    const dropped = out && /^refs-dropped-/.test(String(out.degraded || ""));
+    if (out && out.degraded && out.degraded !== "site-no-ref" && !dropped) toast(out.degraded === "softened" ? "审核不让真人照片配酒/烟/刀，画面里换掉了" : "审核挡了两次，这张只拍了人像、没带场景");
+    // 多人合照的回执（群友 2026-12-19「一直给我陌生脸，这个站子是可以锁两张脸的」）：发出去几张参考照、是谁的、谁压根没有，一句话说清，
+    //   分得出是「参考照没发出去 / 没传」还是「发了没照着画」
+    if (multi && out) {
+      const withRef = cast.filter(c => c.refPhoto).map(c => c.name || "TA"), noRef = cast.filter(c => !c.refPhoto).map(c => c.name || "TA");
+      const sentN = typeof out.referenceCount === "number" ? out.referenceCount : withRef.length;
+      toast("这张合照发了 " + sentN + " 张参考照" + (withRef.length ? "（" + withRef.slice(0, sentN).join("、") + "）" : "")
+        + (dropped ? "；站子只收了前 " + sentN + " 张，" + withRef.slice(sentN).join("、") + " 的脸没锁上" : "")
+        + (noRef.length ? "；" + noRef.join("、") + " 没有参考照，只照外貌描述画" : "")
+        + (out.refField ? "（字段 " + out.refField + "）" : ""));
+    }
     const blob = await imgOutBlob(out); if (!blob) throw new Error((out && out.err) || "没出图");
     return blob;
   };
