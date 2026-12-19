@@ -11010,7 +11010,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (_par) return m;
       (group.memberIds || []).forEach(id => {
         const c = characters.find(x => x.id === id);
-        if (!c || c.npc || !timeAwareFor(id)) return; // 配角/关闭时间感知的角色没有现实行程
+        // 关了时间感知的也给（她 2026-12-19：跟单人线下一样都能写回日程，不然群里改不了、日记还照旧日程写）；配角没有日程
+        if (!c || c.npc) return;
         const b = schedBriefFor(c);
         if (b) m[id] = b;
       });
@@ -11328,8 +11329,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         //   他不回流主线，状态卡只活在群里。好感和印象卡照旧只给主角色、且闭群封死。
         if (!gOffSealed && !_bNpc && a.senderId) bumpAff(a.senderId, a.affinityDelta);
         // 群线下当场改了安排 → 写回他本人今天的日程（闭群照旧封死；配角没有日程）
-        if (!gOffSealed && !_bNpc && a.senderId && a.schedNow && timeAwareFor(a.senderId)) applySchedChange(a.senderId, a.schedNow);
-        if (!gOffSealed && !_bNpc && a.senderId && a.schedLater && a.schedLater.length && timeAwareFor(a.senderId)) applySchedLater(a.senderId, a.schedLater);
+        if (!gOffSealed && !_bNpc && a.senderId && a.schedNow) applySchedChange(a.senderId, a.schedNow);
+        if (!gOffSealed && !_bNpc && a.senderId && a.schedLater && a.schedLater.length) applySchedLater(a.senderId, a.schedLater);
         if ((!gOffSealed || _bNpc) && a.senderId && a.mood && a.mood.label) setMoodFor(a.senderId, { ...a.mood, ts: Date.now() });
         // Ta 眼里：群线下也写（闭群只进不出，照旧封死；配角没有印象卡；言秋不塑形）
         if (!gOffSealed && !_bNpc && a.senderId && a.impression && window.Gaze && !noGaze(a.senderId)) {

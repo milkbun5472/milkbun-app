@@ -33,5 +33,6 @@ test("group surfaces respect each member's character-level time setting", () => 
   assert.match(app, /memberTimeAware: Object\.fromEntries/);
   assert.match(app, /members\.filter\(c => !c\.npc && timeAwareFor\(c\.id\)\)/);
   assert.match(app, /if \(!timeAwareFor\(c\.id\)\) return "\\n〔时间感知关闭〕/);
-  assert.match(app, /!c \|\| c\.npc \|\| !timeAwareFor\(id\)/);
+  // 群线下日程：关了时间感知的也给、也写回（她 2026-12-19 点头，跟单人线下一样）
+  assert.match(app, /if \(!c \|\| c\.npc\) return;\n\s*const b = schedBriefFor\(c\);/);
 });

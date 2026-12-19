@@ -12,7 +12,8 @@ assert.match(eng, /const gSchedField = \(ctx\.memberSched && Object\.keys\(ctx\.
 assert.equal((eng.match(/gSchedField \+/g) || []).length, 2);
 assert.match(eng, /schedNow: spk && b\.schedNow && typeof b\.schedNow === "object" \? b\.schedNow : null/);
 assert.match(eng, /schedNow: x\.schedNow && typeof x\.schedNow === "object" \? x\.schedNow : null/);
-assert.match(app, /if \(!gOffSealed && !_bNpc && a\.senderId && a\.schedNow && timeAwareFor\(a\.senderId\)\) applySchedChange\(a\.senderId, a\.schedNow\)/);
+assert.match(app, /if \(!gOffSealed && !_bNpc && a\.senderId && a\.schedNow\) applySchedChange\(a\.senderId, a\.schedNow\)/);
+assert.match(eng, /const gOpenSched = /);
 // 群语音也摘时间标记
 assert.match(app, /(?:const|let) vt = stripEchoedMeta\(stripAiStamp\([^;]*item\.text[^;]*\)\)/);
 console.log("ok");
