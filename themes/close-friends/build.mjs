@@ -27,7 +27,7 @@ const STAR = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><circl
 const bubble = { myBg: C.g2, myText: "#FFFFFF", myBorder: "none", charBg: C.gray, charText: C.ink, charBorder: "none", radius: 22, shadow: "none", myAlpha: 100, charAlpha: 100 };
 const layout = { bubble: "bubble", avatar: "all", name: false, gap: "tight", time: "show" };
 const HERS = `background:${C.gray} !important;color:${C.ink} !important;border:none !important;box-shadow:none !important`;
-const MINE = `background:${GRAD} !important;background-attachment:fixed !important;color:#fff !important;border:none !important;box-shadow:none !important`;
+const MINE = `background:${GRAD} !important;color:#fff !important;border:none !important;box-shadow:none !important`;
 const CARD = `background:${C.white} !important;color:${C.ink} !important;border:1px solid ${C.line} !important;border-radius:18px !important;box-shadow:none !important`;
 const BTN = (img, w = 34) => `width:${w}px !important;min-width:${w}px !important;height:${w}px !important;padding:0 !important;border:none !important;box-shadow:none !important;border-radius:50% !important;font-size:0 !important;color:transparent !important;background:${svg(img)} center/contain no-repeat !important`;
 const RING = `0 0 0 2px #fff,0 0 0 4px ${C.green}`;
