@@ -7872,6 +7872,14 @@
   function DrawPad(props) {
     const myStrokes = props.strokes || [], setMyStrokes = props.setStrokes, ink = props.ink || "k";
     const curStroke = useRef(null), padRef = useRef(null);
+    // iOS 上光靠 touch-action:none 拦不住：手指一落下偏竖着走，常被认成上下滑整页（她 2026-12-18「笔触很容易被判定成上下滑动」）。
+    //   在画纸上挂原生的 touchstart/touchmove（passive:false）直接 preventDefault，手指在纸上就只算画。
+    useEffect(function () {
+      const el = padRef.current; if (!el) return;
+      const stop = function (e) { if (e.cancelable) e.preventDefault(); };
+      el.addEventListener("touchstart", stop, { passive: false }); el.addEventListener("touchmove", stop, { passive: false });
+      return function () { el.removeEventListener("touchstart", stop); el.removeEventListener("touchmove", stop); };
+    }, []);
     const ptOf = function (e) { const r = padRef.current.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000) / 10, Math.round((e.clientY - r.top) / r.height * 1000) / 10]; };
     const onDown = function (e) { e.preventDefault(); if (props.disabled) return; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} const cur = { k: ink, pts: [ptOf(e)] }; curStroke.current = cur; setMyStrokes(function (S) { return S.concat([{ k: cur.k, pts: cur.pts.slice() }]); }); };
     // ⚠️先把这一笔抓在手里再交给 setState：更新函数是稍后才跑的，那时手指可能已经抬起、curStroke 清空了，
