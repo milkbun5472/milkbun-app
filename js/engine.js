@@ -9313,6 +9313,19 @@ async function saveTextFile(filename, text, mime) {
 //   别的平台上，「取消」要是一秒内就回来了，也当成面板没起来、改走下载（真的人手点取消没这么快）。
 const _isAndroid = () => { try { return /android/i.test(navigator.userAgent || ""); } catch (e) { return false; } };
 async function saveFile(file, opt) {
+  // 原生壳里单张存图也直进相册（她 2026-12-18「修了几百次我的壳还是不能直接保存图片」）：
+  //   壳的 saveImage 原来只有 saveImgsBatch 在问，长图、同人文、各处「存图」都直接走这里，壳里没分享面板、<a download> 被吞，于是哪条都落不下。
+  //   旧壳不认（unknown_op）照老路往下走。
+  if (/^image\//.test(file.type || "") && !(opt && opt.noNative)) {
+    const nb = _nativeImgBridge();
+    if (nb) {
+      try {
+        const r = await nb.postMessage({ op: "saveImage", data: await _blobB64(file) });
+        if (r && r.ok === true) { if (typeof window !== "undefined" && window.__toast) window.__toast("存进相册了"); return "native"; }
+        if (r && r.error === "denied") { if (typeof window !== "undefined" && window.__toast) window.__toast("没有相册权限：去 iPhone 设置 → 这个 App → 照片，选「仅添加」", 6000); return "none"; }
+      } catch (e) {}
+    }
+  }
   if (!(opt && opt.noShare) && typeof navigator !== "undefined" && navigator.share && !_isAndroid() && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
     const t0 = Date.now();
     try {
