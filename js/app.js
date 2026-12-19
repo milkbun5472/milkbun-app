@@ -7281,7 +7281,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const MUSIC_TALK = /歌|音乐|专辑|歌手|旋律|唱|乐队|playlist|单曲|循环|耳机|一起听/i;
   // 印象卡各场景共用读取；群内放在本人私有段，读主线与写回主线分开。
   // 相机这一趟用哪张面具（群友 2026-12-10「不同的面具想生图要切换太麻烦了」）：""＝主面具。只管相机，不动主面具；不存档，下回进相机还是主面具
-  const [camMask, setCamMask] = useState("");
+  // 「这次拍照的我」记住（群友 2026-12-19：相机旅行下一趟就不锁我的脸了——重开 App 后这一格回到主面具）
+  const [camMask, setCamMask0] = useState(() => { try { return String(loadJSON("x_camMask", "") || ""); } catch (e) { return ""; } });
+  const setCamMask = v => { setCamMask0(v); try { saveJSON("x_camMask", String(v || "")); } catch (e) {} };
   const camMaskRef = useRef(""); camMaskRef.current = camMask;
   const camMe = () => camMaskRef.current ? "mk:" + camMaskRef.current : null;
   const camP = () => meOf(camMe()) || profile;
@@ -20981,7 +20983,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (kind === "group" && !(ids.length > 1 || trip.meGo)) kind = "self";
     const scene = "在「" + stop.place + "」旅行时拍的：" + String((d && d.scene) || stop.plan || "").trim();
     const castIds = kind === "group" ? ids.concat(trip.meGo ? ["me"] : []) : [lead.id];
-    const cast = castIds.map(id => id === "me" ? { ...meSubject(null, meName, camMe()), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX);
+    const cast = castIds.map(id => id === "me" ? { ...meSubject(null, meName, trip.meMask ? "mk:" + trip.meMask : camMe()), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX);
     const shotTx = String((d && d.shot) || "").trim();
     // 旅行穿出门的衣服（她 2026-12-01「旅行平行人生电影本来也不应该用自己的衣柜吧」）：不拿衣柜、不套此刻穿着，穿这一站写好的那身
     const blob = await castShotBlob(camApplyWear(cast.map(x => ({ ...x, closet: "" })), camWithLock(camWearOf(d), trip.wearLock, uName)), camShotScene(scene, shotTx), { kind: kind === "other" ? "other" : "self", costume: true, keepHair: true, popts: { closet: "", ...camShotOpts(shotTx) } });

@@ -274,7 +274,7 @@
       const go = () => {
         const stops = d.stops.filter(s => String(s.place || "").trim()).map(s => Object.assign({}, s, { sender: s.sender === "all" ? (d.ids.length > 1 ? "all" : d.ids[0]) : (d.ids.indexOf(s.sender) >= 0 ? s.sender : defSender()) }));
         if (!d.ids.length || !stops.length) { toast("至少一个人、一站"); return; }
-        const t = { id: "trip_" + Date.now().toString(36), ts: Date.now(), title: String(d.place || "").trim().slice(0, 20) || stops[0].place, ids: d.ids, meGo: !!d.meGo, remember: !!d.remember, wearLock: lockOf(d, d.ids.concat(d.meGo ? ["me"] : [])), stops: stops.map(s => Object.assign({}, s, { card: null })) };
+        const t = { id: "trip_" + Date.now().toString(36), ts: Date.now(), title: String(d.place || "").trim().slice(0, 20) || stops[0].place, ids: d.ids, meGo: !!d.meGo, remember: !!d.remember, meMask: d.meGo ? (props.camMask || "") : "", wearLock: lockOf(d, d.ids.concat(d.meGo ? ["me"] : [])), stops: stops.map(s => Object.assign({}, s, { card: null })) };
         put([t].concat(trips)); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       return page("新的旅行", () => setDraft(null), [
@@ -356,7 +356,7 @@
         try { const r = await props.onTripMore("journal", trip); patchTrip(t => Object.assign({}, t, { journal: Object.assign({}, r, { ts: Date.now() }) })); setJournal(true); }
         catch (e) { toast("手账没做成：" + String(e && e.message || e).slice(0, 80)); } finally { setBusy(""); }
       };
-      const nextTrip = () => { const n = trip.journal && trip.journal.next; setJournal(false); setOpenId(null); setDraft({ ids: trip.ids.slice(), meGo: trip.meGo, remember: trip.remember, place: n ? n.place : "", stops: [] }); };
+      const nextTrip = () => { const n = trip.journal && trip.journal.next; setJournal(false); setOpenId(null); setDraft({ ids: trip.ids.slice(), meGo: trip.meGo, remember: trip.remember, wearLock: Object.assign({}, trip.wearLock || {}), place: n ? n.place : "", stops: [] }); };
       if (journal && trip.journal) {
         const j = trip.journal, souv = got.filter(s => s.card.souvenir);
         return page("旅行手账", () => setJournal(false), [
