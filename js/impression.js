@@ -66,6 +66,8 @@
         if (String(ref).indexOf("iv_") === 0 && typeof imgVaultFetchBlob === "function") blob = await imgVaultFetchBlob(ref);
         if (!blob) blob = await (await fetch(imgSrc(ref))).blob();
         const file = new File([blob], "impression_" + Date.now() + ".png", { type: blob.type || "image/png" });
+        // 统一走 saveFile：原生壳里直进相册，浏览器里开分享面板（她 2026-12-18 壳里存不了图）
+        if (typeof saveFile === "function") { await saveFile(file); return; }
         if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
         else { window.open(URL.createObjectURL(blob), "_blank"); props.toast("在新页长按图片存储"); }
       } catch (e) { if (!/Abort/i.test(String(e && e.name || e))) props.toast("保存失败"); }

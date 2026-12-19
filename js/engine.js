@@ -9313,6 +9313,19 @@ async function saveTextFile(filename, text, mime) {
 //   别的平台上，「取消」要是一秒内就回来了，也当成面板没起来、改走下载（真的人手点取消没这么快）。
 const _isAndroid = () => { try { return /android/i.test(navigator.userAgent || ""); } catch (e) { return false; } };
 async function saveFile(file, opt) {
+  // 原生壳里单张存图也直进相册（她 2026-12-18「修了几百次我的壳还是不能直接保存图片」）：
+  //   壳的 saveImage 原来只有 saveImgsBatch 在问，长图、同人文、各处「存图」都直接走这里，壳里没分享面板、<a download> 被吞，于是哪条都落不下。
+  //   旧壳不认（unknown_op）照老路往下走。
+  if (/^image\//.test(file.type || "") && !(opt && opt.noNative)) {
+    const nb = _nativeImgBridge();
+    if (nb) {
+      try {
+        const r = await nb.postMessage({ op: "saveImage", data: await _blobB64(file) });
+        if (r && r.ok === true) { if (typeof window !== "undefined" && window.__toast) window.__toast("存进相册了"); return "native"; }
+        if (r && r.error === "denied") { if (typeof window !== "undefined" && window.__toast) window.__toast("没有相册权限：去 iPhone 设置 → 这个 App → 照片，选「仅添加」", 6000); return "none"; }
+      } catch (e) {}
+    }
+  }
   if (!(opt && opt.noShare) && typeof navigator !== "undefined" && navigator.share && !_isAndroid() && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
     const t0 = Date.now();
     try {
@@ -12609,6 +12622,8 @@ async function generateOfflineGroup(p, ctx, session) {
   const novel = session.writeMode === "novel" && !session.onlyName;   // 只重写一个人那一段：照分段写，才拿得出他那一段
   const castNames = members.map(c => "『" + memberLabel(members, c) + "』").join("、");
   // 群线下当场改了安排（她 2026-10-20「群聊能改日程吗→接上吧」）：只给写了〔今天此刻在做什么〕的人开这一栏，写回在 app 那边
+  // 群线下刚开场也先对一眼日程（她 2026-12-19 点头：跟单人 OFFLINE_OPEN_SCHED_CHECK 同一句意思）
+  const gOpenSched = !((session && session.msgs) || []).some(m => m && (m.role === "char" || m.role === "assistant"));
   const gSchedField = (ctx.memberSched && Object.keys(ctx.memberSched).length)
     ? ",\"schedNow\":\"（仅角色，可选；只有写了〔今天此刻在做什么〕的人才填，只填他本人的）" + SCHED_NOW_SPEC.replace(/^schedNow:/, "").replace(/"/g, "'") + "\",\"schedLater\":\"（仅角色，可选，同上只填他本人的）" + SCHED_LATER_SPEC.replace(/^schedLater:/, "").replace(/"/g, "'") + "\"" : "";
   const novelOut = "\n【输出】只输出一个 JSON，不要代码块：\n{\"scene\":\"这一轮的整段小说正文（第三人称；在场的人自然穿插出场、互相接话，动作/神态/对话/环境写在一起，分段用换行）\",\"cast\":[{\"name\":\"这一段里出场的角色名\",\"thought\":\"（可选）TA 此刻没说出口的真实心声\",\"mood\":{\"label\":\"此刻中文心情词（禁止英文内部标签）\"},\"affinityDelta\":\"" + AFFINITY_DELTA_SPEC + "\",\"impression\":\"（可选）{'side':'me|us','block':'me侧:person/soft/like/recent/unread；us侧:what/how/marks/elephant/want','text':'整块重写≤80字'}——" + (window.Gaze ? window.Gaze.updateRule(userName) : "没有新认识可省略") + "\"" + gSchedField + "}]}\n"
@@ -12652,7 +12667,7 @@ async function generateOfflineGroup(p, ctx, session) {
     // 「四处一样喂」第二轮（她 2026-08-25「还是很霸总」）：年龄／此刻在做什么／和用户的关系状态，
     // 单聊一直有、群里一层都没有。关系状态是这位成员的私事，跟印象卡同档走隐私围栏。
     + ((ctx.memberAge && ctx.memberAge[c.id]) ? "\n〔你现在〕" + ctx.memberAge[c.id] : "")
-    + ((ctx.memberSched && ctx.memberSched[c.id]) ? "\n〔今天此刻在做什么〕" + ctx.memberSched[c.id] + "（" + SCHEDULE_CONTEXT_RULE + "）" : "")
+    + ((ctx.memberSched && ctx.memberSched[c.id]) ? "\n〔今天此刻在做什么〕" + ctx.memberSched[c.id] + "（" + SCHEDULE_CONTEXT_RULE + "）" + (gOpenSched ? "这场线下刚开场：落笔前先对一眼他此刻人在哪、在做什么，要跟这一幕对得上；这场见面本身打乱了他原来的安排，就给他填 schedNow。" : "") : "")
     + bg.cySeg
     + ((ctx.memberGaze && ctx.memberGaze[c.id]) ? "\n〔以下只有 " + c.name + " 本人知道，别的成员并不知情〕\n" + ctx.memberGaze[c.id] : "")
     + ((ctx.memberCouple && ctx.memberCouple[c.id]) ? (ctx.dramaRule ? "\n〔以下是 " + c.name + " 跟用户的关系 · 修罗场开着，在场每个人都知道〕" : "\n〔以下是 " + c.name + " 跟用户的关系 · 只有 " + c.name + " 本人知道，别的成员并不知情〕") + ctx.memberCouple[c.id] : "")

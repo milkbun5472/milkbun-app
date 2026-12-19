@@ -334,6 +334,8 @@
     const TS = window.ThemeStudio;
     const bad = TS && TS.unsafeReason ? TS.unsafeReason(css) : "";
     if (bad) throw new Error("这段 CSS 放不进去：" + bad);
+    // 编不过的（括号不配对之类）不往里接：接进去会连累同一格里别的几段
+    if (TS && TS.scopeCSS) { try { TS.scopeCSS(css, "html"); } catch (e) { throw new Error("这段 CSS 放不进去：" + e.message); } }
     const cur = String((props.lookOf(where, id) || {}).customCSS || "");
     const next = (cur.trim() ? cur.replace(/\s+$/, "") + "\n\n" : "") + "/* 小窝：" + String(title || "").replace(/\*\//g, "") + " */\n" + css;
     props.onPatchLook(where, id, { customCSS: next });

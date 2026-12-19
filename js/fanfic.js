@@ -467,6 +467,9 @@
     }
     const [oneShot, setOneShot] = useState(false);   // 写成完结短篇：一篇写完，不当连载开头   // 无 CP：挑的人都在，默认不写感情线
     const allMasks = (function () { try { return (loadJSON("x_masks", []) || []).filter(function (m) { return m && m.id; }); } catch (e) { return []; } })();
+    // 老存档的主面具只住在资料里、不在面具库：库里一张＋主面具其实是两张，也要给挑（群友 2026-12-19：俩面具没出那一行）
+    const mainOut = (function () { try { const p = String(loadJSON("x_maskPrimary", "") || ""); return !p || !allMasks.some(function (m) { return m.id === p; }); } catch (e) { return false; } })();
+    const maskCount = allMasks.length + (mainOut ? 1 : 0);
     // 群像：点进去的那几个人（点的先后＝顺序），和这几个人之间是什么关系
     const [cast, setCast] = useState([]);
     const [way, setWay] = useState("");
@@ -586,10 +589,11 @@
             h("select", { value: pickB, onChange: function (e) { setSel([]); setCast([]); setPickB(e.target.value); }, style: cpSelectStyle(t, 10, t.bg2), "data-wk": "ficgensheetselect", "data-part": "2" },
               cpOptions(characters, props.userName))),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "选「我」时按面具人设来写，没填则自由发挥"),
-          (allMasks.length > 1 && ((chosenCP() || []).indexOf("me") >= 0 || (!isGroup && twoRealChars() && includeMe))) ? h("div", { "data-wk": "ficmemask", className: "flex items-center gap-2", style: { marginBottom: 10 } },
+          (maskCount > 1 && ((chosenCP() || []).indexOf("me") >= 0 || (!isGroup && twoRealChars() && includeMe))) ? h("div", { "data-wk": "ficmemask", className: "flex items-center gap-2", style: { marginBottom: 10 } },
             h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, flexShrink: 0 } }, "这篇的「我」用"),
             h("select", { value: meMask, onChange: function (e) { setMeMask(e.target.value); }, style: cpSelectStyle(t, 10, t.bg2) },
               h("option", { value: "" }, "跟着他认的那张"),
+              mainOut ? h("option", { value: "_main" }, "主面具" + (props.userName ? "（" + props.userName + "）" : "")) : null,
               allMasks.map(function (m) { return h("option", { key: m.id, value: m.id }, m.name || "未命名面具"); }))) : null,
 
           // 俩角色 CP：带不带上「我」（否则默认只写他俩，即便设定里写了 TA 是我男朋友也不把我带进去）

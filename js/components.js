@@ -2198,9 +2198,12 @@ function useBrowserKbPad() {
     };
     vv.addEventListener("resize", put); vv.addEventListener("scroll", put); put();
     // 聚焦输入框那一下就先染好（键盘还没升起来，resize 还没来）
-    const onFocus = e => { if (ref.current && e.target && ref.current.contains(e.target)) tint(); };
+    // 第三方输入法（讯飞这类带一排工具栏的）升起来报的高度常慢半拍、事后不一定再发 resize：输入栏下半截被压着，
+    //   点发送那一下落在键盘上、键盘收了没发出去（群友 2026-12-19）。聚焦后隔几拍再量一次补上
+    const later = [];
+    const onFocus = e => { if (ref.current && e.target && ref.current.contains(e.target)) { tint(); later.splice(0).forEach(clearTimeout); [150, 400, 800, 1300].forEach(ms => later.push(setTimeout(put, ms))); } };
     document.addEventListener("focusin", onFocus);
-    return () => { vv.removeEventListener("resize", put); vv.removeEventListener("scroll", put); document.removeEventListener("focusin", onFocus); if (ref.current) ref.current.style.paddingBottom = ""; untint(); };
+    return () => { vv.removeEventListener("resize", put); vv.removeEventListener("scroll", put); document.removeEventListener("focusin", onFocus); later.forEach(clearTimeout); if (ref.current) ref.current.style.paddingBottom = ""; untint(); };
   }, []);
   return ref;
 }
@@ -19271,6 +19274,8 @@ function menuItemsForKind0(m, canSpeak) {
   if (k === "voice") return [["copy", "fav", "quote"], m && m.role === "assistant" ? ["edit", "reroll"] : ["edit"], ["multi", "recall", "del"]];
   // TA 发的照片：「只重拍这张图」只换像素；「重Roll」照旧把这一轮整个重来
   if (k === "selfie" && m.role === "assistant" && m.sid) return [["fav", "shike"], m.pending ? ["reroll"] : ["edit", "reshoot", "reroll"], ["multi", "recall", "del"]];
+  // 她自己「生成我的自拍」那张（她 2026-12-18「自拍没拍成还是不能重拍」）：只重拍这张；她那一句没什么可 roll 的
+  if (k === "selfie" && m.role === "user" && m.sid) return [["fav", "shike"], m.pending ? [] : ["reshoot"], ["multi", "recall", "del"]];
   return [[  "fav"], listen, ["multi", "recall", "del"]];
 }
 // 编辑消息弹层：替掉难看又不能放大的原生 prompt。大号可拉伸文本框，长内容自动撑高+可滚，风格随 app。
@@ -19517,6 +19522,8 @@ function stateTplFor(charSettings) {
 //   聊天设置里从「我存的心声卡」勾几张进盲盒（stateTplBox：那几张的 id），勾了两张以上就每轮随机抽一张（纯随机，可能连着出同一张）；
 //   抽中的 id 记在这一轮的心声上（tplId），往回翻也照当时那张。不够两张就照旧用上面那一套
 function stateTplBoxOf(charSettings) {
+  // 「启用」关着（她 2026-12-18「选了六个然后要启用才会抽，不启用就是用原来框里那一栏」）：勾的那几张留着，这一阵照上面那一套
+  if (charSettings && charSettings.stateTplBoxOff) return [];
   const ids = Array.isArray(charSettings && charSettings.stateTplBox) ? charSettings.stateTplBox : [];
   if (!ids.length) return [];
   const shelf = stateTplShelf();
@@ -19681,6 +19688,10 @@ function StateTplShelf({ cur, onApply }) {
   const [dir, setDir] = useState(""), [moving, setMoving] = useState(""), [newDir, setNewDir] = useState("");
   const dirs = stateTplDirs(shelf), shown = dir ? shelf.filter(x => String(x.folder || "").trim() === dir) : shelf;
   const moveTo = (id, folder) => { save(shelf.map(x => x.id === id ? Object.assign({}, x, { folder: String(folder || "").trim().slice(0, 12) }) : x)); setMoving(""); setNewDir(""); };
+  const [dirName, setDirName] = useState("");
+  const renameDir = () => { const to = String(dirName || "").trim().slice(0, 12); if (!dir || !to || to === dir) return;
+    save(shelf.map(x => String(x.folder || "").trim() === dir ? Object.assign({}, x, { folder: to }) : x)); setDir(to); setDirName(to);
+    window.__toast && window.__toast(dirs.includes(to) ? "并进了「" + to + "」" : "改成「" + to + "」了"); };
   const [naming, setNaming] = useState(null);
   const [edit, setEdit] = useState(false);
   const [sure, setSure] = useState("");
@@ -19697,7 +19708,12 @@ function StateTplShelf({ cur, onApply }) {
       shelf.length ? h("button", { onClick: () => { setEdit(v => !v); setSure(""); }, className: "active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: edit ? t.accent : t.sub } }, edit ? "完成" : "管理") : null),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 8px" } },
       edit ? "点一张：先点一下变红，再点一下删掉；「换成现在这张」拿上面写的盖掉它，名字不变；「放进夹子」挪到某个夹子里，或者新建一个。" : "点名字换上（HTML 和栏一起换），满意再点右上角 ✓ 保存。" + (dirs.length ? "" : "存多了可以在「管理」里分进夹子。")),
-    h(StateTplDirTabs, { dirs, dir, onDir: setDir, count: d => d ? shelf.filter(x => String(x.folder || "").trim() === d).length : shelf.length }),
+    h(StateTplDirTabs, { dirs, dir, onDir: d => { setDir(d); setDirName(d); }, count: d => d ? shelf.filter(x => String(x.folder || "").trim() === d).length : shelf.length }),
+    // 夹子改名（她 2026-12-18「文件夹也没办法改名」）：管理里选中一个夹子才出现；改成已有的名字就并进那一夹
+    edit && dir ? h("div", { "data-wk": "statetpldirrename", className: "flex items-center", style: { gap: 6, marginBottom: 8 } },
+      h("input", { "data-wk": "input", value: dirName, maxLength: 12, placeholder: "夹子名", onChange: e => setDirName(e.target.value),
+        style: { flex: 1, minWidth: 0, minHeight: 34, padding: "0 10px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: 16, outline: "none" } }),
+      h("button", { onClick: renameDir, className: "active:opacity-70", style: { minHeight: 34, padding: "0 12px", borderRadius: 10, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "改名")) : null,
     moving ? h("div", { "data-wk": "statetplmove", style: { padding: "8px 10px", marginBottom: 8, borderRadius: 10, background: t.bg2, border: "1px solid " + t.line } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 6 } }, "把「" + ((shelf.find(x => x.id === moving) || {}).name || "") + "」放进："),
       h("div", { className: "flex flex-wrap", style: { gap: 6 } },
@@ -19722,28 +19738,37 @@ function StateTplShelf({ cur, onApply }) {
       : pill("把上面这张存成我的一张", () => setNaming("")));
 }
 // 盲盒那一格：从「我存的心声卡」里勾几张
-function StateTplBoxPick({ box, onBox }) {
+function StateTplBoxPick({ box, onBox, boxOff, onBoxOff }) {
   const t = useTheme(), all = stateTplShelf(), on = id => box.includes(id);
   const [dir, setDir] = useState(""), dirs = stateTplDirs(all), shelf = dir ? all.filter(x => String(x.folder || "").trim() === dir) : all;
   return h("div", { "data-wk": "statetplbox", style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "盲盒" + (box.length >= 2 ? " · 开着，" + box.length + " 张轮着出" : box.length === 1 ? " · 固定用勾的这一张" : "")),
+    h("div", { className: "flex items-center", style: { gap: 8 } },
+      h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "盲盒" + (!box.length ? "" : boxOff ? " · 没启用，勾的 " + box.length + " 张留着，现在用上面那一套" : box.length >= 2 ? " · 开着，" + box.length + " 张轮着出" : " · 固定用勾的这一张")),
+      // 启用：勾着的不动，只是先不抽（她 2026-12-18：想单测一张，不用把六张全取消再一个个点回去）
+      onBoxOff && box.length ? h("span", { "data-wk": "statetplboxon", "data-on": boxOff ? "0" : "1" }, h(Toggle, { on: !boxOff, onChange: () => onBoxOff(!boxOff), wk: "statetplboxon" })) : null),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 8px" } },
       !shelf.length ? "先把心声卡「存成我的一张」，再回这里勾。"
         : "从我存的心声卡里勾：只勾一张就一直用那张；勾两张以上，每轮随机出一张（纯随机，可能连着出同一张），他按抽到那张的栏填。勾了就不用上面那一套；一张不勾照旧用上面那套。"),
     h(StateTplDirTabs, { dirs, dir, onDir: setDir, count: d => (d ? all.filter(x => String(x.folder || "").trim() === d) : all).filter(x => on(x.id)).length }),
+    // 一键全勾：她 2026-12-18「不想十几张一个个点」——勾的是眼下这一夹（没选夹就是全部）
+    shelf.length >= 2 ? (() => { const allOn = shelf.every(x => on(x.id)); return h("button", { "data-wk": "statetplboxall", "data-on": allOn ? "1" : "0", className: "active:opacity-70",
+      onClick: () => onBox(allOn ? box.filter(id => !shelf.some(x => x.id === id)) : Array.from(new Set(box.concat(shelf.map(x => x.id))))),
+      style: { marginBottom: 6, minHeight: 28, padding: "0 10px", borderRadius: 999, border: "1px dashed " + t.line, background: "transparent", color: t.fog, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))" } },
+      (dir ? "这一夹" : "全部") + (allOn ? "全不勾" : "全勾")); })() : null,
     shelf.length ? h("div", { className: "flex flex-wrap", style: { gap: 6 } }, shelf.map(it => h("button", { key: it.id, "data-wk": "statetplboxpick", "data-on": on(it.id) ? "1" : "0",
       onClick: () => onBox(on(it.id) ? box.filter(x => x !== it.id) : box.concat(it.id)), className: "active:opacity-70",
       style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on(it.id) ? t.ink : t.line), background: on(it.id) ? t.ink : "transparent", color: on(it.id) ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, it.name))) : null);
 }
 // 设置页里那一块：写 HTML、加栏、存成全局
-function StateTplEditor({ value, onChange, group, fileBase, box, onBox, inline, onInline }) {
+function StateTplEditor({ value, onChange, group, fileBase, box, onBox, boxOff, onBoxOff, inline, onInline }) {
   const t = useTheme();
   const v = value || { html: "", fields: [] };
   const fields = Array.isArray(v.fields) ? v.fields : [];
   const set = patch => onChange(Object.assign({ html: v.html || "", fields }, patch));
   const declared = stateTplHtmlFields(v.html);
   const fileRef = useRef(null);
-  const takeHtml = txt => { const d = group ? null : stateTplHtmlFields(txt); set(d ? { html: txt, fields: d.slice(0, STATE_TPL_MAX_FIELDS) } : { html: txt }); };
+  // 群那张也认 <!--栏 … -->（她 2026-12-18「我做的 html 我也想群聊用」）
+  const takeHtml = txt => { const d = stateTplHtmlFields(txt); set(d ? { html: txt, fields: d.slice(0, STATE_TPL_MAX_FIELDS) } : { html: txt }); };
   // 贴进来的是网页上显示出来的字、不是源码（她 2026-12-14：在浏览器里打开 html 再全选复制，贴进来一堆乱码）
   const notSource = String(v.html || "").trim().length > 20 && !/<[a-z!]/i.test(v.html);
   const inp = { width: "100%", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "8px 10px" };
@@ -19754,7 +19779,7 @@ function StateTplEditor({ value, onChange, group, fileBase, box, onBox, inline, 
       (group ? "群里点谁的头像，弹出来的心声卡都换成这一张；留空就用各人自己单聊里那套。用 {{心声}} 这种写法留空，打开时填进那个人这一轮的内容；能用的有：{{名字}} {{心情}} {{心声}} {{动作}} {{穿着}} {{好感}}，各人单聊心声卡里自己加的栏也能用 {{栏名}}。"
         : "点他头像弹出来的那张心声卡，可以整张换成你写的 HTML。用 {{心声}} 这种写法留空，打开时填进这一轮的内容；能用的有：" + names.map(n => "{{" + n + "}}").join(" ") + "。")
       + "想做翻页、往回翻：window.STATE.history 是最近几轮。留空就是原来那张卡。"
-      + (group ? "" : "HTML 里带一段 <!--栏 … -->（每行「栏名 ｜ 填什么」），贴进来栏就自动加好，不用再到下面一格格填。")),
+      + ("HTML 里带一段 <!--栏 … -->（每行「栏名 ｜ 填什么」），贴进来栏就自动加好，不用再到下面一格格填。")),
     h("textarea", { "data-wk": "statetplhtml", value: v.html || "", onChange: e => takeHtml(e.target.value), rows: 7, placeholder: "在这里贴 HTML", style: Object.assign({}, inp, { fontFamily: "ui-monospace,Menlo,monospace", fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5 }) }),
     notSource ? h("div", { "data-wk": "statetplnotsource", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.accent, marginTop: 4, lineHeight: 1.6 } },
       "这段不像 HTML 源码：多半是在浏览器里打开以后复制了显示出来的字。点下面「从文件导入」直接选那个 .html 文件。") : null,
@@ -19772,14 +19797,15 @@ function StateTplEditor({ value, onChange, group, fileBase, box, onBox, inline, 
       h("input", { ref: fileRef, type: "file", accept: ANY_FILE, style: { display: "none" },
         onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; readTextFileGuarded(f, "这不像 HTML 文件，换一份 .html 或 .txt").then(txt => { if (txt != null) { takeHtml(txt); if (window.__toast) window.__toast("导进来了"); } }); } })),
     h(StateTplShelf, { cur: v, onApply: tpl => onChange({ html: tpl.html || "", fields: Array.isArray(tpl.fields) ? tpl.fields : [] }) }),
-    !group && onBox ? h(StateTplBoxPick, { box: box || [], onBox }) : null,
+    !group && onBox ? h(StateTplBoxPick, { box: box || [], onBox, boxOff: !!boxOff, onBoxOff }) : null,
     !group && onInline ? h("div", { "data-wk": "statetplinlineset", className: "flex items-center", style: { gap: 10, marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
       h("div", { style: { flex: 1, minWidth: 0 } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "每轮显示在聊天里"),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginTop: 2 } }, "开着时，他每回一轮，这一轮的心声卡就跟在他最后一条消息下面，能直接点着看；往上翻是每一轮当时那张。不开就只在点头像时看。")),
       typeof Toggle === "function" ? h(Toggle, { on: !!inline, onChange: v => onInline(!!v) }) : h("button", { onClick: () => onInline(!inline) }, inline ? "开" : "关")) : null,
-    group ? null : h(React.Fragment, null,
+    h(React.Fragment, null,
     h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub, marginTop: 14 } }, "自己加的栏"),
+    group ? h("div", { "data-wk": "statetplgroupfieldnote", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 6px" } }, "群里每一轮，开口的那几位各自把这几格也填上，点谁的头像看的就是谁的。栏越多，群聊每轮越慢越贵。") : null,
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "3px 0 8px" } },
       "每轮他会把这几格也填上，跟心声一起存。名字就是模板里 {{}} 里写的那个；说明写这一格填什么，原样交给他。最多 " + STATE_TPL_MAX_FIELDS + " 栏，每多一栏每轮多花一点。"),
     declared ? h("div", { "data-wk": "statetpldeclared", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, marginBottom: 8 } },
@@ -19790,7 +19816,7 @@ function StateTplEditor({ value, onChange, group, fileBase, box, onBox, inline, 
       h("button", { onClick: () => set({ fields: fields.filter((_, j) => j !== i) }), className: "active:opacity-60 shrink-0", style: { padding: "8px 6px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "删"))),
     !declared && fields.length < STATE_TPL_MAX_FIELDS ? h("button", { "data-wk": "statetpladd", onClick: () => set({ fields: fields.concat([{ name: "", desc: "" }]) }), className: "active:opacity-70",
       style: { padding: "6px 12px", borderRadius: 999, border: "1px dashed " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, background: "transparent" } }, "＋ 加一栏") : null,
-    h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 14 } },
+    group ? null : h("div", { className: "flex flex-wrap", style: { gap: 8, marginTop: 14 } },
       h("button", { "data-wk": "statetplglobal", onClick: () => { const c = cleanStateTpl(v); if (typeof saveJSON === "function") saveJSON("x_stateTplGlobal", c); setGlob(!!c); if (window.__toast) window.__toast(c ? "存成全局了：没单独写的人都用这一套" : "全局那套清掉了"); },
         className: "active:opacity-70", style: { padding: "6px 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, background: "transparent" } }, "把这一套存成全局"),
       glob ? h("button", { onClick: () => { if (typeof saveJSON === "function") saveJSON("x_stateTplGlobal", null); setGlob(false); if (window.__toast) window.__toast("全局那套清掉了"); },
@@ -21800,12 +21826,19 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
   const meChar = { name: (meProfile && meProfile.name) || "我", avatarImage: meProfile && meProfile.avatarImage, color: (meProfile && meProfile.color) || "#7a6cf0" };
   // 线下当场拍下来的那一格（她 2026-08-29 要的合照）。和线上单聊同一个气泡组件，
   // 只是外面套的是线下这张卡：有头像、有名字、有时间、能删。
+  const groupShot = m.kind === "selfie" && (m.third || m.photoKind === "group") && Array.isArray(members) && members.length > 1 ? (() => {
+    const ids = Array.isArray(m.cast) && m.cast.length ? m.cast.map(x => x && typeof x === "object" ? x.id : x) : null;
+    const who = ids ? members.filter(c => c && ids.indexOf(c.id) >= 0) : [];
+    return (who.length > 1 ? who : members).slice(0, 4); })() : null;
   if (m.kind === "selfie") return h("div", { className: "my-2.5" },
     h("div", { style: offCardSkin(t, (spk && spk.color) || t.tint) },
       h("div", { className: "flex items-center gap-2.5 mb-2.5" },
-        spk ? h(Avatar, { character: spk, size: 28, radius: 14 }) : null,
+        // 群线下「这一幕」「大家的合影」拍的是在场好几个人（群友 2026-12-18「多人线下的这一幕好像还是显示单个角色的」）：
+        //   卡头不再只挂发起拍照那一个人，摆画面里那几位的小头像叠在一起，名字那格也不写他一个人
+        groupShot ? h("span", { "data-wk": "offshotcast", className: "flex shrink-0" }, groupShot.map((c, i) => h("span", { key: c.id || i, style: { marginLeft: i ? -8 : 0, borderRadius: 14, boxShadow: "0 0 0 2px " + (t.bg2 || "#fff") } }, h(Avatar, { character: c, size: 24, radius: 12 }))))
+          : spk ? h(Avatar, { character: spk, size: 28, radius: 14 }) : null,
         h("span", { className: "flex-1", style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.sub, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
-          (m.senderName || (spk && spk.name) || "") + (m.third ? " · 这一幕" : m.photoKind === "part" ? " · " + PHOTO_PART_ZH : m.photoKind === "view" ? " · " + PHOTO_VIEW_ZH : m.photoKind === "group" ? " · 大家的合影" : m.photoKind === "duo" ? " · 我俩" : m.photoKind === "other" ? " · 我替 TA 拍的" : m.photoKind === "me" ? " · 给你拍的" : m.photoKind === "drawback" ? " · 接着画的" : " · 自拍")),
+          groupShot ? (m.third ? "这一幕" : "大家的合影") : (m.senderName || (spk && spk.name) || "") + (m.third ? " · 这一幕" : m.photoKind === "part" ? " · " + PHOTO_PART_ZH : m.photoKind === "view" ? " · " + PHOTO_VIEW_ZH : m.photoKind === "group" ? " · 大家的合影" : m.photoKind === "duo" ? " · 我俩" : m.photoKind === "other" ? " · 我替 TA 拍的" : m.photoKind === "me" ? " · 给你拍的" : m.photoKind === "drawback" ? " · 接着画的" : " · 自拍")),
         timeEl,
         // 她 2026-10-02：「线下的图不能编辑重roll」——重拍＝照原描述再画；改描述＝存下就照新描述重画。话一个字不动。
         ((editable || photoEditable) && onReroll && !m.pending) ? h("button", { onClick: () => onReroll(m.id), disabled: sending, className: "active:opacity-50 disabled:opacity-30", title: "重拍这张" }, h(IRefresh, { size: 15, color: t.fog })) : null,
@@ -24145,7 +24178,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
   //   跟单聊设置同一个形状：portal 出去铺满、紧凑顶栏、正文自己滚。
   return ReactDOM.createPortal(h("div", { "data-wk": "gsetpage", "data-page": "1", ref: pageShellPin, className: "h-full flex flex-col", style: pageShellStyle(240, { background: t.bg }) },
     h(Head, { bg: "transparent", zh: "群聊设置", sub: group && group.name ? group.name : undefined, onBack: onClose,
-      right: h("button", { onClick: () => { onSave({ apiId: gApiId, offlineApiId: gOffApiId, onlinePresetOn: gPresetOn, onlinePresetId: gPresetId, actLong: gActLong, keepRerolls: gKeepRerolls, memoryInterop: interop, privateCtxN: privN, preJoinN: preJoinN, ctxN: ctxN, sumThresh: sumThresh, sumBuffer: sumBuffer, selfP: selfP, userP: userP, describeMe: describeMe, showMyAvatar: showMyAvatar, showMyName: showMyName, showTime: showTime, timeSec: timeSec, showRead: showRead, chatBg: chatBg, chatBgFx: chatBgFx, autoChat: autoChat, autoChatMin: autoChatMin, autoChatRounds: autoChatRounds, autoChatMaxMsg: autoChatMaxMsg, autoChatResetHours: autoChatResetHours, drama: gDrama, defaultOffline: gDefaultOffline, actDesc: gActDesc, actPerson: gActPerson, userPerson: gUserPerson, name: gName, nameBy: gNameBy, titles: Object.fromEntries(Object.entries(gTitles).map(([k, v]) => [k, String(v || "").trim().slice(0, 12)]).filter(x => x[1])), owner: gOwner, admins: gAdmins.filter(x => x !== gOwner), mutes: gMutes, avatarImage: gAvatar, myAvatar: gMyAv || "", maskId: gMask, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: [] }) }); onClose(); } }, h(ICheck, { size: 19, color: t.ink })) }),
+      right: h("button", { onClick: () => { onSave({ apiId: gApiId, offlineApiId: gOffApiId, onlinePresetOn: gPresetOn, onlinePresetId: gPresetId, actLong: gActLong, keepRerolls: gKeepRerolls, memoryInterop: interop, privateCtxN: privN, preJoinN: preJoinN, ctxN: ctxN, sumThresh: sumThresh, sumBuffer: sumBuffer, selfP: selfP, userP: userP, describeMe: describeMe, showMyAvatar: showMyAvatar, showMyName: showMyName, showTime: showTime, timeSec: timeSec, showRead: showRead, chatBg: chatBg, chatBgFx: chatBgFx, autoChat: autoChat, autoChatMin: autoChatMin, autoChatRounds: autoChatRounds, autoChatMaxMsg: autoChatMaxMsg, autoChatResetHours: autoChatResetHours, drama: gDrama, defaultOffline: gDefaultOffline, actDesc: gActDesc, actPerson: gActPerson, userPerson: gUserPerson, name: gName, nameBy: gNameBy, titles: Object.fromEntries(Object.entries(gTitles).map(([k, v]) => [k, String(v || "").trim().slice(0, 12)]).filter(x => x[1])), owner: gOwner, admins: gAdmins.filter(x => x !== gOwner), mutes: gMutes, avatarImage: gAvatar, myAvatar: gMyAv || "", maskId: gMask, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }) }); onClose(); } }, h(ICheck, { size: 19, color: t.ink })) }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pt-3", style: { paddingBottom: "calc(env(safe-area-inset-bottom) + 28px)" } },
 
     // ⚠️原来一整条从上滚到底，什么都挨着（她 2026-09-30：「看起来有点乱，分成一个个框」）——
@@ -24356,7 +24389,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
     h("div", { style: { marginTop: 18, paddingTop: 10, borderTop: "1px dashed " + t.line, fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "排版 · 气泡怎么摆"),
     h(ChatLayoutFields, { layout: gLayout, setLayout: setGLayout, taName: "群成员", group: true, meNote: "（上面要打开「显示我的头像」才看得见）", onPeek: gPeekGo }),
     h(ChatLookPack, { group: true, fileBase: (group && group.name) || "群聊",
-      getLook: () => ({ chatBg, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: [] }) }),
+      getLook: () => ({ chatBg, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }) }),
       onApply: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || "");
         if (L.stateTpl && cleanStateTpl(L.stateTpl)) setGStateTpl({ html: cleanStateTpl(L.stateTpl).html, fields: [] }); } }),   // 整套替换，同单聊；心声卡带了才换
     h(ChatCssFields, { css: gCss, setCSS: setGCss, fileBase: (group && group.name) || "群聊", onPeek: gPeekGo, page: "gthread", title: "只给这个群写 CSS" }),
@@ -26571,6 +26604,7 @@ function ChatSettings({
   const [autoReplySec, setAutoReplySec] = useState(Math.max(0, Number(settings.autoReplySec) || 0)); // 停手几秒自己回，0＝关
   const [stateTpl, setStateTpl] = useState(() => cleanStateTpl(settings.stateTpl) || { html: "", fields: [] });
   const [stateTplBox, setStateTplBox] = useState(() => Array.isArray(settings.stateTplBox) ? settings.stateTplBox : []);
+  const [stateTplBoxOff, setStateTplBoxOff] = useState(() => !!settings.stateTplBoxOff);
   const [stateTplInline, setStateTplInline] = useState(() => !!settings.stateTplInline);
   const [onlinePresetOn, setOnlinePresetOn] = useState(settings.onlinePresetOn === true);
   const [onlinePresetId, setOnlinePresetId] = useState(settings.onlinePresetId || "");
@@ -26929,6 +26963,7 @@ function ChatSettings({
       noLoveLetter: !loveLetter,
       stateTpl: cleanStateTpl(stateTpl),
       stateTplBox: stateTplBox.slice(0, 20),
+      stateTplBoxOff: !!stateTplBoxOff,
       stateTplInline: !!stateTplInline,
       dongnianMsgOnly,
       busyHold: busyHold,
@@ -27341,7 +27376,7 @@ function ChatSettings({
     ),
   // 心声卡自己写（她 2026-10-18：放「TA 的聊天长相」里；2026-12-14 从 CSS 那节分出来单独一节，HTML、导入、我存的心声卡都在这儿）
   show("dress", { title: "心声卡 · 自己写 HTML", ...sec("look-state") },
-    h(StateTplEditor, { value: stateTpl, onChange: setStateTpl, box: stateTplBox, onBox: setStateTplBox, inline: stateTplInline, onInline: setStateTplInline, fileBase: (settings.remark || (character && character.name) || "TA") })), show("act", { title: "主动消息 · 朋友圈 / 主动找你", ...sec("act") },
+    h(StateTplEditor, { value: stateTpl, onChange: setStateTpl, box: stateTplBox, onBox: setStateTplBox, boxOff: stateTplBoxOff, onBoxOff: setStateTplBoxOff, inline: stateTplInline, onInline: setStateTplInline, fileBase: (settings.remark || (character && character.name) || "TA") })), show("act", { title: "主动消息 · 朋友圈 / 主动找你", ...sec("act") },
   // 申请信（v74.507；她 2026-10-02：「移下去到主动消息那里」）：还没开空间时，TA自己想更进一步就能写一封；关掉就不会
   //   名字不叫「主动表白」了（她 2026-10-17：「现在空间不止是情侣」）
   h("div", { className: "flex items-center justify-between pt-5" },

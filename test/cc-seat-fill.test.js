@@ -70,3 +70,9 @@ test("约会：言秋进得了门，那一句只开本人票，票里是 aiView�
   assert.match(av, /yourMission: mission\(s\.missions\.char\)/);
   assert.ok(!/missions\.user/.test(av), "她那张任务漏进了TA能看见的那一份");
 });
+test("亲打票带图：先传照片桥，票里写照片 id，不带 imageDataUrls", () => {
+  const src = require("fs").readFileSync(__dirname + "/../js/games.js", "utf8");
+  assert.ok(src.includes("window.Cloud.photoBridgeShare({ blob: blob"));
+  assert.ok(src.includes("用 get_photo 打开看原图"));
+  assert.ok(src.includes("delete x.imageDataUrls"));
+});

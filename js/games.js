@@ -832,7 +832,7 @@
               h("button", { "data-wk": "gameopenbtn", "data-part": "drop", onClick: r.drop, className: "active:opacity-60", style: { flexShrink: 0, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, padding: "7px 2px" } }, "收了"));
           }));
         })(),
-        props.only ? null : h(GameStatsBook, { t: t, characters: props.characters || [] }),
+        props.only ? null : h(GameStatsBook, { t: t, characters: props.characters || [], sendGameReport: props.sendGameReport, toast: props.toast }),
         h("div", { "data-wk": "gameintro", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.7, margin: "2px 2px 16px" } }, (typeof transShow === "function" ? transShow(props.intro || "邀角色开一局派对游戏。派对游戏可选正常 / 放水 / 观战，人不够能拉 NPC 凑数；约会是你和 TA 的两人秘密任务局。（不写进聊天记忆）") : props.intro || "邀角色开一局派对游戏。派对游戏可选正常 / 放水 / 观战，人不够能拉 NPC 凑数；约会是你和 TA 的两人秘密任务局。（不写进聊天记忆）")),
         // 分四类（她 2026-12-05「分类就按你说的四类做吧……就单字」）：样子照相机「玩一玩」那排——选中的套月洞门
         props.only ? null : h("div", { "data-wk": "gameshelftabs", style: { display: "flex", justifyContent: "center", gap: 4, margin: "0 0 16px" } },
@@ -3142,6 +3142,9 @@
   function GameStatsBook(props) {
     const t = props.t;
     const [open, setOpen] = useState("");
+    // 整本收起（她 2026-12-19「战绩本能不能点击收起来」）：记在 x_ 里，下次进来还是那样
+    const [fold, setFold] = useState(function () { try { return !!loadJSON("x_gameStatsFold", false); } catch (e) { return false; } });
+    const [sentAt, setSentAt] = useState({});
     const all = loadGameStats();
     if (!all.length) return null;
     const rows = (props.characters || []).map(function (c) {
@@ -3154,12 +3157,16 @@
       });
       const me = mine.filter(function (r) { return r.meWin; }).length, ta = mine.filter(function (r) { return (r.wins || []).indexOf(c.id) >= 0; }).length;
       const fav = Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; })[0];
-      return { c: c, n: mine.length, me: me, ta: ta, fav: fav, by: by };
+      return { c: c, n: mine.length, me: me, ta: ta, fav: fav, by: by, list: mine.slice(0, 30) };
     }).filter(Boolean).sort(function (a, b) { return b.n - a.n; });
     if (!rows.length) return null;
     return h("div", { "data-wk": "gamestats", style: { marginBottom: 18, padding: "12px 14px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } },
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, marginBottom: 6 } }, "战绩本"),
-      rows.map(function (r) {
+      h("button", { "data-wk": "gamestatshead", "data-on": fold ? "0" : "1", onClick: function () { const v = !fold; setFold(v); try { saveJSON("x_gameStatsFold", v); } catch (e) {} }, className: "active:opacity-70",
+          style: { width: "100%", display: "flex", alignItems: "baseline", gap: 8, marginBottom: fold ? 0 : 6, background: "transparent", border: "none", padding: 0, textAlign: "left" } },
+        h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, "战绩本"),
+        h("span", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, rows.length + " 个人 · 共 " + all.length + " 局"),
+        h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, fold ? "展开" : "收起")),
+      fold ? null : rows.map(function (r) {
         const on = open === r.c.id;
         return h("div", { key: r.c.id, style: { borderTop: "1px solid " + t.line } },
           h("button", { "data-wk": "gamestatsrow", "data-on": on ? "1" : "0", onClick: function () { setOpen(on ? "" : r.c.id); }, className: "active:opacity-70",
@@ -3168,6 +3175,18 @@
             h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
               "一起 " + r.n + " 局 · 你赢 " + r.me + " · TA 赢 " + r.ta + (r.fav ? " · 最常玩" + r.fav : "")),
             h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, on ? "收起" : "›")),
+          on ? h("div", { "data-wk": "gamestatsgames", style: { padding: "0 0 10px" } }, r.list.map(function (x) {
+              // 每一局的总结（战报那段字一直存在 sig 里，「key|战报」）；忘了发的在这儿补发
+              const text = String(x.sig || "").slice(String(x.key || "").length + 1), d = new Date(x.ts || 0), sk = r.c.id + "|" + x.ts;
+              return h("div", { key: x.ts + x.sig, "data-wk": "gamestatsgame", style: { padding: "8px 0", borderBottom: "1px dashed " + t.line } },
+                h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+                  h("span", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, (d.getMonth() + 1) + "/" + d.getDate() + " " + x.zh + (x.meWin === true ? " · 你赢" : (x.wins || []).indexOf(r.c.id) >= 0 ? " · TA 赢" : "")),
+                  props.sendGameReport && text ? h("button", { "data-wk": "gamestatssend", "data-on": sentAt[sk] ? "1" : "0", disabled: !!sentAt[sk], onClick: function () {
+                      props.sendGameReport(r.c.id, { key: x.key, zh: x.zh, text: text, ids: x.ids, wins: x.wins, meWin: x.meWin }, true);
+                      setSentAt(Object.assign({}, sentAt, { [sk]: true })); (props.toast || function () {})("发给 " + (r.c.remark || r.c.name) + " 了");
+                    }, className: "active:opacity-70", style: { flexShrink: 0, minHeight: 28, padding: "0 10px", borderRadius: 999, border: "1px solid " + t.line, background: "transparent", color: sentAt[sk] ? t.fog : t.ink, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, sentAt[sk] ? "已发" : "发给 TA") : null),
+                text ? h("div", { style: { marginTop: 4, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.6, whiteSpace: "pre-wrap" } }, text) : null);
+            })) : null,
           on ? h("div", { style: { padding: "0 0 10px", display: "flex", flexWrap: "wrap", gap: 6 } },
             Object.keys(r.by).map(function (k) { const g = r.by[k];
               return h("span", { key: k, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, padding: "4px 10px", borderRadius: 999, border: "1px solid " + t.line } }, k + " " + g.n + " 局 · 你 " + g.me + " : TA " + g.ta); })) : null);
@@ -5632,12 +5651,25 @@
   function ccSelfTail(name) { return "\n\n【你是 " + name + " 本人，坐在这一座】上面是这一桌的局面。只写你自己这一份，别替桌上别人写。"; }
   function ccMissErr(seat, why) { const e = new Error((seat ? seat.name : "言秋") + " 本人没接到这一手（" + (why || "票没送到") + "）"); e.ccMiss = true; return e; }
   // 单座的一手（画、猜、落子、出题、接话）：engineer 那一座开票，等不到就抛 ccMiss 交给调用处兜底；别的座照旧问模型。
-  //   图片发不进票（opts.textInstead 写一段念给本人的话代替），票里一律不带 imageDataUrls。
+  //   图片发不进票：先把图传进照片桥（私有桶，本人那头用 get_photo 看原图），票里写上照片 id；
+  //   传不上（没登录云同步等）就只剩 opts.textInstead 那段念法。票里一律不带 imageDataUrls。
+  //   她 2026-12-18：「送给他的时候他看不到图只能看到坐标得自己画一遍」
+  async function ccPhotoNote(seat, msgs, caption) {
+    try {
+      const url = (msgs || []).reduce(function (a, m) { return a || (m && m.imageDataUrls && m.imageDataUrls[0]) || ""; }, "");
+      if (!url || !window.Cloud || typeof window.Cloud.photoBridgeShare !== "function") return "";
+      const blob = await (await fetch(url)).blob();
+      const row = await window.Cloud.photoBridgeShare({ blob: blob, caption: caption || "游戏里她给你看的一张图", source: "album", charId: seat.key });
+      return row && row.id ? "（这一手的图放进照片桥了，照片 id：" + row.id + "，用 get_photo 打开看原图；打不开再看下面的念法）" : "";
+    } catch (e) { return ""; }
+  }
   async function seatCall(seat, api, sys, msgs, ai, game, opts) {
     if (!(seat && seat.engineer)) return callRetry(api, sys, msgs, ai || {});
     if (typeof window === "undefined" || !window.CCSeat) throw ccMissErr(seat, "亲打通道没有加载");
     const o = opts || {};
-    const plain = (msgs || []).map(function (m) { const x = Object.assign({}, m); delete x.imageDataUrls; if (o.textInstead) x.content = String(x.content || "") + "\n" + o.textInstead; return x; });
+    const photo = await ccPhotoNote(seat, msgs, o.photoCaption);
+    const extra = [photo, o.textInstead].filter(Boolean).join("\n");
+    const plain = (msgs || []).map(function (m) { const had = !!(m && m.imageDataUrls && m.imageDataUrls.length); const x = Object.assign({}, m); delete x.imageDataUrls; if (extra && (had || o.textInstead)) x.content = String(x.content || "") + "\n" + extra; return x; });
     const res = await routeSeatCall(seat, api, sys + ccSelfTail(seat.name), plain, { game: game, turnId: freshCCTurn(game + ":"), expect: expectOf(sys), timeout: o.wait || 150000 });
     if (res.ccUnavailable || res.value == null || res.value === "") throw ccMissErr(seat, res.error);
     return typeof res.value === "string" ? res.value : JSON.stringify(res.value);
@@ -7728,7 +7760,7 @@
           + "\n看图猜一个词（guess），再说一句话（say），照你自己的性子。看不出来也得猜一个。\n只输出 JSON：{\"guess\":\"一个词\",\"say\":\"一句\"}";
         // 言秋那一座：图发不进票，把她画的念成一段话给本人
         const raw = await seatCall(ccSeatFor(props, char), api, sys, [{ role: "user", content: "看图猜。", imageDataUrls: [toPng()] }], { tag: "你画我猜·猜" }, "draw",
-          { textInstead: "（图发不过来，念给你：画布 100×100，左上角 0,0）\n" + drawDescribe([{ strokes: drawParse(drawFromPad(myStrokes)) }], 1) });
+          { photoCaption: "你画我猜：她画的「这一张」，猜猜是什么", textInstead: "（画的笔画念给你：画布 100×100，左上角 0,0）\n" + drawDescribe([{ strokes: drawParse(drawFromPad(myStrokes)) }], 1) });
         const r = extractJSON(raw) || {};
         const g = String(r.guess || "").trim().slice(0, 20), s = String(r.say || "").trim().slice(0, 200);
         push({ id: char && char.id, name: cName, text: (g ? "是「" + g + "」吗？" : "") + (s ? " " + s : "") });
@@ -7780,7 +7812,9 @@
     const tape = h(DrawTape);
     const svgCanvas = taDraws
       ? h(DrawSegs, { segs: segs, shown: shown, drawing: drawing })
-      : h(DrawPad, { strokes: myStrokes, setStrokes: setMyStrokes, ink: ink, disabled: !!(result || busy) });
+      : h(DrawPad, { strokes: myStrokes, setStrokes: setMyStrokes, ink: ink, disabled: !!result });
+    // ↑ 只在这一张揭晓后锁笔。等 TA 看图时不锁（她 2026-12-18「笔用不了一直在上下滑」）：本人那一座要等好一会儿，
+    //   锁着她就干等；拿去看的是按下那一刻的图，接着画不影响这一次，下次再按「给 TA 看」带上新的
 
     const status = result
       ? (result.ok ? (result.by === "me" ? "你猜中了：「" + word + "」" : cName + " 猜中了：「" + word + "」") : "答案是「" + word + "」")
@@ -7870,8 +7904,16 @@
   function DrawPad(props) {
     const myStrokes = props.strokes || [], setMyStrokes = props.setStrokes, ink = props.ink || "k";
     const curStroke = useRef(null), padRef = useRef(null);
+    // iOS 上光靠 touch-action:none 拦不住：手指一落下偏竖着走，常被认成上下滑整页（她 2026-12-18「笔触很容易被判定成上下滑动」）。
+    //   在画纸上挂原生的 touchstart/touchmove（passive:false）直接 preventDefault，手指在纸上就只算画。
+    useEffect(function () {
+      const el = padRef.current; if (!el) return;
+      const stop = function (e) { if (e.cancelable) e.preventDefault(); };
+      el.addEventListener("touchstart", stop, { passive: false }); el.addEventListener("touchmove", stop, { passive: false });
+      return function () { el.removeEventListener("touchstart", stop); el.removeEventListener("touchmove", stop); };
+    }, []);
     const ptOf = function (e) { const r = padRef.current.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000) / 10, Math.round((e.clientY - r.top) / r.height * 1000) / 10]; };
-    const onDown = function (e) { if (props.disabled) return; e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} const cur = { k: ink, pts: [ptOf(e)] }; curStroke.current = cur; setMyStrokes(function (S) { return S.concat([{ k: cur.k, pts: cur.pts.slice() }]); }); };
+    const onDown = function (e) { e.preventDefault(); if (props.disabled) return; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} const cur = { k: ink, pts: [ptOf(e)] }; curStroke.current = cur; setMyStrokes(function (S) { return S.concat([{ k: cur.k, pts: cur.pts.slice() }]); }); };
     // ⚠️先把这一笔抓在手里再交给 setState：更新函数是稍后才跑的，那时手指可能已经抬起、curStroke 清空了，
     //   拿 null 拷出一笔没有 pts 的，画布一 map 就整页崩（她 2026-10-12 截图：pts.map）
     const onMove = function (e) { const cur = curStroke.current; if (!cur) return; cur.pts.push(ptOf(e)); const snap = { k: cur.k, pts: cur.pts.slice() }; setMyStrokes(function (S) { return S.slice(0, -1).concat([snap]); }); };
