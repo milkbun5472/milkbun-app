@@ -2955,6 +2955,8 @@
   function ficMaskById(id) { if (!id) return null; try { return (loadJSON("x_masks", []) || []).find(function (m) { return m && m.id === id; }) || null; } catch (e) { return null; } }
   function ficMeProfile(cp, profile, maskId) {
     profile = profile || ficProfile;
+    // 「_main」＝主面具本身（老存档里主面具不在面具库里，只在资料里）
+    if (maskId === "_main") return profile;
     const lead = (cp || []).find(function (tok) { return tok !== "me"; });
     const mask = ficMaskById(maskId) || (lead && typeof ficMeOf === "function" ? ficMeOf(lead) : null);
     return mask && mask !== profile ? Object.assign({}, profile || {}, { persona: mask.persona || "", appearance: mask.appearance || "" }) : profile;
