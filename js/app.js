@@ -43130,8 +43130,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // CSS／整套聊天美化只放进一处：读写都走聊天设置／群设置／线下设置自己那一份（秋秋改 CSS 用的也是这三个入口）
     groups: groups,
     lookOf: (where, id) => (where === "chat" ? chatSettings[id] : where === "group" ? gsFor(id) : offlineSettings[id]) || {},
-    onPatchLook: (where, id, patch) => where === "chat" ? patchChatSetting(id, patch)
-      : where === "group" ? saveGroupSettings(id, patch) : saveOfflineSettings(id, patch),
+    // __deco：小窝里只有头像框的那种，只换 layout.deco 里的那几个人，排版别的格子留着（她 2026-12-20）
+    onPatchLook: (where, id, patch0) => { let patch = patch0;
+      if (patch0 && patch0.__deco) { const cur = (where === "chat" ? chatSettings[id] : where === "group" ? gsFor(id) : offlineSettings[id]) || {}, L = cur.layout || {};
+        patch = { layout: { ...L, deco: { ...(L.deco || {}), ...patch0.__deco } } }; }
+      return where === "chat" ? patchChatSetting(id, patch)
+      : where === "group" ? saveGroupSettings(id, patch) : saveOfflineSettings(id, patch); },
     onBack: () => setScreen("home")
   });else if (screen === "assistant") body = h(AssistantApp, {
     ...assistExtraCtx(),

@@ -383,6 +383,15 @@ async function exportChatLook(look, fileBase) {
   if (typeof saveTextFile === "function") await saveTextFile((fileBase || "聊天") + "-美化.json", JSON.stringify(pack), "application/json");
   return pack;
 }
+// 只有头像框的一份（她 2026-12-20：群友问小窝能不能分享头像框，「导入会覆盖别的美化」）：
+//   look 里只有 layout、layout 里只有 deco 的就是它。导入时只换头像框，排版的别的格子、气泡、皮肤都不动
+function chatLookDecoOnly(look) {
+  if (!look || typeof look !== "object") return null;
+  const ks = Object.keys(look).filter(k => look[k] != null && look[k] !== "");
+  if (ks.length !== 1 || ks[0] !== "layout" || !look.layout || typeof look.layout !== "object") return null;
+  const lk = Object.keys(look.layout).filter(k => look.layout[k] != null);
+  return lk.length === 1 && lk[0] === "deco" && look.layout.deco && typeof look.layout.deco === "object" ? look.layout.deco : null;
+}
 async function importChatLook(text) {
   let pack = null;
   pack = parseJSONLoose(text); if (!pack || typeof pack !== "object") throw new Error("这不是一份美化文件");
@@ -441,7 +450,9 @@ function ChatLookPack({ getLook, onApply, fileBase, group }) {
     setShelf(chatLookShelf()); setOverId(""); toast("「" + it.name + "」换成了现在这一套");
   };
   const take = async txt => {
-    try { const look = await importChatLook(txt); onApply(look); toast("导进来了，顶栏已自动让开这台手机的刘海；看看效果，满意再点右上角 ✓ 保存" + (group && (look.skin || look.bubble || look.font) ? "（群里用不上皮肤/气泡/字那几样，已跳过）" : "")); return true; }
+    try { const look0 = await importChatLook(txt), deco = chatLookDecoOnly(look0), cur0 = getLook() || {};
+      const look = deco ? Object.assign({}, cur0, { layout: Object.assign({}, cur0.layout || {}, { deco: Object.assign({}, (cur0.layout || {}).deco || {}, deco) }) }) : look0;
+      onApply(look); toast("导进来了，顶栏已自动让开这台手机的刘海；看看效果，满意再点右上角 ✓ 保存" + (group && (look.skin || look.bubble || look.font) ? "（群里用不上皮肤/气泡/字那几样，已跳过）" : "")); return true; }
     catch (e) {
       // 贴进来的是一段 CSS、不是美化文件（群里 2026-10-29 截图）：那就是要写进「只给 TA 写 CSS」那格——接在原来的后面，原来的不丢
       const css = String(txt || "").trim();
@@ -541,6 +552,19 @@ function AvatarDecoRow({ who, k, layout, setLayout, note }) {
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, who + " 的头像框 · 挂件",
       note ? h("span", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, note) : null),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.6 } }, "用透明底的 png：框会整张盖在头像上、比头像大一圈；挂件是挂在一个角上的小图。可以从相册选，也可以贴网上的图片地址。"),
+    // 单独分享这一个人的框和挂件（她 2026-12-20）：导出的文件只带头像框，别人导入只换头像框、别的美化不动；小窝「聊天美化」也收这种
+    h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
+      d.frame || d.pend ? h("button", { "data-wk": "decoexport", onClick: () => exportChatLook({ layout: { deco: { [k]: d } } }, who + "的头像框").catch(e => window.__toast && window.__toast("没导出来：" + ((e && e.message) || ""))), className: "active:opacity-70",
+        style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "只导出头像框") : null,
+      h("button", { "data-wk": "decoimport", onClick: () => fileFor.current.__pack && fileFor.current.__pack.click(), className: "active:opacity-70",
+        style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "导入头像框"),
+      h("input", { ref: el => { fileFor.current.__pack = el; }, type: "file", accept: ".json,application/json", style: { display: "none" }, onChange: async e => {
+        const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+        try { const look = await importChatLook(await f.text()), deco = (look.layout && look.layout.deco) || {};
+          const one = deco[k] || deco.ta || deco.me || Object.values(deco)[0];
+          if (!one || !(one.frame || one.pend)) throw new Error("这份里没有头像框");
+          set(one); window.__toast && window.__toast("头像框换上了，别的美化没动；满意再点右上角 ✓ 保存"); }
+        catch (err) { window.__toast && window.__toast((err && err.message) || "导不进来"); } } })),
     slot("frame", "头像框", "frameSize", 100, 200, 140),
     slot("pend", "挂件", "pendSize", 20, 100, 45),
     d.pend ? h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 6, paddingLeft: 52 } },

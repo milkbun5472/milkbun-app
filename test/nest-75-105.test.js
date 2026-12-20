@@ -140,7 +140,7 @@ test("CSS 只放一处：接在那一格后面，不顶掉原来的；写入口�
   assert.throws(() => N.cssInto("offline", "c1", "d{", "坏", props), /放不进去/);
   assert.deepEqual(wrote, [["chat", "c1"], ["group", "g1"]], "不安全的也落盘了");
   assert.deepEqual(Object.keys(N.CSS_SLOTS), ["chat", "group", "offline"]);
-  assert.match(app, /onPatchLook: \(where, id, patch\) => where === "chat" \? patchChatSetting\(id, patch\)/);
+  assert.match(app, /onPatchLook: \(where, id, patch0\) => \{ let patch = patch0;[\s\S]{0,400}return where === "chat" \? patchChatSetting\(id, patch\)/);   // 2026-12-20 多了只合头像框那一支
   assert.match(app, /saveGroupSettings\(id, patch\) : saveOfflineSettings\(id, patch\)/);
 });
 
