@@ -208,13 +208,18 @@ function chatLayoutCSS(L) {
     const both = suf => one + suf + "," + two + suf;
     out.push(both("") + "{position:relative !important;overflow:visible !important;}");
     if (d.frame) {
+      // 上下左右微调（群友 2026-12-20「可不可以加那种上下左右的微调」）：frameX/frameY 是头像宽度的百分之几，正数往右、往下
       const sz = Math.max(100, Math.min(200, Number(d.frameSize) || 140)), off = -(sz - 100) / 2;
-      out.push(both("::after") + '{content:"" !important;position:absolute !important;left:' + off + "%;top:" + off + "%;width:" + sz + "%;height:" + sz
+      const nudge = v => Math.max(-40, Math.min(40, Number(v) || 0));
+      out.push(both("::after") + '{content:"" !important;position:absolute !important;left:' + (off + nudge(d.frameX)) + "%;top:" + (off + nudge(d.frameY)) + "%;width:" + sz + "%;height:" + sz
         + '%;background:url("' + img(d.frame) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:2 !important;}');
     }
     if (d.pend) {
       const ps = Math.max(20, Math.min(100, Number(d.pendSize) || 45));
-      const pos = { br: "right:-12%;bottom:-12%;", bl: "left:-12%;bottom:-12%;", tr: "right:-12%;top:-12%;", tl: "left:-12%;top:-12%;" }[d.pendPos] || "right:-12%;bottom:-12%;";
+      // 四个角都换算成 left/top，微调才能统一加上去（原来右下角是 right/bottom 写的，加 margin 推不动）
+      const nd = v => Math.max(-40, Math.min(40, Number(v) || 0)), far = 112 - ps, near = -12;
+      const xy = { br: [far, far], bl: [near, far], tr: [far, near], tl: [near, near] }[d.pendPos] || [far, far];
+      const pos = "left:" + (xy[0] + nd(d.pendX)) + "%;top:" + (xy[1] + nd(d.pendY)) + "%;";
       out.push(both("::before") + '{content:"" !important;position:absolute !important;' + pos + "width:" + ps + "%;height:" + ps
         + '%;background:url("' + img(d.pend) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:3 !important;}');
     }
@@ -547,7 +552,12 @@ function AvatarDecoRow({ who, k, layout, setLayout, note }) {
     d[key] ? h("div", { className: "flex items-center", style: { gap: 8, marginTop: 4 } },
       h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, width: 44 } }, "大小"),
       h("input", { type: "range", min: lo, max: hi, step: 2, value: Number(d[sizeKey]) || def, onChange: e => set({ [sizeKey]: Number(e.target.value) }), style: { flex: 1 } }),
-      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, width: 38, textAlign: "right" } }, (Number(d[sizeKey]) || def) + "%")) : null);
+      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, width: 38, textAlign: "right" } }, (Number(d[sizeKey]) || def) + "%")) : null,
+    // 上下左右微调（群友 2026-12-20）：拖条往右＝往右挪、往右＝往下挪；点「回中」两根都归零
+    d[key] ? [["X", "左右"], ["Y", "上下"]].map(([ax, zh]) => h("div", { key: ax, "data-wk": "deconudge", className: "flex items-center", style: { gap: 8, marginTop: 2 } },
+      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, width: 44 } }, zh),
+      h("input", { type: "range", min: -40, max: 40, step: 1, value: Number(d[key + ax]) || 0, onChange: e => set({ [key + ax]: Number(e.target.value) }), style: { flex: 1 } }),
+      h("button", { onClick: () => set({ [key + ax]: 0 }), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: Number(d[key + ax]) ? t.accent : t.fog, width: 38, textAlign: "right" } }, Number(d[key + ax]) ? (Number(d[key + ax]) > 0 ? "+" : "") + Number(d[key + ax]) : "回中"))) : null);
   return h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, who + " 的头像框 · 挂件",
       note ? h("span", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, note) : null),
