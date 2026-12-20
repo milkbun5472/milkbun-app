@@ -511,7 +511,11 @@ function AvatarDecoRow({ who, k, layout, setLayout, note }) {
   const fileFor = useRef({});
   const pick = slot => async e => {
     const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
-    try { set({ [slot]: await imgToVault(await resizeImageFile(f, 600, .92)) }); }
+    // 动图原样存（群友 2026-12-20「GIF 头像框不能动，自己选图好像只能变成 png」）：resizeImageFile 是画到画布上再导出，动画只剩第一帧。
+    //   GIF、动的 WebP/PNG 不缩，直接整张进保险箱；太大（>3MB）才提醒，免得一张框把存储撑满
+    const anim = /gif|webp|apng/i.test(f.type || "") || (/png/i.test(f.type || "") && f.size < 3e6 && await (async () => { try { const b = new Uint8Array(await f.slice(0, 4096).arrayBuffer()); return String.fromCharCode.apply(null, b).indexOf("acTL") >= 0; } catch (_) { return false; } })());
+    if (anim && f.size > 3e6) { window.__toast && window.__toast("这张动图太大了（超过 3MB），压小一点再选"); return; }
+    try { set({ [slot]: await imgToVault(anim ? await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result || "")); r.onerror = no; r.readAsDataURL(f); }) : await resizeImageFile(f, 600, .92)) }); }
     catch (err) { window.__toast && window.__toast("图片读取失败：" + ((err && err.message) || err)); }
   };
   const thumb = ref => ref ? h("div", { style: { width: 34, height: 34, borderRadius: 8, border: "1px solid " + t.line, background: "center/contain no-repeat url(" + (typeof resolveImg === "function" ? resolveImg(ref) : ref) + ")" } }) : null;
