@@ -15921,7 +15921,10 @@ function HtmlCard({ html, onAct, maxH }) {
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
   }, [tok]);
-  return h("iframe", {
+  // 外面套一层定宽、截掉溢出的壳（群友 2026-12-20：邮票册走剧情、聊天里 AI 发的代码都缩成一根竖线）：
+  //   原来靠 iframe 自己写 width:1px + minWidth:100%（防 iOS 照内容撑宽），可外面那层要是按内容缩，100% 就是 0。
+  //   现在 iframe 照常 width:100%，撑宽的那截由这层 overflow:hidden 截住，页面不会被撑宽；外面按内容缩时它还有 iframe 默认那 300 宽可依
+  return h("div", { "data-wk": "htmlcardwrap", style: { width: "100%", maxWidth: "100%", minWidth: 0, overflow: "hidden", borderRadius: 10 } }, h("iframe", {
     ref: frame,
     "data-wk": "htmlcard",
     srcDoc: htmlCardDoc(html, tok, !!onAct),
@@ -15932,9 +15935,9 @@ function HtmlCard({ html, onAct, maxH }) {
     scrolling: maxH && hgt > maxH ? "yes" : "no",
     // width:1px + minWidth:100%：iOS 上 iframe 会无视 width:100%、照里面内容撑宽（群友 2026-12-18，iOS 26 主屏网页：
     //   心声卡里的 HTML 一宽，框就撑出屏幕，整页被缩小一点，右边露一条白边）。这样写它就只能铺到外面那么宽
-    style: { display: "block", width: "1px", minWidth: "100%", maxWidth: "100%", height: (maxH ? Math.min(hgt, maxH) : hgt) + "px", border: "none",
+    style: { display: "block", width: "100%", maxWidth: "100%", height: (maxH ? Math.min(hgt, maxH) : hgt) + "px", border: "none",
       background: "transparent", borderRadius: 10, colorScheme: "light" }
-  });
+  }));
 }
 // 朋友圈评论那一句（群友 2026-10-07：「朋友圈 char 在底下的评论好像翻译不了？只翻译了非 char 的」）：
 //   TA 回人时存的是「回复 某某：正文」——前面那几个汉字让整句被认成「夹了中文、她读得懂」，译键就不出来。
