@@ -27881,6 +27881,42 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (done) done();
     } catch (e) { toast("失败：" + e.message); } finally { setWorldBusy(false); }
   };
+  // 让模型开几块新地方（她 2026-12-20「架空地图我想多开几块地怎么让模型给我写」）：一次 1～4 块大地方，
+  //   每块自带地形、挨着谁（至少挨上一块已有的）、两三个地点。跟开世界同一份说法和同一道 normRegions，已有的位置和大小原样留着
+  const genWorldRegions = async (wid, count, hint, done) => {
+    if (!active) { toast("请先到设置配置 API"); return; }
+    const w = (worldsRef.current || worlds || []).find(x => x.id === wid);
+    if (!w) return;
+    const room = 12 - (w.regions || []).length;
+    if (room <= 0) { toast("这个世界已经有 12 块地方了，图上放不下更多"); return; }
+    const n = Math.max(1, Math.min(4, Number(count) || 2, room));
+    setWorldBusy(true);
+    try {
+      const have = (w.regions || []).map(r => r.name + "(" + r.terrain + ")" + ((r.adj || []).length ? "，挨着" + r.adj.join("、") : "") + "：" + (r.nodes || []).map(x => x.name).join(" / ")).join("\n");
+      const sys = "这是一个已经存在的架空世界，现在要在地图上【再开 " + n + " 块新地方】——是一大块区域，不是一个地点。\n"
+        + "【这个世界】" + (w.brief || "") + "\n【TA当初写的设定】" + String(w.prompt || "").slice(0, 1500) + "\n"
+        + "【已经有的地方】\n" + have + "\n"
+        + (hint ? "【TA这次想要的】" + hint + "\n" : "")
+        + "新的每块都要有自己的性格：靠什么活着、谁说了算、外人进去先撞见什么；跟已经有的那几块不重样。"
+        + "adj 写它挨着谁：至少挨上一块已经有的地方（名字照抄上面的），也可以挨着这次新开的另一块；别跟所有地方都接壤。\n"
+        + "每块下面挂 2-3 个具体地点，名字要一眼看得出是这个世界的地方；hook 写【这儿眼下正有什么事】，一句，具体到有人到了那儿当场就能做点什么。\n"
+        + "整块只许从TA那段设定长出来，不要换成另一个类型的世界。\n"
+        + MAP_KIND_SAY + "【输出】只输出合法 JSON，无 markdown 无多余文字：{\"regions\":[{\"name\":\"地方名(≤6字)\",\"terrain\":\"" + mapTerrains().join("|") + " 之一\",\"adj\":[\"挨着的地方名\"],\"nodes\":[{\"name\":\"地点名(≤8字)\",\"kind\":\"" + mapKinds().join("|") + " 之一\",\"hook\":\"这儿眼下正有什么事(一句)\"}]}]}";
+      const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], { logFrom: "地图" });
+      const d = extractJSON(raw) || {};
+      const old = w.regions || [], taken = {}; old.forEach(r => { taken[r.name] = 1; (r.nodes || []).forEach(x => { taken[x.name] = 1; }); });
+      const fresh = ((d && Array.isArray(d.regions)) ? d.regions : []).filter(r => r && String(r.name || "").trim() && !taken[String(r.name).trim()])
+        .map(r => ({ ...r, nodes: (Array.isArray(r.nodes) ? r.nodes : []).filter(x => x && !taken[String(x.name || "").trim()]) })).slice(0, n);
+      if (!fresh.length) throw new Error("一块新地方都没开出来，换个说法再试");
+      const K = window.TrpgMap;
+      const all = K ? K.normRegions(old.concat(fresh), window.WORLD_MAX_NODES || 12, 12) : null;
+      if (!all) throw new Error("没开出能画的地方");
+      const added = all.filter(r => !old.some(o => o.name === r.name));
+      saveWorlds((worldsRef.current || worlds || []).map(x => x.id !== wid ? x : { ...x, regions: all }));
+      toast("新开了 " + added.length + " 块：" + added.map(r => r.name).join("、"));
+      if (done) done();
+    } catch (e) { toast("失败：" + e.message); } finally { setWorldBusy(false); }
+  };
   // refImgs：世界的风景参考 [{img,label}]。不传＝不动；存了新版就把旧的单张 refImg 清掉。
   // ⚠️读 worldsRef 不读 worlds：新开的世界刚画完就要存图，那一刻闭包里的 worlds 还是旧的。
   const saveWorld = (id, name, brief, refImgs) => saveWorlds((worldsRef.current || worlds || []).map(w => w.id !== id ? w : { ...w, name: (name || w.name).slice(0, 16), prompt: brief || w.prompt, ...(refImgs !== undefined ? { refImgs: Array.isArray(refImgs) ? refImgs.slice(0, 6) : [], refImg: null } : {}) }));
@@ -40785,7 +40821,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onPinWorld: pinWorld,
     onRouteWorld: routeWorld,
     onAddNode: addWorldNode,
-    onGenNodes: genWorldNodes,
+    onGenNodes: genWorldNodes, onGenRegions: genWorldRegions,
     onDelNode: delWorldNode,
     onEditNode: editWorldNode,
     onEditRegion: editWorldRegion,
@@ -42856,7 +42892,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     userGeo: realGeo(),
     profile: profile,
     dateAlbumFor: dateAlbumFor,
-    worldOps: { busy: worldBusy, onPin: pinWorld, onRoute: routeWorld, onAddNode: addWorldNode, onGenNodes: genWorldNodes, onDelNode: delWorldNode, onEditNode: editWorldNode, onEditRegion: editWorldRegion, onSchedMap: setWorldSchedMap },
+    worldOps: { busy: worldBusy, onPin: pinWorld, onRoute: routeWorld, onAddNode: addWorldNode, onGenNodes: genWorldNodes, onGenRegions: genWorldRegions, onDelNode: delWorldNode, onEditNode: editWorldNode, onEditRegion: editWorldRegion, onSchedMap: setWorldSchedMap },
     onOpenMap: () => setScreen("map"),
     toast: toast,
     onBack: () => setScreen("home")
