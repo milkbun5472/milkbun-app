@@ -9575,7 +9575,13 @@ function speechSpans(text) {
 function extractSpeech(text) {
   // 剥掉嵌套残留的引号字符（如「TA喊『快跑』」外层会连内层『』一起吃进来），别念出括号
   // 台词里「外语（中文）」括号那句是译文，不念（群友 2026-11-04：线下语音把括号里的翻译也念出来了）
-  return speechSpans(text).map(x => sayDropZh(x.inner)).join("\n");
+  // 一对引号里「外语 | 中译」后面又接着说中文（群友 2026-12-20：念到 stove 就停了，后面那句中文台词因为前面有竖线整段被当成译文）：
+  //   跟屏幕上一样按句切开，每一句各认各的译文，不是翻译的那几句照念
+  return speechSpans(text).map(x => /[|｜│︱┃]/.test(x.inner) ? sayBySentence(x.inner) : sayDropZh(x.inner)).join("\n");
+}
+function sayBySentence(inner) {
+  const parts = String(inner || "").match(/[^。！？!?…\n]+[。！？!?…]*\s*|\n+/g) || [String(inner || "")];
+  return parts.map(p => /^\n+$/.test(p) ? p : sayDropZh(p)).join("").trim();
 }
 // 念的时候：一句外语后面跟着「（中文）」，括号里那句是译文，不念。线上 sayTextOf、线下 extractSpeech 共用这一份
 function sayDropZh(line) {
