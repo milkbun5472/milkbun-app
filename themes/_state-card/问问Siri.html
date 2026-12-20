@@ -5,6 +5,7 @@ Siri回答 ｜ Siri 的回答，一到两句，语气礼貌、认真，答得很
 又问 ｜ 他不死心，换个说法又问的一句，比第一句更露馅
 又答 ｜ Siri 第二次的回答，一句，还是答得一本正经
 心里话 ｜ 他放下手机那一刻心里的一句，第一人称，短，照他的人设
+这几格要是用外语写，每格都写成「原文 | 中文」，一格只用一根竖线
 -->
 <style 外框>
 html body [data-wk="statecard"]{background:#EEF0F6 !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(60,70,110,.18) !important}
@@ -39,6 +40,7 @@ body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;c
 @keyframes sp{to{rotate:360deg}}
 @keyframes pl{50%{transform:scale(1.12)}}
 .orb.idle div{animation:sp 6s linear infinite;transform:scale(.85);opacity:.8}
+.tr{display:block;font-size:12.5px;line-height:1.5;color:#8E8E93;font-weight:400;margin-top:4px}
 .say{margin-top:12px;font-size:13px;line-height:1.6;color:#636366;text-align:center;opacity:0;transition:.5s}
 .say.on{opacity:1}
 .nav{display:flex;justify-content:space-between;margin-top:10px;font-size:12px;color:#8E8E93}
@@ -59,6 +61,7 @@ var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,cur=S.now,$=functio
 var av=(S.now||{})['头像'];if(av)$('bg').style.backgroundImage='url("'+av+'")';
 function L(v){return String(v||'').split(/\n+/).map(function(x){return x.trim()}).filter(Boolean)}
 function type(el,txt,t0,sp){for(var k=1;k<=txt.length;k++)(function(k){T.push(setTimeout(function(){el.textContent=txt.slice(0,k)},t0+k*sp))})(k);return t0+txt.length*sp}
+function zh(el,k,d){var o=el.querySelector('.tr');if(o)o.remove();if(d[k+'译']){var t=document.createElement('span');t.className='tr';t.textContent=d[k+'译'];el.appendChild(t)}}
 function run(d){T.forEach(clearTimeout);T=[];var at=function(f,ms){T.push(setTimeout(f,ms))};
   ['s1','cd','s2'].forEach(function(x){$(x).classList.remove('on')});$('say').classList.remove('on');$('orb').classList.remove('idle');$('m1').classList.remove('dim');
   $('who').textContent=(d['名字']||S.now['名字']||'')+' 小声说';$('m1t').textContent='';$('m2t').textContent='';$('m2').style.display='none';
@@ -67,7 +70,7 @@ function run(d){T.forEach(clearTimeout);T=[];var at=function(f,ms){T.push(setTim
   var C=L(d['结果卡']);if(C.length===1){var mm=C[0].match(/^(.{1,20}?)[：:｜|]\s*(.+)$/);if(mm)C=[mm[1],mm[2]]}$('ct').textContent=C[0]||'';$('cc').textContent=C.slice(1).join(' ');$('cd').style.display=C.length?'':'none';if(C.length){at(function(){$('cd').classList.add('on')},t);t+=900}
   if(d['又问']){at(function(){$('m1').classList.add('dim');$('m2').style.display=''},t);t=type($('m2t'),String(d['又问']),t,70)+500;
     $('s2').textContent=d['又答']||'';if(d['又答']){at(function(){$('s2').classList.add('on')},t);t+=900}}else{$('s2').style.display='none'}
-  $('say').textContent=d['心里话']||d['心声']||'';at(function(){$('orb').classList.add('idle');if($('say').textContent)$('say').classList.add('on')},t);
+  $('say').textContent=d['心里话']||d['心声']||'';at(function(){zh($('m1'),'他问的',d);zh($('s1'),'Siri回答',d);zh($('m2'),'又问',d);zh($('s2'),'又答',d);zh($('say'),'心里话',d);$('orb').classList.add('idle');if($('say').textContent)$('say').classList.add('on')},t);
   if(d['又问'])$('s2').style.display=''}
 function show(d){d=d||{};cur=d;run(d);$('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
 $('again').onclick=function(){run(cur)};
