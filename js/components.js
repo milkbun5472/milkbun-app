@@ -582,6 +582,13 @@ function AvatarDecoRow({ who, k, layout, setLayout, note }) {
     h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
       d.frame || d.pend ? h("button", { "data-wk": "decoexport", onClick: () => exportChatLook({ layout: { deco: { [k]: d } } }, who + "的头像框").catch(e => window.__toast && window.__toast("没导出来：" + ((e && e.message) || ""))), className: "active:opacity-70",
         style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "只导出头像框") : null,
+      d.frame || d.pend ? h("button", { "data-wk": "decotonest", onClick: async () => {
+          // 直接传到小窝（她 2026-12-20「为啥不能直接从他的聊天框传上小窝」）：跟「只导出头像框」打同一份包，交给小窝「传一个上去」当选好的文件
+          try { const pack = await packChatLook({ layout: { deco: { [k]: d } } }, who + "的头像框");
+            window.__nestPending = { kind: "look", title: (who + "的头像框").slice(0, 40), file: { payload: JSON.stringify(pack), title: who + "的头像框", note: "头像框", name: who + "的头像框.json" } };
+            if (typeof window.__goScreen === "function") window.__goScreen("nest"); else window.__toast && window.__toast("去主屏打开秋秋小窝，点「传一个」");
+          } catch (e) { window.__toast && window.__toast("没打成包：" + ((e && e.message) || e)); } },
+        className: "active:opacity-70", style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, "传到小窝") : null,
       h("button", { "data-wk": "decoimport", onClick: () => fileFor.current.__pack && fileFor.current.__pack.click(), className: "active:opacity-70",
         style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "导入头像框"),
       h("input", { ref: el => { fileFor.current.__pack = el; }, type: "file", accept: ".json,application/json", style: { display: "none" }, onChange: async e => {
