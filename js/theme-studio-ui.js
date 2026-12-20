@@ -258,7 +258,7 @@
       // 整套换：包里没带的那一格当成「换成出厂」
       const cur = wholeRef.current ? Object.assign({}, cur0,
         has.css ? {} : { globalCSS: blank.globalCSS, pageCSS: blank.pageCSS, pageTokens: blank.pageTokens, pageZoom: blank.pageZoom, madeOn: blank.madeOn },
-        has.icons ? {} : { icons: blank.icons, iconPack: blank.iconPack, iconBare: blank.iconBare },
+        has.icons ? {} : { icons: blank.icons, iconPack: blank.iconPack, iconBare: blank.iconBare, iconScale: blank.iconScale },
         has.fonts ? {} : { fonts: blank.fonts, customFonts: blank.customFonts, fontScale: blank.fontScale }) : cur0;
       return Object.assign({}, cur, {
         name: inc.name || cur.name,
@@ -272,6 +272,7 @@
         icons: sel.icons ? inc.icons : cur.icons,
         iconPack: sel.icons ? inc.iconPack : cur.iconPack,
         iconBare: sel.icons ? inc.iconBare : cur.iconBare,
+        iconScale: sel.icons ? inc.iconScale : cur.iconScale,
         fonts: sel.fonts ? inc.fonts : cur.fonts,
         customFonts: sel.fonts ? inc.customFonts : cur.customFonts,
         fontScale: sel.fonts ? inc.fontScale : cur.fontScale
@@ -504,6 +505,18 @@
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, "图标自带底，不套玻璃"),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.4 } }, "图里已经画了方块和圆角的，开了它主屏就不再垫那块玻璃；线稿图标不受影响")),
           h(Toggle, { on: !!draft.iconBare, onChange: () => patchDraft({ iconBare: !draft.iconBare }) })),
+        // ── 图标大小（群友 2026-12-18 许愿）：只缩放主屏、文件夹、底栏的图标那一块，字和格子不动 ──
+        (function () {
+          const z = Number(draft.iconScale) || 1;
+          const setZ = v => patchDraft({ iconScale: Math.round(Number(v) * 100) / 100 });
+          return h("div", { "data-wk": "iconscale", style: { marginBottom: 14, background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, padding: "10px 12px" } },
+            h("div", { className: "flex items-baseline", style: { gap: 8, marginBottom: 4 } },
+              h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, "图标大小"),
+              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: z === 1 ? t.fog : t.ink } }, Math.round(z * 100) + "%"),
+              z !== 1 ? h("button", { onClick: () => setZ(1), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, padding: "2px 6px" } }, "还原") : null),
+            h("input", { type: "range", value: z, min: 0.75, max: 1.3, step: 0.05, onChange: e => setZ(e.target.value), className: "w-full", style: { accentColor: t.ink, height: 28 } }),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.4 } }, "主屏、文件夹里和底栏的 app 图标一起变；图标下面的字、格子大小、组件都不动"));
+        })(),
         // ── 一次多张：按文件名对上 App（文件叫 cast.png 或 人格档案馆.png 都认）──
         h("div", { className: "flex items-center justify-between", style: { marginBottom: 10 } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.65, flex: 1 } }, "点 App 选择图片。素材进入现有图片保险箱；没换的继续使用原图标。"),

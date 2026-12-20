@@ -3501,8 +3501,8 @@ function GlassIcon({
   ];
   return /*#__PURE__*/React.createElement("button", { onClick: onClick, className: "flex flex-col items-center gap-1.5 active:scale-90 transition-transform", style: soon ? { opacity: 0.5 } : null },
     bare
-      ? h("div", { "data-wk": "icon", className: "flex items-center justify-center", style: { position: "relative", width: 62, height: 62, borderRadius: 16, filter: "drop-shadow(0 6px 10px rgba(30,28,24,0.18))" } }, body, marks)
-      : h(GlassPane, { wk: "icon", className: "flex items-center justify-center", radius: 17, tone: tone, style: { width: 62, height: 62 } }, body, marks),
+      ? h("div", { "data-wk": "icon", className: "flex items-center justify-center", style: { position: "relative", width: 62, height: 62, borderRadius: 16, filter: "drop-shadow(0 6px 10px rgba(30,28,24,0.18))", zoom: "var(--home-icon, 1)" } }, body, marks)
+      : h(GlassPane, { wk: "icon", className: "flex items-center justify-center", radius: 17, tone: tone, style: { width: 62, height: 62, zoom: "var(--home-icon, 1)" } }, body, marks),
     h("span", { "data-wk": "iconlabel", style: Object.assign({ fontFamily: F_BODY, fontSize: 11 }, glassLabelInk(onWallpaper, t)) }, label));
 }
 // 文件夹磁贴：格子里放前 4 个 app 的 2x2 迷你预览，点开弹出内部 app 网格
@@ -3510,7 +3510,7 @@ function FolderIcon({ apps, label, onOpen, onWallpaper, badge }) {
   const t = useTheme();
   const preview = (apps || []).slice(0, 4);
   return h("button", { onClick: onOpen, className: "flex flex-col items-center gap-1.5 active:scale-90 transition-transform" },
-    h(GlassPane, { wk: "icon", radius: 17, style: { width: 62, height: 62, display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: 4, padding: 8 } },
+    h(GlassPane, { wk: "icon", radius: 17, style: { width: 62, height: 62, zoom: "var(--home-icon, 1)", display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: 4, padding: 8 } },
       // ⚠️这里显示哪张图，一律问 appIconSrc（她 2026-09-03 两次报同一个形状：
       //   先是「我自己放了个图标上去但是TA在文件夹里显示不出来更新的图标」，
       //   修完之后又是「文件夹小图显示不出来换上的，还是原来的丑鸟」）。

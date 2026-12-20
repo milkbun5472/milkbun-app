@@ -649,7 +649,7 @@
     Object.freeze({
       zh: "主屏", pages: Object.freeze(["home"]),
       hooks: Object.freeze([
-        ["icon", "app 图标那一格（文件夹也是）"], ["iconfill", "主屏图标里那张实心圆润的画；颜色认 --iconfill-hue / --iconfill-sat"], ["icontint", "换图标那页「图标颜色」那一排"], ["icontintpick", "那排里的每一颗（data-on=\"1\" 是选中的）"], ["iconlabel", "图标底下那行字"], ["folderbadge", "文件夹盖子右上角的数字（里面哪个 app 有新的，加起来）"],
+        ["icon", "app 图标那一格（文件夹也是）"], ["iconfill", "主屏图标里那张实心圆润的画；颜色认 --iconfill-hue / --iconfill-sat"], ["icontint", "换图标那页「图标颜色」那一排"],["iconscale", "换图标那页「图标大小」那根条"], ["icontintpick", "那排里的每一颗（data-on=\"1\" 是选中的）"], ["iconlabel", "图标底下那行字"], ["folderbadge", "文件夹盖子右上角的数字（里面哪个 app 有新的，加起来）"],
         ["dock", "底部 dock 那一条"],
         ["shikeotd", "主屏上那张「去年今天」小卡（时刻）"],
         ["bdaycard", "主屏顶上那张生日提醒卡（角色生日前一天和当天）"],
@@ -710,6 +710,8 @@
   //   字号是内联 px，样式表压不住；接上 fsz() 的那几页把字写成 calc(Npx * var(--app-fs))，
   //   这一个变量就能只调字、不动头像和间距。没接上的页面照旧不变（一页一页接，先线上聊天）。
   const FS_MIN = 0.85, FS_MAX = 1.5;
+  // 主屏图标多大（群友 2026-12-18 许愿「可以调图标大小」）：0.75～1.3，只缩放图标那一块，字和格子不动
+  const cleanIconScale = v => { const n = Math.round(Number(v) * 100) / 100; return isFinite(n) && n >= 0.75 && n <= 1.3 ? n : 1; };
   const cleanFontScale = v => { const n = Math.round(Number(v) * 100) / 100; return isFinite(n) && n >= FS_MIN && n <= FS_MAX ? n : 1; };
   const zoomFor = page => (cleanZoom((current() || {}).pageZoom))[page] || 1;
   const cleanTokens = obj => {
@@ -820,20 +822,20 @@
     // 挑得再艳也压到 70：图标是一整块实心色，满饱和会刺眼
     return cleanTint({ h: h * 60, s: Math.min(70, sat * 100) });
   };
-  const fresh = () => ({ version: 1, name: "我的主题", icons: {}, iconPack: "", iconBare: false, iconTint: null, fonts: { body: "", display: "" }, customFonts: [], globalCSS: "", pageCSS: {}, pageTokens: {}, pageZoom: {}, fontScale: 1, updatedAt: 0 });
+  const fresh = () => ({ version: 1, name: "我的主题", icons: {}, iconPack: "", iconBare: false, iconTint: null, fonts: { body: "", display: "" }, customFonts: [], globalCSS: "", pageCSS: {}, pageTokens: {}, pageZoom: {}, fontScale: 1, iconScale: 1, updatedAt: 0 });
   const normalize = raw => {
     const x = raw && typeof raw === "object" ? raw : {};
     const iconPack = ICON_PACKS[x.iconPack] ? String(x.iconPack) : "";
     const pageTokens = {};
     Object.keys(x.pageTokens || {}).forEach(k => { const c = cleanTokens(x.pageTokens[k]); if (Object.keys(c).length) pageTokens[k] = c; });
     const pageZoom = cleanZoom(x.pageZoom);
-    const fontScale = cleanFontScale(x.fontScale);
+    const fontScale = cleanFontScale(x.fontScale), iconScale = cleanIconScale(x.iconScale);
     // 字体那两支照 FontChoice 洗（认不出的落回默认）；它没加载出来就当没挑过。
     // ⚠️顺序要紧：先把她自己传的那几支洗干净，再拿【洗完的名单】去认那两支——
     //   反过来的话，删掉一支自定义字体之后，变量还指着一个不存在的字族。
     const customFonts = g.FontChoice ? g.FontChoice.customList(x.customFonts).map(f => f.custom) : [];
     const fonts = g.FontChoice ? g.FontChoice.clean(x.fonts, customFonts) : { body: "", display: "" };
-    return { ...fresh(), ...x, icons: { ...(x.icons || {}) }, iconPack, iconBare: !!x.iconBare, iconTint: cleanTint(x.iconTint), fonts, customFonts, pageCSS: { ...(x.pageCSS || {}) }, pageTokens, pageZoom, fontScale };
+    return { ...fresh(), ...x, icons: { ...(x.icons || {}) }, iconPack, iconBare: !!x.iconBare, iconTint: cleanTint(x.iconTint), fonts, customFonts, pageCSS: { ...(x.pageCSS || {}) }, pageTokens, pageZoom, fontScale, iconScale };
   };
   const load = () => { try { return normalize(JSON.parse(localStorage.getItem(KEY) || "null")); } catch (_) { return fresh(); } };
   // 每次正式存之前，把【被盖掉的那一版】留一份（她 2026-10-05：「美化改错了想恢复前一步，现在没办法」）。
@@ -991,6 +993,7 @@
     // 换字体排在最前面：它只写 :root 那两个变量，她自己写的 CSS 想盖照样盖得住。
     const fontCSS = g.FontChoice ? g.FontChoice.cssVars(p.fonts, p.customFonts, g.resolveImg) : "";
     if (fontCSS) blocks.push("/* fonts */\n" + fontCSS);
+    if (p.iconScale && p.iconScale !== 1) blocks.push("/* icon scale */\n:root{--home-icon:" + p.iconScale + ";}");
     if (p.fontScale && p.fontScale !== 1) blocks.push("/* font scale */\n:root{--app-fs:" + p.fontScale + ";}");
     // 出厂冰白（null）什么都不写；别的颜色把冰白那几档亮度、细节色退回 initial＝图标自己的深浅三档
     if (p.iconTint) blocks.push("/* icon tint */\n:root{" + (p.iconTint.raw ? "--iconfill-hue:initial;--iconfill-sat:initial;" : "--iconfill-hue:" + p.iconTint.h + ";--iconfill-sat:" + p.iconTint.s + "%;") + "--iconfill-lm:initial;--iconfill-ld:initial;--iconfill-ll:initial;--iconfill-dot:initial;}");
@@ -1106,7 +1109,7 @@
   const packHas = (pack, key) => {
     const p = (pack && pack.profile) || {};
     if (key === "css") return !!(p.globalCSS || Object.keys(p.pageCSS || {}).length || Object.keys(p.pageTokens || {}).length || Object.keys(p.pageZoom || {}).length);
-    if (key === "icons") return !!(p.iconPack || p.iconTint || Object.keys(p.icons || {}).length);
+    if (key === "icons") return !!(p.iconPack || p.iconTint || Object.keys(p.icons || {}).length || (p.iconScale && p.iconScale !== 1));
     if (key === "fonts") return !!((p.fonts && (p.fonts.body || p.fonts.display)) || (p.customFonts || []).length || (p.fontScale && p.fontScale !== 1));
     if (key === "base") return !!(pack && pack.baseTheme);
     if (key === "wall") return typeof (pack && pack.wallpaper) === "string" && !!pack.wallpaper;
@@ -1142,6 +1145,7 @@
       iconPack: sel.icons ? p.iconPack : blank.iconPack,
       iconBare: sel.icons ? p.iconBare : blank.iconBare,
       iconTint: sel.icons ? p.iconTint : blank.iconTint,
+      iconScale: sel.icons ? p.iconScale : blank.iconScale,
       fonts: sel.fonts ? p.fonts : blank.fonts,
       customFonts: sel.fonts ? p.customFonts : blank.customFonts,
       fontScale: sel.fonts ? p.fontScale : blank.fontScale
@@ -1256,7 +1260,7 @@
   //   挂点表是从 WK_COMMON/WK_SCOPED 现拼的，代码里新挂的 data-wk 没进名单，测试 ai-brief-hooks 会红；
   //   可规矩、尺寸、现成写法是手写的——所以跟攻略一样立个戳：v 必须等于 APP_VERSION，
   //   这一版改了哪条写进 changed；这一版的改动碰不到样式，就在 none 写一句为什么。
-                                                                                                                                                                                                                                                                    const BRIEF_STAMP = {v: "v91.529",changed: "",none: "这一版没动美化挂点。"};
+                                                                                                                                                                                                                                                                    const BRIEF_STAMP = {v: "v91.530",changed: "",none: "这一版没动美化挂点。"};
   function aiBrief(page, css) {
     const grp = WK_SCOPED.filter(function (x) { return (x.pages || []).indexOf(page) >= 0; })[0];
     const line = function (r) { return '[data-wk="' + r[0] + '"]  ' + r[1]; };
