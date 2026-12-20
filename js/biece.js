@@ -516,10 +516,11 @@
           h("span", { style: { width: 34, height: 42, borderRadius: 3, background: (p.tex ? p.tex + ", " : "") + p.bg, border: "1.5px solid " + (P.k === p.k ? P.ink : "rgba(128,128,128,.3)"), boxShadow: "0 2px 4px rgba(0,0,0,.12)" } }),
           h("span", { style: { marginTop: 4, fontFamily: F_BODY, fontSize: fs(10.5), color: P.k === p.k ? P.ink : P.fog, whiteSpace: "nowrap" } }, p.zh))),
           h("input", { ref: wallRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: pickWall }),
-          h("button", { key: "custom", "data-wk": "biecepaper", "data-part": "custom", "data-on": P.k === "custom" ? "1" : "0", onClick: () => { if (cfg.wall) setCfg({ paper: "custom" }); else if (wallRef.current) wallRef.current.click(); }, className: "flex flex-col items-center shrink-0 active:opacity-70" },
+          h("button", { key: "custom", "data-wk": "biecepaper", "data-part": "custom", "data-on": P.k === "custom" ? "1" : "0", onClick: () => { if (cfg.wall && P.k !== "custom") setCfg({ paper: "custom" }); else if (wallRef.current) wallRef.current.click(); }, className: "flex flex-col items-center shrink-0 active:opacity-70" },
             h("span", { style: { width: 34, height: 42, borderRadius: 3, background: wallUrl ? "url(" + wallUrl + ") center / cover" : "repeating-linear-gradient(45deg, rgba(128,128,128,.15) 0 4px, transparent 4px 8px)", border: "1.5px " + (wallUrl ? "solid " : "dashed ") + (P.k === "custom" ? P.ink : "rgba(128,128,128,.45)"), boxShadow: "0 2px 4px rgba(0,0,0,.12)", display: "flex", alignItems: "center", justifyContent: "center", color: P.fog, fontSize: fs(16) } }, wallUrl ? null : "＋"),
             h("span", { style: { marginTop: 4, fontFamily: F_BODY, fontSize: fs(10.5), color: P.k === "custom" ? P.ink : P.fog, whiteSpace: "nowrap" } }, "自己的图"))),
-        P.k === "custom" ? h("div", { "data-wk": "biecewallset", className: "flex flex-wrap items-center", style: { gap: 12, marginTop: 8 } },
+        // 「换一张」只看她选没选「自己的图」，不看图读没读出来（群友 2026-12-20「加了一张之后就不能换新的了」：图读不出来时整排藏起来，换不了）
+        (P.k === "custom" || (cfg.paper === "custom" && cfg.wall)) ? h("div", { "data-wk": "biecewallset", className: "flex flex-wrap items-center", style: { gap: 12, marginTop: 8 } },
           chip(false, "换一张", () => wallRef.current && wallRef.current.click(), { "data-wk": "biecewallpick" }),
           [[.25, "纱淡"], [.45, "纱中"], [.65, "纱浓"]].map(([v, zh]) => chip(Math.abs(veil - v) < .01, zh, () => setCfg({ wallVeil: v }), { key: zh, "data-wk": "biecewallveil" })),
           chip(!!cfg.wallLight, cfg.wallLight ? "浅色字" : "深色字", () => setCfg({ wallLight: !cfg.wallLight }), { "data-wk": "biecewallink" })) : null,
