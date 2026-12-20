@@ -142,14 +142,14 @@
     return String(x.answer || "");
   }
   // 给节目的料：这门课学什么、最近的词、到期该复习的、错题本里的、最近两节学到哪
-  function radioStudyBrief(curId, hostIds) {
+  function radioStudyBrief(curId, hostIds, lesson) {
     const cur = radioCourseFor(curId, hostIds);
     if (!cur) return { curId: "", text: "" };
     const ss = loadSessions().filter(function (s) { return s && s.curriculum_id === cur.id; }).sort(function (a, b) { return Number(a.updated_at || a.created_at || 0) - Number(b.updated_at || b.created_at || 0); });
     const words = ss.flatMap(function (s) { return ((s.outline && s.outline.units) || []).flatMap(function (u) { return u.vocab || []; }); }).slice(-40);
     const items = ((cur.memory && cur.memory.review_items) || []).filter(function (x) { return x && x.prompt; });
     const due = dueReviewItems(cur).filter(function (x) { return x.prompt; }).slice(0, 6);
-    const book = items.filter(function (x) { return x.inBook === true && due.indexOf(x) < 0; }).slice(-4);
+    const book = items.filter(function (x) { return x.inBook === true && due.indexOf(x) < 0; }).slice(lesson === "mistakes" ? -12 : -4);
     const sums = ((cur.memory && cur.memory.summaries) || []).slice(-2).map(function (x) { return String(x.text || "").slice(0, 300); }).filter(Boolean);
     const card = function (x) { return "  - key=" + x.key + "｜" + String(x.prompt).slice(0, 120) + "｜答案：" + answerText(x).slice(0, 60); };
     const lines = ["· 课：" + cur.subject + (cur.level ? "（" + cur.level + "）" : "") + (cur.goal ? "，目标：" + String(cur.goal).slice(0, 80) : "")];
@@ -237,7 +237,24 @@
     return lines.length ? "【她在一起读里读这" + (lines.length > 1 ? "几" : "") + "本书】" + lines.join("；") + "。她还没读到的部分别提前讲出来。" : "";
   }
 
-  const API = { bookAttachTo: bookAttachTo, bookCourseFor: bookCourseFor, bookFlashAdd: bookFlashAdd, bookProgressLine: bookProgressLine, K_SESS: K_SESS, K_CUR: K_CUR, loadSessions: loadSessions, saveSessions: saveSessions, loadCurricula: loadCurricula, saveCurricula: saveCurricula,
+  // 复习提醒（她 2026-12-17「都做吧」）：每天一次，有到点的闪卡/错题就推一条通知。x_studyRemind 关掉就不推。
+  function studyDueTotal(now) {
+    const t = now || Date.now();
+    return loadCurricula().reduce(function (n, c) { return n + dueReviewItems(c, t).length; }, 0);
+  }
+  function studyRemindTick(now) {
+    const t = now || Date.now();
+    if (typeof loadJSON !== "function" || loadJSON("x_studyRemind", false) !== true) return false;
+    const d = new Date(t); if (d.getHours() < 9 || d.getHours() >= 22) return false;
+    const day = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+    if (loadJSON("x_studyRemindDay", "") === day) return false;
+    const n = studyDueTotal(t); if (!n) return false;
+    saveJSON("x_studyRemindDay", day);
+    if (g.Notify && g.Notify.push) g.Notify.push({ title: "一起学", body: "有 " + n + " 张卡和题到复习时间了", tag: "study-due" });
+    return n;
+  }
+
+  const API = { studyDueTotal: studyDueTotal, studyRemindTick: studyRemindTick, bookAttachTo: bookAttachTo, bookCourseFor: bookCourseFor, bookFlashAdd: bookFlashAdd, bookProgressLine: bookProgressLine, K_SESS: K_SESS, K_CUR: K_CUR, loadSessions: loadSessions, saveSessions: saveSessions, loadCurricula: loadCurricula, saveCurricula: saveCurricula,
     findCurriculum: findCurriculum, findCurriculumBySubject: findCurriculumBySubject, saveCurriculum: saveCurriculum, pushCurriculumSummary: pushCurriculumSummary,
     newProgress: newProgress, initSessionProgress: initSessionProgress, migrate: migrate, dueReviewItems: dueReviewItems, studyCoursesOf: studyCoursesOf, setCourseRoom: setCourseRoom,
     radioCourseFor: radioCourseFor, radioStudyBrief: radioStudyBrief, radioAnswer: radioAnswer, radioWriteback: radioWriteback };

@@ -403,7 +403,8 @@ function mapSubSkin(t) {
     自己写: { d: "M9.6 1.8 3.9 7.5l-.8 2.4 2.4-.8 5.7-5.7zM8.2 3.2l1.6 1.6", s: 1 },
     让模型添: { d: "M6 1.4v9.2M1.4 6h9.2M2.8 2.8l6.4 6.4M9.2 2.8 2.8 9.2", s: 1 },
     替谁添: { d: "M6 1.6a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM1.8 10.6c.3-2.3 2-3.6 4.2-3.6s3.9 1.3 4.2 3.6z" },
-    新开一块: { d: "M2 4.6C2 2.6 4 1.8 6 2.3s4 .2 4 2.4-1.2 2.6-.8 4.2S7.6 11 5.6 10 2 6.6 2 4.6z", s: 1 }
+    新开一块: { d: "M2 4.6C2 2.6 4 1.8 6 2.3s4 .2 4 2.4-1.2 2.6-.8 4.2S7.6 11 5.6 10 2 6.6 2 4.6z", s: 1 },
+    让模型开几块: { d: "M1.6 5C1.6 3.4 3.2 2.8 4.8 3.2s3.2.2 3.2 1.9-1 2.1-.6 3.4S6 9.4 4.4 8.6 1.6 6.6 1.6 5zM9.4 1.2v3M7.9 2.7h3", s: 1 }
   };
   const toolMark = function (k, size, color) { const p = TOOL_PATH[k] || TOOL_PATH.地方; return pathMark(p.d, size, color, p.s ? 1.1 : 0); };
   // 图例条目：一个记号 + 一个名字，方角、只有一道边；选中那条上墨、加粗那道边。
@@ -532,7 +533,7 @@ function mapSubSkin(t) {
 
 
   // 一个世界的舆图：满屏 SVG，可拖可捏；角色钉在节点上，头像贴着那个点
-  function WorldMap({ world, characters, status, me, busy, onPin, onRoute, onAdd, onGen, onBack, onEdit, onDelNode, onEditNode, onEditRegion, onSchedMap }) {
+  function WorldMap({ world, characters, status, me, busy, onPin, onRoute, onAdd, onGen, onGenRegions, onBack, onEdit, onDelNode, onEditNode, onEditRegion, onSchedMap }) {
     const [delAsk, setDelAsk] = useState(false);
     const [regEdit, setRegEdit] = useState(null);   // 改这个地点所在的那一块：{ name, terrain }
     const [layoutReg, setLayoutReg] = useState(null); // 正在图上挪位置／调大小的那一块
@@ -807,7 +808,7 @@ function mapSubSkin(t) {
           h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "2px 16px 30px" } }, body));
       })() : null,
       adding ? h(NodeAdd, { world: world, characters: characters, busy: busy, onBack: function () { setAdding(false); },
-        onAdd: function (r, nd) { return onAdd(r, nd); }, onGen: function (r, hint, fid) { onGen(r, hint, fid); } }) : null,
+        onAdd: function (r, nd) { return onAdd(r, nd); }, onGen: function (r, hint, fid) { onGen(r, hint, fid); }, onGenRegions: onGenRegions }) : null,
       h("div", { style: { display: "flex", alignItems: "center", gap: 8, padding: "8px 14px 4px" } },
         onBack ? h("button", { onClick: onBack, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub }, "data-wk": "mapworldmapbtn", "data-part": "back" }, "‹ 全部世界") : null,
         h("div", { className: "min-w-0 flex-1", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, world.name),
@@ -885,7 +886,8 @@ function mapSubSkin(t) {
   // 往已有的世界里加地点（她 2026-08-31 要的）。整页，不是半窗。
   // 手写那条一次调用都不花；「让模型添几个」才走一次。
   function NodeAdd(props0) {
-    const world = props0.world, characters = props0.characters, busy = props0.busy, onAdd = props0.onAdd, onGen = props0.onGen, onBack = props0.onBack;
+    const world = props0.world, characters = props0.characters, busy = props0.busy, onAdd = props0.onAdd, onGen = props0.onGen, onBack = props0.onBack, onGenRegions = props0.onGenRegions;
+    const [rCount, setRCount] = useState(2);   // 让模型开几块（她 2026-12-20）
     const t = useTheme();
     const regions = (world.regions || []);
     const [reg, setReg] = useState(regions[0] ? regions[0].name : "");
@@ -942,7 +944,7 @@ function mapSubSkin(t) {
     };
     const hintBox = h("input", { "data-wk": "input", value: hint, onChange: function (e) { setHint(e.target.value); }, placeholder: "想要什么样的？（可空）", style: Object.assign({}, inp, { marginTop: 12 }), "data-wk": "mapnodeaddinput", "data-part": "想要什么样的？（可空）" });
     const forName = ((people.find(function (c) { return c.id === forId; }) || {}).remark) || ((people.find(function (c) { return c.id === forId; }) || {}).name) || "";
-    const MODES = [["own", "自己写"], ["gen", "让模型添"], ["for", "替谁添"]].concat(regions.length < WORLD_MAX_REGIONS ? [["new", "新开一块"]] : []);
+    const MODES = [["own", "自己写"], ["gen", "让模型添"], ["for", "替谁添"]].concat(regions.length < WORLD_MAX_REGIONS ? [["new", "新开一块"]].concat(onGenRegions ? [["ainew", "让模型开几块"]] : []) : []);
     const MODE_SAY = { own: "自己起名、挑类型，马上加上，不花调用。", gen: "挑一块地方，让模型照这个世界的设定往里添 2-4 个不重样的地点。一次调用。",
       for: "后来才住进来的人没有自己的地方：挑他，模型照他的人设添他的住处、做事的地方、常去的一两处，添完把他钉在住处。一次调用。",
       new: "这个世界多一块地方：起名、选地形、挑挨着哪几块，再写它的第一个地点。不花调用。" };
@@ -969,6 +971,16 @@ function mapSubSkin(t) {
           h("div", { style: { borderTop: "1px dashed rgba(120,104,80,0.35)", marginTop: 14, paddingTop: 12 } },
             h("div", { style: cap }, "它的第一个地点"), ownForm)) : null,
         mode === "gen" ? h("div", { style: card }, regionPick, hintBox, genBtn("让模型往「" + reg + "」添 2-4 个（一次调用）")) : null,
+        // 让模型开几块新的大地方（她 2026-12-20）：一次 1～4 块，每块自带地形、挨着谁、两三个地点
+        mode === "ainew" ? h("div", { style: card, "data-wk": "mapgenregions" },
+          h("div", { style: cap }, "开几块（现在 " + regions.length + "/" + WORLD_MAX_REGIONS + "）"),
+          h("div", { style: { display: "flex", gap: 7 } }, [1, 2, 3, 4].filter(function (k) { return k <= WORLD_MAX_REGIONS - regions.length; }).map(function (k) {
+            return h("button", { key: k, onClick: function () { setRCount(k); }, className: "active:opacity-70", style: chip(rCount === k) }, k + " 块"); })),
+          hintBox,
+          note("模型照这个世界的设定开新的大地方：每块有自己的地形、挨着哪几块（至少挨上一块已有的），各带两三个地点。想要什么样的写在上面那格，比如「北边加一片雪原和一座港口城」。开完可以在「排版」里挪位置、调大小。"),
+          h("button", { onClick: function () { onGenRegions(Math.min(rCount, WORLD_MAX_REGIONS - regions.length), hint.trim()); }, disabled: busy, className: "w-full active:opacity-80",
+            style: { marginTop: 12, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.bg, background: t.ink, borderRadius: 12, padding: "13px 0", opacity: busy ? 0.5 : 1 } },
+            busy ? "开着…" : "让模型开 " + Math.min(rCount, WORLD_MAX_REGIONS - regions.length) + " 块（一次调用）")) : null,
         mode === "for" ? h("div", { style: card },
           h("div", { style: cap }, "替谁添"),
           people.length ? h("div", { style: { display: "flex", flexWrap: "wrap", gap: 7 }, "data-wk": "mapnodeaddfor" },
@@ -1050,13 +1062,14 @@ function mapSubSkin(t) {
       onRoute: function (charId) { o.onRoute && o.onRoute(world.id, charId); },
       onAdd: function (r, nd) { return o.onAddNode ? o.onAddNode(world.id, r, nd) : false; },
       onGen: function (r, hint, fid) { o.onGenNodes && o.onGenNodes(world.id, r, hint, null, fid); },
+      onGenRegions: o.onGenRegions ? function (n, hint) { o.onGenRegions(world.id, n, hint); } : null,
       onDelNode: o.onDelNode ? function (nm) { return o.onDelNode(world.id, nm); } : null,
       onEditNode: o.onEditNode ? function (nm, p) { return o.onEditNode(world.id, nm, p); } : null,
       onEditRegion: o.onEditRegion ? function (nm, p) { return o.onEditRegion(world.id, nm, p); } : null,
       onSchedMap: o.onSchedMap ? function (on) { o.onSchedMap(world.id, on); } : null });
   }
   // 架空那一半的总入口：世界列表 → 某个世界的舆图
-  function StoryMap({ worlds, characters, status, me, busy, onGen, onSave, onDel, onPin, onRoute, onAddNode, onGenNodes, onDelNode, onEditNode, onEditRegion, onSchedMap }) {
+  function StoryMap({ worlds, characters, status, me, busy, onGen, onSave, onDel, onPin, onRoute, onAddNode, onGenNodes, onGenRegions, onDelNode, onEditNode, onEditRegion, onSchedMap }) {
     const t = useTheme();
     const [wid, setWid] = useState(null);
     const [form, setForm] = useState(null);   // "new" | 世界 id
@@ -1079,6 +1092,7 @@ function mapSubSkin(t) {
         onRoute: function (charId) { onRoute(cur.id, charId); },
         onAdd: function (r, nd) { return onAddNode(cur.id, r, nd); },
         onGen: function (r, hint, fid) { onGenNodes(cur.id, r, hint, null, fid); },
+        onGenRegions: onGenRegions ? function (n, hint) { onGenRegions(cur.id, n, hint); } : null,
         onDelNode: onDelNode ? function (nm) { return onDelNode(cur.id, nm); } : null,
         onEditNode: onEditNode ? function (nm, p) { return onEditNode(cur.id, nm, p); } : null,
         onEditRegion: onEditRegion ? function (nm, p) { return onEditRegion(cur.id, nm, p); } : null,
@@ -1108,7 +1122,7 @@ function mapSubSkin(t) {
   }
 
   // 全屏好友地图
-  function CharMap({ characters, status, profile, userGeo, mode, onSetMode, onSetHome, onBack, worlds, worldBusy, onGenWorld, onSaveWorld, onDelWorld, onPinWorld, onRouteWorld, onAddNode, onGenNodes, onDelNode, onEditNode, onEditRegion, onSchedMapWorld }) {
+  function CharMap({ characters, status, profile, userGeo, mode, onSetMode, onSetHome, onBack, worlds, worldBusy, onGenWorld, onSaveWorld, onDelWorld, onPinWorld, onRouteWorld, onAddNode, onGenNodes, onGenRegions, onDelNode, onEditNode, onEditRegion, onSchedMapWorld }) {
     const t = useTheme();
     useSchedGeo(characters, status);
     const [sel, setSel] = useState(null);   // 选中要设城市的角色 id
@@ -1291,7 +1305,7 @@ function mapSubSkin(t) {
             return h("button", { key: m[0], onClick: function () { onSetMode && onSetMode(m[0]); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", padding: "4px 11px", borderRadius: 999, background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub }, "data-wk": "mappage", "data-part": "r2", "data-on": on ? "1" : "0" }, m[1]);
           })) }),
       (mode || "real") === "story"
-        ? h(StoryMap, { worlds: worlds, characters: characters, status: status, me: profile, busy: worldBusy, onGen: onGenWorld, onSave: onSaveWorld, onDel: onDelWorld, onPin: onPinWorld, onRoute: onRouteWorld, onAddNode: onAddNode, onGenNodes: onGenNodes, onDelNode: onDelNode, onEditNode: onEditNode, onEditRegion: onEditRegion, onSchedMap: onSchedMapWorld })
+        ? h(StoryMap, { worlds: worlds, characters: characters, status: status, me: profile, busy: worldBusy, onGen: onGenWorld, onSave: onSaveWorld, onDel: onDelWorld, onPin: onPinWorld, onRoute: onRouteWorld, onAddNode: onAddNode, onGenNodes: onGenNodes, onGenRegions: onGenRegions, onDelNode: onDelNode, onEditNode: onEditNode, onEditRegion: onEditRegion, onSchedMap: onSchedMapWorld })
         : h("div", { className: "flex-1", style: { position: "relative", minHeight: 0, isolation: "isolate" } },
             // ⚠️人少了要说一声：住在架空世界里的那几位不画在这张图上。
             //   不说的话她只会看见「有人不见了」，以为坏了（诚实的诊断要写在她看得见的地方）。

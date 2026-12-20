@@ -11,11 +11,18 @@ function ModelChips({ models, value, onPick }) {
   const t = useTheme();
   const [favs, setFavs] = useState(() => { try { const v = loadJSON("x_modelFavs", []); return Array.isArray(v) ? v : []; } catch (e) { return []; } });
   const pressT = useRef(null), fired = useRef(false);
+  // 搜（她 2026-12-17「拉取模型能搜索吗」）：本机筛、不重拉不花调用；空格隔开的几个词都得对上，不分大小写
+  const [mq, setMq] = useState("");
   if (!models || !models.length) return null;
   const toggle = m => { const n = favs.indexOf(m) >= 0 ? favs.filter(x => x !== m) : favs.concat([m]); setFavs(n); saveJSON("x_modelFavs", n); if (typeof window.__toast === "function") window.__toast(n.indexOf(m) >= 0 ? "收藏了 " + m : "取消收藏 " + m); };
-  const list = models.filter(m => favs.indexOf(m) >= 0).concat(models.filter(m => favs.indexOf(m) < 0));
+  const words = mq.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = m => !words.length || words.every(w => String(m).toLowerCase().indexOf(w) >= 0);
+  const list = models.filter(m => favs.indexOf(m) >= 0 && hit(m)).concat(models.filter(m => favs.indexOf(m) < 0 && hit(m)));
   return h("div", null,
     h("div", { "data-wk": "modelchiptip", style: { marginTop: 8, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "长按一个收藏，收藏的排最前；下架了也记着，再上架还在。"),
+    models.length > 6 ? h("input", { "data-wk": "modelsearch", value: mq, onChange: e => setMq(e.target.value), placeholder: "搜模型名（" + models.length + " 个）",
+      style: { width: "100%", marginTop: 6, padding: "6px 10px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }) : null,
+    words.length && !list.length ? h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "没有名字里带「" + mq.trim() + "」的模型") : null,
     h("div", { "data-wk": "block", className: "flex flex-wrap gap-1.5", style: { marginTop: 6, maxHeight: 118, overflowY: "auto" } },
     list.map(m => { const on = value === m, fav = favs.indexOf(m) >= 0;
       return h("button", { key: m, "data-wk": "modelchip", "data-on": fav ? "1" : "0",
@@ -128,10 +135,20 @@ function Cast({
   // 调顺序（群友 2026-10-03：「想把最重要的几个放在上面方便修改」）。dir：-1 上移、1 下移、"top" 置顶
   onMove,
   // 通讯录里收起来的人（2026-10-31）：卷宗上标「已收起」，点一下放回通讯录
-  onUnshelve
+  onUnshelve,
+  // 文件夹（她 2026-12-19「按文件夹分开看角色，人多也不用一直下滑」）：c.folder 一个人一个夹；只管档案馆里怎么看
+  onFolder, onRenameFolder
 }) {
   const t = useTheme();
   const [sorting, setSorting] = useState(false);
+  const allChars = characters;
+  const dirs = Array.from(new Set(allChars.map(c => String(c.folder || "").trim()).filter(Boolean)));
+  const [dir0, setDir] = useState(() => { try { return String(loadJSON("x_castDir", "") || ""); } catch (e) { return ""; } });
+  const dir = dirs.indexOf(dir0) >= 0 ? dir0 : "";
+  const [dirName, setDirName] = useState(dir), [moving, setMoving] = useState(""), [newDir, setNewDir] = useState("");
+  const pickDir = d => { setDir(d); setDirName(d); try { saveJSON("x_castDir", d); } catch (e) {} };
+  characters = dir ? allChars.filter(c => String(c.folder || "").trim() === dir) : allChars;
+  const moveTo = (id, f) => { if (onFolder) onFolder(id, String(f || "").trim().slice(0, 12)); setMoving(""); setNewDir(""); };
   // ⚠️长按松手之后那一下 click 要拦掉，不然会顺带跳进编辑页（克隆完屏幕就换了，
   //   她会以为自己点错了）。holdFired 记住「这一下是长按」，click 那头据此让路。
   const holdTimer = useRef(null), holdFired = useRef(false);
@@ -241,7 +258,7 @@ function Cast({
     //（施工规则/mobile-ui-layout.md §3.5）。
     h(Head, { zh: "人格档案馆", bg: "transparent", onBack,
       right: h("div", { className: "flex items-center", style: { gap: 4 } },
-        onMove && characters.length > 1 ? h("button", { onClick: () => setSorting(v => !v), className: "active:opacity-50 whitespace-nowrap", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: sorting ? t.ink : t.sub, fontWeight: sorting ? 600 : 400, padding: "8px 4px" } }, sorting ? "完成" : "排序") : null,
+        onMove && allChars.length > 1 ? h("button", { onClick: () => { setSorting(v => !v); setMoving(""); }, className: "active:opacity-50 whitespace-nowrap", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: sorting ? t.ink : t.sub, fontWeight: sorting ? 600 : 400, padding: "8px 4px" } }, sorting ? "完成" : "排序") : null,
         !sorting && onImportCard ? h("button", { onClick: onImportCard, className: "active:opacity-50 whitespace-nowrap", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, padding: "8px 4px" } }, "导入") : null,
         h("button", { onClick: onAdd, className: "flex items-center justify-center active:opacity-50", style: { width: 34, height: 38 } }, h(IPlus, { size: 20, color: t.ink }))) }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto px-4 pb-10" },
@@ -251,10 +268,22 @@ function Cast({
             // 大标题换成一条细的：一屏 844 高，28px 标题＋留白吃掉快 200px，
             // 只剩两张半卡看得见（mobile-ui-layout.md 也不许子页面放大标题）
             h("div", { key: "cnt", "data-wk": "castcount", className: "flex items-baseline gap-2", style: { padding: "12px 2px 10px" } },
-              h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, "共 " + characters.length + " 份卷宗"),
+              h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, (dir ? "「" + dir + "」" : "共 ") + characters.length + " 份卷宗"),
               // ⚠️长按这种手势【看不见】，不写一句就等于没有（说明书上写着能克隆，
               //   可她今天才发现从来点不出来——两头都得补上）
-              onClone ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginLeft: "auto" } }, "长按一张卡＝克隆一份") : null),
+              onClone ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginLeft: "auto" } }, sorting && onFolder ? "点「夹子」分进文件夹" : "长按一张卡＝克隆一份") : null),
+            typeof StateTplDirTabs === "function" ? h(StateTplDirTabs, { key: "dirs", dirs: dirs, dir: dir, onDir: pickDir, count: d => d ? allChars.filter(c => String(c.folder || "").trim() === d).length : allChars.length }) : null,
+            sorting && dir && onRenameFolder ? h("div", { key: "ren", "data-wk": "castdirrename", className: "flex items-center", style: { gap: 6, marginBottom: 8 } },
+              h("input", { "data-wk": "input", value: dirName, maxLength: 12, placeholder: "夹子名", onChange: e => setDirName(e.target.value), style: { flex: 1, minWidth: 0, minHeight: 34, padding: "0 10px", borderRadius: 10, border: "1px solid " + t.line, background: "rgba(255,255,255,.7)", color: t.ink, fontFamily: F_BODY, fontSize: 16, outline: "none" } }),
+              h("button", { onClick: () => { const to = String(dirName || "").trim().slice(0, 12); if (!to || to === dir) return; onRenameFolder(dir, to); pickDir(to); }, className: "active:opacity-70", style: { minHeight: 34, padding: "0 12px", borderRadius: 10, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "改名")) : null,
+            moving ? h("div", { key: "mv", "data-wk": "castdirmove", style: { padding: "8px 10px", marginBottom: 8, borderRadius: 10, background: "rgba(255,255,255,.7)", border: "1px solid " + t.line } },
+              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 6 } }, "把「" + ((allChars.find(c => c.id === moving) || {}).name || "") + "」放进："),
+              h("div", { className: "flex flex-wrap", style: { gap: 6 } },
+                dirs.concat(["__none", "__cancel"]).map(d => h("button", { key: d, onClick: () => { if (d === "__cancel") { setMoving(""); setNewDir(""); } else moveTo(moving, d === "__none" ? "" : d); }, className: "active:opacity-70",
+                  style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, d === "__none" ? "不放夹子" : d === "__cancel" ? "算了" : d))),
+              h("div", { className: "flex items-center", style: { gap: 6, marginTop: 6 } },
+                h("input", { "data-wk": "input", value: newDir, maxLength: 12, placeholder: "新建一个夹子", onChange: e => setNewDir(e.target.value), style: { flex: 1, minWidth: 0, minHeight: 34, padding: "0 10px", borderRadius: 10, border: "1px solid " + t.line, background: "#fff", color: t.ink, fontFamily: F_BODY, fontSize: 16, outline: "none" } }),
+                h("button", { onClick: () => { if (String(newDir).trim()) moveTo(moving, newDir); }, className: "active:opacity-70", style: { minHeight: 34, padding: "0 12px", borderRadius: 10, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "放进去"))) : null,
             sorting
               // 排序模式：卡收成一行一个，只留名字和三颗按钮——大卡一屏两张半，挪起来要滑很久
               ? h("div", { "data-wk": "block", key: "sort", style: { background: "rgba(255,255,255,.55)", borderRadius: 12, border: "1px solid " + t.line, overflow: "hidden" } },
@@ -264,7 +293,8 @@ function Cast({
                     return h("div", { key: c.id, className: "flex items-center gap-3", style: { padding: "9px 10px", borderTop: i ? "1px solid " + t.line : "none" } },
                       h(Avatar, { character: c, size: 36, radius: 6 }),
                       h("div", { className: "flex-1 min-w-0", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, c.name),
-                      h("div", { className: "flex", style: { gap: 6 } }, btn("置顶", "top", i === 0), btn("↑", -1, i === 0), btn("↓", 1, i === characters.length - 1)));
+                      h("div", { className: "flex", style: { gap: 6 } }, onFolder ? h("button", { "data-wk": "castdirbtn", onClick: () => { setMoving(moving === c.id ? "" : c.id); setNewDir(""); }, className: "active:opacity-50",
+                        style: { minWidth: 40, height: 34, padding: "0 8px", borderRadius: 8, border: "1px solid " + (moving === c.id ? t.ink : t.line), background: "transparent", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "夹子") : null, btn("置顶", "top", i === 0), btn("↑", -1, i === 0), btn("↓", 1, i === characters.length - 1)));
                   }))
               : h("div", { key: "list" }, cards),
             // 放在卷宗最底下、不带框（她 2026-10-06：「你这放上面略丑」）
@@ -1557,7 +1587,9 @@ function RelComposer({ comp, setComp, characters, profile, draftProfile, maskPic
       h(Eyebrow, { style: { marginBottom: 10 } }, "算在谁身边"),
       h("div", { className: "grid grid-cols-2 gap-2 mb-5" },
         [pickCard("me", c.meChar === "me", () => set({ meChar: "me" }))].concat(
-          characters.map(ch => pickCard(ch.id, c.meChar === ch.id, () => set({ meChar: ch.id }))))),
+          characters.map(ch => pickCard(ch.id, c.meChar === ch.id, () => set({ meChar: ch.id }))),
+          // 配角也能当主人（她 2026-12-17）：挂在配角身边的人，生成照那个配角的简介编
+          (npcList || []).map(ch => pickCard(ch.id, c.meChar === ch.id, () => set({ meChar: ch.id }))))),
       // ⚠️她 2026-09-20：「给我自己的 npc 就让我自己写就行了，不用生成」。
       //   所以这一栏按主人分成两支：角色身边的人照旧【一枪生成】（她不认识那个世界里的人，
       //   让模型照人设编才省事）；她自己身边的人【她自己写】——闺蜜是什么样她比谁都清楚，
@@ -1641,7 +1673,7 @@ function RelComposer({ comp, setComp, characters, profile, draftProfile, maskPic
         // 一次生成几位（群友 2026-10-26）：同一次调用，几位各不相同
         h(Eyebrow, { style: { margin: "14px 0 8px" } }, "生成几位"),
         h("div", { "data-wk": "tiesnpccount", style: { display: "flex", border: "1px solid " + t.line, borderRadius: 10, overflow: "hidden" } },
-          [1, 2, 3, 4, 5].map(k => { const on = (c.npcCount || 1) === k;
+          (typeof NPC_GEN_PICKS !== "undefined" ? NPC_GEN_PICKS : [1, 2, 3, 4, 5]).map(k => { const on = (c.npcCount || 1) === k;
             return h("button", { key: k, "data-on": on ? "1" : "0", onClick: () => set({ npcCount: k }),
               style: { flex: 1, minHeight: 40, border: "none", borderLeft: k > 1 ? "1px solid " + t.line : "none", background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))" } }, k); })),
         h("div", { "data-wk": "tiesnpchint", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, margin: "10px 0 14px" } },
@@ -13003,7 +13035,8 @@ function CharWallet({ onCardPatch, onCardRepay, myBalFor, characters, charWallet
     // 币种就放刷新旁边（她 2026-09-18：「就放钱包右上角刷新那里」）
     right: h("div", { className: "flex items-center gap-3" },
       h("button", { "data-wk": "cwcurbtn", onClick: () => setCurOpen(true), className: "active:opacity-50", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, curNow.symbol || "¥"),
-      h("button", { onClick: () => onRefresh(char), disabled: loading, className: "active:opacity-50 disabled:opacity-40" }, h(IRefresh, { size: 18, color: t.ink })))
+      // 重估前问一句方向（她 2026-12-20）：不填就只照人设估
+      h("button", { "data-wk": "cwrefresh", onClick: () => { const asked = typeof requestAppPrompt === "function" && requestAppPrompt("重新估 " + (char.remark || char.name) + " 的资产", "想让这次估成什么样？可以不填，不填就只照人设估。只管这一次。", "", v => onRefresh(char, String(v || "").trim()), "重估", { multiline: true, maxLength: 200, placeholder: "比如：家里很有钱，存款七位数；刚升职，收入翻倍" }); if (!asked) onRefresh(char); }, disabled: loading, className: "active:opacity-50 disabled:opacity-40" }, h(IRefresh, { size: 18, color: t.ink })))
   });
 
   // ── 币种（她 2026-09-18）──────────────────────────────────────

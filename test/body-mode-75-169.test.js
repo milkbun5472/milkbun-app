@@ -21,7 +21,7 @@ test("提示词：不当演员那层两人都有；「你是谁」和「手机�
   assert.match(rooms, /"ccSelf",/, "新加的一栏没进房间白名单，隔离房里会被挡掉");
   assert.match(engine, /if \(ctx\.ccSelf\) parts\.push\("【你是谁】/);
   // 她写的人设原样递过去，不扣「角色人设」的帽子
-  assert.match(engine, /if \(ctx\.notRoleplay && !ctx\.ccSelf\) parts\.push\(String\(char\.persona \|\| ""\)\.trim\(\)/);
+  assert.match(engine, /if \(ctx\.notRoleplay && !ctx\.ccSelf\) \{ const _bl[\s\S]{0,200}parts\.push\(\(String\(char\.persona \|\| ""\)\.trim\(\)/);
   assert.match(app, /\(_s\.engineerEyes \? "从手机这具身体" : "手机上"\)/);
 });
 

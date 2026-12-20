@@ -38,9 +38,9 @@ test("编出来的是整页缩放，全 App 那一档是底数", () => {
     "作用域不对：全 App 该是除主屏以外的 body（主屏放大会把设置挤出屏幕），单页该挂在那一页的 html 上");
   assert.ok(/"\{zoom:" \+ z \+ ";/.test(seg), "编的不是 zoom");
   // 群友 2026-10-11：调小以后右边、底下一圈灰底——宽高要除回去，缩完还是一整屏
-  assert.ok(/width:calc\(100vw \/ " \+ z \+ "\);height:calc\(100vh \/ " \+ z \+ "\)/.test(seg), "宽高没除回去，缩小会露灰边、放大会撑出屏外");
+  assert.ok(/width:calc\(100vw \/ " \+ z \+ fix\(z\) \+ "\);height:calc\(100vh \/ " \+ z \+ fix\(z\) \+ "\)/.test(seg), "宽高没除回去，缩小会露灰边、放大会撑出屏外");
   assert.ok(/#root' : 'html\[data-lisa-screen="' \+ page \+ '"\] #root'\) \+ "\{height:calc\(100vh \/ " \+ z/.test(seg), "#root 也是 100vh，没除回去底下还空一截");
-  assert.ok(/\[data-wk="app"\]'\) \+ "\{height:calc\(100vh \/ " \+ z \+ "\) !important;\}"/.test(seg), "app 那层内联 100vh 没压住");
+  assert.ok(/\[data-wk="app"\]'\) \+ "\{height:calc\(100vh \/ " \+ z \+ fix\(z\) \+ "\) !important;\}"/.test(seg), "app 那层内联 100vh 没压住");
   // ⚠️排在她自己写的 CSS 前面，她想再压一道照样压得住
   assert.ok(i < studioSrc.indexOf("    Object.entries(p.pageCSS || {}).forEach"), "排在她的 CSS 后面了，她就盖不过它");
 });
@@ -48,7 +48,7 @@ test("编出来的是整页缩放，全 App 那一档是底数", () => {
 test("存档里带着它，也跟着主题包走", () => {
   assert.ok(/pageTokens: \{\}, pageZoom: \{\}/.test(studioSrc), "新存档里没有这一格");
   assert.ok(/const pageZoom = cleanZoom\(x\.pageZoom\);/.test(studioSrc), "normalize 没洗它");
-  assert.ok(/pageCSS: \{ \.\.\.\(x\.pageCSS \|\| \{\}\) \}, pageTokens, pageZoom(, fontScale)? \}/.test(studioSrc), "normalize 没把它带出来");
+  assert.ok(/pageCSS: \{ \.\.\.\(x\.pageCSS \|\| \{\}\) \}, pageTokens, pageZoom(, fontScale)?(, iconScale)? \}/.test(studioSrc), "normalize 没把它带出来");
   // 导入勾选：它跟配色、CSS 同属「这一页长什么样」，所以跟 css 那一格走
   assert.ok(/pageZoom: sel\.css \? inc\.pageZoom : cur\.pageZoom/.test(ui), "导入时它没跟着 css 那一格走");
   // v72.52：「这一样有没有」搬进了 ThemeStudio.packHas（导出挑、导入勾、气泡那页单收都问它）

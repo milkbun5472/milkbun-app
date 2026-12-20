@@ -7,7 +7,7 @@ test("相机里每一处挑人都把配角收起来，走同一份 npcFold", () 
   assert.deepStrictEqual(fn(L, p => p.id === "n2", false).list.map(p => p.id), ["a", "n2"]);
   assert.strictEqual(fn(L, () => false, false).hidden, 2);
   assert.strictEqual(fn(L, () => false, true).list.length, 3);
-  assert.strictEqual((cam.match(/npcFold\(people2?, /g) || []).length, 3);
+  assert.strictEqual((cam.match(/npcFold\(people2?, /g) || []).length, 4);   // 2026-12-17 多了立绘页那一排
   assert.ok(/CameraKit\.npcFold\(chars,/.test(trip) && /CameraKit\.npcFold\(list0,/.test(story));
 });
 test("相机这一趟能挑面具，「我」和写字时的「她」都照那张", () => {

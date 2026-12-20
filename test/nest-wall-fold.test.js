@@ -17,3 +17,8 @@ test("连着四张不折（折了只省一张）；没 uid 的不折", () => {
 test("只首页墙折，搜索时不折", () => {
   assert.ok(src.includes("fold: !qLive"));
 });
+test("换了一天重新数：昨天五张、今天五张，各自留三张各折一张", () => {
+  const now = new Date(2026, 11, 17, 12).getTime(), y = now - 86400e3;
+  const items = mk("A", 5, "t").map(x => Object.assign(x, { created: now })).concat(mk("A", 5, "y").map(x => Object.assign(x, { created: y })));
+  assert.deepStrictEqual(foldRuns(items).map(x => x.fold ? "F" + x.n : x.id), ["t0", "t1", "t2", "F2", "y0", "y1", "y2", "F2"]);
+});

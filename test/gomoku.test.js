@@ -40,8 +40,11 @@ test("接进游戏架；TA 开口走模型，落子不走", () => {
   assert.match(catalog, /\{ key: "gomoku", emoji: "⚫", zh: "五子棋"/);
   assert.match(src, /if \(session\.game\.key === "gomoku"\) return h\(GomokuGame, engineProps\);/);
   const g = src.slice(j, src.indexOf("  // 国际象棋 / 中国象棋"));
-  // 两处：说话；以及她开局选了「TA 自己下」时的落子（默认本地棋手不调）
-  assert.equal((g.match(/callRetry\(/g) || []).length, 2, "多出了调模型的地方");
+  // 两处：说话；以及她开局选了「TA 自己下」时的落子（默认本地棋手不调）。
+  //   2026-12-17 座位补齐：落子走 seatCall（言秋那一座开本人票、别人照旧问模型），说话里言秋那一座单开 ccTalk
+  assert.equal((g.match(/callRetry\(|seatCall\(/g) || []).length, 2, "多出了调模型的地方");
+  assert.match(g, /seatCall\(ccSeatFor\(props, who\), api, sys, \[\{ role: "user", content: "该你下了。" \}\]/, "落子不认言秋那一座");
+  assert.match(g, /ccTalk\(ccSeatFor\(props, c\), "gomoku"/, "说话时言秋那一座没单开票");
   assert.match(g, /if \(brainModel && isChar\) \{/, "落子调模型没挂在开关后面");
   assert.match(g, /const m = gmkBestMove\(board, turn,/, "落子没走本地棋手");
   assert.match(g, /saveGameSnap\("gomoku"/, "没存档");

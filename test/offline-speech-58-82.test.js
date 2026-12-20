@@ -37,7 +37,7 @@ test("整段都是叙述时，只给一段 prose——不然正文会被白白�
 // 引号判据只该有一处：念台词和上重音必须是同一个判断
 test("引号那套判据只有一份，components 没有自己再写一个正则", () => {
   assert.match(eng, /function speechSpans\(text\) \{/, "engine 里没有那一份");
-  assert.match(eng, /return speechSpans\(text\)\.map\(x => sayDropZh\(x\.inner\)\)\.join\("\\n"\);/, "extractSpeech 没有改成复用 spans");
+  assert.match(eng, /return speechSpans\(text\)\.map\(x => [^\n]*sayDropZh\(x\.inner\)\)\.join\("\\n"\);/, "extractSpeech 没有改成复用 spans");
   const split = grab(comp, "function offSplit(", "function offBody(");
   assert.match(split, /typeof speechSpans === "function" \? speechSpans\(s\) : \[\]/, "没用共享那一份");
   assert.ok(!/「\[\^」\]|『|“\(\[\^”\]/.test(split), "components 里又抄了一份引号正则");

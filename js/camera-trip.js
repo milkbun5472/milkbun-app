@@ -274,7 +274,7 @@
       const go = () => {
         const stops = d.stops.filter(s => String(s.place || "").trim()).map(s => Object.assign({}, s, { sender: s.sender === "all" ? (d.ids.length > 1 ? "all" : d.ids[0]) : (d.ids.indexOf(s.sender) >= 0 ? s.sender : defSender()) }));
         if (!d.ids.length || !stops.length) { toast("至少一个人、一站"); return; }
-        const t = { id: "trip_" + Date.now().toString(36), ts: Date.now(), title: String(d.place || "").trim().slice(0, 20) || stops[0].place, ids: d.ids, meGo: !!d.meGo, remember: !!d.remember, wearLock: lockOf(d, d.ids.concat(d.meGo ? ["me"] : [])), stops: stops.map(s => Object.assign({}, s, { card: null })) };
+        const t = { id: "trip_" + Date.now().toString(36), ts: Date.now(), title: String(d.place || "").trim().slice(0, 20) || stops[0].place, ids: d.ids, meGo: !!d.meGo, remember: !!d.remember, meMask: d.meGo ? (props.camMask || "") : "", wearLock: lockOf(d, d.ids.concat(d.meGo ? ["me"] : [])), stops: stops.map(s => Object.assign({}, s, { card: null })) };
         put([t].concat(trips)); clearDraft(); setDraft(null); setOpenId(t.id);
       };
       return page("新的旅行", () => setDraft(null), [
@@ -323,7 +323,7 @@
           const k = "img_trip_" + Date.now().toString(36);
           if (typeof idbImgPut === "function") await idbImgPut(k, r.blob);
           const style = stop.style !== "auto" ? stop.style : (r.style || STYLES[Math.floor(Math.random() * STYLES.length)].id);
-          const c = { imgKey: k, kind: r.kind, kindZh: ({ self: "自拍", other: "别人帮拍", group: "合照" })[r.kind] || "", scene: r.scene, shot: r.shot || "", texts: r.texts, style, mishap: r.mishap || "", souvenir: r.souvenir || null, story: r.story || "", ts: Date.now() };
+          const c = { imgKey: k, wear: Array.isArray(r.wear) ? r.wear : [], castPids: r.castPids || [], kind: r.kind, kindZh: ({ self: "自拍", other: "别人帮拍", group: "合照" })[r.kind] || "", scene: r.scene, shot: r.shot || "", texts: r.texts, style, mishap: r.mishap || "", souvenir: r.souvenir || null, story: r.story || "", ts: Date.now() };
           const list = load().map(t => t.id === trip.id ? Object.assign({}, t, { stops: t.stops.map((s, i) => i === idx ? Object.assign({}, s, { card: c }) : s) }) : t);
           put(list);
           if (redo && stop.card.imgKey && typeof idbImgDel === "function") { try { await idbImgDel(stop.card.imgKey); } catch (e) {} }
@@ -331,6 +331,17 @@
         finally { setBusy(""); }
       };
       const send = () => sendAt(next);
+      // 只重拍照片：字和故事不动，换掉 imgKey；先问哪里不对（askFix）
+      const reshoot = fixThen(async idx => {
+        const stop = trip.stops[idx]; if (busy || !stop || !stop.card || !props.onTripReshoot) return; setBusy("shot:" + idx);
+        try {
+          const blob = await props.onTripReshoot(trip, idx), k = "img_trip_" + Date.now().toString(36);
+          if (typeof idbImgPut === "function") await idbImgPut(k, blob);
+          put(load().map(t => t.id === trip.id ? Object.assign({}, t, { stops: t.stops.map((s, i) => i === idx ? Object.assign({}, s, { card: Object.assign({}, s.card, { imgKey: k }) }) : s) }) : t));
+          if (stop.card.imgKey && typeof idbImgDel === "function") { try { await idbImgDel(stop.card.imgKey); } catch (e) {} }
+        } catch (e) { toast("没拍成：" + String(e && e.message || e).slice(0, 80)); }
+        finally { setBusy(""); }
+      });
       const del = () => {
         // 同上：不用 window.confirm
         const go = async () => {
@@ -356,7 +367,7 @@
         try { const r = await props.onTripMore("journal", trip); patchTrip(t => Object.assign({}, t, { journal: Object.assign({}, r, { ts: Date.now() }) })); setJournal(true); }
         catch (e) { toast("手账没做成：" + String(e && e.message || e).slice(0, 80)); } finally { setBusy(""); }
       };
-      const nextTrip = () => { const n = trip.journal && trip.journal.next; setJournal(false); setOpenId(null); setDraft({ ids: trip.ids.slice(), meGo: trip.meGo, remember: trip.remember, place: n ? n.place : "", stops: [] }); };
+      const nextTrip = () => { const n = trip.journal && trip.journal.next; setJournal(false); setOpenId(null); setDraft({ ids: trip.ids.slice(), meGo: trip.meGo, remember: trip.remember, wearLock: Object.assign({}, trip.wearLock || {}), place: n ? n.place : "", stops: [] }); };
       if (journal && trip.journal) {
         const j = trip.journal, souv = got.filter(s => s.card.souvenir);
         return page("旅行手账", () => setJournal(false), [
@@ -400,6 +411,7 @@
               h("textarea", { "data-wk": "tripreply", value: replyTx, rows: 2, placeholder: "回一句给寄明信片的人", onChange: e => setReplyTx(e.target.value), style: { width: "100%", boxSizing: "border-box", border: "none", borderBottom: "1px solid rgba(38,48,61,.18)", background: "transparent", color: INK, fontSize: FS(13), padding: "6px 0", resize: "none", outline: "none", fontFamily: "inherit" } }),
               h("div", { style: { textAlign: "right" } }, h("button", { "data-wk": "tripbtn", "data-part": "sendreply", disabled: !!busy || !replyTx.trim(), onClick: () => reply(si), style: { border: "none", background: "transparent", color: GRAD, fontWeight: 600, fontSize: FS(12.5), padding: "4px 0", opacity: busy || !replyTx.trim() ? .5 : 1 } }, busy === "reply" ? "寄过去了…" : "寄回去")))
               : h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 18, margin: "4px 4px 0" } },
+                props.onTripReshoot ? h("button", { "data-wk": "tripbtn", "data-part": "reshoot", disabled: !!busy, onClick: () => reshoot(si), style: { border: "none", background: "transparent", color: SUB, fontSize: FS(12), padding: "4px 0" } }, busy === "shot:" + si ? "在拍…" : "只重拍照片") : null,
                 h("button", { "data-wk": "tripbtn", "data-part": "resend", disabled: !!busy, onClick: () => sendAt(si), style: { border: "none", background: "transparent", color: SUB, fontSize: FS(12), padding: "4px 0", opacity: busy && busy !== "redo:" + si ? .5 : 1 } }, busy === "redo:" + si ? "在重寄…" : "重寄这一张"),
                 h("button", { "data-wk": "tripbtn", "data-part": "reply", onClick: () => { setReplyAt(si); setReplyTx(""); }, style: { border: "none", background: "transparent", color: SUB, fontSize: FS(12), padding: "4px 0" } }, "回一句"))) : null); }),
         h("div", { key: "del", style: { textAlign: "center", marginTop: 24 } }, h("button", { "data-wk": "tripbtn", "data-part": "deltrip", onClick: del, style: { border: "none", background: "transparent", color: SUB, opacity: .7, fontSize: FS(11.5) } }, "删掉这趟旅行"))
@@ -448,13 +460,18 @@
           h("option", { value: "" }, "衣柜"), cl.map((x, i) => h("option", { key: i, value: x }, x.length > 18 ? x.slice(0, 18) + "…" : x))) : null); }));
   }
   function StoryFold({ th, text, label, wk, ink, bg }) {
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(false), [zh, setZh] = useState(false);
     if (!String(text || "").trim()) return null;
+    // 一段段「原文 | 中文」（群友 2026-12-19 旅行截图：竖线原样摆着、没有翻译键）：只摆原文，底下一颗「译」点了每段下面出中文
+    const lines = String(text).split("\n"), bis = lines.map(x => typeof splitBilingual === "function" && /[|｜│︱┃]/.test(x) ? splitBilingual(x.trim()) : null), hasBi = bis.some(b => b && b.zh);
     return h("button", { "data-wk": wk, "data-on": open ? "1" : "0", onClick: () => setOpen(!open),
       style: { display: "block", width: "100%", textAlign: "left", border: "none", margin: "12px 0 0", padding: "13px 14px 11px", borderRadius: 12, background: bg || "rgba(255,255,255,.06)", color: ink || th.ink || INK } },
       h("div", { style: { fontSize: FS(10.5), color: (th.accent || PINK), letterSpacing: ".2em", marginBottom: 6 } }, label),
-      h("div", { style: Object.assign({ fontSize: FS(13.5), lineHeight: 1.75, whiteSpace: "pre-wrap" }, open ? {} : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, TX(text)),
-      h("div", { style: { fontSize: FS(11), color: (th.accent || PINK), marginTop: 6, textAlign: "right" } }, open ? "收起" : "展开全文"));
+      h("div", { style: Object.assign({ fontSize: FS(13.5), lineHeight: 1.75, whiteSpace: "pre-wrap" }, open ? {} : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) },
+        hasBi ? lines.map((x, i) => { const b = bis[i]; return b && b.zh ? h("span", { key: i }, b.text, zh ? h("span", { "data-wk": "camstoryzh", style: { display: "block", fontSize: FS(12), color: SUB, opacity: .9 } }, b.zh) : null, i < lines.length - 1 ? "\n" : "") : (x + (i < lines.length - 1 ? "\n" : "")); }) : TX(text)),
+      h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 16, fontSize: FS(11), color: (th.accent || PINK), marginTop: 6 } },
+        hasBi ? h("span", { role: "button", "data-wk": "camstorytrans", "data-on": zh ? "1" : "0", onClick: e => { e.stopPropagation(); setZh(!zh); if (!open) setOpen(true); } }, zh ? "收起翻译" : "译") : null,
+        h("span", null, open ? "收起" : "展开全文")));
   }
 
   // 重拍先问哪里不对（群友 2026-12-07「cos 的兽耳容易漏掉，重新生图的时候可以选原因」）：相机所有玩法的「重拍这张」都从这儿过。

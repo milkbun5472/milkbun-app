@@ -145,3 +145,17 @@ test("空格前是句末语气字：后面再短也另起一泡（2026-11-26 群
   a3.deepStrictEqual(JSON.parse(JSON.stringify(sp("明天记得下午再来找我，上午起不来 晚安"))), ["明天记得下午再来找我，上午起不来", "晚安"]);
   a3.deepStrictEqual(JSON.parse(JSON.stringify(sp("嗯。好吧"))), ["嗯。好吧"]);
   a3.deepStrictEqual(JSON.parse(JSON.stringify(sp("你先睡 我等会儿"))), ["你先睡 我等会儿"]); }
+
+// 她 2026-12-17 截图：收尾递回去的那句「你呢」是另一句——只认空格、逗号隔开的；
+//   贴着写的不切（2026-12-20「以为你要我舔你呢」被切开：靠动词表挡不全）
+test("收尾反问「你呢」隔开了才另起一泡；贴着写的一律不动", () => {
+  assert.deepEqual(splitLongBubble("只能裹被子里睡觉 你呢", true), ["只能裹被子里睡觉", "你呢"]);
+  assert.deepEqual(splitLongBubble("只能裹被子里睡觉你呢", true), ["只能裹被子里睡觉你呢"]);
+  assert.deepEqual(splitLongBubble("以为你要我舔你呢", true), ["以为你要我舔你呢"]);
+  assert.deepEqual(splitLongBubble("没什么爱好，就打拳 你呢", true), ["没什么爱好，就打拳", "你呢"]);
+  assert.deepEqual(splitLongBubble("下班了，你呢？", true), ["下班了", "你呢？"]);
+  assert.deepEqual(splitLongBubble("今天累死了，那你呢", true), ["今天累死了", "那你呢"]);
+  assert.deepEqual(splitLongBubble("我在想你呢", true), ["我在想你呢"]);
+  assert.deepEqual(splitLongBubble("刚到家正等你呢", true), ["刚到家正等你呢"]);
+  assert.deepEqual(splitLongBubble("那你呢", true), ["那你呢"]);
+});

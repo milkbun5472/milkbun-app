@@ -202,7 +202,7 @@
     }
     if (kind === "look") {
       if (!d || !(d.kind === "chat-look" || (/-theme$/.test(String(d.kind || "")) && d.bubbleSkin))) throw new Error("这不是聊天美化：要聊天设置里「整套美化」导出的，或「聊天气泡」那一栏导出的 json");
-      return { payload: t, title: base, note: d.kind === "chat-look" ? "整套聊天美化" : "气泡包" };
+      return { payload: t, title: base, note: d.kind === "chat-look" ? (typeof chatLookDecoOnly === "function" && chatLookDecoOnly(d.look) ? "头像框" : "整套聊天美化") : "气泡包" };
     }
     // 心声卡的 html（她 2026-12-14「就是css那格」）：原样传；导进来时放给谁，就换上谁点头像弹的心声卡
     if (kind === "css" && isStateHtml(t)) {
@@ -334,6 +334,8 @@
     const TS = window.ThemeStudio;
     const bad = TS && TS.unsafeReason ? TS.unsafeReason(css) : "";
     if (bad) throw new Error("这段 CSS 放不进去：" + bad);
+    // 编不过的（括号不配对之类）不往里接：接进去会连累同一格里别的几段
+    if (TS && TS.scopeCSS) { try { TS.scopeCSS(css, "html"); } catch (e) { throw new Error("这段 CSS 放不进去：" + e.message); } }
     const cur = String((props.lookOf(where, id) || {}).customCSS || "");
     const next = (cur.trim() ? cur.replace(/\s+$/, "") + "\n\n" : "") + "/* 小窝：" + String(title || "").replace(/\*\//g, "") + " */\n" + css;
     props.onPatchLook(where, id, { customCSS: next });
@@ -343,6 +345,9 @@
   const GROUP_LOOK_KEYS = ["chatBg", "layout", "customCSS", "stateTpl"];
   async function lookInto(where, id, text, props) {
     const look = await importChatLook(text);
+    // 只有头像框的那种：只换头像框，交给 onPatchLook 跟这个聊天现在的排版合在一起（她 2026-12-20）
+    const deco = typeof chatLookDecoOnly === "function" ? chatLookDecoOnly(look) : null;
+    if (deco) { props.onPatchLook(where, id, { __deco: deco }); return; }
     const patch = {};
     Object.keys(look).forEach(k => { if (where !== "group" || GROUP_LOOK_KEYS.indexOf(k) >= 0) patch[k] = look[k]; });
     // 群里的心声卡只用 HTML，不带自己加的栏（跟群设置里那一格一样）
@@ -541,12 +546,14 @@
   // 首页墙上管理员连着贴了一大串（她 2026-11-12「我自己上传美化太多了能不能不让我自己的全部一次性显示在主页」，「只给管理员这样」）：
   //   带管理员牌（badge）的人连着的只摆前 FOLD_KEEP 张，后面收成一张「还连着贴了 N 件」，点了去她的小窝看全的。
   //   普通人连着贴多少都照旧全摆。只在首页墙用，小窝、收藏、搜索照旧全摆。
+  //   换了一天就重新数（她 2026-12-17「过了一天日期变了就不要挡着」）：昨天那串和今天这串各算各的，按这台手机的日期分。
   const FOLD_KEEP = 3;
+  const dayKey = ms => { const d = new Date(ms || 0); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); };
   function foldRuns(items) {
     const out = []; let i = 0;
     while (i < items.length) {
       const uid = items[i].uid; let j = i + 1;
-      if (uid && items[i].badge) while (j < items.length && items[j].uid === uid) j++;
+      if (uid && items[i].badge) while (j < items.length && items[j].uid === uid && dayKey(items[j].created) === dayKey(items[i].created)) j++;
       const run = items.slice(i, j);
       if (run.length > FOLD_KEEP + 1) { out.push.apply(out, run.slice(0, FOLD_KEEP)); out.push({ fold: true, id: "fold:" + run[FOLD_KEEP].id, uid, nick: run[0].nick, n: run.length - FOLD_KEEP }); }
       else out.push.apply(out, run);
@@ -557,7 +564,7 @@
   const FoldSlip = ({ t, it, onUser }) => h("button", { "data-wk": "nestfold", onClick: () => onUser && onUser(it.uid), className: "active:opacity-70",
     style: { display: "block", width: "100%", margin: "0 0 16px", padding: "14px 11px", textAlign: "center", background: "transparent", border: "1px dashed " + t.line, borderRadius: 4,
       fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6 } },
-    (it.nick || "无名") + " 还连着贴了 " + it.n + " 件", h("br"), "去 TA 的小窝看全 ›");
+    (it.nick || "无名") + " 还连着贴了 " + it.n + " 件", h("br"), "去她的小窝看全 ›");
   // 有图的铺满一整行、没图的照旧两列并排（她 2026-11-29：「混着来：有图的占整行，没图的两列」）。
   //   原来是硬分左右两列：一张 160 宽的小纸条上要叠六行，图又小又挤。
   //   现在按顺序往下走，碰到有图的就自己占一行（图放大），只有字的两张凑一对。
@@ -775,7 +782,7 @@
           const d = JSON.parse(it.payload);
           if (it.kind === "lore") preview = (d.entries || []).map(e => "【" + (e.title || "未命名") + "】" + String(e.payload || "").slice(0, 140)).join("\n\n");
           else if (it.kind === "style") preview = d.prompt;
-          else if (it.kind === "persona") preview = (d.tagline ? d.tagline + "\n\n" : "") + (d.persona || d.description || "") + ((d.lore || []).length ? "\n\n自带世界书 " + d.lore.length + " 条：" + d.lore.map(e => e.title || "未命名").join("、") : "");
+          else if (it.kind === "persona") preview = (d.tagline ? d.tagline + "\n\n" : "") + (d.persona || d.description || "") + ((d.lore || []).length ? "\n\n自带世界书 " + d.lore.length + " 条：" + d.lore.map(e => e.title || "未命名").join("、") : "") + (d.greeting ? "\n\n开场白：\n" + d.greeting : "");
           else if (it.kind === "preset" && (d.presets || []).length === 1 && !(d.presets[0].mods || []).length && d.presets[0].free) preview = d.presets[0].free;   // 只有一段文风正文的，直接看正文
           else if (it.kind === "preset") preview = (d.presets || []).map(p => p.name + "：" + (p.mods || []).length + " 个模块" + (p.free ? "，另有一段手写" : "")).join("\n") + ((d.modules || []).length ? "\n\n自带模块：" + d.modules.map(m => m.name).join("、") : "");
           else if (isChatLook) preview = "一整套聊天美化，里面有：" + Object.keys(d.look || {}).map(k => ({ skin: "皮肤", bubble: "气泡", font: "字体", chatBg: "背景", layout: "排版", customCSS: "CSS", stateTpl: "心声卡" })[k] || k).join("、") + "。\n导进来时选放给哪个人的聊天窗或哪个群。";
@@ -1371,11 +1378,13 @@
   function Upload({ t, props, initialKind, onClose, onDone, edit, pre }) {
     const [kind, setKind] = useState(edit ? edit.kind : (initialKind || "theme"));
     const [pick, setPick] = useState({});        // 世界书可多选；其余单选（存 id → true）
-    const [file, setFile] = useState(null);       // { payload, title, note, name }：选了文件就用它
+    // 从聊天设置的头像框那一行点「传到小窝」进来的（她 2026-12-20「为啥不能直接从他的聊天框传上小窝」）：那份已经打好包，当成选好的文件
+    const [file, setFile] = useState(() => pre && pre.file ? pre.file : null);       // { payload, title, note, name }：选了文件就用它
     const [text, setText] = useState(edit && (edit.kind === "post" || edit.kind === "topic") ? String(edit.payload || "") : edit && edit.kind === "appidea" ? appIdeaOf(edit.payload).desc : pre ? String(pre.text || "") : "");
     const [want, setWant] = useState(edit && edit.kind === "appidea" ? appIdeaOf(edit.payload).want : pre ? String(pre.want || "") : "");   // 查手机点子的第三格   // 主题 / 美化 / CSS：贴一份；帖子：正文
     const [title, setTitle] = useState(edit ? edit.title || "" : pre ? String(pre.title || "").slice(0, 40) : ""), [intro, setIntro] = useState(edit ? edit.intro || "" : "");
     const oldShots = edit ? Array.from({ length: edit.pics || 0 }, (_, k) => ({ keep: k, thumb: NEST + "/img/" + edit.id + "/" + k + (edit.edited ? "?v=" + edit.edited : "") })) : [];
+    const [greet, setGreet] = useState("");      // 从 app 里挑人设时一起传的开场白（预填聊天最前面 TA 先说的几句，能改能清空）
     const [shots, setShots] = useState(oldShots);  // [{ full, thumb }]：新压好的 dataURL；改的时候原来那几张是 { keep, thumb: 地址 }
     const shotRef = useRef(null);
     const [busy, setBusy] = useState(false);
@@ -1409,7 +1418,7 @@
           return { id: c.id, name: c.name, sub: (c.tagline || "") + (n ? (c.tagline ? " · " : "") + "连 " + n + " 条世界书一起传" : "") };
         }) : null;
     const multi = kind === "lore";
-    const toggle = id => { setFile(null); setText(""); setPick(p => multi ? Object.assign({}, p, { [id]: !p[id] }) : { [id]: true }); };
+    const toggle = id => { setFile(null); setText(""); if (kind === "persona") setGreet(props.greetingOf ? String(props.greetingOf(id) || "") : ""); setPick(p => multi ? Object.assign({}, p, { [id]: !p[id] }) : { [id]: true }); };
     const chosen = Object.keys(pick).filter(k => pick[k]);
     useEffect(() => {   // 选了一样就顺手把名字填上（她还能改）
       if (!rows || title || multi || kind === "theme" || kind === "css") return;
@@ -1499,7 +1508,7 @@
       if (kind === "preset") return packPreset(presets.find(p => p.id === chosen[0]));
       const who = chars.find(c => c.id === chosen[0]);
       // 长期记忆、记忆种子是 TA 的私事，照旧不带；带走的只有世界书设定本身
-      return packPersonaCard({ name: who.name, tagline: who.tagline, persona: who.persona, lore: personaLore(who) });
+      return packPersonaCard({ name: who.name, tagline: who.tagline, persona: who.persona, lore: personaLore(who), greeting: greet.trim() });
     };
     const send = async () => {
       let payload;
@@ -1574,6 +1583,9 @@
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, r.name),
                 r.sub ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, (typeof transShow === "function" ? transShow(r.sub) : r.sub)) : null)))
               : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog, padding: "14px 0" } }, "手上还没有能传的" + k.zh))) : null,
+        kind === "persona" && !file && chosen.length ? h("div", { "data-wk": "nestpersonagreet", style: { marginTop: 14 } }, label(t, "开场白（可不填；别人导进去，这几句就是 TA 先说的话，一行一句）"),
+          h("textarea", { "data-wk": "textarea", value: greet, maxLength: 4000, rows: 4, placeholder: "不填就不带开场白",
+            onChange: e => setGreet(e.target.value), className: "w-full outline-none", style: Object.assign({}, inputStyle, { resize: "vertical" }) })) : null,
         isPost ? h("div", { "data-wk": "nestpostwrite" }, label(t, "想说什么（最多 4000 字）"),
           h("textarea", { "data-wk": "textarea", value: text, maxLength: 4000, rows: 8, placeholder: "哪里不好用、想要什么、遇到了什么，都可以写；配一张截图更好懂",
             onChange: e => setText(e.target.value), className: "w-full outline-none", style: Object.assign({}, inputStyle, { resize: "vertical" }) })) : null,

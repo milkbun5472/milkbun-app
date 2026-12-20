@@ -26,6 +26,21 @@ function cardStripScaffold(text) {
   if (at >= 0) out = out.slice(0, at);
   return out.replace(/\n{3,}/g, "\n\n").trim();
 }
+// 开场白一行一句（她 2026-12-19「为啥开场白不会分句」）：有的卡把几句写成「Riley: …Riley: …」首尾相连，
+//   在「名字:」前面断开、把名字去掉；导入时每一行落成一条消息
+function cardSplitGreeting(text, name) {
+  let t = String(text || "");
+  // 卡名常是全名（Riley Chen），句子前只写 Riley：卡名、卡名第一个词、开场白开头那个「X:」都认
+  let head = (t.trim().match(/^([A-Za-z0-9_\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]{1,20})\s*[:：]/) || [])[1] || "";
+  if (head && t.split(new RegExp(head + "\\s*[:：]")).length < 3) head = "";   // 开头那个「X:」要出现两次以上才算说话人
+  const full = String(name || "").trim();
+  const names = [full, full.split(/\s+/)[0], head].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => b.length - a.length);
+  names.forEach(nm => {
+    const esc = nm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    t = t.replace(new RegExp("(^|\\s*)" + esc + "\\s*[:：]\\s*", "g"), "\n");
+  });
+  return t.split(/\n+/).map(x => x.trim()).filter(Boolean).join("\n");
+}
 // 一张卡里可能夹着的「跟 app 打架」的东西，导入前挑明，不偷偷吞掉
 function cardWarnings(text, hadExample) {
   const w = [];
@@ -64,7 +79,7 @@ function cardFromJSON(text) {
   }).filter(x => x.payload.length > 4);
   return {
     name: String(d.name || "").trim(),
-    tagline: String(d.creator_notes || "").split("\n")[0].trim().slice(0, 40),
+    tagline: String(d.creator_notes || "").split("\n")[0].trim().slice(0, 200),
     persona: parts.join("\n\n"),
     longMem: "",
     seeds: seeds,
@@ -107,7 +122,8 @@ function parseCharCard(raw, userName) {
   if (!asJson) {
     // 整段用 <persona>…</persona> <world_info>…</world_info> 这种标签分块的卡也认：
     //   单独一行的开标签当成一节的标题，闭标签丢掉。大写的 <START> 不碰（那是对话示例的界碑）。
-    const text = text0.replace(/^[ \t]*<\/[a-z][a-z0-9_-]*>[ \t]*$/gm, "")
+    // 从文档 App 复制来的常带不换行空格、全角空格、零宽字符和各式圆点：先统一，不然「• 姓名：」那一行认不出
+    const text = text0.replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, " ").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/^([ \t]*)[●○◦▪▫・‣⁃∙](?=[ \t])/gm, "$1•").replace(/^[ \t]*<\/[a-z][a-z0-9_-]*>[ \t]*$/gm, "")
       .replace(/^[ \t]*<([a-z][a-z0-9_-]*)>[ \t]*$/gm, (_, tag) => "## " + tag);
     // 「# X · 角色卡」「名字：X」「【姓名】X」「**姓名**：X」「名字「X」」，最后才退到第一个 # 标题
     // 「# X · 角色卡」：只在一行里找，名字里不带空格以外的分隔——原来 \s* 能跨行、又跟名字那段的空格重叠，长串空格回溯卡死
@@ -115,7 +131,8 @@ function parseCharCard(raw, userName) {
       || text.match(/^[ \t]*(?:[-*•+][ \t]*)?(?:#{1,6}[ \t]*)?(?:(?:\*\*|[【\[〔])[ \t]*)?(?:名字|姓名|角色名|人物名|name)[ \t]*(?:(?:\*\*|[】\]〕])[ \t]*)?(?:[:：][ \t]*)?[「"'\[]?([^\n」"'\]]{1,20})/im)
       || text.match(/名字[「"']([^」"']+)[」"']/)
       || text.match(/^#[ \t]*([^\n#]{1,20})[ \t]*$/m);
-    if (m) out.name = m[1].trim().replace(/[*_`]/g, "");
+    // 「姓名：Riley Hart。朋友叫他 Ri」：名字到第一个句读为止，后面的是介绍
+    if (m) out.name = m[1].split(/[。，,;；（(、！!？?]/)[0].trim().replace(/[*_`]/g, "");
     const secs = splitDocSections(text, CARD_SEC_KWS);
     const find = kws => secs.find(s => kws.some(k => s.title.toLowerCase().includes(k)));
     // 先挑种子再挑长期记忆：「记忆库种子」里也含着「记忆」两个字
@@ -160,7 +177,7 @@ function parseCharCard(raw, userName) {
     else if (out.lore && out.lore.length) out.allLore = true;
     if (mSec) out.longMem = mSec.body.trim();
     if (gSec) out.greeting = gSec.body.trim();
-    if (tSec) out.tagline = tSec.body.trim().split("\n")[0].slice(0, 40);
+    if (tSec) out.tagline = tSec.body.trim().split("\n")[0].slice(0, 200);
     if (sSec) {
       out.seeds = sSec.body.split(/\n(?=\d+[\.、．)]\s*)/).map(x => x.replace(/^\d+[\.、．)]\s*/, "").replace(/\s+/g, " ").trim()).filter(x => x.length > 4).map(x => {
         const pinned = /[〔\[【]\s*置顶\s*[〕\]】]/.test(x);
@@ -174,7 +191,7 @@ function parseCharCard(raw, userName) {
   const nm = out.name || "TA";
   out.persona = cardFillNames(cardStripScaffold(out.persona), nm, userName);
   out.longMem = cardFillNames(out.longMem, nm, userName);
-  out.greeting = cardFillNames(cardStripScaffold(out.greeting), nm, userName);
+  out.greeting = cardSplitGreeting(cardFillNames(cardStripScaffold(out.greeting), nm, userName), nm);
   out.tagline = cardFillNames(out.tagline, nm, userName);
   out.seeds = (out.seeds || []).map(x => ({ text: cardFillNames(x.text, nm, userName), pinned: x.pinned })).filter(x => x.text);
   out.lore = (out.lore || []).map(x => Object.assign({}, x, { payload: cardFillNames(x.payload, nm, userName) }));
@@ -287,7 +304,7 @@ function CardImportSheet({ onImport, onClose, userName }) {
         h("div", { className: "flex items-center gap-2", style: { marginBottom: 5 } },
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, width: 74, flexShrink: 0 } }, "一句话"),
           h("input", {
-            value: val("tagline"), onChange: e => setVal("tagline", e.target.value.slice(0, 40)), placeholder: "（可空）",
+            value: val("tagline"), onChange: e => setVal("tagline", e.target.value.slice(0, 200)), placeholder: "（可空）",
             className: "flex-1 min-w-0 bg-transparent outline-none",
             style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, borderBottom: "1px solid " + t.line, padding: "2px 0" }
           })),

@@ -4176,6 +4176,14 @@ function splitLongBubble(s, allowComma) {
   // 空格前面是句末语气字（了吧呢啊吗嘛呀哦啦），后面是收尾的一小截（几个字）就另起一句（2026-11-26 群友截图：「煤球听了都把耳朵转过来了 说吧」挤成一泡、读着像「转过来了说吧」）
   const SP_PART = (globalThis.reLB || RegExp)(String.raw`(?<=[\u4e00-\u9fff]{3}[了吧呢啊吗嘛呀哦啦])\s+(?=[\u4e00-\u9fff]{1,4}[？?！!~～…]*$)`, "g");   // 只管收尾那一小截（「大考官呢 今天工位上…」那种后面是一整句的，照 11-04 她说的不切）
   out = out.reduce((acc, part) => acc.concat(/[，,。！？!?、；;]/.test(part) && !/[\u3040-\u30ff]/.test(part) ? part.split(SP_PART).map(x => x.trim()).filter(Boolean) : [part]), []);
+  // 收尾反问一句「你呢」（她 2026-12-17 截图：「只能裹被子里睡觉你呢」读着像一句话）：前面说完自己的事，
+  //   最后丢一句「你呢／那你呢／你们呢」把话头递回去，那是另一句。只认空格、逗号隔开的。
+  //   ⚠️贴着写的不切（她 2026-12-20：「以为你要我舔你呢」被切成「以为你要我舔」「你呢」）：原来靠一张「能带你当宾语的动词」表挡，
+  //   表永远补不全；按样子认不出它是不是另一句，就别切
+  const ASK_BACK = /^([\s\S]*?[\u4e00-\u9fff]{3}[\u4e00-\u9fff…~～）)]?)(\s+|[，,]\s*)((?:那|那么)?(?:你|您|你们)(?:呢|咧|嘞|捏)[？?~～…]*)$/;
+  out = out.reduce((acc, part) => { const m = ASK_BACK.exec(part);
+    if (!m || /[\u3040-\u30ff]/.test(part)) return acc.concat([part]);
+    return acc.concat([m[1].replace(/[，,]\s*$/, "").trim(), m[3]]); }, []);
   // 空格后面跟一句道别（晚安、拜拜、好梦……）收尾的，也是另一句（同一张截图那种「上午起不来 晚安」）
   const SP_BYE = (globalThis.reLB || RegExp)(String.raw`(?<=[\u4e00-\u9fff]{3})\s+(?=(?:晚安|早安|午安|拜拜|再见|好梦|回头聊|先睡了|睡了)[啦哦呀啊~～!！…]*$)`, "g");
   out = out.reduce((acc, part) => acc.concat(part.split(SP_BYE).map(x => x.trim()).filter(Boolean)), []);
@@ -5529,7 +5537,10 @@ function buildBundle(ctx, opts) {
   const uName = userName(profile);
   // 本体模式：她写的人设就是这个 AI 的系统提示词，原样递过去，不套「角色人设」这个标题——
   //   一个「角色」的帽子扣上去，模型就又开始演了（她 2026-10-09）。言秋那份照旧。
-  if (ctx.notRoleplay && !ctx.ccSelf) parts.push(String(char.persona || "").trim() || "（她还没写设定）");
+  // 本体模式也认档案里选的语言（她 2026-12-16「本体模式不会说指定的语言吗」）：原来整段补充都拿掉了，语言那句跟着没了。
+  //   只说回复用哪种语言，不套「平时说的话」那种角色腔
+  if (ctx.notRoleplay && !ctx.ccSelf) { const _bl = String((char && char.lang) || "").trim();
+    parts.push((String(char.persona || "").trim() || "（她还没写设定）") + (_bl && !/^(中文|汉语|普通话|chinese|zh)$/i.test(_bl) ? "\n\n【回复用的语言】回复一律用" + _bl + "写；她用中文说话也照样用" + _bl + "回。" : "")); }
   else parts.push("【角色人设】\n" + (char.persona || "（暂无设定）") + (ctx.notRoleplay ? "" : charLangLine(char)));
   // 这场戏的设定（房间底子、小剧场、穿书……她写给这一场的那段）挨着人设放，当背景，不压在任务末尾当指令。
   //   说法全在 sceneSettingBlock 一处（见那里的由来）。
@@ -7284,6 +7295,11 @@ function buildPhotoPrompt(char, sceneDesc, st, opts) {
   // cos 那一张不带：眼镜、耳钉这些会把角色还原搅掉
   if (accessories && !cosplay) parts.push("【随身不摘的东西·每张都要有】" + (kind === "duo" || multi ? "「" + cName + "」" : "人物") + "身上始终带着：" + accessories + "。它们与换不换衣服无关,不因场景、季节或服装变化而消失或改动;戴的位置、数量、款式每张保持一致。");
   if (visualCanon) parts.push("【最高优先级·身份锁】" + visualCanon + "。年龄、性别、种族、体型与身体特征不得擅自补全、成熟化、女性化、男性化或随机改变。" + (cosplay ? "这一张 cos：发型、发色、发饰、瞳色照 cos 的角色，不算改了身份。" : ""));
+  // 单人照也把性别写死（她 2026-12-18「朋友圈限时动态之类的生图都是送了人设和性别的对吧」→「加吧」）：
+  //   原来只有多人照单写一句性别，单人照全靠人设前 900 字和参考照——人设前面没写明、又没传参考照的就可能画反。档案里那一栏跟多人照同一个认法
+  if (!multi) { const _g = String(char.gender || (char.id && typeof window !== "undefined" && typeof window.__charGenderOf === "function" ? window.__charGenderOf(char.id) : "") || "").trim().toLowerCase();
+    const _sx = /^(女|她|女性|女生|f|female|woman)$/.test(_g) ? "女性" : /^(男|他|男性|男生|m|male|man)$/.test(_g) ? "男性" : "";
+    if (_sx) parts.push("【性别·不得改】" + (char.name || "画面里这个人") + "是" + _sx + "，照这个画，不许因为衣着、发型或气质画成另一种性别。"); }
   if (isMinor) parts.push("【未成年人安全与解剖硬锁】这是儿童／未成年角色：必须呈现明确、自然、符合设定年龄的儿童身体比例和第二性征；穿着完整、姿态与镜头完全非性化，禁止成人化、性感化、胸部曲线、乳沟或夸张身体特征。" + (isBoy ? "该角色是男孩／男童：胸廓必须是自然平坦的男童胸廓，绝对不能生成女性乳房或胸部隆起。" : "") + "即使参考图或场景有歧义，也以儿童身份锁为准。");
   // —— 主体人物 ——
   // 合影点名单（v53.85）：opts.cast = [{name, appearance, outfit}]，顺序【必须】等于参考图顺序。
@@ -9297,6 +9313,19 @@ async function saveTextFile(filename, text, mime) {
 //   别的平台上，「取消」要是一秒内就回来了，也当成面板没起来、改走下载（真的人手点取消没这么快）。
 const _isAndroid = () => { try { return /android/i.test(navigator.userAgent || ""); } catch (e) { return false; } };
 async function saveFile(file, opt) {
+  // 原生壳里单张存图也直进相册（她 2026-12-18「修了几百次我的壳还是不能直接保存图片」）：
+  //   壳的 saveImage 原来只有 saveImgsBatch 在问，长图、同人文、各处「存图」都直接走这里，壳里没分享面板、<a download> 被吞，于是哪条都落不下。
+  //   旧壳不认（unknown_op）照老路往下走。
+  if (/^image\//.test(file.type || "") && !(opt && opt.noNative)) {
+    const nb = _nativeImgBridge();
+    if (nb) {
+      try {
+        const r = await nb.postMessage({ op: "saveImage", data: await _blobB64(file) });
+        if (r && r.ok === true) { if (typeof window !== "undefined" && window.__toast) window.__toast("存进相册了"); return "native"; }
+        if (r && r.error === "denied") { if (typeof window !== "undefined" && window.__toast) window.__toast("没有相册权限：去 iPhone 设置 → 这个 App → 照片，选「仅添加」", 6000); return "none"; }
+      } catch (e) {}
+    }
+  }
   if (!(opt && opt.noShare) && typeof navigator !== "undefined" && navigator.share && !_isAndroid() && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
     const t0 = Date.now();
     try {
@@ -9546,7 +9575,22 @@ function speechSpans(text) {
 function extractSpeech(text) {
   // 剥掉嵌套残留的引号字符（如「TA喊『快跑』」外层会连内层『』一起吃进来），别念出括号
   // 台词里「外语（中文）」括号那句是译文，不念（群友 2026-11-04：线下语音把括号里的翻译也念出来了）
-  return speechSpans(text).map(x => sayDropZh(x.inner)).join("\n");
+  // 一对引号里「外语 | 中译」后面又接着说中文（群友 2026-12-20：念到 stove 就停了，后面那句中文台词因为前面有竖线整段被当成译文）：
+  //   跟屏幕上一样按句切开，每一句各认各的译文，不是翻译的那几句照念
+  return speechSpans(text).map(x => /[|｜│︱┃]/.test(x.inner) ? sayBySentence(x.inner) : sayDropZh(x.inner)).join("\n");
+}
+function sayBySentence(inner) {
+  // 竖线前面那句外语有几句，竖线后面就数几句当译文（外语不一定用中文句号，按「. ! ? 。！？…」这些收尾数）；数完剩下的才是他接着说的话，照念。
+  //   「Hello. How are you? | 你好。你好吗？」两句对两句，一句都不念；「…by the stove | 你自己在灶台边……锅里的面焖两分钟」一句对一句，后面那句照念
+  const s = String(inner || ""), m = /\s*[|｜│︱┃]\s*/.exec(s);
+  if (!m) return sayDropZh(s);
+  const orig = s.slice(0, m.index), after = s.slice(m.index + m[0].length);
+  const FOREIGN = /[\u3040-\u30ff\uac00-\ud7af\u0400-\u04ffA-Za-z\u00c0-\u024f]/;
+  if (!FOREIGN.test(orig) || !/[\u4e00-\u9fff]/.test(after)) return sayDropZh(s);
+  const ot = orig.trim(), n = Math.max(1, (ot.match(/[.!?。！？…]+(?=\s|$|["”’」』）)])/g) || []).length + (/[.!?。！？…]["”’」』）)]*$/.test(ot) ? 0 : 1));
+  const zs = after.match(/[^。！？!?…\n]+[。！？!?…]*\s*|\n+/g) || [after];
+  const rest = zs.slice(n).join("");
+  return (ot + (rest.trim() ? " " + sayBySentence(rest).trim() : "")).trim();
 }
 // 念的时候：一句外语后面跟着「（中文）」，括号里那句是译文，不念。线上 sayTextOf、线下 extractSpeech 共用这一份
 function sayDropZh(line) {
@@ -9874,7 +9918,7 @@ function actSlotOf(w) { const m = ACT_SLOT_RE.exec(String(w == null ? "" : w)); 
 const ACT_LINES_PER_TURN = 3;
 // 单聊那句话：action 是开头那一刻，word 里那一项是说着说着换成的
 // 她 2026-11-21「动描也很少触发」：原句只认「手上真换成了另一件事」，几句话里很少换事，于是几乎不写
-const ACT_MID_RULE = "【说着说着换了动作】action 那一格是你这一轮开口时的样子。说的过程中你那边有了新的一下——身上、手上、脸上变了——就在 word 数组里那个位置写一项 {\"act\":\"……\"}，写法跟 action 那一格一样；没有就不写。一轮至多两项。";
+const ACT_MID_RULE = "【说着说着换了动作】action 那一格是你这一轮开口时的样子。说的过程中你那边有了新的一下——身上、手上、脸上变了——就在 word 数组里那个位置写一项 {\"act\":\"……\"}，写的是你那边看得见的那一下，你的视角；这一项不进状态卡，主语可以省，直接从动作、手上、眼前的东西起笔，不必每项都拿「我」开头；没有就不写。一轮至多两项。";
 function voiceSlotOf(w) { const m = VOICE_SLOT_RE.exec(String(w == null ? "" : w)); return m ? Number(m[1]) : null; }
 // 把「这条要用语音说」写成一段描述挂在句子前面（她 2026-10-06 截图，Gemini：
 //   「【这条语音里的声音带着刚睡醒的沙哑和浓浓的委屈】我刚才都睡着了又被你气醒了」）。
@@ -10087,8 +10131,10 @@ if (typeof window !== "undefined") window.generateMyNpc = generateMyNpc;
 //   她 2026-09-20：「给我自己的 npc 就让我自己写就行了，不用生成」。
 // 一次生成几位（群友 2026-10-26「一次只能生成一个」）：说明跟一位的是同一份，只是要的人数和输出的形状不同；
 //   n<=1 照旧走一位的那条，返回一个人；n>1 返回一组，几位之间名字、身份都不重
+// 一次最多生成几位（她 2026-12-17「不能一次多生几个吗，一个反正也没很多字」）：原来 5，放到 10；两处挑数量的那排都照这个
+const NPC_GEN_MAX = 10, NPC_GEN_PICKS = [1, 2, 3, 5, 8, 10];
 async function generateNpcs(p, hostChar, ask, takenNames, n, world) {
-  const k = Math.max(1, Math.min(5, Math.round(Number(n) || 1)));
+  const k = Math.max(1, Math.min(NPC_GEN_MAX, Math.round(Number(n) || 1)));
   if (k === 1) return [await generateNpc(p, hostChar, ask, takenNames, world)];
   const sys = npcSysOf(hostChar, ask, takenNames, k, world);
   const raw = await callAI(p, sys, [{ role: "user", content: "生成这 " + k + " 位配角。" }], { timeout: 120000, logFrom: "生成配角" });
@@ -12591,6 +12637,8 @@ async function generateOfflineGroup(p, ctx, session) {
   const novel = session.writeMode === "novel" && !session.onlyName;   // 只重写一个人那一段：照分段写，才拿得出他那一段
   const castNames = members.map(c => "『" + memberLabel(members, c) + "』").join("、");
   // 群线下当场改了安排（她 2026-10-20「群聊能改日程吗→接上吧」）：只给写了〔今天此刻在做什么〕的人开这一栏，写回在 app 那边
+  // 群线下刚开场也先对一眼日程（她 2026-12-19 点头：跟单人 OFFLINE_OPEN_SCHED_CHECK 同一句意思）
+  const gOpenSched = !((session && session.msgs) || []).some(m => m && (m.role === "char" || m.role === "assistant"));
   const gSchedField = (ctx.memberSched && Object.keys(ctx.memberSched).length)
     ? ",\"schedNow\":\"（仅角色，可选；只有写了〔今天此刻在做什么〕的人才填，只填他本人的）" + SCHED_NOW_SPEC.replace(/^schedNow:/, "").replace(/"/g, "'") + "\",\"schedLater\":\"（仅角色，可选，同上只填他本人的）" + SCHED_LATER_SPEC.replace(/^schedLater:/, "").replace(/"/g, "'") + "\"" : "";
   const novelOut = "\n【输出】只输出一个 JSON，不要代码块：\n{\"scene\":\"这一轮的整段小说正文（第三人称；在场的人自然穿插出场、互相接话，动作/神态/对话/环境写在一起，分段用换行）\",\"cast\":[{\"name\":\"这一段里出场的角色名\",\"thought\":\"（可选）TA 此刻没说出口的真实心声\",\"mood\":{\"label\":\"此刻中文心情词（禁止英文内部标签）\"},\"affinityDelta\":\"" + AFFINITY_DELTA_SPEC + "\",\"impression\":\"（可选）{'side':'me|us','block':'me侧:person/soft/like/recent/unread；us侧:what/how/marks/elephant/want','text':'整块重写≤80字'}——" + (window.Gaze ? window.Gaze.updateRule(userName) : "没有新认识可省略") + "\"" + gSchedField + "}]}\n"
@@ -12634,7 +12682,7 @@ async function generateOfflineGroup(p, ctx, session) {
     // 「四处一样喂」第二轮（她 2026-08-25「还是很霸总」）：年龄／此刻在做什么／和用户的关系状态，
     // 单聊一直有、群里一层都没有。关系状态是这位成员的私事，跟印象卡同档走隐私围栏。
     + ((ctx.memberAge && ctx.memberAge[c.id]) ? "\n〔你现在〕" + ctx.memberAge[c.id] : "")
-    + ((ctx.memberSched && ctx.memberSched[c.id]) ? "\n〔今天此刻在做什么〕" + ctx.memberSched[c.id] + "（" + SCHEDULE_CONTEXT_RULE + "）" : "")
+    + ((ctx.memberSched && ctx.memberSched[c.id]) ? "\n〔今天此刻在做什么〕" + ctx.memberSched[c.id] + "（" + SCHEDULE_CONTEXT_RULE + "）" + (gOpenSched ? "这场线下刚开场：落笔前先对一眼他此刻人在哪、在做什么，要跟这一幕对得上；这场见面本身打乱了他原来的安排，就给他填 schedNow。" : "") : "")
     + bg.cySeg
     + ((ctx.memberGaze && ctx.memberGaze[c.id]) ? "\n〔以下只有 " + c.name + " 本人知道，别的成员并不知情〕\n" + ctx.memberGaze[c.id] : "")
     + ((ctx.memberCouple && ctx.memberCouple[c.id]) ? (ctx.dramaRule ? "\n〔以下是 " + c.name + " 跟用户的关系 · 修罗场开着，在场每个人都知道〕" : "\n〔以下是 " + c.name + " 跟用户的关系 · 只有 " + c.name + " 本人知道，别的成员并不知情〕") + ctx.memberCouple[c.id] : "")
