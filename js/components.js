@@ -15855,9 +15855,11 @@ if (typeof document !== "undefined" && document.head && !document.getElementById
 function cardLayout(content) {
   if (typeof htmlCardOf !== "function" || !htmlCardOf(content)) return null;
   return {
-    col: { maxWidth: "100%", minWidth: 0 },
+    // ⚠️这一列和那层气泡都得是【定宽】：卡片框写的是 width:1px + minWidth:100%（防 iOS 照内容撑宽），
+    //   外面要是按内容缩，100% 就是 0，整张卡缩成一根竖线（群友 2026-12-20「AI 发来的代码一条细长线看不见」）
+    col: { flex: "1 1 0%", width: "100%", maxWidth: "100%", minWidth: 0 },
     // 撤皮要撤干净：底色、边框、影子、圆角、内边距，留一样都会露出来
-    bubble: { padding: 0, background: "transparent", border: "none", boxShadow: "none", borderRadius: 0 }
+    bubble: { padding: 0, background: "transparent", border: "none", boxShadow: "none", borderRadius: 0, width: "100%", alignSelf: "stretch" }
   };
 }
 function HtmlCard({ html, onAct, maxH }) {
