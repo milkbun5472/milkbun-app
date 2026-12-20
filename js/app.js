@@ -25951,7 +25951,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     setGen(g => ({ ...g, cwallet: char.id }));
     try {
       let prof = await genWalletProfile(char);
-      if (!prof) return;
+      // 原来这里没拿到就一声不吭地回去，看着就是「点了重估没变化」（群友 2026-12-20）：说一声
+      if (!prof || typeof prof !== "object") { toast("这次没估出来（后台线路没回一份能用的资产档案），钱包没动；换一条后台线路或者过会儿再点"); return; }
       let base = numClean(prof.baseBalance);
       if (!base) { const prof2 = await genWalletProfile(char); if (prof2 && numClean(prof2.baseBalance)) { prof = prof2; base = numClean(prof2.baseBalance); } }
       if (!base) { const mi = numClean(prof.monthlyIncome); base = mi ? Math.round(mi * (1.5 + Math.random() * 3)) : CHAR_DEFAULT_BAL + Math.floor(Math.random() * 9000); }
