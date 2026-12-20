@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.530";
+const APP_VERSION = "v91.533";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -25820,7 +25820,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     });
     return out;
   };
-  const genWalletProfile = async char => {
+  // wish：重估前她写的方向（她 2026-12-20「生成资产少了想重新弄但是一直都是很少」→ 加吧）；只管这一次
+  const genWalletProfile = async (char, wish) => {
     if (!active) return null;
     // 数字生命/驻场 AI：没有工资、消费、理财这回事——不调 LLM，直接给固定「无经济」档案。
     // baseBalance 归 0，她转账/亲属卡照常从 0 累加（转账入口保留，只是不编现实收支）。
@@ -25837,7 +25838,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     try {
       return await runProbe(bgActive, ctxFor(char), {
-        instruction: "推演「" + char.name + characterText(char, "」的财务档案。**收入来源与全部金额必须严格依据 TA 的人设、职业、身份和社会阶层来定，贴合 TA 真实的谋生方式。** incomes（1-3 项，name+category+amount 数字，category 从 TA 实际谋生方式来：工资/自由职业/接单/做生意/兼职/学生生活费/退休金/稿费/打赏 等；只有明确富家子弟/继承人/家境优渥时才可出现「家族供养/信托」，否则绝不默认套用家族收入，普通人就普通收入甚至拮据）；monthlyIncome 月收入合计；fixedMonthly 每月固定支出（房租水电话费这类【每月都要交的】，不含吃喝交通）；**这两栏要和底下 dailyPool 那些日常花销对得上账：一个人的月收入得覆盖得住「固定支出 + 一个月的吃喝交通」还余下一点，不然他每个月都在亏空、余额迟早是负的。拮据可以写成余得很少，但别写成月月填不上——那不是拮据，是这份档案自己跟自己打架。**baseBalance 当前存款余额（作为钱包初始余额）；investAssets 理财持有资产（普通人可能很少或为 0）；notes 各部分批注（income/savings/invest/spending，每条一句符合人设的旁白）；accounts（2-4 处，钱分几处放着：name 这一处叫什么、kind 是什么性质、tail 末四位或编号、hold 这一处放着多少、note 一句他自己为什么把钱放这儿——**一个人把钱分几处、各放多少，本身就在说他是什么人**：有人只有一个存钱的地方，有人分五处谁也不知道全貌。**其中必须【正好有一处】标 primary:true**，那是他随身可动用的那笔（日常花销都从这儿出），它的 hold 会被钱包余额覆盖，随便填；其余各处的 hold 是【另外存着的】，和 baseBalance 不重叠）；debts（0-4 笔，只写【真的是钱】的欠账，人情不算：who 谁、amount 数字、dir 填 owe（他欠人）或 owed（人欠他）、why 一句怎么欠上的、since 大概多久了）。所有金额纯数字不带符号，务必与身份匹配、不要人人都很有钱。**【币种铁律】这是微信钱包，全部金额一律用【人民币】计价，就算 TA 在国外留学/工作/生活也照人民币的量级来（普通留学生月生活费/打工收入换算成人民币通常几千，别写成几十万那种日元/韩元量级的数字）——当作全世界都用微信、一切都以人民币结算。**"),
+        instruction: (String(wish || "").trim() ? "【她希望这次的方向】" + String(wish).trim().slice(0, 200) + "——家境、收入、存款的量级照这句来定，具体怎么分布还是照人设推。\n" : "") + "推演「" + char.name + characterText(char, "」的财务档案。**收入来源与全部金额必须严格依据 TA 的人设、职业、身份和社会阶层来定，贴合 TA 真实的谋生方式。** incomes（1-3 项，name+category+amount 数字，category 从 TA 实际谋生方式来：工资/自由职业/接单/做生意/兼职/学生生活费/退休金/稿费/打赏 等；只有明确富家子弟/继承人/家境优渥时才可出现「家族供养/信托」，否则绝不默认套用家族收入，普通人就普通收入甚至拮据）；monthlyIncome 月收入合计；fixedMonthly 每月固定支出（房租水电话费这类【每月都要交的】，不含吃喝交通）；**这两栏要和底下 dailyPool 那些日常花销对得上账：一个人的月收入得覆盖得住「固定支出 + 一个月的吃喝交通」还余下一点，不然他每个月都在亏空、余额迟早是负的。拮据可以写成余得很少，但别写成月月填不上——那不是拮据，是这份档案自己跟自己打架。**baseBalance 当前存款余额（作为钱包初始余额）；investAssets 理财持有资产（普通人可能很少或为 0）；notes 各部分批注（income/savings/invest/spending，每条一句符合人设的旁白）；accounts（2-4 处，钱分几处放着：name 这一处叫什么、kind 是什么性质、tail 末四位或编号、hold 这一处放着多少、note 一句他自己为什么把钱放这儿——**一个人把钱分几处、各放多少，本身就在说他是什么人**：有人只有一个存钱的地方，有人分五处谁也不知道全貌。**其中必须【正好有一处】标 primary:true**，那是他随身可动用的那笔（日常花销都从这儿出），它的 hold 会被钱包余额覆盖，随便填；其余各处的 hold 是【另外存着的】，和 baseBalance 不重叠）；debts（0-4 笔，只写【真的是钱】的欠账，人情不算：who 谁、amount 数字、dir 填 owe（他欠人）或 owed（人欠他）、why 一句怎么欠上的、since 大概多久了）。所有金额纯数字不带符号，务必与身份匹配、不要人人都很有钱。**【币种铁律】这是微信钱包，全部金额一律用【人民币】计价，就算 TA 在国外留学/工作/生活也照人民币的量级来（普通留学生月生活费/打工收入换算成人民币通常几千，别写成几十万那种日元/韩元量级的数字）——当作全世界都用微信、一切都以人民币结算。**"),
         schemaHint: characterText(char, "{\"incomes\":[{\"name\":\"收入来源\",\"category\":\"类别\",\"amount\":11000}],\"monthlyIncome\":11000,\"fixedMonthly\":6800,\"baseBalance\":38400,\"investAssets\":15000,\"accounts\":[{\"name\":\"这一处叫什么\",\"kind\":\"什么性质\",\"tail\":\"末四位或编号\",\"hold\":12000,\"primary\":false,\"note\":\"他为什么把钱放这儿\"}],\"debts\":[{\"who\":\"跟谁\",\"amount\":800,\"dir\":\"owe\",\"why\":\"怎么欠上的\",\"since\":\"多久了\"}],\"notes\":{\"income\":\"...\",\"savings\":\"...\",\"invest\":\"...\",\"spending\":\"...\"}}"),
         // notes(4段批注)在 JSON 最后，思考型模型截断先丢它→放宽 token 防「刷新后批注没了」
         logFrom: "钱包档案"
@@ -25946,14 +25947,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 重新生成资产档案：收入/固定支出/理财/批注全部重推，并把存款（baseBalance）也重新推演——
   // 之前只更新静态档案、不动余额，所以「刷新」看起来资产没完全变。这里连初始存款一起重置，
   // 把已发生的转账等流水 rebase 到新的初始存款上（保留流水，只换起点）。
-  const refreshCharAssets = async char => {
+  const refreshCharAssets = async (char, wish) => {
     if (!active) { toast("请先到设置配置 API"); return; }
     setGen(g => ({ ...g, cwallet: char.id }));
     try {
-      let prof = await genWalletProfile(char);
-      if (!prof) return;
+      let prof = await genWalletProfile(char, wish);
+      // 原来这里没拿到就一声不吭地回去，看着就是「点了重估没变化」（群友 2026-12-20）：说一声
+      if (!prof || typeof prof !== "object") { toast("这次没估出来（后台线路没回一份能用的资产档案），钱包没动；换一条后台线路或者过会儿再点"); return; }
       let base = numClean(prof.baseBalance);
-      if (!base) { const prof2 = await genWalletProfile(char); if (prof2 && numClean(prof2.baseBalance)) { prof = prof2; base = numClean(prof2.baseBalance); } }
+      if (!base) { const prof2 = await genWalletProfile(char, wish); if (prof2 && numClean(prof2.baseBalance)) { prof = prof2; base = numClean(prof2.baseBalance); } }
       if (!base) { const mi = numClean(prof.monthlyIncome); base = mi ? Math.round(mi * (1.5 + Math.random() * 3)) : CHAR_DEFAULT_BAL + Math.floor(Math.random() * 9000); }
       setCharWallet(p => {
         const cur = p[char.id]; if (!cur) return p;

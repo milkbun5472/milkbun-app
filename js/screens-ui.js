@@ -13035,7 +13035,8 @@ function CharWallet({ onCardPatch, onCardRepay, myBalFor, characters, charWallet
     // 币种就放刷新旁边（她 2026-09-18：「就放钱包右上角刷新那里」）
     right: h("div", { className: "flex items-center gap-3" },
       h("button", { "data-wk": "cwcurbtn", onClick: () => setCurOpen(true), className: "active:opacity-50", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, curNow.symbol || "¥"),
-      h("button", { onClick: () => onRefresh(char), disabled: loading, className: "active:opacity-50 disabled:opacity-40" }, h(IRefresh, { size: 18, color: t.ink })))
+      // 重估前问一句方向（她 2026-12-20）：不填就只照人设估
+      h("button", { "data-wk": "cwrefresh", onClick: () => { const asked = typeof requestAppPrompt === "function" && requestAppPrompt("重新估 " + (char.remark || char.name) + " 的资产", "想让这次估成什么样？可以不填，不填就只照人设估。只管这一次。", "", v => onRefresh(char, String(v || "").trim()), "重估", { multiline: true, maxLength: 200, placeholder: "比如：家里很有钱，存款七位数；刚升职，收入翻倍" }); if (!asked) onRefresh(char); }, disabled: loading, className: "active:opacity-50 disabled:opacity-40" }, h(IRefresh, { size: 18, color: t.ink })))
   });
 
   // ── 币种（她 2026-09-18）──────────────────────────────────────
