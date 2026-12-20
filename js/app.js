@@ -12989,9 +12989,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const forumMaskNote = (x, pool, asWho) => {
     const mk = String((x && x.mask) || ""), cs = (pool || []).filter(Boolean);
     const strangers = cs.filter(c => maskKeyOf(c.id) !== mk);
-    if (!strangers.length) return "";
     const knowers = cs.filter(c => maskKeyOf(c.id) === mk);
-    return "\n⚠️这个号背后的人，" + (knowers.length ? "只有" + knowers.map(c => "「" + c.name + "」").join("、") + "认得出是她；" : "在场的角色都不认识；")
+    // 认得出的那几个要明说「这就是她」（她 2026-12-20「用认识的面具评论角色，他好像不认识我一样」）：
+    //   原来在场的都认得出时一句不写，楼里只有一个网名，模型照陌生网友回
+    //   群里那一处（传了 asWho）不加：群里她本来就是她，没有「这个号是谁」的问题
+    const knowLine = knowers.length && !asWho ? "\n【这个号就是她本人】" + knowers.map(c => "「" + c.name + "」").join("、") + "认得出这个号就是跟自己聊天的那个她（"
+      + knowers.map(c => c.name + "那边叫她「" + userName(profileFor(c.id)) + "」").join("；") + "）：按你们真实的关系和聊过的事来回，别当成刚认识的网友。" : "";
+    if (!strangers.length) return knowLine;
+    return knowLine + "\n⚠️这个号背后的人，" + (knowers.length ? "只有" + knowers.map(c => "「" + c.name + "」").join("、") + "认得出是她；" : "在场的角色都不认识；")
       + strangers.map(c => "「" + c.name + "」").join("、") + "认识的她用的是另一个身份，对他们来说这就是" + (asWho || "一个陌生网友") + "，照陌生人来。";
   };
   const peekMaskOthers = viewerId => {
@@ -31211,8 +31216,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 她 2026-09-28：TA 在楼里回另一个角色时，替她编了一句她没说过的话当论据。原来这儿写的是「别照抄原话」——
       //   本意是别把私聊原样搬上公开楼，模型却读成「她说过什么要自己转述一遍」，一转述就走样成她没说过的话。
       //   改成说清楚：意思必须是她真说过的，换成自己的说法可以；拿不准原话就别引她，说自己的看法。
-      + (lived ? "\n你最近真实经历过的（和" + userName(profile) + "的私聊、群聊、线下、通话，你本来就知道这些事）：\n" + lived
-        + "\n↑在楼里提到" + userName(profile) + "说过什么、做过什么，只能是上面真有的：可以换成你自己的说法，但意思得是她真说的那个意思，别把她没说过的话安到她头上当论据——记不清她原话就别引她，说你自己怎么看就行。也别把这些私事在楼里复述成流水账。" : "")
+      + (lived ? "\n你最近真实经历过的（和" + userName(profileFor(ch.id)) + "的私聊、群聊、线下、通话，你本来就知道这些事）：\n" + lived
+        + "\n↑在楼里提到" + userName(profileFor(ch.id)) + "说过什么、做过什么，只能是上面真有的：可以换成你自己的说法，但意思得是她真说的那个意思，别把她没说过的话安到她头上当论据——记不清她原话就别引她，说你自己怎么看就行。也别把这些私事在楼里复述成流水账。" : "")
       // 知情边界（群友 2026-10-01：「这个匿名发帖路人也会知道单人聊天的对话内容吗？好出戏」）——
       //   这一段跟路人楼写在同一个提示词里，模型顺手就让路人也「知道」了私聊里的事。说清楚这是谁手里的。
       + "\n⚠️上面这段只有「" + ch.name + "」本人知道，只能用在 TA 自己写的那几条里。路人、熟面孔、其他角色都【只看得见帖子标题和正文】：帖子里没写出来的事（谁是谁、私聊里说过什么、发生过什么），他们一概不知道，不许猜中、不许提起。"
