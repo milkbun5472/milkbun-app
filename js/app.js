@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.515";
+const APP_VERSION = "v91.529";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -4535,6 +4535,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     putLiveCondition(local, prev, meta && meta.state ? meta.state.condition : undefined, ts);
     const newMood = meta && meta.mood || "";
     const moodPatch = newMood && newMood !== prev.mood ? { mood: newMood, moodTs: ts } : { mood: prev.mood || newMood, moodTs: prev.moodTs || (newMood ? ts : 0) };
+    // 自己写的心声卡那几栏、盲盒抽中哪张：记在这间房自己那份，不碰主线
+    if (meta && meta.extra && typeof meta.extra === "object" && Object.keys(meta.extra).length) local.extra = meta.extra;
+    if (meta && "tplId" in meta) local.tplId = meta.tplId || null;
     const next = clean
       ? { ...prev, ...local, thought: clean, thoughtUpdatedAt: ts, ...moodPatch, ts, turnId: meta && meta.turnId || null }
       : { ...prev, ...local, thought: null, thoughtUpdatedAt: 0, ...moodPatch, ts, turnId: meta && meta.turnId || null };
@@ -8574,7 +8577,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   睡觉那段不发，名额满了不发。上次看到在哪段记在本机：App 关着的时候 TA 换过段，下次打开也照样掷一次（只补一次，不按错过几段补好几条）——
       try {
         const segSeen = window.__storySeg = window.__storySeg || (typeof loadJSON === "function" ? loadJSON("x_storySeg", {}) : {}) || {};
-        let segDirty = false;
+        let segDirty = false, qDirty = false;
+        const storyQ = (loadJSON("x_storyQueue", []) || []).filter(x => typeof x === "string");
         (characters || []).forEach(c => {
           if (!c || c.npc || !storyOnFor(c.id)) return;
           // 跟朋友圈同一道闸（她 2026-11-20「是不是漏了时间段不刷新的闸」）：免打扰里勾了后台不跑／不发主动消息、面具在休息、收起来的人，都不自己发
@@ -8584,9 +8588,22 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const k = schedLocalDayKey(c) + "#" + (sg.cur.time || sg.idx), was = segSeen[c.id];
           if (was !== k) { segSeen[c.id] = k; segDirty = true; }
           if (!was || was === k || !storyRoomFor(c.id) || Math.random() >= 0.2) return;
-          storyMake(c, "");
+          // 掷中的先排队，不当场发（她 2026-12-19「一到六点一下子刷了三条」：免打扰一解除、或者一早打开，攒着的人同一轮一起掷）
+          if (storyQ.indexOf(c.id) < 0) { storyQ.push(c.id); qDirty = true; }
         });
         if (segDirty && typeof saveJSON === "function") saveJSON("x_storySeg", segSeen);
+        // 一轮最多发一条，任意两条之间隔 15 分钟（她定的）；排着的照顺序一条条错开发，发之前再看一眼还该不该发
+        const STORY_GAP = 15 * 60000, lastAt = Number(loadJSON("x_storyLastAt", 0)) || 0;
+        while (storyQ.length && !quietNow("pro") && Date.now() - lastAt >= STORY_GAP) {
+          const id = storyQ.shift(); qDirty = true;
+          const c = (characters || []).find(x => x && x.id === id);
+          if (!c || c.npc || !storyOnFor(c.id) || !autoRefreshOn("moments", c.id) || !storyRoomFor(c.id)) continue;
+          const sg = typeof schedNowSegFor === "function" ? schedNowSegFor(c) : null;
+          if (sg && sg.cur && sg.cur.type === "sleep") continue;
+          storyMake(c, ""); saveJSON("x_storyLastAt", Date.now());
+          break;
+        }
+        if (qDirty) saveJSON("x_storyQueue", storyQ.slice(0, 30));
       } catch (e) {}
       // —— 每天至少发几条朋友圈／论坛（她 2026-11-30：「给角色设一个每天必须发至少几条……我想让他们主动发，热闹起来」）——
       //   数一个全局、每人可覆盖（AutoRefreshPolicy.dailyTarget）。按 TA 自己的钟，醒着的 9 点到 23 点平均切几段，到了下一段还没发够就补一条；
@@ -9170,7 +9187,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const jw = (typeof window !== "undefined" && window.__dongnian && window.__dongnian[cid]) || null;
           const floorMin = proactiveFloorMin(cid, jw);
           const offMsgs = activeOffScene ? (activeOffScene.msgs || []) : [];
-          const lastInteract = Math.max(ms.length ? (ms[ms.length - 1].ts || 0) : 0, latestSharedInteractionTs(cid), offMsgs.length ? (offMsgs[offMsgs.length - 1].ts || 0) : 0);
+          // 回限时动态那几句不算「刚聊过」（她 2026-12-20「回复限动怎么就把主动消息的进度清空了」→ 不回但是不清空）
+          const _msLast = (() => { for (let i = ms.length - 1; i >= 0; i--) if (ms[i] && !ms[i].storyReply) return ms[i].ts || 0; return 0; })();
+          const lastInteract = Math.max(_msLast, latestSharedInteractionTs(cid), offMsgs.length ? (offMsgs[offMsgs.length - 1].ts || 0) : 0);
           if (Date.now() - lastInteract < floorMin * 60000) pWhy(cid, "离你们上次说话还不满 " + floorMin + " 分钟");
           if (Date.now() - lastInteract < floorMin * 60000) continue;
           if (jw && jw.triggers && !jw.triggers.some(t => t.action === "contact")) pWhy(cid, "还没想到要找你（条子没过线）");
@@ -9444,7 +9463,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     let otherTs = elsewhere ? elsewhere.ts : 0;
     let why = otherTs ? { kind: elsewhere.kind, gid: elsewhere.gid } : null;
     for (let i = arr.length - 1; i >= 0; i--) {
-      const m = arr[i]; if (!m || m.recalled || isOocMsg(m) || m.kind === "system") continue;
+      const m = arr[i]; if (!m || m.recalled || isOocMsg(m) || m.kind === "system" || m.storyReply) continue;   // 回限时动态那句不清条子（她 2026-12-20）
       // 群里「别人」＝ Lisa，或另一位角色。旁白/场景不算人开口，别拿它当作有人理了TA。
       const isOther = gid
         ? (m.role === "user" || (m.role === "assistant" && String(m.senderId || "") !== String(char.id)))
@@ -14291,7 +14310,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _pairList = _pairAsked && _pairPick ? freshPhotoPairsIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK) : null;   // 好几对时：第几对由他挑
       // 一张图里并排的一对（她 2026-10-25「我发一张图然后他一分为二换成情头」）：要情头、往回只找得到一张，就把这一张当成一对，他挑哪半是自己的
       // 心声卡盲盒（她 2026-12-16）：回复之前先抽这一轮用哪张，只把那张的栏交给他；收回来照同一张收、记下 tplId
-      const _tplRoll = !sideRoom && typeof stateTplRoll === "function" ? stateTplRoll(settingsFor(charId), (statesRef.current[charId] || {}).tplId) : null;
+      const _tplRoll = typeof stateTplRoll === "function" ? stateTplRoll(settingsFor(charId), ((sideRoom ? roomStatesRef.current[chatKey] : statesRef.current[charId]) || {}).tplId) : null;
       const _tplTurn = _tplRoll ? _tplRoll.tpl : (typeof stateTplFor === "function" ? stateTplFor(settingsFor(charId)) : null);
       const _pairSplit = _pairAsked && !_pairPick ? (freshUserPhoto(charId) || freshPhotoIn(chatsRef.current[charId] || [], ASK_PHOTO_LOOKBACK)) : null;
       // 她要他帮【她自己】换头像（她 2026-10-22「能不能让他帮我换·我的头像，不是情头的时候」）：
@@ -16722,7 +16741,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 线上是「有新的才覆盖」(与线下的每轮自清相反)。给它加两道时效:自己的时间戳,
       // 以及连续 N 轮没有新心声就判过期——否则守卫拒一次就永远挂着旧念头。
       if (sideRoom) {
-        setRoomThought(chatKey, parsed.thought, { mood: roomTurnState && roomTurnState.mood, state: roomTurnState, turnId });
+        setRoomThought(chatKey, parsed.thought, { mood: roomTurnState && roomTurnState.mood, state: roomTurnState, turnId,
+          extra: typeof pickStateExtra === "function" && _tplTurn && _tplTurn.fields.length ? pickStateExtra(_tplTurn, roomTurnState && roomTurnState.extra) : null, tplId: _tplRoll ? _tplRoll.id : null });
       } else {
         const _live = statesRef.current[charId] || {};
         if ((parsed.thought && String(parsed.thought).toLowerCase() !== "null") || !_body) {
@@ -16995,7 +17015,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const drawChatSelfie = async ({ chatKey, charId, sid, photoKind, photoScene, keySuffix, askAngle }) => {
     // 「给自己」不在角色名单里（她 2026-12-16「给角色发自拍不用那么久，给自己就会很久」）：原来这儿找不到人就直接回去，
     //   那张「拍照中」一直挂到超时——不是慢，是压根没画。给自己时拿一个只有名字的「对面」顶上，画的本来就是她
-    const realChar = characters.find(c => c.id === charId) || (charId === SELF_CHAT_ID ? { id: SELF_CHAT_ID, name: userName(profile), persona: "", isSelf: true } : null);
+    // ⚠️这里不能写 userName(profile)：下面这个函数里另有一句 const profile，那一句之前读它就是「Cannot access 'profile' before initialization」，
+    //   给自己一走到这儿就炸（群友 2026-12-19「给自己那里还是用不了生成自拍」）
+    const realChar = characters.find(c => c.id === charId) || (charId === SELF_CHAT_ID ? { id: SELF_CHAT_ID, name: userName(profileFor(charId)), persona: "", isSelf: true } : null);
     if (!realChar) return;
     const uName = userName(profileFor(charId));
     // TA 帮我拍：被拍的是她，照「别人拍的」那一档画（见 meSubject）
@@ -23495,9 +23517,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 「这几天」＝跟「AI 排剩下这几天」写的是同一段：今天到本周日。
   // 过去那几天不在里面——它们带着碎碎念和偏差，是回看的料，要删得一天一天点。
-  const schedWeekKeysFrom = char => {
-    const today = schedLocalDayKey(char), dowMon = (schedParseKey(today).getDay() + 6) % 7;
-    return Array.from({ length: 7 - dowMon }, (_, i) => schedShiftDayKey(today, i));
+  // 管哪一周（她 2026-12-19「日程点在那一天就补那一周的」）：dayKey＝日历上点开的那一天；不给就是这一周。
+  //   这一周从今天起到周日；后面的周整周七天；已经过去的周一天都不给
+  const schedWeekKeysFrom = (char, dayKey) => {
+    const today = schedLocalDayKey(char);
+    const mon = schedShiftDayKey(dayKey || today, -((schedParseKey(dayKey || today).getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => schedShiftDayKey(mon, i)).filter(k => k >= today);
   };
   // ── 两个人的日程要对得上（她 2026-08-31：「有关系的两个人日程生成的时候会参考
   // 对方的，比如说 10 点去咖啡厅两边都会写」）──
@@ -34861,6 +34886,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       : buildPhotoPrompt({ id: "__me", name: meP.name, appearance: meP.appearance || "", refPhoto: profile.refPhoto, photoStyle: char.photoStyle }, scene + (herSelf ? "（这张是她自己拍了发给" + (char.remark || char.name) + "的）" : "（这张是" + (char.remark || char.name) + "拍的她）"), null, { kind: herSelf ? "selfie" : "other", closet: meP.closet });
     return { prompt: prompt + (again ? "【这是重画的一张】同一件事，换个拍法：换个角度、换个距离、换个时刻的光。" : ""), refs: both ? [char.refPhoto, profile.refPhoto] : [profile.refPhoto] };
   };
+  // 模拟器这一局里「我」是谁：夺舍了某个角色就是他（名字、人设、外貌、头像都照他），挑了面具就是那张，不然主面具
+  const asC0 = g => g && g.asId ? (liveChars || []).find(c => c && c.id === g.asId) || null : null;
+  const simMe = g => { const c = asC0(g); return c ? { name: c.name, persona: c.persona || "", appearance: c.appearance || "", avatarImage: c.avatarImage || "", refPhoto: c.refPhoto || null } : (g && g.maskId ? meOf("mk:" + g.maskId) : profile); };
   const photoMe = (fallbackName, who) => { const P = meOf(who); return {
     name: (P && P.name) || fallbackName || "我",
     appearance: P && P.appearance,
@@ -40852,7 +40880,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onStoryReply: (st, tx, kind) => {
       const c = (characters || []).find(x => x && String(x.id) === String(st.by));
       if (!c) return;
-      pChat(c.id, p => [...p, { role: "user", content: tx, replyTo: kind === "ask" && st.sticker ? "【限时动态·回答提问】" + st.sticker.q : (kind === "react" ? "【对限时动态的回应】" : "【限时动态】") + (st.text || st.desc || "一张卡") + (st.imgKey ? "（这条动态的样子随本轮附图给你看）" : ""), ts: Date.now(), read: true, ...(st.imgKey ? { imageRef: st.imgKey, storyImg: true } : {}) }]);
+      pChat(c.id, p => [...p, { role: "user", storyReply: true, content: tx, replyTo: kind === "ask" && st.sticker ? "【限时动态·回答提问】" + st.sticker.q : (kind === "react" ? "【对限时动态的回应】" : "【限时动态】") + (st.text || st.desc || "一张卡") + (st.imgKey ? "（这条动态的样子随本轮附图给你看）" : ""), ts: Date.now(), read: true, ...(st.imgKey ? { imageRef: st.imgKey, storyImg: true } : {}) }]);
       if (window.Stories) window.Stories.addReply(st.id, "me", tx);
       toast("回复发到跟 " + (c.remark || c.name) + " 的聊天里了");
     },
@@ -42599,6 +42627,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onOpenState: null, onStartCall: null, onPat: null, onToggleSameRoom: null, autoReplySec: 0, ccLane: null,   // 聊天设置（美化、气泡这些）、半窗照旧给（她：「功能啥的也一样只不过没人回」）
     // 画：自拍照当前面具的外貌、参考照锁脸（走相机那条），别的只发文字；画好落成她发的一张照片
     // 先落一张「拍照中」，画好再换成照片（她 2026-12-16「拍自拍这个也可以改成落一张卡」）：原来画完才出现
+    // 照片面板里的「生成我的自拍」（群友 2026-12-19「给自己那里还是用不了生成自拍」）：原来走的是跟角色聊天那条（要对面那个人的画风、认的面具），
+    //   这里没有对面那个人，一点就失败。改成跟「画」同一条：照当前面具的外貌、参考照锁脸
     onSelfDraw: async (kind, what) => {
       if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
       const sid = "sd_" + Date.now(), t0 = Date.now();
@@ -42621,19 +42651,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     lores: (loreRef.current || []).filter(e => e && e.id && e.enabled !== false && String(e.payload || "").trim() && e.category !== "生图").map(e => ({ id: e.id, title: String(e.title || e.keyword || e.payload || "").trim().slice(0, 16) })),
     masks: (masks || []).filter(m => m && m.id).map(m => ({ id: m.id, name: userName(m) || "我", avatar: m.avatarImage ? (typeof resolveImg === "function" ? resolveImg(m.avatarImage) : m.avatarImage) : "" })),
     gen: (kind, g, instruction, schemaHint) => {
-      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean);
-      const lead = ppl[0]; if (!lead) return Promise.reject(new Error("这一局里的人找不到了"));
+      // 夺舍（群友 2026-12-19 留言板「用某个 char 的身份进入剧情」）：g.asId＝这一局她是谁；她本人要不要出场看 g.meIn
+      const asC = g.asId ? liveChars.find(c => c.id === g.asId) : null;
+      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean).filter(c => !asC || c.id !== asC.id);
+      const lead = ppl[0] || asC; if (!lead) return Promise.reject(new Error("这一局里的人找不到了"));
+      const meReal = asC && g.meIn ? (g.maskId ? meOf("mk:" + g.maskId) : profile) : null;
       const castLines = ppl.map(c => {
         const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(c.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(c.id) >= 0));
         const pick = lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 20));
         const lt = String(memories[c.id] || "").trim();
         // 带最近聊天（她 2026-12-13「搞开关吧」，开局时选）：只拿来认这两天你们之间的气氛和口吻
-        const tail = g.withChat ? (chatsRef.current[c.id] || []).filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m)).slice(-16).map(m => (m.role === "user" ? userName((g.maskId ? meOf("mk:" + g.maskId) : profile)) : c.name) + "：" + String(m.content).slice(0, 200)).join("\n") : "";
+        const tail = g.withChat ? (chatsRef.current[c.id] || []).filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m)).slice(-16).map(m => (m.role === "user" ? userName(simMe(g)) : c.name) + "：" + String(m.content).slice(0, 200)).join("\n") : "";
         return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
-          + (tail ? "\n最近和" + userName((g.maskId ? meOf("mk:" + g.maskId) : profile)) + "的聊天（这一局之外的现实里；只用来认你们这两天的关系、气氛和说话的口吻，里面的事是另一个世界的，不搬进这一局）：\n" + tail : "");
-      }).join("\n\n");
-      const ins = instruction({ userName: userName((g.maskId ? meOf("mk:" + g.maskId) : profile)), castNames: ppl.map(c => c.name) });
-      return runProbe(offlineApiFor(lead.id) || apiFor(lead.id), { ...ctxFor(lead, { loreScope: "creative", loreText: String(g.world || "").slice(0, 3000) }), recentChat: "", ...(g.maskId ? { profile: meOf("mk:" + g.maskId) } : {}) },
+          + (tail ? "\n最近和" + userName(simMe(g)) + "的聊天（这一局之外的现实里；只用来认你们这两天的关系、气氛和说话的口吻，里面的事是另一个世界的，不搬进这一局）：\n" + tail : "");
+      }).join("\n\n") + (meReal ? "\n\n【" + userName(meReal) + "】（也在这个世界里，跟别人一样由你来演）\n" + String(meReal.persona || "（没写人设）") : "");
+      const ins = instruction({ userName: userName(simMe(g)), castNames: ppl.map(c => c.name).concat(meReal ? [userName(meReal)] : []) });
+      return runProbe(offlineApiFor(lead.id) || apiFor(lead.id), { ...ctxFor(lead, { loreScope: "creative", loreText: String(g.world || "").slice(0, 3000) }), recentChat: "", profile: simMe(g) },
         { narrate: true, prose: true, story: true, noBi: true, tag: "sim", logLabel: "模拟器·" + (kind === "open" ? "开局" : kind === "end" ? "收尾" : "一段"), schemaHint,
           instruction: "【这一局里的人】（照他们本人的人设，落进这个世界）\n" + castLines + "\n\n" + simLore(g) + ins });
     },
@@ -42642,7 +42675,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const lead = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)[0];
       const api = lead ? (offlineApiFor(lead.id) || apiFor(lead.id)) : null;
       if (!api) return Promise.reject(new Error("这一局里的人找不到了"));
-      return callAI(api, "你是一个手机游戏的前端设计师，照要求交出一整份能直接运行的 HTML。", [{ role: "user", content: instruction({ userName: userName((g.maskId ? meOf("mk:" + g.maskId) : profile)) }) }], { ...LONG_WRITE, logLabel: "模拟器·界面", tag: "sim" });
+      return callAI(api, "你是一个手机游戏的前端设计师，照要求交出一整份能直接运行的 HTML。", [{ role: "user", content: instruction({ userName: userName(simMe(g)) }) }], { ...LONG_WRITE, logLabel: "模拟器·界面", tag: "sim" });
     },
     // 「画这一幕」：只画场景、不画人（立绘叠在上面），走主用的生图站
     // 「画这一幕／画这里／画立绘」（她 2026-12-13「加一个画他们立绘和场景的按钮然后事件时候用那个 然后也可以存图」）：
@@ -42655,7 +42688,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const GREEN = "背景是一整片均匀的纯绿色（#00FF00），像摄影棚的绿幕：没有地面、墙、影子、道具和其他人，也没有渐变；人完整地站在画面正中间，从头顶画到大腿，头顶、两边的肩膀、手臂和手都在画面里面、不碰到画面边缘，四周都留出一圈绿色（抠出来要能整个人放进别的场景里）。人身上不要穿绿色，不要文字。";
       let prompt, refs = null;
       if (o.me) {
-        const lead0 = (g.charIds || [])[0], me = photoMe(userName((g.maskId ? meOf("mk:" + g.maskId) : profile)), g.maskId ? "mk:" + g.maskId : lead0);
+        const lead0 = (g.charIds || [])[0], me = asC0(g) ? { appearance: asC0(g).appearance, refPhoto: asC0(g).refPhoto } : photoMe(userName(simMe(g)), g.maskId ? "mk:" + g.maskId : lead0);
         prompt = "一张视觉小说里的女主角立绘，竖版，画到大腿的站姿，人物正对或微侧着看向前方，表情自然，手自然地放着。" + artLine + "她在这个世界里是" + String((g.me && g.me.role) || "主角") + "。"
           + (String(me.appearance || "").trim() ? "外貌：" + String(me.appearance).trim().slice(0, 600) + "。" : "")
           + "穿着贴合这个世界和她身份的衣服。这个世界：" + String(g.world || "").slice(0, 300) + "。" + GREEN;
@@ -42682,7 +42715,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     },
     // 一局玩完，她点了「记进记忆」才写：每人一条，写明是一起玩的一局模拟器，不是真发生过的事
     remember: g => {
-      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean), e = g.end || {}, u = userName((g.maskId ? meOf("mk:" + g.maskId) : profile));
+      const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean).filter(c => !asC0(g) || c.id !== g.asId), e = g.end || {}, u = asC0(g) ? userName(g.maskId ? meOf("mk:" + g.maskId) : profile) + "（这一局她扮成了" + asC0(g).name + "）" : userName(simMe(g));
       ppl.forEach(c => { const mine = (e.endings || []).find(x => x && String(x.name || "") === c.name);
         addMemEntry({ text: "和" + u + "一起玩过一局模拟器《" + String(g.title || "") + "》（一个虚构的世界：" + String(g.world || "").slice(0, 80) + "）。" + u + "在里面是" + String((g.me && g.me.role) || "主角") + "，我在里面是" + String(((g.people || []).find(p => p.name === c.name) || {}).role || "其中一个人") + "。"
           + (e.route && e.route.name ? "最后走到了「" + e.route.name + "」。" : "") + (mine && mine.end ? "我在那个世界的结局：" + String(mine.end).slice(0, 160) + "。" : "") + (e.me ? u + "的结局：" + String(e.me).slice(0, 120) + "。" : ""),
@@ -43089,6 +43122,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     loreEntries: loreEntries,
     onAddLore: list => saveLore((list || []).concat(loreRef.current || [])),
     onAddChar: o => { importCharCard(o); },   // 跟档案馆导入角色卡同一条：自带世界书绑这个人、开场白、记忆一起落
+    // 从 app 里挑人设上传时的开场白：聊天最前面、她还没开口之前 TA 说的那几句（她 2026-12-19「导入人设的时候把开场白也导入进去」）
+    greetingOf: id => { const out = []; for (const m of (chatsRef.current[id] || [])) { if (!m || m.role !== "assistant") break; if (typeof m.content === "string" && m.content.trim()) out.push(m.content.trim()); if (out.length >= 8) break; } return out.join("\n"); },
     onOpenThemeStudio: () => { setConfigPage("themeStudio"); setScreen("config"); },
     // CSS／整套聊天美化只放进一处：读写都走聊天设置／群设置／线下设置自己那一份（秋秋改 CSS 用的也是这三个入口）
     groups: groups,
@@ -43518,10 +43553,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onCopyMaskSched: copyMaskSched, onParseTimetable: parseTimetable, onSaveClasses: saveClassRows,
     onDelTimed: delCalTimedEvent,
     // 手动重排：只重排【今天到本周日】。手动这一下也记账，免得随后自动那档又跑一遍。
-    onGenWeek: async (c, wish) => {
-      const today = schedLocalDayKey(c), dowMon = (schedParseKey(today).getDay() + 6) % 7;
-      const ok = await genScheduleWeek(c, { force: true, from: today, count: 7 - dowMon, wish: wish || "" });
-      window.AutoGate.mark("schedule|" + c.id, schedMondayOf(today), ok);
+    onGenWeek: async (c, wish, dayKey) => {
+      const keys = schedWeekKeysFrom(c, dayKey);
+      if (!keys.length) { toast("那一周已经过去了"); return; }
+      const ok = await genScheduleWeek(c, { force: true, from: keys[0], count: keys.length, wish: wish || "" });
+      window.AutoGate.mark("schedule|" + c.id, schedMondayOf(keys[0]), ok);
     },
     // 删：单天一处、整周一处，都落到同一个 delSchedDays 上
     schedWeekKeys: schedWeekKeysFrom,
@@ -43537,9 +43573,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const n = delSchedDays(c.id, dayKey);
       if (n) toast((c.remark || c.name) + " 这天 AI 排的日程删了");
     },
-    onDelSchedWeek: c => {
-      const n = delSchedDays(c.id, schedWeekKeysFrom(c));
-      toast(n ? (c.remark || c.name) + " 今天到周日 AI 排的日程删了（" + n + " 天）" : "这几天本来就没有 AI 排的日程");
+    onDelSchedWeek: (c, dayKey) => {
+      const n = delSchedDays(c.id, schedWeekKeysFrom(c, dayKey));
+      toast(n ? (c.remark || c.name) + " 那一周 AI 排的日程删了（" + n + " 天）" : "这几天本来就没有 AI 排的日程");
     }
   });else if (screen === "config") body = /*#__PURE__*/React.createElement(Config, {
     // 预览台回来时直接落在主题工作台那一栏，不用她再翻一次（v65.00）
@@ -43998,7 +44034,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       onDelThought: what => delThought(!!roomCard, roomCard ? stateCardRoomKey : scc.id, what),
       wearSets: roomCard ? null : closetSetsOf((carryRef.current || {})[scc.id]),
       // 群里点开的：这个群写了心声卡就用群那张，栏还是这个人自己那套里加的（她 2026-12-10「群聊也要可以 html」）
-      tpl: roomCard || typeof stateTplFor !== "function" ? null : (() => { const own = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(scc.id), (statesRef.current[scc.id] || {}).tplId) : stateTplFor(settingsFor(scc.id)); const gt = stateCardGroup && activeGroup && typeof cleanStateTpl === "function" ? cleanStateTpl((gsFor(activeGroup.id) || {}).stateTpl) : null;
+      // 小房间也用自己写的心声卡（她 2026-12-19「小房间是不是吃不到 html」→ 改）：抽中哪张照房间自己那份记的 tplId
+      tpl: typeof stateTplFor !== "function" ? null : roomCard ? (typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(scc.id), (roomStates[stateCardRoomKey] || {}).tplId) : stateTplFor(settingsFor(scc.id))) : (() => { const own = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(scc.id), (statesRef.current[scc.id] || {}).tplId) : stateTplFor(settingsFor(scc.id)); const gt = stateCardGroup && activeGroup && typeof cleanStateTpl === "function" ? cleanStateTpl((gsFor(activeGroup.id) || {}).stateTpl) : null;
         return gt && String(gt.html || "").trim() ? { html: gt.html, fields: (gt.fields && gt.fields.length) ? gt.fields : ((own && own.fields) || []) } : own; })(),   // 群那张自己带了栏就照群的
       onSetWearing: roomCard ? null : v => { const live = statesRef.current[scc.id] || {}, now = Date.now(); setStateFor(scc.id, { ...live, wearing: v, wearingUpdatedAt: now, wearingRefreshPending: false, ts: now }); toast(characterText(scc, "改好了，下一轮他照这身来")); },
       roomName: roomMeta && roomMeta.name,

@@ -5688,6 +5688,11 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
   // ⚠️外壳 overflow-hidden 是第二道：日历这一页里有写死高度的格子和绝对定位的 FAB，
   //   哪天再有东西撑高，也只许它在自己那一格里出界，不许把整页顶出视口
   //   ——一旦顶出去，那一下滚动是【滚不回来的】（html/body overflow:hidden）。
+  // AI 排／删管的是点开那天所在的那一周（她 2026-12-19）：这一周从今天到周日，后面的周整周，过去的周不给
+  const wkKeys = isCharView && curChar && typeof schedWeekKeys === "function" ? (schedWeekKeys(curChar, daySel) || []) : [];
+  const wkThis = !wkKeys.length || wkKeys.indexOf(todayKey) >= 0;
+  const wkRange = wkKeys.length ? String(wkKeys[0]).slice(5).replace("-", "/").replace(/^0/, "") + "–" + String(wkKeys[wkKeys.length - 1]).slice(5).replace("-", "/").replace(/^0/, "") : "";
+  const wkLabel = wkThis ? "AI 排剩下这几天" : "AI 排 " + wkRange + " 这一周";
   return h("div", { "data-wk": "calpage", className: "h-full flex flex-col overflow-hidden", style: Object.assign({ position: "relative" },
       typeof pageSkin === "function" ? pageSkin("paper", t, { base: t.bg2, strength: 1.2 }) : { background: t.bg2 }) },
     // 顶栏收成一行：返回 + 年份在左，经期/今天在右。原来那个「日历 / CALENDAR」大标题
@@ -5712,9 +5717,10 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
         view === "mine" && onParseTimetable && onSaveClasses && h("button", { "data-wk": "calfabitem", "data-part": "classes", onClick: () => { setFab(false); setClassOpen(true); }, className: "w-full text-left active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, padding: "13px 16px" } }, "📚　导入课表"),
         isCharView && h("button", { "data-wk": "calfabitem", "data-part": "genweek", onClick: () => { setFab(false); if (!onGenWeek) return;
           // 排之前问一句方向（群友 2026-10-25：「许愿一个可以给 AI 排日程提供方向」）；不填就照旧让他自己排
-          const asked = requestAppPrompt("AI 排剩下这几天", characterText(curChar, "这几天想让 " + ((curChar && (curChar.remark || curChar.name)) || "他") + " 怎么过？可以不填，不填就他自己排。只给方向，具体怎么排还是他自己定。"), "",
-            v => onGenWeek(curChar, String(v || "").trim()), "排", { multiline: true, maxLength: 200, placeholder: "比如：这周在赶稿，少出门；周三晚上约了我吃饭" });
-          if (!asked) onGenWeek(curChar); }, disabled: genWeekBusy, className: "w-full text-left active:opacity-60 disabled:opacity-40", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, padding: "13px 16px", borderTop: "1px solid " + t.line } }, genWeekBusy ? "　　正在排…" : "✨　AI 排剩下这几天"),
+          // 排的是日历上点开那天所在的那一周（她 2026-12-19）：这一周从今天起，后面的周整周
+          const asked = requestAppPrompt(wkLabel, characterText(curChar, "这几天想让 " + ((curChar && (curChar.remark || curChar.name)) || "他") + " 怎么过？可以不填，不填就他自己排。只给方向，具体怎么排还是他自己定。"), "",
+            v => onGenWeek(curChar, String(v || "").trim(), daySel), "排", { multiline: true, maxLength: 200, placeholder: "比如：这周在赶稿，少出门；周三晚上约了我吃饭" });
+          if (!asked) onGenWeek(curChar, "", daySel); }, disabled: genWeekBusy || !wkKeys.length, className: "w-full text-left active:opacity-60 disabled:opacity-40", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, padding: "13px 16px", borderTop: "1px solid " + t.line } }, genWeekBusy ? "　　正在排…" : "✨　" + (wkKeys.length ? wkLabel : "那一周已经过去了")),
         // 排日程时一直记着（群友 2026-11-04）：许愿是这一次的，这一格是常驻的，自动排也带上
         isCharView && schedKeepOf && onSchedKeep && h("button", { "data-wk": "calfabitem", "data-part": "keep", onClick: () => { setFab(false);
           requestAppPrompt("排日程时一直记着", characterText(curChar, "以后每次给 " + ((curChar && (curChar.remark || curChar.name)) || "他") + " 排日程（自动排、手动排都算）都带着这句方向。只给方向，哪天放得进、怎么放还是他自己排。清空就不带了。"),
@@ -5724,14 +5730,14 @@ function Calendar({ schedKeepOf, onSchedKeep, characters, calendar, calEvents, s
         // 删掉这几天 AI 排的（她 2026-09-18）。算一下真有几天，按钮上写清删几天——
         // 「删除」两个字底下藏着多少东西，得让她在按之前就看见。
         isCharView && (() => {
-          const keys = typeof schedWeekKeys === "function" ? (schedWeekKeys(curChar) || []) : [];
+          const keys = wkKeys;
           const have = keys.filter(k => ((schedules || {})[curChar.id] || {})[k]).length;
           return h("button", { "data-wk": "calfabitem", "data-part": "delweek",
             onClick: () => {
               setFab(false);
               requestAppConfirm("删掉 " + (curChar.remark || curChar.name) + " 这 " + have + " 天 AI 排的日程？",
-                "删的是今天到周日、AI 排的那几天，手填的日程和过去那几天不动。删完不会自动再排，想重排点「AI 排剩下这几天」。",
-                () => onDelSchedWeek && onDelSchedWeek(curChar), "删掉");
+                "删的是" + (wkThis ? "今天到周日" : wkRange + " 这一周") + "、AI 排的那几天，手填的日程和过去那几天不动。删完不会自动再排，想重排点「" + wkLabel + "」。",
+                () => onDelSchedWeek && onDelSchedWeek(curChar, daySel), "删掉");
             },
             disabled: !have,
             className: "w-full text-left active:opacity-60 disabled:opacity-40",
@@ -13898,7 +13904,7 @@ function ChatThread({
     color: t.ink
   }))), specialKind === "photo" ? h("div", null,
     h("div", { "data-wk": "block", className: "flex gap-2 mb-3", style: { background: t.bg, borderRadius: 11, padding: 4 } },
-      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : []), ["ask", "叫 TA 拍"]].map(([id, label]) => h("button", {
+      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : []), ...(selfMode ? [] : [["ask", "叫 TA 拍"]])].map(([id, label]) => h("button", {
         key: id, "data-on": photoSendMode === id ? "1" : "0", onClick: () => setPhotoSendMode(id), className: "flex-1 active:opacity-75",
         style: { padding: "8px 5px", borderRadius: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: photoSendMode === id ? 700 : 400, color: photoSendMode === id ? t.bg2 : t.fog, background: photoSendMode === id ? t.ink : "transparent" }
       }, pickMark(photoSendMode === id, label)))),
@@ -20194,10 +20200,20 @@ function DirectorNotesPanel({ t, notes, onDeleteNote, onEditNote }) {
   // 点那句话就地改（她 2026-10-03）：改完存下，短期的重新算满轮数；清空再存＝删掉
   const [editing, setEditing] = useState(null);
   const [draft, setDraft] = useState("");
+  // 收起（群友 2026-12-20「导演便签能否加个隐藏键……一直显示上面很占屏幕」）：只是不显示，便签照常生效；收没收记在 x_ 里
+  const [fold, setFold0] = useState(() => { try { return !!loadJSON("x_dirNotesFold", false); } catch (e) { return false; } });
+  const setFold = v => { setFold0(v); try { saveJSON("x_dirNotesFold", !!v); } catch (e) {} };
   const list = notes || [];
   if (!list.length) return null;
+  const longN = list.filter(n => n && typeof n === "object" && n.long).length;
+  const foldBtn = h("button", { "data-wk": "dirnotefold", "data-on": fold ? "1" : "0", onClick: () => { setFold(!fold); setEditing(null); }, className: "active:opacity-50", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.tint, flexShrink: 0, minHeight: 24 } }, fold ? "展开" : "收起");
+  if (fold) return h("div", { "data-wk": "block", className: "shrink-0 mx-3 mt-2 flex items-center", style: { padding: "6px 12px", gap: 8, background: "rgba(255,255,255,.86)", border: "1px solid " + t.line, borderRadius: 10, backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" } },
+    h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "导演便签 · " + list.length + " 条" + (longN ? "（长期 " + longN + " 条）" : "") + " · 照常生效"),
+    foldBtn);
   return h("div", { "data-wk": "block", className: "shrink-0 mx-3 mt-2 p-3", style: { background: "rgba(255,255,255,.86)", border: "1px solid " + t.line, borderRadius: 10, backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", maxHeight: editing != null ? 260 : 150, overflowY: "auto" } },
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1, color: t.fog, marginBottom: 7 } }, "导演便签 · 固定显示" + (onEditNote ? " · 点一句可以改" : "")),
+    h("div", { className: "flex items-center", style: { gap: 8, marginBottom: 7 } },
+      h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1, color: t.fog } }, "导演便签 · 固定显示" + (onEditNote ? " · 点一句可以改" : "")),
+      foldBtn),
     list.map((n, i) => {
       const item = typeof n === "string" ? { text: n, remaining: 1 } : n;
       const key = (item && item.id) || i;

@@ -779,7 +779,7 @@
           const d = JSON.parse(it.payload);
           if (it.kind === "lore") preview = (d.entries || []).map(e => "【" + (e.title || "未命名") + "】" + String(e.payload || "").slice(0, 140)).join("\n\n");
           else if (it.kind === "style") preview = d.prompt;
-          else if (it.kind === "persona") preview = (d.tagline ? d.tagline + "\n\n" : "") + (d.persona || d.description || "") + ((d.lore || []).length ? "\n\n自带世界书 " + d.lore.length + " 条：" + d.lore.map(e => e.title || "未命名").join("、") : "");
+          else if (it.kind === "persona") preview = (d.tagline ? d.tagline + "\n\n" : "") + (d.persona || d.description || "") + ((d.lore || []).length ? "\n\n自带世界书 " + d.lore.length + " 条：" + d.lore.map(e => e.title || "未命名").join("、") : "") + (d.greeting ? "\n\n开场白：\n" + d.greeting : "");
           else if (it.kind === "preset" && (d.presets || []).length === 1 && !(d.presets[0].mods || []).length && d.presets[0].free) preview = d.presets[0].free;   // 只有一段文风正文的，直接看正文
           else if (it.kind === "preset") preview = (d.presets || []).map(p => p.name + "：" + (p.mods || []).length + " 个模块" + (p.free ? "，另有一段手写" : "")).join("\n") + ((d.modules || []).length ? "\n\n自带模块：" + d.modules.map(m => m.name).join("、") : "");
           else if (isChatLook) preview = "一整套聊天美化，里面有：" + Object.keys(d.look || {}).map(k => ({ skin: "皮肤", bubble: "气泡", font: "字体", chatBg: "背景", layout: "排版", customCSS: "CSS", stateTpl: "心声卡" })[k] || k).join("、") + "。\n导进来时选放给哪个人的聊天窗或哪个群。";
@@ -1380,6 +1380,7 @@
     const [want, setWant] = useState(edit && edit.kind === "appidea" ? appIdeaOf(edit.payload).want : pre ? String(pre.want || "") : "");   // 查手机点子的第三格   // 主题 / 美化 / CSS：贴一份；帖子：正文
     const [title, setTitle] = useState(edit ? edit.title || "" : pre ? String(pre.title || "").slice(0, 40) : ""), [intro, setIntro] = useState(edit ? edit.intro || "" : "");
     const oldShots = edit ? Array.from({ length: edit.pics || 0 }, (_, k) => ({ keep: k, thumb: NEST + "/img/" + edit.id + "/" + k + (edit.edited ? "?v=" + edit.edited : "") })) : [];
+    const [greet, setGreet] = useState("");      // 从 app 里挑人设时一起传的开场白（预填聊天最前面 TA 先说的几句，能改能清空）
     const [shots, setShots] = useState(oldShots);  // [{ full, thumb }]：新压好的 dataURL；改的时候原来那几张是 { keep, thumb: 地址 }
     const shotRef = useRef(null);
     const [busy, setBusy] = useState(false);
@@ -1413,7 +1414,7 @@
           return { id: c.id, name: c.name, sub: (c.tagline || "") + (n ? (c.tagline ? " · " : "") + "连 " + n + " 条世界书一起传" : "") };
         }) : null;
     const multi = kind === "lore";
-    const toggle = id => { setFile(null); setText(""); setPick(p => multi ? Object.assign({}, p, { [id]: !p[id] }) : { [id]: true }); };
+    const toggle = id => { setFile(null); setText(""); if (kind === "persona") setGreet(props.greetingOf ? String(props.greetingOf(id) || "") : ""); setPick(p => multi ? Object.assign({}, p, { [id]: !p[id] }) : { [id]: true }); };
     const chosen = Object.keys(pick).filter(k => pick[k]);
     useEffect(() => {   // 选了一样就顺手把名字填上（她还能改）
       if (!rows || title || multi || kind === "theme" || kind === "css") return;
@@ -1503,7 +1504,7 @@
       if (kind === "preset") return packPreset(presets.find(p => p.id === chosen[0]));
       const who = chars.find(c => c.id === chosen[0]);
       // 长期记忆、记忆种子是 TA 的私事，照旧不带；带走的只有世界书设定本身
-      return packPersonaCard({ name: who.name, tagline: who.tagline, persona: who.persona, lore: personaLore(who) });
+      return packPersonaCard({ name: who.name, tagline: who.tagline, persona: who.persona, lore: personaLore(who), greeting: greet.trim() });
     };
     const send = async () => {
       let payload;
@@ -1578,6 +1579,9 @@
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, r.name),
                 r.sub ? h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, (typeof transShow === "function" ? transShow(r.sub) : r.sub)) : null)))
               : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog, padding: "14px 0" } }, "手上还没有能传的" + k.zh))) : null,
+        kind === "persona" && !file && chosen.length ? h("div", { "data-wk": "nestpersonagreet", style: { marginTop: 14 } }, label(t, "开场白（可不填；别人导进去，这几句就是 TA 先说的话，一行一句）"),
+          h("textarea", { "data-wk": "textarea", value: greet, maxLength: 4000, rows: 4, placeholder: "不填就不带开场白",
+            onChange: e => setGreet(e.target.value), className: "w-full outline-none", style: Object.assign({}, inputStyle, { resize: "vertical" }) })) : null,
         isPost ? h("div", { "data-wk": "nestpostwrite" }, label(t, "想说什么（最多 4000 字）"),
           h("textarea", { "data-wk": "textarea", value: text, maxLength: 4000, rows: 8, placeholder: "哪里不好用、想要什么、遇到了什么，都可以写；配一张截图更好懂",
             onChange: e => setText(e.target.value), className: "w-full outline-none", style: Object.assign({}, inputStyle, { resize: "vertical" }) })) : null,

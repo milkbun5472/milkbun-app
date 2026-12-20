@@ -247,6 +247,8 @@
   // 封面的颜色：一组压低了的色，按篇轮着来
   const COVERS = [["#b77a74", "#f6e9e3"], ["#7d9579", "#eef2ea"], ["#b8955a", "#f7eedd"], ["#7a8bae", "#ebeff7"], ["#a284a7", "#f3ecf4"], ["#6f9895", "#e8f1f0"], ["#8b7769", "#f2ece6"]];
 
+  // 书架翻到哪儿、哪几个月展开着（群友 2026-12-19「每次退出来可以停留在当前列表的位置」）：放在模块里，读完一篇回来、整个退出再进都还在；重开 App 才回顶上
+  let shelfY = 0, shelfOpenM = {};
   function Biece(props) {
     const t = useTheme();
     const chars = (props.characters || []).filter(c => c && !c.npc);
@@ -257,7 +259,10 @@
     const [contId, setContId] = useState("");   // 正在接着哪一段写（续写／接力）
     const [who, setWho] = useState("");
     const [q, setQ] = useState("");
-    const [openM, setOpenM] = useState({});
+    const [openM, setOpenM0] = useState(() => shelfOpenM);
+    const setOpenM = f => setOpenM0(v => { const n = typeof f === "function" ? f(v) : f; shelfOpenM = n; return n; });
+    const shelfRef = useRef(null);
+    React.useLayoutEffect(() => { if (view === "shelf" && shelfRef.current) shelfRef.current.scrollTop = shelfY; }, [view]);
     const [sel, setSel] = useState(null);   // 多选删：null＝没在选
     const [selSure, setSelSure] = useState(false);
     const list = load();
@@ -298,7 +303,7 @@
           st.memId ? h("span", { title: "记在 TA 的记忆里", style: { width: 6, height: 6, borderRadius: 999, background: "#fff", opacity: .85 } }) : null)); };
     return h("div", { "data-wk": "biecepage", "data-part": "shelf", className: "h-full flex flex-col", style: { background: "transparent" } },
       h(Head, { zh: "别册", onBack: back }),
-      h("div", { className: "flex-1 overflow-y-auto px-5 pb-12" },
+      h("div", { ref: shelfRef, onScroll: e => { shelfY = e.currentTarget.scrollTop; }, className: "flex-1 overflow-y-auto px-5 pb-12" },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(13), color: t.sub, marginTop: 6, letterSpacing: ".08em" } }, "正文之外的另一种你们"),
         // 写一篇 + 搜
         h("div", { className: "flex items-center", style: { gap: 10, marginTop: 14 } },
