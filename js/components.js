@@ -233,8 +233,10 @@ function chatLayoutCSS(L) {
 }
 // ── 聊天窗「排版」和「自己写 CSS」那两块：单聊设置和群聊设置共用（她 2026-09-30：「群聊也加这一堆美化」）──
 //   one-public-mechanism：原来长在单聊设置里，群聊要第二份时整块搬出来，两边都调这一份。
-function ChatLayoutFields({ layout, setLayout, taName, meNote, onPeek, group }) {
+function ChatLayoutFields({ layout, setLayout, taName, meNote, onPeek, group, members }) {
   const t = useTheme();
+  // 群里给每个人单独设框（她 2026-12-20）：人多时很长，默认收着；已经单独设过的人一进来就摊开
+  const [eachOpen, setEachOpen] = useState(() => !!(group && members && members.some(m => { const d = (layout.deco || {})["m:" + m.id]; return d && (d.frame || d.pend); })));
   const setLay = (k, v) => setLayout(p => Object.assign({}, p, { [k]: v }));
   const pick = (k, label, opts) => h("div", { style: { marginTop: 12 } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginBottom: 6 } }, label),
@@ -281,6 +283,11 @@ function ChatLayoutFields({ layout, setLayout, taName, meNote, onPeek, group }) 
       h(Toggle, { on: !!layout.decoFollow, onChange: () => setLayout(p => Object.assign({}, p, { decoFollow: !p.decoFollow })), wk: "gdecofollow" }),
       h("span", null, "各人用自己私聊里的头像框", h("span", { style: { display: "block", fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5 } }, "开着时每个角色戴他私聊排版里设的框和挂件；私聊里没设的戴下面这一格"))) : null,
     h(AvatarDecoRow, { who: taName, k: "ta", layout: layout, setLayout: setLayout }),
+    group && members && members.length ? h("div", { "data-wk": "gdecoeach", style: { margin: "2px 0 8px" } },
+      h("button", { "data-wk": "gdecoeachbtn", "data-on": eachOpen ? "1" : "0", onClick: () => setEachOpen(v => !v), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint, minHeight: 32 } },
+        eachOpen ? "收起每个人的" : "给每个人单独设（只在这个群）"),
+      eachOpen ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, margin: "2px 0 6px" } }, "单独设了的人戴这里的；没设的照上面（开着「跟私聊」就戴私聊里的，再没有就戴「群成员」那一格）") : null,
+      eachOpen ? members.map(m => h(AvatarDecoRow, { key: m.id, who: m.name, k: "m:" + m.id, layout: layout, setLayout: setLayout })) : null) : null,
     h(AvatarDecoRow, { who: "我", k: "me", layout: layout, setLayout: setLayout, note: meNote || "（聊天设置里要打开「显示我的头像」才看得见）" }),
     onPeek ? h("button", { onClick: onPeek, className: "w-full active:opacity-70", style: { minHeight: 40, marginTop: 12, borderRadius: 12, border: "1px dashed " + t.line, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, "去聊天里看看") : null,
     h("button", { onClick: () => setLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT)), className: "active:opacity-70", style: { minHeight: 34, marginTop: 8, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent } }, "全部回到原样"));
@@ -24467,7 +24474,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
       "重 Roll 不扔上一轮，最后一条底下左右翻着挑，最多留 5 版；每个人的心情、心声、动作、穿着、好感跟着那一版走。有转账、红包、照片这类真落了东西的那一版不留。") : null,
     dispRow("外语气泡显示「译」键（所有聊天通用）", transOn, v => { const nv = typeof v === "function" ? v(transKeyOn()) : !!v; setTransOn(nv); setTransKeyOn(nv); }),
     h("div", { style: { marginTop: 18, paddingTop: 10, borderTop: "1px dashed " + t.line, fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "排版 · 气泡怎么摆"),
-    h(ChatLayoutFields, { layout: gLayout, setLayout: setGLayout, taName: "群成员", group: true, meNote: "（上面要打开「显示我的头像」才看得见）", onPeek: gPeekGo }),
+    h(ChatLayoutFields, { layout: gLayout, setLayout: setGLayout, taName: "群成员", group: true, members: members.map(c => ({ id: c.id, name: c.remark || c.name })), meNote: "（上面要打开「显示我的头像」才看得见）", onPeek: gPeekGo }),
     h(ChatLookPack, { group: true, fileBase: (group && group.name) || "群聊",
       getLook: () => ({ chatBg, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }) }),
       onApply: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || "");

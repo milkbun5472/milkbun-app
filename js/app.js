@@ -3165,8 +3165,12 @@ function App() {
     const bgCSS = _gb ? scope + ' [data-wk="chat"]{background-image:url("' + _gb + '") !important;background-size:cover !important;background-position:center !important;background-repeat:no-repeat !important;background-color:transparent !important;}'
       + scope + ' [data-wk="body"]{background:transparent !important;background-image:none !important;}' : "";
     // 各人戴自己私聊里的头像框（她 2026-12-20）：按发言人挂 data-sid，比群那一格多一个属性，自然压过去；私聊没设的照群那一格
-    const memberDeco = g.layout && g.layout.decoFollow && typeof avatarDecoCSS === "function" ? (activeGroup.memberIds || []).map(id => {
-      const d = (((settingsFor(id) || {}).layout || {}).deco || {}).ta; return d && (d.frame || d.pend) ? avatarDecoCSS(d, '[data-me="0"][data-sid="' + String(id).replace(/["\\]/g, "") + '"]') : "";
+    //   群里给这个人单独设的（deco["m:id"]）排第一，再是「跟私聊」时他私聊里的
+    const _has = d => d && (d.frame || d.pend);
+    const memberDeco = g.layout && typeof avatarDecoCSS === "function" ? (activeGroup.memberIds || []).map(id => {
+      const own = ((g.layout.deco || {})["m:" + id]);
+      const d = _has(own) ? own : g.layout.decoFollow ? (((settingsFor(id) || {}).layout || {}).deco || {}).ta : null;
+      return _has(d) ? avatarDecoCSS(d, '[data-me="0"][data-sid="' + String(id).replace(/["\\]/g, "") + '"]') : "";
     }).filter(Boolean).join("\n") : "";
     applyGroupLook([bgCSS, one(typeof chatLayoutCSS === "function" ? chatLayoutCSS(g.layout) : ""), memberDeco ? one(memberDeco) : "", cssBySeg(g.customCSS || "", one)].filter(Boolean).join("\n"));
   };
