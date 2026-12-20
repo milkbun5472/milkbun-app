@@ -20200,10 +20200,20 @@ function DirectorNotesPanel({ t, notes, onDeleteNote, onEditNote }) {
   // 点那句话就地改（她 2026-10-03）：改完存下，短期的重新算满轮数；清空再存＝删掉
   const [editing, setEditing] = useState(null);
   const [draft, setDraft] = useState("");
+  // 收起（群友 2026-12-20「导演便签能否加个隐藏键……一直显示上面很占屏幕」）：只是不显示，便签照常生效；收没收记在 x_ 里
+  const [fold, setFold0] = useState(() => { try { return !!loadJSON("x_dirNotesFold", false); } catch (e) { return false; } });
+  const setFold = v => { setFold0(v); try { saveJSON("x_dirNotesFold", !!v); } catch (e) {} };
   const list = notes || [];
   if (!list.length) return null;
+  const longN = list.filter(n => n && typeof n === "object" && n.long).length;
+  const foldBtn = h("button", { "data-wk": "dirnotefold", "data-on": fold ? "1" : "0", onClick: () => { setFold(!fold); setEditing(null); }, className: "active:opacity-50", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.tint, flexShrink: 0, minHeight: 24 } }, fold ? "展开" : "收起");
+  if (fold) return h("div", { "data-wk": "block", className: "shrink-0 mx-3 mt-2 flex items-center", style: { padding: "6px 12px", gap: 8, background: "rgba(255,255,255,.86)", border: "1px solid " + t.line, borderRadius: 10, backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" } },
+    h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "导演便签 · " + list.length + " 条" + (longN ? "（长期 " + longN + " 条）" : "") + " · 照常生效"),
+    foldBtn);
   return h("div", { "data-wk": "block", className: "shrink-0 mx-3 mt-2 p-3", style: { background: "rgba(255,255,255,.86)", border: "1px solid " + t.line, borderRadius: 10, backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", maxHeight: editing != null ? 260 : 150, overflowY: "auto" } },
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1, color: t.fog, marginBottom: 7 } }, "导演便签 · 固定显示" + (onEditNote ? " · 点一句可以改" : "")),
+    h("div", { className: "flex items-center", style: { gap: 8, marginBottom: 7 } },
+      h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1, color: t.fog } }, "导演便签 · 固定显示" + (onEditNote ? " · 点一句可以改" : "")),
+      foldBtn),
     list.map((n, i) => {
       const item = typeof n === "string" ? { text: n, remaining: 1 } : n;
       const key = (item && item.id) || i;
