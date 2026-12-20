@@ -159,6 +159,35 @@ function msgRunAttrs(list, i, part, last, same) {
 //   全部编成 CSS、踩在上面那几个状态挂点上——不另画一套气泡，所以跟皮肤/气泡/自己写的 CSS 叠得起来，
 //   而且她自己写的 CSS 排在它后面，想改照样盖得住。L 缺的栏一律当「原样」。
 const CHAT_LAYOUT_DEFAULT = { bubble: "bubble", avatar: "all", name: false, time: "show", gap: "normal", top: 0, enter: "none", fontSize: "calc(0px * var(--app-fs, 1))", lineHeight: 0, head: "normal", composer: "normal" };
+// 头像框 / 挂件那几条 CSS：单聊、群里各人跟私聊那一套（她 2026-12-20）都从这儿出。sel 拼在 msg／cardrow 那一格后面（[data-me="0"]、[data-me="0"][data-sid="xx"]）
+function avatarDecoCSS(d, sel) {
+  const out = [];
+  const img = v => String(v || "").replace(/["\\\r\n()]/g, "");
+  if (!d || (!d.frame && !d.pend)) return "";
+  {
+    // 表情包、卡片那几行（cardrow）的头像也套同一个框（她 2026-10-27：跟文字气泡那颗不统一）
+    const one = '[data-wk="msg"]' + sel + ' [data-wk="row"] > [data-wk="avatar"]', two = '[data-wk="cardrow"]' + sel + ' > [data-wk="avatar"]';
+    const both = suf => one + suf + "," + two + suf;
+    out.push(both("") + "{position:relative !important;overflow:visible !important;}");
+    if (d.frame) {
+      // 上下左右微调（群友 2026-12-20「可不可以加那种上下左右的微调」）：frameX/frameY 是头像宽度的百分之几，正数往右、往下
+      const sz = Math.max(100, Math.min(200, Number(d.frameSize) || 140)), off = -(sz - 100) / 2;
+      const nudge = v => Math.max(-40, Math.min(40, Number(v) || 0));
+      out.push(both("::after") + '{content:"" !important;position:absolute !important;left:' + (off + nudge(d.frameX)) + "%;top:" + (off + nudge(d.frameY)) + "%;width:" + sz + "%;height:" + sz
+        + '%;background:url("' + img(d.frame) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:2 !important;}');
+    }
+    if (d.pend) {
+      const ps = Math.max(20, Math.min(100, Number(d.pendSize) || 45));
+      // 四个角都换算成 left/top，微调才能统一加上去（原来右下角是 right/bottom 写的，加 margin 推不动）
+      const nd = v => Math.max(-40, Math.min(40, Number(v) || 0)), far = 112 - ps, near = -12;
+      const xy = { br: [far, far], bl: [near, far], tr: [far, near], tl: [near, near] }[d.pendPos] || [far, far];
+      const pos = "left:" + (xy[0] + nd(d.pendX)) + "%;top:" + (xy[1] + nd(d.pendY)) + "%;";
+      out.push(both("::before") + '{content:"" !important;position:absolute !important;' + pos + "width:" + ps + "%;height:" + ps
+        + '%;background:url("' + img(d.pend) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:3 !important;}');
+    }
+  }
+  return out.join("\n");
+}
 function chatLayoutCSS(L) {
   L = Object.assign({}, CHAT_LAYOUT_DEFAULT, L || {});
   const out = [];
@@ -199,31 +228,7 @@ function chatLayoutCSS(L) {
   // 头像框 / 挂件（她 2026-09-30：「跟 qq 头像框或者挂件那种差不多」）：一张透明图叠在头像上。
   //   框＝整张盖住、比头像大一圈（::after）；挂件＝一小张挂在某个角上（::before）。TA 和她各一套。
   //   图只存保险箱门牌 iv_…，App 那头发出去前换成真地址（跟自己写的 CSS 同一支 resolveCSSImages）。
-  const img = v => String(v || "").replace(/["\\\r\n()]/g, "");
-  [["ta", "0"], ["me", "1"]].forEach(([k, me]) => {
-    const d = (L.deco && L.deco[k]) || {};
-    if (!d.frame && !d.pend) return;
-    // 表情包、卡片那几行（cardrow）的头像也套同一个框（她 2026-10-27：跟文字气泡那颗不统一）
-    const one = '[data-wk="msg"][data-me="' + me + '"] [data-wk="row"] > [data-wk="avatar"]', two = '[data-wk="cardrow"][data-me="' + me + '"] > [data-wk="avatar"]';
-    const both = suf => one + suf + "," + two + suf;
-    out.push(both("") + "{position:relative !important;overflow:visible !important;}");
-    if (d.frame) {
-      // 上下左右微调（群友 2026-12-20「可不可以加那种上下左右的微调」）：frameX/frameY 是头像宽度的百分之几，正数往右、往下
-      const sz = Math.max(100, Math.min(200, Number(d.frameSize) || 140)), off = -(sz - 100) / 2;
-      const nudge = v => Math.max(-40, Math.min(40, Number(v) || 0));
-      out.push(both("::after") + '{content:"" !important;position:absolute !important;left:' + (off + nudge(d.frameX)) + "%;top:" + (off + nudge(d.frameY)) + "%;width:" + sz + "%;height:" + sz
-        + '%;background:url("' + img(d.frame) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:2 !important;}');
-    }
-    if (d.pend) {
-      const ps = Math.max(20, Math.min(100, Number(d.pendSize) || 45));
-      // 四个角都换算成 left/top，微调才能统一加上去（原来右下角是 right/bottom 写的，加 margin 推不动）
-      const nd = v => Math.max(-40, Math.min(40, Number(v) || 0)), far = 112 - ps, near = -12;
-      const xy = { br: [far, far], bl: [near, far], tr: [far, near], tl: [near, near] }[d.pendPos] || [far, far];
-      const pos = "left:" + (xy[0] + nd(d.pendX)) + "%;top:" + (xy[1] + nd(d.pendY)) + "%;";
-      out.push(both("::before") + '{content:"" !important;position:absolute !important;' + pos + "width:" + ps + "%;height:" + ps
-        + '%;background:url("' + img(d.pend) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:3 !important;}');
-    }
-  });
+  [["ta", "0"], ["me", "1"]].forEach(([k, me]) => { const d = (L.deco && L.deco[k]) || {}; if (d.frame || d.pend) out.push(avatarDecoCSS(d, '[data-me="' + me + '"]')); });
   return out.join("\n");
 }
 // ── 聊天窗「排版」和「自己写 CSS」那两块：单聊设置和群聊设置共用（她 2026-09-30：「群聊也加这一堆美化」）──
@@ -271,6 +276,10 @@ function ChatLayoutFields({ layout, setLayout, taName, meNote, onPeek, group }) 
       h("div", { className: "flex items-center justify-between", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginBottom: 4 } },
         h("span", null, "顶部留白（给装饰图让位置）"), h("span", { style: { color: t.fog } }, (Number(layout.top) || 0) + " px")),
       h("input", { type: "range", min: 0, max: 240, step: 4, value: Number(layout.top) || 0, onChange: e => setLay("top", Number(e.target.value)), style: { width: "100%" } })),
+    // 群里：各人戴自己私聊里设的那个框（群友 2026-12-20「群头像框能不能跟随 char 私聊头像框，或者给不同 char 用不同头像框」）
+    group ? h("label", { "data-wk": "gdecofollow", "data-on": layout.decoFollow ? "1" : "0", className: "flex items-center", style: { gap: 8, margin: "4px 0 8px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } },
+      h(Toggle, { on: !!layout.decoFollow, onChange: () => setLayout(p => Object.assign({}, p, { decoFollow: !p.decoFollow })), wk: "gdecofollow" }),
+      h("span", null, "各人用自己私聊里的头像框", h("span", { style: { display: "block", fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5 } }, "开着时每个角色戴他私聊排版里设的框和挂件；私聊里没设的戴下面这一格"))) : null,
     h(AvatarDecoRow, { who: taName, k: "ta", layout: layout, setLayout: setLayout }),
     h(AvatarDecoRow, { who: "我", k: "me", layout: layout, setLayout: setLayout, note: meNote || "（聊天设置里要打开「显示我的头像」才看得见）" }),
     onPeek ? h("button", { onClick: onPeek, className: "w-full active:opacity-70", style: { minHeight: 40, marginTop: 12, borderRadius: 12, border: "1px dashed " + t.line, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, "去聊天里看看") : null,
@@ -23092,7 +23101,7 @@ function GroupThread({
       onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
       onClick: selMode ? () => toggleSel(i) : undefined, className: "text-center py-1.5" },
       h("span", { "data-wk": "note", "data-part": "pat", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, (typeof transShow === "function" ? transShow(m.content) : m.content)));
-    if (m.askReceipt) return h("div", { key: i, "data-wk": "cardrow", "data-me": "0", "data-kind": "askreceipt", className: "py-1 flex justify-center" },
+    if (m.askReceipt) return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": "0", "data-kind": "askreceipt", className: "py-1 flex justify-center" },
       h(AskReceipt, { r: m.askReceipt, charName: m.askReceipt.payerName, money: n => mTight(n), onJump: () => askJump(m.askReceipt.aid) }));
     // 频道小活动机器人的卡（每日一问、接龙、称号）——不是谁说的，居中一张小卡
     if (m.kind === "spacebot") return h("div", { key: i, className: "py-1.5 flex justify-center",
@@ -23116,7 +23125,7 @@ function GroupThread({
     if (m.kind === "datereceipt") return h(DateInviteCard, { key: i, m: m, character: memberById(m.senderId) || { name: m.senderName || "TA" },
       onGo: () => onGroupDateGo && onGroupDateGo(m),
       avatar: mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }) });
-    if (m.kind === "poll" && m.ask) return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": "ask", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "poll" && m.ask) return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": "ask", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h(AskSlipCard, { m: m, asker: m.by, clockId: group && group.id ? "g:" + group.id : null, meName: meName, money: n => mTight(n, m.senderId),
         onVote: m.role !== "user" ? opt => onVote(i, opt) : undefined,
@@ -23127,14 +23136,14 @@ function GroupThread({
     //   这一条算进同一人的连发里，下面紧跟的那句按美化不再挂头像，所以头像得挂在这张卡上
     if (m.kind === "poll") { const card = h(PollCard, { poll: m, meName: meName, onGenVotes: onGenVotes ? () => onGenVotes(m.pollId) : undefined, onVote: opt => onVote(i, opt) });
       if (m.role === "user" || !m.senderId) return h(React.Fragment, { key: i }, card);
-      return h("div", { key: i, "data-wk": "cardrow", "data-me": "0", "data-kind": "poll", className: "py-1 flex items-start gap-2 justify-start" },
+      return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": "0", "data-kind": "poll", className: "py-1 flex items-start gap-2 justify-start" },
         mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
         h("div", { className: "flex flex-col items-start min-w-0", style: { flex: 1 } },
           m.senderName && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, m.senderName, gRoleTag(m)),
           h("div", { style: { width: "100%" } }, card))); }
     // 红包以前是整条裸着排的：没有头像、也没有发红包的人是谁（她 2026-08-20 报）。
     // 改成和语音/同人分享同一套外壳：左边头像、上面名字，卡片本身一个字不动。
-    if (m.kind === "redpacket") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "redpacket") return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", {
         className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start"),
@@ -23153,7 +23162,7 @@ function GroupThread({
       avatar: mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       myAvatar: gMeAvEl(34, 8)
     });
-    if (m.kind === "emote") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "emote") return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", {
         className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start"),
@@ -23165,7 +23174,7 @@ function GroupThread({
         m.role !== "user" && m.senderName && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, m.senderName, gRoleTag(m)),
         h(EmoteBubble, { url: m.url, keyword: m.keyword, max: 112 })),
       m.role === "user" && gMeAvEl(34, 8));
-    if (m.kind === "chatforward") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "chatforward") return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", { className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start") },
         m.senderName && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, m.senderName, gRoleTag(m)),
@@ -23177,13 +23186,13 @@ function GroupThread({
       h(ForumShareCard, { m: m, isU: m.role === "user" }));
     // 群里的分享卡同一张表（论坛帖在群里另有排法，上面单写）
     const _GShare = m.kind !== "forumshare" && shareCardOf(m.kind);
-    if (_GShare) return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (_GShare) return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", { className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start") },
         m.senderName && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, m.senderName, gRoleTag(m)),
         h(_GShare, { m: m, isU: m.role === "user", charId: m.role !== "user" ? m.senderId : null })),
       m.role === "user" && gMeAvEl(34, 8));
-    if (m.kind === "voice") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "voice") return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", {
         className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start"),
@@ -23237,7 +23246,7 @@ function GroupThread({
       myAvatar: gMeAvEl(40, 10)
     }));
     // 她自己在群里生成的那张（群友 2026-11-04）：靠右、挂她的头像，跟单聊里她的那张一样
-    if (m.kind === "selfie") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "selfie") return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role === "user" ? null : mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", {
         className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start"),
@@ -23293,7 +23302,7 @@ function GroupThread({
     const showGroupTime = gStamp.show;
     return h("div", {
       key: i,
-      "data-wk": "msg", "data-me": isU ? "1" : "0", "data-i": i, "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
+      "data-wk": "msg", "data-sid": (!isU && m.senderId) || undefined, "data-me": isU ? "1" : "0", "data-i": i, "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
       ...msgRunAttrs(messages, i, 0, true, (a, b) => a.role === b.role && (a.senderId || "") === (b.senderId || ""))
     }, showGroupTime && h(GStampLine, { st: gStamp, t }), h("div", {
       "data-wk": "row",
