@@ -16054,6 +16054,9 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
   // <#0.4#> 这种停顿记号是念给语音听的，屏幕上一律不摆（群里 2026-10-10 截图：通话里漏了一串）。
   //   全库正文都从这一处画，剥在这儿，单聊、群聊、通话、引用一起管；原文照旧留着给 TTS。
   //   这几样现在都收在 engine.js 的 showClean 一处（公共兜底），这里只调它。
+  // 原文里的声音标签（(breathes)、(laughs)）是念给 TTS 的，屏幕上剥了；模型交的译文却把它也译成「（喘息）」摆着（她 2026-12-20 截图）：
+  //   原文带标签时，译文里那种只有几个字的括号一起剥，两边对得上
+  if (!isU && zhReady && typeof text === "string" && typeof ttsHasSoundTag === "function" && ttsHasSoundTag(text)) zhReady = String(zhReady).replace(/[（(]\s*[\u4e00-\u9fff]{1,6}\s*[)）]\s*/g, "").trim() || zhReady;
   if (typeof text === "string" && typeof showClean === "function") text = showClean(text, isU);
   // 原文本来就几乎全是中文、只夹了一两个外文词，却挂着一份「译文」（她 2026-12-13 截图：朋友圈正文写到「Methinks」就断了，
   //   后半段跑进了译文框）：译文跟原文大半重合＝白翻，不挂；不重合＝模型把正文后半截错塞进译文，接回正文后面
