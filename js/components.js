@@ -208,13 +208,18 @@ function chatLayoutCSS(L) {
     const both = suf => one + suf + "," + two + suf;
     out.push(both("") + "{position:relative !important;overflow:visible !important;}");
     if (d.frame) {
+      // 上下左右微调（群友 2026-12-20「可不可以加那种上下左右的微调」）：frameX/frameY 是头像宽度的百分之几，正数往右、往下
       const sz = Math.max(100, Math.min(200, Number(d.frameSize) || 140)), off = -(sz - 100) / 2;
-      out.push(both("::after") + '{content:"" !important;position:absolute !important;left:' + off + "%;top:" + off + "%;width:" + sz + "%;height:" + sz
+      const nudge = v => Math.max(-40, Math.min(40, Number(v) || 0));
+      out.push(both("::after") + '{content:"" !important;position:absolute !important;left:' + (off + nudge(d.frameX)) + "%;top:" + (off + nudge(d.frameY)) + "%;width:" + sz + "%;height:" + sz
         + '%;background:url("' + img(d.frame) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:2 !important;}');
     }
     if (d.pend) {
       const ps = Math.max(20, Math.min(100, Number(d.pendSize) || 45));
-      const pos = { br: "right:-12%;bottom:-12%;", bl: "left:-12%;bottom:-12%;", tr: "right:-12%;top:-12%;", tl: "left:-12%;top:-12%;" }[d.pendPos] || "right:-12%;bottom:-12%;";
+      // 四个角都换算成 left/top，微调才能统一加上去（原来右下角是 right/bottom 写的，加 margin 推不动）
+      const nd = v => Math.max(-40, Math.min(40, Number(v) || 0)), far = 112 - ps, near = -12;
+      const xy = { br: [far, far], bl: [near, far], tr: [far, near], tl: [near, near] }[d.pendPos] || [far, far];
+      const pos = "left:" + (xy[0] + nd(d.pendX)) + "%;top:" + (xy[1] + nd(d.pendY)) + "%;";
       out.push(both("::before") + '{content:"" !important;position:absolute !important;' + pos + "width:" + ps + "%;height:" + ps
         + '%;background:url("' + img(d.pend) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:3 !important;}');
     }
@@ -383,6 +388,15 @@ async function exportChatLook(look, fileBase) {
   if (typeof saveTextFile === "function") await saveTextFile((fileBase || "聊天") + "-美化.json", JSON.stringify(pack), "application/json");
   return pack;
 }
+// 只有头像框的一份（她 2026-12-20：群友问小窝能不能分享头像框，「导入会覆盖别的美化」）：
+//   look 里只有 layout、layout 里只有 deco 的就是它。导入时只换头像框，排版的别的格子、气泡、皮肤都不动
+function chatLookDecoOnly(look) {
+  if (!look || typeof look !== "object") return null;
+  const ks = Object.keys(look).filter(k => look[k] != null && look[k] !== "");
+  if (ks.length !== 1 || ks[0] !== "layout" || !look.layout || typeof look.layout !== "object") return null;
+  const lk = Object.keys(look.layout).filter(k => look.layout[k] != null);
+  return lk.length === 1 && lk[0] === "deco" && look.layout.deco && typeof look.layout.deco === "object" ? look.layout.deco : null;
+}
 async function importChatLook(text) {
   let pack = null;
   pack = parseJSONLoose(text); if (!pack || typeof pack !== "object") throw new Error("这不是一份美化文件");
@@ -441,7 +455,9 @@ function ChatLookPack({ getLook, onApply, fileBase, group }) {
     setShelf(chatLookShelf()); setOverId(""); toast("「" + it.name + "」换成了现在这一套");
   };
   const take = async txt => {
-    try { const look = await importChatLook(txt); onApply(look); toast("导进来了，顶栏已自动让开这台手机的刘海；看看效果，满意再点右上角 ✓ 保存" + (group && (look.skin || look.bubble || look.font) ? "（群里用不上皮肤/气泡/字那几样，已跳过）" : "")); return true; }
+    try { const look0 = await importChatLook(txt), deco = chatLookDecoOnly(look0), cur0 = getLook() || {};
+      const look = deco ? Object.assign({}, cur0, { layout: Object.assign({}, cur0.layout || {}, { deco: Object.assign({}, (cur0.layout || {}).deco || {}, deco) }) }) : look0;
+      onApply(look); toast("导进来了，顶栏已自动让开这台手机的刘海；看看效果，满意再点右上角 ✓ 保存" + (group && (look.skin || look.bubble || look.font) ? "（群里用不上皮肤/气泡/字那几样，已跳过）" : "")); return true; }
     catch (e) {
       // 贴进来的是一段 CSS、不是美化文件（群里 2026-10-29 截图）：那就是要写进「只给 TA 写 CSS」那格——接在原来的后面，原来的不丢
       const css = String(txt || "").trim();
@@ -511,7 +527,11 @@ function AvatarDecoRow({ who, k, layout, setLayout, note }) {
   const fileFor = useRef({});
   const pick = slot => async e => {
     const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
-    try { set({ [slot]: await imgToVault(await resizeImageFile(f, 600, .92)) }); }
+    // 动图原样存（群友 2026-12-20「GIF 头像框不能动，自己选图好像只能变成 png」）：resizeImageFile 是画到画布上再导出，动画只剩第一帧。
+    //   GIF、动的 WebP/PNG 不缩，直接整张进保险箱；太大（>3MB）才提醒，免得一张框把存储撑满
+    const anim = /gif|webp|apng/i.test(f.type || "") || (/png/i.test(f.type || "") && f.size < 3e6 && await (async () => { try { const b = new Uint8Array(await f.slice(0, 4096).arrayBuffer()); return String.fromCharCode.apply(null, b).indexOf("acTL") >= 0; } catch (_) { return false; } })());
+    if (anim && f.size > 3e6) { window.__toast && window.__toast("这张动图太大了（超过 3MB），压小一点再选"); return; }
+    try { set({ [slot]: await imgToVault(anim ? await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result || "")); r.onerror = no; r.readAsDataURL(f); }) : await resizeImageFile(f, 600, .92)) }); }
     catch (err) { window.__toast && window.__toast("图片读取失败：" + ((err && err.message) || err)); }
   };
   const thumb = ref => ref ? h("div", { style: { width: 34, height: 34, borderRadius: 8, border: "1px solid " + t.line, background: "center/contain no-repeat url(" + (typeof resolveImg === "function" ? resolveImg(ref) : ref) + ")" } }) : null;
@@ -532,11 +552,29 @@ function AvatarDecoRow({ who, k, layout, setLayout, note }) {
     d[key] ? h("div", { className: "flex items-center", style: { gap: 8, marginTop: 4 } },
       h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, width: 44 } }, "大小"),
       h("input", { type: "range", min: lo, max: hi, step: 2, value: Number(d[sizeKey]) || def, onChange: e => set({ [sizeKey]: Number(e.target.value) }), style: { flex: 1 } }),
-      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, width: 38, textAlign: "right" } }, (Number(d[sizeKey]) || def) + "%")) : null);
+      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, width: 38, textAlign: "right" } }, (Number(d[sizeKey]) || def) + "%")) : null,
+    // 上下左右微调（群友 2026-12-20）：拖条往右＝往右挪、往右＝往下挪；点「回中」两根都归零
+    d[key] ? [["X", "左右"], ["Y", "上下"]].map(([ax, zh]) => h("div", { key: ax, "data-wk": "deconudge", className: "flex items-center", style: { gap: 8, marginTop: 2 } },
+      h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, width: 44 } }, zh),
+      h("input", { type: "range", min: -40, max: 40, step: 1, value: Number(d[key + ax]) || 0, onChange: e => set({ [key + ax]: Number(e.target.value) }), style: { flex: 1 } }),
+      h("button", { onClick: () => set({ [key + ax]: 0 }), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: Number(d[key + ax]) ? t.accent : t.fog, width: 38, textAlign: "right" } }, Number(d[key + ax]) ? (Number(d[key + ax]) > 0 ? "+" : "") + Number(d[key + ax]) : "回中"))) : null);
   return h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, who + " 的头像框 · 挂件",
       note ? h("span", { style: { fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, note) : null),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.6 } }, "用透明底的 png：框会整张盖在头像上、比头像大一圈；挂件是挂在一个角上的小图。可以从相册选，也可以贴网上的图片地址。"),
+    // 单独分享这一个人的框和挂件（她 2026-12-20）：导出的文件只带头像框，别人导入只换头像框、别的美化不动；小窝「聊天美化」也收这种
+    h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
+      d.frame || d.pend ? h("button", { "data-wk": "decoexport", onClick: () => exportChatLook({ layout: { deco: { [k]: d } } }, who + "的头像框").catch(e => window.__toast && window.__toast("没导出来：" + ((e && e.message) || ""))), className: "active:opacity-70",
+        style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "只导出头像框") : null,
+      h("button", { "data-wk": "decoimport", onClick: () => fileFor.current.__pack && fileFor.current.__pack.click(), className: "active:opacity-70",
+        style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "导入头像框"),
+      h("input", { ref: el => { fileFor.current.__pack = el; }, type: "file", accept: ".json,application/json", style: { display: "none" }, onChange: async e => {
+        const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+        try { const look = await importChatLook(await f.text()), deco = (look.layout && look.layout.deco) || {};
+          const one = deco[k] || deco.ta || deco.me || Object.values(deco)[0];
+          if (!one || !(one.frame || one.pend)) throw new Error("这份里没有头像框");
+          set(one); window.__toast && window.__toast("头像框换上了，别的美化没动；满意再点右上角 ✓ 保存"); }
+        catch (err) { window.__toast && window.__toast((err && err.message) || "导不进来"); } } })),
     slot("frame", "头像框", "frameSize", 100, 200, 140),
     slot("pend", "挂件", "pendSize", 20, 100, 45),
     d.pend ? h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 6, paddingLeft: 52 } },

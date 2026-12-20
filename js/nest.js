@@ -202,7 +202,7 @@
     }
     if (kind === "look") {
       if (!d || !(d.kind === "chat-look" || (/-theme$/.test(String(d.kind || "")) && d.bubbleSkin))) throw new Error("这不是聊天美化：要聊天设置里「整套美化」导出的，或「聊天气泡」那一栏导出的 json");
-      return { payload: t, title: base, note: d.kind === "chat-look" ? "整套聊天美化" : "气泡包" };
+      return { payload: t, title: base, note: d.kind === "chat-look" ? (typeof chatLookDecoOnly === "function" && chatLookDecoOnly(d.look) ? "头像框" : "整套聊天美化") : "气泡包" };
     }
     // 心声卡的 html（她 2026-12-14「就是css那格」）：原样传；导进来时放给谁，就换上谁点头像弹的心声卡
     if (kind === "css" && isStateHtml(t)) {
@@ -345,6 +345,9 @@
   const GROUP_LOOK_KEYS = ["chatBg", "layout", "customCSS", "stateTpl"];
   async function lookInto(where, id, text, props) {
     const look = await importChatLook(text);
+    // 只有头像框的那种：只换头像框，交给 onPatchLook 跟这个聊天现在的排版合在一起（她 2026-12-20）
+    const deco = typeof chatLookDecoOnly === "function" ? chatLookDecoOnly(look) : null;
+    if (deco) { props.onPatchLook(where, id, { __deco: deco }); return; }
     const patch = {};
     Object.keys(look).forEach(k => { if (where !== "group" || GROUP_LOOK_KEYS.indexOf(k) >= 0) patch[k] = look[k]; });
     // 群里的心声卡只用 HTML，不带自己加的栏（跟群设置里那一格一样）
