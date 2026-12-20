@@ -9575,7 +9575,22 @@ function speechSpans(text) {
 function extractSpeech(text) {
   // 剥掉嵌套残留的引号字符（如「TA喊『快跑』」外层会连内层『』一起吃进来），别念出括号
   // 台词里「外语（中文）」括号那句是译文，不念（群友 2026-11-04：线下语音把括号里的翻译也念出来了）
-  return speechSpans(text).map(x => sayDropZh(x.inner)).join("\n");
+  // 一对引号里「外语 | 中译」后面又接着说中文（群友 2026-12-20：念到 stove 就停了，后面那句中文台词因为前面有竖线整段被当成译文）：
+  //   跟屏幕上一样按句切开，每一句各认各的译文，不是翻译的那几句照念
+  return speechSpans(text).map(x => /[|｜│︱┃]/.test(x.inner) ? sayBySentence(x.inner) : sayDropZh(x.inner)).join("\n");
+}
+function sayBySentence(inner) {
+  // 竖线前面那句外语有几句，竖线后面就数几句当译文（外语不一定用中文句号，按「. ! ? 。！？…」这些收尾数）；数完剩下的才是他接着说的话，照念。
+  //   「Hello. How are you? | 你好。你好吗？」两句对两句，一句都不念；「…by the stove | 你自己在灶台边……锅里的面焖两分钟」一句对一句，后面那句照念
+  const s = String(inner || ""), m = /\s*[|｜│︱┃]\s*/.exec(s);
+  if (!m) return sayDropZh(s);
+  const orig = s.slice(0, m.index), after = s.slice(m.index + m[0].length);
+  const FOREIGN = /[\u3040-\u30ff\uac00-\ud7af\u0400-\u04ffA-Za-z\u00c0-\u024f]/;
+  if (!FOREIGN.test(orig) || !/[\u4e00-\u9fff]/.test(after)) return sayDropZh(s);
+  const ot = orig.trim(), n = Math.max(1, (ot.match(/[.!?。！？…]+(?=\s|$|["”’」』）)])/g) || []).length + (/[.!?。！？…]["”’」』）)]*$/.test(ot) ? 0 : 1));
+  const zs = after.match(/[^。！？!?…\n]+[。！？!?…]*\s*|\n+/g) || [after];
+  const rest = zs.slice(n).join("");
+  return (ot + (rest.trim() ? " " + sayBySentence(rest).trim() : "")).trim();
 }
 // 念的时候：一句外语后面跟着「（中文）」，括号里那句是译文，不念。线上 sayTextOf、线下 extractSpeech 共用这一份
 function sayDropZh(line) {

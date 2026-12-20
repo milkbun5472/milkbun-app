@@ -159,6 +159,35 @@ function msgRunAttrs(list, i, part, last, same) {
 //   全部编成 CSS、踩在上面那几个状态挂点上——不另画一套气泡，所以跟皮肤/气泡/自己写的 CSS 叠得起来，
 //   而且她自己写的 CSS 排在它后面，想改照样盖得住。L 缺的栏一律当「原样」。
 const CHAT_LAYOUT_DEFAULT = { bubble: "bubble", avatar: "all", name: false, time: "show", gap: "normal", top: 0, enter: "none", fontSize: "calc(0px * var(--app-fs, 1))", lineHeight: 0, head: "normal", composer: "normal" };
+// 头像框 / 挂件那几条 CSS：单聊、群里各人跟私聊那一套（她 2026-12-20）都从这儿出。sel 拼在 msg／cardrow 那一格后面（[data-me="0"]、[data-me="0"][data-sid="xx"]）
+function avatarDecoCSS(d, sel) {
+  const out = [];
+  const img = v => String(v || "").replace(/["\\\r\n()]/g, "");
+  if (!d || (!d.frame && !d.pend)) return "";
+  {
+    // 表情包、卡片那几行（cardrow）的头像也套同一个框（她 2026-10-27：跟文字气泡那颗不统一）
+    const one = '[data-wk="msg"]' + sel + ' [data-wk="row"] > [data-wk="avatar"]', two = '[data-wk="cardrow"]' + sel + ' > [data-wk="avatar"]';
+    const both = suf => one + suf + "," + two + suf;
+    out.push(both("") + "{position:relative !important;overflow:visible !important;}");
+    if (d.frame) {
+      // 上下左右微调（群友 2026-12-20「可不可以加那种上下左右的微调」）：frameX/frameY 是头像宽度的百分之几，正数往右、往下
+      const sz = Math.max(100, Math.min(200, Number(d.frameSize) || 140)), off = -(sz - 100) / 2;
+      const nudge = v => Math.max(-40, Math.min(40, Number(v) || 0));
+      out.push(both("::after") + '{content:"" !important;position:absolute !important;left:' + (off + nudge(d.frameX)) + "%;top:" + (off + nudge(d.frameY)) + "%;width:" + sz + "%;height:" + sz
+        + '%;background:url("' + img(d.frame) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:2 !important;}');
+    }
+    if (d.pend) {
+      const ps = Math.max(20, Math.min(100, Number(d.pendSize) || 45));
+      // 四个角都换算成 left/top，微调才能统一加上去（原来右下角是 right/bottom 写的，加 margin 推不动）
+      const nd = v => Math.max(-40, Math.min(40, Number(v) || 0)), far = 112 - ps, near = -12;
+      const xy = { br: [far, far], bl: [near, far], tr: [far, near], tl: [near, near] }[d.pendPos] || [far, far];
+      const pos = "left:" + (xy[0] + nd(d.pendX)) + "%;top:" + (xy[1] + nd(d.pendY)) + "%;";
+      out.push(both("::before") + '{content:"" !important;position:absolute !important;' + pos + "width:" + ps + "%;height:" + ps
+        + '%;background:url("' + img(d.pend) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:3 !important;}');
+    }
+  }
+  return out.join("\n");
+}
 function chatLayoutCSS(L) {
   L = Object.assign({}, CHAT_LAYOUT_DEFAULT, L || {});
   const out = [];
@@ -199,37 +228,15 @@ function chatLayoutCSS(L) {
   // 头像框 / 挂件（她 2026-09-30：「跟 qq 头像框或者挂件那种差不多」）：一张透明图叠在头像上。
   //   框＝整张盖住、比头像大一圈（::after）；挂件＝一小张挂在某个角上（::before）。TA 和她各一套。
   //   图只存保险箱门牌 iv_…，App 那头发出去前换成真地址（跟自己写的 CSS 同一支 resolveCSSImages）。
-  const img = v => String(v || "").replace(/["\\\r\n()]/g, "");
-  [["ta", "0"], ["me", "1"]].forEach(([k, me]) => {
-    const d = (L.deco && L.deco[k]) || {};
-    if (!d.frame && !d.pend) return;
-    // 表情包、卡片那几行（cardrow）的头像也套同一个框（她 2026-10-27：跟文字气泡那颗不统一）
-    const one = '[data-wk="msg"][data-me="' + me + '"] [data-wk="row"] > [data-wk="avatar"]', two = '[data-wk="cardrow"][data-me="' + me + '"] > [data-wk="avatar"]';
-    const both = suf => one + suf + "," + two + suf;
-    out.push(both("") + "{position:relative !important;overflow:visible !important;}");
-    if (d.frame) {
-      // 上下左右微调（群友 2026-12-20「可不可以加那种上下左右的微调」）：frameX/frameY 是头像宽度的百分之几，正数往右、往下
-      const sz = Math.max(100, Math.min(200, Number(d.frameSize) || 140)), off = -(sz - 100) / 2;
-      const nudge = v => Math.max(-40, Math.min(40, Number(v) || 0));
-      out.push(both("::after") + '{content:"" !important;position:absolute !important;left:' + (off + nudge(d.frameX)) + "%;top:" + (off + nudge(d.frameY)) + "%;width:" + sz + "%;height:" + sz
-        + '%;background:url("' + img(d.frame) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:2 !important;}');
-    }
-    if (d.pend) {
-      const ps = Math.max(20, Math.min(100, Number(d.pendSize) || 45));
-      // 四个角都换算成 left/top，微调才能统一加上去（原来右下角是 right/bottom 写的，加 margin 推不动）
-      const nd = v => Math.max(-40, Math.min(40, Number(v) || 0)), far = 112 - ps, near = -12;
-      const xy = { br: [far, far], bl: [near, far], tr: [far, near], tl: [near, near] }[d.pendPos] || [far, far];
-      const pos = "left:" + (xy[0] + nd(d.pendX)) + "%;top:" + (xy[1] + nd(d.pendY)) + "%;";
-      out.push(both("::before") + '{content:"" !important;position:absolute !important;' + pos + "width:" + ps + "%;height:" + ps
-        + '%;background:url("' + img(d.pend) + '") center/contain no-repeat !important;pointer-events:none !important;z-index:3 !important;}');
-    }
-  });
+  [["ta", "0"], ["me", "1"]].forEach(([k, me]) => { const d = (L.deco && L.deco[k]) || {}; if (d.frame || d.pend) out.push(avatarDecoCSS(d, '[data-me="' + me + '"]')); });
   return out.join("\n");
 }
 // ── 聊天窗「排版」和「自己写 CSS」那两块：单聊设置和群聊设置共用（她 2026-09-30：「群聊也加这一堆美化」）──
 //   one-public-mechanism：原来长在单聊设置里，群聊要第二份时整块搬出来，两边都调这一份。
-function ChatLayoutFields({ layout, setLayout, taName, meNote, onPeek, group }) {
+function ChatLayoutFields({ layout, setLayout, taName, meNote, onPeek, group, members }) {
   const t = useTheme();
+  // 群里给每个人单独设框（她 2026-12-20）：人多时很长，默认收着；已经单独设过的人一进来就摊开
+  const [eachOpen, setEachOpen] = useState(() => !!(group && members && members.some(m => { const d = (layout.deco || {})["m:" + m.id]; return d && (d.frame || d.pend); })));
   const setLay = (k, v) => setLayout(p => Object.assign({}, p, { [k]: v }));
   const pick = (k, label, opts) => h("div", { style: { marginTop: 12 } },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginBottom: 6 } }, label),
@@ -271,7 +278,16 @@ function ChatLayoutFields({ layout, setLayout, taName, meNote, onPeek, group }) 
       h("div", { className: "flex items-center justify-between", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, marginBottom: 4 } },
         h("span", null, "顶部留白（给装饰图让位置）"), h("span", { style: { color: t.fog } }, (Number(layout.top) || 0) + " px")),
       h("input", { type: "range", min: 0, max: 240, step: 4, value: Number(layout.top) || 0, onChange: e => setLay("top", Number(e.target.value)), style: { width: "100%" } })),
+    // 群里：各人戴自己私聊里设的那个框（群友 2026-12-20「群头像框能不能跟随 char 私聊头像框，或者给不同 char 用不同头像框」）
+    group ? h("label", { "data-wk": "gdecofollow", "data-on": layout.decoFollow ? "1" : "0", className: "flex items-center", style: { gap: 8, margin: "4px 0 8px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } },
+      h(Toggle, { on: !!layout.decoFollow, onChange: () => setLayout(p => Object.assign({}, p, { decoFollow: !p.decoFollow })), wk: "gdecofollow" }),
+      h("span", null, "各人用自己私聊里的头像框", h("span", { style: { display: "block", fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5 } }, "开着时每个角色戴他私聊排版里设的框和挂件；私聊里没设的戴下面这一格"))) : null,
     h(AvatarDecoRow, { who: taName, k: "ta", layout: layout, setLayout: setLayout }),
+    group && members && members.length ? h("div", { "data-wk": "gdecoeach", style: { margin: "2px 0 8px" } },
+      h("button", { "data-wk": "gdecoeachbtn", "data-on": eachOpen ? "1" : "0", onClick: () => setEachOpen(v => !v), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.tint, minHeight: 32 } },
+        eachOpen ? "收起每个人的" : "给每个人单独设（只在这个群）"),
+      eachOpen ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, margin: "2px 0 6px" } }, "单独设了的人戴这里的；没设的照上面（开着「跟私聊」就戴私聊里的，再没有就戴「群成员」那一格）") : null,
+      eachOpen ? members.map(m => h(AvatarDecoRow, { key: m.id, who: m.name, k: "m:" + m.id, layout: layout, setLayout: setLayout })) : null) : null,
     h(AvatarDecoRow, { who: "我", k: "me", layout: layout, setLayout: setLayout, note: meNote || "（聊天设置里要打开「显示我的头像」才看得见）" }),
     onPeek ? h("button", { onClick: onPeek, className: "w-full active:opacity-70", style: { minHeight: 40, marginTop: 12, borderRadius: 12, border: "1px dashed " + t.line, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, "去聊天里看看") : null,
     h("button", { onClick: () => setLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT)), className: "active:opacity-70", style: { minHeight: 34, marginTop: 8, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent } }, "全部回到原样"));
@@ -564,8 +580,15 @@ function AvatarDecoRow({ who, k, layout, setLayout, note }) {
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.6 } }, "用透明底的 png：框会整张盖在头像上、比头像大一圈；挂件是挂在一个角上的小图。可以从相册选，也可以贴网上的图片地址。"),
     // 单独分享这一个人的框和挂件（她 2026-12-20）：导出的文件只带头像框，别人导入只换头像框、别的美化不动；小窝「聊天美化」也收这种
     h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
-      d.frame || d.pend ? h("button", { "data-wk": "decoexport", onClick: () => exportChatLook({ layout: { deco: { [k]: d } } }, who + "的头像框").catch(e => window.__toast && window.__toast("没导出来：" + ((e && e.message) || ""))), className: "active:opacity-70",
+      d.frame || d.pend ? h("button", { "data-wk": "decoexport", onClick: () => exportChatLook({ layout: { deco: { [k === "me" ? "me" : "ta"]: d } } }, who + "的头像框").catch(e => window.__toast && window.__toast("没导出来：" + ((e && e.message) || ""))), className: "active:opacity-70",
         style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "只导出头像框") : null,
+      d.frame || d.pend ? h("button", { "data-wk": "decotonest", onClick: async () => {
+          // 直接传到小窝（她 2026-12-20「为啥不能直接从他的聊天框传上小窝」）：跟「只导出头像框」打同一份包，交给小窝「传一个上去」当选好的文件
+          try { const pack = await packChatLook({ layout: { deco: { [k === "me" ? "me" : "ta"]: d } } }, who + "的头像框");
+            window.__nestPending = { kind: "look", title: (who + "的头像框").slice(0, 40), file: { payload: JSON.stringify(pack), title: who + "的头像框", note: "头像框", name: who + "的头像框.json" } };
+            if (typeof window.__goScreen === "function") window.__goScreen("nest"); else window.__toast && window.__toast("去主屏打开秋秋小窝，点「传一个」");
+          } catch (e) { window.__toast && window.__toast("没打成包：" + ((e && e.message) || e)); } },
+        className: "active:opacity-70", style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, "传到小窝") : null,
       h("button", { "data-wk": "decoimport", onClick: () => fileFor.current.__pack && fileFor.current.__pack.click(), className: "active:opacity-70",
         style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "导入头像框"),
       h("input", { ref: el => { fileFor.current.__pack = el; }, type: "file", accept: ".json,application/json", style: { display: "none" }, onChange: async e => {
@@ -15893,9 +15916,11 @@ if (typeof document !== "undefined" && document.head && !document.getElementById
 function cardLayout(content) {
   if (typeof htmlCardOf !== "function" || !htmlCardOf(content)) return null;
   return {
-    col: { maxWidth: "100%", minWidth: 0 },
+    // ⚠️这一列和那层气泡都得是【定宽】：卡片框写的是 width:1px + minWidth:100%（防 iOS 照内容撑宽），
+    //   外面要是按内容缩，100% 就是 0，整张卡缩成一根竖线（群友 2026-12-20「AI 发来的代码一条细长线看不见」）
+    col: { flex: "1 1 0%", width: "100%", maxWidth: "100%", minWidth: 0 },
     // 撤皮要撤干净：底色、边框、影子、圆角、内边距，留一样都会露出来
-    bubble: { padding: 0, background: "transparent", border: "none", boxShadow: "none", borderRadius: 0 }
+    bubble: { padding: 0, background: "transparent", border: "none", boxShadow: "none", borderRadius: 0, width: "100%", alignSelf: "stretch" }
   };
 }
 function HtmlCard({ html, onAct, maxH }) {
@@ -15919,7 +15944,10 @@ function HtmlCard({ html, onAct, maxH }) {
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
   }, [tok]);
-  return h("iframe", {
+  // 外面套一层定宽、截掉溢出的壳（群友 2026-12-20：邮票册走剧情、聊天里 AI 发的代码都缩成一根竖线）：
+  //   原来靠 iframe 自己写 width:1px + minWidth:100%（防 iOS 照内容撑宽），可外面那层要是按内容缩，100% 就是 0。
+  //   现在 iframe 照常 width:100%，撑宽的那截由这层 overflow:hidden 截住，页面不会被撑宽；外面按内容缩时它还有 iframe 默认那 300 宽可依
+  return h("div", { "data-wk": "htmlcardwrap", style: { width: "100%", maxWidth: "100%", minWidth: 0, overflow: "hidden", borderRadius: 10 } }, h("iframe", {
     ref: frame,
     "data-wk": "htmlcard",
     srcDoc: htmlCardDoc(html, tok, !!onAct),
@@ -15930,9 +15958,9 @@ function HtmlCard({ html, onAct, maxH }) {
     scrolling: maxH && hgt > maxH ? "yes" : "no",
     // width:1px + minWidth:100%：iOS 上 iframe 会无视 width:100%、照里面内容撑宽（群友 2026-12-18，iOS 26 主屏网页：
     //   心声卡里的 HTML 一宽，框就撑出屏幕，整页被缩小一点，右边露一条白边）。这样写它就只能铺到外面那么宽
-    style: { display: "block", width: "1px", minWidth: "100%", maxWidth: "100%", height: (maxH ? Math.min(hgt, maxH) : hgt) + "px", border: "none",
+    style: { display: "block", width: "100%", maxWidth: "100%", height: (maxH ? Math.min(hgt, maxH) : hgt) + "px", border: "none",
       background: "transparent", borderRadius: 10, colorScheme: "light" }
-  });
+  }));
 }
 // 朋友圈评论那一句（群友 2026-10-07：「朋友圈 char 在底下的评论好像翻译不了？只翻译了非 char 的」）：
 //   TA 回人时存的是「回复 某某：正文」——前面那几个汉字让整句被认成「夹了中文、她读得懂」，译键就不出来。
@@ -16026,6 +16054,9 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
   // <#0.4#> 这种停顿记号是念给语音听的，屏幕上一律不摆（群里 2026-10-10 截图：通话里漏了一串）。
   //   全库正文都从这一处画，剥在这儿，单聊、群聊、通话、引用一起管；原文照旧留着给 TTS。
   //   这几样现在都收在 engine.js 的 showClean 一处（公共兜底），这里只调它。
+  // 原文里的声音标签（(breathes)、(laughs)）是念给 TTS 的，屏幕上剥了；模型交的译文却把它也译成「（喘息）」摆着（她 2026-12-20 截图）：
+  //   原文带标签时，译文里那种只有几个字的括号一起剥，两边对得上
+  if (!isU && zhReady && typeof text === "string" && typeof ttsHasSoundTag === "function" && ttsHasSoundTag(text)) zhReady = String(zhReady).replace(/[（(]\s*[\u4e00-\u9fff]{1,6}\s*[)）]\s*/g, "").trim() || zhReady;
   if (typeof text === "string" && typeof showClean === "function") text = showClean(text, isU);
   // 原文本来就几乎全是中文、只夹了一两个外文词，却挂着一份「译文」（她 2026-12-13 截图：朋友圈正文写到「Methinks」就断了，
   //   后半段跑进了译文框）：译文跟原文大半重合＝白翻，不挂；不重合＝模型把正文后半截错塞进译文，接回正文后面
@@ -23087,7 +23118,7 @@ function GroupThread({
       onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
       onClick: selMode ? () => toggleSel(i) : undefined, className: "text-center py-1.5" },
       h("span", { "data-wk": "note", "data-part": "pat", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog } }, (typeof transShow === "function" ? transShow(m.content) : m.content)));
-    if (m.askReceipt) return h("div", { key: i, "data-wk": "cardrow", "data-me": "0", "data-kind": "askreceipt", className: "py-1 flex justify-center" },
+    if (m.askReceipt) return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": "0", "data-kind": "askreceipt", className: "py-1 flex justify-center" },
       h(AskReceipt, { r: m.askReceipt, charName: m.askReceipt.payerName, money: n => mTight(n), onJump: () => askJump(m.askReceipt.aid) }));
     // 频道小活动机器人的卡（每日一问、接龙、称号）——不是谁说的，居中一张小卡
     if (m.kind === "spacebot") return h("div", { key: i, className: "py-1.5 flex justify-center",
@@ -23111,7 +23142,7 @@ function GroupThread({
     if (m.kind === "datereceipt") return h(DateInviteCard, { key: i, m: m, character: memberById(m.senderId) || { name: m.senderName || "TA" },
       onGo: () => onGroupDateGo && onGroupDateGo(m),
       avatar: mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }) });
-    if (m.kind === "poll" && m.ask) return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": "ask", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "poll" && m.ask) return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": "ask", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h(AskSlipCard, { m: m, asker: m.by, clockId: group && group.id ? "g:" + group.id : null, meName: meName, money: n => mTight(n, m.senderId),
         onVote: m.role !== "user" ? opt => onVote(i, opt) : undefined,
@@ -23122,14 +23153,14 @@ function GroupThread({
     //   这一条算进同一人的连发里，下面紧跟的那句按美化不再挂头像，所以头像得挂在这张卡上
     if (m.kind === "poll") { const card = h(PollCard, { poll: m, meName: meName, onGenVotes: onGenVotes ? () => onGenVotes(m.pollId) : undefined, onVote: opt => onVote(i, opt) });
       if (m.role === "user" || !m.senderId) return h(React.Fragment, { key: i }, card);
-      return h("div", { key: i, "data-wk": "cardrow", "data-me": "0", "data-kind": "poll", className: "py-1 flex items-start gap-2 justify-start" },
+      return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": "0", "data-kind": "poll", className: "py-1 flex items-start gap-2 justify-start" },
         mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
         h("div", { className: "flex flex-col items-start min-w-0", style: { flex: 1 } },
           m.senderName && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, m.senderName, gRoleTag(m)),
           h("div", { style: { width: "100%" } }, card))); }
     // 红包以前是整条裸着排的：没有头像、也没有发红包的人是谁（她 2026-08-20 报）。
     // 改成和语音/同人分享同一套外壳：左边头像、上面名字，卡片本身一个字不动。
-    if (m.kind === "redpacket") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "redpacket") return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", {
         className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start"),
@@ -23148,7 +23179,7 @@ function GroupThread({
       avatar: mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       myAvatar: gMeAvEl(34, 8)
     });
-    if (m.kind === "emote") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "emote") return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", {
         className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start"),
@@ -23160,7 +23191,7 @@ function GroupThread({
         m.role !== "user" && m.senderName && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, m.senderName, gRoleTag(m)),
         h(EmoteBubble, { url: m.url, keyword: m.keyword, max: 112 })),
       m.role === "user" && gMeAvEl(34, 8));
-    if (m.kind === "chatforward") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "chatforward") return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", { className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start") },
         m.senderName && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, m.senderName, gRoleTag(m)),
@@ -23172,13 +23203,13 @@ function GroupThread({
       h(ForumShareCard, { m: m, isU: m.role === "user" }));
     // 群里的分享卡同一张表（论坛帖在群里另有排法，上面单写）
     const _GShare = m.kind !== "forumshare" && shareCardOf(m.kind);
-    if (_GShare) return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (_GShare) return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", { className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start") },
         m.senderName && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, m.senderName, gRoleTag(m)),
         h(_GShare, { m: m, isU: m.role === "user", charId: m.role !== "user" ? m.senderId : null })),
       m.role === "user" && gMeAvEl(34, 8));
-    if (m.kind === "voice") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "voice") return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role !== "user" && mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", {
         className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start"),
@@ -23232,7 +23263,7 @@ function GroupThread({
       myAvatar: gMeAvEl(40, 10)
     }));
     // 她自己在群里生成的那张（群友 2026-11-04）：靠右、挂她的头像，跟单聊里她的那张一样
-    if (m.kind === "selfie") return h("div", { key: i, "data-wk": "cardrow", "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
+    if (m.kind === "selfie") return h("div", { key: i, "data-wk": "cardrow", "data-sid": (m && m.role !== "user" && m.senderId) || undefined, "data-me": m.role === "user" ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (m.role === "user" ? "justify-end" : "justify-start") },
       m.role === "user" ? null : mAvatar(memberById(m.senderId) || { name: m.senderName, color: t.tint }),
       h("div", {
         className: "flex flex-col " + (m.role === "user" ? "items-end" : "items-start"),
@@ -23288,7 +23319,7 @@ function GroupThread({
     const showGroupTime = gStamp.show;
     return h("div", {
       key: i,
-      "data-wk": "msg", "data-me": isU ? "1" : "0", "data-i": i, "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
+      "data-wk": "msg", "data-sid": (!isU && m.senderId) || undefined, "data-me": isU ? "1" : "0", "data-i": i, "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
       ...msgRunAttrs(messages, i, 0, true, (a, b) => a.role === b.role && (a.senderId || "") === (b.senderId || ""))
     }, showGroupTime && h(GStampLine, { st: gStamp, t }), h("div", {
       "data-wk": "row",
@@ -24453,7 +24484,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
       "重 Roll 不扔上一轮，最后一条底下左右翻着挑，最多留 5 版；每个人的心情、心声、动作、穿着、好感跟着那一版走。有转账、红包、照片这类真落了东西的那一版不留。") : null,
     dispRow("外语气泡显示「译」键（所有聊天通用）", transOn, v => { const nv = typeof v === "function" ? v(transKeyOn()) : !!v; setTransOn(nv); setTransKeyOn(nv); }),
     h("div", { style: { marginTop: 18, paddingTop: 10, borderTop: "1px dashed " + t.line, fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "排版 · 气泡怎么摆"),
-    h(ChatLayoutFields, { layout: gLayout, setLayout: setGLayout, taName: "群成员", group: true, meNote: "（上面要打开「显示我的头像」才看得见）", onPeek: gPeekGo }),
+    h(ChatLayoutFields, { layout: gLayout, setLayout: setGLayout, taName: "群成员", group: true, members: members.map(c => ({ id: c.id, name: c.remark || c.name })), meNote: "（上面要打开「显示我的头像」才看得见）", onPeek: gPeekGo }),
     h(ChatLookPack, { group: true, fileBase: (group && group.name) || "群聊",
       getLook: () => ({ chatBg, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }) }),
       onApply: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || "");

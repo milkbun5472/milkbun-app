@@ -1378,7 +1378,8 @@
   function Upload({ t, props, initialKind, onClose, onDone, edit, pre }) {
     const [kind, setKind] = useState(edit ? edit.kind : (initialKind || "theme"));
     const [pick, setPick] = useState({});        // 世界书可多选；其余单选（存 id → true）
-    const [file, setFile] = useState(null);       // { payload, title, note, name }：选了文件就用它
+    // 从聊天设置的头像框那一行点「传到小窝」进来的（她 2026-12-20「为啥不能直接从他的聊天框传上小窝」）：那份已经打好包，当成选好的文件
+    const [file, setFile] = useState(() => pre && pre.file ? pre.file : null);       // { payload, title, note, name }：选了文件就用它
     const [text, setText] = useState(edit && (edit.kind === "post" || edit.kind === "topic") ? String(edit.payload || "") : edit && edit.kind === "appidea" ? appIdeaOf(edit.payload).desc : pre ? String(pre.text || "") : "");
     const [want, setWant] = useState(edit && edit.kind === "appidea" ? appIdeaOf(edit.payload).want : pre ? String(pre.want || "") : "");   // 查手机点子的第三格   // 主题 / 美化 / CSS：贴一份；帖子：正文
     const [title, setTitle] = useState(edit ? edit.title || "" : pre ? String(pre.title || "").slice(0, 40) : ""), [intro, setIntro] = useState(edit ? edit.intro || "" : "");

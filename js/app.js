@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.538";
+const APP_VERSION = "v91.550";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -3164,9 +3164,17 @@ function App() {
     const _gb = String(_gbRaw || "").replace(/["\\\r\n]/g, "");
     const bgCSS = _gb ? scope + ' [data-wk="chat"]{background-image:url("' + _gb + '") !important;background-size:cover !important;background-position:center !important;background-repeat:no-repeat !important;background-color:transparent !important;}'
       + scope + ' [data-wk="body"]{background:transparent !important;background-image:none !important;}' : "";
-    applyGroupLook([bgCSS, one(typeof chatLayoutCSS === "function" ? chatLayoutCSS(g.layout) : ""), cssBySeg(g.customCSS || "", one)].filter(Boolean).join("\n"));
+    // 各人戴自己私聊里的头像框（她 2026-12-20）：按发言人挂 data-sid，比群那一格多一个属性，自然压过去；私聊没设的照群那一格
+    //   群里给这个人单独设的（deco["m:id"]）排第一，再是「跟私聊」时他私聊里的
+    const _has = d => d && (d.frame || d.pend);
+    const memberDeco = g.layout && typeof avatarDecoCSS === "function" ? (activeGroup.memberIds || []).map(id => {
+      const own = ((g.layout.deco || {})["m:" + id]);
+      const d = _has(own) ? own : g.layout.decoFollow ? (((settingsFor(id) || {}).layout || {}).deco || {}).ta : null;
+      return _has(d) ? avatarDecoCSS(d, '[data-me="0"][data-sid="' + String(id).replace(/["\\]/g, "") + '"]') : "";
+    }).filter(Boolean).join("\n") : "";
+    applyGroupLook([bgCSS, one(typeof chatLayoutCSS === "function" ? chatLayoutCSS(g.layout) : ""), memberDeco ? one(memberDeco) : "", cssBySeg(g.customCSS || "", one)].filter(Boolean).join("\n"));
   };
-  useEffect(() => { paintGroupLook(null); }, [activeGroup && activeGroup.id, groupSettings, screen]);
+  useEffect(() => { paintGroupLook(null); }, [activeGroup && activeGroup.id, groupSettings, screen, chatSettings]);
   // 线下也给每个人单独一张皮（她 2026-10-03：「线下每个角色能不能单独做一个美化页面」）。
   // ⚠️不另起一套：存在这个人的线下设置里（x_offlineSettings[charId].customCSS），
   //   编辑器用聊天那一份 ChatCssFields，限作用域用主题那一支 scopeCSS——
@@ -14916,7 +14924,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
 mood、action、wearing 与能力字段只记录已经形成的反应、状态或决定，不用来提前铺排剧情，也不用来给 word 补一段解释；没有真实变化或实际触发时，不要为了填字段制造内容。
 只输出一个合法 JSON 对象，不要代码块。
 【核心字段】
-thought: string，【每轮必须写，禁止 null、空串或省略】。${_biThoughtSpec}${THOUGHT_FIRST}${THOUGHT_MEANING_CHAR}${typeof THOUGHT_VOICE === "string" ? THOUGHT_VOICE : ""}${typeof stateExtraSpec === "function" && typeof stateTplFor === "function" && !sideRoom ? (x => x ? "\n" + x : "")(stateExtraSpec(_tplTurn)) : ""}
+thought: string，【每轮必须写，禁止 null、空串或省略】。${_biThoughtSpec}${THOUGHT_FIRST}${THOUGHT_MEANING_CHAR}${typeof THOUGHT_VOICE === "string" ? THOUGHT_VOICE : ""}${typeof stateExtraSpec === "function" && typeof stateTplFor === "function" ? (x => x ? "\n" + x : "")(stateExtraSpec(_tplTurn)) : ""}
 word: string[]，角色实际发送的消息。【一个元素＝一句话】：说了几句就给几个元素，别把几句话用逗号缝进同一个元素。**这一格不能空着**——她那头看到的就是这几条；只填了 action 而 word 是空的，她收到的是一行动作、一个字都没有。这一轮你确实不想开口，就用 silent 那一格（那是专门给「已读不回」的），别交一个空 word。${_biWordSpec}
 mood: {"label":"中文短词"}，本轮回应完成后的当前主导心情；重新判断不等于必须变化。
 【实时动作字段·普通角色每轮必填】
