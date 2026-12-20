@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.550";
+const APP_VERSION = "v91.551";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -36725,7 +36725,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     else {
       const _L = listenRef.current || {};
       const lib = (_L.songs || []).concat((_L.playlists || []).reduce((a, pl) => a.concat(pl.songs || []), [])); // 搜主库+所有歌单
-      const hit = lib.find(s => s.title && (s.title === want || s.title.includes(want) || want.includes(s.title))) || null;
+      // 歌单里只要标题被「歌名 歌手」包含就算命中，会把短名字的歌错放出来（她 2026-12-20：要《你要跳舞吗》新裤子，放出来是展轩《你》）：
+      //   拿歌名那一段比，短标题要跟歌名差不多长才算；带了歌手就先挑歌手对得上的
+      const _head = want.split(/\s+/)[0], _rest = want.slice(_head.length).trim().toLowerCase();
+      const _cands = lib.filter(s => s.title && (s.title === want || s.title === _head || s.title.includes(want) || (s.title.length >= Math.max(2, _head.length - 1) && (_head.includes(s.title) || s.title.includes(_head)))));
+      const hit = (_rest && _cands.find(s => String(s.artist || "").toLowerCase() && (_rest.includes(String(s.artist).toLowerCase()) || String(s.artist).toLowerCase().includes(_rest)))) || (_rest ? null : _cands[0]) || null;
       if (hit) playSong(hit.id);
       else if (musicReady) { // 歌单里没有→去网易云搜来放（她 2026-07-13 想要的"TA自己搜歌"，做靠谱）
         try { const s = await neteaseSearchBest(want, { throwOnError: true }); if (s) playSong(resultToSong(neteaseTrackInfo(s))); else toast("网易云也没搜到《" + want + "》"); } catch (e) { toast("搜歌失败：" + (e.message || "")); }

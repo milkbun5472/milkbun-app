@@ -196,3 +196,8 @@ test("心声卡点歌按歌名+歌手挑，不只取搜索第一条", () => {
   assert.match(app, /const neteaseSearchBest = async \(kw, opts\) =>/);
   assert.match(app, /const s = await neteaseSearchBest\(want, \{ throwOnError: true \}\); if \(s\) playSong\(/);
 });
+
+test("切歌查歌单不拿短标题去套「歌名 歌手」", () => {
+  assert.doesNotMatch(app, /want\.includes\(s\.title\)\)\) \|\| null;/);
+  assert.match(app, /const _head = want\.split\(/);
+});
