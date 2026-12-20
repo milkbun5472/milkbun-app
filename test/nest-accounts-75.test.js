@@ -100,8 +100,8 @@ test("纸条歪的角度照 id 算：同一张每次一样，不会一刷新就�
 
 test("预览截图：上传带上压好的图和第一张做的小图；纸条和详情按 /img/<id>/<n> 去取", () => {
   const up = nest.slice(nest.indexOf("function Upload("), nest.indexOf("function NestApp("));
-  assert.match(up, /resizeImageFile\(f, 900, 0\.78\)/, "预览图没在手机这头压小");
-  assert.match(up, /resizeImageFile\(f, 640, 0\.72\)/, "墙上那张小图没单独压");
+  assert.match(up, /SHOT_FULL = \{ cap: 250 \* 1024, tiers: \[\[900, \.78\]/, "预览图没在手机这头压小");
+  assert.match(up, /SHOT_THUMB = \{ cap: 46 \* 1024, tiers: \[\[640, \.72\]/, "墙上那张小图没单独压");
   assert.match(up, /images: shots\.map\(x => x\.full\), thumb: shots\.length \? shots\[0\]\.thumb : undefined/);
   assert.match(up, /accept: "image\/\*", multiple: true/);
   const slip = nest.slice(nest.indexOf("function Slip("), nest.indexOf("const Wall ="));
