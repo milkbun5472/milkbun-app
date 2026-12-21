@@ -11937,6 +11937,8 @@ async function generateOffline(p, ctx, session) {
       + ((!isDigital && ctx.photoSeenSpec) ? "\n\n" + ctx.photoSeenSpec.trim() : "")
       // 回应选项（群友 2026-10-16）：她开了才写。这三条是给【她】挑的，不进正文、不算你替她说话。
       + ((!isDigital && session.replyOpts) ? "\n【replyOpts·上面输出形状的追加项】再写 replyOpts：三条 " + userName + " 接下来可能的回应（字符串数组），用她的口吻、第一人称，每条一两句，可以带一个括号里的小动作。三条要走不同方向：一条顺着你这一拍、一条反着或逗你、一条把事情往别处带。只是给她挑的，正文 scene 里照旧不写她的话。" : "")
+      // 心声卡自己加的那几栏（她 2026-12-21「线下也可以 html 心声卡」→「都做了」）：线上那张卡的栏，线下这一拍也填
+      + (session.stateExtraSpec ? "\n【extra·上面输出形状的追加项】" + session.stateExtraSpec : "")
       + singlePassRevisionProtocol + (session.toyOn ? "\n【toy 格式】实际触发时填写 {\"pattern\":\"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge\",\"intensity\":1到20整数,\"duration\":1到90秒,\"reason\":\"配合当前场景的原因\"}。" : "");
   // 这一份拼装的头（人设/世界书/记忆/近况那一摞）单独留个名字：下面的收据要拿带记号的同一份对位
   const _bundleHead = isDigital ? buildBundle(ctx) : buildBundle(ctx, { offline: true });
@@ -12230,6 +12232,7 @@ async function generateOffline(p, ctx, session) {
     rewriteOpCounts,
     rewriteDraft: rewriteApplied ? draftScene : null,
     thought: cln(parsed.thought),
+    extra: (parsed.extra && typeof parsed.extra === "object" && !Array.isArray(parsed.extra)) ? parsed.extra : null,
     sayZh: session.sayZhOn ? offlineSayZhParse(parsed.sayZh) : null,
     impression: (parsed.impression && typeof parsed.impression === "object") ? parsed.impression : null,
     // ⚠️这一头是【白名单】：不写在这儿的字段，模型填了也会被原样丢掉。
