@@ -13348,7 +13348,7 @@ function ChatThread({
     }, h(OfflineLogCard, { m: m, t: t, sel: selMode && selIds.includes(i), onResummarize: onResummarizeOffline ? () => onResummarizeOffline(i) : null, onRestore: onRestoreOffline ? () => onRestoreOffline(i) : null, onUndo: onUndoResummarizeOffline ? () => onUndoResummarizeOffline(i) : null }));
     // ⚠️TA 替她记的备忘录/账本卡也是 role:"system"（kind:"recorded"）——不许被这里吞成一个空的「系统」小框（她 2026-09-29「不行啊宝宝」）
     if (m.kind === "ledgershare" || m.kind === "petshare" || m.kind === "impshare") return cardRow(i, m, h("div", { className: "flex justify-end" }, h(RecordedCard, { m })));
-    if (m.kind === "weathercard" && m.wx) return h("div", { key: i, className: "py-1 flex items-start gap-2 justify-start",
+    if (m.kind === "weathercard" && m.wx) return h("div", { key: i, "data-wk": "cardrow", "data-me": "0", "data-kind": "weathercard", className: "py-1 flex items-start gap-2 justify-start",
         onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress, onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
         onClick: selMode ? () => toggleSel(i) : undefined },
       charAvEl(),
@@ -13532,7 +13532,7 @@ function ChatThread({
     //   变成一个 40px 灰方块 + 「[图片]」——描述看不见、也点不开。
     if (m.kind === "file") {
       const fMine = m.role === "user";
-      return h("div", { key: i, className: "py-1 flex items-start gap-2 " + (fMine ? "justify-end" : "justify-start") },
+      return h("div", { key: i, "data-wk": "cardrow", "data-me": fMine ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (fMine ? "justify-end" : "justify-start") },
         !fMine && charAvEl(),
         h("div", { onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress, onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
           onClick: selMode ? () => toggleSel(i) : undefined,
@@ -13541,7 +13541,7 @@ function ChatThread({
     }
     if (m.kind === "photo") {
       const mine = m.role === "user";
-      return h("div", { key: i, className: "py-1 flex items-start gap-2 " + (mine ? "justify-end" : "justify-start") },
+      return h("div", { key: i, "data-wk": "cardrow", "data-me": mine ? "1" : "0", "data-kind": "photo", className: "py-1 flex items-start gap-2 " + (mine ? "justify-end" : "justify-start") },
         !mine && charAvEl(),
         h("div", {
           onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress,
