@@ -24278,7 +24278,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
   const [gSecOpen, setGSecOpenS] = useState(() => { try { return localStorage.getItem("x_gsetSec") || ""; } catch (e) { return ""; } });
   const setGSecOpen = v => { setGSecOpenS(v); try { localStorage.setItem("x_gsetSec", v); } catch (e) {} };
   // 分组跟下面那几张单独的卡长一个样（她 2026-11-20「你这弄的好看吗」：一半是光秃秃的一行字、一半是带色块的卡）：同一张卡、同一枚色块字
-  const G_SEC = { "群和成员": ["群", "#c0904f"], "他们怎么聊": ["聊", "#687f73"], "记得什么": ["记", "#6693c7"] };
+  const G_SEC = { "群和成员": ["群", "#c0904f"], "他们怎么聊": ["聊", "#687f73"], "记得什么": ["记", "#6693c7"], "长什么样": ["衣", "#9b7bc4"] };
   const gSection = (title, sub, ...kids) => {
     const on = gSecOpen === title, mk = G_SEC[title] || [title.slice(0, 1), "#8a8f99"], tint = mk[1];
     return h("div", { "data-wk": "gsetsection", "data-on": on ? "1" : "0", style: { marginTop: 8 } },
@@ -24500,7 +24500,9 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
           h("button", { key: "go" + String(o.v), "data-wk": "gsrouteoff", "data-on": gOffApiId === o.v ? "1" : "0", onClick: () => setGOffApiId(o.v), className: "active:opacity-70",
             style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", padding: "6px 12px", borderRadius: 999, background: gOffApiId === o.v ? t.ink : "transparent", color: gOffApiId === o.v ? t.bg2 : t.fog, border: "1px solid " + (gOffApiId === o.v ? t.ink : t.line) } }, o.t)))) : null,
     ),
-    gCard({ title: "这个群长什么样", char: "衣", tint: "#9b7bc4", state: (chatBg ? "有背景图 · " : "") + "已读 " + gOnOff(showRead) + " · 时间戳 " + gOnOff(showTime) }, null,
+    // 原来一张卡从背景装到心声卡，点开要一直滑（她 2026-12-21「美化那一块太长了能不能分多几个版块」）：收成一组，里面按管什么分四张
+    gSection("长什么样", "背景和显示 · 排版 · 整套和 CSS · 心声卡",
+    gCard({ title: "背景和显示", char: "衣", tint: "#9b7bc4", state: (chatBg ? "有背景图 · " : "") + "已读 " + gOnOff(showRead) + " · 时间戳 " + gOnOff(showTime) }, null,
     h("div", { className: "flex items-center justify-between pt-5" },
       h("div", { className: "pr-3" },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.sub } }, "群聊背景"),
@@ -24520,20 +24522,22 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
     gKeepRerolls ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "-2px 0 6px", lineHeight: 1.7 } },
       "重 Roll 不扔上一轮，最后一条底下左右翻着挑，最多留 5 版；每个人的心情、心声、动作、穿着、好感跟着那一版走。有转账、红包、照片这类真落了东西的那一版不留。") : null,
     dispRow("外语气泡显示「译」键（所有聊天通用）", transOn, v => { const nv = typeof v === "function" ? v(transKeyOn()) : !!v; setTransOn(nv); setTransKeyOn(nv); }),
-    h("div", { style: { marginTop: 18, paddingTop: 10, borderTop: "1px dashed " + t.line, fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "排版 · 气泡怎么摆"),
+    h(OnlineMediaSettings, null)),
+    gCard({ title: "排版 · 气泡怎么摆", char: "排", tint: "#5f8f9a", state: "头像 · 气泡 · 间距" }, null,
     h(ChatLayoutFields, { layout: gLayout, setLayout: setGLayout, taName: "群成员", group: true, members: members.map(c => ({ id: c.id, name: c.remark || c.name })), meNote: "（上面要打开「显示我的头像」才看得见）", onPeek: gPeekGo }),
+    ),
+    gCard({ title: "整套美化 · CSS", char: "式", tint: "#b07a9e", state: gCss ? "写了 CSS" : "没写 CSS" }, "导入导出整套、存本机，或者只给这个群写 CSS。",
     h(ChatLookPack, { group: true, fileBase: (group && group.name) || "群聊",
       getLook: () => ({ chatBg, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }) }),
       onApply: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || "");
         if (L.stateTpl && cleanStateTpl(L.stateTpl)) setGStateTpl({ html: cleanStateTpl(L.stateTpl).html, fields: [] }); } }),   // 整套替换，同单聊；心声卡带了才换
     h(ChatCssFields, { css: gCss, setCSS: setGCss, fileBase: (group && group.name) || "群聊", onPeek: gPeekGo, page: "gthread", title: "只给这个群写 CSS" }),
-    h("div", { style: { marginTop: 18, paddingTop: 10, borderTop: "1px dashed " + t.line, fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "心声卡 · 群里点成员头像"),
-    h(StateTplEditor, { value: gStateTpl, onChange: setGStateTpl, group: true }),
     group ? h(LookUndoRow, { count: () => (window.__lookCount ? window.__lookCount("group", group.id) : {}),
       step: dir => (window.__lookStep ? window.__lookStep("group", group.id, dir) : null),
       toast: window.__toast,
-      onDone: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || ""); } }) : null,
-    h(OnlineMediaSettings, null)),
+      onDone: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || ""); } }) : null),
+    gCard({ title: "心声卡 · 群里点成员头像", char: "心", tint: "#c48a6a", state: gStateTpl.html ? "用这个群自己写的" : "没写，用各人自己的" }, null,
+    h(StateTplEditor, { value: gStateTpl, onChange: setGStateTpl, group: true }))),
     gSection("记得什么", "世界书 · 记忆库 · 群规矩",
     // 世界书只给这个群（群友 2026-11-16 许愿：群里的小房间单独绑世界书，玩平行世界那间要一整套世界观）
     loreEntries && onLoreBulk ? gCard({ title: "世界书 · 只给这个群", char: "书", tint: "#8a6f4e", state: (() => { const n = loreEntries.filter(e => e && (e.groupIds || []).includes(group.id)).length; return n ? "绑了 " + n + " 条" : "没单独绑"; })() }, null,
