@@ -24105,6 +24105,10 @@ function LuckyCharsPanel({ lucky, clockId, onDrawLucky, onPickLucky, busy, setBu
             ? h("button", { "data-wk": "gluckyagain", onClick: () => onPickLucky && onPickLucky("again"), className: "w-full active:opacity-70",
                 style: { marginTop: 8, minHeight: 40, borderRadius: 10, border: "1px dashed #d9902b", background: "transparent", color: "#a8641a", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } },
                 "不喜欢这张，从剩下的再翻一张（不花调用）") : null,
+          (lk.seen || []).length ? h("div", { "data-wk": "gluckyseen", className: "pt-4" },
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "见过 · " + lk.seen.length + " 个 · 翻开过没选的，以后抽卡有机会再翻到"),
+            h("div", { className: "flex flex-wrap", style: { gap: 6 } }, lk.seen.slice().reverse().map((w, k) => h("span", { key: k, "data-wk": "gluckyseenword",
+              style: { padding: "4px 10px", borderRadius: 999, border: "1px dashed #d9902b88", color: "#a8641a", opacity: .8, fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))" } }, w)))) : null,
           book.length ? h("div", { "data-wk": "gluckybook", className: "pt-4" },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "收藏本 · " + book.length + " 个 · 点一个挂在名字旁边" + (lk.word ? "，再点一下换回正在点的「" + lk.word + "」" : "")),
             h("div", { className: "flex flex-wrap", style: { gap: 6 } }, book.slice().reverse().map((b, i) => { const on = lk.wear === b.word && !lk.hideBadge;
