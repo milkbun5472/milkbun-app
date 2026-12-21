@@ -3960,7 +3960,10 @@ function actLineAs(text, ta, toYou, toTa) {
   const HOLD = "\u0002";
   s = s.replace(ACT_PAIR, function (m) { return HOLD + ACT_PAIR_BACK.indexOf(m); });
   if (asTa) s = s.split("你").join(asTa);
-  mine.forEach(function (w) { s = s.split(" " + w).join("你").split(w).join("你"); });
+  // 名字后面跟着的称呼一起换（群友 2026-12-20：面具叫「xx酱」、设定里真名「xx」，动描成了「他看向你酱」）：
+  //   酱、ちゃん、さん、宝宝、姐姐这类贴在名字后面的，换成「你」时一起吃掉
+  const SUFFIX = "(?:酱|ちゃん|ちゃま|さん|さま|様|くん|君|桑|宝宝|宝贝|宝|姐姐|姐|妹妹|妹|小姐|同学)?";
+  mine.forEach(function (w) { const e = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); s = s.replace(new RegExp(" ?" + e + SUFFIX, "g"), "你"); });
   if (who) s = s.replace(/我/g, who);
   return s.replace(new RegExp(HOLD + "([0-2])", "g"), function (_, d) { return ACT_PAIR_BACK[+d]; });
 }
