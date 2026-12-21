@@ -10287,7 +10287,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _offListenSongs = _offListenOn ? (_offListenL.songs || []).concat((_offListenL.playlists || []).reduce((a, pl) => a.concat(pl.songs || []), [])).map(x => x && x.title).filter(Boolean).filter((t, i, arr) => arr.indexOf(t) === i).slice(0, 30) : [];
       if (typeof vclockUse === "function") vclockUse(charId);
       const _oocSoon = oocSoonLive(sideRoom ? scopeKey : charId);
-      const res = await generateOffline(offlineApiFor(charId), oCtx, { ...workSess, sayZhOn: !!(settingsFor(charId) || {}).bilingual && !(settingsFor(charId) || {}).engineerEyes, customNotes: [...(workSess.customNotes || []), ..._oocSoon], signal: _abort.signal, msgs: _timelineMsgs, hasOnlineInterlude: _onlineInterlude.length > 0, imageDataUrls: offImageDataUrls, photoOn: _offPhotoOn, photoDuo: _offPhotoOn && offlinePhotoCanDuo(char), photoMe: _offPhotoOn && canShootMe(char.id) ? ((povFor(char) || {}).tier || true) : false, replyOpts: !!osFor(charId).replyOpts, listenOn: _offListenOn, listenSongs: _offListenSongs, priorSummary: workSess.summary || "", narr: osNarr(charId), taste: workSess.taste || osTaste(charId), lengthMode: osFor(charId).lengthMode || "natural", looseOld: osFor(charId).looseOld, writeOnce: !!osFor(charId).writeOnce, maxTokens: osFor(charId).maxTokens, minWords: osFor(charId).minWords, toyOn: offToyOn, rerollAvoid: workSess.rerollAvoid || "" });
+      // 心声卡（她 2026-12-21「线下也可以 html 心声卡」）：跟线上同一张、同一个盲盒；先抽这一拍用哪张，只把那张的栏交给他
+      const _offTplRoll = !sideRoom && typeof stateTplRoll === "function" ? stateTplRoll(settingsFor(charId), (statesRef.current[charId] || {}).tplId) : null;
+      const _offTpl = _offTplRoll ? _offTplRoll.tpl : (!sideRoom && typeof stateTplFor === "function" ? stateTplFor(settingsFor(charId)) : null);
+      const res = await generateOffline(offlineApiFor(charId), oCtx, { ...workSess, stateExtraSpec: _offTpl && typeof stateExtraSpec === "function" ? stateExtraSpec(_offTpl) : "", sayZhOn: !!(settingsFor(charId) || {}).bilingual && !(settingsFor(charId) || {}).engineerEyes, customNotes: [...(workSess.customNotes || []), ..._oocSoon], signal: _abort.signal, msgs: _timelineMsgs, hasOnlineInterlude: _onlineInterlude.length > 0, imageDataUrls: offImageDataUrls, photoOn: _offPhotoOn, photoDuo: _offPhotoOn && offlinePhotoCanDuo(char), photoMe: _offPhotoOn && canShootMe(char.id) ? ((povFor(char) || {}).tier || true) : false, replyOpts: !!osFor(charId).replyOpts, listenOn: _offListenOn, listenSongs: _offListenSongs, priorSummary: workSess.summary || "", narr: osNarr(charId), taste: workSess.taste || osTaste(charId), lengthMode: osFor(charId).lengthMode || "natural", looseOld: osFor(charId).looseOld, writeOnce: !!osFor(charId).writeOnce, maxTokens: osFor(charId).maxTokens, minWords: osFor(charId).minWords, toyOn: offToyOn, rerollAvoid: workSess.rerollAvoid || "" });
       // 邮票册：线下写了一拍（重写那一拍不算）
       if (res && !(workSess && workSess.rerollAvoid) && typeof stampGain === "function") stampGain("beat");
       if (_abort.signal.aborted) return;             // 她点叉断掉了：回来的这一拍不落地
@@ -10399,7 +10402,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (offlineThought) { ost.thought = offlineThought; ost.thoughtUpdatedAt = stateNow; ost.thoughtSkips = 0; }
       else if (liveState.thought) { ost.thought = null; ost.thoughtUpdatedAt = 0; }
       if (sideRoom) setRoomThought(scopeKey, offlineThought, { mood: res.mood && res.mood.label, state: { ...res, action: offlineAction }, turnId: offTurnId });
-      else if (Object.keys(ost).length) { const ns = { ...liveState, ...ost, mood: res.mood && res.mood.label ? res.mood.label : liveState.mood, ts: Date.now(), turnId: offTurnId, affinityBefore }; setStateFor(charId, ns); pushStateHist(charId, ns); }
+      else if (Object.keys(ost).length || _offTpl) { const ns = { ...liveState, ...ost, mood: res.mood && res.mood.label ? res.mood.label : liveState.mood, ts: Date.now(), turnId: offTurnId, affinityBefore,
+          extra: _offTpl && _offTpl.fields.length && typeof pickStateExtra === "function" ? pickStateExtra(_offTpl, res.extra) : null, tplId: _offTplRoll ? _offTplRoll.id : null, offline: true };
+        setStateFor(charId, ns); pushStateHist(charId, ns); }
       // 线下角色自己冒泡（如 dongnian 自发）时，若你没在看这个角色的线下，挂个未读红点，聊天列表也顶上来（她 2026-07-23）
       if (!(offlineChar && offlineChar.id === charId) && viewRef.current.charId !== charId) bumpUnread(charId, 1);
       // 短期导演便签扣一轮（跟群线下同一支；失败/超时不扣，所以放在这儿不是 finally 里）
@@ -44724,8 +44729,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 「说话」切回线上＝下回从线上进；顶栏「离开」＝退到信息页，下回点进来还在线下（只记主线那一场）
     onClose: () => { if (offlineChar) setLastPlace(activeOfflineScopeKey, "online"); setOfflineChar(null); setOfflineRoomId("main"); },
     onExit: () => { if (offlineChar) setLastPlace(activeOfflineScopeKey, "offline"); setOfflineChar(null); setOfflineRoomId("main"); setScreen("messages"); },
-    onOpenState: () => { setStateCardRoomKey(offlineIsRoom(activeOfflineScopeKey) ? activeOfflineScopeKey : null); setStateCardChar(null); setStateCardGroup(false); setStateCardOpen(true); },
+    onOpenState: () => { setStateCardRoomKey(offlineIsRoom(activeOfflineScopeKey) ? activeOfflineScopeKey : null); setStateCardChar(offlineChar || null); setStateCardGroup(false); setStateCardOpen(true); },
     schedNow: roomTimeAwareFor(activeOfflineRoom, offlineChar.id) ? schedNowShowFor(offlineChar) : null,
+    // 每一拍附心声卡（她 2026-12-21）：线下设置开了才给；跟线上 stateInline 同一张卡、同一份历史（线下那一拍也记进去了，turnId 对得上）
+    stateInline: !offlineIsRoom(activeOfflineScopeKey) && (offlineSettings[offlineChar.id] || {}).stateCardInline && typeof StateTplCard === "function" ? (turnId => {
+      const hist = (stateHistRef.current || {})[offlineChar.id] || [], k = hist.findIndex(x => x && x.turnId === turnId);
+      if (k < 0) return null;
+      const e = hist[k], tpl = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(offlineChar.id), e.tplId) : null;
+      if (!tpl || !String(tpl.html || "").trim()) return null;
+      return React.createElement(StateTplCard, { tpl, character: offlineChar, state: e, mood: e.mood, affinity: affinities[offlineChar.id], history: hist.slice(k),
+        meAvatar: (offlineChar.myChatAvatar || ((profileFor(offlineChar.id) || {}).avatarImage) || "") });
+    }) : null,
     onOpenStyleLab: goStyleLab,
     onOpenSched: roomTimeAwareFor(activeOfflineRoom, offlineChar.id) ? (() => { calReturnRef.current = { screen: screen, offlineChar: offlineChar, roomId: offlineRoomId }; setSelSched(offlineChar.id); setOfflineChar(null); setOfflineRoomId("main"); setScreen("calendar"); }) : null
   }), offlineGroup && h(GroupOfflineMode, {
@@ -44781,6 +44795,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onOpenStyleLab: goStyleLab,
     settings: osFor("g_" + offlineGroup.id),
     onSaveSettings: patch => saveOfflineSettings("g_" + offlineGroup.id, patch),
+    // 每一拍附心声卡（她 2026-12-21「都做了」）：群设置里写了群的那张就用群的，没写用他自己聊天设置里那张（跟点头像弹出来的同一套）
+    stateInline: (osFor("g_" + offlineGroup.id) || {}).stateCardInline && typeof StateTplCard === "function" ? (m => {
+      const c = characters.find(x => x && x.id === m.senderId); if (!c) return null;
+      const hist = (stateHistRef.current || {})[c.id] || [], k = hist.findIndex(x => x && x.turnId === m.turnId);
+      if (k < 0) return null;
+      const e = hist[k], gt = typeof cleanStateTpl === "function" ? cleanStateTpl((gsFor(offlineGroup.id) || {}).stateTpl) : null;
+      const tpl = gt && String(gt.html || "").trim() ? gt : (typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(c.id), e.tplId) : null);
+      if (!tpl || !String(tpl.html || "").trim()) return null;
+      return React.createElement(StateTplCard, { tpl, character: c, state: e, mood: e.mood, affinity: affinities[c.id], history: hist.slice(k), meAvatar: ((meOfGroup(offlineGroup.id) || {}).avatarImage) || "" });
+    }) : null,
     // 群线下点头像看心声：和线上群一样，只有开了互通(states 才共享/会变)才可点
     // ⚠️配角例外：他那四样不看互通开关（她 2026-09-20），闭群里也点得开。
     //   谁点得开由组件那一处判（跟群线上同一份判法），这儿只负责把口子递过去。
