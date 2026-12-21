@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.562";
+const APP_VERSION = "v91.563";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -36987,6 +36987,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 本地音频：真文件 → 存 IndexedDB（持久），播放时取出建 objectURL
   const addLocalSong = async (file, title, artist) => {
     if (!file) return;
+    // iPhone 上选文件不再按 audio/* 筛（被音乐 App 认领的 mp3 会变灰），这里认一下是不是音频
+    if (typeof isAudioFile === "function" && !isAudioFile(file)) { toast("这个不像是音频文件（mp3、m4a、wav 这类才放得了）"); return; }
     const id = "sg_" + Date.now();
     try { await idbAudioPut(id, file); } catch (e) { toast("音频存储失败"); return; }
     saveListen(p => ({ ...p, songs: capListenSongs([{ id, source: "local", title: (title || "").trim() || file.name.replace(/\.[^.]+$/, ""), artist: (artist || "").trim(), ts: Date.now() }, ...(p.songs || [])]) }));
