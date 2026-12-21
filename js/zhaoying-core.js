@@ -1576,7 +1576,7 @@
   function resultImage(test, rec, name) {
     const W = 750, PAD = 48, c = document.createElement("canvas"), x = c.getContext("2d");
     const FONT = "'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif";
-    const wrap = (txt, size, maxW) => { x.font = size + "px " + FONT; const out = []; let line = "";
+    const wrap = (txt, size, maxW) => { x.font = size + "px " + FONT; if (typeof canvasWrap === "function") return canvasWrap(x, txt, maxW).filter((l, i, a) => l || i < a.length - 1); const out = []; let line = "";
       for (const ch of String(txt || "")) { if (ch === "\n" || x.measureText(line + ch).width > maxW) { out.push(line); line = ch === "\n" ? "" : ch; } else line += ch; }
       if (line) out.push(line); return out; };
     const rows = [];

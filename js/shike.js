@@ -185,7 +185,7 @@
         return await new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = url; });
       } catch (e) { return null; }
     };
-    const wrap = (ctx2, text, maxW) => { const out = []; let line = ""; for (const ch of String(text)) { if (ch === "\n" || ctx2.measureText(line + ch).width > maxW) { out.push(line); line = ch === "\n" ? "" : ch; } else line += ch; } if (line) out.push(line); return out; };
+    const wrap = (ctx2, text, maxW) => { if (typeof canvasWrap === "function") return canvasWrap(ctx2, text, maxW).filter((l, i, a) => l || i < a.length - 1); const out = []; let line = ""; for (const ch of String(text)) { if (ch === "\n" || ctx2.measureText(line + ch).width > maxW) { out.push(line); line = ch === "\n" ? "" : ch; } else line += ch; } if (line) out.push(line); return out; };
     const exportLong = async (c, items) => {
       if (exporting) return;
       setExporting(true);

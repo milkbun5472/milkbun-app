@@ -31,6 +31,7 @@
 
   // ── 存到手机：正面在上、背面在下，画成一张 ──
   function wrap(ctx, text, maxW) {
+    if (typeof canvasWrap === "function") return canvasWrap(ctx, text, maxW).filter((l, i, a) => l || i < a.length - 1);
     const out = []; let line = "";
     for (const ch of String(text || "")) { if (ch === "\n") { out.push(line); line = ""; continue; }
       if (ctx.measureText(line + ch).width > maxW && line && !/[，。！？、；：,.!?;:」』）)…~～]/.test(ch)) { out.push(line); line = ch; } else line += ch; }
