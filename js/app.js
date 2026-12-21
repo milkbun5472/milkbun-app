@@ -13917,7 +13917,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       })();
       const tfHint = _pendingTf && _pendingTf.packet
         ? "\n【她给你发了个红包·还没拆】" + uName + " 发来一个红包" + (_pendingTf.note ? "，上面写着「" + _pendingTf.note + "」" : "") + "。你还不知道里面多少。"
-          + "\n· 拆就填 transferAccept:true（拆开里面是 " + moneyText(_pendingTf.amount, charId) + "，钱会真进你钱包）；不想收、嫌见外、正闹脾气，就填 transferAccept:false 退回去。"
+          + "\n· 拆就填 transferAccept:true（拆开里面是 " + moneyText(_pendingTf.amount, charId) + (_pendingTf.play ? "，这间房里的，不进钱包）；" : "，钱会真进你钱包）；") + "不想收、嫌见外、正闹脾气，就填 transferAccept:false 退回去。"
           + "\n· 第一条是还没拆时说的（那时你不知道多少，话里没有数字），拆开以后看到多少的反应从第二条起。收也好退也好，word 里都要有你自己的话。"
           + "\n· 这一轮顾不上就【省略 transferAccept】，红包继续放着。"
         : _pendingTf
@@ -14361,9 +14361,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // Protocol v2：能力格式在稳定 system 里只定义一次；每轮只报开放项与必要动态参数。
       // 小房间里没有转账、红包（她 2026-12-21 转群友：在房里说发了四次红包都看不到，回主房间一看四个全落在那儿）：
       //   钱包和转账单只在主聊天，房里既不告诉他能发，填了也不收
-      const openCaps = ["silent", "quote", "语音（写进 word 原位）"].concat(sideRoom ? [] : ["transfer", "redPacket"]).concat(["location", "gift", "takeout", "recall", "momentComment", "call", "laterPromise", "pat", "patSig"]);
+      //   房里照样能转（她 2026-12-21 选「可以转、没额度、不走钱包」）：卡落在这间房里，数目随剧情，不从谁的钱包扣
+      const openCaps = ["silent", "quote", "语音（写进 word 原位）", "transfer", "redPacket", "location", "gift", "takeout", "recall", "momentComment", "call", "laterPromise", "pat", "patSig"];
       const capState = [];
-      if (sideRoom) capState.push("这间房里转不了账、也发不了红包：transfer、redPacket 一律留空，话里也别说已经转了、发了。");
+      if (sideRoom) capState.push("这间房里的转账、红包只在这间房里：不走你的钱包、也没有额度，数目跟着这间房里的情形来。");
       // ⚠️这一段【必须排在 capState 声明之后】：v69.30 我把它写在上面那个
       //   photoSeen 块里，而 capState 是 const，于是每次走到这儿都是
       //   「Cannot access 'capState' before initialization」——整条回复直接发不出去
@@ -14716,7 +14717,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // ⚠️transferAccept（她转过来那一笔收不收）写得很全，可【TA 主动转给她】这一头
       //   一直只有字典里那句「transfer=转账」——跟语音、电话、红包是同一种空白
       //   （她 2026-09-15：「发红包和转账这俩也不常用」）。
-      if (!sideRoom) capState.push("transfer：她提到要花钱、手头紧、要打车、生病要买药、加班没吃饭、"
+      capState.push("transfer：她提到要花钱、手头紧、要打车、生病要买药、加班没吃饭、"
         + "或者你就是想让她手头宽松点——想转就转，**不必等她开口要**，也不必非得是什么大事。"
         + "note 写你转这笔的那句话（「打车回去」「别省」），数字之外还有一句话。"
         + "**这笔钱会真的从你钱包里扣掉**，所以数目按你自己的处境来；她可能退回来，那也正常。"
@@ -15877,7 +15878,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 省略这个字段＝这轮没顾上点开，卡继续挂着。
       let _tfTook = false;
       if (_pendingTf && (parsed.transferAccept === true || parsed.transferAccept === false)) {
-        respondTransfer(charId, _pendingTf.tid, parsed.transferAccept === true);
+        respondTransfer(charId, _pendingTf.tid, parsed.transferAccept === true, sideRoom ? chatKey : undefined);
         _tfTook = parsed.transferAccept === true;
       }
       // 她那张请示：跟转账同一处结——回执落在这一轮最上面，他先盖章再说话
@@ -16397,9 +16398,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         delivered = true;
       }
       // TA 主动转账 / 发位置 / 给亲属卡
-      if (sideRoom) { parsed.transfer = null; parsed.redPacket = null; }
-      if (parsed.transfer && Number(parsed.transfer.amount) > 0) { postCharTransfer(charId, Number(parsed.transfer.amount), parsed.transfer.note || ""); delivered = true; }
-      if (parsed.redPacket && Number(parsed.redPacket.amount) > 0) { postCharTransfer(charId, Number(parsed.redPacket.amount), parsed.redPacket.note || "", { packet: true }); delivered = true; }
+      // 房里的：落在这间房（chatKey）、标 play，不扣他钱包
+      if (parsed.transfer && Number(parsed.transfer.amount) > 0) { postCharTransfer(charId, Number(parsed.transfer.amount), parsed.transfer.note || "", sideRoom ? { play: true } : undefined, sideRoom ? chatKey : undefined); delivered = true; }
+      if (parsed.redPacket && Number(parsed.redPacket.amount) > 0) { postCharTransfer(charId, Number(parsed.redPacket.amount), parsed.redPacket.note || "", sideRoom ? { packet: true, play: true } : { packet: true }, sideRoom ? chatKey : undefined); delivered = true; }
       // 存钱罐：TA 的手。只认主聊天（上面 capState 也只在主聊天开）
       if (parsed.jar && typeof parsed.jar === "object" && !sideRoom && jarOpen(charId)) {
         const _j = parsed.jar, _op = String(_j.op || "").trim();
@@ -26634,9 +26635,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   });
   // 转账：联动我的钱包和角色钱包，并在聊天里留一条转账消息
   // 我转给 TA：入队一张待处理转账卡，钱在 TA 接受后才动
-  const sendTransfer = (charId, amount, note, extra) => {
+  // key：房里发的落在那间房的聊天（她 2026-12-21），extra.play＝不走钱包、不看余额、不刷亲属卡
+  const sendTransfer = (charId, amount, note, extra, key) => {
     const a = Math.round(Number(amount) * 100) / 100;
     if (a <= 0) return;
+    if (extra && extra.play) {
+      const char0 = characters.find(c => c.id === charId);
+      pChat(key || charId, p => [...p, { role: "user", kind: "transfer", tid: "tf_" + Date.now(), dir: "toChar", amount: a, note: note || "", status: "pending", play: true, ...(extra.packet ? { packet: true } : {}),
+        content: extra.packet ? "[红包] 你给 " + char0.name + " 发了个红包" + (note ? "（" + note + "）" : "") : "[转账] 你向 " + char0.name + " 转了 " + moneyText(a, charId) + (note ? "（" + note + "）" : ""), ts: Date.now(), read: false }]);
+      toast(extra.packet ? "红包发出去了（这间房里的，不走钱包）" : "转账已发出（这间房里的，不走钱包）");
+      return;
+    }
     // 刷别人给她的亲属卡转（不许刷收款人自己那张——拿他的钱转给他）
     const kin = extra && extra.kin && extra.kin !== charId ? extra.kin : null;
     if (kin ? kinRemainOf(kin) < a : spendableOf(maskKeyOf(charId)) < a) {
@@ -26666,12 +26675,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     toast(extra && extra.packet ? "红包发出去了，等 TA 拆开" : "转账已发出，等 TA 点开");
   };
   // TA 转给我（AI 在回复里决定）：入队待处理卡，我接受才入账
-  const postCharTransfer = (charId, amount, note, extra) => {
+  const postCharTransfer = (charId, amount, note, extra, key) => {
     let a = Math.round(Number(amount) * 100) / 100;
     if (a <= 0) return;
+    const _play = !!(extra && extra.play);
     // 掏不出来的钱不许掏（她 2026-08-26：阿屿转了 15000，人直接欠到 -14000 还在涨）。
     // 提示词里已经告诉TA余额了，这里是代码侧的保证：封顶到TA真有的钱，一分不剩就不转。
-    const _w = charWalletRef.current[charId];
+    const _w = _play ? null : charWalletRef.current[charId];
     if (_w && _w.init) {
       const bal = Number(_w.balance) || 0;
       if (bal <= 0) return;
@@ -26679,7 +26689,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     const char = characters.find(c => c.id === charId);
     const tid = "tfc_" + Date.now();
-    pChat(charId, p => [...p, {
+    pChat(key || charId, p => [...p, {
       role: "assistant",
       turnId: "tf_" + Date.now(),
       kind: "transfer",
@@ -26696,10 +26706,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return { tid, amount: a };
   };
   // 结算：accept=接受入账；false=退回（只提示不动钱）
-  const respondTransfer = (charId, tid, accept) => {
+  const respondTransfer = (charId, tid, accept, key) => {
     const char = characters.find(c => c.id === charId);
-    const card = (chatsRef.current[charId] || []).find(m => m.kind === "transfer" && m.tid === tid);
+    const ck = key || charId;
+    const card = (chatsRef.current[ck] || []).find(m => m.kind === "transfer" && m.tid === tid);
     if (!card || card.status !== "pending") return;
+    // 房里的那张（play）：只改卡的状态、留回执，钱一分不动
+    if (card.play) {
+      pChat(ck, p => p.map(m => m.kind === "transfer" && m.tid === tid ? { ...m, status: accept ? "accepted" : "returned" } : m));
+      const nm0 = char ? char.name : "对方", W0 = card.packet ? "红包" : "转账";
+      const line0 = accept ? (card.dir === "toChar" ? nm0 + " 领取了你的" + W0 : "你领取了 " + nm0 + " 的" + W0) : (card.dir === "toChar" ? nm0 + " 退回了你的" + W0 : "你退回了 " + nm0 + " 的" + W0);
+      pChat(ck, p => [...p, { role: "system", kind: "system", content: line0 + " " + moneyText(card.amount, charId), ts: Date.now(),
+        receipt: { side: card.dir === "toChar" ? "char" : "me", amount: card.amount, note: card.note || "", status: accept ? "accepted" : "returned", play: true, ...(card.packet ? { packet: true } : {}) } }]);
+      return;
+    }
     // 刷亲属卡的那一笔，收下那一刻才刷；额度这时不够了就当退回
     if (accept && card.dir === "toChar" && card.kin && !kinCharge(card.kin, card.amount, (card.packet ? "给 " : "转账给 ") + (char ? char.name : "对方") + (card.packet ? " 的红包" : ""), "transfer")) accept = false;
     if (accept) {
@@ -40448,8 +40468,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     archCount: activeRoomId === "main" ? (chatArch[activeChar.id] || 0) : 0,
     onLoadOlder: activeRoomId === "main" ? loadChatArchive : null,
     onShootMe: (scene, third) => shootMeOnline(activeChar.id, window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id, scene, third),
-    onSendTransfer: (amount, note, packet, kin) => runRoomAction(activeChar.id, "transfer", () => sendTransfer(activeChar.id, amount, note, packet || kin ? { ...(packet ? { packet: true } : {}), ...(kin ? { kin: kin } : {}) } : undefined)),
-    onRespondTransfer: (tid, accept) => runRoomAction(activeChar.id, "transferAccept", () => respondTransfer(activeChar.id, tid, accept)),
+    onSendTransfer: (amount, note, packet, kin) => { const _rm = window.ChatRooms && window.ChatRooms.get(activeChar.id, activeRoomId), _side = !!(_rm && !_rm.main);
+      return _side ? sendTransfer(activeChar.id, amount, note, { play: true, ...(packet ? { packet: true } : {}) }, window.ChatRooms.chatKey(activeChar.id, activeRoomId))
+        : sendTransfer(activeChar.id, amount, note, packet || kin ? { ...(packet ? { packet: true } : {}), ...(kin ? { kin: kin } : {}) } : undefined); },
+    onRespondTransfer: (tid, accept) => { const _rm = window.ChatRooms && window.ChatRooms.get(activeChar.id, activeRoomId), _side = !!(_rm && !_rm.main);
+      return respondTransfer(activeChar.id, tid, accept, _side ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : undefined); },
     // 拆开TA寄来的那个盒子（她 2026-09-19）。盖子掀开这件事只发生一次，记在那条消息上——
     // ⚠️认的是 turnId 不是数组下标：聊天会删消息、会翻旧的，下标一变就拆错了那一盒。
     onOpenGift: msg => {

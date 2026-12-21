@@ -18656,8 +18656,9 @@ function TransferCard({
   const t = useTheme();
   const pending = m.status === "pending";
   const canAct = pending && m.dir === "toMe"; // 我是收款方，可操作
-  const statusLabel = m.receiptCard ? (m.status === "accepted" ? "已收款" : "已退还")
-    : m.status === "accepted" ? "已收款" : m.status === "returned" ? "已退回" : m.dir === "toChar" ? "等待 TA 接受" : "待接收";
+  // 房里发的（play，她 2026-12-21）：状态后面标一句，跟主聊天里真走钱包的分得开
+  const statusLabel = (m.receiptCard ? (m.status === "accepted" ? "已收款" : "已退还")
+    : m.status === "accepted" ? "已收款" : m.status === "returned" ? "已退回" : m.dir === "toChar" ? "等待 TA 接受" : "待接收") + (m.play ? " · 这间房里的" : "");
   // 这张纸自己的颜色：它是一张纸，不跟主题走（同礼物盒 / 情书 / 亲属卡）
   const PAPER = "#fbf7ee", PAPER_D = "#f3ebdc", RULE = "rgba(70,52,28,.16)";
   const INK = "#3a3025", FADE = "rgba(58,48,37,.52)";

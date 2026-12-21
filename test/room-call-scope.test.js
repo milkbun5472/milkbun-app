@@ -152,7 +152,7 @@ test('旧通话晚到结果不能写入新通话，主房默认键保持兼容',
 });
 test('能力提示与执行同一张表；学习游戏与本房通话不被一刀切',()=>{
   const f=setup();
-  for(const field of ['whisper','carve','toGroup','memo','ledger','transfer','transferAccept']) {
+  for(const field of ['whisper','carve','toGroup','memo','ledger']) {
     assert.equal(Rooms.allowsField(f.room,field),false);
     assert.equal(Rooms.allowsField(null,field),true);
   }
