@@ -28460,21 +28460,26 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };  // 角色出题（她 2026-12-16「花一次调用让某个角色出题，其他角色回答，跟网友的题混着出，自己永远抽不到自己的」）：
   //   题照旧进那一个总库（一行一句），谁出的另记一张 x_anonQBy { 题: 角色id }——抽题时按这张把他自己出的筛掉
   const anonQByOf = () => { try { const v = loadJSON("x_anonQBy", {}); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
-  const brewCharAnonQs = async char => {
+  // 出几道她挑（8 / 20 / 40）。多于 10 道就分组，每组掷一个他这回从哪儿问起——同一个人一口气写几十道会长成一个味（网友那批也是这么分的）
+  const CHAR_ASK_ANGLE = ["最近心里一直搁着、放不下的事", "对身边的人、对关系的好奇", "日常里的小习惯和小事", "想不通的大问题", "有点冒犯、想试探人的", "关于过去和以后", "自己不好意思当面问的", "纯粹觉得好玩、随口一问的"];
+  const brewCharAnonQs = async (char, nAsk) => {
     if (!active || !char) { toast("请先到设置配置 API"); return; }
     setAnonBusy(true);
     try {
       const have = (anonPool || []).slice(0, 60).join(" / ");
+      const _askN = [8, 20, 40].includes(Number(nAsk)) ? Number(nAsk) : 8, _askGroups = Math.ceil(_askN / 10);
+      const _askAngles = CHAR_ASK_ANGLE.slice().sort(() => Math.random() - 0.5).slice(0, _askGroups);
       const d = await runProbe(apiFor(char.id), ctxFor(char), {
         voice: true, logFrom: "匿名箱·角色出题",
         instruction: "你在一个匿名树洞里，往箱子里丢几个问题。箱子会被随机递到某个人手上，你不知道是谁收到：可能是你认识的人，也可能完全不认识。\n"
-          + "写 8 个你自己真会想问的问题：照你这个人在意什么、好奇什么、最近心里搁着什么去问，用你平时说话的口气，长短、语气各不一样。\n"
+          + "写 " + _askN + " 个你自己真会想问的问题：照你这个人在意什么、好奇什么、最近心里搁着什么去问，用你平时说话的口气，长短、语气各不一样。\n"
+          + (_askGroups > 1 ? "分成 " + _askGroups + " 组写，每组大约 " + Math.ceil(_askN / _askGroups) + " 个，每组从下面这个方向问起（还是你这个人在问，只是心思落在不同地方）：\n" + _askAngles.map((x, i) => "〔第" + (i + 1) + "组〕" + x).join("\n") + "\n" : "")
           + "这是匿名的：不许写你的名字、身份，也不许带能认出你是谁的细节；也别假设收到的人是谁、做什么的。每条是一句问完了的话。"
           + (have ? "\n【箱子里已经有这些，别重复，也别换个说法再写一遍】" + have : ""),
         schemaHint: "{\"items\":[{\"question\":\"一句问话\"}]}"
       });
       const seen = {}; (anonPool || []).forEach(q => { seen[q] = 1; });
-      const fresh = ((d && Array.isArray(d.items)) ? d.items : []).map(x => String((x && x.question) || x || "").trim()).filter(q => q && q.length <= 200 && !seen[q] && (seen[q] = 1)).slice(0, 12);
+      const fresh = ((d && Array.isArray(d.items)) ? d.items : []).map(x => String((x && x.question) || x || "").trim()).filter(q => q && q.length <= 200 && !seen[q] && (seen[q] = 1)).slice(0, _askN + 4);
       if (!fresh.length) throw new Error("这次没出成题");
       const by = anonQByOf(); fresh.forEach(q => { by[q] = char.id; }); saveJSON("x_anonQBy", by);
       const next = saveAnonPool([...(anonPool || []), ...fresh]);

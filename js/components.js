@@ -15134,6 +15134,7 @@ function AnonRedoPeek({ orig, A }) {
 }
 function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, onSaveMask, onOpenMe, onBrew, onCharAsk, onOpen, onBack }) {
   const [askPick, setAskPick] = useState(false);   // 让角色出题：挑一个人
+  const [askN, setAskN] = useState(8);   // 出几道（她 2026-12-21「网友不是能出100道吗」）：8 / 20 / 40，多的那几档分组、每组换一个方向
   const t = useTheme();
   const A = ANON_INK;
   const scrollRef = useRef(null);
@@ -15165,7 +15166,12 @@ function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, 
           style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: A.ink, border: `1px solid ${A.line}`, borderRadius: 999, padding: "6px 13px", opacity: busy ? .5 : 1 } }, "角色出题") : null),
       askPick ? h("div", { "data-wk": "anoncharask", style: { marginTop: -8, marginBottom: 16, padding: "11px 13px", borderRadius: 14, background: A.card, border: `1px solid ${A.line}` } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.55, color: A.fog, marginBottom: 8 } }, "挑一个人，花一次调用，让 Ta 匿名写一批问题混进题库。别人抽题时可能抽到，Ta 自己永远抽不到自己出的；答完那条会标是谁出的题。"),
-        h("div", { className: "flex flex-wrap", style: { gap: 6 } }, (characters || []).map(c => h("button", { key: c.id, "data-wk": "anoncharaskpick", disabled: busy, onClick: () => { setAskPick(false); onCharAsk(c); }, className: "active:opacity-70",
+        h("div", { "data-wk": "anoncharaskn", className: "flex items-center", style: { gap: 6, marginBottom: 8 } },
+          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: A.fog } }, "出几道"),
+          [8, 20, 40].map(n => h("button", { key: n, "data-wk": "anoncharaskcount", "data-on": askN === n ? "1" : "0", onClick: () => setAskN(n), className: "active:opacity-70",
+            style: { minHeight: 28, padding: "0 11px", borderRadius: 999, border: `1px solid ${askN === n ? A.ink : A.line}`, background: askN === n ? A.ink : "transparent", color: askN === n ? A.card : A.fog, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, n)),
+          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: A.fog } }, askN > 8 ? "分几组，每组换个方向问" : "")),
+        h("div", { className: "flex flex-wrap", style: { gap: 6 } }, (characters || []).map(c => h("button", { key: c.id, "data-wk": "anoncharaskpick", disabled: busy, onClick: () => { setAskPick(false); onCharAsk(c, askN); }, className: "active:opacity-70",
           style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: `1px solid ${A.line}`, color: A.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", opacity: busy ? .5 : 1 } }, c.remark || c.name)))) : null,
       h("div", { "data-wk": "anongrid", className: "grid grid-cols-2 gap-3" },
         // 她自己那一张：跟角色的卡同一个形状（同一种东西＝同一种卡面），
