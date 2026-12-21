@@ -43578,7 +43578,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   else if (screen === "listen") body = h(ListenTogether, {
     // 边听边说（listen-talk.js）：上下文走 ctxFor；说的每一句原样落进单聊（via:"listen"）。
     //   从一起听房进来、陪听的还是那一位：落进那间房、TA读那间房（listenBound），房被删了就照旧落单聊
-    profile: profile, active: active, toast: toast,
+    profile: listen && listen.partnerId ? profileFor(listen.partnerId) : profile, active: active, toast: toast,
     ...(function () {
       const lr = listenRoom, room = lr && String(listen.partnerId) === String(lr.charId) ? listenRoomOf(lr.charId, lr.roomId) : null;
       if (!room) return { ctxFor: ctxFor, listenRoomName: "", talkKey: "" };
