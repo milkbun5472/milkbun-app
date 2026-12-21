@@ -14061,7 +14061,13 @@ async function summarizeChatBlock(p, ctx, newMsgs) {
   const text = newMsgs.map(m => (m.role === "user" ? ((ctx.profile && ctx.profile.name) || "用户") : ctx.char.name) + ": " + gameChatText(m)).join("\n");
   // 七要素清单（v47.77 借 LNPhone conclusion 规范）：让浓缩段不只记事件、还留住氛围和悬着的事
   const system = "把下面这【一段新对话】浓缩成一小段第三人称记忆。这段要覆盖到（有则写、无则跳，别硬凑）：①发生的关键事件 ②聊的主题 ③两人此刻的关系氛围（如刚吵完在冷战/正在暧昧/和好如初）④用户显露的情绪与需求 ⑤角色的情绪与态度 ⑥未完成的事（答应了没做的、约好的、话说一半的）⑦红包转账礼物照片等功能事件。具体可回看、信息密度高。这是要【追加】到长期记忆末尾的一段，别逐字复述对话、别复述早前已知的旧事、别升华总结。只输出这一段正文，别加标题。";
-  return (await callAI(p, system + gameChatSummaryContext(newMsgs) + "\n\n【新对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "总结聊天" })).trim();
+  // 断流、写到上限的那一半不当成功（群友 2026-12-21「总结记忆失败了，这个站子老是莫名其妙断」）：
+  //   半截的浓缩存进长期记忆就是一段烂尾的话，还会把「已浓缩到哪」往前挪、那一段再也不重浓缩。直接报错，下一轮自己重来
+  let _fin = "";
+  const out = (await callAI(p, system + gameChatSummaryContext(newMsgs) + "\n\n【新对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "总结聊天", onFinish: r => { _fin = String(r || ""); } })).trim();
+  if (!out) throw new Error("浓缩没写出东西");
+  if (_fin === "cut" || _fin === "length") throw new Error(_fin === "cut" ? "浓缩写到一半断了" : "浓缩写到上限没写完");
+  return out;
 }
 // ============================================================
 // storage / utils / geo / mood

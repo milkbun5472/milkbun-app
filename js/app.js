@@ -12347,7 +12347,15 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             return n;
           });
           toast("已更新长期记忆");
-        } catch (e) {/* silent */}
+        } catch (e) {
+          // 没浓缩成要说一声（群友 2026-12-21：本体模式「总结不出记忆好急」，不知道什么时候才会再来）：
+          //   「浓缩到哪」没往前挪，他下一次回完话就自己重来；同一个人十分钟内只提醒一次
+          const _k = "sumFail_" + charId, _now = Date.now();
+          if (!(window.__sumFailAt || {})[_k] || _now - window.__sumFailAt[_k] > 600000) {
+            window.__sumFailAt = Object.assign({}, window.__sumFailAt || {}, { [_k]: _now });
+            toast("长期记忆这次没浓缩成（" + String((e && e.message) || "线路断了").slice(0, 30) + "），他下次回完话会自己再试");
+          }
+        }
       }
     }
   };
