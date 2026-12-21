@@ -134,7 +134,7 @@ test("平行人生：档案、通信、一天、见面、回到现在都接上�
 test("旅行：路上小意外、纪念品、回明信片、旅行手账、下一站接新旅行", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8"), trip = fs.readFileSync(path.join(__dirname, "..", "js", "camera-trip.js"), "utf8"), cm = fs.readFileSync(path.join(__dirname, "..", "js", "camera.js"), "utf8");
   assert.match(app, /const tripMore = async \(kind, trip, idx, extra\) =>/);
-  assert.match(app, /onTripCard: tripCard, onTripMore: tripMore/); assert.match(cm, /onTripMore: props\.onTripMore/);
+  assert.match(app, /onTripCard: tripCard,(?: onTripReshoot: tripReshoot,)? onTripMore: tripMore/); assert.match(cm, /onTripMore: props\.onTripMore/);
   assert.match(app, /mishap 写这一站路上碰上的一件计划外的小事/); assert.match(app, /souvenir 是你在这一站给/);
   assert.match(trip, /mishap: r\.mishap \|\| "", souvenir: r\.souvenir \|\| null/);
   assert.match(trip, /const nextTrip = \(\) =>/); assert.match(trip, /const sendAt = async idx =>/); assert.match(trip, /remember: false/); assert.ok(trip.includes('"data-part": "resend"'));

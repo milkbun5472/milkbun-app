@@ -16874,8 +16874,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 写的时候给它看真聊过的东西（她 2026-12-16「模型直接编了一堆不存在的东西」）：原来只给最近 8 条，前因后果全靠它编。
   //   现在往回交到 12 万字、标清谁说的，并要它只写这里面真发生过的
   const longFileHistory = chatKey => {
-    const uN = (profile && profile.name) || "她";
     const char = characters.find(c => c.id === (String(chatKey).split("::room::")[0]));
+    const uN = ((char && profileFor(char.id)) || {}).name || "她";   // 他认的那张面具叫什么（她 2026-12-21 修跟角色说话写死主面具）
     return (chatsRef.current[chatKey] || []).filter(m => m && !m.recalled && !isOocMsg(m) && contextAllowsMessage(m) && m.content && m.kind !== "file")
       .slice(-1500).map(m => (m.role === "user" ? uN : m.role === "assistant" ? ((char && char.name) || "TA") : "旁白") + (m.ts ? "（" + fmtStampAI(m.ts) + "）" : "") + "：" + String(m.content).slice(0, 600))
       // 从最新往回装，装到 12 万字为止（她 2026-12-16「60 条不够，光骂他就骂了三百多条」）：一天吵下来几百条都进得去
@@ -35689,7 +35689,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!active) { toast("请先到设置配置 API"); return; }
     setDrawerReplyBusy(id);
     try {
-      const uN = (profile && profile.name) || "她";
+      const uN = (profileFor(char.id) || {}).name || "她";
       const d = await runProbe(apiFor(char.id), ctxFor(char), {
         voice: true, tag: "drawer",
         instruction: "你们已是恋人，有一个只有你俩才会去翻的抽屉。" + uN + " 往里放了一张给你的小纸条，你刚拉开抽屉看到：\n「" + String(item.text).slice(0, 600) + "」\n"
