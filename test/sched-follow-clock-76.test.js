@@ -38,7 +38,8 @@ test("清旧日程按他那只钟上的今天往前数 14 天，拨到过去的�
 
 test("「此刻照哪天的日程」只问 schedPlanOf：钟上那天没排就找前后一天", () => {
   assert.ok(/function schedPlanOf\(char, plans, at\)/.test(scr));
-  assert.ok(/plans\[k\] \|\| plans\[schedShiftDayKey\(k, -1\)\] \|\| plans\[schedShiftDayKey\(k, 1\)\]/.test(scr));
+  // 2026-12-21 收窄：只在跨日那几个小时借前后一天（凌晨 6 点前借昨天、晚上 6 点后借明天）
+  assert.ok(/if \(isFinite\(m\) && m < 360 && plans\[schedShiftDayKey\(k, -1\)\]\)/.test(scr) && /if \(isFinite\(m\) && m >= 1080 && plans\[schedShiftDayKey\(k, 1\)\]\)/.test(scr));
   assert.ok(!/plans\[schedLocalDayKey\(char\)\] \|\| \(schedFollowOn/.test(app), "还有自己另算一遍的");
   assert.ok((app.match(/schedPlanOf\(char, plans/g) || []).length >= 6);
 });

@@ -660,7 +660,8 @@
     return !room || room.main || !!(room.cognition && room.cognition[group]);
   }
   // 这些出口只实现了主线存档，不具备房间落点；提示和执行共用此表。
-  const MAIN_ONLY_FIELDS = ["moment", "momentComment", "transfer", "transferAccept", "gift", "takeout", "kinshipcard", "herkinspend", "shuaShare", "coupleInvite", "loveLetter", "whisper", "carve", "toGroup", "memo", "ledger", "health"];
+  // 转账、红包房里也能发（她 2026-12-21「小房间也搞可以转账，只不过没有额度不走钱包」）：卡落在房里、标 play，不动钱包
+  const MAIN_ONLY_FIELDS = ["moment", "momentComment", "gift", "takeout", "kinshipcard", "herkinspend", "shuaShare", "coupleInvite", "loveLetter", "whisper", "carve", "toGroup", "memo", "ledger", "health"];
   function allowsField(room, field) {
     return !room || room.main || !MAIN_ONLY_FIELDS.includes(field);
   }

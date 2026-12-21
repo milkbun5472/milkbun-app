@@ -1,0 +1,87 @@
+<!--栏
+问题 ｜ 他匿名发的一个问题，像知乎问题标题那样，把这一轮的事换个说法藏进去，欲盖弥彰
+描述 ｜ 问题底下的补充说明，第一人称，两到三句，越写越藏不住是在说谁
+话题 ｜ 这个问题挂的话题标签，正好三个，中间用空格隔开
+回答 ｜ 网友的回答，正好三条，每条单独一行，条与条之间只用换行分开，写成「答主名：回答」。答主名像知乎用户起的名字；每条回答两三句，三位答主的立场和口气各不相同，都在认真回答他这个问题
+追问 ｜ 他在第一条回答底下留的追问，一句，匿名，越问越暴露
+答主回复 ｜ 第一位答主回他追问的那一句，看穿了他
+关注 ｜ 只写一个整数，有多少人关注了这个问题
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#F6F6F6 !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(0,0,0,.14) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:none !important}
+html body [data-wk="statehead"] *{color:#121212 !important}
+html body [data-wk="statehead"] button{border-color:rgba(0,0,0,.12) !important;background:transparent !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;color:#121212}
+.w{background:#F6F6F6;border-radius:18px;overflow:hidden}
+.qa{background:#fff;padding:14px 16px 12px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags b{font-size:12px;font-weight:500;color:#056DE8;background:#EBF5FF;border-radius:999px;padding:3px 10px}
+.qt{margin-top:10px;font-size:19px;font-weight:700;line-height:1.4}
+.qd{margin-top:8px;font-size:14.5px;line-height:1.65;color:#444}
+.qm{display:flex;align-items:center;gap:14px;margin-top:12px;font-size:12px;color:#8590A6}
+.qm b{color:#121212;font-weight:600;margin-left:3px;font-variant-numeric:tabular-nums}
+.qb{display:flex;gap:8px;margin-top:12px}
+.qb span{flex:1;text-align:center;font-size:13.5px;font-weight:500;border-radius:4px;padding:8px 0}
+.qb span:first-child{background:#056DE8;color:#fff}
+.qb span:last-child{background:#EBF5FF;color:#056DE8}
+.anon{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:#8590A6}
+.anon i{width:18px;height:18px;border-radius:50%;background:#D3D3D3;display:inline-block}
+.hd{padding:10px 16px 6px;font-size:13px;color:#8590A6}
+.an{background:#fff;margin-bottom:8px;padding:14px 16px;opacity:0;transform:translateY(8px);transition:.4s}
+.an.on{opacity:1;transform:none}
+.au{display:flex;align-items:center;gap:8px}
+.au i{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:700;color:#fff}
+.au b{font-size:14px;font-weight:600}
+.au small{display:block;font-size:11.5px;color:#8590A6;font-weight:400}
+.at{margin-top:10px;font-size:15px;line-height:1.7;color:#121212}
+.af{display:flex;align-items:center;gap:14px;margin-top:12px;font-size:12px;color:#8590A6}
+.up{display:inline-flex;align-items:center;gap:4px;background:#EBF5FF;color:#056DE8;font-weight:500;border-radius:4px;padding:5px 10px}
+.up svg{width:11px;height:11px}
+.cm{margin-top:12px;background:#F8F8FA;border-radius:6px;padding:10px 12px}
+.cm p{font-size:13.5px;line-height:1.6;margin:3px 0}
+.cm p b{font-weight:600;color:#444;margin-right:4px}
+.cm p em{font-style:normal;font-size:10.5px;color:#056DE8;border:1px solid #9CC6FF;border-radius:3px;padding:0 3px;margin-right:4px;vertical-align:1px}
+.cm p.rp{padding-left:12px;border-left:2px solid #DDE7F5}
+.nav{display:flex;justify-content:space-between;padding:4px 16px 14px;font-size:12.5px;color:#8590A6}
+.nav span{cursor:pointer}.nav span.x{opacity:.35}
+</style>
+<div class="w">
+  <div class="qa">
+    <div class="tags" id="tags"></div>
+    <div class="qt" id="qt">{{问题}}</div>
+    <div class="qd" id="qd">{{描述}}</div>
+    <div class="anon"><i></i>匿名用户 · 刚刚提问</div>
+    <div class="qm"><span>关注者<b id="fo"></b></span><span>被浏览<b id="vw"></b></span></div>
+    <div class="qb"><span>关注问题</span><span>写回答</span></div>
+  </div>
+  <div class="hd" id="hc"></div>
+  <div id="ans"></div>
+  <div class="nav"><span id="pv">‹ 上一问</span><span id="nx">下一问 ›</span></div>
+</div>
+<script>(function(){
+var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)},T=[];
+var COL=['#3D8BFF','#FF8A3D','#28B78D','#A66BFF','#FF5A79'],TAG=['心理学话题下的优秀答主','情感博主','过来人','一个普通人','恋爱中'];
+function L(v,v2){var r=String(v||'');if(v2)r+='\n'+v2;return r.split(/\n+/).map(function(x){return x.replace(/^[\s\-·•]*(\d+[.、)\s]+)?/,'').trim()}).filter(Boolean)}
+function hs(s){var h=0;s=String(s||'');for(var j=0;j<s.length;j++)h=(h*31+s.charCodeAt(j))>>>0;return h}
+function fmt(n){return n>=10000?(Math.round(n/1000)/10)+' 万':String(n)}
+function show(d){d=d||{};T.forEach(clearTimeout);T=[];
+  var tg=$('tags');tg.innerHTML='';String(d['话题']||'').split(/[\s、，,#]+/).filter(Boolean).slice(0,4).forEach(function(w){var b=document.createElement('b');b.textContent=w;tg.appendChild(b)});
+  $('qt').textContent=d['问题']||'（这一轮没提问）';$('qd').textContent=d['描述']||'';$('qd').style.display=d['描述']?'':'none';
+  var fo=parseInt(String(d['关注']||'').replace(/\D/g,''),10)||((hs(d['问题'])%900)+40);$('fo').textContent=fmt(fo);$('vw').textContent=fmt(fo*37+(hs(d['描述'])%500));
+  var A=L(d['回答'],d['回答译']).slice(0,5),box=$('ans');box.innerHTML='';$('hc').textContent=A.length?A.length+' 个回答 · 默认排序':'';
+  A.forEach(function(x,k){var m=x.match(/^([^：:]{1,16})[：:]\s*([\s\S]*)$/),nm=m?m[1]:'知乎用户',tx=m?m[2]:x,h=hs(nm+tx);
+    var e=document.createElement('div');e.className='an';e.innerHTML='<div class="au"><i></i><div><b></b><small></small></div></div><div class="at"></div><div class="af"><span class="up"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l9 12H3z"/></svg>赞同 <span class="n"></span></span><span class="c"></span></div>';
+    var ic=e.querySelector('.au i');ic.style.background=COL[h%COL.length];ic.textContent=nm.charAt(0);e.querySelector('.au b').textContent=nm;e.querySelector('.au small').textContent=TAG[(h>>3)%TAG.length];
+    e.querySelector('.at').textContent=tx;e.querySelector('.n').textContent=fmt(Math.round(fo*(3-k)*0.9+(h%200)));e.querySelector('.c').textContent=(k===0&&d['追问']?2:(h%40)+1)+' 条评论';
+    if(k===0&&d['追问']){var c=document.createElement('div');c.className='cm';var p1=document.createElement('p');p1.innerHTML='<em>题主</em><b>匿名用户</b>';p1.appendChild(document.createTextNode(d['追问']));c.appendChild(p1);
+      if(d['答主回复']){var p2=document.createElement('p');p2.className='rp';var bb=document.createElement('b');bb.textContent=nm;p2.appendChild(bb);p2.appendChild(document.createTextNode(d['答主回复']));c.appendChild(p2)}e.appendChild(c)}
+    box.appendChild(e);T.push(setTimeout(function(){e.classList.add('on')},200+k*350))});
+  $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
+$('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};
+show(S.now);
+})();</script>

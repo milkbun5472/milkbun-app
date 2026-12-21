@@ -44,6 +44,7 @@
   }
   // 一起逛那句话：圆角白泡泡＋朝下的小尖，跟着贴纸头顶；拍照时同一个形状画进去
   function wrapText(ctx, text, maxW) {
+    if (typeof canvasWrap === "function") return canvasWrap(ctx, text, maxW).filter((l, i, a) => l || i < a.length - 1);
     const out = []; let line = "";
     for (const ch of String(text || "")) { if (ch === "\n") { out.push(line); line = ""; continue; } if (ctx.measureText(line + ch).width > maxW && line && !/[，。！？、；：,.!?;:」』）)…~～]/.test(ch)) { out.push(line); line = ch; } else line += ch; }
     if (line) out.push(line); return out;

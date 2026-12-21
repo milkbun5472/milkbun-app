@@ -36,6 +36,7 @@
     try { const c = document.createElement("canvas"); c.width = c.height = 2; const x = c.getContext("2d"); x.drawImage(im, 0, 0, 2, 2); x.getImageData(0, 0, 1, 1); return true; } catch (e) { return false; }
   }
   function wrap(ctx, text, max) {
+    if (typeof canvasWrap === "function") return canvasWrap(ctx, text, max);   // 按词折行那一份（engine.js）
     const out = [];
     String(text || "").split("\n").forEach(par => {
       let line = "";

@@ -1,0 +1,88 @@
+<!--栏
+她的台词 ｜ 她这一轮最需要他接住的那一句，原样摘出来
+选项 ｜ 恋爱游戏里弹出来的回答选项，正好三个，每个单独一行，条与条之间只用换行分开，每个一句。三个方向各不相同，都是他此刻真可能说出口的话
+选了 ｜ 他最后点下去的那一个，照抄上面某一条
+好感 ｜ 选完以后好感的变化，只写一个带正负号的整数，在负十到正十之间
+旁白 ｜ 选完以后画面上出现的一行旁白，像恋爱游戏的叙述文字，一句，写她听到以后的反应或者场景的变化
+没选的 ｜ 他看着没选的那两个选项时心里的一句，第一人称，短
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#F3EEF6 !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(110,80,140,.2) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:none !important}
+html body [data-wk="statehead"] *{color:#3D2E4A !important}
+html body [data-wk="statehead"] button{border-color:rgba(61,46,74,.15) !important;background:transparent !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;font-family:-apple-system,"PingFang SC",sans-serif;color:#3D2E4A}
+.w{background:#F3EEF6;border-radius:20px;padding:8px 8px 12px}
+.sc{position:relative;aspect-ratio:3/4.3;border-radius:18px;overflow:hidden;background:linear-gradient(160deg,#FBE3EE,#E5E0FA 55%,#D9EEF7)}
+.bg{position:absolute;inset:-10%;background-size:cover;background-position:center 30%;filter:blur(14px) saturate(1.2) brightness(1.08);opacity:.55}
+.sc:before{content:"";position:absolute;inset:0;background:radial-gradient(rgba(255,255,255,.55) 1px,transparent 1.5px) 0 0/16px 16px;opacity:.5;z-index:1}
+.sp{position:absolute;left:50%;bottom:22%;width:58%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;overflow:hidden;z-index:2;box-shadow:0 0 0 6px rgba(255,255,255,.6),0 20px 40px rgba(110,80,140,.25);background:#EADFF2}
+.sp img{width:100%;height:100%;object-fit:cover}
+.hud{position:absolute;left:12px;top:12px;z-index:5;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.75);backdrop-filter:blur(8px);border-radius:999px;padding:4px 10px 4px 6px;font-size:11px;font-weight:600;color:#C2457E}
+.hud svg{width:14px;height:14px}
+.hud .hb{width:60px;height:5px;border-radius:3px;background:#F3D5E3;overflow:hidden}
+.hud .hb i{display:block;height:100%;width:50%;background:linear-gradient(90deg,#FF9EC4,#E0588F);transition:width .8s}
+.ch{position:absolute;left:8%;right:8%;top:22%;z-index:6;display:flex;flex-direction:column;gap:10px}
+.op{position:relative;background:rgba(255,255,255,.82);backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,.95);border-radius:12px;padding:11px 14px;font-size:14.5px;line-height:1.45;text-align:center;color:#3D2E4A;box-shadow:0 6px 16px rgba(110,80,140,.15);opacity:0;transform:translateY(10px);transition:opacity .35s,transform .35s,background .3s,color .3s}
+.op.in{opacity:1;transform:none}
+.op.hov{background:rgba(255,255,255,.95);transform:scale(1.03)}
+.op.pick{background:linear-gradient(135deg,#FF9EC4,#B59BFF);color:#fff;border-color:transparent;transform:scale(1.04);box-shadow:0 8px 24px rgba(224,88,143,.4)}
+.op.fade{opacity:.25;transform:scale(.97)}
+.op.gone{opacity:0;transform:translateY(-6px)}
+.fx{position:absolute;left:50%;top:34%;z-index:7;transform:translate(-50%,0);font-size:20px;font-weight:800;color:#E0588F;text-shadow:0 2px 0 #fff,0 0 12px rgba(255,255,255,.9);opacity:0;pointer-events:none}
+.fx.go{animation:up 1.4s ease-out forwards}
+.fx.neg{color:#7A7F99}
+@keyframes up{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}20%{opacity:1;transform:translate(-50%,0) scale(1.1)}100%{opacity:0;transform:translate(-50%,-40px) scale(1)}}
+.tb{position:absolute;left:10px;right:10px;bottom:10px;z-index:6;background:rgba(255,255,255,.86);backdrop-filter:blur(12px);border-radius:14px;padding:18px 14px 12px;min-height:92px;box-shadow:0 8px 20px rgba(110,80,140,.15);border:1.5px solid rgba(255,255,255,.95)}
+.tb .nm{position:absolute;left:12px;top:-12px;background:linear-gradient(135deg,#FF9EC4,#B59BFF);color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:3px 12px;letter-spacing:.06em}
+.tb .nm.nar{background:#9C93B0}
+.tb p{font-size:15px;line-height:1.6;min-height:24px}
+.tb .nx{position:absolute;right:12px;bottom:8px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid #E0588F;animation:bob 1s infinite}
+@keyframes bob{50%{transform:translateY(3px)}}
+.menu{position:absolute;right:12px;top:14px;z-index:5;display:flex;gap:8px;font-size:9.5px;font-weight:700;letter-spacing:.08em;color:rgba(61,46,74,.45)}
+.after{margin-top:12px;padding:0 4px;font-size:13px;line-height:1.6;color:#7A6B88;opacity:0;transition:.5s}
+.after.on{opacity:1}
+.after b{display:block;font-size:10.5px;letter-spacing:.2em;color:#B4A6C2;font-weight:500;margin-bottom:2px}
+.after s{color:#B4A6C2}
+.nav{display:flex;justify-content:space-between;margin-top:10px;padding:0 4px;font-size:12px;color:#9C93B0}
+.nav span{cursor:pointer}.nav span.x{opacity:.35}
+</style>
+<div class="w"><div class="sc" id="sc"><div class="bg" id="bg"></div><div class="sp" id="sp"></div>
+  <div class="hud"><svg viewBox="0 0 24 24" fill="#E0588F"><path d="M12 21s-7-4.4-9.3-9A5 5 0 0 1 12 6a5 5 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z"/></svg>好感<div class="hb"><i id="hbi"></i></div></div>
+  <div class="menu"><span>SAVE</span><span>LOAD</span><span>AUTO</span></div>
+  <div class="ch" id="ch"></div>
+  <div class="fx" id="fx"></div>
+  <div class="tb"><span class="nm" id="tn">她</span><p id="tp"></p><i class="nx"></i></div>
+</div>
+<div class="after" id="after"><b>没选的那两个</b><span id="ns"></span></div>
+<div class="nav"><span id="pv">‹ 上一幕</span><span id="again">重新选</span><span id="nx">下一幕 ›</span></div></div>
+<script>(function(){
+var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,cur=S.now,$=function(x){return document.getElementById(x)},T=[],aff=50;
+var av=(S.now||{})['头像'];if(av){$('bg').style.backgroundImage='url("'+av+'")';var im=document.createElement('img');im.src=av;$('sp').appendChild(im)}else $('sp').style.display='none';
+function L(v,v2){var r=String(v||'');if(v2)r+='\n'+v2;return r.split(/\n+/).map(function(x){return x.replace(/^[\s\-·•]*([A-Da-d①②③\d][.、)\s]+)?/,'').trim()}).filter(Boolean)}
+function type(el,txt,t0,sp){el.textContent='';for(var k=1;k<=txt.length;k++)(function(k){T.push(setTimeout(function(){el.textContent=txt.slice(0,k)},t0+k*sp))})(k);return t0+txt.length*sp}
+function run(d){T.forEach(clearTimeout);T=[];var at=function(f,ms){T.push(setTimeout(f,ms))};
+  var nm=d['名字']||S.now['名字']||'他',O=L(d['选项'],d['选项译']).slice(0,4),pick=String(d['选了']||'').trim(),pi=-1,ch=$('ch');ch.innerHTML='';$('after').classList.remove('on');
+  O.forEach(function(x,k){if(pi<0&&pick&&(x===pick||x.indexOf(pick)>=0||pick.indexOf(x)>=0))pi=k});if(pi<0&&O.length)pi=0;
+  var tn=$('tn'),tp=$('tp');tn.textContent='她';tn.className='nm';var t=type(tp,String(d['她的台词']||''),200,55)+500;
+  var els=O.map(function(x,k){var e=document.createElement('div');e.className='op';e.textContent=x;ch.appendChild(e);at(function(){e.classList.add('in')},t+k*160);return e});
+  t+=O.length*160+700;
+  if(O.length){O.forEach(function(x,k){at(function(){els.forEach(function(e){e.classList.remove('hov')});els[k].classList.add('hov')},t+k*380)});t+=O.length*380+200;
+    at(function(){els.forEach(function(e,k){e.classList.remove('hov');e.classList.add(k===pi?'pick':'fade')})},t);
+    var dv=parseInt(String(d['好感']||'').replace(/[^\d\-+]/g,''),10)||0,fx=$('fx');fx.className='fx';
+    at(function(){if(dv){fx.textContent='好感 '+(dv>0?'+':'')+dv;fx.className='fx go'+(dv<0?' neg':'');aff=Math.max(5,Math.min(95,aff+dv*3));$('hbi').style.width=aff+'%'}},t+300);
+    t+=1300;at(function(){els.forEach(function(e){e.classList.add('gone')})},t);t+=400;
+    at(function(){tn.textContent=nm;tn.className='nm'},t);t=type(tp,O[pi]||'',t,55)+900;
+    if(d['旁白']){at(function(){tn.textContent='旁白';tn.className='nm nar'},t);t=type(tp,String(d['旁白']),t,45)+400}}
+  $('ns').textContent='';var rest=O.filter(function(x,k){return k!==pi});var ns=$('ns');rest.forEach(function(x,k){var s=document.createElement('s');s.textContent=x;ns.appendChild(s);ns.appendChild(document.createTextNode(k<rest.length-1?'　':''))});
+  if(d['没选的']){ns.appendChild(document.createElement('br'));ns.appendChild(document.createTextNode(d['没选的']))}
+  if(rest.length||d['没选的'])at(function(){$('after').classList.add('on')},t)}
+function show(d){d=d||{};cur=d;run(d);$('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('again').onclick=function(){run(cur)};
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
+$('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};
+show(S.now);
+})();</script>

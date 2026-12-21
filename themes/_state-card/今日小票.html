@@ -1,0 +1,71 @@
+<!--栏
+店名 ｜ 他给这张小票起的店名，短，带点他自己的幽默
+明细 ｜ 这一轮他为她做了的、为她分了心的事，正好八行，每行单独一行，写成「项目：价格」。项目是这一轮里真发生的一件具体的事，从她的话和他此刻在做的事里来，别写空泛的感情词；价格是一个数字加一个他自己编的单位，图的是好笑。这是他自己乐意花的，不是她欠的账
+合计 ｜ 合计那一行，一个数字加单位，短，可以算不清
+付款方式 ｜ 这一单怎么结的，短，带点他自己的幽默；这一单从来不找她收
+积分 ｜ 这一单攒下的会员积分，写成「一个整数：这些积分能换什么」，能换的东西带点他自己的幽默
+优惠券 ｜ 小票底下附的一张优惠券，一句，写券面和使用条件，跟她有关
+备注 ｜ 小票底下他手写的一句话，第一人称，照他的人设，可以嘴硬，但不催她还、不跟她讨价还价
+-->
+<style 外框>
+html body [data-wk="statecard"]{background:#E9E4DC !important;border:none !important;border-radius:22px !important;box-shadow:0 18px 44px rgba(40,30,20,.22) !important}
+html body [data-wk="statehead"]{background:transparent !important;border-bottom:none !important}
+html body [data-wk="statehead"] *{color:#3A342E !important}
+html body [data-wk="statehead"] button{border-color:rgba(58,52,46,.2) !important;background:transparent !important}
+</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;font-family:"SF Mono","Menlo","Courier New","PingFang SC",monospace;color:#2E2A26}
+.wrap{padding:14px 18px 10px}
+.rc{position:relative;background:#FFFEFA;padding:22px 20px 26px;transform:rotate(-.8deg);filter:drop-shadow(0 8px 14px rgba(40,30,20,.18));
+  -webkit-mask:radial-gradient(circle 6px at 6px 0,transparent 5.5px,#000 6px) -6px 0/12px 51% repeat-x,radial-gradient(circle 6px at 6px 100%,transparent 5.5px,#000 6px) -6px 100%/12px 51% repeat-x;
+  mask:radial-gradient(circle 6px at 6px 0,transparent 5.5px,#000 6px) -6px 0/12px 51% repeat-x,radial-gradient(circle 6px at 6px 100%,transparent 5.5px,#000 6px) -6px 100%/12px 51% repeat-x}
+.shop{text-align:center;font-size:17px;font-weight:700;letter-spacing:.08em}
+.sub{text-align:center;font-size:11px;color:#8A837B;margin-top:4px;letter-spacing:.06em}
+.dash{border-top:1.5px dashed #BDB5AA;margin:12px 0}
+.row{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;line-height:1.6;margin:5px 0}
+.row span:first-child{flex:1}
+.row span:last-child{white-space:nowrap;text-align:right}
+.tot{display:flex;justify-content:space-between;font-size:16px;font-weight:700;margin-top:2px}
+.pay{display:flex;justify-content:space-between;font-size:12px;color:#6E675F;margin-top:6px}
+.note{margin-top:16px;font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:16px;line-height:1.6;color:#B23A33;transform:rotate(-2deg);padding-left:6px}
+.pts{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#6E675F;margin-top:6px}
+.pts span:last-child{text-align:right}
+.cp{position:relative;margin:18px -4px 0;border:1.5px dashed #D9A7A2;border-radius:8px;padding:10px 12px;background:#FFF6F4;font-size:13px;line-height:1.55;color:#8E3B35}
+.cp b{display:block;font-size:10.5px;letter-spacing:.3em;color:#C9706A;margin-bottom:2px}
+.cp:before,.cp:after{content:"";position:absolute;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#FFFEFA}
+.cp:before{left:-7px}.cp:after{right:-7px}
+.bc{margin:16px auto 0;height:34px;width:80%;background:repeating-linear-gradient(90deg,#2E2A26 0 2px,transparent 2px 4px,#2E2A26 4px 5px,transparent 5px 8px,#2E2A26 8px 11px,transparent 11px 12px)}
+.thx{text-align:center;font-size:10.5px;color:#8A837B;margin-top:6px;letter-spacing:.2em}
+.nav{display:flex;justify-content:space-between;margin:14px 4px 0;font-family:-apple-system,sans-serif;font-size:12px;color:#8A7C6E}
+.nav span{cursor:pointer}.nav span.x{opacity:.3}
+</style>
+<div class="wrap">
+  <div class="rc">
+    <div class="shop" id="shop">{{店名}}</div>
+    <div class="sub" id="sub"></div>
+    <div class="dash"></div>
+    <div id="items">{{明细}}</div>
+    <div class="dash"></div>
+    <div class="tot"><span>合计</span><span id="tot">{{合计}}</span></div>
+    <div class="pay"><span>付款方式</span><span id="pay">{{付款方式}}</span></div>
+    <div class="pts" id="pts"></div>
+    <div class="note" id="note">{{备注}}</div>
+    <div class="bc"></div>
+    <div class="cp" id="cp"><b>优惠券</b><span id="cpt"></span></div>
+    <div class="thx">谢谢惠顾 · 欢迎再来</div>
+  </div>
+  <div class="nav"><span id="pv">‹ 上一张</span><span id="nx">下一张 ›</span></div>
+</div>
+<script>(function(){
+var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)};
+function set(id,v){var e=$(id);e.textContent=v||'';e.style.display=v?'':'none'}
+function dt(ts){var t=ts?new Date(ts):new Date(),p=function(n){return (n<10?'0':'')+n};return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())+' '+p(t.getHours())+':'+p(t.getMinutes())}
+function items(t){var b=$('items');b.innerHTML='';String(t||'').split(/\n+/).forEach(function(l){l=l.replace(/^[\s\-·•\d.、]+/,'').trim();if(!l)return;var m=l.match(/^(.*?)[：:]\s*([^：:]+)$/),r=document.createElement('div');r.className='row';var a=document.createElement('span'),c=document.createElement('span');a.textContent=m?m[1]:l;c.textContent=m?m[2]:'';r.appendChild(a);r.appendChild(c);b.appendChild(r)})}
+function show(d,ts){d=d||{};set('shop',d['店名']||((d['名字']||S.now['名字']||'')+' 的小店'));$('sub').textContent=(d['名字']||S.now['名字']||'')+' 收银 · '+dt(ts);
+  items(d['明细']||d['心声']);set('tot',d['合计']);set('pay',d['付款方式']);set('note',d['备注']);var pm=String(d['积分']||'').match(/^(\d+)\s*[：:]\s*(.*)$/);$('pts').innerHTML='';$('pts').style.display=d['积分']?'':'none';if(d['积分']){var a=document.createElement('span'),b=document.createElement('span');a.textContent='本单积分 +'+(pm?pm[1]:'');b.textContent=pm?pm[2]:d['积分'];$('pts').appendChild(a);$('pts').appendChild(b)}set('cpt',d['优惠券']);$('cp').style.display=d['优惠券']?'':'none';
+  $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
+$('pv').onclick=function(){if(i<H.length-1){i++;show(H[i],H[i]['时间']||H[i].ts)}};
+$('nx').onclick=function(){if(i>=0){i--;i<0?show(S.now):show(H[i],H[i]['时间']||H[i].ts)}};
+show(S.now);
+})();</script>

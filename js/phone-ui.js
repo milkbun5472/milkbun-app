@@ -3288,7 +3288,7 @@ const healthGroupOf = c => {
 function healthSheetImage(name, title, list) {
   const W = 1080, P = 72, S = 2.4, cv = document.createElement("canvas"), x = cv.getContext("2d");
   const SERIF = "'Songti SC','Noto Serif SC','STSong',serif", SANS = "-apple-system,'PingFang SC','Noto Sans SC',sans-serif";
-  const wrap = (t, font, maxW) => { x.font = font; const out = []; let line = ""; for (const ch of String(t || "")) { if (ch === "\n" || x.measureText(line + ch).width > maxW) { out.push(line); line = ch === "\n" ? "" : ch; } else line += ch; } if (line) out.push(line); return out; };
+  const wrap = (t, font, maxW) => { x.font = font; if (typeof canvasWrap === "function") return canvasWrap(x, t, maxW).filter((l, i, a) => l || i < a.length - 1); const out = []; let line = ""; for (const ch of String(t || "")) { if (ch === "\n" || x.measureText(line + ch).width > maxW) { out.push(line); line = ch === "\n" ? "" : ch; } else line += ch; } if (line) out.push(line); return out; };
   const inner = W - P * 2 - 40;
   // 先量高度
   const rows = list.map(c => {

@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.550";
+const APP_VERSION = "v91.562";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -12989,9 +12989,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const forumMaskNote = (x, pool, asWho) => {
     const mk = String((x && x.mask) || ""), cs = (pool || []).filter(Boolean);
     const strangers = cs.filter(c => maskKeyOf(c.id) !== mk);
-    if (!strangers.length) return "";
     const knowers = cs.filter(c => maskKeyOf(c.id) === mk);
-    return "\n⚠️这个号背后的人，" + (knowers.length ? "只有" + knowers.map(c => "「" + c.name + "」").join("、") + "认得出是她；" : "在场的角色都不认识；")
+    // 认得出的那几个要明说「这就是她」（她 2026-12-20「用认识的面具评论角色，他好像不认识我一样」）：
+    //   原来在场的都认得出时一句不写，楼里只有一个网名，模型照陌生网友回
+    //   群里那一处（传了 asWho）不加：群里她本来就是她，没有「这个号是谁」的问题
+    const knowLine = knowers.length && !asWho ? "\n【这个号就是她本人】" + knowers.map(c => "「" + c.name + "」").join("、") + "认得出这个号就是跟自己聊天的那个她（"
+      + knowers.map(c => c.name + "那边叫她「" + userName(profileFor(c.id)) + "」").join("；") + "）：按你们真实的关系和聊过的事来回，别当成刚认识的网友。" : "";
+    if (!strangers.length) return knowLine;
+    return knowLine + "\n⚠️这个号背后的人，" + (knowers.length ? "只有" + knowers.map(c => "「" + c.name + "」").join("、") + "认得出是她；" : "在场的角色都不认识；")
       + strangers.map(c => "「" + c.name + "」").join("、") + "认识的她用的是另一个身份，对他们来说这就是" + (asWho || "一个陌生网友") + "，照陌生人来。";
   };
   const peekMaskOthers = viewerId => {
@@ -13912,7 +13917,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       })();
       const tfHint = _pendingTf && _pendingTf.packet
         ? "\n【她给你发了个红包·还没拆】" + uName + " 发来一个红包" + (_pendingTf.note ? "，上面写着「" + _pendingTf.note + "」" : "") + "。你还不知道里面多少。"
-          + "\n· 拆就填 transferAccept:true（拆开里面是 " + moneyText(_pendingTf.amount, charId) + "，钱会真进你钱包）；不想收、嫌见外、正闹脾气，就填 transferAccept:false 退回去。"
+          + "\n· 拆就填 transferAccept:true（拆开里面是 " + moneyText(_pendingTf.amount, charId) + (_pendingTf.play ? "，这间房里的，不进钱包）；" : "，钱会真进你钱包）；") + "不想收、嫌见外、正闹脾气，就填 transferAccept:false 退回去。"
           + "\n· 第一条是还没拆时说的（那时你不知道多少，话里没有数字），拆开以后看到多少的反应从第二条起。收也好退也好，word 里都要有你自己的话。"
           + "\n· 这一轮顾不上就【省略 transferAccept】，红包继续放着。"
         : _pendingTf
@@ -14354,8 +14359,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const seenField = _seenMsg ? photoSeenField(_seenAvatarOk)
         : (_seenAvatarOk ? ",\"photoSeen\":{\"kind\":\"\",\"avatar\":false}" : "");
       // Protocol v2：能力格式在稳定 system 里只定义一次；每轮只报开放项与必要动态参数。
+      // 小房间里没有转账、红包（她 2026-12-21 转群友：在房里说发了四次红包都看不到，回主房间一看四个全落在那儿）：
+      //   钱包和转账单只在主聊天，房里既不告诉他能发，填了也不收
+      //   房里照样能转（她 2026-12-21 选「可以转、没额度、不走钱包」）：卡落在这间房里，数目随剧情，不从谁的钱包扣
       const openCaps = ["silent", "quote", "语音（写进 word 原位）", "transfer", "redPacket", "location", "gift", "takeout", "recall", "momentComment", "call", "laterPromise", "pat", "patSig"];
       const capState = [];
+      if (sideRoom) capState.push("这间房里的转账、红包只在这间房里：不走你的钱包、也没有额度，数目跟着这间房里的情形来。");
       // ⚠️这一段【必须排在 capState 声明之后】：v69.30 我把它写在上面那个
       //   photoSeen 块里，而 capState 是 const，于是每次走到这儿都是
       //   「Cannot access 'capState' before initialization」——整条回复直接发不出去
@@ -15869,7 +15878,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 省略这个字段＝这轮没顾上点开，卡继续挂着。
       let _tfTook = false;
       if (_pendingTf && (parsed.transferAccept === true || parsed.transferAccept === false)) {
-        respondTransfer(charId, _pendingTf.tid, parsed.transferAccept === true);
+        respondTransfer(charId, _pendingTf.tid, parsed.transferAccept === true, sideRoom ? chatKey : undefined);
         _tfTook = parsed.transferAccept === true;
       }
       // 她那张请示：跟转账同一处结——回执落在这一轮最上面，他先盖章再说话
@@ -16389,8 +16398,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         delivered = true;
       }
       // TA 主动转账 / 发位置 / 给亲属卡
-      if (parsed.transfer && Number(parsed.transfer.amount) > 0) { postCharTransfer(charId, Number(parsed.transfer.amount), parsed.transfer.note || ""); delivered = true; }
-      if (parsed.redPacket && Number(parsed.redPacket.amount) > 0) { postCharTransfer(charId, Number(parsed.redPacket.amount), parsed.redPacket.note || "", { packet: true }); delivered = true; }
+      // 房里的：落在这间房（chatKey）、标 play，不扣他钱包
+      if (parsed.transfer && Number(parsed.transfer.amount) > 0) { postCharTransfer(charId, Number(parsed.transfer.amount), parsed.transfer.note || "", sideRoom ? { play: true } : undefined, sideRoom ? chatKey : undefined); delivered = true; }
+      if (parsed.redPacket && Number(parsed.redPacket.amount) > 0) { postCharTransfer(charId, Number(parsed.redPacket.amount), parsed.redPacket.note || "", sideRoom ? { packet: true, play: true } : { packet: true }, sideRoom ? chatKey : undefined); delivered = true; }
       // 存钱罐：TA 的手。只认主聊天（上面 capState 也只在主聊天开）
       if (parsed.jar && typeof parsed.jar === "object" && !sideRoom && jarOpen(charId)) {
         const _j = parsed.jar, _op = String(_j.op || "").trim();
@@ -16864,8 +16874,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 写的时候给它看真聊过的东西（她 2026-12-16「模型直接编了一堆不存在的东西」）：原来只给最近 8 条，前因后果全靠它编。
   //   现在往回交到 12 万字、标清谁说的，并要它只写这里面真发生过的
   const longFileHistory = chatKey => {
-    const uN = (profile && profile.name) || "她";
     const char = characters.find(c => c.id === (String(chatKey).split("::room::")[0]));
+    const uN = ((char && profileFor(char.id)) || {}).name || "她";   // 他认的那张面具叫什么（她 2026-12-21 修跟角色说话写死主面具）
     return (chatsRef.current[chatKey] || []).filter(m => m && !m.recalled && !isOocMsg(m) && contextAllowsMessage(m) && m.content && m.kind !== "file")
       .slice(-1500).map(m => (m.role === "user" ? uN : m.role === "assistant" ? ((char && char.name) || "TA") : "旁白") + (m.ts ? "（" + fmtStampAI(m.ts) + "）" : "") + "：" + String(m.content).slice(0, 600))
       // 从最新往回装，装到 12 万字为止（她 2026-12-16「60 条不够，光骂他就骂了三百多条」）：一天吵下来几百条都进得去
@@ -26625,9 +26635,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   });
   // 转账：联动我的钱包和角色钱包，并在聊天里留一条转账消息
   // 我转给 TA：入队一张待处理转账卡，钱在 TA 接受后才动
-  const sendTransfer = (charId, amount, note, extra) => {
+  // key：房里发的落在那间房的聊天（她 2026-12-21），extra.play＝不走钱包、不看余额、不刷亲属卡
+  const sendTransfer = (charId, amount, note, extra, key) => {
     const a = Math.round(Number(amount) * 100) / 100;
     if (a <= 0) return;
+    if (extra && extra.play) {
+      const char0 = characters.find(c => c.id === charId);
+      pChat(key || charId, p => [...p, { role: "user", kind: "transfer", tid: "tf_" + Date.now(), dir: "toChar", amount: a, note: note || "", status: "pending", play: true, ...(extra.packet ? { packet: true } : {}),
+        content: extra.packet ? "[红包] 你给 " + char0.name + " 发了个红包" + (note ? "（" + note + "）" : "") : "[转账] 你向 " + char0.name + " 转了 " + moneyText(a, charId) + (note ? "（" + note + "）" : ""), ts: Date.now(), read: false }]);
+      toast(extra.packet ? "红包发出去了（这间房里的，不走钱包）" : "转账已发出（这间房里的，不走钱包）");
+      return;
+    }
     // 刷别人给她的亲属卡转（不许刷收款人自己那张——拿他的钱转给他）
     const kin = extra && extra.kin && extra.kin !== charId ? extra.kin : null;
     if (kin ? kinRemainOf(kin) < a : spendableOf(maskKeyOf(charId)) < a) {
@@ -26657,12 +26675,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     toast(extra && extra.packet ? "红包发出去了，等 TA 拆开" : "转账已发出，等 TA 点开");
   };
   // TA 转给我（AI 在回复里决定）：入队待处理卡，我接受才入账
-  const postCharTransfer = (charId, amount, note, extra) => {
+  const postCharTransfer = (charId, amount, note, extra, key) => {
     let a = Math.round(Number(amount) * 100) / 100;
     if (a <= 0) return;
+    const _play = !!(extra && extra.play);
     // 掏不出来的钱不许掏（她 2026-08-26：阿屿转了 15000，人直接欠到 -14000 还在涨）。
     // 提示词里已经告诉TA余额了，这里是代码侧的保证：封顶到TA真有的钱，一分不剩就不转。
-    const _w = charWalletRef.current[charId];
+    const _w = _play ? null : charWalletRef.current[charId];
     if (_w && _w.init) {
       const bal = Number(_w.balance) || 0;
       if (bal <= 0) return;
@@ -26670,7 +26689,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     const char = characters.find(c => c.id === charId);
     const tid = "tfc_" + Date.now();
-    pChat(charId, p => [...p, {
+    pChat(key || charId, p => [...p, {
       role: "assistant",
       turnId: "tf_" + Date.now(),
       kind: "transfer",
@@ -26687,10 +26706,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return { tid, amount: a };
   };
   // 结算：accept=接受入账；false=退回（只提示不动钱）
-  const respondTransfer = (charId, tid, accept) => {
+  const respondTransfer = (charId, tid, accept, key) => {
     const char = characters.find(c => c.id === charId);
-    const card = (chatsRef.current[charId] || []).find(m => m.kind === "transfer" && m.tid === tid);
+    const ck = key || charId;
+    const card = (chatsRef.current[ck] || []).find(m => m.kind === "transfer" && m.tid === tid);
     if (!card || card.status !== "pending") return;
+    // 房里的那张（play）：只改卡的状态、留回执，钱一分不动
+    if (card.play) {
+      pChat(ck, p => p.map(m => m.kind === "transfer" && m.tid === tid ? { ...m, status: accept ? "accepted" : "returned" } : m));
+      const nm0 = char ? char.name : "对方", W0 = card.packet ? "红包" : "转账";
+      const line0 = accept ? (card.dir === "toChar" ? nm0 + " 领取了你的" + W0 : "你领取了 " + nm0 + " 的" + W0) : (card.dir === "toChar" ? nm0 + " 退回了你的" + W0 : "你退回了 " + nm0 + " 的" + W0);
+      pChat(ck, p => [...p, { role: "system", kind: "system", content: line0 + " " + moneyText(card.amount, charId), ts: Date.now(),
+        receipt: { side: card.dir === "toChar" ? "char" : "me", amount: card.amount, note: card.note || "", status: accept ? "accepted" : "returned", play: true, ...(card.packet ? { packet: true } : {}) } }]);
+      return;
+    }
     // 刷亲属卡的那一笔，收下那一刻才刷；额度这时不够了就当退回
     if (accept && card.dir === "toChar" && card.kin && !kinCharge(card.kin, card.amount, (card.packet ? "给 " : "转账给 ") + (char ? char.name : "对方") + (card.packet ? " 的红包" : ""), "transfer")) accept = false;
     if (accept) {
@@ -31211,8 +31240,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 她 2026-09-28：TA 在楼里回另一个角色时，替她编了一句她没说过的话当论据。原来这儿写的是「别照抄原话」——
       //   本意是别把私聊原样搬上公开楼，模型却读成「她说过什么要自己转述一遍」，一转述就走样成她没说过的话。
       //   改成说清楚：意思必须是她真说过的，换成自己的说法可以；拿不准原话就别引她，说自己的看法。
-      + (lived ? "\n你最近真实经历过的（和" + userName(profile) + "的私聊、群聊、线下、通话，你本来就知道这些事）：\n" + lived
-        + "\n↑在楼里提到" + userName(profile) + "说过什么、做过什么，只能是上面真有的：可以换成你自己的说法，但意思得是她真说的那个意思，别把她没说过的话安到她头上当论据——记不清她原话就别引她，说你自己怎么看就行。也别把这些私事在楼里复述成流水账。" : "")
+      + (lived ? "\n你最近真实经历过的（和" + userName(profileFor(ch.id)) + "的私聊、群聊、线下、通话，你本来就知道这些事）：\n" + lived
+        + "\n↑在楼里提到" + userName(profileFor(ch.id)) + "说过什么、做过什么，只能是上面真有的：可以换成你自己的说法，但意思得是她真说的那个意思，别把她没说过的话安到她头上当论据——记不清她原话就别引她，说你自己怎么看就行。也别把这些私事在楼里复述成流水账。" : "")
       // 知情边界（群友 2026-10-01：「这个匿名发帖路人也会知道单人聊天的对话内容吗？好出戏」）——
       //   这一段跟路人楼写在同一个提示词里，模型顺手就让路人也「知道」了私聊里的事。说清楚这是谁手里的。
       + "\n⚠️上面这段只有「" + ch.name + "」本人知道，只能用在 TA 自己写的那几条里。路人、熟面孔、其他角色都【只看得见帖子标题和正文】：帖子里没写出来的事（谁是谁、私聊里说过什么、发生过什么），他们一概不知道，不许猜中、不许提起。"
@@ -35660,7 +35689,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!active) { toast("请先到设置配置 API"); return; }
     setDrawerReplyBusy(id);
     try {
-      const uN = (profile && profile.name) || "她";
+      const uN = (profileFor(char.id) || {}).name || "她";
       const d = await runProbe(apiFor(char.id), ctxFor(char), {
         voice: true, tag: "drawer",
         instruction: "你们已是恋人，有一个只有你俩才会去翻的抽屉。" + uN + " 往里放了一张给你的小纸条，你刚拉开抽屉看到：\n「" + String(item.text).slice(0, 600) + "」\n"
@@ -36720,7 +36749,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     else {
       const _L = listenRef.current || {};
       const lib = (_L.songs || []).concat((_L.playlists || []).reduce((a, pl) => a.concat(pl.songs || []), [])); // 搜主库+所有歌单
-      const hit = lib.find(s => s.title && (s.title === want || s.title.includes(want) || want.includes(s.title))) || null;
+      // 歌单里只要标题被「歌名 歌手」包含就算命中，会把短名字的歌错放出来（她 2026-12-20：要《你要跳舞吗》新裤子，放出来是展轩《你》）：
+      //   拿歌名那一段比，短标题要跟歌名差不多长才算；带了歌手就先挑歌手对得上的
+      const _head = want.split(/\s+/)[0], _rest = want.slice(_head.length).trim().toLowerCase();
+      const _cands = lib.filter(s => s.title && (s.title === want || s.title === _head || s.title.includes(want) || (s.title.length >= Math.max(2, _head.length - 1) && (_head.includes(s.title) || s.title.includes(_head)))));
+      const hit = (_rest && _cands.find(s => String(s.artist || "").toLowerCase() && (_rest.includes(String(s.artist).toLowerCase()) || String(s.artist).toLowerCase().includes(_rest)))) || (_rest ? null : _cands[0]) || null;
       if (hit) playSong(hit.id);
       else if (musicReady) { // 歌单里没有→去网易云搜来放（她 2026-07-13 想要的"TA自己搜歌"，做靠谱）
         try { const s = await neteaseSearchBest(want, { throwOnError: true }); if (s) playSong(resultToSong(neteaseTrackInfo(s))); else toast("网易云也没搜到《" + want + "》"); } catch (e) { toast("搜歌失败：" + (e.message || "")); }
@@ -40435,8 +40468,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     archCount: activeRoomId === "main" ? (chatArch[activeChar.id] || 0) : 0,
     onLoadOlder: activeRoomId === "main" ? loadChatArchive : null,
     onShootMe: (scene, third) => shootMeOnline(activeChar.id, window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id, scene, third),
-    onSendTransfer: (amount, note, packet, kin) => runRoomAction(activeChar.id, "transfer", () => sendTransfer(activeChar.id, amount, note, packet || kin ? { ...(packet ? { packet: true } : {}), ...(kin ? { kin: kin } : {}) } : undefined)),
-    onRespondTransfer: (tid, accept) => runRoomAction(activeChar.id, "transferAccept", () => respondTransfer(activeChar.id, tid, accept)),
+    onSendTransfer: (amount, note, packet, kin) => { const _rm = window.ChatRooms && window.ChatRooms.get(activeChar.id, activeRoomId), _side = !!(_rm && !_rm.main);
+      return _side ? sendTransfer(activeChar.id, amount, note, { play: true, ...(packet ? { packet: true } : {}) }, window.ChatRooms.chatKey(activeChar.id, activeRoomId))
+        : sendTransfer(activeChar.id, amount, note, packet || kin ? { ...(packet ? { packet: true } : {}), ...(kin ? { kin: kin } : {}) } : undefined); },
+    onRespondTransfer: (tid, accept) => { const _rm = window.ChatRooms && window.ChatRooms.get(activeChar.id, activeRoomId), _side = !!(_rm && !_rm.main);
+      return respondTransfer(activeChar.id, tid, accept, _side ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : undefined); },
     // 拆开TA寄来的那个盒子（她 2026-09-19）。盖子掀开这件事只发生一次，记在那条消息上——
     // ⚠️认的是 turnId 不是数组下标：聊天会删消息、会翻旧的，下标一变就拆错了那一盒。
     onOpenGift: msg => {

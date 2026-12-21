@@ -381,7 +381,13 @@ function schedShiftDayKey(key, days) { return window.ScheduleClock.shiftDayKey(k
 function schedPlanOf(char, plans, at) {
   if (!char || !plans) return null;
   const t = at || Date.now(), k = schedLocalDayKey(char, t);
-  return plans[k] || plans[schedShiftDayKey(k, -1)] || plans[schedShiftDayKey(k, 1)] || (schedFollowOn(char.id) ? null : plans[schedDayKey(new Date(t))]) || null;
+  if (plans[k]) return plans[k];
+  // ⚠️借前后一天只在【跨日那几个小时】（群友 2026-12-21：上一轮日程昨天结束了，今天整天没排，状态栏却一直挂着昨天 10:21 那段，
+  //   点进日历是空的；再让他排后几天，他照着这份「今天」把昨天又抄了一遍）。凌晨 6 点前还算昨晚那份的尾巴，晚上 6 点后才借明天的
+  let m = NaN; try { m = window.ScheduleClock.planMinute(char, t, -new Date().getTimezoneOffset()); } catch (e) {}
+  if (isFinite(m) && m < 360 && plans[schedShiftDayKey(k, -1)]) return plans[schedShiftDayKey(k, -1)];
+  if (isFinite(m) && m >= 1080 && plans[schedShiftDayKey(k, 1)]) return plans[schedShiftDayKey(k, 1)];
+  return (schedFollowOn(char.id) ? null : plans[schedDayKey(new Date(t))]) || null;
 }
 function schedParseKey(k) { return window.ScheduleClock.parseDayKey(k); }
 const SCHED_DOW_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];

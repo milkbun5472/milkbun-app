@@ -3948,6 +3948,31 @@ function sameActLine(a, b) {
 //   说不清就别改——改错比不改难看。
 const ACT_PAIR = /我们|她们|你们/g;
 const ACT_PAIR_BACK = ["我们", "她们", "你们"];
+// 画布上的字折行，只此一份（群友 2026-12-21：存长图、限时动态里英文被从单词中间劈开——per/son、s/ide）：
+//   英文、数字按整个词量，放不下整个挪到下一行；中文一个字一个字排；句末那几个标点不许打头，跟在上一行尾巴上。
+//   一个词比一整行还宽（网址、超长单词）才退回按字切。存长图、相机、旅行、查手机、时刻、照影都走这一份
+const CANVAS_NO_HEAD = /^[，。！？、；：,.!?;:」』）)…~～]$/;
+function canvasWrap(ctx, text, maxW) {
+  const out = [];
+  String(text == null ? "" : text).split("\n").forEach(function (par) {
+    const toks = par.match(/[A-Za-z0-9\u00C0-\u024F'’\-_@#%&*+=\/.]+[,.!?;:)]*\s*|\s+|[\s\S]/g) || [];
+    let line = "";
+    toks.forEach(function (tk) {
+      if (!line || ctx.measureText((line + tk).replace(/\s+$/, "")).width <= maxW || CANVAS_NO_HEAD.test(tk)) line += tk;
+      else { out.push(line.replace(/\s+$/, "")); line = tk.replace(/^\s+/, ""); }
+      // 一个词自己就比一行宽：按字切开，最后剩的那截留着接下一个词
+      while (Array.from(tk.trim()).length > 1 && line && !/\s/.test(line.trim()) && ctx.measureText(line.replace(/\s+$/, "")).width > maxW && Array.from(line.trim()).length > 1) {
+        let cut = "", rest = Array.from(line);
+        while (rest.length && ctx.measureText(cut + rest[0]).width <= maxW) cut += rest.shift();
+        if (!cut) cut = rest.shift();
+        out.push(cut); line = rest.join("");
+      }
+    });
+    out.push(line.replace(/\s+$/, ""));
+  });
+  return out;
+}
+if (typeof window !== "undefined") window.canvasWrap = canvasWrap;
 function actLineAs(text, ta, toYou, toTa) {
   const who = String(ta || "").trim();
   const mine = (Array.isArray(toYou) ? toYou : []).map(function (x) { return String(x || "").trim(); })
@@ -3960,7 +3985,10 @@ function actLineAs(text, ta, toYou, toTa) {
   const HOLD = "\u0002";
   s = s.replace(ACT_PAIR, function (m) { return HOLD + ACT_PAIR_BACK.indexOf(m); });
   if (asTa) s = s.split("你").join(asTa);
-  mine.forEach(function (w) { s = s.split(" " + w).join("你").split(w).join("你"); });
+  // 名字后面跟着的称呼一起换（群友 2026-12-20：面具叫「xx酱」、设定里真名「xx」，动描成了「他看向你酱」）：
+  //   酱、ちゃん、さん、宝宝、姐姐这类贴在名字后面的，换成「你」时一起吃掉
+  const SUFFIX = "(?:酱|ちゃん|ちゃま|さん|さま|様|くん|君|桑|宝宝|宝贝|宝|姐姐|姐|妹妹|妹|小姐|同学)?";
+  mine.forEach(function (w) { const e = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); s = s.replace(new RegExp(" ?" + e + SUFFIX, "g"), "你"); });
   if (who) s = s.replace(/我/g, who);
   return s.replace(new RegExp(HOLD + "([0-2])", "g"), function (_, d) { return ACT_PAIR_BACK[+d]; });
 }

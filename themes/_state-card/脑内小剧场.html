@@ -2,6 +2,7 @@
 剧名 ｜ 他给这出脑内戏起的名字，短，带点他自己的幽默
 起因 ｜ 她这一轮话里让他脑子里吵起来的那几个字，原样摘出来，短
 剧本 ｜ 他脑子里几个不同的自己在吵架、商量、互相拆台，写成对话，至少八行，每行单独一行「角色名：台词」，需要时可以有一行整行用中文括号括起来的小动作。角色全是他自己：两到六个心里不同的念头，各自代表他此刻真实拉扯的一面，名字由他按自己这次在纠结什么来起，不用固定的那几个名字。她不出场，只被他们提起。吵的是他此刻真在纠结的事，从她那句话长出来；最后一行给出谁赢了，或者一个反转。台词用他平时说话的语言，像他本人的不同口气，不写成文艺腔
+观众 ｜ 台下看戏的观众，也是他脑子里的念头，不参与吵架，只在旁边点评，正好三条，每条单独一行，写成「观众名：点评」，口气像在台下磕瓜子
 回神 ｜ 他吵完以后回过神来的一段，第一人称：最后怎么决定的、心里还剩下什么，接回他此刻在做的事
 -->
 <style 外框>
@@ -36,6 +37,10 @@ body{font-family:"Songti SC","STSong","Noto Serif SC",serif;background:transpare
 .ln{font-size:14.5px;line-height:1.75;margin:5px 0}
 .ln b{color:#8E1F24;font-weight:700;margin-right:2px}
 .ln.act{color:#8A6B55;font-style:italic;font-size:13.5px;text-align:center;margin:8px 0}
+.aud{position:relative;margin:14px 14px 0;padding:10px 12px;border-radius:12px;background:rgba(243,227,207,.08)}
+.aud:before{content:"台下";display:block;font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.3em;color:#C9A98A;margin-bottom:4px}
+.aud p{font-family:-apple-system,"PingFang SC",sans-serif;font-size:12.5px;line-height:1.6;color:#E8D6C0}
+.aud p b{color:#C9A98A;font-weight:600;margin-right:4px}
 .end{position:relative;margin:14px 18px 0;color:#F3E3CF;font-size:14px;line-height:1.7;text-align:left;white-space:pre-wrap}
 .end:before{text-align:center}
 .end:before{content:"— 回神 —";display:block;font-family:-apple-system,sans-serif;font-size:10px;letter-spacing:.3em;color:#C9A98A;margin-bottom:6px}
@@ -46,12 +51,14 @@ body{font-family:"Songti SC","STSong","Noto Serif SC",serif;background:transpare
   <div class="cur"></div><div class="lamp"></div>
   <div class="ttl"><small>脑内正在上演</small><b id="nm">{{剧名}}</b><i id="why">{{起因}}</i></div>
   <div class="pp"><div class="gh" id="gn">脑内群聊</div><div id="sp">{{剧本}}</div></div>
+  <div class="aud" id="aud"></div>
   <div class="end" id="end">{{回神}}</div>
   <div class="nav"><span id="pv">‹ 上一出</span><span id="nx">下一出 ›</span></div>
 </div>
 <script>(function(){
 var S=window.STATE||{now:{},history:[]},H=S.history||[],i=-1,$=function(x){return document.getElementById(x)};
 function set(id,v){var e=$(id);e.textContent=v||'';e.style.display=v?'':'none'}
+function L2(v,v2){var r=String(v||'');if(v2)r+='\n'+v2;return r.split(/\n+/).map(function(x){return x.replace(/^[\s\-·•]*(\d+[.、)\s]+)?/,'').trim()}).filter(Boolean)}
 function play(t){var box=$('sp');box.innerHTML='';var who={},C=['#C0504D','#4A7FA8','#B8892E','#5E8A4A','#8A5AA8','#3E9A9A'];String(t||'').split(/\n+/).forEach(function(l){l=l.trim();if(!l)return;var d=document.createElement('div');
   if(/^[（(].*[）)]$/.test(l)){d.className='sys';d.textContent=l.replace(/^[（(]|[）)]$/g,'')}
   else{var m=l.match(/^([^：:]{1,12})[：:]\s*(.*)$/);if(!m){d.className='sys';d.textContent=l}else{if(!(m[1] in who))who[m[1]]=C[Object.keys(who).length%C.length];var c=who[m[1]];d.className='msg';
@@ -60,7 +67,7 @@ function play(t){var box=$('sp');box.innerHTML='';var who={},C=['#C0504D','#4A7F
     col.appendChild(nm);col.appendChild(bb);d.appendChild(av);d.appendChild(col)}}
   box.appendChild(d)});$('gn').textContent='脑内群聊（'+(Object.keys(who).length||1)+'）'}
 function show(d){d=d||{};set('nm',d['剧名']||'无题');set('why',d['起因']?'起因：她说了「'+String(d['起因']).replace(/^[「“"]|[」”"]$/g,'')+'」':'');
-  play(d['剧本']||d['心声']);set('end',d['回神']);
+  play(d['剧本']||d['心声']);var au=$('aud');au.innerHTML='';L2(d['观众'],d['观众译']).slice(0,5).forEach(function(x){var m=x.match(/^([^：:]{1,12})[：:]\s*(.*)$/),p=document.createElement('p');if(m){var b=document.createElement('b');b.textContent=m[1];p.appendChild(b);p.appendChild(document.createTextNode(m[2]))}else p.textContent=x;au.appendChild(p)});au.style.display=au.children.length?'':'none';set('end',d['回神']);
   $('pv').className=i>=H.length-1?'x':'';$('nx').className=i<0?'x':''}
 $('pv').onclick=function(){if(i<H.length-1){i++;show(H[i])}};
 $('nx').onclick=function(){if(i>=0){i--;show(i<0?S.now:H[i])}};

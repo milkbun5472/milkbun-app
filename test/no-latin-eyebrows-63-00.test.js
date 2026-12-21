@@ -99,7 +99,8 @@ test("「英文 · 中文」夹着写的也算——中文那半已经把话说�
       caps.forEach(c => {
         // 技术名词 / 产品名 / 中文圈里就这么写的词 / 主屏装饰件上的印刷字
         //   （IDB＝IndexedDB：存储诊断那一页给每行标的是住在哪个仓，跟 JSON/API 一类，不是栏目眉标）
-        if (/^(DOCX|TXT|PDF|GIF|CSS|HTML|SSE|CORS|RPC|TTS|CLI|OCR|JSON|HTTP|API|URL|UTF|SVG|PNG|VAPID|MUSIC|LLM|MAX|IMG|LINE|OOC|ADMIT|EVIDENCE|ARCHIVED|PHOTO|BOOTH|WEEKEND|SMALL|STORY|CABINET|MOMENTS|SSR|VIP|VPS|START|MES|JSON|CODEX|LISA|MCP|NPC|ANTHROPIC|DZZI|WPS|IDB|ADMIT TWO)$/.test(c)) return;
+        //   UNO 是牌桌上要喊的那个词本身（联机按钮「喊 UNO」，2026-12-14）；SIM 是模拟器提示词里给模型看的对象名，不是界面眉标
+        if (/^(UNO|SIM|DOCX|TXT|PDF|GIF|CSS|HTML|SSE|CORS|RPC|TTS|CLI|OCR|JSON|HTTP|API|URL|UTF|SVG|PNG|VAPID|MUSIC|LLM|MAX|IMG|LINE|OOC|ADMIT|EVIDENCE|ARCHIVED|PHOTO|BOOTH|WEEKEND|SMALL|STORY|CABINET|MOMENTS|SSR|VIP|VPS|START|MES|JSON|CODEX|LISA|MCP|NPC|ANTHROPIC|DZZI|WPS|IDB|ADMIT TWO)$/.test(c)) return;
         bad.push("js/" + f + " → " + x.slice(0, 40));
       });
     });
