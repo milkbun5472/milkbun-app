@@ -95,7 +95,9 @@ test("设置区保留原层级与编辑按钮回调", () => {
 test("单人/群聊都绑定公共管理器，开局编辑明确打开弹层", () => {
   assert.equal((src.match(/const styleEditor = useOfflineCustomStyles\(t, styleKey, setStyleKey\);/g) || []).length, 2);
   assert.equal((src.match(/editCustomStyle\(curStyle.key, "sheet"\)/g) || []).length, 1);
-  assert.equal((src.match(/h\(OfflineSetupStyleSection, /g) || []).length, 2);
+  // 2026-12-12 她「这俩是不是一样的，收一下」：开局页老的那排文风预设并进了文风台那一格（OfflineStylePresetSection 带着 styleKey 接老的），
+  //   单人、群见面的开局页和设置页都用它，不再单独摆 OfflineSetupStyleSection
+  assert.ok((src.match(/h\(OfflineStylePresetSection, \{ t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab, styleKey, setStyleKey \}\)/g) || []).length >= 4);
   assert.equal((src.match(/const importStyleFile = async/g) || []).length, 1);
 });
 
