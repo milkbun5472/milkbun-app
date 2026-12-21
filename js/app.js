@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.569";
+const APP_VERSION = "v91.573";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -9945,9 +9945,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const scene = String((arg && arg.scene) || "").trim();
     // TA 帮我拍（me）：被拍的是她，要的是她自己的外貌或参考照，不看 TA 的
     const wantMe = arg && arg.kind === "me" && canShootMe(arg.groupId ? "g:" + arg.groupId : char && char.id) && typeof imgApiReady === "function" && imgApiReady();
-    if (!char || !scene || !(wantMe || offlinePhotoCan(char))) return false;
+    const wantArt = arg && arg.kind === "art" && typeof imgApiReady === "function" && imgApiReady();   // 他画的画：不要他的外貌，配了生图就能画
+    if (!char || !scene || !(wantMe || wantArt || offlinePhotoCan(char))) return false;
     // 合照必须两张参考照都在，否则降级成「她替TA拍的单人照」——绝不一张真一张编。
-    let kind = wantMe ? "me" : ["other", "duo", "group"].includes(arg.kind) ? arg.kind : "self";
+    let kind = wantMe ? "me" : wantArt ? "art" : ["other", "duo", "group"].includes(arg.kind) ? arg.kind : "self";
     if (kind === "duo" && !offlinePhotoCanDuo(char)) kind = "other";
     // 旁观群她不在场：拍她、跟她合照一律不成立，照他自己那张拍
     if (groupId && (kind === "me" || kind === "duo") && groupSpectating(groups.find(g => String(g.id) === String(groupId)))) kind = "self";
@@ -9958,7 +9959,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     //   原来只有合影／这一幕才带上每个人的参考照，A 拍 B、拍「我和 B」都只带 A 的那张，B 画成陌生人。
     //   描述里点到名的（群里＝群成员；单人线下＝他的配角）有参考照就拉进点名单；有一个人没参考照就不改，免得参考图错位串脸
     let soloOf = null;
-    if (!cast && kind !== "view" && kind !== "part" && !arg.reuseSid) {
+    if (!cast && kind !== "view" && kind !== "part" && kind !== "art" && !arg.reuseSid) {
       const sc = String(scene || ""), said = c => [c.name, c.remark].some(n => n && String(n).length >= 2 && sc.indexOf(n) >= 0);
       const pool = groupId ? ((groups.find(g => String(g.id) === String(groupId)) || {}).memberIds || []).map(id => characters.find(c => c.id === id)).filter(Boolean)
         : npcsOf(char.id);
@@ -10036,7 +10037,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _cpS = (couplesRef.current || {})[char.id];
       const prompt = buildPhotoPrompt(sub, sceneForPhoto, st, { pov: kind === "me" ? povFor(char) : null, kind: drawKind, me, cast, ...(arg.third && (kind === "duo" || kind === "group") && typeof photoSceneShotLine === "function" ? { shotLine: photoSceneShotLine() } : {}), notLover: !!(_cpS && _cpS.status === "together" && !spaceLover(_cpS)), closet: kind === "me" ? (me.closet || "") : closetTextFor(char.id), contRef: !!contBlobKey, contRefIndex: contBlobKey ? refs.length - (wRef ? 1 : 0) : 0, worldRefIndex: wRef ? refs.length : 0, worldRefLabel: wRef ? wRef.label : "" });
       const minimalPrompt = buildMinimalPhotoPrompt(sub, { kind: drawKind, cast });
-      const out = await generateSelfieImage(prompt, refs.length ? refs : null, { contRef: !!contBlobKey, minimalPrompt: minimalPrompt });
+      // 他画的画（art）：换一份画作提示词，不喂参考照（她 2026-12-21）；出图仍是这一次
+      const _artP = kind === "art" && typeof buildCharArtPrompt === "function" ? buildCharArtPrompt(char, scene) : "";
+      const out = await generateSelfieImage(_artP || prompt, _artP ? null : (refs.length ? refs : null), _artP ? { size: "1024x1024" } : { contRef: !!contBlobKey, minimalPrompt: minimalPrompt });
       if (out && out.degraded && out.degraded !== "site-no-ref") toast(out.degraded === "softened" ? "审核不让真人照片配酒/烟/刀，画面里换成了茶和折扇——脸保住了" : out.degraded === "minimal" ? "审核挡了两次，这张只拍了人像、没带场景。要是脸不像，多半是中转站没真用上参考照——再拍一次或换个图像通道" : out.degraded === "softened-no-ref" ? "审核挡了两次，换掉酒/烟/刀才出得来，而且没用上参考照——脸可能不像" : ((out.degraded === "duo-single-ref" ? "只锁了 " + char.name + " 的脸" : "没用上参考照") + (out.refError ? "：" + out.refError : "")), 9000);
       if (out.blob) {
         // 重拍换一把新键：同一把键的旧图在界面缓存里，换了像素也还是显示旧的（群友 2026-10-09：「编辑之后不变」）
@@ -15243,7 +15246,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           const _pa = m.parenAct && !m.kind ? "【这条里（）括起来的是" + uName + "此刻真在做的动作，你看得到、感觉得到；括号外的才是她说的话】" : "";
           const uc = _pa + stp + (m.kind === "voice" ? qpfx + "【这条是语音消息，对方亲口说的】" + m.content + voiceToneForPrompt(m)
             // 她自己生成的自拍（群友 2026-10-25）：照片是她发的、画的是她
-            : m.kind === "selfie" ? qpfx + (m.failed ? "【" + uName + "想发一张自拍给你，但没发成】" : "【" + uName + "发来一张她自己的" + (m.photoKind === "myshot" ? "照片（别人帮她拍的）" : "自拍") + "】" + (m.imageRef ? "（照片已作为视觉输入附在本条消息上，直接看图回应）" : "") + "照片里：" + (m.desc || ""))
+            : m.kind === "selfie" ? qpfx + (m.failed ? "【" + uName + "想发一张" + (m.photoKind === "view" ? "照片" : "自拍") + "给你，但没发成】" : "【" + uName + (m.photoKind === "view" ? "发来一张她拍的照片（画面里没有人）" : "发来一张她自己的" + (m.photoKind === "myshot" ? "照片（别人帮她拍的）" : "自拍")) + "】" + (m.imageRef ? "（照片已作为视觉输入附在本条消息上，直接看图回应）" : "") + "照片里：" + (m.desc || ""))
             : m.kind === "photo" && m.imageRef ? qpfx + _pairNo(m) + "【对方发来的真实照片已作为视觉输入附在本条消息上，请直接看图回应；不要假装看不到，也不要只复述配文】" + (m.desc ? "\n对方配文：" + m.desc : "") + (m.seenNote ? "\n（你当时记下的画面：" + m.seenNote + "）" : "")
             // 还有多久到也要说（她 2026-09-03：「礼物TA好像不知道还有多久到」）——
             // 只写「还在路上」，TA就只能干等着，问TA还要多久也答不上来
@@ -16245,7 +16248,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         && AVATAR_CLAIM_RE.test([].concat(parsed.word || []).join(" ")) && avatarTalkOk(parsed.word)) applyPhotoSeen(charId, _avatarMsg, { avatar: true, kind: parsed.photoSeen && parsed.photoSeen.kind }, true, () => {}, _askAvatar);
       if (parsed.photo && typeof parsed.photo === "object") {
         photoScene = String(parsed.photo.scene || parsed.photo.desc || "").trim();
-        photoKind = ["self", "other", "duo", "me", "view", "part", "none"].includes(String(parsed.photo.kind || "").toLowerCase()) ? String(parsed.photo.kind).toLowerCase() : "self";
+        photoKind = ["self", "other", "duo", "me", "view", "part", "none", "art"].includes(String(parsed.photo.kind || "").toLowerCase()) ? String(parsed.photo.kind).toLowerCase() : "self";
       } else if (parsed.selfie && String(parsed.selfie).toLowerCase() !== "null") {
         photoScene = String(parsed.selfie).trim(); photoKind = "self";
       }
@@ -16276,7 +16279,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   文字那道闸不删，降级成【TA没答这道题时】的安全网。
       const _faceSaid = parsed.photo && typeof parsed.photo === "object" ? parsed.photo.face : undefined;
       if (photoKind === "none") photoKind = "view";
-      if (photoKind !== "view" && photoKind !== "part" && photoKind !== "me") {   // me 那张是她的脸，不拿 TA 的露不露脸去改
+      if (photoKind !== "view" && photoKind !== "part" && photoKind !== "me" && photoKind !== "art") {   // me 那张是她的脸；art 是他画的画，没有脸的事，不拿 TA 的露不露脸去改
         if (_faceSaid === false || String(_faceSaid).toLowerCase() === "false") photoKind = "part";
         else if (_faceSaid === undefined || _faceSaid === null || _faceSaid === "") {
           const _nf = typeof noFaceKindFor === "function" ? noFaceKindFor(photoScene, char && (char.name || char.remark)) : "";
@@ -16290,7 +16293,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   不许再像以前那样【什么都不发】：她那头看到的是「TA 打了个哈哈」，
       //   分不清是不想拍还是发不出来。
       const _canDraw = photoScene && photoKind && typeof imgApiReady === "function" && imgApiReady()
-        && (photoKind === "view" || photoKind === "part" || (photoKind === "me" ? canShootMe(charId) : (char.appearance || char.refPhoto)));
+        && (photoKind === "view" || photoKind === "part" || photoKind === "art" || (photoKind === "me" ? canShootMe(charId) : (char.appearance || char.refPhoto)));
       if (photoScene && photoKind && !_canDraw) {
         // 为什么只有字：卡片上要说出来（她 2026-09-29 转读者：「填了外貌的」——填在人设正文里，不在【外貌】栏）
         const noDrawWhy = photoNoDrawWhy(char, photoKind);
@@ -16986,6 +16989,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   她 2026-10-01：「角色发照片那轮，长按图片只重 roll 图片、消息留着」——所以拆成单独一口，
   //   一轮里的话一个字不动，只换这一张的像素。keySuffix：重拍时换一个图库键，别读到缓存里的旧图。
   // 她自己发一张生成的自拍（群友 2026-10-25 许愿）：画的是「我」那页的外貌／参考照，跟「他帮我拍」同一条出图路，只是自拍那一档
+  // 她发一张生成的「别的」（她 2026-12-21「给角色发图那里能不能也加一个生成别的，比如风景照猫猫照」）：画面里没有人，
+  //   走空景那条路（view），不要她的外貌；他那头读到的是「她拍的一张照片」，不当自拍
+  const shootOtherOnline = (charId, chatKey, scene) => {
+    if (!(typeof imgApiReady === "function" && imgApiReady())) { toast("先去 设置·图像API 接一个图像模型"); return; }
+    const sid = "sf_" + Date.now(), desc = String(scene || "").trim().slice(0, 300); if (!desc) return;
+    pChat(chatKey, p => [...p, { role: "user", kind: "selfie", sid, imgKey: null, pending: true, desc, photoKind: "view", content: "[照片] " + desc, ts: Date.now() }]);
+    drawChatSelfie({ chatKey, charId, sid, photoKind: "view", photoScene: desc });
+  };
   const shootMeOnline = (charId, chatKey, scene, third) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) { toast("先去 设置·图像API 接一个图像模型"); return; }
     if (!canShootMe(charId)) { toast(characterText(characters.find(c => c.id === charId), "这张画的是你：先去「我」的资料（他认的那张面具）里填外貌或传一张参考照")); return; }
@@ -17010,6 +17021,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 画一张角色的照片（单聊那张自拍的出图那一段，抽出来给别处也用）：参考照、连贯参考、世界风景参考、出图稿、保脸备用稿都在这一处。
   //   prevShot＝这个人最近一张已生成的图（连贯参考；没有就 null）。返回 generateSelfieImage 的结果。
   const shootCharPhoto = async ({ char, realChar, charId, photoKind, photoScene, meShot, mySelf, uName, askAngle, prevShot }) => {
+    // 他亲手画的（她 2026-12-21）：不走拍照那一套，画作本身、画功照人设、不喂参考照
+    if (photoKind === "art" && typeof buildCharArtPrompt === "function") return await generateSelfieImage(buildCharArtPrompt(realChar, photoScene), null, { size: "1024x1024" });
     const profile = profileFor(charId);
     const st = (statesRef.current || {})[charId] || {};
     const me = photoMe(uName, charId);
@@ -17141,6 +17154,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, pending: false, failed: true, failErr: String((e && e.message) || "").slice(0, 300) } : m));
       toast("自拍没生成：" + (e.message || "重试"));
     }
+  };
+  // 群里「生成别的」（她 2026-12-21「群聊也加上生成别的」）：跟单聊 shootOtherOnline 同一件事——画面里没有人，走空景那条，以她的名义发
+  const shootOtherGroup = (groupId, scene) => {
+    if (!(typeof imgApiReady === "function" && imgApiReady())) { toast("先去 设置·图像API 接一个图像模型"); return; }
+    const gsid = "sf_" + Date.now(), desc = String(scene || "").trim().slice(0, 300); if (!desc) return;
+    pGChat(groupId, p => [...p, { role: "user", kind: "selfie", sid: gsid, imgKey: null, pending: true, desc, photoKind: "view", content: "[照片] " + desc, ts: Date.now() }]);
+    drawGroupSelfie({ groupId, spk: { id: "me", name: herNameIn(groupId) }, gsid, gPhotoKind: "view", gPhotoScene: desc, gCast: null });
   };
   // 群里生成我的自拍（群友 2026-11-04）：跟单聊 shootMeOnline 同一件事，画的是这个群挑的那张面具
   const shootMeGroup = (groupId, scene, third) => {
@@ -18237,7 +18257,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (gchat[i].role === "assistant") break;
         if (gchat[i].role === "user" || gchat[i].role === "narration") tail.unshift(gchat[i]);
       }
-      let userContent = tail.length ? tail.map(m => { const quoteLead = m.replyTo ? "【引用 " + (m.replyToSenderName || "作者未知") + "：『" + String(m.replyTo).replace(/\s+/g, " ").slice(0, 120) + "』】" : ""; return m.role === "narration" ? narrTag(m) + m.content : herNameIn(groupId) + quoteLead + (m.parenAct ? "（这条里（）括起来的是她真在做的动作，括号外才是她说的话）" : "") + ": " + (m.kind === "selfie" && m.role === "user" && m.imageRef ? "【这条是她发进群的一张她自己的" + (m.photoKind === "myshot" ? "照片（别人拍的她）" : "自拍") + "，已作为视觉输入附上，请在场成员直接看图后自然回应】" + (m.desc ? " 她拍的是：" + m.desc : "") : m.kind === "photo" && m.imageRef ? "【这条附有一张真实照片，请所有在场成员直接看图后自然回应；不要假装看不到，也不要只复述配文】" + (m.desc ? " 配文：" + m.desc : "") : m.content); }).join("\n") : "（请群成员顺着上面的对话自然继续聊）";
+      let userContent = tail.length ? tail.map(m => { const quoteLead = m.replyTo ? "【引用 " + (m.replyToSenderName || "作者未知") + "：『" + String(m.replyTo).replace(/\s+/g, " ").slice(0, 120) + "』】" : ""; return m.role === "narration" ? narrTag(m) + m.content : herNameIn(groupId) + quoteLead + (m.parenAct ? "（这条里（）括起来的是她真在做的动作，括号外才是她说的话）" : "") + ": " + (m.kind === "selfie" && m.role === "user" && m.imageRef ? "【这条是她发进群的一张" + (m.photoKind === "view" ? "她拍的照片（画面里没有人）" : "她自己的" + (m.photoKind === "myshot" ? "照片（别人拍的她）" : "自拍")) + "，已作为视觉输入附上，请在场成员直接看图后自然回应】" + (m.desc ? " 她拍的是：" + m.desc : "") : m.kind === "photo" && m.imageRef ? "【这条附有一张真实照片，请所有在场成员直接看图后自然回应；不要假装看不到，也不要只复述配文】" + (m.desc ? " 配文：" + m.desc : "") : m.content); }).join("\n") : "（请群成员顺着上面的对话自然继续聊）";
       // ── 她开口的那一轮，也得有人告诉他们「接彼此的话」（她 2026-09-11）──────
       // 她原话：「群里还是我说话他们就不互相接话了」。
       // ⚠️病根是这一层**只长在一条分支上**：她没出声那一轮（下面 !tail.length 那段）
@@ -40497,6 +40517,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     archCount: activeRoomId === "main" ? (chatArch[activeChar.id] || 0) : 0,
     onLoadOlder: activeRoomId === "main" ? loadChatArchive : null,
     onShootMe: (scene, third) => shootMeOnline(activeChar.id, window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id, scene, third),
+    onShootOther: scene => shootOtherOnline(activeChar.id, window.ChatRooms ? window.ChatRooms.chatKey(activeChar.id, activeRoomId) : activeChar.id, scene),
     onSendTransfer: (amount, note, packet, kin) => { const _rm = window.ChatRooms && window.ChatRooms.get(activeChar.id, activeRoomId), _side = !!(_rm && !_rm.main);
       return _side ? sendTransfer(activeChar.id, amount, note, { play: true, ...(packet ? { packet: true } : {}) }, window.ChatRooms.chatKey(activeChar.id, activeRoomId))
         : sendTransfer(activeChar.id, amount, note, packet || kin ? { ...(packet ? { packet: true } : {}), ...(kin ? { kin: kin } : {}) } : undefined); },
@@ -40648,6 +40669,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 换一个群就是一块新的聊天屏（跟单聊 key 一样）：不然从 A 群点弹窗进 B 群，还停在 A 群翻到的那个高度、也不重新钉底
     key: "g::" + activeGroup.id,
     onShootMe: (scene, third) => shootMeGroup(activeGroup.id, scene, third),
+    onShootOther: scene => shootOtherGroup(activeGroup.id, scene),
     rerollNav: gsFor(activeGroup.id).keepRerolls === true ? rerollNavOf(groupChats[activeGroup.id] || []) : null,
     onRerollFlip: dir => rerollFlipGroup(activeGroup.id, dir),
     locateAt: walletTrace && walletTrace.type === "group" && String(walletTrace.id) === String(activeGroup.id) ? walletTrace : null,

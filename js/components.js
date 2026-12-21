@@ -12489,6 +12489,7 @@ function ChatThread({
   onForward, onToMoments,
   onDeleteMessages,
   onShootMe,
+  onShootOther,   // 生成别的（她 2026-12-21）：(画什么) → 画一张没有人的照片，以你的名义发
   onPinShike,
   onComic,
   onLongShot,
@@ -12807,6 +12808,12 @@ function ChatThread({
     if (specialKind === "photo" && photoSendMode === "selfme") {
       if (!v) { toast && toast("写一句：你在哪、在干嘛、想拍成什么样"); return; }
       onShootMe && onShootMe(v, selfThird);
+      setSpecialText(""); setSpecialKind(null);
+      return;
+    }
+    if (specialKind === "photo" && photoSendMode === "other") {
+      if (!v) { toast && toast("写一句拍什么：风景、猫、吃的……"); return; }
+      onShootOther && onShootOther(v);
       setSpecialText(""); setSpecialKind(null);
       return;
     }
@@ -13954,7 +13961,7 @@ function ChatThread({
     color: t.ink
   }))), specialKind === "photo" ? h("div", null,
     h("div", { "data-wk": "block", className: "flex gap-2 mb-3", style: { background: t.bg, borderRadius: 11, padding: 4 } },
-      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : []), ...(selfMode ? [] : [["ask", "叫 TA 拍"]])].map(([id, label]) => h("button", {
+      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : []), ...(onShootOther && !selfMode ? [["other", "生成别的"]] : []), ...(selfMode ? [] : [["ask", "叫 TA 拍"]])].map(([id, label]) => h("button", {
         key: id, "data-on": photoSendMode === id ? "1" : "0", onClick: () => setPhotoSendMode(id), className: "flex-1 active:opacity-75",
         style: { padding: "8px 5px", borderRadius: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: photoSendMode === id ? 700 : 400, color: photoSendMode === id ? t.bg2 : t.fog, background: photoSendMode === id ? t.ink : "transparent" }
       }, pickMark(photoSendMode === id, label)))),
@@ -13966,6 +13973,7 @@ function ChatThread({
     photoSendMode !== "real" && h(PhotoPromptChips, { value: specialText, onPick: setSpecialText }),
     photoSendMode === "selfme" && h(SelfMeAngle, { third: selfThird, onPick: setSelfThird, t }),
     photoSendMode === "selfme" && h("div", { "data-wk": "selfmehint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, characterText(character, "照「我」那页（他认的那张面具）的外貌或参考照画你自己，花一次出图；画好了以你的名义发出去，他看得到。")),
+    photoSendMode === "other" && h("div", { "data-wk": "shoototherhint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "照你这一句画一张照片以你的名义发出去：风景、猫猫狗狗、吃的、窗外、桌上的东西都行，画面里不画人。花一次生图。"),
     photoSendMode === "describe" && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "角色只会收到你的文字描述；不会读取相册，也不会上传真实照片。")
   ) : h("input", {
     value: specialText,
@@ -22503,6 +22511,7 @@ function GroupThread({
   onOpenStyleLab,
   apiProfiles,     // 群设置里挑这个群单独走哪条线路
   onShootMe,      // 生成我的自拍（群友 2026-11-04 许愿）：(scene, third)
+  onShootOther,   // 生成别的（她 2026-12-21「群聊也加上」）：(画什么)
   onSuggestName,
   onDrawTitles,
   lucky,
@@ -22875,6 +22884,12 @@ function GroupThread({
     if (groupPhotoMode === "selfme") {
       if (!v) { toast && toast("写一句：你在哪、在干嘛、想拍成什么样"); return; }
       onShootMe && onShootMe(v, gSelfThird);
+      setPhotoText(""); setPhotoOpen(false);
+      return;
+    }
+    if (groupPhotoMode === "other") {
+      if (!v) { toast && toast("写一句拍什么：风景、猫、吃的……"); return; }
+      onShootOther && onShootOther(v);
       setPhotoText(""); setPhotoOpen(false);
       return;
     }
@@ -23602,7 +23617,7 @@ function GroupThread({
     onClick: submitPhoto
   }, h(ISend, { size: 18, color: t.ink }))),
     h("div", { "data-wk": "block", className: "flex gap-2 mb-3", style: { background: t.bg, borderRadius: 11, padding: 4 } },
-      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : [])].map(([id, label]) => h("button", {
+      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : []), ...(onShootOther ? [["other", "生成别的"]] : [])].map(([id, label]) => h("button", {
         key: id, "data-on": groupPhotoMode === id ? "1" : "0", onClick: () => setGroupPhotoMode(id), className: "flex-1 active:opacity-75",
         style: { padding: "8px 5px", borderRadius: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: groupPhotoMode === id ? 700 : 400, color: groupPhotoMode === id ? t.bg2 : t.fog, background: groupPhotoMode === id ? t.ink : "transparent" }
       }, pickMark(groupPhotoMode === id, label)))),
@@ -23610,6 +23625,7 @@ function GroupThread({
     h("input", { "data-wk": "input", value: photoText, onChange: e => setPhotoText(e.target.value), placeholder: groupPhotoMode === "real" ? "可以顺手说一句（选填）" : groupPhotoMode === "selfme" ? "你在哪、在干嘛、想拍成什么样" : "描述照片里有什么（必填，不会上传图片）", className: "w-full outline-none px-4 py-3 rounded-xl", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, background: "#fff", border: "1px solid " + t.line } }),
     groupPhotoMode !== "real" && h(PhotoPromptChips, { value: photoText, onPick: setPhotoText }),
     groupPhotoMode === "describe" && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "群成员只会收到文字描述；不会读取或上传真实照片。"),
+    groupPhotoMode === "other" && h("div", { "data-wk": "shoototherhint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "照你这一句画一张照片以你的名义发进群：风景、猫猫狗狗、吃的、窗外都行，画面里不画人。花一次生图。"),
     groupPhotoMode === "selfme" && h(SelfMeAngle, { third: gSelfThird, onPick: setGSelfThird, t }),
     groupPhotoMode === "selfme" && h("div", { "data-wk": "selfmehint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "照「我」那页（这个群用的那张面具）的外貌或参考照画你自己，花一次出图；画好了以你的名义发进群，大家看得到。")
   ), callLogOpen && h(CallLogSheet, { calls: (messages || []).filter(x => x.kind === "callend"), chars: characters, clockId: group && group.id ? "g:" + group.id : null, onClose: () => setCallLogOpen(false) }), searchOpen && h(ChatSearchSheet, { messages, chars: characters, archCount: archCount, loadArch: onLoadOlder ? () => onLoadOlder("g_" + group.id) : null, onClose: () => setSearchOpen(false), onLocate: i => { setSearchOpen(false); revealMsg(i); setTimeout(() => locateMsgIn(ref.current, i, messages, archCount > 0, { start: winStartRef.current }), 160); } }), voiceMsgOpen && h(Sheet, { onClose: () => setVoiceMsgOpen(false) },
