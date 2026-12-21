@@ -7339,6 +7339,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (String(id || "").indexOf("g:") === 0) return groupMaskKey(String(id).slice(2));   // 群的钟：照群挑的那张面具
     const m = String((settingsFor(id) || {}).maskId || ""); return !m || m === maskPrimary ? "" : m;
   };
+  // 她在【和这个人的聊天里】顶着的那张头像（她 2026-12-21「不一直都是用聊天头像吗」）：
+  //   这个聊天单独设的那张（他帮她换的、情头分给她的 myChatAvatar），取不到图就回 TA 认的那张面具。各处照这一份，别再各写一遍
+  const meChatAvatarOf = charId => {
+    const c = (charactersRef && charactersRef.current ? charactersRef.current : characters).find(x => x && x.id === charId) || {};
+    if (c.myChatAvatar && (typeof resolveImg !== "function" || resolveImg(c.myChatAvatar))) return c.myChatAvatar;
+    return ((profileFor(charId) || {}).avatarImage) || "";
+  };
   const profileFor = charId => {
     const id = maskKeyOf(charId);
     if (!id) return profile;  // 没挑过、或认的就是主面具那张
@@ -25289,11 +25296,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 房间版的他：跟她那一段取这间房里聊的（群聊照 memberIds 认不到他，自然不带）
     const direct = clean(chatsRef.current[char._roomId && window.ChatRooms ? window.ChatRooms.chatKey(char._realId, char._roomId) : char.id]);
     if (direct.length) {
-      const messages = direct.map(m => ({ from: m.role === "user" ? meName : char.name, ...(m.role === "user" ? {} : { self: true }), avatarImage: m.role === "user" ? meProf.avatarImage : char.avatarImage, text: String(m.content || "[照片] " + (m.desc || "")), ts: m.ts || 0, ...(richOf(m) || {}) }));
+      const messages = direct.map(m => ({ from: m.role === "user" ? meName : char.name, ...(m.role === "user" ? {} : { self: true }), avatarImage: m.role === "user" ? meChatAvatarOf(char.id) : char.avatarImage, text: String(m.content || "[照片] " + (m.desc || "")), ts: m.ts || 0, ...(richOf(m) || {}) }));
       const last = messages[messages.length - 1];
       // 删着好友（她 2026-11-08）：他手机上跟她那段的最后一行灰字，跟真微信一样
       if (friendCut(char.id)) { const _b = blocksRef.current[char.id] || {}; messages.push({ kind: "sysline", from: "", text: _b.deleted ? "对方已将你删除" : "你已删除对方", ts: Date.now() }); }
-      sessions.push({ id: "actual:private:" + char.id, type: "private", name: meName, avatarImage: char.myChatAvatar || meProf.avatarImage, time: stamp(last.ts), _ts: typeof vclockMap === "function" ? vclockMap(last.ts, char && char.id) : last.ts, last: last.text, ts: last.ts, messages });   // 情头给你的那张跟着进他手机
+      sessions.push({ id: "actual:private:" + char.id, type: "private", name: meName, avatarImage: meChatAvatarOf(char.id), time: stamp(last.ts), _ts: typeof vclockMap === "function" ? vclockMap(last.ts, char && char.id) : last.ts, last: last.text, ts: last.ts, messages });   // 情头给你的那张跟着进他手机
     }
     for (const group of groups) {
       const memberIds = group.memberIds || [];
@@ -40215,7 +40222,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const e = hist[k], tpl = typeof stateTplForTurn === "function" ? stateTplForTurn(settingsFor(activeChar.id), e.tplId) : null;
       if (!tpl || !String(tpl.html || "").trim()) return null;
       return React.createElement(StateTplCard, { tpl, character: activeChar, state: e, mood: e.mood, affinity: affinities[activeChar.id], history: hist.slice(k),
-        meAvatar: (activeChar.myChatAvatar || ((profileFor(activeChar.id) || {}).avatarImage) || "") });
+        meAvatar: meChatAvatarOf(activeChar.id) });
     }) : null,
     lucky: activeChar && !(window.ChatRooms && activeRoomId && activeRoomId !== "main") ? luckyOf("c:" + activeChar.id) : null,
     key: activeChar.id + "::" + activeRoomId,
@@ -43578,7 +43585,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   else if (screen === "listen") body = h(ListenTogether, {
     // 边听边说（listen-talk.js）：上下文走 ctxFor；说的每一句原样落进单聊（via:"listen"）。
     //   从一起听房进来、陪听的还是那一位：落进那间房、TA读那间房（listenBound），房被删了就照旧落单聊
-    profile: listen && listen.partnerId ? profileFor(listen.partnerId) : profile, active: active, toast: toast,
+    profile: listen && listen.partnerId ? { ...(profileFor(listen.partnerId) || profile), avatarImage: meChatAvatarOf(listen.partnerId) } : profile, active: active, toast: toast,
     ...(function () {
       const lr = listenRoom, room = lr && String(listen.partnerId) === String(lr.charId) ? listenRoomOf(lr.charId, lr.roomId) : null;
       if (!room) return { ctxFor: ctxFor, listenRoomName: "", talkKey: "" };
@@ -44165,7 +44172,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 心声卡里点放歌（她 2026-12-16「html 美化能连歌播放」）：走 app 自己的播放器，跟 TA 切歌同一个口子——歌单里有就放，没有就去搜
       onSong: (k, a) => { if (k === "play") { if (a != null && String(a).trim()) { const _c = resolveSong(playerSongIdRef.current || player.songId); if (!(_c && _c.title && player.playing && String(a).includes(_c.title))) taSwitchSong(String(a).slice(0, 80)); } else togglePlay(); } else if (k === "pause") togglePlay(); else if (k === "next") stepSong(1); },
       // 心声卡模板要用「我」的头像（群里 2026-12-15）：跟聊天窗同一个顺序——这个聊天单独设的那张，没有就是 TA 认的那份资料／面具的
-      meAvatar: (scc.myChatAvatar && (typeof resolveImg !== "function" || resolveImg(scc.myChatAvatar)) ? scc.myChatAvatar : ((profileFor(scc.id) || {}).avatarImage || "")),
+      meAvatar: meChatAvatarOf(scc.id),
       isNpc: !!scc.npc,
       affinity: roomCard ? undefined : Math.round(affOf(scc.id)),
       // 房间的心情是这间房自己的那一份（roomStates），不回退到主线；没有就是空着
