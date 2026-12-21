@@ -160,9 +160,9 @@
         opacity: Math.max(0.25, 1 - Math.max(0, now - clockOf(r) - BUBBLE_MS * 0.6) / (BUBBLE_MS * 0.4)), transition: "opacity .6s" } }, transShow(r.content));
     const me = props.profile || {};
     const head = (who, isMe) => h("div", { "data-wk": "block", style: { width: 54, height: 54, borderRadius: 999, padding: 2, background: "rgba(255,255,255,.7)", boxShadow: "0 4px 12px rgba(30,28,24,.2)" } },
-      isMe ? (me.avatarImage ? h("img", { src: typeof resolveImg === "function" ? resolveImg(me.avatarImage) : me.avatarImage, alt: "", style: { width: 50, height: 50, borderRadius: 999, objectFit: "cover" } })
-        : h("div", { style: { width: 50, height: 50, borderRadius: 999, background: t.bg2, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: "calc(18px * var(--app-fs, 1))", color: t.ink } }, String(me.name || "我").slice(0, 1)))
-        : h(Avatar, { character: who, size: 50, radius: 999 }));
+      // 她的头像也走 Avatar（群友 2026-12-21「一起听我的头像是白的」）：头像存成 iv_ 图片键时，直接 resolveImg 第一下取不到就是空白、之后也不会再画；
+      //   Avatar 会等图拉回来再画，跟聊天里同一条路
+      h(Avatar, { character: isMe ? { name: me.name || "我", avatarImage: me.avatarImage, color: me.color || t.accent } : who, size: 50, radius: 999 }));
     // 两只头像分开站，中间一根波浪线、正中一颗心，底下一行小字（她 2026-09-29 给的样子）；
     // 气泡分到两侧：TA 的在左、她的在右（她说「我在右边」），浮在封面两边（封面那块本来就留着空位）
     const wave = h("svg", { "aria-hidden": "true", width: 96, height: 24, viewBox: "0 0 96 24", style: { flexShrink: 0, margin: "0 2px" } },
