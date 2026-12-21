@@ -6667,6 +6667,17 @@ function pullPhotoMarker(words) {
   if (!scene) return { words: kept, photo: null };
   return { words: kept, photo: { kind: kind || "none", scene, ...(face === "true" || face === "false" ? { face: face === "true" } : {}) } };
 }
+// 他亲手画的那一张（photo kind art）：画作本身铺满画面、不当照片、不锁脸；画功照人设——没写会画就是普通人的水平
+function buildCharArtPrompt(char, scene) {
+  const c = char || {}, persona = String(c.persona || c.prompt || "").replace(/\s+/g, " ").slice(0, 900), ap = String(c.appearance || "").trim().slice(0, 300);
+  return "这是「" + (c.name || "他") + "」亲手画的一张画。直接画这张画作本身，画面铺满整张图：不是照片，不拍画纸外面的桌子、手、笔，也不是一张精修插画。"
+    + "\n【画了什么、用什么画】" + String(scene || "").trim().slice(0, 400)
+    + "\n【画功照这个人来】先看下面的人设：写了学过画、美术生、画师、擅长画画，就照那个水平画；写了手残、不会画，或者根本没提画画，就是普通人随手画的水平——线条抖、比例不对、透视歪、上色涂出边，可以笨拙可爱，但不许偷偷画得很专业。"
+    + "画法也要像那种画法：简笔画就是几根线和简单形状，铅笔素描有排线和擦痕，水彩有晕染和水渍，油画有笔触和厚涂，蜡笔有颗粒感，板绘就是电子画的样子。"
+    + "画里有人（画了他自己、画了对方）的话，按这个画法和画功去画，不追求像真人，也不用照参考照。画上不写字，除非上面写了要写什么。"
+    + "\n【这个人】" + persona + (ap ? "\n外貌（只在他画自己时作参考，照画功走样也没关系）：" + ap : "");
+}
+if (typeof window !== "undefined") window.buildCharArtPrompt = buildCharArtPrompt;
 function photoCapLine(uName, o) {
   o = o || {};
   // 没外貌也没参考照（face:false）时露脸的不给——画出来是张陌生脸；但拍自己身上不露脸的一部分
@@ -6678,7 +6689,9 @@ function photoCapLine(uName, o) {
       + (o.meTier ? "——照你俩现在的关系，拍法可以是：" + povSlotsFor(o.meTier).join("／") + "，挑一个这个场景里真会出现的，或者自己想一个同样分寸的" : "")
       + "；这一张 face 填 true）"] : [])
     .concat(o.group ? ["group（在场几个人的合影）"] : [])
-    .concat(["none（画面里一个人都没有：窗外、桌上的东西、刚做好的菜）"]);
+    .concat(["none（画面里一个人都没有：窗外、桌上的东西、刚做好的菜）"])
+    // 他亲手画的（她 2026-12-21「让角色生图是不是不能生他们画的东西，简笔画油画这种根据人设水平来的」→「加吧」）
+    .concat(["art（你亲手画的一张画，不是照片：scene 开头写画法——简笔画、铅笔素描、水彩、油画、蜡笔、马克笔、电脑板绘……——再写画了什么。画得好不好照你自己会不会画来，不会画就是歪歪扭扭的；face 填 false）"]);
   return "photo 两个字段一起填：\n"
     + "· kind＝画面里是谁，可用 " + kinds.join("、") + "\n"
     + "· face＝这张图里看不看得见你的脸，**true / false，必填**。"
@@ -11931,7 +11944,7 @@ async function generateOffline(p, ctx, session) {
   const outputSpec = isDigital
     ? "\n【输出接口】只输出最小 JSON：{\"thought\":\"此刻没说出口的真实心声\",\"scene\":\"你此刻想对 " + userName + " 说的正文\",\"mood\":{\"label\":\"此刻中文心情词\"}" + (session.toyOn ? ",\"toy\":null或{\"pattern\":\"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge\",\"intensity\":1到20,\"duration\":1到90,\"reason\":\"原因\"}" : "") + "}。thought 和 mood 是你在 App 中持续成长的实时状态，请如实填写；除这些字段和你主动调用的能力外，不加状态作业。"
     : "\n\n" + OFFLINE_PROTOCOL_V2
-      + ((!isDigital && session.photoOn) ? "\n【photo 格式】这一拍真拍了才填 {\"kind\":\"self｜other" + (session.photoDuo ? "｜duo" : "") + (session.photoMe ? "｜me" : "") + "\",\"scene\":\"这一格拍到了什么\"}，没拍就 photo:null。scene 写在哪、在做什么、什么神情，镜头角度不用写（她点名要的除外）。other 是别人拿着手机拍你：scene 里分开写清你自己此刻的样子、和拍的人从哪儿拍（比如她在马背上往下拍你牵着缰绳走）。duo 合照：scene 里写清你俩谁在前谁在后、谁举的手机。它是上面输出形状的追加项。" : "")
+      + ((!isDigital && session.photoOn) ? "\n【photo 格式】这一拍真拍了才填 {\"kind\":\"self｜other" + (session.photoDuo ? "｜duo" : "") + (session.photoMe ? "｜me" : "") + "｜art\",\"scene\":\"这一格拍到了什么\"}，没拍就 photo:null。art＝你亲手画的一张画（不是照片）：scene 开头写画法（简笔画、素描、水彩、油画、蜡笔、板绘……）再写画了什么，画得好不好照你自己会不会画。scene 写在哪、在做什么、什么神情，镜头角度不用写（她点名要的除外）。other 是别人拿着手机拍你：scene 里分开写清你自己此刻的样子、和拍的人从哪儿拍（比如她在马背上往下拍你牵着缰绳走）。duo 合照：scene 里写清你俩谁在前谁在后、谁举的手机。它是上面输出形状的追加项。" : "")
       + ((!isDigital && session.listenOn) ? "\n【songSwitch 格式】你正和 " + userName + " 一起听歌（放着的是哪首见【此刻正放着的歌】）。Ta 让你切歌、点歌，或者你自己此刻想放某首时，songSwitch 填那首歌名；想跳下一首填「下一首」、回上一首填「上一首」；不换就 songSwitch:null，别频繁乱切。"
         + ((session.listenSongs || []).length ? "歌单里现成的有：" + session.listenSongs.join(" / ") + "。" : "") + "不在歌单里的照样能放，写歌名就会去搜；按你自己的品味来。" : "")
       + ((!isDigital && ctx.photoSeenSpec) ? "\n\n" + ctx.photoSeenSpec.trim() : "")

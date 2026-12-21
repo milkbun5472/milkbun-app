@@ -9945,9 +9945,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const scene = String((arg && arg.scene) || "").trim();
     // TA 帮我拍（me）：被拍的是她，要的是她自己的外貌或参考照，不看 TA 的
     const wantMe = arg && arg.kind === "me" && canShootMe(arg.groupId ? "g:" + arg.groupId : char && char.id) && typeof imgApiReady === "function" && imgApiReady();
-    if (!char || !scene || !(wantMe || offlinePhotoCan(char))) return false;
+    const wantArt = arg && arg.kind === "art" && typeof imgApiReady === "function" && imgApiReady();   // 他画的画：不要他的外貌，配了生图就能画
+    if (!char || !scene || !(wantMe || wantArt || offlinePhotoCan(char))) return false;
     // 合照必须两张参考照都在，否则降级成「她替TA拍的单人照」——绝不一张真一张编。
-    let kind = wantMe ? "me" : ["other", "duo", "group"].includes(arg.kind) ? arg.kind : "self";
+    let kind = wantMe ? "me" : wantArt ? "art" : ["other", "duo", "group"].includes(arg.kind) ? arg.kind : "self";
     if (kind === "duo" && !offlinePhotoCanDuo(char)) kind = "other";
     // 旁观群她不在场：拍她、跟她合照一律不成立，照他自己那张拍
     if (groupId && (kind === "me" || kind === "duo") && groupSpectating(groups.find(g => String(g.id) === String(groupId)))) kind = "self";
@@ -9958,7 +9959,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     //   原来只有合影／这一幕才带上每个人的参考照，A 拍 B、拍「我和 B」都只带 A 的那张，B 画成陌生人。
     //   描述里点到名的（群里＝群成员；单人线下＝他的配角）有参考照就拉进点名单；有一个人没参考照就不改，免得参考图错位串脸
     let soloOf = null;
-    if (!cast && kind !== "view" && kind !== "part" && !arg.reuseSid) {
+    if (!cast && kind !== "view" && kind !== "part" && kind !== "art" && !arg.reuseSid) {
       const sc = String(scene || ""), said = c => [c.name, c.remark].some(n => n && String(n).length >= 2 && sc.indexOf(n) >= 0);
       const pool = groupId ? ((groups.find(g => String(g.id) === String(groupId)) || {}).memberIds || []).map(id => characters.find(c => c.id === id)).filter(Boolean)
         : npcsOf(char.id);
@@ -10036,7 +10037,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _cpS = (couplesRef.current || {})[char.id];
       const prompt = buildPhotoPrompt(sub, sceneForPhoto, st, { pov: kind === "me" ? povFor(char) : null, kind: drawKind, me, cast, ...(arg.third && (kind === "duo" || kind === "group") && typeof photoSceneShotLine === "function" ? { shotLine: photoSceneShotLine() } : {}), notLover: !!(_cpS && _cpS.status === "together" && !spaceLover(_cpS)), closet: kind === "me" ? (me.closet || "") : closetTextFor(char.id), contRef: !!contBlobKey, contRefIndex: contBlobKey ? refs.length - (wRef ? 1 : 0) : 0, worldRefIndex: wRef ? refs.length : 0, worldRefLabel: wRef ? wRef.label : "" });
       const minimalPrompt = buildMinimalPhotoPrompt(sub, { kind: drawKind, cast });
-      const out = await generateSelfieImage(prompt, refs.length ? refs : null, { contRef: !!contBlobKey, minimalPrompt: minimalPrompt });
+      // 他画的画（art）：换一份画作提示词，不喂参考照（她 2026-12-21）；出图仍是这一次
+      const _artP = kind === "art" && typeof buildCharArtPrompt === "function" ? buildCharArtPrompt(char, scene) : "";
+      const out = await generateSelfieImage(_artP || prompt, _artP ? null : (refs.length ? refs : null), _artP ? { size: "1024x1024" } : { contRef: !!contBlobKey, minimalPrompt: minimalPrompt });
       if (out && out.degraded && out.degraded !== "site-no-ref") toast(out.degraded === "softened" ? "审核不让真人照片配酒/烟/刀，画面里换成了茶和折扇——脸保住了" : out.degraded === "minimal" ? "审核挡了两次，这张只拍了人像、没带场景。要是脸不像，多半是中转站没真用上参考照——再拍一次或换个图像通道" : out.degraded === "softened-no-ref" ? "审核挡了两次，换掉酒/烟/刀才出得来，而且没用上参考照——脸可能不像" : ((out.degraded === "duo-single-ref" ? "只锁了 " + char.name + " 的脸" : "没用上参考照") + (out.refError ? "：" + out.refError : "")), 9000);
       if (out.blob) {
         // 重拍换一把新键：同一把键的旧图在界面缓存里，换了像素也还是显示旧的（群友 2026-10-09：「编辑之后不变」）
@@ -16239,7 +16242,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         && AVATAR_CLAIM_RE.test([].concat(parsed.word || []).join(" ")) && avatarTalkOk(parsed.word)) applyPhotoSeen(charId, _avatarMsg, { avatar: true, kind: parsed.photoSeen && parsed.photoSeen.kind }, true, () => {}, _askAvatar);
       if (parsed.photo && typeof parsed.photo === "object") {
         photoScene = String(parsed.photo.scene || parsed.photo.desc || "").trim();
-        photoKind = ["self", "other", "duo", "me", "view", "part", "none"].includes(String(parsed.photo.kind || "").toLowerCase()) ? String(parsed.photo.kind).toLowerCase() : "self";
+        photoKind = ["self", "other", "duo", "me", "view", "part", "none", "art"].includes(String(parsed.photo.kind || "").toLowerCase()) ? String(parsed.photo.kind).toLowerCase() : "self";
       } else if (parsed.selfie && String(parsed.selfie).toLowerCase() !== "null") {
         photoScene = String(parsed.selfie).trim(); photoKind = "self";
       }
@@ -16270,7 +16273,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   文字那道闸不删，降级成【TA没答这道题时】的安全网。
       const _faceSaid = parsed.photo && typeof parsed.photo === "object" ? parsed.photo.face : undefined;
       if (photoKind === "none") photoKind = "view";
-      if (photoKind !== "view" && photoKind !== "part" && photoKind !== "me") {   // me 那张是她的脸，不拿 TA 的露不露脸去改
+      if (photoKind !== "view" && photoKind !== "part" && photoKind !== "me" && photoKind !== "art") {   // me 那张是她的脸；art 是他画的画，没有脸的事，不拿 TA 的露不露脸去改
         if (_faceSaid === false || String(_faceSaid).toLowerCase() === "false") photoKind = "part";
         else if (_faceSaid === undefined || _faceSaid === null || _faceSaid === "") {
           const _nf = typeof noFaceKindFor === "function" ? noFaceKindFor(photoScene, char && (char.name || char.remark)) : "";
@@ -16284,7 +16287,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   不许再像以前那样【什么都不发】：她那头看到的是「TA 打了个哈哈」，
       //   分不清是不想拍还是发不出来。
       const _canDraw = photoScene && photoKind && typeof imgApiReady === "function" && imgApiReady()
-        && (photoKind === "view" || photoKind === "part" || (photoKind === "me" ? canShootMe(charId) : (char.appearance || char.refPhoto)));
+        && (photoKind === "view" || photoKind === "part" || photoKind === "art" || (photoKind === "me" ? canShootMe(charId) : (char.appearance || char.refPhoto)));
       if (photoScene && photoKind && !_canDraw) {
         // 为什么只有字：卡片上要说出来（她 2026-09-29 转读者：「填了外貌的」——填在人设正文里，不在【外貌】栏）
         const noDrawWhy = photoNoDrawWhy(char, photoKind);
@@ -17004,6 +17007,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 画一张角色的照片（单聊那张自拍的出图那一段，抽出来给别处也用）：参考照、连贯参考、世界风景参考、出图稿、保脸备用稿都在这一处。
   //   prevShot＝这个人最近一张已生成的图（连贯参考；没有就 null）。返回 generateSelfieImage 的结果。
   const shootCharPhoto = async ({ char, realChar, charId, photoKind, photoScene, meShot, mySelf, uName, askAngle, prevShot }) => {
+    // 他亲手画的（她 2026-12-21）：不走拍照那一套，画作本身、画功照人设、不喂参考照
+    if (photoKind === "art" && typeof buildCharArtPrompt === "function") return await generateSelfieImage(buildCharArtPrompt(realChar, photoScene), null, { size: "1024x1024" });
     const profile = profileFor(charId);
     const st = (statesRef.current || {})[charId] || {};
     const me = photoMe(uName, charId);
