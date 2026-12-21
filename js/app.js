@@ -14359,8 +14359,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const seenField = _seenMsg ? photoSeenField(_seenAvatarOk)
         : (_seenAvatarOk ? ",\"photoSeen\":{\"kind\":\"\",\"avatar\":false}" : "");
       // Protocol v2：能力格式在稳定 system 里只定义一次；每轮只报开放项与必要动态参数。
-      const openCaps = ["silent", "quote", "语音（写进 word 原位）", "transfer", "redPacket", "location", "gift", "takeout", "recall", "momentComment", "call", "laterPromise", "pat", "patSig"];
+      // 小房间里没有转账、红包（她 2026-12-21 转群友：在房里说发了四次红包都看不到，回主房间一看四个全落在那儿）：
+      //   钱包和转账单只在主聊天，房里既不告诉他能发，填了也不收
+      const openCaps = ["silent", "quote", "语音（写进 word 原位）"].concat(sideRoom ? [] : ["transfer", "redPacket"]).concat(["location", "gift", "takeout", "recall", "momentComment", "call", "laterPromise", "pat", "patSig"]);
       const capState = [];
+      if (sideRoom) capState.push("这间房里转不了账、也发不了红包：transfer、redPacket 一律留空，话里也别说已经转了、发了。");
       // ⚠️这一段【必须排在 capState 声明之后】：v69.30 我把它写在上面那个
       //   photoSeen 块里，而 capState 是 const，于是每次走到这儿都是
       //   「Cannot access 'capState' before initialization」——整条回复直接发不出去
@@ -14713,7 +14716,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // ⚠️transferAccept（她转过来那一笔收不收）写得很全，可【TA 主动转给她】这一头
       //   一直只有字典里那句「transfer=转账」——跟语音、电话、红包是同一种空白
       //   （她 2026-09-15：「发红包和转账这俩也不常用」）。
-      capState.push("transfer：她提到要花钱、手头紧、要打车、生病要买药、加班没吃饭、"
+      if (!sideRoom) capState.push("transfer：她提到要花钱、手头紧、要打车、生病要买药、加班没吃饭、"
         + "或者你就是想让她手头宽松点——想转就转，**不必等她开口要**，也不必非得是什么大事。"
         + "note 写你转这笔的那句话（「打车回去」「别省」），数字之外还有一句话。"
         + "**这笔钱会真的从你钱包里扣掉**，所以数目按你自己的处境来；她可能退回来，那也正常。"
@@ -16394,6 +16397,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         delivered = true;
       }
       // TA 主动转账 / 发位置 / 给亲属卡
+      if (sideRoom) { parsed.transfer = null; parsed.redPacket = null; }
       if (parsed.transfer && Number(parsed.transfer.amount) > 0) { postCharTransfer(charId, Number(parsed.transfer.amount), parsed.transfer.note || ""); delivered = true; }
       if (parsed.redPacket && Number(parsed.redPacket.amount) > 0) { postCharTransfer(charId, Number(parsed.redPacket.amount), parsed.redPacket.note || "", { packet: true }); delivered = true; }
       // 存钱罐：TA 的手。只认主聊天（上面 capState 也只在主聊天开）
