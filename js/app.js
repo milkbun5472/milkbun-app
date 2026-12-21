@@ -3845,6 +3845,22 @@ function App() {
   // 切到后台时当场落盘（群友 Arlota 2026-11-13：「弹窗收到的消息，进入秋秋机收不到」）：
   //   下面这段（连同 saveJSON）是 setChats 的 updater，React 要等下一次渲染才跑它；页面一到后台渲染就停了，
   //   气泡的通知已经当场弹出去，这几条却还排在队里——系统把页面收掉，它们就没了。后台时用 flushSync 当场跑完。
+  // 通话缩小时在聊天里发的东西（打字、加号里转账、照片、位置……）：卡照常落聊天，
+  // 同时给通话上下文挂一行指针，TA在电话里接得上（她 2026-10-06：「不要为了新功能搞按钮」；2026-12-21 群聊电话也接上）
+  //   match(call)：这通电话是不是正对着这个聊天；whoOf(m)：转账是转给谁的那个名字；moneyId：钱按谁的币种念
+  const callEchoInto = (n, pl, match, whoOf, moneyId) => {
+    const _cc = callRef.current;
+    if (!_cc || !match(_cc) || n.length <= pl.length) return n;
+    const _ccAdd = n.slice(pl.length).filter(m => m && m.role === "user" && m.kind !== "callend" && m.kind !== "narration" && !m.inCall && m.content);
+    if (!_ccAdd.length) return n;
+    const sid = _cc.sessionId;
+    const out = n.map(m => _ccAdd.includes(m) ? { ...m, inCall: sid } : m);
+    const lines = _ccAdd.map(m => { const who = whoOf(m); return { role: "user", act: true, ev: m.kind === "transfer" ? "transfer" : "chat", ...(m.tid ? { tid: m.tid } : {}), ts: m.ts || Date.now(),
+      content: m.kind === "transfer" ? (m.packet ? "给" + who + "发了个红包（里面多少拆开才知道）" + (m.note ? "，上面写着「" + m.note + "」" : "") : "给" + who + "转了 " + moneyText(m.amount, m.toId || moneyId) + (m.note ? "（" + m.note + "）" : "")) : "在" + (_cc.groupId ? "群" : "") + "聊天里发了：" + String(m.content).slice(0, 160) }; });
+    callRef.current = { ..._cc, msgs: [..._cc.msgs, ...lines] };
+    setTimeout(() => setCall(c => c && c.sessionId === sid ? { ...c, msgs: [...c.msgs, ...lines] } : c), 0);
+    return out;
+  };
   const pChat = (id, u) => {
     const run = () => setChats(p => pChatNext(p, id, u));
     if (hiddenFlush(run)) return;
@@ -3878,20 +3894,8 @@ function App() {
       //   只认刚发的（一分钟内）：翻出旧记录、导入时整段往里并的那些不动
       n = n.map((m, i) => i >= pl.length && m && m.role === "user" && !("blocked" in m) && !_skip[m.kind] && Date.now() - Number(m.ts || 0) < 60000 ? { ...m, blocked: true } : m);
     }
-    // 通话缩小时在聊天里发的东西（加号里转账、照片、位置……）：卡照常落聊天，
-    // 同时给通话上下文挂一行指针，TA在电话里接得上（她 2026-10-06：「不要为了新功能搞按钮」）
-    const _cc = callRef.current;
-    if (_cc && !_cc.groupId && (!_cc.room || _cc.room.main) && (_cc.chatKey || (_cc.participants[0] || {}).id) === id && n.length > pl.length) {
-      const _ccAdd = n.slice(pl.length).filter(m => m && m.role === "user" && m.kind !== "callend" && m.kind !== "narration" && !m.inCall && m.content);
-      if (_ccAdd.length) {
-        const who = (_cc.participants[0] || {}).name || "TA", sid = _cc.sessionId;
-        n = n.map(m => _ccAdd.includes(m) ? { ...m, inCall: sid } : m);
-        const lines = _ccAdd.map(m => ({ role: "user", act: true, ev: m.kind === "transfer" ? "transfer" : "chat", ...(m.tid ? { tid: m.tid } : {}), ts: m.ts || Date.now(),
-          content: m.kind === "transfer" ? (m.packet ? "给" + who + "发了个红包（里面多少拆开才知道）" + (m.note ? "，上面写着「" + m.note + "」" : "") : "给" + who + "转了 " + moneyText(m.amount, id) + (m.note ? "（" + m.note + "）" : "")) : "在聊天里发了：" + String(m.content).slice(0, 160) }));
-        callRef.current = { ..._cc, msgs: [..._cc.msgs, ...lines] };
-        setTimeout(() => setCall(c => c && c.sessionId === sid ? { ...c, msgs: [...c.msgs, ...lines] } : c), 0);
-      }
-    }
+    // 通话缩小时在聊天里发的东西：公共那份在 callEchoInto（单聊、群聊共用）
+    n = callEchoInto(n, pl, _cc => !_cc.groupId && (!_cc.room || _cc.room.main) && (_cc.chatKey || (_cc.participants[0] || {}).id) === id, () => (callRef.current.participants[0] || {}).name || "TA", id);
     // 被她拉黑期间TA发出来的每一条都挂红色感叹号——不管是她按「回复」逼出来的，还是TA自己主动找来的
     //   （群友 Nyx 2026-10-08：「拉黑后，角色主动发消息时不显示感叹号」——原来只有 queueUnblockSpeech 那一路挂，
     //   主动私聊走的是普通回复那条路，一颗都没有）。收在落盘这一处，以后哪条新路都跑不掉。
@@ -4235,7 +4239,8 @@ function App() {
   const pGChatOuter = (id, u) => pGChat(id, u);
   const pGChatNext = (p, id, u) => {
     const pl = p[id] || [];
-    const n = typeof u === "function" ? u(pl) : u;
+    let n = typeof u === "function" ? u(pl) : u;
+    if (Array.isArray(n)) n = callEchoInto(n, pl, _cc => String(_cc.groupId) === String(id), m => { const g = groups.find(x => String(x.id) === String(id)); const c = m.toId && characters.find(x => x.id === m.toId); return c ? (c.remark || c.name) : m.toName || (g ? "群里" : "大家"); }, null);
     saveJSON("x_gchat:" + id, n);
     // x_gchat 同样由 IDB 文字仓 + WAL 原子保护，避免 localStorage 满盘时每次开机重复找回。
     groupChatsRef.current = { ...p, [id]: n };
@@ -27568,7 +27573,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // TA五分钟前就在群里说过「到家了，抹茶放桌上」。
         if (typeof vclockUse === "function") vclockUse(cur.groupId ? "g:" + cur.groupId : null);   // 群通话走群挑的那张面具的钟
         const gcChat = cur.groupId ? groupContextRows(cur.groupId) : [];
-        const gcRecent = gcChat
+        const gcRecent = gcChat.filter(m => !(m && m.inCall === cur.sessionId))
           .map(m => { const line = groupHistLineStk(m, people); return line && line.trim() ? "[" + fmtStampAI(m.ts) + "] " + line : ""; })
           .filter(Boolean).join("\n");
         const gcHistBlock = gcRecent ? "\n\n【这通电话之前，群里刚聊过这些】\n" + gcRecent + "\n⚠️这些【已经发生过了】，就在刚才。别当没发生、别把已经做完的事再说成正要去做。" : "";
