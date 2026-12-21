@@ -89,6 +89,10 @@ const ANDROID_FILE_ACCEPT = ua => /Android/.test(ua);
 const ANY_FILE = (typeof navigator !== "undefined" && ANDROID_FILE_ACCEPT(navigator.userAgent || ""))
   ? "application/*,text/*,font/*"
   : "*/*";
+// 选音频（群友 2026-12-20：iPhone「文件」里一首 4MB 的 .mp3，在一起听里选的时候是灰的）：iOS 上写 audio/* 会按「这文件归哪个 App」来认，
+//   被音乐 App 认领的 mp3 就变灰——跟上面 .css、.epub 变灰一个毛病。iOS 照旧 */*，选进来再按类型和后缀认是不是音频；安卓写 audio/* 没出过事
+const AUDIO_FILE = (typeof navigator !== "undefined" && ANDROID_FILE_ACCEPT(navigator.userAgent || "")) ? "audio/*" : "*/*";
+const isAudioFile = f => !!f && (/^audio\//.test(f.type || "") || /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus|amr|caf|aiff?|wma|m4b)$/i.test(f.name || ""));
 const F_BODY = "var(--f-body,'Archivo','Noto Serif SC',system-ui,sans-serif)";
 // wk：主题工作室的挂点（不传就没有）。stroke 是【属性】不是行内样式，
 // 所以皮肤那边 `stroke: X !important` 盖得住 color 传进来的那个值。

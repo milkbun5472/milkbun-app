@@ -36987,6 +36987,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 本地音频：真文件 → 存 IndexedDB（持久），播放时取出建 objectURL
   const addLocalSong = async (file, title, artist) => {
     if (!file) return;
+    // iPhone 上选文件不再按 audio/* 筛（被音乐 App 认领的 mp3 会变灰），这里认一下是不是音频
+    if (typeof isAudioFile === "function" && !isAudioFile(file)) { toast("这个不像是音频文件（mp3、m4a、wav 这类才放得了）"); return; }
     const id = "sg_" + Date.now();
     try { await idbAudioPut(id, file); } catch (e) { toast("音频存储失败"); return; }
     saveListen(p => ({ ...p, songs: capListenSongs([{ id, source: "local", title: (title || "").trim() || file.name.replace(/\.[^.]+$/, ""), artist: (artist || "").trim(), ts: Date.now() }, ...(p.songs || [])]) }));
