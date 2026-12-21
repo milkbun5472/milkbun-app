@@ -47,7 +47,7 @@ test("匿名问答自己是一块夜色，不是白天那套", () => {
   assert.match(bg, /linear-gradient\(168deg/, "底色那层没了");
   // ⚠️别钉死「两屏」：v71.65 她自己那张匿名主页是第三屏（AnonMeBox）。
   //   要钉的是【匿名这几屏一块都不许自己另调底色】，所以数的是「有几屏」对「用了几次」。
-  const screens = (comp.match(/function Anon\w*\(/g) || []).length;
+  const screens = (comp.match(/function Anon\w*\(/g) || []).filter(f => f !== "function AnonRedoPeek(").length;   // AnonRedoPeek 是答案底下那一小行，不是一屏
   assert.ok(screens >= 3, "匿名那几屏少了一屏？只数到 " + screens);
   assert.equal((comp.match(/background: anonNightBg\(\)/g) || []).length, screens,
     "有一屏没用这块夜色——那一屏会在别的屏中间白出来");
