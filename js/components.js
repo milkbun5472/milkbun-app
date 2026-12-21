@@ -12489,6 +12489,7 @@ function ChatThread({
   onForward, onToMoments,
   onDeleteMessages,
   onShootMe,
+  onShootOther,   // 生成别的（她 2026-12-21）：(画什么) → 画一张没有人的照片，以你的名义发
   onPinShike,
   onComic,
   onLongShot,
@@ -12807,6 +12808,12 @@ function ChatThread({
     if (specialKind === "photo" && photoSendMode === "selfme") {
       if (!v) { toast && toast("写一句：你在哪、在干嘛、想拍成什么样"); return; }
       onShootMe && onShootMe(v, selfThird);
+      setSpecialText(""); setSpecialKind(null);
+      return;
+    }
+    if (specialKind === "photo" && photoSendMode === "other") {
+      if (!v) { toast && toast("写一句拍什么：风景、猫、吃的……"); return; }
+      onShootOther && onShootOther(v);
       setSpecialText(""); setSpecialKind(null);
       return;
     }
@@ -13954,7 +13961,7 @@ function ChatThread({
     color: t.ink
   }))), specialKind === "photo" ? h("div", null,
     h("div", { "data-wk": "block", className: "flex gap-2 mb-3", style: { background: t.bg, borderRadius: 11, padding: 4 } },
-      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : []), ...(selfMode ? [] : [["ask", "叫 TA 拍"]])].map(([id, label]) => h("button", {
+      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : []), ...(onShootOther && !selfMode ? [["other", "生成别的"]] : []), ...(selfMode ? [] : [["ask", "叫 TA 拍"]])].map(([id, label]) => h("button", {
         key: id, "data-on": photoSendMode === id ? "1" : "0", onClick: () => setPhotoSendMode(id), className: "flex-1 active:opacity-75",
         style: { padding: "8px 5px", borderRadius: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: photoSendMode === id ? 700 : 400, color: photoSendMode === id ? t.bg2 : t.fog, background: photoSendMode === id ? t.ink : "transparent" }
       }, pickMark(photoSendMode === id, label)))),
@@ -13966,6 +13973,7 @@ function ChatThread({
     photoSendMode !== "real" && h(PhotoPromptChips, { value: specialText, onPick: setSpecialText }),
     photoSendMode === "selfme" && h(SelfMeAngle, { third: selfThird, onPick: setSelfThird, t }),
     photoSendMode === "selfme" && h("div", { "data-wk": "selfmehint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, characterText(character, "照「我」那页（他认的那张面具）的外貌或参考照画你自己，花一次出图；画好了以你的名义发出去，他看得到。")),
+    photoSendMode === "other" && h("div", { "data-wk": "shoototherhint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "照你这一句画一张照片以你的名义发出去：风景、猫猫狗狗、吃的、窗外、桌上的东西都行，画面里不画人。花一次生图。"),
     photoSendMode === "describe" && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "角色只会收到你的文字描述；不会读取相册，也不会上传真实照片。")
   ) : h("input", {
     value: specialText,
