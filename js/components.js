@@ -23310,8 +23310,9 @@ function GroupThread({
     if (m.kind === "photo") {
       const pMine = m.role === "user";
       const pCh = m.senderId ? memberById(m.senderId) : null;
-      return h("div", { key: i, className: "flex py-1 " + (pMine ? "justify-end" : "items-start gap-2 justify-start") },
-        !pMine && pCh ? h(Avatar, { character: pCh, size: 36, radius: 10 }) : null,
+      // 跟别的卡片行同一套挂点（cardrow／data-me／data-sid、mAvatar），头像框、挂件、点头像看心声才都在（她 2026-12-21「发图片没有头像框」）
+      return h("div", { key: i, "data-wk": "cardrow", "data-sid": (!pMine && m.senderId) || undefined, "data-me": pMine ? "1" : "0", "data-kind": "photo", className: "flex py-1 " + (pMine ? "justify-end items-start gap-2" : "items-start gap-2 justify-start") },
+        !pMine && pCh ? mAvatar(pCh, 36) : null,
         h("div", {
           onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress,
           onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
@@ -23323,7 +23324,8 @@ function GroupThread({
         },
           // 群里得看得出是谁发的——名字跟别的气泡一个位置
           !pMine && m.senderName ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, m.senderName, gRoleTag(m)) : null,
-          h(PhotoCard, { m: m, mine: pMine, onOpen: selMode ? () => toggleSel(i) : () => setGPhotoView(m) })));
+          h(PhotoCard, { m: m, mine: pMine, onOpen: selMode ? () => toggleSel(i) : () => setGPhotoView(m) })),
+        pMine ? gMeAvEl(36, 10) : null);
     }
     const isU = m.role === "user";
     const c = m.senderId ? memberById(m.senderId) : null;
