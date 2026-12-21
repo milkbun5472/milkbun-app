@@ -13630,8 +13630,8 @@ function ChatThread({
         style: st.day ? { margin: "14px 0 8px" } : null
       }, /*#__PURE__*/React.createElement("span", {
         style: st.day
-          ? { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".04em", padding: "3px 10px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line }
-          : { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog }
+          ? { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".04em", padding: "3px 10px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line, textAlign: "center" }
+          : { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, textAlign: "center" }
       }, (typeof transShow === "function" ? transShow(st.text) : st.text)));
     })(), /*#__PURE__*/React.createElement("div", {
       className: "flex items-start gap-2 " + (isU ? "justify-end" : "justify-start"),
@@ -15875,9 +15875,10 @@ const CARD_PRESS_KINDS = ["recorded", "ledgershare", "geo", "gift", "takeout", "
 function GStampLine({ st, t }) {
   return h("div", { className: "flex justify-center", "data-wk": "time", "data-day": st.day ? "1" : "0",
     style: { margin: st.day ? "18px 0 10px" : "13px 0 8px" } },
+    // textAlign 写死居中（她 2026-12-21「美化时间也不在中间」）：美化给这颗字定了 min-width，它在 flex 里成了一个方块，方块居中、字却靠左
     h("span", { style: st.day
-      ? { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.04em", padding: "3px 10px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line }
-      : { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.02em" } }, (typeof transShow === "function" ? transShow(st.text) : st.text)));
+      ? { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.04em", padding: "3px 10px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line, textAlign: "center" }
+      : { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.02em", textAlign: "center" } }, (typeof transShow === "function" ? transShow(st.text) : st.text)));
 }
 // 按在卡旁边的空白上不算长按这张卡（群友 2026-12-07 截图：卡右边空着的地方一按也弹菜单）：
 //   这一行是整行宽的，卡只占左边（或右边）一截；手指落在【这一行本身】（不是行里的卡、头像）就是按在空白上
