@@ -10,7 +10,7 @@ const grab = (a, b, cap) => {
   return comp.slice(i, j);
 };
 const hub = grab("function AnonHub({", "// 匿名箱：仿 QQ 主页");
-const box = grab("function AnonBox({", "\n}\n", 14000);
+const box = grab("function AnonBox({", "\n}\n", 24000);
 const ink = (() => {
   const i = comp.indexOf("const ANON_INK = {"), j = comp.indexOf("};", i);
   assert.ok(i > 0 && j > i, "抠不出 ANON_INK");
