@@ -13,10 +13,10 @@ const src = grab("  const setAff =", "  const setMoodFor =");
 function fixture(initial = {}, relationships = {}) {
   let state = { ...initial };
   const writes = [];
-  const F = new Function("setAffinities", "saveJSON", "rels", "affinities", src +
+  const F = new Function("setAffinities", "saveJSON", "rels", "affinities", "loadJSON", src +
     "\nreturn { setAff, bumpAff, affinityStep, affRebase, baseAffIn, affOf };")(
       update => { state = update(state); },
-      (key, value) => writes.push({ key, value }), relationships, state);
+      (key, value) => { if (key !== "x_affLast") writes.push({ key, value }); }, relationships, state, (k, d) => d);
   return { ...F, state: () => state, writes };
 }
 

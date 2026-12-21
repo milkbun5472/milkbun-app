@@ -4291,7 +4291,11 @@ function App() {
   const bumpAff = (charId, aiDelta) => {
     if (typeof charactersRef !== "undefined" && ((charactersRef.current || []).find(c => c && c.id === charId) || {}).npc) return;   // 配角没有好感度（私聊也一样）
     const inc = affinityStep(aiDelta);
-    if (inc) setAff(charId, current => current + inc);
+    if (inc) {
+      setAff(charId, current => current + inc);
+      // 最近一次好感往哪边动：论坛取关靠它认「这股气是不是冲她的」（见 forumBackTick）
+      saveJSON("x_affLast", { ...(loadJSON("x_affLast", {}) || {}), [charId]: { up: inc > 0, ts: Date.now() } });
+    }
   };
   // 基础好感：没手动设过时，按你和 TA 的关系推一个基线，而不是一律 50
   // 情侣的各种叫法都算恋人（她 2026-11-04「改吧」）
@@ -31722,7 +31726,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     forumBackSave({ ...(forumBackRef.current || {}), [charId]: yes ? { ...cur, pendingAt: now + wait } : { ...cur, checkAt: now + 2 * 86400000 } });
   };
   const forumBackTick = () => {
-    const all = { ...(forumBackRef.current || {}) }, flwNow = forumFollowsRef.current || [], now = Date.now();
+    const all = { ...(forumBackRef.current || {}) }, flwNow = forumFollowsRef.current || [], now = Date.now(), affLast = loadJSON("x_affLast", {}) || {};
     let changed = false;
     const remember = (cid, text) => { try { addMemEntry({ text, tags: ["论坛"], charIds: [cid], knownBy: [cid], source: "auto" }); } catch (e) {} };
     for (const c of (charactersRef.current || characters || [])) {
@@ -31734,8 +31738,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 取关还要再严一档（群里 2026-11-08：「有时候莫名其妙就取关，也没闹别扭」）：
       //   和好那个信号里「低落、孤独、烦躁」也算，那多半是他自己的事、不是冲她；也是三天内都作数。
       //   取关只认冲着人的那几种心情、而且是半天内报的，这样的心情连着挂满两个钟头，才掷一次（一半一半），一回别扭只掷一次
-      const _md = (moods || {})[cid] || {}, _lb = String(_md.label || "");
-      const atHer = sulky && FORUM_SULK_RE.test(_lb) && Date.now() - (Number(_md.ts) || 0) <= 12 * 3600000;
+      const _md = (moodsRef.current || {})[cid] || {}, _lb = String(_md.label || "");
+      // 心情词分不出气是冲谁的（她 2026-12-21：「我跟角色说我难过然后他就取关了我论坛」——他替她憋屈、替她生气，报上来也是这几个词）：
+      //   冲着她的气，好感会往下走；替她不平不会。所以还要最近一次好感是往下动的，也在半天内
+      const _al = affLast[cid] || {};
+      const atHer = sulky && FORUM_SULK_RE.test(_lb) && now - (Number(_md.ts) || 0) <= 12 * 3600000 && _al.up === false && now - (Number(_al.ts) || 0) <= 12 * 3600000;
       if (b.on && !b.offWhy) {
         if (!atHer) { if (b.sulkSince || b.sulkRolled) { all[cid] = { ...b, sulkSince: 0, sulkRolled: false }; changed = true; } }
         else if (!b.sulkSince) { all[cid] = { ...b, sulkSince: now }; changed = true; }
@@ -31746,8 +31753,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         }
         continue;
       }
-      if (b.offWhy === "sulk" && !sulky && iFollow) { all[cid] = { ...b, offWhy: null, pendingAt: now + (20 + Math.random() * 100) * 60000 }; changed = true; continue; }
-      if (!b.on && b.pendingAt && b.pendingAt <= now && iFollow && !sulky) {
+      if (b.offWhy === "sulk" && !atHer && iFollow) { all[cid] = { ...b, offWhy: null, pendingAt: now + (20 + Math.random() * 100) * 60000 }; changed = true; continue; }
+      if (!b.on && b.pendingAt && b.pendingAt <= now && iFollow && !atHer) {
         all[cid] = { on: true, at: now }; changed = true;
         toast(c.name + " 回关了你", 5000);
         remember(cid, "在论坛上回关了" + (profile.name || "她") + "的号，现在是互相关注");
@@ -31760,10 +31767,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     if (changed) forumBackSave(all);
   };
+  // 走 ref 拿最新一版：直接挂 forumBackTick 的话，定时器里永远是开机那一刻的心情和好感，后来缓过来了它不知道
+  const forumBackTickRef = useRef(null); forumBackTickRef.current = forumBackTick;
   useEffect(() => {
     if (!loaded) return;
-    const first = setTimeout(forumBackTick, 15000);
-    const iv = setInterval(forumBackTick, 120000);
+    const first = setTimeout(() => forumBackTickRef.current(), 15000);
+    const iv = setInterval(() => forumBackTickRef.current(), 120000);
     return () => { clearTimeout(first); clearInterval(iv); };
   }, [loaded]);
   // 转发帖子到私聊：只 push 卡片，【不自动回复】——她要转完接着说自己的话，说完按「回复」TA 再一起反应。
@@ -34732,7 +34741,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!window.MakeupKit) return { on: false, why: "" };
     const rows = chatsRef.current ? (chatsRef.current[charId] || []) : (chats[charId] || []);
     const last = rows.length ? Number(rows[rows.length - 1].ts) || 0 : 0;
-    return window.MakeupKit.signalOf({ mood: (moods || {})[charId], lastTalkTs: last, now: Date.now() });
+    return window.MakeupKit.signalOf({ mood: (moodsRef.current || {})[charId], lastTalkTs: last, now: Date.now() });
   };
   const makeupSave = next => { makeupsRef.current = next; setMakeups(next); saveJSON("x_makeup", next); };
   // 最近说过的那几句：给模型认出「隔着的是哪一件事」用。只取正文，不带图片/系统条。
