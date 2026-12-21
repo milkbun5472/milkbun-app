@@ -76,6 +76,10 @@
 
   function normalizeAction(value, characterName) {
     let text = clean(value);
+    // JSON 的边角漏进来了（她 2026-12-21 截图：动描末尾拖着「打字" }」）：开头的 {"act":" 、结尾的 } 和落单的引号剥掉。
+    //   引号成对的（他说"好"）不动，只有数出来是单数才摘最后那个
+    text = text.replace(/^\{\s*["“]?(?:act|action)["”]?\s*[:：]\s*["“]?/i, "").replace(/\s*[}｝]+\s*$/, "").trim();
+    if ((text.match(/["“”]/g) || []).length % 2 === 1) text = text.replace(/\s*["”“]\s*$/, "").replace(/^\s*["“”]\s*/, "").trim();
     if (!text || text.toLowerCase() === "null") return null;
     const escapeRegExp = value => String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const names = [characterName, "他", "她", "TA", "Ta", "ta"].filter(Boolean).map(escapeRegExp);
