@@ -4602,6 +4602,46 @@ function rerollDirLine() {
     + "她嫌的多半不是哪几个字，是上一版那几句【在做的事】：先把上一版逐句对照上面【别拿现成的说法替你开口】那几族，认出它犯的是哪一族，"
     + "这一次连那个做法一起换掉——同一个做法换一套字再说一遍，等于没听她的。";
 }
+// 好一阵没用过的能力，轮到时提一句（她 2026-12-21：「我们给他能力太多他反而不用」）。
+//   上次用是什么时候：直接从聊天记录里数（老角色不用补账，翻记录就是账）；
+//   提过它没接，就把间隔翻一倍再提（x_capNudge 只记「哪天提过、提了几次」）；它一用，那条就作废。
+//   喜不喜欢用不由这里判，交给人设：这一句只让它想起来还有这几样。单聊、群聊共用这一份。
+const CAP_NUDGE_GAP = 40;
+const CAP_NUDGE_DEFS = {
+  emote: { name: "表情包（emote）", hit: m => m.kind === "emote" },
+  photo: { name: "发照片（photo）", hit: m => m.kind === "selfie" || m.kind === "photo" || m.kind === "duo" },
+  voice: { name: "发语音（voice）", hit: m => m.kind === "voice" },
+  location: { name: "发位置（location）", hit: m => m.kind === "geo" },
+  pat: { name: "拍一拍（pat）", hit: m => m.kind === "pat" },
+  transfer: { name: "转账（transfer）", hit: m => m.kind === "transfer" && !m.packet },
+  redPacket: { name: "红包（redPacket）", hit: m => m.kind === "redpacket" || (m.kind === "transfer" && !!m.packet) },
+  gift: { name: "送礼物（gift）", hit: m => m.kind === "gift" }
+};
+// rows：这个聊天的全部消息；mine(m)：这条是不是 TA 发的；caps：这一轮 TA 能用的那几样（CAP_NUDGE_DEFS 的键）
+// 返回这一轮该提的至多两样（已经记下「提过」），没有就 []
+function capNudgePick(who, rows, mine, caps) {
+  const list = (rows || []).filter(m => m && mine(m));
+  if (list.length < CAP_NUDGE_GAP) return [];
+  const book = loadJSON("x_capNudge", {}) || {}, mineBook = book[who] || {};
+  const now = Date.now(), cand = [];
+  (caps || []).forEach(k => {
+    const d = CAP_NUDGE_DEFS[k]; if (!d) return;
+    let last = -1; for (let i = list.length - 1; i >= 0; i--) if (d.hit(list[i])) { last = i; break; }
+    const lastTs = last >= 0 ? Number(list[last].ts) || 0 : 0;
+    const gap = list.length - 1 - last;
+    const rec = mineBook[k] && Number(mineBook[k].at) > lastTs ? mineBook[k] : null;
+    if (rec) { const since = list.filter(m => (Number(m.ts) || 0) > rec.at).length; if (since < CAP_NUDGE_GAP * Math.pow(2, Math.min(4, rec.n || 1))) return; }
+    else if (gap < CAP_NUDGE_GAP) return;
+    cand.push({ k, gap, n: rec ? rec.n || 1 : 0 });
+  });
+  const pick = cand.sort((a, b) => b.gap - a.gap).slice(0, 2);
+  if (!pick.length) return [];
+  pick.forEach(c => { mineBook[c.k] = { at: now, n: c.n + 1 }; });
+  book[who] = mineBook; saveJSON("x_capNudge", book);
+  return pick.map(c => c.k);
+}
+function capNudgeNames(keys) { return (keys || []).map(k => (CAP_NUDGE_DEFS[k] || {}).name).filter(Boolean).join("、"); }
+
 function onlineRerollHint(avoid) {
   const a = String(avoid || "").trim();
   if (!a) return "";
