@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.563";
+const APP_VERSION = "v91.568";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -19818,8 +19818,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 存之前再读一次：等模型这十几秒里要是已经翻开了一张，别拿这套盖掉
       const now = luckyOf(groupId);
       if (now.word) return;
-      luckySave(groupId, { ...now, cards, picked: -1, used: [] });
+      luckySave(groupId, { ...now, cards: luckyMixSeen(cards, now), picked: -1, used: [] });
     } catch (e) { toast("抽字符失败：" + e.message); }
+  };
+  // 「见过」：翻开过、没选的字（最多留 30 个，旧的先走）；新抽一套时有一半机会把其中一个混进六张里，换掉一张新起的
+  const luckySeenAdd = (seen, w) => { const x = String(w || "").trim(); const a = (seen || []).filter(y => y && y !== x); return x ? a.concat([x]).slice(-30) : a; };
+  const luckyMixSeen = (cards, st) => {
+    const pool = (st.seen || []).filter(x => x && cards.indexOf(x) < 0 && !(st.book || []).some(b => b && b.word === x));
+    if (!pool.length || Math.random() >= 0.5) return cards;
+    const out = cards.slice(); out[Math.floor(Math.random() * out.length)] = pool[Math.floor(Math.random() * pool.length)]; return out;
   };
   // 重选（她 2026-10-27：抽到不满意的，从剩下五张里再翻一张）：不再叫模型，原来那套牌翻回去、翻过的那张划掉。
   //   只在还没点亮第一个字之前能换；走的是同一个 onPickLucky，传 "again"
@@ -19832,12 +19839,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (!st0.word || !(st0.picked >= 0) || (st0.lit || 0) > 0) return;
       const used = [...new Set([...(st0.used || []), st0.picked])];
       if (used.length >= (st0.cards || []).length) { toast("六张都翻过了，点满这一张再抽下一套"); return; }
-      luckySave(groupId, { ...st0, word: "", lit: 0, prog: 0, picked: -1, used });
+      // 翻过不要的那张不丢（群友 2026-12-21「之前的字符全都不见了好可惜」）：记进「见过」，收藏本里看得到，以后抽卡有机会再翻到它
+      luckySave(groupId, { ...st0, word: "", lit: 0, prog: 0, picked: -1, used, seen: luckySeenAdd(st0.seen, st0.word) });
       return;
     }
     const st = luckyOf(groupId), w = (st.cards || [])[i];
     if (!w || st.word || (st.used || []).includes(i)) return;
-    luckySave(groupId, { ...st, word: w, lit: 0, prog: 0, picked: i });
+    luckySave(groupId, { ...st, word: w, lit: 0, prog: 0, picked: i, seen: (st.seen || []).filter(x => x !== w) });
     luckyLine(groupId, "抽到了" + (String(groupId).indexOf("c:") === 0 ? "我们的" : "群") + "幸运字符「" + w + "」，聊满 " + LUCKY_PER + " 条点亮一个字");
   };
   // 单聊那一份：照你俩的关系和最近聊的起
@@ -19859,7 +19867,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (cards.length < 2) throw new Error("没起出来");
       const now = luckyOf(key);
       if (now.word) return;
-      luckySave(key, { ...now, cards, picked: -1, used: [] });
+      luckySave(key, { ...now, cards: luckyMixSeen(cards, now), picked: -1, used: [] });
     } catch (e) { toast("抽字符失败：" + e.message); }
   };
   // 抽头衔：照每个人的人设和最近在群里干了什么，一次给全群起一个（她在群里的话也给她）
@@ -36992,6 +37000,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 本地音频：真文件 → 存 IndexedDB（持久），播放时取出建 objectURL
   const addLocalSong = async (file, title, artist) => {
     if (!file) return;
+    // iPhone 上选文件不再按 audio/* 筛（被音乐 App 认领的 mp3 会变灰），这里认一下是不是音频
+    if (typeof isAudioFile === "function" && !isAudioFile(file)) { toast("这个不像是音频文件（mp3、m4a、wav 这类才放得了）"); return; }
     const id = "sg_" + Date.now();
     try { await idbAudioPut(id, file); } catch (e) { toast("音频存储失败"); return; }
     saveListen(p => ({ ...p, songs: capListenSongs([{ id, source: "local", title: (title || "").trim() || file.name.replace(/\.[^.]+$/, ""), artist: (artist || "").trim(), ts: Date.now() }, ...(p.songs || [])]) }));

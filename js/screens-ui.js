@@ -5328,7 +5328,7 @@ function MsgSoundPick({ p, save, toast }) {
         style: { flex: 1, minHeight: 40 } }),
       h("span", { style: { minWidth: 40, textAlign: "right", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub } }, Math.round(vol * 100) + "%"),
       hasFile ? h("button", { onClick: () => fileRef.current && fileRef.current.click(), style: { marginLeft: "auto", minHeight: 40, background: "transparent", border: "none", color: t.accent, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "换一段自己的") : null) : null,
-    h("input", { ref: fileRef, type: "file", accept: "audio/*", style: { display: "none" }, onChange: e => {
+    h("input", { ref: fileRef, type: "file", accept: typeof AUDIO_FILE === "string" ? AUDIO_FILE : "audio/*", style: { display: "none" }, onChange: e => {
       const f = e.target.files && e.target.files[0]; e.target.value = "";
       if (!f) return;
       if (f.size > 400 * 1024) { toast && toast("这段太大了，挑一段 400KB 以内的短音效"); return; }
@@ -6395,7 +6395,7 @@ function ListenTogether({ profile, active, ctxFor, toast, onToChat, onListenStat
       navBtn("mine", "我的", h("svg", { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: nav === "mine" ? t.ink : t.fog, strokeWidth: 1.7 }, h("circle", { cx: 12, cy: 8, r: 3.4 }), h("path", { d: "M5 20c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5" }))),
       // 设置挪到顶栏右上（她 2026-10-17：「设置可以移到右上角这样底部只有四个」）
       ),
-    h("input", { ref: audioFileRef, type: "file", accept: "audio/*", onChange: e => { const f = e.target.files && e.target.files[0]; if (f) { setLocalFile(f); setAddTab("local"); setNav("home"); } e.target.value = ""; }, style: { display: "none" } }),
+    h("input", { ref: audioFileRef, type: "file", accept: typeof AUDIO_FILE === "string" ? AUDIO_FILE : "audio/*", onChange: e => { const f = e.target.files && e.target.files[0]; if (f) { setLocalFile(f); setAddTab("local"); setNav("home"); } e.target.value = ""; }, style: { display: "none" } }),
     h("input", { ref: coverRef, type: "file", accept: "image/*", onChange: async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f || !now) return;
       // 固定着一张的时候，换的就是那一张
       if (coverFixed && onSetFixedCover) { try { onSetFixedCover(await resizeImageFile(f, 500, 0.82)); } catch (err) { toast && toast("图片处理失败"); } return; }

@@ -221,7 +221,7 @@
         h("button", { onClick: toggle, disabled: !A.anyOn(cfg), className: "disabled:opacity-40", style: { minHeight: 36, padding: "0 14px", borderRadius: 999, border: "none", background: ink, color: "#fdf6e6", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } },
           on ? "停下背景音" : "放背景音")),
       cfg.mineName ? h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: fog, lineHeight: 1.6 } }, "我的：" + cfg.mineName + "（iPhone 上它按文件原本的音量放）") : null,
-      h("input", { ref: fileRef, type: "file", accept: "audio/*", style: { display: "none" }, onChange: e => {
+      h("input", { ref: fileRef, type: "file", accept: typeof AUDIO_FILE === "string" ? AUDIO_FILE : "audio/*", style: { display: "none" }, onChange: e => {
         const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
         A.setMine(f).then(n => n && setCfg({ ...n }));
       } }));

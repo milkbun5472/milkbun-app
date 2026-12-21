@@ -13348,7 +13348,7 @@ function ChatThread({
     }, h(OfflineLogCard, { m: m, t: t, sel: selMode && selIds.includes(i), onResummarize: onResummarizeOffline ? () => onResummarizeOffline(i) : null, onRestore: onRestoreOffline ? () => onRestoreOffline(i) : null, onUndo: onUndoResummarizeOffline ? () => onUndoResummarizeOffline(i) : null }));
     // ⚠️TA 替她记的备忘录/账本卡也是 role:"system"（kind:"recorded"）——不许被这里吞成一个空的「系统」小框（她 2026-09-29「不行啊宝宝」）
     if (m.kind === "ledgershare" || m.kind === "petshare" || m.kind === "impshare") return cardRow(i, m, h("div", { className: "flex justify-end" }, h(RecordedCard, { m })));
-    if (m.kind === "weathercard" && m.wx) return h("div", { key: i, className: "py-1 flex items-start gap-2 justify-start",
+    if (m.kind === "weathercard" && m.wx) return h("div", { key: i, "data-wk": "cardrow", "data-me": "0", "data-kind": "weathercard", className: "py-1 flex items-start gap-2 justify-start",
         onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress, onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
         onClick: selMode ? () => toggleSel(i) : undefined },
       charAvEl(),
@@ -13532,23 +13532,12 @@ function ChatThread({
     //   变成一个 40px 灰方块 + 「[图片]」——描述看不见、也点不开。
     if (m.kind === "file") {
       const fMine = m.role === "user";
-      return h("div", { key: i, className: "py-1 flex items-start gap-2 " + (fMine ? "justify-end" : "justify-start") },
+      return h("div", { key: i, "data-wk": "cardrow", "data-me": fMine ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (fMine ? "justify-end" : "justify-start") },
         !fMine && charAvEl(),
         h("div", { onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress, onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
           onClick: selMode ? () => toggleSel(i) : undefined,
           style: { maxWidth: "78%", borderRadius: 12, outline: selMode && selIds.includes(i) ? `2px solid ${t.tint}` : "none", outlineOffset: 2 } }, h(FileCard, { m: m, actions: fMine ? null : fileCardActions(m) })),
         fMine && meAvEl());
-    }
-    if (m.kind === "photo") {
-      const mine = m.role === "user";
-      return h("div", { key: i, className: "py-1 flex items-start gap-2 " + (mine ? "justify-end" : "justify-start") },
-        !mine && charAvEl(),
-        h("div", {
-          onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress,
-          onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
-          style: { maxWidth: "72%", borderRadius: 12, outline: selMode && selIds.includes(i) ? `2px solid ${t.tint}` : "none", outlineOffset: 2 }
-        }, h(PhotoCard, { m: m, mine: mine, onOpen: selMode ? () => toggleSel(i) : () => setDescView(m) })),
-        mine && meAvEl());
     }
     // TA刻的那张唱片：跟别的卡一样挂在TA那侧，点了去情侣空间的唱片架
     if (m.kind === "carved") return h("div", { key: i, "data-wk": "cardrow", "data-me": "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 justify-start" },
@@ -13702,8 +13691,8 @@ function ChatThread({
         userSelect: "none",
         WebkitUserSelect: "none",
         WebkitTouchCallout: "none"
-      }, (cardLayout(m.content) || {}).bubble)
-    }, cardLayout(m.content) ? null : bubbleSticker(isU), msgStickEl(m, isU), m.kind === "location" ? h("span", {
+      }, (cardLayout(m.content) || {}).bubble, m.kind === "photo" ? PHOTO_SKIN : null)
+    }, cardLayout(m.content) || m.kind === "photo" ? null : bubbleSticker(isU), msgStickEl(m, isU), m.kind === "photo" ? h(PhotoCard, { m: m, mine: isU, onOpen: selMode ? () => toggleSel(i) : () => setDescView(m) }) : m.kind === "location" ? h("span", {
       className: "flex items-center gap-1.5"
     }, h(Svg, {
       size: 15,
@@ -15913,6 +15902,9 @@ if (typeof document !== "undefined" && document.head && !document.getElementById
   const st = document.createElement("style"); st.id = "qq-card-sel-css";
   st.textContent = ".qq-cardsel [data-wk=htmlcard]{pointer-events:none}"; document.head.appendChild(st);
 }
+// 照片那一泡（她 2026-12-21「为啥照片不能走普通消息」→ 改吧）：单聊、群聊都走普通消息那一行，照片卡放在气泡位置、撤掉气泡那层皮；
+//   头像、头像框、名字、长按、多选、引用、主题挂点就全跟普通消息一样，不用再单独补
+const PHOTO_SKIN = { padding: 0, background: "transparent", border: "none", boxShadow: "none", borderRadius: 12, whiteSpace: "normal" };
 function cardLayout(content) {
   if (typeof htmlCardOf !== "function" || !htmlCardOf(content)) return null;
   return {
@@ -23307,24 +23299,6 @@ function GroupThread({
           onClick: selMode ? () => toggleSel(i) : undefined,
           style: { maxWidth: "78%", borderRadius: 12, outline: selMode && selIds.includes(i) ? "2px solid " + t.tint : "none", outlineOffset: 2 } }, h(FileCard, { m: m })));
     }
-    if (m.kind === "photo") {
-      const pMine = m.role === "user";
-      const pCh = m.senderId ? memberById(m.senderId) : null;
-      return h("div", { key: i, className: "flex py-1 " + (pMine ? "justify-end" : "items-start gap-2 justify-start") },
-        !pMine && pCh ? h(Avatar, { character: pCh, size: 36, radius: 10 }) : null,
-        h("div", {
-          onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress,
-          onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
-          style: {
-            maxWidth: "72%", borderRadius: 12,
-            outline: selMode && selIds.includes(i) ? "2px solid " + t.tint : "none",
-            outlineOffset: 2
-          }
-        },
-          // 群里得看得出是谁发的——名字跟别的气泡一个位置
-          !pMine && m.senderName ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, m.senderName, gRoleTag(m)) : null,
-          h(PhotoCard, { m: m, mine: pMine, onOpen: selMode ? () => toggleSel(i) : () => setGPhotoView(m) })));
-    }
     const isU = m.role === "user";
     const c = m.senderId ? memberById(m.senderId) : null;
     // ⚠️原来这儿手写了一份「要不要显示时间戳、写成什么」，跟单聊那份各写各的：
@@ -23408,8 +23382,8 @@ function GroupThread({
         userSelect: "none",
         WebkitUserSelect: "none",
         WebkitTouchCallout: "none"
-      }, (cardLayout(m.content) || {}).bubble)
-    }, cardLayout(m.content) ? null : bubbleSticker(isU), msgStickEl(m, isU), m.recalled ? m.content : isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && m.senderId && typeof hanLangHintOf === "function" ? hanLangHintOf(memberById(m.senderId)) : "") })), msgStickOut(m, isU), msgFoot(i, m, !m.recalled && subLine(m))), isU && gsp.showMyAvatar && h("span", { "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 34, radius: 8 }))));
+      }, (cardLayout(m.content) || {}).bubble, m.kind === "photo" ? PHOTO_SKIN : null)
+    }, cardLayout(m.content) || m.kind === "photo" ? null : bubbleSticker(isU), msgStickEl(m, isU), m.kind === "photo" && !m.recalled ? h(PhotoCard, { m: m, mine: isU, onOpen: selMode ? () => toggleSel(i) : () => setGPhotoView(m) }) : m.recalled ? m.content : isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && m.senderId && typeof hanLangHintOf === "function" ? hanLangHintOf(memberById(m.senderId)) : "") })), msgStickOut(m, isU), msgFoot(i, m, !m.recalled && subLine(m))), isU && gsp.showMyAvatar && h("span", { "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 34, radius: 8 }))));
   }).flatMap((row, i) => {
     // 思考链画在这一组回复的上方（和单聊、线下同一个组件、同一个位置）。
     // 群聊一次调用写完所有人，所以它挂在这一轮最先冒出来的那条上（v56.75）。
@@ -24105,6 +24079,10 @@ function LuckyCharsPanel({ lucky, clockId, onDrawLucky, onPickLucky, busy, setBu
             ? h("button", { "data-wk": "gluckyagain", onClick: () => onPickLucky && onPickLucky("again"), className: "w-full active:opacity-70",
                 style: { marginTop: 8, minHeight: 40, borderRadius: 10, border: "1px dashed #d9902b", background: "transparent", color: "#a8641a", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } },
                 "不喜欢这张，从剩下的再翻一张（不花调用）") : null,
+          (lk.seen || []).length ? h("div", { "data-wk": "gluckyseen", className: "pt-4" },
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "见过 · " + lk.seen.length + " 个 · 翻开过没选的，以后抽卡有机会再翻到"),
+            h("div", { className: "flex flex-wrap", style: { gap: 6 } }, lk.seen.slice().reverse().map((w, k) => h("span", { key: k, "data-wk": "gluckyseenword",
+              style: { padding: "4px 10px", borderRadius: 999, border: "1px dashed #d9902b88", color: "#a8641a", opacity: .8, fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))" } }, w)))) : null,
           book.length ? h("div", { "data-wk": "gluckybook", className: "pt-4" },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "收藏本 · " + book.length + " 个 · 点一个挂在名字旁边" + (lk.word ? "，再点一下换回正在点的「" + lk.word + "」" : "")),
             h("div", { className: "flex flex-wrap", style: { gap: 6 } }, book.slice().reverse().map((b, i) => { const on = lk.wear === b.word && !lk.hideBadge;
