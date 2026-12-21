@@ -20815,13 +20815,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const lead = cast0.find(c => c.id !== "me") || cast0[0], multi = cast.length > 1, kind = o.kind || "self";
     const st0 = (statesRef.current || {})[lead.id] || {};
     // o.costume：拍的是戏（电影海报、剧照），他此刻身上那身、钉住的常服都不算，穿戏服
-    const st = o.costume ? { ...st0, wearing: "", wearingUpdatedAt: 0 } : st0;
+    // lead._sceneWear：相机里没给TA挑衣服（camDress 摘的），此刻身上那身也不算，衣服照这一张的场景配
+    const st = (o.costume || lead._sceneWear) ? { ...st0, wearing: "", wearingUpdatedAt: 0 } : st0;
     // 穿戏服、穿造型的那几张（电影、平行人生、巡演台上、进画、入书、舞会、戏班……）发型跟着这一张的年代和角色走（群里 2026-12-05「穿越到别的时代发型还是现代参考图的」）
     //   o.keepHair：只是锁了衣服、人还是平常那个人（旅行整趟一身、寻物觅食打工的工作服），发型照旧跟参考照
     // 重拍时她挑的「哪里不对」（camera-trip.js askFix）：放在画面要求最前面，这一张照着改
     const fix = String((typeof window !== "undefined" && window.__camFix) || "").trim();
     if (fix) scene = "【这张是重拍，上一张的问题：" + fix + "。这一张把它改对】" + scene;
-    const prompt = buildPhotoPrompt(lead, scene, st, { kind, cast: multi ? cast : null, closet: lead.id !== "me" ? closetTextFor(lead.id) : "", ...(o.costume && !o.keepHair ? { hairFree: true } : {}), ...(o.popts || {}) });
+    const prompt = buildPhotoPrompt(lead, scene, st, { kind, cast: multi ? cast : null, closet: lead.id !== "me" && !lead._sceneWear ? closetTextFor(lead.id) : "", ...(o.costume && !o.keepHair ? { hairFree: true } : {}), ...(o.popts || {}) });
     const refs = cast.map(c => c.refPhoto).filter(Boolean).concat(o.extraRef ? [o.extraRef] : []);
     const out = await generateSelfieImage(prompt + (o.extraText || ""), refs.length ? refs : null, { minimalPrompt: buildMinimalPhotoPrompt(lead, { kind, cast: multi ? cast : null }) });
     const dropped = out && /^refs-dropped-/.test(String(out.degraded || ""));
@@ -20897,7 +20898,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 全身／半身＋挑好的衣服，写进这一张（o.frame：full/half；o.fits：{人id: 那一身}）
   const CAM_FRAME = { full: "【景别】全身照：从头顶到鞋子整个人都在画面里。", half: "【景别】半身照：腰部以上入镜，人占画面大半。", bust: "【景别】胸像近景：胸口以上入镜，像自拍那样脸占画面的大头，肩膀露一点。" };
-  const camDress = (c, o) => { const f = o && o.fits && String(o.fits[c.id] || "").trim(); return f ? { ...c, outfit: f, photoOutfit: f } : c; };
+  // 没挑就真的照场景配（她 2026-12-21「我没选衣服让场景选他还是给我画了我现在固定穿着的一套」）：
+  //   相机那排写着「不挑就照场景配」，可原来没挑时原样带着资料里锁死的那身（photoOutfit），出图那头当最高优先级的服装锁——场景根本插不上手。
+  //   相机这一张没挑的人，锁和衣柜都摘掉，衣服交给这一张写的场景
+  const camDress = (c, o) => { const f = o && o.fits && String(o.fits[c.id] || "").trim(); return f ? { ...c, outfit: f, photoOutfit: f } : { ...c, outfit: "", photoOutfit: "", _closet: "", _sceneWear: true }; };
   const cameraGenCutout = async (id, pose, o) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
     const meName = userName(camP());
