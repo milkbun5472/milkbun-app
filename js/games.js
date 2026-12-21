@@ -5715,7 +5715,8 @@
     const r = rnd || Math.random, p = state.players[state.turn], top = state.discard[state.discard.length - 1];
     if (state.pendingDraw > 0) {
       const st = UnoCore.legalCodes(state), c = p.hand.find(function (x) { return st.indexOf(x.code) >= 0; });
-      if (c) return { kind: "play", uid: c.uid, color: unoBestColor(p.hand), uno: p.hand.length === 2 };
+      // 走本地规则的那几家偶尔也会忘喊（她 2026-12-21 转群友：NPC 永远自动算喊了、记录里又不写，看着像没喊也不罚）
+      if (c) return { kind: "play", uid: c.uid, color: unoBestColor(p.hand), uno: p.hand.length === 2 && Math.random() > 0.15 };
       return { kind: state.w4 && top && top.value === "W4" && r() < .25 ? "challenge" : "draw" };
     }
     const cands = p.hand.filter(function (c) { return UnoCore.playable(c, state, p.hand) && (!state.drawnUid || c.uid === state.drawnUid); });
@@ -5724,7 +5725,7 @@
     const score = function (c) { let s = r(); if (c.color === "W") s -= 4; if (c.color === state.color) s += 2; if (["D2", "S", "V", "W4"].indexOf(c.value) >= 0) s += next && next.hand.length <= 2 ? 6 : 1; return s; };
     const ranked = cands.slice().sort(function (a, b) { return score(b) - score(a); });
     const c = slip && ranked.length > 1 && r() < slip ? ranked[1 + Math.floor(r() * (ranked.length - 1))] : ranked[0];   // 失手：挑一张不是最好的
-    return { kind: "play", uid: c.uid, color: unoBestColor(p.hand.filter(function (x) { return x.uid !== c.uid; })) || "R", uno: p.hand.length === 2 };
+    return { kind: "play", uid: c.uid, color: unoBestColor(p.hand.filter(function (x) { return x.uid !== c.uid; })) || "R", uno: p.hand.length === 2 && Math.random() > 0.15 };
   }
   function unoPublic(state) {
     const top = state.discard[state.discard.length - 1];
