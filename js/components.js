@@ -15962,6 +15962,29 @@ function HtmlCard({ html, onAct, maxH }) {
       background: "transparent", borderRadius: 10, colorScheme: "light" }
   }));
 }
+// 聊天里那张网页卡（群友 2026-12-21「代码能不能像豆包那样有预览」）：上面一条小工具栏——预览／代码／全屏。
+//   气泡只有屏幕七成宽，照整屏写的网页塞进来会偏、会截；「全屏」铺满整个屏幕打开，跟单独开那个网页一样。
+//   只挂在 TransText 那一处（单聊、群聊、小房间都走它）；心声卡那种整张卡就是网页的不挂，免得把样子弄坏
+function HtmlCardBox({ html }) {
+  const t = useTheme();
+  const [tab, setTab] = useState("view");
+  const [full, setFull] = useState(false);
+  const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const btn = (on, label, onClick, part) => h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": part, "data-on": on ? "1" : "0", onClick,
+    style: { padding: "3px 10px", borderRadius: 8, fontSize: fs(12), color: on ? t.bg2 : t.sub, background: on ? t.ink : "transparent", border: "none" } }, label);
+  const fullPage = full && typeof ReactDOM !== "undefined" ? ReactDOM.createPortal(h("div", { "data-wk": "htmlcardfullpage", style: { position: "fixed", inset: 0, zIndex: 9999, background: "#fff", display: "flex", flexDirection: "column" } },
+    h("iframe", { srcDoc: String(html), sandbox: "allow-scripts", referrerPolicy: "no-referrer", style: { flex: "1 1 auto", width: "100%", border: "none", colorScheme: "light" } }),
+    h("button", { type: "button", "data-wk": "htmlcardfullclose", onClick: () => setFull(false), "aria-label": "退出全屏",
+      style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", right: 12, width: 34, height: 34, borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(16), lineHeight: "34px" } }, "\u2715")), document.body) : null;
+  return h("div", { "data-wk": "htmlcardbox", style: { width: "100%", minWidth: 0, background: t.bg2, borderRadius: 12, padding: 4, boxSizing: "border-box" } },
+    h("div", { "data-wk": "htmlcardbar", style: { display: "flex", alignItems: "center", gap: 4, marginBottom: 4 } },
+      btn(tab === "view", "预览", () => setTab("view"), "view"), btn(tab === "code", "代码", () => setTab("code"), "code"),
+      h("div", { style: { flex: 1 } }), btn(false, "全屏", () => setFull(true), "full")),
+    tab === "code"
+      ? h("pre", { "data-wk": "htmlcardcode", style: { margin: 0, maxHeight: 360, overflow: "auto", padding: 10, borderRadius: 10, background: "#22252a", color: "#e6e6e6", fontSize: fs(11), lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-all", userSelect: "text", WebkitUserSelect: "text" } }, String(html))
+      : h(HtmlCard, { html }),
+    fullPage);
+}
 // 朋友圈评论那一句（群友 2026-10-07：「朋友圈 char 在底下的评论好像翻译不了？只翻译了非 char 的」）：
 //   TA 回人时存的是「回复 某某：正文」——前面那几个汉字让整句被认成「夹了中文、她读得懂」，译键就不出来。
 //   把「回复 某某：」摘出来照原样摆着，只拿后面的正文去认语种、去翻。列表和详情两处共用这一份。
@@ -16068,7 +16091,7 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
   // 线下引用/查手机都用它），所以闸开在这一处，八处一起合规。
   // inline 的那几处是「某某：一句话」这种夹在行里的引用，塞张卡进去会把那一行撑烂。
   const _card = inline ? null : (typeof htmlCardOf === "function" ? htmlCardOf(text) : null);
-  if (_card) return h(HtmlCard, { html: _card });
+  if (_card) return h(HtmlCardBox, { html: _card });
   // 早先存下来的「原文 | 中文」「原文【中文】」（双语没开、TA自己写的，她 2026-10-11／10-17 截图）：画的时候也劈开，挂成译文——
   //   新消息在拆泡那一步就劈好了，这一处只管已经躺在记录里的那些。她自己发的不动。
   // 本来就是中文、却也写成了「中文 | 中文」（群友 2026-12-08 直播截图：中国观众的弹幕后面原样又跟了一遍）：
