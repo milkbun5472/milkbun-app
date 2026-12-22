@@ -11,7 +11,7 @@
 // ============================================================
 (function () {
   const vd = (ts, id) => typeof vDate === "function" ? vDate(ts, id) : new Date(ts);   // 时刻是故事里的日子：照那个人那只钟
-  const { g, useState, useMemo, DAY, dayKey, startOf, MEET_KEY, meetStart, momentsFor, MomentArt, upcoming } = (typeof window !== "undefined" ? window : globalThis).ShikeCore;
+  const { g, useState, useMemo, DAY, dayKey, startOf, MEET_KEY, meetStart, meetVStart, usStart, vtOf, momentsFor, MomentArt, upcoming } = (typeof window !== "undefined" ? window : globalThis).ShikeCore;
   const COVER_KEY = "x_shikeCover";
 
   // ── 界面 ───────────────────────────────────────────────────
@@ -31,12 +31,11 @@
 
   // 卡面底下那一行：认识几天、在一起几天（跟时刻同一份算法，不另算一套）
   function daysLine(c, ctx) {
-    const now = startOf(ctx.now || Date.now()), chat = (ctx.chats || {})[c.id] || [];
-    const first = meetStart(c, ctx);
+    const now = startOf(vtOf(ctx.now || Date.now(), c.id)), first = meetVStart(c, ctx);   // 照 TA 那只钟数
     const cp = (ctx.couples || {})[c.id];
     const bits = [];
     if (first) bits.push("认识 " + (Math.round((now - startOf(first)) / DAY) + 1) + " 天");
-    if (cp && cp.status === "together" && cp.since) bits.push((window.spaceLover && !window.spaceLover(cp) ? window.spaceRel(cp).space + " " : "在一起 ") + (Math.round((now - startOf(cp.since)) / DAY) + 1) + " 天");
+    if (cp && cp.status === "together" && cp.since) bits.push((window.spaceLover && !window.spaceLover(cp) ? window.spaceRel(cp).space + " " : "在一起 ") + (Math.round((now - startOf(usStart(cp, c.id, ctx.now))) / DAY) + 1) + " 天");
     return bits.join(" · ");
   }
 

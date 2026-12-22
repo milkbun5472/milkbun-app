@@ -14914,6 +14914,36 @@ function vclockMap(ts, id) {
   }
   return Number(ts);
 }
+// 「从那天起到今天第几天」照这个人那只钟（她 2026-12-22：「在一起其实也可以吧」）：剧情里拨过去三个月，天数就多三个月。
+//   ts 是现实那一刻，返回它落在钟上的哪一刻；全 app 数「在一起／认识第几天」都问这一份，别再各写 Date.now() - since。
+//   开钟以前就在一起的：日子还是那个日子；可开钟那一下跳得太远（几百年前、几十年后）或跳到了在一起以前，
+//   那段落差不是一起过的，从开钟那刻往回数真过了的天数。往回拨到在一起以前也一样，按真过了的算，不出负数。
+function spanStart(ts, id, now) {
+  const T = Number(ts), n = Number(now) || Date.now();
+  if (!(T > 0)) return 0;
+  const c = vclockCfg(id, n);
+  if (!c) return T;   // 钟关着：照现实
+  const vn = vclockMap(n, id);
+  let v = vclockMap(T, id);
+  if (v === T) {
+    const h = Array.isArray(c.hist) ? c.hist : [], real = h.find(x => x && x.real && T < Number(x.until));
+    const t0 = real ? Number(real.until) : Number((h[0] || c).at || 0);
+    if (t0 > T && t0 <= n) { const v0 = vclockMap(t0, id); if (T > v0 || Math.abs(v0 - t0) > 366 * 864e5) v = v0 - (t0 - T); }
+  }
+  return v > vn ? vn - Math.max(0, n - T) : v;
+}
+// 在一起那天：她在开着钟时自己改过的，vsince 就是钟上那天（换了一只钟就不作数，退回 since）
+function coupleStart(cp, id, now) {
+  if (!cp || !cp.since) return 0;
+  const n = Number(now) || Date.now(), v = Number(cp.vsince);
+  if (v && vclockCfg(id, n) && cp.vsinceK === vtsKeyOf(id, n) && v <= vclockMap(n, id)) return v;
+  return spanStart(new Date(cp.since).getTime(), id, n);
+}
+// 在一起当天算第 1 天；没有起始日给 0
+function coupleDays(cp, id, now) {
+  const n = Number(now) || Date.now(), s = coupleStart(cp, id, n);
+  return s ? Math.max(1, Math.floor((vclockMap(n, id) - s) / 86400000) + 1) : 0;
+}
 // 不管开没开，拿这个人那只钟的原始设定（看历史分段用）
 function vclockRawCfg(id, ts) {
   const W = vclockState(); if (!W || !W.clocks) return null;

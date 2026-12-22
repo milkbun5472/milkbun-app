@@ -25,8 +25,8 @@ test("不再是网格——加一样东西不该让版面更挤", () => {
 
 test("三个面各有各的规矩，不是同一套壳换大小", () => {
   // v62.12 英文眉标清掉（no-english-titles）：三个面的名字只剩中文
-  assert.match(collage, /eyebrow\("墙上", "贴着的"\)/, "没有「墙上」那一片");
-  assert.match(collage, /eyebrow\("收着的", "一本一本翻"\)/, "没有「收着的」那一列");
+  assert.match(collage, /eyebrow\("墙上", "贴着的", "wall"\)/, "没有「墙上」那一片");
+  assert.match(collage, /eyebrow\("收着的", "一本一本翻", "kept"\)/, "没有「收着的」那一列");
   assert.ok(!/"(ON THE WALL|KEPT|TODAY|STUDIO|FIRSTS|WHAT IF|DRAW|DRAWER|OUR RECORD|MANUAL ARCHIVE|SOMEDAY)"/.test(collage),
     "英文眉标又长回来了（no-english-titles）");
   // ⚠️v62.40 起第一个面【不再靠一行眉标自报家门】：它长成了一页挂历，

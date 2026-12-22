@@ -85,6 +85,13 @@
     if (cp && cp.status === "together" && Number(cp.since) > 0) seen.push(Number(cp.since));
     return seen.length ? Math.min.apply(null, seen) : 0;
   }
+  // 认识、在一起落在 TA 那只钟上的哪天（她 2026-12-22）：天数、整百天、周年都从这两个数，不各算各的
+  const usStart = (cp, id, now) => typeof coupleStart === "function" ? coupleStart(cp, id, now) : Number(cp && cp.since) || 0;
+  function meetVStart(c, ctx) {
+    const raw = meetStart(c, ctx); if (!raw) return 0;
+    const now = ctx.now || Date.now(), m = typeof spanStart === "function" ? spanStart(raw, c.id, now) : raw, cp = (ctx.couples || {})[c.id];
+    return !meetOverride(c.id) && cp && cp.status === "together" && cp.since ? Math.min(m, usStart(cp, c.id, now)) : m;
+  }
   // ── 一个人的全部时刻（只算到今天为止） ─────────────────────
   function momentsFor(c, ctx) {
     const now = ctx.now || Date.now(), today = startOf(now);
@@ -100,8 +107,17 @@
     if (firstTs) {
       const f = startOf(firstTs);
       add(f, "第一次说上话", "meet", true);
-      DAY_MARKS.filter(n => n > 1).forEach(n => add(f + (n - 1) * DAY, "认识第 " + n + " 天", "meet", true));
-      for (let y = 1; y < 50; y++) { const d = new Date(f); d.setFullYear(d.getFullYear() + y); if (d.getTime() > today) break; add(d.getTime(), "认识 " + y + " 周年", "meet", true); }
+      const vs = meetVStart(c, ctx);
+      if (vs === firstTs && startOf(vtOf(now, c.id)) === today) {
+        DAY_MARKS.filter(n => n > 1).forEach(n => add(f + (n - 1) * DAY, "认识第 " + n + " 天", "meet", true));
+        for (let y = 1; y < 50; y++) { const d = new Date(f); d.setFullYear(d.getFullYear() + y); if (d.getTime() > today) break; add(d.getTime(), "认识 " + y + " 周年", "meet", true); }
+      } else {
+        // 钟拨过：卡挂在钟走到那天的那个现实日子上（那天的聊天和照片才对得上）
+        const b = startOf(vs), ms = DAY_MARKS.filter(n => n > 1).map(n => [b + (n - 1) * DAY, "认识第 " + n + " 天"]);
+        for (let y = 1; y < 50; y++) { const d = new Date(b); d.setFullYear(d.getFullYear() + y); ms.push([d.getTime(), "认识 " + y + " 周年"]); }
+        ms.sort((x, y) => x[0] - y[0]);
+        for (let d = f, k = 0; d <= today && k < ms.length; d = startOf(d + DAY * 1.5)) { const vd = startOf(vtOf(Math.min(d + DAY - 1, now), c.id)); while (k < ms.length && ms[k][0] <= vd) { add(d, ms[k][1], "meet", true); k++; } }
+      }
     }
     const fromYear = firstTs ? new Date(firstTs).getFullYear() : new Date(now).getFullYear();
     const thisYear = new Date(now).getFullYear();
@@ -179,20 +195,20 @@
   //   卡面上挂倒计时；也递给聊天那头，让TA自己决定记不记得、怎么表示。
   function upcoming(c, ctx, horizon) {
     const now = startOf(ctx.now || Date.now()), H = (horizon || 60) * DAY, chat = (ctx.chats || {})[c.id] || [];
-    const first = meetStart(c, ctx);
+    // 全照 TA 那只钟的今天数还有几天，换回现实的日子好排在一起
+    const vnow = startOf(vtOf(ctx.now || Date.now(), c.id)), toReal = v => now + Math.round((v - vnow) / DAY) * DAY;
     const cands = [];
     const marks = (base, label) => {
       if (!base) return; const b = startOf(base);
-      DAY_MARKS.filter(n => n > 1).forEach(n => cands.push({ ts: b + (n - 1) * DAY, title: label + "第 " + n + " 天" }));
-      for (let y = 1; y < 50; y++) { const d = new Date(b); d.setFullYear(d.getFullYear() + y); cands.push({ ts: d.getTime(), title: label + " " + y + " 周年" }); if (d.getTime() > now + H) break; }
+      DAY_MARKS.filter(n => n > 1).forEach(n => cands.push({ ts: toReal(b + (n - 1) * DAY), title: label + "第 " + n + " 天" }));
+      for (let y = 1; y < 50; y++) { const d = new Date(b); d.setFullYear(d.getFullYear() + y); cands.push({ ts: toReal(d.getTime()), title: label + " " + y + " 周年" }); if (d.getTime() > vnow + H) break; }
     };
-    marks(first, "认识");
+    marks(meetVStart(c, ctx), "认识");
     const cp = (ctx.couples || {})[c.id];
-    if (cp && cp.status === "together" && cp.since) marks(cp.since, window.spaceLover && !window.spaceLover(cp) ? "开了" + window.spaceRel(cp).space : "在一起");
-    // 生日照 TA 那只钟的今天数还有几天（认识、在一起第几天数的是真过了多少天，照旧）
-    const vnow = startOf(vtOf(ctx.now || Date.now(), c.id)), y0 = new Date(vnow).getFullYear();
+    if (cp && cp.status === "together" && cp.since) marks(usStart(cp, c.id, ctx.now), window.spaceLover && !window.spaceLover(cp) ? "开了" + window.spaceRel(cp).space : "在一起");
+    const y0 = new Date(vnow).getFullYear();
     [[monthDay(c.birthday), (c.remark || c.name) + " 的生日"], [monthDay(ctx.profile && ctx.profile.birthday), "你的生日"]].forEach(([md, t]) => {
-      if (md) [y0, y0 + 1].forEach(y => cands.push({ ts: now + Math.round((new Date(y, md.mo - 1, md.d).getTime() - vnow) / DAY) * DAY, title: t }));
+      if (md) [y0, y0 + 1].forEach(y => cands.push({ ts: toReal(new Date(y, md.mo - 1, md.d).getTime()), title: t }));
     });
     const next = cands.filter(x => x.ts >= now && x.ts <= now + H).sort((x, y) => x.ts - y.ts)[0];
     return next ? Object.assign(next, { days: Math.round((next.ts - now) / DAY) }) : null;
@@ -375,5 +391,5 @@
     } };
 
   // 页面那半要用的，原样递过去
-  (typeof window !== "undefined" ? window : globalThis).ShikeCore = { g, useState, useMemo, DAY, dayKey, startOf, MEET_KEY, meetStart, momentsFor, MomentArt, upcoming };
+  (typeof window !== "undefined" ? window : globalThis).ShikeCore = { g, useState, useMemo, DAY, dayKey, startOf, MEET_KEY, meetStart, meetVStart, usStart, vtOf, momentsFor, MomentArt, upcoming };
 })();

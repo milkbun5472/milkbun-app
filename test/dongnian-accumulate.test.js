@@ -61,7 +61,7 @@ test("按 TA 今天的作息判醒没醒；没排作息就不猜", () => {
   //   连注释一起 match 的话，这条会对着病历打钩——它就是这么假绿过一次的。
   const code = seg.split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
   assert.match(code, /q\.type === "sleep" \? "asleep" : "awake"/);
-  assert.match(code, /if \(first != null && nowMin < first\) return "asleep"/, "今天第一段之前＝昨晚那觉还没醒");
+  assert.match(code, /if \(first != null && nowMin < first\) \{[\s\S]{0,160}schedSleepCarry\(y0, p\) \? "asleep" : "awake"/, "今天第一段之前：昨天那份以睡觉收尾才算还没醒");
   // v72.22（她 2026-09-20：「那个 8-23 点兜底也去掉」）：没排作息就一律醒着。
   // 那句兜底是拿钟点替一个没有作息的人编了一份作息——一过 23 点全世界一律判睡着。
   // 要他有夜里的样子，就给他排作息。

@@ -880,7 +880,7 @@
         const key = d0.getFullYear() + "-" + (d0.getMonth() + 1) + "-" + d0.getDate();
         const a = (dbRef.current.cps || {})[id], cp = props.coupleOf(id) || {};
         if (!a || !cp.since || a.annivDone === key) return;
-        const label = annivLabel(vm(Number(cp.since) || cp.since, id), d0);
+        const label = annivLabel(coupleStart(cp, id), d0);
         if (!label) return;
         save(Object.assign({}, dbRef.current, { cps: Object.assign({}, dbRef.current.cps, { [id]: Object.assign({}, a, { annivDone: key }) }) }));
         genChars([id], true, { anniv: label, quiet: true }).then(() => note((charOf(id) || {}).name + " 在你俩的情侣号上发了一条「" + label + "」", null)).catch(() => {});

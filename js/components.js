@@ -4520,7 +4520,7 @@ function UsWidget({ characters, couples, sweet, onOpen, dot, homeSize }) {
   }, [partners.length]);
   const p = partners.length ? partners[ix % partners.length] : null;
   const cp = p ? couples[p.id] : null;
-  const days = cp && cp.since ? Math.max(1, Math.floor((Date.now() - cp.since) / 86400000) + 1) : null;
+  const days = cp ? coupleDays(cp, p.id) || null : null;
   const svRaw = p && sweet && sweet[p.id] ? Number(sweet[p.id].value) : null;
   const sv = svRaw != null && isFinite(svRaw) ? Math.round(svRaw * 10) / 10 : null;
   // 钉了尺寸时把这张卡撑满那一格（不然 4×1 的格子里它靠在上边，底下空一条）

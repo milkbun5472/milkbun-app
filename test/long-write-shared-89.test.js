@@ -7,7 +7,7 @@ const R = f => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
 test("写长文的那几枪都用 engine 里那一份 LONG_WRITE", () => {
   const e = R("js/engine.js");
   assert.match(e, /const LONG_WRITE = Object\.freeze\(\{ timeout: 600000, stream: true \}\);/);
-  assert.equal((e.match(/timeout: LONG_WRITE\.timeout/g) || []).length, 4, "单人线下两枪、群线下两枪");
+  assert.equal((e.match(/timeout: LONG_WRITE\.timeout/g) || []).length, 5, "单人线下两枪、群线下两枪、小剧场那类 story");
   assert.match(e, /"【线下经过】\\n" \+ body \}\], \{ \.\.\.LONG_WRITE(?:, logFrom: "[^"]*")? \}/);
   assert.match(e, /\{ maxTokens: opts\.maxTokens, \.\.\.LONG_WRITE(?:, logFrom: "[^"]*")? \}/);
   assert.equal((R("js/theater.js").match(/\.\.\.LONG_WRITE \}/g) || []).length, 4);
@@ -20,5 +20,5 @@ test("邮票册写长的那几枪也走 LONG_WRITE；runProbe 认 stream", () =>
   const a = R("js/app.js"), e = R("js/engine.js");
   assert.match(e, /\.\.\.\(probe && probe\.stream \? \{ stream: true \} : \{\}\)/);
   ["stampshop", "stampstory", "stampdispatch", "stampduel"].forEach(t => assert.match(a, new RegExp('\\{ \\.\\.\\.LONG_WRITE, voice: true, tag: "' + t + '"'), t));
-  assert.equal((a.match(/stampCtx\(char, [^)]*\), \{ \.\.\.LONG_WRITE,/g) || []).length, 6, "写卡那四枪＋番外、重写分镜（她 2026-11-30）");
+  assert.equal((a.match(/stampRun\(char, [^{]*\{ \.\.\.LONG_WRITE/g) || []).length, 7, "写卡那几枪都从 stampRun 走，带长文那一档");
 });
