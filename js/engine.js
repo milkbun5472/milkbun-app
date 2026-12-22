@@ -4642,6 +4642,18 @@ function capNudgePick(who, rows, mine, caps) {
 }
 function capNudgeNames(keys) { return (keys || []).map(k => (CAP_NUDGE_DEFS[k] || {}).name).filter(Boolean).join("、"); }
 
+// 论坛小号可以开好几个（群友 2026-12-22「不想实名发帖但好几个号的事都用一个小号发感觉有点乱」）：
+//   forumMe.alts＝小号列表 [{id,name,bio,avatar,followers,mask}]；forumMe.altId＝现在挂着哪一个。
+//   顶层那几格 altName/altBio/altAvatar/altFollowers 照旧是【现在这个小号】的镜像——原来几十处读它的不用动，切号时换掉镜像就行。
+//   帖、楼、私信线上记 altId 认是哪个小号发的；没记的（只有一个小号那阵子的）都算第一个 a0
+function forumAltsOf(fm) {
+  fm = fm || {};
+  if (Array.isArray(fm.alts) && fm.alts.length) return fm.alts;
+  return [{ id: "a0", name: fm.altName || "", bio: fm.altBio || "", avatar: fm.altAvatar || "", followers: Number(fm.altFollowers) || 0, mask: "" }];
+}
+function forumAltCur(fm) { return String((fm && fm.altId) || "a0"); }
+function forumAltKey(x) { return x && x.alt ? String(x.altId || "a0") : ""; }
+
 function onlineRerollHint(avoid) {
   const a = String(avoid || "").trim();
   if (!a) return "";
