@@ -17076,7 +17076,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
   const [usFold, setUsFold] = useState(() => { const v = typeof loadJSON === "function" ? loadJSON("x_usFold", {}) : {}; return v && typeof v === "object" ? v : {}; });
   const flipFold = k => setUsFold(o => { const n = Object.assign({}, o, { [k]: !o[k] }); try { saveJSON("x_usFold", n); } catch (e) {} return n; });
   const foldBtn = (k, label) => h("button", { "data-wk": "usfold", "data-key": k, "data-on": usFold[k] ? "1" : "0", onClick: () => flipFold(k), "aria-label": (usFold[k] ? "展开" : "收起") + label, className: "active:opacity-50",
-    style: { width: 28, height: 28, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", color: t.fog, fontSize: "calc(12px * var(--app-fs, 1))", transform: usFold[k] ? "rotate(-90deg)" : "none", transition: "transform .2s" } }, "▾");
+    style: { width: 28, height: 28, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", color: t.fog, fontSize: "calc(12px * var(--app-fs, 1))", transform: usFold[k] ? "rotate(-90deg)" : "none", transition: "transform .2s" } }, h(IChevD, { size: 14, color: t.fog }));
   const [usPaperA, setUsPaperA] = useState(() => { const v = typeof loadJSON === "function" ? Number(loadJSON("x_usPaperA", 0.88)) : 0.88; return v >= 0.2 && v <= 1 ? v : 0.88; });
   const bgRef = useRef(null); const myAvRef = useRef(null); const chAvRef = useRef(null);
   const [unlinkChar, setUnlinkChar] = useState(null); // 待确认解除的角色
@@ -17536,7 +17536,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
               h("div", { className: "flex items-center", style: { gap: 8 } },
                 side("ta", paChar, !!duo.hisTs, duo.hisTs ? hm(duo.hisTs) + " 来过" : "今天还没跟你说过话"),
                 h("div", { "data-wk": "usduomid", style: { flexShrink: 0, width: 22, height: 22, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", background: duo.bothToday ? fg : mid, transform: duo.bothToday ? "scale(1.08)" : "none", transition: "all .3s" } },
-                  duo.bothToday ? (hr ? h("span", { style: { color: "#fff", fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1 } }, "✓") : relMark(10, "#fff")) : h("span", { style: { width: 6, height: 6, borderRadius: 999, background: fg, opacity: .5 } })),
+                  duo.bothToday ? (hr ? h(ICheck, { size: 11, color: "#fff" }) : relMark(10, "#fff")) : h("span", { style: { width: 6, height: 6, borderRadius: 999, background: fg, opacity: .5 } })),
                 side("me", myChar, sweetDone, sweetDone ? "今天" + act + "过了" : "点上面那颗")),
               // 「两个人都打卡那天 +0.5」那行删了（她 2026-12-05）；只在真连上了的时候说连了几天
               duo.streak > 1 ? h("div", { "data-wk": "usduostreak", style: { marginTop: 4, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: fg } },
