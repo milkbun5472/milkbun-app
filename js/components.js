@@ -14010,7 +14010,7 @@ function ChatThread({
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, margin: "4px 0 10px", lineHeight: 1.6 } },
         selfDrawAsk === "self" ? "写一句这张自拍拍的是什么。会照你这张面具的外貌和参考照画你自己，花一次生图。" : "写一句画什么。只按这句话画，不带参考照，花一次生图。"),
       h("textarea", { "data-wk": "selfdrawinput", value: selfDrawTx, onChange: e => setSelfDrawTx(e.target.value), rows: 3, autoFocus: true,
-        style: { width: "100%", boxSizing: "border-box", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, padding: "8px 10px", fontFamily: F_BODY, fontSize: 16, lineHeight: 1.5, resize: "vertical" } }),
+        style: { width: "100%", boxSizing: "border-box", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, padding: "8px 10px", fontFamily: F_BODY, fontSize: "max(16px, calc(16px * var(--app-fs, 1)))", lineHeight: 1.5, resize: "vertical" } }),
       h("button", { "data-wk": "selfdrawgo", disabled: selfDrawBusy || !selfDrawTx.trim(), className: "w-full active:opacity-70",
         onClick: async () => { const what = selfDrawTx.trim(); if (!what || !onSelfDraw) return; setSelfDrawBusy(true);
           try { await onSelfDraw(selfDrawAsk, what); setSelfDrawTx(""); setSelfDrawAsk(null); } catch (e) { toast && toast("没画出来：" + ((e && e.message) || e)); } finally { setSelfDrawBusy(false); } },
@@ -20156,7 +20156,7 @@ function StateCard({
     return h(CenterCard, { onClose: onClose, wk: "statecard", bare: true },
       h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct, whole: true }),
       has("close") ? null : h("button", { "data-wk": "statewholeclose", onClick: onClose, "aria-label": "关闭", className: "active:opacity-70",
-        style: { position: "absolute", top: 8, right: 8, width: 30, height: 30, borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontSize: 15, lineHeight: "30px", textAlign: "center", boxShadow: "0 2px 8px rgba(0,0,0,.15)", zIndex: 2 } }, "×"),
+        style: { position: "absolute", top: 8, right: 8, width: 30, height: 30, borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: "30px", textAlign: "center", boxShadow: "0 2px 8px rgba(0,0,0,.15)", zIndex: 2 } }, "×"),
       (needGaze || needHist) ? h("div", { "data-wk": "statewholebar", className: "flex justify-center", style: { gap: 8, marginTop: 10, flexShrink: 0 } },
         needGaze ? chip("Ta 眼里", () => setPage("gaze"), "statewholegaze") : null,
         needHist ? chip("翻旧的 · " + hist.length, () => setShowHist(true), "statewholehist") : null) : null);

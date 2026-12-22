@@ -32,7 +32,7 @@ test("线下自己的正文字号、气泡字号再乘上它", () => {
   assert.match(comp, /font-size:calc\(' \+ fs \+ 'px \* var\(--app-fs, 1\)\) !important;/);
 });
 test("主题存档带 fontScale，编出 --app-fs，跟着字体那一格进出主题包", () => {
-  assert.match(studio, /const fontScale = cleanFontScale\(x\.fontScale\);/);
+  assert.match(studio, /const fontScale = cleanFontScale\(x\.fontScale\)[,;]/);
   assert.match(studio, /:root\{--app-fs:" \+ p\.fontScale \+ ";\}"/);
   assert.match(studio, /fontScale: sel\.fonts \? p\.fontScale : blank\.fontScale/);
   assert.match(ui, /fontScale: sel\.fonts \? inc\.fontScale : cur\.fontScale/);
