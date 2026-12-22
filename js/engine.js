@@ -10501,7 +10501,9 @@ function splitBilingual(text, hanLang) {
   return liftBilingualEmote(splitBilingualRaw(text, hanLang));
   function splitBilingualRaw(text, hanLang) {
   // 全角竖线也是那根竖线（群友 2026-11-03：「加竖线为啥没被识别成翻译」——全角 ｜ 没认）。下面 joinBilingualLines 同一句
-  const t = String(text == null ? "" : text).replace(/[｜│︱┃]/g, "|");
+  // 句尾多写一根、或者两根连着写（她 2026-12-22 截图：「英文 | 中文 |」原样摆进气泡）：空的那截不算一段。
+  //   只收尾巴和连着的，打头那根不动——那是另起一行的中译，归 joinBilingualLines
+  const t = String(text == null ? "" : text).replace(/[｜│︱┃]/g, "|").replace(/([^|\s]\s*)\|(?:\s*\|)+/g, "$1|").replace(/([^|\s])\s*\|\s*$/, (m, c, at, all) => all.indexOf("|") < all.lastIndexOf("|") ? c : m);
   const br = typeof bracketBilingual === "function" ? bracketBilingual(t) : null;
   if (br) return br.zh && br.zh.indexOf("<#") >= 0 && typeof stripPauseMarks === "function" ? Object.assign({}, br, { zh: stripPauseMarks(br.zh).trim() }) : br;
   let i = t.indexOf("|");
@@ -10511,6 +10513,8 @@ function splitBilingual(text, hanLang) {
     if (kept.length < segs.length) return splitBilingualRaw(kept.join(" | "), hanLang); }
   if (i !== t.lastIndexOf("|")) return splitBilingualMany(t);
   const orig = t.slice(0, i).trim(), zh = t.slice(i + 1).trim();
+  // 只写了竖线、译文没写：外语那句照留，竖线摘掉，底下「译」现翻
+  if (orig && !zh && !/[\u4e00-\u9fff]/.test(orig) && /[\u3040-\u30ff\uac00-\ud7af\u0400-\u04ffA-Za-z\u00c0-\u024f]/.test(orig)) return { text: orig, zh: "" };
   if (!orig || !zh) return null;
   // 模型偶尔把顺序写反成「中文 | 外语」（她 2026-12-02「为啥有时候模型写翻译会 中文 | 外语」）：原来右边没汉字就整句认不出，
   //   连竖线原样摆进气泡。左边是纯中文、右边是外语（一个汉字都没有，或者带假名的日文）＝写反了，对调过来照常劈
@@ -10577,6 +10581,8 @@ function joinBilingualLines(lines, hanLang, opts) {
     const line = String(x == null ? "" : x);
     const prev = acc.length ? acc[acc.length - 1] : null;
     if (prev != null && /^\s*\|/.test(line) && prev.indexOf("|") < 0) acc[acc.length - 1] = prev + " " + line.trim();
+    // 竖线留在上一行末尾、中译换到下一行：同一回事，接上
+    else if (prev != null && /^[^|\u4e00-\u9fff]*[^|\s\u4e00-\u9fff]\s*\|\s*$/.test(prev) && /[\u4e00-\u9fff]/.test(line) && line.indexOf("|") < 0 && !/^\s*[\[【〔]/.test(line)) acc[acc.length - 1] = prev.trim() + " " + line.trim();
     else acc.push(line);
     return acc;
   }, []);
