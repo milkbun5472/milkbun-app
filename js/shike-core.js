@@ -189,9 +189,10 @@
     marks(first, "认识");
     const cp = (ctx.couples || {})[c.id];
     if (cp && cp.status === "together" && cp.since) marks(cp.since, window.spaceLover && !window.spaceLover(cp) ? "开了" + window.spaceRel(cp).space : "在一起");
-    const y0 = new Date(now).getFullYear();
+    // 生日照 TA 那只钟的今天数还有几天（认识、在一起第几天数的是真过了多少天，照旧）
+    const vnow = startOf(vtOf(ctx.now || Date.now(), c.id)), y0 = new Date(vnow).getFullYear();
     [[monthDay(c.birthday), (c.remark || c.name) + " 的生日"], [monthDay(ctx.profile && ctx.profile.birthday), "你的生日"]].forEach(([md, t]) => {
-      if (md) [y0, y0 + 1].forEach(y => cands.push({ ts: new Date(y, md.mo - 1, md.d).getTime(), title: t }));
+      if (md) [y0, y0 + 1].forEach(y => cands.push({ ts: now + Math.round((new Date(y, md.mo - 1, md.d).getTime() - vnow) / DAY) * DAY, title: t }));
     });
     const next = cands.filter(x => x.ts >= now && x.ts <= now + H).sort((x, y) => x.ts - y.ts)[0];
     return next ? Object.assign(next, { days: Math.round((next.ts - now) / DAY) }) : null;
@@ -248,20 +249,24 @@
   // 角色生日 app 内提醒（她 2026-10-31：「算了做个app内提醒吧好看点」）：
   //   前一天、当天，开机落主屏时在顶上冒一张小蛋糕卡；点卡进聊天，× 收起，当天不再冒。
   //   日子走 daysUntilBirthday（公历、农历都认），跟提示词里那句同一个函数。
-  function bdaySoon(chars, now) {
+  //   「今天」照每个人自己那只钟（群友 2026-12-22：「小手机时间还是10月的剧情，刚点进去就提醒生日」）：
+  //   seen＝收起过的 { 人id: 钟上哪一天 }——按钟上的日子记，钟停在生日那天也不会天天冒
+  function bdaySoon(chars, now, seen) {
     if (typeof daysUntilBirthday !== "function") return [];
     const out = [];
     for (const c of chars || []) {
       if (!c || c.npc || c.isGroup || !String(c.birthday || "").trim()) continue;
-      const du = daysUntilBirthday(c.birthday, now || new Date());
-      if (du === 0 || du === 1) out.push({ char: c, du });
+      const day = new Date(vtOf(Number(now) || Date.now(), c.id));
+      const du = daysUntilBirthday(c.birthday, day), key = dayKey(day.getTime());
+      if (seen && typeof seen === "object" && seen[c.id] === key) continue;
+      if (du === 0 || du === 1) out.push({ char: c, du, day: day.getTime(), key });
     }
     return out.sort((a, b) => a.du - b.du).slice(0, 3);
   }
   function BdayCard({ items, onOpen, onClose }) {
     const t = useTheme();
     if (!items || !items.length) return null;
-    const n = new Date(), today = items.some(it => it.du === 0);
+    const n = new Date(items[0].day || Date.now()), today = items.some(it => it.du === 0);
     const dl = (n.getMonth() + 1) + " 月 " + n.getDate() + " 日";
     // 彩色糖粒：几颗小圆点撒在底上，纯 CSS 不加图
     const dots = ["#f4a7b9 8% 22%", "#ffd27a 18% 78%", "#a9d8f0 34% 14%", "#c8b6f2 62% 86%", "#f4a7b9 78% 30%", "#ffd27a 88% 70%", "#a8e0c4 50% 50%"]

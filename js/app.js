@@ -2051,6 +2051,7 @@ function App() {
   const [shikeOTD, setShikeOTD] = useState(null);
   // 角色生日 app 内提醒：前一天、当天开机落主屏时冒；今天收起过（x_bdayCard）就不再冒
   const [bdayCard, setBdayCard] = useState(null);
+  const bdayCardSeen = items => { const o = loadJSON("x_bdayCard", {}), n = o && typeof o === "object" ? { ...o } : {}; (items || []).forEach(it => { n[it.char.id] = it.key; }); saveJSON("x_bdayCard", n); };
   // 聊天里时刻卡上「去时刻里看」：记下要翻到哪一张，再进时刻（她 2026-10-11）
   const [shikeFocus, setShikeFocus] = useState(null);
   // 离开时刻就忘掉这一次要翻到哪张——下次从主屏进来照常停在最新那张
@@ -7251,8 +7252,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   }, [loaded, screen === "home"]);
   useEffect(() => {
     if (!loaded || screen !== "home" || !window.bdaySoon) return;
-    if (loadJSON("x_bdayCard", "") === schedDayKey(new Date())) return;
-    try { const l = window.bdaySoon(liveChars, new Date()); setBdayCard(l.length ? l : null); } catch (e) {}
+    try { const l = window.bdaySoon(liveChars, Date.now(), loadJSON("x_bdayCard", {})); setBdayCard(l.length ? l : null); } catch (e) {}
     // eslint-disable-next-line
   }, [loaded, screen === "home"]);
   // 「一起玩」那三处（小游戏 / 跑团 / 小剧场）也能邀认识的配角（群里 2026-10-03：「全部游戏都要」）：
@@ -8715,8 +8715,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       } catch (e) {}
       const ubd = parseMonthDay((profileRef.current || {}).birthday);
       if (characters.some(c => !c.npc && isMyBdayFor(c.id))) {
-        const year = String(nowD.getFullYear());
         for (const c of characters) {
+          const year = String(vDay(c.id).getFullYear());   // 钟上的哪一年，跟零点那封信同一个算法
           if (c.npc) continue;   // 配角私聊只在她找TA时才说话，后台一律不碰（她 2026-10-03）
           const cid = c.id;
           if (!isMyBdayFor(cid)) continue;                          // TA认的那张面具上写了生日、今天就是
@@ -8745,9 +8745,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const cp = (couplesRef.current || {})[c.id];
           if (!cp || cp.status !== "together") continue;
           if (cp.since) {
-            const sd = new Date(cp.since);
-            if (sd.getMonth() === nowD.getMonth() && sd.getDate() === nowD.getDate()) {
-              const yrs = nowD.getFullYear() - sd.getFullYear();
+            // 照 TA 那只钟的今天，跟提示词里 dateNote 那句同一天（原来拿现实的今天）
+            const sd = new Date(cp.since), vd = vDay(c.id);
+            if (sd.getMonth() === vd.getMonth() && sd.getDate() === vd.getDate()) {
+              const yrs = vd.getFullYear() - sd.getFullYear();
               if (yrs >= 1) aToday.push({ cid: c.id, name: "", yrs: yrs });
             }
           }
@@ -12990,8 +12991,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   window.__momentPick = list => {
     const now = Date.now(), H = 3600000, cands = (list || []).filter(Boolean); if (!cands.length) return null;
     const last = (() => { try { return loadJSON("x_momentLastPick", "") || ""; } catch (e) { return ""; } })();
-    const td = new Date(), md = (td.getMonth() + 1) + "-" + td.getDate();
     const w = cands.map(c => {
+      const td = new Date(typeof vclockMap === "function" ? vclockMap(now, c.id) : now), md = (td.getMonth() + 1) + "-" + td.getDate();   // 生日照TA那只钟的今天
       const mine = (momentsRef.current || []).filter(m => m && String(m.characterId) === String(c.id)).map(m => m.ts || 0), lt = mine.length ? Math.max(...mine) : 0;
       let x = lt ? Math.min(3, 0.3 + (now - lt) / (24 * H)) : 3;                      // ① 越久没发越容易
       if (lt && now - lt < 3 * H) x *= 0.15;
@@ -44924,8 +44925,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onClose: () => { saveJSON("x_shikeOTD", schedDayKey(new Date())); setShikeOTD(null); }
   }), screen === "home" && bdayCard && window.BdayCard && h(window.BdayCard, {
     items: bdayCard,
-    onOpen: c => { saveJSON("x_bdayCard", schedDayKey(new Date())); setBdayCard(null); openChatById(c.id); },
-    onClose: () => { saveJSON("x_bdayCard", schedDayKey(new Date())); setBdayCard(null); }
+    onOpen: c => { bdayCardSeen(bdayCard); setBdayCard(null); openChatById(c.id); },
+    onClose: () => { bdayCardSeen(bdayCard); setBdayCard(null); }
   }), themePeek && h(ThemePeekBar, {
     zh: themePeek.zh,
     onBack: () => { setThemePeek(null); setConfigPage("themeStudio"); setScreen("config"); }

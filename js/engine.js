@@ -13352,10 +13352,13 @@ function birthdayBothLabel(birthday, year) {
 function birthdayLine(char, now) {
   const bd = String((char && char.birthday) || "").trim();
   if (!bd) return "";
-  const both = birthdayBothLabel(bd);
+  // 「今天」照 TA 那只虚拟钟（群友 2026-12-22：钟还在 10 月，生日却按现实的今天提醒）：不传 now 就问 TA 自己的钟，
+  //   跟 dateNote 那两句同一天。这一行原来拿现实的今天，会跟 dateNote 打架
+  const today = now ? new Date(now) : new Date(char && char.id && typeof vclockMap === "function" ? vclockMap(Date.now(), char.id) : Date.now());
+  const both = birthdayBothLabel(bd, today.getFullYear());
   if (!both) return "";
   const lunar = parseLunarBirthday(bd) ? "（你按农历过生日；换算成公历是今年的这一天）" : "";
-  const du = daysUntilBirthday(bd, now || new Date());
+  const du = daysUntilBirthday(bd, today);
   const when = du == null ? "" : du === 0 ? " · 就是今天" : " · 今天离它还有 " + du + " 天";
   return both + lunar + when;
 }

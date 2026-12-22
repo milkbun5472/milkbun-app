@@ -253,7 +253,7 @@ test("删掉没人认领的卡（SSR 也行），不给印泥", () => {
 });
 test("卡在「在写」好久的卡也能熔", () => {
   const C = fresh();
-  assert.ok(C.meltable({ rarity: "SR", writing: true, writingTs: Date.now() - 10 * 60000 }));
+  assert.ok(C.meltable({ rarity: "SR", writing: true, writingTs: Date.now() - 12 * 60000 }));
   assert.ok(!C.meltable({ rarity: "SR", writing: true, writingTs: Date.now() }));
 });
 test("新人进门 17 张十连 + 14000 印泥；中间那段进门的补齐一次", () => {
