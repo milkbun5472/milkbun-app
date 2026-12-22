@@ -1800,7 +1800,7 @@
     useEffect(() => { props.onLive && props.onLive(live); }, [live]);
     useEffect(() => () => { props.onLive && props.onLive(false); }, []);
     // 挂着那会儿从第几条开始算新消息；挂上去时把正开着的文档收了、锁还掉，别占着不让人写
-    const [hangWin, setHangWin] = useState({ min: true }), hangSeen = useRef(null);
+    const [hangWin, setHangWin] = useState(() => ({ min: true, pill: (typeof halfWinPillPos === "function" && halfWinPillPos("netroom")) || { x: 12, y: Math.max(100, (window.innerHeight || 800) - 200) } })), hangSeen = useRef(null);
     if (!props.hidden) hangSeen.current = null; else if (hangSeen.current == null) hangSeen.current = ((room && room.msgs) || []).filter(m => !m.sys).length;
     useEffect(() => { if (props.hidden) { Array.from(myLocks.current).forEach(freeLock); setDocId(null); setPanel(false); setSheet(null); setMenuAt(null); } }, [!!props.hidden]);
     const hang = () => { props.toast && props.toast("房间挂着，没断开。点「联机」小条回来；要离开点右上角「退出」", 4500); props.onBack && props.onBack(); };
@@ -2906,7 +2906,7 @@
       const fresh = Math.max(0, msgCount() - (hangSeen.current || 0));
       return h(HalfWinFrame, { win: hangWin, forKey: "netroom", pillHot: turn || fresh > 0,
         setWin: fn => { const n = fn({ min: true }); if (n && n.min === false) props.onOpen && props.onOpen(); else setHangWin(fn); },
-        pillLabel: "联机 · " + (net.reach.length ? "在线 " + (1 + net.reach.length) + " 人" : "只剩你在线") + (turn ? " · 轮到你" : "") + (fresh ? " · " + (fresh > 99 ? "99+" : fresh) + " 条新消息" : ""),
+        pillLabel: "联机 · " + (net.reach.length ? (1 + net.reach.length) + " 人在线" : "只剩你") + (turn ? " · 轮到你" : "") + (fresh ? " · " + (fresh > 99 ? "99+" : fresh) + " 条新的" : ""),
         onClose: () => requestAppConfirm("离开联机房间？", "会跟房里的人断开。聊天记录留着，之后能在「联机」首页重新连上。想把这次记进谁的记忆，先回房间再点右上角「退出」。", () => { setMemPick({}); leave([]); }, "离开") });
     }
     const shellOn = (bg, ...parts) => h("div", { "data-wk": "nrpage", "data-part": page, className: "h-full flex flex-col", style: Object.assign({ background: t.bg }, bg || {}, { color: t.ink }) },

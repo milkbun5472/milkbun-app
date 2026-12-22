@@ -8,7 +8,7 @@ test("在房间里去别的页面：联机还挂在树上同一个位置，不�
   assert.match(app, /hidden: netHid, pillOff: !!phoneLock, onLive: setNetLive/);
 });
 test("藏着时只画小条，而且在所有 hook 之后才收手", () => {
-  const i = nr.indexOf("  function NetRoomApp("), body = nr.slice(i, nr.indexOf("window.NetRoomApp = NetRoomApp", i)), j = body.indexOf("if (props.hidden) {");
+  const i = nr.indexOf("  function NetRoomApp("), body = nr.slice(i, nr.indexOf("window.NetRoomApp = NetRoomApp", i)), j = body.lastIndexOf("if (props.hidden) {");
   assert.ok(j > 0); assert.doesNotMatch(body.slice(j), /\buse(State|Effect|Ref|Memo)\(/, "提前 return 后面还有 hook，一挂上就白屏");
   assert.match(body.slice(j, j + 1800), /if \(!live \|\| props\.pillOff\) return null;/);
   assert.match(body.slice(j, j + 1800), /leave\(\[\]\)/);
