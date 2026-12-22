@@ -3,7 +3,8 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.AmbientMaterial = api;
 })(typeof window !== "undefined" ? window : globalThis, function () {
-  const textOf = m => String((m && m.content) || "").replace(/\s+/g, " ").trim();
+  // 网页卡片只说一句发过什么（engine.js htmlCardBriefOf）：这份素材给发朋友圈、写纸条这些，用不着整段代码
+  const textOf = m => { const c = String((m && m.content) || ""); const b = typeof htmlCardBriefOf === "function" ? htmlCardBriefOf(c) : null; return (b || c).replace(/\s+/g, " ").trim(); };
   const contextAllows = m => !(typeof globalThis !== "undefined" && globalThis.ChatContextFilter && globalThis.ChatContextFilter.isExcluded(m));
   const valid = m => !!(m && contextAllows(m) && !m.recalled && m.kind !== "ooc" && m.kind !== "system" && m.role !== "system" && textOf(m));
   const who = (m, userName, charName) => {

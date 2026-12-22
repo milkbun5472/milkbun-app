@@ -4654,6 +4654,32 @@ function forumAltsOf(fm) {
 function forumAltCur(fm) { return String((fm && fm.altId) || "a0"); }
 function forumAltKey(x) { return x && x.alt ? String(x.altId || "a0") : ""; }
 
+// 网页卡片发给模型时收成一句（她 2026-12-22「让角色写哄人代码会不会留在上下文变成很多 token」——实测一张 8000 字的卡每轮整段带上，发朋友圈又带一遍）：
+//   存档和聊天里看到的卡一个字不动，只是喂给模型的那份把较早的卡换成「一张网页卡片《标题》，约 N 字」。
+//   keepTurns：最近这几轮里的卡留全文（她说「改一下颜色」时他得看得到原代码）；0＝一律收（发朋友圈、日记这类只要知道发过什么的）
+function htmlCardBriefOf(text) {
+  const card = typeof htmlCardOf === "function" ? htmlCardOf(text) : null;
+  if (!card) return null;
+  const t = (card.match(/<title[^>]*>([^<]{1,40})<\/title>/i) || card.match(/<h[1-3][^>]*>([^<]{1,40})<\/h[1-3]>/i) || [])[1];
+  return "〔一张网页卡片" + (t && t.trim() ? "《" + t.trim() + "》" : "") + "，约 " + card.length + " 字代码，全文这里不再附上〕";
+}
+function htmlCardsBrief(rows, keepTurns) {
+  const list = Array.isArray(rows) ? rows : [];
+  let users = 0;
+  const keep = Math.max(0, Number(keepTurns) || 0);
+  const out = list.slice();
+  for (let i = out.length - 1; i >= 0; i--) {
+    const m = out[i];
+    if (!m) continue;
+    if (m.role === "user") users++;
+    if (typeof m.content !== "string" || m.content.length < 80) continue;
+    if (keep && users <= keep) continue;
+    const b = htmlCardBriefOf(m.content);
+    if (b) out[i] = { ...m, content: b };
+  }
+  return out;
+}
+
 function onlineRerollHint(avoid) {
   const a = String(avoid || "").trim();
   if (!a) return "";

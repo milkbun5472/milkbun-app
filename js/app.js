@@ -6260,7 +6260,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     return "";
   };
   // 近期对话文本（供世界书关键词命中）
-  const recentChatText = char => (chatsRef.current[char.id] || []).filter(m => !m.recalled && !isOocMsg(m) && contextAllowsMessage(m)).slice(-8).map(m => m.content).join("\n");
+  const recentChatText = char => (chatsRef.current[char.id] || []).filter(m => !m.recalled && !isOocMsg(m) && contextAllowsMessage(m)).slice(-8).map(m => htmlCardBriefOf(m.content) || m.content).join("\n");
   // 所有非主聊天功能也必须从同一扇门拿世界书：去向、在场角色与当前语境缺一不可。
   const loreForContext = (scope, charIds, text) => loreText(loreRef.current, { scope: scope, charIds: (Array.isArray(charIds) ? charIds : (charIds ? [charIds] : [])).filter(Boolean), text: String(text || "") });
   // 论坛/朋友圈/悄悄话共用的近期生活素材：不再只看私聊，角色亲历的群聊与线上/线下相处全部按时间混排。
@@ -8173,6 +8173,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         .filter(m => !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m))
         .reduce((acc, m) => acc.concat(m.kind === "callend" ? expandCall(m) : [m]), [])
         .map(m => ({ ...m, _surface: "online" }));
+      // 网页卡片收成一句（engine.js htmlCardsBrief）：这一栏给发朋友圈、日记、线下这些「参考最近聊了什么」的，只要知道发过什么
+      for (let _i = 0; _i < online.length; _i++) { const _b = typeof htmlCardBriefOf === "function" && typeof online[_i].content === "string" ? htmlCardBriefOf(online[_i].content) : null; if (_b) online[_i] = { ...online[_i], content: _b }; }
       let offline = [], offSummary = "", offEnded = false;
       if (!settingsFor(char.id).engineerEyes) {
         let list = offlinesRef.current[char.id];
@@ -13819,8 +13821,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // CC turn 仍完整留在 App 时间线里；模型侧只走 continuity 亲历块这一份载体，
     // 避免同一原话既在历史中段回插、又在实时背景重复携带，击穿 prompt cache。
     const modelHistory = window.ChatLedgerShadow && typeof window.ChatLedgerShadow.modelHistory === "function"
-      ? window.ChatLedgerShadow.modelHistory(history)
-      : history;
+      ? htmlCardsBrief(window.ChatLedgerShadow.modelHistory(history), 6)
+      : htmlCardsBrief(history, 6);
     // CC 原话回流后，本地聊天可以很长；记录仍完整保留，但每次请求只携带最近一扇窗口，
     // 避免专线把整份历史重复上传而在浏览器侧直接 Load failed。
     const _engineerChat = !!settingsFor(charId).engineerEyes;
@@ -26902,10 +26904,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       : "【聊天界面提示：" + who + "撤回了一条消息，撤得太快，没看清写的什么——这是界面上的提示，不是又说了一句】" };
   };
   // 群里她撤回的也留在原位（她 2026-10-01：「群聊也接上吧」）——跟单聊同一个 recallStub。
-  const groupContextRows = groupId => (groupChatsRef.current[groupId] || [])
+  const groupContextRows = groupId => htmlCardsBrief((groupChatsRef.current[groupId] || [])
     .map(m => (m && m.recalled && m.role === "user") ? recallStub(m, true) : m)
     .filter(m => m && !m.recalled && !isOocMsg(m) && contextAllowsMessage(m))
-    .slice(-Math.max(1, Number(gsFor(groupId).ctxN) || 30));
+    .slice(-Math.max(1, Number(gsFor(groupId).ctxN) || 30)), 6);
   const groupPollText = poll => "[投票 " + poll.pollId + "] " + poll.title + "（" + (poll.anon ? "匿名" : "记名") + "）\n"
     + (poll.options || []).map((o, i) => i + ". " + o.text + "｜" + (o.voters || []).length + "票"
       + (!poll.anon && (o.voters || []).length ? "：" + o.voters.join("、") : "")).join("\n");
