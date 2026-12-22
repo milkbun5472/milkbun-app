@@ -5224,6 +5224,12 @@ function loreKeywordHit(e, text) {
   for (const term of terms) { const k = norm(term).trim(); if (k && tn.indexOf(k) >= 0) return true; }
   return false;
 }
+// 世界书谁前谁后只有这一处说了算（页面上看到的顺序＝发出去的顺序）：注入顺序大的在前；
+//   同一个数字里照她排过的（ord，她 2026-12-23「每一个数字相同的自由排序」），没排过的按存进来的先后跟在后面
+function loreCmp(a, b) {
+  const o = e => typeof e.ord === "number" ? e.ord : Infinity, x = o(a), y = o(b);
+  return (b.priority || 3) - (a.priority || 3) || (x === y ? 0 : x < y ? -1 : 1) || (a.ts || 0) - (b.ts || 0);
+}
 function selectLore(entries, opts) {
   opts = opts || {};
   const scope = opts.scope || "chat";
@@ -5269,7 +5275,7 @@ function selectLore(entries, opts) {
       scored.slice(0, 2).forEach(x => hit.push(x.e));
     }
   }
-  hit.sort((a, b) => (b.priority || 3) - (a.priority || 3) || (a.ts || 0) - (b.ts || 0));
+  hit.sort(loreCmp);
   return hit;
 }
 // 「照做」那一类不是世界的事实，是她（或她抄来的模板）给模型的【输出指令】——

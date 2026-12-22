@@ -678,7 +678,7 @@
           patch.always != null ? { alwaysOn: !!patch.always } : (kw != null ? { alwaysOn: !kw } : {}),
           bindIds.length ? { charIds: bindIds } : {},
           LORE_CATS.indexOf(String(patch.cat || "").trim()) >= 0 ? { category: String(patch.cat).trim() } : {},
-          /^[1-5]$/.test(String(patch.priority || "").trim()) ? { priority: Number(patch.priority) } : {},
+          /^[1-5]$/.test(String(patch.priority || "").trim()) ? { priority: Number(patch.priority), ord: undefined } : {},
           stampsOf(patch.stamps, e));
         if (!id || id === "new") {
           const e = Object.assign({ id: "le_" + Date.now() + "_" + Math.floor(Math.random() * 1000), title: String(patch.name || "").trim() || "秋秋写的设定",

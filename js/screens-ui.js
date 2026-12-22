@@ -1883,7 +1883,7 @@ function LorePriorityPick({ value, onChange }) {
 function loreBulkPatch(kind, v) {
   if (kind === "who") return x => ({ ...x, charIds: (v || []).slice() });
   if (kind === "cat") return { category: v };
-  if (kind === "prio") return { priority: v };
+  if (kind === "prio") return x => (x.priority || 3) === v ? x : { ...x, priority: v, ord: undefined };   // 换了数字就排到那一档最后
   if (kind === "scope") return x => { const sc = Object.assign({ chat: true }, x.scope); LORE_SCOPE_UI.forEach(([k]) => { sc[k] = !!(v && v[k]); }); return { ...x, scope: sc, ensemble: false }; };
   return null;
 }
@@ -1958,9 +1958,32 @@ function WorldBook({ entries, characters: chars0, onBack, onSave, onDelete, tras
     if (view === "char" && charFilter === "pub" && !isPub(e)) return false;
     if (pickedChar && !(e.charIds || []).includes(pickedChar)) return false;
     return true;
-  }).sort((a, b) => (b.priority || 3) - (a.priority || 3) || (b.ts || 0) - (a.ts || 0));
+  }).sort(loreCmp);
   // 选了一个角色：只绑给 TA 的在上面，TA 也看得到的共用那几条收在底下
-  const pubShown = pickedChar ? base.filter(isPub).sort((a, b) => (b.priority || 3) - (a.priority || 3) || (b.ts || 0) - (a.ts || 0)) : [];
+  const pubShown = pickedChar ? base.filter(isPub).sort(loreCmp) : [];
+  // 排条目（她 2026-12-23）：同一个数字里自己排先后。只列现在筛出来的这几条，挪的时候在整本书的顺序里落到相邻那条旁边
+  const [sorting, setSorting] = useState(false);
+  const sortRows = pickedChar ? shown.concat(pubShown).sort(loreCmp) : shown;
+  const moveEntry = (e, dir) => {
+    const p = e.priority || 3, near = sortRows.filter(x => (x.priority || 3) === p), i = near.findIndex(x => x.id === e.id);
+    const to = near[dir === "top" ? 0 : i + dir];
+    if (!to || to.id === e.id || !onBulk) return;
+    const ids = list.filter(x => (x.priority || 3) === p).sort(loreCmp).map(x => x.id).filter(id => id !== e.id);
+    ids.splice(ids.indexOf(to.id) + (dir === 1 ? 1 : 0), 0, e.id);
+    const at = {}; ids.forEach((id, k) => { at[id] = k; });
+    onBulk(ids, x => ({ ...x, ord: at[x.id] }));
+  };
+  const sortList = () => h("div", { "data-wk": "loresort" },
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, paddingTop: 12 } }, "排在上面的先发给 TA。只能在同一个数字里挪；要跨数字，点开那一条改「注入顺序」。常驻的会整批排在按关键词翻出来的前面。"),
+    [5, 4, 3, 2, 1].map(p => { const rows = sortRows.filter(e => (e.priority || 3) === p);
+      return rows.length ? h("section", { key: p },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, padding: "14px 0 6px", borderBottom: "1px solid " + t.ink } }, "数字 " + p, h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginLeft: 6 } }, rows.length + " 条")),
+        rows.map((e, i) => h("div", { key: e.id, "data-wk": "loresortrow", style: { display: "flex", alignItems: "center", gap: 6, padding: "7px 0", borderBottom: "1px solid " + t.line, opacity: e.enabled === false ? .5 : 1 } },
+          h("div", { style: { flex: 1, minWidth: 0 } },
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, typeof transShow === "function" ? transShow(e.title || "未命名设定") : e.title || "未命名设定"),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, (e.alwaysOn || !String(e.keyword || "").trim() ? "常驻" : "关键词") + (e.enabled === false ? " · 停用中" : ""))),
+          [["top", "置顶", i === 0], [-1, "上移", i === 0], [1, "下移", i === rows.length - 1]].map(([d, zh, dis]) => h("button", { key: zh, "data-wk": "loresortmove", "data-part": d === "top" ? "top" : d < 0 ? "up" : "down", disabled: dis, onClick: () => moveEntry(e, d), className: "shrink-0 active:opacity-60 disabled:opacity-25",
+            style: { width: 42, height: 40, borderRadius: 8, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, zh))))) : null; }));
   // 一排章：去的那几处盖上，没去的留着空格。全没盖＝这条根本发不出去，整排转红
   const stampRow = e => {
     const none = !LORE_SCOPE_UI.some(x => loreScopeEnabled(e, x[0]));
@@ -2075,7 +2098,7 @@ function WorldBook({ entries, characters: chars0, onBack, onSave, onDelete, tras
           : view === "folder" ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6 } }, folders.length ? h("div", { className: "flex items-center", style: { gap: 10 } },
               h("span", { style: { flex: 1, minWidth: 0 } }, "一份 json 导进来就是一夹。长按一条能多选；长按夹名就选中这一夹，整夹一起改。"),
               folders.length > 1 ? h("button", { "data-wk": "lorefoldersort", "data-on": folderSorting ? "1" : "0", onClick: () => setFolderSorting(v => !v), className: "active:opacity-60 shrink-0",
-                style: { minHeight: 40, padding: "0 4px", background: "transparent", border: "none", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: folderSorting ? (t.accent || t.ink) : t.ink, textDecoration: "underline", textUnderlineOffset: 3 } }, folderSorting ? "排好了" : "排顺序") : null,
+                style: { minHeight: 40, padding: "0 4px", background: "transparent", border: "none", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: folderSorting ? (t.accent || t.ink) : t.ink, textDecoration: "underline", textUnderlineOffset: 3 } }, folderSorting ? "排好了" : "排文件夹") : null,
               // 全部展开／全部收起（群友 2026-10-26）：夹多了一个个点太累
               (() => { const keys = folders.concat([""]).map(f => f || "_"), allShut = keys.every(k => folderShut[k]);
                 return h("button", { "data-wk": "lorefoldall", onClick: () => setFolderShut(allShut ? {} : Object.fromEntries(keys.map(k => [k, true]))), className: "active:opacity-60 shrink-0",
@@ -2084,13 +2107,15 @@ function WorldBook({ entries, characters: chars0, onBack, onSave, onDelete, tras
           : [["all", "全部", "全"], ["pub", "共用", "众"]].map(x => stampChip(x[0], charFilter === x[0], x[2], x[1], () => setCharFilter(x[0])))
             .concat((characters || []).filter(c => list.some(e => (e.charIds || []).includes(c.id))).map(c =>
               stampChip(c.id, charFilter === c.id, h(Avatar, { character: c, size: 26, radius: 5 }), c.remark || c.name, () => setCharFilter(c.id), true)))),
-        h("div", { style: { display: "flex", gap: 14, marginTop: 12 } }, [["all", "全部状态"], ["on", "只看启用"], ["off", "只看停用"]].map(x => h("button", { key: x[0], onClick: () => setStatusFilter(x[0]), className: "active:opacity-60", style: { border: "none", background: "transparent", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: statusFilter === x[0] ? t.ink : t.fog, borderBottom: statusFilter === x[0] ? "1px solid " + t.ink : "1px solid transparent", padding: "2px 0 4px" } }, x[1])))),
+        h("div", { style: { display: "flex", gap: 14, marginTop: 12 } }, [["all", "全部状态"], ["on", "只看启用"], ["off", "只看停用"]].map(x => h("button", { key: x[0], onClick: () => setStatusFilter(x[0]), className: "active:opacity-60", style: { border: "none", background: "transparent", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: statusFilter === x[0] ? t.ink : t.fog, borderBottom: statusFilter === x[0] ? "1px solid " + t.ink : "1px solid transparent", padding: "2px 0 4px" } }, x[1])),
+          onBulk && list.length > 1 ? h("button", { "data-wk": "loresortbtn", "data-on": sorting ? "1" : "0", onClick: () => { setSel(null); setFolderSorting(false); setSorting(v => !v); }, className: "active:opacity-60",
+            style: { marginLeft: "auto", border: "none", background: "transparent", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: sorting ? (t.accent || t.ink) : t.ink, textDecoration: "underline", textUnderlineOffset: 3, padding: "2px 0 4px" } }, sorting ? "排好了" : "排条目") : null)),
       h("div", { style: { paddingBottom: 12 } },
-        pickedChar && !shown.length ? h("div", { style: { padding: "22px 0", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "还没有只绑给 TA 的词条") : null,
-        view === "folder" && shown.length ? folderGroups() : (shown.length || pickedChar) ? shown.map(card) : h("div", { style: { padding: "46px 0", textAlign: "center" } },
+        !sorting && pickedChar && !shown.length ? h("div", { style: { padding: "22px 0", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "还没有只绑给 TA 的词条") : null,
+        sorting && sortRows.length ? sortList() : view === "folder" && shown.length ? folderGroups() : (shown.length || pickedChar) ? shown.map(card) : h("div", { style: { padding: "46px 0", textAlign: "center" } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(18px * var(--app-fs, 1))", color: t.ink } }, list.length ? "没有符合筛选的词条" : "这里还没有设定"),
           h("button", { "data-wk": "block", onClick: () => openNew([]), className: "active:opacity-60", style: { marginTop: 12, background: "transparent", border: "none", borderBottom: "1px solid " + t.ink, padding: "4px 0", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "写第一条"))),
-        pickedChar && pubShown.length ? h("section", { key: "pub" },
+        !sorting && pickedChar && pubShown.length ? h("section", { key: "pub" },
           h("button", { "data-wk": "block", onClick: () => setPubOpen(v => !v), className: "active:opacity-65", style: { background: "transparent", border: "none", padding: "14px 0", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, borderTop: "1px solid " + t.line, width: "100%", textAlign: "left" } },
             (pubOpen ? "▾ " : "▸ ") + "TA 也看得到的共用词条 · " + pubShown.length + " 条"),
           pubOpen ? pubShown.map(card) : null) : null,
@@ -2251,7 +2276,7 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
     if (!f.alwaysOn && !keyword) { setError("触发模式需要至少一个关键词"); return; }
     if (!hasScope) { setError("至少选择一个去向，否则这条永远不会被使用"); return; }
     if (f.regex) { try { new RegExp(keyword, "i"); } catch (_) { setError("正则表达式写错了，模型永远触发不到它"); return; } }
-    onSave(Object.assign({}, f, { title: String(f.title || "").trim() || "未命名设定", payload, keyword, alwaysOn: !!f.alwaysOn, ensemble: false, id: entry && entry.id ? entry.id : "le_" + Date.now() + "_" + Math.floor(Math.random() * 1000), ts: Date.now() }));
+    onSave(Object.assign({}, f, { title: String(f.title || "").trim() || "未命名设定", payload, keyword, alwaysOn: !!f.alwaysOn, ensemble: false, id: entry && entry.id ? entry.id : "le_" + Date.now() + "_" + Math.floor(Math.random() * 1000), ts: (entry && entry.id && entry.ts) || Date.now() }));   // 改旧的一条不换时间：换了会从原来的位置掉到这个数字的最后
   };
   const field = { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line, borderRadius: 0, padding: "11px 12px", width: "100%", outline: "none" };
   const lbl = (s, sub) => h("div", { "data-wk": "loreedlabel", style: { margin: "18px 0 8px" } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, s), sub ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.45 } }, sub) : null);
@@ -2305,8 +2330,8 @@ function WorldBookEntryPage({ entry, characters, folders, onClose, onSave, onDel
     loreScopeEnabled(f, "chat") ? h("div", { "data-lore-side": "", style: { marginTop: 9 } },
       h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6 } }, LORE_SIDE.map(([v, nm]) => { const on = String((f.scope && f.scope.side) || "") === v; return h("button", { key: v || "both", onClick: () => setF(x => { const sc = Object.assign({ chat: true }, x.scope); if (v) sc.side = v; else delete sc.side; return Object.assign({}, x, { scope: sc }); }), className: "active:opacity-70", style: { height: 34, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: on ? t.bg : t.sub, background: on ? t.ink : "transparent", border: "1px solid " + (on ? t.ink : t.line) } }, nm); })),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", lineHeight: 1.45, color: t.sub, marginTop: 5 } }, "「聊天与线下」这枚章去哪一半。只线下：只在见面（单人、群）和邮票册写卡时带上，平时线上聊天、语音不带；只线上反过来。长的线下规则放「只线下」，线上就不用每轮都读一遍。")) : null,
-    lbl("注入顺序", "数字越大越靠前；冲突时仍以更明确、更近期的系统规则为准"),
-    h(LorePriorityPick, { value: f.priority, onChange: n => set({ priority: n }) }),
+    lbl("注入顺序", "数字越大越靠前；数字一样的，存好后在世界书首页点「排条目」自己排。冲突时仍以更明确、更近期的系统规则为准"),
+    h(LorePriorityPick, { value: f.priority, onChange: n => set(n === (f.priority || 3) ? {} : { priority: n, ord: undefined }) }),
     h("div", { style: { marginTop: 17, borderTop: "1px solid " + t.line } }, toggle("启用这条", "关闭后保留内容，但任何地方都不会注入", f.enabled !== false, () => set({ enabled: f.enabled === false }))),
     h("div", { "data-wk": "block", style: { background: t.bg2, border: "1px solid " + t.line, padding: "12px", marginTop: 4 } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".06em", color: t.fog } }, "这条会怎么送出去"),

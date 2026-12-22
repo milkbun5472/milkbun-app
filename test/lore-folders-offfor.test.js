@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 const eng = R("js/engine.js");
-const sel = eng.slice(eng.indexOf("function selectLore("), eng.indexOf("\n}\n", eng.indexOf("function selectLore(")) + 3);
+const sel = eng.slice(eng.indexOf("function loreCmp("), eng.indexOf("\n}\n", eng.indexOf("function selectLore(")) + 3);
 
 const pick = (entries, charIds) => new Function("loreScopeOn", "loreKeywordHit", "getQueryVec", "_loreVecCache", sel + "\nreturn selectLore;")(
   () => true, () => true, () => null, () => ({}))(entries, { scope: "chat", charIds, text: "" });
