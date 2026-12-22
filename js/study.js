@@ -2913,7 +2913,7 @@
           h("div", { style: Object.assign({}, small, { margin: "4px 2px" }) }, "认出 " + parseDeckText(imp).length + " 张"),
           h("div", { className: "flex", style: { gap: 8, marginTop: 8 } },
             h("label", { className: "active:opacity-70 flex items-center justify-center", style: btn(STUDY_SKIN.paper, STUDY_SKIN.ink) }, "选文件",
-              h("input", { type: "file", accept: ".txt,.csv,.tsv,text/plain", style: { display: "none" }, onChange: function (e) { const f = e.target.files && e.target.files[0]; if (!f) return; f.text().then(function (t) { setImp(String(t || "")); }); e.target.value = ""; } })),
+              h("input", { type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: function (e) { const f = e.target.files && e.target.files[0]; if (!f) return; f.text().then(function (t) { setImp(String(t || "")); }); e.target.value = ""; } })),
             h("button", { onClick: function () { const n = importDeck(cur.id, imp); props.toast && props.toast(n ? "导进来 " + n + " 张" : "没有新卡可导：格式不对，或者都已经有了"); if (n) { setImp(null); setRound(null); bump(function (k) { return k + 1; }); props.onRefresh && props.onRefresh(); } }, className: "active:opacity-70", style: btn(accent, STUDY_SKIN.paper) }, "导入")))) : null);
   }
 
@@ -4416,7 +4416,7 @@
             h("textarea", { "data-wk": "studyinput", value: mockOpen, onChange: function (e) { setMockOpen(e.target.value); }, rows: 7, style: { width: "100%", marginTop: 8, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, background: "rgba(92,112,126,.06)", border: "1px solid " + STUDY_SKIN.line, borderRadius: 8, padding: 10 } }),
             h("div", { className: "flex", style: { gap: 8, marginTop: 8 } },
               h("label", { className: "flex-1 flex items-center justify-center active:opacity-70", style: btn(false) }, "选文件",
-                h("input", { type: "file", accept: ".txt,.md,text/plain", style: { display: "none" }, onChange: function (e) { const f = e.target.files && e.target.files[0]; if (f) f.text().then(function (t) { setMockOpen(String(t || "")); }); e.target.value = ""; } })),
+                h("input", { type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: function (e) { const f = e.target.files && e.target.files[0]; if (f) f.text().then(function (t) { setMockOpen(String(t || "")); }); e.target.value = ""; } })),
               h("button", { onClick: function () { setMockOpen(null); }, className: "flex-1 active:opacity-70", style: btn(false) }, "收起"),
               h("button", { onClick: function () { if (String(mockOpen).trim().length < 30) { props.toast && props.toast("样卷太短了，多贴一点"); return; } start({ key: "__mock", title: "模拟卷", points: [], sample: mockOpen }); }, className: "flex-1 active:opacity-70", style: btn(true) }, "出卷")))),
         busy ? h("div", { style: { marginTop: 40, textAlign: "center", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.fog } }, "正在出卷…") :
