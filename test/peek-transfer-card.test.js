@@ -5,7 +5,7 @@ const R = f => require("fs").readFileSync(require("path").join(__dirname, "..", 
 const app = R("app.js"), ph = (R("phone.js") + "\n" + R("phone-ui.js"));
 test("查手机里转账渲染成卡，能替TA收下/退回", () => {
   assert.match(app, /m\.kind === "transfer" && m\.tid\) \? \{ kind: "transfer", tid: m\.tid/);
-  assert.match(app, /onTfReplyAs: \(char, tid, accept\) => respondTransfer\(char\.id, tid, accept\)/);
+  assert.match(app, /onTfReplyAs: _no\(\(char, tid, accept\) => respondTransfer\(char\.id, tid, accept\)\)/);
   assert.match(ph, /"data-wk": "ptfcard"/);
   assert.match(ph, /onTfReplyAs\(m\.tid, k === "ok"\)/);
   assert.match(ph, /onTfReplyAs: ctx\.onTfReplyAs/);

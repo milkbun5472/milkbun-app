@@ -471,7 +471,7 @@
       h("div", { style: Object.assign({ fontSize: FS(13.5), lineHeight: 1.75, whiteSpace: "pre-wrap" }, open ? {} : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) },
         hasBi ? lines.map((x, i) => { const b = bis[i]; return b && b.zh ? h("span", { key: i }, b.text, zh ? h("span", { "data-wk": "camstoryzh", style: { display: "block", fontSize: FS(12), color: SUB, opacity: .9 } }, b.zh) : null, i < lines.length - 1 ? "\n" : "") : (x + (i < lines.length - 1 ? "\n" : "")); }) : TX(text)),
       h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 16, fontSize: FS(11), color: (th.accent || PINK), marginTop: 6 } },
-        hasBi ? h("span", { role: "button", "data-wk": "camstorytrans", "data-on": zh ? "1" : "0", onClick: e => { e.stopPropagation(); setZh(!zh); if (!open) setOpen(true); } }, zh ? "收起翻译" : "译") : null,
+        hasBi ? h("span", { role: "button", "data-wk": "camstorytrans", "data-on": zh ? "1" : "0", onClick: e => { e.stopPropagation(); setZh(!zh); if (!open) setOpen(true); } }, zh ? "收起翻译" : "看翻译") : null,
         h("span", null, open ? "收起" : "展开全文")));
   }
 
