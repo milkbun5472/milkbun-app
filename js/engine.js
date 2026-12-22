@@ -4069,6 +4069,9 @@ const BUBBLE_ALONE = /^(怎么|咋了|咋啦|干嘛|干吗|真的|是吗|对吧|
 //   本身就是一句问话或感叹（爱么、好吗、走啦、睡了），单独成一泡；被断在词中间的半截（训练、咖啡）不以语气词结尾，照旧粘回去
 const BUBBLE_TAIL_PARTICLE = /[么吗嘛呢吧啊呀哦噢啦了哈呗咯嘞喽]$/;
 // ↑ 末尾那几个（她 2026-11-28 截图：「随便找一张都挑不出毛病」「看吧」被粘成「……毛病看吧」）：递东西、叫人看的那一声，自己就是一句
+// 后面非得接话的副词结尾（她 2026-12-22 截图：「我离公寓就」「剩两条街了」断成两泡）：句子停在它上面一定没说完。
+//   「也」「会」「能」「想」「要」不放：「我也」「我会」单独一泡就是一句完整的话
+const BUBBLE_DANGLE_ADV = /(就|才|都|又|再|很|太|最|更)$/;
 const BUBBLE_CONJ = /^(还是|但是|可是|不过|所以|然后|而且|或者|因为|就是|而是|要么|如果|虽然|于是|结果)$/;
 function bubbleGlueBrokenLines(list) {
   const isStr = x => typeof x === "string";
@@ -4081,6 +4084,7 @@ function bubbleGlueBrokenLines(list) {
     if (isStr(prev) && /^[!?！？。…~～]+$/.test(cur)) { out[out.length - 1] = prev.trim() + (/^[!?]/.test(cur) && /[!?]$/.test(prev.trim()) ? " " : "") + cur; continue; }
     if (isStr(prev) && /^[\u4e00-\u9fff]{1,2}$/.test(cur) && !BUBBLE_ALONE.test(cur) && !BUBBLE_TAIL_PARTICLE.test(cur) && prev.trim().length >= 6 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev + cur; continue; }
     if (isStr(prev) && /^[\u4e00-\u9fff]/.test(cur) && prev.trim().length >= 6 && BUBBLE_DANGLE.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; }
+    if (isStr(prev) && /^[\u4e00-\u9fff]/.test(cur) && prev.trim().length >= 4 && /[\u4e00-\u9fff]$/.test(prev.trim()) && BUBBLE_DANGLE_ADV.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; }
     { const m = /^([\u4e00-\u9fff]{1,2})[，,]/.exec(cur);
       if (m && !BUBBLE_INTERJ.test(m[1]) && isStr(prev) && prev.trim().length >= 10 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; } }
     if (BUBBLE_CONJ.test(cur) && isStr(list[i + 1]) && /^[\u4e00-\u9fff]/.test(list[i + 1].trim())) { list = list.slice(); list[i + 1] = cur + list[i + 1].trim(); continue; }
