@@ -1450,10 +1450,12 @@
   }
   // 输入框自己管自己的草稿（typing-hot-path.md）：父组件只在发送那一下拿到字
   //   fillRef：话题卡那种「把一句话填进输入框」从这儿递进来；onPlus：输入框左边那颗 ＋（跟单聊、群聊同一颗）
-  function Composer({ onSend, disabled, onPlus, plusOn, fillRef }) {
+  function Composer({ onSend, disabled, onPlus, plusOn, fillRef, draftRef }) {   // draftRef：没发的半句，挂着去别的页面再回来还在
     const t = useTheme();
-    const [txt, setTxt] = useState("");
+    const [txt, setTxt] = useState(() => (draftRef && draftRef.current) || "");
+    if (draftRef) draftRef.current = txt;
     const ref = useRef(null);
+    useEffect(() => { if (txt) fitTextarea(ref.current, 120); }, []);
     if (fillRef) fillRef.current = s => { setTxt(String(s || "")); setTimeout(() => { if (ref.current) { ref.current.focus(); fitTextarea(ref.current, 120); } }, 0); };
     const send = () => { const s = txt.trim(); if (!s || disabled) return; onSend(s); setTxt(""); setTimeout(() => fitTextarea(ref.current, 120), 0); };
     return h("div", { className: "flex items-end", style: { gap: 8 } },
@@ -1774,7 +1776,7 @@
     const lookWait = useRef({});   // 跟别人要角色样子：{ 请求号: { left, looks, done } }
     const [menuAt, setMenuAt] = useState(null);      // 长按的那一条（下标）
     const [rpOpen, setRpOpen] = useState(null);      // 点开的那个红包（rpId）
-    const fillRef = useRef(null);
+    const fillRef = useRef(null), draftRef = useRef("");
     const [quoted, setQuoted] = useState(null);      // 输入框上面那条待发的引用 { id, name, text }
     const [repick, setRepick] = useState(false);     // 「换人」：进房以后回到挑人那页
     const [memPick, setMemPick] = useState({});
@@ -1793,6 +1795,15 @@
     const commit = r => { roomRef.current = r; setRoom(r); };
     useEffect(() => () => { try { myLocks.current.forEach(id => send({ t: "dlock", doc: id, on: false })); mesh.current && mesh.current.close(); } catch (e) {} }, []);
     const refresh = () => setRooms(Core.loadRooms());
+    // 在房间里没有：在就告诉外面别拆这一页；真拆了（页面出错之类）也说一声
+    const live = !!(room && entered.current);
+    useEffect(() => { props.onLive && props.onLive(live); }, [live]);
+    useEffect(() => () => { props.onLive && props.onLive(false); }, []);
+    // 挂着那会儿从第几条开始算新消息；挂上去时把正开着的文档收了、锁还掉，别占着不让人写
+    const [hangWin, setHangWin] = useState({ min: true }), hangSeen = useRef(null);
+    if (!props.hidden) hangSeen.current = null; else if (hangSeen.current == null) hangSeen.current = ((room && room.msgs) || []).filter(m => !m.sys).length;
+    useEffect(() => { if (props.hidden) { Array.from(myLocks.current).forEach(freeLock); setDocId(null); setPanel(false); setSheet(null); setMenuAt(null); } }, [!!props.hidden]);
+    const hang = () => { props.toast && props.toast("房间挂着，没断开。点「联机」小条回来；要离开点右上角「退出」", 4500); props.onBack && props.onBack(); };
     const myNick = () => String(nick || "").trim().slice(0, 20) || "朋友";
     // 我自己的名片（hi 里的 me）：名字＋压到 64px 的头像，跟角色名片一样只这几样
     const selfFaceOf = () => { const pf = props.profile || {}; return { avatarImage: pf.avatarImage || "", avatarEmoji: pf.avatarEmoji || "", color: pf.color || "" }; };
@@ -2857,9 +2868,9 @@
       Core.patchRoom(Core.loadRooms().find(x => x.id === r.id) || r, { remembered: rem });
       return text;
     };
-    const leave = async () => {
+    const leave = async only => {   // only：小条上的 × 传空数组，不记谁的记忆
       const r = Core.patchRoom(roomRef.current, { endedAt: Date.now() });
-      const ids = Core.memoryTargets(r.myChars, memPick);
+      const ids = Array.isArray(only) ? only : Core.memoryTargets(r.myChars, memPick);
       setSaving(true);
       send({ t: "bye" });
       // 给 bye 一点时间发出去再拆线
@@ -2887,6 +2898,17 @@
       h(Note, null, "连接码里有这个项目的公开密钥，只发给信得过的人。Supabase 只用来递名片，聊天内容不经过它；云同步的存档有行级安全挡着，拿着这串也读不到。"));
     // 外壳收任意几块（顶栏、正文、底下几条）：原来只收三块，房间页多了「重新连上」那条以后输入框被挤成第四块丢掉了
     const shell = (...parts) => shellOn(null, ...parts);
+    // 挂着（她 2026-12-23「就1」）：人在别的页面，房间照样连着、照样收消息，只画一颗小条；点了回来，× 是真离开
+    if (props.hidden) {
+      if (!live || props.pillOff) return null;
+      const w = gameWin && games.current && GC() ? games.current.seen(gameWin.gid) : null;
+      const turn = w ? !!GC().myTurn(w.inv, w.view, meId.current, w.priv, w.pause) : false;
+      const fresh = Math.max(0, msgCount() - (hangSeen.current || 0));
+      return h(HalfWinFrame, { win: hangWin, forKey: "netroom", pillHot: turn || fresh > 0,
+        setWin: fn => { const n = fn({ min: true }); if (n && n.min === false) props.onOpen && props.onOpen(); else setHangWin(fn); },
+        pillLabel: "联机 · " + (net.reach.length ? "在线 " + (1 + net.reach.length) + " 人" : "只剩你在线") + (turn ? " · 轮到你" : "") + (fresh ? " · " + (fresh > 99 ? "99+" : fresh) + " 条新消息" : ""),
+        onClose: () => requestAppConfirm("离开联机房间？", "会跟房里的人断开。聊天记录留着，之后能在「联机」首页重新连上。想把这次记进谁的记忆，先回房间再点右上角「退出」。", () => { setMemPick({}); leave([]); }, "离开") });
+    }
     const shellOn = (bg, ...parts) => h("div", { "data-wk": "nrpage", "data-part": page, className: "h-full flex flex-col", style: Object.assign({ background: t.bg }, bg || {}, { color: t.ink }) },
       ...parts.map(x => x || null));
     const scroll = kids => h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 14 } }, kids);
@@ -2949,7 +2971,7 @@ h("div", { key: "cp", "data-wk": "nrcomposer", className: "shrink-0", style: { b
               room && room.watch ? "✓ 旁观中" : "旁观")),
           room && room.watch && h("div", { "data-wk": "nrwatchnote", style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, paddingBottom: 6, lineHeight: 1.5 } },
             "旁观中：角色当你不在房里，照样点头像让 TA 说。你一发消息就自动退出旁观。"),
-          h(Composer, { onSend: sayHuman, disabled: alone, fillRef, plusOn: panel, onPlus: () => setPanel(v => !v) }))); };
+          h(Composer, { onSend: sayHuman, disabled: alone, fillRef, draftRef, plusOn: panel, onPlus: () => setPanel(v => !v) }))); };
     // ── 房间顶上那一条：墙 / 歌单 / 文档，点哪格展开哪格，再点收起（她 2026-11-22） ──
     const boardEl = () => {
       const r = roomRef.current; if (!r) return null;
@@ -3047,7 +3069,7 @@ h("div", { key: "cp", "data-wk": "nrcomposer", className: "shrink-0", style: { b
           photoImgs, setPhotoImgs, photoText, setPhotoText, shotPick, setShotPick, shotScene, setShotScene, shootGroup, fillRef, rpOpen, setRpOpen, openRp, myKey, menuAt, setMenuAt, menuItems, onMenu }),
         joinSheet());
       return shell(
-        h(Head, { zh: "房间 " + room.code, sub: "在线 " + online + " 人", onBack: () => setPage("leave"),
+        h(Head, { zh: "房间 " + room.code, sub: "在线 " + online + " 人", onBack: hang,
           right: h("span", { style: { display: "inline-flex", alignItems: "center", gap: 4 } },
             room.sig && h("button", { "data-wk": "nrsigcopy", onClick: () => copySig(room.sig, room.code), style: { minHeight: 40, padding: "0 6px", fontFamily: F_BODY, fontSize: fs(13), color: t.ink } }, "连接码"),
             h("button", { "data-wk": "nrrepick", onClick: openRepick, style: { minHeight: 40, padding: "0 6px", fontFamily: F_BODY, fontSize: fs(13), color: t.ink } }, "换人"),
