@@ -8,7 +8,7 @@ const cutFn = (s, n) => { const i = s.indexOf("  function " + n + "("), j = s.in
 const fam = eng.slice(eng.indexOf("function parseMonthDay"), eng.indexOf("\nfunction ", eng.indexOf("function birthdayBornLabel")));
 // c1 的钟在 10 月，c2 没开钟
 const map = (ts, id) => id === "c1" ? ts + (OCT - REAL) : ts;
-const K = new Function("vclockMap", "Date", "window", fam + "\nconst DAY = 86400000, pad = n => String(n).padStart(2, '0'), DAY_MARKS = [100], meetStart = () => null, monthDay = parseMonthDay;"
+const K = new Function("vclockMap", "Date", "window", fam + "\nconst DAY = 86400000, pad = n => String(n).padStart(2, '0'), DAY_MARKS = [100], meetVStart = () => 0, usStart = () => 0, monthDay = parseMonthDay;"
   + "const startOf = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };"
   + "const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); };"
   + "const vtOf = (ts, id) => vclockMap(ts, id);" + cutFn(sk, "bdaySoon") + cutFn(sk, "upcoming") + "\nreturn { bdaySoon, upcoming, birthdayLine };")(
@@ -32,6 +32,6 @@ test("喂给模型的那一行、时刻的倒计时，跟的是同一只钟", ()
   assert.equal(K.upcoming(c("c1", "12-22"), { now: REAL }, 10), null);
 });
 test("在一起的周年、生日祝福的年份，照各自的钟", () => {
-  assert.match(app, /const sd = new Date\(cp\.since\), vd = vDay\(c\.id\);\n\s*if \(sd\.getMonth\(\) === vd\.getMonth\(\)/);
+  assert.match(app, /const sd = new Date\(coupleStart\(cp, c\.id\)\), vd = vDay\(c\.id\);\n\s*if \(sd\.getMonth\(\) === vd\.getMonth\(\)/);
   assert.match(app, /const year = String\(vDay\(c\.id\)\.getFullYear\(\)\);/);
 });

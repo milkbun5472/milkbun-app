@@ -7134,10 +7134,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // ⚠️没有和用户的情侣关系时不能直接 return ""——那个空白正是病根。
     //   先问一句「那TA是不是和别人在一起了」。
     if (!cp || !cp.status || cp.status === "none") return takenLineFor(charId, uName);
-    if (cp.status === "together" && !spaceLover(cp)) return spaceRelLine(cp, uName, cp.since ? Math.max(1, Math.floor((Date.now() - cp.since) / 86400000) + 1) : null);
+    if (cp.status === "together" && !spaceLover(cp)) return spaceRelLine(cp, uName, coupleDays(cp, charId) || null);
     if (cp.status === "pending" && spaceRelKey(cp) !== "lover") return "你和 " + uName + " 之间有一个还没回应的" + spaceRel(cp).space + "邀请（" + spaceRel(cp).zh + "那种，不是恋人）。";
     if (cp.status === "together") {
-      const days = cp.since ? Math.max(1, Math.floor((Date.now() - cp.since) / 86400000) + 1) : null;
+      const days = coupleDays(cp, charId) || null;
       return "你和 " + uName + " 已经在一起了" + (days ? "（约 " + days + " 天）" : "") + "——这是你俩【当前真实的关系】，就算上面关系网里还写着朋友/暗恋之类的旧标签，也按【已经在一起的恋人】相处。";
     }
     if (cp.status === "pending") return "你和 " + uName + " 之间有一个还没敲定的情侣邀请，关系正处在暧昧、要不要更进一步的阶段。";
@@ -7502,7 +7502,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const cp = !char.npc && couples[char.id];
       if (!cp) return "";
       const rk = typeof spaceRelKey === "function" ? spaceRelKey(cp) : "lover";
-      if (cp.status === "together") { const days = cp.since ? Math.max(1, Math.floor((Date.now() - cp.since) / 86400000) + 1) : null; return "together|" + (days || "") + "|" + rk + "|" + String(cp.role || "").replace(/\|/g, ""); }
+      if (cp.status === "together") { const days = coupleDays(cp, char.id) || null; return "together|" + (days || "") + "|" + rk + "|" + String(cp.role || "").replace(/\|/g, ""); }
       if (cp.status === "pending") return "pending||" + rk;
       return "";
     })(),
@@ -7932,7 +7932,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const ANNIV_HEADS_UP = 5;
       const cp = couples[char.id];
       if (cp && cp.status === "together" && cp.since) {
-        const s = new Date(cp.since);
+        const s = new Date(coupleStart(cp, char.id));
         const anyYear = new Date(today.getFullYear(), s.getMonth(), s.getDate());
         if (anyYear < new Date(today.getFullYear(), today.getMonth(), today.getDate())) anyYear.setFullYear(today.getFullYear() + 1);
         const dTo = Math.round((anyYear - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
@@ -8746,7 +8746,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           if (!cp || cp.status !== "together") continue;
           if (cp.since) {
             // 照 TA 那只钟的今天，跟提示词里 dateNote 那句同一天（原来拿现实的今天）
-            const sd = new Date(cp.since), vd = vDay(c.id);
+            const sd = new Date(coupleStart(cp, c.id)), vd = vDay(c.id);
             if (sd.getMonth() === vd.getMonth() && sd.getDate() === vd.getDate()) {
               const yrs = vd.getFullYear() - sd.getFullYear();
               if (yrs >= 1) aToday.push({ cid: c.id, name: "", yrs: yrs });
@@ -12449,7 +12449,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const relOfChar = charId => {
     const cp = couples[charId] || {};
     const out = { aff: Math.round(affOf(charId)), couple: cp.status || "", rels: {} };
-    if (cp.status === "together" && cp.since) out.days = Math.max(1, Math.floor((Date.now() - cp.since) / 86400000) + 1);
+    if (cp.status === "together" && cp.since) out.days = coupleDays(cp, charId);
     Object.keys(rels || {}).forEach(k => {
       const p2 = String(k).split("->");
       if (p2[0] === charId && p2[1] && rels[k] && rels[k].label) out.rels[p2[1]] = rels[k].label;
@@ -24888,8 +24888,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const stampAnnivs = () => {
     const out = [], pad = n => String(n).padStart(2, "0");
     liveChars.forEach(c => { const cp = (couplesRef.current || {})[c.id]; if (c.npc || !cp || cp.status !== "together" || !cp.since) return;
-      const d = new Date(cp.since); if (isNaN(d)) return;
-      out.push({ id: "tg_" + c.id, charId: c.id, name: "在一起", md: pad(d.getMonth() + 1) + "-" + pad(d.getDate()), since: d.getTime() }); });
+      const d = new Date(cp.vsince || cp.since); if (isNaN(d)) return;   // 池子照现实的日历开，日子是她改过的那一天
+      out.push({ id: "tg_" + c.id, charId: c.id, name: "在一起", md: pad(d.getMonth() + 1) + "-" + pad(d.getDate()), since: new Date(cp.since).getTime(), days: coupleDays(cp, c.id) }); });
     // 只开「在一起」那天这一个（她 2026-10-26：自己记的纪念日也各开一池，池子太多抽不完）
     return out;
   };
@@ -25196,7 +25196,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!char) return "";
     const uName = userName(profile);
     const cp = (couplesRef.current || {})[char.id] || {};
-    const days = cp.since ? Math.max(1, Math.floor((Date.now() - cp.since) / 86400000) + 1) : 0;
+    const days = coupleDays(cp, char.id);
     // ⚠️用户在 rels 里的键是 "me" 不是 "user"（见 engine.js 的 directedRelationLines）
     const uLabel = ((rels[char.id + "->me"] || rels["me->" + char.id] || {}).label || "").trim();
     const mine = cp.status === "together"
@@ -33116,10 +33116,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const parts = (dateStr || "").split("-").map(Number);
     if (parts.length !== 3 || !parts[0]) return;
     const ts = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0).getTime();
+    // 开着虚拟时间：她填的是钟上的那一天，记进 vsince；since 照旧存现实的那一刻（隔着同样多天）
+    const now = Date.now(), vn = vclockMap(now, charId), on = !!vclockCfg(charId, now);
+    if (on && ts > vn + 86400000) { toast("那天在 TA 的钟上还没到"); return; }
     setCouples(p => {
       const cur = p[charId];
       if (!cur || cur.status !== "together") return p;
-      const n = { ...p, [charId]: { ...cur, since: ts } };
+      const { vsince: _v, vsinceK: _k, ...rest } = cur;
+      const n = { ...p, [charId]: { ...rest, ...(on ? { since: now - Math.max(0, vn - ts), vsince: Math.min(ts, vn), vsinceK: vtsKeyOf(charId, now) } : { since: ts }) } };
       saveJSON("x_couples", n);
       return n;
     });
@@ -34395,8 +34399,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const mem = memLibRef.current || [];
     const mine = tag => mem.filter(e => (e.charIds || []).includes(cid) && (e.tags || []).includes(tag))
       .map(e => ({ ts: e.ts, text: e.text }));
+    // 日子全换算到 TA 那只钟上再摆：在一起那天、第 N 天照钟数（她 2026-12-22）。手动改过的就是她填的那天，不再换算
+    const vn = vclockMap(Date.now(), cid), start = coupleStart(cp, cid);
     return window.CoupleFirsts.coupleFirsts({
-      since: cp.since,
       offlines: offlinesRef.current[cid] || loadJSON("x_offline:" + cid, []),
       calls: mine("通话"),
       pacts: mine("约定"),
@@ -34409,7 +34414,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       drawer: (coupleDrawerRef.current || []).filter(x => x.characterId === cid && x.kind !== "mine"),   // 里程碑要的是 TA 放的第一样
       cards: (gachaCardsRef.current || []).filter(x => x.charId === cid),
       trips: (coupleTripsRef.current || []).filter(x => x && x.charId === cid)
-    }, Date.now()).map(x => cp.firstsAt && cp.firstsAt[x.key] ? { ...x, ts: Number(cp.firstsAt[x.key]), fixed: true } : x)
+    }, Date.now()).map(x => cp.firstsAt && cp.firstsAt[x.key] ? { ...x, ts: Number(cp.firstsAt[x.key]), fixed: true } : { ...x, ts: vclockMap(x.ts, cid) })
+      .concat(start ? window.CoupleFirsts.coupleFirsts({ since: start }, vn) : [])
       .sort((a, b) => a.ts - b.ts);
   };
   // 「第一次们」手动改日子（她 2026-11-08）：推出来的那条不动，改的那天记在这对的 firstsAt 上，显示时盖过去。
@@ -34722,7 +34728,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 记忆库／好感／心情／印象卡一律【不给】——那些才是平行时空不许读的东西。
     const cp = (couplesRef.current || {})[char.id] || {};
     const days = cp.status === "together" && cp.since
-      ? Math.max(1, Math.floor((Date.now() - cp.since) / 86400000) + 1) : 0;
+      ? coupleDays(cp, char.id) : 0;
     const relLine = [rels[char.id + "->me"], rels["me->" + char.id]]
       .map(r => r && r.label ? r.label + (r.note ? "（" + r.note + "）" : "") : "")
       .filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join("；");

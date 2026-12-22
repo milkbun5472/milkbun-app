@@ -15520,7 +15520,7 @@ function CoupleDays({ partner, since, events, annivs, onAdd, onRemove, onRead, o
       h("div", { style: { width: 7, height: 7, borderRadius: 999, background: ROAD_DOT, marginTop: 5 } }),
       h("div", { "data-wk": "block", style: { height: 14, width: 2, background: "linear-gradient(rgba(224,138,160,.35), " + ROAD + ")", marginTop: 2, borderRadius: 2 } })),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: ROAD_DOT, paddingTop: 3 } },
-      "今天 · 第 " + Math.max(1, Math.floor((Date.now() - since) / 86400000) + 1) + " 天")) : null;
+      "今天 · 第 " + Math.max(1, Math.floor((vclockMap(Date.now(), partner.id) - since) / 86400000) + 1) + " 天")) : null;
   return h("div", { "data-wk": "uspage", "data-part": "coupledays", className: "h-full flex flex-col", style: cpSkin(t, "wall") },
     h(Head, { zh: "我们的日子", sub: partner.remark || partner.name, bg: "transparent", onBack,
       right: h("button", { onClick: () => onGen(partner), disabled: gen, className: "active:opacity-50 disabled:opacity-40" }, h(IRefresh, { size: 18, color: t.ink })) }),
@@ -17088,7 +17088,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
     .filter(e => e.char)
     .sort((a, b) => (b.st.status === "together" ? 1 : 0) - (a.st.status === "together" ? 1 : 0));
   const invitable = characters.filter(c => !cp[c.id]);
-  const daysWith = since => since ? Math.max(1, Math.floor((Date.now() - since) / 86400000) + 1) : 1;
+  const daysWith = (c2, id) => coupleDays(c2, id) || 1;
 
   // 挑关系（她 2026-10-16）：恋人 / 闺蜜 / 挚友 / 家人，一行说清开了以后 TA 会怎么当
   const REL_NOTE = { lover: "TA 接了就当你们在一起了，信是情书。", bestie: "最铁的那种朋友，什么都能说，不往恋爱那头走。", friend: "一辈子的朋友，信写的是交情。", family: "家里人那一层，TA 是你的谁、怎么相处照人设。" };
@@ -17139,7 +17139,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
   // 情侣空间子模块：双向便签
   // 情侣空间子模块：我们的日子（时间轴 + 纪念日 二合一）
   if (partner && cp[view] && cp[view].status === "together" && (sub === "timeline" || sub === "anniv")) {
-    return h(CoupleDays, { partner, since: cp[view].since, events: coupleTimeline, annivs: coupleAnniv, onAdd: onAddTimeline, onRemove: onRemoveTimeline, onRead: onReadTimeline, onGen: onGenTimeline, onAddAnniv: onAddAnniv, onRemoveAnniv: onRemoveAnniv, gen: tlGen, onBack: () => setSub(null) });
+    return h(CoupleDays, { partner, since: coupleStart(cp[view], view), events: coupleTimeline, annivs: coupleAnniv, onAdd: onAddTimeline, onRemove: onRemoveTimeline, onRead: onReadTimeline, onGen: onGenTimeline, onAddAnniv: onAddAnniv, onRemoveAnniv: onRemoveAnniv, gen: tlGen, onBack: () => setSub(null) });
   }
   // 情侣空间子模块：和好间
   if (partner && cp[view] && cp[view].status === "together" && sub === "makeup") {
@@ -17284,7 +17284,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
       onBack: () => openSub("wishes") });
   }
   if (partner && cp[view] && cp[view].status === "together") {
-    const days = daysWith(cp[view].since);
+    const days = daysWith(cp[view], view);
     const cprof = (coupleProfile || {})[partner.id] || {};
     const sweet = (coupleSweet || {})[partner.id] || { value: 0, last: null };
     const todayK = (function () { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
@@ -17493,7 +17493,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                 h("span", { className: "flex items-center gap-1", style: { background: hr ? hr.bg : "#ffe1ea", color: hr ? hr.fg : "#c02a52", borderRadius: 999, padding: "3px 12px" } },
                   relMark(12, hr ? hr.fg : "#e0528a"),
                   h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))" } }, (hr ? hr.val : "甜蜜值") + " " + (Math.round((sweet.value || 0) * 10) / 10))),
-                onSetSince ? h("button", { onClick: () => { const d = new Date(cp[view].since || Date.now()); setSinceVal(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0")); setSinceEdit(v => !v); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.tint } }, sinceEdit ? "收起" : h("span", { className: "flex items-center", style: { gap: 4 } }, h(IPencil, { size: 11, color: t.tint }), "起始日")) : null)),
+                onSetSince ? h("button", { onClick: () => { const d = new Date(coupleStart(cp[view], view) || Date.now()); setSinceVal(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0")); setSinceEdit(v => !v); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.tint } }, sinceEdit ? "收起" : h("span", { className: "flex items-center", style: { gap: 4 } }, h(IPencil, { size: 11, color: t.tint }), "起始日")) : null)),
             h("button", { "data-wk": "block", onClick: () => onCheckinSweet(partner), disabled: sweetDone, className: "active:opacity-70 disabled:opacity-100", style: { background: sweetDone ? t.line : hr ? hr.btn : "#ffd0dc", color: sweetDone ? t.fog : hr ? hr.fg : "#c02a52", fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", padding: "9px 20px", borderRadius: 999, flexShrink: 0 } },
               sweetDone ? (hr ? "今天" + hr.act + "过了" : "已打卡") : h("span", { className: "flex items-center", style: { gap: 5 } }, ...(hr ? [hr.act] : [h(IHeart, { size: 13, color: "#c02a52", filled: true }), "打卡"])))),
           // 两个人的今天（她 2026-12-05「希望对方也能打卡／也记得回家」）：左 TA 右你，都到了中间那颗亮起来；
@@ -18016,7 +18016,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
   // 末端那个实心点是今天。312 天就是十个刻度那么长，59 天就是短短两个——
   // 一眼看得出谁走得久。换个 app 这条线不成立（别处没有「同时好几段、各自多久」这回事）。
   const dayFmt = ts => { const d = new Date(ts); return (d.getMonth() + 1) + "月" + d.getDate() + "日"; };
-  const maxDays = Math.max(1, ...entries.filter(x => x.st.status === "together").map(x => daysWith(x.st.since) || 0));
+  const maxDays = Math.max(1, ...entries.filter(x => x.st.status === "together").map(x => daysWith(x.st, x.char.id) || 0));
   const trail = n => {
     // 刻度：每 30 天一根；满 90 天那根高一截（三个月是真的会被记住的那种坎）
     const ticks = [];
@@ -18044,7 +18044,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
         : h(Fragment, null,
             entries.map((e, idx) => {
               const tog = e.st.status === "together";
-              const n = tog ? (daysWith(e.st.since) || 0) : 0;
+              const n = tog ? (daysWith(e.st, e.char.id) || 0) : 0;
               const tags = tog ? unreadTagsFor(e.char.id) : [];
               return h("div", { key: e.char.id, "data-wk": "uscouple", "data-on": tog ? "1" : "0", "data-new": tags.length ? "1" : "0", className: "flex items-start", style: { gap: 13, padding: "16px 0",
                 borderTop: idx === 0 ? "none" : "1px solid " + t.line, opacity: tog ? 1 : 0.6 } },
@@ -18067,7 +18067,7 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                     ? h(Fragment, null,
                         h("div", { className: "flex items-baseline", style: { gap: 6, marginTop: 3 } },
                           h("span", { "data-wk": "uscount", style: { fontFamily: F_DISPLAY, fontSize: "calc(26px * var(--app-fs, 1))", lineHeight: 1, color: window.spaceRelKey && window.spaceRelKey(e.st) !== "lover" ? window.spaceRel(e.st).tone : "#d16a86" } }, String(n)),
-                          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "天 · 从 " + dayFmt(e.st.since) + " 起")),
+                          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "天 · 从 " + dayFmt(coupleStart(e.st, e.char.id)) + " 起")),
                         trail(n))
                     : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } }, "邀请还没有回应")),
                 tog && onUnlink ? h("button", { onClick: ev => { ev.stopPropagation(); setUnlinkChar(e.char); },
@@ -19142,8 +19142,9 @@ function SpaceBook({ partner, book, entries, busy, onAdd, onReply, onRemove, onT
 function CoupleFirstsBook({ partner, items, onSetAt, onBack }) {
   const t = useTheme();
   const rows = items || [];
+  const dayZh = v => new Date(v).toLocaleDateString("zh-CN", { year: "numeric", month: "numeric", day: "numeric" });
   const days = ts => {
-    const s = rows[0] && rows[0].key === "since" ? rows[0].ts : 0;
+    const s = (rows.find(r => r.key === "since") || {}).ts || 0;   // 递进来的日子都已经换到 TA 那只钟上了
     return s && ts > s ? "第 " + (Math.floor((ts - s) / 86400000) + 1) + " 天" : "";
   };
   return h("div", { "data-wk": "uspage", "data-part": "couplefirstsbook", className: "h-full flex flex-col", style: cpSkin(t, "page") },
@@ -19158,7 +19159,7 @@ function CoupleFirstsBook({ partner, items, onSetAt, onBack }) {
           h("span", { style: { position: "absolute", left: -21, top: 5, width: 9, height: 9, borderRadius: 999, background: /^day/.test(x.key) ? "#c9a227" : t.ink } }),
           h(DateTap, { ts: x.ts, onPick: onSetAt && !/^day/.test(x.key) ? ts => onSetAt(x.key, ts) : null, wk: "firstdate",
               style: { fontFamily: "'Archivo',sans-serif", fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".1em", color: t.fog } },
-            vDate(x.ts, partner.id).toLocaleDateString("zh-CN", { year: "numeric", month: "numeric", day: "numeric" })
+            dayZh(x.ts)
             + (days(x.ts) ? " · " + days(x.ts) : "") + (onSetAt && !/^day/.test(x.key) ? " ✎" : "")),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", color: t.ink, marginTop: 2 } }, x.zh),
           x.note ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.65, color: t.sub, marginTop: 3 } }, "「", (typeof transShow === "function" ? transShow(x.note) : x.note), "」") : null))) : null));
