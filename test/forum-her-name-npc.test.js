@@ -3,8 +3,12 @@ const test = require("node:test"), assert = require("node:assert/strict");
 const app = require("fs").readFileSync(require("path").join(__dirname, "../js/app.js"), "utf8");
 test("署名是她的路人楼、楼中楼、回她的那几条都丢掉；路人帖撞名换个路人名", () => {
   const a = app.indexOf("  const forumHerNames = post =>"), b = app.indexOf("  // 模型写的 to（回的是这层楼里哪个人）", a);
-  const fn = new Function("forumMe", "profile", "masks", "myAltName", app.slice(a, b) + "return forumHerSpeaks;")(
-    { handle: "小熊软糖", altName: "一只鱼" }, { name: "Lisa" }, [{ name: "月栖" }], () => "一只鱼");
+  // forumAltsOf 照 engine.js 里那份（小号好几个时，每个小号的名字都算她的）
+  const eng = require("fs").readFileSync(require("path").join(__dirname, "../js/engine.js"), "utf8");
+  const forumAltsOf = new Function(eng.slice(eng.indexOf("function forumAltsOf("), eng.indexOf("function forumAltCur(")) + "return forumAltsOf;")();
+  const fn = new Function("forumMe", "profile", "masks", "myAltName", "forumAltsOf", app.slice(a, b) + "return forumHerSpeaks;")(
+    { handle: "小熊软糖", altName: "一只鱼", alts: [{ id: "a0", name: "一只鱼" }, { id: "a1", name: "第二条鱼" }] }, { name: "Lisa" }, [{ name: "月栖" }], () => "一只鱼", forumAltsOf);
+  assert.equal(fn({ char: "第二条鱼" }, null), true, "另一个小号的名字也是她");
   assert.equal(fn({ char: "小熊软糖", content: "我也觉得" }, null), true);
   assert.equal(fn({ authorName: "月栖" }, null), true);
   assert.equal(fn({ char: "一只鱼" }, null), true);

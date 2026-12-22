@@ -2969,7 +2969,7 @@ function Forum({
   const [albumTab, setAlbumTab] = useState("");
   const isAlt = a => !!(a && a.authorType === "character_alt" && !a.anon);
   const altFollowKey = a => "alt:" + String(a && a.authorId || "");
-  const avatarFor = (a, size, anon) => anon ? h(NpcAvatar, { seed: a.authorName, size: size }) : ((isAlt(a) || (a && a.authorType === "me" && a.alt)) ? h(AltAvatar, { seed: a.authorHandle || a.authorName, size: size, src: a && a.authorType === "me" && a.alt && forumMe ? forumMe.altAvatar : "" }) : (a.authorType === "character" ? h(Avatar, { character: charOf(a.authorId) || { name: a.authorName, color: "#8a8a8a" }, size: size, radius: size / 2 }) : (a.authorType === "me" ? h(Avatar, { character: meChar, size: size, radius: size / 2 }) : h(NpcAvatar, { seed: a.authorHandle || a.authorName, size: size }))));
+  const avatarFor = (a, size, anon) => anon ? h(NpcAvatar, { seed: a.authorName, size: size }) : ((isAlt(a) || (a && a.authorType === "me" && a.alt)) ? h(AltAvatar, { seed: a.authorHandle || a.authorName, size: size, src: a && a.authorType === "me" && a.alt && forumMe ? ((forumAltsOf(forumMe).find(x => x.id === forumAltKey(a)) || {}).avatar || "") : "" }) : (a.authorType === "character" ? h(Avatar, { character: charOf(a.authorId) || { name: a.authorName, color: "#8a8a8a" }, size: size, radius: size / 2 }) : (a.authorType === "me" ? h(Avatar, { character: meChar, size: size, radius: size / 2 }) : h(NpcAvatar, { seed: a.authorHandle || a.authorName, size: size }))));
   const nameOf = a => a.anon ? a.authorName : (a.authorType === "character" && charOf(a.authorId) ? charOf(a.authorId).name : (a.authorType === "me" ? (a.alt ? a.authorName : meChar.name) : a.authorName));
   // 从一条帖里点进谁的主页，退出来要回到【那条帖】，不是回贴吧主页
   // （她 2026-10-01：「从帖子点进主页再退出来直接回到贴吧主页而不是在看的那条帖」）。
@@ -3319,7 +3319,7 @@ function Forum({
     // 我发过的评论（群友 2026-10-28 许愿，像小红书那样）：楼和楼中楼都算，新的在上；点一条打开那篇
     //   跟着号走：大号、小号、每张面具各看各的，判据跟上面「我的笔记」同一条（小号看小号；大号/面具里匿名发的也算）
     const onAltNow = !!(forumMe && forumMe.using === "alt");
-    const mineAs = x => !!x.alt === onAltNow && (onAltNow || !!x.anon || String(x.mask || "") === String(forumMaskNow || ""));
+    const mineAs = x => !!x.alt === onAltNow && (onAltNow ? forumAltKey(x) === forumAltCur(forumMe) : (!!x.anon || String(x.mask || "") === String(forumMaskNow || "")));
     const myCmts = tab !== "cmts" ? [] : (posts || []).filter(p => forumVisible(p) && p.fmt === "xhs").reduce((acc, p) => {
       (cmts[p.id] || []).forEach((f, fi) => {
         if (!f) return;
@@ -3463,7 +3463,7 @@ function Forum({
     const av = onAlt ? h(AltAvatar, { seed: altNm, size: 62, src: forumMe && forumMe.altAvatar }) : h(Avatar, { character: isMe ? meChar : c, size: 62, radius: 31 });
     // 她自己的主页连匿名发的也列出来（她 2026-10-01：「我匿名的帖子能不能放进我的主页」）——
     //   这一页只有她自己看得到（还有她递手机时的那个人）；别人的主页照旧不露匿名帖
-    const mine = (posts || []).filter(p => forumVisible(p) && (isMe ? (p.authorType === "me" && !!p.alt === !!onAlt && (onAlt || p.anon || p.board === "匿名吧" || String(p.mask || "") === String(forumMaskNow || ""))) : (p.authorId === profileId && p.authorType === "character" && !p.anon))).sort((a, b) => b.ts - a.ts);
+    const mine = (posts || []).filter(p => forumVisible(p) && (isMe ? (p.authorType === "me" && !!p.alt === !!onAlt && (onAlt ? forumAltKey(p) === forumAltCur(forumMe) : p.anon || p.board === "匿名吧" || String(p.mask || "") === String(forumMaskNow || ""))) : (p.authorId === profileId && p.authorType === "character" && !p.anon))).sort((a, b) => b.ts - a.ts);
     return h("div", { className: "flex-1 overflow-y-auto" },
       h("div", { className: "px-4 pt-5 pb-4", style: { borderBottom: `1px solid ${t.line}` } },
         h("div", { className: "flex items-start gap-3" },
@@ -3481,7 +3481,14 @@ function Forum({
                 return h("button", { key: m.id || "main", "data-wk": "forummask", "data-on": on ? "1" : "0", onClick: () => { onEditMe({ maskUse: m.id }); toast && toast("现在用「" + m.name + "」发帖、回楼；只有跟这张面具聊的角色认得出是你"); },
                   className: "active:opacity-70", style: { minHeight: 28, padding: "0 10px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } },
                   m.name + (m.label ? "（" + m.label + "）" : "")); })) : null,
-            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, "@" + meta.handle)),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, "@" + meta.handle),
+            // 小号可以开好几个（群友 2026-12-22）：挂着小号时，这一排换成哪一个、或者新开一个
+            isMe && onAlt ? h("div", { "data-wk": "foaltrow", className: "flex flex-wrap items-center", style: { gap: 6, marginTop: 8 } },
+              forumAltsOf(forumMe).map(a => { const on = a.id === forumAltCur(forumMe), nm = String(a.name || "").trim() || "一只不说话的鱼";
+                return h("button", { key: a.id, "data-wk": "foalt", "data-on": on ? "1" : "0", onClick: () => { if (on) return; onEditMe({ altOp: { use: a.id } }); toast && toast("换成小号「" + nm + "」了，发帖、回楼、私信都用它"); },
+                  className: "active:opacity-70", style: { minHeight: 28, padding: "0 10px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, nm); }),
+              h("button", { "data-wk": "foaltadd", onClick: () => requestAppPrompt("新开一个小号", "起个网名（最多 20 个字）。开好就挂上它，头像、简介、粉丝数在「编辑资料」里改。", "", v => { const nm = String(v || "").trim().slice(0, 20); if (!nm) return; onEditMe({ altOp: { add: nm } }); toast && toast("开好了，现在挂着小号「" + nm + "」"); }, "开"),
+                className: "active:opacity-70", style: { minHeight: 28, padding: "0 10px", borderRadius: 999, border: "1px dashed " + t.line, background: "transparent", color: t.sub, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, "＋新开一个")) : null),
           isMe
             ? h("button", { onClick: () => { setEmHandle(meta.handle); setEmBio(meta.bio); setEmAltFans(String((forumMe && forumMe.altFollowers) || "")); setEmAltAv((forumMe && forumMe.altAvatar) || ""); setEmAlt((forumMe && forumMe.altName) || ""); setEmFans(String((forumMe && forumMe.followers) || 0)); setEditMe(true); }, className: "shrink-0 px-3.5 py-1.5 active:opacity-70", style: { borderRadius: 999, border: `1px solid ${t.line}`, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "编辑资料")
             : h("div", { className: "shrink-0 flex flex-col items-end gap-1.5" },
@@ -3929,7 +3936,7 @@ function Forum({
         nx[0] === "pm" && unreadPM > 0 && h("span", { style: { position: "absolute", top: 2, right: "50%", marginRight: -22, minWidth: 14, height: 14, padding: "0 3px", borderRadius: 999, background: t.accent, color: "#fff", fontSize: "calc(8.5px * var(--app-fs, 1))", fontFamily: F_BODY, display: "flex", alignItems: "center", justifyContent: "center" } }, unreadPM),
         nx[0] === "notice" && unreadNoticeCount > 0 && h("span", { style: { position: "absolute", top: 2, right: "50%", marginRight: -23, minWidth: 14, height: 14, padding: "0 3px", borderRadius: 999, background: t.accent, color: "#fff", fontSize: "calc(8.5px * var(--app-fs, 1))", fontFamily: F_BODY, display: "flex", alignItems: "center", justifyContent: "center" } }, unreadNoticeCount > 99 ? "99+" : unreadNoticeCount)); }),
       // 发帖那颗贴着底栏上沿放（群友 2026-12-07：字号调大、底栏变高时，原来写死离底 58px 的加号压住了「我」）
-      (!inSub && (nav === "home" || nav === "search")) && h("button", { onClick: () => { setCbAs(forumMe && forumMe.using === "alt" ? "alt" : "main"); setComposer(true); }, "aria-label": "发帖", "data-wk": "fofab", className: "active:opacity-80", style: { position: "absolute", right: 18, bottom: "calc(100% + 12px)", width: 50, height: 50, borderRadius: 17, background: FORUM_SKIN.accent, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 9px 22px rgba(58,76,51,.28)", zIndex: 30 } }, h(IPlus, { size: 23, color: "#fff" }))),
+      (!inSub && (nav === "home" || nav === "search")) && h("button", { onClick: () => { setCbAs(forumMe && forumMe.using === "alt" ? "alt:" + forumAltCur(forumMe) : "main"); setComposer(true); }, "aria-label": "发帖", "data-wk": "fofab", className: "active:opacity-80", style: { position: "absolute", right: 18, bottom: "calc(100% + 12px)", width: 50, height: 50, borderRadius: 17, background: FORUM_SKIN.accent, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 9px 22px rgba(58,76,51,.28)", zIndex: 30 } }, h(IPlus, { size: 23, color: "#fff" }))),
     refreshMenu && !inSub && nav === "home" && tab !== "收藏" && h(React.Fragment, null,
       h("div", { onClick: () => setRefreshMenu(false), style: { position: "absolute", inset: 0, zIndex: 40 } }),
       h("div", { "data-wk": "block", style: { position: "absolute", top: safeTop(46), right: 12, zIndex: 41, minWidth: 168, padding: 5, borderRadius: 10, background: FORUM_SKIN.paper, border: "1px solid " + FORUM_SKIN.line, boxShadow: "0 12px 28px rgba(39,49,38,.18)", animation: "qqIn .16s ease both" } },
@@ -4000,7 +4007,8 @@ function Forum({
       cbBoard !== "匿名吧" ? h("div", { className: "flex items-center gap-1.5 mb-3 flex-wrap" },
         h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginRight: 4 } }, "用哪个号"),
         chip("大号 · " + ((forumMe && forumMe.handle) || meChar.name), cbAs === "main", () => setCbAs("main")),
-        chip("小号 · " + (((forumMe && forumMe.altName) || "").trim() || "一只不说话的鱼"), cbAs === "alt", () => setCbAs("alt"))) : null,
+        // 小号有几个就列几个（群友 2026-12-22）；用哪个发，之后回楼也照它
+        ...forumAltsOf(forumMe).map(a => chip("小号 · " + (String(a.name || "").trim() || "一只不说话的鱼"), cbAs === "alt:" + a.id || (cbAs === "alt" && a.id === forumAltCur(forumMe)), () => setCbAs("alt:" + a.id)))) : null,
       h("input", { "data-wk": "input", value: cbTitle, onChange: e => setCbTitle(e.target.value), placeholder: cardLayout ? "填写标题会有更多赞哦" : "标题", className: "w-full outline-none px-3.5 py-2.5 rounded-lg mb-2", style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", background: t.bg2, color: t.ink, border: `1px solid ${t.line}` } }),
       h("textarea", { ref: cbBodyRef, "data-wk": "textarea", value: cbBody, onChange: e => setCbBody(e.target.value), placeholder: cardLayout ? "添加正文" : "正文…", className: "w-full outline-none px-3.5 py-2.5 rounded-lg", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", minHeight: 120, background: t.bg2, color: t.ink, border: `1px solid ${t.line}`, resize: "none" } }),
       cbAtPicker,
@@ -4090,7 +4098,7 @@ function Forum({
       h("input", { "data-wk": "input", value: emHandle, onChange: e => setEmHandle(e.target.value), placeholder: "你的网名", className: "w-full outline-none px-3.5 py-2.5 rounded-lg mb-3", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", background: t.bg2, color: t.ink, border: `1px solid ${t.line}` } }),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginBottom: 4 } }, "签名"),
       h("textarea", { "data-wk": "textarea", value: emBio, onChange: e => setEmBio(e.target.value), placeholder: "一句话签名…", className: "w-full outline-none px-3.5 py-2.5 rounded-lg", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", minHeight: 80, background: t.bg2, color: t.ink, border: `1px solid ${t.line}`, resize: "none" } }),
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "12px 0 4px" } }, "小号叫什么"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "12px 0 4px" } }, forumAltsOf(forumMe).length > 1 ? "现在挂着的这个小号叫什么" : "小号叫什么"),
       h("input", { "data-wk": "input", value: emAlt, onChange: e => setEmAlt(e.target.value.slice(0, 20)), placeholder: "另一个网名，发帖时可以选用它", className: "w-full outline-none px-3.5 py-2.5 rounded-lg", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", background: t.bg2, color: t.ink, border: "1px solid " + t.line } }),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 4, lineHeight: 1.5 } }, "用小号发的帖，楼里谁都认不出是你，认识你的角色也不知道；只有他翻你手机的时候才可能发现。"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "12px 0 4px" } }, "小号头像"),
@@ -4105,6 +4113,16 @@ function Forum({
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "12px 0 4px" } }, "小号粉丝数"),
       h("input", { "data-wk": "forumfans", value: emAltFans, onChange: e => setEmAltFans(e.target.value.replace(/[^\d]/g, "").slice(0, 10)), inputMode: "numeric", placeholder: "比如 36",
         className: "w-full outline-none px-3.5 py-2.5 rounded-lg", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", background: t.bg2, color: t.ink, border: "1px solid " + t.line } }),
+      // 这个小号：戴哪张面具时默认用它、删掉它（群友 2026-12-22 多小号）。点了当场生效，不等下面「保存」
+      (forumMasks || []).length > 1 ? h("div", { "data-wk": "foaltmask" },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "12px 0 4px" } }, "戴哪张面具时默认用这个小号"),
+        h("div", { className: "flex flex-wrap", style: { gap: 6 } },
+          [{ id: null, name: "不绑" }].concat(forumMasks).map(m => { const curA = forumAltsOf(forumMe).find(a => a.id === forumAltCur(forumMe)) || {}; const on = m.id == null ? !curA.mask : curA.mask === (m.id || "__main");
+            return h("button", { key: String(m.id), "data-wk": "foaltmaskbtn", "data-on": on ? "1" : "0", onClick: () => onEditMe({ altOp: { mask: [forumAltCur(forumMe), m.id == null ? "" : (m.id || "__main")] } }),
+              className: "active:opacity-70", style: { minHeight: 30, padding: "0 10px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, m.name); })),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 4, lineHeight: 1.5 } }, "在主页换到那张面具时，自动挂上这个小号；随时还能手动换。")) : null,
+      forumAltsOf(forumMe).length > 1 ? h("button", { "data-wk": "foaltdel", onClick: () => requestAppConfirm("删掉小号「" + ((forumMe && forumMe.altName) || "一只不说话的鱼") + "」？", "它发过的帖和回复还留在论坛上，只是以后不能再用这个号了。", () => { onEditMe({ altOp: { del: forumAltCur(forumMe) } }); setEditMe(false); }, "删掉"),
+        className: "active:opacity-70", style: { marginTop: 10, minHeight: 34, padding: "0 12px", borderRadius: 8, border: "1px solid " + t.line, background: "transparent", color: t.sub, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "删掉这个小号") : null,
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "12px 0 4px" } }, "大号粉丝数"),
       h("input", { "data-wk": "forumfans", value: emFans, onChange: e => setEmFans(e.target.value.replace(/[^\d]/g, "").slice(0, 10)), inputMode: "numeric", placeholder: "比如 120000",
         className: "w-full outline-none px-3.5 py-2.5 rounded-lg", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", background: t.bg2, color: t.ink, border: "1px solid " + t.line } }),

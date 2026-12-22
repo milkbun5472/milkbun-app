@@ -5,7 +5,7 @@ const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
 const scr = (fs.readFileSync(__dirname + "/../js/screens.js", "utf8") + "\n" + fs.readFileSync(__dirname + "/../js/screens-ui.js", "utf8"));
 test("她能用小号发帖：角色认不出、她自己帖子里回楼也是小号", () => {
   assert.ok(/const postMyForum = \(board, title, body, photo, as, more(, mentions)?(, poll)?\) =>/.test(app));
-  assert.ok(/\.\.\.\(altB \? \{ alt: true \} : \{\}\)/.test(app));
+  assert.ok(/\.\.\.\(altB \? \{ alt: true, altId: altPick\.id \} : \{\}\)/.test(app));
   assert.ok(/const meOwn = post\.authorType === "me" && !post\.anon && !post\.alt/.test(app), "楼里的角色不把小号当成她");
   assert.ok(/const myPub = p => p\.authorType === "me" && !p\.anon && !p\.alt/.test(app), "小号帖不进角色知道的那份");
   assert.ok(/post\.alt && post\.authorType === "me"\) \? post\.authorName/.test(app), "她在小号帖里回楼还是小号");

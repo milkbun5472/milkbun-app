@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.604";
+const APP_VERSION = "v91.605";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -30444,7 +30444,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const hd = String(handle == null ? oldH : handle).replace(/^@/, "").replace(/[^A-Za-z0-9_]/g, "").slice(0, 20) || oldH;
     if (nm === old && hd === oldH) return true;
     if ((characters || []).some(o => o.id !== charId && charForumMeta(o).altHandle === hd)) { toast("@" + hd + " 已经有人在用了，换一个"); return false; }
-    if ((characters || []).some(o => o.id !== charId && charForumMeta(o).altName === nm) || nm === String(forumMe.altName || "").trim()) { toast("「" + nm + "」已经有人在用了，换一个"); return false; }
+    if ((characters || []).some(o => o.id !== charId && charForumMeta(o).altName === nm) || forumAltsOf(forumMe).some(a => String(a.name || "").trim() === nm)) { toast("「" + nm + "」已经有人在用了，换一个"); return false; }
     setForumCharMeta(prev => { const n = { ...prev, [charId]: { ...(prev[charId] || {}), altName: nm, altHandle: hd } }; saveJSON("x_forumCharMeta", n); forumCharMetaRef.current = n; return n; });
     const mine = x => x && x.authorId === charId && x.authorType === "character_alt";
     const posts = (forumPostsRef.current || []).map(x => mine(x) ? { ...x, authorName: nm, authorHandle: hd } : x);
@@ -30698,7 +30698,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   回她那一条另有 forumPmKnow 按名字点得更准；这里给的是最近私信过的那几位，号对得上才算（匿名吧不认人）。
     const pmKnown = board === "匿名吧" ? "" : (() => {
       const alt = forumMe.using === "alt";
-      const names = (forumPMsRef.current || []).filter(t => t && !t.charId && pmAcctOf(t) === (alt ? "alt" : forumMaskNow()) && (t.messages || []).length)
+      const names = (forumPMsRef.current || []).filter(t => t && !t.charId && pmAcctOf(t) === (alt ? "alt:" + forumAltCur(forumMe) : forumMaskNow()) && (t.messages || []).length)
         .sort((a, b) => Number(b.updatedTs || 0) - Number(a.updatedTs || 0)).slice(0, 3).map(t => t.npcName);
       return names.length ? forumPmKnow({ board }, names) : "";
     })();
@@ -31125,7 +31125,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   原来的闸只认「楼主」「层主」和帖主标记，名字就是她网名的那条当成路人放过去了。
   //   她在论坛里叫过的名字都算：大号、小号、每张面具的名字、她本名；匿名吧人人叫「匿名者」，不算
   const forumHerNames = post => new Set([forumMe.handle, profile && profile.name, typeof myAltName === "function" ? myAltName() : forumMe.altName,
-    ...((masks || []).map(m => m && m.name)), post && post.authorType === "me" ? post.authorName : ""]
+    ...((masks || []).map(m => m && m.name)), ...forumAltsOf(forumMe).map(a => a && a.name), post && post.authorType === "me" ? post.authorName : ""]
     .map(x => String(x || "").trim()).filter(x => x && x !== "匿名者" && x !== "我"));
   const forumHerSpeaks = (x, post) => { if (!x) return false; const names = forumHerNames(post);
     return [x.char, x.authorName, x.name, x.guestName].some(n => n && names.has(String(n).trim())); };
@@ -32351,7 +32351,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const meName = forumMe.using === "alt" || forumMaskNow() ? pmMeName(pmAcctTag()) : (profile.name || "对方");
       const meDesc = (profile.persona || profile.tagline || "").trim();
       // 收集用户在贴吧的真实动态：自己发的（非匿名）帖 + 自己写的评论/回复
-      const acctMine = x => (forumMe.using === "alt" ? !!x.alt : !x.alt && String(x.mask || "") === forumMaskNow());
+      const acctMine = x => (forumMe.using === "alt" ? forumAltKey(x) === forumAltCur(forumMe) : !x.alt && String(x.mask || "") === forumMaskNow());
       const myPosts = (forumPosts || []).filter(p => p.authorId === "me" && !p.anon && acctMine(p)).slice(0, 6);
       const myComments = [];
       Object.values(forumComments || {}).forEach(floors => (floors || []).forEach(f => {
@@ -32445,9 +32445,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 返回那条会话的 id，由论坛那边负责跳过去（pmId 是 Forum 组件自己的状态，app 够不着）
   // 私信也跟着号走（她 2026-10-30：「私信能不能也分面具 看的是我现在用哪个号刷」）：
   //   一条私信是哪个号开的——小号 "alt"、副面具那张的 id、大号（主面具）""。列表只给现在这个号的那几条。
-  const pmAcctOf = t => t && t.alt ? "alt" : String((t && t.mask) || "");
-  const pmAcctNow = () => forumMe.using === "alt" ? "alt" : forumMaskNow();
-  const pmAcctTag = () => forumMe.using === "alt" ? { alt: true, altName: myAltName() } : forumMaskNow() ? { mask: forumMaskNow() } : {};
+  const pmAcctOf = t => t && t.alt ? "alt:" + forumAltKey(t) : String((t && t.mask) || "");
+  const pmAcctNow = () => forumMe.using === "alt" ? "alt:" + forumAltCur(forumMe) : forumMaskNow();
+  const pmAcctTag = () => forumMe.using === "alt" ? { alt: true, altName: myAltName(), altId: forumAltCur(forumMe) } : forumMaskNow() ? { mask: forumMaskNow() } : {};
   const pmMeName = t => t && t.alt ? (t.altName || myAltName()) : t && t.mask && (masks || []).some(m => m && m.id === t.mask) ? forumMaskName(t.mask) : (forumMe.handle || profile.name || "我");
   // 角色认不认得这条私信对面是她：跟TA聊天用的就是这张面具才认得；小号谁都不认得
   const pmCharKnows = (t, ch) => !!ch && !(t && t.alt) && String((t && t.mask) || "") === maskKeyOf(ch.id);
@@ -32809,7 +32809,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const base = Date.now();
     const fid = "fc_me_" + base;
     const floorNo = ((forumCommentsRef.current[post.id] || []).length) + 2;
-    const floor = { id: fid, authorId: "me", authorType: "me", ...(usingAlt(post) ? { alt: true } : {}), ...myMaskTag(post), authorName: myForumName(post), authorHandle: myForumName(post) === "匿名者" ? "匿名者" : (forumMe.handle || profile.name || "me"), ...(myForumName(post) === "匿名者" ? { anon: true } : {}), floor: floorNo, content: text, ...(Array.isArray(mentions) && mentions.length ? { mentions: mentions.slice(0, 12) } : {}), ...(forumPhotoOf({ photo }) ? { photo: forumPhotoOf({ photo }) } : {}), ts: base, likeCount: 0, replies: [] };
+    const floor = { id: fid, authorId: "me", authorType: "me", ...(usingAlt(post) ? { alt: true, altId: forumAltCur(forumMe) } : {}), ...myMaskTag(post), authorName: myForumName(post), authorHandle: myForumName(post) === "匿名者" ? "匿名者" : (forumMe.handle || profile.name || "me"), ...(myForumName(post) === "匿名者" ? { anon: true } : {}), floor: floorNo, content: text, ...(Array.isArray(mentions) && mentions.length ? { mentions: mentions.slice(0, 12) } : {}), ...(forumPhotoOf({ photo }) ? { photo: forumPhotoOf({ photo }) } : {}), ts: base, likeCount: 0, replies: [] };
     setForumComments(prev => { const n = { ...prev, [post.id]: forumFloorOrder([...(prev[post.id] || []), floor]) }; saveForumComments(n); return n; });
     if (post.authorType === "npc" && !usingAlt(post)) touchForumPublicTie(post.authorId, "mine", "", tieNote(post, "她回了他的帖", text));   // 她去接他的话
     bumpReplyBy(post.id, 1);
@@ -32827,7 +32827,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (targetFloor && targetFloor.authorType === "npc" && !usingAlt(post)) touchForumPublicTie(targetFloor.authorId, "mine", "", tieNote(post, "她回了他", text));
     const to = String(toName || "").trim();
     setForumComments(prev => {
-      const list = (prev[post.id] || []).map(f => f.id === floorId ? { ...f, replies: [...(f.replies || []), { ...(usingAlt(post) ? { alt: true } : {}), ...myMaskTag(post), ...(Array.isArray(mentions) && mentions.length ? { mentions: mentions.slice(0, 12) } : {}), authorName: myForumName(post), authorHandle: myForumName(post) === "匿名者" ? "匿名者" : (forumMe.handle || profile.name || "me"), ...(myForumName(post) === "匿名者" ? { anon: true } : {}), authorType: "me", authorId: "me", content: text, toName: to, ts: Date.now() }] } : f);
+      const list = (prev[post.id] || []).map(f => f.id === floorId ? { ...f, replies: [...(f.replies || []), { ...(usingAlt(post) ? { alt: true, altId: forumAltCur(forumMe) } : {}), ...myMaskTag(post), ...(Array.isArray(mentions) && mentions.length ? { mentions: mentions.slice(0, 12) } : {}), authorName: myForumName(post), authorHandle: myForumName(post) === "匿名者" ? "匿名者" : (forumMe.handle || profile.name || "me"), ...(myForumName(post) === "匿名者" ? { anon: true } : {}), authorType: "me", authorId: "me", content: text, toName: to, ts: Date.now() }] } : f);
       const n = { ...prev, [post.id]: list }; saveForumComments(n); return n;
     });
     bumpReplyBy(post.id, 1);
@@ -32844,7 +32844,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const forumPmKnow = (post, names) => {
     if (!post || post.board === "匿名吧" || post.anon) return "";
     const alt = !!usingAlt(post), me = myForumName(post), want = new Set((names || []).filter(Boolean).map(String));
-    const ths = (forumPMsRef.current || []).filter(t => t && !t.charId && pmAcctOf(t) === (alt ? "alt" : String(myMaskTag(post).mask || "")) && want.has(String(t.npcName)) && (t.messages || []).length).slice(0, 3);
+    const ths = (forumPMsRef.current || []).filter(t => t && !t.charId && pmAcctOf(t) === (alt ? "alt:" + forumAltCur(forumMe) : String(myMaskTag(post).mask || "")) && want.has(String(t.npcName)) && (t.messages || []).length).slice(0, 3);
     if (!ths.length) return "";
     return "【这几位跟「" + me + "」私信里聊过——在这儿碰到她认得她，就是私信里那个人】\n"
       + ths.map(t => "· 「" + t.npcName + "」：" + t.messages.slice(-6).map(m => (m.from === "me" ? me : t.npcName) + "：" + String(m.text || "").slice(0, 60)).join(" / ")).join("\n")
@@ -32989,11 +32989,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const postMyForum = (board, title, body, photo, as, more, mentions, poll) => {
     const pollOpts = (Array.isArray(poll) ? poll : []).map(x => String(x || "").trim().slice(0, 30)).filter(Boolean).slice(0, 6);
     const anonB = board === "匿名吧";
-    const altB = !anonB && (as ? as === "alt" : forumMe.using === "alt");
-    const altName = String(forumMe.altName || "").trim() || "一只不说话的鱼";
+    // as：main／alt（现在挂着的小号）／alt:某个小号的 id（发帖时在那一排里点的）；用哪个小号发，之后回楼也照它，所以顺手切过去
+    const altB = !anonB && (as ? String(as).indexOf("alt") === 0 : forumMe.using === "alt");
+    const altPick = altB ? (forumAltsOf(forumMe).find(a => "alt:" + a.id === as) || forumAltsOf(forumMe).find(a => a.id === forumAltCur(forumMe)) || forumAltsOf(forumMe)[0]) : null;
+    if (altPick && (altPick.id !== forumAltCur(forumMe) || forumMe.using !== "alt")) editForumMe({ altOp: { use: altPick.id } });
+    const altName = String((altPick && altPick.name) || forumMe.altName || "").trim() || "一只不说话的鱼";
     const base = Date.now();
     const maskB = !anonB && !altB ? forumMaskNow() : "";
-    const rec = { id: "fp_me_" + base, authorId: "me", authorType: "me", ...(altB ? { alt: true } : {}), ...(maskB ? { mask: maskB } : {}), authorName: anonB ? "匿名者" : altB ? altName : maskB ? forumMaskName(maskB) : (forumMe.handle || profile.name || "我"), authorHandle: anonB ? "匿名者" : altB ? altName : maskB ? forumMaskName(maskB) : (forumMe.handle || profile.name || "me"), board, title, body: body || "", ...(pollOpts.length >= 2 ? { poll: { options: pollOpts, mine: null } } : {}), ...(Array.isArray(mentions) && mentions.length ? { mentions: mentions.slice(0, 12) } : {}), ...(forumPhotoOf({ photo }) ? { photo: forumPhotoOf({ photo }) } : {}), ...(forumPhotoOf({ photo }) && forumMorePhotos({ morePhotos: more }).length ? { morePhotos: forumMorePhotos({ morePhotos: more }) } : {}), anon: anonB, triggerSource: "我发帖", ts: base, replyCount: 0, likeCount: 0, viewCount: 0, rtCount: 0 , world: forumCurWorld(), ...forumFmtTag() };
+    const rec = { id: "fp_me_" + base, authorId: "me", authorType: "me", ...(altB ? { alt: true, altId: altPick.id } : {}), ...(maskB ? { mask: maskB } : {}), authorName: anonB ? "匿名者" : altB ? altName : maskB ? forumMaskName(maskB) : (forumMe.handle || profile.name || "我"), authorHandle: anonB ? "匿名者" : altB ? altName : maskB ? forumMaskName(maskB) : (forumMe.handle || profile.name || "me"), board, title, body: body || "", ...(pollOpts.length >= 2 ? { poll: { options: pollOpts, mine: null } } : {}), ...(Array.isArray(mentions) && mentions.length ? { mentions: mentions.slice(0, 12) } : {}), ...(forumPhotoOf({ photo }) ? { photo: forumPhotoOf({ photo }) } : {}), ...(forumPhotoOf({ photo }) && forumMorePhotos({ morePhotos: more }).length ? { morePhotos: forumMorePhotos({ morePhotos: more }) } : {}), anon: anonB, triggerSource: "我发帖", ts: base, replyCount: 0, likeCount: 0, viewCount: 0, rtCount: 0 , world: forumCurWorld(), ...forumFmtTag() };
     setForumPosts(prev => { const n = [rec, ...prev]; saveJSON("x_forumPosts", n); return n; });
     // 小号发的帖安安静静放着：不排队叫人来回，打开也不现编一楼（她 2026-10-06：两个都要）
     if (altB) { setForumComments(prev => { const n = { ...prev, [rec.id]: [] }; saveForumComments(n); return n; }); toast("已用小号发到「" + board + "」"); return; }
@@ -33044,7 +33047,26 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       setForumCharMeta(prev => { const n = { ...prev, [c.id]: meta }; saveJSON("x_forumCharMeta", n); return n; });
     } catch (e) {/* silent, 用兜底 */ }
   };
-  const editForumMe = patch => setForumMe(prev => { const n = { ...prev, joinTs: prev.joinTs || (Date.now() - 90 * 86400000), ...patch }; saveJSON("x_forumMe", n); return n; });
+  // 小号那几格（altName 等）是【现在这个小号】的镜像：改了镜像就同步回列表里那一个；
+  //   patch.altOp 是小号的增删换：{use:id} 切过去／{add:"网名"} 新开一个并切过去／{del:id} 删掉／{mask:[id, 面具id]} 戴这张面具时默认用它
+  //   换面具（maskUse）时，要是有小号认了这张面具，就切到那个小号
+  const ALT_MIRROR = { altName: "name", altBio: "bio", altAvatar: "avatar", altFollowers: "followers" };
+  const altMirrorOf = a => ({ altId: a.id, altName: a.name || "", altBio: a.bio || "", altAvatar: a.avatar || "", altFollowers: Number(a.followers) || 0 });
+  const editForumMe = patch => setForumMe(prev => {
+    const op = patch && patch.altOp; const rest = { ...(patch || {}) }; delete rest.altOp;
+    let n = { ...prev, joinTs: prev.joinTs || (Date.now() - 90 * 86400000), ...rest };
+    let alts = forumAltsOf(prev).map(a => ({ ...a }));
+    const cur = forumAltCur(prev);
+    Object.keys(ALT_MIRROR).forEach(k => { if (k in rest) alts = alts.map(a => a.id === cur ? { ...a, [ALT_MIRROR[k]]: rest[k] } : a); });
+    const useAlt = a => { n = { ...n, using: "alt", ...altMirrorOf(a) }; };
+    if (op && op.use) { const a = alts.find(x => x.id === op.use); if (a) useAlt(a); }
+    if (op && op.add != null) { const a = { id: "a" + Date.now().toString(36), name: String(op.add || "").trim(), bio: "", avatar: "", followers: 0, mask: "" }; alts.push(a); useAlt(a); }
+    if (op && op.del && alts.length > 1) { alts = alts.filter(x => x.id !== op.del); if (forumAltCur(n) === op.del) { useAlt(alts[0]); n.using = prev.using; } }
+    if (op && op.mask) { const [id, mk] = op.mask; alts = alts.map(a => a.id === id ? { ...a, mask: mk || "" } : (mk && a.mask === mk ? { ...a, mask: "" } : a)); }
+    if ("maskUse" in rest) { const mk = String(rest.maskUse || "") || "__main"; const a = alts.find(x => x.mask && x.mask === mk); if (a) useAlt(a); }
+    n.alts = alts; if (!n.altId) n.altId = alts[0].id;
+    saveJSON("x_forumMe", n); return n;
+  });
 
   // ---- couple（多角色；邀请走聊天卡片，角色自行回应接受/婉拒）----
   const setCoupleFor = (charId, val) => setCouples(p => {
