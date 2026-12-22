@@ -42,6 +42,7 @@ test("钟停着就停着；她自己改过的那天按钟上的算，换了钟�
 test("全 app 数在一起第几天只问这一份", () => {
   ["app.js", "screens-ui.js", "components.js", "stamps.js"].forEach(f =>
     assert.doesNotMatch(R(f), /Math\.max\(1, Math\.floor\(\(Date\.now\(\) - (cp\.)?since\) \/ 86400000\) \+ 1\)/, f + " 又自己数了一遍"));
+  assert.match(R("app.js"), /tg: cp && cp\.status === "together" && cp\.since \? coupleDays\(cp, c\.id\) - 1 : -1/, "满多少天寄的信也照钟");
   assert.match(R("app.js"), /vsince: Math\.min\(ts, vn\), vsinceK: vtsKeyOf\(charId, now\)/);
 });
 test("时刻：认识的整百天卡挂在钟走到那天的现实日子上，倒计时也照钟", () => {

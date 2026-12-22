@@ -24916,7 +24916,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!st.gifted) return;   // 没打开过邮票册的人不寄
     liveChars.forEach(c => { if (c.npc) return;
       const cp = (couplesRef.current || {})[c.id];
-      const vals = { tg: cp && cp.status === "together" && cp.since ? Math.floor((Date.now() - new Date(cp.since).getTime()) / 86400000) : -1, sw: Number((sweet[c.id] || {}).value) || 0 };
+      const vals = { tg: cp && cp.status === "together" && cp.since ? coupleDays(cp, c.id) - 1 : -1,   // 照 TA 那只钟满了多少天（她 2026-12-22：「在一起送的也跟虚拟吧」）
+        sw: Number((sweet[c.id] || {}).value) || 0 };
       Object.keys(STAMP_MILES).forEach(k => {
         const hit = STAMP_MILES[k].filter(m => vals[k] >= m[0] && !(k === "tg" && vals[k] < 0)), key = m => "mile_" + k + m[0] + "_" + c.id;   // 一个人一辈子一次：分手再在一起不重寄
         const fresh = hit.filter(m => !st.seenLimited[key(m)]); if (!fresh.length) return;
