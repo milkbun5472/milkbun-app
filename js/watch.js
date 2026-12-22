@@ -47,7 +47,7 @@
     // 截出来一片黑（群友 2026-11-04：mp4 能放，给 TA 截的全是黑屏）：手机硬解的片子（多半是 HEVC／HDR），
     //   画面在屏幕上，浏览器却读不出来。抽几十个点看，几乎全黑就当没截到，交给调用方再试一次或换路
     try { const d = g.getImageData(0, 0, w, hh).data, step = Math.max(4, Math.floor(d.length / 4 / 400) * 4); let lit = 0, n = 0;
-      for (let k = 0; k < d.length; k += step) { n++; if (d[k] + d[k + 1] + d[k + 2] > 36) lit++; }
+      for (let k = 0; k < d.length; k += step) { n++; if (d[k] + d[k + 1] + d[k + 2] > 72) lit++; }   // 视频里的「黑」常常是 (16,16,16)，不是 0（群友 2026-12-22：TA 说是黑的）
       if (n && lit / n < 0.02) return "black"; } catch (e) {}
     try { return c.toDataURL("image/jpeg", 0.8); } catch (e) { return ""; }
   }
@@ -101,6 +101,8 @@
       + (lines.length
         ? "【刚放过的台词（字幕，到此刻为止）】\n" + lines.join("\n") + "\n"
         : (cues && cues.length ? "【这一小段没有台词】\n" : "【这部片子没有字幕，你只知道她跟你说的、和她截给你看的画面】\n"))
+      // 没递画面的那几轮，TA 会自己编「屏幕是黑的」（群友 2026-12-22：「本地文件还是链接他都看不到，说是黑的」）
+      + (frameUrl ? "" : "【画面】片子在正常放，只是这一轮没有画面递给你。这不等于屏幕是黑的：别说画面黑、没放出来、你看不见；照台词和她说的接话，画面里有什么不确定就别编。\n")
       + (film.talkDigest ? "【你们前面看的时候聊过的（你自己记下的）】\n" + film.talkDigest + "\n" : "")
       + (talk ? "【你们看到现在说过的｜已经发生过的，不是这一轮要回的话】\n" + talk + "\n" : "")
       + "你只知道放到此刻为止的东西；后面会怎么演，就算你看过这部片子，也别替她剧透。\n"
