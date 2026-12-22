@@ -54,7 +54,7 @@
 
   // ---- 模型：TA坐在旁边一起看 ----
   // mode：reply＝她说了一句；auto＝片子放着，TA想说就说（可以不说）；frame＝她截了一帧给TA看
-  async function askPartner(p, char, film, cues, at, mode, text, frameUrl) {
+  async function askPartner(p, char, film, cues, at, mode, text, frameUrl, seen) {   // seen：开着「自动给画面」时顺手截的当前这一帧（不是她特意发的，不进记录）
     const uName = (p.profile && p.profile.name) || "对方";
     // 她刚说的这一句（或刚截的这一帧）已经先落进了记录，它是这一轮要回的话，不是「说过的」——从记录里摘掉，免得发两遍
     const past = (film.talk || []).slice();
@@ -102,7 +102,7 @@
         ? "【刚放过的台词（字幕，到此刻为止）】\n" + lines.join("\n") + "\n"
         : (cues && cues.length ? "【这一小段没有台词】\n" : "【这部片子没有字幕，你只知道她跟你说的、和她截给你看的画面】\n"))
       // 没递画面的那几轮，TA 会自己编「屏幕是黑的」（群友 2026-12-22：「本地文件还是链接他都看不到，说是黑的」）
-      + (frameUrl ? "" : "【画面】片子在正常放，只是这一轮没有画面递给你。这不等于屏幕是黑的：别说画面黑、没放出来、你看不见；照台词和她说的接话，画面里有什么不确定就别编。\n")
+      + (frameUrl ? "" : seen ? "【画面】随这一轮附的图就是此刻屏幕上放到的这一帧，你正看着它。这是你自己看见的，不是她发给你的图：别说「你发的图」，也别把画面从头描述一遍，看到什么有反应就照你的性子说。\n" : "【画面】片子在正常放，只是这一轮没有画面递给你。这不等于屏幕是黑的：别说画面黑、没放出来、你看不见；照台词和她说的接话，画面里有什么不确定就别编。\n")
       + (film.talkDigest ? "【你们前面看的时候聊过的（你自己记下的）】\n" + film.talkDigest + "\n" : "")
       + (talk ? "【你们看到现在说过的｜已经发生过的，不是这一轮要回的话】\n" + talk + "\n" : "")
       + "你只知道放到此刻为止的东西；后面会怎么演，就算你看过这部片子，也别替她剧透。\n"
@@ -114,7 +114,7 @@
       : mode === "auto-ask" ? "（她转过头来，想听你说两句看到这儿的想法）"
       : mode === "frame" ? ((text ? text + "\n" : "") + "（她把这一帧画面给你看）")
       : text;
-    const raw = await callAI(p.active, sys, [{ role: "user", content: msg, imageDataUrls: frameUrl ? [frameUrl] : undefined }], { biFor: char });
+    const raw = await callAI(p.active, sys, [{ role: "user", content: msg, imageDataUrls: frameUrl || seen ? [frameUrl || seen] : undefined }], { biFor: char });
     return parseSay(raw);
   }
   // 把最早那一截折进这部片子自己的记录。⚠️它不是记忆：折完还是只活在这张票上，出门只有「记住」那一条路（同一起读）
@@ -332,6 +332,14 @@
     const [playErr, setPlayErr] = useState(false), [cinema, setCinema] = useState(false), [cinemaSay, setCinemaSay] = useState(false), [, setTick] = useState(0);
     const shellRef = useRef(null), foldingRef = useRef(false), fsRef = useRef(false);
     const visit = useRef({ at: Date.now(), from: film ? film.pos || 0 : 0 });
+    const [autoPic, setAutoPic] = useState(() => loadJSON("x_watch_auto_pic", false) === true);   // 默认关：每次多花一张图的钱
+    const toggleAutoPic = () => {
+      const n = !autoPic;
+      // 开的时候先试截一张：这片子截不到就当场说，别让她开了还以为 TA 看得见
+      if (n && grabFrame(vRef.current, 240) === "black") props.toast && props.toast("开了。不过眼下这一帧截出来是黑的：是暗场的话不要紧；一直这样就是这片子截不到，得截屏发给 TA", 6000);
+      else props.toast && props.toast(n ? "开了：TA 每次开口前会先看一眼当前画面，每次多花一张图的钱（模型要能识图）" : "关了：TA 只看你发的画面", 5000);
+      setAutoPic(n); saveJSON("x_watch_auto_pic", n);
+    };
     const [every, setEvery] = useState(() => { const n = Number(loadJSON("x_watch_auto_every", AUTO_DEFAULT)); return n >= AUTO_MIN && n <= AUTO_MAX ? n : AUTO_DEFAULT; });
     const vRef = useRef(null), listRef = useRef(null), lastAuto = useRef(0), lastSave = useRef(0), busyRef = useRef(false);
     const cuesRef = useRef([]), inbandSave = useRef(0);
@@ -499,7 +507,10 @@
       const at = vRef.current ? vRef.current.currentTime : 0;
       try {
         const cur = loadFilms().find(f => f.id === id) || film;
-        const say = await askPartner(props, partner, cur, cues, at, mode, text, frameUrl);
+        // 自动给画面（她 2026-12-22）：本地片子、开关开着、这一轮她没自己发图，就截当前这一帧；截不到或一片黑就照没画面走，不打扰
+        let seen = "";
+        if (autoPic && !online && !frameUrl) { const f = grabFrame(vRef.current, 768); if (f && f !== "black") seen = f; }
+        const say = await askPartner(props, partner, cur, cues, at, mode, text, frameUrl, seen);
         if (say.length) pushTalk(say.map(s => ({ role: "assistant", content: s, at: at, ts: Date.now() })));
         else if (mode !== "auto") props.toast && props.toast((partner.remark || partner.name) + " 看得入神，没出声");
       } catch (e) { props.toast && props.toast("没接上：" + ((e && e.message) || "重试一下")); }
@@ -662,7 +673,9 @@
           h("input", { key: "pic", ref: picRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: onPickPic, "data-wk": "watchscreeninginput", "data-part": "1" }),
           btn("让 TA 说两句", () => ask("auto-ask"), { disabled: busy }),
           btn("影院模式", enterCinema, { disabled: missing || playErr }),
-          h("button", { onClick: () => { const n = !auto; setAuto(n); saveJSON("x_watch_auto", n); if (window.__setAutoFromPage) window.__setAutoFromPage("watch", null, n); }, "aria-pressed": String(auto), className: "active:opacity-70", style: { minHeight: 40, padding: "0 12px", borderRadius: 999, flexShrink: 0, border: "1px dashed " + (auto ? W.amber : W.line), background: "none", color: auto ? W.amber : W.fog, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", whiteSpace: "nowrap" }, "data-wk": "watchscreeningbtn", "data-part": "2" }, auto ? "TA 会自己开口" : "TA 不主动说话")),
+          h("button", { onClick: () => { const n = !auto; setAuto(n); saveJSON("x_watch_auto", n); if (window.__setAutoFromPage) window.__setAutoFromPage("watch", null, n); }, "aria-pressed": String(auto), className: "active:opacity-70", style: { minHeight: 40, padding: "0 12px", borderRadius: 999, flexShrink: 0, border: "1px dashed " + (auto ? W.amber : W.line), background: "none", color: auto ? W.amber : W.fog, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", whiteSpace: "nowrap" }, "data-wk": "watchscreeningbtn", "data-part": "2" }, auto ? "TA 会自己开口" : "TA 不主动说话"),
+          // 网上的片子浏览器不让截，不摆这颗
+          online ? null : h("button", { onClick: toggleAutoPic, "aria-pressed": String(autoPic), className: "active:opacity-70", style: { minHeight: 40, padding: "0 12px", borderRadius: 999, flexShrink: 0, border: "1px dashed " + (autoPic ? W.amber : W.line), background: "none", color: autoPic ? W.amber : W.fog, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", whiteSpace: "nowrap" }, "data-wk": "watchscreeningbtn", "data-part": "autopic" }, autoPic ? "TA 自己看得到画面" : "画面要你发给 TA")),
           auto && h("div", { className: "flex items-center gap-3", style: { padding: "0 16px 4px" } },
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: W.fog, whiteSpace: "nowrap" } }, "话多"),
           // 轨道自己画：全局样式把原生的轨抹掉了，只剩一个圆点
