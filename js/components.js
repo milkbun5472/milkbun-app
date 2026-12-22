@@ -591,7 +591,7 @@ function AvatarDecoRow({ who, k, layout, setLayout, note }) {
         className: "active:opacity-70", style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, "传到小窝") : null,
       h("button", { "data-wk": "decoimport", onClick: () => fileFor.current.__pack && fileFor.current.__pack.click(), className: "active:opacity-70",
         style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "导入头像框"),
-      h("input", { ref: el => { fileFor.current.__pack = el; }, type: "file", accept: ".json,application/json", style: { display: "none" }, onChange: async e => {
+      h("input", { ref: el => { fileFor.current.__pack = el; }, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: async e => {
         const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
         try { const look = await importChatLook(await f.text()), deco = (look.layout && look.layout.deco) || {};
           const one = deco[k] || deco.ta || deco.me || Object.values(deco)[0];
@@ -14010,7 +14010,7 @@ function ChatThread({
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, margin: "4px 0 10px", lineHeight: 1.6 } },
         selfDrawAsk === "self" ? "写一句这张自拍拍的是什么。会照你这张面具的外貌和参考照画你自己，花一次生图。" : "写一句画什么。只按这句话画，不带参考照，花一次生图。"),
       h("textarea", { "data-wk": "selfdrawinput", value: selfDrawTx, onChange: e => setSelfDrawTx(e.target.value), rows: 3, autoFocus: true,
-        style: { width: "100%", boxSizing: "border-box", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, padding: "8px 10px", fontFamily: F_BODY, fontSize: 16, lineHeight: 1.5, resize: "vertical" } }),
+        style: { width: "100%", boxSizing: "border-box", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, padding: "8px 10px", fontFamily: F_BODY, fontSize: "max(16px, calc(16px * var(--app-fs, 1)))", lineHeight: 1.5, resize: "vertical" } }),
       h("button", { "data-wk": "selfdrawgo", disabled: selfDrawBusy || !selfDrawTx.trim(), className: "w-full active:opacity-70",
         onClick: async () => { const what = selfDrawTx.trim(); if (!what || !onSelfDraw) return; setSelfDrawBusy(true);
           try { await onSelfDraw(selfDrawAsk, what); setSelfDrawTx(""); setSelfDrawAsk(null); } catch (e) { toast && toast("没画出来：" + ((e && e.message) || e)); } finally { setSelfDrawBusy(false); } },
@@ -20156,7 +20156,7 @@ function StateCard({
     return h(CenterCard, { onClose: onClose, wk: "statecard", bare: true },
       h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct, whole: true }),
       has("close") ? null : h("button", { "data-wk": "statewholeclose", onClick: onClose, "aria-label": "关闭", className: "active:opacity-70",
-        style: { position: "absolute", top: 8, right: 8, width: 30, height: 30, borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontSize: 15, lineHeight: "30px", textAlign: "center", boxShadow: "0 2px 8px rgba(0,0,0,.15)", zIndex: 2 } }, "×"),
+        style: { position: "absolute", top: 8, right: 8, width: 30, height: 30, borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: "30px", textAlign: "center", boxShadow: "0 2px 8px rgba(0,0,0,.15)", zIndex: 2 } }, "×"),
       (needGaze || needHist) ? h("div", { "data-wk": "statewholebar", className: "flex justify-center", style: { gap: 8, marginTop: 10, flexShrink: 0 } },
         needGaze ? chip("Ta 眼里", () => setPage("gaze"), "statewholegaze") : null,
         needHist ? chip("翻旧的 · " + hist.length, () => setShowHist(true), "statewholehist") : null) : null);
@@ -26573,7 +26573,7 @@ function ChatImportBox({ cNm, onRead, onApply, list, onDrop }) {
   return h("div", { className: "pt-6", "data-wk": "csimport" },
     h(Eyebrow, { style: { marginBottom: 6 } }, "导入聊天记录"),
     h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginBottom: 8, lineHeight: 1.5 } }, "把别处跟 " + cNm + " 的聊天记录（txt、pdf、docx）导进来。导之前先去 设置 → 数据 → 导入与导出 → 导出全部数据 存一份备份。"),
-    h("input", { ref: fileRef, type: "file", accept: ".txt,.pdf,.docx,.md,text/plain,application/pdf", style: { display: "none" }, onChange: pick }),
+    h("input", { ref: fileRef, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: pick }),
     !parsed ? h("button", { "data-wk": "csimportpick", disabled: !!busy, onClick: () => fileRef.current && fileRef.current.click(), className: "w-full rounded-xl py-3 active:opacity-70", style: { border: "1px solid " + t.line, color: t.ink, fontFamily: F_DISPLAY, fontSize: fs(14) } }, busy === "read" ? "在读……" : "选一份文件")
     : h("div", { "data-wk": "csimportpreview", style: { padding: "12px 14px", borderRadius: 12, background: t.bg2, border: "1px solid " + t.line } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.ink, marginBottom: 8 } }, "拆出 " + parsed.msgs.length + " 条" + (parsed.byModel ? "（格式认不出，模型帮着拆的，可能有出入）" : "") + "。哪个是你？"),

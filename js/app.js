@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.597";
+const APP_VERSION = "v91.604";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -24932,7 +24932,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!st.gifted) return;   // 没打开过邮票册的人不寄
     liveChars.forEach(c => { if (c.npc) return;
       const cp = (couplesRef.current || {})[c.id];
-      const vals = { tg: cp && cp.status === "together" && cp.since ? Math.floor((Date.now() - new Date(cp.since).getTime()) / 86400000) : -1, sw: Number((sweet[c.id] || {}).value) || 0 };
+      const vals = { tg: cp && cp.status === "together" && cp.since ? coupleDays(cp, c.id) - 1 : -1,   // 照 TA 那只钟满了多少天（她 2026-12-22：「在一起送的也跟虚拟吧」）
+        sw: Number((sweet[c.id] || {}).value) || 0 };
       Object.keys(STAMP_MILES).forEach(k => {
         const hit = STAMP_MILES[k].filter(m => vals[k] >= m[0] && !(k === "tg" && vals[k] < 0)), key = m => "mile_" + k + m[0] + "_" + c.id;   // 一个人一辈子一次：分手再在一起不重寄
         const fresh = hit.filter(m => !st.seenLimited[key(m)]); if (!fresh.length) return;

@@ -12,7 +12,7 @@ test("照影「发朋友圈」打开发朋友圈页、不直接发", () => {
 });
 test("发朋友圈页挂着卡、没写字也能发，卡跟着发出去", () => {
   assert.match(comp, /"data-wk": "momzydraft"/);
-  assert.match(comp, /if \(!body && !image && !music && !\(zy && zy\.title\) && !\(tarot && \(tarot\.cards \|\| \[\]\)\.length\)\)/);
+  assert.match(comp, /if \(!body && !image && !music && !emote && !\(zy && zy\.title\) && !\(tarot && \(tarot\.cards \|\| \[\]\)\.length\)\)/);
   assert.match(comp, /zy: zy && zy\.title \? zy : null/);
   assert.match(ts, /\["momzydraft", /);
 });
