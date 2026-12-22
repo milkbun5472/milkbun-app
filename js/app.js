@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.596";
+const APP_VERSION = "v91.597";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -7808,6 +7808,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         (now - (f.ts || 0) <= FRESH) || (f.replies || []).some(r => now - (r.ts || 0) <= FRESH)));
       if (!asked && !freshHit) return "";
 
+      // —— 他的小号（她 2026-12-22「查一下小号网名有没有告诉他」→ 没有）：小号发的帖原来混在「你的帖」里，网名一个字都没给 ——
+      //   现在：提到论坛的这几轮先告诉他小号叫什么；小号的帖写明是小号发的。拿不拿出来说、对她藏不藏，交给人设
+      const altPost = posts.find(p => p && p.authorId === char.id && p.authorType === "character_alt");
+      const altMeta = (forumCharMetaRef.current || {})[char.id] || {};
+      const altName = altMeta.altName || (altPost && altPost.authorName) || "";
+      const altHandle = altMeta.altHandle || (altPost && String(altPost.authorHandle || "").replace(/^@/, "")) || "";
+      const yourPost = p => p.authorType === "character_alt" ? "你用小号「" + (p.authorName || altName || "小号") + "」发的帖" : "你的帖";
       // —— 攒候选，每条带时间，最后按时间倒序取 ——
       const cand = [];
       const push = (ts, text) => { if (text && now - ts <= WINDOW) cand.push({ ts: ts || 0, text: text }); };
@@ -7822,7 +7829,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         });
         if (myOn.length) {
           const last = myOn[myOn.length - 1];
-          push(last.ts || p.ts, "你发的帖「" + p.title + "」下，" + meName + "评论了："
+          push(last.ts || p.ts, yourPost(p) + "「" + p.title + "」下，" + meName + "评论了："
             + myOn.slice(-2).map(x => "“" + String(x.c).slice(0, 40) + "”").join("、"));
         }
         // ③ 别人在TA帖子下的话：只给TA会在意的——回TA自己那层的、明确回TA的、或点赞高的热评
@@ -7832,10 +7839,17 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           if (!reps.length || !worth) return;
           const rs = reps.slice(-2).map(r => who(r) + "：" + String(r.content).slice(0, 30));
           push((reps[reps.length - 1] || {}).ts || f.ts,
-            "你的帖「" + p.title + "」里你那条（“" + String(f.content || "").slice(0, 22) + "”）有人回：" + rs.join("；"));
+            yourPost(p) + "「" + p.title + "」里你那条（“" + String(f.content || "").slice(0, 22) + "”）有人回：" + rs.join("；"));
         });
       });
 
+      // 他自己最近发的帖，还没人回的也带上（原来只有有人回过才出现，刚发的帖聊天里他自己都不知道）
+      posts.filter(isCharPost).forEach(p => {
+        const fl = cmts[p.id] || [];
+        if (fl.some(f => asMe(f) || (f.replies || []).length)) return;   // 上面已经带过了
+        push(p.ts, yourPost(p) + "「" + String(p.title || "").slice(0, 24) + "」" + (p.body ? "（" + forumLinkPlain(p.body).replace(/\s+/g, " ").slice(0, 40) + "）" : "")
+          + (fl.length ? "，楼下有 " + fl.length + " 条评论" : "，还没人回"));
+      });
       // ② TA在【别人】帖子下的发言：只在后来有人回TA时才给
       posts.filter(p => !isCharPost(p)).forEach(p => {
         (cmts[p.id] || []).forEach(f => {
@@ -7862,7 +7876,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       });
 
       // ④ 最近的先占位，老的自然掉出去
-      return cand.sort((a, b) => b.ts - a.ts).slice(0, 6).map(x => x.text).join("\n");
+      const lines = cand.sort((a, b) => b.ts - a.ts).slice(0, 6).map(x => x.text);
+      if (altName) lines.unshift("你在论坛上还有个小号「" + altName + "」" + (altHandle ? "（@" + altHandle + "）" : "") + "，跟大号是两个号。");
+      return lines.join("\n");
     })(),
     // 查手机内容（歌单/浏览器/视频/备忘/录音）不再喂进聊天 prompt（v48.42 她点名）——
     // 那些是「查手机」推演出来给你偷看的，不该占聊天上下文。查手机 App 里照常显示，数据(phones)一点没动。

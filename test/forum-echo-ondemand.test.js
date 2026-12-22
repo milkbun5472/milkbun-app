@@ -14,10 +14,10 @@ const body = app.slice(a, b).replace(/^\s*forumEcho: \(\(\) => \{/, "").replace(
 const now = Date.now(), H = 3600000, D = 86400000;
 const run = (said, posts, cmts) => new Function(
   "ctxOpts", "settingsFor", "char", "profile", "forumPostsRef", "forumCommentsRef",
-  "isForumCharAuthor", "lastUserTurnText", "chatsRef", "forumLinkPlain",
+  "isForumCharAuthor", "lastUserTurnText", "chatsRef", "forumLinkPlain", "forumCharMetaRef",
   "return (()=>{" + body + "})();")(
   { chat: true }, () => ({}), { id: "c1", name: "沈屿白" }, { name: "Lisa" },
-  { current: posts }, { current: cmts }, p => p.authorId === "c1", () => said, { current: { c1: [] } }, t => String(t || ""));
+  { current: posts }, { current: cmts }, p => p.authorId === "c1", () => said, { current: { c1: [] } }, t => String(t || ""), { current: {} });
 
 const oldPost = [{ id: "p1", authorId: "c1", title: "两天前发的", board: "日常吧", ts: now - 2 * D }];
 const oldFloorOldReply = { p1: [{ id: "f1", authorId: "c1", content: "我那条", ts: now - 2 * D, isOp: true, replies: [{ authorName: "路人", content: "旧回复", ts: now - 2 * D }] }] };
@@ -69,4 +69,13 @@ test("匿名吧和小号一个字都不许漏", () => {
   const anon = [{ id: "pa", authorId: "me", authorType: "me", anon: true, board: "匿名吧", title: "我不想让他知道的事", ts: now - H }];
   assert.equal(run("论坛", anon, {}), "");
   assert.match(body, /p\.authorType === "me" && !p\.anon && !p\.alt && p\.board !== "匿名吧"/);
+});
+
+test("小号：告诉他小号叫什么；小号发的帖写明是小号；没人回的自己的帖也带上", () => {
+  const posts = [{ id: "a1", authorId: "c1", authorType: "character_alt", authorName: "夜行猫", authorHandle: "@yexingmao", title: "随便聊聊", board: "日常吧", ts: now - 1 * H },
+    { id: "m1", authorId: "c1", authorType: "character", authorName: "沈屿白", title: "大号刚发的", board: "日常吧", ts: now - 2 * H }];
+  const out = run("今天吃什么", posts, {});
+  assert.match(out, /你在论坛上还有个小号「夜行猫」（@yexingmao）/);
+  assert.match(out, /你用小号「夜行猫」发的帖「随便聊聊」，还没人回/);
+  assert.match(out, /你的帖「大号刚发的」，还没人回/);
 });
