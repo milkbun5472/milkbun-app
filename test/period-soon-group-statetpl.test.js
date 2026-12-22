@@ -9,8 +9,8 @@ test("经前那几天告诉他还有几天；快来时弹一次提醒，照现�
   assert.ok(!/vclock/.test(seg), "经期不跟虚拟时间");
 });
 test("群聊能写自己的心声卡：设置里有、导出带着、群里点开用它", () => {
-  assert.ok(/h\(StateTplEditor, \{ value: gStateTpl, onChange: setGStateTpl, group: true \}\)/.test(c));
-  assert.ok(c.includes("customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }) }); onClose();"));
+  assert.ok(/h\(StateTplEditor, \{ value: gStateTpl, onChange: setGStateTpl, group: true, box: gStateTplBox, onBox: setGStateTplBox/.test(c));
+  assert.ok(c.includes("customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }), stateTplBox: gStateTplBox, stateTplBoxOff: !!gStateTplBoxOff }); onClose();"));
   assert.ok(c.includes("getLook: () => ({ chatBg, layout: gLayout, customCSS: gCss, stateTpl:"));
   assert.ok(/stateCardGroup && activeGroup && typeof cleanStateTpl === "function" \? cleanStateTpl\(\(gsFor\(activeGroup\.id\) \|\| \{\}\)\.stateTpl\)/.test(app));
 });

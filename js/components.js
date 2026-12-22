@@ -19644,6 +19644,20 @@ function stateTplRoll(charSettings, lastId) {
   // 纯随机，可以连着出同一张（她 2026-12-16「只有三个不就是轮换了吗」：原来不许跟上一轮重样，三张里每轮只剩两张可抽，像在轮流）
   return box[Math.floor(Math.random() * box.length)];
 }
+// 群里这一轮给某个成员用哪张（她 2026-12-22「群里心声卡不能做盲盒吗 而且没设的时候也不会用自己的」）：
+//   群开了盲盒就从群的盲盒抽 → 群写了一张就用群那张（没带栏就借他自己那套的栏） → 都没有就照他私聊：开了盲盒各抽各的，没开就他那张。
+//   返回 { tpl, id }：id 是抽中的那张（记到这一轮心声上，往回翻照它），没抽就是 null
+function stateTplPickGroup(groupSettings, charSettings, lastId) {
+  const gs = groupSettings || {};
+  const gr = stateTplRoll(gs, lastId);
+  if (gr) return { tpl: gr.tpl, id: gr.id, from: "groupbox" };
+  const own = stateTplFor(charSettings);
+  const g = cleanStateTpl(gs.stateTpl);
+  if (g && String(g.html || "").trim()) return { tpl: { html: g.html, fields: (g.fields && g.fields.length) ? g.fields : ((own && own.fields) || []) }, id: null, from: "group" };
+  const r = stateTplRoll(charSettings, lastId);
+  if (r) return { tpl: r.tpl, id: r.id, from: "ownbox" };
+  return { tpl: own, id: null, from: "own" };
+}
 // 这一轮那张：记着 tplId 就照它，那张后来从盲盒或架子上拿掉了就退回平常那套
 function stateTplForTurn(charSettings, tplId) {
   if (tplId) { const hit = stateTplShelf().find(x => x.id === tplId); const c = hit && cleanStateTpl(hit.tpl); if (c) return c; }
@@ -19905,7 +19919,7 @@ function StateTplEditor({ value, onChange, group, fileBase, box, onBox, boxOff, 
       h("input", { ref: fileRef, type: "file", accept: ANY_FILE, style: { display: "none" },
         onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; readTextFileGuarded(f, "这不像 HTML 文件，换一份 .html 或 .txt").then(txt => { if (txt != null) { takeHtml(txt); if (window.__toast) window.__toast("导进来了"); } }); } })),
     h(StateTplShelf, { cur: v, onApply: tpl => onChange({ html: tpl.html || "", fields: Array.isArray(tpl.fields) ? tpl.fields : [] }) }),
-    !group && onBox ? h(StateTplBoxPick, { box: box || [], onBox, boxOff: !!boxOff, onBoxOff }) : null,
+    onBox ? h(StateTplBoxPick, { box: box || [], onBox, boxOff: !!boxOff, onBoxOff }) : null,
     !group && onInline ? h("div", { "data-wk": "statetplinlineset", className: "flex items-center", style: { gap: 10, marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
       h("div", { style: { flex: 1, minWidth: 0 } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "每轮显示在聊天里"),
@@ -24270,6 +24284,9 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
   const [gCss, setGCss] = useState(gs.customCSS || "");
   // 这个群的心声卡（她 2026-12-10「群聊也要可以 html」）：群里点成员头像弹的那张，写了就用这一张；栏还是各人自己那套里加的
   const [gStateTpl, setGStateTpl] = useState(() => cleanStateTpl(gs.stateTpl) || { html: "", fields: [] });
+  // 群也能开心声卡盲盒（她 2026-12-22）：跟单聊同一套字段名 stateTplBox／stateTplBoxOff，抽卡走同一个 stateTplRoll
+  const [gStateTplBox, setGStateTplBox] = useState(() => Array.isArray(gs.stateTplBox) ? gs.stateTplBox : []);
+  const [gStateTplBoxOff, setGStateTplBoxOff] = useState(() => !!gs.stateTplBoxOff);
   // 预览台：设置先不画（组件不卸载，草稿都在），真群聊铺上这份没存的；回程条跟单聊、主题工作台同一个 ThemePeekBar
   const [gPeek, setGPeek] = useState(false);
   const gPeekGo = () => { if (window.__previewGroupLook) window.__previewGroupLook({ layout: gLayout, customCSS: gCss }); setGPeek(true); };
@@ -24318,7 +24335,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
   //   跟单聊设置同一个形状：portal 出去铺满、紧凑顶栏、正文自己滚。
   return ReactDOM.createPortal(h("div", { "data-wk": "gsetpage", "data-page": "1", ref: pageShellPin, className: "h-full flex flex-col", style: pageShellStyle(240, { background: t.bg }) },
     h(Head, { bg: "transparent", zh: "群聊设置", sub: group && group.name ? group.name : undefined, onBack: onClose,
-      right: h("button", { onClick: () => { onSave({ apiId: gApiId, offlineApiId: gOffApiId, onlinePresetOn: gPresetOn, onlinePresetId: gPresetId, actLong: gActLong, keepRerolls: gKeepRerolls, memoryInterop: interop, privateCtxN: privN, preJoinN: preJoinN, ctxN: ctxN, sumThresh: sumThresh, sumBuffer: sumBuffer, selfP: selfP, userP: userP, describeMe: describeMe, showMyAvatar: showMyAvatar, showMyName: showMyName, showTime: showTime, timeSec: timeSec, showRead: showRead, chatBg: chatBg, chatBgFx: chatBgFx, autoChat: autoChat, autoChatMin: autoChatMin, autoChatRounds: autoChatRounds, autoChatMaxMsg: autoChatMaxMsg, autoChatResetHours: autoChatResetHours, drama: gDrama, defaultOffline: gDefaultOffline, actDesc: gActDesc, actPerson: gActPerson, userPerson: gUserPerson, name: gName, nameBy: gNameBy, titles: Object.fromEntries(Object.entries(gTitles).map(([k, v]) => [k, String(v || "").trim().slice(0, 12)]).filter(x => x[1])), owner: gOwner, admins: gAdmins.filter(x => x !== gOwner), mutes: gMutes, avatarImage: gAvatar, myAvatar: gMyAv || "", maskId: gMask, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }) }); onClose(); } }, h(ICheck, { size: 19, color: t.ink })) }),
+      right: h("button", { onClick: () => { onSave({ apiId: gApiId, offlineApiId: gOffApiId, onlinePresetOn: gPresetOn, onlinePresetId: gPresetId, actLong: gActLong, keepRerolls: gKeepRerolls, memoryInterop: interop, privateCtxN: privN, preJoinN: preJoinN, ctxN: ctxN, sumThresh: sumThresh, sumBuffer: sumBuffer, selfP: selfP, userP: userP, describeMe: describeMe, showMyAvatar: showMyAvatar, showMyName: showMyName, showTime: showTime, timeSec: timeSec, showRead: showRead, chatBg: chatBg, chatBgFx: chatBgFx, autoChat: autoChat, autoChatMin: autoChatMin, autoChatRounds: autoChatRounds, autoChatMaxMsg: autoChatMaxMsg, autoChatResetHours: autoChatResetHours, drama: gDrama, defaultOffline: gDefaultOffline, actDesc: gActDesc, actPerson: gActPerson, userPerson: gUserPerson, name: gName, nameBy: gNameBy, titles: Object.fromEntries(Object.entries(gTitles).map(([k, v]) => [k, String(v || "").trim().slice(0, 12)]).filter(x => x[1])), owner: gOwner, admins: gAdmins.filter(x => x !== gOwner), mutes: gMutes, avatarImage: gAvatar, myAvatar: gMyAv || "", maskId: gMask, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }), stateTplBox: gStateTplBox, stateTplBoxOff: !!gStateTplBoxOff }); onClose(); } }, h(ICheck, { size: 19, color: t.ink })) }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pt-3", style: { paddingBottom: "calc(env(safe-area-inset-bottom) + 28px)" } },
 
     // ⚠️原来一整条从上滚到底，什么都挨着（她 2026-09-30：「看起来有点乱，分成一个个框」）——
@@ -24542,8 +24559,8 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
       step: dir => (window.__lookStep ? window.__lookStep("group", group.id, dir) : null),
       toast: window.__toast,
       onDone: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || ""); } }) : null),
-    gCard({ title: "心声卡 · 群里点成员头像", char: "心", tint: "#c48a6a", state: gStateTpl.html ? "用这个群自己写的" : "没写，用各人自己的" }, null,
-    h(StateTplEditor, { value: gStateTpl, onChange: setGStateTpl, group: true }))),
+    gCard({ title: "心声卡 · 群里点成员头像", char: "心", tint: "#c48a6a", state: gStateTplBox.length && !gStateTplBoxOff ? "盲盒 · " + gStateTplBox.length + " 张" : gStateTpl.html ? "用这个群自己写的" : "没写，用各人自己的" }, null,
+    h(StateTplEditor, { value: gStateTpl, onChange: setGStateTpl, group: true, box: gStateTplBox, onBox: setGStateTplBox, boxOff: gStateTplBoxOff, onBoxOff: setGStateTplBoxOff }))),
     gSection("记得什么", "世界书 · 记忆库 · 群规矩",
     // 世界书只给这个群（群友 2026-11-16 许愿：群里的小房间单独绑世界书，玩平行世界那间要一整套世界观）
     loreEntries && onLoreBulk ? gCard({ title: "世界书 · 只给这个群", char: "书", tint: "#8a6f4e", state: (() => { const n = loreEntries.filter(e => e && (e.groupIds || []).includes(group.id)).length; return n ? "绑了 " + n + " 条" : "没单独绑"; })() }, null,
