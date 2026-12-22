@@ -20,5 +20,5 @@ test("邮票册写长的那几枪也走 LONG_WRITE；runProbe 认 stream", () =>
   const a = R("js/app.js"), e = R("js/engine.js");
   assert.match(e, /\.\.\.\(probe && probe\.stream \? \{ stream: true \} : \{\}\)/);
   ["stampshop", "stampstory", "stampdispatch", "stampduel"].forEach(t => assert.match(a, new RegExp('\\{ \\.\\.\\.LONG_WRITE, voice: true, tag: "' + t + '"'), t));
-  assert.equal((a.match(/stampRun\(char, [^{]*\{ \.\.\.LONG_WRITE/g) || []).length, 4, "写卡那几枪都从 stampRun 走，带长文那一档");
+  assert.equal((a.match(/stampRun\(char, [^{]*\{ \.\.\.LONG_WRITE/g) || []).length, 7, "写卡那几枪都从 stampRun 走，带长文那一档");
 });
