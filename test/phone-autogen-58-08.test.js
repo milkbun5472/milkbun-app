@@ -17,7 +17,7 @@ test("打开一个还没数据的版块不再自动生成，给一颗「生成�
 test("转圈的字得说实话：这一步是花钱的，不是「读取」", () => {
   // genPhoneApp 里是 runProbe，真去调模型；写「读取」会让人以为只是在翻存好的东西
   assert.match(app, /const genPhoneApp = async \(char, key, weekly\) => \{/);
-  const g = app.slice(app.indexOf("const genPhoneApp = async"), app.indexOf("const genPhoneApp = async") + 1200);
+  const g = app.slice(app.indexOf("const genPhoneApp = async"), app.indexOf("const genPhoneApp = async") + 4000);
   assert.match(g, /await runProbe\(/, "它确实是去调模型的");
   assert.doesNotMatch(phone, /label: "正在读取 " \+ zh/, "还写着「读取」");
   assert.match(phone, /label: "正在生成 " \+ zh \+ "…（这一步会调一次模型）"/);

@@ -81,8 +81,8 @@ test("⑥ 保存那颗 ✓ 还在，存的东西一样没少", () => {
   // v75.967 最前面加了「他会自己拍照」那一项（noAutoShot）
   // v76.87x 又在它前面加了「显示心声」（hideThought）
   // 后来又在 onlineCtxN 后面加了「几拍给原文」（rawBeats，offline-window-sliders 那根拉条）
-  assert.match(SINGLE, /onSaveSettings\(\{ (hideThought: !sShowTh, )?(noAutoShot: sNoShot, )?presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, (looseOld: sLoose, )?(writeOnce: sOnce, )?memN: sMemN, onlineCtxN: sOnlineN, (rawBeats: sRawN, )?selfP: sSelf, userP: sUser, describeMe: sDesc/,
+  assert.match(SINGLE, /onSaveSettings\(\{ (hideThought: !sShowTh, )?(stateCardInline: sCardIn, )?(noAutoShot: sNoShot, )?presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, (looseOld: sLoose, )?(writeOnce: sOnce, )?memN: sMemN, onlineCtxN: sOnlineN, (rawBeats: sRawN, )?selfP: sSelf, userP: sUser, describeMe: sDesc/,
     "单人线下保存少存了字段");
-  assert.match(GROUP, /onSaveSettings\(\{ (hideThought: !sShowTh, )?(noAutoShot: sNoShot, )?presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, (looseOld: sLoose, )?writeMode: sWriteMode, memN: sMemN, onlineCtxN: sOnlineN, bg: sBg, (font: [^\n]*?, )?describeMe: sDesc/,
+  assert.match(GROUP, /onSaveSettings\(\{ (hideThought: !sShowTh, )?(stateCardInline: sCardIn, )?(noAutoShot: sNoShot, )?presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, (looseOld: sLoose, )?writeMode: sWriteMode, memN: sMemN, onlineCtxN: sOnlineN, bg: sBg, (font: [^\n]*?, )?describeMe: sDesc/,
     "群线下保存少存了字段");
 });
