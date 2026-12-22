@@ -18,7 +18,7 @@ function setup() {
     splitGroupMemories:()=>({shared:[],perChar:{}}),groupMemSplit:()=>({shared:[],perChar:{}}),groupParallel:()=>false,formatMemLib:x=>x.map(v=>v.text).join('\n'),
     groupPersonaText:p=>p,charLangLine:()=>'',groupPersonaBudget:()=>1000,NPC_PERSONA_CAP:1000,
     groupNowSegs:()=>({mdSeg:'心情层'}),memberPrivLines:()=>{throw Error('封闭群不能读实时私聊')},
-    groupBans:()=>'',loreForContext:()=>'',parseJSONLoose:JSON.parse,
+    groupBans:()=>'',GROUP_VOICES:'',loreForContext:()=>'',parseJSONLoose:JSON.parse,
     callAI:async(api,sys,hist,opts)=>{requests.push({sys,hist,opts});return JSON.stringify([{name:'甲',choice:'1',say:'选择第二项'}])}
   };
   vm.createContext(b);

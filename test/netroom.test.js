@@ -97,7 +97,7 @@ test("退出那张卡：只记勾上的、只记自己带来的", () => {
   assert.deepStrictEqual(C.memoryTargets(mine, { a: true, c: true, p1: true }), ["a", "c"]);
   // 记忆走宿主的公共那一处，不在模块里另写一份
   const app = read("js/app.js");
-  assert.match(app, /screen === "netroom"\)[\s\S]{0,900}onAddMemory: \(text, charId\) => keepWhereItHappened\(/);
+  assert.match(app, /const netRoomProps = netHid =>[\s\S]{0,1100}onAddMemory: \(text, charId\) => keepWhereItHappened\(/);
   assert.match(src, /props\.onAddMemory && props\.onAddMemory\(text, char\.id\)/);
 });
 
@@ -418,7 +418,7 @@ test("一起说：认人和解析走群聊那套公共函数，成员那段由 a
   const k = src.indexOf("function jointInstruction("), ji = src.slice(k, i);
   ["groupBans", "GROUP_MULTI_BUBBLE", "sidesLines", "transcript"].forEach(f => assert.ok(ji.includes(f), "没走 " + f));
   const app = read("js/app.js");
-  const a = app.indexOf('screen === "netroom"'), b = app.indexOf('screen === "zhaoying"', a);
+  const a = app.indexOf('const netRoomProps ='), b = app.indexOf('let body = null', a);
   assert.ok(a > 0 && b > a);
   const pr = app.slice(a, b);
   ["castFor:", "groupNowSegs(", "memberPrivateContextFor(", "groupMemSplit(", "groupRelLines(", "groupPersonaText(", "memberLabel("].forEach(f => assert.ok(pr.includes(f), "props 里没走 " + f));
@@ -447,7 +447,7 @@ test("一起说：整次一个 turnId，重新说整批重来", () => {
 test("世界书拿房间里的话去触发；一起说也带世界书和线上预设", () => {
   assert.ok(src.includes("props.ctxFor(char, { chat: true, roomText })"), "单人开口把房间里的话交去匹配世界书");
   const app = read("js/app.js");
-  const i = app.indexOf('screen === "netroom"'), seg = app.slice(i, app.indexOf('screen === "zhaoying"', i));
+  const i = app.indexOf('const netRoomProps ='), seg = app.slice(i, app.indexOf('let body = null', i));
   assert.ok(/c\.worldbook = loreForContext\("chat", \[char\.id\], o\.roomText/.test(seg));
   assert.ok(/lore = loreForContext\("chat", people\.map/.test(seg) && /onlinePresetBlock\(pr\)/.test(seg));
 });

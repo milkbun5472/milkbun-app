@@ -30,8 +30,9 @@ test("论坛：帖子里能开口的角色、认得出的角色、关系行都�
   assert.match(a, /const poolChars = forumActiveChars\(\)\.filter\(c => \(!opChar \|\| c\.id !== opChar\.id\) && forumInWorld\(c, post\)\);/);
   // 2026-12-03 起「名字对回角色」收成一个 forumCharNamed（本名、小号都认），世界过滤在它里面
   assert.match(a, /const forumCharNamed = \(pool, name, post\) => \{[^\n]*\n[^\n]*\n\s*const list = \(pool \|\| \[\]\)\.filter\(c => c && forumInWorld\(c, post\)\);/, "对名字那一口没先按世界过滤");
-  const n = (a.match(/forumCharNamed\([^,]+, [^,]+, post\)/g) || []).length;
-  assert.ok(n >= 3, "模型写了别的世界的角色名也不许落成那个角色（现在 " + n + " 处走 forumCharNamed）");
+  // 回楼、回帖都收进 forumSpeaker 一处认人，它里面走 forumCharNamed
+  assert.match(a, /const forumSpeaker = \(x, o\) => \{[\s\S]{0,2600}forumCharNamed\(o\.pool \|\| characters, [^\n]*, post\)/);
+  assert.ok((a.match(/forumSpeaker\(/g) || []).length >= 2, "没人走 forumSpeaker 认人");
   assert.match(a, /forumCharList\(post\)/);
 });
 

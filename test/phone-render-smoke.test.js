@@ -598,7 +598,7 @@ test("解析失败会自动重来一次，不用她自己点第二遍", () => {
   assert.match(eng, /上一次的输出没能解析/);
   assert.match(eng, /parsed = extractJSON\(again\)/);
   // 重试仍失败才报错，且报的是原文
-  assert.match(eng, /if \(!parsed\) throw new Error\("解析失败：/);
+  assert.match(eng, /if \(!parsed\) \{[^\n]*\n\s*throw new Error\("解析失败：/);
 });
 
 test("手机里那两块大标题都换成紧凑栏了", () => {

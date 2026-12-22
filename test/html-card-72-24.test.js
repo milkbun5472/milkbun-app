@@ -90,7 +90,7 @@ test("卡片自己报身高，且只认自己那张的 token", () => {
 test("行内引用那几处传了 inline，不出卡片", () => {
   const i = comp.indexOf("function TransText({ text, isU, zhReady, ink, inline");
   assert.ok(i > 0, "TransText 没收 inline");
-  const head = comp.slice(i, i + 1400);
+  const head = comp.slice(i, i + 2600);
   assert.match(head, /inline \? null : /);
   // 光算出 _card 不算数，得真的画出去（这条是变异测出来补的：删掉这一行原来全绿）
   assert.match(comp, /return h\(HtmlCardBox, \{ html: _card \}\)/);
@@ -211,7 +211,7 @@ test("单聊和群聊都问同一个 cardLayout，不各写一份", () => {
   assert.equal((comp.match(/\(cardLayout\(m\.content\) \|\| \{\}\)\.col/g) || []).length, 2);
   assert.equal((comp.match(/\(cardLayout\(m\.content\) \|\| \{\}\)\.bubble/g) || []).length, 2);
   // 卡片上不贴气泡贴纸：卡自带长相，贴纸会糊在它脸上
-  assert.equal((comp.match(/cardLayout\(m\.content\) \? null : bubbleSticker\(isU\)/g) || []).length, 2);
+  assert.equal((comp.match(/cardLayout\(m\.content\) \|\| m\.kind === "photo" \? null : bubbleSticker\(isU\)/g) || []).length, 2);
   // 判据只有一个 htmlCardOf，cardLayout 里不许另立一套
   const i = comp.indexOf("function cardLayout(");
   const seg = comp.slice(i, comp.indexOf("function HtmlCard(", i));

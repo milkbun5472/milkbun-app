@@ -46,7 +46,7 @@ test("旧名字一处不剩（撤掉东西是删掉，不是留着说它错了�
 });
 
 test("档案馆那张卡上有心上这一格，点它不会连带翻进人设表单", () => {
-  const CAST = screens.slice(screens.indexOf("function Cast({"), screens.indexOf("function Cast({") + 9000);
+  const CAST = screens.slice(screens.indexOf("function Cast({"), screens.indexOf("function Cast({") + 14000);
   assert.match(CAST, /heartCountOf, onOpenHeart/, "Cast 收不到心上那两个口子");
   // ⚠️别只钉「那串字还在」——把 onOpenHeart ? 改成 false ? 之后字还在，格子已经不渲染了
   //  （「冻的是长相不是行为」）。这一条钉的是那道闸挂在【prop 本身】上。
@@ -81,7 +81,7 @@ test("资料卡那条老路留着（挪主入口不等于把旧入口拆了）",
 test("档案馆卡上的眉标不留英文", () => {
   // 施工规则/no-english-titles.md：纯英文眉标一律换成中文，除非这一处压根没有中文。
   // 这一页的眉标不走 Head（Head 那一处已经统一挡掉了），是卡片自己摆的小字，得单独看。
-  const CAST = screens.slice(screens.indexOf("function Cast({"), screens.indexOf("function Cast({") + 9000);
+  const CAST = screens.slice(screens.indexOf("function Cast({"), screens.indexOf("function Cast({") + 14000);
   // 全大写的拉丁串就是那种装饰眉标（TIMEZONE / BIRTHDAY / PERSONA / DOSSIER / CATALOGUE）
   const caps = [...CAST.matchAll(/"([A-Z][A-Z ]{3,})"/g)].map(m => m[1]);
   assert.deepEqual(caps, [], "这几个眉标还是纯英文：" + caps.join(" / "));

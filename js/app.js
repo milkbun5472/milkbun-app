@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.605";
+const APP_VERSION = "v91.615";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -1098,7 +1098,7 @@ function App() {
       },
       kinship: () => {
         if (!target || target.type !== "char") { toast("请选择亲属卡"); return false; }
-        payWithKinship(target.id, [item], total);
+        return payWithKinship(target.id, [item], total);   // 额度不够就停在结算页，别把点好的单收走
       },
       paylater: () => {
         if (!target) { toast("请选择代付对象"); return false; }
@@ -1114,8 +1114,13 @@ function App() {
       forchar: () => {
         const char = target && target.type === "char" ? characters.find(c => c.id === target.id) : null;
         if (!char) { toast("请选择给谁点"); return false; }
-        if (spendableOf(maskKeyOf(char.id)) < total) { toast("余额不足"); return false; }
-        changeWallet(-total, "给 " + (char.remark || char.name) + " 点外卖 " + item.takeout.shop, "shop", { where: "外卖", charId: char.id });
+        // 刷亲属卡给TA点（群友 2026-12-23）：扣卡主的钱；TA自己给的那张也能刷
+        const payText = "给 " + (char.remark || char.name) + " 点外卖 " + item.takeout.shop;
+        if (opts && opts.kin) { if (!kinCharge(opts.kin, total, payText + "：" + item.takeout.items.join("、"), "takeout")) return false; }
+        else {
+          if (spendableOf(maskKeyOf(char.id)) < total) { toast("余额不足"); return false; }
+          changeWallet(-total, payText, "shop", { where: "外卖", charId: char.id });
+        }
         const now = Date.now();
         const _arr = item.arriveTs || (now + deliverMsForCat("food", item.name));
         const _hm = d => { const x = new Date(d); return String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0"); };
@@ -2051,6 +2056,7 @@ function App() {
   const [shikeOTD, setShikeOTD] = useState(null);
   // 角色生日 app 内提醒：前一天、当天开机落主屏时冒；今天收起过（x_bdayCard）就不再冒
   const [bdayCard, setBdayCard] = useState(null);
+  const [netLive, setNetLive] = useState(false);   // 联机：此刻在不在一个房间里（在就不许拆）
   const bdayCardSeen = items => { const o = loadJSON("x_bdayCard", {}), n = o && typeof o === "object" ? { ...o } : {}; (items || []).forEach(it => { n[it.char.id] = it.key; }); saveJSON("x_bdayCard", n); };
   // 聊天里时刻卡上「去时刻里看」：记下要翻到哪一张，再进时刻（她 2026-10-11）
   const [shikeFocus, setShikeFocus] = useState(null);
@@ -38381,7 +38387,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       toast("下单成功 · " + items.length + " 件，等待发货");
     } else if (mode === "kinship") {
       if (!target || target.type !== "char") { toast("请选择亲属卡"); return; }
-      payWithKinship(target.id, items, total);
+      if (!payWithKinship(target.id, items, total)) return;   // 没刷成，东西留在购物车
       takeFromCart(uids, pick);
     } else if (mode === "gift") {
       // 群里送：target.id 是群，target.toId 才是收礼的那个人（她 2026-09-10）。
@@ -38389,8 +38395,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const inGroup = target && target.type === "group";
       const toId = target && (inGroup ? target.toId : target.type === "char" ? target.id : null);
       if (!toId) { toast(inGroup ? "请选择送给群里的谁" : "请选择送礼对象"); return; }
-      if (spendableOf(walletMaskFor(inGroup ? { groupId: target.id } : { charId: toId })) < total) { toast("余额不足"); return; }
-      changeWallet(-total, "送礼 " + items.map(x => x.name).join("、").slice(0, 18), "shop", inGroup ? { where: "群聊", groupId: target.id } : toId ? { where: "单聊", charId: toId } : { where: "购物" });
+      const toC = characters.find(c => c.id === toId);
+      // 刷亲属卡送（群友 2026-12-23）：扣卡主的钱，礼物照样算她送的
+      if (opts && opts.kin) { if (!kinCharge(opts.kin, total, "送给 " + (toC ? toC.remark || toC.name : "TA") + " 的 " + items.map(x => x.name).join("、"), "gift")) return; }
+      else if (spendableOf(walletMaskFor(inGroup ? { groupId: target.id } : { charId: toId })) < total) { toast("余额不足"); return; }
+      else changeWallet(-total, "送礼 " + items.map(x => x.name).join("、").slice(0, 18), "shop", inGroup ? { where: "群聊", groupId: target.id } : toId ? { where: "单聊", charId: toId } : { where: "购物" });
       // 她自己写的那件（购物车「自己写一件」）：描述跟着礼物一起去，TA 收到时才知道她挑的是什么样的
       items.forEach(it => sendGiftToChar(toId, it.custom && it.desc ? it.name + "（" + String(it.desc).slice(0, 120) + "）" : it.name, it.cat, false, inGroup ? target.id : null));
       // ⚠️【送完不自动回复】（她 2026-09-10：「送完等我说完话再点回复，不要送了就回复」）。
@@ -40927,6 +40936,84 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onRespondTransfer: (tid, accept) => respondGroupTransfer(activeGroup.id, tid, accept),
     toast: toast
   }, xtra || {}));
+  // 联机房间要的那一份（进了房间以后，去别的页面它也还挂在树上，所以单拎出来，不写在切页那条链里）
+  const netRoomProps = netHid => ({
+    // 联机房间（2026-11-22）：配角和言秋不带进去（配角跟着主人走；言秋那一支不走这条线路）
+    characters: liveChars.filter(c => !c.npc && !settingsFor(c.id).engineerEyes),
+    profile: profile,
+    apiFor: apiFor,
+    // 房里一起玩小游戏时房主当庄：出题、判输赢、替 NPC 出手走小游戏那条线路（跟单机小游戏同一条）
+    gameApi: () => gameActive,
+    // 跑团那一盒的守密人走线下线路，跟单机跑团同一条
+    offlineApi: () => offlineActive,
+    // 开口走 runProbe(voice)：buildBundle 那一整份白得（four-surfaces-same-context）
+    // 世界书按关键词触发：拿房间里刚说的话一起去匹配（不然只看单聊，房间里聊到的词条触发不了）
+    ctxFor: (char, o) => { const c = ctxFor(char, o); if (o && typeof o.roomText === "string") { try { c.worldbook = loreForContext("chat", [char.id], o.roomText + "\n" + recentChatText(char)); } catch (e) {} } return c; },
+    toast: toast,
+    // 记进记忆走公共那一处（同一起看/一起读）
+    onAddMemory: (text, charId) => keepWhereItHappened({ text: text, charIds: [charId], entry: { source: "netroom", tags: ["联机"] } }),
+    // 面具跟着角色走：TA 认的是哪张面具，房间里就按那张的名字认你（人设那半 ctxFor 本来就照 profileFor 走）
+    youFor: charId => { try { return userName(profileFor(charId) || profile); } catch (e) { return ""; } },
+    // ＋ 里的表情包：她自己能发的那几套；角色能甩的表情和单聊同一份（emotesForChar / emoteMatch）
+    emotePacks: netHid ? [] : emotePacksForGroup(liveChars.map(c => c.id)),
+    emotesFor: charId => emotesForChar(charId),
+    emoteFor: (charId, kw) => emoteMatch(emotesForChar(charId), kw),
+    // 房里角色自拍（默认照这个人能不能出图：接了图像通道、填了外貌或参考照）；出图走单聊那一套 shootCharPhoto，回一张 dataURL
+    selfieOk: charId => { const c = characters.find(x => x.id === charId); return !!(c && typeof imgApiReady === "function" && imgApiReady() && (c.appearance || c.refPhoto)); },
+    // 房里合照：我带来的角色长什么样（名字、外貌、参考照；人设不给），和拿一份点名单画一张合影（顺序＝参考图顺序，人人都有参考照）
+    lookOf: charId => { if (charId === "__self") return profile ? { name: userName(profile), appearance: String(profile.appearance || "").slice(0, 400), photoStyle: "", refPhoto: typeof profile.refPhoto === "string" ? profile.refPhoto : "" } : null;
+      const c = characters.find(x => x.id === charId); return c ? { name: c.remark || c.name, appearance: String(c.appearance || "").slice(0, 400), photoStyle: c.photoStyle || "", refPhoto: typeof c.refPhoto === "string" ? c.refPhoto : "" } : null; },
+    drawCast: async (cast, scene) => {
+      if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 接一个图像模型");
+      const list = (cast || []).filter(x => x && x.refPhoto).slice(0, GROUP_SHOT_MAX).map((x, i) => ({ id: "nr_" + i, name: x.name, appearance: x.appearance || "", refPhoto: x.refPhoto, photoStyle: x.photoStyle || "" }));
+      if (list.length < 2) return null;
+      const lead = list[0];
+      const prompt = buildPhotoPrompt(lead, scene, null, { kind: "group", cast: list });
+      const out = await generateSelfieImage(prompt, list.map(x => x.refPhoto), { minimalPrompt: buildMinimalPhotoPrompt(lead, { kind: "group", cast: list }) });
+      return out && out.blob ? await blobToDataUrl(out.blob) : (out && out.url) || null;
+    },
+    drawPhoto: async (charId, scene, kind) => {
+      const c = characters.find(x => x.id === charId); if (!c || !(typeof imgApiReady === "function" && imgApiReady())) return null;
+      const out = await shootCharPhoto({ char: c, realChar: c, charId, photoKind: kind || "self", photoScene: scene, meShot: false, mySelf: false, uName: userName(profileFor(charId) || profile), askAngle: null, prevShot: null });
+      return out && out.blob ? await blobToDataUrl(out.blob) : (out && out.url) || null;
+    },
+    // 一起听：曲库（只元数据）、此刻在放的、点卡放一首（三种情况照 NetRoom.Core.songPlan 判）、角色说的歌名去找一首
+    songLib: () => { const L = listenRef.current || {}; return (L.songs || []).concat(...(L.playlists || []).map(pl => pl.songs || [])).filter(s0 => s0 && s0.id !== KEEPALIVE_ID && s0.title); },
+    nowSong: () => { if (!player.songId || player.songId === KEEPALIVE_ID) return null; const s0 = resolveSong(player.songId); return s0 ? Object.assign({}, s0, { playing: !!player.playing }) : null; },
+    canNetease: () => !!musicReady,
+    playSong: s0 => playSong(s0),
+    findSong: async q => { const L = listenRef.current || {}, k = String(q || "").trim(); if (!k) return null;
+      const lib = (L.songs || []).concat(...(L.playlists || []).map(pl => pl.songs || []));
+      return lib.find(s0 => s0 && s0.title && k.indexOf(s0.title) >= 0) || await searchSong(k); },
+    // 房间记录每条前面的时间：跟单聊给模型的记录同一种戳（时间感知关着的角色就不标）
+    stampFor: (charId, ts) => aiStampFor(charId, ts),
+    // 一起说：每人那一段跟群通话同一套拼法（groupNowSegs 此刻 + memberPrivateContextFor 私下往来 + groupMemSplit 记忆分流 + groupRelLines 关系）；
+    //   勾了「带上最近单聊」的人才带私聊近况，没勾的只给人设、心情、记忆这些「TA 是谁」的层
+    castFor: async (picks, recallText) => {
+      const people = (picks || []).map(x => characters.find(c => c.id === x.id)).filter(Boolean);
+      const on = c => !!((picks || []).find(x => x.id === c.id) || {}).recent;
+      if (typeof primeQueryVec === "function") await primeQueryVec(recallText || "");
+      const split = groupMemSplit(null, people.map(c => c.id), recallText || "", { limit: 5 + 2 * Math.max(0, people.length - 1) });
+      const cap = groupPersonaBudget(people.length || 1);
+      const desc = people.map(c => { const n = groupNowSegs(c, { interop: on(c) });
+        return "【" + memberLabel(people, c) + "】" + groupPersonaText(c.persona, cap) + charLangLine(c) + n.live + n.grownSeg + n.mdSeg + n.afSeg + n.aSeg + n.zSeg + n.hcSeg + n.ageSeg + n.sbSeg + n.cySeg + n.cpSeg + n.caSeg; }).join("\n\n");
+      const priv = people.map(c => { const seg = memberPrivateContextFor(c, split, { interop: on(c), privateCtxN: on(c) ? 6 : 0 });
+        return seg ? "『" + c.name + "』〔以下只有 " + c.name + " 本人知道，别的成员并不知情〕\n" + seg : ""; }).filter(Boolean).join("\n\n");
+      const shared = formatMemLib(split.shared), rel = groupRelLines(null, people, profile);
+      // 世界书（照群里：在场几个人绑的词条，拿房间刚说的话去触发）＋线上预设（照第一个人聊天设置里挑的那份，单人开口也是这一份）
+      let lore = "", preset = "";
+      try { lore = loreForContext("chat", people.map(c => c.id), recallText || ""); } catch (e) {}
+      try { const pr = people[0] ? ctxFor(people[0]).onlinePreset : ""; preset = pr && String(pr).trim() && typeof onlinePresetBlock === "function" ? onlinePresetBlock(pr) : ""; } catch (e) {}
+      return (preset ? preset + "\n\n" : "") + (lore && lore.trim() ? "【世界书】\n" + lore.trim() + "\n\n" : "") + "【成员】\n" + desc + sameNameNote(people) + (rel ? "\n" + rel : "")
+        + (shared && shared.trim() ? "\n\n【记忆库里大家都知道的事】\n" + shared.trim() : "")
+        + (priv ? "\n\n【每位成员各自和用户的私下往来 · ⚠️隐私边界铁律】\n下面每一段【只属于标注的那位成员本人】。一个成员不知道、也不提另一个成员和用户之间私下说过什么、是什么关系，除非那位成员自己当众说出来。\n" + PRIVATE_IS_BACKGROUND_NOT_AMMO + "\n" + priv : "");
+    },
+    // 「上次聊到哪」前情卡：后台活，照记忆浓缩那几处走 sumRoute（挑过后台线路走后台，没挑跟线上）；自动那次遇上后台「无」/免打扰就不跑
+    recapApi: auto => (auto && bgOff()) ? null : sumRoute(active),
+    // 挂着（群友 2026-12-23「联机好好玩但是每次都不能退出」）：离开这一页房间不拆，只剩一颗小条
+    hidden: netHid, pillOff: !!phoneLock, onLive: setNetLive, onOpen: () => setScreen("netroom"),
+    onBack: goHome
+  });
   let body = null;
   if (!loaded) body = /*#__PURE__*/React.createElement(Empty, {
     text: "加载中…"
@@ -42721,81 +42808,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     myBdays: stampMyBdays(),
     annivs: stampAnnivs(),
     onBack: () => setScreen("home")
-  });else if (screen === "netroom") body = h(window.NetRoomApp, {
-    // 联机房间（2026-11-22）：配角和言秋不带进去（配角跟着主人走；言秋那一支不走这条线路）
-    characters: liveChars.filter(c => !c.npc && !settingsFor(c.id).engineerEyes),
-    profile: profile,
-    apiFor: apiFor,
-    // 房里一起玩小游戏时房主当庄：出题、判输赢、替 NPC 出手走小游戏那条线路（跟单机小游戏同一条）
-    gameApi: () => gameActive,
-    // 跑团那一盒的守密人走线下线路，跟单机跑团同一条
-    offlineApi: () => offlineActive,
-    // 开口走 runProbe(voice)：buildBundle 那一整份白得（four-surfaces-same-context）
-    // 世界书按关键词触发：拿房间里刚说的话一起去匹配（不然只看单聊，房间里聊到的词条触发不了）
-    ctxFor: (char, o) => { const c = ctxFor(char, o); if (o && typeof o.roomText === "string") { try { c.worldbook = loreForContext("chat", [char.id], o.roomText + "\n" + recentChatText(char)); } catch (e) {} } return c; },
-    toast: toast,
-    // 记进记忆走公共那一处（同一起看/一起读）
-    onAddMemory: (text, charId) => keepWhereItHappened({ text: text, charIds: [charId], entry: { source: "netroom", tags: ["联机"] } }),
-    // 面具跟着角色走：TA 认的是哪张面具，房间里就按那张的名字认你（人设那半 ctxFor 本来就照 profileFor 走）
-    youFor: charId => { try { return userName(profileFor(charId) || profile); } catch (e) { return ""; } },
-    // ＋ 里的表情包：她自己能发的那几套；角色能甩的表情和单聊同一份（emotesForChar / emoteMatch）
-    emotePacks: emotePacksForGroup(liveChars.map(c => c.id)),
-    emotesFor: charId => emotesForChar(charId),
-    emoteFor: (charId, kw) => emoteMatch(emotesForChar(charId), kw),
-    // 房里角色自拍（默认照这个人能不能出图：接了图像通道、填了外貌或参考照）；出图走单聊那一套 shootCharPhoto，回一张 dataURL
-    selfieOk: charId => { const c = characters.find(x => x.id === charId); return !!(c && typeof imgApiReady === "function" && imgApiReady() && (c.appearance || c.refPhoto)); },
-    // 房里合照：我带来的角色长什么样（名字、外貌、参考照；人设不给），和拿一份点名单画一张合影（顺序＝参考图顺序，人人都有参考照）
-    lookOf: charId => { if (charId === "__self") return profile ? { name: userName(profile), appearance: String(profile.appearance || "").slice(0, 400), photoStyle: "", refPhoto: typeof profile.refPhoto === "string" ? profile.refPhoto : "" } : null;
-      const c = characters.find(x => x.id === charId); return c ? { name: c.remark || c.name, appearance: String(c.appearance || "").slice(0, 400), photoStyle: c.photoStyle || "", refPhoto: typeof c.refPhoto === "string" ? c.refPhoto : "" } : null; },
-    drawCast: async (cast, scene) => {
-      if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 接一个图像模型");
-      const list = (cast || []).filter(x => x && x.refPhoto).slice(0, GROUP_SHOT_MAX).map((x, i) => ({ id: "nr_" + i, name: x.name, appearance: x.appearance || "", refPhoto: x.refPhoto, photoStyle: x.photoStyle || "" }));
-      if (list.length < 2) return null;
-      const lead = list[0];
-      const prompt = buildPhotoPrompt(lead, scene, null, { kind: "group", cast: list });
-      const out = await generateSelfieImage(prompt, list.map(x => x.refPhoto), { minimalPrompt: buildMinimalPhotoPrompt(lead, { kind: "group", cast: list }) });
-      return out && out.blob ? await blobToDataUrl(out.blob) : (out && out.url) || null;
-    },
-    drawPhoto: async (charId, scene, kind) => {
-      const c = characters.find(x => x.id === charId); if (!c || !(typeof imgApiReady === "function" && imgApiReady())) return null;
-      const out = await shootCharPhoto({ char: c, realChar: c, charId, photoKind: kind || "self", photoScene: scene, meShot: false, mySelf: false, uName: userName(profileFor(charId) || profile), askAngle: null, prevShot: null });
-      return out && out.blob ? await blobToDataUrl(out.blob) : (out && out.url) || null;
-    },
-    // 一起听：曲库（只元数据）、此刻在放的、点卡放一首（三种情况照 NetRoom.Core.songPlan 判）、角色说的歌名去找一首
-    songLib: () => { const L = listenRef.current || {}; return (L.songs || []).concat(...(L.playlists || []).map(pl => pl.songs || [])).filter(s0 => s0 && s0.id !== KEEPALIVE_ID && s0.title); },
-    nowSong: () => { if (!player.songId || player.songId === KEEPALIVE_ID) return null; const s0 = resolveSong(player.songId); return s0 ? Object.assign({}, s0, { playing: !!player.playing }) : null; },
-    canNetease: () => !!musicReady,
-    playSong: s0 => playSong(s0),
-    findSong: async q => { const L = listenRef.current || {}, k = String(q || "").trim(); if (!k) return null;
-      const lib = (L.songs || []).concat(...(L.playlists || []).map(pl => pl.songs || []));
-      return lib.find(s0 => s0 && s0.title && k.indexOf(s0.title) >= 0) || await searchSong(k); },
-    // 房间记录每条前面的时间：跟单聊给模型的记录同一种戳（时间感知关着的角色就不标）
-    stampFor: (charId, ts) => aiStampFor(charId, ts),
-    // 一起说：每人那一段跟群通话同一套拼法（groupNowSegs 此刻 + memberPrivateContextFor 私下往来 + groupMemSplit 记忆分流 + groupRelLines 关系）；
-    //   勾了「带上最近单聊」的人才带私聊近况，没勾的只给人设、心情、记忆这些「TA 是谁」的层
-    castFor: async (picks, recallText) => {
-      const people = (picks || []).map(x => characters.find(c => c.id === x.id)).filter(Boolean);
-      const on = c => !!((picks || []).find(x => x.id === c.id) || {}).recent;
-      if (typeof primeQueryVec === "function") await primeQueryVec(recallText || "");
-      const split = groupMemSplit(null, people.map(c => c.id), recallText || "", { limit: 5 + 2 * Math.max(0, people.length - 1) });
-      const cap = groupPersonaBudget(people.length || 1);
-      const desc = people.map(c => { const n = groupNowSegs(c, { interop: on(c) });
-        return "【" + memberLabel(people, c) + "】" + groupPersonaText(c.persona, cap) + charLangLine(c) + n.live + n.grownSeg + n.mdSeg + n.afSeg + n.aSeg + n.zSeg + n.hcSeg + n.ageSeg + n.sbSeg + n.cySeg + n.cpSeg + n.caSeg; }).join("\n\n");
-      const priv = people.map(c => { const seg = memberPrivateContextFor(c, split, { interop: on(c), privateCtxN: on(c) ? 6 : 0 });
-        return seg ? "『" + c.name + "』〔以下只有 " + c.name + " 本人知道，别的成员并不知情〕\n" + seg : ""; }).filter(Boolean).join("\n\n");
-      const shared = formatMemLib(split.shared), rel = groupRelLines(null, people, profile);
-      // 世界书（照群里：在场几个人绑的词条，拿房间刚说的话去触发）＋线上预设（照第一个人聊天设置里挑的那份，单人开口也是这一份）
-      let lore = "", preset = "";
-      try { lore = loreForContext("chat", people.map(c => c.id), recallText || ""); } catch (e) {}
-      try { const pr = people[0] ? ctxFor(people[0]).onlinePreset : ""; preset = pr && String(pr).trim() && typeof onlinePresetBlock === "function" ? onlinePresetBlock(pr) : ""; } catch (e) {}
-      return (preset ? preset + "\n\n" : "") + (lore && lore.trim() ? "【世界书】\n" + lore.trim() + "\n\n" : "") + "【成员】\n" + desc + sameNameNote(people) + (rel ? "\n" + rel : "")
-        + (shared && shared.trim() ? "\n\n【记忆库里大家都知道的事】\n" + shared.trim() : "")
-        + (priv ? "\n\n【每位成员各自和用户的私下往来 · ⚠️隐私边界铁律】\n下面每一段【只属于标注的那位成员本人】。一个成员不知道、也不提另一个成员和用户之间私下说过什么、是什么关系，除非那位成员自己当众说出来。\n" + PRIVATE_IS_BACKGROUND_NOT_AMMO + "\n" + priv : "");
-    },
-    // 「上次聊到哪」前情卡：后台活，照记忆浓缩那几处走 sumRoute（挑过后台线路走后台，没挑跟线上）；自动那次遇上后台「无」/免打扰就不跑
-    recapApi: auto => (auto && bgOff()) ? null : sumRoute(active),
-    onBack: goHome
-  });else if (screen === "zhaoying") body = h(window.ZhaoyingApp, {
+  });else if (screen === "netroom") body = null;   // 联机不画在这儿：它要能挂着，见下面 netRoomEl
+  else if (screen === "zhaoying") body = h(window.ZhaoyingApp, {
     // 按头像发卡：卡落进跟他的聊天，他在后台做题，做完了点卡看他做（她 2026-10-22）
     onAsk: (charId, testId, scene, guess, lie) => zhaoyingAsk(charId, testId, scene, guess, lie),
     onCharGen: zhaoyingCharGen,
@@ -44070,6 +44084,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   if (phoneLock && !peekPlay && !(screen === "thread" && activeChar && String(activeChar.id) === String(phoneLock.by))) {
     body = h(PhoneLockScreen, { key: "phonelock", lock: phoneLock, character: (characters || []).find(x => String(x.id) === String(phoneLock.by)) || null, wallpaper, onGoChat: () => openChatById(phoneLock.by), onForce: forceUnlockPhone });
   }
+  // 联机：人在这一页就整页画，在房间里去了别的页面就藏着（连线、收消息照旧），小条由它自己画。
+  //   始终挂在树上同一个位置——换位置 React 会拆掉重来，连线就断了
+  const netHere = screen === "netroom" && body === null;
+  const netRoomEl = window.NetRoomApp && (screen === "netroom" || netLive)
+    ? h(ScreenBoundaryClass(), { key: "netroom", screen: netHere ? "netroom" : "netroom·挂着", onBack: () => setScreen("home") }, h(window.NetRoomApp, netRoomProps(!netHere))) : null;
   const _safeTop = { height: screen === "home" ? "env(safe-area-inset-top)" : 0 };
   // 这一页单独换过色的话，发下去的就是换过的那一份（v65.06，她 2026-09-06：
   // 「全部能做主题的页面秋秋都应该可以改」）。没换过时原样发全局那一份——
@@ -44232,7 +44251,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onPause: e => { const el = e.target; if (el.ended) return; if (!userPauseRef.current) interruptedRef.current = true; userPauseRef.current = false; setPlayer(p => p.playing ? { ...p, playing: false } : p); }
   }), /*#__PURE__*/React.createElement("div", {
     className: "flex-1 min-h-0 relative"
-  }, h(ScreenBoundaryClass(), { screen: screen, onBack: () => setScreen("home") }, body)), window.CompanionFloat ? h(window.CompanionFloat, { characters: liveChars, moods: moods, apiFor: apiFor, bgActive: bgActive, toast: toast, ctxFor: ctxFor, profile: profile, chats: chats, groupChats: groupChats, companionRoutineFor: companionRoutineFor, geo: geo, worlds: worlds, screen: screen, music: !!player.playing, hidden: COMPANION_HIDE_SCREENS.has(screen), onOpen: () => setScreen("companion") }) : null, (player.songId && screen !== "listen") ? h(MiniPlayer, {
+  }, h(ScreenBoundaryClass(), { screen: screen, onBack: () => setScreen("home") }, body), netRoomEl), window.CompanionFloat ? h(window.CompanionFloat, { characters: liveChars, moods: moods, apiFor: apiFor, bgActive: bgActive, toast: toast, ctxFor: ctxFor, profile: profile, chats: chats, groupChats: groupChats, companionRoutineFor: companionRoutineFor, geo: geo, worlds: worlds, screen: screen, music: !!player.playing, hidden: COMPANION_HIDE_SCREENS.has(screen), onOpen: () => setScreen("companion") }) : null, (player.songId && screen !== "listen") ? h(MiniPlayer, {
     song: resolveSong(player.songId),
     playing: player.playing,
     loading: player.loading,

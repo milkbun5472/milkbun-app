@@ -909,10 +909,10 @@ if (typeof window !== "undefined") window.CallLog = CallLog;
 // 「在干嘛」认不出来时按【是谁叫的】认（她 2026-10-09：「其他的也来慢慢补吧」）：
 //   一百多处调用不一处处手写，在进 callAI／runProbe 那一刻看一眼调用栈——先认函数名，再认文件。
 //   新加一处调用、表里没有，就显示「其他」；看见哪个常出现就往这两张表里补一行。
-const CALL_FN_LABEL = Object.freeze({"collectRealSongs": "歌单·找真歌", "stampRun": "邮票册·写卡", "generateEssay": "日记·随记", "saveTemperamentAnchors": "写性格·定锚", "onDuelChat": "集邮·对局时聊天", "cameraGenFit": "相机·配一套衣服", "cameraWriteShot": "相机·写一版画面", "cameraLook": "相机·给TA看", "cameraShare": "相机·发给TA", "tripPlan": "相机·旅行排行程", "tripCard": "相机·旅行明信片", "tripMore": "相机·旅行回信／手账", "moviePlan": "相机·电影剧本", "moviePoster": "相机·电影海报", "movieScene": "相机·电影剧照", "moviePremiere": "相机·电影首映", "worldsPlan": "相机·平行人生", "worldCard": "相机·平行人生写真", "worldMore": "相机·平行人生", "driftShot": "相机·漂流相机", "driftReshoot": "相机·漂流相机重拍", "driftDevelop": "相机·漂流相机冲洗", "tourPlan": "相机·巡演排期", "adPlan": "相机·代言策划", "fashionPlan": "相机·时装周策划", "calPlan": "相机·月历策划", "paintPlan": "相机·进画策划", "paintRoom": "相机·进画一幅", "paintWrap": "相机·进画出画廊", "cosPlan": "相机·出cos策划", "cosShot": "相机·出cos一张", "cosWrap": "相机·出cos收工", "ballPlan": "相机·舞会策划", "ballShot": "相机·舞会一张", "ballWrap": "相机·舞会散场", "seriesPlan": "相机·一张接一张策划", "seriesShot": "相机·一张接一张", "seriesWrap": "相机·一张接一张散场", "bookPlan": "相机·入书策划", "bookChapter": "相机·入书一章", "bookWrap": "相机·入书合上书", "calMonth": "相机·月历一页", "fashionStage": "相机·时装周一站", "adShot": "相机·代言一张", "adWrap": "相机·代言收工", "tourStop": "相机·巡演一站", "tourFinale": "相机·巡演谢幕", "showPlan": "相机·真人秀策划", "showGenres": "相机·真人秀想题材", "showEp": "相机·真人秀一期", "showFinale": "相机·真人秀告白夜", "onGenAlt": "小号房·起小号", "onGenPatSig": "拍一拍后缀", "replyDrawerMine": "情侣空间·抽屉回信", "peekDailyEnsure": "查手机·日常联系人", "writeBdayLetter": "生日信", "openBdayPlan": "生日计划", "suggestGroupName": "起群名", "drawLuckyChat": "幸运字符", "stampBeg": "集邮·生日池讨卡", "stampWriteSmall": "集邮·写小卡", "stampWriteSSR": "集邮·写 SSR", "stampInner": "集邮·SSR 换他视角重读", "stampExtra": "集邮·加一面", "stampReshot": "集邮·重拍", "stampPoke": "集邮·戳卡面", "genMyWeek": "我的一周", "regenCharAlt": "论坛·重起小号", "askForumWechat": "论坛·要微信", "spaceHomeTa": "情侣空间·TA 动手", "spaceBookTa": "情侣空间·TA 动笔", "collageArrange": "拼贴·TA 摆", "collageLook": "拼贴·TA 看看动几下", "collageChoose": "拼贴·TA 挑一个", "collageDraft": "拼贴·TA 起稿", "tripBookSearch": "旅行·查机票酒店", "comicFromMessages": "聊天变漫画", "coverCopy": "封面上的字", "studioShoot": "照相馆·拍", "replyToQA": "情侣问答·回答", "pickEmoteNine": "表情包·挑九宫格", "pickMyEmoteNine": "表情包·挑我的九宫格", "extractMemories": "记忆·提取", "extractGroupMemories": "记忆·群聊提取", "splitMemoryToEntries": "记忆·拆条", "generateRelation": "生成关系", "generateMyNpc": "生成我的配角", "generateNpcs": "生成配角", "generateNpc": "生成配角", "generateOfflineGroup": "群线下", "oocAsk": "场外问一句", "oocAskGroup": "群里场外问一句", "generateDiary": "日记", "gachaRedeem": "抽卡兑换", "mkThread": "查手机·聊天记录", "desireTendAllToday": "念头", "sendForumPM": "论坛私信", "openAnon": "匿名提问", "makeupOpen": "和好间", "callSend": "通话", "askYesNo": "问TA答不答应", "askAnonMe": "匿名提问", "_replyTurn": "聊天回复", "wearMatch": "穿搭", "watchKnock": "一起看", "unlinkCouple": "解除情侣", "tripPlanGen": "旅行行程", "summarizeChatRoom": "小房间小结", "schedMaybeSelfRevise": "日程自己改", "runProbeRetry": "重试", "routeWorld": "地图路线", "rerollCoupleQA": "情侣问答", "requestKinshipRaise": "亲属卡加额度", "replyGroup": "群聊", "refreshAnonPersona": "匿名主页", "reactToUserMoment": "回你的朋友圈", "radioAsk": "电台", "pinWishAsChar": "愿望板", "openAnonBox": "匿名箱", "observeRelationshipBShadow": "关系观察", "notifyChapterToChars": "同人文通知", "myClosetGen": "我的衣柜", "momentReplies": "朋友圈评论", "makeupSay": "和好间", "leaveInCoupleSpace": "情侣空间留言", "leaveAtHis": "去TA那儿留言", "ifOpen": "另一种我们", "ifAdvance": "另一种我们", "handPhoneTo": "给TA看手机", "generateTemperamentDraft": "写性格", "genWorldNodes": "地图", "genWorld": "地图", "genWhisper": "悄悄话", "genWeekSpend": "一周消费", "genWatchSession": "一起看", "genWalletProfile": "钱包档案", "genTimelineMusing": "时光轴感慨", "genTakeout": "外卖", "genSnoop": "查手机", "genShop": "购物", "genScheduleWeek": "一周日程", "genScheduleDay": "日程", "genPollVotes": "群投票", "genPhoneApp": "查手机", "genPhoneAll": "查手机", "genNetizenQ": "网友提问", "genMoment": "朋友圈", "genLetterReply": "情书回信", "genGiftThought": "礼物心声", "genExDiaryReply": "交换日记", "genDwellPlace": "去处", "genDateOutfits": "约会穿搭", "genDailySpend": "每日消费", "genCoupleRecall": "情侣回忆", "genCoupleLetter": "情书", "genCoupleDisc": "情侣唱片", "genClosetMore": "衣柜", "genCharPlaylist": "TA的歌单", "genCarrySection": "随身物品", "genCarryAll": "随身物品", "genCalMonth": "日历", "genAnonMe": "匿名主页", "gazeCall": "Ta 眼里", "gardenPlantGen": "种花", "ensureCharForumMeta": "论坛主页", "endCall": "通话小结", "desireMuseFor": "念头", "decidePayLater": "代付", "decideGroupPayLater": "群代付", "charReceiveGiftReact": "收到礼物", "brewAnonPool": "匿名箱", "blockedReaction": "拉黑反应", "backfillMemEmotion": "记忆补情绪", "autoForumForChar": "论坛发帖", "autoBuryCapsuleForChar": "时光胶囊", "astroSignSweep": "星盘", "askAnon": "匿名提问", "answerCoupleQA": "情侣问答", "_pageTheme": "页面配色", "summarizeGroup": "总结群聊", "summarizeChatBlock": "总结聊天", "summarizeChat": "总结聊天", "scenePhotoBrief": "线下照片", "offlineSummaryCall": "线下小结", "offlineRewriteScene": "线下改写", "naiTagsFor": "生图标签", "jpKanaReading": "日文注音", "generateDiaryComment": "日记评论", "_transModel": "翻译", "probeAs": "直播", "probeMany": "直播", "askStranger": "刷视频", "probeStranger": "刷视频", "onSummarizePin": "回忆卡", "onRecall": "回忆卡", "onConnect": "电台", "onStudio": "电台", "onWheelReact": "转盘", "phoneCalendarFor": "查手机·日历", "genForumBoard": "论坛", "loadForumComments": "论坛评论", "genMoreComments": "论坛评论", "refreshForumPMs": "论坛私信", "startForumPM": "论坛私信", "forumMineTick": "论坛", "genRepliesToMe": "论坛回复", "genForumSearch": "论坛搜索"});
+const CALL_FN_LABEL = Object.freeze({"netRoomProps": "联机房间", "collectRealSongs": "歌单·找真歌", "stampRun": "邮票册·写卡", "generateEssay": "日记·随记", "saveTemperamentAnchors": "写性格·定锚", "onDuelChat": "集邮·对局时聊天", "cameraGenFit": "相机·配一套衣服", "cameraWriteShot": "相机·写一版画面", "cameraLook": "相机·给TA看", "cameraShare": "相机·发给TA", "tripPlan": "相机·旅行排行程", "tripCard": "相机·旅行明信片", "tripMore": "相机·旅行回信／手账", "moviePlan": "相机·电影剧本", "moviePoster": "相机·电影海报", "movieScene": "相机·电影剧照", "moviePremiere": "相机·电影首映", "worldsPlan": "相机·平行人生", "worldCard": "相机·平行人生写真", "worldMore": "相机·平行人生", "driftShot": "相机·漂流相机", "driftReshoot": "相机·漂流相机重拍", "driftDevelop": "相机·漂流相机冲洗", "tourPlan": "相机·巡演排期", "adPlan": "相机·代言策划", "fashionPlan": "相机·时装周策划", "calPlan": "相机·月历策划", "paintPlan": "相机·进画策划", "paintRoom": "相机·进画一幅", "paintWrap": "相机·进画出画廊", "cosPlan": "相机·出cos策划", "cosShot": "相机·出cos一张", "cosWrap": "相机·出cos收工", "ballPlan": "相机·舞会策划", "ballShot": "相机·舞会一张", "ballWrap": "相机·舞会散场", "seriesPlan": "相机·一张接一张策划", "seriesShot": "相机·一张接一张", "seriesWrap": "相机·一张接一张散场", "bookPlan": "相机·入书策划", "bookChapter": "相机·入书一章", "bookWrap": "相机·入书合上书", "calMonth": "相机·月历一页", "fashionStage": "相机·时装周一站", "adShot": "相机·代言一张", "adWrap": "相机·代言收工", "tourStop": "相机·巡演一站", "tourFinale": "相机·巡演谢幕", "showPlan": "相机·真人秀策划", "showGenres": "相机·真人秀想题材", "showEp": "相机·真人秀一期", "showFinale": "相机·真人秀告白夜", "onGenAlt": "小号房·起小号", "onGenPatSig": "拍一拍后缀", "replyDrawerMine": "情侣空间·抽屉回信", "peekDailyEnsure": "查手机·日常联系人", "writeBdayLetter": "生日信", "openBdayPlan": "生日计划", "suggestGroupName": "起群名", "drawLuckyChat": "幸运字符", "stampBeg": "集邮·生日池讨卡", "stampWriteSmall": "集邮·写小卡", "stampWriteSSR": "集邮·写 SSR", "stampInner": "集邮·SSR 换他视角重读", "stampExtra": "集邮·加一面", "stampReshot": "集邮·重拍", "stampPoke": "集邮·戳卡面", "genMyWeek": "我的一周", "regenCharAlt": "论坛·重起小号", "askForumWechat": "论坛·要微信", "spaceHomeTa": "情侣空间·TA 动手", "spaceBookTa": "情侣空间·TA 动笔", "collageArrange": "拼贴·TA 摆", "collageLook": "拼贴·TA 看看动几下", "collageChoose": "拼贴·TA 挑一个", "collageDraft": "拼贴·TA 起稿", "tripBookSearch": "旅行·查机票酒店", "comicFromMessages": "聊天变漫画", "coverCopy": "封面上的字", "studioShoot": "照相馆·拍", "replyToQA": "情侣问答·回答", "pickEmoteNine": "表情包·挑九宫格", "pickMyEmoteNine": "表情包·挑我的九宫格", "extractMemories": "记忆·提取", "extractGroupMemories": "记忆·群聊提取", "splitMemoryToEntries": "记忆·拆条", "generateRelation": "生成关系", "generateMyNpc": "生成我的配角", "generateNpcs": "生成配角", "generateNpc": "生成配角", "generateOfflineGroup": "群线下", "oocAsk": "场外问一句", "oocAskGroup": "群里场外问一句", "generateDiary": "日记", "gachaRedeem": "抽卡兑换", "mkThread": "查手机·聊天记录", "desireTendAllToday": "念头", "sendForumPM": "论坛私信", "openAnon": "匿名提问", "makeupOpen": "和好间", "callSend": "通话", "askYesNo": "问TA答不答应", "askAnonMe": "匿名提问", "_replyTurn": "聊天回复", "wearMatch": "穿搭", "watchKnock": "一起看", "unlinkCouple": "解除情侣", "tripPlanGen": "旅行行程", "summarizeChatRoom": "小房间小结", "schedMaybeSelfRevise": "日程自己改", "runProbeRetry": "重试", "routeWorld": "地图路线", "rerollCoupleQA": "情侣问答", "requestKinshipRaise": "亲属卡加额度", "replyGroup": "群聊", "refreshAnonPersona": "匿名主页", "reactToUserMoment": "回你的朋友圈", "radioAsk": "电台", "pinWishAsChar": "愿望板", "openAnonBox": "匿名箱", "observeRelationshipBShadow": "关系观察", "notifyChapterToChars": "同人文通知", "myClosetGen": "我的衣柜", "momentReplies": "朋友圈评论", "makeupSay": "和好间", "leaveInCoupleSpace": "情侣空间留言", "leaveAtHis": "去TA那儿留言", "ifOpen": "另一种我们", "ifAdvance": "另一种我们", "handPhoneTo": "给TA看手机", "generateTemperamentDraft": "写性格", "genWorldNodes": "地图", "genWorld": "地图", "genWhisper": "悄悄话", "genWeekSpend": "一周消费", "genWatchSession": "一起看", "genWalletProfile": "钱包档案", "genTimelineMusing": "时光轴感慨", "genTakeout": "外卖", "genSnoop": "查手机", "genShop": "购物", "genScheduleWeek": "一周日程", "genScheduleDay": "日程", "genPollVotes": "群投票", "genPhoneApp": "查手机", "genPhoneAll": "查手机", "genNetizenQ": "网友提问", "genMoment": "朋友圈", "genLetterReply": "情书回信", "genGiftThought": "礼物心声", "genExDiaryReply": "交换日记", "genDwellPlace": "去处", "genDateOutfits": "约会穿搭", "genDailySpend": "每日消费", "genCoupleRecall": "情侣回忆", "genCoupleLetter": "情书", "genCoupleDisc": "情侣唱片", "genClosetMore": "衣柜", "genCharPlaylist": "TA的歌单", "genCarrySection": "随身物品", "genCarryAll": "随身物品", "genCalMonth": "日历", "genAnonMe": "匿名主页", "gazeCall": "Ta 眼里", "gardenPlantGen": "种花", "ensureCharForumMeta": "论坛主页", "endCall": "通话小结", "desireMuseFor": "念头", "decidePayLater": "代付", "decideGroupPayLater": "群代付", "charReceiveGiftReact": "收到礼物", "brewAnonPool": "匿名箱", "blockedReaction": "拉黑反应", "backfillMemEmotion": "记忆补情绪", "autoForumForChar": "论坛发帖", "autoBuryCapsuleForChar": "时光胶囊", "astroSignSweep": "星盘", "askAnon": "匿名提问", "answerCoupleQA": "情侣问答", "_pageTheme": "页面配色", "summarizeGroup": "总结群聊", "summarizeChatBlock": "总结聊天", "summarizeChat": "总结聊天", "scenePhotoBrief": "线下照片", "offlineSummaryCall": "线下小结", "offlineRewriteScene": "线下改写", "naiTagsFor": "生图标签", "jpKanaReading": "日文注音", "generateDiaryComment": "日记评论", "_transModel": "翻译", "probeAs": "直播", "probeMany": "直播", "askStranger": "刷视频", "probeStranger": "刷视频", "onSummarizePin": "回忆卡", "onRecall": "回忆卡", "onConnect": "电台", "onStudio": "电台", "onWheelReact": "转盘", "phoneCalendarFor": "查手机·日历", "genForumBoard": "论坛", "loadForumComments": "论坛评论", "genMoreComments": "论坛评论", "refreshForumPMs": "论坛私信", "startForumPM": "论坛私信", "forumMineTick": "论坛", "genRepliesToMe": "论坛回复", "genForumSearch": "论坛搜索"});
 const CALL_FILE_LABEL = Object.freeze({"health-core": "健康", "netroom": "联机", "netroom-trpg": "联机·跑团", "pomodoro-core": "番茄钟", "fanfic-core": "同人", "impression-core": "印象卡", "ledger-core": "记账", "zhaoying-core": "照影·性格小测", "assistant": "秋秋", "astro": "星盘", "capsule": "时光胶囊", "fridge": "冰箱", "companion": "桌宠", "debate": "擂台", "dream": "梦境", "dreamjournal": "梦境日记", "fairy-garden": "小世界", "fanfic": "同人文", "games": "小游戏", "health": "健康", "impression": "月度印象", "ledger": "记账", "listen-talk": "一起听", "memo": "备忘录", "pomodoro": "番茄钟", "read": "一起读", "study": "一起学", "style-presets": "文风预设", "tarot": "塔罗", "theater": "小剧场", "trpg": "跑团", "watch": "一起看", "weekly": "周刊"});
 // tag 是调用点自己起的名字：中文直接用；英文那几个翻一下，认不出的不显示（落到「其他」），别把英文摆到她眼前
-const CALL_TAG_LABEL = Object.freeze({ netroom: "联机房间", zhaoying: "照影·性格小测", shike: "时刻", biece: "别册·番外", sim: "模拟器", radio: "电台", mydaily: "查手机·日常联系人", drawer: "情侣空间·抽屉回信", friendreq: "加好友", stamps: "集邮·信里附言", stampstory: "集邮·剧情闯关", stampshop: "集邮·小店", stamppatrol: "集邮·巡查", stampduel: "集邮·对局", stampdispatch: "集邮·派遣", stampcoach: "集邮·教练", live: "直播", shua: "刷视频", phoneWatch: "查手机", "notif-test": "测试通知", astro: "星盘", tarot: "塔罗", "wh-": "悄悄话", "mom-": "朋友圈", health: "健康" });
+const CALL_TAG_LABEL = Object.freeze({ phone: "查手机", netroom: "联机房间", zhaoying: "照影·性格小测", shike: "时刻", biece: "别册·番外", sim: "模拟器", radio: "电台", mydaily: "查手机·日常联系人", drawer: "情侣空间·抽屉回信", friendreq: "加好友", stamps: "集邮·信里附言", stampstory: "集邮·剧情闯关", stampshop: "集邮·小店", stamppatrol: "集邮·巡查", stampduel: "集邮·对局", stampdispatch: "集邮·派遣", stampcoach: "集邮·教练", live: "直播", shua: "刷视频", phoneWatch: "查手机", "notif-test": "测试通知", astro: "星盘", tarot: "塔罗", "wh-": "悄悄话", "mom-": "朋友圈", health: "健康" });
 function callTagLabel(tag) {
   const t = String(tag || "");
   if (!t) return "";
@@ -5250,6 +5250,12 @@ function loreKeywordHit(e, text) {
   for (const term of terms) { const k = norm(term).trim(); if (k && tn.indexOf(k) >= 0) return true; }
   return false;
 }
+// 世界书谁前谁后只有这一处说了算（页面上看到的顺序＝发出去的顺序）：注入顺序大的在前；
+//   同一个数字里照她排过的（ord，她 2026-12-23「每一个数字相同的自由排序」），没排过的按存进来的先后跟在后面
+function loreCmp(a, b) {
+  const o = e => typeof e.ord === "number" ? e.ord : Infinity, x = o(a), y = o(b);
+  return (b.priority || 3) - (a.priority || 3) || (x === y ? 0 : x < y ? -1 : 1) || (a.ts || 0) - (b.ts || 0);
+}
 function selectLore(entries, opts) {
   opts = opts || {};
   const scope = opts.scope || "chat";
@@ -5295,7 +5301,7 @@ function selectLore(entries, opts) {
       scored.slice(0, 2).forEach(x => hit.push(x.e));
     }
   }
-  hit.sort((a, b) => (b.priority || 3) - (a.priority || 3) || (a.ts || 0) - (b.ts || 0));
+  hit.sort(loreCmp);
   return hit;
 }
 // 「照做」那一类不是世界的事实，是她（或她抄来的模板）给模型的【输出指令】——
@@ -13629,6 +13635,103 @@ function looseJSONRepair(raw) {
   try { return JSON.parse(out); } catch (e) { return null; }
 }
 if (typeof window !== "undefined") window.looseJSONRepair = looseJSONRepair;
+// 长篇嵌套 JSON 的最后一道（她 2026-12-23 截图：一万字的 SSR 剧情整张「解析失败」，前面明明写得好好的）：
+//   一份里错一个括号、漏一个引号，JSON.parse 就整份不认。这里一个字一个字往下读，缺的当它在那儿、多的跳过去，
+//   写到一半断掉的，没写完的那一项不要。只在别的办法都不行时才用；读不出东西回 null
+function looseJSONWalk(raw) {
+  const t = String(raw || ""), n = t.length;
+  let i = t.indexOf("{"), cut = false;
+  if (i < 0) return null;
+  const END = {};
+  const ws = () => { while (i < n && /\s/.test(t[i])) i++; };
+  const rest = k => t.slice(k, k + 80);
+  const KEY = /^\s*["“”][A-Za-z_][\w-]*["“”]\s*[:：]/;
+  const OKEY = /^\s*["“”]?([A-Za-z_][\w-]*)(?:["“”]\s*[:：]|["“”](?=\s*[\[{])|\s*[:：])\s*/;       // 对象里的栏名：引号、冒号漏一个也认
+  const AFTER = /^\s*(?:$|[}\]]|[,，]\s*(?:$|["{\[}\]\-\d]|true|false|null|[A-Za-z_]\w*"\s*:))/;           // 正文收住以后该跟的
+  const AFTER_CN = /^\s*(?:\}\s*(?:$|[,\]}])|\]\s*(?:$|[,\]}])|,\s*"[\w-]+"\s*:)/;        // 拿中文引号收尾的，要跟得更像格式才算
+  const str = () => {
+    let out = ""; const i0 = ++i;
+    while (i < n) {
+      const ch = t[i];
+      if (ch === "\\") { const c = t[i + 1];
+        if (c === "u" && /^[0-9a-fA-F]{4}$/.test(t.slice(i + 2, i + 6))) { out += String.fromCharCode(parseInt(t.slice(i + 2, i + 6), 16)); i += 6; continue; }
+        out += c === "n" ? "\n" : c === "t" ? "\t" : c === "r" ? "" : (c || ""); i += 2; continue; }
+      if (ch === '"' || (ch === "”" || ch === "“")) {
+        const r = rest(i + 1);
+        // 收尾的引号漏了：读着读着撞上下一个栏名，退回到这句话真正结束的地方
+        if (ch === '"' && /^[A-Za-z_][\w-]*"\s*:/.test(r)) { const m = /\s*[}\]]*\s*,\s*\{?\s*$/.exec(t.slice(i0, i)); if (m) { const cutN = i - i0 - m.index; i = i0 + m.index; return out.slice(0, Math.max(0, out.length - cutN)); } }
+        if (ch === '"' ? (AFTER.test(r) || KEY.test(r)) : AFTER_CN.test(r)) { i++; return out; }
+      }
+      out += ch; i++;
+    }
+    cut = true; return out;
+  };
+  const firstKey = k => { const m = /^\s*\{\s*"?([\w-]+)"?\s*[:\[]/.exec(rest(k)); return m ? m[1] : ""; };
+  const val = () => {
+    ws(); if (i >= n) { cut = true; return END; }
+    const ch = t[i];
+    if (ch === "{") return obj();
+    if (ch === "[") return arr();
+    if (ch === '"' || ch === "“") return str(false);
+    const m = /^(true|false|null|-?\d+(?:\.\d+)?)/.exec(rest(i));
+    if (m) { i += m[0].length; return JSON.parse(m[0]); }
+    return END;
+  };
+  function obj(noOpen) {   // noOpen：开头那个 { 漏了，直接从栏名读起
+    const o = {}; if (!noOpen) i++;
+    for (;;) {
+      ws(); if (i >= n) { cut = true; return o; }
+      const ch = t[i];
+      if (ch === "}") { i++; return o; }
+      if (ch === "]") return o;                                   // 少了一个 }
+      if (ch === "," || ch === "，") { i++; continue; }
+      if (ch === "{") return o;                                   // 少了一个 }，后面已经是下一项
+      const km = OKEY.exec(rest(i));
+      if (!km) { i++; continue; }
+      const k = km[1]; i += km[0].length;
+      let v = val();
+      // 列表漏了开头那个 [：一项后面紧跟着又是一项，照列表收
+      if (v && typeof v === "object" && !Array.isArray(v) && v !== END && !cut && /^\s*,\s*\{/.test(rest(i))) {
+        const q = [v];
+        while (!cut && /^\s*,\s*\{/.test(rest(i))) { i = t.indexOf("{", i); q.push(obj()); }
+        if (cut && q.length > 1) q.pop();
+        ws(); if (t[i] === "]") i++;
+        v = q;
+      }
+      if (v !== END) o[k] = v;
+      if (cut) return o;
+    }
+  }
+  function arr() {
+    const a = []; let fk = ""; i++;
+    for (;;) {
+      ws(); if (i >= n) { cut = true; break; }
+      const ch = t[i];
+      if (ch === "]") { i++; return a; }
+      if (ch === "," || ch === "，") { i++; continue; }
+      if (KEY.test(rest(i))) { const k0 = OKEY.exec(rest(i))[1];
+        if (!a.length || k0 === fk) { if (!fk) fk = k0; a.push(obj(true)); if (cut) break; continue; }
+        return a; }                            // 少了一个 ]，后面已经是外面那层的下一栏
+      if (ch === "}") {                                           // 多了一个 }，还是少了一个 ]？看后面那一项跟这里的是不是同一种
+        const m = /^\}\s*,?\s*(?=\{)/.exec(rest(i));
+        if (m && fk && firstKey(i + m[0].length) === fk) { i++; continue; }
+        if (/^\}\s*\]/.test(rest(i)) && a.length && typeof a[a.length - 1] === "object") { i++; continue; }
+        return a;
+      }
+      if (ch === "{" && !fk) fk = firstKey(i);
+      else if (ch === "{" && fk && firstKey(i) && firstKey(i) !== fk && !a.some(x => x && typeof x === "object" && firstKey(i) in x)) return a;   // 不是这一列的东西：少了 ]}，交还给外层
+      const at = i, v = val();
+      if (v === END) { if (i === at) i++; continue; }
+      a.push(v);
+      if (cut) break;
+    }
+    if (cut && a.length > 1) a.pop();                             // 断在半路的那一项
+    return a;
+  }
+  const v = obj();
+  return Object.keys(v).length ? v : null;
+}
+if (typeof window !== "undefined") window.looseJSONWalk = looseJSONWalk;
 async function runProbe(p, ctx, probe) {
   let _from = ""; try { _from = callerLabelOf(new Error().stack); } catch (e) {}
   // 两张表都认不出、又没起 tag 的：拿它要干的那件事开头几个字当名字（她 2026-10-18 群里截图：一排「其他」看不出是什么）
@@ -13758,6 +13861,12 @@ async function runProbeInner(p, ctx, probe) {
   if (!parsed && typeof probe.salvage === "function") {
     try { const got = probe.salvage(String(raw || "")); if (got) return got; } catch (_) {}
   }
+  // 最后一道：缺括号、漏引号、写到一半断了的长篇，能读多少读多少。要的那几栏读回一半以上才算数
+  if (!parsed) {
+    const want0 = (() => { try { const x = extractJSON(probe.schemaHint); return x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x) : []; } catch (e) { return []; } })();
+    const lw = looseJSONWalk(raw);
+    if (lw && want0.length && want0.filter(k => lw[k] != null && lw[k] !== "" && !(Array.isArray(lw[k]) && !lw[k].length)).length * 2 >= want0.length) return lw;
+  }
   // probe.once：只要一枪的那种——没解析出来就直接报，不再补打
   if (!parsed && !probe.once && failRetryOn()) {
     try {
@@ -13768,7 +13877,8 @@ async function runProbeInner(p, ctx, probe) {
       raw = again;
     } catch (e) {/* 用第一次的原文报错，信息更接近病因 */}
   }
-  if (!parsed) throw new Error("解析失败：" + String(raw || "").replace(/\s+/g, " ").trim().slice(0, 90));
+  if (!parsed) { const f = String(raw || "").replace(/\s+/g, " ").trim();   // 开头和结尾都带上：是写坏了还是写到一半断了，一眼看得出
+    throw new Error("解析失败：" + f.slice(0, 90) + (f.length > 160 ? " …… " + f.slice(-50) + "（共 " + f.length + " 字）" : "")); }
   return parsed;
 }
 // ============================================================

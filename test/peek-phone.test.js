@@ -278,7 +278,7 @@ test("翻手机：置顶／取消置顶／删好友／拉黑／用她名义回�
   assert.match(a, /peekCutApply\(tgt\.id, step\.do, viewerId, vn\);/);
   assert.match(a, /if \(kind === "unfriend"\) setBlockFor\(id, \{ deleted: true, deletedTs: Date\.now\(\), reqs: \[\], lastWords: "", deletedBy: byId \|\| "", deletedByName: byName \|\| "" \}\);/);
   assert.ok(!/function PeekCutPage\(/.test(c) && !/h\(PeekCutPage/.test(a));
-  assert.match(c, /bk\.deletedByName \? "「" \+ bk\.deletedByName \+ "」翻你手机时删了 TA"/);
+  assert.match(c, /bk\.deletedByName \? "「" \+ bk\.deletedByName \+ "」翻你手机时删了 " \+/);
   assert.match(a, /pChat\(tgt\.id, p => \[\.\.\.p, \{ role: "user", content: step\.text, ts: Date\.now\(\), peekBy: viewerId \}\]\)/);
 });
 
