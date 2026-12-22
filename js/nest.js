@@ -908,19 +908,20 @@
       if (!me) { onLogin(); return; }
       const body = text.trim(); if (!body) return;
       setBusy(true);
-      try { await api("/item/" + item.id + "/comments", { method: "POST", body: { body, parent: to ? to.id : undefined } }); setText(""); setTo(null); await load(); }
+      try { await api("/item/" + item.id + "/comments", { method: "POST", body: { body, parent: to ? to.id : undefined } }); setText(""); setTo(null); if (inputRef.current) inputRef.current.style.height = ""; await load(); }
       catch (e) { props.toast(e.message); }
       setBusy(false);
     };
-    const del = c => requestAppConfirm("擦掉这一条？", c.mine ? "擦掉的是你自己写的这条。" : "你是这件东西的主人，能擦掉别人在你留言簿上写的。", async () => {
+    const del = c => requestAppConfirm("真的擦掉这一条？", (c.mine ? "擦掉的是你自己写的这条。" : "这条是别人写在你留言簿上的。") + "擦掉就找不回来了，确定不是手滑点到的吧？", async () => {
       try { await api("/comment/" + c.id, { method: "DELETE" }); await load(); } catch (e) { props.toast(e.message); }
     }, "擦掉");
     const replyTo = c => { if (!me) { onLogin(); return; } setTo(c); setTimeout(() => inputRef.current && inputRef.current.focus(), 0); };
     const top = (list || []).filter(c => !c.parent), kids = id => (list || []).filter(c => c.parent === id);
     const who = c => h("button", { onClick: () => onUser(c.uid), className: "active:opacity-60", style: { color: "inherit" } }, c.name, h(Badge, { b: c.badge }), c.uid === item.uid ? " · 主人" : "");
-    const tools = c => h("span", { style: { display: "inline-flex", gap: 12 } },
+    // 擦掉推到最右边，离「回她」远远的：挨着放容易手滑点错
+    const tools = c => h("span", { style: { display: "flex", gap: 12 } },
       c.deleted ? null : h("button", { "data-wk": "nestreply", onClick: () => replyTo(c), className: "active:opacity-60" }, "回她"),
-      c.canDelete ? h("button", { "data-wk": "nesterase", onClick: () => del(c), className: "active:opacity-60" }, "擦掉") : null);
+      c.canDelete ? h("button", { "data-wk": "nesterase", onClick: () => del(c), className: "active:opacity-60", style: { marginLeft: "auto" } }, "擦掉") : null);
     // 横格：每 30px 一道线，字的行高也是 30，写上去刚好落在格子里
     const ruled = { backgroundImage: "repeating-linear-gradient(" + t.bg2 + " 0 29px," + t.line + " 29px 30px)", lineHeight: "30px" };
     return h("div", { "data-wk": "nestbook", style: { marginTop: 22 } },
@@ -943,9 +944,11 @@
       h("div", { "data-wk": "nestcompose", style: { marginTop: 12 } },
         to ? h("div", { className: "flex justify-between", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } },
           h("span", null, "回 " + to.name + "：" + String(to.body || "").slice(0, 20)), h("button", { onClick: () => setTo(null), className: "active:opacity-60" }, "不回了")) : null,
-        me ? h("div", { className: "flex", style: { gap: 8 } },
-            h("input", { "data-wk": "input", ref: inputRef, value: text, maxLength: 500, onChange: e => setText(e.target.value), placeholder: to ? "回她一句" : "在留言簿上写一句",
-              className: "flex-1 min-w-0 outline-none", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, padding: "10px 13px" } }),
+        me ? h("div", { className: "flex items-end", style: { gap: 8 } },
+            // 写长了跟着往下长，最多长到 6 行左右再在框里滚
+            h("textarea", { "data-wk": "textarea", ref: inputRef, value: text, maxLength: 500, rows: 1, placeholder: to ? "回她一句" : "在留言簿上写一句",
+              onChange: e => { setText(e.target.value); const el = e.target; el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 160) + "px"; },
+              className: "flex-1 min-w-0 outline-none", style: { resize: "none", lineHeight: 1.5, maxHeight: 160, overflowY: "auto", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, padding: "10px 13px" } }),
             h(Btn, { t, solid: true, disabled: busy || !text.trim(), onClick: send, wk: "nestsignbtn" }, busy ? "……" : "签上"))
           : h(Btn, { t, wide: true, onClick: onLogin, wk: "nestloginask" }, "登录以后才能签")));
   }
