@@ -2180,7 +2180,8 @@
   //   主题台只有一支点缀色，所以从它【算】出三支——认真教就是它本身，一起研究、一教一学
   //   在色环上往两边各转 70°，明暗和浓淡跟它一样，看着是同一套又分得开（soft 是各自的淡底）。
   //   没给点缀色照旧各是各的绿／紫／蓝；给的不是 #hex／rgb() 这种算不动的写法，就三种共用它。
-  const STUDY_MODE_TURN = { today: 110, teach: 0, costudy: 70, nv1: -70, tb: 150, self: -140 };
+  //   「今天」是打开看到的第一页，用主题色本身（她 2026-12-21「怎么和很久以前的颜色都不一样了」：原来转 110°，粉的主题一打开满页是绿）
+  const STUDY_MODE_TURN = { today: 0, teach: 0, costudy: 70, nv1: -70, tb: 150, self: -140 };
   function studyTurnHue(color, deg) {
     const c = String(color || "").trim();
     let r, g, b;
@@ -2200,6 +2201,8 @@
     hh = ((hh + deg) % 360 + 360) % 360;
     return "hsl(" + Math.round(hh) + "," + Math.round(ss * 100) + "%," + Math.round(l * 100) + "%)";
   }
+  // 跟着那一排自己的宽走（cqw）；老系统不认就跟屏宽
+  const STUDY_TAB_UNIT = typeof CSS !== "undefined" && CSS.supports && CSS.supports("width", "1cqw") ? "cqw" : "vw";
   const STUDY_MODE_BASE = {
     today: { accent: "#b0654f", soft: "#f3e3dc", label: "今天", code: "00" },
     teach: { accent: "#657c60", soft: "#e5ebdf", label: "老师批注", code: "01" },
@@ -5881,11 +5884,13 @@
         right: props.onNewRoom ? h("button", { onClick: function () { setRoomPickOpen(true); }, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: studyModeSkin(tab).accent, padding: "4px 2px" } }, "开间房") : null }),
       roomPick,
       // 三种模式是活页夹里三张分隔页：选中那张长高并直接接进下面的纸页，不是普通药丸。
-      h("div", { className: "flex px-4 shrink-0", style: { gap: 5, alignItems: "flex-end", paddingTop: 7, borderBottom: "1px solid " + STUDY_SKIN.line } }, tabs.map(function (tb) {
+      //   六张都只占一行（她 2026-12-21「这个高度都不一样」：四个字的挤成两行，那两张就高出一截）：
+      //   宽度按字数分，字号大到放不下就跟着这一排的宽缩，不折行
+      h("div", { className: "flex px-4 shrink-0", style: { containerType: "inline-size", gap: 5, alignItems: "flex-end", paddingTop: 7, borderBottom: "1px solid " + STUDY_SKIN.line } }, tabs.map(function (tb) {
         const on = tab === tb[0];
         const skin = studyModeSkin(tb[0]);
-        return h("button", { key: tb[0], "data-wk": "studytab", "data-on": on ? "1" : "0", "data-mode": tb[0], onClick: function () { setTab(tb[0]); }, className: "flex-1 outline-none active:opacity-70",
-          style: { minWidth: 0, minHeight: on ? 58 : 49, position: "relative", bottom: -1, marginTop: on ? 0 : 9, padding: "7px 3px 6px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", borderRadius: "12px 12px 0 0", background: on ? STUDY_SKIN.paper : skin.soft, color: on ? STUDY_SKIN.ink : STUDY_SKIN.sub, border: "1px solid " + (on ? STUDY_SKIN.line : skin.accent + "44"), borderTop: "4px solid " + skin.accent, borderBottomColor: on ? STUDY_SKIN.paper : skin.accent + "44", boxShadow: on ? "0 -5px 12px " + STUDY_SKIN.shadow : "none", opacity: on ? 1 : .84, transform: on ? "none" : "translateY(1px)", zIndex: on ? 2 : 1 } },
+        return h("button", { key: tb[0], "data-wk": "studytab", "data-on": on ? "1" : "0", "data-mode": tb[0], onClick: function () { setTab(tb[0]); }, className: "outline-none active:opacity-70",
+          style: { flex: "1 1 auto", whiteSpace: "nowrap", minWidth: 0, minHeight: on ? 58 : 49, position: "relative", bottom: -1, marginTop: on ? 0 : 9, padding: "7px 3px 6px", fontFamily: F_BODY, fontSize: "min(calc(12.5px * var(--app-fs, 1)), 3.4" + STUDY_TAB_UNIT + ")", borderRadius: "12px 12px 0 0", background: on ? STUDY_SKIN.paper : skin.soft, color: on ? STUDY_SKIN.ink : STUDY_SKIN.sub, border: "1px solid " + (on ? STUDY_SKIN.line : skin.accent + "44"), borderTop: "4px solid " + skin.accent, borderBottomColor: on ? STUDY_SKIN.paper : skin.accent + "44", boxShadow: on ? "0 -5px 12px " + STUDY_SKIN.shadow : "none", opacity: on ? 1 : .84, transform: on ? "none" : "translateY(1px)", zIndex: on ? 2 : 1 } },
           h("span", { style: { display: "block", fontFamily: "'Archivo',sans-serif", fontSize: "calc(8px * var(--app-fs, 1))", letterSpacing: ".12em", color: skin.accent, marginBottom: 2 } }, skin.code), tb[1]);
       })),
       panel);

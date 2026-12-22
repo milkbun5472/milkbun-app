@@ -10501,7 +10501,9 @@ function splitBilingual(text, hanLang) {
   return liftBilingualEmote(splitBilingualRaw(text, hanLang));
   function splitBilingualRaw(text, hanLang) {
   // 全角竖线也是那根竖线（群友 2026-11-03：「加竖线为啥没被识别成翻译」——全角 ｜ 没认）。下面 joinBilingualLines 同一句
-  const t = String(text == null ? "" : text).replace(/[｜│︱┃]/g, "|");
+  // 句尾多写一根、或者两根连着写（她 2026-12-22 截图：「英文 | 中文 |」原样摆进气泡）：空的那截不算一段。
+  //   只收尾巴和连着的，打头那根不动——那是另起一行的中译，归 joinBilingualLines
+  const t = String(text == null ? "" : text).replace(/[｜│︱┃]/g, "|").replace(/([^|\s]\s*)\|(?:\s*\|)+/g, "$1|").replace(/([^|\s])\s*\|\s*$/, (m, c, at, all) => all.indexOf("|") < all.lastIndexOf("|") ? c : m);
   const br = typeof bracketBilingual === "function" ? bracketBilingual(t) : null;
   if (br) return br.zh && br.zh.indexOf("<#") >= 0 && typeof stripPauseMarks === "function" ? Object.assign({}, br, { zh: stripPauseMarks(br.zh).trim() }) : br;
   let i = t.indexOf("|");
@@ -10511,6 +10513,8 @@ function splitBilingual(text, hanLang) {
     if (kept.length < segs.length) return splitBilingualRaw(kept.join(" | "), hanLang); }
   if (i !== t.lastIndexOf("|")) return splitBilingualMany(t);
   const orig = t.slice(0, i).trim(), zh = t.slice(i + 1).trim();
+  // 只写了竖线、译文没写：外语那句照留，竖线摘掉，底下「译」现翻
+  if (orig && !zh && !/[\u4e00-\u9fff]/.test(orig) && /[\u3040-\u30ff\uac00-\ud7af\u0400-\u04ffA-Za-z\u00c0-\u024f]/.test(orig)) return { text: orig, zh: "" };
   if (!orig || !zh) return null;
   // 模型偶尔把顺序写反成「中文 | 外语」（她 2026-12-02「为啥有时候模型写翻译会 中文 | 外语」）：原来右边没汉字就整句认不出，
   //   连竖线原样摆进气泡。左边是纯中文、右边是外语（一个汉字都没有，或者带假名的日文）＝写反了，对调过来照常劈
@@ -10577,6 +10581,8 @@ function joinBilingualLines(lines, hanLang, opts) {
     const line = String(x == null ? "" : x);
     const prev = acc.length ? acc[acc.length - 1] : null;
     if (prev != null && /^\s*\|/.test(line) && prev.indexOf("|") < 0) acc[acc.length - 1] = prev + " " + line.trim();
+    // 竖线留在上一行末尾、中译换到下一行：同一回事，接上
+    else if (prev != null && /^[^|\u4e00-\u9fff]*[^|\s\u4e00-\u9fff]\s*\|\s*$/.test(prev) && /[\u4e00-\u9fff]/.test(line) && line.indexOf("|") < 0 && !/^\s*[\[【〔]/.test(line)) acc[acc.length - 1] = prev.trim() + " " + line.trim();
     else acc.push(line);
     return acc;
   }, []);
@@ -13346,10 +13352,13 @@ function birthdayBothLabel(birthday, year) {
 function birthdayLine(char, now) {
   const bd = String((char && char.birthday) || "").trim();
   if (!bd) return "";
-  const both = birthdayBothLabel(bd);
+  // 「今天」照 TA 那只虚拟钟（群友 2026-12-22：钟还在 10 月，生日却按现实的今天提醒）：不传 now 就问 TA 自己的钟，
+  //   跟 dateNote 那两句同一天。这一行原来拿现实的今天，会跟 dateNote 打架
+  const today = now ? new Date(now) : new Date(char && char.id && typeof vclockMap === "function" ? vclockMap(Date.now(), char.id) : Date.now());
+  const both = birthdayBothLabel(bd, today.getFullYear());
   if (!both) return "";
   const lunar = parseLunarBirthday(bd) ? "（你按农历过生日；换算成公历是今年的这一天）" : "";
-  const du = daysUntilBirthday(bd, now || new Date());
+  const du = daysUntilBirthday(bd, today);
   const when = du == null ? "" : du === 0 ? " · 就是今天" : " · 今天离它还有 " + du + " 天";
   return both + lunar + when;
 }
@@ -14061,7 +14070,13 @@ async function summarizeChatBlock(p, ctx, newMsgs) {
   const text = newMsgs.map(m => (m.role === "user" ? ((ctx.profile && ctx.profile.name) || "用户") : ctx.char.name) + ": " + gameChatText(m)).join("\n");
   // 七要素清单（v47.77 借 LNPhone conclusion 规范）：让浓缩段不只记事件、还留住氛围和悬着的事
   const system = "把下面这【一段新对话】浓缩成一小段第三人称记忆。这段要覆盖到（有则写、无则跳，别硬凑）：①发生的关键事件 ②聊的主题 ③两人此刻的关系氛围（如刚吵完在冷战/正在暧昧/和好如初）④用户显露的情绪与需求 ⑤角色的情绪与态度 ⑥未完成的事（答应了没做的、约好的、话说一半的）⑦红包转账礼物照片等功能事件。具体可回看、信息密度高。这是要【追加】到长期记忆末尾的一段，别逐字复述对话、别复述早前已知的旧事、别升华总结。只输出这一段正文，别加标题。";
-  return (await callAI(p, system + gameChatSummaryContext(newMsgs) + "\n\n【新对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "总结聊天" })).trim();
+  // 断流、写到上限的那一半不当成功（群友 2026-12-21「总结记忆失败了，这个站子老是莫名其妙断」）：
+  //   半截的浓缩存进长期记忆就是一段烂尾的话，还会把「已浓缩到哪」往前挪、那一段再也不重浓缩。直接报错，下一轮自己重来
+  let _fin = "";
+  const out = (await callAI(p, system + gameChatSummaryContext(newMsgs) + "\n\n【新对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "总结聊天", onFinish: r => { _fin = String(r || ""); } })).trim();
+  if (!out) throw new Error("浓缩没写出东西");
+  if (_fin === "cut" || _fin === "length") throw new Error(_fin === "cut" ? "浓缩写到一半断了" : "浓缩写到上限没写完");
+  return out;
 }
 // ============================================================
 // storage / utils / geo / mood

@@ -138,7 +138,8 @@ test("这一处也接上了公共那几层，maxTokens 给足", () => {
 
 test("界面：三处 return 套同一个罩子，hook 在所有早返回上面", () => {
   assert.equal((phone.match(/const watchSkin = view =>/g) || []).length, 1, "罩子写了不止一份");
-  assert.equal((phone.match(/return watchSkin\(/g) || []).length, 3, "三处 return（app 里／锁屏／桌面）没都套上");
+  // 后来多了应用商店页和自己做的 app 页，数的是「至少这三处」
+  assert.ok((phone.match(/return watchSkin\(/g) || []).length >= 3, "三处 return（app 里／锁屏／桌面）没都套上");
   // ⚠️这个组件下面有好几处早返回，hook 挂在它们后面就是条件调用，整页会白
   const iHook = phone.indexOf("  useEffect(() => {\n    if (!watch || watch.done || !WK) return;");
   const iRet = phone.indexOf("  if (!char) return h(\"div\", {");
@@ -243,7 +244,7 @@ test("落盘一个入口按 app 分流，不是每个 app 一个函数", () => {
 });
 
 test("界面：相册和便签也接了 drive，一份 drive 三个 app 共用", () => {
-  assert.match(phone, /function AlbumView\(\{ d, char, t, onBack, onRefresh, refreshing, onPeek, onDrawPhoto, drawing, drive, onPhotoEdit \}\)/);
+  assert.match(phone, /function AlbumView\(\{ d, char, t, onBack, onRefresh, refreshing, onPeek, onDrawPhoto, drawing, drive, onPhotoEdit(?:, \w+)* \}\)/);
   assert.match(phone, /function StickyView\(\{ d, char, t, onBack, onRefresh, refreshing, onPeek, drive \}\)/);
   assert.match(phone, /h\(AlbumView, \{ drive: ctx\.drive/);
   assert.match(phone, /h\(StickyView, \{ drive: ctx\.drive/);
