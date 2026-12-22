@@ -13609,6 +13609,103 @@ function looseJSONRepair(raw) {
   try { return JSON.parse(out); } catch (e) { return null; }
 }
 if (typeof window !== "undefined") window.looseJSONRepair = looseJSONRepair;
+// 长篇嵌套 JSON 的最后一道（她 2026-12-23 截图：一万字的 SSR 剧情整张「解析失败」，前面明明写得好好的）：
+//   一份里错一个括号、漏一个引号，JSON.parse 就整份不认。这里一个字一个字往下读，缺的当它在那儿、多的跳过去，
+//   写到一半断掉的，没写完的那一项不要。只在别的办法都不行时才用；读不出东西回 null
+function looseJSONWalk(raw) {
+  const t = String(raw || ""), n = t.length;
+  let i = t.indexOf("{"), cut = false;
+  if (i < 0) return null;
+  const END = {};
+  const ws = () => { while (i < n && /\s/.test(t[i])) i++; };
+  const rest = k => t.slice(k, k + 80);
+  const KEY = /^\s*["“”][A-Za-z_][\w-]*["“”]\s*[:：]/;
+  const OKEY = /^\s*["“”]?([A-Za-z_][\w-]*)(?:["“”]\s*[:：]|["“”](?=\s*[\[{])|\s*[:：])\s*/;       // 对象里的栏名：引号、冒号漏一个也认
+  const AFTER = /^\s*(?:$|[}\]]|[,，]\s*(?:$|["{\[}\]\-\d]|true|false|null|[A-Za-z_]\w*"\s*:))/;           // 正文收住以后该跟的
+  const AFTER_CN = /^\s*(?:\}\s*(?:$|[,\]}])|\]\s*(?:$|[,\]}])|,\s*"[\w-]+"\s*:)/;        // 拿中文引号收尾的，要跟得更像格式才算
+  const str = () => {
+    let out = ""; const i0 = ++i;
+    while (i < n) {
+      const ch = t[i];
+      if (ch === "\\") { const c = t[i + 1];
+        if (c === "u" && /^[0-9a-fA-F]{4}$/.test(t.slice(i + 2, i + 6))) { out += String.fromCharCode(parseInt(t.slice(i + 2, i + 6), 16)); i += 6; continue; }
+        out += c === "n" ? "\n" : c === "t" ? "\t" : c === "r" ? "" : (c || ""); i += 2; continue; }
+      if (ch === '"' || (ch === "”" || ch === "“")) {
+        const r = rest(i + 1);
+        // 收尾的引号漏了：读着读着撞上下一个栏名，退回到这句话真正结束的地方
+        if (ch === '"' && /^[A-Za-z_][\w-]*"\s*:/.test(r)) { const m = /\s*[}\]]*\s*,\s*\{?\s*$/.exec(t.slice(i0, i)); if (m) { const cutN = i - i0 - m.index; i = i0 + m.index; return out.slice(0, Math.max(0, out.length - cutN)); } }
+        if (ch === '"' ? (AFTER.test(r) || KEY.test(r)) : AFTER_CN.test(r)) { i++; return out; }
+      }
+      out += ch; i++;
+    }
+    cut = true; return out;
+  };
+  const firstKey = k => { const m = /^\s*\{\s*"?([\w-]+)"?\s*[:\[]/.exec(rest(k)); return m ? m[1] : ""; };
+  const val = () => {
+    ws(); if (i >= n) { cut = true; return END; }
+    const ch = t[i];
+    if (ch === "{") return obj();
+    if (ch === "[") return arr();
+    if (ch === '"' || ch === "“") return str(false);
+    const m = /^(true|false|null|-?\d+(?:\.\d+)?)/.exec(rest(i));
+    if (m) { i += m[0].length; return JSON.parse(m[0]); }
+    return END;
+  };
+  function obj(noOpen) {   // noOpen：开头那个 { 漏了，直接从栏名读起
+    const o = {}; if (!noOpen) i++;
+    for (;;) {
+      ws(); if (i >= n) { cut = true; return o; }
+      const ch = t[i];
+      if (ch === "}") { i++; return o; }
+      if (ch === "]") return o;                                   // 少了一个 }
+      if (ch === "," || ch === "，") { i++; continue; }
+      if (ch === "{") return o;                                   // 少了一个 }，后面已经是下一项
+      const km = OKEY.exec(rest(i));
+      if (!km) { i++; continue; }
+      const k = km[1]; i += km[0].length;
+      let v = val();
+      // 列表漏了开头那个 [：一项后面紧跟着又是一项，照列表收
+      if (v && typeof v === "object" && !Array.isArray(v) && v !== END && !cut && /^\s*,\s*\{/.test(rest(i))) {
+        const q = [v];
+        while (!cut && /^\s*,\s*\{/.test(rest(i))) { i = t.indexOf("{", i); q.push(obj()); }
+        if (cut && q.length > 1) q.pop();
+        ws(); if (t[i] === "]") i++;
+        v = q;
+      }
+      if (v !== END) o[k] = v;
+      if (cut) return o;
+    }
+  }
+  function arr() {
+    const a = []; let fk = ""; i++;
+    for (;;) {
+      ws(); if (i >= n) { cut = true; break; }
+      const ch = t[i];
+      if (ch === "]") { i++; return a; }
+      if (ch === "," || ch === "，") { i++; continue; }
+      if (KEY.test(rest(i))) { const k0 = OKEY.exec(rest(i))[1];
+        if (!a.length || k0 === fk) { if (!fk) fk = k0; a.push(obj(true)); if (cut) break; continue; }
+        return a; }                            // 少了一个 ]，后面已经是外面那层的下一栏
+      if (ch === "}") {                                           // 多了一个 }，还是少了一个 ]？看后面那一项跟这里的是不是同一种
+        const m = /^\}\s*,?\s*(?=\{)/.exec(rest(i));
+        if (m && fk && firstKey(i + m[0].length) === fk) { i++; continue; }
+        if (/^\}\s*\]/.test(rest(i)) && a.length && typeof a[a.length - 1] === "object") { i++; continue; }
+        return a;
+      }
+      if (ch === "{" && !fk) fk = firstKey(i);
+      else if (ch === "{" && fk && firstKey(i) && firstKey(i) !== fk && !a.some(x => x && typeof x === "object" && firstKey(i) in x)) return a;   // 不是这一列的东西：少了 ]}，交还给外层
+      const at = i, v = val();
+      if (v === END) { if (i === at) i++; continue; }
+      a.push(v);
+      if (cut) break;
+    }
+    if (cut && a.length > 1) a.pop();                             // 断在半路的那一项
+    return a;
+  }
+  const v = obj();
+  return Object.keys(v).length ? v : null;
+}
+if (typeof window !== "undefined") window.looseJSONWalk = looseJSONWalk;
 async function runProbe(p, ctx, probe) {
   let _from = ""; try { _from = callerLabelOf(new Error().stack); } catch (e) {}
   // 两张表都认不出、又没起 tag 的：拿它要干的那件事开头几个字当名字（她 2026-10-18 群里截图：一排「其他」看不出是什么）
@@ -13738,6 +13835,12 @@ async function runProbeInner(p, ctx, probe) {
   if (!parsed && typeof probe.salvage === "function") {
     try { const got = probe.salvage(String(raw || "")); if (got) return got; } catch (_) {}
   }
+  // 最后一道：缺括号、漏引号、写到一半断了的长篇，能读多少读多少。要的那几栏读回一半以上才算数
+  if (!parsed) {
+    const want0 = (() => { try { const x = extractJSON(probe.schemaHint); return x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x) : []; } catch (e) { return []; } })();
+    const lw = looseJSONWalk(raw);
+    if (lw && want0.length && want0.filter(k => lw[k] != null && lw[k] !== "" && !(Array.isArray(lw[k]) && !lw[k].length)).length * 2 >= want0.length) return lw;
+  }
   // probe.once：只要一枪的那种——没解析出来就直接报，不再补打
   if (!parsed && !probe.once && failRetryOn()) {
     try {
@@ -13748,7 +13851,8 @@ async function runProbeInner(p, ctx, probe) {
       raw = again;
     } catch (e) {/* 用第一次的原文报错，信息更接近病因 */}
   }
-  if (!parsed) throw new Error("解析失败：" + String(raw || "").replace(/\s+/g, " ").trim().slice(0, 90));
+  if (!parsed) { const f = String(raw || "").replace(/\s+/g, " ").trim();   // 开头和结尾都带上：是写坏了还是写到一半断了，一眼看得出
+    throw new Error("解析失败：" + f.slice(0, 90) + (f.length > 160 ? " …… " + f.slice(-50) + "（共 " + f.length + " 字）" : "")); }
   return parsed;
 }
 // ============================================================
