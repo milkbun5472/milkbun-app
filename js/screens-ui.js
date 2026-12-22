@@ -4260,6 +4260,7 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
   // 用哪张面具付（她 2026-10-29「来我们慢慢开始分吧」）：""＝主面具。这一单就记在这张面具名下，查手机按它挡
   const [payMask, setPayMask] = useState("");
   const [custom, setCustom] = useState(null); // 「自己写一件」那张表：{ name, desc, price }，null＝没开
+  const [giftKin, setGiftKin] = useState("");   // 送礼用什么付：""＝我的钱包，否则是哪张亲属卡
   const [sheet, setSheet] = useState(null); // "actions" | "gift" | "paylater" | "kinship" | {kind:"regift",orderId}
   const [now, setNow] = useState(Date.now());
   const [detail, setDetail] = useState(null);   // 点开的那件商品（以前商品根本点不进去）
@@ -4595,8 +4596,8 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
     // 只把「用余额买」摆在外面；挑面具、送礼/代付/亲属卡收进两格，点开才出来
     const maskOn = !payAs && Array.isArray(payMasks) && payMasks.length > 1;
     const maskNow = maskOn ? ((payMasks.find(m => m.id === payMask) || payMasks[0] || {}).label || "") : "";
-    const others = payAs ? [] : [["送礼", "付款后送给角色", () => setSheet("gift")], ["代付", "请角色/群帮我付", () => setSheet("paylater")]]
-      .concat(cards.length > 0 ? [["用亲属卡付", "刷角色的钱", () => setSheet("kinship")]] : []);
+    const others = payAs ? [] : [["送礼", cards.length ? "送给角色，也能刷亲属卡" : "付款后送给角色", () => { setGiftKin(""); setSheet("gift"); }], ["代付", "请角色/群帮我付", () => setSheet("paylater")]]
+      .concat(cards.length > 0 ? [["用亲属卡付", "给自己买，刷角色的钱", () => setSheet("kinship")]] : []);
     sheetEl = h(Sheet, { onClose: () => { setSheet(null); setActFold(""); } },
       h(Eyebrow, { style: { marginBottom: 12 } }, "结算 " + selCount + " 件 · 合计 ¥" + selTotal),
       // 这次只买其中几件、剩下留在购物车（她 2026-10-31）：只列购物车里不止一件的那几行
@@ -4627,8 +4628,9 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
     // 礼物永远是送给一个人的，群只是送的场合。
     sheetEl = h(Sheet, { onClose: () => setSheet(null) },
       h(Eyebrow, { style: { marginBottom: 12 } }, "送给谁"),
+      h("div", { style: { marginBottom: 10 } }, h(KinPayPick, { value: giftKin, onChange: setGiftKin, accent: MSHOP.orange })),
       h("div", { className: "space-y-1 max-h-80 overflow-y-auto" },
-        h(PeopleTree, { people: characters, row: c => h("button", { "data-wk": "shoppickrow", "data-part": "char", key: c.id, onClick: () => { setSheet(null); onCheckout(sel, "gift", { type: "char", id: c.id }, { pick: pickN }); setSel([]); }, className: "w-full flex items-center gap-3 py-2.5 active:opacity-60" },
+        h(PeopleTree, { people: characters, row: c => h("button", { "data-wk": "shoppickrow", "data-part": "char", key: c.id, onClick: () => { setSheet(null); onCheckout(sel, "gift", { type: "char", id: c.id }, { pick: pickN, kin: giftKin }); setSel([]); }, className: "w-full flex items-center gap-3 py-2.5 active:opacity-60" },
           h(Avatar, { character: c, size: 38, radius: 9 }),
           h("span", { "data-wk": "shoppickname", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, c.remark || c.name)) }),
         (groups || []).map(g => h("button", { "data-wk": "shoppickrow", "data-part": "group", key: g.id, onClick: () => setSheet({ kind: "giftgroup", id: g.id }), className: "w-full flex items-center gap-3 py-2.5 active:opacity-60" },
@@ -4642,7 +4644,7 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
       h("div", { "data-wk": "shopsheethint", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } },
         "当着大家的面递过去，不走快递。送完你还能接着说话，说完按【回复】大家再一起接。"),
       mem.length
-        ? h("div", { className: "space-y-1 max-h-80 overflow-y-auto" }, mem.map(c => h("button", { "data-wk": "shoppickrow", "data-part": "member", key: c.id, onClick: () => { const gid = sheet.id; setSheet(null); onCheckout(sel, "gift", { type: "group", id: gid, toId: c.id }, { pick: pickN }); setSel([]); }, className: "w-full flex items-center gap-3 py-2.5 active:opacity-60" },
+        ? h("div", { className: "space-y-1 max-h-80 overflow-y-auto" }, mem.map(c => h("button", { "data-wk": "shoppickrow", "data-part": "member", key: c.id, onClick: () => { const gid = sheet.id; setSheet(null); onCheckout(sel, "gift", { type: "group", id: gid, toId: c.id }, { pick: pickN, kin: giftKin }); setSel([]); }, className: "w-full flex items-center gap-3 py-2.5 active:opacity-60" },
             h(Avatar, { character: c, size: 38, radius: 9 }),
             h("span", { "data-wk": "shoppickname", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, c.remark || c.name))))
         : h("div", { "data-wk": "shopempty", "data-part": "group", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, padding: "10px 2px", lineHeight: 1.7 } }, "这个群里还没有成员。"));
@@ -4846,6 +4848,7 @@ function Takeout({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, payAs, 
   const [remark, setRemark] = useState("");   // 给店家的备注
   const [at, setAt] = useState(0);   // 预约送达：0＝尽快；否则几点到（群里 2026-10-30「外卖可不可以选择配送时间」）
   const [say, setSay] = useState("");         // 给TA点时，写在单子上的一句话
+  const [kin, setKin] = useState("");         // 给TA点时用什么付：""＝我的钱包，否则是哪张亲属卡
   const [openLog, setOpenLog] = useState(null); // 「吃过的」点开看全的那一条
   const [now, setNow] = useState(Date.now());
   const listRef = useRef(null);
@@ -4864,10 +4867,10 @@ function Takeout({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, payAs, 
   const bagCount = bagItems.reduce((s, x) => s + x.qty, 0);
   const bagTotal = Math.round(bagItems.reduce((s, x) => s + x.price * x.qty, 0) * 100) / 100;
   const bump = (uid, dlt) => setQty(p => ({ ...p, [uid]: Math.max(0, Math.min(20, (p[uid] || 0) + dlt)) }));
-  const openShop = s => { setQty({}); setRemark(""); setSay(""); setAt(0); setShop(s); };
+  const openShop = s => { setQty({}); setKin(""); setRemark(""); setSay(""); setAt(0); setShop(s); };
   const leaveShop = () => { setShop(null); setQty({}); setPay(false); setPayMode(null); };
   const submit = (mode, target) => {
-    const ok = onOrder({ shop: shop.name, items: bagItems, remark, note: mode === "forchar" ? say : "", at }, mode, target, { mask: payMask });
+    const ok = onOrder({ shop: shop.name, items: bagItems, remark, note: mode === "forchar" ? say : "", at }, mode, target, { mask: payMask, kin: mode === "forchar" ? kin : "" });
     if (ok !== false) { leaveShop(); if (mode !== "forchar") setNav("orders"); }
   };
   const doGen = () => { if (!busy) onGen(slot, search); };
@@ -4893,8 +4896,8 @@ function Takeout({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, payAs, 
     const modes = payAs ? [["his", "用" + payAs.name + "的钱付", "他还有 ¥" + payAs.balance + "，送到你这儿"]] : [
       ["buy", "自己付", "余额 ¥" + (walletOf ? walletOf(payMask) : wallet)],
       ["paylater", "找TA代付", "发到聊天里，TA决定付不付"],
-      cards.length ? ["kinship", "刷亲属卡", "花的是TA的钱"] : null,
-      ["forchar", "给TA点一份", "送到TA那儿，聊天里会出一张小票"]
+      cards.length ? ["kinship", "刷亲属卡", "给自己点，花的是TA的钱"] : null,
+      ["forchar", "给TA点一份", "送到TA那儿，聊天里会出一张小票" + (cards.length ? "；也能刷亲属卡" : "")]
     ].filter(Boolean);
     let targets = null;
     if (payMode === "paylater") targets = [
@@ -4965,6 +4968,7 @@ function Takeout({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, payAs, 
             on && targets ? h("div", { "data-wk": "tkopaytargets", style: { padding: "0 12px 6px", borderTop: "1px solid " + MTAKE.line } },
               k === "forchar" ? h("input", { "data-wk": "tkosay", value: say, onChange: e => setSay(e.target.value), maxLength: 80, placeholder: "写一句给TA（印在小票上，可以不写）",
                 style: Object.assign({}, inputStyle, { margin: "10px 0 4px" }) }) : null,
+              k === "forchar" ? h("div", { style: { marginBottom: 8 } }, h(KinPayPick, { value: kin, onChange: setKin, accent: MTAKE.ink })) : null,
               targets.length ? targets : h("div", { "data-wk": "tkoempty", "data-part": "targets", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: MTAKE.dim, padding: "12px 2px" } }, "还没有可以选的人")) : null);
         }),
         h("div", { style: { height: 20 } })));

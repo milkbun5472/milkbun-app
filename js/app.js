@@ -1098,7 +1098,7 @@ function App() {
       },
       kinship: () => {
         if (!target || target.type !== "char") { toast("请选择亲属卡"); return false; }
-        payWithKinship(target.id, [item], total);
+        return payWithKinship(target.id, [item], total);   // 额度不够就停在结算页，别把点好的单收走
       },
       paylater: () => {
         if (!target) { toast("请选择代付对象"); return false; }
@@ -1114,8 +1114,13 @@ function App() {
       forchar: () => {
         const char = target && target.type === "char" ? characters.find(c => c.id === target.id) : null;
         if (!char) { toast("请选择给谁点"); return false; }
-        if (spendableOf(maskKeyOf(char.id)) < total) { toast("余额不足"); return false; }
-        changeWallet(-total, "给 " + (char.remark || char.name) + " 点外卖 " + item.takeout.shop, "shop", { where: "外卖", charId: char.id });
+        // 刷亲属卡给TA点（群友 2026-12-23）：扣卡主的钱；TA自己给的那张也能刷
+        const payText = "给 " + (char.remark || char.name) + " 点外卖 " + item.takeout.shop;
+        if (opts && opts.kin) { if (!kinCharge(opts.kin, total, payText + "：" + item.takeout.items.join("、"), "takeout")) return false; }
+        else {
+          if (spendableOf(maskKeyOf(char.id)) < total) { toast("余额不足"); return false; }
+          changeWallet(-total, payText, "shop", { where: "外卖", charId: char.id });
+        }
         const now = Date.now();
         const _arr = item.arriveTs || (now + deliverMsForCat("food", item.name));
         const _hm = d => { const x = new Date(d); return String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0"); };
@@ -38380,7 +38385,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       toast("下单成功 · " + items.length + " 件，等待发货");
     } else if (mode === "kinship") {
       if (!target || target.type !== "char") { toast("请选择亲属卡"); return; }
-      payWithKinship(target.id, items, total);
+      if (!payWithKinship(target.id, items, total)) return;   // 没刷成，东西留在购物车
       takeFromCart(uids, pick);
     } else if (mode === "gift") {
       // 群里送：target.id 是群，target.toId 才是收礼的那个人（她 2026-09-10）。
@@ -38388,8 +38393,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const inGroup = target && target.type === "group";
       const toId = target && (inGroup ? target.toId : target.type === "char" ? target.id : null);
       if (!toId) { toast(inGroup ? "请选择送给群里的谁" : "请选择送礼对象"); return; }
-      if (spendableOf(walletMaskFor(inGroup ? { groupId: target.id } : { charId: toId })) < total) { toast("余额不足"); return; }
-      changeWallet(-total, "送礼 " + items.map(x => x.name).join("、").slice(0, 18), "shop", inGroup ? { where: "群聊", groupId: target.id } : toId ? { where: "单聊", charId: toId } : { where: "购物" });
+      const toC = characters.find(c => c.id === toId);
+      // 刷亲属卡送（群友 2026-12-23）：扣卡主的钱，礼物照样算她送的
+      if (opts && opts.kin) { if (!kinCharge(opts.kin, total, "送给 " + (toC ? toC.remark || toC.name : "TA") + " 的 " + items.map(x => x.name).join("、"), "gift")) return; }
+      else if (spendableOf(walletMaskFor(inGroup ? { groupId: target.id } : { charId: toId })) < total) { toast("余额不足"); return; }
+      else changeWallet(-total, "送礼 " + items.map(x => x.name).join("、").slice(0, 18), "shop", inGroup ? { where: "群聊", groupId: target.id } : toId ? { where: "单聊", charId: toId } : { where: "购物" });
       // 她自己写的那件（购物车「自己写一件」）：描述跟着礼物一起去，TA 收到时才知道她挑的是什么样的
       items.forEach(it => sendGiftToChar(toId, it.custom && it.desc ? it.name + "（" + String(it.desc).slice(0, 120) + "）" : it.name, it.cat, false, inGroup ? target.id : null));
       // ⚠️【送完不自动回复】（她 2026-09-10：「送完等我说完话再点回复，不要送了就回复」）。
