@@ -22330,7 +22330,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const me = userName(profileFor(char.id) || profile);
     const step = o.building ? (o.app ? "正在照你们商量好的改「" + o.app.name + "」，要等几分钟" : "已经动手了，手机正在写代码，要等几分钟") : o.app ? "「" + o.app.name + "」已经做出来了，就开在你们面前" : "还在商量，没开始做";
     const had = (loadJSON("x_makerApps", []) || []).map(x => x && x.name).filter(Boolean).slice(0, 30);
-    const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·一起造",
+    const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·一起造", images: o.images || [],
       instruction: "你和" + me + "正用手机上的「造物集」一起做一个小 app，边做边发消息聊。这是你俩在一块儿玩，不是你在接单：" + me + "拿主意，你有想法就说，没想法就不硬凑，也可以逗两句、岔开、嫌弃、顺嘴提起别的；不用每次都总结、列几条、反问需求。代码由手机来写，" + me + "点了按钮才写。\n"
         + "【手机做得到的】页面能点、能画、能动，样子随便做；能让模型现写一段内容，能让你或别人在里面开口说话，能画图（带上谁就画谁），能放照片、也给你看，能用你的声音念出来，能照世界书的设定来，能把里面的东西转发到聊天、让人记住，做过的都存得住；也接得上日历、天气、提醒和主屏；看得到衣柜和行程，能录音、发朋友圈和论坛，能每天自己备一份新的。这是手机的本事，不是点子，别照着它报菜名。\n"
         // 她 2026-12-24「为啥问他们做啥大家都提记账」：原来那段头一句是「能记东西」、末尾是看账本，又没说点子从哪儿来，谁都挑最顺手的那个
@@ -22339,6 +22339,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "【现在到哪一步】" + step + "\n"
         + (o.app ? "【这个 app】" + o.app.name + (o.app.desc ? "，" + o.app.desc : "") + (o.app.words ? "\n页面上写着：" + o.app.words : "") + "\n你知道的就是这些字，颜色、大小、位置听" + me + "说。\n" : "")
         + (o.rows.length ? "【你们在这儿说过的】\n" + o.rows.map(r => r.role === "note" ? "（" + r.content + "）" : (r.role === "user" ? me : char.name) + "：" + r.content).join("\n") + "\n" : "")
+        + (o.images && o.images.length ? "【跟着的 " + o.images.length + " 张图】是" + me + "刚才那几句里发给你看的，看了再说话。\n" : "")
         + stampVoice(char, true) + "轮到你说了，接着最后那句，跟平时给" + me + "发消息一样，一条就是一个气泡。你在这儿前面说过的话要是跟平时的样子不像，照平时的来，别跟着它走。", schemaHint: "{\"say\":[\"你说的话\"]}" });
     const l = (Array.isArray(d && d.say) ? d.say : [d && d.say]).map(x => String(x == null ? "" : x).trim()).filter(Boolean);
     if (!l.length) throw new Error("TA 没说出话来");
@@ -43619,7 +43620,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     toast: toast,
     now: () => (typeof vclockNow === "function" ? vclockNow() : new Date()).getTime(),
     // sofar：上一枪写断了的那一截，接着它往下写
-    onPlan: async instruction => { const raw = await callAI(active, instruction, [{ role: "user", content: "列出来。" }], { ...LONG_WRITE, noBi: true, tag: "maker", logLabel: "造物集·列步骤" }); let d = null; try { d = extractJSON(raw); } catch (e) {} return d || looseJSONWalk(raw); },
+    onPlan: async (instruction, images) => { const raw = await callAI(active, instruction, [{ role: "user", content: "列出来。", ...(images && images.length ? { imageDataUrls: images } : {}) }], { ...LONG_WRITE, noBi: true, tag: "maker", logLabel: "造物集·列步骤" }); let d = null; try { d = extractJSON(raw); } catch (e) {} return d || looseJSONWalk(raw); },
     onBuild: (instruction, onDelta, sofar, images) => callAI(active, instruction, sofar ? [{ role: "user", content: "交出这一份。", ...(images && images.length ? { imageDataUrls: images } : {}) }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }] : [{ role: "user", content: "交出这一份。", ...(images && images.length ? { imageDataUrls: images } : {}) }], { ...LONG_WRITE, onDelta, noBi: true, tag: "maker", logLabel: "造物集·造" }),
     onWrite: makerWrite,
     onSay: makerSay,

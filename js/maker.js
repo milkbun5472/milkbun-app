@@ -60,7 +60,7 @@
     const a = newApp(Object.assign(r, { src: "other", name: r.name || title })); if (nid) patchApp(a.id, { nest: nid });
     return { app: appOf(a.id), updated: false };
   }
-  function delApp(id) { const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); wipeData(id); [HK(id), PK(id), WK(id)].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) drop(TK(a.desk)); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
+  function delApp(id) { const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); wipeData(id); [HK(id), PK(id), WK(id)].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) dropTalk(a.desk); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
 
   // ───────── 和TA一起造的工作间（她 2026-12-24「可以选和角色一起做边做边聊的那种」） ─────────
   //   一张桌子一份：{ charId, appId, cut, rows }。cut＝聊到第几句时已经动过手了，下次「照刚才说的改」只交后面的。
@@ -75,14 +75,19 @@
   function newDesk(charId, appId) {
     const id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     saveJSON(TK(id), { charId, appId: appId || "", cut: 0, rows: [] });
-    if (appId) { const a = appOf(appId); if (a && a.desk) drop(TK(a.desk)); patchApp(appId, { desk: id, mate: charId }); } else saveJSON(DESKS, [id].concat(desksOpen()));
+    if (appId) { const a = appOf(appId); if (a && a.desk) dropTalk(a.desk); patchApp(appId, { desk: id, mate: charId }); } else saveJSON(DESKS, [id].concat(desksOpen()));
     return id;
   }
-  const dropDesk = id => { saveJSON(DESKS, desksOpen().filter(x => x !== id)); drop(TK(id)); dropHalf("b:" + id); pinged(); };
+  // 聊天里发的图（她 2026-12-24「讨论的时候想发新图咋办」）：图进图库，那一句上只留记号；没配字的那句 content 写「（发了图）」、bare 标着，气泡里不画这几个字
+  const rowPics = rows => rows.reduce((l, r) => l.concat(r.role === "user" && Array.isArray(r.pics) ? r.pics : []), []);
+  const rowSaid = r => S(r.content) + (r.pics && r.pics.length && !r.bare ? "（跟着发了 " + r.pics.length + " 张图）" : "");
+  const readPics = async rows => { const l = rowPics(rows).slice(-PIC_MAX); return l.length ? (await unstow(l)).filter(x => /^data:image\//.test(x)) : []; };
+  const dropTalk = id => { const d = deskOf(id); if (d) dropImgs(refsIn(d.rows)); drop(TK(id)); };
+  const dropDesk = id => { saveJSON(DESKS, desksOpen().filter(x => x !== id)); dropTalk(id); dropHalf("b:" + id); pinged(); };
   // 交给写代码那一枪的要求：从上次动手以后聊的那一段里来
   function deskWant(d, me, ta) {
     const cut = d.cut || 0, talk = l => l.filter(r => r.role === "user" || r.role === "assistant"), rows = talk(d.rows.slice(cut)), before = talk(d.rows.slice(0, cut)).slice(-8);
-    const line = r => (r.role === "user" ? me : ta) + "：" + S(r.content);
+    const line = r => (r.role === "user" ? me : ta) + "：" + rowSaid(r);
     if (!rows.some(r => r.role === "user")) return "";
     return "下面是" + me + "和" + ta + "一边聊一边商量出来的。" + me + "是拿主意的人：" + me + "自己提的、点头答应的都做进去；" + ta + "提了、" + me + "没接的不做；前后说法不一样时照后面的。聊天里跟这个 app 无关的话不用管。\n"
       + (before.length ? "〔上次动手之前说的，已经做进去了，用来看懂后面的话〕\n" + before.map(line).join("\n") + "\n〔这一次要做的〕\n" : "") + rows.map(line).join("\n").slice(-12000);
@@ -98,7 +103,9 @@
   function startTalk(props, id) {
     return BG().start(talkKey(id), { label: "在想" }, async () => {
       const d = deskOf(id), a = d && d.appId ? appOf(d.appId) : null; if (!d) throw new Error("这张桌子已经收掉了");
-      const said = await props.onDesk({ id: d.charId, rows: d.rows.slice(-40), app: a ? { name: a.name, desc: a.desc, words: pageWords(htmlOf(a.id)) } : null, building: BG().state(buildKey((a && a.id) || id)).busy });
+      // 只带TA上次开口以后你新发的图；更早的TA已经看过、说过了
+      let k = d.rows.length; while (k && d.rows[k - 1].role !== "assistant") k--;
+      const said = await props.onDesk({ id: d.charId, images: await readPics(d.rows.slice(k)), rows: d.rows.slice(-40).map(r => Object.assign({}, r, { content: rowSaid(r) })), app: a ? { name: a.name, desc: a.desc, words: pageWords(htmlOf(a.id)) } : null, building: BG().state(buildKey((a && a.id) || id)).busy });
       deskSay(id, said.map(t => ({ role: "assistant", content: t }))); return said.length;
     });
   }
@@ -212,11 +219,13 @@
     patchDesk(desk, d => ({ appId: a.id, cut: seen, rows: d.rows.concat([{ role: "note", content: "造出来了：「" + a.name + "」", ts: Date.now() }]) }));
     saveJSON(DESKS, desksOpen().filter(x => x !== desk)); if (props.onMadeWith) props.onMadeWith(mate, { name: a.name, desc: a.desc });
   }
+  // images 不填＝工作间里动手，图从聊的那一段里取
   function startBuild(props, id, want, desk, images, resume) {
-    images = (images || []).slice(0, PIC_MAX);
+    const fromTalk = !images && desk; images = (images || []).slice(0, PIC_MAX);
     const hk = "b:" + (id || desk || "new"), old = resume ? halfOf(hk) : null; if (old) want = S(old.want);
     const seen = old ? old.seen || 0 : desk && deskOf(desk) ? deskOf(desk).rows.length : 0;
     return BG().start(buildKey(id || desk), { label: "在造" }, async update => {
+      if (fromTalk && deskOf(desk)) { const d = deskOf(desk); images = await readPics(d.rows.slice(d.cut || 0, seen)); }
       const cur = id ? htmlOf(id) : "", r = await writeCode(props, buildInstruction(want, cur, images.length), cur, update, images.length ? images : undefined, { key: hk, resume, more: { want, seen } });
       if (!id) { const a = newApp(Object.assign({ src: "mine" }, r)); patchApp(a.id, { want: want.slice(0, 2000) }); linkDesk(props, desk, a, seen); say("「" + a.name + "」造好了，主屏最后一页也有它的图标"); return a.id; }
       if (!appOf(id)) throw new Error("这个 app 已经删掉了");
@@ -247,16 +256,18 @@
     const id = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     saveJSON(PK2(id), { want, desk: desk || "", seen: desk && deskOf(desk) ? deskOf(desk).rows.length : 0, parts: [], at: 0, appId: "" }); saveJSON(PLANS, [id].concat(plansOpen())); return id;
   }
+  // 从工作间过来的单子：聊天里发过的图，列步骤和写第一块的时候带上（整个样子是第一块定的）
+  const planPics = async p => p && p.desk && deskOf(p.desk) ? readPics(deskOf(p.desk).rows.slice(0, p.seen)) : [];
   const startPlan = (props, id) => BG().start(planKey(id), { label: "在列步骤" }, async () => {
-    const p = planOf(id), d = MB().readPlan(await props.onPlan(MB().planInstruction(SPEC, p.want))); patchPlan(id, Object.assign(d, { at: 0 })); return "";
+    const p = planOf(id), pics = await planPics(p), d = MB().readPlan(await props.onPlan(MB().planInstruction(SPEC + PIC_LINE(pics.length), p.want), pics)); patchPlan(id, Object.assign(d, { at: 0 })); return "";
   });
   const startSteps = (props, id) => BG().start(planKey(id), { label: "在分步造" }, async update => {
     for (;;) {
       const p = planOf(id); if (!p) throw new Error("这份单子已经收掉了"); if (p.at >= p.parts.length) break;
       const a = p.appId ? appOf(p.appId) : null; if (p.appId && !a) throw new Error("做到一半的那个 app 已经删掉了");
       const cur = a ? htmlOf(a.id) : ""; update({ k: p.at, n: 0 });
-      const ins = MB().stepInstruction(SPEC, p, p.at, cur), half = halfOf("s:" + id);   // 单子和代码都没动过才接得上，动过就从这一块的头写
-      const r = await writeCode(props, ins, cur, u => update(Object.assign({ k: p.at }, u)), undefined, { key: "s:" + id, resume: !!half && half.ins === ins });
+      const pics = p.at ? [] : await planPics(p), ins = MB().stepInstruction(SPEC + PIC_LINE(pics.length), p, p.at, cur), half = halfOf("s:" + id);   // 单子和代码都没动过才接得上，动过就从这一块的头写
+      const r = await writeCode(props, ins, cur, u => update(Object.assign({ k: p.at }, u)), pics.length ? pics : undefined, { key: "s:" + id, resume: !!half && half.ins === ins });
       if (!planOf(id)) throw new Error("这份单子已经收掉了");
       if (!a) { const made = newApp(Object.assign({ src: "mine" }, r, { name: p.name || r.name, desc: p.desc || r.desc })); patchApp(made.id, { want: p.want.slice(0, 2000) }); linkDesk(props, p.desk, made, p.seen); patchPlan(id, { appId: made.id, at: p.at + 1 }); }
       else { if (!appOf(a.id)) throw new Error("做到一半的那个 app 已经删掉了"); if (htmlOf(a.id) !== cur) throw new Error("写的时候这份代码又被改过了，这一块没存。点「接着写」"); setHtml(a.id, r.html); if (r.icon) patchApp(a.id, { icon: r.icon }); patchPlan(id, { at: p.at + 1 }); }
@@ -603,13 +614,20 @@
           : h("div", { style: { padding: "14px 0", fontFamily: F_BODY, fontSize: fs(13), color: c.sub } }, "一个地方都没找到。")));
   }
 
+  // 气泡里的图：点开看大的
+  function DeskPics({ refs, onSee, gap }) {
+    const [l, setL] = useState([]);
+    useEffect(() => { let live = true; unstow(refs).then(x => { if (live) setL(x); }, () => {}); return () => { live = false; }; }, [refs.join()]);
+    return h("div", { "data-wk": "makerdeskpics", style: { display: "flex", flexWrap: "wrap", gap: 5, marginBottom: gap ? 7 : 0 } }, refs.map((r, i) => { const u = /^data:/.test(S(l[i])) ? l[i] : ""; return h("button", { key: r, "aria-label": "看大图", disabled: !u, onClick: () => onSee(u), style: { width: refs.length > 1 ? 86 : 150, height: refs.length > 1 ? 86 : 150, padding: 0, border: "none", borderRadius: 6, overflow: "hidden", background: "rgba(127,127,127,.2)" } }, u ? h("img", { src: u, alt: "", style: { display: "block", width: "100%", height: "100%", objectFit: "cover" } }) : null); }));
+  }
+
   // ───────── 工作间：上面是正在做的 app，下面边做边聊 ─────────
   function Desk({ id, props, c, onBack, onPlan }) {
     const d = deskOf(id) || { charId: "", rows: [], cut: 0 }, app = d.appId ? appOf(d.appId) : null, ta = props.allChars.find(x => x.id === d.charId), taName = ta ? ta.remark || ta.name : "TA";
     const [txt, setTxt] = useState(() => { const t = S(d.draft); return d.rows.some(r => r.role === "user" && S(r.content) === t.trim()) ? "" : t; }), [err, setErr] = useState(""), [berr, setBerr] = useState(""), [peek, setPeek] = useState(true);
     const box = useRef(null), inp = useRef(null), draft = useRef(txt); draft.current = txt;
     const [mem, setMem] = useState(null), [memBusy, setMemBusy] = useState(false), talked = d.rows.filter(r => r.role === "user").length > 0 && d.rows.some(r => r.role === "assistant");
-    const memAsk = async () => { if (memBusy) return; setMemBusy(true); try { setMem(await props.onDeskMem({ id: d.charId, rows: d.rows, app: app ? app.name : "" })); } catch (e) { say(S(e && e.message || e).slice(0, 80)); } setMemBusy(false); };
+    const memAsk = async () => { if (memBusy) return; setMemBusy(true); try { setMem(await props.onDeskMem({ id: d.charId, rows: d.rows.map(r => Object.assign({}, r, { content: rowSaid(r) })), app: app ? app.name : "" })); } catch (e) { say(S(e && e.message || e).slice(0, 80)); } setMemBusy(false); };
     const memKeep = async () => { const t = S(mem).trim(); if (!t) return; try { await props.onRemember({ app: { id: app ? app.id : "", name: app ? app.name : "造物集" }, ids: [d.charId], text: t }); setMem(null); } catch (e) { say(S(e && e.message || e).slice(0, 80)); } };
     const talk = BG().useTask(talkKey(id), () => setErr(""), e => setErr(S(e))), build = BG().useTask(buildKey(d.appId || id), () => { setBerr(""); setPeek(true); }, e => setBerr(S(e)));
     // 没发完的字随手存：原来只在离开这一页时存，发出去以后直接关掉 app，存着的还是老那份，重进又冒出来（她 2026-12-24）
@@ -620,10 +638,14 @@
     useEffect(() => { fitTextarea(inp.current, 110); }, [txt]);
     const last = d.rows.filter(r => r.role !== "note").slice(-1)[0], made = d.rows.length && d.rows[d.rows.length - 1].role === "note";
     const ask = () => { setErr(""); startTalk(props, id).catch(() => {}); };
-    const send = () => { const t = txt.trim(); if (!t || talk.busy) return; deskSay(id, [{ role: "user", content: t }]); draft.current = ""; keepDraft(); setTxt(""); ask(); };
+    const [pics, setPics] = useState([]), [see, setSee] = useState(null), picIn = useRef(null), sending = useRef(false);
+    const addPics = async e => { const l = [...(e.target.files || [])], got = []; e.target.value = ""; if (l.length > PIC_MAX - pics.length) say("一次最多 " + PIC_MAX + " 张"); for (const f of l.slice(0, PIC_MAX - pics.length)) try { got.push(await resizeImageFile(f, 1280, .86)); } catch (x) { say("有一张读不出来"); } setPics(o => o.concat(got).slice(0, PIC_MAX)); };
+    const send = async () => { const t = txt.trim(); if ((!t && !pics.length) || talk.busy || sending.current) return; let kept = [];
+      if (pics.length) { sending.current = true; try { kept = await stow("desk", pics); } catch (e) { say("图没存进去，再试一次"); return; } finally { sending.current = false; } setPics([]); }
+      deskSay(id, [Object.assign({ role: "user", content: t || "（发了图）" }, kept.length ? { pics: kept, bare: !t } : {})]); draft.current = ""; keepDraft(); setTxt(""); ask(); };
     // 换一句：把TA刚说的那几条收回去重说一遍
     const again = () => { patchDesk(id, x => { const r = x.rows.slice(); while (r.length && r[r.length - 1].role === "assistant") r.pop(); return { rows: r, cut: Math.min(x.cut || 0, r.length) }; }); ask(); };
-    const make = why => { const want = why ? "打开时报错：" + why + "\n把它修好。" : deskWant(d, props.me.name, taName); if (!want) { say(app ? "先聊聊想改哪里" : "先说说想做个什么"); return; } setBerr(""); startBuild(props, d.appId || "", want, id).catch(() => {}); };
+    const make = why => { const want = why ? "打开时报错：" + why + "\n把它修好。" : deskWant(d, props.me.name, taName); if (!want) { say(app ? "先聊聊想改哪里" : "先说说想做个什么"); return; } setBerr(""); startBuild(props, d.appId || "", want, id, why ? [] : null).catch(() => {}); };
     // 跟单聊同一套：两边头像、同一份气泡皮肤、同一颗三个点；连着说的几条只在第一条挂头像
     const skin = typeof BUBBLE_SKIN === "object" ? BUBBLE_SKIN : {}, me = { id: "me", name: props.me.name, avatarImage: props.me.avatarImage };
     const row = (who, key, first, kid, kind) => h("div", { key, "data-wk": "makerdeskrow", "data-who": who, className: "flex items-start", style: { gap: 8, flexDirection: who === "me" ? "row-reverse" : "row", marginTop: first ? 14 : 5 } },
@@ -631,7 +653,7 @@
       h("div", { "data-wk": "makerdeskbub", "data-kind": kind || "text", style: { maxWidth: "72%", minWidth: 0, padding: kind ? "13px 14px" : "9px 13px", fontFamily: F_BODY, fontSize: fs(14.5), lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", borderRadius: skin.radius == null ? 12 : skin.radius, boxShadow: skin.shadow || "none",
         background: who === "me" ? skin.myBg || c.dye : skin.charBg || c.card, color: who === "me" ? skin.myText || c.onDye : skin.charText || c.ink, border: (who === "me" ? skin.myBorder : skin.charBorder) || "none" } }, kid));
     const bub = (r, i) => r.role === "note" ? h("div", { key: i, "data-wk": "makerdesknote", style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12), color: c.sub, padding: "16px 0 2px" } }, S(r.content))
-      : row(r.role === "user" ? "me" : "ta", i, !i || d.rows[i - 1].role !== r.role, r.role === "user" ? S(r.content) : transShow(S(r.content)));
+      : row(r.role === "user" ? "me" : "ta", i, !i || d.rows[i - 1].role !== r.role, r.role === "user" ? [r.pics ? h(DeskPics, { key: "p", refs: r.pics, onSee: setSee, gap: !r.bare }) : null, r.bare ? null : S(r.content)] : transShow(S(r.content)));
     const showApp = app && peek, clip = "polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px)";
     // 工作台那一条：左边是正在做的那张吊牌（没做出来是张空牌），右边是动手的按钮
     const bench = h("div", { "data-wk": "makerbench", style: { flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: c.card, borderBottom: "1px solid " + c.line } },
@@ -664,12 +686,17 @@
         talk.busy ? row("ta", "typing", !last || last.role === "user" || made, h(TypingDots, { color: c.sub }), "typing") : null,
         err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", lineHeight: 1.6, padding: "8px 0 0 48px", wordBreak: "break-word" } }, taName + "没回成：" + err) : null,
         !talk.busy && last ? h("button", { "data-wk": "makerbtn", "data-part": "again", onClick: last.role === "user" || made ? ask : again, style: Object.assign(css.link(c), { fontSize: fs(12), marginLeft: 44 }) }, last.role === "user" ? "让TA回" : made ? "听听TA怎么说" : "换一句") : null,
-        h(HalfRow, { c, k: "b:" + (d.appId || id), busy: build.busy, onGo: () => { setBerr(""); startBuild(props, d.appId || "", "", id, [], true).catch(() => {}); } }),
+        h(HalfRow, { c, k: "b:" + (d.appId || id), busy: build.busy, onGo: () => { setBerr(""); startBuild(props, d.appId || "", "", id, null, true).catch(() => {}); } }),
         berr ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", lineHeight: 1.6, padding: "8px 4px 0", wordBreak: "break-word" } }, (app ? "没改成：" : "没造成：") + berr) : null),
+      see ? h(ImageViewer, { items: [{ src: see }], zoomable: true, onClose: () => setSee(null) }) : null,
+      pics.length ? h("div", { style: { flexShrink: 0, background: c.card, borderTop: "1px solid " + c.line, padding: "9px 12px 0" } }, h(RefPics, { c, pics, setPics })) : null,
       h("div", { "data-wk": "makerdeskbar", style: { flexShrink: 0, display: "flex", gap: 8, alignItems: "flex-end", borderTop: "1px solid " + c.line, padding: "9px 12px", paddingBottom: "calc(8px + " + COMPOSER_PAD_BOTTOM + ")", background: c.card } },
+        h("button", { "data-wk": "makerbtn", "data-part": "deskpic", "aria-label": "发图", onClick: () => picIn.current && picIn.current.click(), className: "active:opacity-70 flex items-center justify-center shrink-0", style: { width: 42, height: 42, borderRadius: 999, border: "1px solid " + c.line, background: "transparent", color: c.dye } },
+          h("svg", { "aria-hidden": "true", width: 21, height: 21, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.2h.01" }))),
+        h("input", { ref: picIn, type: "file", accept: "image/*", multiple: true, style: { display: "none" }, onChange: addPics }),
         h("textarea", { ref: inp, "data-wk": "input", "aria-label": "说点什么", value: txt, rows: 1, onChange: e => setTxt(e.target.value), placeholder: "边做边聊", style: Object.assign(css.field(c), { flex: 1, minWidth: 0, minHeight: 42, padding: "8px 14px", borderRadius: 21, background: "#fff", lineHeight: 1.5 }) }),
         // 按下去不抢输入框的焦点，键盘留着能接着打
-        h("button", { "data-wk": "makerbtn", "data-part": "desksend", "aria-label": "发出去", onMouseDown: e => e.preventDefault(), disabled: talk.busy || !txt.trim(), onClick: send, className: "active:opacity-70 disabled:opacity-30 flex items-center justify-center shrink-0", style: { width: 42, height: 42, borderRadius: 999, border: "none", background: c.dye } }, h(ISend, { size: 16, color: "#fff" }))));
+        h("button", { "data-wk": "makerbtn", "data-part": "desksend", "aria-label": "发出去", onMouseDown: e => e.preventDefault(), disabled: talk.busy || (!txt.trim() && !pics.length), onClick: send, className: "active:opacity-70 disabled:opacity-30 flex items-center justify-center shrink-0", style: { width: 42, height: 42, borderRadius: 999, border: "none", background: c.dye } }, h(ISend, { size: 16, color: "#fff" }))));
   }
 
   // ───────── 吊牌背面：改、导出、删 ─────────
@@ -920,5 +947,5 @@
   }
   g.MakerBits = { Top, css };
   window.MakerApp = MakerApp;
-  g.Maker = { setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, halfOf, writeCode, SPEC, CALLS_PER_ASK };
+  g.Maker = { setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC, CALLS_PER_ASK };
 })(window);
