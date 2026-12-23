@@ -22153,7 +22153,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const img = o.image ? await imgToVault(o.image) : "", head = "〔从「" + o.app.name + "」这个小 app 里转来的" + (o.title ? "：" + o.title : "") + "〕", names = [];
     for (const to of o.ids) {
       const gid = to.slice(0, 2) === "g:" ? to.slice(2) : "", c = gid ? null : (characters || []).find(x => x && x.id === to), gp = gid ? (groups || []).find(x => x && x.id === gid) : null; if (!c && !gp) continue;
-      const base = { role: "user", ts: Date.now(), read: true, ...(gp ? { senderName: userName(profile) } : {}) }, l = [];
+      const base = { role: "user", ts: Date.now(), read: true, ...(gp ? { senderName: herNameIn(gid) } : {}) }, l = [];
       if (img) l.push({ ...base, kind: "photo", imageRef: img, photoMode: "real", desc: o.title || "", content: o.title ? "[照片] " + o.title : "[照片]" });
       if (o.text) l.push({ ...base, ts: base.ts + 1, kind: "makershare", mk: { app: o.app.name, icon: o.app.icon, bg: o.app.tone.bg, ink: o.app.tone.ink, title: o.title, text: o.text.slice(0, 400) }, content: head + "\n" + o.text });
       if (gp) pGChat(gid, p => [...p, ...l]); else pChat(to, p => [...p, ...l]);
