@@ -202,3 +202,6 @@ test("app 里写东西也贴着要求带上TA平时的话，要求里替TA定的
 test("格子被长字撑爆有兜底：只碰真撑爆的，说明书也写明 minmax(0, 1fr)", () => {
   assert.match(R("js/gen-frame.js"), /k\.style\.minWidth='0'/); assert.match(world().w.Maker.SPEC, /minmax\(0, 1fr\)/);
 });
+test("说明书写明不替用户编东西，游戏该备好的照常备", () => {
+  const { SPEC } = world().w.Maker; assert.match(SPEC, /【不编用户的东西】/); assert.match(SPEC, /数字从 0 起/); assert.match(SPEC, /关卡和道具/);
+});
