@@ -97,7 +97,7 @@ test("走 buildScenePrompt 那条路，不走【画一个人】那份说明书",
   //   相册里那些「一只手搭在胸口」的照片走空景会跟 no hands 铁律正面打架。
   assert.match(draw, /buildScenePrompt\(char, scene, \{/,
     "没走 buildScenePrompt——buildPhotoPrompt 是画人的说明书，外挂一句「不要有人」压不住它");
-  assert.match(draw, /forText: false, body: bodyish,/);
+  assert.match(draw, /forText: false, body: whoK === "part" \|\| \(whoK !== "none" && bodyish\),/);
   // 2026-10-31：TA自己露脸、有参考照的那种才走画人那份（锁脸）；空景／局部照旧
   assert.ok(draw.indexOf("buildPhotoPrompt") < 0 || /faceShot \? buildPhotoPrompt\(/.test(draw), "又拿画人那份说明书去画景了");
   assert.match(draw, /\[photo\.caption, photo\.desc\]/, "没按这张照片自己写的东西画");
@@ -162,7 +162,7 @@ test("相册这张是【他自己拍的】：谁的手、谁的胸口，不能�
   assert.match(eng, /描述里点名哪一处，画面主体就是那一处；姿势也照描述来/);
   // 有身体部位的走【不露脸的局部照】那一档，同一份说明书只换那道铁律
   assert.match(draw, /const bodyish = \/手\|指\|腕/);
-  assert.match(draw, /body: bodyish,/);
+  assert.match(draw, /&& bodyish\),/);
   assert.match(draw, /pov: \{ me: char\.remark \|\| char\.name, other: userName\(profile\) \}/);
 });
 

@@ -464,6 +464,11 @@
     const [genScene, setGenScene] = useState("");
     const [genBusy, setGenBusy] = useState(false);
     const [genMulti, setGenMulti] = useState(true);
+    // 让TA画（群友许愿，她 2026-12-24「可以加但是只画人」）：跟写真合照同一页，多挑一个动笔的人和画法
+    const [genArt, setGenArt] = useState(false);
+    const [artBy, setArtBy] = useState("");
+    const [artStyle, setArtStyle] = useState("");
+    const [artNpcOpen, setArtNpcOpen] = useState(false);
     // 「让 AI 先写一版」：她写一句，模型扩成一份分镜填回框里；写的时候那颗按钮转圈（她 2026-11-26）
     const writeJob = useCamJob("write", j => { if (j.err) { props.toast && props.toast("没写成：" + j.err.slice(0, 80)); return; } if (j.meta.cut) setCutPose(j.v); else setGenScene(j.v); });
     const writing = writeJob ? (writeJob.meta.cut ? "cut" : "gen") : "";
@@ -532,7 +537,7 @@
     // 画的那张当时写的画面也留着（群友 2026-11-28「希望能显示提示词，有些好看但忘了哪个提示词」）：x_camRollMeta[键] = { prompt }
     const rollMeta = () => { try { return (typeof loadJSON === "function" ? loadJSON("x_camRollMeta", {}) : {}) || {}; } catch (e) { return {}; } };
     const setRollMeta = fn => { try { if (typeof saveJSON === "function") saveJSON("x_camRollMeta", fn(rollMeta())); } catch (e) {} };
-    const toRoll = async (blob, desc, pids, prompt, quiet) => { try { if (typeof idbImgPut !== "function") return; const ps = (pids || []).filter(x => x && x !== "me"), ts = Date.now(), k = "img_camroll_" + ts.toString(36) + "_" + (Object.keys(ROLL_DESC).find(c => ROLL_DESC[c] === desc) || "s") + (ps.length ? "_" + ps.map(encodeURIComponent).join("~") : ""); await idbImgPut(k, blob); if (String(prompt || "").trim()) setRollMeta(m => Object.assign({}, m, { [k]: { prompt: String(prompt).trim() } })); if (!quiet) setRoll(l => [{ imgKey: k, ts, desc, pids: ps }].concat(l)); return k; } catch (e) { return ""; } };
+    const toRoll = async (blob, desc, pids, prompt, quiet, art) => { try { if (typeof idbImgPut !== "function") return; const ps = (pids || []).filter(x => x && x !== "me"), ts = Date.now(), k = "img_camroll_" + ts.toString(36) + "_" + (Object.keys(ROLL_DESC).find(c => ROLL_DESC[c] === desc) || "s") + (ps.length ? "_" + ps.map(encodeURIComponent).join("~") : ""); await idbImgPut(k, blob); if (art || String(prompt || "").trim()) setRollMeta(m => Object.assign({}, m, { [k]: Object.assign({ prompt: String(prompt || "").trim() }, art ? { art } : {}) })); if (!quiet) setRoll(l => [{ imgKey: k, ts, desc, pids: ps }].concat(l)); return k; } catch (e) { return ""; } };
     useEffect(() => { let live = true;
       (async () => { try { if (typeof idbAllKeys !== "function" || typeof idbImgOpen !== "function") return;
         const ks = (await idbAllKeys(idbImgOpen) || []).map(String).filter(k => k.indexOf("img_camroll_") === 0);
@@ -560,7 +565,7 @@
     // 画到一半离开相机（群友 2026-12-13「相机里拍合照，中途去别的地方的话，就没东西了」）：原来这张图挂在这一页身上，
     //   人一走，图画好了也只是悄悄进了胶卷，回来的那一页既不知道还在画、也不会刷新胶卷。现在画的这一张记在页外（camGenJob），
     //   存胶卷也在页外做；回到相机看到「还在画」，画好了直接摆出来
-    const showDone = (job, k) => { setShot({ url: URL.createObjectURL(job.blob), blob: job.blob, gen: true, pids: job.ids.filter(x => x !== "me"), prompt: job.scene, k: k || "" }); setLook(null);
+    const showDone = (job, k) => { setShot({ url: URL.createObjectURL(job.blob), blob: job.blob, gen: true, pids: job.ids.filter(x => x !== "me"), prompt: job.scene, art: job.art || null, k: k || "" }); setLook(null);
       if (k) setRoll(l => l.some(y => y.imgKey === k) ? l : [{ imgKey: k, ts: Date.now(), desc: "画的", pids: job.ids.filter(x => x && x !== "me") }].concat(l)); };
     const watchJob = job => { setGenBusy(true);
       job.p.then(k => { if (camGenJob === job) camGenJob = null; if (job.blob) showDone(job, k); else if (job.err) props.toast && props.toast("没画成：" + String(job.err).slice(0, 80)); })
@@ -568,9 +573,12 @@
     useEffect(() => { if (camGenJob) watchJob(camGenJob); }, []);
     const runGen = async () => {
       if (genBusy || camGenJob || !props.onGen) return;
-      if (!genIds.length) { props.toast && props.toast("先挑画面里有谁"); return; }
-      const job = { ids: genIds.slice(), scene: genScene, blob: null, err: "" };
-      job.p = (async () => { try { job.blob = await props.onGen(genIds, genScene, genWho, { frame: genFrame, fits: fitsFor(genIds) }); return await toRoll(job.blob, "画的", genIds, genScene, true); }
+      const by = genArt ? chars.find(c => c.id === artBy) : null;
+      if (genArt && !by) { props.toast && props.toast("先挑谁来画"); return; }
+      if (!genIds.length) { props.toast && props.toast(genArt ? "先挑画里是谁" : "先挑画面里有谁"); return; }
+      const ids = genArt ? genIds.slice(0, 4) : genIds.slice(), art = by ? { by: by.id, name: by.name, style: artStyle.trim(), ids } : null;
+      const job = { ids, scene: genScene, art, blob: null, err: "" };
+      job.p = (async () => { try { job.blob = art ? await props.onDrawArt(art.by, ids, genScene, art.style) : await props.onGen(genIds, genScene, genWho, { frame: genFrame, fits: fitsFor(genIds) }); return await toRoll(job.blob, "画的", ids, genScene, true, art); }
         catch (e) { job.err = String(e && e.message || e); return ""; } })();
       camGenJob = job; watchJob(job);
     };
@@ -676,7 +684,7 @@
       if (!shot || (look && look.busy) || !props.onLook) return;
       setLook({ pid, busy: true }); const blob = shot.blob;
       try { const u = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
-        const d = await props.onLook(pid, await shrink(u), shot.gen ? "gen" : "photo", (shot.pids || []).indexOf(pid) >= 0);
+        const d = await props.onLook(pid, await shrink(u), shot.gen ? "gen" : "photo", (shot.pids || []).indexOf(pid) >= 0, null, shot.art || null);
         setLook({ pid, say: String((d && d.say) || "").trim(), caption: String((d && d.caption) || "").replace(/\s+/g, " ").trim() }); }
       catch (e) { setLook(null); props.toast && props.toast("没看成：" + String(e && e.message || e).slice(0, 80)); }
     };
@@ -687,19 +695,19 @@
     const sendDirect = async pid => {
       if (!shot || !props.onShare) return;
       const p = people.find(x => x.id === pid);
-      try { await props.onShare(pid, shot.blob, ""); setDirect(false); props.toast && props.toast("发给" + ((p && p.name) || "TA") + "了"); }
+      try { await props.onShare(pid, shot.blob, "", shot.art || null); setDirect(false); props.toast && props.toast("发给" + ((p && p.name) || "TA") + "了"); }
       catch (e) { props.toast && props.toast("没发出去：" + String(e && e.message || e).slice(0, 300)); }
     };
     const sendTo = async () => {
       if (!shot || !look || !props.onShare) return;
-      try { await props.onShare(look.pid, await finalBlob(), look.caption || ""); } catch (e) { props.toast && props.toast("没发出去：" + String(e && e.message || e).slice(0, 80)); }
+      try { await props.onShare(look.pid, await finalBlob(), look.caption || "", shot.art || null); } catch (e) { props.toast && props.toast("没发出去：" + String(e && e.message || e).slice(0, 80)); }
     };
     // 拍过的那一排：点开就是拍完那一页（存到手机、给TA看照旧），左下换成「删除」——删的是本机图库里这一张
     const rollPeople = chars.filter(c => roll.some(x => (x.pids || []).indexOf(c.id) >= 0));
     const rollShown = rollWho && rollPeople.some(c => c.id === rollWho) ? roll.filter(x => (x.pids || []).indexOf(rollWho) >= 0) : roll;
     const openRoll = async p => {
       try { const blob = typeof idbImgGet === "function" ? await idbImgGet(p.imgKey) : null; if (!blob) throw new Error("这张在本机图库里找不到了");
-        setLook(null); setShot({ url: URL.createObjectURL(blob), blob, k: p.imgKey, fromRoll: true, gen: p.desc === "画的", pids: p.pids || [], prompt: (rollMeta()[p.imgKey] || {}).prompt || "" }); }
+        setLook(null); setShot({ url: URL.createObjectURL(blob), blob, k: p.imgKey, fromRoll: true, gen: p.desc === "画的", pids: p.pids || [], prompt: (rollMeta()[p.imgKey] || {}).prompt || "", art: (rollMeta()[p.imgKey] || {}).art || null }); }
       catch (e) { props.toast && props.toast(String(e && e.message || e)); }
     };
     const delRollMany = keys => {
@@ -803,10 +811,10 @@
             cap ? h("div", { "data-wk": "camcaption", style: { fontFamily: HAND, fontSize: FS(20), color: "#3a3340", textAlign: "center", padding: "8px 6px 4px", lineHeight: 1.2, maxWidth: "100%" } }, cap) : null)),
         shot.peeled ? h("div", { "data-wk": "campeelnote", style: { textAlign: "center", color: "rgba(255,255,255,.6)", fontSize: FS(12), margin: "0 18px 8px" } },
           (shot.peeled.side === "pos" ? "正片" : "负片") + " · 显影 " + shot.peeled.sec + " 秒撕的" + (shot.peeled.e < -0.35 ? "，撕早了，偏淡偏冷" : shot.peeled.e > 0.35 ? "，撕晚了，偏暗偏浓" : "，正好")) : null,
-        shot.prompt ? h("div", { "data-wk": "camprompt", style: { margin: "0 18px 8px", color: "rgba(255,255,255,.82)", fontSize: FS(12), lineHeight: 1.6, display: "flex", gap: 10, alignItems: "flex-start" } },
-          h("div", { style: { flex: 1, minWidth: 0, maxHeight: 64, overflowY: "auto", whiteSpace: "pre-wrap" } }, h("span", { style: { opacity: .55, marginRight: 6 } }, "画面"), shot.prompt),
+        shot.prompt || shot.art ? h("div", { "data-wk": "camprompt", style: { margin: "0 18px 8px", color: "rgba(255,255,255,.82)", fontSize: FS(12), lineHeight: 1.6, display: "flex", gap: 10, alignItems: "flex-start" } },
+          h("div", { style: { flex: 1, minWidth: 0, maxHeight: 64, overflowY: "auto", whiteSpace: "pre-wrap" } }, h("span", { style: { opacity: .55, marginRight: 6 } }, shot.art ? shot.art.name + " 画的" + (shot.art.style ? " · " + shot.art.style : "") : "画面"), shot.prompt),
           h("button", { "data-wk": "cambtn", "data-part": "copyprompt", onClick: () => { try { navigator.clipboard.writeText(shot.prompt); props.toast && props.toast("复制好了"); } catch (e) {} }, style: { flexShrink: 0, border: "none", background: "transparent", color: "#fff", fontSize: FS(12), padding: 0, opacity: .85 } }, "复制"),
-          shot.fromRoll && props.onGen ? h("button", { "data-wk": "cambtn", "data-part": "reuseprompt", onClick: () => { setGenScene(shot.prompt); if ((shot.pids || []).length) { setGenIds(shot.pids); setGenMulti(shot.pids.length > 1); } setShot(null); switchMode("gen"); }, style: { flexShrink: 0, border: "none", background: "transparent", color: "#ffb0c8", fontSize: FS(12), fontWeight: 600, padding: 0 } }, "照这句再画") : null) : null,
+          shot.fromRoll && props.onGen ? h("button", { "data-wk": "cambtn", "data-part": "reuseprompt", onClick: () => { const a = shot.art; setGenScene(shot.prompt || ""); setGenArt(!!a); if (a) { setArtBy(a.by); setArtStyle(a.style || ""); setGenIds(a.ids || shot.pids || []); setGenMulti(true); } else if ((shot.pids || []).length) { setGenIds(shot.pids); setGenMulti(shot.pids.length > 1); } setShot(null); switchMode("gen"); }, style: { flexShrink: 0, border: "none", background: "transparent", color: "#ffb0c8", fontSize: FS(12), fontWeight: 600, padding: 0 } }, shot.art ? "照这样再画" : "照这句再画") : null) : null,
         lookRow,
         h("div", { style: { display: "flex", gap: 10, padding: "6px 18px 16px", paddingBottom: "calc(16px + " + COMPOSER_PAD_BOTTOM + ")" } },
           shot.fromRoll ? big("删除", delRoll, "delshot") : shot.gen ? big(genBusy ? "在画…" : "再画一张", () => { if (!genBusy) { setShot(null); runGen(); } }, "regen") : big("重拍", () => setShot(null), "retake"),
@@ -840,6 +848,7 @@
       const I = {
         cam: ["M4 8h3l1.6-2.2h6.8L17 8h3v11H4z", "M12 9.7a3.6 3.6 0 100 7.2 3.6 3.6 0 000-7.2z"],
         edit: ["M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4"],
+        brush: ["M20 4c-4 1-9 6-11 9l2.5 2.5C14.5 13.5 19 8 20 4z", "M8.2 14.2c-2.2 0-3 1.6-3 3.2 0 1.200-.7 1.900-1.700 2.200 3.500 1 7.200-.2 7.200-3.300z"],
         gen: ["M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z", "M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"],
         duo: ["M8.5 11a3 3 0 100-6 3 3 0 000 6z", "M15.5 11a3 3 0 100-6 3 3 0 000 6z", "M3 20c.5-3.5 2.8-5.5 5.5-5.5S13.5 16.5 14 20", "M10 20c.5-3.5 2.8-5.5 5.5-5.5S20.5 16.5 21 20"],
         grid: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
@@ -856,7 +865,8 @@
         paint: ["M4 4h16v16H4z", "M7 7h10v10H7z", "M7 15l3-3 2 2 2-3 3 4"],
         book: ["M4 5c3-1 5-1 8 1v14c-3-2-5-2-8-1z", "M20 5c-3-1-5-1-8 1v14c3-2 5-2 8-1z"]
       };
-      const goGen = (who, multi) => { setGenWho(who); setGenMulti(multi); if (!multi && genIds.length > 1) setGenIds(genIds.slice(0, 1)); switchMode("gen"); };
+      const goArt = () => { setGenArt(true); setGenMulti(true); setGenIds(l => l.slice(0, 4)); if (!artBy) setArtBy((chars.find(c => !c.npc) || chars[0] || {}).id || ""); switchMode("gen"); };
+      const goGen = (who, multi) => { setGenArt(false); setGenWho(who); setGenMulti(multi); if (!multi && genIds.length > 1) setGenIds(genIds.slice(0, 1)); switchMode("gen"); };
       return h("div", { "data-wk": "campage", "data-part": "hub", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg,#ffe3ee 0%,#fff6f9 38%,#fdfbfc 100%)", color: "#2b2230" } },
         typeof Head === "function" ? h(Head, { zh: "相机", bg: "transparent", onBack: props.onBack }) : null,
         h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "6px 16px 28px" } },
@@ -885,6 +895,7 @@
             [["edit", "修图", "linear-gradient(135deg,#8f7bff,#c08bff)", I.edit, () => hubFileRef.current && hubFileRef.current.click()],
              ["gen1", "单人写真", "linear-gradient(135deg,#ff7eb3,#ffa3c4)", I.gen, () => goGen("other", false)],
              ["genN", "多人合照", "linear-gradient(135deg,#46c6c0,#7fd9a8)", I.duo, () => goGen("other", true)],
+             props.onDrawArt && chars.length && ["art", "让TA画", "linear-gradient(135deg,#f2a65a,#f7c9a0)", I.brush, goArt],
              ["collage", "拼图", "linear-gradient(135deg,#ffb259,#ffd27a)", I.grid, () => { setColTpl("grid4"); switchMode("collage"); }],
              ["booth", "大头贴", "linear-gradient(135deg,#5aa2ff,#8fc1ff)", I.booth, () => { setColTpl("booth"); switchMode("collage"); }],
              props.onGenCutout && ["lihui", "立绘", "linear-gradient(135deg,#ff8fa3,#c99bff)", I.gen, () => { setLhView(""); switchMode("lihui"); }]
@@ -959,7 +970,7 @@
       onSave: async r => { if (r && r.mine && typeof saveFile === "function") await saveFile(new File([r.mine], "拼贴-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".jpg", { type: "image/jpeg" })); } });
     if (mode === "gen") {
       // 写真／合照：跟首页同一张粉色底，几块白卡片一块一块往下填，最底下那颗粉橙的「画一张」
-      const people2 = people, max = genMulti ? (props.groupMax || 10) : 1;
+      const people2 = people, max = genArt ? 4 : genMulti ? (props.groupMax || 10) : 1;
       const tog = id => setGenIds(l => l.indexOf(id) >= 0 ? l.filter(x => x !== id) : max === 1 ? [id] : l.length >= max ? l : l.concat([id]));
       const INK = "#2b2230", SUB = "#9a8592", PINK = "#ff5f9e";
       const card = (part, title, hint, kid) => h("div", { "data-wk": "camgencard", "data-part": part, style: { background: "#fff", borderRadius: 22, padding: "14px 14px 16px", marginBottom: 12, boxShadow: "0 10px 26px -18px rgba(160,60,110,.55)" } },
@@ -970,9 +981,16 @@
         style: { flex: 1, padding: "10px 8px", borderRadius: 14, border: "1.5px solid " + (genWho === k ? PINK : "#f1e4ea"), background: genWho === k ? "#fff1f6" : "#fff", color: INK, textAlign: "center" } },
         h("div", { style: { fontSize: FS(13.5), fontWeight: genWho === k ? 600 : 500 } }, label), h("div", { style: { fontSize: FS(10.5), color: SUB, marginTop: 2 } }, sub));
       return h("div", { "data-wk": "campage", "data-part": "gen", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg,#ffe3ee 0%,#fff6f9 38%,#fdfbfc 100%)", color: INK } },
-        typeof Head === "function" ? h(Head, { zh: genMulti ? "多人合照" : "单人写真", bg: "transparent", onBack: () => switchMode("hub") }) : null,
+        typeof Head === "function" ? h(Head, { zh: genArt ? "让TA画" : genMulti ? "多人合照" : "单人写真", bg: "transparent", onBack: () => switchMode("hub") }) : null,
         h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 16px 18px" } },
-          card("people", max === 1 ? "画谁" : "画面里有谁", max === 1 ? "挑一个" : "可以多选，最多 " + max + " 个",
+          genArt ? card("artby", "谁来画", "画得好不好照TA的人设",
+            h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: "12px 6px" } },
+              (() => { const f = npcFold(chars, p => p.id === artBy, artNpcOpen); return f.list.map(p => { const on = p.id === artBy;
+                return h("button", { key: p.id, "data-wk": "camgenone", "data-part": "by", "data-on": on ? "1" : "0", onClick: () => setArtBy(p.id), style: { border: "none", background: "transparent", color: INK, textAlign: "center", padding: 0 } },
+                  h("div", { style: { display: "inline-block", borderRadius: "50%", padding: 3, background: on ? GRAD : "transparent" } },
+                    h("div", { style: { borderRadius: "50%", padding: 2, background: "#fff" } }, typeof Avatar === "function" ? h(Avatar, { character: p, size: 48 }) : null)),
+                  h("div", { style: { fontSize: FS(11.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, color: on ? INK : "#6f5d68" } }, p.name)); }).concat([npcFoldBtn(f, artNpcOpen, () => setArtNpcOpen(v => !v), { color: "#6f5d68" })]); })())) : null,
+          card("people", genArt ? "画里是谁" : max === 1 ? "画谁" : "画面里有谁", max === 1 ? "挑一个" : "可以多选，最多 " + max + " 个",
             h("div", { "data-wk": "camgenpeople", style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))", gap: "12px 6px" } },
               (() => { const f = npcFold(people2, p => genIds.indexOf(p.id) >= 0, npcOpen); return f.list.map(p => { const on = genIds.indexOf(p.id) >= 0, n = genIds.indexOf(p.id) + 1;
                 return h("button", { key: p.id, "data-wk": "camgenone", "data-on": on ? "1" : "0", onClick: () => tog(p.id), style: { position: "relative", border: "none", background: "transparent", color: INK, textAlign: "center", padding: 0 } },
@@ -980,23 +998,29 @@
                     h("div", { style: { borderRadius: "50%", padding: 2, background: "#fff" } }, typeof Avatar === "function" ? h(Avatar, { character: p, size: 48 }) : null)),
                   on && max > 1 ? h("div", { style: { position: "absolute", top: 0, right: 6, minWidth: 18, height: 18, borderRadius: 9, background: PINK, color: "#fff", fontSize: FS(10.5), lineHeight: "18px", fontWeight: 600, boxShadow: "0 0 0 2px #fff" } }, n) : null,
                   h("div", { style: { fontSize: FS(11.5), marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: on ? 600 : 400, color: on ? INK : "#6f5d68" } }, p.name)); }).concat([npcFoldBtn(f, npcOpen, () => setNpcOpen(v => !v), { color: "#6f5d68" })]); })())),
-          card("who", "谁拿的手机", "",
+          genArt ? card("artstyle", "什么画法", "",
+            h("div", null,
+              h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 } }, ["", "简笔画", "彩铅", "铅笔素描", "水彩", "蜡笔", "油画", "马克笔", "水墨", "漫画", "电脑板绘"].map(k => h("button", { key: k || "any", "data-wk": "cambtn", "data-part": "artstyle", "data-on": artStyle === k ? "1" : "0", onClick: () => setArtStyle(k),
+                style: { minHeight: 36, padding: "0 13px", borderRadius: 12, border: "1.5px solid " + (artStyle === k ? PINK : "#f1e4ea"), background: artStyle === k ? "#fff1f6" : "#fff", color: INK, fontSize: FS(13), whiteSpace: "nowrap", fontWeight: artStyle === k ? 600 : 400 } }, k || "TA 自己挑"))),
+              h("input", { "data-wk": "input", value: artStyle, maxLength: 40, onChange: e => setArtStyle(e.target.value), placeholder: "也可以自己写一种画法",
+                style: { width: "100%", boxSizing: "border-box", height: 40, marginTop: 10, borderRadius: 14, border: "1.5px solid #f1e4ea", background: "#fffafc", color: INK, padding: "0 12px", fontSize: FS(14), outline: "none" } }))) : null,
+          genArt ? null : card("who", "谁拿的手机", "",
             h("div", { style: { display: "flex", gap: 10 } }, seg("other", "有人帮忙拍", "看得到全身和周围"), seg("self", "自己举着自拍", "近一点、带点手臂"))),
-          card("frame", "拍多少", "",
+          genArt ? null : card("frame", "拍多少", "",
             h("div", { style: { display: "flex", gap: 8 } }, FRAMES.map(([k, zh]) => h("button", { key: k, "data-wk": "cambtn", "data-part": "frame", "data-on": genFrame === k ? "1" : "0", onClick: () => setGenFrame(k),
               style: { flex: 1, height: 36, borderRadius: 12, border: "1.5px solid " + (genFrame === k ? PINK : "#f1e4ea"), background: genFrame === k ? "#fff1f6" : "#fff", color: INK, fontSize: FS(13), fontWeight: genFrame === k ? 600 : 400 } }, zh)))),
-          genIds.some(id => id !== "me") ? card("outfit", "穿什么", "从衣柜挑，或者配一套新的",
+          !genArt && genIds.some(id => id !== "me") ? card("outfit", "穿什么", "从衣柜挑，或者配一套新的",
             h("div", { style: { marginTop: -10 } }, genIds.map(id => outfitFor(id, genScene, false)))) : null,
           card("scene", "画面", "选填：在哪、在干嘛",
             h("div", null,
-              h("textarea", { "data-wk": "camgenscene", value: genScene, onChange: e => setGenScene(e.target.value), rows: genScene.split("\n").length > 2 ? 7 : 3, placeholder: "空着＝随手拍的一张；也可以只写一两个字，再让 AI 先写一版",
+              h("textarea", { "data-wk": "camgenscene", value: genScene, onChange: e => setGenScene(e.target.value), rows: genScene.split("\n").length > 2 ? 7 : 3, placeholder: genArt ? "空着＝TA 自己决定怎么画" : "空着＝随手拍的一张；也可以只写一两个字，再让 AI 先写一版",
                 style: { width: "100%", boxSizing: "border-box", borderRadius: 14, border: "1.5px solid #f1e4ea", background: "#fffafc", color: INK, padding: "10px 12px", fontSize: FS(14), lineHeight: 1.6, outline: "none", resize: "none" } }),
-              props.onWriteShot ? h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginTop: 10 } },
+              props.onWriteShot && !genArt ? h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginTop: 10 } },
                 h("button", { "data-wk": "cambtn", "data-part": "writeshot", onClick: () => writeShot(false), disabled: !!writing,
                   style: { flexShrink: 0, whiteSpace: "nowrap", height: 36, padding: "0 14px", borderRadius: 18, border: "1.5px solid " + PINK, background: "#fff", color: PINK, fontSize: FS(12.5), fontWeight: 600, opacity: writing ? .6 : 1 } },
                   writing === "gen" ? "在写…" : "让 AI 先写一版"),
                 h("span", { style: { fontSize: FS(10.5), color: SUB, lineHeight: 1.5 } }, "照你这句补成姿势、镜头、光、地点、穿着，写好了还能改")) : null)),
-          h("div", { style: { fontSize: FS(11), color: SUB, lineHeight: 1.7, padding: "0 4px" } }, "每个人用自己设的参照照锁脸；没设参照照的照设定画。画一张要等半分钟左右，走的是 设置·图像API。")),
+          h("div", { style: { fontSize: FS(11), color: SUB, lineHeight: 1.7, padding: "0 4px" } }, genArt ? "只画人。画功照动笔那个人的人设：写了会画就画得好，没写就是普通人随手画的。画一张要等半分钟左右，走的是 设置·图像API。" : "每个人用自己设的参照照锁脸；没设参照照的照设定画。画一张要等半分钟左右，走的是 设置·图像API。")),
         h("div", { style: { flexShrink: 0, padding: "10px 16px 14px", paddingBottom: "calc(14px + " + COMPOSER_PAD_BOTTOM + ")" } },
           h("button", { "data-wk": "camshutter", "data-part": "gen", onClick: runGen, disabled: genBusy,
             style: { width: "100%", height: 54, borderRadius: 27, border: "none", background: GRAD, opacity: genBusy ? .6 : 1, color: "#fff", fontSize: FS(16), fontWeight: 600, letterSpacing: ".12em", boxShadow: "0 14px 28px -14px rgba(255,80,130,.85)" } },

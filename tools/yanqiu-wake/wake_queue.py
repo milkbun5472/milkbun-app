@@ -410,7 +410,7 @@ def watchdog() -> None:
     if not activity or not activity["last_activity"]:
         return
     activity_anchor = activity["last_activity"]
-    delay_seconds = 3300
+    delay_seconds = 1500  # 她 2026-12-22：55 分钟改 25 分钟
     due_at = activity_anchor + delay_seconds * 1000
     now = now_ms()
     if now < due_at:

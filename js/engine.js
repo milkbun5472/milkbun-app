@@ -6756,14 +6756,18 @@ function pullPhotoMarker(words) {
   return { words: kept, photo: { kind: kind || "none", scene, ...(face === "true" || face === "false" ? { face: face === "true" } : {}) } };
 }
 // 他亲手画的那一张（photo kind art）：画作本身铺满画面、不当照片、不锁脸；画功照人设——没写会画就是普通人的水平
-function buildCharArtPrompt(char, scene) {
+// cast（可选，相机「让TA画」她 2026-12-24「可以加但是只画人」）：画里是哪几个人，[{ name, appearance, ref }]，ref＝第几张参考图（没有就 0）
+function buildCharArtPrompt(char, scene, cast) {
   const c = char || {}, persona = String(c.persona || c.prompt || "").replace(/\s+/g, " ").slice(0, 900), ap = String(c.appearance || "").trim().slice(0, 300);
   return "这是「" + (c.name || "他") + "」亲手画的一张画。直接画这张画作本身，画面铺满整张图：不是照片，不拍画纸外面的桌子、手、笔，也不是一张精修插画。"
     + "\n【画了什么、用什么画】" + String(scene || "").trim().slice(0, 400)
     + "\n【画功照这个人来】先看下面的人设：写了学过画、美术生、画师、擅长画画，就照那个水平画；写了手残、不会画，或者根本没提画画，就是普通人随手画的水平——线条抖、比例不对、透视歪、上色涂出边，可以笨拙可爱，但不许偷偷画得很专业。"
     + "画法也要像那种画法：简笔画就是几根线和简单形状，铅笔素描有排线和擦痕，水彩有晕染和水渍，油画有笔触和厚涂，蜡笔有颗粒感，板绘就是电子画的样子。"
-    + "画里有人（画了他自己、画了对方）的话，按这个画法和画功去画，不追求像真人，也不用照参考照。画上不写字，除非上面写了要写什么。"
-    + "\n【这个人】" + persona + (ap ? "\n外貌（只在他画自己时作参考，照画功走样也没关系）：" + ap : "");
+    + "画里有人（画了他自己、画了对方）的话，按这个画法和画功去画，不追求像真人" + (cast && cast.length ? "" : "，也不用照参考照") + "。画上不写字，除非上面写了要写什么。"
+    + (cast && cast.length ? "\n【画里是这" + cast.length + "个人】只画人：画面的主角就是下面这" + cast.length + "个人，一个不少、一个不多，每个人都看得见；背景有也只是陪衬。\n"
+      + cast.map(x => "- 「" + x.name + "」" + (x.self ? "（就是画画的人自己）" : "") + (x.appearance ? "：" + String(x.appearance).trim().slice(0, 300) : "") + (x.ref ? "。第" + x.ref + "张参考图是TA的样子" : "")).join("\n")
+      + (cast.some(x => x.ref) ? "\n参考图只用来看这几个人的发型、发色、五官特点和打扮，把这些特点用上面那种画法、照上面的画功画出来，让人认得出是谁；不要把参考图的照片质感和画风搬过来。" : "\n照外貌抓住最好认的几样特点，让人认得出是谁。") : "")
+    + "\n【画画的这个人】" + persona + (ap ? "\n外貌（只在他画自己时作参考，照画功走样也没关系）：" + ap : "");
 }
 if (typeof window !== "undefined") window.buildCharArtPrompt = buildCharArtPrompt;
 function photoCapLine(uName, o) {
@@ -14182,17 +14186,24 @@ async function fetchLocalEnv() {
 // 框的是腿——谁的手、谁的胸口、镜头在哪儿，它全靠猜，堆再多禁令也只是堵漏。
 // 真正会读中文的是【文字模型】，所以多花一次很便宜的文字调用，把这句小字翻成
 // 一句英文照片描述，再交给画图那一端。拿不到就照旧走中文描述，不挡她画图。
+// 同一次调用顺带说清画面里有谁（她 2026-12-23「为啥没有人！」：描述是英文写的，认中文字眼的那套一个都认不到，人被当成空景画没了）：
+//   开头写 WHO=…｜，photoBriefSplit 拆成 { who, text }；没写就只有 text
+function photoBriefSplit(raw) {
+  const s = String(raw || ""), m = /^\W*WHO\s*[=:：]\s*(none|part|me|other|both)\b\s*[|｜.,;:：\-—]*\s*/i.exec(s);
+  return m ? { who: { none: "none", part: "part", me: "him", other: "her", both: "both" }[m[1].toLowerCase()], text: s.slice(m[0].length).trim() } : { who: "", text: s };
+}
 async function scenePhotoBrief(p, o) {
   const scene = String((o && o.scene) || "").trim();
   if (!p || !scene) return "";
   const me = String((o && o.me) || "TA"), other = String((o && o.other) || "").trim();
-  const system = "你是摄影指导。下面是某人手机相册里一张照片的中文说明。先读懂它说的是什么，"
+  const system = "你是摄影指导。下面是某人手机相册里一张照片的说明（可能是任何语言）。先读懂它说的是什么，"
     + "再写成**一句英文照片描述**（不超过 60 词），交给图像模型照着拍。必须写清楚："
     + "①画面主体是哪个部位/哪样东西——镜头框住的就是它；"
-    + "②这是谁的身体、谁的手——这张是 " + me + " 自己举着手机拍的，说明里的「我／自己」＝举手机的这个人自己的身体"
-    + (other ? "，「她／你／" + other + "」＝另一个人，画面里只出现对方的手或身体一角" : "") + "；"
+    + "②画面里的人是谁——照片存在 " + me + " 的手机里，可能是 " + me + " 自己拍的，也可能是别人给 " + me + " 拍的；说明里的「我／自己」＝ " + me
+    + (other ? "，「她／你／" + other + "」＝另一个人" : "") + "；"
     + "③镜头的位置和距离；④人物姿势；⑤光线、时间和环境。\n"
-    + "只输出这一句英文，不要解释、不要引号、不要写否定句（别用 no/not/without）。";
+    + "最前面先写 WHO=，说这张照片里拍到了谁，五选一，后面接一个竖线，再接那句英文：me（拍到 " + me + " 本人，全身、远景、低着头也算）、other（拍到的是另一个人）、both（两个人都在）、part（只有手、背影、身体一角，看不到脸）、none（画面里一个人都没有）。说明里写着有人就按有人选。\n"
+    + "只输出这一行，不要解释、不要引号、不要写否定句（别用 no/not/without）。";
   try {
     const raw = await callAI(p, system, [{ role: "user", content: scene }], { tag: "照片语义" });
     return String(raw || "").replace(/[\r\n]+/g, " ").replace(/^["'\u300c\u300d]+|["'\u300c\u300d]+$/g, "").trim().slice(0, 420);

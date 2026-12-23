@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.620";
+const APP_VERSION = "v91.626";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -20989,7 +20989,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 相机里给TA看（她 2026-11-26）：photo/gen＝拍好、画好的这一张，TA 说一句＋在拍立得白边上写一行；live＝她举着相机、把TA放进取景框一起逛，TA 看着画面说一句
   // live：一次可以说好几句（她 2026-11-27「说一句能不能一次很多句，然后可以回看」），prior＝这一路他刚才说过的，接着往下说别重复
-  const cameraLook = async (charId, img, kind, inPhoto, prior) => {
+  const cameraLook = async (charId, img, kind, inPhoto, prior, art) => {
     const char = characters.find(c => c.id === charId);
     const route = apiFor(charId);
     if (!char || !route) throw new Error("请先到设置配置 API");
@@ -20999,7 +20999,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       voice: true, images: img ? [img] : [],
       instruction: live
         ? uName + " 举着手机相机在外面，把你也放进了取景框里，像你们一起在逛（图里就是取景框此刻的样子，你也在画面里）。你看看画面里真有的东西，照你这个人的性子跟她说话：想说几句就几句，一句一条放进 lines，长短、多少跟着你此刻的心情和你平时说话的样子来；只写说出口的话。" + (Array.isArray(prior) && prior.length ? "\n【这一路你刚才说过的】\n" + prior.slice(-12).join("\n") + "\n接着往下说，画面变了就说新看到的，别把说过的再说一遍。" : "") + ""
-        : uName + (kind === "gen" ? " 在相机里让人画了这张，拿给你看" : " 刚用相机拍了这张，拿给你看") + (inPhoto ? "（照片里也有你）" : "") + "，图里就是。say 是你看着这张想跟她说的话，长短跟着你此刻的心情和你平时说话的样子来。caption 是你想亲手写在这张拍立得白边上的一行字，写在照片上留着的那种，短。",
+        : uName + (art ? (art.by === charId ? " 让你画了一张画，这就是你亲手画的那张" : " 让「" + art.name + "」画了一张画，拿给你看") + (art.style ? "（" + art.style + "）" : "") : kind === "gen" ? " 在相机里让人画了这张，拿给你看" : " 刚用相机拍了这张，拿给你看") + (inPhoto ? (art ? "（画里也有你）" : "（照片里也有你）") : "") + "，图里就是。say 是你看着这张想跟她说的话，长短跟着你此刻的心情和你平时说话的样子来。caption 是你想亲手写在这张" + (art ? "画" : "拍立得") + "白边上的一行字，写在" + (art ? "画" : "照片") + "上留着的那种，短。",
       schemaHint: live ? "{\"lines\":[\"一句\",\"又一句\"]}" : "{\"say\":\"你想跟她说的话\",\"caption\":\"写在白边上的一行字\"}",
       logFrom: "相机·给TA看"
     });
@@ -21007,12 +21007,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return { say: String((d && d.say) || "").trim(), caption: String((d && d.caption) || "").trim() };
   };
   // 发进TA的聊天：跟照相馆那张一样走 shareShotToChat（先进本机图库，再搬进聊天图库）；发完TA等她开口
-  const cameraShare = async (charId, blob, caption) => {
+  const cameraShare = async (charId, blob, caption, art) => {
     const char = characters.find(c => c.id === charId);
     if (!char) return false;
     const k = "img_camshare_" + Date.now().toString(36);
     await idbImgPut(k, blob);
-    return shareShotToChat(char, { imgKey: k, desc: caption ? "拍立得，白边上你写了：" + caption : "" });
+    return shareShotToChat(char, { imgKey: k, desc: [art ? (art.by === charId ? "你亲手画的一张画" : "「" + art.name + "」亲手画的一张画") + (art.style ? "（" + art.style + "）" : "") : "", caption ? (art ? "" : "拍立得，") + "白边上你写了：" + caption : ""].filter(Boolean).join("，") });
   };
   // ═══ 相机·旅行（她 2026-11-26）═══
   //   挑几个人、写一个地方，排出几站；一站一站寄明信片：正面是寄信的人在那儿拍的照（自拍／别人帮拍／风景／大家合照，TA 自己挑），
@@ -22127,6 +22127,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const t = T(d && d.letter); if (!t) throw new Error("没写出来，再试一次"); return { letter: t };
     }
     throw new Error("unknown");
+  };
+  // 相机·让TA画（群友 2026-12-23 许愿，她 2026-12-24「可以加但是只画人」）：挑谁动笔、画里是谁、用什么画法；画功照动笔那个人的人设。
+  //   提示词跟聊天里他亲手画的那张同一份（buildCharArtPrompt），多告诉它画里是哪几个人
+  const cameraDrawArt = async (by, ids, scene, style) => {
+    if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
+    const char = (characters || []).find(c => c && c.id === by);
+    if (!char) throw new Error("先挑谁来画");
+    const meName = userName(camP()), refs = [];
+    const cast = (ids || []).map(id => id === "me" ? { ...meSubject(null, meName, camMe()), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, 4)
+      .map(c => { if (c.refPhoto) refs.push(c.refPhoto); return { name: c.name, appearance: c.appearance || "", self: c.id === by, ref: c.refPhoto ? refs.length : 0 }; });
+    if (!cast.length) throw new Error("先挑画里是谁");
+    const sc = (style ? "画法：" + style + "。" : "画法他自己挑一种，照他的性子和会不会画来。") + (String(scene || "").trim() || "画的就是这" + (cast.length > 1 ? "几个人在一起" : "个人") + "，姿势和神情照他心里的样子来");
+    const out = await generateSelfieImage(buildCharArtPrompt(char, sc, cast), refs.length ? refs : null, { size: "1024x1024" });
+    const blob = out && (out.blob || (out.url ? await fetch(out.url).then(r => r.blob()).catch(() => null) : null));
+    if (!blob) throw new Error("没拿到图");
+    return blob;
   };
   const cameraGenShot = async (ids, scene, who, o) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
@@ -31986,40 +32002,47 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // ⭐先想清楚这句小字是什么意思，再去画（她 2026-09-10：「让TA生图之前先思考这个的语义」）。
       //   图像模型不会读中文语义，会读的是文字模型——多花一次很便宜的文字调用换一句
       //   写死了「谁的手、框哪一块、镜头在哪」的英文描述。要不到就照旧走中文那条路。
-      const brief = typeof scenePhotoBrief === "function"
+      const briefRaw = typeof scenePhotoBrief === "function"
         ? await scenePhotoBrief(bgActiveRef.current, { scene, me: char.remark || char.name, other: userName(profile) })
         : "";
+      const { who: briefWho, text: brief } = photoBriefSplit(briefRaw);
+      // 写相册时顺手写下的「拍的是谁」（她 2026-12-08「写相册的时候顺手写类型判定」）；她改过画面描述就不信旧的
+      const who = override ? "" : String(photo.who || "").trim();
+      const whoSaid = /两个人|合照/.test(who) ? "both" : /^她/.test(who) ? "her" : /^他/.test(who) ? "him" : /没有人|无人|风景|空/.test(who) ? "none" : "";
+      // 再跟刚读过描述的文字模型对一遍（她 2026-12-23「为啥没有人！」）：是谁的脸听写相册的；只露局部、或者标了「没有人」描述里却有人，听读描述的
+      const whoK = briefWho === "part" ? "part" : /him|her|both/.test(whoSaid) ? whoSaid : (briefWho || whoSaid);
       const p0 = buildScenePrompt(char, scene, {
         brief,
-        forText: false, body: bodyish,
+        forText: false, body: whoK === "part" || (whoK !== "none" && bodyish),
         // 画面里谁是谁：这张是TA自己举着手机拍的，「我」是TA、「她」是用户
         pov: { me: char.remark || char.name, other: userName(profile) }
       }) + (again ? "【这是重画的一张】同一件事，换个拍法：换个角度、换个距离、换个时刻的光，"
         + "别跟上一张一模一样。（第 " + Math.floor(Date.now() / 1000 % 100000) + " 次）" : "");
       // 拍的是她（群友 2026-10-03）：有参考照就锁她的脸——说明书在 albumHerShot 那一份
-      // 写相册时顺手写下的「拍的是谁」（她 2026-12-08「写相册的时候顺手写类型判定」）：有就照它，不再从句子里猜；
-      //   老照片没有这一格、或者她改过画面描述（改了就可能换了人），才退回下面那套认句子的办法
-      const who = override ? "" : String(photo.who || "").trim();
-      const whoK = /两个人|合照/.test(who) ? "both" : /^她/.test(who) ? "her" : /^他/.test(who) ? "him" : /没有人|无人|风景|空/.test(who) ? "none" : "";
-      const her = whoK === "him" || whoK === "none" ? null : albumHerShot(char, scene, again, whoK === "her" || whoK === "both" ? whoK : undefined);
+      //   whoK 说得清就照它；两头都没说，才退回认句子的办法
+      const her = whoK === "him" || whoK === "none" || whoK === "part" ? null : albumHerShot(char, scene, again, whoK === "her" || whoK === "both" ? whoK : undefined);
       // 拍的是TA自己、而且照片里露脸（群友 2026-10-31：描述写着唇钉、眼神、耳朵，画出来脸被裁掉、也不像TA）：
       //   原来TA自己的照片一律不喂参考照，带身体字眼的还走「不露脸局部」那一档。露脸的这种改走聊天自拍那条锁脸的路
-      //   who 写着「没有人」就一律不露脸；写着「他」照旧看描述里露不露脸（他的背影、他的手也是「他」）
-      const faceShot = !her && whoK !== "none" && !!char.refPhoto && /脸|眼|嘴|唇|眉|鼻|表情|自拍|笑着|看向镜头|对着镜头|盯着镜头/.test(scene);
+      //   说了拍的是他就一定画他：没说清只露局部的一律当他本人在画面里，绝不落进「一个人都没有」那一档。
+      //   文字模型没回话时，写着「他」但字面上是背影、手的，还是走局部
+      const himIn = whoK === "him" || whoK === "both";
+      const faceShot = !her && whoK !== "none" && whoK !== "part" && (himIn ? !!briefWho || noFaceKindFor(scene, "") !== "part" : !!char.refPhoto) && (himIn || /脸|眼|嘴|唇|眉|鼻|表情|自拍|笑着|看向镜头|对着镜头|盯着镜头/.test(scene));
+      // 别人给他拍的，不画成举着手机的自拍
+      const selfShot = !/抓拍|偷拍|看台|别人拍|给他拍|candid|shot (?:from|by)|taken by|from the stands/i.test(scene) && (!himIn || /自拍|对镜|镜子|镜头|selfie|mirror|脸|眼|嘴/i.test(scene));
       const pFinal0 = her ? her.prompt
         // 相册里是以前拍的（她 2026-12-16「查手机相册如果是自拍会用他现在穿的衣服而不是根据场景」）：此刻穿着不给，
         //   让衣柜／场景来定那天穿什么；锁死的那身（photoOutfit）照旧最优先
-        : faceShot ? buildPhotoPrompt(char, scene, { ...((statesRef.current || {})[char.id] || {}), wearing: "", wearingUpdatedAt: 0 }, { kind: "selfie", closet: closetTextFor(char.id) })
+        : faceShot ? buildPhotoPrompt(char, scene, { ...((statesRef.current || {})[char.id] || {}), wearing: "", wearingUpdatedAt: 0 }, { kind: selfShot ? "selfie" : "other", closet: closetTextFor(char.id) })
           + "【这张的衣服】这是他手机相册里" + (photo.date ? " " + String(photo.date).slice(0, 16) + " " : "以前") + "拍的照片，不是此刻：穿什么照这张照片里的场合、天气和那天在做的事来定（衣柜里有合适的就用那身），别套他现在身上穿的。"
           + (again ? "【这是重画的一张】同一件事，换个拍法、换个角度和光。" : "")
         : p0;
       // 画风选「照参考图」的（人格档案馆里那一格）：空景、局部照原来一张参考图都不带，模型不知道「他一贯的画风」是什么，只好画成写实
       //   （群友 2026-11-28「相册里的图都是写实的」）。带上他的参考照只当画风样本，画面里不放参考图里的人
       const styleRef = !her && !faceShot && char.photoStyle === "reference" && !!char.refPhoto;
-      const pRefs = her ? her.refs : faceShot ? [char.refPhoto] : styleRef ? [char.refPhoto] : null;
+      const pRefs = her ? her.refs : faceShot ? (char.refPhoto ? [char.refPhoto] : null) : styleRef ? [char.refPhoto] : null;
       const pFinal = pFinal0 + (!her && !faceShot && char.photoStyle === "reference" && char.refPhoto
         ? "\n【参考图只看画风】附的那张参考图只用来看画风：是二次元就画成同样的二次元，是写实就画成写实，线条和上色照它；参考图里的人不要出现在这张画面里。" : "");
-      const out = await generateSelfieImage(pFinal, pRefs, faceShot ? { minimalPrompt: buildMinimalPhotoPrompt(char, { kind: "selfie" }) } : {});
+      const out = await generateSelfieImage(pFinal, pRefs, faceShot ? { minimalPrompt: buildMinimalPhotoPrompt(char, { kind: selfShot ? "selfie" : "other" }) } : {});
       if (!(out && (out.blob || out.url))) throw new Error("没拿到图");
       const sigOf = (window.PhoneKit && window.PhoneKit.photoSig) || (x => (x && x.id) || "");
       const all = (window.PhoneKit && window.PhoneKit.keepLoad) ? window.PhoneKit.keepLoad() : loadJSON("x_phoneKeep", {});
@@ -35100,7 +35123,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     { const himNamed = [char.name, char.remark].map(x => String(x || "").trim()).some(x => x.length >= 1 && scene.indexOf(x) >= 0);
       if (!force && himNamed && !herWord && !/合照|我们|一起|两个人|和她|跟她|我和/.test(scene)) return null; }
     // 拍的是她、可她自己没传参考照：没脸可锁，照实说一声（不然她只看到「又是个陌生人」）
-    if (!(profile && profile.refPhoto)) { toast("这张拍的是你，但你还没传自己的参考照（在你自己的资料里传一张），只能照文字画一个人", 7000); return null; }
+    if (!(profile && profile.refPhoto)) { toast("这张拍的是你，但你还没传自己的参考照（在你自己的资料里传一张），只能照文字画一个人", 7000); if (force !== "her") return null; }
     const meP = photoMe("她", char.id);
     // 「自拍」不算合照（群友 2026-10-31：「她半夜发来的对镜自拍」被画成了两个人）：她自己拍了发过来的，画面里只有她
     const herSelf = /她(?:半夜|刚才|今天|昨晚|早上|晚上)?(?:发来|发给我|传来|自拍)|她的自拍|她拍了自己/.test(scene);
@@ -35110,8 +35133,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const both = force ? (force === "both" && !!char.refPhoto) : (!!char.refPhoto && !herSelf && (/合照|我们|一起|两个人|和她|跟她|我和/.test(scene) || (charNamed && herNamed)));
     const prompt = both
       ? buildPhotoPrompt(char, scene, statesRef.current[char.id] || null, { kind: "duo", me: meP, closet: closetTextFor(char.id) })
-      : buildPhotoPrompt({ id: "__me", name: meP.name, appearance: meP.appearance || "", refPhoto: profile.refPhoto, photoStyle: char.photoStyle }, scene + (herSelf ? "（这张是她自己拍了发给" + (char.remark || char.name) + "的）" : "（这张是" + (char.remark || char.name) + "拍的她）"), null, { kind: herSelf ? "selfie" : "other", closet: meP.closet });
-    return { prompt: prompt + (again ? "【这是重画的一张】同一件事，换个拍法：换个角度、换个距离、换个时刻的光。" : ""), refs: both ? [char.refPhoto, profile.refPhoto] : [profile.refPhoto] };
+      : buildPhotoPrompt({ id: "__me", name: meP.name, appearance: meP.appearance || "", refPhoto: (profile && profile.refPhoto) || null, photoStyle: char.photoStyle }, scene + (herSelf ? "（这张是她自己拍了发给" + (char.remark || char.name) + "的）" : "（这张是" + (char.remark || char.name) + "拍的她）"), null, { kind: herSelf ? "selfie" : "other", closet: meP.closet });
+    return { prompt: prompt + (again ? "【这是重画的一张】同一件事，换个拍法：换个角度、换个距离、换个时刻的光。" : ""), refs: both ? [char.refPhoto, profile.refPhoto] : profile && profile.refPhoto ? [profile.refPhoto] : null };
   };
   // 模拟器这一局里「我」是谁：夺舍了某个角色就是他（名字、人设、外貌、头像都照他），挑了面具就是那张，不然主面具
   const asC0 = g => g && g.asId ? (liveChars || []).find(c => c && c.id === g.asId) || null : null;
@@ -43340,7 +43363,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripReshoot: tripReshoot, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onFashionPlan: fashionPlan, onFashionStage: fashionStage, onFashionReshoot: fashionReshoot, onCalPlan: calPlan, onCalMonth: calMonth, onCalReshoot: calReshoot, onPaintPlan: paintPlan, onPaintRoom: paintRoom, onPaintReshoot: paintReshoot, onPaintWrap: paintWrap, onCosPlan: cosPlan, onCosShot: cosShot, onCosReshoot: cosReshoot, onCosWrap: cosWrap, onBallPlan: ballPlan, onBallShot: ballShot, onBallReshoot: ballReshoot, onBallWrap: ballWrap, onSeriesPlan: seriesPlan, onSeriesShot: seriesShot, onSeriesReshoot: seriesReshoot, onSeriesWrap: seriesWrap, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onDrawArt: cameraDrawArt, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripReshoot: tripReshoot, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onFashionPlan: fashionPlan, onFashionStage: fashionStage, onFashionReshoot: fashionReshoot, onCalPlan: calPlan, onCalMonth: calMonth, onCalReshoot: calReshoot, onPaintPlan: paintPlan, onPaintRoom: paintRoom, onPaintReshoot: paintReshoot, onPaintWrap: paintWrap, onCosPlan: cosPlan, onCosShot: cosShot, onCosReshoot: cosReshoot, onCosWrap: cosWrap, onBallPlan: ballPlan, onBallShot: ballShot, onBallReshoot: ballReshoot, onBallWrap: ballWrap, onSeriesPlan: seriesPlan, onSeriesShot: seriesShot, onSeriesReshoot: seriesReshoot, onSeriesWrap: seriesWrap, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
      meName: userName(camP()), meAvatar: camP() && camP().avatarImage, masks: (masks || []).filter(m => m && m.id && m.id !== maskPrimary).map(m => ({ id: m.id, name: m.name || "未命名面具", avatarImage: m.avatarImage || "" })), primaryMe: { name: userName(profile), avatarImage: profile && profile.avatarImage }, camMask: camMask, onCamMask: setCamMask, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,
