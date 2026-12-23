@@ -43,6 +43,9 @@
     // 查手机点子（她 2026-12-15，群里许愿「分享查手机自定义应用」）：界面是照各家 TA 现编的，带不走；
     //   带走的是那三格字（名字、这是什么、想看什么），别人拿回去在应用商店照自己的 TA 生成
     { key: "appidea", zh: "查手机", seal: "机", color: "#5e7391", hint: "查手机应用商店里自己做的 app 点子：名字、这是什么、想看什么；别人带回去照自己的 TA 生成界面" },
+    // 造物集（她 2026-12-23「可以小窝上传导入吗」）：自己搓的 app，传的是代码那一份，不带它存的东西；导进去挂在自己的造物集里。
+    //   小窝那头认了这一类才摆出来（NestWatch.makerReady）
+    { key: "maker", zh: "造物集", seal: "造", color: "#3f7d92", hint: "造物集里自己搓的 app：别人导进去就能玩、能照着改；不带你在里面存的东西和选过的人", hidden: !(window.NestWatch.makerOn && window.NestWatch.makerOn()) },
     // 梗与话题（她 2026-10-31，群里许愿「上传聊天梗和聊天话题的地方」）：一条一个梗/话题，一段短字＋可配截图；
     //   详情里「放进聊天」能勾好几个人，进到那几个人聊天 ＋ 面板的「话题卡」里，点一张填进输入框（「只我用」那行只给自己用；「我俩都能用」那行 TA 偶尔也会拿来问）
     { key: "topic", zh: "梗与话题", seal: "梗", color: "#b5654a", hint: "一个聊天梗、一个话题、一句能逗 TA 的话；别人能放进自己的聊天里用" },
@@ -58,8 +61,9 @@
   const STATUS = { got: { zh: "收到了", color: "#b38a35" }, fixed: { zh: "修好了", color: "#71834f" } };
   const StatusChip = ({ st, big }) => STATUS[st] ? h("span", { "data-wk": "nestpoststatus", "data-st": st, style: { display: "inline-block", fontFamily: F_BODY, fontSize: big ? 12.5 : 11,
     color: STATUS[st].color, border: "1px solid " + STATUS[st].color, borderRadius: 4, padding: big ? "1px 7px" : "0 5px", transform: "rotate(-4deg)" } }, STATUS[st].zh) : null;
-  const SHOWN = KINDS.filter(k => !k.hidden);   // 格子柜、横条、挪去哪一格摆的这些；hidden 的只认老东西
+  let SHOWN = KINDS.filter(k => !k.hidden);   // 格子柜、横条、挪去哪一格摆的这些；hidden 的只认老东西
   const KIND = {}; KINDS.forEach(k => { KIND[k.key] = k; });
+  const showMaker = () => { KIND.maker.hidden = false; SHOWN = KINDS.filter(k => !k.hidden); };
   const KZH = {}; KINDS.forEach(k => { KZH[k.key] = k.zh; });
 
   // 管理口令只活在她自己那台手机的 qq_ 键里（不跟云同步、不进存档、不进包）；读法在 js/nest-watch.js
@@ -176,7 +180,8 @@
     preset: ".json,.txt,.md,.docx,application/json,text/plain",
     persona: ".json,.txt,.md,.docx,application/json,text/plain",
     doc: ".txt,.md,.docx,.json,text/plain",
-    widget: ".html,.htm,.txt,text/html,text/plain"
+    widget: ".html,.htm,.txt,text/html,text/plain",
+    maker: ".html,.htm,.txt,text/html,text/plain"
   };
   const MULTI_FILE = { persona: 1, doc: 1, lore: 1 };
   const stem = name => String(name || "").replace(/\.[a-z0-9]+$/i, "").trim().slice(0, 40);
@@ -228,6 +233,7 @@
       }
       return { payload: t, title: base || ((d.presets || [])[0] || {}).name || "", note: (d.presets || []).length + " 份预设" + ((d.modules || []).length ? "、" + d.modules.length + " 个模块" : "") };
     }
+    if (kind === "maker") { const r = makerKit().readFileText(t, name); return { payload: makerKit().packFile(r, r.html), title: r.name, note: "「" + r.name + "」" }; }
     if (kind === "doc") return { payload: t, title: base, note: t.length + " 字的文档" };
     if (kind === "widget") {
       if (!/<[a-z!]/i.test(t)) throw new Error("这不像 HTML：要主屏「自己写」那件点「导出成 .html」存的文件");
@@ -245,6 +251,16 @@
   // ── 导进来：每一类落进它本来住的那个库 ──────────────────────
   //   CSS 和整套聊天美化要先问放哪儿，不走这一条（见 Detail 的 placing）。
   // 桌面组件摆上桌面：末尾那段图拆出来进图库，代码和图交给主屏「自己写」同一个口子（秋秋的卡也走它）
+  const makerKit = () => { if (!window.Maker) throw new Error("造物集还没加载好，等一下再点"); return window.Maker; };
+  const loadMaker = () => window.Maker ? Promise.resolve() : window.LazyMods.load("maker");
+  // 这一件以前导过没有：导过就把那个 app 换成新的一版，它存的东西留着
+  const makerHad = id => (loadJSON("x_makerApps", []) || []).find(a => a && a.nest === id) || null;
+  async function makerInto(payload, title, id) {
+    await loadMaker();
+    const r = makerKit().putNest(payload, title, id);
+    window.__openSub = { screen: "maker", sub: r.app.id }; if (typeof window.__goScreen === "function") window.__goScreen("maker");
+    return r.updated ? "「" + r.app.name + "」换成这一版了，存的东西还在；想换回去，去「改一改」退回上一版" : "「" + r.app.name + "」挂进造物集了，主屏最后一页也有它的图标";
+  }
   async function widgetInto(payload) {
     if (typeof window.__homePutCodeDecor !== "function" || typeof splitDecorImport !== "function") throw new Error("主屏还没打开过：回主屏待一下再来点");
     const got = splitDecorImport(payload), refs = [];
@@ -260,6 +276,7 @@
   const appIdeaText = payload => { const d = appIdeaOf(payload); return "名字：" + d.name + "\n这是什么：" + d.desc + (d.want ? "\n想在里面看到什么：" + d.want : ""); };
   function importInto(kind, payload, title, props, opts) {
     if (kind === "widget") return widgetInto(payload);
+    if (kind === "maker") return makerInto(payload, title, opts && opts.id);
     if (kind === "appidea") {
       const d = appIdeaOf(payload); try { localStorage.setItem(APPIDEA_KEY, JSON.stringify(d)); } catch (e) { throw new Error("这台手机存不下，复制下来自己填吧"); }
       return "带走了：去查手机，拿起 TA 的手机进「应用商店」，点「新建一个 app」就填好了";
@@ -676,7 +693,7 @@
       setBusy(true);
       try {
         const d = await api("/item/" + id + "?import=1");
-        const msg = await importInto(d.kind, d.payload, d.title, props);
+        const msg = await importInto(d.kind, d.payload, d.title, props, { id });
         if (msg) props.toast(msg);
       } catch (e) { props.toast("导入失败：" + e.message); }
       setBusy(false);
@@ -776,6 +793,7 @@
     if (it) {
       try {
         if (it.kind === "css" || it.kind === "post" || it.kind === "doc" || it.kind === "topic") preview = it.payload;
+        else if (it.kind === "maker") preview = String(it.payload || "").replace(/^\s*<!--qiu-app [\s\S]*?-->\s*/, "");
         else if (it.kind === "appidea") preview = appIdeaText(it.payload);
         else if (it.kind === "widget") preview = typeof splitDecorImport === "function" ? splitDecorImport(it.payload).code : it.payload;
         else {
@@ -816,7 +834,7 @@
             !KIND[it.kind] ? h("div", { "data-wk": "nestunknownkind", className: "flex-1", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, alignSelf: "center" } }, "这一类要更新 app 才能用：把 app 关掉重开一次就好")
             : isPost ? null : isDoc ? h(Btn, { t, solid: true, wide: true, onClick: doCopy, wk: "nestdoccopy" }, "复制全文")
               : isTopic ? h(Btn, { t, solid: true, wide: true, disabled: busy, onClick: placeWithHeart, wk: "nesttopicplace" }, it.liked ? "放进聊天" : "点个心并放进聊天")
-              : h(Btn, { t, solid: true, wide: true, disabled: busy, onClick: importWithHeart, wk: "nestimport" }, busy ? "……" : it.kind === "widget" ? (it.liked ? "摆上桌面" : "点个心并摆上桌面") : isApp ? (it.liked ? "带去应用商店" : "点个心并带去应用商店") : it.liked ? "导进我的手机" : "点个心并导入"),
+              : h(Btn, { t, solid: true, wide: true, disabled: busy, onClick: importWithHeart, wk: "nestimport" }, busy ? "……" : it.kind === "widget" ? (it.liked ? "摆上桌面" : "点个心并摆上桌面") : isApp ? (it.liked ? "带去应用商店" : "点个心并带去应用商店") : it.kind === "maker" && makerHad(it.id) ? "更新到这一版" : it.liked ? "导进我的手机" : "点个心并导入"),
             pill({ on: it.liked, onClick: () => toggle("like"), icon: h(IHeart, { size: 15, color: it.liked ? "#c0717f" : t.ink, filled: it.liked }), txt: it.likes || 0, wk: "nestlike" }),
             pill({ on: it.faved, onClick: () => toggle("fav"), icon: h(IBookmark, { size: 15, color: it.faved ? "#c0717f" : t.ink }), txt: it.faved ? "已收" : "收藏", wk: "nestfav" })),
           // ⚠️这一排不要再往上面那行挤：导入那颗是整行最宽的，四件并排它就折成两行了（2026-11-29 试过）
@@ -853,7 +871,7 @@
             // 原来是框里自己滚（maxHeight 46vh）：一页里套一个滚动框，手指在上面滑经常滑不动外面那层。
             //   换成跟正文同一套折叠——收着八行，要看整份点「展开全文」。
             h(LongBody, { t, text: preview.slice(0, 6000), kind: it.kind, wk: "nestpreview",
-              mono: it.kind === "css" || it.kind === "widget", fs: 12.5, lh: 1.7, pad: "14px 14px 14px 13px", terse: true })) : null,
+              mono: it.kind === "css" || it.kind === "widget" || it.kind === "maker", fs: 12.5, lh: 1.7, pad: "14px 14px 14px 13px", terse: true })) : null,
           h("div", { style: { marginTop: 22, paddingTop: 18, borderTop: "1px dashed " + t.line } },
             h(Guestbook, { t, item: it, me, props, onUser, onLogin, onCount: n => setIt(x => Object.assign({}, x, { comments: n })) })))));
   }
@@ -1385,7 +1403,7 @@
     const [file, setFile] = useState(() => pre && pre.file ? pre.file : null);       // { payload, title, note, name }：选了文件就用它
     const [text, setText] = useState(edit && (edit.kind === "post" || edit.kind === "topic") ? String(edit.payload || "") : edit && edit.kind === "appidea" ? appIdeaOf(edit.payload).desc : pre ? String(pre.text || "") : "");
     const [want, setWant] = useState(edit && edit.kind === "appidea" ? appIdeaOf(edit.payload).want : pre ? String(pre.want || "") : "");   // 查手机点子的第三格   // 主题 / 美化 / CSS：贴一份；帖子：正文
-    const [title, setTitle] = useState(edit ? edit.title || "" : pre ? String(pre.title || "").slice(0, 40) : ""), [intro, setIntro] = useState(edit ? edit.intro || "" : "");
+    const [title, setTitle] = useState(edit ? edit.title || "" : pre ? String(pre.title || "").slice(0, 40) : ""), [intro, setIntro] = useState(edit ? edit.intro || "" : pre ? String(pre.intro || "") : "");
     const oldShots = edit ? Array.from({ length: edit.pics || 0 }, (_, k) => ({ keep: k, thumb: NEST + "/img/" + edit.id + "/" + k + (edit.edited ? "?v=" + edit.edited : "") })) : [];
     const [greet, setGreet] = useState("");      // 从 app 里挑人设时一起传的开场白（预填聊天最前面 TA 先说的几句，能改能清空）
     const [shots, setShots] = useState(oldShots);  // [{ full, thumb }]：新压好的 dataURL；改的时候原来那几张是 { keep, thumb: 地址 }
@@ -1403,6 +1421,10 @@
         .filter(p => p && String(p.free || "").trim() && !(p.mods || []).length)
         .map(p => ({ key: "sp:" + p.id, name: p.name || "未命名", prompt: String(p.free).trim() })));
     const presets = window.StylePresets ? window.StylePresets.list() : [];
+    // 造物集那一组是点进去才加载的：选到这一格先把它叫来，挑 app、认文件都用它
+    const [, mkUp] = useState(0);
+    useEffect(() => { if (kind === "maker" && !window.Maker) loadMaker().then(() => mkUp(n => n + 1), e => props.toast(e.message)); }, [kind]);
+    const mades = kind === "maker" && window.Maker ? window.Maker.listAll() : [];
     const chars = (props.characters || []).filter(c => c && !c.npc && c.persona);
     const lore = props.loreEntries || [];
     // 从 app 里挑人设时，把【只绑着这个角色】的世界书一起带上（她 2026-11-29：「你就不能把小窝支持一下吗」）。
@@ -1416,6 +1438,7 @@
       : kind === "lore" ? lore.map(e => ({ id: e.id, name: e.title || "未命名", sub: String(e.payload || "").slice(0, 40) }))
       : kind === "style" ? styles.map(s => ({ id: s.key, name: s.name, sub: String(s.prompt).slice(0, 40) }))
       : kind === "preset" ? presets.map(p => ({ id: p.id, name: p.name, sub: (p.mods || []).length ? (p.mods || []).length + " 个模块" : String(p.free || "").slice(0, 40) }))
+      : kind === "maker" ? mades.map(a => ({ id: a.id, name: a.name, sub: a.desc || "" }))
       : kind === "persona" ? chars.map(c => {
           const n = personaLore(c).length;
           return { id: c.id, name: c.name, sub: (c.tagline || "") + (n ? (c.tagline ? " · " : "") + "连 " + n + " 条世界书一起传" : "") };
@@ -1508,6 +1531,7 @@
       if (!chosen.length) throw new Error("先选一份文件，或者从下面挑一样");
       if (kind === "lore") return packLore(lore.filter(e => pick[e.id]));
       if (kind === "style") return packStyle(styles.find(s => s.key === chosen[0]));
+      if (kind === "maker") return makerKit().packFile(mades.find(a => a.id === chosen[0]), makerKit().htmlOf(chosen[0]));
       if (kind === "preset") return packPreset(presets.find(p => p.id === chosen[0]));
       const who = chars.find(c => c.id === chosen[0]);
       // 长期记忆、记忆种子是 TA 的私事，照旧不带；带走的只有世界书设定本身
@@ -1555,6 +1579,7 @@
       : kind === "style" ? "一份 txt／docx／md，整份就是这条文风"
       : kind === "preset" ? "文风台导出的预设 json，或者一份 txt／docx／md（整份当一段文风）"
       : kind === "doc" ? "txt／md／docx（Word 里的字会读出来），原样传上去；一次选好几份会按顺序接成一份"
+      : kind === "maker" ? "造物集里「改一改 → 导出成文件」存的 .html，或者别处写好的一整份 HTML"
       : kind === "widget" ? "主屏长按「自己写」那件装饰，在「写什么」里点「导出成 .html」存的文件；加的图不传，只传代码，别人摆上去自己加图"
       : "角色卡 json，或者 txt／docx（照档案馆导入角色卡那样认，卡里自带的世界书、开场白一起带上）；人设拆成好几个 Word、或者另有一份世界书 json 的，一次全选上，接成这一个人";
     return h("div", { "data-wk": "nestupload", className: "h-full flex flex-col", style: shell(t) },
@@ -1642,7 +1667,7 @@
     // 我是谁 + 红点：进页面、回到首页时都核对一次（令牌过期了就退回没登录）
     const refreshMe = () => { if (!sessionTok()) { setMe(null); setUnread(0); return; }
       api("/me").then(d => { if (d.user) { setMe(d.user); setUnread(d.unread || 0); } else { clearSession(); setMe(null); setUnread(0); } }).catch(() => {}); };
-    useEffect(() => { refreshMe(); }, []);
+    useEffect(() => { refreshMe(); if (KIND.maker.hidden && window.NestWatch.makerReady) window.NestWatch.makerReady().then(ok => { if (ok) { showMaker(); bump(x => x + 1); } }); }, []);
     useEffect(() => { if (!top) refreshMe(); }, [stack.length]);
     // 记住上一次看到的墙（群里 2026-10-20：「有时候进去要加载好久」）：点进来先把上次那一页摆出来，
     //   后台再去拿新的，拿到了再换；网卡住时也不是白屏干等。只记每一格「最新/最旧」的第一页（搜的不记）。

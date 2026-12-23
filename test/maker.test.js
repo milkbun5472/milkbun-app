@@ -129,3 +129,15 @@ test("转发和记住都要她点头，图先当照片发、卡在聊天里认�
   const s = R("js/maker.js"), a = R("js/app.js"); assert.match(s, /send: async \(\[o\]\) => outAsk\("send", o\), remember: async \(\[o\]\) => outAsk\("mem", o\)/); assert.match(world().w.Maker.SPEC, /qiu\.send[\s\S]*qiu\.remember/);
   assert.match(a, /kind: "makershare"/); assert.match(R("js/components.js"), /kind === "makershare"\) return MakerShareCard/); assert.match(a, /onSend: makerSend,\n\s*onRemember: makerRemember/);
 });
+
+test("小窝：造物集能传、能导，再导一次是换成新版；小窝那头认了才摆出来", () => {
+  const nest = R("js/nest.js"), watch = R("js/nest-watch.js"), maker = R("js/maker.js");
+  const M = world().w.Maker, f = b => '<!--qiu-app {"name":"钓鱼","desc":"d"}-->\n<html><body>' + b + "</body></html>";
+  const a = M.putNest(f("一"), "钓鱼", "n1"); M.putData(a.app.id, "k", 1); const b = M.putNest(f("二"), "钓鱼", "n1"), c = M.putNest(f("三"), "钓鱼", "n2");
+  assert.equal(b.app.id, a.app.id); assert.equal(b.updated, true); assert.match(M.htmlOf(a.app.id), /二/); assert.equal(M.dataOf(a.app.id).k, 1); assert.notEqual(c.app.id, a.app.id); assert.equal(M.listAll().length, 2);
+  assert.match(nest, /key: "maker", zh: "造物集"[^\n]*hidden: !\(window\.NestWatch\.makerOn/);
+  assert.match(nest, /if \(kind === "maker"\) return makerInto\(payload, title, opts && opts\.id\)/);
+  assert.match(nest, /await importInto\(d\.kind, d\.payload, d\.title, props, \{ id \}\)/);
+  assert.match(watch, /list\?kind=maker/); assert.match(watch, /MAKER_KEY = "qq_nestMaker"/);
+  assert.match(maker, /__nestPending = \{ kind: "maker"/);
+});
