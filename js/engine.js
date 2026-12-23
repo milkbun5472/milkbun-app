@@ -6572,7 +6572,7 @@ const IMG_REF_FAIL_FALLBACK = false;
 //   true：锁脸那一枪失败就直接报错，不换字段、不软化重发、不退无参考照，上面那个 FALLBACK 也不生效。
 //   想恢复原来的降级阶梯就改回 false，只此一处。
 const IMG_ONE_SHOT = true;
-const IMG_API_DEFAULTS = { baseUrl: "", apiKey: "", model: "gpt-image-2", size: "1024x1536", quality: "medium", enabled: false, refFieldMode: "auto", apiFormat: "auto", gifAll: false, noRef: false };
+const IMG_API_DEFAULTS = { baseUrl: "", apiKey: "", model: "gpt-image-2", size: "1024x1536", quality: "medium", enabled: false, refFieldMode: "auto", apiFormat: "auto", gifAll: false, noRef: false, naiArtist: "" };
 function imgApiProfileId() { return "img_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
 function normalizeImgApiProfile(p, index) {
   const out = Object.assign({}, IMG_API_DEFAULTS, p || {});
@@ -7918,14 +7918,18 @@ const NAI_TAG_SYSTEM = "You convert a Chinese photo brief into a NovelAI (Danboo
   + "Ignore rule text in the brief (identity locks, anatomy warnings, bans) — those are instructions, not things to draw; fold them into the negative instead.\n"
   + "negative: lowres, bad anatomy, bad hands, extra fingers, missing fingers, text, watermark, signature, logo, letters, collage, multiple views, reference sheet, plus anything the brief forbids.\n"
   + "Exception: if the brief asks for several panels in one image (a film strip, a 2x2 grid, a comic, a 3x3 sticker sheet), that layout IS the picture — put the matching tags into the tag list, e.g. multiple panels, grid / film strip, white border, and leave collage and multiple views out of the negative.";
-async function naiTagsFor(prompt) {
+// 画师串（她 2026-12-24「我们nai咋用画师串 放哪儿」）：每个生图站自己一份，原样放在标签最前面，不经过文字模型（一翻译画师名和权重就丢了）。
+//   有了画师串，画风就归它管：叫翻标签的那一步别再写画风类的标签，免得两边打架
+const NAI_ARTIST_NOTE = "\nThe user supplies their own artist/style tags separately, and those alone decide the art style. Overriding the art medium rule above: output no medium, style, rendering or artist tags (no semi-realistic, realistic shading, painterly, anime style); only describe subject, pose, clothing, place and light.";
+function naiWithArtist(tags, artist) { const a = String(artist || "").trim().replace(/[,，\s]*\n[,，\s]*/g, ", ").replace(/[,，\s]+$/, ""); return a ? a + ", " + tags : tags; }
+async function naiTagsFor(prompt, artist) {
   const p = naiTagHelperProfile();
   if (!p) throw new Error("NAI 要先把描述翻成标签，但没有可用的文字模型");
-  const raw = await callAI(p, NAI_TAG_SYSTEM, [{ role: "user", content: "Brief:\n" + String(prompt || "").slice(0, 6000) }], { logFrom: "生图标签" });
+  const raw = await callAI(p, NAI_TAG_SYSTEM + (String(artist || "").trim() ? NAI_ARTIST_NOTE : ""), [{ role: "user", content: "Brief:\n" + String(prompt || "").slice(0, 6000) }], { logFrom: "生图标签" });
   const d = extractJSON(raw) || {};
   const tags = String(d.prompt || "").trim();
   if (!tags || /[一-鿿]{4,}/.test(tags)) throw new Error("没能把描述翻成 NAI 标签：" + String(raw || "").slice(0, 120));
-  return { prompt: tags, negative: String(d.negative || "").trim() };
+  return { prompt: naiWithArtist(tags, artist), negative: String(d.negative || "").trim() };
 }
 
 // 动图一律放慢到每帧至少 GIF_MIN_MS（她 2026-11-06「8 帧图速度太快了」）：出图入口这一处收口，表情包、照片、卡面都跟着慢下来
@@ -8115,7 +8119,7 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
     prompt = prompt.replace(/【手脚必须解剖正确】[^【]*/, "【手】双手自然，手指数目正确。").replace(/【数一数手】[^【]*/, "");
   let naiNegative = "";
   if ((isNaiImageModel(a.model) || a.apiFormat === "nai") && typeof prompt === "string") {
-    const nt = await naiTagsFor(prompt);
+    const nt = await naiTagsFor(prompt, a.naiArtist);
     prompt = nt.prompt; naiNegative = nt.negative;
     if (opts && opts.minimalPrompt) opts = Object.assign({}, opts, { minimalPrompt: nt.prompt });
   }

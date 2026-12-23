@@ -7373,6 +7373,10 @@ function ImageApiConfig({ toast }) {
         h("option", { value: "gemini" }, "Gemini 原生 /v1beta/…:generateContent"),
         h("option", { value: "minimax" }, "MiniMax 原生 /v1/image_generation（image-01）"),
         h("option", { value: "nai" }, "NAI 原生 /ai/generate-image（中转说是「nai 的格式」选这个，能锁脸）"))),
+      // 画师串（她 2026-12-24）：只有 NAI 站才露出来，跟着这个站存
+      c.apiFormat === "nai" || (typeof isNaiImageModel === "function" && isNaiImageModel(c.model)) ? row("画师串（可空，这个站画的每张图都带）", h("div", null,
+        h("textarea", { "data-wk": "input", "data-part": "naiartist", value: c.naiArtist || "", onChange: e => set({ naiArtist: e.target.value }), rows: 3, autoCapitalize: "none", autoCorrect: "off", spellCheck: false, placeholder: "把整串粘进来，权重符号照原样", style: Object.assign({}, inSt, { resize: "vertical", lineHeight: 1.5 }) }),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 4 } }, "原样放在提示词最前面，不改写。填了以后画风听它的，人物、衣服、场景还是照角色和当时的画面。"))) : null,
       // 这个站不锁脸（她 2026-10-05）：有的站不收带图的请求——打开就只发文字，一次请求
       h("div", { "data-wk": "block", className: "flex items-center justify-between", style: { marginTop: 10, padding: "9px 12px", borderRadius: 10, background: t.bg2, border: "1px solid " + t.line } },
         h("div", { style: { paddingRight: 10, flex: 1, minWidth: 0 } },
