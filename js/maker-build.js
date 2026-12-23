@@ -39,6 +39,19 @@
     return "";
   }
 
+  // ───────── 再打磨一遍：只动样子（她 2026-12-24「感觉比我们的app简陋」→「就弄个打磨吧」） ─────────
+  const polishInstruction = (spec, cur, hint, shots) => spec + "\n\n【现在这一份】\n" + cur + "\n\n【这一次要做的】功能已经对了，这一遍只管样子：把它从一份能用的草稿，磨成拿得出手的成品。"
+    + (shots ? "跟着发来的 " + shots + " 张是它现在在用户手机上的样子，先看清楚哪里空、哪里挤、哪里像随手套的模板，再动手。" : "")
+    + (hint ? "\n用户对样子的要求，排在下面所有条之前：" + hint : "")
+    + "\n一条一条过，不够好的就重做，不只是换个颜色：\n1. 像不像：不看字，能不能认出这是现实里的哪样东西。认不出就重新定它是什么，整页的底、边、按钮、列表都换成那样东西身上的零件。\n2. 主角：每一页最重要的那一样有没有占到最大最显眼，别的退后；大小、轻重、疏密拉开，不是一排排一样大的方块。\n3. 质感：材质、厚度、光从哪边来、影子落在哪，全页统一，用渐变和 SVG 画细。\n4. 字：标题、正文、小字分得开，对得齐，间距有松有紧。\n5. 动静：点下去、翻页、放进去、拿出来、等着写的时候，都有合它材质的动作，不拖沓。\n6. 边角：空的时候、只有一样的时候、东西很多的时候、名字很长的时候、弹出来的那几层，都跟主页面一样讲究。\n7. 图标是一套的，粗细一样，不用表情符号。\n"
+    + "【不许动的】每个功能、每个按钮的作用、每一页都还在；脚本里存取东西的名字和结构、算数和判断、所有 qiu.* 调用和交给它们的要求，原样留着，用户已经存下的要照样读得出来；页面上的字不改意思，不添没有的功能。为了好看可以改 HTML 结构和样式，脚本里找元素的地方跟着改对。\n\n交出完整的一份 HTML，从 <!doctype html> 写到 </html>，不省略、不解释。";
+  // 磨完少了什么：用过的能力、存东西的名字。少一样就不存——样子再好看，丢了功能或者读不出旧东西都不行
+  function lostParts(a, b) {
+    const own = t => { const s = new Set(); let m; const f = /\bqiu\.([a-zA-Z]+)\s*\(/g, k = /\b(?:qiu\.(?:save|load|remove)|localStorage\.(?:setItem|getItem|removeItem))\(\s*(["'`])([^"'`$]+)\1/g;
+      while ((m = f.exec(t))) if (m[1] !== "toast") s.add("qiu." + m[1]); while ((m = k.exec(t))) s.add("「" + m[2] + "」"); return s; };
+    const n = own(S(b)); return [...own(S(a))].filter(x => !n.has(x));
+  }
+
   // ───────── 写断了接着写 ─────────
   // 接上来的那段常常把断口前几个字又写一遍，对上了就去掉。只有几种字符的（一串收尾标签、空格）是本来就长得一样，不算重复
   function joinCut(a, b) { b = S(b).replace(/^\s*```(?:html)?[ \t]*\n/i, ""); const max = Math.min(600, a.length, b.length); for (let n = max; n >= 12; n--) if (a.slice(-n) === b.slice(0, n) && new Set(b.slice(0, n)).size >= 12) return a + b.slice(n); return a + b; }
@@ -77,5 +90,5 @@
     return head + "\n\n【现在这一份】\n" + cur + "\n\n【这一次】写第 " + (k + 1) + " 块「" + p.title + "」：" + p.what + "\n接到现在这一份里，入口放在用户找得到的地方，样子跟前面是一套；前面写好的功能照旧能用，已经存下的东西还读得出来。以后写的那几块先不放入口。\n\n" + PATCH_RULE;
   }
 
-  g.MakerBuild = { PATCH_RULE, PLAN_MAX, parsePatch, applyPatch, syntaxBad, joinCut, doneHtml, donePatch, writeAll, planInstruction, readPlan, stepInstruction };
+  g.MakerBuild = { polishInstruction, lostParts, PATCH_RULE, PLAN_MAX, parsePatch, applyPatch, syntaxBad, joinCut, doneHtml, donePatch, writeAll, planInstruction, readPlan, stepInstruction };
 })(typeof window !== "undefined" ? window : globalThis);

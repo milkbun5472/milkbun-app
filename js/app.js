@@ -43572,7 +43572,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     now: () => (typeof vclockNow === "function" ? vclockNow() : new Date()).getTime(),
     // sofar：上一枪写断了的那一截，接着它往下写
     onPlan: async instruction => { const raw = await callAI(active, instruction, [{ role: "user", content: "列出来。" }], { ...LONG_WRITE, noBi: true, tag: "maker", logLabel: "造物集·列步骤" }); let d = null; try { d = extractJSON(raw); } catch (e) {} return d || looseJSONWalk(raw); },
-    onBuild: (instruction, onDelta, sofar) => callAI(active, instruction, sofar ? [{ role: "user", content: "交出这一份。" }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }] : [{ role: "user", content: "交出这一份。" }], { ...LONG_WRITE, onDelta, noBi: true, tag: "maker", logLabel: "造物集·造" }),
+    onBuild: (instruction, onDelta, sofar, images) => callAI(active, instruction, sofar ? [{ role: "user", content: "交出这一份。", ...(images && images.length ? { imageDataUrls: images } : {}) }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }] : [{ role: "user", content: "交出这一份。", ...(images && images.length ? { imageDataUrls: images } : {}) }], { ...LONG_WRITE, onDelta, noBi: true, tag: "maker", logLabel: "造物集·造" }),
     onWrite: makerWrite,
     onSay: makerSay,
     onDraw: makerDraw,

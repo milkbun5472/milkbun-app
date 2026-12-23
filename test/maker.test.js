@@ -208,3 +208,9 @@ test("说明书写明不替用户编东西，游戏该备好的照常备", () =>
 test("选照片、选文件：收到消息那一刻就替它开选择器，只要一张的挑完直接给", () => {
   const m = R("js/maker.js"), p = R("js/maker-hands.js"); assert.ok(m.indexOf("MakerHands.pickNow(") < m.indexOf("Promise.resolve().then(() => { if (!fn)")); assert.match(p, /if \(max === 1 && got\.length\) \{ onDone\(got\); return; \}/); assert.match(m, /useEarly\(early, take\)/);
 });
+test("再打磨一遍：只动样子，少了能力或存东西的名字就不存", () => {
+  const { w } = world(), B = w.MakerBuild, a = "<script>qiu.save('clothes',x);qiu.write({ask:1});qiu.toast('好');localStorage.getItem(\"old\")</script>";
+  assert.deepEqual([...B.lostParts(a, a.replace("qiu.toast('好');", ""))], []);
+  assert.deepEqual([...B.lostParts(a, "<script>qiu.save('cloth',x);localStorage.getItem('old')</script>")].sort(), ["qiu.write", "「clothes」"].sort());
+  assert.match(B.polishInstruction("S", "CUR", "像木柜", 2), /跟着发来的 2 张/); assert.match(R("js/maker.js"), /if \(lost\.length\) throw/); assert.match(R("js/app.js"), /onBuild: \(instruction, onDelta, sofar, images\)/);
+});

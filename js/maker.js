@@ -174,9 +174,9 @@
   const BG = () => g.BackgroundGeneration;
   const buildKey = id => "maker:build:" + (id || "new");
   // 写一份新的，或者只交改动的那几段贴进去。贴不上、脚本读不通就不存，原来那份不动
-  async function writeCode(props, instruction, cur, update) {
+  async function writeCode(props, instruction, cur, update, images) {
     let last = 0; const slow = u => { const n = Date.now(); if (n - last > 400) { last = n; update(u); } };
-    const { text } = await MB().writeAll((ins, sofar, onText) => props.onBuild(ins, (d, full) => onText(full), sofar), instruction, cur ? MB().donePatch : MB().doneHtml, slow);
+    const { text } = await MB().writeAll((ins, sofar, onText) => props.onBuild(ins, (d, full) => onText(full), sofar, images), instruction, cur ? MB().donePatch : MB().doneHtml, slow);
     if (!cur || (MB().doneHtml(text) && !/^@@原文/m.test(text))) { const r = parseBuilt(text), bad = MB().syntaxBad(r.html); if (bad) throw new Error("写出来的代码读不通（" + bad + "），没存。再点一次"); return r; }
     const list = MB().parsePatch(text); if (!list.length) throw new Error("没写出要改哪里。模型回的是：" + text.slice(0, 160));
     const p = MB().applyPatch(cur, list);
@@ -199,6 +199,17 @@
       if (!appOf(id)) throw new Error("这个 app 已经删掉了");
       if (htmlOf(id) !== cur) throw new Error("写的时候这份代码又被改过了，没存。再点一次");
       setHtml(id, r.html); if (r.icon) patchApp(id, { icon: r.icon }); if (desk) patchDesk(desk, d => ({ cut: seen, rows: d.rows.concat([{ role: "note", content: "改好了", ts: Date.now() }]) })); say("「" + appOf(id).name + "」改好了"); return id;
+    });
+  }
+
+  // 再打磨一遍：整份重写一遍样子，功能对过数才存；换下来的照样进「以前的版本」
+  function startPolish(props, id, hint, images) {
+    return BG().start(buildKey(id), { label: "在打磨" }, async update => {
+      const cur = htmlOf(id), r = await writeCode(props, MB().polishInstruction(SPEC, cur, hint, images.length), "", update, images), lost = MB().lostParts(cur, r.html);
+      if (!appOf(id)) throw new Error("这个 app 已经删掉了");
+      if (htmlOf(id) !== cur) throw new Error("磨的时候这份代码又被改过了，没存。再点一次");
+      if (lost.length) throw new Error("磨完少了原来有的东西（" + lost.slice(0, 5).join("、") + "），没存，app 还是原来的样子。再点一次");
+      setHtml(id, r.html); if (r.icon) patchApp(id, { icon: r.icon }); say("「" + appOf(id).name + "」打磨好了"); return id;
     });
   }
 
@@ -580,7 +591,7 @@
   }
 
   // ───────── 吊牌背面：改、导出、删 ─────────
-  function Detail({ app, props, c, onBack, onRun, onCode, onDesk, onVers, onPics, onRoute, fix }) {
+  function Detail({ app, props, c, onBack, onRun, onCode, onDesk, onVers, onPics, onRoute, onPolish, fix }) {
     const [name, setName] = useState(app.name), [desc, setDesc] = useState(app.desc || ""), [want, setWant] = useState(fix ? "打开时报错：" + fix + "\n把它修好。" : ""), [err, setErr] = useState("");
     const task = BG().useTask(buildKey(app.id), () => { setWant(""); setErr(""); }, e => setErr(e));
     const mate = app.desk && deskOf(app.desk) ? props.allChars.find(x => x.id === app.mate) : null;
@@ -606,6 +617,7 @@
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, marginTop: 6, lineHeight: 1.6 } }, "改一次花一次调用，只动要改的那几段。改坏了去「以前的版本」挑一版换回来，存着的东西不动。"),
         err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", marginTop: 8, lineHeight: 1.6, wordBreak: "break-word" } }, "没改成：" + err) : null,
         h("div", { style: { marginTop: 20, borderTop: "1px solid " + c.line } },
+          row("polish", "再打磨一遍", () => { keep(); onPolish(); }, "功能不动，只把样子磨好看。能贴上现在的截图给它看。"),
           app.home !== false ? row("where", "去主屏上看看它", () => { keep(); props.onShowHome("mk_" + app.id); }, "新的都放在主屏最后一页。长按图标能拖到前面几页，也能收进文件夹。") : null,
           h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 52, borderBottom: "1px solid " + c.line, fontFamily: F_BODY, fontSize: fs(14.5) } }, "放在主屏上", h(Toggle, { on: app.home !== false, onChange: () => patchApp(app.id, { home: app.home === false }) })),
           row("lore", lore.length ? "挂着 " + lore.length + " 条世界书" : "挂世界书", () => setHang(true), lore.length ? (props.loreEntries || []).filter(e => lore.indexOf(e.id) >= 0).map((e, i) => h("span", { key: e.id }, i ? "、" : "", transShow(S(e.title) || "没起名的一条"))) : "它写东西、画图、让人说话的时候都照着这几条来，不用改代码。"),
@@ -623,6 +635,33 @@
       hang ? h(LorePage, { c, req: { title: "挂世界书", note: "挑中的一直跟着「" + app.name + "」，它每次用模型都会带上。平时关着的也能挂，只在这个 app 里生效。" }, entries: props.loreEntries, init: lore, onDone: ids => { setHang(false); if (ids) { patchApp(app.id, { lore: ids }); say(ids.length ? "挂上了 " + ids.length + " 条" : "都取下来了"); } } }) : null);
   }
   // 以前的版本：一版一行，写着什么时候换下来的、有多长；点了先问一句再换
+  // 再打磨一遍（她 2026-12-24）：贴几张现在的截图，它才看得见自己画成什么样
+  function PolishPage({ app, props, c, onBack, onRun }) {
+    const [hint, setHint] = useState(""), [shots, setShots] = useState([]), [err, setErr] = useState(""), [done, setDone] = useState(false), ref = useRef(null), box = useRef(null);
+    const task = BG().useTask(buildKey(app.id), () => { setErr(""); setDone(true); }, e => setErr(S(e)));
+    useEffect(() => { fitTextarea(box.current, 200); }, [hint]);
+    const add = async e => { const l = [...(e.target.files || [])].slice(0, 3 - shots.length), got = []; e.target.value = ""; for (const f of l) try { got.push(await resizeImageFile(f, 1280, .86)); } catch (x) { say("有一张读不出来"); } setShots(o => o.concat(got).slice(0, 3)); };
+    const go = () => { setErr(""); setDone(false); startPolish(props, app.id, hint.trim(), shots).catch(() => {}); };
+    const small = (x, mt) => h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, lineHeight: 1.65, margin: (mt || 0) + "px 0 8px" } }, x);
+    return h("div", { "data-wk": "makerpolish", className: "h-full flex flex-col", style: { background: c.bg, color: c.ink } },
+      h(Top, { c, zh: "再打磨一遍", sub: app.name, onBack }),
+      h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "14px 18px 24px" } },
+        small("只改样子，功能和你存的东西都不动。磨完会对一遍，少了功能就不存；不喜欢的话去「以前的版本」换回来。"),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), marginTop: 18 } }, "现在的截图"),
+        small("它自己看不见画成了什么样，贴上截图磨得准得多。最多 3 张，要用能看图的模型；不贴也能磨。", 4),
+        h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 } },
+          shots.map((u, i) => h("div", { key: i, style: { position: "relative", aspectRatio: "9 / 16", background: c.card, border: "1px solid " + c.line, overflow: "hidden" } }, h("img", { src: u, alt: "第 " + (i + 1) + " 张截图", style: { display: "block", width: "100%", height: "100%", objectFit: "cover" } }),
+            task.busy ? null : h("button", { "data-wk": "makerbtn", "data-part": "shotdrop", "aria-label": "不要这张", onClick: () => setShots(l => l.filter((_, k) => k !== i)), style: { position: "absolute", left: 0, right: 0, bottom: 0, minHeight: 40, border: "none", background: "rgba(0,0,0,.55)", color: "#fff", fontFamily: F_BODY, fontSize: fs(12.5) } }, "不要"))),
+          shots.length < 3 && !task.busy ? h("button", { "data-wk": "makerbtn", "data-part": "shotadd", onClick: () => ref.current && ref.current.click(), style: { aspectRatio: "9 / 16", border: "1px solid " + c.line, background: c.card, color: c.dye, fontFamily: F_BODY, fontSize: fs(13.5) } }, "加截图") : null),
+        h("input", { ref, type: "file", accept: ANY_FILE, multiple: true, style: { display: "none" }, onChange: add }),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17), margin: "22px 0 8px" } }, "想要什么样子"),
+        h("textarea", { ref: box, "data-wk": "input", "aria-label": "想要什么样子", value: hint, rows: 3, maxLength: 1000, onChange: e => setHint(e.target.value), placeholder: "可以不写。比如它该像哪样东西", style: css.field(c) }),
+        err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", marginTop: 12, lineHeight: 1.6, wordBreak: "break-word" } }, "没磨成：" + err) : null),
+      h("div", { style: { flexShrink: 0, padding: "10px 18px", paddingBottom: "calc(12px + " + COMPOSER_PAD_BOTTOM + ")", borderTop: "1px solid " + c.line } },
+        done && !task.busy ? h("button", { "data-wk": "makerbtn", "data-part": "polishopen", onClick: onRun, style: Object.assign(css.btn(c, true), { width: "100%", minHeight: 48, marginBottom: 8 }) }, "去看看") : null,
+        h("button", { "data-wk": "makerbtn", "data-part": "polishgo", disabled: task.busy, onClick: go, className: task.busy ? "animate-pulse" : "", style: Object.assign(css.btn(c, !done || task.busy), { width: "100%", minHeight: 48 }) }, task.busy ? "在磨…" + (task.progress ? " 写了 " + task.progress.n + " 个字" : "") : done ? "再磨一遍" : "开始打磨"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, marginTop: 6, textAlign: "center" } }, "花一次调用，整份重写样子，要等几分钟，走开也会写完。")));
+  }
   function VersPage({ app, c, onBack }) {
     const l = versOf(app.id);
     const when = ts => { if (!ts) return "更早的"; const d = new Date(ts), p = n => String(n).padStart(2, "0"); return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + p(d.getHours()) + ":" + p(d.getMinutes()) + " 换下来的"; };
@@ -728,7 +767,8 @@
     const add = (text, fileName, src) => { const a = newApp(Object.assign(readFileText(text, fileName), { src })); say("「" + a.name + "」挂上了，主屏最后一页也有它的图标"); setV({ p: "detail", id: a.id }); };
     if (cur && v.p === "run") return h(Runner, { key: cur.id, app: cur, props, c, onBack: () => v.from === "home" ? props.onBack() : v.back ? setV(v.back) : list(), onFix: e => setV({ p: "detail", id: cur.id, fix: e }) });
     if (cur && v.p === "code") return h(CodePage, { c, title: "代码", init: htmlOf(cur.id), saveZh: "存下", onBack: () => setV({ p: "detail", id: cur.id }), onSave: x => { const r = readFileText(x); setHtml(cur.id, r.html); if (r.icon) patchApp(cur.id, { icon: r.icon }); say("存好了"); setV({ p: "detail", id: cur.id }); } });
-    if (cur && v.p === "detail") return h(Detail, { key: cur.id, app: cur, props, c, fix: v.fix, onBack: list, onRun: () => setV({ p: "run", id: cur.id }), onDesk: back => setV(back ? { p: "desk", d: cur.desk } : { p: "mate", id: cur.id }), onCode: () => setV({ p: "code", id: cur.id }), onVers: () => setV({ p: "vers", id: cur.id }), onPics: () => setV({ p: "pics", id: cur.id }), onRoute: () => setV({ p: "route", id: cur.id }) });
+    if (cur && v.p === "detail") return h(Detail, { key: cur.id, app: cur, props, c, fix: v.fix, onBack: list, onRun: () => setV({ p: "run", id: cur.id }), onDesk: back => setV(back ? { p: "desk", d: cur.desk } : { p: "mate", id: cur.id }), onCode: () => setV({ p: "code", id: cur.id }), onVers: () => setV({ p: "vers", id: cur.id }), onPics: () => setV({ p: "pics", id: cur.id }), onRoute: () => setV({ p: "route", id: cur.id }), onPolish: () => setV({ p: "polish", id: cur.id }) });
+    if (cur && v.p === "polish") return h(PolishPage, { key: cur.id, app: cur, props, c, onBack: () => setV({ p: "detail", id: cur.id }), onRun: () => setV({ p: "run", id: cur.id }) });
     if (cur && v.p === "route") return h(RoutePage, { key: cur.id, app: cur, c, routes: props.routes || [], onBack: () => setV({ p: "detail", id: cur.id }) });
     if (cur && v.p === "pics") return h(GalleryPage, { key: cur.id, app: cur, props, c, onBack: () => setV({ p: "detail", id: cur.id }) });
     if (cur && v.p === "vers") return h(VersPage, { key: cur.id, app: cur, c, onBack: () => setV({ p: "detail", id: cur.id }) });
@@ -770,5 +810,5 @@
   }
   g.MakerBits = { Top, css };
   window.MakerApp = MakerApp;
-  g.Maker = { putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, startSteps, startPlan, writeCode, SPEC, CALLS_PER_ASK };
+  g.Maker = { putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, startSteps, startPlan, startPolish, writeCode, SPEC, CALLS_PER_ASK };
 })(window);
