@@ -4,6 +4,10 @@
 // 未登录时 app 照常纯本地运行（访客模式）。
 // ============================================================
 (function () {
+  // 造物集（x_makerApps、x_mkHtml_… 这一家）只留在这台手机上，不上云：一份代码就能有几 MB，几个就把云存档撑爆（她 2026-12-23 拍板）。
+  //   要带走的走「导出成文件」或「导出全部数据」。从云端恢复、退出登录都不许动本机这一家。
+  const MAKER_KEY = (k) => typeof k === "string" && /^x_(mk[A-Z]|maker[A-Z])/.test(k);
+  const makerKeysHere = () => { const s = new Set(); try { Object.keys(localStorage).forEach((k) => { if (MAKER_KEY(k)) s.add(k); }); } catch (e) {} try { if (window.__txtMirror) window.__txtMirror.forEach((v, k) => { if (v != null && MAKER_KEY(k)) s.add(k); }); } catch (e) {} return [...s]; };
   const SUPABASE_URL = "https://nposjnafsbikwfeoudbg.supabase.co";
   const SUPABASE_ANON_KEY =
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5wb3NqbmFmc2Jpa3dmZW91ZGJnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwMjY1MTgsImV4cCI6MjA5ODYwMjUxOH0.efs3N7b6Z8CU_1Hlg-S35dkQLP4cZw3IaQnmSc5D9RQ";
@@ -286,12 +290,12 @@
       const LOCAL_ONLY = { x_neteaseCookie: 1, x_assistUndo: 1, x_look_hist: 1, x_netGameHost: 1, x_transCache: 1 };   // 译文缓存随时能重翻，不占云存档（2026-12-01 放到 3000 条）
       const dump = {};
       Object.keys(localStorage)
-        .filter((k) => k.startsWith("x_") && !LOCAL_ONLY[k] && !(tableMemoryMode() && k === "x_memLib"))
+        .filter((k) => k.startsWith("x_") && !LOCAL_ONLY[k] && !MAKER_KEY(k) && !(tableMemoryMode() && k === "x_memLib"))
         .forEach((k) => {
           dump[k] = localStorage.getItem(k);
         });
       // 已迁进 IDB 文字库的键(同人文等)不在 localStorage，从内存镜像补进存档，否则云端备份会漏掉。
-      try { if (window.__txtMirror) window.__txtMirror.forEach((v, k) => { if (v != null && !LOCAL_ONLY[k] && !(tableMemoryMode() && k === "x_memLib")) dump[k] = v; }); } catch (e) {}
+      try { if (window.__txtMirror) window.__txtMirror.forEach((v, k) => { if (v != null && !LOCAL_ONLY[k] && !MAKER_KEY(k) && !(tableMemoryMode() && k === "x_memLib")) dump[k] = v; }); } catch (e) {}
       return dump;
     },
 
@@ -445,9 +449,12 @@
         // 世界书防呆（拉云→本地方向）：云端这份世界书是空的、而本机还有词条 → 保留本机，绝不让空覆盖非空。
         const localLore = localStorage.getItem("x_loreEntries");
         const keepLore = (loreNonEmpty(localLore) && !loreNonEmpty(data && data.x_loreEntries)) ? localLore : null;
-        if (typeof idbTxtApplySnapshot === "function") await idbTxtApplySnapshot(data || {}, tableMemoryMode() ? ["x_memLib"] : []);
+        // 造物集不上云：本机有自己搓的 app，就整份留着、云里那份（老存档里可能还带着）不认；本机一个都没有时才用云里的
+        const mkLocal = makerKeysHere(), keepMaker = mkLocal.length > 0;
+        if (keepMaker && data && typeof data === "object") { data = Object.assign({}, data); Object.keys(data).forEach((k) => { if (MAKER_KEY(k)) delete data[k]; }); }
+        if (typeof idbTxtApplySnapshot === "function") await idbTxtApplySnapshot(data || {}, (tableMemoryMode() ? ["x_memLib"] : []).concat(keepMaker ? mkLocal : []));
         Object.keys(localStorage)
-          .filter((k) => k.startsWith("x_") && k !== "x_neteaseCookie" && !(tableMemoryMode() && k === "x_memLib"))
+          .filter((k) => k.startsWith("x_") && k !== "x_neteaseCookie" && !(keepMaker && MAKER_KEY(k)) && !(tableMemoryMode() && k === "x_memLib"))
           // ⚠️裸删：这里只清 localStorage 这一半。走转接的话，还没迁完的键会连刚恢复进 IDB 的那份一起删掉。
           .forEach((k) => (typeof lsRaw !== "undefined" ? lsRaw.del(k) : localStorage.removeItem(k)));
         // v62.44 热修（审计 P0 当晚应验，她恢复时真吃到 QuotaExceeded）：
@@ -707,7 +714,8 @@
       // 清空本地所有 x_ 存档：退出＝回到初始空账号，数据只在云端。挂起同步避免删除触发 push
       suspend = true;
       try {
-        Object.keys(localStorage).filter(function (k) { return k.startsWith("x_"); }).forEach(function (k) { (typeof lsRaw !== "undefined" ? lsRaw.del(k) : localStorage.removeItem(k)); });
+        // 造物集不在云上，删了就真没了：退出登录也留在这台手机上
+        Object.keys(localStorage).filter(function (k) { return k.startsWith("x_") && !MAKER_KEY(k); }).forEach(function (k) { (typeof lsRaw !== "undefined" ? lsRaw.del(k) : localStorage.removeItem(k)); });
         localStorage.removeItem(MARK);
         localStorage.removeItem("qq_vaultHasData");
         localStorage.removeItem("memory_table_authority_v1"); // 切表批准只属于当前账号在当前设备；退出后不带给下一个账号
