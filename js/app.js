@@ -20126,9 +20126,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 他平时真说过的话（她 2026-10-26：「剧情有点刻板印象，不像他平时说话」）：从跟她的聊天里取最近几十句他自己打的字，
   //   叫他照这个口气、长短、用词开口——不是让他复述这些话，是让他认出自己。没聊过就不给
   //   造物集也用这一份（她 2026-12-24「带上他最近几条聊天，不然语气好怪」）：chat＝TA 这会儿是在跟她说话，不是在写剧情
-  const stampVoice = (char, chat) => {
-    const said = ((chatsRef.current || {})[char.id] || []).filter(m => m && m.role === "assistant" && !m.recalled && (!m.kind || m.kind === "voice") && typeof m.content === "string" && m.content.trim())
+  const stampSaid = char => ((chatsRef.current || {})[char.id] || []).filter(m => m && m.role === "assistant" && !m.recalled && (!m.kind || m.kind === "voice") && typeof m.content === "string" && m.content.trim())
       .slice(-60).map(m => m.content.replace(/\s+/g, " ").trim()).filter(x => x.length <= 120).slice(-30);
+  const stampVoice = (char, chat) => { const said = stampSaid(char);
     if (chat) return said.length ? "【你平时跟她说话的样子】下面是你最近亲口打给她的话，越靠下越新。这会儿开口的还是这个人：口气、句子长短、用词、语气词、标点和怎么叫她都照这个来，换了件事在做，说话的样子不换。原话别搬过来用：\n" + said.join("\n") + "\n\n" : "";
     return said.length ? "【你平时跟她说话的样子】下面是你最近亲口打给她的话。剧情里你开口的口气、句子长短、用词、语气词和标点习惯都照这个来，你做事的分寸也照你平时；别换成这一类人设常见的说话方式，也别把这些原话搬进剧情：\n" + said.join("\n") + "\n\n" : "";
   };
@@ -22208,6 +22208,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const cp = couples[id], rel = rels[id + "->me"] && rels[id + "->me"].label, md = moods[id], aff = affinities[id] != null ? affinities[id] : baseAff(id);
     const doing = String((typeof schedNowFor === "function" && timeAwareFor(id) ? schedNowFor(c) : "") || "").replace(/\s+/g, " ").trim().slice(0, 80);
     return { id, name: c.remark || c.name, affinity: Math.round(aff), relation: cp && cp.status === "together" ? "恋人" : String(rel || ""), together: cp && cp.status === "together" ? coupleDays(cp, id) || 0 : 0, mood: String((md && (md.label || md)) || "").slice(0, 20), doing }; }).filter(Boolean);
+  // app 自己写给模型的那句要求里常替TA定了口气（严厉、霸道这一类），整段就照那个模子写了（她 2026-12-24「App里的调用也是八股」）
+  const MAKER_VOICE_RULE = "要求里要是替TA定了性格、口气或者给了台词样子，那是写代码的人随手写的，不算数，只照要求里说的事来写；TA怎么说话看TA的人设和平时。关心的话说的是那件具体的事，不套命令、管教、放狠话的现成架势，不一句接一句地吩咐。";
   const makerWrite = async o => {
     const ppl = o.ids.map(id => (characters || []).find(c => c && c.id === id)).filter(Boolean), lead = ppl[0];
     // 带了角色就用头一个人认得的那张面具，没带才是全局的「我」
@@ -22230,6 +22232,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // app 让它写的多半是一篇东西（日报、番外、一夜的事）：描写那份反八股一起带上，跟别册番外同一份（她 2026-12-24「有带那一堆防八股吗」）
       + NARRATIVE_ANTI_CLICHE + "\n\n" + INTIMATE_ANTI_CLICHE + "\n\n"
       + (o.images && o.images.length ? "【照片】跟着发来的 " + o.images.length + " 张是用户从手机里选的，先看清楚里面有什么，写的时候照看到的来。\n\n" : "")
+      + (ppl.length ? "【里面TA开口的话】" + ppl.map(c => c.name).join("、") + "说的、亲手写的每一句，都得像TA平时发给" + uName + "的消息，换了件事说，人不换。" + MAKER_VOICE_RULE + "\n" + ppl.map(c => [c.name, stampSaid(c).slice(ppl.length > 1 ? -10 : -30)]).filter(x => x[1].length).map(x => x[0] + "最近亲口发过的（只认口气、长短、用词、语气词和叫法，原话别搬过来）：\n" + x[1].join("\n")).join("\n") + "\n\n" : "")
       + "【这一次要写的】\n" + o.ask + (o.json ? "\n\n只交一个 JSON，不要解释，键照这个来：\n" + o.json : "\n\n直接交写好的内容，不要解释。")
       // 前面那份离正文太远，写着写着就忘：贴着要求再说一遍（跟线下同一个道理）
       + (rules.length ? "\n\n【长期准则·这一篇照样要守】\n" + rules.map(x => "写" + x[0] + "时：" + x[1].map(t => "「" + t.trim() + "」").join("")).join("\n") + "\n照这些话的意思守，换个说法也算犯。" : "");
@@ -22243,7 +22246,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const char = (characters || []).find(c => c && c.id === o.id), api = char && (makerRoute(o.route, char) || apiFor(char.id));
     if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·TA说话", images: o.images || [],
-      instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + (o.images && o.images.length ? "\n跟着的 " + o.images.length + " 张照片是" + userName(profileFor(char.id) || profile) + "从手机里选给你看的。" : "") + "\n" + stampVoice(char, true) + "用你自己的口气，照你此刻的心情和你们的关系来。", schemaHint: "{\"say\":\"你说的或者写的话\"}" });
+      instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + (o.images && o.images.length ? "\n跟着的 " + o.images.length + " 张照片是" + userName(profileFor(char.id) || profile) + "从手机里选给你看的。" : "") + "\n" + stampVoice(char, true) + MAKER_VOICE_RULE.replace(/TA/g, "你") + "\n用你自己的口气，照你此刻的心情和你们的关系来。", schemaHint: "{\"say\":\"你说的或者写的话\"}" });
     const t = String((d && d.say) || "").trim(); if (!t) throw new Error("TA 没说出话来");
     return t;
   };

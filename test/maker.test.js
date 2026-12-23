@@ -195,3 +195,10 @@ test("一起造和让TA开口：贴着最后带上TA最近亲口发的话当口�
   const a = R("js/app.js"), say = a.slice(a.indexOf("const makerSay"), a.indexOf("const makerRemind")), f = a.slice(a.indexOf("const makerDesk"), a.indexOf("const makerMadeWith"));
   assert.match(say, /stampVoice\(char, true\)/); assert.match(f, /stampVoice\(char, true\) \+ "轮到你说了/); assert.match(a, /const stampVoice = \(char, chat\)/);
 });
+test("app 里写东西也贴着要求带上TA平时的话，要求里替TA定的口气不算数", () => {
+  const a = R("js/app.js"), w = a.slice(a.indexOf("const makerWrite"), a.indexOf("const makerSay")), say = a.slice(a.indexOf("const makerSay"), a.indexOf("const makerRemind"));
+  assert.ok(w.indexOf("【里面TA开口的话】") > 0 && w.indexOf("【里面TA开口的话】") < w.indexOf("【这一次要写的】")); assert.match(w, /stampSaid\(c\)/); assert.match(say, /MAKER_VOICE_RULE/);
+});
+test("格子被长字撑爆有兜底：只碰真撑爆的，说明书也写明 minmax(0, 1fr)", () => {
+  assert.match(R("js/gen-frame.js"), /k\.style\.minWidth='0'/); assert.match(world().w.Maker.SPEC, /minmax\(0, 1fr\)/);
+});
