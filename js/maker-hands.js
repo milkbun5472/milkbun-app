@@ -46,21 +46,44 @@
   const Small = ({ c, children, top }) => h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, lineHeight: 1.6, margin: (top || 0) + "px 0 8px" } }, children);
 
   // ───────── 给它照片 ─────────
-  function PhotoPage({ c, app, req, onDone }) {
+  const drawn = new Map();   // 每个 app 上一张已经递过去的画，免得下次打开又冒出来
+  function PhotoPage({ c, app, req, props, draw, onDone }) {
     const max = Math.max(1, Math.min(PHOTO_MAX, Number(req.max) || 1)), [list, setList] = useState([]), [busy, setBusy] = useState(false), ref = useRef(null);
     const add = async e => { const files = [...(e.target.files || [])].slice(0, max === 1 ? 1 : max - list.length); e.target.value = ""; if (!files.length) return; setBusy(true); const got = [];
       for (const f of files) try { got.push(await resizeImageFile(f, 1280, .86)); } catch (x) { say("有一张读不出来"); }
       setBusy(false); setList(l => max === 1 ? got.slice(0, 1).concat(got.length ? [] : l) : l.concat(got).slice(0, max)); };
+    // 不贴手机里的，现画一张也行（她 2026-12-23「这种不能生图吗」）：画里有谁由她在这儿挑，app 只拿到画好的图。走开了照样画完，回来接着用
+    const key = "maker:photo:" + app.id, { css } = g.MakerBits, [ask, setAsk] = useState(() => S(req.ask).slice(0, 600)), [size, setSize] = useState("wide"), [ids, setIds] = useState([]), [err, setErr] = useState(""), box = useRef(null);
+    const take = u => { if (!u || drawn.get(key) === u) return; setErr(""); setList(l => l.indexOf(u) >= 0 ? l : max === 1 ? [u] : l.concat([u]).slice(0, max)); };
+    const spent = us => { const u = g.BackgroundGeneration.state(key).result; if (u && us.indexOf(u) >= 0) drawn.set(key, u); };   // 用掉了、不要了的才算递过去；画完没用就退出的，下次还在
+    const task = g.BackgroundGeneration.useTask(key, take, e => setErr(S(e)));
+    useEffect(() => { const s = g.BackgroundGeneration.state(key); if (!s.busy && s.status === "done") take(s.result); }, []);
+    useEffect(() => { fitTextarea(box.current, 200); }, [ask]);
+    const go = () => { const t = ask.trim(); if (!t) { say("先写要画什么"); return; } setErr(""); draw(key, { ask: t, ids, size }).catch(e => setErr(S(e && e.message || e))); };
+    const all = [{ id: "me", name: props.me.name, avatarImage: props.me.avatarImage }].concat(props.allChars.filter(p => !p.npc));
     const n = list.length;
-    return h(Sheet, { c, wk: "makerphoto", zh: S(req.title).slice(0, 14) || "选照片", onBack: () => onDone([]), ok: n ? "给它" + (n > 1 ? "这 " + n + " 张" : "这张") : "先选一张", off: !n || busy, onOk: () => onDone(list) },
+    return h(Sheet, { c, wk: "makerphoto", zh: S(req.title).slice(0, 14) || "选照片", onBack: () => onDone([]), ok: n ? "给它" + (n > 1 ? "这 " + n + " 张" : "这张") : "先选一张", off: !n || busy, onOk: () => { spent(list); onDone(list); } },
       h(Small, { c }, "「" + app.name + "」只拿得到你在这儿选的" + (max > 1 ? "，最多 " + max + " 张" : "这一张") + "。它要给 TA 看的话，照片会交给你的模型。"),
       h("div", { style: { display: "grid", gridTemplateColumns: max === 1 ? "1fr" : "1fr 1fr", gap: 12, marginTop: 14 } },
         list.map((u, i) => h("div", { key: i, style: { position: "relative", background: "#fff", padding: "8px 8px 26px", boxShadow: "0 3px 9px rgba(20,30,40,.22)", transform: "rotate(" + (i % 2 ? 1.1 : -.9) + "deg)" } },
           h("img", { src: u, alt: "", style: { display: "block", width: "100%", aspectRatio: max === 1 ? undefined : "1", maxHeight: max === 1 ? "52vh" : undefined, objectFit: max === 1 ? "contain" : "cover" } }),
-          h("button", { "data-wk": "makerbtn", "data-part": "photodrop", "aria-label": "不要这张", onClick: () => setList(l => l.filter((_, k) => k !== i)), style: { position: "absolute", right: 0, bottom: 0, minWidth: 44, minHeight: 30, border: "none", background: "transparent", color: "#5d6c74", fontFamily: F_BODY, fontSize: fs(12.5) } }, "不要"))),
-        n < max || max === 1 ? h("button", { "data-wk": "makerbtn", "data-part": "photoadd", disabled: busy, onClick: () => ref.current && ref.current.click(), className: "active:opacity-70", style: { minHeight: n && max === 1 ? 48 : 170, border: "1.5px dashed " + c.dye, background: c.card, color: c.dye, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, fontFamily: F_BODY, fontSize: fs(14) } },
+          h("button", { "data-wk": "makerbtn", "data-part": "photodrop", "aria-label": "不要这张", onClick: () => { spent([u]); setList(l => l.filter((_, k) => k !== i)); }, style: { position: "absolute", right: 0, bottom: 0, minWidth: 44, minHeight: 30, border: "none", background: "transparent", color: "#5d6c74", fontFamily: F_BODY, fontSize: fs(12.5) } }, "不要"))),
+        n < max || max === 1 ? h("button", { "data-wk": "makerbtn", "data-part": "photoadd", disabled: busy, onClick: () => ref.current && ref.current.click(), className: "active:opacity-70", style: { minHeight: n && max === 1 ? 48 : 170, position: "relative", border: "none", background: c.card, color: c.dye, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, fontFamily: F_BODY, fontSize: fs(14) } },
           n && max === 1 ? null : h("svg", { "aria-hidden": "true", width: 30, height: 30, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M4 7h3l1.6-2.4h6.8L17 7h3v12H4zM12 16.2a3.4 3.4 0 100-6.8 3.4 3.4 0 000 6.8z" })),
-          busy ? "在读…" : n && max === 1 ? "换一张" : "从手机里选，或者现拍") : null),
+          busy ? "在读…" : n && max === 1 ? "换一张" : "从手机里选，或者现拍",
+          // 虚线自己画：iPhone 上按钮的左右虚线边画不出来
+          h("svg", { "aria-hidden": "true", width: "100%", height: "100%", style: { position: "absolute", inset: 0, pointerEvents: "none" } }, h("rect", { x: 1, y: 1, width: "100%", height: "100%", fill: "none", stroke: c.dye, strokeWidth: 1.5, strokeDasharray: "7 5", style: { width: "calc(100% - 2px)", height: "calc(100% - 2px)" } }))) : null),
+      n < max || max === 1 ? h("div", { "data-wk": "makerphotodraw", style: { marginTop: 22, background: c.card, border: "1px solid " + c.line, padding: "14px 16px 16px" } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(17) } }, "或者画一张"),
+        h("textarea", { ref: box, "data-wk": "input", "aria-label": "要画什么", value: ask, rows: 2, maxLength: 600, onChange: e => setAsk(e.target.value), placeholder: "画面里有什么，什么画风，还是要像照片", style: Object.assign(css.field(c), { marginTop: 8, background: "transparent" }) }),
+        h(Small, { c, top: 12 }, "画里有谁（长相照各自的外貌和参考照，不选就不指定）"),
+        h("div", { className: "overflow-x-auto", style: { display: "flex", gap: 12, padding: "4px 3px 6px" } }, all.map(p => { const on = ids.indexOf(p.id) >= 0;
+          return h("button", { key: p.id, "data-wk": "makerpickone", "data-on": on ? "1" : "0", "aria-pressed": on, onClick: () => setIds(l => on ? l.filter(x => x !== p.id) : l.length >= 4 ? l : l.concat([p.id])), style: { flexShrink: 0, width: 58, background: "transparent", border: "none", padding: 0, textAlign: "center", color: c.ink } },
+            h("div", { style: { display: "inline-block", padding: 2, borderRadius: "50%", boxShadow: on ? "0 0 0 2.5px " + c.dye : "none" } }, h(Avatar, { character: p, size: 42 })), h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), marginTop: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.remark || p.name)); })),
+        h("div", { style: { display: "flex", gap: 8, marginTop: 10 } }, [["wide", "横"], ["square", "方"], ["tall", "竖"]].map(x => h("button", { key: x[0], "data-wk": "makerbtn", "data-part": "drawsize", "aria-pressed": size === x[0], onClick: () => setSize(x[0]), style: Object.assign(css.btn(c, size === x[0]), { minWidth: 44, padding: "0 12px", borderWidth: 1 }) }, x[1])),
+          h("button", { "data-wk": "makerbtn", "data-part": "photodraw", disabled: task.busy, onClick: go, className: task.busy ? "animate-pulse" : "", style: Object.assign(css.btn(c, true), { flex: 1, padding: "0 8px" }) }, task.busy ? "在画…" : "画出来")),
+        err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", marginTop: 10, lineHeight: 1.6, wordBreak: "break-word" } }, "没画成：" + err) : null,
+        h(Small, { c, top: 10 }, "花一次生图，要等一两分钟，走开也会画完。")) : null,
       h("input", { ref, type: "file", accept: ANY_FILE, multiple: max > 1, style: { display: "none" }, onChange: add }));
   }
 

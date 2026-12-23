@@ -127,7 +127,7 @@
     + "\n- qiu.lore({ max, title })：打开秋秋机的世界书让用户挑几条，返回 [{ id, name }]，内容不给 app 看；把 id 的数组填进 write、say、draw 的 lore 里，写的时候就会照着那几条设定来。选了角色的，角色自己绑的世界书本来就带着，不用再选。"
     + "\n- qiu.send({ title, text, image, to })：把一段内容转发到聊天里，变成用户发出去的一张卡。会先弹一页给用户看，由用户挑发给谁、点了才发；to 填一个 id 就先替用户选上；image 填图片地址，会当照片一起发。返回 true 或 false（用户没发）。"
     + "\n- qiu.remember({ who, text })：让角色记住一件事，记进TA的长期记忆，以后聊天时想得起来。text 用第三人称把谁、什么时候、发生了什么说完整，单独拿出来也看得懂；同样先给用户看、能改，点了才记。返回 true 或 false。这两样不花模型调用，放成按钮让用户自己点，不自动弹。"
-    + "\n- qiu.photo({ max, title })：请用户从手机里选照片，返回图片地址的数组，没选就是空数组；直接给 <img> 用，要留下来就 qiu.save。要让模型或者角色看见这张照片，把地址放进 write、say 的 images 里（数组，最多 4 张）；放进 draw 的 images 里就是照着它画。"
+    + "\n- qiu.photo({ max, title, ask })：请用户给照片，从手机里选、或者当场让模型画一张都行，返回图片地址的数组，没选就是空数组；ask＝用户要画的话先替TA填好的一句画面，可以不填；直接给 <img> 用，要留下来就 qiu.save。要让模型或者角色看见这张照片，把地址放进 write、say 的 images 里（数组，最多 4 张）；放进 draw 的 images 里就是照着它画。"
     + "\n- qiu.remind({ title, date, time, repeat, note, who })：给用户记一条提醒，到点弹一下；qiu.event({ title, date, time, end, place, note, repeat })：写进用户的日历。date 写成 2027-01-31 这样，time、end 写成 08:30 这样，不填 time 就是一整天；repeat 填 none、daily（只有提醒能用）、weekly、biweekly、monthly、monthlyEnd、yearly；who＝让谁也知道，填 id 的数组。都会先弹一页给用户看、能改，点了才写进去，返回 true 或 false。"
     + "\n- qiu.speak({ who, text })：用这个角色的声音把一段字念出来，who 是一个 id，念完返回 true，被停掉返回 false；没配声音会报错，把原因显示给用户。放成一颗按钮，用户点了才念，一次念一段，不一打开就念。qiu.hush()：停。"
     + "\n- qiu.life({ what })：看一眼用户最近的日子，只读。what 是数组，用得上哪样填哪样：calendar 这个月的日历，weather 今天的天气，ledger 这个月的账。第一次会问用户给不给看。返回 { calendar: [{ date, time, title, kind }], weather: { text, now, low, high }, ledger: [{ money, out, in, cats: [{ name, amount }] }] }；用户没给、或者没有数据的那一样是 null，页面照样要能用。"
@@ -399,7 +399,7 @@
     const onlyChars = v => { const ok = grants(); return (Array.isArray(v) ? v : v ? [v] : []).map(S).filter(x => x !== "me" && ok.indexOf(x) >= 0); };
     const planAsk = async (kind, o) => handAsk(MH.PlanPage, { kind, init: MH.cleanPlan(kind, o, new Date()), to: onlyChars(o && o.who) });
     const API = {
-      photo: async ([o]) => handAsk(MH.PhotoPage, { req: o || {} }), remind: async ([o]) => planAsk("remind", o), event: async ([o]) => planAsk("event", o),
+      photo: async ([o]) => handAsk(MH.PhotoPage, { req: o || {}, draw: (key, d) => work(() => BG().start(key, { label: "在画" }, () => pr.current.onDraw({ app: app.name, ask: d.ask, ids: d.ids, lore: loreOf({}), images: [], size: d.size }))) }), remind: async ([o]) => planAsk("remind", o), event: async ([o]) => planAsk("event", o),
       speak: async ([o]) => { o = o || {}; const id = allow(o.who)[0], p = id && pr.current.allChars.find(x => x.id === id), text = S(o.text).trim().slice(0, MH.SAY_MAX); if (!p) throw new Error("要先选一个角色"); if (!text) throw new Error("没有要念的字");
         if (!ttsReady()) throw new Error("还没配语音：去 设置 · 语音 TTS 配一家"); if (!S(p.voiceId).trim()) throw new Error((p.remark || p.name) + "还没有声音：去 TA 的角色档案里填声音 ID"); return voice.speak(p, text, S(o.emo), gate); },
       hush: async () => { voice.stop(false); return true; },
