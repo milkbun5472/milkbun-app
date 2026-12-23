@@ -1518,12 +1518,17 @@
       + (_ch && _ch.id !== "main" ? "【这个频道】「" + _ch.name + "」，管的是：" + ((CH_DIRS.find(x => x[0] === _ch.dir) || [])[1] || "什么都管") + (_ch.note ? "——" + _ch.note : "") + "。"
         + (CH_KEEP[_ch.dir] ? "下面的快照只给了这一块用得上的；她问到这块以外的事，照实说这个频道看不到，请她换到对应的频道或「什么都管」去问。" : "") + "\n\n" : "")
       + "【App 现状快照】\n" + JSON.stringify(snap) + "\n\n"
+      + (typeof window !== "undefined" && window.AssistExtras && window.AssistExtras.makerBlock ? (b => b ? b + "\n" : "")(window.AssistExtras.makerBlock(focus, ctx.page)) : "")
       + "【输出】只输出 JSON，不要代码块：\n" + SHAPE;
   }
 
   async function ask(active, ctx, history, text, pic, signal) {
     // 门在最前面：命中就当场回绝，一次调用都不花
-    if (codeQuestion(text)) return { reply: CODE_REPLY, patches: [], refused: true };
+    // 她自己造的 app（造物集）另算：代码是她的，问得
+    const mkFocus = chatWindow(history).map(m => String(m && m.text || "")).concat([String(text || "")]).join("\n");
+    const mk = typeof window !== "undefined" && !!(window.AssistExtras && window.AssistExtras.makerOn && window.AssistExtras.makerOn(mkFocus, ctx && ctx.page));
+    if (mk && window.LazyMods) await window.LazyMods.load("maker").catch(() => {});
+    if (!mk && codeQuestion(text)) return { reply: CODE_REPLY, patches: [], refused: true };
     // 攻略手册改成用到才加载（她 2026-10-18 瘦身）：问之前等它到位，不然这一问就没攻略可翻
     if (window.LazyMods) await window.LazyMods.load("manual").catch(() => {});
     // 问更新的时候把日志也拉进来（它跟设置同一组，点进设置之前可能还没下）
@@ -1863,6 +1868,7 @@
     if (!T) throw new Error("不认识的改动类型");
     if (patch.target !== "style" && patch.target !== "newchar" && patch.target !== "npc" && !(patch.target === "lore" && (!patch.id || patch.id === "new")) && !patch.id) throw new Error("这条没说要改谁");
     const p = patch;
+    if (p.target === "maker" || p.target === "makercode") return T.write(p.id, p, ctx);   // 造物集：要求只是填过去；代码自己对原文、自己留旧版
     // ⚠️存旧版本必须在【写之前】，而且要在算最终文本之前——
     //   算完再存的话，改一小段那一支拿到的已经是新文本了，等于备份了个假的。
     pushUndo(p, ctx);
@@ -1961,6 +1967,7 @@
       return ["名字：" + o.name, ...Object.keys(CARD_FIELDS).filter(k => o[k]).map(k => CARD_FIELDS[k] + "：" + o[k]),
         o.appearance ? "外貌：\n" + o.appearance : "", "人设：\n" + o.persona].filter(Boolean).join("\n");
     }
+    if (patch && patch.target === "makercode") return "动 " + ((String(patch.text || "").match(/^@@原文/gm) || []).length || 1) + " 处代码，别处一个字不动。想看改了哪几行，点「复制」贴出来看。";
     if (!patch || patch.target !== "bubble") return String((patch && patch.text) || "");
     let o = null; try { o = parseJSONLoose(patch.text || ""); } catch (e) { o = null; }
     const c = o && typeof sanitizeBubblePatch === "function" ? sanitizeBubblePatch(o) : null;
@@ -2126,10 +2133,10 @@
                 ? h("button", { "data-wk": "qqpatchbtn", "data-part": "reapply", onClick: props.onApply, style: { background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint, padding: 0 } }, p.target === "open" && state === "已应用" ? "再去一次" : state === "已撤回" ? "重新应用" : "再试一次")
                 : null,
               state === "已应用" && !A.undoable(p)
-                ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, p.target === "memory" ? "（记忆库只进不出，退不了）" : p.target === "lookundo" ? "（退过头了就让我换回来）" : (p.target === "undo" || p.target === "open") ? "" : "（新建的，退不了）")
+                ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, p.target === "memory" ? "（记忆库只进不出，退不了）" : p.target === "maker" ? "填好了，还没开始造" : p.target === "makercode" ? "（要退回去：它的「改一改」里有「以前的版本」）" : p.target === "lookundo" ? "（退过头了就让我换回来）" : (p.target === "undo" || p.target === "open") ? "" : "（新建的，退不了）")
                 : null)
           : h(React.Fragment, null,
-              h("button", { "data-wk": "qqpatchbtn", "data-part": "apply", onClick: props.onApply, style: { padding: "6px 14px", borderRadius: 9, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, p.target === "open" ? (String(p.text || "").trim().slice(0, 16) || "带我去") : "应用这条"),
+              h("button", { "data-wk": "qqpatchbtn", "data-part": "apply", onClick: props.onApply, style: { padding: "6px 14px", borderRadius: 9, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, p.target === "open" ? (String(p.text || "").trim().slice(0, 16) || "带我去") : p.target === "maker" ? "填进造物集" : "应用这条"),
               A.TRY_OK[p.target] && props.onTry ? h("button", { "data-wk": "qqpatchbtn", "data-part": "try", onClick: props.onTry, style: { padding: "6px 12px", borderRadius: 9, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "先看看") : null,
               h("button", { "data-wk": "qqpatchbtn", "data-part": "skip", onClick: props.onSkip, style: { background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "跳过")),
         // 不管应用没应用、撤没撤，原文都能拷走（她自己贴到别处、存一份都行）
@@ -2191,12 +2198,12 @@
         // 有的写口是要等落盘的（小世界那支 durable 写口）：等它回来再说成没成
         if (n && typeof n.then === "function") {
           A.markPatch(p.pid, "应用中…");
-          n.then(() => { A.markPatch(p.pid, "已应用"); toast && toast("改好了"); }, e => A.markPatch(p.pid, "没应用：" + ((e && e.message) || "没存上，再点一次")));
+          n.then(() => { A.markPatch(p.pid, "已应用"); toast && toast(p.target === "makercode" ? "改好了，重新打开它看看" : "改好了"); }, e => A.markPatch(p.pid, "没应用：" + ((e && e.message) || "没存上，再点一次")));
           return;
         }
         A.markPatch(p.pid, "已应用");
         toast && toast(p.target === "memory" ? "写进记忆库 " + n + " 条"
-          : p.target === "theme" ? "装修上身了" : "改好了，下次生成生效");
+          : p.target === "theme" ? "装修上身了" : p.target === "maker" ? "填好了，看一眼再点" : p.target === "makercode" ? "改好了，重新打开它看看" : "改好了，下次生成生效");
       } catch (e) {
         A.markPatch(p.pid, "没应用：" + (e.message || "未知"));
       }
@@ -2525,7 +2532,8 @@
   }
   function AssistantApp(props) {
     const t = useTheme();
-    const [input, setInput] = useState("");
+    // 别的页替她起好的头一句（造物集的「让秋秋看看」）：只摆进输入框，不替她发
+    const [input, setInput] = useState(() => { const s = String(window.__askQiu || ""); window.__askQiu = ""; return s; });
     const [pic, setPic] = useState(null);
     const [page, setPage] = useState("chat");      // chat | setup
     const [cfg, setCfg] = useState(A.loadCfg);
