@@ -5807,6 +5807,7 @@ function buildBundle(ctx, opts) {
   if (ctx.nowPlaying && ctx.nowPlaying.trim()) parts.push("【此刻正放着的歌】\n" + ctx.nowPlaying.trim());
   if (ctx.listenLog && ctx.listenLog.trim()) parts.push("【一起听 · 歌】\n" + ctx.listenLog.trim());
   if (ctx.periodNote && ctx.periodNote.trim()) parts.push("【" + uName + " 的生理期】" + ctx.periodNote.trim());
+  if (ctx.makerNote && ctx.makerNote.trim()) parts.push(ctx.makerNote.trim());
   if (ctx.healthNote && ctx.healthNote.trim()) parts.push("【" + uName + " 今天吃喝的记录】" + ctx.healthNote.trim());
   if (ctx.dateNote && ctx.dateNote.trim()) parts.push("【今天 / 临近的特别日子】（下面是今天或快到的特别日期——生日、纪念日、世界大事、你或 " + uName + " 日历上的安排。像真人那样把它自然织进对话，别为提而提、别机械报日期、别每句都念）\n" + ctx.dateNote.trim());
   if (ctx.memoNote && ctx.memoNote.trim()) parts.push("【" + uName + " 备忘录里、特意让你能看到的提醒/记事】（可自然关心、临近时提醒一句、或问起弄了没，别生硬报清单、别越界、别每句都念）\n" + ctx.memoNote.trim());
@@ -5845,7 +5846,7 @@ function leanWriteCtx(ctx) {
   return Object.assign({}, ctx, {
     worldbook: "", memLib: [], groupEcho: "", giftLog: "", dreamKeep: "", carryLog: "", wishLog: "",
     momentLog: "", forumEcho: "", forumPmLog: "", listenLog: "", nowPlaying: "",
-    financeNote: "", moneyWithHer: "", memoNote: "", dateNote: "", periodNote: "", healthNote: ""
+    financeNote: "", moneyWithHer: "", memoNote: "", dateNote: "", makerNote: "", periodNote: "", healthNote: ""
   });
 }
 
