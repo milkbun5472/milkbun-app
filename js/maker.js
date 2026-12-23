@@ -276,7 +276,7 @@
   // 吊牌：上半截是它自己的颜色和图标，下半截写名字；一根线挂在钉子上，挂得有点歪
   function Tag({ c, app, tone, onClick, part, i, children, foot }) {
     const clip = "polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%, 0 16px)";
-    return h("div", { "data-wk": "makertag", "data-part": part, style: { position: "relative", paddingTop: 26, transform: "rotate(" + [-.9, .7, .5, -.6][i % 4] + "deg)", transformOrigin: "50% 0", filter: "drop-shadow(0 3px 5px rgba(20,30,40,.2))" } },
+    return h("div", { "data-wk": "makertag", "data-part": part, style: { position: "relative", minWidth: 0, paddingTop: 26, transform: "rotate(" + [-.9, .7, .5, -.6][i % 4] + "deg)", transformOrigin: "50% 0", filter: "drop-shadow(0 3px 5px rgba(20,30,40,.2))" } },
       h("svg", { "aria-hidden": "true", width: 44, height: 40, viewBox: "0 0 44 40", style: { position: "absolute", left: "calc(50% - 22px)", top: 0, zIndex: 1, pointerEvents: "none" } },
         h("path", { d: "M22 5C13 16 15 28 22 36C29 28 31 16 22 5Z", fill: "none", stroke: c.card, strokeWidth: 1.6 }), h("circle", { cx: 22, cy: 5, r: 4.2, fill: c.ink }), h("circle", { cx: 20.8, cy: 3.8, r: 1.2, fill: "#fff", opacity: .6 })),
       h("div", { style: { clipPath: clip, background: c.card } },
@@ -781,7 +781,7 @@
     const words = a => [h("div", { key: "n", style: { fontFamily: F_DISPLAY, fontSize: fs(16.5), lineHeight: 1.3, overflowWrap: "anywhere" } }, a.name),
       h("div", { key: "d", style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, lineHeight: 1.5, marginTop: 4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, a.desc ? transShow(a.desc) : "没写介绍"),
       mateOf(a) ? h("div", { key: "m", "data-wk": "makermate", style: { display: "flex", alignItems: "center", gap: 6, fontFamily: F_BODY, fontSize: fs(11.5), color: c.sub, marginTop: 7 } }, h(Avatar, { character: mateOf(a), size: 18 }), h("span", { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "和" + (mateOf(a).remark || mateOf(a).name) + "一起做的")) : null];
-    const grid = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 16px", alignItems: "start" };
+    const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "10px 16px", alignItems: "start" };
     const slip = { display: "flex", alignItems: "center", gap: 10, background: c.card, borderLeft: "4px solid " + c.dye, padding: "0 12px", marginBottom: 8, boxShadow: "0 2px 5px rgba(20,30,40,.12)" };
     const onWay = k => { const w = want.trim(); if (k === "mate") { saveJSON("x_makerDraft", want); to({ p: "mate" }); return; } if (!w) { say("先写一句想要什么"); return; } setErr("");
       if (k === "plan") { setWant(""); saveJSON("x_makerDraft", ""); toPlan(w, ""); } else { saveJSON("x_makerDraft", w); startBuild(props, "", w).catch(() => {}); } };
