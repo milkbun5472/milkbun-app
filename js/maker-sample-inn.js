@@ -182,7 +182,7 @@ function show() {
   const a = document.querySelector(".attic"); putRoom(a, roomOf(401)); a.style.setProperty("--w", "1.7s"); a.append(el("span", "no", "401"));
   $("out").classList.toggle("sleeping", busy); $("sleep").disabled = $("skip").disabled = busy;
   $("sleep").textContent = busy ? "夜深了，楼里还有动静…" : full.length ? "关灯，过一夜" : "先请人住进来"; $("skip").hidden = busy || !full.length;
-  if (busy) $("tip").textContent = "这一夜在写，要一会儿。可以去翻留言簿，关掉也没事，回来接着。"; else if (!$("tip").dataset.err) $("tip").textContent = full.length ? "" : "点一间亮着门牌的空房，请个人来住。"; 
+  if (busy) $("tip").textContent = "这一夜在写，要一会儿。可以去翻留言簿，关掉也没事，回来接着。"; else if (!$("tip").dataset.err) $("tip").textContent = full.length ? "" : "点一间亮着门牌的空房，请个人来住。";
 }
 function go(t) { tab = t; for (const x of ["out", "bookp", "cashp"]) $(x).hidden = x !== t; document.querySelectorAll("#nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t)); $("main").scrollTop = 0; if (t === "bookp") { tint("#6d2f2a"); book(); } else if (t === "cashp") { tint("#e8ecdf"); cash(); } else show(); }
 document.querySelectorAll("#nav button").forEach(b => b.addEventListener("click", () => go(b.dataset.tab)));
