@@ -4,7 +4,7 @@ const S = require("fs").readFileSync(__dirname + "/../js/cloud.js", "utf8");
 test("造物集那一家的键认得准", () => {
   const m = /const MAKER_KEY = \(k\) => typeof k === "string" && (\/.+?\/)\.test\(k\);/.exec(S); assert.ok(m);
   const re = eval(m[1]);
-  ["x_makerApps", "x_makerDesks", "x_makerPlans", "x_makerDraft", "x_mkHtml_a1", "x_mkPrev_a1", "x_mkData_a1", "x_mkDesk_d1", "x_mkPlan_p1"].forEach(k => assert.ok(re.test(k), k));
+  ["x_makerApps", "x_makerDesks", "x_makerPlans", "x_makerDraft", "x_mkHtml_a1", "x_mkPrev_a1", "x_mkData_a1", "x_mkDesk_d1", "x_mkPlan_p1", "x_mkWidget_a1"].forEach(k => assert.ok(re.test(k), k));
   ["x_memLib", "x_mkt", "x_maker", "x_characters"].forEach(k => assert.ok(!re.test(k), k));
 });
 test("上云两条路都跳过造物集", () => {

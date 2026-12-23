@@ -1,0 +1,128 @@
+// ============================================================
+// 造物集·伸手的那几样（她 2026-12-23「1-5做一下宝宝」）：给照片、记提醒／写日历、TA念出来、看一眼她的日子、摆到主屏上。
+//   都是秋秋机自己画的页，app 只能请她来点；她没点头，什么都不会发生。Runner（maker.js）里接。
+// ============================================================
+(function (g) {
+  "use strict";
+  const { useState, useEffect, useRef } = React;
+  const h = (...a) => React.createElement(...a);
+  const S = v => String(v == null ? "" : v);
+  const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const PHOTO_MAX = 6, SEE_MAX = 4, SAY_MAX = 1500, WIDGET_MAX = 400000;
+  const say = m => { if (g.__toast) g.__toast(m); };
+
+  // ───────── 收拾 app 递过来的东西 ─────────
+  // 交给模型看的图：只认图片本身，不认网址，也不收图库里别人的记号
+  const pics = v => (Array.isArray(v) ? v : v ? [v] : []).map(S).filter(x => /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(x)).slice(0, SEE_MAX);
+  const REPEATS = [["none", "不重复"], ["daily", "每天"], ["weekly", "每周"], ["biweekly", "每两周"], ["monthly", "每月"], ["monthlyEnd", "每月最后一天"], ["yearly", "每年"]];
+  const pad = n => S(n).padStart(2, "0");
+  const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const dayOk = v => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(S(v)); if (!m) return ""; const d = new Date(+m[1], m[2] - 1, +m[3]); return d.getMonth() === m[2] - 1 && d.getDate() === +m[3] ? ymd(d) : ""; };
+  const timeOk = v => { const m = /^(\d{1,2}):(\d{2})/.exec(S(v).trim()); return m && +m[1] < 24 && +m[2] < 60 ? pad(m[1]) + ":" + m[2] : ""; };
+  function cleanPlan(kind, o, today) {
+    o = o && typeof o === "object" ? o : { title: S(o) };
+    const title = S(o.title || o.text).replace(/\s+/g, " ").trim().slice(0, 40); if (!title) throw new Error(kind === "event" ? "没说是什么安排" : "没说要提醒什么");
+    const rp = REPEATS.some(x => x[0] === o.repeat) ? o.repeat : "none";
+    return { title, date: dayOk(o.date) || ymd(today), time: timeOk(o.time), end: timeOk(o.end), repeat: kind === "event" && rp === "daily" ? "none" : rp, place: kind === "event" ? S(o.place).trim().slice(0, 40) : "", note: S(o.note).trim().slice(0, 120) };
+  }
+  // 主屏上那一小块：只留画面。脚本、外链、能跳走的都摘掉（那边的小窗也不让跑脚本、没有网）
+  function cleanWidget(html) {
+    let t = S(html).trim(); if (!t) throw new Error("没给要摆上去的画面");
+    t = t.replace(/<script\b[\s\S]*?(?:<\/script\s*>|$)/gi, "").replace(/<(iframe|object|embed|form)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/<\/?(?:meta|base|link|iframe|object|embed|form|html|head|body|title)\b[^>]*>/gi, "").replace(/<!doctype[^>]*>/gi, "");
+    if (t.length > WIDGET_MAX) throw new Error("摆到主屏上的那一块太大了，图缩小一点"); if (!t.trim()) throw new Error("没给要摆上去的画面");
+    return t;
+  }
+  const LIFE = { calendar: ["日历", "这个月日历上的安排和备忘录里的提醒：日期、时间、叫什么"], weather: ["天气", "今天的天气，不说你在哪儿"], ledger: ["账本", "这个月记账每一类花了多少，不给每一笔"] };
+  const lifeKinds = v => { const l = (Array.isArray(v) ? v : v ? [v] : Object.keys(LIFE)).map(S).filter(x => LIFE[x]); return [...new Set(l)]; };
+
+  // ───────── 页面的壳：顶栏、滚动区、底下一颗按钮 ─────────
+  function Sheet({ c, zh, wk, onBack, ok, onOk, off, children }) {
+    const { Top, css } = g.MakerBits;
+    return h("div", { "data-wk": wk, className: "flex flex-col", style: { position: "absolute", inset: 0, zIndex: 6, background: c.bg, color: c.ink } },
+      h(Top, { c, zh, onBack }), h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "16px" } }, children),
+      h("div", { style: { flexShrink: 0, padding: "10px 16px", paddingBottom: "calc(12px + " + COMPOSER_PAD_BOTTOM + ")" } },
+        h("button", { "data-wk": "makerbtn", "data-part": "handok", disabled: !!off, onClick: onOk, style: Object.assign(css.btn(c, true), { width: "100%", minHeight: 48, opacity: off ? .45 : 1 }) }, ok)));
+  }
+  const Small = ({ c, children, top }) => h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, lineHeight: 1.6, margin: (top || 0) + "px 0 8px" } }, children);
+
+  // ───────── 给它照片 ─────────
+  function PhotoPage({ c, app, req, onDone }) {
+    const max = Math.max(1, Math.min(PHOTO_MAX, Number(req.max) || 1)), [list, setList] = useState([]), [busy, setBusy] = useState(false), ref = useRef(null);
+    const add = async e => { const files = [...(e.target.files || [])].slice(0, max === 1 ? 1 : max - list.length); e.target.value = ""; if (!files.length) return; setBusy(true); const got = [];
+      for (const f of files) try { got.push(await resizeImageFile(f, 1280, .86)); } catch (x) { say("有一张读不出来"); }
+      setBusy(false); setList(l => max === 1 ? got.slice(0, 1).concat(got.length ? [] : l) : l.concat(got).slice(0, max)); };
+    const n = list.length;
+    return h(Sheet, { c, wk: "makerphoto", zh: S(req.title).slice(0, 14) || "选照片", onBack: () => onDone([]), ok: n ? "给它" + (n > 1 ? "这 " + n + " 张" : "这张") : "先选一张", off: !n || busy, onOk: () => onDone(list) },
+      h(Small, { c }, "「" + app.name + "」只拿得到你在这儿选的" + (max > 1 ? "，最多 " + max + " 张" : "这一张") + "。它要给 TA 看的话，照片会交给你的模型。"),
+      h("div", { style: { display: "grid", gridTemplateColumns: max === 1 ? "1fr" : "1fr 1fr", gap: 12, marginTop: 14 } },
+        list.map((u, i) => h("div", { key: i, style: { position: "relative", background: "#fff", padding: "8px 8px 26px", boxShadow: "0 3px 9px rgba(20,30,40,.22)", transform: "rotate(" + (i % 2 ? 1.1 : -.9) + "deg)" } },
+          h("img", { src: u, alt: "", style: { display: "block", width: "100%", aspectRatio: max === 1 ? undefined : "1", maxHeight: max === 1 ? "52vh" : undefined, objectFit: max === 1 ? "contain" : "cover" } }),
+          h("button", { "data-wk": "makerbtn", "data-part": "photodrop", "aria-label": "不要这张", onClick: () => setList(l => l.filter((_, k) => k !== i)), style: { position: "absolute", right: 0, bottom: 0, minWidth: 44, minHeight: 30, border: "none", background: "transparent", color: "#5d6c74", fontFamily: F_BODY, fontSize: fs(12.5) } }, "不要"))),
+        n < max || max === 1 ? h("button", { "data-wk": "makerbtn", "data-part": "photoadd", disabled: busy, onClick: () => ref.current && ref.current.click(), className: "active:opacity-70", style: { minHeight: n && max === 1 ? 48 : 170, border: "1.5px dashed " + c.dye, background: c.card, color: c.dye, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, fontFamily: F_BODY, fontSize: fs(14) } },
+          n && max === 1 ? null : h("svg", { "aria-hidden": "true", width: 30, height: 30, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M4 7h3l1.6-2.4h6.8L17 7h3v12H4zM12 16.2a3.4 3.4 0 100-6.8 3.4 3.4 0 000 6.8z" })),
+          busy ? "在读…" : n && max === 1 ? "换一张" : "从手机里选，或者现拍") : null),
+      h("input", { ref, type: "file", accept: ANY_FILE, multiple: max > 1, style: { display: "none" }, onChange: add }));
+  }
+
+  // ───────── 记提醒／写日历：app 起个稿，她改完点了才写进去 ─────────
+  function PlanPage({ c, app, kind, init, to, props, onDone }) {
+    const ev = kind === "event", { css } = g.MakerBits, [v, setV] = useState(init), [ids, setIds] = useState(to || []), [busy, setBusy] = useState(false);
+    const put = k => e => { const x = e.target.value; setV(o => Object.assign({}, o, { [k]: x })); }, ppl = props.allChars.filter(p => !p.npc || ids.indexOf(p.id) >= 0);
+    const row = (zh, el) => h("label", { style: { display: "flex", alignItems: "center", gap: 12, minHeight: 52, borderBottom: "1px solid " + c.line, fontFamily: F_BODY, fontSize: fs(14), color: c.sub } }, h("span", { style: { flexShrink: 0, width: 62 } }, zh), el);
+    const inp = (k, o) => h("input", Object.assign({ "data-wk": "input", value: v[k], onChange: put(k), style: { flex: 1, minWidth: 0, minHeight: 44, border: "none", outline: "none", background: "transparent", color: c.ink, fontFamily: F_BODY, fontSize: fs(16), textAlign: "left" } }, o));
+    const go = async () => { if (busy) return; setBusy(true); try { await (ev ? props.onEvent : props.onRemind)(Object.assign({ app: app.name, ids }, v, { title: v.title.trim(), note: v.note.trim() })); onDone(true); } catch (e) { say(S(e && e.message || e).slice(0, 80)); setBusy(false); } };
+    return h(Sheet, { c, wk: "makerplanask", zh: ev ? "写进日历" : "记个提醒", onBack: () => onDone(false), ok: busy ? "在写…" : ev ? "写进日历" : "记下来", off: busy || !v.title.trim() || !v.date, onOk: go },
+      h("div", { style: { background: c.card, border: "1px solid " + c.line, padding: "14px 16px 4px" } },
+        h("input", { "data-wk": "input", "aria-label": "叫什么", value: v.title, maxLength: 40, onChange: put("title"), style: { display: "block", width: "100%", boxSizing: "border-box", minHeight: 44, border: "none", outline: "none", background: "transparent", color: c.ink, fontFamily: F_DISPLAY, fontSize: fs(21) } }),
+        row("哪天", inp("date", { type: "date" })), row(ev ? "几点" : "几点", inp("time", { type: "time" })), ev && v.time ? row("到几点", inp("end", { type: "time" })) : null, ev ? row("在哪儿", inp("place", { maxLength: 40, placeholder: "可以空着" })) : null, row("备注", inp("note", { maxLength: 120, placeholder: "可以空着" }))),
+      h(Small, { c, top: 18 }, "多久一次"),
+      h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 } }, REPEATS.filter(x => !ev || x[0] !== "daily").map(x => { const on = v.repeat === x[0]; return h("button", { key: x[0], "data-wk": "makerbtn", "data-part": "repeat", "aria-pressed": on, onClick: () => setV(o => Object.assign({}, o, { repeat: x[0] })), style: Object.assign(css.btn(c, on), { padding: "0 12px", fontSize: fs(13), borderWidth: 1 }) }, x[1]); })),
+      ev ? h(Small, { c, top: 18 }, "写进你自己的日历，看得到你日历的人也会知道。以后在日历里改、删。")
+        : [h(Small, { key: "t", c, top: 18 }, v.time ? "到点弹一下。秋秋机没开着的时候弹不出来，三个小时以内打开会补一下。在备忘录里改、删。" : "没填几点，就只记在备忘录里那一天，不会弹。"),
+          ppl.length ? h(Small, { key: "w", c, top: 14 }, "让谁也知道（不选就只有你自己）") : null,
+          h("div", { key: "g", style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(68px, 1fr))", gap: "14px 6px" } }, ppl.map(p => { const on = ids.indexOf(p.id) >= 0;
+            return h("button", { key: p.id, "data-wk": "makerpickone", "data-on": on ? "1" : "0", "aria-pressed": on, onClick: () => setIds(l => on ? l.filter(x => x !== p.id) : l.concat([p.id])), style: { background: "transparent", border: "none", padding: 0, textAlign: "center", color: c.ink } },
+              h("div", { style: { display: "inline-block", padding: 3, borderRadius: "50%", boxShadow: on ? "0 0 0 2.5px " + c.dye : "none" } }, h(Avatar, { character: p, size: 46 })), h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), marginTop: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.remark || p.name)); }))]);
+  }
+
+  // ───────── 摆到主屏上：先看清楚长什么样 ─────────
+  const SIZES = [["short", "2 × 1", 2, 1], ["square", "2 × 2", 2, 2], ["wide", "4 × 1", 4, 1], ["large", "4 × 2", 4, 2]];
+  function WidgetPage({ c, app, html, size, onDone }) {
+    const { css } = g.MakerBits, [k, setK] = useState(size), s = SIZES.find(x => x[0] === k) || SIZES[1];
+    return h(Sheet, { c, wk: "makerwidget", zh: "摆到主屏", onBack: () => onDone(""), ok: "摆上去", onOk: () => onDone(k) },
+      h(Small, { c }, "摆在主屏上不用点开就看得见，点它就打开「" + app.name + "」。画面由这个 app 自己换。"),
+      h("div", { style: { display: "flex", justifyContent: "center", alignItems: "center", minHeight: 230, margin: "10px 0 18px", background: "repeating-linear-gradient(45deg, " + c.line + " 0 1px, transparent 1px 9px)" } },
+        h("div", { style: { width: s[2] === 4 ? "100%" : "50%", height: s[3] * 86, borderRadius: 17, overflow: "hidden", boxShadow: "0 5px 16px rgba(20,30,40,.25)" } }, h(g.HomeAppFace, { html }))),
+      h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 } }, SIZES.map(x => h("button", { key: x[0], "data-wk": "makerbtn", "data-part": "wsize", "aria-pressed": x[0] === k, onClick: () => setK(x[0]), style: css.btn(c, x[0] === k) }, x[1]))),
+      h(Small, { c, top: 16 }, "长按它能挪、改大小、从主屏拿掉。"));
+  }
+
+  // ───────── TA念出来：一次一段；iOS 不让自己响的时候，小条变成一颗「点这里听」 ─────────
+  function useVoice() {
+    const [st, setSt] = useState(null), cur = useRef({ n: 0, aud: null, end: null });
+    const stop = v => { const x = cur.current; x.n++; if (x.aud) try { x.aud.pause(); } catch (e) {} const end = x.end; x.aud = x.end = null; setSt(null); if (end) end(!!v); };
+    useEffect(() => () => stop(false), []);
+    const speak = async (char, text, emo, gate) => {
+      stop(false); const x = cur.current, me = x.n, live = () => cur.current.n === me, name = char.remark || char.name, vid = S(char.voiceId).trim(), opt = emo ? { emo } : {};
+      const wake = () => { const a = new Audio(); a.play().catch(() => {}); x.aud = a; return a; }; let aud = wake();
+      if (!(await ttsCached(text, vid, opt))) await gate(); if (!live()) return false;
+      setSt({ name, s: "gen" });
+      return new Promise((ok, no) => { x.end = ok;
+        const run = () => ttsPlayStream(aud, text, vid, opt, { live, onStart: () => { if (live()) setSt({ name, s: "on" }); } }).then(() => { if (live()) stop(true); }, e => { if (!live()) return;
+          if (e && e.name === "NotAllowedError") { setSt({ name, s: "tap", go: () => { aud = wake(); setSt({ name, s: "gen" }); run(); } }); return; }
+          x.end = null; stop(false); no(e); });
+        run(); });
+    };
+    return { st, speak, stop };
+  }
+  function VoiceBar({ c, st, onStop, low }) {
+    if (!st) return null; const tap = st.s === "tap";
+    return h("div", { "data-wk": "makervoice", "data-state": st.s, style: { flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "4px 14px", paddingBottom: low ? "calc(4px + " + COMPOSER_PAD_BOTTOM + ")" : 4, background: c.card, borderTop: "1px solid " + c.line, color: c.ink, fontFamily: F_BODY, fontSize: fs(13.5) } },
+      h("span", { "aria-hidden": "true", className: tap ? "" : "animate-pulse", style: { display: "flex", alignItems: "center", gap: 3, height: 18 } }, [8, 16, 11, 18, 7].map((n, i) => h("i", { key: i, style: { width: 3, height: tap ? 4 : n, background: c.dye } }))),
+      tap ? h("button", { "data-wk": "makerbtn", "data-part": "voicetap", onClick: st.go, style: { flex: 1, minHeight: 44, border: "none", background: "transparent", color: c.dye, textAlign: "left", fontFamily: F_BODY, fontSize: fs(14), fontWeight: 600 } }, "点这里听" + st.name + "念")
+        : h("span", { style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, st.name + (st.s === "gen" ? "清了清嗓子…" : "在念")),
+      h("button", { "data-wk": "makerbtn", "data-part": "voicestop", onClick: onStop, style: { minWidth: 52, minHeight: 44, border: "none", background: "transparent", color: c.sub, fontFamily: F_BODY, fontSize: fs(13.5) } }, tap ? "算了" : "停"));
+  }
+
+  g.MakerHands = { pics, cleanPlan, cleanWidget, LIFE, lifeKinds, SIZES, PhotoPage, PlanPage, WidgetPage, useVoice, VoiceBar, SAY_MAX };
+})(window);

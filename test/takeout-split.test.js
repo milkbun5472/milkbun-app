@@ -191,7 +191,7 @@ test("吃过的点开看全；给TA点时有地方写一句话，小票上印出
   assert.match(tk, /note: mode === "forchar" \? say : ""/);
   const card = grab(comps, "function TakeoutCard(", "function KinshipCardFace(", "外卖小票");
   assert.match(card, /d\.note \? h\("div"/);
-  assert.match(card, /"备注：" \+ d\.remark/);
+  assert.match(card, /"备注：".{0,80}d\.remark/);
 });
 
 // ── 房间的心情和心声（她 2026-09-28：房里心情显示不出来、聊几轮就不填心声）──

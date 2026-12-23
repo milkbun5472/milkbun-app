@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.649";
+const APP_VERSION = "v91.651";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -8860,7 +8860,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         if (memo && Array.isArray(memo.reminders) && typeof window.memoNextDays === "function") {
           const rlog = loadJSON("x_memoRemindLog", {});
           for (const r of memo.reminders) {
-            if (r.done || !(r.visibleTo || []).length) continue;
+            if (r.done || r.repeat === "daily" || !(r.visibleTo || []).length) continue;   // 每天都有的不找角色来催：一天一次调用，催的还是同一句
             const nd = window.memoNextDays(r);
             let overdue = 0;
             if (nd === 0) { if (rlog[r.id] === dayKey) continue; }                            // 到期当天提醒（每天一次）
@@ -8988,6 +8988,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             if (window.Notify) window.Notify.push({ title: say, body: "按日历里记的周期推算，提前备好", tag: "period-soon" });
           }
         }
+      } catch (e) {}
+      // —— 备忘录里到点要弹的那几条（造物集的 app 记的，她 2026-12-23）。不找角色、不调模型。
+      try {
+        (typeof window.memoDuePings === "function" ? window.memoDuePings() : []).forEach(x => {
+          toast(x.at + "　" + x.title, 6000);
+          if (window.Notify) window.Notify.push({ title: x.title, body: x.note || "备忘录 · " + x.at, tag: "memo-" + x.id, screen: "memo" });
+        });
       } catch (e) {}
       // —— 健康·小习惯到点（她 2026-10-05）：她自己加的那几样（吃维生素、护肤……）到点还没勾，弹一下。不找角色、不调模型。
       try {
@@ -22160,7 +22167,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const img = o.image ? await imgToVault(o.image) : "", head = "〔从「" + o.app.name + "」这个小 app 里转来的" + (o.title ? "：" + o.title : "") + "〕", names = [];
     for (const to of o.ids) {
       const gid = to.slice(0, 2) === "g:" ? to.slice(2) : "", c = gid ? null : (characters || []).find(x => x && x.id === to), gp = gid ? (groups || []).find(x => x && x.id === gid) : null; if (!c && !gp) continue;
-      const base = { role: "user", ts: Date.now(), read: true, ...(gp ? { senderName: userName(profile) } : {}) }, l = [];
+      const base = { role: "user", ts: Date.now(), read: true, ...(gp ? { senderName: herNameIn(gid) } : {}) }, l = [];
       if (img) l.push({ ...base, kind: "photo", imageRef: img, photoMode: "real", desc: o.title || "", content: o.title ? "[照片] " + o.title : "[照片]" });
       if (o.text) l.push({ ...base, ts: base.ts + 1, kind: "makershare", mk: { app: o.app.name, icon: o.app.icon, bg: o.app.tone.bg, ink: o.app.tone.ink, title: o.title, text: o.text.slice(0, 400) }, content: head + "\n" + o.text });
       if (gp) pGChat(gid, p => [...p, ...l]); else pChat(to, p => [...p, ...l]);
@@ -22174,12 +22181,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const makerDraw = async o => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一条线路");
-    const lead = o.ids.find(id => id !== "me") || null, refs = [];
-    const who = o.ids.map(id => id === "me" ? (m => ({ id: "me", name: m.name || userName(profile), appearance: m.appearance || "", refPhoto: m.refPhoto || null }))(photoMe(userName(profile), lead)) : (characters || []).find(c => c && c.id === id)).filter(Boolean);
+    const lead = o.ids.find(id => id !== "me") || null, refs = [], meN = userName((lead && profileFor(lead)) || profile);
+    const who = o.ids.map(id => id === "me" ? (m => ({ id: "me", name: m.name || meN, appearance: m.appearance || "", refPhoto: m.refPhoto || null }))(photoMe(meN, lead)) : (characters || []).find(c => c && c.id === id)).filter(Boolean);
     who.forEach(x => { if (x.refPhoto && refs.length < 4 && refs.indexOf(x.refPhoto) < 0) refs.push(x.refPhoto); });
     const look = who.map(x => "「" + x.name + "」" + (refs.indexOf(x.refPhoto) >= 0 ? "：长相照第 " + (refs.indexOf(x.refPhoto) + 1) + " 张参考图" : "") + (x.appearance ? "；" + String(x.appearance).replace(/\s+/g, " ").slice(0, 240) : "")).join("\n");
+    const own = (o.images || []).slice(0, 4), own0 = refs.length; own.forEach(u => refs.push(u));   // 她从手机里挑的照片：排在长相参考后面
     const hung = makerLore(o.lore).map(e => (e.title ? "〔" + e.title + "〕" : "") + String(e.payload).replace(/\s+/g, " ").trim().slice(0, 500)).join("\n"), auto = typeof imgLorePart === "function" ? imgLorePart(o.ids.filter(id => id !== "me"), o.ask) : "";
-    const prompt = "【画面】" + o.ask + "\n" + (look ? "【画面里的人】只有下面这几个，一个不少\n" + look + "\n" + (refs.length ? "参考图只决定长相：画风、机位、姿势、表情、衣服都照【画面】来。\n" : "") : "")
+    const prompt = "【画面】" + o.ask + "\n" + (look ? "【画面里的人】只有下面这几个，一个不少\n" + look + "\n" + (own0 ? "参考图只决定长相：画风、机位、姿势、表情、衣服都照【画面】来。\n" : "") : "")
+      + (own.length ? "【照着画的图】第 " + own.map((_, i) => own0 + i + 1).join("、") + " 张参考图是用户自己选的照片，里面有什么、什么样子照着来，怎么用看【画面】。\n" : "")
       + (typeof rareLookLine === "function" && who.length && rareLookLine(who) ? rareLookLine(who) + "\n" : "") + (hung ? "【世界设定】跟这张图有关的照着画，没关系的不管\n" + hung + "\n" : "") + (auto ? auto + "\n" : "")
       + "画面铺满整张图，不加边框、签名、水印；【画面】里没说要写的字就不写。";
     const out = await generateSelfieImage(prompt, refs.length ? refs : null, { size: o.size === "wide" ? "1536x1024" : o.size === "square" ? "1024x1024" : "1024x1536", still: true });
@@ -22203,8 +22212,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + (ppl.length > 1 || o.ids.includes("me") ? "【" + uName + "】（用户自己）\n" + String((mine && mine.persona) || "（没写人设）") + "\n\n" : "")
       + (ppl.length > 1 ? (() => { const L = loreForContext("creative", ppl.map(c => c.id), o.ask); const t = typeof L === "string" ? L : ""; return t ? "【世界书】\n" + t + "\n\n" : ""; })() : "")
       + makerLoreText(o.lore, solo)
+      + (o.images && o.images.length ? "【照片】跟着发来的 " + o.images.length + " 张是用户从手机里选的，先看清楚里面有什么，写的时候照看到的来。\n\n" : "")
       + "【这一次要写的】\n" + o.ask + (o.json ? "\n\n只交一个 JSON，不要解释，键照这个来：\n" + o.json : "\n\n直接交写好的内容，不要解释。");
-    const raw = await callAI(api, sys, [{ role: "user", content: "写吧。" }], { ...LONG_WRITE, onDelta: o.json ? undefined : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
+    const raw = await callAI(api, sys, [{ role: "user", content: "写吧。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { ...LONG_WRITE, onDelta: o.json ? undefined : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
     if (!o.json) { const t = String(raw || "").trim(); if (!t) throw new Error("模型回了空的"); return t; }
     let d = null; try { d = extractJSON(raw); } catch (e) {} if (!d) { try { d = looseJSONWalk(raw); } catch (e) {} }
     if (!d || typeof d !== "object") throw new Error("写回来的格式不对：" + String(raw || "").slice(0, 120));
@@ -22213,10 +22223,34 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const makerSay = async o => {
     const char = (characters || []).find(c => c && c.id === o.id), api = char && apiFor(char.id);
     if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
-    const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·TA说话",
-      instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + "\n用你自己的口气，照你此刻的心情和你们的关系来。", schemaHint: "{\"say\":\"你说的或者写的话\"}" });
+    const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·TA说话", images: o.images || [],
+      instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + (o.images && o.images.length ? "\n跟着的 " + o.images.length + " 张照片是" + userName(profileFor(char.id) || profile) + "从手机里选给你看的。" : "") + "\n用你自己的口气，照你此刻的心情和你们的关系来。", schemaHint: "{\"say\":\"你说的或者写的话\"}" });
     const t = String((d && d.say) || "").trim(); if (!t) throw new Error("TA 没说出话来");
     return t;
+  };
+  // 伸手的那几样（她 2026-12-23）：提醒进备忘录、安排进她自己的日历；那一页她已经改过、点过了
+  const makerRemind = async o => {
+    const r = window.memoAddByChar && window.memoAddByChar("", { title: o.title, date: o.date, time: o.time, note: o.note, repeat: o.repeat, visibleTo: o.ids, ping: true });
+    if (!r) throw new Error("没记上，看看日期对不对"); toast("记进备忘录了");
+  };
+  const makerEvent = async o => {
+    if (!saveCalTimedEvent({ owner: "mine", startDate: o.date, endDate: o.date, startTime: o.time, endTime: o.time ? o.end : "", title: o.title, location: o.place, note: o.note, repeat: o.repeat })) throw new Error("没写进去，看看日期对不对"); toast("写进日历了");
+  };
+  // 看一眼她的日子：只给合计和名目。经期、每一笔账、地点、备注都不给
+  const makerLife = async kinds => {
+    const out = {}, now = new Date(), y = now.getFullYear(), m = now.getMonth();
+    if (kinds.includes("calendar")) { const l = [];
+      for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) { const k = schedDayKey(new Date(y, m, d, 12)), add = (title, time, kind) => { const t = String(title || "").trim(); if (t) l.push({ date: k, time: time || "", title: t.slice(0, 40), kind }); };
+        (((calendar || {}).mine || {})[y + "-" + (m + 1) + "-" + d] || []).forEach(e => add(e && e.title, "", "安排"));
+        calEventsOnDay(calEventsRef.current, "mine", k).forEach(e => add(e.title, e._allDay ? "" : e._from, "安排"));
+        (window.memoRemindersOnDay ? window.memoRemindersOnDay(y, m + 1, d) : []).filter(r => !r.done).forEach(r => add(r.title, r.startTime, "提醒")); }
+      out.calendar = l.slice(0, 200); }
+    if (kinds.includes("weather")) { let pick = "me"; try { pick = localStorage.getItem("x_weatherPlace") || "me"; } catch (e) {}
+      const ps = weatherPlaceList(realGeo(), characters, worlds), p = weatherSourcePlace(ps.find(x => x.key === pick) || ps[0]);
+      const w = !p ? null : p.real ? await weatherFor(p.lat, p.lng) : typeof WorldWeather !== "undefined" ? WorldWeather.dayOf(p.seed, p.terrain, worldWxNow(null)) : null;
+      if (w && isFinite(w.t)) out.weather = { text: wmoZh(wxNowCode(w)), now: w.t, low: w.lo, high: w.hi }; }
+    if (kinds.includes("ledger") && window.ledgerMonthCats) { const l = window.ledgerMonthCats(); if (l.length) out.ledger = l; }
+    return out;
   };
   // 工作间里TA说的话（她 2026-12-24「一起搓」）：TA 知道做到哪一步、页面上有哪些字，写代码不归TA
   const makerDesk = async o => {
@@ -22226,7 +22260,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const step = o.building ? (o.app ? "正在照你们商量好的改「" + o.app.name + "」，要等几分钟" : "已经动手了，手机正在写代码，要等几分钟") : o.app ? "「" + o.app.name + "」已经做出来了，就开在你们面前" : "还在商量，没开始做";
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·一起搓",
       instruction: "你和" + me + "坐在一起，用手机上的「造物集」做一个小 app，边做边聊。" + me + "拿主意，你照自己的性格和见识出主意、挑毛病、问清楚想要什么；代码由手机来写，" + me + "点了按钮才写。\n"
-        + "【能做成什么】一个断网的小页面：能点、能写、能画、能记东西；能让模型写一段字，能让你或别人开口说话，能画图（带上谁就画谁），能照世界书里的设定来，能把里面的东西转发到聊天里、让人记住。\n【现在到哪一步】" + step + "\n"
+        + "【能做成什么】一个断网的小页面：能点、能写、能画、能记东西；能让模型写一段字，能让你或别人开口说话，能画图（带上谁就画谁），能照世界书里的设定来，能把里面的东西转发到聊天里、让人记住；能放手机里的照片，也能给你看；能记提醒、写日历；能让你把一段话念出来；能看一眼日历、天气和这个月花的钱；能在主屏上摆一小块。这些都要用户自己点了才算。\n【现在到哪一步】" + step + "\n"
         + (o.app ? "【这个 app】" + o.app.name + (o.app.desc ? "，" + o.app.desc : "") + (o.app.words ? "\n页面上写着：" + o.app.words : "") + "\n你知道的就是这些字，颜色、大小、位置听" + me + "说。\n" : "")
         + (o.rows.length ? "【你们在这儿说过的】\n" + o.rows.map(r => r.role === "note" ? "（" + r.content + "）" : (r.role === "user" ? me : char.name) + "：" + r.content).join("\n") + "\n" : "")
         + "轮到你说了，接着最后那句。当面说出口的话，一条就是一个气泡。", schemaHint: "{\"say\":[\"你说的话\"]}" });
@@ -43517,6 +43551,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onDraw: makerDraw,
     onSend: makerSend,
     onRemember: makerRemember,
+    onRemind: makerRemind,
+    onEvent: makerEvent,
+    onLife: makerLife,
     groups: (groups || []).filter(x => x && !x.spaceId && !x.roomOf),
     loreEntries: loreEntries,
     onDesk: makerDesk,

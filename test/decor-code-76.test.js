@@ -27,9 +27,9 @@ test("秋秋的 widget 卡：new 新摆一件、d_ id 换代码，都走主屏�
   delete global.window;
 });
 test("主屏那一处跟编辑页「放上去」共用 placeNewDecoration", () => {
-  assert.match(comp, /function placeNewDecoration\(item, preset, size, stickers\)/);
+  assert.match(comp, /function placeNewDecoration\(item, preset, size, stickers, atEnd\)/);
   assert.match(comp, /placeNewDecoration\(item, decorDraftPreset, size, decorDraftStickers\);/);
-  assert.match(comp, /window\.__homePutCodeDecor = function \(id, code, size\)/);
+  assert.match(comp, /window\.__homePutCodeDecor = function \(id, code, size, imageRefs\)/);
 });
 
 // 她 2026-10-22「自己写能写出能放图的嘛」：传的图进图库，{{图1}} 画的时候换成 data: 地址（隔离小窗读不到 blob:）
