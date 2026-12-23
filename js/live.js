@@ -416,7 +416,7 @@
         l.kind === "reg" && ses.mod && live && onUnban && arr(ses.banned).indexOf(l.name) >= 0 ? h("button", { "data-wk": "liveunban", onClick: () => onUnban(l.name), className: "active:opacity-60", style: { float: "right", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#9fd2ff", minHeight: 28, padding: "0 4px" } }, "解禁") : null,
         // 主播那句再听一遍（群友 2026-10-31）：开过声音的场次都能点，念过的走缓存不另花钱
         isHost && replayC && l.text ? h("button", { "data-wk": "livereplay", onClick: () => replay(l.text), "aria-label": "再听一遍", className: "active:opacity-60", style: { float: "right", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: LIVE_DIM, minHeight: 28, padding: "0 4px" } }, "▶ 再听") : null,
-        l.act ? h("span", { style: { color: LIVE_DIM, marginRight: 4 } }, "（" + l.act + "）") : null,
+        l.act ? h("span", { style: { color: LIVE_DIM, marginRight: 4 } }, "（", transShow(l.act), "）") : null,
         // 外语主播／观众写的「原文 | 中文」（群友 2026-12-08 截图：竖线原样摆在弹幕里）：一律过公共出口 transShow
         typeof transShow === "function" ? transShow(isHost ? capText(ses, l.text) : l.text) : (isHost ? capText(ses, l.text) : l.text));
     };
@@ -489,7 +489,7 @@
       h("div", { "data-wk": "livemid", className: "flex-1 min-h-0 flex flex-col overflow-y-auto", style: { position: "relative", zIndex: 1, padding: "0 16px", minHeight: 40 } },
         h("div", { style: { marginTop: "auto" } },
         S(ses.scene) ? h("div", { "data-wk": "livescene", key: "sc_" + S(ses.scene).slice(0, 12), style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: LIVE_DIM, lineHeight: 1.5, textShadow: shadowTx, animation: "liveFade .5s ease" } }, (typeof transShow === "function" ? transShow(ses.scene) : ses.scene)) : null,
-        watching && S(ses.act) ? h("div", { "data-wk": "liveact", key: "act_" + (ses.beat || 0), style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "rgba(243,238,247,.9)", lineHeight: 1.5, marginTop: 4, textShadow: shadowTx, animation: "liveFade .5s ease" } }, "（" + ses.act + "）") : null)),
+        watching && S(ses.act) ? h("div", { "data-wk": "liveact", key: "act_" + (ses.beat || 0), style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "rgba(243,238,247,.9)", lineHeight: 1.5, marginTop: 4, textShadow: shadowTx, animation: "liveFade .5s ease" } }, "（", transShow(ses.act), "）") : null)),
       // ── 字幕卡：这一拍主播说的几句，一句一句放；他在回谁，那条弹幕小字带在上面 ──
       capNow ? h("div", { "data-wk": "livecapcard", onTouchStart: capDown, onTouchEnd: capUp, onMouseDown: capDown, onMouseUp: capUp, className: "shrink-0",
         style: { position: "relative", zIndex: 1, margin: "8px 12px 0", padding: "9px 12px 10px", borderRadius: 14, background: "rgba(20,16,25,.55)", border: "1px solid rgba(255,255,255,.1)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", cursor: caps.length > 1 ? "pointer" : "default", touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none" } },
