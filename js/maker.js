@@ -401,11 +401,12 @@
       const ok0 = grants(), to = (Array.isArray(o.who) ? o.who : [o.who || o.to]).map(S).filter(x => x !== "me" && ok0.indexOf(x) >= 0);
       return new Promise(ok => setOut({ kind, title: S(o.title).trim().slice(0, 40), text: text.slice(0, kind === "send" ? 4000 : 600), image, to, done: v => { setOut(null); ok(!!v); } })); };
     // 伸手的那几样（maker-hands.js）：一次只弹一页，她点了才算
+    const soon = useRef(null), covered = useRef(false); covered.current = !!(hand || out || pick || lorePick || mapAsk || filePick);
     const handAsk = (P, o) => { if (hand || out || pick || lorePick || mapAsk) return Promise.reject(new Error("上一件还没处理完")); return new Promise(ok => setHand({ P, o, done: v => { setHand(null); ok(v); } })); };
     const onlyChars = v => { const ok = grants(); return (Array.isArray(v) ? v : v ? [v] : []).map(S).filter(x => x !== "me" && ok.indexOf(x) >= 0); };
     const planAsk = async (kind, o) => handAsk(MH.PlanPage, { kind, init: MH.cleanPlan(kind, o, new Date()), to: onlyChars(o && o.who) });
     const API = {
-      photo: async ([o]) => handAsk(MH.PhotoPage, { req: o || {}, draw: (key, d) => work(() => BG().start(key, { label: "在画" }, () => pr.current.onDraw({ app: app.name, ask: d.ask, ids: d.ids, lore: loreOf({}), images: [], size: d.size }))) }), remind: async ([o]) => planAsk("remind", o), event: async ([o]) => planAsk("event", o),
+      photo: async ([o]) => handAsk(MH.PhotoPage, { req: o || {}, early: soon.current, draw: (key, d) => work(() => BG().start(key, { label: "在画" }, () => pr.current.onDraw({ app: app.name, ask: d.ask, ids: d.ids, lore: loreOf({}), images: [], size: d.size }))) }), remind: async ([o]) => planAsk("remind", o), event: async ([o]) => planAsk("event", o),
       speak: async ([o]) => { o = o || {}; const id = allow(o.who)[0], p = id && pr.current.allChars.find(x => x.id === id), text = S(o.text).trim().slice(0, MH.SAY_MAX); if (!p) throw new Error("要先选一个角色"); if (!text) throw new Error("没有要念的字");
         if (!ttsReady()) throw new Error("还没配语音：去 设置 · 语音 TTS 配一家"); if (!S(p.voiceId).trim()) throw new Error((p.remark || p.name) + "还没有声音：去 TA 的角色档案里填声音 ID"); return voice.speak(p, text, S(o.emo), gate); },
       hush: async () => { voice.stop(false); return true; },
@@ -465,6 +466,7 @@
         if (d.fn === "__error") { setErr(S(d.args && d.args[0]).slice(0, 300)); return; }
         const back = m => { if (live.current) try { w.postMessage(Object.assign({ __qiuR: 1, id: d.id }, m), "*"); } catch (x) {} };
         const fn = Object.prototype.hasOwnProperty.call(api.current, d.fn) ? api.current[d.fn] : null;
+        if (d.fn === "photo" || d.fn === "file") soon.current = covered.current ? null : g.MakerHands.pickNow(d.fn === "photo" && Array.isArray(d.args) && d.args[0] && d.args[0].max > 1);
         Promise.resolve().then(() => { if (!fn) throw new Error("没有这个能力：" + S(d.fn)); return fn(Array.isArray(d.args) ? d.args : [], text => back({ part: text })); })
           .then(v => back({ ok: true, value: v }), x => back({ ok: false, err: S(x && x.message || x).slice(0, 400) })); };
       g.addEventListener("message", on);
@@ -486,7 +488,7 @@
       lorePick ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(LorePage, { c, req: lorePick.req, entries: props.loreEntries, onDone: lorePick.done })) : null,
       out ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(OutPage, { c, app, out, props })) : null,
       hand ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(hand.P, Object.assign({ c, app, props, onDone: hand.done }, hand.o))) : null,
-      filePick ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(FilePage, { c, req: filePick.req, app, onDone: filePick.done })) : null,
+      filePick ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(FilePage, { c, req: filePick.req, app, early: soon.current, onDone: filePick.done })) : null,
       mapAsk ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(MapPage, { c, req: mapAsk })) : null);
   }
   // 给 app 一个文件（照片走 qiu.photo）：她自己点按钮去挑——小窗里点不出选文件，iPhone 也要她亲手点一下。
@@ -494,20 +496,21 @@
   const FILE_MAX = 8000000;
   const isText = f => /^text\/|json|xml|csv/i.test(f.type) || /\.(txt|md|csv|json|srt|lrc|ass|log|html?|xml)$/i.test(f.name);
   const asUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(S(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
-  function FilePage({ c, req, app, onDone }) {
+  function FilePage({ c, req, app, early, onDone }) {
     const ref = useRef(null), [busy, setBusy] = useState(false);
-    const take = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; setBusy(true);
+    const take = async l => { const f = l[0]; if (!f) return; setBusy(true);
       try { if (f.size > FILE_MAX) throw new Error("这个文件太大了（超过 8 MB）");
         const out = { name: f.name, type: f.type || "", size: f.size };
         if (isText(f)) out.text = (await f.text()).slice(0, 2000000); else out.url = await asUrl(f);
         onDone(out); } catch (x) { say(S(x && x.message || x).slice(0, 80)); setBusy(false); } };
+    g.MakerHands.useEarly(early, take);
     return h("div", { "data-wk": "makerfile", className: "flex flex-col", style: { position: "absolute", inset: 0, zIndex: 6, background: c.bg, color: c.ink } },
       h(Top, { c, zh: S(req.title).slice(0, 14) || "挑一个文件", onBack: () => onDone(null) }),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "18px", fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, lineHeight: 1.7, whiteSpace: "pre-wrap" } },
         (req.note ? S(req.note).slice(0, 120) + "\n\n" : "") + "「" + app.name + "」想要一个文件。挑好以后只交给它，它不联网，发不出去。最多 8 MB。"),
       h("div", { style: { flexShrink: 0, padding: "10px 16px", paddingBottom: "calc(12px + " + COMPOSER_PAD_BOTTOM + ")" } },
         h("button", { "data-wk": "makerbtn", "data-part": "filego", disabled: busy, onClick: () => ref.current && ref.current.click(), style: Object.assign(css.btn(c, true), { width: "100%", minHeight: 48, opacity: busy ? .5 : 1 }) }, busy ? "在读…" : "从手机里挑一个"),
-        h("input", { ref, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: take })));
+        h("input", { ref, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: e => { const l = [...(e.target.files || [])]; e.target.value = ""; take(l); } })));
   }
   // app 要的地图：秋秋机这边画（小窗里没网，瓦片下不来），一个点一个名字，底下列着
   function MapPage({ c, req }) {

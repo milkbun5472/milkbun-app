@@ -173,7 +173,7 @@ test("备忘录到点弹一下：到了才弹、一天一次、太久不补、�
 });
 test("选照片那一页也能当场画一张：走开照样画完，画也算一次调用", () => {
   const p = R("js/maker-hands.js"); assert.match(p, /或者画一张/); assert.match(p, /BackgroundGeneration\.useTask\(key, take/); assert.match(p, /s\.status === "done"\) take\(s\.result\)/);
-  assert.match(R("js/maker.js"), /MH\.PhotoPage, \{ req: o \|\| \{\}, draw: \(key, d\) => work\(\(\) => BG\(\)\.start/);
+  assert.match(R("js/maker.js"), /MH\.PhotoPage, \{ req: o \|\| \{\}, early: soon\.current, draw: \(key, d\) => work\(\(\) => BG\(\)\.start/);
 });
 test("防八股两头都带：app 让模型写的、造的时候写在页面上的字", () => {
   const a = R("js/app.js"), f = a.slice(a.indexOf("const makerWrite"), a.indexOf("const makerSay")); assert.match(f, /NARRATIVE_ANTI_CLICHE/); assert.match(f, /!solo && typeof ANTI_CLICHE/); assert.match(world().w.Maker.SPEC, /【页面上的字】/);
@@ -204,4 +204,7 @@ test("格子被长字撑爆有兜底：只碰真撑爆的，说明书也写明 m
 });
 test("说明书写明不替用户编东西，游戏该备好的照常备", () => {
   const { SPEC } = world().w.Maker; assert.match(SPEC, /【不编用户的东西】/); assert.match(SPEC, /数字从 0 起/); assert.match(SPEC, /关卡和道具/);
+});
+test("选照片、选文件：收到消息那一刻就替它开选择器，只要一张的挑完直接给", () => {
+  const m = R("js/maker.js"), p = R("js/maker-hands.js"); assert.ok(m.indexOf("MakerHands.pickNow(") < m.indexOf("Promise.resolve().then(() => { if (!fn)")); assert.match(p, /if \(max === 1 && got\.length\) \{ onDone\(got\); return; \}/); assert.match(m, /useEarly\(early, take\)/);
 });
