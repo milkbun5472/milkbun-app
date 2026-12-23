@@ -59,18 +59,19 @@
   const donePatch = t => doneHtml(t) || /@@全部写完\s*(```\s*)?$/.test(S(t)) || /^@@完\s*(```\s*)?$/m.test(S(t).trim().split("\n").slice(-1)[0]);
   const MORE_MAX = 4;
   // ask(instruction, sofar, onText)；半路断线但已经写出一大截的，也从那一截接着写
-  async function writeAll(ask, instruction, isDone, update) {
-    let all = "", calls = 0, fell = 0;
+  // from＝上回写到一半留下的，从那儿接；keep(取字的函数, 停了没有)＝边写边留，最后没写成也不白写
+  async function writeAll(ask, instruction, isDone, update, from, keep) {
+    let all = S(from), calls = 0, fell = 0; const hold = (f, end) => { if (keep) keep(f, end); }, stop = e => { hold(() => all, true); return e; };
     for (;;) {
       let live = "", got = ""; calls++;
-      try { got = S(await ask(instruction, all, full => { live = S(full); update({ n: all.length + live.length, calls }); })); }
-      catch (e) { if (live.length < 800 || fell++ >= 1 || (e && e.name === "AbortError")) throw e; got = live; }
-      if (!got.trim()) throw new Error("模型回了空的");
+      try { got = S(await ask(instruction, all, full => { live = S(full); update({ n: all.length + live.length, calls }); hold(() => all ? joinCut(all, live) : live); })); }
+      catch (e) { if (live.length < 800 || fell++ >= 1 || (e && e.name === "AbortError")) { if (live) all = all ? joinCut(all, live) : live; throw stop(e); } got = live; }
+      if (!got.trim()) throw stop(new Error("模型回了空的"));
       all = all ? joinCut(all, got) : got;
       if (isDone(all)) return { text: all, calls };
       // 一上来就没写代码（在说话、在拒绝），接着写也没有用
       if (!/<!doctype|<html|@@原文/i.test(all)) return { text: all, calls };
-      if (calls > MORE_MAX) throw new Error("接着写了 " + MORE_MAX + " 次还没写完。把要求拆小一点，或者换一个写得长的模型");
+      if (calls > MORE_MAX) throw stop(new Error("接着写了 " + MORE_MAX + " 次还没写完。把要求拆小一点，或者换一个写得长的模型"));
     }
   }
 
