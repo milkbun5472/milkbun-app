@@ -188,3 +188,6 @@ test("长期准则：带几个人都带上，写整篇用管正文的那几条�
   const a = R("js/app.js"), c = a.slice(a.indexOf("const proseRules"), a.indexOf("const makerLore ")), w = a.slice(a.indexOf("const makerWrite"), a.indexOf("const makerSay"));
   assert.match(c, /directivesFor\(directives\[id\], true\)/); assert.match(c, /立的长期准则/); assert.match(w, /x\.directives = proseRules\(lead\.id\)/); assert.match(w, /【长期准则·这一篇照样要守】/);
 });
+test("工作间发出去的那句当场从草稿里清掉，直接关掉 app 再进来不会又冒出来", () => {
+  const m = R("js/maker.js"); assert.match(m, /draft\.current = ""; keepDraft\(\); setTxt\(""\); ask\(\)/); assert.match(m, /setTimeout\(keepDraft, 400\)/); assert.match(m, /=== t\.trim\(\)\) \? "" : t/);
+});

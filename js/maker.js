@@ -522,15 +522,18 @@
   // ───────── 工作间：上面是正在做的 app，下面边做边聊 ─────────
   function Desk({ id, props, c, onBack, onPlan }) {
     const d = deskOf(id) || { charId: "", rows: [], cut: 0 }, app = d.appId ? appOf(d.appId) : null, ta = props.allChars.find(x => x.id === d.charId), taName = ta ? ta.remark || ta.name : "TA";
-    const [txt, setTxt] = useState(d.draft || ""), [err, setErr] = useState(""), [berr, setBerr] = useState(""), [peek, setPeek] = useState(true);
+    const [txt, setTxt] = useState(() => { const t = S(d.draft); return d.rows.some(r => r.role === "user" && S(r.content) === t.trim()) ? "" : t; }), [err, setErr] = useState(""), [berr, setBerr] = useState(""), [peek, setPeek] = useState(true);
     const box = useRef(null), inp = useRef(null), draft = useRef(txt); draft.current = txt;
     const talk = BG().useTask(talkKey(id), () => setErr(""), e => setErr(S(e))), build = BG().useTask(buildKey(d.appId || id), () => { setBerr(""); setPeek(true); }, e => setBerr(S(e)));
-    useEffect(() => () => { const x = deskOf(id); if (x && S(x.draft) !== draft.current) saveJSON(TK(id), Object.assign({}, x, { draft: draft.current })); }, []);
+    // 没发完的字随手存：原来只在离开这一页时存，发出去以后直接关掉 app，存着的还是老那份，重进又冒出来（她 2026-12-24）
+    const keepDraft = () => { const x = deskOf(id); if (x && S(x.draft) !== draft.current) saveJSON(TK(id), Object.assign({}, x, { draft: draft.current })); };
+    useEffect(() => { const t = setTimeout(keepDraft, 400); return () => clearTimeout(t); }, [txt]);
+    useEffect(() => keepDraft, []);
     useEffect(() => { const el = box.current; if (el) el.scrollTop = el.scrollHeight; }, [d.rows.length, talk.busy, build.busy, peek]);
     useEffect(() => { fitTextarea(inp.current, 110); }, [txt]);
     const last = d.rows.filter(r => r.role !== "note").slice(-1)[0], made = d.rows.length && d.rows[d.rows.length - 1].role === "note";
     const ask = () => { setErr(""); startTalk(props, id).catch(() => {}); };
-    const send = () => { const t = txt.trim(); if (!t || talk.busy) return; deskSay(id, [{ role: "user", content: t }]); setTxt(""); ask(); };
+    const send = () => { const t = txt.trim(); if (!t || talk.busy) return; deskSay(id, [{ role: "user", content: t }]); draft.current = ""; keepDraft(); setTxt(""); ask(); };
     // 换一句：把TA刚说的那几条收回去重说一遍
     const again = () => { patchDesk(id, x => { const r = x.rows.slice(); while (r.length && r[r.length - 1].role === "assistant") r.pop(); return { rows: r, cut: Math.min(x.cut || 0, r.length) }; }); ask(); };
     const make = why => { const want = why ? "打开时报错：" + why + "\n把它修好。" : deskWant(d, props.me.name, taName); if (!want) { say(app ? "先聊聊想改哪里" : "先说说想做个什么"); return; } setBerr(""); startBuild(props, d.appId || "", want, id).catch(() => {}); };
