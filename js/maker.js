@@ -20,6 +20,11 @@
   const appOf = id => listAll().find(x => x.id === id) || null;
   const saveList = l => { saveJSON(LIST, l); try { g.dispatchEvent(new CustomEvent("makerapps")); } catch (e) {} };
   const patchApp = (id, p) => saveList(listAll().map(x => x.id === id ? Object.assign({}, x, p) : x));
+  // 排着的「TA 来找你」（她 2026-12-23）：app 定什么时候、叫谁、为什么；到点由秋秋机那边让TA发消息
+  const PINGS = "x_makerPings", PING_MAX = 10;
+  const pingsAll = () => (loadJSON(PINGS, []) || []).filter(x => x && x.id && x.appId);
+  const pingsOf = id => pingsAll().filter(x => x.appId === id);
+  const dropPings = (id, one) => saveJSON(PINGS, pingsAll().filter(x => !(x.appId === id && (!one || x.id === one))));
   const htmlOf = id => S(loadJSON(HK(id), ""));
   const dataOf = id => { const v = loadJSON(DK(id), {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
   function putData(id, k, v) {
@@ -60,7 +65,7 @@
     const a = newApp(Object.assign(r, { src: "other", name: r.name || title })); if (nid) patchApp(a.id, { nest: nid });
     return { app: appOf(a.id), updated: false };
   }
-  function delApp(id) { const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); wipeData(id); [HK(id), PK(id), WK(id)].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) dropTalk(a.desk); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
+  function delApp(id) { const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); dropPings(id); wipeData(id); [HK(id), PK(id), WK(id)].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) dropTalk(a.desk); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
 
   // ───────── 和TA一起造的工作间（她 2026-12-24「可以选和角色一起做边做边聊的那种」） ─────────
   //   一张桌子一份：{ charId, appId, cut, rows }。cut＝聊到第几句时已经动过手了，下次「照刚才说的改」只交后面的。
@@ -158,6 +163,9 @@
     + "\n- qiu.emotes({ who, max })：TA能用的表情包，返回 [{ name, url }]，url 直接给 <img>，可能是空的。qiu.say 里加 emote: true，TA就可以顺手配一张，这时返回的是 { text, emote: { name, url } 或 null }，不再是一段字。"
     + "\n- qiu.post({ text, image, title, to })：起个稿发朋友圈或论坛，to 填 \"moments\" 或 \"forum\"，发论坛要有 title。先弹一页给用户看、能改能换地方，点了才发，返回 true 或 false。放成按钮。"
     + "\n- qiu.record({ max, title, note })：请用户对着手机说一段（最多 60 秒），note＝要用户照着念的字，可以不填。返回 { text 说了什么, seconds 几秒, url 录音 }，没录就是 null；url 给 <audio> 放，要留就 qiu.save；让TA听见就把 text 放进 say 的 ask。"
+    + "\n- qiu.status(一句话)：给这个 app 留一句现状，200 字以内：这个 app 现在整体怎么样，比如这周一共记了多少、养的东西长到哪一步。跟 qiu.log 不一样：log 记刚做成的一件事，两天里TA自己会提；status 一直留着、有新的就覆盖，只有用户在聊天里提到这个 app 的名字才翻出来。以后用户在聊天里提到这个 app 的名字，角色会读到这一句；有新进展就更新，空字符串清掉。不花调用。"
+    + "\n- qiu.chat({ who, n })：读用户和选回来的一个角色最近 n 句单聊（默认 30，最多 60）。第一次会问用户，同意了才给，不同意返回 null。返回 [{ from: 'me' 或角色名, text, ts }]，按时间先后。不花调用。"
+    + "\n- qiu.ping({ who, at, after, ask, invite })：排一次「角色主动来找用户」：到点时角色在单聊里照自己的口气发消息。at＝时间戳，或者 after＝几分钟后；ask＝TA为什么来找、要说的事（比如番茄钟结束了、该来浇花了、想约她玩一局）；invite 默认 true，会跟着一张能直接打开这个 app 的卡片，false 就只发消息。多久一次由 app 自己决定，每次到点前再排下一次；最多同时排 10 条。第一次会问用户。返回这条的 id，qiu.unping(id) 取消，qiu.unping() 全清。每发一次花一次调用。"
     + "\n- qiu.saveFile({ name, text, url, type })：把一份东西存成文件放到用户手机上，会先问用户一句，点了才存，返回 true 或 false。text＝文字内容（导出记录、日记、表格就写成 csv）；url＝data: 地址（图片之类）；name 带上后缀，比如 \"账本.csv\"。放成按钮让用户自己点。"
     + "\n- 写字和让TA说话时可以加 cheap: true：抽签、起名、打分、分类这种不用写得好的杂活走用户便宜的那条线路，省用户的钱；要写得像样的（信、日记、TA说的话）别加。"
     + "\n- qiu.songs()：用户「一起听」歌库里的歌，[{ id, title, artist }]，可能是空的。qiu.play(id)：放这一首，在秋秋机自己的播放条里放，关掉 app 还在放。不能搜歌、不能放歌库以外的。"
@@ -367,7 +375,7 @@
 
   // ───────── 选人（在 app 上面盖一整页） ─────────
   function PickPage({ c, req, characters, me, onDone }) {
-    const [ids, setIds] = useState([]), [open, setOpen] = useState(false);
+    const [ids, setIds] = useState(() => { const f = S(g.__makerFrom); return f && characters.some(x => x.id === f) ? [f] : []; }), [open, setOpen] = useState(false);
     const max = Math.max(1, Math.min(CAST_MAX, Number(req.max) || CAST_MAX));
     const all = (req.me ? [{ id: "me", name: me.name, avatarImage: me.avatarImage }] : []).concat(characters);
     const f = g.CameraKit ? g.CameraKit.npcFold(all, p => ids.indexOf(p.id) >= 0, open) : null;
@@ -537,6 +545,19 @@
         return Promise.all(list.map(x => placeOf(x || {}).then(p => ({ name: S(x.name || p.name).slice(0, 30), note: S(x.note).slice(0, 80), lat: p.lat, lng: p.lng })).catch(() => null)))
           .then(pts => new Promise(ok => setMapAsk({ title: S(o.title).slice(0, 14) || "地图", pts: pts.filter(Boolean), done: () => { setMapAsk(null); ok(true); } }))); },
       // TA 和她现在怎么样：只给选过的人，只给几个数和几个词
+      status: async ([t]) => { const v = S(t).replace(/\s+/g, " ").trim().slice(0, 200); patchApp(app.id, { status: v, statusTs: v ? Date.now() : 0 }); return true; },
+      chat: async ([o]) => { o = o && typeof o === "object" ? o : { who: o }; const id = allow(o.who)[0]; if (!id || id === "me") throw new Error("要先选一个角色"); if (!pr.current.onChat) throw new Error("这台手机还没准备好");
+        const n = Math.max(1, Math.min(60, Number(o.n) || 30)), who = (props.allChars.find(x => x.id === id) || {}), nm = who.remark || who.name || "TA", ok0 = ((appOf(app.id) || {}).chatOk || []).indexOf(id) >= 0;
+        if (!ok0) { const yes = await new Promise(ok => requestAppConfirm("让「" + app.name + "」看聊天？", "它想看你和" + nm + "最近的聊天（最多 " + n + " 句）。只能看，带不出去；以后它再要就不问了，在「改一改」里能收回。", () => ok(true), "让它看", () => ok(false))); if (!yes) return null;
+          patchApp(app.id, { chatOk: [...new Set(((appOf(app.id) || {}).chatOk || []).concat([id]))] }); }
+        return pr.current.onChat({ id, n }); },
+      ping: async ([o]) => { o = o && typeof o === "object" ? o : {}; const id = allow(o.who)[0]; if (!id || id === "me") throw new Error("要先选一个角色");
+        const ask = S(o.ask).trim().slice(0, 300); if (!ask) throw new Error("没说TA为什么来找"); if (pingsOf(app.id).length >= PING_MAX) throw new Error("排着的已经有 " + PING_MAX + " 条了");
+        const at0 = typeof o.at === "number" ? o.at : o.at ? Date.parse(S(o.at)) : Date.now() + Math.max(0, Number(o.after) || 0) * 60000, at = isFinite(at0) ? Math.max(Date.now(), at0) : Date.now();
+        if (!(appOf(app.id) || {}).pingOk) { const yes = await new Promise(ok => requestAppConfirm("让TA来找你？", "「" + app.name + "」想让角色到时候主动给你发消息。什么时候、多久一次由这个 app 定；排着的在「改一改」里看得到、能清掉。秋秋机没开着的时候发不出，打开以后补。", () => ok(true), "可以", () => ok(false))); if (!yes) return null; patchApp(app.id, { pingOk: true }); }
+        const x = { id: "mp_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), appId: app.id, charId: id, at, ask, invite: o.invite !== false };
+        saveJSON(PINGS, pingsAll().concat([x])); return x.id; },
+      unping: async ([pid]) => { dropPings(app.id, pid ? S(pid) : ""); return true; },
       bond: async ([w]) => { const l = allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me"); if (!pr.current.onBond) throw new Error("这台手机还没准备好"); return pr.current.onBond(l); },
       // 存成文件：先问她一句，她点了才存（iPhone 要她亲手点一下才弹得出保存）
       saveFile: ([o]) => { o = o && typeof o === "object" ? o : {}; const name = S(o.name).replace(/[\\/:*?"<>|]/g, "").slice(0, 60) || app.name + ".txt", text = o.text != null ? S(o.text) : "", url = S(o.url);
@@ -742,6 +763,8 @@
           row("export", "导出成文件", out, "它只存在这台手机上，云存档不带它：换手机、删 app 之前先导出一份。也能发给别人，对方在造物集里导入就能用；不带你存的东西和你选过的人。"),
           nestOn ? row("nest", "传到小窝", () => { keep(); const a = appOf(app.id) || app; g.__nestPending = { kind: "maker", title: a.name, intro: a.desc || "", file: { payload: packFile(a, htmlOf(a.id)), title: a.name, note: "「" + a.name + "」", name: a.name + ".html" } }; g.__goScreen("nest"); }, "大家都能导进去玩、照着改；不带你存的东西和你选过的人。") : null,
           picsIn(dataOf(app.id)).length ? row("pics", "它里面的图（" + picsIn(dataOf(app.id)).length + "）", () => { keep(); onPics(); }, "它画的和你放进去的。一张张存到手机，或者转发到聊天。") : null,
+          pingsOf(app.id).length ? row("pings", "排着让TA来找你的（" + pingsOf(app.id).length + "）", () => requestAppConfirm("全清掉？", "排着的 " + pingsOf(app.id).length + " 条都不发了。app 下次打开可能会再排。", () => { dropPings(app.id); patchApp(app.id, { pingOk: false }); say("清掉了"); }, "清掉"), "点一下全清掉，下次它要排会再问你。") : null,
+          ((app.chatOk || []).length) ? row("chatok", "能看聊天：" + app.chatOk.map(id => { const p = props.allChars.find(x => x.id === id); return p ? p.remark || p.name : ""; }).filter(Boolean).join("、"), () => { patchApp(app.id, { chatOk: [] }); say("收回了，它下次要看会再问你"); }, "点一下收回。") : null,
           row("route", "用哪条线路：" + routeZh(app.route, props.routes), () => { keep(); onRoute(); }, "它写字、让TA说话的时候走哪条。没挑就照它自己的：杂活走后台，别的跟线下。"),
           row("code", "看代码、自己改", onCode),
           versOf(app.id).length ? row("undo", "以前的版本（" + versOf(app.id).length + "）", () => { keep(); onVers(); }, "改坏了从这儿挑一版换回来；换下来的这一版也会留着。最多留 " + VER_MAX + " 版。") : null,
@@ -947,5 +970,5 @@
   }
   g.MakerBits = { Top, css };
   window.MakerApp = MakerApp;
-  g.Maker = { setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC, CALLS_PER_ASK };
+  g.Maker = { pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC, CALLS_PER_ASK };
 })(window);
