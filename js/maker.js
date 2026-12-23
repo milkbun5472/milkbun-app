@@ -713,10 +713,18 @@
         routes.map(r => opt(r.id, r.name, ""))));
   }
   function CodePage({ c, title, init, onBack, onSave, saveZh }) {
-    const [v, setV] = useState(init || "");
+    const [v, setV] = useState(init || ""), fr = useRef(null);
+    const pull = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { if (f.size > HTML_MAX) throw new Error("这份太大了（超过 3 MB）"); setV(await f.text()); say("读进来了，看一眼再点「" + saveZh + "」"); } catch (x) { say(S(x && x.message || x)); } };
+    const give = () => { copyText(SPEC + "\n\n照上面这份说明，改下面这个 app，改完交回完整的一份 HTML：\n（要改什么写在这里）\n\n" + v); say("连说明书一起复制好了，贴给别的 AI，把要改的写上"); };
+    const small = { flex: "1 1 0", minWidth: 0, minHeight: 40, padding: "0 6px", fontSize: fs(13), whiteSpace: "nowrap" }, none = !v.trim();
     return h("div", { "data-wk": "makercode", className: "h-full flex flex-col", style: { background: c.bg, color: c.ink } },
       h(Top, { c, zh: title, onBack }),
       h("textarea", { "data-wk": "input", "aria-label": "代码", value: v, onChange: e => setV(e.target.value), spellCheck: false, autoCapitalize: "none", autoCorrect: "off", placeholder: "把整份 HTML 贴在这儿", className: "flex-1 min-h-0", style: Object.assign(css.field(c), { margin: "10px 16px", width: "auto", fontFamily: "ui-monospace,Menlo,monospace", fontSize: fs(13), lineHeight: 1.5 }) }),
+      h("div", { style: { flexShrink: 0, display: "flex", gap: 8, padding: "0 16px 8px" } },
+        h("button", { "data-wk": "makerbtn", "data-part": "codefile", onClick: () => fr.current && fr.current.click(), style: Object.assign(css.btn(c), small) }, "读文件"),
+        h("button", { "data-wk": "makerbtn", "data-part": "codegive", disabled: none, onClick: give, style: Object.assign(css.btn(c), small, { opacity: none ? .45 : 1 }) }, "复制给 AI"),
+        h("button", { "data-wk": "makerbtn", "data-part": "codeclear", disabled: none, onClick: () => { setV(""); say("清空了，没点「" + saveZh + "」之前原来那份都还在"); }, style: Object.assign(css.btn(c), small, { opacity: none ? .45 : 1 }) }, "清空"),
+        h("input", { ref: fr, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: pull })),
       h("div", { style: { flexShrink: 0, padding: "0 16px 12px", paddingBottom: "calc(12px + " + COMPOSER_PAD_BOTTOM + ")" } }, h("button", { "data-wk": "makerbtn", "data-part": "codesave", onClick: () => { try { onSave(v); } catch (e) { say(S(e && e.message || e)); } }, style: Object.assign(css.btn(c, true), { width: "100%" }) }, saveZh)));
   }
 
