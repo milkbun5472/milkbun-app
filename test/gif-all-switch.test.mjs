@@ -6,7 +6,7 @@ const eng = r("engine.js"), app = r("app.js"), ui = r("screens-ui.js");
 test("总开关只在出图入口一处：开着就按动图请求，标了 still 的不跟，聊天接口那几种不跟", () => {
   assert.match(eng, /if \(a0\.gifAll && !\(opts && \(opts\.gif \|\| opts\.still\)\) && !\["chat", "gemini", "minimax", "nai"\]\.includes\(a0\.apiFormat\)\) \{/);
   assert.match(eng, /catch \(e\) \{ if \(\/moderation[^\n]*throw e; \}\n    \}/, "动图没出成要退回静图，审核拦的照常报");
-  assert.match(eng, /gifAll: false, noRef: false \}/);
+  assert.match(eng, /gifAll: false, noRef: false(, naiArtist: "")? \}/);
 });
 test("要裁要拼的那几处标了 still", () => {
   assert.match(app, /draft\.refPhoto \? \[draft\.refPhoto\] : null, \{ size: "1024x1024", still: true \}/);   // 头像
