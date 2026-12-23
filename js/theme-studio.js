@@ -963,7 +963,9 @@
           // 单聊、群聊那一层只管聊天窗本身（群里 2026-12-09：话题卡的标题被聊天顶栏的粉色发光染到了）：
           //   范围原来贴在 html 上，从聊天里另开的那几页（话题卡、表情包……PageSheet 挂在 body 最外层）也在范围里。
           //   这两种范围里，挂在 body 最外层的那几页不算进去
-          if (/data-lisa-screen="g?thread"/.test(scope)) return scope + ' body > :not([data-wk="pagesheet"]) ' + sel.replace(/^(html|body|:root)\s*/i, "");
+          // ⚠️这一截必须包在 :where() 里（群友 2026-12-23：「背景显示不出来」）：它只管范围，不能加权重。
+          //   没包的时候皮肤比「单挑的气泡」「聊天背景图」「群背景」多出一截，三层排在后面也压不过它，背景图就被皮肤的底色盖死了
+          if (/data-lisa-screen="g?thread"/.test(scope)) return scope + ' :where(body > :not([data-wk="pagesheet"])) ' + sel.replace(/^(html|body|:root)\s*/i, "");
           return scope + " " + sel.replace(/^(html|body|:root)\s*/i, "");
         });
         out += sels.join(",") + "{" + fitTopBody(head, body) + "}";
