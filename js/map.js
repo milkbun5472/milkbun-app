@@ -1387,7 +1387,7 @@ function mapSubSkin(t) {
           }, className: "w-full active:opacity-70", style: { marginTop: 10, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.tint, border: "1px dashed " + t.line, borderRadius: 10, padding: "10px 0" }, "data-wk": "mappagebtn", "data-part": "9" }, "🔍 全网搜「" + q.trim() + "」并设为家乡") : null));
   }
 
-  if (inApp) window.MapKit = { MapWidget: MapWidget, WorldMapEmbed: WorldMapEmbed, CharMap: CharMap, StoryMap: StoryMap, CITY_DB: CITY_DB, charHome: charHome, liveNodeOf: liveNodeOf, zhOverlap: zhOverlap, charRealm: charRealm, schedMapOn: schedMapOn, schedMapBlock: schedMapBlock, snapSeqToMap: snapSeqToMap, userRealm: userRealm, worldRefList: worldRefList, pickWorldRef: pickWorldRef };
+  if (inApp) window.MapKit = { MapCanvas: MapCanvas, MapWidget: MapWidget, WorldMapEmbed: WorldMapEmbed, CharMap: CharMap, StoryMap: StoryMap, CITY_DB: CITY_DB, charHome: charHome, liveNodeOf: liveNodeOf, zhOverlap: zhOverlap, charRealm: charRealm, schedMapOn: schedMapOn, schedMapBlock: schedMapBlock, snapSeqToMap: snapSeqToMap, userRealm: userRealm, worldRefList: worldRefList, pickWorldRef: pickWorldRef };
   // 纯函数导出给 node --test；浏览器里没有 module，原样跳过（同 trpg.js）
   if (typeof module === "object" && module.exports) module.exports = { schedMapOn: schedMapOn, schedMapBlock: schedMapBlock, snapSeqToMap: snapSeqToMap, liveNodeOf: liveNodeOf, zhOverlap: zhOverlap, charRealm: charRealm, charPos: charPos, userRealm: userRealm, worldRefList: worldRefList, pickWorldRef: pickWorldRef };
 })();
