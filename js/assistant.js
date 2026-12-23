@@ -198,7 +198,7 @@
   }
   // 快照照方向收：只动下面这几块认得的，别的（扩展塞进来的）原样留着
   const CH_KEEP = {
-    look: { keys: ["群", "美化能退回的", "你改过还能撤回的", "全局心声卡", "最近报错"], row: ["名字", "id", "聊天窗排版", "聊天窗CSS", "线下CSS", "心声卡HTML", "心声卡自己加的栏"] },
+    look: { keys: ["群", "美化能退回的", "你改过还能撤回的", "全局心声卡", "我存的心声卡", "最近报错"], row: ["名字", "id", "聊天窗排版", "聊天窗CSS", "线下CSS", "心声卡HTML", "心声卡自己加的栏"] },
     lore: { keys: ["世界书", "配角", "关系", "面具", "你改过还能撤回的"], row: ["名字", "id", "一句话简介", "人设", "长期准则"] },
     people: { keys: ["配角", "关系", "面具", "世界书", "你改过还能撤回的"], row: null },
     fix: { keys: ["最近报错", "线下设置", "已存的文风预设", "虚拟时间", "你改过还能撤回的", "MCP现状", "群"], row: ["名字", "id", "长期准则", "思念"] },
@@ -208,7 +208,7 @@
     group: { keys: ["群", "关系", "配角", "美化能退回的", "你改过还能撤回的"], row: ["名字", "id", "一句话简介", "人设", "长期准则"] },
     img: { keys: ["最近报错", "你改过还能撤回的"], row: ["名字", "id", "外貌", "出图定妆", "出图常服", "出图配饰", "有参考照", "出图画风"] }
   };
-  const CH_CORE = ["角色", "群", "面具", "配角", "关系", "已存的文风预设", "线下设置", "世界书", "美化能退回的", "你改过还能撤回的", "最近报错", "全局心声卡", "虚拟时间", "MCP现状"];
+  const CH_CORE = ["我存的心声卡", "角色", "群", "面具", "配角", "关系", "已存的文风预设", "线下设置", "世界书", "美化能退回的", "你改过还能撤回的", "最近报错", "全局心声卡", "虚拟时间", "MCP现状"];
   function channelSnap(snap, ch) {
     const k = ch && CH_KEEP[ch.dir];
     if (!k || !snap) return snap;
@@ -321,6 +321,24 @@
   }
   // 关系图里的一头：她本人是 "me"，其余按 id、名字、备注认（角色和配角都算）
   const everyone = ctx => (ctx.allChars || ctx.characters || []);
+  // 心声卡架子那一份（秋秋看的是轻的：名字、夹子；撤回存的是整份）
+  const shelfLite = ctx => { const cs = loadJ("x_chatSettings", {}) || {}, gs = loadJ("x_groupSettings", {}) || {};
+    const shelf = (loadJ("x_stateTpls", []) || []).filter(x => x && x.id && x.tpl), nameOf = id => (shelf.find(x => x.id === id) || {}).name || id;
+    const box = st => st && Array.isArray(st.stateTplBox) && st.stateTplBox.length ? { 勾着: st.stateTplBox.map(nameOf), 启用: !st.stateTplBoxOff } : null;
+    const boxes = {}; everyone(ctx).forEach(c => { const b = box(cs[c.id]); if (b) boxes[c.name + "（" + c.id + "）"] = b; });
+    (ctx.groups || []).forEach(g => { const b = box(gs[g.id]); if (b) boxes["群「" + g.name + "」（g:" + g.id + "）"] = b; });
+    return { 架子: shelf.map(x => ({ id: x.id, 名字: x.name, 夹子: x.folder || "" })), 盲盒: boxes }; };
+  const shelfState = ctx => { const cs = loadJ("x_chatSettings", {}) || {}, gs = loadJ("x_groupSettings", {}) || {}, pick = st => ({ box: (st && st.stateTplBox) || [], off: !!(st && st.stateTplBoxOff) });
+    const chars = {}; everyone(ctx).forEach(c => { chars[c.id] = pick(cs[c.id]); }); const groups = {}; (ctx.groups || []).forEach(g => { groups[g.id] = pick(gs[g.id]); });
+    return { __state: true, shelf: loadJ("x_stateTpls", []) || [], chars, groups }; };
+  const restoreShelf = (o, ctx) => { if (typeof saveJSON === "function") saveJSON("x_stateTpls", Array.isArray(o.shelf) ? o.shelf : []);
+    Object.keys(o.chars || {}).forEach(id => ctx.onPatchChatSetting && ctx.onPatchChatSetting(id, { stateTplBox: o.chars[id].box || [], stateTplBoxOff: !!o.chars[id].off }));
+    Object.keys(o.groups || {}).forEach(id => ctx.onPatchGroupSetting && ctx.onPatchGroupSetting(id, { stateTplBox: o.groups[id].box || [], stateTplBoxOff: !!o.groups[id].off })); };
+  // 世界书八枚章（跟 screens-ui.js LORE_STAMP 同一套键）；中文叫法都认
+  const LORE_STAMP_KEYS = { chat: ["聊", "聊天线下", "聊天与线下", "聊天"], subjects: ["机", "查手机"], lifestyle: ["生", "生活"], diary: ["记", "日记"], study: ["读", "共读"], creative: ["创", "创作", "故事创作"], social: ["世", "公开"], debate: ["擂", "擂台"] };
+  // 读法照 engine.js loreScopeOn：聊天线下没写＝盖着，别的没写＝没盖；旧的「群像」(ensemble) 算创作
+  const loreStampOn = (e, k) => { const sc = (e && e.scope) || {}; return k === "chat" ? sc.chat !== false : k === "creative" ? !!(sc.creative || (e && e.ensemble)) : !!sc[k]; };
+  const loreStampsOf = e => Object.keys(LORE_STAMP_KEYS).filter(k => loreStampOn(e, k)).map(k => LORE_STAMP_KEYS[k][1]);
   const whoId = (w, ctx) => {
     const v = String(w || "").trim();
     if (!v) return "";
@@ -545,6 +563,77 @@
         if (!ctx.onPatchChatSetting) throw new Error("这个页面没接聊天窗写入口");
         const old = ((loadJ("x_chatSettings", {}) || {})[id] || {}).stateTpl;
         ctx.onPatchChatSetting(id, { stateTpl: mk(old) }); return 1;
+      }
+    },
+    // 心声卡架子和盲盒（她 2026-12-23 点的第 1 样）：存进「我存的心声卡」、挪夹子、删、勾进谁的盲盒。
+    //   id 一律填 all；text 是一份 JSON：一个动作或一串动作（见下面 docs）。撤回整份写回：架子 + 每个人、每个群的盲盒
+    statetplshelf: {
+      zh: "心声卡架子和盲盒",
+      read: ctx => [{ id: "all", name: "我存的心声卡和盲盒", text: JSON.stringify(shelfLite(ctx)) }],
+      before: (patch, ctx) => JSON.stringify(shelfState(ctx)),
+      write: (id, patch, ctx) => {
+        let o = null; try { o = parseJSONLoose(patch.text || ""); } catch (e) { o = null; }
+        if (!o || typeof o !== "object") throw new Error("这一条不是一份能读的 JSON");
+        if (o.__state) { restoreShelf(o, ctx); return 1; }
+        const ops = Array.isArray(o) ? o : [o];
+        let shelf = (loadJ("x_stateTpls", []) || []).filter(x => x && x.id && x.tpl);
+        const find = ref => { const r = String(ref || "").trim(); return shelf.find(x => x.id === r) || shelf.find(x => x.name === r); };
+        const cs = loadJ("x_chatSettings", {}) || {}, gs = loadJ("x_groupSettings", {}) || {};
+        ops.forEach(op => {
+          const act = String(op["动作"] || "");
+          if (act === "存") {
+            const who = String(op["谁的"] || ""), src = who === "global" ? loadJ("x_stateTplGlobal", null) : who.indexOf("g:") === 0 ? (gs[who.slice(2)] || {}).stateTpl : (cs[who] || {}).stateTpl;
+            const c = typeof cleanStateTpl === "function" ? cleanStateTpl(src) : src;
+            if (!c || !String(c.html || "").trim()) throw new Error("「" + who + "」那张心声卡是空的，没东西可存");
+            const nm = String(op["名字"] || "").trim().slice(0, 20) || "心声卡 " + (shelf.length + 1);
+            shelf = shelf.concat([Object.assign({ id: "st" + Date.now().toString(36) + shelf.length, name: nm, tpl: c, at: Date.now() }, op["夹子"] ? { folder: String(op["夹子"]).trim().slice(0, 12) } : {})]);
+          } else if (act === "挪") {
+            const to = String(op["夹子"] || "").trim().slice(0, 12);
+            (op["卡"] || []).forEach(r => { const it = find(r); if (!it) throw new Error("架子上没有「" + r + "」"); shelf = shelf.map(x => x.id !== it.id ? x : (to ? Object.assign({}, x, { folder: to }) : (({ folder, ...rest }) => rest)(x))); });
+          } else if (act === "删") {
+            (op["卡"] || []).forEach(r => { const it = find(r); if (!it) throw new Error("架子上没有「" + r + "」"); shelf = shelf.filter(x => x.id !== it.id); });
+          } else if (act === "盲盒") {
+            const who = String(op["给谁"] || ""); const ids = (op["勾"] || []).map(r => { const it = find(r); if (!it) throw new Error("架子上没有「" + r + "」"); return it.id; });
+            const patchBox = Object.assign({ stateTplBox: ids.slice(0, 20) }, "启用" in op ? { stateTplBoxOff: op["启用"] === false } : {});
+            if (who.indexOf("g:") === 0) { if (!ctx.onPatchGroupSetting) throw new Error("这个页面没接群设置写入口"); ctx.onPatchGroupSetting(who.slice(2), patchBox); }
+            else { if (!ctx.onPatchChatSetting) throw new Error("这个页面没接聊天窗写入口"); ctx.onPatchChatSetting(who, patchBox); }
+          } else throw new Error("不认识的动作「" + act + "」：只有 存／挪／删／盲盒");
+        });
+        if (typeof saveJSON !== "function") throw new Error("存不进去");
+        saveJSON("x_stateTpls", shelf);
+        return 1;
+      }
+    },
+    // 世界书一批一起改（她 2026-12-23 点的第 3 样）：盖章、去章、挪夹子、启用停用。正文不在这儿改（那是 lore）。
+    //   id 填 all；text：{"条目":["id 或标题"],"盖章":["创作"],"去章":["聊天线下"],"夹子":"名字（空串＝拿出夹子）","启用":true}
+    lorebatch: {
+      zh: "世界书一批一起改",
+      read: ctx => [{ id: "all", name: "世界书的章、夹子、开关", text: JSON.stringify(((ctx.loreList && ctx.loreList()) || []).map(e => ({ id: e.id, 标题: e.title, 章: loreStampsOf(e), 夹子: e.folder || "", 启用: e.enabled !== false }))) }],
+      before: (patch, ctx) => JSON.stringify({ __state: true, items: ((ctx.loreList && ctx.loreList()) || []).map(e => ({ id: e.id, scope: e.scope || null, folder: e.folder || "", enabled: e.enabled !== false })) }),
+      write: (id, patch, ctx) => {
+        if (!ctx.onSaveLore || !ctx.loreList) throw new Error("这个页面没接世界书写入口");
+        let o = null; try { o = parseJSONLoose(patch.text || ""); } catch (e) { o = null; }
+        if (!o || typeof o !== "object") throw new Error("这一条不是一份能读的 JSON");
+        const list = ctx.loreList() || [];
+        if (o.__state) {
+          const by = {}; (o.items || []).forEach(x => { by[x.id] = x; });
+          ctx.onSaveLore(list.map(e => { const x = by[e.id]; if (!x) return e; const n = Object.assign({}, e, { enabled: x.enabled !== false }); if (x.scope) n.scope = x.scope; else delete n.scope; if (x.folder) n.folder = x.folder; else delete n.folder; return n; }));
+          return 1;
+        }
+        const refs = (o["条目"] || []).map(r => String(r || "").trim()).filter(Boolean);
+        if (!refs.length) throw new Error("没说改哪几条");
+        const hit = new Set(refs.map(r => { const e = list.find(x => String(x.id) === r) || list.find(x => x.title === r); if (!e) throw new Error("世界书里没有「" + r + "」"); return e.id; }));
+        const keyOf = z => { const k = Object.keys(LORE_STAMP_KEYS).find(k0 => k0 === z || LORE_STAMP_KEYS[k0].indexOf(z) >= 0); if (!k) throw new Error("不认识的章「" + z + "」"); return k; };
+        const on = (o["盖章"] || []).map(keyOf), off = (o["去章"] || []).map(keyOf);
+        ctx.onSaveLore(list.map(e => {
+          if (!hit.has(e.id)) return e;
+          const n = Object.assign({}, e);
+          if (on.length || off.length) { const sc = Object.assign({}, e.scope || {}); on.forEach(k => { sc[k] = true; }); off.forEach(k => { sc[k] = false; }); n.scope = sc; }
+          if ("夹子" in o) { const f = String(o["夹子"] || "").trim().slice(0, 12); if (f) n.folder = f; else delete n.folder; }
+          if ("启用" in o) n.enabled = o["启用"] !== false;
+          return n;
+        }));
+        return 1;
       }
     },
     // 虚拟时间（她 2026-12-23「让秋秋也能改时间」）：一张面具一只钟，id＝main（主面具）或面具 id。
@@ -1044,7 +1133,7 @@
       const body = whole ? raw : clipRaw(raw, 300);
       shownLen[shownKey("lore", e.id)] = body.length;
       return { id: e.id, 标题: e.title || "（无题）", 关键词: e.keyword || (e.alwaysOn ? "（常驻）" : "（无）"), 启用: e.enabled !== false,
-        绑给: Array.isArray(e.charIds) && e.charIds.length ? e.charIds.map(nameOf) : "所有人", 正文: body,
+        绑给: Array.isArray(e.charIds) && e.charIds.length ? e.charIds.map(nameOf) : "所有人", 章: loreStampsOf(e), 夹子: e.folder || "", 正文: body,
         这条是否完整: body.length >= String(e.payload || "").length };
     });
     // 配角和关系线（她 2026-10-10）：关系不多就整张给；多了只给跟这会儿在说的人沾边的那几条
@@ -1060,6 +1149,7 @@
     return { 角色: chars, 群: groups, 面具: maskRows.length ? maskRows : ["（还没有面具）"], 配角: npcs.length ? npcs : ["（还没有配角）"], 关系: relRows.length ? relRows : ["（还没连过关系）"], 已存的文风预设: styles, 线下设置: offSet, 世界书: lore.length ? lore : ["（还没有词条）"],
       美化能退回的: lookBack.length ? lookBack : ["（还没有存下的旧版本）"], 你改过还能撤回的: mine.length ? mine : ["（没有）"],
       最近报错: errs.length ? errs : ["（本次开机没抓到报错）"],
+      我存的心声卡: (() => { try { return shelfLite(ctx); } catch (e) { return "（读不出来）"; } })(),
       全局心声卡: (() => { const g = loadJ("x_stateTplGlobal", null); return g && String(g.html || "").trim() ? clipRaw(g.html, 3000) : "（没写）"; })(),
       虚拟时间: (() => { try { return TARGETS.vclock.read(ctx).map(r => ({ id: r.id, 哪只钟: r.name, 现在: JSON.parse(r.text) })); } catch (e) { return "（读不出来）"; } })(),
       ...(/mcp|MCP|转接|工具.{0,4}(连|调|用)不/.test(String(focus || "")) && typeof window !== "undefined" && window.MCP && window.MCP.status ? { MCP现状: window.MCP.status(),
@@ -1163,7 +1253,7 @@
       + "  给那几页写 pagecolor 会【当场被拒并告诉你是哪一页】。被拒了就照实跟她说改不动，别换个法子硬试。\n"
       + "  真做不到的只有一样：精确改某一张卡片的形状、间距、圆角——**这种时候先说实话**，别硬出一份改不动的 CSS 糊弄过去。\n";
   }
-  const SHAPE = '{"reply":"给她看的话（中文）","patches":[{"target":"style|persona|appearance|profile|theme|pagecolor|bubble|memory|lore|rules|chatcss|chatlayout|offlinecss|groupcss|grouplayout|statetpl|vclock|lookundo|undo|newchar|mask|rel|npc","id":"要改的那一条的 id；style 留空=新建；lore 新建填 new；theme 填 global 或某一页的 key","field":"（只有 profile 用）要改哪一栏","title":"这条改动一句话叫什么","name":"（style 新建时是预设名；lore 是词条标题）","keyword":"（只有 lore 用，可选）触发关键词，逗号分开","always":"（只有 lore 用，可选）true＝常驻","bind":"（只有 lore 用，可选）绑给哪几个角色，名字或 id","find":"（改一小段时用）逐字抄下原文里要动的那一段","append":"（可选，true＝接在这一栏最后，用于 persona／appearance／profile 和美化 CSS 加新规则）","whole":"（可选，true＝美化 CSS 整份重做，只在她说整体重做时填）","text":"改一小段时＝换成这一段；不给 find 时＝改完的完整内容","why":"为什么这么改，一两句"}],"file":{"name":"（可选）文件名","text":"完整内容"},"code":"（可选）health / fish / mcp","remember":["（可选）以后用得上的一句"],"forget":["（可选）上面那几条里要删的那一句原文"]}';
+  const SHAPE = '{"reply":"给她看的话（中文）","patches":[{"target":"style|persona|appearance|profile|theme|pagecolor|bubble|memory|lore|rules|chatcss|chatlayout|offlinecss|groupcss|grouplayout|statetpl|statetplshelf|lorebatch|vclock|lookundo|undo|newchar|mask|rel|npc","id":"要改的那一条的 id；style 留空=新建；lore 新建填 new；theme 填 global 或某一页的 key","field":"（只有 profile 用）要改哪一栏","title":"这条改动一句话叫什么","name":"（style 新建时是预设名；lore 是词条标题）","keyword":"（只有 lore 用，可选）触发关键词，逗号分开","always":"（只有 lore 用，可选）true＝常驻","bind":"（只有 lore 用，可选）绑给哪几个角色，名字或 id","find":"（改一小段时用）逐字抄下原文里要动的那一段","append":"（可选，true＝接在这一栏最后，用于 persona／appearance／profile 和美化 CSS 加新规则）","whole":"（可选，true＝美化 CSS 整份重做，只在她说整体重做时填）","text":"改一小段时＝换成这一段；不给 find 时＝改完的完整内容","why":"为什么这么改，一两句"}],"file":{"name":"（可选）文件名","text":"完整内容"},"code":"（可选）health / fish / mcp","remember":["（可选）以后用得上的一句"],"forget":["（可选）上面那几条里要删的那一句原文"]}';
 
   // ---- 现状快照 + 手册：一份是「此刻长什么样」，一份是「这个世界有什么」----
   // extraIds：秋秋看了目录自己要翻的那几条（「翻一下」那一枪），连同字面挑中的一起给全文
@@ -1369,6 +1459,11 @@
       + "群里的 deco.ta 管全部群成员的头像，deco.me 管她自己的。\n"
       + "· statetpl 心声卡的 HTML（点头像弹出来那张卡长什么样）：id＝角色 id、global（没单独写的人都用的那张）或 g:群id；text 是整段 HTML，"
       + "里面用 {{心声}}、{{心情}} 这类占位，照快照里那张原来的写法来；她只让改一处就用 find 改那一小段。自己加的栏不在这儿改，照原来的留着。快照里每个人的「心声卡HTML」、全局心声卡、群的心声卡就是现在的样子。\n"
+      + "· statetplshelf 心声卡架子和盲盒（「我存的心声卡」、夹子、谁的盲盒勾了哪几张）：id 填 all；text 是一份 JSON，一个动作或一串动作（数组）："
+      + "{\"动作\":\"存\",\"谁的\":\"角色id／global／g:群id\",\"名字\":\"存成什么名\",\"夹子\":\"可空\"}（把那张正在用的存进架子）；{\"动作\":\"挪\",\"卡\":[\"名字或id\"],\"夹子\":\"夹子名，空串＝拿出夹子\"}；"
+      + "{\"动作\":\"删\",\"卡\":[\"名字或id\"]}；{\"动作\":\"盲盒\",\"给谁\":\"角色id 或 g:群id\",\"勾\":[\"名字或id\"],\"启用\":true}（勾的是整份，原来勾的会被换掉）。快照里「我存的心声卡」就是现在的样子。\n"
+      + "· lorebatch 世界书一批一起改（只改章、夹子、开关；正文改走 lore）：id 填 all；text：{\"条目\":[\"id 或标题\"],\"盖章\":[\"创作\"],\"去章\":[\"聊天线下\"],\"夹子\":\"夹子名，空串＝拿出夹子\",\"启用\":true}，"
+      + "不想动的那一项就别写。八枚章：聊天线下、查手机、生活、日记、共读、创作、公开、擂台。快照里世界书每条的「章」「夹子」就是现在的样子。\n"
       + "· vclock 虚拟时间（一张面具一只钟）：id＝main（主面具）或面具 id，见快照里的「虚拟时间」；text 是整份 JSON，照快照那一份改："
       + "{\"开着\":true,\"现在\":\"YYYY-MM-DD HH:MM\",\"倍速\":1,\"纪年\":\"\",\"元年\":null}。「现在」写她要的那个时刻，从这一刻起照倍速往下走；倍速 1＝跟现实一样快、0＝停住；关掉就把开着写成 false。不能改一小段。\n"
       + "· lookundo 把某一层美化退回上一版（id 照快照「美化能退回的」那一栏抄：chat:角色id、group:群id、offline:角色id、theme；"
@@ -1701,7 +1796,7 @@
   const UNDO_KEEP = 40;
   // 能退的：原样写回去就行的那几种。
   // memory 退不了（往里加，没有写回的路）；style 新建也退不了（那要删，不是写回）。
-  const UNDOABLE = { persona: 1, appearance: 1, profile: 1, rules: 1, lore: 1, theme: 1, style: 1, bubble: 1, chatcss: 1, chatlayout: 1, offlinecss: 1, groupcss: 1, grouplayout: 1, statetpl: 1, vclock: 1 };
+  const UNDOABLE = { persona: 1, appearance: 1, profile: 1, rules: 1, lore: 1, theme: 1, style: 1, bubble: 1, chatcss: 1, chatlayout: 1, offlinecss: 1, groupcss: 1, grouplayout: 1, statetpl: 1, statetplshelf: 1, lorebatch: 1, vclock: 1 };
   // 聊天窗那几栏（她 2026-10-05：「秋秋也可以自己退它做错的」）：存的不是 before() 那段人话，
   //   是这一层长相那几栏的原样（engine.js lookPick），退的时候整层写回去——气泡那份 JSON 也就退得动了。
   const WIN_KIND = { bubble: "chat", chatcss: "chat", chatlayout: "chat", offlinecss: "offline", groupcss: "group", grouplayout: "group" };

@@ -60,7 +60,7 @@ test("每个聊天窗、群、线下、主题工作台都摆同一颗 LookUndoRo
 test("秋秋：能替她退一步（lookundo），能撤回自己改错的（undo），聊天窗那几栏也退得动", () => {
   assert.match(asst, /lookundo: \{/);
   assert.match(asst, /undo: \{\n      zh: "撤回我改过的一条"/);
-  assert.match(asst, /UNDOABLE = \{[^}]*bubble: 1, chatcss: 1, chatlayout: 1, offlinecss: 1, groupcss: 1, grouplayout: 1, statetpl: 1, vclock: 1 \}/);
+  assert.match(asst, /UNDOABLE = \{[^}]*bubble: 1, chatcss: 1, chatlayout: 1, offlinecss: 1, groupcss: 1, grouplayout: 1, statetpl: 1, statetplshelf: 1, lorebatch: 1, vclock: 1 \}/);
   assert.match(asst, /美化能退回的:/);
   assert.match(asst, /\|lookundo\|undo[|"]/);
 });
