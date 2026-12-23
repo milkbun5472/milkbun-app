@@ -60,7 +60,7 @@
     const a = newApp(Object.assign(r, { src: "other", name: r.name || title })); if (nid) patchApp(a.id, { nest: nid });
     return { app: appOf(a.id), updated: false };
   }
-  function delApp(id) { const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); wipeData(id); [HK(id), PK(id), WK(id)].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) drop(TK(a.desk)); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
+  function delApp(id) { const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); wipeData(id); [HK(id), PK(id), WK(id)].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) drop(TK(a.desk)); drop("x_mkDaily_" + id); if (g.MakerMore) g.MakerMore.dropLog(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
 
   // ───────── 和TA一起造的工作间（她 2026-12-24「可以选和角色一起做边做边聊的那种」） ─────────
   //   一张桌子一份：{ charId, appId, cut, rows }。cut＝聊到第几句时已经动过手了，下次「照刚才说的改」只交后面的。
@@ -144,6 +144,13 @@
     + "\n- qiu.map({ title, points })：盖一整页地图给用户看，用户关掉才返回。points 是 [{ name, note, city 或 who 或 lat/lng }]，最多 30 个点。小窗里画不了地图，要看地图就用这个。"
     + "\n- qiu.file({ title, note })：让用户从手机里挑一个文件（照片用 qiu.photo），会先盖一页，用户点了按钮才去挑；没挑就返回 null。返回 { name, type, size, text 或 url }：文字类文件（txt、md、csv、json、字幕这些）给 text 原文，别的给 url（data: 地址）。要留下来就 qiu.save；文字要让模型读，就放进 qiu.write 的 ask 里。"
     + "\n- qiu.bond(id 或 id 的数组)：看一眼选回来的角色和用户现在怎么样，不花调用，不填就是选过的所有人。返回 [{ id, name, affinity 好感 0 到 100, relation 关系（可能是空的）, together 在一起第几天（没在一起是 0）, mood 现在的心情（可能是空的）, doing 现在在做什么（可能是空的）}]。拿来做好感面板、状态卡、进度条；只是看，改不了。"
+    + "\n- qiu.log(一句话)：用户在这个 app 里做成了一件事，就记一句给角色知道，聊天时TA会顺口提起。第三人称、写具体的那件事、四十字以内，不写「用户」，直接从做了什么写起；做成一件记一句，点来点去不记。不花调用。第一次会问用户让谁知道，用户不要就什么都不记，不用管返回什么。做得成事情的 app 都该记。"
+    + "\n- qiu.daily({ title, ask, who, json, weather, saveAs })：让秋秋机每天自己把一份新的备好，用户不用等。第一次会问用户要不要开（一天花一次调用），返回 true 开着、false 没开；放成一颗用户自己点的开关，说清楚一天花一次。参数跟 write 一样，title＝备的是什么（八个字以内），weather 填 true 就把当天天气一起交给模型；从第二天起，每天写好存成 { date: \"2027-01-31\", value } 放在 saveAs 那个名字下，打开时 qiu.load 出来，date 是今天就直接摆上。日期、上一次写的那份会自动带上，不用写进 ask；ask 里提到的东西变了（多了一件、换了人）就再调一次把新的 ask 交上来，开着的时候不会再问。qiu.daily(null)：关掉。"
+    + "\n- qiu.closet(id 的数组)：看衣柜，返回 [{ id, sets: [{ name, note, occasion }] }]，只有文字没有照片；用户自己的填 \"me\"，第一次会问给不给看，没给就是空的。穿搭、照相、换装用得上就别让用户重填一遍。"
+    + "\n- qiu.schedule(id 或 id 的数组)：看选过的角色今天的行程，返回 [{ id, name, now: 正在做第几段（从 0 数，没有是 -1）, list: [{ time, title, place }] }]，没排过行程的 list 是空的。不花调用。"
+    + "\n- qiu.emotes({ who, max })：TA能用的表情包，返回 [{ name, url }]，url 直接给 <img>，可能是空的。qiu.say 里加 emote: true，TA就可以顺手配一张，这时返回的是 { text, emote: { name, url } 或 null }，不再是一段字。"
+    + "\n- qiu.post({ text, image, title, to })：起个稿发朋友圈或论坛，to 填 \"moments\" 或 \"forum\"，发论坛要有 title。先弹一页给用户看、能改能换地方，点了才发，返回 true 或 false。放成按钮。"
+    + "\n- qiu.record({ max, title, note })：请用户对着手机说一段（最多 60 秒），note＝要用户照着念的字，可以不填。返回 { text 说了什么, seconds 几秒, url 录音 }，没录就是 null；url 给 <audio> 放，要留就 qiu.save；让TA听见就把 text 放进 say 的 ask。"
     + "\n- qiu.saveFile({ name, text, url, type })：把一份东西存成文件放到用户手机上，会先问用户一句，点了才存，返回 true 或 false。text＝文字内容（导出记录、日记、表格就写成 csv）；url＝data: 地址（图片之类）；name 带上后缀，比如 \"账本.csv\"。放成按钮让用户自己点。"
     + "\n- 写字和让TA说话时可以加 cheap: true：抽签、起名、打分、分类这种不用写得好的杂活走用户便宜的那条线路，省用户的钱；要写得像样的（信、日记、TA说的话）别加。"
     + "\n- qiu.songs()：用户「一起听」歌库里的歌，[{ id, title, artist }]，可能是空的。qiu.play(id)：放这一首，在秋秋机自己的播放条里放，关掉 app 还在放。不能搜歌、不能放歌库以外的。"
@@ -373,6 +380,8 @@
   const askQiu = s => { g.__askQiu = s; g.__goScreen && g.__goScreen("assistant"); };
   const oops = (id, m) => { const l = g.__makerErr || (g.__makerErr = {}); if (m) l[id] = m; else delete l[id]; return m; };
 
+  const TELL = { max: CAST_MAX, title: "让谁知道", note: "挑中的人聊天时知道你在这个 app 里做了什么：什么时候打开过、做成了什么。TA 看不到里面的画面和你存的东西。不花调用。" };
+
   // ───────── 跑一个 app ─────────
   function Runner({ app, props, c, onBack, onFix, inDesk }) {
     const ref = useRef(null), live = useRef(true), count = useRef(0), granted = useRef(app.src === "mine" ? CALLS_PER_ASK : 0), hello = useRef(false), asking = useRef(null);
@@ -393,7 +402,7 @@
     // 它用 localStorage 存的那一份在打开前就要备好；里面有图的话先把图取回来
     const lsRaw = () => dataOf(app.id).__ls || {}, [ls, setLs] = useState(() => { const x = lsRaw(); return refsIn(x).length ? null : x; });
     const boot = async () => { await line.current; const x = lsRaw(); if (refsIn(x).length) { setLs(null); setLs(await unstow(x, known.current)); } else setLs(x); setRound(n => n + 1); };
-    useEffect(() => { if (!ls) boot(); }, []);
+    useEffect(() => { if (!ls) boot(); patchApp(app.id, { opened: Date.now() }); g.MakerMore.addLog(appOf(app.id) || app, "", true); }, []);
     // 存取排队：带图的那次存得慢，不排队的话后面存的新内容会被它盖回去
     const inLine = fn => { const p = line.current.then(fn); line.current = p.catch(() => {}); return p; };
     const t = typeof useTheme === "function" ? useTheme() : {};
@@ -422,14 +431,29 @@
     const handAsk = (P, o) => { if (hand || out || pick || lorePick || mapAsk) return Promise.reject(new Error("上一件还没处理完")); return new Promise(ok => setHand({ P, o, done: v => { setHand(null); ok(v); } })); };
     const onlyChars = v => { const ok = grants(); return (Array.isArray(v) ? v : v ? [v] : []).map(S).filter(x => x !== "me" && ok.indexOf(x) >= 0); };
     const planAsk = async (kind, o) => handAsk(MH.PlanPage, { kind, init: MH.cleanPlan(kind, o, new Date()), to: onlyChars(o && o.who) });
+    // 要看她自己的东西（日子、衣柜）：第一次问一句，点过头的记在名片上
+    const seeOk = async want => { const had = () => ((appOf(app.id) || {}).lifeOk || []), ask = want.filter(k => had().indexOf(k) < 0 && !no.current[k]);
+      if (ask.length) await new Promise(ok => requestAppConfirm("让「" + app.name + "」看一眼？", ask.map(k => "· " + MH.LIFE[k][1]).join("\n") + "\n只能看，不能改。它没有网，带不出去；它让模型写东西的时候可能会用上。以后在「改一改」里收回。", () => { patchApp(app.id, { lifeOk: had().concat(ask) }); ok(); }, "给它看", () => { ask.forEach(k => { no.current[k] = 1; }); ok(); }, { danger: false }));
+      return had(); };
+    const MM = () => g.MakerMore;
     const API = {
       photo: async ([o]) => handAsk(MH.PhotoPage, { req: o || {}, early: soon.current, draw: (key, d) => work(() => BG().start(key, { label: "在画" }, () => pr.current.onDraw({ app: app.name, ask: d.ask, ids: d.ids, lore: loreOf({}), images: [], size: d.size }))) }), remind: async ([o]) => planAsk("remind", o), event: async ([o]) => planAsk("event", o),
       speak: async ([o]) => { o = o || {}; const id = allow(o.who)[0], p = id && pr.current.allChars.find(x => x.id === id), text = S(o.text).trim().slice(0, MH.SAY_MAX); if (!p) throw new Error("要先选一个角色"); if (!text) throw new Error("没有要念的字");
         if (!ttsReady()) throw new Error("还没配语音：去 设置 · 语音 TTS 配一家"); if (!S(p.voiceId).trim()) throw new Error((p.remark || p.name) + "还没有声音：去 TA 的角色档案里填声音 ID"); return voice.speak(p, text, S(o.emo), gate); },
       hush: async () => { voice.stop(false); return true; },
-      life: async ([o]) => { const want = MH.lifeKinds(o && o.what), had = () => ((appOf(app.id) || {}).lifeOk || []), ask = want.filter(k => had().indexOf(k) < 0 && !no.current[k]);
-        if (ask.length) await new Promise(ok => requestAppConfirm("让「" + app.name + "」看一眼？", ask.map(k => "· " + MH.LIFE[k][1]).join("\n") + "\n只能看，不能改。它没有网，带不出去；它让模型写东西的时候可能会用上。以后在「改一改」里收回。", () => { patchApp(app.id, { lifeOk: had().concat(ask) }); ok(); }, "给它看", () => { ask.forEach(k => { no.current[k] = 1; }); ok(); }, { danger: false }));
-        const ok = had(), got = await pr.current.onLife(want.filter(k => ok.indexOf(k) >= 0)), r = {}; want.forEach(k => { r[k] = got[k] || null; }); return r; },
+      life: async ([o]) => { const want = MH.lifeKinds(o && o.what), ok = await seeOk(want), got = await pr.current.onLife(want.filter(k => ok.indexOf(k) >= 0)), r = {}; want.forEach(k => { r[k] = got[k] || null; }); return r; },
+      // 再放开的几样（她 2026-12-24）：做法和那两页在 js/maker-more.js
+      log: async ([t]) => { t = S(t).trim(); const a = appOf(app.id); if (!t || !a) return false; if (Array.isArray(a.tell)) return MM().addLog(a, t); if (covered.current || no.current.tell) return false; no.current.tell = 1;
+        requestAppConfirm("让谁知道你在「" + app.name + "」里做了什么？", "比如刚才这句：" + t.slice(0, 80) + "\n挑了谁，以后你在里面做成了什么，聊天时TA心里有数。不花调用。以后在「改一改」里换人、关掉。", () => setPick({ req: TELL, done: ids => { setPick(null); if (!ids.length) return; patchApp(app.id, { tell: ids }); MM().addLog(appOf(app.id), t); } }), "挑人", () => patchApp(app.id, { tell: [] }), { danger: false }); return false; },
+      daily: async ([o]) => { const YK = MM().YK(app.id); if (!o || typeof o !== "object") { drop(YK); patchApp(app.id, { daily: 0 }); return false; }
+        const d = MM().cleanDaily(o, allow(o.who), loreOf(o)), put = () => { if (saveJSON(YK, d) === false) throw new Error("没存进去"); };
+        if ((appOf(app.id) || {}).daily) { put(); return true; }
+        return new Promise(ok => requestAppConfirm("每天给你备一份？", "「" + app.name + "」想从明天起，每天第一次打开秋秋机的时候在后台写好" + d.title + "，一天花一次调用。三天没打开它就自己停，再打开又接着备。随时在「改一改」里关。", () => { try { put(); } catch (e) { say(S(e.message)); ok(false); return; } patchApp(app.id, { daily: 1, opened: Date.now() }); if (g.AutoGate) g.AutoGate.claim("maker|" + app.id, schedDayKey(new Date())); ok(true); }, "开", () => ok(false), { danger: false })); },
+      closet: async ([w]) => { const l = Array.isArray(w) ? w.map(S) : w ? [S(w)] : ["me"]; allow(l.filter(x => x !== "me")); const mine = l.indexOf("me") >= 0 && (await seeOk(["closet"])).indexOf("closet") >= 0; return pr.current.onCloset(l.filter(x => x !== "me" || mine)); },
+      schedule: async ([w]) => pr.current.onSchedule(allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me")),
+      emotes: async ([o]) => pr.current.onEmotes(allow(o && o.who).filter(x => x !== "me"), Math.max(1, Math.min(40, Number(o && o.max) || 24))),
+      post: async ([o]) => { o = o || {}; const text = S(o.text).trim().slice(0, 4000), image = /^data:image\//.test(S(o.image)) ? S(o.image) : ""; if (!text && !image) throw new Error("没有要发的内容"); return handAsk(MM().PostPage, { init: { to: o.to === "forum" ? "forum" : "moments", text, image, title: S(o.title).trim().slice(0, 40), board: S(o.board) } }).then(Boolean); },
+      record: async ([o]) => { voice.stop(false); return handAsk(MM().RecordPage, { req: o || {} }); },
       widget: async ([o]) => { o = o || {}; const html = MH.cleanWidget(o.html), on = (loadJSON("x_homeDecorations", []) || []).some(x => x && x.id === "d_mkw_" + app.id), put = () => { if (saveJSON(WK(app.id), html) === false) throw new Error("存不下了"); g.dispatchEvent(new Event("makerwidget")); };
         if (on) { put(); if (!o.update) say("主屏上那块换好了"); return true; } if (o.update) return false; if (!g.__homePutMakerWidget) throw new Error("主屏还没打开过：回主屏待一下再来点");
         const size = await handAsk(MH.WidgetPage, { html, size: MH.SIZES.some(x => x[0] === o.size) ? o.size : "square" }); if (!size) return false; put(); g.__homePutMakerWidget(app.id, size); say("摆到主屏最后一页了"); return true; },
@@ -440,7 +464,7 @@
           try { return await BG().start(key, { label: "在写" }, async update => {
             const v = await pr.current.onWrite({ app: app.name, ask: ask.slice(0, 20000), ids, lore, images: MH.pics(o.images), chat: o.chat !== false, json: json.slice(0, 4000), route: routeOf(o), onText: (d, full) => { const n = Date.now(); if (n - last > 160) { last = n; update({ text: S(full) }); } } });
             if (name && appOf(app.id)) putData(app.id, name, v); return v; }); } finally { if (off) off(); } }); },
-      say: async ([o]) => { const id = allow(o && o.who)[0]; if (!id || id === "me") throw new Error("要先选一个角色"); const ask = S(o.ask).trim(); if (!ask) throw new Error("没说发生了什么"); const lore = loreOf(o); return work(() => pr.current.onSay({ app: app.name, id, lore, images: MH.pics(o.images), route: routeOf(o), ask: ask.slice(0, 8000) })); },
+      say: async ([o]) => { const id = allow(o && o.who)[0]; if (!id || id === "me") throw new Error("要先选一个角色"); const ask = S(o.ask).trim(); if (!ask) throw new Error("没说发生了什么"); const lore = loreOf(o); return work(() => pr.current.onSay({ app: app.name, id, lore, emote: o.emote === true, images: MH.pics(o.images), route: routeOf(o), ask: ask.slice(0, 8000) })); },
       draw: async ([o]) => { o = o && typeof o === "object" ? o : { ask: S(o) }; const ask = S(o.ask).trim(); if (!ask) throw new Error("没说要画什么");
         const ids = allow(o.who), lore = loreOf(o), name = S(o.saveAs).trim();
         return work(async () => BG().start(taskOf(name || Math.random().toString(36).slice(2)), { label: "在画" }, async () => {
@@ -607,6 +631,7 @@
     const row = (part, zh, fn, hint) => h("button", { key: part, "data-wk": "makerrow", "data-part": part, onClick: fn, className: "active:opacity-70", style: { width: "100%", minHeight: 48, padding: "8px 0", border: "none", borderBottom: "1px solid " + c.line, background: "transparent", textAlign: "left", color: part === "del" ? "#a23b34" : c.ink, fontFamily: F_BODY, fontSize: fs(14.5) } }, zh, hint ? h("div", { style: { fontSize: fs(12), color: c.sub, marginTop: 2, lineHeight: 1.5 } }, hint) : null);
     const NW = g.NestWatch, [nestOn, setNestOn] = useState(!!(NW && NW.makerOn && NW.makerOn()));
     useEffect(() => { let live = true; if (!nestOn && NW && NW.makerReady) NW.makerReady().then(ok => { if (live && ok) setNestOn(true); }); return () => { live = false; }; }, []);
+    const [who, setWho] = useState(false), tell = (app.tell || []).map(id => props.allChars.find(x => x.id === id)).filter(Boolean), daily = app.daily && g.MakerMore.dailyOf(app.id);
     const [hang, setHang] = useState(false), lore = (app.lore || []).filter(id => (props.loreEntries || []).some(e => e.id === id)), tone = toneOf(app);
     const bareIn = (big, x) => Object.assign({ display: "block", width: "100%", boxSizing: "border-box", minHeight: 40, padding: 0, border: "none", borderBottom: "1px solid " + c.line, borderRadius: 0, background: "transparent", color: big ? c.ink : c.sub, fontFamily: big ? F_DISPLAY : F_BODY, fontSize: fs(big ? 21 : 16), outline: "none" }, x);
     const lab = x => h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, margin: "18px 0 6px" } }, x);
@@ -627,6 +652,8 @@
           row("polish", "再打磨一遍", () => { keep(); onPolish(); }, "功能不动，只把样子磨好看。能贴上现在的截图给它看。"),
           app.home !== false ? row("where", "去主屏上看看它", () => { keep(); props.onShowHome("mk_" + app.id); }, "新的都放在主屏最后一页。长按图标能拖到前面几页，也能收进文件夹。") : null,
           h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 52, borderBottom: "1px solid " + c.line, fontFamily: F_BODY, fontSize: fs(14.5) } }, "放在主屏上", h(Toggle, { on: app.home !== false, onChange: () => patchApp(app.id, { home: app.home === false }) })),
+          row("tell", tell.length ? "知道你在里面做了什么：" + tell.map(x => x.remark || x.name).join("、") : "让TA知道你在里面做了什么", () => tell.length ? requestAppConfirm("不让" + tell.map(x => x.remark || x.name).join("、") + "知道了？", "以前记的也一起收掉。想换人，收掉以后再挑一次。", () => { patchApp(app.id, { tell: [] }); g.MakerMore.dropLog(app.id); say("收掉了"); }, "收掉", undefined, { danger: false }) : setWho(true), tell.length ? "聊天时TA心里有数，会顺口提起。点一下能收掉、换人。" : "挑了谁，聊天时TA就知道你什么时候打开过、做成了什么。不花调用。"),
+          daily ? row("daily", "每天备一份：" + daily.title, () => requestAppConfirm("不用每天备了？", "已经写好的都还在，以后想要再去 app 里开。", () => { patchApp(app.id, { daily: 0 }); drop(g.MakerMore.YK(app.id)); say("停了"); }, "停掉", undefined, { danger: false }), "每天第一次打开秋秋机时在后台写好，一天花一次调用；三天没打开它就先停着。点一下停掉。") : null,
           row("lore", lore.length ? "挂着 " + lore.length + " 条世界书" : "挂世界书", () => setHang(true), lore.length ? (props.loreEntries || []).filter(e => lore.indexOf(e.id) >= 0).map((e, i) => h("span", { key: e.id }, i ? "、" : "", transShow(S(e.title) || "没起名的一条"))) : "它写东西、画图、让人说话的时候都照着这几条来，不用改代码。"),
           (app.lifeOk || []).length ? row("life", "它能看：" + app.lifeOk.map(k => (g.MakerHands.LIFE[k] || [k])[0]).join("、"), () => requestAppConfirm("不给「" + app.name + "」看了？", "它下次想看的时候会再问你一次。", () => { patchApp(app.id, { lifeOk: [] }); say("收回来了"); }, "收回", undefined, { danger: false }), "只能看，不能改。点一下收回。") : null,
           row("desk", mate ? "回去和" + (mate.remark || mate.name) + "接着商量" : "拉一个角色一起改", () => { keep(); onDesk(!!mate); }, mate ? null : "你俩边聊边改，聊好了一次改进去。"),
@@ -639,6 +666,7 @@
           versOf(app.id).length ? row("undo", "以前的版本（" + versOf(app.id).length + "）", () => { keep(); onVers(); }, "改坏了从这儿挑一版换回来；换下来的这一版也会留着。最多留 " + VER_MAX + " 版。") : null,
           row("clear", "清空它存的东西", () => requestAppConfirm("清空「" + app.name + "」存的东西？", "它自己记下的内容都会没有，app 还在。想留就先进 app 里复制出来。", () => { wipeData(app.id); patchApp(app.id, { cast: [], loreOk: [], lifeOk: [] }); say("清空了"); }, "清空")),
           row("del", "删掉这个 app", () => requestAppConfirm("删掉「" + app.name + "」？", "代码和它存的东西一起没有，找不回来。想留一份就先点「导出成文件」。", () => { delApp(app.id); onBack(); }, "删掉")))),
+      who ? h(PickPage, { c, req: TELL, characters: props.allChars, me: props.me, onDone: ids => { setWho(false); if (ids.length) { patchApp(app.id, { tell: ids }); say("记下了"); } } }) : null,
       hang ? h(LorePage, { c, req: { title: "挂世界书", note: "挑中的一直跟着「" + app.name + "」，它每次用模型都会带上。平时关着的也能挂，只在这个 app 里生效。" }, entries: props.loreEntries, init: lore, onDone: ids => { setHang(false); if (ids) { patchApp(app.id, { lore: ids }); say(ids.length ? "挂上了 " + ids.length + " 条" : "都取下来了"); } } }) : null);
   }
   // 以前的版本：一版一行，写着什么时候换下来的、有多长；点了先问一句再换

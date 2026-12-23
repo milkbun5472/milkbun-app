@@ -7491,6 +7491,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     }
     return c;
   };
+  // 她在自己造的 app 里做了什么（她 2026-12-24）：挑了让谁知道，谁才有。单聊线上线下、通话走 buildBundle，群里走 memberPrivateContextFor
+  //   只说刚才／今天／昨天，不写几点：她开着虚拟时间时，真实的钟点跟聊天里的对不上
+  const makerNoteFor = (char, un) => {
+    const now = Date.now(), rows = (loadJSON("x_makerLog", []) || []).filter(x => x && Array.isArray(x.to) && x.to.indexOf(char.id) >= 0 && now - x.ts < 2 * 86400000).slice(-12); if (!rows.length) return "";
+    const uN = un || userName(profileFor(char.id) || profile), when = ts => now - ts < 3600000 ? "刚才" : new Date(ts).toDateString() === new Date(now).toDateString() ? "今天" : new Date(ts).toDateString() === new Date(now - 86400000).toDateString() ? "昨天" : "前天";
+    return "【" + uN + " 在自己造的小 app 里做了什么】（" + uN + " 让" + char.name + "看得到这些，按先后排。这是背景：聊得上就照自己的性子提一句，聊不上就放着，不逐条报、不追着问；只知道这几行，没写的细节不编。）\n"
+      + rows.map(x => "· " + when(x.ts) + "，「" + String(x.n).slice(0, 12) + "」：" + (x.open ? "打开过" + (x.open > 1 ? " " + x.open + " 次" : "") : String(x.t).slice(0, 80))).join("\n");
+  };
   const ctxFor0 = (char, ctxOpts) => ({
     char,
     chars: characters,
@@ -7898,6 +7906,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     })(),
     // 健康 app 的监督（v74.732）：只给她在「谁看着」里点了名的人，只在饭点前后/她刚记过一餐时出一行，别的时候空＝零 token。
     //   跟生理期那一栏同一档、走同几处（单聊线上/线下/通话都经 ctxFor）；群里不发——那是她跟某一个人之间的约定，不是端上台面的事。
+    makerNote: makerNoteFor(char),
     healthNote: window.HealthCtx ? window.HealthCtx.noteFor(char.id) : "",
     // 日期感知：只有【今天/临近】真有事时才出内容，平时空字符串 → 不进 prompt、零 token（守聊天预算铁律）。
     // 生日（用户/角色自己）+ 日历三视角（世界事件人人知、我的日历按可见名单、角色自己视角）。dateKey 与 calKey 同格式：年-月-日，月 1-based 不补零。
@@ -22245,10 +22254,40 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const makerSay = async o => {
     const char = (characters || []).find(c => c && c.id === o.id), api = char && (makerRoute(o.route, char) || apiFor(char.id));
     if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
+    const emos = o.emote ? makerEmoteList([char.id]).slice(0, 80) : [];
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·TA说话", images: o.images || [],
-      instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + (o.images && o.images.length ? "\n跟着的 " + o.images.length + " 张照片是" + userName(profileFor(char.id) || profile) + "从手机里选给你看的。" : "") + "\n" + stampVoice(char, true) + MAKER_VOICE_RULE.replace(/TA/g, "你") + "\n用你自己的口气，照你此刻的心情和你们的关系来。", schemaHint: "{\"say\":\"你说的或者写的话\"}" });
+      instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + (o.images && o.images.length ? "\n跟着的 " + o.images.length + " 张照片是" + userName(profileFor(char.id) || profile) + "从手机里选给你看的。" : "") + "\n" + stampVoice(char, true) + MAKER_VOICE_RULE.replace(/TA/g, "你") + "\n用你自己的口气，照你此刻的心情和你们的关系来。" + (emos.length ? "\n想配表情包就在 emote 里填一个名字，只能从这些里挑，用不上就留空：" + emos.map(e => e.keyword).join("、") : ""), schemaHint: emos.length ? "{\"say\":\"你说的或者写的话\",\"emote\":\"表情名，可空\"}" : "{\"say\":\"你说的或者写的话\"}" });
     const t = String((d && d.say) || "").trim(); if (!t) throw new Error("TA 没说出话来");
+    if (o.emote) { const e = d.emote ? emoteMatch(emos, String(d.emote)) : null, url = e ? await makerEmoteUrl(e) : ""; return { text: t, emote: url ? { name: e.keyword, url } : null }; }
     return t;
+  };
+  // 再放开的几样（她 2026-12-24「都做了吧」）：衣柜和行程只给文字；表情包把图取成 data 地址，小窗断着网自己取不到
+  const makerCloset = async ids => ids.map(id => ({ id, sets: closetGroups(id === "me" ? myBoxOf("") : ((carryRef.current || {})[id] || {}).outfit).reduce((l, gp) => l.concat(gp.sets.map(x => ({ name: String(x.name || "").trim(), note: String(x.note || "").trim().slice(0, 200), occasion: gp.occasion || "" }))), []) }));
+  const makerSchedule = async ids => ids.map(id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null; const s = schedNowSegFor(c);
+    return { id, name: c.remark || c.name, now: s ? s.idx : -1, list: s ? s.disp.map(x => ({ time: x._charTime || x.time || "", title: String(x.title || ""), place: String(x.location || "") })) : [] }; }).filter(Boolean);
+  const makerEmoteUrl = async e => { try { const u = resolveImg(e.url); if (!u) return ""; const b = await (await fetch(u)).blob(); if (!/^image\//.test(b.type)) return ""; if (b.size > 400000) return await resizeImageFile(b, 240, .85);
+    return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ok(""); r.readAsDataURL(b); }); } catch (x) { return ""; } };
+  const makerEmoteList = ids => { const m = new Map(); (ids.length ? ids : [""]).forEach(id => emotesForChar(id).forEach(e => { if (e && e.keyword && e.url && !m.has(e.keyword)) m.set(e.keyword, e); })); return [...m.values()]; };
+  const makerEmotes = async (ids, max) => (await Promise.all(makerEmoteList(ids).slice(0, max).map(async e => ({ name: e.keyword, url: await makerEmoteUrl(e) })))).filter(x => x.url);
+  const makerPost = async o => {
+    const img = o.image ? await imgToVault(o.image) : "";
+    if (o.to === "forum") { postMyForum(o.board, o.title, o.text, img ? { imageRef: img } : null); return; }
+    postUserMoment({ content: o.text, image: img || undefined }); toast("发到朋友圈了");
+  };
+  // 每天备一份：她在 app 里点过头的那几个，每天第一次醒来写一份存进去。三天没打开的先停着；成不成一天只写一次
+  const makerDailySweep = async () => {
+    if (!autoRefreshOn("maker") || !window.AutoGate) return; const today = schedDayKey(new Date());
+    for (const a of (loadJSON("x_makerApps", []) || []).filter(x => x && x.daily && Date.now() - (x.opened || 0) < 3 * 86400000).slice(0, 5)) {
+      await window.AutoGate.run("maker|" + a.id, today, async () => {
+        const r = loadJSON("x_mkDaily_" + a.id, null); if (!r || !r.ask) return false; if (window.LazyMods) await window.LazyMods.load("maker");
+        const was = window.Maker.dataOf(a.id)[r.saveAs], last = was && was.value ? (typeof was.value === "string" ? was.value : JSON.stringify(was.value)).slice(0, 1500) : ""; let wx = "";
+        if (r.weather) try { const me = realGeo(), w = me && isFinite(me.lat) ? await weatherFor(me.lat, me.lng) : null; if (w) wx = "\n今天的天气：" + wmoZh(w.code) + "，" + w.lo + " 到 " + w.hi + " 度。"; } catch (e) {}
+        const v = await makerWrite({ app: a.name, ids: (r.ids || []).filter(id => id === "me" || (characters || []).some(c => c && c.id === id)), lore: r.lore || [], images: [], json: r.json || "", route: a.route || (r.cheap ? "bg" : ""),
+          ask: r.ask + "\n\n今天是 " + new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "long" }) + "。" + wx + (last ? "\n上一次写的是下面这份，这次写新的，别重样：\n" + last : "") });
+        const d = new Date(), p = n => String(n).padStart(2, "0"), cur = window.Maker.appOf(a.id); if (!cur || !cur.daily) return true;
+        window.Maker.putData(a.id, r.saveAs, { date: d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()), value: v }); return true;
+      }, { maxTries: 1 });
+    }
   };
   // 伸手的那几样（她 2026-12-23）：提醒进备忘录、安排进她自己的日历；那一页她已经改过、点过了
   const makerRemind = async o => {
@@ -22283,7 +22322,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const had = (loadJSON("x_makerApps", []) || []).map(x => x && x.name).filter(Boolean).slice(0, 30);
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·一起造",
       instruction: "你和" + me + "正用手机上的「造物集」一起做一个小 app，边做边发消息聊。这是你俩在一块儿玩，不是你在接单：" + me + "拿主意，你有想法就说，没想法就不硬凑，也可以逗两句、岔开、嫌弃、顺嘴提起别的；不用每次都总结、列几条、反问需求。代码由手机来写，" + me + "点了按钮才写。\n"
-        + "【手机做得到的】页面能点、能画、能动，样子随便做；能让模型现写一段内容，能让你或别人在里面开口说话，能画图（带上谁就画谁），能放照片、也给你看，能用你的声音念出来，能照世界书的设定来，能把里面的东西转发到聊天、让人记住，做过的都存得住；也接得上日历、天气、提醒和主屏。这是手机的本事，不是点子，别照着它报菜名。\n"
+        + "【手机做得到的】页面能点、能画、能动，样子随便做；能让模型现写一段内容，能让你或别人在里面开口说话，能画图（带上谁就画谁），能放照片、也给你看，能用你的声音念出来，能照世界书的设定来，能把里面的东西转发到聊天、让人记住，做过的都存得住；也接得上日历、天气、提醒和主屏；看得到衣柜和行程，能录音、发朋友圈和论坛，能每天自己备一份新的。这是手机的本事，不是点子，别照着它报菜名。\n"
         // 她 2026-12-24「为啥问他们做啥大家都提记账」：原来那段头一句是「能记东西」、末尾是看账本，又没说点子从哪儿来，谁都挑最顺手的那个
         + (o.app || o.building ? "" : "【点子从哪儿来】" + me + "问你做什么、或者还没主意的时候，从你自己身上想：你是干什么的、你在意什么、你俩之间最近真有的事、你想跟" + me + "一起玩什么或者想让" + me + "看见什么。换一个人坐在这儿就不会这么提，才算你的点子。人人手机里都有的那种通用小工具（记账、待办、打卡、倒计时一类）别提，除非" + me + "先说要。说得出打开以后第一眼看见什么、能在里面干什么。" + me + "已经有主意了，就顺着往下聊，别另起一个。\n"
           + (had.length ? "已经做过的，别再提一样的：" + had.join("、") + "\n" : ""))
@@ -24192,7 +24231,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     schedRunRef.current = true;
     try {
       for (const j of jobs) {
-        // 日程一周才排一次：没成照旧隔两小时再试，最多三次（全局默认是一期一次）
         await window.AutoGate.run(j.gateKey, j.weekKey,
           () => genScheduleWeek(j.c, { from: j.from, count: j.count, silent: true }));
       }
@@ -25215,7 +25253,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const bad = (chatsRef.current[c.id] || []).some(m => m && m.kind === "stampbdletter" && m.stampBdLetter && (m.stampBdLetter.anniv || m.stampBdLetter.mile) && m.stampBdLetter.to !== want);
       if (bad) pChat(c.id, p => p.map(m => m && m.kind === "stampbdletter" && m.stampBdLetter && (m.stampBdLetter.anniv || m.stampBdLetter.mile) && m.stampBdLetter.to !== want ? { ...m, stampBdLetter: { ...m.stampBdLetter, to: want } } : m)); }); } catch (e) {}
     const steps = [schedGenAllToday, schedMaybeSelfRevise, walletCatchAllToday,
-      desireMuseAllToday, desireTendAllToday, phoneWeeklySweep, autoImpressionSweep, astroSignSweep];
+      desireMuseAllToday, desireTendAllToday, phoneWeeklySweep, autoImpressionSweep, astroSignSweep, makerDailySweep];
     for (const step of steps) { try { await step(); } catch (e) {/* 一步失手不拖累后面几步 */ } }
   };
   // 打开 app 当天第一次就给所有人生成今日行程（每天一次）；随后看有没有人临时起意改计划
@@ -27280,7 +27318,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 旁观群（群友 2026-10-20）：她不在这个群里。原样摆出他跟她刚才的私聊/线下，模型会顺着那段接着跟她说下去，
     //   而不是在群里跟群里的人聊。照样给（这是他真知道的近况），只说清那是【别处的事】。
     const away = opts.spectate ? "（下面是 " + c.name + " 在别处跟用户的往来，用户不在这个群里；这是他心里知道的近况，不是这个群里正在进行的对话——群里该接的是群里的人。）\n" : "";
-    return [mem && "长期记忆：" + mem, gz,
+    return [mem && "长期记忆：" + mem, gz, opts.interop && _pn > 0 && makerNoteFor(c),
       onlyMine && onlyMine.trim() && "记忆库里【只有 " + c.name + " 知道】的事（别的成员并不知情，除非 TA 自己说出来）：\n" + onlyMine.trim(),
       priv && away + c.name + " 最近在别处的往来（私聊、单人线下、别的群，已按真实时间先后排好；方括号里是在哪儿。请和这个群的记录一起按时间理解先后）：\n" + priv,
       offBeats && (priv ? "" : away) + "最近单人线下（带时间，和上面私聊/群聊一起按真实先后理解）：\n" + offBeats,
@@ -43585,6 +43623,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     loreEntries: loreEntries,
     onDesk: makerDesk,
     onBond: makerBond,
+    onCloset: makerCloset,
+    onSchedule: makerSchedule,
+    onEmotes: makerEmotes,
+    onPost: makerPost,
     routes: (apiProfiles || []).map(p => ({ id: p.id, name: p.name || p.model || "没起名的线路" })),
     onShowHome: k => { window.__homeFind = k; setScreen("home"); },
     onMadeWith: makerMadeWith,
