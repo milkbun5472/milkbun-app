@@ -5372,7 +5372,6 @@ function PhoneCarry({
   const t = useTheme();
   const [pick, setPick] = useState(false);
   // 换房间（她 2026-12-05：查手机也能看小房间里的他；「说是隐蔽但是搞个看得见的入口不然没人找得到」）
-  const [roomPick, setRoomPick] = useState(false);
   const [open, setOpen] = useState(null);
   const [deskPage, setDeskPage] = useState(0);
   // ── 「看TA玩」：TA自己在刷手机，我在旁边看（js/phone-watch.js 是词表和落盘那一份）──
@@ -6645,7 +6644,7 @@ function PhoneCarry({
     h("span", { "aria-hidden": "true", style: { fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, "\u2315"),
     h("input", {
       value: q, onChange: e => setQ(e.target.value),
-      placeholder: T("在他手机里搜…"),
+      placeholder: phoneRoomId && phoneRoomId !== "main" ? T("在「" + (phoneRoomName || "小房间") + "」里的手机里搜…") : T("在他手机里搜…"),
       "aria-label": T("在他手机里搜"),
       style: { flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink }
     }),
@@ -6653,7 +6652,8 @@ function PhoneCarry({
   // ⚠️「手机外观设置」不在顶栏了：那是【偶尔做一次】的事，不该常驻着占掉搜索的位置。
   // 改成桌面上的一个 app 图标（她 2026-09-01 定）。
   h("div", { className: "flex items-center justify-end shrink-0", style: { width: 34 } },
-    h("button", { onClick: () => setPick(true), className: "active:opacity-50", "aria-label": "切换角色" }, h(Avatar, { character: char, size: 28, radius: 9 })))),
+    h("button", { onClick: () => setPick(true), "data-wk": "phoneroombtn", "data-on": phoneRoomId && phoneRoomId !== "main" ? "1" : "0", className: "active:opacity-50", "aria-label": onPhoneRoom && (phoneRooms || []).length > 1 ? "换房间、切换角色" : "切换角色", style: { position: "relative" } }, h(Avatar, { character: char, size: 28, radius: 9 }),
+      phoneRoomId && phoneRoomId !== "main" ? h("span", { "data-wk": "phoneroomdot", style: { position: "absolute", right: -3, bottom: -3, width: 10, height: 10, borderRadius: 999, background: t.ink, border: "2px solid " + t.bg2 } }) : null))),
   // 名字和头像顶栏已经有了，这儿不再顶一大块（她 2026-08-29：「那一大块角色名也删了吧」）
   // 搜索条已经并进顶栏（她 2026-09-01：「搜索键缩短放顶上时间那块地方」），
   // 这儿不再单占一条。
@@ -6676,13 +6676,7 @@ function PhoneCarry({
       r.title ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.45, wordBreak: "break-word" } }, PTX(r.title)) : null,
       r.text ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.65, marginTop: 3, wordBreak: "break-word" } },
         r.text.length > 60 ? r.text.slice(0, 60) + "…" : r.text) : null))) : null,
-  !q.trim() && h("div", { className: "shrink-0 px-5 pb-1 flex items-center justify-between" },
-  // 左边原来空着（「向左滑还有一页」她 2026-09-01 说去掉）：放换房间那颗——在哪间房一眼看得见，点开挑别的房间
-  onPhoneRoom && (phoneRooms || []).length > 1 ? h("button", { "data-wk": "phoneroombtn", "data-on": phoneRoomId && phoneRoomId !== "main" ? "1" : "0", onClick: () => setRoomPick(true), className: "active:opacity-60 flex items-center",
-    style: { gap: 5, minHeight: 28, padding: "3px 10px", borderRadius: 999, background: phoneRoomId && phoneRoomId !== "main" ? t.ink : "rgba(255,255,255,.6)", border: "1px solid rgba(30,28,24,.12)", color: phoneRoomId && phoneRoomId !== "main" ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", maxWidth: 200 } },
-    h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, phoneRoomId && phoneRoomId !== "main" ? "在：" + (phoneRoomName || "小房间") : "主聊天的手机"),
-    h("span", { style: { opacity: .7, flexShrink: 0 } }, "· 换房间")) : h("div", null),
-  h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".04em", color: t.fog } }, layout.label)),
+  // 换房间那一行（她 2026-12-23「太占位置了」）：挪进右上角头像弹出来的那张里；排版名那行小字一起去掉，桌面往上多一截
   deskEdit ? h("style", null, "@keyframes phonejig{0%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg)}100%{transform:rotate(-1.6deg)}}.phonejiggle{animation:phonejig .3s ease-in-out infinite}") : null,
   deskEdit && !q.trim() ? h("div", { className: "shrink-0 flex items-center justify-between px-5", style: { paddingBottom: 4 } },
     h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "拖着图标换位置，拖到左右边上翻页"),
@@ -6704,16 +6698,15 @@ function PhoneCarry({
     "aria-label": "第 " + (i + 1) + " 页",
     style: { width: i === deskPage ? 15 : 6, height: 6, borderRadius: 9, background: i === deskPage ? t.ink : "rgba(30,28,24,.25)", transition: "all .2s" }
   }))),
-  h("div", { "data-wk": "block", "data-deskdock": "1", className: "shrink-0 mx-4 mb-3 px-3 py-2 grid grid-cols-4", style: { borderRadius: 25, background: "rgba(255,255,255,.66)", border: "1px solid rgba(255,255,255,.74)", boxShadow: "0 12px 30px rgba(35,31,25,.11)" } }, desk.dock.map((k, i) => slot(k, "dock", 0, i, true))), roomPick && onPhoneRoom && h(Sheet, { onClose: () => setRoomPick(false) },
-    h(Eyebrow, { style: { marginBottom: 6 } }, "看哪间房里的他"),
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, "每间房一部手机，app 还是这些，里面是那间房里的他；跟主聊天那部分开存，互不影响。第一次打开哪个 app 才生成。"),
-    h("div", { "data-wk": "phoneroomlist", className: "space-y-1 max-h-72 overflow-y-auto" }, (phoneRooms || []).map(r => { const on = (phoneRoomId || "main") === r.id;
-      return h("button", { key: r.id, "data-on": on ? "1" : "0", onClick: () => { onPhoneRoom(r.id); setRoomPick(false); setOpen(null); }, className: "w-full text-left py-2.5 active:opacity-60", style: { display: "block", borderBottom: "1px solid " + t.line } },
-        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: on ? t.ink : t.sub, fontWeight: on ? 700 : 400 } }, on ? "● " : null, PTX(r.name)),   // 译文那一份是元素，不能拿字符串拼（拼了显示成 [object Object]）
-        r.scenario ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, PTX(r.scenario)) : null); }))),
+  h("div", { "data-wk": "block", "data-deskdock": "1", className: "shrink-0 mx-4 mb-3 px-3 py-2 grid grid-cols-4", style: { borderRadius: 25, background: "rgba(255,255,255,.66)", border: "1px solid rgba(255,255,255,.74)", boxShadow: "0 12px 30px rgba(35,31,25,.11)" } }, desk.dock.map((k, i) => slot(k, "dock", 0, i, true))),
   pick && h(Sheet, {
     onClose: () => setPick(false)
-  }, h(Eyebrow, {
+  }, onPhoneRoom && (phoneRooms || []).length > 1 ? h("div", { "data-wk": "phoneroompick", style: { marginBottom: 16 } },h(Eyebrow, { style: { marginBottom: 6 } }, "看哪间房里的他"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, "每间房一部手机，app 还是这些，里面是那间房里的他；跟主聊天那部分开存，互不影响。第一次打开哪个 app 才生成。"),
+    h("div", { "data-wk": "phoneroomlist", className: "space-y-1 max-h-72 overflow-y-auto" }, (phoneRooms || []).map(r => { const on = (phoneRoomId || "main") === r.id;
+      return h("button", { key: r.id, "data-on": on ? "1" : "0", onClick: () => { onPhoneRoom(r.id); setPick(false); setOpen(null); }, className: "w-full text-left py-2.5 active:opacity-60", style: { display: "block", borderBottom: "1px solid " + t.line } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: on ? t.ink : t.sub, fontWeight: on ? 700 : 400 } }, on ? "● " : null, PTX(r.name)),   // 译文那一份是元素，不能拿字符串拼（拼了显示成 [object Object]）
+        r.scenario ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, PTX(r.scenario)) : null); }))) : null, h(Eyebrow, {
     style: {
       marginBottom: 12
     }
