@@ -546,6 +546,9 @@
     const d = deskOf(id) || { charId: "", rows: [], cut: 0 }, app = d.appId ? appOf(d.appId) : null, ta = props.allChars.find(x => x.id === d.charId), taName = ta ? ta.remark || ta.name : "TA";
     const [txt, setTxt] = useState(() => { const t = S(d.draft); return d.rows.some(r => r.role === "user" && S(r.content) === t.trim()) ? "" : t; }), [err, setErr] = useState(""), [berr, setBerr] = useState(""), [peek, setPeek] = useState(true);
     const box = useRef(null), inp = useRef(null), draft = useRef(txt); draft.current = txt;
+    const [mem, setMem] = useState(null), [memBusy, setMemBusy] = useState(false), talked = d.rows.filter(r => r.role === "user").length > 0 && d.rows.some(r => r.role === "assistant");
+    const memAsk = async () => { if (memBusy) return; setMemBusy(true); try { setMem(await props.onDeskMem({ id: d.charId, rows: d.rows, app: app ? app.name : "" })); } catch (e) { say(S(e && e.message || e).slice(0, 80)); } setMemBusy(false); };
+    const memKeep = async () => { const t = S(mem).trim(); if (!t) return; try { await props.onRemember({ app: { id: app ? app.id : "", name: app ? app.name : "造物集" }, ids: [d.charId], text: t }); setMem(null); } catch (e) { say(S(e && e.message || e).slice(0, 80)); } };
     const talk = BG().useTask(talkKey(id), () => setErr(""), e => setErr(S(e))), build = BG().useTask(buildKey(d.appId || id), () => { setBerr(""); setPeek(true); }, e => setBerr(S(e)));
     // 没发完的字随手存：原来只在离开这一页时存，发出去以后直接关掉 app，存着的还是老那份，重进又冒出来（她 2026-12-24）
     const keepDraft = () => { const x = deskOf(id); if (x && S(x.draft) !== draft.current) saveJSON(TK(id), Object.assign({}, x, { draft: draft.current })); };
@@ -576,9 +579,19 @@
         build.busy ? h("div", { "aria-hidden": "true", style: { height: 3, marginTop: 6, background: c.line, overflow: "hidden" } }, h("div", { className: "animate-pulse", style: { height: 3, background: c.dye, width: Math.min(94, 8 + 86 * (1 - Math.exp(-((build.progress && build.progress.n) || 0) / 14000))) + "%", transition: "width .6s" } })) : null),
       h("button", { "data-wk": "makerbtn", "data-part": "deskmake", disabled: build.busy, onClick: () => make(""), className: "active:opacity-70", style: Object.assign(css.btn(c, true), { flexShrink: 0, padding: "0 14px", opacity: build.busy ? .45 : 1 }) }, build.busy ? "做着呢" : app ? "照刚才说的改" : "动手"));
     const big = () => { const w = deskWant(d, props.me.name, taName); if (!w) { say("先说说想做个什么"); return; } onPlan(w); };
-    return h("div", { "data-wk": "makerdesk", className: "h-full flex flex-col", style: { background: c.bg, color: c.ink } },
+    return h("div", { "data-wk": "makerdesk", className: "h-full flex flex-col", style: { position: "relative", background: c.bg, color: c.ink } },
       h(Head, { zh: taName, sub: talk.busy ? "正在输入" : "一起造", bg: "transparent", ink: c.ink, onBack,
-        right: app ? h("button", { "data-wk": "makerbtn", "data-part": "peek", onClick: () => setPeek(x => !x), style: Object.assign(css.link(c), { minWidth: 44 }) }, peek ? "收起" : "看app") : null }),
+        right: h("div", { style: { display: "flex", alignItems: "center" } },
+          talked && props.onDeskMem ? h("button", { "data-wk": "makerbtn", "data-part": "deskmem", disabled: memBusy, onClick: memAsk, style: Object.assign(css.link(c), { minWidth: 44, opacity: memBusy ? .5 : 1 }) }, memBusy ? "在记…" : "记进记忆") : null,
+          app ? h("button", { "data-wk": "makerbtn", "data-part": "peek", onClick: () => setPeek(x => !x), style: Object.assign(css.link(c), { minWidth: 44 }) }, peek ? "收起" : "看app") : null) }),
+      mem != null ? h("div", { "data-wk": "makerdeskmem", onClick: () => setMem(null), style: { position: "absolute", inset: 0, zIndex: 8, background: "rgba(20,30,40,.35)", display: "flex", alignItems: "flex-end" } },
+        h("div", { onClick: e => e.stopPropagation(), style: { width: "100%", background: c.card, borderRadius: "12px 12px 0 0", padding: "16px 16px", paddingBottom: "calc(14px + " + COMPOSER_PAD_BOTTOM + ")", fontFamily: F_BODY } },
+          h("div", { style: { fontSize: fs(15), fontWeight: 600, color: c.ink } }, taName + "会这样记住这次"),
+          h("div", { style: { fontSize: fs(12), color: c.sub, margin: "4px 0 10px", lineHeight: 1.6 } }, "哪里不对直接改，点「记下来」才存进TA的记忆，单聊里TA也会想起来。"),
+          h("textarea", { "data-wk": "input", "aria-label": "记忆", value: mem, onChange: e => setMem(e.target.value), rows: 7, style: css.field(c) }),
+          h("div", { style: { display: "flex", gap: 8, marginTop: 10 } },
+            h("button", { "data-wk": "makerbtn", "data-part": "memno", onClick: () => setMem(null), style: Object.assign(css.btn(c), { flex: 1 }) }, "算了"),
+            h("button", { "data-wk": "makerbtn", "data-part": "memok", disabled: !S(mem).trim(), onClick: memKeep, style: Object.assign(css.btn(c, true), { flex: 1 }) }, "记下来")))) : null,
       bench,
       showApp ? h("div", { "data-wk": "makerdeskapp", style: { flex: "1 1 54%", minHeight: 0, borderBottom: "2px solid " + c.dye } }, h(Runner, { key: app.id + ":" + app.ts, app, props, c, inDesk: true, onBack: () => setPeek(false), onFix: make })) : null,
       h("div", { ref: box, "data-wk": "makerdesktalk", style: { flex: "1 1 46%", minHeight: 0, overflowY: "auto", padding: "4px 12px 14px" } },
