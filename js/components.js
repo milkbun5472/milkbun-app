@@ -7801,6 +7801,13 @@ function Home({
   const [extraPage, setExtraPage] = useState(false);
   const extraPageRef = useRef(false); extraPageRef.current = extraPage;
   const goPage = function (np) { setPage(np); try { localStorage.setItem("x_homePage", String(np)); } catch (e) {} };
+  // 造物集「去主屏上看看它」：带着图标的 key 回主屏，翻到它在的那一页（收进文件夹的，翻到那个文件夹）
+  useEffect(function () {
+    var find = window.__homeFind; window.__homeFind = ""; if (!find) return;
+    var now = window.__homeNow && window.__homeNow(), f = (now && now.folders) || {};
+    var hit = ((now && now.pages) || []).findIndex(function (pg) { return pg.some(function (k) { return k === find || (f[k] && (f[k].keys || []).indexOf(find) >= 0); }); });
+    if (hit >= 0) goPage(hit);
+  }, []);
   // 「他翻你的手机」那段录像要在主屏上真的一页页滑过去找 app（peek-phone.js）：只借翻页这一个动作，
   //   ⚠️不碰主屏任何布局（施工规则/home-screen-layout.md）。
   useEffect(function () {

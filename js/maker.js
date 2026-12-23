@@ -107,12 +107,14 @@
     + "\n- qiu.save(名字, 值)、qiu.load(名字, 没存过时给什么)、qiu.remove(名字)、qiu.keys()：存东西，值可以是文字、数字、列表、对象，关掉再开还在。"
     + "\n- qiu.toast(一句话)：弹一句提示。qiu.copy(文字)：复制。qiu.close()：退出这个 app。"
     + "\n【花钱的地方】qiu.write 和 qiu.say 每调一次就花用户一次模型调用：只在用户点了按钮以后才调，不在打开时自动调，不循环调，失败了显示原因和一个「再试一次」让用户自己点。写的过程中按钮变成不能点，界面上看得出正在写。"
+    + "\n【好看】先想清楚它在现实里是一样什么东西，整个页面就长成那样东西：底、材质、形状、按钮、字的摆法都从它身上来，用户一打开就认得出。不做成白底上摞圆角卡片、一排药丸按钮、紫蓝渐变那种到处都一样的页面。一屏里有一个主角，它最大、最显眼，别的让着它；字号拉开至少三档，正文 14px 以上；颜色定一个主调、一个跳出来的强调色，不用一堆颜色。深浅、阴影、纹理用 CSS 渐变和 SVG 画出来。中文字体可以用系统自带的：\"Songti SC\" 宋体、\"Kaiti SC\" 楷体、\"PingFang SC\" 黑体，数字可以用等宽体。"
+    + "\n【动起来】做了一件事，东西要有相应的动作：放下、翻开、滑出来、盖上去，用 CSS 动画，半秒上下；等模型写的时候画面里有东西在动，让人知道它在干活，不是只把按钮变灰。空着的时候也好看，不留一大片白。"
     + "\n【配色】秋秋机现在的颜色在 CSS 变量里：--qiu-bg 底、--qiu-card 卡片、--qiu-ink 字、--qiu-sub 次要的字、--qiu-line 线、--qiu-accent 强调色；想跟着机子就用它们，想有自己的样子就自己定，字和底要看得清。"
     + "\n【写法】点击用 addEventListener 绑，不写 onclick=\"\"；用户写的、模型写的字放进页面用 textContent，不拼进 innerHTML；按钮高度不小于 44px，输入框字号不小于 16px；没有内容时说一句能做什么；不用 alert、confirm、prompt。"
     + "\n【名字和图标】<title> 里写 app 名，最多 8 个字；<meta name=\"description\" content=\"\"> 里一句话说它是干什么的；图标放在 <script type=\"image/svg+xml\" id=\"appicon\"> 里，一个 viewBox=\"0 0 24 24\" 的 svg，只用线条，fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"，圆头圆角。";
   const buildInstruction = (want, cur) => SPEC
     + (cur ? "\n\n【现在这一份】\n" + cur + "\n\n【用户想改的地方】\n" + want + "\n只改这些，别的保持原样；用户已经存下的东西要还读得出来，save 用过的名字和结构不变。"
-      : "\n\n【用户想要的 app】\n" + want + "\n把它做成一个真能用的 app：想清楚用户打开以后一步一步要做什么，每个按钮点了都有结果。界面有自己的样子，从它是什么东西里长出来。")
+      : "\n\n【用户想要的 app】\n" + want + "\n把它做成一个真能用的 app：想清楚用户打开以后一步一步要做什么，每个按钮点了都有结果。照【好看】【动起来】那两段做到能拿出去给人看的程度，不交草稿。")
     + "\n\n交出完整的一份 HTML，从 <!doctype html> 写到 </html>，不省略、不解释。";
   function parseBuilt(raw) {
     const html = g.GenFrame.pickHtml(raw);
@@ -132,7 +134,7 @@
       const raw = await props.onBuild(buildInstruction(want, cur), (d, full) => { const n = Date.now(); if (n - last > 400) { last = n; update({ n: S(full).length }); } });
       const r = parseBuilt(raw);
       if (!id) { const a = newApp(Object.assign({ src: "mine" }, r)); patchApp(a.id, { want: want.slice(0, 2000) });
-        if (desk && deskOf(desk)) { const mate = deskOf(desk).charId; patchApp(a.id, { desk, mate }); patchDesk(desk, d => ({ appId: a.id, cut: seen, rows: d.rows.concat([{ role: "note", content: "搓出来了：「" + a.name + "」", ts: Date.now() }]) })); saveJSON(DESKS, desksOpen().filter(x => x !== desk)); if (props.onMadeWith) props.onMadeWith(mate, { name: a.name, desc: a.desc }); } say("「" + a.name + "」搓好了，在造物集里"); return a.id; }
+        if (desk && deskOf(desk)) { const mate = deskOf(desk).charId; patchApp(a.id, { desk, mate }); patchDesk(desk, d => ({ appId: a.id, cut: seen, rows: d.rows.concat([{ role: "note", content: "搓出来了：「" + a.name + "」", ts: Date.now() }]) })); saveJSON(DESKS, desksOpen().filter(x => x !== desk)); if (props.onMadeWith) props.onMadeWith(mate, { name: a.name, desc: a.desc }); } say("「" + a.name + "」搓好了，主屏最后一页也有它的图标"); return a.id; }
       if (!appOf(id)) throw new Error("这个 app 已经删掉了");
       setHtml(id, r.html); if (r.icon) patchApp(id, { icon: r.icon }); if (desk) patchDesk(desk, d => ({ cut: seen, rows: d.rows.concat([{ role: "note", content: "改好了", ts: Date.now() }]) })); say("「" + appOf(id).name + "」改好了"); return id;
     });
@@ -263,26 +265,40 @@
     // 换一句：把TA刚说的那几条收回去重说一遍
     const again = () => { patchDesk(id, x => { const r = x.rows.slice(); while (r.length && r[r.length - 1].role === "assistant") r.pop(); return { rows: r, cut: Math.min(x.cut || 0, r.length) }; }); ask(); };
     const make = why => { const want = why ? "打开时报错：" + why + "\n把它修好。" : deskWant(d, props.me.name, taName); if (!want) { say(app ? "先聊聊想改哪里" : "先说说想做个什么"); return; } setBerr(""); startBuild(props, d.appId || "", want, id).catch(() => {}); };
-    const bub = (r, i) => r.role === "note" ? h("div", { key: i, "data-wk": "makerdesknote", style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12), color: c.sub, padding: "8px 0" } }, S(r.content))
-      : h("div", { key: i, "data-wk": "makerdeskrow", "data-who": r.role === "user" ? "me" : "ta", style: { display: "flex", gap: 8, justifyContent: r.role === "user" ? "flex-end" : "flex-start", padding: "4px 0" } },
-        r.role === "user" ? null : h("div", { style: { width: 30, flexShrink: 0 } }, ta && (!i || d.rows[i - 1].role !== "assistant") ? h(Avatar, { character: ta, size: 30 }) : null),
-        h("div", { "data-wk": "makerdeskbub", style: { maxWidth: "76%", padding: "8px 11px", borderRadius: 4, fontFamily: F_BODY, fontSize: fs(14.5), lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere", background: r.role === "user" ? c.dye : c.card, color: r.role === "user" ? c.onDye : c.ink, border: "1px solid " + (r.role === "user" ? c.dye : c.line) } }, r.role === "user" ? S(r.content) : transShow(S(r.content))));
-    const showApp = app && peek;
+    // 跟单聊同一套：两边头像、同一份气泡皮肤、同一颗三个点；连着说的几条只在第一条挂头像
+    const skin = typeof BUBBLE_SKIN === "object" ? BUBBLE_SKIN : {}, me = { id: "me", name: props.me.name, avatarImage: props.me.avatarImage };
+    const row = (who, key, first, kid, kind) => h("div", { key, "data-wk": "makerdeskrow", "data-who": who, className: "flex items-start", style: { gap: 8, flexDirection: who === "me" ? "row-reverse" : "row", marginTop: first ? 14 : 5 } },
+      h("div", { style: { width: 40, flexShrink: 0 } }, first && (who === "me" || ta) ? h(Avatar, { character: who === "me" ? me : ta, size: 40, radius: 10 }) : null),
+      h("div", { "data-wk": "makerdeskbub", "data-kind": kind || "text", style: { maxWidth: "72%", minWidth: 0, padding: kind ? "13px 14px" : "9px 13px", fontFamily: F_BODY, fontSize: fs(14.5), lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", borderRadius: skin.radius == null ? 12 : skin.radius, boxShadow: skin.shadow || "none",
+        background: who === "me" ? skin.myBg || c.dye : skin.charBg || c.card, color: who === "me" ? skin.myText || c.onDye : skin.charText || c.ink, border: (who === "me" ? skin.myBorder : skin.charBorder) || "none" } }, kid));
+    const bub = (r, i) => r.role === "note" ? h("div", { key: i, "data-wk": "makerdesknote", style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12), color: c.sub, padding: "16px 0 2px" } }, S(r.content))
+      : row(r.role === "user" ? "me" : "ta", i, !i || d.rows[i - 1].role !== r.role, r.role === "user" ? S(r.content) : transShow(S(r.content)));
+    const showApp = app && peek, clip = "polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px)";
+    // 工作台那一条：左边是正在做的那张吊牌（没做出来是张空牌），右边是动手的按钮
+    const bench = h("div", { "data-wk": "makerbench", style: { flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: c.card, borderBottom: "1px solid " + c.line } },
+      app ? h(Face, { app, size: 42 }) : h("div", { "aria-hidden": "true", style: { position: "relative", width: 36, height: 44, flexShrink: 0, background: c.line, clipPath: clip } }, h("div", { style: { position: "absolute", inset: 1.5, background: c.bg, clipPath: clip } }), h("div", { style: { position: "absolute", left: 14, top: 7, width: 8, height: 8, borderRadius: 4, border: "1.5px solid " + c.dye } })),
+      h("div", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(16), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, app ? app.name : "一张空吊牌"),
+        h("div", { style: { fontSize: fs(12), color: c.sub, marginTop: 2, fontVariantNumeric: "tabular-nums" } }, build.busy ? (app ? "在改" : "在搓") + (build.progress ? "，写了 " + build.progress.n + " 个字" : "，要等几分钟") : app ? "聊到的一次改进去" : "聊好了再动手"),
+        build.busy ? h("div", { "aria-hidden": "true", style: { height: 3, marginTop: 6, background: c.line, overflow: "hidden" } }, h("div", { className: "animate-pulse", style: { height: 3, background: c.dye, width: Math.min(94, 8 + 86 * (1 - Math.exp(-((build.progress && build.progress.n) || 0) / 14000))) + "%", transition: "width .6s" } })) : null),
+      h("button", { "data-wk": "makerbtn", "data-part": "deskmake", disabled: build.busy, onClick: () => make(""), className: "active:opacity-70", style: Object.assign(css.btn(c, true), { flexShrink: 0, padding: "0 14px", opacity: build.busy ? .45 : 1 }) }, build.busy ? "做着呢" : app ? "照刚才说的改" : "动手"));
     return h("div", { "data-wk": "makerdesk", className: "h-full flex flex-col", style: { background: c.bg, color: c.ink } },
-      h(Head, { zh: app ? app.name : "和" + taName + "一起搓", sub: app ? "和" + taName + "一起搓" : "", bg: "transparent", ink: c.ink, onBack,
+      h(Head, { zh: taName, sub: talk.busy ? "正在输入" : "一起搓", bg: "transparent", ink: c.ink, onBack,
         right: app ? h("button", { "data-wk": "makerbtn", "data-part": "peek", onClick: () => setPeek(x => !x), style: Object.assign(css.link(c), { minWidth: 44 }) }, peek ? "收起" : "看app") : null }),
-      showApp ? h("div", { "data-wk": "makerdeskapp", style: { flex: "1 1 50%", minHeight: 0, borderBottom: "2px solid " + c.dye } }, h(Runner, { key: app.id + ":" + app.ts, app, props, c, inDesk: true, onBack: () => setPeek(false), onFix: make })) : null,
-      h("div", { ref: box, "data-wk": "makerdesktalk", style: { flex: "1 1 50%", minHeight: 0, overflowY: "auto", padding: "10px 14px" } },
-        d.rows.length ? d.rows.map(bub) : h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, lineHeight: 1.8, padding: "14px 4px" } }, app ? "说说「" + app.name + "」哪里想改，" + taName + "会一起出主意。聊好了点「照刚才说的改」。" : "跟" + taName + "说说想做个什么。聊得差不多了点「动手」，才会去写代码。"),
-        talk.busy ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, padding: "6px 0 6px 38px" } }, "在想…") : null,
-        err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", lineHeight: 1.6, padding: "4px 0", wordBreak: "break-word" } }, taName + "没回成：" + err) : null,
-        !talk.busy && last ? h("button", { "data-wk": "makerbtn", "data-part": "again", onClick: last.role === "user" || made ? ask : again, style: Object.assign(css.link(c), { fontSize: fs(12), marginLeft: 34 }) }, last.role === "user" ? "让TA回" : made ? "听听TA怎么说" : "换一句") : null,
-        berr ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", lineHeight: 1.6, padding: "4px 0", wordBreak: "break-word" } }, (app ? "没改成：" : "没搓成：") + berr) : null),
-      h("div", { style: { flexShrink: 0, borderTop: "1px solid " + c.line, padding: "8px 12px", paddingBottom: "calc(8px + " + COMPOSER_PAD_BOTTOM + ")", background: c.bg } },
-        h("button", { "data-wk": "makerbtn", "data-part": "deskmake", disabled: build.busy, onClick: () => make(""), style: Object.assign(css.btn(c), { width: "100%", marginBottom: 8, opacity: build.busy ? .7 : 1 }) }, build.busy ? (app ? "在改…" : "在搓…") + (build.progress ? " 写了 " + build.progress.n + " 个字" : "") + "，可以接着聊" : app ? "照刚才说的改" : "动手"),
-        h("div", { style: { display: "flex", gap: 8, alignItems: "flex-end" } },
-          h("textarea", { ref: inp, "data-wk": "input", "aria-label": "说点什么", value: txt, rows: 1, onChange: e => setTxt(e.target.value), placeholder: "边做边聊", style: Object.assign(css.field(c), { flex: 1, minWidth: 0, minHeight: 44, padding: "9px 12px" }) }),
-          h("button", { "data-wk": "makerbtn", "data-part": "desksend", disabled: talk.busy || !txt.trim(), onClick: send, style: Object.assign(css.btn(c, true), { opacity: talk.busy || !txt.trim() ? .5 : 1 }) }, "说"))));
+      bench,
+      showApp ? h("div", { "data-wk": "makerdeskapp", style: { flex: "1 1 54%", minHeight: 0, borderBottom: "2px solid " + c.dye } }, h(Runner, { key: app.id + ":" + app.ts, app, props, c, inDesk: true, onBack: () => setPeek(false), onFix: make })) : null,
+      h("div", { ref: box, "data-wk": "makerdesktalk", style: { flex: "1 1 46%", minHeight: 0, overflowY: "auto", padding: "4px 12px 14px" } },
+        d.rows.length ? d.rows.map(bub) : h("div", { style: { textAlign: "center", padding: "34px 20px 10px" } },
+          h("div", { style: { display: "inline-flex", alignItems: "center" } }, h(Avatar, { character: me, size: 58, radius: 14 }), h("div", { "aria-hidden": "true", style: { width: 46, borderTop: "2px dashed " + c.dye } }), ta ? h(Avatar, { character: ta, size: 58, radius: 14 }) : null),
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(18), marginTop: 18 } }, app ? "「" + app.name + "」想怎么改" : "想做个什么"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: c.sub, lineHeight: 1.7, marginTop: 6 } }, app ? "跟" + taName + "说说，聊好了点「照刚才说的改」。" : "跟" + taName + "说说，聊好了点上面的「动手」，才会去写代码。")),
+        talk.busy ? row("ta", "typing", !last || last.role === "user" || made, h(TypingDots, { color: c.sub }), "typing") : null,
+        err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", lineHeight: 1.6, padding: "8px 0 0 48px", wordBreak: "break-word" } }, taName + "没回成：" + err) : null,
+        !talk.busy && last ? h("button", { "data-wk": "makerbtn", "data-part": "again", onClick: last.role === "user" || made ? ask : again, style: Object.assign(css.link(c), { fontSize: fs(12), marginLeft: 44 }) }, last.role === "user" ? "让TA回" : made ? "听听TA怎么说" : "换一句") : null,
+        berr ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", lineHeight: 1.6, padding: "8px 4px 0", wordBreak: "break-word" } }, (app ? "没改成：" : "没搓成：") + berr) : null),
+      h("div", { "data-wk": "makerdeskbar", style: { flexShrink: 0, display: "flex", gap: 8, alignItems: "flex-end", borderTop: "1px solid " + c.line, padding: "9px 12px", paddingBottom: "calc(8px + " + COMPOSER_PAD_BOTTOM + ")", background: c.card } },
+        h("textarea", { ref: inp, "data-wk": "input", "aria-label": "说点什么", value: txt, rows: 1, onChange: e => setTxt(e.target.value), placeholder: "边做边聊", style: Object.assign(css.field(c), { flex: 1, minWidth: 0, minHeight: 42, padding: "8px 14px", borderRadius: 21, background: "#fff", lineHeight: 1.5 }) }),
+        // 按下去不抢输入框的焦点，键盘留着能接着打
+        h("button", { "data-wk": "makerbtn", "data-part": "desksend", "aria-label": "发出去", onMouseDown: e => e.preventDefault(), disabled: talk.busy || !txt.trim(), onClick: send, className: "active:opacity-70 disabled:opacity-30 flex items-center justify-center shrink-0", style: { width: 42, height: 42, borderRadius: 999, border: "none", background: c.dye } }, h(ISend, { size: 16, color: "#fff" }))));
   }
 
   // ───────── 吊牌背面：改、导出、删 ─────────
@@ -306,6 +322,7 @@
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, marginTop: 6, lineHeight: 1.6 } }, "改一次花一次调用。改坏了可以退回上一版，存着的东西不动。"),
         err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", marginTop: 8, lineHeight: 1.6, wordBreak: "break-word" } }, "没改成：" + err) : null,
         h("div", { style: { marginTop: 20, borderTop: "1px solid " + c.line } },
+          app.home !== false ? row("where", "去主屏上看看它", () => { keep(); props.onShowHome("mk_" + app.id); }, "新的都放在主屏最后一页。长按图标能拖到前面几页，也能收进文件夹。") : null,
           h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 52, borderBottom: "1px solid " + c.line, fontFamily: F_BODY, fontSize: fs(14.5) } }, "放在主屏上", h(Toggle, { on: app.home !== false, onChange: () => patchApp(app.id, { home: app.home === false }) })),
           row("desk", mate ? "回去和" + (mate.remark || mate.name) + "接着商量" : "拉一个角色一起改", () => { keep(); onDesk(!!mate); }, mate ? null : "你俩边聊边改，聊好了一次改进去。"),
           mate ? row("mate", "换个人一起改", () => requestAppConfirm("换个人一起改？", "和" + (mate.remark || mate.name) + "在这儿聊的话会收掉，app 不动。", () => { keep(); onDesk(false); }, "换人", undefined, { danger: false })) : null,
@@ -335,7 +352,7 @@
     useEffect(() => { if (v.p === "list" && scRef.current) scRef.current.scrollTop = scTop.current; }, [v.p]);
     const to = x => { if (scRef.current) scTop.current = scRef.current.scrollTop; setV(x); };
     const apps = listAll(), cur = v.id ? apps.find(x => x.id === v.id) : null, list = () => setV({ p: "list" });
-    const add = (text, fileName, src) => { const a = newApp(Object.assign(readFileText(text, fileName), { src })); say("「" + a.name + "」挂上了，主屏上也有"); setV({ p: "detail", id: a.id }); };
+    const add = (text, fileName, src) => { const a = newApp(Object.assign(readFileText(text, fileName), { src })); say("「" + a.name + "」挂上了，主屏最后一页也有它的图标"); setV({ p: "detail", id: a.id }); };
     if (cur && v.p === "run") return h(Runner, { key: cur.id, app: cur, props, c, onBack: () => v.from === "home" ? props.onBack() : list(), onFix: e => setV({ p: "detail", id: cur.id, fix: e }) });
     if (cur && v.p === "code") return h(CodePage, { c, title: "代码", init: htmlOf(cur.id), saveZh: "存下", onBack: () => setV({ p: "detail", id: cur.id }), onSave: x => { const r = readFileText(x); setHtml(cur.id, r.html); if (r.icon) patchApp(cur.id, { icon: r.icon }); say("存好了"); setV({ p: "detail", id: cur.id }); } });
     if (cur && v.p === "detail") return h(Detail, { key: cur.id, app: cur, props, c, fix: v.fix, onBack: list, onRun: () => setV({ p: "run", id: cur.id }), onDesk: back => setV(back ? { p: "desk", d: cur.desk } : { p: "mate", id: cur.id }), onCode: () => setV({ p: "code", id: cur.id }) });
@@ -372,7 +389,7 @@
         apps.length ? h("div", { style: grid }, apps.map(a => h("div", { key: a.id }, h(Tag, { c, part: "app", onClick: () => to({ p: "run", id: a.id }) }, face(a)),
           h("button", { "data-wk": "makerbtn", "data-part": "manage", onClick: () => to({ p: "detail", id: a.id }), style: Object.assign(css.link(c), { width: "100%" }) }, "改一改")))) : null,
         head("样板", "点一下就挂到上面，照着改"),
-        h("div", { style: grid }, (g.MakerSamples || []).map(x => { const r = readFileText(x); r.hue = hueOf(r.name); return h(Tag, { key: r.name, c, part: "sample", dashed: true, onClick: () => { const a = newApp(Object.assign({}, r, { src: "mine" })); to({ p: "run", id: a.id }); } }, face(r)); }))));
+        h("div", { style: grid }, (g.MakerSamples || []).map(x => { const r = readFileText(x); r.hue = hueOf(r.name); return h(Tag, { key: r.name, c, part: "sample", dashed: true, onClick: () => { const a = newApp(Object.assign({}, r, { src: "mine" })); say("「" + a.name + "」挂上了，主屏最后一页也有它的图标"); to({ p: "run", id: a.id }); } }, face(r)); }))));
   }
   window.MakerApp = MakerApp;
   g.Maker = { listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, SPEC, CALLS_PER_ASK };

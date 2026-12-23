@@ -43470,6 +43470,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onWrite: makerWrite,
     onSay: makerSay,
     onDesk: makerDesk,
+    onShowHome: k => { window.__homeFind = k; setScreen("home"); },
     onMadeWith: makerMadeWith,
     onBack: () => setScreen("home")
   });else if (screen === "nest") body = h(window.NestApp, {
