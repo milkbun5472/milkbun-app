@@ -18980,7 +18980,8 @@ function UnblockReqCard({ m, character, onRespond, onRetry, busy }) {
   const nm = (character && character.remark) || (character && character.name) || "TA";
   const fromChar = m.from === "char";
   const pending = m.status === "pending";
-  const body = fromChar ? (m.reason || "想和你和好") : (m.plea || "希望你能解除拉黑");
+  // TA 写的申请理由也挂翻译（她 2026-12-23「解除拉黑那块是不是没有挂翻译键」）；她自己写的那份照原样
+  const body = fromChar ? (typeof transShow === "function" ? transShow(m.reason || "想和你和好", m.reasonZh) : (m.reason || "想和你和好")) : (m.plea || "希望你能解除拉黑");
   // 生成失败（她 2026-10-20：「发拉黑解除申请生成失败没办法重试」）：卡上摆一颗「再试一次」，照原话重发，不用重打
   // 早先卡死在「等待回应」的（那时候失败了也不改状态）：这会儿没在生成就直接给（她 2026-10-20 截图：等了两分钟也没按钮）；还在生成的等满五分钟才给
   if (!fromChar && (m.status === "failed" || (pending && (busy ? Date.now() - Number(m.retryTs || m.ts || 0) > 300000 : Date.now() - Number(m.retryTs || m.ts || 0) > 15000)))) {
