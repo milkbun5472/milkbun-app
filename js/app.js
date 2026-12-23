@@ -20989,7 +20989,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 相机里给TA看（她 2026-11-26）：photo/gen＝拍好、画好的这一张，TA 说一句＋在拍立得白边上写一行；live＝她举着相机、把TA放进取景框一起逛，TA 看着画面说一句
   // live：一次可以说好几句（她 2026-11-27「说一句能不能一次很多句，然后可以回看」），prior＝这一路他刚才说过的，接着往下说别重复
-  const cameraLook = async (charId, img, kind, inPhoto, prior) => {
+  const cameraLook = async (charId, img, kind, inPhoto, prior, art) => {
     const char = characters.find(c => c.id === charId);
     const route = apiFor(charId);
     if (!char || !route) throw new Error("请先到设置配置 API");
@@ -20999,7 +20999,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       voice: true, images: img ? [img] : [],
       instruction: live
         ? uName + " 举着手机相机在外面，把你也放进了取景框里，像你们一起在逛（图里就是取景框此刻的样子，你也在画面里）。你看看画面里真有的东西，照你这个人的性子跟她说话：想说几句就几句，一句一条放进 lines，长短、多少跟着你此刻的心情和你平时说话的样子来；只写说出口的话。" + (Array.isArray(prior) && prior.length ? "\n【这一路你刚才说过的】\n" + prior.slice(-12).join("\n") + "\n接着往下说，画面变了就说新看到的，别把说过的再说一遍。" : "") + ""
-        : uName + (kind === "gen" ? " 在相机里让人画了这张，拿给你看" : " 刚用相机拍了这张，拿给你看") + (inPhoto ? "（照片里也有你）" : "") + "，图里就是。say 是你看着这张想跟她说的话，长短跟着你此刻的心情和你平时说话的样子来。caption 是你想亲手写在这张拍立得白边上的一行字，写在照片上留着的那种，短。",
+        : uName + (art ? (art.by === charId ? " 让你画了一张画，这就是你亲手画的那张" : " 让「" + art.name + "」画了一张画，拿给你看") + (art.style ? "（" + art.style + "）" : "") : kind === "gen" ? " 在相机里让人画了这张，拿给你看" : " 刚用相机拍了这张，拿给你看") + (inPhoto ? (art ? "（画里也有你）" : "（照片里也有你）") : "") + "，图里就是。say 是你看着这张想跟她说的话，长短跟着你此刻的心情和你平时说话的样子来。caption 是你想亲手写在这张" + (art ? "画" : "拍立得") + "白边上的一行字，写在" + (art ? "画" : "照片") + "上留着的那种，短。",
       schemaHint: live ? "{\"lines\":[\"一句\",\"又一句\"]}" : "{\"say\":\"你想跟她说的话\",\"caption\":\"写在白边上的一行字\"}",
       logFrom: "相机·给TA看"
     });
@@ -21007,12 +21007,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return { say: String((d && d.say) || "").trim(), caption: String((d && d.caption) || "").trim() };
   };
   // 发进TA的聊天：跟照相馆那张一样走 shareShotToChat（先进本机图库，再搬进聊天图库）；发完TA等她开口
-  const cameraShare = async (charId, blob, caption) => {
+  const cameraShare = async (charId, blob, caption, art) => {
     const char = characters.find(c => c.id === charId);
     if (!char) return false;
     const k = "img_camshare_" + Date.now().toString(36);
     await idbImgPut(k, blob);
-    return shareShotToChat(char, { imgKey: k, desc: caption ? "拍立得，白边上你写了：" + caption : "" });
+    return shareShotToChat(char, { imgKey: k, desc: [art ? (art.by === charId ? "你亲手画的一张画" : "「" + art.name + "」亲手画的一张画") + (art.style ? "（" + art.style + "）" : "") : "", caption ? (art ? "" : "拍立得，") + "白边上你写了：" + caption : ""].filter(Boolean).join("，") });
   };
   // ═══ 相机·旅行（她 2026-11-26）═══
   //   挑几个人、写一个地方，排出几站；一站一站寄明信片：正面是寄信的人在那儿拍的照（自拍／别人帮拍／风景／大家合照，TA 自己挑），
@@ -22127,6 +22127,22 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const t = T(d && d.letter); if (!t) throw new Error("没写出来，再试一次"); return { letter: t };
     }
     throw new Error("unknown");
+  };
+  // 相机·让TA画（群友 2026-12-23 许愿，她 2026-12-24「可以加但是只画人」）：挑谁动笔、画里是谁、用什么画法；画功照动笔那个人的人设。
+  //   提示词跟聊天里他亲手画的那张同一份（buildCharArtPrompt），多告诉它画里是哪几个人
+  const cameraDrawArt = async (by, ids, scene, style) => {
+    if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
+    const char = (characters || []).find(c => c && c.id === by);
+    if (!char) throw new Error("先挑谁来画");
+    const meName = userName(camP()), refs = [];
+    const cast = (ids || []).map(id => id === "me" ? { ...meSubject(null, meName, camMe()), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, 4)
+      .map(c => { if (c.refPhoto) refs.push(c.refPhoto); return { name: c.name, appearance: c.appearance || "", self: c.id === by, ref: c.refPhoto ? refs.length : 0 }; });
+    if (!cast.length) throw new Error("先挑画里是谁");
+    const sc = (style ? "画法：" + style + "。" : "画法他自己挑一种，照他的性子和会不会画来。") + (String(scene || "").trim() || "画的就是这" + (cast.length > 1 ? "几个人在一起" : "个人") + "，姿势和神情照他心里的样子来");
+    const out = await generateSelfieImage(buildCharArtPrompt(char, sc, cast), refs.length ? refs : null, { size: "1024x1024" });
+    const blob = out && (out.blob || (out.url ? await fetch(out.url).then(r => r.blob()).catch(() => null) : null));
+    if (!blob) throw new Error("没拿到图");
+    return blob;
   };
   const cameraGenShot = async (ids, scene, who, o) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
@@ -43347,7 +43363,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 这一档要是一间庭院房，聊天记录就是那间房的（她 2026-09-18：从这条路进来看不到记录）
     recordFor: gardenRecordFor,
     onBack: () => { setGardenEntryWorld(null); setScreen("home"); }
-  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripReshoot: tripReshoot, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onFashionPlan: fashionPlan, onFashionStage: fashionStage, onFashionReshoot: fashionReshoot, onCalPlan: calPlan, onCalMonth: calMonth, onCalReshoot: calReshoot, onPaintPlan: paintPlan, onPaintRoom: paintRoom, onPaintReshoot: paintReshoot, onPaintWrap: paintWrap, onCosPlan: cosPlan, onCosShot: cosShot, onCosReshoot: cosReshoot, onCosWrap: cosWrap, onBallPlan: ballPlan, onBallShot: ballShot, onBallReshoot: ballReshoot, onBallWrap: ballWrap, onSeriesPlan: seriesPlan, onSeriesShot: seriesShot, onSeriesReshoot: seriesReshoot, onSeriesWrap: seriesWrap, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
+  });else if (screen === "trpg") body = h(window.TrpgApp, trpgPropsOf(() => setScreen("home")));else if (screen === "camera") body = h(window.CameraApp, { onGen: cameraGenShot, onDrawArt: cameraDrawArt, onGenCutout: cameraGenCutout, onWriteShot: cameraWriteShot, onLook: cameraLook, onShare: cameraShare, onClosetOf: cameraClosetOf, onGenFit: cameraGenFit, onTripPlan: tripPlan, onTripCard: tripCard, onTripReshoot: tripReshoot, onTripMore: tripMore, onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard, onWorldMore: worldMore, onDriftShot: driftShot, onDriftReshoot: driftReshoot, onDriftDevelop: driftDevelop, onTourPlan: tourPlan, onTourStop: tourStop, onTourReshoot: tourReshoot, onTourFinale: tourFinale, onAdPlan: adPlan, onAdShot: adShot, onAdReshoot: adReshoot, onAdWrap: adWrap, onFashionPlan: fashionPlan, onFashionStage: fashionStage, onFashionReshoot: fashionReshoot, onCalPlan: calPlan, onCalMonth: calMonth, onCalReshoot: calReshoot, onPaintPlan: paintPlan, onPaintRoom: paintRoom, onPaintReshoot: paintReshoot, onPaintWrap: paintWrap, onCosPlan: cosPlan, onCosShot: cosShot, onCosReshoot: cosReshoot, onCosWrap: cosWrap, onBallPlan: ballPlan, onBallShot: ballShot, onBallReshoot: ballReshoot, onBallWrap: ballWrap, onSeriesPlan: seriesPlan, onSeriesShot: seriesShot, onSeriesReshoot: seriesReshoot, onSeriesWrap: seriesWrap, onShowPlan: showPlan, onPlanOne: planOne, closetOf: camClosetOf, onShowGenres: showGenres, onShowEp: showEp, onShowDraw: showDraw, onShowFinale: showFinale, groupMax: GROUP_SHOT_MAX, characters: playChars,   // 配角也能选（她 2026-11-29「相机 app 里面没有 npc」）：playChars＝正式角色在前、配角排后
      meName: userName(camP()), meAvatar: camP() && camP().avatarImage, masks: (masks || []).filter(m => m && m.id && m.id !== maskPrimary).map(m => ({ id: m.id, name: m.name || "未命名面具", avatarImage: m.avatarImage || "" })), primaryMe: { name: userName(profile), avatarImage: profile && profile.avatarImage }, camMask: camMask, onCamMask: setCamMask, toast: toast, onBack: goHome });else if (screen === "theater") body = h(TheaterApp, {
     // 小剧场:if 线沙箱,走线下创作线路;不传世界书/记忆/好感,天然隔离主线
     active: offlineActive,

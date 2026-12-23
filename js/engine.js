@@ -6756,14 +6756,18 @@ function pullPhotoMarker(words) {
   return { words: kept, photo: { kind: kind || "none", scene, ...(face === "true" || face === "false" ? { face: face === "true" } : {}) } };
 }
 // 他亲手画的那一张（photo kind art）：画作本身铺满画面、不当照片、不锁脸；画功照人设——没写会画就是普通人的水平
-function buildCharArtPrompt(char, scene) {
+// cast（可选，相机「让TA画」她 2026-12-24「可以加但是只画人」）：画里是哪几个人，[{ name, appearance, ref }]，ref＝第几张参考图（没有就 0）
+function buildCharArtPrompt(char, scene, cast) {
   const c = char || {}, persona = String(c.persona || c.prompt || "").replace(/\s+/g, " ").slice(0, 900), ap = String(c.appearance || "").trim().slice(0, 300);
   return "这是「" + (c.name || "他") + "」亲手画的一张画。直接画这张画作本身，画面铺满整张图：不是照片，不拍画纸外面的桌子、手、笔，也不是一张精修插画。"
     + "\n【画了什么、用什么画】" + String(scene || "").trim().slice(0, 400)
     + "\n【画功照这个人来】先看下面的人设：写了学过画、美术生、画师、擅长画画，就照那个水平画；写了手残、不会画，或者根本没提画画，就是普通人随手画的水平——线条抖、比例不对、透视歪、上色涂出边，可以笨拙可爱，但不许偷偷画得很专业。"
     + "画法也要像那种画法：简笔画就是几根线和简单形状，铅笔素描有排线和擦痕，水彩有晕染和水渍，油画有笔触和厚涂，蜡笔有颗粒感，板绘就是电子画的样子。"
-    + "画里有人（画了他自己、画了对方）的话，按这个画法和画功去画，不追求像真人，也不用照参考照。画上不写字，除非上面写了要写什么。"
-    + "\n【这个人】" + persona + (ap ? "\n外貌（只在他画自己时作参考，照画功走样也没关系）：" + ap : "");
+    + "画里有人（画了他自己、画了对方）的话，按这个画法和画功去画，不追求像真人" + (cast && cast.length ? "" : "，也不用照参考照") + "。画上不写字，除非上面写了要写什么。"
+    + (cast && cast.length ? "\n【画里是这" + cast.length + "个人】只画人：画面的主角就是下面这" + cast.length + "个人，一个不少、一个不多，每个人都看得见；背景有也只是陪衬。\n"
+      + cast.map(x => "- 「" + x.name + "」" + (x.self ? "（就是画画的人自己）" : "") + (x.appearance ? "：" + String(x.appearance).trim().slice(0, 300) : "") + (x.ref ? "。第" + x.ref + "张参考图是TA的样子" : "")).join("\n")
+      + (cast.some(x => x.ref) ? "\n参考图只用来看这几个人的发型、发色、五官特点和打扮，把这些特点用上面那种画法、照上面的画功画出来，让人认得出是谁；不要把参考图的照片质感和画风搬过来。" : "\n照外貌抓住最好认的几样特点，让人认得出是谁。") : "")
+    + "\n【画画的这个人】" + persona + (ap ? "\n外貌（只在他画自己时作参考，照画功走样也没关系）：" + ap : "");
 }
 if (typeof window !== "undefined") window.buildCharArtPrompt = buildCharArtPrompt;
 function photoCapLine(uName, o) {
