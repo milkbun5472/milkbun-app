@@ -38059,6 +38059,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const postCharGift = (charId, name, rawPrice, rawNote, extra) => {
     const char = characters.find(c => c.id === charId);
     if (!char || !name) return;
+    // 同一件别送两次（她 2026-12-23 截图：同一套内衣，两个人各送了两次）：
+    //   ① 同一个人三天内送过名字差不多的（重 Roll、连着两轮都提到），这回不下单、不扣钱、不发卡
+    //   ② 送的是她心愿单里那件，就从心愿单拿掉——别人刷不到了，也就不会再买
+    const giftKey = x => String(x || "").replace(/[\s·・,，。、()（）【】\[\]]/g, "");
+    const giftSame = (a, b) => { a = giftKey(a); b = giftKey(b); if (!a || !b) return false; if (a === b || a.includes(b) || b.includes(a)) return true;
+      const short = a.length <= b.length ? a : b, long = short === a ? b : a, need = Math.max(6, Math.ceil(short.length * 0.7));
+      for (let i = 0; i + need <= short.length; i++) if (long.includes(short.slice(i, i + need))) return true; return false; };
+    const _gDup = (ordersRef.current || []).find(o => o && o.fromCharId === charId && !(o.kind === "takeout" || o.takeout) && Date.now() - (Number(o.ts) || 0) < 3 * 86400000 && giftSame(o.name, name));
+    if (_gDup) return;
+    { const _w = wishRef.current || []; const _left = _w.filter(x => !(x && giftSame(x.name, name))); if (_left.length !== _w.length) { wishRef.current = _left; saveJSON("x_shopWish", _left); setWish(_left); } }
     const price = giftPrice(charId, name, rawPrice);
     const meName = userName(profileFor(charId));   // TA 给她买的：记账写 TA 那边看到的她
     const note = String(rawNote == null ? "" : rawNote).replace(/\s+/g, " ").trim().slice(0, 240);   // 外语附言带「| 中文」会长一截，别把译文截掉
