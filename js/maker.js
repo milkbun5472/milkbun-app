@@ -140,6 +140,7 @@
     + "\n- qiu.weather({ city, who })：查天气，不花模型调用。city 填一个城市名；who 填选回来的角色 id 就查TA住的地方；都不填就是用户自己所在的城市。返回 { place 地名, temp 现在几度, desc 晴/多云/小雨这样的字, high 今天最高, low 最低, rain 今天下雨的可能（百分数）}。查不到会报错，显示原因就好。"
     + "\n- qiu.where({ city, who })：查一个地方的坐标，返回 { name, lat, lng }，参数跟 weather 一样，可以拿来算两个人隔多远。"
     + "\n- qiu.map({ title, points })：盖一整页地图给用户看，用户关掉才返回。points 是 [{ name, note, city 或 who 或 lat/lng }]，最多 30 个点。小窗里画不了地图，要看地图就用这个。"
+    + "\n- qiu.file({ title, note })：让用户从手机里挑一个文件（照片用 qiu.photo），会先盖一页，用户点了按钮才去挑；没挑就返回 null。返回 { name, type, size, text 或 url }：文字类文件（txt、md、csv、json、字幕这些）给 text 原文，别的给 url（data: 地址）。要留下来就 qiu.save；文字要让模型读，就放进 qiu.write 的 ask 里。"
     + "\n- qiu.songs()：用户「一起听」歌库里的歌，[{ id, title, artist }]，可能是空的。qiu.play(id)：放这一首，在秋秋机自己的播放条里放，关掉 app 还在放。不能搜歌、不能放歌库以外的。"
     + "\n- qiu.toast(一句话)：弹一句提示。qiu.copy(文字)：复制。qiu.close()：退出这个 app。"
     + "\n【花钱的地方】qiu.write、qiu.say、qiu.draw、qiu.speak 每调一次就花用户一次调用：只在用户点了按钮以后才调，不在打开时自动调，不循环调，失败了显示原因和一个「再试一次」让用户自己点。写的过程中按钮变成不能点，界面上看得出正在写。"
@@ -351,7 +352,7 @@
     const ref = useRef(null), live = useRef(true), count = useRef(0), granted = useRef(app.src === "mine" ? CALLS_PER_ASK : 0), hello = useRef(false), asking = useRef(null);
     const [used, setUsed] = useState(0), [busy, setBusy] = useState(0), [err, setErr] = useState(""), [pick, setPick] = useState(null), [depth, setDepth] = useState(2), [round, setRound] = useState(0);
     const pr = useRef(props); pr.current = props;
-    const known = useRef(new Map()), line = useRef(Promise.resolve()), [lorePick, setLorePick] = useState(null), [out, setOut] = useState(null), [mapAsk, setMapAsk] = useState(null), [hand, setHand] = useState(null), no = useRef({}), MH = g.MakerHands, voice = MH.useVoice();
+    const known = useRef(new Map()), line = useRef(Promise.resolve()), [lorePick, setLorePick] = useState(null), [out, setOut] = useState(null), [mapAsk, setMapAsk] = useState(null), [filePick, setFilePick] = useState(null), [hand, setHand] = useState(null), no = useRef({}), MH = g.MakerHands, voice = MH.useVoice();
     // 地点：city 现查；who 是选过的人就用TA住的地方；"me" 或什么都不填就是她自己填的真实位置
     const placeOf = async o => { const who = S(o.who);
       if (typeof o.lat === "number" && typeof o.lng === "number") return { name: S(o.name) || "这里", lat: o.lat, lng: o.lng };
@@ -433,6 +434,7 @@
       map: ([o]) => { o = o && typeof o === "object" ? o : {}; if (mapAsk) throw new Error("上一张地图还开着"); const list = (Array.isArray(o.points) ? o.points : []).slice(0, 30);
         return Promise.all(list.map(x => placeOf(x || {}).then(p => ({ name: S(x.name || p.name).slice(0, 30), note: S(x.note).slice(0, 80), lat: p.lat, lng: p.lng })).catch(() => null)))
           .then(pts => new Promise(ok => setMapAsk({ title: S(o.title).slice(0, 14) || "地图", pts: pts.filter(Boolean), done: () => { setMapAsk(null); ok(true); } }))); },
+      file: ([o]) => { if (filePick) throw new Error("上一次还没挑完"); o = o && typeof o === "object" ? o : {}; return new Promise(ok => setFilePick({ req: o, done: v => { setFilePick(null); ok(v || null); } })); },
       songs: async () => songList().map(x => ({ id: x.id, title: S(x.title) || "一首歌", artist: S(x.artist) })),
       play: async ([id]) => { const x = songList().find(y => y.id === S(id)); if (!x) throw new Error("一起听里没有这首"); if (typeof g.__listenPlay !== "function") throw new Error("一起听还没准备好"); g.__listenPlay(x); return true; },
       toast: async ([s]) => { say(S(s).slice(0, 80)); }, copy: async ([s]) => { await copyText(S(s)); say("复制好了"); }, close: async () => { onBack(); }
@@ -467,7 +469,28 @@
       lorePick ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(LorePage, { c, req: lorePick.req, entries: props.loreEntries, onDone: lorePick.done })) : null,
       out ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(OutPage, { c, app, out, props })) : null,
       hand ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(hand.P, Object.assign({ c, app, props, onDone: hand.done }, hand.o))) : null,
+      filePick ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(FilePage, { c, req: filePick.req, app, onDone: filePick.done })) : null,
       mapAsk ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(MapPage, { c, req: mapAsk })) : null);
+  }
+  // 给 app 一个文件（照片走 qiu.photo）：她自己点按钮去挑——小窗里点不出选文件，iPhone 也要她亲手点一下。
+  //   文字类给原文；别的给 data: 地址。一个最多 FILE_MAX。
+  const FILE_MAX = 8000000;
+  const isText = f => /^text\/|json|xml|csv/i.test(f.type) || /\.(txt|md|csv|json|srt|lrc|ass|log|html?|xml)$/i.test(f.name);
+  const asUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(S(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+  function FilePage({ c, req, app, onDone }) {
+    const ref = useRef(null), [busy, setBusy] = useState(false);
+    const take = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; setBusy(true);
+      try { if (f.size > FILE_MAX) throw new Error("这个文件太大了（超过 8 MB）");
+        const out = { name: f.name, type: f.type || "", size: f.size };
+        if (isText(f)) out.text = (await f.text()).slice(0, 2000000); else out.url = await asUrl(f);
+        onDone(out); } catch (x) { say(S(x && x.message || x).slice(0, 80)); setBusy(false); } };
+    return h("div", { "data-wk": "makerfile", className: "flex flex-col", style: { position: "absolute", inset: 0, zIndex: 6, background: c.bg, color: c.ink } },
+      h(Top, { c, zh: S(req.title).slice(0, 14) || "挑一个文件", onBack: () => onDone(null) }),
+      h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "18px", fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, lineHeight: 1.7, whiteSpace: "pre-wrap" } },
+        (req.note ? S(req.note).slice(0, 120) + "\n\n" : "") + "「" + app.name + "」想要一个文件。挑好以后只交给它，它不联网，发不出去。最多 8 MB。"),
+      h("div", { style: { flexShrink: 0, padding: "10px 16px", paddingBottom: "calc(12px + " + COMPOSER_PAD_BOTTOM + ")" } },
+        h("button", { "data-wk": "makerbtn", "data-part": "filego", disabled: busy, onClick: () => ref.current && ref.current.click(), style: Object.assign(css.btn(c, true), { width: "100%", minHeight: 48, opacity: busy ? .5 : 1 }) }, busy ? "在读…" : "从手机里挑一个"),
+        h("input", { ref, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: take })));
   }
   // app 要的地图：秋秋机这边画（小窗里没网，瓦片下不来），一个点一个名字，底下列着
   function MapPage({ c, req }) {
