@@ -178,3 +178,6 @@ test("选照片那一页也能当场画一张：走开照样画完，画也算�
 test("防八股两头都带：app 让模型写的、搓的时候写在页面上的字", () => {
   const a = R("js/app.js"), f = a.slice(a.indexOf("const makerWrite"), a.indexOf("const makerSay")); assert.match(f, /NARRATIVE_ANTI_CLICHE/); assert.match(f, /!solo && typeof ANTI_CLICHE/); assert.match(world().w.Maker.SPEC, /【页面上的字】/);
 });
+test("一起搓：点子从角色自己身上来，不照着手机的本事报，做过的不重提", () => {
+  const a = R("js/app.js"), f = a.slice(a.indexOf("const makerDesk"), a.indexOf("const makerMadeWith")); assert.match(f, /【点子从哪儿来】/); assert.match(f, /o\.app \|\| o\.building \? ""/); assert.match(f, /had\.join/); assert.doesNotMatch(f, /花的钱/);
+});
