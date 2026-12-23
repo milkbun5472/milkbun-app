@@ -171,3 +171,7 @@ test("备忘录到点弹一下：到了才弹、一天一次、太久不补、�
   assert.equal(w.memoDuePings(at(21, 5, 24)).length, 1); assert.equal(w.memoDuePings(at(23, 59, 25)).length, 1);
   all.reminders[0].createdTs = +at(21, 30, 26); db.x_memo = JSON.stringify(all); assert.equal(w.memoDuePings(at(21, 31, 26)).length, 0); assert.equal(w.memoDuePings(at(0, 30, 27)).length, 0);
 });
+test("选照片那一页也能当场画一张：走开照样画完，画也算一次调用", () => {
+  const p = R("js/maker-hands.js"); assert.match(p, /或者画一张/); assert.match(p, /BackgroundGeneration\.useTask\(key, take/); assert.match(p, /s\.status === "done"\) take\(s\.result\)/);
+  assert.match(R("js/maker.js"), /MH\.PhotoPage, \{ req: o \|\| \{\}, draw: \(key, d\) => work\(\(\) => BG\(\)\.start/);
+});
