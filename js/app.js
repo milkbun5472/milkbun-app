@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.638";
+const APP_VERSION = "v91.639";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -43466,7 +43466,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     me: { name: userName(profile), avatarImage: (profile && profile.avatarImage) || "" },
     toast: toast,
     now: () => (typeof vclockNow === "function" ? vclockNow() : new Date()).getTime(),
-    onBuild: (instruction, onDelta) => callAI(active, instruction, [{ role: "user", content: "交出这一份。" }], { ...LONG_WRITE, onDelta, noBi: true, tag: "maker", logLabel: "造物集·搓" }),
+    // sofar：上一枪写断了的那一截，接着它往下写
+    onPlan: async instruction => { const raw = await callAI(active, instruction, [{ role: "user", content: "列出来。" }], { ...LONG_WRITE, noBi: true, tag: "maker", logLabel: "造物集·列步骤" }); let d = null; try { d = extractJSON(raw); } catch (e) {} return d || looseJSONWalk(raw); },
+    onBuild: (instruction, onDelta, sofar) => callAI(active, instruction, sofar ? [{ role: "user", content: "交出这一份。" }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }] : [{ role: "user", content: "交出这一份。" }], { ...LONG_WRITE, onDelta, noBi: true, tag: "maker", logLabel: "造物集·搓" }),
     onWrite: makerWrite,
     onSay: makerSay,
     onDesk: makerDesk,

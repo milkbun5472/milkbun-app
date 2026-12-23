@@ -113,10 +113,10 @@
     + "\n【配色】秋秋机现在的颜色在 CSS 变量里：--qiu-bg 底、--qiu-card 卡片、--qiu-ink 字、--qiu-sub 次要的字、--qiu-line 线、--qiu-accent 强调色；想跟着机子就用它们，想有自己的样子就自己定，字和底要看得清。"
     + "\n【写法】点击用 addEventListener 绑，不写 onclick=\"\"；用户写的、模型写的字放进页面用 textContent，不拼进 innerHTML；按钮高度不小于 44px，输入框字号不小于 16px；没有内容时说一句能做什么；不用 alert、confirm、prompt。"
     + "\n【名字和图标】<title> 里写 app 名，最多 8 个字；<meta name=\"description\" content=\"\"> 里一句话说它是干什么的；图标放在 <script type=\"image/svg+xml\" id=\"appicon\"> 里，一个 viewBox=\"0 0 24 24\" 的 svg，只用线条，fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"，圆头圆角。";
+  const MB = () => g.MakerBuild;
   const buildInstruction = (want, cur) => SPEC
-    + (cur ? "\n\n【现在这一份】\n" + cur + "\n\n【用户想改的地方】\n" + want + "\n只改这些，别的保持原样；用户已经存下的东西要还读得出来，save 用过的名字和结构不变。"
-      : "\n\n【用户想要的 app】\n" + want + "\n把它做成一个真能用的 app：想清楚用户打开以后一步一步要做什么，每个按钮点了都有结果。照【好看】【动起来】那两段做到能拿出去给人看的程度，不交草稿。")
-    + "\n\n交出完整的一份 HTML，从 <!doctype html> 写到 </html>，不省略、不解释。";
+    + (cur ? "\n\n【现在这一份】\n" + cur + "\n\n【用户想改的地方】\n" + want + "\n只改这些，别的保持原样；用户已经存下的东西要还读得出来，save 用过的名字和结构不变。\n\n" + MB().PATCH_RULE
+      : "\n\n【用户想要的 app】\n" + want + "\n把它做成一个真能用的 app：想清楚用户打开以后一步一步要做什么，每个按钮点了都有结果。照【好看】【动起来】那两段做到能拿出去给人看的程度，不交草稿。\n\n交出完整的一份 HTML，从 <!doctype html> 写到 </html>，不省略、不解释。");
   function parseBuilt(raw) {
     const html = g.GenFrame.pickHtml(raw);
     if (!html) throw new Error("没写出网页来。模型回的是：" + S(raw).slice(0, 160));
@@ -127,19 +127,62 @@
   // ───────── 搓：不挂在页面上，走开照样写完 ─────────
   const BG = () => g.BackgroundGeneration;
   const buildKey = id => "maker:build:" + (id || "new");
+  // 写一份新的，或者只交改动的那几段贴进去。贴不上、脚本读不通就不存，原来那份不动
+  async function writeCode(props, instruction, cur, update) {
+    let last = 0; const slow = u => { const n = Date.now(); if (n - last > 400) { last = n; update(u); } };
+    const { text } = await MB().writeAll((ins, sofar, onText) => props.onBuild(ins, (d, full) => onText(full), sofar), instruction, cur ? MB().donePatch : MB().doneHtml, slow);
+    if (!cur || (MB().doneHtml(text) && !/^@@原文/m.test(text))) { const r = parseBuilt(text), bad = MB().syntaxBad(r.html); if (bad) throw new Error("写出来的代码读不通（" + bad + "），没存。再点一次"); return r; }
+    const list = MB().parsePatch(text); if (!list.length) throw new Error("没写出要改哪里。模型回的是：" + text.slice(0, 160));
+    const p = MB().applyPatch(cur, list);
+    if (p.miss.length) throw new Error("有 " + p.miss.length + " 处跟现在的代码对不上，没存，app 还是原来的样子。再点一次。对不上的开头是：" + p.miss[0].from.trim().slice(0, 60));
+    const bad = MB().syntaxBad(p.html); if (bad) throw new Error("改出来的代码读不通（" + bad + "），没存，app 还是原来的样子。再点一次");
+    return readFileText(p.html);
+  }
+  // 第一次做出来：桌子跟着 app 走，角色记一条一起做过
+  function linkDesk(props, desk, a, seen) {
+    if (!desk || !deskOf(desk)) return;
+    const mate = deskOf(desk).charId; patchApp(a.id, { desk, mate });
+    patchDesk(desk, d => ({ appId: a.id, cut: seen, rows: d.rows.concat([{ role: "note", content: "搓出来了：「" + a.name + "」", ts: Date.now() }]) }));
+    saveJSON(DESKS, desksOpen().filter(x => x !== desk)); if (props.onMadeWith) props.onMadeWith(mate, { name: a.name, desc: a.desc });
+  }
   function startBuild(props, id, want, desk) {
     const seen = desk && deskOf(desk) ? deskOf(desk).rows.length : 0;
-    const cur = id ? htmlOf(id) : "";
     return BG().start(buildKey(id || desk), { label: "在搓" }, async update => {
-      let last = 0;
-      const raw = await props.onBuild(buildInstruction(want, cur), (d, full) => { const n = Date.now(); if (n - last > 400) { last = n; update({ n: S(full).length }); } });
-      const r = parseBuilt(raw);
-      if (!id) { const a = newApp(Object.assign({ src: "mine" }, r)); patchApp(a.id, { want: want.slice(0, 2000) });
-        if (desk && deskOf(desk)) { const mate = deskOf(desk).charId; patchApp(a.id, { desk, mate }); patchDesk(desk, d => ({ appId: a.id, cut: seen, rows: d.rows.concat([{ role: "note", content: "搓出来了：「" + a.name + "」", ts: Date.now() }]) })); saveJSON(DESKS, desksOpen().filter(x => x !== desk)); if (props.onMadeWith) props.onMadeWith(mate, { name: a.name, desc: a.desc }); } say("「" + a.name + "」搓好了，主屏最后一页也有它的图标"); return a.id; }
+      const cur = id ? htmlOf(id) : "", r = await writeCode(props, buildInstruction(want, cur), cur, update);
+      if (!id) { const a = newApp(Object.assign({ src: "mine" }, r)); patchApp(a.id, { want: want.slice(0, 2000) }); linkDesk(props, desk, a, seen); say("「" + a.name + "」搓好了，主屏最后一页也有它的图标"); return a.id; }
       if (!appOf(id)) throw new Error("这个 app 已经删掉了");
+      if (htmlOf(id) !== cur) throw new Error("写的时候这份代码又被改过了，没存。再点一次");
       setHtml(id, r.html); if (r.icon) patchApp(id, { icon: r.icon }); if (desk) patchDesk(desk, d => ({ cut: seen, rows: d.rows.concat([{ role: "note", content: "改好了", ts: Date.now() }]) })); say("「" + appOf(id).name + "」改好了"); return id;
     });
   }
+
+  // ───────── 分几步搓：一份单子一条，写完一块存一块，停在哪儿都能接着写 ─────────
+  const PK2 = id => "x_mkPlan_" + id, PLANS = "x_makerPlans";
+  const planOf = id => { const p = loadJSON(PK2(id), null); return p && p.want ? p : null; };
+  const plansOpen = () => { const l = loadJSON(PLANS, []); return (Array.isArray(l) ? l : []).filter(planOf); };
+  const patchPlan = (id, v) => { const p = planOf(id); if (!p) return null; const n = Object.assign({}, p, v); saveJSON(PK2(id), n); pinged(); return n; };
+  const dropPlan = id => { saveJSON(PLANS, plansOpen().filter(x => x !== id)); drop(PK2(id)); pinged(); };
+  const planKey = id => "maker:plan:" + id;
+  function newPlan(want, desk) {
+    const id = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    saveJSON(PK2(id), { want, desk: desk || "", seen: desk && deskOf(desk) ? deskOf(desk).rows.length : 0, parts: [], at: 0, appId: "" }); saveJSON(PLANS, [id].concat(plansOpen())); return id;
+  }
+  const startPlan = (props, id) => BG().start(planKey(id), { label: "在列步骤" }, async () => {
+    const p = planOf(id), d = MB().readPlan(await props.onPlan(MB().planInstruction(SPEC, p.want))); patchPlan(id, Object.assign(d, { at: 0 })); return "";
+  });
+  const startSteps = (props, id) => BG().start(planKey(id), { label: "在分步搓" }, async update => {
+    for (;;) {
+      const p = planOf(id); if (!p) throw new Error("这份单子已经收掉了"); if (p.at >= p.parts.length) break;
+      const a = p.appId ? appOf(p.appId) : null; if (p.appId && !a) throw new Error("做到一半的那个 app 已经删掉了");
+      const cur = a ? htmlOf(a.id) : ""; update({ k: p.at, n: 0 });
+      const r = await writeCode(props, MB().stepInstruction(SPEC, p, p.at, cur), cur, u => update(Object.assign({ k: p.at }, u)));
+      if (!planOf(id)) throw new Error("这份单子已经收掉了");
+      if (!a) { const made = newApp(Object.assign({ src: "mine" }, r, { name: p.name || r.name, desc: p.desc || r.desc })); patchApp(made.id, { want: p.want.slice(0, 2000) }); linkDesk(props, p.desk, made, p.seen); patchPlan(id, { appId: made.id, at: p.at + 1 }); }
+      else { if (!appOf(a.id)) throw new Error("做到一半的那个 app 已经删掉了"); if (htmlOf(a.id) !== cur) throw new Error("写的时候这份代码又被改过了，这一块没存。点「接着写」"); setHtml(a.id, r.html); if (r.icon) patchApp(a.id, { icon: r.icon }); patchPlan(id, { at: p.at + 1 }); }
+    }
+    // 单子晚一拍再收：先收的话单子那一页当场就没了，接不住「写完了」这一下，跳不进做好的 app
+    const app = planOf(id).appId; setTimeout(() => dropPlan(id), 0); say("「" + appOf(app).name + "」全部搓好了，主屏最后一页也有它的图标"); return app;
+  });
 
   // ───────── 小零件 ─────────
   const css = {
@@ -255,7 +298,7 @@
   }
 
   // ───────── 工作间：上面是正在做的 app，下面边做边聊 ─────────
-  function Desk({ id, props, c, onBack, onRun }) {
+  function Desk({ id, props, c, onBack, onPlan }) {
     const d = deskOf(id) || { charId: "", rows: [], cut: 0 }, app = d.appId ? appOf(d.appId) : null, ta = props.allChars.find(x => x.id === d.charId), taName = ta ? ta.remark || ta.name : "TA";
     const [txt, setTxt] = useState(d.draft || ""), [err, setErr] = useState(""), [berr, setBerr] = useState(""), [peek, setPeek] = useState(true);
     const box = useRef(null), inp = useRef(null), draft = useRef(txt); draft.current = txt;
@@ -282,9 +325,10 @@
     const bench = h("div", { "data-wk": "makerbench", style: { flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: c.card, borderBottom: "1px solid " + c.line } },
       app ? h(Face, { app, size: 42 }) : h("div", { "aria-hidden": "true", style: { position: "relative", width: 36, height: 44, flexShrink: 0, background: c.line, clipPath: clip } }, h("div", { style: { position: "absolute", inset: 1.5, background: c.bg, clipPath: clip } }), h("div", { style: { position: "absolute", left: 14, top: 7, width: 8, height: 8, borderRadius: 4, border: "1.5px solid " + c.dye } })),
       h("div", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(16), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, app ? app.name : "一张空吊牌"),
-        h("div", { style: { fontSize: fs(12), color: c.sub, marginTop: 2, fontVariantNumeric: "tabular-nums" } }, build.busy ? (app ? "在改" : "在搓") + (build.progress ? "，写了 " + build.progress.n + " 个字" : "，要等几分钟") : app ? "聊到的一次改进去" : "聊好了再动手"),
+        h("div", { style: { fontSize: fs(12), color: c.sub, marginTop: 2, fontVariantNumeric: "tabular-nums" } }, build.busy ? (app ? "在改" : "在搓") + (build.progress ? "，写了 " + build.progress.n + " 个字" : "，要等几分钟") : app ? "聊到的一次改进去" : h("button", { "data-wk": "makerbtn", "data-part": "deskplan", onClick: () => big(), style: Object.assign(css.link(c), { fontSize: fs(12), padding: 0, margin: "-8px 0" }) }, "功能多？分几步做")),
         build.busy ? h("div", { "aria-hidden": "true", style: { height: 3, marginTop: 6, background: c.line, overflow: "hidden" } }, h("div", { className: "animate-pulse", style: { height: 3, background: c.dye, width: Math.min(94, 8 + 86 * (1 - Math.exp(-((build.progress && build.progress.n) || 0) / 14000))) + "%", transition: "width .6s" } })) : null),
       h("button", { "data-wk": "makerbtn", "data-part": "deskmake", disabled: build.busy, onClick: () => make(""), className: "active:opacity-70", style: Object.assign(css.btn(c, true), { flexShrink: 0, padding: "0 14px", opacity: build.busy ? .45 : 1 }) }, build.busy ? "做着呢" : app ? "照刚才说的改" : "动手"));
+    const big = () => { const w = deskWant(d, props.me.name, taName); if (!w) { say("先说说想做个什么"); return; } onPlan(w); };
     return h("div", { "data-wk": "makerdesk", className: "h-full flex flex-col", style: { background: c.bg, color: c.ink } },
       h(Head, { zh: taName, sub: talk.busy ? "正在输入" : "一起搓", bg: "transparent", ink: c.ink, onBack,
         right: app ? h("button", { "data-wk": "makerbtn", "data-part": "peek", onClick: () => setPeek(x => !x), style: Object.assign(css.link(c), { minWidth: 44 }) }, peek ? "收起" : "看app") : null }),
@@ -323,7 +367,7 @@
         h("button", { "data-wk": "makerbtn", "data-part": "open", onClick: () => { keep(); onRun(); }, style: Object.assign(css.btn(c, true), { width: "100%", marginTop: 14 }) }, "打开"),
         lab("改一改"), h("textarea", { "data-wk": "input", value: want, onChange: e => setWant(e.target.value), rows: 4, placeholder: "哪里不对、想加什么，照平常说话写", style: css.field(c) }),
         h("button", { "data-wk": "makerbtn", "data-part": "edit", disabled: task.busy, onClick: go, style: Object.assign(css.btn(c), { width: "100%", marginTop: 8, opacity: task.busy ? .6 : 1 }) }, task.busy ? "在改…" + (task.progress ? " 写了 " + task.progress.n + " 个字" : "") : "照这个改"),
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, marginTop: 6, lineHeight: 1.6 } }, "改一次花一次调用。改坏了可以退回上一版，存着的东西不动。"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, marginTop: 6, lineHeight: 1.6 } }, "改一次花一次调用，只动要改的那几段。改坏了可以退回上一版，存着的东西不动。"),
         err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", marginTop: 8, lineHeight: 1.6, wordBreak: "break-word" } }, "没改成：" + err) : null,
         h("div", { style: { marginTop: 20, borderTop: "1px solid " + c.line } },
           app.home !== false ? row("where", "去主屏上看看它", () => { keep(); props.onShowHome("mk_" + app.id); }, "新的都放在主屏最后一页。长按图标能拖到前面几页，也能收进文件夹。") : null,
@@ -344,6 +388,46 @@
       h("div", { style: { flexShrink: 0, padding: "0 16px 12px", paddingBottom: "calc(12px + " + COMPOSER_PAD_BOTTOM + ")" } }, h("button", { "data-wk": "makerbtn", "data-part": "codesave", onClick: () => { try { onSave(v); } catch (e) { say(S(e && e.message || e)); } }, style: Object.assign(css.btn(c, true), { width: "100%" }) }, saveZh)));
   }
 
+  // ───────── 单子：一根线上串着几块牌，写好一块系一个结 ─────────
+  function PlanPage({ id, props, c, onBack, onRun }) {
+    const [p, setP] = useState(() => planOf(id)), [err, setErr] = useState("");
+    const live = planOf(id), pr = useRef(p); pr.current = p;
+    const task = BG().useTask(planKey(id), app => { setErr(""); if (app) onRun(app, true); else setP(planOf(id)); }, e => { setErr(S(e)); setP(planOf(id)); });
+    // 写着的时候以存下来的那份为准；没在写的时候，页面上改的字离开输入框才存
+    const cur = task.busy ? live || p : p; if (!cur) return null;
+    const put = v => { const n = Object.assign({}, pr.current, v); pr.current = n; setP(n); return n; };
+    const keep = () => { const n = pr.current; patchPlan(id, { name: n.name, desc: n.desc, look: n.look, parts: n.parts }); };
+    const part = (i, v) => put({ parts: pr.current.parts.map((x, k) => k === i ? Object.assign({}, x, v) : x) });
+    const go = () => { const n = put({ parts: pr.current.parts.filter((x, i) => i < pr.current.at || x.title.trim() || x.what.trim()) }); if (n.parts.length <= n.at) { say("还没有要写的"); return; } keep(); setErr(""); startSteps(props, id).catch(() => {}); };
+    const plan = () => { setErr(""); startPlan(props, id).catch(() => {}); };
+    const at = cur.at || 0, left = cur.parts.length - at, now = task.busy && task.progress ? task.progress.k : -1, app = cur.appId ? appOf(cur.appId) : null, lock = task.busy;
+    const bare = (o, x) => Object.assign({}, css.field(c), { border: "none", borderRadius: 0, background: "transparent", padding: 0 }, o, x);
+    const grow = el => { if (el) fitTextarea(el, 400); };
+    return h("div", { "data-wk": "makerplan", className: "h-full flex flex-col", style: { background: c.bg, color: c.ink } },
+      h(Head, { zh: cur.name || "分几步搓", sub: cur.parts.length ? (at ? "写好 " + at + " / " + cur.parts.length + " 块" : "一共 " + cur.parts.length + " 块") : "", bg: "transparent", ink: c.ink, onBack: () => { if (!lock) keep(); onBack(); } }),
+      h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "12px 18px 26px" } },
+        !cur.parts.length ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(14), lineHeight: 1.8, color: c.sub, whiteSpace: "pre-wrap", padding: "8px 0" } }, task.busy ? "在想要分成哪几块，一会儿列出来给你看。" : "还没列出步骤。") : [
+          h("textarea", { key: "look", ref: grow, "data-wk": "input", "aria-label": "样子", value: cur.look || "", readOnly: lock || at > 0, rows: 1, onChange: e => { put({ look: e.target.value }); grow(e.target); }, onBlur: keep, style: bare({ fontSize: fs(14), color: c.sub, marginBottom: 18 }) }),
+          h("div", { key: "parts" }, cur.parts.map((x, i) => { const done = i < at, on = i === now;
+            return h("div", { key: i, "data-wk": "makerpart", "data-state": done ? "done" : on ? "now" : "wait", style: { position: "relative", display: "flex", gap: 14, paddingBottom: 16 } },
+              h("div", { "aria-hidden": "true", style: { position: "relative", width: 20, flexShrink: 0 } },
+                h("div", { style: { position: "absolute", left: 9.25, top: i ? 0 : 16, bottom: i === cur.parts.length - 1 ? "calc(100% - 26px)" : -16, borderLeft: (done ? "1.5px solid " : "1.5px dashed ") + c.dye } }),
+                h("div", { className: on ? "animate-pulse" : "", style: { position: "absolute", left: 2, top: 15, width: 16, height: 16, borderRadius: 8, boxSizing: "border-box", border: "1.5px solid " + c.dye, background: done || on ? c.dye : c.bg } })),
+              h("div", { style: { flex: 1, minWidth: 0, background: done ? "transparent" : c.card, border: "1px solid " + (on ? c.dye : c.line), padding: "11px 13px" } },
+                h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+                  h("input", { "data-wk": "input", "aria-label": "第 " + (i + 1) + " 块的名字", value: x.title, readOnly: lock || done, onChange: e => part(i, { title: e.target.value }), onBlur: keep, placeholder: "这一块叫什么", style: bare({ flex: 1, minWidth: 0, fontFamily: F_DISPLAY, fontSize: fs(17) }) }),
+                  done ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub } }, "写好了") : on ? h("span", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.dye, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } }, (task.progress.calls > 1 ? "接着写，" : "") + task.progress.n + " 个字")
+                    : !lock && cur.parts.length - at > 1 ? h("button", { "data-wk": "makerbtn", "data-part": "partdel", "aria-label": "不要这一块", onClick: () => { put({ parts: pr.current.parts.filter((y, k) => k !== i) }); keep(); }, style: Object.assign(css.link(c), { margin: "-10px -4px -10px 0", fontSize: fs(12) }) }, "不要") : null),
+                done ? null : h("textarea", { ref: grow, "data-wk": "input", "aria-label": "这一块做什么", value: x.what, readOnly: lock, rows: 1, onChange: e => { part(i, { what: e.target.value }); grow(e.target); }, onBlur: keep, placeholder: "做哪些功能，怎么用", style: bare({ fontSize: fs(14), lineHeight: 1.6, color: c.sub, marginTop: 4 }) }))); })),
+          !lock && cur.parts.length < MB().PLAN_MAX ? h("button", { key: "add", "data-wk": "makerbtn", "data-part": "partadd", onClick: () => { put({ parts: pr.current.parts.concat([{ title: "", what: "" }]) }); }, style: Object.assign(css.link(c), { marginLeft: 34 }) }, "再加一块") : null],
+        err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", lineHeight: 1.6, marginTop: 10, wordBreak: "break-word" } }, "停下来了：" + err + (at ? "。前面写好的都还在。" : "")) : null),
+      h("div", { style: { flexShrink: 0, borderTop: "1px solid " + c.line, padding: "10px 18px", paddingBottom: "calc(10px + " + COMPOSER_PAD_BOTTOM + ")", background: c.card } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, lineHeight: 1.6, marginBottom: 8 } }, task.busy ? (cur.parts.length ? "一块要写几分钟，可以去做别的，写好一块存一块。" : "列步骤花一次调用。") : cur.parts.length ? "一块花一次调用，还要 " + left + " 次；哪块太长写断了会自动接上，接一次多花一次。" : "列步骤花一次调用。"),
+        h("div", { style: { display: "flex", gap: 10 } },
+          app ? h("button", { "data-wk": "makerbtn", "data-part": "planopen", onClick: () => { if (!lock) keep(); onRun(app.id); }, style: css.btn(c) }, "先打开看看") : null,
+          h("button", { "data-wk": "makerbtn", "data-part": "plango", disabled: task.busy, onClick: cur.parts.length ? go : plan, style: Object.assign(css.btn(c, true), { flex: 1, minHeight: 48, opacity: task.busy ? .5 : 1 }) }, task.busy ? (cur.parts.length ? "在写第 " + ((now < 0 ? at : now) + 1) + " 块" : "在列步骤") : !cur.parts.length ? "列步骤" : at ? "接着写" : "开工"))));
+  }
+
   // ───────── 摊位 ─────────
   function MakerApp(props) {
     const c = useColors();
@@ -356,13 +440,15 @@
     useEffect(() => { if (v.p === "list" && scRef.current) scRef.current.scrollTop = scTop.current; }, [v.p]);
     const to = x => { if (scRef.current) scTop.current = scRef.current.scrollTop; setV(x); };
     const apps = listAll(), cur = v.id ? apps.find(x => x.id === v.id) : null, list = () => setV({ p: "list" });
+    const toPlan = (w, desk) => { const k = newPlan(w, desk); startPlan(props, k).catch(() => {}); setV({ p: "plan", k }); };
     const add = (text, fileName, src) => { const a = newApp(Object.assign(readFileText(text, fileName), { src })); say("「" + a.name + "」挂上了，主屏最后一页也有它的图标"); setV({ p: "detail", id: a.id }); };
-    if (cur && v.p === "run") return h(Runner, { key: cur.id, app: cur, props, c, onBack: () => v.from === "home" ? props.onBack() : list(), onFix: e => setV({ p: "detail", id: cur.id, fix: e }) });
+    if (cur && v.p === "run") return h(Runner, { key: cur.id, app: cur, props, c, onBack: () => v.from === "home" ? props.onBack() : v.back ? setV(v.back) : list(), onFix: e => setV({ p: "detail", id: cur.id, fix: e }) });
     if (cur && v.p === "code") return h(CodePage, { c, title: "代码", init: htmlOf(cur.id), saveZh: "存下", onBack: () => setV({ p: "detail", id: cur.id }), onSave: x => { const r = readFileText(x); setHtml(cur.id, r.html); if (r.icon) patchApp(cur.id, { icon: r.icon }); say("存好了"); setV({ p: "detail", id: cur.id }); } });
     if (cur && v.p === "detail") return h(Detail, { key: cur.id, app: cur, props, c, fix: v.fix, onBack: list, onRun: () => setV({ p: "run", id: cur.id }), onDesk: back => setV(back ? { p: "desk", d: cur.desk } : { p: "mate", id: cur.id }), onCode: () => setV({ p: "code", id: cur.id }) });
-    if (v.p === "desk" && deskOf(v.d)) return h(Desk, { key: v.d, id: v.d, props, c, onBack: list });
+    if (v.p === "desk" && deskOf(v.d)) return h(Desk, { key: v.d, id: v.d, props, c, onBack: list, onPlan: w => toPlan(w, v.d) });
     if (v.p === "mate") return h("div", { className: "h-full", style: { position: "relative" } }, h(PickPage, { c, req: { max: 1, title: "和谁一起搓", note: "TA 会照自己的性格出主意。你说一轮、TA 回一轮，花一次调用；你点了「动手」才写代码。" }, characters: props.allChars, me: props.me, onDone: ids => { if (!ids.length) { v.id ? setV({ p: "detail", id: v.id }) : list(); return; }
       const d = newDesk(ids[0], v.id); const w = v.id ? "" : want.trim(); if (w) { saveJSON(TK(d), Object.assign(deskOf(d), { draft: w })); setWant(""); saveJSON("x_makerDraft", ""); } setV({ p: "desk", d }); } }));
+    if (v.p === "plan" && planOf(v.k)) return h(PlanPage, { key: v.k, id: v.k, props, c, onBack: list, onRun: (id, all) => setV({ p: "run", id, back: all ? null : { p: "plan", k: v.k } }) });
     if (v.p === "paste") return h(CodePage, { c, title: "贴代码", saveZh: "挂上", onBack: list, onSave: x => add(x, "", "other") });
     const head = (zh, sub) => h("div", { style: { margin: "26px 0 4px", display: "flex", alignItems: "baseline", gap: 10 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(18), color: c.ink } }, zh), sub ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub } }, sub) : null);
     const mateOf = a => a.mate ? props.allChars.find(x => x.id === a.mate) : null;
@@ -377,13 +463,19 @@
         h("textarea", { "data-wk": "input", "data-part": "makerwant", value: want, rows: 4, onChange: e => setWant(e.target.value), onBlur: () => saveJSON("x_makerDraft", want), placeholder: "它是干什么的，打开以后要能做什么。用不用得上角色都行。", style: css.field(c) }),
         h("button", { "data-wk": "makerbtn", "data-part": "build", disabled: task.busy, onClick: () => { const w = want.trim(); if (!w) { say("先写一句想要什么"); return; } setErr(""); saveJSON("x_makerDraft", w); startBuild(props, "", w).catch(() => {}); }, style: Object.assign(css.btn(c, true), { width: "100%", marginTop: 10, minHeight: 50, fontSize: fs(16), opacity: task.busy ? .65 : 1 }) }, task.busy ? "在搓…" + (task.progress ? " 写了 " + task.progress.n + " 个字" : "") : "搓出来"),
         h("button", { "data-wk": "makerbtn", "data-part": "mate", onClick: () => { saveJSON("x_makerDraft", want); to({ p: "mate" }); }, style: Object.assign(css.btn(c), { width: "100%", marginTop: 8 }) }, "和TA一起搓"),
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, marginTop: 6, lineHeight: 1.6 } }, task.busy ? "要写好几千字，等几分钟。可以去做别的，写好了会说一声。" : "花一次调用，走主模型；写代码好的模型搓出来的更好用。"),
+        h("button", { "data-wk": "makerbtn", "data-part": "plan", disabled: task.busy, onClick: () => { const w = want.trim(); if (!w) { say("先写一句想要什么"); return; } setWant(""); saveJSON("x_makerDraft", ""); toPlan(w, ""); }, style: Object.assign(css.btn(c), { width: "100%", marginTop: 8 }) }, "功能多，分几步搓"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, marginTop: 6, lineHeight: 1.6 } }, task.busy ? "要写好几千字，等几分钟。可以去做别的，写好了会说一声。" : "「搓出来」花一次调用，走主模型；写代码好的模型搓出来的更好用。功能多的分几步：先列出要做哪几块给你看，一块花一次。"),
         err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", marginTop: 8, lineHeight: 1.6, wordBreak: "break-word" } }, "没搓成：" + err) : null,
         h("div", { style: { display: "flex", flexWrap: "wrap", gap: "0 18px", marginTop: 4 } },
           h("button", { "data-wk": "makerbtn", "data-part": "import", onClick: () => fileRef.current && fileRef.current.click(), style: css.link(c) }, "导入文件"),
           h("button", { "data-wk": "makerbtn", "data-part": "paste", onClick: () => to({ p: "paste" }), style: css.link(c) }, "贴代码"),
           h("button", { "data-wk": "makerbtn", "data-part": "spec", onClick: () => { copyText(SPEC + "\n\n照上面这份说明，写出下面这个 app，交出完整的一份 HTML：\n" + want.trim()); say("说明书复制好了，贴给别的 AI，写完拿回来「贴代码」"); }, style: css.link(c) }, "复制说明书给别的 AI")),
         h("input", { ref: fileRef, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { if (f.size > HTML_MAX) throw new Error("这份太大了（超过 3 MB）"); add(await f.text(), f.name, "other"); } catch (x) { say(S(x && x.message || x)); } } }),
+        plansOpen().length ? [h("div", { key: "ph" }, head("还没搓完的")), h("div", { key: "pl", style: { borderTop: "1.5px solid " + c.dye, marginTop: 8 } }, plansOpen().map(k => { const p = planOf(k), b = BG().state(planKey(k)).busy;
+          return h("div", { key: k, "data-wk": "makerplanopen", style: { display: "flex", alignItems: "center", gap: 10, borderBottom: "1px solid " + c.line } },
+            h("button", { onClick: () => to({ p: "plan", k }), style: { flex: 1, minWidth: 0, minHeight: 56, border: "none", background: "transparent", textAlign: "left", color: c.ink, padding: 0, fontFamily: F_BODY } }, h("div", { style: { fontSize: fs(14), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name || p.want),
+              h("div", { style: { display: "flex", alignItems: "center", gap: 5, marginTop: 6 } }, p.parts.map((x, i) => h("i", { key: i, className: b && i === p.at ? "animate-pulse" : "", style: { width: 9, height: 9, borderRadius: 5, boxSizing: "border-box", border: "1.5px solid " + c.dye, background: i < p.at || (b && i === p.at) ? c.dye : "transparent" } })), h("span", { style: { fontSize: fs(12), color: c.sub, marginLeft: p.parts.length ? 4 : 0 } }, b ? (p.parts.length ? "在写第 " + (p.at + 1) + " 块" : "在列步骤") : p.at ? "停在第 " + (p.at + 1) + " 块" : "还没开工"))),
+            b ? null : h("button", { "data-wk": "makerbtn", "data-part": "plandrop", onClick: () => requestAppConfirm("不接着写了？", p.appId ? "这份单子会收掉，已经写好的 app 还在。" : "这份单子会收掉，找不回来。", () => dropPlan(k), "收掉"), style: css.link(c) }, "收掉")); }))] : null,
         desksOpen().length ? [h("div", { key: "h" }, head("还在商量的")), h("div", { key: "l", style: { borderTop: "1.5px solid " + c.dye, marginTop: 8 } }, desksOpen().map(id => { const d = deskOf(id), p = props.allChars.find(x => x.id === d.charId), l = d.rows[d.rows.length - 1];
           return h("div", { key: id, "data-wk": "makerdeskopen", style: { display: "flex", alignItems: "center", gap: 10, borderBottom: "1px solid " + c.line } },
             h("button", { onClick: () => to({ p: "desk", d: id }), style: { flex: 1, minWidth: 0, minHeight: 56, display: "flex", alignItems: "center", gap: 10, border: "none", background: "transparent", textAlign: "left", color: c.ink, padding: 0 } }, p ? h(Avatar, { character: p, size: 34 }) : null,
@@ -396,5 +488,5 @@
         h("div", { style: grid }, (g.MakerSamples || []).map(x => { const r = readFileText(x); r.hue = hueOf(r.name); return h(Tag, { key: r.name, c, part: "sample", dashed: true, onClick: () => { const a = newApp(Object.assign({}, r, { src: "mine" })); say("「" + a.name + "」挂上了，主屏最后一页也有它的图标"); to({ p: "run", id: a.id }); } }, face(r)); }))));
   }
   window.MakerApp = MakerApp;
-  g.Maker = { listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, SPEC, CALLS_PER_ASK };
+  g.Maker = { listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, startSteps, startPlan, writeCode, SPEC, CALLS_PER_ASK };
 })(window);

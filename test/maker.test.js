@@ -6,7 +6,7 @@ function world() {
   const mem = {};
   const w = { React: { createElement: () => null, useState: () => [], useEffect() {}, useRef: () => ({}) }, loadJSON: (k, d) => k in mem ? JSON.parse(mem[k]) : d, saveJSON: (k, v) => { mem[k] = JSON.stringify(v); return true; }, dropStored: k => { delete mem[k]; }, dispatchEvent() {}, console, setTimeout, clearTimeout };
   w.window = w; w.globalThis = w; w.CustomEvent = function () {}; w.document = undefined; vm.createContext(w);
-  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-samples.js", "js/maker.js"]) { try { vm.runInContext(R(f), w, { filename: f }); } catch (e) { if (f !== "js/phone-custom.js") throw e; } }
+  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-samples.js", "js/maker-build.js", "js/maker.js"]) { try { vm.runInContext(R(f), w, { filename: f }); } catch (e) { if (f !== "js/phone-custom.js") throw e; } }
   return { w, mem };
 }
 const unq = s => s.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
@@ -55,7 +55,7 @@ test("没经过选人页的角色一律不认；花调用的两样都先过闸",
 });
 test("主屏：每个搓好的 app 一个图标，点开进造物集那一个", () => {
   assert.match(R("js/components.js"), /REG\["mk_" \+ a\.id\]/); assert.match(R("js/app.js"), /\/\^mk_\/\.test\(k\)/);
-  assert.match(R("index.html"), /data-lazy="maker" data-src="js\/maker-samples\.js[^\n]*\n[^\n]*js\/maker\.js/);
+  assert.match(R("index.html"), /data-lazy="maker" data-src="js\/maker-samples\.js[^\n]*\n[^\n]*js\/maker-build\.js[^\n]*\n[^\n]*js\/maker\.js/);
 });
 test("一起搓：只交上次动手以后聊的；没说话不许动手；收掉的桌子不会被晚到的话写回来", () => {
   const { w, mem } = world(), M = w.Maker, id = M.newDesk("c1");
@@ -79,4 +79,31 @@ test("写东西带全套：一个人走单聊那份 buildBundle，好几个人�
 test("顶栏跟着 app 自己的颜色，不是写死主题色", () => {
   const { w } = world(); assert.match(w.GenFrame.appDoc("<p>x</p>", {}, 1), /theme-color[\s\S]*__bar/);
   assert.match(R("js/maker.js"), /bg: barBg, ink: barInk/); assert.match(w.Maker.SPEC, /theme-color/);
+});
+const PAT = l => l.map(([a, b]) => "@@原文\n" + a + "\n@@改成\n" + b + (b ? "\n" : "") + "@@完").join("\n") + "\n@@全部写完";
+test("只改那几段：一字不差、缩进走样都贴得上；有两处能对上、找不到的不许乱贴", () => {
+  const B = world().w.MakerBuild, html = "<p>\n  <b>一</b>\n  <i>x</i>\n</p>\n<i>x</i>";
+  const go = l => B.applyPatch(html, B.parsePatch(PAT(l)));
+  assert.equal(go([["  <b>一</b>", "  <b>$& 二</b>"]]).html, html.replace("一", () => "$& 二"));
+  assert.equal(go([["<b>一</b>\n<i>x</i>", "  <u>三</u>"]]).html, "<p>\n  <u>三</u>\n</p>\n<i>x</i>");
+  assert.equal(go([["  <b>一</b>\n", ""]]).miss.length, 0);
+  assert.equal(go([["<i>x</i>", "y"]]).miss[0].why, "many"); assert.equal(go([["<s>没有</s>", "y"]]).miss[0].why, "none");
+});
+test("脚本读不通查得出来，图标那段 svg 不算脚本", () => {
+  const B = world().w.MakerBuild; assert.equal(B.syntaxBad("<script>(async () => { await qiu.me(); })()</script>"), "");
+  assert.notEqual(B.syntaxBad("<script>let a = ;</script>"), ""); assert.equal(B.syntaxBad('<script type="image/svg+xml"><svg></svg></script>'), "");
+});
+test("写断了接着写：接口重复的几个字去掉；半路断线从写好的那截接；一直写不完要停", async () => {
+  assert.equal(world().w.MakerBuild.joinCut("<b></div>\n</div>\n</div>\n", "</div>\n</div>\n<p>"), "<b></div>\n</div>\n</div>\n</div>\n</div>\n<p>");
+  const B = world().w.MakerBuild, full = "<!doctype html><html><body>" + Array.from({ length: 80 }, (_, i) => "<p>第" + i + "行 abcdefgh</p>").join("") + "</body></html>", up = () => {};
+  const sofars = []; let r = await B.writeAll(async (i, sofar) => { sofars.push(sofar.length); return sofar ? full.slice(sofar.length - 20) : full.slice(0, 700); }, "", B.doneHtml, up);
+  assert.equal(r.text, full); assert.deepEqual(sofars, [0, 700]);
+  let n = 0; r = await B.writeAll(async (i, sofar, on) => { if (!n++) { on(full.slice(0, 900)); throw new Error("断线"); } return full.slice(sofar.length); }, "", B.doneHtml, up); assert.equal(r.text, full);
+  n = 0; await assert.rejects(B.writeAll(async () => { n++; return "<html>" + n + "一直写不完的一大段"; }, "", B.doneHtml, up), /还没写完/); assert.ok(n <= 5);
+  await assert.rejects(B.writeAll(async () => { throw new Error("没钱了"); }, "", B.doneHtml, up), /没钱了/);
+});
+test("改坏了不存：对不上、读不通都报出来", async () => {
+  const { w } = world(), cur = "<!doctype html><html><body><p>一</p><script>let a = 1;</script></body></html>", go = l => w.Maker.writeCode({ onBuild: async () => PAT(l) }, "", cur, () => {});
+  assert.match((await go([["let a = 1;", "let a = 2;"]].map(x => [cur, cur.replace(x[0], x[1])]))).html, /a = 2/);
+  await assert.rejects(go([["没有这句", "x"]]), /对不上/); await assert.rejects(go([[cur, cur.replace("= 1", "= ")]]), /读不通/);
 });
