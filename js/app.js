@@ -12996,6 +12996,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const iv = setInterval(onBack, 30000);
     return () => { clearTimeout(tm); clearInterval(iv); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("pagehide", onHide); window.removeEventListener("pageshow", onBack); window.removeEventListener("focus", onBack); };
   }, []);
+  // 拨某一张面具的钟（key：main 或面具 id）——悬浮球、秋秋都走这一处；开关钟、改时刻的前后历史由 vclockKeepHist 记
+  const allVClocks = () => { const cur = prefsRef.current || {}; return { ...(cur.vclock ? { main: cur.vclock } : {}), ...(cur.vclocks || {}) }; };
+  const setVClockFor = (k, v) => {
+    const cur = prefsRef.current || {}, old = allVClocks();
+    const all = typeof vclockKeepHist === "function" ? vclockKeepHist(old, { ...old, [k]: v }) : { ...old, [k]: v };
+    const p = { ...cur, vclocks: all }; delete p.vclock; setPrefs(p); saveJSON("x_prefs", p);
+  };
   // 虚拟时间一张面具一只钟（她 2026-10-11）：engine.js 的 vclockCfg 照「这个人认的是哪张面具」去拿钟。
   //   每次画都对一遍，改完下一轮就生效；active（这一轮在替谁拼）留着不动。旧的那一只（prefs.vclock）当主面具的。
   try {
@@ -43619,6 +43626,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onPatchOfflineSetting: (charId, patch) => saveOfflineSettings(charId, patch),
     groups: groups,
     onPatchGroupSetting: (gid, patch) => saveGroupSettings(gid, patch),
+    // 心声卡和虚拟时间（她 2026-12-23「秋秋能看到虚拟时间设置吗 还有心声卡 html」→ 能看也能改）
+    vclocksOf: allVClocks, onSetVClock: setVClockFor, masksOf: () => ({ list: masks || [], primary: maskPrimary }),
     toast: toast,
     onBack: () => setScreen("home")
   });else if (screen === "shike") body = h(window.ShikeApp, {
@@ -44438,6 +44447,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onPatchOfflineSetting: (charId, patch) => saveOfflineSettings(charId, patch),
     groups: groups,
     onPatchGroupSetting: (gid, patch) => saveGroupSettings(gid, patch),
+    vclocksOf: allVClocks, onSetVClock: setVClockFor, masksOf: () => ({ list: masks || [], primary: maskPrimary }),
       toast: toast
     });
   })(), /*#__PURE__*/React.createElement("audio", {
@@ -44866,10 +44876,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 在单聊里拨的是 TA 认的那张面具的钟，别处拨主面具的（跟 engine.js vclockCfg 同一个键）
     vclock: (() => { const k = (screen === "thread" && activeChar && clockKeyOf(activeChar.id)) || "main";
       const c = ({ ...(prefs.vclock ? { main: prefs.vclock } : {}), ...(prefs.vclocks || {}) })[k]; return c && c.on ? c : null; })(),
-    onVClock: v => { const k = (screen === "thread" && activeChar && clockKeyOf(activeChar.id)) || "main";
-      const cur = prefsRef.current; const old = { ...(cur.vclock ? { main: cur.vclock } : {}), ...(cur.vclocks || {}) };
-      const all = typeof vclockKeepHist === "function" ? vclockKeepHist(old, { ...old, [k]: v }) : { ...old, [k]: v };
-      const p = { ...cur, vclocks: all }; delete p.vclock; setPrefs(p); saveJSON("x_prefs", p); },
+    onVClock: v => setVClockFor((screen === "thread" && activeChar && clockKeyOf(activeChar.id)) || "main", v),
     onSetBg: id => { setBgApi(id); const p = id && (apiProfiles || []).find(x => x.id === id); toast(id === "__off__" ? "后台线路关了：记忆、日程、钱包这些后台活不跑了；主动私聊、日记、朋友圈走TA自己的线路，照常" : "后台已切换为 " + (p ? (p.name || p.model || "该线路") : "跟随线上主模型")); }
   }), subOpen && screen === "gthread" && activeGroup && activeGroup.id === subOpen.gid && h(SubThreadPage, { group: activeGroup, messages: groupChats[subOpen.gid] || [], rootKey: subOpen.root, userLabel: "我", sending: subBusy, onClose: () => setSubOpen(null),
     onSend: async v => { const gid = subOpen.gid, root = subOpen.root; pGChatOuter(gid, p => [...p, { role: "user", content: v, ts: Date.now(), replyRoot: root }]); setSubBusy(true); try { await new Promise(r => setTimeout(r, 60)); await replyGroup(gid, { sub: root }); } finally { setSubBusy(false); } } }), newSpaceOpen && h(NewSpacePage, { characters: liveChars, allChars: characters, onCreate: createSpace, onClose: () => setNewSpaceOpen(false) }), newGroupOpen && /*#__PURE__*/React.createElement(NewGroupSheet, {

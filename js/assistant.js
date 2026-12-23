@@ -464,6 +464,63 @@
         return 1;
       }
     },
+    // 心声卡的 HTML（她 2026-12-23「秋秋能看到……心声卡 html」→ 能看也能改）：
+    //   id＝角色 id／global（没单独写的人都用的那张）／g:群id。只改 HTML，自己加的栏照原来的留着；洗法走 cleanStateTpl 那一份
+    statetpl: {
+      zh: "心声卡的 HTML",
+      read: ctx => {
+        const st = loadJ("x_chatSettings", {}) || {}, gs = loadJ("x_groupSettings", {}) || {};
+        const rows = everyone(ctx).filter(c => c && !c.npc).map(c => ({ id: c.id, name: c.name + " 的心声卡", text: String(((st[c.id] || {}).stateTpl || {}).html || "") }));
+        rows.push({ id: "global", name: "全局心声卡（没单独写的人都用它）", text: String((loadJ("x_stateTplGlobal", null) || {}).html || "") });
+        (ctx.groups || []).forEach(g => rows.push({ id: "g:" + g.id, name: "群「" + (g.name || "") + "」的心声卡", text: String(((gs[g.id] || {}).stateTpl || {}).html || "") }));
+        return rows;
+      },
+      write: (id, patch, ctx) => {
+        const html = String(patch.text || "");
+        const mk = old => { const t = { html: html, fields: old && Array.isArray(old.fields) ? old.fields : [] };
+          if (!html.trim()) return null;
+          const c = typeof cleanStateTpl === "function" ? cleanStateTpl(t) : t; if (!c) throw new Error("这段 HTML 读不出来，没存"); return c; };
+        if (id === "global") { const old = loadJ("x_stateTplGlobal", null); if (typeof saveJSON !== "function") throw new Error("存不进去"); saveJSON("x_stateTplGlobal", mk(old)); return 1; }
+        if (String(id).indexOf("g:") === 0) {
+          if (!ctx.onPatchGroupSetting) throw new Error("这个页面没接群设置写入口");
+          const gid = String(id).slice(2), old = ((loadJ("x_groupSettings", {}) || {})[gid] || {}).stateTpl;
+          ctx.onPatchGroupSetting(gid, { stateTpl: mk(old) }); return 1;
+        }
+        if (!ctx.onPatchChatSetting) throw new Error("这个页面没接聊天窗写入口");
+        const old = ((loadJ("x_chatSettings", {}) || {})[id] || {}).stateTpl;
+        ctx.onPatchChatSetting(id, { stateTpl: mk(old) }); return 1;
+      }
+    },
+    // 虚拟时间（她 2026-12-23「让秋秋也能改时间」）：一张面具一只钟，id＝main（主面具）或面具 id。
+    //   text 是一份 JSON：{"开着":true,"现在":"YYYY-MM-DD HH:MM","倍速":1,"纪年":"","元年":null}；写的时候从这一刻起照新的走，前后历史 App 那头自己记
+    vclock: {
+      zh: "虚拟时间",
+      read: ctx => {
+        const all = (ctx.vclocksOf && ctx.vclocksOf()) || {}, mk = (ctx.masksOf && ctx.masksOf()) || { list: [], primary: "" };
+        const pad = n => String(n).padStart(2, "0");
+        const fmt = ms => { const d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+        const row = (k, name) => { const c = all[k] || {}; const sp = isFinite(Number(c.speed)) ? Number(c.speed) : 1;
+          const now = c.on && isFinite(Number(c.base)) ? Number(c.base) + (Date.now() - (Number(c.at) || Date.now())) * sp : Date.now();
+          return { id: k, name: name + " 的钟", text: JSON.stringify({ 开着: !!c.on, 现在: fmt(now), 倍速: sp, 纪年: (c.era && c.era.name) || "", 元年: c.era && c.era.from != null ? c.era.from : null }) }; };
+        const rows = [row("main", "主面具")];
+        (mk.list || []).filter(m => m && m.id && m.id !== mk.primary).forEach(m => rows.push(row(m.id, "面具「" + (m.name || "没起名") + "」")));
+        return rows;
+      },
+      write: (id, patch, ctx) => {
+        if (!ctx.onSetVClock) throw new Error("这个页面没接虚拟时间写入口");
+        let o = null; try { o = parseJSONLoose(patch.text || ""); } catch (e) { o = null; }
+        if (!o || typeof o !== "object") throw new Error("这一条不是一份能读的 JSON");
+        const old = ((ctx.vclocksOf && ctx.vclocksOf()) || {})[id] || {};
+        const m = /^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(String(o["现在"] || ""));
+        const base = m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime() : NaN;
+        if (o["开着"] !== false && !isFinite(base)) throw new Error("「现在」要写成 YYYY-MM-DD HH:MM");
+        const sp = Number(o["倍速"]); const speed = isFinite(sp) && sp >= 0 ? sp : (isFinite(Number(old.speed)) ? Number(old.speed) : 1);
+        const era = o["纪年"] ? { name: String(o["纪年"]).slice(0, 12), from: o["元年"] == null || o["元年"] === "" ? null : Number(o["元年"]) } : (old.era || undefined);
+        const next = { ...old, on: o["开着"] !== false, base: isFinite(base) ? base : (isFinite(Number(old.base)) ? Number(old.base) : Date.now()), at: Date.now(), speed: speed };
+        if (era) next.era = era; else delete next.era;
+        ctx.onSetVClock(String(id), next); return 1;
+      }
+    },
     // 这一个人的聊天窗自己写的 CSS（她 2026-09-30：「秋秋应该也能全部 css 都写吧」）——
     //   就是聊天设置里「只给 TA 写 CSS」那一格。洗和限作用域都走 ThemeStudio 那一份，这里不另写。
     chatcss: {
@@ -903,13 +960,18 @@
       // 线下那层的 CSS 也给它看（她 2026-10-26：秋秋说快照里看不到她线下写了哪段，没法改）
       const os = offAll[row.id] || {};
       row.线下CSS = os.customCSS ? clipRaw(os.customCSS, 3000) : "（空）";
+      // 心声卡（她 2026-12-23）：这会儿在说的那几个人才给全文，其余只说有没有写
+      const stt = st.stateTpl && String(st.stateTpl.html || "").trim() ? st.stateTpl : null;
+      row.心声卡HTML = !stt ? "（没单独写，用全局那张）" : hot.has(row.id) ? clipRaw(stt.html, 3000) : "（写了一张，" + String(stt.html).length + " 字；要改先说是谁的）";
+      if (stt && Array.isArray(stt.fields) && stt.fields.length) row.心声卡自己加的栏 = stt.fields.map(f => f && f.name).filter(Boolean);
     });
     const groups = (ctx.groups || []).map(g => {
       const st = gsAll[g.id] || {};
       const gl = dirOf(g.id);
       return { 群名: g.name, id: g.id, 群规矩: gl.length ? gl : "（没有）",
         排版: st.layout ? JSON.stringify(st.layout).replace(/"(data:image[^"]{0,40})[^"]*"/g, '"$1…"') : "（原样）",
-        CSS: st.customCSS ? clipRaw(st.customCSS, 3000) : "（空）" };
+        CSS: st.customCSS ? clipRaw(st.customCSS, 3000) : "（空）",
+        心声卡HTML: st.stateTpl && String(st.stateTpl.html || "").trim() ? clipRaw(st.stateTpl.html, 3000) : "（没写，用各人自己的）" };
     });
     // 美化能退几步、你自己改过哪几条（她 2026-10-05：「也可以让秋秋退，秋秋也可以自己退它做错的」）
     const lookBack = TARGETS.lookundo.read(ctx).map(x => ({ id: x.id, 哪一层: x.name, 存着: x.text }));
@@ -942,6 +1004,8 @@
     return { 角色: chars, 群: groups, 面具: maskRows.length ? maskRows : ["（还没有面具）"], 配角: npcs.length ? npcs : ["（还没有配角）"], 关系: relRows.length ? relRows : ["（还没连过关系）"], 已存的文风预设: styles, 线下设置: offSet, 世界书: lore.length ? lore : ["（还没有词条）"],
       美化能退回的: lookBack.length ? lookBack : ["（还没有存下的旧版本）"], 你改过还能撤回的: mine.length ? mine : ["（没有）"],
       最近报错: errs.length ? errs : ["（本次开机没抓到报错）"],
+      全局心声卡: (() => { const g = loadJ("x_stateTplGlobal", null); return g && String(g.html || "").trim() ? clipRaw(g.html, 3000) : "（没写）"; })(),
+      虚拟时间: (() => { try { return TARGETS.vclock.read(ctx).map(r => ({ id: r.id, 哪只钟: r.name, 现在: JSON.parse(r.text) })); } catch (e) { return "（读不出来）"; } })(),
       ...(/mcp|MCP|转接|工具.{0,4}(连|调|用)不/.test(String(focus || "")) && typeof window !== "undefined" && window.MCP && window.MCP.status ? { MCP现状: window.MCP.status(),
         MCP怎么看: "对着「这次开机」那栏说哪台卡在哪：提到跨域/CORS 或连不上＝服务端没放行网页，填转接地址绕过去；是旧的sse 又没填转接＝网页直连不了，得先搭转接；HTTP 401/403＝令牌没填或填错；404＝地址路径不对；转接连不上＝Worker 没部署好或地址抄错。还没试过＝让她去设置里那台点「测一下」再来。别编没看到的原因。" } : {}),
       ...(typeof window !== "undefined" && window.AssistExtras ? pruneExtra(window.AssistExtras.snapshotExtra(ctx, hot), focus) : {}) };
@@ -1043,7 +1107,7 @@
       + "  给那几页写 pagecolor 会【当场被拒并告诉你是哪一页】。被拒了就照实跟她说改不动，别换个法子硬试。\n"
       + "  真做不到的只有一样：精确改某一张卡片的形状、间距、圆角——**这种时候先说实话**，别硬出一份改不动的 CSS 糊弄过去。\n";
   }
-  const SHAPE = '{"reply":"给她看的话（中文）","patches":[{"target":"style|persona|appearance|profile|theme|pagecolor|bubble|memory|lore|rules|chatcss|chatlayout|offlinecss|groupcss|grouplayout|lookundo|undo|newchar|mask|rel|npc","id":"要改的那一条的 id；style 留空=新建；lore 新建填 new；theme 填 global 或某一页的 key","field":"（只有 profile 用）要改哪一栏","title":"这条改动一句话叫什么","name":"（style 新建时是预设名；lore 是词条标题）","keyword":"（只有 lore 用，可选）触发关键词，逗号分开","always":"（只有 lore 用，可选）true＝常驻","bind":"（只有 lore 用，可选）绑给哪几个角色，名字或 id","find":"（改一小段时用）逐字抄下原文里要动的那一段","append":"（可选，true＝接在这一栏最后，用于 persona／appearance／profile 和美化 CSS 加新规则）","whole":"（可选，true＝美化 CSS 整份重做，只在她说整体重做时填）","text":"改一小段时＝换成这一段；不给 find 时＝改完的完整内容","why":"为什么这么改，一两句"}],"file":{"name":"（可选）文件名","text":"完整内容"},"code":"（可选）health / fish / mcp","remember":["（可选）以后用得上的一句"],"forget":["（可选）上面那几条里要删的那一句原文"]}';
+  const SHAPE = '{"reply":"给她看的话（中文）","patches":[{"target":"style|persona|appearance|profile|theme|pagecolor|bubble|memory|lore|rules|chatcss|chatlayout|offlinecss|groupcss|grouplayout|statetpl|vclock|lookundo|undo|newchar|mask|rel|npc","id":"要改的那一条的 id；style 留空=新建；lore 新建填 new；theme 填 global 或某一页的 key","field":"（只有 profile 用）要改哪一栏","title":"这条改动一句话叫什么","name":"（style 新建时是预设名；lore 是词条标题）","keyword":"（只有 lore 用，可选）触发关键词，逗号分开","always":"（只有 lore 用，可选）true＝常驻","bind":"（只有 lore 用，可选）绑给哪几个角色，名字或 id","find":"（改一小段时用）逐字抄下原文里要动的那一段","append":"（可选，true＝接在这一栏最后，用于 persona／appearance／profile 和美化 CSS 加新规则）","whole":"（可选，true＝美化 CSS 整份重做，只在她说整体重做时填）","text":"改一小段时＝换成这一段；不给 find 时＝改完的完整内容","why":"为什么这么改，一两句"}],"file":{"name":"（可选）文件名","text":"完整内容"},"code":"（可选）health / fish / mcp","remember":["（可选）以后用得上的一句"],"forget":["（可选）上面那几条里要删的那一句原文"]}';
 
   // ---- 现状快照 + 手册：一份是「此刻长什么样」，一份是「这个世界有什么」----
   // extraIds：秋秋看了目录自己要翻的那几条（「翻一下」那一枪），连同字面挑中的一起给全文
@@ -1246,6 +1310,10 @@
       + "她问某个角色为什么老这样、是不是哪条规矩卡住了TA，先去看这一栏。\n"
       + "· groupcss／grouplayout 某一个群的聊天窗 CSS 和排版（id＝群 id，见快照里的群列表）：写法同 chatcss／chatlayout，只是作用在那个群里；"
       + "群里的 deco.ta 管全部群成员的头像，deco.me 管她自己的。\n"
+      + "· statetpl 心声卡的 HTML（点头像弹出来那张卡长什么样）：id＝角色 id、global（没单独写的人都用的那张）或 g:群id；text 是整段 HTML，"
+      + "里面用 {{心声}}、{{心情}} 这类占位，照快照里那张原来的写法来；她只让改一处就用 find 改那一小段。自己加的栏不在这儿改，照原来的留着。快照里每个人的「心声卡HTML」、全局心声卡、群的心声卡就是现在的样子。\n"
+      + "· vclock 虚拟时间（一张面具一只钟）：id＝main（主面具）或面具 id，见快照里的「虚拟时间」；text 是整份 JSON，照快照那一份改："
+      + "{\"开着\":true,\"现在\":\"YYYY-MM-DD HH:MM\",\"倍速\":1,\"纪年\":\"\",\"元年\":null}。「现在」写她要的那个时刻，从这一刻起照倍速往下走；倍速 1＝跟现实一样快、0＝停住；关掉就把开着写成 false。不能改一小段。\n"
       + "· lookundo 把某一层美化退回上一版（id 照快照「美化能退回的」那一栏抄：chat:角色id、group:群id、offline:角色id、theme；"
       + "text 写「退一步」，退过头了写「换回来」）。她自己改的、你改的都记在这本账上，一条退一步；她说「退回去」「刚才那样更好」就出这一条，不要凭记忆把旧 CSS 重写一遍。\n"
       + "· undo 撤回你自己改过的某一条（id 照快照「你改过还能撤回的」那一栏抄）。你看出自己上一条改错了（她说没生效、变丑了、改错人了），先出这一条把它退掉，再出改对的那条。\n"
@@ -1574,7 +1642,7 @@
   const UNDO_KEEP = 40;
   // 能退的：原样写回去就行的那几种。
   // memory 退不了（往里加，没有写回的路）；style 新建也退不了（那要删，不是写回）。
-  const UNDOABLE = { persona: 1, appearance: 1, profile: 1, rules: 1, lore: 1, theme: 1, style: 1, bubble: 1, chatcss: 1, chatlayout: 1, offlinecss: 1, groupcss: 1, grouplayout: 1 };
+  const UNDOABLE = { persona: 1, appearance: 1, profile: 1, rules: 1, lore: 1, theme: 1, style: 1, bubble: 1, chatcss: 1, chatlayout: 1, offlinecss: 1, groupcss: 1, grouplayout: 1, statetpl: 1, vclock: 1 };
   // 聊天窗那几栏（她 2026-10-05：「秋秋也可以自己退它做错的」）：存的不是 before() 那段人话，
   //   是这一层长相那几栏的原样（engine.js lookPick），退的时候整层写回去——气泡那份 JSON 也就退得动了。
   const WIN_KIND = { bubble: "chat", chatcss: "chat", chatlayout: "chat", offlinecss: "offline", groupcss: "group", grouplayout: "group" };
@@ -1663,6 +1731,7 @@
       if (p.target === "memory") throw new Error("记忆库是往里加的，不能改一小段");
       // 气泡那一栏是 JSON：在里头替换一小段，出来多半不再是合法 JSON
       if (p.target === "bubble") throw new Error("气泡这一栏要整份给，不能改一小段");
+      if (p.target === "vclock") throw new Error("虚拟时间要整份给（那一份 JSON），不能改一小段");
       // 配色那一栏同理：它是一份 JSON，在里头替换一小段，出来多半不再是合法 JSON
       if (p.target === "pagecolor") throw new Error("配色这一栏要整份给，不能改一小段");
       if (p.target === "newchar") throw new Error("新建角色要整份给，不能改一小段");
