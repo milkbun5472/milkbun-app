@@ -161,7 +161,58 @@
   // 按次计费＝多发这些字一分钱也多花不到，省它才是纯亏（max-tokens-floor.md 同一个道理）。
   const CTX_CHARS = 60000;
   const CTX_MIN = 30;        // 再长也至少留这么多条，别把最近几轮也挤掉
-  function loadChat() { try { const a = JSON.parse(localStorage.getItem(CHAT_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  // ---- 频道（她 2026-12-23「秋秋……有好几个频道可以开好几个窗口，每个负责不同的方向」）----
+  //   每个频道一段自己的对话；原来那一段就是 main（「什么都管」），存档键不变。记忆、撤回还是大家共用。
+  //   方向决定快照里给它看哪几块（见 channelSnap）：少给不相干的，便宜也不容易答偏。
+  const CH_KEY = "x_assistChannels";
+  const CH_DIRS = [["all", "什么都管"], ["look", "美化"], ["lore", "世界书"], ["people", "人物和关系"], ["fix", "报错和设置"], ["custom", "自己写"]];
+  const CH_MAIN = { id: "main", name: "什么都管", dir: "all" };
+  function loadChannels() {
+    let d = null; try { d = JSON.parse(localStorage.getItem(CH_KEY) || "null"); } catch (e) { d = null; }
+    const list = (d && Array.isArray(d.list) ? d.list : []).filter(x => x && x.id && x.id !== "main");
+    const main = (d && Array.isArray(d.list) && d.list.find(x => x && x.id === "main")) || CH_MAIN;
+    const all = [Object.assign({}, CH_MAIN, main, { id: "main", dir: "all" })].concat(list);
+    const cur = d && all.some(x => x.id === d.cur) ? d.cur : "main";
+    return { list: all, cur: cur };
+  }
+  const chanSubs = new Set();
+  function onChannels(fn) { chanSubs.add(fn); return () => chanSubs.delete(fn); }
+  function saveChannels(d) { try { localStorage.setItem(CH_KEY, JSON.stringify(d)); } catch (e) {} chanSubs.forEach(fn => { try { fn(d); } catch (e) {} }); return d; }
+  function curChannel() { const d = loadChannels(); return d.list.find(x => x.id === d.cur) || CH_MAIN; }
+  function chatKeyOf(id) { return !id || id === "main" ? CHAT_KEY : CHAT_KEY + ":" + id; }
+  // 正在回的时候不许换：回来的那句会落进换过去的那个频道
+  function switchChannel(id) { if (inflight > 0) return false; const d = loadChannels(); if (!d.list.some(x => x.id === id)) return false; saveChannels({ list: d.list, cur: id }); const a = loadChat(); chatSubs.forEach(fn => { try { fn(a); } catch (e) {} }); return true; }
+  function addChannel(name, dir, note) {
+    if (inflight > 0) return null;
+    const d = loadChannels(), dz = (CH_DIRS.find(x => x[0] === dir) || CH_DIRS[0]);
+    const ch = { id: "ch" + Date.now().toString(36), name: String(name || "").trim().slice(0, 12) || dz[1], dir: dz[0], note: dz[0] === "custom" ? String(note || "").trim().slice(0, 200) : "" };
+    saveChannels({ list: d.list.concat([ch]), cur: ch.id }); const a = loadChat(); chatSubs.forEach(fn => { try { fn(a); } catch (e) {} });
+    return ch;
+  }
+  function renameChannel(id, name) { const d = loadChannels(), nm = String(name || "").trim().slice(0, 12); if (!nm) return; saveChannels({ list: d.list.map(x => x.id === id ? Object.assign({}, x, { name: nm }) : x), cur: d.cur }); }
+  function delChannel(id) {
+    if (id === "main" || inflight > 0) return false;
+    const d = loadChannels(); try { localStorage.removeItem(chatKeyOf(id)); } catch (e) {}
+    saveChannels({ list: d.list.filter(x => x.id !== id), cur: d.cur === id ? "main" : d.cur }); const a = loadChat(); chatSubs.forEach(fn => { try { fn(a); } catch (e) {} });
+    return true;
+  }
+  // 快照照方向收：只动下面这几块认得的，别的（扩展塞进来的）原样留着
+  const CH_KEEP = {
+    look: { keys: ["群", "美化能退回的", "你改过还能撤回的", "全局心声卡", "最近报错"], row: ["名字", "id", "聊天窗排版", "聊天窗CSS", "线下CSS", "心声卡HTML", "心声卡自己加的栏"] },
+    lore: { keys: ["世界书", "配角", "关系", "面具", "你改过还能撤回的"], row: ["名字", "id", "一句话简介", "人设", "长期准则"] },
+    people: { keys: ["配角", "关系", "面具", "世界书", "你改过还能撤回的"], row: null },
+    fix: { keys: ["最近报错", "线下设置", "已存的文风预设", "虚拟时间", "你改过还能撤回的", "MCP现状", "群"], row: ["名字", "id", "长期准则", "思念"] }
+  };
+  const CH_CORE = ["角色", "群", "面具", "配角", "关系", "已存的文风预设", "线下设置", "世界书", "美化能退回的", "你改过还能撤回的", "最近报错", "全局心声卡", "虚拟时间", "MCP现状"];
+  function channelSnap(snap, ch) {
+    const k = ch && CH_KEEP[ch.dir];
+    if (!k || !snap) return snap;
+    const out = {};
+    Object.keys(snap).forEach(key => { if (CH_CORE.indexOf(key) < 0 || k.keys.indexOf(key) >= 0) out[key] = snap[key]; });
+    out.角色 = Array.isArray(snap.角色) ? snap.角色.map(r => { if (!k.row) return r; const o = {}; k.row.forEach(f => { if (r && f in r) o[f] = r[f]; }); return o; }) : snap.角色;
+    return out;
+  }
+  function loadChat() { try { const a = JSON.parse(localStorage.getItem(chatKeyOf(loadChannels().cur)) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   // ⚠️两个界面看同一段对话，可小悬浮屏【从不卸载】——它挂在 App 根上，
   //   换页也不重建，于是它手里一直是自己那份旧的内存副本：
   //   在整页里聊完退出去，再点开小球，看见的是空的（她 2026-09-03：「退出界面聊天记录又没了」）。
@@ -171,7 +222,7 @@
   function onChat(fn) { chatSubs.add(fn); return () => chatSubs.delete(fn); }
   function saveChat(list) {
     const a = (Array.isArray(list) ? list : []).slice(-CHAT_KEEP);
-    try { localStorage.setItem(CHAT_KEY, JSON.stringify(a)); } catch (e) {}
+    try { localStorage.setItem(chatKeyOf(loadChannels().cur), JSON.stringify(a)); } catch (e) {}
     chatSubs.forEach(fn => { try { fn(a); } catch (e) {} });
     return a;
   }
@@ -1229,7 +1280,8 @@
     const here = pageOf(ctx.page);
     const focus = chatWindow(history).map(m => String(m && m.text || "")).concat(
       [String(question || ""), (here && here.who) || ""]).join("\n");
-    const snap = snapshot(ctx, focus);
+    const _ch = curChannel();
+    const snap = channelSnap(snapshot(ctx, focus), _ch);
     const cfg = loadCfg();
     const uName = (ctx.profile && ctx.profile.name) || "她";
     const ts = TS();
@@ -1355,6 +1407,8 @@
       + (() => { const mem = recallMem(focus); return "【你记着的关于" + uName + "的事】" + (mem.length ? "（只是跟这一句有关的几条和最近记下的几条，不是全部）\n" + mem.map(m => "· " + m.text).join("\n") : "（还没记过什么）")
         + "\n她说了一件以后用得上的事——她用什么手机和浏览器、喜欢什么样的美化、不想要什么、配的是哪家接口、她习惯怎么叫你——就在 remember 里记一句（一句一件事，写成你以后一看就懂的大白话；最多三句）。"
         + "她跟角色之间的私事、聊天内容不记，你改过什么也不用记（卡片那边有账）。上面哪一句已经不对了（她换了手机、改了主意），把那一句原样抄进 forget，再在 remember 里记新的。没有就两栏都省略。\n\n"; })()
+      + (_ch && _ch.id !== "main" ? "【这个频道】「" + _ch.name + "」，管的是：" + ((CH_DIRS.find(x => x[0] === _ch.dir) || [])[1] || "什么都管") + (_ch.note ? "——" + _ch.note : "") + "。"
+        + (CH_KEEP[_ch.dir] ? "下面的快照只给了这一块用得上的；她问到这块以外的事，照实说这个频道看不到，请她换到对应的频道或「什么都管」去问。" : "") + "\n\n" : "")
       + "【App 现状快照】\n" + JSON.stringify(snap) + "\n\n"
       + "【输出】只输出 JSON，不要代码块：\n" + SHAPE;
   }
@@ -1814,7 +1868,7 @@
   }
 
   window.Assistant = { loadMem, saveMem, onMem, ask, apply, before, labelOf, snapshot, TARGETS, CARD_FIELDS, codeQuestion, scrubCode, CODE_REPLY,
-    previewText, cancelAsk, setAbort: ac => { curAbort = ac; }, setLastPic: p => { lastPic = p; }, lastPic: () => lastPic, loadCfg, saveCfg, DEFAULT_PROMPT, LEGACY_PROMPTS, DEFAULT_NAME, loadChat, saveChat, onChat, chatWindow, onBusy, isBusy, bumpBusy, markPatch, undo, undoable, loadUndo, onUndo, UNDO_KEEP, markAsking, clearAsking, staleAsking, ASK_KEY, CHAT_KEEP, CTX_CHARS, CTX_MIN, activeFor, focusIds, buildSystem, pageOf, pageLine, SCREEN_MAN, snippetEdit, shownLen };
+    previewText, cancelAsk, loadChannels, onChannels, switchChannel, addChannel, renameChannel, delChannel, curChannel, channelSnap, CH_DIRS, setAbort: ac => { curAbort = ac; }, setLastPic: p => { lastPic = p; }, lastPic: () => lastPic, loadCfg, saveCfg, DEFAULT_PROMPT, LEGACY_PROMPTS, DEFAULT_NAME, loadChat, saveChat, onChat, chatWindow, onBusy, isBusy, bumpBusy, markPatch, undo, undoable, loadUndo, onUndo, UNDO_KEEP, markAsking, clearAsking, staleAsking, ASK_KEY, CHAT_KEEP, CTX_CHARS, CTX_MIN, activeFor, focusIds, buildSystem, pageOf, pageLine, SCREEN_MAN, snippetEdit, shownLen };
 })();
 
 // ============================================================
@@ -2255,6 +2309,41 @@
 
 
 
+  // 频道那一排（她 2026-12-23）：整页、悬浮屏同一排、同一份存档；正在回的时候不让换（回来的那句会落错地方）
+  function ChannelStrip({ busy, small, toast }) {
+    const t = useTheme();
+    const [d, setD] = useState(A.loadChannels);
+    const [adding, setAdding] = useState(false);
+    const [nm, setNm] = useState(""), [dir, setDir] = useState("look"), [note, setNote] = useState("");
+    useEffect(() => A.onChannels(setD), []);
+    const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+    const chip = (on, label, onClick, extra) => h("button", Object.assign({ type: "button", onClick, className: "active:opacity-70",
+      style: { flexShrink: 0, minHeight: small ? 26 : 30, padding: small ? "0 9px" : "0 12px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: fz(small ? 11 : 12), whiteSpace: "nowrap" } }, extra || {}), label);
+    const pick = c => {
+      if (c.id === d.cur) {   // 点现在这个：改名／删掉
+        if (c.id === "main") return;
+        requestAppPrompt("这个频道", "改个名字；清空了点「删掉」就删掉这个频道和它的聊天记录。", c.name, v => {
+          const x = String(v || "").trim(); if (x) { A.renameChannel(c.id, x); return; }
+          requestAppConfirm("删掉频道「" + c.name + "」？", "这个频道里的聊天记录一起删掉；秋秋记着的事、改过还能撤回的都还在。", () => A.delChannel(c.id), "删掉");
+        }, "好");
+        return;
+      }
+      if (busy) { toast && toast("秋秋还在回，等她说完再换"); return; }
+      A.switchChannel(c.id);
+    };
+    return h("div", { "data-wk": "qqchannels", "data-part": small ? "dock" : "page", style: { flexShrink: 0, padding: small ? "6px 10px 4px" : "0 14px 8px" } },
+      h("div", { className: "flex items-center", style: { gap: 6, overflowX: "auto", scrollbarWidth: "none" } },
+        d.list.map(c => chip(c.id === d.cur, c.name, () => pick(c), { key: c.id, "data-wk": "qqchannel", "data-on": c.id === d.cur ? "1" : "0", "data-dir": c.dir })),
+        chip(false, "＋", () => { if (busy) { toast && toast("秋秋还在回，等她说完再开"); return; } setAdding(v => !v); }, { "data-wk": "qqchanneladd", "aria-label": "新开一个频道" })),
+      adding ? h("div", { "data-wk": "qqchannelform", style: { marginTop: 8, padding: 10, borderRadius: 12, border: "1px solid " + t.line, background: t.bg2 } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginBottom: 6 } }, "这个频道管什么：秋秋只看这一块用得上的东西，便宜也不容易答偏。「自己写」照「什么都管」看全部。"),
+        h("div", { className: "flex flex-wrap", style: { gap: 6 } }, A.CH_DIRS.filter(x => x[0] !== "all").map(([k, zh]) => chip(dir === k, zh, () => setDir(k), { key: k, "data-wk": "qqchanneldir", "data-part": k, "data-on": dir === k ? "1" : "0" }))),
+        dir === "custom" ? h("input", { "data-wk": "input", value: note, onChange: e => setNote(e.target.value.slice(0, 200)), placeholder: "这个频道管什么，一句话", style: { width: "100%", marginTop: 8, padding: "8px 10px", borderRadius: 8, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }) : null,
+        h("div", { className: "flex items-center", style: { gap: 6, marginTop: 8 } },
+          h("input", { "data-wk": "input", value: nm, onChange: e => setNm(e.target.value.slice(0, 12)), placeholder: "频道名（可空）", style: { flex: 1, minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }),
+          h("button", { type: "button", "data-wk": "qqchannelgo", onClick: () => { if (A.addChannel(nm, dir, note)) { setAdding(false); setNm(""); setNote(""); } }, className: "active:opacity-70",
+            style: { flexShrink: 0, padding: "8px 14px", borderRadius: 8, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(12.5) } }, "开"))) : null);
+  }
   function AssistantApp(props) {
     const t = useTheme();
     const [input, setInput] = useState("");
@@ -2298,6 +2387,7 @@
         h("span", { style: { flex: 1 } }),
         // 值班灯：亮着＝她醒着。一个点，不是一句话
         h("span", { "aria-hidden": "true", style: { width: 6, height: 6, borderRadius: 999, background: C.busy ? t.tint : "#7fa87f", boxShadow: "0 0 6px " + (C.busy ? t.tint : "#7fa87f") } })),
+      h(ChannelStrip, { busy: C.busy, toast: props.toast }),
       h("div", { "data-wk": "qqfeed", ref: scroller, style: { flex: 1, minHeight: 0, overflowY: "auto", padding: "14px 14px 20px" } },
         C.msgs.length === 0
           ? h("div", { "data-wk": "qqempty" }, h(FirstNote, { cfg: cfg }))
@@ -2477,6 +2567,7 @@
         h("div", { "data-wk": "qqdocktitle", style: { flex: 1, minWidth: 0, fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, cfg.name),
         C.msgs.length ? h("button", { "data-wk": "qqclear", "data-part": "dock", onPointerDown: e => e.stopPropagation(), onClick: C.clear, style: { background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, padding: "4px 5px" } }, "清空") : null,
         h("button", { "data-wk": "qqdockclose", onPointerDown: e => e.stopPropagation(), onClick: () => setOpen(false), style: { background: "none", border: "none", fontSize: "calc(15px * var(--app-fs, 1))", color: t.sub, padding: "2px 7px" } }, "－")),
+      h(ChannelStrip, { busy: C.busy, small: true, toast: props.toast }),
       h("div", { "data-wk": "qqfeed", "data-part": "dock", ref: scroller, style: { flex: 1, minHeight: 0, overflowY: "auto", padding: "11px 12px 12px" } },
         C.msgs.length === 0
           ? h("div", null,
