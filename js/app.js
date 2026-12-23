@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.654";
+const APP_VERSION = "v91.655";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -22195,11 +22195,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const blob = await imgOutBlob(out); if (!blob) throw new Error((out && out.err) || "没拿到图");
     return await resizeImageFile(blob, 1280, .88);
   };
+  // 造物集 app 走哪条线路（她 2026-12-23）：她给这个 app 挑过就照她的；app 自己说「这次是杂活」就走后台；都没有就照原来那样
+  //   online＝线上、offline＝线下、bg＝后台、别的＝她挑的那一条线路的 id（删掉了就当没挑）
+  const makerRoute = (r, lead) => r === "bg" ? bgActive : r === "online" ? (lead ? apiFor(lead.id) : active) : r === "offline" ? ((lead ? offlineApiFor(lead.id) : offlineActive) || active) : r ? pickRoute(r, null) : null;
+  // TA 和她现在怎么样：只给几个数和几个词，记忆、聊天原文都不给
+  const makerBond = async ids => ids.map(id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null;
+    const cp = couples[id], rel = rels[id + "->me"] && rels[id + "->me"].label, md = moods[id], aff = affinities[id] != null ? affinities[id] : baseAff(id);
+    const doing = String((typeof schedNowFor === "function" && timeAwareFor(id) ? schedNowFor(c) : "") || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    return { id, name: c.remark || c.name, affinity: Math.round(aff), relation: cp && cp.status === "together" ? "恋人" : String(rel || ""), together: cp && cp.status === "together" ? coupleDays(cp, id) || 0 : 0, mood: String((md && (md.label || md)) || "").slice(0, 20), doing }; }).filter(Boolean);
   const makerWrite = async o => {
     const ppl = o.ids.map(id => (characters || []).find(c => c && c.id === id)).filter(Boolean), lead = ppl[0];
     // 带了角色就用头一个人认得的那张面具，没带才是全局的「我」
     const mine = (lead && profileFor(lead.id)) || profile, uName = userName(mine);
-    const api = lead ? (offlineApiFor(lead.id) || apiFor(lead.id)) : (offlineActive || active);
+    const api = makerRoute(o.route, lead) || (lead ? (offlineApiFor(lead.id) || apiFor(lead.id)) : (offlineActive || active));
     // 只带一个人：跟单聊同一份全套（人设、关系、心情、好感、行程、记忆、最近聊天、世界书）；带好几个人：每人一份 castSheet，心情和关系也在里面
     const solo = ppl.length !== 1 ? "" : (() => { const x = ctxFor(lead, { queryText: o.ask + "\n" + recentChatText(lead), loreText: o.ask });
       const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(lead.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(lead.id) >= 0)), got = Array.isArray(x.memLib) ? x.memLib : [], seen = new Set(got.map(m => m.id));
@@ -22221,7 +22229,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return d;
   };
   const makerSay = async o => {
-    const char = (characters || []).find(c => c && c.id === o.id), api = char && apiFor(char.id);
+    const char = (characters || []).find(c => c && c.id === o.id), api = char && (makerRoute(o.route, char) || apiFor(char.id));
     if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·TA说话", images: o.images || [],
       instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + (o.images && o.images.length ? "\n跟着的 " + o.images.length + " 张照片是" + userName(profileFor(char.id) || profile) + "从手机里选给你看的。" : "") + "\n用你自己的口气，照你此刻的心情和你们的关系来。", schemaHint: "{\"say\":\"你说的或者写的话\"}" });
@@ -43557,6 +43565,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     groups: (groups || []).filter(x => x && !x.spaceId && !x.roomOf),
     loreEntries: loreEntries,
     onDesk: makerDesk,
+    onBond: makerBond,
+    routes: (apiProfiles || []).map(p => ({ id: p.id, name: p.name || p.model || "没起名的线路" })),
     onShowHome: k => { window.__homeFind = k; setScreen("home"); },
     onMadeWith: makerMadeWith,
     onBack: () => setScreen("home")
