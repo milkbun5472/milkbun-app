@@ -1,3 +1,11 @@
+// 自己搓的 app 在主屏上的图标：画过线稿就用它，没画过用名字头一个字。同一个 app 要拿到同一个组件，不然每次重画主屏图标都会重挂一遍
+const _makerGlyphs = {};
+function makerGlyph(a) {
+  const k = a.id + "|" + a.name + "|" + (a.icon || "").length;
+  return _makerGlyphs[k] || (_makerGlyphs[k] = p => a.icon
+    ? h("span", { style: { display: "block", width: (p && p.size) || 24, height: (p && p.size) || 24, color: p && p.color }, dangerouslySetInnerHTML: { __html: String(a.icon).replace(/<svg/i, '<svg width="100%" height="100%"') } })
+    : h("span", { style: { fontFamily: F_DISPLAY, fontSize: Math.round(((p && p.size) || 24) * 0.92), lineHeight: 1, color: p && p.color } }, String(a.name || "?").slice(0, 1)));
+}
 // ============================================================
 // atoms
 // ============================================================
@@ -2475,6 +2483,8 @@ if (typeof window !== "undefined") {
   window.GNest = p => h(Svg, p,
     h("path", { d: "M3 10l9-6 9 6" }), h("path", { d: "M5 9v11h14V9" }),
     h("path", { d: "M5 14h14" }), h("path", { d: "M12 14v6" }));
+  // 造物集：一张手作吊牌，牌上一个加号（js/maker.js 点进去才加载）
+  window.GMaker = p => h(Svg, p, h("path", { d: "M12 2v4" }), h("path", { d: "M8 5h8l4 4v11a1 1 0 01-1 1H5a1 1 0 01-1-1V9z" }), h("path", { d: "M12 11.5v6M9 14.5h6" }));
   // 文风台：三条横杠各带一颗推子，像调音台（js/style-lab.js 点进去才加载，2026-11-14 开机瘦身第二步搬来）
   window.GStyleLab = p => h(Svg, p,
     h("path", { d: "M4 7h16" }), h("path", { d: "M4 12h16" }), h("path", { d: "M4 17h16" }),
@@ -2550,7 +2560,7 @@ function lazyScreen(name, group, zh) {
  // 瘦身第八批：秋秋小窝整份；跑团、片刻、番茄钟的页面那半（开机那半在 trpg-core.js / shua-core.js / pomodoro-core.js）
  // 瘦身第九批：健康、星测、时刻、月度印象、同居、一起看的页面那半（开机那半在各自的 *-core.js）
  ["HealthApp", "health", "健康"], ["AstroApp", "astro", "星测"], ["BieceApp", "biece", "别册"], ["SimApp", "sim", "模拟器"], ["RadioApp", "radio", "电台"], ["ZhaoyingApp", "zhaoying", "照影"], ["NetRoomApp", "netroom", "联机"], ["StampBookApp", "stamps", "邮票册"], ["ShikeApp", "shike", "时刻"], ["ImpressionApp", "impression", "月度印象"], ["DwellApp", "dwell", "同居"], ["WatchTogether", "watch", "一起看"],
- ["Us", "screens", "情侣空间"], ["NestApp", "nest", "秋秋小窝"], ["StyleLabApp", "stylelab", "文风台"], ["TrpgApp", "trpg", "跑团"], ["ShuaApp", "shua", "片刻"], ["Pomodoro", "pomodoro", "番茄钟"],
+ ["Us", "screens", "情侣空间"], ["NestApp", "nest", "秋秋小窝"], ["MakerApp", "maker", "造物集"], ["StyleLabApp", "stylelab", "文风台"], ["TrpgApp", "trpg", "跑团"], ["ShuaApp", "shua", "片刻"], ["Pomodoro", "pomodoro", "番茄钟"],
  ["Cast", "screens", "人格档案馆"], ["CastForm", "screens", "角色档案"], ["Ties", "screens", "关系网"], ["WorldBook", "screens", "世界书"], ["ForumAnonWrap", "screens", "匿名"], ["Shop", "screens", "购物"], ["Takeout", "screens", "外卖"], ["MyKinPage", "screens", "亲属卡"], ["KinshipBill", "screens", "亲属卡账单"], ["ListenTogether", "screens", "一起听"], ["Config", "screens", "设置"], ["MemoryLib", "screens", "记忆库"], ["Diary", "screens", "日记"], ["MyWallet", "screens", "钱包"], ["CharWallet", "screens", "TA 的钱包"], ["EmoteMatrix", "screens", "表情包"], ["Favorites", "screens", "收藏"], ["Carry", "screens", "随身"], ["MyCloset", "screens", "衣柜"]].forEach(a => lazyScreen(a[0], a[1], a[2]));
 function ImageViewer({ items, at, onClose, actions, zoomable }) {
   const list = (items || []).filter(x => x && x.src);
@@ -7697,6 +7707,7 @@ function Home({
   const hiddenWidgetsRef = useRef(hiddenWidgets); hiddenWidgetsRef.current = hiddenWidgets;
   const [widgetStyles, setWidgetStyles] = useState(function () { var v = loadJSON("x_homeWidgetStyles", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
   const [widgetAligns, setWidgetAligns] = useState(function () { var v = loadJSON("x_homeWidgetAlign", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
+  const [makerApps] = useState(function () { var v = loadJSON("x_makerApps", []); return (Array.isArray(v) ? v : []).filter(function (a) { return a && a.id && a.home !== false; }); });
   const [widgetSizes, setWidgetSizes] = useState(function () { var v = loadJSON("x_homeWidgetSizes", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
   // 组件那一层【外观】：材质／边线／强调色／倾斜／角标。
   // 装饰早就有这一整套（存在它自己那条 decoration 记录里），组件一直只有「外观样式」一个格子——
@@ -7865,8 +7876,11 @@ function Home({
     radio: { kind: "app", zh: "电台", G: FG("radio", () => GDream) },
     assistant: { kind: "app", zh: "秋秋", G: window.GAssist || GDuty },
     stylelab: { kind: "app", zh: "文风台", G: window.GStyleLab || GDuty },
-    nest: { kind: "app", zh: "秋秋小窝", G: window.GNest || GDuty }
+    nest: { kind: "app", zh: "秋秋小窝", G: window.GNest || GDuty },
+    maker: { kind: "app", zh: "造物集", G: window.GMaker || GDuty }
   };
+  // 造物集里自己搓的 app（她 2026-12-24）：一个 app 一个图标，key 是 mk_ 加它的 id；没摆过的由下面的安全网放到最后一页
+  makerApps.forEach(function (a) { REG["mk_" + a.id] = { kind: "app", zh: a.name, G: makerGlyph(a), tail: true }; });
   // 秋秋要看得见桌面（她 2026-10-16：「我说诶我的 xx app 在哪儿，她可以说在第几页」）：把这份表挂出去，名字照这儿认
   if (typeof window !== "undefined") {
     window.__homeReg = REG;
@@ -7901,7 +7915,7 @@ function Home({
       "f_def_do", "anon", "f_def_naodong", "f_def_back", "w_ledger", "w_music"],
     // 小世界、陪伴、秋秋小窝挪到字条上面（她 2026-11-18「下面这三个移到字条上面，这样大家看得见」）：原来压在字条和两个大组件底下，新人翻到这页看不见。
     //   只管第一次打开、还没存过桌面的人；存过的照旧是她们自己那一份
-    ["w_memo", "w_map", "assistant", "stylelab", "dreamjournal", "sp_radio", "fairyGarden", "companion", "nest", "sp_apps3", "w_recent", "w_muyu", "w_wheel", "w_taday", "w_pets"]
+    ["w_memo", "w_map", "assistant", "stylelab", "dreamjournal", "sp_radio", "fairyGarden", "companion", "nest", "maker", "w_recent", "w_muyu", "w_wheel", "w_taday", "w_pets"]
   ];
   // 空格（sp_ 开头）：真实占一格的「洞」，自由摆放的基础——拖到空格＝挪过去，原位留洞
   const SP_RE = /^sp_/;

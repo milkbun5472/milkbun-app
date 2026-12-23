@@ -936,28 +936,7 @@
   }
 
   // 头像压到 64px 的 dataURL（发给对面的只有这一张小图）
-  function smallAvatar(char) {
-    return new Promise(done => {
-      try {
-        const raw = char && char.avatarImage ? (typeof resolveImg === "function" ? resolveImg(char.avatarImage) : char.avatarImage) : "";
-        if (!raw || typeof Image === "undefined" || typeof document === "undefined") return done("");
-        const img = new Image();
-        if (/^https?:/.test(raw)) img.crossOrigin = "anonymous";
-        const tm = setTimeout(() => done(""), 4000);
-        img.onload = () => {
-          clearTimeout(tm);
-          try {
-            const c = document.createElement("canvas"); c.width = c.height = AVATAR_PX;
-            const x = c.getContext("2d"), s = Math.min(img.width, img.height) || 1;
-            x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, AVATAR_PX, AVATAR_PX);
-            done(c.toDataURL("image/jpeg", 0.75));
-          } catch (e) { done(""); }
-        };
-        img.onerror = () => { clearTimeout(tm); done(""); };
-        img.src = raw;
-      } catch (e) { done(""); }
-    });
-  }
+  const smallAvatar = char => smallAvatarUrl(char, AVATAR_PX);
 
   // ───────────── 中转（递「怎么连我」；房间开着时一直挂着，新人和回来的人靠它找到大家） ─────────────
   function MqttLink(onMessage, onDrop) {

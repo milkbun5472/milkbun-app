@@ -35,5 +35,49 @@
   const uiRules = ns => { const n = ns || "SIM";
     return ("【界面自己的状态】看到第几句、开着哪个面板、选中了哪个人这类只属于界面的状态，全部存在 window.SIM.ui 这个对象里：脚本一开头写 window.SIM.ui = window.SIM.ui || { 每一项的初始值 }（嵌套的对象、列表也在这里给好初始值，用的时候不会读到 undefined），之后它一直在、不会被清空，render(data) 每次都从 SIM.ui 读回来接着画；不要在 render 里把它们重置成初始值，也不要用 render 里的局部变量记——每次数据一变 render 就会重新跑一遍，记在局部变量里的进度会回到开头。点「下一句」这类按钮时，在按钮的点击处理里改 SIM.ui 里的进度，再调 render(SIM.data) 重画；render 自己里面不要再调 render。\n" + "【写法】所有文字用 textContent 或自己转义后再放进页面，别直接拼 innerHTML 里的数据。脚本只写原生 JS，不要模块、不要框架。整页控制在三万五千字符以内。\n").split("window.SIM").join("window." + n).split("SIM.ui").join(n + ".ui").split("SIM.data").join(n + ".data")
       + "【点了要有反应】按钮、标签、卡片的点击在 render 画完以后用 addEventListener 绑上（或者在最外层用一个监听按 data- 属性分发），不要写成 onclick=\"某函数()\" 这种字符串：小窗里那样常常找不到函数，点了没反应。\n"; };
-  g.GenFrame = { bridge, pickHtml, withBridge, safeInsets, withSafe, uiRules };
+  // ── 造物集的小窗（她 2026-12-24）：别人写的 app 也在这里跑，比上面那种多两样——断网、能一问一答 ──
+  //   断网＝CSP default-src 'none'：取不到、也发不出去。单一层小窗挡不住它把自己整页跳去别处（跳转的地址里就能夹带字），
+  //   所以套两层：外面那层是我们自己的空壳，它的 frame-src 'none' 管着里面那层跳不出去；里面才是那个 app。
+  //   里面的页面只有 window.qiu 这一组能力，每一样都是「问一声、等秋秋机答」（js/maker.js 那头接）。
+  const APP_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-src 'none'; form-action 'none'; base-uri 'none'";
+  const CSP_TAG = "<meta http-equiv=\"Content-Security-Policy\" content=\"" + APP_CSP + "\">";
+  const jsLit = v => JSON.stringify(v == null ? null : v).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  function qiuBoot(depth, init) {
+    return "<script>(function(I){"
+      + "['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel'].forEach(function(k){try{Object.defineProperty(window,k,{value:undefined,writable:false,configurable:false})}catch(e){}});"
+      + "var H=" + (depth === 2 ? "window.parent.parent" : "window.parent") + ",n=0,W={},send=function(m){m.__qiu=1;H.postMessage(m,'*')};"
+      + "var call=function(fn,args,onText){return new Promise(function(ok,no){var id=++n;W[id]={ok:ok,no:no,t:typeof onText==='function'?onText:null};try{send({id:id,fn:fn,args:JSON.parse(JSON.stringify(args||[]))})}catch(e){delete W[id];no(e)}})};"
+      + "window.addEventListener('message',function(e){if(e.source!==H)return;var d=e.data||{};var w=W[d.id];if(!d.__qiuR||!w)return;if(d.part!=null){if(w.t)try{w.t(d.part)}catch(x){setTimeout(function(){throw x})}return}delete W[d.id];if(d.ok)w.ok(d.value);else{var er=new Error(d.err||'没成');er.qiu=true;w.no(er)}});"
+      + "var cb=function(o){return o&&typeof o==='object'?o.onText:null};"
+      + "window.qiu={theme:I.theme,write:function(o){if(typeof o==='string')o={ask:o};return call('write',[o],cb(o))},say:function(o){return call('say',[o])},pick:function(o){return call('pick',[o||{}])},cast:function(){return call('cast')},me:function(){return call('me')},"
+      + "save:function(k,v){return call('save',[k,v])},load:function(k,d){return call('load',[k]).then(function(v){return v==null?(d===undefined?null:d):v})},remove:function(k){return call('remove',[k])},keys:function(){return call('keys')},"
+      + "wait:function(k,f){return call('wait',[k],f)},toast:function(s){return call('toast',[String(s)])},copy:function(s){return call('copy',[String(s)])},now:function(){return call('now').then(function(x){return new Date(x)})},close:function(){return call('close')}};"
+      // 小窗里碰 localStorage 会直接报错；照着用惯的写法写出来的 app 也要能跑、关了再开东西还在，所以垫一份，存进这个 app 自己那一格
+      + "var L=I.ls||{},tm=0,put=function(){clearTimeout(tm);tm=setTimeout(function(){call('save',['__ls',L]).catch(function(){})},150)};var ls={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(L,k)?L[k]:null},setItem:function(k,v){L[String(k)]=String(v);put()},removeItem:function(k){delete L[String(k)];put()},clear:function(){L={};put()},key:function(i){return Object.keys(L)[i]||null}};Object.defineProperty(ls,'length',{get:function(){return Object.keys(L).length}});"
+      + "try{Object.defineProperty(window,'localStorage',{value:ls,configurable:true})}catch(e){}"
+      + "window.alert=function(s){window.qiu.toast(s)};"
+      // 没有网，点外链只会把它自己变成一张空页；页内的 # 链接在小窗里也会被当成跳走，改成滚过去
+      + "document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a||e.defaultPrevented)return;var u=a.getAttribute('href');if(a.hasAttribute('download')||/^(blob|data|javascript):/i.test(u))return;e.preventDefault();if(u.charAt(0)==='#'){var t=u.length>1?document.getElementById(u.slice(1)):document.body;if(t)t.scrollIntoView()}else window.qiu.toast('这个 app 里打不开外面的网页')});"
+      + "var bad=function(m){m=String(m||'');if(!m||/^script error\\.?$/i.test(m)||/ResizeObserver loop/.test(m))return;send({fn:'__error',args:[m]})};"
+      + "window.addEventListener('error',function(e){if(e.message)bad(e.message+(e.lineno?'（第 '+e.lineno+' 行）':''))});window.addEventListener('unhandledrejection',function(e){var r=e.reason;if(r&&r.qiu){e.preventDefault();window.qiu.toast(r.message);return}bad(r&&r.message||r)});"
+      + "window.addEventListener('DOMContentLoaded',function(){setTimeout(function(){send({fn:'__ready',args:[(document.body.innerText||'').trim().length,document.body.children.length]})},60)});send({fn:'__hello'})"
+      + "})(" + jsLit(init || {}) + ");<\/script>";
+  }
+  const APP_SANDBOX = "allow-scripts allow-forms";
+  // depth 2＝两层（平时）；1＝只有一层（万一哪个浏览器连里面那层也不让开，退回这个，照样断网）
+  function appDoc(html, init, depth) {
+    const t = (init && init.theme) || {}, d = depth === 1 ? 1 : 2;
+    const head = "<meta charset=\"utf-8\">" + CSP_TAG + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+      + "<style>:root{" + Object.keys(t).filter(k => /^[a-z]+$/.test(k) && typeof t[k] === "string" && !/[;{}<]/.test(t[k])).map(k => "--qiu-" + k + ":" + t[k]).join(";") + "}*,*::before,*::after{box-sizing:border-box}html,body{margin:0;max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%}img,svg,canvas,video{max-width:100%}button,input,textarea,select{font:inherit}</style>" + qiuBoot(d, init);
+    // 上面有秋秋机的顶栏，刘海那一段不用它让；底下照实数让
+    const bottom = safeInsets().bottom || "0px";
+    let body = String(html || "").replace(/<meta[^>]+http-equiv=["']?(content-security-policy|refresh)[^>]*>/gi, "")
+      .replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,[^)]*)?\)/g, (m, k) => k === "bottom" ? bottom : "0px");
+    // 我们那段一律排在它的任何一行前面：不去它里面找 <head>（写在注释里的 <head> 会把这段骗进注释里）
+    body = "<!doctype html>" + head + body.replace(/^\s*<!doctype[^>]*>/i, "");
+    if (d === 1) return body;
+    return "<!doctype html><meta charset=\"utf-8\">" + CSP_TAG + "<style>html,body{margin:0;height:100%;overflow:hidden}iframe{display:block;width:100%;height:100%;border:0}</style><iframe sandbox=\"" + APP_SANDBOX + "\" srcdoc=\""
+      + body.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + "\"></iframe>";
+  }
+  g.GenFrame = { bridge, pickHtml, withBridge, safeInsets, withSafe, uiRules, appDoc, APP_CSP, APP_SANDBOX };
 })(typeof window !== "undefined" ? window : globalThis);
