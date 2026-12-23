@@ -61,6 +61,8 @@
   const STATUS = { got: { zh: "收到了", color: "#b38a35" }, fixed: { zh: "修好了", color: "#71834f" } };
   const StatusChip = ({ st, big }) => STATUS[st] ? h("span", { "data-wk": "nestpoststatus", "data-st": st, style: { display: "inline-block", fontFamily: F_BODY, fontSize: big ? 12.5 : 11,
     color: STATUS[st].color, border: "1px solid " + STATUS[st].color, borderRadius: 4, padding: big ? "1px 7px" : "0 5px", transform: "rotate(-4deg)" } }, STATUS[st].zh) : null;
+  // 留言板置顶（她 2026-12-23）：钉上的排最前面，标一个「置顶」
+  const PinChip = ({ on, big }) => on ? h("span", { "data-wk": "nestpostpin", style: { display: "inline-block", fontFamily: F_BODY, fontSize: big ? 12.5 : 11, color: "#fff", background: "#b5533c", borderRadius: 4, padding: big ? "1px 7px" : "0 5px", marginRight: 6 } }, "置顶") : null;
   let SHOWN = KINDS.filter(k => !k.hidden);   // 格子柜、横条、挪去哪一格摆的这些；hidden 的只认老东西
   const KIND = {}; KINDS.forEach(k => { KIND[k.key] = k; });
   const showMaker = () => { KIND.maker.hidden = false; SHOWN = KINDS.filter(k => !k.hidden); };
@@ -539,7 +541,7 @@
         h("span", { "aria-hidden": true, style: { width: 26, height: 26, borderRadius: 999, border: "1.5px solid " + K.color, color: K.color,
           display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: 12, fontWeight: 700, transform: "rotate(-8deg)" } }, K.seal),
         h("span", { className: "inline-flex items-center", style: { gap: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } },
-          h(StatusChip, { st: it.status }),
+          h(PinChip, { on: !!it.pinned }), h(StatusChip, { st: it.status }),
           it.returned ? h("span", { "data-wk": "nestreturnedchip", style: { fontFamily: F_BODY, fontSize: 11, color: "#a0383f", border: "1px solid #a0383f", borderRadius: 4, padding: "0 5px" } }, "退回了") : null,
           (KZH[it.kind] || "") + " · " + fmtDay(it.created) + (it.edited ? " · 改于 " + fmtDay(it.edited) : ""))),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: wide ? 17 : 15, lineHeight: 1.35, color: t.ink, marginTop: 8, wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(it.title) : it.title)),
@@ -654,7 +656,7 @@
             display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: 13, fontWeight: 700 } }, K.seal),
           line((KZH[it.kind] || "") + " · " + fmtDay(it.created) + (it.edited ? " · 改于 " + fmtDay(it.edited) : "")),
           h("div", { className: "flex items-center", style: { gap: 6, marginLeft: "auto", flexShrink: 0 } },
-            h(StatusChip, { st: it.status, big: true }),
+            h(PinChip, { on: !!it.pinned, big: true }), h(StatusChip, { st: it.status, big: true }),
             it.returned ? h("span", { "data-wk": "nestreturnedchip", style: { fontFamily: F_BODY, fontSize: 12, color: "#a0383f", border: "1px solid #a0383f", borderRadius: 4, padding: "0 5px" } }, "退回了") : null)),
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(21px * var(--app-fs, 1))", lineHeight: 1.35, color: t.ink, marginTop: 10, wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(it.title) : it.title)),
         it.intro ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub || t.ink, lineHeight: 1.8, marginTop: 8, whiteSpace: "pre-wrap" } }, (typeof transShow === "function" ? transShow(it.intro) : it.intro)) : null,
@@ -749,6 +751,10 @@
     };
     const setStatus = async st => {
       try { await api("/admin/status", { method: "POST", body: { item: it.id, status: st } }); setIt(x => Object.assign({}, x, { status: st })); props.toast(st ? "标好了" : "标记擦掉了"); }
+      catch (e) { props.toast(e.message); }
+    };
+    const setPin = async on => {
+      try { const r = await api("/admin/pin", { method: "POST", body: { item: it.id, pin: on } }); setIt(x => Object.assign({}, x, { pinned: (r && r.pinned) || 0 })); props.toast(on ? "置顶了，留言板最上面就是它" : "取消置顶了"); }
       catch (e) { props.toast(e.message); }
     };
     const doCopy = async () => {
@@ -861,6 +867,7 @@
           // 她（管理口令）给帖子打标：别人只看得到标记，看不到这一排
           isPost && admin ? h("div", { "data-wk": "nestpostmark", className: "flex", style: { gap: 8, marginTop: 8 } },
             ["got", "fixed", ""].map(st => h(Btn, { key: st || "none", t, solid: (it.status || "") === st, onClick: () => setStatus(st), wk: "nestmark" }, st ? "标「" + STATUS[st].zh + "」" : "不标"))) : null,
+          isPost && admin ? h("div", { className: "flex", style: { marginTop: 8 } }, h(Btn, { t, solid: !!it.pinned, onClick: () => setPin(!it.pinned), wk: "nestpin" }, it.pinned ? "取消置顶" : "置顶")) : null,
           placing ? h(Place, { t, props, busy, slots: isStateCard ? ["chat", "group"] : it.kind === "css" ? placeSlots : it.kind === "topic" ? ["chat"] : ["chat", "group"],
             from: it.kind === "css" ? cssFrom : "",
             onPick: placeMany, onAll: it.kind === "css" ? doImport : null, note: it.kind === "topic" ? "勾几个人：放进 TA 们聊天 ＋ 面板的「话题卡」里，想用的时候点一张填进输入框，自己改了再发。" : "", extra: it.kind === "topic" && typeof window.PairPick === "function" ? h(window.PairPick, { wk: "nesttopicrow", value: topicBoth, onPick: setTopicBoth, t, options: window.TOPIC_ROWS }) : null,
