@@ -246,6 +246,14 @@
   const busySubs = new Set();
   function onBusy(fn) { busySubs.add(fn); return () => busySubs.delete(fn); }
   function isBusy() { return inflight > 0; }
+  // 试穿（她 2026-12-23 点的第 2 样）：美化那几种先上身、去那页看看，再「保留」或「放弃」。放弃＝撤回那一条。
+  //   试穿中这件事记在存档里：刷新、换页都还在，底下那条一直挂着，直到她点了
+  const TRY_KEY = "x_assistTry";
+  const TRY_OK = { theme: 1, pagecolor: 1, bubble: 1, chatcss: 1, chatlayout: 1, offlinecss: 1, groupcss: 1, grouplayout: 1, statetpl: 1 };
+  const trySubs = new Set();
+  function onTry(fn) { trySubs.add(fn); return () => trySubs.delete(fn); }
+  function getTry() { try { return JSON.parse(localStorage.getItem(TRY_KEY) || "null"); } catch (e) { return null; } }
+  function setTry(v) { try { if (v) localStorage.setItem(TRY_KEY, JSON.stringify(v)); else localStorage.removeItem(TRY_KEY); } catch (e) {} trySubs.forEach(fn => { try { fn(v || null); } catch (e) {} }); }
   function bumpBusy(d) { inflight = Math.max(0, inflight + d); busySubs.forEach(fn => { try { fn(isBusy()); } catch (e) {} }); }
 
   // ⚠️还有一种是真的丢了：iOS 把整个 App 收走（或者刷新），在飞的那次请求跟着断。
@@ -1967,7 +1975,35 @@
     return (T ? T.zh : "?") + (hit ? " · " + hit.name : (patch.target === "style" ? " · 新建" : patch.target === "newchar" ? " · " + ((newCharObj(patch.text) || {}).name || "未命名") : "")) + fld;
   }
 
-  window.Assistant = { loadMem, saveMem, onMem, ask, apply, before, labelOf, snapshot, TARGETS, CARD_FIELDS, codeQuestion, scrubCode, CODE_REPLY,
+  // ---- 体检（她 2026-12-23 点的第 1 样）：常见的「为什么不行」在本机先查一遍，查出来的交给秋秋逐条说怎么修、能改的出卡 ----
+  //   只查本机看得到、判得准的；查不准的不往里写（宁可漏一项，也别把没毛病的说成有毛病）
+  function checkup(ctx) {
+    const out = [];
+    if (!activeFor(ctx)) out.push("文字 API 还没配：设置 → 模 里还没有能用的线路，聊天、秋秋都回不了话");
+    try { if (typeof imgApiReady === "function" && !imgApiReady()) out.push("图像 API 没配好（没开、或者没填地址／Key）：自拍、照片、封面这些都画不出来"); } catch (e) {}
+    const chars = (ctx.characters || []).filter(c => c && !c.npc);
+    const noPer = chars.filter(c => !String(c.persona || "").trim()).map(c => c.name);
+    if (noPer.length) out.push("这几个人人设是空的，说话会很像模板：" + noPer.join("、"));
+    const lore = (ctx.loreList && ctx.loreList()) || [], ids = new Set((ctx.allChars || ctx.characters || []).map(c => c && c.id));
+    const noStamp = lore.filter(e => e && e.enabled !== false && !loreStampsOf(e).length).map(e => e.title || "（没起名）");
+    if (noStamp.length) out.push("这几条世界书开着，可一枚章都没盖，哪儿都送不出去：" + noStamp.slice(0, 12).join("、") + (noStamp.length > 12 ? " 等 " + noStamp.length + " 条" : ""));
+    const orphan = lore.filter(e => e && Array.isArray(e.charIds) && e.charIds.length && e.charIds.every(id => !ids.has(id))).map(e => e.title || "（没起名）");
+    if (orphan.length) out.push("这几条世界书绑的人都已经不在了，谁也读不到：" + orphan.slice(0, 12).join("、"));
+    const ts = TS();
+    if (ts && ts.scopeCSS) {
+      const bad = [];
+      const tryCss = (label, css) => { if (!String(css || "").trim()) return; try { const r = ts.unsafeReason && ts.unsafeReason(css); if (r) { bad.push(label + "（" + r + "）"); return; } ts.scopeCSS(css, "html"); } catch (e) { bad.push(label + "（写法有错，整段没生效）"); } };
+      try { const p0 = ts.load(); tryCss("全 App 的 CSS", p0.globalCSS); Object.keys(p0.pageCSS || {}).forEach(k => tryCss("页面「" + k + "」的 CSS", p0.pageCSS[k])); } catch (e) {}
+      const cs = loadJ("x_chatSettings", {}) || {}, os = loadJ("x_offlineSettings", {}) || {}, gs = loadJ("x_groupSettings", {}) || {};
+      chars.forEach(c => { tryCss(c.name + " 的聊天窗 CSS", (cs[c.id] || {}).customCSS); tryCss(c.name + " 的线下 CSS", (os[c.id] || {}).customCSS); });
+      (ctx.groups || []).forEach(g => tryCss("群「" + g.name + "」的 CSS", (gs[g.id] || {}).customCSS));
+      if (bad.length) out.push("这几段 CSS 有问题：" + bad.join("；"));
+    }
+    try { const errs = (typeof window !== "undefined" && window.__errLog ? window.__errLog : []).slice(-3).map(e => clip(e && e.msg, 100)).filter(Boolean); if (errs.length) out.push("这次开机以来最近的报错：" + errs.join(" ／ ")); } catch (e) {}
+    return out;
+  }
+
+  window.Assistant = { loadMem, saveMem, onMem, ask, apply, checkup, onTry, getTry, setTry, TRY_OK, before, labelOf, snapshot, TARGETS, CARD_FIELDS, codeQuestion, scrubCode, CODE_REPLY,
     previewText, cancelAsk, loadChannels, onChannels, switchChannel, addChannel, renameChannel, delChannel, curChannel, channelSnap, CH_DIRS, setAbort: ac => { curAbort = ac; }, setLastPic: p => { lastPic = p; }, lastPic: () => lastPic, loadCfg, saveCfg, DEFAULT_PROMPT, LEGACY_PROMPTS, DEFAULT_NAME, loadChat, saveChat, onChat, chatWindow, onBusy, isBusy, bumpBusy, markPatch, undo, undoable, loadUndo, onUndo, UNDO_KEEP, markAsking, clearAsking, staleAsking, ASK_KEY, CHAT_KEEP, CTX_CHARS, CTX_MIN, activeFor, focusIds, buildSystem, pageOf, pageLine, SCREEN_MAN, snippetEdit, shownLen };
 })();
 
@@ -2079,7 +2115,7 @@
       h("div", { "data-wk": "qqpatchfoot", style: { padding: "8px 12px 10px", borderTop: "1px solid " + t.line, display: "flex", alignItems: "center", gap: 10 } },
         state
           ? h(React.Fragment, null,
-              h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: state === "已应用" ? "#4a8b68" : state === "已撤回" ? t.fog : "#a4442e" } }, state),
+              h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: state === "已应用" ? "#4a8b68" : state === "已撤回" ? t.fog : state === "试穿中" ? t.tint : "#a4442e" } }, state),
               // 点了应用之后才后悔的那一种：就在这儿退回去
               state === "已应用" && A.undoable(p) && props.onUndo
                 ? h("button", { "data-wk": "qqpatchbtn", "data-part": "undo", onClick: props.onUndo, style: { background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint, padding: 0 } }, "撤回")
@@ -2094,6 +2130,7 @@
                 : null)
           : h(React.Fragment, null,
               h("button", { "data-wk": "qqpatchbtn", "data-part": "apply", onClick: props.onApply, style: { padding: "6px 14px", borderRadius: 9, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, p.target === "open" ? (String(p.text || "").trim().slice(0, 16) || "带我去") : "应用这条"),
+              A.TRY_OK[p.target] && props.onTry ? h("button", { "data-wk": "qqpatchbtn", "data-part": "try", onClick: props.onTry, style: { padding: "6px 12px", borderRadius: 9, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "先看看") : null,
               h("button", { "data-wk": "qqpatchbtn", "data-part": "skip", onClick: props.onSkip, style: { background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "跳过")),
         // 不管应用没应用、撤没撤，原文都能拷走（她自己贴到别处、存一份都行）
         p.text ? h("button", { "data-wk": "qqpatchbtn", "data-part": "copy", onClick: async () => { const ok = typeof copyText === "function" && await copyText(String(p.text)); props.toast && props.toast(ok ? "复制好了" : "没复制上"); }, style: { marginLeft: "auto", background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, padding: 0 } }, "复制") : null));
@@ -2172,7 +2209,31 @@
     };
     const skip = p => A.markPatch(p.pid, "跳过了");
     const clear = () => { A.clearAsking(); put([]); };
-    return { msgs, busy, send, regen, cancel: A.cancelAsk, applyOne, undoOne, skip, clear };
+    // 一条回复里好几张卡：一下全应用（她 2026-12-23 点的第 3 样）。照顺序一张张来，跟她一张张点同一条路
+    const applyAll = m => (m.patches || []).filter(p => !p.done).forEach(p => applyOne(p));
+    // 先上身看看：照常应用一次（撤回本里就有它），记下「试穿中」；保留＝就这样，放弃＝撤回、卡回到没点过
+    const tryOne = p => {
+      if (A.getTry()) { toast && toast("还有一件在试穿，先在底下那条点保留或放弃"); return; }
+      applyOne(p);
+      const after = (A.loadChat().reduce((x, m) => x || (m.patches || []).find(q => q.pid === p.pid), null) || {}).done;
+      if (after !== "已应用") return;
+      A.markPatch(p.pid, "试穿中");
+      A.setTry({ pid: p.pid, title: p.title || "这一处改动", at: Date.now() });
+      toast && toast("先穿上了，去那一页看看；底下那条点「保留」或「放弃」");
+    };
+    const keepTry = () => { const tr = A.getTry(); if (!tr) return; A.markPatch(tr.pid, "已应用"); A.setTry(null); toast && toast("留着了"); };
+    const dropTry = () => { const tr = A.getTry(); if (!tr) return;
+      const e = A.loadUndo().find(x => x && x.pid === tr.pid && !x.undone);
+      try { if (e) A.undo(e.uid, ctx); A.markPatch(tr.pid, ""); A.setTry(null); toast && toast("脱下来了，跟原来一样"); }
+      catch (err) { toast && toast("退不回去：" + (err.message || err)); } };
+    // 体检：本机先查，查出来的整段交给她（她看得见问了什么），秋秋逐条说怎么修
+    const checkup = () => { const list = A.checkup(ctx);
+      if (!list.length) { toast && toast("常见的那几样都没查出毛病。哪儿不对，直接问我"); return; }
+      const body = list.map((x, i) => (i + 1) + ". " + x).join("\n");
+      // 没配 API 时问不了模型——可这恰恰是要报的头一条：把本机查到的直接摆进对话里
+      if (!A.activeFor(ctx)) { put(A.loadChat().concat([{ role: "me", text: "帮我做个体检", ts: Date.now() }, { role: "it", text: "本机查出来这几样（还没配 API，我先只能列给你，配好以后再点一次，我逐条说怎么修）：\n" + body, patches: [], ts: Date.now() + 1 }])); return; }
+      send("帮我做个体检，本机查出来这几样：\n" + body + "\n逐条告诉我怎么修；能直接改的出改动卡，改不了的说去哪儿改。"); };
+    return { msgs, busy, send, regen, cancel: A.cancelAsk, applyOne, undoOne, skip, clear, applyAll, tryOne, keepTry, dropTry, checkup };
   }
 
   // 上一次问到一半 App 被系统收走了：明说出来，并给一个重问的入口。
@@ -2246,7 +2307,10 @@
                 ["复制全部", async () => { const ok = typeof copyText === "function" && await copyText(m.outFile.text); props.toast && props.toast(ok ? "整份复制好了" : "没复制上"); }],
                 ["存成文件", async () => { try { await saveTextFile(m.outFile.name, m.outFile.text, /\.css$/i.test(m.outFile.name) ? "text/css" : /\.json$/i.test(m.outFile.name) ? "application/json" : "text/plain"); } catch (e) { props.toast && props.toast("没存成：" + (e.message || e)); } }]
               ] })) : null,
-            (m.patches || []).map(p => h(PatchCard, { key: p.pid, p: p, ctx: props.ctx, compact: sm, state: p.done, onApply: () => C.applyOne(p), onUndo: () => C.undoOne(p), onSkip: () => C.skip(p), toast: props.toast }))))));
+            (m.patches || []).map(p => h(PatchCard, { key: p.pid, p: p, ctx: props.ctx, compact: sm, state: p.done, onApply: () => C.applyOne(p), onUndo: () => C.undoOne(p), onSkip: () => C.skip(p), onTry: () => C.tryOne(p), toast: props.toast })),
+            // 好几张还没点的：一下全应用（她 2026-12-23）
+            (m.patches || []).filter(p => !p.done).length >= 2 ? h("button", { "data-wk": "qqapplyall", onClick: () => C.applyAll(m), className: "active:opacity-70",
+              style: { marginTop: 8, padding: "8px 14px", borderRadius: 10, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "这 " + (m.patches || []).filter(p => !p.done).length + " 张全部应用") : null))));
   }
 
   // ============================================================
@@ -2410,6 +2474,21 @@
 
 
   // 频道那一排（她 2026-12-23）：整页、悬浮屏同一排、同一份存档；正在回的时候不让换（回来的那句会落错地方）
+  // 试穿那一条：挂在屏幕底下，换页也在（悬浮屏那一处从不卸载，所以挂在它身上）
+  function TryBar({ C }) {
+    const t = useTheme();
+    const [tr, setTr] = useState(A.getTry);
+    useEffect(() => A.onTry(setTr), []);
+    if (!tr) return null;
+    const btn = (label, on, primary, part) => h("button", { type: "button", "data-wk": "qqtrybtn", "data-part": part, onClick: on, className: "active:opacity-70",
+      style: { flexShrink: 0, padding: "7px 14px", borderRadius: 999, border: primary ? "none" : "1px solid rgba(255,255,255,.5)", background: primary ? "#fff" : "transparent", color: primary ? "#2a2622" : "#fff", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, label);
+    return h("div", { "data-wk": "qqtrybar", style: { position: "fixed", left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)", zIndex: 9998, display: "flex", alignItems: "center", gap: 8,
+        padding: "10px 12px", borderRadius: 16, background: "rgba(34,31,28,.92)", color: "#fff", boxShadow: "0 8px 24px rgba(0,0,0,.25)" } },
+      h("div", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.5 } },
+        h("div", { style: { opacity: .7, fontSize: "calc(11px * var(--app-fs, 1))" } }, "试穿中"),
+        h("div", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, tr.title)),
+      btn("放弃", C.dropTry, false, "drop"), btn("保留", C.keepTry, true, "keep"));
+  }
   function ChannelStrip({ busy, small, toast }) {
     const t = useTheme();
     const [d, setD] = useState(A.loadChannels);
@@ -2485,6 +2564,9 @@
           h("div", { "data-wk": "qqtitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, cfg.name),
           h("div", { "data-wk": "qqstatus", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, C.busy ? "在想…" : "在，说吧")),
         h("span", { style: { flex: 1 } }),
+        // 体检（她 2026-12-23）：本机先把常见的毛病查一遍，查出来再交给秋秋说怎么修
+        h("button", { "data-wk": "qqcheckup", onClick: C.checkup, disabled: C.busy, className: "active:opacity-60 disabled:opacity-40",
+          style: { flexShrink: 0, padding: "5px 11px", borderRadius: 999, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, "帮我看看哪儿不对"),
         // 值班灯：亮着＝她醒着。一个点，不是一句话
         h("span", { "aria-hidden": "true", style: { width: 6, height: 6, borderRadius: 999, background: C.busy ? t.tint : "#7fa87f", boxShadow: "0 0 6px " + (C.busy ? t.tint : "#7fa87f") } })),
       h(ChannelStrip, { busy: C.busy, toast: props.toast }),
@@ -2632,11 +2714,13 @@
 
     const ballSrc = cfg.avatarImage ? (typeof resolveImg === "function" ? resolveImg(cfg.avatarImage) : cfg.avatarImage) : "";
     const ballCut = typeof window.useImgCutout === "function" ? window.useImgCutout(ballSrc, cfg.ballShape) : false;
-    if (!cfg.ballOn) return null;
+    // 试穿那一条跟着悬浮屏挂（这一处从不卸载）；小球关了也照样挂
+    const withBar = el => h(React.Fragment, null, el, h(TryBar, { C: C }));
+    if (!cfg.ballOn) return h(TryBar, { C: C });
     const base = { position: "fixed", zIndex: 940, touchAction: "none" };
 
     // 收起来的样子：一颗小球，点一下开合
-    if (!open) return h("div", { "data-wk": "qqdockball", ...dragProps,
+    if (!open) return withBar(h("div", { "data-wk": "qqdockball", ...dragProps,
       onClick: () => { if (!swallowIfDragged()) setOpen(true); },
       "data-assistant-dock": "1",
       // 普通头像照旧放进圆里（她 2026-10-17：一律去框那版大家的秋秋都变方了）；
@@ -2650,10 +2734,10 @@
         display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", cursor: "grab" } },
       ballSrc
         ? h("img", { src: ballSrc, alt: "", draggable: false, style: { width: "100%", height: "100%", objectFit: ballCut ? "contain" : "cover", borderRadius: ballCut ? 0 : "50%", pointerEvents: "none" } })
-        : h(QiuFace, { cfg: cfg, size: 40, radius: 999 }));
+        : h(QiuFace, { cfg: cfg, size: 40, radius: 999 })));
 
     // 展开的样子：一扇能拖的小窗
-    return h("div", { "data-wk": "qqdock",
+    return withBar(h("div", { "data-wk": "qqdock",
       "data-assistant-dock": "1",
       style: { ...base, left: a.x, top: a.y, width: panelW(), height: panelH(), borderRadius: 16,
         background: t.bg, border: "1px solid " + t.line, boxShadow: "0 10px 34px rgba(0,0,0,.30)",
@@ -2686,7 +2770,7 @@
           placeholder: "问点什么…",
           style: { flex: 1, minWidth: 0, padding: "8px 11px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, resize: "none", outline: "none", maxHeight: 84 } }),
         h("button", { "data-wk": "qqsend", "data-part": "dock", onClick: dockSend, disabled: C.busy,
-          style: { padding: "7px 13px", borderRadius: 999, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, C.busy ? "…" : "问")));
+          style: { padding: "7px 13px", borderRadius: 999, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, C.busy ? "…" : "问"))));
   }
   window.AssistantDock = AssistantDock;
 })();
