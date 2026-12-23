@@ -340,7 +340,7 @@
     { k: "focus", zh: "看什么", opts: [{ k: "", zh: "自然" }, { k: "dialogue", zh: "对话" }, { k: "action", zh: "行动" }, { k: "atmosphere", zh: "氛围" }] },
     { k: "density", zh: "疏密", opts: [{ k: "", zh: "自然" }, { k: "airy", zh: "留白" }, { k: "rich", zh: "丰富" }] }
   ];
-  const BLANK = { writerId: "", castIds: [], withMe: true, prompt: "", setting: "", taP: 1, meP: 2, len: 4000, remember: false, styleIds: [] };
+  const BLANK = { writerId: "", castIds: [], withMe: true, prompt: "", setting: "", taP: 1, meP: 2, len: 4000, remember: false, styleIds: [], loreMode: "auto", loreIds: [] };
   // cont：接着哪一段写（续写／接力）。这时候不读也不存草稿：人、背景、人称、长短、文风先照上一段摆好，梗空着，执笔人可以换
   function Compose({ t, chars, props, onDone, cont }) {
     const d0 = cont ? {} : (lj(DRAFT, null) || {});
@@ -349,7 +349,7 @@
     //   换人接力时这串人都留着（原来前一棒的执笔人会从故事里消失）；接手的人本来就在故事里才出场，不在就只执笔——开关可以改
     const storyPeople = cont ? (() => { const ids = []; seriesOf(cont).forEach(x => [x.writerIn !== false ? x.writerId : ""].concat(x.castIds || []).forEach(id => { if (id && ids.indexOf(id) < 0) ids.push(id); })); return ids; })() : [];
     const [f, setF] = useState(() => cont
-      ? Object.assign({}, BLANK, { writerId: cont.writerId, writerIn: cont.writerIn !== false, castIds: storyPeople.filter(id => id !== cont.writerId), withMe: cont.withMe !== false, prompt: "", setting: cont.setting || "", taP: cont.taP || 1, meP: cont.meP || 2, len: cont.len || 4000, remember: false, styleIds: (cont.styleIds || []).slice(), taste: cont.taste })
+      ? Object.assign({}, BLANK, { writerId: cont.writerId, writerIn: cont.writerIn !== false, castIds: storyPeople.filter(id => id !== cont.writerId), withMe: cont.withMe !== false, prompt: "", setting: cont.setting || "", taP: cont.taP || 1, meP: cont.meP || 2, len: cont.len || 4000, remember: false, styleIds: (cont.styleIds || []).slice(), taste: cont.taste, loreMode: cont.loreMode || "auto", loreIds: (cont.loreIds || []).slice() })
       : Object.assign({}, BLANK, { writerId: (chars[0] || {}).id || "" }, d0));
     const [busy, setBusy] = useState(false);
     const [presetName, setPresetName] = useState(null);   // null＝没在存；字符串＝正在起名
@@ -375,7 +375,7 @@
     const styles = styleChoices();
     const go = async () => {
       if (!writer || busy) return; setBusy(true); keep();
-      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), taP: personsOf(f).ta, meP: personsOf(f).me, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice(), taste: Object.assign({}, f.taste || {}), writerName: writer.name, writerIn: cont ? f.writerIn !== false : true };
+      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), taP: personsOf(f).ta, meP: personsOf(f).me, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice(), taste: Object.assign({}, f.taste || {}), writerName: writer.name, writerIn: cont ? f.writerIn !== false : true, loreMode: ["pick", "none"].indexOf(f.loreMode) >= 0 ? f.loreMode : "auto", loreIds: f.loreMode === "pick" ? (f.loreIds || []).slice() : [] };
       if (cont) { // 接上那个系列：第一段补上自己的 seriesId／seq，新这段排在最后
         const sid = seriesKey(cont); if (!cont.seriesId) patchOne(cont.id, () => ({ seriesId: sid, seq: 1 }));
         Object.assign(st, { seriesId: sid, seq: contSeq, prevId: cont.id }); }
@@ -414,6 +414,20 @@
       h("div", { style: { textAlign: "right", fontFamily: F_BODY, fontSize: fs(10.5), color: t.fog, marginTop: 4 } }, f.prompt.length + " / " + PROMPT_MAX),
       label("世界／背景", "可空：古风、校园、末世、换了身份……"),
       h("input", { "data-wk": "biecesetting", value: f.setting, onChange: e => set({ setting: e.target.value.slice(0, 600) }), onBlur: keep, placeholder: "不写就照梗里的来", style: field }),
+      // 这篇读哪些世界书（群友 2026-12-23）：照平常／只用我挑的／都不读；续写照上一段的选
+      label("这篇读哪些世界书", f.loreMode === "pick" ? "只读下面勾上的，原来的设定一条都不带" : f.loreMode === "none" ? "一条世界书都不带" : "照平常：盖了「故事创作」的，执笔的和出场的人身上的都读"),
+      h("div", { "data-wk": "biecelore", className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } },
+        [["auto", "照平常"], ["pick", "只用我挑的"], ["none", "都不读"]].map(([k, zh]) => { const on = (f.loreMode || "auto") === k;
+          return h("button", { key: k, "data-wk": "biecelorebtn", "data-part": k, "data-on": on ? "1" : "0", onClick: () => set({ loreMode: k }), className: "active:opacity-70",
+            style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: fs(12) } }, zh); })),
+      f.loreMode === "pick" ? h("div", { "data-wk": "biecelorelist", style: { marginTop: 8, maxHeight: 220, overflowY: "auto", border: "1px solid " + t.line, borderRadius: 12, padding: "4px 10px" } },
+        (props.loreEntries || []).length ? (props.loreEntries || []).map(e => { const on = (f.loreIds || []).indexOf(e.id) >= 0;
+          return h("button", { key: e.id, "data-wk": "biecelorepick", "data-on": on ? "1" : "0", onClick: () => set({ loreIds: on ? (f.loreIds || []).filter(x => x !== e.id) : (f.loreIds || []).concat([e.id]) }), className: "w-full flex items-center active:opacity-70",
+            style: { gap: 8, padding: "8px 0", borderBottom: "1px solid " + t.line, textAlign: "left", fontFamily: F_BODY, fontSize: fs(13), color: t.ink } },
+            h("span", { style: { width: 16, height: 16, flexShrink: 0, borderRadius: 4, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent" } }),
+            h("span", { className: "flex-1 min-w-0", style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, e.title),
+            e.category ? h("span", { style: { flexShrink: 0, fontSize: fs(10.5), color: t.fog } }, e.category) : null); })
+          : h("div", { style: { padding: "10px 0", fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, "世界书里还没有条目")) : null,
       label("人称", f.withMe ? "TA 和你在文里各自怎么称呼；只能有一个人是「我」" : "TA 在文里怎么称呼"),
       (() => { const pr = personsOf(f), tn = writer ? writer.name : "TA";
         // 她不在故事里时，TA 也没有「你」可对着说：只剩我、他／她

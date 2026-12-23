@@ -43007,6 +43007,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   });else if (screen === "biece") body = h(window.BieceApp, {
     // 别册（她 2026-12-05）：角色执笔写一篇番外。走 runProbe 的 voice＋prose：人设全文、反八股整份带上
     characters: liveChars,
+    // 写一篇时「只用我挑的」那份单子：只给名字、分类，正文不往界面上送
+    loreEntries: (loreEntries || []).filter(e => e && e.enabled !== false).map(e => ({ id: e.id, title: e.title || "（没起名）", category: e.category || "" })),
     // 封面锁人：执笔的和出场的那几位，外貌原文＋参考照（跟相机同一份字段：appearance、refPhoto）
     // 封面上的人（群友 2026-12-11「别册的生图封面是不是不能锁两个人」）：原来只带执笔的和出场角色，她自己出场也没带；执笔的没出场也带上了。
     //   现在照这篇真出场的来：执笔的出场才带，她出场就照她认给执笔那位的面具（外貌、参考照）一起带
@@ -43029,7 +43031,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       });
       // 不带双语（她 2026-12-06 贴的 V 那篇：番外正文里冒出「Audit objectivity. | 审计独立性。」）：成篇的小说照中文写，双语只管聊天里的话
       // 走这个人的线下线路（她 2026-12-05「默认线下 api」）：番外是写正文，跟线下同一类活；线下关成「无」或没配就退回聊天那条
-      return runProbe(offlineApiFor(w.id) || apiFor(w.id), { ...ctxFor(w, { loreScope: "creative", loreText: [st.prompt, st.setting].filter(Boolean).join("\n").slice(0, 3000) }), recentChat: "" }, { voice: true, prose: true, story: true, noBi: true, tag: "biece", logLabel: "别册·番外",
+      // 这篇读哪些世界书（群友 2026-12-23「有时候一些番外不想让他读我的世界观设定」）：
+      //   auto 照平常——盖了「故事创作」的，执笔的和出场的人身上的都算；pick 只读她勾的那几条（不看章、不看绑给谁）；none 一条都不读
+      const _bLoreText = [st.prompt, st.setting].filter(Boolean).join("\n").slice(0, 3000);
+      const _bLore = st.loreMode === "none" ? ""
+        : st.loreMode === "pick" ? (loreRef.current || []).filter(e => e && (st.loreIds || []).indexOf(e.id) >= 0).map(e => typeof loreLine === "function" ? loreLine(e) : String(e.payload || "")).join("\n\n")
+        : loreForContext("creative", [w.id].concat(st.castIds || []), recentChatText(w) + "\n" + _bLoreText);
+      return runProbe(offlineApiFor(w.id) || apiFor(w.id), { ...ctxFor(w, { loreScope: "creative", loreText: _bLoreText }), worldbook: _bLore, loreWith: () => _bLore, recentChat: "" }, { voice: true, prose: true, story: true, noBi: true, tag: "biece", logLabel: "别册·番外",
         // 关系网里这几个人之间、跟她之间是什么关系（她 2026-12-05「写多人有把他们的关系带进去吗」）：群聊同一个取法，只取出场的这几位
         instruction: instruction(st, { userName: userName(profile), writerName: w.name, namesById: Object.fromEntries(liveChars.map(c => [c.id, c.name])), cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true, { noBi: true }), schemaHint: window.BieceKit.SCHEMA });
     },

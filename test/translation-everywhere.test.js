@@ -14,6 +14,8 @@ const SYS = new Set("name label zh _zh en id emoji icon time t n g s k l r v a l
 const RE = /\}\s*\}\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+([a-zA-Z_$][\w$]*))(?:\s*\|\|\s*"[^"]*")?\s*\)/g;
 // 不走 transShow 的几处（给自定义组件当参数、不是直接出屏的那几格）：文件 + 表达式
 const ALLOW = new Set([
+  // 别册「只用我挑的」那张单子里的世界书条目名：她自己起的名字，不是谁写给她看的字（2026-12-23）
+  "biece.js e.title",
   // 月度回顾考场柱上的百分数（2026-12-17）
   "study.js x.pct",
   // 查词结果里的读音（音标、假名、拼音）：照原样念的，不该翻（2026-12-17）
