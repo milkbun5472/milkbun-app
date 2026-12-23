@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.676";
+const APP_VERSION = "v91.678";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -22251,6 +22251,16 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!d || typeof d !== "object") throw new Error("写回来的格式不对：" + String(raw || "").slice(0, 120));
     return d;
   };
+  // 工作间里一起造的过程，她点了「记进记忆」才写：TA用第一人称记一小段，她看过、能改，再存（2026-12-23）
+  const makerDeskMem = async o => {
+    const char = (characters || []).find(c => c && c.id === o.id), api = char && (makerRoute("bg", char) || apiFor(char.id));
+    if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
+    const me = userName(profileFor(char.id) || profile), talk = (o.rows || []).filter(r => r && r.content).slice(-60).map(r => (r.role === "user" ? me : r.role === "note" ? "（" : char.name) + (r.role === "note" ? String(r.content) + "）" : "：" + String(r.content).slice(0, 400))).join("\n");
+    if (!talk) throw new Error("还没聊什么");
+    const d = await runProbe(api, ctxFor(char), { tag: "maker", logLabel: "造物集·记进记忆",
+      instruction: "你和" + me + "在造物集里一起做一个小 app" + (o.app ? "，叫「" + o.app + "」" : "") + "。下面是你们边做边聊的过程：\n" + talk + "\n\n用你自己的口气、第一人称，把这件事记成一条记忆，100 到 200 字：做的是什么、谁出了什么主意、中间有什么好玩或者让你在意的地方、最后做成了什么样。只写真发生过的，别编。", schemaHint: "{\"text\":\"那条记忆\"}" });
+    const t = String((d && d.text) || "").trim(); if (!t) throw new Error("没写出来，再点一次"); return t;
+  };
   const makerSay = async o => {
     const char = (characters || []).find(c => c && c.id === o.id), api = char && (makerRoute(o.route, char) || apiFor(char.id));
     if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
@@ -43621,7 +43631,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onLife: makerLife,
     groups: (groups || []).filter(x => x && !x.spaceId && !x.roomOf),
     loreEntries: loreEntries,
-    onDesk: makerDesk,
+    onDesk: makerDesk, onDeskMem: makerDeskMem,
     onBond: makerBond,
     onCloset: makerCloset,
     onSchedule: makerSchedule,
