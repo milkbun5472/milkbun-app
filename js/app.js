@@ -37829,7 +37829,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     setShopBusy(true);
     try {
       const label = (typeof SHOP_CATS !== "undefined" ? SHOP_CATS.find(c => c.key === cat) : null);
-      const topic = keyword && keyword.trim() ? "用户搜索关键词「" + keyword.trim() + "」" : "「" + (label ? label.zh : cat) + "」分类";
+      // 在某一栏里搜，那一栏也带上（她 2026-12-23「在情趣分类里搜项圈，搜出来都是 choker」：原来有关键词就把分类整个丢了）；「随便逛逛」本来就不分类，只带关键词
+      const catZh = label ? label.zh : cat;
+      const topic = keyword && keyword.trim() ? (cat && cat !== "recommend" ? "用户在「" + catZh + "」这一栏里搜索关键词「" + keyword.trim() + "」：东西要是这一栏里的，按这一栏的意思理解这个词" : "用户搜索关键词「" + keyword.trim() + "」") : "「" + catZh + "」分类";
       const d = await runProbe(bgActive, { char: { id: "__shop", name: "购物", persona: "" }, chars: characters, rels, profile, timeAware: false, worldbook: loreForContext("lifestyle", [], String(cat || "") + " " + String(keyword || "")) }, {
         // ⚠️别再写「类似淘宝」：那是直接叫它去模仿别的平台（她 2026-09-02 要的是我们自己的）。
         // ⚠️schemaHint 里的占位值必须是【说明】不是【样例内容】——
