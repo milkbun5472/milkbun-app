@@ -6,7 +6,7 @@ function world() {
   const mem = {};
   const w = { React: { createElement: () => null, useState: () => [], useEffect() {}, useRef: () => ({}) }, loadJSON: (k, d) => k in mem ? JSON.parse(mem[k]) : d, saveJSON: (k, v) => { mem[k] = JSON.stringify(v); return true; }, dropStored: k => { delete mem[k]; }, dispatchEvent() {}, console, setTimeout, clearTimeout };
   w.window = w; w.globalThis = w; w.CustomEvent = function () {}; w.document = undefined; vm.createContext(w);
-  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-sample-inn.js", "js/maker-samples.js", "js/maker-build.js", "js/maker.js"]) { try { vm.runInContext(R(f), w, { filename: f }); } catch (e) { if (f !== "js/phone-custom.js") throw e; } }
+  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-sample-inn.js", "js/maker-samples.js", "js/maker-sample-day.js", "js/maker-hands.js", "js/maker-build.js", "js/maker.js"]) { try { vm.runInContext(R(f), w, { filename: f }); } catch (e) { if (f !== "js/phone-custom.js") throw e; } }
   return { w, mem };
 }
 const unq = s => s.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
@@ -42,7 +42,7 @@ test("删掉 app：清单、代码、存的东西都没有", () => {
   assert.equal(M.listAll().length, 0); assert.ok(!Object.keys(mem).some(k => k.includes(a.id)));
 });
 test("样板都是完整的一份：有名字、介绍，脚本能过语法，只用说明书里有的能力", () => {
-  const { w } = world(); assert.equal(w.MakerSamples.length, 4);
+  const { w } = world(); assert.equal(w.MakerSamples.length, 5);
   for (const s of w.MakerSamples) { const r = w.Maker.readFileText(s); assert.ok(r.name && r.desc); assert.match(s, /<\/html>$/); assert.doesNotMatch(s, /https?:\/\//);
     const js = /<script>\n([\s\S]*?)<\/script>/.exec(s)[1]; new vm.Script(js);
     for (const m of js.matchAll(/qiu\.(\w+)/g)) assert.ok(w.Maker.SPEC.includes("qiu." + m[1]), m[1]); }
@@ -55,7 +55,7 @@ test("没经过选人页的角色一律不认；花调用的两样都先过闸",
 });
 test("主屏：每个搓好的 app 一个图标，点开进造物集那一个", () => {
   assert.match(R("js/components.js"), /REG\["mk_" \+ a\.id\]/); assert.match(R("js/app.js"), /\/\^mk_\/\.test\(k\)/);
-  assert.match(R("index.html"), /data-lazy="maker" data-src="js\/maker-samples\.js[^\n]*\n[^\n]*js\/maker-build\.js[^\n]*\n[^\n]*js\/maker\.js/);
+  assert.match(R("index.html"), /data-lazy="maker" data-src="js\/maker-samples\.js[^\n]*\n[^\n]*js\/maker-sample-day\.js[^\n]*\n[^\n]*js\/maker-hands\.js[^\n]*\n[^\n]*js\/maker-build\.js[^\n]*\n[^\n]*js\/maker\.js/);
 });
 test("一起搓：只交上次动手以后聊的；没说话不许动手；收掉的桌子不会被晚到的话写回来", () => {
   const { w, mem } = world(), M = w.Maker, id = M.newDesk("c1");
@@ -140,4 +140,34 @@ test("小窝：造物集能传、能导，再导一次是换成新版；小窝�
   assert.match(nest, /await importInto\(d\.kind, d\.payload, d\.title, props, \{ id \}\)/);
   assert.match(watch, /list\?kind=maker/); assert.match(watch, /MAKER_KEY = "qq_nestMaker"/);
   assert.match(maker, /__nestPending = \{ kind: "maker"/);
+});
+test("伸手的那几样：说明书、小窗、宿主三头对得上，都要她点头", () => {
+  const s = R("js/maker.js"), boot = R("js/gen-frame.js"), a = R("js/app.js"), spec = world().w.Maker.SPEC;
+  for (const k of ["photo", "remind", "event", "speak", "hush", "life", "widget"]) { assert.ok(spec.includes("qiu." + k + "("), k); assert.match(boot, new RegExp(k + ":function"), k); assert.match(s, new RegExp("\\n      " + k + ": async|, " + k + ": async"), k); }
+  assert.match(s, /handAsk\(MH\.PlanPage/); assert.match(s, /让「" \+ app\.name \+ "」看一眼/); assert.match(s, /if \(!\(await ttsCached|voice\.speak\(p, text, S\(o\.emo\), gate\)/);
+  assert.match(a, /onRemind: makerRemind,\n\s*onEvent: makerEvent,\n\s*onLife: makerLife/); assert.match(a, /imageDataUrls: o\.images/);
+  const life = a.slice(a.indexOf("const makerLife"), a.indexOf("工作间里TA说的话")); assert.doesNotMatch(life, /period|location:|note:/);
+});
+test("递过来的东西要收拾：假日期、网址图、脚本都不收", () => {
+  const H = world().w.MakerHands, d = new Date(2026, 11, 23);
+  assert.deepEqual(JSON.parse(JSON.stringify(H.pics(["https://x/y.png", "data:text/html;base64,aa", "data:image/png;base64,aa"]))), ["data:image/png;base64,aa"]);
+  const p = H.cleanPlan("remind", { title: " 吃药 ", date: "2027-02-31", time: "8:05", repeat: "daily" }, d); assert.equal(p.date, "2026-12-23"); assert.equal(p.time, "08:05"); assert.equal(p.repeat, "daily");
+  assert.equal(H.cleanPlan("event", { title: "x", time: "25:00", repeat: "daily" }, d).repeat, "none"); assert.throws(() => H.cleanPlan("remind", {}, d), /没说/);
+  const w = H.cleanWidget('<style>a{}</style><meta http-equiv="refresh" content="0;url=//x"><script>1</script><b>三</b>'); assert.equal(w, "<style>a{}</style><b>三</b>"); assert.throws(() => H.cleanWidget("<script>1</script>"), /没给/);
+  assert.deepEqual(JSON.parse(JSON.stringify(H.lifeKinds(["ledger", "wallet"]))), ["ledger"]);
+});
+test("主屏那一小块：日子自己走，不给脚本和网", () => {
+  const c = R("js/components.js"), fn = c.slice(c.indexOf("function homeAppFaceFill"), c.indexOf("function HomeAppFace(")), fill = new Function(fn + ";return homeAppFaceFill")();
+  assert.equal(fill("{{until:2027-01-02}}|{{since:2026-12-20}}|{{month}}/{{day}} {{weekday}}", new Date(2026, 11, 23, 23, 50)), "10|3|12/23 星期三");
+  assert.notEqual(fill("{{daily:甲|乙}}", new Date(2026, 11, 23, 1)), fill("{{daily:甲|乙}}", new Date(2026, 11, 24, 1)));
+  const f = c.slice(c.indexOf("function HomeAppFace("), c.indexOf("function HomeMakerWidget")); assert.match(f, /sandbox: ""/); assert.match(f, /default-src 'none'/);
+});
+test("备忘录到点弹一下：到了才弹、一天一次、太久不补、早就过点的新条不弹", () => {
+  const src = R("js/memo.js"), db = {}, w = { React: { useState() {}, useEffect() {}, useRef() {}, createElement() {} } };
+  new Function("window", "React", "loadJSON", "saveJSON", src)(w, w.React, (k, d) => (k in db ? JSON.parse(db[k]) : d), (k, v) => { db[k] = JSON.stringify(v); });
+  const at = (h, m, d = 23) => new Date(2026, 11, d, h, m), made = w.memoAddByChar("", { title: "吃药", date: "2026-12-23", time: "21:00", repeat: "daily", ping: true, visibleTo: [] });
+  const all = JSON.parse(db.x_memo); all.reminders[0].createdTs = +at(20, 0); db.x_memo = JSON.stringify(all); assert.ok(made);
+  assert.equal(w.memoDuePings(at(20, 59)).length, 0); assert.equal(w.memoDuePings(at(21, 0)).length, 1); assert.equal(w.memoDuePings(at(21, 1)).length, 0);
+  assert.equal(w.memoDuePings(at(21, 5, 24)).length, 1); assert.equal(w.memoDuePings(at(23, 59, 25)).length, 1);
+  all.reminders[0].createdTs = +at(21, 30, 26); db.x_memo = JSON.stringify(all); assert.equal(w.memoDuePings(at(21, 31, 26)).length, 0); assert.equal(w.memoDuePings(at(0, 30, 27)).length, 0);
 });

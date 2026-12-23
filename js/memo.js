@@ -57,6 +57,7 @@
     if (rp === "monthly") { const day = Math.min(a.getDate(), lastDayOfMonth(d.getFullYear(), d.getMonth() + 1)); return d.getDate() === day; }
     if (rp === "yearly") { const day = Math.min(a.getDate(), lastDayOfMonth(d.getFullYear(), d.getMonth() + 1)); return d.getMonth() === a.getMonth() && d.getDate() === day; }
     if (d < a) return false; // 每周/每两周：锚点日之前不算
+    if (rp === "daily") return true;
     if (rp === "weekly") return d.getDay() === a.getDay();
     if (rp === "biweekly") return Math.round((d - a) / 86400000) % 14 === 0;
     return false;
@@ -81,9 +82,10 @@
     if (days <= 3) return "#b89150";        // 临近
     return t.fog;
   }
-  function repeatLabel(rp) { return { weekly: "每周", biweekly: "每两周", monthly: "每月", monthlyEnd: "月底", yearly: "每年" }[rp] || "一次"; }
+  function repeatLabel(rp) { return { daily: "每天", weekly: "每周", biweekly: "每两周", monthly: "每月", monthlyEnd: "月底", yearly: "每年" }[rp] || "一次"; }
   function reminderDateText(r) {
     const a = parseYmd(getAnchor(r)); const rp = r.repeat || "none";
+    if (rp === "daily") return "每天";
     if (rp === "weekly") return "每周" + (a ? WEEK[a.getDay()] : "");
     if (rp === "biweekly") return "每两周（周" + (a ? WEEK[a.getDay()] : "") + "）";
     if (rp === "monthly") return "每月 " + (a ? a.getDate() : "?") + " 号";
@@ -138,17 +140,27 @@
       if (!dt || isNaN(dt.getTime())) return null;
       const t0 = String(r.time || "").trim();
       const startTime = /^\d{1,2}:\d{2}$/.test(t0) ? t0 : "";
-      const repeat = ["none", "weekly", "biweekly", "monthly", "monthlyEnd", "yearly"].indexOf(r.repeat) >= 0 ? r.repeat : "none";
+      const repeat = ["none", "daily", "weekly", "biweekly", "monthly", "monthlyEnd", "yearly"].indexOf(r.repeat) >= 0 ? r.repeat : "none";
       const d = loadData();
       const item = {
         id: uid("r"), title: String(r.title).trim().slice(0, 40), note: String(r.note || "").trim().slice(0, 120),
         repeat: repeat, anchor: anchor, startTime: startTime, endTime: "", done: false,
-        visibleTo: charId ? [charId] : [], comments: [], createdTs: Date.now(), byChar: charId || ""
+        visibleTo: charId ? [charId] : (Array.isArray(r.visibleTo) ? r.visibleTo : []), comments: [], createdTs: Date.now(), byChar: charId || "", ...(r.ping && startTime ? { ping: true } : {})
       };
       d.reminders = [item].concat(d.reminders || []).slice(0, MEMO_CAP);
       saveData(d);
       return item;
     } catch (e) { return null; }
+  };
+  // 到点弹一下的那几条（造物集记的提醒，她 2026-12-23）：今天该响、点数过了、今天还没弹过。只弹最近三小时的，太久的不再补
+  window.memoDuePings = function (now) {
+    try {
+      const at = now || new Date(), key = ymdStr(at), log = loadJSON("x_memoPingLog", {}) || {}, mins = at.getHours() * 60 + at.getMinutes();
+      const hit = (loadData().reminders || []).filter(r => { if (!r.ping || r.done || !r.startTime || log[r.id] === key || !occursOn(r, at)) return false;
+        const p = r.startTime.split(":").map(Number), late = mins - (p[0] * 60 + p[1]); return late >= 0 && late <= 180 && !(Number(r.createdTs) > at.getTime() - late * 60000 - (at.getTime() % 60000)); });
+      if (hit.length) { const next = {}; Object.keys(log).filter(k => log[k] === key).forEach(k => { next[k] = key; }); hit.forEach(r => { next[r.id] = key; }); saveJSON("x_memoPingLog", next); }
+      return hit.map(r => ({ id: r.id, title: r.title, note: r.note || "", at: r.startTime }));
+    } catch (e) { return []; }
   };
   // 角色替她勾掉（她 2026-10-13：鬼屋去过了、TA也送了，备忘录没勾，TA天天来问「去成没」）。
   //   只勾【TA看得见、一次性、还没勾】的那几条，标题要对得上；对不上就不动，宁可不勾也别勾错。
@@ -336,6 +348,7 @@
     const rchip = (v, lbl) => h("button", { "data-wk": "block", onClick: () => setRepeat(v), className: "active:opacity-70 shrink-0", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "6px 12px", borderRadius: 999, background: repeat === v ? ACCENT : "transparent", color: repeat === v ? "#fff" : t.sub, border: "1px solid " + (repeat === v ? ACCENT : t.line) }, "data-wk": "memoreminderformbtn", "data-part": "1" }, lbl);
     // 选中日期 + 重复方式 → 一句人话解释这条会什么时候提醒
     const explain = !aDate ? "" : repeat === "none" ? "只在这一天提醒一次。"
+      : repeat === "daily" ? "从这天起每天提醒。"
       : repeat === "weekly" ? "每周" + WEEK[aDate.getDay()] + "提醒。"
       : repeat === "biweekly" ? "从这天起，每两周的周" + WEEK[aDate.getDay()] + "提醒一次。"
       : repeat === "monthly" ? "每月 " + aDate.getDate() + " 号提醒" + (aDate.getDate() >= 29 ? "（碰上没这天的短月，自动落到当月最后一天）" : "") + "。"
@@ -355,7 +368,7 @@
         h("input", { type: "time", value: endTime, disabled: !startTime, onChange: e => setEndTime(e.target.value), style: Object.assign({}, inp, { flex: 1, minWidth: 0 }, startTime ? null : { opacity: 0.45 }), "data-wk": "memoreminderforminput", "data-part": "5" })),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 14 } }, startTime ? "会画在日历那天的时间轴上" : "全天：画在日历顶部那一条"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginBottom: 7 } }, "重复"),
-      h("div", { className: "flex gap-2 flex-wrap", style: { marginBottom: 10 } }, rchip("none", "不重复"), rchip("weekly", "每周"), rchip("biweekly", "每两周"), rchip("monthly", "每月"), rchip("monthlyEnd", "每月最后一天"), rchip("yearly", "每年")),
+      h("div", { className: "flex gap-2 flex-wrap", style: { marginBottom: 10 } }, rchip("none", "不重复"), rchip("daily", "每天"), rchip("weekly", "每周"), rchip("biweekly", "每两周"), rchip("monthly", "每月"), rchip("monthlyEnd", "每月最后一天"), rchip("yearly", "每年")),
       explain && h("div", { "data-wk": "block", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint, lineHeight: 1.5, background: ACCENT + "10", borderRadius: 10, padding: "8px 11px" } }, explain),
       props.initial && h("button", { onClick: () => props.onDelete(r.id), className: "w-full active:opacity-70", style: { marginTop: 22, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#c25a4a" }, "data-wk": "memoreminderformbtn", "data-part": "3" }, "删除这条提醒"));
   }

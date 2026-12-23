@@ -6134,6 +6134,8 @@ const HOME_DECOR_TYPES = [
   // 自己写（群友 2026-10-22「能不能出一个自定义小组件」，她：「不能她完全自定义吗」）：贴一段 HTML（可带 <style>、<script>），
   //   画在一个隔离的小窗里（HOME_DECOR_CODE_DOC）。长什么样全她定；app 里的角色、聊天这些一样也够不着。
   { id: "code", glyph: "</>", name: "自己写", text: "", detail: "" },
+  // 造物集的 app 自己摆上来的，不在这儿挑（HOME_DECOR_RETIRED）
+  { id: "mkapp", glyph: "▣", name: "自己搓的 app", text: "", detail: "" },
   { id: "cassette", glyph: "◉", name: "录音磁带", text: "这一刻的声音", detail: "00:00 · 留声" },
   { id: "trinket", glyph: "◇", name: "小物陈列盒", text: "一枚被留下的小东西", detail: "它的故事还没有写完。" },
   // 竖着的那两样（她 2026-09-05：「现在都是横的」）。它们不是把横的转 90 度——
@@ -6206,7 +6208,30 @@ function HOME_DECOR_CODE_DOC(code) {
   return "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
     + "<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:transparent;}</style></head><body>" + code + "</body></html>";
 }
-const HOME_DECOR_RETIRED = { letter: 1, cassette: 1, trinket: 1 };
+// 造物集的 app 摆上来的那一小块（她 2026-12-23）：画面存在 x_mkWidget_<app 的 id>，这一件的 id 是 d_mkw_<app 的 id>，点它就打开那个 app。
+//   不给脚本、不给网：app 里可能有她的照片和日子，不能从这儿漏出去。跟着日子走的字由这边每天换。
+function homeAppFaceFill(html, now) {
+  var d = now instanceof Date ? now : new Date(), day0 = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12), n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  var gap = function (y, m, x) { return Math.round((new Date(+y, m - 1, +x, 12) - day0) / 86400000); };
+  return String(html || "").replace(/\{\{\s*until\s*:\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*\}\}/g, function (_, y, m, x) { return Math.max(0, gap(y, m, x)); })
+    .replace(/\{\{\s*since\s*:\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*\}\}/g, function (_, y, m, x) { return Math.max(0, -gap(y, m, x)); })
+    .replace(/\{\{\s*daily\s*:([\s\S]*?)\}\}/g, function (_, l) { var a = l.split("|").map(function (x) { return x.trim(); }).filter(Boolean); return a.length ? a[n % a.length] : ""; })
+    .replace(/\{\{\s*month\s*\}\}/g, d.getMonth() + 1).replace(/\{\{\s*day\s*\}\}/g, d.getDate()).replace(/\{\{\s*weekday\s*\}\}/g, "星期" + "日一二三四五六"[d.getDay()]);
+}
+function HomeAppFace({ html, now }) {
+  return h("iframe", { "data-wk": "decorapp", title: "自己搓的 app 摆出来的一小块", sandbox: "", referrerPolicy: "no-referrer", tabIndex: -1, "aria-hidden": "true",
+    srcDoc: "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}</style></head><body>" + homeAppFaceFill(html, now) + "</body></html>",
+    style: { width: "1px", minWidth: "100%", maxWidth: "100%", height: "100%", minHeight: 54, border: 0, display: "block", background: "transparent", pointerEvents: "none", colorScheme: "normal" } });
+}
+function HomeMakerWidget({ id, now, sub }) {
+  var key = "x_mkWidget_" + String(id || "").replace(/^d_mkw_/, "");
+  var [html, setHtml] = useState(function () { return loadJSON(key, "") || ""; });
+  useEffect(function () { var on = function () { setHtml(loadJSON(key, "") || ""); }; window.addEventListener("makerwidget", on); return function () { window.removeEventListener("makerwidget", on); }; }, [key]);
+  if (!html) return h("div", { style: { width: "100%", height: "100%", minHeight: 54, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: 11, color: sub } }, "点开它，让它摆一块出来");
+  return h(HomeAppFace, { html: html, now: now });
+}
+if (typeof window !== "undefined") window.HomeAppFace = HomeAppFace;
+const HOME_DECOR_RETIRED = { letter: 1, cassette: 1, trinket: 1, mkapp: 1 };
 function homeDecorPickable() {
   return HOME_DECOR_TYPES.filter(function (x) { return !HOME_DECOR_RETIRED[x.id]; });
 }
@@ -7131,6 +7156,7 @@ function HomeDecorItem({ item, preset, now }) {
   //   读不到这台 app 的 localStorage、IndexedDB、cookie，也碰不到外面这一页。
   //   ⚠️pointerEvents 关掉：iframe 会把触摸吞掉，长按拿起来拖、打开样式页就都失灵了——这一件只看不点。
   if (item.type === "code") return h(HomeDecorCode, { code: String(item.detail || ""), refs: item.imageRefs, sub: sub });
+  if (item.type === "mkapp") return h(HomeMakerWidget, { id: item.id === "__preview" ? item.mkOf : item.id, now: now, sub: sub });
   if (item.type === "spacer") return h("div", { "aria-label": "留白占位", style: { width: "100%", height: "100%", minHeight: 54, background: "transparent" } });
   if (item.type === "countdown" || item.type === "anniversary") {
     var target = /^\d{4}-\d{2}-\d{2}$/.test(String(detail || "")) ? new Date(detail + "T12:00:00") : null;
@@ -8166,6 +8192,7 @@ function Home({
       else if (it.which === "map") inner = (window.MapKit ? h(window.MapKit.MapWidget, { characters: characters, status: mapStatus, userGeo: userGeo, worlds: worlds, onOpen: function () { return onOpenApp("map"); } }) : null);
       else if (it.kind === "decor") inner = it.which === "shortcut"
         ? h("button", { onClick: function () { if (!editMode) { var tk = shortcutTarget(it.decor.detail); if (tk) onOpenApp(tk); } }, style: { width: "100%", height: "100%", textAlign: "inherit" } }, h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now }))
+        : it.which === "mkapp" ? h("button", { "aria-label": "打开" + ((REG["mk_" + key.slice(6)] || {}).zh || "这个 app"), onClick: function () { var k = "mk_" + key.slice(6); if (!editMode) { if (makerApps.some(function (a) { return "mk_" + a.id === k; })) onOpenApp(k); else if (typeof toast === "function") toast("这个 app 已经删掉了，长按把这块也拿掉吧"); } }, style: { width: "100%", height: "100%", borderRadius: 17, overflow: "hidden" } }, h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "bare", now: now }))
         : h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now });
     return it.kind === "widget" ? h(ThemeContext.Provider, { value: homeWidgetGroundTheme(t, lookOf(key).ground) }, inner) : inner;
   }
@@ -8352,22 +8379,25 @@ function Home({
     return { id: id, type: A.type, text: A.type === "photo" ? "" : (text || meta.text), detail: A.type === "photo" ? "" : A.type === "shortcut" ? shortcutTarget(String(A.detail || "").trim()) : A.type === "code" ? String(A.detail || "").slice(0, HOME_DECOR_CODE_MAX) : (String(A.detail || "").trim() || meta.detail || ""), caption: A.type === "photo" ? text : "", imageRefs: A.type === "photo" ? normalizeHomePhotoSlots(A.photos, A.frame) : A.type === "code" ? (Array.isArray(A.photos) ? A.photos : []).filter(function (r) { return typeof r === "string" && r; }).slice(0, HOME_DECOR_CODE_IMGS) : [], frame: A.type === "photo" ? A.frame : "", surface: A.surface, borderMode: A.borderMode, accent: A.accent, ground: A.ground, align: A.align, mark: String(A.mark || "").trim(), badge: String(A.badge || "").trim(), tilt: normalizeHomeDecorTilt(A.tilt), layer: normalizeHomeLayer(A.layer), createdAt: Date.now() };
   }
   // 往桌面上新摆一件装饰：编辑页「放上去」和秋秋的卡（__homePutCodeDecor）都走这一处——REG、存档、样式、尺寸、落在哪一页只写一遍。
-  function placeNewDecoration(item, preset, size, stickers) {
+  function placeNewDecoration(item, preset, size, stickers, atEnd) {   // atEnd：从别的页摆上来的，一律放最后一页
     var id = item.id;
     REG[id] = { kind: "decor", which: item.type, decor: item }; // 同一轮先让布局识得它，下一轮由 decorations 重建
     persistDecorations((decorationsRef.current || []).concat([item]));
-    setWidgetStyles(function (prev) { var n = Object.assign({}, prev); n[id] = preset; saveJSON("x_homeWidgetStyles", n); return n; });
-    if (stickers && stickers.length) setStickers(function (prev) { var n = Object.assign({}, prev); n[id] = normalizeHomeStickers(stickers); saveJSON("x_homeStickers", n); return n; });
-    if (size) setWidgetSizes(function (prev) { var n = Object.assign({}, prev); n[id] = size; saveJSON("x_homeWidgetSizes", n); return n; });
-    setLayout(function (prev) {
+    // ⚠️从别的页摆上来时主屏已经卸下了，setState 的 updater 不会跑（大小、位置就丢了）：先照盘上那份改完存好，再告诉界面
+    var put = function (key, v, set) { var n = Object.assign({}, loadJSON(key, {}) || {}); n[id] = v; saveJSON(key, n); set(n); };
+    put("x_homeWidgetStyles", preset, setWidgetStyles);
+    if (stickers && stickers.length) put("x_homeStickers", normalizeHomeStickers(stickers), setStickers);
+    if (size) put("x_homeWidgetSizes", size, setWidgetSizes);
+    setLayout((function (prev) {
       var L = buildLayout(prev).map(function (a) { return trimTailRows(a).slice(); });
-      var pi = Math.max(0, Math.min(page, L.length - 1));
+      L = L.map(function (a) { return a.filter(function (k) { return k !== id; }); });   // 名册里刚登记，buildLayout 已经替它补过一个位子，别摆两份
+      var pi = atEnd ? Math.max(0, L.length - 1) : Math.max(0, Math.min(page, L.length - 1));
       if (!L[pi]) L[pi] = [];
       L[pi].push(id);
       var saved = persistLayout(L);
       setTimeout(function () { try { var p2 = findSlot(buildLayout(saved), id); if (p2) goPage(p2.p); } catch (e) {} }, 0);
       return saved;
-    });
+    })(loadJSON("x_homeLayout", {}) || {}));
   }
   function addDecoration() {
     var id = "d_" + Date.now().toString(36) + Math.floor(Math.random() * 100).toString(36);
@@ -8390,9 +8420,15 @@ function Home({
     var cur = id && REG[id] && REG[id].kind === "decor" ? REG[id] : null;
     if (cur) { if (cur.which !== "code") throw new Error("那一件不是「自己写」的组件"); updateDecoration(id, { detail: html }); return id; }
     var nid = "d_" + Date.now().toString(36) + Math.floor(Math.random() * 100).toString(36);
-    placeNewDecoration({ id: nid, type: "code", text: "", detail: html, imageRefs: (Array.isArray(imageRefs) ? imageRefs : []).map(function (r) { return typeof r === "string" ? r : ""; }).slice(0, HOME_DECOR_CODE_IMGS), createdAt: Date.now() }, "bare", HOME_SIZE_PRESETS.some(function (x) { return x.id === size; }) ? size : "square", null);
+    placeNewDecoration({ id: nid, type: "code", text: "", detail: html, imageRefs: (Array.isArray(imageRefs) ? imageRefs : []).map(function (r) { return typeof r === "string" ? r : ""; }).slice(0, HOME_DECOR_CODE_IMGS), createdAt: Date.now() }, "bare", HOME_SIZE_PRESETS.some(function (x) { return x.id === size; }) ? size : "square", null, true);
     return nid;
   };
+  // 造物集的 app 摆一块上来（她 2026-12-23）；删 app 时跟着拿掉
+  if (typeof window !== "undefined") {
+    window.__homePutMakerWidget = function (appId, size) { var id = "d_mkw_" + appId; if ((decorationsRef.current || []).some(function (d) { return d.id === id; })) return id;
+      placeNewDecoration({ id: id, type: "mkapp", text: "", detail: "", createdAt: Date.now() }, "bare", size, null, true); return id; };
+    window.__homeDropMakerWidget = function (appId) { var id = "d_mkw_" + appId; if ((decorationsRef.current || []).some(function (d) { return d.id === id; })) removeDecoration(id, true); };
+  }
   function saveStyleDecoration() {
     var it = styleKey && REG[styleKey];
     if (!it || it.kind !== "decor" || !it.decor) return;
@@ -8434,7 +8470,7 @@ function Home({
     setShowDecorLibrary(false); resetDecorDraft();
     if (typeof toast === "function") toast("已经放回桌面上");
   }
-  function removeDecoration(id) {
+  function removeDecoration(id, quiet) {
     persistDecorations((decorationsRef.current || []).filter(function (d) { return d.id !== id; }));
     setLayout(function (prev) {
       var L = [], mx = Math.max(0, curLayout.length - 1);
@@ -8445,7 +8481,7 @@ function Home({
     setWidgetSizes(function (prev) { var n = Object.assign({}, prev); delete n[id]; saveJSON("x_homeWidgetSizes", n); return n; });
     setStickers(function (prev) { var n = Object.assign({}, prev); delete n[id]; saveJSON("x_homeStickers", n); return n; });
     setStyleKey(null);
-    if (typeof toast === "function") toast("装饰已从桌面移走");
+    if (!quiet && typeof toast === "function") toast("装饰已从桌面移走");
   }
   const kindOf = function (key) { if (key && key.slice(0, 2) === "f_") return "folder"; var it = REG[key]; return it ? it.kind : null; };
   // 在整个布局里找 key 的位置 {p,i}
@@ -9247,6 +9283,7 @@ function Home({
   (showDecorLibrary || (styleKey && REG[styleKey] && (REG[styleKey].kind === "decor" || REG[styleKey].kind === "widget"))) && (function () {
     var A = decorAdapter(showDecorLibrary ? "new" : REG[styleKey].kind === "widget" ? "widget" : "edit");
     var PV = decorItemOf(A, "__preview");
+    if (A.type === "mkapp") PV.mkOf = A.key;   // 自己搓的 app 那一块：预览也照它现在的画面画
     var pvShell = homeWidgetPresetStyle(A.preset, t, A.type);
     pvShell = Object.assign({}, pvShell || { width: "100%", height: "100%", minWidth: 0, minHeight: 0, position: "relative", boxSizing: "border-box" },
       // 组件跟桌面上那一格用同一条闸：她没调过就不套这一层，
@@ -9339,7 +9376,7 @@ function Home({
                 "全部 " + pickableFrames.length + " 种 ›") : null,
               h(HomePhotoSlotEditor, { value: A.photos, frame: A.frame, busy: decorBusy, onPick: function (file, slot) { takeDecorPhoto(file, A.target, slot); }, onClear: function (slot) { clearDecorPhoto(A.target, slot); } }),
               h("div", { style: { fontFamily: F_BODY, fontSize: 10.5, color: t.fog, marginTop: 7 } }, "照片可以先不放。多格相框以后也是逐格补，不会要求一次选满。")) : null)),
-        A.isWidget || A.type === "spacer" ? null : section("words", "2", "写什么",
+        A.isWidget || A.type === "spacer" || A.type === "mkapp" ? null : section("words", "2", "写什么",
           (A.type === "code" ? (String(A.detail || "").trim() ? String(A.detail).length + " 字" : "") : clip(A.type === "photo" ? A.text : (A.text || meta.text), 12)) || "（还没写）",
           A.type === "photo"
             ? h("input", { "data-wk": "input", value: A.text, onChange: function (e) { A.setText(e.target.value); }, maxLength: 50, placeholder: "照片旁的一句小字（可不填）", style: { width: "100%", marginTop: 6, outline: "none", borderRadius: 14, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: 13.5, padding: "11px 12px" } })
