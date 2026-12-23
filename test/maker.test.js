@@ -181,3 +181,6 @@ test("防八股两头都带：app 让模型写的、搓的时候写在页面上�
 test("一起搓：点子从角色自己身上来，不照着手机的本事报，做过的不重提", () => {
   const a = R("js/app.js"), f = a.slice(a.indexOf("const makerDesk"), a.indexOf("const makerMadeWith")); assert.match(f, /【点子从哪儿来】/); assert.match(f, /o\.app \|\| o\.building \? ""/); assert.match(f, /had\.join/); assert.doesNotMatch(f, /花的钱/);
 });
+test("说明书里有「像个真 app」和「窄屏排版」两条，要单页的不硬加", () => {
+  const { SPEC } = world().w.Maker; assert.match(SPEC, /【像个真 app】/); assert.match(SPEC, /不硬加页和栏/); assert.match(SPEC, /【窄屏排版】先按 360px/);
+});
