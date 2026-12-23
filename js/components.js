@@ -12573,6 +12573,7 @@ function ChatThread({
   onRespondTransfer,
   onOpenGift,          // 拆开TA寄来的那个盒子（她 2026-09-19）
   onOpenMoments,
+  onOpenMaker,
   onHandPhone,   // 把手机递给TA看（她 2026-10-01：「角色反查手机」）
   onPhoneAsk,    // TA开口要看手机那张卡：给／不给
   onLoveLetterOpen, onLoveLetter,   // TA写的申请信：拆开／答应·再想想
@@ -12753,7 +12754,7 @@ function ChatThread({
     return out.slice(0, 5);
   }, [messages]);
   // 给自己（selfMode）：要对面有人接的那几样不给，别的照旧；多两格画自拍、画别的
-  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["moments", "朋友圈", "grid"], ["transfer", "转账", "bill"], ["packet", "红包", "packet"], ["ask", "请示", "checklist"], ["mykin", "亲属卡", "card"], ["pat", "拍一拍", "hand"], ["namecard", "名片", "contact"], ["peekphone", "给TA看手机", "mobile"], ["dateinvite", "邀约", "invite"], ["file", "文件", "file"], ["halfwin", "半窗", "halfwin"], ["topics", "话题卡", "quote"]].filter(([key]) => key !== "halfwin" || !!onHalfWin).filter(([key]) => key !== "topics" || !!character).filter(([key]) => room && !room.main ? !["moments", "transfer", "packet", "ask", "mykin", "peekphone", "dateinvite"].includes(key) : true).filter(([key]) => key !== "ask" || !!onSendAsk).filter(([key]) => key !== "mykin" || !!onMyKin).filter(([key]) => key !== "dateinvite" || !!onDateInvite).filter(([key]) => key !== "peekphone" || !!onHandPhone).filter(([key]) => !selfMode || ["voice", "video", "calllog", "transfer", "packet", "ask", "mykin", "pat", "peekphone", "dateinvite", "topics"].indexOf(key) < 0).concat(selfMode && onSelfDraw ? [["selfie", "画自拍", "picture"], ["drawother", "画别的", "picture"]] : []);
+  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["moments", "朋友圈", "grid"], ["maker", "造物集", "maker"], ["transfer", "转账", "bill"], ["packet", "红包", "packet"], ["ask", "请示", "checklist"], ["mykin", "亲属卡", "card"], ["pat", "拍一拍", "hand"], ["namecard", "名片", "contact"], ["peekphone", "给TA看手机", "mobile"], ["dateinvite", "邀约", "invite"], ["file", "文件", "file"], ["halfwin", "半窗", "halfwin"], ["topics", "话题卡", "quote"]].filter(([key]) => key !== "halfwin" || !!onHalfWin).filter(([key]) => key !== "topics" || !!character).filter(([key]) => key !== "maker" || !!onOpenMaker).filter(([key]) => room && !room.main ? !["maker", "moments", "transfer", "packet", "ask", "mykin", "peekphone", "dateinvite"].includes(key) : true).filter(([key]) => key !== "ask" || !!onSendAsk).filter(([key]) => key !== "mykin" || !!onMyKin).filter(([key]) => key !== "dateinvite" || !!onDateInvite).filter(([key]) => key !== "peekphone" || !!onHandPhone).filter(([key]) => !selfMode || ["voice", "video", "calllog", "transfer", "packet", "ask", "mykin", "pat", "peekphone", "dateinvite", "topics"].indexOf(key) < 0).concat(selfMode && onSelfDraw ? [["selfie", "画自拍", "picture"], ["drawother", "画别的", "picture"]] : []);
   // 我发一张表情包：表情包面板和打字联想都走这一处
   const sendMyEmote = em => {
     sendRich({ role: "user", kind: "emote", url: em.url, keyword: em.keyword, content: "[表情] " + em.keyword + (em.selfFace ? "（画的是她自己）" : "") });
@@ -12827,6 +12828,9 @@ function ChatThread({
     } else if (k === "ask") {
       setPanelOpen(false);
       setAskOpen(true);
+    } else if (k === "maker") {
+      setPanelOpen(false);
+      onOpenMaker && onOpenMaker();
     } else if (k === "moments") {
       setPanelOpen(false);
       onOpenMoments && onOpenMoments();
@@ -17548,7 +17552,9 @@ function MakerShareCard({ m, isU }) {
       h("div", { style: { flex: 1, minWidth: 0, padding: "11px 13px 12px" } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, show(k.app)),
         k.title ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", lineHeight: 1.35, marginTop: 3 } }, show(k.title)) : null,
-        h("div", { style: Object.assign({ fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: t.sub, marginTop: 4, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, open ? null : { display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, show(body)))));
+        h("div", { style: Object.assign({ fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: t.sub, marginTop: 4, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, open ? null : { display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, show(body)),
+        // TA 发来的邀请卡（她 2026-12-23）：点「打开」直接进那个 app，选人时先替她选好TA，返回回到这个聊天
+        k.appId ? h("button", { "data-wk": "makerinviteopen", onClick: e => { e.stopPropagation(); window.dispatchEvent(new CustomEvent("makeropen", { detail: { appId: k.appId } })); }, style: { marginTop: 9, minHeight: 36, padding: "0 14px", border: "1.5px solid " + (k.bg || t.ink), borderRadius: 4, background: "transparent", color: k.bg || t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "打开") : null)));
 }
 function FicShareCard({ m, isU }) {
   const t = useTheme();
@@ -19114,6 +19120,7 @@ function CGlyph({ k, size = 24, color = "#1b1a17" }) {
     camcorder: [R(3, 7, 12.5, 10, 2.4), P("M15.5 11.6l5.5-3.1v7l-5.5-3.1z")],
     mobile: [R(7, 2.5, 10, 19, 2.4), P("M11 18.5h2")],
     halfwin: [R(4, 3, 16, 18, 2.4), P("M4 12.5h16"), P("M10 16.5h4")],
+    maker: [P("M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5z"), P("M8.5 8.5h.01")],
     clock: [C(12, 12, 8.6), P("M12 7.3V12l3.2 1.9")],
     magnifier: [C(10.8, 10.8, 6.4), P("M15.4 15.4L20.5 20.5")],
     grid: [R(4, 4, 7, 7, 1.6), R(13, 4, 7, 7, 1.6), R(4, 13, 7, 7, 1.6), R(13, 13, 7, 7, 1.6)],
