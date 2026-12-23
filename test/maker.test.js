@@ -1,0 +1,82 @@
+"use strict";
+// 造物集：自己搓的 app 关在断网的小窗里，资料不经过它（她 2026-12-24）
+const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+const R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+function world() {
+  const mem = {};
+  const w = { React: { createElement: () => null, useState: () => [], useEffect() {}, useRef: () => ({}) }, loadJSON: (k, d) => k in mem ? JSON.parse(mem[k]) : d, saveJSON: (k, v) => { mem[k] = JSON.stringify(v); return true; }, dropStored: k => { delete mem[k]; }, dispatchEvent() {}, console, setTimeout, clearTimeout };
+  w.window = w; w.globalThis = w; w.CustomEvent = function () {}; w.document = undefined; vm.createContext(w);
+  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-samples.js", "js/maker.js"]) { try { vm.runInContext(R(f), w, { filename: f }); } catch (e) { if (f !== "js/phone-custom.js") throw e; } }
+  return { w, mem };
+}
+const unq = s => s.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+
+test("小窗断网：两层都有 CSP，外层还管着里面跳不出去", () => {
+  const { w } = world(), G = w.GenFrame;
+  for (const d of ["default-src 'none'", "frame-src 'none'", "form-action 'none'", "base-uri 'none'"]) assert.ok(G.APP_CSP.includes(d), d);
+  assert.doesNotMatch(G.APP_CSP, /https?:|\*|connect-src/);
+  assert.doesNotMatch(G.APP_SANDBOX, /allow-same-origin|allow-top-navigation|allow-popups/);
+  const out = G.appDoc("<!-- <head> --><p>x</p>", {}, 2);
+  assert.ok(out.indexOf("Content-Security-Policy") < out.indexOf("<iframe"));
+  const inner = unq(out.slice(out.indexOf("srcdoc=\"") + 8));
+  assert.ok(inner.indexOf("Content-Security-Policy") < inner.indexOf("<!-- <head>"), "我们那段要排在它的任何一行前面");
+  assert.match(G.appDoc("<p>x</p>", {}, 1), /Content-Security-Policy[\s\S]*<p>x<\/p>/);
+});
+test("它自己带的 CSP 和自动跳转去掉；存过的字里有 </script> 也闭不掉我们那段", () => {
+  const { w } = world(), one = w.GenFrame.appDoc('<meta http-equiv="refresh" content="0;url=x"><p>x</p>', { ls: { a: "</script><b>" } }, 1);
+  assert.doesNotMatch(one, /http-equiv="refresh"/); assert.ok(!one.includes("</script><b>"));
+});
+test("导出再导入：名字、介绍、代码一字不差", () => {
+  const { w } = world(), M = w.Maker, html = "<!doctype html><html><body><p>--> 你好</p></body></html>";
+  const r = M.readFileText(M.packFile({ name: "甲-->乙", desc: "<b>一句" }, html));
+  assert.equal(r.name, "甲-->乙"); assert.equal(r.desc, "<b>一句"); assert.equal(r.html, html);
+  assert.throws(() => M.readFileText("只是一段话"), /没有网页代码/);
+});
+test("写到一半断了要说出来，不能装上去", () => {
+  const { w } = world();
+  assert.throws(() => w.Maker.parseBuilt("<!doctype html><html><body><script>let a"), /断了|没写出/);
+});
+test("删掉 app：清单、代码、存的东西都没有", () => {
+  const { w, mem } = world(), M = w.Maker, a = M.newApp({ name: "一", html: "<p>1</p>" });
+  M.putData(a.id, "k", 1); assert.equal(M.dataOf(a.id).k, 1); M.delApp(a.id);
+  assert.equal(M.listAll().length, 0); assert.ok(!Object.keys(mem).some(k => k.includes(a.id)));
+});
+test("样板都是完整的一份：有名字、介绍，脚本能过语法，只用说明书里有的能力", () => {
+  const { w } = world(); assert.equal(w.MakerSamples.length, 3);
+  for (const s of w.MakerSamples) { const r = w.Maker.readFileText(s); assert.ok(r.name && r.desc); assert.match(s, /<\/html>$/); assert.doesNotMatch(s, /https?:\/\//);
+    const js = /<script>\n([\s\S]*?)<\/script>/.exec(s)[1]; new vm.Script(js);
+    for (const m of js.matchAll(/qiu\.(\w+)/g)) assert.ok(w.Maker.SPEC.includes("qiu." + m[1]), m[1]); }
+});
+test("没经过选人页的角色一律不认；花调用的两样都先过闸", () => {
+  const s = R("js/maker.js");
+  assert.match(s, /const ids = allow\(o\.who\)/); assert.match(s, /const id = allow\(o && o\.who\)\[0\]/);
+  assert.match(s, /const work = async fn => \{ await gate\(\)/); assert.match(s, /e\.source !== w/);
+  assert.match(s, /return work\(async \(\) =>/); assert.match(s, /return work\(\(\) => pr\.current\.onSay/);
+});
+test("主屏：每个搓好的 app 一个图标，点开进造物集那一个", () => {
+  assert.match(R("js/components.js"), /REG\["mk_" \+ a\.id\]/); assert.match(R("js/app.js"), /\/\^mk_\/\.test\(k\)/);
+  assert.match(R("index.html"), /data-lazy="maker" data-src="js\/maker-samples\.js[^\n]*\n[^\n]*js\/maker\.js/);
+});
+test("一起搓：只交上次动手以后聊的；没说话不许动手；收掉的桌子不会被晚到的话写回来", () => {
+  const { w, mem } = world(), M = w.Maker, id = M.newDesk("c1");
+  assert.equal(M.deskWant(M.deskOf(id), "我", "甲"), "");
+  M.deskSay(id, [{ role: "user", content: "旧的" }, { role: "assistant", content: "行" }, { role: "note", content: "改好了" }, { role: "user", content: "新的" }]);
+  const t = M.deskWant(Object.assign(M.deskOf(id), { cut: 2 }), "我", "甲"); const now = t.split("〔这一次要做的〕")[1]; assert.match(now, /我：新的/); assert.doesNotMatch(now, /旧的/); assert.match(t, /旧的[\s\S]*〔这一次/); assert.doesNotMatch(t, /改好了/);
+  assert.equal(M.desksOpen().length, 1); M.dropDesk(id); M.deskSay(id, [{ role: "assistant", content: "晚到" }]);
+  assert.equal(M.deskOf(id), null); assert.ok(!Object.keys(mem).some(k => k.includes(id)));
+});
+test("一起搓：TA 说话不会自己动手，写代码只从按钮来；和谁一起做不跟着导出", () => {
+  const s = R("js/maker.js"), talk = s.slice(s.indexOf("function startTalk("), s.indexOf("function newApp") > s.indexOf("function startTalk(") ? undefined : s.indexOf("function packFile"));
+  assert.doesNotMatch(talk, /startBuild\(/);
+  const { w } = world(); assert.doesNotMatch(w.Maker.packFile({ name: "一", mate: "c1", desk: "d1" }, "<p>1</p>"), /c1|d1/);
+});
+test("写东西带全套：一个人走单聊那份 buildBundle，好几个人每人都有心情、关系、好感、记忆", () => {
+  const a = R("js/app.js"), w = a.slice(a.indexOf("const makerWrite"), a.indexOf("const makerSay")), s = a.slice(a.indexOf("const castSheet"), a.indexOf("const makerWrite"));
+  assert.match(w, /return buildBundle\(x\)/); assert.match(w, /state: true/); assert.match(w, /withChat: o\.chat !== false/);
+  for (const k of ["moodLabel", "affinity", "aMood", "schedNow", "personaGrown", "coupleStatusLines", "herStableLines"]) assert.ok(s.includes(k), k);
+  assert.match(R("js/maker.js"), /chat: o\.chat !== false/);
+});
+test("顶栏跟着 app 自己的颜色，不是写死主题色", () => {
+  const { w } = world(); assert.match(w.GenFrame.appDoc("<p>x</p>", {}, 1), /theme-color[\s\S]*__bar/);
+  assert.match(R("js/maker.js"), /bg: barBg, ink: barInk/); assert.match(w.Maker.SPEC, /theme-color/);
+});

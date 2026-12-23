@@ -7,7 +7,8 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
-const BASE = { "netroom.js": 2, "app.js": 196, "assistant.js": 2, "astro-core.js": 1, "astro.js": 1, "capsule.js": 1, "companion.js": 1, "components.js": 27, "core.js": 2, "debate.js": 3, "dream.js": 1, "dreamjournal.js": 2, "engine.js": 23, "fairy-garden.js": 18, "fanfic-core.js": 2, "fanfic.js": 2, "games.js": 11, "impression-core.js": 1, "impression.js": 1, "ledger.js": 1, "listen-talk.js": 2, "live.js": 2, "map.js": 1, "memo.js": 1, "phone-ui.js": 8, "pomodoro.js": 1, "read.js": 7, "screens-ui.js": 4, "shike.js": 1, "shua.js": 1, "study.js": 11, "style-lab.js": 2, "tarot.js": 1, "theater.js": 1, "trpg.js": 1, "watch.js": 3, "weekly.js": 1,  };
+const BASE = { "netroom.js": 2, "app.js": 197, "assistant.js": 2, "astro-core.js": 1, "astro.js": 1, "capsule.js": 1, "companion.js": 1, "components.js": 27, "core.js": 2, "debate.js": 3, "dream.js": 1, "dreamjournal.js": 2, "engine.js": 23, "fairy-garden.js": 18, "fanfic-core.js": 2, "fanfic.js": 2, "games.js": 11, "impression-core.js": 1, "impression.js": 1, "ledger.js": 1, "listen-talk.js": 2, "live.js": 2, "map.js": 1, "memo.js": 1, "phone-ui.js": 8, "pomodoro.js": 1, "read.js": 7, "screens-ui.js": 4, "shike.js": 1, "shua.js": 1, "study.js": 11, "style-lab.js": 2, "tarot.js": 1, "theater.js": 1, "trpg.js": 1, "watch.js": 3, "weekly.js": 1,  };
+// 2026-12-24 app.js 196→197：造物集里 app 问「用户叫什么」（没有哪个角色在场），是全局的「我」；带了角色的那条走 profileFor。
 // 2026-12-21 components.js 26→27：给自己发消息那一格（__self）的名字，是全局的「我」，不对着任何一个角色。
 //   同一轮把长文件、情侣抽屉回信那两处写死主面具的改成了 profileFor(char.id)，app.js 回到 196。
 // 2026-12-02 app.js 195→196：论坛 forumHerNames 认「这是她」要把她所有名字都算上（论坛昵称、主面具名、小号名），是全局的「我」。

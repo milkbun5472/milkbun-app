@@ -1497,7 +1497,7 @@
     games: "games", fairyGarden: "fairyGarden", trpg: "trpg", theater: "theater", camera: "camera", impression: "impression", shike: "shike", biece: "biece", sim: "sim", radio: "radio",
     yanqiu: "yanqiu", loungeapp: "lounge", rescue: "rescue", vpscodex: "vpscodex",
     forum: "forum", momprofile: "moments", us: "couple",
-    favorites: "favorites", emotes: "emotes", stylelab: "stylelab", nest: "nest",
+    favorites: "favorites", emotes: "emotes", stylelab: "stylelab", nest: "nest", maker: "maker",
     config: "config", assistant: "assistant", codex: "codex"
   };
   function pageOf(pg) {

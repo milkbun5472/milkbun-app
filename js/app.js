@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.632";
+const APP_VERSION = "v91.637";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -22128,8 +22128,72 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     throw new Error("unknown");
   };
+  // 写东西时「带上这几个人」的那一段：人设整份、长期记忆、钉住的和最近 20 条记忆，要的话再带最近 16 条聊天。模拟器和造物集同一份
+  const castSheet = (ppl, o) => ppl.map(c => {
+    const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(c.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(c.id) >= 0));
+    const pick = lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 20));
+    const lt = String(memories[c.id] || "").trim();
+    // 带最近聊天（她 2026-12-13「搞开关吧」）：只拿来认这两天你们之间的气氛和口吻
+    const tail = o.withChat ? (chatsRef.current[c.id] || []).filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m)).slice(-16).map(m => (m.role === "user" ? o.meName : c.name) + "：" + String(m.content).slice(0, 200)).join("\n") : "";
+    // o.state：再带上TA此刻的样子——长出来的自我、关系网、你们的关系、好感、心情、在做什么（造物集，她 2026-12-24「人设心情记忆」）。
+    //   句子都是单聊那一份（buildBundle 用的同两个函数），那边写的是「你」，这儿先说清「你」指谁；用户自己的设定整篇只说一次，这儿不带
+    const now = !o.state ? "" : (() => { const x = ctxFor(c); return ["（下面这几行里的「你」指" + c.name + "）", x.personaGrown ? "【长出来的自我】" + x.personaGrown : "", ...herStableLines(x, o.meName).filter(l => l.indexOf("【和你交谈的人") !== 0), ...coupleStatusLines(x, o.meName),
+      typeof x.affinity === "number" ? "【对" + o.meName + "的好感】" + x.affinity + " / 100" : "", x.moodLabel ? "【此刻的心情】" + x.moodLabel + (x.moodNote || "") : x.moodNote ? "【心情】" + x.moodNote : "", x.aMood ? "【情绪底色】" + x.aMood : "", x.schedNow ? "【今天的行程】" + x.schedNow : ""].filter(Boolean).join("\n"); })();
+    return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (now ? "\n" + now : "") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
+      + (tail ? "\n最近和" + o.meName + "的聊天" + (o.chatNote ? "（" + o.chatNote + "）" : "") + "：\n" + tail : "");
+  }).join("\n\n");
   // 相机·让TA画（群友 2026-12-23 许愿，她 2026-12-24「可以加但是只画人」）：挑谁动笔、画里是谁、用什么画法；画功照动笔那个人的人设。
   //   提示词跟聊天里他亲手画的那张同一份（buildCharArtPrompt），多告诉它画里是哪几个人
+  const makerWrite = async o => {
+    const ppl = o.ids.map(id => (characters || []).find(c => c && c.id === id)).filter(Boolean), lead = ppl[0];
+    // 带了角色就用头一个人认得的那张面具，没带才是全局的「我」
+    const mine = (lead && profileFor(lead.id)) || profile, uName = userName(mine);
+    const api = lead ? (offlineApiFor(lead.id) || apiFor(lead.id)) : (offlineActive || active);
+    // 只带一个人：跟单聊同一份全套（人设、关系、心情、好感、行程、记忆、最近聊天、世界书）；带好几个人：每人一份 castSheet，心情和关系也在里面
+    const solo = ppl.length !== 1 ? "" : (() => { const x = ctxFor(lead, { queryText: o.ask + "\n" + recentChatText(lead), loreText: o.ask });
+      const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(lead.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(lead.id) >= 0)), got = Array.isArray(x.memLib) ? x.memLib : [], seen = new Set(got.map(m => m.id));
+      x.memLib = got.concat(lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 20)).filter(m => !seen.has(m.id)));
+      if (o.chat === false) x.recentChat = "";
+      return buildBundle(x); })();
+    const sys = "你在替手机里一个叫「" + o.app + "」的 app 写内容。你写的就是用户在这个 app 里看到的东西，照最后那段要求来写。\n\n"
+      + (!solo && typeof ANTI_CLICHE === "string" ? ANTI_CLICHE + "\n\n" : "")
+      + (solo ? "【" + lead.name + "】下面是TA的一切，里面的「你」都指" + lead.name + "：\n" + solo + "\n\n" : ppl.length ? "【带上的人】（照他们本人的样子写，别写成谁都一样）\n" + castSheet(ppl, { withChat: o.chat !== false, meName: uName, state: true }) + "\n\n" : "")
+      + (ppl.length > 1 || o.ids.includes("me") ? "【" + uName + "】（用户自己）\n" + String((mine && mine.persona) || "（没写人设）") + "\n\n" : "")
+      + (ppl.length > 1 ? (() => { const L = loreForContext("creative", ppl.map(c => c.id), o.ask); const t = typeof L === "string" ? L : ""; return t ? "【世界书】\n" + t + "\n\n" : ""; })() : "")
+      + "【这一次要写的】\n" + o.ask + (o.json ? "\n\n只交一个 JSON，不要解释，键照这个来：\n" + o.json : "\n\n直接交写好的内容，不要解释。");
+    const raw = await callAI(api, sys, [{ role: "user", content: "写吧。" }], { ...LONG_WRITE, onDelta: o.json ? undefined : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
+    if (!o.json) { const t = String(raw || "").trim(); if (!t) throw new Error("模型回了空的"); return t; }
+    let d = null; try { d = extractJSON(raw); } catch (e) {} if (!d) { try { d = looseJSONWalk(raw); } catch (e) {} }
+    if (!d || typeof d !== "object") throw new Error("写回来的格式不对：" + String(raw || "").slice(0, 120));
+    return d;
+  };
+  const makerSay = async o => {
+    const char = (characters || []).find(c => c && c.id === o.id), api = char && apiFor(char.id);
+    if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
+    const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·TA说话",
+      instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + o.ask + "\n用你自己的口气，照你此刻的心情和你们的关系来。", schemaHint: "{\"say\":\"你说的或者写的话\"}" });
+    const t = String((d && d.say) || "").trim(); if (!t) throw new Error("TA 没说出话来");
+    return t;
+  };
+  // 工作间里TA说的话（她 2026-12-24「一起搓」）：TA 知道做到哪一步、页面上有哪些字，写代码不归TA
+  const makerDesk = async o => {
+    const char = (characters || []).find(c => c && c.id === o.id), api = char && apiFor(char.id);
+    if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
+    const me = userName(profileFor(char.id) || profile);
+    const step = o.building ? (o.app ? "正在照你们商量好的改「" + o.app.name + "」，要等几分钟" : "已经动手了，手机正在写代码，要等几分钟") : o.app ? "「" + o.app.name + "」已经做出来了，就开在你们面前" : "还在商量，没开始做";
+    const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·一起搓",
+      instruction: "你和" + me + "坐在一起，用手机上的「造物集」做一个小 app，边做边聊。" + me + "拿主意，你照自己的性格和见识出主意、挑毛病、问清楚想要什么；代码由手机来写，" + me + "点了按钮才写。\n"
+        + "【能做成什么】一个断网的小页面：能点、能写、能画、能记东西；能让模型写一段字，能让你或别人开口说话。\n【现在到哪一步】" + step + "\n"
+        + (o.app ? "【这个 app】" + o.app.name + (o.app.desc ? "，" + o.app.desc : "") + (o.app.words ? "\n页面上写着：" + o.app.words : "") + "\n你知道的就是这些字，颜色、大小、位置听" + me + "说。\n" : "")
+        + (o.rows.length ? "【你们在这儿说过的】\n" + o.rows.map(r => r.role === "note" ? "（" + r.content + "）" : (r.role === "user" ? me : char.name) + "：" + r.content).join("\n") + "\n" : "")
+        + "轮到你说了，接着最后那句。当面说出口的话，一条就是一个气泡。", schemaHint: "{\"say\":[\"你说的话\"]}" });
+    const l = (Array.isArray(d && d.say) ? d.say : [d && d.say]).map(x => String(x == null ? "" : x).trim()).filter(Boolean);
+    if (!l.length) throw new Error("TA 没说出话来");
+    return l;
+  };
+  // 做出来那一刻记一条，单聊里TA也知道你们一起做过这个；后面每次小改不再记
+  const makerMadeWith = (id, a) => { const char = (characters || []).find(c => c && c.id === id); if (!char) return;
+    addMemEntry({ text: char.name + "和" + userName(profileFor(id) || profile) + "在造物集里一起做了一个叫「" + a.name + "」的小 app" + (a.desc ? "：" + a.desc : ""), tags: ["一起做过"], charIds: [id], knownBy: [id], source: "auto", v: 2 }); };
   const cameraDrawArt = async (by, ids, scene, style) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
     const char = (characters || []).find(c => c && c.id === by);
@@ -39576,7 +39640,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 有自己整页的那几条，直接去那一页，不停在信息首页
       const BY_ENTRY = { emotes: "emotes", favorites: "favorites", closet: "mycloset" };
       const sc = BY_ENTRY[entryId] || ALIAS[app] || app;
-      const OK = ["camera", "anon", "astro", "biece", "sim", "selfchat", "radio", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
+      const OK = ["camera", "anon", "astro", "biece", "sim", "selfchat", "radio", "zhaoying", "netroom", "stamps", "calendar", "carry", "cast", "companion", "config", "debate", "diary", "dream", "dreamjournal", "dwell", "fairyGarden", "fanfic", "forum", "games", "health", "home", "impression", "ledger", "listen", "lore", "loungeapp", "map", "memlib", "memo", "messages", "nest", "maker", "phone", "pomodoro", "read", "rescue", "shike", "shop", "shua", "study", "stylelab", "takeout", "tarot", "theater", "ties", "trpg", "us", "vpscodex", "wallet", "watch", "weekly", "yanqiu", "emotes", "favorites", "mycloset"];
       if (OK.indexOf(sc) < 0) return false;
       setScreen(sc);
       return true;
@@ -41097,7 +41161,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     userGeo: realGeo(),
     couples: couples,
     coupleSweet: coupleSweet,
-    onOpenApp: k => k === "listen" ? goListen(null) : setScreen(k),
+    onOpenApp: k => k === "listen" ? goListen(null) : /^mk_/.test(k) ? (window.__openSub = { screen: "maker", sub: k.slice(3) }, setScreen("maker")) : setScreen(k),
     schedules: schedules,
     onOpenDay: id => { setGardenEntryWorld("day"); setGardenDayCharId(String(id || "")); setScreen("fairyGarden"); },
     onOpenChar: c => {
@@ -42937,15 +43001,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const ppl = (g.charIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean).filter(c => !asC || c.id !== asC.id);
       const lead = ppl[0] || asC; if (!lead) return Promise.reject(new Error("这一局里的人找不到了"));
       const meReal = asC && g.meIn ? (g.maskId ? meOf("mk:" + g.maskId) : profile) : null;
-      const castLines = ppl.map(c => {
-        const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(c.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(c.id) >= 0));
-        const pick = lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 20));
-        const lt = String(memories[c.id] || "").trim();
-        // 带最近聊天（她 2026-12-13「搞开关吧」，开局时选）：只拿来认这两天你们之间的气氛和口吻
-        const tail = g.withChat ? (chatsRef.current[c.id] || []).filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m)).slice(-16).map(m => (m.role === "user" ? userName(simMe(g)) : c.name) + "：" + String(m.content).slice(0, 200)).join("\n") : "";
-        return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
-          + (tail ? "\n最近和" + userName(simMe(g)) + "的聊天（这一局之外的现实里；只用来认你们这两天的关系、气氛和说话的口吻，里面的事是另一个世界的，不搬进这一局）：\n" + tail : "");
-      }).join("\n\n") + (meReal ? "\n\n【" + userName(meReal) + "】（也在这个世界里，跟别人一样由你来演）\n" + String(meReal.persona || "（没写人设）") : "");
+      const castLines = castSheet(ppl, { withChat: g.withChat, meName: userName(simMe(g)), chatNote: "这一局之外的现实里；只用来认你们这两天的关系、气氛和说话的口吻，里面的事是另一个世界的，不搬进这一局" }) + (meReal ? "\n\n【" + userName(meReal) + "】（也在这个世界里，跟别人一样由你来演）\n" + String(meReal.persona || "（没写人设）") : "");
       const ins = instruction({ userName: userName(simMe(g)), castNames: ppl.map(c => c.name).concat(meReal ? [userName(meReal)] : []) });
       return runProbe(offlineApiFor(lead.id) || apiFor(lead.id), { ...ctxFor(lead, { loreScope: "creative", loreText: String(g.world || "").slice(0, 3000) }), recentChat: "", profile: simMe(g) },
         { narrate: true, prose: true, story: true, noBi: true, tag: "sim", logLabel: "模拟器·" + (kind === "open" ? "开局" : kind === "end" ? "收尾" : "一段"), schemaHint,
@@ -43404,6 +43460,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     profile: profile,
     toast: toast,
     onBack: backFromStyleLab
+  });else if (screen === "maker") body = h(window.MakerApp, {
+    // 造物集（她 2026-12-24）：自己搓的 app 只交代要写什么，资料在这儿塞进提示词，写好的字才还给它
+    allChars: characters,
+    me: { name: userName(profile), avatarImage: (profile && profile.avatarImage) || "" },
+    toast: toast,
+    now: () => (typeof vclockNow === "function" ? vclockNow() : new Date()).getTime(),
+    onBuild: (instruction, onDelta) => callAI(active, instruction, [{ role: "user", content: "交出这一份。" }], { ...LONG_WRITE, onDelta, noBi: true, tag: "maker", logLabel: "造物集·搓" }),
+    onWrite: makerWrite,
+    onSay: makerSay,
+    onDesk: makerDesk,
+    onShowHome: k => { window.__homeFind = k; setScreen("home"); },
+    onMadeWith: makerMadeWith,
+    onBack: () => setScreen("home")
   });else if (screen === "nest") body = h(window.NestApp, {
     // 秋秋小窝：大家传、大家导。导进来的东西各回各的库，这儿不另存一份。
     toast: toast,
