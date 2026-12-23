@@ -76,3 +76,7 @@ test("写东西带全套：一个人走单聊那份 buildBundle，好几个人�
   for (const k of ["moodLabel", "affinity", "aMood", "schedNow", "personaGrown", "coupleStatusLines", "herStableLines"]) assert.ok(s.includes(k), k);
   assert.match(R("js/maker.js"), /chat: o\.chat !== false/);
 });
+test("顶栏跟着 app 自己的颜色，不是写死主题色", () => {
+  const { w } = world(); assert.match(w.GenFrame.appDoc("<p>x</p>", {}, 1), /theme-color[\s\S]*__bar/);
+  assert.match(R("js/maker.js"), /bg: barBg, ink: barInk/); assert.match(w.Maker.SPEC, /theme-color/);
+});

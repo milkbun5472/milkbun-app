@@ -4,13 +4,13 @@
 (function (g) {
   "use strict";
   const icon = d => '<script type="image/svg+xml" id="appicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg><\/script>';
-  const page = (title, desc, d, css, body, js) => '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>' + title + '</title>\n<meta name="description" content="' + desc + '">\n' + icon(d) + '\n<style>\n' + css + '\n@media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } }\n</style>\n</head>\n<body>\n' + body + '\n<script>\n' + js + '\n<\/script>\n</body>\n</html>';
+  const page = (title, desc, d, top, css, body, js) => '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>' + title + '</title>\n<meta name="description" content="' + desc + '">\n<meta name="theme-color" content="' + top + '">\n' + icon(d) + '\n<style>\n' + css + '\n@media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } }\n</style>\n</head>\n<body>\n' + body + '\n<script>\n' + js + '\n<\/script>\n</body>\n</html>';
 
   // ───────── 分摊 ─────────
-  const split = page("分摊", "一起花的钱打成一张小票，谁该给谁算好", "M4 5h16v14l-3-2-2.5 2-2.5-2-2.5 2-2.5-2-3 2zM8 9h8M8 13h5",
+  const split = page("分摊", "一起花的钱打成一张小票，谁该给谁算好", "M4 5h16v14l-3-2-2.5 2-2.5-2-2.5 2-2.5-2-3 2zM8 9h8M8 13h5", "#1c4742",
 `:root { --tile: #21544f; --deep: #163d3a; --num: ui-monospace, Menlo, "Courier New", monospace; }
 body { min-height: 100vh; color: #fff; font-family: "PingFang SC", system-ui, sans-serif; padding: 18px 0 50px; font-size: 15px;
-  background: linear-gradient(rgba(0,0,0,.16), transparent 220px), repeating-linear-gradient(0deg, transparent 0 58px, var(--deep) 58px 60px), repeating-linear-gradient(90deg, transparent 0 58px, var(--deep) 58px 60px), var(--tile); }
+  background: linear-gradient(#1c4742, transparent 200px), repeating-linear-gradient(0deg, transparent 0 58px, var(--deep) 58px 60px), repeating-linear-gradient(90deg, transparent 0 58px, var(--deep) 58px 60px), var(--tile); }
 button { border: 0; background: none; color: inherit; padding: 0; }
 input { border: 0; background: none; color: inherit; outline: none; }
 /* 杯垫：一个人一块，点谁就是谁付的 */
@@ -127,10 +127,10 @@ $("put").addEventListener("click", () => {
 qiu.load("data", data).then(d => { data = d; share = d.people.slice(); draw(); });`);
 
   // ───────── 假如日报 ─────────
-  const paper = page("假如日报", "选几个人，写一件没发生过的事，印成一张报纸", "M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2M7 9h7M7 12.5h7M7 16h4",
+  const paper = page("假如日报", "选几个人，写一件没发生过的事，印成一张报纸", "M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2M7 9h7M7 12.5h7M7 16h4", "#59626b",
 `:root { --ink: #1b1a18; --song: "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif; }
 body { min-height: 100vh; color: var(--ink); font-family: var(--song); padding: 18px 14px 60px; font-size: 16px;
-  background: radial-gradient(120% 60% at 50% 0, #59626b, transparent), #2c3238; }
+  background: linear-gradient(#59626b, transparent 520px), #2c3238; }
 button { font-family: inherit; color: inherit; border: 0; background: none; }
 /* 选题单：夹在板子上的一张 */
 .slip { position: relative; padding: 30px 16px 16px; background: #fff; box-shadow: 0 10px 22px rgba(0,0,0,.35); }
@@ -234,13 +234,13 @@ $("go").addEventListener("click", async () => {
 })();`);
 
   // ───────── 门缝纸条 ─────────
-  const note = page("门缝纸条", "往TA门缝里塞一张纸条，TA捡到会回一张", "M5 3h10l4 4v14H5zM15 3v4h4M8.5 12h7M8.5 16h4.5",
+  const note = page("门缝纸条", "往TA门缝里塞一张纸条，TA捡到会回一张", "M5 3h10l4 4v14H5zM15 3v4h4M8.5 12h7M8.5 16h4.5", "#352f2b",
 `:root { --h: 24; --glow: #ffd68a; --kai: "Kaiti SC", STKaiti, KaiTi, serif; }
 body { min-height: 100vh; color: #2b2622; font-family: "PingFang SC", system-ui, sans-serif; font-size: 16px; padding-bottom: 60px;
   background: repeating-linear-gradient(92deg, rgba(0,0,0,.16) 0 1px, transparent 1px 74px), linear-gradient(#5d4a3f, #3a2d27 60%); }
 button { border: 0; background: none; color: inherit; font: inherit; }
 /* 走廊和门 */
-.hall { position: relative; height: 318px; overflow: hidden; background: linear-gradient(90deg, rgba(0,0,0,.42), transparent 30% 70%, rgba(0,0,0,.42)), hsl(var(--h) 12% 34%); }
+.hall { position: relative; height: 318px; overflow: hidden; background: linear-gradient(hsl(var(--h) 10% 19%), transparent 120px), linear-gradient(90deg, rgba(0,0,0,.42), transparent 30% 70%, rgba(0,0,0,.42)), hsl(var(--h) 12% 34%); }
 .hall::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: linear-gradient(#241a16, #4a3a31); }
 .door { position: absolute; left: 50%; bottom: 29px; width: 214px; height: 330px; margin-left: -107px; background: linear-gradient(90deg, rgba(255,255,255,.1), transparent 12% 88%, rgba(0,0,0,.2)), hsl(var(--h) 25% 34%); box-shadow: 0 0 0 10px hsl(var(--h) 24% 24%), 0 0 0 12px rgba(0,0,0,.35); }
 .panel { position: absolute; left: 26px; right: 26px; height: 116px; box-shadow: inset 3px 3px 5px rgba(0,0,0,.42), inset -2px -2px 3px rgba(255,255,255,.16); background: hsl(var(--h) 25% 31%); }
@@ -275,7 +275,8 @@ function draw() {
   $("name").textContent = who ? who.name : "选谁的门";
   $("face").hidden = !(who && who.avatar); if (who && who.avatar) $("face").src = who.avatar;
   // 每个人的门颜色不一样：照 id 算，同一个人永远是同一扇
-  document.documentElement.style.setProperty("--h", who ? [...who.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7) : 24);
+  const h = who ? [...who.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7) : 24;
+  document.documentElement.style.setProperty("--h", h); document.querySelector("meta[name=theme-color]").content = "hsl(" + h + ", 10%, 19%)";
   $("slips").replaceChildren(...slips.slice().reverse().map((s, i) => { const d = document.createElement("div"); d.className = "slip " + (s.mine ? "mine" : "theirs") + (fresh && !i ? " new" : ""); d.textContent = s.text; return d; }));
   $("go").textContent = waiting() ? "再等TA回一次" : "塞进门缝"; fresh = false;
 }

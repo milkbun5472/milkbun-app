@@ -109,6 +109,7 @@
     + "\n【花钱的地方】qiu.write 和 qiu.say 每调一次就花用户一次模型调用：只在用户点了按钮以后才调，不在打开时自动调，不循环调，失败了显示原因和一个「再试一次」让用户自己点。写的过程中按钮变成不能点，界面上看得出正在写。"
     + "\n【好看】先想清楚它在现实里是一样什么东西，整个页面就长成那样东西：底、材质、形状、按钮、字的摆法都从它身上来，用户一打开就认得出。不做成白底上摞圆角卡片、一排药丸按钮、紫蓝渐变那种到处都一样的页面。一屏里有一个主角，它最大、最显眼，别的让着它；字号拉开至少三档，正文 14px 以上；颜色定一个主调、一个跳出来的强调色，不用一堆颜色。深浅、阴影、纹理用 CSS 渐变和 SVG 画出来。中文字体可以用系统自带的：\"Songti SC\" 宋体、\"Kaiti SC\" 楷体、\"PingFang SC\" 黑体，数字可以用等宽体。"
     + "\n【动起来】做了一件事，东西要有相应的动作：放下、翻开、滑出来、盖上去，用 CSS 动画，半秒上下；等模型写的时候画面里有东西在动，让人知道它在干活，不是只把按钮变灰。空着的时候也好看，不留一大片白。"
+    + "\n【标题栏】外面那条标题栏会用页面最上边的颜色，看起来跟页面是一整块：在 <meta name=\"theme-color\" content=\"\"> 里写上页面最顶端那一行的颜色（六位色号）；页面顶端从这个颜色起头，不在最上面压一条别的颜色。中途整页换色时把它的 content 一起改掉。"
     + "\n【配色】秋秋机现在的颜色在 CSS 变量里：--qiu-bg 底、--qiu-card 卡片、--qiu-ink 字、--qiu-sub 次要的字、--qiu-line 线、--qiu-accent 强调色；想跟着机子就用它们，想有自己的样子就自己定，字和底要看得清。"
     + "\n【写法】点击用 addEventListener 绑，不写 onclick=\"\"；用户写的、模型写的字放进页面用 textContent，不拼进 innerHTML；按钮高度不小于 44px，输入框字号不小于 16px；没有内容时说一句能做什么；不用 alert、confirm、prompt。"
     + "\n【名字和图标】<title> 里写 app 名，最多 8 个字；<meta name=\"description\" content=\"\"> 里一句话说它是干什么的；图标放在 <script type=\"image/svg+xml\" id=\"appicon\"> 里，一个 viewBox=\"0 0 24 24\" 的 svg，只用线条，fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"，圆头圆角。";
@@ -229,6 +230,7 @@
     useEffect(() => { live.current = true; const inner = () => { const f = ref.current, w = f && f.contentWindow; if (!w) return null; try { return depth === 2 ? w[0] : w; } catch (e) { return null; } };
       const on = e => { const w = inner(), d = e.data; if (!w || e.source !== w || !d || d.__qiu !== 1) return;
         if (d.fn === "__hello") { hello.current = true; return; }
+        if (d.fn === "__bar") { const v = (Array.isArray(d.args) ? d.args : []).map(Number), b = v.length === 3 && v.every(n => n >= 0 && n <= 255) ? v.map(Math.round) : null; if (S(b) !== S((appOf(app.id) || {}).bar)) patchApp(app.id, { bar: b }); return; }
         if (d.fn === "__ready") { if (!d.args[0] && !d.args[1]) setErr("页面是空的，什么都没画出来"); return; }
         if (d.fn === "__error") { setErr(S(d.args && d.args[0]).slice(0, 300)); return; }
         const back = m => { if (live.current) try { w.postMessage(Object.assign({ __qiuR: 1, id: d.id }, m), "*"); } catch (x) {} };
@@ -238,12 +240,14 @@
       g.addEventListener("message", on);
       const tm = setTimeout(() => { if (hello.current) return; if (depth === 2) setDepth(1); else setErr("这个 app 打不开"); }, 6000);
       return () => { live.current = false; g.removeEventListener("message", on); clearTimeout(tm); }; }, [doc]);
-    return h("div", { "data-wk": "makerrun", className: "h-full flex flex-col", style: { position: "relative", background: t.bg || c.bg } },
-      inDesk ? null : h(Head, { zh: app.name, sub: busy ? "在写…" : used ? "这次用了 " + used + " 次" : "", bg: t.bg || c.bg, onBack,
-        right: h("button", { "data-wk": "makerbtn", "data-part": "reload", "aria-label": "重新打开这个 app", onClick: () => { setErr(""); setRound(n => n + 1); }, style: { minWidth: 44, minHeight: 44, background: "transparent", border: "none", color: t.ink || c.ink, display: "flex", alignItems: "center", justifyContent: "center" } },
+    // 顶栏用 app 自己最上边的颜色，记在名片上，下次一打开就是对的；字和箭头照深浅挑黑白
+    const bar = Array.isArray(app.bar) ? app.bar : null, barBg = bar ? "rgb(" + bar.join(",") + ")" : t.bg || c.bg, barInk = bar ? (bar[0] * .299 + bar[1] * .587 + bar[2] * .114 < 150 ? "#ffffff" : "#1c1c1e") : undefined;
+    return h("div", { "data-wk": "makerrun", className: "h-full flex flex-col", style: { position: "relative", background: barBg } },
+      inDesk ? null : h(Head, { zh: app.name, sub: busy ? "在写…" : used ? "这次用了 " + used + " 次" : "", bg: barBg, ink: barInk, noLine: !!bar, onBack,
+        right: h("button", { "data-wk": "makerbtn", "data-part": "reload", "aria-label": "重新打开这个 app", onClick: () => { setErr(""); setRound(n => n + 1); }, style: { minWidth: 44, minHeight: 44, background: "transparent", border: "none", color: barInk || t.ink || c.ink, display: "flex", alignItems: "center", justifyContent: "center" } },
           h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M20 11a8 8 0 10-2.3 6.2M20 5v6h-6" }))) }),
       h("div", { className: "flex-1 min-h-0", style: { position: "relative" } },
-        h("iframe", { key: depth + ":" + round, ref, "data-wk": "makerframe", title: app.name, sandbox: g.GenFrame.APP_SANDBOX, referrerPolicy: "no-referrer", srcDoc: doc, style: { position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", background: t.bg || "#fff" } })),
+        h("iframe", { key: depth + ":" + round, ref, "data-wk": "makerframe", title: app.name, sandbox: g.GenFrame.APP_SANDBOX, referrerPolicy: "no-referrer", srcDoc: doc, style: { position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", background: barBg } })),
       err ? h("div", { "data-wk": "makererr", style: { flexShrink: 0, padding: "10px 14px", paddingBottom: inDesk ? 10 : "calc(10px + " + COMPOSER_PAD_BOTTOM + ")", background: c.card, borderTop: "1px solid " + c.line, color: c.ink, fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.5 } },
         h("div", { style: { maxHeight: 66, overflowY: "auto", wordBreak: "break-word" } }, "这个 app 出错了：" + err),
         h("div", { style: { display: "flex", gap: 10, marginTop: 8 } }, h("button", { "data-wk": "makerbtn", "data-part": "fix", onClick: () => onFix(err), style: css.btn(c, true) }, "让它修"), h("button", { "data-wk": "makerbtn", "data-part": "errhide", onClick: () => setErr(""), style: css.btn(c) }, "先不管"))) : null,
