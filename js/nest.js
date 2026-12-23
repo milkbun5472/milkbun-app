@@ -259,7 +259,7 @@
     await loadMaker();
     const r = makerKit().putNest(payload, title, id);
     window.__openSub = { screen: "maker", sub: r.app.id }; if (typeof window.__goScreen === "function") window.__goScreen("maker");
-    return r.updated ? "「" + r.app.name + "」换成这一版了，存的东西还在；想换回去，去「改一改」退回上一版" : "「" + r.app.name + "」挂进造物集了，主屏最后一页也有它的图标";
+    return r.updated ? "「" + r.app.name + "」换成这一版了，存的东西还在；想换回去，去「改一改」的「以前的版本」里挑" : "「" + r.app.name + "」挂进造物集了，主屏最后一页也有它的图标";
   }
   async function widgetInto(payload) {
     if (typeof window.__homePutCodeDecor !== "function" || typeof splitDecorImport !== "function") throw new Error("主屏还没打开过：回主屏待一下再来点");
@@ -774,6 +774,8 @@
     //   不是收费：点心不用登录、点完还能自己收回去；只是把「拿了东西」和「说一声喜欢」放在同一下。
     //   已经点过的照旧一下导入，不会重复问。
     const importWithHeart = () => {
+      // 造物集已经导过的这件：换成新版会盖掉自己改过的地方，先说一声
+      if (it.kind === "maker" && makerHad(it.id) && !importWithHeart.ok) { requestAppConfirm("换成这一版？", "你自己改过的地方会被新版盖掉，它存的东西留着。想换回去，去「改一改」的「以前的版本」里挑。", () => { importWithHeart.ok = true; try { importWithHeart(); } finally { importWithHeart.ok = false; } }, "换成这一版", undefined, { danger: false }); return; }
       if (it.liked) { doImport(); return; }
       requestAppConfirm("先给老师点个心", "这是老师熬夜捏出来的。点一下心再导进来，TA 看得到。",
         async () => { await toggle("like"); doImport(); }, "点心并导入");

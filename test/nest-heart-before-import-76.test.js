@@ -3,7 +3,7 @@ const test = require("node:test"), assert = require("node:assert/strict"), fs = 
 const nest = fs.readFileSync(path.join(__dirname, "../js/nest.js"), "utf8");
 const D = nest.slice(nest.indexOf("function Detail("), nest.indexOf("function Shots("));
 test("没点过心的那颗键先问一句，点过的照旧一下导入", () => {
-  assert.match(D, /const importWithHeart = \(\) => \{\n\s*if \(it\.liked\) \{ doImport\(\); return; \}/);
+  assert.match(D, /const importWithHeart = \(\) => \{\n(?:\s*\/\/[^\n]*\n\s*if \(it\.kind === "maker"[^\n]*\n)?\s*if \(it\.liked\) \{ doImport\(\); return; \}/);
   assert.match(D, /requestAppConfirm\("先给老师点个心"/);
   assert.match(D, /await toggle\("like"\); doImport\(\);/);
   assert.match(D, /onClick: importWithHeart, wk: "nestimport" \}, busy \? "……" : it\.kind === "widget" \? \(it\.liked \? "摆上桌面" : "点个心并摆上桌面"\) : isApp \? \(it\.liked \? "带去应用商店" : "点个心并带去应用商店"\) : it\.kind === "maker" && makerHad\(it\.id\) \? "更新到这一版" : it\.liked \? "导进我的手机" : "点个心并导入"/);
