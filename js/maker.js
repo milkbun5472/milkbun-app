@@ -37,6 +37,8 @@
   }
   // ── app 存的图：图本身进图库，它自己那一格里只留一个记号（整张塞进去几张就把存储撑满了）；读的时候再换回图 ──
   const IMG_RE = /data:image\/[\w.+-]+;base64,[A-Za-z0-9+\/=]{3000,}/g, REF_RE = /qiu-img:(mk_img_\w+)/g;
+  // 给她看的那些图：选人时跟着存进来的头像不算（她 2026-12-24「为啥角色头像会在这里」）
+  const picsIn = v => [...new Set([...S(JSON.stringify(v)).replace(/\\*"avatar(?:Image)?\\*"\s*:\s*\\*"qiu-img:[^"\\]*/gi, "").matchAll(REF_RE)].map(m => m[1]))];
   const refsIn = v => [...new Set([...S(JSON.stringify(v)).matchAll(REF_RE)].map(m => m[1]))];
   async function swap(v, re, fn) { if (v === undefined) return v; const t = JSON.stringify(v), hit = [...new Set(t.match(re) || [])]; if (!hit.length) return v; const to = new Map(); for (const x of hit) to.set(x, await fn(x)); return JSON.parse(t.replace(re, x => to.get(x))); }
   // known：这次打开以后见过的图 → 记号，同一张不存两遍
@@ -626,7 +628,7 @@
           mate ? row("mate", "换个人一起改", () => requestAppConfirm("换个人一起改？", "和" + (mate.remark || mate.name) + "在这儿聊的话会收掉，app 不动。", () => { keep(); onDesk(false); }, "换人", undefined, { danger: false })) : null,
           row("export", "导出成文件", out, "它只存在这台手机上，云存档不带它：换手机、删 app 之前先导出一份。也能发给别人，对方在造物集里导入就能用；不带你存的东西和你选过的人。"),
           nestOn ? row("nest", "传到小窝", () => { keep(); const a = appOf(app.id) || app; g.__nestPending = { kind: "maker", title: a.name, intro: a.desc || "", file: { payload: packFile(a, htmlOf(a.id)), title: a.name, note: "「" + a.name + "」", name: a.name + ".html" } }; g.__goScreen("nest"); }, "大家都能导进去玩、照着改；不带你存的东西和你选过的人。") : null,
-          refsIn(dataOf(app.id)).length ? row("pics", "它画过的图（" + refsIn(dataOf(app.id)).length + "）", () => { keep(); onPics(); }, "一张张存到手机，或者转发到聊天。") : null,
+          picsIn(dataOf(app.id)).length ? row("pics", "它里面的图（" + picsIn(dataOf(app.id)).length + "）", () => { keep(); onPics(); }, "它画的和你放进去的。一张张存到手机，或者转发到聊天。") : null,
           row("route", "用哪条线路：" + routeZh(app.route, props.routes), () => { keep(); onRoute(); }, "它写字、让TA说话的时候走哪条。没挑就照它自己的：杂活走后台，别的跟线下。"),
           row("code", "看代码、自己改", onCode),
           versOf(app.id).length ? row("undo", "以前的版本（" + versOf(app.id).length + "）", () => { keep(); onVers(); }, "改坏了从这儿挑一版换回来；换下来的这一版也会留着。最多留 " + VER_MAX + " 版。") : null,
@@ -675,14 +677,16 @@
   }
   // 它画过的图：app 存下来的每一张，点开能存到手机、转发到聊天（她 2026-12-23）
   const saveImg = (u, name) => g.saveImgOriginal ? g.saveImgOriginal(u, name).then(ok => { say(ok ? "存下来了" : "这张没存成，再试一次"); return ok; }) : (say("这台设备存不了图"), Promise.resolve(false));
+  // 换了个名字存的头像也不摆出来：递给 app 的头像很小，画的和放进去的都比它大
+  const notTiny = u => new Promise(ok => { if (!u) { ok(""); return; } const im = new Image(); im.onload = () => ok(Math.max(im.naturalWidth, im.naturalHeight) > 240 ? u : ""); im.onerror = () => ok(u); im.src = u; });
   function GalleryPage({ app, props, c, onBack }) {
     const [l, setL] = useState(null), [at, setAt] = useState(-1), [out, setOut] = useState(null);
-    useEffect(() => { let live = true; Promise.all(refsIn(dataOf(app.id)).map(k => Promise.resolve(imageRefToDataUrl(k)).then(S).catch(() => ""))).then(x => { if (live) setL(x.filter(Boolean)); }); return () => { live = false; }; }, [app.id]);
+    useEffect(() => { let live = true; Promise.all(picsIn(dataOf(app.id)).map(k => Promise.resolve(imageRefToDataUrl(k)).then(S).then(notTiny).catch(() => ""))).then(x => { if (live) setL(x.filter(Boolean)); }); return () => { live = false; }; }, [app.id]);
     const send = u => { setAt(-1); setOut({ kind: "send", title: app.name, text: "", image: u, to: [], done: () => setOut(null) }); };
     return h("div", { "data-wk": "makergallery", className: "h-full flex flex-col", style: { position: "relative", background: c.bg, color: c.ink } },
-      h(Top, { c, zh: "它画过的图", sub: l && l.length ? l.length + " 张" : "", onBack }),
+      h(Top, { c, zh: "它里面的图", sub: l && l.length ? l.length + " 张" : "", onBack }),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "12px 16px 30px" } },
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, lineHeight: 1.6, marginBottom: 12 } }, l == null ? "在翻……" : l.length ? "点一张能存到手机，或者转发到聊天。这些图只在这台手机上，换手机前存下来或者导出全部数据。" : "它还没存过图。app 里画了图又存下来的，会出现在这儿。"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, lineHeight: 1.6, marginBottom: 12 } }, l == null ? "在翻……" : l.length ? "点一张能存到手机，或者转发到聊天。这些图只在这台手机上，换手机前存下来或者导出全部数据。" : "它还没存过图。app 里画的、你放进去的，存下来以后会出现在这儿。"),
         l && l.length ? h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 } }, l.map((u, i) => h("button", { key: i, "data-wk": "makergalleryone", onClick: () => setAt(i), style: { padding: 0, border: "none", background: c.card, aspectRatio: "1 / 1", overflow: "hidden" } }, h("img", { src: u, alt: "第 " + (i + 1) + " 张", loading: "lazy", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } })))) : null),
       at >= 0 && l ? h(ImageViewer, { at, onClose: () => setAt(-1), items: l.map(src => ({ src })), actions: cur => [{ label: "存到手机", wk: "makerimgsave", onClick: () => saveImg(cur.src, app.name) }, { label: "转发到聊天", wk: "makerimgsend", onClick: () => send(cur.src) }] }) : null,
       out ? h(OutPage, { c, app, out, props }) : null);
@@ -810,5 +814,5 @@
   }
   g.MakerBits = { Top, css };
   window.MakerApp = MakerApp;
-  g.Maker = { putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, startSteps, startPlan, startPolish, writeCode, SPEC, CALLS_PER_ASK };
+  g.Maker = { putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, writeCode, SPEC, CALLS_PER_ASK };
 })(window);

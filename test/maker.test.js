@@ -214,3 +214,7 @@ test("再打磨一遍：只动样子，少了能力或存东西的名字就不�
   assert.deepEqual([...B.lostParts(a, "<script>qiu.save('cloth',x);localStorage.getItem('old')</script>")].sort(), ["qiu.write", "「clothes」"].sort());
   assert.match(B.polishInstruction("S", "CUR", "像木柜", 2), /跟着发来的 2 张/); assert.match(R("js/maker.js"), /if \(lost\.length\) throw/); assert.match(R("js/app.js"), /onBuild: \(instruction, onDelta, sofar, images\)/);
 });
+test("它里面的图不摆选人时存进来的头像，两种存法都认", () => {
+  const { w } = world(), d = { cast: [{ id: "c1", avatar: "qiu-img:mk_img_a1" }], pic: "qiu-img:mk_img_b2", __ls: { x: JSON.stringify({ avatar: "qiu-img:mk_img_c3", img: "qiu-img:mk_img_d4" }) } };
+  assert.deepEqual([...w.Maker.picsIn(d)].sort(), ["mk_img_b2", "mk_img_d4"]); assert.equal(w.Maker.refsIn(d).length, 4);
+});
