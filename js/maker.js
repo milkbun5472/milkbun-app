@@ -141,6 +141,9 @@
     + "\n- qiu.where({ city, who })：查一个地方的坐标，返回 { name, lat, lng }，参数跟 weather 一样，可以拿来算两个人隔多远。"
     + "\n- qiu.map({ title, points })：盖一整页地图给用户看，用户关掉才返回。points 是 [{ name, note, city 或 who 或 lat/lng }]，最多 30 个点。小窗里画不了地图，要看地图就用这个。"
     + "\n- qiu.file({ title, note })：让用户从手机里挑一个文件（照片用 qiu.photo），会先盖一页，用户点了按钮才去挑；没挑就返回 null。返回 { name, type, size, text 或 url }：文字类文件（txt、md、csv、json、字幕这些）给 text 原文，别的给 url（data: 地址）。要留下来就 qiu.save；文字要让模型读，就放进 qiu.write 的 ask 里。"
+    + "\n- qiu.bond(id 或 id 的数组)：看一眼选回来的角色和用户现在怎么样，不花调用，不填就是选过的所有人。返回 [{ id, name, affinity 好感 0 到 100, relation 关系（可能是空的）, together 在一起第几天（没在一起是 0）, mood 现在的心情（可能是空的）, doing 现在在做什么（可能是空的）}]。拿来做好感面板、状态卡、进度条；只是看，改不了。"
+    + "\n- qiu.saveFile({ name, text, url, type })：把一份东西存成文件放到用户手机上，会先问用户一句，点了才存，返回 true 或 false。text＝文字内容（导出记录、日记、表格就写成 csv）；url＝data: 地址（图片之类）；name 带上后缀，比如 \"账本.csv\"。放成按钮让用户自己点。"
+    + "\n- 写字和让TA说话时可以加 cheap: true：抽签、起名、打分、分类这种不用写得好的杂活走用户便宜的那条线路，省用户的钱；要写得像样的（信、日记、TA说的话）别加。"
     + "\n- qiu.songs()：用户「一起听」歌库里的歌，[{ id, title, artist }]，可能是空的。qiu.play(id)：放这一首，在秋秋机自己的播放条里放，关掉 app 还在放。不能搜歌、不能放歌库以外的。"
     + "\n- qiu.toast(一句话)：弹一句提示。qiu.copy(文字)：复制。qiu.close()：退出这个 app。"
     + "\n【花钱的地方】qiu.write、qiu.say、qiu.draw、qiu.speak 每调一次就花用户一次调用：只在用户点了按钮以后才调，不在打开时自动调，不循环调，失败了显示原因和一个「再试一次」让用户自己点。写的过程中按钮变成不能点，界面上看得出正在写。"
@@ -360,6 +363,8 @@
       if (who && who !== "me") { allow(who); const c = pr.current.allChars.find(x => x.id === who), hm = c && c.home; if (!hm || typeof hm.lat !== "number") throw new Error((c ? c.remark || c.name : "TA") + "还没设住在哪儿"); return { name: S(hm.name || hm.city) || (c.remark || c.name) + "那儿", lat: hm.lat, lng: hm.lng }; }
       const me = loadJSON("x_geo", null); if (!me || typeof me.lat !== "number") throw new Error("还没设你在哪个城市，去天气或者地图里设一下"); return { name: S(me.name || me.city) || "你这儿", lat: me.lat, lng: me.lng }; };
     const placeWeather = async p => { const w = await weatherFor(p.lat, p.lng); if (!w) throw new Error("天气没查到，可能是网不好，等一下再试"); return { place: p.name, temp: w.t, desc: wmoZh(w.code), high: w.hi, low: w.lo, rain: w.pp, isDay: w.isDay }; };
+    // 走哪条线路：她给这个 app 挑过的最大；没挑过、app 说这次是杂活（cheap）就走后台
+    const routeOf = o => { const r = S((appOf(app.id) || {}).route); return r || (o && o.cheap ? "bg" : ""); };
     const songList = () => { const L = loadJSON("x_listen", {}) || {}; const all = (L.songs || []).concat((L.playlists || []).reduce((a, pl) => a.concat(pl.songs || []), [])), seen = new Set();
       return all.filter(x => x && x.id && x.source !== "keepalive" && !seen.has(x.id) && seen.add(x.id)); };
     // 它用 localStorage 存的那一份在打开前就要备好；里面有图的话先把图取回来
@@ -409,9 +414,9 @@
         return work(async () => { const key = taskOf(name || Math.random().toString(36).slice(2)); let last = 0, off = null;
           if (part) off = BG().subscribe(key, s => { if (s.busy && s.progress) part(s.progress.text); });
           try { return await BG().start(key, { label: "在写" }, async update => {
-            const v = await pr.current.onWrite({ app: app.name, ask: ask.slice(0, 20000), ids, lore, images: MH.pics(o.images), chat: o.chat !== false, json: json.slice(0, 4000), onText: (d, full) => { const n = Date.now(); if (n - last > 160) { last = n; update({ text: S(full) }); } } });
+            const v = await pr.current.onWrite({ app: app.name, ask: ask.slice(0, 20000), ids, lore, images: MH.pics(o.images), chat: o.chat !== false, json: json.slice(0, 4000), route: routeOf(o), onText: (d, full) => { const n = Date.now(); if (n - last > 160) { last = n; update({ text: S(full) }); } } });
             if (name && appOf(app.id)) putData(app.id, name, v); return v; }); } finally { if (off) off(); } }); },
-      say: async ([o]) => { const id = allow(o && o.who)[0]; if (!id || id === "me") throw new Error("要先选一个角色"); const ask = S(o.ask).trim(); if (!ask) throw new Error("没说发生了什么"); const lore = loreOf(o); return work(() => pr.current.onSay({ app: app.name, id, lore, images: MH.pics(o.images), ask: ask.slice(0, 8000) })); },
+      say: async ([o]) => { const id = allow(o && o.who)[0]; if (!id || id === "me") throw new Error("要先选一个角色"); const ask = S(o.ask).trim(); if (!ask) throw new Error("没说发生了什么"); const lore = loreOf(o); return work(() => pr.current.onSay({ app: app.name, id, lore, images: MH.pics(o.images), route: routeOf(o), ask: ask.slice(0, 8000) })); },
       draw: async ([o]) => { o = o && typeof o === "object" ? o : { ask: S(o) }; const ask = S(o.ask).trim(); if (!ask) throw new Error("没说要画什么");
         const ids = allow(o.who), lore = loreOf(o), name = S(o.saveAs).trim();
         return work(async () => BG().start(taskOf(name || Math.random().toString(36).slice(2)), { label: "在画" }, async () => {
@@ -434,6 +439,12 @@
       map: ([o]) => { o = o && typeof o === "object" ? o : {}; if (mapAsk) throw new Error("上一张地图还开着"); const list = (Array.isArray(o.points) ? o.points : []).slice(0, 30);
         return Promise.all(list.map(x => placeOf(x || {}).then(p => ({ name: S(x.name || p.name).slice(0, 30), note: S(x.note).slice(0, 80), lat: p.lat, lng: p.lng })).catch(() => null)))
           .then(pts => new Promise(ok => setMapAsk({ title: S(o.title).slice(0, 14) || "地图", pts: pts.filter(Boolean), done: () => { setMapAsk(null); ok(true); } }))); },
+      // TA 和她现在怎么样：只给选过的人，只给几个数和几个词
+      bond: async ([w]) => { const l = allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me"); if (!pr.current.onBond) throw new Error("这台手机还没准备好"); return pr.current.onBond(l); },
+      // 存成文件：先问她一句，她点了才存（iPhone 要她亲手点一下才弹得出保存）
+      saveFile: ([o]) => { o = o && typeof o === "object" ? o : {}; const name = S(o.name).replace(/[\\/:*?"<>|]/g, "").slice(0, 60) || app.name + ".txt", text = o.text != null ? S(o.text) : "", url = S(o.url);
+        if (!text && !/^data:/.test(url)) throw new Error("没有要存的内容"); if ((text.length || url.length) > 20000000) throw new Error("太大了，存不下");
+        return new Promise(ok => requestAppConfirm("存成文件？", "「" + app.name + "」想把「" + name + "」存到你手机上。", async () => { try { const blob = text ? new Blob([text], { type: S(o.type) || "text/plain;charset=utf-8" }) : await (await fetch(url)).blob(); await saveFile(new File([blob], name, { type: blob.type || "application/octet-stream" })); ok(true); } catch (e) { say("没存成：" + S(e && e.message || e).slice(0, 60)); ok(false); } }, "存", () => ok(false), { danger: false })); },
       file: ([o]) => { if (filePick) throw new Error("上一次还没挑完"); o = o && typeof o === "object" ? o : {}; return new Promise(ok => setFilePick({ req: o, done: v => { setFilePick(null); ok(v || null); } })); },
       songs: async () => songList().map(x => ({ id: x.id, title: S(x.title) || "一首歌", artist: S(x.artist) })),
       play: async ([id]) => { const x = songList().find(y => y.id === S(id)); if (!x) throw new Error("一起听里没有这首"); if (typeof g.__listenPlay !== "function") throw new Error("一起听还没准备好"); g.__listenPlay(x); return true; },
@@ -557,7 +568,7 @@
   }
 
   // ───────── 吊牌背面：改、导出、删 ─────────
-  function Detail({ app, props, c, onBack, onRun, onCode, onDesk, onVers, onPics, fix }) {
+  function Detail({ app, props, c, onBack, onRun, onCode, onDesk, onVers, onPics, onRoute, fix }) {
     const [name, setName] = useState(app.name), [desc, setDesc] = useState(app.desc || ""), [want, setWant] = useState(fix ? "打开时报错：" + fix + "\n把它修好。" : ""), [err, setErr] = useState("");
     const task = BG().useTask(buildKey(app.id), () => { setWant(""); setErr(""); }, e => setErr(e));
     const mate = app.desk && deskOf(app.desk) ? props.allChars.find(x => x.id === app.mate) : null;
@@ -592,6 +603,7 @@
           row("export", "导出成文件", out, "它只存在这台手机上，云存档不带它：换手机、删 app 之前先导出一份。也能发给别人，对方在造物集里导入就能用；不带你存的东西和你选过的人。"),
           nestOn ? row("nest", "传到小窝", () => { keep(); const a = appOf(app.id) || app; g.__nestPending = { kind: "maker", title: a.name, intro: a.desc || "", file: { payload: packFile(a, htmlOf(a.id)), title: a.name, note: "「" + a.name + "」", name: a.name + ".html" } }; g.__goScreen("nest"); }, "大家都能导进去玩、照着改；不带你存的东西和你选过的人。") : null,
           refsIn(dataOf(app.id)).length ? row("pics", "它画过的图（" + refsIn(dataOf(app.id)).length + "）", () => { keep(); onPics(); }, "一张张存到手机，或者转发到聊天。") : null,
+          row("route", "用哪条线路：" + routeZh(app.route, props.routes), () => { keep(); onRoute(); }, "它写字、让TA说话的时候走哪条。没挑就照它自己的：杂活走后台，别的跟线下。"),
           row("code", "看代码、自己改", onCode),
           versOf(app.id).length ? row("undo", "以前的版本（" + versOf(app.id).length + "）", () => { keep(); onVers(); }, "改坏了从这儿挑一版换回来；换下来的这一版也会留着。最多留 " + VER_MAX + " 版。") : null,
           row("clear", "清空它存的东西", () => requestAppConfirm("清空「" + app.name + "」存的东西？", "它自己记下的内容都会没有，app 还在。想留就先进 app 里复制出来。", () => { wipeData(app.id); patchApp(app.id, { cast: [], loreOk: [], lifeOk: [] }); say("清空了"); }, "清空")),
@@ -623,6 +635,22 @@
         l && l.length ? h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 } }, l.map((u, i) => h("button", { key: i, "data-wk": "makergalleryone", onClick: () => setAt(i), style: { padding: 0, border: "none", background: c.card, aspectRatio: "1 / 1", overflow: "hidden" } }, h("img", { src: u, alt: "第 " + (i + 1) + " 张", loading: "lazy", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } })))) : null),
       at >= 0 && l ? h(ImageViewer, { at, onClose: () => setAt(-1), items: l.map(src => ({ src })), actions: cur => [{ label: "存到手机", wk: "makerimgsave", onClick: () => saveImg(cur.src, app.name) }, { label: "转发到聊天", wk: "makerimgsend", onClick: () => send(cur.src) }] }) : null,
       out ? h(OutPage, { c, app, out, props }) : null);
+  }
+  // 线路：跟设置里那三档同一套说法，外加她配过的每一条
+  const ROUTE_ZH = { "": "照它自己的", online: "跟线上", offline: "跟线下", bg: "后台" };
+  const routeZh = (r, list) => ROUTE_ZH[S(r)] || ((list || []).find(x => x.id === r) || {}).name || "照它自己的";
+  function RoutePage({ app, c, routes, onBack }) {
+    const cur = S(app.route), opt = (k, zh, hint) => h("button", { key: k || "_", "data-wk": "makerrow", "data-part": "routeone", "data-on": cur === k ? "1" : "0", onClick: () => { patchApp(app.id, { route: k }); say("「" + app.name + "」改走" + (k ? zh : "它自己的") + "了"); onBack(); }, className: "active:opacity-70", style: { width: "100%", minHeight: 54, padding: "8px 0", display: "flex", alignItems: "center", gap: 12, border: "none", borderBottom: "1px solid " + c.line, background: "transparent", textAlign: "left", color: c.ink, fontFamily: F_BODY } },
+      h("span", { "aria-hidden": "true", style: { width: 18, height: 18, borderRadius: 9, flexShrink: 0, boxSizing: "border-box", border: "1.5px solid " + c.dye, background: cur === k ? c.dye : "transparent", boxShadow: cur === k ? "inset 0 0 0 3px " + c.card : "none" } }),
+      h("span", { style: { flex: 1, minWidth: 0 } }, h("span", { style: { display: "block", fontSize: fs(14.5) } }, zh), hint ? h("span", { style: { display: "block", fontSize: fs(12), color: c.sub, marginTop: 2, lineHeight: 1.5 } }, hint) : null));
+    return h("div", { "data-wk": "makerroute", className: "h-full flex flex-col", style: { background: c.bg, color: c.ink } },
+      h(Top, { c, zh: "用哪条线路", onBack }),
+      h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "8px 18px 30px" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, lineHeight: 1.6, margin: "6px 0 8px" } }, "「" + app.name + "」写字、让TA说话的时候走哪条。搓代码、改代码还是走线上那条。"),
+        opt("", "照它自己的", "带了角色走TA的线下线路，没带走线下；app 说是杂活的那几次走后台。"),
+        opt("online", "跟线上", "带了角色就走TA单聊那条。"), opt("offline", "跟线下", "带了角色就走TA的线下线路。"), opt("bg", "后台", "便宜的那条，适合抽签、起名、打分这种杂活。"),
+        routes.length ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, margin: "18px 0 4px" } }, "或者只走这一条") : null,
+        routes.map(r => opt(r.id, r.name, ""))));
   }
   function CodePage({ c, title, init, onBack, onSave, saveZh }) {
     const [v, setV] = useState(init || "");
@@ -688,7 +716,8 @@
     const add = (text, fileName, src) => { const a = newApp(Object.assign(readFileText(text, fileName), { src })); say("「" + a.name + "」挂上了，主屏最后一页也有它的图标"); setV({ p: "detail", id: a.id }); };
     if (cur && v.p === "run") return h(Runner, { key: cur.id, app: cur, props, c, onBack: () => v.from === "home" ? props.onBack() : v.back ? setV(v.back) : list(), onFix: e => setV({ p: "detail", id: cur.id, fix: e }) });
     if (cur && v.p === "code") return h(CodePage, { c, title: "代码", init: htmlOf(cur.id), saveZh: "存下", onBack: () => setV({ p: "detail", id: cur.id }), onSave: x => { const r = readFileText(x); setHtml(cur.id, r.html); if (r.icon) patchApp(cur.id, { icon: r.icon }); say("存好了"); setV({ p: "detail", id: cur.id }); } });
-    if (cur && v.p === "detail") return h(Detail, { key: cur.id, app: cur, props, c, fix: v.fix, onBack: list, onRun: () => setV({ p: "run", id: cur.id }), onDesk: back => setV(back ? { p: "desk", d: cur.desk } : { p: "mate", id: cur.id }), onCode: () => setV({ p: "code", id: cur.id }), onVers: () => setV({ p: "vers", id: cur.id }), onPics: () => setV({ p: "pics", id: cur.id }) });
+    if (cur && v.p === "detail") return h(Detail, { key: cur.id, app: cur, props, c, fix: v.fix, onBack: list, onRun: () => setV({ p: "run", id: cur.id }), onDesk: back => setV(back ? { p: "desk", d: cur.desk } : { p: "mate", id: cur.id }), onCode: () => setV({ p: "code", id: cur.id }), onVers: () => setV({ p: "vers", id: cur.id }), onPics: () => setV({ p: "pics", id: cur.id }), onRoute: () => setV({ p: "route", id: cur.id }) });
+    if (cur && v.p === "route") return h(RoutePage, { key: cur.id, app: cur, c, routes: props.routes || [], onBack: () => setV({ p: "detail", id: cur.id }) });
     if (cur && v.p === "pics") return h(GalleryPage, { key: cur.id, app: cur, props, c, onBack: () => setV({ p: "detail", id: cur.id }) });
     if (cur && v.p === "vers") return h(VersPage, { key: cur.id, app: cur, c, onBack: () => setV({ p: "detail", id: cur.id }) });
     if (v.p === "desk" && deskOf(v.d)) return h(Desk, { key: v.d, id: v.d, props, c, onBack: list, onPlan: w => toPlan(w, v.d) });
