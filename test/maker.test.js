@@ -70,3 +70,9 @@ test("一起搓：TA 说话不会自己动手，写代码只从按钮来；和�
   assert.doesNotMatch(talk, /startBuild\(/);
   const { w } = world(); assert.doesNotMatch(w.Maker.packFile({ name: "一", mate: "c1", desk: "d1" }, "<p>1</p>"), /c1|d1/);
 });
+test("写东西带全套：一个人走单聊那份 buildBundle，好几个人每人都有心情、关系、好感、记忆", () => {
+  const a = R("js/app.js"), w = a.slice(a.indexOf("const makerWrite"), a.indexOf("const makerSay")), s = a.slice(a.indexOf("const castSheet"), a.indexOf("const makerWrite"));
+  assert.match(w, /return buildBundle\(x\)/); assert.match(w, /state: true/); assert.match(w, /withChat: o\.chat !== false/);
+  for (const k of ["moodLabel", "affinity", "aMood", "schedNow", "personaGrown", "coupleStatusLines", "herStableLines"]) assert.ok(s.includes(k), k);
+  assert.match(R("js/maker.js"), /chat: o\.chat !== false/);
+});

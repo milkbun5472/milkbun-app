@@ -99,8 +99,8 @@
   const SPEC = "【这是什么】一个手机里的小 app，写成一整份 HTML（样式、脚本都在这一个文件里），跑在一个隔离的小窗里。手机竖屏，宽约 390px，不写死宽度，不出现横向滚动；最上面已经有外面那条带返回键的标题栏，页面里不用再写返回键和 app 名。"
     + "\n【断网】小窗里没有网络：不能引用外部的脚本、样式、字体、图片链接，也不能 fetch。图形用 CSS、SVG、canvas 画；要放图片就转成 data: 写进文件里。不用 emoji。"
     + "\n【能用的能力】都挂在 window.qiu 上，全部返回 Promise，用 await："
-    + "\n- qiu.write({ ask, who, chat, json, saveAs, onText })：让模型写一段东西。ask＝把要写什么、写多长、什么口气、现在的情况全说清楚；who＝要带上谁的资料，填 qiu.pick 选回来的 id 的数组（可以不填），人设和记忆会自动带上，不用、也没办法自己去取；chat 填 true＝顺带最近的聊天；json＝要结构化结果时写清楚每个键是什么，返回的就是解析好的对象，不填就返回一段文字；onText(到现在为止的全文)＝边写边显示，只给不带 json 的用；saveAs＝写完自动存进这个名字底下，用户中途退出也不会丢。"
-    + "\n- qiu.say({ who, ask })：让某一个角色本人说话，who 是一个 id，ask 说清楚眼下发生了什么；返回TA说的那段话。"
+    + "\n- qiu.write({ ask, who, chat, json, saveAs, onText })：让模型写一段东西。ask＝把要写什么、写多长、什么口气、现在的情况全说清楚；who＝要带上谁的资料，填 qiu.pick 选回来的 id 的数组，每个人的全套人设、和用户的关系、此刻的心情、在做什么、记忆、最近的聊天都会自动交给模型，不用自己去取，也不用在 ask 里描述这个人；写的东西里有谁、或者是写给谁、关于谁的，就一定要把TA放进 who，只在 ask 里写个名字模型不认识TA；跟谁都无关的内容才不填；chat 填 false＝这一次不带最近的聊天；json＝要结构化结果时写清楚每个键是什么，返回的就是解析好的对象，不填就返回一段文字；onText(到现在为止的全文)＝边写边显示，只给不带 json 的用；saveAs＝写完自动存进这个名字底下，用户中途退出也不会丢。"
+    + "\n- qiu.say({ who, ask })：让某一个角色本人说话，who 是一个 id，ask 说清楚眼下发生了什么；同样带着TA的全套人设、心情和记忆，返回TA说的那段话。"
     + "\n- qiu.wait(名字, onText)：刚打开时用，问一下上次 saveAs 这个名字的那份写完没有；还在写就等它写完并返回，没有在写的就返回 null。"
     + "\n- qiu.pick({ max, me, title })：打开秋秋机的选人页，返回 [{ id, name, avatar }]；me 填 true＝可以选用户自己（id 是 \"me\"）；avatar 是图片地址，可能是空的。用户没选就返回空数组。"
     + "\n- qiu.cast()：以前选过的人，同样的格式。qiu.me()：用户的 { name, avatar }。qiu.now()：现在的时间（一个 Date，跟着用户设的钟）。"
@@ -211,7 +211,7 @@
         return work(async () => { const key = taskOf(name || Math.random().toString(36).slice(2)); let last = 0, off = null;
           if (part) off = BG().subscribe(key, s => { if (s.busy && s.progress) part(s.progress.text); });
           try { return await BG().start(key, { label: "在写" }, async update => {
-            const v = await pr.current.onWrite({ app: app.name, ask: ask.slice(0, 20000), ids, chat: !!o.chat, json: json.slice(0, 4000), onText: (d, full) => { const n = Date.now(); if (n - last > 160) { last = n; update({ text: S(full) }); } } });
+            const v = await pr.current.onWrite({ app: app.name, ask: ask.slice(0, 20000), ids, chat: o.chat !== false, json: json.slice(0, 4000), onText: (d, full) => { const n = Date.now(); if (n - last > 160) { last = n; update({ text: S(full) }); } } });
             if (name && appOf(app.id)) putData(app.id, name, v); return v; }); } finally { if (off) off(); } }); },
       say: async ([o]) => { const id = allow(o && o.who)[0]; if (!id || id === "me") throw new Error("要先选一个角色"); const ask = S(o.ask).trim(); if (!ask) throw new Error("没说发生了什么"); return work(() => pr.current.onSay({ app: app.name, id, ask: ask.slice(0, 8000) })); },
       wait: async ([k], part) => { const key = taskOf(S(k)), s = BG().state(key); if (!s.busy) return null; const off = part ? BG().subscribe(key, x => { if (x.busy && x.progress) part(x.progress.text); }) : null;

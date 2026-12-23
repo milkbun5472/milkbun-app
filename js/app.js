@@ -22135,7 +22135,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const lt = String(memories[c.id] || "").trim();
     // 带最近聊天（她 2026-12-13「搞开关吧」）：只拿来认这两天你们之间的气氛和口吻
     const tail = o.withChat ? (chatsRef.current[c.id] || []).filter(m => m && !m.recalled && m.content && !isOocMsg(m) && contextAllowsMessage(m)).slice(-16).map(m => (m.role === "user" ? o.meName : c.name) + "：" + String(m.content).slice(0, 200)).join("\n") : "";
-    return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
+    // o.state：再带上TA此刻的样子——长出来的自我、关系网、你们的关系、好感、心情、在做什么（造物集，她 2026-12-24「人设心情记忆」）。
+    //   句子都是单聊那一份（buildBundle 用的同两个函数），那边写的是「你」，这儿先说清「你」指谁；用户自己的设定整篇只说一次，这儿不带
+    const now = !o.state ? "" : (() => { const x = ctxFor(c); return ["（下面这几行里的「你」指" + c.name + "）", x.personaGrown ? "【长出来的自我】" + x.personaGrown : "", ...herStableLines(x, o.meName).filter(l => l.indexOf("【和你交谈的人") !== 0), ...coupleStatusLines(x, o.meName),
+      typeof x.affinity === "number" ? "【对" + o.meName + "的好感】" + x.affinity + " / 100" : "", x.moodLabel ? "【此刻的心情】" + x.moodLabel + (x.moodNote || "") : x.moodNote ? "【心情】" + x.moodNote : "", x.aMood ? "【情绪底色】" + x.aMood : "", x.schedNow ? "【今天的行程】" + x.schedNow : ""].filter(Boolean).join("\n"); })();
+    return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (now ? "\n" + now : "") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
       + (tail ? "\n最近和" + o.meName + "的聊天" + (o.chatNote ? "（" + o.chatNote + "）" : "") + "：\n" + tail : "");
   }).join("\n\n");
   // 相机·让TA画（群友 2026-12-23 许愿，她 2026-12-24「可以加但是只画人」）：挑谁动笔、画里是谁、用什么画法；画功照动笔那个人的人设。
@@ -22145,11 +22149,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 带了角色就用头一个人认得的那张面具，没带才是全局的「我」
     const mine = (lead && profileFor(lead.id)) || profile, uName = userName(mine);
     const api = lead ? (offlineApiFor(lead.id) || apiFor(lead.id)) : (offlineActive || active);
+    // 只带一个人：跟单聊同一份全套（人设、关系、心情、好感、行程、记忆、最近聊天、世界书）；带好几个人：每人一份 castSheet，心情和关系也在里面
+    const solo = ppl.length !== 1 ? "" : (() => { const x = ctxFor(lead, { queryText: o.ask + "\n" + recentChatText(lead), loreText: o.ask });
+      const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(lead.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(lead.id) >= 0)), got = Array.isArray(x.memLib) ? x.memLib : [], seen = new Set(got.map(m => m.id));
+      x.memLib = got.concat(lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 20)).filter(m => !seen.has(m.id)));
+      if (o.chat === false) x.recentChat = "";
+      return buildBundle(x); })();
     const sys = "你在替手机里一个叫「" + o.app + "」的 app 写内容。你写的就是用户在这个 app 里看到的东西，照最后那段要求来写。\n\n"
-      + (typeof ANTI_CLICHE === "string" ? ANTI_CLICHE + "\n\n" : "")
-      + (ppl.length ? "【带上的人】（照他们本人的样子写，别写成谁都一样）\n" + castSheet(ppl, { withChat: o.chat, meName: uName }) + "\n\n" : "")
-      + (ppl.length || o.ids.includes("me") ? "【" + uName + "】（用户自己）\n" + String((mine && mine.persona) || "（没写人设）") + "\n\n" : "")
-      + (ppl.length ? (() => { const L = loreForContext("creative", ppl.map(c => c.id), o.ask); const t = typeof L === "string" ? L : ""; return t ? "【世界书】\n" + t + "\n\n" : ""; })() : "")
+      + (!solo && typeof ANTI_CLICHE === "string" ? ANTI_CLICHE + "\n\n" : "")
+      + (solo ? "【" + lead.name + "】下面是TA的一切，里面的「你」都指" + lead.name + "：\n" + solo + "\n\n" : ppl.length ? "【带上的人】（照他们本人的样子写，别写成谁都一样）\n" + castSheet(ppl, { withChat: o.chat !== false, meName: uName, state: true }) + "\n\n" : "")
+      + (ppl.length > 1 || o.ids.includes("me") ? "【" + uName + "】（用户自己）\n" + String((mine && mine.persona) || "（没写人设）") + "\n\n" : "")
+      + (ppl.length > 1 ? (() => { const L = loreForContext("creative", ppl.map(c => c.id), o.ask); const t = typeof L === "string" ? L : ""; return t ? "【世界书】\n" + t + "\n\n" : ""; })() : "")
       + "【这一次要写的】\n" + o.ask + (o.json ? "\n\n只交一个 JSON，不要解释，键照这个来：\n" + o.json : "\n\n直接交写好的内容，不要解释。");
     const raw = await callAI(api, sys, [{ role: "user", content: "写吧。" }], { ...LONG_WRITE, onDelta: o.json ? undefined : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
     if (!o.json) { const t = String(raw || "").trim(); if (!t) throw new Error("模型回了空的"); return t; }
