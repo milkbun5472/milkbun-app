@@ -43562,11 +43562,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onRemind: makerRemind,
     onEvent: makerEvent,
     onLife: makerLife,
-    onBond: makerBond,
-    routes: (apiProfiles || []).map(p => ({ id: p.id, name: p.name || p.model || "没起名的线路" })),
     groups: (groups || []).filter(x => x && !x.spaceId && !x.roomOf),
     loreEntries: loreEntries,
     onDesk: makerDesk,
+    onBond: makerBond,
+    routes: (apiProfiles || []).map(p => ({ id: p.id, name: p.name || p.model || "没起名的线路" })),
     onShowHome: k => { window.__homeFind = k; setScreen("home"); },
     onMadeWith: makerMadeWith,
     onBack: () => setScreen("home")
