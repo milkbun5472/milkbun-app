@@ -14182,17 +14182,24 @@ async function fetchLocalEnv() {
 // 框的是腿——谁的手、谁的胸口、镜头在哪儿，它全靠猜，堆再多禁令也只是堵漏。
 // 真正会读中文的是【文字模型】，所以多花一次很便宜的文字调用，把这句小字翻成
 // 一句英文照片描述，再交给画图那一端。拿不到就照旧走中文描述，不挡她画图。
+// 同一次调用顺带说清画面里有谁（她 2026-12-23「为啥没有人！」：描述是英文写的，认中文字眼的那套一个都认不到，人被当成空景画没了）：
+//   开头写 WHO=…｜，photoBriefSplit 拆成 { who, text }；没写就只有 text
+function photoBriefSplit(raw) {
+  const s = String(raw || ""), m = /^\W*WHO\s*[=:：]\s*(none|part|me|other|both)\b\s*[|｜.,;:：\-—]*\s*/i.exec(s);
+  return m ? { who: { none: "none", part: "part", me: "him", other: "her", both: "both" }[m[1].toLowerCase()], text: s.slice(m[0].length).trim() } : { who: "", text: s };
+}
 async function scenePhotoBrief(p, o) {
   const scene = String((o && o.scene) || "").trim();
   if (!p || !scene) return "";
   const me = String((o && o.me) || "TA"), other = String((o && o.other) || "").trim();
-  const system = "你是摄影指导。下面是某人手机相册里一张照片的中文说明。先读懂它说的是什么，"
+  const system = "你是摄影指导。下面是某人手机相册里一张照片的说明（可能是任何语言）。先读懂它说的是什么，"
     + "再写成**一句英文照片描述**（不超过 60 词），交给图像模型照着拍。必须写清楚："
     + "①画面主体是哪个部位/哪样东西——镜头框住的就是它；"
-    + "②这是谁的身体、谁的手——这张是 " + me + " 自己举着手机拍的，说明里的「我／自己」＝举手机的这个人自己的身体"
-    + (other ? "，「她／你／" + other + "」＝另一个人，画面里只出现对方的手或身体一角" : "") + "；"
+    + "②画面里的人是谁——照片存在 " + me + " 的手机里，可能是 " + me + " 自己拍的，也可能是别人给 " + me + " 拍的；说明里的「我／自己」＝ " + me
+    + (other ? "，「她／你／" + other + "」＝另一个人" : "") + "；"
     + "③镜头的位置和距离；④人物姿势；⑤光线、时间和环境。\n"
-    + "只输出这一句英文，不要解释、不要引号、不要写否定句（别用 no/not/without）。";
+    + "最前面先写 WHO=，说这张照片里拍到了谁，五选一，后面接一个竖线，再接那句英文：me（拍到 " + me + " 本人，全身、远景、低着头也算）、other（拍到的是另一个人）、both（两个人都在）、part（只有手、背影、身体一角，看不到脸）、none（画面里一个人都没有）。说明里写着有人就按有人选。\n"
+    + "只输出这一行，不要解释、不要引号、不要写否定句（别用 no/not/without）。";
   try {
     const raw = await callAI(p, system, [{ role: "user", content: scene }], { tag: "照片语义" });
     return String(raw || "").replace(/[\r\n]+/g, " ").replace(/^["'\u300c\u300d]+|["'\u300c\u300d]+$/g, "").trim().slice(0, 420);

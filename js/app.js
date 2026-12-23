@@ -31986,40 +31986,47 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // ⭐先想清楚这句小字是什么意思，再去画（她 2026-09-10：「让TA生图之前先思考这个的语义」）。
       //   图像模型不会读中文语义，会读的是文字模型——多花一次很便宜的文字调用换一句
       //   写死了「谁的手、框哪一块、镜头在哪」的英文描述。要不到就照旧走中文那条路。
-      const brief = typeof scenePhotoBrief === "function"
+      const briefRaw = typeof scenePhotoBrief === "function"
         ? await scenePhotoBrief(bgActiveRef.current, { scene, me: char.remark || char.name, other: userName(profile) })
         : "";
+      const { who: briefWho, text: brief } = photoBriefSplit(briefRaw);
+      // 写相册时顺手写下的「拍的是谁」（她 2026-12-08「写相册的时候顺手写类型判定」）；她改过画面描述就不信旧的
+      const who = override ? "" : String(photo.who || "").trim();
+      const whoSaid = /两个人|合照/.test(who) ? "both" : /^她/.test(who) ? "her" : /^他/.test(who) ? "him" : /没有人|无人|风景|空/.test(who) ? "none" : "";
+      // 再跟刚读过描述的文字模型对一遍（她 2026-12-23「为啥没有人！」）：是谁的脸听写相册的；只露局部、或者标了「没有人」描述里却有人，听读描述的
+      const whoK = briefWho === "part" ? "part" : /him|her|both/.test(whoSaid) ? whoSaid : (briefWho || whoSaid);
       const p0 = buildScenePrompt(char, scene, {
         brief,
-        forText: false, body: bodyish,
+        forText: false, body: whoK === "part" || (whoK !== "none" && bodyish),
         // 画面里谁是谁：这张是TA自己举着手机拍的，「我」是TA、「她」是用户
         pov: { me: char.remark || char.name, other: userName(profile) }
       }) + (again ? "【这是重画的一张】同一件事，换个拍法：换个角度、换个距离、换个时刻的光，"
         + "别跟上一张一模一样。（第 " + Math.floor(Date.now() / 1000 % 100000) + " 次）" : "");
       // 拍的是她（群友 2026-10-03）：有参考照就锁她的脸——说明书在 albumHerShot 那一份
-      // 写相册时顺手写下的「拍的是谁」（她 2026-12-08「写相册的时候顺手写类型判定」）：有就照它，不再从句子里猜；
-      //   老照片没有这一格、或者她改过画面描述（改了就可能换了人），才退回下面那套认句子的办法
-      const who = override ? "" : String(photo.who || "").trim();
-      const whoK = /两个人|合照/.test(who) ? "both" : /^她/.test(who) ? "her" : /^他/.test(who) ? "him" : /没有人|无人|风景|空/.test(who) ? "none" : "";
-      const her = whoK === "him" || whoK === "none" ? null : albumHerShot(char, scene, again, whoK === "her" || whoK === "both" ? whoK : undefined);
+      //   whoK 说得清就照它；两头都没说，才退回认句子的办法
+      const her = whoK === "him" || whoK === "none" || whoK === "part" ? null : albumHerShot(char, scene, again, whoK === "her" || whoK === "both" ? whoK : undefined);
       // 拍的是TA自己、而且照片里露脸（群友 2026-10-31：描述写着唇钉、眼神、耳朵，画出来脸被裁掉、也不像TA）：
       //   原来TA自己的照片一律不喂参考照，带身体字眼的还走「不露脸局部」那一档。露脸的这种改走聊天自拍那条锁脸的路
-      //   who 写着「没有人」就一律不露脸；写着「他」照旧看描述里露不露脸（他的背影、他的手也是「他」）
-      const faceShot = !her && whoK !== "none" && !!char.refPhoto && /脸|眼|嘴|唇|眉|鼻|表情|自拍|笑着|看向镜头|对着镜头|盯着镜头/.test(scene);
+      //   说了拍的是他就一定画他：没说清只露局部的一律当他本人在画面里，绝不落进「一个人都没有」那一档。
+      //   文字模型没回话时，写着「他」但字面上是背影、手的，还是走局部
+      const himIn = whoK === "him" || whoK === "both";
+      const faceShot = !her && whoK !== "none" && whoK !== "part" && (himIn ? !!briefWho || noFaceKindFor(scene, "") !== "part" : !!char.refPhoto) && (himIn || /脸|眼|嘴|唇|眉|鼻|表情|自拍|笑着|看向镜头|对着镜头|盯着镜头/.test(scene));
+      // 别人给他拍的，不画成举着手机的自拍
+      const selfShot = !/抓拍|偷拍|看台|别人拍|给他拍|candid|shot (?:from|by)|taken by|from the stands/i.test(scene) && (!himIn || /自拍|对镜|镜子|镜头|selfie|mirror|脸|眼|嘴/i.test(scene));
       const pFinal0 = her ? her.prompt
         // 相册里是以前拍的（她 2026-12-16「查手机相册如果是自拍会用他现在穿的衣服而不是根据场景」）：此刻穿着不给，
         //   让衣柜／场景来定那天穿什么；锁死的那身（photoOutfit）照旧最优先
-        : faceShot ? buildPhotoPrompt(char, scene, { ...((statesRef.current || {})[char.id] || {}), wearing: "", wearingUpdatedAt: 0 }, { kind: "selfie", closet: closetTextFor(char.id) })
+        : faceShot ? buildPhotoPrompt(char, scene, { ...((statesRef.current || {})[char.id] || {}), wearing: "", wearingUpdatedAt: 0 }, { kind: selfShot ? "selfie" : "other", closet: closetTextFor(char.id) })
           + "【这张的衣服】这是他手机相册里" + (photo.date ? " " + String(photo.date).slice(0, 16) + " " : "以前") + "拍的照片，不是此刻：穿什么照这张照片里的场合、天气和那天在做的事来定（衣柜里有合适的就用那身），别套他现在身上穿的。"
           + (again ? "【这是重画的一张】同一件事，换个拍法、换个角度和光。" : "")
         : p0;
       // 画风选「照参考图」的（人格档案馆里那一格）：空景、局部照原来一张参考图都不带，模型不知道「他一贯的画风」是什么，只好画成写实
       //   （群友 2026-11-28「相册里的图都是写实的」）。带上他的参考照只当画风样本，画面里不放参考图里的人
       const styleRef = !her && !faceShot && char.photoStyle === "reference" && !!char.refPhoto;
-      const pRefs = her ? her.refs : faceShot ? [char.refPhoto] : styleRef ? [char.refPhoto] : null;
+      const pRefs = her ? her.refs : faceShot ? (char.refPhoto ? [char.refPhoto] : null) : styleRef ? [char.refPhoto] : null;
       const pFinal = pFinal0 + (!her && !faceShot && char.photoStyle === "reference" && char.refPhoto
         ? "\n【参考图只看画风】附的那张参考图只用来看画风：是二次元就画成同样的二次元，是写实就画成写实，线条和上色照它；参考图里的人不要出现在这张画面里。" : "");
-      const out = await generateSelfieImage(pFinal, pRefs, faceShot ? { minimalPrompt: buildMinimalPhotoPrompt(char, { kind: "selfie" }) } : {});
+      const out = await generateSelfieImage(pFinal, pRefs, faceShot ? { minimalPrompt: buildMinimalPhotoPrompt(char, { kind: selfShot ? "selfie" : "other" }) } : {});
       if (!(out && (out.blob || out.url))) throw new Error("没拿到图");
       const sigOf = (window.PhoneKit && window.PhoneKit.photoSig) || (x => (x && x.id) || "");
       const all = (window.PhoneKit && window.PhoneKit.keepLoad) ? window.PhoneKit.keepLoad() : loadJSON("x_phoneKeep", {});
@@ -35100,7 +35107,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     { const himNamed = [char.name, char.remark].map(x => String(x || "").trim()).some(x => x.length >= 1 && scene.indexOf(x) >= 0);
       if (!force && himNamed && !herWord && !/合照|我们|一起|两个人|和她|跟她|我和/.test(scene)) return null; }
     // 拍的是她、可她自己没传参考照：没脸可锁，照实说一声（不然她只看到「又是个陌生人」）
-    if (!(profile && profile.refPhoto)) { toast("这张拍的是你，但你还没传自己的参考照（在你自己的资料里传一张），只能照文字画一个人", 7000); return null; }
+    if (!(profile && profile.refPhoto)) { toast("这张拍的是你，但你还没传自己的参考照（在你自己的资料里传一张），只能照文字画一个人", 7000); if (force !== "her") return null; }
     const meP = photoMe("她", char.id);
     // 「自拍」不算合照（群友 2026-10-31：「她半夜发来的对镜自拍」被画成了两个人）：她自己拍了发过来的，画面里只有她
     const herSelf = /她(?:半夜|刚才|今天|昨晚|早上|晚上)?(?:发来|发给我|传来|自拍)|她的自拍|她拍了自己/.test(scene);
@@ -35110,8 +35117,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const both = force ? (force === "both" && !!char.refPhoto) : (!!char.refPhoto && !herSelf && (/合照|我们|一起|两个人|和她|跟她|我和/.test(scene) || (charNamed && herNamed)));
     const prompt = both
       ? buildPhotoPrompt(char, scene, statesRef.current[char.id] || null, { kind: "duo", me: meP, closet: closetTextFor(char.id) })
-      : buildPhotoPrompt({ id: "__me", name: meP.name, appearance: meP.appearance || "", refPhoto: profile.refPhoto, photoStyle: char.photoStyle }, scene + (herSelf ? "（这张是她自己拍了发给" + (char.remark || char.name) + "的）" : "（这张是" + (char.remark || char.name) + "拍的她）"), null, { kind: herSelf ? "selfie" : "other", closet: meP.closet });
-    return { prompt: prompt + (again ? "【这是重画的一张】同一件事，换个拍法：换个角度、换个距离、换个时刻的光。" : ""), refs: both ? [char.refPhoto, profile.refPhoto] : [profile.refPhoto] };
+      : buildPhotoPrompt({ id: "__me", name: meP.name, appearance: meP.appearance || "", refPhoto: (profile && profile.refPhoto) || null, photoStyle: char.photoStyle }, scene + (herSelf ? "（这张是她自己拍了发给" + (char.remark || char.name) + "的）" : "（这张是" + (char.remark || char.name) + "拍的她）"), null, { kind: herSelf ? "selfie" : "other", closet: meP.closet });
+    return { prompt: prompt + (again ? "【这是重画的一张】同一件事，换个拍法：换个角度、换个距离、换个时刻的光。" : ""), refs: both ? [char.refPhoto, profile.refPhoto] : profile && profile.refPhoto ? [profile.refPhoto] : null };
   };
   // 模拟器这一局里「我」是谁：夺舍了某个角色就是他（名字、人设、外貌、头像都照他），挑了面具就是那张，不然主面具
   const asC0 = g => g && g.asId ? (liveChars || []).find(c => c && c.id === g.asId) || null : null;
