@@ -1,5 +1,5 @@
 "use strict";
-// 造物集：自己搓的 app 关在断网的小窗里，资料不经过它（她 2026-12-24）
+// 造物集：自己造的 app 关在断网的小窗里，资料不经过它（她 2026-12-24）
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
 const R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 function world() {
@@ -53,11 +53,11 @@ test("没经过选人页的角色一律不认；花调用的两样都先过闸",
   assert.match(s, /const work = async fn => \{ await gate\(\)/); assert.match(s, /e\.source !== w/);
   assert.match(s, /return work\(async \(\) =>/); assert.match(s, /return work\(\(\) => pr\.current\.onSay/);
 });
-test("主屏：每个搓好的 app 一个图标，点开进造物集那一个", () => {
+test("主屏：每个造好的 app 一个图标，点开进造物集那一个", () => {
   assert.match(R("js/components.js"), /REG\["mk_" \+ a\.id\]/); assert.match(R("js/app.js"), /\/\^mk_\/\.test\(k\)/);
   assert.match(R("index.html"), /data-lazy="maker" data-src="js\/maker-samples\.js[^\n]*\n[^\n]*js\/maker-sample-day\.js[^\n]*\n[^\n]*js\/maker-hands\.js[^\n]*\n[^\n]*js\/maker-build\.js[^\n]*\n[^\n]*js\/maker\.js/);
 });
-test("一起搓：只交上次动手以后聊的；没说话不许动手；收掉的桌子不会被晚到的话写回来", () => {
+test("一起造：只交上次动手以后聊的；没说话不许动手；收掉的桌子不会被晚到的话写回来", () => {
   const { w, mem } = world(), M = w.Maker, id = M.newDesk("c1");
   assert.equal(M.deskWant(M.deskOf(id), "我", "甲"), "");
   M.deskSay(id, [{ role: "user", content: "旧的" }, { role: "assistant", content: "行" }, { role: "note", content: "改好了" }, { role: "user", content: "新的" }]);
@@ -65,7 +65,7 @@ test("一起搓：只交上次动手以后聊的；没说话不许动手；收�
   assert.equal(M.desksOpen().length, 1); M.dropDesk(id); M.deskSay(id, [{ role: "assistant", content: "晚到" }]);
   assert.equal(M.deskOf(id), null); assert.ok(!Object.keys(mem).some(k => k.includes(id)));
 });
-test("一起搓：TA 说话不会自己动手，写代码只从按钮来；和谁一起做不跟着导出", () => {
+test("一起造：TA 说话不会自己动手，写代码只从按钮来；和谁一起做不跟着导出", () => {
   const s = R("js/maker.js"), talk = s.slice(s.indexOf("function startTalk("), s.indexOf("function newApp") > s.indexOf("function startTalk(") ? undefined : s.indexOf("function packFile"));
   assert.doesNotMatch(talk, /startBuild\(/);
   const { w } = world(); assert.doesNotMatch(w.Maker.packFile({ name: "一", mate: "c1", desk: "d1" }, "<p>1</p>"), /c1|d1/);
@@ -175,10 +175,10 @@ test("选照片那一页也能当场画一张：走开照样画完，画也算�
   const p = R("js/maker-hands.js"); assert.match(p, /或者画一张/); assert.match(p, /BackgroundGeneration\.useTask\(key, take/); assert.match(p, /s\.status === "done"\) take\(s\.result\)/);
   assert.match(R("js/maker.js"), /MH\.PhotoPage, \{ req: o \|\| \{\}, draw: \(key, d\) => work\(\(\) => BG\(\)\.start/);
 });
-test("防八股两头都带：app 让模型写的、搓的时候写在页面上的字", () => {
+test("防八股两头都带：app 让模型写的、造的时候写在页面上的字", () => {
   const a = R("js/app.js"), f = a.slice(a.indexOf("const makerWrite"), a.indexOf("const makerSay")); assert.match(f, /NARRATIVE_ANTI_CLICHE/); assert.match(f, /!solo && typeof ANTI_CLICHE/); assert.match(world().w.Maker.SPEC, /【页面上的字】/);
 });
-test("一起搓：点子从角色自己身上来，不照着手机的本事报，做过的不重提", () => {
+test("一起造：点子从角色自己身上来，不照着手机的本事报，做过的不重提", () => {
   const a = R("js/app.js"), f = a.slice(a.indexOf("const makerDesk"), a.indexOf("const makerMadeWith")); assert.match(f, /【点子从哪儿来】/); assert.match(f, /o\.app \|\| o\.building \? ""/); assert.match(f, /had\.join/); assert.doesNotMatch(f, /花的钱/);
 });
 test("说明书里有「像个真 app」和「窄屏排版」两条，要单页的不硬加", () => {

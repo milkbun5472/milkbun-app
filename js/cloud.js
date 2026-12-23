@@ -449,7 +449,7 @@
         // 世界书防呆（拉云→本地方向）：云端这份世界书是空的、而本机还有词条 → 保留本机，绝不让空覆盖非空。
         const localLore = localStorage.getItem("x_loreEntries");
         const keepLore = (loreNonEmpty(localLore) && !loreNonEmpty(data && data.x_loreEntries)) ? localLore : null;
-        // 造物集不上云：本机有自己搓的 app，就整份留着、云里那份（老存档里可能还带着）不认；本机一个都没有时才用云里的
+        // 造物集不上云：本机有自己造的 app，就整份留着、云里那份（老存档里可能还带着）不认；本机一个都没有时才用云里的
         const mkLocal = makerKeysHere(), keepMaker = mkLocal.length > 0;
         if (keepMaker && data && typeof data === "object") { data = Object.assign({}, data); Object.keys(data).forEach((k) => { if (MAKER_KEY(k)) delete data[k]; }); }
         if (typeof idbTxtApplySnapshot === "function") await idbTxtApplySnapshot(data || {}, (tableMemoryMode() ? ["x_memLib"] : []).concat(keepMaker ? mkLocal : []));
