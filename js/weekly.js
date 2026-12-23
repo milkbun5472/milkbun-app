@@ -1667,7 +1667,7 @@
             h("span", { style: { fontFamily: "'Archivo',sans-serif", fontWeight: 700, fontSize: "calc(11px * var(--app-fs, 1))", color: L.tint } }, String(i + 1).padStart(2, "0")),
             h("span", { style: { fontFamily: "'Songti SC',Georgia,serif", fontSize: "calc(14px * var(--app-fs, 1))", color: L.ink, lineHeight: 1.62 } }, hl));
         })) : null,
-      c.editorNote ? h("div", { style: { width: "76%", margin: "20px 0 0 auto", padding: "12px 14px", background: pageColor("weekly", "line", paletteAlpha(L.tint, "12")), borderLeft: "4px solid " + L.tint, fontFamily: "'STKaiti','KaiTi',serif", fontSize: "calc(13px * var(--app-fs, 1))", color: L.muted, lineHeight: 1.75 } }, "编者按 · " + c.editorNote) : null);
+      c.editorNote ? h("div", { style: { width: "76%", margin: "20px 0 0 auto", padding: "12px 14px", background: pageColor("weekly", "line", paletteAlpha(L.tint, "12")), borderLeft: "4px solid " + L.tint, fontFamily: "'STKaiti','KaiTi',serif", fontSize: "calc(13px * var(--app-fs, 1))", color: L.muted, lineHeight: 1.75 } }, "编者按 · ", transShow(c.editorNote)) : null);
   }
 
   // 一条采访（单角色：专访 Q&A + 狗仔），Q./A. 排版 + 神态动作 + OBSERVED 印章
@@ -1720,7 +1720,7 @@
                   : h("span", { key: k }, (typeof transShow === "function" ? transShow(seg.text) : seg.text));   // 回答本身也挂译文（她 2026-12-16：韩语回答没有译键）
               }),
               // 老存档里那些接在句尾的 action 照旧显示得出来（新的一律夹在 a 里）
-              qa.action ? h("span", { style: { fontFamily: "'STKaiti','KaiTi',serif", fontStyle: "italic", color: L.muted } }, "（" + qa.action + "）") : null,
+              qa.action ? h("span", { style: { fontFamily: "'STKaiti','KaiTi',serif", fontStyle: "italic", color: L.muted } }, "（", transShow(qa.action), "）") : null,
               // ⚠️朗读只念TA说的话：括号里那几下是动作，念出来就成了「TA伸手」这种旁白
               (tp && props.spk && typeof TtsDot === "function") ? h(TtsDot, { k: "wiv" + i, text: spokenOnly(qa.a), spk: props.spk, tp: tp }) : null),
           i % 2 ? h("span", { style: { gridColumn: 2, gridRow: "1 / 3", fontFamily: "Georgia,serif", fontStyle: "italic", fontSize: "calc(30px * var(--app-fs, 1))", color: L.tint, lineHeight: 1, textAlign: "right" } }, "Q") : null));

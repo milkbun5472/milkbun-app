@@ -6077,7 +6077,7 @@
             last.hit ? null : h("button", { "data-wk": "lingxisame", "data-on": last.manual ? "1" : "0", disabled: busy, onClick: function () { toggle(last.n); }, className: "active:opacity-70", style: { minHeight: 40, padding: "0 12px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + t.tint, background: last.manual ? "transparent" : t.tint + "14", color: t.tint } }, last.manual ? "撤回" : "算我们一样")) : null,
           thought ? h("div", { "data-wk": "lingxithought", style: { marginTop: 8, borderTop: "1px dashed " + t.line } },
             h("button", { onClick: function () { setOpenThought(!openThought); }, style: { minHeight: 40, width: "100%", textAlign: "left", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, background: "transparent" } }, (openThought ? "▾ " : "▸ ") + PT("他是怎么想的")),
-            openThought ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7, whiteSpace: "pre-wrap", paddingBottom: 4 } }, thought) : null) : null) : null,
+            openThought ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.7, whiteSpace: "pre-wrap", paddingBottom: 4 } }, transShow(thought)) : null) : null) : null,
         h(GameTalkLog, { t: t, lines: lines.map(function (l) {
           if (l.rn == null) return l;
           const r = l.rn ? state.rounds.find(function (x) { return x.n === l.rn; }) : null;
@@ -10028,7 +10028,7 @@
     const head = function (txt) { return h("div", { key: "h" + txt, style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))", marginTop: 12, marginBottom: 2 } }, txt); };
     const cards = function (ids) { return h("div", { style: { display: "flex", flexWrap: "wrap", gap: 3, margin: "4px 0 2px" } }, ids.map(function (id) { return h(HfCard, { key: id, id: id, w: 26 }); })); };
     const yaku = function (name, pt, ids, say) { return h("div", { key: name, style: { padding: "6px 0", borderTop: "1px solid " + t.line } },
-      h("div", null, h("b", null, name), " · ", pt), ids && ids.length ? cards(ids) : null, say ? h("div", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" } }, say) : null); };
+      h("div", null, h("b", null, name), " · ", pt), ids && ids.length ? cards(ids) : null, say ? h("div", { style: { color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" } }, transShow(say)) : null); };
     const month = function (m) { return [1, 2, 3, 4].map(function (k) { return m + "abcd"[k - 1]; }); };
     return h("div", { "data-wk": "gamehfrules" },
       head("一句话"),

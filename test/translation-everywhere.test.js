@@ -114,3 +114,17 @@ test("推演那一类（钱包、网购单）也带双语规矩；钱包页出�
   const ui = fs.readFileSync(path.join(dir, "screens-ui.js"), "utf8"), j = ui.indexOf("function CharWallet("), w = ui.slice(j, ui.indexOf("\nfunction ", j + 10));
   assert.ok((w.match(/transShow\(/g) || []).length >= 7);
 });
+// 第三种漏法（2026-12-23 一轮扫出 17 处）：「「」+ x.字段 + 「」」拼成一串字塞进去，字段整个没过 transShow。
+//   字段名像是人写的话（下面这串）就要拆开写成 "「", transShow(x.字段), "」"
+const CAT_RE = /\}\s*\}\s*,\s*"[^"]{0,30}"\s*\+\s*((?:[a-zA-Z_$][\w$]*\.)+(tagline|wrongText|sign|wakeLine|editorNote|action|act|react|desc|note|remark|reason|say|thought|said|plea|quote|caption|comment|summary|gist)\b)/g;
+const CAT_ALLOW = new Set([
+  "screens-ui.js c.remark",   // 她给角色起的备注名，不是谁写给她看的话
+]);
+test("出屏：「」拼字段的写法也要过 transShow", () => {
+  const raw = [];
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".js") && x !== "assistant-manual.js")) {
+    const s = fs.readFileSync(path.join(dir, f), "utf8"); let m;
+    while ((m = CAT_RE.exec(s))) { const k = f + " " + m[1]; if (!CAT_ALLOW.has(k)) raw.push(k + "（第 " + s.slice(0, m.index).split("\n").length + " 行）"); }
+  }
+  assert.deepStrictEqual(raw, [], "拆开写成 \"「\", transShow(x.字段), \"」\"；真不是人写的话就加进 CAT_ALLOW 写清为什么");
+});

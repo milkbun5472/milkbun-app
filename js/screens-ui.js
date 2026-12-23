@@ -5083,9 +5083,9 @@ function Takeout({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, payAs, 
   const takeoutWords = o => {
     const d = o.takeout || {};
     return h(React.Fragment, null,
-      d.remark ? h("div", { "data-wk": "tkoremarktext", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: MTAKE.dim, marginTop: 4, wordBreak: "break-word" } }, "备注：" + d.remark) : null,
+      d.remark ? h("div", { "data-wk": "tkoremarktext", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: MTAKE.dim, marginTop: 4, wordBreak: "break-word" } }, "备注：", transShow(d.remark)) : null,
       d.note ? h("div", { "data-wk": "tkonote", style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, color: "#6d5f4b", marginTop: 8, paddingTop: 8, borderTop: "1px dashed #e2dccb", wordBreak: "break-word" } },
-        "「" + d.note + "」" + (o.fromCharId && charById(o.fromCharId) ? " —— " + (charById(o.fromCharId).remark || charById(o.fromCharId).name) : "")) : null);
+        "「", transShow(d.note), "」" + (o.fromCharId && charById(o.fromCharId) ? " —— " + (charById(o.fromCharId).remark || charById(o.fromCharId).name) : "")) : null);
   };
   const orderCard = (o, oi, body) => h("div", { "data-wk": "tkoorder", key: o.id, style: Object.assign({}, cardStyle, { padding: 10, marginBottom: 9 }) },
     h("div", { className: "flex", style: { gap: 11 } },

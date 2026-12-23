@@ -17613,7 +17613,7 @@ function TakeoutCard({ m, isU, now, avatar, myAvatar, character, onOpen }) {
         items.map((x, k) => h("div", { key: k, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.7, wordBreak: "break-word" } }, x)),
         d.price ? h("div", { className: "flex justify-between", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: SUB, marginTop: 4 } },
           h("span", null, "实付"), h("span", { style: { color: INK } }, mTight(d.price, character && character.id))) : null,
-        d.remark ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: SUB, marginTop: 5, wordBreak: "break-word" } }, "备注：" + d.remark) : null,
+        d.remark ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: SUB, marginTop: 5, wordBreak: "break-word" } }, "备注：", transShow(d.remark)) : null,
         // 写在单子上给对方的那句话：像拿笔在小票空白处添的一行
         d.note ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: "#6d5f4b", marginTop: 7, paddingTop: 7,
           borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, "「", transShow(d.note), "」") : null,
@@ -21745,7 +21745,7 @@ function SelfieBubble({ m, inOff }) {
   // 所有非正常态都用这个卡片：说清人话原因 + 带上这张图本来拍的是什么
   const note = txt => h("div", { style: Object.assign({}, box, { padding: "14px 16px" }) },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.55, color: t.fog } }, "📷 " + txt),
-    m.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, opacity: 0.65, marginTop: 5 } }, "（本来想拍：" + m.desc + "）") : null,
+    m.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, opacity: 0.65, marginTop: 5 } }, "（本来想拍：", transShow(m.desc), "）") : null,
     // 没拍成的原因：原样留着（图像 API 那头说了什么），对着它才知道是模型名、额度、审核还是参考照的事
     m.failed && m.failErr ? h("div", { "data-wk": "photofailerr", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.5, color: "#9b5f6d", marginTop: 6, wordBreak: "break-all" } }, "原因：" + m.failErr) : null);
   if (m.pending) {

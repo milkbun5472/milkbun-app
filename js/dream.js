@@ -892,7 +892,7 @@
             s.dreamCore
               ? h("div", { "data-wk": "block", style: { marginTop: 14, padding: "12px 14px", background: "rgba(127,192,160,0.10)", border: "1px solid rgba(127,192,160,0.30)", borderRadius: 12 } },
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", fontWeight: 700, letterSpacing: .5, color: GOOD_LIT, marginBottom: 6 } }, "Ta 一直绕开的是"),
-                s.wrongText ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 6, fontStyle: "italic" } }, "踩到它的那一步：「" + s.wrongText + "」") : null,
+                s.wrongText ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 6, fontStyle: "italic" } }, "踩到它的那一步：「", transShow(s.wrongText), "」") : null,
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink } }, (typeof transShow === "function" ? transShow(s.dreamCore) : s.dreamCore)))
               : null,
             h(KeepsakeCard, { keepsake: s.keepsake, onKeep: keep }),
@@ -909,7 +909,7 @@
             s.whyWrong
               ? h("div", { "data-wk": "block", style: { marginTop: 14, padding: "12px 14px", background: "rgba(217,138,138,0.10)", border: "1px solid rgba(217,138,138,0.30)", borderRadius: 12 } },
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", fontWeight: 700, letterSpacing: .5, color: BAD_LIT, marginBottom: 6 } }, "为什么这条路走不通"),
-                s.wrongText ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 6, fontStyle: "italic" } }, "「" + s.wrongText + "」") : null,
+                s.wrongText ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, marginBottom: 6, fontStyle: "italic" } }, "「", transShow(s.wrongText), "」") : null,
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.ink } }, (typeof transShow === "function" ? transShow(s.whyWrong) : s.whyWrong)))
               : null,
             h("div", { "data-wk": "drmendmark", style: { marginTop: 16, textAlign: "center", fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", fontStyle: "italic", color: t.fog } }, "你被赶出了这场梦。"),

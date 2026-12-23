@@ -922,7 +922,7 @@
     // 求情：他回一句话（花一次调用），回到了就记下，下一张一定出
     const doBeg = async () => {
       if (!bd || begging) return; setBegging(true);
-      try { const line = props.onBeg ? await props.onBeg(bd.char) : ""; if (line) { C().markBeg(bd.key); setBegLine((bd.char.remark || bd.char.name) + "：" + line); } else toast("他没回上来，再试一次"); }
+      try { const line = props.onBeg ? await props.onBeg(bd.char) : ""; if (line) { C().markBeg(bd.key); setBegLine({ who: bd.char.remark || bd.char.name, line: line }); } else toast("他没回上来，再试一次"); }
       catch (e) { toast("他没回上来：" + String(e && e.message || e).slice(0, 40)); }
       setBegging(false);
     };
@@ -1424,7 +1424,7 @@
           (lim ? "这一期" : "这个生日") + "每个人只有一张限定 SSR，再抽到他的就折成 " + C().DUPE_INK + " 印泥") : null,
         bd && !bd.mine && !bd.anniv && C().canBeg(st, bd.key) ? h("div", { className: "flex justify-center" }, h("button", { "data-wk": "stampbeg", disabled: begging, onClick: () => doBeg(), className: "active:opacity-70 disabled:opacity-50",
           style: { marginTop: 2, padding: "6px 16px", borderRadius: 999, border: "1px solid #b0566e", color: "#b0566e", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, begging ? (typeof characterText === "function" ? characterText(bd.char, "他在想…") : "他在想…") : (typeof characterText === "function" ? characterText(bd.char, "去跟他求个情") : "去跟他求个情"))) : null,
-        begLine ? h("div", { "data-wk": "stampbegline", onClick: () => setBegLine(""), style: { margin: "8px 20px 0", padding: "10px 14px", borderRadius: 12, background: "rgba(176,86,110,.12)", border: "1px solid rgba(176,86,110,.4)", color: "#2f2a22", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.7 } }, begLine) : null),
+        begLine ? h("div", { "data-wk": "stampbegline", onClick: () => setBegLine(""), style: { margin: "8px 20px 0", padding: "10px 14px", borderRadius: 12, background: "rgba(176,86,110,.12)", border: "1px solid rgba(176,86,110,.4)", color: "#2f2a22", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.7 } }, typeof begLine === "string" ? begLine : [begLine.who + "：", transShow(begLine.line)]) : null),
       // 底下两颗大键
       bothTk ? h("div", { "data-wk": "stamptkpick", className: "flex shrink-0 justify-end", style: { gap: 6, padding: "6px 16px 0" } },
         [["bd", tkName + " ×" + C().bdTicketCount(st)], ["ten", "十连券 ×" + st.tickets]].map(x => { const on = (x[0] === "ten") === useTen;
