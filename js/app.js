@@ -22143,6 +22143,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     throw new Error("unknown");
   };
   // 写东西时「带上这几个人」的那一段：人设整份、长期记忆、钉住的和最近 20 条记忆，要的话再带最近 16 条聊天。模拟器和造物集同一份
+  // 写成一篇的地方守哪几条长期准则：管见面正文的和两边都管的（她 2026-12-24「他们的长期ooc准则是不是没带」）——只管线上打字几条、长短的不进来
+  const proseRules = id => directivesFor(directives[id], true);
   const castSheet = (ppl, o) => ppl.map(c => {
     const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(c.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(c.id) >= 0));
     const pick = lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 20));
@@ -22153,7 +22155,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   句子都是单聊那一份（buildBundle 用的同两个函数），那边写的是「你」，这儿先说清「你」指谁；用户自己的设定整篇只说一次，这儿不带
     const now = !o.state ? "" : (() => { const x = ctxFor(c); return ["（下面这几行里的「你」指" + c.name + "）", x.personaGrown ? "【长出来的自我】" + x.personaGrown : "", ...herStableLines(x, o.meName).filter(l => l.indexOf("【和你交谈的人") !== 0), ...coupleStatusLines(x, o.meName),
       typeof x.affinity === "number" ? "【对" + o.meName + "的好感】" + x.affinity + " / 100" : "", x.moodLabel ? "【此刻的心情】" + x.moodLabel + (x.moodNote || "") : x.moodNote ? "【心情】" + x.moodNote : "", x.aMood ? "【情绪底色】" + x.aMood : "", x.schedNow ? "【今天的行程】" + x.schedNow : ""].filter(Boolean).join("\n"); })();
-    return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (now ? "\n" + now : "") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
+    const dirs = proseRules(c.id);
+    return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (dirs.length ? "\n" + o.meName + "给" + c.name + "立的长期准则（最高优先级，写到TA的地方每一条都照做）：\n" + dirs.map((x, i) => (i + 1) + ". " + x.trim()).join("\n") : "") + (now ? "\n" + now : "") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
       + (tail ? "\n最近和" + o.meName + "的聊天" + (o.chatNote ? "（" + o.chatNote + "）" : "") + "：\n" + tail : "");
   }).join("\n\n");
   // 相机·让TA画（群友 2026-12-23 许愿，她 2026-12-24「可以加但是只画人」）：挑谁动笔、画里是谁、用什么画法；画功照动笔那个人的人设。
@@ -22213,7 +22216,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const lib = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(lead.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(lead.id) >= 0)), got = Array.isArray(x.memLib) ? x.memLib : [], seen = new Set(got.map(m => m.id));
       x.memLib = got.concat(lib.filter(m => m.pinned).concat(lib.filter(m => !m.pinned).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 20)).filter(m => !seen.has(m.id)));
       if (o.chat === false) x.recentChat = "";
+      x.directives = proseRules(lead.id).map(text => ({ text, where: "both" }));   // 这儿写的是一篇东西，不是发消息
       return buildBundle(x); })();
+    const rules = ppl.map(c => [c.name, proseRules(c.id)]).filter(x => x[1].length);
     const sys = "你在替手机里一个叫「" + o.app + "」的 app 写内容。你写的就是用户在这个 app 里看到的东西，照最后那段要求来写。\n\n"
       + (!solo && typeof ANTI_CLICHE === "string" ? ANTI_CLICHE + "\n\n" : "")
       + (solo ? "【" + lead.name + "】下面是TA的一切，里面的「你」都指" + lead.name + "：\n" + solo + "\n\n" : ppl.length ? "【带上的人】（照他们本人的样子写，别写成谁都一样）\n" + castSheet(ppl, { withChat: o.chat !== false, meName: uName, state: true }) + "\n\n" : "")
@@ -22223,7 +22228,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // app 让它写的多半是一篇东西（日报、番外、一夜的事）：描写那份反八股一起带上，跟别册番外同一份（她 2026-12-24「有带那一堆防八股吗」）
       + NARRATIVE_ANTI_CLICHE + "\n\n" + INTIMATE_ANTI_CLICHE + "\n\n"
       + (o.images && o.images.length ? "【照片】跟着发来的 " + o.images.length + " 张是用户从手机里选的，先看清楚里面有什么，写的时候照看到的来。\n\n" : "")
-      + "【这一次要写的】\n" + o.ask + (o.json ? "\n\n只交一个 JSON，不要解释，键照这个来：\n" + o.json : "\n\n直接交写好的内容，不要解释。");
+      + "【这一次要写的】\n" + o.ask + (o.json ? "\n\n只交一个 JSON，不要解释，键照这个来：\n" + o.json : "\n\n直接交写好的内容，不要解释。")
+      // 前面那份离正文太远，写着写着就忘：贴着要求再说一遍（跟线下同一个道理）
+      + (rules.length ? "\n\n【长期准则·这一篇照样要守】\n" + rules.map(x => "写" + x[0] + "时：" + x[1].map(t => "「" + t.trim() + "」").join("")).join("\n") + "\n照这些话的意思守，换个说法也算犯。" : "");
     const raw = await callAI(api, sys, [{ role: "user", content: "写吧。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { ...LONG_WRITE, onDelta: o.json ? undefined : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
     if (!o.json) { const t = String(raw || "").trim(); if (!t) throw new Error("模型回了空的"); return t; }
     let d = null; try { d = extractJSON(raw); } catch (e) {} if (!d) { try { d = looseJSONWalk(raw); } catch (e) {} }

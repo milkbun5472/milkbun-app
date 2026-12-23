@@ -184,3 +184,7 @@ test("一起搓：点子从角色自己身上来，不照着手机的本事报�
 test("说明书里有「像个真 app」和「窄屏排版」两条，要单页的不硬加", () => {
   const { SPEC } = world().w.Maker; assert.match(SPEC, /【像个真 app】/); assert.match(SPEC, /不硬加页和栏/); assert.match(SPEC, /【窄屏排版】先按 360px/);
 });
+test("长期准则：带几个人都带上，写整篇用管正文的那几条，贴着要求再说一遍", () => {
+  const a = R("js/app.js"), c = a.slice(a.indexOf("const proseRules"), a.indexOf("const makerLore ")), w = a.slice(a.indexOf("const makerWrite"), a.indexOf("const makerSay"));
+  assert.match(c, /directivesFor\(directives\[id\], true\)/); assert.match(c, /立的长期准则/); assert.match(w, /x\.directives = proseRules\(lead\.id\)/); assert.match(w, /【长期准则·这一篇照样要守】/);
+});
