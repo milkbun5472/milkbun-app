@@ -107,3 +107,17 @@ test("改坏了不存：对不上、读不通都报出来", async () => {
   assert.match((await go([["let a = 1;", "let a = 2;"]].map(x => [cur, cur.replace(x[0], x[1])]))).html, /a = 2/);
   await assert.rejects(go([["没有这句", "x"]]), /对不上/); await assert.rejects(go([[cur, cur.replace("= 1", "= ")]]), /读不通/);
 });
+test("app 存图：图进图库、格子里只留记号，读回来一样，没人提到的收掉", async () => {
+  const { w } = world(), M = w.Maker, lib = new Map(), gone = [];
+  w.idbImgPut = async (k, b) => { lib.set(k, b); }; w.idbImgDel = async k => { gone.push(k); lib.delete(k); };
+  w.fetch = async u => ({ blob: async () => u }); w.imageRefToDataUrl = async k => lib.get(k) || null;
+  const pic = "data:image/jpeg;base64," + "A".repeat(4000), known = new Map(), v = { list: [{ pic, t: "一" }, { pic, t: "二" }] };
+  const kept = await M.stow("a1", v, known); assert.ok(JSON.stringify(kept).length < 300); assert.equal(lib.size, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(await M.unstow(kept, known))), v);
+  M.putKept("a1", "x", kept, known); M.putKept("a1", "y", kept, known); M.putKept("a1", "x", null, known); assert.equal(gone.length, 0);
+  M.putKept("a1", "y", null, known); assert.equal(gone.length, 1); assert.equal(known.size, 0);
+});
+test("画图和世界书：说明书写了、没挑过的世界书不认", () => {
+  const s = R("js/maker.js"); assert.match(world().w.Maker.SPEC, /qiu\.draw[\s\S]*qiu\.lore/); assert.match(s, /要先挑世界书/); assert.match(R("js/gen-frame.js"), /draw:function[\s\S]*lore:function/);
+  assert.match(R("js/app.js"), /onDraw: makerDraw,\n\s*loreEntries/);
+});
