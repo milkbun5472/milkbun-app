@@ -17195,6 +17195,7 @@ function shareCardOf(kind) {
   if (kind === "dishshare") return window.DishShareCard || null;   // 冰箱里 TA 做的菜（js/fridge.js）
   if (kind === "fridgeshare") return window.FridgeShareCard || null;   // 把冰箱发给 TA 看（js/fridge.js）
   if (kind === "radioshare") return RadioShareCard;   // 电台的一期（js/radio.js 发的，卡在这里画）
+  if (kind === "makershare") return MakerShareCard;   // 造物集里自己搓的 app 转来的
   if (kind === "zyshare" || kind === "zyask" || kind === "zygroup") return window.ZhaoyingCard || null;
   if (kind === "liveshare") return window.LiveShareCard || null;
   if (kind === "gachashare") return GachaShareCard;   // TA替她扳的那一发（抽卡）
@@ -17499,6 +17500,18 @@ function TarotShareCard({ m, isU }) {
         d.summary ? h("div", { style: { marginTop: 11, paddingTop: 9, borderTop: "1px solid rgba(184,145,80,.22)" } },
           h("div", { className: "line-clamp-3", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.6,
             color: "rgba(239,233,220,.82)" } }, (typeof transShow === "function" ? transShow(d.summary) : d.summary))) : null)));
+}
+// 自己搓的 app 转来的一段：一张横着的吊牌，左边是那个 app 自己的颜色和图标，长的点开看全
+function MakerShareCard({ m, isU }) {
+  const t = useTheme(), k = m.mk || {}, [open, setOpen] = useState(false), F = window.PhoneCustom && window.PhoneCustom.IconFace, body = String(k.text || ""), long = body.length > 70, show = x => typeof transShow === "function" ? transShow(x) : x;
+  return h("div", { className: "py-1 flex " + (isU ? "justify-end" : "justify-start") },
+    h("div", { "data-wk": "makersharecard", role: long ? "button" : undefined, onClick: long ? () => setOpen(v => !v) : undefined, style: { width: 252, display: "flex", background: t.bg2, color: t.ink, clipPath: "polygon(13px 0,100% 0,100% 100%,13px 100%,0 calc(100% - 13px),0 13px)" } },
+      h("div", { style: { width: 54, flexShrink: 0, background: k.bg || t.ink, color: k.ink || t.bg2, display: "flex", flexDirection: "column", alignItems: "center", gap: 10, paddingTop: 13 } }, h("span", { "aria-hidden": "true", style: { width: 9, height: 9, borderRadius: 5, background: t.bg } }),
+        k.icon && F ? h(F, { app: { name: k.app, icon: k.icon }, size: 36, bg: "transparent", ink: k.ink }) : h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))" } }, [...String(k.app || "")][0] || "")),
+      h("div", { style: { flex: 1, minWidth: 0, padding: "11px 13px 12px" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, show(k.app)),
+        k.title ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", lineHeight: 1.35, marginTop: 3 } }, show(k.title)) : null,
+        h("div", { style: Object.assign({ fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: t.sub, marginTop: 4, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, open ? null : { display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, show(body)))));
 }
 function FicShareCard({ m, isU }) {
   const t = useTheme();

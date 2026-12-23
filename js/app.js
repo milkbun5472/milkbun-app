@@ -22148,6 +22148,23 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const makerLore = (ids, had) => (ids || []).map(id => (loreRef.current || []).find(e => e && e.id === id)).filter(e => e && String(e.payload || "").trim() && String(had || "").indexOf(String(e.payload).trim()) < 0);
   const makerLoreText = (ids, had) => { const l = makerLore(ids, had).filter(e => e.category !== "生图"); return l.length ? "【挂上的世界书】（这个 app 里的事都照这些设定来）\n" + l.map(loreLine).join("\n\n") + "\n\n" : ""; };
   // 画一张图：画什么、什么画风都由 app 说；带了人就照他们的长相，参考照最多四张
+  // app 里转发到聊天：照平常转发一样只放进去，不替她催回复。带了图先发照片（TA 看得见画面），再发卡
+  const makerSend = async o => {
+    const img = o.image ? await imgToVault(o.image) : "", head = "〔从「" + o.app.name + "」这个小 app 里转来的" + (o.title ? "：" + o.title : "") + "〕", names = [];
+    for (const to of o.ids) {
+      const gid = to.slice(0, 2) === "g:" ? to.slice(2) : "", c = gid ? null : (characters || []).find(x => x && x.id === to), gp = gid ? (groups || []).find(x => x && x.id === gid) : null; if (!c && !gp) continue;
+      const base = { role: "user", ts: Date.now(), read: true, ...(gp ? { senderName: userName(profile) } : {}) }, l = [];
+      if (img) l.push({ ...base, kind: "photo", imageRef: img, photoMode: "real", desc: o.title || "", content: o.title ? "[照片] " + o.title : "[照片]" });
+      if (o.text) l.push({ ...base, ts: base.ts + 1, kind: "makershare", mk: { app: o.app.name, icon: o.app.icon, bg: o.app.tone.bg, ink: o.app.tone.ink, title: o.title, text: o.text.slice(0, 400) }, content: head + "\n" + o.text });
+      if (gp) pGChat(gid, p => [...p, ...l]); else pChat(to, p => [...p, ...l]);
+      names.push(gp ? gp.name || "群聊" : c.remark || c.name);
+    }
+    if (!names.length) throw new Error("没找到要发给谁"); toast("发给" + names.join("、") + "了");
+  };
+  const makerRemember = async o => {
+    const l = (characters || []).filter(c => c && o.ids.indexOf(c.id) >= 0); if (!l.length) throw new Error("没找到谁来记"); if (!o.text) throw new Error("没有要记的内容");
+    addMemEntry({ text: o.text, tags: [o.app.name], charIds: l.map(c => c.id), knownBy: l.map(c => c.id), source: "manual" }); toast(l.map(c => c.remark || c.name).join("、") + "记住了");
+  };
   const makerDraw = async o => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一条线路");
     const lead = o.ids.find(id => id !== "me") || null, refs = [];
@@ -22202,7 +22219,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const step = o.building ? (o.app ? "正在照你们商量好的改「" + o.app.name + "」，要等几分钟" : "已经动手了，手机正在写代码，要等几分钟") : o.app ? "「" + o.app.name + "」已经做出来了，就开在你们面前" : "还在商量，没开始做";
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·一起搓",
       instruction: "你和" + me + "坐在一起，用手机上的「造物集」做一个小 app，边做边聊。" + me + "拿主意，你照自己的性格和见识出主意、挑毛病、问清楚想要什么；代码由手机来写，" + me + "点了按钮才写。\n"
-        + "【能做成什么】一个断网的小页面：能点、能写、能画、能记东西；能让模型写一段字，能让你或别人开口说话，能画图（带上谁就画谁），能照世界书里的设定来。\n【现在到哪一步】" + step + "\n"
+        + "【能做成什么】一个断网的小页面：能点、能写、能画、能记东西；能让模型写一段字，能让你或别人开口说话，能画图（带上谁就画谁），能照世界书里的设定来，能把里面的东西转发到聊天里、让人记住。\n【现在到哪一步】" + step + "\n"
         + (o.app ? "【这个 app】" + o.app.name + (o.app.desc ? "，" + o.app.desc : "") + (o.app.words ? "\n页面上写着：" + o.app.words : "") + "\n你知道的就是这些字，颜色、大小、位置听" + me + "说。\n" : "")
         + (o.rows.length ? "【你们在这儿说过的】\n" + o.rows.map(r => r.role === "note" ? "（" + r.content + "）" : (r.role === "user" ? me : char.name) + "：" + r.content).join("\n") + "\n" : "")
         + "轮到你说了，接着最后那句。当面说出口的话，一条就是一个气泡。", schemaHint: "{\"say\":[\"你说的话\"]}" });
@@ -43491,6 +43508,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onWrite: makerWrite,
     onSay: makerSay,
     onDraw: makerDraw,
+    onSend: makerSend,
+    onRemember: makerRemember,
+    groups: (groups || []).filter(x => x && !x.spaceId && !x.roomOf),
     loreEntries: loreEntries,
     onDesk: makerDesk,
     onShowHome: k => { window.__homeFind = k; setScreen("home"); },

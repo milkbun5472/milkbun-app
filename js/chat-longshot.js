@@ -46,7 +46,7 @@
     return out;
   }
   // 一条消息画成什么：text＝气泡，sys＝居中灰字，img＝图
-  const LABEL = { voice: "语音", transfer: "转账", redpacket: "红包", takeout: "外卖", callinvite: "通话", recorded: "录音", ficshare: "分享", chatforward: "聊天记录", xhsshare: "分享", shuashare: "分享", shikeshare: "时刻", tarottable: "塔罗", datememory: "约会", zyask: "照影", zyshare: "照影" };
+  const LABEL = { voice: "语音", transfer: "转账", redpacket: "红包", takeout: "外卖", callinvite: "通话", recorded: "录音", ficshare: "分享", makershare: "分享", chatforward: "聊天记录", xhsshare: "分享", shuashare: "分享", shikeshare: "时刻", tarottable: "塔罗", datememory: "约会", zyask: "照影", zyshare: "照影" };
   function shape(m) {
     if (!m || m.recalled) return m && m.recalled ? { t: "sys", text: (m.role === "user" ? "你" : "对方") + "撤回了一条消息" } : null;
     const k = m.kind || "";
