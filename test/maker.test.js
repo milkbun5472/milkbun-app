@@ -6,7 +6,7 @@ function world() {
   const mem = {};
   const w = { React: { createElement: () => null, useState: () => [], useEffect() {}, useRef: () => ({}) }, loadJSON: (k, d) => k in mem ? JSON.parse(mem[k]) : d, saveJSON: (k, v) => { mem[k] = JSON.stringify(v); return true; }, dropStored: k => { delete mem[k]; }, dispatchEvent() {}, console, setTimeout, clearTimeout };
   w.window = w; w.globalThis = w; w.CustomEvent = function () {}; w.document = undefined; vm.createContext(w);
-  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-samples.js", "js/maker-build.js", "js/maker.js"]) { try { vm.runInContext(R(f), w, { filename: f }); } catch (e) { if (f !== "js/phone-custom.js") throw e; } }
+  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-sample-inn.js", "js/maker-samples.js", "js/maker-build.js", "js/maker.js"]) { try { vm.runInContext(R(f), w, { filename: f }); } catch (e) { if (f !== "js/phone-custom.js") throw e; } }
   return { w, mem };
 }
 const unq = s => s.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
@@ -42,7 +42,7 @@ test("删掉 app：清单、代码、存的东西都没有", () => {
   assert.equal(M.listAll().length, 0); assert.ok(!Object.keys(mem).some(k => k.includes(a.id)));
 });
 test("样板都是完整的一份：有名字、介绍，脚本能过语法，只用说明书里有的能力", () => {
-  const { w } = world(); assert.equal(w.MakerSamples.length, 3);
+  const { w } = world(); assert.equal(w.MakerSamples.length, 4);
   for (const s of w.MakerSamples) { const r = w.Maker.readFileText(s); assert.ok(r.name && r.desc); assert.match(s, /<\/html>$/); assert.doesNotMatch(s, /https?:\/\//);
     const js = /<script>\n([\s\S]*?)<\/script>/.exec(s)[1]; new vm.Script(js);
     for (const m of js.matchAll(/qiu\.(\w+)/g)) assert.ok(w.Maker.SPEC.includes("qiu." + m[1]), m[1]); }
@@ -91,7 +91,7 @@ test("只改那几段：一字不差、缩进走样都贴得上；有两处能�
 });
 test("脚本读不通查得出来，图标那段 svg 不算脚本", () => {
   const B = world().w.MakerBuild; assert.equal(B.syntaxBad("<script>(async () => { await qiu.me(); })()</script>"), "");
-  assert.notEqual(B.syntaxBad("<script>let a = ;</script>"), ""); assert.equal(B.syntaxBad('<script type="image/svg+xml"><svg></svg></script>'), "");
+  assert.notEqual(B.syntaxBad("<script>let a = ;</script>"), ""); assert.match(B.syntaxBad("<script>\nconst top = 1;</script>"), /top/); assert.equal(B.syntaxBad("<script>{\n  const top = 1; }</script>"), ""); assert.equal(B.syntaxBad('<script type="image/svg+xml"><svg></svg></script>'), "");
 });
 test("写断了接着写：接口重复的几个字去掉；半路断线从写好的那截接；一直写不完要停", async () => {
   assert.equal(world().w.MakerBuild.joinCut("<b></div>\n</div>\n</div>\n", "</div>\n</div>\n<p>"), "<b></div>\n</div>\n</div>\n</div>\n</div>\n<p>");
@@ -106,4 +106,38 @@ test("改坏了不存：对不上、读不通都报出来", async () => {
   const { w } = world(), cur = "<!doctype html><html><body><p>一</p><script>let a = 1;</script></body></html>", go = l => w.Maker.writeCode({ onBuild: async () => PAT(l) }, "", cur, () => {});
   assert.match((await go([["let a = 1;", "let a = 2;"]].map(x => [cur, cur.replace(x[0], x[1])]))).html, /a = 2/);
   await assert.rejects(go([["没有这句", "x"]]), /对不上/); await assert.rejects(go([[cur, cur.replace("= 1", "= ")]]), /读不通/);
+});
+test("app 存图：图进图库、格子里只留记号，读回来一样，没人提到的收掉", async () => {
+  const { w } = world(), M = w.Maker, lib = new Map(), gone = [];
+  w.idbImgPut = async (k, b) => { lib.set(k, b); }; w.idbImgDel = async k => { gone.push(k); lib.delete(k); };
+  w.fetch = async u => ({ blob: async () => u }); w.imageRefToDataUrl = async k => lib.get(k) || null;
+  const pic = "data:image/jpeg;base64," + "A".repeat(4000), known = new Map(), v = { list: [{ pic, t: "一" }, { pic, t: "二" }] };
+  const kept = await M.stow("a1", v, known); assert.ok(JSON.stringify(kept).length < 300); assert.equal(lib.size, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(await M.unstow(kept, known))), v);
+  M.putKept("a1", "x", kept, known); M.putKept("a1", "y", kept, known); M.putKept("a1", "x", null, known); assert.equal(gone.length, 0);
+  M.putKept("a1", "y", null, known); assert.equal(gone.length, 1); assert.equal(known.size, 0);
+});
+test("画图和世界书：说明书写了、没挑过的世界书不认", () => {
+  const s = R("js/maker.js"); assert.match(world().w.Maker.SPEC, /qiu\.draw[\s\S]*qiu\.lore/); assert.match(s, /要先挑世界书/); assert.match(R("js/gen-frame.js"), /draw:function[\s\S]*lore:function/);
+  assert.match(R("js/app.js"), /onDraw: makerDraw,[\s\S]{0,300}loreEntries/);
+});
+test("样板的脚本都读得通；小旅馆把每样能力都用上了", () => {
+  const { w } = world(); for (const x of w.MakerSamples) assert.equal(w.MakerBuild.syntaxBad(x), "");
+  for (const k of ["write", "say", "draw", "pick", "cast", "lore", "send", "remember", "wait", "save", "load", "now"]) assert.match(w.MakerSamples[0], new RegExp("qiu\\." + k + "\\("), k);
+});
+test("转发和记住都要她点头，图先当照片发、卡在聊天里认得", () => {
+  const s = R("js/maker.js"), a = R("js/app.js"); assert.match(s, /send: async \(\[o\]\) => outAsk\("send", o\), remember: async \(\[o\]\) => outAsk\("mem", o\)/); assert.match(world().w.Maker.SPEC, /qiu\.send[\s\S]*qiu\.remember/);
+  assert.match(a, /kind: "makershare"/); assert.match(R("js/components.js"), /kind === "makershare"\) return MakerShareCard/); assert.match(a, /onSend: makerSend,\n\s*onRemember: makerRemember/);
+});
+
+test("小窝：造物集能传、能导，再导一次是换成新版；小窝那头认了才摆出来", () => {
+  const nest = R("js/nest.js"), watch = R("js/nest-watch.js"), maker = R("js/maker.js");
+  const M = world().w.Maker, f = b => '<!--qiu-app {"name":"钓鱼","desc":"d"}-->\n<html><body>' + b + "</body></html>";
+  const a = M.putNest(f("一"), "钓鱼", "n1"); M.putData(a.app.id, "k", 1); const b = M.putNest(f("二"), "钓鱼", "n1"), c = M.putNest(f("三"), "钓鱼", "n2");
+  assert.equal(b.app.id, a.app.id); assert.equal(b.updated, true); assert.match(M.htmlOf(a.app.id), /二/); assert.equal(M.dataOf(a.app.id).k, 1); assert.notEqual(c.app.id, a.app.id); assert.equal(M.listAll().length, 2);
+  assert.match(nest, /key: "maker", zh: "造物集"[^\n]*hidden: !\(window\.NestWatch\.makerOn/);
+  assert.match(nest, /if \(kind === "maker"\) return makerInto\(payload, title, opts && opts\.id\)/);
+  assert.match(nest, /await importInto\(d\.kind, d\.payload, d\.title, props, \{ id \}\)/);
+  assert.match(watch, /list\?kind=maker/); assert.match(watch, /MAKER_KEY = "qq_nestMaker"/);
+  assert.match(maker, /__nestPending = \{ kind: "maker"/);
 });

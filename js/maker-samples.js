@@ -1,4 +1,4 @@
-// 造物集的三个样板：不用模型的工具／选人写一篇／TA会回应。写法照说明书（maker.js 的 SPEC），别人会照着抄，所以要干净。
+// 造物集的样板，小的三个（大的那个在 maker-sample-inn.js）：不用模型的工具／选人写一篇／TA会回应。写法照说明书（maker.js 的 SPEC），别人会照着抄，所以要干净。
 // 她 2026-12-24：「你的几个样板也好丑好简陋跟我们app别的地方都不是一个量级的」——每个都长成它本来那样东西：
 //   分摊＝吧台上打出来的小票，假如日报＝印刷机里滚出来的一张报纸，门缝纸条＝一扇真的门。
 (function (g) {
@@ -305,5 +305,6 @@ $("go").addEventListener("click", async () => {
   const id = await qiu.load("who"), p = (await qiu.cast()).find(x => x.id === id); if (p) knock(p); else draw();
 })();`);
 
-  g.MakerSamples = [split, paper, note];
+  // 复杂的那个单放一个文件（maker-sample-inn.js），排第一个
+  g.MakerSamples = [g.MakerSampleInn(page), split, paper, note];
 })(typeof window !== "undefined" ? window : globalThis);

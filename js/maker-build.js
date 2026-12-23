@@ -33,6 +33,8 @@
   function syntaxBad(html) {
     const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi; let m;
     while ((m = re.exec(html))) { const ty = (/type\s*=\s*["']?([^"'\s>]+)/i.exec(m[1]) || [])[1] || ""; if (ty && !/javascript/i.test(ty)) continue;
+      // 浏览器自己占着、不许再声明的几个名字：语法上读得通，一打开就报错整段不跑
+      const own = /^(?:const|let|class)\s+(top|window|document|location)\b/m.exec(m[2]); if (own) return "最外层不能拿 " + own[1] + " 当名字";
       try { new Function(m[2]); } catch (e) { if (e && e.name === "SyntaxError") return S(e.message); } }
     return "";
   }

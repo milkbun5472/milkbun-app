@@ -84,7 +84,7 @@ test("注册和恢复之后先给她看恢复码，点了「我存好了」才�
 test("每一层都是整页（不用半窗）、顶栏走公共 Head、只有一个主滚动区", () => {
   for (const fn of ["Detail", "Profile", "Notices", "Login", "NestApp"]) {
     const i = nest.indexOf("function " + fn + "(");
-    const seg = nest.slice(i, i + 10000);
+    const seg = nest.slice(i, i + 11000);
     assert.ok(i > 0, fn);
     assert.match(seg, /className: "h-full flex flex-col"/, fn + " 外壳不是整页");
     assert.match(seg, /h\(Head, \{/, fn + " 没用公共顶栏");

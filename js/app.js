@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.640";
+const APP_VERSION = "v91.646";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -22144,6 +22144,41 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   }).join("\n\n");
   // 相机·让TA画（群友 2026-12-23 许愿，她 2026-12-24「可以加但是只画人」）：挑谁动笔、画里是谁、用什么画法；画功照动笔那个人的人设。
   //   提示词跟聊天里他亲手画的那张同一份（buildCharArtPrompt），多告诉它画里是哪几个人
+  // app 挂着的世界书（她 2026-12-24「想生图 挂世界书这种」）：角色自己那份里已经带上的不再念一遍
+  const makerLore = (ids, had) => (ids || []).map(id => (loreRef.current || []).find(e => e && e.id === id)).filter(e => e && String(e.payload || "").trim() && String(had || "").indexOf(String(e.payload).trim()) < 0);
+  const makerLoreText = (ids, had) => { const l = makerLore(ids, had).filter(e => e.category !== "生图"); return l.length ? "【挂上的世界书】（这个 app 里的事都照这些设定来）\n" + l.map(loreLine).join("\n\n") + "\n\n" : ""; };
+  // 画一张图：画什么、什么画风都由 app 说；带了人就照他们的长相，参考照最多四张
+  // app 里转发到聊天：照平常转发一样只放进去，不替她催回复。带了图先发照片（TA 看得见画面），再发卡
+  const makerSend = async o => {
+    const img = o.image ? await imgToVault(o.image) : "", head = "〔从「" + o.app.name + "」这个小 app 里转来的" + (o.title ? "：" + o.title : "") + "〕", names = [];
+    for (const to of o.ids) {
+      const gid = to.slice(0, 2) === "g:" ? to.slice(2) : "", c = gid ? null : (characters || []).find(x => x && x.id === to), gp = gid ? (groups || []).find(x => x && x.id === gid) : null; if (!c && !gp) continue;
+      const base = { role: "user", ts: Date.now(), read: true, ...(gp ? { senderName: userName(profile) } : {}) }, l = [];
+      if (img) l.push({ ...base, kind: "photo", imageRef: img, photoMode: "real", desc: o.title || "", content: o.title ? "[照片] " + o.title : "[照片]" });
+      if (o.text) l.push({ ...base, ts: base.ts + 1, kind: "makershare", mk: { app: o.app.name, icon: o.app.icon, bg: o.app.tone.bg, ink: o.app.tone.ink, title: o.title, text: o.text.slice(0, 400) }, content: head + "\n" + o.text });
+      if (gp) pGChat(gid, p => [...p, ...l]); else pChat(to, p => [...p, ...l]);
+      names.push(gp ? gp.name || "群聊" : c.remark || c.name);
+    }
+    if (!names.length) throw new Error("没找到要发给谁"); toast("发给" + names.join("、") + "了");
+  };
+  const makerRemember = async o => {
+    const l = (characters || []).filter(c => c && o.ids.indexOf(c.id) >= 0); if (!l.length) throw new Error("没找到谁来记"); if (!o.text) throw new Error("没有要记的内容");
+    addMemEntry({ text: o.text, tags: [o.app.name], charIds: l.map(c => c.id), knownBy: l.map(c => c.id), source: "manual" }); toast(l.map(c => c.remark || c.name).join("、") + "记住了");
+  };
+  const makerDraw = async o => {
+    if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一条线路");
+    const lead = o.ids.find(id => id !== "me") || null, refs = [];
+    const who = o.ids.map(id => id === "me" ? (m => ({ id: "me", name: m.name || userName(profile), appearance: m.appearance || "", refPhoto: m.refPhoto || null }))(photoMe(userName(profile), lead)) : (characters || []).find(c => c && c.id === id)).filter(Boolean);
+    who.forEach(x => { if (x.refPhoto && refs.length < 4 && refs.indexOf(x.refPhoto) < 0) refs.push(x.refPhoto); });
+    const look = who.map(x => "「" + x.name + "」" + (refs.indexOf(x.refPhoto) >= 0 ? "：长相照第 " + (refs.indexOf(x.refPhoto) + 1) + " 张参考图" : "") + (x.appearance ? "；" + String(x.appearance).replace(/\s+/g, " ").slice(0, 240) : "")).join("\n");
+    const hung = makerLore(o.lore).map(e => (e.title ? "〔" + e.title + "〕" : "") + String(e.payload).replace(/\s+/g, " ").trim().slice(0, 500)).join("\n"), auto = typeof imgLorePart === "function" ? imgLorePart(o.ids.filter(id => id !== "me"), o.ask) : "";
+    const prompt = "【画面】" + o.ask + "\n" + (look ? "【画面里的人】只有下面这几个，一个不少\n" + look + "\n" + (refs.length ? "参考图只决定长相：画风、机位、姿势、表情、衣服都照【画面】来。\n" : "") : "")
+      + (typeof rareLookLine === "function" && who.length && rareLookLine(who) ? rareLookLine(who) + "\n" : "") + (hung ? "【世界设定】跟这张图有关的照着画，没关系的不管\n" + hung + "\n" : "") + (auto ? auto + "\n" : "")
+      + "画面铺满整张图，不加边框、签名、水印；【画面】里没说要写的字就不写。";
+    const out = await generateSelfieImage(prompt, refs.length ? refs : null, { size: o.size === "wide" ? "1536x1024" : o.size === "square" ? "1024x1024" : "1024x1536", still: true });
+    const blob = await imgOutBlob(out); if (!blob) throw new Error((out && out.err) || "没拿到图");
+    return await resizeImageFile(blob, 1280, .88);
+  };
   const makerWrite = async o => {
     const ppl = o.ids.map(id => (characters || []).find(c => c && c.id === id)).filter(Boolean), lead = ppl[0];
     // 带了角色就用头一个人认得的那张面具，没带才是全局的「我」
@@ -22160,6 +22195,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + (solo ? "【" + lead.name + "】下面是TA的一切，里面的「你」都指" + lead.name + "：\n" + solo + "\n\n" : ppl.length ? "【带上的人】（照他们本人的样子写，别写成谁都一样）\n" + castSheet(ppl, { withChat: o.chat !== false, meName: uName, state: true }) + "\n\n" : "")
       + (ppl.length > 1 || o.ids.includes("me") ? "【" + uName + "】（用户自己）\n" + String((mine && mine.persona) || "（没写人设）") + "\n\n" : "")
       + (ppl.length > 1 ? (() => { const L = loreForContext("creative", ppl.map(c => c.id), o.ask); const t = typeof L === "string" ? L : ""; return t ? "【世界书】\n" + t + "\n\n" : ""; })() : "")
+      + makerLoreText(o.lore, solo)
       + "【这一次要写的】\n" + o.ask + (o.json ? "\n\n只交一个 JSON，不要解释，键照这个来：\n" + o.json : "\n\n直接交写好的内容，不要解释。");
     const raw = await callAI(api, sys, [{ role: "user", content: "写吧。" }], { ...LONG_WRITE, onDelta: o.json ? undefined : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
     if (!o.json) { const t = String(raw || "").trim(); if (!t) throw new Error("模型回了空的"); return t; }
@@ -22171,7 +22207,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const char = (characters || []).find(c => c && c.id === o.id), api = char && apiFor(char.id);
     if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·TA说话",
-      instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + o.ask + "\n用你自己的口气，照你此刻的心情和你们的关系来。", schemaHint: "{\"say\":\"你说的或者写的话\"}" });
+      instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + "\n用你自己的口气，照你此刻的心情和你们的关系来。", schemaHint: "{\"say\":\"你说的或者写的话\"}" });
     const t = String((d && d.say) || "").trim(); if (!t) throw new Error("TA 没说出话来");
     return t;
   };
@@ -22183,7 +22219,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const step = o.building ? (o.app ? "正在照你们商量好的改「" + o.app.name + "」，要等几分钟" : "已经动手了，手机正在写代码，要等几分钟") : o.app ? "「" + o.app.name + "」已经做出来了，就开在你们面前" : "还在商量，没开始做";
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·一起搓",
       instruction: "你和" + me + "坐在一起，用手机上的「造物集」做一个小 app，边做边聊。" + me + "拿主意，你照自己的性格和见识出主意、挑毛病、问清楚想要什么；代码由手机来写，" + me + "点了按钮才写。\n"
-        + "【能做成什么】一个断网的小页面：能点、能写、能画、能记东西；能让模型写一段字，能让你或别人开口说话。\n【现在到哪一步】" + step + "\n"
+        + "【能做成什么】一个断网的小页面：能点、能写、能画、能记东西；能让模型写一段字，能让你或别人开口说话，能画图（带上谁就画谁），能照世界书里的设定来，能把里面的东西转发到聊天里、让人记住。\n【现在到哪一步】" + step + "\n"
         + (o.app ? "【这个 app】" + o.app.name + (o.app.desc ? "，" + o.app.desc : "") + (o.app.words ? "\n页面上写着：" + o.app.words : "") + "\n你知道的就是这些字，颜色、大小、位置听" + me + "说。\n" : "")
         + (o.rows.length ? "【你们在这儿说过的】\n" + o.rows.map(r => r.role === "note" ? "（" + r.content + "）" : (r.role === "user" ? me : char.name) + "：" + r.content).join("\n") + "\n" : "")
         + "轮到你说了，接着最后那句。当面说出口的话，一条就是一个气泡。", schemaHint: "{\"say\":[\"你说的话\"]}" });
@@ -43471,6 +43507,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onBuild: (instruction, onDelta, sofar) => callAI(active, instruction, sofar ? [{ role: "user", content: "交出这一份。" }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }] : [{ role: "user", content: "交出这一份。" }], { ...LONG_WRITE, onDelta, noBi: true, tag: "maker", logLabel: "造物集·搓" }),
     onWrite: makerWrite,
     onSay: makerSay,
+    onDraw: makerDraw,
+    onSend: makerSend,
+    onRemember: makerRemember,
+    groups: (groups || []).filter(x => x && !x.spaceId && !x.roomOf),
+    loreEntries: loreEntries,
     onDesk: makerDesk,
     onShowHome: k => { window.__homeFind = k; setScreen("home"); },
     onMadeWith: makerMadeWith,
