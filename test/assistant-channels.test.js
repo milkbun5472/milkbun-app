@@ -33,3 +33,12 @@ test("快照照方向收：美化只看 CSS 那几格，人设不带；什么都
   assert.equal(A.channelSnap(snap, { dir: "all" }), snap);
   assert.equal(A.channelSnap(snap, { dir: "custom" }), snap);
 });
+test("新加的四个方向：问功能只留名字、生图只看出图那几格", () => {
+  const { A } = load();
+  ["guide", "offline", "group", "img"].forEach(k => assert.ok(A.CH_DIRS.some(x => x[0] === k), k));
+  const snap = { 角色: [{ 名字: "甲", id: "c1", 人设: "长", 出图定妆: "黑发" }], 世界书: [1], 最近报错: ["x"], 攻略: "留着" };
+  const g = A.channelSnap(snap, { dir: "guide" });
+  assert.deepEqual(g.角色, [{ 名字: "甲", id: "c1" }]); assert.equal(g.世界书, undefined); assert.equal(g.攻略, "留着");
+  const im = A.channelSnap(snap, { dir: "img" });
+  assert.deepEqual(im.角色, [{ 名字: "甲", id: "c1", 出图定妆: "黑发" }]); assert.deepEqual(im.最近报错, ["x"]);
+});
