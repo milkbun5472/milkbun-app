@@ -173,7 +173,7 @@ test("最简稿仍认画风与合照，别把二次元画成真人", () => {
   assert.match(minimal({ photoStyle: "anime" }, { kind: "self" }), /二次元动画插画风格/);
   assert.match(minimal({ photoStyle: "realistic" }, { kind: "self" }), /真实照片风格/);
   const duo = minimal({}, { kind: "duo" });
-  assert.match(duo, /两个人必须严格就是参考图里的这两位/);
+  assert.match(duo, /两个人必须严格就是参考图里的这几位/);
   assert.ok(duo.length < 220);
 });
 
