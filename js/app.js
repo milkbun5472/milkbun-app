@@ -22165,6 +22165,25 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const t = String((d && d.say) || "").trim(); if (!t) throw new Error("TA 没说出话来");
     return t;
   };
+  // 工作间里TA说的话（她 2026-12-24「一起搓」）：TA 知道做到哪一步、页面上有哪些字，写代码不归TA
+  const makerDesk = async o => {
+    const char = (characters || []).find(c => c && c.id === o.id), api = char && apiFor(char.id);
+    if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
+    const me = userName(profileFor(char.id) || profile);
+    const step = o.building ? (o.app ? "正在照你们商量好的改「" + o.app.name + "」，要等几分钟" : "已经动手了，手机正在写代码，要等几分钟") : o.app ? "「" + o.app.name + "」已经做出来了，就开在你们面前" : "还在商量，没开始做";
+    const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·一起搓",
+      instruction: "你和" + me + "坐在一起，用手机上的「造物集」做一个小 app，边做边聊。" + me + "拿主意，你照自己的性格和见识出主意、挑毛病、问清楚想要什么；代码由手机来写，" + me + "点了按钮才写。\n"
+        + "【能做成什么】一个断网的小页面：能点、能写、能画、能记东西；能让模型写一段字，能让你或别人开口说话。\n【现在到哪一步】" + step + "\n"
+        + (o.app ? "【这个 app】" + o.app.name + (o.app.desc ? "，" + o.app.desc : "") + (o.app.words ? "\n页面上写着：" + o.app.words : "") + "\n你知道的就是这些字，颜色、大小、位置听" + me + "说。\n" : "")
+        + (o.rows.length ? "【你们在这儿说过的】\n" + o.rows.map(r => r.role === "note" ? "（" + r.content + "）" : (r.role === "user" ? me : char.name) + "：" + r.content).join("\n") + "\n" : "")
+        + "轮到你说了，接着最后那句。当面说出口的话，一条就是一个气泡。", schemaHint: "{\"say\":[\"你说的话\"]}" });
+    const l = (Array.isArray(d && d.say) ? d.say : [d && d.say]).map(x => String(x == null ? "" : x).trim()).filter(Boolean);
+    if (!l.length) throw new Error("TA 没说出话来");
+    return l;
+  };
+  // 做出来那一刻记一条，单聊里TA也知道你们一起做过这个；后面每次小改不再记
+  const makerMadeWith = (id, a) => { const char = (characters || []).find(c => c && c.id === id); if (!char) return;
+    addMemEntry({ text: char.name + "和" + userName(profileFor(id) || profile) + "在造物集里一起做了一个叫「" + a.name + "」的小 app" + (a.desc ? "：" + a.desc : ""), tags: ["一起做过"], charIds: [id], knownBy: [id], source: "auto", v: 2 }); };
   const cameraDrawArt = async (by, ids, scene, style) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一下");
     const char = (characters || []).find(c => c && c.id === by);
@@ -43440,6 +43459,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onBuild: (instruction, onDelta) => callAI(active, instruction, [{ role: "user", content: "交出这一份。" }], { ...LONG_WRITE, onDelta, noBi: true, tag: "maker", logLabel: "造物集·搓" }),
     onWrite: makerWrite,
     onSay: makerSay,
+    onDesk: makerDesk,
+    onMadeWith: makerMadeWith,
     onBack: () => setScreen("home")
   });else if (screen === "nest") body = h(window.NestApp, {
     // 秋秋小窝：大家传、大家导。导进来的东西各回各的库，这儿不另存一份。

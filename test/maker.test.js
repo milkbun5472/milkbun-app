@@ -57,3 +57,16 @@ test("主屏：每个搓好的 app 一个图标，点开进造物集那一个", 
   assert.match(R("js/components.js"), /REG\["mk_" \+ a\.id\]/); assert.match(R("js/app.js"), /\/\^mk_\/\.test\(k\)/);
   assert.match(R("index.html"), /data-lazy="maker" data-src="js\/maker-samples\.js[^\n]*\n[^\n]*js\/maker\.js/);
 });
+test("一起搓：只交上次动手以后聊的；没说话不许动手；收掉的桌子不会被晚到的话写回来", () => {
+  const { w, mem } = world(), M = w.Maker, id = M.newDesk("c1");
+  assert.equal(M.deskWant(M.deskOf(id), "我", "甲"), "");
+  M.deskSay(id, [{ role: "user", content: "旧的" }, { role: "assistant", content: "行" }, { role: "note", content: "改好了" }, { role: "user", content: "新的" }]);
+  const t = M.deskWant(Object.assign(M.deskOf(id), { cut: 2 }), "我", "甲"); const now = t.split("〔这一次要做的〕")[1]; assert.match(now, /我：新的/); assert.doesNotMatch(now, /旧的/); assert.match(t, /旧的[\s\S]*〔这一次/); assert.doesNotMatch(t, /改好了/);
+  assert.equal(M.desksOpen().length, 1); M.dropDesk(id); M.deskSay(id, [{ role: "assistant", content: "晚到" }]);
+  assert.equal(M.deskOf(id), null); assert.ok(!Object.keys(mem).some(k => k.includes(id)));
+});
+test("一起搓：TA 说话不会自己动手，写代码只从按钮来；和谁一起做不跟着导出", () => {
+  const s = R("js/maker.js"), talk = s.slice(s.indexOf("function startTalk("), s.indexOf("function newApp") > s.indexOf("function startTalk(") ? undefined : s.indexOf("function packFile"));
+  assert.doesNotMatch(talk, /startBuild\(/);
+  const { w } = world(); assert.doesNotMatch(w.Maker.packFile({ name: "一", mate: "c1", desk: "d1" }, "<p>1</p>"), /c1|d1/);
+});
