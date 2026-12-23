@@ -191,3 +191,7 @@ test("长期准则：带几个人都带上，写整篇用管正文的那几条�
 test("工作间发出去的那句当场从草稿里清掉，直接关掉 app 再进来不会又冒出来", () => {
   const m = R("js/maker.js"); assert.match(m, /draft\.current = ""; keepDraft\(\); setTxt\(""\); ask\(\)/); assert.match(m, /setTimeout\(keepDraft, 400\)/); assert.match(m, /=== t\.trim\(\)\) \? "" : t/);
 });
+test("一起造和让TA开口：贴着最后带上TA最近亲口发的话当口气", () => {
+  const a = R("js/app.js"), say = a.slice(a.indexOf("const makerSay"), a.indexOf("const makerRemind")), f = a.slice(a.indexOf("const makerDesk"), a.indexOf("const makerMadeWith"));
+  assert.match(say, /stampVoice\(char, true\)/); assert.match(f, /stampVoice\(char, true\) \+ "轮到你说了/); assert.match(a, /const stampVoice = \(char, chat\)/);
+});

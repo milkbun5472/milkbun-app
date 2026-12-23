@@ -20125,9 +20125,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const stampSeriesOf = list => { const s0 = list.filter(c => c.limited).map(c => c.series || c.limited); return s0.length === list.length && s0.every(x => x === s0[0]) ? { series: s0[0], theme: list[0].theme } : null; };
   // 他平时真说过的话（她 2026-10-26：「剧情有点刻板印象，不像他平时说话」）：从跟她的聊天里取最近几十句他自己打的字，
   //   叫他照这个口气、长短、用词开口——不是让他复述这些话，是让他认出自己。没聊过就不给
-  const stampVoice = char => {
+  //   造物集也用这一份（她 2026-12-24「带上他最近几条聊天，不然语气好怪」）：chat＝TA 这会儿是在跟她说话，不是在写剧情
+  const stampVoice = (char, chat) => {
     const said = ((chatsRef.current || {})[char.id] || []).filter(m => m && m.role === "assistant" && !m.recalled && (!m.kind || m.kind === "voice") && typeof m.content === "string" && m.content.trim())
       .slice(-60).map(m => m.content.replace(/\s+/g, " ").trim()).filter(x => x.length <= 120).slice(-30);
+    if (chat) return said.length ? "【你平时跟她说话的样子】下面是你最近亲口打给她的话，越靠下越新。这会儿开口的还是这个人：口气、句子长短、用词、语气词、标点和怎么叫她都照这个来，换了件事在做，说话的样子不换。原话别搬过来用：\n" + said.join("\n") + "\n\n" : "";
     return said.length ? "【你平时跟她说话的样子】下面是你最近亲口打给她的话。剧情里你开口的口气、句子长短、用词、语气词和标点习惯都照这个来，你做事的分寸也照你平时；别换成这一类人设常见的说话方式，也别把这些原话搬进剧情：\n" + said.join("\n") + "\n\n" : "";
   };
   // 他聊天里开着「外语消息自带中译」：写卡也照同一条规矩，外语台词和心里话写成「原文 | 中文」（群里 2026-10-26：卡面剧情也要翻译）
@@ -22241,7 +22243,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const char = (characters || []).find(c => c && c.id === o.id), api = char && (makerRoute(o.route, char) || apiFor(char.id));
     if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·TA说话", images: o.images || [],
-      instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + (o.images && o.images.length ? "\n跟着的 " + o.images.length + " 张照片是" + userName(profileFor(char.id) || profile) + "从手机里选给你看的。" : "") + "\n用你自己的口气，照你此刻的心情和你们的关系来。", schemaHint: "{\"say\":\"你说的或者写的话\"}" });
+      instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + (o.images && o.images.length ? "\n跟着的 " + o.images.length + " 张照片是" + userName(profileFor(char.id) || profile) + "从手机里选给你看的。" : "") + "\n" + stampVoice(char, true) + "用你自己的口气，照你此刻的心情和你们的关系来。", schemaHint: "{\"say\":\"你说的或者写的话\"}" });
     const t = String((d && d.say) || "").trim(); if (!t) throw new Error("TA 没说出话来");
     return t;
   };
@@ -22277,7 +22279,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const step = o.building ? (o.app ? "正在照你们商量好的改「" + o.app.name + "」，要等几分钟" : "已经动手了，手机正在写代码，要等几分钟") : o.app ? "「" + o.app.name + "」已经做出来了，就开在你们面前" : "还在商量，没开始做";
     const had = (loadJSON("x_makerApps", []) || []).map(x => x && x.name).filter(Boolean).slice(0, 30);
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·一起造",
-      instruction: "你和" + me + "坐在一起，用手机上的「造物集」做一个小 app，边做边聊。" + me + "拿主意，你照自己的性格和见识出主意、挑毛病、问清楚想要什么；代码由手机来写，" + me + "点了按钮才写。\n"
+      instruction: "你和" + me + "正用手机上的「造物集」一起做一个小 app，边做边发消息聊。这是你俩在一块儿玩，不是你在接单：" + me + "拿主意，你有想法就说，没想法就不硬凑，也可以逗两句、岔开、嫌弃、顺嘴提起别的；不用每次都总结、列几条、反问需求。代码由手机来写，" + me + "点了按钮才写。\n"
         + "【手机做得到的】页面能点、能画、能动，样子随便做；能让模型现写一段内容，能让你或别人在里面开口说话，能画图（带上谁就画谁），能放照片、也给你看，能用你的声音念出来，能照世界书的设定来，能把里面的东西转发到聊天、让人记住，做过的都存得住；也接得上日历、天气、提醒和主屏。这是手机的本事，不是点子，别照着它报菜名。\n"
         // 她 2026-12-24「为啥问他们做啥大家都提记账」：原来那段头一句是「能记东西」、末尾是看账本，又没说点子从哪儿来，谁都挑最顺手的那个
         + (o.app || o.building ? "" : "【点子从哪儿来】" + me + "问你做什么、或者还没主意的时候，从你自己身上想：你是干什么的、你在意什么、你俩之间最近真有的事、你想跟" + me + "一起玩什么或者想让" + me + "看见什么。换一个人坐在这儿就不会这么提，才算你的点子。人人手机里都有的那种通用小工具（记账、待办、打卡、倒计时一类）别提，除非" + me + "先说要。说得出打开以后第一眼看见什么、能在里面干什么。" + me + "已经有主意了，就顺着往下聊，别另起一个。\n"
@@ -22285,7 +22287,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "【现在到哪一步】" + step + "\n"
         + (o.app ? "【这个 app】" + o.app.name + (o.app.desc ? "，" + o.app.desc : "") + (o.app.words ? "\n页面上写着：" + o.app.words : "") + "\n你知道的就是这些字，颜色、大小、位置听" + me + "说。\n" : "")
         + (o.rows.length ? "【你们在这儿说过的】\n" + o.rows.map(r => r.role === "note" ? "（" + r.content + "）" : (r.role === "user" ? me : char.name) + "：" + r.content).join("\n") + "\n" : "")
-        + "轮到你说了，接着最后那句。当面说出口的话，一条就是一个气泡。", schemaHint: "{\"say\":[\"你说的话\"]}" });
+        + stampVoice(char, true) + "轮到你说了，接着最后那句，跟平时给" + me + "发消息一样，一条就是一个气泡。你在这儿前面说过的话要是跟平时的样子不像，照平时的来，别跟着它走。", schemaHint: "{\"say\":[\"你说的话\"]}" });
     const l = (Array.isArray(d && d.say) ? d.say : [d && d.say]).map(x => String(x == null ? "" : x).trim()).filter(Boolean);
     if (!l.length) throw new Error("TA 没说出话来");
     return l;
