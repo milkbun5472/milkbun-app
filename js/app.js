@@ -22220,6 +22220,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + (ppl.length > 1 || o.ids.includes("me") ? "【" + uName + "】（用户自己）\n" + String((mine && mine.persona) || "（没写人设）") + "\n\n" : "")
       + (ppl.length > 1 ? (() => { const L = loreForContext("creative", ppl.map(c => c.id), o.ask); const t = typeof L === "string" ? L : ""; return t ? "【世界书】\n" + t + "\n\n" : ""; })() : "")
       + makerLoreText(o.lore, solo)
+      // app 让它写的多半是一篇东西（日报、番外、一夜的事）：描写那份反八股一起带上，跟别册番外同一份（她 2026-12-24「有带那一堆防八股吗」）
+      + NARRATIVE_ANTI_CLICHE + "\n\n" + INTIMATE_ANTI_CLICHE + "\n\n"
       + (o.images && o.images.length ? "【照片】跟着发来的 " + o.images.length + " 张是用户从手机里选的，先看清楚里面有什么，写的时候照看到的来。\n\n" : "")
       + "【这一次要写的】\n" + o.ask + (o.json ? "\n\n只交一个 JSON，不要解释，键照这个来：\n" + o.json : "\n\n直接交写好的内容，不要解释。");
     const raw = await callAI(api, sys, [{ role: "user", content: "写吧。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { ...LONG_WRITE, onDelta: o.json ? undefined : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });

@@ -175,3 +175,6 @@ test("选照片那一页也能当场画一张：走开照样画完，画也算�
   const p = R("js/maker-hands.js"); assert.match(p, /或者画一张/); assert.match(p, /BackgroundGeneration\.useTask\(key, take/); assert.match(p, /s\.status === "done"\) take\(s\.result\)/);
   assert.match(R("js/maker.js"), /MH\.PhotoPage, \{ req: o \|\| \{\}, draw: \(key, d\) => work\(\(\) => BG\(\)\.start/);
 });
+test("防八股两头都带：app 让模型写的、搓的时候写在页面上的字", () => {
+  const a = R("js/app.js"), f = a.slice(a.indexOf("const makerWrite"), a.indexOf("const makerSay")); assert.match(f, /NARRATIVE_ANTI_CLICHE/); assert.match(f, /!solo && typeof ANTI_CLICHE/); assert.match(world().w.Maker.SPEC, /【页面上的字】/);
+});
