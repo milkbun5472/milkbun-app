@@ -6,6 +6,9 @@
 //   角色卡 + 世界书 + 本 slot 的 progress + curriculum 切片 + transcript 尾巴
 // ============================================================
 (function () {
+  // 填空题怎么出（她 2026-12-26 截图：题面写着「都合が（　）」、括号里还给了「つけられたら / つけたら」两个候选，她照着填了つけたら被判错）：
+  //   题面不放答案也不列候选——要给候选就出成选择题；有几种都对的写法全写进 aliases；题干的语法要跟标准答案对得上
+  var QUIZ_FILL_RULE = "fill_blank 的题面里不写答案、也不列候选写法（想给几个让她挑，就出成 choice）；同一个空有好几种都说得通的写法，全部写进 aliases；题干里空前空后的字（助词、搭配）要跟标准答案连得上，读起来是一句通顺的话。";
   // 禁烟这一层（她 2026-09-05：「你看看还有哪儿没禁烟的」）。
   // ⚠️它是【世界事实】，不是文风：这个 app 里没人抽烟，那在哪一处都得成立。
   //   原来它只挂在 buildBundle / groupBans 上，于是【凡是自己拼 sys 的地方一律没有】。
@@ -73,7 +76,7 @@
     "{\"type\":\"fill_blank|choice|true_false\",\"prompt\":\"题目\",\"point_id\":\"当前要点id\"," +
     "\"options\":[{\"id\":\"A\",\"label\":\"选项文字\"}],\"answer\":\"标准答案或选项id\",\"aliases\":[\"可接受别名\"]," +
     "\"word_bank\":[\"填空可选词块\"],\"hints\":[\"一级：只提醒方向\",\"二级：指出关键步骤\",\"三级：给相似例子但仍不直接给答案\"],\"explanation\":\"答对后的简短解释\"}。" +
-    "choice 必须有 2~5 个 options；正确答案不止一个的就是多选题：answer 写成逗号隔开的几个选项 id（如 \"A,C\"），题面写明是多选；true_false 的 answer 只能是 true/false 且不需要 options；fill_blank 可给 aliases（大小写不用重复列，系统会自动忽略）。" +
+    QUIZ_FILL_RULE + "choice 必须有 2~5 个 options；正确答案不止一个的就是多选题：answer 写成逗号隔开的几个选项 id（如 \"A,C\"），题面写明是多选；true_false 的 answer 只能是 true/false 且不需要 options；fill_blank 可给 aliases（大小写不用重复列，系统会自动忽略）。" +
     "适合拼句、排序或词汇回忆的 fill_blank 可以给 3~12 个 word_bank 词块（含必要干扰项），不适合就省略。" +
     "每题尽量给 2~3 级递进 hints；前两级绝不能直接泄露答案，最后一级也优先给相似例子。题面不要泄露答案，别在 say 里再重复整道题。只依据当前小节出题。" +
     // ⚠️她 2026-09-23：「老师出题都只是 multiple choice」。三种题型一直都在，可这儿从没说过什么时候用哪一种——
@@ -648,6 +651,7 @@
     if (accepted.includes(actual)) return { result: "correct", feedback: "答对了", local: true };
     if (quiz.type !== "fill_blank") return { result: "incorrect", feedback: "这次还不对，再想想", local: true };
     const sys = "你只负责复核一道填空题的答案是否语义等价。忽略大小写、无关标点和不影响含义的措辞差异，但不能把反义、关键数字错误或事实错误放过。" +
+      "题面自己给了提示、候选或例子，她照着题面写的、在题干里说得通的，算对；题干自己语法有毛病、她的写法放进去是通顺正确的，也算对。" +
       "只输出 JSON：{\"result\":\"correct|partial|incorrect\",\"feedback\":\"一句具体反馈，不泄露额外隐私\"}。";
     const u = "题目：" + quiz.prompt + "\n标准答案：" + quiz.answer +
       ((quiz.aliases || []).length ? "\n可接受别名：" + quiz.aliases.join("；") : "") + "\n用户答案：" + String(userAnswer || "");
@@ -1533,7 +1537,7 @@
       (book.length ? "\n\n【她在这个单元栽过的题】换个问法再考，别原题照抄\n" + book.map(function (x) { return "· " + x.pointId + "：" + String(x.prompt || "").slice(0, 80); }).join("\n") : "") +
       "\n\n出 " + Math.min(12, Math.max(6, points.length * 2)) + " 道，每个要点至少一道，题型在 choice / true_false / fill_blank 之间轮换，fill_blank 至少占三分之一。" +
       "每道题只考一个点，题干自己说得清，不依赖前一道。explanation 是做完以后给她看的一句解析。" +
-      "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"要点 id\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\"," +
+      "\n" + QUIZ_FILL_RULE + "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"要点 id\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\"," +
       "\"options\":[{\"id\":\"A\",\"label\":\"选项\"}],\"answer\":\"choice 填选项 id（多选题填几个 id，逗号隔开，题面写明多选）/ true_false 填 true 或 false / fill_blank 填标准答案\",\"aliases\":[\"可接受的别的写法\"],\"explanation\":\"解析\"}]}";
     const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], {});
     const quizzes = parseUnitTest(raw, ids);
@@ -1563,7 +1567,7 @@
       (typeof charLangLine === "function" ? charLangLine(teacher) : "") +
       (cur.goal ? "\n她写的基础和目标：" + String(cur.goal).slice(0, 300) : "") +
       "\n\n出 10 到 12 道，从最基础排到接近目标的难度，每道考一块不同的内容；point_id 写这道考的那一块的简短名字（几个字）。题干自己说得清，explanation 写一句解析。" +
-      "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"这道考的那一块\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\",\"options\":[{\"id\":\"A\",\"label\":\"选项\"}],\"answer\":\"choice 填选项 id / true_false 填 true 或 false / fill_blank 填标准答案\",\"aliases\":[\"可接受的别的写法\"],\"explanation\":\"一句解析\"}]}";
+      "\n" + QUIZ_FILL_RULE + "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"这道考的那一块\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\",\"options\":[{\"id\":\"A\",\"label\":\"选项\"}],\"answer\":\"choice 填选项 id / true_false 填 true 或 false / fill_blank 填标准答案\",\"aliases\":[\"可接受的别的写法\"],\"explanation\":\"一句解析\"}]}";
     const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], {});
     const d = extractJSON(raw) || {};
     const qs = quizzesFromList(d.quizzes, null, "摸底").slice(0, 14);
@@ -1595,7 +1599,7 @@
       "\n\n【样卷】\n" + String(sample || "").slice(0, 12000) +
       (pts.length ? "\n\n【这门课教过的要点】（考到的就用这个 id，没对上的 point_id 留空）\n" + pts.slice(0, 60).map(function (p) { return "· " + p.id + "｜" + p.label; }).join("\n") : "") +
       "\n\n题型比例、分值、难度照样卷来，内容换成新题，不照抄原题。样卷里有这里做不了的题型（作文、听力、大题）就换成能判对错的题，分值照占。最多 30 道。score 是这道的分值。" +
-      "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"要点 id 或空\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\",\"options\":[{\"id\":\"A\",\"label\":\"选项\"}],\"answer\":\"choice 填选项 id / true_false 填 true 或 false / fill_blank 填标准答案\",\"aliases\":[\"可接受的别的写法\"],\"explanation\":\"一句解析\",\"score\":分值}]}";
+      "\n" + QUIZ_FILL_RULE + "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"要点 id 或空\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\",\"options\":[{\"id\":\"A\",\"label\":\"选项\"}],\"answer\":\"choice 填选项 id / true_false 填 true 或 false / fill_blank 填标准答案\",\"aliases\":[\"可接受的别的写法\"],\"explanation\":\"一句解析\",\"score\":分值}]}";
     const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], LONG_WRITE_OPTS());
     const d = extractJSON(raw) || {};
     const qs = quizzesFromList(d.quizzes, pts.map(function (p) { return p.id; }), "mock").slice(0, 30);
@@ -1885,7 +1889,7 @@
     if (!x || x.type === "flashcard" || !active) return null;
     const sys = CB() + "她在复习『" + (cur && cur.subject || "") + "』。下面是她以前做过的一道题。把它换个问法出一道新题：考的是同一个要点、同一种题型（" + x.type + "），"
       + "换数字、换说法、换情境都行，答案跟着变；别只改一两个字，也别换成另一个要点。" + (x.type === "choice" ? "选择题给 3 到 4 个选项，选项 id 用 A B C D。" : x.type === "true_false" ? "判断题的 answer 写 true 或 false。" : "填空题的 answer 写标准答案，aliases 写也算对的几种写法。")
-      + "explanation 一两句讲为什么。\n只输出 JSON：{\"quiz\":{\"prompt\":\"\",\"options\":[{\"id\":\"A\",\"label\":\"\"}],\"answer\":\"\",\"aliases\":[],\"explanation\":\"\"}}";
+      + "explanation 一两句讲为什么。" + QUIZ_FILL_RULE + "\n只输出 JSON：{\"quiz\":{\"prompt\":\"\",\"options\":[{\"id\":\"A\",\"label\":\"\"}],\"answer\":\"\",\"aliases\":[],\"explanation\":\"\"}}";
     const user = "原题：" + x.prompt + (x.options && x.options.length ? "\n选项：" + x.options.map(function (o) { return o.id + ". " + o.label; }).join("；") : "") + "\n原答案：" + quizAnswerText(x, x.answer) + (x.explanation ? "\n原解析：" + x.explanation : "");
     try {
       const raw = await callAI(active, sys, [{ role: "user", content: user }], { tag: "一起学·复习换问法" });
@@ -3357,6 +3361,20 @@
           : h(QuizAnswerPad, { x: x, busy: busy, draft: draft, setDraft: setDraft, onAnswer: answer, btn: btn, accent: accent }))));
   }
   // 选择／判断／填空那一块答题区：快刷和剧情闯关共用（one-public-mechanism）
+  // 答完以后选项还摆着（她 2026-12-26「选了答案复盘的时候看不到选项了，不能对着看」）：只读，正确那个打 ✓，选错的那个打 ✗
+  function QuizReviewOpts(props) {
+    const x = props.x, picked = String(props.picked == null ? "" : props.picked), accent = props.accent, right = String(x.answer == null ? "" : x.answer);
+    if (x.type !== "choice" || !(x.options || []).length) return null;
+    return h("div", { "data-wk": "questreviewopts", style: { marginTop: 10 } }, x.options.map(function (o) {
+      const isR = String(o.id) === right, isP = String(o.id) === picked, bad = isP && !isR;
+      return h("div", { key: o.id, "data-part": isR ? "right" : bad ? "picked" : "", className: "flex items-center",
+        style: { gap: 10, padding: "8px 12px", marginBottom: 6, borderRadius: 10, border: "1px solid " + (isR ? accent : bad ? STUDY_SKIN.red : STUDY_SKIN.line), background: isR ? A(accent, "14") : bad ? A(STUDY_SKIN.red, "10") : "transparent",
+          fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink } },
+        h("span", { style: { fontFamily: F_DISPLAY, color: isR ? accent : bad ? STUDY_SKIN.red : STUDY_SKIN.fog } }, o.id),
+        h("span", { style: { flex: 1 } }, o.label),
+        isR ? h("span", { style: { color: accent, fontWeight: 600 } }, "✓") : bad ? h("span", { style: { color: STUDY_SKIN.red, fontWeight: 600 } }, "✗") : null);
+    }));
+  }
   function QuizAnswerPad(props) {
     const x = props.x, busy = props.busy, btn = props.btn, accent = props.accent, answer = props.onAnswer;
     if (x.type === "choice") return h(React.Fragment, null, (x.options || []).map(function (o) {
@@ -3378,7 +3396,11 @@
   //   答题走同一个出口：新题过 gradeQuizAnswer → updateCurriculumReview（跟课上小测一样进复习曲线、错了进错题本），
   //   复习卡走 answerReviewItem。闯一局就算复习过一次，不另记一份。存档挂在这门课上（cur.quests），每答一题存一次。
   const QUEST_CAP = 6, QUEST_HEARTS = 5;
-  const QUEST_GENRES = ["悬疑破案", "修仙", "末日逃生", "校园", "冒险寻宝", "宫廷"];
+  const QUEST_GENRES = ["悬疑破案", "修仙", "末日逃生", "校园", "冒险寻宝", "宫廷", "武侠江湖", "西幻魔法", "赛博朋克", "星际航行", "民国谍战", "密室逃脱", "恐怖怪谈", "恋爱攻略"];
+  // 自己写过的题材存成按钮（她 2026-12-26「加个自定义」）：开过一局就记下，所有课共用；默认那几个不重复记
+  function questGenresMine() { const v = loadJSON("x_questGenres", []); return Array.isArray(v) ? v.filter(function (g) { return typeof g === "string" && g.trim(); }) : []; }
+  function questGenreKeep(g) { g = String(g || "").trim(); if (!g || QUEST_GENRES.indexOf(g) >= 0) return; const l = questGenresMine().filter(function (x) { return x !== g; }); l.push(g); saveJSON("x_questGenres", l.slice(-20)); }
+  function questGenreDrop(g) { saveJSON("x_questGenres", questGenresMine().filter(function (x) { return x !== g; })); }
   // 每日任务（她 2026-11-28「每日任务」，跟学习面板那两件每日目标合成一份）：
   //   前两件就是面板原来那两件（今天学过、到点的复习清零），日历那格打勾仍只看这两件；
   //   后三件是闯关的，记在课程上 questDaily（只记今天，换一天自己清零）
@@ -3486,7 +3508,7 @@
     if (!fixed) {
       const us = n.boss ? units : units.filter(function (u) { return u.id === n.unitId; });
       material = (n.boss ? "关底：前面这几小节混在一起考\n" : "") + us.map(unitLines).join("\n");
-      task = "出 " + (n.boss ? 5 : 3) + " 道题，每道题放进剧情里问出来，题干就是剧情里那一问。题型只用 choice / true_false / fill_blank；point_id 原样用上面方括号里的。"
+      task = "出 " + (n.boss ? 5 : 3) + " 道题，每道题放进剧情里问出来，题干就是剧情里那一问。题型只用 choice / true_false / fill_blank；point_id 原样用上面方括号里的。" + QUIZ_FILL_RULE
         + (gold ? "\n这是金冠关：她这一关已经过了一遍，这回出得更难——换说法、换角度、把几个点绕在一起用。上一遍问过的：" + (n.res || []).map(function (r) { return r.p; }).join("／") + "。" : "");
     } else {
       material = n.keys.map(function (key) { return items.find(function (x) { return x.key === key; }); }).filter(Boolean).map(itemLine).join("\n");
@@ -3595,7 +3617,7 @@
     async function start() {
       if (busy || needApi()) return;
       setBusy("在编剧情…");
-      try { const nq = await buildQuest(api, cur, teacher, Object.assign({}, setup, { pctx: pctx, peer: setup.peerId ? (props.characters || []).find(function (c) { return c.id === setup.peerId; }) : null })); saveQuest(cur.id, nq); setOpenId(nq.id); refresh(); }
+      try { const nq = await buildQuest(api, cur, teacher, Object.assign({}, setup, { pctx: pctx, peer: setup.peerId ? (props.characters || []).find(function (c) { return c.id === setup.peerId; }) : null })); saveQuest(cur.id, nq); questGenreKeep(setup.genre); setOpenId(nq.id); refresh(); }
       catch (e) { props.toast && props.toast(e.message || "没编出来，再试一次"); }
       finally { setBusy(""); }
     }
@@ -3736,10 +3758,14 @@
           h("div", { style: small }, "剧情题材（不填就让" + (teacher ? teacher.name : "老师") + "自己定）"),
           h("input", { "data-wk": "questgenre", value: setup.genre, onChange: function (e) { setSetup(Object.assign({}, setup, { genre: e.target.value.slice(0, 40) })); }, placeholder: "想闯什么样的剧情",
             style: { width: "100%", height: 44, marginTop: 8, padding: "0 12px", fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink, background: STUDY_SKIN.paper, border: "1px solid " + STUDY_SKIN.line, borderRadius: 10, outline: "none" } }),
-          h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } }, QUEST_GENRES.map(function (g) {
-            return h("button", { key: g, onClick: function () { setSetup(Object.assign({}, setup, { genre: g })); }, className: "active:opacity-70",
-              style: { minHeight: 30, padding: "3px 11px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + (setup.genre === g ? accent : STUDY_SKIN.line), color: setup.genre === g ? accent : STUDY_SKIN.sub, background: "transparent" } }, g);
-          }))),
+          h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } }, QUEST_GENRES.concat(questGenresMine()).map(function (g) {
+            const mine = QUEST_GENRES.indexOf(g) < 0;
+            let lpT = null; const lpStart = function () { if (!mine) return; lpT = setTimeout(function () { lpT = "fired"; if (window.confirm("把「" + g + "」从题材里删掉？")) { questGenreDrop(g); if (setup.genre === g) setSetup(Object.assign({}, setup, { genre: "" })); else setSetup(Object.assign({}, setup)); } }, 550); };
+            const lpEnd = function () { if (lpT && lpT !== "fired") clearTimeout(lpT); };
+            return h("button", { key: g, "data-wk": mine ? "questgenremine" : undefined, onClick: function () { if (lpT === "fired") { lpT = null; return; } setSetup(Object.assign({}, setup, { genre: g })); }, onTouchStart: lpStart, onTouchEnd: lpEnd, onMouseDown: lpStart, onMouseUp: lpEnd, onMouseLeave: lpEnd, onContextMenu: function (e) { if (mine) e.preventDefault(); }, className: "active:opacity-70",
+              style: { minHeight: 30, padding: "3px 11px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px " + (mine ? "dashed " : "solid ") + (setup.genre === g ? accent : STUDY_SKIN.line), color: setup.genre === g ? accent : STUDY_SKIN.sub, background: "transparent" } }, g);
+          })),
+          h("div", { style: Object.assign({ marginTop: 6 }, small) }, "框里写的题材开过一局就存成一颗虚线按钮，下次直接点；长按虚线那颗删掉")),
         // 双人闯关：这门课里另外几位（同学）里挑一个一起闯、比谁答对得多
         (function () { const mates = (cur.character_ids || []).filter(function (id) { return !teacher || id !== teacher.id; }).map(function (id) { return (props.characters || []).find(function (c) { return c.id === id; }); }).filter(Boolean);
           return mates.length ? h("section", { "data-wk": "questpeerpick", style: { marginTop: 16 } },
@@ -3791,6 +3817,7 @@
         h("section", { "data-wk": "studycard", style: Object.assign({ marginTop: 14 }, paper) },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: accent } }, "错题本里的一道 · 答对回一颗心"),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.6, color: STUDY_SKIN.ink, marginTop: 6, whiteSpace: "pre-wrap" } }, x.prompt),
+          last ? h(QuizReviewOpts, { x: x, picked: last.answer, accent: accent }) : null,
           last ? h("div", { "data-wk": "questfeedback", "data-ok": last.ok ? "1" : "0", style: { marginTop: 12, padding: "11px 13px", borderRadius: 12, background: A(last.ok ? accent : STUDY_SKIN.red, "1a"), border: "1px solid " + A(last.ok ? accent : STUDY_SKIN.red, "44"), animation: "qPop .22s ease-out" } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 600, color: last.ok ? accent : STUDY_SKIN.red } }, last.ok ? "对了 · ♥ +1" : "还不对，心不扣"),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, marginTop: 4 } }, "答案：" + quizAnswerText(x, x.answer)),
@@ -3825,9 +3852,10 @@
           h("span", { style: { display: "inline-block", padding: "2px 9px", borderRadius: 999, background: A(accent, "1c"), fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: accent } }, "第 " + (n.qi + 1) + " 问 · 共 " + n.qs.length),
           slot && slot.lead ? h("div", { "data-wk": "questlead", style: Object.assign({ marginTop: 8 }, body, { fontSize: "calc(13.5px * var(--app-fs, 1))", color: STUDY_SKIN.sub }) }, (typeof transShow === "function" ? transShow(slot.lead) : slot.lead)) : null,
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.6, color: STUDY_SKIN.ink, marginTop: 6, whiteSpace: "pre-wrap" } }, x.prompt),
+          last ? h(QuizReviewOpts, { x: x, picked: last.answer, accent: accent }) : null,
           last ? h("div", { "data-wk": "questfeedback", "data-ok": last.ok ? "1" : "0", style: { marginTop: 12, padding: "11px 13px", borderRadius: 12, background: A(last.ok ? accent : STUDY_SKIN.red, "1a"), border: "1px solid " + A(last.ok ? accent : STUDY_SKIN.red, "44"), animation: "qPop .22s ease-out" } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 600, color: last.ok ? accent : STUDY_SKIN.red } }, last.ok ? "对了" + (last.bonus ? " · " + last.bonus : "") : (last.partial ? "半对" : "不对") + (q.heartsOn ? " · ♥ -1" : "")),
-            slot && (last.ok ? slot.right : slot.wrong) ? h("div", { "data-wk": "queststory", style: Object.assign({ marginTop: 6 }, body, { fontSize: "calc(13.5px * var(--app-fs, 1))" }) }, last.ok ? slot.right : slot.wrong) : null,
+            slot && (last.ok ? slot.right : slot.wrong) ? h("div", { "data-wk": "queststory", style: Object.assign({ marginTop: 6 }, body, { fontSize: "calc(13.5px * var(--app-fs, 1))" }) }, (function () { const v = last.ok ? slot.right : slot.wrong; return typeof transShow === "function" ? transShow(v) : v; })()) : null,
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, marginTop: 4 } }, "答案：" + quizAnswerText(x, x.answer)),
             last.peerAns != null && peerOf(q) ? h("div", { "data-wk": "questpeer", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: last.peerOk ? accent : STUDY_SKIN.red, marginTop: 4 } }, peerOf(q).name + " 答的：" + quizAnswerText(x, last.peerAns) + (last.peerOk ? " · 对" : " · 错")) : null,
             x.explanation ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: STUDY_SKIN.sub, lineHeight: 1.7, marginTop: 4 } }, (typeof transShow === "function" ? transShow(x.explanation) : x.explanation)) : null,
@@ -3843,8 +3871,8 @@
     // ── 地图：一条往上走的路，一关一个点 ──
     const doneAll = q.status === "done";
     const nDone = q.nodes.filter(function (m) { return m.state === "done"; }).length;
-    const GAP = 104, W = 300, cx = function (i) { return W / 2 + [0, 52, 74, 52, 0, -52, -74, -52][i % 8]; }, cy = function (i) { return 48 + i * GAP; };
-    const H = cy(q.nodes.length - 1) + 70;
+    const GAP = 128, W = 300, cx = function (i) { return W / 2 + [0, 52, 74, 52, 0, -52, -74, -52][i % 8]; }, cy = function (i) { return 48 + i * GAP; };
+    const H = cy(q.nodes.length - 1) + 110;
     const seg = function (i) { const x0 = cx(i), y0 = cy(i), x1 = cx(i + 1), y1 = cy(i + 1); return "M" + x0 + " " + y0 + " C" + x0 + " " + (y0 + GAP / 2) + " " + x1 + " " + (y1 - GAP / 2) + " " + x1 + " " + y1; };
     return page(q.title, h(React.Fragment, null,
       // 开场那张：题材签、剧情名、开场、走到第几关
@@ -3874,7 +3902,8 @@
         q.nodes.map(function (m, i) {
           const st = m.state, here = st === "open", size = m.boss ? 78 : 64;
           const face = st === "done" ? (m.gold ? GOLD : accent) : here ? accent : STUDY_SKIN.paper2;
-          return h("div", { key: m.id, style: { position: "absolute", left: cx(i), top: cy(i), transform: "translate(-50%,-50%)", display: "flex", flexDirection: "column", alignItems: "center" } },
+          // 钉在圆钮的圆心上（她 2026-12-26 截图：关名带了翻译、折成好几行，整列往上顶，关底那颗压住上一关的名字）：名字只往下挂，不再把钮往上推
+          return h("div", { key: m.id, style: { position: "absolute", left: cx(i), top: cy(i) - size / 2, transform: "translateX(-50%)", display: "flex", flexDirection: "column", alignItems: "center" } },
             here && !busy ? h("div", { style: { position: "absolute", left: "50%", top: -40, transform: "translateX(-50%)", whiteSpace: "nowrap", padding: "4px 10px", borderRadius: 9, background: STUDY_SKIN.paper, border: "2px solid " + accent, color: accent, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", fontWeight: 600, animation: "qBob 1.6s ease-in-out infinite" } }, m.intro ? "接着打" : "从这里开始") : null,
             h("button", { "data-wk": "questnode", "data-state": st, disabled: st === "locked" || !!busy, onClick: function () { enter(i); }, className: "active:translate-y-1",
               style: { width: size, height: size, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", position: "relative",
