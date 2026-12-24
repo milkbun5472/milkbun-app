@@ -22272,7 +22272,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // app 挂着的世界书（她 2026-12-24「想生图 挂世界书这种」）：角色自己那份里已经带上的不再念一遍
   const makerLore = (ids, had) => (ids || []).map(id => (loreRef.current || []).find(e => e && e.id === id)).filter(e => e && String(e.payload || "").trim() && String(had || "").indexOf(String(e.payload).trim()) < 0);
   const makerLoreText = (ids, had) => { const l = makerLore(ids, had).filter(e => e.category !== "生图"); return l.length ? "【挂上的世界书】（这个 app 里的事都照这些设定来）\n" + l.map(loreLine).join("\n\n") + "\n\n" : ""; };
-  // 画一张图：画什么、什么画风都由 app 说；带了人就照他们的长相，参考照最多四张
+  // 画一张图：画什么、什么画风都由 app 说；带了人就照他们的长相；参考图一共 GROUP_SHOT_MAX 张，她自己挑的照片先占（最多占 6），剩下的给长相参考
   // app 里转发到聊天：照平常转发一样只放进去，不替她催回复。带了图先发照片（TA 看得见画面），再发卡
   const makerSend = async o => {
     const img = o.image ? await imgToVault(o.image) : "", head = "〔从「" + o.app.name + "」这个小 app 里转来的" + (o.title ? "：" + o.title : "") + "〕", names = [];
@@ -22305,9 +22305,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一条线路");
     const lead = o.ids.find(id => id !== "me") || null, refs = [], meN = userName((lead && profileFor(lead)) || profile);
     const who = o.ids.map(id => id === "me" ? (m => ({ id: "me", name: m.name || meN, appearance: m.appearance || "", refPhoto: m.refPhoto || null }))(photoMe(meN, lead)) : (characters || []).find(c => c && c.id === id)).filter(Boolean);
-    who.forEach(x => { if (x.refPhoto && refs.length < 4 && refs.indexOf(x.refPhoto) < 0) refs.push(x.refPhoto); });
+    who.forEach(x => { if (x.refPhoto && refs.length < GROUP_SHOT_MAX - Math.min(6, (o.images || []).length) && refs.indexOf(x.refPhoto) < 0) refs.push(x.refPhoto); });
     const look = who.map(x => "「" + x.name + "」" + (refs.indexOf(x.refPhoto) >= 0 ? "：长相照第 " + (refs.indexOf(x.refPhoto) + 1) + " 张参考图" : "") + (x.appearance ? "；" + String(x.appearance).replace(/\s+/g, " ").slice(0, 240) : "")).join("\n");
-    const own = (o.images || []).slice(0, 4), own0 = refs.length; own.forEach(u => refs.push(u));   // 她从手机里挑的照片：排在长相参考后面
+    const own = (o.images || []).slice(0, GROUP_SHOT_MAX - refs.length), own0 = refs.length; own.forEach(u => refs.push(u));   // 她从手机里挑的照片：排在长相参考后面
     const hung = makerLore(o.lore).map(e => (e.title ? "〔" + e.title + "〕" : "") + String(e.payload).replace(/\s+/g, " ").trim().slice(0, 500)).join("\n"), auto = typeof imgLorePart === "function" ? imgLorePart(o.ids.filter(id => id !== "me"), o.ask) : "";
     const prompt = "【画面】" + o.ask + "\n" + (look ? "【画面里的人】只有下面这几个，一个不少\n" + look + "\n" + (own0 ? "参考图只决定长相：画风、机位、姿势、表情、衣服都照【画面】来。\n" : "") : "")
       + (own.length ? "【照着画的图】第 " + own.map((_, i) => own0 + i + 1).join("、") + " 张参考图是用户自己选的照片，里面有什么、什么样子照着来，怎么用看【画面】。\n" : "")
@@ -22399,7 +22399,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 每天备一份：她在 app 里点过头的那几个，每天第一次醒来写一份存进去。三天没打开的先停着；成不成一天只写一次
   const makerDailySweep = async () => {
     if (!autoRefreshOn("maker") || !window.AutoGate) return; const today = schedDayKey(new Date());
-    for (const a of (loadJSON("x_makerApps", []) || []).filter(x => x && x.daily && Date.now() - (x.opened || 0) < 3 * 86400000).slice(0, 5)) {
+    for (const a of (loadJSON("x_makerApps", []) || []).filter(x => x && x.daily && Date.now() - (x.opened || 0) < 3 * 86400000)) {
       await window.AutoGate.run("maker|" + a.id, today, async () => {
         const r = loadJSON("x_mkDaily_" + a.id, null); if (!r || !r.ask) return false; if (window.LazyMods) await window.LazyMods.load("maker");
         const was = window.Maker.dataOf(a.id)[r.saveAs], last = was && was.value ? (typeof was.value === "string" ? was.value : JSON.stringify(was.value)).slice(0, 1500) : ""; let wx = "";
@@ -22465,7 +22465,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const char = (characters || []).find(c => c && c.id === by);
     if (!char) throw new Error("先挑谁来画");
     const meName = userName(camP()), refs = [];
-    const cast = (ids || []).map(id => id === "me" ? { ...meSubject(null, meName, camMe()), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, 4)
+    const cast = (ids || []).map(id => id === "me" ? { ...meSubject(null, meName, camMe()), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX)
       .map(c => { if (c.refPhoto) refs.push(c.refPhoto); return { name: c.name, appearance: c.appearance || "", self: c.id === by, ref: c.refPhoto ? refs.length : 0 }; });
     if (!cast.length) throw new Error("先挑画里是谁");
     const sc = (style ? "画法：" + style + "。" : "画法他自己挑一种，照他的性子和会不会画来。") + (String(scene || "").trim() || "画的就是这" + (cast.length > 1 ? "几个人在一起" : "个人") + "，姿势和神情照他心里的样子来");
@@ -35846,7 +35846,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   都是点了才拍、一张一次生图；封面照这一期头版的头条和看点排成杂志封面（PosterLayout 那一套）。
   const weeklyShoot = async (kind, p) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) { toast("先去 设置·图像API 配一下"); return null; }
-    const people = (p.charIds || []).map(id => characters.find(c => c && c.id === id)).filter(c => c && c.refPhoto).slice(0, 4);
+    const people = (p.charIds || []).map(id => characters.find(c => c && c.id === id)).filter(c => c && c.refPhoto).slice(0, GROUP_SHOT_MAX);
     if (!people.length) { toast("要先给TA传一张参考照，才锁得住脸"); return null; }
     const lead = people[0];
     // 每个人带上自己的衣服（她 2026-10-14：「封面中间是个王爷，但穿的现代装」——原来名单里只有脸，衣柜只给了第一个人，
@@ -35898,7 +35898,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ? (m => ({ name: m.name || userName(profile), appearance: m.appearance || "", refPhoto: m.refPhoto || null }))(photoMe(userName(profile), _peer || null))
         : characters.find(c => c.id === tok)).filter(Boolean);
       const refs = [];
-      who.forEach(x => { if (x.refPhoto && refs.length < 4 && refs.indexOf(x.refPhoto) < 0) refs.push(x.refPhoto); });
+      who.forEach(x => { if (x.refPhoto && refs.length < GROUP_SHOT_MAX && refs.indexOf(x.refPhoto) < 0) refs.push(x.refPhoto); });
       const look = who.map(x => "「" + (x.remark || x.name) + "」" + (x.refPhoto && refs.indexOf(x.refPhoto) >= 0 ? "：长相照第 " + (refs.indexOf(x.refPhoto) + 1) + " 张参考图" : "")
         + (x.appearance ? "；" + String(x.appearance).replace(/\s+/g, " ").slice(0, 160) : "")).join("\n");
       const kind = req.kind;
@@ -43351,7 +43351,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const me = st.withMe !== false ? photoMe("她", st.writerId) : null;
       const lines = ppl.filter(c => String(c.appearance || "").trim()).map(c => c.name + "：" + String(c.appearance).trim().slice(0, 600))
         .concat(me && String(me.appearance || "").trim() ? [me.name + "：" + String(me.appearance).trim().slice(0, 600)] : []);
-      return { text: lines.length ? "【画面里的人长这样】（脸、发色、瞳色、发型、体型照这里画；有参考照的脸照参考照，背影和侧影也要对得上）\n" + lines.join("\n") : "", refs: ppl.map(c => c.refPhoto).concat(me ? [me.refPhoto] : []).filter(Boolean).slice(0, 4) }; },
+      return { text: lines.length ? "【画面里的人长这样】（脸、发色、瞳色、发型、体型照这里画；有参考照的脸照参考照，背影和侧影也要对得上）\n" + lines.join("\n") : "", refs: ppl.map(c => c.refPhoto).concat(me ? [me.refPhoto] : []).filter(Boolean).slice(0, GROUP_SHOT_MAX) }; },
     toast: toast,
     gen: (st, instruction) => {
       const w = liveChars.find(c => c.id === st.writerId);

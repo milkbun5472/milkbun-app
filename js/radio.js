@@ -657,7 +657,7 @@
       (S(show.desc) ? "（" + S(show.desc).slice(0, 80) + "）" : "") + "，主持是 " + names + "。" + faceLine(hosts) + "氛围照节目的调性来，像一张有情绪的唱片封面；不一定要画录音间和麦克风。方形构图，画面里不要任何文字、台标、水印。";
     // 谁有参考照带谁的（她 2026-12-06「谁有带谁的」）：原来要每位主持都有才带，缺一位就一张不带
     const refs = hosts.map(c => c.refPhoto).filter(Boolean);
-    const out = await generateSelfieImage(prompt, refs.length ? refs.slice(0, 4) : null, { size: "1024x1024" });
+    const out = await generateSelfieImage(prompt, refs.length ? refs.slice(0, 10) : null, { size: "1024x1024" });
     const blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
     if (!blob) throw new Error("没拿到图");
     const key = "img_radio_" + show.id + "_" + Date.now().toString(36);
@@ -677,7 +677,7 @@
     const prompt = "电台节目「" + (show.name || "") + "」这一期《" + (ep.title || "") + "》的配图。这一期聊了：" + talk + (songs ? "。放了：" + songs : "") + "。" + faceLine(hosts) + place +
       "。不要画录音间、麦克风、耳机、调音台、电台设备，除非那一幕本来就是。方形构图，画面里不要任何文字、台标、水印。";
     const refs = hosts.map(c => c.refPhoto).filter(Boolean);
-    const out = await generateSelfieImage(prompt, refs.length ? refs.slice(0, 4) : null, { size: "1024x1024" });
+    const out = await generateSelfieImage(prompt, refs.length ? refs.slice(0, 10) : null, { size: "1024x1024" });
     const blob = typeof imgOutBlob === "function" ? await imgOutBlob(out) : null;
     if (!blob) throw new Error("没拿到图");
     const key = "img_radio_ep_" + ep.id + "_" + Date.now().toString(36);
