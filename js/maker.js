@@ -12,7 +12,7 @@
   const S = v => String(v == null ? "" : v);
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
   const LIST = "x_makerApps", HK = id => "x_mkHtml_" + id, PK = id => "x_mkPrev_" + id, DK = id => "x_mkData_" + id, WK = id => "x_mkWidget_" + id;
-  const NAME_MAX = 8, HTML_MAX = 3000000, DATA_MAX = 4000000, CALLS_PER_ASK = 30, CAST_MAX = 500;   // 人数不限（她 2026-12-24「还有啥限制的一起去掉了」），500 只是个兜底
+  const NAME_MAX = 8, HTML_MAX = 3000000, DATA_MAX = 4000000, CAST_MAX = 500;   // 人数不限（她 2026-12-24「还有啥限制的一起去掉了」），500 只是个兜底
   const say = m => { if (g.__toast) g.__toast(m); };
 
   // ───────── 存取 ─────────
@@ -446,7 +446,7 @@
 
   // ───────── 跑一个 app ─────────
   function Runner({ app, props, c, onBack, onFix, inDesk, onJump }) {
-    const ref = useRef(null), live = useRef(true), count = useRef(0), granted = useRef(app.src === "mine" || (appOf(app.id) || app).callOk ? CALLS_PER_ASK : 0), hello = useRef(false), asking = useRef(null);
+    const ref = useRef(null), live = useRef(true), count = useRef(0), granted = useRef(app.src === "mine" || !!(appOf(app.id) || app).callOk), hello = useRef(false), asking = useRef(null);
     const [used, setUsed] = useState(0), [busy, setBusy] = useState(0), [err, setErr] = useState(""), [pick, setPick] = useState(null), [depth, setDepth] = useState(2), [round, setRound] = useState(0);
     const pr = useRef(props); pr.current = props;
     const known = useRef(new Map()), line = useRef(Promise.resolve()), [lorePick, setLorePick] = useState(null), [out, setOut] = useState(null), [mapAsk, setMapAsk] = useState(null), [filePick, setFilePick] = useState(null), [hand, setHand] = useState(null), no = useRef({}), MH = g.MakerHands, voice = MH.useVoice();
@@ -469,11 +469,12 @@
     const inLine = fn => { const p = line.current.then(fn); line.current = p.catch(() => {}); return p; };
     const t = typeof useTheme === "function" ? useTheme() : {};
     const doc = React.useMemo(() => { hello.current = false; return !ls ? "" : g.GenFrame.appDoc(htmlOf(app.id), { ls, theme: { bg: t.bg, card: t.bg2, ink: t.ink, sub: t.sub, line: t.line, accent: t.tint || t.accent } }, depth); }, [app.id, depth, round, ls]);
-    // 花调用的两样都先过这里：别人做的头一次要点头，点过就记着，下次打开不再从头问（她 2026-12-24「每次退出重进都要问」）；谁做的都一样，每用满 CALLS_PER_ASK 次再问一回——写坏了的 app 不会一直扣下去
-    const gate = () => { if (count.current < granted.current) { count.current++; setUsed(count.current); return Promise.resolve(); }
-      if (!asking.current) asking.current = new Promise((ok, no) => requestAppConfirm(count.current ? "「" + app.name + "」已经用了 " + count.current + " 次" : "「" + app.name + "」要用你的模型",
-        (count.current ? "接着用的话再给它 " + CALLS_PER_ASK + " 次。" : "点「可以」就先给它 " + CALLS_PER_ASK + " 次，写一段字、画一张图、念一段话都算一次，画图和念话花的是图像、语音那边的钱。你选中的人和世界书只交给模型用，不会给这个 app。") + (app.src === "mine" ? "" : "它是别人做的，不放心就别给。"),
-        () => { granted.current = count.current + CALLS_PER_ASK; if (app.src !== "mine" && !(appOf(app.id) || {}).callOk) patchApp(app.id, { callOk: 1 }); ok(); }, "可以", () => no(new Error("这次没让它用模型")), { danger: false })).finally(() => { asking.current = null; });
+    // 花调用的两样都先过这里：别人做的头一次要点头，点过就记着，下次打开不再问（她 2026-12-24「每次退出重进都要问」）；
+    //   点过以后不限次数、不再中途问（同一天「调用上限去掉吧」），用了几次顶栏一直写着
+    const gate = () => { if (granted.current) { count.current++; setUsed(count.current); return Promise.resolve(); }
+      if (!asking.current) asking.current = new Promise((ok, no) => requestAppConfirm("「" + app.name + "」要用你的模型",
+        "点「可以」以后它就能一直用，不会再问。写一段字、画一张图、念一段话都算一次调用，画图和念话花的是图像、语音那边的钱；这次用了几次，最上面一直写着。你选中的人和世界书只交给模型用，不会给这个 app。它是别人做的，不放心就别给。",
+        () => { granted.current = true; if (appOf(app.id)) patchApp(app.id, { callOk: 1 }); ok(); }, "可以", () => no(new Error("这次没让它用模型")), { danger: false })).finally(() => { asking.current = null; });
       return asking.current.then(gate); };
     const work = async fn => { await gate(); setBusy(n => n + 1); try { return await fn(); } finally { if (live.current) setBusy(n => Math.max(0, n - 1)); } };
     const people = async ids => { const out = []; for (const id of ids) { const p = id === "me" ? { id: "me", name: pr.current.me.name, avatarImage: pr.current.me.avatarImage } : pr.current.allChars.find(x => x.id === id);
@@ -1002,5 +1003,5 @@
   }
   g.MakerBits = { Top, css, Face };
   window.MakerApp = MakerApp;
-  g.Maker = { dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC, CALLS_PER_ASK };
+  g.Maker = { dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
 })(window);
