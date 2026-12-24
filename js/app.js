@@ -7450,8 +7450,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const firstTxt = fD && !(sD && sD.getTime() <= fD.getTime()) ? "；你们第一次说话是 " + ylLabel(fD.getFullYear(), c.id) + (fD.getMonth() + 1) + "月" + fD.getDate() + "日" + (inY(first) ? "（就是这一年）" : "") : "";
     const stat = "【这一年你们的聊天】" + yL + "里你们在 " + days + " 天说过话，一共 " + ym.length + " 条消息" + sinceTxt + firstTxt + "。";
     // 不按时间排（她 2026-12-25「好流水账啊」：给了一串按月排好的事，他就照着一件件交代）——这些只是让他想起这一年的
-    const memText = mems.length ? "\n【这一年里记下来的一些事（不分先后，只是让你想起来）】\n" + mems.slice().sort(() => Math.random() - .5).map(m => "· " + String(m.text || "").replace(/\s+/g, " ").slice(0, 160)).join("\n") : "";
-    const tlText = tl.length ? "\n【你们的时间线上这一年的】\n" + tl.map(x => "· " + x.date + " " + (x.title || "") + (x.content ? "：" + String(x.content).slice(0, 80) : "")).join("\n") : "";
+    // 少给、去日子（她 2026-12-25 截图：又成了「8月20号…10月25号…11月…」一件件报日子）：整年四十条记忆加二十条时间线全交，
+    //   他就想样样都提；条目还带着日子，他就照着报。现在每次从这一年里随机挑十来条，日子抹掉，只留发生了什么
+    const noDate = s => String(s || "").replace(/\d{2,4}\s*[年./-]\s*\d{1,2}\s*[月./-]\s*\d{1,2}\s*[日号]?|\d{1,2}\s*月\s*\d{1,2}\s*[日号]|\d{1,2}\s*月(?:份|初|中旬|下旬|底)?|\d{4}\s*年/g, "").replace(/\s+/g, " ").replace(/^[\s，,：:·]+/, "").trim();
+    const shuffle = a => a.slice().sort(() => Math.random() - .5);
+    const pool = shuffle(mems.map(m => noDate(String(m.text || "").slice(0, 160))).concat(tl.map(x => noDate((x.title || "") + (x.content ? "：" + String(x.content).slice(0, 80) : ""))))).filter(Boolean).slice(0, 12);
+    const memText = pool.length ? "\n【这一年里的一些事（不分先后，只是让你想起来）】\n" + pool.map(x => "· " + x).join("\n") : "";
+    const tlText = "";
     const d = await runProbe(p, ctxFor(c), { voice: true,
       instruction: "现在是" + nL + "刚开头，" + yL + "过去了。你给 " + uN + " 写一封信，写你们俩的这一年。\n"
         + stat + memText + tlText + "\n"
