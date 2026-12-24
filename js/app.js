@@ -7415,7 +7415,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const ylDate = (ts, cid) => new Date(typeof vclockMap === "function" ? vclockMap(ts, cid) : ts);
   const ylLabel = (y, cid) => { try { const c = typeof vclockCfg === "function" ? vclockCfg(cid) : null; return typeof vclockYear === "function" ? vclockYear(y, c) : y + "年"; } catch (e) { return y + "年"; } };
   const ylDeliver = () => {
-    if ((prefsRef.current || {}).yearLetterOff) return;
+    // 设置里那一块撤了（她 2026-12-26「可以了，把设置里年末的信撤掉吧」）：默认所有人都收，不再看开关
     let all = ylLoad(), changed = false; const fresh = [];
     (charactersRef.current || characters || []).filter(ylChatted).forEach(c => {
       const v = ylDate(Date.now(), c.id); if (v.getMonth() !== 0) return;   // TA 那只钟上的一月才寄：六月才装上的不该收到去年的信
@@ -7469,15 +7469,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       return r;
     } catch (e) { ylPut(year, cid, { status: "failed", err: String((e && e.message) || e).slice(0, 80) }); throw e; }
   };
-  // 设置里「先拆一封看看」：现在就写一封给她看，不存、不进聊天，跨年那封照样来
-  const ylTry = cid => { const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) return Promise.reject(new Error("先挑一个人")); return ylWrite(c, ylDate(Date.now(), c.id).getFullYear()); };
-  try { window.__yearLetter = { load: ylLoad, open: ylOpen, trial: ylTry, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
+  // 给信箱、私聊信封、情侣空间读的那几样（设置里那一块 2026-12-26 撤了）
+  try { window.__yearLetter = { load: ylLoad, open: ylOpen, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
     // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
     quiet: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true, quiet: true } }); },
-    reopen: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: false } }); },
-    off: () => !!(prefsRef.current || {}).yearLetterOff,
-    setOff: v => { const p = { ...(prefsRef.current || {}), yearLetterOff: !!v }; setPrefs(p); saveJSON("x_prefs", p); } }; } catch (e) {}
+    reopen: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: false } }); } }; } catch (e) {}
   // 生日零点那封信：TA本人亲笔，走跟TA说话同一条（专线 → 线上）；落成聊天里一张信封，点开读全文
   const writeBdayLetter = async c => {
     const p = apiFor(c.id); if (!p) return false;

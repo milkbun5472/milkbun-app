@@ -8,7 +8,7 @@ test("投递：只在一月、一年一次、只投聊过天的正式角色；�
   assert.ok(i > 0 && j > i);
   const seg = app.slice(i, j);
   // 跟着各人的钟走（2026-12-24）：看 TA 那只钟是不是一月、刚过完哪一年；一人一年一封
-  assert.ok(seg.includes("const v = ylDate(Date.now(), c.id); if (v.getMonth() !== 0) return;") && seg.includes("if (y.items[c.id]) return;") && seg.includes("yearLetterOff"));
+  assert.ok(seg.includes("const v = ylDate(Date.now(), c.id); if (v.getMonth() !== 0) return;") && seg.includes("if (y.items[c.id]) return;"));
   assert.ok(app.includes("const ylDate = (ts, cid) => new Date(typeof vclockMap === \"function\" ? vclockMap(ts, cid) : ts);"));
   assert.ok(!/runProbe|callAI/.test(seg), "投的时候不许花钱");
   assert.ok(seg.includes('kind: "yearletter", year, content: "[年末的信] 还封着", contextExcluded: true'));
@@ -22,10 +22,11 @@ test("拆开：写好的落回私聊那张、进上下文；聊天历史认得�
   assert.ok(app.includes(': m.kind === "yearletter" ? "【你在 " + (m.year || "") + " 年底写给 " + uName'));
   assert.ok(app.includes('logFrom: "年末的信"'));
 });
-test("画面：主屏信箱、私聊信封、设置里先拆一封；外语挂译", () => {
+test("画面：主屏信箱、私聊信封；设置里不再有；外语挂译", () => {
   assert.ok(app.includes('screen === "home" && typeof YearLetterBox === "function" ? h(YearLetterBox,'));
   assert.ok(comp.includes('if (m.kind === "yearletter") return h(YearLetterCard,'));
-  assert.ok(ui.includes('page === "auto" && typeof YearLetterSetting === "function" ? h(YearLetterSetting) : null,'));
+  // 设置里那一块撤了（2026-12-26）：默认都收
+  assert.ok(!ui.includes("YearLetterSetting") && !comp.includes("function YearLetterSetting") && !app.includes("yearLetterOff"));
   assert.ok(comp.includes("transShow(txt, txtZh || undefined)") && comp.includes("transShow(ttl, ttlZh || undefined)"));
 });
 test("信纸：用情侣空间那套纸和字体，不用只拉了几个字的手写体；信里落了款不再补", () => {
