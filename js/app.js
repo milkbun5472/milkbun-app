@@ -7443,16 +7443,22 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const tl = (coupleTimeline || []).filter(x => x && x.characterId === c.id && String(x.date || "").indexOf(String(year)) === 0).slice(-20);   // 时间线上自动记的那几种照 TA 的钟写日子；她手填的照她填的日子
     const days = new Set(ym.map(m => ylDate(m.ts, c.id).toDateString())).size;
     const fD = isFinite(first) ? ylDate(first, c.id) : null;
-    const stat = "【这一年你们的聊天】" + yL + "里你们在 " + days + " 天说过话，一共 " + ym.length + " 条消息" + (fD ? "；你们第一次说话是 " + ylLabel(fD.getFullYear(), c.id) + (fD.getMonth() + 1) + "月" + fD.getDate() + "日" + (inY(first) ? "（就是这一年）" : "") : "") + "。";
+    // 情侣空间设过起始日就照它说在一起多久（她 2026-12-25「刚认识理论上应该是6月」）：起始日比第一条聊天还早（故事里早就认识、app 里后来才聊上），
+    //   就不再报「第一次说话」那天，免得他把那天当成认识的日子。coupleStart 给的已经是 TA 钟上的那一刻
+    const sv = typeof coupleStart === "function" ? coupleStart((couplesRef.current || {})[c.id], c.id) : 0, sD = sv ? new Date(sv) : null;
+    const sinceTxt = sD ? "；你们在一起是 " + ylLabel(sD.getFullYear(), c.id) + (sD.getMonth() + 1) + "月" + sD.getDate() + "日" : "";
+    const firstTxt = fD && !(sD && sD.getTime() <= fD.getTime()) ? "；你们第一次说话是 " + ylLabel(fD.getFullYear(), c.id) + (fD.getMonth() + 1) + "月" + fD.getDate() + "日" + (inY(first) ? "（就是这一年）" : "") : "";
+    const stat = "【这一年你们的聊天】" + yL + "里你们在 " + days + " 天说过话，一共 " + ym.length + " 条消息" + sinceTxt + firstTxt + "。";
     // 不按时间排（她 2026-12-25「好流水账啊」：给了一串按月排好的事，他就照着一件件交代）——这些只是让他想起这一年的
     const memText = mems.length ? "\n【这一年里记下来的一些事（不分先后，只是让你想起来）】\n" + mems.slice().sort(() => Math.random() - .5).map(m => "· " + String(m.text || "").replace(/\s+/g, " ").slice(0, 160)).join("\n") : "";
     const tlText = tl.length ? "\n【你们的时间线上这一年的】\n" + tl.map(x => "· " + x.date + " " + (x.title || "") + (x.content ? "：" + String(x.content).slice(0, 80) : "")).join("\n") : "";
     const d = await runProbe(p, ctxFor(c), { voice: true,
-      instruction: "现在是" + nL + "刚开头，" + yL + "过去了。你给 " + uN + " 写一封信。\n"
+      instruction: "现在是" + nL + "刚开头，" + yL + "过去了。你给 " + uN + " 写一封信，写你们俩的这一年。\n"
         + stat + memText + tlText + "\n"
         // 第四版（她 2026-12-25「这样不就是全部人又一套模板」）：前几版每次都给了信一个形状（从此刻写起、挑一两件、落在一件小事上），
         //   所有人就照同一个形状写。这版不规定形状，只说这封信要做到什么；怎么开头、怎么收、写多长由这个人自己的性子定。不给例子
-        + "这封信写的是 Ta，是你眼里的 Ta，不是你对自己的剖析。上面这些是让你想起这一年的，用不用、用哪些、怎么用都由你。\n"
+        // 第五版（她 2026-12-25「开始分析我了」「信本身就是应该写我俩的」）：「写的是 Ta」又被读成了对她的性格分析，去掉；写的是你们俩
+        + "这是写给 Ta 的信，是在跟 Ta 说话。上面这些是让你想起这一年的，用不用、用哪些、怎么用都由你。\n"
         + "照你这个人写：你平时怎么说话，这封信就怎么写，从哪儿开头、怎么收尾、写成什么样子、写多长，都是你自己的性子决定的。称呼和落款也是你自己的，落款写在信的最后一段。"
         + "从你们真的发生过的事、你对 Ta 真的看法里写，上面没有的事不编。最长不超过一千字。",
       schemaHint: "{\"title\":\"信的标题（可空）\",\"body\":\"信的正文，可以分段\"}", logFrom: "年末的信" });
