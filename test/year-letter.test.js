@@ -97,3 +97,9 @@ test("年末的信：在一起那天不再单列进提示词，只拿来判断�
   const n = app.indexOf("const ylWrite"), seg = app.slice(n, app.indexOf("const ylOpen", n));
   assert.ok(!seg.includes("你们在一起是") && seg.includes("const knownFrom = sD ?"));
 });
+
+test("年末的信：信纸能存图（同一套 loadShotLib），按钮不画进去；边框跟着整封高度", () => {
+  const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = comp.indexOf("function YearLetterSheet"), seg = comp.slice(i, comp.indexOf("\nfunction ", i + 10));
+  assert.ok(seg.includes("loadShotLib()") && seg.includes("data-yl-noshot") && seg.includes('"data-wk": "yearlettershot"') && seg.includes('position: "relative", paddingBottom: 22'));
+});

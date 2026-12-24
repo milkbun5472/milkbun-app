@@ -17918,6 +17918,22 @@ function useYearLetters() {
 //   信里自己落了款就不再补一行
 function YearLetterSheet({ title, body, who, year, onClose, font, paper, character, postYear }) {
   useEffect(() => { ylFestiveCss(); }, []);
+  // 存图（她 2026-12-26「这个信能弄个保存吗」）：跟情侣空间情书右上角那颗同一套（loadShotLib + saveImgOriginal），整张信纸一张长图；按钮自己不画进去
+  const sheetRef = useRef(null);
+  const [shotBusy, setShotBusy] = useState(false);
+  const saveShot = async () => {
+    const el = sheetRef.current; if (!el || shotBusy) return;
+    setShotBusy(true);
+    try {
+      const lib = await loadShotLib();
+      const url = await lib.domToPng(el, { width: el.clientWidth, height: el.scrollHeight, scale: 2, backgroundColor: getComputedStyle(el).backgroundColor || "#fff",
+        filter: n => !(n && n.getAttribute && n.getAttribute("data-yl-noshot")),
+        style: { height: el.scrollHeight + "px", maxHeight: "none", overflow: "visible", animation: "none", borderRadius: "0" } });
+      const ok = window.saveImgOriginal && await window.saveImgOriginal(url, "年末的信-" + String(who || "TA").slice(0, 12).replace(/[\\/:*?"<>|]/g, ""));
+      if (!ok) throw new Error("没存下来，再点一次");
+    } catch (er) { if (typeof window.__toast === "function") window.__toast("存图失败：" + ((er && er.message) || er)); }
+    finally { setShotBusy(false); }
+  };
   const pp = (typeof letterPaper === "function" && paper ? letterPaper(paper) : null) || { bg: YL_PAPER.bg, ink: YL_PAPER.ink, line: YL_PAPER.line };
   const fc = (typeof letterFontCss === "function" && font ? letterFontCss(font) : "") || "'Noto Serif SC','Songti SC',serif";
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
@@ -17968,9 +17984,11 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
   const lastPara = txt.slice(txt.lastIndexOf("\n\n") + 2).split("\n").filter(l => l.trim());
   const signed = (!!who && txt.split("\n").slice(-3).some(l => l.indexOf(who) >= 0 || (character && character.name && l.indexOf(character.name) >= 0)))
     || (txt.indexOf("\n\n") >= 0 && lastPara.length > 0 && lastPara.length <= 3 && lastPara.every(l => l.trim().length <= 14 && !/[。！？!?]$/.test(l.trim())));
-  return h("div", { "data-wk": "yearlettersheet", onClick: e => e.stopPropagation(), style: { position: "relative", width: "100%", maxWidth: 360, maxHeight: "80vh", overflowY: "auto", background: pp.bg, color: pp.ink,
-      borderRadius: 4, padding: "0 0 22px", boxShadow: "0 24px 60px rgba(0,0,0,.38), inset 0 0 0 1px rgba(0,0,0,.04)", animation: "wkpop .45s cubic-bezier(.2,1.3,.4,1) both",
+  return h("div", { ref: sheetRef, "data-wk": "yearlettersheet", onClick: e => e.stopPropagation(), style: { position: "relative", width: "100%", maxWidth: 360, maxHeight: "80vh", overflowY: "auto", background: pp.bg, color: pp.ink,
+      borderRadius: 4, padding: 0, boxShadow: "0 24px 60px rgba(0,0,0,.38), inset 0 0 0 1px rgba(0,0,0,.04)", animation: "wkpop .45s cubic-bezier(.2,1.3,.4,1) both",
       backgroundImage: "radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.55), transparent 60%), radial-gradient(90% 60% at 100% 100%, rgba(0,0,0,.05), transparent 70%)" } },
+    // 边框和梅枝跟着整封信的高度走（原来只有一屏高，信一长就停在半中间）：外层负责滚，这一层撑满内容
+    h("div", { style: { position: "relative", paddingBottom: 22 } },
     // 内框：一道细线压在纸边里面，像信笺印好的边
     h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 10, border: "1px solid " + pp.line, borderRadius: 2, pointerEvents: "none" } }),
     // 过年的样子：右下角一枝淡淡的梅，封蜡旁一枚新年邮戳
@@ -17978,6 +17996,8 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
       h("path", { d: "M0 58 C18 50 26 40 34 30 C40 22 48 18 58 14 M26 40 C30 46 38 48 44 47 M40 24 C42 18 40 12 36 8", fill: "none", stroke: "#5b4636", strokeWidth: 1.4, strokeLinecap: "round" }),
       [[58, 14, 4], [36, 8, 3.4], [44, 47, 3.6], [34, 30, 3], [48, 19, 2.6]].map(([x, y, r], i) => h("circle", { key: i, cx: x, cy: y, r, fill: "#c8424a" }))),
     postYear ? h("div", { style: { position: "absolute", right: 26, top: 26 } }, h(YlPostmark, { year: postYear, size: 50, color: pp.ink, rot: 12 })) : null,
+    h("button", { type: "button", "data-wk": "yearlettershot", "data-yl-noshot": "1", "aria-label": "这封信存成图", onClick: saveShot, disabled: shotBusy, className: "active:opacity-50 disabled:opacity-40",
+      style: { position: "absolute", left: 18, top: 18, zIndex: 2, minWidth: 36, height: 32, padding: "0 6px", background: "transparent", border: "none", color: pp.ink, opacity: .6, fontFamily: F_BODY, fontSize: fz(12) } }, shotBusy ? "…" : "存图"),
     h("div", { style: { position: "relative", padding: "30px 26px 0", textAlign: "center" } },
       // 头像只压一道跟纸同色的细边（她 2026-12-25「头像框那个红好丑」）
       character ? h("div", { "data-wk": "yearletterseal", style: { width: 50, height: 50, margin: "0 auto", borderRadius: 999, padding: 3, border: "1px solid " + pp.line, background: "rgba(255,255,255,.4)" } },
@@ -17990,8 +18010,8 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
     h("div", { style: { position: "relative", margin: "0 26px", fontFamily: fc, fontSize: fz(15.5), lineHeight: LH + "px", whiteSpace: "pre-wrap", wordBreak: "break-word",
         backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent " + (LH - 1) + "px, " + pp.line + " " + (LH - 1) + "px, " + pp.line + " " + LH + "px)", backgroundAttachment: "local" } }, transShow(txt, txtZh || undefined)),
     signed ? null : h("div", { style: { position: "relative", margin: "10px 26px 0", fontFamily: fc, fontSize: fz(15.5), textAlign: "right" } }, (who || "TA")),
-    onClose ? h("div", { style: { position: "relative", textAlign: "center", marginTop: 20 } }, h("button", { type: "button", "data-wk": "yearletterclose", onClick: onClose, className: "active:opacity-70",
-      style: { padding: "8px 26px", borderRadius: 999, border: "1px solid " + pp.line, background: "rgba(255,255,255,.35)", color: pp.ink, fontFamily: F_BODY, fontSize: fz(12.5), letterSpacing: ".2em" } }, "收好")) : null);
+    onClose ? h("div", { "data-yl-noshot": "1", style: { position: "relative", textAlign: "center", marginTop: 20 } }, h("button", { type: "button", "data-wk": "yearletterclose", onClick: onClose, className: "active:opacity-70",
+      style: { padding: "8px 26px", borderRadius: 999, border: "1px solid " + pp.line, background: "rgba(255,255,255,.35)", color: pp.ink, fontFamily: F_BODY, fontSize: fz(12.5), letterSpacing: ".2em" } }, "收好")) : null));
 }
 // 一个信封：封着的点了才写；写着的转圈；写好的点开看
 function YearLetterEnvelope({ c, it, year, onRead, small }) {
