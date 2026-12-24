@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雾夜案卷</title>
+<meta name="description" content="挑几个人当嫌疑人，打着手电搜现场、问话、拉红线，天亮前找出是谁">
+<meta name="theme-color" content="#16211e">
+<script type="image/svg+xml" id="appicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20M7.6 11.8c.4-1.6 1.200-2.400 2.400-2.400s2 .8 2.400 2.400M10 7.200v.01"/></svg></script>
+<style>
+:root{--night:#16211e;--night2:#21312c;--manila:#dcbf87;--manila2:#c9a767;--paper:#f3ead6;--ink:#2a2620;--soft:#6d604c;--red:#b0281f;--lamp:#f6d58a;--cork:#b98a56;
+ --song:"Songti SC","Noto Serif SC",STSong,serif;--type:"American Typewriter","Courier New",ui-monospace,monospace;--kai:"Kaiti SC",STKaiti,KaiTi,serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--ink);font:15px/1.65 "PingFang SC",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:inherit}
+button:disabled{opacity:.45}
+textarea,input{font:inherit;font-size:16px;color:inherit;border:0;background:none;outline:none;width:100%;min-width:0;border-radius:0;padding:0}
+[hidden]{display:none!important}
+#app{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+.scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;position:relative}
+.wrap{overflow-wrap:anywhere;white-space:pre-wrap}
+/* ── 档案柜 ── */
+.cab{min-height:100%;padding:18px 16px 34px;background:radial-gradient(120% 46% at 50% 0,rgba(246,213,138,.24),transparent 70%),repeating-linear-gradient(90deg,rgba(255,255,255,.012) 0 2px,transparent 2px 5px),linear-gradient(#16211e,#24362f 60%,#1a2723)}
+.lampbox{height:132px;display:flex;justify-content:center;pointer-events:none}
+.lampbox svg{height:132px}
+.beam{animation:hum 6s infinite}
+@keyframes hum{0%,93%,100%{opacity:.5}95%{opacity:.28}97%{opacity:.46}}
+.folder{position:relative;margin:16px 0 26px;padding:24px 20px 22px;background:linear-gradient(170deg,#e6cc98,var(--manila) 50%,#cfae70);border-radius:2px 6px 5px 5px;box-shadow:0 1px 0 #efdcb2 inset,0 14px 24px rgba(0,0,0,.45)}
+.folder:before{content:attr(data-tab);position:absolute;left:0;top:-23px;height:24px;padding:3px 16px 0;background:#e6cc98;border-radius:7px 9px 0 0;font:600 12.5px/20px var(--type);color:#6a5228;letter-spacing:1px}
+.folder h1{margin:0;font:700 27px/1.3 var(--song)}
+.lab{font-size:13px;color:#735a30;margin:20px 0 8px}
+.rowx{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pola{position:relative;width:70px;padding:5px 5px 4px;background:#fbf8f0;box-shadow:0 3px 7px rgba(0,0,0,.35);text-align:center;font:13px/1.3 var(--kai)}
+.pola:nth-child(odd){transform:rotate(-2.5deg)}.pola:nth-child(even){transform:rotate(2deg)}
+.pic{display:block;width:100%;aspect-ratio:1;background:#8a8577 center/cover;color:#f3ead6;font:600 26px/60px var(--song);text-align:center;overflow:hidden}
+.pola b{display:block;font-weight:400;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.addp{width:70px;height:86px;border:1.5px dashed #8b6d38;color:#6a5228;font-size:13px;text-align:center;line-height:1.4}
+.addp i{display:block;font:300 27px/30px system-ui;font-style:normal}
+.stampset{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.stampset button{min-height:44px;text-align:center;font:600 15px var(--song);color:#7a6236;border:1.5px solid rgba(122,98,54,.45);border-radius:3px;white-space:nowrap}
+.stampset button[aria-pressed=true]{color:var(--red);border-color:var(--red);box-shadow:inset 0 0 0 2px #dcbf87,inset 0 0 0 3px var(--red);transform:rotate(-1.5deg)}
+.lineinput{border-bottom:1.5px solid #8b6d38;min-height:44px;padding:9px 0;resize:none;display:block;line-height:1.6}
+::placeholder{color:#8a7349}
+.go{display:block;width:100%;min-height:52px;margin-top:22px;background:var(--red);color:#fff3df;font:700 18px var(--song);letter-spacing:3px;text-align:center;border-radius:3px;box-shadow:0 3px 0 #751610,0 9px 14px rgba(0,0,0,.28)}
+.go:active{transform:translateY(3px);box-shadow:0 0 0 #751610}
+.small{font-size:12.5px;color:#735a30;text-align:center;margin:10px 0 0}
+.link{min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:4px;font-size:14px;color:inherit}
+.err{margin-top:12px;padding:10px 12px;background:#fbe9e2;color:#8c1d15;font-size:13.5px;overflow-wrap:anywhere}
+.shelf{color:#cfd9d1}
+.shelf h2{font:600 17px var(--song);margin:0 0 10px;color:#e9dfc4}
+.drawer{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:70px;margin-bottom:7px;padding:10px 16px 10px 12px;background:linear-gradient(#3c5148,#2b3d36);border-radius:3px;box-shadow:0 1px 0 #597166 inset,0 4px 7px rgba(0,0,0,.4)}
+.drawer .card{flex:1;min-width:0;background:var(--paper);color:var(--ink);padding:6px 11px;box-shadow:inset 0 0 0 1px #cbbd9c}
+.drawer .card b{display:block;font:600 16px/1.4 var(--song);overflow-wrap:anywhere}
+.drawer .card span{font-size:12.5px;color:var(--soft)}
+.drawer .grade{flex:none;width:42px;height:42px;border-radius:50%;border:2px solid;display:grid;place-items:center;font:700 20px var(--song);color:#e0a08f;transform:rotate(-9deg)}
+/* ── 立案中：打字机 ── */
+.typing{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:#e9dfc4;text-align:center;padding:20px}
+.typing svg{width:220px}.keys rect{animation:key .9s infinite}.keys rect:nth-child(3n){animation-delay:.25s}.keys rect:nth-child(4n+1){animation-delay:.5s}
+@keyframes key{0%,60%,100%{transform:none}30%{transform:translateY(3px)}}
+.sheet{animation:roll 9s linear infinite}@keyframes roll{0%{transform:translateY(34px)}100%{transform:translateY(-4px)}}
+/* ── 案子里 ── */
+.head{flex:none;display:flex;align-items:center;gap:12px;padding:8px 14px 10px;color:#e9dfc4;background:var(--night)}
+.head .t{flex:1;min-width:0}.head .t b{display:block;font:600 18px/1.3 var(--song);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.head .t span{font-size:12.5px;color:#a9b8ae}
+.clock{flex:none;width:44px;height:44px}
+.clock line{transition:transform .8s cubic-bezier(.3,1.4,.5,1);transform-origin:50px 50px}
+nav{flex:none;display:flex;gap:4px;padding:0 8px;background:#101916}
+nav button{flex:1;min-height:52px;text-align:center;font:600 15px var(--song);color:#93a398;position:relative;border-radius:0 0 8px 8px;white-space:nowrap}
+nav button[aria-selected=true]{background:var(--manila);color:#4b3813;box-shadow:0 4px 8px rgba(0,0,0,.4)}
+.plan{min-height:100%;padding:16px 14px 26px;background:#e9dec2;background-image:linear-gradient(rgba(90,120,130,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(90,120,130,.12) 1px,transparent 1px);background-size:18px 18px}
+.brief{position:relative;padding:14px 15px;background:var(--paper);box-shadow:0 3px 8px rgba(60,40,10,.25);margin-bottom:18px;transform:rotate(-.4deg)}
+.brief:before{content:"";position:absolute;right:18px;top:-9px;width:14px;height:34px;border:2.5px solid #8d9297;border-radius:8px;background:none}
+.brief h3{margin:0 24px 5px 0;font:600 17px/1.4 var(--song)}.brief p{margin:0;font-size:14.5px}
+.rooms{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;border:3px solid #37474a;background:#37474a}
+.rooms button{position:relative;min-height:112px;padding:10px;margin:1.5px;background:#f3ead6;text-align:left;transition:background .3s}
+.rooms button:active{background:#fff3cb}
+.rooms button b{display:block;font:600 16.5px/1.35 var(--song);overflow-wrap:anywhere}
+.rooms button span{display:block;font-size:12.5px;color:var(--soft)}
+.rooms button:after{content:"";position:absolute;right:16px;bottom:-4px;width:26px;height:6px;background:#f3ead6}
+.rooms .mini{display:flex;gap:3px;margin-top:8px}.rooms .mini i{width:9px;height:9px;border:1.5px solid #6b7b7d;border-radius:50%}.rooms .mini i.on{background:#6b7b7d}.rooms .mini i.hit{background:var(--red);border-color:var(--red)}
+/* 房间 + 手电 */
+.room{position:absolute;inset:0;z-index:4;background:#0b0f0e;display:flex;flex-direction:column;animation:in .35s}
+@keyframes in{from{opacity:0;transform:scale(1.05)}}
+.stage{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;cursor:none}
+.wall{position:absolute;left:0;right:0;top:0;height:64%;background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 16px,transparent 16px 34px),var(--w)}
+.wall:after{content:"";position:absolute;left:0;right:0;bottom:0;height:15px;background:linear-gradient(#5e4531,#3d2b1d)}
+.floor{position:absolute;left:0;right:0;top:64%;bottom:0;background:repeating-linear-gradient(94deg,rgba(0,0,0,.22) 0 1.5px,transparent 1.5px 46px),linear-gradient(#7b5a3c,#4e3724)}
+.thing{position:absolute;transform:translate(-50%,0)}.thing svg{display:block;width:100%;overflow:visible;filter:drop-shadow(0 7px 5px rgba(0,0,0,.4))}
+.thing.hit:after{content:"";position:absolute;left:50%;top:42%;width:24px;height:24px;margin-left:-12px;border:2.5px solid var(--red);border-radius:50%;background:rgba(176,40,31,.2)}
+.dark{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--x,50%) var(--y,40%),rgba(255,226,150,.2) 0,rgba(255,220,140,.06) 84px,rgba(6,10,9,.66) 132px,rgba(5,8,7,.93) 200px)}
+.roombar{flex:none;min-height:128px;background:#121a18;color:#e9dfc4;padding:12px 14px 14px}
+.roombar .see{font-size:14px;color:#b7c3ba;min-height:23px}
+.roombar .do{display:flex;gap:10px;margin-top:10px}
+.lampbtn{flex:1;min-height:48px;background:var(--lamp);color:#3b2a08;font:600 16px var(--song);text-align:center;border-radius:3px;padding:0 10px}
+.dim{min-height:48px;padding:0 16px;border:1.5px solid #55685f;border-radius:3px;white-space:nowrap}
+.bagwrap{position:absolute;inset:0;z-index:9;background:rgba(5,9,8,.72);display:flex;align-items:center;justify-content:center;padding:26px;animation:fade .25s}@keyframes fade{from{opacity:0}}
+.bag{position:relative;width:100%;max-width:310px;padding:44px 20px 20px;background:linear-gradient(115deg,rgba(255,255,255,.35),transparent 32%),#e4e2d6;border-radius:4px;box-shadow:0 18px 34px rgba(0,0,0,.6);animation:drop .5s cubic-bezier(.2,1.3,.4,1)}
+@keyframes drop{from{transform:translateY(-70%) rotate(-9deg);opacity:0}}
+.bag:before{content:"物 证";position:absolute;left:0;right:0;top:0;height:28px;background:var(--red);color:#fff;font:600 14px/28px var(--song);letter-spacing:8px;text-indent:8px;text-align:center}
+.bag h3{margin:0 0 6px;font:600 21px/1.35 var(--song)}.bag p{margin:0;font-size:15px}
+.bag .go{margin-top:18px;min-height:46px;font-size:16px}
+/* ── 问话 ── */
+.ask{min-height:100%;background:radial-gradient(70% 230px at 50% 60px,rgba(246,213,138,.36),transparent),#1b2522;color:#e9dfc4;padding:14px 14px 20px}
+.lineup{display:flex;gap:9px;overflow-x:auto;scrollbar-width:none;padding:4px 2px 12px}
+.lineup .pola{flex:none;width:68px;color:var(--ink);opacity:.62;transition:.25s}.lineup .pola[aria-pressed=true]{opacity:1;transform:translateY(-3px) scale(1.05)}
+.who{text-align:center;padding:4px 0 14px}.who .pic{width:112px;margin:0 auto;aspect-ratio:1;border-radius:3px;font-size:46px;line-height:112px;box-shadow:0 -22px 48px rgba(246,213,138,.32),0 10px 22px rgba(0,0,0,.6)}
+.who h3{margin:12px 0 0;font:600 21px var(--song)}.who p{margin:2px 0 0;font-size:13.5px;color:#a9b8ae}
+.script{background:var(--paper);color:var(--ink);padding:18px 16px 16px;box-shadow:0 5px 14px rgba(0,0,0,.45);font-size:15.5px}
+.script h4{margin:0 0 10px;font:600 14px var(--type);letter-spacing:2px;color:var(--soft);border-bottom:1px solid #cdbf9f;padding-bottom:7px}
+.ln{margin:0 0 11px;animation:fade .4s}.ln small{display:block;font-size:12px;color:var(--soft)}.ln.me{color:#7a2018}.ln.ev{font-size:13px;color:var(--soft);border-left:3px solid var(--red);padding-left:9px}
+.dots i{display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:#8d7a5a;animation:dot 1.1s infinite}.dots i:nth-child(2){animation-delay:.16s}.dots i:nth-child(3){animation-delay:.32s}@keyframes dot{40%{transform:translateY(-5px)}80%{transform:none}}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.quick button{min-height:44px;padding:0 13px;border:1px solid #5b6f65;border-radius:3px;font-size:14px;color:#d8dfd2}
+.askbar{flex:none;background:#101916;padding:9px 12px 10px;color:#e9dfc4}
+.held{display:flex;align-items:center;gap:8px;font-size:13px;padding:0 0 7px}.held b{flex:1;min-width:0;color:var(--lamp);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.askbar .in{display:flex;gap:9px;align-items:flex-end}.askbar textarea{flex:1;min-height:44px;max-height:110px;padding:10px 12px;line-height:24px;background:#24322d;border-radius:3px;resize:none}.askbar ::placeholder{color:#84958b}
+.askbar .in button{flex:none;min-height:44px;padding:0 13px;border-radius:3px;white-space:nowrap}
+/* 盖上来的一叠 */
+.over{position:absolute;inset:0;z-index:8;background:rgba(5,9,8,.7);display:flex;align-items:flex-end;animation:fade .2s}.over>div{width:100%;max-height:78%;overflow-y:auto;background:var(--manila);padding:18px 16px 22px;animation:up .32s cubic-bezier(.2,.9,.3,1)}@keyframes up{from{transform:translateY(100%)}}
+.over h3{margin:0 0 12px;font:600 19px var(--song)}
+.slip{display:block;width:100%;min-height:54px;margin-bottom:8px;padding:9px 13px;background:var(--paper);box-shadow:0 2px 4px rgba(70,45,10,.3)}.slip b{display:block;font:600 16px/1.4 var(--song)}.slip span{display:block;font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.slip[aria-pressed=true]{box-shadow:inset 0 0 0 2.5px var(--red)}
+/* ── 软木板 ── */
+.boardtop{flex:none;display:flex;align-items:center;gap:8px;padding:6px 12px;background:#6b4a2b;color:#f7e8cd;font-size:13px}.boardtop span{flex:1;min-width:0}.boardtop button{flex:none;min-height:44px;padding:0 10px;white-space:nowrap;border:1px solid #a9855a;border-radius:3px}
+.boardtop button[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+.board{position:relative;min-height:100%;background:radial-gradient(rgba(70,40,10,.32) 1px,transparent 1.6px) 0 0/9px 9px,radial-gradient(rgba(255,230,180,.24) 1px,transparent 1.5px) 4px 5px/11px 11px,var(--cork);box-shadow:inset 0 0 40px rgba(60,30,0,.45)}
+.board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.pin{position:absolute;width:104px;padding:13px 8px 8px;background:var(--paper);box-shadow:0 5px 8px rgba(40,20,0,.42);touch-action:none;user-select:none;-webkit-user-select:none;font-size:12.5px;line-height:1.4}
+.pin:before{content:"";position:absolute;left:50%;top:-5px;width:13px;height:13px;margin-left:-6.500px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8d7c,#a51d14);box-shadow:1px 3px 3px rgba(0,0,0,.4);z-index:3}
+.pin b{display:block;font:600 14px/1.35 var(--song);overflow-wrap:anywhere}.pin.person{width:80px;padding:12px 5px 5px;background:#fbf8f0;text-align:center}.pin.note{background:#f0dd7d;font:14.5px/1.45 var(--kai);overflow-wrap:anywhere}
+.pin.sel{outline:3px solid var(--red)}.pin.up{z-index:5;box-shadow:0 14px 18px rgba(40,20,0,.4)}
+/* ── 结案 ── */
+.close{min-height:100%;padding:18px 16px 30px;background:linear-gradient(#e2c78f,var(--manila))}
+.close h2{margin:0 0 4px;font:700 24px var(--song)}
+.close textarea{border-bottom:1.5px solid #8b6d38;min-height:84px;resize:none;line-height:28px;background:repeating-linear-gradient(transparent 0 27px,rgba(139,109,56,.35) 27px 28px) local;display:block}
+.pick .pola{color:var(--ink)}.pick .pola[aria-pressed=true]{outline:3px solid var(--red)}
+.news{position:relative;min-height:100%;padding:18px 18px 40px;background:#eee7d6;color:#26231d}
+.mast{text-align:center;border-bottom:4px double #26231d;padding-bottom:8px}.mast b{font:700 34px/1.2 var(--song);letter-spacing:6px;text-indent:6px;display:block}.mast span{font-size:12px}
+.news h2{margin:16px 0 8px;font:700 25px/1.35 var(--song);overflow-wrap:anywhere}
+.news .body{font:16px/1.9 var(--song)}
+.news h3{margin:24px 0 6px;padding-top:12px;border-top:1px solid #26231d;font:600 17px var(--song)}
+.big{position:absolute;right:16px;top:70px;z-index:2;padding:3px 13px;border:4px solid var(--red);color:var(--red);font:800 29px/1.35 var(--song);letter-spacing:5px;text-indent:5px;transform:rotate(-14deg);animation:slam .45s .3s cubic-bezier(.2,1.5,.5,1) backwards;mix-blend-mode:multiply;border-radius:4px;pointer-events:none}
+@keyframes slam{from{transform:rotate(-14deg) scale(3);opacity:0}}
+.photo{display:block;width:100%;filter:sepia(.25) contrast(1.04);margin:10px 0}
+.acts{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}.acts button{flex:1 1 44%;min-height:46px;padding:0 8px;border:1.5px solid #26231d;text-align:center;font:600 15px var(--song);white-space:nowrap}
+.kv{font-size:14.5px;margin:0 0 8px}.kv b{font-weight:600}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s), S = v => String(v == null ? "" : v).trim();
+// 建一个节点：el("div.类名", {属性}, 孩子…)；字一律走 textContent
+function el(tag, props, ...kids) {
+  const [t, ...cls] = tag.split("."), n = document.createElement(t || "div"); if (cls.length) n.className = cls.join(" ");
+  for (const k in props || {}) { const v = props[k]; if (v == null || v === false) continue; if (k === "on") n.addEventListener("click", v); else if (k === "style") n.style.cssText = v; else if (k === "value") n.value = v; else if (k === "disabled") n.disabled = !!v; else n.setAttribute(k, v); }
+  kids.flat(3).forEach(x => { if (x != null && x !== false) n.append(x.nodeType ? x : document.createTextNode(String(x))); }); return n;
+}
+const svg = (html, cls) => { const d = el("div" + (cls ? "." + cls : "")); d.innerHTML = html; return d; };   // 只喂这份文件里自己写好的图形
+
+/* ───────── 图形 ───────── */
+const LAMP = '<svg viewBox="0 0 260 132"><defs><linearGradient id="lb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d58a" stop-opacity=".75"/><stop offset="1" stop-color="#f6d58a" stop-opacity="0"/></linearGradient><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d9a78"/><stop offset="1" stop-color="#1f5b43"/></linearGradient></defs><path class="beam" d="M74 52h112l66 80H8z" fill="url(#lb)"/><path d="M130 46v66" stroke="#c39a4c" stroke-width="7"/><path d="M96 124c0-9 14-13 34-13s34 4 34 13z" fill="#a27c35"/><path d="M78 52c2-26 18-36 52-36s50 10 52 36z" fill="url(#lg)"/><path d="M88 42c4-13 15-19 31-20" stroke="#9ed6ba" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/><rect x="73" y="50" width="114" height="6" rx="3" fill="#d5ae5c"/><circle cx="130" cy="13" r="5" fill="#d5ae5c"/><path d="M158 56v22" stroke="#d5ae5c" stroke-width="1.6"/><circle cx="158" cy="80" r="3" fill="#d5ae5c"/></svg>';
+const TYPER = '<svg viewBox="0 0 220 170"><g class="sheet"><rect x="62" y="6" width="96" height="78" fill="#f3ead6"/><path d="M72 20h60M72 31h74M72 42h68M72 53h40" stroke="#6d604c" stroke-width="3" stroke-dasharray="9 3 5 4"/></g><rect x="34" y="62" width="152" height="20" rx="10" fill="#0f1614"/><circle cx="30" cy="72" r="9" fill="#46584f"/><circle cx="190" cy="72" r="9" fill="#46584f"/><path d="M40 82h140l22 66c2 8-2 14-10 14H28c-8 0-12-6-10-14z" fill="#31443c"/><path d="M52 90h116l6 18H46z" fill="#1b2723"/><g class="keys" fill="#e9dfc4"><rect x="48" y="116" width="13" height="8" rx="4"/><rect x="66" y="116" width="13" height="8" rx="4"/><rect x="84" y="116" width="13" height="8" rx="4"/><rect x="102" y="116" width="13" height="8" rx="4"/><rect x="120" y="116" width="13" height="8" rx="4"/><rect x="138" y="116" width="13" height="8" rx="4"/><rect x="156" y="116" width="13" height="8" rx="4"/><rect x="44" y="131" width="13" height="8" rx="4"/><rect x="62" y="131" width="13" height="8" rx="4"/><rect x="80" y="131" width="13" height="8" rx="4"/><rect x="98" y="131" width="13" height="8" rx="4"/><rect x="116" y="131" width="13" height="8" rx="4"/><rect x="134" y="131" width="13" height="8" rx="4"/><rect x="152" y="131" width="13" height="8" rx="4"/><rect x="70" y="146" width="80" height="8" rx="4"/></g></svg>';
+// 家具：wall 挂墙上，floor 摆地上；w＝占屏宽的百分之几
+const G = (vb, s) => '<svg viewBox="0 0 ' + vb + '">' + s + '</svg>';
+const THINGS = {
+  window: { on: "wall", w: 27, s: G("100 120", '<rect x="6" y="6" width="88" height="104" fill="#5a4130"/><rect x="13" y="13" width="74" height="90" fill="#2c4356"/><circle cx="66" cy="34" r="11" fill="#dfe6da" opacity=".85"/><path d="M13 78c18-10 30 4 46-4s20-4 28-2v31H13z" fill="#8fa6ae" opacity=".4"/><path d="M50 13v90M13 58h74" stroke="#5a4130" stroke-width="5"/><path d="M0 2c12 30 10 70 2 112h16C24 74 26 34 26 2zM100 2C88 32 90 72 98 114H82C76 74 74 34 74 2z" fill="#7f2f2a"/><rect x="-3" y="0" width="106" height="6" rx="3" fill="#b88a42"/>') },
+  painting: { on: "wall", w: 27, s: G("120 96", '<path d="M60 -8L26 8M60 -8l34 16" stroke="#2c211a" stroke-width="1.6"/><rect x="2" y="6" width="116" height="86" fill="#a87a35"/><rect x="8" y="12" width="104" height="74" fill="#6f4d1e"/><rect x="13" y="17" width="94" height="64" fill="#8fa39a"/><path d="M13 62l24-22 16 14 22-26 32 32v21H13z" fill="#445b52"/><path d="M13 71c30-7 60 3 94-3v13H13z" fill="#33433f"/><circle cx="85" cy="30" r="6" fill="#e7c987"/>') },
+  clock: { on: "wall", w: 19, s: G("70 130", '<path d="M8 20C8 6 20 0 35 0s27 6 27 20v106H8z" fill="#5b3820"/><rect x="14" y="58" width="42" height="60" fill="#2b1a10"/><circle cx="35" cy="30" r="21" fill="#e9dcbb" stroke="#b88a42" stroke-width="3"/><path d="M35 30V16M35 30l9 6" stroke="#2a2620" stroke-width="3" stroke-linecap="round"/><path d="M35 60v34" stroke="#c89b4c" stroke-width="2.500"/><circle cx="35" cy="98" r="8" fill="#c89b4c"/>') },
+  mirror: { on: "wall", w: 20, s: G("80 116", '<ellipse cx="40" cy="58" rx="38" ry="56" fill="#a87a35"/><ellipse cx="40" cy="58" rx="31" ry="48" fill="#93a8a8"/><path d="M20 74L52 24M32 88l30-46" stroke="#dfe9e6" stroke-width="5" opacity=".55" stroke-linecap="round"/>') },
+  shelf: { on: "wall", w: 31, s: G("130 120", '<rect width="130" height="120" fill="#4f321d"/><path d="M7 7h116v30H7zM7 44h116v31H7zM7 82h116v32H7z" fill="#2b1a10"/><g><path d="M12 12h9v25h-9z" fill="#8c3a2d"/><path d="M22 15h7v22h-7z" fill="#c2a060"/><path d="M30 11h11v26H30z" fill="#3f5f58"/><path d="M42 17h8v20h-8z" fill="#7a6a4c"/><path d="M58 15l8-2 6 23-8 2z" fill="#9a5a36"/><path d="M86 22h24v15H86z" fill="#b88a42"/><path d="M12 50h12v25H12z" fill="#37505f"/><path d="M25 54h8v21h-8z" fill="#a3453a"/><path d="M34 49h9v26h-9z" fill="#c7b07b"/><path d="M52 62h34v5H52zM54 67h32v4H54zM51 71h36v4H51z" fill="#6f7f5c"/><path d="M98 52h9v23h-9z" fill="#5a3f5c"/><path d="M108 49h10v26h-10z" fill="#b5803e"/><path d="M12 88h10v26H12z" fill="#7a6a4c"/><path d="M23 91h12v23H23z" fill="#8c3a2d"/><path d="M36 87h7v27h-7z" fill="#3f5f58"/><circle cx="76" cy="103" r="11" fill="#8a9b93"/><path d="M98 90h20v24H98z" fill="#3b2415"/></g>') },
+  phone: { on: "wall", w: 16, s: G("70 90", '<rect x="8" y="4" width="54" height="78" rx="5" fill="#2a2420"/><circle cx="35" cy="34" r="17" fill="#c9b98f"/><circle cx="35" cy="34" r="7" fill="#2a2420"/><g fill="#2a2420"><circle cx="35" cy="21" r="2.400"/><circle cx="46" cy="27" r="2.400"/><circle cx="48" cy="38" r="2.400"/><circle cx="24" cy="27" r="2.400"/><circle cx="22" cy="38" r="2.400"/></g><path d="M0 18c-4 16-4 30 0 46l8-3V21z" fill="#151210"/><path d="M4 64c4 24 24 28 30 16" stroke="#151210" stroke-width="3" fill="none"/>') },
+  desk: { on: "floor", w: 46, s: G("180 112", '<rect y="42" width="180" height="11" fill="#7b5030"/><path d="M8 53h48v56H8zM124 53h48v56h-48z" fill="#5b3820"/><path d="M13 58h38v14H13zM13 76h38v14H13zM13 94h38v12H13zM129 58h38v14h-38zM129 76h38v30h-38z" fill="#6b4527"/><g fill="#c89b4c"><circle cx="32" cy="65" r="2.500"/><circle cx="32" cy="83" r="2.500"/><circle cx="148" cy="65" r="2.500"/></g><path d="M28 42V24" stroke="#b88a42" stroke-width="3"/><path d="M10 25c2-12 8-16 18-16s16 4 18 16z" fill="#2f7a5b"/><path d="M78 36l40-3 4 8H80z" fill="#efe5cc"/><path d="M140 42V30h13v12z" fill="#3b4a55"/><path d="M146 30l8-18" stroke="#d9d0b8" stroke-width="2"/>') },
+  bed: { on: "floor", w: 52, s: G("200 110", '<path d="M4 16h14v92H4zM184 40h12v68h-12z" fill="#5b3820"/><rect x="18" y="58" width="168" height="34" fill="#6b4527"/><path d="M18 46c30-8 140-8 168 2v26H18z" fill="#8a3f36"/><path d="M18 40h52c8 0 8 24 0 24H18z" fill="#efe5cc"/><path d="M74 50c36 8 74 6 112-2v26H70z" fill="#a2554a"/>') },
+  sofa: { on: "floor", w: 46, s: G("180 96", '<path d="M22 8c0-6 6-8 12-8h112c6 0 12 2 12 8v44H22z" fill="#3f5f58"/><path d="M88 2h4v48h-4z" fill="#2d4640"/><rect x="18" y="46" width="144" height="26" rx="6" fill="#4f746b"/><path d="M0 34c0-10 22-12 24 0v50H0zM180 34c0-10-22-12-24 0v50h24z" fill="#355149"/><path d="M10 84h10v12H10zM160 84h10v12h-10z" fill="#3d2b1d"/><path d="M40 24l28 4-4 24-28-4z" fill="#c2a060"/>') },
+  safe: { on: "floor", w: 27, s: G("100 104", '<rect width="100" height="98" rx="4" fill="#4a565a"/><rect x="8" y="8" width="84" height="82" rx="3" fill="#5f6d71" stroke="#364045" stroke-width="3"/><circle cx="42" cy="48" r="17" fill="#39444a" stroke="#c89b4c" stroke-width="3"/><path d="M42 35v7" stroke="#e9dcbb" stroke-width="3"/><path d="M74 34v28M64 48h20" stroke="#c89b4c" stroke-width="5" stroke-linecap="round"/><path d="M10 98h14v6H10zM76 98h14v6H76z" fill="#2a3135"/>') },
+  trunk: { on: "floor", w: 34, s: G("130 86", '<path d="M4 34C4 10 16 2 32 2h66c16 0 28 8 28 32z" fill="#7b5030"/><rect x="4" y="34" width="122" height="50" fill="#64401f"/><path d="M4 32h122v7H4z" fill="#b88a42"/><path d="M26 3h9v81h-9zM95 3h9v81h-9z" fill="#3d2615"/><rect x="55" y="28" width="20" height="22" rx="2" fill="#c89b4c"/><circle cx="65" cy="39" r="3" fill="#3d2615"/>') },
+  piano: { on: "floor", w: 48, s: G("190 122", '<rect y="0" width="190" height="66" fill="#241a17"/><rect x="10" y="9" width="170" height="38" fill="#33251f"/><path d="M66 14h58v30H66z" fill="#efe5cc"/><path d="M71 22h48M71 28h48M71 34h34" stroke="#6d604c"/><path d="M0 62h190v18H0z" fill="#efe5cc"/><g fill="#1b1412"><path d="M8 62h6v11H8zM20 62h6v11h-6zM40 62h6v11h-6zM52 62h6v11h-6zM64 62h6v11h-6zM84 62h6v11h-6zM96 62h6v11h-6zM116 62h6v11h-6zM128 62h6v11h-6zM140 62h6v11h-6zM160 62h6v11h-6zM172 62h6v11h-6z"/></g><path d="M0 80h190v8H0zM6 88h13v32H6zM171 88h13v32h-13zM40 88h110v28H40z" fill="#241a17"/>') },
+  stove: { on: "floor", w: 38, s: G("140 124", '<path d="M0 0h140v12H0z" fill="#8a7f70"/><path d="M8 12h124v112H8z" fill="#6f6456"/><path d="M30 124V62c0-28 80-28 80 0v62z" fill="#17110e"/><path d="M44 120c4-22 14-18 18-40 14 12 10 22 16 24 4-6 4-10 4-14 12 12 14 22 12 30z" fill="#d8752c"/><path d="M58 120c2-12 10-12 12-24 8 10 12 16 10 24z" fill="#f6d58a"/><path d="M36 122h68" stroke="#3d2615" stroke-width="7" stroke-linecap="round"/>') },
+  plant: { on: "floor", w: 22, s: G("90 130", '<path d="M45 92C40 60 20 50 6 54c8-14 30-6 36 12C38 36 26 22 14 18c20-6 34 14 34 40C52 30 62 14 78 12 70 24 58 40 54 66c8-18 24-22 34-12-16-2-30 14-36 38z" fill="#41684e"/><path d="M20 88h50l-7 40H27z" fill="#9a5a36"/><path d="M17 84h56v10H17z" fill="#b06c44"/>') },
+  cabinet: { on: "floor", w: 32, s: G("120 144", '<path d="M0 0h120v10H0z" fill="#7b5030"/><rect x="5" y="10" width="110" height="126" fill="#5b3820"/><path d="M11 16h46v112H11zM63 16h46v112H63z" fill="#6b4527" stroke="#40270f" stroke-width="2"/><circle cx="51" cy="74" r="3.500" fill="#c89b4c"/><circle cx="69" cy="74" r="3.500" fill="#c89b4c"/><path d="M8 136h12v8H8zM100 136h12v8h-12z" fill="#3d2615"/>') },
+  table: { on: "floor", w: 36, s: G("140 92", '<ellipse cx="70" cy="34" rx="70" ry="14" fill="#7b5030"/><ellipse cx="70" cy="31" rx="68" ry="12" fill="#efe5cc"/><path d="M4 36c10 14 122 14 132 0l-6 20c-20 12-100 12-120 0z" fill="#ddd0b0"/><path d="M62 62h16l4 24H58z" fill="#5b3820"/><path d="M44 90c4-8 48-8 52 0z" fill="#4a2d18"/><path d="M36 18h20v8c0 5-20 5-20 0z" fill="#f7f1e2"/><path d="M82 26l3-18h10l3 18z" fill="#6b8f86"/><path d="M56 20c6-1 6 6 0 6" stroke="#f7f1e2" stroke-width="2" fill="none"/>') },
+  coat: { on: "floor", w: 22, s: G("90 170", '<path d="M45 6v156" stroke="#5b3820" stroke-width="6"/><path d="M20 168c2-10 48-10 50 0z" fill="#4a2d18"/><path d="M22 14l23 12 23-12" stroke="#5b3820" stroke-width="5" fill="none"/><path d="M50 28c18-2 28 10 30 28l4 60H46z" fill="#4b4436"/><path d="M58 32l-4 82" stroke="#2f2a20" stroke-width="2"/><path d="M8 20c4-14 26-14 28 0l8 4H0z" fill="#2f2a26"/>') }
+};
+const KIND_ZH = { window: "窗", painting: "挂画", clock: "钟", mirror: "镜子", shelf: "书架", phone: "电话", desk: "书桌", bed: "床", sofa: "沙发", safe: "保险箱", trunk: "箱子", piano: "钢琴", stove: "壁炉", plant: "盆栽", cabinet: "柜子", table: "桌子", coat: "衣帽架" };
+const WALLS = ["#53685e", "#6b4a44", "#4c5a70", "#75633f", "#5b4a66", "#4a6668"];
+
+/* ───────── 存着的 ───────── */
+const NIGHT = 480, COST = { look: 10, ask: 15, face: 40, tip: 40 };
+let cs = null, old = [], people = new Map(), me = { name: "", avatar: "" }, tab = "scene", who = 0, held = -1, busy = "", err = "", tie = -1, tying = false, draft = { ids: [], kind: "失窃", place: "", lore: [] };
+const save = () => qiu.save("case", cs);
+const nameOf = i => cs.sus[i] ? cs.sus[i].name : "有人";
+const clues = () => cs.rooms.reduce((l, r, ri) => { r.things.forEach((t, ti) => { if (t.clue) l.push(Object.assign({ id: ri + "-" + ti, room: r.name, on: t.name, got: !!t.done }, t.clue)); }); return l; }, []);
+const got = () => cs.found.map(id => clues().find(x => x.id === id)).filter(Boolean);
+const left = () => NIGHT - cs.t;
+const hhmm = t => { const m = 22 * 60 + t; return String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+const leftZh = () => { const l = left(); return l <= 0 ? "天亮了，该指认了" : "离天亮还有 " + (l >= 60 ? Math.floor(l / 60) + " 小时" : "") + (l % 60 ? (l >= 60 ? " " : "") + l % 60 + " 分" : ""); };
+const spend = n => { cs.t = Math.min(NIGHT, cs.t + n); };
+const tell = (k, s) => { try { if (qiu[k]) Promise.resolve(qiu[k](s)).catch(() => {}); } catch (e) {} };
+const face = (id, name, cls) => { const p = people.get(id), n = el("span.pic" + (cls ? "." + cls : "")); if (p && p.avatar) n.style.backgroundImage = "url(\"" + p.avatar + "\")"; else n.textContent = [...S(name || "?")][0] || "?"; return n; };
+const pola = (id, name, props) => el(props && props.on ? "button.pola" : "div.pola", props, face(id, name), el("b", null, name));
+const errBox = (m, again) => el("div.err", null, m, again ? el("div", null, el("button.link", { on: again }, "再试一次")) : null);
+
+/* ───────── 立案 ───────── */
+const KINDS = ["失窃", "失踪", "命案", "怪事"];
+function caseAsk(ids, kind, place, n, culprit) {
+  const list = ids.map((id, i) => (i + 1) + "＝" + (people.get(id) || {}).name).join("，");
+  return "写一桩推理游戏的案子，用户（" + (me.name || "侦探") + "）是来查案的侦探，这几个角色是嫌疑人，本人出场，名字和性格都用自己的：" + list + "。\n"
+    + "案子的种类：" + kind + "。地点：" + (place || "由你定一个封闭的地方，夜里外面有雾，没人进得来出得去") + "。出事的那个人是编出来的外人，不是用户，也不是嫌疑人。" + (kind === "命案" ? "死因一句带过，不写伤口和血腥。" : "没有人死。") + "\n"
+    + "做这件事的人是第 " + culprit + " 号，只有这一个人，没有同伙。动机、手法要配得上这个人的性格和本事。其余几个人是清白的，但每个人都有一件不想说的事，所以也会显得可疑。\n"
+    + "时间线要经得起推：出事的那段时间每个人在哪、做什么，互相对得上。第 " + culprit + " 号的说法里有一处假话，能被证据戳穿。\n"
+    + "现场分 " + n + " 个房间，每个房间 4 到 5 样东西。全案一共 9 样证据，分散在各个房间，每个房间至少 1 样，一样东西上最多一样证据。其中恰好 3 样是关键证据（key 填 true）：三样合在一起只能指向第 " + culprit + " 号，单看哪一样都定不了。另外 6 样指向别人瞒着的事，或者交代时间和环境。证据写看得见摸得着的细节（时刻、字迹、磨痕、少了什么、多了什么），只写看到什么，不写它说明了什么，也不直接写出是谁。\n"
+    + "title、opening、room 的 note、thing 的 see、role、tie 这几样用户一开始就看得到，不能漏出是谁做的。话写得直白具体，像办案记录。";
+}
+const caseJson = "{title:案子的名字，十个字以内, place:地点名, victim:{name:出事的人叫什么, what:这个人是做什么的}, opening:今晚出了什么事、几点发现的、为什么这几个人都在，120 字以内, crime:出事的那段时间，比如 20:40 到 21:10, "
+  + "suspects:[按号码顺序，一人一条 {no:号码, role:TA今晚为什么在这儿，十五字以内, tie:TA跟出事的人什么关系，二十字以内, alibi:TA会说自己那段时间在哪做什么, truth:TA那段时间真的在哪做什么, secret:TA不想说的那件事}], "
+  + "rooms:[{name:房间名，六个字以内, note:走进去第一眼看到什么，二十五字以内, things:[{kind:只能从 " + Object.keys(THINGS).map(k => k + "（" + KIND_ZH[k] + "）").join("、") + " 里挑一个英文词，同一个房间里不重复, name:这样东西叫什么，八个字以内, see:翻了以后看到什么，三十字以内, clue:没有证据就填 null，有就填 {name:证据叫什么，十个字以内, detail:证据的细节，六十字以内, key:true 或 false}}]}], "
+  + "how:真相，完整交代是谁、为什么、怎么做的、三样关键证据各说明什么，200 字以内}";
+function readCase(d, ids, kind, culprit) {
+  if (!d || !Array.isArray(d.rooms) || !Array.isArray(d.suspects)) throw new Error("这份案卷没写全");
+  const rooms = d.rooms.slice(0, 6).map(r => { const seen = new Set();
+    return { name: S(r && r.name).slice(0, 12) || "房间", note: S(r && r.note), things: (Array.isArray(r && r.things) ? r.things : []).map(t => { let k = S(t && t.kind).toLowerCase(); if (!THINGS[k]) k = Object.keys(KIND_ZH).find(x => S(t && t.kind).indexOf(KIND_ZH[x]) >= 0 || S(t && t.name).indexOf(KIND_ZH[x]) >= 0) || ""; if (!k || seen.has(k)) k = Object.keys(THINGS).find(x => !seen.has(x)); seen.add(k);
+      const q = t && t.clue && typeof t.clue === "object" && S(t.clue.name) ? { name: S(t.clue.name), detail: S(t.clue.detail), key: t.clue.key === true || t.clue.key === "true" } : null; return { kind: k, name: S(t && t.name).slice(0, 14) || KIND_ZH[k], see: S(t && t.see) || "没什么特别的。", clue: q, done: false }; }).slice(0, 6) }; }).filter(r => r.things.length);
+  const all = rooms.reduce((l, r) => l.concat(r.things.filter(t => t.clue)), []);
+  if (rooms.length < 3 || all.length < 5 || !all.some(t => t.clue.key)) throw new Error("这份案卷里的证据不够查");
+  const sus = ids.map((id, i) => { const x = d.suspects.find(y => Number(y && y.no) === i + 1) || d.suspects[i] || {}; return { id, name: (people.get(id) || {}).name || "嫌疑人", role: S(x.role), tie: S(x.tie), alibi: S(x.alibi), truth: S(x.truth), secret: S(x.secret), talk: [] }; });
+  return { v: 1, at: Date.now(), kind, title: S(d.title).slice(0, 24) || "没起名的案子", place: S(d.place), victim: { name: S(d.victim && d.victim.name) || "那个人", what: S(d.victim && d.victim.what) }, opening: S(d.opening), crime: S(d.crime), how: S(d.how), sus, rooms, culprit: culprit - 1, t: 0, found: [], pins: {}, strings: [], notes: [], end: null };
+}
+async function open() {
+  if (busy) return; if (draft.ids.length < 3) { qiu.toast("至少要三个嫌疑人"); return; }
+  const ids = draft.ids.slice(0, 5), culprit = 1 + Math.floor(Math.random() * ids.length), n = ids.length > 3 ? 5 : 4;
+  busy = "open"; err = ""; await qiu.save("drafting", { ids, kind: draft.kind, culprit, at: Date.now() }); draw();
+  try { take(await qiu.write({ ask: caseAsk(ids, draft.kind, S(draft.place), n, culprit), who: ids, lore: draft.lore.map(x => x.id), chat: false, json: caseJson, saveAs: "raw" }), ids, draft.kind, culprit); inCase = true; }
+  catch (e) { err = "没写成：" + S(e && e.message || e); }
+  busy = ""; draw();
+}
+function take(d, ids, kind, culprit) {
+  cs = readCase(d, ids, kind, culprit); qiu.remove("raw"); qiu.remove("drafting"); tab = "scene"; who = 0; held = -1; save();
+  tell("status", "正在查「" + cs.title + "」，嫌疑人是" + cs.sus.map(x => x.name).join("、") + "，还没破。");
+}
+
+/* ───────── 档案柜 ───────── */
+function drawHome() {
+  const cast = draft.ids.map(id => people.get(id)).filter(Boolean);
+  const ta = el("textarea.lineinput", { rows: 1, "aria-label": "地点", placeholder: "地点，不写就由它定", value: draft.place }); ta.addEventListener("input", () => { draft.place = ta.value; ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; });
+  const pick = async () => { const l = await qiu.pick({ max: 5, title: "选 3 到 5 个嫌疑人" }); if (!l.length) return; l.forEach(p => people.set(p.id, p)); draft.ids = l.map(p => p.id); draw(); };
+  const box = el("div.scroll", null, el("div.cab", null, svg(LAMP, "lampbox"),
+    cs ? el("div.folder", { "data-tab": "没查完", style: "margin-top:26px" }, el("h1.wrap", null, cs.title), el("p", { style: "margin:6px 0 0" }, cs.end ? "已经结案，还没收进柜子。" : hhmm(cs.t) + "，" + leftZh() + "。手里有 " + cs.found.length + " 样证据。"),
+      el("button.go", { on: () => { inCase = true; draw(); } }, cs.end ? "看结果" : "接着查"), el("div", { style: "text-align:center" }, el("button.link", { on: () => confirmBox("这桩案子不查了？", "现场、问话和线索墙都会丢掉。", "不查了", () => { cs = null; qiu.remove("case"); draw(); }) }, "丢掉这桩")))
+    : el("div.folder", { "data-tab": "新案子", style: "margin-top:26px" }, el("h1", null, "今晚查谁"),
+      el("div.lab", null, "嫌疑人（3 到 5 个）"), el("div.rowx", null, cast.map(p => pola(p.id, p.name)), el("button.addp", { on: pick }, el("i", null, "+"), cast.length ? "换人" : "选人")),
+      el("div.lab", null, "哪一种案子"), el("div.stampset", null, KINDS.map(k => el("button", { "aria-pressed": draft.kind === k, on: () => { draft.kind = k; draw(); } }, k))),
+      el("div.lab", null, "在哪儿"), ta,
+      el("button.link", { on: async () => { const l = await qiu.lore({ max: 6, title: "照哪几条设定写" }); draft.lore = l; draw(); }, style: "font-size:13.5px;color:#6a5228" }, draft.lore.length ? "照这几条设定写：" + draft.lore.map(x => x.name).join("、") : "照世界书里的设定写（可以不选）"),
+      el("button.go", { on: open, disabled: draft.ids.length < 3 }, "立案"), el("p.small", null, "立案花一次调用，等一两分钟。之后每问一句话一次，搜现场不花。"), err ? errBox(err, open) : null),
+    el("div.shelf", null, el("h2", null, old.length ? "办过的案子" : "柜子还是空的"), old.length ? old.map((x, i) => el("button.drawer", { on: () => { view = i; draw(); } }, el("div.card", null, el("b", null, x.title), el("span", null, x.day + "，" + (x.right ? "是" + x.culprit : "指错了人"))), el("span.grade", { style: x.right ? "color:#e3c27a" : null }, x.grade)))
+      : el("p", { style: "margin:0;font-size:14px;color:#a9b8ae" }, "破了案，案卷会收在这儿，能翻出来再看。"))));
+  $("#app").append(box);
+}
+function drawTyping() { $("#app").append(el("div.typing", null, svg(TYPER), el("div", null, el("div", { style: "font:600 21px var(--song)" }, "正在写案卷"), el("div", { style: "font-size:14px;color:#a9b8ae;margin-top:6px" }, "要一两分钟。可以先去别处，写好了会留着。")))); }
+
+/* ───────── 案子里的几页 ───────── */
+let inCase = false, view = -1, room = -1;
+const CLOCK = () => { const m = 22 * 60 + cs.t; return svg('<svg class="clock" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#e9dcbb" stroke="#b88a42" stroke-width="6"/><path d="M50 10v7M50 83v7M10 50h7M83 50h7" stroke="#6d604c" stroke-width="4"/><line x1="50" y1="52" x2="50" y2="28" stroke="#2a2620" stroke-width="7" stroke-linecap="round" style="transform:rotate(' + m / 2 + 'deg)"/><line x1="50" y1="54" x2="50" y2="17" stroke="#b0281f" stroke-width="4" stroke-linecap="round" style="transform:rotate(' + m * 6 + 'deg)"/></svg>'); };
+function head() { return el("div.head", null, CLOCK(), el("div.t", null, el("b", null, cs.title), el("span", null, hhmm(cs.t) + "，" + leftZh())), el("button.link", { on: () => { inCase = false; draw(); }, style: "font-size:13.5px" }, "合上")); }
+function navBar() { return el("nav", { role: "tablist" }, [["scene", "现场"], ["ask", "问话"], ["wall", "线索墙"], ["end", "指认"]].map(([k, zh]) => el("button", { role: "tab", "aria-selected": tab === k, on: () => { tab = k; tie = -1; tying = false; draw(); } }, zh))); }
+const SPANS = { 3: [6, 3, 3], 4: [4, 2, 2, 4], 5: [3, 3, 6, 2, 4], 6: [2, 4, 3, 3, 4, 2] };
+function drawScene() {
+  const sp = SPANS[cs.rooms.length] || SPANS[6];
+  $("#app").append(el("div.scroll", null, el("div.plan", null,
+    el("div.brief", null, el("h3", null, cs.victim.name + (cs.victim.what ? "，" + cs.victim.what : "")), el("p.wrap", null, cs.opening), cs.crime ? el("p", { style: "margin-top:7px;color:#8c1d15" }, "出事的时间：" + cs.crime) : null),
+    el("div.rooms", null, cs.rooms.map((r, i) => el("button", { style: "grid-column:span " + sp[i], on: () => { room = i; draw(); } }, el("b", null, r.name), el("span", null, r.things.every(t => t.done) ? "都翻过了" : r.things.some(t => t.done) ? "翻过 " + r.things.filter(t => t.done).length + " 样" : "还没进去"), el("div.mini", { "aria-hidden": "true" }, r.things.map(t => el("i" + (t.done ? t.clue ? ".hit" : ".on" : ""))))))),
+    el("div", { style: "text-align:center;margin-top:14px" }, el("button.link", { disabled: left() <= 0, on: tip }, "没头绪，问问老看门人（钟走 40 分钟）")))));
+}
+// 提示不花调用：告诉她哪间屋还有要紧的没翻到
+function tip() {
+  const l = clues().filter(x => !x.got), k = l.find(x => x.key) || l[0]; if (!k) { qiu.toast("该翻的都翻到了，剩下的看你问话"); return; }
+  spend(COST.tip); save(); draw(); note("老看门人", "「" + k.room + "」你翻仔细了吗？我巡夜的时候，" + k.on + "跟平时不一样。");
+}
+function note(h, t, btn) { const o = el("div.bagwrap", { on: e => { if (e.target === o) o.remove(); } }, el("div.brief", { style: "max-width:300px;margin:0;padding:20px" }, el("h3", null, h), el("p.wrap", null, t), el("button.go", { on: () => o.remove(), style: "min-height:44px;font-size:15px;margin-top:16px" }, btn || "知道了"))); $("#app").append(o); }
+function confirmBox(h, t, ok, fn) { const o = el("div.bagwrap", { on: e => { if (e.target === o) o.remove(); } }, el("div.brief", { style: "max-width:300px;margin:0;padding:20px" }, el("h3", null, h), el("p", null, t), el("button.go", { on: () => { o.remove(); fn(); }, style: "min-height:46px;font-size:16px;margin-top:16px" }, ok), el("div", { style: "text-align:center" }, el("button.link", { on: () => o.remove() }, "算了")))); $("#app").append(o); }
+
+function place(things) {
+  const w = things.map((t, i) => ({ t, i, d: THINGS[t.kind] })), out = [], lay = (l, y0, dy) => { const step = 100 / l.length; l.forEach((x, k) => { const wd = Math.min(x.d.w, step * 1.12); out.push(Object.assign(x, { x: Math.max(wd / 2 + 1, Math.min(99 - wd / 2, step * (k + .5))), w: wd, y: y0 + (k % 2 ? dy : 0) })); }); };
+  lay(w.filter(x => x.d.on === "wall"), 9, 7);
+  const fl = w.filter(x => x.d.on === "floor"); lay(fl.slice(0, 2), 0, 0); const back = out.slice(-Math.min(2, fl.length)); back.forEach(x => { if (x.d.on === "floor") x.base = 71; });
+  lay(fl.slice(2), 0, 0); out.forEach(x => { if (x.d.on === "floor" && !x.base) x.base = 95; }); return out;
+}
+function drawRoom() {
+  const r = cs.rooms[room], pl = place(r.things); let at = -1;
+  const dark = el("div.dark"), see = el("div.see.wrap", null, r.note || "挪动手电，看看有什么。"), btn = el("button.lampbtn", { disabled: true }, "照到东西再翻");
+  const nodes = pl.map(p => { const n = svg(p.d.s); n.className = "thing" + (r.things[p.i].done && r.things[p.i].clue ? " hit" : ""); n.style.left = p.x + "%"; n.style.width = p.w + "%"; if (p.base) n.style.bottom = (100 - p.base) + "%"; else n.style.top = p.y + "%"; return n; });
+  const st = el("div.stage", { role: "img", "aria-label": r.name }, el("div.wall", { style: "--w:" + WALLS[room % WALLS.length] }), el("div.floor"), nodes, dark);
+  const look = () => { const t = r.things[pl[at].i]; if (t.done) { btn.disabled = true; btn.textContent = "翻过了"; see.textContent = t.name + "：" + (t.clue ? "找到了「" + t.clue.name + "」" : t.see); } else { btn.disabled = left() <= 0; btn.textContent = left() <= 0 ? "天亮了，来不及翻了" : "翻一翻" + t.name + "（钟走 10 分钟）"; see.textContent = t.name; } };
+  const aim = (cx, cy) => { const b = st.getBoundingClientRect(), x = Math.max(0, Math.min(b.width, cx - b.left)), y = Math.max(0, Math.min(b.height, cy - b.top)); dark.style.setProperty("--x", x + "px"); dark.style.setProperty("--y", y + "px");
+    let best = -1, bd = 1e9; nodes.forEach((n, i) => { const q = n.getBoundingClientRect(), dx = Math.max(q.left - b.left - x, 0, x - (q.right - b.left)), dy = Math.max(q.top - b.top - y, 0, y - (q.bottom - b.top)), out = Math.hypot(dx, dy), d = out * 1000 + Math.hypot((q.left + q.right) / 2 - b.left - x, (q.top + q.bottom) / 2 - b.top - y); if (out < 14 && d < bd) { bd = d; best = i; } });
+    if (best !== at) { at = best; if (at < 0) { btn.disabled = true; btn.textContent = "照到东西再翻"; see.textContent = r.note || ""; } else look(); } };
+  st.addEventListener("pointerdown", e => { try { st.setPointerCapture(e.pointerId); } catch (x) {} aim(e.clientX, e.clientY); });
+  st.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "mouse") aim(e.clientX, e.clientY); });
+  btn.addEventListener("click", () => { if (at < 0) return; const p = pl[at], t = r.things[p.i]; if (t.done || left() <= 0) return; t.done = true; spend(COST.look); if (t.clue) { cs.found.push(room + "-" + p.i); nodes[at].classList.add("hit"); } save(); look();
+    const hd = $(".head"); if (hd) hd.replaceWith(head());
+    if (t.clue) { const o = el("div.bagwrap", null, el("div.bag", null, el("h3.wrap", null, t.clue.name), el("p.wrap", null, t.clue.detail), el("p", { style: "margin-top:10px;font-size:13px;color:#6d604c" }, r.name + "，" + t.name), el("button.go", { on: () => o.remove() }, "钉到线索墙上"))); $("#app").append(o); } });
+  $("#app").append(el("div.room", null, st, el("div.roombar", null, see, el("div.do", null, btn, el("button.dim", { on: () => { room = -1; draw(); } }, "出去")))));
+  requestAnimationFrame(() => { const b = st.getBoundingClientRect(); aim(b.left + b.width * .5, b.top + b.height * .36); });
+}
+
+/* ───────── 问话 ───────── */
+const QUICK = ["出事的时候你在哪儿？", "你跟这个人是什么关系？", "你觉得谁最可疑？"];
+const talkText = s => s.talk.slice(-16).map(x => x.k === "me" ? "侦探：" + x.t : x.k === "ev" ? "（侦探拿出证据「" + x.t + "」：" + x.d + "）" : x.n + "：" + x.t).join("\n");
+function susAsk(i) {
+  const s = cs.sus[i], bad = i === cs.culprit;
+  return (me.name || "用户") + "在跟你玩一局推理游戏，TA演侦探，你演嫌疑人，演的就是你自己，照你平时的性格和你们的关系说话。\n【案子】" + cs.title + "，在" + cs.place + "。" + cs.opening + (cs.crime ? "出事的时间是 " + cs.crime + "。" : "")
+    + "\n【你为什么在这儿】" + s.role + "。你跟" + cs.victim.name + "的关系：" + s.tie + "\n【别的嫌疑人】" + cs.sus.filter((x, k) => k !== i).map(x => x.name + "（" + x.role + "）").join("，")
+    + "\n【只有你自己知道的】那段时间你真正在做的事：" + s.truth + "。你不想说的事：" + s.secret + "\n【你对外的说法】" + s.alibi + "\n"
+    + (bad ? "这件事是你做的：" + cs.how + "\n你不想被抓到，照对外的说法讲。不主动认，也别演得一眼就看穿。侦探拿出能戳穿你的证据时，说法可以改口、可以圆、可以漏出一点破绽，但不承认是你做的。" : "这件事不是你做的，是谁做的你也不知道。不想说的那件事先瞒着，侦探拿出跟它有关的证据、问到点子上了，才承认。")
+    + "\n别人瞒着的事你不知道，没查到的证据你也不知道，不替案子添新的事实。";
+}
+async function askOne(q) {
+  if (busy || left() <= 0) return; const i = who, s = cs.sus[i], c = held >= 0 ? got()[held] : null; q = S(q); if (!q && !c) { qiu.toast("先写要问什么"); return; }
+  if (c) s.talk.push({ k: "ev", t: c.name, d: c.detail }); if (q) s.talk.push({ k: "me", t: q });
+  busy = "ask" + i; err = ""; held = -1; asking = ""; spend(COST.ask); save(); draw(); await reply(i);
+}
+async function reply(i) {
+  const s = cs.sus[i], c0 = cs; busy = "ask" + i; err = "";
+  try { const r = await qiu.say({ who: s.id, ask: susAsk(i) + "\n\n【问到现在】\n" + talkText(s) + "\n\n轮到你回答侦探。一两句到四五句，说出口的话就行。" }); if (cs !== c0) return; s.talk.push({ k: "ta", n: s.name, t: S(typeof r === "string" ? r : r && r.text) }); save(); }
+  catch (e) { err = "没答上来：" + S(e && e.message || e); }
+  busy = ""; draw();
+}
+// 两个人当面对：一次调用写几句来回，两边的笔录都记上
+async function faceOff(j) {
+  const i = who, a = cs.sus[i], b = cs.sus[j], c0 = cs; if (busy || left() <= 0) return; busy = "ask" + i; err = ""; spend(COST.face); save(); draw();
+  const side = k => { const s = cs.sus[k]; return s.name + "：对外的说法是" + s.alibi + "；真正在做的是" + s.truth + "；不想说的是" + s.secret + (k === cs.culprit ? "；这件事就是TA做的，TA不会承认" : "；不是TA做的") + "\n问话记录：\n" + (talkText(s) || "还没问过"); };
+  try {
+    const d = await qiu.write({ who: [a.id, b.id], chat: false, json: "{lines:[{no:1 是" + a.name + "，2 是" + b.name + ", text:说出口的话}]}", ask: "推理游戏，侦探让两个嫌疑人当面对质。案子：" + cs.title + "。" + cs.opening + "\n" + side(i) + "\n" + side(j) + "\n侦探手里的证据：" + (got().map(x => x.name + "（" + x.detail + "）").join("；") || "还没有") + "\n\n写他们你一句我一句的对话，5 到 7 句，各照自己的性格说。两个人的说法对不上的地方要碰出来，至少让侦探听到一件之前没人提过、又合乎上面真相的小事。谁也不承认是自己做的，不写明是谁做的。" });
+    if (cs !== c0) return; const l = (d && Array.isArray(d.lines) ? d.lines : []).filter(x => S(x && x.text)).slice(0, 9); if (!l.length) throw new Error("没写出来");
+    [a, b].forEach((s, k) => { s.talk.push({ k: "ev", t: "跟" + (k ? a : b).name + "当面对质", d: "" }); l.forEach(x => s.talk.push({ k: "ta", n: Number(x.no) === 2 ? b.name : a.name, t: S(x.text) })); }); save();
+  } catch (e) { err = "没对成：" + S(e && e.message || e); }
+  busy = ""; draw();
+}
+let asking = "";
+function over(h, kids) { const o = el("div.over", { on: e => { if (e.target === o) o.remove(); } }, el("div", null, el("h3", null, h), kids(() => o.remove()))); $("#app").append(o); }
+function drawAsk() {
+  const s = cs.sus[who], on = busy === "ask" + who, last = s.talk[s.talk.length - 1], owe = !busy && last && last.k !== "ta" && !(last.k === "ev" && !last.d), late = left() <= 0, l = got();
+  const sc = el("div.script", null, el("h4", null, "笔录"), s.talk.length ? s.talk.map(x => x.k === "me" ? el("p.ln.me.wrap", null, "问：" + x.t) : x.k === "ev" ? el("p.ln.ev.wrap", null, x.d ? "拿出「" + x.t + "」" : x.t) : el("p.ln.wrap", null, x.n !== s.name ? el("small", null, x.n) : null, x.t)) : el("p", { style: "margin:0;color:#6d604c;font-size:14.5px" }, "还没问过。问一句钟走 15 分钟，花一次调用。"), on ? el("div.dots", null, el("i"), el("i"), el("i")) : null, err ? errBox(err) : null, owe ? el("button.link", { on: () => { reply(who); draw(); } }, "等TA回答（花一次调用）") : null);
+  const box = el("div.scroll", null, el("div.ask", null, el("div.lineup", null, cs.sus.map((x, i) => pola(x.id, x.name, { "aria-pressed": i === who, on: () => { who = i; err = ""; draw(); } }))),
+    el("div.who", null, face(s.id, s.name), el("h3", null, s.name), el("p.wrap", null, [s.role, s.tie].filter(Boolean).join("，"))), sc,
+    late ? el("p", { style: "text-align:center;color:#a9b8ae" }, "天亮了，人都要走了。去「指认」吧。") : el("div.quick", null, QUICK.filter(q => !s.talk.some(x => x.t === q)).map(q => el("button", { disabled: !!busy, on: () => askOne(q) }, q)), el("button", { disabled: !!busy, on: () => over("叫谁来跟" + s.name + "对质", shut => [cs.sus.map((x, i) => i === who ? null : el("button.slip", { on: () => { shut(); faceOff(i); } }, el("b", null, x.name), el("span", null, x.role))), el("p.small", null, "钟走 40 分钟，花一次调用。")]) }, "叫个人来对质"))));
+  const ta = el("textarea", { rows: 1, "aria-label": "问什么", placeholder: "问" + s.name + "一句", value: asking }); ta.addEventListener("input", () => { asking = ta.value; ta.style.height = "auto"; ta.style.height = Math.min(110, ta.scrollHeight) + "px"; });
+  $("#app").append(box, late ? "" : el("div.askbar", null, held >= 0 && l[held] ? el("div.held", null, "拿着", el("b", null, l[held].name), el("button.link", { on: () => { held = -1; draw(); } }, "放下")) : null,
+    el("div.in", null, el("button", { style: "border:1.5px solid #55685f", on: () => { if (!l.length) { qiu.toast("手里还没有证据，先去现场翻"); return; } over("拿哪样给" + s.name + "看", shut => l.map((x, i) => el("button.slip", { on: () => { held = i; shut(); draw(); } }, el("b", null, x.name), el("span", null, x.detail)))); } }, "证据"), ta, el("button", { style: "background:var(--red);color:#fff3df;font-weight:600", disabled: !!busy, on: () => askOne(asking) }, "问"))));
+  box.scrollTop = s.talk.length ? box.scrollHeight : 0;
+}
+
+/* ───────── 线索墙：能拖，能拉红线 ───────── */
+function drawWall() {
+  const items = cs.sus.map((s, i) => ({ id: "p" + i, kind: "person", s })).concat(got().map(c => ({ id: "c" + c.id, kind: "clue", c })), cs.notes.map(n => ({ id: "n" + n.id, kind: "note", n })));
+  const W = Math.min(document.documentElement.clientWidth, 520), seat = (it, k) => { if (it.kind === "person") { const n = cs.sus.length; return { x: (W - 80) * (n < 2 ? .5 : k / (n - 1)) * .94 + (W - 80) * .03, y: 26 + (k % 2) * 44 }; } const j = k - cs.sus.length; return { x: 12 + (j % 3) * ((W - 128) / 2), y: 220 + Math.floor(j / 3) * 142 + (j % 2) * 22 }; };
+  items.forEach((it, k) => { if (!cs.pins[it.id]) cs.pins[it.id] = seat(it, k); });
+  const ids = new Set(items.map(x => x.id)); cs.strings = cs.strings.filter(x => ids.has(x[0]) && ids.has(x[1]));
+  const H = Math.max(640, ...items.map(it => cs.pins[it.id].y + 190)), NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg"), nodes = {};
+  const bd = el("div.board", { style: "height:" + H + "px" }), line = () => { sv.replaceChildren(...cs.strings.map(([a, b]) => { const p = document.createElementNS(NS, "path"), A = cs.pins[a], B = cs.pins[b], ax = A.x + nodes[a].offsetWidth / 2, bx = B.x + nodes[b].offsetWidth / 2; p.setAttribute("d", "M" + ax + " " + A.y + "Q" + (ax + bx) / 2 + " " + ((A.y + B.y) / 2 + 26) + " " + bx + " " + B.y); p.setAttribute("stroke", "#b0281f"); p.setAttribute("stroke-width", "2.6"); p.setAttribute("fill", "none"); return p; })); };
+  const tap = it => { if (tying) { if (tie === -1) { tie = it.id; nodes[it.id].classList.add("sel"); return; } if (tie !== it.id) { const k = cs.strings.findIndex(x => x.indexOf(tie) >= 0 && x.indexOf(it.id) >= 0); if (k >= 0) cs.strings.splice(k, 1); else cs.strings.push([tie, it.id]); } nodes[tie] && nodes[tie].classList.remove("sel"); tie = -1; save(); line(); return; }
+    if (it.kind === "clue") note(it.c.name, it.c.detail + "\n\n" + it.c.room + "，" + it.c.on, "放回去"); else if (it.kind === "person") note(it.s.name, [it.s.role, it.s.tie].filter(Boolean).join("\n") + (it.s.talk.length ? "\n\n最后一句：" + it.s.talk[it.s.talk.length - 1].t : "\n\n还没问过话。"), "放回去");
+    else editNote(it.n); };
+  items.forEach(it => { const p = cs.pins[it.id], n = el("div.pin" + (it.kind === "clue" ? "" : "." + it.kind), { role: "button", tabindex: 0, style: "left:" + p.x + "px;top:" + p.y + "px;transform:rotate(" + ((it.id.length * 7 + it.id.charCodeAt(it.id.length - 1)) % 7 - 3) + "deg)" }, it.kind === "person" ? [face(it.s.id, it.s.name), el("b", null, it.s.name)] : it.kind === "clue" ? [el("b", null, it.c.name), it.c.room] : it.n.t); nodes[it.id] = n;
+    let sx = 0, sy = 0, ox = 0, oy = 0, on = false, mv = false;
+    n.addEventListener("pointerdown", e => { on = true; mv = false; sx = e.clientX; sy = e.clientY; ox = p.x; oy = p.y; try { n.setPointerCapture(e.pointerId); } catch (x) {} });
+    n.addEventListener("pointermove", e => { if (!on) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (!mv && Math.hypot(dx, dy) < 6) return; mv = true; n.classList.add("up"); p.x = Math.max(-8, Math.min(bd.clientWidth - n.offsetWidth + 8, ox + dx)); p.y = Math.max(10, Math.min(H - 60, oy + dy)); n.style.left = p.x + "px"; n.style.top = p.y + "px"; line(); });
+    const done = () => { if (!on) return; on = false; n.classList.remove("up"); if (mv) save(); else tap(it); }; n.addEventListener("pointerup", done); n.addEventListener("pointercancel", () => { on = false; n.classList.remove("up"); }); bd.append(n); });
+  bd.append(sv); const tb = el("button", { "aria-pressed": tying, on: () => { tying = !tying; tie = -1; draw(); } }, tying ? "拉好了" : "拉红线");
+  $("#app").append(el("div.boardtop", null, el("span", null, tying ? "点两张连上，再点一次剪掉" : cs.found.length ? "按住能挪，点开看细节" : "翻到的证据会钉在这儿"), el("button", { on: () => editNote(null) }, "写张便条"), tb), el("div.scroll", null, bd)); line();
+}
+function editNote(n) { over(n ? "改这张便条" : "写张便条", shut => { const ta = el("textarea.lineinput", { rows: 3, "aria-label": "便条", placeholder: "想到什么就记一句", value: n ? n.t : "", maxlength: 120 }); return [ta, el("button.go", { on: () => { const t = S(ta.value); if (t) { if (n) n.t = t; else cs.notes.push({ id: Date.now().toString(36), t }); } save(); shut(); draw(); } }, "钉上去"), n ? el("div", { style: "text-align:center" }, el("button.link", { on: () => { cs.notes = cs.notes.filter(x => x !== n); save(); shut(); draw(); } }, "撕掉这张")) : null]; }); }
+
+/* ───────── 指认、结案 ───────── */
+let guess = { i: -1, ev: [], why: "" };
+function drawEnd() {
+  if (cs.end) { drawNews(cs.end, true); return; }
+  const l = got(), ta = el("textarea", { rows: 3, "aria-label": "你的推理", placeholder: "TA是怎么做的、为什么，可以不写", value: guess.why, maxlength: 600 }); ta.addEventListener("input", () => { guess.why = ta.value; ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; });
+  $("#app").append(el("div.scroll", null, el("div.close", null, el("h2", null, "是谁做的"), el("p", { style: "margin:0 0 14px;color:#6a5228;font-size:14px" }, "只有一次机会。"),
+    el("div.rowx.pick", null, cs.sus.map((s, i) => pola(s.id, s.name, { "aria-pressed": guess.i === i, on: () => { guess.i = i; draw(); } }))),
+    el("div.lab", null, "凭哪几样证据（最多 3 样）"), l.length ? l.map(c => el("button.slip", { "aria-pressed": guess.ev.indexOf(c.id) >= 0, on: () => { const k = guess.ev.indexOf(c.id); if (k >= 0) guess.ev.splice(k, 1); else if (guess.ev.length < 3) guess.ev.push(c.id); else { qiu.toast("最多三样"); return; } draw(); } }, el("b", null, c.name), el("span", null, c.detail))) : el("p", { style: "margin:0;font-size:14px" }, "手里还没有证据。空手也能指认，指对了算你蒙的。"),
+    el("div.lab", null, "你的推理"), ta, el("button.go", { disabled: guess.i < 0, on: () => confirmBox("就是" + nameOf(guess.i) + "？", "指认完就揭晓，不能反悔。", "就是TA", accuse) }, guess.i < 0 ? "先选一个人" : "指认" + nameOf(guess.i)), el("p.small", null, "揭晓不花调用。之后想看所有人对峙的那一场，再花一次。"))));
+}
+function accuse() {
+  const right = guess.i === cs.culprit, keys = clues().filter(c => c.key), hit = guess.ev.filter(id => keys.some(k => k.id === id)).length, need = Math.min(3, keys.length);
+  const grade = !right ? "丁" : hit >= need ? "甲" : hit > 0 ? "乙" : "丙", d = new Date();
+  cs.end = { title: cs.title, day: d.getMonth() + 1 + " 月 " + d.getDate() + " 日", place: cs.place, right, grade, guess: nameOf(guess.i), culprit: nameOf(cs.culprit), hit, need, time: hhmm(cs.t), how: cs.how, why: S(guess.why), ev: guess.ev.map(id => (clues().find(c => c.id === id) || {}).name).filter(Boolean), keys: keys.map(k => ({ name: k.name, got: cs.found.indexOf(k.id) >= 0 })), sus: cs.sus.map(s => ({ id: s.id, name: s.name, truth: s.truth, secret: s.secret })), scene: "", pic: "" };
+  guess = { i: -1, ev: [], why: "" }; save(); draw();
+  tell("log", "玩探案游戏「" + cs.end.title + "」，" + (right ? "指认" + cs.end.culprit + "，指对了" : "指认了" + cs.end.guess + "，其实是" + cs.end.culprit) + "，评了个" + grade); tell("status", "最近一桩案子「" + cs.end.title + "」" + (right ? "破了" : "没破") + "，做这件事的是" + cs.end.culprit + "。一共办过 " + (old.length + 1) + " 桩。");
+}
+const GRADE = { 甲: "人和证据都对上了。", 乙: "人指对了，证据还差一点。", 丙: "人指对了，不过拿不出证据。", 丁: "抓错了人。" };
+const keepEnd = (x, live) => live ? save() : qiu.save("old", old);
+function drawNews(x, live) {
+  const ids = x.sus.map(s => s.id), box = el("div.scroll");
+  const scene = async () => { if (busy) return; busy = "scene"; err = ""; draw(); try { x.scene = S(await qiu.write({ who: ids, chat: false, onText: t => { const n = $("#sc"); if (n) n.textContent = t; }, ask: "推理游戏到了最后一场：天亮，侦探" + (me.name || "用户") + "把几个嫌疑人叫到一起，当场指认了" + x.guess + (x.right ? "，指对了。" : "，但指错了，做这件事的其实是" + x.culprit + "。") + "\n案子：" + x.title + "，在" + x.place + "。真相：" + x.how + "\n侦探拿出的证据：" + (x.ev.join("、") || "没有") + (x.why ? "\n侦探说的推理：" + x.why : "") + "\n写这一场，500 到 700 字，用「你」称呼侦探。每个人至少有一个反应或一句话，照各自的性格和跟侦探的关系来。" + (x.right ? x.culprit + "怎么认的、认的时候说什么。" : x.guess + "被冤枉了怎么反应，" + x.culprit + "最后怎么露出来的。") + "只写这一场，不总结。" })); } catch (e) { err = "没写成：" + S(e && e.message || e); } busy = ""; keepEnd(x, live); draw(); };
+  const shot = async () => { if (busy) return; busy = "pic"; err = ""; draw(); try { x.pic = await qiu.draw({ who: [ids[x.sus.findIndex(s => s.name === x.culprit)]].filter(Boolean), size: "wide", ask: "报纸上的一张新闻照片，黑白，带颗粒，像上世纪三十年代的老报纸。雾刚散的清晨，" + x.place + "门口，画里的人站在台阶上，半侧着脸看向镜头，身后是灯还没灭的窗。" }); } catch (e) { err = "没拍成：" + S(e && e.message || e); } busy = ""; keepEnd(x, live); draw(); };
+  const text = () => "「" + x.title + "」" + (x.right ? "破案" : "错案") + "，评级" + x.grade + "\n我指认的是" + x.guess + (x.right ? "" : "，其实是" + x.culprit) + "\n\n" + x.how;
+  box.append(el("div.news", null, el("div.big", { style: x.right ? null : "color:#3b4a55;border-color:#3b4a55" }, x.right ? "破 案" : "错 案"),
+    el("div.mast", null, el("b", null, "雾城晨报"), el("span", null, x.day + "　清晨 " + x.time + " 结案")), el("h2", null, x.right ? x.title + "告破，是" + x.culprit : x.title + "抓错了人"), x.pic ? el("img.photo", { src: x.pic, alt: "报上的照片" }) : null,
+    el("p.kv", null, el("b", null, "评级 " + x.grade + "　"), GRADE[x.grade] + "关键证据用上 " + x.hit + " 样，一共 " + x.need + " 样。"), el("p.body.wrap", { style: "margin:0" }, x.how),
+    el("h3", null, "关键的证据"), x.keys.map(k => el("p.kv", null, el("b", null, k.name), k.got ? "，你找到了" : "，你没翻到")), el("h3", null, "他们那晚在瞒什么"), x.sus.map(s => el("p.kv.wrap", null, el("b", null, s.name + "："), s.truth.replace(/[。.]$/, "") + "。" + s.secret)),
+    el("h3", null, "天亮时的那一场"), x.scene || busy === "scene" ? el("p.body.wrap", { id: "sc", style: "margin:0" }, x.scene || "…") : el("button.link", { disabled: !!busy, on: scene }, "看看指认的时候他们怎么说（花一次调用）"), err ? errBox(err) : null,
+    el("div.acts", null, x.pic ? el("button", { on: () => qiu.saveImage(x.pic, x.title) }, "照片存到手机") : el("button", { disabled: !!busy, on: shot }, busy === "pic" ? "在拍，要等一会儿" : "配张照片（一次生图）"), el("button", { on: () => qiu.send({ title: x.title, text: text() + (x.scene ? "\n\n" + x.scene : ""), image: x.pic || undefined }) }, "转发到聊天"),
+      el("button", { on: () => qiu.remember({ who: ids, text: (me.name || "用户") + "和" + x.sus.map(s => s.name).join("、") + "玩了一局探案游戏「" + x.title + "」，" + (me.name || "用户") + "演侦探，指认了" + x.guess + "，" + (x.right ? "指对了" : "指错了，其实是" + x.culprit) + "。这是游戏，不是真事。" }) }, "让他们记住"), qiu.post ? el("button", { on: () => qiu.post({ to: "moments", text: text(), image: x.pic || undefined, title: x.title }) }, "发朋友圈") : null),
+    el("div", { style: "text-align:center;margin-top:16px" }, live ? el("button.go", { disabled: !!busy, on: async () => { old.unshift(x); old = old.slice(0, 40); await qiu.save("old", old); cs = null; qiu.remove("case"); inCase = false; err = ""; draw(); } }, "收进柜子") : el("div", null, el("button.go", { on: () => { view = -1; err = ""; draw(); } }, "放回柜子"), el("button.link", { on: () => confirmBox("把这份案卷扔了？", "扔了找不回来。", "扔掉", () => { old = old.filter(y => y !== x); qiu.save("old", old); view = -1; draw(); }) }, "扔掉这份")))));
+  $("#app").append(box);
+}
+
+/* ───────── 画哪一页 ───────── */
+function draw() {
+  const a = $("#app"), was = a.querySelector(".scroll"), key = [inCase, tab, view, room, who, !!(cs && cs.end)].join(), top = was && a.dataset.key === key ? was.scrollTop : 0, ask = inCase && tab === "ask" && view < 0; a.replaceChildren(); a.dataset.key = key;
+  if (busy === "open") drawTyping();
+  else if (view >= 0 && old[view]) drawNews(old[view], false);
+  else if (!inCase || !cs) drawHome();
+  else { if (!cs.end) a.append(head()); if (room >= 0 && !cs.end) { drawRoom(); return; } ({ scene: drawScene, ask: drawAsk, wall: drawWall, end: drawEnd })[cs.end ? "end" : tab](); if (!cs.end) a.append(navBar()); }
+  const now = a.querySelector(".scroll"); if (now && top && !ask) now.scrollTop = top;
+}
+(async () => {
+  try { me = await qiu.me() || me; } catch (e) {}
+  try { (await qiu.cast()).forEach(p => { if (p.id !== "me") people.set(p.id, p); }); } catch (e) {}
+  cs = await qiu.load("case", null); old = await qiu.load("old", []) || []; draft.ids = [...people.keys()].slice(0, 5); draw();
+  // 上次立案立到一半就关了：还在写就接着等，写好了就直接打开
+  const d = await qiu.load("drafting", null); if (d && !cs) { busy = "open"; draft.ids = d.ids; draft.kind = d.kind; draw(); try { let r = await qiu.wait("raw"); if (!r) r = await qiu.load("raw", null); if (r) { take(r, d.ids, d.kind, d.culprit); inCase = true; } else qiu.remove("drafting"); } catch (e) { err = "上次没写成：" + S(e && e.message || e); qiu.remove("drafting"); } busy = ""; draw(); }
+})();
+</script>
+</body>
+</html>
