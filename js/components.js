@@ -17906,38 +17906,44 @@ function YearLetterCard({ m, character }) {
   const done = it && it.status === "done";
   return h("div", { className: "py-2 flex justify-center" },
     h(YearLetterEnvelope, { c: character, it: it || (m.opened ? { status: "done" } : null), year: m.year, small: true, onRead: () => setRead(true) }),
-    read && (done || m.opened) ? appDialogPortal(h(YearLetterSheet, { title: (it && it.title) || m.title, body: (it && it.body) || m.content, who: character.remark || character.name, year: m.year, onClose: () => setRead(false) }), () => setRead(false)) : null);
+    read && (done || m.opened) ? appDialogPortal(h(YearLetterSheet, { title: (it && it.title) || m.title, body: (it && it.body) || m.content, who: character.remark || character.name, year: (it && it.label) || m.year, onClose: () => setRead(false) }), () => setRead(false)) : null);
 }
 // 主屏信箱：跨年后头一次打开就盖上来；「稍后再看」收起，右上留一颗小信箱，没拆完就一直在
 function YearLetterBox({ characters }) {
   const YL = useYearLetters();
-  const [reading, setReading] = useState(null);
+  const [reading, setReading] = useState(null);   // { year, id }
   if (!YL) return null;
-  const all = YL.load(), years = Object.keys(all).map(Number).sort((a, b) => b - a);
-  const y = years.map(k => all[k]).find(v => v && Object.keys(v.items || {}).length);
-  if (!y) return null;
-  const byId = id => (characters || []).find(c => c && c.id === id);
-  const ids = Object.keys(y.items).filter(byId);
-  const left = ids.filter(id => y.items[id].status !== "done").length;
+  // 各人跟着各人的钟过年（她 2026-12-24）：同一时候可能有好几年的信，按年分组摆
+  const all = YL.load(), byId = id => (characters || []).find(c => c && c.id === id);
+  const groups = Object.keys(all).map(Number).sort((a, b) => b - a).map(k => all[k]).filter(v => v && Object.keys(v.items || {}).some(byId))
+    .map(v => ({ v, ids: Object.keys(v.items).filter(byId) }));
+  if (!groups.length) return null;
+  const leftOf = g => g.ids.filter(id => g.v.items[id].status !== "done").length;
+  const open = groups.filter(g => !g.v.dismissed), left = groups.reduce((n, g) => n + leftOf(g), 0);
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
-  if (y.dismissed) return left ? ReactDOM.createPortal(h("button", { type: "button", "data-wk": "yearletterbadge", onClick: () => YL.reopen(y.year), "aria-label": "年末的信",
+  if (!open.length) return left ? ReactDOM.createPortal(h("button", { type: "button", "data-wk": "yearletterbadge", onClick: () => groups.forEach(g => { if (leftOf(g)) YL.reopen(g.v.year); }), "aria-label": "年末的信",
       style: { position: "fixed", left: 14, top: "calc(env(safe-area-inset-top, 0px) + 22px)", zIndex: 930, width: 46, height: 46, borderRadius: 999, border: "none",
         background: YL_PAPER.bg, boxShadow: "0 6px 16px rgba(60,40,20,.25)", display: "flex", alignItems: "center", justifyContent: "center" } },
       h("svg", { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: YL_PAPER.seal, strokeWidth: 1.6 }, h("rect", { x: 3, y: 6, width: 18, height: 13, rx: 2 }), h("path", { d: "M3.5 7l8.5 6 8.5-6" })),
       h("span", { style: { position: "absolute", top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 999, background: YL_PAPER.seal, color: "#fff", fontFamily: F_BODY, fontSize: fz(10), lineHeight: "18px", padding: "0 5px" } }, left)), document.body) : null;
-  const rd = reading && y.items[reading];
+  const rd = reading && all[reading.year] && all[reading.year].items[reading.id];
+  const total = open.reduce((n, g) => n + g.ids.length, 0);
+  const dismissAll = () => open.forEach(g => YL.dismiss(g.v.year));
+  const labelOf = g => { const one = g.v.items[g.ids[0]] || {}; const same = g.ids.every(id => (g.v.items[id] || {}).label === one.label); return same && one.label ? one.label : g.v.year + "年"; };
   return appDialogPortal(h("div", { "data-wk": "yearletterbox", onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 380, maxHeight: "86vh", display: "flex", flexDirection: "column", alignItems: "stretch" } },
-      rd && rd.status === "done" ? h(YearLetterSheet, { title: rd.title, body: rd.body, who: (byId(reading) || {}).remark || (byId(reading) || {}).name, year: y.year, onClose: () => setReading(null) })
+      rd && rd.status === "done" ? h(YearLetterSheet, { title: rd.title, body: rd.body, who: (byId(reading.id) || {}).remark || (byId(reading.id) || {}).name, year: rd.label || reading.year, onClose: () => setReading(null) })
       : h(React.Fragment, null,
         h("div", { style: { textAlign: "center", color: "#fff", marginBottom: 14 } },
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10), letterSpacing: ".35em", opacity: .8 } }, y.year + " → " + (y.year + 1)),
-          h("div", { style: { fontFamily: F_HAND, fontSize: fz(24), marginTop: 6 } }, "有 " + ids.length + " 封信寄到了"),
+          h("div", { style: { fontFamily: F_HAND, fontSize: fz(24) } }, "有 " + total + " 封信寄到了"),
           h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), opacity: .8, marginTop: 4 } }, "点哪封就拆哪封，拆的时候 TA 才落笔")),
-        h("div", { "data-wk": "yearlettergrid", style: { overflowY: "auto", display: "grid", gridTemplateColumns: ids.length > 1 ? "1fr 1fr" : "1fr", gap: 12, padding: 2 } },
-          ids.map(id => h(YearLetterEnvelope, { key: id, c: byId(id), it: y.items[id], year: y.year, onRead: () => setReading(id) }))),
-        h("button", { type: "button", "data-wk": "yearletterlater", onClick: () => YL.dismiss(y.year), className: "active:opacity-70",
-          style: { alignSelf: "center", marginTop: 16, padding: "9px 22px", borderRadius: 999, border: "1px solid rgba(255,255,255,.5)", background: "transparent", color: "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, left ? "稍后再看" : "都看完了"))),
-    () => (rd ? setReading(null) : YL.dismiss(y.year)), "yearletter");
+        h("div", { "data-wk": "yearlettergrid", style: { overflowY: "auto", padding: 2 } },
+          open.map(g => h("div", { key: g.v.year, "data-wk": "yearlettergroup", style: { marginBottom: 14 } },
+            h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10), letterSpacing: ".3em", color: "#fff", opacity: .85, textAlign: "center", marginBottom: 8 } }, labelOf(g) + " 的信"),
+            h("div", { style: { display: "grid", gridTemplateColumns: g.ids.length > 1 ? "1fr 1fr" : "1fr", gap: 12 } },
+              g.ids.map(id => h(YearLetterEnvelope, { key: id, c: byId(id), it: g.v.items[id], year: g.v.year, onRead: () => setReading({ year: g.v.year, id }) })))))),
+        h("button", { type: "button", "data-wk": "yearletterlater", onClick: dismissAll, className: "active:opacity-70",
+          style: { alignSelf: "center", marginTop: 6, padding: "9px 22px", borderRadius: 999, border: "1px solid rgba(255,255,255,.5)", background: "transparent", color: "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, open.some(leftOf) ? "稍后再看" : "都看完了"))),
+    () => (rd ? setReading(null) : dismissAll()), "yearletter");
 }
 // 设置·动 里那一块：收不收；先挑一个人拆一封看看（不存、不进聊天，跨年那封照样来）
 function YearLetterSetting() {
@@ -17963,7 +17969,7 @@ function YearLetterSetting() {
     h("button", { type: "button", "data-wk": "yearlettertry", onClick: go, disabled: !c || busy, className: "active:opacity-70 disabled:opacity-40",
       style: { marginTop: 10, padding: "8px 16px", borderRadius: 10, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(12.5) } }, busy ? (c ? (c.remark || c.name) + " 正在落笔…" : "…") : "先拆一封看看"),
     err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6 } }, "没写出来：" + err) : null,
-    res && c ? appDialogPortal(h(YearLetterSheet, { title: res.title, body: res.body, who: c.remark || c.name, year: new Date().getFullYear(), onClose: () => setRes(null) }), () => setRes(null)) : null);
+    res && c ? appDialogPortal(h(YearLetterSheet, { title: res.title, body: res.body, who: c.remark || c.name, year: YL.label(YL.nowYear(c.id), c.id), onClose: () => setRes(null) }), () => setRes(null)) : null);
 }
 // 生日前几天 Ta 偷偷准备的那份：封着的信封，生日当天才能拆，拆开进线下
 function BdayPlanCard({ m, character, onOpen }) {

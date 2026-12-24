@@ -4,10 +4,13 @@ const app = fs.readFileSync(path.join(__dirname, "..", "js/app.js"), "utf8");
 const comp = fs.readFileSync(path.join(__dirname, "..", "js/components.js"), "utf8");
 const ui = fs.readFileSync(path.join(__dirname, "..", "js/screens-ui.js"), "utf8");
 test("投递：只在一月、一年一次、只投聊过天的正式角色；投的时候不调模型，封着的不进上下文", () => {
-  const i = app.indexOf("  const ylDeliver = () => {"), j = app.indexOf("  const ylWrite = async", i);
+  const i = app.indexOf("  const ylDeliver = () => {"), j = app.indexOf("  useEffect(() => { const t0 = setTimeout(ylDeliver", i);
   assert.ok(i > 0 && j > i);
   const seg = app.slice(i, j);
-  assert.ok(seg.includes("if (now.getMonth() !== 0) return;") && seg.includes("if (all[year]) return;") && seg.includes("yearLetterOff"));
+  // 跟着各人的钟走（2026-12-24）：看 TA 那只钟是不是一月、刚过完哪一年；一人一年一封
+  assert.ok(seg.includes("const v = ylDate(Date.now(), c.id); if (v.getMonth() !== 0) return;") && seg.includes("if (y.items[c.id]) return;") && seg.includes("yearLetterOff"));
+  assert.ok(app.includes("const ylDate = (ts, cid) => new Date(typeof vclockMap === \"function\" ? vclockMap(ts, cid) : ts);"));
+  assert.ok(app.includes("const inY = ts => { const n = Number(ts) || 0; return n > 0 && ylDate(n, c.id).getFullYear() === year; };"));
   assert.ok(!/runProbe|callAI/.test(seg), "投的时候不许花钱");
   assert.ok(seg.includes('kind: "yearletter", year, content: "[年末的信] 还封着", contextExcluded: true'));
   assert.ok(app.includes("const ylChatted = c => !!(c && !c.npc && (chatsRef.current[c.id] || []).some(m => m && m.role === \"user\"));"));
