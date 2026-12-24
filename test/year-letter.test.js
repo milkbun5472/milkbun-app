@@ -59,3 +59,12 @@ test("年末的信：左边一个词、右边一大段中文的竖线不当译�
   assert.equal(biPair("今、こたつで飲んどるとこや。", "现在正缩在暖炉桌里喝酒。"), true);
   assert.equal(biPair("I miss you so much tonight.", "今晚好想你。"), true);
 });
+
+test("年末的信：一段里好几句各带竖线，一截一截配回去", () => {
+  const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = comp.indexOf("const biPair"), src = comp.slice(i, comp.indexOf("const _bb", i));
+  const biSplit = new Function(src + "; return biSplit;")();
+  const r = biSplit("hey lisa, | 嗨 Lisa，\n\nbiscuit is snoring on my foot, so i'm writing this. | Biscuit正趴在脚背上打呼，干脆给你写封信。weird to think it's over already. | 想想挺神奇的，这就过去了。\n\nRiley | Riley");
+  assert.equal(r.o, "hey lisa,\n\nbiscuit is snoring on my foot, so i'm writing this. weird to think it's over already.\n\nRiley");
+  assert.equal(r.z, "嗨 Lisa，\n\nBiscuit正趴在脚背上打呼，干脆给你写封信。想想挺神奇的，这就过去了。\n\nRiley");
+});

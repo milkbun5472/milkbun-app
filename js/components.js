@@ -17922,10 +17922,24 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
     const lu = (L.match(/[\u3040-\u30ff\uac00-\ud7af\u4e00-\u9fff]/g) || []).length + (L.match(/[A-Za-z\u0400-\u04ff]/g) || []).length / 4;
     const ru = (R.match(/[\u4e00-\u9fff]/g) || []).length;
     return !(ru > 12 && ru > lu * 4); };
+  // 一段里好几句各带一根竖线（她 2026-12-25 截图：「原文一。 | 中文一。原文二…… | 中文二。原文三…… | 中文三」）：
+  //   中间那几截是「上一句的中文 + 下一句的原文」，从中文句号后面紧跟外文字母的地方切开，一截一截配回去
+  const FO_START = /[。！？…][”」』）)]*\s*(?=[A-Za-z\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff])/;
+  const biLine = l => {
+    const ps = l.split(/\s*[|｜]\s*/);
+    if (ps.length < 2 || !ps[0].trim()) return null;
+    if (ps.length === 2) { if (ps[0].trim() === ps[1].trim()) return { o: ps[0], z: ps[0], same: true }; return biPair(ps[0], ps[1]) ? { o: ps[0], z: ps[1] } : null; }
+    const o = [ps[0]], z = [];
+    for (let i = 1; i < ps.length - 1; i++) { const m = ps[i].match(FO_START); if (!m) return null; const cut = m.index + m[0].length; z.push(ps[i].slice(0, cut).trim()); o.push(ps[i].slice(cut)); }
+    z.push(ps[ps.length - 1]);
+    if (!o.every((x, k) => biPair(x, z[k]))) return null;
+    const sep = /[A-Za-z]/.test(o.join("")) ? " " : "";
+    return { o: o.map(x => x.trim()).join(sep), z: z.join("") };
+  };
   const biSplit = x => { const o = [], z = []; let hit = false;
-    String(x || "").split("\n").forEach(l => { const m = l.match(/^(.*?)\s*[|｜]\s*(.+)$/);
-      if (m && m[1].trim() && m[1].trim() === m[2].trim()) { o.push(m[1]); z.push(m[1]); return; }
-      if (m && m[1].trim() && biPair(m[1], m[2])) { hit = true; o.push(m[1]); z.push(m[2].trim() === m[1].trim() ? m[1] : m[2]); } else { o.push(l); z.push(l); } });
+    String(x || "").split("\n").forEach(l => { const r = biLine(l);
+      if (!r) { o.push(l); z.push(l); return; }
+      if (!r.same) hit = true; o.push(r.o); z.push(r.z); });
     return hit ? { o: o.join("\n"), z: z.join("\n") } : { o: String(x || ""), z: "" }; };
   const _bb = biSplit(body), _tt = biSplit(title);
   const txt = glue(_bb.o), txtZh = _bb.z ? glue(_bb.z) : "";
