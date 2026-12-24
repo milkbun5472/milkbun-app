@@ -12,7 +12,7 @@
 (function () {
   const vd = (ts, id) => typeof vDate === "function" ? vDate(ts, id) : new Date(ts);   // 时刻是故事里的日子：照那个人那只钟
   const { g, useState, useMemo, DAY, dayKey, startOf, MEET_KEY, meetStart, meetVStart, usStart, vtOf, momentsFor, MomentArt, upcoming } = (typeof window !== "undefined" ? window : globalThis).ShikeCore;
-  const COVER_KEY = "x_shikeCover";
+  const COVER_KEY = "x_shikeCover", COVER_PICK = "__cover__";
 
   // ── 界面 ───────────────────────────────────────────────────
   const loadCovers = () => { try { return (typeof loadJSON === "function" ? loadJSON(COVER_KEY, {}) : {}) || {}; } catch (e) { return {}; } };
@@ -91,7 +91,8 @@
       try {
         const data = typeof resizeImageFile === "function" ? await resizeImageFile(f, 1400, 0.9) : null;
         const k = data && typeof imgToVault === "function" ? await imgToVault(data) : data;
-        if (k) setArt(cur.id, m.key, k);
+        // 封面也能自己贴（她 2026-12-23「时刻封面改不了」：原来只有生成和用回头像）
+        if (k && m === COVER_PICK) setCover(cur.id, k); else if (k) setArt(cur.id, m.key, k);
       } catch (err) { props.toast && props.toast("没贴上：" + String((err && err.message) || err).slice(0, 80)); }
     };
     const [idx, setIdx] = useState(0);
@@ -343,6 +344,7 @@
             [props.onGenCover ? [busy === cur.id ? "正在画封面…" : (covers[cur.id] ? "重画封面" : "生成封面"), () => gen(cur)] : null,
              // 封面存到手机（群友 2026-12-13「时刻生成的封面图也能保存」）：存的是画出来的那张原图
              covers[cur.id] ? ["存封面", async () => { let ok = false; try { ok = typeof saveImgOriginal === "function" && await saveImgOriginal(covers[cur.id], (cur.name || "时刻") + "-封面"); } catch (e) {} if (!ok && props.toast) props.toast("没存成，图可能已经不在了"); }] : null,
+             ["贴一张当封面", () => { pickFor.current = COVER_PICK; fileRef.current && fileRef.current.click(); }],
              covers[cur.id] ? ["用回头像", () => setCover(cur.id, null)] : null,
              ["开一张时刻", () => setCreating({ date: dayKey(Date.now()), title: "", text: "" })],
              list.length ? [exporting ? "正在拼…" : "存成长图", () => exportLong(cur, all[cur.id] || [])] : null,
