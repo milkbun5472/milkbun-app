@@ -168,8 +168,8 @@
     + "\n- qiu.ping({ who, at, after, ask, invite })：排一次「角色主动来找用户」：到点时角色在单聊里照自己的口气发消息。at＝时间戳，或者 after＝几分钟后；ask＝TA为什么来找、要说的事（比如番茄钟结束了、该来浇花了、想约她玩一局）；invite 默认 true，会跟着一张能直接打开这个 app 的卡片，false 就只发消息。多久一次由 app 自己决定，每次到点前再排下一次；最多同时排 10 条。第一次会问用户。返回这条的 id，qiu.unping(id) 取消，qiu.unping() 全清。每发一次花一次调用。"
     + "\n- qiu.saveFile({ name, text, url, type })：把一份东西存成文件放到用户手机上，会先问用户一句，点了才存，返回 true 或 false。text＝文字内容（导出记录、日记、表格就写成 csv）；url＝data: 地址（图片之类）；name 带上后缀，比如 \"账本.csv\"。放成按钮让用户自己点。"
     + "\n- qiu.share({ title, text, kind, data })：往外放一条刚发生的事，用户的别的 app 能听到。title＝一句话说清发生了什么，text＝要紧的细节，写全人名和东西，别的 app 只看得到这几句；kind＝哪一类（自己定一个短词），data＝要给别的 app 用的小对象，2000 字以内。做成一件值得说的事时放一条（破了案、来了客人、养的东西长大了），不要点一下就放一条。不弹窗、不花调用。"
-    + "\n- qiu.hear({ n, kind, since, ask })：听用户别的 app 往外放的事，返回 [{ id, app 哪个 app, title, text, kind, data, ts }]，按时间先后，可能是空的；since＝只要这个时间戳以后的。第一次会请用户勾要听哪几个 app，没同意返回 null，所以第一次放在用户点的按钮里（「接上别的 app」）；打开时悄悄看一眼就填 ask: false，没接上过就返回 null、不弹窗。听来的事可以写进 write、say 的 ask 里，让这里的人知道。不花调用。"
-    + "\n- qiu.hand({ title, text, image, data })：带着东西跳进用户的另一个 app。先弹一页让用户挑去哪个，挑了就打开那个，返回 true；没挑返回 false。放成按钮。qiu.given()：刚打开时问一句有没有别的 app 带东西过来，有就返回 { from 哪个 app, title, text, image, data }，没有是 null；只拿得到一次，拿到就直接摆进该放的地方，要留就 qiu.save。这几样是接用户自己造的 app 用的。"
+    + "\n- qiu.hear({ n, kind, since, ask })：听用户别的 app 里刚发生的事，有用户自己造的，也有秋秋机自带的朋友圈、论坛、一起读、小房间（kind 就是「朋友圈」「论坛」「一起读」「小房间」），返回 [{ id, app 哪个 app, title, text, kind, data, ts }]，按时间先后，可能是空的；since＝只要这个时间戳以后的。第一次会请用户勾要听哪几个 app，没同意返回 null，所以第一次放在用户点的按钮里（「接上别的 app」）；打开时悄悄看一眼就填 ask: false，没接上过就返回 null、不弹窗。听来的事可以写进 write、say 的 ask 里，让这里的人知道。不花调用。"
+    + "\n- qiu.hand({ title, text, image, data })：带着东西跳进用户的另一个 app。先弹一页让用户挑去哪个，挑了就打开那个，返回 true；没挑返回 false。放成按钮。qiu.given()：刚打开时问一句有没有别处带东西过来（别的 app，或者用户在聊天、相册、朋友圈、论坛里点了「带去造物集」），有就返回 { from 哪个 app, title, text, image, data }，没有是 null；只拿得到一次，拿到就直接摆进该放的地方，要留就 qiu.save。"
     + "\n- 写字和让TA说话时可以加 cheap: true：抽签、起名、打分、分类这种不用写得好的杂活走用户便宜的那条线路，省用户的钱；要写得像样的（信、日记、TA说的话）别加。"
     + "\n- qiu.songs()：用户「一起听」歌库里的歌，[{ id, title, artist }]，可能是空的。qiu.play(id)：放这一首，在秋秋机自己的播放条里放，关掉 app 还在放。不能搜歌、不能放歌库以外的。"
     + "\n- qiu.toast(一句话)：弹一句提示。qiu.copy(文字)：复制。qiu.close()：退出这个 app。"
@@ -563,8 +563,8 @@
       // app 之间的联动（她 2026-12-24）：做法和那一页在 js/maker-link.js
       share: async ([o]) => { const a = appOf(app.id); return a ? ML().share(a, o) : false; },
       hear: async ([o]) => { const me = () => appOf(app.id) || {}, nameOf = id => (appOf(id) || {}).name || "";
-        if (!Array.isArray(me().hearOk)) { if ((o && o.ask === false) || no.current.hear) return null; if (!others().length) return []; const l = await handAsk(ML().AppsPage, { init: [], apps: others() }); if (!l) { no.current.hear = 1; return null; } patchApp(app.id, { hearOk: l }); }
-        return ML().hear(me().hearOk || [], o, nameOf); },
+        if (!Array.isArray(me().hearOk)) { if ((o && o.ask === false) || no.current.hear) return null; const l = await handAsk(ML().AppsPage, { init: [], apps: others() }); if (!l) { no.current.hear = 1; return null; } patchApp(app.id, { hearOk: l }); }
+        return ML().hear(me().hearOk || [], o, nameOf, { me: pr.current.me.name || "用户", now: Date.now(), nameOf: id => { const p = pr.current.allChars.find(x => x && String(x.id) === String(id)); return p ? p.remark || p.name : ""; } }); },
       hand: async ([o]) => { o = o && typeof o === "object" ? o : { text: o }; const image = /^data:image\//.test(S(o.image)) ? S(o.image) : "", item = Object.assign(ML().cleanItem(image && !o.title && !o.text ? Object.assign({}, o, { title: "一张图" }) : o), { image });
         if (!onJump) throw new Error("先从造物集里打开它，再带过去"); if (!others().length) { say("造物集里还没有别的 app"); return false; }
         const l = await handAsk(ML().AppsPage, { one: true, item, apps: others() }), to = l && l[0]; if (!to || !appOf(to)) return false; ML().give(to, app.name, item); setTimeout(() => onJump(to), 60); return true; },
@@ -742,7 +742,7 @@
   }
   function Detail({ app, props, c, onBack, onRun, onCode, onDesk, onVers, onPics, onRoute, onPolish, onDup, fix, init }) {
     // 会听别的 app 的才摆那一行：代码里没写 qiu.hear 的，接上也没用
-    const [link, setLink] = useState(false), fed = g.MakerLink.feedOf(app.id).length, heard = Array.isArray(app.hearOk) || /qiu\.hear\b/.test(htmlOf(app.id)) ? (app.hearOk || []).map(appOf).filter(Boolean) : null;
+    const [link, setLink] = useState(false), fed = g.MakerLink.feedOf(app.id).length, heard = Array.isArray(app.hearOk) || /qiu\.hear\b/.test(htmlOf(app.id)) ? (app.hearOk || []).map(id => g.MakerLink.ownName(id) ? { name: g.MakerLink.ownName(id) } : appOf(id)).filter(Boolean) : null;
     const [name, setName] = useState(app.name), [desc, setDesc] = useState(app.desc || ""), [want, setWant] = useState(init ? init : fix ? "打开时报错：" + fix + "\n把它修好。" : ""), [err, setErr] = useState(""), [pics, setPics] = useState([]);
     const task = BG().useTask(buildKey(app.id), () => { setWant(""); setErr(""); setPics([]); }, e => setErr(e));
     const mate = app.desk && deskOf(app.desk) ? props.allChars.find(x => x.id === app.mate) : null;
@@ -787,7 +787,7 @@
           picsIn(dataOf(app.id)).length ? row("pics", "它里面的图（" + picsIn(dataOf(app.id)).length + "）", () => { keep(); onPics(); }, "它画的和你放进去的。一张张存到手机，或者转发到聊天。") : null,
           pingsOf(app.id).length ? row("pings", "排着让TA来找你的（" + pingsOf(app.id).length + "）", () => requestAppConfirm("全清掉？", "排着的 " + pingsOf(app.id).length + " 条都不发了。app 下次打开可能会再排。", () => { dropPings(app.id); patchApp(app.id, { pingOk: false }); say("清掉了"); }, "清掉"), "点一下全清掉，下次它要排会再问你。") : null,
           ((app.chatOk || []).length) ? row("chatok", "能看聊天：" + app.chatOk.map(id => { const p = props.allChars.find(x => x.id === id); return p ? p.remark || p.name : ""; }).filter(Boolean).join("、"), () => { patchApp(app.id, { chatOk: [] }); say("收回了，它下次要看会再问你"); }, "点一下收回。") : null,
-          heard ? row("hear", heard.length ? "听得到：" + heard.map(a => a.name).join("、") : "接上别的 app", () => setLink(true), heard.length ? "它们往外放的事它都知道。点一下换。" : "听听别的 app 里发生了什么。") : null,
+          heard ? row("hear", heard.length ? "听得到：" + heard.map(a => a.name).join("、") : "接上别的 app", () => setLink(true), heard.length ? "那边刚发生的事它听得到。点一下换。" : "听听朋友圈、论坛和别的 app 里发生了什么。") : null,
           fed ? row("feed", "往外放过的事（" + fed + "）", () => requestAppConfirm("全收回来？", g.MakerLink.feedOf(app.id).slice(-6).map(x => "· " + S(x.title || x.text).slice(0, 40)).join("\n") + "\n收回来以后，别的 app 听不到这几条了。", () => { g.MakerLink.dropFeed(app.id); patchApp(app.id, {}); say("收回来了"); }, "收回来", undefined, { danger: false }), "接上了它的 app 听得到这几句。点一下看看、收回来。") : null,
           row("route", "用哪条线路：" + routeZh(app.route, props.routes), () => { keep(); onRoute(); }, "它写字、让TA说话的时候走哪条。没挑就照它自己的：杂活走后台，别的跟线下。"),
           row("code", "看代码、自己改", onCode),
@@ -936,11 +936,11 @@
     const takeSub = () => { const o = g.__openSub; if (o && o.screen === "maker") { g.__openSub = null; return o; } return null; };
     // 秋秋那边写好的要求：新做的填进启事，改哪个就开它的「改一改」、填在框里；都等她自己点
     const landed = o => appOf(o.fix) ? { p: "detail", id: o.fix, want: S(o.want), n: Date.now() } : { p: "list" };
-    const [v, setV] = useState(() => { const o = takeSub(), s = o ? S(o.sub) : ""; if (o && o.want) return landed(o); return s && appOf(s) ? { p: "run", id: s, from: "home" } : { p: "list" }; });
+    const [v, setV] = useState(() => { const o = takeSub(), s = o ? S(o.sub) : ""; if (o && o.want) return landed(o); if (o && o.carry) return { p: "carry", item: o.carry, from: "home" }; return s && appOf(s) ? { p: "run", id: s, from: "home" } : { p: "list" }; });
     const [, bump] = useState(0), [want, setWant] = useState(() => S(loadJSON("x_makerDraft", ""))), [err, setErr] = useState(""), [pics, setPics] = useState([]);
     const fileRef = useRef(null), scRef = useRef(null), scTop = useRef(0);
     useEffect(() => { const on = () => bump(n => n + 1); g.addEventListener("makerapps", on); return () => g.removeEventListener("makerapps", on); }, []);
-    useEffect(() => { const on = () => { const o = takeSub(); if (!o || !o.want) return; setV(landed(o)); if (!o.fix) setWant(S(o.want)); }; g.addEventListener("makergo", on); return () => g.removeEventListener("makergo", on); }, []);
+    useEffect(() => { const on = () => { const o = takeSub(); if (o && o.carry) { setV(x => ({ p: "carry", item: o.carry, back: x })); return; } if (!o || !o.want) return; setV(landed(o)); if (!o.fix) setWant(S(o.want)); }; g.addEventListener("makergo", on); return () => g.removeEventListener("makergo", on); }, []);
     useEffect(() => { g.__makerOpen = v.id || ""; return () => { g.__makerOpen = ""; }; }, [v.id]);
     const task = BG().useTask(buildKey(""), id => { setWant(""); saveJSON("x_makerDraft", ""); setErr(""); if (appOf(id)) setV(x => x.p === "list" ? { p: "run", id } : x); }, e => setErr(e));
     useEffect(() => { if (v.p === "list" && scRef.current) scRef.current.scrollTop = scTop.current; }, [v.p]);
@@ -948,6 +948,8 @@
     const apps = listAll(), cur = v.id ? apps.find(x => x.id === v.id) : null, list = () => setV({ p: "list" });
     const toPlan = (w, desk) => { const k = newPlan(w, desk); startPlan(props, k).catch(() => {}); setV({ p: "plan", k }); };
     const add = (text, fileName, src) => { const a = newApp(Object.assign(readFileText(text, fileName), { src })); say("「" + a.name + "」挂上了，主屏最后一页也有它的图标"); setV({ p: "detail", id: a.id }); };
+    // 从聊天、相册、朋友圈、论坛带东西进来：先挑给哪个 app，挑完就开它；没挑就回原来那儿
+    if (v.p === "carry") return h("div", { className: "h-full", style: { position: "relative" } }, h(g.MakerLink.AppsPage, { c, one: true, item: v.item, apps, onDone: l => { const id = l && l[0]; if (!id || !appOf(id)) { v.back ? setV(v.back) : props.onBack(); return; } g.MakerLink.give(id, v.item.from || "秋秋机", v.item); setV({ p: "run", id, from: v.from, back: v.back }); } }));
     if (cur && v.p === "run") return h(Runner, { key: cur.id + ":" + cur.ts, app: cur, props, c, onBack: () => v.from === "home" ? props.onBack() : v.back ? setV(v.back) : list(), onJump: id => setV({ p: "run", id, back: v }), onFix: e => setV({ p: "detail", id: cur.id, fix: e }) });
     if (cur && v.p === "code") return h(CodePage, { c, title: "代码", init: htmlOf(cur.id), saveZh: "存下", onBack: () => setV({ p: "detail", id: cur.id }), onSave: x => { const r = readFileText(x); setHtml(cur.id, r.html); if (r.icon) patchApp(cur.id, { icon: r.icon }); say("存好了"); setV({ p: "detail", id: cur.id }); } });
     if (cur && v.p === "detail") return h(Detail, { key: cur.id + ":" + (v.n || ""), app: cur, props, c, fix: v.fix, init: v.want, onBack: list, onRun: () => setV({ p: "run", id: cur.id }), onDesk: back => setV(back ? { p: "desk", d: cur.desk } : { p: "mate", id: cur.id }), onCode: () => setV({ p: "code", id: cur.id }), onVers: () => setV({ p: "vers", id: cur.id }), onPics: () => setV({ p: "pics", id: cur.id }), onRoute: () => setV({ p: "route", id: cur.id }), onPolish: () => setV({ p: "polish", id: cur.id }), onDup: nid => setV({ p: "detail", id: nid }) });

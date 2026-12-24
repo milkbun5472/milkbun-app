@@ -2562,6 +2562,19 @@ function lazyScreen(name, group, zh) {
  ["HealthApp", "health", "健康"], ["AstroApp", "astro", "星测"], ["BieceApp", "biece", "别册"], ["SimApp", "sim", "模拟器"], ["RadioApp", "radio", "电台"], ["ZhaoyingApp", "zhaoying", "照影"], ["NetRoomApp", "netroom", "联机"], ["StampBookApp", "stamps", "邮票册"], ["ShikeApp", "shike", "时刻"], ["ImpressionApp", "impression", "月度印象"], ["DwellApp", "dwell", "同居"], ["WatchTogether", "watch", "一起看"],
  ["Us", "screens", "情侣空间"], ["NestApp", "nest", "秋秋小窝"], ["MakerApp", "maker", "造物集"], ["StyleLabApp", "stylelab", "文风台"], ["TrpgApp", "trpg", "跑团"], ["ShuaApp", "shua", "片刻"], ["Pomodoro", "pomodoro", "番茄钟"],
  ["Cast", "screens", "人格档案馆"], ["CastForm", "screens", "角色档案"], ["Ties", "screens", "关系网"], ["WorldBook", "screens", "世界书"], ["ForumAnonWrap", "screens", "匿名"], ["Shop", "screens", "购物"], ["Takeout", "screens", "外卖"], ["MyKinPage", "screens", "亲属卡"], ["KinshipBill", "screens", "亲属卡账单"], ["ListenTogether", "screens", "一起听"], ["Config", "screens", "设置"], ["MemoryLib", "screens", "记忆库"], ["Diary", "screens", "日记"], ["MyWallet", "screens", "钱包"], ["CharWallet", "screens", "TA 的钱包"], ["EmoteMatrix", "screens", "表情包"], ["Favorites", "screens", "收藏"], ["Carry", "screens", "随身"], ["MyCloset", "screens", "衣柜"]].forEach(a => lazyScreen(a[0], a[1], a[2]));
+// 带去造物集（她 2026-12-24「那和我们自带的app呢」）：全库唯一一处。看大图、长按一条消息、转发朋友圈和论坛的帖子都走这里。
+//   先挑给哪个 app，挑了就开它，东西直接摆进去；图在这儿压到 1600，小窗里吃得下。没造过 app 的人看不到这几颗按钮
+const makerHas = () => { try { const l = loadJSON("x_makerApps", []); return Array.isArray(l) && l.some(a => a && a.id); } catch (e) { return false; } };
+async function carryToMaker(o) {
+  o = o || {}; let image = "";
+  if (o.image) try { const b = await _imgBlobOf(o.image); if (b && b.size) image = await resizeImageFile(new File([b], "p.jpg", { type: b.type || "image/jpeg" }), 1600, .86); } catch (e) {}
+  const text = String(o.text || "").trim().slice(0, 4000), title = String(o.title || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  if (o.image && !image) { if (window.__toast) window.__toast(text ? "图没带上，只带了字" : "这张图取不出来"); if (!text) return false; }
+  if (!text && !image) return false;
+  window.__openSub = { screen: "maker", sub: "", carry: { title: title || (text ? "" : "一张图"), text, image, data: null, from: String(o.from || "") } };
+  window.dispatchEvent(new CustomEvent("makercarry")); window.dispatchEvent(new CustomEvent("makergo")); return true;
+}
+if (typeof window !== "undefined") { window.carryToMaker = carryToMaker; window.makerHas = makerHas; }
 function ImageViewer({ items, at, onClose, actions, zoomable }) {
   const list = (items || []).filter(x => x && x.src);
   const [i, setI] = useState(Math.min(Math.max(0, at || 0), Math.max(0, list.length - 1)));
@@ -2571,7 +2584,7 @@ function ImageViewer({ items, at, onClose, actions, zoomable }) {
   const n = list.length, cur = list[i] || list[0];
   const go = d => { setFull(false); setI(k => (k + d + n) % n); };
   const stop = e => { if (e && e.stopPropagation) e.stopPropagation(); };
-  const btns = typeof actions === "function" ? (actions(cur, i) || []).filter(Boolean) : [];
+  const btns = (typeof actions === "function" ? (actions(cur, i) || []).filter(Boolean) : []).concat(makerHas() ? [{ label: "带去造物集", wk: "imgtomaker", onClick: async () => { if (await carryToMaker({ image: cur.src, text: cur.caption || "", from: "图片" }) && onClose) onClose(); } }] : []);
   const navBtn = (txt, d, aria) => h("button", { "aria-label": aria, onClick: e => { stop(e); go(d); }, className: "active:opacity-60",
     style: { minWidth: 44, minHeight: 44, color: "#eee", fontSize: "calc(22px * var(--app-fs, 1))", fontFamily: F_BODY } }, txt);
   return ReactDOM.createPortal(h("div", { "data-wk": "imgviewer", role: "dialog", "aria-modal": "true", onClick: onClose,
@@ -11570,6 +11583,7 @@ function MomentsFeed({
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, marginBottom: 10 } }, "转给谁"),
       h("div", { "data-wk": "mosharelist", className: "flex flex-wrap", style: { gap: 8 } }, (characters || []).filter(c => c && !c.npc).map(c => h("button", { key: c.id, onClick: () => { onShare(shareM, c.id); setShareM(null); }, className: "active:opacity-70 flex items-center gap-2",
         style: { minHeight: 40, padding: "4px 12px 4px 5px", borderRadius: 999, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, h(Avatar, { character: c, size: 28, radius: 999 }), c.remark || c.name))),
+      makerHas() ? h("button", { "data-wk": "momtomaker", onClick: () => { const m = shareM; setShareM(null); carryToMaker({ title: (m.mine ? "我" : momentDisplayName(characters, ((characters || []).find(c => c && c.id === m.characterId) || {}).name || "")) + "的朋友圈", text: m.content, image: /^(iv_|img_|data:|https?:|blob:)/.test(String(m.image || "")) ? m.image : (m.images || [])[0] || "", from: "朋友圈" }); }, className: "active:opacity-60", style: { minHeight: 44, marginTop: 8, color: t.accent, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "带去造物集") : null,
       h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "转过去是你发的一条，TA 等你在聊天里点回复再接。")) : null,
     mfStory && window.Stories ? h(window.Stories.StoryViewer, { list: mfStory, start: 0, viewer: "me", onClose: () => setMfStory(null),
       nameOf: by => by === "me" ? "我" : ((characters || []).find(x => x && String(x.id) === String(by)) || {}).name || "TA",
@@ -19691,6 +19705,7 @@ const MSG_MENU = {
   reshoot: ["只重拍这张图", "picture"],
   // 联机房里的照片（合照）存进手机相册（她 2026-11-26「还有可以保存的吧合照」）
   saveimg: ["保存图片", "picture"],
+  maker: ["带去造物集", "maker"],
   multi: ["多选", "checklist"], recall: ["撤回", "undo"],
   // 单独删一条（群里读者 2026-10-02：「有时候不需要多选，只需要删除这条就行」）。
   // 跟撤回不一样：撤回是TA看得见的「撤回了一条消息」，删除只是从你这边的记录里抹掉。
@@ -19712,6 +19727,8 @@ if (typeof window !== "undefined") window.msgSaveRef = msgSaveRef;
 function menuItemsForKind(m, canSpeak) {
   const g = menuItemsForKind0(m, canSpeak);
   if (msgSaveRef(m) && !g.some(x => x.indexOf("saveimg") >= 0)) g[0] = (g[0] || []).concat(["saveimg"]);
+  // 带去造物集：普通的字和图片能带，卡片、撤回的不带
+  if (typeof makerHas === "function" && makerHas() && m && !m.recalled && !m.pending && (msgSaveRef(m) || ((!m.kind || m.kind === "text") && String(m.content || "").trim()))) g[0] = (g[0] || []).concat(["maker"]);
   // 「给自己」里画的那张（她 2026-12-13「自己的生图能不能重拍」）：跟 TA 的照片一样给「只重拍这张图」
   if (m && m.selfDrawn && m.role === "user" && !g.some(x => x.indexOf("reshoot") >= 0)) g[1] = (g[1] || []).concat(["reshoot"]);
   return g;

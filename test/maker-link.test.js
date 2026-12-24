@@ -20,3 +20,22 @@ test("听之前先问；说明书、小窗、执行那头对得上；删 app 一
   const box = R("js/gen-frame.js"); ["share", "hear", "hand", "given"].forEach(k => { assert.ok(box.includes(k + ":function("), k); assert.match(m, new RegExp("\\n      " + k + ": async"), k); assert.ok(m.includes("qiu." + k + "("), k); });
   assert.match(m, /hear: async[\s\S]{0,260}handAsk\(ML\(\)\.AppsPage/); assert.match(m, /function delApp\([^\n]*MakerLink\.dropFeed\(id\)/); assert.match(R("index.html"), /data-lazy="maker" data-src="js\/maker-link\.js/);
 });
+// 自带的 app（她 2026-12-24「那和我们自带的app呢」）
+test("自带的：只给看得见的，匿名不露名，设了范围的朋友圈、没带出门的房间不给", () => {
+  const { L, mem } = boot(), t = Date.now(), own = { me: "我", now: t, nameOf: id => ({ c1: "沈砚" })[id] || "" };
+  mem.x_moments = [{ id: "m1", characterId: "c1", content: "下雨了", comments: [{ author: "阿乙", text: "带伞" }], ts: t - 9000 }, { id: "m2", characterId: "c1", content: "只给你看", visibleTo: ["me"], ts: t - 8000 }, { id: "m3", characterId: "没了", content: "x", ts: t - 7000 }];
+  mem.x_forumPosts = [{ id: "p1", authorId: "c1", authorName: "沈砚", anon: true, board: "匿名吧", title: "心事", body: "b", ts: t - 6000 }, { id: "p2", authorName: "夜猫", board: "日常吧", title: "还没放出来", ts: t - 5000, visibleAt: t + 9e6 }].concat(Array.from({ length: 30 }, (_, i) => ({ id: "q" + i, authorName: "路人", board: "日常吧", title: "帖" + i, ts: t - 4000 + i })));
+  mem.x_read_books = [{ id: "b1", title: "海", partnerId: "c1", page: 4, lastReadTs: t - 100, annotations: [{ note: "写得好", who: "user" }] }, { id: "b2", title: "没翻过", page: 0, lastReadTs: t }];
+  assert.equal(L.hear(["@moments"], {}, () => "", null).length, 0);
+  const m = plain(L.hear(["@moments"], {}, () => "", own)); assert.deepEqual(m.map(x => x.id), ["m1"]); assert.match(m[0].title, /沈砚/); assert.match(m[0].text, /阿乙：带伞/);
+  const f = plain(L.hear(["@forum"], { n: 60 }, () => "", own)); assert.equal(f.length, 31); assert.ok(!JSON.stringify(f).includes("沈砚"));
+  const b = plain(L.hear(["@read"], {}, () => "", own)); assert.equal(b.length, 1); assert.match(b[0].title, /和沈砚一起在读《海》，读到第 5 页/);
+  assert.equal(L.hear(["@rooms"], {}, () => "", own).length, 0);
+  // 几处轮着拿：论坛再多也挤不掉别处
+  const all = plain(L.hear(["@moments", "@forum", "@read"], { n: 6 }, () => "", own)); assert.equal(all.length, 6); assert.deepEqual([...new Set(all.map(x => x.app))].sort(), ["一起读", "论坛", "朋友圈"].sort()); assert.ok(!("k" in all[0]));
+});
+test("带去造物集：大图、长按、朋友圈、论坛四处走同一个；从哪来回哪去", () => {
+  const c = R("js/components.js"), app = R("js/app.js"), ui = R("js/screens-ui.js");
+  assert.match(c, /wk: "imgtomaker"/); assert.match(c, /"data-wk": "momtomaker"/); assert.match(ui, /"data-wk": "forumtomaker"/); assert.equal((app.match(/if \(act === "maker"\) \{ carryToMaker/g) || []).length, 2);
+  assert.match(app, /__makerFrom = "@" \+ s/); assert.match(m, /if \(o && o\.carry\) return \{ p: "carry"/); assert.match(m, /if \(v\.p === "carry"\)/);
+});

@@ -17402,6 +17402,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (act === "shike") { pinToShike(activeChar.id, m); return; }
     if (act === "reshoot" && m && m.selfDrawn) { selfRedraw(threadKey, idx); return; }
     if (act === "reshoot") { reshootChatSelfie(threadKey, idx, activeChar.id); return; }
+    if (act === "maker") { carryToMaker({ title: m.role === "user" ? "我说的" : (m.senderName || (activeChar && screen !== "gthread" ? activeChar.remark || activeChar.name : "") || "TA") + "说的", text: m.kind && m.kind !== "text" && msgSaveRef(m) ? "" : m.content, image: msgSaveRef(m), from: "聊天" }); return; }
     if (act === "saveimg") { const ref = window.msgSaveRef && window.msgSaveRef(m); if (ref && typeof saveImgOriginal === "function") saveImgOriginal(ref, (m.kind === "emote" ? "表情" : "图片") + "-" + new Date().toISOString().slice(0, 10)).then(ok => { if (!ok) toast("没存成，图可能已经不在了"); }).catch(() => toast("没存成")); return; }
     if (act === "copy") {
       copyText(gameChatText(m)).then(ok => toast(ok ? "已复制" : "复制不了，长按那段自己选"));
@@ -19376,6 +19377,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 群里的一句收进【说这句的那个角色】名下；她自己说的那句，没有角色可挂，就提示一下
     if (act === "shike") { pinToShike(m.senderId && characters.some(c => c.id === m.senderId && !c.npc) ? m.senderId : null, m); return; }
     if (act === "reshoot") { reshootGroupSelfie(groupId, idx); return; }
+    if (act === "maker") { carryToMaker({ title: m.role === "user" ? "我说的" : (m.senderName || (activeChar && screen !== "gthread" ? activeChar.remark || activeChar.name : "") || "TA") + "说的", text: m.kind && m.kind !== "text" && msgSaveRef(m) ? "" : m.content, image: msgSaveRef(m), from: "聊天" }); return; }
     if (act === "saveimg") { const ref = window.msgSaveRef && window.msgSaveRef(m); if (ref && typeof saveImgOriginal === "function") saveImgOriginal(ref, (m.kind === "emote" ? "表情" : "图片") + "-" + new Date().toISOString().slice(0, 10)).then(ok => { if (!ok) toast("没存成，图可能已经不在了"); }).catch(() => toast("没存成")); return; }
     if (act === "copy") {
       copyText(m.content || "").then(ok => toast(ok ? "已复制" : "复制不了，长按那段自己选"));
@@ -22281,6 +22283,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!names.length) throw new Error("没找到要发给谁"); toast("发给" + names.join("、") + "了");
   };
   // 聊天里TA发来的邀请卡，点「打开」（components.js 的 MakerShareCard 发这个事件）
+  // 从哪一页带东西进造物集的，就退回哪一页（人已经在造物集里的不记）
+  useEffect(() => { const on = () => { const s = viewRef.current.screen; if (s === "maker") return; window.__makerFrom = "@" + s; setScreen("maker"); }; window.addEventListener("makercarry", on); return () => window.removeEventListener("makercarry", on); }, []);
   useEffect(() => { const on = e => { const id = e && e.detail && e.detail.appId; if (!id) return; window.__makerFrom = viewRef.current.charId || ""; window.__openSub = { screen: "maker", sub: id }; setScreen("maker"); }; window.addEventListener("makeropen", on); return () => window.removeEventListener("makeropen", on); }, []);
   // app 读聊天（她点过同意的那个角色）：只给最近几句的字，图、卡片只给一句是什么
   const makerChat = async o => {
@@ -43743,7 +43747,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     routes: (apiProfiles || []).map(p => ({ id: p.id, name: p.name || p.model || "没起名的线路" })),
     onShowHome: k => { window.__homeFind = k; setScreen("home"); },
     onMadeWith: makerMadeWith,
-    onBack: () => { if (window.__makerFrom) { window.__makerFrom = ""; setScreen("thread"); } else setScreen("home"); }
+    onBack: () => { const f = window.__makerFrom; window.__makerFrom = ""; setScreen(f ? (f[0] === "@" ? f.slice(1) : "thread") : "home"); }
   });else if (screen === "nest") body = h(window.NestApp, {
     // 秋秋小窝：大家传、大家导。导进来的东西各回各的库，这儿不另存一份。
     toast: toast,

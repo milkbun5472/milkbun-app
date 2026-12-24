@@ -15,7 +15,7 @@ test("从房里进去：落进房的 chatKey，TA 读房的上下文；主屏和
   const body = app.slice(app.indexOf('else if (screen === "listen") body = h(ListenTogether'), app.indexOf("listen: listen,", app.indexOf('else if (screen === "listen") body')));
   assert.match(body, /roomContextFor\(c, key, room, \{ chat: true \}\)/);
   assert.match(body, /window\.ChatRooms\.chatKey\(lr\.charId, lr\.roomId\) : charId/);
-  assert.match(app, /onOpenApp: k => k === "listen" \? goListen\(null\)/);
+  assert.match(app, /onOpenApp: k => (?:\(window\.__makerFrom = "", )?k === "listen"\)? \? goListen\(null\)/);
   assert.match(app, /if \(bind !== undefined\) setListenRoom\(bind\);/);
 });
 test("边听边说那份记录按房分开", () => {

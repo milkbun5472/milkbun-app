@@ -386,7 +386,7 @@ function settings() {
     fld("不想看到的词，用空格隔开", D.words, x => { D.words = S(x).slice(0, 300); save(); }),
     line("book", "照世界书写", async () => { const l = await qiu.lore({ max: 6, title: "照哪几条设定写" }); D.lore = l; save(); s(); draw(); }, D.lore.length ? D.lore.map(x => x.name).join("、") : "没挑"),
     line("user", "再拉几个认识的人进来", () => { s(); addPeople(); }, "现在有 " + chars().length + " 个"),
-    qiu.hear ? line("ring", "接上别的 app", async () => { s(); try { const l = await qiu.hear({ n: 6 }); if (l) { D.linked = true; save(); note("接上了", l.length ? "最近听到的：\n" + l.map(x => x.app + "，" + (x.title || x.text)).join("\n") + "\n下次刷新首页，会有人聊起来。" : "它们还没往外放过事情，有了以后，刷新首页就会有人聊起来。"); } } catch (e) { qiu.toast(S(e && e.message || e)); } }, D.linked ? "接着呢。要换，去造物集这个 app 的「改一改」" : "在别的 app 里做成了什么，这里会有人议论") : null,
+    qiu.hear ? line("ring", "接上别的 app", async () => { s(); try { const l = await qiu.hear({ n: 6 }); if (l) { D.linked = true; save(); note("接上了", l.length ? "最近听到的：\n" + l.map(x => x.app + "，" + (x.title || x.text)).join("\n") + "\n下次刷新首页，会有人聊起来。" : "它们还没往外放过事情，有了以后，刷新首页就会有人聊起来。"); } } catch (e) { qiu.toast(S(e && e.message || e)); } }, D.linked ? "接着呢。要换，去造物集这个 app 的「改一改」" : "朋友圈、论坛、别的 app 里的事，这里会有人议论") : null,
     D.mute.length ? line("eye", "屏蔽了谁", () => { s(); sheet("屏蔽了谁", "点一下放出来。", s2 => D.mute.map(k => el("button.d", { on: () => block(k, s2) }, av(k, "", false), el("div", null, acct(k).name)))); }, D.mute.length + " 个") : null,
     el("button.link", { style: "color:var(--love)", on: () => { s(); ask("全部清空，重新开始？", "帖子、圈子、私信、收藏都没了，找不回来。", "清空", async () => { if (D.auto && qiu.daily) try { await qiu.daily(null); } catch (e) {} const a = D.A.me; D = blank(); D.A.me = a; stack = []; tab = "home"; await save(); draw(); }); } }, "清空重来")]);
 }
