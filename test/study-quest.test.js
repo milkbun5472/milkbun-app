@@ -99,3 +99,9 @@ test("闯关：答完选项还摆着（✓/✗）；题材多了，写过的存�
   assert.ok(src.includes("function QuizReviewOpts(props)") && (src.match(/h\(QuizReviewOpts, \{ x: x, picked: last\.answer/g) || []).length === 2);
   assert.ok(src.includes('"恋爱攻略"') && src.includes("questGenreKeep(setup.genre)") && src.includes("QUEST_GENRES.concat(questGenresMine())"));
 });
+
+test("填空：题面不放答案和候选、几种写法都进 aliases；复核时照题面提示写的算对", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "study.js"), "utf8");
+  assert.ok((src.match(/QUIZ_FILL_RULE/g) || []).length >= 7);
+  assert.ok(src.includes("题面自己给了提示、候选或例子，她照着题面写的、在题干里说得通的，算对"));
+});

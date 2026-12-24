@@ -6,6 +6,9 @@
 //   角色卡 + 世界书 + 本 slot 的 progress + curriculum 切片 + transcript 尾巴
 // ============================================================
 (function () {
+  // 填空题怎么出（她 2026-12-26 截图：题面写着「都合が（　）」、括号里还给了「つけられたら / つけたら」两个候选，她照着填了つけたら被判错）：
+  //   题面不放答案也不列候选——要给候选就出成选择题；有几种都对的写法全写进 aliases；题干的语法要跟标准答案对得上
+  var QUIZ_FILL_RULE = "fill_blank 的题面里不写答案、也不列候选写法（想给几个让她挑，就出成 choice）；同一个空有好几种都说得通的写法，全部写进 aliases；题干里空前空后的字（助词、搭配）要跟标准答案连得上，读起来是一句通顺的话。";
   // 禁烟这一层（她 2026-09-05：「你看看还有哪儿没禁烟的」）。
   // ⚠️它是【世界事实】，不是文风：这个 app 里没人抽烟，那在哪一处都得成立。
   //   原来它只挂在 buildBundle / groupBans 上，于是【凡是自己拼 sys 的地方一律没有】。
@@ -73,7 +76,7 @@
     "{\"type\":\"fill_blank|choice|true_false\",\"prompt\":\"题目\",\"point_id\":\"当前要点id\"," +
     "\"options\":[{\"id\":\"A\",\"label\":\"选项文字\"}],\"answer\":\"标准答案或选项id\",\"aliases\":[\"可接受别名\"]," +
     "\"word_bank\":[\"填空可选词块\"],\"hints\":[\"一级：只提醒方向\",\"二级：指出关键步骤\",\"三级：给相似例子但仍不直接给答案\"],\"explanation\":\"答对后的简短解释\"}。" +
-    "choice 必须有 2~5 个 options；正确答案不止一个的就是多选题：answer 写成逗号隔开的几个选项 id（如 \"A,C\"），题面写明是多选；true_false 的 answer 只能是 true/false 且不需要 options；fill_blank 可给 aliases（大小写不用重复列，系统会自动忽略）。" +
+    QUIZ_FILL_RULE + "choice 必须有 2~5 个 options；正确答案不止一个的就是多选题：answer 写成逗号隔开的几个选项 id（如 \"A,C\"），题面写明是多选；true_false 的 answer 只能是 true/false 且不需要 options；fill_blank 可给 aliases（大小写不用重复列，系统会自动忽略）。" +
     "适合拼句、排序或词汇回忆的 fill_blank 可以给 3~12 个 word_bank 词块（含必要干扰项），不适合就省略。" +
     "每题尽量给 2~3 级递进 hints；前两级绝不能直接泄露答案，最后一级也优先给相似例子。题面不要泄露答案，别在 say 里再重复整道题。只依据当前小节出题。" +
     // ⚠️她 2026-09-23：「老师出题都只是 multiple choice」。三种题型一直都在，可这儿从没说过什么时候用哪一种——
@@ -648,6 +651,7 @@
     if (accepted.includes(actual)) return { result: "correct", feedback: "答对了", local: true };
     if (quiz.type !== "fill_blank") return { result: "incorrect", feedback: "这次还不对，再想想", local: true };
     const sys = "你只负责复核一道填空题的答案是否语义等价。忽略大小写、无关标点和不影响含义的措辞差异，但不能把反义、关键数字错误或事实错误放过。" +
+      "题面自己给了提示、候选或例子，她照着题面写的、在题干里说得通的，算对；题干自己语法有毛病、她的写法放进去是通顺正确的，也算对。" +
       "只输出 JSON：{\"result\":\"correct|partial|incorrect\",\"feedback\":\"一句具体反馈，不泄露额外隐私\"}。";
     const u = "题目：" + quiz.prompt + "\n标准答案：" + quiz.answer +
       ((quiz.aliases || []).length ? "\n可接受别名：" + quiz.aliases.join("；") : "") + "\n用户答案：" + String(userAnswer || "");
@@ -1533,7 +1537,7 @@
       (book.length ? "\n\n【她在这个单元栽过的题】换个问法再考，别原题照抄\n" + book.map(function (x) { return "· " + x.pointId + "：" + String(x.prompt || "").slice(0, 80); }).join("\n") : "") +
       "\n\n出 " + Math.min(12, Math.max(6, points.length * 2)) + " 道，每个要点至少一道，题型在 choice / true_false / fill_blank 之间轮换，fill_blank 至少占三分之一。" +
       "每道题只考一个点，题干自己说得清，不依赖前一道。explanation 是做完以后给她看的一句解析。" +
-      "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"要点 id\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\"," +
+      "\n" + QUIZ_FILL_RULE + "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"要点 id\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\"," +
       "\"options\":[{\"id\":\"A\",\"label\":\"选项\"}],\"answer\":\"choice 填选项 id（多选题填几个 id，逗号隔开，题面写明多选）/ true_false 填 true 或 false / fill_blank 填标准答案\",\"aliases\":[\"可接受的别的写法\"],\"explanation\":\"解析\"}]}";
     const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], {});
     const quizzes = parseUnitTest(raw, ids);
@@ -1563,7 +1567,7 @@
       (typeof charLangLine === "function" ? charLangLine(teacher) : "") +
       (cur.goal ? "\n她写的基础和目标：" + String(cur.goal).slice(0, 300) : "") +
       "\n\n出 10 到 12 道，从最基础排到接近目标的难度，每道考一块不同的内容；point_id 写这道考的那一块的简短名字（几个字）。题干自己说得清，explanation 写一句解析。" +
-      "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"这道考的那一块\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\",\"options\":[{\"id\":\"A\",\"label\":\"选项\"}],\"answer\":\"choice 填选项 id / true_false 填 true 或 false / fill_blank 填标准答案\",\"aliases\":[\"可接受的别的写法\"],\"explanation\":\"一句解析\"}]}";
+      "\n" + QUIZ_FILL_RULE + "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"这道考的那一块\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\",\"options\":[{\"id\":\"A\",\"label\":\"选项\"}],\"answer\":\"choice 填选项 id / true_false 填 true 或 false / fill_blank 填标准答案\",\"aliases\":[\"可接受的别的写法\"],\"explanation\":\"一句解析\"}]}";
     const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], {});
     const d = extractJSON(raw) || {};
     const qs = quizzesFromList(d.quizzes, null, "摸底").slice(0, 14);
@@ -1595,7 +1599,7 @@
       "\n\n【样卷】\n" + String(sample || "").slice(0, 12000) +
       (pts.length ? "\n\n【这门课教过的要点】（考到的就用这个 id，没对上的 point_id 留空）\n" + pts.slice(0, 60).map(function (p) { return "· " + p.id + "｜" + p.label; }).join("\n") : "") +
       "\n\n题型比例、分值、难度照样卷来，内容换成新题，不照抄原题。样卷里有这里做不了的题型（作文、听力、大题）就换成能判对错的题，分值照占。最多 30 道。score 是这道的分值。" +
-      "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"要点 id 或空\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\",\"options\":[{\"id\":\"A\",\"label\":\"选项\"}],\"answer\":\"choice 填选项 id / true_false 填 true 或 false / fill_blank 填标准答案\",\"aliases\":[\"可接受的别的写法\"],\"explanation\":\"一句解析\",\"score\":分值}]}";
+      "\n" + QUIZ_FILL_RULE + "\n只输出 JSON：{\"quizzes\":[{\"point_id\":\"要点 id 或空\",\"type\":\"choice|true_false|fill_blank\",\"prompt\":\"题干\",\"options\":[{\"id\":\"A\",\"label\":\"选项\"}],\"answer\":\"choice 填选项 id / true_false 填 true 或 false / fill_blank 填标准答案\",\"aliases\":[\"可接受的别的写法\"],\"explanation\":\"一句解析\",\"score\":分值}]}";
     const raw = await callAI(active, sys, [{ role: "user", content: "开始。" }], LONG_WRITE_OPTS());
     const d = extractJSON(raw) || {};
     const qs = quizzesFromList(d.quizzes, pts.map(function (p) { return p.id; }), "mock").slice(0, 30);
@@ -1885,7 +1889,7 @@
     if (!x || x.type === "flashcard" || !active) return null;
     const sys = CB() + "她在复习『" + (cur && cur.subject || "") + "』。下面是她以前做过的一道题。把它换个问法出一道新题：考的是同一个要点、同一种题型（" + x.type + "），"
       + "换数字、换说法、换情境都行，答案跟着变；别只改一两个字，也别换成另一个要点。" + (x.type === "choice" ? "选择题给 3 到 4 个选项，选项 id 用 A B C D。" : x.type === "true_false" ? "判断题的 answer 写 true 或 false。" : "填空题的 answer 写标准答案，aliases 写也算对的几种写法。")
-      + "explanation 一两句讲为什么。\n只输出 JSON：{\"quiz\":{\"prompt\":\"\",\"options\":[{\"id\":\"A\",\"label\":\"\"}],\"answer\":\"\",\"aliases\":[],\"explanation\":\"\"}}";
+      + "explanation 一两句讲为什么。" + QUIZ_FILL_RULE + "\n只输出 JSON：{\"quiz\":{\"prompt\":\"\",\"options\":[{\"id\":\"A\",\"label\":\"\"}],\"answer\":\"\",\"aliases\":[],\"explanation\":\"\"}}";
     const user = "原题：" + x.prompt + (x.options && x.options.length ? "\n选项：" + x.options.map(function (o) { return o.id + ". " + o.label; }).join("；") : "") + "\n原答案：" + quizAnswerText(x, x.answer) + (x.explanation ? "\n原解析：" + x.explanation : "");
     try {
       const raw = await callAI(active, sys, [{ role: "user", content: user }], { tag: "一起学·复习换问法" });
@@ -3504,7 +3508,7 @@
     if (!fixed) {
       const us = n.boss ? units : units.filter(function (u) { return u.id === n.unitId; });
       material = (n.boss ? "关底：前面这几小节混在一起考\n" : "") + us.map(unitLines).join("\n");
-      task = "出 " + (n.boss ? 5 : 3) + " 道题，每道题放进剧情里问出来，题干就是剧情里那一问。题型只用 choice / true_false / fill_blank；point_id 原样用上面方括号里的。"
+      task = "出 " + (n.boss ? 5 : 3) + " 道题，每道题放进剧情里问出来，题干就是剧情里那一问。题型只用 choice / true_false / fill_blank；point_id 原样用上面方括号里的。" + QUIZ_FILL_RULE
         + (gold ? "\n这是金冠关：她这一关已经过了一遍，这回出得更难——换说法、换角度、把几个点绕在一起用。上一遍问过的：" + (n.res || []).map(function (r) { return r.p; }).join("／") + "。" : "");
     } else {
       material = n.keys.map(function (key) { return items.find(function (x) { return x.key === key; }); }).filter(Boolean).map(itemLine).join("\n");
