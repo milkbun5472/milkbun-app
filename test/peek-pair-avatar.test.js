@@ -7,5 +7,5 @@ test("换了情头，查他手机时他的微信头像和他微信里你的头�
   assert.doesNotMatch(body, /avatarImage: profile && profile\.avatarImage/);
   assert.doesNotMatch(body, /h\(Avatar, \{ character: char,/);
   assert.match(body, /selfNames\.has\(m\.from\) \? selfFace\.avatarImage : m\.from === meName \? herAv/);
-  assert.match(app, /avatarImage: char\.myChatAvatar \|\| profile\.avatarImage/);
+  assert.match(app, /if \(c\.myChatAvatar && [^\n]*resolveImg\(c\.myChatAvatar\)\)\) return c\.myChatAvatar;/);
 });
