@@ -92,3 +92,8 @@ test("年末的信：中文信里外文口头禅挂的竖线让给右边的中�
   const e = biSplit("hey lisa, | 嗨 Lisa，");
   assert.equal(e.o, "hey lisa,");
 });
+
+test("年末的信：在一起那天不再单列进提示词，只拿来判断认识多久", () => {
+  const n = app.indexOf("const ylWrite"), seg = app.slice(n, app.indexOf("const ylOpen", n));
+  assert.ok(!seg.includes("你们在一起是") && seg.includes("const knownFrom = sD ?"));
+});
