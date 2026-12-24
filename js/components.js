@@ -17915,9 +17915,17 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
     a.push(l); return a; }, []).join("\n");
   // 开着双语时模型照公共格式把每句写成「原文 | 中文」（她 2026-12-25 截图：整封信里竖线左右混着摆、没有翻译键）：
   //   拆成原文一份、中文一份，交给 transShow 带上翻译键；两边一样的（落款「木津灯 | 木津灯」）只留一份
+  // 竖线算不算「原文 | 译文」：左边得真是外文（有字母、假名、谚文、西里尔），右边的长度也得跟左边对得上；
+  //   左边是中文、或者左边一个词右边一大段中文（「Mary | 哎呀这个月真的是……」）就是正文里本来的竖线，原样留着
+  const biPair = (l, r) => { const L = String(l), R = String(r);
+    const fo = (L.match(/[A-Za-z\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff]/g) || []).length; if (!fo) return false;
+    const lu = (L.match(/[\u3040-\u30ff\uac00-\ud7af\u4e00-\u9fff]/g) || []).length + (L.match(/[A-Za-z\u0400-\u04ff]/g) || []).length / 4;
+    const ru = (R.match(/[\u4e00-\u9fff]/g) || []).length;
+    return !(ru > 12 && ru > lu * 4); };
   const biSplit = x => { const o = [], z = []; let hit = false;
     String(x || "").split("\n").forEach(l => { const m = l.match(/^(.*?)\s*[|｜]\s*(.+)$/);
-      if (m && m[1].trim()) { hit = true; o.push(m[1]); z.push(m[2].trim() === m[1].trim() ? m[1] : m[2]); } else { o.push(l); z.push(l); } });
+      if (m && m[1].trim() && m[1].trim() === m[2].trim()) { o.push(m[1]); z.push(m[1]); return; }
+      if (m && m[1].trim() && biPair(m[1], m[2])) { hit = true; o.push(m[1]); z.push(m[2].trim() === m[1].trim() ? m[1] : m[2]); } else { o.push(l); z.push(l); } });
     return hit ? { o: o.join("\n"), z: z.join("\n") } : { o: String(x || ""), z: "" }; };
   const _bb = biSplit(body), _tt = biSplit(title);
   const txt = glue(_bb.o), txtZh = _bb.z ? glue(_bb.z) : "";

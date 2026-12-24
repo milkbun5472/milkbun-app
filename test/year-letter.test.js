@@ -49,3 +49,13 @@ test("年末的信：双语「原文 | 中文」拆开交给 transShow 带翻译
   const i = comp.indexOf("function YearLetterSheet"), seg = comp.slice(i, i + 7000);
   assert.ok(seg.includes("biSplit") && seg.includes("transShow(txt, txtZh || undefined)") && seg.includes("transShow(ttl, ttlZh || undefined)"));
 });
+
+test("年末的信：左边一个词、右边一大段中文的竖线不当译文拆", () => {
+  const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = comp.indexOf("const biPair"), src = comp.slice(i, comp.indexOf("const biSplit", i));
+  const biPair = new Function(src + "; return biPair;")();
+  assert.equal(biPair("marry", "哎呀 这个月真的是忙得脚不沾地，连饭都顾不上吃"), false);
+  assert.equal(biPair("我说", "你好"), false);
+  assert.equal(biPair("今、こたつで飲んどるとこや。", "现在正缩在暖炉桌里喝酒。"), true);
+  assert.equal(biPair("I miss you so much tonight.", "今晚好想你。"), true);
+});
