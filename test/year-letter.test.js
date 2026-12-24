@@ -39,14 +39,14 @@ test("信纸：用情侣空间那套纸和字体，不用只拉了几个字的�
 test("年末的信：落款被拆开的短行接回去；末段全是短行就不再补名字；头像不再套红蜡", () => {
   const fs = require("fs"), path = require("path");
   const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  const i = comp.indexOf("function YearLetterSheet"), seg = comp.slice(i, i + 6000);
+  const i = comp.indexOf("function YearLetterSheet"), seg = comp.slice(i, comp.indexOf("\nfunction ", i + 10));
   assert.ok(seg.includes("t.length <= 6") && seg.includes("lastPara.every"));
   assert.ok(!seg.includes("#a3242a 55%"));
 });
 
 test("年末的信：双语「原文 | 中文」拆开交给 transShow 带翻译键", () => {
   const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  const i = comp.indexOf("function YearLetterSheet"), seg = comp.slice(i, i + 7000);
+  const i = comp.indexOf("function YearLetterSheet"), seg = comp.slice(i, comp.indexOf("\nfunction ", i + 10));
   assert.ok(seg.includes("biSplit") && seg.includes("transShow(txt, txtZh || undefined)") && seg.includes("transShow(ttl, ttlZh || undefined)"));
 });
 
@@ -81,4 +81,15 @@ test("年末的信：主屏小信封能 ❌ 掉，这一年不再挂", () => {
   const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes("quiet: year =>") && comp.includes("YL.quiet(g.v.year)") && comp.includes("filter(g => !g.v.quiet).reduce"));
+});
+
+test("年末的信：中文信里外文口头禅挂的竖线让给右边的中文", () => {
+  const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = comp.indexOf("const biPair"), src = comp.slice(i, comp.indexOf("const _bb", i));
+  const biSplit = new Function(src + "; return biSplit;")();
+  const r = biSplit("Methinks | 我琢磨着，时间过得还真快。十二月初你来找我算第一卦。\n\n小满老说我像在搞赛博迷信，Nay | 不然，我只是习惯了等你的消息。");
+  assert.equal(r.o, "我琢磨着，时间过得还真快。十二月初你来找我算第一卦。\n\n小满老说我像在搞赛博迷信，不然，我只是习惯了等你的消息。");
+  assert.equal(r.z, "");
+  const e = biSplit("hey lisa, | 嗨 Lisa，");
+  assert.equal(e.o, "hey lisa,");
 });

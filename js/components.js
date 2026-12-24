@@ -17919,6 +17919,9 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
   //   左边是中文、或者左边一个词右边一大段中文（「Mary | 哎呀这个月真的是……」）就是正文里本来的竖线，原样留着
   const biPair = (l, r) => { const L = String(l), R = String(r);
     const fo = (L.match(/[A-Za-z\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff]/g) || []).length; if (!fo) return false;
+    // 左边大半是汉字、又没有假名（中文句子里夹了个外文词）＝不是一句外文原文
+    const han = (L.match(/[\u4e00-\u9fff]/g) || []).length, kana = /[\u3040-\u30ff]/.test(L), lat = (L.match(/[A-Za-z\u0400-\u04ff\uac00-\ud7af]/g) || []).length;
+    if (!kana && han > lat / 4) return false;
     const lu = (L.match(/[\u3040-\u30ff\uac00-\ud7af\u4e00-\u9fff]/g) || []).length + (L.match(/[A-Za-z\u0400-\u04ff]/g) || []).length / 4;
     const ru = (R.match(/[\u4e00-\u9fff]/g) || []).length;
     return !(ru > 12 && ru > lu * 4); };
@@ -17936,11 +17939,14 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
     const sep = /[A-Za-z]/.test(o.join("")) ? " " : "";
     return { o: o.map(x => x.trim()).join(sep), z: z.join("") };
   };
+  // 中文信里夹一两个外文口头禅、模型照双语格式给它挂了竖线（她 2026-12-25 截图「Methinks | 我琢磨着，时间过得……」「Nay | 不然，……」）：
+  //   竖线右边就是这句的中文，接着往下写的正文也在右边——口头禅那一两个词让给右边，句子完整
+  const loneWord = l => l.replace(/(^|[，,。！？\s])([A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?)\s*[|｜]\s*(?=[\u4e00-\u9fff])/g, "$1");
   const biSplit = x => { const o = [], z = []; let hit = false;
-    String(x || "").split("\n").forEach(l => { const r = biLine(l);
+    String(x || "").split("\n").map(l => (biLine(l) ? l : loneWord(l))).forEach(l => { const r = biLine(l);
       if (!r) { o.push(l); z.push(l); return; }
       if (!r.same) hit = true; o.push(r.o); z.push(r.z); });
-    return hit ? { o: o.join("\n"), z: z.join("\n") } : { o: String(x || ""), z: "" }; };
+    return hit ? { o: o.join("\n"), z: z.join("\n") } : { o: o.join("\n"), z: "" }; };
   const _bb = biSplit(body), _tt = biSplit(title);
   const txt = glue(_bb.o), txtZh = _bb.z ? glue(_bb.z) : "";
   const ttl = _tt.o.trim(), ttlZh = _tt.z.trim();
