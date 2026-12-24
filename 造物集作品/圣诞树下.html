@@ -114,7 +114,7 @@ h2{font-size:21px;line-height:1.35;margin:0 0 4px;overflow-wrap:anywhere}
 .kinds svg{width:100%;display:block;overflow:visible}
 .cols{display:flex;flex-wrap:wrap;gap:4px}.cols button{width:44px;height:44px;border-radius:50%;padding:7px;background-clip:content-box!important;border:2px solid transparent}
 .cols button[aria-pressed=true]{border-color:var(--ink)}
-.err{margin:12px 0 0;padding:10px 13px;border-radius:10px;background:#f9d9cf;color:#8c1d15;font-size:13.500px;overflow-wrap:anywhere}
+.err{margin:12px 0;padding:10px 13px;border-radius:10px;background:#f9d9cf;color:#8c1d15;font-size:13.500px;overflow-wrap:anywhere}
 /* 盒子 */
 .boxst{height:236px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;position:relative}
 .boxst .bbox{width:158px;height:158px;transform-origin:50% 100%}
@@ -239,7 +239,7 @@ const log=(t)=>qiu.log(t).catch(()=>{});
 
 // ───── 写东西：一次一件，走开也接得上 ─────
 async function run(job){if(busy)return qiu.toast("上一件还没好，等一下");busy=job;job.key="w:"+uid();errs[job.k]="";await qiu.save("job",job);draw();
- try{const v=job.draw?await qiu.draw(Object.assign({},job.req,{saveAs:job.key})):await qiu.write(Object.assign({},job.req,{saveAs:job.key}));await land(job,v)}catch(e){errs[job.k]=String(e&&e.message||"没写成").slice(0,200);qiu.toast("没写成，点进去可以再试")}
+ try{const v=job.draw?await qiu.draw(Object.assign({},job.req,{saveAs:job.key})):await qiu.write(Object.assign({},job.req,{saveAs:job.key}));await land(job,v)}catch(e){errs[job.k]=String(e&&e.message||"没写成").slice(0,200);qiu.toast(job.draw?"没画成，可以再试一次":"没写成，点进去可以再试")}
  finally{await clear(job)}}
 async function clear(job){busy=null;await qiu.remove("job");await qiu.remove(job.key);draw()}
 const errs={};

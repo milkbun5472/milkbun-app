@@ -148,7 +148,7 @@
     + "\n- qiu.widget({ html, size, update })：把一小块画面摆到用户的主屏上，不打开也看得见，点它就打开这个 app。html＝那一小块的画面，样式写在里面的 <style> 或 style 里，不能有脚本，铺满整块（宽高都用 100%），图片用 data: 地址；size 填 \"short\" 2×1、\"square\" 2×2、\"wide\" 4×1、\"large\" 4×2，一格大约 85px。第一次摆会给用户看一眼、点了才摆，所以放成按钮；内容变了就带 update: true 再调一次，已经摆着的悄悄换掉，没摆就什么都不做、返回 false。跟着日子走的字用记号写：{{until:2027-01-31}} 还有几天、{{since:2026-01-31}} 过了几天、{{month}} 月、{{day}} 日、{{weekday}} 星期几、{{daily:一句|另一句|再一句}} 每天换一句；每天会自己变，不用打开。"
     + "\n- qiu.wait(名字, onText)：刚打开时用，问一下上次 saveAs 这个名字的那份写完没有；还在写就等它写完并返回，没有在写的就返回 null。"
     + "\n- qiu.pick({ max, me, title })：打开秋秋机的选人页，返回 [{ id, name, avatar }]；me 填 true＝可以选用户自己（id 是 \"me\"）；avatar 是图片地址，可能是空的。用户没选就返回空数组。"
-    + "\n- qiu.cast()：以前选过的人，同样的格式。qiu.me()：用户的 { name, avatar }。qiu.now()：现在的时间（一个 Date，跟着用户设的钟）。"
+    + "\n- qiu.cast()：以前选过的人，同样的格式。qiu.me()：用户的 { name, avatar }；用户自己不用先选，who 里直接填 \"me\" 就算上。qiu.now()：现在的时间（一个 Date，跟着用户设的钟）。"
     + "\n- qiu.save(名字, 值)、qiu.load(名字, 没存过时给什么)、qiu.remove(名字)、qiu.keys()：存东西，值可以是文字、数字、列表、对象，关掉再开还在。"
     + "\n- qiu.saveImage(图片地址, 文件名)：把一张图存到用户手机上，返回 true 或 false。画出来的图旁边都放一个「存到手机」和一个「转发到聊天」（qiu.send 带上 image），让用户自己点。"
     + "\n- qiu.weather({ city, who })：查天气，不花模型调用。city 填一个城市名；who 填选回来的角色 id 就查TA住的地方；都不填就是用户自己所在的城市。返回 { place 地名, temp 现在几度, desc 晴/多云/小雨这样的字, high 今天最高, low 最低, rain 今天下雨的可能（百分数）}。查不到会报错，显示原因就好。"
@@ -479,7 +479,8 @@
       if (p) out.push({ id, name: p.remark || p.name, avatar: typeof smallAvatarUrl === "function" ? await smallAvatarUrl(p, 120) : "" }); } return out; };
     const grants = () => ((appOf(app.id) || {}).cast || []);
     // 没经过选人页的 id 一律不认：app 猜一个 id 也带不走谁
-    const allow = who => { const ok = grants(), l = (Array.isArray(who) ? who : who ? [who] : []).map(S); const bad = l.filter(x => ok.indexOf(x) < 0); if (bad.length) throw new Error("要先选人"); return l.slice(0, CAST_MAX); };
+    // 用户自己（me）不用先选（她 2026-12-24 截图：合照里勾了「我」，报「要先选人」）：选人这道门拦的是角色的资料
+    const allow = who => { const ok = grants().concat("me"), l = (Array.isArray(who) ? who : who ? [who] : []).map(S); const bad = l.filter(x => ok.indexOf(x) < 0); if (bad.length) throw new Error("要先选人"); return l.slice(0, CAST_MAX); };
     // 世界书：在「改一改」里长期挂着的，加上这一次 app 让她挑过的；没挑过的 id 不认
     const loreOf = o => { const me = appOf(app.id) || {}, ok = me.loreOk || [], l = (Array.isArray(o.lore) ? o.lore : []).map(S); if (l.some(x => ok.indexOf(x) < 0)) throw new Error("要先挑世界书"); return [...new Set((me.lore || []).concat(l))]; };
     const taskOf = k => "maker:run:" + app.id + ":" + k;

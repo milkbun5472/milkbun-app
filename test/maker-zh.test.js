@@ -39,3 +39,8 @@ test("两头都接上了：写和说都过这一处，小窗会来问，跟着�
   assert.match(R("js/maker.js"), /__zh: async[\s\S]{0,300}__tr: async/); assert.match(R("js/gen-frame.js"), /call\('__zh',\[ask\]\)/);
   assert.match(R("index.html"), /data-lazy="maker" data-src="js\/maker-zh\.js/);
 });
+test("用户自己不用先选：合照里勾了「我」照样画得了，没选过的角色还是拦着", () => {
+  const m = R("js/maker.js"), src = m.match(/const allow = who => \{[^\n]*\};/)[0].replace("const allow =", "return");
+  const allow = new Function("grants", "S", "CAST_MAX", src)(() => ["c1"], String, 8);
+  assert.deepEqual(allow(["me", "c1"]), ["me", "c1"]); assert.throws(() => allow(["me", "c9"]), /要先选人/);
+});
