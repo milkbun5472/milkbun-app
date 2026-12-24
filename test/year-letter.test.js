@@ -1,0 +1,25 @@
+// 年末的信（她 2026-12-24）：跨年后投封着的信，拆的那一下才写；主屏信箱＋私聊信封同一封；设置里能先拆一封
+const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path");
+const app = fs.readFileSync(path.join(__dirname, "..", "js/app.js"), "utf8");
+const comp = fs.readFileSync(path.join(__dirname, "..", "js/components.js"), "utf8");
+const ui = fs.readFileSync(path.join(__dirname, "..", "js/screens-ui.js"), "utf8");
+test("投递：只在一月、一年一次、只投聊过天的正式角色；投的时候不调模型，封着的不进上下文", () => {
+  const i = app.indexOf("  const ylDeliver = () => {"), j = app.indexOf("  const ylWrite = async", i);
+  assert.ok(i > 0 && j > i);
+  const seg = app.slice(i, j);
+  assert.ok(seg.includes("if (now.getMonth() !== 0) return;") && seg.includes("if (all[year]) return;") && seg.includes("yearLetterOff"));
+  assert.ok(!/runProbe|callAI/.test(seg), "投的时候不许花钱");
+  assert.ok(seg.includes('kind: "yearletter", year, content: "[年末的信] 还封着", contextExcluded: true'));
+  assert.ok(app.includes("const ylChatted = c => !!(c && !c.npc && (chatsRef.current[c.id] || []).some(m => m && m.role === \"user\"));"));
+});
+test("拆开：写好的落回私聊那张、进上下文；聊天历史认得这一封", () => {
+  assert.ok(app.includes('pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, opened: true, contextExcluded: false } : m));'));
+  assert.ok(app.includes(': m.kind === "yearletter" ? "【你在 " + (m.year || "") + " 年底写给 " + uName'));
+  assert.ok(app.includes('logFrom: "年末的信"'));
+});
+test("画面：主屏信箱、私聊信封、设置里先拆一封；外语挂译", () => {
+  assert.ok(app.includes('screen === "home" && typeof YearLetterBox === "function" ? h(YearLetterBox,'));
+  assert.ok(comp.includes('if (m.kind === "yearletter") return h(YearLetterCard,'));
+  assert.ok(ui.includes('page === "auto" && typeof YearLetterSetting === "function" ? h(YearLetterSetting) : null,'));
+  assert.ok(comp.includes("transShow(body)") && comp.includes("transShow(title)"));
+});

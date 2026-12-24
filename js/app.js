@@ -7399,6 +7399,69 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   // 她的生日跟着面具走（她 2026-10-09：「面具写了就默认用那个面具的都知道」）：TA认的那张面具上填了生日，TA就知道
   const myBdayFor = charId => String(((profileFor(charId) || {}).birthday) || "").trim();
+  // ── 年末的信（她 2026-12-24）────────────────────────────────────────
+  //   跨年后头一次打开（或开着走过零点），聊过天的每个人各投一封【封着的】信：投的时候一分钱不花，
+  //   拆的那一下才写（主屏信箱、私聊里那张信封，哪边拆都是同一封）。只在一月里投，一年一次。
+  //   x_yearLetters：{ [那一年]: { year, at, dismissed, items: { 角色id: { status: sealed|writing|done|failed, title, body, ts } } } }
+  const [ylTick, setYlTick] = useState(0);
+  const ylLoad = () => { const v = loadJSON("x_yearLetters", {}); return v && typeof v === "object" ? v : {}; };
+  const ylSave = n => { saveJSON("x_yearLetters", n); setYlTick(x => x + 1); try { window.dispatchEvent(new CustomEvent("yearletter-changed")); } catch (e) {} };
+  const ylPut = (year, cid, patch) => { const all = ylLoad(), y = all[year]; if (!y) return; ylSave({ ...all, [year]: { ...y, items: { ...y.items, [cid]: { ...(y.items[cid] || {}), ...patch } } } }); };
+  const ylChatted = c => !!(c && !c.npc && (chatsRef.current[c.id] || []).some(m => m && m.role === "user"));
+  const ylDeliver = () => {
+    if ((prefsRef.current || {}).yearLetterOff) return;
+    const now = new Date(); if (now.getMonth() !== 0) return;   // 只在一月投：六月才装上的不该收到去年的信
+    const year = now.getFullYear() - 1, all = ylLoad(); if (all[year]) return;
+    const who = (charactersRef.current || characters || []).filter(ylChatted);
+    if (!who.length) return;
+    const items = {}; who.forEach(c => { items[c.id] = { status: "sealed" }; });
+    ylSave({ ...all, [year]: { year, at: Date.now(), dismissed: false, items } });
+    // 私聊里也放一封：封着的不进上下文（他还没写，不能让他以为自己写过）
+    who.forEach(c => { pChat(c.id, l => [...l, { role: "assistant", kind: "yearletter", year, content: "[年末的信] 还封着", contextExcluded: true, ts: Date.now(), read: false }]); bumpUnread(c.id, 1); });
+  };
+  useEffect(() => { const t0 = setTimeout(ylDeliver, 4000); const iv = setInterval(ylDeliver, 60000); return () => { clearTimeout(t0); clearInterval(iv); }; }, []);
+  // 写那一封：这一年的素材给全，口吻、长短、写什么都是他自己的
+  const ylWrite = async (c, year) => {
+    const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
+    const me = profileFor(c.id) || profile, uN = (me && me.name) || userName(profile);
+    const y0 = new Date(year, 0, 1).getTime(), y1 = new Date(year + 1, 0, 1).getTime(), inY = ts => { const n = Number(ts) || 0; return n >= y0 && n < y1; };
+    const msgs = (chatsRef.current[c.id] || []).filter(m => m && (m.role === "user" || m.role === "assistant") && m.kind !== "system");
+    const ym = msgs.filter(m => inY(m.ts)), days = new Set(ym.map(m => new Date(m.ts).toDateString())).size;
+    const first = msgs.reduce((x, m) => Math.min(x, Number(m.ts) || Infinity), Infinity);
+    const mems = (memLibRef.current || []).filter(m => m && (m.charIds || []).indexOf(c.id) >= 0 && (!Array.isArray(m.knownBy) || m.knownBy.indexOf(c.id) >= 0) && inY(m.ts)).slice(-40);
+    const tl = (coupleTimeline || []).filter(x => x && x.characterId === c.id && String(x.date || "").indexOf(String(year)) === 0).slice(-20);
+    const stat = "【这一年你们的聊天】" + year + " 年里你们在 " + days + " 天说过话，一共 " + ym.length + " 条消息" + (isFinite(first) ? "；你们第一次说话是 " + new Date(first).toLocaleDateString("zh-CN") + (inY(first) ? "（就是今年）" : "") : "") + "。";
+    const memText = mems.length ? "\n【这一年记下来的事（按时间）】\n" + mems.map(m => "· " + String(m.text || "").replace(/\s+/g, " ").slice(0, 160)).join("\n") : "";
+    const tlText = tl.length ? "\n【你们的时间线上这一年的】\n" + tl.map(x => "· " + x.date + " " + (x.title || "") + (x.content ? "：" + String(x.content).slice(0, 80) : "")).join("\n") : "";
+    const d = await runProbe(p, ctxFor(c), { voice: true,
+      instruction: "现在是 " + (year + 1) + " 年刚开头，" + year + " 年过去了。你给 " + uN + " 写一封信，写这一年——你们的这一年，也写你自己的这一年。\n"
+        + stat + memText + tlText + "\n"
+        + "照你这个人写信的样子写：长短、称呼、落款、语气都是你自己的。从你们真的发生过的事、你对 Ta 真的看法里写；上面没有的事不编。"
+        + "认识没多久就照认识没多久的样子写，聊得不多就写得短一点，那也是真的。写给 Ta 一个人看的，不是年终总结，也不是群发的新年祝福。",
+      schemaHint: "{\"title\":\"信的标题（可空）\",\"body\":\"信的正文，可以分段\"}", logFrom: "年末的信" });
+    const body = String((d && d.body) || "").trim();
+    if (!body) throw new Error("这封没写出来，再点一次");
+    return { title: String((d && d.title) || "").trim().slice(0, 40), body };
+  };
+  const ylOpen = async (cid, year) => {
+    const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
+    const it = ((ylLoad()[year] || {}).items || {})[cid] || {};
+    if (it.status === "done" || it.status === "writing") return it;
+    ylPut(year, cid, { status: "writing" });
+    try {
+      const r = await ylWrite(c, year);
+      ylPut(year, cid, { status: "done", title: r.title, body: r.body, ts: Date.now() });
+      pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, opened: true, contextExcluded: false } : m));
+      return r;
+    } catch (e) { ylPut(year, cid, { status: "failed", err: String((e && e.message) || e).slice(0, 80) }); throw e; }
+  };
+  // 设置里「先拆一封看看」：现在就写一封给她看，不存、不进聊天，跨年那封照样来
+  const ylTry = cid => { const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) return Promise.reject(new Error("先挑一个人")); return ylWrite(c, new Date().getFullYear()); };
+  try { window.__yearLetter = { load: ylLoad, open: ylOpen, trial: ylTry, chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
+    dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
+    reopen: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: false } }); },
+    off: () => !!(prefsRef.current || {}).yearLetterOff,
+    setOff: v => { const p = { ...(prefsRef.current || {}), yearLetterOff: !!v }; setPrefs(p); saveJSON("x_prefs", p); } }; } catch (e) {}
   // 生日零点那封信：TA本人亲笔，走跟TA说话同一条（专线 → 线上）；落成聊天里一张信封，点开读全文
   const writeBdayLetter = async c => {
     const p = apiFor(c.id); if (!p) return false;
@@ -15389,6 +15452,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
               : "【你在这里发给她一个文件「" + (m.name || "文件") + "」，下面是你写在文件里的全文；这是你已经发出去的，不用再发一遍】\n" + (m.text || ""))
             : (m.kind === "photo" && m.descOnly) ? "【你在这里已经实际发出一张照片；这是你亲手做过的事，不得说自己没发过或马上重复发】\n照片内容：" + (m.desc || "")
             : m.kind === "bdayletter" ? "【你在 " + uName + " 生日零点写给 Ta 的生日信，Ta 收到了】" + (m.title ? "《" + m.title + "》" : "") + "\n" + (m.content || "")
+            : m.kind === "yearletter" ? "【你在 " + (m.year || "") + " 年底写给 " + uName + " 的信，Ta 拆开看了】" + (m.title ? "《" + m.title + "》" : "") + "\n" + (m.content || "")
             : m.kind === "bdayplan" ? "【你给了 " + uName + " 一个封好的信封，写着生日那天才能拆——里面是你在偷偷准备的事】" + (m.opened ? "（Ta 已经拆开了）" : "")
             : m.kind === "takeout" ? "[你给 " + uName + " 点了外卖：" + ((m.takeout && m.takeout.shop) ? "「" + m.takeout.shop + "」的" : "") + ((m.takeout && m.takeout.items) || []).join("、")
               + ((m.takeout && m.takeout.note) ? "（你在单子上写给 Ta 的那句：「" + m.takeout.note + "」）" : "")
@@ -44833,7 +44897,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       setScreen("memlib");
     },
     onExtractMem: () => extractMemForChar(activeChar.id)
-  }), dateArrive && h(DateArrivePop, {
+  }), screen === "home" && typeof YearLetterBox === "function" ? h(YearLetterBox, { characters: characters, tick: ylTick }) : null, dateArrive && h(DateArrivePop, {
     m: dateArrive.m, character: dateArrive.groupId
       ? { name: (dateArrive.m.invitees || []).filter(x => (dateArrive.m.replies || {})[x.id] === "yes").map(x => x.name).join("、") || "大家" }
       : (characters || []).find(x => x.id === dateArrive.charId) || {},

@@ -13434,6 +13434,7 @@ function ChatThread({
       myAvatar: meAvEl() });
     if (m.kind === "datememory") return h(DateMemoryCard, { key: i, m: m, character: character });
     if (m.kind === "bdayletter") return h(BdayLetterCard, { key: i, m: m, character: character });
+    if (m.kind === "yearletter") return h(YearLetterCard, { key: i, m: m, character: character });
     if (m.kind === "bdayplan") return h(BdayPlanCard, { key: i, m: m, character: character, onOpen: onBdayPlanOpen });
     // 「TA 在忙还没看手机」：跟撤回那行一样，一行灰字落在屏幕上（她 2026-10-05：不要 toast）
     if (m.kind === "collageinvite") return h("div", { key: i, className: "text-center my-2" }, h("button", { "data-wk": "note", "data-part": "collageinvite", onClick: () => window.__openCollage && window.__openCollage(m.charId),
@@ -17845,6 +17846,118 @@ function BdayLetterCard({ m, character }) {
       open ? h("div", { style: { fontFamily: F_HAND, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub, marginTop: 12, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(m.content || "") : m.content || ""))
         : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.tint, marginTop: 10, letterSpacing: ".15em" } }, "点开看信"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 10, textAlign: open ? "right" : "center" } }, "—— " + (character.remark || character.name || "TA"))));
+}
+// ── 年末的信（她 2026-12-24）：信纸、私聊里那张信封、主屏信箱、小信箱、设置里先拆一封 ──
+//   数据和写信都在 app.js（window.__yearLetter）；这里只管画。拆的那一下才写，没拆的不花钱
+const YL_PAPER = { bg: "#f7f0e2", ink: "#4a3d2e", line: "#e6dac4", seal: "#b5553f" };
+function useYearLetters() {
+  const [, setN] = useState(0);
+  useEffect(() => { const on = () => setN(x => x + 1); window.addEventListener("yearletter-changed", on); return () => window.removeEventListener("yearletter-changed", on); }, []);
+  return window.__yearLetter || null;
+}
+// 一张信纸：横格、手写体，外语照常挂译
+function YearLetterSheet({ title, body, who, year, onClose }) {
+  useEffect(() => { dateHandFont(); }, []);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  return h("div", { "data-wk": "yearlettersheet", onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 360, maxHeight: "78vh", overflowY: "auto", background: YL_PAPER.bg, color: YL_PAPER.ink,
+      borderRadius: 6, padding: "28px 24px 22px", boxShadow: "0 20px 50px rgba(0,0,0,.35)", animation: "wkpop .45s cubic-bezier(.2,1.3,.4,1) both",
+      backgroundImage: "repeating-linear-gradient(transparent 0 31px, " + YL_PAPER.line + " 31px 32px)", backgroundPosition: "0 60px" } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(9.5), letterSpacing: ".3em", opacity: .6, textAlign: "center" } }, (year ? year + " · " : "") + "年末的信"),
+    title ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(18), textAlign: "center", marginTop: 10, lineHeight: 1.4, wordBreak: "break-word" } }, transShow(title)) : null,
+    h("div", { style: { fontFamily: F_HAND, fontSize: fz(16), lineHeight: "32px", marginTop: 16, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, transShow(body)),
+    h("div", { style: { fontFamily: F_HAND, fontSize: fz(16), textAlign: "right", marginTop: 14 } }, "—— " + (who || "TA")),
+    onClose ? h("div", { style: { textAlign: "center", marginTop: 18 } }, h("button", { type: "button", "data-wk": "yearletterclose", onClick: onClose, className: "active:opacity-70",
+      style: { padding: "8px 22px", borderRadius: 999, border: "1px solid " + YL_PAPER.line, background: "transparent", color: YL_PAPER.ink, fontFamily: F_BODY, fontSize: fz(12.5) } }, "收好")) : null);
+}
+// 一个信封：封着的点了才写；写着的转圈；写好的点开看
+function YearLetterEnvelope({ c, it, year, onRead, small }) {
+  const YL = useYearLetters();
+  const [err, setErr] = useState("");
+  const st = (it && it.status) || "sealed";
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const go = async () => {
+    if (st === "done") { onRead && onRead(); return; }
+    if (st === "writing" || !YL) return;
+    setErr("");
+    try { await YL.open(c.id, year); onRead && onRead(); } catch (e) { setErr(String((e && e.message) || e).slice(0, 40)); }
+  };
+  return h("button", { type: "button", "data-wk": "yearletterenv", "data-state": st, onClick: go, className: "active:opacity-80",
+      style: { position: "relative", display: "block", width: small ? 200 : "100%", height: small ? 130 : 118, border: "none", borderRadius: 8, padding: 0, cursor: "pointer",
+        background: "linear-gradient(160deg, #fbf6ec, #efe4cf)", boxShadow: "0 6px 16px rgba(60,40,20,.18)", overflow: "hidden" } },
+    // 信封口那个三角
+    h("div", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, top: 0, height: "52%", background: "linear-gradient(180deg,#f2e7d2,#e9dcc3)", clipPath: "polygon(0 0,100% 0,50% 100%)", opacity: st === "done" ? .45 : 1 } }),
+    h("div", { style: { position: "absolute", left: "50%", top: "46%", transform: "translate(-50%,-50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 } },
+      h("div", { style: { width: small ? 34 : 40, height: small ? 34 : 40, borderRadius: 999, background: st === "done" ? "transparent" : YL_PAPER.seal, border: st === "done" ? "1px dashed " + YL_PAPER.seal : "none",
+        display: "flex", alignItems: "center", justifyContent: "center", boxShadow: st === "done" ? "none" : "0 2px 6px rgba(120,40,20,.35)" } }, h(Avatar, { character: c, size: small ? 26 : 30, radius: 999 }))),
+    h("div", { style: { position: "absolute", left: 0, right: 0, bottom: 8, textAlign: "center", fontFamily: F_HAND, fontSize: fz(small ? 13 : 14), color: YL_PAPER.ink } },
+      st === "writing" ? (c.remark || c.name) + " 正在落笔…" : err ? "没写出来：" + err : st === "done" ? (c.remark || c.name) + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "给你的 · " + (c.remark || c.name)));
+}
+// 私聊里那一张：跟主屏信箱同一封
+function YearLetterCard({ m, character }) {
+  const YL = useYearLetters();
+  const [read, setRead] = useState(false);
+  const it = YL ? ((YL.load()[m.year] || {}).items || {})[character.id] : null;
+  const done = it && it.status === "done";
+  return h("div", { className: "py-2 flex justify-center" },
+    h(YearLetterEnvelope, { c: character, it: it || (m.opened ? { status: "done" } : null), year: m.year, small: true, onRead: () => setRead(true) }),
+    read && (done || m.opened) ? appDialogPortal(h(YearLetterSheet, { title: (it && it.title) || m.title, body: (it && it.body) || m.content, who: character.remark || character.name, year: m.year, onClose: () => setRead(false) }), () => setRead(false)) : null);
+}
+// 主屏信箱：跨年后头一次打开就盖上来；「稍后再看」收起，右上留一颗小信箱，没拆完就一直在
+function YearLetterBox({ characters }) {
+  const YL = useYearLetters();
+  const [reading, setReading] = useState(null);
+  if (!YL) return null;
+  const all = YL.load(), years = Object.keys(all).map(Number).sort((a, b) => b - a);
+  const y = years.map(k => all[k]).find(v => v && Object.keys(v.items || {}).length);
+  if (!y) return null;
+  const byId = id => (characters || []).find(c => c && c.id === id);
+  const ids = Object.keys(y.items).filter(byId);
+  const left = ids.filter(id => y.items[id].status !== "done").length;
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  if (y.dismissed) return left ? ReactDOM.createPortal(h("button", { type: "button", "data-wk": "yearletterbadge", onClick: () => YL.reopen(y.year), "aria-label": "年末的信",
+      style: { position: "fixed", left: 14, top: "calc(env(safe-area-inset-top, 0px) + 22px)", zIndex: 930, width: 46, height: 46, borderRadius: 999, border: "none",
+        background: YL_PAPER.bg, boxShadow: "0 6px 16px rgba(60,40,20,.25)", display: "flex", alignItems: "center", justifyContent: "center" } },
+      h("svg", { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: YL_PAPER.seal, strokeWidth: 1.6 }, h("rect", { x: 3, y: 6, width: 18, height: 13, rx: 2 }), h("path", { d: "M3.5 7l8.5 6 8.5-6" })),
+      h("span", { style: { position: "absolute", top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 999, background: YL_PAPER.seal, color: "#fff", fontFamily: F_BODY, fontSize: fz(10), lineHeight: "18px", padding: "0 5px" } }, left)), document.body) : null;
+  const rd = reading && y.items[reading];
+  return appDialogPortal(h("div", { "data-wk": "yearletterbox", onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 380, maxHeight: "86vh", display: "flex", flexDirection: "column", alignItems: "stretch" } },
+      rd && rd.status === "done" ? h(YearLetterSheet, { title: rd.title, body: rd.body, who: (byId(reading) || {}).remark || (byId(reading) || {}).name, year: y.year, onClose: () => setReading(null) })
+      : h(React.Fragment, null,
+        h("div", { style: { textAlign: "center", color: "#fff", marginBottom: 14 } },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10), letterSpacing: ".35em", opacity: .8 } }, y.year + " → " + (y.year + 1)),
+          h("div", { style: { fontFamily: F_HAND, fontSize: fz(24), marginTop: 6 } }, "有 " + ids.length + " 封信寄到了"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), opacity: .8, marginTop: 4 } }, "点哪封就拆哪封，拆的时候 TA 才落笔")),
+        h("div", { "data-wk": "yearlettergrid", style: { overflowY: "auto", display: "grid", gridTemplateColumns: ids.length > 1 ? "1fr 1fr" : "1fr", gap: 12, padding: 2 } },
+          ids.map(id => h(YearLetterEnvelope, { key: id, c: byId(id), it: y.items[id], year: y.year, onRead: () => setReading(id) }))),
+        h("button", { type: "button", "data-wk": "yearletterlater", onClick: () => YL.dismiss(y.year), className: "active:opacity-70",
+          style: { alignSelf: "center", marginTop: 16, padding: "9px 22px", borderRadius: 999, border: "1px solid rgba(255,255,255,.5)", background: "transparent", color: "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, left ? "稍后再看" : "都看完了"))),
+    () => (rd ? setReading(null) : YL.dismiss(y.year)), "yearletter");
+}
+// 设置·动 里那一块：收不收；先挑一个人拆一封看看（不存、不进聊天，跨年那封照样来）
+function YearLetterSetting() {
+  const t = useTheme();
+  const YL = useYearLetters();
+  const [who, setWho] = useState(""), [busy, setBusy] = useState(false), [res, setRes] = useState(null), [err, setErr] = useState("");
+  if (!YL) return null;
+  const list = YL.chatted(), off = YL.off();
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const c = list.find(x => x.id === who);
+  const go = async () => { if (!c || busy) return; setBusy(true); setErr(""); try { setRes(await YL.trial(c.id)); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } setBusy(false); };
+  return h("div", { "data-wk": "yearletterset", style: { margin: "14px 0", padding: 14, borderRadius: 14, border: "1px solid " + t.line, background: t.bg2 } },
+    h("div", { className: "flex items-center justify-between" },
+      h("div", null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(15), color: t.ink } }, "年末的信"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginTop: 3, lineHeight: 1.6 } }, "跨年后第一次打开，聊过天的每个人各寄一封封着的信，主屏和私聊里都有；拆的那一下才写，没拆的不花钱。")),
+      h(Toggle, { on: !off, onChange: v => YL.setOff(!v) })),
+    h("div", { style: { fontFamily: F_BODY, fontSize: fz(12), color: t.sub, marginTop: 12 } }, "先拆一封看看（现在就写，不存、不进聊天，跨年那封照样寄）"),
+    h("div", { className: "flex", style: { gap: 8, overflowX: "auto", marginTop: 8, paddingBottom: 2 } },
+      list.length ? list.map(x => h("button", { key: x.id, type: "button", "data-wk": "yearlettertrywho", "data-on": who === x.id ? "1" : "0", onClick: () => setWho(x.id), className: "active:opacity-70",
+        style: { flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: 4, borderRadius: 12, border: "1px solid " + (who === x.id ? t.ink : "transparent"), background: "transparent" } },
+        h(Avatar, { character: x, size: 36 }), h("span", { style: { fontFamily: F_BODY, fontSize: fz(10.5), color: t.sub, maxWidth: 56, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, x.remark || x.name)))
+      : h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog } }, "还没有跟谁聊过天")),
+    h("button", { type: "button", "data-wk": "yearlettertry", onClick: go, disabled: !c || busy, className: "active:opacity-70 disabled:opacity-40",
+      style: { marginTop: 10, padding: "8px 16px", borderRadius: 10, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(12.5) } }, busy ? (c ? (c.remark || c.name) + " 正在落笔…" : "…") : "先拆一封看看"),
+    err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6 } }, "没写出来：" + err) : null,
+    res && c ? appDialogPortal(h(YearLetterSheet, { title: res.title, body: res.body, who: c.remark || c.name, year: new Date().getFullYear(), onClose: () => setRes(null) }), () => setRes(null)) : null);
 }
 // 生日前几天 Ta 偷偷准备的那份：封着的信封，生日当天才能拆，拆开进线下
 function BdayPlanCard({ m, character, onOpen }) {
