@@ -9,7 +9,7 @@
   const S = v => String(v == null ? "" : v);
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
   const say = m => { if (g.__toast) g.__toast(m); };
-  const LOG = "x_makerLog", LOG_MAX = 40, LOG_DAYS = 3, REC_MAX = 60, YK = id => "x_mkDaily_" + id;
+  const LOG = "x_makerLog", LOG_MAX = 40, LOG_DAYS = 3, REC_MAX = 300, YK = id => "x_mkDaily_" + id;
 
   // ───────── 近况 ─────────
   const oneLine = (s, n) => S(s).replace(/\s+/g, " ").trim().slice(0, n);

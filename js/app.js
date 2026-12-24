@@ -22294,7 +22294,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const makerChat = async o => {
     const char = (characters || []).find(c => c && c.id === o.id); if (!char) throw new Error("这个人不在了");
     const nm = char.remark || char.name;
-    return (chatsRef.current[char.id] || []).filter(m => m && !m.recalled && !isOocMsg(m) && contextAllowsMessage(m) && (m.role === "user" || m.role === "assistant")).slice(-Math.max(1, Math.min(60, Number(o.n) || 30)))
+    return (chatsRef.current[char.id] || []).filter(m => m && !m.recalled && !isOocMsg(m) && contextAllowsMessage(m) && (m.role === "user" || m.role === "assistant")).slice(-Math.max(1, Math.min(300, Number(o.n) || 30)))
       .map(m => ({ from: m.role === "user" ? "me" : nm, text: String(htmlCardBriefOf(m.content) || m.content || "").slice(0, 1000), ts: m.ts || 0 }));
   };
   const makerRemember = async o => {

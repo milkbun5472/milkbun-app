@@ -342,13 +342,13 @@ let talking=false;async function speak(id,text){if(talking){talking=false;return
 
 // 选人
 const picked=new Set();
-async function addPeople(){try{const L=await qiu.pick({max:8,title:"请谁来装树"});for(const p of L||[]){if(!T.people.some(x=>x.id===p.id))T.people.push({id:p.id,name:p.name,avatar:""});if(picked.size<8)picked.add(p.id);if(!cast.some(x=>x.id===p.id))cast.push(p)}keep();draw()}catch(e){oops(e)}}
+async function addPeople(){try{const L=await qiu.pick({title:"请谁来装树"});for(const p of L||[]){if(!T.people.some(x=>x.id===p.id))T.people.push({id:p.id,name:p.name,avatar:""});picked.add(p.id);if(!cast.some(x=>x.id===p.id))cast.push(p)}keep();draw()}catch(e){oops(e)}}
 const chips=(sel,tap)=>h("div.pp",null,T.people.map(p=>h("button",{"aria-pressed":String(sel(p.id)),tap:()=>tap(p.id)},av(who(p.id)),h("span",null,who(p.id).name))),h("button",{tap:addPeople,style:"padding-left:13px"},h("span",null,"叫人来")));
 // 我挂一个
 let dr={kind:"star",color:"#f3c45b",color2:"#fff3df",name:"",why:"",pic:""},own=false;
 const DC={star:["#f3c45b","#fff3df"],snowman:["#c33b3a","#5b3324"],deer:["#b9773f","#c33b3a"],penguin:["#4f6480","#c33b3a"],bear:["#b9773f","#c33b3a"],dog:["#e0a866","#c33b3a"],rabbit:["#fff3df","#e79ab0"],wreath:["#8cbf74","#c33b3a"],flake:["#8fc4d6","#fff3df"],key:["#f3c45b","#c33b3a"],crown:["#f3c45b","#c33b3a"],mushroom:["#c33b3a","#fff3df"],lantern:["#5b3324","#c33b3a"],sock:["#c33b3a","#7fae6b"],cone:["#7fae6b","#c33b3a"],globe:["#c33b3a","#2f6b50"]};
 function addSheet(){if(own)return ownSheet();const ids=T.people.map(p=>p.id).filter(id=>picked.has(id));
- return[h("h2",null,"叫谁来挂"),T.people.length?h("div.sub",null,"选中的每人挑一个，附一张小卡片"):h("div.sub",null,"先从角色里请几个人来"),chips(id=>picked.has(id),id=>{picked.has(id)?picked.delete(id):picked.size>=8?qiu.toast("一次最多叫 8 个，挂完再叫下一批"):picked.add(id);draw()}),
+ return[h("h2",null,"叫谁来挂"),T.people.length?h("div.sub",null,"选中的每人挑一个，附一张小卡片"):h("div.sub",null,"先从角色里请几个人来"),chips(id=>picked.has(id),id=>{picked.has(id)?picked.delete(id):picked.add(id);draw()}),
   h("button.btn",{style:"margin-top:16px",disabled:!!busy||!ids.length,tap:()=>{askOrn(ids);closeSheet();page="room";draw()}},busy?busy.say+"…":ids.length?`叫 ${ids.length} 个人来挂（一次调用）`:"先选人"),errBox("orn"),
   h("button.btn.g",{tap:()=>{own=true;draw()}},"我自己挂一个")]}
 function ownSheet(){const pv=h("div.big",{style:"width:104px",svg:ornSvg(dr)});const fill=(k,n,ph)=>h("textarea.fld",{rows:k==="why"?2:1,maxLength:n,value:dr[k],placeholder:ph,oninput:e=>{dr[k]=e.target.value;e.target.style.height="auto";e.target.style.height=e.target.scrollHeight+"px"}});
@@ -398,7 +398,7 @@ function giftSheet(g){const mine=g.to!=="me",p=who(mine?g.to:g.from),K1="re:"+g.
 
 // 合照 + 往年
 const shot=new Set();
-function shootSheet(){return[h("h2",null,"在树前拍一张"),h("div.sub",null,"选谁入镜，要等一两分钟"),h("div.pp",null,h("button",{"aria-pressed":String(shot.has("me")),tap:()=>{shot.has("me")?shot.delete("me"):shot.add("me");draw()}},av(me),h("span",null,"我"))),chips(id=>shot.has(id),id=>{shot.has(id)?shot.delete(id):shot.size>=8?qiu.toast("一张最多 8 个人"):shot.add(id);draw()}),styRow(),
+function shootSheet(){return[h("h2",null,"在树前拍一张"),h("div.sub",null,"选谁入镜，要等一两分钟"),h("div.pp",null,h("button",{"aria-pressed":String(shot.has("me")),tap:()=>{shot.has("me")?shot.delete("me"):shot.add("me");draw()}},av(me),h("span",null,"我"))),chips(id=>shot.has(id),id=>{shot.has(id)?shot.delete(id):shot.add(id);draw()}),styRow(),
  h("button.btn",{style:"margin-top:16px",disabled:!!busy||!shot.size,tap:()=>{askShot([...shot]);closeSheet()}},busy?busy.say+"…":shot.size?"拍（一次调用）":"先选人"),errBox("shot")]}
 const shotSheet=s=>[h("h2",null,"树前的合照"),h("img.pic",{src:s.url,alt:"合照"}),h("div.two",null,h("button.btn.p",{tap:()=>qiu.saveImage(s.url,"圣诞合照.png").catch(oops)},"存到手机"),h("button.btn.p",{tap:()=>qiu.send({title:"圣诞树前的合照",image:s.url}).catch(oops)},"发到聊天")),
  T.shots.includes(s)?del(s.id,"删掉这张",()=>{T.shots=T.shots.filter(x=>x!==s);keep();closeSheet()}):null];
@@ -419,7 +419,7 @@ let clock=0,clockAt=0;
 (async()=>{const W=$("#win");for(let i=0;i<16;i++)W.append(h("i",{style:`left:${(i*37)%100}%;animation-duration:${4+i%5}s;animation-delay:-${i*.7}s`}));
  now=new Date(await qiu.now());clock=now.getTime();clockAt=Date.now();Y=now.getMonth()>=6?now.getFullYear():now.getFullYear()-1;
  [me,cast,years,T]=await Promise.all([qiu.me().catch(()=>me),qiu.cast().catch(()=>[]),qiu.load("years",[]),qiu.load("tree:"+Y,null)]);me=Object.assign({name:"我"},me);if(!me.name)me.name="我";cast=cast||[];
- T=Object.assign(fresh(Y),T||{});if(!years.includes(Y)){years.push(Y);qiu.save("years",years)}T.people.slice(0,8).forEach(p=>picked.add(p.id));
+ T=Object.assign(fresh(Y),T||{});if(!years.includes(Y)){years.push(Y);qiu.save("years",years)}T.people.forEach(p=>picked.add(p.id));
  for(const y of years)if(y!==Y)old[y]=Object.assign(fresh(y),await qiu.load("tree:"+y,null)||{});
  sty=await qiu.load("sty","book");if(!STY[sty])sty="book";draw();const g=await qiu.given().catch(()=>null);if(g)openSheet(gotSheet(g));await resume();
  addEventListener("resize",()=>{if(page==="room"&&!sheet)drawRoom()});setInterval(()=>{const was=canOpen();now=new Date(clock+Date.now()-clockAt);if(was!==canOpen()&&!sheet)draw()},20000)})();

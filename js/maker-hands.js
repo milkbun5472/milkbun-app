@@ -8,7 +8,7 @@
   const h = (...a) => React.createElement(...a);
   const S = v => String(v == null ? "" : v);
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
-  const PHOTO_MAX = 6, SEE_MAX = 4, SAY_MAX = 1500, WIDGET_MAX = 400000;
+  const PHOTO_MAX = 20, SEE_MAX = 9, SAY_MAX = 1500, WIDGET_MAX = 400000;
   const say = m => { if (g.__toast) g.__toast(m); };
 
   // ───────── 收拾 app 递过来的东西 ─────────

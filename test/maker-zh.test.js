@@ -56,3 +56,11 @@ test("让谁知道：去掉的人以前记的也收掉，留下的不动；全�
   MM.addLog(app, "挂了一个挂件"); MM.keepLog("a", ["c2", "c3"]); assert.deepEqual(all().map(x => x.to), [["c2"]]);
   MM.keepLog("a", []); assert.equal(all().length, 0);
 });
+test("人数不限：选人页没写 max 就不卡人数，说明书和真放行的数对得上", () => {
+  const m = R("js/maker.js"), h = R("js/maker-hands.js"), o = R("js/maker-more.js");
+  assert.match(m, /CAST_MAX = 500/); assert.match(m, /!Number\(req\.max\) \? "人数不限/);
+  assert.match(h, /SEE_MAX = 9/); assert.match(m, /images 里（数组，最多 9 张）/);
+  assert.match(o, /REC_MAX = 300/); assert.match(m, /不填就是 5 分钟/);
+  assert.match(m, /最多 100 个点/); assert.match(m, /o\.points : \[\]\)\.slice\(0, 100\)/);
+  assert.match(m, /最多 300）/); assert.match(m, /Math\.min\(300, Number\(o\.n\)/); assert.match(R("js/app.js"), /Math\.min\(300, Number\(o\.n\)/);
+});
