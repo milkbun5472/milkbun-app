@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.715";
+const APP_VERSION = "v91.721";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -7417,7 +7417,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const ylDate = (ts, cid) => new Date(typeof vclockMap === "function" ? vclockMap(ts, cid) : ts);
   const ylLabel = (y, cid) => { try { const c = typeof vclockCfg === "function" ? vclockCfg(cid) : null; return typeof vclockYear === "function" ? vclockYear(y, c) : y + "年"; } catch (e) { return y + "年"; } };
   const ylDeliver = () => {
-    if ((prefsRef.current || {}).yearLetterOff) return;
+    // 设置里那一块撤了（她 2026-12-26「可以了，把设置里年末的信撤掉吧」）：默认所有人都收，不再看开关
     let all = ylLoad(), changed = false; const fresh = [];
     (charactersRef.current || characters || []).filter(ylChatted).forEach(c => {
       const v = ylDate(Date.now(), c.id); if (v.getMonth() !== 0) return;   // TA 那只钟上的一月才寄：六月才装上的不该收到去年的信
@@ -7436,17 +7436,22 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const ylWrite = async (c, year) => {
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
     const me = profileFor(c.id) || profile, uN = (me && me.name) || userName(profile);
-    // 情侣空间设过起始日就告诉他在一起是哪天（她 2026-12-25「刚认识理论上应该是6月」）；coupleStart 给的已经是 TA 钟上的那一刻
+    // 情侣空间的起始日只用来判断认识多久（下面的下限）；不再写进提示词（她 2026-12-26：单列一句，他封封第二段都报「从几月几号在一起」）。coupleStart 给的已经是 TA 钟上的那一刻
     const sv = typeof coupleStart === "function" ? coupleStart((couplesRef.current || {})[c.id], c.id) : 0, sD = sv ? new Date(sv) : null;
     const nL = ylLabel(year + 1, c.id);
+    // 刚认识的少写一点（她 2026-12-26「riley 基本上就是把聊天记录 summarize 一遍，因为刚认识没多久」）：事少又要满八百字、又不许编，
+    //   只能把记录从头翻一遍。认识多久照在一起那天（设过）或者第一条聊天算，都按 TA 的钟；不到一个月下限四百
+    const firstTs = (chatsRef.current[c.id] || []).reduce((x, m) => Math.min(x, Number(m && m.ts) || Infinity), Infinity);
+    const knownFrom = sD ? sD.getTime() : isFinite(firstTs) ? ylDate(firstTs, c.id).getTime() : 0;
+    const minLen = knownFrom && ylDate(Date.now(), c.id).getTime() - knownFrom < 30 * 86400000 ? "四百" : "八百";
     const d = await runProbe(p, ctxFor(c), { voice: true,
       // 第六版（她 2026-12-26「还是说我们的 prompt fundamentally 是错的」）：题目是「回顾这一年」、又另附一年的统计和事件清单，
       //   模型就自动套年终总结的路数（感慨→一件件回忆→当然也有不顺→我明白了→展望），措辞怎么改骨架都一样；
       //   清单还跟他平时就带着的记忆重复了一遍，等于点名「这些是你要交代的」。现在只说新年开头给 Ta 写信，
       //   往事想起什么写什么（记忆和最近聊天本来就在 bundle 里）；只留她设过的在一起那天。给下限不给上限（她：应该给下限）
-      instruction: "现在是" + nL + "刚开头。你给 " + uN + " 写一封信。" + (sD ? "你们在一起是 " + ylLabel(sD.getFullYear(), c.id) + (sD.getMonth() + 1) + "月" + sD.getDate() + "日。" : "") + "\n"
+      instruction: "去年刚过去，" + nL + "刚开头，你给 " + uN + " 写一封信。\n"
         + "这是写给 Ta 的信，是在跟 Ta 说话。照你这个人写：你平时怎么说话，这封信就怎么写，从哪儿开头、怎么收尾、写成什么样子、想起哪些往事，都是你自己的性子决定的。"
-        + "称呼和落款也是你自己的，落款写在信的最后一段。从你们真的发生过的事、你对 Ta 真的看法里写，没有的事不编。至少写八百字。",
+        + "称呼和落款也是你自己的，落款写在信的最后一段。从你们真的发生过的事、你对 Ta 真的看法里写，没有的事不编。至少写" + minLen + "字。",
       schemaHint: "{\"title\":\"信的标题（可空）\",\"body\":\"信的正文，可以分段\"}", logFrom: "年末的信" });
     const body = String((d && d.body) || "").trim();
     if (!body) throw new Error("这封没写出来，再点一次");
@@ -7466,15 +7471,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       return r;
     } catch (e) { ylPut(year, cid, { status: "failed", err: String((e && e.message) || e).slice(0, 80) }); throw e; }
   };
-  // 设置里「先拆一封看看」：现在就写一封给她看，不存、不进聊天，跨年那封照样来
-  const ylTry = cid => { const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) return Promise.reject(new Error("先挑一个人")); return ylWrite(c, ylDate(Date.now(), c.id).getFullYear()); };
-  try { window.__yearLetter = { load: ylLoad, open: ylOpen, trial: ylTry, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
+  // 给信箱、私聊信封、情侣空间读的那几样（设置里那一块 2026-12-26 撤了）
+  try { window.__yearLetter = { load: ylLoad, open: ylOpen, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
     // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
     quiet: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true, quiet: true } }); },
-    reopen: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: false } }); },
-    off: () => !!(prefsRef.current || {}).yearLetterOff,
-    setOff: v => { const p = { ...(prefsRef.current || {}), yearLetterOff: !!v }; setPrefs(p); saveJSON("x_prefs", p); } }; } catch (e) {}
+    reopen: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: false } }); } }; } catch (e) {}
   // 生日零点那封信：TA本人亲笔，走跟TA说话同一条（专线 → 线上）；落成聊天里一张信封，点开读全文
   const writeBdayLetter = async c => {
     const p = apiFor(c.id); if (!p) return false;
