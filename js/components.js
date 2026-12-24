@@ -17863,7 +17863,7 @@ function ylFestiveCss() {
   if (typeof document === "undefined" || document.getElementById("yl-festive-css")) return;
   const st = document.createElement("style"); st.id = "yl-festive-css";
   st.textContent = "@keyframes ylsnow{0%{transform:translateY(-10vh) translateX(0)}100%{transform:translateY(110vh) translateX(var(--yl-drift,20px))}}"
-    + "@keyframes ylburst{0%,100%{transform:scale(.2);opacity:0}12%{opacity:1}45%{transform:scale(1);opacity:.9}70%{opacity:0}}"
+    + "@keyframes ylburst{0%{transform:scale(.15) translateY(0);opacity:0}8%{opacity:1}40%{transform:scale(1) translateY(0);opacity:.95}75%{transform:scale(1.08) translateY(8px);opacity:0}100%{transform:scale(1.08) translateY(8px);opacity:0}}"
     + "@keyframes ylshine{0%{background-position:-160% 0}60%,100%{background-position:260% 0}}"
     + "@media (prefers-reduced-motion: reduce){[data-yl-anim]{animation:none!important}}";
   document.head.appendChild(st);
@@ -17879,12 +17879,17 @@ function YlPostmark({ year, size, color, rot }) {
 // 夜空：雪 + 几朵烟花（盖在信箱那一层后面，不挡手指）
 function YlNightSky() {
   const flakes = React.useMemo(() => Array.from({ length: 26 }, (_, i) => ({ l: Math.random() * 100, d: 7 + Math.random() * 9, del: -Math.random() * 14, s: 2 + Math.random() * 3, dr: (Math.random() * 40 - 20) + "px" })), []);
-  const bursts = [{ l: "16%", t: "11%", c: "#f6c46a", d: 0 }, { l: "78%", t: "8%", c: "#ff8a7a", d: 1.3 }, { l: "58%", t: "20%", c: "#9fd3ff", d: 2.4 }];
+  const bursts = [{ l: "20%", t: "12%", c: "#f2c879", d: 0, s: 140 }, { l: "80%", t: "9%", c: "#f08a7e", d: 1.5, s: 120 }, { l: "60%", t: "22%", c: "#e9d9b0", d: 2.8, s: 96 }];
   return h("div", { "aria-hidden": "true", "data-wk": "yearlettersky", style: { position: "fixed", inset: 0, pointerEvents: "none", overflow: "hidden",
       background: "radial-gradient(120% 70% at 50% 0%, #1b1d26 0%, #0d0e13 55%, #060608 100%)" } },
-    bursts.map((b, i) => h("div", { key: "b" + i, "data-yl-anim": "1", style: { position: "absolute", left: b.l, top: b.t, width: 120, height: 120, marginLeft: -60, marginTop: -60, borderRadius: 999,
-      background: "radial-gradient(circle, " + b.c + " 0 2px, transparent 3px) center/14px 14px, radial-gradient(circle, transparent 45%, " + b.c + "55 46%, transparent 62%)",
-      animation: "ylburst 3.6s ease-out " + b.d + "s infinite", opacity: 0 } })),
+    // 烟花（她 2026-12-24「烟花也好好笑」）：一圈细光丝从中心炸开、尾巴淡出、末梢一颗亮点，炸完往下坠一点再散
+    bursts.map((b, i) => h("svg", { key: "b" + i, "data-yl-anim": "1", viewBox: "-60 -60 120 120", style: { position: "absolute", left: b.l, top: b.t, width: b.s || 130, height: b.s || 130,
+        marginLeft: -(b.s || 130) / 2, marginTop: -(b.s || 130) / 2, overflow: "visible", filter: "drop-shadow(0 0 3px " + b.c + ")", animation: "ylburst 4.2s ease-out " + b.d + "s infinite", opacity: 0 } },
+      h("defs", null, h("radialGradient", { id: "ylray" + i, cx: 0, cy: 0, r: 52, gradientUnits: "userSpaceOnUse" },
+        h("stop", { offset: "0", stopColor: b.c, stopOpacity: 0 }), h("stop", { offset: ".55", stopColor: b.c, stopOpacity: .35 }), h("stop", { offset: "1", stopColor: "#fff", stopOpacity: .95 }))),
+      Array.from({ length: 22 }, (_, k) => { const an = k / 22 * Math.PI * 2 + i, r = 40 + (k % 3) * 6, x = Math.cos(an) * r, y = Math.sin(an) * r;
+        return h("g", { key: k }, h("line", { x1: x * .2, y1: y * .2, x2: x, y2: y, stroke: "url(#ylray" + i + ")", strokeWidth: 1.1, strokeLinecap: "round" }),
+          h("circle", { cx: x, cy: y, r: 1.3, fill: "#fff8e6" })); }))),
     flakes.map((f, i) => h("span", { key: i, "data-yl-anim": "1", style: { position: "absolute", top: 0, left: f.l + "%", width: f.s, height: f.s, borderRadius: 999, background: "rgba(255,255,255,.85)",
       "--yl-drift": f.dr, animation: "ylsnow " + f.d + "s linear " + f.del + "s infinite" } })));
 }
