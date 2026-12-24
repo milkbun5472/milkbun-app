@@ -22400,6 +22400,9 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
     const rule = () => h("span", { className: "flex-1", style: { height: 1, background: "linear-gradient(90deg, transparent, " + offA(t.tint, offDark(t) ? 0.55 : 0.42) + ", transparent)" } });
     const head = (editable || timeEl) ? h("div", { className: "flex items-center justify-end gap-3", style: { marginBottom: 4 } }, timeEl || null, editable ? actions : null) : null;
     if (editing) return h("div", { className: "my-3" }, head, editBox);
+    // 「你换上了……」那句能留能删（她 2026-12-24「有时候只是想换拍照不想他顺手写进下一轮」）：删了 TA 就不知道，这一场拍照照样穿那身
+    const drop = m.wear === "me" && editable && onDelete ? h("div", { style: { textAlign: "center" } }, h("button", { "data-wk": "offweardrop", onClick: () => { onDelete(m.id, msgIndex); window.__toast && window.__toast("删了，拍照还是穿这身"); }, className: "active:opacity-50",
+      style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, minHeight: 36, padding: "0 12px", textDecoration: "underline", textUnderlineOffset: 3 } }, "只拍照穿，删掉这句")) : null;
     return h("div", { className: "my-3.5", "data-wk": "offnarr", "data-short": nShort ? "1" : "0" }, head,
       nShort
         ? h("div", { className: "flex items-center gap-3" }, rule(),
@@ -22413,7 +22416,7 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc((var(--off-fs, 14px) - 1px) * var(--app-fs, 1))", letterSpacing: 1, lineHeight: 1.85, color: t.fog, whiteSpace: "pre-wrap", padding: "0 6px" } },
               offSplit(nText).map((x, i) => x.k === "prose" ? x.s
                 : h("span", { key: i, style: { color: offReadable(t.tint, t.bg), fontWeight: 600 } }, x.s))),
-            h("div", { className: "flex", style: { marginTop: 8 } }, rule())));
+            h("div", { className: "flex", style: { marginTop: 8 } }, rule())), drop);
   }
   return h("div", { className: "my-2.5", "data-wk": "offmsg", "data-me": isUser ? "1" : "0", "data-kind": m.kind || "text" },
     // 思考链画在这一拍的【上面】，和单聊同一个位置、同一个组件：一行字加箭头，没有框。

@@ -10036,7 +10036,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         saveMainProfile(p);
       }
     }
-    const line = { id: "n_" + now, role: "narration", content: char ? (char.remark || char.name) + "换上了" + v + "。" : "你换上了" + v + "。", ts: now };
+    const line = { id: "n_" + now, role: "narration", content: char ? (char.remark || char.name) + "换上了" + v + "。" : "你换上了" + v + "。", ...(char ? {} : { wear: "me" }), ts: now };
     if (scope.groupId) pushGOffMsg(scope.groupId, line); else pushOffMsg(scope.scopeKey, line);
     toast(char ? "状态卡上的穿着换好了" : (forever ? "以后出图都穿这身" : "这一场出图都穿这身"));
   };
