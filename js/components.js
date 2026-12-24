@@ -18018,6 +18018,26 @@ function YearLetterEnvelope({ c, it, year, onRead, small }) {
     h("div", { style: { position: "absolute", right: 12, bottom: 9, textAlign: "right", fontFamily: F_DISPLAY, fontSize: fz(small ? 12.5 : 12), color: "#5b4636", letterSpacing: ".06em" } },
       st === "writing" ? who + " 正在落笔…" : err ? "没写出来：" + err : done ? who + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "致你 · " + who));
 }
+// 情侣空间「我们的情书」里那一排：这个人写过的每年那封，读年末的信那一份（不另存）；开空间之前写的也在
+function YearLetterShelf({ c }) {
+  const t = useTheme();
+  const YL = useYearLetters();
+  const [reading, setReading] = useState(null);
+  if (!YL || !c) return null;
+  const all = YL.load() || {};
+  const ys = Object.keys(all).map(Number).filter(y => all[y] && all[y].items && all[y].items[c.id]).sort((a, b) => b - a);
+  if (!ys.length) return null;
+  const rd = reading != null ? (all[reading].items || {})[c.id] : null;
+  return h("div", { "data-wk": "yearlettershelf", style: { marginBottom: 18 } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(11px * var(--app-fs, 1))", letterSpacing: ".3em", color: t.fog, marginBottom: 8 } }, "年末的信"),
+    h("div", { style: { display: "flex", gap: 12, overflowX: "auto", paddingBottom: 4 } },
+      ys.map(y => h("div", { key: y, style: { flexShrink: 0 } },
+        h(YearLetterEnvelope, { c, it: all[y].items[c.id], year: y, small: true, onRead: () => setReading(y) }),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, textAlign: "center", marginTop: 5 } }, (all[y].items[c.id].label || (typeof YL.label === "function" ? YL.label(y, c.id) : y + "年")))))),
+    rd && rd.status === "done" ? appDialogPortal(h(YearLetterSheet, { postYear: reading + 1, title: rd.title, body: rd.body, who: c.remark || c.name, character: c, font: rd.font, paper: rd.paper, year: rd.label || reading, onClose: () => setReading(null) }),
+      () => setReading(null), "yearletter") : null);
+}
+if (typeof window !== "undefined") window.YearLetterShelf = YearLetterShelf;
 // 私聊里那一张：跟主屏信箱同一封
 function YearLetterCard({ m, character }) {
   const YL = useYearLetters();

@@ -15942,6 +15942,8 @@ function CoupleLetters({ partner, letters, cfg, onGen, onAddMy, onReply, onRead,
         h("button", { onClick: () => setCfgOpen(true), "aria-label": "情书设置", className: "active:opacity-50 flex items-center justify-center", style: { width: 36, height: 40 } }, h(GConfig, { size: 18, color: t.ink }))) }),
     h("div", { key: "llist", ref: keepScroll("letters:" + partner.id), className: "flex-1 min-h-0 overflow-y-auto px-6 pb-8", style: { overscrollBehavior: "contain" } },
       h("button", { "data-wk": "block", onClick: () => onGen(partner), disabled: gen, className: "w-full active:opacity-70 disabled:opacity-40", style: { margin: "8px 0 16px", background: t.bg2, border: "1px dashed " + t.line, borderRadius: 12, padding: "10px 0", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.tint } }, gen ? partner.name + " 提笔中…" : "让 " + partner.name + " 写一封（距上封 ≥ 3 天）"),
+      // 年末的信也收在这儿（她 2026-12-25「能不能收到情侣空间」）：读的是年末的信那一份，不另抄
+      typeof YearLetterShelf === "function" ? h(YearLetterShelf, { c: partner }) : null,
       mine.length === 0 && !gen ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog } }, "还没有情书。让 TA 写一封，或点右上角 ＋ 自己写一封给 TA。") : null,
       h("div", null, sorted.map(timelineRow))));
 }

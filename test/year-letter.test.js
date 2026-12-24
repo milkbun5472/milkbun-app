@@ -68,3 +68,11 @@ test("年末的信：一段里好几句各带竖线，一截一截配回去", ()
   assert.equal(r.o, "hey lisa,\n\nbiscuit is snoring on my foot, so i'm writing this. weird to think it's over already.\n\nRiley");
   assert.equal(r.z, "嗨 Lisa，\n\nBiscuit正趴在脚背上打呼，干脆给你写封信。想想挺神奇的，这就过去了。\n\nRiley");
 });
+
+test("年末的信：情侣空间情书页读同一份，不另存", () => {
+  const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
+  const i = comp.indexOf("function YearLetterShelf"), seg = comp.slice(i, i + 2500);
+  assert.ok(i > 0 && seg.includes("YL.load()") && !/saveJSON|x_coupleLetters/.test(seg));
+  assert.ok(ui.includes("h(YearLetterShelf, { c: partner })"));
+});
