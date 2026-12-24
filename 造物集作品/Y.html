@@ -81,7 +81,6 @@ nav{flex:none;display:flex;border-top:1px solid var(--line);background:var(--bg)
 .pic.grid{display:grid;grid-template-columns:1fr 1fr;gap:2px}.pic.grid img{aspect-ratio:1;height:100%}.edt{color:var(--sub);font-size:12.5px}.trs{margin-top:7px;padding-left:11px;border-left:2px solid var(--line);color:var(--sub)}.trb{font-size:13.5px;font-weight:400}
 .ct{display:inline-flex;align-items:center;gap:5px;min-height:26px;color:var(--sub);font-size:13px}.ct svg.i{width:11px;height:11px;stroke-width:4}
 .cf{flex:none;width:48px;height:48px;border-radius:13px;background:var(--a);color:#fff;display:grid;place-items:center;font-size:21px;font-weight:700}.ch{display:flex;gap:13px;padding:14px;border-bottom:1px solid var(--line)}.ch>div{flex:1;min-width:0}.ch summary{min-height:36px;line-height:36px;color:var(--hot);font-size:14px}.ch details .w{color:var(--sub);font-size:14px}
-.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px;align-items:start}.ti{display:block;width:100%;margin-bottom:8px;background:var(--up);border-radius:12px;overflow:hidden}.ti>img{display:block;width:100%;max-height:260px;object-fit:cover}.tc{padding:18px 13px 22px;min-height:120px;background:linear-gradient(160deg,color-mix(in srgb,var(--a) 34%,var(--up)),var(--up));font-size:16.5px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}.tt{padding:8px 10px 0;font-size:14px;overflow-wrap:anywhere}.tb{display:flex;align-items:center;gap:6px;padding:8px 10px 10px;font-size:12.5px;color:var(--sub)}.tb .av{width:20px;height:20px}.tb span:not(.av){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tb svg.i{width:14px;height:14px}
 .ats{flex:none;display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:7px 12px;border-top:1px solid var(--line)}.ats button{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px 0 6px;border-radius:22px;background:var(--up);font-size:14px}.ats .av{width:30px;height:30px}
 .m{text-align:left}.m img{display:block;max-width:100%;border-radius:12px}.fbk{margin-left:8px;padding:2px 7px;border-radius:5px;background:var(--up);font-size:12.5px}.pf .st button{min-height:30px}.oneb{border:1px solid var(--line);border-radius:12px;margin-top:10px;font-size:14.5px}
 select{font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;max-width:100%}.sh select{width:100%}.wh select{min-height:38px;font-size:16px;margin-bottom:10px}.half{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -105,7 +104,7 @@ function ic(k, cls) { const n = document.createElementNS("http://www.w3.org/2000
 /* ───────── 存着的 ─────────
    A[k]＝账号：me／m:用户的小号／c:角色 id（大号）／a:角色 id（小号）／s:路人的号。as＝现在用的号。P＝帖子，新的在前，ts 在以后的还没露面。C＝圈子 */
 let D = null, people = new Map(), tab = "home", feed = "all", stack = [], busy = "", err = "", lastTry = null, q = "", snap = Date.now();
-const blank = () => ({ v: 2, as: "me", C: [], mute: [], words: "", chat: true, two: false, draft: null, seenBy: {}, A: {}, P: [], T: [], N: [], M: {}, vibe: "", lore: [], light: false, seen: 0, turn: 0, solved: 0, auto: false, autoGot: "" });
+const blank = () => ({ v: 2, as: "me", C: [], mute: [], words: "", chat: true, draft: null, seenBy: {}, A: {}, P: [], T: [], N: [], M: {}, vibe: "", lore: [], light: false, seen: 0, turn: 0, solved: 0, auto: false, autoGot: "" });
 const own = k => k === "me" || S(k).indexOf("m:") === 0, vis = x => x.ts <= Date.now(), muted = k => D.mute.indexOf(k) >= 0, club = id => id && D.C.find(c => c.id === id) || null, isAnon = p => !!(club(p.c) || {}).anon;
 const isReg = k => k[0] === "s" && !!D.A[k] && (D.A[k].reg || (D.A[k].reg !== false && ((D.A[k].seen || 0) >= 4 || Object.values(D.A[k].met || {}).some(m => m.n >= 2)))), regulars = () => Object.keys(D.A).filter(isReg).filter(k => !muted(k));
 const live = all => { const w = S(D.words).split(/[\s,，、]+/).filter(Boolean); return D.P.filter(p => vis(p) && (all || own(p.by) || (!muted(p.by) && !w.some(x => p.t.indexOf(x) >= 0)))); };
@@ -254,9 +253,7 @@ function more(p) { const an = isAnon(p); sheet("这条帖子", null, s => [
 const body = p => [rich(p.t), p.ed ? el("div.edt", null, "改过") : null, trans(p), picOf(p), pollOf(p), quoteOf(p.q), p.note ? el("div.fix", null, el("b", null, "有人补充"), el("div.w", null, p.note)) : null];
 const clubTag = p => { const c = club(p.c); return c && !(cur() && cur().v === "club") ? el("button.ct", { on: () => go({ v: "club", id: c.id }) }, ic("ring"), c.name) : null; };
 const card = (p, by) => { const n = el("article.p", null, by ? el("div.rtby", null, ic("rt"), by) : null, faceIn(p, p.by), el("div", { style: "min-width:0" }, headIn(p, p.by, p.ts, true), clubTag(p), body(p), acts(p))); n.addEventListener("click", () => go({ v: "post", id: p.id })); return n; };
-// 双列：有图放图，没图把字放大当封面
-const tile = p => el("button.ti", { on: () => go({ v: "post", id: p.id }) }, p.pic && p.pic.url ? el("img", { src: p.pic.url, alt: "", loading: "lazy" }) : el("div.tc", { style: "--a:" + COVERS[hash(p.id) % 5][0] }, S(p.t).slice(0, 60)), p.pic && p.pic.url ? el("div.tt", null, S(p.t).slice(0, 50)) : null, el("div.tb", null, faceIn(p, p.by, "", false), el("span", null, isAnon(p) ? "匿名" : acct(p.by).name), ic("love"), num(p.like) || "0"));
-const list = (l, tagOf) => D.two && l.length ? el("div.cols", null, [0, 1].map(i => el("div", null, l.filter((_, k) => k % 2 === i).map(tile)))) : l.map(p => card(p, tagOf && tagOf(p)));
+const list = (l, tagOf) => l.map(p => card(p, tagOf && tagOf(p)));
 const errBox = () => err ? el("div.err", null, err, lastTry ? el("div", null, el("button.link", { on: () => run(lastTry) }, "再试一次（花一次调用）")) : null) : null;
 
 /* ───────── 几页 ───────── */
@@ -376,7 +373,7 @@ const mineAll = () => Object.keys(D.A).filter(own);
 function switchMe() { sheet("用哪个号", "认识你的人只认得大号。小号发什么、私信谁，都没人知道是你。", s => [mineAll().map(k => el("button.d", { "aria-pressed": k === D.as, on: () => { s(); D.as = k; stack = []; page.bell = null; save(); draw(); } }, av(k, "", false), el("div", null, el("div.hd", null, el("b", null, acct(k).name), el("span", null, "@" + acct(k).handle)), el("p", null, k === "me" ? "大号" : "小号")), k === D.as ? ic("ok") : null)), mineAll().length < 6 ? el("button.link", { on: () => { s(); const k = "m:" + uid(); D.A[k] = { k, name: "新来的", handle: "user" + rnd(10000, 99999), bio: "", fans: 0 }; D.as = k; stack = []; save(); draw(); editMe(k); } }, "再开一个小号") : null]); }
 function settings() {
   sheet("设置", null, s => [
-    sw("深色", "", !D.light, v => { D.light = !v; save(); draw(); }), sw("双列", "首页和圈子排成两列卡片。", D.two, v => { D.two = v; save(); draw(); }),
+    sw("深色", "", !D.light, v => { D.light = !v; save(); draw(); }),
     sw("带上最近的聊天", "角色知道你们最近聊了什么，发帖更贴近眼下的日子，字数会多一些。私下的事TA不会往外说。", D.chat, v => { D.chat = v; save(); }),
     qiu.daily ? el("button.sw", { role: "switch", "aria-checked": !!D.auto, on: async () => { s(); try { if (D.auto) { await qiu.daily(null); D.auto = false; } else D.auto = await qiu.daily(dailyJob()); } catch (e) { qiu.toast(S(e && e.message || e)); } save(); draw(); } }, el("div", null, "每天自己刷一批", el("small", null, "早上打开就有新的，白天陆续冒出来，一天花一次调用。")), el("u")) : null,
     fld("这个站上的风气", D.vibe, x => { D.vibe = S(x).slice(0, 200); save(); }, { long: 1, p: { rows: 2, placeholder: "比如：聊工作的多、爱争论、都是同一个学校的人" } }),
