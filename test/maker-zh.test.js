@@ -46,7 +46,7 @@ test("用户自己不用先选：合照里勾了「我」照样画得了，没�
 });
 test("别人做的 app 点过一次可以就记着；从小窝换了新代码才重新问", () => {
   const m = R("js/maker.js");
-  assert.match(m, /granted = useRef\(app\.src === "mine" \|\| \(appOf\(app\.id\) \|\| app\)\.callOk \? CALLS_PER_ASK : 0\)/);
+  assert.match(m, /granted = useRef\(app\.src === "mine" \|\| !!\(appOf\(app\.id\) \|\| app\)\.callOk\)/);
   assert.match(m, /patchApp\(app\.id, \{ callOk: 1 \}\); \} ok\(\)|patchApp\(app\.id, \{ callOk: 1 \}\); ok\(\)/);
   assert.match(m, /if \(htmlOf\(had\.id\) !== r\.html\) patchApp\(had\.id, \{ callOk: 0 \}\)/);
 });
