@@ -17909,10 +17909,19 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   const LH = 34;
   // 一句话被半路换了行（她 2026-12-25 截图「你的阿／屿」「2027年也请多指／教啦，姐姐。」）：上一行没落在标点上、下一行又很短，就接回去
-  const txt = String(body || "").trim().split("\n").reduce((a, l) => {
+  const glue = x => String(x || "").trim().split("\n").reduce((a, l) => {
     const prev = a.length ? a[a.length - 1] : "", t = l.trim();
     if (prev.trim() && t && t.length <= 6 && !/^\d/.test(t) && !/[。！？!?…，,、：:；;」』”"’）)~～—-]$/.test(prev.trim())) { a[a.length - 1] = prev + t; return a; }
     a.push(l); return a; }, []).join("\n");
+  // 开着双语时模型照公共格式把每句写成「原文 | 中文」（她 2026-12-25 截图：整封信里竖线左右混着摆、没有翻译键）：
+  //   拆成原文一份、中文一份，交给 transShow 带上翻译键；两边一样的（落款「木津灯 | 木津灯」）只留一份
+  const biSplit = x => { const o = [], z = []; let hit = false;
+    String(x || "").split("\n").forEach(l => { const m = l.match(/^(.*?)\s*[|｜]\s*(.+)$/);
+      if (m && m[1].trim()) { hit = true; o.push(m[1]); z.push(m[2].trim() === m[1].trim() ? m[1] : m[2]); } else { o.push(l); z.push(l); } });
+    return hit ? { o: o.join("\n"), z: z.join("\n") } : { o: String(x || ""), z: "" }; };
+  const _bb = biSplit(body), _tt = biSplit(title);
+  const txt = glue(_bb.o), txtZh = _bb.z ? glue(_bb.z) : "";
+  const ttl = _tt.o.trim(), ttlZh = _tt.z.trim();
   // 信里自己落了款就不再补：末尾一段全是短行（「你的阿屿／2027年1月」这种）也算落过了，不只认全名
   const lastPara = txt.slice(txt.lastIndexOf("\n\n") + 2).split("\n").filter(l => l.trim());
   const signed = (!!who && txt.split("\n").slice(-3).some(l => l.indexOf(who) >= 0 || (character && character.name && l.indexOf(character.name) >= 0)))
@@ -17932,12 +17941,12 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
       character ? h("div", { "data-wk": "yearletterseal", style: { width: 50, height: 50, margin: "0 auto", borderRadius: 999, padding: 3, border: "1px solid " + pp.line, background: "rgba(255,255,255,.4)" } },
         h(Avatar, { character: character, size: 42, radius: 999 })) : null,
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(9.5), letterSpacing: ".34em", opacity: .55, marginTop: character ? 12 : 0 } }, (year ? year + " · " : "") + "年末的信"),
-      title ? h("div", { style: { fontFamily: fc, fontSize: fz(20), marginTop: 8, lineHeight: 1.45, wordBreak: "break-word" } }, transShow(title)) : null,
+      ttl ? h("div", { style: { fontFamily: fc, fontSize: fz(20), marginTop: 8, lineHeight: 1.45, wordBreak: "break-word" } }, transShow(ttl, ttlZh || undefined)) : null,
       h("div", { "aria-hidden": "true", style: { display: "flex", alignItems: "center", gap: 8, justifyContent: "center", margin: "14px auto 6px", width: "60%" } },
         h("span", { style: { flex: 1, height: 1, background: pp.line } }), h("span", { style: { width: 5, height: 5, transform: "rotate(45deg)", border: "1px solid " + pp.line } }), h("span", { style: { flex: 1, height: 1, background: pp.line } }))),
     // 正文：横格跟行高一个数，字落在线上
     h("div", { style: { position: "relative", margin: "0 26px", fontFamily: fc, fontSize: fz(15.5), lineHeight: LH + "px", whiteSpace: "pre-wrap", wordBreak: "break-word",
-        backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent " + (LH - 1) + "px, " + pp.line + " " + (LH - 1) + "px, " + pp.line + " " + LH + "px)", backgroundAttachment: "local" } }, transShow(txt)),
+        backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent " + (LH - 1) + "px, " + pp.line + " " + (LH - 1) + "px, " + pp.line + " " + LH + "px)", backgroundAttachment: "local" } }, transShow(txt, txtZh || undefined)),
     signed ? null : h("div", { style: { position: "relative", margin: "10px 26px 0", fontFamily: fc, fontSize: fz(15.5), textAlign: "right" } }, (who || "TA")),
     onClose ? h("div", { style: { position: "relative", textAlign: "center", marginTop: 20 } }, h("button", { type: "button", "data-wk": "yearletterclose", onClick: onClose, className: "active:opacity-70",
       style: { padding: "8px 26px", borderRadius: 999, border: "1px solid " + pp.line, background: "rgba(255,255,255,.35)", color: pp.ink, fontFamily: F_BODY, fontSize: fz(12.5), letterSpacing: ".2em" } }, "收好")) : null);
