@@ -22353,11 +22353,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + "【这一次要写的】\n" + o.ask + (o.json ? "\n\n只交一个 JSON，不要解释，键照这个来：\n" + o.json : "\n\n直接交写好的内容，不要解释。")
       // 前面那份离正文太远，写着写着就忘：贴着要求再说一遍（跟线下同一个道理）
       + (rules.length ? "\n\n【长期准则·这一篇照样要守】\n" + rules.map(x => "写" + x[0] + "时：" + x[1].map(t => "「" + t.trim() + "」").join("")).join("\n") + "\n照这些话的意思守，换个说法也算犯。" : "");
-    const raw = await callAI(api, sys, [{ role: "user", content: "写吧。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { ...LONG_WRITE, onDelta: o.json ? undefined : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
-    if (!o.json) { const t = String(raw || "").trim(); if (!t) throw new Error("模型回了空的"); return t; }
+    // 双语（她 2026-12-24「咋没翻译」）：开着的人写的字带中文，交给 app 之前在 js/maker-zh.js 那一处劈开
+    const biWho = ppl.filter(c => probeBiLine(c)), MZ = window.MakerZh, han = ppl.some(c => hanLangOf(c));
+    const biSys = biWho.length ? probeBiLine(biWho[0]) + (ppl.length > 1 ? "（只对" + biWho.map(c => "「" + c.name + "」").join("") + "说的、写的字这样写，别人照常）" : "") + (o.json ? "从给定的几个值里选的、颜色、数字照要求填，不加竖线。" : "分几段的，每一段自己占一行，各写各的「原文 | 中文」。") : "";
+    const raw = await callAI(api, sys + biSys, [{ role: "user", content: "写吧。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { ...LONG_WRITE, onDelta: o.json ? undefined : biWho.length && o.onText ? (d, full) => o.onText(d, MZ.live(full)) : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
+    if (!o.json) { const t = String(raw || "").trim(); if (!t) throw new Error("模型回了空的"); return biWho.length ? MZ.text(t, han) : MZ.note(t); }
     let d = null; try { d = extractJSON(raw); } catch (e) {} if (!d) { try { d = looseJSONWalk(raw); } catch (e) {} }
     if (!d || typeof d !== "object") throw new Error("写回来的格式不对：" + String(raw || "").slice(0, 120));
-    return d;
+    return biWho.length ? MZ.deep(d, han) : MZ.note(d);
   };
   // 工作间里一起造的过程，她点了「记进记忆」才写：TA用第一人称记一小段，她看过、能改，再存（2026-12-23）
   const makerDeskMem = async o => {
@@ -22375,7 +22378,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const emos = o.emote ? makerEmoteList([char.id]).slice(0, 80) : [];
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·TA说话", images: o.images || [],
       instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + (o.images && o.images.length ? "\n跟着的 " + o.images.length + " 张照片是" + userName(profileFor(char.id) || profile) + "从手机里选给你看的。" : "") + "\n" + stampVoice(char, true) + MAKER_VOICE_RULE.replace(/TA/g, "你") + "\n用你自己的口气，照你此刻的心情和你们的关系来。" + (emos.length ? "\n想配表情包就在 emote 里填一个名字，只能从这些里挑，用不上就留空：" + emos.map(e => e.keyword).join("、") : ""), schemaHint: emos.length ? "{\"say\":\"你说的或者写的话\",\"emote\":\"表情名，可空\"}" : "{\"say\":\"你说的或者写的话\"}" });
-    const t = String((d && d.say) || "").trim(); if (!t) throw new Error("TA 没说出话来");
+    const t0 = String((d && d.say) || "").trim(); if (!t0) throw new Error("TA 没说出话来");
+    const t = window.MakerZh.text(t0, hanLangOf(char));   // 开着双语时 runProbe 自己加了「原文 | 中文」，在这儿劈开
     if (o.emote) { const e = d.emote ? emoteMatch(emos, String(d.emote)) : null, url = e ? await makerEmoteUrl(e) : ""; return { text: t, emote: url ? { name: e.keyword, url } : null }; }
     return t;
   };

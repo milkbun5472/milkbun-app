@@ -170,6 +170,7 @@
     + "\n- qiu.share({ title, text, kind, data })：往外放一条刚发生的事，用户的别的 app 能听到。title＝一句话说清发生了什么，text＝要紧的细节，写全人名和东西，别的 app 只看得到这几句；kind＝哪一类（自己定一个短词），data＝要给别的 app 用的小对象，2000 字以内。做成一件值得说的事时放一条（破了案、来了客人、养的东西长大了），不要点一下就放一条。不弹窗、不花调用。"
     + "\n- qiu.hear({ n, kind, since, ask })：听用户别的 app 里刚发生的事，有用户自己造的，也有秋秋机自带的朋友圈、论坛、一起读、小房间（kind 就是「朋友圈」「论坛」「一起读」「小房间」），返回 [{ id, app 哪个 app, title, text, kind, data, ts }]，按时间先后，可能是空的；since＝只要这个时间戳以后的。第一次会请用户勾要听哪几个 app，没同意返回 null，所以第一次放在用户点的按钮里（「接上别的 app」）；打开时悄悄看一眼就填 ask: false，没接上过就返回 null、不弹窗。听来的事可以写进 write、say 的 ask 里，让这里的人知道。不花调用。"
     + "\n- qiu.hand({ title, text, image, data })：带着东西跳进用户的另一个 app。先弹一页让用户挑去哪个，挑了就打开那个，返回 true；没挑返回 false。放成按钮。qiu.given()：刚打开时问一句有没有别处带东西过来（别的 app，或者用户在聊天、相册、朋友圈、论坛里点了「带去造物集」），有就返回 { from 哪个 app, title, text, image, data }，没有是 null；只拿得到一次，拿到就直接摆进该放的地方，要留就 qiu.save。"
+    + "\n- 翻译不用做：角色写的、说的是外语时，秋秋机会自己在页面上那段字后面挂一颗「译」，点开就是中文；拿到手的都是原文，照常显示、照常存。"
     + "\n- 写字和让TA说话时可以加 cheap: true：抽签、起名、打分、分类这种不用写得好的杂活走用户便宜的那条线路，省用户的钱；要写得像样的（信、日记、TA说的话）别加。"
     + "\n- qiu.songs()：用户「一起听」歌库里的歌，[{ id, title, artist }]，可能是空的。qiu.play(id)：放这一首，在秋秋机自己的播放条里放，关掉 app 还在放。不能搜歌、不能放歌库以外的。"
     + "\n- qiu.toast(一句话)：弹一句提示。qiu.copy(文字)：复制。qiu.close()：退出这个 app。"
@@ -578,6 +579,7 @@
       file: ([o]) => { if (filePick) throw new Error("上一次还没挑完"); o = o && typeof o === "object" ? o : {}; return new Promise(ok => setFilePick({ req: o, done: v => { setFilePick(null); ok(v || null); } })); },
       songs: async () => songList().map(x => ({ id: x.id, title: S(x.title) || "一首歌", artist: S(x.artist) })),
       play: async ([id]) => { const x = songList().find(y => y.id === S(id)); if (!x) throw new Error("一起听里没有这首"); if (typeof g.__listenPlay !== "function") throw new Error("一起听还没准备好"); g.__listenPlay(x); return true; },
+      __zh: async ([l]) => g.MakerZh.ask(l, dataOf(app.id), (pr.current.allChars || []).reduce((a, x) => a.concat(x.name, x.remark), []).concat(S((pr.current.me || {}).name))), __tr: async ([s]) => g.MakerZh.tr(S(s).slice(0, 6000)),
       toast: async ([s]) => { say(S(s).slice(0, 80)); }, copy: async ([s]) => { await copyText(S(s)); say("复制好了"); }, close: async () => { onBack(); }
     };
     const api = useRef(API); api.current = API;
