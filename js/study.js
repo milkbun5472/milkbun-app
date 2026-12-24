@@ -3843,8 +3843,8 @@
     // ── 地图：一条往上走的路，一关一个点 ──
     const doneAll = q.status === "done";
     const nDone = q.nodes.filter(function (m) { return m.state === "done"; }).length;
-    const GAP = 104, W = 300, cx = function (i) { return W / 2 + [0, 52, 74, 52, 0, -52, -74, -52][i % 8]; }, cy = function (i) { return 48 + i * GAP; };
-    const H = cy(q.nodes.length - 1) + 70;
+    const GAP = 128, W = 300, cx = function (i) { return W / 2 + [0, 52, 74, 52, 0, -52, -74, -52][i % 8]; }, cy = function (i) { return 48 + i * GAP; };
+    const H = cy(q.nodes.length - 1) + 110;
     const seg = function (i) { const x0 = cx(i), y0 = cy(i), x1 = cx(i + 1), y1 = cy(i + 1); return "M" + x0 + " " + y0 + " C" + x0 + " " + (y0 + GAP / 2) + " " + x1 + " " + (y1 - GAP / 2) + " " + x1 + " " + y1; };
     return page(q.title, h(React.Fragment, null,
       // 开场那张：题材签、剧情名、开场、走到第几关
@@ -3874,7 +3874,8 @@
         q.nodes.map(function (m, i) {
           const st = m.state, here = st === "open", size = m.boss ? 78 : 64;
           const face = st === "done" ? (m.gold ? GOLD : accent) : here ? accent : STUDY_SKIN.paper2;
-          return h("div", { key: m.id, style: { position: "absolute", left: cx(i), top: cy(i), transform: "translate(-50%,-50%)", display: "flex", flexDirection: "column", alignItems: "center" } },
+          // 钉在圆钮的圆心上（她 2026-12-26 截图：关名带了翻译、折成好几行，整列往上顶，关底那颗压住上一关的名字）：名字只往下挂，不再把钮往上推
+          return h("div", { key: m.id, style: { position: "absolute", left: cx(i), top: cy(i) - size / 2, transform: "translateX(-50%)", display: "flex", flexDirection: "column", alignItems: "center" } },
             here && !busy ? h("div", { style: { position: "absolute", left: "50%", top: -40, transform: "translateX(-50%)", whiteSpace: "nowrap", padding: "4px 10px", borderRadius: 9, background: STUDY_SKIN.paper, border: "2px solid " + accent, color: accent, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", fontWeight: 600, animation: "qBob 1.6s ease-in-out infinite" } }, m.intro ? "接着打" : "从这里开始") : null,
             h("button", { "data-wk": "questnode", "data-state": st, disabled: st === "locked" || !!busy, onClick: function () { enter(i); }, className: "active:translate-y-1",
               style: { width: size, height: size, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", position: "relative",
