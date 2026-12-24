@@ -18,7 +18,7 @@ test("投递：只在一月、一年一次、只投聊过天的正式角色；�
 test("拆开：写好的落回私聊那张、进上下文；聊天历史认得这一封", () => {
   assert.ok(app.includes('pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, font: r.font, paper: r.paper, opened: true, contextExcluded: false } : m));'));
   // 写法照情书（2026-12-25「好流水账啊」）：素材不按时间排，挑一两件写透；纸和字体跟情侣空间写信同一套
-  assert.ok(app.includes("不分先后，只是让你想起来") && app.includes("整封信是为这句话写的") && app.includes("篇幅花在把一个瞬间写深上") && app.includes("认识没多久的写到五六百字左右"));
+  assert.ok(app.includes("不分先后，只是让你想起来") && app.includes("这封信写的是 Ta") && app.includes("篇幅花在把一个瞬间写深上") && app.includes("认识没多久的写到五六百字左右"));
   assert.ok(app.includes('const st = typeof letterStyleFor === "function" ? letterStyleFor(c) : {};'));
   assert.ok(app.includes(': m.kind === "yearletter" ? "【你在 " + (m.year || "") + " 年底写给 " + uName'));
   assert.ok(app.includes('logFrom: "年末的信"'));
