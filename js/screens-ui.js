@@ -7790,7 +7790,7 @@ function AutoRefreshConfig(props) {
               h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(17px * var(--app-fs, 1))", color: t.ink } }, (typeof transShow === "function" ? transShow(f.title) : f.title)),
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 3 } }, (typeof transShow === "function" ? transShow(f.sub) : f.sub)),
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: cfg.global ? t.accent : t.fog, marginTop: 7 } },
-                f.noChars ? (cfg.global ? "已开启 · 每个群／每一场在各自页面里还能单独关" : "已关闭")
+                f.id === "maker" ? (cfg.global ? "已开启 · 每个 app 在造物集「改一改」里单独停" : "已关闭") : f.noChars ? (cfg.global ? "已开启 · 每个群／每一场在各自页面里还能单独关" : "已关闭")
                 : cfg.global ? (enabledCount + "/" + chars.length + " 人开启 · 角色范围 " + (isOpen ? "▴" : "▾")) : "总闸已暂停 · 原角色选择保留 " + (isOpen ? "▴" : "▾"))),
             h(Toggle, { on: cfg.global, onChange: on => props.onSetGlobal(f.id, on) })),
           // 频率档（她 2026-10-03）：中频＝原来那套，低频、高频是整套时间乘倍数

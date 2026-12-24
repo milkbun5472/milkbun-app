@@ -32,8 +32,8 @@
     if (t.length > WIDGET_MAX) throw new Error("摆到主屏上的那一块太大了，图缩小一点"); if (!t.trim()) throw new Error("没给要摆上去的画面");
     return t;
   }
-  const LIFE = { calendar: ["日历", "这个月日历上的安排和备忘录里的提醒：日期、时间、叫什么"], weather: ["天气", "今天的天气，不说你在哪儿"], ledger: ["账本", "这个月记账每一类花了多少，不给每一笔"] };
-  const lifeKinds = v => { const l = (Array.isArray(v) ? v : v ? [v] : Object.keys(LIFE)).map(S).filter(x => LIFE[x]); return [...new Set(l)]; };
+  const LIFE = { calendar: ["日历", "这个月日历上的安排和备忘录里的提醒：日期、时间、叫什么"], weather: ["天气", "今天的天气，不说你在哪儿"], ledger: ["账本", "这个月记账每一类花了多少，不给每一笔"], closet: ["衣柜", "你衣柜里每一身叫什么、什么样"] };
+  const lifeKinds = v => { const l = (Array.isArray(v) ? v : v ? [v] : Object.keys(LIFE)).map(S).filter(x => LIFE[x] && x !== "closet"); return [...new Set(l)]; };
 
   // ───────── 页面的壳：顶栏、滚动区、底下一颗按钮 ─────────
   function Sheet({ c, zh, wk, onBack, ok, onOk, off, children }) {
@@ -45,13 +45,26 @@
   }
   const Small = ({ c, children, top }) => h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, lineHeight: 1.6, margin: (top || 0) + "px 0 8px" } }, children);
 
+  // 点了就直接开相册（她 2026-12-24「为啥点选照片不会直接开要跳到这个页面」）：app 在小窗里，自己开不了选择器；
+  //   她在小窗里点的那一下，消息一到这边当场替它开。必须在收到消息的那一刻同步开，晚一步浏览器就不认她点过了。
+  //   开不出来（浏览器不认）或者她取消了，底下垫着的那一页还在，照旧能自己点、能画。
+  function pickNow(many) {
+    try { if (navigator.userActivation && !navigator.userActivation.isActive) return null;
+      const el = document.createElement("input"), o = { files: null, on: null, drop: () => el.remove() }; el.type = "file"; el.accept = ANY_FILE; el.multiple = !!many; el.style.display = "none";
+      el.onchange = () => { o.files = [...(el.files || [])]; el.remove(); if (o.on && o.files.length) o.on(o.files); };
+      document.body.appendChild(el); el.click(); return o; } catch (e) { return null; }
+  }
+  const useEarly = (early, fn) => useEffect(() => { if (!early) return; early.on = fn; if (early.files && early.files.length) fn(early.files); return () => { early.on = null; early.drop(); }; }, []);
+
   // ───────── 给它照片 ─────────
   const drawn = new Map();   // 每个 app 上一张已经递过去的画，免得下次打开又冒出来
-  function PhotoPage({ c, app, req, props, draw, onDone }) {
+  function PhotoPage({ c, app, req, props, draw, early, onDone }) {
     const max = Math.max(1, Math.min(PHOTO_MAX, Number(req.max) || 1)), [list, setList] = useState([]), [busy, setBusy] = useState(false), ref = useRef(null);
-    const add = async e => { const files = [...(e.target.files || [])].slice(0, max === 1 ? 1 : max - list.length); e.target.value = ""; if (!files.length) return; setBusy(true); const got = [];
+    const add = async l0 => { const files = l0.slice(0, max === 1 ? 1 : max - list.length); if (!files.length) return; setBusy(true); const got = [];
       for (const f of files) try { got.push(await resizeImageFile(f, 1280, .86)); } catch (x) { say("有一张读不出来"); }
+      if (max === 1 && got.length) { onDone(got); return; }   // 只要一张的，挑完就给它，不再多点一下
       setBusy(false); setList(l => max === 1 ? got.slice(0, 1).concat(got.length ? [] : l) : l.concat(got).slice(0, max)); };
+    useEarly(early, add);
     // 不贴手机里的，现画一张也行（她 2026-12-23「这种不能生图吗」）：画里有谁由她在这儿挑，app 只拿到画好的图。走开了照样画完，回来接着用
     const key = "maker:photo:" + app.id, { css } = g.MakerBits, [ask, setAsk] = useState(() => S(req.ask).slice(0, 600)), [size, setSize] = useState("wide"), [ids, setIds] = useState([]), [err, setErr] = useState(""), box = useRef(null);
     const take = u => { if (!u || drawn.get(key) === u) return; setErr(""); setList(l => l.indexOf(u) >= 0 ? l : max === 1 ? [u] : l.concat([u]).slice(0, max)); };
@@ -84,7 +97,7 @@
           h("button", { "data-wk": "makerbtn", "data-part": "photodraw", disabled: task.busy, onClick: go, className: task.busy ? "animate-pulse" : "", style: Object.assign(css.btn(c, true), { flex: 1, padding: "0 8px" }) }, task.busy ? "在画…" : "画出来")),
         err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", marginTop: 10, lineHeight: 1.6, wordBreak: "break-word" } }, "没画成：" + err) : null,
         h(Small, { c, top: 10 }, "花一次生图，要等一两分钟，走开也会画完。")) : null,
-      h("input", { ref, type: "file", accept: ANY_FILE, multiple: max > 1, style: { display: "none" }, onChange: add }));
+      h("input", { ref, type: "file", accept: ANY_FILE, multiple: max > 1, style: { display: "none" }, onChange: e => { const l = [...(e.target.files || [])]; e.target.value = ""; add(l); } }));
   }
 
   // ───────── 记提醒／写日历：app 起个稿，她改完点了才写进去 ─────────
@@ -147,5 +160,5 @@
       h("button", { "data-wk": "makerbtn", "data-part": "voicestop", onClick: onStop, style: { minWidth: 52, minHeight: 44, border: "none", background: "transparent", color: c.sub, fontFamily: F_BODY, fontSize: fs(13.5) } }, tap ? "算了" : "停"));
   }
 
-  g.MakerHands = { pics, cleanPlan, cleanWidget, LIFE, lifeKinds, SIZES, PhotoPage, PlanPage, WidgetPage, useVoice, VoiceBar, SAY_MAX };
+  g.MakerHands = { Sheet, Small, pickNow, useEarly, pics, cleanPlan, cleanWidget, LIFE, lifeKinds, SIZES, PhotoPage, PlanPage, WidgetPage, useVoice, VoiceBar, SAY_MAX };
 })(window);

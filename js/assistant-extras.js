@@ -846,7 +846,60 @@
     + "    要放她自己的照片：你拿不到图，让她在那件组件的编辑页「＋ 加一张图」传上去，代码里写 {{图1}}、{{图2}}…（按她传的顺序）就是那几张，比如 <img src=\"{{图1}}\">；网上的图直接写网址也行。\n"
     + "    尽量短，一般几十行以内；字号、留白照小格子来，内容要在窄窗里也排得下。\n";
 
-  const api = { GROUP_SETTINGS, OFFLINE_SETTINGS, GLOBALS, LORE_STAMPS, SETTINGS, SET_BY, TARGETS, okWithoutText, snapshotExtra, docLines, parseVal, roomSwitchRows, DANGER_WARN };
+  // ── 造物集（她 2026-12-24：「我想要不用我一直更新新功能满足她们」→ 秋秋帮着写要求、帮着看坏在哪）──────────
+  //   maker：把写好的要求填进造物集（id＝new 填进首页那张启事；id＝app id 填进它的「改一改」），花不花那一次调用由她自己点。
+  //   makercode：直接改这个 app 的代码，只交要动的那几段（格式同 js/maker-build.js 的 PATCH_RULE），旧的进「以前的版本」。
+  const MK_TALK = /造物|小程序|(自己|帮我|想|给我|能|可以).{0,6}(做|造|搓)(一?个|出).{0,14}(app|应用|工具|小玩意)|(这个|那个|我的|造的|做的) ?app/i;
+  const MK_CODE_MAX = 90000, mkApps = () => { const l = LS("x_makerApps", []); return (Array.isArray(l) ? l : []).filter(a => a && a.id); };
+  const mkWin = () => typeof window !== "undefined" ? window : {};
+  const mkOn = (focus, page) => !!(page && page.screen === "maker") || MK_TALK.test(S(focus));
+  // 说的是哪一个：话里最后一次用「」点到名的 → 她正开着的 → 话里提到名字的（名字常是「日记」这种平常词，所以排最后）
+  function mkWhich(focus, page) {
+    const f = S(focus), apps = mkApps(), last = q => apps.map(a => [f.lastIndexOf(q(a)), a]).filter(x => x[0] >= 0 && S(x[1].name).length > 1).sort((x, y) => y[0] - x[0]).map(x => x[1])[0];
+    const open = page && page.screen === "maker" ? apps.find(a => a.id === mkWin().__makerOpen) : null;
+    return open || last(a => "「" + a.name + "」") || last(a => S(a.name)) || null;
+  }
+  function makerBlock(focus, page) {
+    if (!mkOn(focus, page)) return "";
+    const w = mkWin(), apps = mkApps(), a = mkWhich(focus, page), code = a ? S(LS("x_mkHtml_" + a.id, "")).replace(/data:[\w/+.-]+;base64,[A-Za-z0-9+/=]{200,}/g, "data:（一张图，省略）") : "", err = a && (w.__makerErr || {})[a.id];
+    const fits = code && code.length <= MK_CODE_MAX, spec = fits && w.Maker && w.Maker.SPEC;
+    return "【造物集·她自己造的 app】她说一句要求，模型就写出一个 app，跑在不联网的小窗里。造不好多半是要求太短，这一步归你帮她。她自己造的这些 app，代码和毛病都可以聊、可以改，不受上面「不答怎么造出来的」那条管；reply 里照旧不贴代码。\n"
+      + "她有的：" + (apps.length ? apps.map(x => "「" + x.name + "」（id " + x.id + (x.desc ? "，" + S(x.desc).slice(0, 60) : "") + "）").join("、") : "（一个都还没有）") + "\n"
+      + "· maker 把写好的要求填进造物集：id＝new 是新做一个，id＝某个 app 的 id 是改它；text＝整段要求。她点了只是填好、带她过去，还要她自己点「造出来」或「照这个改」，那一下花一次调用，照实告诉她。\n"
+      + "  她想做一个新的：先看她说清了没有。没说清就这一轮只问，不出卡，一次把最要紧的两三样问完：每天会拿它做什么、要不要角色参与、想要它看着像现实里的什么东西；挑还不知道的问，别问成一张表。她答过一轮、或者说随便，剩下的你替她定，直接出卡，reply 里说一声哪几样是你定的。\n"
+      + "  要求写成给动手的人看的平常话，三百到八百字：打开第一眼看到什么；分几页、每页只管什么；能点什么、点了会怎样；存下哪些、能不能改和删；东西还空着的时候什么样；哪一步用模型、把什么交给它；用到角色就写明「先让我选人，照TA的人设写」；样子像哪样真东西、什么材质和颜色。只写她要的和撑得起来所必需的，不替她预先编物品和记录，不写代码，不写「高级感」这类空话。功能很多（四五页以上）就在 reply 里请她过去点「分几步造」。\n"
+      + "  它做得到：存东西、写字、让选中的角色照人设说话和念出来、画图、选照片和文件、看天气日历、地图标地点、放一起听里的歌、写进备忘和日历、转发到聊天、让TA记住、主屏摆一小块、让TA知道她在里面做了什么、每天在后台备好一份新的（一天一次调用）、看衣柜（只有文字）和TA今天的行程、用表情包、发朋友圈和论坛（她点了才发）、录一段说话。做不到：联网取别的东西、联机、别的事关掉以后自己运行、自动给她发消息、改好感和关系、读聊天和记忆原文、动她的钱包。她要的事做不到就先说，给一个做得到的近似办法。\n"
+      + (!a ? "  她在说哪个 app 不对劲，可你认不出是哪一个，就问她名字；她说了名字，下一轮你就看得到它的代码。\n"
+        : "\n这会儿在说的是「" + a.name + "」（id " + a.id + "）。" + (err ? "它这次打开时报的错：" + S(err).slice(0, 300) + "。" : "") + "\n"
+          + (!fits ? (code ? "它的代码太长（" + code.length + " 字），这里放不下，你看不到；照她说的现象写一段改的要求，出 maker 卡。\n" : "它的代码读不出来。\n")
+            : "  她说哪里不对：先照她说的现象在下面的代码里找到真正的原因，用大白话说是哪一步错了、她平时会碰到什么，再出卡。代码里看不出原因就照实说，问她点了哪里、看到了什么，不要猜着改。她让你看看写得怎么样，也照代码说，最要紧的排前面。\n"
+            + "· makercode 直接把它改好，不用再花一次造的调用：id＝" + a.id + "，text 就是要改的那几段，每段照这个格式，标记自己占一行：\n@@原文\n从下面代码里一字不差抄下来的几行\n@@改成\n换上去的几行\n@@完\n"
+            + "  原文抄到整份里只有一处对得上为止；几处就写几段，全放在同一张卡里；不填 find。只修毛病和小地方（六段以内）；加新页面、重做样子这种大的，改出 maker 卡。她存下的东西要还读得出来，存东西用的名字不改。旧的那版会留在「改一改」的「以前的版本」里。\n"
+            + (spec ? "\n【造 app 时给模型的说明书】（对照它看哪里用错了）\n" + spec + "\n" : "") + "\n【「" + a.name + "」现在的代码】\n" + code + "\n【代码完】\n"));
+  }
+  const mkGo = o => { const w = mkWin(); w.__openSub = Object.assign({ screen: "maker", sub: "" }, o); if (typeof w.__goScreen === "function") w.__goScreen("maker"); try { w.dispatchEvent(new CustomEvent("makergo")); } catch (e) {} };
+  const mkRows = () => [{ id: "new", name: "新做一个", text: "" }].concat(mkApps().map(a => ({ id: a.id, name: a.name, text: "" })));
+  const mkMust = id => { const a = mkApps().find(x => x.id === S(id)); if (!a) throw new Error("造物集里找不到这个 app 了"); return a; };
+  TARGETS.maker = {
+    zh: "造物集的要求", read: mkRows, before: p => S(p.id) === "new" ? S(LS("x_makerDraft", "")) : "",
+    write: (id, patch) => { const want = S(patch.text).trim();
+      if (S(id) === "new") { saveJSON("x_makerDraft", want); mkGo({ want }); } else mkGo({ fix: mkMust(id).id, want });
+      return 1; }
+  };
+  TARGETS.makercode = {
+    zh: "改 app 的代码", read: mkRows, before: () => "",
+    write: (id, patch) => { const w = mkWin(), a = mkMust(id);
+      const go = () => { const M = w.Maker, B = w.MakerBuild, t = S(patch.text), list = S(patch.find).trim() ? [{ from: S(patch.find), to: t }] : B.parsePatch(t);
+        if (!list.length || (!S(patch.find).trim() && (t.match(/^@@原文/gm) || []).length !== list.length)) throw new Error("这张卡没写完整，没改。让秋秋重新出一张");
+        const r = B.applyPatch(M.htmlOf(a.id), list); if (r.miss.length) throw new Error("有 " + r.miss.length + " 处跟现在的代码对不上，一处都没改。让秋秋照现在的代码重新出一张");
+        const bad = B.syntaxBad(r.html); if (bad) throw new Error("改出来的代码读不通（" + bad + "），没存，app 还是原来的样子");
+        M.setHtml(a.id, r.html); if (w.__makerErr) delete w.__makerErr[a.id]; return 1; };
+      return w.Maker && w.MakerBuild ? go() : w.LazyMods.load("maker").then(go); }
+  };
+  const _doc7 = docLines;
+  docLines = () => _doc7() + "· 她想要一个这里没有的功能、小工具、小玩法，做得成一个自己能用完的 app：告诉她能在「造物集」自己造一个，你来帮她把要求写清楚。她点头了（或者聊起造物集）就会有 maker、makercode 这两种卡的写法。\n";
+
+  const api = { makerOn: mkOn, makerBlock, GROUP_SETTINGS, OFFLINE_SETTINGS, GLOBALS, LORE_STAMPS, SETTINGS, SET_BY, TARGETS, okWithoutText, snapshotExtra, docLines, parseVal, roomSwitchRows, DANGER_WARN };
   if (typeof window !== "undefined") window.AssistExtras = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })();
