@@ -99,7 +99,7 @@ test("写字：角色亲口写的推演自动带双语规矩；规矩按「写�
 // 她 2026-11-29「你去全部看一遍收成公共的」：自己劈、自己挂「译」、自己调翻译的那几份（邮票剧情、今天的信、星座签）都收进 transShow 了。
 //   以后也只许这一条路：界面文件里不许再自己调 translateToZh、不许再自己画一颗「译」
 test("翻译只有一条出屏的路：transShow／TransText", () => {
-  const OK = new Set(["engine.js", "components.js", "app.js", "read.js"]);   // engine：翻译本体；components：TransText 本体；app：发消息那一刻补粤语译文（写进数据，不出屏）；read：划线收成闪卡时把中文意思写进卡背面（写进数据，不出屏）
+  const OK = new Set(["engine.js", "components.js", "app.js", "read.js", "gen-frame.js"]);   // gen-frame：造物集的小窗隔离着，用不了 transShow，自己画那颗「译」；挂不挂、译文从哪来仍走公共那份（maker-zh.js）。 engine：翻译本体；components：TransText 本体；app：发消息那一刻补粤语译文（写进数据，不出屏）；read：划线收成闪卡时把中文意思写进卡背面（写进数据，不出屏）
   const own = [];
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".js"))) {
     if (OK.has(f)) continue;
