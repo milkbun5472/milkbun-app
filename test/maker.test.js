@@ -6,7 +6,7 @@ function world() {
   const mem = {};
   const w = { React: { createElement: () => null, useState: () => [], useEffect() {}, useRef: () => ({}) }, loadJSON: (k, d) => k in mem ? JSON.parse(mem[k]) : d, saveJSON: (k, v) => { mem[k] = JSON.stringify(v); return true; }, dropStored: k => { delete mem[k]; }, dispatchEvent() {}, console, setTimeout, clearTimeout };
   w.window = w; w.globalThis = w; w.CustomEvent = function () {}; w.document = undefined; vm.createContext(w);
-  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-sample-inn.js", "js/maker-samples.js", "js/maker-sample-day.js", "js/maker-hands.js", "js/maker-build.js", "js/maker.js", "js/maker-more.js"]) { try { vm.runInContext(R(f), w, { filename: f }); } catch (e) { if (f !== "js/phone-custom.js") throw e; } }
+  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-sample-inn.js", "js/maker-samples.js", "js/maker-sample-day.js", "js/maker-hands.js", "js/maker-build.js", "js/maker.js", "js/maker-more.js", "js/maker-link.js"]) { try { vm.runInContext(R(f), w, { filename: f }); } catch (e) { if (f !== "js/phone-custom.js") throw e; } }
   return { w, mem };
 }
 const unq = s => s.replace(/&quot;/g, '"').replace(/&amp;/g, "&");

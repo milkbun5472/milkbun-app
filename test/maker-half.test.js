@@ -5,7 +5,7 @@ const page = n => "<!doctype html><html><head><title>记事</title></head><body>
 function world() {
   const mem = {}, w = { React: { createElement: () => null, useState: () => [], useEffect() {}, useRef: () => ({}) }, loadJSON: (k, d) => k in mem ? JSON.parse(mem[k]) : d, saveJSON: (k, v) => { mem[k] = JSON.stringify(v); return true; }, dropStored: k => { delete mem[k]; }, setTimeout, dispatchEvent() {} };
   w.BackgroundGeneration = { start: (k, o, fn) => fn(() => {}), state: () => ({}) }; w.window = w; w.globalThis = w; w.CustomEvent = function () {}; w.localStorage = { removeItem: k => { delete mem[k]; } }; vm.createContext(w);
-  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-hands.js", "js/maker-build.js", "js/maker.js", "js/maker-more.js"]) try { vm.runInContext(R(f), w); } catch (e) {}
+  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-hands.js", "js/maker-build.js", "js/maker.js", "js/maker-more.js", "js/maker-link.js"]) try { vm.runInContext(R(f), w); } catch (e) {}
   return { w, mem };
 }
 test("断两次：半份留下；接着写从那儿接、要求一字不变，写完半份收掉", async () => {

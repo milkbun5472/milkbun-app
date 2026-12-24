@@ -4,7 +4,7 @@ const R = f => fs.readFileSync(__dirname + "/../" + f, "utf8"), U = n => "data:i
 test("聊：只带TA开口以后新发的；动手：带上次动手以后的；报错修不带", async () => {
   const mem = {}, dead = [], w = { React: { createElement: () => null, useState: () => [], useEffect() {}, useRef: () => ({}) }, loadJSON: (k, d) => k in mem ? JSON.parse(mem[k]) : d, saveJSON: (k, v) => { mem[k] = JSON.stringify(v); return true; }, dropStored: k => { delete mem[k]; }, imageRefToDataUrl: async k => U(k.slice(-1)), idbImgDel: k => { dead.push(k); }, setTimeout, dispatchEvent() {}, localStorage: { removeItem: k => { delete mem[k]; } } };
   w.BackgroundGeneration = { start: (k, o, fn) => fn(() => {}), state: () => ({}) }; w.window = w; w.globalThis = w; w.CustomEvent = function () {}; vm.createContext(w);
-  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-hands.js", "js/maker-build.js", "js/maker.js", "js/maker-more.js"]) try { vm.runInContext(R(f), w); } catch (e) {}
+  for (const f of ["js/gen-frame.js", "js/phone-custom.js", "js/maker-hands.js", "js/maker-build.js", "js/maker.js", "js/maker-more.js", "js/maker-link.js"]) try { vm.runInContext(R(f), w); } catch (e) {}
   const M = w.Maker, id = M.newDesk("c1"), pic = n => ["qiu-img:mk_img_desk_" + n]; let got;
   M.deskSay(id, [{ role: "user", content: "照这个", pics: pic(1) }, { role: "assistant", content: "好" }, { role: "user", content: "（发了图）", bare: true, pics: pic(2) }]);
   const props = { onDesk: async o => { got = o; return ["嗯"]; } }; await M.startTalk(props, id);

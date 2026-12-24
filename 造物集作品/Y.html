@@ -169,7 +169,7 @@ const JOB = {
   start: j => ({ who: j.ids, ask: WHAT() + "\n现在是刚注册好、第一次打开首页。\n先给这几个角色每人起一个账号：" + j.ids.map(id => (people.get(id) || {}).name).join("、") + "。网名不一定是真名，照TA会怎么给自己起来定；简介照TA会怎么写；follows 照你们的关系，会关注用户就填 true。" + (j.alts.length ? "其中 " + j.alts.map(id => (people.get(id) || {}).name).join("、") + " 另外偷偷开了一个小号，alt 填上，网名和简介看不出是谁；别人的 alt 填 null。" : "alt 都填 null。") + "\n【用户的账号】@" + acct("me").handle + "（网名「" + acct("me").name + "」），不替用户发帖。\n" + RULE + "再开 5 个圈子，各聊各的，其中 1 个是匿名的。\n写 14 条帖子，新的在前，时间从几分钟前到十几个小时前：角色的 6 条左右，其余是路人的，4 条左右发在圈子里（club 填圈子名）。其中 5 条下面带 2 到 4 条回复。小号发 2 条。再写 8 条热搜。",
     json: "{accounts:[{who:角色的名字, name:网名, handle:账号，英文数字下划线，十五个字符以内, bio:简介，三十字以内, fans:粉丝数, follows:true 或 false, alt:null 或 {name, handle, bio, fans}}], clubs:[{name:圈子名，八个字以内, about:聊什么，四十字以内, anon:true 或 false}], posts:[" + LINE().replace(", ago:", ", club:圈子名，没有就空, ago:") + "], trends:[{word:热搜词，十二个字以内, kind:哪一类，四个字以内, n:多少条在说，数字}]}" }),
   // 刷新首页／刷新一个圈子
-  more: j => { const c = club(j.c); return { who: whoOf(j), ask: WHAT() + "\n" + roster(j.ks, j.c) + (c ? clubLine(c) : D.C.length ? "【站上的圈子】" + D.C.filter(x => !x.hide).map(x => x.name + (x.anon ? "（匿名）" : "") + "：" + S(x.d).slice(0, 40)).join("；") + "\n" : "") + (j.base.length ? "【" + (c ? "圈子里" : "站上") + "最近的帖子】\n" + recent(j.base) + "\n" : "") + RULE + (c ? "过了一阵子，用户刷新这个圈子。写 " + (c.n || 8) + " 条新的，全是发在这个圈子里的，时间都在 " + j.span + " 分钟以内：上面角色里会来这种地方的才来，3 条左右，其余是路人的。" + (c.lo ? "每条正文 " + c.lo + " 到 " + c.hi + " 字，照这个长度写，不受上面长短的限制。" : "") + "一半下面带 2 到 4 条回复。" : "过了一阵子，用户刷新首页。写 14 条新的，时间都在 " + j.span + " 分钟以内：上面角色的 6 条左右，其余是路人的，熟面孔和新路人都有。" + altHint(j.ks) + "其中 2 条引用上面的帖子，5 条下面带 2 到 4 条回复。再给 8 条现在的热搜，可以留几条旧的：" + D.T.map(t => t.word).join("、") + "。") + "跟上面已经说过的不重样。", json: "{posts:[" + LINE() + "]" + (c ? "" : ", trends:[{word, kind, n}]") + "}" }; },
+  more: j => { const c = club(j.c); return { who: whoOf(j), ask: WHAT() + "\n" + roster(j.ks, j.c) + (c ? clubLine(c) : D.C.length ? "【站上的圈子】" + D.C.filter(x => !x.hide).map(x => x.name + (x.anon ? "（匿名）" : "") + "：" + S(x.d).slice(0, 40)).join("；") + "\n" : "") + (j.base.length ? "【" + (c ? "圈子里" : "站上") + "最近的帖子】\n" + recent(j.base) + "\n" : "") + (c ? "" : newsLine(j.news)) + RULE + (c ? "过了一阵子，用户刷新这个圈子。写 " + (c.n || 8) + " 条新的，全是发在这个圈子里的，时间都在 " + j.span + " 分钟以内：上面角色里会来这种地方的才来，3 条左右，其余是路人的。" + (c.lo ? "每条正文 " + c.lo + " 到 " + c.hi + " 字，照这个长度写，不受上面长短的限制。" : "") + "一半下面带 2 到 4 条回复。" : "过了一阵子，用户刷新首页。写 14 条新的，时间都在 " + j.span + " 分钟以内：上面角色的 6 条左右，其余是路人的，熟面孔和新路人都有。" + altHint(j.ks) + "其中 2 条引用上面的帖子，5 条下面带 2 到 4 条回复。再给 8 条现在的热搜，可以留几条旧的：" + D.T.map(t => t.word).join("、") + "。") + "跟上面已经说过的不重样。", json: "{posts:[" + LINE() + "]" + (c ? "" : ", trends:[{word, kind, n}]") + "}" }; },
   // 单独请一个人发
   one: j => { const c = club(j.c), a = acct(j.k); return { who: [idOf(j.k)], ask: WHAT() + "\n" + roster([j.k], j.c) + (c ? clubLine(c) : "") + RULE + "这次只写一条新帖子，是 @" + a.handle + " 发的" + (c ? "，发在这个圈子里" : "") + "。" + (j.hint ? "写的是：" + j.hint + "。" : "写TA眼下真会发的，跟自己最近在过的日子有关。") + "TA最近发过：" + (live().filter(p => p.by === j.k).slice(0, 5).map(p => "「" + S(p.t).slice(0, 60) + "」").join("") || "还没发过") + "，不重样。下面带 5 到 8 条路人和熟面孔的回复，TA自己也可以回一两条。", json: "{posts:[" + LINE() + "]}" }; },
   // 用户发了一条
@@ -178,13 +178,18 @@ const JOB = {
   thread: j => { const p = post(j.id), c = club(p.c), mine = j.mine && p.re.find(r => r.id === j.mine), l = j.swap ? kept(p) : p.re.filter(vis); return { who: whoOf(j), ask: WHAT() + "\n" + roster(j.ks, p.c) + (c ? clubLine(c) : "") + RULE + "有一条帖子，@" + acct(p.by).handle + "「" + acct(p.by).name + "」发的：\n" + said(p) + "\n" + secret(p) + "下面已经有的回复：\n" + (l.slice(-24).map((r, i) => (isAnon(p) ? anonName(p, r.by) + " " : "") + "@" + acct(r.by).handle + (r.to ? " 回 @" + acct(r.to).handle : "") + "：" + r.t).join("\n") || "还没有") + "\n" + (mine ? "最后那条是用户刚用 @" + acct(mine.by).handle + " 回的。" + (mine.by !== "me" || isAnon(p) ? "没人知道这是用户，都当生面孔。" : "") + "写 2 到 4 条接着它来的回复，被回的那个人多半会应一声，也可能有别人插话。" : "再写 8 条新的回复，发帖的人自己也可以出来回一两条" + (own(p.by) ? "（这条是用户发的，不替TA回）" : "") + "。"), json: "{replies:[" + RE + "]}" }; },
   find: j => ({ who: whoOf(j), ask: WHAT() + "\n" + roster(j.ks) + RULE + "用户在站上搜「" + j.q + "」。写搜出来的 9 条帖子，都跟它有关，各说各的，有人在讲别的事只是顺带提到。角色里真会聊到这个的才出现，最多 2 条。3 条下面带 2 到 3 条回复。quote 一律空着。", json: "{posts:[" + LINE() + "]}" })
 };
+// 别的 app 往外放的事：接上过才有，悄悄看一眼，不弹窗
+const outside = async () => { if (!qiu.hear) return []; try { const l = await qiu.hear({ ask: false, n: 6, since: Date.now() - 3 * 1440 * MIN }); D.linked = !!l; return (l || []).map(x => (x.title + (x.text && x.text !== x.title ? "：" + x.text : "")).slice(0, 220)); } catch (e) { return []; } };
+const newsLine = l => l && l.length ? "【站外刚发生的事】是真的，站上有人听说了：\n" + l.map(x => "· " + x).join("\n") + "\n新帖子里有 1 到 3 条聊到这些，知道多少说多少：当事人说自己那一份，路人只是听说、有看法、有传岔的。最近的帖子里已经聊过的就少提。\n" : "";
+// 带过来的东西：还没建账号就先拿着，建好了再摊开
+let gift = null; const openGift = () => { if (!gift || !D.on) return; const x = gift; gift = null; compose(x); };
 const LABEL = { start: "正在创建", more: "在刷新", one: "在写", mine: "等人来回", thread: "等回复", find: "在搜" };
 const wrap = (j, b) => { const c = club(j.c) || (j.id && post(j.id) && club(post(j.id).c)); return Object.assign({ chat: !!D.chat, lore: [...new Set(D.lore.concat(c && c.lore || []).map(x => x.id))] }, b); };
 async function run(job) {
   if (busy) { qiu.toast("上一件还没好，等一下"); return; } if (job.k === "more" || job.k === "one") job.base = baseIds(job.c); busy = job.k; err = ""; lastTry = job; draw();
-  try { await qiu.save("job", job); apply(job, await qiu.write(Object.assign({ saveAs: "raw" }, wrap(job, JOB[job.k](job))))); }
+  try { if (job.k === "more" && !job.c) job.news = await outside(); await qiu.save("job", job); apply(job, await qiu.write(Object.assign({ saveAs: "raw" }, wrap(job, JOB[job.k](job))))); }
   catch (e) { err = "没刷出来：" + S(e && e.message || e); }
-  qiu.remove("job"); qiu.remove("raw"); busy = ""; draw();
+  qiu.remove("job"); qiu.remove("raw"); busy = ""; draw(); if (job.k === "start") openGift();
 }
 // 模型填的账号对到人：没见过的就是新路人；用户自己的号谁都不许顶
 function whoIs(x) { let k = byHandle(x && x.by); if (own(k)) return ""; if (!k) k = stranger(x.by, x.name, "", x.per); const a = D.A[k]; if (k[0] === "s") { a.seen = (a.seen || 0) + 1; a.last = Date.now(); if (!a.per && S(x.per)) a.per = S(x.per).slice(0, 60); } return k; }
@@ -246,6 +251,7 @@ const line = (icn, zh, fn, small) => el("button.d", { on: fn }, ic(icn), el("div
 const block = (k, s) => { s(); if (muted(k)) D.mute = D.mute.filter(x => x !== k); else D.mute.push(k); if (cur() && cur().v === "post" && muted(k)) stack.pop(); save(); draw(); };
 function more(p) { const an = isAnon(p); sheet("这条帖子", null, s => [
   own(p.by) ? line("pen", "改一改", () => { s(); compose({ edit: p.id }); }) : null,
+  qiu.hand ? line("ring", "带去别的 app", () => { s(); qiu.hand({ title: an ? "匿名的一条" : acct(p.by).name + "的帖子", text: p.t, image: p.pic && p.pic.url || undefined }).catch(e => qiu.toast(S(e && e.message || e))); }) : null,
   line("mail", "转发到聊天", () => { s(); qiu.send({ title: an ? "匿名" : acct(p.by).name + " @" + acct(p.by).handle, text: p.t, image: p.pic && p.pic.url || undefined }); }),
   p.pic && p.pic.url ? line("img", "图存到手机", () => { s(); qiu.saveImage(p.pic.url, "Y"); }) : null, line("copy", "复制文字", () => { s(); qiu.copy(p.t); }),
   !own(p.by) && !an ? line("eye", "屏蔽 @" + acct(p.by).handle, () => block(p.by, s), "TA的帖子和回复都不再出现，设置里能放出来") : null,
@@ -355,14 +361,14 @@ function compose(o) {
       el("div.tl", null, el("button.ib", { "aria-label": "加照片", disabled: o.pics.length > 3, on: async () => { const l = await qiu.photo({ max: 4 - o.pics.length, title: "配照片" }); if (l && l.length) { o.pics = o.pics.concat(l).slice(0, 4); paint(); } } }, ic("img")), was ? null : el("button.ib", { "aria-label": "发起投票", on: () => { if (!o.poll) { o.poll = ["", ""]; paint(); } } }, ic("poll")), n)); fit(); ta.focus(); };
   const send = () => { const t = S(o.t), pl = (o.poll || []).map(S).filter(Boolean); if (!t && !o.pics.length) { qiu.toast("还没写字"); return; } if (o.poll && pl.length < 2) { qiu.toast("投票至少要两个选项"); return; }
     if (was) { was.t = t; was.ed = true; if (o.pics.length) { was.pic = { d: "", url: o.pics[0] }; was.px = o.pics.slice(1); } else { delete was.pic; delete was.px; } save(); ov.remove(); draw(); return; }
-    const p = { id: uid(), by: D.as, t, ts: Date.now(), like: 0, rp: 0, re: [], wait: o.call }; if (club(o.c)) p.c = o.c; if (o.pics.length) { p.pic = { d: "", url: o.pics[0] }; p.px = o.pics.slice(1); } if (pl.length > 1) p.poll = { o: pl, n: pl.map(() => 0), me: -1 }; if (o.q) p.q = o.q; else D.draft = null; D.P.unshift(p); if (o.q && post(o.q)) post(o.q).rp++; snap = Date.now(); save(); ov.remove(); if (!c0) { stack = []; tab = "home"; } tops["0|home" + feed] = 0; if (t && D.as === "me" && !isAnon(p)) tell("log", "在「Y」上发了一条：「" + t.slice(0, 30) + "」");
+    const p = { id: uid(), by: D.as, t, ts: Date.now(), like: 0, rp: 0, re: [], wait: o.call }; if (club(o.c)) p.c = o.c; if (o.pics.length) { p.pic = { d: "", url: o.pics[0] }; p.px = o.pics.slice(1); } if (pl.length > 1) p.poll = { o: pl, n: pl.map(() => 0), me: -1 }; if (o.q) p.q = o.q; else D.draft = null; D.P.unshift(p); if (o.q && post(o.q)) post(o.q).rp++; snap = Date.now(); save(); ov.remove(); if (!c0) { stack = []; tab = "home"; } tops["0|home" + feed] = 0; if (t && D.as === "me" && !isAnon(p)) { tell("log", "在「Y」上发了一条：「" + t.slice(0, 30) + "」"); tell("share", { title: acct("me").name + "在 Y 上发了一条帖子", text: t.slice(0, 200), kind: "帖子" }); }
     if (!o.call || busy) { p.wait = false; draw(); return; } go({ v: "post", id: p.id }); run({ k: "mine", id: p.id, ks: withAlts(onDuty(5, ats(t).concat(o.q && post(o.q) ? post(o.q).by : []))) }); };
   paint();
 }
 
 /* ───────── 盖上来的小页 ───────── */
 function sheet(h, t, kids) { const o = el("div.sh"), shut = () => o.remove(); o.addEventListener("click", e => { if (e.target === o) shut(); }); o.append(el("div", null, el("h3", null, h), t ? el("p", null, t) : null, kids ? kids(shut) : null)); $("#app").append(o); }
-const note = (h, t) => sheet(h, t, s => el("button.solid", { style: "width:100%", on: s }, "知道了")), ask = (h, t, ok, fn) => sheet(h, t, s => [el("button.solid", { style: "width:100%", on: () => { s(); fn(); } }, ok), el("button.link", { style: "display:block;width:100%;text-align:center", on: s }, "算了")]);
+const note = (h, t) => sheet(h, el("span.w", null, t), s => el("button.solid", { style: "width:100%", on: s }, "知道了")), ask = (h, t, ok, fn) => sheet(h, t, s => [el("button.solid", { style: "width:100%", on: () => { s(); fn(); } }, ok), el("button.link", { style: "display:block;width:100%;text-align:center", on: s }, "算了")]);
 const fld = (zh, v, on, o) => { const i = el(o && o.long ? "textarea" : "input", Object.assign({ value: v || "", "aria-label": zh }, o && o.p)); i.addEventListener("input", () => on(i.value)); return el("label.fld", null, el("span", null, zh), i); };
 const sw = (zh, small, on, fn) => el("button.sw", { role: "switch", "aria-checked": !!on, on: e => { const b = e.currentTarget, v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", v); fn(v); } }, el("div", null, zh, small ? el("small", null, small) : null), el("u"));
 const facePick = (a, s) => el("button.link", { on: async () => { const l = await qiu.photo({ max: 1, title: "换头像" }); if (l && l[0]) { a.pic = l[0]; save(); s(); draw(); } } }, "换头像");
@@ -375,16 +381,17 @@ function settings() {
   sheet("设置", null, s => [
     sw("深色", "", !D.light, v => { D.light = !v; save(); draw(); }),
     sw("带上最近的聊天", "角色知道你们最近聊了什么，发帖更贴近眼下的日子，字数会多一些。私下的事TA不会往外说。", D.chat, v => { D.chat = v; save(); }),
-    qiu.daily ? el("button.sw", { role: "switch", "aria-checked": !!D.auto, on: async () => { s(); try { if (D.auto) { await qiu.daily(null); D.auto = false; } else D.auto = await qiu.daily(dailyJob()); } catch (e) { qiu.toast(S(e && e.message || e)); } save(); draw(); } }, el("div", null, "每天自己刷一批", el("small", null, "早上打开就有新的，白天陆续冒出来，一天花一次调用。")), el("u")) : null,
+    qiu.daily ? el("button.sw", { role: "switch", "aria-checked": !!D.auto, on: async () => { s(); try { if (D.auto) { await qiu.daily(null); D.auto = false; } else D.auto = await qiu.daily(dailyJob(await outside())); } catch (e) { qiu.toast(S(e && e.message || e)); } save(); draw(); } }, el("div", null, "每天自己刷一批", el("small", null, "早上打开就有新的，白天陆续冒出来，一天花一次调用。")), el("u")) : null,
     fld("这个站上的风气", D.vibe, x => { D.vibe = S(x).slice(0, 200); save(); }, { long: 1, p: { rows: 2, placeholder: "比如：聊工作的多、爱争论、都是同一个学校的人" } }),
     fld("不想看到的词，用空格隔开", D.words, x => { D.words = S(x).slice(0, 300); save(); }),
     line("book", "照世界书写", async () => { const l = await qiu.lore({ max: 6, title: "照哪几条设定写" }); D.lore = l; save(); s(); draw(); }, D.lore.length ? D.lore.map(x => x.name).join("、") : "没挑"),
     line("user", "再拉几个认识的人进来", () => { s(); addPeople(); }, "现在有 " + chars().length + " 个"),
+    qiu.hear ? line("ring", "接上别的 app", async () => { s(); try { const l = await qiu.hear({ n: 6 }); if (l) { D.linked = true; save(); note("接上了", l.length ? "最近听到的：\n" + l.map(x => x.app + "，" + (x.title || x.text)).join("\n") + "\n下次刷新首页，会有人聊起来。" : "它们还没往外放过事情，有了以后，刷新首页就会有人聊起来。"); } } catch (e) { qiu.toast(S(e && e.message || e)); } }, D.linked ? "接着呢。要换，去造物集这个 app 的「改一改」" : "在别的 app 里做成了什么，这里会有人议论") : null,
     D.mute.length ? line("eye", "屏蔽了谁", () => { s(); sheet("屏蔽了谁", "点一下放出来。", s2 => D.mute.map(k => el("button.d", { on: () => block(k, s2) }, av(k, "", false), el("div", null, acct(k).name)))); }, D.mute.length + " 个") : null,
     el("button.link", { style: "color:var(--love)", on: () => { s(); ask("全部清空，重新开始？", "帖子、圈子、私信、收藏都没了，找不回来。", "清空", async () => { if (D.auto && qiu.daily) try { await qiu.daily(null); } catch (e) {} const a = D.A.me; D = blank(); D.A.me = a; stack = []; tab = "home"; await save(); draw(); }); } }, "清空重来")]);
 }
 async function addPeople() { const l = await qiu.pick({ max: 8, title: "拉谁进来" }); if (!l.length) return; let n = 0; l.forEach(p => { people.set(p.id, p); if (D.A["c:" + p.id] || chars().length >= 16) return; n++; let h = "id" + hash(p.id) % 1000000; while (byHandle(h)) h += rnd(0, 9); D.A["c:" + p.id] = { k: "c:" + p.id, name: p.name, handle: h, bio: "", fans: rnd(5, 900), char: p.id, real: p.name, fo: true }; }); save(); draw(); qiu.toast(n ? "进来了 " + n + " 个，去TA主页能改网名" : "都已经在了"); }
-const dailyJob = () => { const ks = withAlts(chars().slice(0, 5)); return wrap({}, { title: "一批新帖子", saveAs: "auto", who: ks.filter(k => k[0] === "c").map(idOf), json: "{posts:[" + LINE() + "], trends:[{word, kind, n}]}", ask: WHAT() + "\n" + roster(ks) + (D.C.length ? "【站上的圈子】" + D.C.filter(x => !x.hide).map(x => x.name + "：" + S(x.d).slice(0, 40)).join("；") + "\n" : "") + RULE + "写今天的 16 条帖子，时间都在 600 分钟以内：上面角色的 7 条左右，其余是路人的。5 条下面带 2 到 4 条回复。quote 一律空着。再写 8 条今天的热搜。" }); };
+const dailyJob = news => { const ks = withAlts(chars().slice(0, 5)); return wrap({}, { title: "一批新帖子", saveAs: "auto", who: ks.filter(k => k[0] === "c").map(idOf), json: "{posts:[" + LINE() + "], trends:[{word, kind, n}]}", ask: WHAT() + "\n" + roster(ks) + (D.C.length ? "【站上的圈子】" + D.C.filter(x => !x.hide).map(x => x.name + "：" + S(x.d).slice(0, 40)).join("；") + "\n" : "") + newsLine(news) + RULE + "写今天的 16 条帖子，时间都在 600 分钟以内：上面角色的 7 条左右，其余是路人的。5 条下面带 2 到 4 条回复。quote 一律空着。再写 8 条今天的热搜。" }); };
 
 /* ───────── 第一次 ───────── */
 const logo = () => { const n = ic("find", "logo"); n.setAttribute("class", "logo"); n.firstChild.setAttribute("d", "M4.500 4l7.500 9 7.500-9M12 13v7.500"); return n; };
@@ -411,9 +418,11 @@ setInterval(() => { if (!D || !D.on || busy || document.hidden || $(".ov") || $(
 (async () => {
   let me = {}; try { me = await qiu.me() || {}; } catch (e) {} try { (await qiu.cast()).forEach(p => { if (p.id !== "me") people.set(p.id, p); }); } catch (e) {}
   D = Object.assign(blank(), await qiu.load("data", null) || {}); if (!D.A.me) D.A.me = { k: "me", name: S(me.name) || "我", handle: "me" + rnd(100, 9999), bio: "", fans: 0, pic: me.avatar || "" }; if (!D.A[D.as]) D.as = "me"; if (D.v < 2) { D.v = 2; if (D.seen) D.seenBy = { me: D.seen }; } first.ids = [...people.keys()].slice(0, 8); D.P.forEach(p => { if (p.pic) p.pic.ing = false; }); draw();
+  // 别的 app 带东西过来：直接摊在发帖那一页
+  if (qiu.given) try { const x = await qiu.given(); if (x) { gift = { t: [x.title, x.text].filter(Boolean).join("\n").slice(0, 1000), pics: x.image ? [x.image] : [] }; if (D.on) openGift(); else qiu.toast("先创建账号，带来的东西会摆在发帖那一页"); } } catch (e) {}
   const job = await qiu.load("job", null); if (job) { busy = job.k; draw(); try { const r = await qiu.wait("raw") || await qiu.load("raw", null); if (r) apply(job, r); } catch (e) { err = "上次没刷完：" + S(e && e.message || e); } qiu.remove("job"); qiu.remove("raw"); busy = ""; draw(); }
   // 每天自己刷的那一批：今天的、还没收过，就并进来
-  try { const x = await qiu.load("auto", null); if (D.on && x && x.date && x.date !== D.autoGot && x.value) { D.autoGot = x.date; addPosts(x.value.posts, { max: 600, drip: 7 }); setTrends(x.value.trends); save(); draw(); } if (D.on && D.auto && qiu.daily) await qiu.daily(dailyJob()); } catch (e) {}
+  try { const x = await qiu.load("auto", null); if (D.on && x && x.date && x.date !== D.autoGot && x.value) { D.autoGot = x.date; addPosts(x.value.posts, { max: 600, drip: 7 }); setTrends(x.value.trends); save(); draw(); } if (D.on && D.auto && qiu.daily) await qiu.daily(dailyJob(await outside())); } catch (e) {}
 })();
 </script>
 </body>

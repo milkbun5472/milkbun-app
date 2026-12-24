@@ -20243,7 +20243,7 @@ function StateCard({
       else if (k === "delThought") { if (onDelThought && a != null) onDelThought(a); }
       else if (k === "play" || k === "pause" || k === "next") { if (onSong) onSong(k, a); }
     };
-    const chip = (label, fn, wk2) => h("button", { "data-wk": wk2, onClick: fn, className: "active:opacity-70",
+    const chip = (label, fn, wk) => h("button", { "data-wk": wk, onClick: fn, className: "active:opacity-70",
       style: { padding: "6px 14px", borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", boxShadow: "0 2px 8px rgba(0,0,0,.15)" } }, label);
     const needGaze = gazeOn && window.GazePage && !has("gaze"), needHist = hist.length > 0 && !has("history");
     return h(CenterCard, { onClose: onClose, wk: "statecard", bare: true },
