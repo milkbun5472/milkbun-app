@@ -17908,10 +17908,11 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
   const fc = (typeof letterFontCss === "function" && font ? letterFontCss(font) : "") || "'Noto Serif SC','Songti SC',serif";
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   const LH = 34;
-  // 落款那几行（最后一段、每行都很短）：被拆成一两个字一行的接回前一行（她 2026-12-25 截图「你的阿／屿」）
-  const txt = (() => { const t = String(body || "").trim(), cut = t.lastIndexOf("\n\n"), head = cut >= 0 ? t.slice(0, cut + 2) : "", tail = cut >= 0 ? t.slice(cut + 2) : t;
-    const ls = tail.split("\n"); if (cut < 0 || !ls.every(l => l.trim().length <= 14)) return t;
-    return head + ls.reduce((a, l) => (a.length && l.trim().length <= 2 && !/\d/.test(l) ? (a[a.length - 1] += l.trim(), a) : (a.push(l), a)), []).join("\n"); })();
+  // 一句话被半路换了行（她 2026-12-25 截图「你的阿／屿」「2027年也请多指／教啦，姐姐。」）：上一行没落在标点上、下一行又很短，就接回去
+  const txt = String(body || "").trim().split("\n").reduce((a, l) => {
+    const prev = a.length ? a[a.length - 1] : "", t = l.trim();
+    if (prev.trim() && t && t.length <= 6 && !/^\d/.test(t) && !/[。！？!?…，,、：:；;」』”"’）)~～—-]$/.test(prev.trim())) { a[a.length - 1] = prev + t; return a; }
+    a.push(l); return a; }, []).join("\n");
   // 信里自己落了款就不再补：末尾一段全是短行（「你的阿屿／2027年1月」这种）也算落过了，不只认全名
   const lastPara = txt.slice(txt.lastIndexOf("\n\n") + 2).split("\n").filter(l => l.trim());
   const signed = (!!who && txt.split("\n").slice(-3).some(l => l.indexOf(who) >= 0 || (character && character.name && l.indexOf(character.name) >= 0)))

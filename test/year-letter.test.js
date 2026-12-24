@@ -40,6 +40,6 @@ test("年末的信：落款被拆开的短行接回去；末段全是短行就�
   const fs = require("fs"), path = require("path");
   const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   const i = comp.indexOf("function YearLetterSheet"), seg = comp.slice(i, i + 6000);
-  assert.ok(seg.includes("l.trim().length <= 2") && seg.includes("lastPara.every"));
+  assert.ok(seg.includes("t.length <= 6") && seg.includes("lastPara.every"));
   assert.ok(!seg.includes("#a3242a 55%"));
 });
