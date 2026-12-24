@@ -17907,8 +17907,15 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
   const pp = (typeof letterPaper === "function" && paper ? letterPaper(paper) : null) || { bg: YL_PAPER.bg, ink: YL_PAPER.ink, line: YL_PAPER.line };
   const fc = (typeof letterFontCss === "function" && font ? letterFontCss(font) : "") || "'Noto Serif SC','Songti SC',serif";
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
-  const LH = 34, txt = String(body || "").trim();
-  const signed = !!who && txt.split("\n").slice(-3).some(l => l.indexOf(who) >= 0 || (character && character.name && l.indexOf(character.name) >= 0));
+  const LH = 34;
+  // 落款那几行（最后一段、每行都很短）：被拆成一两个字一行的接回前一行（她 2026-12-25 截图「你的阿／屿」）
+  const txt = (() => { const t = String(body || "").trim(), cut = t.lastIndexOf("\n\n"), head = cut >= 0 ? t.slice(0, cut + 2) : "", tail = cut >= 0 ? t.slice(cut + 2) : t;
+    const ls = tail.split("\n"); if (cut < 0 || !ls.every(l => l.trim().length <= 14)) return t;
+    return head + ls.reduce((a, l) => (a.length && l.trim().length <= 2 && !/\d/.test(l) ? (a[a.length - 1] += l.trim(), a) : (a.push(l), a)), []).join("\n"); })();
+  // 信里自己落了款就不再补：末尾一段全是短行（「你的阿屿／2027年1月」这种）也算落过了，不只认全名
+  const lastPara = txt.slice(txt.lastIndexOf("\n\n") + 2).split("\n").filter(l => l.trim());
+  const signed = (!!who && txt.split("\n").slice(-3).some(l => l.indexOf(who) >= 0 || (character && character.name && l.indexOf(character.name) >= 0)))
+    || (txt.indexOf("\n\n") >= 0 && lastPara.length > 0 && lastPara.length <= 3 && lastPara.every(l => l.trim().length <= 14 && !/[。！？!?]$/.test(l.trim())));
   return h("div", { "data-wk": "yearlettersheet", onClick: e => e.stopPropagation(), style: { position: "relative", width: "100%", maxWidth: 360, maxHeight: "80vh", overflowY: "auto", background: pp.bg, color: pp.ink,
       borderRadius: 4, padding: "0 0 22px", boxShadow: "0 24px 60px rgba(0,0,0,.38), inset 0 0 0 1px rgba(0,0,0,.04)", animation: "wkpop .45s cubic-bezier(.2,1.3,.4,1) both",
       backgroundImage: "radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.55), transparent 60%), radial-gradient(90% 60% at 100% 100%, rgba(0,0,0,.05), transparent 70%)" } },
@@ -17918,11 +17925,11 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
     h("svg", { "aria-hidden": "true", viewBox: "0 0 80 60", style: { position: "absolute", right: 12, bottom: 12, width: 96, height: 72, opacity: .28, transform: "scaleX(-1)", pointerEvents: "none" } },
       h("path", { d: "M0 58 C18 50 26 40 34 30 C40 22 48 18 58 14 M26 40 C30 46 38 48 44 47 M40 24 C42 18 40 12 36 8", fill: "none", stroke: "#5b4636", strokeWidth: 1.4, strokeLinecap: "round" }),
       [[58, 14, 4], [36, 8, 3.4], [44, 47, 3.6], [34, 30, 3], [48, 19, 2.6]].map(([x, y, r], i) => h("circle", { key: i, cx: x, cy: y, r, fill: "#c8424a" }))),
-    postYear ? h("div", { style: { position: "absolute", right: 26, top: 26 } }, h(YlPostmark, { year: postYear, size: 50, color: YL_RED, rot: 12 })) : null,
+    postYear ? h("div", { style: { position: "absolute", right: 26, top: 26 } }, h(YlPostmark, { year: postYear, size: 50, color: pp.ink, rot: 12 })) : null,
     h("div", { style: { position: "relative", padding: "30px 26px 0", textAlign: "center" } },
-      character ? h("div", { "data-wk": "yearletterseal", style: { width: 54, height: 54, margin: "0 auto", borderRadius: 999, background: "radial-gradient(circle at 35% 30%, #d8545a, #a3242a 55%, #6f1418)",
-        boxShadow: "0 3px 8px rgba(120,40,20,.35), inset 0 -2px 4px rgba(0,0,0,.2)", display: "flex", alignItems: "center", justifyContent: "center" } },
-        h("div", { style: { borderRadius: 999, padding: 2, background: "rgba(255,255,255,.25)" } }, h(Avatar, { character: character, size: 38, radius: 999 }))) : null,
+      // 头像只压一道跟纸同色的细边（她 2026-12-25「头像框那个红好丑」）
+      character ? h("div", { "data-wk": "yearletterseal", style: { width: 50, height: 50, margin: "0 auto", borderRadius: 999, padding: 3, border: "1px solid " + pp.line, background: "rgba(255,255,255,.4)" } },
+        h(Avatar, { character: character, size: 42, radius: 999 })) : null,
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(9.5), letterSpacing: ".34em", opacity: .55, marginTop: character ? 12 : 0 } }, (year ? year + " · " : "") + "年末的信"),
       title ? h("div", { style: { fontFamily: fc, fontSize: fz(20), marginTop: 8, lineHeight: 1.45, wordBreak: "break-word" } }, transShow(title)) : null,
       h("div", { "aria-hidden": "true", style: { display: "flex", alignItems: "center", gap: 8, justifyContent: "center", margin: "14px auto 6px", width: "60%" } },
