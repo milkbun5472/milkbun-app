@@ -17881,7 +17881,7 @@ function YlNightSky() {
   const flakes = React.useMemo(() => Array.from({ length: 26 }, (_, i) => ({ l: Math.random() * 100, d: 7 + Math.random() * 9, del: -Math.random() * 14, s: 2 + Math.random() * 3, dr: (Math.random() * 40 - 20) + "px" })), []);
   const bursts = [{ l: "16%", t: "11%", c: "#f6c46a", d: 0 }, { l: "78%", t: "8%", c: "#ff8a7a", d: 1.3 }, { l: "58%", t: "20%", c: "#9fd3ff", d: 2.4 }];
   return h("div", { "aria-hidden": "true", "data-wk": "yearlettersky", style: { position: "fixed", inset: 0, pointerEvents: "none", overflow: "hidden",
-      background: "radial-gradient(120% 70% at 50% 0%, #2a2f5a 0%, #141833 55%, #0c0e1f 100%)" } },
+      background: "radial-gradient(120% 70% at 50% 0%, #1b1d26 0%, #0d0e13 55%, #060608 100%)" } },
     bursts.map((b, i) => h("div", { key: "b" + i, "data-yl-anim": "1", style: { position: "absolute", left: b.l, top: b.t, width: 120, height: 120, marginLeft: -60, marginTop: -60, borderRadius: 999,
       background: "radial-gradient(circle, " + b.c + " 0 2px, transparent 3px) center/14px 14px, radial-gradient(circle, transparent 45%, " + b.c + "55 46%, transparent 62%)",
       animation: "ylburst 3.6s ease-out " + b.d + "s infinite", opacity: 0 } })),
