@@ -18059,13 +18059,17 @@ function YearLetterBox({ characters }) {
     .map(v => ({ v, ids: Object.keys(v.items).filter(byId) }));
   if (!groups.length) return null;
   const leftOf = g => g.ids.filter(id => g.v.items[id].status !== "done").length;
-  const open = groups.filter(g => !g.v.dismissed), left = groups.reduce((n, g) => n + leftOf(g), 0);
+  const open = groups.filter(g => !g.v.dismissed), left = groups.filter(g => !g.v.quiet).reduce((n, g) => n + leftOf(g), 0);
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   if (!open.length) return left ? ReactDOM.createPortal(h("button", { type: "button", "data-wk": "yearletterbadge", onClick: () => groups.forEach(g => { if (leftOf(g)) YL.reopen(g.v.year); }), "aria-label": "年末的信",
       style: { position: "fixed", left: 14, top: "calc(env(safe-area-inset-top, 0px) + 22px)", zIndex: 930, width: 46, height: 46, borderRadius: 999, border: "none",
         background: YL_PAPER.bg, boxShadow: "0 6px 16px rgba(60,40,20,.25)", display: "flex", alignItems: "center", justifyContent: "center" } },
       h("svg", { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: YL_PAPER.seal, strokeWidth: 1.6 }, h("rect", { x: 3, y: 6, width: 18, height: 13, rx: 2 }), h("path", { d: "M3.5 7l8.5 6 8.5-6" })),
-      h("span", { style: { position: "absolute", top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 999, background: YL_PAPER.seal, color: "#fff", fontFamily: F_BODY, fontSize: fz(10), lineHeight: "18px", padding: "0 5px" } }, left)), document.body) : null;
+      h("span", { style: { position: "absolute", top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 999, background: YL_PAPER.seal, color: "#fff", fontFamily: F_BODY, fontSize: fz(10), lineHeight: "18px", padding: "0 5px" } }, left),
+      // ❌：这一年的小信封不再挂（信还在私聊、情侣空间里）
+      h("span", { role: "button", "aria-label": "不再显示", "data-wk": "yearletterbadgex", onClick: e => { e.stopPropagation(); groups.forEach(g => { if (!g.v.quiet) YL.quiet(g.v.year); }); },
+        style: { position: "absolute", left: -6, bottom: -6, width: 20, height: 20, borderRadius: 999, background: "rgba(40,40,40,.72)", display: "flex", alignItems: "center", justifyContent: "center" } },
+        h("svg", { width: 9, height: 9, viewBox: "0 0 10 10", stroke: "#fff", strokeWidth: 1.6, strokeLinecap: "round" }, h("path", { d: "M2 2l6 6M8 2l-6 6" })))), document.body) : null;
   const rd = reading && all[reading.year] && all[reading.year].items[reading.id];
   const total = open.reduce((n, g) => n + g.ids.length, 0);
   const dismissAll = () => open.forEach(g => YL.dismiss(g.v.year));

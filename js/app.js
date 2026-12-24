@@ -7483,6 +7483,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const ylTry = cid => { const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) return Promise.reject(new Error("先挑一个人")); return ylWrite(c, ylDate(Date.now(), c.id).getFullYear()); };
   try { window.__yearLetter = { load: ylLoad, open: ylOpen, trial: ylTry, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
+    // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
+    quiet: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true, quiet: true } }); },
     reopen: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: false } }); },
     off: () => !!(prefsRef.current || {}).yearLetterOff,
     setOff: v => { const p = { ...(prefsRef.current || {}), yearLetterOff: !!v }; setPrefs(p); saveJSON("x_prefs", p); } }; } catch (e) {}

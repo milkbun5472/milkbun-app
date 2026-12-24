@@ -76,3 +76,9 @@ test("年末的信：情侣空间情书页读同一份，不另存", () => {
   assert.ok(i > 0 && seg.includes("YL.load()") && !/saveJSON|x_coupleLetters/.test(seg));
   assert.ok(ui.includes("h(YearLetterShelf, { c: partner })"));
 });
+
+test("年末的信：主屏小信封能 ❌ 掉，这一年不再挂", () => {
+  const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("quiet: year =>") && comp.includes("YL.quiet(g.v.year)") && comp.includes("filter(g => !g.v.quiet).reduce"));
+});
