@@ -218,3 +218,7 @@ test("它里面的图不摆选人时存进来的头像，两种存法都认", ()
   const { w } = world(), d = { cast: [{ id: "c1", avatar: "qiu-img:mk_img_a1" }], pic: "qiu-img:mk_img_b2", __ls: { x: JSON.stringify({ avatar: "qiu-img:mk_img_c3", img: "qiu-img:mk_img_d4" }) } };
   assert.deepEqual([...w.Maker.picsIn(d)].sort(), ["mk_img_b2", "mk_img_d4"]); assert.equal(w.Maker.refsIn(d).length, 4);
 });
+
+test("手机开了减弱动态：app 里一直循环的动画只放一遍，不会被压成狂闪", () => {
+  const { w } = world(); assert.match(w.GenFrame.appDoc("<p>x</p>", {}, 1), /prefers-reduced-motion:reduce\)\{\*,\*::before,\*::after\{animation-iteration-count:1!important\}\}/);
+});

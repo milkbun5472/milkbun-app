@@ -139,7 +139,7 @@ h2{font-size:21px;line-height:1.35;margin:0 0 4px;overflow-wrap:anywhere}
 .yr h2{margin-top:10px}
 .shots{display:flex;gap:9px;overflow-x:auto;margin-top:10px}.shots img{width:104px;height:138px;object-fit:cover;border-radius:4px;flex:none}
 .boxst.flat{height:138px}.boxst.flat .bbox{width:116px;height:116px}
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}.bulb,#win i{animation:none!important}#win i:nth-child(n){top:calc(var(--k,0)*1px)}}
 </style>
 </head>
 <body>
@@ -416,7 +416,7 @@ function gotSheet(v){const t=cut(v.title,60),x=cut(v.text,500);return()=>[h("h2"
  h("button.btn",{tap:()=>{dr=Object.assign(dr,{kind:safeUrl(v.image)?"photo":"star",pic:v.image||"",name:cut(t,16),why:cut(x,300)});own=true;openSheet(addSheet)}},"挂到树上"),h("button.btn.g",{tap:()=>{gd=Object.assign(gd,{name:cut(t||x,60),letter:t?x:"",pic:safeUrl(v.image)?v.image:""});openSheet(wrapSheet)}},"包成礼物")]}
 
 let clock=0,clockAt=0;
-(async()=>{const W=$("#win");for(let i=0;i<16;i++)W.append(h("i",{style:`left:${(i*37)%100}%;animation-duration:${4+i%5}s;animation-delay:-${i*.7}s`}));
+(async()=>{const W=$("#win");for(let i=0;i<16;i++)W.append(h("i",{style:`--k:${(i*53)%130};left:${(i*37)%100}%;animation-duration:${4+i%5}s;animation-delay:-${i*.7}s`}));
  now=new Date(await qiu.now());clock=now.getTime();clockAt=Date.now();Y=now.getMonth()>=6?now.getFullYear():now.getFullYear()-1;
  [me,cast,years,T]=await Promise.all([qiu.me().catch(()=>me),qiu.cast().catch(()=>[]),qiu.load("years",[]),qiu.load("tree:"+Y,null)]);me=Object.assign({name:"我"},me);if(!me.name)me.name="我";cast=cast||[];
  T=Object.assign(fresh(Y),T||{});if(!years.includes(Y)){years.push(Y);qiu.save("years",years)}T.people.forEach(p=>picked.add(p.id));
