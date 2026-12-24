@@ -17879,7 +17879,8 @@ function YlPostmark({ year, size, color, rot }) {
 // 夜空：雪 + 几朵烟花（盖在信箱那一层后面，不挡手指）
 function YlNightSky() {
   const flakes = React.useMemo(() => Array.from({ length: 26 }, (_, i) => ({ l: Math.random() * 100, d: 7 + Math.random() * 9, del: -Math.random() * 14, s: 2 + Math.random() * 3, dr: (Math.random() * 40 - 20) + "px" })), []);
-  const bursts = [{ l: "20%", t: "12%", c: "#f2c879", d: 0, s: 140 }, { l: "80%", t: "9%", c: "#f08a7e", d: 1.5, s: 120 }, { l: "60%", t: "22%", c: "#e9d9b0", d: 2.8, s: 96 }];
+  // 放在四个角上，信多了把标题顶上去也不会压着字
+  const bursts = [{ l: "14%", t: "6%", c: "#f2c879", d: 0, s: 120 }, { l: "88%", t: "5%", c: "#f08a7e", d: 1.5, s: 100 }, { l: "84%", t: "93%", c: "#e9d9b0", d: 2.8, s: 110 }, { l: "12%", t: "90%", c: "#f2c879", d: 3.6, s: 90 }];
   return h("div", { "aria-hidden": "true", "data-wk": "yearlettersky", style: { position: "fixed", inset: 0, pointerEvents: "none", overflow: "hidden",
       background: "radial-gradient(120% 70% at 50% 0%, #1b1d26 0%, #0d0e13 55%, #060608 100%)" } },
     // 烟花（她 2026-12-24「烟花也好好笑」）：一圈细光丝从中心炸开、尾巴淡出、末梢一颗亮点，炸完往下坠一点再散
@@ -18024,7 +18025,11 @@ function YearLetterBox({ characters }) {
           open.map(g => h("div", { key: g.v.year, "data-wk": "yearlettergroup", style: { marginBottom: 14 } },
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10), letterSpacing: ".3em", color: YL_GOLD, textAlign: "center", marginBottom: 8 } }, "— " + labelOf(g) + " 的信 —"),
             h("div", { style: { display: "grid", gridTemplateColumns: g.ids.length > 1 ? "1fr 1fr" : "1fr", gap: 12 } },
-              g.ids.map(id => h(YearLetterEnvelope, { key: id, c: byId(id), it: g.v.items[id], year: g.v.year, onRead: () => setReading({ year: g.v.year, id }) })))))),
+              g.ids.map((id, k) => {
+                // 单数封时最后一封落在中间，不孤零零靠左
+                const lone = g.ids.length > 1 && g.ids.length % 2 === 1 && k === g.ids.length - 1;
+                return h("div", { key: id, style: lone ? { gridColumn: "1 / -1", justifySelf: "center", width: "calc(50% - 6px)" } : null },
+                  h(YearLetterEnvelope, { c: byId(id), it: g.v.items[id], year: g.v.year, onRead: () => setReading({ year: g.v.year, id }) })); }))))),
         h("button", { type: "button", "data-wk": "yearletterlater", onClick: dismissAll, className: "active:opacity-70",
           style: { position: "relative", zIndex: 1, alignSelf: "center", marginTop: 6, padding: "9px 22px", borderRadius: 999, border: "1px solid rgba(255,255,255,.5)", background: "transparent", color: "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, open.some(leftOf) ? "稍后再看" : "都看完了"))),
     () => (rd ? setReading(null) : dismissAll()), "yearletter");
