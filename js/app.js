@@ -7437,6 +7437,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 情侣空间设过起始日就告诉他在一起是哪天（她 2026-12-25「刚认识理论上应该是6月」）；coupleStart 给的已经是 TA 钟上的那一刻
     const sv = typeof coupleStart === "function" ? coupleStart((couplesRef.current || {})[c.id], c.id) : 0, sD = sv ? new Date(sv) : null;
     const nL = ylLabel(year + 1, c.id);
+    // 刚认识的少写一点（她 2026-12-26「riley 基本上就是把聊天记录 summarize 一遍，因为刚认识没多久」）：事少又要满八百字、又不许编，
+    //   只能把记录从头翻一遍。认识多久照在一起那天（设过）或者第一条聊天算，都按 TA 的钟；不到一个月下限四百
+    const firstTs = (chatsRef.current[c.id] || []).reduce((x, m) => Math.min(x, Number(m && m.ts) || Infinity), Infinity);
+    const knownFrom = sD ? sD.getTime() : isFinite(firstTs) ? ylDate(firstTs, c.id).getTime() : 0;
+    const minLen = knownFrom && ylDate(Date.now(), c.id).getTime() - knownFrom < 30 * 86400000 ? "四百" : "八百";
     const d = await runProbe(p, ctxFor(c), { voice: true,
       // 第六版（她 2026-12-26「还是说我们的 prompt fundamentally 是错的」）：题目是「回顾这一年」、又另附一年的统计和事件清单，
       //   模型就自动套年终总结的路数（感慨→一件件回忆→当然也有不顺→我明白了→展望），措辞怎么改骨架都一样；
@@ -7444,7 +7449,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   往事想起什么写什么（记忆和最近聊天本来就在 bundle 里）；只留她设过的在一起那天。给下限不给上限（她：应该给下限）
       instruction: "现在是" + nL + "刚开头。你给 " + uN + " 写一封信。" + (sD ? "你们在一起是 " + ylLabel(sD.getFullYear(), c.id) + (sD.getMonth() + 1) + "月" + sD.getDate() + "日。" : "") + "\n"
         + "这是写给 Ta 的信，是在跟 Ta 说话。照你这个人写：你平时怎么说话，这封信就怎么写，从哪儿开头、怎么收尾、写成什么样子、想起哪些往事，都是你自己的性子决定的。"
-        + "称呼和落款也是你自己的，落款写在信的最后一段。从你们真的发生过的事、你对 Ta 真的看法里写，没有的事不编。至少写八百字。",
+        + "称呼和落款也是你自己的，落款写在信的最后一段。从你们真的发生过的事、你对 Ta 真的看法里写，没有的事不编。至少写" + minLen + "字。",
       schemaHint: "{\"title\":\"信的标题（可空）\",\"body\":\"信的正文，可以分段\"}", logFrom: "年末的信" });
     const body = String((d && d.body) || "").trim();
     if (!body) throw new Error("这封没写出来，再点一次");
