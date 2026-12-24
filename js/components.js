@@ -2562,7 +2562,7 @@ function lazyScreen(name, group, zh) {
  ["HealthApp", "health", "健康"], ["AstroApp", "astro", "星测"], ["BieceApp", "biece", "别册"], ["SimApp", "sim", "模拟器"], ["RadioApp", "radio", "电台"], ["ZhaoyingApp", "zhaoying", "照影"], ["NetRoomApp", "netroom", "联机"], ["StampBookApp", "stamps", "邮票册"], ["ShikeApp", "shike", "时刻"], ["ImpressionApp", "impression", "月度印象"], ["DwellApp", "dwell", "同居"], ["WatchTogether", "watch", "一起看"],
  ["Us", "screens", "情侣空间"], ["NestApp", "nest", "秋秋小窝"], ["MakerApp", "maker", "造物集"], ["StyleLabApp", "stylelab", "文风台"], ["TrpgApp", "trpg", "跑团"], ["ShuaApp", "shua", "片刻"], ["Pomodoro", "pomodoro", "番茄钟"],
  ["Cast", "screens", "人格档案馆"], ["CastForm", "screens", "角色档案"], ["Ties", "screens", "关系网"], ["WorldBook", "screens", "世界书"], ["ForumAnonWrap", "screens", "匿名"], ["Shop", "screens", "购物"], ["Takeout", "screens", "外卖"], ["MyKinPage", "screens", "亲属卡"], ["KinshipBill", "screens", "亲属卡账单"], ["ListenTogether", "screens", "一起听"], ["Config", "screens", "设置"], ["MemoryLib", "screens", "记忆库"], ["Diary", "screens", "日记"], ["MyWallet", "screens", "钱包"], ["CharWallet", "screens", "TA 的钱包"], ["EmoteMatrix", "screens", "表情包"], ["Favorites", "screens", "收藏"], ["Carry", "screens", "随身"], ["MyCloset", "screens", "衣柜"]].forEach(a => lazyScreen(a[0], a[1], a[2]));
-// 带去造物集（她 2026-12-24「那和我们自带的app呢」）：全库唯一一处。看大图、长按一条消息、转发朋友圈和论坛的帖子都走这里。
+// 带去造物集（她 2026-12-24「那和我们自带的app呢」）：全库唯一一处。看大图、转发朋友圈和论坛的帖子都走这里（长按气泡那格她同一天让拿掉了：「直接拿掉」）。
 //   先挑给哪个 app，挑了就开它，东西直接摆进去；图在这儿压到 1600，小窗里吃得下。没造过 app 的人看不到这几颗按钮
 const makerHas = () => { try { const l = loadJSON("x_makerApps", []); return Array.isArray(l) && l.some(a => a && a.id); } catch (e) { return false; } };
 async function carryToMaker(o) {
@@ -19699,7 +19699,6 @@ const MSG_MENU = {
   reshoot: ["只重拍这张图", "picture"],
   // 联机房里的照片（合照）存进手机相册（她 2026-11-26「还有可以保存的吧合照」）
   saveimg: ["保存图片", "picture"],
-  maker: ["带去造物集", "maker"],
   multi: ["多选", "checklist"], recall: ["撤回", "undo"],
   // 单独删一条（群里读者 2026-10-02：「有时候不需要多选，只需要删除这条就行」）。
   // 跟撤回不一样：撤回是TA看得见的「撤回了一条消息」，删除只是从你这边的记录里抹掉。
@@ -19721,8 +19720,6 @@ if (typeof window !== "undefined") window.msgSaveRef = msgSaveRef;
 function menuItemsForKind(m, canSpeak) {
   const g = menuItemsForKind0(m, canSpeak);
   if (msgSaveRef(m) && !g.some(x => x.indexOf("saveimg") >= 0)) g[0] = (g[0] || []).concat(["saveimg"]);
-  // 带去造物集：普通的字和图片能带，卡片、撤回的不带
-  if (typeof makerHas === "function" && makerHas() && m && !m.recalled && !m.pending && (msgSaveRef(m) || ((!m.kind || m.kind === "text") && String(m.content || "").trim()))) g[0] = (g[0] || []).concat(["maker"]);
   // 「给自己」里画的那张（她 2026-12-13「自己的生图能不能重拍」）：跟 TA 的照片一样给「只重拍这张图」
   if (m && m.selfDrawn && m.role === "user" && !g.some(x => x.indexOf("reshoot") >= 0)) g[1] = (g[1] || []).concat(["reshoot"]);
   return g;

@@ -34,8 +34,8 @@ test("自带的：只给看得见的，匿名不露名，设了范围的朋友�
   // 几处轮着拿：论坛再多也挤不掉别处
   const all = plain(L.hear(["@moments", "@forum", "@read"], { n: 6 }, () => "", own)); assert.equal(all.length, 6); assert.deepEqual([...new Set(all.map(x => x.app))].sort(), ["一起读", "论坛", "朋友圈"].sort()); assert.ok(!("k" in all[0]));
 });
-test("带去造物集：大图、长按、朋友圈、论坛四处走同一个；从哪来回哪去", () => {
+test("带去造物集：大图、朋友圈、论坛三处走同一个，长按气泡里没有；从哪来回哪去", () => {
   const c = R("js/components.js"), app = R("js/app.js"), ui = R("js/screens-ui.js");
-  assert.match(c, /wk: "imgtomaker"/); assert.match(c, /"data-wk": "momtomaker"/); assert.match(ui, /"data-wk": "forumtomaker"/); assert.equal((app.match(/if \(act === "maker"\) \{ carryToMaker/g) || []).length, 2);
+  assert.match(c, /wk: "imgtomaker"/); assert.match(c, /"data-wk": "momtomaker"/); assert.match(ui, /"data-wk": "forumtomaker"/); assert.ok(!/act === "maker"/.test(app)); assert.ok(!/concat\(\["maker"\]\)/.test(c));
   assert.match(app, /__makerFrom = "@" \+ s/); assert.match(m, /if \(o && o\.carry\) return \{ p: "carry"/); assert.match(m, /if \(v\.p === "carry"\)/);
 });

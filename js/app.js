@@ -17406,7 +17406,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (act === "shike") { pinToShike(activeChar.id, m); return; }
     if (act === "reshoot" && m && m.selfDrawn) { selfRedraw(threadKey, idx); return; }
     if (act === "reshoot") { reshootChatSelfie(threadKey, idx, activeChar.id); return; }
-    if (act === "maker") { carryToMaker({ title: m.role === "user" ? "我说的" : (m.senderName || (activeChar && screen !== "gthread" ? activeChar.remark || activeChar.name : "") || "TA") + "说的", text: m.kind && m.kind !== "text" && msgSaveRef(m) ? "" : m.content, image: msgSaveRef(m), from: "聊天" }); return; }
     if (act === "saveimg") { const ref = window.msgSaveRef && window.msgSaveRef(m); if (ref && typeof saveImgOriginal === "function") saveImgOriginal(ref, (m.kind === "emote" ? "表情" : "图片") + "-" + new Date().toISOString().slice(0, 10)).then(ok => { if (!ok) toast("没存成，图可能已经不在了"); }).catch(() => toast("没存成")); return; }
     if (act === "copy") {
       copyText(gameChatText(m)).then(ok => toast(ok ? "已复制" : "复制不了，长按那段自己选"));
@@ -19381,7 +19380,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 群里的一句收进【说这句的那个角色】名下；她自己说的那句，没有角色可挂，就提示一下
     if (act === "shike") { pinToShike(m.senderId && characters.some(c => c.id === m.senderId && !c.npc) ? m.senderId : null, m); return; }
     if (act === "reshoot") { reshootGroupSelfie(groupId, idx); return; }
-    if (act === "maker") { carryToMaker({ title: m.role === "user" ? "我说的" : (m.senderName || (activeChar && screen !== "gthread" ? activeChar.remark || activeChar.name : "") || "TA") + "说的", text: m.kind && m.kind !== "text" && msgSaveRef(m) ? "" : m.content, image: msgSaveRef(m), from: "聊天" }); return; }
     if (act === "saveimg") { const ref = window.msgSaveRef && window.msgSaveRef(m); if (ref && typeof saveImgOriginal === "function") saveImgOriginal(ref, (m.kind === "emote" ? "表情" : "图片") + "-" + new Date().toISOString().slice(0, 10)).then(ok => { if (!ok) toast("没存成，图可能已经不在了"); }).catch(() => toast("没存成")); return; }
     if (act === "copy") {
       copyText(m.content || "").then(ok => toast(ok ? "已复制" : "复制不了，长按那段自己选"));
