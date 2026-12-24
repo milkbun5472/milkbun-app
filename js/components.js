@@ -17908,14 +17908,13 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
       backgroundImage: "radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.55), transparent 60%), radial-gradient(90% 60% at 100% 100%, rgba(0,0,0,.05), transparent 70%)" } },
     // 内框：一道细线压在纸边里面，像信笺印好的边
     h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 10, border: "1px solid " + pp.line, borderRadius: 2, pointerEvents: "none" } }),
-    // 过年的样子：顶上一条红金丝带、四角烫金花角、封蜡旁一枚新年邮戳
-    h("div", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, top: 0, height: 6, background: "linear-gradient(90deg," + YL_RED + "," + YL_GOLD + " 50%," + YL_RED + ")" } }),
-    ["tl", "tr", "bl", "br"].map(k => h("div", { key: k, "aria-hidden": "true", style: Object.assign({ position: "absolute", width: 22, height: 22, pointerEvents: "none",
-      borderColor: YL_GOLD, borderStyle: "solid", borderWidth: 0 }, k === "tl" ? { left: 16, top: 16, borderLeftWidth: 2, borderTopWidth: 2 } : k === "tr" ? { right: 16, top: 16, borderRightWidth: 2, borderTopWidth: 2 }
-      : k === "bl" ? { left: 16, bottom: 16, borderLeftWidth: 2, borderBottomWidth: 2 } : { right: 16, bottom: 16, borderRightWidth: 2, borderBottomWidth: 2 }) })),
+    // 过年的样子：右下角一枝淡淡的梅，封蜡旁一枚新年邮戳
+    h("svg", { "aria-hidden": "true", viewBox: "0 0 80 60", style: { position: "absolute", right: 12, bottom: 12, width: 96, height: 72, opacity: .28, transform: "scaleX(-1)", pointerEvents: "none" } },
+      h("path", { d: "M0 58 C18 50 26 40 34 30 C40 22 48 18 58 14 M26 40 C30 46 38 48 44 47 M40 24 C42 18 40 12 36 8", fill: "none", stroke: "#5b4636", strokeWidth: 1.4, strokeLinecap: "round" }),
+      [[58, 14, 4], [36, 8, 3.4], [44, 47, 3.6], [34, 30, 3], [48, 19, 2.6]].map(([x, y, r], i) => h("circle", { key: i, cx: x, cy: y, r, fill: "#c8424a" }))),
     postYear ? h("div", { style: { position: "absolute", right: 26, top: 26 } }, h(YlPostmark, { year: postYear, size: 50, color: YL_RED, rot: 12 })) : null,
     h("div", { style: { position: "relative", padding: "30px 26px 0", textAlign: "center" } },
-      character ? h("div", { "data-wk": "yearletterseal", style: { width: 54, height: 54, margin: "0 auto", borderRadius: 999, background: "radial-gradient(circle at 35% 30%, #f0d08a, " + YL_GOLD + " 45%, #a8803a)", border: "2px solid " + YL_RED,
+      character ? h("div", { "data-wk": "yearletterseal", style: { width: 54, height: 54, margin: "0 auto", borderRadius: 999, background: "radial-gradient(circle at 35% 30%, #d8545a, #a3242a 55%, #6f1418)",
         boxShadow: "0 3px 8px rgba(120,40,20,.35), inset 0 -2px 4px rgba(0,0,0,.2)", display: "flex", alignItems: "center", justifyContent: "center" } },
         h("div", { style: { borderRadius: 999, padding: 2, background: "rgba(255,255,255,.25)" } }, h(Avatar, { character: character, size: 38, radius: 999 }))) : null,
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(9.5), letterSpacing: ".34em", opacity: .55, marginTop: character ? 12 : 0 } }, (year ? year + " · " : "") + "年末的信"),
@@ -17943,29 +17942,36 @@ function YearLetterEnvelope({ c, it, year, onRead, small }) {
     try { await YL.open(c.id, year); onRead && onRead(); } catch (e) { setErr(String((e && e.message) || e).slice(0, 40)); }
   };
   const H = small ? 136 : 124;
-  // 深红烫金：拆过的那封颜色退一档
+  const who = c.remark || c.name;
+  // 过年寄来的一封信（她 2026-12-24「好土啊这是啥红包吗」）：米白纸信封、一根红绳、红火漆压着 TA、一角梅枝、生肖小邮票
+  const zodiac = "猴鸡狗猪鼠牛虎兔龙蛇马羊"[((year + 1) % 12 + 12) % 12];
   return h("button", { type: "button", "data-wk": "yearletterenv", "data-state": st, onClick: go, className: "active:opacity-85",
-      style: { position: "relative", display: "block", width: small ? 210 : "100%", height: H, border: "none", borderRadius: 8, padding: 0, cursor: "pointer", overflow: "hidden",
-        background: done ? "linear-gradient(160deg,#b9817a,#9c605a)" : "linear-gradient(160deg,#c3363a 0%," + YL_RED + " 55%,#7f1a20 100%)",
-        boxShadow: "0 8px 20px rgba(60,8,10,.35)" } },
-    // 烫金双线边
-    h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 5, border: "1px solid " + YL_GOLD, borderRadius: 5, opacity: .9 } }),
-    h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 8, border: "1px solid " + YL_GOLD + "77", borderRadius: 4 } }),
-    // 信封口：一道金描边的三角
+      style: { position: "relative", display: "block", width: small ? 210 : "100%", height: H, border: "none", borderRadius: 6, padding: 0, cursor: "pointer", overflow: "hidden",
+        background: done ? "linear-gradient(160deg,#ece4d6,#ddd2c0)" : "linear-gradient(160deg,#fbf6ec 0%,#f3eadb 60%,#e8dcc6 100%)",
+        boxShadow: "0 8px 20px rgba(0,0,0,.35)" } },
+    // 信封口：一道浅浅的折痕
     h("svg", { "aria-hidden": "true", viewBox: "0 0 100 50", preserveAspectRatio: "none", style: { position: "absolute", left: 0, top: 0, width: "100%", height: "52%" } },
-      h("path", { d: "M0 0 L50 46 L100 0", fill: done ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.12)", stroke: YL_GOLD, strokeWidth: .8, vectorEffect: "non-scaling-stroke" })),
-    // 一道金光扫过（只扫没拆的）
-    done ? null : h("div", { "aria-hidden": "true", "data-yl-anim": "1", style: { position: "absolute", inset: 0, background: "linear-gradient(105deg, transparent 40%, rgba(255,230,170,.28) 50%, transparent 60%)", backgroundSize: "220% 100%", animation: "ylshine 4.5s ease-in-out infinite" } }),
-    // 左上一张小邮票，右上一枚邮戳
-    h("div", { "aria-hidden": "true", style: { position: "absolute", left: 14, top: 13, width: 22, height: 26, background: "#f4e3c0", outline: "2px dotted #f4e3c0", outlineOffset: 1, display: "flex", alignItems: "center", justifyContent: "center", color: YL_RED, fontFamily: F_DISPLAY, fontSize: fz(11) } }, "福"),
-    h("div", { style: { position: "absolute", right: 10, top: 8 } }, h(YlPostmark, { year: year + 1, size: small ? 40 : 36 })),
-    // 封蜡：金红一枚，印着 TA
-    h("div", { style: { position: "absolute", left: "50%", top: "47%", transform: "translate(-50%,-50%)", width: small ? 44 : 42, height: small ? 44 : 42, borderRadius: 999,
-        background: done ? "transparent" : "radial-gradient(circle at 35% 30%, #f0d08a, " + YL_GOLD + " 45%, #a8803a)", border: done ? "1px dashed " + YL_GOLD : "none",
-        boxShadow: done ? "none" : "0 3px 8px rgba(0,0,0,.35), inset 0 -2px 3px rgba(0,0,0,.2)", display: "flex", alignItems: "center", justifyContent: "center" } },
+      h("path", { d: "M0 0 L50 46 L100 0", fill: "rgba(120,90,50,.06)", stroke: "rgba(120,90,50,.22)", strokeWidth: .8, vectorEffect: "non-scaling-stroke" })),
+    // 左下一枝梅
+    h("svg", { "aria-hidden": "true", viewBox: "0 0 80 60", style: { position: "absolute", left: 0, bottom: 0, width: small ? 84 : 78, height: small ? 63 : 58, opacity: done ? .55 : .9 } },
+      h("path", { d: "M0 58 C18 50 26 40 34 30 C40 22 48 18 58 14 M26 40 C30 46 38 48 44 47 M40 24 C42 18 40 12 36 8", fill: "none", stroke: "#5b4636", strokeWidth: 1.6, strokeLinecap: "round" }),
+      [[58, 14, 4], [36, 8, 3.4], [44, 47, 3.6], [34, 30, 3], [48, 19, 2.6], [20, 47, 2.4]].map(([x, y, r], i) => h("g", { key: i },
+        h("circle", { cx: x, cy: y, r, fill: "#c8424a" }), h("circle", { cx: x, cy: y, r: r * .35, fill: "#f3d38a" })))),
+    // 红绳：一横一竖，交在封蜡底下
+    h("div", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, top: "47%", height: 2, marginTop: -1, background: done ? "#c98b8b" : "#b3262d" } }),
+    h("div", { "aria-hidden": "true", style: { position: "absolute", top: 0, bottom: 0, left: "50%", width: 2, marginLeft: -1, background: done ? "#c98b8b" : "#b3262d" } }),
+    // 右上：生肖邮票 + 邮戳
+    h("div", { "aria-hidden": "true", style: { position: "absolute", right: 14, top: 12, width: 24, height: 28, background: "#fff", outline: "2px dotted #fff", outlineOffset: 1, boxShadow: "0 0 0 3px rgba(0,0,0,.04)",
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: "#b3262d", fontFamily: F_DISPLAY, lineHeight: 1 } },
+      h("span", { style: { fontSize: fz(13) } }, zodiac), h("span", { style: { fontSize: fz(6), marginTop: 2, color: "#8a6a4a" } }, String(year + 1))),
+    h("div", { style: { position: "absolute", right: 30, top: 18, opacity: .8 } }, h(YlPostmark, { year: year + 1, size: small ? 38 : 34, color: "#6f5a48", rot: -10 })),
+    // 红火漆，压着 TA
+    h("div", { "data-wk": "yearletterseal", style: { position: "absolute", left: "50%", top: "47%", transform: "translate(-50%,-50%)", width: small ? 46 : 44, height: small ? 46 : 44, borderRadius: "48% 52% 50% 46%",
+        background: done ? "transparent" : "radial-gradient(circle at 35% 30%, #d8545a, #a3242a 55%, #6f1418)", border: done ? "1px dashed #b3262d" : "none",
+        boxShadow: done ? "none" : "0 3px 8px rgba(0,0,0,.3), inset 0 -2px 3px rgba(0,0,0,.25)", display: "flex", alignItems: "center", justifyContent: "center" } },
       h(Avatar, { character: c, size: small ? 32 : 30, radius: 999 })),
-    h("div", { style: { position: "absolute", left: 0, right: 0, bottom: 10, textAlign: "center", fontFamily: F_DISPLAY, fontSize: fz(small ? 12.5 : 12), color: "#f6e2b4", letterSpacing: ".06em" } },
-      st === "writing" ? (c.remark || c.name) + " 正在落笔…" : err ? "没写出来：" + err : done ? (c.remark || c.name) + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "致你 · " + (c.remark || c.name)));
+    h("div", { style: { position: "absolute", right: 12, bottom: 9, textAlign: "right", fontFamily: F_DISPLAY, fontSize: fz(small ? 12.5 : 12), color: "#5b4636", letterSpacing: ".06em" } },
+      st === "writing" ? who + " 正在落笔…" : err ? "没写出来：" + err : done ? who + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "致你 · " + who));
 }
 // 私聊里那一张：跟主屏信箱同一封
 function YearLetterCard({ m, character }) {
