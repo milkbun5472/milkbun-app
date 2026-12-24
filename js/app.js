@@ -7444,17 +7444,23 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const days = new Set(ym.map(m => ylDate(m.ts, c.id).toDateString())).size;
     const fD = isFinite(first) ? ylDate(first, c.id) : null;
     const stat = "【这一年你们的聊天】" + yL + "里你们在 " + days + " 天说过话，一共 " + ym.length + " 条消息" + (fD ? "；你们第一次说话是 " + ylLabel(fD.getFullYear(), c.id) + (fD.getMonth() + 1) + "月" + fD.getDate() + "日" + (inY(first) ? "（就是这一年）" : "") : "") + "。";
-    const memText = mems.length ? "\n【这一年记下来的事（按时间）】\n" + mems.map(m => "· " + String(m.text || "").replace(/\s+/g, " ").slice(0, 160)).join("\n") : "";
+    // 不按时间排（她 2026-12-25「好流水账啊」：给了一串按月排好的事，他就照着一件件交代）——这些只是让他想起这一年的
+    const memText = mems.length ? "\n【这一年里记下来的一些事（不分先后，只是让你想起来）】\n" + mems.slice().sort(() => Math.random() - .5).map(m => "· " + String(m.text || "").replace(/\s+/g, " ").slice(0, 160)).join("\n") : "";
     const tlText = tl.length ? "\n【你们的时间线上这一年的】\n" + tl.map(x => "· " + x.date + " " + (x.title || "") + (x.content ? "：" + String(x.content).slice(0, 80) : "")).join("\n") : "";
     const d = await runProbe(p, ctxFor(c), { voice: true,
       instruction: "现在是" + nL + "刚开头，" + yL + "过去了。你给 " + uN + " 写一封信，写这一年——你们的这一年，也写你自己的这一年。\n"
         + stat + memText + tlText + "\n"
-        + "照你这个人写信的样子写：长短、称呼、落款、语气都是你自己的。从你们真的发生过的事、你对 Ta 真的看法里写；上面没有的事不编。"
-        + "认识没多久就照认识没多久的样子写，聊得不多就写得短一点，那也是真的。写给 Ta 一个人看的，不是年终总结，也不是群发的新年祝福。",
+        // 照情书那封的写法来（她 2026-12-25「你看看情书生日信这种咋写的」）：挑一两件写透，不是一年的账本
+        + "这是一封信，不是这一年的回顾：从上面这些里挑一两件在你心里分量最重的写透——那一刻你看见了什么、心里怎么动的、为什么到现在还记得；"
+        + "再写这一年里你自己、你们之间真的变了的地方，和一句只对 Ta 说的心里话。别的事不用一件件交代，没挑中的就让它留在这一年里。\n"
+        + "照你这个人写信的样子写：称呼、语气、落款都是你自己的，落款就写在信的最后。从你们真的发生过的事、你对 Ta 真的看法里写，上面没有的事不编。"
+        + "长短看你们这一年有多少可说：聊得多、在一起的写到四五百字以上，认识没多久的照认识没多久的样子写短一点。每一段都有一件具体的事或一句真话，别拿感慨和排比填篇幅。",
       schemaHint: "{\"title\":\"信的标题（可空）\",\"body\":\"信的正文，可以分段\"}", logFrom: "年末的信" });
     const body = String((d && d.body) || "").trim();
     if (!body) throw new Error("这封没写出来，再点一次");
-    return { title: String((d && d.title) || "").trim().slice(0, 40), body };
+    // 纸和字体跟情侣空间写信同一套（letterStyleFor）：她给这个人挑过就照挑的，没挑就随一张
+    const st = typeof letterStyleFor === "function" ? letterStyleFor(c) : {};
+    return { title: String((d && d.title) || "").trim().slice(0, 40), body, font: st.font || "", paper: st.paper || "" };
   };
   const ylOpen = async (cid, year) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
@@ -7463,8 +7469,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     ylPut(year, cid, { status: "writing" });
     try {
       const r = await ylWrite(c, year);
-      ylPut(year, cid, { status: "done", title: r.title, body: r.body, ts: Date.now() });
-      pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, opened: true, contextExcluded: false } : m));
+      ylPut(year, cid, { status: "done", title: r.title, body: r.body, font: r.font, paper: r.paper, ts: Date.now() });
+      pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, font: r.font, paper: r.paper, opened: true, contextExcluded: false } : m));
       return r;
     } catch (e) { ylPut(year, cid, { status: "failed", err: String((e && e.message) || e).slice(0, 80) }); throw e; }
   };

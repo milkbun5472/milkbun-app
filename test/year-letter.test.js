@@ -16,7 +16,10 @@ test("投递：只在一月、一年一次、只投聊过天的正式角色；�
   assert.ok(app.includes("const ylChatted = c => !!(c && !c.npc && (chatsRef.current[c.id] || []).some(m => m && m.role === \"user\"));"));
 });
 test("拆开：写好的落回私聊那张、进上下文；聊天历史认得这一封", () => {
-  assert.ok(app.includes('pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, opened: true, contextExcluded: false } : m));'));
+  assert.ok(app.includes('pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, font: r.font, paper: r.paper, opened: true, contextExcluded: false } : m));'));
+  // 写法照情书（2026-12-25「好流水账啊」）：素材不按时间排，挑一两件写透；纸和字体跟情侣空间写信同一套
+  assert.ok(app.includes("不分先后，只是让你想起来") && app.includes("从上面这些里挑一两件在你心里分量最重的写透"));
+  assert.ok(app.includes('const st = typeof letterStyleFor === "function" ? letterStyleFor(c) : {};'));
   assert.ok(app.includes(': m.kind === "yearletter" ? "【你在 " + (m.year || "") + " 年底写给 " + uName'));
   assert.ok(app.includes('logFrom: "年末的信"'));
 });
@@ -24,5 +27,11 @@ test("画面：主屏信箱、私聊信封、设置里先拆一封；外语挂�
   assert.ok(app.includes('screen === "home" && typeof YearLetterBox === "function" ? h(YearLetterBox,'));
   assert.ok(comp.includes('if (m.kind === "yearletter") return h(YearLetterCard,'));
   assert.ok(ui.includes('page === "auto" && typeof YearLetterSetting === "function" ? h(YearLetterSetting) : null,'));
-  assert.ok(comp.includes("transShow(body)") && comp.includes("transShow(title)"));
+  assert.ok(comp.includes("transShow(txt)") && comp.includes("transShow(title)"));
+});
+test("信纸：用情侣空间那套纸和字体，不用只拉了几个字的手写体；信里落了款不再补", () => {
+  const i = comp.indexOf("function YearLetterSheet("), j = comp.indexOf("// 一个信封：封着的点了才写", i);
+  const seg = comp.slice(i, j);
+  assert.ok(seg.includes("letterPaper(paper)") && seg.includes("letterFontCss(font)") && !seg.includes("F_HAND"));
+  assert.ok(seg.includes("signed ? null :"));
 });
