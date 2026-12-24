@@ -93,3 +93,9 @@ test("闯关地图：圆钮钉在圆心，名字只往下挂（名字折成几�
   const src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "study.js"), "utf8");
   assert.ok(src.includes('top: cy(i) - size / 2, transform: "translateX(-50%)"') && src.includes("const GAP = 128"));
 });
+
+test("闯关：答完选项还摆着（✓/✗）；题材多了，写过的存成按钮", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "study.js"), "utf8");
+  assert.ok(src.includes("function QuizReviewOpts(props)") && (src.match(/h\(QuizReviewOpts, \{ x: x, picked: last\.answer/g) || []).length === 2);
+  assert.ok(src.includes('"恋爱攻略"') && src.includes("questGenreKeep(setup.genre)") && src.includes("QUEST_GENRES.concat(questGenresMine())"));
+});

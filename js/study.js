@@ -3357,6 +3357,20 @@
           : h(QuizAnswerPad, { x: x, busy: busy, draft: draft, setDraft: setDraft, onAnswer: answer, btn: btn, accent: accent }))));
   }
   // 选择／判断／填空那一块答题区：快刷和剧情闯关共用（one-public-mechanism）
+  // 答完以后选项还摆着（她 2026-12-26「选了答案复盘的时候看不到选项了，不能对着看」）：只读，正确那个打 ✓，选错的那个打 ✗
+  function QuizReviewOpts(props) {
+    const x = props.x, picked = String(props.picked == null ? "" : props.picked), accent = props.accent, right = String(x.answer == null ? "" : x.answer);
+    if (x.type !== "choice" || !(x.options || []).length) return null;
+    return h("div", { "data-wk": "questreviewopts", style: { marginTop: 10 } }, x.options.map(function (o) {
+      const isR = String(o.id) === right, isP = String(o.id) === picked, bad = isP && !isR;
+      return h("div", { key: o.id, "data-part": isR ? "right" : bad ? "picked" : "", className: "flex items-center",
+        style: { gap: 10, padding: "8px 12px", marginBottom: 6, borderRadius: 10, border: "1px solid " + (isR ? accent : bad ? STUDY_SKIN.red : STUDY_SKIN.line), background: isR ? A(accent, "14") : bad ? A(STUDY_SKIN.red, "10") : "transparent",
+          fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink } },
+        h("span", { style: { fontFamily: F_DISPLAY, color: isR ? accent : bad ? STUDY_SKIN.red : STUDY_SKIN.fog } }, o.id),
+        h("span", { style: { flex: 1 } }, o.label),
+        isR ? h("span", { style: { color: accent, fontWeight: 600 } }, "✓") : bad ? h("span", { style: { color: STUDY_SKIN.red, fontWeight: 600 } }, "✗") : null);
+    }));
+  }
   function QuizAnswerPad(props) {
     const x = props.x, busy = props.busy, btn = props.btn, accent = props.accent, answer = props.onAnswer;
     if (x.type === "choice") return h(React.Fragment, null, (x.options || []).map(function (o) {
@@ -3378,7 +3392,11 @@
   //   答题走同一个出口：新题过 gradeQuizAnswer → updateCurriculumReview（跟课上小测一样进复习曲线、错了进错题本），
   //   复习卡走 answerReviewItem。闯一局就算复习过一次，不另记一份。存档挂在这门课上（cur.quests），每答一题存一次。
   const QUEST_CAP = 6, QUEST_HEARTS = 5;
-  const QUEST_GENRES = ["悬疑破案", "修仙", "末日逃生", "校园", "冒险寻宝", "宫廷"];
+  const QUEST_GENRES = ["悬疑破案", "修仙", "末日逃生", "校园", "冒险寻宝", "宫廷", "武侠江湖", "西幻魔法", "赛博朋克", "星际航行", "民国谍战", "密室逃脱", "恐怖怪谈", "恋爱攻略"];
+  // 自己写过的题材存成按钮（她 2026-12-26「加个自定义」）：开过一局就记下，所有课共用；默认那几个不重复记
+  function questGenresMine() { const v = loadJSON("x_questGenres", []); return Array.isArray(v) ? v.filter(function (g) { return typeof g === "string" && g.trim(); }) : []; }
+  function questGenreKeep(g) { g = String(g || "").trim(); if (!g || QUEST_GENRES.indexOf(g) >= 0) return; const l = questGenresMine().filter(function (x) { return x !== g; }); l.push(g); saveJSON("x_questGenres", l.slice(-20)); }
+  function questGenreDrop(g) { saveJSON("x_questGenres", questGenresMine().filter(function (x) { return x !== g; })); }
   // 每日任务（她 2026-11-28「每日任务」，跟学习面板那两件每日目标合成一份）：
   //   前两件就是面板原来那两件（今天学过、到点的复习清零），日历那格打勾仍只看这两件；
   //   后三件是闯关的，记在课程上 questDaily（只记今天，换一天自己清零）
@@ -3595,7 +3613,7 @@
     async function start() {
       if (busy || needApi()) return;
       setBusy("在编剧情…");
-      try { const nq = await buildQuest(api, cur, teacher, Object.assign({}, setup, { pctx: pctx, peer: setup.peerId ? (props.characters || []).find(function (c) { return c.id === setup.peerId; }) : null })); saveQuest(cur.id, nq); setOpenId(nq.id); refresh(); }
+      try { const nq = await buildQuest(api, cur, teacher, Object.assign({}, setup, { pctx: pctx, peer: setup.peerId ? (props.characters || []).find(function (c) { return c.id === setup.peerId; }) : null })); saveQuest(cur.id, nq); questGenreKeep(setup.genre); setOpenId(nq.id); refresh(); }
       catch (e) { props.toast && props.toast(e.message || "没编出来，再试一次"); }
       finally { setBusy(""); }
     }
@@ -3736,10 +3754,14 @@
           h("div", { style: small }, "剧情题材（不填就让" + (teacher ? teacher.name : "老师") + "自己定）"),
           h("input", { "data-wk": "questgenre", value: setup.genre, onChange: function (e) { setSetup(Object.assign({}, setup, { genre: e.target.value.slice(0, 40) })); }, placeholder: "想闯什么样的剧情",
             style: { width: "100%", height: 44, marginTop: 8, padding: "0 12px", fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: STUDY_SKIN.ink, background: STUDY_SKIN.paper, border: "1px solid " + STUDY_SKIN.line, borderRadius: 10, outline: "none" } }),
-          h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } }, QUEST_GENRES.map(function (g) {
-            return h("button", { key: g, onClick: function () { setSetup(Object.assign({}, setup, { genre: g })); }, className: "active:opacity-70",
-              style: { minHeight: 30, padding: "3px 11px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px solid " + (setup.genre === g ? accent : STUDY_SKIN.line), color: setup.genre === g ? accent : STUDY_SKIN.sub, background: "transparent" } }, g);
-          }))),
+          h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } }, QUEST_GENRES.concat(questGenresMine()).map(function (g) {
+            const mine = QUEST_GENRES.indexOf(g) < 0;
+            let lpT = null; const lpStart = function () { if (!mine) return; lpT = setTimeout(function () { lpT = "fired"; if (window.confirm("把「" + g + "」从题材里删掉？")) { questGenreDrop(g); if (setup.genre === g) setSetup(Object.assign({}, setup, { genre: "" })); else setSetup(Object.assign({}, setup)); } }, 550); };
+            const lpEnd = function () { if (lpT && lpT !== "fired") clearTimeout(lpT); };
+            return h("button", { key: g, "data-wk": mine ? "questgenremine" : undefined, onClick: function () { if (lpT === "fired") { lpT = null; return; } setSetup(Object.assign({}, setup, { genre: g })); }, onTouchStart: lpStart, onTouchEnd: lpEnd, onMouseDown: lpStart, onMouseUp: lpEnd, onMouseLeave: lpEnd, onContextMenu: function (e) { if (mine) e.preventDefault(); }, className: "active:opacity-70",
+              style: { minHeight: 30, padding: "3px 11px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", border: "1px " + (mine ? "dashed " : "solid ") + (setup.genre === g ? accent : STUDY_SKIN.line), color: setup.genre === g ? accent : STUDY_SKIN.sub, background: "transparent" } }, g);
+          })),
+          h("div", { style: Object.assign({ marginTop: 6 }, small) }, "框里写的题材开过一局就存成一颗虚线按钮，下次直接点；长按虚线那颗删掉")),
         // 双人闯关：这门课里另外几位（同学）里挑一个一起闯、比谁答对得多
         (function () { const mates = (cur.character_ids || []).filter(function (id) { return !teacher || id !== teacher.id; }).map(function (id) { return (props.characters || []).find(function (c) { return c.id === id; }); }).filter(Boolean);
           return mates.length ? h("section", { "data-wk": "questpeerpick", style: { marginTop: 16 } },
@@ -3791,6 +3813,7 @@
         h("section", { "data-wk": "studycard", style: Object.assign({ marginTop: 14 }, paper) },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: accent } }, "错题本里的一道 · 答对回一颗心"),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.6, color: STUDY_SKIN.ink, marginTop: 6, whiteSpace: "pre-wrap" } }, x.prompt),
+          last ? h(QuizReviewOpts, { x: x, picked: last.answer, accent: accent }) : null,
           last ? h("div", { "data-wk": "questfeedback", "data-ok": last.ok ? "1" : "0", style: { marginTop: 12, padding: "11px 13px", borderRadius: 12, background: A(last.ok ? accent : STUDY_SKIN.red, "1a"), border: "1px solid " + A(last.ok ? accent : STUDY_SKIN.red, "44"), animation: "qPop .22s ease-out" } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 600, color: last.ok ? accent : STUDY_SKIN.red } }, last.ok ? "对了 · ♥ +1" : "还不对，心不扣"),
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, marginTop: 4 } }, "答案：" + quizAnswerText(x, x.answer)),
@@ -3825,9 +3848,10 @@
           h("span", { style: { display: "inline-block", padding: "2px 9px", borderRadius: 999, background: A(accent, "1c"), fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: accent } }, "第 " + (n.qi + 1) + " 问 · 共 " + n.qs.length),
           slot && slot.lead ? h("div", { "data-wk": "questlead", style: Object.assign({ marginTop: 8 }, body, { fontSize: "calc(13.5px * var(--app-fs, 1))", color: STUDY_SKIN.sub }) }, (typeof transShow === "function" ? transShow(slot.lead) : slot.lead)) : null,
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", lineHeight: 1.6, color: STUDY_SKIN.ink, marginTop: 6, whiteSpace: "pre-wrap" } }, x.prompt),
+          last ? h(QuizReviewOpts, { x: x, picked: last.answer, accent: accent }) : null,
           last ? h("div", { "data-wk": "questfeedback", "data-ok": last.ok ? "1" : "0", style: { marginTop: 12, padding: "11px 13px", borderRadius: 12, background: A(last.ok ? accent : STUDY_SKIN.red, "1a"), border: "1px solid " + A(last.ok ? accent : STUDY_SKIN.red, "44"), animation: "qPop .22s ease-out" } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", fontWeight: 600, color: last.ok ? accent : STUDY_SKIN.red } }, last.ok ? "对了" + (last.bonus ? " · " + last.bonus : "") : (last.partial ? "半对" : "不对") + (q.heartsOn ? " · ♥ -1" : "")),
-            slot && (last.ok ? slot.right : slot.wrong) ? h("div", { "data-wk": "queststory", style: Object.assign({ marginTop: 6 }, body, { fontSize: "calc(13.5px * var(--app-fs, 1))" }) }, last.ok ? slot.right : slot.wrong) : null,
+            slot && (last.ok ? slot.right : slot.wrong) ? h("div", { "data-wk": "queststory", style: Object.assign({ marginTop: 6 }, body, { fontSize: "calc(13.5px * var(--app-fs, 1))" }) }, (function () { const v = last.ok ? slot.right : slot.wrong; return typeof transShow === "function" ? transShow(v) : v; })()) : null,
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: STUDY_SKIN.ink, marginTop: 4 } }, "答案：" + quizAnswerText(x, x.answer)),
             last.peerAns != null && peerOf(q) ? h("div", { "data-wk": "questpeer", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: last.peerOk ? accent : STUDY_SKIN.red, marginTop: 4 } }, peerOf(q).name + " 答的：" + quizAnswerText(x, last.peerAns) + (last.peerOk ? " · 对" : " · 错")) : null,
             x.explanation ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: STUDY_SKIN.sub, lineHeight: 1.7, marginTop: 4 } }, (typeof transShow === "function" ? transShow(x.explanation) : x.explanation)) : null,
