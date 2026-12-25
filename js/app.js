@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.750";
+const APP_VERSION = "v91.751";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -14922,8 +14922,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         //   十个角色寄十条围巾会写出同一句话。只说这一栏该承担什么。
         + "note 是你【随盒子附的那张小卡片】：为什么挑这个给 Ta，或者你想让 Ta 拿到时想起什么。"
         + "一两句，用你自己的话；没什么想说的就不填，空着比凑一句客套话强。"
-        // 存心送一样的（她 2026-12-25「万一他就是故意送好几件一样的呢」）：三天内重样的默认当成重复不寄，这一格是他自己说「我就是要再送」
-        + "一次送好几件一样的，件数写进 name、price 写总价。这几天已经送过一样的、这回是你存心再送，就在 gift 里加 again:true；不加会当成还是上回那份，不会再寄。"
+        // 存心送一样的（她 2026-12-25「万一他就是故意送好几件一样的呢」）：一小时内重样的默认当成重复不寄，这一格是他自己说「我就是要再送」
+        + "一次送好几件一样的，件数写进 name、price 写总价。刚刚才送过一样的、这回是你存心再送，就在 gift 里加 again:true；不加会当成还是上回那份，不会再寄。"
         // ── 她没开口要，你自己想给（v71.75，她 2026-09-19 转小红书群里读者那段：
         //    「你就很挂念他嘛，然后这个意思其实言外之意就是期待你的角色给你送礼物」）
         // ⚠️原来这一条通篇只管【你说了就得真做】——那是一道防他放空炮的闸，
@@ -38439,7 +38439,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const char = characters.find(c => c.id === charId);
     if (!char || !name) return;
     // 同一件别送两次（她 2026-12-23 截图：同一套内衣，两个人各送了两次）：
-    //   ① 同一个人三天内送过名字差不多的（重 Roll、连着两轮都提到），这回不下单、不扣钱、不发卡
+    //   ① 同一个人一小时内送过名字差不多的（重 Roll、连着两轮都提到），这回不下单、不扣钱、不发卡。
+    //      原来是三天，太宽：TA 真想再送也被悄悄挡掉（她 2026-12-25「可以一小时」）
     //   ② 送的是她心愿单里那件，就从心愿单拿掉——别人刷不到了，也就不会再买
     const giftKey = x => String(x || "").replace(/[\s·・,，。、()（）【】\[\]]/g, "");
     const giftSame = (a, b) => { a = giftKey(a); b = giftKey(b); if (!a || !b) return false; if (a === b || a.includes(b) || b.includes(a)) return true;
@@ -38448,7 +38449,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     //   签收以后单子就不在订单里了，所以我的物品、聊天里那几个盒子也一起查；她拿 TA 手机自己买的不拦
     const _gDup = extra && (extra.byUser || extra.again) ? null : (ordersRef.current || []).concat((inventoryRef.current || []).map(x => ({ ...x, ts: x.orderTs || x.addedTs })),
       (chatsRef.current[charId] || []).filter(m => m && m.kind === "gift" && m.dir === "toMe" && !m.recalled).map(m => ({ name: (m.item && m.item.name) || m.name, fromCharId: charId, ts: m.ts })))
-      .find(o => o && o.fromCharId === charId && !(o.kind === "takeout" || o.takeout) && Date.now() - (Number(o.ts) || 0) < 3 * 86400000 && giftSame(o.name, name));
+      .find(o => o && o.fromCharId === charId && !(o.kind === "takeout" || o.takeout) && Date.now() - (Number(o.ts) || 0) < 3600000 && giftSame(o.name, name));
     if (_gDup) return;
     { const _w = wishRef.current || []; const _left = _w.filter(x => !(x && giftSame(x.name, name))); if (_left.length !== _w.length) { wishRef.current = _left; saveJSON("x_shopWish", _left); setWish(_left); } }
     const price = giftPrice(charId, name, rawPrice);

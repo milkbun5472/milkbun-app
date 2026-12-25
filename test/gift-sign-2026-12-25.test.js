@@ -16,7 +16,7 @@ test("盒子和订单同一个单号、同一个送达时刻；签收记回盒�
   markGiftCard(st.orders[0], "signed"); assert.equal(st.chat[0].fate, "signed"); assert.equal(st.chat[0].opened, true);
   markGiftCard({ id: "iv", orderId: st.orders[0].id, fromCharId: "c", name: "灰色围巾" }, "returned"); assert.equal(st.chat[0].fate, "returned");
 });
-test("签收以后（订单里没了）三天内也不再送同一件", () => {
+test("签收以后（订单里没了）一小时内不再送同一件", () => {
   const now = Date.now();
   for (const o of [{ inv: [{ name: "灰色围巾", fromCharId: "c", addedTs: now }] }, { chat: [{ kind: "gift", dir: "toMe", item: { name: "灰色围巾" }, ts: now }] }]) {
     const { st, postCharGift } = rig(o); postCharGift("c", "灰色围巾"); assert.equal(st.spent, 0); }
@@ -37,4 +37,7 @@ test("TA 存心再送一件一样的（again）就真的寄", () => {
   const { st, postCharGift } = rig(); postCharGift("c", "灰色围巾"); postCharGift("c", "灰色围巾"); assert.equal(st.spent, 1);
   postCharGift("c", "灰色围巾", 1, "", { again: true }); assert.equal(st.spent, 2); assert.equal(st.chat.length, 2);
   assert.match(app, /就在 gift 里加 again:true/); assert.match(app, /String\(parsed\.gift\.again\) === "true"/);
+});
+test("过了一小时，TA 送一样的照寄", () => {
+  const { st, postCharGift } = rig({ orders: [{ name: "灰色围巾", fromCharId: "c", ts: Date.now() - 3700000 }] }); postCharGift("c", "灰色围巾"); assert.equal(st.spent, 1);
 });
