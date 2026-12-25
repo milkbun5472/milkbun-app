@@ -9981,6 +9981,19 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // cap：合照那一路要在同一段提示词里装两个人，衣柜清单得收着点（不传就走默认 600）
   const closetTextFor = (charId, cap) => (typeof carryClosetText === "function")
     ? carryClosetText((carryRef.current || {})[charId], cap) : "";
+  // 出图时这个人穿哪身、是从哪儿来的：固定服装锁 ＞ 此刻穿着 ＞ 衣柜 ＞ 照人设配（跟 buildPhotoPrompt 单人照同一个先后）
+  const wearPick = (c, st) => { const lock = String((c && c.photoOutfit) || "").trim(), now = freshLiveStateValue(st, "wearing");
+    return lock ? { from: "固定服装锁", wear: lock } : now ? { from: "状态卡此刻穿着", wear: now } : c && closetTextFor(c.id) ? { from: "从衣柜里挑一身", wear: "" } : { from: "都没有，照人设和场景配", wear: "" }; };
+  const wearNote = (c, st) => { const w = wearPick(c, st); return (w.from + (w.wear ? "：" + w.wear : "")).slice(0, 200); };
+  // 好几个人一起拍：名单上原来只有脸，他们各自穿的什么一件都没带，固定服装锁也不管用（她 2026-12-25「为啥线下衣服对不上」）。
+  //   出图那一刻照上面同一个先后给每个人补上；已经写好衣服的（这一场「我换」挑的那身）不动
+  const castDress = (cast, scopeKey, me) => !cast ? cast : cast.map(x => {
+    if (!x || x.outfit || x.photoOutfit || x.closet) return x;
+    if (x.id === "__me") return me ? { ...x, outfit: me.outfit || "", closet: me.closet || "" } : x;
+    const c = characters.find(y => y && y.id === x.id); if (!c) return x;
+    const w = wearPick(c, liveStateForScope(c.id, scopeKey));
+    return w.wear ? { ...x, outfit: w.wear } : { ...x, closet: closetTextFor(c.id, 240) };
+  });
   // 线下能不能拍：接了图像 API + 这个人有外貌或参考照。合照另要两张参考照都在。
   // 照片只落成文字时的一句原因（单聊、群聊两处共用）
   const photoNoDrawWhy = (char, kind) => !(typeof imgApiReady === "function" && imgApiReady())
@@ -10185,7 +10198,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (wRef) refs.push(wRef.img);
       const sceneForPhoto = (freshPlace ? "（此刻人在：" + freshPlace + "）" : "") + (freshCond ? "（身体状态：" + freshCond + "，要在画面上看得出来）" : "") + scene;
       const _cpS = (couplesRef.current || {})[char.id];
-      const prompt = buildPhotoPrompt(sub, sceneForPhoto, st, { pov: kind === "me" ? povFor(char) : null, kind: drawKind, me, cast, ...(arg.third && (kind === "duo" || kind === "group") && typeof photoSceneShotLine === "function" ? { shotLine: photoSceneShotLine() } : {}), notLover: !!(_cpS && _cpS.status === "together" && !spaceLover(_cpS)), closet: kind === "me" ? (me.closet || "") : closetTextFor(char.id), contRef: !!contBlobKey, contRefIndex: contBlobKey ? refs.length - (wRef ? 1 : 0) : 0, worldRefIndex: wRef ? refs.length : 0, worldRefLabel: wRef ? wRef.label : "" });
+      const wearSaid = ["view", "part", "art", "me"].indexOf(kind) >= 0 ? "" : wearNote(soloOf || char, st);
+      const prompt = buildPhotoPrompt(sub, sceneForPhoto, st, { pov: kind === "me" ? povFor(char) : null, kind: drawKind, me, cast: castDress(cast, scopeKey, me), ...(arg.third && (kind === "duo" || kind === "group") && typeof photoSceneShotLine === "function" ? { shotLine: photoSceneShotLine() } : {}), notLover: !!(_cpS && _cpS.status === "together" && !spaceLover(_cpS)), closet: kind === "me" ? (me.closet || "") : closetTextFor(char.id), contRef: !!contBlobKey, contRefIndex: contBlobKey ? refs.length - (wRef ? 1 : 0) : 0, worldRefIndex: wRef ? refs.length : 0, worldRefLabel: wRef ? wRef.label : "" });
       const minimalPrompt = buildMinimalPhotoPrompt(sub, { kind: drawKind, cast });
       // 他画的画（art）：换一份画作提示词，不喂参考照（她 2026-12-21）；出图仍是这一次
       const _artP = kind === "art" && typeof buildCharArtPrompt === "function" ? buildCharArtPrompt(char, scene) : "";
@@ -10197,9 +10211,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         await idbImgPut(key, out.blob);
         const back = await idbImgGet(key).catch(() => null);
         if (!back || !back.size) throw new Error("图生成好了，但没能存进本机图库（iOS 存储偶发抽风，重拍一张多半就好）");
-        patch({ pending: false, imgKey: key });
+        patch({ pending: false, imgKey: key, wear: wearSaid });
       } else if (out.url) {
-        patch({ pending: false, imgUrl: out.url });
+        patch({ pending: false, imgUrl: out.url, wear: wearSaid });
       } else { throw new Error("没拿到图"); }
       return true;
     } catch (e) {
@@ -17246,6 +17260,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 拍她的（他帮她拍／她自拍）和拍他的各认各的上一张，不然没参考照时会把对方那张脸当锚
         // 重拍的就是这一张：它画坏了才要重拍，不拿它自己当参考（她 2026-11-06）
         .find(m => m && m.kind === "selfie" && m.imgKey && m.sid !== sid && (Date.now() - (Number(m.ts) || 0)) < 6 * 3600000 && ((m.photoKind === "me" || m.photoKind === "myself" || m.photoKind === "myshot") === meShot));
+      const wearSaid = meShot || ["view", "part", "art"].indexOf(photoKind) >= 0 ? "" : wearNote(realChar, (statesRef.current || {})[charId] || {});
       const out = await shootCharPhoto({ char, realChar, charId, photoKind, photoScene, meShot, mySelf, uName, askAngle, prevShot });
       // 合照锁脸降级要说出来,别让「两个陌生人」看起来像生成成功
       if (out && out.degraded && out.degraded !== "site-no-ref") toast(out.degraded === "softened" ? "审核不让真人照片配酒/烟/刀，画面里换成了茶和折扇——脸保住了" : out.degraded === "minimal" ? "审核挡了两次，这张只拍了人像、没带场景。要是脸不像，多半是中转站没真用上参考照——再拍一次或换个图像通道" : out.degraded === "softened-no-ref" ? "审核挡了两次，换掉酒/烟/刀才出得来，而且没用上参考照——脸可能不像" : ((out.degraded === "duo-single-ref" ? "只锁了 " + char.name + " 的脸" : "没用上参考照") + (out.refError ? "：" + out.refError : "")), 9000);
@@ -17257,10 +17272,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 回读验证：iOS 的 IndexedDB 偶发写成功读不出 → 别装成功，大声报出来
         const back = await idbImgGet(key).catch(() => null);
         if (!back || !back.size) throw new Error("图生成好了，但没能存进本机图库（iOS 存储偶发抽风，让 TA 重拍一张多半就好）");
-        pChat(chatKey, p => p.map(m => m.sid === sid ? { ...m, pending: false, imgKey: key } : m));
+        pChat(chatKey, p => p.map(m => m.sid === sid ? { ...m, pending: false, imgKey: key, wear: wearSaid } : m));
       } else if (out.url) {
         // 跨域取不到 blob，直接用图片 URL 显示
-        pChat(chatKey, p => p.map(m => m.sid === sid ? { ...m, pending: false, imgUrl: out.url } : m));
+        pChat(chatKey, p => p.map(m => m.sid === sid ? { ...m, pending: false, imgUrl: out.url, wear: wearSaid } : m));
       } else { throw new Error("没拿到图"); }
     } catch (e) {
       const em = String(e.message || "");
@@ -17299,8 +17314,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         : gCast ? gCast.map(x => x.refPhoto)
         : gPhotoKind === "duo" ? [spk.refPhoto, (meOfGroup(groupId) || {}).refPhoto].filter(Boolean)
         : [sub.refPhoto].filter(Boolean);
-      const gPhotoOpts = gCast ? { kind: "duo", me, cast: gCast, closet: closetTextFor(spk.id) } : { kind: gPhotoKind, me, closet: meShot ? sub._closet : (spk.id ? closetTextFor(spk.id) : ""), pov: meShot && !mySelf ? povFor(spk) : null };
+      const gPhotoOpts = gCast ? { kind: "duo", me, cast: castDress(gCast, "", me), closet: closetTextFor(spk.id) } : { kind: gPhotoKind, me, closet: meShot ? sub._closet : (spk.id ? closetTextFor(spk.id) : ""), pov: meShot && !mySelf ? povFor(spk) : null };
       const prompt = gIsView ? buildScenePrompt(spk, gPhotoScene, { forText: false }) : gIsPart ? buildScenePrompt(spk, gPhotoScene, { body: true }) : buildPhotoPrompt(sub, gPhotoScene, st, gPhotoOpts);
+      const wearSaid = gNoFace || meShot ? "" : wearNote(spk, st);
       const gMinimal = gNoFace ? null : buildMinimalPhotoPrompt(sub, gCast ? { kind: "duo", cast: gCast } : { kind: gPhotoKind });
       // 频道里养着小家伙、这张提到了它（名字或种类）：它也进画面，用它定好的那张样子当参照（她 2026-11-20「聊天里面合照」）
       let _petAdd = "", _petRef = null;
@@ -17312,11 +17328,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         await idbImgPut(key, out.blob);
         const back = await idbImgGet(key).catch(() => null);
         if (!back || !back.size) throw new Error("图生成好了，但没能存进本机图库（iOS 存储偶发抽风，让 TA 重拍一张多半就好）");
-        pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, pending: false, imgKey: key } : m));
+        pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, pending: false, imgKey: key, wear: wearSaid } : m));
         // 她自己的那张再挂一份进图片仓库：群里的人回话时跟她发的真照片一样看得到画面（同单聊 drawChatSelfie）
         if (mySelf) { try { const ref = await imgToVault(await blobToDataUrl(out.blob)); if (String(ref || "").indexOf("iv_") === 0) pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, imageRef: ref } : m)); } catch (e) {} }
       } else if (out.url) {
-        pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, pending: false, imgUrl: out.url } : m));
+        pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, pending: false, imgUrl: out.url, wear: wearSaid } : m));
       } else { throw new Error("没拿到图"); }
     } catch (e) {
       pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, pending: false, failed: true, failErr: String((e && e.message) || "").slice(0, 300) } : m));
@@ -27563,7 +27579,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }).filter(Boolean).join("；");
       const scene = "这是一通视频通话里对面那一头的画面：" + (bits || "此刻的样子") + "。像手机前置摄像头拍到的，光是TA此刻所在地方本来的光。";
       const refs = (cast ? cast.map(x => x.refPhoto) : [lead.refPhoto]).filter(Boolean);
-      const prompt = buildPhotoPrompt(lead, scene, st, { kind: cast ? "group" : "self", cast: cast, closet: closetTextFor(lead.id) });
+      const prompt = buildPhotoPrompt(lead, scene, st, { kind: cast ? "group" : "self", cast: castDress(cast, cur.chatKey), closet: closetTextFor(lead.id) });
       const out = await generateSelfieImage(prompt, refs.length ? refs : null, { minimalPrompt: buildMinimalPhotoPrompt(lead, { kind: cast ? "group" : "self", cast: cast }) });
       if (!out || !out.blob) throw new Error((out && out.err) || "没出图");
       const key = "img_call_" + Date.now();
@@ -39910,6 +39926,23 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     },
     memList: () => memLibRef.current || [],
     onSaveMemLib: list => saveMemLib(list),
+    // 照片和衣服（她 2026-12-25「秋秋能看到这种生图问题吗」）：出图认的那几样现在各是什么，最近几张照当时用的是哪身
+    photoInfo: id => {
+      const c = characters.find(x => x && x.id === id); if (!c) return null;
+      const st = (statesRef.current || {})[id] || {}, ago = t => { const n = (Date.now() - Number(t || 0)) / 3600000; return n < 1 ? "一小时内" : Math.round(n) + " 小时前"; };
+      const offs = offlinesRef.current[id] || loadJSON("x_offline:" + id, []) || [], chat = chatsRef.current[id] || loadJSON("x_chat:" + id, []) || [];   // 没点开过的那几份还没读进内存
+      const open = offs.find(x => x && !x.endTs), inG = groups.filter(g => g && (g.memberIds || []).indexOf(id) >= 0).map(g => [g.id, (groupOfflinesRef.current[g.id] || loadJSON("x_goffline:" + g.id, []) || []).find(x => x && !x.endTs)]).filter(x => x[1]);
+      const shot = (where, m) => ({ 在哪拍的: where, 多久前: ago(m.ts), 类型: { self: "TA自拍", other: "拍TA", duo: "合照", group: "好几个人", me: "TA拍她", myself: "她自拍", myshot: "拍她", view: "空景", part: "只拍局部", art: "TA画的画" }[m.photoKind] || String(m.photoKind || ""),
+        画面描述: String(m.desc || "").slice(0, 200), TA那身来自: m.wear || "（没记）", ...(m.failed ? { 没拍成: String(m.failErr || "").slice(0, 160) } : {}) });
+      const own = m => m && m.kind === "selfie" && !m.recalled, list = chat.filter(own).map(m => ["线上", m]).concat(...offs.slice(-3).concat(open || []).filter((x, i, a) => a.indexOf(x) === i).map(s => (s.msgs || []).filter(own).map(m => ["线下", m])),
+        ...inG.map(([g, s]) => (s.msgs || []).filter(m => own(m) && (m.senderId === id || (m.cast || []).some(x => x && x.id === id))).map(m => ["群线下", m])));
+      const myOf = who => { const P = meOf(who) || {}; return { 资料里固定的那身: String(P.photoOutfit || "").slice(0, 200) || "（空）", 她衣柜里有衣服: !!myClosetText(who) }; };
+      return { 固定服装锁: String(c.photoOutfit || "").slice(0, 300) || "（空）",
+        状态卡穿着: st.wearing ? String(st.wearing).slice(0, 200) + (freshLiveStateValue(st, "wearing") ? "（" + ago(st.wearingUpdatedAt) + "写的，还算数）" : "（超过 18 小时没更新，出图不认了）") : "（空）",
+        衣柜里有衣服: !!closetTextFor(id), 现在单拍会用: wearNote(c, st),
+        她那边: { ...myOf(id), 单聊线下这一场我换的: open ? open.meOutfit || "（没挑）" : "（没在线下）", ...(inG.length ? { 群线下这一场我换的: inG.map(([, s]) => s.meOutfit || "（没挑）").join("；") } : {}) },
+        最近的照片: list.sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0)).slice(-5).map(x => shot(x[0], x[1])) };
+    },
     closetOf: id => ((carryRef && carryRef.current ? carryRef.current : carry)[id] || {}).outfit || {},
     onSaveCloset: (id, box) => saveCarrySection(id, "outfit", box),
     calendarGet: () => calendar,
