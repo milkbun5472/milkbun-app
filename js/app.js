@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.868";
+const APP_VERSION = "v91.869";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -7677,7 +7677,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     return L.join("\n");
   };
   // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
-  const ylExtra = async (year, cid, kind) => {
+  const ylExtra = async (year, cid, kind, note) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
     const it = ylItem(year, cid);
     if (it.status !== "done") throw new Error("先拆开这封信");
@@ -7713,6 +7713,15 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
     // 年度小报接回来（她 2026-12-26「年度总结小报是不是可以接回来」）：这回它就是做总结的。不给信（给了就照着信抄），
     //   给这一年本地算出来的真数字和真事；数字只用这份里的，怎么排、怎么点评照他。走造物集那套好看的写法，在造物集小窗里跑
+    // 小报坏了让他修（她 2026-12-26「又打不开」）：带上报的错、或者她说点不动，只修坏的地方
+    if (kind === "reportFix") {
+      if (!it.report) throw new Error("还没有小报");
+      const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·修小报",
+        instruction: "【你做的那页年度小报】\n" + it.report + "\n\n它在 Ta 手机上" + (note ? "报错了：" + note : "有地方点了没反应") + "。把坏的地方修好，内容和样子都不改；点击用 addEventListener 绑好，脚本在页面画完以后再跑，不用 alert、confirm、prompt。交回修好的完整一份 HTML。",
+        schemaHint: "{\"html\":\"修好的完整一页 HTML\"}" });
+      const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("没修出来，再点一次");
+      ylPut(year, cid, { report: html.slice(0, 120000) }); return true;
+    }
     if (kind === "report") {
       // 试写的那封年份记的是 "try"：数的时候换回它写的那一年（她 2026-12-26 截图全是 0）
       // 不让他提这些数是谁数的（她 2026-12-26「不要让他提到秋秋机」）

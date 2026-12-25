@@ -16102,8 +16102,14 @@ function HtmlCard({ html, onAct, maxH }) {
 // 聊天里那张网页卡（群友 2026-12-21「代码能不能像豆包那样有预览」）：上面一条小工具栏——预览／代码／全屏。
 //   气泡只有屏幕七成宽，照整屏写的网页塞进来会偏、会截；「全屏」铺满整个屏幕打开，跟单独开那个网页一样。
 //   只挂在 TransText 那一处（单聊、群聊、小房间都走它）；心声卡那种整张卡就是网页的不挂，免得把样子弄坏
-function HtmlCardBox({ html, bare }) {
+function HtmlCardBox({ html, bare, onError }) {
   const t = useTheme();
+  // bare 的小窗里报错了告诉外面（她 2026-12-26「又打不开」：页面脚本坏了，点了没反应，外面一点不知道）
+  const frameA = useRef(null), frameB = useRef(null);
+  useEffect(() => { if (!bare || !onError) return;
+    const mine = w => { for (let x = w, i = 0; x && i < 3; i++, x = x.parent === x ? null : x.parent) { if ((frameA.current && x === frameA.current.contentWindow) || (frameB.current && x === frameB.current.contentWindow)) return true; } return false; };
+    const on = e => { const d = e.data; if (d && d.__qiu && d.fn === "__error" && mine(e.source)) onError(String((d.args && d.args[0]) || "").slice(0, 300)); };
+    window.addEventListener("message", on); return () => window.removeEventListener("message", on); }, [bare, onError]);
   // bare（年末的信里那个小东西）走造物集同一个小窗（GenFrame.appDoc）：断网、localStorage 垫好、alert 不卡死——
   //   她 2026-12-26「点不了」：原来直接塞进 iframe，脚本一碰 localStorage 就报错，整页的点击都没绑上
   const GF = typeof window !== "undefined" ? window.GenFrame : null;
@@ -16119,13 +16125,13 @@ function HtmlCardBox({ html, bare }) {
     bare ? { paddingTop: "calc(env(safe-area-inset-top, 0px) + 54px)", background: "#f3eee4", boxSizing: "border-box" } : {}) },
     // bare（年末的信里那页小报）：卡上不挂工具条，代码收在全屏这一页左上角
     bare && fullCode ? h("pre", { "data-wk": "htmlcardcode", style: { flex: "1 1 auto", margin: 0, overflow: "auto", padding: "14px 14px 20px", background: "#22252a", color: "#e6e6e6", fontSize: fs(11), lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-all", userSelect: "text", WebkitUserSelect: "text" } }, String(html))
-      : h("iframe", { srcDoc: bare ? bareDoc : String(html), sandbox: bare ? bareSandbox : "allow-scripts", referrerPolicy: "no-referrer", style: { flex: "1 1 auto", width: "100%", border: "none", colorScheme: "light" } }),
+      : h("iframe", { ref: frameB, srcDoc: bare ? bareDoc : String(html), sandbox: bare ? bareSandbox : "allow-scripts", referrerPolicy: "no-referrer", style: { flex: "1 1 auto", width: "100%", border: "none", colorScheme: "light" } }),
     bare ? h("button", { type: "button", "data-wk": "htmlcardfullcode", onClick: () => setFullCode(v => !v),
       style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", left: 12, height: 34, padding: "0 12px", borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(12) } }, fullCode ? "看网页" : "看代码") : null,
     h("button", { type: "button", "data-wk": "htmlcardfullclose", onClick: () => setFull(false), "aria-label": "退出全屏",
       style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", right: 12, width: 34, height: 34, borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(16), lineHeight: "34px" } }, "\u2715")), document.body) : null;
   if (bare) return h("div", { "data-wk": "htmlcardbox", "data-part": "bare", style: { width: "100%", minWidth: 0 } },
-    h("iframe", { "data-wk": "htmlcardbareframe", srcDoc: bareDoc, sandbox: bareSandbox, referrerPolicy: "no-referrer", title: "小东西", style: { display: "block", width: "100%", height: 460, border: "none", background: "#fff", colorScheme: "light" } }),
+    h("iframe", { ref: frameA, "data-wk": "htmlcardbareframe", srcDoc: bareDoc, sandbox: bareSandbox, referrerPolicy: "no-referrer", title: "小东西", style: { display: "block", width: "100%", height: 460, border: "none", background: "#fff", colorScheme: "light" } }),
     h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": "full", onClick: () => setFull(true), className: "active:opacity-60",
       style: { display: "block", margin: "6px 0 0 auto", padding: 0, border: "none", background: "none", color: "inherit", opacity: .6, fontSize: fs(11.5), textDecoration: "underline" } }, "全屏看"),
     fullPage);
@@ -18142,7 +18148,7 @@ function YearLetterEnvelope({ c, it, year, onRead, small }) {
 //   底下三颗：拍一张新年合照、给我做个小东西、写一首歌，各花一次调用，做好了存在这封信上
 function YearLetterExtras({ yid, pp, fc, who }) {
   const YL = useYearLetters();
-  const [flip, setFlip] = useState(false), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [planOpen, setPlanOpen] = useState(false);
+  const [flip, setFlip] = useState(false), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [planOpen, setPlanOpen] = useState(false), [repErr, setRepErr] = useState("");
   if (!YL || !yid) return null;
   const it = typeof YL.item === "function" ? YL.item(yid.year, yid.cid) : (((YL.load()[yid.year] || {}).items || {})[yid.cid] || {});
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
@@ -18199,7 +18205,12 @@ function YearLetterExtras({ yid, pp, fc, who }) {
     it.report ? h("div", { "data-wk": "yearletterreport", style: { position: "relative", margin: "26px 30px 0", padding: 8, background: "#fff", boxShadow: "0 6px 16px rgba(60,40,20,.16)", transform: "rotate(-1deg)", color: ink } },
       h("div", { style: { position: "absolute", top: -8, left: 26, width: 50, height: 16, background: "rgba(214,196,160,.55)", transform: "rotate(3deg)", zIndex: 1 } }),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55, margin: "2px 0 6px" } }, "年度小报"),
-      h(HtmlCardBox, { html: it.report, bare: true })) : null,
+      h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr }),
+      h("div", { "data-yl-noshot": "1", style: { display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" } },
+        repErr ? h("span", { style: { fontFamily: F_BODY, fontSize: fz(11), color: "#a4442e", flex: "1 1 100%", wordBreak: "break-all" } }, "这页有地方坏了：" + repErr) : null,
+        h("button", { type: "button", "data-wk": "yearletterreportfix", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
+          onClick: async () => { if (busy) return; setBusy("fix"); setErr(""); try { await YL.extra(yid.year, yid.cid, "reportFix", repErr); setRepErr(""); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } },
+          style: { padding: 0, border: "none", background: "none", color: ink, opacity: .6, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, busy === "fix" ? "在修…" : repErr ? "让他修一下" : "有地方点不动？让他修一下"))) : null,
     // 他造的那个 app：在造物集里，这里一张小卡片指过去
     it.gift && it.gift.appId ? h("div", { "data-wk": "yearlettergift", style: { margin: "26px 30px 0", padding: "14px 16px", border: "1.5px solid " + ink, borderRadius: 14, color: ink, background: "rgba(255,255,255,.35)", transform: "rotate(-.8deg)" } },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55 } }, "给你造的 app"),
