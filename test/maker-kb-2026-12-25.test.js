@@ -10,3 +10,8 @@ test("小窗点进输入框报一声，外面量键盘压住多少就垫多少�
   const put = new Function("runRef", "ref", "document", "g", "vv", src + "return put;")({ current: el }, { current: frame }, doc, { innerHeight: 844 }, vv);
   put(); assert.equal(el.style.paddingBottom, "360px"); vv.height = 800; put(); assert.equal(el.style.paddingBottom, ""); vv.height = 484; doc.activeElement = {}; put(); assert.equal(el.style.paddingBottom, "");
 });
+test("自动念（quiet）不顶出「在念」那条，苹果要点一下时照样摆；问「让谁知道」没挑人出来也算答过", () => {
+  const h = R("js/maker-hands.js"), m = R("js/maker.js");
+  assert.match(h, /bar = v => \{ if \(!quiet\) setSt\(v\); \}/); assert.match(h, /NotAllowedError"\) \{ setSt\(\{ name, s: "tap", go: \(\) => \{ aud = x\.keep = wake\(\)/);
+  assert.match(m, /setPick\(null\); patchApp\(app\.id, \{ tell: ids \}\); if \(ids\.length\)/);
+});
