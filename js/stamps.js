@@ -1281,6 +1281,20 @@
           return [h("style", { key: "qxs" }, "@keyframes stTwinkle2{0%,100%{opacity:.5;transform:scale(.8)}50%{opacity:1;transform:scale(1.1)}}@keyframes stMagpie{0%{transform:translate(0,0)}100%{transform:translate(460px,-200px)}}"),
             band].concat(dots, [star("s1", 12, 72, 0), star("s2", 88, 30, 1.4), bird("m1", 0, 70), bird("m2", 1.2, 74), bird("m3", 6, 66)]);
         })() : null,
+        cur.lim && cur.lim.deco === "racing" ? (() => {
+          // 赛车：几道速度线从右往左一闪而过；底边一条黑白格的终点线；右上一面方格旗在风里抖；左侧竖着一排起跑灯，红灯一颗颗亮起来
+          const R = "#e8473a";
+          const speed = Array.from({ length: 9 }, (_, i) => h("span", { key: "sp" + i, style: { position: "absolute", right: -120, top: (12 + i * 9) + "%", width: 60 + (i % 3) * 40, height: i % 3 ? 1 : 2, background: "linear-gradient(90deg, transparent, rgba(255,255,255,.55))", pointerEvents: "none", animation: "stSpeed " + (1.1 + (i % 4) * .3) + "s linear " + (i * .37) + "s infinite" } }));
+          const checker = h("div", { key: "checker", style: { position: "absolute", left: 0, right: 0, bottom: 0, height: 16, opacity: .28, backgroundImage: "linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%), linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%)", backgroundSize: "16px 16px", backgroundPosition: "0 0, 8px 8px", pointerEvents: "none" } });
+          const flag = h("svg", { key: "flag", viewBox: "0 0 60 60", style: { position: "absolute", right: 14, top: 10, width: 58, height: 58, pointerEvents: "none", filter: "drop-shadow(0 3px 4px rgba(0,0,0,.4))" } },
+            h("line", { x1: 6, y1: 4, x2: 6, y2: 58, stroke: "#bbb", strokeWidth: 2 }),
+            h("g", { style: { transformOrigin: "6px 8px", animation: "stFlutter 1.2s ease-in-out infinite" } },
+              Array.from({ length: 4 }, (_, r) => Array.from({ length: 5 }, (_, c) => h("rect", { key: r + "_" + c, x: 6 + c * 9, y: 6 + r * 7 + Math.sin(c) * 2, width: 9, height: 7, fill: (r + c) % 2 ? "#111" : "#f4f4f4" })))));
+          const lights = h("div", { key: "lights", style: { position: "absolute", left: 12, top: "40%", display: "flex", flexDirection: "column", gap: 6, padding: "6px 5px", borderRadius: 6, background: "rgba(10,10,10,.7)", pointerEvents: "none" } },
+            [0, 1, 2, 3, 4].map(i => h("span", { key: i, style: { width: 10, height: 10, borderRadius: 9, background: "#3a1212", animation: "stStart 5s steps(1) " + (i * .6) + "s infinite" } })));
+          return [h("style", { key: "rcs" }, "@keyframes stSpeed{0%{transform:translateX(0);opacity:0}20%{opacity:1}100%{transform:translateX(-520px);opacity:0}}@keyframes stFlutter{0%,100%{transform:skewY(-4deg)}50%{transform:skewY(4deg)}}@keyframes stStart{0%{background:#3a1212;box-shadow:none}10%{background:" + R + ";box-shadow:0 0 8px " + R + "}70%{background:" + R + ";box-shadow:0 0 8px " + R + "}80%{background:#3a1212;box-shadow:none}}"),
+            checker, flag, lights].concat(speed);
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
