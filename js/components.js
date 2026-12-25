@@ -18179,11 +18179,13 @@ function YearLetterExtras({ yid, pp, fc, who }) {
   const lab = t => h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .6, marginBottom: 8 } }, t);
   const go = async kind => { if (busy) return; setBusy(kind); setErr(""); try { await YL.extra(yid.year, yid.cid, kind); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } };
   const ok = it.plansOk || [];
+  const wordSeal = it.word ? h("div", { style: { width: 54, height: 54, border: "2px solid #a8323a", borderRadius: 4, color: "#a8323a", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: fz(28), transform: "rotate(-8deg)", opacity: .85, background: "rgba(255,255,255,.08)" } }, T(it.word)) : null;
   return h("div", { "data-wk": "yearletterextras" },
-    it.word ? h("div", { "data-wk": "yearletterword", style: { display: "flex", justifyContent: "flex-end", margin: "12px 30px 0" } },
-      h("div", { style: { width: 54, height: 54, border: "2px solid #a8323a", borderRadius: 4, color: "#a8323a", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: fz(28), transform: "rotate(-6deg)", opacity: .85 } }, T(it.word))) : null,
+    // 那个字盖在随信那张小卡片的角上（她 2026-12-26「这个字压在随信上面，不要单独了」）；没有小卡片才单独盖一枚
+    it.word && !it.keepsake ? h("div", { "data-wk": "yearletterword", style: { display: "flex", justifyContent: "flex-end", margin: "12px 30px 0" } }, wordSeal) : null,
     // 每样长成它自己像的那样东西（她 2026-12-26「另外几样长啥样…做的样式好不好看」→ 改吧）：不再一律套同一种框
-    it.keepsake ? h("div", { style: { display: "flex", justifyContent: "flex-start", margin: "18px 30px 0", perspective: 800 } },
+    it.keepsake ? h("div", { style: { position: "relative", display: "flex", justifyContent: "flex-start", margin: "22px 30px 0", perspective: 800 } },
+      it.word ? h("div", { "data-wk": "yearletterword", style: { position: "absolute", zIndex: 2, left: "calc(min(250px, 78%) - 34px)", top: -16, pointerEvents: "none" } }, wordSeal) : null,
       h("button", { type: "button", "data-wk": "yearletterkeepsake", onClick: () => setFlip(v => !v), "aria-label": flip ? "翻回正面" : "翻到背面",
         style: { position: "relative", width: "min(250px, 78%)", minHeight: 120, padding: 0, border: "none", background: "none", transform: "rotate(-3deg)" } },
         // 翻面不用 3D（她 2026-12-26 存图里背面是镜像反过来的：存图那一套不认 backface）：只画当前那一面，换面时横着收一下再展开

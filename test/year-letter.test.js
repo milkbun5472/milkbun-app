@@ -363,3 +363,8 @@ test("年度小报的回忆不复述事情，篇幅花在他自己这边，长�
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes("不用把事情再讲一遍，一两句点到是哪件就够，篇幅花在你自己这边") && app.includes("想写多长写多长"));
 });
+
+test("那个字盖在随信小卡片的角上，没有小卡片才单独盖", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("it.word && !it.keepsake ?") && cp.includes('it.word ? h("div", { "data-wk": "yearletterword", style: { position: "absolute"'));
+});
