@@ -222,3 +222,15 @@ test("它里面的图不摆选人时存进来的头像，两种存法都认", ()
 test("手机开了减弱动态：app 里一直循环的动画只放一遍，不会被压成狂闪", () => {
   const { w } = world(); assert.match(w.GenFrame.appDoc("<p>x</p>", {}, 1), /prefers-reduced-motion:reduce\)\{\*,\*::before,\*::after\{animation-iteration-count:1!important\}\}/);
 });
+
+test("qiu.now() 直接返回 Date（照外面的钟偏移），也能 await", async () => {
+  const fs = require("fs"), path = require("path");
+  const gf = fs.readFileSync(path.join(__dirname, "..", "js", "gen-frame.js"), "utf8");
+  const a = gf.indexOf("now:function(){var d=new Date"), b = gf.indexOf("return d}", a);
+  assert.ok(a > 0 && b > a, "now 不是同步返回");
+  const I = { off: 86400000 }; const now = new Function("I", "return function(){" + gf.slice(a + 15, b + 9))(I);
+  const d = now(); assert.strictEqual(typeof d.getFullYear, "function"); assert.ok(Math.abs(d.getTime() - Date.now() - 86400000) < 1000);
+  const d2 = await now(); assert.strictEqual(typeof d2.getFullYear, "function");
+  const mk = fs.readFileSync(path.join(__dirname, "..", "js", "maker.js"), "utf8");
+  assert.ok(mk.includes("off: (() => { try { return Number(props.now()) - Date.now()") && mk.includes("直接返回一个 Date"));
+});

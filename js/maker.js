@@ -149,7 +149,7 @@
     + "\n- qiu.widget({ html, size, update })：把一小块画面摆到用户的主屏上，不打开也看得见，点它就打开这个 app。html＝那一小块的画面，样式写在里面的 <style> 或 style 里，不能有脚本，铺满整块（宽高都用 100%），图片用 data: 地址；size 填 \"short\" 2×1、\"square\" 2×2、\"wide\" 4×1、\"large\" 4×2，一格大约 85px。第一次摆会给用户看一眼、点了才摆，所以放成按钮；内容变了就带 update: true 再调一次，已经摆着的悄悄换掉，没摆就什么都不做、返回 false。跟着日子走的字用记号写：{{until:2027-01-31}} 还有几天、{{since:2026-01-31}} 过了几天、{{month}} 月、{{day}} 日、{{weekday}} 星期几、{{daily:一句|另一句|再一句}} 每天换一句；每天会自己变，不用打开。要摆一个能在主屏上直接戳的摆件（人物、宠物、小玩意），就不给 html，给 poke: { image 图片的 data: 地址, fit: \"stand\" 透明底的小人站着／\"cover\" 照片铺满, name 名字, focus: [横, 纵] 铺满时别裁掉的那一点, spots: [{ x, y, w, h, lines: [戳这儿时说的话] }]（x、y 是那一块的正中，w、h 是多宽多高，可以不填）, lines: [连着戳时说的话] }，位置都按图片的 0 到 1 算；戳了会晃、会说一句，不花调用，点角上的箭头才打开 app。qiu.pokes()：上次打开以后在主屏上被戳了几下，返回 { total, spots: { 第几个: 几下 } }，读完清零。"
     + "\n- qiu.wait(名字, onText)：刚打开时用，问一下上次 saveAs 这个名字的那份写完没有；还在写就等它写完并返回，没有在写的就返回 null。"
     + "\n- qiu.pick({ max, me, title })：打开秋秋机的选人页，返回 [{ id, name, avatar }]；me 填 true＝可以选用户自己（id 是 \"me\"）；avatar 是图片地址，可能是空的。用户没选就返回空数组。"
-    + "\n- qiu.cast()：以前选过的人，同样的格式。qiu.me()：用户的 { name, avatar }；用户自己不用先选，who 里直接填 \"me\" 就算上。qiu.now()：现在的时间（一个 Date，跟着用户设的钟）。"
+    + "\n- qiu.cast()：以前选过的人，同样的格式。qiu.me()：用户的 { name, avatar }；用户自己不用先选，who 里直接填 \"me\" 就算上。qiu.now()：现在的时间，直接返回一个 Date（跟着用户设的钟），不用 await（写了 await 也照样拿到 Date）。"
     + "\n- qiu.save(名字, 值)、qiu.load(名字, 没存过时给什么)、qiu.remove(名字)、qiu.keys()：存东西，值可以是文字、数字、列表、对象，关掉再开还在。"
     + "\n- qiu.saveImage(图片地址, 文件名)：把一张图存到用户手机上，返回 true 或 false。画出来的图旁边都放一个「存到手机」和一个「转发到聊天」（qiu.send 带上 image），让用户自己点。"
     + "\n- qiu.weather({ city, who })：查天气，不花模型调用。city 填一个城市名；who 填选回来的角色 id 就查TA住的地方；都不填就是用户自己所在的城市。返回 { place 地名, temp 现在几度, desc 晴/多云/小雨这样的字, high 今天最高, low 最低, rain 今天下雨的可能（百分数）}。查不到会报错，显示原因就好。"
@@ -471,7 +471,7 @@
     const t = typeof useTheme === "function" ? useTheme() : {};
     // 画面要铺满整屏的 app（她 2026-12-25「顶栏也好大一块，能不能让实际画面多一点」）：顶栏撤掉，返回和重开变成两颗浮着的钮
     const wantFull = React.useMemo(() => /<meta[^>]+name=["']?qiu-full/i.test(S(htmlOf(app.id)).slice(0, 6000)), [app.id, round]), full = wantFull && !inDesk;
-    const doc = React.useMemo(() => { hello.current = false; return !ls ? "" : g.GenFrame.appDoc(htmlOf(app.id), { ls, full, theme: { bg: t.bg, card: t.bg2, ink: t.ink, sub: t.sub, line: t.line, accent: t.tint || t.accent } }, depth); }, [app.id, depth, round, ls]);
+    const doc = React.useMemo(() => { hello.current = false; return !ls ? "" : g.GenFrame.appDoc(htmlOf(app.id), { ls, full, off: (() => { try { return Number(props.now()) - Date.now() || 0; } catch (e) { return 0; } })(), theme: { bg: t.bg, card: t.bg2, ink: t.ink, sub: t.sub, line: t.line, accent: t.tint || t.accent } }, depth); }, [app.id, depth, round, ls]);
     // 花调用的两样都先过这里：别人做的头一次要点头，点过就记着，下次打开不再问（她 2026-12-24「每次退出重进都要问」）；
     //   点过以后不限次数、不再中途问（同一天「调用上限去掉吧」），用了几次顶栏一直写着
     const gate = () => { if (granted.current) { count.current++; setUsed(count.current); return Promise.resolve(); }
