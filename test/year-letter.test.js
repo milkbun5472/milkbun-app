@@ -282,3 +282,12 @@ test("新年合照拍法跟着想法存、重拍沿用；写明不是对镜自�
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes("if (!shot.frame) { shot = { ...shot, frame: stampFrameLine(null) }") && app.includes("也不是对着镜子的自拍") && app.includes("拍多远以这一句为准"));
 });
+
+test("给我造个 app：他先想造什么，走造物集写法写出来挂进造物集，信上留卡片能打开", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('if (kind === "zine" || kind === "app")') && app.includes("M.buildInstruction(") && app.includes("M.newApp(") && app.includes("ylPut(year, cid, { gift: {"));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('["app", "给我造个 app", it.gift]') && cp.includes('window.__openSub = { screen: "maker", sub: it.gift.appId }'));
+  const mk = fs.readFileSync(path.join(__dirname, "..", "js", "maker.js"), "utf8");
+  assert.ok(mk.includes("g.Maker = { patchApp,"));
+});

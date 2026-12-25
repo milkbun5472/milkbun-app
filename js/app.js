@@ -7685,14 +7685,24 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       ylPut(year, cid, { photo: { imgKey: row.imgKey || "", imgUrl: row.imgUrl || "" } }); return true;
     }
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
-    if (kind === "zine") {
-      const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·小东西",
-        // 不再把信塞给它（她 2026-12-26「那个小报直接抄了一遍信再加了点东西」）：给了信，它就照着信再写一封；
-        //   只告诉它信已经写过了，这一页是拿来看的，不是第二封信
-        instruction: "你已经给 Ta 写过一封年末的信了，信里的话已经说过。现在再给 Ta 做一个小东西：一页只给 Ta 的小网页。它不是第二封信，信里写过的不用再写一遍；也不是这一年的汇总。整页围绕你想到的一个点子来做，形式跟着这个点子走，像一件只给 Ta 的小作品；可以有动画和互动，让 Ta 点一点、翻一翻会发现东西。做成什么、长什么样，都照你这个人来；里面用到的事是真发生过的，不编。可以写自己的脚本和样式，不用外部资源（图片、字体、库都不引外链），在手机上竖着看，交出完整的一份 HTML。" + (window.GenFrame && window.GenFrame.design ? ["好看", "动起来", "窄屏排版", "写法"].map(k => window.GenFrame.design[k]).join("") : ""),
-        schemaHint: "{\"html\":\"完整的一页 HTML\"}" });
-      const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这页没做出来");
-      ylPut(year, cid, { zine: html.slice(0, 60000) }); return true;   // 不叫 paper：paper 是信纸颜色
+    // 给你造一个 app（她 2026-12-26「还是很无聊」→ 放进造物集）：先由他想好造什么，再走造物集同一条写法写出来，
+    //   挂进造物集（主屏最后一页也有图标），能存东西、能在里面让他开口；信上只留一张卡片指过去
+    if (kind === "zine" || kind === "app") {
+      if (window.LazyMods && !(window.Maker && window.MakerBuild)) await window.LazyMods.load("maker");
+      const M = window.Maker, MB = window.MakerBuild; if (!M || !MB) throw new Error("造物集没载进来，再点一次");
+      const me0 = profileFor(c.id) || profile, uN0 = (me0 && me0.name) || userName(profile);
+      const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·想造什么",
+        instruction: gist + "\n\n你要亲手给 " + uN0 + " 造一个只给 Ta 的手机小 app，放进 Ta 的造物集里，以后 Ta 能一直打开来用。照你们这一年、你对 Ta 的了解和你自己的样子，想一个 Ta 真会想打开、点了会有新东西的点子：Ta 打开以后能做什么，每一步会发生什么，哪里会让你在里面亲口说话或写东西。不是第二封信，也不是这一年的汇总。"
+          + "用你自己的口气，把这个点子写成交给造 app 的人的一段要求：说清楚它是什么、怎么用、有哪几页、你在里面会怎么出现；里面用到的你们的事是真发生过的，不编。",
+        schemaHint: "{\"name\":\"app 的名字，八个字以内\",\"want\":\"交给造 app 的人的要求，一段话，六百字以内\"}" });
+      const want = String((d && d.want) || "").trim().slice(0, 1200); if (!want) throw new Error("他没想好造什么，再点一次");
+      const ins = M.buildInstruction("这是" + (c.remark || c.name) + "亲手送给" + uN0 + "的新年礼物。" + want, "", 0);
+      const { text } = await MB.writeAll((i, sofar, onText) => callAI(p, i, sofar ? [{ role: "user", content: "交出这一份。" }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }] : [{ role: "user", content: "交出这一份。" }],
+        { ...LONG_WRITE, onDelta: (x, full) => onText(full), noBi: true, tag: "maker", logLabel: "年末的信·造 app" }), ins, MB.doneHtml, () => {}, "", null);
+      const r = M.parseBuilt(text), bad = MB.syntaxBad(r.html); if (bad) throw new Error("写出来的代码读不通（" + bad + "），再点一次");
+      const app = M.newApp(Object.assign({}, r, { src: "mine", name: String((d && d.name) || r.name || "").trim() || r.name }));
+      if (M.patchApp) M.patchApp(app.id, { want: want.slice(0, 2000), giftFrom: c.id });
+      ylPut(year, cid, { gift: { appId: app.id, name: app.name, desc: app.desc || "", ts: Date.now() } }); return true;
     }
     if (kind === "score") {
       if (!it.song) throw new Error("先让他写一首歌");
