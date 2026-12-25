@@ -18137,7 +18137,7 @@ function YearLetterEnvelope({ c, it, year, onRead, small }) {
 //   底下三颗：拍一张新年合照、给我做个小东西、写一首歌，各花一次调用，做好了存在这封信上
 function YearLetterExtras({ yid, pp, fc, who }) {
   const YL = useYearLetters();
-  const [flip, setFlip] = useState(false), [busy, setBusy] = useState(""), [err, setErr] = useState("");
+  const [flip, setFlip] = useState(false), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [planOpen, setPlanOpen] = useState(false);
   if (!YL || !yid) return null;
   const it = typeof YL.item === "function" ? YL.item(yid.year, yid.cid) : (((YL.load()[yid.year] || {}).items || {})[yid.cid] || {});
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
@@ -18180,7 +18180,10 @@ function YearLetterExtras({ yid, pp, fc, who }) {
       h("div", { style: { padding: 8, background: "#fff", boxShadow: "0 6px 16px rgba(60,40,20,.16)", transform: "rotate(-1deg)" } },
         it.photo.imgKey ? h(GoodsPic, { imgKey: it.photo.imgKey, style: { width: "100%", display: "block" } }) : h("img", { src: it.photo.imgUrl, alt: "", style: { display: "block", width: "100%" } })),
       // 他是怎么想这张的（她 2026-12-26「合照也很敷衍」→ 照片底下能看到他的想法，能换个想法重拍）
-      it.photoPlan && it.photoPlan.scene ? h("div", { "data-wk": "yearletterphotoplan", style: { fontFamily: fc, fontSize: fz(12.5), lineHeight: 1.7, opacity: .75, marginTop: 10 } },
+      // 默认收着（她 2026-12-26「相片这些字能不能可以收起来」），点一下才展开
+      it.photoPlan && it.photoPlan.scene ? h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterphotoplantoggle", onClick: () => setPlanOpen(v => !v), className: "active:opacity-60",
+        style: { display: "block", marginTop: 10, padding: 0, border: "none", background: "none", color: ink, opacity: .55, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, planOpen ? "收起" : "他是怎么想这张的") : null,
+      it.photoPlan && it.photoPlan.scene && planOpen ? h("div", { "data-wk": "yearletterphotoplan", style: { fontFamily: fc, fontSize: fz(12.5), lineHeight: 1.7, opacity: .75, marginTop: 6 } },
         T(it.photoPlan.scene), it.photoPlan.his ? h("div", null, who + "：", T(it.photoPlan.his)) : null, it.photoPlan.mine ? h("div", null, "你：", T(it.photoPlan.mine)) : null) : null,
       h("div", { "data-yl-noshot": "1", className: "flex flex-wrap", style: { gap: 8, marginTop: 8 } },
         [["photo", "重拍"], ["photoNew", "换个想法重拍"]].map(([k, zh]) => h("button", { key: k, type: "button", "data-wk": "yearletterextra", "data-part": k, disabled: !!busy, onClick: () => go(k), className: "active:opacity-60 disabled:opacity-40",

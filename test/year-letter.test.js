@@ -256,3 +256,8 @@ test("小东西：放开脚本、围绕一个点子、不是汇总也不是第�
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes('["zine", "给我做个小东西", it.zine]'));
 });
+
+test("合照底下他的想法默认收着，点「他是怎么想这张的」才展开", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('[planOpen, setPlanOpen] = useState(false)') && cp.includes('it.photoPlan.scene && planOpen ?'));
+});
