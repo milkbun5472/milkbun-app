@@ -7546,13 +7546,30 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
     const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "编曲",
       instruction: (o && o.title ? "歌名：" + o.title + "\n" : "") + (o && o.style ? "曲风：" + o.style + "\n" : "") + (o && o.lyrics ? "歌词：\n" + String(o.lyrics).slice(0, 2000) + "\n" : "")
+        // 空着的他来写（她 2026-12-26「编曲试听为啥不会写曲名和歌词」）：歌名、歌词没给就一起写，写了的照原样用
+        + (!(o && o.title) || !(o && o.lyrics) ? "\n这首歌" + [!(o && o.title) ? "的歌名" : "", !(o && o.lyrics) ? "的歌词" : ""].filter(Boolean).join("和") + "还空着，你先照" + (o && o.style ? "这个曲风" : "你自己想写的") + "写出来，再给它编曲。" : "")
         + "\n照这首歌的歌词和曲风，你亲手给它写一份编曲谱：你自己定速度、调、拍子、分几段（照这首歌需要的来）、每一小节一个和弦、每一段的主旋律、用哪几样乐器。旋律要好唱、有起伏，副歌比主歌更亮更高，落在和弦里的音上；和弦进行照曲风来。整首 24 到 40 小节。",
-      schemaHint: "{\"bpm\":84,\"meter\":4,\"key\":\"调\",\"chordInst\":\"piano|guitar|strings|pad|musicbox\",\"melodyInst\":\"piano|flute|bell|strings|musicbox\",\"bass\":true,\"drums\":\"none|soft|beat\",\"sections\":[{\"name\":\"段名\",\"bars\":8,\"chords\":[\"每小节一个和弦记号，如 C、Am、F、G7\"],\"melody\":\"音名八度:拍数，空格隔开，如 E4:1 G4:0.5 R:0.5；R 是休止；这一段的拍数加起来等于小节数×拍子\"}]}" });
+      schemaHint: "{" + (!(o && o.title) ? "\"title\":\"歌名\"," : "") + (!(o && o.lyrics) ? "\"lyrics\":\"歌词，用换行分开\"," : "") + (!(o && o.style) ? "\"style\":\"曲风一句话\"," : "") + "\"bpm\":84,\"meter\":4,\"key\":\"调\",\"chordInst\":\"piano|guitar|strings|pad|musicbox\",\"melodyInst\":\"piano|flute|bell|strings|musicbox\",\"bass\":true,\"drums\":\"none|soft|beat\",\"sections\":[{\"name\":\"段名\",\"bars\":8,\"chords\":[\"每小节一个和弦记号，如 C、Am、F、G7\"],\"melody\":\"音名八度:拍数，空格隔开，如 E4:1 G4:0.5 R:0.5；R 是休止；这一段的拍数加起来等于小节数×拍子\"}]}" });
     const sc = typeof scoreNormalize === "function" ? scoreNormalize(d) : null;
     if (!sc) throw new Error("这份谱没写成，再试一次");
+    sc.title = String((o && o.title) || (d && d.title) || "").trim().slice(0, 40);
+    sc.lyrics = String((o && o.lyrics) || (d && d.lyrics) || "").trim().slice(0, 3000);
+    sc.style = String((o && o.style) || (d && d.style) || "").trim().slice(0, 80);
     return sc;
   };
   try { window.__composeScore = composeScore; } catch (e) {}
+  // 唱之前歌词还空着：让挑的那个人先写（歌名空着也一起写），一次调用
+  const writeSongText = async (cid, o) => {
+    const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("歌词空着的话，先挑一个人来写");
+    const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
+    const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "写歌",
+      instruction: (o && o.title ? "歌名：" + o.title + "\n" : "") + (o && o.style ? "曲风：" + o.style + "\n" : "")
+        + "\n写一首歌" + (o && o.style ? "，照这个曲风" : "，写什么、什么曲风你自己定") + "：" + (o && o.title ? "" : "歌名、") + (o && o.style ? "" : "曲风一句话、") + "完整的歌词，怎么分段你自己定。照你这个人会写的样子写。",
+      schemaHint: "{\"title\":\"歌名\",\"style\":\"曲风一句话\",\"lyrics\":\"歌词，用换行分开\"}" });
+    const ly = String((d && d.lyrics) || "").trim(); if (!ly) throw new Error("这首没写出来，再试一次");
+    return { title: String((o && o.title) || (d && d.title) || "").trim().slice(0, 40), style: String((o && o.style) || (d && d.style) || "").trim().slice(0, 80), lyrics: ly.slice(0, 3000) };
+  };
+  try { window.__writeSongText = writeSongText; } catch (e) {}
   // 唱出来（她 2026-12-26「再接一个 minimax」→ 做吧）：歌词＋曲风交给 MiniMax 官方写歌接口，出一首有人唱的；
   //   不另开设置：语音、视频、图像那几处填过的 MiniMax 密钥谁有用谁；音频进 aud 库，存的只是那把钥匙
   const mmMusicCred = () => {

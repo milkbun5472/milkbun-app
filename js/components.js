@@ -18348,27 +18348,29 @@ function ComposeTrySetting() {
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   const c = list.find(x => x.id === who);
   const go = async () => { if (!c || busy || typeof window.__composeScore !== "function") return; setBusy(true); setErr(""); setSc(null);
-    try { setSc(await window.__composeScore(c.id, { title, style, lyrics })); } catch (e) { setErr(String((e && e.message) || e).slice(0, 80)); } finally { setBusy(false); } };
+    try { const r = await window.__composeScore(c.id, { title, style, lyrics }); if (!title.trim() && r.title) setTitle(r.title); if (!lyrics.trim() && r.lyrics) setLyrics(r.lyrics); if (!style.trim() && r.style) setStyle(r.style); setSc(r); } catch (e) { setErr(String((e && e.message) || e).slice(0, 80)); } finally { setBusy(false); } };
   const inp = { width: "100%", marginTop: 6, padding: "8px 10px", borderRadius: 8, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: fz(13), outline: "none" };
   return h("div", { "data-wk": "composetry", style: { margin: "14px 0", padding: 14, borderRadius: 14, border: "1px solid " + t.line, background: t.bg2 } },
     h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(15), color: t.ink } }, "编曲试听（测试）"),
-    h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginTop: 3, lineHeight: 1.5 } }, "挑一个人，写歌词和曲风，他写一份谱，手机自己弹给你听。花一次调用。"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginTop: 3, lineHeight: 1.5 } }, "挑一个人，歌名、曲风、歌词想写就写，空着的他来写，再写一份谱，手机自己弹给你听。花一次调用。"),
     h("div", { className: "flex", style: { gap: 8, overflowX: "auto", marginTop: 10, paddingBottom: 2 } },
       list.length ? list.map(x => h("button", { key: x.id, type: "button", onClick: () => setWho(x.id), className: "active:opacity-70",
         style: { flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, opacity: who === x.id ? 1 : .55 } },
         h(Avatar, { character: x, size: 36 }), h("span", { style: { fontFamily: F_BODY, fontSize: fz(10.5), color: t.sub } }, x.remark || x.name)))
         : h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog } }, "还没有跟谁聊过天")),
     h("input", { "data-wk": "input", value: title, onChange: e => setTitle(e.target.value), placeholder: "歌名（可空）", style: inp }),
-    h("input", { "data-wk": "input", value: style, onChange: e => setStyle(e.target.value), placeholder: "曲风一句话", style: inp }),
-    h("textarea", { "data-wk": "input", value: lyrics, onChange: e => setLyrics(e.target.value), placeholder: "歌词", rows: 5, style: Object.assign({}, inp, { resize: "vertical" }) }),
-    h("button", { type: "button", "data-wk": "composego", onClick: go, disabled: !c || busy || !(style.trim() || lyrics.trim()), className: "active:opacity-70 disabled:opacity-40",
+    h("input", { "data-wk": "input", value: style, onChange: e => setStyle(e.target.value), placeholder: "曲风一句话（可空）", style: inp }),
+    h("textarea", { "data-wk": "input", value: lyrics, onChange: e => setLyrics(e.target.value), placeholder: "歌词（可空，空着他来写）", rows: 5, style: Object.assign({}, inp, { resize: "vertical" }) }),
+    h("button", { type: "button", "data-wk": "composego", onClick: go, disabled: !c || busy, className: "active:opacity-70 disabled:opacity-40",
       style: { marginTop: 10, padding: "8px 16px", borderRadius: 10, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(13) } }, busy ? (c ? (c.remark || c.name) + " 在写谱…" : "在写…") : c ? "让 " + (c.remark || c.name) + " 编曲" : "先挑一个人"),
     err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6 } }, err) : null,
     sc ? h("div", { style: { marginTop: 12, color: t.ink } }, h(MusicScorePlayer, { score: sc, title: title || "无题" })) : null,
     h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, lineHeight: 1.5 } }, "唱出来：把上面的歌词和曲风交给 MiniMax，出一首有人唱的，自动收进一起听的「TA 写的歌」。要先在设置里填过 MiniMax 密钥（语音、视频、图像任一处），按 MiniMax 那边计费，一首要等一两分钟。"),
-      h("button", { type: "button", "data-wk": "singgo", disabled: singBusy || !lyrics.trim(), onClick: async () => { setSingBusy(true); setErr(""); setSung("");
-          try { setSung(await window.__singSong({ title, style, lyrics, gender: c ? c.gender : "", who: c ? (c.remark || c.name) : "" })); } catch (e) { setErr(String((e && e.message) || e).slice(0, 100)); } finally { setSingBusy(false); } }, className: "active:opacity-70 disabled:opacity-40",
+      h("button", { type: "button", "data-wk": "singgo", disabled: singBusy || !(lyrics.trim() || c), onClick: async () => { setSingBusy(true); setErr(""); setSung("");
+          try { let o = { title, style, lyrics };
+            if (!lyrics.trim()) { o = await window.__writeSongText(c && c.id, o); setTitle(o.title); setStyle(o.style); setLyrics(o.lyrics); }
+            setSung(await window.__singSong(Object.assign({}, o, { gender: c ? c.gender : "", who: c ? (c.remark || c.name) : "" }))); } catch (e) { setErr(String((e && e.message) || e).slice(0, 100)); } finally { setSingBusy(false); } }, className: "active:opacity-70 disabled:opacity-40",
         style: { marginTop: 8, padding: "8px 16px", borderRadius: 10, border: "1px solid " + t.ink, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }, singBusy ? "在唱，要等一两分钟…" : "唱出来"),
       sung ? h("div", { style: { marginTop: 10, color: t.ink } }, h(SungAudio, { k: sung, title: title || "试听" })) : null));
 }
