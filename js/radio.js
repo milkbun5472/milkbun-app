@@ -647,14 +647,31 @@
   // 画一张节目照（她：「正面也可以选择生图替换掉头像显示」）：几位主持在录音间里；有参考照的锁脸
   const pickOne = a => a[Math.floor(Math.random() * a.length)];
   // 一律画主持的脸（她 2026-12-07「电台生图能不能强制生脸，不生别的」）：主持是画面主体、脸清楚；这一期那一幕只当他身后的地方
-  const FACE_FRAMES = ["胸口以上的近景，正脸看镜头", "半身，三分之二侧脸，眼睛没看镜头", "近景抓拍，正在笑或者正要开口", "半身，靠着什么东西，看向镜头"];
-  const faceLine = hosts => hosts.length ? "画面主体是" + hosts.map(c => c.name).join("、") + (hosts.length > 1 ? "同框" : "") + "，" + pickOne(FACE_FRAMES) + "；脸要清楚、占画面的大块，" + (hosts.length > 1 ? "每个人的脸都看得见；" : "") + "不画空镜、不画只有东西的特写、不画背影。长相：" +
-    hosts.map(c => c.name + "：" + S(c.appearance || "").slice(0, 160)).join("；") + "。" : "";
-  async function drawShow(show, hosts) {
+  // 每次重画都要真的换一张（她 2026-12-25「都是直直看镜头，重画也不会换衣服换姿势」）：原来取景只有四种、一半看镜头，
+  //   参考照又没说只认脸，画出来就照抄那张的衣服、姿势、背景。现在远近、姿势、视线、地点、衣服分开抽，都避开上一张用过的
+  const SHOTS = {
+    frame: ["胸口以上的近景", "半身，人偏在画面一边，另一边留空", "半身，镜头略高一点往下", "大半身，能看见手在做什么", "三分之二侧脸的近景", "侧脸，轮廓对着镜头"],
+    pose: ["身体朝着侧边，转过一点脸来", "一只手撑着头", "侧靠着身边的什么", "微微往前探着身子", "手上正忙着一件小事", "走着走着停下来", "往后靠着，整个人是松的", "正在笑，或者正要开口说话"],
+    gaze: ["看着画面外的一处，没看镜头", "垂着眼，看着手上", "看向身边的什么", "眼睛看着远处", "刚抬眼看到镜头"],
+    place: ["屋里靠窗的地方", "夜里的街上", "车里", "阳台或者楼顶", "一家小店里", "楼梯上", "一排书架前", "照节目的调性你来定"]
+  };
+  const pickNew = (arr, last) => { const a = arr.length > 1 ? arr.filter(x => x !== last) : arr; return pickOne(a.length ? a : arr); };
+  // 抽一套新的；last＝这档节目（这一期）上一张用的那套。wears(id)＝TA 衣柜里那几身，锁了固定服装就穿锁的
+  function rollShot(hosts, last, wears) {
+    const L = last || {}, r = {}; Object.keys(SHOTS).forEach(k => { r[k] = pickNew(SHOTS[k], L[k]); });
+    r.wear = {}; hosts.forEach(c => { const lock = S(c.photoOutfit), sets = lock ? [] : ((typeof wears === "function" && wears(c.id)) || []).map(S).filter(Boolean);
+      r.wear[c.id] = lock || (sets.length ? pickNew(sets, (L.wear || {})[c.id]) : ""); });
+    return r;
+  }
+  const faceLine = (hosts, r) => hosts.length ? "画面主体是" + hosts.map(c => c.name).join("、") + (hosts.length > 1 ? "同框" : "") + "。取景：" + r.frame + "；姿势：" + r.pose + "；视线：" + r.gaze + "。脸要清楚、占画面的大块，" + (hosts.length > 1 ? "每个人的脸都看得见；" : "") + "不画空镜、不画只有东西的特写、不画背影。长相：" +
+    hosts.map(c => c.name + "：" + S(c.appearance || "").slice(0, 160)).join("；") + "。穿的：" +
+    hosts.map(c => c.name + "：" + (r.wear[c.id] || "照 TA 的性子另配一身，不是参考照里那件")).join("；") + "。" +
+    (hosts.some(c => c.refPhoto) ? "参考照只用来认脸：五官、发型发色照它；它的衣服、姿势、表情、视线、镜头角度和背景都不要，照上面写的画。" : "") : "";
+  async function drawShow(show, hosts, wears) {
     if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
-    const names = hosts.map(c => c.name).join("、");
+    const names = hosts.map(c => c.name).join("、"), r = rollShot(hosts, show.shot, wears);
     const prompt = "一张电台节目的封面照：节目叫「" + (show.name || "") + "」，是" + typeOf(show).zh + "节目" +
-      (S(show.desc) ? "（" + S(show.desc).slice(0, 80) + "）" : "") + "，主持是 " + names + "。" + faceLine(hosts) + "氛围照节目的调性来，像一张有情绪的唱片封面；不一定要画录音间和麦克风。方形构图，画面里不要任何文字、台标、水印。";
+      (S(show.desc) ? "（" + S(show.desc).slice(0, 80) + "）" : "") + "，主持是 " + names + "。" + faceLine(hosts, r) + "地点：" + r.place + "。氛围照节目的调性来，像一张有情绪的唱片封面；不一定要画录音间和麦克风。方形构图，画面里不要任何文字、台标、水印。";
     // 谁有参考照带谁的（她 2026-12-06「谁有带谁的」）：原来要每位主持都有才带，缺一位就一张不带
     const refs = hosts.map(c => c.refPhoto).filter(Boolean);
     const out = await generateSelfieImage(prompt, refs.length ? refs.slice(0, 10) : null, { size: "1024x1024" });
@@ -662,19 +679,20 @@
     if (!blob) throw new Error("没拿到图");
     const key = "img_radio_" + show.id + "_" + Date.now().toString(36);
     await idbImgPut(key, blob);
-    patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { img: key, face: "img" }) : x) }));
+    patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { img: key, face: "img", shot: r }) : x) }));
     return key;
   }
 
   // 每一期单独一张（她 2026-12-05「为啥不能每一期单独一张照」）：照这一期讲了什么画，主持在场的话锁脸
-  async function drawEp(ep, show, hosts) {
+  async function drawEp(ep, show, hosts, wears) {
     if (typeof imgApiReady !== "function" || !imgApiReady()) throw new Error("先去 设置·图像API 配一下");
     const talk = (ep.segs || []).filter(x => x.kind !== "song").map(x => S(x.text)).join(" ").slice(0, 260);
     const songs = (ep.segs || []).filter(x => x.kind === "song" && (x.song || x.want)).map(x => (x.song || x.want).title).slice(0, 4).join("、");
     // 别每张都是对着麦克风（她 2026-12-05「感觉会每一张都是他们对着录音设备」）：先用录这一期时写下的那一幕；
     //   没有的（旧的几期）随机挑一种取景，录音间只是其中很少的一种
     const place = S(ep.scene) ? "他身后是这一期里的这一幕：" + S(ep.scene) : "他在这一期聊到的某个地方，下了节目在做别的事";
-    const prompt = "电台节目「" + (show.name || "") + "」这一期《" + (ep.title || "") + "》的配图。这一期聊了：" + talk + (songs ? "。放了：" + songs : "") + "。" + faceLine(hosts) + place +
+    const r = rollShot(hosts, ep.shot || show.shot, wears);
+    const prompt = "电台节目「" + (show.name || "") + "」这一期《" + (ep.title || "") + "》的配图。这一期聊了：" + talk + (songs ? "。放了：" + songs : "") + "。" + faceLine(hosts, r) + place +
       "。不要画录音间、麦克风、耳机、调音台、电台设备，除非那一幕本来就是。方形构图，画面里不要任何文字、台标、水印。";
     const refs = hosts.map(c => c.refPhoto).filter(Boolean);
     const out = await generateSelfieImage(prompt, refs.length ? refs.slice(0, 10) : null, { size: "1024x1024" });
@@ -682,7 +700,7 @@
     if (!blob) throw new Error("没拿到图");
     const key = "img_radio_ep_" + ep.id + "_" + Date.now().toString(36);
     await idbImgPut(key, blob);
-    patchEp(ep.id, () => ({ img: key }));
+    patchEp(ep.id, () => ({ img: key, shot: r }));
     patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { face: "img" }) : x) }));
     return key;
   }
@@ -756,7 +774,7 @@
       if (ok) { const e = load().eps.find(x => x.showId === show.id); if (e) onEp(e.id); } else if (props.toast) props.toast("这一期没录成，再点一次");
     };
     useEffect(() => { if (autoGo) go(); }, []);
-    const draw = () => { if (drawing) return; setDrawing(true); drawShow(show, hs).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawing(false)); };
+    const draw = () => { if (drawing) return; setDrawing(true); drawShow(show, hs, props.wearsOf).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawing(false)); };
     const people = (zh, list) => list.length ? h("div", { className: "flex items-center", style: { gap: 10, marginTop: 10 } },
       h("span", { style: { width: 30, fontFamily: F_BODY, fontSize: fs(11.5), color: RT.fog } }, zh),
       h("div", { className: "flex flex-wrap", style: { gap: "6px 12px" } }, list.map(c => h("span", { key: c.id, className: "flex items-center", style: { gap: 5, fontFamily: F_BODY, fontSize: fs(13), color: RT.sub } }, h(Avatar, { character: c, size: 22, radius: 999 }), c.name)))) : null;
@@ -1075,7 +1093,7 @@
         h("button", { "data-wk": "radiofavep", "data-on": favEp(ep.id) ? "1" : "0", onClick: () => flipFav("eps", ep.id), "aria-label": "收藏这一期", className: "active:opacity-60", style: { flexShrink: 0, width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", color: favEp(ep.id) ? "#f2c76b" : "rgba(255,255,255,.75)" } }, IcStar(20, favEp(ep.id))),
 ),
       h("div", { className: "flex items-center", style: { gap: 14, padding: "2px 22px 0 80px" } },
-        h("button", { "data-wk": "radiodrawep", onClick: () => { if (drawingEp) return; setDrawingEp(true); drawEp(ep, show, hosts).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawingEp(false)); }, className: "active:opacity-60",
+        h("button", { "data-wk": "radiodrawep", onClick: () => { if (drawingEp) return; setDrawingEp(true); drawEp(ep, show, hosts, props.wearsOf).catch(e => props.toast && props.toast(String((e && e.message) || e).slice(0, 60))).finally(() => setDrawingEp(false)); }, className: "active:opacity-60",
           style: { flexShrink: 0, minHeight: 30, padding: "0 4px", fontFamily: F_BODY, fontSize: fs(12), color: "rgba(255,255,255,.8)", textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: "rgba(255,255,255,.35)" } }, drawingEp ? "在画…" : ep.img ? "重画这期" : "画这一期"),
         bgPic ? h(SaveImgBtn, { k: bgPic, name: (show.name || "电台") + "·" + (ep.img ? ep.title || "这一期" : "节目照"), color: "rgba(255,255,255,.8)", wk: "radiosaveep" }) : null,
         pic ? h("button", { "data-wk": "radioface", onClick: () => patch(d => ({ shows: d.shows.map(x => x.id === show.id ? Object.assign({}, x, { face: useImg ? "avatar" : "img" }) : x) })), className: "active:opacity-60",
@@ -1199,6 +1217,6 @@
   const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { voteWinner, regulars, FLOW, defaultName, HOW, slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  window.RadioKit = { rollShot, faceLine, SHOTS, voteWinner, regulars, FLOW, defaultName, HOW, slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
   window.RadioApp = RadioApp;
 })();

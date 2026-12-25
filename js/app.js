@@ -43701,6 +43701,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     findSong: radioFindSong,
     userName: userName(profile),
     callIn: radioCallIn,
+    // 画节目照时换衣服：TA 衣柜里真有的那几身，一身一条
+    wearsOf: id => (typeof closetGroups === "function" ? closetGroups(((carryRef.current || {})[id] || {}).outfit) : []).reduce((a, g) => a.concat((g.sets || []).map(x => String(x.name || "").trim() + (x.note ? "，" + String(x.note).replace(/\s+/g, " ").trim().slice(0, 100) : "")).filter(Boolean)), []),
     gen: radioGen,
     // 发到聊天里（她 2026-12-05）：一张电台卡进 TA 的私聊，算她发的；TA 什么时候回由她在聊天里点（不当场替 TA 开口）
     onShare: (c, r) => {
