@@ -26,5 +26,8 @@ test("年前：文字补年味和那一身，海报上有灯笼、窗花、福",
 test("情人节海报：飘的心形、缎带结、玫瑰", () => {
   const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
   const seg = src.slice(src.indexOf('cur.lim.deco === "valentine" ?'), src.indexOf("fall ? [leaf("));
-  assert.ok(seg.includes('heart("h1"') && seg.includes('key: "bow"') && seg.includes('key: "rose"'));
+  assert.ok(seg.includes('heart("h1"') && seg.includes('key: "letter"') && seg.includes('key: "rose"') && !seg.includes('"#e8607a"'));
+});
+test("2027 起的场合里没有「照常上班」那一格", () => {
+  L.filter(x => x.from >= "2027-01-01").forEach(x => assert.ok(!x.rolls.some(r => r.includes("上班")), x.id));
 });

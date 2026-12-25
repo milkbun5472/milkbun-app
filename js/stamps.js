@@ -829,7 +829,7 @@
   }
   // 每期限时主题一套颜色：[海报底色, 字和边的亮色]。新的一期加一行，海报、左边小邮票、邮戳圈都跟着变（她 2026-10-27：「为啥每次都要截图才去补」）
   // 2027 全年那 21 期（2026-12-26）各配一对底色和亮色；这一行别折（测试按一行读）
-  const LIM_TONE = { autumn: ["#4a2e1c", "#d9a25a"], onsen: ["#1f3a44", "#9fd0d6"], xmas: ["#1d3a2c", "#e3b65c"], newyear: ["#1f2a44", "#d8c7f0"], spring: ["#7a1f1a", "#f3c766"],     valentine: ["#5a1e2c", "#f0a3b5"], circus: ["#4a1c1c", "#f2c14e"], whiteday: ["#3e4658", "#f4f1ea"], heian: ["#3d2a3a", "#e9b9c9"], aprilfool: ["#2b3a52", "#f6d365"], rain: ["#2a3a46", "#a9c3d1"], travel: ["#3a3324", "#e8c98f"], "520": ["#5c1a2b", "#ff8fa8"], duanwu: ["#1f3a2a", "#c6e0a3"], grad: ["#1f2b44", "#e4c77d"], sea: ["#123a4a", "#9fe0e6"], matsuri: ["#2a1a3a", "#ffb36b"], qixi: ["#1e2250", "#e7c8f5"], racing: ["#1a1a1a", "#e8473a"], midautumn: ["#2a2240", "#f3d98a"], magic: ["#24204a", "#c9b6ff"], cyber: ["#140f2a", "#3ff0e0"], firstsnow: ["#2c3644", "#eef3f8"], youth: ["#21405a", "#bfe3f2"] };
+  const LIM_TONE = { autumn: ["#4a2e1c", "#d9a25a"], onsen: ["#1f3a44", "#9fd0d6"], xmas: ["#1d3a2c", "#e3b65c"], newyear: ["#1f2a44", "#d8c7f0"], spring: ["#7a1f1a", "#f3c766"],     valentine: ["#3a1420", "#e8c4a8"], circus: ["#4a1c1c", "#f2c14e"], whiteday: ["#3e4658", "#f4f1ea"], heian: ["#3d2a3a", "#e9b9c9"], aprilfool: ["#2b3a52", "#f6d365"], rain: ["#2a3a46", "#a9c3d1"], travel: ["#3a3324", "#e8c98f"], "520": ["#5c1a2b", "#ff8fa8"], duanwu: ["#1f3a2a", "#c6e0a3"], grad: ["#1f2b44", "#e4c77d"], sea: ["#123a4a", "#9fe0e6"], matsuri: ["#2a1a3a", "#ffb36b"], qixi: ["#1e2250", "#e7c8f5"], racing: ["#1a1a1a", "#e8473a"], midautumn: ["#2a2240", "#f3d98a"], magic: ["#24204a", "#c9b6ff"], cyber: ["#140f2a", "#3ff0e0"], firstsnow: ["#2c3644", "#eef3f8"], youth: ["#21405a", "#bfe3f2"] };
   // 时间线卡（群里 2026-10-29「除了 if 卡也可以调节时间线」）：同一个他，换一个时间点
   const TIME_ZH = { before: "认识你之前", early: "刚认识那阵子", later1: "一年后", laterN: "几年后" };
   function StampBookApp(props) {
@@ -1087,17 +1087,20 @@
         })() : null,
         // 2027 那几期的海报装饰（她 2026-12-26「一期一期画」）：一期一个，只加在边角，不动整张模板
         cur.lim && cur.lim.deco === "valentine" ? (() => {
-          // 情人节：几颗小心形从下沿慢慢往上飘、淡出；右上角系着一个缎带结，左下斜着一枝玫瑰
-          const heart = (k, left, delay, dur, sz, col) => h("svg", { key: k, viewBox: "0 0 24 22", style: { position: "absolute", left: left + "%", bottom: -20, width: sz, height: sz, opacity: 0, pointerEvents: "none", animation: "stRise " + dur + "s ease-in " + delay + "s infinite" } },
-            h("path", { d: "M12 21 C 5 15, 0 11, 0 6 C 0 2.5, 2.8 0, 6 0 C 8.5 0, 10.5 1.4, 12 3.6 C 13.5 1.4, 15.5 0, 18 0 C 21.2 0, 24 2.5, 24 6 C 24 11, 19 15, 12 21 Z", fill: col }));
-          const bow = h("svg", { key: "bow", viewBox: "0 0 60 40", style: { position: "absolute", right: 10, top: 8, width: 64, height: 43, pointerEvents: "none" } },
-            h("path", { d: "M30 18 C 18 4, 4 6, 6 16 C 8 26, 22 24, 30 18 Z", fill: "#e8607a" }), h("path", { d: "M30 18 C 42 4, 56 6, 54 16 C 52 26, 38 24, 30 18 Z", fill: "#d84a66" }),
-            h("path", { d: "M28 20 L 20 38 L 25 35 L 27 39 L 30 22 Z M32 20 L 40 38 L 35 35 L 33 39 L 30 22 Z", fill: "#c93d5a" }), h("ellipse", { cx: 30, cy: 18, rx: 5, ry: 4.5, fill: "#f08aa0" }));
-          const rose = h("svg", { key: "rose", viewBox: "0 0 40 60", style: { position: "absolute", left: 6, top: "62%", width: 44, height: 66, opacity: .7, transform: "rotate(-18deg)", pointerEvents: "none" } },
-            h("path", { d: "M20 22 C 19 34, 21 46, 18 58", stroke: "#5b8a5a", strokeWidth: 2, fill: "none" }), h("path", { d: "M19 38 C 10 34, 8 40, 6 42 C 12 44, 16 42, 19 38 Z", fill: "#6a9a68" }),
-            h("circle", { cx: 20, cy: 14, r: 11, fill: "#c93d5a" }), h("path", { d: "M12 12 C 16 6, 24 6, 28 12 M14 17 C 18 11, 24 12, 26 18 M17 14 C 20 10, 23 12, 22 16", stroke: "#8f2340", strokeWidth: 1.2, fill: "none" }));
-          return [h("style", { key: "vls" }, "@keyframes stRise{0%{transform:translateY(0) scale(.8);opacity:0}15%{opacity:.75}100%{transform:translateY(-420px) scale(1.1);opacity:0}}"),
-            heart("h1", 12, 0, 9, 14, "#f0a3b5"), heart("h2", 28, 3.2, 11, 10, "#e8607a"), heart("h3", 70, 1.4, 10, 16, "#f0a3b5"), heart("h4", 84, 5, 12, 11, "#ffc2cf"), heart("h5", 50, 6.6, 9.5, 9, "#e8607a"), bow, rose];
+          // 情人节：酒红底上只用一种香槟金的细线——右上一枝线描玫瑰，左下一封火漆封口的信，几颗线描小心慢慢往上飘
+          //   （她 2026-12-26「好土啊这个颜色」：上一版粉红缎带结、红玫瑰、粉心，太甜）
+          const G = "#e8c4a8";
+          const heart = (k, left, delay, dur, sz) => h("svg", { key: k, viewBox: "0 0 24 22", style: { position: "absolute", left: left + "%", bottom: -20, width: sz, height: sz, opacity: 0, pointerEvents: "none", animation: "stRise " + dur + "s ease-in " + delay + "s infinite" } },
+            h("path", { d: "M12 20 C 5 14, 1 10.5, 1 6.2 C 1 3.2, 3.4 1, 6.2 1 C 8.4 1, 10.4 2.3, 12 4.4 C 13.6 2.3, 15.6 1, 17.8 1 C 20.6 1, 23 3.2, 23 6.2 C 23 10.5, 19 14, 12 20 Z", fill: "none", stroke: G, strokeWidth: 1.3 }));
+          const rose = h("svg", { key: "rose", viewBox: "0 0 50 80", style: { position: "absolute", right: 14, top: 10, width: 46, height: 74, opacity: .75, pointerEvents: "none" } },
+            h("path", { d: "M25 30 C 24 46, 27 60, 22 78", stroke: G, strokeWidth: 1.1, fill: "none" }),
+            h("path", { d: "M24 48 C 14 42, 10 48, 8 51 C 15 53, 20 52, 24 48 Z M26 58 C 35 53, 40 58, 42 61 C 35 63, 30 62, 26 58 Z", fill: "none", stroke: G, strokeWidth: 1 }),
+            h("path", { d: "M25 30 C 15 30, 11 22, 13 14 C 16 18, 19 19, 22 18 C 20 12, 23 6, 25 4 C 27 6, 30 12, 28 18 C 31 19, 34 18, 37 14 C 39 22, 35 30, 25 30 Z M19 18 C 22 23, 28 23, 31 18", fill: "none", stroke: G, strokeWidth: 1.1 }));
+          const letter = h("svg", { key: "letter", viewBox: "0 0 60 40", style: { position: "absolute", left: 12, top: "66%", width: 56, height: 37, opacity: .6, transform: "rotate(-10deg)", pointerEvents: "none" } },
+            h("rect", { x: 1, y: 1, width: 58, height: 38, rx: 2, fill: "none", stroke: G, strokeWidth: 1.1 }), h("path", { d: "M1 2 L30 22 L59 2", fill: "none", stroke: G, strokeWidth: 1.1 }),
+            h("circle", { cx: 30, cy: 22, r: 5.5, fill: "#8f2a3c", stroke: G, strokeWidth: .8 }));
+          return [h("style", { key: "vls" }, "@keyframes stRise{0%{transform:translateY(0) scale(.8);opacity:0}15%{opacity:.6}100%{transform:translateY(-420px) scale(1.05);opacity:0}}"),
+            heart("h1", 14, 0, 11, 12), heart("h2", 32, 3.6, 13, 9), heart("h3", 72, 1.6, 12, 13), heart("h4", 86, 6, 14, 9), rose, letter];
         })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
