@@ -358,3 +358,8 @@ test("小报里每张画底下一行小字写画的是什么", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes("每张画底下一行小字，直接写画上的东西"));
 });
+
+test("年度小报的回忆不复述事情，篇幅花在他自己这边，长短不限", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("不用把事情再讲一遍，一两句点到是哪件就够，篇幅花在你自己这边") && app.includes("想写多长写多长"));
+});
