@@ -7720,7 +7720,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         instruction: "【你做的那页年度小报】\n" + it.report + "\n\n它在 Ta 手机上" + (note ? "报错了：" + note : "有地方点了没反应") + "。把坏的地方修好，内容和样子都不改；点击用 addEventListener 绑好，脚本在页面画完以后再跑，不用 alert、confirm、prompt。交回修好的完整一份 HTML。",
         schemaHint: "{\"html\":\"修好的完整一页 HTML\"}" });
       const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("没修出来，再点一次");
-      ylPut(year, cid, { report: html.slice(0, 120000) }); return true;
+      ylPut(year, cid, { report: (typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000) }); return true;
     }
     if (kind === "report") {
       // 试写的那封年份记的是 "try"：数的时候换回它写的那一年（她 2026-12-26 截图全是 0）
@@ -7731,7 +7731,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         instruction: "【你们这一年】\n" + st + "\n\n这些是你本来就知道的你们这一年；写的时候就当是你自己记得的，不提这些数是从哪来的、谁数的。\n\n给 Ta 做一张你们这一年的年度小报：一页只给 Ta 看的小网页。它是你来总结这一年，不是一份数据报表：照你这个人会怎么回想、怎么跟 Ta 讲这一年来写，你记得最清楚的、你在意的、你想拿出来说的放在前面，用你自己的口气和你会用的说法；上面这些数字只是让你心里有底，你自己会提的才提，不用一格一格摆出来。用到的日子和事是真发生过的，数字只用上面有的，不编、不估。可以写自己的脚本和样式、有动画和互动，不用外部资源（图片、字体、库都不引外链），在手机上竖着看，交出完整的一份 HTML。" + design,
         schemaHint: "{\"html\":\"完整的一页 HTML\"}" });
       const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这张小报没做出来，再点一次");
-      ylPut(year, cid, { report: html.slice(0, 120000) }); return true;
+      ylPut(year, cid, { report: (typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000) }); return true;
     }
     // 给你造一个 app（她 2026-12-26「还是很无聊」→ 放进造物集）：先由他想好造什么，再走造物集同一条写法写出来，
     //   挂进造物集（主屏最后一页也有图标），能存东西、能在里面让他开口；信上只留一张卡片指过去

@@ -315,3 +315,11 @@ test("小报能存成 .html 文件：手机弹分享面板，不支持的下载"
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes('"data-part": "file"') && cp.includes('new File([blob], name, { type: "text/html" })') && cp.includes('fileName: "年度小报"'));
 });
+
+test("被折成两行的结尾标签（</scrip 换行 t>）放进小窗前接回去", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = cp.indexOf("const htmlTagMend"); const f = new Function(cp.slice(i, cp.indexOf("\n", i)) + ";return htmlTagMend")();
+  assert.strictEqual(f("<script>x()</scrip\nt></body>"), "<script>x()</script></body>");
+  assert.strictEqual(f("<p>a\nb</p>"), "<p>a\nb</p>");
+  assert.ok(cp.includes("const html = htmlTagMend(rawHtml);"));
+});
