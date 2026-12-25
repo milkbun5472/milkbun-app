@@ -41,8 +41,8 @@ test("马戏团：重点是马戏团风的画面，不写幕后干活、不写�
   assert.ok(!x.line.includes("故事放轻") && x.line.includes("从马戏团里这一刻你们俩之间真会发生的事找故事") && x.fit.includes("台上表演的那一身行头"));
   assert.ok(!/幕后|搭台|赶路/.test(x.line + x.fit + x.rolls.join("")));
 });
-test("白色情人节海报：回礼盒、白花枝、飘的花瓣", () => {
+test("白色情人节海报：实心渐变的白缎带、糖、柔光（不跟情人节同一种细线）", () => {
   const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
   const seg = src.slice(src.indexOf('cur.lim.deco === "whiteday" ?'), src.indexOf("fall ? [leaf("));
-  assert.ok(seg.includes('key: "box"') && seg.includes('key: "sprig"') && seg.includes('petal("p1"'));
+  assert.ok(seg.includes('key: "ribbon"') && seg.includes('candy("c1"') && !seg.includes('key: "sprig"'));
 });
