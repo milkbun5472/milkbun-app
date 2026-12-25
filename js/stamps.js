@@ -829,7 +829,7 @@
   }
   // 每期限时主题一套颜色：[海报底色, 字和边的亮色]。新的一期加一行，海报、左边小邮票、邮戳圈都跟着变（她 2026-10-27：「为啥每次都要截图才去补」）
   // 2027 全年那 21 期（2026-12-26）各配一对底色和亮色；这一行别折（测试按一行读）
-  const LIM_TONE = { autumn: ["#4a2e1c", "#d9a25a"], onsen: ["#1f3a44", "#9fd0d6"], xmas: ["#1d3a2c", "#e3b65c"], newyear: ["#1f2a44", "#d8c7f0"], spring: ["#7a1f1a", "#f3c766"],     valentine: ["#3a1420", "#e8c4a8"], circus: ["#3e1a1a", "#e2c27a"], whiteday: ["#43405e", "#f4f1ea"], heian: ["#3d2a3a", "#e9b9c9"], aprilfool: ["#2b3a52", "#f6d365"], rain: ["#2a3a46", "#a9c3d1"], travel: ["#3a3324", "#e8c98f"], "520": ["#5c1a2b", "#ff8fa8"], duanwu: ["#1f3a2a", "#c6e0a3"], grad: ["#1f2b44", "#e4c77d"], sea: ["#123a4a", "#9fe0e6"], matsuri: ["#2a1a3a", "#ffb36b"], qixi: ["#1e2250", "#e7c8f5"], racing: ["#1a1a1a", "#e8473a"], midautumn: ["#2a2240", "#f3d98a"], magic: ["#24204a", "#c9b6ff"], cyber: ["#140f2a", "#3ff0e0"], firstsnow: ["#2c3644", "#eef3f8"], youth: ["#21405a", "#bfe3f2"] };
+  const LIM_TONE = { autumn: ["#4a2e1c", "#d9a25a"], onsen: ["#1f3a44", "#9fd0d6"], xmas: ["#1d3a2c", "#e3b65c"], newyear: ["#1f2a44", "#d8c7f0"], spring: ["#7a1f1a", "#f3c766"],     valentine: ["#3a1420", "#e8c4a8"], circus: ["#3e1a1a", "#e2c27a"], whiteday: ["#43405e", "#f4f1ea"], heian: ["#3d2a3a", "#e9b9c9"], aprilfool: ["#2b3a52", "#f6d365"], rain: ["#2a3a46", "#a9c3d1"], travel: ["#3a3324", "#e8c98f"], "520": ["#5c1a2b", "#ff8fa8"], duanwu: ["#1f3a2a", "#c6e0a3"], grad: ["#1f2b44", "#e4c77d"], sea: ["#123a4a", "#9fe0e6"], matsuri: ["#2a1a3a", "#ffb36b"], qixi: ["#1e2250", "#e7c8f5"], racing: ["#1a1a1a", "#e8473a"], midautumn: ["#2a2240", "#f3d98a"], magic: ["#24204a", "#c9b6ff"], cyber: ["#140f2a", "#3ff0e0"], firstsnow: ["#2c3644", "#eef3f8"], youth: ["#21405a", "#bfe3f2"], halloween27: ["#2a1f4a", "#c8b8f0"] };
   // 时间线卡（群里 2026-10-29「除了 if 卡也可以调节时间线」）：同一个他，换一个时间点
   const TIME_ZH = { before: "认识你之前", early: "刚认识那阵子", later1: "一年后", laterN: "几年后" };
   function StampBookApp(props) {
@@ -1337,6 +1337,52 @@
             [[42, 14], [108, 20], [138, 10], [196, 18], [256, 14], [20, 24], [164, 26]].map((q, i) => h("rect", { key: i, x: q[0], y: q[1], width: 2, height: 2, fill: i % 2 ? C2 : C1 })));
           return [h("style", { key: "cys" }, "@keyframes stNeon{0%,100%{opacity:1}46%{opacity:1}47%{opacity:.25}48%{opacity:1}49%{opacity:.4}50%{opacity:1}}@keyframes stGlitch{0%,100%{opacity:0;transform:translate(0,0)}61%{opacity:.9;transform:translate(-8px,40px)}62%{opacity:0}83%{opacity:.7;transform:translate(10px,160px)}84%{opacity:0}}"),
             scan, skyline, sign, glitch];
+        })() : null,
+        cur.lim && cur.lim.deco === "halloween27" ? (() => {
+          // 万圣夜 2027（她 2026-12-26「做跟今年不一样的」）：今年是南瓜、蝙蝠、蛛网的橘紫；这期换成一座古堡的夜——
+          //   紫月挂在上方，底下一排尖顶古堡剪影；几只半透明的小幽灵从下往上慢慢浮、左右摆；下沿一排蜡烛，火苗一跳一跳
+          const moon = h("div", { key: "moon", style: { position: "absolute", right: 18, top: 14, width: 56, height: 56, borderRadius: 999, background: "radial-gradient(circle at 42% 40%, #f2ecff, #c8b8f0 60%, #9a86d8)", boxShadow: "0 0 40px 10px rgba(200,184,240,.3)", opacity: .75, pointerEvents: "none" } });
+          const castle = h("svg", { key: "castle", viewBox: "0 0 300 80", preserveAspectRatio: "none", style: { position: "absolute", left: 0, right: 0, bottom: 34, width: "100%", height: 80, pointerEvents: "none" } },
+            h("path", { d: "M0 80 L0 56 L20 56 L20 40 L26 30 L32 40 L32 56 L60 56 L60 34 L66 34 L66 20 L72 8 L78 20 L78 34 L84 34 L84 56 L120 56 L120 46 L140 46 L140 28 L148 14 L156 28 L156 46 L176 46 L176 56 L208 56 L208 30 L214 18 L220 30 L220 56 L250 56 L250 42 L262 42 L262 26 L268 16 L274 26 L274 56 L300 56 L300 80 Z", fill: "#0c0a1c" }),
+            [[69, 26], [145, 34], [212, 38], [265, 34], [26, 46]].map((q, i) => h("rect", { key: i, x: q[0], y: q[1], width: 3, height: 5, fill: "#f0c060", opacity: .8 })));
+          const ghost = (k, left, delay, dur) => h("svg", { key: k, viewBox: "0 0 30 36", style: { position: "absolute", left: left + "%", bottom: 60, width: 26, height: 31, opacity: 0, pointerEvents: "none", animation: "stGhost " + dur + "s ease-in-out " + delay + "s infinite" } },
+            h("path", { d: "M15 2 C 6 2, 3 10, 3 18 L 3 34 L 8 30 L 12 34 L 15 30 L 18 34 L 22 30 L 27 34 L 27 18 C 27 10, 24 2, 15 2 Z", fill: "#f4f0ff", opacity: .7 }),
+            h("circle", { cx: 11, cy: 15, r: 1.8, fill: "#2a2440" }), h("circle", { cx: 19, cy: 15, r: 1.8, fill: "#2a2440" }));
+          const candle = (k, left, h1, d) => h("div", { key: k, style: { position: "absolute", left: left + "%", bottom: 116, width: 8, height: h1, background: "linear-gradient(180deg, #f6efe0, #d8ccb4)", borderRadius: 2, pointerEvents: "none" } },
+            h("span", { style: { position: "absolute", left: 1, top: -11, width: 6, height: 10, borderRadius: "50% 50% 40% 40%", background: "radial-gradient(circle at 50% 70%, #fff6c8, #ffb23a 60%, transparent 70%)", boxShadow: "0 0 10px 3px rgba(255,178,58,.5)", animation: "stFlame .6s ease-in-out " + d + "s infinite alternate" } }));
+          return [h("style", { key: "h27s" }, "@keyframes stGhost{0%{transform:translate(0,0);opacity:0}15%{opacity:.85}50%{transform:translate(14px,-170px)}85%{opacity:.6}100%{transform:translate(-10px,-330px);opacity:0}}@keyframes stFlame{0%{transform:scale(1,1)}100%{transform:scale(.85,1.15)}}"),
+            moon, castle, ghost("g1", 14, 0, 10), ghost("g2", 46, 3.4, 11), ghost("g3", 78, 6.8, 10.5),
+            candle("c1", 5, 18, 0), candle("c2", 10, 26, .3), candle("c3", 15, 14, .15)];
+        })() : null,
+        cur.lim && cur.lim.deco === "firstsnow" ? (() => {
+          // 初雪：跟圣诞那种小雪点不一样——几片大的六角雪花，带细节、慢慢转着飘；底边一层刚积起来的薄雪，软软的鼓包；角落玻璃上起了一层雾，雾里被人用手指画了一颗小心
+          const flake = (k, left, delay, dur, sz) => h("svg", { key: k, viewBox: "-12 -12 24 24", style: { position: "absolute", left: left + "%", top: -30, width: sz, height: sz, opacity: 0, pointerEvents: "none", animation: "stFlake " + dur + "s linear " + delay + "s infinite" } },
+            [0, 60, 120].map(a => h("g", { key: a, transform: "rotate(" + a + ")" },
+              h("line", { x1: 0, y1: -11, x2: 0, y2: 11, stroke: "#fff", strokeWidth: 1.2, strokeLinecap: "round" }),
+              h("path", { d: "M0 -7 L-3 -10 M0 -7 L3 -10 M0 7 L-3 10 M0 7 L3 10 M0 -3 L-2 -5 M0 -3 L2 -5 M0 3 L-2 5 M0 3 L2 5", stroke: "#fff", strokeWidth: 1, strokeLinecap: "round" }))));
+          const drift = h("svg", { key: "drift", viewBox: "0 0 300 30", preserveAspectRatio: "none", style: { position: "absolute", left: 0, right: 0, bottom: 0, width: "100%", height: 30, pointerEvents: "none" } },
+            h("path", { d: "M0 30 L0 18 C 20 10, 40 14, 60 12 C 84 8, 100 16, 124 12 C 150 6, 170 14, 196 10 C 222 6, 240 16, 266 12 C 282 10, 292 14, 300 12 L300 30 Z", fill: "#eef3f8", opacity: .85 }));
+          const fog = h("div", { key: "fog", style: { position: "absolute", right: 8, top: "24%", width: 86, height: 70, borderRadius: 10, background: "radial-gradient(ellipse at center, rgba(238,243,248,.32), rgba(238,243,248,.08) 70%, transparent)", pointerEvents: "none" } },
+            h("svg", { viewBox: "0 0 30 26", style: { position: "absolute", left: 28, top: 20, width: 30, height: 26 } }, h("path", { d: "M15 24 C 6 17, 2 12, 2 7.5 C 2 4, 4.5 2, 7.5 2 C 10 2, 12.5 3.5, 15 6.5 C 17.5 3.5, 20 2, 22.5 2 C 25.5 2, 28 4, 28 7.5 C 28 12, 24 17, 15 24 Z", fill: "none", stroke: "rgba(255,255,255,.65)", strokeWidth: 1.6, strokeLinecap: "round" })));
+          return [h("style", { key: "fss" }, "@keyframes stFlake{0%{transform:translate(0,0) rotate(0);opacity:0}10%{opacity:.85}100%{transform:translate(-30px,480px) rotate(220deg);opacity:0}}"),
+            fog, drift, flake("f1", 18, 0, 13, 20), flake("f2", 52, 3.5, 15, 14), flake("f3", 80, 1.6, 14, 24), flake("f4", 34, 7, 16, 12), flake("f5", 66, 9.5, 13.5, 16), flake("f6", 90, 5.4, 15.5, 11)];
+        })() : null,
+        cur.lim && cur.lim.deco === "youth" ? (() => {
+          // 少年时：像一页课本——整张淡淡的横格线，左边一道红色页边线；右上用铅笔画的相合伞（伞下一边一颗小心、一边两道写名字的横线，不写具体字母），
+          //   一只纸飞机慢慢从左往右滑过；左下一张折起来的小纸条
+          const lines = h("div", { key: "lines", style: { position: "absolute", inset: 0, backgroundImage: "repeating-linear-gradient(0deg, transparent 0 21px, rgba(191,227,242,.12) 21px 22px)", pointerEvents: "none" } });
+          const margin = h("div", { key: "margin", style: { position: "absolute", left: 30, top: 0, bottom: 0, width: 1, background: "rgba(232,120,120,.3)", pointerEvents: "none" } });
+          const umbrella = h("svg", { key: "umb", viewBox: "0 0 60 60", style: { position: "absolute", right: 14, top: 12, width: 62, height: 62, opacity: .6, pointerEvents: "none", transform: "rotate(6deg)" } },
+            h("path", { d: "M30 6 L30 56 M8 22 L30 6 L52 22", fill: "none", stroke: "#e8eef2", strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" }),
+            h("path", { d: "M30 2 l2 3 -2 1 -2 -1 Z", fill: "#f0a0a8" }),
+            h("path", { d: "M20 36 C 16 32, 16 28, 19 28 C 21 28, 22 30, 22 30 C 22 30, 23 28, 25 28 C 28 28, 28 32, 24 36 L22 38 Z", fill: "none", stroke: "#f0a0a8", strokeWidth: 1.1 }), h("path", { d: "M34 32 L44 32 M34 38 L42 38", stroke: "#e8eef2", strokeWidth: 1.2, strokeLinecap: "round" }));
+          const plane = h("svg", { key: "plane", viewBox: "0 0 40 24", style: { position: "absolute", left: -50, top: "28%", width: 40, height: 24, pointerEvents: "none", animation: "stGlide 13s ease-in-out infinite" } },
+            h("path", { d: "M2 12 L38 2 L18 22 L16 14 Z", fill: "#f6f8fa" }), h("path", { d: "M16 14 L38 2 L20 16 Z", fill: "#d8e2ea" }));
+          const note = h("svg", { key: "note", viewBox: "0 0 40 30", style: { position: "absolute", left: 14, top: "70%", width: 46, height: 34, transform: "rotate(-14deg)", pointerEvents: "none", filter: "drop-shadow(0 3px 4px rgba(0,0,0,.3))" } },
+            h("path", { d: "M2 4 L30 2 L38 10 L36 28 L4 26 Z", fill: "#fdfbf4" }), h("path", { d: "M30 2 L30 10 L38 10", fill: "#e8e2d2" }),
+            [10, 15, 20].map(y => h("path", { key: y, d: "M8 " + y + " L28 " + (y - .5), stroke: "#b8c8d8", strokeWidth: .8 })));
+          return [h("style", { key: "yts" }, "@keyframes stGlide{0%{transform:translate(0,0) rotate(-6deg)}50%{transform:translate(240px,-30px) rotate(4deg)}100%{transform:translate(480px,10px) rotate(-4deg)}}"),
+            lines, margin, umbrella, plane, note];
         })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带

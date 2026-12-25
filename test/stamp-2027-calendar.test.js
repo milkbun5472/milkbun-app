@@ -126,3 +126,25 @@ test("赛博朋克海报：扫描线、霓虹竖招牌、信号故障、城市�
   const seg = src.slice(src.indexOf('cur.lim.deco === "cyber" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('key: "scan"') && seg.includes('key: "sign"') && seg.includes('key: "glitch"') && seg.includes('key: "sky"'));
 });
+test("万圣夜 2027 跟今年不一样：同一个 series，海报换成古堡的夜（紫月、古堡、幽灵、蜡烛）", () => {
+  const x = L.find(e => e.id === "halloween27"); assert.equal(x.series, "halloween"); assert.equal(x.deco, "halloween27");
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "halloween27" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "castle"') && seg.includes('ghost("g1"') && seg.includes('candle("c1"'));
+});
+
+test("万圣夜 2027：他本来就是怪物，这一晚不用藏（不是扮装）", () => {
+  const x = L.find(e => e.id === "halloween27");
+  assert.ok(x.line.includes("你本来就是一个怪物") && x.fit.includes("不是变装服") && x.hook.includes("光明正大"));
+});
+test("初雪海报：大的六角雪花、底边薄雪、雾玻璃上画的小心；补了衣服", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "firstsnow" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('flake("f1"') && seg.includes('key: "drift"') && seg.includes('key: "fog"'));
+  assert.ok(L.find(e => e.id === "firstsnow27").fit);
+});
+test("少年时海报：课本横格、页边红线、相合伞、纸飞机、小纸条", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "youth" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "lines"') && seg.includes('key: "umb"') && seg.includes('key: "plane"') && seg.includes('key: "note"'));
+});
