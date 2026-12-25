@@ -286,8 +286,15 @@ test("给我造个 app：他先想造什么，走造物集写法写出来挂进�
 test("年度小报接回来：给本地数的真数字不给信，数字只用给的，走造物集好看写法", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const i = app.indexOf('if (kind === "report")'); const seg = app.slice(i, app.indexOf('if (kind === "zine" || kind === "app")', i));
-  assert.ok(i > 0 && seg.includes("ylStats(c, year)") && !seg.includes("gist") && seg.includes("只用上面这份里有的") && seg.includes("GF.design"));
+  assert.ok(i > 0 && seg.includes("ylStats(c, year === \"try\"") && !seg.includes("gist") && seg.includes("只用上面这份里有的") && seg.includes("GF.design"));
   assert.ok(app.includes("const ylStats = (c, year) =>"));
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes('["report", "做一张年度小报", it.report]') && cp.includes("h(HtmlCardBox, { html: it.report, bare: true })"));
+});
+
+test("年度小报：试写那封按它写的那一年数；不提秋秋机；手机上只有一部分时照实说", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i = app.indexOf('if (kind === "report")'); const seg = app.slice(i, app.indexOf('if (kind === "zine" || kind === "app")', i));
+  assert.ok(seg.includes('year === "try" ? (it.yr') && !/instruction:[^\n]*秋秋机/.test(seg) && seg.includes("不提这些数是从哪来的"));
+  assert.ok(app.includes("更早的 \" + arch + \" 条存在云上没算进来"));
 });
