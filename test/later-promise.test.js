@@ -65,7 +65,7 @@ test("几种不该发的情况各自处理：人没了就销约，正在忙就�
   assert.match(seg, /不看「允许 TA 主动发消息」那个开关/, "理由要留在代码里");
   assert.match(seg, /if \(laneBusy\("c:" \+ pm\.charId\)\) continue;/, "正在生成→下一轮再说，别销约");
   assert.match(seg, /if \(currentlyTogetherWithChar\(pm\.charId\)\) continue;/, "人就在旁边不用发消息");
-  assert.match(seg, /if \(viewRef\.current\.charId === pm\.charId\) continue;/);
+  assert.match(seg, /if \(chatOpenNow\(pm\.charId\)\) continue;/);
 });
 
 test("约回不该被防连发闸拦掉", () => {

@@ -55,7 +55,7 @@ test("「她正看着这个聊天」那道闸不许拦电话", () => {
   const segStart = app.indexOf("const due = (promisesRef.current || [])");
   const seg = app.slice(segStart, app.indexOf("      } catch (e) {}\n      try {", segStart));
   const iRing = seg.indexOf('if (pm.via === "voice" || pm.via === "video")');
-  const iView = seg.indexOf("viewRef.current.charId === pm.charId");
+  const iView = seg.indexOf("chatOpenNow(pm.charId)");
   assert.ok(iRing > 0 && iView > 0, "两句都得在");
   assert.ok(iRing < iView,
     "电话那一支排在了「她正看着这个聊天」后面——她坐在这个聊天里等电话，结果一直拖到变成未接来电");

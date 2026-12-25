@@ -14439,6 +14439,13 @@ function CallScreen({
   // 她开口的那一刻，中间那一句就该没了——不是等TA下一句来了才换
   useEffect(() => { if (stream && sending) setSubLine(null); }, [stream, !!sending]);
   const msgsRef = useRef(msgs); msgsRef.current = msgs || [];
+  // 主动消息到点要在电话里开口：问一声这会儿有没有空当（TA 没在念、她没在说、输入框里没有写了一半的话）
+  const inputRef = useRef(""); inputRef.current = input;
+  useEffect(() => {
+    const quiet = () => { const st = lv.current; return !byeRef.current && !sendingRef.current && !st.speaking && !st.talking && !String(inputRef.current || "").trim() && (!audioRef.current.enabled || (!st.busy && st.played >= msgsRef.current.length)); };
+    window.__callQuiet = quiet;
+    return () => { if (window.__callQuiet === quiet) window.__callQuiet = null; };
+  }, []);
   const lvCommitFinal = (raw, session) => {
     const st = lv.current, text = String(raw || "").trim();
     if (!text || !liveRef.current || st.session !== session) return false;
@@ -27449,6 +27456,7 @@ function ChatSettings({
   //   在这儿存一次之后，就以这一个为准。
   const [callAuto, setCallAuto] = useState(settings.callAuto == null ? callAutoVoice() : !!settings.callAuto);
   const [callStream, setCallStream] = useState(!!settings.callStream);
+  const [callIdle, setCallIdle] = useState(Number(settings.callIdle) || 0);
   // 动描（她 2026-09-09）：设一次就不动的那种，所以住这儿、不占顶栏。
   const [actDesc, setActDesc] = useState(!!settings.actDesc);
   const [keepRerolls, setKeepRerolls] = useState(settings.keepRerolls === true); // 重 Roll 留着旧的那几版（默认关）
@@ -27897,6 +27905,7 @@ function ChatSettings({
       //   之后再关全局开关，这个人还照抄下来的那份念。现在只有她在这一页真改过、跟全局不一样了才记成他自己的
       callAuto: settings.callAuto == null && callAuto === callAutoVoice() ? undefined : callAuto,
       callStream,
+      callIdle,
       actPerson,
       userPerson,
       timeAwareMode,
@@ -28430,7 +28439,18 @@ function ChatSettings({
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "流式字幕"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 } },
         "TA 说的话一个字一个字铺在屏幕中间，跟着这一句的语音走；换一句就把上一句换掉，TA 不说话时中间什么都没有。挂断之后照常有逐字记录。")),
-    h(Toggle, { on: callStream, onChange: v => setCallStream(v), color: t.tint })) : null),
+    h(Toggle, { on: callStream, onChange: v => setCallStream(v), color: t.tint })) : null,
+  // 安静多久 TA 自己先说（她 2026-12-25）：开关一拨先给 3 分钟，底下再挑
+  h("div", { className: "flex items-center justify-between pt-4" },
+    h("div", { style: { paddingRight: 12 } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "没人说话时 TA 先开口"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 } },
+        "语音、视频挂着，安静够了这么久，TA 自己先说话，说一回花一次调用。连着三回你都没应，就改成半小时一回。群通话里不会。")),
+    h(Toggle, { on: callIdle > 0, onChange: () => setCallIdle(v => v > 0 ? 0 : 3), color: t.tint })),
+  callIdle > 0 ? h("div", { "data-wk": "callidle", className: "flex flex-wrap gap-2", style: { marginTop: 10 } }, [1, 2, 3, 5, 10, 15, 30].map(function (n) {
+    const on = callIdle === n;
+    return h("button", { key: n, "aria-pressed": on, onClick: function () { setCallIdle(n); }, className: "active:opacity-60",
+      style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "6px 14px", minHeight: 36, borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.fog } }, n + " 分钟"); })) : null),
   show("look", { title: "线上带不带动作", ...sec("actdesc") }, h("div", { className: "flex items-center justify-between pt-5" },
     h("div", { style: { paddingRight: 12 } },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "动描（括号里那一行）"),

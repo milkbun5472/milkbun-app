@@ -58,6 +58,34 @@
     if (quotedText) return { replyTo: null, replyToId: null, replyToSenderId: null, replyToSenderName: null };
     return { replyTo: null, replyToId: null, replyToSenderId: null, replyToSenderName: null };
   }
+  // 单聊一轮引好几条（她 2026-12-25「单聊能不能也跟上」）：word 里写成 {"text":"我的话","quote":"她那条的原话"} 的那几项。
+  //   拆出来：words 照旧全是字，marks 记着哪一句（开头几个字）要挂哪条
+  const QUOTE_TEXT_KEYS = ["text", "word", "say", "content", "reply"];
+  function pullItems(words) {
+    const marks = [];
+    const out = (Array.isArray(words) ? words : []).map(w => {
+      if (!w || typeof w !== "object" || Array.isArray(w) || w.voice || w.emote || w.act) return w;
+      const k = QUOTE_TEXT_KEYS.find(x => typeof w[x] === "string" && clean(w[x]));
+      if (!k) return w;
+      const q = clean(w.quote);
+      if (q && q.toLowerCase() !== "null") marks.push({ head: w[k], quote: q });
+      return w[k];
+    });
+    return { words: out, marks };
+  }
+  // 气泡拆完、削完标点以后，每个 mark 落在哪一泡：照先后找，那句话被拆成几泡就挂头一泡；一泡只挂一条。返回 [{ i, quote }]
+  const bare = value => clean(value).replace(/[\s\p{P}\p{S}]+/gu, "");
+  function place(marks, bubbles) {
+    const texts = (Array.isArray(bubbles) ? bubbles : []).map(bare), out = [], used = new Set(); let from = 0;
+    (Array.isArray(marks) ? marks : []).forEach(m => {
+      const h = bare(m.head); if (!h) return;
+      const fits = t => !!t && (t.indexOf(h.slice(0, 8)) === 0 || h.indexOf(t) === 0 || (h.length >= 4 && t.indexOf(h.slice(0, 8)) > 0));
+      let i = texts.findIndex((t, k) => k >= from && !used.has(k) && fits(t)); if (i < 0) i = texts.findIndex((t, k) => !used.has(k) && fits(t));
+      if (i < 0) return;
+      used.add(i); from = i + 1; out.push({ i, quote: m.quote });
+    });
+    return out;
+  }
   // 界面上只摆被引用的那句原话，不写「引用 XXX：」——是谁说的代码里一直有
   // （senderId/senderName 照常带着、也照常喂给模型），界面不必再报一遍（她 2026-08-24）
   const label = value => {
@@ -65,5 +93,5 @@
     if (typeof value === "string") return "❝ " + value;
     return "❝ " + clean(value.text || value.replyTo);
   };
-  return { clean, authorName, messageId, makeSelection, buildCatalog, resolve, label };
+  return { pullItems, place, clean, authorName, messageId, makeSelection, buildCatalog, resolve, label };
 });

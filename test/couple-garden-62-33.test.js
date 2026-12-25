@@ -55,7 +55,7 @@ test("挑花是唯一花调用的一步：prompt 只给判据；收干花零调�
 
 test("开花他主动来说：照纪念日那条路的闸，一茬只说一次", () => {
   const bloom = cut(app, "// —— 花开主动（v62.33）", "// —— 备忘录·到期提醒主动");
-  ["laneBusy", "viewRef.current.charId === c.id", "hist(c).length < 2", "currentlyTogetherWithChar", "hr2 < 8 || hr2 > 23"]
+  ["laneBusy", "chatOpenNow(c.id)", "hist(c).length < 2", "currentlyTogetherWithChar", "hr2 < 8 || hr2 > 23"]
     .forEach(gate => assert.ok(bloom.indexOf(gate) > 0, "少了这道闸：" + gate));
   assert.match(bloom, /if \(!g2 \|\| !g2\.bloomTs \|\| g2\.told\) continue;/, "会反复来说同一茬");
   // v74.533 起包在 pOnce 里（没送到的晾 30 分钟，不堵后面），里头照旧走 DeliveryCommit.once、key 不变

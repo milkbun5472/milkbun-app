@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.845";
+const APP_VERSION = "v91.849";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -1821,6 +1821,28 @@ function App() {
   // 她正在打着一通电话（群里 2026-11-11 截图：跟TA语音通着 38 分钟，聊天里又冒出一条TA打来的未接来电）：
   //   谁都不该这时候再拨过来——TA在电话里就在跟她说话。来电的三处出口（单聊回复、约好的电话、群里有人拨）都先问这一句
   const onCallNow = () => !!(callRef.current && !callRef.current.endTs);
+  // 通话里安静多久 TA 就自己先说（她 2026-12-25，每个人单独设，默认关）。单位分钟，从最后一句话（没说过话就从接通）算起。
+  //   连着自己说了三回都没人应，多半是睡着了或者不在手机边：往后改成半小时一回，免得挂一夜打几百次
+  const callIdleRef = useRef({ sid: "", t0: 0, busy: false }), callIdleTick = useRef(null);
+  // 每次渲染换成新的一份：通话中途改了设置、换了线路，下一次巡检就照新的来
+  callIdleTick.current = () => {
+    const c = callRef.current, who = c && (c.participants || [])[0]; if (!who || !callTalkable(who.id, c.chatKey)) return;
+    const min = Number((settingsFor(who.id) || {}).callIdle) || 0, st = callIdleRef.current;
+    if (st.sid !== c.sessionId) { st.sid = c.sessionId; st.t0 = Date.now(); st.busy = false; }
+    if (!(min > 0) || st.busy || laneBusy("call")) return;
+    const ms = c.msgs || [], alone = callAloneTurns(ms), last = ms.length ? Number(ms[ms.length - 1].ts) || 0 : st.t0;
+    if (Date.now() - last < (alone >= 3 ? Math.max(min, 30) : min) * 60000) return;
+    let quiet = true; try { quiet = typeof window.__callQuiet !== "function" || window.__callQuiet(); } catch (e) {}
+    if (!quiet) return;
+    st.busy = true; const n = ms.length, sid = c.sessionId, free = () => { if (callIdleRef.current.sid === sid) callIdleRef.current.busy = false; };
+    callSend("", { nudge: { why: "", style: "", alone } }).catch(() => {}).then(() => {
+      // 没说成（线路出错）：等满一轮再试，不连着打
+      const now = callRef.current; if (now && now.sessionId === sid && (now.msgs || []).length <= n) setTimeout(free, min * 60000); else free();
+    });
+  };
+  useEffect(() => { const iv = setInterval(() => { if (callIdleTick.current) callIdleTick.current(); }, 3000); return () => clearInterval(iv); }, []);
+  // 她正开着 TA 的聊天，到点的提醒、约好的事先不来（前台有人陪着）。正跟 TA 通着电话不算：底下开着的就是这个聊天，那样永远轮不到（2026-12-25 改成从电话里说）
+  const chatOpenNow = id => viewRef.current.charId === id && !callTalkable(id);
   const onCallWith = id => onCallNow() && (callRef.current.participants || []).some(x => x && x.id === id);
   // 占线（她 2026-11-11：「角色想打但是我跟别人占线的时候，他知道我没打通是占线了」）：不响铃，聊天里落一张「占线」的回执；
   //   正文写明是占线，下一轮他看历史就知道是打了、她在跟别人通话，不是不接
@@ -9005,7 +9027,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         const tr = (coupleTripsRef.current || []).find(t => t && t.status !== "done" && t.date === tomorrowOf(t.charId) && !t.eveSent);
         const tomorrow = tr ? tomorrowOf(tr.charId) : "";
         const tc = tr && characters.find(c => c.id === tr.charId);
-        if (tc && vDay(tc.id).getHours() >= 19 && vDay(tc.id).getHours() <= 23 && !laneBusy("c:" + tc.id) && viewRef.current.charId !== tc.id && !pSkip("tripeve:" + tr.id)) {
+        if (tc && vDay(tc.id).getHours() >= 19 && vDay(tc.id).getHours() <= 23 && !laneBusy("c:" + tc.id) && !chatOpenNow(tc.id) && !pSkip("tripeve:" + tr.id)) {
           const b = tr.booking, fl = b && b.paid ? b.flights[b.pick.flight] : null;
           const info = "明天你们要一起去「" + tr.dest + "」" + (fl ? "，" + (fl.no ? fl.no + " " : "") + (fl.dep ? fl.dep + " 出发" : "") : "") + (b && b.paid ? "，住「" + b.hotels[b.pick.hotel].name + "」" : "");
           pOnce("tripeve:" + tr.id, "tripeve:" + tr.id, () => replyNow(tc.id, "", null, { proactive: true, tripEve: info }),
@@ -9040,7 +9062,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           if (!isMyBdayFor(cid)) continue;                          // TA认的那张面具上写了生日、今天就是
 
           if (laneBusy("c:" + cid)) continue;
-          if (viewRef.current.charId === cid) continue;              // 正在看这个聊天就不用主动
+          if (chatOpenNow(cid)) continue;              // 正在看这个聊天就不用主动
           if (hist(c).length < 2) continue;                          // 真在聊的
           if ((greetLogRef.current[cid] || {}).b === year) continue; // 今年已祝过
           const hr = Math.floor(charLocalMin(c) / 60);
@@ -9091,7 +9113,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const c = characters.find(x => x.id === cid);
           if (!c) continue;
           if (laneBusy("c:" + cid)) continue;
-          if (viewRef.current.charId === cid) continue;              // 正在看这个聊天就不用主动
+          if (chatOpenNow(cid)) continue;              // 正在看这个聊天就不用主动
           if (hist(c).length < 2) continue;                          // 真在聊的
           if (currentlyTogetherWithChar(cid)) continue;              // 人就在旁边，不用发消息
           // 同一年同一个纪念日只发一次；一年里有好几个纪念日时，key 不同所以各发各的
@@ -9116,7 +9138,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const fa = [...hist(c)].reverse().find(m => m && m.kind === "ask" && m.role === "user" && (m.status === "approved" || m.status === "paid") && !m.followed
             && Date.now() - (m.ts || 0) > 20 * 3600000 && Date.now() - (m.ts || 0) < 4 * 86400000);
           if (!fa) continue;
-          if (laneBusy("c:" + c.id) || viewRef.current.charId === c.id) continue;
+          if (laneBusy("c:" + c.id) || chatOpenNow(c.id)) continue;
           if (currentlyTogetherWithChar(c.id)) continue;
           const hr3 = Math.floor(charLocalMin(c) / 60);
           if (hr3 < 9 || hr3 > 22) continue;
@@ -9134,7 +9156,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           if (!cp2 || cp2.status !== "together") continue;
           const g2 = (coupleGardenRef.current || {})[c.id];
           if (!g2 || !g2.bloomTs || g2.told) continue;
-          if (laneBusy("c:" + c.id) || viewRef.current.charId === c.id) continue;
+          if (laneBusy("c:" + c.id) || chatOpenNow(c.id)) continue;
           if (hist(c).length < 2) continue;
           if (currentlyTogetherWithChar(c.id)) continue;
           const hr2 = Math.floor(charLocalMin(c) / 60);
@@ -9173,7 +9195,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             if (nd === 0) { if (rlog[r.id] === dayKey) continue; }                            // 到期当天提醒（每天一次）
             else if (nd != null && nd <= -3) { if (rlog[r.id + ":od"]) continue; overdue = -nd; } // 拖了3天还没勾 → 催一次（一条一生只催一回）
             else continue;
-            const cand = characters.find(c => r.visibleTo.includes(c.id) && hist(c).length >= 2 && viewRef.current.charId !== c.id && !laneBusy("c:" + c.id));
+            const cand = characters.find(c => r.visibleTo.includes(c.id) && hist(c).length >= 2 && !chatOpenNow(c.id) && !laneBusy("c:" + c.id));
             if (!cand) continue;
             const hr = Math.floor(charLocalMin(cand) / 60); if (hr < 8 || hr > 23) continue;
             const remindLogKey = overdue ? r.id + ":od" : r.id;
@@ -9201,7 +9223,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             const n = S.dueReviewItems(cu).length; if (!n) continue;
             const tid = cu.teacher_id || (cu.character_ids || [])[0];
             const cand = characters.find(c => c.id === tid);
-            if (!cand || hist(cand).length < 2 || viewRef.current.charId === cand.id || laneBusy("c:" + cand.id)) continue;
+            if (!cand || hist(cand).length < 2 || chatOpenNow(cand.id) || laneBusy("c:" + cand.id)) continue;
             const hr = Math.floor(charLocalMin(cand) / 60); if (hr < 8 || hr > 23) continue;
             if (pSkip("study:" + cu.id)) continue;
             pOnce("study:" + cu.id, "studyReview:" + dayKey,
@@ -9221,7 +9243,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             if (plog["plan:" + cu.id] === dayKey) continue;
             const tid = cu.teacher_id || (cu.character_ids || [])[0];
             const cand = characters.find(c => c.id === tid);
-            if (!cand || hist(cand).length < 2 || viewRef.current.charId === cand.id || laneBusy("c:" + cand.id)) continue;
+            if (!cand || hist(cand).length < 2 || chatOpenNow(cand.id) || laneBusy("c:" + cand.id)) continue;
             const hr = Math.floor(charLocalMin(cand) / 60); if (hr < 18 || hr > 23) continue;
             if (pSkip("studyplan:" + cu.id)) continue;
             pOnce("studyplan:" + cu.id, "studyPlan:" + dayKey,
@@ -9319,7 +9341,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         if (hn) {
           // 轮着来（群友 2026-10-14「来来回回都是第一个人来问」）：原来 find 永远挑名单里排第一个能来的。
           //   按「哪天哪一顿」定一个起点轮转——同一顿重试还是同一个人，换一顿、换一天就换人。
-          const _ok = liveChars.filter(c => hn.ids.includes(c.id) && hist(c).length >= 2 && viewRef.current.charId !== c.id
+          const _ok = liveChars.filter(c => hn.ids.includes(c.id) && hist(c).length >= 2 && !chatOpenNow(c.id)
             && !laneBusy("c:" + c.id) && !currentlyTogetherWithChar(c.id));
           const _seed = String(hn.day) + ":" + String(hn.meal);
           let _h = 0; for (let _i = 0; _i < _seed.length; _i++) _h = (_h * 31 + _seed.charCodeAt(_i)) >>> 0;
@@ -9343,7 +9365,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         for (const c of characters) {
           const cid = c.id;
           if (!settingsFor(cid).engineerEyes) continue;
-          if (laneBusy("c:" + cid) || viewRef.current.charId === cid) continue;
+          if (laneBusy("c:" + cid) || chatOpenNow(cid)) continue;
           if (hist(c).length < 2) continue;
           const st = eLog[cid] || {};
           if (st.day === dayKey) continue;
@@ -9383,7 +9405,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const _rl = (window.MapKit && window.MapKit.userRealm) ? window.MapKit.userRealm(_prefs, loadJSON("x_geo", null), loadJSON("x_worlds", [])) : null;
           const _geo = _rl && _rl.kind === "real" ? _rl.geo : null;
           for (const c of wpool.slice(wrot).concat(wpool.slice(0, wrot))) {
-            if (laneBusy("c:" + c.id) || viewRef.current.charId === c.id) continue;
+            if (laneBusy("c:" + c.id) || chatOpenNow(c.id)) continue;
             const hr = Math.floor(charLocalMin(c) / 60); if (hr < 8 || hr > 23) continue;
             const hm = c.home && typeof c.home.lat === "number" ? c.home : (_geo && typeof _geo.lat === "number" ? _geo : null);
             const w = hm ? weatherCached(hm.lat, hm.lng) : null;
@@ -9408,7 +9430,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const spOf = x => x ? (wxSpecial(x) || (x.pp != null && x.pp >= 60 ? "可能下雨" : null)) : null;
           const nowHr = new Date().getHours();
           if (nowHr >= 7 && nowHr <= 21) {
-            const npool = liveChars.filter(c => hist(c).length >= 2 && wxShareOn(c.id, _wc) && !wxWhoToday().includes(c.id) && !laneBusy("c:" + c.id) && viewRef.current.charId !== c.id && spOf((userWxFor(c.id) || {}).w));
+            const npool = liveChars.filter(c => hist(c).length >= 2 && wxShareOn(c.id, _wc) && !wxWhoToday().includes(c.id) && !laneBusy("c:" + c.id) && !chatOpenNow(c.id) && spOf((userWxFor(c.id) || {}).w));
             const _sa = wxSentAt(), c = npool.length ? npool.slice().sort((a2, b2) => ((_sa[a2.id] || 0) - (_sa[b2.id] || 0)) || ((affinities[b2.id] || 50) - (affinities[a2.id] || 50)))[0] : null;
             const uw = c ? userWxFor(c.id).w : null, usp = c ? spOf(uw) : null;
             if (c && !pSkip("wxu:" + c.id)) {
@@ -9498,7 +9520,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             ringFromChar(c, pm.via, promiseBackTs(pm) || Date.now(), Math.round((Date.now() - pm.dueTs) / 60000));
             return;
           }
-          if (viewRef.current.charId === pm.charId) continue; // 她正看着这个聊天，前台那套负责
+          if (chatOpenNow(pm.charId)) continue; // 她正看着这个聊天，前台那套负责
           drop();
           dongnianFiredRef.current[pm.charId] = Date.now();      // 刚发过，别让动念紧跟着再来一条
           const late = Math.round((Date.now() - pm.dueTs) / 60000);
@@ -9521,9 +9543,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           // 在一起（同处一室、线下没结束）不再挡（她 2026-11-21：「主动消息当成在一起说话来发不是不发」
           //   「我从来没有触发过线下写新的一拍」）：照样在线上这一路来，提示里改成当面开口
           // 正跟你通着电话：人就在线上说着话，不该再另发一条主动消息（她 2026-10-06）
-          const _onCall = callRef.current && (callRef.current.participants || []).some(p => p && p.id === cid);
-          if (_onCall) pWhy(cid, "你们正在通电话，电话里说着呢，不另发消息");
-          if (_onCall) continue;
+          // 2026-12-25 她要的：电话挂着没人说话、到点想你了，就在电话里开口（replyNow 那一路自己会转过去）；群通话还是不插
+          const _onCall = onCallWith(cid);
+          if (_onCall && !callTalkable(cid)) { pWhy(cid, "你们正在通电话，电话里说着呢，不另发消息"); continue; }
           // 有没有一场进行中的线下（同居/常在一起）。有【正在演的场景】→ 把「思念攒够→主动」落成【线下一拍】而不是线上消息（她 2026-07-23）。
           const _offL = offlinesRef.current[cid] || [];
           // 常驻线下(同居=一直在一起)：只要有进行中的场景就把主动落成线下一拍，不看远近；非常驻：只有此刻真面对面(近)才线下，挂着已散→线上
@@ -9534,7 +9556,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           // ⚠️原来是「开着这个聊天就不发」，注释说「前台那套负责」——可前台根本没有思念这一路（群友 2026-10-01：
           //   「我有点冷战的心态想等他主动……开着和他的聊天框也不会发」）。坐在聊天里等TA，正是最该来的时候。
           //   让路只为防撞车：输入框里有字或光标在里面＝她在打字，这一轮先不插话。
-          if (!activeOffScene && viewRef.current.charId === cid) {
+          if (!activeOffScene && !_onCall && viewRef.current.charId === cid) {
             let composing = false;
             try {
               const box = document.querySelector('[data-wk="chatinput"]');
@@ -9617,7 +9639,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const _cpNow = ((couplesRef.current || {})[cid] || {}).status === "together";
           // 想你时只发消息（聊天设置里的子开关）：开了就不走愿望板、情侣空间那两个出口
           // 删了好友（不管谁删的谁）：愿望板、情侣空间这两个出口也关着——想她就只能去发好友申请（她 2026-12-07「删了不会往情侣空间贴东西了吧」）
-          const _altOut = _cpNow && settingsFor(cid).dongnianMsgOnly !== true && !friendCut(cid);
+          const _altOut = !_onCall && _cpNow && settingsFor(cid).dongnianMsgOnly !== true && !friendCut(cid);
           if (activeOffScene) { offlineReply(cid); _drain(); pWhy(cid, "刚把想你花在了线下：那一场里他自己动了一拍"); dongnianSpent(cid, "线下那一场里自己动了一拍"); }                    // 思念攒够 → 线下自己动一拍
           // ⭐愿望板那一档【排在出口这一层，不是塞进「留东西」的三选一里】（v62.34）。
           //   她 2026-09-04 问的正是这个：给模型的选项越多，它越会塌到默认那一档上
@@ -9638,7 +9660,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           else (() => { const bk = _back > 0 && _back < Date.now() - 5 * 60000 ? _back : 0; if (bk && typeof aiNowPin === "function") aiNowPin(cid, bk);
             return replyNow(cid, "", null, { proactive: true, dongnian: jwStyle, backdateTs: _back > 0 && _back < Date.now() ? _back : 0 })
               .finally(() => { if (bk && typeof aiNowPin === "function") aiNowPin(null); }); })()
-            .then(r => { _settle(r === true); if (r === true) dongnianSpent(cid, friendCut(cid) ? "发了一条好友申请（你们现在不是好友，私聊里的消息发不过去）" : "在私聊里给你发了消息"); }, () => _settle(false))
+            .then(r => { _settle(r === true); if (r === true) dongnianSpent(cid, friendCut(cid) ? "发了一条好友申请（你们现在不是好友，私聊里的消息发不过去）" : _onCall && onCallWith(cid) ? "你们通着电话，在电话里先开口跟你说了话" : "在私聊里给你发了消息"); }, () => _settle(false))
             .then(() => pWhy(cid, _sent ? (friendCut(cid) ? "刚发了一条好友申请" : "刚发出去了") : "刚试着发了一次但没发成（模型回空或接口出错），25 分钟后再试"));
           return; // 一次一个，错峰（本轮不再顺带问候，下一轮 tick 再说）
         }
@@ -12903,6 +12925,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (opts && opts.proactive) return typeof bgJob === "function" ? bgJob("proactive", characters.find(c => c.id === charId), () => sendFriendReq(charId)) : sendFriendReq(charId);
       toast("你已经删了 TA，先加回好友才能聊"); return false;
     }
+    // 正通着电话：等一个空当再动笔（她 2026-12-25，到点了从电话里说）。等不到、电话挂了也照常往下走，那就是发消息
+    if (opts && opts.proactive && !opts._bg && callTalkable(charId, opts.chatKey || charId)) await callQuietWait(charId, opts.chatKey || charId, 5 * 60000);
     if (opts && opts.proactive && !opts._bg && typeof bgJob === "function") return bgJob("proactive", characters.find(c => c.id === charId), () => replyNow(charId, extraText, mode, { ...opts, _bg: true }));
     const ok = await _replyTurn(charId, extraText, mode, opts);
     if (ok !== false) return ok;
@@ -14203,7 +14227,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     //   卡在这儿的话，她刚跟TA聊过天再去用TA手机，这一条就永远发不出来。
     if (opts.proactive && !opts.promise && !opts.phoneAs && history.length) {
       const _lastTs = history[history.length - 1].ts || 0;
-      if (Date.now() - _lastTs < 12 * 60000) return null;
+      if (Date.now() - _lastTs < 12 * 60000 && !callTalkable(charId, chatKey)) return null;   // 从电话里说的不算连发；没说成、改回发消息时底下再问一遍
     }
     if (_peekTurn) opts = { ...opts, proactive: true };
     // 「续说」模式：用户没发新消息、对话最后一条是角色自己的话——让 TA 主动接着往下说（否则模型收到自说自话的历史容易返回空）
@@ -14444,6 +14468,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         : "") + (opts.proactive
         ? "\n【本次收件人】你正在给「" + uName + "」发私聊。关系网中的其他角色是独立的人；他们的身份、物品、经历和与你的共同生活，不属于收件人。提及第三人时保留其姓名或明确称谓；只有上下文明确属于收件人的事实才用‘你’指代。不了解收件人的近况就保持未知，不为主动开口补造共同经历。\n"
         : "");
+      // 正跟她通着电话：这一轮从电话里说出口，不另发消息（她 2026-12-25）。由头还是上面拼好的那一份，只换个出口
+      //   带东西的两种（生日信封、小 app 的邀请卡）得落在聊天里，照旧发消息
+      if (opts.proactive && !_peekTurn && !opts.bdayPrep && !(opts.remind && opts.remind.invite) && callTalkable(charId, chatKey)) {
+        const special = opts.phoneAs || opts.promise || opts.eyesAlert || opts.remind || opts.health || opts.tripEve || opts.bday || opts.anniv || opts.bloom || opts.askFollow || opts.wx;
+        const said = await callSpeakUp(charId, chatKey, { why: special ? proactiveHint.trim() : "", style: typeof opts.dongnian === "string" ? opts.dongnian : "" });
+        if (said !== "gone") { delivered = said === true; return said === true ? true : null; }
+        if (!opts.promise && !opts.phoneAs && history.length && Date.now() - (history[history.length - 1].ts || 0) < 12 * 60000) return null;
+      }
       // dongnian 阶段二（v48.80）：这条主动消息由内心「思念漂到阈值」驱动的话，把当前五轴的语气/分寸喂进来——别扭/赌气/柔软/脆弱由此刻状态定，别直说出来
       // 递手机那段挂在这一格最前面：这一轮是「看完她手机才开口」，口气由TA自己定（她 2026-10-01）
       const caughtHint = opts.peekCaught ? "\n\n【此刻】你刚才趁 " + uName + " 不注意偷偷翻了她的手机，被她发现了，她当面问你。"
@@ -15350,7 +15382,7 @@ ${SCHED_LATER_SPEC}
 ${window.Gaze && !char.npc ? window.Gaze.spec("对方", charId, { tail: true }) : ""}
 【能力使用总则】这些功能都可以日常使用，gift、photo、call、voice、moment、recall 等按当前对话与你自己的真实意愿选择，不必等待特殊时刻。没有使用频率或轮数要求，不用为了证明记得能力而找机会触发。recall 可用于日常纠错或调整已发消息，不限于后悔、说漏嘴；需要补发时写入 word。能力字段是否使用不限制表达的热情、篇幅或性格。
 【能力字段字典】
-silent:true=明确不发消息；quote:string=引用某条消息；${actDescFor(charId) && (settingsFor(charId) || {}).actMid !== false ? "动描开着时 word 里也可以写 {\"act\":…}（见「说着说着换了动作」）；" : ""}语音＝直接写进 word 数组里、你想让它出现的那个位置，那一项写成 {"voice":"内容","emo":"happy|sad|angry|fearful|disgusted|surprised|neutral"}（${VOICE_PAUSE_MARK}${voiceSoundHint()}）——先说一句、再发条语音、再补一句，就按这个顺序排在 word 里；transfer:{"amount":数字,"note":"附言"}=转账；redPacket:{"amount":数字,"note":"写在红包上的一句"}=发红包（她拆开前看不到多少）；location:{"name":"地点"}=位置；stick:{"quote":"她某句话里的原话，照抄几个字","emoji":"一个 emoji"}=往她那句话上贴一个表情（像 QQ 的贴表情，贴在她气泡角上，不是一句话）；想贴的是你自己的表情包，就把 emoji 换成 "emote":"表情包关键词"；pat:true=用微信「拍一拍」戳她一下（聊天里只出现一行灰字，不是一句话；想拍就拍，不用再在 word 里写「拍了拍你」）${char.myPatSig ? "，那一行显示「你拍了拍她 " + char.myPatSig + "」" : ""}；patSig:"新后缀"=把你自己的拍一拍后缀换掉（她拍你时显示「她拍了拍你 ＋这半句」${char.patSig ? "，现在是「" + char.patSig + "」" : "，现在没有"}；真想换才换）；gift:{"name":"物品","price":数字,"note":"寄语，一两句，不填就没有"}=寄一份会留下来的礼物；takeout:{"shop":"店名","items":["点的每一样"],"price":数字,"note":"写在单子上给对方的一句话，不填就没有","at":"想让它几点送到（HH:MM，你那边的钟点），不填就是尽快"}=给对方点外卖；kinshipcard:{"limit":数字,"note":"附言"}=亲属卡；askPhone:"开口那句话"=想看她的手机；pinPlace:{"name":"地名","note":"一句话"}=在你们的城市地图上钉一个想带她去的地方；dateReply:{"go":"yes"|"no","say":"写在回执上的一句"}=回她的约会邀请；loveLetter:"信的全文"=写给她的情侣申请信；block:true 与 blockreason:string=拉黑；recall:{"text":"要撤掉的那句原话","reason":"你为什么撤"}=撤回，想一次撤好几条就写成一组 [{…},{…}]（最多 5 条）。text 照原话抄：抄的是你前面几轮已经发出去的某一条（说错了、发错了、漏了不该露的字），就撤那一条；是这一轮新写的，会先正常显示一秒再变成「已撤回」；momentComment:string=评论最新朋友圈；toGroup:string=把这句公开发到共同群里（只写要发的话）；moment:string=发朋友圈；momentSong:string=想给这条朋友圈配一首歌就写「歌名 歌手」（要是真有的歌，搜到才挂上）；momentPlace:string=想给这条朋友圈带个定位就写那个地方（你此刻真在的地方）；momentImage:string=想给这条朋友圈配一张照片，就写这张照片拍的是什么（画面描述）；momentImageWho:"none"|"part"|"self"=照片里有没有你（none 没有人、part 只有手或背影这类局部、self 有你的脸）；momentChat:string[]=想给这条朋友圈配一张你俩聊天记录的截图，就把最近聊天里要截进去的那几句原话照抄进来（她说的、你说的都行，一字不改，两到十二句，截多截少照你想晒的那一段）；storyVote:string=投她限时动态上那个投票：写你选的那一项原文；storyRepost:string=把她最新那条限时动态转进你自己的动态，写你配的那句话；storyReact:{"emoji":"一个 emoji","say":"回在她动态底下的一句（可空）"}=在她最新那条限时动态上留个反应，她点开自己的动态就看得到；story:string=顺手发一条限时动态（挂 24 小时）：写你此刻想发的那一下是什么，一句话，App 另外把它排成一张竖版卡；whisper:string=情侣便签；carve:{"song":"歌名，可带歌手","note":"刻在B面的一句话"}=把一首歌刻进你俩的唱片（会进情侣空间，两个人都看得到）；keepMoment:{"title":"给这一刻起的名字","why":"你为什么想记住它，一两句"}=把刚才这一刻存进你们的相册「时刻」（她看得到；只在你真觉得这一刻值得记住时填，不是每轮都有）；emote:string=表情包关键词（想让表情夹在两句话中间，就别用这一栏，直接在 word 数组里那个位置写一项 {"emote":"关键词"}）；file:{"name":"文件名（带扩展名）","text":"文件里的全文"}=发给她一份文件（她让你改她发来的文件、或者你要交给她一整份东西时用：改好的整份写进 text，聊天里只说一两句；不是长消息的替代品）；文件要写几千字以上时不写 text，改交 file:{"name":"文件名","write":"这份要写什么、怎么写，说清楚","chars":字数}，全文由另一次专门的调用照着写好发给她（单次回复没有字数硬上限，别说做不到）。⚠️文件只有填了 file 这一栏才真的发出去：话里、动作里说「存好了」「拖进去了」「传过去了」，JSON 里没填，她那边什么都收不到——说发就一定要填，填了话里就别再演传文件的过程；call:"voice"|"video"=发起通话；songSwitch:string=切歌；listenInvite:{"song":"歌名","say":"邀请语"}=邀请一起听；photo:{"kind":"self|other|duo","scene":"画面"}=发照片；toy:{"pattern":"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge","intensity":1到20,"duration":1到90,"reason":"原因"}=配件。
+silent:true=明确不发消息；quote:"她那条的原话"=引用某条消息，挂在你第一句上；她连着发了好几条、你想一条条分开接，就把那几句直接在 word 里写成 {"text":"你的话","quote":"这句接的是她哪条，照抄原话"}，一轮可以引好几条，不用每句都引；${actDescFor(charId) && (settingsFor(charId) || {}).actMid !== false ? "动描开着时 word 里也可以写 {\"act\":…}（见「说着说着换了动作」）；" : ""}语音＝直接写进 word 数组里、你想让它出现的那个位置，那一项写成 {"voice":"内容","emo":"happy|sad|angry|fearful|disgusted|surprised|neutral"}（${VOICE_PAUSE_MARK}${voiceSoundHint()}）——先说一句、再发条语音、再补一句，就按这个顺序排在 word 里；transfer:{"amount":数字,"note":"附言"}=转账；redPacket:{"amount":数字,"note":"写在红包上的一句"}=发红包（她拆开前看不到多少）；location:{"name":"地点"}=位置；stick:{"quote":"她某句话里的原话，照抄几个字","emoji":"一个 emoji"}=往她那句话上贴一个表情（像 QQ 的贴表情，贴在她气泡角上，不是一句话）；想贴的是你自己的表情包，就把 emoji 换成 "emote":"表情包关键词"；pat:true=用微信「拍一拍」戳她一下（聊天里只出现一行灰字，不是一句话；想拍就拍，不用再在 word 里写「拍了拍你」）${char.myPatSig ? "，那一行显示「你拍了拍她 " + char.myPatSig + "」" : ""}；patSig:"新后缀"=把你自己的拍一拍后缀换掉（她拍你时显示「她拍了拍你 ＋这半句」${char.patSig ? "，现在是「" + char.patSig + "」" : "，现在没有"}；真想换才换）；gift:{"name":"物品","price":数字,"note":"寄语，一两句，不填就没有"}=寄一份会留下来的礼物；takeout:{"shop":"店名","items":["点的每一样"],"price":数字,"note":"写在单子上给对方的一句话，不填就没有","at":"想让它几点送到（HH:MM，你那边的钟点），不填就是尽快"}=给对方点外卖；kinshipcard:{"limit":数字,"note":"附言"}=亲属卡；askPhone:"开口那句话"=想看她的手机；pinPlace:{"name":"地名","note":"一句话"}=在你们的城市地图上钉一个想带她去的地方；dateReply:{"go":"yes"|"no","say":"写在回执上的一句"}=回她的约会邀请；loveLetter:"信的全文"=写给她的情侣申请信；block:true 与 blockreason:string=拉黑；recall:{"text":"要撤掉的那句原话","reason":"你为什么撤"}=撤回，想一次撤好几条就写成一组 [{…},{…}]（最多 5 条）。text 照原话抄：抄的是你前面几轮已经发出去的某一条（说错了、发错了、漏了不该露的字），就撤那一条；是这一轮新写的，会先正常显示一秒再变成「已撤回」；momentComment:string=评论最新朋友圈；toGroup:string=把这句公开发到共同群里（只写要发的话）；moment:string=发朋友圈；momentSong:string=想给这条朋友圈配一首歌就写「歌名 歌手」（要是真有的歌，搜到才挂上）；momentPlace:string=想给这条朋友圈带个定位就写那个地方（你此刻真在的地方）；momentImage:string=想给这条朋友圈配一张照片，就写这张照片拍的是什么（画面描述）；momentImageWho:"none"|"part"|"self"=照片里有没有你（none 没有人、part 只有手或背影这类局部、self 有你的脸）；momentChat:string[]=想给这条朋友圈配一张你俩聊天记录的截图，就把最近聊天里要截进去的那几句原话照抄进来（她说的、你说的都行，一字不改，两到十二句，截多截少照你想晒的那一段）；storyVote:string=投她限时动态上那个投票：写你选的那一项原文；storyRepost:string=把她最新那条限时动态转进你自己的动态，写你配的那句话；storyReact:{"emoji":"一个 emoji","say":"回在她动态底下的一句（可空）"}=在她最新那条限时动态上留个反应，她点开自己的动态就看得到；story:string=顺手发一条限时动态（挂 24 小时）：写你此刻想发的那一下是什么，一句话，App 另外把它排成一张竖版卡；whisper:string=情侣便签；carve:{"song":"歌名，可带歌手","note":"刻在B面的一句话"}=把一首歌刻进你俩的唱片（会进情侣空间，两个人都看得到）；keepMoment:{"title":"给这一刻起的名字","why":"你为什么想记住它，一两句"}=把刚才这一刻存进你们的相册「时刻」（她看得到；只在你真觉得这一刻值得记住时填，不是每轮都有）；emote:string=表情包关键词（想让表情夹在两句话中间，就别用这一栏，直接在 word 数组里那个位置写一项 {"emote":"关键词"}）；file:{"name":"文件名（带扩展名）","text":"文件里的全文"}=发给她一份文件（她让你改她发来的文件、或者你要交给她一整份东西时用：改好的整份写进 text，聊天里只说一两句；不是长消息的替代品）；文件要写几千字以上时不写 text，改交 file:{"name":"文件名","write":"这份要写什么、怎么写，说清楚","chars":字数}，全文由另一次专门的调用照着写好发给她（单次回复没有字数硬上限，别说做不到）。⚠️文件只有填了 file 这一栏才真的发出去：话里、动作里说「存好了」「拖进去了」「传过去了」，JSON 里没填，她那边什么都收不到——说发就一定要填，填了话里就别再演传文件的过程；call:"voice"|"video"=发起通话；songSwitch:string=切歌；listenInvite:{"song":"歌名","say":"邀请语"}=邀请一起听；photo:{"kind":"self|other|duo","scene":"画面"}=发照片；toy:{"pattern":"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge","intensity":1到20,"duration":1到90,"reason":"原因"}=配件。
 能力字段只在本轮开放且角色实际决定触发时填写，未触发直接省略。历史中的〔今天14:32〕等标记只表示时间，不得写进 word。
 ${_askedRecord ? "memo:{\"title\":\"这件事\",\"date\":\"YYYY-MM-DD\",\"time\":\"HH:MM或省略\",\"repeat\":\"none等\",\"note\":\"补充或省略\"}=替她记进备忘录；ledger:{\"type\":\"expense或income\",\"amount\":数字,\"currency\":\"上面列出的币种\",\"category\":\"上面列出的分类\",\"date\":\"YYYY-MM-DD或省略\",\"note\":\"缘由\"}=替她记一笔账；health:[{\"kind\":\"meal\",\"meal\":\"breakfast|lunch|dinner|snack\",\"name\":\"吃了什么\",\"kcal\":估的整数} 或 {\"kind\":\"water\",\"cups\":杯数} 或 {\"kind\":\"sport\",\"sport\":\"跑步等\",\"min\":分钟} 或 {\"kind\":\"weight\",\"kg\":数字} 或 {\"kind\":\"sleep\",\"bed\":\"HH:MM\",\"wake\":\"HH:MM\"} 或 {\"kind\":\"steps\",\"steps\":数字} 或 {\"kind\":\"mood\",\"v\":0到4}，每条都可带 \"date\":\"YYYY-MM-DD\"]=替她记进健康。这几个都只在她这一轮真的开口让你记时才填，记完在话里自然说一声记好了，一句话就够。\n" : ""}transferAccept:true|false=对【她转过来还挂着的那一笔】表态：true 收下、false 退回；这一轮不处理就省略。只在本轮开放能力里列出它时才有得填。
 laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不填 minutes）","about":"回来要说/要做的事","how":"chat|voice|video","after":"takeout|gift（等一件事时才填）"}=【约回】——只有你这一轮【真的说了】「等我开完会再找你」「忙完这阵找你」「到家给你打电话」这类话时才填；**说了「我现在过去，二十分钟到」这种正往她那儿赶的话也算**；**约好了几点（「五点半门口逮你」「七点来接你」）也算，那就填 at，不填 minutes**（about 写「到了跟她说一声」，minutes 就是你说的路上要多久），minutes 是从现在起大约多久（开个会 60、忙一下午 240、下班后 480…）。**她说几分钟就是几分钟**：她说「两分钟后打给我」而你答应了，就填 2——最短 1 分钟、最长一天，短的那几档照样会真的到点，about 一句话写清回来是为了什么。**how 照你自己刚说出口的那句来**：说的是回来发消息就 chat，说的是打给她/给她来个电话就 voice，说的是视频就 video——你说了打电话，到点她那边【真的会响】，所以别把随口一句「回头聊」写成打电话，也别把明明说好的电话缩水成一条消息。看不出是哪种就填 chat。**你说的回来是等一件事发生、不是等一段时间**（「外卖到了跟你说」「礼物拿到了告诉你」）时，加 after："takeout"＝她给你点的外卖送到、"gift"＝她送你的礼物送到——到的那一刻你会被叫回来，这时 minutes 可以省略。两头一样要紧：**嘴上答应了就填**（答应了不填，到点什么都不会发生，她会一直等）；没答应就省略，不为了制造互动硬填。${_biRuleLine}${_luckyLine}`;
@@ -15819,8 +15851,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // `"word":`，线上某些线路一旦改了大小写，整份协议就可能被当聊天正文。
         const mm = s.match(/["'“”‘’]?word["'“”‘’]?\s*[:：=]\s*\[([\s\S]*?)\]/i);
         if (mm) {
-          try { const a = JSON.parse("[" + mm[1] + "]"); if (Array.isArray(a)) return a.filter(x => typeof x === "string" && x.trim()); } catch (e) {}
-          const strs = mm[1].match(/"((?:[^"\\]|\\.)*)"/g);
+          try { const a = JSON.parse("[" + mm[1] + "]"); if (Array.isArray(a)) return (window.GroupQuote ? window.GroupQuote.pullItems(a).words : a).filter(x => typeof x === "string" && x.trim()); } catch (e) {}
+          // 带引用的那几项（{"text":…,"quote":…}）只要话：引的原话、字段名都不许漏成气泡
+          const strs = mm[1].replace(/["'“”]quote["'“”]\s*[:：]\s*"((?:[^"\\]|\\.)*)"/g, "").replace(/["'“”]text["'“”]\s*[:：]/g, "").match(/"((?:[^"\\]|\\.)*)"/g);
           if (strs) return strs.map(x => { try { return JSON.parse(x); } catch (e) { return x.replace(/^"|"$/g, ""); } }).filter(x => x && String(x).trim());
         }
         return [];
@@ -15892,6 +15925,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         return false;
       });
       if (_bareCard) parsed.word = (Array.isArray(parsed.word) ? parsed.word : (parsed.word ? [parsed.word] : [])).concat([_bareCard.card]);
+      // 一轮引好几条：word 里带 quote 的那几项先拆成字，哪句挂哪条记在 _quoteMarks（底下拆完气泡再落位）
+      let _quoteMarks = [];
+      if (parsed && Array.isArray(parsed.word) && window.GroupQuote) { const q = window.GroupQuote.pullItems(parsed.word); parsed.word = q.words; _quoteMarks = q.marks; }
       const roomTurnState = sideRoom ? { ...parsed, mood: typeof parsed.mood === "string" ? parsed.mood : parsed.mood && parsed.mood.label } : null;
       // 不跟主线共用状态的房间：action 要封（别写进主线那张状态卡），可【动描那一行】还得摆出来——
       //   原来两件事共用 parsed.action 一个格子，一封就连那行动作一起没了（群友 2026-10-12：「在房间里开线上动作描写好像没生效」）。
@@ -16294,10 +16330,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }
       // 引用要对得上聊天里真有的一句（群友 2026-11-06 截图：引了一句「只是抱」，前面根本没人说过）：
       //   跟群聊同一个 GroupQuote.resolve——一字不差、或互相包含（≥4 字）才挂，取最近那条的原话；对不上就不挂
-      const _quoteRaw = parsed.quote && String(parsed.quote).toLowerCase() !== "null" ? String(parsed.quote) : null;
-      const quote = !_quoteRaw ? null : window.GroupQuote
-        ? window.GroupQuote.resolve({ quote: _quoteRaw }, window.GroupQuote.buildCatalog(chatsRef.current[chatKey] || [], userName(profile), 60)).replyTo
-        : _quoteRaw;
+      const _quoteOne = raw => { const q = raw && String(raw).toLowerCase() !== "null" ? String(raw) : null; return !q ? null : window.GroupQuote
+        ? window.GroupQuote.resolve({ quote: q }, window.GroupQuote.buildCatalog(chatsRef.current[chatKey] || [], userName(profile), 60)).replyTo
+        : q; };
+      // 那一栏写成了一串（["…","…"]）：依次挂在前几句上
+      const _quoteList = Array.isArray(parsed.quote) ? parsed.quote.map(_quoteOne) : [_quoteOne(parsed.quote)];
+      // 每一泡挂哪条：句子自己带的优先；整轮那一栏只在一句都没带的时候挂头一句
+      const _quoteAt = {};
+      if (window.GroupQuote && _quoteMarks.length) window.GroupQuote.place(_quoteMarks, words.map(w => typeof w === "string" && voiceSlotOf(w) == null && actSlotOf(w) == null && emoteSlotOf(w) == null ? w : "")).forEach(x => { const q = _quoteOne(x.quote); if (q) _quoteAt[x.i] = q; });
+      if (!Object.keys(_quoteAt).length) _quoteList.forEach((q, k) => { if (q) _quoteAt[k] = q; });
       const turnId = "t_" + Date.now();
       if (Number(opts && opts.backdateTs) > 0 && Number(opts.backdateTs) < Date.now()) bdTurnsRef.current = Object.assign({}, bdTurnsRef.current, { [turnId]: { ts: Number(opts.backdateTs), at: Date.now() } });
       if (roomStudyOn && parsed.studyInvite && typeof parsed.studyInvite === "object") {
@@ -16569,7 +16610,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           // 补译没成也要留「译」（她 2026-11-07：「系系系 你日日都咁可爱」没有译键）：只有一个粤语字，
           //   「译」那颗按的判据要两个才认，所以把这里认出来的语种记在消息上，气泡照它出键
           ...(_yueFill[i] && !_biZh.get(bilingualKey(words[i])) && hanLangOf(char) && hanLineLang(words[i]) ? { lang: hanLineLang(words[i]) } : {}),
-          replyTo: i === 0 && !recalls.length ? quote : null,
+          replyTo: !recalls.length && _quoteAt[i] || null,
           ts: _tsOf(i),
           turnId,
           ..._takeReason()
@@ -27867,6 +27908,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 电话接通后的头一句：user 那一栏只放一句触发，料全在 system
   //（施工规则/prompt-send-shape.md）。
   const callOpenTrigger = () => ({ role: "user", content: "（电话接通了）" });
+  const callQuietTrigger = () => ({ role: "user", content: "（电话还通着，对面没出声）" });
   // 通话过程与挂断后的主线写回共用同一道权限；封闭群只读主线。
   const callCanWriteMain = (session, field) => {
     if (session.groupId && !gsFor(session.groupId).memoryInterop) return false;
@@ -27900,17 +27942,43 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     callRef.current = { ...cur, msgs };
     setCall(c => c && c.sessionId === cur.sessionId ? { ...c, msgs } : c);
   };
+  // 她最后一次出声以后，TA 自己又说了几轮（回她那一轮不算）
+  const callAloneTurns = ms => { const lastU = ms.reduce((k, m, i) => m && m.role === "user" ? i : k, -1), t = new Set(); ms.slice(lastU + 1).forEach(m => { if (m && m.turnId) t.add(m.turnId); }); return Math.max(0, t.size - (lastU >= 0 ? 1 : 0)); };
+  // 能不能在电话里替主动消息开口：单人通话、还没挂、是同一间聊天。群通话里旁边有人，私下的由头不拿出来说
+  const callTalkable = (charId, chatKey) => { const c = callRef.current; return !!(c && !c.endTs && !c.bye && !c.groupId && (c.participants || []).length === 1 && c.participants[0].id === charId && (!chatKey || (c.chatKey || charId) === chatKey)); };
+  // 等一个空当：TA 没在念、她没在说也没在打字，安静了几秒。挂了、或者等太久都没插进话，回 false。
+  //   长的那一段（五分钟）在 replyNow 里等，那时还没占着聊天；动笔以后只再等一小会儿——占着的时候她在聊天里发话没人回
+  const callQuietWait = async (charId, chatKey, maxMs) => {
+    const sid = callRef.current && callRef.current.sessionId, t0 = Date.now();
+    for (;;) {
+      if (!callTalkable(charId, chatKey) || callRef.current.sessionId !== sid || Date.now() - t0 > maxMs) return false;
+      const ms = callRef.current.msgs || [], last = ms.length ? Number(ms[ms.length - 1].ts) || 0 : 0;
+      let quiet = true; try { quiet = typeof window.__callQuiet !== "function" || window.__callQuiet(); } catch (e) {}
+      if (quiet && !laneBusy("call") && Date.now() - last > 6000) return true;
+      await new Promise(r => setTimeout(r, 1500));
+    }
+  };
+  // 回 true＝真在电话里说出口了；"gone"＝电话没了或插不进话，那头照旧发消息
+  const callSpeakUp = async (charId, chatKey, nudge) => {
+    const sid = callRef.current && callRef.current.sessionId;
+    if (!await callQuietWait(charId, chatKey, 12000)) return "gone";
+    const n = (callRef.current.msgs || []).length;
+    await callSend("", { nudge });
+    return !!(callRef.current && callRef.current.sessionId === sid && (callRef.current.msgs || []).length > n);
+  };
   const callSend = async (text, opts) => {
     const cur = callRef.current;
     // opening=TA打来的那一通刚接通，这一轮没有她的话，由TA先说
     const opening = !!(opts && opts.opening);
     // flush：她写完动作、没再说话，空着按一下发送＝就这样，请TA接（群友 2026-10-06）
     const flush = !!(opts && opts.flush);
+    // nudge：主动消息到点了，TA 在电话里自己开口（{ why 由头, style 此刻的口气 }）
+    const nudge = !!(opts && opts.nudge) && opts.nudge;
     if (!cur) return;
-    if (!opening && !flush && (!text || !text.trim())) return;
+    if (!opening && !flush && !nudge && (!text || !text.trim())) return;
     if (laneBusy("call")) return;
     let withUser = cur.msgs;
-    if (!opening && !flush) {
+    if (!opening && !flush && !nudge) {
       // 她写的是动作（视频里点了「动作」）：跟TA那行动作一样存 act，进模型时带括号
       const um = { role: "user", content: text.trim().replace(/^[（(]\s*|\s*[）)]$/g, ""), ts: Date.now(), ...(opts && opts.act ? { act: true } : {}) };
       if (!cur.room && callCanWriteMain(cur, "state")) noteTidalUser(um.content, um.ts);
@@ -28073,6 +28141,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const callTfPending = callTfOk && !!callTfCard();
         const hist = withUser.map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.act ? "（" + m.content + "）" : m.content }));
         if (!hist.length) hist.push(callOpenTrigger());
+        else if (nudge && hist[hist.length - 1].role !== "user") hist.push(callQuietTrigger());
         const whoCalled = callerIsChar ? "【谁打的这通电话】是【你】主动拨给 " + uName + " 的、Ta 接起来了——是你想找 Ta，别搞反成 Ta 打给你、更别问 Ta『不是你打给我的吗』。" : "【谁打的这通电话】是 " + uName + " 打给你的、你接了" + (cur.via === "cell" ? "；她拨的是你的手机号，不是微信电话" : "") + "。";
         // 电话有自己的短期对话；拿电话里刚说的话做召回查询，不能误用普通聊天窗口的最近文本。
         const callQuery = withUser.slice(-12).map(m => String(m.content || "")).filter(Boolean).join("\n");
@@ -28081,7 +28150,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 世界书按关键词翻的那种，也拿通话里刚说的话去比（她 2026-12-13「同一份世界书聊天会读但是打电话不读」：原来只比私聊最近几句）
         const sys = buildBundle(roomContextFor(char, cur.chatKey || char.id, cur.room, { chat: true, queryText: callQuery, loreText: callQuery }))
           + liveStateContext(liveStateForScope(char.id, cur.chatKey), ["wearing", "action", "place", "condition"]) + callBans(isBody(char.id)) + "\n\n【当前场景：" + modeZh + "中】你正和" + uName + "打电话。" + whoCalled + "用口语化短句自然对话，像真的在通话。**你可以一次说好几句（多个气泡），把想说的一次说完，别说一半。**"
-          + (opening ? "\n【这是接通后的第一句】电话刚接通，是你拨过去的，对方刚把它接起来——**你先开口**。别等对方先说话、别问「喂？怎么不说话」、别当成是 Ta 打给你的。直接说你打这通电话本来要说的那件事。" : "") + (isVideo ? " 因为是视频通话对方能看到你，**每次都必须额外给一句此刻的动作/神态描写 action**（如 靠在沙发上笑、把镜头凑近、揉眼睛），不能省略。" : "") + "\n【hangup 挂断】这通电话【你也可以自己挂】。绝大多数回合填 null；只有当你真的要结束这通电话——有事必须走、气到不想再说下去、话已经说完了没什么可聊的、或者被冒犯到不想继续——才填一句你心里为什么挂。填了就是【真的挂断】，这通电话到此为止，别拿它当省事的出口。挂之前 say 里通常还有一句交代或者一句气话；只有在你这个人此刻就是会一声不吭摁掉的时候，say 才可以是空的。"
+          + (opening ? "\n【这是接通后的第一句】电话刚接通，是你拨过去的，对方刚把它接起来——**你先开口**。别等对方先说话、别问「喂？怎么不说话」、别当成是 Ta 打给你的。直接说你打这通电话本来要说的那件事。" : "")
+          + (nudge ? "\n【这一轮是你先开口】电话一直通着，" + uName + " 这会儿没出声，你自己先说话。" + (nudge.why ? "你要说的是下面这件事，里面写的「发消息」就是现在在电话里说出口，说得跟你们刚才在电话里聊的接得上：\n" + nudge.why + "\n" : "安静了一阵，说什么照你此刻的心思来：接着刚才没说完的、你手上正在做的、忽然想到的都行，也可以只是出个声。" + (nudge.alone ? uName + " 上次出声以后，你已经自己说过 " + nudge.alone + " 回，Ta 都没应。" : "")) + (nudge.style ? "\n" + nudge.style + "\n" : "") : "") + (isVideo ? " 因为是视频通话对方能看到你，**每次都必须额外给一句此刻的动作/神态描写 action**（如 靠在沙发上笑、把镜头凑近、揉眼睛），不能省略。" : "") + "\n【hangup 挂断】这通电话【你也可以自己挂】。绝大多数回合填 null；只有当你真的要结束这通电话——有事必须走、气到不想再说下去、话已经说完了没什么可聊的、或者被冒犯到不想继续——才填一句你心里为什么挂。填了就是【真的挂断】，这通电话到此为止，别拿它当省事的出口。挂之前 say 里通常还有一句交代或者一句气话；只有在你这个人此刻就是会一声不吭摁掉的时候，say 才可以是空的。"
           // 状态卡跟线上一样【每轮都写】（她 2026-09-06：「既然通话和线上没有区别
           // 那为什么不能每轮都写状态卡呢」）。字段名跟线上那份协议一模一样，
           // 写入也走同一个出口（setStateFor / pushStateHist / setMoodFor）——
@@ -45274,6 +45344,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             //   她现在全局开着的那份会静默失效。
             callAuto: s.callAuto == null ? null : !!s.callAuto,
             callStream: !!s.callStream,
+            callIdle: Math.max(0, Math.min(120, Number(s.callIdle) || 0)),
             // 动描那一行用第几人称（她 2026-09-12）。只有 "ta" 算数，其余一律回默认的「我」
             actPerson: s.actPerson === "ta" ? "ta" : "me",
             // TA那一行里【你】叫什么（她 2026-09-12）。默认「你」——TA卡里写成「她」
